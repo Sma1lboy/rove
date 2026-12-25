@@ -195,6 +195,17 @@ export class WorktreeNameTakenError extends Error {
   }
 }
 
+const WORKTREE_PATH_TAKEN_CODE = "WORKTREE_PATH_TAKEN"
+
+export class WorktreePathTakenError extends Error {
+  constructor(public readonly worktreePath: string) {
+    super(
+      `${WORKTREE_PATH_TAKEN_CODE}: the folder at this session's path is not its worktree; move or rename it, then try again: ${worktreePath}`,
+    )
+    this.name = "WorktreePathTakenError"
+  }
+}
+
 const INVALID_WORKTREE_NAME_CODE = "INVALID_WORKTREE_NAME"
 
 export class InvalidWorktreeNameError extends Error {

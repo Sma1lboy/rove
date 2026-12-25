@@ -18,6 +18,7 @@ const OLD_FILE_GONE = /(?:ENOENT|Cannot find module)\b.*[\\/]rove[\\/]dist[\\/]c
 const ANSWER_TEXT: Readonly<Record<string, string>> = {
   ANSWER_TOO_LARGE: "connect.answerTooLarge",
   ANSWER_WAITS: "connect.answerWaits",
+  WORKTREE_GONE: "connect.folderGone",
 }
 
 interface Pending {
