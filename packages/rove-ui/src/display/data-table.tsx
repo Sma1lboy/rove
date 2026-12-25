@@ -138,7 +138,7 @@ export function DataTable<Row>({
         {loading
           ? [0, 1, 2].map((line) => (
               <tr key={line} className={TABLE_ROW}>
-                {picks && <td className={cn(TABLE_CELL, "w-10 pr-0")} />}
+                {picks && <td data-pick="" className={cn(TABLE_CELL, "w-10 pr-0")} />}
                 {columns.map((column, i) => (
                   <td key={column.id} data-label={column.header} className={TABLE_CELL}>
                     <span
@@ -159,7 +159,7 @@ export function DataTable<Row>({
               return (
                 <tr key={id} data-row={id} aria-selected={picks ? on : undefined} className={TABLE_ROW}>
                   {picks && (
-                    <td className={cn(TABLE_CELL, "w-10 pr-0")}>
+                    <td data-pick="" className={cn(TABLE_CELL, "w-10 pr-0")}>
                       <Checkbox
                         bare
                         label={selectLabel(row)}
@@ -173,10 +173,11 @@ export function DataTable<Row>({
                       />
                     </td>
                   )}
-                  {columns.map((column) => (
+                  {columns.map((column, i) => (
                     <td
                       key={column.id}
                       data-label={column.header}
+                      data-lead={i === 0 ? "" : undefined}
                       className={cn(TABLE_CELL, column.end && "text-right tabular-nums")}
                     >
                       {column.cell(row)}
