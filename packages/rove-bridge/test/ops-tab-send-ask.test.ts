@@ -145,3 +145,20 @@ test("a busy bot holds the follow-up outside the running turn and Send now targe
     else process.env.ROVE_HOME_DIR = before
   }
 })
+
+test("a message for a session that is being restarted waits until it is back", async () => {
+  const asked: string[] = []
+  const api = {
+    async verb<T>(name: string): Promise<T> {
+      asked.push(name)
+      return { delivered: true } as T
+    },
+    async rpc<T>(name: string): Promise<T> {
+      if (name !== "tabs.get") return {} as T
+      const back = asked.push(name) > 2
+      return { state: { tabs: [{ kind: "engine", id: "tab-1", ...(back ? {} : { reopening: Date.now() }) }] } } as T
+    },
+  }
+  await terminalOps({} as TerminalOpDeps)["tab.send"]?.run({ taskId: TASK, tabId: "tab-1", prompt: "hi" }, { api })
+  expect(asked).toEqual(["tabs.get", "tabs.get", "tabs.get", "send"])
+})

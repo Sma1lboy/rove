@@ -13,9 +13,11 @@ import {
   askSteps,
   outputTail,
 } from "../../headless/live.ts"
+import { openConversation } from "../../headless/reopen.ts"
 import { planOf } from "../../headless/turn-progress.ts"
 import { findCodexBinary } from "./binary.ts"
 import { ASKING_POLICY, GROUP_POLICY, groupConfig } from "./group-policy.ts"
+import { findRolloutFile } from "./session-files.ts"
 import { toolOf } from "./tool-label.ts"
 
 export interface CodexHeadlessArgs {
@@ -439,15 +441,7 @@ export const runCodexHeadless: HeadlessRunner = async (argv, host) => {
     }
     host.session(state.thread)
   }
-  await orKill(
-    open(args.resume).catch(async (err) => {
-      if (!args.resume) throw err
-      host.note(
-        `could not resume ${args.resume}: ${err instanceof Error ? err.message : String(err)}; starting a new conversation`,
-      )
-      await open()
-    }),
-  )
+  await orKill(openConversation(host, open, args.resume, async (id) => (await findRolloutFile(id)) ?? null))
 
   const steer = (text: string): Promise<Json> =>
     state.turn

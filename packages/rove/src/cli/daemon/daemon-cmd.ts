@@ -35,6 +35,7 @@ import { daemonRuntime } from "../../core/daemon-runtime.ts"
 import { type RoveCore, createRoveCore } from "../../core/index.ts"
 import { sweepIndexLeftovers } from "../../orchestrator/index/sweep.ts"
 import { resolveModBinPath } from "../mod/mod-bin-path.ts"
+import { keepBotsCurrent } from "./bot-renewal.ts"
 
 const CLI_NAME = ROVE_PRODUCT_NAME
 
@@ -138,6 +139,7 @@ async function runDaemonStart(socketPath: string, pidPath: string, resident: boo
 
   let core: RoveCore | undefined
   let connectors: readonly ChatConnector[] = []
+  let stopRenewal = () => {}
   let relayHost: { stop(): void; keepAlive(): boolean } | null = null
   const server = await startDaemonServer(
     async () => {
@@ -164,6 +166,7 @@ async function runDaemonStart(socketPath: string, pidPath: string, resident: boo
       onStop: async () => {
         cancelAllLogins()
         relayHost?.stop()
+        stopRenewal()
         for (const connector of connectors) connector.stop()
         await core?.close()
       },
@@ -188,6 +191,7 @@ async function runDaemonStart(socketPath: string, pidPath: string, resident: boo
     .then(() => alignBots(bots))
     .catch((err) => logDaemonError("bot-refresh", err))
     .finally(() => bots.close())
+  stopRenewal = keepBotsCurrent(server.socketPath)
   connectors = await startChatConnectors(
     { socketPath: server.socketPath, log: logDaemonInfo, keepAliveChanged: () => server.reevaluateIdle() },
     (health) => server.publish("connectors", { health }),

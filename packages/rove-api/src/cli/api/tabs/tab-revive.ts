@@ -7,6 +7,8 @@ import {
 } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
 import { protocolEntry } from "@sma1lboy/rove-core/engine/core/registry.ts"
 import { trustEngineWorktree } from "@sma1lboy/rove-core/engine/core/trust-worktree.ts"
+import { HEADLESS_SUBCOMMAND, headlessLivePath, lastHeadless } from "@sma1lboy/rove-core/engine/headless/live.ts"
+import { openedConversation } from "@sma1lboy/rove-core/engine/headless/opened.ts"
 import { taskSessionId } from "@sma1lboy/rove-core/engine/history/task-transcript.ts"
 import type { TranscriptOrigin } from "@sma1lboy/rove-core/engine/history/task-transcript.ts"
 import { hasEngineInput } from "@sma1lboy/rove-core/engine/screen/screen-input.ts"
@@ -53,6 +55,9 @@ export interface RevivedTab {
 }
 
 const RESUME_WATCH_MS = 5_000
+
+const isHeadless = (target: PromptTarget, row: EngineTab): boolean =>
+  tabEngineBase(target, row).includes(HEADLESS_SUBCOMMAND)
 
 const NO_OP: RevivedTab = { revived: false, alive: true, resumed: false }
 
@@ -128,6 +133,7 @@ async function openEngineTab(
   const gateway = await fetchHeadlessGatewayEnv(client)
   const held = await withDiscoveredSession(client, target, row, worktree)
   const { launch, resumed, sessionId } = engineRelaunch(target, held, worktree, gateway)
+  const before = lastHeadless(headlessLivePath(target.id, row.id))?.pid
   const open = await openAdmittedEngine(
     rpc,
     { key: launch.key, cwd: worktree, command: launch.command, defaultColors: readPersistedTerminalDefaultColors() },
@@ -145,6 +151,18 @@ async function openEngineTab(
       "the session was reopened but nothing stayed running in it — fix the task's launch command (`api update --command`), then retry",
       { session: launch.key },
     )
+  }
+  if (resumed && sessionId && isHeadless(target, row)) {
+    const opened = await openedConversation(target.id, row.id, sessionId, before).catch((err: unknown) => {
+      throw sessionFailed(
+        target.id,
+        err instanceof Error ? err.message : String(err),
+        "the conversation is kept; retry in a moment",
+        { tabId: row.id, sessionId },
+      )
+    })
+    await markCliTabSession(client, target.id, row.id, opened)
+    return { revived: true, resumed: opened === sessionId, sessionId: opened }
   }
   await markCliTabSession(client, target.id, row.id, sessionId ?? null)
   return { revived: true, resumed, ...(sessionId ? { sessionId } : {}) }
@@ -263,7 +281,7 @@ export async function reviveTab(
           failure ? { tabId, failure } : { tabId },
         )
       }
-      if (up && opts.awaitInput)
+      if (up && opts.awaitInput && !(revived.resumed && isHeadless(target, row)))
         await awaitEngineInput(host.rpc, key, up.vendor ?? row.vendor ?? target.vendor, {
           starting: true,
           boxOnly: opts.heldBefore,

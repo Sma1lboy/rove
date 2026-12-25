@@ -49,6 +49,10 @@ rove api bot-look --id scout --look '{"shape":"cloud","color":"#3ecf8e"}'
 
 The new look replaces the old one whole. See [Faces and custom avatars](BOTS-PANEL.md#faces-and-custom-avatars).
 
+## After an update
+
+When Rove is updated, your bots move to the new version by themselves and keep their conversation. Idle ones go one at a time. A bot that is working, waiting for your answer, or has its own command or timer running goes when that is done. Messages you send meanwhile arrive once, after the switch. If a switch fails, the conversation is kept and your next message starts the bot again; `~/.rove/daemon.log` says why.
+
 ## Hide
 
 **Hide from sidebar** archives the bot's session. The row goes, the bot stops, and its check-ins switch off. Nothing is deleted.

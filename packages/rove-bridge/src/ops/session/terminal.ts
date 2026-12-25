@@ -31,6 +31,7 @@ import { ApiError } from "@sma1lboy/rove-core/lib/pure/api-error.ts"
 import { requireMachine, withRepoThere } from "@sma1lboy/rove-core/machines/forward.ts"
 import { deriveTitleFromPrompt } from "@sma1lboy/rove-core/orchestrator/title.ts"
 import { loadStateFile } from "@sma1lboy/rove-core/state/store.ts"
+import { whenReopened } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import type { TerminalTab } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
 import { initialTabs } from "@sma1lboy/rove-core/tabs/terminal-tabs-lifecycle.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
@@ -328,6 +329,8 @@ export async function runTabSend(a: Args, ctx: OpContext) {
   const typed = text(a, "prompt", PROMPT_MAX)
   const switching = a.tabId != null ? switchSettled(id, tabId(a)) : undefined
   if (switching) await switching
+  if (!ctx.api.machineOf?.(id))
+    await whenReopened({ request: (name, payload) => ctx.api.rpc(name, payload) }, id, optStr(a, "tabId"))
   const once = typeof a.once === "string" && a.once !== "" ? a.once : undefined
   const before = once === undefined ? null : claimSend("bridge", once)
   const tab = once !== undefined && a.tabId != null && !ctx.api.machineOf?.(id) ? tabId(a) : null
