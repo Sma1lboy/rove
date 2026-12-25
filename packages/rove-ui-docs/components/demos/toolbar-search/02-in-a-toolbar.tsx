@@ -16,13 +16,20 @@ export default function ToolbarSearchInAToolbar() {
   const [state, setState] = useState<string>("all")
   const [days, setDays] = useState(30)
   return (
-    <div className="flex flex-wrap items-center justify-center gap-2">
-      <ToolbarSearch label="Search sessions" value={query} onChange={setQuery} />
+    <div className="flex flex-wrap items-center justify-center gap-2 w-narrow:w-full w-narrow:flex-nowrap">
+      <ToolbarSearch
+        label="Search sessions"
+        value={query}
+        onChange={setQuery}
+        className="w-narrow:min-w-0 w-narrow:flex-1"
+      />
       <Select label="State" value={state} picks={STATES} onPick={setState} />
-      <NumberField label="Days" value={days} min={1} max={90} onCommit={setDays} />
-      <Button size="lg" tone="primary">
+      <span className="contents w-narrow:hidden">
+        <NumberField label="Days" value={days} min={1} max={90} onCommit={setDays} />
+      </span>
+      <Button size="lg" tone="primary" className="flex-none" aria-label="New session">
         <Icon name="add" />
-        New session
+        <span className="w-narrow:hidden">New session</span>
       </Button>
     </div>
   )
