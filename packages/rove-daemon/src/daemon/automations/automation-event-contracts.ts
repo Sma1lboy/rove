@@ -1,5 +1,6 @@
 export const AUTOMATION_EVENT_KINDS = ["ci_failed", "pr_review_requested", "issue_opened", "webhook", "local"] as const
 
+export const OWNER_BACK = "owner-back"
 export type AutomationEventKind = (typeof AUTOMATION_EVENT_KINDS)[number]
 
 export type AutomationTriggerMode = "schedule" | "event" | "hybrid"

@@ -57,6 +57,7 @@ export const OPS = [
   "diff.refs",
   "attention.dismiss",
   "ui.viewing",
+  "owner.active",
   "push.key",
   "push.status",
   "push.subscribe",

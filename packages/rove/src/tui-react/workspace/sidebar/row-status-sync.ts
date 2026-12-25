@@ -1,3 +1,4 @@
+import { useRenderer } from "@opentui/react"
 import type { RowStatusTransport } from "@sma1lboy/rove-client/client/remote-orchestrator-row-status.ts"
 import type { TaskActivityState } from "@sma1lboy/rove-core/engine/hooks/hook-events.ts"
 import { createStateCell } from "@sma1lboy/rove-core/lib/node/external-store.ts"
@@ -10,7 +11,8 @@ import {
   tabStatus,
   taskStatus,
 } from "@sma1lboy/rove-daemon/daemon/tasks/row-status.ts"
-import { useEffect, useSyncExternalStore } from "react"
+import { useCallback, useEffect, useRef, useSyncExternalStore } from "react"
+import { useGlobalMouseDown } from "../../lib/use-global-mouse-down"
 
 export type RowStatusMap = Readonly<Record<string, TaskStatus>>
 
@@ -201,4 +203,27 @@ export function useViewingReport(taskId: string | null, tabId: string | null): v
     reportViewing(taskId, tabId)
   }, [taskId, tabId])
   useEffect(() => () => reportViewing(null, null), [])
+}
+
+const OWNER_ACTIVE_EVERY_MS = 60_000
+
+export function useOwnerActivity(channel: Pick<RowStatusTransport, "ownerActive">): void {
+  const renderer = useRenderer()
+  const sent = useRef(Number.NEGATIVE_INFINITY)
+  const acted = useCallback(() => {
+    if (Date.now() - sent.current < OWNER_ACTIVE_EVERY_MS) return
+    sent.current = Date.now()
+    void channel.ownerActive().catch(() => {})
+  }, [channel])
+  useGlobalMouseDown(true, acted)
+  useEffect(() => {
+    const input = renderer?.keyInput
+    if (!input) return
+    input.on("keypress", acted)
+    input.on("paste", acted)
+    return () => {
+      input.off("keypress", acted)
+      input.off("paste", acted)
+    }
+  }, [renderer, acted])
 }

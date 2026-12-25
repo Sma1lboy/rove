@@ -134,6 +134,7 @@ export type DaemonRequestName =
   | "status.list"
   | "ui.viewing"
   | "ui.viewers"
+  | "owner.active"
   | "panel.show"
   | "activity.answered"
   | "doc.list"

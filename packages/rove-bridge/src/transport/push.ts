@@ -45,6 +45,7 @@ interface PushHubDeps {
   readonly finishedAlerts: () => boolean
   readonly stateWord: (state: string) => string
   readonly holdMs?: number
+  readonly nudging?: (taskId: string) => boolean
   readonly credentialValid: (credential: Credential) => boolean
   readonly send?: (target: PushTarget, message: PushMessage, vapid: VapidKeys) => Promise<number>
   readonly now?: () => Date
@@ -144,6 +145,7 @@ export class PushHub {
     const { taskId, kind, ask } = alert
     const task = this.latest?.tasks.find((row) => row.id === taskId)
     if (!task || task.muted || silentAlert(alert, task.dispatcherTaskId !== undefined)) return
+    if (this.deps.nudging?.(taskId)) return
     if (!shouldAlert({ kind, turnEnd: true }, this.deps.finishedAlerts())) return
     const question = ask?.gateId && this.latest?.gates.find((gate) => gate.id === ask.gateId)?.question
     const state = ask?.state ?? (kind === "done" ? "turn_complete" : (task.activity?.state ?? ""))

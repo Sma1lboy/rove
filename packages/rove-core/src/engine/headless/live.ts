@@ -1,8 +1,7 @@
 import { appendFileSync, mkdirSync, readFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import type { EngineStartFailure } from "@sma1lboy/rove-core/types/start-failure.ts"
-import { ROVE_STATE_DIR_BASENAME } from "@sma1lboy/rove-daemon/compat-env.ts"
-import { resolveDaemonHomeDir } from "@sma1lboy/rove-daemon/daemon/infra/paths.ts"
+import { headlessLiveDir } from "@sma1lboy/rove-daemon/daemon/infra/paths.ts"
 import { markdownAsPlain } from "../../lib/pure/display/markdown-plain.ts"
 import { withoutMemoryCitations } from "../adapters/codex-local/citation.ts"
 import type { TurnPhase, TurnPlan, TurnProgress } from "./turn-progress.ts"
@@ -44,6 +43,7 @@ export interface HeadlessLive {
   readonly working: boolean
   readonly progress?: TurnProgress | null
   readonly checkin?: boolean
+  readonly nudge?: boolean
   readonly stopped?: boolean
   readonly sessionId?: string
   readonly followUps?: boolean
@@ -91,7 +91,7 @@ const SAFE = /^[A-Za-z0-9_-]{1,64}$/
 
 export function headlessBase(taskId: string, tabId: string, homeDir?: string): string {
   if (!SAFE.test(taskId) || !SAFE.test(tabId)) throw new Error("bad task or tab id")
-  return join(resolveDaemonHomeDir(homeDir), ROVE_STATE_DIR_BASENAME, "headless-live", `${taskId}.${tabId}`)
+  return join(headlessLiveDir(homeDir), `${taskId}.${tabId}`)
 }
 
 export const headlessLivePath = (taskId: string, tabId: string, homeDir?: string): string =>

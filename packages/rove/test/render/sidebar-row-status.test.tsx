@@ -164,6 +164,7 @@ test("switching tabs reports ui.viewing for the new tab, and leaving reports non
     viewing: async (taskId, tabId) => {
       viewing.push([taskId, tabId])
     },
+    ownerActive: async () => {},
     answered: async () => {},
     onChanged: () => () => {},
   }
