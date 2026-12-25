@@ -152,6 +152,10 @@ export function check(diff, sheets = []) {
     if (!file?.startsWith(WEB)) continue
     if (sign > 0 && file === SHEET && /[{,]\s*$/.test(text) && !SHEET_KEEP.test(text))
       errors.push(`${file}: new rule (tokens, reset, scrollbars and xterm only): ${text.trim()}`)
+    if (sign > 0 && text.includes("light-dark("))
+      errors.push(
+        `${file}: the build rewrites light-dark() so that it stays dark in the light theme; give the light value under :root[data-scheme="light"]: ${text.trim()}`,
+      )
     if (sign > 0 && /\.tsx?$/.test(file) && !text.includes("ui-ok:") && BAD_TYPE_SCALE.test(text))
       errors.push(`${file}: undefined Tailwind text-* size (use text-meta/body/title/display): ${text.trim()}`)
     if (sign > 0 && /\.tsx?$/.test(file) && !text.includes("ui-ok:") && OLD_COLOUR.test(text))

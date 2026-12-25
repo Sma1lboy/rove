@@ -6,6 +6,7 @@ import { prefsStore } from "../settings/prefs.ts"
 import { openPage } from "../shell/layout.ts"
 import { closeDialog, dialog } from "../ui.ts"
 import { DialogShell } from "../ui/controls/dialogs.tsx"
+import { UPDATE_SKIP } from "../ui/pages/update.ts"
 import { ReleaseNotes } from "./release-notes.tsx"
 import { NotesRange, updateAutoRun, updateState } from "./update-view.tsx"
 
@@ -47,6 +48,8 @@ function UpdatePrompt(props: { current: string; latest: string; notes: readonly 
         {props.notes.length === 1 && only ? <ReleaseNotes body={only.body} /> : <NotesRange notes={props.notes} />}
         <div className={ACTIONS}>
           <Button
+            variant="link"
+            className={UPDATE_SKIP}
             onClick={() => {
               localStorage.setItem(SKIP_KEY, props.latest)
               closeDialog()

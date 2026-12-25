@@ -39,6 +39,9 @@ file-edges.chromium	chromium	web	300		bun e2e/web-file-edges.ts
 file-edges.webkit	webkit	web webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-file-edges.ts
 large-open.chromium	chromium	web	60		bun e2e/web-file-edges.ts large-open
 large-open.webkit	webkit	web webkit	100		ROVE_WALK_BROWSER=webkit bun e2e/web-file-edges.ts large-open
+speed.chromium	chromium	site	180	30	bun e2e/speed/switches.ts
+speed.webkit	webkit	site webkit	180	30	ROVE_WALK_BROWSER=webkit bun e2e/speed/switches.ts
+speed-hundred.chromium	chromium	web	240	26	bun e2e/speed/hundred.ts
 long-drafts.chromium	chromium	web	150		bun e2e/web-file-edges.ts "long text"
 long-drafts.webkit	webkit	web webkit	120		ROVE_WALK_BROWSER=webkit bun e2e/web-file-edges.ts "long text"
 language.chromium	chromium	web	66		bun e2e/web-language.ts
@@ -113,6 +116,7 @@ away-desktop-baseline.both	both	web webkit	22		bun e2e/web-away.ts --only '^desk
 away-desktop-bot-asleep.both	both	web webkit	32		bun e2e/web-away.ts --only '^desktop-bot-asleep$' --out /tmp/shots/away-desktop-bot-asleep
 away-desktop-bridge-restart.both	both	web webkit	24		bun e2e/web-away.ts --only '^desktop-bridge-restart$' --out /tmp/shots/away-desktop-bridge-restart
 away-desktop-typed-through-bridge-restart.both	both	web webkit			bun e2e/web-away.ts --only '^desktop-typed-through-bridge-restart$' --out /tmp/shots/away-desktop-typed-through-bridge-restart
+away-desktop-typed-before-terminal.both	both	web webkit			bun e2e/web-away.ts --only '^desktop-typed-before-terminal$' --out /tmp/shots/away-desktop-typed-before-terminal
 away-desktop-daemon-restart.both	both	web webkit			bun e2e/web-away.ts --only '^desktop-daemon-restart$' --out /tmp/shots/away-desktop-daemon-restart
 away-desktop-engine-found-late.both	both	web webkit	30		bun e2e/web-away.ts --only '^desktop-engine-found-late$' --out /tmp/shots/away-desktop-engine-found-late
 away-desktop-long-idle.both	both	web webkit	35		bun e2e/web-away.ts --only '^desktop-long-idle$' --out /tmp/shots/away-desktop-long-idle
@@ -184,3 +188,5 @@ ask-again.chromium	chromium	web		72	bun e2e/web-ask-again.ts
 ask-again.webkit	webkit	web webkit		72	ROVE_WALK_BROWSER=webkit bun e2e/web-ask-again.ts
 phone-links.chromium	chromium	web			bun e2e/web-phone-links.ts
 phone-links.webkit	webkit	web webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-phone-links.ts
+update-notes.chromium	chromium	web	60		ROVE_UPDATE_SHOTS=/tmp/shots bun e2e/web-update-notes.ts
+update-notes.webkit	webkit	web webkit	70		ROVE_WALK_BROWSER=webkit ROVE_UPDATE_SHOTS=/tmp/shots bun e2e/web-update-notes.ts

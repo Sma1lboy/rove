@@ -24,6 +24,7 @@ export interface CellGeometry {
 
 const GRAPHEME_CLUSTER = 2027
 const REPORT_COLOR_SCHEME = 2031
+const REPORT_SIZE = 2048
 
 export interface GhosttyExt {
   readonly colorSchemeReport: (light: boolean) => string | null
@@ -48,6 +49,15 @@ export async function extendGhostty(
     modeCfg.view.setUint16(modeAt, mode & 0x7fff, true)
     modeCfg.view.setUint8(valueAt, on ? 1 : 0)
     b.check(b.exports.ghostty_terminal_set(handle, option(target), modeCfg.pointer), `set mode ${mode}`)
+  }
+  const modeOn = (mode: number) => {
+    modeCfg.view.setUint16(modeAt, mode, true)
+    modeCfg.view.setUint8(valueAt, 0)
+    b.check(
+      b.exports.ghostty_terminal_get(handle, b.abi.value("GhosttyTerminalData", "MODE"), modeCfg.pointer),
+      "get mode",
+    )
+    return modeCfg.view.getUint8(valueAt) !== 0
   }
   setMode("MODE_DEFAULT", GRAPHEME_CLUSTER, true)
 
@@ -75,17 +85,18 @@ export async function extendGhostty(
 
   return {
     resize(cols, rows, cellWidth, cellHeight) {
+      const now = terminal.geometry
+      if (rows > now.rows && cols < now.cols) {
+        const reports = modeOn(REPORT_SIZE)
+        if (reports) setMode("MODE", REPORT_SIZE, false)
+        terminal.resize(now.cols, rows, cellWidth, cellHeight)
+        if (reports) setMode("MODE", REPORT_SIZE, true)
+      }
       terminal.resize(cols, rows, cellWidth, cellHeight)
       terminal.write(NOTHING)
     },
     colorSchemeReport(light) {
-      modeCfg.view.setUint16(modeAt, REPORT_COLOR_SCHEME, true)
-      modeCfg.view.setUint8(valueAt, 0)
-      b.check(
-        b.exports.ghostty_terminal_get(handle, b.abi.value("GhosttyTerminalData", "MODE"), modeCfg.pointer),
-        "get mode",
-      )
-      return modeCfg.view.getUint8(valueAt) !== 0 ? `\x1b[?997;${light ? 2 : 1}n` : null
+      return modeOn(REPORT_COLOR_SCHEME) ? `\x1b[?997;${light ? 2 : 1}n` : null
     },
   }
 }

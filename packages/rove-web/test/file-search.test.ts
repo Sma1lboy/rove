@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test"
 import type { SearchFile } from "@sma1lboy/rove-core/lib/pure/files/text-search-result.ts"
 import type { BridgeClient } from "../src/bridge.ts"
 import { jumpRanges } from "../src/browser/file-jump.ts"
-import { folderRows, splitFolder } from "../src/files/find-files.ts"
+import { folderRows, heldRows, splitFolder } from "../src/files/find-files.ts"
 import { recentFiles, rememberFile } from "../src/files/recent-files.ts"
 import {
   askSearch,
@@ -227,6 +227,14 @@ describe("finding a file to open", () => {
     expect(folderRows(listing, "", true).map((row) => row.open)).toEqual(["~/work/api/"])
     const own = { typed: "/h/work/api/", dir: "/h/work/api", files: ["a.ts"], root: "/h/work/api" }
     expect(folderRows(own, "a", false).map((row) => row.open)).toEqual(["a.ts"])
+  })
+
+  test("a held list answers a typed name with changed files first, unless it was cut short", () => {
+    const files = ["docs/read.md", "src/read.ts", "src/other.ts"]
+    const open = (truncated: boolean) =>
+      heldRows({ files, truncated }, "read", [], ["src/read.ts"]).map((row) => row.open)
+    expect(open(false)).toEqual(["src/read.ts", "docs/read.md"])
+    expect(open(true)).toEqual([])
   })
 
   test("the last file opened is first, once", () => {

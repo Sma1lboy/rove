@@ -3,6 +3,7 @@ import type { SessionTask } from "@sma1lboy/rove-core/usage-stats/by-session.ts"
 import fixture from "../../../rove-ios/Sources/RoveMobile/Demo/demo-fixture.json"
 import { sessionStarting } from "../new-session/opening-session.ts"
 import type { RelayTransport } from "../relay/relay-transport.ts"
+import { demoNoBoard, demoNoWorkspace } from "./bare.ts"
 import bots from "./bots-fixture.json"
 import { demoImageReply } from "./demo-images.ts"
 import { demoMediaReply } from "./demo-media.ts"
@@ -199,6 +200,8 @@ export function answer(op: string, args: Obj = {}, now = Date.now()): Json {
     op.startsWith("bots.owner")
   )
     return demoGroups(op, args) as unknown as Json
+  const none = demoNoBoard(op, args)
+  if (none) return none as unknown as Json
   if (query.has("archive") && ["builtinMods.list", "repos.list", "issue.repos", "issue.list"].includes(op))
     return demoKanban(op, args) as unknown as Json
   if (op.startsWith("doc.")) return demoDocs(op, args, now) as unknown as Json
@@ -302,6 +305,7 @@ export function answer(op: string, args: Obj = {}, now = Date.now()): Json {
   }
   if (op === "tasks.subscribe" && isObj(entry) && entry.attention)
     entry = { ...entry, attention: resolve(entry.attention, openedAt) }
+  if (op === "tasks.subscribe" && isObj(entry)) entry = demoNoWorkspace(entry) as unknown as Json
   return resolve(entry, now)
 }
 
