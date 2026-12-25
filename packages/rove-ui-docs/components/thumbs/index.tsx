@@ -13,7 +13,7 @@ export function Thumb({ name, className = "" }: { name: string; className?: stri
     <div
       inert
       aria-hidden="true"
-      className={`flex items-center justify-center overflow-hidden text-body text-foreground ${className}`}
+      className={`flex items-center justify-center overflow-x-clip text-body text-foreground ${className}`}
     >
       {THUMBS[name] ?? (Demo && <Demo />)}
     </div>

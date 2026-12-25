@@ -14,7 +14,7 @@ export function StillMenu() {
       <span className={menuItemClass({ selected: true })}>
         Rename<span className={menuKeyClass({ selected: true })}>r</span>
       </span>
-      <span className={menuItemClass({})}>
+      <span className={`${menuItemClass({})} narrow:hidden touch:hidden`}>
         Open in terminal<span className={menuKeyClass({})}>t</span>
       </span>
       <hr className={MENU_SEP} />
@@ -25,7 +25,7 @@ export function StillMenu() {
 
 function StillSheet({ children }: { children: ReactNode }) {
   return (
-    <div className="flex h-full w-56 flex-col justify-end self-end rounded-t-panel bg-canvas px-2 pt-8">
+    <div className="flex h-full w-56 flex-col justify-end self-end overflow-hidden rounded-t-panel bg-canvas px-2 pt-8">
       <div className="flex flex-col rounded-t-overlay bg-popover px-2 pb-2 shadow-popover">
         <span className="mx-auto mt-2 mb-1 h-1 w-9 rounded-full bg-border-strong" />
         {children}

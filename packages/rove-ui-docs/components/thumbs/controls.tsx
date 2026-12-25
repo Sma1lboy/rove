@@ -81,5 +81,9 @@ export const CONTROL_THUMBS: Record<string, ReactNode> = {
   ),
   "number-field": <NumberField label="Font size" value={13} min={10} max={24} onCommit={none} />,
   "toolbar-search": <ToolbarSearch label="Search sessions" value="" onChange={none} className="w-full max-w-52" />,
-  "pair-digits": <PairDigits label="Pairing code" verify="482915" />,
+  "pair-digits": (
+    <div className="[zoom:0.85]">
+      <PairDigits label="Pairing code" verify="482915" />
+    </div>
+  ),
 }

@@ -85,9 +85,9 @@ export const REST_THUMBS: Record<string, ReactNode> = {
     </span>
   ),
   "swipe-row": (
-    <div className="relative w-full max-w-60 overflow-hidden rounded-item bg-destructive text-body">
-      <span className="absolute inset-y-0 right-4 flex items-center font-semibold text-background">Delete</span>
-      <div className="relative -translate-x-18 bg-control py-3 pr-3 pl-21">Flaky upload test</div>
+    <div className="flex w-full max-w-60 overflow-hidden rounded-item text-body">
+      <span className="flex-1 bg-control p-3">Flaky upload test</span>
+      <span className="bg-destructive px-4 py-3 font-semibold text-background">Delete</span>
     </div>
   ),
   icons: (

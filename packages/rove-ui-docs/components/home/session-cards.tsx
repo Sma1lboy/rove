@@ -77,7 +77,7 @@ export function SessionCards() {
     <>
       <Card
         title="Sessions"
-        className="lg:col-span-4 lg:row-span-2"
+        className="xl:col-span-4 xl:row-span-2"
         aside={
           <Button tone="primary" onClick={add}>
             New session
@@ -99,7 +99,7 @@ export function SessionCards() {
 
       <Card
         title={current?.title ?? "No session"}
-        className="min-h-108 lg:col-span-5 lg:row-span-2"
+        className="min-h-108 xl:col-span-5 xl:row-span-2"
         aside={
           current && (
             <Button
