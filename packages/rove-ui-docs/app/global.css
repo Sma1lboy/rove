@@ -93,6 +93,14 @@
     background: transparent;
     color: var(--muted-foreground);
   }
+    white-space: nowrap;
+  }
+
+  @media (max-width: 639px) {
+    display: block;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {

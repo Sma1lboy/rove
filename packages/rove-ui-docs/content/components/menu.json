@@ -2,15 +2,41 @@
   "use": "For a short list of actions on one thing, opened from a button or a right-click. You hold the open state and pass it in.",
   "avoid": "To pick a value that stays chosen use Select, or OptionList inside a Popover. On a phone pass the same state to MenuSheet.",
   "keys": [
-    ["↑ ↓ / J K", "Move to the next or previous item, wrapping at the ends"],
-    ["Home / End", "Move to the first or last item"],
-    ["Enter", "Run the item, or open its submenu"],
-    ["→ / L", "Open the submenu of the item"],
-    ["← / H", "Close the submenu and go back to its parent"],
-    ["A–Z", "Run the item with that shortcut key, or move to the item whose label starts with what you type"],
-    ["Esc", "Close the menu, or the submenu you are in"]
+    [
+      "↑ ↓ / J K",
+      "Move to the next or previous item, wrapping at the ends"
+    ],
+    [
+      "Home / End",
+      "Move to the first or last item"
+    ],
+    [
+      "Enter",
+      "Run the item, or open its submenu"
+    ],
+    [
+      "→ / L",
+      "Open the submenu of the item"
+    ],
+    [
+      "← / H",
+      "Close the submenu and go back to its parent"
+    ],
+    [
+      "A–Z",
+      "Run the item with that shortcut key, or move to the item whose label starts with what you type"
+    ],
+    [
+      "Esc",
+      "Close the menu, or the submenu you are in"
+    ]
   ],
-  "related": ["menu-sheet", "popover", "option-list", "select"],
+  "related": [
+    "menu-sheet",
+    "popover",
+    "option-list",
+    "select"
+  ],
   "zh": {
     "description": "出现在屏幕某一点的右键菜单或下拉菜单：分区、多层子菜单、选中项、快捷键提示、方向键和 vim 键、输入字母定位，还会翻转位置留在窗口内。指针在一行上停 220 毫秒才打开子菜单，朝子菜单滑过去的途中它不会关，路过的行也不会触发。打开状态由你保存再传进来。",
     "use": "对某一样东西的几个动作，从按钮或右键打开时用。打开状态由你保存再传进来。",
@@ -32,7 +58,8 @@
       "unavailable": "不可选项",
       "context-menu": "右键菜单",
       "align-right": "右对齐",
-      "from-keyboard": "键盘打开"
+      "from-keyboard": "键盘打开",
+      "slide-to-a-submenu": "滑向子菜单"
     }
   }
 }
