@@ -21,7 +21,7 @@ function PropsTable({ type }: { type: ComponentProps<typeof TypeTable>["type"] }
 function ByHand({ children }: { children: ReactNode }) {
   return (
     <details className="group fold-ease mt-2">
-      <summary className="not-prose inline-flex min-h-8 cursor-pointer list-none items-center gap-1.5 rounded-control px-3 font-medium text-body text-muted-foreground transition-colors duration-120 hover:bg-secondary hover:text-foreground focus-visible:outline-1 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
+      <summary className="not-prose inline-flex min-h-8 cursor-pointer list-none items-center gap-1.5 rounded-control px-3 font-medium text-body text-muted-foreground transition-colors duration-120 hover:bg-control hover:text-foreground focus-visible:outline-1 focus-visible:outline-ring [&::-webkit-details-marker]:hidden">
         <Chevron right className="group-open:rotate-0" />
         Copy the files by hand
       </summary>

@@ -44,7 +44,7 @@ export function StatesCard() {
             aria-label={each}
             aria-pressed={each === state}
             onClick={() => setState(each)}
-            className="grid aspect-square place-items-center rounded-item transition-colors duration-120 hover:bg-accent focus-visible:outline-1 focus-visible:outline-ring aria-pressed:bg-secondary motion-reduce:transition-none"
+            className="grid aspect-square place-items-center rounded-item transition-colors duration-120 hover:bg-accent focus-visible:outline-1 focus-visible:outline-ring aria-pressed:bg-control motion-reduce:transition-none"
           >
             <AgentGlyph state={each} className={`size-6 ${each === "error" ? "text-destructive" : "text-primary"}`} />
           </button>

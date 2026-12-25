@@ -13,7 +13,7 @@ export function Stage({ style, tall, children }: { style?: CSSProperties; tall?:
   return (
     <div
       style={style}
-      className={`flex flex-wrap items-center justify-center gap-4 rounded-panel bg-panel px-4 py-10 text-body text-foreground sm:px-10 ${tall ? "min-h-56" : "min-h-36"}`}
+      className={`flex flex-wrap items-center justify-center gap-4 rounded-panel bg-panel px-4 py-10 text-body text-foreground sm:px-10 ${tall ? "min-h-56" : "min-h-36"} ${style ? "outline-6 outline-canvas" : ""}`}
     >
       {children}
     </div>
