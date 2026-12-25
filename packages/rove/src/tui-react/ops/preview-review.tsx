@@ -1,8 +1,9 @@
 /** @jsxImportSource @opentui/react */
 
 import { CodeRenderable, type DiffRenderable, type RGBA } from "@opentui/core"
-import { legendCap } from "@sma1lboy/rove-client/keys/help-groups.ts"
 import { bindByIds, findBinding } from "@sma1lboy/rove-client/keys/keybindings.ts"
+import { currentPrefixConfiguration } from "@sma1lboy/rove-client/keys/keymap-dispatch.ts"
+import { shortcutCaption } from "@sma1lboy/rove-client/keys/shortcut-reveal.ts"
 import {
   type DiffReviewApi,
   type DiffRow,
@@ -19,10 +20,11 @@ import { mixInk } from "../../tui/lib/breathe"
 import { followScrollTop } from "../../tui/panes/filetree/pane-core"
 import { RenameTaskDialog } from "../component/rename-task-dialog"
 import { useKeymapVersion } from "../context/keybindings"
+import { useOptionalFocus } from "../context/focus"
 import { useNotifications } from "../context/notifications"
 import { type Theme, useTheme } from "../context/theme"
 import { useT } from "../i18n"
-import { useBindings } from "../lib/keymap"
+import { currentBindingReachability, useBindingStackVersion, useBindings } from "../lib/keymap"
 import { useLatest } from "../lib/use-latest"
 import { useDialog } from "../ui/dialog"
 
@@ -82,6 +84,13 @@ function DiffReviewFooter(props: {
 }) {
   const { theme } = useTheme()
   const t = useT()
+  useKeymapVersion()
+  useBindingStackVersion()
+  const focusKey = shortcutCaption({
+    bindingId: useOptionalFocus()?.focused === "files" ? "focus.previous" : "focus.next",
+    reachability: currentBindingReachability(),
+    prefixKey: currentPrefixConfiguration().key,
+  })
   const here = props.comments.filter((c) => c.filePath === props.relPath).length
   return (
     <box
@@ -102,7 +111,7 @@ function DiffReviewFooter(props: {
       <text fg={theme.textMuted} wrapMode="word">
         {props.focused
           ? t("ops.preview.review.keysHint", reviewKeyCaps())
-          : t("ops.preview.review.focusHint", { key: legendCap("focus.next") ?? "f4" })}
+          : t("ops.preview.review.focusHint", { key: focusKey ?? t("ops.preview.review.click") })}
       </text>
     </box>
   )
