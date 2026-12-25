@@ -1,3 +1,4 @@
+import { bracketedPasteActive } from "@sma1lboy/rove-core/engine/session/paste-readiness.ts"
 import {
   freshModeTrack,
   scanTerminalModes,
@@ -32,6 +33,12 @@ const SETUPS: Record<string, string> = {
 }
 
 describe.each(Object.entries(SETUPS))("terminal mode tracking after %s", (_name, setup) => {
+  it("a message sent once the startup output has scrolled out of the buffer is still pasted at once", () => {
+    const track = freshModeTrack()
+    scanTerminalModes(track, setup)
+    expect(bracketedPasteActive(terminalModePreamble(track.modes))).toBe(track.modes.bracketedPaste)
+  })
+
   it("answers a Kitty graphics query before the DA1 that follows it", () => {
     const track = freshModeTrack()
     const q = (keys: string) => `\x1b_G${keys};AAAA\x1b\\`
