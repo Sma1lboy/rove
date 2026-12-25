@@ -1,6 +1,7 @@
 import type { GhosttyTerminal } from "../../ghostty/terminal.ts"
 import { activeStream } from "../../ui.ts"
 import { createKeysOut } from "../input/keys-out.ts"
+import type { StreamHold } from "../stream/stream-hold.ts"
 import { syncTermColors, termFontSize, termLook } from "../term-look.ts"
 import {
   type AttachReply,
@@ -17,7 +18,7 @@ import type { MountOpts } from "../xterm/term-mount.ts"
 import { createReplyGate } from "../xterm/term-replies.ts"
 import type { createGhosttyCover } from "./term-ghostty-cover.ts"
 import type { createReveal } from "./term-ghostty-reveal.ts"
-import { type claimGhosttyStream, repaintGhostty, withReset } from "./term-ghostty-runtime.ts"
+import { repaintGhostty, withReset } from "./term-ghostty-runtime.ts"
 import type { GhosttyScrollHandle } from "./term-ghostty-scroll.ts"
 
 export interface EarlyGhosttyAttach {
@@ -65,7 +66,7 @@ export interface GhosttyStreamDeps {
   readonly expected: string
   readonly gterm: GhosttyTerminal
   readonly cover: ReturnType<typeof createGhosttyCover>
-  readonly ownership: ReturnType<typeof claimGhosttyStream>
+  readonly ownership: StreamHold
   readonly reveal: ReturnType<typeof createReveal>
   readonly smooth: GhosttyScrollHandle
   readonly sized: () => boolean
@@ -211,6 +212,7 @@ export function createGhosttyStream(d: GhosttyStreamDeps) {
     const queue = pre?.queued ?? []
     held = queue
     stream = null
+    ownership.hold()
     try {
       if (sized()) gterm.fit()
       const { cols, rows } = gterm.geometry
@@ -238,6 +240,7 @@ export function createGhosttyStream(d: GhosttyStreamDeps) {
       finalizeAttachPaint(d, res, sizeMismatch, nudgeRepaint)
     } catch (err) {
       if (isDisposed() || thisAttach !== latestAttach) return
+      ownership.lapse()
       const notice = noticeForAttachError(err)
       if (notice) o.setNotice(notice)
     } finally {
@@ -257,6 +260,7 @@ export function createGhosttyStream(d: GhosttyStreamDeps) {
     isAlive: () => alive,
     replies,
     attach,
+    lapse: ownership.lapse,
     noteRendered: () => {},
     dispose() {
       early?.stopListening()

@@ -9,6 +9,7 @@ import { activeStream, layoutMoving } from "../../ui.ts"
 import { attachDictationGuard } from "../composer/term-dictation.ts"
 import { createTyping } from "../composer/term-typing.ts"
 import { createKeysOut } from "../input/keys-out.ts"
+import { type StreamHold, holdStream } from "../stream/stream-hold.ts"
 import { type Notice, type TermHandle, streamKey } from "../term-contract.ts"
 import { termScrollbackRows } from "../term-engine.ts"
 import { ctrlChord } from "../term-keys.ts"
@@ -56,34 +57,6 @@ export interface MountOpts {
   readonly focusOnMount: () => boolean
   readonly snapshot?: string
   readonly onPainted?: () => void
-}
-
-const attachments = new WeakMap<BridgeClient, Map<string, { owners: number; attached: boolean }>>()
-
-function claimStreamOwnership(client: BridgeClient, expected: string) {
-  let owned = attachments.get(client)
-  if (!owned) {
-    owned = new Map()
-    attachments.set(client, owned)
-  }
-  const ownership = owned.get(expected) ?? { owners: 0, attached: false }
-  ownership.owners++
-  owned.set(expected, ownership)
-  const detach = () => void client.request("term.detach", { stream: expected }).catch(() => {})
-  return {
-    markAttached() {
-      const current = owned.get(expected)
-      if (current) current.attached = true
-      else detach()
-    },
-    release() {
-      ownership.owners--
-      if (ownership.owners === 0) {
-        owned.delete(expected)
-        if (ownership.attached) detach()
-      }
-    },
-  }
 }
 
 function createPaintGate(term: Terminal, el: HTMLElement, onPainted: () => void): (drawn: boolean) => void {
@@ -146,7 +119,7 @@ interface XtermStreamDeps {
   readonly term: Terminal
   readonly images: ReturnType<typeof attachKittyImages>
   readonly cover: ReturnType<typeof createCover>
-  readonly ownership: ReturnType<typeof claimStreamOwnership>
+  readonly ownership: StreamHold
   readonly painted: (drawn: boolean) => void
   readonly getScroll: () => XtermScrollController
   readonly isDisposed: () => boolean
@@ -255,12 +228,14 @@ function createXtermStream(d: XtermStreamDeps) {
     const queue: Array<{ bytes: Uint8Array; chars: number }> = []
     held = queue
     stream = null
+    ownership.hold()
     try {
       const res = await requestTermAttach(client, o, term.cols, term.rows)
       ownership.markAttached()
       if (!d.isDisposed() && thisAttach === latestAttach) applyAttached(res, queue)
     } catch (err) {
       if (d.isDisposed() || thisAttach !== latestAttach) return
+      ownership.lapse()
       const notice = noticeForAttachError(err)
       if (notice) o.setNotice(notice)
     } finally {
@@ -280,6 +255,7 @@ function createXtermStream(d: XtermStreamDeps) {
     isAlive: () => alive,
     replies,
     attach,
+    lapse: ownership.lapse,
     dispose() {
       offEvents()
       acks.dispose()
@@ -303,7 +279,8 @@ function bindXtermAppearanceAndSize(d: {
   let attachWhenSized = false
   const offOpen = client.onOpen(() => {
     attachWhenSized = !sized()
-    if (!attachWhenSized) void io.attach()
+    if (attachWhenSized) io.lapse()
+    else void io.attach()
   })
   const claimSize = () => resizer.claim(term.cols, term.rows)
   const resize = term.onResize(({ cols, rows }) => resizer.schedule(cols, rows))
@@ -420,7 +397,7 @@ export function mountTerminal(o: MountOpts): TermHandle {
   if (o.focusOnMount()) term.focus()
 
   const expected = streamKey(taskId, tabId, o.leafId)
-  const ownership = claimStreamOwnership(client, expected)
+  const ownership = holdStream(client, expected)
   let disposed = false
   const painted = createPaintGate(term, el, () => {
     if (!disposed) o.onPainted?.()
