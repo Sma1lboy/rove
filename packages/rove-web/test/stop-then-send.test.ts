@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test } from "bun:test"
 import type { AppModel } from "../src/model.ts"
 import { createStore } from "../src/store.ts"
+import { noteCompositionEnd, noteCompositionStart, resetCompositionEnd } from "../src/terminal/composer/ime.ts"
 import { ANSWER_MS, stopTurn } from "../src/terminal/composer/stop-turn.ts"
 import { draftKey, getDraft, setDraft } from "../src/terminal/composer/term-drafts.ts"
 import { liveKey } from "../src/transcript/headless-live.ts"
@@ -38,6 +39,7 @@ const steps =
   }
 
 const clear = () => {
+  resetCompositionEnd()
   outbox.set({})
   screenFacts.set({})
   toasts.set([])
@@ -72,6 +74,42 @@ test("Stop, a new message, the stopped one coming back and a half-typed draft al
   expect(ui.log).toEqual(["ESC", "ESC", "tab.send new message"])
   expect(getDraft(box)).toBe("stopped  words\nhalf typed")
   expect(stops.get()).toEqual({})
+})
+
+test("words being chosen in an input method are left alone, and the waiting message does not wait for them", async () => {
+  const ui = fixture()
+  engine(true)
+  const doc: { activeElement?: unknown } = {}
+  const field = { isConnected: true, ownerDocument: doc } as unknown as Element
+  doc.activeElement = field
+  let sent: Promise<unknown> | undefined
+  const boxes: string[] = []
+  await stopTurn(
+    ui.model,
+    taskId,
+    tabId,
+    "旧消息",
+    steps([
+      () => {
+        sent = deliver(ui.model, taskId, tabId, "新消息", true)
+        noteCompositionStart(field)
+        setDraft(box, "ni hao")
+      },
+      () => engine(false, "旧消息"),
+      () => {},
+      () => engine(false, ""),
+      () => boxes.push(getDraft(box)),
+      () => {
+        boxes.push(getDraft(box))
+        setDraft(box, "你好")
+        noteCompositionEnd(Number.NEGATIVE_INFINITY)
+      },
+    ]),
+  )
+  await sent
+  expect(boxes).toEqual(["ni hao", "ni hao"])
+  expect(getDraft(box)).toBe("旧消息\n你好")
+  expect(ui.log).toEqual(["ESC", "ESC", "tab.send 新消息"])
 })
 
 test("an engine that never stops gives Stop back, says so, and the waiting message goes out once", async () => {

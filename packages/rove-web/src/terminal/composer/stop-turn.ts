@@ -6,6 +6,7 @@ import { stops } from "../../transcript/outbox-store.ts"
 import { hasLiveScreen, screenFacts } from "../../transcript/screen-chat.ts"
 import { toast } from "../../ui.ts"
 import { streamKey } from "../term-contract.ts"
+import { choosingWords } from "./ime.ts"
 import { draftKey, getDraft, setDraft } from "./term-drafts.ts"
 
 const ESC = "\x1b"
@@ -57,18 +58,14 @@ export function stopTurn(model: AppModel, taskId: string, tabId: string, sent: s
   const at = liveKey(taskId, tabId)
   const going = stops.get()[at]
   if (going) return going
+  let left: string | null = null
   const run = async () => {
     try {
       const unanswered = Symbol()
       const asked = model.client.request("tab.interrupt", { taskId, tabId })
       if ((await Promise.race([asked, wait(ANSWER_MS).then(() => unanswered)])) === unanswered)
         return toast(t("chatbar.stillWorking"), "error")
-      const left = await reclaimStopped(model, taskId, tabId, wait)
-      if (left === null) return
-      const back = squash(left) === squash(sent) ? sent : left
-      const box = draftKey(taskId, tabId)
-      const typed = getDraft(box)
-      setDraft(box, typed.trim() ? `${back}\n${typed}` : back)
+      left = await reclaimStopped(model, taskId, tabId, wait)
     } catch (e) {
       toast(e instanceof Error ? e.message : String(e), "error")
     }
@@ -78,7 +75,14 @@ export function stopTurn(model: AppModel, taskId: string, tabId: string, sent: s
     stops.set(rest)
   })
   stops.set({ ...stops.get(), [at]: stop })
-  return stop
+  return stop.then(async () => {
+    if (left === null) return
+    while (choosingWords()) await wait(STEP_MS)
+    const back = squash(left) === squash(sent) ? sent : left
+    const box = draftKey(taskId, tabId)
+    const typed = getDraft(box)
+    setDraft(box, typed.trim() ? `${back}\n${typed}` : back)
+  })
 }
 
 export const useStopping = (taskId: string, tabId: string): boolean =>
