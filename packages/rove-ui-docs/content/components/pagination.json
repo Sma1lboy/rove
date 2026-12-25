@@ -3,6 +3,10 @@
   "avoid": "For a feed people read top to bottom, load more as they scroll.",
   "keys": [["Tab", "Move between previous, the pages and next"], ["Enter / Space", "Go to the focused page"]],
   "related": ["data-table", "tabs"],
+  "lines": {
+    "compact": "`compact` drops the page numbers and shows the current page and the total between the two arrows, as a narrow window does anyway.",
+    "few-and-many": "Four pages all get a number; with 1200, `around` sets how many neighbours of the current page stay between the gaps."
+  },
   "zh": {
     "description": "页码加上一页、下一页。深色药丸滑到选中的那一页，范围很长时中间折成省略，手机上变成“3 of 12”。",
     "use": "分了页的长列表，而且会有人在页之间跳来跳去。",
@@ -14,6 +18,10 @@
     "examples": {
       "compact": "紧凑",
       "few-and-many": "页数多与少"
+    },
+    "lines": {
+      "compact": "`compact` 去掉页码，只在两个箭头之间显示当前页和总页数，窄窗口下本来也是这样。",
+      "few-and-many": "4 页时每页都有页码；1200 页时由 `around` 决定当前页两侧各保留几个页码，其余收成省略号。"
     }
   }
 }

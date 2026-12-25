@@ -3,6 +3,9 @@
   "avoid": "It cannot be pressed. For a box the reader ticks, use CheckRow or its Checkbox.",
   "keys": [],
   "related": ["check-row", "chat-row"],
+  "lines": {
+    "states": "`done` only draws the box: it is an image labelled done or not done, not a control, and sits in the list's left padding."
+  },
   "zh": {
     "description": "渲染后的 markdown 里，任务列表每一项前面的那个框，勾上或空着。",
     "use": "渲染 markdown 的任务列表时用，比如 agent 列出的计划。它只表示这一项做没做完。",
@@ -10,6 +13,9 @@
     "keys": [],
     "examples": {
       "states": "两种状态"
+    },
+    "lines": {
+      "states": "`done` 只负责画出方框；它是一张带「已完成 / 未完成」标签的图，不是可点的控件，位置落在列表的左内边距里。"
     }
   }
 }

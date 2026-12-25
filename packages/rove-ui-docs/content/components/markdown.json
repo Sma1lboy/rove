@@ -2,6 +2,10 @@
   "use": "For text a model wrote, settled or still streaming.",
   "avoid": "Not for your own static pages; render those at build time. For one line with `code` in it, codeText is enough.",
   "related": ["code-block", "message"],
+  "lines": {
+    "streaming": "`streaming` shows a pulsing dot after the last block and closes unfinished bold, code and links, so half-arrived syntax never shows raw.",
+    "long-words": "Long paths, URLs and Chinese without spaces break anywhere to stay inside the column; nested lists keep their own markers."
+  },
   "zh": {
     "description": "渲染模型用 Markdown 写的回答：标题、列表、任务列表、表格、引用、链接、行内代码，以及放进 CodeBlock 的围栏代码。流式输出时先扣住没写完的语法（没闭合的 **粗体**、缺结尾的链接、还没有分隔线的表头），文字不会跳动，而且只重画最后一个区块。",
     "use": "模型写的文字，已经写完或还在流式输出都行。",
@@ -10,6 +14,10 @@
     "examples": {
       "streaming": "流式输出",
       "long-words": "长单词"
+    },
+    "lines": {
+      "streaming": "`streaming` 在最后一块后面显示一个跳动的圆点，并补全没写完的加粗、代码和链接，不会露出半截语法。",
+      "long-words": "很长的路径、URL 和没有空格的中文可以在任意位置断行，不会超出栏宽；嵌套列表各自保留自己的符号。"
     }
   }
 }

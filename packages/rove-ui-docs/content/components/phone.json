@@ -7,6 +7,20 @@
     ["Enter", "Follow a PhoneActions item that has an href"]
   ],
   "related": ["sheet", "swipe-row", "nav-row", "settings-rows"],
+  "lines": {
+    "glass-buttons": "`NavButton` picks its icon from `kind`; `GlassButton` takes any icon as children and uses `label` for the accessible name and tooltip.",
+    "bar": "`title` truncates beside the back button, `back.kind` set to `close` swaps the chevron for a cross, and children sit at the trailing end.",
+    "title": "`PhoneTitle` renders the page's `h1` in 30px type; put it above the first `PhoneGroup` of a top-level screen.",
+    "group": "`label` puts a small heading above the card; `inset` swaps the outlined panel for a filled one that sits on another card.",
+    "facts": "`PhoneFact` puts the label left and the value right on up to two lines; `onClick` makes the row a button with a chevron.",
+    "actions": "Actions share the width; `tone: \"accent\"` fills one, `glyph` makes a square icon button, and `href` renders a link that opens a new tab.",
+    "group-head": "Pressing the label calls `onToggle` and a chevron shows only while `collapsed`; `add` puts a plus button at the trailing end.",
+    "status-row": "Changing the `flash` number replays a fading highlight on the row, so press the first row; `dim` mutes the title of a finished session.",
+    "bar-center": "`center` replaces `title` with your own node, centred between the side buttons and cut to the room they leave.",
+    "busy-action": "`busy` adds moving dots after the label but does not block presses, so pass `disabled` with it.",
+    "nav-row": "`PhoneNavRow` takes an icon and a label and always ends in a chevron; `note` sits just before it, here an unread count.",
+    "fold-row": "`PhoneFoldRow` sits under a parent row and only reports `onToggle`; you render the child rows, and `a11y` is what a screen reader hears."
+  },
   "zh": {
     "description": "拼出一个手机页面的各个部件：浮在内容上方的磨砂玻璃按钮、带返回或关闭的顶栏、大标题、分组卡片、列表行、可以点开的信息行、底部一排大按钮，以及可以折叠的分组标题。",
     "use": "搭手机页面时用：带返回或关闭的顶栏、大标题、分组卡片里的行、底部一排大按钮。这些部件的尺寸按拇指来定。",
@@ -25,6 +39,20 @@
       "busy-action": "执行中的动作",
       "nav-row": "导航行",
       "fold-row": "折叠子行"
+    },
+    "lines": {
+      "glass-buttons": "`NavButton` 按 `kind` 选图标；`GlassButton` 接受任意图标作为子元素，`label` 用作无障碍名称和悬浮提示。",
+      "bar": "`title` 紧跟返回按钮，放不下就截断；`back.kind` 设为 `close` 把箭头换成叉，子元素排在末端。",
+      "title": "`PhoneTitle` 渲染页面的 `h1`，字号 30px，放在顶层页面第一个 `PhoneGroup` 的上方。",
+      "group": "`label` 在卡片上方加一个小标题；`inset` 把描边面板换成填充样式，用在已经放在卡片上的分组里。",
+      "facts": "`PhoneFact` 标签在左、值在右，值最多两行；传 `onClick` 后整行变成带箭头的按钮。",
+      "actions": "各动作平分宽度；`tone: \"accent\"` 填充主色，`glyph` 变成方形图标按钮，`href` 渲染成在新标签页打开的链接。",
+      "group-head": "点标签会调用 `onToggle`，箭头只在 `collapsed` 时出现；`add` 在末端加一个加号按钮。",
+      "status-row": "`flash` 的数字一变，行上就重放一次渐隐高亮，点第一行可以看到；`dim` 把已结束会话的标题调淡。",
+      "bar-center": "`center` 用你自己的节点代替 `title`，在两侧按钮之间居中，并按剩余宽度截断。",
+      "busy-action": "`busy` 在标签后加上跳动的点，但不会拦住点击，所以要同时传 `disabled`。",
+      "nav-row": "`PhoneNavRow` 接受图标和标签，末尾总有一个箭头；`note` 排在箭头前面，这里放的是未读数。",
+      "fold-row": "`PhoneFoldRow` 放在父行下面，只负责回调 `onToggle`，子行由你自己渲染；`a11y` 是读屏软件读出的文字。"
     }
   }
 }

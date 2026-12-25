@@ -6,6 +6,14 @@
     ["Tab", "Move to the next row, or to the button on the right"]
   ],
   "related": ["task-box", "switch", "option-list", "settings-rows"],
+  "lines": {
+    "list": "The whole row is the label, so a press anywhere on it calls `onToggle`; the parent keeps the list of checked names.",
+    "disabled": "`disabled` dims the row, removes the hover fill and always draws the box unchecked.",
+    "action": "`right` sits outside the label, so its button still works on a disabled row and never toggles the box.",
+    "without-subtitle": "Leave out `subtitle` and the row is one line, with the name centred against the box and icon.",
+    "checkbox": "This `Checkbox` is the bare box over a native input; wrap it in your own `label` to give it text.",
+    "long-name": "Long names and subtitles are cut to one line and shown in full on hover; the `right` button keeps its width."
+  },
   "zh": {
     "description": "可以勾选的一行：一个复选框、一个图标、一个名字和可选的第二行文字，右边留了放按钮的位置。整行都是 label，点哪里都能勾。",
     "use": "列表里可以勾任意多项时用：要添加的仓库、要删除的分支。右边的位置放这一行自己的一个小按钮。",
@@ -18,6 +26,14 @@
       "without-subtitle": "没有副标题",
       "checkbox": "单独的复选框",
       "long-name": "长名字"
+    },
+    "lines": {
+      "list": "整行都是 label，点哪里都会调用 `onToggle`；勾选了哪些由父组件自己记。",
+      "disabled": "`disabled` 让整行变淡、悬停不再变色，复选框始终显示为未勾选。",
+      "action": "`right` 在 label 外面，所以禁用的行里按钮照样能点，点它也不会改变勾选。",
+      "without-subtitle": "不传 `subtitle` 时只有一行，名字和复选框、图标垂直居中。",
+      "checkbox": "这个 `Checkbox` 只是套在原生 input 上的方框，文字要自己用 `label` 包起来。",
+      "long-name": "太长的名字和副标题只显示一行，悬停时显示全文；`right` 里的按钮宽度不变。"
     }
   }
 }

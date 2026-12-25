@@ -2,6 +2,11 @@
   "use": "One thing on a page that stands apart from its neighbours: a session, a setting group, a number.",
   "avoid": "A row in a list is not a card, use a rounded row. For the head of a card you connect or configure, use CardHead.",
   "related": ["card-head", "stat", "section"],
+  "lines": {
+    "inset": "`CardInset` is a block that sits close to the card edge, with a corner radius derived from the card's own.",
+    "footer-line": "`line` gives `CardFooter` a hairline on top instead of the default darker inset strip.",
+    "pressable": "`cardClass` with `press` puts the card look on a `button`, with hover, pressed and focus states."
+  },
   "zh": {
     "description": "大圆角的白色盒子，装页面上的一样东西：一行标题，下面放任意内容，底部一条操作栏。嵌在里面的区块用卡片的圆角减去间距，两条弧线保持平行。",
     "use": "页面上和旁边内容分开的一样东西：一个会话、一组设置、一个数字。",
@@ -11,6 +16,11 @@
       "inset": "内嵌区块",
       "footer-line": "底栏分隔线",
       "pressable": "可点击"
+    },
+    "lines": {
+      "inset": "`CardInset` 是贴近卡片边缘的一块区域，圆角由卡片的圆角换算而来。",
+      "footer-line": "`line` 让 `CardFooter` 只在上方画一条细线，不用默认那种颜色更深的内嵌底栏。",
+      "pressable": "`cardClass` 加上 `press` 可以把卡片样式用在 `button` 上，带悬停、按下和焦点状态。"
     }
   }
 }

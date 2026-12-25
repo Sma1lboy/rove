@@ -24,6 +24,10 @@
     "text-field",
     "field"
   ],
+  "lines": {
+    "verify": "`onComplete` fires when the last box fills; `state` then locks the boxes while `busy` and colours them for `valid` or `invalid`.",
+    "letters-and-masked": "`pattern=\"alphanumeric\"` accepts letters and uppercases them, `length` above 4 splits into two groups, and `mask` shows a dot per character."
+  },
   "zh": {
     "description": "分格输入的一次性验证码，底下是一个真输入框，粘贴和短信自动填充都能用。",
     "use": "邮件、短信发来的短码，或另一台设备上显示的码。",
@@ -49,6 +53,10 @@
     "examples": {
       "verify": "校验",
       "letters-and-masked": "字母和遮挡"
+    },
+    "lines": {
+      "verify": "填满最后一格时触发 `onComplete`；之后 `state` 为 `busy` 时锁住输入，`valid` 和 `invalid` 分别变绿和变红。",
+      "letters-and-masked": "`pattern=\"alphanumeric\"` 接受字母并转成大写，`length` 超过 4 会分成两组，`mask` 把每个字符显示成圆点。"
     }
   }
 }

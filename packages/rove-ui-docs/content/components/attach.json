@@ -20,6 +20,12 @@
     "sheet",
     "phone"
   ],
+  "lines": {
+    "pending": "An item with `pending` is half transparent and pulses until the upload ends; `onRemove` adds the remove button shown on hover.",
+    "read-only": "Leave out `onRemove` and the tiles have no remove button, as in a message that was already sent.",
+    "sheet": "`AttachSheet` offers photos, camera and files; once you pick something it closes and hands the files to `onFiles`.",
+    "loading-a-thumbnail": "A `thumb` fades in once it loads; if it fails, or there is none, the tile shows a file icon and the extension."
+  },
   "zh": {
     "description": "把附加的文件排成一行缩略图，可以逐个移除；另外还有手机上用来添加照片、拍照或选文件的底部面板。图片加载完才淡入方格，加载失败的按文件显示。",
     "use": "AttachThumbs 放在输入框上方，显示这条消息附带的文件；不传 onRemove 就只读。AttachSheet 是手机上打开的底部面板，用来添加照片、拍照或选文件。",
@@ -34,6 +40,12 @@
       "read-only": "只读",
       "sheet": "底部面板",
       "loading-a-thumbnail": "缩略图加载中"
+    },
+    "lines": {
+      "pending": "带 `pending` 的文件半透明并且闪动，直到上传结束；传了 `onRemove`，悬停时才有删除按钮。",
+      "read-only": "不传 `onRemove` 就没有删除按钮，适合已经发出去的消息。",
+      "sheet": "`AttachSheet` 提供照片、相机和文件三个入口；选完后它自己关闭，并把文件交给 `onFiles`。",
+      "loading-a-thumbnail": "`thumb` 加载完才淡入；加载失败或者没给 `thumb` 时，显示文件图标和扩展名。"
     }
   }
 }

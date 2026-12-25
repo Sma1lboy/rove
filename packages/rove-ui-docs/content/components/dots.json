@@ -3,6 +3,9 @@
   "avoid": "To show what state a session is in use StatusDots. For content that is still loading use Pending or Stale.",
   "keys": [],
   "related": ["status-dots", "stale", "agent-status"],
+  "lines": {
+    "colour": "The dots are painted in `currentColor`, so they take the text colour of whatever they sit in."
+  },
   "zh": {
     "description": "三个点轮流跳动，表示正在等待。",
     "use": "正在等某件事、又没有进度可显示时，放在几个字旁边。点的颜色跟随周围的文字。",
@@ -10,6 +13,9 @@
     "keys": [],
     "examples": {
       "colour": "颜色"
+    },
+    "lines": {
+      "colour": "三个点用 `currentColor` 上色，放在哪段文字里就是哪段文字的颜色。"
     }
   }
 }

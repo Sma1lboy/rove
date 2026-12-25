@@ -5,6 +5,11 @@
     ["Enter / Space", "SectionPending after a failure: press Retry"]
   ],
   "related": ["dots", "error-line", "status-dots"],
+  "lines": {
+    "toggle": "`stale` dims and blurs the old content in place, makes it unselectable and sets `aria-busy`, so the layout holds while fresh data loads.",
+    "pending": "`rows` sets how many bars, `row` is the height class of one row so they match the real list, and `label` is read to screen readers.",
+    "section-pending": "`failed` switches the same slot from loading bars to an error line showing `error` and a Retry button that calls `onRetry`."
+  },
   "zh": {
     "description": "内容还在加载时的两种样子：Pending 是在内容将出现的位置跳动的色条，等 300 毫秒才出现，很快就到的内容不会闪一下；Stale 把上一次的值调暗并略微模糊，新值到了再恢复清晰。SectionPending 多一个加载失败的状态，带 Retry。",
     "use": "内容还在加载时用。还没有东西可显示用 Pending，手里有上一次的值用 Stale，加载可能失败、需要 Retry 用 SectionPending。",
@@ -14,6 +19,11 @@
       "toggle": "切换",
       "pending": "加载中",
       "section-pending": "加载失败"
+    },
+    "lines": {
+      "toggle": "`stale` 让旧内容原地变淡变糊、不可选中，并加上 `aria-busy`，新数据回来之前布局不动。",
+      "pending": "`rows` 定条数，`row` 传单行的高度类名，让占位条和真实列表等高，`label` 是读屏软件读出的文字。",
+      "section-pending": "`failed` 让同一个位置从占位条换成一行错误，显示 `error` 的内容，旁边的重试按钮调用 `onRetry`。"
     }
   }
 }

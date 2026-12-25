@@ -6,6 +6,20 @@
     ["Tab", "Move to the next button"]
   ],
   "related": ["chat-row", "attach", "menu", "text-field"],
+  "lines": {
+    "send-or-stop": "`ready` enables the send button, `busy` dims it while sending, and `stops` swaps it for a stop button.",
+    "context-ring": "`percent` fills the ring; it turns amber from 70 and red from 90, and `label` is the tooltip and the accessible name.",
+    "chat-chip": "`ChatChip` shows only the icon and keeps `label` for screen readers; `CHAT_CHIP` is the same shape for a chip with text.",
+    "queue": "Type and submit to add a row; Edit puts a row's text back in the field and Remove drops it.",
+    "queue-send-now": "`onNow` adds a send-now arrow to each row; a row that `fixed` marks as already going out has no buttons.",
+    "picker-menu": "`head` starts a group, `at` is the highlighted row, and rows with `session` get an at sign unless `lead` gives another icon.",
+    "picker-menu-empty": "With no `rows` the menu stays open and shows the `empty` text.",
+    "jump-to-latest": "`JumpToLatest` is only the button; this example shows it once the list is scrolled more than 24px from the bottom.",
+    "composer": "All the parts in one form: type @ or / for the menu, and messages sent while the agent works join the queue.",
+    "tool-buttons": "`chatTool(true)` gives the tinted on state, and `chatMic(true)` widens the mic button to show the recording time.",
+    "queue-pending": "An item with `pending` has dimmed text, `before` puts a node ahead of the text, and long text is cut to one line.",
+    "picker-rows": "`dim` fades a row that cannot be used right now, and `trail` puts a short reason or value at its right end."
+  },
   "zh": {
     "description": "聊天输入区的各个部件：CHAT_PANEL 是它们所在的圆角面板，ChatBar 负责排按钮，SendOrStop 是圆形的发送按钮、会变成停止按钮，ContextRing 显示上下文用了多少，PickerMenu 是 @ 和 / 补全的列表，QueueRows 是排队等着发送的消息，JumpToLatest 滚回最底部。",
     "use": "做和 agent 聊天的输入区时用。输入框你自己提供，再用这些部件搭在它周围。PickerMenu 自己不监听按键：由你的输入框用方向键移动选中项，按 Enter 时调用 onPick。",
@@ -27,6 +41,20 @@
       "tool-buttons": "工具按钮",
       "queue-pending": "发送中的消息",
       "picker-rows": "变暗和带备注的行"
+    },
+    "lines": {
+      "send-or-stop": "`ready` 让发送按钮可点，`busy` 在发送途中把它变淡，`stops` 把它换成停止按钮。",
+      "context-ring": "`percent` 决定圆环填多少；到 70 变成琥珀色，到 90 变红；`label` 既是悬浮提示也是读屏软件读到的名字。",
+      "chat-chip": "`ChatChip` 只显示图标，`label` 留给读屏软件；要显示文字的标签用同一套样式 `CHAT_CHIP`。",
+      "queue": "输入后提交会多出一行；点编辑把那一行的文字放回输入框，点删除去掉它。",
+      "queue-send-now": "传了 `onNow`，每一行多一个立即发送的箭头；被 `fixed` 标成正在发送的那一行没有按钮。",
+      "picker-menu": "`head` 开始一个分组，`at` 是高亮的那一行；带 `session` 的行默认显示 @ 图标，`lead` 可以换成别的。",
+      "picker-menu-empty": "`rows` 为空时列表不会消失，而是显示 `empty` 里的文字。",
+      "jump-to-latest": "`JumpToLatest` 只是一个按钮；这个例子在列表离底部超过 24px 时才显示它。",
+      "composer": "所有部件拼成一个表单：输入 @ 或 / 弹出补全列表，agent 还在干活时发出的消息会进队列。",
+      "tool-buttons": "`chatTool(true)` 是带底色的开启状态；`chatMic(true)` 把麦克风按钮拉宽，用来显示录音时长。",
+      "queue-pending": "带 `pending` 的消息文字变淡，`before` 在文字前面放一个节点，太长的文字只显示一行。",
+      "picker-rows": "`dim` 把暂时用不了的行变淡，`trail` 在行尾放一句原因或一个数值。"
     }
   }
 }

@@ -8,6 +8,10 @@
     ["Esc", "Cancel a drag in progress"]
   ],
   "related": ["section", "swipe-row", "phone"],
+  "lines": {
+    "edge": "`onResize` reports pixels moved since the drag began; `onNudge` makes the grip focusable and reports 16px per arrow key, 64 with Shift.",
+    "left-edge": "`edge=\"left\"` puts the grip on the left side; subtract the reported distance, because dragging left makes this panel wider."
+  },
   "zh": {
     "description": "面板边上那条可以拖动改宽度的细条。悬停时显示一条线和一个小滑块，指针事件的处理函数由你传入。",
     "use": "侧边面板的宽度可以调时，放在它的边上。把它放进一个有定位的面板里，edge 设成它所在的那一侧。同时传 onNudge，这样用键盘也能改宽度。",
@@ -16,6 +20,10 @@
     "examples": {
       "edge": "右边缘",
       "left-edge": "左边缘"
+    },
+    "lines": {
+      "edge": "`onResize` 给出从开始拖动算起移动的像素；`onNudge` 让手柄可聚焦，每按一次方向键报 16px，按住 Shift 是 64px。",
+      "left-edge": "`edge=\"left\"` 把手柄放在左侧；往左拖是变宽，所以要把回报的距离减掉而不是加上。"
     }
   }
 }

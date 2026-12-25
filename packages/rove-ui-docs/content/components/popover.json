@@ -6,6 +6,15 @@
     ["Esc", "Close the panel and put focus back on the button"]
   ],
   "related": ["option-list", "menu", "select", "sheet"],
+  "lines": {
+    "with-options": "The children function receives `close`; call it after a pick so the popover shuts and focus returns to the button.",
+    "align-end": "`align=\"end\"` lines the popover up with the button's trailing edge; by default it starts at the leading edge and flips only when it would overflow.",
+    "disabled": "`disabled` stops the button opening anything; `title` is still set on it, so use it to say why.",
+    "text-size": "Popover content is 12px by default; `sans` switches it to the 13px body size for running text.",
+    "callbacks": "`onOpen` runs each time the button opens the popover, before the content renders; the counter here counts those calls.",
+    "narrow": "`narrow` forces the content into a bottom sheet; left unset, the popover does this by itself when the viewport is under 560px.",
+    "long-label": "A string `label` is cut with an ellipsis once the button reaches its container's width; the button never grows past it."
+  },
   "zh": {
     "description": "一个按钮加一块浮层，里面放什么都行：浮层在按钮上方打开，会翻转和平移留在屏幕内，窗口太矮放不下时在里面滚动，按 Escape 或点外面关闭，在手机上变成底部面板。",
     "use": "按钮点开一小块浮层时用，里面可以是详情、一列选项或短表单。在手机上它自己会变成底部面板。",
@@ -19,6 +28,15 @@
       "callbacks": "回调",
       "narrow": "变成底部面板",
       "long-label": "长标签"
+    },
+    "lines": {
+      "with-options": "子函数会拿到 `close`；选完后调用它，浮层关闭，焦点回到按钮上。",
+      "align-end": "`align=\"end\"` 让浮层贴齐按钮的末端；默认从起始端对齐，放不下时才翻到另一边。",
+      "disabled": "`disabled` 让按钮打不开浮层；`title` 仍然挂在按钮上，可以用它说明原因。",
+      "text-size": "浮层内容默认 12px；`sans` 把它换成 13px 的正文字号，适合放成段的文字。",
+      "callbacks": "每次点按钮打开浮层时都会先调用 `onOpen`，再渲染内容；这里的计数就是它被调用的次数。",
+      "narrow": "`narrow` 强制把内容放进底部面板；不传时，视口窄于 560px 才会自动这样做。",
+      "long-label": "字符串形式的 `label` 在按钮撑到容器宽度后用省略号截断，按钮不会超出容器。"
     }
   }
 }

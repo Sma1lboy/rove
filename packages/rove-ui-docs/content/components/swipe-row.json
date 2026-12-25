@@ -3,6 +3,11 @@
   "avoid": "Do not make the swipe the only way to reach an action: it answers to touch only, not a mouse or the keyboard. Offer the same actions in a Menu or MenuSheet as well.",
   "keys": [],
   "related": ["phone", "menu-sheet", "sheet"],
+  "lines": {
+    "both-sides": "`left` runs when the row is dragged left and `right` when dragged right; the action fires only past 120px, and only touch input drags.",
+    "tone": "`tone` colours the strip that shows behind the row: `accent` is the primary colour, `danger` is red, `neutral` is grey.",
+    "ground": "`ground` is the background the row paints on itself while it slides: `surface` for a row on a card, `paper` for one on the page."
+  },
   "zh": {
     "description": "触屏上可以横向拖动的列表行，每个方向触发一个动作。",
     "use": "触屏列表里带一两个快捷动作的行，比如归档或置顶。拖过 120 px 再松手就执行。",
@@ -12,6 +17,11 @@
       "both-sides": "两个方向",
       "tone": "色调",
       "ground": "底色"
+    },
+    "lines": {
+      "both-sides": "`left` 在向左拖时触发，`right` 在向右拖时触发；拖过 120px 松手才执行，只响应触摸。",
+      "tone": "`tone` 决定行后面露出的那条的颜色：`accent` 是主色，`danger` 是红色，`neutral` 是灰色。",
+      "ground": "`ground` 是行在滑动时给自己铺的底色：放在卡片上用 `surface`，直接放在页面上用 `paper`。"
     }
   }
 }

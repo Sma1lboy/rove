@@ -6,6 +6,12 @@
     ["Enter / Space", "On the clear button, empty the field; on the chevron, open the suggestions"]
   ],
   "related": ["toolbar-search", "number-field", "select", "error-line"],
+  "lines": {
+    "placeholder": "`placeholder` shows while the field is empty; type something and the clear button appears, which calls `onClear`.",
+    "toolbar": "`toolbar` gives the field the toolbar height rule instead of the form one, so it lines up with the other controls in a toolbar.",
+    "suggestions": "`onOpen` adds the chevron button and hands you the field's box, which this example uses to place a `Menu` of branches under it.",
+    "invalid": "`invalid` marks the field as wrong and sets `aria-invalid`; the message is yours to render, here an `ErrorLine` while the name has a space."
+  },
   "zh": {
     "description": "单行文本输入框，带清除按钮，还可以加一个箭头，点开由你自己画的建议列表。",
     "use": "表单或工具栏里填一行自由文本时用：分支名、路径、标题。传 onOpen 会多一个箭头，点开你自己画的建议列表。",
@@ -16,6 +22,12 @@
       "toolbar": "工具栏高度",
       "suggestions": "建议列表",
       "invalid": "校验出错"
+    },
+    "lines": {
+      "placeholder": "输入框为空时显示 `placeholder`；输入内容后出现清除按钮，点击调用 `onClear`。",
+      "toolbar": "`toolbar` 让输入框用工具栏的高度规则而不是表单的，和工具栏里的其他控件对齐。",
+      "suggestions": "传了 `onOpen` 就多出一个箭头按钮，并把输入框的位置交给你，这里用它在下方放一个列出分支的 `Menu`。",
+      "invalid": "`invalid` 把输入框标成出错并设置 `aria-invalid`；错误文字要自己渲染，这里在名字带空格时显示一行 `ErrorLine`。"
     }
   }
 }

@@ -8,6 +8,10 @@
     ["Enter", "Send the typed answer or the ticked options"]
   ],
   "related": ["approval", "prompt-suggestions", "plan"],
+  "lines": {
+    "pick-several": "`multiple` turns options into checkboxes with a submit button, `other` set to false removes the free-text field, and `onSkip` adds Skip.",
+    "answered": "Passing `answer` folds the form away and leaves one line with what was answered; set it back to undefined to ask again."
+  },
   "zh": {
     "description": "agent 要先得到答复才能继续的一个问题：给出几个可能的答案，点一下或按数字键就选，也可以自己写；可以多选时逐个打勾。答完以后折成一行。",
     "use": "agent 缺一个选择就没法继续，而且能给出几个可能的答案时。",
@@ -16,6 +20,10 @@
     "examples": {
       "pick-several": "可以多选",
       "answered": "已经回答"
+    },
+    "lines": {
+      "pick-several": "`multiple` 把选项变成复选框并加上提交按钮，`other` 设为 false 去掉自由输入框，`onSkip` 加上跳过按钮。",
+      "answered": "传入 `answer` 后表单收起，只留一行显示答了什么；把它设回 undefined 就能重新提问。"
     }
   }
 }

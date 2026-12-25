@@ -3,6 +3,11 @@
   "avoid": "For a group of settings, use Group from Settings rows. For the head of a card with a name, a note and buttons, use CardHead.",
   "keys": [],
   "related": ["card-head", "settings-rows", "count-badge"],
+  "lines": {
+    "trailing": "`trailing` renders right after the title inside the heading, here a count chip.",
+    "stacked": "Each `Section` brings its own top padding, so two in a row need no spacer or rule between them.",
+    "hidden": "`hidden` hides the section with CSS and keeps it mounted, so its children keep their state."
+  },
   "zh": {
     "description": "带一个小标题的区块，标题后面可以再放一样东西，比如数量或链接。",
     "use": "面板或侧栏里的一块内容需要小标题时用。标题后面的数量或链接放进 trailing。",
@@ -12,6 +17,11 @@
       "trailing": "标题后的内容",
       "stacked": "连着放",
       "hidden": "隐藏"
+    },
+    "lines": {
+      "trailing": "`trailing` 渲染在标题文字后面，同属一个标题元素，这里放的是一个计数标签。",
+      "stacked": "每个 `Section` 自带上内边距，连着放两个不需要再加间距或分隔线。",
+      "hidden": "`hidden` 用 CSS 隐藏整个分区，但组件仍然挂载，子元素的状态不会丢。"
     }
   }
 }

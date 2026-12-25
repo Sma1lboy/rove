@@ -6,6 +6,11 @@
     ["Enter / Space", "Switch the view, or show a folded run of unchanged lines"]
   ],
   "related": ["code-block", "file-tree"],
+  "lines": {
+    "split": "`defaultMode=\"split\"` opens with old and new in two columns; under 560px wide it falls back to one column and hides the toggle.",
+    "new-file": "An empty `before` makes every line an addition, so the count in the header is all plus.",
+    "from-a-patch": "`patch` takes unified diff text instead of `before` and `after`; the file name and hunk headers come from the patch."
+  },
   "zh": {
     "description": "一个文件改了什么，统一视图或左右并排，输入可以是两段文本或一个 patch。它统计增删的行数，标出行内改动的词，并把大段没改的行折起来。DiffStat 只是那个 +12 −3 的计数。",
     "use": "展示 agent 对文件做的改动，应用之前或之后都行。",
@@ -18,6 +23,11 @@
       "split": "左右并排",
       "new-file": "新文件",
       "from-a-patch": "来自 patch"
+    },
+    "lines": {
+      "split": "`defaultMode=\"split\"` 一打开就是新旧两栏；宽度不到 560px 时退回单栏，切换按钮也收起。",
+      "new-file": "`before` 传空字符串，每一行都算新增，标题栏里的统计只有加号。",
+      "from-a-patch": "`patch` 直接接收 unified diff 文本，不用传 `before` 和 `after`，文件名和 hunk 标题都从 patch 里读。"
     }
   }
 }

@@ -6,6 +6,9 @@
     ["Enter / Space", "On the jump button, go back to the latest message"]
   ],
   "related": ["message", "chat-composer"],
+  "lines": {
+    "empty": "Whatever you pass as `empty` is centred in the log and shown instead of the children."
+  },
   "zh": {
     "description": "可滚动的消息列表。新文字到达时停在底部，读者一往上滚就松开，并显示一个跳回最新消息的按钮。useStickToBottom 把同样的行为给你自己的滚动容器用。",
     "use": "聊天消息的滚动列表。",
@@ -16,6 +19,9 @@
     ],
     "examples": {
       "empty": "空对话"
+    },
+    "lines": {
+      "empty": "传给 `empty` 的内容在对话区居中显示，并取代子内容。"
     }
   }
 }

@@ -9,6 +9,21 @@
     ["Tab / Shift+Tab", "Move between the controls in the dialog"]
   ],
   "related": ["confirm-inline", "sheet", "popover", "toaster"],
+  "lines": {
+    "shell": "`DialogShell` gives the title, close button and focus handling; Escape or a click outside calls `onClose`, and focus returns to the opener.",
+    "wide": "`wide` raises the width cap from 440px to 620px, for content like a diff that needs longer lines.",
+    "text": "`TextDialog` opens with `initial` selected, ignores an empty submit, and passes the trimmed text to `onSubmit`.",
+    "text-multiline": "`multiline` swaps the input for a text area that grows; Cmd or Ctrl with Enter submits, and `allowEmpty` lets an empty value through.",
+    "confirm": "`ConfirmDialog` defaults to the danger tone, focuses the confirm button, and capitalises `confirmLabel` for you.",
+    "secondary": "`secondary` adds a quieter danger button with its own `onConfirm` between Cancel and the main action.",
+    "escalate": "When `onConfirm` throws and `escalate.when` matches, the same dialog swaps its title, body and button; the second press calls `escalate.run`.",
+    "choice": "`ChoiceDialog` ticks the `current` row; arrow keys or j and k move, Enter or a click calls `onPick` and closes.",
+    "error": "When `onSubmit` throws, the dialog stays open, shows the error message under the input and marks the input invalid.",
+    "scrolling": "Wrap long content in `DIALOG_BODY` and it scrolls inside the dialog while the `ACTIONS` row stays pinned at the bottom.",
+    "unsaved": "Pass `unsaved` and closing after an edit asks first with your four strings; closing without an edit does not ask.",
+    "primary-tone": "`tone=\"primary\"` colours the confirm button as a normal main action; use it when nothing is lost by confirming.",
+    "busy": "While the promise from `onConfirm` is pending the confirm button is disabled; the dialog closes when it resolves."
+  },
   "zh": {
     "description": "居中的对话框，按 Escape、点遮罩或点关闭按钮时通过你传入的 onClose 关闭。DialogShell 是外壳，里面放你自己的内容；TextDialog、ConfirmDialog 和 ChoiceDialog 是完整的对话框，会执行一个异步动作，失败时显示错误，成功后关闭。在手机上它是贴着底边的全宽面板，关闭按钮更大、带玻璃质感，可以下拉关闭，followVisualViewport() 让它和正在输入的那一行留在键盘上方。传入 unsaved 文案后，关闭前如果文字改过，会先问一句。",
     "use": "必须先回答才能继续的问题或短表单：重命名、确认删除、几个里选一个。TextDialog、ConfirmDialog 和 ChoiceDialog 会执行你的异步动作，失败时显示错误，成功后关闭。",
@@ -34,6 +49,21 @@
       "unsaved": "未保存的改动",
       "primary-tone": "primary 色调",
       "busy": "执行中"
+    },
+    "lines": {
+      "shell": "`DialogShell` 只管标题、关闭按钮和焦点；按 Escape 或点外面会调 `onClose`，焦点回到打开它的按钮。",
+      "wide": "`wide` 把宽度上限从 440px 提到 620px，适合 diff 这类一行比较长的内容。",
+      "text": "`TextDialog` 打开时选中 `initial`，空内容不提交，`onSubmit` 拿到的是去掉首尾空格的文字。",
+      "text-multiline": "`multiline` 换成会随内容长高的文本框，Cmd 或 Ctrl 加 Enter 提交；`allowEmpty` 允许提交空内容。",
+      "confirm": "`ConfirmDialog` 默认是 danger 色调，打开时焦点落在确认按钮上，`confirmLabel` 的首字母会自动大写。",
+      "secondary": "`secondary` 在取消和主动作之间加一个弱一档的危险按钮，它有自己的 `onConfirm`。",
+      "escalate": "`onConfirm` 抛错且 `escalate.when` 命中时，同一个对话框换掉标题、正文和按钮，再按一次才执行 `escalate.run`。",
+      "choice": "`ChoiceDialog` 给 `current` 那一行打勾；方向键或 j、k 移动，回车或点击调用 `onPick` 后关闭。",
+      "error": "`onSubmit` 抛错时对话框不关，错误信息显示在输入框下面，输入框标成无效。",
+      "scrolling": "长内容包在 `DIALOG_BODY` 里就在对话框内部滚动，`ACTIONS` 那一行按钮始终贴在底部。",
+      "unsaved": "传了 `unsaved` 后，改过内容再关闭会先用这四句文案问一遍；没改过就直接关。",
+      "primary-tone": "`tone=\"primary\"` 把确认按钮换成普通主按钮的颜色，确认后不会丢东西时用它。",
+      "busy": "`onConfirm` 返回的 promise 没结束前确认按钮不可点，结束后对话框自动关闭。"
     }
   }
 }

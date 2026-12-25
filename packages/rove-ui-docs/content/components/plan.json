@@ -6,6 +6,10 @@
     ["Enter / Space", "On the header, fold the list"]
   ],
   "related": ["tool-call", "reasoning", "task-box"],
+  "lines": {
+    "checkable": "`onToggle` turns to-do and done steps into checkboxes; `card` adds the panel, and `titleTip` supplies the tooltip for a title that is cut.",
+    "live": "Without `onToggle` the steps are read-only; a `doing` step gets the spinner, done steps are struck through, and the bar turns green at the end."
+  },
   "zh": {
     "description": "agent 的待办清单：哪些做完了、正在做哪一步、还剩什么，带计数和一条逐渐填满的进度条。传入 onToggle，读者也能自己勾选步骤。",
     "use": "显示 agent 打算做的步骤，随着它干活不断更新。标题太长时会截断，悬停显示全文；标题不是纯文本时传 titleTip。",
@@ -14,6 +18,10 @@
     "examples": {
       "checkable": "可勾选",
       "live": "实时更新"
+    },
+    "lines": {
+      "checkable": "`onToggle` 把待办和已完成的步骤变成复选框；`card` 加上面板底，`titleTip` 给被截断的标题提供悬浮提示。",
+      "live": "不传 `onToggle` 时步骤只读；`doing` 的步骤带转圈图标，完成的划掉，全部完成后进度条变绿。"
     }
   }
 }

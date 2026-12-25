@@ -3,6 +3,11 @@
   "avoid": "Not for one step of an agent's work; that is a ToolCall or a ChatRow.",
   "keys": [["Tab", "Reach the copy and retry buttons, which show as soon as one has focus"]],
   "related": ["conversation", "markdown", "chat-row"],
+  "lines": {
+    "waiting": "`MessagePending` as the children shows three moving dots until the first words arrive, and is labelled for a screen reader.",
+    "without-avatars": "Leave out `avatar` and `name` for a plain transcript; `time` sits under the user bubble and `copyText` adds a copy button on hover.",
+    "long-text": "Long Chinese and an unbroken path wrap inside the bubble; a long `name` is cut to one line, with the full text in `nameTip`."
+  },
   "zh": {
     "description": "聊天里的一轮。用户说的话放在右侧的气泡里；助手说的话占满宽度，带名字、时间和一排操作（复制、重试），悬停或获得焦点时显示。组成部分有 MessageAvatar、MessageActions、MessageAction 和 MessagePending。",
     "use": "人和模型聊天时的每一轮。名字太长时会截断，悬停显示全文；名字不是纯文本时传 nameTip。",
@@ -12,6 +17,11 @@
       "waiting": "等待回复",
       "without-avatars": "不带头像",
       "long-text": "长文本"
+    },
+    "lines": {
+      "waiting": "把 `MessagePending` 当作 children，第一个字到来之前显示三个跳动的点，并带有给读屏软件的标签。",
+      "without-avatars": "不传 `avatar` 和 `name` 就是最朴素的对话；`time` 显示在用户气泡下面，`copyText` 在悬停时给出复制按钮。",
+      "long-text": "很长的中文和没有空格的路径都在气泡内换行；过长的 `name` 截成一行，完整内容放在 `nameTip` 里。"
     }
   }
 }

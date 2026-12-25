@@ -3,6 +3,10 @@
   "avoid": "For a log of what already happened, use Timeline. For more than six steps, split the task.",
   "keys": [["Tab", "Move to a finished step"], ["Enter / Space", "Go back to that step"]],
   "related": ["timeline", "progress", "tabs"],
+  "lines": {
+    "down": "`layout=\"down\"` stacks the steps with each `note` under its label; steps before `current` get a tick and a filled line.",
+    "error": "`error: true` on a step replaces its number with a red cross and reddens the label, whatever `current` says about that step."
+  },
   "zh": {
     "description": "一项任务的各个步骤排成一行，做完的打勾，步骤之间的线随进度填满。手机上这一行变成一列，做完的步骤可以点回去。",
     "use": "步骤固定且不多的任务，需要让人知道自己在哪一步。",
@@ -14,6 +18,10 @@
     "examples": {
       "down": "纵向",
       "error": "出错"
+    },
+    "lines": {
+      "down": "`layout=\"down\"` 把步骤竖着排，`note` 写在各自标签下面；`current` 之前的步骤打勾，连线填满。",
+      "error": "给某一步加 `error: true`，序号换成红叉、标签变红，不管 `current` 把它算成哪种状态。"
     }
   }
 }

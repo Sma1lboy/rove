@@ -7,6 +7,9 @@
     ["Esc", "Close the card"]
   ],
   "related": ["tooltip", "popover", "avatar"],
+  "lines": {
+    "a-branch": "`href` makes the trigger a real link, and `side` and `align` place the card; here it opens above, centred."
+  },
   "zh": {
     "description": "预览一个链接指向的东西，比如一个人或一个分支。指针停在链接上、或键盘焦点留在上面时打开，链接本身照常能点。",
     "use": "预览链接通向哪里：一个人、一个分支、一个 issue。",
@@ -18,6 +21,9 @@
     ],
     "examples": {
       "a-branch": "分支"
+    },
+    "lines": {
+      "a-branch": "`href` 让触发文字成为真正的链接，`side` 和 `align` 决定卡片位置，这里在上方居中打开。"
     }
   }
 }
