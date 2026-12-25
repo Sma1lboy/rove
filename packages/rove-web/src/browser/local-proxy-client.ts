@@ -13,6 +13,7 @@ export interface PathGrant {
   readonly grant: string
   readonly port: number
   readonly basePath: string
+  readonly sealed?: boolean
 }
 
 export interface PreviewGrant {
@@ -44,7 +45,7 @@ export function cachedProxyGrant(port: number): LocalProxyGrant | undefined {
 
 export function readyProxyGrant(port: number): LocalProxyGrant | undefined {
   const grant = grantsByPort.get(port)
-  return grant && ("origin" in grant || workerReady) ? grant : undefined
+  return grant && ("origin" in grant || grant.sealed || workerReady) ? grant : undefined
 }
 
 export function resetProxyGrants(): void {

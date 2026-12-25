@@ -93,7 +93,7 @@ The owner's machine only. The owner's live web is the test build: rove-web.sma1l
 
 `bun --filter rove-harness e2e:relay-open` (after the same build; `ROVE_WALK_BROWSER=webkit` for WebKit) opens Rove over a local relay and checks how much the first and second open take, that a changed or wrong file is refused, and that the terminal lines up before and after its font arrives. Not a `pre-pr` gate.
 
-`bun --filter rove-harness e2e:preview-origin` (same build) opens Rove at this computer's network address in Chromium and WebKit and checks that previews are isolated from each other. It also runs a real Vite server with hot reload and a cookie login, across a bridge restart. `ROVE_PREVIEW_ONLY=chromium|webkit`, `ROVE_PREVIEW_SHOTS=<dir>`. Not a `pre-pr` gate.
+`bun --filter rove-harness e2e:preview-origin` (same build) opens Rove at this computer's network address in Chromium and WebKit and checks that previews are isolated from each other. It also runs a real Vite server with hot reload and a cookie login, across a bridge restart. `e2e:preview-https` does the same behind https, with one host name and with `--preview-host`. `ROVE_PREVIEW_ONLY=chromium|webkit`, `ROVE_PREVIEW_SHOTS=<dir>`. Neither is a `pre-pr` gate.
 
 ## Finding files and searching text
 
