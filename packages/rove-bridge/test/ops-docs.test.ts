@@ -49,8 +49,8 @@ describe("project documents", () => {
           asked.push([name, argv.find((arg) => arg.startsWith("--prompt"))])
           return { delivered } as never
         },
-        rpc: async (_name, payload) => {
-          asked.push(payload)
+        rpc: async (name, payload) => {
+          if (name !== "tabs.get") asked.push(payload)
           return { text, taken } as never
         },
       }
@@ -75,8 +75,8 @@ describe("project documents", () => {
       verb: async () => {
         throw new BridgeError("UNCONFIRMED", "no answer", { spent: true })
       },
-      rpc: async (_name, payload) => {
-        asked.push(Object.keys(payload ?? {}).join())
+      rpc: async (name, payload) => {
+        if (name !== "tabs.get") asked.push(Object.keys(payload ?? {}).join())
         return { text: "a.md changed", taken: [] } as never
       },
     }

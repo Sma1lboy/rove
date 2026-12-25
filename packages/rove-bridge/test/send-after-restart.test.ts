@@ -187,7 +187,9 @@ test("a follow-up is called delivered only when the bot says it has it", async (
   live(null, { followUpsKept: true, took: [{ id: "k1" }] })
   expect(await (await bridge()).send(FOLLOW_UP)).toEqual({ delivered: true, followUp: "k1" })
   live(null, { followUpsKept: true })
+  const had = control().length
   const cut = (await bridge()).send({ ...FOLLOW_UP, once: "k2" })
+  while (control().length === had) await new Promise((resolve) => setTimeout(resolve, 1))
   hostStops()
   await expect(cut).rejects.toMatchObject({ code: "UNCONFIRMED" })
 })
