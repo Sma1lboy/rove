@@ -12,6 +12,7 @@ export interface TraceSpan {
   readonly depth?: number
   readonly tone?: TraceTone
   readonly state?: "ok" | "error" | "running"
+  readonly meta?: string
   readonly note?: string
 }
 
@@ -24,10 +25,13 @@ const FILL = {
 } as const
 const TICKS = [0, 0.25, 0.5, 0.75, 1] as const
 const NAMES = "w-44 flex-none @max-[30rem]/trace:w-28"
-const ROW =
-  "group/span -mx-2 flex min-h-8 min-w-0 items-center gap-3 rounded-item border-none bg-transparent px-2 text-left font-sans text-body text-muted-foreground transition-colors duration-120 ease-out motion-reduce:transition-none touch:min-h-11"
-const PICKABLE = `w-[calc(100%+1rem)] cursor-pointer hover:bg-accent hover:text-foreground aria-pressed:bg-selected aria-pressed:text-foreground ${AI_FOCUS} focus-visible:-outline-offset-1!`
-const LANE = "relative mr-14 block min-w-0 flex-1"
+const LANE = "relative block min-w-0 flex-1"
+const END =
+  "flex w-28 flex-none items-baseline justify-end gap-2 text-meta whitespace-nowrap tabular-nums @max-[30rem]/trace:w-12"
+const ROW_FRAME =
+  "group/span -mx-2 flex min-h-8 min-w-0 items-center gap-3 rounded-item border-none px-2 text-left font-sans text-body transition-colors duration-120 ease-out motion-reduce:transition-none touch:min-h-11"
+const ROW_STILL = "bg-transparent text-muted-foreground"
+const ROW_PICK = `w-[calc(100%+1rem)] cursor-pointer bg-transparent text-muted-foreground hover:bg-accent hover:text-foreground aria-pressed:bg-selected aria-pressed:text-foreground ${AI_FOCUS} focus-visible:-outline-offset-1!`
 const STAGGER_MS = 28
 
 const percent = (share: number) => `${Math.min(100, Math.max(0, share * 100))}%`
@@ -35,9 +39,9 @@ const percent = (share: number) => `${Math.min(100, Math.max(0, share * 100))}%`
 function Bar({ span, total, order, drawn }: { span: TraceSpan; total: number; order: number; drawn: boolean }) {
   const from = total ? span.start / total : 0
   const to = total ? (span.start + span.duration) / total : 0
-  const failed = span.state === "error"
   return (
     <span className={cn(LANE, "h-8 touch:h-11")}>
+      <span className="absolute inset-x-0 top-1/2 h-2.5 -translate-y-1/2 rounded-full bg-control" />
       <span
         className="absolute top-1/2 h-2.5 min-w-1 -translate-y-1/2"
         style={{ left: percent(from), width: percent(to - from) }}
@@ -45,22 +49,48 @@ function Bar({ span, total, order, drawn }: { span: TraceSpan; total: number; or
         <span
           className={cn(
             "block size-full origin-left rounded-full transition-[scale] duration-300 ease-snap motion-reduce:transition-none",
-            failed ? "bg-destructive" : FILL[span.tone ?? "quiet"],
+            span.state === "error" ? "bg-destructive" : FILL[span.tone ?? "quiet"],
             span.state === "running" && "motion-safe:animate-mark-pulse",
           )}
           style={{ scale: drawn ? "1 1" : "0 1", transitionDelay: `${order * STAGGER_MS}ms` }}
         />
       </span>
-      <span
-        className={cn(
-          "absolute top-1/2 -translate-y-1/2 font-sans text-meta whitespace-nowrap tabular-nums transition-colors duration-120 ease-out group-hover/span:text-foreground motion-reduce:transition-none",
-          failed ? AI_TINT.danger : "text-subtle-foreground",
-        )}
-        style={{ left: `calc(${percent(to)} + 6px)` }}
-      >
-        {clock(span.duration)}
-      </span>
     </span>
+  )
+}
+
+function Cells({ span, total, order, drawn }: { span: TraceSpan; total: number; order: number; drawn: boolean }) {
+  const failed = span.state === "error"
+  return (
+    <>
+      <span
+        className={cn(NAMES, "flex min-w-0 items-center gap-2")}
+        style={{ paddingLeft: `${(span.depth ?? 0) * 12}px` }}
+      >
+        <i
+          className={cn(
+            "block size-1.5 flex-none rounded-full",
+            failed ? "bg-destructive" : FILL[span.tone ?? "quiet"],
+          )}
+        />
+        <span
+          className={cn(
+            "min-w-0 truncate",
+            !span.depth && "font-medium",
+            failed ? AI_TINT.danger : !span.depth && "text-foreground",
+          )}
+          data-tip={span.name}
+          data-tip-cut=""
+        >
+          {span.name}
+        </span>
+      </span>
+      <Bar span={span} total={total} order={order} drawn={drawn} />
+      <span className={END}>
+        {span.meta && <span className="text-subtle-foreground @max-[30rem]/trace:hidden">{span.meta}</span>}
+        <span className={cn("font-medium", failed ? AI_TINT.danger : "text-foreground")}>{clock(span.duration)}</span>
+      </span>
+    </>
   )
 }
 
@@ -69,10 +99,12 @@ export function Trace({
   total: held,
   now,
   title = "Trace",
+  summary,
   selected,
   onSelect,
   legend,
   spanLabel = (span) => `${span.name}, starts at ${clock(span.start)}, takes ${clock(span.duration)}`,
+  rangeLabel = (span) => `${clock(span.start)} to ${clock(span.start + span.duration)}`,
   emptyLabel = "Nothing ran yet",
   className,
 }: {
@@ -80,105 +112,108 @@ export function Trace({
   total?: number
   now?: number
   title?: ReactNode
+  summary?: ReactNode
   selected?: string
   onSelect?: (id: string) => void
   legend?: readonly { readonly tone: TraceTone; readonly label: string }[]
   spanLabel?: (span: TraceSpan) => string
+  rangeLabel?: (span: TraceSpan) => string
   emptyLabel?: string
   className?: string
 }) {
   const [drawn, setDrawn] = useState(false)
   useEffect(() => setDrawn(true), [])
   const total = held ?? spans.reduce((most, span) => Math.max(most, span.start + span.duration), 0)
+  const picked = spans.find((span) => span.id === selected)
   return (
     <section className={cn("@container/trace flex min-w-0 flex-col font-sans text-body", className)} data-trace="">
-      <div className="flex min-w-0 items-center gap-3 pb-1">
-        <span className={cn(NAMES, "flex min-w-0 items-baseline gap-2")}>
-          <span className="min-w-0 truncate font-semibold text-foreground">{title}</span>
-          <span className="flex-none text-meta text-subtle-foreground tabular-nums">{clock(total)}</span>
-        </span>
-        <span className={cn(LANE, "h-4 text-meta text-subtle-foreground tabular-nums")} aria-hidden="true">
-          <span className="absolute left-0">0s</span>
-          <span className="absolute left-1/2 -translate-x-1/2">{clock(total / 2)}</span>
-          <span className="absolute right-0">{clock(total)}</span>
-        </span>
+      <div className="flex min-w-0 items-baseline gap-3 pb-2">
+        <span className="min-w-0 truncate font-semibold text-foreground">{title}</span>
+        {summary && <span className="ml-auto min-w-0 truncate text-meta text-subtle-foreground">{summary}</span>}
       </div>
       {spans.length === 0 ? (
         <p className="m-0 py-2 text-subtle-foreground">{emptyLabel}</p>
       ) : (
-        <div className="relative min-w-0">
-          <div className="pointer-events-none absolute inset-0 flex gap-3" aria-hidden="true">
+        <>
+          <div className="flex min-w-0 items-center gap-3 pb-1 text-meta text-subtle-foreground" aria-hidden="true">
             <span className={NAMES} />
-            <span className={LANE}>
+            <span className={cn(LANE, "h-4 tabular-nums")}>
               {TICKS.map((tick) => (
-                <i
+                <span
                   key={tick}
-                  className="absolute inset-y-0 border-0 border-l-hairline border-solid border-border/70"
-                  style={{ left: percent(tick) }}
-                />
+                  className={cn(
+                    "absolute top-0",
+                    tick === 0 ? "left-0" : tick === 1 ? "right-0" : "-translate-x-1/2",
+                    tick !== 0 && tick !== 0.5 && tick !== 1 && "@max-[38rem]/trace:hidden",
+                  )}
+                  style={tick === 0 || tick === 1 ? undefined : { left: percent(tick) }}
+                >
+                  {tick === 0 ? "0s" : clock(total * tick)}
+                </span>
               ))}
-              {now !== undefined && total > 0 && (
-                <i
-                  className="absolute inset-y-0 border-0 border-l-hairline border-solid border-primary transition-[left] duration-120 ease-linear motion-reduce:transition-none"
-                  style={{ left: percent(now / total) }}
-                />
-              )}
             </span>
+            <span className={END} />
           </div>
-          <ul className="relative m-0 flex list-none flex-col p-0">
-            {spans.map((span, i) => {
-              const cells = (
-                <>
-                  <span
-                    className={cn(NAMES, "flex min-w-0 items-center gap-2")}
-                    style={{ paddingLeft: `${(span.depth ?? 0) * 12}px` }}
-                  >
-                    <i
-                      className={cn(
-                        "block size-1.5 flex-none rounded-full",
-                        span.state === "error" ? "bg-destructive" : FILL[span.tone ?? "quiet"],
-                      )}
-                    />
-                    <span
-                      className={cn(
-                        "min-w-0 truncate",
-                        !span.depth && "font-medium",
-                        span.state === "error" ? AI_TINT.danger : !span.depth && "text-foreground",
-                      )}
-                      data-tip={span.note ? `${span.name} · ${span.note}` : span.name}
-                      data-tip-cut={span.note ? undefined : ""}
-                    >
-                      {span.name}
-                    </span>
-                  </span>
-                  <Bar span={span} total={total} order={i} drawn={drawn} />
-                </>
-              )
-              return (
+          <div className="relative min-w-0">
+            <div className="pointer-events-none absolute inset-0 flex gap-3" aria-hidden="true">
+              <span className={NAMES} />
+              <span className={LANE}>
+                {TICKS.map((tick) => (
+                  <i
+                    key={tick}
+                    className="absolute inset-y-0 border-0 border-l-hairline border-solid border-border/70"
+                    style={{ left: percent(tick) }}
+                  />
+                ))}
+                {now !== undefined && total > 0 && (
+                  <i
+                    className="absolute inset-y-0 z-1 border-0 border-l-hairline border-solid border-primary transition-[left] duration-120 ease-linear motion-reduce:transition-none"
+                    style={{ left: percent(now / total) }}
+                  />
+                )}
+              </span>
+              <span className={END} />
+            </div>
+            <ul className="relative m-0 flex list-none flex-col p-0">
+              {spans.map((span, i) => (
                 <li key={span.id} data-span={span.state ?? "ok"}>
                   {onSelect ? (
                     <button
                       type="button"
-                      className={cn(ROW, PICKABLE)}
+                      className={cn(ROW_FRAME, ROW_PICK)}
                       aria-pressed={selected === span.id}
                       aria-label={spanLabel(span)}
                       onClick={() => onSelect(span.id)}
                     >
-                      {cells}
+                      <Cells span={span} total={total} order={i} drawn={drawn} />
                     </button>
                   ) : (
-                    <div className={ROW}>{cells}</div>
+                    <div className={cn(ROW_FRAME, ROW_STILL)}>
+                      <Cells span={span} total={total} order={i} drawn={drawn} />
+                    </div>
                   )}
                 </li>
-              )
-            })}
-          </ul>
-        </div>
+              ))}
+            </ul>
+          </div>
+        </>
+      )}
+      {picked && (
+        <output
+          key={picked.id}
+          className="mt-2 flex min-w-0 items-baseline gap-2 rounded-item bg-control px-3 py-2 text-meta motion-safe:animate-fade-in"
+        >
+          <span className="max-w-2/5 flex-none truncate font-medium text-foreground">{picked.name}</span>
+          <span className="min-w-0 flex-1 truncate text-muted-foreground" data-tip={picked.note} data-tip-cut="">
+            {picked.note}
+          </span>
+          <span className="flex-none text-subtle-foreground tabular-nums">{rangeLabel(picked)}</span>
+        </output>
       )}
       {legend && legend.length > 0 && (
         <div className="flex min-w-0 flex-wrap gap-x-4 gap-y-1 pt-2 text-meta text-muted-foreground">
           {legend.map((item) => (
-            <span key={item.label} className="flex items-center gap-1">
+            <span key={item.label} className="flex items-center gap-2">
               <i className={cn("block size-2 flex-none rounded-full", FILL[item.tone])} />
               {item.label}
             </span>
