@@ -186,3 +186,4 @@ tour-phone-375.chromium	chromium	-	300		ROVE_TOUR_AUDIT=1 ROVE_TOUR_PHONE=375x66
 tour-phone-430.chromium	chromium	-	300		ROVE_TOUR_AUDIT=1 ROVE_TOUR_PHONE=430x932 bun e2e/tour/tour.ts --viewports phone --out /tmp/shots
 tour-phone-wide.chromium	chromium	-	300		ROVE_TOUR_AUDIT=1 ROVE_TOUR_PHONE=844x390 bun e2e/tour/tour.ts --viewports phone --out /tmp/shots
 tour-desktop.chromium	chromium	-	420		bun e2e/tour/tour.ts --viewports desktop --out /tmp/shots
+tour-pages.chromium	chromium	-	300		bun e2e/tour/tour.ts --viewports desktop,phone --only "^(routines|routine-|kanban|issues|page-bots|page-spaces|space)" --out /tmp/shots
