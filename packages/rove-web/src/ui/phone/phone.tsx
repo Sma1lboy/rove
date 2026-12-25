@@ -333,7 +333,7 @@ export interface PhoneTab {
   readonly lead?: boolean
   readonly onClick: () => void
 }
-const TAB_BAR = `relative z-3 -mb-[env(safe-area-inset-bottom)] flex h-[calc(--spacing(13.75)+env(safe-area-inset-bottom))] flex-none items-center justify-around border-t-hairline border-border px-1 pb-[env(safe-area-inset-bottom)] keyboard:hidden ${BAR_GLASS}`
+const TAB_BAR = `relative z-3 -mb-[env(safe-area-inset-bottom)] flex h-[calc(--spacing(14)+env(safe-area-inset-bottom))] flex-none items-center justify-around border-t-hairline border-border px-1 pb-[env(safe-area-inset-bottom)] keyboard:hidden ${BAR_GLASS}`
 const afterPillPainted = (go: () => void) => requestAnimationFrame(() => requestAnimationFrame(go))
 
 export function PhoneTabBar({ label, tabs }: { label: string; tabs: readonly PhoneTab[] }) {
