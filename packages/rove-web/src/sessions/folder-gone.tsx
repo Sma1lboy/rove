@@ -49,9 +49,12 @@ function FolderGone({ model, task, onBack }: { model: AppModel; task: TaskRow; o
       .finally(() => setBusy(false))
   }
   return (
-    <div className={PANE_INSET} data-folder-gone="">
-      <Button size="sm" disabled={busy} onClick={remake}>
-        {busy ? t("files.remaking") : t("files.remake", { branch: task.branch })}
+    <div className={`${PANE_INSET} flex flex-col items-start gap-2 pt-1 pb-2`} data-folder-gone="">
+      <p className="m-0 max-w-full text-muted-foreground wrap-anywhere">
+        {t("files.remakeHint", { branch: task.branch })}
+      </p>
+      <Button size="sm" className="touch:min-h-11 narrow:min-h-11" disabled={busy} onClick={remake}>
+        {t(busy ? "files.remaking" : "files.remake")}
       </Button>
     </div>
   )

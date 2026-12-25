@@ -65,8 +65,9 @@ export const KEEPS: readonly Scenario[] = [
         await page.locator("button:has(svg.tabler-icon-folder)").filter({ visible: true }).first().click()
         await gone.waitFor()
       })
+      await Bun.sleep(600)
       await page.screenshot({ path: join(w.out, "folder-gone-1440.png") })
-      const again = page.getByRole("button", { name: /^Make it again from / }).filter({ visible: true })
+      const again = page.getByRole("button", { name: "Make it again", exact: true }).filter({ visible: true })
       await run.step("a phone says it too, with the same button", async () => {
         const wide = page.viewportSize()!
         await page.setViewportSize({ width: 390, height: 844 })
@@ -74,6 +75,7 @@ export const KEEPS: readonly Scenario[] = [
         await openOn(run, B)
         await gone.waitFor()
         await again.waitFor()
+        await Bun.sleep(600)
         await page.screenshot({ path: join(w.out, "folder-gone-390.png") })
         await page.setViewportSize(wide)
         await openOn(run, B)
@@ -85,7 +87,8 @@ export const KEEPS: readonly Scenario[] = [
           await again.click()
           await gone.waitFor({ state: "hidden", timeout: 30_000 })
           await page.locator('[data-row="0"]').filter({ visible: true }).first().waitFor()
-          must(existsSync(chat(w, B).cwd), "the folder is not back on disk")
+          must(existsSync(chat(w, B).cwd), "the folder is not back where it was")
+          await chatShows(page, `First answer in ${B}`)
         },
         45_000,
       )

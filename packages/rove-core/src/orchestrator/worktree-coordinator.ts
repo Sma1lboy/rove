@@ -5,6 +5,7 @@ import type { Task, TaskId, VendorId } from "@sma1lboy/rove-core/types/task.ts"
 import { DEFAULT_TASK_VENDOR } from "@sma1lboy/rove-core/types/task.ts"
 import { samePath } from "@sma1lboy/rove-daemon/path-identity.ts"
 import { gitRepoOf } from "@sma1lboy/rove-daemon/task-tree.ts"
+import { isRemoteRepoKey } from "../state/repos/repos.ts"
 import type { AdoptableWorktree } from "../types/worktree.ts"
 import { deriveRepoBranch } from "./branch-prefix.ts"
 import { uniqueBranchName } from "./branch-style.ts"
@@ -19,6 +20,7 @@ import {
 } from "./multi-repo.ts"
 import { type WorkspaceRegistry, workspaceBackendId } from "./workspace/index.ts"
 import type { GitWorktreeManager } from "./worktree/manager.ts"
+import { worktreePathFor } from "./worktree/paths.ts"
 import { SlugAllocator } from "./worktree/slug-allocator.ts"
 
 const WORKTREE_NAME_RE = /^[A-Za-z0-9_][A-Za-z0-9._-]*$/
@@ -74,6 +76,18 @@ export class WorktreeCoordinator {
   async claimWorktreeName(repo: string, name: string): Promise<string> {
     if (!WORKTREE_NAME_RE.test(name)) throw new InvalidWorktreeNameError(name)
     return await this.slugs.claim(repo, name)
+  }
+
+  nameToReuse(task: Task): string | undefined {
+    const repo = gitRepoOf(task)
+    const name = basename(task.worktreePath)
+    if (isRemoteRepoKey(repo) || workspaceBackendId(task) === "layerfs" || !WORKTREE_NAME_RE.test(name))
+      return undefined
+    return samePath(worktreePathFor(repo, name, task.worktreeRoot), task.worktreePath) ? name : undefined
+  }
+
+  beingMade(id: TaskId): Promise<string> | undefined {
+    return this.worktreeLocks.get(id)?.work
   }
 
   forget(id: TaskId): void {

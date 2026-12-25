@@ -12,10 +12,22 @@ const refusing = (id: string, cause: string, says: string, code: number, next: s
     const { page, w } = run
     const title = `Refused: ${cause}`
     const refusal = join(w.a.home.home, "claude-refuses.json")
-    const { taskId } = taskApi(w, ["add", "--repo", w.a.repo, "--no-parent", "--title", title, "--command", "claude"]) as { taskId: string }
+    const add = () => {
+      try {
+        taskApi(w, ["add", "--repo", w.a.repo, "--no-parent", "--title", title, "--command", "claude", "--start"])
+      } catch (err) {
+        console.log(`the add itself said: ${String(err).split("\n").slice(0, 3).join(" ").slice(0, 400)}`)
+      }
+      const { tasks } = taskApi(w, ["list", "--fields", "id,title"]) as { tasks: { id: string; title: string }[] }
+      const made = tasks.find((task) => task.title === title)
+      if (!made) throw new Error("the refused session was not kept")
+      return made.id
+    }
+    let taskId = ""
     const card = page.locator(`[data-engine-failure="${cause}"]`).filter({ visible: true }).first()
     try {
       await writeFile(refusal, JSON.stringify({ says, code }))
+      taskId = add()
       await run.step(
         "a session whose engine cannot start says why",
         async () => {
@@ -51,7 +63,7 @@ const refusing = (id: string, cause: string, says: string, code: number, next: s
       )
     } finally {
       await rm(refusal, { force: true })
-      taskApi(w, ["delete", "--task-id", taskId, "--force"])
+      if (taskId) taskApi(w, ["delete", "--task-id", taskId, "--force"])
     }
   },
 })

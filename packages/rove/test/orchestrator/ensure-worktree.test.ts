@@ -93,6 +93,20 @@ test("a removed worktree is told apart from one never made, also after a restart
   expect(orch.getTask(task.id)?.worktreeRemoved).toBeUndefined()
 })
 
+test("a worktree deleted from disk comes back at the same path with what was committed", async () => {
+  const task = await orch.createTask({ repo, branch: "feat" })
+  const made = await orch.ensureWorktree(task.id)
+  fs.writeFileSync(path.join(made, "kept.txt"), "kept\n")
+  spawnSync("git", ["add", "kept.txt"], { cwd: made })
+  spawnSync("git", ["commit", "-q", "-m", "kept"], { cwd: made })
+  fs.rmSync(made, { recursive: true })
+
+  const both = await Promise.all([orch.ensureWorktree(task.id), orch.ensureWorktree(task.id)])
+  expect(both).toEqual([made, made])
+  expect(fs.readFileSync(path.join(made, "kept.txt"), "utf8")).toBe("kept\n")
+  expect(orch.getTask(task.id)?.worktreePath).toBe(made)
+})
+
 describe("ensureWorktree — partial-failure cleanup (no orphans)", () => {
   test("a failed worktreePath write rolls back the just-created worktree + frees the slug", async () => {
     const task = await orch.createTask({ repo })
