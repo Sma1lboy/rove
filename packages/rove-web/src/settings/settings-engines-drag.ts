@@ -1,7 +1,7 @@
 import type { DndContextProps } from "@dnd-kit/core"
 import type { CSSProperties } from "react"
 import { useRef, useState } from "react"
-import { POINTER_DRAG, edgeScroll, hitOf, useMouseDrag } from "../lib/drag-pointer.ts"
+import { POINTER_DRAG, type PointerHit, edgeScroll, hitOf, releaseOf, useMouseDrag } from "../lib/drag-pointer.ts"
 import { type Slot, moveTo, slideOffsets, slotAt } from "../lib/slide-order.ts"
 
 export function useEngineDrag(ids: readonly string[], onStart: () => void, onMove: (next: readonly string[]) => void) {
@@ -11,6 +11,11 @@ export function useEngineDrag(ids: readonly string[], onStart: () => void, onMov
   const sensors = useMouseDrag()
   const preview = drag ? moveTo(ids, drag.id, drag.to) : ids
   const offsets = drag ? slideOffsets(ids, preview, slots.current) : new Map<string, number>()
+  const slotUnder = (hit: PointerHit | null): number | null => {
+    const list = listEl.current
+    if (!hit?.target || !list?.contains(hit.target)) return null
+    return slotAt(slots.current, hit.y - list.getBoundingClientRect().top)
+  }
   const context: DndContextProps = {
     sensors,
     ...POINTER_DRAG,
@@ -30,16 +35,12 @@ export function useEngineDrag(ids: readonly string[], onStart: () => void, onMov
       setDrag({ id, to: ids.indexOf(id) })
     },
     onDragMove: (e) => {
-      const hit = hitOf(e)
-      const list = listEl.current
-      if (!drag || !hit?.target || !list?.contains(hit.target)) return
-      const to = slotAt(slots.current, hit.y - list.getBoundingClientRect().top)
-      if (to !== drag.to) setDrag({ id: drag.id, to })
+      const to = slotUnder(hitOf(e))
+      if (drag && to !== null && to !== drag.to) setDrag({ id: drag.id, to })
     },
     onDragEnd: (e) => {
-      const hit = hitOf(e)
-      if (drag && hit?.target && listEl.current?.contains(hit.target) && drag.to !== ids.indexOf(drag.id))
-        onMove(preview)
+      const to = slotUnder(releaseOf(e))
+      if (drag && to !== null && to !== ids.indexOf(drag.id)) onMove(moveTo(ids, drag.id, to))
       setDrag(null)
     },
     onDragCancel: () => setDrag(null),

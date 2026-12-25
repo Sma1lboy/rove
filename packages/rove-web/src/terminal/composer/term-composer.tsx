@@ -1,11 +1,11 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
-import { GATE_STACK, SendOrStop, chatMic, chatTool } from "@sma1lboy/rove-ui/chat-composer.tsx"
+import { SendOrStop, chatMic, chatTool } from "@sma1lboy/rove-ui/chat-composer.tsx"
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react"
 import { flushSync } from "react-dom"
 import { isBot } from "../../bots/bots.ts"
 import { BridgeRequestError } from "../../bridge.ts"
 import { t } from "../../i18n/index.ts"
-import { ComposerAsks, GateAsks } from "../../inbox/gate-asks.tsx"
+import { ASK_STACK, ComposerAsks, GateAsks } from "../../inbox/gate-asks.tsx"
 import {
   composerTakesFocus,
   focusAfterText,
@@ -486,10 +486,10 @@ export function TermComposer({
       <QuestionMovedNotice moved={questionHold.moved} open={!!question} />
       <LeftUnsent model={model} taskId={taskId} tabId={tabId} cue={turn} chat={chat} />
       {chat && bot ? (
-        <ComposerAsks key={taskId} model={model} gates={gates} className={GATE_STACK} />
+        <ComposerAsks key={taskId} model={model} gates={gates} className={ASK_STACK} />
       ) : (
         gates.length > 0 && (
-          <div className={GATE_STACK}>
+          <div className={ASK_STACK}>
             <GateAsks model={model} gates={gates} />
           </div>
         )

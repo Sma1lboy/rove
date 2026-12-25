@@ -14,7 +14,10 @@ export function useThreadFollowsGrowth(
     const list = thread.current
     if (!shown || !list) return
     const fit = () => {
-      if (over) list.style.paddingBottom = `${over.offsetHeight}px`
+      if (over) {
+        list.style.paddingBottom = `${over.offsetHeight}px`
+        list.style.scrollPaddingBottom = list.style.paddingBottom
+      }
       if (pinned.current) {
         list.scrollTop = list.scrollHeight
         if (lastTop) lastTop.current = list.scrollTop
