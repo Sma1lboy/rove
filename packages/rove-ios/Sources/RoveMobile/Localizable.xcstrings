@@ -6305,7 +6305,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "没有进行中项"
+            "value" : "没有进行中的会话"
           }
         }
       }

@@ -18,7 +18,7 @@
     <string name="board_column_done">已完成</string>
     <string name="board_empty_backlog">待办为空</string>
     <string name="board_empty_backlog_hint">点 + 新建 story</string>
-    <string name="board_empty_in_progress">没有进行中项</string>
+    <string name="board_empty_in_progress">没有进行中的会话</string>
     <string name="board_empty_in_progress_hint">从卡片启动会话</string>
     <string name="board_empty_parked">没有搁置项</string>
     <string name="board_empty_parked_hint">把 story 设为 hold 即可搁置</string>
