@@ -14,7 +14,7 @@ export type BotPose = BotAction | "failed" | "asleep"
 export type { BotLook }
 
 export interface BotFace {
-  readonly images: Partial<Record<BotAction, string>>
+  readonly images: Partial<Record<BotPose, string>>
   readonly look?: BotLook
   readonly off?: readonly string[]
 }
@@ -146,6 +146,14 @@ export function poseOf(
 export function botPose(task: TaskRow, asks = 0, status = task.rowStatus): BotPose {
   const action = botAction(status?.kind, asks)
   return poseOf(task, action === "working" && task.botSaid?.quiet ? "idle" : action, status)
+}
+
+export const NAP_MS = 30 * 60_000
+
+export function napsAt(task: Partial<Pick<TaskRow, "rowStatus" | "createdAt">>): number | undefined {
+  if (task.rowStatus?.kind !== "idle") return undefined
+  const since = Math.max(task.rowStatus.since, Date.parse(task.createdAt ?? "") || 0)
+  return since > 0 ? since + NAP_MS : undefined
 }
 
 export function botFamily(bot: TaskRow, tasks: readonly TaskRow[]): TaskRow[] {

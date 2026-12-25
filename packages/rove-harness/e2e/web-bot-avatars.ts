@@ -73,22 +73,23 @@ try {
     return { commits: (to.commits - from.commits) / SECONDS, avatars: (to.avatars - from.avatars) / SECONDS }
   }
   const pick = async (pose: string): Promise<void> => {
-    await page.getByRole("radio", { name: pose, exact: true }).or(page.getByRole("button", { name: pose, exact: true })).first().click()
+    await page.getByLabel("What the bot is doing").getByText(pose, { exact: true }).click()
     await page.mouse.move(5, 5)
     await page.waitForTimeout(2500)
   }
   await page.mouse.move(5, 5)
   await page.waitForTimeout(2500)
-  const idle = await over()
-  expect("idle avatars at rest draw nothing", idle.commits === 0, idle)
-  for (const pose of ["waiting", "done", "failed", "asleep"]) {
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send("Performance.enable")
+  const busy = async (): Promise<number> =>
+    (await cdp.send("Performance.getMetrics")).metrics.find((m) => m.name === "TaskDuration")?.value ?? 0
+  for (const pose of ["idle", "waiting", "done", "failed", "asleep", "working"]) {
     await pick(pose)
-    const still = await over()
-    expect(`${pose} avatars settle and then draw nothing`, still.commits === 0, still)
+    const before = await busy()
+    const live = await over()
+    const cpu = Math.round(((await busy()) - before) * (100 / SECONDS))
+    expect(`${pose} avatars in a list stay alive, no faster than the list frame rate`, live.commits > 0 && live.commits <= LIST_FPS * 1.25, { ...live, cpu: `${cpu}%` })
   }
-  await pick("working")
-  const working = await over()
-  expect("working avatars in a list draw at the list frame rate, not the screen's", working.commits > 0 && working.commits <= LIST_FPS * 1.25, working)
   await page.evaluate(() => document.querySelector<HTMLElement>("[data-bot-list]")?.style.setProperty("display", "none"))
   await page.waitForTimeout(600)
   const hidden = await over()
@@ -98,7 +99,7 @@ try {
   await calm.addInitScript(countAvatarDraws)
   await calm.goto(`${origin}/gallery.html`)
   await calm.locator("[data-bot-list]").scrollIntoViewIfNeeded()
-  await calm.getByRole("radio", { name: "working", exact: true }).or(calm.getByRole("button", { name: "working", exact: true })).first().click()
+  await calm.getByLabel("What the bot is doing").getByText("working", { exact: true }).click()
   await calm.waitForTimeout(3000)
   const from = await calm.evaluate(() => (Reflect.get(window, "__avatarDraws") as { commits: number }).commits)
   await calm.waitForTimeout(SECONDS * 1000)

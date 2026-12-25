@@ -29,16 +29,8 @@ export const HAIR_SHAPE: Readonly<Record<string, PlushShapeId>> = {
   helmet: "square",
 }
 
-export { BODY_COLORS, CHARACTER_IDS, FACE_IDS, SHAPE_IDS }
-export const CHARACTER_NAMES: Readonly<Record<PlushCharacterId, string>> = {
-  nexo: "Nexo",
-  vita: "Vita",
-  cloe: "Cloe",
-  malu: "Malu",
-  yoshi: "Yoshi",
-  fred: "Fred",
-}
-const SEED_FACES: readonly ExpressionId[] = ["neutral", "attentive", "happy", "curious", "proud", "shy", "excited"]
+export { BODY_COLORS, SHAPE_IDS }
+export const DEALT_FACES: readonly ExpressionId[] = ["attentive", "surprised", "excited", "curious", "shy"]
 
 export interface Plush {
   readonly character?: PlushCharacterId
@@ -70,5 +62,5 @@ export function plushOf(repo: string, look?: BotLook): Plush {
   const color = hex ?? (BODY_COLORS[(h >>> 8) % BODY_COLORS.length] as string)
   const character = one(CHARACTER_IDS, look?.character) ?? (look || botSeed(repo) !== "rove" ? undefined : "nexo")
   if (character) return { character, shape, color, face }
-  return { shape, color, face: face ?? SEED_FACES[(h >>> 16) % SEED_FACES.length] }
+  return { shape, color, face: face ?? DEALT_FACES[hash(shape + color) % DEALT_FACES.length] }
 }

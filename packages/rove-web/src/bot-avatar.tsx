@@ -1,10 +1,10 @@
 import { PlushBot } from "@meowsora/bloub/plush"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
-import { type ReactNode, memo, useRef, useState, useSyncExternalStore } from "react"
+import { type ReactNode, memo, useEffect, useRef, useState, useSyncExternalStore } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { PLUSH_STATE, plushOf } from "./bots/bot-plush.ts"
-import type { BotFace, BotLook, BotPose } from "./bots/bots.ts"
+import { type BotFace, type BotLook, type BotPose, napsAt } from "./bots/bots.ts"
 import { botFaces } from "./bots/face/face-cache.ts"
 import { t } from "./i18n/index.ts"
 import { useSelector } from "./store.ts"
@@ -108,16 +108,26 @@ const PlushFace = memo(function PlushFace(props: {
       expression={plush.face}
       state={PLUSH_STATE[pose]}
       follow={follow}
-      paused={!follow && pose !== "working"}
       fps={follow ? undefined : LIST_FPS}
       frozenAt={props.still || reduced ? 1 : undefined}
-      transition={lively ? undefined : "cut"}
+      transition="warp"
     />
   )
 })
 
+function usePast(at: number | undefined): boolean {
+  const [, look] = useState(0)
+  useEffect(() => {
+    const left = at === undefined ? 0 : at - Date.now()
+    if (left <= 0) return
+    const timer = setTimeout(() => look((n) => n + 1), left)
+    return () => clearTimeout(timer)
+  }, [at])
+  return at !== undefined && Date.now() >= at
+}
+
 export function BotAvatar(props: {
-  task: Pick<TaskRow, "repo"> & { id?: string }
+  task: Pick<TaskRow, "repo"> & Partial<Pick<TaskRow, "id" | "rowStatus" | "createdAt">>
   action?: BotPose
   className: string
   face?: BotFace
@@ -126,13 +136,14 @@ export function BotAvatar(props: {
   photoClass?: string
 }) {
   const { task, className, followEyes = false, photoClass = "" } = props
-  const pose = props.action ?? "idle"
+  const napping = usePast(props.action === "idle" ? napsAt(task) : undefined)
+  const pose = napping ? "asleep" : (props.action ?? "idle")
   const kept = useSelector(botFaces, (faces) => (task.id ? faces[task.id] : undefined))
   const face = props.face ?? kept
   const action = pose === "failed" || pose === "asleep" ? "idle" : pose
-  const own = face?.images[action]
+  const own = face?.images[pose]
   const one = face?.images.idle
-  if (own && pose === action) return <img className={`${className} ${photoClass}`} src={own} alt="" />
+  if (own) return <img className={`${className} ${photoClass}`} src={own} alt="" />
   const badge = pose !== "idle" && (one || MARKED.has(pose)) ? BADGE[pose] : null
   return (
     <span className={`${botFace(followEyes)} ${className}`} aria-hidden="true" data-bot-pose={pose}>

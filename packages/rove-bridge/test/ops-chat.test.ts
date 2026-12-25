@@ -49,9 +49,13 @@ test("a bot's soul and memory are read and saved through its session, and no oth
   await run("bots.lookSet", { taskId: "T-BOT", look: { hair: "bob", color: "#f58a4b", acc: ["glasses"] } })
   mkdirSync(join(botHome("alfred"), "avatar"))
   writeFileSync(join(botHome("alfred"), "avatar", "idle.svg"), "<svg/>")
+  writeFileSync(join(botHome("alfred"), "avatar", "asleep.svg"), "<svg/>")
   expect(await run("bots.avatar", { taskId: "T-BOT" })).toEqual({
     id: "alfred",
-    images: { idle: `data:image/svg+xml;base64,${Buffer.from("<svg/>").toString("base64")}` },
+    images: {
+      idle: `data:image/svg+xml;base64,${Buffer.from("<svg/>").toString("base64")}`,
+      asleep: `data:image/svg+xml;base64,${Buffer.from("<svg/>").toString("base64")}`,
+    },
     look: { hair: "bob", color: "#f58a4b", acc: ["glasses"] },
   })
   await expect(run("bots.lookSet", { taskId: "T-BOT", look: { hair: "../x" } })).rejects.toThrow(

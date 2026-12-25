@@ -26,19 +26,19 @@ import {
 } from "../ui/chat/bot.ts"
 import { DialogShell } from "../ui/controls/dialogs.tsx"
 import { NB_LOOK_BODY } from "../ui/phone/bot-new.ts"
-import { BODY_COLORS, CHARACTER_IDS, CHARACTER_NAMES, FACE_IDS, SHAPE_IDS, plushOf } from "./bot-plush.ts"
+import { BODY_COLORS, SHAPE_IDS, plushOf } from "./bot-plush.ts"
 import type { BotLook } from "./bots.ts"
 import { botFaces, loadBotFace } from "./face/face-cache.ts"
 
 const NOBODY = { repo: "" }
 const SCROLL_EPS = 2
-export const FIRST_LOOK: BotLook = { shape: "circle", color: "#f08a24", face: "happy" }
+export const FIRST_LOOK: BotLook = { shape: "circle", color: "#f08a24" }
 
 export function BotLookPicker(props: { look: BotLook | null; repo?: string; onChange: (look: BotLook) => void }) {
   const { onChange } = props
   const look = props.look ?? {}
   const plush = plushOf(props.repo ?? "", look)
-  const own = { shape: plush.shape, color: plush.color, face: plush.face }
+  const own = { shape: plush.shape, color: plush.color }
   const custom = !plush.character && !BODY_COLORS.includes(plush.color)
   const scrollRef = useRef<HTMLDivElement>(null)
   const flashedRef = useRef(false)
@@ -80,10 +80,6 @@ export function BotLookPicker(props: { look: BotLook | null; repo?: string; onCh
     <div className={botLookWrap(edge.bottom)}>
       <div ref={scrollRef} className={BOT_LOOK_SCROLL} onScroll={syncScroll}>
         <div className={BOT_LOOK}>
-          <h4 className={SECTION_HEAD}>{t("bots.lookCharacter")}</h4>
-          <div className={BOT_LOOK_GRID}>
-            {CHARACTER_IDS.map((id) => part(CHARACTER_NAMES[id], plush.character === id, { character: id }))}
-          </div>
           <h4 className={SECTION_HEAD}>{t("bots.lookShape")}</h4>
           <div className={BOT_LOOK_GRID}>
             {SHAPE_IDS.map((shape) =>
@@ -113,12 +109,6 @@ export function BotLookPicker(props: { look: BotLook | null; repo?: string; onCh
                 onChange={(event) => onChange({ ...own, color: event.currentTarget.value })}
               />
             </label>
-          </div>
-          <h4 className={SECTION_HEAD}>{t("bots.lookFace")}</h4>
-          <div className={BOT_LOOK_GRID}>
-            {FACE_IDS.map((face) =>
-              part(t(`bots.face_${face}`), plush.face === face, plush.character ? { ...look, face } : { ...own, face }),
-            )}
           </div>
         </div>
       </div>
@@ -163,7 +153,10 @@ function BotLookDialog({ model, task }: { model: AppModel; task: TaskRow }) {
         {face?.images.idle ? (
           <p className={BOT_EMPTY}>{t("bots.faceOwn")}</p>
         ) : (
-          <BotLookPicker look={face?.look ?? null} repo={task.repo} onChange={setLook} />
+          <>
+            <BotLookPicker look={face?.look ?? null} repo={task.repo} onChange={setLook} />
+            <p className={BOT_EMPTY}>{t("bots.faceBring")}</p>
+          </>
         )}
         <div className={ACTIONS}>
           <Button tone="primary" onClick={closeDialog}>

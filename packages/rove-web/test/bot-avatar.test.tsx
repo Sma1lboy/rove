@@ -2,8 +2,8 @@ import { expect, test } from "bun:test"
 import { renderToStaticMarkup } from "react-dom/server"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "../src/bot-avatar.tsx"
-import { BODY_COLORS, HAIR_SHAPE, SHAPE_IDS, plushOf } from "../src/bots/bot-plush.ts"
-import { botPose } from "../src/bots/bots.ts"
+import { BODY_COLORS, DEALT_FACES, HAIR_SHAPE, SHAPE_IDS, plushOf } from "../src/bots/bot-plush.ts"
+import { NAP_MS, botPose } from "../src/bots/bots.ts"
 
 test("a look saved before the plush avatars keeps its colour and turns each head into one shape of its own", () => {
   const shapes = Object.keys(HAIR_SHAPE).map((hair) => plushOf("b1", { hair, color: "#E9E9EE", acc: ["scarf"] }))
@@ -81,4 +81,38 @@ test("a bot's own pictures come first and keep their badges", () => {
   expect(show("idle", { idle: "/own.png" })).not.toContain("<svg")
   expect(show("failed", { idle: "/own.png" })).toContain("tabler-icon-alert-triangle")
   expect(show("asleep", { idle: "/own.png" })).toContain("tabler-icon-zzz")
+})
+
+test("the same shape and color wear the same friendly face under any name", () => {
+  for (const shape of SHAPE_IDS)
+    for (const color of BODY_COLORS) {
+      const { face } = plushOf("draft", { shape, color })
+      expect(DEALT_FACES).toContain(face as (typeof DEALT_FACES)[number])
+      expect(plushOf("saved", { shape, color }).face).toBe(face)
+    }
+})
+
+test("a bot idle for a while falls asleep; one just made, just back or without a known time does not", () => {
+  const now = Date.now()
+  const pose = (since: number, createdAt?: string, action: "idle" | "done" | undefined = "idle") =>
+    /data-bot-pose="(\w+)"/.exec(
+      renderToStaticMarkup(
+        <BotAvatar
+          task={{ repo: "b1", rowStatus: { kind: "idle", since }, createdAt }}
+          action={action}
+          className="size-8"
+        />,
+      ),
+    )?.[1]
+  expect(pose(now - NAP_MS - 1)).toBe("asleep")
+  expect(pose(now - NAP_MS + 60_000)).toBe("idle")
+  expect(pose(0)).toBe("idle")
+  expect(pose(0, new Date(now).toISOString())).toBe("idle")
+  expect(pose(0, new Date(now - NAP_MS - 1).toISOString())).toBe("asleep")
+  expect(pose(now - NAP_MS - 1, undefined, "done")).toBe("done")
+})
+
+test("a bot's own art can draw every state", () => {
+  expect(show("failed", { idle: "/own.png", failed: "/oops.png" })).toContain("/oops.png")
+  expect(show("asleep", { idle: "/own.png", asleep: "/zzz.png" })).toContain("/zzz.png")
 })

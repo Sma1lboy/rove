@@ -99,27 +99,24 @@ interface LookPart {
   readonly many?: true
   readonly anyColor?: true
   readonly dealt?: true
-  readonly retired?: true
+  readonly unlisted?: true
 }
 
 const PARTS: Readonly<Record<keyof BotLook, LookPart>> = {
   shape: { values: SHAPE_IDS, dealt: true, note: "the plush body" },
   color: { values: BODY_COLORS, anyColor: true, dealt: true },
-  face: { values: FACE_IDS, note: "the expression it wears at rest" },
-  character: {
-    values: CHARACTER_IDS,
-    note: "a ready-made one with its own shape and color; use it alone or with face",
-  },
-  hair: { values: [...HAIRS, "helmet"], retired: true },
-  acc: { values: ACCS, many: true, retired: true },
+  face: { values: FACE_IDS, unlisted: true },
+  character: { values: CHARACTER_IDS, unlisted: true },
+  hair: { values: [...HAIRS, "helmet"], unlisted: true },
+  acc: { values: ACCS, many: true, unlisted: true },
 }
-const OFFERED = Object.entries(PARTS).filter(([, part]) => !part.retired)
+const OFFERED = Object.entries(PARTS).filter(([, part]) => !part.unlisted)
 
 export const LOOK_PARTS: Readonly<Record<string, readonly string[]>> = Object.fromEntries(
   OFFERED.map(([key, part]) => [key, part.anyColor ? [...part.values, "#rrggbb"] : part.values]),
 )
 
-export const LOOK_EXAMPLE = '{"shape":"cloud","color":"#8b5cf6","face":"curious"}'
+export const LOOK_EXAMPLE = '{"shape":"cloud","color":"#8b5cf6"}'
 
 export const LOOK_GUIDE = OFFERED.map(
   ([key, part]) =>
