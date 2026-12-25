@@ -347,7 +347,7 @@ export function Dashboard({ className }: { className?: string }) {
               <CardTitle title="Activity">
                 <Chip>today</Chip>
               </CardTitle>
-              <ScrollArea label="Activity" className="-mx-1 h-48" contentClassName="px-1">
+              <ScrollArea label="Activity" fade={false} className="-mx-1" contentClassName="px-1">
                 <Timeline>
                   <TimelineItem tone="success" live title="Running the tests" time="now">
                     184 of 240 passed so far.
