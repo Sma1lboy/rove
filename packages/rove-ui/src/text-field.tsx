@@ -27,10 +27,11 @@ export function TextField(props: {
   value: string
   placeholder?: string
   clearLabel: string
+  className?: string
   onChange: (next: string) => void
-  onBlur: () => void
-  onKeyDown: (e: KeyboardEvent<HTMLInputElement>) => void
-  onClear: () => void
+  onBlur?: () => void
+  onKeyDown?: (e: KeyboardEvent<HTMLInputElement>) => void
+  onClear?: () => void
   onOpen?: (box: DOMRect, target: HTMLElement) => void
   inputRef?: Ref<HTMLInputElement>
 }) {
@@ -39,7 +40,7 @@ export function TextField(props: {
     <div
       ref={frame}
       data-field-frame=""
-      className={`flex w-56 min-w-0 items-stretch rounded-control ${FIELD_EDGE} ${EASE_COLORS} w-narrow:w-full ${props.toolbar ? TOOLBAR_HEIGHT : FORM_HEIGHT} ${props.invalid ? "border-destructive!" : ""}`}
+      className={`flex w-56 min-w-0 items-stretch rounded-control ${FIELD_EDGE} ${EASE_COLORS} w-narrow:w-full ${props.toolbar ? TOOLBAR_HEIGHT : FORM_HEIGHT} ${props.invalid ? "border-destructive!" : ""} ${props.className ?? ""}`}
     >
       <input
         ref={props.inputRef}
@@ -56,7 +57,11 @@ export function TextField(props: {
         onKeyDown={props.onKeyDown}
       />
       {props.value.length > 0 && (
-        <ClearButton label={props.clearLabel} className="last:mr-2" onClick={props.onClear} />
+        <ClearButton
+          label={props.clearLabel}
+          className="last:mr-2"
+          onClick={props.onClear ?? (() => props.onChange(""))}
+        />
       )}
       {props.onOpen && (
         <button

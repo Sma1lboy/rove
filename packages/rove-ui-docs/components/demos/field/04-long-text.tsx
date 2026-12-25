@@ -20,9 +20,6 @@ export default function FieldLongText() {
           placeholder="rove/"
           clearLabel="Clear"
           onChange={setValue}
-          onBlur={() => {}}
-          onKeyDown={() => {}}
-          onClear={() => setValue("")}
         />
       </Field>
     </div>

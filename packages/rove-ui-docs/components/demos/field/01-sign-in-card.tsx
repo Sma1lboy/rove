@@ -31,9 +31,6 @@ export default function FieldSignInCard() {
           placeholder="name@company.com"
           clearLabel="Clear"
           onChange={setEmail}
-          onBlur={() => {}}
-          onKeyDown={() => {}}
-          onClear={() => setEmail("")}
         />
       </Field>
       <Field label="Access code" inset side="Sent by email" error={empty && "Enter the code we sent you."}>
@@ -44,9 +41,6 @@ export default function FieldSignInCard() {
           placeholder="8 characters"
           clearLabel="Clear"
           onChange={setCode}
-          onBlur={() => {}}
-          onKeyDown={() => {}}
-          onClear={() => setCode("")}
         />
       </Field>
       <Checkbox checked={keep} onChange={setKeep} label="Keep me signed in on this computer" />

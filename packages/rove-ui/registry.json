@@ -1036,7 +1036,7 @@
       "type": "registry:ui",
       "categories": ["lists-and-rows"],
       "title": "CheckRow",
-      "description": "A row you tick: a checkbox, an icon, a name with an optional second line, and room on the right for a button. The whole row is the label. Use it for answers that are sent with a form, or to pick any number from a list; a setting that saves by itself is a Switch. A name too long for its row is cut and shows whole in a tip.",
+      "description": "A row you tick: a checkbox, an icon, a name with an optional second line, and room on the right for a button. The whole row is the label. Use it for answers that are sent with a form, or to pick any number from a list; a setting that saves by itself is a Switch. A name too long for its row is cut and shows whole in a tip. Its own `Checkbox` is the bare native box for a row in a list; a labelled box in a form is the `checkbox` component.",
       "dependencies": ["@tabler/icons-react"],
       "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/icons", "@rove/task-box"],
       "files": [
@@ -2134,7 +2134,7 @@
       "type": "registry:ui",
       "categories": ["fields"],
       "title": "Checkbox",
-      "description": "A tick box with its label and an optional line under it, and a group of them with one box that ticks them all. Checked, unchecked and partly checked each draw their own mark.",
+      "description": "A tick box with its label and an optional line under it, and a group of them with one box that ticks them all. Checked, unchecked and partly checked each draw their own mark. This is the labelled box for a form; a box inside a list row is `CheckRow`, which keeps its own bare native `Checkbox`.",
       "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/icons", "@rove/motion"],
       "dependencies": ["@ui-sdk/react@0.1.0-beta.25", "@ui-sdk/core@0.1.0-beta.25"],
       "files": [
