@@ -18,7 +18,7 @@ const FILL = {
   success: "bg-[color-mix(in_oklab,var(--success)_12%,var(--panel))]",
 } as const
 const PILL =
-  "inline-block max-w-full truncate rounded-control px-2 align-middle leading-5 font-medium transition-[color,background-color] duration-120 ease-out motion-reduce:transition-none"
+  "inline-block rounded-control px-2 align-middle leading-5 font-medium transition-[color,background-color] duration-120 ease-out motion-reduce:transition-none"
 
 export type ChipTone = keyof typeof TONE
 
@@ -38,7 +38,7 @@ export function Chip({
   return (
     <span
       className={cn(
-        "flex-none font-sans text-meta tabular-nums",
+        "max-w-full flex-none truncate font-sans text-meta tabular-nums",
         !plain &&
           `${PILL} ${tone ? FILL[tone] : "bg-foreground/8 text-[color-mix(in_oklab,currentColor_85%,var(--foreground))]"}`,
         tone && TONE[tone],

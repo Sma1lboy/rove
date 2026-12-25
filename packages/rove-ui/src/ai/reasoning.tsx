@@ -113,7 +113,7 @@ export function Reasoning({
     if (peek && el) el.scrollTop = el.scrollHeight
   })
   return (
-    <div className={cn("flex min-w-0 flex-col", className)} data-reasoning={streaming ? "live" : "done"}>
+    <div className={cn("flex max-w-full min-w-0 flex-col", className)} data-reasoning={streaming ? "live" : "done"}>
       <div className="flex min-w-0 items-center gap-3">
         <button
           type="button"

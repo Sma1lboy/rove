@@ -7,7 +7,7 @@
   ],
   "related": ["chat-row", "attach", "menu", "text-field"],
   "lines": {
-    "send-or-stop": "`ready` enables the send button, `busy` dims it and shows three dots while sending, and `stops` swaps it for a stop button.",
+    "send-or-stop": "`ready` enables the send button, `busy` shows three dots and blocks a second press while sending, and `stops` swaps it for a stop button.",
     "context-ring": "`percent` fills the ring; it turns amber from 70 and red from 90, and `label` is the tooltip and the accessible name.",
     "chat-chip": "`ChatChip` shows only the icon and keeps `label` for screen readers; `CHAT_CHIP` is the same shape for a chip with text.",
     "queue": "Type and submit to add a row; Edit puts a row's text back in the field and Remove drops it.",
@@ -43,7 +43,7 @@
       "picker-rows": "变暗和带备注的行"
     },
     "lines": {
-      "send-or-stop": "`ready` 让发送按钮可点，`busy` 在发送途中把它变淡并显示三个跳动的点，`stops` 把它换成停止按钮。",
+      "send-or-stop": "`ready` 让发送按钮可点，`busy` 在发送途中显示三个跳动的点，并且不能再点，`stops` 把它换成停止按钮。",
       "context-ring": "`percent` 决定圆环填多少；到 70 变成琥珀色，到 90 变红；`label` 既是悬浮提示也是读屏软件读到的名字。",
       "chat-chip": "`ChatChip` 只显示图标，`label` 留给读屏软件；要显示文字的标签用同一套样式 `CHAT_CHIP`。",
       "queue": "输入后提交会多出一行；点编辑把那一行的文字放回输入框，点删除去掉它。",

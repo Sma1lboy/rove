@@ -67,7 +67,7 @@ export function Avatar({
     >
       <span
         className={cn(
-          "grid size-full place-items-center overflow-hidden font-sans text-[length:max(calc(var(--av)*0.38),0.5625rem)] leading-none font-semibold select-none",
+          "relative grid size-full place-items-center overflow-hidden after:absolute after:inset-0 after:rounded-[inherit] after:border-hairline after:border-foreground/12 font-sans text-[length:max(calc(var(--av)*0.38),0.5625rem)] leading-none font-semibold select-none",
           square ? "rounded-[min(var(--radius-item),calc(var(--av)*0.3))]" : "rounded-control",
           status && DOT_HOLE,
           tone ? chipTint(tone) : "bg-control text-muted-foreground",
@@ -85,7 +85,7 @@ export function Avatar({
             onError={() => setFailed(src)}
           />
         ) : (
-          <span aria-hidden="true">{initials(name)}</span>
+          <span aria-hidden="true">{size === "xs" ? [...initials(name)][0] : initials(name)}</span>
         )}
       </span>
       {status && (

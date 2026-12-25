@@ -1,7 +1,7 @@
 import { cn } from "../cn"
 
 export const SKELETON =
-  "block flex-none bg-control bg-[linear-gradient(100deg,transparent_38%,color-mix(in_oklab,var(--raised)_55%,transparent)_50%,transparent_62%)] bg-fixed bg-[length:200%_100%] bg-no-repeat animate-wait-in motion-safe:[animation:var(--animate-shimmer),var(--animate-wait-in)] motion-reduce:bg-none"
+  "block flex-none bg-foreground/8 bg-[linear-gradient(100deg,transparent_38%,color-mix(in_oklab,var(--raised)_40%,transparent)_50%,transparent_62%)] bg-fixed bg-[length:200%_100%] bg-no-repeat animate-wait-in motion-safe:[animation:var(--animate-shimmer),var(--animate-wait-in)] motion-reduce:bg-none"
 
 const ROUND = { item: "rounded-item", pill: "rounded-control", none: "" } as const
 

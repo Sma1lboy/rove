@@ -88,6 +88,10 @@
           "canvas": "color-mix(in oklab, var(--foreground) 3.5%, var(--background))",
           "panel": "#ffffff",
           "raised": "#ffffff",
+          "popover-control": "var(--control)",
+          "popover-selected": "var(--selected)",
+          "popover-raised": "var(--raised)",
+          "popover-subtle-foreground": "var(--subtle-foreground)",
           "radius-control": "999px",
           "radius-item": "max(4px, calc(var(--radius-overlay) - 4px))",
           "radius-overlay": "16px",
@@ -104,6 +108,10 @@
           "selected": "color-mix(in oklab, var(--foreground) 20%, var(--background))",
           "panel": "color-mix(in oklab, var(--foreground) 6%, var(--background))",
           "raised": "color-mix(in oklab, var(--foreground) 24%, var(--background))",
+          "popover-control": "color-mix(in oklab, var(--foreground) 7%, var(--popover))",
+          "popover-selected": "color-mix(in oklab, var(--foreground) 11%, var(--popover))",
+          "popover-raised": "color-mix(in oklab, var(--foreground) 20%, var(--popover))",
+          "popover-subtle-foreground": "color-mix(in oklab, var(--foreground) 16%, var(--subtle-foreground))",
           "shadow-knob": "0 1px 3px rgb(0 0 0 / 45%)",
           "shadow-popover": "0 8px 28px rgb(0 0 0 / 50%)",
           "shadow-dialog": "0 20px 56px rgb(0 0 0 / 60%)"
@@ -146,6 +154,12 @@
             "opacity": "0",
             "translate": "0 4px"
           }
+        },
+        "@utility bg-popover": {
+          "--control": "var(--popover-control)",
+          "--selected": "var(--popover-selected)",
+          "--raised": "var(--popover-raised)",
+          "--subtle-foreground": "var(--popover-subtle-foreground)"
         },
         "@utility border-hairline": {
           "border-width": "var(--hairline)",
@@ -1549,6 +1563,11 @@
           "path": "src/display/breadcrumb.tsx",
           "type": "registry:ui",
           "target": "@ui/rove/display/breadcrumb.tsx"
+        },
+        {
+          "path": "src/phone-wide.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/phone-wide.ts"
         }
       ]
     },

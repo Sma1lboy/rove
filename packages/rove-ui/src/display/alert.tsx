@@ -25,7 +25,7 @@ const TONE = {
     role: "status",
   },
   warning: {
-    box: "bg-[color-mix(in_oklab,var(--warning)_20%,var(--panel))]",
+    box: "bg-[color-mix(in_oklab,oklch(from_var(--warning)_l_calc(c*2.2)_h)_15%,var(--panel))]",
     mark: "text-warning",
     Glyph: IconAlertTriangleFilled,
     role: "alert",
