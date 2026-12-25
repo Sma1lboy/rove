@@ -101,6 +101,47 @@ export function MessageActions({
   )
 }
 
+export function MessageBranch({
+  index,
+  count,
+  onChange,
+  previousLabel = "Previous version",
+  nextLabel = "Next version",
+  label = (at, of) => `${at} / ${of}`,
+}: {
+  index: number
+  count: number
+  onChange: (index: number) => void
+  previousLabel?: string
+  nextLabel?: string
+  label?: (at: number, of: number) => string
+}) {
+  if (count < 2) return null
+  return (
+    <span className="flex flex-none items-center" data-branch="">
+      <MessageAction
+        icon="chevron-left"
+        label={previousLabel}
+        disabled={index <= 0}
+        onClick={() => onChange(index - 1)}
+      />
+      <output
+        key={index}
+        className={cn(MESSAGE_META, "min-w-8 px-0.5 text-center motion-safe:animate-fade-in")}
+        aria-live="polite"
+      >
+        {label(index + 1, count)}
+      </output>
+      <MessageAction
+        icon="chevron-right"
+        label={nextLabel}
+        disabled={index >= count - 1}
+        onClick={() => onChange(index + 1)}
+      />
+    </span>
+  )
+}
+
 export function MessagePending({ label = "Waiting for the first words" }: { label?: string }) {
   return (
     <output className="flex min-h-[1.6em] items-center text-subtle-foreground" aria-label={label}>
