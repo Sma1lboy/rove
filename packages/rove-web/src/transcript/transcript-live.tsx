@@ -148,6 +148,7 @@ function buildHeadlessResult(o: {
           menu={
             headless.ask && {
               title: headless.ask.title,
+              question: headless.ask.question,
               tabs: headless.ask.steps?.map((step, i) => ({ ...step, keys: `step:${i}` })),
               body: headless.ask.body,
               options: headless.ask.options.map((option) => ({ ...option, keys: option.key })),
