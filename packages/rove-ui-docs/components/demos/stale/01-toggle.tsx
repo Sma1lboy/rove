@@ -6,7 +6,9 @@ export default function StaleToggle() {
   const [stale, setStale] = useState(false)
   return (
     <div className="flex w-full max-w-sm flex-col gap-3">
-      <Button onClick={() => setStale(!stale)}>{stale ? "Fresh again" : "Make it stale"}</Button>
+      <Button className="self-start" onClick={() => setStale(!stale)}>
+        {stale ? "Fresh again" : "Make it stale"}
+      </Button>
       <Stale stale={stale}>
         <p className="m-0">nightly dependency audit</p>
         <p className="m-0">docs link check</p>

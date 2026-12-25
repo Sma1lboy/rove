@@ -11,7 +11,6 @@ import {
   CLIP,
   CLIP_HEAD,
   DIM,
-  EMPTY_NOTE,
   GROUP,
   HEADING,
   HINT,
@@ -20,6 +19,7 @@ import {
   NAME,
   OPTION_DETAIL,
   OPTION_TEXT,
+  ROW,
   ROWS,
   RULE,
   rowClass,
@@ -29,11 +29,10 @@ const RANGE_KEYS = new Set(["ArrowUp", "ArrowDown", "Home", "End", " ", "Enter"]
 const digitRow = (key: string, count: number): number | null =>
   /^[1-9]$/.test(key) && Number(key) <= count ? Number(key) - 1 : null
 
-const BACK_ROW =
-  "group/back flex w-full min-w-0 items-center gap-1.5 rounded-xs px-2 py-1 text-left font-medium text-foreground touch:py-2.5 w-narrow:min-h-11 w-narrow:gap-2 w-narrow:rounded-sm w-narrow:py-2 w-narrow:font-sans w-narrow:text-body w-narrow:font-semibold transition-[color,background-color,scale] duration-120 ease-out hover:bg-accent active:scale-97 active:bg-accent focus-visible:outline-1 focus-visible:outline-ring motion-reduce:transition-none motion-reduce:active:scale-none"
+const BACK_ROW = `group/back ${ROW} min-w-0 text-foreground w-narrow:font-semibold transition-[color,background-color,scale] duration-120 ease-out hover:bg-accent active:scale-97 active:bg-accent focus-visible:outline-1 focus-visible:outline-ring motion-reduce:transition-none motion-reduce:active:scale-none`
 
 const BACK_CHEVRON =
-  "rotate-90 -ml-0.75 text-muted-foreground group-hover/back:-translate-x-0.5 group-hover/back:text-foreground motion-reduce:group-hover/back:translate-x-0"
+  "rotate-90 text-muted-foreground group-hover/back:-translate-x-0.5 group-hover/back:text-foreground motion-reduce:group-hover/back:translate-x-0"
 
 export function MenuBackRow(props: {
   readonly label: string
@@ -89,30 +88,11 @@ export function OptionRow(props: {
       aria-checked={props.checked}
       tabIndex={-1}
       disabled={props.option.disabled}
-      className={rowClass({ cursor: props.cursor, dim: props.option.dim })}
+      className={rowClass({ cursor: props.cursor, dim: props.option.dim, on: props.checked && !props.multi })}
       onMouseMove={props.onHover}
       onClick={props.onPick}
     >
-      {props.option.mark && <span className="flex-none self-center">{props.option.mark}</span>}
-      {props.option.detail ? (
-        <span className={OPTION_TEXT}>
-          <span className={CLIP}>{props.option.label}</span>
-          <span className={OPTION_DETAIL}>{props.option.detail}</span>
-        </span>
-      ) : (
-        <span className={CLIP}>{props.option.label}</span>
-      )}
-      {props.option.note && <span className={`${DIM} ml-auto flex-none text-warning`}>{props.option.note}</span>}
-      {props.checked ? (
-        <span className={CHECK} aria-hidden="true">
-          <Mark is="check" />
-        </span>
-      ) : (
-        props.digit !== undefined &&
-        !props.option.disabled && (
-          <span className={`${DIM} flex-none text-muted-foreground touch:hidden`}>{props.digit}</span>
-        )
-      )}
+      <OptionBody option={props.option} checked={props.checked} digit={props.digit} />
     </button>
   )
 }
@@ -157,7 +137,7 @@ export function SearchList(props: {
       label={item.text}
       title={item.title}
       aria-current={item.checked === true}
-      className={(s) => `${rowClass({ cursor: s.highlighted })} ${ITEM}`}
+      className={(s) => `${rowClass({ cursor: s.highlighted, on: item.checked })} ${ITEM}`}
       onSelect={(e) => props.onPick(item.key, withMods(e))}
     >
       {item.detail ? (
@@ -169,7 +149,7 @@ export function SearchList(props: {
         <span className={NAME}>{item.text}</span>
       )}
       {item.dim && (
-        <span className={`${DIM} text-muted-foreground ${item.dimPath ? CLIP_HEAD : CLIP}`}>
+        <span className={`${DIM} text-meta text-muted-foreground ${item.dimPath ? CLIP_HEAD : CLIP}`}>
           {item.dimPath ? <bdi>{item.dim}</bdi> : item.dim}
         </span>
       )}
@@ -190,9 +170,11 @@ export function SearchList(props: {
         placeholder={props.placeholder}
         aria-label={props.placeholder}
       />
-      <CommandList className="flex min-h-0 flex-col gap-1">
+      <CommandList className="flex min-h-0 flex-col">
         <div className={ROWS}>
-          {listed.length === 0 && <p className={`${EMPTY_NOTE} text-muted-foreground`}>{props.empty}</p>}
+          {listed.length === 0 && (
+            <p className="m-0 px-2.5 py-5 text-center text-meta text-muted-foreground">{props.empty}</p>
+          )}
           {listed.map((item, i) => (
             <Fragment key={item.key}>
               {props.moreLabel && item === props.more?.[0] && (
@@ -219,7 +201,7 @@ export function SearchList(props: {
 function OptionBody(props: { option: Option; checked: boolean; digit?: number }) {
   return (
     <>
-      {props.option.mark && <span className="flex-none self-center">{props.option.mark}</span>}
+      {props.option.mark && <span className="flex-none">{props.option.mark}</span>}
       {props.option.detail ? (
         <span className={OPTION_TEXT}>
           <span className={CLIP}>{props.option.label}</span>
@@ -228,7 +210,7 @@ function OptionBody(props: { option: Option; checked: boolean; digit?: number })
       ) : (
         <span className={CLIP}>{props.option.label}</span>
       )}
-      {props.option.note && <span className={`${DIM} ml-auto flex-none text-warning`}>{props.option.note}</span>}
+      {props.option.note && <span className={`${DIM} flex-none text-meta text-warning`}>{props.option.note}</span>}
       {props.checked ? (
         <span className={CHECK} aria-hidden="true">
           <Mark is="check" />
@@ -236,7 +218,9 @@ function OptionBody(props: { option: Option; checked: boolean; digit?: number })
       ) : (
         props.digit !== undefined &&
         !props.option.disabled && (
-          <span className={`${DIM} flex-none text-muted-foreground touch:hidden`}>{props.digit}</span>
+          <span className={`${DIM} flex-none font-mono text-meta text-subtle-foreground touch:hidden`}>
+            {props.digit}
+          </span>
         )
       )}
     </>
@@ -275,7 +259,9 @@ export function OptionList(props: {
       key={option.id}
       value={option.id}
       disabled={option.disabled}
-      className={(s) => `${rowClass({ cursor: s.highlighted, dim: option.dim })} ${ITEM}`}
+      className={(s) =>
+        `${rowClass({ cursor: s.highlighted, dim: option.dim, on: !multi && checked(option) })} ${ITEM}`
+      }
       onPointerMove={() => list.getHighlighted() !== option.id && list.highlight(option.id)}
       onClick={() => !multi && option.id === props.value && !option.disabled && props.onPick(option.id)}
     >
@@ -336,9 +322,9 @@ export function OptionList(props: {
           const flipped = props.options.filter((o) => was.has(o.id) !== now.has(o.id))
           if (flipped.length === 1) props.onPick(flipped[0].id)
         }}
-        className="flex min-h-0 flex-col gap-1 outline-none"
+        className="flex min-h-0 flex-col outline-none"
       >
-        <div className={`${ROWS} gap-1`}>{props.options.map((o, i) => !o.pinned && item(o, i))}</div>
+        <div className={ROWS}>{props.options.map((o, i) => !o.pinned && item(o, i))}</div>
         {pinned.length > 0 && <ListboxSeparator className={RULE} />}
         {props.options.map((o, i) => o.pinned && item(o, i))}
       </Listbox>

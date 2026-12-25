@@ -437,6 +437,16 @@
           "path": "src/menu-items.ts",
           "type": "registry:ui",
           "target": "@ui/rove/menu-items.ts"
+        },
+        {
+          "path": "src/popover-recipes.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/popover-recipes.ts"
+        },
+        {
+          "path": "src/recipes.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/recipes.ts"
         }
       ]
     },
@@ -865,6 +875,11 @@
           "path": "src/phone-wide.ts",
           "type": "registry:ui",
           "target": "@ui/rove/phone-wide.ts"
+        },
+        {
+          "path": "src/recipes.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/recipes.ts"
         }
       ]
     },
