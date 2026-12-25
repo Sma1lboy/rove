@@ -1651,7 +1651,7 @@
       "type": "registry:ui",
       "categories": ["chat-and-agents"],
       "title": "Reasoning",
-      "description": "The model's thinking. While it streams the row counts the seconds and shows the last three lines as they arrive; when it ends it folds to \"Thought for 12s\" and opens on a click.",
+      "description": "The model's thinking. While it streams the row counts the seconds and shows the last three lines as they arrive; when it ends it folds to \"Thought for 12s\" and opens on a click. ReasoningStep and ReasoningChip lay the thinking out as steps on a rail, each with the files and pages it looked at.",
       "registryDependencies": [
         "@rove/theme",
         "@rove/cn",
@@ -1925,6 +1925,31 @@
           "path": "src/ai/elapsed.ts",
           "type": "registry:ui",
           "target": "@ui/rove/ai/elapsed.ts"
+        },
+        {
+          "path": "src/ai/copy-button.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/ai/copy-button.tsx"
+        },
+        {
+          "path": "src/recipes.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/recipes.ts"
+        }
+      ]
+    },
+    {
+      "name": "artifact",
+      "type": "registry:ui",
+      "categories": ["chat-and-agents"],
+      "title": "Artifact",
+      "description": "Something the agent made, in a panel of its own beside the chat: a title, a version, a switch between how it looks and its source, actions and a close button. The title shimmers while it is being written.",
+      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/icons", "@rove/segmented", "@rove/tool-call"],
+      "files": [
+        {
+          "path": "src/ai/artifact.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/ai/artifact.tsx"
         },
         {
           "path": "src/ai/copy-button.tsx",
