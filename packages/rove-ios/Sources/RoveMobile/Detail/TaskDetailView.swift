@@ -74,7 +74,7 @@ struct TaskDetailView: View {
                             titleVisibility: .visible) {
             Button("Close tab", role: .destructive) { if let t = closing { Task { await close(t) } } }
         }
-        .confirmationDialog("Land this task", isPresented: Binding(get: { landProbe != nil }, set: { if !$0 { landProbe = nil } }),
+        .confirmationDialog("Land this session", isPresented: Binding(get: { landProbe != nil }, set: { if !$0 { landProbe = nil } }),
                             titleVisibility: .visible, presenting: landProbe) { _ in
             Button("Merge") { Task { await land("merge") } }
             Button("Squash") { Task { await land("squash") } }
@@ -88,7 +88,7 @@ struct TaskDetailView: View {
 
     private var titleBlock: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(row?.displayTitle ?? String(localized: "loading task"))
+            Text(row?.displayTitle ?? String(localized: "loading session"))
                 .font(Theme.face(16, .semibold))
                 .foregroundStyle(Theme.ink)
                 .lineLimit(1)
@@ -247,7 +247,7 @@ struct TaskDetailView: View {
         VStack(alignment: .leading, spacing: 10) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(tabs.isEmpty ? String(localized: "no terminal tabs") : String(localized: "pick a tab")).font(Theme.mono(13, .medium)).foregroundStyle(Theme.ink)
-                Text("open an engine tab to give this task its next message")
+                Text("open an engine tab to give this session its next message")
                     .font(Theme.mono(12)).foregroundStyle(Theme.muted)
             }
             if tabs.isEmpty {

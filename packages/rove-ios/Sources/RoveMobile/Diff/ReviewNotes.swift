@@ -143,7 +143,7 @@ struct NotesSheet: View {
         } message: { Text(dropping?.body ?? "") }
         .confirmationDialog("Send unsent notes?", isPresented: $confirmSend, titleVisibility: .visible) {
             Button("Send \(review.unsent.count)") { Task { result = await review.send() } }
-        } message: { Text("They go to the task's engine as one message.") }
+        } message: { Text("They go to the session's engine as one message.") }
     }
 
     private func noteRow(_ n: ReviewNote) -> some View {

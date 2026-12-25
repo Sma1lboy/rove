@@ -77,7 +77,7 @@ struct DestructiveConfirmSheet: View {
         do {
             if plan.flow == .removeWorktree {
                 let r = try await model.client.request(plan.flow.op, args, as: RemoveWorktreeResult.self)
-                guard r.removed else { error = String(localized: "nothing was removed — the task has no worktree on disk"); return }
+                guard r.removed else { error = String(localized: "nothing was removed — the session has no worktree on disk"); return }
             } else {
                 _ = try await model.client.request(plan.flow.op, args, as: EmptyResult.self)
             }

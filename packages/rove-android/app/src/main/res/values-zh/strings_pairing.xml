@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="pairing_kicker">配对 · 远程控制</string>
-    <string name="pairing_title">在这里操控你 Mac 上的任务</string>
+    <string name="pairing_title">在这里操控你 Mac 上的会话</string>
     <string name="pairing_intro">在 Mac 上启动 rove-bridge，然后扫描它显示的二维码，或粘贴它打印的链接。</string>
     <string name="pairing_network">网络</string>
     <string name="pairing_direct">direct</string>

@@ -45,11 +45,11 @@
     <string name="engines_clear_name">清除名称覆盖</string>
     <string name="engines_hint_blank_clears">留空即清除覆盖并恢复内置名称</string>
     <string name="engines_confirm_title">%1$s？</string>
-    <string name="engines_prose_on">启用 %1$s：TUI 重新提供它，新任务可默认使用它。</string>
-    <string name="engines_prose_off">停用 %1$s：TUI 不再提供它，新任务不再默认使用它。其设置保留。</string>
-    <string name="engines_prose_off_default">停用 %1$s：TUI 不再提供它，新任务不再默认使用它。其设置保留。它当前是默认引擎，将由另一个已启用的引擎接任默认。</string>
-    <string name="engines_prose_default">将 %1$s 设为新任务默认启动的引擎。</string>
-    <string name="engines_prose_default_off">将 %1$s 设为新任务默认启动的引擎。它当前已停用，此操作会同时将其启用。</string>
+    <string name="engines_prose_on">启用 %1$s：TUI 重新提供它，新会话可默认使用它。</string>
+    <string name="engines_prose_off">停用 %1$s：TUI 不再提供它，新会话不再默认使用它。其设置保留。</string>
+    <string name="engines_prose_off_default">停用 %1$s：TUI 不再提供它，新会话不再默认使用它。其设置保留。它当前是默认引擎，将由另一个已启用的引擎接任默认。</string>
+    <string name="engines_prose_default">将 %1$s 设为新会话默认启动的引擎。</string>
+    <string name="engines_prose_default_off">将 %1$s 设为新会话默认启动的引擎。它当前已停用，此操作会同时将其启用。</string>
     <string name="engines_prose_rename_clear">清除名称覆盖：%1$s 恢复为内置名称。启动命令保留。</string>
     <string name="engines_prose_rename">在 Mac 和本应用中将 %1$s 重命名为“%2$s”。启动命令保留。</string>
     <string name="engines_prose_remove">移除自定义引擎 %1$s：其启动命令、名称和协议将从 Mac 上删除。</string>
@@ -95,12 +95,12 @@
 
     <!-- Task engine history sheet -->
     <string name="history_title">引擎历史</string>
-    <string name="history_kicker">任务</string>
+    <string name="history_kicker">会话</string>
     <string name="history_session_live">会话运行中</string>
     <string name="history_you">你</string>
     <string name="history_agent">agent</string>
     <string name="history_empty_title">暂无消息</string>
-    <string name="history_empty_detail">引擎尚未为该任务写入记录</string>
+    <string name="history_empty_detail">引擎尚未为该会话写入记录</string>
     <string name="history_counts_total">%1$d/%2$d 条消息</string>
     <string name="history_counts">%1$d 条消息</string>
     <string name="history_limited">已截断</string>

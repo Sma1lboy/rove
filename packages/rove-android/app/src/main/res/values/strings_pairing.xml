@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="pairing_kicker">pair · remote control</string>
-    <string name="pairing_title">drive your mac\'s tasks from here</string>
+    <string name="pairing_title">drive your mac\'s sessions from here</string>
     <string name="pairing_intro">Start rove-bridge on your Mac, then scan the QR code it shows or paste the link it prints.</string>
     <string name="pairing_network">network</string>
     <string name="pairing_direct">direct</string>

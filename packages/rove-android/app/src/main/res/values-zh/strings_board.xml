@@ -3,8 +3,8 @@
     <string name="board_header">看板</string>
     <string name="board_need_you">%1$d 张等你处理</string>
     <string name="board_new_story_a11y">新建 story</string>
-    <string name="board_no_projects">没有项目</string>
-    <string name="board_no_projects_hint">保存一个项目或打开一个任务，它的 story 会显示在这里</string>
+    <string name="board_no_projects">没有工作区</string>
+    <string name="board_no_projects_hint">保存一个工作区或打开一个会话，它的 story 会显示在这里</string>
     <string name="board_loading">加载中…</string>
     <string name="board_dismiss">点按关闭</string>
     <string name="board_no_stories">没有 story</string>
@@ -18,7 +18,7 @@
     <string name="board_column_done">已完成</string>
     <string name="board_empty_backlog">待办为空</string>
     <string name="board_empty_backlog_hint">点 + 新建 story</string>
-    <string name="board_empty_in_progress">没有进行中的任务</string>
+    <string name="board_empty_in_progress">没有进行中项</string>
     <string name="board_empty_in_progress_hint">从卡片启动会话</string>
     <string name="board_empty_parked">没有搁置项</string>
     <string name="board_empty_parked_hint">把 story 设为 hold 即可搁置</string>
@@ -41,11 +41,11 @@
     <string name="board_save">保存</string>
     <string name="board_description_placeholder">几行说明做什么、为什么</string>
     <string name="board_field_status">状态</string>
-    <string name="board_field_task">任务</string>
-    <string name="board_linked_task">关联任务</string>
-    <string name="board_not_in_list">不在任务列表中</string>
-    <string name="board_waiting_list">等待任务列表</string>
-    <string name="board_open_task">打开任务</string>
+    <string name="board_field_task">会话</string>
+    <string name="board_linked_task">关联会话</string>
+    <string name="board_not_in_list">不在会话列表中</string>
+    <string name="board_waiting_list">等待会话列表</string>
+    <string name="board_open_task">打开会话</string>
     <string name="board_events">事件</string>
     <string name="board_no_events">没有事件记录</string>
     <string name="board_no_events_hint">守护进程重启后会丢失这些事件</string>
@@ -55,21 +55,21 @@
     <string name="board_record_only">仅删除记录</string>
     <string name="board_title_empty">标题为空</string>
     <string name="board_delete_title">删除这个 story？</string>
-    <string name="board_delete_body">只移除 story 记录。已关联的任务、分支和 worktree 不受影响。</string>
+    <string name="board_delete_body">只移除 story 记录。已关联的会话、分支和 worktree 不受影响。</string>
 
     <string name="board_field_engine">引擎</string>
     <string name="board_field_where">位置</string>
     <string name="board_field_after">启动后</string>
     <string name="board_where_worktree">worktree</string>
-    <string name="board_where_project">项目</string>
+    <string name="board_where_project">工作区</string>
     <string name="board_where_worktree_hint">该 story 独立的 worktree 和分支</string>
-    <string name="board_where_project_hint">在项目主目录新开标签页，不建 worktree</string>
+    <string name="board_where_project_hint">在工作区主目录新开标签页，不建 worktree</string>
     <string name="board_after_follow">跟随</string>
     <string name="board_after_stay">留在看板</string>
     <string name="board_after_follow_hint">启动后立即打开会话</string>
     <string name="board_after_stay_hint">运行期间回到看板</string>
     <string name="board_no_engines">未找到引擎，由守护进程选用默认引擎</string>
     <string name="board_unsaved_hint">story 中未保存的改动会先保存。</string>
-    <string name="board_warn_link">无法把 #%1$d 关联到它的任务：%2$s</string>
+    <string name="board_warn_link">无法把 #%1$d 关联到它的会话：%2$s</string>
     <string name="board_warn_mark">无法把 #%1$d 标记为进行中：%2$s</string>
 </resources>

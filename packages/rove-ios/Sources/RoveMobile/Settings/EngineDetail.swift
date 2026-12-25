@@ -45,16 +45,16 @@ private enum EngineAction: Identifiable {
     func prose(_ e: EngineSetting) -> String {
         switch self {
         case .setEnabled(let on):
-            if on { return String(localized: "Switches \(e.name) on: the TUI offers it again and new tasks can default to it.") }
+            if on { return String(localized: "Switches \(e.name) on: the TUI offers it again and new sessions can default to it.") }
             if e.isDefault {
-                return String(localized: "Switches \(e.name) off: the TUI stops offering it and new tasks stop defaulting to it. Its settings stay. It is the default, so another enabled engine takes over as default.")
+                return String(localized: "Switches \(e.name) off: the TUI stops offering it and new sessions stop defaulting to it. Its settings stay. It is the default, so another enabled engine takes over as default.")
             }
-            return String(localized: "Switches \(e.name) off: the TUI stops offering it and new tasks stop defaulting to it. Its settings stay.")
+            return String(localized: "Switches \(e.name) off: the TUI stops offering it and new sessions stop defaulting to it. Its settings stay.")
         case .setDefault:
             if !e.enabled {
-                return String(localized: "Makes \(e.name) the engine new tasks start with. It is switched off, so this switches it back on.")
+                return String(localized: "Makes \(e.name) the engine new sessions start with. It is switched off, so this switches it back on.")
             }
-            return String(localized: "Makes \(e.name) the engine new tasks start with.")
+            return String(localized: "Makes \(e.name) the engine new sessions start with.")
         case .rename(let name):
             return name.isEmpty
                 ? String(localized: "Clears the name override: \(e.id) goes back to its built-in name. The launch command stays.")
