@@ -59,12 +59,12 @@ With no sessions yet, click **Start a session with a prompt** to create a worktr
 
 ## Your first session
 
-1. Press `ctrl+q` to focus the sidebar, then `n`. Pick your repo, base branch, and engine, keeping **a new task worktree**.
+1. Press `ctrl+q` to focus the sidebar, then `n`. Pick your repo, base branch, and engine, keeping **a new session worktree**.
 2. Press `r` on the new row to rename it, then `enter` to open its engine tab.
 3. Ask the engine to create a test file (for example `rove-onboarding-a.txt`).
 4. Press `ctrl+a` `z` to open **Files**, select the changed file, and press `d` to read its diff.
 
-![Rove's three panes: tasks on the left, the engine session in the middle, changed files on the right](assets/workspace.png)
+![Rove's three panes: sessions on the left, the engine session in the middle, changed files on the right](assets/workspace.png)
 
 Click any pane to focus it, and press `F1` for the shortcuts that apply there.
 
@@ -72,7 +72,7 @@ Click any pane to focus it, and press `F1` for the shortcuts that apply there.
 
 Press `ctrl+q`, then `n`, and create another managed session from the same base branch. It gets a separate worktree and branch, so its files never collide with the first session.
 
-**Isolation boundary:** each managed session gets its own worktree. Extra tabs (`ctrl+t`) and splits inside a session share that session's directory; directory sessions (`rove .`) run in place without a worktree.
+**Isolation boundary:** each managed session gets its own worktree. Extra tabs (for example **New shell** or `ctrl+a` `c`) and splits inside a session share that session's directory; directory sessions (`rove .`) run in place without a worktree.
 
 ## Detach and return
 
@@ -103,7 +103,7 @@ If you used Rove before installing the plugin, run `rove hook cleanup` once ([Cl
 
 Send one prompt to multiple engines at once, each in its own worktree:
 
-![One prompt fans out to three tasks, each with its own worktree, engine session, and branch](assets/fan-out.png)
+![One prompt fans out to three sessions, each with its own worktree, engine session, and branch](assets/fan-out.png)
 
 ```bash
 rove api add --repo "$PWD" \

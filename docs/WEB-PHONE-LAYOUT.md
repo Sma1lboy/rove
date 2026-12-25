@@ -12,7 +12,7 @@ To open Rove on your phone, go to **Connectors → Other devices** on your compu
 |---|---|
 | **Sessions** | The session list |
 | **Bots** | Your bots and group chats |
-| **+** | A new session. A half-written one is still there when you return |
+| **New** (`+`) | A new session. A half-written one is still there when you return |
 | **Inbox** | What needs you |
 | **More** | Kanban, Routines, Connectors, Issues, Mods, Session archive, Settings |
 

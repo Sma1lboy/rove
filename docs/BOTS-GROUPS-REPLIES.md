@@ -38,7 +38,7 @@ A message you send meanwhile waits above the box you sent it from, up to five fo
 
 - **×** removes a waiting message. The pencil takes it back into the box, with its files.
 - If the group's members change first, it shows **Not sent**. Edit it to send it, or remove it.
-- After Rove restarts, waiting messages stay until you choose **Send the waiting messages in order**.
+- After Rove restarts, waiting messages stay until you choose **Reply was cut short. Send the waiting messages in order**.
 
 ## When a bot fails
 

@@ -23,7 +23,7 @@ export default function page(host) {
 }
 ```
 
-`host` exposes `i18n`, `theme`, `keymap`, `notifications`, `dialog`, `ui`, `layout`, `text`, `paths`, `projects`, `tasks`, `engines`, `attachments`, and `issues`. Page props include `orchestrator`, `focused`, `onClose`, `onOpenTask(taskId)`, `selectedTask`, and `engineStates`. `action` may claim `kanban.open`, `automations.open`, or `workItems.open` (lowest `order` wins). Code changes require a TUI restart.
+`host` exposes `apiVersion`, `i18n`, `theme`, `keymap`, `notifications`, `dialog`, `ui`, `layout`, `text`, `paths`, `projects`, `tasks`, `engines`, `attachments`, `drafts`, and `issues`. Page props include `orchestrator`, `focused`, `onClose`, `onOpenTask(taskId)`, `selectedTask`, and `engineStates`. `action` may claim `kanban.open`, `automations.open`, or `workItems.open` (lowest `order` wins). Code changes require a TUI restart.
 
 ## Interaction surfaces
 
@@ -32,7 +32,7 @@ export default function page(host) {
 - **Host prompt dialog:** `rove api prompt --title "…"` (`promptUser()`) opens a native prompt in attached TUI and web clients.
 - **CLI helpers:** `rove mod action invoke`, `rove mod pane open`, `rove mod log`, `rove mod config-dir`.
 
-## Task-row tokens
+## Session-row tokens
 
 Paint a short status badge directly on a session's sidebar or board row:
 

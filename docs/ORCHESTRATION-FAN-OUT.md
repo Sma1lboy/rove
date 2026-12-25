@@ -26,7 +26,7 @@ Read live fleet state before acting instead of relying on memory:
 rove api context --repo "$PWD" --text
 ```
 
-Rows sort by urgency (`waiting-on-you`, `landing`, `ready-for-review`, `working`, `unknown`) derived from reports, PR checks, and live engine activity. Omit `--text` for JSON.
+Rows sort by urgency (`waiting-on-you`, `landing`, `ready-for-review`, `working`, `idle`, `unknown`) derived from reports, PR checks, and live engine activity. Omit `--text` for JSON.
 
 Long-running workers can publish a non-interrupting status line with `rove api update --progress "running e2e suite"`, which shows on their `context --text` row.
 

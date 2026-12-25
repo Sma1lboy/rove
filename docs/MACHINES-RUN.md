@@ -53,13 +53,12 @@ Commit, Create PR and Merge PR run there, with that machine's own `gh` login.
 
 ## GitHub sign-in
 
-Each machine uses its own `gh` login, and Rove stores no token. **Connectors → Machines** shows each account:
+Each machine uses its own `gh` login, and Rove stores no token. **Connectors → GitHub** manages this computer's account (**Connect GitHub** to sign in here and on online machines that are signed out; **Disconnect** to sign out `gh` for every tool). **Connectors → Machines** shows each remote machine's account:
 
 | Button | What it does |
 |---|---|
-| **Connect** | Sign in here, and on online machines that are signed out |
 | **Use Rove's account** | Copy this computer's `gh` token to that machine |
-| **Disconnect** | Sign out `gh` for every tool |
+| **Log in there** | Sign in directly on that machine |
 
 ## When the link drops
 

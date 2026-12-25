@@ -323,7 +323,7 @@ Off by default and subject to change:
 
 | Key | Effect |
 |---|---|
-| `experimental.remoteProjects` | Allow `rove add --remote` to register new SSH projects |
+| `experimental.remoteProjects` | Allow `rove add --remote` to register new SSH workspaces |
 | `experimental.autoStatus` | Auto-move sessions between `in_progress` and `in_review` |
 | `experimental.dispatcher` | Share repo field notes across new sessions |
 | `experimental.layerfs` | Path to a LayerFS env file for `--workspace layerfs` (Linux, macOS 26 or later; [Worktrees](./WORKTREES-LAYERFS.md)) |

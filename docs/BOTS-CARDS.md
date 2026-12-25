@@ -15,13 +15,13 @@ A bot can answer with a card instead of a wall of text: a chart, a list of steps
 | Diagram | Layers from top to bottom, with an arrow between them |
 | Widget | A small calculator: sliders, inputs, and a result that follows them |
 
-Cards draw in the web, desktop, and phone chat, and start drawing while the bot is still writing. A terminal prints a card as a table. Through Lark or WeChat the bot sends plain text instead. If Rove cannot read the bot's data, you see the block the bot wrote, with a line saying so.
+Cards draw in the web, desktop, and phone chat, and start drawing while the bot is still writing. A terminal prints a card as plain Markdown (a table for charts, lists or quoted text for the others). Through Lark or WeChat the bot sends plain text instead. If Rove cannot read the bot's data, you see the block the bot wrote, with a line saying so.
 
 ## Send a draft
 
-**Send** appears on a draft only when the connector the bot named is connected and [switched on for that bot](BOTS-PANEL.md#per-bot-connector-switches). For Lark and WeChat, the chat app must also be connected to that bot.
+**Send via … to …** appears on a draft only when the connector the bot named is connected and [switched on for that bot](BOTS-PANEL.md#per-bot-connector-switches). For Lark and WeChat, the chat app must also be connected to that bot.
 
-Pressing **Send** posts a message in the chat asking the bot to send that version. Nothing goes out before you press it, and the bot reports in the chat whether it went out.
+Pressing **Send via … to …** posts a message in the chat asking the bot to send that version. Nothing goes out before you press it, and the bot reports in the chat whether it went out.
 
 ## Share your location
 
@@ -39,7 +39,7 @@ A widget is the one card where the bot writes more than data. It runs in a sandb
 
 ## How a bot writes a card
 
-The bot writes a fenced block named after the card, holding one JSON object. Rove draws it.
+The bot writes a fenced block named after the card, holding one JSON object (except `rove-widget`, which holds a short HTML fragment and `<script>`). Rove draws it.
 
 ````text
 ```rove-chart

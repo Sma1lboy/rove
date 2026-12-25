@@ -10,11 +10,12 @@ Press `ctrl+a` `,` (or `s` in the sidebar). Use `j`/`k` and `h`/`l` to navigate,
 
 - **General:** light/dark themes ([Themes](themes.md)), language, transparency, split style, notifications, hints, editor, worktree location, scrollback, tab strip, and quota snapshots.
 - **Engines:** detected binaries and login status (`space` enable/disable, `enter` edit launch command, `r` rename, `d` set default, `x` reset built-in or remove custom). Includes a row to install missing or outdated hooks.
+- **Chat apps:** configure WeChat and Lark connectors.
 - **Mods:** install/uninstall first-party mods, toggle registered mods live, and edit manifest settings.
 - **Marketplace:** browse GitHub `rove-mod` repos. Pressing `enter` previews every declared build command, hook, and action before asking to confirm.
 - **Keybindings:** shows active prefix, loaded YAML overrides, and warnings (reloads live on save).
 - **Feedback:** files a GitHub issue via `gh` (or prints a prefilled link). Use **Report a problem** in the command palette to draft one with an agent.
-- **Dev:** **Reload settings**, **Reset** (clears state and session index after confirmation; keeps worktrees and engine history), and experimental switches.
+- **Dev:** **Reset UI state** (clears state and session index after confirmation; keeps worktrees and engine history), **Restart backend**, **Reload settings**, and **Experimental** switches.
 
 ## Updates and What's New
 
@@ -24,6 +25,6 @@ When a newer version is out, press `u` in the sidebar to open the **Update** pag
 
 An amber **DAEMON OUT OF DATE** banner means the daemon is still running an older build. Press `ctrl+a` `r` to confirm restarting the daemon and relaunching the TUI (live engine tabs survive in the PTY host), or run `rove daemon restart` from a shell.
 
-## Quota in the task list's foot
+## Quota in the sidebar footer
 
 For Claude Code and Codex, the sidebar footer shows the tightest quota window (green below 75%, yellow from 75%, red from 95%), refreshed roughly every 15 minutes. Full windows appear in **Settings → General**. When Claude hits a rate limit with a known reset time, Rove schedules an automatic resume once the window resets.

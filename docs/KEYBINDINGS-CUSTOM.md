@@ -38,4 +38,4 @@ mods:
   f6: action:examples.notify.test
 ```
 
-In the web app, **Settings → Keys → Change them with an agent** opens a Scratch session to edit `keybindings.yaml` for you ([What an agent may edit](./CONFIGURATION.md#what-an-agent-may-edit)). For chord rationale, see [design/keybinding-decisions.md](./design/keybinding-decisions.md).
+In the web app, **Settings → Keybindings → Change them with an agent** opens an Ungrouped session to edit `keybindings.yaml` for you ([What an agent may edit](./CONFIGURATION.md#what-an-agent-may-edit)). For chord rationale, see [design/keybinding-decisions.md](./design/keybinding-decisions.md).

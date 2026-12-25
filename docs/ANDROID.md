@@ -9,7 +9,7 @@ Native features in the app: QR scanner, pairing by typed code, Android Keystore-
 ## Pair and open
 
 1. On your computer, run `rove --web` and open **Connectors → Other devices → Show code** to display a relay QR code ([Through an encrypted relay](WEB-SECURITY.md#through-an-encrypted-relay)). You can also use `--preset tailscale`, `--preset cf`, `--preset relay`, or `--host <LAN address>` ([Security](WEB-SECURITY.md)).
-2. In the app, scan the QR code, tap **Enter pairing code** and type the eight characters shown beside it, paste a link, or open a `rove://pair?url=…` deep link:
+2. In the app, scan the QR code, tap **Enter a pairing code** and type the eight characters shown beside it, paste a link, or open a `rove://pair?url=…` deep link:
 
 | Link | Opens |
 |---|---|
@@ -30,7 +30,7 @@ Native features in the app: QR scanner, pairing by typed code, Android Keystore-
 Touch and hold the Home screen → **Widgets** → **Rove**:
 
 - **Sessions** shows how many sessions need you, failed or are running, and which ones. Tap one to open it.
-- **From your mods** shows what a mod on your computer draws. Turn it on first in the app under Settings → Widgets ([Widgets](MOD-WIDGETS.md#put-it-on-your-android-phone)).
+- **From your mods** (and **From your mods, two lines** for compact two-line slots) shows what a mod on your computer draws. Turn it on first in the app under Settings → Widgets ([Widgets](MOD-WIDGETS.md#put-it-on-your-android-phone)).
 
 Widgets get new data while the app is open, then keep the last content with its sync time.
 
