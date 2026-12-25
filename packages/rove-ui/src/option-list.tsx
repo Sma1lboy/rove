@@ -173,7 +173,7 @@ export function SearchList(props: {
       <CommandList className="flex min-h-0 flex-col">
         <div className={ROWS}>
           {listed.length === 0 && (
-            <p className="m-0 px-2.5 py-5 text-center text-meta text-muted-foreground">{props.empty}</p>
+            <p className="m-0 px-3 py-5 text-center text-meta text-muted-foreground">{props.empty}</p>
           )}
           {listed.map((item, i) => (
             <Fragment key={item.key}>
