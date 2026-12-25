@@ -32,7 +32,15 @@ import { PrChip } from "../review/pr-chip.tsx"
 import { type RoutinesReply, routineNeedsYou } from "../routines/routines-data.ts"
 import { useMode } from "../sessions/task-colors.ts"
 import { appShell } from "../shell/app-shell.ts"
-import { backToTasks, enterWorkspace, listReturns, narrowPane, openPage, openSessions } from "../shell/layout.ts"
+import {
+  backToTasks,
+  enterWorkspace,
+  listReturns,
+  narrowPane,
+  openPage,
+  openSessions,
+  useNarrow,
+} from "../shell/layout.ts"
 import { openInbox, openSettings } from "../shell/lazy-views.tsx"
 import { fromTab, navState } from "../shell/nav-history.ts"
 import { DOWN_GRACE_MS, useDownFor } from "../shell/status-bar.tsx"
@@ -329,6 +337,7 @@ export function PhoneTabs({ model }: { model: AppModel }) {
 
 export function MorePage({ model }: { model: AppModel }) {
   useLocale()
+  const narrow = useNarrow()
   const routines = useRoutinesNeedingYou(model)
   const skillGap = useStore(skillMissing).length > 0
   const chatsDown = useChatsDown(model.client)
@@ -346,40 +355,44 @@ export function MorePage({ model }: { model: AppModel }) {
       onClick={run}
     />
   )
-  return (
-    <PhonePage title={t("rail.tabs.more")} keep="more">
-      <PhoneGroup>
-        {pages.map((link) =>
-          row(
-            link.id,
-            link.mark?.("lg") ?? link.icon,
-            link.label,
-            link.id === "mods"
-              ? () => {
-                  modPane.set(null)
-                  link.onOpen()
-                }
-              : link.onOpen,
-            link.id === "routines" && routines > 0 ? (
-              <CountPill count={routines} />
-            ) : link.id === "connectors" && chatsDown ? (
-              <span className="flex-none font-sans text-meta text-primary">{t("rail.connectorCue")}</span>
-            ) : undefined,
-          ),
-        )}
-      </PhoneGroup>
-      <PhoneGroup>
-        {row("archive", "archive", t("menu.archiveTitle"), () => openSessions("", "archived"))}
-        {row(
-          "settings",
-          "settings",
-          t("rail.settings"),
-          () => openSettings(model),
-          skillGap ? (
-            <span className="flex-none font-sans text-meta text-primary">{t("rail.skillCue")}</span>
+  const own = (
+    <PhoneGroup>
+      {row("archive", "archive", t("menu.archiveTitle"), () => openSessions("", "archived"))}
+      {row(
+        "settings",
+        "settings",
+        t("rail.settings"),
+        () => openSettings(model),
+        skillGap ? <span className="flex-none font-sans text-meta text-primary">{t("rail.skillCue")}</span> : undefined,
+      )}
+    </PhoneGroup>
+  )
+  const extensions = (
+    <PhoneGroup>
+      {pages.map((link) =>
+        row(
+          link.id,
+          link.mark?.("lg") ?? link.icon,
+          link.label,
+          link.id === "mods"
+            ? () => {
+                modPane.set(null)
+                link.onOpen()
+              }
+            : link.onOpen,
+          link.id === "routines" && routines > 0 ? (
+            <CountPill count={routines} />
+          ) : link.id === "connectors" && chatsDown ? (
+            <span className="flex-none font-sans text-meta text-primary">{t("rail.connectorCue")}</span>
           ) : undefined,
-        )}
-      </PhoneGroup>
+        ),
+      )}
+    </PhoneGroup>
+  )
+  return (
+    <PhonePage title={t("rail.tabs.more")} keep="more" sink={narrow}>
+      {narrow ? own : extensions}
+      {narrow ? extensions : own}
     </PhonePage>
   )
 }

@@ -47,6 +47,7 @@ const rowMenu = (title: string, ...more: Step[]): Step[] => [{ right: title }, {
 const composer: Step[] = [{ click: { t: "rail.newTask" } }, { wait: { css: "textarea" } }]
 const phoneComposer: Step[] = [{ click: { t: "newTask.title" } }, { wait: { css: "textarea" } }]
 const chip = (field: string): Step => ({ click: { css: `[data-field="${field}"]` } })
+const advanced: Step = { click: { t: "newSession.advanced" } }
 const pickProject: Step[] = [chip("repo"), { click: "acme-api" }]
 const inProject: Step[] = [...composer, ...pickProject]
 const extension = (name: string): Step[] => [{ click: { t: "rail.tabs.more" } }, { click: name }]
@@ -198,15 +199,16 @@ export const MANIFEST: readonly Entry[] = [
       { click: { label: "Diff" } },
     ],
   },
-  { id: "rail-folded", caption: "Sidebar folded", steps: [...open("Fix login redirect loop"), { click: { label: "Fold the task list" } }] },
+  { id: "rail-folded", caption: "Sidebar folded", steps: [...open("Fix login redirect loop"), { click: { t: "layout.railFold" } }] },
 
   { id: "inbox", caption: "Inbox", on: ["desktop", "phone"], variants: true, steps: [{ click: { t: "rail.inbox" } }] },
-  { id: "inbox-reply", caption: "Inbox: replying to a task", steps: [{ click: { t: "rail.inbox" } }, { click: { css: '[role=dialog] [aria-label="Reply"]' } }] },
+  { id: "inbox-ask", caption: "Inbox: a question with options, answered in a sheet", on: ["phone"], phoneSteps: [{ click: { t: "rail.inbox" } }, { click: { has: "Where should the rate-limit" } }, { wait: { css: "[data-inbox-sheet]" } }] },
+  { id: "inbox-reply", caption: "Inbox: replying to a task", steps: [{ click: { t: "rail.inbox" } }, { hover: { css: "[data-inbox-main]" } }, { click: { css: 'dialog [aria-label="Reply"]' } }] },
 
   { id: "routines", caption: "Routines", on: ["desktop", "phone"], variants: true, steps: [{ click: "Routines" }], phoneSteps: extension("Routines") },
   { id: "routine-ok", caption: "Routines: a passing routine", steps: [{ click: "Routines" }, { click: "Weekly dependency audit" }] },
   { id: "routine-failed-runs", caption: "Routines: runs filtered to failures", steps: [{ click: "Routines" }, { click: "Failed" }] },
-  { id: "routine-delete", caption: "Routines: delete confirm", steps: [{ click: "Routines" }, { click: "Delete" }] },
+  { id: "routine-delete", caption: "Routines: delete confirm", steps: [{ click: "Routines" }, { click: { css: "[data-routine-more]" } }, { click: "Delete" }] },
   { id: "routine-paused", caption: "Routines: a paused prompt routine", steps: [{ click: "Routines" }, { click: "Weekly changelog draft" }] },
   { id: "routine-new", caption: "Routines: new routine", steps: [{ click: "Routines" }, { click: "New routine" }] },
 
@@ -220,11 +222,11 @@ export const MANIFEST: readonly Entry[] = [
   { id: "new-task", caption: "New session", on: ["desktop", "phone"], variants: true, steps: composer, phoneSteps: phoneComposer },
   { id: "new-task-project-menu", caption: "New session: project menu", on: ["desktop", "phone"], steps: [...composer, chip("repo")], phoneSteps: [...phoneComposer, chip("repo")] },
   { id: "new-task-engine-menu", caption: "New session: engine menu", on: ["desktop", "phone"], steps: [...composer, chip("engine")], phoneSteps: [...phoneComposer, chip("engine")] },
-  { id: "new-task-model-menu", caption: "New session: model menu", steps: [...composer, chip("model")] },
+  { id: "new-task-model-menu", caption: "New session: model menu", steps: [...composer, advanced, chip("model")] },
   { id: "new-task-in-project", caption: "New session from a project's +", steps: [{ click: { css: 'button[title="New session"]' } }] },
   { id: "new-task-project", caption: "New session with a project picked", on: ["desktop", "phone"], steps: inProject, phoneSteps: [...phoneComposer, ...pickProject] },
-  { id: "new-task-more-menu", caption: "New session: more options", steps: [...inProject, { click: { css: "textarea" } }, { type: "Add a health check" }, chip("more")] },
-  { id: "new-task-later", caption: "New session: start later", steps: [...inProject, { click: { css: "textarea" } }, { type: "Add a health check" }, chip("more"), { click: { t: "newSession.later" } }] },
+  { id: "new-task-more-menu", caption: "New session: more options", steps: [...inProject, { click: { css: "textarea" } }, { type: "Add a health check" }, advanced, chip("more")] },
+  { id: "new-task-later", caption: "New session: start later", steps: [...inProject, { click: { css: "textarea" } }, { type: "Add a health check" }, advanced, chip("more"), { click: { t: "newSession.later" } }] },
   { id: "new-task-branch-menu", caption: "New session: base branch", steps: [...inProject, chip("branch")] },
   { id: "new-task-worktree-off", caption: "New session: worktree off", steps: [...inProject, { click: { t: "newSession.worktreeOn" } }] },
   {
@@ -239,6 +241,9 @@ export const MANIFEST: readonly Entry[] = [
   { id: "page-sessions-archived", caption: "Sessions: archived", steps: [{ click: "acme-api" }, { click: "Archived" }] },
   { id: "page-bots", caption: "Bots", on: ["desktop", "phone"], variants: true, storage: page("bots"), phoneSteps: phonePage.bots },
   { id: "page-mods", caption: "Mods", on: ["desktop", "phone"], variants: true, storage: page("mods"), phoneSteps: phonePage.mods },
+  { id: "mods-detail", caption: "Mods: a mod's detail sheet", on: ["phone"], phoneSteps: [...extension("Mods"), { click: "Kanban" }, { wait: { css: "[data-mod-sheet]" } }] },
+  { id: "mods-github", caption: "Mods: install from GitHub", on: ["phone"], phoneSteps: [...extension("Mods"), { click: "Install from GitHub" }, { wait: { css: "[data-mod-sheet=github]" } }] },
+  { id: "mods-installed", caption: "Mods: installed", on: ["phone"], phoneSteps: [...extension("Mods"), { click: "Installed" }] },
   { id: "page-connectors", caption: "Connectors", on: ["desktop", "phone"], variants: true, storage: page("connectors"), phoneSteps: phonePage.connectors },
   { id: "page-update", caption: "Update", on: ["desktop", "phone"], variants: true, storage: page("update"), phoneSteps: phonePage.update },
   { id: "page-compare-empty", caption: "Compare with no round", storage: page("compare") },
@@ -292,12 +297,12 @@ export const MANIFEST: readonly Entry[] = [
   ),
   { id: "settings-engine-claude", caption: "Settings › Engines › Claude", pages: 2, steps: settings("engines", [{ click: "Claude" }]) },
   { id: "connectors-pair-phone", caption: "Connectors › pair a phone (QR)", storage: page("connectors"), steps: [{ click: { css: "[data-pick=phone]" } }, { click: "Show code" }] },
-  { id: "connectors-pair-narrow", caption: "Connectors › pair a device, on a phone", on: ["phone"], steps: [...extension("Connectors"), { click: { css: "[data-pick=phone]" } }, { click: "Show code" }] },
+  { id: "connectors-pair-narrow", caption: "Connectors › pair a device, on a phone", on: ["phone"], phoneSteps: [...extension("Connectors"), { click: { css: "[data-pick=phone]" } }, { click: "Show code" }] },
 
   { id: "bridge-lost", caption: "The bridge went away", on: ["desktop", "phone"], offline: true },
 
   { id: "split-right", caption: "Terminal split right (ctrl+\\)", steps: [...shellFor("Dark mode for settings page"), { press: "Control+\\" }] },
-  { id: "split-down", caption: "Terminal split down (ctrl+=)", steps: [...shellFor("Upgrade React to 19"), { press: "Control+=" }] },
+  { id: "split-down", caption: "Terminal split down (ctrl+=)", steps: [{ click: { has: "Upgrade React to 19" } }, { wait: { css: ".term-host canvas" } }, { click: { css: ".term-host" } }, { press: "Control+=" }] },
 ]
 
 export function uncovered(): string[] {

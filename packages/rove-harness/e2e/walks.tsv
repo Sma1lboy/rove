@@ -61,6 +61,13 @@ bot-return.chromium	chromium	site	22		bun e2e/web-bot-return.ts
 bot-return.webkit	webkit	site webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-bot-return.ts
 phone-tabs.chromium	chromium	site	48		bun e2e/web-phone-tabs.ts
 phone-tabs.webkit	webkit	site webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-phone-tabs.ts
+inbox-long.chromium	chromium	site	20	11	ROVE_INBOX_SHOTS=/tmp/shots bun e2e/web-inbox-long.ts
+inbox-long.webkit	webkit	site webkit	30	11	ROVE_WALK_BROWSER=webkit ROVE_INBOX_SHOTS=/tmp/shots bun e2e/web-inbox-long.ts
+tour-phone.chromium	chromium	-	200		ROVE_TOUR_AUDIT=1 bun e2e/tour/tour.ts --viewports phone --variants light --out /tmp/shots
+tour-phone-375.chromium	chromium	-	100		ROVE_TOUR_AUDIT=1 ROVE_TOUR_PHONE=375x667 bun e2e/tour/tour.ts --viewports phone --out /tmp/shots
+tour-phone-430.chromium	chromium	-	100		ROVE_TOUR_AUDIT=1 ROVE_TOUR_PHONE=430x932 bun e2e/tour/tour.ts --viewports phone --out /tmp/shots
+tour-phone-wide.chromium	chromium	-	100		ROVE_TOUR_AUDIT=1 ROVE_TOUR_PHONE=844x390 bun e2e/tour/tour.ts --viewports phone --out /tmp/shots
+tour-desktop.chromium	chromium	-	240		bun e2e/tour/tour.ts --viewports desktop --out /tmp/shots
 bot-asks.chromium	chromium	site	8		ROVE_BOT_ASKS_SHOTS=/tmp/shots bun e2e/web-bot-asks.ts
 bot-asks.webkit	webkit	site webkit			ROVE_WALK_BROWSER=webkit ROVE_BOT_ASKS_SHOTS=/tmp/shots bun e2e/web-bot-asks.ts
 overlays.chromium	chromium	site	56		bun e2e/web-overlays.ts
