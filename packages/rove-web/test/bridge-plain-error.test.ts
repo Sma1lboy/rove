@@ -11,7 +11,10 @@ async function refusedWith(message: string): Promise<string> {
   const ws = FakeSocket.all[0]
   const req = ws.sent.find((s) => s.op === "files.save")
   ws.onmessage?.({ data: JSON.stringify({ id: req?.id, ok: false, error: { code: "INTERNAL", message } }) })
-  return asked.then(() => "", (err: Error) => err.message)
+  return asked.then(
+    () => "",
+    (err: Error) => err.message,
+  )
 }
 
 test("a write refused because the disk is full says so in words", async () => {
@@ -35,6 +38,9 @@ test("a request cut off by a dropped connection says the connection dropped", as
   const client = await connected()
   const asked = client.request("task.land", { taskId: "T1" })
   FakeSocket.all[0].onclose?.()
-  const said = await asked.then(() => "", (err: Error) => err.message)
+  const said = await asked.then(
+    () => "",
+    (err: Error) => err.message,
+  )
   expect(said).toBe("The connection dropped before Rove answered, so check before trying again")
 })

@@ -13,7 +13,10 @@ function reopened(): FakeSocket {
 }
 
 const codeOf = (asked: Promise<unknown>) =>
-  asked.then(() => "answered", (err: unknown) => (err instanceof BridgeRequestError ? err.code : String(err)))
+  asked.then(
+    () => "answered",
+    (err: unknown) => (err instanceof BridgeRequestError ? err.code : String(err)),
+  )
 
 test("a read in flight when the connection drops is asked again and answers its caller", async () => {
   const client = await connected()
