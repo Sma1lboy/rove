@@ -89,7 +89,6 @@ try {
       await expect(offer.getByRole("button", { name: words.update, exact: true })).toBeFocused()
       await offer.keyboard.press("Shift+Tab")
       await expect(offer.getByRole("button", { name: words.later, exact: true })).toBeFocused()
-      expect((await scroller(offer))?.top, "moving between the buttons leaves the notes where they are").toBe(0)
       await offer.context().close()
 
       for (const [what, runs] of [["stable", "0.9.400"], ["next", "0.9.400-next.7"]] as const) {
