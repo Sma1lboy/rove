@@ -26,3 +26,5 @@ export const WHATS_NEW_SHEET_BODY =
 export const WHATS_NEW_SHEET_FOOT = "flex flex-none px-3 pt-2"
 export const RELEASE_MD =
   "text-[length:var(--fs-body)] leading-[1.55] select-text wrap-anywhere [&_div]:leading-[inherit] [&_ul]:m-0 [&_ul]:gap-0 [&_ul]:pl-4.5 [&_li+li]:mt-2 [&_h4]:font-sans [&_h4]:text-meta [&_h4]:font-medium [&_h4]:normal-nums [&_h4]:text-muted-foreground [&_p]:mx-0 [&_p]:mt-0 [&_p]:mb-2 [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-2 [&_code]:rounded-sm [&_code]:bg-secondary [&_code]:px-1 [&_code]:py-0 [&_code]:font-mono [&_code]:text-meta [&_code]:font-normal [&_code]:normal-nums"
+export const UPDATE_SKIP =
+  "mr-auto w-narrow:col-span-2 w-narrow:col-start-1 w-narrow:row-start-2 w-narrow:mr-0 w-narrow:border-0! w-narrow:bg-transparent! w-narrow:text-muted-foreground!"

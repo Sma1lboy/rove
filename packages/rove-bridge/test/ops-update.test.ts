@@ -16,7 +16,7 @@ function ops(info: { current: string; latest: string; hasUpdate: boolean; channe
       ranges.push([c, l])
       return [notes]
     },
-    notes: async () => notes,
+    notes: async (version) => ({ ...notes, version }),
     install: () => ({ display: "sh update.sh" }),
     restart: () => {},
   })
@@ -94,10 +94,11 @@ describe("update ops", () => {
     expect(restarts()).toBe(1)
   })
 
-  test("release.notes refuses anything but x.y.z", async () => {
+  test("release.notes takes a stable or a next version, and nothing else", async () => {
     const { table } = ops(null)
-    await expect(table["release.notes"]?.run({ version: "../x" }, {} as never)).rejects.toMatchObject({
-      code: "BAD_ARGS",
-    })
+    for (const version of ["../x", "0.9.348-next.1/../x", "0.9.348-other.1"])
+      await expect(table["release.notes"]?.run({ version }, {} as never)).rejects.toMatchObject({ code: "BAD_ARGS" })
+    for (const version of ["0.9.348", "0.9.348-next.2012"])
+      expect(await table["release.notes"]?.run({ version }, {} as never)).toMatchObject({ notes: { version } })
   })
 })

@@ -47,6 +47,7 @@ export const updateState = createStore<CheckReply | null>(null)
 export const updateAutoRun = createStore(false)
 
 const fill = (text: string, p: Record<string, string>) => text.replace(/\{(\w+)\}/g, (m, k: string) => p[k] ?? m)
+export const notesVersion = (version: string) => version.replace(/-(?!next\.\d+$).*$/, "")
 const releaseUrl = (version: string) => `https://github.com/Sma1lboy/rove/releases/tag/v${version}`
 
 export function useCatalog() {
@@ -224,7 +225,7 @@ export function UpdateView({ client }: { client: BridgeClient }) {
     let live = true
     client
       .request<{ notes: ReleaseNotesRangeItem | null }>("release.notes", {
-        version: current.replace(/-.*$/, ""),
+        version: notesVersion(current),
         locale: locale.get(),
       })
       .then((r) => live && setOwn(r.notes))
@@ -356,7 +357,7 @@ export function maybeShowWhatsNew(client: BridgeClient, version: string): void {
   if (!seen || !newer(version, seen)) return
   void client
     .request<{ notes: ReleaseNotesRangeItem | null }>("release.notes", {
-      version: version.replace(/-.*$/, ""),
+      version: notesVersion(version),
       locale: locale.get(),
     })
     .then(
@@ -401,7 +402,7 @@ function WhatsNewDialog(props: { from: string; to: string; notes: ReleaseNotesRa
               <div className={WHATS_NEW_SHEET_FOOT}>
                 <PhoneActions
                   actions={[
-                    { label: t("whatsNew.openRelease"), href: releaseHref },
+                    { label: t("whatsNew.releaseNotes"), href: releaseHref },
                     { label: t("whatsNew.continue"), tone: "accent", onClick: close },
                   ]}
                 />
