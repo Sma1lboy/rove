@@ -189,6 +189,26 @@ async function desktop(origin: string): Promise<void> {
       seen: rail,
     }))
     await unfold()
+    step()
+    const grip = page.locator('[role="separator"][aria-label^="Drag to resize the session list"]').first()
+    const edge = async () => {
+      const box = await grip.boundingBox()
+      if (!box) throw new Error("the session list has no edge to press")
+      return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+    }
+    const start = await edge()
+    await page.mouse.move(start.x, start.y)
+    await page.mouse.down()
+    await page.mouse.move(start.x + 90, start.y, { steps: 5 })
+    await page.mouse.up()
+    await settle(page, 600)
+    const wide = await edge()
+    await page.mouse.dblclick(wide.x, wide.y)
+    await settle(page, 900)
+    const back = (await grip.count()) ? (await edge()).x : null
+    console.log(`desktop: double-click the list's edge: ${start.x} -> ${wide.x} -> ${back}`)
+    if (wide.x < start.x + 60 || back === null || Math.abs(back - start.x) > 2) failed.push("a double-click on the list's edge did not reset its width")
+    await unfold()
 
     await row(page, "B-MOMO").click()
     const box = page.locator('form[data-composer="B-MOMO/tab-1"] textarea').first()
