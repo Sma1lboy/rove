@@ -1,7 +1,7 @@
 /** @jsxImportSource @opentui/react */
 
 import { type RGBA, TextAttributes } from "@opentui/core"
-import { displayWidth } from "@sma1lboy/rove-core/lib/pure/display/display-width.ts"
+import { displayWidth, padEndCells } from "@sma1lboy/rove-core/lib/pure/display/display-width.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import { Fragment, useMemo } from "react"
 import { breathColor } from "../../../tui/lib/breathe"
@@ -37,9 +37,15 @@ export function railInitials(title: string): string {
     .trim()
     .split(/[\s_\-/.]+/)
     .filter(Boolean)
-  if (words.length === 0) return "··"
-  if (words.length === 1) return (words[0] as string).slice(0, 2).padEnd(2, " ")
-  return `${(words[0] as string)[0] ?? ""}${(words[1] as string)[0] ?? ""}`
+  const [first, second] = words
+  if (first === undefined) return "··"
+  const source = second === undefined ? first : `${[...first][0] ?? ""}${[...second][0] ?? ""}`
+  let out = ""
+  for (const ch of source) {
+    if (displayWidth(out + ch) > 2) break
+    out += ch
+  }
+  return padEndCells(out, 2)
 }
 
 interface RailRow {
