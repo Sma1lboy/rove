@@ -96,7 +96,7 @@
   --background: var(--paper);
   --foreground: var(--ink);
   --card: var(--surface);
-  --popover: var(--panel);
+  --popover: color-mix(in oklab, var(--ink) 11%, var(--paper));
   --primary: var(--accent);
   --primary-foreground: var(--paper);
   --primary-soft: var(--accent-soft);
@@ -167,6 +167,7 @@
 :root[data-mode="light"] {
   --canvas: color-mix(in oklab, var(--ink) 3.5%, var(--paper));
   --panel: #ffffff;
+  --popover: #ffffff;
   --raised: #ffffff;
   --shadow-popover: 0 8px 28px rgb(0 0 0 / 12%);
   --shadow-dialog: 0 20px 56px rgb(0 0 0 / 18%);
@@ -476,7 +477,7 @@ button:focus-visible {
   --color-background: var(--paper);
   --color-foreground: var(--ink);
   --color-card: var(--surface);
-  --color-popover: var(--panel);
+  --color-popover: var(--popover);
   --color-primary: var(--accent);
   --color-primary-foreground: var(--paper);
   --color-primary-soft: var(--accent-soft);
