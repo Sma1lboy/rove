@@ -28,8 +28,8 @@ struct StartIssueSheet: View {
     }
 
     var body: some View {
-        SheetScaffold(title: "#\(item.number) \(item.title)", kicker: String(localized: "start task"), error: error,
-                      primary: PrimaryBar(label: String(localized: "start task"), busy: busy,
+        SheetScaffold(title: "#\(item.number) \(item.title)", kicker: String(localized: "start session"), error: error,
+                      primary: PrimaryBar(label: String(localized: "start session"), busy: busy,
                                           identifier: "startIssueTask") { Task { await start() } }) {
             FormSection(label: String(localized: "engine")) {
                 if loaded {

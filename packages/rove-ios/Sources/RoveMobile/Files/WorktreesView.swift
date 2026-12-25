@@ -29,7 +29,7 @@ struct WorktreesView: View {
                     } else if !loaded {
                         HStack(spacing: 8) { BrailleSpinner(size: 14, tint: Theme.muted); Text("asking the remotes").font(Theme.mono(12)).foregroundStyle(Theme.muted) }
                     } else if projects.isEmpty {
-                        EmptyState(title: String(localized: "no projects"), detail: String(localized: "save a project in rove and its worktrees list here"))
+                        EmptyState(title: String(localized: "no workspaces"), detail: String(localized: "save a workspace in rove and its worktrees list here"))
                     } else {
                         ForEach(projects) { p in project(p) }
                     }
@@ -126,7 +126,7 @@ struct WorktreeActionSheet: View {
                     ActionRow(title: String(localized: "land branch"), detail: String(localized: "merge or squash into main")) { Task { await preflightLand(id) } }
                         .accessibilityIdentifier("landWorktree")
                 } else {
-                    Text("not a tracked task branch — only removal is available")
+                    Text("not a tracked session branch — only removal is available")
                         .font(Theme.mono(12)).foregroundStyle(Theme.muted).padding(14)
                 }
                 ActionRow(title: String(localized: "remove worktree"), detail: row.dirty == true ? String(localized: "has uncommitted work") : nil, tint: Theme.error) { confirmRemove = true }

@@ -219,7 +219,7 @@ struct RoutineDeleteSheet: View {
                       primary: PrimaryBar(label: String(localized: "delete routine"), destructive: true, busy: busy,
                                           identifier: "confirmDeleteRoutine") { Task { await run() } }) {
             Text(routine.name).font(Theme.mono(14, .semibold)).foregroundStyle(Theme.ink)
-            Text("Deletes the routine and its run history. Tasks it already created stay.")
+            Text("Deletes the routine and its run history. Sessions it already created stay.")
                 .font(Theme.face(16)).foregroundStyle(Theme.ink)
                 .fixedSize(horizontal: false, vertical: true)
         }
