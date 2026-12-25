@@ -1,5 +1,5 @@
 {
-  "use": "A number people check often, with how much it moved.",
+  "use": "A number people check often, with how much it moved. A hint too long for its row is cut and shows whole in a tip; pass hintTip when the hint is not plain text.",
   "avoid": "A number that changes several times a second should not roll. Show it as plain text.",
   "related": ["card", "progress", "facts"]
 }
