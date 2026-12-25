@@ -165,6 +165,7 @@ export function createCodexNotifier(
               id: `${id}:${n}`,
               title: String(q.title ?? ""),
               body: [],
+              question: true,
               options: (Array.isArray(q.options) ? q.options : []).map((label, k) => ({
                 key: String(k),
                 label: String(label),

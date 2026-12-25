@@ -187,6 +187,14 @@ describe("add from a bot", () => {
     })
   })
 
+  it("keeps what a bot's own session starts in a new folder under that bot", async () => {
+    await asKid()
+    const bot = taskFixture({ id: "bot", kind: "dir", repo: home, connector: "bot" })
+    const client = createClient([bot, taskFixture({ id: "kid", kind: "dir", repo: home, parentTaskId: "bot" }), saved])
+    await run(client, ["--repo", `${home}/work/try`])
+    expect(client.requests.find((r) => r.name === "task.create")?.payload).toMatchObject({ parentTaskId: "kid" })
+  })
+
   it("leaves a session for an existing project, or with --no-parent, at the top level", async () => {
     for (const argv of [
       ["--repo", "/work/web"],

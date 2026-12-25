@@ -219,7 +219,8 @@ export const LIVE_MENU_TABS =
   "mx-1 mt-1 mb-1 flex-wrap group-data-bot/chat:mt-0 group-data-bot/chat:mx-2 group-data-bot/chat:mb-2"
 export const LIVE_MENU_HEAD = "flex items-start gap-1"
 export const LIVE_MENU_SKIP = "ml-auto flex-none"
-export const LIVE_MENU_TITLE = "m-0 min-w-0 flex-1 px-2 pt-1 pb-0.5 font-semibold group-data-bot/chat:pb-2"
+export const LIVE_MENU_TITLE =
+  "m-0 min-w-0 flex-1 wrap-anywhere px-2 pt-1 pb-0.5 font-semibold group-data-bot/chat:pb-2"
 export const LIVE_MENU_OPTION =
   "flex min-w-0 cursor-pointer items-start gap-2 rounded-item px-2 py-2 text-left hover:bg-accent active:bg-selected active:scale-99 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring touch:min-h-11 touch:items-center"
 export const LIVE_MENU_BADGE =

@@ -9,6 +9,7 @@ import { askLabel } from "../ui/chat/ask-label.ts"
 import { ChatFoldRow, ChatRow, RowText } from "../ui/chat/transcript-row.tsx"
 import * as s from "../ui/chat/transcript.ts"
 import { labelTool } from "./live/step-brief.ts"
+import { MarkdownView } from "./markdown-view.tsx"
 import { type LiveInline, splitWords, useTyped } from "./screen-chat.ts"
 import { namesFile } from "./transcript-data.ts"
 
@@ -193,7 +194,11 @@ function Menu({ menu, onAnswer, skip }: { menu: ScreenMenu; onAnswer: (keys: str
         />
       )}
       <div className={s.LIVE_MENU_HEAD}>
-        {menu.title && <p className={s.LIVE_MENU_TITLE}>{menu.title}</p>}
+        {menu.title && (
+          <div className={s.LIVE_MENU_TITLE}>
+            {menu.question && menu.title.includes("](") ? <MarkdownView source={menu.title} /> : menu.title}
+          </div>
+        )}
         {skip !== undefined && (
           <Button
             variant="icon"
