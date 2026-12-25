@@ -1,0 +1,5 @@
+{
+  "use": "One thing on a page that stands apart from its neighbours: a session, a setting group, a number.",
+  "avoid": "A row in a list is not a card, use a rounded row. For the head of a card you connect or configure, use CardHead.",
+  "related": ["card-head", "stat", "section"]
+}

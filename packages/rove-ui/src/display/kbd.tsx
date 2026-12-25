@@ -6,7 +6,7 @@ const TONE = {
   ghost: "bg-[color-mix(in_oklab,currentColor_16%,transparent)] text-inherit",
 } as const
 const CAP =
-  "inline-grid h-5 min-w-5 flex-none place-items-center rounded-[calc(var(--radius-item)-4px)] px-1 font-mono text-meta leading-none font-medium not-italic normal-nums"
+  "inline-grid h-5 min-w-5 flex-none place-items-center rounded-[calc(var(--radius-item)_-_4px)] px-1 font-mono text-meta leading-none font-medium not-italic normal-nums"
 
 const APPLE: Record<string, readonly [string, string]> = {
   mod: ["⌘", "Command"],

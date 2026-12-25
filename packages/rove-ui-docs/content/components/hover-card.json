@@ -1,0 +1,10 @@
+{
+  "use": "A preview of where a link goes: a person, a branch, an issue.",
+  "avoid": "For a one-line hint, use a tooltip. Anything people must be able to press goes in a Popover, a hover card cannot be reached on touch.",
+  "keys": [
+    ["Tab", "Focus the link, the card opens after a moment"],
+    ["Enter", "Follow the link"],
+    ["Esc", "Close the card"]
+  ],
+  "related": ["tooltip", "popover", "avatar"]
+}

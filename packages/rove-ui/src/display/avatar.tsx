@@ -67,7 +67,7 @@ export function Avatar({
     >
       <span
         className={cn(
-          "grid size-full place-items-center overflow-hidden font-sans text-[calc(var(--av)*0.38)] leading-none font-semibold select-none",
+          "grid size-full place-items-center overflow-hidden font-sans text-[length:calc(var(--av)*0.38)] leading-none font-semibold select-none",
           square ? "rounded-[min(var(--radius-item),calc(var(--av)*0.3))]" : "rounded-control",
           status && DOT_HOLE,
           tone ? chipTint(tone) : "bg-control text-muted-foreground",
@@ -89,7 +89,7 @@ export function Avatar({
         <span
           aria-hidden="true"
           className={cn(
-            "absolute top-[calc(var(--at)-var(--av)*0.14)] left-[calc(var(--at)-var(--av)*0.14)] size-[calc(var(--av)*0.28)] rounded-control transition-colors duration-180 ease-out motion-reduce:transition-none",
+            "absolute top-[calc(var(--at)_-_var(--av)*0.14)] left-[calc(var(--at)_-_var(--av)*0.14)] size-[calc(var(--av)*0.28)] rounded-control transition-colors duration-180 ease-out motion-reduce:transition-none",
             STATUS[status],
           )}
         />
@@ -128,7 +128,7 @@ export function AvatarGroup({
         <li
           data-tip={rest.map((person) => person.name).join(", ")}
           className={cn(
-            "grid size-(--av) flex-none place-items-center rounded-control bg-control font-sans text-[calc(var(--av)*0.36)] leading-none font-semibold text-muted-foreground tabular-nums",
+            "grid size-(--av) flex-none place-items-center rounded-control bg-control font-sans text-[length:calc(var(--av)*0.36)] leading-none font-semibold text-muted-foreground tabular-nums",
             LAP_HOLE,
           )}
         >

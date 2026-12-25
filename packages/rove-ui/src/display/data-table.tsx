@@ -38,7 +38,7 @@ function Tick({
       <input
         type="checkbox"
         aria-label={label}
-        className="peer absolute inset-0 z-1 m-0 size-full cursor-pointer opacity-0 touch:-inset-3 touch:size-[calc(100%+1.5rem)]"
+        className="peer absolute inset-0 z-1 m-0 size-full cursor-pointer opacity-0 touch:-inset-3 touch:size-[calc(100%_+_1.5rem)]"
         checked={state === "on"}
         ref={(el) => {
           if (el) el.indeterminate = state === "mixed"

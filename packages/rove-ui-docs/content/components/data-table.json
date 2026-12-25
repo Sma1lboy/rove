@@ -1,0 +1,10 @@
+{
+  "use": "Rows of the same kind that people sort, tick and act on.",
+  "avoid": "For a short fixed table, use Table. For settings, use SettingsRows.",
+  "keys": [
+    ["Tab", "Move between headings and tick boxes"],
+    ["Enter / Space", "Sort by the focused heading: up, down, then off"],
+    ["Space", "Tick or untick the focused row"]
+  ],
+  "related": ["table", "pagination", "empty-state"]
+}

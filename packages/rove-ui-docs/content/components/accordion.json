@@ -1,0 +1,10 @@
+{
+  "use": "Sections people open one at a time: answers, the parts of a check, details.",
+  "avoid": "Do not hide what most people need. For views of equal weight, use Tabs.",
+  "keys": [
+    ["Enter / Space", "Open or close the focused section"],
+    ["↑ ↓", "Move between headings"],
+    ["Home / End", "Jump to the first or last heading"]
+  ],
+  "related": ["tabs", "section", "motion"]
+}

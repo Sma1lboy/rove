@@ -1,0 +1,6 @@
+{
+  "use": "A long list split into pages that people may jump around in.",
+  "avoid": "For a feed people read top to bottom, load more as they scroll.",
+  "keys": [["Tab", "Move between previous, the pages and next"], ["Enter / Space", "Go to the focused page"]],
+  "related": ["data-table", "tabs"]
+}

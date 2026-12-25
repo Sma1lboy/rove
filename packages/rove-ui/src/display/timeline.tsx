@@ -72,7 +72,7 @@ export function TimelineItem({
             />
           )}
         </span>
-        <span className={cn("my-1 w-(--hairline) flex-1 bg-border group-last/step:hidden", !icon && "-my-1")} />
+        <span className={cn("w-(--hairline) flex-1 bg-border group-last/step:hidden", icon ? "my-1" : "-my-1.5")} />
       </span>
       <div className="flex min-w-0 flex-col gap-1 pb-5 group-last/step:pb-0">
         <div className="flex min-h-6 min-w-0 flex-wrap items-baseline gap-x-3 pt-[0.1875rem]">
