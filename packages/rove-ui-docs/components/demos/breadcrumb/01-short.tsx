@@ -5,11 +5,7 @@ const none = () => {}
 export default function BreadcrumbShortDemo() {
   return (
     <Breadcrumb
-      items={[
-        { label: "Settings", onSelect: none },
-        { label: "Engines", onSelect: none },
-        { label: "Claude Code" },
-      ]}
+      items={[{ label: "Settings", onSelect: none }, { label: "Engines", onSelect: none }, { label: "Claude Code" }]}
     />
   )
 }

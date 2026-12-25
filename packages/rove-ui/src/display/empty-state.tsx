@@ -47,7 +47,10 @@ export function EmptyState({
     <div className={cn("flex w-full min-w-0 font-sans motion-safe:animate-fade-in", look.box, className)}>
       {art ??
         (icon && (
-          <span aria-hidden="true" className={cn("grid flex-none place-items-center bg-control text-muted-foreground", look.plate)}>
+          <span
+            aria-hidden="true"
+            className={cn("grid flex-none place-items-center bg-control text-muted-foreground", look.plate)}
+          >
             {icon}
           </span>
         ))}

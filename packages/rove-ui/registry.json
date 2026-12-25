@@ -1491,6 +1491,141 @@
           "target": "@ui/rove/display/breadcrumb.tsx"
         }
       ]
+    },
+    {
+      "name": "accordion",
+      "type": "registry:ui",
+      "categories": ["display"],
+      "title": "Accordion",
+      "description": "Headings that open and close the section under them, one at a time or several. Collapsible is the same fold for a single section, such as the details of a tool call.",
+      "dependencies": ["@ui-sdk/react@0.1.0-beta.25", "@ui-sdk/core@0.1.0-beta.25"],
+      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/icons"],
+      "files": [
+        {
+          "path": "src/display/accordion.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/display/accordion.tsx"
+        }
+      ]
+    },
+    {
+      "name": "table",
+      "type": "registry:ui",
+      "categories": ["display"],
+      "title": "Table",
+      "description": "A plain table without boxes: a quiet header, a hairline between rows that steps aside for the row under the pointer, a header that can stay put while the rows scroll, and rows that turn into cards on a phone.",
+      "registryDependencies": ["@rove/theme", "@rove/cn"],
+      "files": [
+        {
+          "path": "src/display/table.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/display/table.tsx"
+        }
+      ]
+    },
+    {
+      "name": "data-table",
+      "type": "registry:ui",
+      "categories": ["display"],
+      "title": "DataTable",
+      "description": "A table from a list of rows and a list of columns. Click a heading to sort and the rows slide to their new places, tick rows to select them, and it shows grey lines while loading and your empty state when there is nothing.",
+      "dependencies": ["@tabler/icons-react"],
+      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/icons", "@rove/motion", "@rove/task-box", "@rove/table", "@rove/skeleton"],
+      "files": [
+        {
+          "path": "src/display/data-table.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/display/data-table.tsx"
+        }
+      ]
+    },
+    {
+      "name": "scroll-area",
+      "type": "registry:ui",
+      "categories": ["display"],
+      "title": "ScrollArea",
+      "description": "A box that scrolls the browser's way, with a thin scrollbar that shows on hover and edges that fade only where there is more to see. It can follow the end as content grows, like a log.",
+      "dependencies": ["@ui-sdk/react@0.1.0-beta.25", "@ui-sdk/core@0.1.0-beta.25"],
+      "registryDependencies": ["@rove/theme", "@rove/cn"],
+      "files": [
+        {
+          "path": "src/display/scroll-area.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/display/scroll-area.tsx"
+        }
+      ]
+    },
+    {
+      "name": "hover-card",
+      "type": "registry:ui",
+      "categories": ["overlays"],
+      "title": "HoverCard",
+      "description": "A preview of what a link points to, such as a person or a branch. It opens when the pointer rests on the link or keyboard focus stays on it, and the link still works as a link.",
+      "dependencies": ["@ui-sdk/react@0.1.0-beta.25", "@ui-sdk/core@0.1.0-beta.25"],
+      "registryDependencies": ["@rove/theme", "@rove/cn"],
+      "files": [
+        {
+          "path": "src/display/hover-card.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/display/hover-card.tsx"
+        },
+        {
+          "path": "src/popover-recipes.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/popover-recipes.ts"
+        },
+        {
+          "path": "src/recipes.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/recipes.ts"
+        }
+      ]
+    },
+    {
+      "name": "context-menu",
+      "type": "registry:ui",
+      "categories": ["overlays"],
+      "title": "ContextMenu",
+      "description": "Wrap anything to give it a right-click menu. It opens Menu at the pointer, from the keyboard's menu key, or after a long press on a touch screen, where it comes up as a sheet.",
+      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/menu", "@rove/menu-sheet"],
+      "files": [
+        {
+          "path": "src/display/context-menu.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/display/context-menu.tsx"
+        },
+        {
+          "path": "src/haptic.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/haptic.ts"
+        },
+        {
+          "path": "src/phone-wide.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/phone-wide.ts"
+        }
+      ]
+    },
+    {
+      "name": "sidebar",
+      "type": "registry:ui",
+      "categories": ["navigation"],
+      "title": "Sidebar",
+      "description": "The app's main navigation down the side: groups of pages with icons and counts, sections that fold, and a button that narrows it to a rail of icons. Arrow keys move between rows.",
+      "dependencies": ["@tabler/icons-react"],
+      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/icons", "@rove/motion", "@rove/nav-row"],
+      "files": [
+        {
+          "path": "src/display/sidebar.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/display/sidebar.tsx"
+        },
+        {
+          "path": "src/recipes.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/recipes.ts"
+        }
+      ]
     }
   ]
 }

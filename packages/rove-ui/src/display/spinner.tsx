@@ -12,7 +12,7 @@ export function Spinner({
   className?: string
 }) {
   return (
-    <span role="status" aria-label={label} className={cn("inline-grid flex-none align-middle", SIZE[size], className)}>
+    <output aria-label={label} className={cn("inline-grid flex-none align-middle", SIZE[size], className)}>
       <svg
         viewBox="0 0 16 16"
         fill="none"
@@ -22,6 +22,6 @@ export function Spinner({
         <circle cx="8" cy="8" r="6.5" stroke="currentColor" strokeOpacity="0.2" strokeWidth="1.75" />
         <path d="M14.5 8A6.5 6.5 0 0 0 8 1.5" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
       </svg>
-    </span>
+    </output>
   )
 }

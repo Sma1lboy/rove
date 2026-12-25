@@ -61,7 +61,10 @@ export function Stepper({
 }) {
   const look = LAYOUT[layout]
   return (
-    <ol aria-label={label} className={cn("m-0 flex w-full min-w-0 list-none p-0 font-sans text-body", look.list, className)}>
+    <ol
+      aria-label={label}
+      className={cn("m-0 flex w-full min-w-0 list-none p-0 font-sans text-body", look.list, className)}
+    >
       {steps.map((step, i) => {
         const state = step.error ? "error" : i < current ? "done" : i === current ? "current" : "todo"
         const back = onStep && i < current
@@ -88,7 +91,7 @@ export function Stepper({
                   type="button"
                   aria-label={`Back to ${step.label}`}
                   className="relative cursor-pointer rounded-control transition-[scale] duration-120 ease-out active:scale-92 focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none motion-reduce:active:scale-none touch:after:absolute touch:after:-inset-2.5 touch:after:content-['']"
-                  onClick={() => onStep(i)}
+                  onClick={() => onStep?.(i)}
                 >
                   {mark}
                 </button>
@@ -110,12 +113,18 @@ export function Stepper({
               <span
                 className={cn(
                   "font-medium wrap-anywhere transition-colors duration-180 ease-out motion-reduce:transition-none",
-                  state === "todo" ? "text-subtle-foreground" : state === "error" ? "text-destructive" : "text-foreground",
+                  state === "todo"
+                    ? "text-subtle-foreground"
+                    : state === "error"
+                      ? "text-destructive"
+                      : "text-foreground",
                 )}
               >
                 {step.label}
               </span>
-              {step.note && <span className="text-meta leading-body wrap-anywhere text-muted-foreground">{step.note}</span>}
+              {step.note && (
+                <span className="text-meta leading-body wrap-anywhere text-muted-foreground">{step.note}</span>
+              )}
             </span>
           </li>
         )

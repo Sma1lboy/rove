@@ -112,29 +112,30 @@ export function AvatarGroup({
   const shown = people.length > max ? people.slice(0, max - 1) : people
   const rest = people.slice(shown.length)
   return (
-    <span
-      role="group"
+    <ul
       aria-label={label}
-      className={cn("inline-flex flex-none items-center align-middle [--lap:calc(var(--av)*0.28)]", SIZE[size])}
+      className={cn(
+        "m-0 inline-flex flex-none list-none items-center p-0 align-middle [--lap:calc(var(--av)*0.28)]",
+        SIZE[size],
+      )}
     >
       {shown.map((person, i) => (
-        <span key={person.name} className={cn("grid flex-none", i > 0 && LAP_HOLE)}>
+        <li key={person.name} className={cn("grid flex-none", i > 0 && LAP_HOLE)}>
           <Avatar {...person} size={size} />
-        </span>
+        </li>
       ))}
       {rest.length > 0 && (
-        <span
-          role="img"
-          aria-label={`and ${rest.length} more`}
+        <li
           data-tip={rest.map((person) => person.name).join(", ")}
           className={cn(
             "grid size-(--av) flex-none place-items-center rounded-control bg-control font-sans text-[calc(var(--av)*0.36)] leading-none font-semibold text-muted-foreground tabular-nums",
             LAP_HOLE,
           )}
         >
-          +{rest.length}
-        </span>
+          <span aria-hidden="true">+{rest.length}</span>
+          <span className="sr-only">and {rest.length} more</span>
+        </li>
       )}
-    </span>
+    </ul>
   )
 }
