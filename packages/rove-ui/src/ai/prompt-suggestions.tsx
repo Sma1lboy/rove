@@ -13,9 +13,9 @@ export interface Suggestion {
 const STEP_MS = 40
 const EASE =
   "transition-[color,background-color,scale] duration-120 ease-out active:scale-97 motion-reduce:transition-none motion-reduce:active:scale-none"
-const ARRIVE = "motion-safe:animate-rise-in [animation-fill-mode:backwards]"
+const ARRIVE = "motion-safe:animate-rise-in motion-safe:[animation-fill-mode:backwards]!"
 const CHIP = `inline-flex min-h-8 max-w-full flex-none cursor-pointer items-center gap-1 rounded-control border-none bg-control px-3 py-1 text-left font-sans text-meta font-medium text-muted-foreground hover:bg-selected hover:text-foreground touch:min-h-11 ${EASE} ${AI_FOCUS}`
-const ROW = `group/pick flex min-h-9 w-full min-w-0 cursor-pointer items-center gap-2 rounded-item border-none bg-transparent px-3 py-1 text-left font-sans text-body text-muted-foreground hover:bg-accent hover:text-foreground touch:min-h-11 ${EASE} active:scale-99 ${AI_FOCUS} focus-visible:-outline-offset-1`
+const ROW = `group/pick flex min-h-9 w-full min-w-0 cursor-pointer items-center gap-2 rounded-item border-none bg-transparent px-3 py-1 text-left font-sans text-body text-muted-foreground hover:bg-accent hover:text-foreground touch:min-h-11 ${EASE} active:scale-99 ${AI_FOCUS} focus-visible:-outline-offset-1!`
 const CARD = `flex min-w-0 cursor-pointer flex-col items-start gap-2 rounded-overlay border-none bg-control p-3 text-left font-sans hover:bg-selected ${EASE} active:scale-98 ${AI_FOCUS}`
 const TWO_LINES = "line-clamp-2 min-w-0 wrap-anywhere"
 

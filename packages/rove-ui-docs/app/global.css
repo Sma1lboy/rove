@@ -113,3 +113,14 @@
     animation-duration: 180ms;
   }
 }
+
+section[aria-live][aria-label^="Notifications"] {
+  position: absolute;
+}
+
+@media (min-width: 560px) {
+  html[data-opened] .overlay {
+    align-items: center;
+    padding-top: 0;
+  }
+}

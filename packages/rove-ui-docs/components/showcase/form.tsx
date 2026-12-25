@@ -58,7 +58,10 @@ function Field({
 }
 
 export function FormPage() {
-  const { lang, t: { site: c } } = useLang()
+  const {
+    lang,
+    t: { site: c },
+  } = useLang()
   const all = SHOWCASE_COPY[lang]
   const t = all.form
   const where = [
@@ -69,7 +72,8 @@ export function FormPage() {
   const [form, setForm] = useState(START)
   const [tried, setTried] = useState(false)
   const [busy, setBusy] = useState(false)
-  const set = <K extends keyof typeof START>(key: K, value: (typeof START)[K]) => setForm((old) => ({ ...old, [key]: value }))
+  const set = <K extends keyof typeof START>(key: K, value: (typeof START)[K]) =>
+    setForm((old) => ({ ...old, [key]: value }))
   const missing = {
     title: !form.title.trim() ? t.nameMissing : undefined,
     branch: /^[\w./-]+[\w-]$/.test(form.branch) ? undefined : t.branchWrong,
@@ -113,7 +117,10 @@ export function FormPage() {
           <h1 className="font-semibold text-2xl tracking-tight">{t.title}</h1>
           <p className="text-muted-foreground">{t.lead}</p>
         </header>
-        <fieldset disabled={busy} className="m-0 grid min-w-0 gap-x-4 gap-y-5 border-0 p-0 disabled:opacity-60 sm:grid-cols-2">
+        <fieldset
+          disabled={busy}
+          className="m-0 grid min-w-0 gap-x-4 gap-y-5 border-0 p-0 disabled:opacity-60 sm:grid-cols-2"
+        >
           <Field label={t.name} error={tried ? missing.title : undefined} wide>
             {text("title", t.namePlaceholder)}
           </Field>
@@ -131,7 +138,13 @@ export function FormPage() {
             {text("branch", "feat/my-change")}
           </Field>
           <Field label={t.engine}>
-            <Select label={t.engine} value={form.engine} picks={ENGINES} onPick={(next) => set("engine", next)} />
+            <Select
+              label={t.engine}
+              value={form.engine}
+              picks={ENGINES}
+              onPick={(next) => set("engine", next)}
+              filled
+            />
           </Field>
           <Field label={t.where} wide>
             <Segmented label={t.whereLabel} value={form.where} picks={where} onPick={(next) => set("where", next)} />
@@ -146,7 +159,12 @@ export function FormPage() {
                   subtitle={repo.path}
                   checked={form.repos.includes(repo.id)}
                   onToggle={() =>
-                    set("repos", form.repos.includes(repo.id) ? form.repos.filter((id) => id !== repo.id) : [...form.repos, repo.id])
+                    set(
+                      "repos",
+                      form.repos.includes(repo.id)
+                        ? form.repos.filter((id) => id !== repo.id)
+                        : [...form.repos, repo.id],
+                    )
                   }
                 />
               ))}
@@ -161,7 +179,13 @@ export function FormPage() {
             </div>
           </Field>
           <Field label={t.attempts} hint={t.attemptsHint}>
-            <NumberField label={t.attempts} value={form.attempts} min={1} max={8} onCommit={(next) => set("attempts", next)} />
+            <NumberField
+              label={t.attempts}
+              value={form.attempts}
+              min={1}
+              max={8}
+              onCommit={(next) => set("attempts", next)}
+            />
           </Field>
           <Field label={t.draft}>
             <span className="flex min-h-8 items-center">

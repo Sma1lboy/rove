@@ -26,6 +26,7 @@ export function TagsInput(props: {
   suggestions?: readonly string[]
   max?: number
   check?: (tag: string) => boolean
+  onType?: (text: string) => void
   invalid?: boolean
   disabled?: boolean
   name?: string
@@ -58,7 +59,10 @@ export function TagsInput(props: {
         if (add(added.join(","))) setQuery("")
       }}
       query={query}
-      onQueryChange={(next) => setQuery(next)}
+      onQueryChange={(next) => {
+        setQuery(next)
+        props.onType?.(next)
+      }}
       maxSelected={props.max}
       disabled={props.disabled}
       name={props.name}
@@ -69,9 +73,9 @@ export function TagsInput(props: {
           TAGS_FRAME,
           FIELD_EDGE,
           EASE_COLORS,
-          "min-h-8 w-64 has-data-disabled:opacity-50 has-data-disabled:hover:bg-control touch:min-h-11 w-narrow:w-full",
+          "has-data-disabled:opacity-50 has-data-disabled:hover:bg-control",
           props.invalid && "border-destructive!",
-          props.className,
+          props.className ?? "w-64 w-narrow:w-full",
         )}
       >
         <ComboboxValue>
@@ -89,7 +93,7 @@ export function TagsInput(props: {
           }
         </ComboboxValue>
         <ComboboxInput
-          className={TAGS_INPUT}
+          className={cn(TAGS_INPUT, props.disabled && props.value.length > 0 && "hidden")}
           placeholder={props.value.length ? undefined : (props.placeholder ?? "Add a tag")}
           aria-label={props.label}
           aria-invalid={props.invalid || undefined}
@@ -116,7 +120,7 @@ export function TagsInput(props: {
           align="start"
           className={cn(
             POPUP,
-            "max-h-[min(var(--available-height),260px)] w-(--anchor-width) min-w-48 max-w-[calc(100vw-16px)]",
+            "p-0 max-h-[min(var(--available-height),260px)] w-(--anchor-width) min-w-48 max-w-[calc(100vw-16px)]",
           )}
         >
           <ComboboxList className="flex min-h-0 flex-col gap-0.5 overflow-x-hidden overflow-y-auto scrollbar-thin p-edge-1 outline-none empty:hidden">

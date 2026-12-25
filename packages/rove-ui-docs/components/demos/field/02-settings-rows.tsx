@@ -17,13 +17,13 @@ export default function FieldSettingsRows() {
   return (
     <div className="flex w-full max-w-md flex-col gap-4">
       <Field row label="Default engine" hint="New sessions start with it.">
-        <Select label="Default engine" value={engine} picks={ENGINES} onPick={setEngine} />
+        <Select filled label="Default engine" value={engine} picks={ENGINES} onPick={setEngine} />
       </Field>
       <Field
         row
         label="Sessions at once"
-        hint="More than eight slows most laptops down."
-        error={limit > 8 && "This machine has 8 cores. Pick 8 or fewer."}
+        hint="Up to 16, one for each core works best."
+        error={limit > 8 && "This machine has 8 cores, so pick 8 or fewer."}
       >
         <NumberField label="Sessions at once" value={limit} min={1} max={16} live onCommit={setLimit} />
       </Field>

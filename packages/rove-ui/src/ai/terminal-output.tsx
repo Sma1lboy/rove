@@ -61,8 +61,12 @@ function look(style: AnsiStyle): { className: string; style: CSSProperties | und
     style.bold && "font-semibold",
     style.dim && "opacity-60",
     style.italic && "italic",
-    style.underline && "underline underline-offset-2",
-    style.strike && "line-through",
+    style.underline && "underline-offset-2",
+    style.underline && style.strike
+      ? "[text-decoration-line:underline_line-through]"
+      : style.underline
+        ? "underline"
+        : style.strike && "line-through",
   ]
   if (style.inverse) {
     if (typeof style.fg === "string") {

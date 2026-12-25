@@ -20,6 +20,7 @@ import {
 import { Fragment, type ReactNode } from "react"
 import { Chevron } from "../chevron"
 import { cn } from "../cn"
+import { Dots } from "../dots"
 import { Mark } from "../glyph"
 import { Icon, type IconName } from "../icon"
 import { EASE_COLORS, FIELD_EDGE, FORM_HEIGHT } from "../recipes"
@@ -54,6 +55,7 @@ type Shared<T extends string> = {
   options: readonly (ComboOption<T> | ComboGroup<T>)[]
   placeholder?: string
   empty?: ReactNode
+  loading?: ReactNode
   clearLabel?: string
   openLabel?: string
   invalid?: boolean
@@ -123,9 +125,8 @@ export function Combobox<T extends string>(props: Shared<T> & (One<T> | Many<T>)
           className={cn(
             TAGS_FRAME,
             FRAME,
-            "w-64 w-narrow:w-full",
             props.invalid && "border-destructive!",
-            props.className,
+            props.className ?? "w-64 w-narrow:w-full",
           )}
         >
           <ComboboxValue>
@@ -143,7 +144,8 @@ export function Combobox<T extends string>(props: Shared<T> & (One<T> | Many<T>)
             }
           </ComboboxValue>
           <ComboboxInput
-            className={TAGS_INPUT}
+            data-opens=""
+            className={cn(TAGS_INPUT, props.disabled && props.values.length > 0 && "hidden")}
             placeholder={props.values.length ? undefined : placeholder}
             aria-label={props.label}
             aria-invalid={props.invalid || undefined}
@@ -154,11 +156,11 @@ export function Combobox<T extends string>(props: Shared<T> & (One<T> | Many<T>)
         <div
           data-field-frame=""
           className={cn(
-            "flex w-56 min-w-0 items-stretch rounded-control w-narrow:w-full",
+            "flex min-w-0 items-stretch rounded-control",
             FRAME,
             FORM_HEIGHT,
             props.invalid && "border-destructive!",
-            props.className,
+            props.className ?? "w-56 w-narrow:w-full",
           )}
         >
           <ComboboxInput
@@ -176,6 +178,7 @@ export function Combobox<T extends string>(props: Shared<T> & (One<T> | Many<T>)
             <Icon name="close" size="xs" />
           </ComboboxClear>
           <ComboboxTrigger
+            data-opens=""
             aria-label={props.openLabel ?? `Show ${props.label.toLowerCase()}`}
             className={`${SIDE} pr-3 pl-2 data-open:text-foreground touch:pl-3`}
           >
@@ -188,11 +191,19 @@ export function Combobox<T extends string>(props: Shared<T> & (One<T> | Many<T>)
         align="start"
         className={cn(
           POPUP,
-          "max-h-[min(var(--available-height),320px)] w-max min-w-[max(var(--anchor-width),14rem)] max-w-[min(22rem,calc(100vw-16px))]",
+          "p-0 max-h-[min(var(--available-height),320px)] w-max min-w-[max(var(--anchor-width),14rem)] max-w-[min(22rem,calc(100vw-16px))]",
         )}
       >
-        <ComboboxEmpty className={POPUP_EMPTY}>{props.empty ?? "Nothing matches."}</ComboboxEmpty>
-        <ComboboxList className="flex min-h-0 flex-col gap-0.5 overflow-x-hidden overflow-y-auto scrollbar-thin p-edge-1 outline-none empty:hidden">
+        {props.loading && (
+          <output className={`${POPUP_EMPTY} flex items-center justify-center gap-2`}>
+            <Dots />
+            {props.loading === true ? "Loading" : props.loading}
+          </output>
+        )}
+        <ComboboxEmpty className={cn(POPUP_EMPTY, props.loading ? "hidden!" : null)}>
+          {props.empty ?? "Nothing matches."}
+        </ComboboxEmpty>
+        <ComboboxList className="flex min-h-0 flex-col gap-0.5 overflow-x-hidden overflow-y-auto scrollbar-thin p-edge-1 outline-none peer-data-empty/empty:hidden empty:hidden">
           {props.options.map((entry, i) =>
             isGroup(entry) ? (
               <Fragment key={entry.heading}>

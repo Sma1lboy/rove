@@ -41,7 +41,7 @@ export function TextField(props: {
     <div
       ref={frame}
       data-field-frame=""
-      className={`flex w-56 min-w-0 items-stretch rounded-control ${FIELD_EDGE} ${EASE_COLORS} w-narrow:w-full ${props.toolbar ? TOOLBAR_HEIGHT : FORM_HEIGHT} ${props.invalid ? "border-destructive!" : ""} ${props.className ?? ""}`}
+      className={`flex min-w-0 items-stretch rounded-control ${FIELD_EDGE} ${EASE_COLORS} ${props.toolbar ? TOOLBAR_HEIGHT : FORM_HEIGHT} ${props.invalid ? "border-destructive!" : ""} ${props.className ?? "w-56 w-narrow:w-full"}`}
     >
       <input
         ref={props.inputRef}

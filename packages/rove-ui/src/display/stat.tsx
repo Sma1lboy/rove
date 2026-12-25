@@ -173,7 +173,7 @@ export function Stat({
         {unit && <span className="text-title font-medium tracking-normal text-muted-foreground">{unit}</span>}
       </span>
       {(delta !== undefined || hint) && (
-        <span className="-mt-0.5 flex min-w-0 items-start gap-1">
+        <span className="-mt-0.5 flex min-w-0 flex-wrap items-start gap-x-1">
           {delta !== undefined && <Delta value={delta} good={good} />}
           {hint && <span className="min-w-0 py-0.5 text-meta leading-4 text-subtle-foreground">{hint}</span>}
         </span>

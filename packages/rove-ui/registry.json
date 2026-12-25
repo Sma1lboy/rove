@@ -88,6 +88,10 @@
           "canvas": "color-mix(in oklab, var(--foreground) 3.5%, var(--background))",
           "panel": "#ffffff",
           "raised": "#ffffff",
+          "popover-control": "var(--control)",
+          "popover-selected": "var(--selected)",
+          "popover-raised": "var(--raised)",
+          "popover-subtle-foreground": "var(--subtle-foreground)",
           "radius-control": "999px",
           "radius-item": "max(4px, calc(var(--radius-overlay) - 4px))",
           "radius-overlay": "16px",
@@ -104,6 +108,10 @@
           "selected": "color-mix(in oklab, var(--foreground) 20%, var(--background))",
           "panel": "color-mix(in oklab, var(--foreground) 6%, var(--background))",
           "raised": "color-mix(in oklab, var(--foreground) 24%, var(--background))",
+          "popover-control": "color-mix(in oklab, var(--foreground) 7%, var(--popover))",
+          "popover-selected": "color-mix(in oklab, var(--foreground) 11%, var(--popover))",
+          "popover-raised": "color-mix(in oklab, var(--foreground) 20%, var(--popover))",
+          "popover-subtle-foreground": "color-mix(in oklab, var(--foreground) 16%, var(--subtle-foreground))",
           "shadow-knob": "0 1px 3px rgb(0 0 0 / 45%)",
           "shadow-popover": "0 8px 28px rgb(0 0 0 / 50%)",
           "shadow-dialog": "0 20px 56px rgb(0 0 0 / 60%)"
@@ -147,6 +155,12 @@
             "translate": "0 4px"
           }
         },
+        "@utility bg-popover": {
+          "--control": "var(--popover-control)",
+          "--selected": "var(--popover-selected)",
+          "--raised": "var(--popover-raised)",
+          "--subtle-foreground": "var(--popover-subtle-foreground)"
+        },
         "@utility border-hairline": {
           "border-width": "var(--hairline)",
           "border-style": "solid"
@@ -163,6 +177,14 @@
         "@utility border-b-hairline": {
           "border-bottom-width": "var(--hairline)",
           "border-bottom-style": "solid"
+        },
+        "@utility border-l-hairline": {
+          "border-left-width": "var(--hairline)",
+          "border-left-style": "solid"
+        },
+        "@utility border-r-hairline": {
+          "border-right-width": "var(--hairline)",
+          "border-right-style": "solid"
         },
         "@utility scrollbar-none": {
           "scrollbar-width": "none"
@@ -383,7 +405,7 @@
           "background": "#141413",
           "foreground": "#eae7df",
           "card": "#1a1917",
-          "popover": "color-mix(in oklab, var(--foreground) 6%, var(--background))",
+          "popover": "color-mix(in oklab, var(--foreground) 11%, var(--background))",
           "card-foreground": "#eae7df",
           "popover-foreground": "#eae7df",
           "secondary-foreground": "#eae7df",
@@ -1541,6 +1563,11 @@
           "path": "src/display/breadcrumb.tsx",
           "type": "registry:ui",
           "target": "@ui/rove/display/breadcrumb.tsx"
+        },
+        {
+          "path": "src/phone-wide.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/phone-wide.ts"
         }
       ]
     },
@@ -1549,7 +1576,7 @@
       "type": "registry:ui",
       "categories": ["chat-and-agents"],
       "title": "Message",
-      "description": "One turn of a chat. What the user said sits in a bubble on the right; what the assistant said runs the full width with a name, a time and a row of actions (copy, try again) that shows on hover or focus. MessageAvatar, MessageActions, MessageAction and MessagePending are the parts; MessageBranch pages between the versions of an answer, MessageQuote is the passage a reply is about, and MessageQueued is a message waiting for the current turn to end.",
+      "description": "One turn of a chat. What the user said sits in a bubble on the right; what the assistant said runs the full width with a name, a time and a row of actions (copy, try again) that shows on hover or focus. MessageAvatar, MessageActions, MessageAction, MessageFeedback (thumbs up and down) and MessagePending are the parts; MessageBranch pages between the versions of an answer, MessageQuote is the passage a reply is about, MessageQueued is a message waiting for the current turn to end, and MessageNotice is the line under a reply that stopped, failed or was held back.",
       "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/icons", "@rove/dots"],
       "files": [
         {
@@ -1594,7 +1621,7 @@
       "type": "registry:ui",
       "categories": ["chat-and-agents"],
       "title": "CodeBlock",
-      "description": "A block of code with its language or file name, a copy button, optional line numbers and light syntax colours that follow the theme. Long code folds to a few lines with a button that shows the rest.",
+      "description": "A block of code with its language or file name, a copy button, optional line numbers and light syntax colours that follow the theme. Long code folds to a few lines with a button that shows the rest, and wrapToggle adds a button that wraps long lines.",
       "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/icons"],
       "files": [
         {
@@ -2364,7 +2391,7 @@
       "categories": ["fields"],
       "title": "Combobox",
       "description": "A field you type in to narrow a list, then pick one option or several. Options can sit under headings, carry an icon and a second line, and the part that matched is marked.",
-      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/icons"],
+      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/icons", "@rove/dots"],
       "dependencies": ["@ui-sdk/react@0.1.0-beta.25", "@ui-sdk/core@0.1.0-beta.25"],
       "files": [
         {
@@ -2390,7 +2417,7 @@
       "categories": ["overlays"],
       "title": "CommandMenu and CommandPalette",
       "description": "A searchable list of commands with headings, icons and shortcut keys: inline in a card, or as the palette that opens over the page on ⌘K.",
-      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/icons"],
+      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/icons", "@rove/dots"],
       "dependencies": ["@ui-sdk/react@0.1.0-beta.25", "@ui-sdk/core@0.1.0-beta.25"],
       "files": [
         {
@@ -2410,7 +2437,7 @@
       "type": "registry:ui",
       "categories": ["fields"],
       "title": "Calendar",
-      "description": "A month of days for picking one date or a range, one month or two side by side, with days you can rule out.",
+      "description": "A month of days for picking one date, several, or a range, one month or two side by side, with days you can rule out and selects that jump to a far month.",
       "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/icons"],
       "dependencies": ["@ui-sdk/react@0.1.0-beta.25", "@ui-sdk/core@0.1.0-beta.25"],
       "files": [

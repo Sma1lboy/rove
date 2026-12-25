@@ -57,7 +57,7 @@ const HIT = {
 export const ROOMY_HIT = HIT.roomy
 
 const BUSY =
-  "relative cursor-default not-disabled:active:scale-100! [&>:not([data-busy])]:[animation:fade-out_120ms_ease-in_300ms_forwards]"
+  "relative cursor-default! not-disabled:active:scale-100! [&>:not([data-busy])]:[animation:fade-out_120ms_ease-in_300ms_forwards]"
 const BUSY_MARK = "absolute inset-0 grid place-items-center [animation:fade-in_140ms_ease-out_300ms_backwards]"
 
 export const CAP_CENTRED = "[text-box:trim-both_cap_alphabetic]"

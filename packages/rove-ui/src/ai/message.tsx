@@ -53,7 +53,7 @@ export function MessageAvatar({
 export function MessageAction({
   icon,
   label,
-  on = false,
+  on,
   disabled,
   onClick,
 }: {
@@ -68,13 +68,44 @@ export function MessageAction({
       type="button"
       title={label}
       aria-label={label}
-      aria-pressed={on || undefined}
+      aria-pressed={on}
       disabled={disabled}
       className={cn(iconButton({ small: true, on }), AI_FOCUS)}
       onClick={onClick}
     >
       <Icon name={icon} />
     </button>
+  )
+}
+
+export type Feedback = "up" | "down" | null
+
+export function MessageFeedback({
+  value,
+  onChange,
+  upLabel = "Good answer",
+  downLabel = "Bad answer",
+}: {
+  value: Feedback
+  onChange: (value: Feedback) => void
+  upLabel?: string
+  downLabel?: string
+}) {
+  return (
+    <>
+      <MessageAction
+        icon="thumb-up"
+        label={upLabel}
+        on={value === "up"}
+        onClick={() => onChange(value === "up" ? null : "up")}
+      />
+      <MessageAction
+        icon="thumb-down"
+        label={downLabel}
+        on={value === "down"}
+        onClick={() => onChange(value === "down" ? null : "down")}
+      />
+    </>
   )
 }
 
@@ -173,15 +204,48 @@ export function MessageQueued({
       <div
         className={cn(
           MESSAGE_TEXT,
-          "line-clamp-2 max-w-[min(85%,36rem)] rounded-overlay rounded-br-[calc(var(--radius-overlay)/3)] px-4 py-2 text-muted-foreground outline-hairline outline-border-strong/70 outline-dashed",
+          "max-w-[min(85%,36rem)] rounded-overlay rounded-br-[calc(var(--radius-overlay)/3)] px-4 py-2 outline-hairline outline-border-strong/70 outline-dashed",
         )}
       >
-        {children}
+        <span className="line-clamp-2 opacity-70">{children}</span>
       </div>
       <span className={cn(MESSAGE_META, "flex min-h-7 items-center gap-1 pl-2")}>
         {label}
         {onRemove && <MessageAction icon="close" label={removeLabel} onClick={onRemove} />}
       </span>
+    </div>
+  )
+}
+
+const NOTICE = {
+  stopped: { icon: "hand-stop", tint: "text-muted-foreground" },
+  failed: { icon: "alert-triangle", tint: AI_TINT.danger },
+  blocked: { icon: "shield-off", tint: AI_TINT.warning },
+} as const satisfies Record<string, { icon: IconName; tint: string }>
+
+export function MessageNotice({
+  tone = "stopped",
+  action,
+  className,
+  children,
+}: {
+  tone?: keyof typeof NOTICE
+  action?: ReactNode
+  className?: string
+  children: ReactNode
+}) {
+  return (
+    <div
+      role={tone === "failed" ? "alert" : "status"}
+      data-tone={tone}
+      className={cn(
+        "flex min-h-8 min-w-0 flex-wrap items-center gap-x-2 gap-y-1 font-sans text-body text-muted-foreground motion-safe:animate-rise-in",
+        className,
+      )}
+    >
+      <Icon name={NOTICE[tone].icon} className={cn("flex-none", NOTICE[tone].tint)} />
+      <span className="min-w-0 grow basis-40 wrap-anywhere">{children}</span>
+      {action}
     </div>
   )
 }
@@ -201,6 +265,7 @@ export function Message({
   time,
   dateTime,
   actions,
+  actionsShown,
   attachments,
   copyText,
   fresh = false,
@@ -215,6 +280,7 @@ export function Message({
   time?: ReactNode
   dateTime?: string
   actions?: ReactNode
+  actionsShown?: "hover" | "always"
   attachments?: ReactNode
   copyText?: string
   fresh?: boolean
@@ -229,7 +295,7 @@ export function Message({
   ) : null
   const tools =
     actions || copyText ? (
-      <MessageActions className={user ? "-mb-6 justify-end touch:mb-0" : undefined}>
+      <MessageActions shown={actionsShown} className={user ? "-mb-6 justify-end touch:mb-0" : undefined}>
         {user && stamp ? <span className="px-2">{stamp}</span> : null}
         {copyText && <CopyButton text={copyText} />}
         {actions}

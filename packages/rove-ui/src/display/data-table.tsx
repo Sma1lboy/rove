@@ -13,6 +13,7 @@ export interface Column<Row> {
   readonly sort?: (a: Row, b: Row) => number
   readonly end?: boolean
   readonly width?: string
+  readonly className?: string
 }
 
 export interface Sort {
@@ -37,6 +38,7 @@ export function DataTable<Row>({
   empty,
   stack = true,
   dense,
+  sticky,
   className,
 }: {
   label: string
@@ -52,6 +54,7 @@ export function DataTable<Row>({
   empty?: ReactNode
   stack?: boolean
   dense?: boolean
+  sticky?: boolean
   className?: string
 }) {
   const [own, setOwn] = useState<Sort | null>(null)
@@ -84,11 +87,18 @@ export function DataTable<Row>({
   const count = ids.filter((id) => selected?.has(id)).length
   const span = columns.length + (picks ? 1 : 0)
   return (
-    <Table label={label} sticky stack={stack} dense={dense} className={className} aria-busy={loading || undefined}>
+    <Table
+      label={label}
+      sticky={sticky}
+      stack={stack}
+      dense={dense}
+      className={className}
+      aria-busy={loading || undefined}
+    >
       <thead>
         <tr>
           {picks && (
-            <th scope="col" className={cn(TABLE_HEAD_CELL, "w-10 pr-0")}>
+            <th scope="col" className={cn(TABLE_HEAD_CELL, "w-10 pr-0 text-left")}>
               <Checkbox
                 bare
                 label="Select every row"
@@ -105,7 +115,7 @@ export function DataTable<Row>({
                 scope="col"
                 aria-sort={column.sort ? (on ? (sort?.down ? "descending" : "ascending") : "none") : undefined}
                 style={{ width: column.width }}
-                className={cn(TABLE_HEAD_CELL, column.end && "text-right")}
+                className={cn(TABLE_HEAD_CELL, column.end ? "text-right" : "text-left", column.className)}
               >
                 {column.sort ? (
                   <button
@@ -142,11 +152,16 @@ export function DataTable<Row>({
               <tr key={line} className={TABLE_ROW}>
                 {picks && <td data-pick="" className={cn(TABLE_CELL, "w-10 pr-0")} />}
                 {columns.map((column, i) => (
-                  <td key={column.id} data-label={column.header} className={TABLE_CELL}>
+                  <td
+                    key={column.id}
+                    data-label={column.header}
+                    data-lead={i === 0 ? "" : undefined}
+                    className={cn(TABLE_CELL, column.className)}
+                  >
                     <span
                       className={cn(
                         SKELETON,
-                        "inline-block h-3 rounded-control align-middle",
+                        "h-3 rounded-control w-narrow:max-w-28",
                         i === 0 ? "w-3/4" : "w-1/2",
                         column.end && "ml-auto",
                       )}
@@ -180,7 +195,7 @@ export function DataTable<Row>({
                       key={column.id}
                       data-label={column.header}
                       data-lead={i === 0 ? "" : undefined}
-                      className={cn(TABLE_CELL, column.end && "text-right tabular-nums")}
+                      className={cn(TABLE_CELL, column.end && "text-right tabular-nums", column.className)}
                     >
                       {column.cell(row)}
                     </td>

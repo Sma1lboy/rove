@@ -140,7 +140,8 @@ export function foldSame(rows: readonly DiffRow[], context: number): DiffChunk[]
   const show = (more: readonly DiffRow[]) => {
     if (!more.length) return
     const last = out.at(-1)
-    if (last && !last.gap) out[out.length - 1] = { gap: false, rows: [...last.rows, ...more] }
+    if (last && !last.gap && more[0]?.kind !== "hunk")
+      out[out.length - 1] = { gap: false, rows: [...last.rows, ...more] }
     else out.push({ gap: false, rows: more })
   }
   let i = 0

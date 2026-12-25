@@ -32,7 +32,7 @@ export default function SidebarDemo() {
   const [page, setPage] = useState("sessions")
   const [collapsed, setCollapsed] = useState(false)
   return (
-    <div className="flex h-96 w-full max-w-lg overflow-hidden rounded-overlay bg-canvas">
+    <div className="flex h-96 w-full max-w-lg w-narrow:h-auto w-narrow:w-fit overflow-hidden rounded-overlay bg-canvas">
       <Sidebar
         label="Main"
         groups={GROUPS}
@@ -48,7 +48,7 @@ export default function SidebarDemo() {
           </>
         }
       />
-      <div className="m-2 ml-0 grid min-w-0 flex-1 place-items-center rounded-panel bg-panel text-muted-foreground">
+      <div className="m-2 ml-0 grid min-w-0 flex-1 place-items-center w-narrow:hidden rounded-panel bg-panel text-muted-foreground">
         {page}
       </div>
     </div>

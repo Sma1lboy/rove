@@ -189,6 +189,11 @@ const en = {
       text: "No package to update and no wrapper to fight. Change a class in the file and that is the change.",
     },
   ],
+  compatFiles: "Files in your project after one install",
+  fileStatus: { added: "added", modified: "changed", deleted: "deleted", renamed: "renamed" },
+  diffOne: "Show one column",
+  diffSplit: "Show old and new side by side",
+  diffCopy: "Copy the new version",
 
   agentsTitle: "Let your agent install it",
   agentsLead:
@@ -234,6 +239,7 @@ const en = {
   example: "Example",
   width: "Width",
   desktop: "Desktop",
+  tablet: "Tablet",
   phoneWidth: "Phone",
   openAlone: "Open alone",
   exampleFrame: (label: string) => `${label} example`,
@@ -447,6 +453,11 @@ const zh: typeof en = {
     },
   ],
 
+  compatFiles: "装一次之后项目里的文件",
+  fileStatus: { added: "新增", modified: "有改动", deleted: "已删除", renamed: "已改名" },
+  diffOne: "单列显示",
+  diffSplit: "新旧并排显示",
+  diffCopy: "复制新版本",
   agentsTitle: "让你的 agent 来装",
   agentsLead:
     "把这段话贴给 Claude Code、Codex 或者你在用的 agent。每个页面都有一份 Markdown，它不用开浏览器就能查到参数。",
@@ -484,6 +495,7 @@ const zh: typeof en = {
   example: "示例",
   width: "宽度",
   desktop: "桌面",
+  tablet: "平板",
   phoneWidth: "手机",
   openAlone: "单独打开",
   exampleFrame: (label) => `${label}示例`,

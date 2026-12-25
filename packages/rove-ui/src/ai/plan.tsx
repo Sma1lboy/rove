@@ -14,6 +14,7 @@ export interface PlanItem {
   readonly text: string
   readonly state: PlanState
   readonly note?: string
+  readonly duration?: string
 }
 
 export const PLAN_CARD = "rounded-panel bg-panel p-4"
@@ -56,14 +57,23 @@ function Words({ item }: { item: PlanItem }) {
           {item.text}
         </span>
       </span>
-      {item.note && <span className="text-meta text-subtle-foreground wrap-anywhere">{item.note}</span>}
+      {item.note && <span className="pb-1 text-meta text-subtle-foreground wrap-anywhere">{item.note}</span>}
     </span>
+  )
+}
+
+function Took({ item }: { item: PlanItem }) {
+  if (!item.duration) return null
+  return (
+    <span className="flex-none pt-px font-sans text-meta text-subtle-foreground tabular-nums">{item.duration}</span>
   )
 }
 
 export function Plan({
   title = "Plan",
   titleTip,
+  description,
+  footer,
   items,
   onToggle,
   open: held,
@@ -78,6 +88,8 @@ export function Plan({
 }: {
   title?: ReactNode
   titleTip?: string
+  description?: ReactNode
+  footer?: ReactNode
   items: readonly PlanItem[]
   onToggle?: (id: string, done: boolean) => void
   open?: boolean
@@ -101,7 +113,7 @@ export function Plan({
       <div className="flex min-w-0 items-center gap-2">
         <button
           type="button"
-          className={`group/plan -mx-2 flex min-h-8 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-item border-none bg-transparent px-2 text-left font-sans text-body transition-colors duration-120 ease-out hover:bg-accent motion-reduce:transition-none touch:min-h-11 ${AI_FOCUS} focus-visible:-outline-offset-1`}
+          className={`group/plan -mx-2 flex min-h-8 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-item border-none bg-transparent px-2 py-1 text-left font-sans text-body transition-colors duration-120 ease-out hover:bg-accent motion-reduce:transition-none touch:min-h-11 ${AI_FOCUS} focus-visible:-outline-offset-1!`}
           aria-expanded={open}
           aria-controls={body}
           onClick={() => {
@@ -123,6 +135,7 @@ export function Plan({
         </button>
         {trailing}
       </div>
+      {description && <p className="m-0 pb-1 font-sans text-meta text-subtle-foreground">{description}</p>}
       <div aria-hidden="true" className="mt-1 h-1 overflow-hidden rounded-full bg-control">
         <div
           className={cn(
@@ -152,11 +165,13 @@ export function Plan({
                         />
                         <Lead state={item.state} />
                         <Words item={item} />
+                        <Took item={item} />
                       </label>
                     ) : (
                       <div className={ROW}>
                         <Lead state={item.state} />
                         <Words item={item} />
+                        <Took item={item} />
                         <span className="sr-only">{stateLabel[item.state]}</span>
                       </div>
                     )}
@@ -167,6 +182,7 @@ export function Plan({
           )}
         </div>
       </Fold>
+      {footer && <div className="flex min-w-0 flex-wrap justify-end gap-2 pt-3">{footer}</div>}
     </section>
   )
 }

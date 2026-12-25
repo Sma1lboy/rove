@@ -11,7 +11,7 @@ export default function ApprovalHighRisk() {
         title="Delete the build cache?"
         reason="It is outside the project folder."
         tool="rm -rf ~/.cache/billing-build"
-        detail="rm -rf ~/.cache/billing-build"
+        detail={"rm -rf ~/.cache/billing-build\n# 1,204 files, 318 MB, last used 3 weeks ago"}
         allowLabel="Delete"
         state={state}
         onAllow={() => setState("allowed")}

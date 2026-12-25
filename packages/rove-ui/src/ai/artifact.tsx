@@ -54,7 +54,7 @@ export function Artifact({
       )}
       data-artifact={streaming ? "live" : "done"}
     >
-      <header className="flex min-h-12 min-w-0 flex-none items-center gap-2 pr-2 pl-4">
+      <header className="flex min-h-12 min-w-0 flex-none items-center gap-2 py-2 pr-2 pl-4">
         <Icon name={icon} className="flex-none text-subtle-foreground" />
         <span className="flex min-w-0 flex-1 items-baseline gap-2">
           <span

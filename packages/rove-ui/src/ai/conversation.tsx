@@ -73,7 +73,7 @@ export function ConversationDivider({
     >
       {line}
       <span className="flex min-w-0 items-center gap-2">
-        <span className="min-w-0 truncate">{children}</span>
+        <span className="min-w-0 text-center text-balance wrap-anywhere">{children}</span>
         {action}
       </span>
       {line}

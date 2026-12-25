@@ -16,9 +16,9 @@ export interface QuestionOption {
 
 export const QUESTION_CARD = "flex min-w-0 flex-col gap-3 rounded-panel bg-panel p-4 outline-hairline outline-border/60"
 const OPTION =
-  "group/option flex min-h-9 min-w-0 cursor-pointer items-center gap-2 rounded-item px-3 py-1 font-sans text-body text-foreground transition-colors duration-120 ease-out hover:bg-accent has-[:checked]:bg-selected has-[:focus-visible]:outline-1 has-[:focus-visible]:-outline-offset-1 has-[:focus-visible]:outline-ring has-[:disabled]:cursor-default has-[:disabled]:opacity-50 motion-reduce:transition-none touch:min-h-11"
+  "group/option flex min-w-0 cursor-pointer items-start gap-2 rounded-item px-3 py-2 font-sans text-body text-foreground transition-colors duration-120 ease-out hover:bg-accent has-[:checked]:bg-selected has-[:focus-visible]:outline-1 has-[:focus-visible]:-outline-offset-1 has-[:focus-visible]:outline-ring has-[:disabled]:cursor-default has-[:disabled]:opacity-50 motion-reduce:transition-none touch:py-3"
 const DIGIT =
-  "grid size-5 flex-none place-items-center rounded-[calc(var(--radius-item)/2)] bg-control font-mono text-[11px] leading-none text-subtle-foreground transition-colors duration-120 ease-out group-has-[:checked]/option:bg-primary group-has-[:checked]/option:text-primary-foreground motion-reduce:transition-none"
+  "grid size-5 flex-none place-items-center rounded-control bg-control font-mono text-[11px] leading-none text-subtle-foreground transition-colors duration-120 ease-out group-has-[:checked]/option:bg-primary group-has-[:checked]/option:text-primary-foreground motion-reduce:transition-none"
 const ANSWERED =
   "flex min-h-8 min-w-0 items-center gap-2 font-sans text-body text-muted-foreground motion-safe:animate-fade-in"
 
@@ -119,19 +119,17 @@ export function Question({
                   checked={picked.includes(option.id)}
                   onChange={() => toggle(option.id)}
                 />
-                {multiple ? (
-                  <span className={tickBox(picked.includes(option.id))} aria-hidden="true">
-                    <Mark is="check" />
-                  </span>
-                ) : (
-                  i < 9 && (
-                    <span className={DIGIT} aria-hidden="true">
-                      {i + 1}
+                <span className="flex h-5 flex-none items-center empty:hidden" aria-hidden="true">
+                  {multiple ? (
+                    <span className={tickBox(picked.includes(option.id))}>
+                      <Mark is="check" />
                     </span>
-                  )
-                )}
-                <span className="flex min-w-0 flex-col">
-                  <span className="wrap-anywhere">{option.label}</span>
+                  ) : (
+                    i < 9 && <span className={DIGIT}>{i + 1}</span>
+                  )}
+                </span>
+                <span className="flex min-w-0 flex-col gap-0.5">
+                  <span className="leading-5 font-medium wrap-anywhere">{option.label}</span>
                   {option.note && <span className="text-meta text-muted-foreground wrap-anywhere">{option.note}</span>}
                 </span>
               </label>

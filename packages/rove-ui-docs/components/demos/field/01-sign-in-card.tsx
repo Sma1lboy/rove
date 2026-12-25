@@ -23,7 +23,7 @@ export default function FieldSignInCard() {
         <strong className="font-sans text-display font-semibold text-foreground">Sign in to Rove</strong>
         <span className="font-sans text-meta text-subtle-foreground">Your sessions stay on your own machine.</span>
       </div>
-      <Field label="Email" inset error={bad && "Enter an address like name@company.com."}>
+      <Field label="Email" error={bad && "Enter an address like name@company.com."}>
         <TextField
           label="Email"
           value={email}
@@ -33,7 +33,7 @@ export default function FieldSignInCard() {
           onChange={setEmail}
         />
       </Field>
-      <Field label="Access code" inset side="Sent by email" error={empty && "Enter the code we sent you."}>
+      <Field label="Access code" side="Sent by email" error={empty && "Enter the code we sent you."}>
         <TextField
           label="Access code"
           value={code}

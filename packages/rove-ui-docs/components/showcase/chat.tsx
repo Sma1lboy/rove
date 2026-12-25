@@ -3,7 +3,7 @@ import { Composer, Transcript, useScript } from "@/components/home/live-chat"
 import { SESSIONS, type Session, lookOf } from "@/components/home/sessions"
 import { SHOWCASE_COPY } from "@/components/showcase/copy"
 import { useLang } from "@/lib/use-lang"
-import { type AgentState, AgentStatus } from "@sma1lboy/rove-ui/agent-status.tsx"
+import type { AgentState } from "@sma1lboy/rove-ui/agent-status.tsx"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { Chip } from "@sma1lboy/rove-ui/chip.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
@@ -112,7 +112,7 @@ function Thread({
         <Chip tone="muted" className="min-w-0 flex-initial! truncate font-mono max-md:hidden">
           {session.branch}
         </Chip>
-        <AgentStatus state={chat.state} className="ml-auto flex-none w-narrow:hidden" />
+        <span className="ml-auto" />
         <Button
           variant="icon"
           aria-label={c.sessionActions}

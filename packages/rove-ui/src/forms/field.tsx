@@ -67,7 +67,7 @@ export function Field(props: {
   className?: string
   children: ReactNode
 }) {
-  const pad = props.inset ? "px-4" : ""
+  const pad = props.inset ? "px-3" : ""
   const head = (
     <span className={cn("flex min-w-0 items-baseline justify-between gap-3", pad)}>
       <Label required={props.required} note={props.note}>

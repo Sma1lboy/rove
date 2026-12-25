@@ -7,6 +7,7 @@ export default function CalendarRange() {
     <Calendar
       range
       months={2}
+      maxDays={21}
       label="Code freeze"
       value={value}
       onPick={setValue}

@@ -3,6 +3,7 @@ import { Chevron } from "../chevron"
 import { cn } from "../cn"
 import { Mark } from "../glyph"
 import { Menu, type MenuState } from "../menu"
+import { usePhoneWide } from "../phone-wide"
 
 export interface Crumb {
   readonly label: string
@@ -13,6 +14,11 @@ export interface Crumb {
 
 const LINK =
   "inline-flex min-h-6 max-w-[24ch] min-w-0 cursor-pointer items-center gap-1 rounded-item px-2 text-muted-foreground no-underline transition-[color,background-color] duration-120 ease-out hover:bg-accent hover:text-foreground focus-visible:outline-1 focus-visible:outline-ring motion-reduce:transition-none touch:min-h-10 [&>svg]:flex-none"
+
+const SHORT = 10
+const isShort = (label: string): boolean =>
+  [...label].reduce((width, char) => width + ((char.codePointAt(0) ?? 0) > 0x2e7f ? 2 : 1), 0) <= SHORT
+const give = (crumb: Crumb): string => (isShort(crumb.label) ? "flex-none" : "min-w-16 shrink-[2]")
 
 const go = (crumb: Crumb) => () => {
   if (crumb.onSelect) crumb.onSelect()
@@ -53,16 +59,18 @@ export function Breadcrumb({
   className?: string
 }) {
   const [menu, setMenu] = useState<MenuState | null>(null)
-  const fold = items.length > max && max >= 2
-  const tail = fold ? items.slice(items.length - (max - 1)) : items.slice(items.length > 1 ? 1 : 0)
-  const hidden = fold ? items.slice(1, items.length - (max - 1)) : []
+  const phone = usePhoneWide()
+  const most = phone ? Math.min(max, 3) : max
+  const fold = items.length > most && most >= 2
+  const tail = fold ? items.slice(items.length - (most - 1)) : items.slice(items.length > 1 ? 1 : 0)
+  const hidden = fold ? items.slice(1, items.length - (most - 1)) : []
   const first = items[0]
   const here = items.at(-1)
   return (
     <nav aria-label={label} className={cn("min-w-0 font-sans text-body", className)}>
       <ol className="m-0 flex min-w-0 list-none items-center gap-x-0.5 p-0">
         {first && items.length > 1 && (
-          <li className="flex min-w-0 shrink-[3] items-center">
+          <li className={cn("flex items-center", give(first))}>
             <Link crumb={first} />
           </li>
         )}
@@ -92,7 +100,7 @@ export function Breadcrumb({
         )}
         {tail.map((crumb) => (
           <Fragment key={crumb.label}>
-            <li className={cn("flex min-w-0 items-center gap-0.5", crumb !== here && "shrink-[3]")}>
+            <li className={cn("flex items-center gap-0.5", crumb === here ? "min-w-0" : give(crumb))}>
               {items.length > 1 && <Chevron right className="text-subtle-foreground" />}
               {crumb === here ? (
                 <span

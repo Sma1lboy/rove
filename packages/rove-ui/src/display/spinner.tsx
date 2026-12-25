@@ -19,8 +19,8 @@ export function Spinner({
         aria-hidden="true"
         className="size-full motion-safe:animate-spin motion-safe:[animation-duration:700ms] motion-reduce:animate-mark-pulse [&>*]:[vector-effect:non-scaling-stroke]"
       >
-        <circle cx="8" cy="8" r="6.5" stroke="currentColor" strokeOpacity="0.2" strokeWidth="1.75" />
-        <path d="M14.5 8A6.5 6.5 0 0 0 8 1.5" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" />
+        <circle cx="8" cy="8" r="6.5" stroke="currentColor" strokeOpacity="0.25" strokeWidth="2" />
+        <path d="M14.5 8A6.5 6.5 0 0 0 3.82 3.02" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
       </svg>
     </output>
   )

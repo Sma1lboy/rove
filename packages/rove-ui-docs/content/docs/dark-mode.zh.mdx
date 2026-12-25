@@ -60,6 +60,8 @@ export default function Layout({ children }: { children: React.ReactNode }) {
 | `selected` | 12% | 20% |
 | `raised` | 白色 | 24% |
 
+菜单和对话框比页面亮，所以在 `bg-popover` 里面，后三个改成从 `popover` 算起：7%、11%、20%。想换成自己的值，改 `--popover-control`、`--popover-selected`、`--popover-raised`。
+
 `success`、`warning`、`info` 在深色下用更亮的值，三种阴影也更重，因为柔和的阴影在深色页面上看不出来。
 
 ## 怎么检查

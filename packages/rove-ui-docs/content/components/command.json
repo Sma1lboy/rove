@@ -26,8 +26,10 @@
     "dialog"
   ],
   "lines": {
-    "palette": "`useCommandKey` opens it on Cmd or Ctrl K; typing filters with fuzzy matching, and running an item closes it and calls `onRun`."
+    "palette": "`useCommandKey` opens it on Cmd or Ctrl K; typing filters with fuzzy matching, and running an item closes it and calls `onRun`.",
+    "remote-search": "`onType` hands each keystroke to you and turns the built-in filter off, so the rows are whatever the server sent; `loading` shows the dots while it answers."
   },
+  "open": { "palette": "press" },
   "zh": {
     "description": "可搜索的命令列表：放在卡片里，或用 ⌘K 打开的命令面板。",
     "use": "一个地方打字就能执行任何操作或跳到任何地方。",
@@ -51,10 +53,12 @@
       ]
     ],
     "examples": {
-      "palette": "命令面板"
+      "palette": "命令面板",
+      "remote-search": "远程搜索"
     },
     "lines": {
-      "palette": "`useCommandKey` 绑定 Cmd 或 Ctrl K 打开面板；输入时模糊匹配，执行一项后面板关闭并调用 `onRun`。"
+      "palette": "`useCommandKey` 绑定 Cmd 或 Ctrl K 打开面板；输入时模糊匹配，执行一项后面板关闭并调用 `onRun`。",
+      "remote-search": "`onType` 把每次输入交给你并关掉内置过滤，列表就是服务器返回的结果；`loading` 在等结果时显示三个点。"
     }
   }
 }

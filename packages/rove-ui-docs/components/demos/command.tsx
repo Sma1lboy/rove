@@ -29,7 +29,7 @@ export default function CommandDemo() {
   return (
     <div className="flex w-full max-w-md flex-col gap-3">
       <div className="overflow-hidden rounded-overlay border-hairline border-border/60 bg-popover shadow-popover">
-        <CommandMenu label="Commands" sections={SECTIONS} onRun={setRan} className="max-h-[27rem]" />
+        <CommandMenu label="Commands" sections={SECTIONS} onRun={setRan} className="max-h-[28.5rem]" />
       </div>
       <p className="m-0 text-center font-sans text-meta text-subtle-foreground">
         {ran ? `You ran “${ran}”.` : "Pick a command and it runs."}

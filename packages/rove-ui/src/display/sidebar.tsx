@@ -83,9 +83,9 @@ export function Sidebar({
       onKeyDown={move}
     >
       {(header || onCollapse) && (
-        <div className="flex h-8 flex-none items-center gap-2 touch:h-10">
+        <div className={cn("flex h-8 flex-none items-center touch:h-10", !collapsed && "gap-2")}>
           {header && (
-            <div className={cn("flex min-w-0 flex-1 items-center gap-2 pl-2", HIDE, collapsed && "w-0 flex-none pl-0")}>
+            <div className={cn("flex min-w-0 items-center gap-2", HIDE, collapsed ? "w-0 flex-none" : "flex-1 pl-2")}>
               {header}
             </div>
           )}
@@ -96,7 +96,7 @@ export function Sidebar({
               aria-expanded={!collapsed}
               className={cn(
                 iconButton({ small: true }),
-                "ml-auto size-8! focus-visible:outline-1 focus-visible:outline-ring",
+                "ml-auto size-8! touch:size-10! focus-visible:outline-1 focus-visible:outline-ring",
               )}
               onClick={() => onCollapse(!collapsed)}
             >
@@ -145,7 +145,7 @@ export function Sidebar({
                       if (collapsed ? !open.has(item.id) : true) toggle(item.id)
                     }}
                   >
-                    <Icon name={item.icon} size="md" className="mr-2" />
+                    <Icon name={item.icon} size="md" className={cn("mr-2", collapsed && "touch:ml-1")} />
                     <span className={cn("flex-1 truncate", HIDE)} data-tip={item.label} data-tip-cut="">
                       {item.label}
                     </span>
@@ -180,7 +180,7 @@ export function Sidebar({
         ))}
       </div>
       {footer && (
-        <div className={cn("flex flex-none items-center gap-2 overflow-hidden px-1 pt-1", collapsed && "px-0")}>
+        <div className={cn("flex flex-none items-center gap-2 overflow-hidden pt-1", !collapsed && "px-1")}>
           {footer}
         </div>
       )}

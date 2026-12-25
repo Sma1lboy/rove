@@ -40,9 +40,9 @@ const firstTurns = (session: DemoSession): Turn[] =>
         },
       ]
 
-const ROW = `group/row flex min-h-9 w-full min-w-0 cursor-pointer items-center gap-2 rounded-item border-none px-3 py-1 text-left font-sans text-body transition-colors duration-120 ease-out motion-reduce:transition-none touch:min-h-11 ${AI_FOCUS} focus-visible:-outline-offset-1`
+const ROW = `group/row flex min-h-9 w-full min-w-0 cursor-pointer items-center gap-2 rounded-item border-none px-3 py-1 text-left font-sans text-body transition-colors duration-120 ease-out motion-reduce:transition-none touch:min-h-11 ${AI_FOCUS} focus-visible:-outline-offset-1!`
 const SIDE =
-  "flex w-60 flex-none flex-col gap-2 @max-[46rem]/chat:absolute @max-[46rem]/chat:inset-y-2 @max-[46rem]/chat:left-2 @max-[46rem]/chat:z-10 @max-[46rem]/chat:w-[min(17rem,calc(100%-4rem))] @max-[46rem]/chat:rounded-panel @max-[46rem]/chat:bg-canvas @max-[46rem]/chat:p-2 @max-[46rem]/chat:shadow-dialog @max-[46rem]/chat:transition-[translate,opacity] @max-[46rem]/chat:duration-180 @max-[46rem]/chat:ease-snap motion-reduce:transition-none"
+  "flex w-60 flex-none flex-col gap-2 @max-[46rem]/chat:absolute @max-[46rem]/chat:inset-y-2 @max-[46rem]/chat:left-2 @max-[46rem]/chat:z-10 @max-[46rem]/chat:w-[min(17rem,calc(100%-4rem))] @max-[46rem]/chat:rounded-panel @max-[46rem]/chat:bg-canvas @max-[46rem]/chat:p-2 @max-[46rem]/chat:shadow-dialog @max-[46rem]/chat:transition-[translate,opacity] @max-[46rem]/chat:duration-180 @max-[46rem]/chat:ease-snap motion-reduce:transition-none!"
 
 export function ChatPage({
   sessions = DEMO_SESSIONS,

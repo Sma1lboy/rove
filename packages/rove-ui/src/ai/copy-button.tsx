@@ -49,7 +49,7 @@ export function CopyButton({
       type="button"
       title={says}
       aria-label={says}
-      className={cn(iconButton({ small: true }), AI_FOCUS, copied && AI_TINT.success, className)}
+      className={cn(iconButton({ small: true }), AI_FOCUS, className)}
       onClick={() => {
         copy(typeof text === "function" ? text() : text)
         onCopy?.()
@@ -58,7 +58,7 @@ export function CopyButton({
       <Icon
         key={String(copied)}
         name={copied ? "check" : "copy"}
-        className={copied ? "motion-safe:animate-pop" : undefined}
+        className={copied ? `motion-safe:animate-pop ${AI_TINT.success}` : undefined}
       />
       <span className="sr-only" aria-live="polite">
         {copied ? copiedLabel : ""}

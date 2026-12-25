@@ -19,8 +19,8 @@ export default function ReasoningSteps() {
       <Button size="sm" className="self-start" onClick={() => setAt(0)}>
         Replay
       </Button>
-      <Reasoning streaming={at < LAST} seconds={at < LAST ? undefined : 6} open>
-        <ReasoningStep label="Find where a refund is split" state={state(0)}>
+      <Reasoning streaming={at < LAST} seconds={at < LAST ? undefined : 6} defaultOpen>
+        <ReasoningStep label="Find where a refund is split" duration={at > 0 ? "0.4s" : undefined} state={state(0)}>
           <ReasoningChip>
             <IconFile />
             src/billing/refund.ts
@@ -42,7 +42,13 @@ export default function ReasoningSteps() {
             </ReasoningChip>
           </ReasoningStep>
         )}
-        {at >= 2 && <ReasoningStep label="Rounding each line down loses up to one cent per line" state={state(2)} />}
+        {at >= 2 && (
+          <ReasoningStep
+            label="Rounding each line down loses up to one cent per line"
+            note="Three lines of 33.33 add up to 99.99."
+            state={state(2)}
+          />
+        )}
         {at >= 3 && <ReasoningStep label="Give what is left to the last line" state={state(3)} />}
       </Reasoning>
     </div>

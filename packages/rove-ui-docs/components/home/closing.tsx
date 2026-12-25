@@ -17,7 +17,7 @@ export function Closing() {
           {c.closingTitle}
         </h2>
         <p className="max-w-md text-pretty text-muted-foreground leading-relaxed">{c.closingLead}</p>
-        <CommandPill run="add @rove/button" />
+        <CommandPill run="add @rove/button" raised />
         <div className="flex flex-wrap gap-2.5">
           <Link href={to("/installation")} className={buttonClass({ tone: "primary", size: "xl" })}>
             {c.getStarted}

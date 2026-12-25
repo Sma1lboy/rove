@@ -4,7 +4,6 @@ import { useLang } from "@/lib/use-lang"
 import { type AgentState, AgentStatus } from "@sma1lboy/rove-ui/agent-status.tsx"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { Chip, type ChipTone } from "@sma1lboy/rove-ui/chip.tsx"
-import { CountPill } from "@sma1lboy/rove-ui/count-badge.tsx"
 import { TextDialog } from "@sma1lboy/rove-ui/dialog.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import type { MenuState } from "@sma1lboy/rove-ui/menu-items.ts"
@@ -159,11 +158,11 @@ export function KanbanPage() {
             <section
               key={column.id}
               aria-label={column.title}
-              className="flex min-h-0 w-72 min-w-64 flex-1 snap-center flex-col rounded-panel bg-control/60 p-2 w-narrow:w-[85%] w-narrow:flex-none"
+              className="flex min-h-0 w-72 min-w-64 flex-1 snap-center flex-col rounded-panel bg-foreground/3 p-2 w-narrow:w-[85%] w-narrow:flex-none"
             >
               <h2 className="flex min-h-9 flex-none items-center gap-2 px-2 font-semibold text-title">
                 {column.title}
-                <CountPill count={cards.length} />
+                <span className="font-mono font-normal text-meta text-subtle-foreground tabular-nums">{cards.length}</span>
               </h2>
               <ul className="m-0 flex min-h-0 flex-1 list-none flex-col gap-2 overflow-y-auto p-0 scrollbar-none">
                 {cards.map((ticket) => (

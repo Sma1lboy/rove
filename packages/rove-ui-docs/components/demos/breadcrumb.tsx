@@ -8,7 +8,7 @@ export default function BreadcrumbDemo() {
     <Breadcrumb
       label="File path"
       items={[
-        { label: "rove", icon: <Icon name="folder" />, onSelect: none },
+        { label: "rove", icon: <Icon name="folder" />, href: "#" },
         { label: "packages", onSelect: none },
         { label: "rove-ui", onSelect: none },
         { label: "src", onSelect: none },

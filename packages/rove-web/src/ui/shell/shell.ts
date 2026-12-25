@@ -32,7 +32,7 @@ export const appClass = (o: {
         ? "is-panel-open grid-cols-[var(--rail-w,minmax(220px,280px))_minmax(0,1fr)_minmax(0,var(--panel-w,33%))]"
         : "grid-cols-[var(--rail-w,minmax(220px,280px))_1fr]",
     o.tabs
-      ? "[--tabs-h:calc(--spacing(13.75)+env(safe-area-inset-bottom))] has-[>footer]:[--tabs-h:0px] keyboard:[--tabs-h:0px]"
+      ? "[--tabs-h:calc(--spacing(14)+env(safe-area-inset-bottom))] has-[>footer]:[--tabs-h:0px] keyboard:[--tabs-h:0px]"
       : "",
     o.expanded ? "is-panel-expanded transition-none" : "",
     o.folded ? "is-rail-folded" : "",

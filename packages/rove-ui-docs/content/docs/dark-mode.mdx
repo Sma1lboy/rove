@@ -60,6 +60,8 @@ Surfaces turn around. In light mode a card is white on a tinted page. In dark mo
 | `selected` | 12% | 20% |
 | `raised` | white | 24% |
 
+A menu or a dialog is lighter than the page, so inside `bg-popover` the last three are measured from `popover` instead: 7%, 11% and 20%. Change `--popover-control`, `--popover-selected` and `--popover-raised` to set your own.
+
 `success`, `warning` and `info` have lighter dark values, and the three shadows are stronger, since a soft shadow does not show on a dark page.
 
 ## Checking it
