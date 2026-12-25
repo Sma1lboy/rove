@@ -1,5 +1,5 @@
 export const POPUP =
-  "z-30 m-0 flex flex-col overflow-hidden rounded-overlay border-hairline border-border/60 bg-popover p-0 font-sans text-foreground shadow-popover origin-(--transform-origin) transition-[opacity,scale] duration-160 ease-arrive data-starting-style:scale-96 data-starting-style:opacity-0 data-ending-style:scale-97 data-ending-style:opacity-0 data-ending-style:duration-110 data-ending-style:ease-in motion-reduce:transition-none"
+  "z-30 m-0 flex flex-col overflow-hidden rounded-overlay border-hairline border-border/60 bg-popover font-sans text-foreground shadow-popover origin-(--transform-origin) transition-[opacity,scale] duration-160 ease-arrive data-starting-style:scale-96 data-starting-style:opacity-0 data-ending-style:scale-97 data-ending-style:opacity-0 data-ending-style:duration-110 data-ending-style:ease-in motion-reduce:transition-none"
 export const POPUP_ROW =
   "flex min-h-8 w-full flex-none cursor-pointer items-center gap-2 rounded-item px-3 py-1 text-left font-sans text-body leading-[1.4] font-medium text-foreground transition-colors duration-120 ease-out select-none data-highlighted:bg-accent data-disabled:cursor-default data-disabled:opacity-50 motion-reduce:transition-none touch:min-h-10 w-narrow:min-h-11"
 export const POPUP_HEADING =
@@ -13,6 +13,6 @@ export const TAG =
 export const TAG_REMOVE =
   "grid size-4.5 flex-none cursor-pointer place-items-center rounded-control text-subtle-foreground transition-[color,background-color] duration-120 ease-out hover:bg-control hover:text-foreground data-disabled:hidden motion-reduce:transition-none touch:size-7"
 export const TAGS_FRAME =
-  "flex w-full min-w-0 cursor-text flex-wrap items-center gap-1 rounded-[min(var(--radius-control),var(--radius-overlay))] p-1 touch:p-2"
+  "flex min-w-0 cursor-text flex-wrap items-center gap-1 rounded-[min(var(--radius-control),var(--radius-overlay))] p-1 touch:p-2"
 export const TAGS_INPUT =
   "h-5.5 min-w-16 flex-1 border-0 bg-transparent p-0 pl-2 font-sans text-meta text-foreground outline-none placeholder:text-subtle-foreground touch:h-8"
