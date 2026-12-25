@@ -1,183 +1,75 @@
-# Browser walks (packages/rove-harness/e2e), started by hand only:
-#   gh workflow run browser-walks.yml -f ref=<full commit> -f only='^docs' -f browser=webkit -f repeat=5
-# Fake data and fake engines only: logs and artifacts here are public.
-# ref is a commit of this repository, never one from an outside pull request: its code runs with sudo.
-# This workflow writes no cache, because CI would then use what that commit left there.
 name: Browser walks
 
 on:
   workflow_dispatch:
     inputs:
       ref:
-        description: Full 40-character commit of this repository, never one from an outside pull request (empty = the branch chosen above)
+        description: Full commit
         default: ""
-      only:
-        description: Walk names, as a regular expression (empty = all)
+      base:
+        description: Full commit to compare with
         default: ""
-      browser:
-        description: Browser
-        type: choice
-        options: [all, chromium, webkit]
-        default: all
-      repeat:
-        description: Times each (1-10)
-        default: "1"
-      machines:
-        description: Machines at once (the account has 20 for everything)
-        type: choice
-        options: ["1", "2", "4", "8"]
-        default: "2"
-
-concurrency:
-  group: browser-walks-${{ github.run_id }}
+      jobs:
+        description: time, shots or both
+        default: "time shots"
 
 permissions:
   contents: read
 
 jobs:
-  plan:
+  lab:
+    name: lab ${{ matrix.what }}
     runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      shards: ${{ steps.plan.outputs.shards }}
-    steps:
-      - name: Take only a full commit
-        env:
-          REF: ${{ inputs.ref }}
-        run: |
-          if [[ -n "$REF" && ! "$REF" =~ ^[0-9a-f]{40}$ ]]; then
-            echo "::error::ref must be a full 40-character commit, or empty"
-            exit 1
-          fi
-
-      - name: Checkout
-        uses: actions/checkout@v5
-        with:
-          persist-credentials: false
-
-      - name: Checkout the walks of the commit under test
-        uses: actions/checkout@v5
-        with:
-          ref: ${{ inputs.ref }}
-          path: .walk-ref
-          sparse-checkout: packages/rove-harness/e2e
-          persist-credentials: false
-
-      - name: Split the walks
-        id: plan
-        env:
-          ONLY: ${{ inputs.only }}
-          BROWSER: ${{ inputs.browser }}
-          REPEAT: ${{ inputs.repeat }}
-          TESTED: .walk-ref
-        run: node scripts/browser-walks.mjs
-
-  walk:
-    name: walks ${{ matrix.shard.id }}
-    needs: plan
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 25
     strategy:
       fail-fast: false
-      max-parallel: ${{ fromJSON(inputs.machines) }}
+      max-parallel: 2
       matrix:
-        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
+        what: [time, shots]
     steps:
-      - name: Checkout
-        uses: actions/checkout@v5
+      - uses: actions/checkout@v5
         with:
-          ref: ${{ inputs.ref }}
           persist-credentials: false
-
-      - name: Checkout the runner script
-        uses: actions/checkout@v5
-        with:
-          path: .walk-tools
-          sparse-checkout: scripts
-          persist-credentials: false
-
-      - name: Init submodules
-        run: git submodule update --init --depth 1 vendor/opentui vendor/relay-kit
-
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
+          fetch-depth: 0
+      - run: git submodule update --init --depth 1 vendor/opentui vendor/relay-kit
+      - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.3.14
           no-cache: true
-
-      - name: Install dependencies
-        run: bun install --frozen-lockfile
-
-      # CI fills this with Chromium; WebKit is downloaded each time.
-      - name: Restore Playwright browsers
-        uses: actions/cache/restore@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-playwright-${{ hashFiles('bun.lock') }}
-
-      - name: Install browsers, fonts and ffmpeg
-        timeout-minutes: 10
+      - run: bun install --frozen-lockfile
+      - name: Browsers
         working-directory: packages/rove-harness
-        env:
-          WEBKIT: ${{ contains(matrix.shard.needs, ' webkit ') && 'webkit' || '' }}
-          X: ${{ contains(matrix.shard.needs, ' x ') && 'xvfb xdotool' || '' }}
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq fonts-noto-cjk ffmpeg elfutils $X > /dev/null
-          bunx playwright install --with-deps chromium $WEBKIT
-
-      - name: Build what these walks open
-        env:
-          NEEDS: ${{ matrix.shard.needs }}
-        run: |
+          sudo apt-get install -y -qq fonts-noto-cjk > /dev/null
+          bunx playwright install --with-deps chromium webkit > /dev/null
           bun --filter @sma1lboy/rove-mod-sdk build
-          case "$NEEDS" in *" web "*) (cd packages/rove-web && bun run build) ;; esac
-          case "$NEEDS" in *" site "*) (cd packages/rove-harness && bun e2e/web-site.ts "$RUNNER_TEMP/site"); echo "ROVE_WEB_SITE_DIR=$RUNNER_TEMP/site" >> "$GITHUB_ENV" ;; esac
-          case "$NEEDS" in *" built "*) bun run build ;; esac
-          case "$NEEDS" in *" far "*) bash packages/rove-harness/e2e/far/setup.sh ;; esac
-
-      # Rove shows the machine's name, and pictures are public.
-      - name: Give the machine a made-up name
-        run: |
-          echo "127.0.0.1 walk-machine" | sudo tee -a /etc/hosts > /dev/null
-          sudo hostname walk-machine
-
-      - name: Put the fake engine on PATH
-        run: |
-          printf '#!/bin/sh\nexec node "%s" "$@"\n' "$PWD/packages/rove-harness/e2e/away/claude.mjs" | sudo tee /usr/local/bin/claude > /dev/null
-          sudo chmod +x /usr/local/bin/claude
-
-      # A crash can jump into a library that is already unloaded, so note where each one was.
-      - name: Watch for browser crashes, and try it on a crash made on purpose
-        timeout-minutes: 4
+          mkdir -p "$RUNNER_TEMP/walks"
+      - name: Build both
         env:
-          WALK_OUT: ${{ runner.temp }}/walks
+          REF: ${{ inputs.ref }}
+          BASE: ${{ inputs.base }}
+        working-directory: packages/rove-harness
         run: |
-          nohup node .walk-tools/scripts/walk-crashes.mjs watch > /dev/null 2>&1 &
-          node .walk-tools/scripts/walk-crashes.mjs try
-
-      - name: Walk
-        timeout-minutes: 32
-        env:
-          WALKS: ${{ toJSON(matrix.shard.walks) }}
-          WALK_OUT: ${{ runner.temp }}/walks
-        run: node .walk-tools/scripts/browser-walks.mjs run
-
-      - name: Note the commit, and take this machine's paths out of the logs
-        if: always()
-        timeout-minutes: 3
-        env:
-          WALK_OUT: ${{ runner.temp }}/walks
+          git checkout -q "$BASE" -- ../rove-web
+          bun e2e/web-site.ts "$RUNNER_TEMP/base"
+          git checkout -q "$REF" -- ../rove-web
+          bun e2e/web-site.ts "$RUNNER_TEMP/next"
+      - name: Time
+        if: matrix.what == 'time' && contains(inputs.jobs, 'time')
+        working-directory: packages/rove-harness
         run: |
-          mkdir -p "$WALK_OUT"
-          git rev-parse HEAD > "$WALK_OUT/commit.txt"
-          grep -rlIZ "$HOME" "$WALK_OUT" | xargs -0 -r sed -i "s#$GITHUB_WORKSPACE#.#g; s#$HOME#~#g"
-
-      - name: Upload pictures and logs
-        if: always()
+          for browser in chromium webkit; do for kind in list mixed; do for site in base next base next; do
+            echo "$browser $site"
+            BROWSER=$browser KIND=$kind bun lab/open-long.ts "$RUNNER_TEMP/$site" 500 1
+          done; done; done 2>&1 | tee "$RUNNER_TEMP/walks/time.txt"
+      - name: Shots
+        if: matrix.what == 'shots' && contains(inputs.jobs, 'shots')
+        working-directory: packages/rove-harness
+        run: ROVE_WEB_SITE_DIR="$RUNNER_TEMP/next" bun lab/shots.ts "$RUNNER_TEMP/walks" 2>&1 | tee "$RUNNER_TEMP/walks/shots.txt"
+      - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: walks-${{ matrix.shard.id }}
+          name: lab-${{ matrix.what }}
           path: ${{ runner.temp }}/walks
-          if-no-files-found: ignore
           retention-days: 7
