@@ -31,7 +31,7 @@ export function CommandPill({ run, raised }: { run: string; raised?: boolean }) 
     <div
       className={`dark flex min-h-10 max-w-full items-center rounded-control py-1 pr-1 pl-5 text-foreground max-sm:pl-3 ${raised ? "bg-control" : "bg-panel"}`}
     >
-      <code className="fade-end min-w-0 overflow-x-auto pr-4 whitespace-nowrap font-mono text-body scrollbar-none max-sm:pr-1 max-sm:text-meta max-sm:tracking-tight">
+      <code className="fade-end min-w-0 overflow-x-auto pr-4 whitespace-nowrap font-mono text-body scrollbar-none max-sm:pr-1 max-sm:text-meta max-sm:tracking-tighter max-sm:[mask-image:linear-gradient(to_left,transparent,black_0.25rem)]">
         <span className="text-primary">{runner}</span> shadcn@latest {run}
       </code>
       <CopyButton label={t.copyCommand} bare tone="neutral" text={text} />

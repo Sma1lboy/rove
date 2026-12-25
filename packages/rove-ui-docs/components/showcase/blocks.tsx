@@ -21,7 +21,7 @@ export function BoardBlock() {
 
 export function PhoneBlock() {
   return (
-    <div className="grid h-dvh place-items-center bg-canvas sm:p-4">
+    <div className="grid h-dvh grid-cols-[minmax(0,1fr)] place-items-center bg-canvas sm:p-4">
       <div className="h-full max-h-184 w-97.5 max-w-full">
         <PhoneChat />
       </div>

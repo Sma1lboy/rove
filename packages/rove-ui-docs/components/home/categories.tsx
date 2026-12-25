@@ -33,6 +33,7 @@ import { TextField } from "@sma1lboy/rove-ui/text-field.tsx"
 import { type ToastTone, showToast } from "@sma1lboy/rove-ui/toaster.tsx"
 import Link from "next/link"
 import { type ReactNode, useEffect, useState } from "react"
+import { createPortal } from "react-dom"
 
 function Controls() {
   const [tab, setTab] = useState("chat")
@@ -60,7 +61,7 @@ export function Fields() {
   const [size, setSize] = useState(13)
   const { t: { site: c } } = useLang()
   return (
-    <div className="flex w-56 max-w-full flex-col gap-2.5">
+    <div className="flex w-56 max-w-full flex-col gap-2.5 touch:w-64">
       <TextField
         label={c.branch}
         placeholder={c.branchName}
@@ -126,16 +127,18 @@ export function Overlays({ open }: { open?: boolean }) {
       </Popover>
       <Button onClick={() => setAsking(true)}>{c.dialog}</Button>
       <Menu state={menu} onClose={() => setMenu(null)} />
-      {asking && (
-        <ConfirmDialog
-          title={c.deleteThisSession}
-          body={c.deleteBody}
-          confirmLabel={c.delete}
-          cancelLabel={c.cancel}
-          onConfirm={async () => {}}
-          onClose={() => setAsking(false)}
-        />
-      )}
+      {asking &&
+        createPortal(
+          <ConfirmDialog
+            title={c.deleteThisSession}
+            body={c.deleteBody}
+            confirmLabel={c.delete}
+            cancelLabel={c.cancel}
+            onConfirm={async () => {}}
+            onClose={() => setAsking(false)}
+          />,
+          document.body,
+        )}
     </div>
   )
 }
@@ -312,7 +315,7 @@ function Blocks() {
   const asked = rows.find((row) => row.kind === "you")
   const did = rows.find((row) => row.kind === "tool")
   return (
-    <div className="flex h-full w-full max-w-88 gap-1 rounded-overlay bg-canvas p-1 text-meta">
+    <div className="flex h-43 w-full max-w-88 gap-1 rounded-overlay bg-canvas p-1 text-meta">
       <div role="group" aria-label={c.sessions} className="flex w-32 flex-none flex-col gap-0.5 p-1">
         {sessions.map((each, i) => (
           <button
@@ -332,7 +335,9 @@ function Blocks() {
         className="flex min-w-0 flex-1 flex-col gap-1.5 rounded-[calc(var(--radius-overlay)-4px)] bg-panel p-3 motion-safe:animate-fade-in"
       >
         {asked && (
-          <p className="line-clamp-2 max-w-[90%] self-end rounded-item bg-control px-2.5 py-1.5 leading-normal">{asked.text}</p>
+          <p className="max-w-[90%] self-end rounded-item bg-control px-2.5 py-1.5 leading-normal">
+            <span className="line-clamp-2">{asked.text}</span>
+          </p>
         )}
         {did?.kind === "tool" && (
           <ChatRow lead={did.state} doing={did.doing}>
@@ -384,8 +389,8 @@ export function Categories({ groups, count }: { groups: readonly CatalogGroup[];
           const Preview = PREVIEWS[group.id]
           return (
             <li key={group.id} className="reveal flex min-w-0 flex-col rounded-panel bg-panel text-body">
-              <div className="flex h-48 items-center justify-center overflow-hidden px-5 pt-5">
-                {Preview ? <Preview /> : <Thumb name={group.items[0]?.name ?? ""} className="h-full w-full" />}
+              <div className="flex min-h-48 items-center justify-center px-5 pt-5">
+                {Preview ? <Preview /> : <Thumb name={group.items[0]?.name ?? ""} className="h-43 w-full overflow-hidden" />}
               </div>
               <div className="flex flex-col gap-1.5 px-5 pt-3 pb-5">
                 <h3 className="flex items-baseline justify-between gap-2 font-semibold text-title">
