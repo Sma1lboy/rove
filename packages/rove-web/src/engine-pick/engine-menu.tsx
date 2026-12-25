@@ -7,13 +7,15 @@ import { t } from "../i18n/index.ts"
 import { ChoiceMenu, SearchList } from "../new-session/new-session-menus.tsx"
 import { useNarrow } from "../shell/layout.ts"
 import { EngineIcon } from "../ui/brand/engine-icon.tsx"
-import { SUBMENU_DIM } from "../ui/chat/composer.ts"
-import type { EngineCompare } from "./engine-panel.tsx"
+import { MENU_NOTE, SUBMENU_DIM } from "../ui/chat/composer.ts"
 import { type EngineSet, type EngineSets, type PanelEngine, modelLabel } from "./engine-set.ts"
 
 const LISTED = 8
 
-export interface EngineChipCompare extends EngineCompare {
+export interface EngineChipCompare {
+  readonly on: boolean
+  readonly ids: readonly string[]
+  toggle(id: string): void
   readonly offered: boolean
   set(on: boolean): void
 }
@@ -23,7 +25,7 @@ interface View {
   readonly part: "engine" | "model" | "effort"
 }
 
-function MenuRow(props: { field: string; title: ReactNode; value?: string; onOpen: () => void }) {
+export function MenuRow(props: { field: string; title: ReactNode; value?: string; onOpen: () => void }) {
   return (
     <Button
       variant="row"
@@ -105,18 +107,21 @@ function SettingRows(props: {
   engine: PanelEngine
   set: EngineSet
   defaultNote?: string
+  modelOnly?: boolean
   onOpen: (part: "model" | "effort") => void
 }) {
   const { engine, set } = props
   if (engine.bare) return null
+  if (engine.why) return <p className={`${MENU_NOTE} m-0`}>{engine.why}</p>
   const plain = t("enginePick.default")
-  const model = set.model ? modelLabel(engine, set.model) : [plain, props.defaultNote].filter(Boolean).join(" · ")
+  const unset = engine.needsModel ? t("enginePick.choose") : [plain, props.defaultNote].filter(Boolean).join(" · ")
+  const model = set.model ? modelLabel(engine, set.model) : unset
   return (
     <>
       {engine.acceptsModel !== false && (
         <MenuRow field="model" title={t("enginePick.model")} value={model} onOpen={() => props.onOpen("model")} />
       )}
-      {!!engine.effortLevels?.length && (
+      {!props.modelOnly && !!engine.effortLevels?.length && (
         <MenuRow
           field="effort"
           title={t("enginePick.effort")}
@@ -129,7 +134,7 @@ function SettingRows(props: {
 }
 
 const hasSettings = (engine: PanelEngine): boolean =>
-  !engine.bare && (engine.acceptsModel !== false || !!engine.effortLevels?.length)
+  !engine.bare && (!!engine.why || engine.acceptsModel !== false || !!engine.effortLevels?.length)
 
 export function EngineMenu(props: {
   engines: readonly PanelEngine[]
@@ -138,6 +143,8 @@ export function EngineMenu(props: {
   onDone: () => void
   compare?: EngineChipCompare
   defaultNote?: string
+  modelOnly?: boolean
+  more?: ReactNode
   foot?: ReactNode
 }) {
   const { engines, sets, compare } = props
@@ -235,9 +242,16 @@ export function EngineMenu(props: {
                     engine={e}
                     set={sets.of(e.id)}
                     defaultNote={props.defaultNote}
+                    modelOnly={props.modelOnly}
                     onOpen={(part) => setView({ engine: e.id, part })}
                   />
                 ))}
+            {props.more && (
+              <>
+                <div className={RULE} />
+                {props.more}
+              </>
+            )}
             {compare?.offered && engines.length > 1 && (
               <>
                 <div className={RULE} />

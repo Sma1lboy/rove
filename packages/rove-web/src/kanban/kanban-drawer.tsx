@@ -8,7 +8,7 @@ import { useGrow } from "@sma1lboy/rove-ui/grow.ts"
 import { Legend } from "@sma1lboy/rove-ui/legend.tsx"
 import { type ClipboardEvent, type DragEvent, useEffect, useRef, useState } from "react"
 import { primaryModifier } from "../browser/desktop-browser.ts"
-import { EnginePanel } from "../engine-pick/engine-panel.tsx"
+import { EngineSetChip } from "../engine-pick/engine-chip.tsx"
 import { panelRows } from "../engine-pick/engine-rows.ts"
 import { type EnginePins, type PickerEngine, setPins, useEngineSets } from "../engine-pick/engine-set.ts"
 import { t } from "../i18n/index.ts"
@@ -303,7 +303,10 @@ export function IssueDrawer(props: {
 
           {startable ? (
             <>
-              <EnginePanel engines={panelRows(props.engines)} sets={sets} onEngine={setEngine} onEnter={commit} />
+              <div className={FIELD}>
+                <span className={FIELD_LABEL}>{t("enginePick.engine")}</span>
+                <EngineSetChip engines={panelRows(props.engines)} sets={sets} onEngine={setEngine} look="form" />
+              </div>
               <div className={FIELD}>
                 <span className={`${FIELD_LABEL} ${KB_LABEL}`}>
                   {kanban.detail.workspace}

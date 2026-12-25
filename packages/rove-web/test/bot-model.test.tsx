@@ -53,7 +53,7 @@ test("resolveBotRuntime covers live, history fallback, non-Claude engines, and e
 
   const defaultOnly = resolveBotRuntime({ task: claudeBot, engines: ENGINES })
   expect(defaultOnly.isDefault).toBe(true)
-  expect(defaultOnly.summary).toBe("Claude · 引擎默认")
+  expect(defaultOnly.summary).toBe("Claude · 默认")
   expect(defaultOnly.compactSummary).toBe("Claude")
 
   const fromHistory = resolveBotRuntime({
@@ -103,7 +103,7 @@ test("resolveBotRuntime covers live, history fallback, non-Claude engines, and e
     engines: ENGINES,
   })
   expect(staleOtherEngine.isDefault).toBe(true)
-  expect(staleOtherEngine.summary).toBe("Codex · Engine default")
+  expect(staleOtherEngine.summary).toBe("Codex · default")
   expect(staleOtherEngine.compactSummary).toBe("Codex")
 })
 
@@ -128,11 +128,11 @@ test("BotEngineChip and BotPanel both render live/observed model and engine-defa
 
   const defaultChip = renderToStaticMarkup(<ChatEngineChip model={model} task={task} tabId="tab-1" label="Claude" />)
   const defaultPanel = renderToStaticMarkup(<BotPanel model={model} task={task} />)
-  expect(defaultChip).toContain("Claude · 引擎默认")
+  expect(defaultChip).toContain("Claude · 默认")
   expect(defaultChip).toContain(">Claude<")
   expect(defaultChip).toContain("border-none")
   expect(defaultChip).not.toContain("narrow:border-line")
-  expect(defaultPanel).toContain("Claude · 引擎默认")
+  expect(defaultPanel).toContain("Claude · 默认")
 
   sessionModels.set({
     [liveKey("BOT-42", "tab-1")]: { engine: "claude", model: "claude-opus-5-5", source: "history" },

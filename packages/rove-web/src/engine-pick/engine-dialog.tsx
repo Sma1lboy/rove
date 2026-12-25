@@ -7,7 +7,7 @@ import { offeredEngines } from "../new-session/new-session.ts"
 import { DialogActions, DialogShell, useSubmit } from "../ui/controls/dialogs.tsx"
 import { SectionPending } from "../ui/controls/stale.tsx"
 import { HINT } from "../ui/controls/text.ts"
-import { EnginePanel } from "./engine-panel.tsx"
+import { EngineMenu } from "./engine-menu.tsx"
 import { panelRows } from "./engine-rows.ts"
 import { type EngineSet, type PickerEngine, sameSet, useEngineSets } from "./engine-set.ts"
 
@@ -71,13 +71,12 @@ export function EngineDialog(props: {
         )}
         {engines && !engine && <p className={HINT}>{t("pages.noOtherEngines")}</p>}
         {engine && (
-          <EnginePanel
+          <EngineMenu
             engines={panelRows(rows)}
             sets={sets}
             onEngine={setPicked}
             modelOnly={props.modelOnly}
-            autoFocus
-            onEnter={() => void apply()}
+            onDone={() => void apply()}
           />
         )}
         <ErrorLine>{error}</ErrorLine>

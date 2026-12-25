@@ -82,8 +82,6 @@ type View = Awaited<ReturnType<typeof open>>
 
 const chip = (page: Page, field: string) => page.locator(`[data-field="${field}"]`).filter({ visible: true }).first()
 const panel = (page: Page) => page.locator("[data-engine-panel]").filter({ visible: true })
-const pick = (page: Page, group: string, name: string) =>
-  panel(page).locator(`[data-field="${group}"]`).getByRole("radio", { name, exact: true }).click()
 const option = (page: Page, name: string) => panel(page).getByRole("option", { name, exact: true })
 const row = (page: Page, field: "model" | "effort") => panel(page).locator(`button[data-field="${field}"]`)
 const set = async (page: Page, field: "model" | "effort", name: string) => {
@@ -245,19 +243,19 @@ async function bot({ page, phone, shoot, last, whole, settled }: View): Promise<
   await chip(page, "chat-engine").click()
   await whole()
   await shoot("bot")
-  await pick(page, "effort", "high")
+  await set(page, "effort", "high")
   await panel(page).getByRole("button", { name: "Apply", exact: true }).click()
   await expect.poll(() => last("bots.setEffort")).toMatchObject({ taskId: "B-ALFRED", effort: "high" })
   await expect(panel(page)).toHaveCount(0)
   await chip(page, "chat-engine").click()
-  await pick(page, "engines", "Codex")
-  await pick(page, "models", "gpt-6-astra")
+  await option(page, "Codex").click()
+  await set(page, "model", "gpt-6-astra")
   await shoot("bot-other-engine")
   await panel(page).getByRole("button", { name: "Switch to Codex" }).click()
   await expect.poll(() => last("bots.setEngine")).toMatchObject({ engine: "codex", model: "gpt-6-astra" })
   await expect(panel(page)).toHaveCount(0)
   await chip(page, "chat-engine").click()
-  await pick(page, "engines", "Magpie")
+  await panel(page).getByRole("option", { name: /^Magpie/ }).click()
   await expect(panel(page).getByRole("button", { name: "Switch to Magpie" })).toBeDisabled()
   await panel(page).getByRole("button", { name: "Earlier conversations" }).click()
   await page.getByText("Tidy the release notes").waitFor()
@@ -276,10 +274,14 @@ async function openPage({ page, phone, settled }: View, name: string, add: strin
 
 async function kanban(view: View): Promise<void> {
   await openPage(view, "Kanban", "New issue")
-  const effort = view.page.getByRole("dialog").locator('[data-field="effort"]')
-  await expect(effort).toBeVisible()
-  if (view.phone) await effort.scrollIntoViewIfNeeded()
-  await view.shoot("kanban")
+  const { page, shoot, whole } = view
+  await chip(page, "engine").scrollIntoViewIfNeeded()
+  await shoot("kanban")
+  await chip(page, "engine").click()
+  await option(page, "Codex").click()
+  await set(page, "effort", "high")
+  await whole()
+  await shoot("kanban-menu")
 }
 
 async function routine(view: View): Promise<void> {

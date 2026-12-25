@@ -53,7 +53,7 @@ const ALL: readonly Scene[] = [
   { name: "panel-diff", steps: ["Alfred", "Diff"], phone: null },
   { name: "bot-file-draft", steps: ["Alfred", "Bot", "Edit MEMORY.md"] },
   { name: "panel-browser", steps: ["Alfred", "Browser"], phone: null },
-  { name: "engine-menu", steps: ["Alfred", "Claude · Engine default"], phone: null },
+  { name: "engine-menu", steps: ["Alfred", "Claude · default"], phone: null },
   { name: "session-engine", steps: ["Retry failed charges", "Chat", "Codex · gpt-6-astra · high"], phone: null },
   { name: "session-recap", steps: ["payments-api"], phone: ["View all sessions"] },
   { name: "fork-composer", steps: ["menu:Verify refund webhook signatures", "Fork into a new worktree"], phone: ["menu:Verify refund webhook signatures", "More", "Fork into a new worktree"] },

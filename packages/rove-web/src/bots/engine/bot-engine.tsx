@@ -1,11 +1,9 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
-import { Chevron } from "@sma1lboy/rove-ui/chevron.tsx"
 import { ACTIONS } from "@sma1lboy/rove-ui/dialog-recipes.ts"
 import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
-import { rowClass } from "@sma1lboy/rove-ui/popover-recipes.ts"
 import { Switch } from "@sma1lboy/rove-ui/switch.tsx"
 import { useId, useState } from "react"
-import { EnginePanel, PanelFrame } from "../../engine-pick/engine-panel.tsx"
+import { EngineMenu, MenuRow } from "../../engine-pick/engine-menu.tsx"
 import { type PanelEngine, setLabel, setPins, useEngineSets } from "../../engine-pick/engine-set.ts"
 import { t } from "../../i18n/index.ts"
 import { requestErrorText } from "../../lib/request-error.ts"
@@ -126,49 +124,49 @@ export function BotEngine(props: {
     : at === MAGPIE_ENGINE && newModel
       ? t("bots.magpieContinues")
       : ""
+  const changed = other || newModel || newEffort
   return (
-    <PanelFrame
-      foot={
+    <EngineMenu
+      engines={engines}
+      sets={sets}
+      onEngine={setPicked}
+      onDone={props.onDone}
+      more={
         <>
-          {note && <p className={`${HINT} m-0`}>{note}</p>}
-          <ErrorLine>{error}</ErrorLine>
-          <div className={ACTIONS}>
-            {working && (
-              <Button variant="link" onClick={() => void act("tab.interrupt")}>
-                {t("bots.engineStop")}
-              </Button>
-            )}
-            <Button tone="primary" disabled={!!blocked} onClick={() => void apply()}>
-              {t(busy ? "enginePick.applying" : other ? "bots.engineSwitch" : "enginePick.applyBot", { engine: name })}
-            </Button>
-          </div>
+          {current === "claude" && (
+            <div className="flex items-center justify-between px-2 py-1 w-narrow:min-h-11">
+              <span id={maxId}>{t("chatbar.maxMode")}</span>
+              <Switch
+                on={!!runtime.compactWindow}
+                aria-labelledby={maxId}
+                onClick={() => {
+                  const window = runtime.compactWindow ? null : MAX_MODE_WINDOW
+                  void act("bots.setCompactWindow", { window }).then((ok) => ok && setObservedCompactWindow(key, window))
+                }}
+              />
+            </div>
+          )}
+          <MenuRow field="bot-sessions" title={t("bots.sessions")} onOpen={props.onSessions} />
         </>
       }
-    >
-      <EnginePanel engines={engines} sets={sets} onEngine={setPicked} autoFocus onEnter={() => void apply()} />
-      <div className="-mx-2 flex flex-col border-t-hairline border-t-border pt-2">
-        {current === "claude" && (
-          <div className="flex items-center justify-between px-2 py-1 w-narrow:min-h-11">
-            <span id={maxId}>{t("chatbar.maxMode")}</span>
-            <Switch
-              on={!!runtime.compactWindow}
-              aria-labelledby={maxId}
-              onClick={() => {
-                const window = runtime.compactWindow ? null : MAX_MODE_WINDOW
-                void act("bots.setCompactWindow", { window }).then((ok) => ok && setObservedCompactWindow(key, window))
-              }}
-            />
-          </div>
-        )}
-        <Button
-          variant="row"
-          className={`${rowClass({ cursor: false })} justify-between hover:bg-hover`}
-          onClick={props.onSessions}
-        >
-          <span>{t("bots.sessions")}</span>
-          <Chevron right className="text-muted-foreground" />
-        </Button>
-      </div>
-    </PanelFrame>
+      foot={
+        changed && (
+          <>
+            {note && <p className={`${HINT} m-0`}>{note}</p>}
+            <ErrorLine>{error}</ErrorLine>
+            <div className={ACTIONS}>
+              {working && (
+                <Button variant="link" onClick={() => void act("tab.interrupt")}>
+                  {t("bots.engineStop")}
+                </Button>
+              )}
+              <Button tone="primary" disabled={!!blocked} onClick={() => void apply()}>
+                {t(busy ? "enginePick.applying" : other ? "bots.engineSwitch" : "enginePick.applyBot", { engine: name })}
+              </Button>
+            </div>
+          </>
+        )
+      }
+    />
   )
 }

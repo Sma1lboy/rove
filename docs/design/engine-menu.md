@@ -1,8 +1,6 @@
 # The engine menu in rove-web
 
-Status: the owner chose the list layout and the lowercase `default` in December 2026. New session, running sessions,
-hand-off, continue chat and routines use it. The bot chat menu, the Kanban dialog and `EngineDialog` still draw the older
-chip panel (`engine-panel.tsx`) and move to this menu next.
+Status: the owner chose the list layout and the lowercase `default` in December 2026.
 
 `EngineMenu` (`packages/rove-web/src/engine-pick/engine-menu.tsx`) is the one menu for choosing an engine, a model and
 an effort. A new place that needs the choice opens this menu; it does not lay the options out in its own form.
@@ -16,6 +14,8 @@ an effort. A new place that needs the choice opens this menu; it does not lay th
 | Missing settings | An engine without effort levels has no Effort row. One that takes no model has no Model row |
 | Long model lists | A search field appears above 8 models. Below that, "Type a model ID…" is the last row |
 | Restart and hand-off | Only after something changed, at the foot of the first level |
+| Dialogs and forms | One button that shows the current choice and opens the menu |
+| Bot chat | Max mode and Earlier conversations follow the settings rows |
 | Phone | The same lists in a bottom sheet |
 
 ## How values are written
