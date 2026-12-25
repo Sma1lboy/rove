@@ -192,15 +192,25 @@ const links = (phone: boolean) => async (context: BrowserContext, A: string): Pr
 
 async function states(context: BrowserContext, A: string, phone = false): Promise<void> {
   const where = phone ? "phone" : "desktop"
-  const names = { locked: `locked-${where}.md`, kept: `kept-${where}.md` }
+  const names = { locked: `locked-${where}.md`, kept: `kept-${where}.md`, seen: `seen-${where}.md` }
   const copy = `/docs/kept-${where}.rove-1a2b3c4d.md`
+  let heldReads: (() => void)[] | null = null
+  let saves = 0
   await context.routeWebSocket(/\/ws/, (ws) => {
     const server = ws.connectToServer()
     const writes = new Set<unknown>()
     ws.onMessage((raw) => {
       const sent = typeof raw === "string" ? JSON.parse(raw) : null
-      if (sent?.op === "doc.write") writes.add(sent.id)
+      if (heldReads && sent?.op === "doc.read") return void heldReads.push(() => server.send(raw))
+      if (sent?.op === "doc.write") {
+        writes.add(sent.id)
+        saves++
+      }
       server.send(raw)
+      if (heldReads && sent?.op === "doc.write") {
+        for (const send of heldReads) send()
+        heldReads = null
+      }
     })
     server.onMessage((raw) => {
       const got = typeof raw === "string" && raw.startsWith("{") ? JSON.parse(raw) : null
@@ -224,15 +234,19 @@ async function states(context: BrowserContext, A: string, phone = false): Promis
   check(`${where}: and says so once`, (await readOnly(page).count()) <= 1, await readOnly(page).allInnerTexts())
   await chmod(join(dir, names.locked), 0o644)
 
-  await page.evaluate(() => sessionStorage.removeItem("rove.web.phoneChat"))
-  await page.goto(page.url())
-  if (phone) {
-    await pick(page, A, true)
-    await toFiles(page)
+  const again = async (name: string) => {
+    await page.evaluate(() => sessionStorage.removeItem("rove.web.phoneChat"))
+    await page.goto(page.url())
+    if (phone) {
+      await pick(page, A, true)
+      await toFiles(page)
+    }
+    await open(page, name)
+    await mode(page, "Edit")
+    await caret(page, "First words.")
   }
-  await open(page, names.kept)
-  await mode(page, "Edit")
-  await caret(page, "First words.")
+  await again(names.kept)
+  heldReads = []
   await page.keyboard.type(" Mine.")
   await writeFile(join(dir, names.kept), typed(" Theirs."))
   await bar(page).waitFor()
@@ -250,6 +264,38 @@ async function states(context: BrowserContext, A: string, phone = false): Promis
   check(`${where}: Reload shows theirs and Undo brings mine back`, true)
   await bar(page).getByRole("button", { name: "Overwrite", exact: true }).click()
   check(`${where}: Overwrite saves mine`, await until(async () => (await onDisk(names.kept)) === typed(" Mine. Still typing.")), await onDisk(names.kept))
+
+  await again(names.seen)
+  saves = 0
+  let mine = " Mine"
+  await page.keyboard.type(mine)
+  await writeFile(join(dir, names.seen), typed(" Theirs."))
+  for (const end = Date.now() + 15_000; Date.now() < end && !(await bar(page).isVisible()); mine += "!") {
+    await page.keyboard.type("!")
+    await Bun.sleep(150)
+  }
+  await bar(page).waitFor()
+  const noticed = await bar(page).innerText()
+  check(`${where}: a change the page sees before it saves is a conflict, and no copy is named`, saves === 0 && !noticed.includes(".rove-"), { saves, noticed })
+  await bar(page).getByRole("button", { name: "Keep my edits", exact: true }).click()
+  await bar(page).waitFor({ state: "detached" })
+  await Bun.sleep(3000)
+  check(`${where}: Keep my edits leaves theirs in the file until the next edit`, (await onDisk(names.seen)) === typed(" Theirs."), await onDisk(names.seen))
+  check(`${where}: and mine on screen`, (await rich(page).innerText()).includes(`First words.${mine}`), await rich(page).innerText())
+  await caret(page, `First words.${mine}`)
+  await page.keyboard.type(" Kept.")
+  const kept = typed(`${mine} Kept.`)
+  check(`${where}: the next edit saves all of mine`, await until(async () => (await onDisk(names.seen)) === kept), { want: kept, got: await onDisk(names.seen) })
+  await mode(page, "History")
+  const theirs = page.locator("[data-doc-history] [data-version]").filter({ visible: true }).nth(1)
+  await theirs.locator("button[aria-expanded]").click()
+  await theirs.getByText("First words. Theirs.").first().waitFor()
+  await Bun.sleep(500)
+  await shoot(page, `rich-seen-${where}`)
+  await theirs.getByRole("button", { name: "Restore this version" }).click()
+  check(`${where}: History gives theirs back`, await until(async () => (await onDisk(names.seen)) === typed(" Theirs.")), await onDisk(names.seen))
+  await page.getByRole("button").getByText("Undo", { exact: true }).click()
+  check(`${where}: and Undo gives mine back`, await until(async () => (await onDisk(names.seen)) === kept), await onDisk(names.seen))
 }
 
 async function phone(context: BrowserContext, A: string): Promise<void> {

@@ -124,13 +124,14 @@ A region that shows something read from the bridge has three looks and no others
 
 - A failure names the two elements and writes `<view>.marked.png` with both outlined. Fix it by making both use the same `src/ui` primitive or token, not by nudging one number. Do not add to `KNOWN_ON_MAIN_ONLY_SHRINKS` in `packages/rove-harness/e2e/web-align.ts`; that list only shrinks.
 - Mark a toolbar with `data-align-controls` when its buttons, search fields and tab groups should share a height. The browser check compares visible controls on the same line, including wrapped fields.
-- Things that must start on one vertical line but sit too far apart in the tree for the check to pair them: put `data-align-left="<name>"` on each and `data-align-scope` on their common container. Side panels do this (`"panel"`: column title and view body, both on `PANEL_GUTTER`).
+- Things that must start on one vertical line but sit too far apart in the tree for the check to pair them: put `data-align-left="<name>"` on each and `data-align-scope` on their common container. Side panels do this (`"panel"`: column title and view body, both on `PANEL_GUTTER`). `data-align-right="<name>"` does the same for right edges. Declared lines fail over 0.1px. `data-align-one-line` on a row fails when its parts wrap onto a second line.
 - A new surface, row kind or state goes into the demo fixture (`packages/rove-web/src/demo/`) and, when it needs a click to reach, into `SCENES` in `web-align-scenes.ts`. What the demo cannot show, the check cannot guard.
 - Legitimate exception (art, a terminal, free-form content): `data-align-skip="<reason>"` on the container.
 
 | Need | Use | File |
 | --- | --- | --- |
 | Side-panel column title and view body | `PANEL_GUTTER` | `packages/rove-web/src/ui/shell/panel.ts` |
+| Section head, row and foldable section in the Files panel (one left line, one right line, icon buttons in one column) | `PaneHead`, `PaneLine`, `PaneSection` | `packages/rove-web/src/ui/shell/pane.tsx` |
 | Page list row: title and when on the first line, details on the second (sessions, issues, PRs to review, routines) | `pgRowClass`, `PG_ROW_LINE`, `pgRowNameClass`, `PG_ROW_WHEN`, `PG_ROW_SUB` | `packages/rove-web/src/ui/shell/page.ts` |
 | First block under a page title (12px below it), and the tabs-and-search bar of a list page | `PG_LIST`, `PG_TOOLBAR` | `packages/rove-web/src/ui/shell/page.ts` |
 | Indent under a transcript row lead (fold bodies, markdown lists) | `CHAT_FOLD_BODY`, `MD_LIST` (on the `5.5` / 22px rail); reply prose and its actions (`CHAT_SAID`, `CHAT_FOOT`) start on the row lead's edge, so the column is inset the same on both sides | `packages/rove-web/src/ui/chat/transcript.ts` |
