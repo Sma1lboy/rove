@@ -459,6 +459,31 @@ describe("hosted engine session launch", () => {
   })
 })
 
+test("a session in a bot's own work folder starts without the trust question; no other folder does", () => {
+  const home = fs.realpathSync(makeWorktree({ "outside/x": "" }))
+  const work = path.join(home, ".rove", "bots", "ada", "work")
+  fs.mkdirSync(path.join(work, "try"), { recursive: true })
+  fs.symlinkSync(path.join(home, "outside"), path.join(work, "link"))
+  const before = process.env.ROVE_HOME_DIR
+  process.env.ROVE_HOME_DIR = home
+  try {
+    const launched = (dir: string) =>
+      buildEngineSessionLaunch({
+        task: { id: "dir-1", kind: "dir", vendor: "claude" },
+        worktreePath: dir,
+        shell: "/bin/zsh",
+        argv: ["claude"],
+        promptIntent: { kind: "none" },
+      }).command[2]
+    expect(launched(path.join(work, "try"))).toMatch(/_trust-claude-worktree\S* \S*--exact/)
+    for (const dir of [work, path.join(work, "link"), path.join(home, "outside"), path.dirname(work)])
+      expect(launched(dir)).not.toContain("_trust-claude-worktree")
+  } finally {
+    if (before === undefined) Reflect.deleteProperty(process.env, "ROVE_HOME_DIR")
+    else process.env.ROVE_HOME_DIR = before
+  }
+})
+
 describe("remote projects", () => {
   const remote = {
     shell: "/bin/zsh",

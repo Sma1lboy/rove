@@ -4,6 +4,7 @@ import { roveStateDir } from "@sma1lboy/rove-core/env.ts"
 import { quoteShellArg, quoteShellArgv } from "@sma1lboy/rove-core/lib/pure/shell-command.ts"
 import { canonicalize, managedWorktreeRootForPath } from "@sma1lboy/rove-core/orchestrator/worktree/paths.ts"
 import { LEGACY_ROVE_WORKTREE_ROOT_SUBPATH } from "@sma1lboy/rove-daemon/daemon/worktree/worktree-paths.ts"
+import { isBotWork } from "../headless/kept-mode.ts"
 import { HEADLESS_SUBCOMMAND } from "../headless/live.ts"
 import { vendorFromArgv } from "../session/foreground.ts"
 import type { EngineSpec } from "./engine-spec.ts"
@@ -18,8 +19,9 @@ export interface LaunchWorktree {
 }
 
 function roveMadeWorktree({ repo, path }: LaunchWorktree): string | null {
-  if (!repo) return null
   const real = canonicalize(path)
+  if (isBotWork(real)) return real
+  if (!repo) return null
   const root = managedWorktreeRootForPath(repo, real)
   if (!root || canonicalize(root) !== dirname(real)) return null
   return canonicalize(join(repo, LEGACY_ROVE_WORKTREE_ROOT_SUBPATH)) === dirname(real) ? null : real
