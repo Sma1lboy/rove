@@ -115,7 +115,13 @@ export function CommandMenu(props: {
                   )}
                   <CommandItemText className={cn("min-w-0 truncate", MATCH)} />
                   {item.note && (
-                    <span className="min-w-0 truncate text-meta font-normal text-subtle-foreground">{item.note}</span>
+                    <span
+                      className="min-w-0 truncate text-meta font-normal text-subtle-foreground"
+                      data-tip={item.note}
+                      data-tip-cut=""
+                    >
+                      {item.note}
+                    </span>
                   )}
                   {item.shortcut && (
                     <CommandShortcut className="ml-auto flex-none pl-3" aria-hidden="true">
