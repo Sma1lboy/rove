@@ -1,6 +1,7 @@
 import { mkdir } from "node:fs/promises"
 import { join } from "node:path"
 import { type Browser, type Page, chromium, webkit } from "@playwright/test"
+import { dumpingNow, whyStuck } from "./crash/why-stuck.ts"
 import { matching, step } from "./steps.ts"
 import { openWebSite } from "./web-site.ts"
 
@@ -18,6 +19,7 @@ const until = async (ready: () => Promise<boolean>, ms = 5_000): Promise<boolean
 interface Demo {
   readonly load: { set(mode: "hold" | "live" | "fail"): void }
   put(op: string, reply: unknown): void
+  answer(op: string, args: unknown): unknown
 }
 
 interface Scene {
@@ -56,22 +58,33 @@ async function files(scene: Scene): Promise<void> {
   const input = page.locator('input[aria-label="Open a file"]')
   const row = page.locator(".palette [title]")
   const file = "src/charges/retry.ts"
+  const gone = "old/retry.ts"
+  const opener = page.getByRole("button", { name: "Open a file", exact: true }).filter({ visible: true }).first()
   const untouched = async () => (await input.count()) > 0 && !(await anyFile(page))
-  const open = async (mode: "hold" | "live") => {
+  const opens = (path: string) => until(async () => (await shown(page, path)) > 0)
+  const picked = () =>
+    input.evaluate((el) => document.getElementById(el.getAttribute("aria-activedescendant") ?? "")?.title ?? "")
+  const listing = () =>
+    page.evaluate(() => (Reflect.get(window, "__roveDemo") as Demo).answer("files.list", {}) as { files: string[] })
+  const open = async (mode: "hold" | "live", list?: (files: string[]) => unknown) => {
     await visit(page)
+    if (list) await answers(page, "files.list", list((await listing()).files))
     await go(scene, "Add pagination to invoices", "Files")
-    const opener = page.getByRole("button", { name: "Open a file", exact: true }).filter({ visible: true }).first()
     await opener.waitFor()
     await replies(page, mode)
     await opener.click()
     await input.waitFor()
   }
-  const listed = async () => {
-    await open("live")
+  const listed = async (list?: (files: string[]) => unknown) => {
+    await open("live", list)
     await input.fill("ts")
     await row.nth(2).waitFor()
+    await page
+      .waitForFunction(() => Object.keys(localStorage).some((key) => key.includes("reply.v1.files.list")))
+      .catch(() => Promise.reject(new Error("the page never kept the file list")))
     await replies(page, "hold")
   }
+  const cut = (files: string[]) => ({ files, truncated: true })
 
   await open("hold")
   await input.press("Enter")
@@ -80,13 +93,47 @@ async function files(scene: Scene): Promise<void> {
   await page.waitForTimeout(300)
   check("open a file: Enter on an empty field opens nothing you have not seen", await untouched())
 
-  await open("live")
+  await listed()
   await input.fill("zzqq")
   await input.press("Enter")
+  await page.waitForTimeout(300)
+  check("open a file: Enter on a text no known file matches does not open a row of the earlier text", await untouched())
+  await replies(page, "live")
   await page.waitForTimeout(400)
-  check("open a file: without a match Enter opens nothing", await untouched())
+  check("open a file: that Enter still opens nothing once nothing is found", await untouched())
+  await page.locator('.palette [aria-busy="false"]').waitFor()
+  await input.press("Enter")
+  const search = page.getByLabel("Search text in files").filter({ visible: true }).first()
+  check(
+    "open a file: Enter when nothing is found looks for the text inside files",
+    (await until(async () => (await search.inputValue({ timeout: 500 }).catch(() => "")) === "zzqq")) &&
+      !(await anyFile(page)),
+  )
 
-  await listed()
+  for (const [how, moves] of [
+    ["Enter", 0],
+    ["an arrow key and Enter", 1],
+  ] as const) {
+    await listed()
+    await input.fill("retry.ts")
+    for (let i = 0; i < moves; i++) await input.press("ArrowDown")
+    const want = await picked()
+    const right = moves === 0 ? want === file : want !== file && want.includes("retry")
+    check(`open a file: ${how}, the selected row matches the text before the server answers`, right, want)
+    await input.press("Enter")
+    check(`open a file: ${how} opens the selected row at once`, want !== "" && (await opens(want)), want)
+
+    await listed(cut)
+    await input.fill("retry.ts")
+    for (let i = 0; i < moves; i++) await input.press("ArrowDown")
+    await input.press("Enter")
+    await page.waitForTimeout(300)
+    check(`open a file: with a cut-off list, ${how} does not open a row of the earlier text`, await untouched())
+    await replies(page, "live")
+    check(`open a file: with a cut-off list, ${how} opens what the field says once it is found`, await opens(file))
+  }
+
+  await listed(cut)
   await input.fill("orders")
   await input.press("Enter")
   await input.fill("orders.")
@@ -94,18 +141,41 @@ async function files(scene: Scene): Promise<void> {
   await page.waitForTimeout(400)
   check("open a file: changing the text calls the earlier Enter off", await untouched())
 
-  for (const [how, keys] of [
-    ["Enter", ["Enter"]],
-    ["an arrow key and Enter", ["ArrowDown", "Enter"]],
-  ] as const) {
-    await listed()
+  const aged = async (extra: string[], deleted: string) => {
+    await listed((files) => ({ files: [...extra, ...files] }))
+    await input.press("Escape")
+    await input.waitFor({ state: "hidden" })
+    await answers(page, "files.list", { files: (await listing()).files.filter((path) => path !== deleted) })
+    await page.evaluate(() => {
+      const now = Date.now
+      Date.now = () => now() + 60_000
+    })
+    await opener.click()
     await input.fill("retry.ts")
-    for (const key of keys) await input.press(key)
-    await page.waitForTimeout(300)
-    check(`open a file: ${how} does not open a row of the earlier text`, await untouched())
-    await replies(page, "live")
-    check(`open a file: ${how} opens what the field says once it is found`, await until(async () => (await shown(page, file)) > 0))
   }
+  const second = "test/charges/retry.test.ts"
+  for (const [what, deleted, right] of [
+    ["opens the row that was selected", gone, () => opens(second)],
+    ["opens nothing when the selected file is gone", second, untouched],
+  ] as const) {
+    await aged([], deleted)
+    await page.locator(`.palette [title="${second}"]`).waitFor()
+    await input.press("ArrowDown")
+    check("open a file: with an old list, an arrow key selects the second match", (await picked()) === second, await picked())
+    await input.press("Enter")
+    await replies(page, "live")
+    await page.waitForTimeout(600)
+    check(`open a file: with an old list, an arrow key and Enter ${what}`, await right())
+  }
+
+  await aged([gone], gone)
+  await page.locator(`.palette [title="${gone}"]`).waitFor()
+  await input.press("Enter")
+  await page.waitForTimeout(300)
+  check("open a file: with an old list, Enter waits for the server", await untouched())
+  await replies(page, "live")
+  check("open a file: with an old list, Enter opens what is there now", await opens(file))
+  check("open a file: with an old list, Enter does not open a file that is gone", (await shown(page, gone)) === 0)
 }
 
 async function text(scene: Scene): Promise<void> {
@@ -270,6 +340,8 @@ async function play(browser: Browser, engine: string, phone: boolean): Promise<v
       sessionStorage.clear()
     })
     const where = `${engine} ${phone ? "phone" : "desktop"}`
+    const dumping = dumpingNow()
+    let stuck: string | null = null
     const count = failures.length
     const check = (what: string, ok: boolean, detail: unknown = "") => {
       step()
@@ -280,9 +352,10 @@ async function play(browser: Browser, engine: string, phone: boolean): Promise<v
       await visit(page)
       await run({ page, phone, check })
     } catch (err) {
-      check(`${name} ran to its end`, false, String(err).split("\n").slice(0, 4).join(" "))
+      stuck = await whyStuck([page], dumping)
+      check(`${name} ran to its end`, false, [stuck ?? "the page still answers", ...String(err).split("\n").slice(0, 4)].join(" "))
     }
-    if (SHOTS && failures.length > count) {
+    if (SHOTS && !stuck && failures.length > count) {
       await mkdir(SHOTS, { recursive: true })
       await page.screenshot({ path: join(SHOTS, `${where.replace(" ", "-")}-${name}.png`) })
     }
