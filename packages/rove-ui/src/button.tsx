@@ -1,20 +1,22 @@
 import { Children, type ComponentProps, type ReactNode } from "react"
 import { cn } from "./cn"
-import { EASE_COLORS, TOOLBAR_HEIGHT, iconButton } from "./recipes"
+import { CONTROL_FILL, EASE_COLORS, TOOLBAR_HEIGHT, iconButton } from "./recipes"
 
-const BUTTON_FRAME = `inline-flex items-center justify-center rounded-sm border-hairline text-center font-sans text-meta not-italic normal-nums no-underline ${EASE_COLORS} active:scale-97 motion-reduce:active:scale-none disabled:cursor-default disabled:opacity-50 touch:min-h-10 focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-ring`
+const BUTTON_FRAME = `inline-flex items-center justify-center rounded-control border-hairline text-center font-sans text-meta font-medium not-italic normal-nums no-underline ${EASE_COLORS} active:scale-97 motion-reduce:active:scale-none disabled:cursor-default disabled:opacity-50 touch:min-h-10 focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-ring`
 
-const SURFACE = "border-border bg-secondary hover:border-border-strong hover:bg-selected"
 const TONE = {
-  primary: "border-transparent bg-primary font-semibold text-primary-foreground",
-  danger: "border-transparent bg-destructive font-semibold text-background",
-  neutral: `${SURFACE} text-foreground`,
-  dangerQuiet: `${SURFACE} text-destructive`,
+  primary: "border-transparent bg-primary text-primary-foreground hover:bg-primary/88",
+  danger: "border-transparent bg-destructive text-background hover:bg-destructive/88",
+  neutral: `${CONTROL_FILL} text-foreground`,
+  ink: "border-transparent bg-foreground text-background hover:bg-foreground/88",
+  raised: "border-transparent bg-panel text-foreground hover:bg-secondary",
+  dangerQuiet: "border-transparent bg-destructive/10 text-destructive hover:bg-destructive/16",
 } as const
 const SIZE = {
-  sm: "min-h-6 px-2 py-0.5",
+  sm: "min-h-6 px-2.5 py-0.5",
   md: "min-h-7 px-3.5 py-1",
-  lg: `${TOOLBAR_HEIGHT} px-2.5 py-1`,
+  lg: `${TOOLBAR_HEIGHT} px-4 py-1`,
+  xl: "min-h-10 px-5 py-1.5 text-title",
 } as const
 
 export type ButtonTone = keyof typeof TONE
@@ -27,7 +29,7 @@ const VARIANT = {
   link: "link text-primary hover:underline",
   linkDanger: "link text-destructive hover:underline",
   floating:
-    "whitespace-nowrap rounded-sm border-hairline border-border-strong bg-popover px-2 py-0.5 font-sans text-meta text-foreground shadow-popover",
+    "whitespace-nowrap rounded-control border-hairline border-border bg-popover px-2.5 py-0.5 font-sans text-meta text-foreground shadow-popover",
   row: "",
   pill: "transition-colors duration-120 motion-reduce:transition-none inline-flex flex-none items-center gap-1.5 whitespace-nowrap font-sans text-meta text-muted-foreground hover:text-foreground aria-[current=true]:text-primary",
   mention:
@@ -37,7 +39,7 @@ const VARIANT = {
   pillDrop:
     "transition-colors duration-120 motion-reduce:transition-none grid size-5 place-items-center rounded-full bg-accent text-muted-foreground hover:text-foreground",
   pillSend: "grid size-5 place-items-center rounded-full bg-foreground text-background",
-  card: "flex min-w-0 flex-col gap-1.5 rounded-sm border-hairline p-1.5 text-left focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-ring",
+  card: "flex min-w-0 flex-col gap-1.5 rounded-item border-hairline p-1.5 text-left focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-ring",
 } as const
 
 const HIT = {

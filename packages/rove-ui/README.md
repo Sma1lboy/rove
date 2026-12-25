@@ -24,15 +24,36 @@ Today `Button`, `AgentStatus`, `Menu`, `MenuSheet`, `Segmented`, `Tabs`, `Switch
 - No `t()` and no store. Copy a component shows by itself is an English default that a prop overrides (`cancelLabel`); Rove passes its translation from a wrapper in `packages/rove-web/src/ui`. State comes in as props.
 - Name colours the way shadcn does (`bg-background`, `text-foreground`, `border-border`, `bg-primary`…). To read a variable directly use those names too (`var(--foreground)`), never `var(--accent)` or `var(--muted)`: in Rove a theme sets those two with a different meaning.
 
+## Shape and surface
+
+One look for every piece. A component picks from these and adds no radius, fill or shadow of its own.
+
+| What | Radius | Fill |
+| --- | --- | --- |
+| The page | none | `bg-canvas` |
+| A card on the page | `rounded-panel` (20px) | `bg-panel`, no shadow, at most a hairline in `border-border/60` |
+| A menu, popover, dialog or toast | `rounded-overlay` (16px), a one-line toast is a pill | `bg-popover`, `shadow-popover` or `shadow-dialog`, hairline in `border-border/60` |
+| A row inside a list or a menu, a thumbnail | `rounded-item` (10px) | nothing at rest, `bg-accent` on hover, `bg-selected` when current |
+| A button, field, select, chip, switch, segment | `rounded-control` (a pill) | `bg-secondary` with no border (`CONTROL_FILL`, `FIELD_EDGE` in `recipes.ts`); `bg-panel` when it sits straight on the canvas |
+| A field with more than one line | `rounded-overlay` | same as a field |
+| The picked one of a few | `rounded-control` | a `bg-raised shadow-knob` thumb that slides inside a `bg-secondary` track |
+
+- Fill tells things apart, not lines. A line is for splitting rows in one surface, never for the edge of a control.
+- One `primary` action per surface. `ink` is the current page in a navigation bar, or the main action where the brand colour already appears.
+- A tint carries meaning: `bg-success/12 text-success`, `bg-destructive/10 text-destructive`. No colour for decoration.
+- Focus is always visible: `outline-ring` on a button, a `border-ring` edge on a field.
+- Radii nest: the inner one is the outer one minus the gap between them.
+- Control heights stay 24, 28 and 32px (`sm`, `md`, `lg`), because Rove's toolbars line up on them. `xl` (40px) is for a page's main action.
+
 ## Checking an install
 
 `bun run try-install` builds the registry, serves it on localhost, installs every item into a new Vite + React + Tailwind v4 project, then type-checks and builds that project. It needs the network and takes about a minute, so `pre-pr` does not run it.
 
 ## Colours and motion
 
-Components read shadcn's colour names plus seven of ours (`subtle-foreground`, `border-strong`, `primary-soft`, `selected`, `success`, `warning`, `info`). Two registry items cover them:
+Components read shadcn's colour names plus ten of ours (`subtle-foreground`, `border-strong`, `primary-soft`, `selected`, `success`, `warning`, `info`, `canvas`, `panel`, `raised`). Two registry items cover them:
 
-- `theme` is what every component depends on. It adds the seven names with defaults worked out from the project's own shadcn colours, and never sets a name shadcn owns, so a project keeps the theme it has. It also carries the 4px radius, the 12px and 13px text sizes, the hairline rule, the `touch`, `narrow`, `w-narrow`, `keyboard` and `short` variants, the 14px and 16px text sizes, the scrim colour behind a sheet (half-black unless the project sets `--scrim`) and the motion.
+- `theme` is what every component depends on. It adds the ten names with defaults worked out from the project's own shadcn colours, and never sets a name shadcn owns, so a project keeps the theme it has. It also carries the control, row, overlay and panel radii, the 12px and 13px text sizes, the hairline rule, the `touch`, `narrow`, `w-narrow`, `keyboard` and `short` variants, the 14px and 16px text sizes, the scrim colour behind a sheet (half-black unless the project sets `--scrim`) and the motion.
 - `theme-rove` is Rove's own colours as a shadcn theme: light on `:root`, dark under `.dark`. A project without a shadcn theme installs it; a project with one can skip it. `packages/rove-web/test/rove-ui-theme.test.ts` fails when these values drift from Rove's bundled `claude` theme.
 
 Rove's stylesheet does not take colours from here, a Rove theme sets them at run time. It does import `theme.css`, which `bun scripts/theme-css.ts` writes from the `theme` item: the motion, `border-hairline`, `touch`, `w-narrow`, `keyboard` and `short`. Run the script after editing that item; the same test fails when the file is out of date. `narrow` is left out of `theme.css` because Rove's follows its own layout class, not the viewport.

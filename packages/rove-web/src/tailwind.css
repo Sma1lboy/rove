@@ -105,13 +105,17 @@
   --selected: var(--menu);
   --destructive: var(--error);
   --border: var(--line);
+  --canvas: light-dark(color-mix(in oklab, var(--ink) 3.5%, var(--paper)), var(--paper));
+  --panel: light-dark(#ffffff, color-mix(in oklab, var(--ink) 6%, var(--paper)));
+  --raised: light-dark(#ffffff, color-mix(in oklab, var(--ink) 24%, var(--paper)));
   --border-strong: var(--line-active);
   --ring: var(--focus);
   /* Elevation, one scale for every floating surface: the surface's own border plus ONE soft shadow.
      A ring or a second offset shadow on top of the border reads as stacked edges. */
-  --shadow-popover: 0 2px 8px rgb(0 0 0 / 25%);
+  --shadow-popover: 0 8px 28px light-dark(rgb(0 0 0 / 12%), rgb(0 0 0 / 50%));
   /* Tight: a wide blur over the scrim darkens the text around a dialog into a second box. */
-  --shadow-dialog: 0 4px 12px rgb(0 0 0 / 30%);
+  --shadow-dialog: 0 20px 56px light-dark(rgb(0 0 0 / 18%), rgb(0 0 0 / 60%));
+  --shadow-knob: 0 1px 3px light-dark(rgb(0 0 0 / 14%), rgb(0 0 0 / 45%));
   --scrim: rgb(10 10 9 / 62%);
   /* A merged PR, as GitHub and Claude draw it. */
   --merged: #9b87f5;
@@ -144,6 +148,11 @@
   --radius-sm: 6px;
   /* A small control inside a row or tab: a fold toggle, a close box. */
   --radius-xs: 4px;
+  /* Rove UI's shapes: a control is a pill, a row in a list, a floating surface, a card. */
+  --radius-control: 999px;
+  --radius-item: 10px;
+  --radius-overlay: 16px;
+  --radius-panel: 20px;
   /* One line weight for every rule and outline: a device pixel's worth on a retina screen, 1px elsewhere. */
   --hairline: 1px;
   /* A growing text field stops here and scrolls: ten lines of the phone composer, never past half of what the keyboard leaves. */
@@ -463,6 +472,9 @@ button:focus-visible {
   --color-subtle-foreground: var(--subtle);
   --color-accent: var(--hover);
   --color-selected: var(--menu);
+  --color-canvas: var(--canvas);
+  --color-panel: var(--panel);
+  --color-raised: var(--raised);
   --color-destructive: var(--error);
   --color-border: var(--line);
   --color-border-strong: var(--line-active);
@@ -507,6 +519,10 @@ button:focus-visible {
   --radius-sm: var(--radius-sm);
   --radius-md: var(--radius);
   --radius-lg: 12px;
+  --radius-control: var(--radius-control);
+  --radius-item: var(--radius-item);
+  --radius-overlay: var(--radius-overlay);
+  --radius-panel: var(--radius-panel);
 
   /* Text measures: a reading column, a key-cap column. */
   --container-reading: 72ch;
@@ -810,6 +826,7 @@ button:focus-visible {
   --shadow-*: initial;
   --shadow-popover: var(--shadow-popover);
   --shadow-dialog: var(--shadow-dialog);
+  --shadow-knob: var(--shadow-knob);
 }
 
 /* The appearance prefs prefs-apply.ts sets on <html>. Not `:where`: they outrank a title's colour and the pane's

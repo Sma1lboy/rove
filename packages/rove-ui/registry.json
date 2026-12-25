@@ -7,7 +7,7 @@
       "name": "theme",
       "type": "registry:theme",
       "title": "Rove UI tokens",
-      "description": "What Rove UI components need on top of a shadcn theme: seven more colour names with defaults worked out from the theme's own colours, a 4px radius, the 12px and 13px text sizes, a hairline rule, and the motion.",
+      "description": "What Rove UI components need on top of a shadcn theme: ten more colour names with defaults worked out from the theme's own colours, the pill, row, overlay and panel radii, the 12px and 13px text sizes, a hairline rule, and the motion.",
       "cssVars": {
         "theme": {
           "color-subtle-foreground": "var(--subtle-foreground)",
@@ -48,7 +48,15 @@
           "animate-pop-in": "pop-in 170ms cubic-bezier(0.16, 1, 0.3, 1)",
           "animate-pop-out": "pop-out 110ms ease-in forwards",
           "leading-body": "1.4",
-          "animate-pop": "pop 260ms cubic-bezier(0.16, 1, 0.3, 1)"
+          "animate-pop": "pop 260ms cubic-bezier(0.16, 1, 0.3, 1)",
+          "color-canvas": "var(--canvas)",
+          "color-panel": "var(--panel)",
+          "color-raised": "var(--raised)",
+          "radius-control": "var(--radius-control)",
+          "radius-item": "var(--radius-item)",
+          "radius-overlay": "var(--radius-overlay)",
+          "radius-panel": "var(--radius-panel)",
+          "shadow-knob": "var(--shadow-knob)"
         },
         "light": {
           "subtle-foreground": "var(--muted-foreground)",
@@ -61,17 +69,31 @@
           "hairline": "1px",
           "radius-xs": "4px",
           "fs-meta": "12px",
-          "shadow-popover": "0 2px 8px rgb(0 0 0 / 25%)",
+          "shadow-popover": "0 8px 28px rgb(0 0 0 / 12%)",
           "fs-body": "13px",
-          "shadow-dialog": "0 4px 12px rgb(0 0 0 / 30%)",
+          "shadow-dialog": "0 20px 56px rgb(0 0 0 / 18%)",
           "scrim": "rgb(0 0 0 / 50%)",
           "fs-title": "14px",
-          "fs-display": "16px"
+          "fs-display": "16px",
+          "canvas": "color-mix(in oklab, var(--foreground) 3.5%, var(--background))",
+          "panel": "#ffffff",
+          "raised": "#ffffff",
+          "radius-control": "999px",
+          "radius-item": "10px",
+          "radius-overlay": "16px",
+          "radius-panel": "20px",
+          "shadow-knob": "0 1px 3px rgb(0 0 0 / 14%)"
         },
         "dark": {
           "success": "#9aca86",
           "warning": "#e8c96b",
-          "info": "#61aaf2"
+          "info": "#61aaf2",
+          "canvas": "var(--background)",
+          "panel": "color-mix(in oklab, var(--foreground) 6%, var(--background))",
+          "raised": "color-mix(in oklab, var(--foreground) 24%, var(--background))",
+          "shadow-knob": "0 1px 3px rgb(0 0 0 / 45%)",
+          "shadow-popover": "0 8px 28px rgb(0 0 0 / 50%)",
+          "shadow-dialog": "0 20px 56px rgb(0 0 0 / 60%)"
         }
       },
       "css": {
@@ -378,7 +400,7 @@
       "name": "icons",
       "type": "registry:ui",
       "title": "Icon, Chevron and Mark",
-      "description": "Icon draws a named icon in five sizes (12, 14, 16, 22, 28px) with the same 1.33px line at every size; Chevron is a fold chevron that turns; Mark is a set of small inline symbols (check, close, more, back\u2026) sized to the text around them.",
+      "description": "Icon draws a named icon in five sizes (12, 14, 16, 22, 28px) with the same 1.33px line at every size; Chevron is a fold chevron that turns; Mark is a set of small inline symbols (check, close, more, back…) sized to the text around them.",
       "dependencies": ["@tabler/icons-react", "morphicons"],
       "files": [
         {
