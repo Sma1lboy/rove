@@ -9,7 +9,11 @@ import { RELAY_PREAMBLE } from "@sma1lboy/rove-core/machines/relay-preamble.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
 import { migrateRoveDaemonStateLayout } from "@sma1lboy/rove-core/state/layout-migration.ts"
 import { CURRENT_VERSION } from "@sma1lboy/rove-core/version.ts"
-import { daemonSpawnReason, restartDaemon } from "@sma1lboy/rove-daemon/client/daemon-process.ts"
+import {
+  daemonSpawnReason,
+  restartDaemon,
+  unavailableDaemonMessage,
+} from "@sma1lboy/rove-daemon/client/daemon-process.ts"
 import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
 import {
   installDaemonCrashHandlers,
@@ -83,7 +87,12 @@ async function runDaemonStatus(flags: readonly string[], socketPath: string, pid
     console.log(JSON.stringify({ ...status, relayPreamble: true }, null, 2))
   } catch {
     const pid = await readPidFile(pidPath)
-    if (asJson) {
+    const issue = await unavailableDaemonMessage(socketPath, pidPath)
+    if (issue) {
+      console.log(
+        asJson ? JSON.stringify({ running: false, socketPath, unresponsive: true, error: issue }, null, 2) : issue,
+      )
+    } else if (asJson) {
       console.log(JSON.stringify({ running: false, socketPath, stalePid: pid ?? null }, null, 2))
     } else if (pid) {
       console.log(`${CLI_NAME} daemon: no daemon socket at ${socketPath} (stale pidfile pid=${pid})`)

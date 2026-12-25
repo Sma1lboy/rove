@@ -1,8 +1,71 @@
-import { mkdtempSync } from "node:fs"
+import { existsSync, mkdtempSync, writeFileSync } from "node:fs"
+import { createServer } from "node:net"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { restartDaemon, systemdUnitOf, tryAcquireSpawnLock } from "@sma1lboy/rove-daemon/client/daemon-process.ts"
-import { describe, expect, it } from "vitest"
+import {
+  ensureDaemonReachable,
+  restartDaemon,
+  systemdUnitOf,
+  tryAcquireSpawnLock,
+} from "@sma1lboy/rove-daemon/client/daemon-process.ts"
+import { afterEach, describe, expect, it, vi } from "vitest"
+
+describe("a listener with no verifiable process", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
+  it("does not start a replacement when stop was acknowledged but the old listener remains", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "rove-stop-"))
+    const path = process.platform === "win32" ? `\\\\.\\pipe\\rove-stop-${process.pid}` : join(dir, "d.sock")
+    const lockPath = join(dir, "daemon.pid.spawn-lock")
+    vi.stubEnv("ROVE_HOME_DIR", dir)
+    vi.stubEnv("ROVE_DAEMON_SOCKET_PATH", path)
+    vi.stubEnv("ROVE_DAEMON_PID_PATH", join(dir, "daemon.pid"))
+    const spawn = vi.fn()
+    const seen: string[] = []
+    const server = createServer((socket) => {
+      socket.on("data", (chunk) => {
+        const { id, name } = JSON.parse(chunk.toString())
+        seen.push(name)
+        socket.write(`${JSON.stringify({ type: "response", id, payload: { homeDir: dir } })}\n`)
+      })
+    })
+    await new Promise<void>((resolve, reject) => server.once("error", reject).listen(path, resolve))
+    try {
+      await expect(restartDaemon({ lockPath, spawn, responds: async () => true })).rejects.toThrow("cannot verify")
+      expect(seen).toEqual(["hello", "daemon.stop"])
+      expect(spawn).not.toHaveBeenCalled()
+      expect(existsSync(lockPath)).toBe(false)
+    } finally {
+      server.close()
+    }
+  }, 15_000)
+
+  it.each(["winner", "waiter"])("keeps the spawn lock %s from replacing a silent listener", async (role) => {
+    const dir = mkdtempSync(join(tmpdir(), "rove-mute-"))
+    const path = process.platform === "win32" ? `\\\\.\\pipe\\rove-mute-${process.pid}-${role}` : join(dir, "d.sock")
+    const lock = join(dir, "daemon.pid.spawn-lock")
+    vi.stubEnv("ROVE_HOME_DIR", dir)
+    vi.stubEnv("ROVE_DAEMON_SOCKET_PATH", path)
+    vi.stubEnv("ROVE_DAEMON_PID_PATH", join(dir, "daemon.pid"))
+    if (role === "waiter") writeFileSync(lock, "")
+    const seen: string[] = []
+    const server = createServer((socket) => {
+      socket.on("data", (chunk) => seen.push(JSON.parse(chunk.toString()).name))
+    })
+    await new Promise<void>((resolve, reject) => server.once("error", reject).listen(path, resolve))
+    try {
+      await expect(
+        ensureDaemonReachable(() => ["unused"], "autospawn", { helloMs: 100, busyGraceMs: 0, lockWaitMs: 150 }),
+      ).rejects.toMatchObject({ name: "UnresponsiveDaemonError" })
+      expect(new Set(seen)).toEqual(new Set(["hello"]))
+      expect(existsSync(lock)).toBe(role === "waiter")
+    } finally {
+      server.close()
+    }
+  })
+})
 
 describe("restartDaemon", () => {
   it("holds the spawn lock from before the stop until the new daemon answers, so no other client starts its own", async () => {
