@@ -16,8 +16,11 @@ export function rowClass(o: {
   readonly grab?: boolean
   readonly size?: RowSize
   readonly stack?: boolean
+  readonly pane?: boolean
 }): string {
-  const layout = o.stack ? "flex-col items-stretch gap-0.5 px-2.5 py-1.5" : "items-center gap-2 px-2 py-0.75"
+  const layout = o.stack
+    ? "flex-col items-stretch gap-0.5 px-2.5 py-1.5"
+    : `items-center gap-2 py-0.75 ${o.pane ? "pr-1.75 pl-1.5" : "px-2"}`
   const bg = o.lifted
     ? LIFTED
     : o.moving
@@ -37,6 +40,5 @@ export const ROW_TITLE_RUNNING =
   "running-shimmer:bg-[linear-gradient(90deg,var(--ink)_0%,var(--ink)_35%,var(--accent)_50%,var(--ink)_65%,var(--ink)_100%)] running-shimmer:bg-size-[300%_100%] running-shimmer:bg-clip-text running-shimmer:text-transparent running-shimmer:animate-shimmer"
 
 export const GLYPH = "flex w-[1ch] flex-none items-center justify-center font-mono"
-export const CHEVRON_CELL = "grid w-[2ch] flex-none place-items-center font-mono text-subtle-foreground"
 
 export const CHIPS = "flex flex-none gap-1.5 font-sans tabular-nums text-meta"

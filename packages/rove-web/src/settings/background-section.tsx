@@ -1,5 +1,4 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
-import { Chevron } from "@sma1lboy/rove-ui/chevron.tsx"
 import { Mark, type MarkName } from "@sma1lboy/rove-ui/glyph.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { Fold } from "@sma1lboy/rove-ui/motion.tsx"
@@ -15,7 +14,7 @@ import type { AppModel } from "../model.ts"
 import { duration } from "../review/checks-data.ts"
 import { toast } from "../ui.ts"
 import { Pending } from "../ui/controls/stale.tsx"
-import { CK, CK_AGE, CK_GLYPH, CK_HEAD, CK_LOG, CK_NAME, CK_ROW } from "../ui/review/checks.ts"
+import { PANE_LOG, PaneLine, PaneSection } from "../ui/shell/pane.tsx"
 import { TONE, type Tone } from "../ui/status/tone.ts"
 
 type Status = "running" | "completed" | "failed" | "stopped" | "ended"
@@ -77,7 +76,7 @@ function Output({
   return (
     <pre
       ref={pre}
-      className={CK_LOG}
+      className={PANE_LOG}
       onScroll={(e) => {
         const el = e.currentTarget
         pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 8
@@ -107,6 +106,7 @@ export function BackgroundSection({ model, task }: { model: AppModel; task: Task
   const list = useRemembered<{ commands: BackgroundRow[] }>(model, "background.list", { taskId }, { poll: LIST_MS })
   const rows = list.value?.commands ?? NO_ROWS
   const refresh = list.reload
+  const [listed, setListed] = useState(true)
   const [open, setOpen] = useState<ReadonlyMap<string, boolean>>(new Map())
   const [stopping, setStopping] = useState<ReadonlySet<string>>(new Set())
   const [now, setNow] = useState(Date.now)
@@ -128,53 +128,51 @@ export function BackgroundSection({ model, task }: { model: AppModel; task: Task
 
   return (
     <div
-      className={`${CK} ${staleClass(list.stale)}`}
+      className={staleClass(list.stale)}
       aria-busy={list.stale || undefined}
+      data-background=""
       onKeyDown={(e) => e.stopPropagation()}
     >
-      <div className={CK_HEAD}>
-        <span className="flex-1 text-muted-foreground">{t("files.background.title")}</span>
-      </div>
-      {rows.map((row) => {
-        const { glyph, tone } = GLYPH[row.status]
-        const shown = open.get(row.id) === true
-        return (
-          <div key={row.id} className="flex animate-fade-in flex-col gap-0.5 motion-reduce:animate-none">
-            <div className={CK_ROW}>
-              <span
-                className={`${CK_GLYPH} ${TONE[tone]} ${row.status === "running" ? "animate-mark-pulse motion-reduce:animate-none" : ""}`}
-              >
-                <Mark is={glyph} />
-              </span>
-              <Button
-                variant="row"
-                className={`${CK_NAME} flex items-baseline gap-1.5 text-left text-ink touch:min-h-11 touch:items-center`}
-                title={row.command}
-                aria-expanded={shown}
-                onClick={() => toggle(row.id)}
-              >
-                <Chevron right={!shown} />
-                <span className="min-w-0 truncate">{row.command}</span>
-              </Button>
-              <span className={CK_AGE}>{timing(row, now)}</span>
-              {row.status === "running" && (
-                <Button
-                  variant="icon"
-                  aria-label={t("files.background.stop")}
-                  title={t("files.background.stop")}
-                  disabled={stopping.has(row.id)}
-                  onClick={() => stop(row.id)}
-                >
-                  <Icon name="stop" />
-                </Button>
-              )}
+      <PaneSection title={t("files.background.title")} open={listed} onToggle={() => setListed(!listed)}>
+        {rows.map((row) => {
+          const { glyph, tone } = GLYPH[row.status]
+          const shown = open.get(row.id) === true
+          return (
+            <div key={row.id} className="flex animate-fade-in flex-col motion-reduce:animate-none">
+              <PaneLine
+                lead={
+                  <span
+                    className={`grid ${TONE[tone]} ${row.status === "running" ? "animate-mark-pulse motion-reduce:animate-none" : ""}`}
+                  >
+                    <Mark is={glyph} />
+                  </span>
+                }
+                text={row.command}
+                hint={row.command}
+                note={timing(row, now)}
+                open={shown}
+                onPress={() => toggle(row.id)}
+                tools={
+                  row.status === "running" && (
+                    <Button
+                      variant="icon"
+                      aria-label={t("files.background.stop")}
+                      title={t("files.background.stop")}
+                      disabled={stopping.has(row.id)}
+                      onClick={() => stop(row.id)}
+                    >
+                      <Icon name="stop-circle" />
+                    </Button>
+                  )
+                }
+              />
+              <Fold open={shown}>
+                {open.has(row.id) && <Output model={model} taskId={taskId} row={row} live={shown} />}
+              </Fold>
             </div>
-            <Fold open={shown}>
-              {open.has(row.id) && <Output model={model} taskId={taskId} row={row} live={shown} />}
-            </Fold>
-          </div>
-        )
-      })}
+          )
+        })}
+      </PaneSection>
     </div>
   )
 }
