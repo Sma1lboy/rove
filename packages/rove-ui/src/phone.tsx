@@ -31,7 +31,7 @@ export function NavButton(props: { kind: keyof typeof ICONS; label: string; onCl
 }
 
 const CENTER_BAR =
-  "@container grid grid-cols-[1fr_minmax(0,auto)_1fr] items-start gap-2.5 px-1 [--bar-side:2.75rem] has-[>:last-child>:nth-child(2)]:[--bar-side:6.125rem]"
+  "@container grid grid-cols-[1fr_minmax(0,auto)_1fr] items-start gap-2 px-1 [--bar-side:2.75rem] has-[>:last-child>:nth-child(2)]:[--bar-side:6rem]"
 
 export function PhoneBar(props: {
   back: { label: string; onClick: () => void; kind?: "back" | "close" }
@@ -44,14 +44,14 @@ export function PhoneBar(props: {
     return (
       <div className={CENTER_BAR}>
         <div className="flex h-14 items-center">{back}</div>
-        <div className="flex max-w-[max(0px,calc(100cqw-2*var(--bar-side)-1.25rem))] min-w-0 justify-center">
+        <div className="flex max-w-[max(0px,calc(100cqw-2*var(--bar-side)-1rem))] min-w-0 justify-center">
           {props.center}
         </div>
-        <div className="flex h-14 items-center justify-end gap-2.5">{props.children}</div>
+        <div className="flex h-14 items-center justify-end gap-2">{props.children}</div>
       </div>
     )
   return (
-    <div className="flex items-center gap-2.5 px-1">
+    <div className="flex items-center gap-2 px-1">
       {back}
       {props.title && (
         <span className="min-w-0 flex-1 truncate font-sans text-body font-medium text-foreground">{props.title}</span>
@@ -93,7 +93,7 @@ export function PhoneGroup({ label, inset, children }: { label?: string; inset?:
 }
 
 export const PHONE_ROW =
-  "flex min-h-13 items-center gap-3 rounded-none px-4 py-1.25 text-left font-sans text-title text-foreground hover:bg-accent"
+  "flex min-h-13 items-center gap-3 rounded-none px-4 py-1 text-left font-sans text-title text-foreground hover:bg-accent"
 
 export interface PhoneAction {
   readonly label: string
@@ -107,7 +107,7 @@ export interface PhoneAction {
 
 export function PhoneActions({ actions }: { actions: readonly PhoneAction[] }) {
   return (
-    <div className="pointer-events-auto flex min-w-0 flex-1 items-center gap-2.5" data-phone-actions>
+    <div className="pointer-events-auto flex min-w-0 flex-1 items-center gap-2" data-phone-actions>
       {actions.map((action) => {
         const cls = `grid h-13 cursor-pointer place-items-center px-4 font-sans text-body font-medium no-underline disabled:opacity-50 ${SQUARE_BAR} ${GLASS_HOVER} ${PRESS} ${action.glyph ? "w-13 flex-none" : "min-w-0 flex-1"} ${action.tone === "accent" ? "border-hairline border-transparent bg-primary text-primary-foreground shadow-popover" : `${glass()} text-foreground`}`
         const content = action.glyph ?? (
@@ -204,7 +204,7 @@ export function PhoneListRow(props: {
         </span>
       )}
       {props.lead && <span className={`${LIST_LEAD} w-8`}>{props.lead}</span>}
-      <span className={`${LIST_BODY} min-h-16 flex-col justify-center gap-0.5 py-2.5`} data-rule>
+      <span className={`${LIST_BODY} min-h-16 flex-col justify-center gap-0.5 py-2`} data-rule>
         <span className="flex min-w-0 items-baseline gap-3">
           <span className="line-clamp-2 min-w-0 flex-1 text-title leading-[1.25] font-medium wrap-anywhere">
             {props.title}
@@ -245,7 +245,7 @@ const ROW =
   "relative flex min-h-16 w-full items-stretch gap-3 rounded-none px-4 text-left active:not-has-[[data-pr-chip]:active]:bg-accent focus-visible:bg-accent focus-visible:outline-none [&>svg]:translate-y-0"
 const FLASH =
   "pointer-events-none absolute inset-0 rounded-[inherit] bg-accent animate-[fade-out_560ms_ease-in_forwards] motion-reduce:hidden"
-const LINE2 = `flex min-w-0 items-center gap-1.5 font-sans text-meta leading-[1.3] ${QUIET} empty:hidden`
+const LINE2 = `flex min-w-0 items-center gap-1 font-sans text-meta leading-[1.3] ${QUIET} empty:hidden`
 
 export function PhoneStatusRow(
   props: Omit<ComponentProps<"button">, "className" | "type" | "title"> & {
@@ -266,7 +266,7 @@ export function PhoneStatusRow(
       {lead}
       <span className="grid w-8 flex-none items-center justify-items-start self-center">{mark}</span>
       <span className="-mr-4 flex min-w-0 flex-1 items-stretch gap-3 pr-4" data-rule>
-        <span className="flex min-w-0 flex-1 flex-col justify-center gap-0.5 py-2.5">
+        <span className="flex min-w-0 flex-1 flex-col justify-center gap-0.5 py-2">
           <span className={`row-title truncate font-sans text-title ${dim ? QUIET : "text-foreground"}`}>{title}</span>
           <span className={LINE2}>{line2}</span>
         </span>
@@ -298,7 +298,7 @@ export function PhoneFoldRow(props: { label: string; a11y: string; expanded: boo
 }
 
 const HEAD_BUTTON =
-  "flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-1.5 border-none bg-transparent p-0 text-left text-inherit [font:inherit] hover:text-foreground"
+  "flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-2 border-none bg-transparent p-0 text-left text-inherit [font:inherit] hover:text-foreground"
 const HEAD_ACTION =
   "grid size-11 flex-none cursor-pointer place-items-center rounded-control border-none bg-transparent text-muted-foreground transition-colors duration-120 hover:bg-accent hover:text-foreground active:bg-accent active:text-foreground motion-reduce:transition-none"
 
