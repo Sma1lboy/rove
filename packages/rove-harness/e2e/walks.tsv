@@ -190,6 +190,7 @@ phone-links.chromium	chromium	web			bun e2e/web-phone-links.ts
 phone-links.webkit	webkit	web webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-phone-links.ts
 update-notes.chromium	chromium	web	60		ROVE_UPDATE_SHOTS=/tmp/shots bun e2e/web-update-notes.ts
 update-notes.webkit	webkit	web webkit	70		ROVE_WALK_BROWSER=webkit ROVE_UPDATE_SHOTS=/tmp/shots bun e2e/web-update-notes.ts
-faces-idle.chromium	chromium	site	400	2	ROVE_FACES_SHOTS=/tmp/shots bun e2e/speed-faces.ts idle
-faces-hidden.chromium	chromium	site	250	1	ROVE_FACES_SHOTS=/tmp/shots bun e2e/speed-faces.ts hidden
-faces-asleep.chromium	chromium	site	250	1	ROVE_FACES_SHOTS=/tmp/shots bun e2e/speed-faces.ts asleep
+faces-idle.chromium	chromium	site	170	2	ROVE_FACES_SHOTS=/tmp/shots bun e2e/speed-faces.ts idle
+faces-hidden.chromium	chromium	site	100	1	ROVE_FACES_SHOTS=/tmp/shots bun e2e/speed-faces.ts hidden
+faces-asleep.chromium	chromium	site	100	1	ROVE_FACES_SHOTS=/tmp/shots bun e2e/speed-faces.ts asleep
+faces-bare.chromium	chromium	site	100	1	ROVE_FACES_SHOTS=/tmp/shots bun e2e/speed-faces.ts bare

@@ -86,6 +86,30 @@ async function cost(browser: Browser, page: Page) {
   return `page process ${share("page")}, main thread ${share("main")} (script ${share("script")}), drawing process ${share("drawing")}, commits/s ${((to.commits - from.commits) / seconds).toFixed(1)}`
 }
 
+async function within<T>(what: string, page: Page, work: Promise<T>): Promise<T> {
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send("Debugger.enable")
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const late = new Promise<"late">((done) => {
+    timer = setTimeout(() => done("late"), 20_000)
+  })
+  const first = await Promise.race([work.then((value) => ({ value })), late])
+  clearTimeout(timer)
+  if (first !== "late") {
+    await cdp.detach()
+    return first.value
+  }
+  const stack = new Promise<string>((done) => {
+    cdp.on("Debugger.paused", (at) =>
+      done(at.callFrames.slice(0, 15).map((one) => `${one.functionName || "?"} ${one.url.split("/").at(-1)}:${one.location.lineNumber}:${one.location.columnNumber}`).join("\n    ")),
+    )
+    setTimeout(() => done("no script was running"), 5000)
+  })
+  void cdp.send("Debugger.pause").catch(() => {})
+  console.error(`STUCK: ${what} took over 20 s; the page was in:\n    ${await stack}`)
+  process.exit(1)
+}
+
 async function measure(bots: number, still: boolean, state: State = "idle", behind = false, faceless = false): Promise<void> {
   const began = performance.now()
   const took = (what: string) => console.log(`  ${((performance.now() - began) / 1000).toFixed(0)}s ${what}`)
@@ -93,18 +117,19 @@ async function measure(bots: number, still: boolean, state: State = "idle", behi
   try {
     const page = await opened(browser, bots, still, state)
     took("page ready")
-    const seen = await page.evaluate(() =>
+    const seen = await within("counting faces", page, page.evaluate(() =>
       [...document.querySelectorAll<HTMLElement>("[data-rail-body] [data-bot-pose]")]
         .filter((face) => {
           const box = face.getBoundingClientRect()
           return box.width > 0 && box.top >= 0 && box.bottom <= innerHeight
         })
         .map((face) => face.dataset.botPose),
-    )
+    ))
+    took("faces counted")
     const name = `${bots} bots ${state}, ${still ? "motion off" : "motion on"}${behind ? ", page hidden" : ""}${faceless ? ", faces not drawn" : ""}`
     if (SHOTS) {
       mkdirSync(SHOTS, { recursive: true })
-      await page.screenshot({ path: `${SHOTS}/${name.replaceAll(/[ ,]+/g, "-")}.png` })
+      await within("the picture", page, page.screenshot({ path: `${SHOTS}/${name.replaceAll(/[ ,]+/g, "-")}.png` }))
     }
     took("picture taken")
     if (faceless) {
@@ -134,7 +159,8 @@ try {
   if (part === "idle") {
     await measure(20, false)
     await measure(20, false, "idle", false, true)
-  } else if (part === "hidden") await measure(20, false, "idle", true)
+  } else if (part === "bare") await measure(20, false, "idle", false, true)
+  else if (part === "hidden") await measure(20, false, "idle", true)
   else if (part === "asleep") await measure(20, false, "asleep")
   else throw new Error("say idle, hidden or asleep")
 } finally {
