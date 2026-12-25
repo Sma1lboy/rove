@@ -36,7 +36,7 @@ const TONE_DOT: Record<ToastTone, string | null> = {
   info: null,
   success: "bg-success",
   warning: "bg-warning",
-  question: "bg-warning",
+  question: "bg-info",
   error: "bg-destructive",
 }
 
