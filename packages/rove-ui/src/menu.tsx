@@ -273,7 +273,9 @@ function Level({
         setIndex(hit)
         return true
       }
-      if (k === "Escape" || (beside && (k === "ArrowLeft" || k === "h"))) onClose()
+      const own = k.length === 1 && !typeahead.active() ? items.find((item) => item.key === k && item.run) : undefined
+      if (own) pick(own)
+      else if (k === "Escape" || (beside && (k === "ArrowLeft" || k === "h"))) onClose()
       else if (k === "ArrowDown" || k === "j") cycle(1)
       else if (k === "ArrowUp" || k === "k") cycle(-1)
       else if (k === "Home") setIndex(0)
