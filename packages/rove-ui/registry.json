@@ -1909,6 +1909,36 @@
       ]
     },
     {
+      "name": "trace",
+      "type": "registry:ui",
+      "categories": ["chat-and-agents"],
+      "title": "Trace",
+      "description": "Where the time of a turn went: every model call, tool and command is a bar on one time line, indented under the step that started it. A failed step is red and a running one breathes.",
+      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/icons"],
+      "files": [
+        {
+          "path": "src/ai/trace.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/ai/trace.tsx"
+        },
+        {
+          "path": "src/ai/elapsed.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/ai/elapsed.ts"
+        },
+        {
+          "path": "src/ai/copy-button.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/ai/copy-button.tsx"
+        },
+        {
+          "path": "src/recipes.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/recipes.ts"
+        }
+      ]
+    },
+    {
       "name": "source-citations",
       "type": "registry:ui",
       "categories": ["chat-and-agents"],
