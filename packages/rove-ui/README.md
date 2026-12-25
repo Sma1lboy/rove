@@ -57,3 +57,29 @@ Components read shadcn's colour names plus eleven of ours (`subtle-foreground`, 
 - `theme-rove` is Rove's own colours as a shadcn theme: light on `:root`, dark under `.dark`. A project without a shadcn theme installs it; a project with one can skip it. `packages/rove-web/test/rove-ui-theme.test.ts` fails when these values drift from Rove's bundled `claude` theme.
 
 Rove's stylesheet does not take colours from here, a Rove theme sets them at run time. It does import `theme.css`, which `bun scripts/theme-css.ts` writes from the `theme` item: the motion, `border-hairline`, `touch`, `w-narrow`, `keyboard` and `short`. Run the script after editing that item; the same test fails when the file is out of date. `narrow` is left out of `theme.css` because Rove's follows its own layout class, not the viewport.
+
+## Motion and timing
+
+Four curves, picked by what moves:
+
+| What moves | Curve | Length |
+| --- | --- | --- |
+| Something arriving: a menu, a popover, a tip, a toast | `ease-arrive`, `cubic-bezier(0.22, 1, 0.36, 1)` | 140–180 ms |
+| Something leaving | `ease-in` | 70–140 ms, always shorter than its entrance |
+| Something moving in place: a thumb, a highlight, a fold, a sheet | `ease-snap`, `cubic-bezier(0.2, 0, 0, 1)` | 120–260 ms |
+| Something that loops: a spinner, a shimmer | `linear` or `ease-in-out` | 1 s and up |
+
+A menu grows from 0.96 along the way it opens and 0.99 across it, and its opacity is done by 60% of the way. Nothing overshoots. Every animation is off under `prefers-reduced-motion`.
+
+The waits, in one place:
+
+| Where | Wait |
+| --- | --- |
+| A submenu opens after the pointer rests on its row | 220 ms |
+| A submenu stays while the pointer slides toward it, checked every 80 ms | 1200 ms at most |
+| The first tip | 500 ms; the next within 400 ms shows at once; keyboard focus never waits |
+| A busy button's dots, and `Pending` bars | 300 ms, so a quick answer never flashes them |
+| A toast | 4 s; 6 s when it has an action |
+| An agent glyph changing state | 240 ms fade, then 420 ms to write a tick or a cross |
+
+The theme also sets three things on the page itself: no grey box on a tap, a little air between Chinese and Latin text under `:lang(zh)`, `:lang(ja)` and `:lang(ko)`, and none of that air inside code and inputs. Mark a cut-off label with `data-tip` and `data-tip-cut` and its full text shows in a tip only while it is cut.
