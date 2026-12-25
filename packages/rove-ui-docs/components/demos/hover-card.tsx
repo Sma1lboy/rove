@@ -3,7 +3,7 @@ import { HoverCard } from "@sma1lboy/rove-ui/display/hover-card.tsx"
 
 export default function HoverCardDemo() {
   return (
-    <p className="m-0 max-w-xs text-center leading-body text-muted-foreground">
+    <p className="m-0 max-w-xs leading-body text-muted-foreground">
       Opened by{" "}
       <HoverCard
         href="#ada"

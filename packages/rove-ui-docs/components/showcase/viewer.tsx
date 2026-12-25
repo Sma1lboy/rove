@@ -5,9 +5,10 @@ import { ModeSwitch } from "@/components/home/hero"
 import { useLang } from "@/lib/use-lang"
 import { buttonClass } from "@sma1lboy/rove-ui/button.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
+import { reducedMotion } from "@sma1lboy/rove-ui/motion.tsx"
 import { Segmented } from "@sma1lboy/rove-ui/segmented.tsx"
 import { Tabs } from "@sma1lboy/rove-ui/tabs.tsx"
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 
 const isExample = (id: string): id is ExampleId => EXAMPLES.some((example) => example.id === id)
 
@@ -15,6 +16,7 @@ export function Viewer() {
   const [id, setId] = useState<ExampleId>("chat")
   const [width, setWidth] = useState<"desktop" | "tablet" | "phone">("desktop")
   const [loaded, setLoaded] = useState("")
+  const strip = useRef<HTMLDivElement>(null)
   const { t: { site: c }, to } = useLang()
   const [label = "", note = ""] = c.examples[id] ?? []
   const src = to(`/showcase/${id}`)
@@ -28,6 +30,12 @@ export function Viewer() {
     addEventListener("hashchange", fromHash)
     return () => removeEventListener("hashchange", fromHash)
   }, [])
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the open example moves into view when it changes
+  useEffect(() => {
+    const el = strip.current
+    const tab = el?.querySelector<HTMLElement>("[data-selected]")
+    if (el && tab) el.scrollTo({ left: tab.offsetLeft - (el.clientWidth - tab.offsetWidth) / 2, behavior: reducedMotion() ? "auto" : "smooth" })
+  }, [id])
   const pick = (next: ExampleId) => {
     setId(next)
     history.replaceState(null, "", `#${next}`)
@@ -35,10 +43,11 @@ export function Viewer() {
   return (
     <div className="flex flex-col gap-3 text-body">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-        <div className="max-w-full min-w-0 overflow-x-auto rounded-control">
+        <div className="max-w-full min-w-0 overflow-x-auto rounded-control scrollbar-none" ref={strip}>
           <Tabs
             label={c.example}
             boxed
+            className="w-max! max-w-none! flex-nowrap!"
             tabs={EXAMPLES.map((one) => ({ id: one.id, label: c.examples[one.id]?.[0] ?? one.id }))}
             value={id}
             onChange={pick}

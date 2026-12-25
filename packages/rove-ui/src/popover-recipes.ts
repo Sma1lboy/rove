@@ -1,7 +1,7 @@
 import { FIELD_FRAME, FORM_HEIGHT } from "./recipes"
 
 export const SURFACE = "rounded-overlay border-hairline border-border/60 bg-popover shadow-popover"
-export const RULE = "mx-3 my-1 h-(--hairline) flex-none border-none bg-border"
+export const RULE = "mx-3 my-1 h-(--hairline) flex-none border-none bg-border w-narrow:mx-2"
 
 export const popClass = (
   leaving = false,
@@ -40,6 +40,6 @@ export const CLIP_HEAD = `${CLIP} [direction:rtl]`
 export const OPTION_TEXT = "flex min-w-0 flex-col"
 export const OPTION_DETAIL = "max-w-[34ch] whitespace-normal text-meta font-normal text-subtle-foreground"
 export const NAME = "flex-none whitespace-nowrap"
-export const EMPTY_NOTE = "mx-3 my-2"
-export const GROUP = "mx-3 mt-2 mb-1 font-medium"
-export const HINT = "m-0 flex-none border-t-hairline border-t-border px-3 pt-2 pb-1"
+export const EMPTY_NOTE = "mx-3 my-2 w-narrow:mx-2"
+export const GROUP = "mx-3 mt-2 mb-1 font-medium w-narrow:mx-2"
+export const HINT = "m-0 flex-none border-t-hairline border-t-border -mx-1 px-4 pt-2 pb-1"

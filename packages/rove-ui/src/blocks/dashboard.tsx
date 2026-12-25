@@ -14,7 +14,6 @@ import { Keys } from "../display/kbd"
 import { Pagination } from "../display/pagination"
 import { Progress } from "../display/progress"
 import { ScrollArea } from "../display/scroll-area"
-import { Separator } from "../display/separator"
 import { Sidebar, type SidebarGroup } from "../display/sidebar"
 import { Spinner } from "../display/spinner"
 import { Sparkline, Stat } from "../display/stat"
@@ -108,7 +107,7 @@ const SESSIONS: readonly Session[] = [
   },
 ]
 const STATE_TONE = { Running: "success", "Needs you": "warning", Done: "muted", Failed: "danger" } as const
-const PER_PAGE = 4
+const PER_PAGE = 5
 
 const NAV: readonly SidebarGroup[] = [
   {
@@ -344,45 +343,69 @@ export function Dashboard({ className }: { className?: string }) {
             </Stat>
           </Card>
         </div>
-        <div className="grid grid-cols-1 items-start gap-3 @3xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-          <Card pad="sm">
-            <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 px-1 pt-1">
-              <CardTitle title="Sessions" note={`${selected.size} selected`} />
-              <Tabs
-                label="Filter sessions"
-                boxed
-                tabs={FILTERS}
-                value={filter}
-                onChange={(next) => {
-                  setFilter(next)
-                  setAt(1)
-                }}
-              />
+        <div className="grid grid-cols-1 gap-3 @3xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+          <div className="flex min-w-0 flex-col gap-3">
+            <Card pad="sm">
+              <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 px-1 pt-1">
+                <CardTitle title="Sessions" note={`${selected.size} selected`} />
+                <Tabs
+                  label="Filter sessions"
+                  boxed
+                  tabs={FILTERS}
+                  value={filter}
+                  onChange={(next) => {
+                    setFilter(next)
+                    setAt(1)
+                  }}
+                />
+              </div>
+              <div className="@container/table min-w-0">
+                <DataTable
+                  label="Sessions"
+                  columns={COLUMNS}
+                  rows={rows.slice((current - 1) * PER_PAGE, current * PER_PAGE)}
+                  rowId={(row) => row.id}
+                  selectLabel={(row) => `Select ${row.title}`}
+                  selected={selected}
+                  onSelect={setSelected}
+                  loading={loading}
+                  empty={
+                    <EmptyState icon={<Icon name="archive" />} title="Nothing archived">
+                      Sessions you archive stay here for 30 days.
+                    </EmptyState>
+                  }
+                />
+              </div>
+              <CardFooter>
+                <span className="pl-1 tabular-nums">
+                  {rows.length} {rows.length === 1 ? "session" : "sessions"}
+                </span>
+                <Pagination label="Session pages" page={current} pages={pages} onPage={setAt} />
+              </CardFooter>
+            </Card>
+            <div className="grid flex-1 grid-cols-1 gap-3 @lg:grid-cols-2">
+              <Card pad="sm">
+                <Accordion
+                  items={[
+                    {
+                      id: "files",
+                      title: "Where does a session keep its files?",
+                      content: "In its own git worktree, next to your repo.",
+                    },
+                    {
+                      id: "cloud",
+                      title: "Does my code leave this computer?",
+                      content: "No. Rove runs on your machine.",
+                    },
+                  ]}
+                />
+              </Card>
+              <Card>
+                <CardTitle title="Storage" note="Worktrees of merged sessions can go." />
+                <Progress label="Disk used by worktrees" value={62} caption hint="31 of 50 GB" tone="ink" />
+              </Card>
             </div>
-            <div className="@container/table min-w-0">
-              <DataTable
-                label="Sessions"
-                columns={COLUMNS}
-                rows={rows.slice((current - 1) * PER_PAGE, current * PER_PAGE)}
-                rowId={(row) => row.id}
-                selectLabel={(row) => `Select ${row.title}`}
-                selected={selected}
-                onSelect={setSelected}
-                loading={loading}
-                empty={
-                  <EmptyState icon={<Icon name="archive" />} title="Nothing archived">
-                    Sessions you archive stay here for 30 days.
-                  </EmptyState>
-                }
-              />
-            </div>
-            <CardFooter>
-              <span className="tabular-nums">
-                {rows.length} {rows.length === 1 ? "session" : "sessions"}
-              </span>
-              <Pagination label="Session pages" page={current} pages={pages} onPage={setAt} />
-            </CardFooter>
-          </Card>
+          </div>
           <div className="flex min-w-0 flex-col gap-3">
             <Card>
               <CardTitle title="Activity">
@@ -402,7 +425,7 @@ export function Dashboard({ className }: { className?: string }) {
                 </Timeline>
               </ScrollArea>
             </Card>
-            <Card>
+            <Card className="flex-1">
               <CardTitle title="Release 0.42" note="Publishing waits for a one-time code." />
               <Stepper
                 label="Release"
@@ -413,24 +436,6 @@ export function Dashboard({ className }: { className?: string }) {
                   { label: "Build" },
                   { label: "Publish" },
                   { label: "Tag" },
-                ]}
-              />
-              <Separator />
-              <Progress label="Disk used by worktrees" value={62} caption hint="31 of 50 GB" tone="ink" />
-            </Card>
-            <Card pad="sm">
-              <Accordion
-                items={[
-                  {
-                    id: "files",
-                    title: "Where does a session keep its files?",
-                    content: "In its own git worktree, next to your repo.",
-                  },
-                  {
-                    id: "cloud",
-                    title: "Does my code leave this computer?",
-                    content: "No. Rove runs on your machine.",
-                  },
                 ]}
               />
             </Card>

@@ -3,7 +3,7 @@ import { cn } from "./cn"
 import { Mark } from "./glyph"
 
 const CAP =
-  "group/cap relative inline-flex min-h-7 flex-none items-stretch rounded-item touch:min-h-10 border-hairline font-mono text-meta font-medium transition-[color,background-color,border-color] duration-120 ease-out motion-reduce:transition-none has-[:focus-visible]:outline-1 has-[:focus-visible]:outline-offset-1 has-[:focus-visible]:outline-ring"
+  "group/cap relative inline-flex min-h-7 flex-none items-stretch rounded-[calc(var(--radius-item)-4px)] touch:min-h-10 border-hairline font-mono text-meta font-medium transition-[color,background-color,border-color] duration-120 ease-out motion-reduce:transition-none has-[:focus-visible]:outline-1 has-[:focus-visible]:outline-offset-1 has-[:focus-visible]:outline-ring"
 const TONE = {
   idle: "border-transparent bg-control text-foreground hover:bg-selected",
   changed:

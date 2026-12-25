@@ -29,7 +29,7 @@
     "suggestions": "`suggestions` lists the tags not yet picked and filters as you type, new tags can still be typed, and `max={4}` stops additions at four.",
     "email-addresses": "`check` rejects a tag that is not an email; a comma, a paste or leaving the field commits, and a pasted list is split on commas."
   },
-  "open": { "main": "type", "suggestions": "type" },
+  "open": { "suggestions": "type" },
   "zh": {
     "description": "按回车或逗号把输入变成标签，能粘贴一串，也能给建议。",
     "use": "一串简短的自由文本：标签、邮箱、分支名。",

@@ -84,7 +84,7 @@ export function Field(props: {
         disabled={props.disabled}
         invalid={Boolean(props.error)}
         className={cn(
-          "grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-2 w-narrow:grid-cols-1",
+          "grid min-w-0 grid-cols-[minmax(0,1fr)_fit-content(60%)] items-center gap-x-6 gap-y-2 w-narrow:grid-cols-1",
           props.className,
         )}
       >

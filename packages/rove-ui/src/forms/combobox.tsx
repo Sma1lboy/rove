@@ -17,7 +17,7 @@ import {
   ComboboxValue,
   Combobox as Root,
 } from "@ui-sdk/react/combobox"
-import { Fragment, type ReactNode } from "react"
+import { Fragment, type ReactNode, useState } from "react"
 import { Chevron } from "../chevron"
 import { cn } from "../cn"
 import { Dots } from "../dots"
@@ -71,7 +71,7 @@ const SIDE =
   "grid flex-none cursor-pointer place-items-center rounded-control text-subtle-foreground transition-colors duration-120 ease-out hover:text-foreground data-disabled:cursor-default motion-reduce:transition-none"
 const FRAME = `${FIELD_EDGE} ${EASE_COLORS} has-data-disabled:opacity-50 has-data-disabled:hover:bg-control`
 const BOX =
-  "grid size-4 flex-none place-items-center rounded-[calc(var(--radius-item)/2)] border-hairline border-border-strong bg-panel text-[11px] text-primary-foreground transition-[background-color,border-color] duration-120 ease-out *:scale-50 *:opacity-0 *:transition-[scale,opacity] *:duration-150 *:ease-snap group-data-selected/item:*:scale-100 group-data-selected/item:*:opacity-100 group-data-selected/item:border-primary group-data-selected/item:bg-primary motion-reduce:transition-none motion-reduce:*:transition-none"
+  "grid size-4 flex-none place-items-center rounded-[calc(var(--radius-item)/3)] border-hairline border-border-strong bg-panel text-[11px] text-primary-foreground transition-[background-color,border-color] duration-120 ease-out *:scale-50 *:opacity-0 *:transition-[scale,opacity] *:duration-150 *:ease-snap group-data-selected/item:*:scale-100 group-data-selected/item:*:opacity-100 group-data-selected/item:border-primary group-data-selected/item:bg-primary motion-reduce:transition-none motion-reduce:*:transition-none"
 
 const isGroup = <T extends string>(entry: ComboOption<T> | ComboGroup<T>): entry is ComboGroup<T> => "options" in entry
 
@@ -107,6 +107,7 @@ function Item<T extends string>({ option, multi }: { option: ComboOption<T>; mul
 
 export function Combobox<T extends string>(props: Shared<T> & (One<T> | Many<T>)) {
   const multi = props.values !== undefined
+  const [frame, setFrame] = useState<HTMLElement | null>(null)
   const flat = props.options.flatMap((entry) => (isGroup(entry) ? entry.options : [entry]))
   const labelOf = (value: T) => flat.find((option) => option.value === value)?.label ?? value
   const placeholder = props.placeholder ?? "Search"
@@ -154,6 +155,7 @@ export function Combobox<T extends string>(props: Shared<T> & (One<T> | Many<T>)
         </ComboboxChips>
       ) : (
         <div
+          ref={setFrame}
           data-field-frame=""
           className={cn(
             "flex min-w-0 items-stretch rounded-control",
@@ -187,6 +189,7 @@ export function Combobox<T extends string>(props: Shared<T> & (One<T> | Many<T>)
         </div>
       )}
       <ComboboxContent
+        anchor={frame}
         sideOffset={6}
         align="start"
         className={cn(
