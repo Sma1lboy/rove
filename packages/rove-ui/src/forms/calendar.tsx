@@ -79,7 +79,7 @@ export function Months({ months = 1, jump }: { months?: number; jump?: boolean }
             <CalendarWeeks>
               {(cell) => (
                 <CalendarDay value={cell.date} className={CELL}>
-                  {(state) => <span className={cn(DAY, PICKED, TODAY, MIDDLE)}>{state.label}</span>}
+                  {(state) => <span className={cn(DAY, PICKED, TODAY, MIDDLE)}>{state.label.replace(/\P{Nd}/gu, "")}</span>}
                 </CalendarDay>
               )}
             </CalendarWeeks>

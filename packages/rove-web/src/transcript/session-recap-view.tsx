@@ -56,7 +56,7 @@ export function SessionRecap({
         variant="row"
         aria-expanded={expanded}
         onClick={() => setExpanded(!expanded)}
-        className={`flex flex-wrap items-center gap-2 rounded-item px-2 py-2 hover:bg-hover touch:min-h-10 ${EASE_COLORS}`}
+        className={`flex flex-wrap items-center gap-2 rounded-item px-2 narrow:rounded-none narrow:px-4 py-2 hover:bg-hover touch:min-h-10 ${EASE_COLORS}`}
       >
         <Chevron right={!expanded} />
         <span className="font-semibold">{t("sessions.recap")}</span>
@@ -75,7 +75,7 @@ export function SessionRecap({
         </span>
       </Button>
       <Fold open={expanded}>
-        <div className="max-h-60 overflow-y-auto border-b-hairline border-line pb-2">
+        <div className="max-h-60 overflow-y-auto border-b-hairline border-line pb-2 narrow:border-b-0">
           {groups.flatMap((group) =>
             changes
               .filter((item) => item.group === group)
@@ -84,7 +84,7 @@ export function SessionRecap({
                   key={task.id}
                   variant="row"
                   onClick={() => open(task.id, tab)}
-                  className={`flex w-full items-center gap-2 rounded-item px-2 py-2 text-left hover:bg-hover touch:min-h-10 ${EASE_COLORS}`}
+                  className={`flex w-full items-center gap-2 rounded-item px-2 narrow:rounded-none narrow:px-4 py-2 text-left hover:bg-hover touch:min-h-10 ${EASE_COLORS}`}
                 >
                   <span className={PG_GROW} title={task.label}>
                     {task.label}

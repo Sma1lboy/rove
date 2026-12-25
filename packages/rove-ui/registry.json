@@ -1330,7 +1330,7 @@
       "type": "registry:ui",
       "categories": ["display"],
       "title": "Card",
-      "description": "A white box for one thing on the page: a title line, anything under it, and a bar of actions at the bottom. A block set into it gets a smaller corner than the card.",
+      "description": "A box for one thing on the page: a title line, anything under it, and a bar of actions at the bottom. A block set into it gets a smaller corner than the card.",
       "registryDependencies": ["@rove/theme", "@rove/cn"],
       "files": [
         {
