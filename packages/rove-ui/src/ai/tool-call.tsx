@@ -74,6 +74,7 @@ export function ToolPart({
 export function ToolCall({
   name,
   summary,
+  summaryTip,
   state,
   since,
   duration,
@@ -93,6 +94,7 @@ export function ToolCall({
 }: {
   name: string
   summary?: ReactNode
+  summaryTip?: string
   state: ToolState
   since?: number
   duration?: string
@@ -134,7 +136,15 @@ export function ToolCall({
         <span className={cn(TOOL_NAME, state === "running" && TOOL_RUNNING, state === "failed" && AI_TINT.danger)}>
           {name}
         </span>
-        {summary && <span className="min-w-0 flex-1 truncate font-mono text-meta">{summary}</span>}
+        {summary && (
+          <span
+            className="min-w-0 flex-1 truncate font-mono text-meta"
+            data-tip={summaryTip ?? (typeof summary === "string" ? summary : undefined)}
+            data-tip-cut=""
+          >
+            {summary}
+          </span>
+        )}
         <span className="sr-only">{says}</span>
         <span className={cn("flex flex-none items-center gap-2", !summary && "ml-auto")}>
           {took && <span className="font-sans text-meta text-subtle-foreground tabular-nums">{took}</span>}
@@ -172,11 +182,13 @@ export function ToolCall({
 
 export function ToolGroup({
   label,
+  labelTip,
   count,
   defaultOpen = false,
   children,
 }: {
   label: ReactNode
+  labelTip?: string
   count?: number
   defaultOpen?: boolean
   children: ReactNode
@@ -195,7 +207,13 @@ export function ToolGroup({
         <span className={LEAD} aria-hidden="true">
           <Chevron className={cn("text-subtle-foreground", open ? "" : "-rotate-90")} />
         </span>
-        <span className="min-w-0 truncate">{label}</span>
+        <span
+          className="min-w-0 truncate"
+          data-tip={labelTip ?? (typeof label === "string" ? label : undefined)}
+          data-tip-cut=""
+        >
+          {label}
+        </span>
         {count !== undefined && (
           <span className="font-sans text-meta text-subtle-foreground tabular-nums">{count}</span>
         )}
