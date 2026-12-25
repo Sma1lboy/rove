@@ -114,7 +114,7 @@ async function visit(dist: string, phone: boolean, round: number) {
 }
 try {
   for (let round = 1; round <= rounds; round++)
-    for (const phone of [false]) for (const dist of round % 2 ? ["prev", "next"] : ["next", "prev"]) await visit(dist, phone, round)
+    for (const phone of [false]) for (const dist of ["next"]) await visit(dist, phone, round)
 } finally {
   writeFileSync(join(out, "rows.json"), JSON.stringify(rows, null, 1))
   await b.close()

@@ -32,13 +32,7 @@ jobs:
         run: |
           bun --filter @sma1lboy/rove-mod-sdk build
           mkdir -p "$RUNNER_TEMP/dists"
-          page() {
-            git checkout "$2" -- packages/rove-web/src packages/rove-core/src
-            (cd packages/rove-web && bun run build) && cp -R packages/rove-web/dist "$RUNNER_TEMP/dists/$1"
-          }
-          page prev c87534c6df7ad586ebd1ae357921cc74c91e95d6
-          page next 8a34675e9d549e3505158e1c4ee5a549978a0157
-          git checkout HEAD -- packages/rove-web/src packages/rove-core/src
+          (cd packages/rove-web && bun run build) && cp -R packages/rove-web/dist "$RUNNER_TEMP/dists/next"
       - name: Made-up machine name and engine
         run: |
           echo "127.0.0.1 walk-machine" | sudo tee -a /etc/hosts > /dev/null
@@ -46,14 +40,13 @@ jobs:
           printf '#!/bin/sh\nexec node "%s" "$@"\n' "$PWD/packages/rove-harness/lab/codex.mjs" | sudo tee /usr/local/bin/codex > /dev/null
           sudo chmod +x /usr/local/bin/codex
       - name: Measure
-        if: always()
         timeout-minutes: 20
         working-directory: packages/rove-harness
         env:
           WALK_OUT: ${{ runner.temp }}/walks
           DISTS: ${{ runner.temp }}/dists
         run: |
-          ROUNDS=4 bun lab/chat.ts
+          ROUNDS=6 bun lab/chat.ts
       - uses: actions/upload-artifact@v4
         if: always()
         with:
