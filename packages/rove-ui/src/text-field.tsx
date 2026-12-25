@@ -11,7 +11,7 @@ export function ClearButton(props: { label: string; className?: string; onClick:
     <button
       type="button"
       aria-label={props.label}
-      className={`${SIDE} w-5 animate-fade-in motion-reduce:animate-none touch:w-9 ${props.className ?? "w-56 w-narrow:w-full"}`}
+      className={`${SIDE} w-5 animate-fade-in motion-reduce:animate-none touch:w-9 ${props.className ?? ""}`}
       onMouseDown={(e) => e.preventDefault()}
       onClick={props.onClick}
     >
