@@ -125,7 +125,7 @@ async function seed(h: Home, version: string, loginCommand: string, theme?: stri
   const limit = add(api$, "Add rate limiting to /auth", "otter")
   const dark = add(web$, "Dark mode for settings page", "lynx")
   const react = add(web$, "Upgrade React to 19", "ibis", undefined, "helper")
-  add(api$, "Write tests for limiter", "wren", ["--parent", limit.taskId])
+  const tests = add(api$, "Write tests for limiter", "wren", ["--parent", limit.taskId])
 
   sh(
     root,
@@ -159,7 +159,8 @@ HTML`,
   )
   sh(root, await worktree(h, dark.taskId), `printf ':root { color-scheme: dark; }\\n' > src/theme.css`, env)
 
-  api(h, ["engine-report", "--task-id", limit.taskId, "--tab", "tab-1", "--kind", "awaiting-input"])
+  api(h, ["engine-report", "--task-id", tests.taskId, "--tab", "tab-1", "--kind", "awaiting-input"])
+  api(h, ["gate-raise", "--task-id", limit.taskId, "--question", "Where should the rate-limit counters live?", "--option", "redis=Redis", "--option", "memory=In memory", "--option", "sqlite=SQLite file", "--recommend", "redis"])
   api(h, ["engine-report", "--task-id", dark.taskId, "--tab", "tab-1", "--kind", "turn-complete"])
   api(h, ["engine-report", "--task-id", react.taskId, "--tab", "tab-1", "--kind", "turn-failed"])
 

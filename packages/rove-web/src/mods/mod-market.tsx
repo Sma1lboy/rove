@@ -40,7 +40,7 @@ import {
 } from "../ui/pages/mods.ts"
 import { type BoardCard, ExampleBoard } from "../ui/pages/showcase.tsx"
 
-const FLOW_REF = "sma1lboy/rove-mods/github-flow"
+export const FLOW_REF = "sma1lboy/rove-mods/github-flow"
 const FLOW_ID = "rove.github-flow"
 const m = (key: string, params?: Record<string, string | number>): string => t(`mods.manage.${key}`, params)
 
@@ -124,7 +124,7 @@ export type Featured = "flow" | "kanban"
 const REFS = { flow: ["#231", "#228", "#226"], kanban: ["01", "02", "03"] } as const
 const TONES = { flow: ["accent", "attention", "success"], kanban: [undefined, "accent", "success"] } as const
 
-const boardOf = (id: Featured): BoardCard[] =>
+export const boardOf = (id: Featured): BoardCard[] =>
   REFS[id].map((ref, n) => ({
     ref,
     lane: m(`${id}Lane${n}`),
@@ -158,6 +158,7 @@ const ACTIONS_ROW = "flex flex-wrap items-center gap-x-4 gap-y-2"
 
 export function InstallFromGithub({ model, onDone }: { model: AppModel; onDone: () => void }) {
   const [open, setOpen] = useState(false)
+  const [spec, setSpec] = useState("")
   return (
     <div className={MOD_GROUP}>
       <Button variant="link" className="self-start" aria-expanded={open} onClick={() => setOpen(!open)}>
@@ -165,7 +166,7 @@ export function InstallFromGithub({ model, onDone }: { model: AppModel; onDone: 
       </Button>
       <Fold open={open}>
         <div className="flex max-w-md flex-col gap-2 p-px">
-          <InstallForm model={model} onDone={onDone} />
+          <InstallForm model={model} spec={spec} onSpec={setSpec} onDone={onDone} />
           <p className={MOD_CARD_DESC}>{m("installHint")}</p>
         </div>
       </Fold>

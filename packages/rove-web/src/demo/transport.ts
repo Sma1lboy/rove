@@ -263,6 +263,15 @@ export function answer(op: string, args: Obj = {}, now = Date.now()): Json {
     }
     return { delivered: true }
   }
+  if (
+    op === "attention.update" &&
+    args.action === "handle" &&
+    isObj(subscribed) &&
+    Array.isArray(subscribed.attention)
+  ) {
+    subscribed.attention = subscribed.attention.filter((row) => !isObj(row) || !args.key || row.episodeKey !== args.key)
+    return { updated: true }
+  }
   const routines = ops["routine.list"]
   if (op === "routine.update" && isObj(routines) && Array.isArray(routines.automations)) {
     for (const row of routines.automations) if (isObj(row) && row.id === args.id) Object.assign(row, args)
@@ -447,7 +456,7 @@ class DemoSocket {
         if (longDemo && op === "tab.send" && args?.taskId === LONG_CHAT.taskId)
           this.said("user", String(args.prompt ?? ""))
         for (const told of spaceNews()) this.onmessage?.({ data: JSON.stringify(told) })
-        if (op === "gate.answer")
+        if (op === "gate.answer" || op === "attention.update")
           this.onmessage?.({ data: JSON.stringify({ event: "tasks", data: answer("tasks.subscribe") }) })
       },
       delay,

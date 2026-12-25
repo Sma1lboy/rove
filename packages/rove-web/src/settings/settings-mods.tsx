@@ -2,7 +2,7 @@ import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { DIALOG_BODY, INPUT } from "@sma1lboy/rove-ui/dialog-recipes.ts"
 import { errorText } from "@sma1lboy/rove-ui/dialog.tsx"
 import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
-import { type FormEvent, useEffect, useState } from "react"
+import { type FormEvent, useEffect } from "react"
 import { t } from "../i18n/index.ts"
 import { useRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
@@ -91,15 +91,22 @@ export function askInstall(model: AppModel, spec: string, onDone: () => void): v
   dialog.set(<InstallDialog model={model} spec={spec} onDone={onDone} />)
 }
 
-export function InstallForm({ model, onDone }: { model: AppModel; onDone: () => void }) {
-  const [spec, setSpec] = useState("")
+export function InstallForm(props: {
+  model: AppModel
+  spec: string
+  onSpec: (spec: string) => void
+  onAsk?: () => void
+  onDone: () => void
+}) {
+  const { model, spec, onSpec } = props
   const ask = (e: FormEvent) => {
     e.preventDefault()
     const value = spec.trim()
     if (!value) return
+    props.onAsk?.()
     askInstall(model, value, () => {
-      setSpec("")
-      onDone()
+      onSpec("")
+      props.onDone()
     })
   }
   return (
@@ -111,7 +118,7 @@ export function InstallForm({ model, onDone }: { model: AppModel; onDone: () => 
         autoCapitalize="off"
         aria-label={t("mods.manage.installLabel")}
         placeholder="owner/repo"
-        onChange={(e) => setSpec(e.target.value)}
+        onChange={(e) => onSpec(e.target.value)}
       />
       <Button type="submit" disabled={!spec.trim()}>
         {t("mods.manage.install")}

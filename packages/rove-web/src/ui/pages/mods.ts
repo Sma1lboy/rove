@@ -41,3 +41,4 @@ export const MOD_CARD_NAME = "truncate font-sans text-body font-medium text-fore
 export const MOD_CARD_META = "min-w-0 truncate font-sans text-meta text-subtle-foreground"
 export const MOD_CARD_DESC = "m-0 line-clamp-2 font-sans text-meta text-muted-foreground"
 export const MOD_CARD_ICON = "size-8 flex-none rounded-sm"
+export const MOD_ABOUT = "m-0 font-sans text-body leading-[1.45] text-foreground"
