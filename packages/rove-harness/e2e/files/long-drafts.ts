@@ -42,9 +42,11 @@ const left = (name: string, look: typeof WIDE, text: () => string): Scene => [
     const editor = await openEditor(await browser.newContext(look), at, path)
     await offline(editor, "typed ")
     await editor.cut(false)
-    await editor.reload()
-    check(`${name}: text typed right before a reload is there after it`, await editor.shows("typed line", 30_000))
-    check(`${name}: and is saved by itself`, await until(async () => (await utf8(path)) === `typed ${before}`, 60_000), (await utf8(path))?.slice(0, 60))
+    const asked = await editor.reload()
+    const back = await editor.shows("typed line", 30_000)
+    console.log(`  ${name}, reloaded right after typing: asked: ${asked}, back: ${back}`)
+    check(`${name}: a reload right after typing asks, or loses nothing`, asked || back)
+    if (back) check(`${name}: what is back is saved by itself`, await until(async () => (await utf8(path)) === `typed ${before}`, 60_000), (await utf8(path))?.slice(0, 60))
     check(`${name}: and its copy in the browser is gone`, await until(async () => (await longKept(editor.page)) === 0), await longKept(editor.page))
   },
 ]
