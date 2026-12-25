@@ -1,5 +1,5 @@
 {
-  "use": "For each tool an agent runs in a turn, in the order it ran them.",
+  "use": "For each tool an agent runs in a turn, in the order it ran them. A summary or a group label too long for its row is cut and shows whole in a tip; pass summaryTip or labelTip when it is not plain text.",
   "avoid": "Not for a command's full output (TerminalOutput) or a request that needs an answer first (Approval).",
   "keys": [["Enter / Space", "Open or close the input and output"]],
   "related": ["chat-row", "reasoning", "approval", "terminal-output"]
