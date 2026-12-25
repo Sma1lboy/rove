@@ -206,6 +206,25 @@ test("a rename confirmed while the list is on its way does not show the old titl
   expect(titles.at(-1)).toBe("renamed elsewhere")
 })
 
+test("archived rows that could not be read are read again, and are not taken for none", async () => {
+  const { archivedUnread } = await import("../src/sessions/sessions-data.ts")
+  const { model, calls, timers } = modelHarness()
+  const reads = () => calls.filter((call) => call.op === "tasks.archived")
+  calls[0].resolve({ rev: 1, archivedKey: "k1", tasks: [], attention: [] })
+  await flush()
+  timers.length = 0
+  reads()[0]?.reject(new Error("no answer"))
+  await flush()
+  expect(archivedUnread(model.tasks.get())).toBe(true)
+  timers.shift()?.()
+  await flush()
+  expect(reads()).toHaveLength(2)
+  reads()[1]?.resolve({ archivedKey: "k1", archived: [] })
+  await flush()
+  expect(archivedUnread(model.tasks.get())).toBe(false)
+  expect(timers).toHaveLength(0)
+})
+
 test("archived rows arrive after the live ones, survive a patch that lands in between, and are not read again on reconnect", async () => {
   const { model, calls, push } = modelHarness()
   const reads = () => calls.filter((call) => call.op === "tasks.archived")

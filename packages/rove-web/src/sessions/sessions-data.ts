@@ -26,6 +26,9 @@ export function sessionRows(
   return pairs.map((pair) => pair.task)
 }
 
+export const archivedUnread = (payload: TasksPayload | null | undefined): boolean =>
+  !!payload?.archivedKey && !payload.archived
+
 export function sessionsFound(active: readonly TaskRow[], archived: readonly TaskRow[], needle: string): TaskRow[] {
   return [...active, ...archived].filter((task) => matchesSession(task, needle)).sort((a, b) => stamp(b) - stamp(a))
 }
