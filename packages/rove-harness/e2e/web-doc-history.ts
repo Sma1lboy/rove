@@ -1,4 +1,4 @@
-import { mkdir, readFile, readdir, rename, utimes, writeFile } from "node:fs/promises"
+import { mkdir, readFile, readdir, rename, rm, utimes, writeFile } from "node:fs/promises"
 import { dirname, join } from "node:path"
 import type { BrowserContext, Page } from "@playwright/test"
 import type { DocAuthor } from "@sma1lboy/rove-daemon/daemon/contracts/doc-contracts.ts"
@@ -144,8 +144,7 @@ async function deleted(context: BrowserContext, A: string): Promise<void> {
   check("and the file it replaced is in the trash", bytes.some((b) => b.equals(Buffer.from([1, 0, 2]))), bin)
 
   const kept = await onDisk("plan.md")
-  await list(page).getByRole("button", { name: "plan.md" }).click({ button: "right" })
-  await page.getByRole("menuitem", { name: "Delete" }).click()
+  await rm(join(dir, "plan.md"))
   await page.locator("[data-gone-doc]").getByRole("button", { name: "Restore", exact: true }).click()
   check("a document deleted while open comes back where it was", await until(async () => (await onDisk("plan.md")) === kept))
   await page.locator("[data-gone-doc]").waitFor({ state: "detached" })
