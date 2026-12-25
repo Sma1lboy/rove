@@ -27,7 +27,7 @@ const ROW_TONE = {
   action: `${ROW_PILL} bg-primary text-primary-foreground hover:bg-primary/88`,
 } as const
 const STACK =
-  "flex min-h-11 w-full flex-none flex-col justify-center gap-0.5 rounded-item px-2 py-2 text-left font-sans text-body text-foreground transition-[background-color] duration-120 ease-out motion-reduce:transition-none focus-visible:outline-none disabled:opacity-50 [&>:first-child]:font-medium"
+  "flex min-h-11 w-full flex-none flex-col justify-center gap-0.5 rounded-item px-2 py-2 text-left font-sans text-body text-foreground transition-[background-color] duration-120 ease-out motion-reduce:transition-none focus-visible:outline-none disabled:opacity-50 [&>:first-child]:font-medium [&:is([aria-checked=true],[aria-pressed=true])_.text-muted-foreground]:text-[color-mix(in_oklab,var(--muted-foreground)_85%,var(--foreground))]"
 export const SHEET_SEP = "mx-2 my-1 h-(--hairline) flex-none border-none bg-border has-[+[data-sheet-pill]]:hidden"
 
 export function Sheet(props: {

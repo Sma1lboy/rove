@@ -19,6 +19,7 @@ import {
   NAME,
   OPTION_DETAIL,
   OPTION_TEXT,
+  QUIET,
   ROW,
   ROWS,
   RULE,
@@ -149,7 +150,7 @@ export function SearchList(props: {
         <span className={NAME}>{item.text}</span>
       )}
       {item.dim && (
-        <span className={`${DIM} text-meta text-muted-foreground ${item.dimPath ? CLIP_HEAD : CLIP}`}>
+        <span className={`${DIM} text-meta ${QUIET} ${item.dimPath ? CLIP_HEAD : CLIP}`}>
           {item.dimPath ? <bdi>{item.dim}</bdi> : item.dim}
         </span>
       )}
@@ -210,7 +211,13 @@ function OptionBody(props: { option: Option; checked: boolean; digit?: number })
       ) : (
         <span className={CLIP}>{props.option.label}</span>
       )}
-      {props.option.note && <span className={`${DIM} flex-none text-meta text-warning`}>{props.option.note}</span>}
+      {props.option.note && (
+        <span
+          className={`${DIM} flex-none text-meta text-warning in-[.bg-selected]:text-[color-mix(in_oklab,var(--warning)_85%,var(--foreground))]`}
+        >
+          {props.option.note}
+        </span>
+      )}
       {props.checked ? (
         <span className={CHECK} aria-hidden="true">
           <Mark is="check" />
