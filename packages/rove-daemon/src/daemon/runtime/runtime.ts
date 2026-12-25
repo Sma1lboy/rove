@@ -126,6 +126,7 @@ export interface DaemonRuntimeAdapter {
     evidence: { readonly walkVendor: VendorId | null; readonly title: string },
   ): { command: string; vendor: VendorId } | null
   readEngineTurns(vendor: VendorId, transcriptPath: string): Promise<readonly AgentTurn[]>
+  sessionTranscript?(vendor: VendorId, sessionId: string, worktree: string): Promise<string | null>
   toolCallsNaming?(
     vendor: VendorId,
     sessionId: string,
