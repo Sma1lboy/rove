@@ -1,15 +1,17 @@
 "use client"
 import { useLook } from "@/lib/look"
+import { useLang } from "@/lib/use-lang"
 
 const LABEL = "font-mono text-meta text-muted-foreground"
 
 export function Surfaces() {
   const { style } = useLook()
+  const { t } = useLang()
   return (
     <div
       style={style}
       role="img"
-      aria-label="A canvas holding a panel, which holds an overlay, two rows and a segmented track with a raised thumb"
+      aria-label={t.surfaces}
       className="not-prose my-6 rounded-[calc(var(--radius-panel)+12px)] border-hairline border-border/60 bg-canvas p-3 text-foreground"
     >
       <p className={`px-3 pt-1 pb-3 ${LABEL}`}>bg-canvas</p>
