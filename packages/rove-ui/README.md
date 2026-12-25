@@ -84,7 +84,7 @@ Radii nest: the inner radius is the outer one minus the gap between them, and ne
 
 A pill or a circle stays round and takes no part in this, and so does anything a full corner radius away from the corner. A component writes no radius number: it uses the four names, or `calc(var(--radius-…) ± a step)`.
 
-`rounded-item`, `rounded-overlay` and `rounded-panel` get continuous corners (`corner-shape: var(--corner-shape)`, a squircle) in a browser that draws them. The rule sits in `@supports`, so Safari and Firefox keep the plain radius. Pills and circles are left round.
+`rounded-item`, `rounded-overlay` and `rounded-panel` get continuous corners (`corner-shape: var(--corner-shape)`, `superellipse(1.25)`: a little squarer than an arc, so the radius still reads as its size) in a browser that draws them. The rule sits in `@supports`, so Safari and Firefox keep the plain radius. Pills and circles are left round.
 
 2px is allowed in four places only: between rows stacked in a list and between segments in a track, between the two lines of one label, around the knob of a switch, and as room for a focus ring inside a scroller. Three things are sized by other rules: a glyph follows its text (10, 12, 14 or 16px), an unseen hit area grows a small control to 44px on a touch screen, and a task box in running text lines up with the letters beside it. A dialog's close button keeps a 3px overlap in a browser without `text-box`, and the distance a thumb moves under a press belongs to motion, not to spacing.
 
