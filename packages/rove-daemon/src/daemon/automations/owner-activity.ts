@@ -9,7 +9,9 @@ import type { RunnerDeps } from "./automation-runner.ts"
 
 export function chatMovedAt(taskId: string, tabId: string, homeDir?: string): number | undefined {
   try {
-    return statSync(join(headlessLiveDir(homeDir), `${taskId}.${tabId}.json`)).mtimeMs
+    const path = join(headlessLiveDir(homeDir), `${taskId}.${tabId}.json`)
+    const live = JSON.parse(readFileSync(path, "utf8")) as { working?: boolean; movedAt?: number }
+    return live.working !== true && typeof live.movedAt === "number" ? live.movedAt : statSync(path).mtimeMs
   } catch {
     return undefined
   }

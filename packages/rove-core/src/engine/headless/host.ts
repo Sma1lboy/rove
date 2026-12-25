@@ -138,6 +138,8 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
     session = await entry.headless.load().then((run) => run(rest, bridge.host))
   } catch (err) {
     io.say(`\x1b[31m${errorText(err)}\x1b[0m\n`)
+    live.set({ error: errorText(err) })
+    live.writeNow()
     process.exit(1)
   }
   const locked = session.lockedModes ?? []

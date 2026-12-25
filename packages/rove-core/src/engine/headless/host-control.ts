@@ -70,6 +70,7 @@ export function createModeSetter(opts: {
 }
 
 const TOOK_KEPT = 50
+const ENGINE_EXIT_MS = 3000
 
 const tookNow = (live: LiveStateStore, one: HeadlessTaken): void =>
   live.set({ took: [...(live.get().took ?? []).slice(1 - TOOK_KEPT), one] })
@@ -124,6 +125,7 @@ export function createControlDispatch(opts: {
           live.set({ modelError: message })
         },
       )
+    else if (got.op === "moved" && typeof got.at === "number") live.set({ movedAt: state.movedAt ?? got.at })
     else if (got.op === "effort" && typeof got.effort === "string" && got.effort) session.setEffort?.(got.effort)
     else if (
       got.op === "compactWindow" &&
@@ -303,12 +305,13 @@ export function createHostShutdown(opts: {
     for (const path of [livePath, controlPath]) if (path) rmSync(path, { force: true })
     process.stdout.write("\x1b[?2004l")
     if (process.stdin.isTTY) process.stdin.setRawMode(false)
-    void reporter
-      .report("session-end", turn.sessionId, "")
-      .catch(() => {})
-      .finally(() => {
-        reporter.close()
-        process.exit(code)
-      })
+    const engineGone = Promise.race([
+      session.done.catch(() => {}),
+      new Promise<void>((resolve) => setTimeout(resolve, ENGINE_EXIT_MS)),
+    ])
+    void Promise.all([reporter.report("session-end", turn.sessionId, "").catch(() => {}), engineGone]).finally(() => {
+      reporter.close()
+      process.exit(code)
+    })
   }
 }

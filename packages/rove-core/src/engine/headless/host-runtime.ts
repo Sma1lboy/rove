@@ -7,6 +7,7 @@ import type { createDaemonReporter } from "../hooks/daemon-reporter.ts"
 import type { EngineActivityDetail, EngineActivityKind } from "../hooks/hook-events.ts"
 import { knownFailure } from "../session/start-failure.ts"
 import { askQueue } from "./ask-queue.ts"
+import { thisBuild } from "./build.ts"
 import { followUps } from "./follow-ups.ts"
 import {
   ASK_REPLIED,
@@ -90,6 +91,7 @@ export function createLiveState(
 ): LiveStateStore {
   let state: Omit<HeadlessLive, "pid"> = {
     engine,
+    build: thisBuild(),
     followUps: true,
     followUpsKept: true,
     defersCards: true,
@@ -164,6 +166,7 @@ export function createHeadlessHostBridge(ctx: HeadlessHostContext): {
     const now = Date.now()
     live.set({
       working: true,
+      movedAt: now,
       error: null,
       failure: null,
       stopped: false,
@@ -341,7 +344,13 @@ function buildHostCallbacks(
       if (turn.interrupted) io.note("Interrupted.")
       else if (error) io.say(`\x1b[31m${error}\x1b[0m\n`)
       const said = turn.interrupted ? undefined : error
-      live.set({ ...idleTurn, ask: asking, error: said ?? null, failure: said ? knownFailure(engine, said) : null })
+      live.set({
+        ...idleTurn,
+        movedAt: Date.now(),
+        ask: asking,
+        error: said ?? null,
+        failure: said ? knownFailure(engine, said) : null,
+      })
       io.title(false)
       if (!asking && !turn.checkin)
         report(turn.interrupted ? "turn-interrupted" : error ? "turn-failed" : "turn-complete")

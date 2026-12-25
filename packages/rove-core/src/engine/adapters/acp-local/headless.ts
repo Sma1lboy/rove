@@ -1,6 +1,8 @@
 import { type ChildProcess, spawn } from "node:child_process"
 import type { HeadlessAsk, HeadlessHost, HeadlessMode, HeadlessRunner, HeadlessSession } from "../../headless/live.ts"
+import { openConversation } from "../../headless/reopen.ts"
 import { planOf } from "../../headless/turn-progress.ts"
+import { antigravityHistoryReader } from "../antigravity-local/history.ts"
 import { pickAutoApproveOption } from "./bridge-runner.ts"
 import { AcpClient } from "./client.ts"
 import { type AcpNewSessionResult, type AcpSessionUpdate, extractAcpText } from "./protocol.ts"
@@ -236,11 +238,12 @@ async function runAcpHeadless(
 
   try {
     await client.initialize()
-    await openAcpSession(client, state, host, args.resume).catch(async (err) => {
-      if (!args.resume) throw err
-      host.note(`could not resume ${args.resume}: ${err instanceof Error ? err.message : String(err)}`)
-      await openAcpSession(client, state, host)
-    })
+    await openConversation(
+      host,
+      (resume) => openAcpSession(client, state, host, resume),
+      args.resume,
+      async (id) => antigravityHistoryReader().transcriptPath(id, host.cwd),
+    )
   } catch (err) {
     client.close()
     child.kill()

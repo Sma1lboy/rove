@@ -38,6 +38,8 @@ export interface HeadlessTaken {
 
 export interface HeadlessLive {
   readonly pid: number
+  readonly build?: string
+  readonly movedAt?: number
   readonly engine: string
   readonly starting?: true
   readonly working: boolean
@@ -86,6 +88,7 @@ export type HeadlessControl =
   | { readonly op: "model"; readonly model: string }
   | { readonly op: "effort"; readonly effort: string }
   | { readonly op: "compactWindow"; readonly window: number | null }
+  | { readonly op: "moved"; readonly at: number }
 
 const SAFE = /^[A-Za-z0-9_-]{1,64}$/
 
@@ -128,6 +131,14 @@ export function headlessPid(path: string): number | null {
   try {
     const { pid } = JSON.parse(readFileSync(path, "utf8")) as HeadlessLive
     return typeof pid === "number" && alive(pid) ? pid : null
+  } catch {
+    return null
+  }
+}
+
+export function lastHeadless(path: string): Pick<HeadlessLive, "pid" | "error"> | null {
+  try {
+    return JSON.parse(readFileSync(path, "utf8")) as HeadlessLive
   } catch {
     return null
   }
