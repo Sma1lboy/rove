@@ -1,6 +1,7 @@
 export const SETTINGS_GROUP = "flex flex-col"
 export const SETTINGS_SAMPLE = "mt-2 flex min-w-0"
 export const SETTINGS_GROUP_LABEL = "m-0 px-4 pb-2 font-sans text-meta font-medium normal-nums text-subtle-foreground"
+export const SETTINGS_GROUP_FOOT = "order-last m-0 px-4 pt-2 text-meta leading-body text-subtle-foreground"
 export const SETTINGS_GROUP_HINT =
   "m-0 px-4 pb-2 text-meta leading-body text-subtle-foreground w-narrow:order-last w-narrow:pt-2 w-narrow:pb-0"
 const RULES =
