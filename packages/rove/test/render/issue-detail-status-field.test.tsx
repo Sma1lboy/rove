@@ -64,9 +64,10 @@ test("the engine's effort is picked on the same screen and leaves with the start
     drawer(OPEN_ISSUE, (o) => outcomes.push(o)),
     { width: 120, height: 60, providers: { dialog: true } },
   )
-  expect(await frame()).toContain("EFFORT")
+  expect(await frame()).not.toContain("EFFORT")
 
   act(() => mockInput.pressTab({ shift: true }))
+  expect(await frame()).toContain("EFFORT")
   act(() => mockInput.pressArrow("right"))
   act(() => mockInput.pressEnter())
   await settle()

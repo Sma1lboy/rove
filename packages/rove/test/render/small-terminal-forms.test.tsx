@@ -41,8 +41,18 @@ const forms: [string, (dialog: DialogContext) => void, string[], string][] = [
     ["NAME", "WORKSPACE", "DELIVER TO", "PROMPT", "TRIGGER", "SCHEDULE (FIVE-FIELD CRON)"],
     "[ create ]",
   ],
-  ["new story", story("create"), ["TITLE", "DESCRIPTION", "ENGINE", "WORKSPACE", "AFTER START"], "esc "],
-  ["story", story(undefined), ["WORKSPACE", "AFTER START", "TITLE", "DESCRIPTION", "STATUS", "ENGINE"], "esc "],
+  [
+    "new story",
+    story("create"),
+    ["TITLE", "DESCRIPTION", "ENGINE", "MODEL", "EFFORT", "WORKSPACE", "AFTER START"],
+    "esc ",
+  ],
+  [
+    "story",
+    story(undefined),
+    ["WORKSPACE", "AFTER START", "TITLE", "DESCRIPTION", "STATUS", "ENGINE", "MODEL", "EFFORT"],
+    "esc ",
+  ],
   [
     "decision",
     (dialog) =>

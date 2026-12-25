@@ -10,10 +10,9 @@ import { useEffect, useRef, useState } from "react"
 import { useT } from "../i18n"
 import { useBindings } from "../lib/keymap"
 import { type DialogContext, showDialog } from "../ui/dialog"
-import { ChipButton, ChipRow } from "../ui/dialog-parts"
+import { ChipRow } from "../ui/dialog-parts"
 import type { HandoffDraft } from "../workspace/handoff/handoff-drafts"
-import { EffortSection, useEffortText, useEnginePins } from "./engine-pick/engine-pins"
-import { ModelSection } from "./model-field"
+import { PinChips, PinSections, useEnginePins } from "./engine-pick/engine-pins"
 import { SessionComposer } from "./session-composer"
 import { SessionEngines } from "./session-engines"
 
@@ -47,7 +46,6 @@ export function ContinueEngineDialogView(
     if (props.draft?.vendor === of && props.draft.pins) return props.draft.pins
     return of === props.defaultVendor && props.defaultPins ? props.defaultPins : getLastEnginePick(of)
   })
-  const effortText = useEffortText(pins.choices)
   const [result, setResult] = useState<ChatForkPlan | { kind: "error"; message: string }>()
   const editor = useRef<TextareaRenderable | null>(null)
   const { plan, draft, onDraft, onPins } = props
@@ -136,10 +134,6 @@ export function ContinueEngineDialogView(
         return t("quickTask.loading")
     }
   }
-  const chip = (name: Field, label: string) =>
-    fields.includes(name) ? (
-      <ChipButton label={label} selected={field === name} tone="text" onPress={() => setField(name)} />
-    ) : null
   return (
     <SessionComposer
       title={t("terminal.engineExit.continueIn")}
@@ -160,27 +154,9 @@ export function ContinueEngineDialogView(
       }
     >
       <ChipRow choices={vendors} selected={pick} onPick={choose} />
-      {field === "model" ? (
-        <ModelSection
-          field={pins.model}
-          focused={true}
-          hint="↑/↓"
-          onFocus={() => setField("model")}
-          onSubmit={submit}
-        />
-      ) : null}
-      {field === (pins.choices.length > 0 ? "effort" : "engine") ? (
-        <EffortSection
-          choices={pins.choices}
-          effort={pins.effort}
-          focused={true}
-          onPick={pins.setEffort}
-          onFocus={() => setField("effort")}
-        />
-      ) : null}
+      <PinSections pins={pins} field={field} onField={setField} onSubmit={submit} />
       <box flexDirection="row" flexWrap="wrap" columnGap={1}>
-        {chip("model", pins.model.value.trim() || t("tasks.engineModel.label").toLowerCase())}
-        {chip("effort", pins.effort ? effortText(pins.effort) : t("tasks.changeEngine.effortLabel").toLowerCase())}
+        <PinChips pins={pins} field={field} onField={setField} />
       </box>
     </SessionComposer>
   )

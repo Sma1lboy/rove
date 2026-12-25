@@ -9,8 +9,8 @@ import { effortLabel } from "../../../tui/lib/effort-glyph"
 import { useTheme } from "../../context/theme"
 import { useT } from "../../i18n"
 import { useTerminalSize } from "../../lib/use-terminal-size"
-import { ChipRow, DialogSection } from "../../ui/dialog-parts"
-import { engineAcceptsModel, useModelField } from "../model-field"
+import { ChipButton, ChipRow, DialogSection } from "../../ui/dialog-parts"
+import { ModelSection, engineAcceptsModel, useModelField } from "../model-field"
 
 export type PinField = "model" | "effort"
 
@@ -94,5 +94,59 @@ export function EffortSection(props: {
         }}
       />
     </DialogSection>
+  )
+}
+
+export function PinSections(props: {
+  pins: EnginePinsField
+  field: string
+  onField: (field: PinField) => void
+  onSubmit: () => void
+}) {
+  const { pins, field } = props
+  return (
+    <>
+      {field === "model" ? (
+        <ModelSection
+          field={pins.model}
+          focused={true}
+          hint="↑/↓"
+          onFocus={() => props.onField("model")}
+          onSubmit={props.onSubmit}
+        />
+      ) : null}
+      {field === (pins.choices.length > 0 ? "effort" : "engine") ? (
+        <EffortSection
+          choices={pins.choices}
+          effort={pins.effort}
+          focused={true}
+          onPick={pins.setEffort}
+          onFocus={() => props.onField("effort")}
+        />
+      ) : null}
+    </>
+  )
+}
+
+export function PinChips(props: { pins: EnginePinsField; field: string; onField: (field: PinField) => void }) {
+  const { pins } = props
+  const t = useT()
+  const effortText = useEffortText(pins.choices)
+  const labels: Record<PinField, string> = {
+    model: pins.model.value.trim() || t("tasks.engineModel.label").toLowerCase(),
+    effort: pins.effort ? effortText(pins.effort) : t("tasks.changeEngine.effortLabel").toLowerCase(),
+  }
+  return (
+    <>
+      {pins.fields.map((name) => (
+        <ChipButton
+          key={name}
+          label={labels[name]}
+          selected={props.field === name}
+          tone="text"
+          onPress={() => props.onField(name)}
+        />
+      ))}
+    </>
   )
 }

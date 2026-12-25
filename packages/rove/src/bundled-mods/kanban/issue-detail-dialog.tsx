@@ -30,8 +30,8 @@ const DialogHeader = hostFn((h) => h.dialog.DialogHeader)
 const DialogSection = hostFn((h) => h.dialog.DialogSection)
 const getLastEnginePick = hostFn((h) => h.engines.getLastEnginePick)
 const useEnginePins = hostFn((h) => h.engines.useEnginePins)
-const ModelSection = hostFn((h) => h.engines.ModelSection)
-const EffortSection = hostFn((h) => h.engines.EffortSection)
+const PinSections = hostFn((h) => h.engines.PinSections)
+const PinChips = hostFn((h) => h.engines.PinChips)
 
 export type { IssueDetailOptions, IssueDetailOutcome } from "./issue-detail-contract"
 
@@ -311,7 +311,7 @@ export function IssueDetailDialogView(
               initialValue={form.opened.body}
               placeholder={t("kanban.detail.noDescription")}
               focused={field === "description"}
-              height={Math.max(3, Math.min(DESCRIPTION_ROWS, rows - 35))}
+              height={Math.max(3, Math.min(DESCRIPTION_ROWS, rows - 30))}
               wrapMode="word"
               onMouseUp={() => setField("description")}
               onContentChange={() => setDraftBody(bodyEl.current?.plainText ?? "")}
@@ -354,23 +354,9 @@ export function IssueDetailDialogView(
               />
             </DialogSection>
 
-            {pins.fields.includes("model") ? (
-              <ModelSection
-                field={pins.model}
-                focused={field === "model"}
-                hint="↑/↓"
-                onFocus={() => setField("model")}
-                onSubmit={commit}
-              />
-            ) : null}
-            <box paddingBottom={1}>
-              <EffortSection
-                choices={pins.choices}
-                effort={pins.effort}
-                focused={field === "effort"}
-                onPick={pins.setEffort}
-                onFocus={() => setField("effort")}
-              />
+            <PinSections pins={pins} field={field} onField={setField} onSubmit={commit} />
+            <box flexDirection="row" flexWrap="wrap" columnGap={1} flexShrink={0} paddingBottom={1}>
+              <PinChips pins={pins} field={field} onField={setField} />
             </box>
 
             <DialogSection

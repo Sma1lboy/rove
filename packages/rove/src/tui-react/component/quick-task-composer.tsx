@@ -19,8 +19,7 @@ import { usePromptPaste } from "../lib/use-prompt-paste"
 import { type DialogContext, showDialog } from "../ui/dialog"
 import { ChipButton, ChipRow, DialogField, DialogSection } from "../ui/dialog-parts"
 import { INPUT_SCROLL } from "../ui/input-scroll"
-import { EffortSection, useEffortText, useEnginePins } from "./engine-pick/engine-pins"
-import { ModelSection } from "./model-field"
+import { PinChips, PinSections, useEnginePins } from "./engine-pick/engine-pins"
 import { type QuickTaskField, quickTaskBindings } from "./quick-task-bindings"
 import { SessionComposer } from "./session-composer"
 import { SessionEngines } from "./session-engines"
@@ -67,7 +66,6 @@ function QuickTaskComposerView(
   const pins = useEnginePins(vendor, (of) =>
     of === props.defaultVendor && props.defaultPins ? props.defaultPins : getLastEnginePick(of),
   )
-  const effortText = useEffortText(pins.choices)
   const fields: readonly QuickTaskField[] = ["prompt", "attempts", "engine", ...pins.fields, "branch"]
   const field = fields.includes(wanted) ? wanted : "engine"
   const form = useFormDraft(props.draftKey, { prompt: "", baseRef: props.defaultBaseRef })
@@ -209,25 +207,7 @@ function QuickTaskComposerView(
         </DialogSection>
       ) : null}
 
-      {field === "model" ? (
-        <ModelSection
-          field={pins.model}
-          focused={true}
-          hint="↑/↓"
-          onFocus={() => setField("model")}
-          onSubmit={commit}
-        />
-      ) : null}
-
-      {field === (pins.choices.length > 0 ? "effort" : "engine") ? (
-        <EffortSection
-          choices={pins.choices}
-          effort={pins.effort}
-          focused={true}
-          onPick={pins.setEffort}
-          onFocus={() => setField("effort")}
-        />
-      ) : null}
+      <PinSections pins={pins} field={field} onField={setField} onSubmit={commit} />
 
       {field === "branch" ? (
         <DialogSection label={t("quickTask.branchLabel")} focused={true} onPress={() => setField("branch")}>
@@ -249,12 +229,7 @@ function QuickTaskComposerView(
         {chip("branch", baseRef || props.defaultBaseRef)}
         {chip("attempts", `${t("quickTask.attemptsLabel")} ${attempts}`)}
         {chip("engine", props.engineLabel(vendor))}
-        {pins.fields.includes("model")
-          ? chip("model", pins.model.value.trim() || t("tasks.engineModel.label").toLowerCase())
-          : null}
-        {pins.fields.includes("effort")
-          ? chip("effort", pins.effort ? effortText(pins.effort) : t("tasks.changeEngine.effortLabel").toLowerCase())
-          : null}
+        <PinChips pins={pins} field={field} onField={setField} />
       </box>
     </SessionComposer>
   )

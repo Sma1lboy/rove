@@ -22,9 +22,8 @@ import { pathIdentity, samePath } from "@sma1lboy/rove-daemon/path-identity.ts"
 import { sentDraft } from "../../state/drafts"
 import { clampCursor, stripNewlines } from "../../tui/component/new-task-dialog/state"
 import { taskGroupIn, taskGroupLabel, taskGroupTone } from "../../tui/panes/sidebar/task-group-view"
-import { EffortSection, useEnginePins } from "../component/engine-pick/engine-pins"
+import { PinChips, PinSections, useEnginePins } from "../component/engine-pick/engine-pins"
 import { FailureHint } from "../component/failure-hint"
-import { ModelSection } from "../component/model-field"
 import { useNotifications } from "../context/notifications"
 import { useTheme } from "../context/theme"
 import { useT } from "../i18n"
@@ -87,8 +86,8 @@ export const pageHost = {
     quickForkDefaultVendor,
     getLastEnginePick,
     useEnginePins,
-    ModelSection,
-    EffortSection,
+    PinSections,
+    PinChips,
   },
   drafts: { useFormDraft, sentDraft },
   attachments: { asAttachmentPaths, captureClipboardAttachment, usePromptPaste },

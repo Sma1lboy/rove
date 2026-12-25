@@ -104,6 +104,7 @@ export function ChipButton(props: {
   selected: boolean
   onPress: () => void
   tone?: "muted" | "text"
+  paddingBottom?: number
 }) {
   const { theme } = useTheme()
   const label = (
@@ -135,6 +136,7 @@ export function ChipButton(props: {
       borderColor={props.selected ? theme.primary : theme.borderSubtle}
       paddingLeft={2}
       paddingRight={2}
+      {...(props.paddingBottom === undefined ? {} : { paddingBottom: props.paddingBottom })}
       onMouseUp={props.onPress}
     >
       {label}
@@ -150,21 +152,14 @@ export function ChipRow<T extends string>(props: {
   paddingBottom?: number
 }) {
   return (
-    <box
-      flexDirection="row"
-      flexWrap="wrap"
-      alignItems="flex-start"
-      columnGap={1}
-      rowGap={0}
-      flexShrink={0}
-      paddingBottom={props.paddingBottom}
-    >
+    <box flexDirection="row" flexWrap="wrap" alignItems="flex-start" columnGap={1} rowGap={0} flexShrink={0}>
       {props.choices.map((choice) => (
         <ChipButton
           key={choice}
           label={props.display ? props.display(choice) : choice}
           selected={choice === props.selected}
           onPress={() => props.onPick(choice)}
+          {...(props.paddingBottom === undefined ? {} : { paddingBottom: props.paddingBottom })}
         />
       ))}
     </box>
