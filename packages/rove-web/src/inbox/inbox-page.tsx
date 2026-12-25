@@ -26,7 +26,7 @@ import { compactAge, inboxBadge } from "./inbox.ts"
 export function InboxBotFilter({ bot, onClear }: { bot: TaskRow; onClear: () => void }) {
   return (
     <Button variant="pill" aria-label={t("inbox.showAll")} title={t("inbox.showAll")} onClick={onClear}>
-      <BotAvatar task={bot} className={BOT_AVATAR_INLINE} />
+      <BotAvatar task={bot} className={BOT_AVATAR_INLINE} still />
       {bot.label}
       <Mark is="x" />
     </Button>
