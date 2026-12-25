@@ -88,7 +88,7 @@ iframe.on { visibility: visible; }
   const count = Object.getOwnPropertyDescriptor(HTMLCollection.prototype, "length").get
   const FOREIGN = ["link", "iframe", "frame", "frameset", "object", "embed"]
   wrap(DOMParser, "parseFromString", (native) => function parseFromString(text, type) {
-    const doc = apply(native, this, [`${text}`, `${type}`])
+    const doc = apply(native, this, [clean(text), `${type}`])
     for (let i = 0; i < FOREIGN.length; i++)
       if (apply(count, apply(byTag, doc, ["http://www.w3.org/1999/xhtml", FOREIGN[i]]), [])) throw new TypeError("not available in a preview")
     return doc
@@ -244,7 +244,7 @@ iframe.on { visibility: visible; }
 <script>
 "use strict"
 const GUARD = document.getElementById("guard").textContent
-const GUARD_HASH = "sha256-xysGOdz3irEZyFx4r8s34i6dnC5J+yzZ3wG6X9txVLs="
+const GUARD_HASH = "sha256-c7wLw23jgNX2Vq28eua1isGwJlWtAOvaQiX9jlaIth4="
 const POLICY = `script-src '${GUARD_HASH}' 'unsafe-eval' blob:${window.trustedTypes ? "; require-trusted-types-for 'script'; trusted-types default" : ""}`
 let inner = null
 const sandboxed = self.origin === "null"

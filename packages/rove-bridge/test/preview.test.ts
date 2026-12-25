@@ -369,8 +369,9 @@ describe("a preview that has to share Rove's address", () => {
     const dropped = new Promise((resolve) => {
       live.onclose = resolve
     })
+    live.onopen = () => live.send("hi")
     await new Promise((resolve) => {
-      live.onopen = resolve
+      live.onmessage = resolve
     })
     localProxy.revokeCredential(OWNER)
     await dropped

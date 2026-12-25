@@ -217,13 +217,7 @@ export const TOGETHER: readonly Scene[] = [
   ["the browser has no room for the text", async ({ browser, at, check }, file) => {
     for (const [name, look, widths] of [["desktop", WIDE, [1440]], ["narrow panel", { viewport: { width: 700, height: 900 } }, [700]], ["phone", PHONE, [390, 375]]] as const) {
       const path = await file(`full-${name}.txt`, "one")
-      const context = await browser.newContext(look)
-      await context.addInitScript(() => {
-        IDBFactory.prototype.open = () => {
-          throw new DOMException("no room", "QuotaExceededError")
-        }
-      })
-      const { page, type, conflict, text, act } = await openEditor(context, at, path)
+      const { page, type, conflict, text, act } = await openEditor(await browser.newContext(look), at, path)
       const note = page.getByText("Not stored yet: save or copy this text.").filter({ visible: true })
       await type(" first")
       await writeFile(path, "theirs")
@@ -239,28 +233,19 @@ export const TOGETHER: readonly Scene[] = [
       check(`${name}: the editor says the text is not stored`, await until(() => note.isVisible()))
       const cut = await cutNotes(page, "unstored", widths)
       check(`${name}: and says it in full`, cut.length === 0, cut)
-      const drafts = () => Object.entries(localStorage).filter(([key]) => key.startsWith("rove.web.textDraft"))
-      const kept = await page.evaluate(drafts)
       const asked = page.waitForEvent("dialog", { timeout: 10_000 }).catch(() => null)
       await page.close({ runBeforeUnload: true })
       const dialog = await asked
-      const closed = page.isClosed()
-      check(`${name}: closing the page asks when the text has no room`, dialog?.type() === "beforeunload", { before: kept })
-      if (!dialog) {
-        const after = await context.newPage()
-        await after.goto(at.url)
-        console.log(`  not asked, the page was ${closed ? "closed already" : "still open"}; kept before: ${JSON.stringify(kept)}, after: ${JSON.stringify(await after.evaluate(drafts))}`)
-        continue
-      }
-      await dialog.dismiss()
+      check(`${name}: closing the page asks when the text has no room`, dialog?.type() === "beforeunload")
+      await dialog?.dismiss()
       check(`${name}: and the text is still in the editor`, (await text()).includes("and more than fits"), await text())
       await page.evaluate(() => {
         for (const key of Object.keys(localStorage)) if (key.startsWith("fill")) localStorage.removeItem(key)
       })
       check(`${name}: the note goes once there is room`, await until(async () => (await note.count()) === 0))
       await act("Keep my edits")
-      const short = await cutNotes(page, "held", widths)
-      check(`${name}: the note about edits that were kept is shown in full`, short.length === 0, short)
+      const kept = await cutNotes(page, "held", widths)
+      check(`${name}: the note about edits that were kept is shown in full`, kept.length === 0, kept)
     }
   }],
   ["desktop and phone", async ({ browser, at, check }, file) => {

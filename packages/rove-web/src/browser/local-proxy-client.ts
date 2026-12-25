@@ -96,17 +96,17 @@ function addTraffic(bytes: number): void {
   if (bytes > 0) proxyTrafficBytes.set(proxyTrafficBytes.get() + bytes)
 }
 
-function postToWorker(worker: ServiceWorker, message: Record<string, unknown>): Promise<unknown> {
+function postToWorker(worker: ServiceWorker, message: Record<string, unknown>): Promise<boolean> {
   return new Promise((resolve) => {
     const ch = new MessageChannel()
     const timer = window.setTimeout(() => {
       ch.port1.close()
       resolve(false)
     }, SW_READY_TIMEOUT_MS)
-    ch.port1.onmessage = (ev) => {
+    ch.port1.onmessage = () => {
       window.clearTimeout(timer)
       ch.port1.close()
-      resolve(ev.data)
+      resolve(true)
     }
     try {
       worker.postMessage(message, [ch.port2])
@@ -125,8 +125,7 @@ export async function handleSwProxyFetch(
   portsOpen = canUseLocalProxy(true),
 ): Promise<void> {
   const path = typeof data.path === "string" ? data.path : ""
-  const recording = /^\/media\/[\w-]{32}$/.test(path)
-  if (!recording && !(portsOpen && path.startsWith("/__port/"))) {
+  if (!portsOpen || !path.startsWith("/__port/")) {
     port.postMessage({ type: "error", message: "invalid proxy path" })
     port.close()
     return
@@ -329,25 +328,21 @@ async function waitForController(): Promise<ServiceWorker | null> {
   })
 }
 
-async function registeredWorker(): Promise<ServiceWorker | null> {
-  const reg = await navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" })
-  await navigator.serviceWorker.ready
-  return reg.active ?? (await waitForController())
-}
-
 export function ensureProxyWorker(isRelayed = relayed): Promise<boolean> {
   if (typeof window === "undefined" || !("serviceWorker" in navigator)) return Promise.resolve(false)
   installHostListeners(isRelayed)
   if (workerReadyPromise) return workerReadyPromise
   workerReadyPromise = (async () => {
     try {
-      const worker = await registeredWorker()
+      const reg = await navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" })
+      await navigator.serviceWorker.ready
+      const worker = reg.active ?? (await waitForController())
       if (!worker) return false
       const acked = await postToWorker(worker, { type: "rove.proxyHost", mode: isRelayed ? "relay" : "direct" })
       if (!acked) return false
       if (!navigator.serviceWorker.controller) await waitForController()
-      workerReady = true
-      return true
+      workerReady = navigator.serviceWorker.controller !== null || reg.active !== null
+      return workerReady
     } catch {
       workerReadyPromise = null
       workerReady = false
@@ -355,27 +350,6 @@ export function ensureProxyWorker(isRelayed = relayed): Promise<boolean> {
     }
   })()
   return workerReadyPromise
-}
-
-let mediaPage: Promise<string | null> | null = null
-
-export function relayMediaPage(): Promise<string | null> {
-  if (mediaPage || !("serviceWorker" in navigator)) return mediaPage ?? Promise.resolve(null)
-  installHostListeners(true)
-  mediaPage = (async () => {
-    const worker = (await registeredWorker()) && (await waitForController())
-    if (!worker) return null
-    navigator.serviceWorker.addEventListener(
-      "controllerchange",
-      () => {
-        mediaPage = null
-      },
-      { once: true },
-    )
-    const reply = await postToWorker(worker, { type: "rove.mediaPing" })
-    return (reply as { media?: string } | null)?.media ?? null
-  })().catch(() => null)
-  return mediaPage
 }
 
 export async function requestProxyGrant(
