@@ -44,6 +44,8 @@ export function Chip({
         tone && TONE[tone],
         className,
       )}
+      data-tip={typeof children === "string" ? children : undefined}
+      data-tip-cut=""
     >
       {children}
     </span>

@@ -32,6 +32,7 @@
     "range-with-presets": "`range` gives two inputs and a start–end value; each entry in `presets` is a button under the calendar that fills both dates.",
     "states": "`invalid` turns the border red until a date is picked; `disabled` dims the field and blocks typing and the calendar."
   },
+  "open": { "main": "press", "range-with-presets": "press" },
   "zh": {
     "description": "可以输入也可以从日历里选的日期，单日或起止。",
     "use": "表单里的日期，或一个开始和一个结束。",

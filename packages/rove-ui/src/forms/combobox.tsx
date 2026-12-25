@@ -169,18 +169,18 @@ export function Combobox<T extends string>(props: Shared<T> & (One<T> | Many<T>)
             spellCheck={false}
             onFocus={(e) => e.currentTarget.select()}
           />
+          <ComboboxTrigger
+            aria-label={props.openLabel ?? `Show ${props.label.toLowerCase()}`}
+            className={`${SIDE} order-last pr-3 pl-2 data-open:text-foreground touch:pl-3`}
+          >
+            <Chevron className="in-data-open:rotate-180" />
+          </ComboboxTrigger>
           <ComboboxClear
             aria-label={props.clearLabel ?? "Clear"}
             className={`${SIDE} w-6 animate-fade-in motion-reduce:animate-none touch:w-9`}
           >
             <Icon name="close" size="xs" />
           </ComboboxClear>
-          <ComboboxTrigger
-            aria-label={props.openLabel ?? `Show ${props.label.toLowerCase()}`}
-            className={`${SIDE} pr-3 pl-2 data-open:text-foreground touch:pl-3`}
-          >
-            <Chevron className="in-data-open:rotate-180" />
-          </ComboboxTrigger>
         </div>
       )}
       <ComboboxContent

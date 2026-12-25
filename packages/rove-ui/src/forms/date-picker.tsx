@@ -109,12 +109,12 @@ export function DatePicker(props: Shared & (One | Span)) {
           />
         </>
       )}
+      <DatePickerTrigger className={`${SIDE} order-last pr-3 pl-2 data-open:text-foreground touch:pl-3`}>
+        <Icon name="calendar" size="sm" />
+      </DatePickerTrigger>
       <DatePickerClear aria-label={props.clearLabel ?? "Clear"} className={`${SIDE} w-6 data-empty:hidden touch:w-9`}>
         <Icon name="close" size="xs" />
       </DatePickerClear>
-      <DatePickerTrigger className={`${SIDE} pr-3 pl-2 data-open:text-foreground touch:pl-3`}>
-        <Icon name="calendar" size="sm" />
-      </DatePickerTrigger>
       <DatePickerContent sideOffset={6} align="start" className={cn(POPUP, "max-w-[calc(100vw-16px)] gap-3 p-3")}>
         <Months months={months} />
         {props.presets && props.presets.length > 0 && (
