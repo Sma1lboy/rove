@@ -197,6 +197,7 @@ export function KanbanPage(props: {
         repoRoot: board.repoRoot,
         issue: { ...issue, ...patch },
         vendor: outcome.vendor,
+        pins: outcome.pins,
         placement: outcome.placement,
         jump: outcome.jump,
       })
@@ -242,9 +243,7 @@ export function KanbanPage(props: {
         void props.onStartChat({
           repoRoot: board.repoRoot,
           issue: created,
-          vendor: outcome.start.vendor,
-          placement: outcome.start.placement,
-          jump: outcome.start.jump,
+          ...outcome.start,
         })
       } catch (err) {
         console.error("[rove kanban] issue create failed:", err)

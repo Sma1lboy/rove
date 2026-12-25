@@ -6,6 +6,7 @@ import {
   attachmentLabel,
   captureClipboardAttachment,
 } from "@sma1lboy/rove-core/lib/node/attachments.ts"
+import { type EnginePick, getLastEnginePick } from "@sma1lboy/rove-core/state/prefs/vendor-prefs.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/task.ts"
 import { nextVendorWithin } from "@sma1lboy/rove-core/types/vendor.ts"
 import { useRef, useState } from "react"
@@ -18,7 +19,8 @@ import { usePromptPaste } from "../lib/use-prompt-paste"
 import { type DialogContext, showDialog } from "../ui/dialog"
 import { ChipButton, ChipRow, DialogField, DialogSection } from "../ui/dialog-parts"
 import { INPUT_SCROLL } from "../ui/input-scroll"
-import { quickTaskBindings } from "./quick-task-bindings"
+import { PinChips, PinSections, useEnginePins } from "./engine-pick/engine-pins"
+import { type QuickTaskField, quickTaskBindings } from "./quick-task-bindings"
 import { SessionComposer } from "./session-composer"
 import { SessionEngines } from "./session-engines"
 
@@ -29,6 +31,7 @@ export interface QuickTaskComposerOptions {
   readonly repoLabel: string
   readonly engines: readonly VendorId[]
   readonly defaultVendor: VendorId
+  readonly defaultPins?: EnginePick
   readonly defaultBaseRef: string
   readonly engineLabel: (vendor: VendorId) => string
 }
@@ -47,9 +50,6 @@ export interface QuickTaskResult {
 
 const ATTEMPT_CHOICES: readonly string[] = ["1", "2", "3", "4", "5"]
 
-type Field = "prompt" | "attempts" | "engine" | "branch"
-const FIELDS: readonly Field[] = ["prompt", "attempts", "engine", "branch"]
-
 function QuickTaskComposerView(
   props: QuickTaskComposerOptions & {
     onSubmit: (result: QuickTaskResult) => void
@@ -59,10 +59,15 @@ function QuickTaskComposerView(
   const { theme } = useTheme()
   const t = useT()
 
-  const [field, setField] = useState<Field>("prompt")
+  const [wanted, setField] = useState<QuickTaskField>("prompt")
   const editor = useRef<TextareaRenderable | null>(null)
   const [attempts, setAttempts] = useState(1)
   const [vendor, setVendor] = useState<VendorId>(props.defaultVendor)
+  const pins = useEnginePins(vendor, (of) =>
+    of === props.defaultVendor && props.defaultPins ? props.defaultPins : getLastEnginePick(of),
+  )
+  const fields: readonly QuickTaskField[] = ["prompt", "attempts", "engine", ...pins.fields, "branch"]
+  const field = fields.includes(wanted) ? wanted : "engine"
   const form = useFormDraft(props.draftKey, { prompt: "", baseRef: props.defaultBaseRef })
   const { baseRef } = form.now
   const [attachments, setAttachments] = useState<readonly string[]>([])
@@ -81,10 +86,7 @@ function QuickTaskComposerView(
   }
 
   function cycleField(dir: 1 | -1): void {
-    setField((f) => {
-      const i = FIELDS.indexOf(f)
-      return FIELDS[(i + dir + FIELDS.length) % FIELDS.length] ?? "prompt"
-    })
+    setField(fields[(fields.indexOf(field) + dir + fields.length) % fields.length] ?? "prompt")
   }
   function stepAttempts(dir: 1 | -1): void {
     setAttempts((n) => Math.min(ATTEMPT_CHOICES.length, Math.max(1, n + dir)))
@@ -110,6 +112,7 @@ function QuickTaskComposerView(
     props.onSubmit({
       prompt: prompt.trim(),
       vendor,
+      ...pins.picked(),
       baseRef: baseRef.trim() || props.defaultBaseRef,
       attachments,
       attempts,
@@ -123,13 +126,15 @@ function QuickTaskComposerView(
       cycleField,
       stepAttempts,
       stepEngine,
+      stepEffort: pins.stepEffort,
+      moveModel: pins.model.moveCursor,
       commit,
       pasteAttachment,
       removeLastAttachment: () => setAttachments((prev) => prev.slice(0, -1)),
     }),
   }))
 
-  const chip = (name: Field, label: string) => (
+  const chip = (name: QuickTaskField, label: string) => (
     <ChipButton label={label} selected={field === name} tone="text" onPress={() => setField(name)} />
   )
   return (
@@ -202,6 +207,8 @@ function QuickTaskComposerView(
         </DialogSection>
       ) : null}
 
+      <PinSections pins={pins} field={field} onField={setField} onSubmit={commit} />
+
       {field === "branch" ? (
         <DialogSection label={t("quickTask.branchLabel")} focused={true} onPress={() => setField("branch")}>
           <DialogField focused={true}>
@@ -222,6 +229,7 @@ function QuickTaskComposerView(
         {chip("branch", baseRef || props.defaultBaseRef)}
         {chip("attempts", `${t("quickTask.attemptsLabel")} ${attempts}`)}
         {chip("engine", props.engineLabel(vendor))}
+        <PinChips pins={pins} field={field} onField={setField} />
       </box>
     </SessionComposer>
   )

@@ -6,7 +6,11 @@ import {
   issueChatTaskTitle,
   issueProjectPrompt,
 } from "@sma1lboy/rove-core/state/issues/issue-chat.ts"
-import { setLastActiveVendor } from "@sma1lboy/rove-core/state/prefs/vendor-prefs.ts"
+import {
+  type EnginePick,
+  setLastActiveVendor,
+  setLastEnginePick,
+} from "@sma1lboy/rove-core/state/prefs/vendor-prefs.ts"
 import { addSavedRepo } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import type { Task, VendorId } from "@sma1lboy/rove-core/types/task.ts"
 import type { Issue } from "@sma1lboy/rove-daemon/daemon/stores/issues-store.ts"
@@ -19,14 +23,15 @@ export interface IssueChatStart {
   readonly repoRoot: string
   readonly issue: Issue
   readonly vendor: VendorId
+  readonly pins: EnginePick
   readonly placement: IssueChatPlacement
   readonly jump: boolean
 }
 
 export interface IssueChatOrchestrator {
-  createTask(input: { repo: string; title?: string; vendor?: VendorId }): Promise<Task>
+  createTask(input: { repo: string; title?: string; vendor?: VendorId } & EnginePick): Promise<Task>
   ensureProject(repo: string): Promise<string>
-  openDirectoryTask(input: { dir: string; vendor?: VendorId }): Promise<Task>
+  openDirectoryTask(input: { dir: string; vendor?: VendorId } & EnginePick): Promise<Task>
   ensureWorktree(id: string): Promise<string>
   mutateIssue(repoRoot: string, op: unknown): Promise<unknown>
 }
@@ -59,18 +64,19 @@ export function useIssueChat(
   }
 
   async function startProjectTab(request: IssueChatStart, api: string): Promise<void> {
-    const { repoRoot, issue, vendor } = request
+    const { repoRoot, issue, vendor, pins } = request
     await orch.mutateIssue(repoRoot, { type: "setStatus", id: issue.id, status: "doing" }).catch((err: unknown) => {
       console.error("[rove kanban] issue setStatus failed:", err)
       hooks.notifyError(t("kanban.statusFailed", { id: String(issue.id), error: userFacingErrorMessage(err) }))
     })
-    const child = await orch.openDirectoryTask({ dir: await orch.ensureProject(repoRoot), vendor })
+    const child = await orch.openDirectoryTask({ dir: await orch.ensureProject(repoRoot), vendor, ...pins })
     const spawn = buildIssueChatBackgroundSpawn({
       issue,
       taskId: child.id,
       repoRoot,
       worktreePath: taskCwd(child),
       vendor,
+      pins,
       api,
       kind: child.kind,
       prompt: issueProjectPrompt(issue, api),
@@ -87,16 +93,16 @@ export function useIssueChat(
   }
 
   async function startWorktreeTask(request: IssueChatStart, api: string): Promise<{ task: Task }> {
-    const { repoRoot, issue, vendor } = request
+    const { repoRoot, issue, vendor, pins } = request
     setLastActiveVendor(vendor)
     addSavedRepo(repoRoot)
-    const task = await orch.createTask({ repo: repoRoot, title: issueChatTaskTitle(issue), vendor })
+    const task = await orch.createTask({ repo: repoRoot, title: issueChatTaskTitle(issue), vendor, ...pins })
     await orch.mutateIssue(repoRoot, { type: "link", id: issue.id, taskId: task.id }).catch((err: unknown) => {
       console.error("[rove kanban] issue link failed:", err)
       hooks.notifyError(t("kanban.linkFailed", { id: String(issue.id), error: userFacingErrorMessage(err) }))
     })
     const worktreePath = await orch.ensureWorktree(task.id)
-    const spawn = buildIssueChatBackgroundSpawn({ issue, taskId: task.id, repoRoot, worktreePath, vendor, api })
+    const spawn = buildIssueChatBackgroundSpawn({ issue, taskId: task.id, repoRoot, worktreePath, vendor, pins, api })
     getDefaultPtyRegistry().acquire(spawn.ptyKey, worktreePath, {
       command: spawn.command,
       initialInput: spawn.initialInput,
@@ -109,6 +115,7 @@ export function useIssueChat(
   }
 
   async function start(request: IssueChatStart): Promise<void> {
+    setLastEnginePick(request.vendor, request.pins)
     try {
       const api = roveApiInvocation()
       if (request.placement === "project") {

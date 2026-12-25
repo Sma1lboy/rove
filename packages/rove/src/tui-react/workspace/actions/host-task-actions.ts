@@ -41,6 +41,7 @@ import { runAgainBase, runAgainDraftKey } from "../handoff/quick-fork"
 import { remoteTaskOf } from "../hub-singleton.ts"
 import { abortOperationAction } from "./abort-operation-action"
 import { archiveTaskAction } from "./archive-task-action"
+import { runningEngineOf } from "./change-engine-action"
 import { landTaskAction } from "./land-task-action"
 import { publishTaskAction } from "./publish-task-action"
 import { rerunChecksAction } from "./rerun-checks-action"
@@ -258,6 +259,7 @@ export function useWorkspaceTaskActions(deps: WorkspaceTaskActionDeps): Workspac
     }),
     pickProject: (projects, ungrouped) => ProjectPickerDialog.show(dialog, { projects, ungrouped }),
     pickEngine: (opts) => EnginePickerDialog.show(dialog, opts),
+    runningEngine: (task) => runningEngineOf(deps, task),
     engineIds: (id) => {
       const there = remoteTaskOf(id)
       if (!there) return undefined

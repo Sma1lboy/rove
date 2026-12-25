@@ -1,3 +1,4 @@
+import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import { taskPrompt } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import {
   type ExternalStore,
@@ -10,7 +11,6 @@ import type { Task, TaskId } from "@sma1lboy/rove-core/types/task.ts"
 import { CURRENT_VERSION, type UpdateInfo } from "@sma1lboy/rove-core/version.ts"
 import { ensureDaemonReachable, restartDaemon } from "@sma1lboy/rove-daemon/client/daemon-process.ts"
 import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
-import type { DaemonRpcClient } from "@sma1lboy/rove-daemon/client/rpc.ts"
 import {
   type CellPixelSize,
   type ChannelName,
@@ -286,7 +286,11 @@ export class RemoteOrchestrator {
   readonly keybindingsRevSignal = (): ReadableState<number | null> => this.keybindingsRevAcc
   readonly keybindingsRevStore = (): ExternalStore<number | null> => this.keybindingsRevAcc
 
-  readonly rpc: DaemonRpcClient = { request: (name, payload) => this.client.request(name, payload) }
+  readonly rpc: DaemonRpc = {
+    request: (name, payload) => this.client.request(name, payload),
+    subscribe: (opts) => this.client.subscribe(opts),
+    onChannel: (channel, handler) => this.client.onChannel(channel, handler),
+  }
 
   async restartDaemon(): Promise<void> {
     await restartDaemon().catch(() => {})

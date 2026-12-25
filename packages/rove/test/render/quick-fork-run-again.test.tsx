@@ -67,11 +67,12 @@ describe("runAgainTask", () => {
     expect(s.errors).toEqual([])
   })
 
-  test("the child forks from the SOURCE's base ref and engine, not the defaults", async () => {
+  test("the child forks from the SOURCE's base ref, engine, model and effort, not the defaults", async () => {
     const s = stub()
+    const pins = { model: "gpt-6", modelEffort: "high" }
     // biome-ignore lint/suspicious/noExplicitAny: structural stub.
-    await runAgainTask(s.orch as any, task({ baseRef: "release/2", vendor: "codex" }), s.hooks)
-    expect(s.created).toEqual([{ repo: "/repos/rove", baseRef: "release/2", vendor: "codex" }])
+    await runAgainTask(s.orch as any, task({ vendor: "codex", ...pins }), s.hooks)
+    expect(s.created).toEqual([{ repo: "/repos/rove", baseRef: "release/2", vendor: "codex", ...pins }])
     expect(s.entered).toEqual(["child"])
   })
 

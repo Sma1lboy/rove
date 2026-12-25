@@ -292,6 +292,7 @@ export function TerminalTabs(props: TerminalTabsProps): ReactNode {
     state,
     active,
     vendor: props.vendor,
+    pins: props.pins,
     taskId: props.taskId,
     origin: props.origin,
     taskTitle: props.taskTitle,

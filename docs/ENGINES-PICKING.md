@@ -42,11 +42,13 @@ Models pass verbatim in each engine's spelling (Claude alias or id, Codex slug, 
 
 Set a model with `rove api add --model MODEL`, **Change engine** / New session, or `rove api update --task-id ID --model MODEL`. Engines with no model flag reject `--model` up front (`BAD_MODEL`). Switching a session to a different engine clears its pinned model and effort.
 
-The TUI New session page remembers the model and effort you last started each engine with and opens on them, also when you switch engines on the page. Clear the model and pick no effort to go back to the engine defaults.
+Every TUI screen that picks an engine remembers the model and effort you last started it with and opens on them, also when you switch engines there. Fork and Continue open on the current conversation's own. Clear the model and pick no effort to go back to the engine defaults.
 
 ## Change a running session
 
 On the web, click the engine button in the message box, or right-click the session and choose **Change engine**. Pick a model and an effort. The engine restarts and reopens the same conversation.
+
+In the TUI, right-click the session and choose **Change engine**. Picking another engine there applies when the session next opens.
 
 If the engine is answering, choose when:
 

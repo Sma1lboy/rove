@@ -48,6 +48,13 @@ export interface EnginePick {
   readonly model?: string
 }
 
+export interface RunningEngine {
+  readonly vendor: VendorId
+  readonly model?: string
+  readonly modelEffort?: string
+  readonly change: (pick: EnginePick) => Promise<void>
+}
+
 export interface TaskActionContext {
   readonly orch: RoveOrchestrator | null
   readonly tasks: () => readonly Task[]
@@ -55,6 +62,7 @@ export interface TaskActionContext {
   readonly promptText: (initial: string, opts?: TextPromptOpts) => Promise<string | undefined>
   readonly engineIds?: (taskId: string) => Promise<readonly VendorId[]> | undefined
   readonly pickEngine?: (opts: EnginePickOpts) => Promise<EnginePick | undefined>
+  readonly runningEngine?: (task: Task) => RunningEngine | undefined
   readonly pickProject?: (projects: readonly string[], ungrouped: boolean) => Promise<string | null | undefined>
   readonly copyText?: (text: string) => Promise<boolean>
   readonly logger: TaskActionLogger
@@ -137,19 +145,22 @@ async function engineChoices(ctx: TaskActionContext, taskId: string): Promise<re
 export async function pickVendorFlow(ctx: TaskActionContext, taskId: string): Promise<void> {
   const task = ctx.tasks().find((t) => t.id === taskId)
   if (!task || !ctx.pickEngine) return
-  const current = task.vendor ?? DEFAULT_TASK_VENDOR
+  const running = ctx.runningEngine?.(task)
+  const from = running ?? task
+  const current = from.vendor ?? DEFAULT_TASK_VENDOR
   const engines = await engineChoices(ctx, taskId)
   if (!engines) return
   const pick = await ctx.pickEngine({
     engines: engines.length > 0 ? engines : [current],
     current,
-    currentEffort: task.modelEffort,
-    currentModel: task.model,
+    currentEffort: from.modelEffort,
+    currentModel: from.model,
   })
   if (!pick) return
-  const sameEffort = pick.effort === undefined || pick.effort === (task.modelEffort ?? "")
-  const sameModel = pick.model === undefined || pick.model === (task.model ?? "")
+  const sameEffort = pick.effort === undefined || pick.effort === (from.modelEffort ?? "")
+  const sameModel = pick.model === undefined || pick.model === (from.model ?? "")
   if (pick.vendor === current && sameEffort && sameModel) return
+  if (running && pick.vendor === current) return running.change(pick)
   await applyVendorChange(ctx, taskId, pick.vendor, { effort: pick.effort, model: pick.model })
 }
 

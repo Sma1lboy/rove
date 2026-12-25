@@ -3,6 +3,7 @@ import type { FirstPrompt } from "@sma1lboy/rove-core/engine/session/first-promp
 import { interactiveEngineCommand } from "@sma1lboy/rove-core/engine/session/interactive-command.ts"
 
 import { issueWorktreePrompt } from "@sma1lboy/rove-core/state/issues/issue-chat.ts"
+import type { EnginePick } from "@sma1lboy/rove-core/state/prefs/vendor-prefs.ts"
 import { engineTabSpawnFor } from "@sma1lboy/rove-core/tabs/terminal-tab-argv.ts"
 import {
   type EngineTab,
@@ -32,12 +33,13 @@ export function buildIssueChatBackgroundSpawn(input: {
   repoRoot: string
   worktreePath: string
   vendor: VendorId
+  pins?: EnginePick
   api: string
   kind?: "task" | "dir"
   prompt?: string
   shell?: string
 }): IssueChatBackgroundSpawn {
-  const base = interactiveEngineCommand(input.vendor)
+  const base = interactiveEngineCommand(input.vendor, input.pins?.modelEffort, input.pins?.model)
   const { sessionId } = withPinnedSessionId(base, input.vendor)
   const fresh = initialTabs()
   const tab: EngineTab = { ...(fresh.tabs[0] as EngineTab), sessionId }

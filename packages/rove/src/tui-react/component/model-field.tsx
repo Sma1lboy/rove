@@ -2,7 +2,7 @@
 
 import { type EngineModel, engineEntry } from "@sma1lboy/rove-core/engine/core/registry.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { type PickerWindow, clampCursor, stripNewlines, windowAround } from "../../tui/component/new-task-dialog/state"
 import { useTheme } from "../context/theme"
 import { useT } from "../i18n"
@@ -81,6 +81,8 @@ export function useModelField(opts: {
 
   const suggestions = useMemo(() => filterModels(models, query), [models, query])
   const value = cursor >= 0 ? (suggestions[cursor]?.id ?? query) : query
+  const shown = useRef(value)
+  shown.current = value
   const window: PickerWindow = windowAround(
     suggestions.map((m) => m.id),
     Math.max(0, cursor),
@@ -88,12 +90,13 @@ export function useModelField(opts: {
   )
 
   function setText(v: string): void {
+    if (v === shown.current) return
     setQuery(stripNewlines(v))
     setCursor(-1)
   }
   function moveCursor(delta: 1 | -1): void {
     if (suggestions.length === 0) return
-    setCursor((c) => clampCursor(c + delta, suggestions.length))
+    setCursor((c) => (c + delta < 0 ? -1 : clampCursor(c + delta, suggestions.length)))
   }
   function pickAt(absoluteIndex: number): void {
     if (suggestions[absoluteIndex]) setCursor(absoluteIndex)
@@ -150,13 +153,7 @@ export function ModelSection(props: {
         </box>
       ) : null}
       {props.focused && field.window.total > 0 ? (
-        <PickerList
-          window={field.window}
-          cursor={Math.max(0, field.cursor)}
-          rows={rows}
-          onPick={field.pickAt}
-          paddingBottom={1}
-        />
+        <PickerList window={field.window} cursor={field.cursor} rows={rows} onPick={field.pickAt} paddingBottom={1} />
       ) : null}
     </>
   )

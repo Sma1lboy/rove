@@ -65,7 +65,7 @@ afterAll(() => {
   fs.rmSync(root, { recursive: true, force: true })
 })
 
-function tabs(extra: { sessionId?: string; spawned?: true } = {}): TabsState {
+function tabs(extra: Partial<EngineTab> = {}): TabsState {
   return {
     tabs: [{ kind: "engine", id: "tab-1", title: null, ordinal: 1, vendor: "claude", ...extra }],
     activeId: "tab-1",
@@ -113,7 +113,7 @@ function Driver(props: { state: TabsState; captured: Captured; dead?: boolean })
   return api.resumeLabel ? <text onMouseUp={api.requestContinue}>{api.resumeLabel}</text> : null
 }
 
-async function mountFlow(state: TabsState, options: { dead?: boolean } = {}) {
+async function mountFlow(state: TabsState, options: { dead?: boolean; height?: number } = {}) {
   const captured: Captured = {
     updates: [],
     spawns: [],
@@ -126,6 +126,7 @@ async function mountFlow(state: TabsState, options: { dead?: boolean } = {}) {
   }
   const handle = await renderComponent(<Driver state={state} captured={captured} dead={options.dead} />, {
     providers: { dialog: true, notifications: true },
+    ...(options.height ? { width: 80, height: options.height } : {}),
   })
   return { ...handle, captured }
 }
@@ -215,6 +216,31 @@ describe("continue and quick-fork dispatch", () => {
       vendor: "claude",
       baseRef: "rove/parent",
     })
+  })
+
+  test("a fork opens on the model and effort of the conversation it leaves, and carries a change", async () => {
+    const { frame, mockInput, captured } = await mountFlow(tabs({ model: "opus", modelEffort: "low" }))
+    act(() => captured.quickFork())
+    await waitForFrameText(frame, "opus")
+    await act(async () => mockInput.typeText("go"))
+    act(() => mockInput.pressTab({ shift: true }))
+    act(() => mockInput.pressTab({ shift: true }))
+    act(() => mockInput.pressArrow("right"))
+    act(() => mockInput.pressEnter())
+    await settle()
+    expect(captured.forks[0]!.result).toMatchObject({ prompt: "go", model: "opus", modelEffort: "medium" })
+  })
+
+  test("in a 35-row window the open model list pushes nothing over the fork's keys", async () => {
+    const { frame, mockInput, captured } = await mountFlow(tabs(), { height: 35 })
+    act(() => captured.quickFork())
+    await waitForFrameText(frame, "Fork")
+    for (let i = 0; i < 3; i++) act(() => mockInput.pressTab())
+    await settle()
+    const out = await waitForFrameText(frame, "MODEL")
+    expect(out.replace(/\s+/g, " ")).toContain("enter create · tab fields · ctrl+e engine")
+    expect(out).toContain("[ Fork ]")
+    expect(out).toContain("engine default")
   })
 })
 
@@ -326,7 +352,11 @@ describe("continue in another engine: where the handoff lands", () => {
       expect(captured.updates).toHaveLength(0)
       expect(captured.restarts).toBe(0)
       expect(captured.spawns).toHaveLength(1)
-      expect(captured.spawns[0]).toMatchObject({ parentTaskId: "task-under-test", vendor: "otherbot" })
+      expect(captured.spawns[0]).toMatchObject({
+        parentTaskId: "task-under-test",
+        vendor: "otherbot",
+        pins: { model: "", modelEffort: "" },
+      })
       expect(captured.spawns[0]?.prompt).toContain("Review only. Continue the work from a previous")
     })
   })

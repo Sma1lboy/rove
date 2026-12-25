@@ -1,8 +1,11 @@
+import type { EnginePinSource } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
 import type { TranscriptOrigin } from "@sma1lboy/rove-core/engine/history/task-transcript.ts"
 import { engineDisplayName } from "@sma1lboy/rove-core/engine/session/interactive-command.ts"
 import { liveSourceProtocol, planChatContinuation } from "@sma1lboy/rove-core/engine/session/session-handoff-plan.ts"
 import { SHELL_TASK_TITLE } from "@sma1lboy/rove-core/orchestrator/title.ts"
+import { type EnginePick, setLastEnginePick } from "@sma1lboy/rove-core/state/prefs/vendor-prefs.ts"
 import { resolveMainRepoRoot } from "@sma1lboy/rove-core/state/repos/repos.ts"
+import { pinnedTabSpec } from "@sma1lboy/rove-core/tabs/terminal-tab-argv.ts"
 import {
   type TabsState,
   type TerminalTab,
@@ -41,6 +44,7 @@ type TabDialogDeps = {
   state: TabsState
   active: TerminalTab
   vendor: VendorId
+  pins?: EnginePinSource
   taskId: string
   worktree: string
   origin?: TranscriptOrigin
@@ -53,6 +57,11 @@ type TabDialogDeps = {
   notifyError: (title: string) => void
   sourceDead: () => boolean
   restartActive: () => void
+}
+
+function tabPins({ active, vendor, pins }: TabDialogDeps): EnginePick {
+  const own = active.kind === "engine" ? pinnedTabSpec(active, { vendor, ...pins }) : null
+  return own ? { model: own.model, modelEffort: own.effort } : { model: pins?.model, modelEffort: pins?.modelEffort }
 }
 
 async function runContinueEngineFlow(opts: {
@@ -71,6 +80,7 @@ async function runContinueEngineFlow(opts: {
     signal,
     source: sourceLabel,
     defaultVendor: tabVendor,
+    defaultPins: tabPins(deps),
     draft,
     save,
     replace,
@@ -86,32 +96,36 @@ async function runContinueEngineFlow(opts: {
       ),
   })
   if (!choice || signal.aborted) return
-  const { vendor, plan } = choice
+  const { vendor, plan, pins: picked } = choice
+  setLastEnginePick(vendor, picked)
+  const pins = { model: picked.model ?? "", modelEffort: picked.modelEffort ?? "" }
   const target = vendor === tabVendor ? source : vendor
   const { state, update, pinSession } = latest.current
   if (plan.kind === "fork") {
     if (deps.onSpawnChild) {
-      deps.onSpawnChild({ parentTaskId: deps.taskId, vendor, tabs: forkFirstTab(vendor, target, plan.sessionId) })
-    } else update(pinSession(addForkTab(state, vendor, target, plan.sessionId), target))
+      const tabs = forkFirstTab(vendor, target, plan.sessionId)
+      deps.onSpawnChild({ parentTaskId: deps.taskId, vendor, tabs, pins })
+    } else update(pinSession(addForkTab(state, vendor, target, plan.sessionId, pins), target))
   } else if (plan.kind === "handoff") {
     if (replace !== latest.current.sourceDead()) {
-      save({ vendor, prompt: plan.prompt })
+      save({ vendor, prompt: plan.prompt, pins: picked })
       deps.notifyError(deps.t("quickTask.changed"))
       return
     }
     if (replace) {
-      update(pinSession(replaceTabWithHandoff(state, deps.active.id, vendor, plan.prompt), vendor))
+      update(pinSession(replaceTabWithHandoff(state, deps.active.id, vendor, plan.prompt, pins), vendor))
       latest.current.restartActive()
     } else if (deps.onSpawnChild)
       deps.onSpawnChild({
         parentTaskId: deps.taskId,
         vendor,
         prompt: plan.prompt,
+        pins,
         onSpawnFailure: () => {
-          if (!signal.aborted) save({ vendor, prompt: plan.prompt })
+          if (!signal.aborted) save({ vendor, prompt: plan.prompt, pins: picked })
         },
       })
-    else update(pinSession(addHandoffTab(state, vendor, plan.prompt), vendor))
+    else update(pinSession(addHandoffTab(state, vendor, plan.prompt, pins), vendor))
   }
 }
 
@@ -202,6 +216,7 @@ export function useTabDialogs(deps: TabDialogDeps): {
       const branch = getCurrentBranch(deps.worktree)
       const result = await QuickTaskComposer.show(dialog, {
         ...quickForkComposerOptions(repo, [tabVendor], tabVendor, deps.worktree),
+        defaultPins: tabPins(deps),
         draftKey: `fork/${deps.taskId}`,
         fork: { source: sourceLabel(), signal },
       })

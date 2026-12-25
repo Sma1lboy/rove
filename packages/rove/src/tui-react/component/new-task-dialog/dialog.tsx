@@ -4,7 +4,6 @@ import { TextAttributes } from "@opentui/core"
 import { attachmentLabel } from "@sma1lboy/rove-core/lib/node/attachments.ts"
 import { DEFAULT_BASE_REF } from "@sma1lboy/rove-core/worktree/git-snapshot.ts"
 import { type DialogTab, splitRepoRow } from "../../../tui/component/new-task-dialog/state"
-import { effortLabel } from "../../../tui/lib/effort-glyph"
 import { useTheme } from "../../context/theme"
 import { useT } from "../../i18n"
 import { useTerminalSize } from "../../lib/use-terminal-size"
@@ -22,6 +21,7 @@ import {
 import { INPUT_SCROLL } from "../../ui/input-scroll"
 import { CelestialPlate, PLATE_ROWS } from "../celestial-plate"
 import { EngineHookReadiness } from "../engine-hook-readiness"
+import { EffortSection, useEffortText } from "../engine-pick/engine-pins"
 import { FailureHint } from "../failure-hint"
 import { ModelSection } from "../model-field"
 import { AdoptTab } from "./tab-adopt"
@@ -91,27 +91,16 @@ export function NewTaskDialogView(props: NewTaskDialogProps) {
         onSubmit={() => vm.advanceFrom("model")}
       />
     ) : null
-  const effortText = (choice: string) =>
-    choice === "" ? t("tasks.changeEngine.noEffort") : effortLabel(vm.effortChoices.slice(1), choice)
-  const effortSection =
-    vm.effortChoices.length > 0 && shown("effort") ? (
-      <DialogSection
-        label={t("newTask.field.effort")}
-        focused={vm.field === "effort"}
-        hint="←/→"
-        onPress={() => vm.setField("effort")}
-      >
-        <ChipRow
-          choices={vm.effortChoices}
-          selected={vm.effort}
-          display={effortText}
-          onPick={(choice) => {
-            vm.setEffort(choice)
-            vm.setField("effort")
-          }}
-        />
-      </DialogSection>
-    ) : null
+  const effortText = useEffortText(vm.effortChoices)
+  const effortSection = shown(vm.effortChoices.length > 0 ? "effort" : "engine") ? (
+    <EffortSection
+      choices={vm.effortChoices}
+      effort={vm.effort}
+      focused={vm.field === "effort"}
+      onPick={vm.setEffort}
+      onFocus={() => vm.setField("effort")}
+    />
+  ) : null
   const error = vm.submitError ? (
     <box>
       <text fg={theme.error} wrapMode="word" flexShrink={0}>

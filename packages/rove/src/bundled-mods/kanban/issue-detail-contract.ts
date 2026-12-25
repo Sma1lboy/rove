@@ -1,5 +1,6 @@
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import type { IssueChatPlacement } from "@sma1lboy/rove-core/state/issues/issue-chat.ts"
+import type { EnginePick } from "@sma1lboy/rove-core/state/prefs/vendor-prefs.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/task.ts"
 import type { Issue, IssueStatus } from "@sma1lboy/rove-daemon/daemon/stores/issues-store.ts"
 
@@ -19,8 +20,15 @@ export interface IssueDraft {
   readonly status: IssueStatus
 }
 
+export interface IssueStart {
+  readonly vendor: VendorId
+  readonly pins: EnginePick
+  readonly placement: IssueChatPlacement
+  readonly jump: boolean
+}
+
 export type IssueDetailOutcome =
-  | ({ kind: "start"; vendor: VendorId; placement: IssueChatPlacement; jump: boolean } & IssueDraft)
+  | ({ kind: "start" } & IssueStart & IssueDraft)
   | ({ kind: "open"; taskId: string } & IssueDraft)
   | ({ kind: "unlink" } & IssueDraft)
   | ({ kind: "close" } & IssueDraft)
@@ -28,5 +36,5 @@ export type IssueDetailOutcome =
       kind: "create"
       title: string
       body: string
-      start: { vendor: VendorId; placement: IssueChatPlacement; jump: boolean } | null
+      start: IssueStart | null
     }
