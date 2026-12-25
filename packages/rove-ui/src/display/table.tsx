@@ -5,8 +5,7 @@ const STACK =
   "w-narrow:block w-narrow:[&_thead]:sr-only w-narrow:[&_tbody]:flex w-narrow:[&_tbody]:flex-col w-narrow:[&_tbody]:gap-2 w-narrow:[&_tbody>tr]:grid w-narrow:[&_tbody>tr]:gap-1.5 w-narrow:[&_tbody>tr]:rounded-item w-narrow:[&_tbody>tr]:bg-canvas w-narrow:[&_tbody>tr]:p-3 w-narrow:[&_tbody>tr[aria-selected=true]]:bg-selected w-narrow:[&_td]:flex w-narrow:[&_td]:h-auto! w-narrow:[&_td]:items-baseline w-narrow:[&_td]:justify-between w-narrow:[&_td]:gap-4 w-narrow:[&_td]:rounded-none! w-narrow:[&_td]:border-0! w-narrow:[&_td]:bg-transparent! w-narrow:[&_td]:p-0! w-narrow:[&_td]:text-right w-narrow:[&_td[data-label]]:before:flex-none w-narrow:[&_td[data-label]]:before:text-left w-narrow:[&_td[data-label]]:before:font-sans w-narrow:[&_td[data-label]]:before:text-meta w-narrow:[&_td[data-label]]:before:font-normal w-narrow:[&_td[data-label]]:before:text-subtle-foreground w-narrow:[&_td[data-label]]:before:content-[attr(data-label)]"
 const STICKY = "[&_th]:sticky [&_th]:top-0 [&_th]:z-1"
 
-export const TABLE_SCROLL =
-  "w-full min-w-0 overflow-auto [scrollbar-color:var(--border-strong)_transparent] [scrollbar-width:thin]"
+export const TABLE_SCROLL = "w-full min-w-0 overflow-auto scrollbar-thin"
 export const TABLE = "w-full border-separate border-spacing-0 font-sans text-body text-foreground"
 export const TABLE_HEAD_CELL =
   "h-9 border-b-hairline border-b-border/60 bg-(--table-surface,var(--panel)) px-3 text-left align-middle text-meta font-medium whitespace-nowrap text-subtle-foreground"
