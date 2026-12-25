@@ -132,7 +132,9 @@ export function Combobox<T extends string>(props: Shared<T> & (One<T> | Many<T>)
             {(state) =>
               (state.value as T[]).map((value, i) => (
                 <ComboboxChip key={value} value={value} className={TAG}>
-                  <span className="truncate">{state.labels[i]}</span>
+                  <span className="truncate" data-tip={state.labels[i]} data-tip-cut="">
+                    {state.labels[i]}
+                  </span>
                   <ComboboxChipRemove aria-label={`Remove ${state.labels[i]}`} className={TAG_REMOVE}>
                     <Icon name="close" size="xs" />
                   </ComboboxChipRemove>
