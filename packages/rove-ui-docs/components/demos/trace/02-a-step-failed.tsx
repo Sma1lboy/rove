@@ -18,5 +18,5 @@ const SPANS: readonly TraceSpan[] = [
 ]
 
 export default function TraceFailed() {
-  return <Trace className="w-full max-w-2xl" spans={SPANS} title="Pull request" />
+  return <Trace className="w-full max-w-2xl" spans={SPANS} title="Pull request" selected="pr" />
 }
