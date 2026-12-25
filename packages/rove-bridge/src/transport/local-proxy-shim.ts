@@ -1,7 +1,7 @@
 export const PROXY_MAX_RELAY_FRAME_BYTES = 512 * 1024
 
 interface LocalProxyShimOptions {
-  readonly grant: string
+  readonly grant?: string
   readonly port: number
   readonly relayed: boolean
 }
@@ -20,7 +20,8 @@ function matchLocal(raw){
     return{path:p+u.search,proxyPath:PRE+p+u.search,url:u.href};
   }catch(_){return null}
 }
-var hasSw=!!(navigator.serviceWorker&&navigator.serviceWorker.controller);
+var hasSw=false;
+try{hasSw=!!(PRE&&navigator.serviceWorker&&navigator.serviceWorker.controller)}catch(_){}
 if(hasSw&&(location.pathname===PRE||location.pathname.startsWith(PRE+"/"))){
   var real=(location.pathname.slice(PRE.length)||"/")+location.search+location.hash;
   try{history.replaceState(history.state,"",real)}catch(_){}
@@ -103,6 +104,7 @@ if(OrigWS){
       },0);
       return ws;
     }
+    window.addEventListener("pagehide",function(){ch.port1.postMessage({type:"close",code:1001,reason:""})});
     window.parent.postMessage({type:"rove.proxyWsOpen",grant:G,path:m.path,protocols:protoList},"*",[ch.port2]);
     return ws;
   };
@@ -166,14 +168,14 @@ const SHIM_NEW_TAB = `if(hasSw){
 }`
 
 export function buildLocalProxyShim(opts: LocalProxyShimOptions): string {
-  const grant = JSON.stringify(opts.grant)
+  const grant = JSON.stringify(opts.grant ?? "")
   const port = Math.trunc(opts.port)
   const relayed = opts.relayed ? "true" : "false"
   const maxFrame = PROXY_MAX_RELAY_FRAME_BYTES
   const script = `(function(){
 if(window.__rovePortProxy)return;
 window.__rovePortProxy=1;
-var G=${grant},P=${port},R=${relayed},MAX=${maxFrame},PRE="/__port/"+G;
+var G=${grant},P=${port},R=${relayed},MAX=${maxFrame},PRE=G&&"/__port/"+G;
 ${SHIM_MATCH_HELPERS}
 ${SHIM_WEBSOCKET}
 ${SHIM_HTTP_FALLBACK}

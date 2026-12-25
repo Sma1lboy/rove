@@ -1,0 +1,82 @@
+import { type Place, holdScroll, isPlace, trackScroll } from "../../lib/kept/scroll-hold.ts"
+import { type PickedElement, pickInPage, reactOf, selectorOf } from "../browser-pick-page.ts"
+import type { FrameMove } from "../browser-tabs.ts"
+
+export type FromPage =
+  | { readonly at: string; readonly how: string }
+  | { readonly moved: string; readonly how: FrameMove; readonly place?: Place }
+  | { readonly scrolled: Place }
+  | { readonly picked: PickedElement | null }
+
+export type ToPage = { readonly hold: Place } | { readonly pick: boolean }
+
+type Navigated = Event & { readonly navigationType?: string | null }
+
+export function runPageAgent(
+  win: Window,
+  tell: (said: FromPage) => void,
+): { readonly hear: (asked: ToPage) => void; readonly stop: () => void } {
+  const doc = win.document
+  const track = trackScroll(doc, selectorOf)
+  const here = () => `${win.location.pathname}${win.location.search}${win.location.hash}`
+  const load = win.performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined
+  let last = here()
+  let holding: Place | null = null
+  let stopHold: (() => void) | null = null
+  const place = () => holding ?? track.place()
+  const find = (path: string) => {
+    try {
+      const el = path === "" ? doc.scrollingElement : doc.querySelector(path)
+      if (el) track.note(path, el)
+      return el
+    } catch {
+      return null
+    }
+  }
+  const follow = (how: FrameMove) => {
+    const now = here()
+    if (now === last) return
+    last = now
+    tell({ moved: now, how, ...(win.innerHeight > 0 ? { place: place() } : {}) })
+  }
+  const onScroll = (e: Event) => {
+    if (holding || win.innerHeight === 0) return
+    track.scrolled(e.target)
+    tell({ scrolled: track.place() })
+  }
+  const onEntry = (e: Navigated) =>
+    follow(e.navigationType === "push" || e.navigationType === "traverse" ? e.navigationType : "replace")
+  const onHash = () => follow("push")
+  const entries = (win as Window & { readonly navigation?: EventTarget }).navigation
+  if (entries) entries.addEventListener("currententrychange", onEntry)
+  else win.addEventListener("hashchange", onHash)
+  doc.addEventListener("scroll", onScroll, { capture: true, passive: true })
+  tell({ at: last, how: load?.type ?? "" })
+  return {
+    hear(asked) {
+      if ("pick" in asked) {
+        if (asked.pick) void pickInPage(win, selectorOf, reactOf).then((picked) => tell({ picked }))
+        else (win as unknown as { __rovePick?: { cancel(): void } }).__rovePick?.cancel()
+        return
+      }
+      if (!("hold" in asked) || !isPlace(asked.hold)) return
+      holding = asked.hold
+      stopHold = holdScroll({
+        touched: win,
+        place: asked.hold,
+        find,
+        loading: () => doc.readyState !== "complete",
+        onEnd: () => {
+          holding = null
+          stopHold = null
+        },
+      })
+    },
+    stop() {
+      stopHold?.()
+      if (entries) entries.removeEventListener("currententrychange", onEntry)
+      else win.removeEventListener("hashchange", onHash)
+      doc.removeEventListener("scroll", onScroll, true)
+    },
+  }
+}

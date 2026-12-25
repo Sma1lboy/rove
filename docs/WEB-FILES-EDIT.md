@@ -31,15 +31,6 @@ If another program saves at the same instant, one of the two texts goes to a cop
 
 Unsaved text is kept in the browser while you type. Open the file for editing again in the same browser and it is back; a crash loses about the last second. If the file did not change meanwhile, the text is saved by itself.
 
-In a large file, over a million characters:
-
-- A crash loses up to the last 3.5 seconds of typing.
-- If you close or reload the page right after typing, the browser may ask first. If you leave anyway, the last few seconds can be missing.
-- If the browser's storage does not answer, Rove opens the file as it is on disk and says that unsaved text may be missing. Nothing is deleted: open the file again to retry.
-- Unsaved text that nobody opens again is removed after 30 days.
-
-In a private window, unsaved text lasts only while the browser is open.
-
 ## What a save keeps
 
 Line endings, permissions and a missing last newline stay as they were. Another hard link to the file keeps the old text, and Finder tags on macOS are lost.
@@ -50,8 +41,7 @@ A file that is not UTF-8 asks for its encoding first: GBK, Big5, Shift JIS, EUC-
 
 - Files over 50 MB, and files of an `ssh://` project, cannot be edited here.
 - On another computer with an older Rove, the limit is 4 MB in UTF-8.
-- If the browser has no room for unsaved text, **Not stored yet** shows until it is saved.
-- Safari on an iPhone does not ask before it reloads a page. Safari may also close a busy page without asking.
+- Over 5 million characters, unsaved text does not fit in the browser. **Not stored yet** shows until it is saved.
 
 ## See also
 

@@ -6,18 +6,10 @@ import type { AppModel } from "../model.ts"
 import { toast } from "../ui.ts"
 import { canCapture, captureBox } from "./browser-capture.ts"
 import { deliverToSession, sessionTarget } from "./browser-deliver.ts"
-import {
-  CANCEL_PICK_SOURCE,
-  PICK_SOURCE,
-  type PickedElement,
-  formatPick,
-  paddedRect,
-  pickInPage,
-  reactOf,
-  selectorOf,
-} from "./browser-pick-page.ts"
+import { CANCEL_PICK_SOURCE, PICK_SOURCE, type PickedElement, formatPick, paddedRect } from "./browser-pick-page.ts"
 import { browserHost } from "./browser-tabs.ts"
 import { desktopBrowser } from "./desktop-browser.ts"
+import { type FrameLink, linkOf } from "./preview/frame-link.ts"
 
 type Picked = { readonly picked: PickedElement | null; readonly file?: File }
 
@@ -32,12 +24,16 @@ async function pickNative(id: string, name: string, onCancel: (fn: () => void) =
   return { picked, file: new File([bytes], name, { type: "image/png" }) }
 }
 
-async function pickFrame(frame: HTMLIFrameElement, url: string, name: string, onCancel: (fn: () => void) => void) {
-  const win = frame.contentWindow
-  if (!win) return { picked: null }
-  onCancel(() => (win as unknown as { __rovePick?: { cancel(): void } }).__rovePick?.cancel())
-  win.focus()
-  const picked = await pickInPage(win, selectorOf, reactOf)
+async function pickFrame(
+  frame: HTMLIFrameElement,
+  link: FrameLink,
+  url: string,
+  name: string,
+  onCancel: (fn: () => void) => void,
+) {
+  onCancel(link.cancelPick)
+  frame.contentWindow?.focus()
+  const picked = await link.pick()
   if (!picked) return { picked }
   const result = { ...picked, url }
   if (!canCapture()) return { picked: result }
@@ -51,14 +47,6 @@ async function pickFrame(frame: HTMLIFrameElement, url: string, name: string, on
   } catch (err) {
     if (err instanceof DOMException && err.name === "NotAllowedError") return { picked: result }
     throw err
-  }
-}
-
-function sameOrigin(frame: HTMLIFrameElement | null): boolean {
-  try {
-    return Boolean(frame?.contentWindow?.document)
-  } catch {
-    return false
   }
 }
 
@@ -102,7 +90,8 @@ export function PickButton({
       toast(t("browser.noEngine"), "error")
       return
     }
-    if (!native && !sameOrigin(frame.current)) {
+    const link = linkOf(frame.current)
+    if (!native && !link?.canPick()) {
       toast(t("browser.pickCrossOrigin"), "error")
       return
     }
@@ -115,7 +104,7 @@ export function PickButton({
       const { picked, file } =
         native && nativeId
           ? await pickNative(nativeId, name, onCancel)
-          : await pickFrame(frame.current as HTMLIFrameElement, url, name, onCancel)
+          : await pickFrame(frame.current as HTMLIFrameElement, link as FrameLink, url, name, onCancel)
       if (!picked) return
       const delivered = await deliverToSession(model, taskId, {
         text: formatPick(picked),

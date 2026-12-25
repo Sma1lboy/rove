@@ -163,7 +163,12 @@ export function schemaExtensions(views: Views = {}): Extensions {
       linkOnPaste: true,
       defaultProtocol: "https",
       isAllowedUri: (url) => safeHref(url) !== null,
-      HTMLAttributes: { rel: "noopener noreferrer", target: null, class: MD_LINK },
+      HTMLAttributes: {
+        rel: "noopener noreferrer",
+        target: null,
+        class: MD_LINK,
+        "data-align-skip": "a link starts where the words before it end",
+      },
     },
     dropcursor: { color: "var(--focus)", width: 2 },
   }).extend({

@@ -7,7 +7,6 @@ import { type Edge, WIDE, holds, openEditor, until, utf8 } from "./files/edge-pa
 import { LEAVING, MEANWHILE, SHAPES, type Scene, TOGETHER } from "./files/edges.ts"
 import { LARGE, OPENS } from "./files/large.ts"
 import { LATE } from "./files/late-code.ts"
-import { LONG_TEXT } from "./files/long-drafts.ts"
 import { LOST } from "./files/lost-answer.ts"
 import { done, matching, plan, step } from "./steps.ts"
 import { type Home, api, rove, seedHome, stopHome, worktree } from "./tour/seed.ts"
@@ -94,7 +93,7 @@ try {
   const edge: Edge = { browser, at: { url: bridge.url, task, other: idOf("Fix login redirect loop") }, dir, check }
   const wanted = (scenes: readonly Scene[]) => scenes.filter(([name]) => !only || name.includes(only))
   const queue = wanted([...LEAVING, ...TOGETHER, ...MEANWHILE, ...SHAPES, ...LOST])
-  const alone = only === "large-open" ? OPENS : wanted([...LARGE, ...(only ? LONG_TEXT : []), ...LATE, ...RESTARTS])
+  const alone = only === "large-open" ? OPENS : wanted([...LARGE, ...LATE, ...RESTARTS])
   plan(matching([...queue, ...alone], only, () => true).length)
   await Promise.all(
     Array.from({ length: AT_ONCE }, async () => {

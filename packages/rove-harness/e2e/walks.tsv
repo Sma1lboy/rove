@@ -37,8 +37,6 @@ file-edges.chromium	chromium	web	300		bun e2e/web-file-edges.ts
 file-edges.webkit	webkit	web webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-file-edges.ts
 large-open.chromium	chromium	web	60		bun e2e/web-file-edges.ts large-open
 large-open.webkit	webkit	web webkit	100		ROVE_WALK_BROWSER=webkit bun e2e/web-file-edges.ts large-open
-long-drafts.chromium	chromium	web	150		bun e2e/web-file-edges.ts "long text"
-long-drafts.webkit	webkit	web webkit	120		ROVE_WALK_BROWSER=webkit bun e2e/web-file-edges.ts "long text"
 language.chromium	chromium	web	66		bun e2e/web-language.ts
 language.webkit	webkit	web webkit	69		ROVE_WALK_BROWSER=webkit bun e2e/web-language.ts
 late-terminal.chromium	chromium	web			bun e2e/web-late-terminal.ts
@@ -70,6 +68,8 @@ queue-rows.chromium	chromium	site	7		bun e2e/web-queue-rows.ts
 queue-rows.webkit	webkit	site webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-queue-rows.ts
 held-enter.chromium	chromium	site	53		bun e2e/web-held-enter.ts
 held-enter.webkit	webkit	site webkit	100		ROVE_WALK_BROWSER=webkit bun e2e/web-held-enter.ts
+rich-blocks.chromium	chromium	site	60		ROVE_RICH_EDITOR_SHOTS=/tmp/shots bun e2e/web-rich-blocks.ts
+rich-blocks.webkit	webkit	site webkit	60		ROVE_RICH_EDITOR_SHOTS=/tmp/shots ROVE_WALK_BROWSER=webkit bun e2e/web-rich-blocks.ts
 rich-editor.chromium	chromium	site	87		bun e2e/web-rich-editor.ts
 rich-editor.webkit	webkit	site webkit	106		bun e2e/web-rich-editor.ts webkit
 rich-long.chromium	chromium	site			bun e2e/web-rich-long.ts
@@ -92,6 +92,12 @@ data-files.webkit	webkit	web webkit			bun e2e/web-data-files.ts --engine webkit 
 previews.webkit	webkit	web webkit	209		bun e2e/web-previews.ts --engine webkit --out /tmp/shots/previews
 relay-ports.chromium	chromium	web			bun e2e/web-relay-ports.ts --engine chromium --out /tmp/shots/relay-ports
 relay-ports.webkit	webkit	web webkit			bun e2e/web-relay-ports.ts --engine webkit --out /tmp/shots/relay-ports
+preview-origin.chromium	chromium	web			ROVE_PREVIEW_ONLY=chromium bun e2e/web-preview-origin.ts
+preview-origin.webkit	webkit	web webkit			ROVE_PREVIEW_ONLY=webkit bun e2e/web-preview-origin.ts
+preview-https.chromium	chromium	web			ROVE_PREVIEW_ONLY=chromium bun e2e/web-preview-https.ts
+preview-https.webkit	webkit	web webkit			ROVE_PREVIEW_ONLY=webkit bun e2e/web-preview-https.ts
+preview-relay.chromium	chromium	web			ROVE_PREVIEW_ONLY=chromium bun e2e/web-preview-relay.ts
+preview-relay.webkit	webkit	web webkit			ROVE_PREVIEW_ONLY=webkit bun e2e/web-preview-relay.ts
 browser-place.chromium	chromium	web	167		bun e2e/web-browser-place.ts
 browser-place-desktop.webkit	webkit	web webkit	110		ROVE_WALK_BROWSER=webkit ROVE_BROWSER_PLACE_ONLY=desktop bun e2e/web-browser-place.ts
 browser-place-phone.webkit	webkit	web webkit	110		ROVE_WALK_BROWSER=webkit ROVE_BROWSER_PLACE_ONLY=phone bun e2e/web-browser-place.ts
