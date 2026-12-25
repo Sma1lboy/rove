@@ -9,6 +9,7 @@ import { isNarrow } from "../shell/layout.ts"
 import { tabAtMenu } from "../split/tab-at-menu.ts"
 import { appendQuote, draftKey, insertDraft } from "../terminal/composer/term-drafts.ts"
 import { pasteToAgent } from "../terminal/composer/term-quote.ts"
+import { streamHeld } from "../terminal/stream-hold.ts"
 import { streamKey } from "../terminal/term-contract.ts"
 import { termFor } from "../terminal/term-control.ts"
 import { hasParked, liveHandle } from "../terminal/term-pool.ts"
@@ -101,9 +102,10 @@ const terminalBehindPage = (): boolean =>
 
 async function typeBehindPage({ client }: AppModel, taskId: string, tabId: string, data: string): Promise<void> {
   const stream = streamKey(taskId, tabId)
-  const kept = termFor(stream) !== undefined || hasParked(client, taskId, tabId)
+  const held = streamHeld(client, stream)
+  const kept = held || termFor(stream) !== undefined || hasParked(client, taskId, tabId)
   try {
-    await client.request("term.attach", { taskId, tabId })
+    if (!held) await client.request("term.attach", { taskId, tabId })
     await client.request("term.input", { stream, data })
   } catch (err) {
     toast(err instanceof Error ? err.message : String(err), "error")
