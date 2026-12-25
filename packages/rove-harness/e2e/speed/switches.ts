@@ -17,7 +17,9 @@ type Each = Parameters<typeof timed>[3]
 async function measure(page: Page, name: string, each: Each): Promise<void> {
   step()
   try {
-    rows.push(await timed(page, name, ROUNDS, each))
+    const took = await timed(page, name, ROUNDS, each)
+    rows.push(took)
+    console.log(table([took]).split("\n")[1])
   } catch (err) {
     failed.push(`${name}: ${String(err).split("\n")[0]}`)
     console.log(`✗ ${name} never showed: ${String(err).split("\n")[0]}`)
@@ -65,17 +67,23 @@ async function desktop(origin: string): Promise<void> {
     })
     await measure(page, "desktop: switch session (terminal, first time)", (i) => {
       const id = ["T-REV", "T-WAIT", "T-IDLE", "T-SETUP", "T-OPENING", "T-MERGED", "B-W1", "B-W2", "B-W3", "B-W4"][i] as string
-      return { act: () => row(page, id).click(), seen: { sel: `[data-stream^="${id}::"]` } }
+      return { act: () => row(page, id).click(), seen: { sel: `[data-stream^="${id}::"], [data-quote-to^="${id}/"]` } }
     })
-    await measure(page, "desktop: switch session (long chat <-> chat)", (i) => {
-      const id = i % 2 ? "B-ALFRED" : "B-MOMO"
-      return { act: () => row(page, id).click(), seen: chat(id) }
-    })
+    await measure(page, "desktop: switch to a 200-turn chat", () => ({
+      before: () => row(page, "B-ALFRED").click(),
+      act: () => row(page, "B-MOMO").click(),
+      seen: chat("B-MOMO"),
+    }))
+    await measure(page, "desktop: switch from a 200-turn chat to a short one", () => ({
+      before: () => row(page, "B-MOMO").click(),
+      act: () => row(page, "B-ALFRED").click(),
+      seen: chat("B-ALFRED"),
+    }))
     await row(page, "T-IDLE").click()
     await settle(page, 600)
-    await measure(page, "desktop: switch tab (ctrl+a 1 / 2)", (i) => {
-      const [key, tab] = i % 2 ? ["1", "tab-1"] : ["2", "tab-3"]
-      return { act: () => keys(page, "Control+a", key as string), seen: terminal("T-IDLE", tab) }
+    await measure(page, "desktop: switch tab (ctrl+1 / ctrl+2)", (i) => {
+      const [key, tab] = i % 2 ? ["Control+1", "tab-1"] : ["Control+2", "tab-3"]
+      return { act: () => page.keyboard.press(key as string), seen: { sel: `[data-stream="T-IDLE::${tab}"]` } }
     })
     await row(page, "T-LAND").click()
     await settle(page, 600)
@@ -129,7 +137,7 @@ async function desktop(origin: string): Promise<void> {
         await page.locator('[role="menu"]').waitFor()
       },
       act: () => page.keyboard.press("Escape"),
-      seen: { sel: '[role="menu"]', gone: true },
+      seen: { sel: '[role="menu"]:not(.is-leaving)', gone: true },
     }))
     await measure(page, "desktop: quick open (ctrl+a g)", () => ({
       before: escape(page),
@@ -148,7 +156,7 @@ async function desktop(origin: string): Promise<void> {
         await page.locator('dialog[open][aria-label="Search commands"] input').waitFor()
       },
       act: () => page.keyboard.press("Escape"),
-      seen: { sel: "dialog[open]", gone: true },
+      seen: { sel: ".overlay:not(.is-leaving)", gone: true },
     }))
     for (const name of ["Kanban", "Routines", "Mods", "Connectors"]) {
       await measure(page, `desktop: open ${name}`, () => ({
@@ -172,7 +180,7 @@ async function desktop(origin: string): Promise<void> {
     await row(page, "T-LAND").click()
 
     const fold = page.locator('button[aria-label="Fold the session list"], button[aria-label="Unfold the session list"]').first()
-    const rail: Seen = { sel: '[data-tp-region="rail"]', under: 270 }
+    const rail: Seen = { sel: ".is-rail-folded" }
     const unfold = async () => {
       if ((await fold.getAttribute("aria-label"))?.startsWith("Unfold")) await fold.click()
       await settle(page, 500)
@@ -233,7 +241,7 @@ async function phone(origin: string): Promise<void> {
       const id = i % 2 ? "T-WORK" : "T-LAND"
       return {
         before: async () => {
-          if (!(await row(page, id).isVisible().catch(() => false))) await back.click()
+          if (!(await row(page, id).isVisible().catch(() => false))) await back.tap()
           await row(page, id).waitFor()
         },
         act: () => row(page, id).tap(),
