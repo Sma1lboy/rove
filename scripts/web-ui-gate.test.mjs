@@ -12,6 +12,7 @@ test("tailwind.css is the only stylesheet", () => {
 test("tailwind.css takes tokens, reset, xterm and at-rules, not a component's class", () => {
   const sheet = (...l) => check(diff("packages/rove-web/src/tailwind.css", ...l))
   assert.equal(sheet("+.muted {").length, 1)
+  assert.equal(sheet("+  --paper: light-dark(#fff, #000);").length, 1)
   assert.deepEqual(sheet("+.term-host .xterm {", "+  --ink: #000;", "+@utility x {", "+  &:hover {", "+  50% {"), [])
 })
 

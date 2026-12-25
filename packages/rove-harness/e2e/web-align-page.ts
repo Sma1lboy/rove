@@ -388,3 +388,35 @@ export function measureIconInk({ ratio }: { ratio: number }): AlignFinding[] {
   }
   return out
 }
+
+export function measurePaper(scheme: "light" | "dark"): string[] {
+  const doc = [...document.querySelectorAll<HTMLElement>("[data-doc]")].find((one) => one.getClientRects().length > 0)
+  if (!doc) return ["no document is on screen"]
+  const probe = doc.appendChild(document.createElement("i"))
+  const light = (color: string) => {
+    probe.style.color = color
+    const [r = 0, g = 0, b = 0] = (getComputedStyle(probe).color.match(/[\d.]+/g) ?? []).map((n) => {
+      const c = Number(n) / 255
+      return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+    })
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+  }
+  const { backgroundColor, color } = getComputedStyle(doc)
+  const paper = light(backgroundColor)
+  const contrast = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
+  const [control, inset] = [light("var(--doc-control)"), light("var(--doc-inset)")]
+  const wrong = paper > 0.5 === (scheme === "light") ? [] : [`the ${scheme} theme shows a document on ${backgroundColor}`]
+  for (const [what, ink, under, least] of [
+    ["text", light(color), paper, 7],
+    ["quiet text", light("var(--doc-quiet)"), paper, 4.5],
+    ["text on a button", light(color), control, 7],
+    ["text in a code box", light(color), inset, 7],
+    ["selected text", light(color), light("var(--doc-selection)"), 7],
+    ["the block handle", light("var(--doc-grip)"), paper, 3],
+  ] as const) {
+    const got = contrast(ink, under)
+    if (got < least) wrong.push(`${scheme}: ${what} has a contrast of ${got.toFixed(1)}, below ${least}`)
+  }
+  probe.remove()
+  return wrong
+}
