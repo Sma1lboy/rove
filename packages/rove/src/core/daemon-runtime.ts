@@ -123,6 +123,11 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
     }
   },
   botInfo: (id) => getBot(id),
+  async settleReminders(socketPath) {
+    const { settleReminders } = await import("@sma1lboy/rove-core/bots/session.ts")
+    const client = new RoveDaemonClient(socketPath)
+    await settleReminders(client).finally(() => client.close())
+  },
   async deliverToBot(socketPath, binding, prompt, source) {
     const [{ RoveDaemonClient }, { BOT_TAB }, { ensureBotSession }, { recordInbound }, { createRoveOps }] =
       await Promise.all([

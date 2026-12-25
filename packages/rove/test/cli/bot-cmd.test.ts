@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from "node:child_process"
-import { mkdtempSync, readFileSync, rmSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
@@ -89,6 +89,41 @@ describe("ensureBotSession", () => {
     await refreshBots(client)
     expect(calls).toEqual([["automation.update", { id: "A1", script: botCheckinScript("T-old"), tag: "bot" }]])
     expect(botCheckinPrompt()).not.toContain("'")
+  })
+
+  it("dates what a bot noted through an older Rove and gives each such bot a reminder, five minutes apart", async () => {
+    const notedAt = Math.floor((Date.now() - 3 * 60 * 60_000) / 60_000) * 60
+    for (const name of ["One", "Two", "Empty"]) {
+      const { id } = createBot({ name })
+      updateBot(id, { taskId: `T-${id}` })
+      mkdirSync(join(botHome(id), "memory"), { recursive: true })
+      const file = join(botHome(id), "memory", "open.md")
+      writeFileSync(file, name === "Empty" ? "" : `Essay of ${name}; next: publish\n`)
+      utimesSync(file, notedAt, notedAt)
+    }
+    const rows: { id: string; nextRunAt: string; target: { taskId: string }; schedule: string }[] = []
+    const client = {
+      request: async (name: string, p: Record<string, never>) => {
+        if (name === "automation.create") {
+          const [m = 0, h = 0, d = 0, mo = 0] = String(p.schedule).split(" ").map(Number)
+          const nextRunAt = new Date(new Date().getFullYear(), mo - 1, d, h, m).toISOString()
+          rows.push({ ...p, id: `A${rows.length}`, nextRunAt } as never)
+        }
+        return { automations: rows }
+      },
+    } as unknown as DaemonRpc
+    await refreshBots(client)
+    await refreshBots(client)
+    expect(rows.map((row) => row.target.taskId).sort()).toEqual(["T-one", "T-two"])
+    const [a = 0, b = 0] = rows.map((row) => Date.parse(row.nextRunAt))
+    expect(b - a).toBeGreaterThanOrEqual(5 * 60_000)
+    expect(a - Date.now()).toBeLessThan(2 * 60_000)
+    const at = new Date(notedAt * 1000)
+    const two = (n: number) => String(n).padStart(2, "0")
+    const stamp = `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())} ${two(at.getHours())}:${two(at.getMinutes())}`
+    expect(readFileSync(join(botHome("one"), "memory", "open.md"), "utf8")).toBe(
+      `- Essay of One; next: publish (since ${stamp}; asked 0)\n`,
+    )
   })
 
   it("keeps a live session and replaces a deleted one, and sets up the check-in once", async () => {
