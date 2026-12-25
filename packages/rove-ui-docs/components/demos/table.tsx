@@ -2,9 +2,9 @@ import { Chip } from "@sma1lboy/rove-ui/chip.tsx"
 import { Table, TableCell, TableHeader, TableRow } from "@sma1lboy/rove-ui/display/table.tsx"
 
 const ROWS = [
-  { branch: "perf/cold-start", state: "merged", tone: "success", files: 3, when: "2m" },
+  { branch: "perf/cold-start", state: "Merged", tone: "success", files: 3, when: "2m" },
   { branch: "fix/login-redirect", state: "2 behind", tone: "warning", files: 11, when: "1h" },
-  { branch: "feat/refund-rounding", state: "open", tone: "info", files: 6, when: "3h" },
+  { branch: "feat/refund-rounding", state: "Open", tone: "info", files: 6, when: "3h" },
 ] as const
 
 export default function TableDemo() {
@@ -21,7 +21,7 @@ export default function TableDemo() {
       <tbody>
         {ROWS.map((row) => (
           <TableRow key={row.branch}>
-            <TableCell className="font-mono text-meta">{row.branch}</TableCell>
+            <TableCell className="max-w-48 truncate font-mono text-meta">{row.branch}</TableCell>
             <TableCell>
               <Chip tone={row.tone}>{row.state}</Chip>
             </TableCell>

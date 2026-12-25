@@ -16,7 +16,7 @@ const STATUS = {
   offline: "bg-border-strong",
 } as const
 const DOT_HOLE =
-  "[mask-image:radial-gradient(circle_at_var(--at)_var(--at),transparent_calc(var(--av)*0.14_+_1.5px),#000_calc(var(--av)*0.14_+_2px))]"
+  "[mask-image:radial-gradient(circle_at_var(--at)_var(--at),transparent_calc(var(--dot)_+_1.5px),#000_calc(var(--dot)_+_2px))]"
 const LAP_HOLE =
   "-ml-(--lap) [mask-image:radial-gradient(circle_at_calc(var(--lap)_-_var(--av)/2)_50%,transparent_calc(var(--av)/2_+_1.5px),#000_calc(var(--av)/2_+_2px))]"
 
@@ -59,15 +59,15 @@ export function Avatar({
       role="img"
       aria-label={status ? `${name}, ${statusLabel ?? status}` : name}
       className={cn(
-        "relative inline-grid size-(--av) flex-none align-middle",
+        "relative inline-grid size-(--av) flex-none align-middle [--dot:min(calc(var(--av)*0.14),0.3125rem)]",
         SIZE[size],
-        square ? "[--at:93%]" : "[--at:85.4%]",
+        square ? "[--at:90%]" : "[--at:85.4%]",
         className,
       )}
     >
       <span
         className={cn(
-          "grid size-full place-items-center overflow-hidden font-sans text-[length:calc(var(--av)*0.38)] leading-none font-semibold select-none",
+          "grid size-full place-items-center overflow-hidden font-sans text-[length:max(calc(var(--av)*0.38),0.5625rem)] leading-none font-semibold select-none",
           square ? "rounded-[min(var(--radius-item),calc(var(--av)*0.3))]" : "rounded-control",
           status && DOT_HOLE,
           tone ? chipTint(tone) : "bg-control text-muted-foreground",
@@ -92,7 +92,7 @@ export function Avatar({
         <span
           aria-hidden="true"
           className={cn(
-            "absolute top-[calc(var(--at)_-_var(--av)*0.14)] left-[calc(var(--at)_-_var(--av)*0.14)] size-[calc(var(--av)*0.28)] rounded-control transition-colors duration-180 ease-out motion-reduce:transition-none",
+            "absolute top-[calc(var(--at)_-_var(--dot))] left-[calc(var(--at)_-_var(--dot))] size-[calc(var(--dot)*2)] rounded-control transition-colors duration-180 ease-out motion-reduce:transition-none",
             STATUS[status],
           )}
         />

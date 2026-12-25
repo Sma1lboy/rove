@@ -16,8 +16,7 @@ export default function StatRowDemo() {
           value={7}
           delta={40}
           good="down"
-          hint={<span>against the seven days before this week</span>}
-          hintTip="against the seven days before this week"
+          hint="against the week before"
         />
       </Card>
     </div>
