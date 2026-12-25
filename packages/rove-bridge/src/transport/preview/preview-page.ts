@@ -7,10 +7,10 @@ import { COOKIE_PATH, type PreviewSite, TO_PATH, revisionName } from "./preview-
 
 const ENTRY_SCRIPT = `(async function(){
   ${PREVIEW_PASS_SCRIPT}
-  var go=function(){location.replace("${TO_PATH}#"+location.pathname+location.search+location.hash)};
+  var go=function(){location.replace(location.origin+"${TO_PATH}#"+location.pathname+location.search+location.hash)};
   if(location.pathname==="${TO_PATH}"){
     var to=location.hash.slice(1);
-    return location.replace(/^\\/(?!\\/)/.test(to)?location.origin+to:"/");
+    return location.replace(location.origin+(/^\\/(?!\\/)/.test(to)?to:"/"));
   }
   if(!document.referrer.endsWith("${TO_PATH}")&&await here()===204)return go();
   if(parent===window){document.getElementById("closed").hidden=false;return}
