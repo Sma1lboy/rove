@@ -90,7 +90,7 @@ The owner's machine only. The owner's live web is the test build: rove-web.sma1l
 
 ## Same place after a reload
 
-`bun run build` in `packages/rove-web`, then `bun --filter rove-harness e2e:browser-place` checks that the side panel comes back where it was after a reload: proxied local pages, files and the Files list. It uses a throwaway home, a real `rove --web` and its real local proxy, at 1600 and 390 px and once without a service worker. `ROVE_BROWSER_PLACE_ONLY=desktop|phone|desktop-nosw` runs one of the three; `ROVE_BROWSER_PLACE_SHOTS=<dir>` saves screenshots. Not a `pre-pr` gate, for the same reasons as `e2e:away`.
+`bun run build` in `packages/rove-web`, then `bun --filter rove-harness e2e:browser-place` checks that the side panel comes back where it was after a reload: proxied local pages, files and the Files list. It uses a throwaway home, a real `rove --web` and its real local proxy, at 1600 and 390 px, once without a service worker and once without the Navigation API, as in Safari before 26.2. `ROVE_BROWSER_PLACE_ONLY=desktop|phone|desktop-nosw|desktop-nonav` runs one of the four; `ROVE_BROWSER_PLACE_SHOTS=<dir>` saves screenshots. Not a `pre-pr` gate, for the same reasons as `e2e:away`.
 
 `bun run build` in `packages/rove-web`, then `bun --filter rove-harness e2e:relay-ports` opens Rove through a local relay in Chromium and WebKit, at 1440 and 390 px, and checks that the panel shows its note in place of a `localhost` page. HTML files, notebooks, recordings and other sites still open. Not a `pre-pr` gate.
 
