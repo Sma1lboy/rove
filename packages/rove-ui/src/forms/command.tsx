@@ -33,7 +33,7 @@ export interface CommandSection {
 }
 
 const KEY =
-  "grid h-5 min-w-5 flex-none place-items-center rounded-[calc(var(--radius-item)/2)] bg-control px-1 font-sans text-[11px] leading-none font-medium text-muted-foreground"
+  "grid h-5 min-w-5 flex-none place-items-center rounded-[calc(var(--radius-item)/2)] bg-control px-1 font-sans text-[11px] in-data-highlighted:bg-raised in-data-highlighted:shadow-knob leading-none font-medium text-muted-foreground"
 const SCRIM =
   "fixed inset-0 z-20 grid justify-items-center [align-items:start] bg-(--scrim) px-4 pt-[14vh] motion-safe:animate-fade-in short:pt-3"
 const PANEL =
@@ -83,7 +83,7 @@ export function CommandMenu(props: {
         />
       </div>
       <CommandEmpty className={`${POPUP_EMPTY} py-8`}>{props.empty ?? "No command matches."}</CommandEmpty>
-      <CommandList className="flex min-h-0 flex-col gap-0.5 overflow-x-hidden overflow-y-auto scrollbar-thin p-edge-1 outline-none empty:hidden">
+      <CommandList className="flex min-h-0 flex-col gap-0.5 overflow-x-hidden overflow-y-auto scrollbar-thin p-edge-1 outline-none peer-data-empty/empty:hidden empty:hidden">
         {props.sections.map((section, i) => (
           <Fragment key={section.heading}>
             {i > 0 && <CommandSeparator className={POPUP_RULE} />}
