@@ -12,7 +12,7 @@ const TONE = {
   neutral: "bg-border-strong text-foreground",
 } as const
 
-const GROUND = { surface: "bg-card", paper: "bg-background" } as const
+const GROUND = { surface: "bg-panel", paper: "bg-background" } as const
 
 export interface SwipeAction {
   readonly label: string
@@ -66,9 +66,14 @@ export function SwipeRow(props: {
       {action && (
         <div
           aria-hidden="true"
-          className={`absolute inset-0 flex items-center px-5 font-sans text-body font-semibold ${dx < 0 ? "justify-end" : "justify-start"} ${TONE[action.tone]}`}
+          className={`absolute inset-y-0 flex items-center overflow-hidden px-5 font-sans text-body font-semibold whitespace-nowrap ${dx < 0 ? "right-0 justify-end" : "left-0 justify-start"} ${TONE[action.tone]}`}
+          style={{ width: Math.abs(dx) }}
         >
-          {action.label}
+          <span
+            className={`transition-[scale,opacity] duration-120 ease-snap motion-reduce:transition-none ${dx < 0 ? "origin-right" : "origin-left"} ${Math.abs(dx) < COMMIT_PX ? "scale-90 opacity-70" : ""}`}
+          >
+            {action.label}
+          </span>
         </div>
       )}
       <div

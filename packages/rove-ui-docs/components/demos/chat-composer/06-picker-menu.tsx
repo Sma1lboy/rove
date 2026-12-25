@@ -1,28 +1,34 @@
-import { PickerMenu, type PickerRow } from "@sma1lboy/rove-ui/chat-composer.tsx"
+import { CHAT_PANEL, PickerMenu, type PickerRow } from "@sma1lboy/rove-ui/chat-composer.tsx"
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { useState } from "react"
 
 const ROWS: readonly PickerRow[] = [
   { key: "1", head: "Sessions", name: "Refunds round to the cent", note: "fix/refund-rounding", session: true },
   { key: "2", name: "Search box in the session list", note: "feat/session-search", session: true },
-  { key: "3", head: "Files", name: "refund.ts", note: "src/billing", session: false },
+  {
+    key: "3",
+    head: "Files",
+    name: "refund.ts",
+    note: "src/billing",
+    session: false,
+    lead: <Icon name="file" />,
+  },
 ]
 
 export default function ChatComposerPickerMenu() {
   const [at, setAt] = useState(0)
   const [picked, setPicked] = useState("")
   return (
-    <div className="w-full max-w-md pt-40">
-      <div className="relative">
+    <div className="w-full max-w-md pt-46">
+      <div className={CHAT_PANEL}>
         <PickerMenu
           rows={ROWS}
           at={at}
-          empty="No session matches"
+          empty="Nothing matches"
           onHover={setAt}
           onPick={(i) => setPicked(ROWS[i]?.name ?? "")}
         />
-        <div className="rounded-md border border-border bg-card px-3 py-2.5 text-body">
-          {picked ? `@${picked}` : "@"}
-        </div>
+        <p className="m-0 px-4 py-3.5 text-title">{picked ? `@${picked}` : "@"}</p>
       </div>
     </div>
   )

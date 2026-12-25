@@ -54,7 +54,7 @@ export function PhoneBar(props: {
     <div className="flex items-center gap-2.5 px-1">
       {back}
       {props.title && (
-        <span className="min-w-0 flex-1 truncate font-sans text-body font-normal text-foreground">{props.title}</span>
+        <span className="min-w-0 flex-1 truncate font-sans text-body font-medium text-foreground">{props.title}</span>
       )}
       {props.children}
     </div>
@@ -67,7 +67,7 @@ export const PHONE_LIST =
 export function PhoneTitle({ children, trailing }: { children: ReactNode; trailing?: ReactNode }) {
   return (
     <div className="flex min-h-11 items-center gap-3">
-      <h1 className="m-0 min-w-0 flex-1 font-sans text-[30px] leading-[1.2] font-bold normal-nums text-balance text-foreground">
+      <h1 className="m-0 min-w-0 flex-1 font-sans text-[30px] leading-[1.2] font-semibold tracking-tight normal-nums text-balance text-foreground">
         {children}
       </h1>
       {trailing}
@@ -76,13 +76,15 @@ export function PhoneTitle({ children, trailing }: { children: ReactNode; traili
 }
 
 const GROUP_RULES =
-  "[&>*+*]:relative [&>*+*]:before:pointer-events-none [&>*+*]:before:absolute [&>*+*]:before:top-0 [&>*+*]:before:right-0 [&>*+*]:before:left-[var(--rule-x,--spacing(4))] [&>*+*]:before:border-t-hairline [&>*+*]:before:border-t-border [&>*:has([data-rule])]:before:hidden [&>*+*_[data-rule]]:border-t-hairline [&_[data-rule]]:border-t-border"
+  "[&>*+*]:relative [&>*+*]:before:pointer-events-none [&>*+*]:before:absolute [&>*+*]:before:top-0 [&>*+*]:before:right-0 [&>*+*]:before:left-[var(--rule-x,--spacing(4))] [&>*+*]:before:border-t-hairline [&>*+*]:before:border-t-border/60 [&>*:has([data-rule])]:before:hidden [&>*+*_[data-rule]]:border-t-hairline [&_[data-rule]]:border-t-border/60"
 
 export function PhoneGroup({ label, inset, children }: { label?: string; inset?: boolean; children: ReactNode }) {
   return (
-    <section className="flex flex-col gap-1.5">
+    <section className="flex flex-col gap-2">
       {label && <h2 className="m-0 px-4 font-sans text-meta font-medium text-muted-foreground">{label}</h2>}
-      <div className={`flex flex-col overflow-hidden rounded-lg ${GROUP_RULES} ${inset ? "bg-secondary" : "bg-card"}`}>
+      <div
+        className={`flex flex-col overflow-hidden ${GROUP_RULES} ${inset ? "rounded-overlay bg-secondary" : "rounded-panel border-hairline border-border/60 bg-panel"}`}
+      >
         {children}
       </div>
     </section>
@@ -106,7 +108,7 @@ export function PhoneActions({ actions }: { actions: readonly PhoneAction[] }) {
   return (
     <div className="pointer-events-auto flex min-w-0 flex-1 items-center gap-2.5" data-phone-actions>
       {actions.map((action) => {
-        const cls = `grid h-13 cursor-pointer place-items-center px-2.5 font-sans text-body font-semibold no-underline disabled:opacity-50 ${SQUARE_BAR} ${GLASS_HOVER} ${PRESS} ${action.glyph ? "w-13 flex-none" : "min-w-0 flex-1"} ${action.tone === "accent" ? "border-hairline border-transparent bg-primary text-primary-foreground shadow-popover" : `${glass()} text-foreground`}`
+        const cls = `grid h-13 cursor-pointer place-items-center px-4 font-sans text-body font-medium no-underline disabled:opacity-50 ${SQUARE_BAR} ${GLASS_HOVER} ${PRESS} ${action.glyph ? "w-13 flex-none" : "min-w-0 flex-1"} ${action.tone === "accent" ? "border-hairline border-transparent bg-primary text-primary-foreground shadow-popover" : `${glass()} text-foreground`}`
         const content = action.glyph ?? (
           <span className="flex max-w-full min-w-0 items-center gap-2">
             <span className="truncate">{action.label}</span>
@@ -203,7 +205,9 @@ export function PhoneListRow(props: {
       {props.lead && <span className={`${LIST_LEAD} w-8`}>{props.lead}</span>}
       <span className={`${LIST_BODY} min-h-16 flex-col justify-center gap-0.5 py-2.5`} data-rule>
         <span className="flex min-w-0 items-baseline gap-3">
-          <span className="line-clamp-2 min-w-0 flex-1 text-title leading-[1.25] wrap-anywhere">{props.title}</span>
+          <span className="line-clamp-2 min-w-0 flex-1 text-title leading-[1.25] font-medium wrap-anywhere">
+            {props.title}
+          </span>
           {props.trailing}
         </span>
         {props.subtitle && (
@@ -301,7 +305,7 @@ export function PhoneFoldRow(props: { label: string; a11y: string; expanded: boo
 const HEAD_BUTTON =
   "flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-1.5 border-none bg-transparent p-0 text-left text-inherit [font:inherit] hover:text-foreground"
 const HEAD_ACTION =
-  "grid size-11 flex-none cursor-pointer place-items-center border-none bg-transparent text-muted-foreground hover:text-foreground active:text-foreground"
+  "grid size-11 flex-none cursor-pointer place-items-center rounded-control border-none bg-transparent text-muted-foreground transition-colors duration-120 hover:bg-accent hover:text-foreground active:bg-accent active:text-foreground motion-reduce:transition-none"
 
 export function PhoneGroupHead(props: {
   label: string
@@ -322,7 +326,7 @@ export function PhoneGroupHead(props: {
         aria-expanded={props.onOpen ? undefined : !props.collapsed}
         aria-label={props.onOpen ? undefined : props.foldLabel}
       >
-        <span className="truncate tracking-[0.06em] uppercase">{props.label}</span>
+        <span className="truncate">{props.label}</span>
         {!props.onOpen && props.collapsed && <Chevron right />}
       </button>
       {props.onOpen && (

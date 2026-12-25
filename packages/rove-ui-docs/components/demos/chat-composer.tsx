@@ -1,11 +1,12 @@
-import { ChatBar, SendOrStop } from "@sma1lboy/rove-ui/chat-composer.tsx"
+import { CHAT_PANEL, ChatBar, ChatChip, SendOrStop } from "@sma1lboy/rove-ui/chat-composer.tsx"
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { useState } from "react"
 
 export default function ChatComposerDemo() {
   const [text, setText] = useState("")
   return (
     <form
-      className="flex w-full max-w-md flex-col rounded-md border border-border bg-card"
+      className={`${CHAT_PANEL} w-full max-w-md`}
       onSubmit={(e) => {
         e.preventDefault()
         setText("")
@@ -16,10 +17,18 @@ export default function ChatComposerDemo() {
         value={text}
         onChange={(e) => setText(e.target.value)}
         placeholder="Reply to the agent"
-        className="bg-transparent px-3 py-2.5 text-body outline-none placeholder:text-subtle-foreground"
+        className="bg-transparent px-4 pt-3.5 pb-3 text-title outline-none placeholder:text-subtle-foreground touch:text-display"
       />
       <ChatBar
-        start={null}
+        start={
+          <ChatChip
+            icon={<Icon name="paperclip" />}
+            label="Attach"
+            title="Attach a file"
+            part="attach"
+            onClick={() => {}}
+          />
+        }
         end={
           <SendOrStop
             stops={false}

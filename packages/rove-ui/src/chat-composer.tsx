@@ -1,20 +1,27 @@
 import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react"
 import { Icon } from "./icon"
 
-const BAR_INSET = "px-1"
-export const CHAT_BAR = `@container/chatbar flex min-w-0 basis-full items-center gap-0.5 touch:flex-wrap touch:gap-5 ${BAR_INSET} pb-1`
-export const CHAT_BAR_START = "flex min-w-8 flex-1 items-center gap-0.5 touch:gap-5 empty:min-w-0"
-export const CHAT_BAR_END = "flex min-w-0 flex-initial items-center gap-0.5 touch:ml-auto touch:gap-5"
-const TOOL =
-  "relative grid size-8 flex-none cursor-pointer place-items-center rounded-md border-none bg-transparent p-0 touch:after:absolute touch:after:content-[''] touch:after:-inset-1.5 transition-colors duration-120 disabled:cursor-default disabled:opacity-40 has-[:disabled]:opacity-40 [&_svg]:size-4"
-export const chatTool = (on = false): string =>
-  `${TOOL} ${on ? "text-primary" : "text-muted-foreground enabled:hover:bg-accent enabled:hover:text-foreground has-[:enabled]:hover:bg-accent"}`
+const BAR_INSET = "px-1.5"
+const FOCUS = "focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-ring"
+const PRESS_IN =
+  "transition-[scale,background-color,color] duration-120 ease-snap active:scale-92 motion-reduce:transition-none motion-reduce:active:scale-none"
+const HIT = "relative touch:after:absolute touch:after:content-[''] touch:after:-inset-1.5"
+const FILL =
+  "bg-secondary text-muted-foreground enabled:hover:bg-selected enabled:hover:text-foreground has-[:enabled]:hover:bg-selected has-[:enabled]:hover:text-foreground"
+export const CHAT_PANEL =
+  "relative flex min-w-0 flex-col rounded-panel border-hairline border-border/60 bg-panel transition-[border-color] duration-120 has-[:is(input,textarea):focus]:border-ring motion-reduce:transition-none"
+export const CHAT_BAR = `@container/chatbar flex min-w-0 basis-full items-center gap-1 touch:flex-wrap touch:gap-5 ${BAR_INSET} pb-1.5`
+export const CHAT_BAR_START = "flex min-w-8 flex-1 items-center gap-1 touch:gap-5 empty:min-w-0"
+export const CHAT_BAR_END = "flex min-w-0 flex-initial items-center gap-1 touch:ml-auto touch:gap-5"
+const CIRCLE = `grid size-8 flex-none cursor-pointer place-items-center rounded-control border-none p-0 ${HIT} ${PRESS_IN} ${FOCUS} [&_svg]:size-4`
+const TOOL = `${CIRCLE} disabled:cursor-default disabled:opacity-40 has-[:disabled]:opacity-40`
+export const chatTool = (on = false): string => `${TOOL} ${on ? "bg-primary-soft text-primary" : FILL}`
 export const chatMic = (recording: boolean): string =>
   recording
-    ? "relative flex h-8 flex-none cursor-pointer items-center rounded-md border-none bg-primary-soft px-2 text-primary touch:after:absolute touch:after:content-[''] touch:after:-inset-1.5 [&_svg]:size-4"
+    ? `flex h-8 flex-none cursor-pointer items-center rounded-control border-none bg-primary-soft px-3 font-medium text-primary ${HIT} ${FOCUS} [&_svg]:size-4`
     : chatTool()
-export const CHAT_CHIP =
-  "relative flex h-8 min-w-0 max-w-full flex-initial cursor-pointer items-center gap-1.5 overflow-hidden touch:overflow-visible touch:after:absolute touch:after:content-[''] touch:after:-inset-1.5 rounded-md border-none bg-transparent px-2 font-sans text-meta text-muted-foreground whitespace-nowrap transition-[scale,background-color,color] duration-120 ease-snap hover:bg-accent hover:text-foreground active:scale-97 active:bg-accent active:text-foreground aria-expanded:bg-accent aria-expanded:text-foreground disabled:cursor-default disabled:opacity-60 motion-reduce:transition-none motion-reduce:active:scale-none [&_svg]:block [&_svg]:size-4 [&_svg]:flex-none"
+const CHIP = `flex h-8 min-w-0 max-w-full flex-initial cursor-pointer items-center gap-1.5 overflow-hidden rounded-control border-none bg-secondary font-sans text-meta font-medium text-muted-foreground whitespace-nowrap touch:overflow-visible hover:bg-selected hover:text-foreground active:scale-97 aria-expanded:bg-selected aria-expanded:text-foreground disabled:cursor-default disabled:opacity-60 ${HIT} transition-[scale,background-color,color] duration-120 ease-snap motion-reduce:transition-none motion-reduce:active:scale-none ${FOCUS} [&_svg]:block [&_svg]:size-4 [&_svg]:flex-none`
+export const CHAT_CHIP = `${CHIP} px-3 has-[>.sr-only]:w-8 has-[>.sr-only]:justify-center has-[>.sr-only]:px-0`
 export const CHAT_CHIP_WRAP = "group/chip relative inline-flex min-w-0 max-w-full flex-initial"
 export const CHAT_ENGINE_TEXT = "min-w-0 truncate font-sans text-meta leading-4"
 export const CHAT_ENGINE_FULL = `${CHAT_ENGINE_TEXT} @max-[30rem]/chatbar:hidden`
@@ -28,8 +35,14 @@ export function ChatChip(props: { icon: ReactNode; label: string; title: string;
     </button>
   )
 }
-const SEND =
-  "relative grid size-8 flex-none cursor-pointer place-items-center rounded-full border-none p-0 touch:after:absolute touch:after:content-[''] touch:after:-inset-1.5 transition-[scale,background-color,color] duration-120 active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-none [&_svg]:size-4"
+const SEND = CIRCLE
+const SEND_TONE = {
+  idle: "bg-secondary text-subtle-foreground",
+  ready: "bg-primary text-primary-foreground hover:bg-primary/88",
+  busy: "bg-primary text-primary-foreground opacity-60",
+  stop: "bg-foreground text-background hover:bg-foreground/88 disabled:opacity-60",
+} as const
+const SEND_ICON = "motion-safe:animate-pop-in"
 
 export function SendOrStop(props: {
   stops: boolean
@@ -43,47 +56,50 @@ export function SendOrStop(props: {
     return (
       <button
         type="button"
-        className={`${SEND} bg-accent text-foreground`}
+        className={`${SEND} ${SEND_TONE.stop}`}
         title={props.stopLabel}
         aria-label={props.stopLabel}
         disabled={props.busy}
         onClick={props.onStop}
       >
-        <Icon name="stop" size="md" />
+        <Icon key="stop" name="stop" size="md" className={SEND_ICON} />
       </button>
     )
   return (
     <button
       type="submit"
-      className={`${SEND} ${props.ready ? "bg-primary text-primary-foreground" : "bg-accent text-subtle-foreground"}`}
+      className={`${SEND} ${SEND_TONE[!props.ready ? "idle" : props.busy ? "busy" : "ready"]}`}
       title={props.sendLabel}
       aria-label={props.sendLabel}
       disabled={!props.ready || props.busy}
     >
-      <Icon name="arrow-up" size="md" />
+      <Icon key="send" name="arrow-up" size="md" className={SEND_ICON} />
     </button>
   )
 }
 
 const RING_R = 7
-const WEDGE_R = 3
-const WEDGE_LEN = 2 * Math.PI * WEDGE_R
+const RING_W = 2.5
+const RING_LEN = 2 * Math.PI * RING_R
 
 export function ContextWedge(props: { percent: number }) {
   const share = Math.max(0, Math.min(100, props.percent))
   const tone = share >= 90 ? "text-destructive" : share >= 70 ? "text-warning" : ""
   return (
-    <svg viewBox="0 0 18 18" aria-hidden="true" className={`-rotate-90 ${tone}`}>
-      <circle cx="9" cy="9" r={RING_R} fill="none" stroke="currentColor" strokeWidth="1.5" opacity="0.4" />
-      <circle
-        cx="9"
-        cy="9"
-        r={WEDGE_R}
-        fill="none"
-        stroke="currentColor"
-        strokeWidth={WEDGE_R * 2}
-        strokeDasharray={`${(share / 100) * WEDGE_LEN} ${WEDGE_LEN}`}
-      />
+    <svg viewBox="0 0 18 18" aria-hidden="true" className={`-rotate-90 ${tone}`} fill="none" stroke="currentColor">
+      <circle cx="9" cy="9" r={RING_R} strokeWidth={RING_W} opacity="0.25" />
+      {share > 0 && (
+        <circle
+          cx="9"
+          cy="9"
+          r={RING_R}
+          strokeWidth={RING_W}
+          strokeLinecap="round"
+          strokeDasharray={`${Math.max(0.01, (share / 100) * RING_LEN - RING_W)} ${RING_LEN}`}
+          strokeDashoffset={-RING_W / 2}
+          className="transition-[stroke-dasharray] duration-180 ease-snap motion-reduce:transition-none"
+        />
+      )}
     </svg>
   )
 }
@@ -97,12 +113,13 @@ export function ContextRing(props: { percent: number; label: string; onClick: ()
 }
 
 const PICKER_BOX =
-  "absolute bottom-[calc(100%+6px)] z-20 flex flex-col overflow-y-auto rounded-md border-hairline border-border bg-popover p-1 font-sans text-body shadow-popover"
-const PICKER = `${PICKER_BOX} inset-x-0 max-h-72`
-const PICKER_AT =
-  "absolute z-20 flex max-h-60 w-72 max-w-full flex-col overflow-y-auto rounded-md border-hairline border-border bg-popover p-1 font-sans text-body shadow-popover motion-safe:animate-fade-in"
+  "absolute z-20 flex flex-col overflow-y-auto overscroll-contain rounded-overlay border-hairline border-border/60 bg-popover p-1.5 font-sans text-body shadow-popover motion-safe:animate-rise-in"
+const PICKER = `${PICKER_BOX} inset-x-0 bottom-[calc(100%+8px)] max-h-72`
+const PICKER_AT = `${PICKER_BOX} max-h-60 w-72 max-w-full`
+const PICKER_HEAD = "px-2.5 pt-2 pb-1 font-sans text-meta font-medium text-subtle-foreground"
+const PICKER_LEAD = "grid min-w-5 flex-none place-items-center"
 const pickerRow = (on: boolean): string =>
-  `flex min-h-7 w-full min-w-0 flex-none cursor-pointer items-center gap-2 rounded-sm border-none px-2 py-1 text-left ${on ? "bg-accent text-foreground" : "bg-transparent text-muted-foreground"}`
+  `flex min-h-8 w-full min-w-0 flex-none cursor-pointer items-center gap-2 rounded-item border-none px-2.5 py-1 text-left touch:min-h-11 ${on ? "bg-accent text-foreground" : "bg-transparent text-muted-foreground"}`
 
 export interface PickerRow {
   readonly key: string
@@ -170,10 +187,10 @@ export function PickerMenu(props: {
       style={props.anchor === undefined ? undefined : spot}
       data-tp-part="composer-picker"
     >
-      {props.rows.length === 0 && <p className="m-0 px-2 py-1.5 text-meta text-subtle-foreground">{props.empty}</p>}
+      {props.rows.length === 0 && <p className="m-0 px-2.5 py-2 text-meta text-subtle-foreground">{props.empty}</p>}
       {props.rows.map((row, i) => (
         <div key={row.key} className="contents">
-          {row.head && <div className="px-2 pt-1.5 pb-1 font-sans text-meta text-subtle-foreground">{row.head}</div>}
+          {row.head && <div className={PICKER_HEAD}>{row.head}</div>}
           <button
             type="button"
             id={pickerOptionId(id, i)}
@@ -188,8 +205,8 @@ export function PickerMenu(props: {
             }}
             onClick={() => props.onPick(i)}
           >
-            {row.lead ?? (row.session && <Icon name="at" />)}
-            <span className="min-w-0 max-w-[60%] flex-none truncate text-foreground">{row.name}</span>
+            {(row.lead || row.session) && <span className={PICKER_LEAD}>{row.lead ?? <Icon name="at" />}</span>}
+            <span className="min-w-0 max-w-[60%] flex-none truncate font-medium text-foreground">{row.name}</span>
             <span className="min-w-0 flex-auto truncate text-meta text-subtle-foreground">{row.note}</span>
             {row.trail}
           </button>
@@ -200,6 +217,10 @@ export function PickerMenu(props: {
 }
 
 export const GATE_STACK = "flex flex-col gap-1.5 px-0.5 pb-1.5"
+
+const QUEUE_ROW =
+  "flex min-h-8 min-w-0 items-center gap-1 rounded-control bg-secondary py-0.5 pl-3 font-sans text-meta text-foreground touch:min-h-10"
+const QUEUE_TOOL = `grid size-7 flex-none cursor-pointer place-items-center rounded-control border-none bg-transparent p-0 text-muted-foreground hover:bg-selected hover:text-foreground ${HIT} touch:size-8 ${PRESS_IN} ${FOCUS} [&_svg]:size-3.5`
 
 export function QueueRows<T extends { readonly id: string; readonly text: string; readonly pending?: boolean }>(props: {
   items: readonly T[]
@@ -218,29 +239,31 @@ export function QueueRows<T extends { readonly id: string; readonly text: string
   if (props.items.length === 0) return null
   return (
     <ul
-      className={`m-0 flex min-w-0 max-w-full basis-full list-none flex-col gap-0.5 ${BAR_INSET} pt-1 pb-0`}
+      className={`m-0 flex min-w-0 max-w-full basis-full list-none flex-col gap-1 ${BAR_INSET} pt-1.5 pb-0`}
       data-tp-part="composer-queue"
     >
       {props.items.map((item) => (
         <li
           key={item.id}
-          className={`flex min-h-8 min-w-0 items-center gap-1.5 rounded-sm bg-accent pl-2 font-sans text-meta text-muted-foreground ${onNow || item.pending ? "motion-safe:animate-fade-in" : ""} ${(onNow || onRemove) && !props.fixed?.(item) ? "" : "pr-2"}`}
+          className={`${QUEUE_ROW} ${onNow || item.pending ? "motion-safe:animate-rise-in" : ""} ${(onNow || onRemove) && !props.fixed?.(item) ? "pr-0.5" : "pr-3"}`}
         >
-          <span className="flex-none font-mono text-subtle-foreground">
+          <span className="mr-1 flex-none font-medium text-subtle-foreground">
             {typeof props.tag === "function" ? props.tag(item) : props.tag}
           </span>
           {props.before?.(item)}
-          <span className="min-w-0 flex-auto truncate">{item.text}</span>
+          <span className={`min-w-0 flex-auto truncate ${item.pending ? "text-muted-foreground" : ""}`}>
+            {item.text}
+          </span>
           {onNow && (props.canNow ? props.canNow(item) : !props.fixed?.(item)) && (
             <button
               type="button"
-              className={chatTool()}
+              className={QUEUE_TOOL}
               title={props.nowLabel}
               aria-label={props.nowLabel}
               data-tp-part="queue-send-now"
               onClick={() => onNow(item)}
             >
-              <Icon name="arrow-up" size="md" />
+              <Icon name="arrow-up" size="sm" />
             </button>
           )}
           {onRemove && !props.fixed?.(item) && (
@@ -248,22 +271,22 @@ export function QueueRows<T extends { readonly id: string; readonly text: string
               {onEdit && (
                 <button
                   type="button"
-                  className={chatTool()}
+                  className={QUEUE_TOOL}
                   title={props.editLabel}
                   aria-label={props.editLabel}
                   onClick={() => onEdit(item)}
                 >
-                  <Icon name="edit" size="md" />
+                  <Icon name="edit" size="sm" />
                 </button>
               )}
               <button
                 type="button"
-                className={chatTool()}
+                className={QUEUE_TOOL}
                 title={props.removeLabel}
                 aria-label={props.removeLabel}
                 onClick={() => onRemove(item)}
               >
-                <Icon name="close" size="md" />
+                <Icon name="close" size="sm" />
               </button>
             </>
           )}
@@ -273,13 +296,11 @@ export function QueueRows<T extends { readonly id: string; readonly text: string
   )
 }
 
+const JUMP = `mx-auto mb-2 flex h-8 cursor-pointer items-center gap-1.5 rounded-control border-hairline border-border/60 bg-popover pr-3.5 pl-3 font-sans text-meta font-medium text-foreground shadow-popover hover:bg-secondary ${HIT} transition-[scale,background-color] duration-120 ease-snap active:scale-97 motion-reduce:transition-none motion-reduce:active:scale-none motion-safe:animate-rise-in ${FOCUS} [&_svg]:size-3.5 [&_svg]:text-muted-foreground`
+
 export function JumpToLatest(props: { label: string; onClick: () => void }) {
   return (
-    <button
-      type="button"
-      className="mx-auto mb-1.5 flex h-7 cursor-pointer items-center gap-1 rounded-full border-hairline border-border bg-popover px-2.5 font-sans text-meta text-muted-foreground shadow-popover hover:text-foreground motion-safe:animate-fade-in [&_svg]:size-3.5"
-      onClick={props.onClick}
-    >
+    <button type="button" className={JUMP} onClick={props.onClick}>
       <Icon name="arrow-down" />
       {props.label}
     </button>
