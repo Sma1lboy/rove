@@ -23,6 +23,7 @@ import {
 } from "../panels/panel-layout.ts"
 import type { PanelKind } from "../panels/panel-model.ts"
 import { showPanel } from "../panels/panel-state.ts"
+import { opensInChat } from "../panels/phone-chat-first.ts"
 import { followPhonePlace } from "../panels/phone-place.ts"
 import { SidePanel } from "../panels/side-panel.tsx"
 import { NarrowBackBar, VIEWS, showNarrowView } from "../rail/rail-chrome.tsx"
@@ -176,7 +177,7 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
   const composerTab = selectedTab?.kind === "engine" ? selectedTab.id : isBot(task) ? botTab(tabs) : undefined
   useEffect(() => {
     let last = model.selection.get()
-    openNarrowView(last.taskId, last.tabId)
+    openNarrowView(last.taskId, last.tabId, opensInChat(model, last.taskId, last.tabId))
     return model.selection.subscribe(() => {
       const next = model.selection.get()
       if (next.taskId !== last.taskId || !model.fillingTab) {
@@ -187,7 +188,7 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
       }
       if (next.taskId !== last.taskId && themePackageStore.get().activePack?.manifest.slots?.["package.view"])
         packageView.set(null)
-      followNarrowView(last, next)
+      followNarrowView(last, next, opensInChat(model, next.taskId, next.tabId))
       last = next
     })
   }, [model])
