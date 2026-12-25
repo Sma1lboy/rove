@@ -62,7 +62,7 @@ jobs:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
-          ref: 80923b4eff3cb786e8bc861824e908fb79842651
+          ref: bdc393685f16ce4edf1774c84fbfa8f8323e4e24
           persist-credentials: false
       - run: git submodule update --init --depth 1 vendor/opentui vendor/relay-kit
       - uses: oven-sh/setup-bun@v2
@@ -83,15 +83,15 @@ jobs:
       - name: Page tests of this change
         if: always()
         working-directory: packages/rove-web
-        run: for f in chat-onboarding-polish.test.tsx busy-followups.test.tsx composer-input.test.tsx rewind-set-aside.test.tsx voice-composer.test.tsx; do bun test "test/$f" || exit 1; done
+        run: for f in stop-then-send.test.ts chat-onboarding-polish.test.tsx busy-followups.test.tsx composer-input.test.tsx rewind-set-aside.test.tsx voice-composer.test.tsx; do bun test "test/$f" || exit 1; done
       - name: Folder size tests
         if: always()
         working-directory: packages/rove
         run: bunx vitest run test/architecture
-      - name: The new test must fail when the returned words are ignored
+      - name: The new test must fail when a send does not wait for the stop
         if: always()
         working-directory: packages/rove-web
         run: |
-          sed -i 's/  if (!above || !now.startsWith(above)) return/  if (above !== "x") return/' src/terminal/composer/stop-turn.ts
-          git diff --stat
-          if bun test test/chat-onboarding-polish.test.tsx; then exit 1; fi
+          sed -i 's/ : stops.get()\[key\]?.then(() => ask(true))$/ : undefined/' src/transcript/outbox-store.ts
+          git diff --exit-code && exit 1
+          if bun test test/stop-then-send.test.ts; then exit 1; fi
