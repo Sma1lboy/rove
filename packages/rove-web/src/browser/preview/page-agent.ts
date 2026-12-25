@@ -12,6 +12,24 @@ export type ToPage = { readonly hold: Place } | { readonly pick: boolean }
 
 type Navigated = Event & { readonly navigationType?: string | null }
 
+function followHistory(history: History, follow: (how: FrameMove) => void): () => void {
+  const undo = (["push", "replace"] as const).map((how) => {
+    const name = `${how}State` as const
+    const real = history[name]
+    const told: History["pushState"] = (...args) => {
+      real.apply(history, args)
+      follow(how)
+    }
+    history[name] = told
+    return () => {
+      if (history[name] === told) history[name] = real
+    }
+  })
+  return () => {
+    for (const put of undo) put()
+  }
+}
+
 export function runPageAgent(
   win: Window,
   tell: (said: FromPage) => void,
@@ -47,9 +65,14 @@ export function runPageAgent(
   const onEntry = (e: Navigated) =>
     follow(e.navigationType === "push" || e.navigationType === "traverse" ? e.navigationType : "replace")
   const onHash = () => follow("push")
+  const onPop = () => follow("traverse")
   const entries = (win as Window & { readonly navigation?: EventTarget }).navigation
   if (entries) entries.addEventListener("currententrychange", onEntry)
-  else win.addEventListener("hashchange", onHash)
+  else {
+    win.addEventListener("popstate", onPop)
+    win.addEventListener("hashchange", onHash)
+  }
+  const unwrap = entries ? () => {} : followHistory(win.history, follow)
   doc.addEventListener("scroll", onScroll, { capture: true, passive: true })
   tell({ at: last, how: load?.type ?? "" })
   return {
@@ -75,7 +98,11 @@ export function runPageAgent(
     stop() {
       stopHold?.()
       if (entries) entries.removeEventListener("currententrychange", onEntry)
-      else win.removeEventListener("hashchange", onHash)
+      else {
+        win.removeEventListener("popstate", onPop)
+        win.removeEventListener("hashchange", onHash)
+      }
+      unwrap()
       doc.removeEventListener("scroll", onScroll, true)
     },
   }
