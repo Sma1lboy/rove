@@ -38,9 +38,16 @@ export function useSetMode() {
   }
 }
 
+export type Look = (typeof LOOKS)[number]["value"]
+
+export function lookStyle(look: Look, dark: boolean): CSSProperties {
+  const mode = dark ? "dark" : "light"
+  return { ...themeStyle(look === "shadcn" ? SHADCN_NEUTRAL[mode] : themes.rove[mode], dark), colorScheme: mode }
+}
+
 export function useLook() {
   const dark = useDark()
   const [look, pick] = useStoredLook()
-  const style = look === "shadcn" ? themeStyle(SHADCN_NEUTRAL[dark ? "dark" : "light"], dark) : undefined
+  const style = look === "shadcn" ? lookStyle(look, dark) : undefined
   return { look, pick, style, dark }
 }
