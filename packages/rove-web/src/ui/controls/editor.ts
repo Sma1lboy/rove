@@ -40,7 +40,7 @@ export const DOC_TOOLS =
 
 export const SOURCE_FIND = "flex flex-col gap-0.5 px-2 py-1 font-sans"
 export const FIND_ROW = "flex min-w-0 items-center gap-0.5"
-export const FIND_WORDS = "min-w-0 flex-1 touch:[&_input]:min-h-11"
+export const FIND_WORDS = "min-w-0 flex-1"
 export const FIND_COUNT = "min-w-12 flex-none px-1 text-center text-meta text-subtle-foreground tabular-nums"
 export const FIND_HIT = "touch:min-h-11 touch:min-w-11 justify-center"
 export const FIND_WORD = `${FIND_HIT} px-1`

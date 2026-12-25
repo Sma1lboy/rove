@@ -126,7 +126,7 @@ export function SearchHead({ model, taskId, onLeave }: { model: AppModel; taskId
         />
         <Button
           variant="icon"
-          className="min-h-8 min-w-8"
+          className="min-h-8 min-w-8 touch:size-11"
           title={t("find.openTitle")}
           aria-label={t("find.openTitle")}
           onClick={() => openQuickOpen(model, taskId)}
