@@ -7,7 +7,7 @@ import { type StartFailure, startFailureOf } from "../terminal/failure/engine-fa
 import { type NewSessionStart, newSession, toast } from "../ui.ts"
 import { ATTACHMENTS_KEY, keepDraft, promptDraft } from "./new-session-draft.ts"
 import { startError } from "./new-session-machine.tsx"
-import { sessionStarting } from "./opening-session.ts"
+import { forgetWords, openedWith, sessionStarting } from "./opening-session.ts"
 
 type Args = Record<string, unknown>
 
@@ -44,7 +44,10 @@ function resumable(client: BridgeClient, seed?: NewSessionStart) {
         return (op === "tab.new" ? sent : { taskIds: [taskId] }) as T
       }
       const result = await client.request<T>(op, args)
-      for (const id of startedBy(op, args, result)) sessionStarting(id)
+      for (const id of startedBy(op, args, result)) {
+        sessionStarting(id)
+        if (op === "task.spawn" && typeof prompt === "string") openedWith(id, prompt)
+      }
       if (
         (op === "task.openScratch" || op === "task.openCheckout") &&
         result &&
@@ -135,11 +138,14 @@ export function useLeaveOnOpen(
   const typed = useRef<string | null>(null)
   const withFiles = useRef("")
   const keptAttachments = useRef<string | null>(null)
+  const opened = useRef<string | null>(null)
   const open = (id: string, prompt: string, sent = prompt) => {
     const release = model.markOpening(id)
     if (!seed.retryOf) {
       typed.current = prompt
       withFiles.current = sent
+      opened.current = id
+      openedWith(id, sent)
       if (attachmentsKey) {
         try {
           keptAttachments.current = sessionStorage.getItem(attachmentsKey)
@@ -158,6 +164,7 @@ export function useLeaveOnOpen(
       try {
         await start(at)
       } catch (err) {
+        if (opened.current) forgetWords(opened.current)
         if (typed.current === null) throw err
         const failed = startFailureOf(err) && err instanceof BridgeRequestError ? err.detail?.taskId : undefined
         if (typeof failed === "string") {
