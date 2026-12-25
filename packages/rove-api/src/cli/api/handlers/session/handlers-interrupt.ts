@@ -3,9 +3,11 @@ import { sessionProtocol } from "@sma1lboy/rove-core/engine/core/engine-presets.
 import { getCapabilities } from "@sma1lboy/rove-core/engine/core/engine-spec.ts"
 import { openHostedSessionHost, writeHosted } from "@sma1lboy/rove-core/engine/session/hosted-session.ts"
 import { findHostedEngineKey, listHostedSessions } from "@sma1lboy/rove-core/engine/session/hosted-session.ts"
+import { enginePresence } from "@sma1lboy/rove-core/engine/session/session-engine-presence.ts"
 import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { taskEngineArgv } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
+import { ENGINE_NOT_RUNNING } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { type AliasRef, hostedKeyFor, ptyScopeFor } from "@sma1lboy/rove-daemon/daemon/pty/pty-alias.ts"
 import { readActivityRegistry } from "../../tabs/activity-view.ts"
 import { ptyScopeOf } from "../../tabs/pty-scope.ts"
@@ -139,8 +141,21 @@ export async function interruptOne(ctx: VerbContext, taskId: string, tabFlag: st
     const key = tabFlag
       ? hostedKeyFor(taskId, tabFlag, scope)
       : findHostedEngineKey(sessions, taskId, taskEngineArgv(task)[0], scope)
-    const live = key !== null && sessions.some((session) => session.key === key && session.alive)
-    if (!live || (await writeHosted(host.rpc, key, sequence)) === false) {
+    const live = sessions.find((session) => session.key === key && session.alive)
+    if (live?.pid && (await enginePresence(live.pid, taskEngineArgv(task))).kind === "none") {
+      const tabId = live.key.split("::")[1] ?? "tab-1"
+      throw new ApiError(
+        `nothing to stop: Rove sees no engine running in ${tabId} of task ${taskId}, so no key was pressed`,
+        ENGINE_NOT_RUNNING,
+        {
+          taskId,
+          tabId,
+          hint: "the engine has exited and only its shell is left; `tab-revive --restart-exited` starts it again",
+          nextCommandArgs: ["api", "get-task", "--task-id", taskId],
+        },
+      )
+    }
+    if (!key || !live || (await writeHosted(host.rpc, key, sequence)) === false) {
       throw new ApiError(
         tabFlag ? `task ${taskId} has no live tab ${tabFlag}` : `task ${taskId} has no live engine tab to interrupt`,
         tabFlag ? "TAB_NOT_FOUND" : "NO_ENGINE_TAB",
@@ -174,7 +189,7 @@ export const INTERRUPT_VERB: VerbSpec = {
   brief: "Stop the turn a task's engine is running; the session and worktree survive.",
   group: "drive",
   summary:
-    "Stop the turn a task's engine is currently running — the headless twin of pressing the engine's own interrupt key. Writes the ENGINE-declared interrupt bytes to its pty; the session, its conversation and its worktree all survive, which is what separates this from `tab-close` and `delete`. Use it when a worker runs away: `send` cannot reach it (a busy engine's composer is not quiet), and until now the only levers left destroyed something. Engines that have not declared an interrupt sequence (every `generic` protocol engine) are refused with UNSUPPORTED rather than guessed at — Esc and ctrl-C mean opposite things across engines. Returns { taskId, tabId, vendor, interrupted, bytes }; `interrupted` reports the WRITE, so read `collect`'s .activity.state for the effect. Pass --task-ids a,b,c, --group (one fan-out round) or --all (every task on this machine) instead of --task-id to stop many concurrently: only tabs whose own activity is `running` are written to, and the reply is { groupId?, count, interrupted, failures, results } with one entry per attempted tab, or a skipped entry for a member with no known running tabs. count counts members; interrupted and failures count tabs. Entries have status interrupted, skipped (with its .state) or failed (with .error/.code).",
+    "Stop the turn a task's engine is currently running — the headless twin of pressing the engine's own interrupt key. Writes the ENGINE-declared interrupt bytes to its pty; the session, its conversation and its worktree all survive, which is what separates this from `tab-close` and `delete`. Use it when a worker runs away: `send` cannot reach it (a busy engine's composer is not quiet), and until now the only levers left destroyed something. Engines that have not declared an interrupt sequence (every `generic` protocol engine) are refused with UNSUPPORTED rather than guessed at — Esc and ctrl-C mean opposite things across engines. A tab whose engine has exited to its shell is refused with ENGINE_NOT_RUNNING. Returns { taskId, tabId, vendor, interrupted, bytes }; `interrupted` reports the WRITE, so read `collect`'s .activity.state for the effect. Pass --task-ids a,b,c, --group (one fan-out round) or --all (every task on this machine) instead of --task-id to stop many concurrently: only tabs whose own activity is `running` are written to, and the reply is { groupId?, count, interrupted, failures, results } with one entry per attempted tab, or a skipped entry for a member with no known running tabs. count counts members; interrupted and failures count tabs. Entries have status interrupted, skipped (with its .state) or failed (with .error/.code).",
   flags: [
     F.taskId(false),
     F.taskIds(

@@ -12,8 +12,9 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { FakeClient, stubRuntime, taskFixture } from "../cli/api-handler-fixtures.ts"
 import { INPUT_SCREEN } from "../engine/input-screen.ts"
 
+const presence = vi.hoisted(() => ({ kind: "engine" }))
 vi.mock("@sma1lboy/rove-core/engine/session/session-engine-presence.ts", () => ({
-  enginePresence: async () => ({ kind: "engine", vendor: "claude" }),
+  enginePresence: async () => ({ kind: presence.kind, vendor: "claude" }),
 }))
 
 const KEY = "t1::tab-1"
@@ -30,6 +31,7 @@ beforeEach(async () => {
   vi.stubEnv("ROVE_HOME_DIR", home)
   typed = []
   onWrite = () => {}
+  presence.kind = "engine"
   server = await startPtyHostServer({
     socketPath: defaultPtyHostSocketPath(home),
     pidPath: defaultPtyHostPidPath(home),
@@ -153,4 +155,17 @@ it("does not say a turn was stopped when the session ended first", async () => {
     invokeVerb("interrupt", ["--task-id", "t1", "--tab", "tab-1"], { client, runtime: stubRuntime() }),
   ).rejects.toMatchObject({ code: "TAB_NOT_FOUND" })
   expect(client.requestNames).not.toContain("engine.reportEvent")
+})
+
+it("does not press the stop key into the shell an exited engine left behind, or say it stopped a turn", async () => {
+  presence.kind = "none"
+  const client = daemon()
+  const stop = () => invokeVerb("interrupt", ["--task-id", "t1", "--tab", "tab-1"], { client, runtime: stubRuntime() })
+  await expect(stop()).rejects.toMatchObject({ code: "ENGINE_NOT_RUNNING" })
+  expect(typed).toEqual([])
+  expect(client.requestNames).not.toContain("engine.reportEvent")
+
+  presence.kind = "engine"
+  expect(await stop()).toMatchObject({ interrupted: true })
+  expect(typed).toEqual(["\x1b"])
 })
