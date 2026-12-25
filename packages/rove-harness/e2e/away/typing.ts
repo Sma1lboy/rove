@@ -28,7 +28,7 @@ export const TYPING: Scenario = {
         const send = WebSocket.prototype.send
         WebSocket.prototype.send = function (data) {
           const text = String(data)
-          if (text.includes("term.input")) seen.push(`sent ${text.slice(0, 160)}`)
+          if (text.includes("term.input")) seen.push(`sent ${/"data":"([^"]*)"/.exec(text)?.[1]} ${/"seq":(\d+)/.exec(text)?.[1]}`)
           return send.call(this, data)
         }
         const at = () => {
@@ -44,7 +44,8 @@ export const TYPING: Scenario = {
       const ok = await until(async () => (await ran(log)) === 1, 5000)
       const seen = await page.evaluate(() => Reflect.get(window, "__seen") as string[])
       const engine = await term.getAttribute("data-term-engine")
-      must(ok, `the shell never ran it; engine=${engine}\n${seen.slice(0, 70).join("\n")}`)
+      console.log(`TRACE engine=${engine} :: ${seen.slice(0, 90).join(" | ")}`)
+      must(ok, "the shell never ran it")
     })
     await run.step("the bridge restarts, a command is typed while it is down", () =>
       restartBridge(w, async () => {
