@@ -1,7 +1,7 @@
 import { type RefObject, useEffect, useRef, useState } from "react"
 
 export const framePage = (name: "artifact-frame.html" | "widget-frame.html"): string =>
-  `${import.meta.env.BASE_URL ?? "/"}${name}`
+  `${(import.meta.env.BASE_URL ?? "/").replace("/relay-client/", "/")}${name}`
 
 export const SANDBOX_FRAME = { sandbox: "allow-scripts", referrerPolicy: "no-referrer" } as const
 
