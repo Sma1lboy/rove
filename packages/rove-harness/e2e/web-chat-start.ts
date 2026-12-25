@@ -183,10 +183,13 @@ async function fails(): Promise<void> {
 async function failsUntyped(): Promise<void> {
   const { page, snap, close } = await opened("fails-untyped", STOPPED)
   await shown(page, `${CHAT} [data-tp-part="entry"]`)
+  await frames(page)
   await put(page, FAILED)
-  if (!(await shown(page, TERMINAL)) || !(await shown(page, "[data-engine-failure]")))
-    failures.push("an engine that cannot start: no terminal with the reason")
+  if (!(await shown(page, `${CHAT} [data-engine-failure]`)))
+    failures.push("an engine that cannot start: no reason in the chat")
   await page.waitForTimeout(400)
+  if ((await frames(page)).some((frame) => !frame.chat || frame.terminal))
+    failures.push("an engine that cannot start: the chat gave way to the terminal")
   await snap("reason")
   await close()
 }
@@ -203,6 +206,7 @@ async function unreadable(): Promise<void> {
   const { page, snap, close } = await opened("unreadable", { ...STOPPED, engineProtocol: "generic" })
   if (!(await shown(page, TERMINAL))) failures.push("an engine without a readable chat: no terminal")
   if ((await frames(page)).some((frame) => frame.chat)) failures.push("an engine without a readable chat: chat showed")
+  await page.waitForTimeout(1000)
   await snap("terminal")
   await close()
 }
