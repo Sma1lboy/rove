@@ -127,14 +127,14 @@ export function PrStrip({
       </div>
     )
   return (
-    <div className="flex flex-wrap justify-end gap-1.5 px-2 pb-2 font-sans text-meta whitespace-nowrap">
+    <div className="flex flex-wrap justify-end gap-1 px-2 pb-2 font-sans text-meta whitespace-nowrap">
       {waits && <WaitLine task={task} className="flex-1 basis-48 self-center" />}
       {reading && <span className={`h-7 w-24 touch:h-10 ${PENDING_BLOCK}`} aria-hidden="true" />}
       {actions.map((action) => (
         <Button
           key={action}
           size="sm"
-          className="min-h-7 gap-1.5"
+          className="min-h-7 gap-1"
           disabled={busyAction !== null}
           onClick={() => run(action)}
         >

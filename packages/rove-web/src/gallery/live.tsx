@@ -272,7 +272,7 @@ function Pick(props: {
   const [at, setAt] = useState(names[0] as string)
   return (
     <Tile name={props.name} from={props.from} wide>
-      <div className="flex w-full flex-col gap-2.5" data-live={at}>
+      <div className="flex w-full flex-col gap-2" data-live={at}>
         <Select
           label={props.label}
           value={at}

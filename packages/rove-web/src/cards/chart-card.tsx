@@ -254,7 +254,7 @@ export function ChartCardView({ card, live }: { card: ChartCard | null; live: bo
         {card?.series.map((name, si) => {
           const v = last?.values[si]
           return (
-            <span key={name} className="inline-flex min-w-0 items-center gap-1.5">
+            <span key={name} className="inline-flex min-w-0 items-center gap-1">
               <span className="size-2 flex-none rounded-full" style={{ background: COLORS[si] }} />
               <span className="truncate">{name}</span>
               {card?.type === "line" && typeof v === "number" ? (

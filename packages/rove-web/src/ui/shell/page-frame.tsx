@@ -75,7 +75,7 @@ export function Page(props: {
                 <Button
                   tone="primary"
                   size="lg"
-                  className="gap-1.5"
+                  className="gap-1"
                   disabled={primary.disabled}
                   onClick={primary.onClick}
                 >

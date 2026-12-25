@@ -56,7 +56,7 @@ function Item(props: {
   const lead = item.kind === "todo" ? "check" : LEAD[item.kind]
   return (
     <li
-      className="group/item relative -mx-2 flex min-w-0 gap-2 rounded-item px-2 py-1.5 transition-colors duration-120 hover:bg-accent/50 motion-safe:animate-fade-in data-flash:bg-primary-soft"
+      className="group/item relative -mx-2 flex min-w-0 gap-2 rounded-item px-2 py-2 transition-colors duration-120 hover:bg-accent/50 motion-safe:animate-fade-in data-flash:bg-primary-soft"
       data-board-item={item.id}
       data-flash={props.marked ? "" : undefined}
       data-board-kind={item.kind}

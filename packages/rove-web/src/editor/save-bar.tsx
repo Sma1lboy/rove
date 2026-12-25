@@ -46,7 +46,7 @@ export function ConflictBar({ doc }: { doc: TextDoc }) {
     <Arrive fresh plain leave={() => true}>
       <div className={PANEL_BANNER} role="alert" data-text-conflict="">
         <span>{withKept(t(disk ? "editor.conflict" : "editor.conflictGone"), conflict.kept)}</span>
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap gap-1">
           {disk && !disk.readOnly && (
             <Button
               size="sm"

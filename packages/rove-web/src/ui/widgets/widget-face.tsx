@@ -57,8 +57,8 @@ const ICON_SIZE: Record<WidgetTextSize, IconSize> = { small: "xs", body: "sm", t
 const GAP = ["gap-0", "gap-1", "gap-2", "gap-4"] as const
 const ALIGN = { start: "items-start", center: "items-center", end: "items-end" } as const
 const FILL = {
-  soft: "rounded-lg bg-current/12 p-2.5",
-  solid: "rounded-lg bg-card p-2.5 text-foreground",
+  soft: "rounded-lg bg-current/12 p-2",
+  solid: "rounded-lg bg-card p-2 text-foreground",
 } as const
 const MAX_DOTS = 42
 const DAY_MS = 86_400_000
@@ -133,7 +133,7 @@ function Progress({
   if (node.shape === "dots") {
     const dots = Math.min(MAX_DOTS, Math.max(0, Math.round(max)))
     return (
-      <span className={cn("grid w-40 grid-cols-7 gap-1.5", tone)}>
+      <span className={cn("grid w-40 grid-cols-7 gap-2", tone)}>
         {Array.from({ length: dots }, (_, i) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: a dot is its place
           <span key={i} className={cn("aspect-square rounded-full bg-current", i >= share * dots && "opacity-25")} />
@@ -179,7 +179,7 @@ function List({
   const end = node.note === "end"
   return (
     <span
-      className={cn("flex min-w-0 flex-col gap-1.5 leading-tight", inRow ? "flex-1" : "w-full")}
+      className={cn("flex min-w-0 flex-col gap-2 leading-tight", inRow ? "flex-1" : "w-full")}
       style={{ fontSize: POINTS.body }}
     >
       {items.slice(0, node.max ?? 3).map((item, i) => {

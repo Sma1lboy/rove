@@ -29,7 +29,7 @@ export function OfferCard(props: { m: GroupMsg; room?: number; take: (picks: rea
   const picks = offer.items.flatMap((_, i) => (off.has(i) ? [] : [i]))
   return (
     <div
-      className="mt-1.5 flex max-w-lg flex-col gap-1 rounded-panel outline-hairline outline-border/60 bg-panel p-3 motion-safe:animate-fade-in"
+      className="mt-2 flex max-w-lg flex-col gap-1 rounded-panel outline-hairline outline-border/60 bg-panel p-3 motion-safe:animate-fade-in"
       data-msg-offer={props.m.ref}
     >
       <p className={`m-0 ${HINT}`}>

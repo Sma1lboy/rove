@@ -48,7 +48,7 @@ export function ShowPairCode({ model }: { model: AppModel }) {
       {pairing && (
         <div className="flex flex-wrap items-start gap-4">
           <img
-            className={`size-32 flex-none rounded-item p-1.5 ${ON_WHITE}`}
+            className={`size-32 flex-none rounded-item p-2 ${ON_WHITE}`}
             alt={t("settings.connectors.phoneQrAlt")}
             src={pairing.qr}
           />

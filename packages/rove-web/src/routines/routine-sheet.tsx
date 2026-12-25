@@ -24,7 +24,7 @@ import { WebhookAddress } from "./routine-webhook.tsx"
 import { routineLook } from "./routines-data.ts"
 
 const SHOWN = 20
-const CARD_TEXT = "m-0 px-4 py-2.5 text-body whitespace-pre-wrap wrap-anywhere text-ink"
+const CARD_TEXT = "m-0 px-4 py-2 text-body whitespace-pre-wrap wrap-anywhere text-ink"
 
 export function RoutineSheet(props: ComponentProps<typeof RoutineDetail> & { onClose: () => void }) {
   const { auto } = useCopy()
@@ -77,7 +77,7 @@ export function RoutineSheet(props: ComponentProps<typeof RoutineDetail> & { onC
                 </PhoneFact>
               )}
               {routine.webhook && (
-                <div className="flex flex-col gap-1 px-4 py-2.5 font-sans text-body">
+                <div className="flex flex-col gap-1 px-4 py-2 font-sans text-body">
                   <span className="text-muted-foreground">{t("pages.routineWebhook")}</span>
                   <WebhookAddress id={routine.id} />
                 </div>
@@ -168,7 +168,7 @@ export function RoutineSheet(props: ComponentProps<typeof RoutineDetail> & { onC
                 responded.map((run) => (
                   <div
                     key={run.id}
-                    className={`flex flex-col gap-1 px-4 py-2.5 ${staleClass(props.runsStale === true)}`}
+                    className={`flex flex-col gap-1 px-4 py-2 ${staleClass(props.runsStale === true)}`}
                   >
                     <span className="font-sans text-meta text-muted-foreground">{`#${run.runNumber} · ${when(run.response?.at)}`}</span>
                     <p className="m-0 font-sans text-body whitespace-pre-wrap wrap-anywhere text-ink">

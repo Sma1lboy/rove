@@ -14,18 +14,18 @@ export const settingsPageClass = (swiping: boolean): string =>
   }`
 
 export const SETTINGS_NAV =
-  "flex w-56 flex-none flex-col gap-5 overflow-y-auto scrollbar-none [border-right:var(--hairline)_solid_var(--line)] px-2.5 py-4"
-export const SETTINGS_RAIL_HEAD = "ml-auto flex w-(--rail-open-w) flex-none px-1.5 pt-2.5 pb-1.5"
+  "flex w-56 flex-none flex-col gap-5 overflow-y-auto scrollbar-none [border-right:var(--hairline)_solid_var(--line)] px-2 py-4"
+export const SETTINGS_RAIL_HEAD = "ml-auto flex w-(--rail-open-w) flex-none px-2 pt-2 pb-2"
 export const SETTINGS_RAIL_NAV =
-  "ml-auto flex min-h-0 w-(--rail-open-w) flex-1 flex-col gap-5 overflow-y-auto scrollbar-none px-1.5 pt-1 pb-4"
+  "ml-auto flex min-h-0 w-(--rail-open-w) flex-1 flex-col gap-5 overflow-y-auto scrollbar-none px-2 pt-1 pb-4"
 export const SETTINGS_RAIL_BACK =
   "flex min-h-(--rail-row) w-full items-center gap-2 rounded-item px-2 text-left font-sans text-body font-medium text-foreground hover:bg-accent focus-visible:outline-1 focus-visible:outline-ring"
 export const SETTINGS_PAGE_PANE = "flex min-h-0 flex-1 flex-col overflow-hidden"
 export const SETTINGS_NAV_TITLE = "m-0 px-2 pb-0.5 font-sans text-title font-semibold normal-nums text-foreground"
-export const SETTINGS_NAV_TOP = "flex flex-col gap-2.5"
-export const SETTINGS_RESULTS = "-mx-2.5 flex flex-col gap-0.5"
+export const SETTINGS_NAV_TOP = "flex flex-col gap-2"
+export const SETTINGS_RESULTS = "-mx-2 flex flex-col gap-0.5"
 export const settingsResultClass = (selected: boolean): string =>
-  `flex w-full flex-col gap-0.5 rounded-item px-2.5 py-2 text-left transition-none focus-visible:outline-1 focus-visible:outline-offset-[-1px] focus-visible:outline-ring ${selected ? "bg-selected" : "hover:bg-accent"}`
+  `flex w-full flex-col gap-0.5 rounded-item px-2 py-2 text-left transition-none focus-visible:outline-1 focus-visible:outline-offset-[-1px] focus-visible:outline-ring ${selected ? "bg-selected" : "hover:bg-accent"}`
 export const SETTINGS_RESULT_HEAD = "flex w-full min-w-0 items-baseline justify-between gap-3"
 export const SETTINGS_RESULT_PATH = "flex-none whitespace-nowrap font-mono text-meta text-subtle-foreground"
 export const SETTINGS_NAV_GROUP = "flex flex-col gap-0.5"
@@ -55,24 +55,24 @@ export const SETTINGS_ADD_ROW =
 
 export const FEEDBACK_FOOTNOTE = "w-narrow:order-last"
 export const FEEDBACK_BAR =
-  "flex flex-wrap items-center justify-between gap-2.5 w-narrow:flex-col w-narrow:items-stretch w-narrow:[&>fieldset]:self-start"
+  "flex flex-wrap items-center justify-between gap-2 w-narrow:flex-col w-narrow:items-stretch w-narrow:[&>fieldset]:self-start"
 
 export const SETTINGS_STATUS = "m-0 py-3 text-body text-muted-foreground"
 
 export const SETTINGS_FONT_SAMPLE_MONO = "min-w-0 truncate font-mono text-meta text-foreground"
 export const SETTINGS_FONT_SAMPLE_UI = "min-w-0 truncate font-sans text-body text-foreground"
 export const SETTINGS_ACTIONS =
-  "flex flex-wrap items-center justify-end gap-2.5 [&>button:not([role])]:min-h-8 touch:[&>button:not([role])]:min-h-11"
+  "flex flex-wrap items-center justify-end gap-2 [&>button:not([role])]:min-h-8 touch:[&>button:not([role])]:min-h-11"
 
-export const SETTINGS_PANEL = "on-inset flex items-center gap-2.5 rounded-item bg-secondary px-3 py-2 text-meta"
+export const SETTINGS_PANEL = "on-inset flex items-center gap-2 rounded-item bg-secondary px-3 py-2 text-meta"
 
 export const ENG_LIST =
   "grid grid-cols-[minmax(0,1fr)_auto_auto_auto] gap-x-3 rounded-panel outline-hairline outline-border/60 bg-panel px-4"
 export const engItemClass = (dragging: boolean, lifted: boolean): string =>
   `group/item col-span-full grid grid-cols-subgrid border-b-hairline border-b-border/60 last:border-b-0 ${dragging ? "transition-transform duration-120 ease-out motion-reduce:transition-none" : ""} ${lifted ? "relative z-1" : ""}`
-export const ENG_ROW = "group/eng relative col-span-full grid grid-cols-subgrid items-center py-1.5"
+export const ENG_ROW = "group/eng relative col-span-full grid grid-cols-subgrid items-center py-2"
 const FOCUS = "focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-ring"
-export const ENG_SUMMARY = `flex min-w-0 items-center gap-3 rounded-item py-1.5 text-left after:absolute after:inset-y-1 after:-inset-x-2.5 after:rounded-item after:content-[''] group-hover/eng:after:bg-accent group-data-lifted/item:after:bg-primary-soft ${FOCUS}`
+export const ENG_SUMMARY = `flex min-w-0 items-center gap-3 rounded-item py-2 text-left after:absolute after:inset-y-1 after:-inset-x-2.5 after:rounded-item after:content-[''] group-hover/eng:after:bg-accent group-data-lifted/item:after:bg-primary-soft ${FOCUS}`
 export const ENG_GRIP =
   "absolute top-1/2 -left-3.5 z-1 -translate-y-1/2 cursor-grab text-subtle-foreground opacity-0 group-hover/eng:opacity-100 group-data-lifted/item:opacity-100 touch:hidden"
 export const ENG_ABOVE = "relative z-1 flex justify-center"
@@ -90,7 +90,7 @@ const DOT: Record<EngTone, string> = {
   absent: "bg-subtle-foreground",
 }
 export const engStatusClass = (tone: EngTone): string =>
-  `inline-flex items-center gap-1.5 text-meta leading-[inherit] ${tone === "error" ? "text-destructive" : "text-muted-foreground"}`
+  `inline-flex items-center gap-1 text-meta leading-[inherit] ${tone === "error" ? "text-destructive" : "text-muted-foreground"}`
 export const engDotClass = (tone: EngTone): string => `size-1.75 flex-none rounded-full ${DOT[tone]}`
 
 export const ENG_PILL = `rounded-control px-3 py-0.5 font-sans text-meta font-medium normal-nums capitalize ${chipTint("primary")}`
@@ -105,47 +105,47 @@ export const ENG_PHONE_TRAIL = "relative z-1 flex flex-none items-center"
 export const ENG_PHONE_DEFAULT = "text-primary capitalize"
 export const ENG_SHEET_FACTS = "px-2 pt-1 pb-3"
 
-export const ENG_DETAIL_AREA = "mr-1 mb-3 ml-10 flex flex-col gap-2.5 py-1"
+export const ENG_DETAIL_AREA = "mr-1 mb-3 ml-10 flex flex-col gap-2 py-1"
 export const engCollapseClass = (open: boolean): string =>
   `col-span-full grid transition-[grid-template-rows,opacity] duration-180 ease-out motion-reduce:transition-none ${open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`
 export const ENG_COLLAPSE_INNER = "min-h-0 overflow-hidden"
 export const ENG_ABSENT_HEAD =
   "flex w-full items-center gap-2 rounded-item py-2 text-left text-meta text-subtle-foreground touch:min-h-11 touch:px-3"
-export const ENG_ABSENT_ROW = "flex min-w-0 items-center gap-3 py-1.5"
+export const ENG_ABSENT_ROW = "flex min-w-0 items-center gap-3 py-2"
 export const ENG_ABSENT_COMMAND = "truncate font-mono text-meta text-subtle-foreground"
 export const ENG_FACTS_RULED =
-  "m-0 grid grid-cols-[max-content_minmax(0,1fr)] text-meta leading-[1.5] *:border-t-hairline *:border-t-border *:py-2 [&>dt]:pr-3.5 [&>:nth-child(-n+2)]:border-t-0 [&>:nth-child(-n+2)]:pt-0"
+  "m-0 grid grid-cols-[max-content_minmax(0,1fr)] text-meta leading-[1.5] *:border-t-hairline *:border-t-border *:py-2 [&>dt]:pr-4 [&>:nth-child(-n+2)]:border-t-0 [&>:nth-child(-n+2)]:pt-0"
 export const ENG_FACT_PATH = "font-mono"
-export const ENG_FACT_COMMAND = "flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-1"
+export const ENG_FACT_COMMAND = "flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1"
 export const ENG_ACTIONS = "flex items-center gap-2"
 export const ENG_COMMAND_FORM = "flex min-w-0 flex-1 items-center gap-2"
 export const ENG_ACTION_END = "ml-auto"
-export const ENG_RENAME_INPUT = "flex-1 px-3 py-1.25"
+export const ENG_RENAME_INPUT = "flex-1 px-3 py-1"
 export const ENG_UPTODATE = "text-meta leading-[inherit] text-success"
 
-export const LINE_ROW = "flex items-center gap-3 py-2.5"
+export const LINE_ROW = "flex items-center gap-3 py-2"
 export const LINE_MAIN = "flex min-w-0 flex-1 flex-col gap-0.5"
 
 export const THEME_GRID = "grid grid-cols-[repeat(auto-fill,minmax(96px,1fr))] gap-2"
 export const THEME_BROWSE_PHONE = "flex min-h-11 w-full items-center gap-3 text-left"
-export const THEME_GROUP_LABEL = "m-0 pb-1.5 text-meta font-medium text-muted-foreground"
+export const THEME_GROUP_LABEL = "m-0 pb-2 text-meta font-medium text-muted-foreground"
 export const themeCardClass = (active: boolean): string =>
   active ? "border-primary bg-primary-soft" : "border-transparent hover:bg-accent"
 export const THEME_SWATCH = "flex h-9 overflow-hidden rounded-xs border-hairline"
-export const THEME_SWATCH_RAIL = "flex w-2/5 flex-col gap-0.75 p-1"
-export const THEME_SWATCH_PANE = "flex min-w-0 flex-1 flex-col gap-0.75 p-1"
+export const THEME_SWATCH_RAIL = "flex w-2/5 flex-col gap-1 p-1"
+export const THEME_SWATCH_PANE = "flex min-w-0 flex-1 flex-col gap-1 p-1"
 export const THEME_SWATCH_BAR = "h-0.75 rounded-xs"
-export const THEME_SWATCH_DOTS = "mt-auto flex gap-0.75"
+export const THEME_SWATCH_DOTS = "mt-auto flex gap-1"
 export const THEME_SWATCH_DOT = "size-1 rounded-xs"
-export const THEME_CARD_NAME = "flex min-w-0 items-baseline gap-1.5 font-sans text-meta"
+export const THEME_CARD_NAME = "flex min-w-0 items-baseline gap-1 font-sans text-meta"
 
-export const BENTO = "grid grid-cols-2 gap-2.5 @max-[40rem]:grid-cols-1 w-narrow:grid-cols-1"
+export const BENTO = "grid grid-cols-2 gap-2 @max-[40rem]:grid-cols-1 w-narrow:grid-cols-1"
 export const BENTO_SPAN = "col-span-2 @max-[40rem]:col-span-1 w-narrow:col-span-1"
 export const bentoCardClass = (wide = false): string =>
-  `flex min-w-0 flex-col gap-2.5 rounded-panel outline-hairline outline-border/60 bg-panel p-4 ${wide ? BENTO_SPAN : ""}`
+  `flex min-w-0 flex-col gap-2 rounded-panel outline-hairline outline-border/60 bg-panel p-4 ${wide ? BENTO_SPAN : ""}`
 export const MACHINE_LIST =
   "m-0 flex list-none flex-col rounded-panel outline-hairline outline-border/60 bg-panel px-4 py-0 [&>li+li]:border-t-hairline [&>li+li]:border-t-border"
-export const MACHINE_HEAD = "flex items-center justify-between gap-3 pb-1.5 [&>h2]:pb-0"
+export const MACHINE_HEAD = "flex items-center justify-between gap-3 pb-2 [&>h2]:pb-0"
 export const MACHINE_ROW = "flex min-h-11 min-w-0 flex-wrap items-center gap-x-3 gap-y-2 py-2"
 export const MACHINE_NAME = "w-32 flex-none truncate text-body text-foreground"
 export const MACHINE_MARK = "w-36 flex-none truncate text-meta"

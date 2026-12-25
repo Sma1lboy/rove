@@ -191,7 +191,7 @@ export function McpConnector({ model, example }: { model: AppModel; example?: Re
               )}
               {status && (
                 <>
-                  <div className="flex min-h-12 items-center gap-3 px-3 py-2.5">
+                  <div className="flex min-h-12 items-center gap-3 px-3 py-2">
                     <span className="min-w-0 flex-1 font-sans text-body text-ink">{c("mcpToggle")}</span>
                     <Switch
                       on={status.enabled}
@@ -200,7 +200,7 @@ export function McpConnector({ model, example }: { model: AppModel; example?: Re
                       onClick={() => void configure({ enabled: !status.enabled })}
                     />
                   </div>
-                  <div className="flex min-h-12 items-center justify-between gap-3 px-3 py-2.5">
+                  <div className="flex min-h-12 items-center justify-between gap-3 px-3 py-2">
                     <span className="font-sans text-body text-ink">{c("mcpMode")}</span>
                     <Select
                       label={c("mcpMode")}
@@ -210,13 +210,13 @@ export function McpConnector({ model, example }: { model: AppModel; example?: Re
                     />
                   </div>
                   {status.endpointUrl && (
-                    <div className="flex flex-col gap-1 px-3 py-2.5">
+                    <div className="flex flex-col gap-1 px-3 py-2">
                       <span className="font-sans text-meta text-muted-foreground">{c("mcpEndpoint")}</span>
                       <code className="select-all break-all font-mono text-meta text-ink">{status.endpointUrl}</code>
                     </div>
                   )}
                   {status.lastError && (
-                    <div className="px-3 py-2.5">
+                    <div className="px-3 py-2">
                       <ErrorLine>{status.lastError}</ErrorLine>
                     </div>
                   )}

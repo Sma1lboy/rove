@@ -251,7 +251,7 @@ export function KanbanView({ model }: { model: AppModel }) {
         board && (
           <Button
             size="lg"
-            className="max-w-60 gap-1.5 narrow:max-w-full narrow:self-start"
+            className="max-w-60 gap-1 narrow:max-w-full narrow:self-start"
             title={board.repoRoot}
             onClick={() => cycleProject(1)}
           >

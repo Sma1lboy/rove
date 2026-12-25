@@ -231,7 +231,7 @@ export function MachinesDialog({
           <Pending rows={2} row="h-10" />
         ) : (
           <Stale stale={known.kept} className="flex flex-col">
-            {machines.length === 0 && <p className={`${MC_NOTE} pb-2.5`}>{t("machines.none")}</p>}
+            {machines.length === 0 && <p className={`${MC_NOTE} pb-2`}>{t("machines.none")}</p>}
             {machines.map((row, i) => (
               <Machine
                 key={row.alias}
