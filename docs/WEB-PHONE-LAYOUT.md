@@ -34,6 +34,8 @@ Tap the title at the top for the session's menu: pin, archive and the rest, the 
 
 Back from a file, the diff or the Browser goes to where you opened it: the Files list, or the terminal or Chat. The next Back leaves the session. If you reload or switch away while a file is open, the session opens on that file again, and Back goes to the terminal or Chat.
 
+To land in Chat instead of the terminal, turn on **Settings → General → Open sessions in Chat**. It is off by default and set per browser. A session you switch back to the terminal stays there, and so does one whose engine Chat cannot read.
+
 Claude Code, Codex and Antigravity also draw their own input box. To hide it, turn on **Settings → General → Hide the engine's input box**. It is off by default and set per browser.
 
 ## See also

@@ -86,6 +86,61 @@ test("the phone opens a session tab on the terminal until a view is picked there
   expect(narrowView.get()).toBe("chat")
 })
 
+test("with Open sessions in Chat on, a phone lands in Chat unless that session was switched back or has no chat", async () => {
+  const { followNarrowView, narrowTo, narrowView, openNarrowView, pickNarrowView, viewBehind } = await import(
+    "../src/panels/panel-layout.ts"
+  )
+  const { opensInChat, setPhoneChatFirst } = await import("../src/panels/phone-chat-first.ts")
+  const engine = { id: "claude", protocol: "claude" }
+  const tasks = [
+    { id: "H", engine },
+    { id: "I", engine },
+    { id: "bot", engine, connector: "bot" },
+  ]
+  const tabs = {
+    H: [{ id: "tab-1", kind: "engine", engineProtocol: "claude" }],
+    I: [
+      { id: "tab-1", kind: "engine", engineProtocol: "claude" },
+      { id: "tab-2", kind: "shell" },
+    ],
+    bot: [{ id: "tab-1", kind: "engine", engineProtocol: "claude" }],
+  }
+  let at: { taskId: string | null; tabId: string | null } = { taskId: "H", tabId: "tab-1" }
+  const model = {
+    tasks: { get: () => ({ tasks }) },
+    tabs: { get: () => tabs },
+    selection: { get: () => at },
+  } as unknown as Parameters<typeof opensInChat>[0]
+  const open = (taskId: string, tabId: string) => {
+    const last = at
+    at = { taskId, tabId }
+    followNarrowView(last, at, opensInChat(model, taskId, tabId))
+    return narrowView.get()
+  }
+  openNarrowView("H", "tab-1")
+  pickNarrowView("H", "tab-1", "terminal")
+  expect(open("I", "tab-1")).toBe("terminal")
+
+  setPhoneChatFirst(model, true)
+  expect(narrowView.get()).toBe("chat")
+  expect(open("H", "tab-1")).toBe("chat")
+  expect(open("I", "tab-2")).toBe("terminal")
+  expect(open("bot", "tab-1")).toBe("terminal")
+
+  open("H", "tab-1")
+  narrowTo("H", "files")
+  openNarrowView("H", "tab-1", true)
+  expect(narrowView.get()).toBe("files")
+  expect(viewBehind("H", false)).toBe("chat")
+
+  pickNarrowView("H", "tab-1", "terminal")
+  open("I", "tab-1")
+  expect(open("H", "tab-1")).toBe("terminal")
+
+  setPhoneChatFirst(model, false)
+  expect(open("I", "tab-1")).toBe("terminal")
+})
+
 test("a view picked before the session's tab is known stays when the tab arrives", async () => {
   const { followNarrowView, narrowTo, narrowView, openNarrowView } = await import("../src/panels/panel-layout.ts")
   const early = { taskId: "F", tabId: null }
