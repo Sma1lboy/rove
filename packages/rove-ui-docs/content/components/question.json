@@ -1,0 +1,11 @@
+{
+  "use": "When an agent cannot go on without a choice from the person, and a few likely answers can be offered.",
+  "avoid": "Not for permission to run something (Approval) or for a yes or no about your own action (ConfirmInline).",
+  "keys": [
+    ["1 – 9", "Pick the option with that number"],
+    ["↑ ↓", "Move between the options of a single-choice question"],
+    ["Space", "Tick or untick an option when several can be picked"],
+    ["Enter", "Send the typed answer or the ticked options"]
+  ],
+  "related": ["approval", "prompt-suggestions", "plan"]
+}

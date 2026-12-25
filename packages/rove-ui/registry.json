@@ -1806,6 +1806,38 @@
       ]
     },
     {
+      "name": "question",
+      "type": "registry:ui",
+      "categories": ["chat-and-agents"],
+      "title": "Question",
+      "description": "A question the agent needs answered before it goes on: a few likely answers to pick with one click or a number key, a field for your own, and several ticks when more than one applies. Once answered it folds to one quiet line.",
+      "registryDependencies": [
+        "@rove/theme",
+        "@rove/cn",
+        "@rove/button",
+        "@rove/icons",
+        "@rove/motion",
+        "@rove/task-box"
+      ],
+      "files": [
+        {
+          "path": "src/ai/question.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/ai/question.tsx"
+        },
+        {
+          "path": "src/ai/copy-button.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/ai/copy-button.tsx"
+        },
+        {
+          "path": "src/recipes.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/recipes.ts"
+        }
+      ]
+    },
+    {
       "name": "prompt-suggestions",
       "type": "registry:ui",
       "categories": ["chat-and-agents"],
