@@ -58,7 +58,7 @@ async function importing(context: BrowserContext, A: string): Promise<void> {
 }
 
 async function hurried(context: BrowserContext, A: string): Promise<void> {
-  await late(context, ["files.list", "doc.exportPreview"], 2500)
+  await late(context, ["files.list", "doc.exportPreview"], 900)
   const page = await visit(context, A)
   const steady = async (what: string, name: string, arrived: Locator) => {
     const pressed = button(page, name)

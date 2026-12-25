@@ -4,10 +4,7 @@ import type { DiskText } from "rove-bridge/protocol"
 import { RichEditor, SourceEditor } from "../editor/lazy-editor.ts"
 import { ConflictBar, SaveNote } from "../editor/save-bar.tsx"
 import { type TextSource, useTextDoc } from "../editor/text-doc.ts"
-import { t } from "../i18n/index.ts"
-import { DocGroup, DocTool, openBelow } from "../ui/controls/doc-bar.tsx"
-import { DOC_PAPER } from "../ui/controls/doc-paper.ts"
-import { BROWSER_BAR } from "../ui/shell/panel.ts"
+import { BROWSER, BROWSER_BAR } from "../ui/shell/panel.ts"
 import { Tile } from "./tile.tsx"
 
 const SAMPLE = `---
@@ -50,12 +47,12 @@ See [the ticket][t] for the rest.
 [t]: https://github.com/Sma1lboy/rove/issues/1
 `
 
-export interface Memory extends TextSource {
+interface Memory extends TextSource {
   change(edit: (text: string) => string): void
   text(): string
 }
 
-export function memory(first: string): Memory {
+function memory(first: string): Memory {
   let text = first
   let rev = 1
   const disk = (): DiskText => ({ text, rev: String(rev) })
@@ -89,7 +86,7 @@ export function Documents() {
   const [plain, setPlain] = useState(false)
   return (
     <Tile name="RichEditor · SourceEditor · ConflictBar · SaveNote" from="editor/rich/rich-editor.tsx" wide>
-      <div className="flex h-130 w-full max-w-180 flex-col" data-rich-tile="">
+      <div className={`${BROWSER} h-130 w-full max-w-180`} data-rich-tile="">
         <div className={`${BROWSER_BAR} px-2`}>
           <SaveNote doc={doc} />
           <Button
@@ -105,22 +102,12 @@ export function Documents() {
             {plain ? "Formatted" : "Markdown"}
           </Button>
         </div>
-        <div className={DOC_PAPER}>
-          <ConflictBar doc={doc} />
-          {state.phase !== "ready" ? null : plain ? (
-            <SourceEditor doc={doc} label="plan.md" />
-          ) : (
-            <RichEditor
-              doc={doc}
-              label="plan.md"
-              lead={(items) => (
-                <DocGroup>
-                  <DocTool look="mode" icon="page" menu label={t("docs.mode")} onClick={(e) => openBelow(e, items())} />
-                </DocGroup>
-              )}
-            />
-          )}
-        </div>
+        <ConflictBar doc={doc} />
+        {state.phase !== "ready" ? null : plain ? (
+          <SourceEditor doc={doc} label="plan.md" />
+        ) : (
+          <RichEditor doc={doc} label="plan.md" />
+        )}
       </div>
     </Tile>
   )

@@ -1,7 +1,6 @@
 import { BridgeRequestError } from "../bridge.ts"
 import { t } from "../i18n/index.ts"
 import { fill } from "../mods/pages-kit.ts"
-import { relayResetsAt } from "../relay/relay-spent.ts"
 import { partsUnsupported } from "./file-parts.ts"
 
 export const sizeText = (bytes: number): string =>
@@ -19,7 +18,6 @@ export function readFailure(err: unknown): string {
       return fill(t("artifact.tooLarge"), { size: typeof size === "number" ? sizeText(size) : "5 MB+" })
     }
     if (err.code === "NOT_PREVIEWABLE") return t("artifact.notPreviewable")
-    if (err.code === "RELAY_MEDIA_SPENT") return t("artifact.mediaSpent", { time: relayResetsAt() })
     if (err.code === "NOT_FOUND") return t("artifact.gone")
   }
   return fill(t("artifact.failed"), { error: err instanceof Error ? err.message : String(err) })
