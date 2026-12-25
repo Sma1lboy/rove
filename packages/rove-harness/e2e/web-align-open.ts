@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test"
+import { DEMO_REPLIES, PAIRED_COMPUTERS } from "./web-align-scenes.ts"
 
 export const STEP_MS = 5_000
 
@@ -55,6 +56,15 @@ export async function click(page: Page, label: string): Promise<void> {
     const recent = page.getByRole("button", { name: /^Recent/ })
     if ((page.viewportSize()?.width ?? 0) < 560) await recent.first().click({ timeout: STEP_MS })
     await page.locator("[data-engine-failure]").filter({ visible: true }).first().waitFor({ timeout: STEP_MS })
+    return
+  }
+  if (label === "paired:") {
+    await page.evaluate((list) => localStorage.setItem("rove.relay.computers", JSON.stringify(list)), PAIRED_COMPUTERS)
+    return
+  }
+  if (label.startsWith("demo:")) {
+    const op = label.slice(5)
+    await page.evaluate(([name, reply]) => Reflect.get(window, "__roveDemo").put(name, reply), [op, DEMO_REPLIES[op]] as const)
     return
   }
   if (label.startsWith("run:")) {

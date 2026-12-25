@@ -1,5 +1,6 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { CardHead } from "@sma1lboy/rove-ui/card-head.tsx"
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { PhoneGroup } from "@sma1lboy/rove-ui/phone.tsx"
 import {
   SETTINGS_GROUP_HINT,
@@ -27,6 +28,7 @@ import { useNarrow } from "../shell/layout.ts"
 import { toast } from "../ui.ts"
 import { ConfirmInline } from "../ui/controls/confirm-inline.tsx"
 import { writeClipboard } from "../ui/controls/copy-button.tsx"
+import { MoreButton } from "../ui/controls/more-button.tsx"
 import { Pending } from "../ui/controls/stale.tsx"
 import {
   PhoneConnectorActionRow,
@@ -44,6 +46,7 @@ import {
   MACHINE_NAME,
   MACHINE_ROW,
   SETTINGS_PANEL,
+  SETTINGS_PANEL_QUIT,
   bentoCardClass,
 } from "../ui/pages/settings.ts"
 import { CardFold } from "../ui/pages/showcase.tsx"
@@ -108,7 +111,7 @@ function DeviceFlow({ login, onCancel }: { login: LoginState; onCancel: () => vo
     return (
       <div className={SETTINGS_PANEL}>
         <span className="text-muted-foreground">{c("loginFailed", { error: login.error ?? "" })}</span>
-        <Button className="ml-auto" onClick={onCancel}>
+        <Button variant="pill" className={SETTINGS_PANEL_QUIT} onClick={onCancel}>
           {c("dismiss")}
         </Button>
       </div>
@@ -140,7 +143,7 @@ function DeviceFlow({ login, onCancel }: { login: LoginState; onCancel: () => vo
       ) : (
         <span className="text-muted-foreground">{c("loading")}</span>
       )}
-      <Button className="ml-auto" onClick={onCancel}>
+      <Button variant="pill" className={SETTINGS_PANEL_QUIT} onClick={onCancel}>
         {t("dialog.cancel")}
       </Button>
     </div>
@@ -229,12 +232,12 @@ function MachineLine(p: LineProps) {
         {detailOf(status)}
       </span>
       {actions && p.onSync && p.rove && (
-        <Button disabled={p.busy} onClick={p.onSync}>
+        <Button variant="link" disabled={p.busy} onClick={p.onSync}>
           {c("useRove")}
         </Button>
       )}
       {actions && p.onLogin && (
-        <Button disabled={p.busy} onClick={p.onLogin}>
+        <Button variant="link" disabled={p.busy} onClick={p.onLogin}>
           {c("loginThere")}
         </Button>
       )}
@@ -350,9 +353,11 @@ export function GithubCard({ model, example }: { model: AppModel; example?: Reac
         note={c("githubDescription")}
       >
         {rove && (
-          <Button disabled={busy} onClick={() => setConfirming(true)}>
-            {c("disconnect")}
-          </Button>
+          <MoreButton
+            label={c("moreFor", { name: "GitHub" })}
+            disabled={busy}
+            items={[{ label: c("disconnect"), danger: true, run: () => setConfirming(true) }]}
+          />
         )}
       </CardHead>
       {example && <CardFold open={!rove}>{example}</CardFold>}
@@ -430,7 +435,7 @@ export function MachinesConnector({ model, example }: { model: AppModel; example
             {t("machines.manage")}
           </PhoneConnectorActionRow>
         </PhoneGroup>
-        {machines.length === 0 && example}
+        {machines.length === 0 && example && <div className="[--example-x:--spacing(3.75)]">{example}</div>}
       </PhoneConnectorSection>
     )
   }
@@ -441,8 +446,14 @@ export function MachinesConnector({ model, example }: { model: AppModel; example
         {refreshing ? (
           <span className="text-meta text-muted-foreground">{c("refreshing")}</span>
         ) : (
-          <Button hit="tight" onClick={() => void refresh()}>
-            {c("refresh")}
+          <Button
+            variant="icon"
+            className="-my-1.5 -mr-1.75"
+            title={c("refresh")}
+            aria-label={c("refresh")}
+            onClick={() => void refresh()}
+          >
+            <Icon name="refresh" />
           </Button>
         )}
       </div>
@@ -473,9 +484,11 @@ export function MachinesConnector({ model, example }: { model: AppModel; example
         ))}
       </ul>
       <div className="pt-2.5">
-        <Button onClick={() => openMachines(model)}>{t("machines.manage")}</Button>
+        <Button variant="link" onClick={() => openMachines(model)}>
+          {t("machines.manage")}
+        </Button>
       </div>
-      {machines.length === 0 && example && <div className="pt-2.5">{example}</div>}
+      {machines.length === 0 && example && <div className="pt-2.5 [--example-x:--spacing(3.5)]">{example}</div>}
     </section>
   )
 }

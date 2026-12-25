@@ -297,10 +297,10 @@ export function McpConnector({ model, example }: { model: AppModel; example?: Re
                   </Fact>
                   <Fact term={c("mcpToken")}>
                     <code className="min-w-0 select-all break-all">{token ?? "••••••••••••••••"}</code>
-                    <Button disabled={busy} onClick={() => (token ? setToken(null) : void fetchToken())}>
+                    <Button variant="link" disabled={busy} onClick={() => (token ? setToken(null) : void fetchToken())}>
                       {token ? c("mcpHideToken") : c("mcpShowToken")}
                     </Button>
-                    <Button disabled={busy} onClick={() => setConfirmRotate(true)}>
+                    <Button variant="link" disabled={busy} onClick={() => setConfirmRotate(true)}>
                       {c("mcpRotate")}
                     </Button>
                   </Fact>
