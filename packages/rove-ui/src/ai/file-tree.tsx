@@ -71,7 +71,11 @@ function Rows({ items, statusLabel }: { items: readonly Placed[]; statusLabel: (
             name={children ? "folder" : node.status ? "file-diff" : "file"}
             className={status && !children ? status.tone : "text-subtle-foreground"}
           />
-          <span className={cn("min-w-0 truncate", node.status === "deleted" && "line-through decoration-current/50")}>
+          <span
+            className={cn("min-w-0 truncate", node.status === "deleted" && "line-through decoration-current/50")}
+            data-tip={node.name}
+            data-tip-cut=""
+          >
             {node.name}
           </span>
           <span className="ml-auto flex flex-none items-center gap-2 pl-2">
