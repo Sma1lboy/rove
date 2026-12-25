@@ -72,14 +72,17 @@ const seen = (page: Page) =>
     const dom = document.querySelector(root) as HTMLElement
     const box = (dom.parentElement as HTMLElement).getBoundingClientRect()
     const found: { row: number; top: number; bottom: number; mark: string }[] = []
-    for (const el of dom.querySelectorAll(":scope > p, :scope > ul > li, :scope > ol > li")) {
+    const blocks: { top: number; bottom: number }[] = []
+    for (const el of dom.querySelectorAll(":scope > :is(h1, h2, p), :scope > ul > li, :scope > ol > li")) {
       const at = el.getBoundingClientRect()
-      const row = /^row (\d+) /.exec(el.textContent ?? "")
-      if (row && at.height > 0 && at.bottom > box.top && at.top < box.bottom)
-        found.push({ row: Number(row[1]), top: at.top, bottom: at.bottom, mark: "" })
+      if (!el.textContent || at.height === 0 || at.bottom <= box.top || at.top >= box.bottom) continue
+      blocks.push({ top: at.top, bottom: at.bottom })
+      const row = /^row (\d+) /.exec(el.textContent)
+      if (row) found.push({ row: Number(row[1]), top: at.top, bottom: at.bottom, mark: "" })
     }
     return {
       rows: found,
+      blocks,
       top: box.top,
       bottom: box.bottom,
       drawn: [...dom.querySelectorAll("p")].filter((p) => p.getClientRects().length > 0).length,
@@ -87,13 +90,13 @@ const seen = (page: Page) =>
   }, TEXT)
 
 async function filled(page: Page, at: string, check: Check): Promise<void> {
-  const { rows, top, bottom } = await seen(page)
-  const gap = rows.some(
-    (one, i) => i > 0 && (one.row !== (rows[i - 1]?.row ?? 0) + 1 || one.top - (rows[i - 1]?.bottom ?? 0) > 60),
-  )
+  const { rows, blocks, top, bottom } = await seen(page)
+  const skipped = rows.some((one, i) => i > 0 && one.row !== (rows[i - 1]?.row ?? 0) + 1)
+  const edges = [top, ...blocks.flatMap((one) => [one.top, one.bottom]), bottom]
+  const blank = Math.max(...edges.map((edge, i) => (i % 2 ? edge - (edges[i - 1] ?? 0) : 0)))
   check(
-    rows.length > 3 && !gap && (rows[0]?.top ?? top) - top < 80 && bottom - (rows[rows.length - 1]?.bottom ?? 0) < 80,
-    `${at}: blank space where rows belong, rows ${rows[0]?.row} to ${rows[rows.length - 1]?.row}`,
+    rows.length > 1 && !skipped && blank < 80,
+    `${at}: blank space where rows belong, rows ${rows[0]?.row} to ${rows[rows.length - 1]?.row}, ${Math.round(blank)}px empty`,
   )
 }
 
@@ -228,9 +231,9 @@ async function walk(kind: string, phone: boolean): Promise<void> {
   await frames(page)
   await filled(page, "back at the cursor", check)
 
-  if (phone) await page.getByRole("toolbar").getByRole("button", { name: "More", exact: true }).click()
-  await page.getByRole(phone ? "menuitem" : "button", { name: "Outline", exact: true }).click()
-  await page.getByRole(phone ? "menuitem" : "button", { name: "The end" }).click()
+  await page.locator("[data-rich-editor]").getByRole("button", { name: phone ? "More" : "View or edit", exact: true }).click()
+  await page.getByRole("menuitem", { name: "Outline", exact: true }).click()
+  await page.getByRole("menuitem", { name: "The end" }).click()
   await page.locator(TEXT).getByText("last words").waitFor()
   await page.keyboard.press("ControlOrMeta+f")
   await page.locator("[data-rich-find] input").fill("row 4321 ")

@@ -36,7 +36,7 @@ describe("what an agent writes renders as Markdown", () => {
     ["double backtick", "``a`b``", "<p><code>a`b</code></p>"],
     ["snake_case stays a word", "snake_case_name", "<p>snake_case_name</p>"],
     ["ordered list keeps counting", "3. three\n4. four", '<ol start="3">'],
-    ["heading levels step down", "# a\n### b", "<h3>a</h3><h4>b</h4>"],
+    ["heading levels step down", "# a\n### b", '<h3 data-level="1">a</h3><h4 data-level="3">b</h4>'],
   ])("%s", (_, source, expected) => {
     expect(body(source)).toContain(expected)
   })
