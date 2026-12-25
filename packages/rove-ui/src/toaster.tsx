@@ -22,7 +22,7 @@ const PILL_BASE = `group relative ${PILL_SURFACE} gap-2.5 transition-opacity dur
 const PILL_BUTTON =
   "flex-none cursor-pointer rounded-control transition-[color,background-color,scale] duration-120 ease-out motion-reduce:transition-none motion-reduce:active:scale-none focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-ring"
 const PILL_ACTION_LOOK =
-  "flex-none whitespace-nowrap rounded-control bg-secondary px-3 py-1 font-sans text-meta leading-4 font-medium text-foreground"
+  "flex-none whitespace-nowrap rounded-control bg-control px-3 py-1 font-sans text-meta leading-4 font-medium text-foreground"
 const PILL_ACTION = `${PILL_BUTTON} ${PILL_ACTION_LOOK} -my-1 hover:bg-selected active:scale-97`
 const PILL_CLOSE = `${PILL_BUTTON} -my-0.5 grid size-5.5 place-items-center text-muted-foreground hover:bg-accent hover:text-foreground active:scale-92`
 const PILL_CLOSE_MARK =

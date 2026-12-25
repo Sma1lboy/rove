@@ -3,7 +3,7 @@ import { PhoneGroup, PhoneStatusRow } from "@sma1lboy/rove-ui/phone.tsx"
 import { StatusDots } from "@sma1lboy/rove-ui/status-dots.tsx"
 import { useState } from "react"
 
-const MARK = "grid size-8 place-items-center rounded-control bg-secondary text-muted-foreground"
+const MARK = "grid size-8 place-items-center rounded-control bg-control text-muted-foreground"
 
 export default function PhoneStatusRowExample() {
   const [flash, setFlash] = useState(0)

@@ -101,6 +101,7 @@
   --primary-foreground: var(--paper);
   --primary-soft: var(--accent-soft);
   --secondary: var(--inset);
+  --control: var(--inset);
   --muted-foreground: var(--muted);
   --subtle-foreground: var(--subtle);
   --selected: var(--menu);
@@ -478,6 +479,7 @@ button:focus-visible {
   --color-primary-foreground: var(--paper);
   --color-primary-soft: var(--accent-soft);
   --color-secondary: var(--inset);
+  --color-control: var(--inset);
   --color-muted: var(--inset);
   --color-muted-foreground: var(--muted);
   --color-subtle-foreground: var(--subtle);

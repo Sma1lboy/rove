@@ -1,24 +1,70 @@
 ---
 title: Theming
-description: The colour names Rove UI reads, and the two registry items that give them values.
+description: The colours, surfaces and corner radii components read, and how to change them.
 ---
 
-Components use shadcn's colour names (`bg-background`, `text-foreground`, `border-border`, `bg-primary`), so a project that already has a shadcn theme keeps its look.
+Components use shadcn's colour names (`bg-background`, `text-foreground`, `border-border`, `bg-primary`). A project that already has a shadcn theme keeps its look.
 
-## The theme item
+## What gets added to your stylesheet
 
-Every component depends on `@rove/theme`, and the CLI installs it with the first component. It adds seven colour names shadcn does not have: `subtle-foreground`, `border-strong`, `primary-soft`, `selected`, `success`, `warning` and `info`. Each gets a default worked out from your own shadcn colours, and the item never sets a name shadcn owns.
+Every component depends on `@rove/theme`, so the CLI installs it with the first one. It holds the names shadcn does not have. Each has a default, and most are worked out from your own colours. It never sets a name shadcn owns.
 
-It also adds a 4px radius, four text sizes (12, 13, 14 and 16px), the hairline border, the `touch`, `narrow` and `short` variants, and the keyframes the components animate with.
+| Name | What it is for |
+| --- | --- |
+| `canvas` | the page itself |
+| `panel` | a card on the page |
+| `raised` | the thumb that marks the picked segment |
+| `selected` | the current row in a list |
+| `subtle-foreground` | text one step quieter than `muted-foreground` |
+| `border-strong` | a line that has to stand out |
+| `primary-soft` | a light tint of `primary` |
+| `success`, `warning`, `info` | states, next to shadcn's `destructive` |
+
+It also adds text sizes from 12 to 16px, a hairline border, the `touch`, `narrow` and `short` variants, and the keyframes components animate with.
+
+## Surfaces
+
+Things are told apart by their fill instead of an outline. The page is `canvas`, cards on it are `panel`, and buttons and fields inside a card use shadcn's `secondary`. Menus and dialogs use `popover` with a shadow.
+
+<Surfaces />
+
+To put a component on your page the way this site does, set the background once:
+
+```css
+body {
+  background-color: var(--canvas);
+}
+```
+
+A button that sits straight on the canvas should be `tone="raised"`, which fills it with `panel`.
+
+## Corners
+
+There are four radii. Change one and everything that uses it follows.
+
+| Variable | Default | Used by |
+| --- | --- | --- |
+| `--radius-control` | `999px` | buttons, one-line fields, selects, switches |
+| `--radius-item` | `10px` | rows in a list or a menu |
+| `--radius-overlay` | `16px` | menus, dialogs, text areas |
+| `--radius-panel` | `20px` | cards on the page |
+
+If you prefer square controls to pills, set the first one to 6px after the theme's variables:
+
+```css
+:root {
+  --radius-control: 6px;
+}
+```
 
 ## Rove's colours
 
-`@rove/theme-rove` is Rove's own look as a shadcn theme: warm paper and dark ink in light mode, and its dark counterpart under `.dark`. This site wears it. Install it when your project has no theme of its own:
+`@rove/theme-rove` is Rove's own look as a shadcn theme: warm paper, dark ink and a terracotta brand colour, with a dark set. This site wears it. Install it if your project has no theme yet:
 
-```bash
-npx shadcn@latest add @rove/theme-rove
-```
+<Command run="add @rove/theme-rove" />
+
+To try other colours first, use the [theme builder](/theme-builder).
 
 ## Dark mode
 
-Dark values live under the `.dark` class, the same as shadcn. Put `class="dark"` on `<html>` to switch.
+Dark values live under the `.dark` class, the same as shadcn. Put `class="dark"` on `<html>` to switch the whole page, or on any other element to make only that part dark.

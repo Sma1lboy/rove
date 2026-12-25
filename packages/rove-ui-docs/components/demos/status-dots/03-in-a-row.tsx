@@ -6,7 +6,7 @@ export default function StatusDotsInARow() {
   return (
     <button
       type="button"
-      className="flex w-full max-w-sm items-center gap-3.5 rounded-panel border-hairline border-border/60 bg-panel px-4 py-3 text-left transition-colors duration-120 hover:bg-secondary"
+      className="flex w-full max-w-sm items-center gap-3.5 rounded-panel border-hairline border-border/60 bg-panel px-4 py-3 text-left transition-colors duration-120 hover:bg-control"
       onClick={() => setDone(done ? 0 : Date.now())}
     >
       <StatusDots key={done} look={done ? "done" : "working"} since={done || Date.now()} />

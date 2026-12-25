@@ -1,29 +1,46 @@
 # Rove UI site
 
-The site for `ui.rove.run`: Fumadocs on Next.js, built as a static export into `out/`. It is not deployed yet.
+The site at https://ui.rove.run : Fumadocs on Next.js, built as a static export into `out/`. Nothing deploys on a push to `main`; the **Release Rove UI** workflow does it (`docs/RELEASING.md`).
 
 ```bash
 bun run dev     # http://localhost:3000
 bun run build   # writes out/
 ```
 
-Both run `scripts/gen.ts` first. It reads `packages/rove-ui/registry.json` and writes three things, none of them committed:
+The release workflow sets `NEXT_PUBLIC_ROVE_UI_VERSION` and then looks for that version on the home page, so the header has to keep showing it.
 
-- `content/docs/components/<name>.mdx`, one page per component, with its examples, install steps and props tables.
-- `components/demos.generated.ts` and `lib/registry-themes.json`, what the previews read.
-- `app/rove-theme.css`, the `theme` and `theme-rove` items as a stylesheet, so the site wears the colours it documents.
-- `public/r/`, the registry the shadcn CLI reads (`shadcn build`, needs the network). It ends up at `ui.rove.run/r/<name>.json`.
+## What is generated
 
-`index.mdx`, `installation.mdx` and `theming.mdx` are written by hand. A new component gets its page by being in `registry.json`.
+Both commands run `scripts/gen.ts` first. It reads `packages/rove-ui/registry.json` and writes the files below. None of them are committed, and that includes everything in `public/`.
 
-## Live previews
+| File | What it is |
+| --- | --- |
+| `content/docs/components/<name>.mdx` | One page per component: examples, install steps, props tables |
+| `content/docs/components/meta.json` | The order and the group headings of the sidebar |
+| `public/<guide>.md`, `public/components.md`, `public/components/<name>.md` | The same pages as Markdown. "Copy Markdown" copies these |
+| `public/llms.txt`, `public/llms-full.txt` | The index for agents, and every page in one file (`scripts/text.ts`) |
+| `public/r/<name>.json` | The registry the shadcn CLI reads (`shadcn build`, needs the network) |
+| `app/rove-theme.css`, `lib/registry-themes.json` | The `theme` and `theme-rove` items, for the site and for the previews |
+| `components/demos.generated.ts` | The list of demos |
 
-Every component page has the sections of a shadcn component page, all written by `gen.ts`: the top example, Installation (the CLI command, or the source to copy by hand), Usage, Examples and API Reference.
+The guides in `content/docs/*.mdx` are written by hand. `sitemap.xml`, `robots.txt` and the 404 page come from `app/`.
 
-- `components/demos/<name>.tsx` is the top example and must be the smallest working use. Usage prints its imports, rewritten to where the CLI installs them, and the JSX its last `return` gives back.
-- `components/demos/<name>/NN-slug.tsx` is one example each, in file order. `02-with-icon.tsx` becomes the heading "With icon". Add an example by adding the file.
-- API Reference comes from the component's source (`scripts/api.ts`): one props table per exported component, then the exported functions and class strings. Files that several components share are left out.
+## Adding a component
 
-The switch above a demo sets shadcn's default neutral colours (`lib/shadcn-neutral.ts`) on that box only. The theme builder page uses the same demos and the same mechanism.
+1. Add it to `packages/rove-ui/registry.json` with a `categories` entry: `controls`, `fields`, `overlays`, `lists-and-rows`, `chat-and-agents`, `feedback`, `phone` or `foundations`. The build stops if it has none of these. The sidebar, `/components`, the home page counts and `llms.txt` all follow from it.
+2. Add `components/demos/<name>.tsx`, the smallest working use. It is the top example, and Usage prints its imports and the JSX its last `return` gives back.
+3. Add `components/demos/<name>/NN-slug.tsx` for each further example, in file order. `02-with-icon.tsx` gets the heading "With icon".
+4. Look at its card on `/components`. The card shows the demo. If the demo is too big, takes focus or shows nothing until it is clicked, add a small still version in `components/thumbs/`.
+
+The group order, and which component comes first in each group, is `LEADS` in `lib/catalog.ts`.
+
+API Reference comes from the component's source (`scripts/api.ts`): one props table per exported component, then the exported functions and class strings. Files that several components share are left out.
+
+## How the pages are put together
+
+- `components/site/` has the header, sidebar, contents list and footer. They are passed to Fumadocs through its `slots`, so its search, page tree and scroll tracking stay in use.
+- `components/home/` is the home page. Its cards are the real components with state, not pictures.
+- `components/mdx.tsx` lists what an `.mdx` page can use: `<Command run="add @rove/button" />`, `<Example>`, `<ByHand>`, `<PropsTable>`.
+- The Rove / shadcn default switch puts shadcn's neutral colours (`lib/shadcn-neutral.ts`) on that box only. One choice covers every preview, and the browser remembers it. The package manager choice works the same way.
 
 `bun run pre-pr` builds this site when `packages/rove-ui` or this package changes, and `.github/workflows/docs-site.yml` does on `main`, so a broken `registry.json` fails a check.

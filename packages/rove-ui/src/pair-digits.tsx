@@ -2,7 +2,7 @@ import { cn } from "./cn"
 
 const DIGITS =
   "flex flex-none items-center gap-1.5 font-mono text-[20px] leading-none font-medium text-foreground tabular-nums"
-const DIGIT = "grid h-11 w-9 place-items-center rounded-item bg-secondary"
+const DIGIT = "grid h-11 w-9 place-items-center rounded-item bg-control"
 
 export function PairDigits({ verify, label }: { verify: string; label: string }) {
   return (
