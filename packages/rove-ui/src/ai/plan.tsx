@@ -48,12 +48,9 @@ function Words({ item }: { item: PlanItem }) {
           className={cn(
             item.state === "doing"
               ? `font-medium ${TOOL_RUNNING}`
-              : cn(
-                  STRIKE,
-                  item.state === "done" ? "bg-[length:100%_1px] text-muted-foreground" : "bg-[length:0%_1px]",
-                  item.state === "skipped" && "text-subtle-foreground",
-                  item.state === "todo" && "text-foreground",
-                ),
+              : cn(STRIKE, item.state === "done" ? "bg-[length:100%_1px] text-muted-foreground" : "bg-[length:0%_1px]"),
+            item.state === "skipped" && "text-subtle-foreground",
+            item.state === "todo" && "text-foreground",
           )}
         >
           {item.text}

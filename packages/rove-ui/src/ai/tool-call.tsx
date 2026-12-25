@@ -133,7 +133,12 @@ export function ToolCall({
         }}
       >
         <ToolMark state={state} doing={doing ?? agentStateFor(name)} />
-        <span className={cn(TOOL_NAME, state === "running" && TOOL_RUNNING, state === "failed" && AI_TINT.danger)}>
+        <span
+          className={cn(
+            "flex-none font-medium",
+            state === "running" ? TOOL_RUNNING : state === "failed" ? AI_TINT.danger : "text-foreground",
+          )}
+        >
           {name}
         </span>
         {summary && (
@@ -152,13 +157,15 @@ export function ToolCall({
               {took}
             </span>
           )}
-          {folds && (
+          {folds ? (
             <Chevron
               className={cn(
                 "text-subtle-foreground opacity-0 group-hover/tool:opacity-100 group-focus-visible/tool:opacity-100 group-aria-expanded/tool:opacity-100 touch:opacity-100",
                 open ? "" : "-rotate-90",
               )}
             />
+          ) : (
+            <span className="w-2.5" aria-hidden="true" />
           )}
         </span>
       </button>
