@@ -4,29 +4,37 @@ import { Chevron } from "./chevron"
 import { Mark } from "./glyph"
 import { type MenuItem, type MenuState, menuKeyHit } from "./menu-items"
 import { rowsIn } from "./motion"
+import { ROW, RULE, SURFACE } from "./popover-recipes"
 
 export * from "./menu-items"
 
 export const menuClass = (sub = false): string =>
-  `menu fixed z-40 flex max-h-[calc(100vh-16px)] max-w-[min(26rem,calc(100vw-16px))] ${sub ? "min-w-40" : "min-w-50"} origin-top-left flex-col overflow-y-auto rounded-md border-hairline border-border bg-popover p-1 shadow-popover motion-safe:animate-menu-in [&.is-leaving]:pointer-events-none [&.is-leaving]:animate-sink-out`
+  `menu fixed z-40 flex max-h-[calc(100vh-16px)] max-w-[min(26rem,calc(100vw-16px))] ${sub ? "min-w-40" : "min-w-50"} origin-top-left flex-col gap-0.5 overflow-y-auto p-1.5 ${SURFACE} motion-safe:animate-menu-in [&.is-leaving]:pointer-events-none [&.is-leaving]:animate-sink-out`
 
-export const menuItemClass = (s: { selected?: boolean; open?: boolean; danger?: boolean; off?: boolean }): string =>
-  `flex items-baseline justify-between gap-6 rounded-xs px-2.5 py-1.25 text-left text-body leading-[inherit] focus-visible:outline-none touch:py-2.5 ${
-    s.danger && s.selected ? "bg-destructive text-background" : s.selected || s.open ? "bg-accent" : ""
-  } ${s.off ? "cursor-default text-muted-foreground" : s.danger && !s.selected ? "text-destructive" : ""} ${s.selected ? "forced-colors:outline-2 forced-colors:-outline-offset-2 forced-colors:outline-[Highlight] forced-colors:outline-solid" : ""}`
+export const menuItemClass = (s: {
+  selected?: boolean
+  open?: boolean
+  danger?: boolean
+  off?: boolean
+  checked?: boolean
+}): string =>
+  `${ROW} justify-between focus-visible:outline-none ${
+    s.danger && s.selected ? "bg-destructive/10" : s.checked ? "bg-selected" : s.selected || s.open ? "bg-accent" : ""
+  } ${s.off ? "cursor-default text-muted-foreground" : s.danger ? "text-destructive" : "text-foreground"} ${s.selected ? "forced-colors:outline-2 forced-colors:-outline-offset-2 forced-colors:outline-[Highlight] forced-colors:outline-solid" : ""}`
 
-const MENU_META = "font-mono text-meta normal-nums"
+const MENU_META = "flex-none pl-4 font-mono text-meta font-normal normal-nums"
 export const menuKeyClass = (s: { selected?: boolean; danger?: boolean }): string =>
   `${MENU_META} ${s.danger && s.selected ? "text-inherit" : s.selected ? "text-muted-foreground" : "text-subtle-foreground"} touch:hidden!`
-export const menuChevronClass = (lit: boolean): string =>
-  `${MENU_META} ${lit ? "text-foreground" : "text-subtle-foreground"}`
-export const MENU_CHECK = `${MENU_META} text-primary`
+export const menuChevronClass = (lit: boolean): string => `ml-4 ${lit ? "text-foreground" : "text-subtle-foreground"}`
+export const MENU_CHECK = "flex-none pl-4 text-title leading-none text-primary"
 
-export const MENU_WHY = "block text-meta text-subtle-foreground"
+export const MENU_WHY = "block text-meta font-normal text-subtle-foreground"
 
-export const MENU_SEP = "-mx-1 my-1 h-px flex-none border-none bg-border"
+export const MENU_SEP = RULE
 
 const SUB_OPEN_MS = 120
+const SUB_GAP = 4
+const SUB_RISE = 7
 
 function flip(at: number, size: number, room: number, other = at - size): number {
   return at + size + 8 <= room ? at : Math.max(8, Math.min(other, room - size - 8))
@@ -56,6 +64,7 @@ function MenuRow(props: {
         open: props.open,
         danger: item.danger,
         off: Boolean(item.unavailable),
+        checked: item.checked,
       })}
       onMouseEnter={props.onEnter}
       onMouseLeave={props.onLeave}
@@ -118,25 +127,31 @@ function Level({
   const onCloseRef = useRef(onClose)
   onCloseRef.current = onClose
   const timer = useRef<number | undefined>(undefined)
-  const [pos, setPos] = useState({ x: 0, y: 0 })
+  const [pos, setPos] = useState({ x: 0, y: 0, from: "top left" })
 
   useLayoutEffect(() => {
     if (!state || !ref.current) return
     setIndex(state.start ?? (state.fromKeyboard ? 0 : -1))
     setSub(null)
     setInSub(false)
-    const { width, height } = ref.current.getBoundingClientRect()
+    const { offsetWidth: width, offsetHeight: height } = ref.current
+    const place = (x: number, y: number, rightX: number, downY: number) =>
+      setPos({ x, y, from: `${y < downY ? "bottom" : "top"} ${x < rightX ? "right" : "left"}` })
     const by = beside?.()
-    if (by)
-      setPos({
-        x: flip(by.outer.right + 2, width, window.innerWidth, by.outer.left - width - 2),
-        y: flip(by.anchor.top - 5, height, window.innerHeight, by.anchor.bottom + 5 - height),
-      })
-    else {
-      const x = state.right === undefined ? state.x : Math.max(state.right - ref.current.offsetWidth, 0)
+    if (by) {
+      const right = by.outer.right + SUB_GAP
+      const down = by.anchor.top - SUB_RISE
+      place(
+        flip(right, width, window.innerWidth, by.outer.left - width - SUB_GAP),
+        flip(down, height, window.innerHeight, by.anchor.bottom + SUB_RISE - height),
+        right,
+        down,
+      )
+    } else {
+      const x = state.right === undefined ? state.x : Math.max(state.right - width, 0)
       const box = state.target?.getBoundingClientRect()
       const above = box && state.y >= box.bottom ? box.top - (state.y - box.bottom) - height : undefined
-      setPos({ x: flip(x, width, window.innerWidth), y: flip(state.y, height, window.innerHeight, above) })
+      place(flip(x, width, window.innerWidth), flip(state.y, height, window.innerHeight, above), state.x, state.y)
     }
     rowsIn(ref.current)
     const target = state.target
@@ -277,7 +292,7 @@ function Level({
         ref={ref}
         className={menuClass(Boolean(beside))}
         role="menu"
-        style={{ left: pos.x, top: pos.y, minWidth: state.minWidth }}
+        style={{ left: pos.x, top: pos.y, minWidth: state.minWidth, transformOrigin: pos.from }}
       >
         {state.items.map((item, i) => (
           <Fragment key={item.label}>

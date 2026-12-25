@@ -6,6 +6,7 @@ import { codeText } from "./code-text"
 import { showField, useTypedFields } from "./dialog-parts/typed-fields"
 import {
   ACTIONS,
+  ACTIONS_STACK,
   CHOICES,
   CHOICE_GLYPH,
   CHOICE_TITLE,
@@ -272,8 +273,9 @@ export function TextDialog(
         {props.multiline ? (
           <textarea
             ref={grow}
-            className={`${INPUT} ${TEXTAREA}`}
+            className={`${INPUT} ${TEXTAREA} resize-none`}
             aria-label={props.title}
+            aria-invalid={error ? true : undefined}
             rows={4}
             value={value}
             onChange={(e) => setValue(e.target.value)}
@@ -290,6 +292,7 @@ export function TextDialog(
             ref={line}
             className={INPUT}
             aria-label={props.title}
+            aria-invalid={error ? true : undefined}
             spellCheck={false}
             value={value}
             onChange={(e) => setValue(e.target.value)}
@@ -355,16 +358,14 @@ export function ConfirmDialog(
       {...chromeOf(props)}
     >
       <div className={DIALOG_BODY}>
-        <p className="whitespace-pre-line text-muted-foreground">
+        <p className="font-sans text-body leading-[1.5] text-pretty whitespace-pre-line text-muted-foreground">
           {codeText(escalated && props.escalate?.body ? props.escalate.body(refusal) : props.body)}
         </p>
         {error && !(escalated && props.escalate?.body) && <ErrorLine>{error}</ErrorLine>}
-        <div className={ACTIONS}>
-          <Button variant="link" onClick={props.onClose}>
-            {props.cancelLabel ?? "Cancel"}
-          </Button>
+        <div className={props.secondary && !escalated ? `${ACTIONS} ${ACTIONS_STACK}` : ACTIONS}>
+          <Button onClick={props.onClose}>{props.cancelLabel ?? "Cancel"}</Button>
           {props.secondary && !escalated && (
-            <Button tone="danger" disabled={busy} onClick={() => go(true)}>
+            <Button tone="dangerQuiet" disabled={busy} onClick={() => go(true)}>
               {sentence(props.secondary.label)}
             </Button>
           )}
@@ -425,12 +426,16 @@ export function ChoiceDialog(
                 type="button"
                 aria-pressed={choice.value === props.current}
                 disabled={busy}
-                className={choiceRowClass(i === index)}
+                className={choiceRowClass(i === index, choice.value === props.current)}
                 onMouseEnter={() => setIndex(i)}
                 onClick={() => pick(choice.value)}
               >
-                <span className={CHOICE_GLYPH}>{choice.value === props.current && <Mark is="dot" />}</span>
                 <span className={CHOICE_TITLE}>{choice.label}</span>
+                {choice.value === props.current && (
+                  <span className={CHOICE_GLYPH}>
+                    <Mark is="check" />
+                  </span>
+                )}
               </button>
             </li>
           ))}
@@ -454,9 +459,7 @@ export function DialogActions({
 }) {
   return (
     <div className={ACTIONS}>
-      <Button variant="link" onClick={onCancel}>
-        {cancelLabel}
-      </Button>
+      <Button onClick={onCancel}>{cancelLabel}</Button>
       <Button type="submit" tone="primary" disabled={busy}>
         {sentence(submitLabel)}
       </Button>
