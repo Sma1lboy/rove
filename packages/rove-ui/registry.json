@@ -1858,7 +1858,14 @@
       "categories": ["chat-and-agents"],
       "title": "Sources",
       "description": "Where an answer came from. Citation is the small number in the text that shows the page on hover or focus; Sources is the folded list of every page under the answer.",
-      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/icons", "@rove/motion", "@rove/tool-call"],
+      "registryDependencies": [
+        "@rove/theme",
+        "@rove/cn",
+        "@rove/icons",
+        "@rove/motion",
+        "@rove/tool-call",
+        "@rove/hover-card"
+      ],
       "files": [
         {
           "path": "src/ai/source-citations.tsx",

@@ -2,6 +2,7 @@ import { useId, useState } from "react"
 import { Chevron } from "../chevron"
 import { cn } from "../cn"
 import { Icon } from "../icon"
+import { HoverCard } from "../display/hover-card"
 import { Fold } from "../motion"
 import { AI_FOCUS, AI_TINT } from "./copy-button"
 import { TOOL_ROW } from "./tool-call"
@@ -45,30 +46,27 @@ export function SourceMark({ source, className }: { source: Source; className?: 
 }
 
 export function Citation({ index, source }: { index: number; source: Source }) {
-  const card = useId()
   return (
-    <span className="group/cite relative inline-block align-baseline">
-      <a
-        href={safe(source.url)}
-        {...OUT}
-        aria-describedby={card}
-        className={`mx-0.5 inline-grid h-4.5 min-w-4.5 -translate-y-px place-items-center rounded-control bg-control px-1 align-middle font-sans text-[11px] leading-none font-medium text-muted-foreground no-underline tabular-nums transition-colors duration-120 ease-out hover:bg-selected hover:text-foreground motion-reduce:transition-none ${AI_FOCUS}`}
-      >
-        {index}
-      </a>
-      <span
-        id={card}
-        role="tooltip"
-        className="pointer-events-none invisible absolute bottom-[calc(100%+6px)] left-1/2 z-20 flex w-64 max-w-[min(16rem,70vw)] -translate-x-1/2 translate-y-1 flex-col gap-1 rounded-overlay border-hairline border-border/60 bg-popover p-3 text-left font-sans opacity-0 shadow-popover transition-[opacity,translate,visibility] duration-120 ease-out group-focus-within/cite:visible group-focus-within/cite:translate-y-0 group-focus-within/cite:opacity-100 group-hover/cite:visible group-hover/cite:translate-y-0 group-hover/cite:opacity-100 group-hover/cite:delay-300 motion-reduce:translate-y-0 motion-reduce:transition-none"
-      >
-        <span className="flex min-w-0 items-center gap-1.5 text-meta text-subtle-foreground">
-          <SourceMark source={source} className="size-4" />
-          <span className="min-w-0 truncate">{sourceHost(source.url)}</span>
-        </span>
-        <span className="line-clamp-2 text-body font-medium text-foreground wrap-anywhere">{source.title}</span>
-        {source.snippet && <span className="line-clamp-2 text-meta text-muted-foreground">{source.snippet}</span>}
-      </span>
-    </span>
+    <HoverCard
+      href={safe(source.url)}
+      side="top"
+      align="center"
+      delay={300}
+      className={`mx-0.5 inline-grid h-4.5 min-w-4.5 -translate-y-px place-items-center rounded-control! bg-control px-1 align-middle font-sans text-[11px] leading-none font-medium! text-muted-foreground! no-underline! tabular-nums transition-colors duration-120 ease-out hover:bg-selected hover:text-foreground! data-open:bg-selected data-open:text-foreground! motion-reduce:transition-none ${AI_FOCUS}`}
+      cardClassName="w-64 gap-1"
+      card={
+        <>
+          <span className="flex min-w-0 items-center gap-1.5 text-meta text-subtle-foreground">
+            <SourceMark source={source} className="size-4" />
+            <span className="min-w-0 truncate">{sourceHost(source.url)}</span>
+          </span>
+          <span className="line-clamp-2 text-body font-medium text-foreground wrap-anywhere">{source.title}</span>
+          {source.snippet && <span className="line-clamp-2 text-meta text-muted-foreground">{source.snippet}</span>}
+        </>
+      }
+    >
+      {index}
+    </HoverCard>
   )
 }
 
