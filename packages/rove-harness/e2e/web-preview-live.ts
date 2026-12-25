@@ -1,3 +1,4 @@
+import { hideLink } from "./live/hide.ts"
 import { spawn } from "node:child_process"
 import { mkdtemp, readFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
@@ -6,7 +7,7 @@ import { type Browser, type Frame, chromium, webkit } from "@playwright/test"
 import { PREFIX, claim, release, sweepStale } from "./away/cleanup.ts"
 import { localRelay } from "./away/relay.ts"
 import { httpsFront } from "./preview-origin/https-front.ts"
-import { plainSite } from "./preview-origin/sites.ts"
+import { innerPage, plainSite } from "./preview-origin/sites.ts"
 import { step } from "./steps.ts"
 import { type Home, api, seedHome, stopHome } from "./tour/seed.ts"
 import { type Bridge, freePort, startBridge, stopBridge } from "./tour/shoot.ts"
@@ -18,12 +19,11 @@ const DOMAIN = REHEARSE ? "previews.example.net" : "shenyuanmc.com"
 const LIMIT_MS = 5 * 60_000
 const WAIT_MS = 40_000
 
-const hide = (text: string) => text.replace(/#(code|token)=[^\s"'&]+/g, "#$1=hidden").replace(/([?&](?:token|code)=)[^\s"'&]+/g, "$1hidden")
 const failures: string[] = []
 const check = (what: string, ok: boolean, detail: unknown = "") => {
   step()
   const more = typeof detail === "string" ? detail : JSON.stringify(detail)
-  console.log(`${ok ? "✓" : "✗"} ${what}${more ? hide(`: ${more}`) : ""}`)
+  console.log(`${ok ? "✓" : "✗"} ${what}${more ? `: ${more}` : ""}`)
   if (!ok) failures.push(what)
 }
 async function until(done: () => Promise<boolean>, ms = WAIT_MS): Promise<boolean> {
@@ -161,6 +161,10 @@ async function walk(on: Browser, url: string, task: string): Promise<void> {
   const kept = await keeps(await framed("SECRET-A"))
   check("a preview keeps its own cookies and storage", kept.cookie.includes("mine=A") && kept.local === "A" && kept.session === "A" && kept.databases.includes("mine") && kept.caches.includes("mine"), kept)
 
+  a.hits.splice(0)
+  const inner = await innerPage(page, await framed("SECRET-A"), a.hits)
+  check("a local page inside the page opens", inner.text === "SECRET-A", inner)
+
   await tab(1)
   const second = await framed("SECRET-B")
   const originB = new URL(second.url()).origin
@@ -211,6 +215,7 @@ async function run(): Promise<void> {
     [["--relay-preview-host", "*.wrong.example"], wrongDomain],
   ] as const) {
     bridge = await startBridge(home, port, relay, undefined, flags)
+    hideLink(bridge.url)
     browser = await ENGINE.launch(proxied)
     console.log(`  a ${ENGINE.name()} window over ${relay}`)
     await steps(browser, bridge.url, task).catch((err: Error) => check(`${steps.name} finished`, false, err.message.split("\n")[0]))
@@ -227,12 +232,12 @@ try {
   check("the walk finished", false, (err instanceof Error ? err.message : String(err)).split("\n")[0])
 } finally {
   await browser?.close().catch(() => {})
-  if (bridge) await stopBridge(bridge)
-  if (home) stopHome(home)
+  if (bridge) await stopBridge(bridge as Bridge)
+  if (home) stopHome(home as Home)
   front?.stop()
   a.stop()
   b.stop()
-  for (const problem of await release(root, false)) console.log(`cleanup: ${hide(problem)}`)
+  for (const problem of await release(root, false)) console.log(`cleanup: ${problem}`)
 }
 console.log(`${ENGINE.name()}: ${failures.length ? `${failures.length} failed` : "all steps passed"} in ${Math.round((Date.now() - began) / 1000)} s`)
 process.exit(failures.length ? 1 : 0)

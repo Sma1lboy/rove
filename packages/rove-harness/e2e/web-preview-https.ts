@@ -4,7 +4,7 @@ import { join, resolve } from "node:path"
 import { type Browser, type Frame, type Page, chromium, webkit } from "@playwright/test"
 import { PREFIX, claim, release, sweepStale } from "./away/cleanup.ts"
 import { httpsFront } from "./preview-origin/https-front.ts"
-import { plainSite, viteSite } from "./preview-origin/sites.ts"
+import { innerPage, plainSite, viteSite } from "./preview-origin/sites.ts"
 import { step } from "./steps.ts"
 import { type Home, api, seedHome, stopHome } from "./tour/seed.ts"
 import { type Bridge, freePort, startBridge, stopBridge } from "./tour/shoot.ts"
@@ -77,7 +77,7 @@ async function open(on: Browser, token: string, task: string, phone: boolean) {
   const shoot = async (what: string) => {
     if (!SHOTS) return
     await mkdir(SHOTS, { recursive: true })
-    await page.screenshot({ path: join(SHOTS, `${what}.png`) })
+    await page.screenshot({ path: join(SHOTS, `${what}.png`), animations: "disabled" })
   }
   return { context, page, framed, tab, shoot, traffic }
 }
@@ -157,6 +157,10 @@ async function shared(name: string, on: Browser, token: string, task: string): P
   await frame.locator("#next").click()
   const address = page.locator("[data-kind='browser'] input").filter({ visible: true }).first()
   check(`${name}, one name: a link is followed and the address bar shows it`, await until("the new address", async () => (await address.inputValue()).endsWith("/next?x=1")), await address.inputValue())
+  a.hits.splice(0)
+  const inner = await innerPage(page, await framed("#secret:text('SECRET-A')"), a.hits)
+  check(`${name}, one name: a page whose script changes the address opens`, a.hits.includes("GET /holder"), a.hits)
+  check(`${name}, one name: a local page inside the page stays empty`, inner.asked && inner.text === "", inner)
   await tab(2)
   const app = vite as NonNullable<typeof vite>
   await app.write("src/word.js", 'export const word = "first"\n')
@@ -191,6 +195,9 @@ async function named(name: string, on: Browser, token: string, task: string): Pr
   const [origin, reads] = [new URL(frame.url()).origin, await readsOf(frame)]
   check(`${name}, preview names: a preview has its own name and is kept apart`, origin === `https://preview-${a.port}.example.com` && denied(reads), { origin, ...reads })
   check(`${name}, preview names: the panel shows no note`, !(await noteIn(page).isVisible()))
+  a.hits.splice(0)
+  const inner = await innerPage(page, frame, a.hits)
+  check(`${name}, preview names: a local page inside the page opens`, inner.text === "SECRET-A", inner)
   await tab(2)
   const live = await framed("#word:text('first')")
   await live.waitForFunction(() => document.querySelector("#who")?.textContent !== "")

@@ -5,7 +5,7 @@ import { join, resolve } from "node:path"
 import { type Browser, type Frame, type Page, chromium, webkit } from "@playwright/test"
 import { PREFIX, claim, release, sweepStale } from "./away/cleanup.ts"
 import { httpsFront } from "./preview-origin/https-front.ts"
-import { plainSite, strangerSite, viteSite } from "./preview-origin/sites.ts"
+import { innerPage, plainSite, strangerSite, viteSite } from "./preview-origin/sites.ts"
 import { step } from "./steps.ts"
 import { type Home, api, seedHome, stopHome } from "./tour/seed.ts"
 import { type Bridge, freePort, startBridge, stopBridge } from "./tour/shoot.ts"
@@ -258,6 +258,9 @@ async function walk(name: string, on: Browser, url: string, token: string, task:
   await address.press("Enter")
   const typed = await until("the typed address", async () => page.frames().some((f) => f.url() === `${originA}/next?x=4`))
   check(`${name}: so does an address typed in the bar`, typed)
+  a.hits.splice(0)
+  const inner = await innerPage(page, await framed("#secret:text('SECRET-A')"), a.hits)
+  check(`${name}: a local page inside the page opens`, inner.text === "SECRET-A", inner)
 
   await tab(2)
   const live = await framed("#word:text('first')")
