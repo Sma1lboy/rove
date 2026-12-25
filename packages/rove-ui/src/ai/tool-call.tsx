@@ -133,7 +133,12 @@ export function ToolCall({
         }}
       >
         <ToolMark state={state} doing={doing ?? agentStateFor(name)} />
-        <span className={cn(TOOL_NAME, state === "running" && TOOL_RUNNING, state === "failed" && AI_TINT.danger)}>
+        <span
+          className={cn(
+            "flex-none font-medium",
+            state === "running" ? TOOL_RUNNING : state === "failed" ? AI_TINT.danger : "text-foreground",
+          )}
+        >
           {name}
         </span>
         {summary && (
@@ -147,14 +152,20 @@ export function ToolCall({
         )}
         <span className="sr-only">{says}</span>
         <span className={cn("flex flex-none items-center gap-2", !summary && "ml-auto")}>
-          {took && <span className="font-sans text-meta text-subtle-foreground tabular-nums">{took}</span>}
-          {folds && (
+          {took && (
+            <span className="flex-none font-sans text-meta whitespace-nowrap text-subtle-foreground tabular-nums">
+              {took}
+            </span>
+          )}
+          {folds ? (
             <Chevron
               className={cn(
                 "text-subtle-foreground opacity-0 group-hover/tool:opacity-100 group-focus-visible/tool:opacity-100 group-aria-expanded/tool:opacity-100 touch:opacity-100",
                 open ? "" : "-rotate-90",
               )}
             />
+          ) : (
+            <span className="w-2.5" aria-hidden="true" />
           )}
         </span>
       </button>
@@ -215,7 +226,9 @@ export function ToolGroup({
           {label}
         </span>
         {count !== undefined && (
-          <span className="font-sans text-meta text-subtle-foreground tabular-nums">{count}</span>
+          <span className="flex-none font-sans text-meta whitespace-nowrap text-subtle-foreground tabular-nums">
+            {count}
+          </span>
         )}
       </button>
       <Fold open={open}>

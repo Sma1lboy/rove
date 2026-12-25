@@ -151,7 +151,7 @@ export function TerminalOutput({
   useLayoutEffect(() => {
     const el = box.current
     if (!el) return
-    if (running && stuck.current) el.scrollTop = el.scrollHeight
+    if (stuck.current) el.scrollTop = el.scrollHeight
     settle(el)
   }, [lines, running])
   return (

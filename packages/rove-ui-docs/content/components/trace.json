@@ -1,0 +1,16 @@
+{
+  "use": "To show where the time of a turn went: every model call, tool and command as a bar on one time line.",
+  "avoid": "Not for the steps as they happen (ToolCall) or for progress toward a goal (Plan).",
+  "keys": [["Enter / Space", "Pick the focused step"]],
+  "related": ["tool-call", "token-usage", "plan"],
+  "zh": {
+    "description": "一轮里每次模型调用、工具和命令各占一行，在同一条时间轴上画成一根条：从哪一刻开始、用了多久。失败的一步是红的，还在跑的会呼吸。",
+    "use": "想知道一轮的时间花在哪里：模型调用、工具、命令都画在同一条时间轴上。",
+    "avoid": "正在发生的步骤用 ToolCall，朝目标推进的进度用 Plan。",
+    "keys": ["选中焦点所在的步骤"],
+    "examples": {
+      "live": "正在运行",
+      "a-step-failed": "有一步失败"
+    }
+  }
+}

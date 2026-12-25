@@ -29,8 +29,8 @@ export default function MarkdownStreaming() {
     return () => window.clearTimeout(id)
   }, [shown])
   return (
-    <div className="flex min-h-96 w-full max-w-xl flex-col items-start gap-4">
-      <Button size="sm" onClick={() => setShown(0)}>
+    <div className="flex min-h-96 w-full max-w-xl flex-col gap-4">
+      <Button size="sm" className="self-start" onClick={() => setShown(0)}>
         Replay
       </Button>
       <Markdown streaming={shown < TEXT.length}>{TEXT.slice(0, shown)}</Markdown>

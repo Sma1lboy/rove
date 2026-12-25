@@ -19,12 +19,20 @@ export function ConfirmInline(props: {
   const box = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const el = box.current
+    el?.querySelector("button")?.focus({ preventScroll: true })
     const grown = el?.getAnimations?.().map((run) => run.finished) ?? []
     void Promise.allSettled(grown).then(() => el?.isConnected && el.scrollIntoView?.({ block: "nearest" }))
   }, [])
   return (
     <Arrive fresh plain leave={() => true} ref={box}>
-      <div className={CONFIRM_INLINE}>
+      <div
+        className={CONFIRM_INLINE}
+        onKeyDown={(e) => {
+          if (e.key !== "Escape" || props.busy) return
+          e.stopPropagation()
+          props.onCancel()
+        }}
+      >
         {props.title && <strong className="font-semibold">{props.title}</strong>}
         <p>{props.body}</p>
         <div className={ACTIONS}>

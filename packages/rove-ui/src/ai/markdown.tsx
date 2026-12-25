@@ -7,7 +7,7 @@ import { AI_TINT } from "./copy-button"
 import { type Block, parse, settle } from "./markdown-parse"
 
 export const MARKDOWN =
-  "flex min-w-0 flex-col gap-3 font-sans text-title leading-[1.6] text-foreground wrap-anywhere [&_li>ol]:mt-2 [&_li>ul]:mt-2"
+  "flex max-w-full min-w-0 flex-col gap-3 font-sans text-title leading-[1.6] text-foreground wrap-anywhere [&_li>ol]:mt-2 [&_li>ul]:mt-2"
 export const MARKDOWN_CODE =
   "rounded-[calc(var(--radius-item)/2)] bg-foreground/6 box-decoration-clone px-1 py-px font-mono text-[0.92em] text-[color-mix(in_oklab,currentColor_85%,var(--foreground))]"
 export const MARKDOWN_LINK = `${AI_TINT.primary} underline decoration-primary/35 underline-offset-3 transition-[text-decoration-color] duration-120 ease-out hover:decoration-primary motion-reduce:transition-none rounded-[calc(var(--radius-item)/2)] focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-ring`

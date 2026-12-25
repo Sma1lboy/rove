@@ -1,4 +1,4 @@
-import type { ReactNode } from "react"
+import { type ReactNode, useId } from "react"
 import { type ChipTone, chipTint } from "../chip"
 import { cn } from "../cn"
 import { Icon } from "../icon"
@@ -99,6 +99,7 @@ export function Sparkline({
   const line = points
     .map((p, i) => `${i === 0 ? "M" : "L"}${(i * step).toFixed(2)} ${(28 - ((p - low) / span) * 24).toFixed(2)}`)
     .join(" ")
+  const fade = useId()
   const colour = {
     primary: "text-primary",
     success: "text-success",
@@ -113,10 +114,15 @@ export function Sparkline({
       preserveAspectRatio="none"
       className={cn("block h-8 w-full overflow-visible", colour, className)}
     >
+      <defs>
+        <linearGradient id={fade} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="currentColor" stopOpacity="0.16" />
+          <stop offset="1" stopColor="currentColor" stopOpacity="0" />
+        </linearGradient>
+      </defs>
       <path
         d={`${line} L100 32 L0 32 Z`}
-        fill="currentColor"
-        fillOpacity="0.1"
+        fill={`url(#${fade})`}
         className="transition-[d] duration-300 ease-snap motion-reduce:transition-none"
       />
       <path
@@ -140,7 +146,6 @@ export function Stat({
   delta,
   good,
   hint,
-  hintTip,
   icon,
   className,
   children,
@@ -151,7 +156,6 @@ export function Stat({
   delta?: number
   good?: "up" | "down"
   hint?: ReactNode
-  hintTip?: string
   icon?: ReactNode
   className?: string
   children?: ReactNode
@@ -164,26 +168,16 @@ export function Stat({
           {label}
         </span>
       </div>
-      <div className="flex min-w-0 flex-wrap items-end gap-x-2 gap-y-1">
-        <span className="flex min-w-0 items-baseline gap-1 text-[1.75rem] leading-[1.15] font-semibold tracking-[-0.02em] text-foreground">
-          <RollingNumber value={value} />
-          {unit && <span className="text-title font-medium tracking-normal text-muted-foreground">{unit}</span>}
+      <span className="flex min-w-0 items-baseline gap-1 text-[1.75rem] leading-[1.15] font-semibold tracking-[-0.02em] text-foreground">
+        <RollingNumber value={value} />
+        {unit && <span className="text-title font-medium tracking-normal text-muted-foreground">{unit}</span>}
+      </span>
+      {(delta !== undefined || hint) && (
+        <span className="-mt-0.5 flex min-w-0 items-start gap-1">
+          {delta !== undefined && <Delta value={delta} good={good} />}
+          {hint && <span className="min-w-0 py-0.5 text-meta leading-4 text-subtle-foreground">{hint}</span>}
         </span>
-        {delta !== undefined && (
-          <span className="mb-2 flex min-w-0 items-center gap-1">
-            <Delta value={delta} good={good} />
-            {hint && (
-              <span
-                className="min-w-0 truncate text-meta text-subtle-foreground"
-                data-tip={hintTip ?? (typeof hint === "string" ? hint : undefined)}
-                data-tip-cut=""
-              >
-                {hint}
-              </span>
-            )}
-          </span>
-        )}
-      </div>
+      )}
       {children}
     </div>
   )

@@ -6,7 +6,7 @@
   ],
   "related": ["dots", "error-line", "status-dots"],
   "zh": {
-    "description": "内容还在加载时的两种样子：Pending 是在内容将出现的位置跳动的色条；Stale 把上一次的值调暗并略微模糊，新值到了再恢复清晰。SectionPending 多一个加载失败的状态，带 Retry。",
+    "description": "内容还在加载时的两种样子：Pending 是在内容将出现的位置跳动的色条，等 300 毫秒才出现，很快就到的内容不会闪一下；Stale 把上一次的值调暗并略微模糊，新值到了再恢复清晰。SectionPending 多一个加载失败的状态，带 Retry。",
     "use": "内容还在加载时用。还没有东西可显示用 Pending，手里有上一次的值用 Stale，加载可能失败、需要 Retry 用 SectionPending。",
     "avoid": "标签旁边的短暂等待用 Dots。和加载无关的错误用 ErrorLine。",
     "keys": ["SectionPending 加载失败后：按下 Retry"],

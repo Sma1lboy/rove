@@ -98,7 +98,7 @@ export function Sources({
       >
         <span className="flex flex-none items-center" aria-hidden="true">
           {sources.slice(0, STACK).map((source, i) => (
-            <SourceMark key={source.id} source={source} className={cn("outline-2 outline-panel", i > 0 && "-ml-2")} />
+            <SourceMark key={source.id} source={source} className={i > 0 ? "ml-0.5" : undefined} />
           ))}
         </span>
         <span className="min-w-0 truncate">{label(sources.length)}</span>

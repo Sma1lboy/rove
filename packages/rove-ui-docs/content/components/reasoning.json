@@ -9,7 +9,8 @@
     "avoid": "回答本身用 Markdown，步骤列表用 Plan。",
     "keys": ["展开或收起思考过程"],
     "examples": {
-      "live": "思考中"
+      "live": "思考中",
+      "steps": "分步思考"
     }
   }
 }

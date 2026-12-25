@@ -15,7 +15,7 @@ interface Card extends DemoSession {
 const LANES: readonly { id: Lane; title: string; empty: string }[] = [
   { id: "working", title: "Working", empty: "No agent is working." },
   { id: "waiting", title: "Needs you", empty: "Nothing is waiting for you." },
-  { id: "done", title: "Done", empty: "Nothing has finished yet." },
+  { id: "done", title: "Not running", empty: "Every session is running." },
 ]
 const DOING = [
   "Reading src/billing/refund.ts",
@@ -113,11 +113,11 @@ export function SessionsBoard({
           New session
         </Button>
       </header>
-      <div className="grid min-h-0 flex-1 auto-cols-[minmax(17rem,1fr)] grid-flow-col gap-4 overflow-x-auto scrollbar-thin @max-[36rem]/board:auto-cols-[100%] @max-[36rem]/board:snap-x @max-[36rem]/board:snap-mandatory">
+      <div className="grid min-h-0 flex-1 auto-cols-[minmax(17rem,1fr)] grid-flow-col gap-4 overflow-x-auto scrollbar-thin @max-[36rem]/board:grid-flow-row @max-[36rem]/board:auto-rows-max @max-[36rem]/board:overflow-x-hidden @max-[36rem]/board:overflow-y-auto">
         {LANES.map((lane) => {
           const mine = cards.filter((card) => laneOf(card.state) === lane.id)
           return (
-            <section key={lane.id} aria-label={lane.title} className="flex min-h-0 min-w-0 snap-start flex-col gap-2">
+            <section key={lane.id} aria-label={lane.title} className="flex min-h-0 min-w-0 flex-col gap-2">
               <h3 className="m-0 flex items-center gap-2 px-1 text-meta font-medium text-muted-foreground">
                 {lane.title}
                 <span key={mine.length} className="text-subtle-foreground tabular-nums motion-safe:animate-pop">

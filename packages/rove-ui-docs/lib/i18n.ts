@@ -42,6 +42,7 @@ const en = {
   previewLight: "Show this example in light",
   previewPhone: "Show this example at phone width",
   previewWide: "Show this example at full width",
+  previewReset: "Start this example again",
   previewOpen: "Open this example in its own tab",
   previewFrame: "Example at phone width",
   packageManager: "Package manager",
@@ -98,6 +99,7 @@ const zh: typeof en = {
   previewLight: "用浅色看这个示例",
   previewPhone: "用手机宽度看这个示例",
   previewWide: "用完整宽度看这个示例",
+  previewReset: "让这个示例从头再来",
   previewOpen: "在新标签页打开这个示例",
   previewFrame: "手机宽度下的示例",
   packageManager: "包管理器",
@@ -120,6 +122,9 @@ const zh: typeof en = {
   use: "适合用",
   avoid: "不适合用",
 }
+
+export const titled = (lang: Lang, title: string): string =>
+  lang === "zh" ? title.replace(/,? and /g, " 和 ").replace(/, /g, "、") : title
 
 export const UI = { en, zh }
 export type Words = typeof en

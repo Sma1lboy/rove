@@ -7,10 +7,34 @@ import {
   FileInputTrigger,
   formatFileSize,
 } from "@ui-sdk/react/file-input"
-import { type ReactNode, useState } from "react"
+import { type ReactNode, useEffect, useState } from "react"
 import { cn } from "../cn"
 import { Icon } from "../icon"
 import { Fold } from "../motion"
+
+function Thumb({ file }: { file: File }) {
+  const [url, setUrl] = useState<string>()
+  const image = file.type.startsWith("image/")
+  useEffect(() => {
+    if (!image) return
+    const next = URL.createObjectURL(file)
+    setUrl(next)
+    return () => URL.revokeObjectURL(next)
+  }, [file, image])
+  return (
+    <span className="relative grid size-8 flex-none place-items-center overflow-hidden rounded-[calc(var(--radius-item)-4px)] bg-raised text-muted-foreground shadow-knob">
+      <Icon name={image ? "photo" : "file"} size="sm" />
+      {url && (
+        <img
+          src={url}
+          alt=""
+          className="absolute inset-0 size-full animate-fade-in object-cover motion-reduce:animate-none"
+          onError={() => setUrl(undefined)}
+        />
+      )}
+    </span>
+  )
+}
 
 const ZONE =
   "group/zone flex w-full min-w-0 flex-col items-center gap-2 rounded-overlay bg-control px-4 py-6 text-center font-sans transition-[background-color] duration-150 ease-out data-drag-accept:bg-[color-mix(in_oklab,var(--primary)_14%,var(--panel))] data-drag-reject:bg-[color-mix(in_oklab,var(--destructive)_12%,var(--panel))] data-disabled:opacity-50 motion-reduce:transition-none"
@@ -108,9 +132,7 @@ export function FileDrop(props: {
             const busy = state?.progress !== undefined && state.progress < 1
             return (
               <>
-                <span className="grid size-8 flex-none place-items-center rounded-[calc(var(--radius-item)-4px)] bg-raised text-muted-foreground shadow-knob">
-                  <Icon name={file.type.startsWith("image/") ? "photo" : "file"} size="sm" />
-                </span>
+                <Thumb file={file} />
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <span className="truncate text-body font-medium text-foreground" data-tip={file.name} data-tip-cut="">
                     {file.name}

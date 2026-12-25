@@ -13,8 +13,9 @@ const CONTROL =
   "group/slide relative flex h-5 w-full cursor-pointer touch-none items-center rounded-control bg-control transition-[background-color] duration-120 ease-out hover:bg-selected data-disabled:cursor-default data-disabled:hover:bg-control motion-reduce:transition-none touch:h-7"
 const TRACK = "relative mx-0.5 h-4 flex-1 [--knob:1rem] touch:h-6 touch:[--knob:1.5rem]"
 const FILL =
-  "-my-0.5 h-5! rounded-control bg-primary transition-[left,width,inset-inline-start] duration-150 ease-snap group-data-dragging/slide:transition-none motion-reduce:transition-none touch:h-7!"
+  "-my-0.5 box-content h-5! rounded-control bg-primary pr-[calc(var(--knob)/2+2px)] transition-[left,width,inset-inline-start] duration-150 ease-snap group-data-dragging/slide:transition-none motion-reduce:transition-none touch:h-7!"
 const LEAD = "before:absolute before:inset-y-0 before:-left-0.5 before:w-3 before:rounded-l-control before:bg-primary"
+const WRAP = "-ml-[calc(var(--knob)/2+2px)] pl-[calc(var(--knob)/2+2px)]"
 const THUMB =
   "size-4 cursor-grab rounded-control bg-[white] shadow-knob transition-[left,inset-inline-start,scale] duration-150 ease-snap has-focus-visible:outline-1 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring data-dragging:cursor-grabbing data-dragging:transition-[scale] motion-safe:data-dragging:scale-115 data-disabled:cursor-default motion-reduce:transition-none touch:size-6"
 const TICK = "pointer-events-none absolute top-1/2 size-0.75 -translate-1/2 rounded-control bg-foreground/30"
@@ -69,7 +70,7 @@ export function Slider<V extends number | readonly [number, number]>(props: {
       )}
       <SliderControl className={CONTROL}>
         <SliderTrack className={TRACK}>
-          <SliderIndicator className={cn(FILL, !range && LEAD)} />
+          <SliderIndicator className={cn(FILL, range ? WRAP : LEAD)} />
           {props.ticks?.map((tick) => (
             <span
               key={tick.value}

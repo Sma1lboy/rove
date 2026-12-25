@@ -101,6 +101,47 @@ export function MessageActions({
   )
 }
 
+export function MessageBranch({
+  index,
+  count,
+  onChange,
+  previousLabel = "Previous version",
+  nextLabel = "Next version",
+  label = (at, of) => `${at} / ${of}`,
+}: {
+  index: number
+  count: number
+  onChange: (index: number) => void
+  previousLabel?: string
+  nextLabel?: string
+  label?: (at: number, of: number) => string
+}) {
+  if (count < 2) return null
+  return (
+    <span className="flex flex-none items-center" data-branch="">
+      <MessageAction
+        icon="chevron-left"
+        label={previousLabel}
+        disabled={index <= 0}
+        onClick={() => onChange(index - 1)}
+      />
+      <output
+        key={index}
+        className={cn(MESSAGE_META, "min-w-8 px-0.5 text-center motion-safe:animate-fade-in")}
+        aria-live="polite"
+      >
+        {label(index + 1, count)}
+      </output>
+      <MessageAction
+        icon="chevron-right"
+        label={nextLabel}
+        disabled={index >= count - 1}
+        onClick={() => onChange(index + 1)}
+      />
+    </span>
+  )
+}
+
 export function MessagePending({ label = "Waiting for the first words" }: { label?: string }) {
   return (
     <output className="flex min-h-[1.6em] items-center text-subtle-foreground" aria-label={label}>
@@ -144,7 +185,7 @@ export function Message({
   ) : null
   const tools =
     actions || copyText ? (
-      <MessageActions className={user ? "justify-end" : undefined}>
+      <MessageActions className={user ? "-mb-6 justify-end touch:mb-0" : undefined}>
         {user && stamp ? <span className="px-2">{stamp}</span> : null}
         {copyText && <CopyButton text={copyText} />}
         {actions}

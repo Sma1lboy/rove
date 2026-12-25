@@ -84,7 +84,7 @@ export default function FieldTheWholeSet() {
     >
       <Fieldset legend="New routine" hint="A session that starts by itself on a schedule.">
         <div className="grid grid-cols-2 gap-4 w-narrow:grid-cols-1">
-          <Field label="Title" required inset error={noTitle && "Give the routine a title."}>
+          <Field label="Title" required error={noTitle && "Give the routine a title."}>
             <TextField
               label="Title"
               value={title}
@@ -94,7 +94,7 @@ export default function FieldTheWholeSet() {
               onChange={setTitle}
             />
           </Field>
-          <Field label="Model" inset>
+          <Field label="Model">
             <Combobox
               label="Model"
               placeholder="Pick a model"
@@ -105,7 +105,7 @@ export default function FieldTheWholeSet() {
             />
           </Field>
         </div>
-        <Field label="Brief" required inset error={noBrief && "Say what the session should do."}>
+        <Field label="Brief" required error={noBrief && "Say what the session should do."}>
           <TextArea
             label="Brief"
             value={brief}
@@ -116,18 +116,18 @@ export default function FieldTheWholeSet() {
             placeholder="Describe the change, and how to tell it worked"
           />
         </Field>
-        <Field label="Labels" note="Optional" inset>
+        <Field label="Labels" note="Optional">
           <TagsInput label="Labels" value={labels} onChange={setLabels} className="w-full" />
         </Field>
       </Fieldset>
 
       <Fieldset legend="Schedule">
         <div className="grid grid-cols-2 gap-4 w-narrow:grid-cols-1">
-          <Field label="First run" inset>
+          <Field label="First run">
             <DatePicker label="First run" value={date} onPick={setDate} today="2026-12-18" className="w-full" />
           </Field>
-          <Field label="Repeat" inset>
-            <Select label="Repeat" value={repeat} picks={REPEAT} onPick={setRepeat} />
+          <Field label="Repeat">
+            <Select label="Repeat" value={repeat} picks={REPEAT} onPick={setRepeat} filled />
           </Field>
         </div>
         <Field label="On these days">
@@ -188,7 +188,7 @@ export default function FieldTheWholeSet() {
           invalid={tried && !agree}
           label="It may spend from my usage limit"
         />
-        <div className="flex gap-2">
+        <div className="flex gap-2 w-narrow:w-full w-narrow:*:flex-1">
           <Button size="lg">Cancel</Button>
           <Button size="lg" tone="primary" type="submit">
             Create routine
