@@ -2,14 +2,37 @@
   "use": "A quick score for something that just happened, or an average shown read-only.",
   "avoid": "A yes or no is a toggle. A score that needs words for each step is a radio group.",
   "keys": [
-    ["← → ↑ ↓", "Lower or raise the score by a step"],
-    ["Space", "Pick the focused star, or clear it when clearable"]
+    [
+      "← → ↑ ↓",
+      "Lower or raise the score by a step"
+    ],
+    [
+      "Space",
+      "Pick the focused star, or clear it when clearable"
+    ]
   ],
-  "related": ["slider", "radio-group", "field"],
+  "related": [
+    "slider",
+    "radio-group",
+    "field"
+  ],
   "zh": {
     "description": "一排星星打分，整星或半星，也能只读显示平均分。",
     "use": "给刚发生的事快速打个分，或只读地显示平均分。",
     "avoid": "是或否用切换按钮；每一档都要文字说明的用单选组。",
-    "keys": [["← → ↑ ↓", "降低或提高一步"], ["Space", "选中当前星，可清除时再按清除"]]
+    "keys": [
+      [
+        "← → ↑ ↓",
+        "降低或提高一步"
+      ],
+      [
+        "Space",
+        "选中当前星，可清除时再按清除"
+      ]
+    ],
+    "examples": {
+      "half-stars": "半星",
+      "read-only": "只读"
+    }
   }
 }

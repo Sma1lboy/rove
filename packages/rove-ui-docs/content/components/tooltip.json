@@ -2,19 +2,34 @@
   "use": "To name an icon-only button or add one short line about a control. Call installTooltips() once, then put title or data-tip on the element.",
   "avoid": "Do not put anything in a tip that people must read or press; it never shows on touch. For content you can interact with use Popover.",
   "keys": [
-    ["Tab", "Focus a control that has a tip to show it"],
-    ["Esc", "Hide the tip"]
+    [
+      "Tab",
+      "Focus a control that has a tip to show it"
+    ],
+    [
+      "Esc",
+      "Hide the tip"
+    ]
   ],
-  "related": ["popover", "button", "keycap"],
+  "related": [
+    "popover",
+    "button",
+    "keycap"
+  ],
   "zh": {
     "description": "整个页面共用一个提示。调用一次 installTooltips()，之后所有 title 或 data-tip 属性都会在悬停或键盘焦点时显示成提示；showTip 和 hideTip 用来手动放一个。",
     "use": "给只有图标的按钮起名字，或给控件补一句短说明。调用一次 installTooltips()，再在元素上写 title 或 data-tip。",
     "avoid": "必须读到或要点的内容别放进提示，触屏上它不会出现。可以交互的内容用 Popover。",
-    "keys": ["焦点移到带提示的控件上，提示出现", "隐藏提示"],
+    "keys": [
+      "焦点移到带提示的控件上，提示出现",
+      "隐藏提示"
+    ],
     "examples": {
       "data-tip": "data-tip 属性",
       "icon-only": "图标按钮",
-      "by-hand": "手动显示"
+      "by-hand": "手动显示",
+      "along-a-toolbar": "沿工具栏移动",
+      "only-when-cut": "截断时才显示"
     }
   }
 }

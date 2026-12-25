@@ -123,6 +123,9 @@ const zh: typeof en = {
   avoid: "不适合用",
 }
 
+export const titled = (lang: Lang, title: string): string =>
+  lang === "zh" ? title.replace(/,? and /g, " 和 ").replace(/, /g, "、") : title
+
 export const UI = { en, zh }
 export type Words = typeof en
 
