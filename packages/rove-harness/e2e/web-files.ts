@@ -220,6 +220,7 @@ async function walk(phone: boolean, url: string, task: string, dir: string, outs
     await step("a bot's files", async () => {
       const chat = page.locator("[data-bot-head]")
       const back = () => phoneBack(page)
+      await page.evaluate(() => sessionStorage.removeItem("rove.web.phoneChat"))
       await page.goto(`${url.split("#")[0]}`)
       await page.locator(`[data-row='${bot}']`).filter({ visible: true }).first().click()
       await chat.waitFor()

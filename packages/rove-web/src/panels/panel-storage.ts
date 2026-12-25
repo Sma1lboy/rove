@@ -159,6 +159,11 @@ export function readPanels(): Record<string, TaskPanel> {
   return panels
 }
 
+export function withPanel(panels: Record<string, TaskPanel>, taskId: string, raw: unknown): Record<string, TaskPanel> {
+  const panel = parsePanel(raw)
+  return panel ? remember(panels, taskId, panel) : panels
+}
+
 export function savePanels(panels: Readonly<Record<string, TaskPanel>>, changed: Iterable<string>): void {
   let saved = readPanels()
   for (const id of changed) saved = remember(saved, id, panels[id] ?? { columns: [], weights: {} })
