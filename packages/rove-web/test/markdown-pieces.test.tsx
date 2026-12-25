@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import { renderToStaticMarkup } from "react-dom/server"
+import { parseAst } from "../src/editor/rich/markdown/ast.ts"
+import { LongParse } from "../src/editor/rich/markdown/parse-long.ts"
 import { Pieces } from "../src/transcript/markdown/markdown-body.tsx"
 import { MarkdownRender } from "../src/transcript/markdown/markdown-render.tsx"
 import { type Part, piecesOf } from "../src/transcript/markdown/pieces.ts"
@@ -34,6 +36,9 @@ function same(source: string, name: string, least?: number): number {
       html: a.slice(Math.max(0, at - 200), at + 300),
     })
   }
+  const read = new LongParse(source, parts)
+  while (!read.done) read.step()
+  expect({ name, blocks: read.finish().children }).toEqual({ name, blocks: parseAst(source).children })
   return count(parts)
 }
 
@@ -61,6 +66,13 @@ const LONG = {
   "links used and defined by the hundred": `${many(400, (i) => `See [Row  ${i}] and [this][row ${i + 1}].\n\n`)}${many(400, (i) => `[row ${i}]: https://a.com/${i}\n`)}`,
   "windows line ends": many(900, (i) => `- row ${i}\r\n`),
 }
+
+test("a byte order mark inside a long text does not shift what comes after it", () => {
+  const source = many(900, (i) => `${i % 7 ? "" : "\uFEFF"}Paragraph ${i} with **bold** words.\n\n`)
+  const parts = piecesOf(source)
+  expect(parts).not.toBeNull()
+  expect(new LongParse(source, parts).finish()).toEqual(parseAst(source))
+})
 
 const BITS = [
   "[C] [a b][A]",
@@ -147,7 +159,7 @@ function random(seed: number) {
   }
 }
 
-describe("a document drawn in pieces is the document drawn whole", () => {
+describe("a document drawn or read in pieces is the document drawn or read whole", () => {
   test.each(Object.entries(LONG))("%s", (name, source) => {
     const pieces = same(source, name)
     const uncut = [

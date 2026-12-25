@@ -142,6 +142,13 @@ async function deleted(context: BrowserContext, A: string): Promise<void> {
   const bin = await readdir(join(dir, ".trash"))
   const bytes = await Promise.all(bin.map((name) => readFile(join(dir, ".trash", name))))
   check("and the file it replaced is in the trash", bytes.some((b) => b.equals(Buffer.from([1, 0, 2]))), bin)
+
+  const kept = await onDisk("plan.md")
+  await list(page).getByRole("button", { name: "plan.md" }).click({ button: "right" })
+  await page.getByRole("menuitem", { name: "Delete" }).click()
+  await page.locator("[data-gone-doc]").getByRole("button", { name: "Restore", exact: true }).click()
+  check("a document deleted while open comes back where it was", await until(async () => (await onDisk("plan.md")) === kept))
+  await page.locator("[data-gone-doc]").waitFor({ state: "detached" })
 }
 
 async function phone(context: BrowserContext, A: string): Promise<void> {

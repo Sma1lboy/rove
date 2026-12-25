@@ -4,6 +4,7 @@ import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
 import { useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
+import { useShownFile } from "../files/shown-file.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import { compactAge } from "../inbox/inbox.ts"
 import { UNKNOWN_OP, useRemembered } from "../lib/remembered.ts"
@@ -21,11 +22,17 @@ import { importDoc } from "./doc-transfer.tsx"
 const LIST_MS = 5000
 const NOT_HERE: ReadonlySet<string | undefined> = new Set(["DOC_NO_PROJECT", "DOC_UNSUPPORTED", UNKNOWN_OP])
 
-export function DocsSection({ model, task, narrow }: { model: AppModel; task: TaskRow; narrow: boolean }) {
+export function DocsSection({
+  model,
+  task,
+  narrow,
+  marked,
+}: { model: AppModel; task: TaskRow; narrow: boolean; marked: boolean }) {
   useLocale()
   const params = task.noProject ? null : { taskId: task.id }
   const list = useRemembered<DocList>(model, "doc.list", params, { poll: LIST_MS })
   const [open, setOpen] = useState(true)
+  const shown = useShownFile(task.id).doc
   if (params === null || NOT_HERE.has(list.code) || (!list.value && !list.failed)) return null
   const docs = list.value?.docs ?? []
   const now = Date.now()
@@ -71,7 +78,12 @@ export function DocsSection({ model, task, narrow }: { model: AppModel; task: Ta
               key={doc.name}
               variant="row"
               title={doc.path}
-              className={rowClass({ size: narrow ? "file-narrow" : "file", pane: true })}
+              aria-current={doc.name === shown || undefined}
+              className={rowClass({
+                selected: marked && doc.name === shown,
+                size: narrow ? "file-narrow" : "file",
+                pane: true,
+              })}
               onClick={() => openDoc(task.id, doc.name)}
               onContextMenu={(e) => openMenu(e, docMenu(model, task, doc, list.reload))}
             >

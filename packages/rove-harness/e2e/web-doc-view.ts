@@ -92,6 +92,11 @@ async function openIndex(page: Page, phone: boolean, index: string): Promise<voi
   await Bun.sleep(1200)
 }
 
+const answered = (message: string | Buffer): unknown => {
+  const piece = /^~(\d+) /.exec(String(message).slice(0, 24))?.[1]
+  return piece ? Number(piece) : parsed(message).id
+}
+
 async function unseen(context: BrowserContext, task: string): Promise<void> {
   const [name, index] = ["view.md", "index.md"]
   let held: (() => void)[] | null = []
@@ -104,7 +109,7 @@ async function unseen(context: BrowserContext, task: string): Promise<void> {
       server.send(message)
     })
     server.onMessage((message) => {
-      if (held && asked.has(parsed(message).id)) held.push(() => ws.send(message))
+      if (held && asked.has(answered(message))) held.push(() => ws.send(message))
       else ws.send(message)
     })
   })
