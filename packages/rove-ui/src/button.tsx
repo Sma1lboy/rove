@@ -2,15 +2,16 @@ import { Children, type ComponentProps, type ReactNode } from "react"
 import { cn } from "./cn"
 import { CONTROL_FILL, EASE_COLORS, TOOLBAR_HEIGHT, iconButton } from "./recipes"
 
-const BUTTON_FRAME = `inline-flex items-center justify-center rounded-control border-hairline text-center font-sans text-meta font-medium not-italic normal-nums no-underline ${EASE_COLORS} active:scale-97 motion-reduce:active:scale-none disabled:cursor-default disabled:opacity-50 touch:min-h-10 focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-ring`
+const FOCUS = "focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-ring"
+const BUTTON_FRAME = `inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-control border-hairline text-center font-sans text-meta font-medium not-italic normal-nums no-underline ${EASE_COLORS} not-disabled:active:scale-97 motion-reduce:not-disabled:active:scale-none has-[>svg:only-child]:aspect-square has-[>svg:only-child]:px-0 disabled:cursor-default disabled:opacity-50 touch:min-h-10 ${FOCUS}`
 
 const TONE = {
-  primary: "border-transparent bg-primary text-primary-foreground hover:bg-primary/88",
-  danger: "border-transparent bg-destructive text-background hover:bg-destructive/88",
-  neutral: `${CONTROL_FILL} text-foreground`,
-  ink: "border-transparent bg-foreground text-background hover:bg-foreground/88",
-  raised: "border-transparent bg-panel text-foreground hover:bg-secondary",
-  dangerQuiet: "border-transparent bg-destructive/10 text-destructive hover:bg-destructive/16",
+  primary: "border-transparent bg-primary text-primary-foreground not-disabled:hover:bg-primary/88",
+  danger: "border-transparent bg-destructive text-background not-disabled:hover:bg-destructive/88",
+  neutral: `${CONTROL_FILL} text-foreground disabled:hover:bg-control`,
+  ink: "border-transparent bg-foreground text-background not-disabled:hover:bg-foreground/88",
+  raised: "border-transparent bg-panel text-foreground not-disabled:hover:bg-selected",
+  dangerQuiet: "border-transparent bg-destructive/10 text-destructive not-disabled:hover:bg-destructive/16",
 } as const
 const SIZE = {
   sm: "min-h-6 px-2.5 py-0.5",
@@ -29,17 +30,17 @@ const VARIANT = {
   link: "link text-primary hover:underline",
   linkDanger: "link text-destructive hover:underline",
   floating:
-    "whitespace-nowrap rounded-control border-hairline border-border bg-popover px-2.5 py-0.5 font-sans text-meta text-foreground shadow-popover",
+    "whitespace-nowrap rounded-control border-hairline border-border/60 bg-popover px-3 py-1 font-sans text-meta font-medium text-foreground shadow-popover",
   row: "",
   pill: "transition-colors duration-120 motion-reduce:transition-none inline-flex flex-none items-center gap-1.5 whitespace-nowrap font-sans text-meta text-muted-foreground hover:text-foreground aria-[current=true]:text-primary",
   mention:
-    "transition-colors duration-120 motion-reduce:transition-none inline-flex max-w-full items-center gap-1.5 rounded-xs bg-secondary px-1.5 align-bottom text-foreground hover:bg-accent hover:text-primary",
-  icon: iconButton({ small: true }),
-  iconOn: iconButton({ small: true, on: true }),
+    "transition-colors duration-120 motion-reduce:transition-none inline-flex max-w-full items-center gap-1.5 rounded-control bg-control px-2 align-bottom text-foreground hover:bg-accent hover:text-primary",
+  icon: `${iconButton({ small: true })} ${FOCUS}`,
+  iconOn: `${iconButton({ small: true, on: true })} ${FOCUS}`,
   pillDrop:
-    "transition-colors duration-120 motion-reduce:transition-none grid size-5 place-items-center rounded-full bg-accent text-muted-foreground hover:text-foreground",
-  pillSend: "grid size-5 place-items-center rounded-full bg-foreground text-background",
-  card: "flex min-w-0 flex-col gap-1.5 rounded-item border-hairline p-1.5 text-left focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-ring",
+    "transition-colors duration-120 motion-reduce:transition-none grid size-5 place-items-center rounded-control bg-accent text-muted-foreground hover:text-foreground",
+  pillSend: "grid size-5 place-items-center rounded-control bg-foreground text-background",
+  card: `flex min-w-0 flex-col gap-1.5 rounded-item border-hairline p-1.5 text-left ${FOCUS}`,
 } as const
 
 const HIT = {

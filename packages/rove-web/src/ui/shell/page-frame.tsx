@@ -7,6 +7,7 @@ import type { ComponentProps, KeyboardEvent, ReactNode, Ref } from "react"
 import { useNarrow } from "../../shell/layout.ts"
 import { PhonePage } from "../phone/phone.tsx"
 import {
+  ON_CANVAS,
   PAGE,
   PAGE_BODY,
   PAGE_BODY_FILL,
@@ -50,7 +51,7 @@ export function Page(props: {
         rootRef={props.rootRef}
         onKeyDown={props.onKeyDown}
       >
-        {!props.bleed && tools}
+        {!props.bleed && tools && <div className={`contents ${ON_CANVAS}`}>{tools}</div>}
         {props.children}
       </PhonePage>
     )

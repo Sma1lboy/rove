@@ -3,8 +3,8 @@ import { Button, type ButtonTone } from "./button"
 import { Arrive } from "./motion"
 
 export const CONFIRM_INLINE =
-  "flex flex-col gap-2 rounded-sm border-hairline border-border bg-secondary px-3 py-2.5 [&_p]:m-0 [&_p]:text-meta [&_p]:text-muted-foreground"
-const ACTIONS = "flex flex-wrap items-center justify-end gap-2.5"
+  "flex flex-col gap-1 rounded-overlay border-hairline border-border/60 bg-canvas px-4 py-3.5 font-sans text-body [&_p]:m-0 [&_p]:text-meta [&_p]:leading-[1.5] [&_p]:text-pretty [&_p]:text-muted-foreground"
+const ACTIONS = "mt-2.5 flex flex-wrap items-center justify-end gap-2"
 
 export function ConfirmInline(props: {
   title?: ReactNode
@@ -25,10 +25,12 @@ export function ConfirmInline(props: {
   return (
     <Arrive fresh plain leave={() => true} ref={box}>
       <div className={CONFIRM_INLINE}>
-        {props.title && <strong>{props.title}</strong>}
+        {props.title && <strong className="font-semibold">{props.title}</strong>}
         <p>{props.body}</p>
         <div className={ACTIONS}>
-          <Button disabled={props.busy} onClick={props.onCancel}>{props.cancelLabel ?? "Cancel"}</Button>
+          <Button tone="raised" disabled={props.busy} onClick={props.onCancel}>
+            {props.cancelLabel ?? "Cancel"}
+          </Button>
           <Button tone={props.tone ?? "danger"} disabled={props.busy} onClick={props.onConfirm}>
             {props.action}
           </Button>

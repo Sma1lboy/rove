@@ -1,11 +1,15 @@
 import { CardHead } from "@sma1lboy/rove-ui/card-head.tsx"
-import { IconBrandGithub } from "@tabler/icons-react"
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 
 export default function CardHeadMark() {
   return (
-    <div className="w-full max-w-md rounded-md border border-border bg-card p-3">
+    <div className="w-full max-w-md rounded-panel border-hairline border-border/60 bg-panel p-4">
       <CardHead
-        mark={<IconBrandGithub className="size-5 flex-none" aria-hidden="true" />}
+        mark={
+          <span className="grid size-10 flex-none place-items-center rounded-item bg-control">
+            <Icon name="brand-github" size="lg" />
+          </span>
+        }
         name="GitHub"
         note="Clone, push and open pull requests from any session."
       />

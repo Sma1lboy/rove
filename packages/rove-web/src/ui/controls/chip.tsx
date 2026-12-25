@@ -14,7 +14,7 @@ const GENERIC: Partial<Record<Tone, ChipTone>> = {
 export function Chip({ tone, children }: { tone?: Tone; children: ReactNode }) {
   const generic = tone && GENERIC[tone]
   return (
-    <Base tone={generic} className={tone && !generic ? TONE[tone] : undefined}>
+    <Base plain tone={generic} className={tone && !generic ? TONE[tone] : undefined}>
       {children}
     </Base>
   )

@@ -18,15 +18,15 @@ export const RICH_CELL = `${MD_CELL} [th&]:whitespace-normal relative`
 export const RICH_TABLE = "mb-2 w-fit max-w-full border-collapse text-meta"
 export const RICH_TABLE_BOX = "max-w-full overflow-x-auto"
 export const RICH_CHIP = "rounded-xs bg-secondary px-1 font-mono text-meta text-muted-foreground"
-export const RICH_PICTURE = "max-w-full rounded-sm"
-export const RICH_PICTURE_NAME = "rounded-xs border-hairline border-border bg-secondary px-1.5 py-0.5 text-meta"
+export const RICH_PICTURE = "max-w-full rounded-item"
+export const RICH_PICTURE_NAME = "rounded-control bg-secondary px-2 py-0.5 text-meta"
 
 export const RICH_CODE = "group/code relative mb-2 last:mb-0"
 export const RICH_PRE = `${MD_PRE} mb-0! whitespace-pre pt-7! pb-1! touch:pt-9! touch:pb-2!`
 export const RICH_CODE_HEAD =
   "absolute inset-x-1 top-0.5 z-1 flex items-center justify-between gap-2 font-sans text-meta text-subtle-foreground select-none"
 export const RICH_CODE_BUTTON =
-  "cursor-pointer rounded-xs border-none bg-transparent px-1.5 py-0.5 font-sans text-meta text-subtle-foreground hover:bg-accent hover:text-foreground focus-visible:outline-1 focus-visible:outline-ring touch:min-h-8 touch:px-2.5"
+  "cursor-pointer rounded-control border-none bg-transparent px-2 py-0.5 font-sans text-meta text-subtle-foreground hover:bg-accent hover:text-foreground focus-visible:outline-1 focus-visible:outline-ring touch:min-h-8 touch:px-2.5"
 export const RICH_SOURCE = "mb-2 rounded-sm border-hairline border-border border-dashed last:mb-0"
 export const RICH_SOURCE_NOTE = "px-2.5 pt-1.5 font-sans text-meta text-subtle-foreground select-none"
 export const RICH_SOURCE_TEXT =
@@ -50,4 +50,4 @@ export const RICH_FIND = "flex flex-none items-center gap-0.5 px-2 pb-1"
 export const RICH_COUNT = "min-w-12 flex-none text-center font-sans text-meta text-subtle-foreground tabular-nums"
 
 export const RICH_SLASH =
-  "fixed top-0 left-0 z-30 flex max-h-[min(calc(var(--vvh,100dvh)*0.4),320px)] w-60 max-w-[calc(100vw-16px)] flex-col overflow-y-auto rounded-md border-hairline border-border-strong bg-popover p-1.5 font-sans text-meta shadow-popover motion-safe:animate-pop-in"
+  "fixed top-0 left-0 z-30 flex max-h-[min(calc(var(--vvh,100dvh)*0.4),320px)] w-60 max-w-[calc(100vw-16px)] flex-col overflow-y-auto rounded-overlay border-hairline border-border/60 bg-popover p-1.5 font-sans text-meta shadow-popover motion-safe:animate-pop-in"

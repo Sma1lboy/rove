@@ -1,3 +1,4 @@
+import { FIELD_FRAME } from "@sma1lboy/rove-ui/recipes.ts"
 import { BROWSER_BAR } from "../shell/panel.ts"
 
 export const EDITOR_HOST = "min-h-0 min-w-0 flex-1 overflow-hidden text-body"
@@ -22,9 +23,9 @@ export const DOC_CHANGES =
 
 export const DOC_VERSION_ACTIONS = "flex flex-wrap gap-1.5 px-2 py-1"
 
-export const DOC_FILES = "flex h-44 flex-none flex-col overflow-y-auto rounded-sm border-hairline border-border p-1"
+export const DOC_FILES = "flex h-44 flex-none flex-col overflow-y-auto rounded-overlay bg-secondary p-1.5"
 
-export const DOC_PAGE_FRAME = "h-[44vh] min-h-40 w-full shrink rounded-sm border-hairline border-border bg-white"
+export const DOC_PAGE_FRAME = "h-[44vh] min-h-40 w-full shrink rounded-item border-hairline border-border/60 bg-white"
 
 export const SOURCE_BAR =
   "flex flex-none items-center gap-x-3 px-2.5 py-1 w-narrow:order-last w-narrow:gap-x-1 w-narrow:border-t-hairline w-narrow:border-border w-narrow:bg-background"
@@ -43,5 +44,4 @@ export const FIND_WORDS = "min-w-0 flex-1 touch:[&_input]:min-h-11"
 export const FIND_COUNT = "min-w-12 flex-none px-1 text-center text-meta text-subtle-foreground tabular-nums"
 export const FIND_HIT = "touch:min-h-11 touch:min-w-11 justify-center"
 export const FIND_WORD = `${FIND_HIT} px-1`
-export const FIND_FIELD =
-  "min-h-8 min-w-0 flex-1 rounded-sm border-hairline border-border/60 bg-transparent px-2.5 font-sans text-meta text-foreground placeholder:text-subtle-foreground hover:border-border focus:border-border-strong focus-visible:outline-none touch:min-h-11 narrow:text-body"
+export const FIND_FIELD = `min-h-8 min-w-0 flex-1 ${FIELD_FRAME} px-3 font-sans text-meta touch:min-h-11 narrow:text-body`

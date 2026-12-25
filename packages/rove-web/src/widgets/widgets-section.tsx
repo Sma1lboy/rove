@@ -47,7 +47,7 @@ function Preview({ row, now }: { row: WidgetRow; now: number }) {
     <div className="flex flex-col items-center gap-3 py-3">
       <div
         key={size}
-        className="flex min-h-48 w-full items-center justify-center rounded-md bg-secondary p-4 animate-blur-in motion-reduce:animate-none"
+        className="flex min-h-48 w-full items-center justify-center rounded-panel bg-secondary p-4 animate-blur-in motion-reduce:animate-none"
       >
         <WidgetFace face={size === "lock" ? row.lock : row.home} size={size} at={row.at} now={now} />
       </div>

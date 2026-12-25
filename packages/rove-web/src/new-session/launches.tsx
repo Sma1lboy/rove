@@ -163,7 +163,7 @@ export function LaunchView({ model, id }: { model: AppModel; id: string }) {
             <span className={ROW_TITLE_RUNNING}>{launch.progress ?? t("launch.waiting")}</span>
           </p>
         )}
-        <p className="max-h-40 w-full overflow-y-auto whitespace-pre-wrap rounded-sm border-hairline border-line px-3 py-2 text-left text-muted-foreground">
+        <p className="max-h-40 w-full overflow-y-auto whitespace-pre-wrap rounded-item bg-inset px-3 py-2 text-left text-muted-foreground">
           {launch.prompt}
         </p>
         <p className="flex gap-2">

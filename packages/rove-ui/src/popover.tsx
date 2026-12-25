@@ -51,6 +51,7 @@ export function Popover(props: {
 }) {
   const [phase, setPhase] = useState<"closed" | "open" | "leaving">("closed")
   const [resolvedAlign, setResolvedAlign] = useState<"start" | "end">(props.align === "end" ? "end" : "start")
+  const [below, setBelow] = useState(false)
   const open = phase === "open"
   const leaving = phase === "leaving"
   const measured = usePhoneWide()
@@ -81,6 +82,7 @@ export function Popover(props: {
     const y0 = rawY >= POP_PAD ? rawY : Math.min(window.innerHeight - POP_PAD - el.offsetHeight, box.bottom + POP_GAP)
     el.style.left = `${Math.round(x0)}px`
     el.style.top = `${Math.round(Math.max(POP_PAD, y0))}px`
+    setBelow(rawY < POP_PAD)
     const placement: Placement = side === "end" ? "top-end" : "top-start"
     const fallbackPlacements: Placement[] =
       side === "end" ? ["top-start", "bottom-end", "bottom-start"] : ["top-end", "bottom-start", "bottom-end"]
@@ -95,6 +97,7 @@ export function Popover(props: {
         el.style.left = `${Math.round(pos.x)}px`
         el.style.top = `${Math.round(pos.y)}px`
         setResolvedAlign(pos.placement.endsWith("-end") ? "end" : "start")
+        setBelow(pos.placement.startsWith("bottom"))
       })
     }
     const stop = autoUpdate(anchor, el, update)
@@ -152,7 +155,7 @@ export function Popover(props: {
         ref={button}
         {...props.button}
         type="button"
-        className={props.className ?? `${buttonClass()} min-w-0 gap-1`}
+        className={props.className ?? `${buttonClass()} min-w-0 gap-1 aria-expanded:bg-selected`}
         title={props.title}
         aria-haspopup="menu"
         aria-expanded={open}
@@ -175,7 +178,7 @@ export function Popover(props: {
           createPortal(
             <div
               ref={pop}
-              className={popClass(leaving, { align: resolvedAlign, sans: props.sans })}
+              className={popClass(leaving, { align: resolvedAlign, below, sans: props.sans })}
               inert={leaving || undefined}
               aria-hidden={leaving || undefined}
               onAnimationEnd={(e) => {

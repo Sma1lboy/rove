@@ -35,7 +35,7 @@ import { ProcessPane } from "./members/bot-group-process.tsx"
 
 export type SideTab = "members" | "threads" | "board" | "search" | "process"
 const COUNT = "font-normal tabular-nums"
-const ROW = "-mx-2 flex min-h-11 items-center gap-1 rounded-md pr-1 transition-colors duration-120 hover:bg-accent/50"
+const ROW = "-mx-2 flex min-h-11 items-center gap-1 rounded-item pr-1 transition-colors duration-120 hover:bg-accent/50"
 
 export interface SideProps {
   model: AppModel
@@ -80,7 +80,7 @@ function ThreadList(props: SideProps) {
           <li key={th.root} className={ROW}>
             <Button
               variant="row"
-              className="flex min-w-0 flex-1 cursor-pointer flex-col items-start rounded-md px-2 py-1.5 text-left"
+              className="flex min-w-0 flex-1 cursor-pointer flex-col items-start rounded-item px-2 py-1.5 text-left"
               data-thread-root={th.root}
               onClick={() => props.setThread(th.root)}
             >

@@ -126,7 +126,7 @@ export function PairCodeButton(props: { label: string; onClick: () => void; chil
       title={props.label}
       className={cn(
         PAIR_SHORT_CODE,
-        "-mx-1.5 cursor-pointer rounded-xs px-1.5 hover:bg-accent active:bg-accent focus-visible:outline-1 focus-visible:outline-ring",
+        "-mx-1.5 cursor-pointer rounded-control px-1.5 hover:bg-accent active:bg-accent focus-visible:outline-1 focus-visible:outline-ring",
       )}
       onClick={props.onClick}
     >
@@ -146,7 +146,7 @@ export function PhoneConnectorLink(props: {
       type="button"
       disabled={props.disabled}
       className={cn(
-        "-mx-1.5 inline-flex min-h-9 flex-none items-center rounded-xs px-1.5 font-sans text-meta font-medium hover:bg-accent active:bg-accent focus-visible:outline-1 focus-visible:outline-ring disabled:opacity-50",
+        "-mx-1.5 inline-flex min-h-9 flex-none items-center rounded-control px-1.5 font-sans text-meta font-medium hover:bg-accent active:bg-accent focus-visible:outline-1 focus-visible:outline-ring disabled:opacity-50",
         LINK_TONE[props.tone ?? "accent"],
       )}
       onClick={props.onClick}
@@ -188,7 +188,7 @@ export function PhoneConnectorInlineEdit(props: {
       <input
         // biome-ignore lint/a11y/noAutofocus: opened by the tap that asked for it
         autoFocus
-        className={`w-full min-w-0 rounded-sm ${FIELD_EDGE} bg-card/65 px-2.5 py-2 font-sans text-display text-foreground focus:outline-none`}
+        className={`w-full min-w-0 rounded-control ${FIELD_EDGE} px-3.5 py-2 font-sans text-display text-foreground focus:outline-none`}
         placeholder={props.placeholder}
         value={value}
         spellCheck={false}

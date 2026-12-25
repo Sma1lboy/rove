@@ -1,16 +1,17 @@
 import { type KeyboardEvent, type Ref, useRef } from "react"
 import { Chevron } from "./chevron"
 import { Icon } from "./icon"
-import { FIELD_EDGE, FORM_HEIGHT, TOOLBAR_HEIGHT } from "./recipes"
+import { EASE_COLORS, FIELD_EDGE, FORM_HEIGHT, TOOLBAR_HEIGHT } from "./recipes"
 
-const SIDE = "grid flex-none place-items-center text-subtle-foreground hover:text-foreground"
+const SIDE =
+  "grid flex-none cursor-pointer place-items-center rounded-control text-subtle-foreground transition-colors duration-120 ease-out hover:text-foreground motion-reduce:transition-none"
 
 export function ClearButton(props: { label: string; className?: string; onClick: () => void }) {
   return (
     <button
       type="button"
       aria-label={props.label}
-      className={`${SIDE} w-6 touch:w-9 ${props.className ?? ""}`}
+      className={`${SIDE} w-6 animate-fade-in motion-reduce:animate-none touch:w-9 ${props.className ?? ""}`}
       onMouseDown={(e) => e.preventDefault()}
       onClick={props.onClick}
     >
@@ -21,6 +22,7 @@ export function ClearButton(props: { label: string; className?: string; onClick:
 
 export function TextField(props: {
   toolbar?: boolean
+  invalid?: boolean
   label: string
   value: string
   placeholder?: string
@@ -37,27 +39,30 @@ export function TextField(props: {
     <div
       ref={frame}
       data-field-frame=""
-      className={`flex w-56 min-w-0 items-stretch rounded-sm ${FIELD_EDGE} w-narrow:w-full ${props.toolbar ? TOOLBAR_HEIGHT : FORM_HEIGHT}`}
+      className={`flex w-56 min-w-0 items-stretch rounded-control ${FIELD_EDGE} ${EASE_COLORS} w-narrow:w-full ${props.toolbar ? TOOLBAR_HEIGHT : FORM_HEIGHT} ${props.invalid ? "border-destructive!" : ""}`}
     >
       <input
         ref={props.inputRef}
-        className="min-w-0 flex-1 border-0 bg-transparent py-1.5 pr-1 pl-2.5 font-sans text-meta text-foreground outline-none placeholder:text-subtle-foreground"
+        className="min-w-0 flex-1 border-0 bg-transparent py-1.5 pr-1 pl-3.5 font-sans text-meta text-foreground outline-none placeholder:text-subtle-foreground"
         value={props.value}
         spellCheck={false}
         autoComplete="off"
         placeholder={props.placeholder}
         aria-label={props.label}
+        aria-invalid={props.invalid || undefined}
         onChange={(e) => props.onChange(e.target.value)}
         onBlur={props.onBlur}
         onKeyDown={props.onKeyDown}
       />
-      {props.value.length > 0 && <ClearButton label={props.clearLabel} className="last:mr-1" onClick={props.onClear} />}
+      {props.value.length > 0 && (
+        <ClearButton label={props.clearLabel} className="last:mr-1.5" onClick={props.onClear} />
+      )}
       {props.onOpen && (
         <button
           type="button"
           aria-label={props.label}
           aria-haspopup="menu"
-          className={`${SIDE} pr-2.5 pl-1 data-menu-open:text-foreground touch:pl-3`}
+          className={`${SIDE} pr-3.5 pl-1.5 data-menu-open:text-foreground touch:pl-3`}
           onMouseDown={(e) => e.preventDefault()}
           onClick={(e) => frame.current && props.onOpen?.(frame.current.getBoundingClientRect(), e.currentTarget)}
         >

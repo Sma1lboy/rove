@@ -7,7 +7,7 @@
       "name": "theme",
       "type": "registry:theme",
       "title": "Rove UI tokens",
-      "description": "What Rove UI components need on top of a shadcn theme: ten more colour names with defaults worked out from the theme's own colours, the pill, row, overlay and panel radii, the 12px and 13px text sizes, a hairline rule, and the motion.",
+      "description": "What Rove UI components need on top of a shadcn theme: eleven more colour names with defaults worked out from the theme's own colours, the pill, row, overlay and panel radii, the 12px and 13px text sizes, a hairline rule, and the motion.",
       "cssVars": {
         "theme": {
           "color-subtle-foreground": "var(--subtle-foreground)",
@@ -50,6 +50,7 @@
           "leading-body": "1.4",
           "animate-pop": "pop 260ms cubic-bezier(0.16, 1, 0.3, 1)",
           "color-canvas": "var(--canvas)",
+          "color-control": "var(--control)",
           "color-panel": "var(--panel)",
           "color-raised": "var(--raised)",
           "radius-control": "var(--radius-control)",
@@ -63,6 +64,7 @@
           "border-strong": "color-mix(in oklab, var(--foreground) 45%, var(--background))",
           "primary-soft": "color-mix(in srgb, var(--primary) 14%, transparent)",
           "selected": "color-mix(in oklab, var(--foreground) 12%, var(--background))",
+          "control": "color-mix(in oklab, var(--foreground) 8%, var(--background))",
           "success": "#2e7c4c",
           "warning": "#8a6220",
           "info": "#1b6cc0",
@@ -89,6 +91,8 @@
           "warning": "#e8c96b",
           "info": "#61aaf2",
           "canvas": "var(--background)",
+          "control": "color-mix(in oklab, var(--foreground) 14%, var(--background))",
+          "selected": "color-mix(in oklab, var(--foreground) 20%, var(--background))",
           "panel": "color-mix(in oklab, var(--foreground) 6%, var(--background))",
           "raised": "color-mix(in oklab, var(--foreground) 24%, var(--background))",
           "shadow-knob": "0 1px 3px rgb(0 0 0 / 45%)",
@@ -298,7 +302,7 @@
           "background": "#faf9f5",
           "foreground": "#1a1917",
           "card": "#f0eee6",
-          "popover": "#f7f6f2",
+          "popover": "#ffffff",
           "card-foreground": "#1a1917",
           "popover-foreground": "#1a1917",
           "secondary-foreground": "#1a1917",
@@ -306,6 +310,7 @@
           "primary": "#b5532f",
           "primary-foreground": "#faf9f5",
           "secondary": "#eae7df",
+          "control": "#eae7df",
           "muted": "#eae7df",
           "muted-foreground": "#5e5953",
           "accent": "color-mix(in srgb, var(--foreground) 7%, transparent)",
@@ -321,7 +326,7 @@
           "background": "#141413",
           "foreground": "#eae7df",
           "card": "#1a1917",
-          "popover": "#121211",
+          "popover": "color-mix(in oklab, var(--foreground) 6%, var(--background))",
           "card-foreground": "#eae7df",
           "popover-foreground": "#eae7df",
           "secondary-foreground": "#eae7df",
@@ -329,6 +334,7 @@
           "primary": "#cc785c",
           "primary-foreground": "#141413",
           "secondary": "#2b2a27",
+          "control": "#2b2a27",
           "muted": "#2b2a27",
           "muted-foreground": "#a9a39a",
           "accent": "color-mix(in srgb, var(--foreground) 7%, transparent)",
@@ -369,7 +375,7 @@
       "type": "registry:ui",
       "categories": ["controls"],
       "title": "Button",
-      "description": "A boxed button in three heights (24, 28, 32) and four tones, plus the link, icon and pill kinds.",
+      "description": "A pill button in four heights (24, 28, 32, 40) and six tones, plus the link, icon and pill kinds. A button that holds only an icon is a circle.",
       "registryDependencies": ["@rove/theme", "@rove/cn"],
       "files": [
         {
@@ -442,6 +448,16 @@
           "path": "src/menu-items.ts",
           "type": "registry:ui",
           "target": "@ui/rove/menu-items.ts"
+        },
+        {
+          "path": "src/popover-recipes.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/popover-recipes.ts"
+        },
+        {
+          "path": "src/recipes.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/recipes.ts"
         }
       ]
     },
@@ -466,19 +482,14 @@
       "type": "registry:ui",
       "categories": ["controls"],
       "title": "Tabs",
-      "description": "A tab list in three looks: plain, boxed, and full width for a phone. The arrow keys, Home and End move between tabs and the list is one Tab stop; give it children and they sit in the selected tab's panel. Keyboard and ARIA from @ui-sdk/react.",
-      "registryDependencies": ["@rove/theme", "@rove/cn"],
+      "description": "A tab list in three looks: plain, boxed in a track, and full width for a phone. The mark under the current tab slides to the new one. The arrow keys, Home and End move between tabs and the list is one Tab stop; give it children and they sit in the selected tab's panel. Keyboard and ARIA from @ui-sdk/react.",
+      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/motion", "@rove/segmented"],
       "dependencies": ["@ui-sdk/react@0.1.0-beta.25", "@ui-sdk/core@0.1.0-beta.25"],
       "files": [
         {
           "path": "src/tabs.tsx",
           "type": "registry:ui",
           "target": "@ui/rove/tabs.tsx"
-        },
-        {
-          "path": "src/recipes.ts",
-          "type": "registry:ui",
-          "target": "@ui/rove/recipes.ts"
         }
       ]
     },
@@ -598,7 +609,7 @@
       "type": "registry:ui",
       "categories": ["fields"],
       "title": "NumberField",
-      "description": "A whole-number field with step arrows; arrow keys, the wheel and a held button step it, Page keys step ten times as far, Home and End jump to the ends, and it clamps to its range when you leave. Keyboard and ARIA from @ui-sdk/react.",
+      "description": "A whole-number field with minus and plus buttons; arrow keys, the wheel and a held button step it, Page keys step ten times as far, Home and End jump to the ends, and it clamps to its range when you leave. Keyboard and ARIA from @ui-sdk/react.",
       "registryDependencies": ["@rove/theme", "@rove/icons"],
       "dependencies": ["@ui-sdk/react@0.1.0-beta.25", "@ui-sdk/core@0.1.0-beta.25"],
       "files": [
@@ -695,7 +706,7 @@
       "type": "registry:ui",
       "categories": ["lists-and-rows"],
       "title": "Settings rows",
-      "description": "The rows a settings page is built from: Group, Row, Toggle, Choice (segments when the picks fit, a Select when they do not), TextRow, IntRow and ReadOnlyRow. On a phone a group becomes a rounded card.",
+      "description": "The rows a settings page is built from: Group, Row, Toggle, Choice (segments when the picks fit, a Select when they do not), TextRow, IntRow and ReadOnlyRow. A group is a rounded card, with a thin line between its rows.",
       "registryDependencies": [
         "@rove/theme",
         "@rove/menu",
@@ -832,7 +843,7 @@
       "type": "registry:ui",
       "categories": ["feedback"],
       "title": "Chip",
-      "description": "A short label in one of six tones (primary, muted, danger, warning, info, success), for a count or a state beside a row title. className takes a colour of your own.",
+      "description": "A short label in one of six tones (primary, muted, danger, warning, info, success), for a count or a state beside a row title: a tinted pill, or coloured text alone with plain. className takes a colour of your own.",
       "registryDependencies": ["@rove/theme", "@rove/cn"],
       "files": [
         {
@@ -891,6 +902,11 @@
           "path": "src/phone-wide.ts",
           "type": "registry:ui",
           "target": "@ui/rove/phone-wide.ts"
+        },
+        {
+          "path": "src/recipes.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/recipes.ts"
         }
       ]
     },
@@ -971,7 +987,7 @@
       "type": "registry:ui",
       "categories": ["chat-and-agents"],
       "title": "Chat composer",
-      "description": "The pieces of a chat input bar: ChatBar lays them out, SendOrStop is the round send button that turns into stop, ContextRing shows how full the context is, PickerMenu is the list for @ and / completions, QueueRows are messages waiting their turn, JumpToLatest scrolls back down.",
+      "description": "The pieces of a chat input: CHAT_PANEL is the rounded panel they sit in, ChatBar lays out the buttons, SendOrStop is the round send button that turns into stop, ContextRing shows how full the context is, PickerMenu is the list for @ and / completions, QueueRows are messages waiting their turn, JumpToLatest scrolls back down.",
       "registryDependencies": ["@rove/theme", "@rove/icons"],
       "files": [
         {
@@ -989,7 +1005,7 @@
       "title": "CheckRow",
       "description": "A row you tick: a checkbox, an icon, a name with an optional second line, and room on the right for a button. The whole row is the label.",
       "dependencies": ["@tabler/icons-react"],
-      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/icons"],
+      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/icons", "@rove/task-box"],
       "files": [
         {
           "path": "src/check-row.tsx",
@@ -1019,7 +1035,7 @@
       "type": "registry:ui",
       "categories": ["controls"],
       "title": "ResizeGrip",
-      "description": "The strip on a panel's edge that you drag to change its width. It shows a line on hover and takes your pointer handlers.",
+      "description": "The strip on a panel's edge that you drag to change its width. It shows a line and a small knob on hover, and takes your pointer handlers.",
       "registryDependencies": ["@rove/theme", "@rove/cn"],
       "dependencies": ["@ui-sdk/core@0.1.0-beta.25"],
       "files": [

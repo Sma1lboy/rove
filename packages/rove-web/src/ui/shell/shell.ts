@@ -47,12 +47,13 @@ export const railFrame = (flushTop = false): string =>
     "relative narrow-content:hidden narrow-back:isolate narrow-back:col-1 narrow-back:row-1 in-[.is-covered]:invisible touch:select-none touch:touch-callout-none",
     `wide:overflow-x-clip ${flushTop ? "in-[html[data-shell=mac-inset]]:wide:pt-8.5" : "wide:pt-9 touch:wide:pt-12"} wide:[&>:not([data-grip])]:min-w-(--rail-open-w)`,
     `rail-open:bg-sidebar ${PANE_HAIRLINE.railRight}`,
-    "rail-folded:absolute rail-folded:inset-y-1.5 rail-folded:left-1.5 rail-folded:z-6 rail-folded:col-1 rail-folded:row-1 rail-folded:box-border rail-folded:w-(--rail-open-w) rail-folded:-translate-x-[calc(100%+12px)] rail-folded:rounded-md rail-folded:border-hairline rail-folded:border-border rail-folded:bg-popover rail-folded:shadow-none rail-folded:transition-[translate] rail-folded:duration-180 rail-folded:ease-snap rail-folded:motion-reduce:transition-none rail-folded:[&>:not([data-grip])]:min-w-0",
+    "rail-folded:absolute rail-folded:inset-y-1.5 rail-folded:left-1.5 rail-folded:z-6 rail-folded:col-1 rail-folded:row-1 rail-folded:box-border rail-folded:w-(--rail-open-w) rail-folded:-translate-x-[calc(100%+12px)] rail-folded:rounded-overlay rail-folded:border-hairline rail-folded:border-border/60 rail-folded:bg-popover rail-folded:shadow-none rail-folded:transition-[translate] rail-folded:duration-180 rail-folded:ease-snap rail-folded:motion-reduce:transition-none rail-folded:[&>:not([data-grip])]:min-w-0",
     "rail-peek:translate-none rail-peek:shadow-dialog",
   ].join(" ")
 
 export const RAIL_FRAME = railFrame(false)
 
+export const PAGE_CANVAS = "[--paper:var(--canvas)] bg-background"
 export const WORKSPACE_FRAME =
   "rail-folded:col-2 panel-expanded:invisible panel-expanded:col-2 narrow-sidebar:hidden narrow-content:motion-safe:animate-push-in narrow-back:motion-safe:animate-push-in narrow-back:z-1 narrow-back:col-1 narrow-back:translate-x-(--back-x) narrow-back:bg-background narrow-back:shadow-dialog"
 export const SIDE_PANEL_FRAME = `${PANE_HAIRLINE.panelLeft} rail-folded:col-3 panel-expanded:z-2 panel-expanded:col-[2/-1] panel-expanded:bg-background panel-expanded:pl-2`
@@ -63,7 +64,7 @@ export const HINT_BAR =
   "inline-flex shrink-0 items-baseline gap-3 whitespace-nowrap text-meta text-muted-foreground *:relative [&_.link:disabled]:cursor-default [&_.link:disabled]:opacity-50"
 
 export const shortcutBadge = (head: boolean): string =>
-  `shortcut-badge absolute top-1/2 z-8 -translate-y-1/2 cursor-pointer rounded-sm border-hairline border-primary bg-card px-1.25 py-px text-meta text-primary ${head ? "right-full mr-1.5" : "right-1"}`
+  `shortcut-badge absolute top-1/2 z-8 -translate-y-1/2 cursor-pointer rounded-control border-hairline border-primary/40 bg-popover px-1.5 py-px text-meta text-primary shadow-knob ${head ? "right-full mr-1.5" : "right-1"}`
 
 export const SPLIT = "relative min-w-0 flex-1"
 const EDGE = {
@@ -102,16 +103,16 @@ export const splitAlertRing = (tone: keyof typeof ALERT_RING, boxStyle: boolean)
 export const splitAlertWash = (tone: keyof typeof ALERT_WASH, boxStyle: boolean): string =>
   `pointer-events-none absolute inset-0 z-3 motion-safe:animate-pane-wash motion-reduce:hidden ${boxStyle ? "rounded-[calc(var(--radius)-1px)]" : "rounded-xs"} ${ALERT_WASH[tone]}`
 export const splitName = (rule: boolean, active: boolean, alert?: keyof typeof ALERT_LABEL): string =>
-  `absolute right-2 z-5 inline-flex items-center gap-1 bg-background font-sans text-meta ${FONT_RESET} ${rule ? "-top-2" : alert ? "top-1.5" : "top-0.5"} ${alert ? `rounded-xs border-hairline px-1.5 ${ALERT_LABEL[alert]}` : `px-1 ${active ? "text-primary" : "text-subtle-foreground"}`}`
+  `absolute right-2 z-5 inline-flex items-center gap-1 bg-background font-sans text-meta ${FONT_RESET} ${rule ? "-top-2" : alert ? "top-1.5" : "top-0.5"} ${alert ? `rounded-control border-hairline px-2 ${ALERT_LABEL[alert]}` : `px-1 ${active ? "text-primary" : "text-subtle-foreground"}`}`
 
 export const TERM_SCROLLED =
-  "absolute right-2.5 bottom-2.5 z-4 flex gap-3 rounded-sm border-hairline border-border bg-secondary px-2.5 py-1 text-meta"
+  "absolute right-2.5 bottom-2.5 z-4 flex gap-3 rounded-control border-hairline border-border/60 bg-popover px-3 py-1 text-meta shadow-popover"
 export const PILL_STACK =
   "pointer-events-none fixed bottom-6 left-1/2 z-50 flex w-[min(640px,calc(100vw-32px))] -translate-x-1/2 flex-col items-center gap-2"
 export const PILL_HEARD =
-  "flex max-h-[4.35em] w-fit max-w-full flex-col justify-end overflow-hidden rounded-lg border-hairline border-border bg-popover/90 px-3.5 py-2 text-body leading-[1.45] shadow-dialog backdrop-blur-md motion-safe:animate-bubble-in"
+  "flex max-h-[4.35em] w-fit max-w-full flex-col justify-end overflow-hidden rounded-overlay border-hairline border-border/60 bg-popover/90 px-3.5 py-2 text-body leading-[1.45] shadow-dialog backdrop-blur-md motion-safe:animate-bubble-in"
 export const PILL =
-  "pointer-events-auto flex h-7.5 items-center gap-1 rounded-full border-hairline border-border bg-popover px-1.5 shadow-dialog motion-safe:animate-bubble-in"
+  "pointer-events-auto flex h-7.5 items-center gap-1 rounded-control border-hairline border-border/60 bg-popover px-1.5 shadow-dialog motion-safe:animate-bubble-in"
 export const PILL_SLOT = "flex min-w-0 flex-1 items-center gap-2 px-1.5"
 export const PILL_HINT = "truncate text-meta text-subtle-foreground"
 export const PILL_WAVE = "flex h-3.5 items-center gap-[2px] px-1.5 text-foreground"
@@ -119,7 +120,7 @@ export const PILL_BAR =
   "block h-full w-[2px] rounded-full bg-current transition-transform duration-120 ease-linear motion-reduce:transition-none"
 export const TERM_QUOTE = "absolute top-2.5 right-2.5 z-4"
 
-export const TERM_KEY_ROW = `term-keys mx-0.5 mb-1.5 keyboard:mb-0 hidden gap-2 narrow:gap-0 keyboard:gap-0 overflow-x-auto scrollbar-none rounded-lg px-px py-0.5 touch:flex ${glass()} narrow:[form[data-composer]:not([data-voice])+&]:shadow-none narrow:[form[data-composer]:not([data-voice])+&]:rounded-t-none narrow:[form[data-composer]:not([data-voice])+&]:border-t-0`
+export const TERM_KEY_ROW = `term-keys mx-0.5 mb-1.5 keyboard:mb-0 hidden gap-2 narrow:gap-0 keyboard:gap-0 overflow-x-auto scrollbar-none rounded-[min(var(--radius-control),1.5rem)] px-0.5 py-0.5 touch:flex ${glass()} narrow:[form[data-composer]:not([data-voice])+&]:shadow-none narrow:[form[data-composer]:not([data-voice])+&]:rounded-t-none narrow:[form[data-composer]:not([data-voice])+&]:border-t-0`
 const KEY_LOOK = {
   off: "bg-transparent text-foreground",
   on: "bg-primary-soft text-primary",
@@ -131,7 +132,7 @@ export const termKey = (look: keyof typeof KEY_LOOK): string =>
 const PREFIX_CORNER =
   "absolute bottom-0 left-0 z-40 row-1 mx-3 my-2 max-w-[calc(100%-24px)] justify-self-start rail-open:col-end-2 rail-open:mb-19 hud-row:relative hud-row:col-span-full hud-row:row-2"
 
-export const PREFIX_GUIDE = `prefix-guide ${PREFIX_CORNER} flex max-h-[min(38dvh,320px)] w-100 flex-col narrow:max-h-[28dvh] narrow:w-76 rounded-sm border-hairline border-border bg-popover px-3 py-2 text-meta shadow-popover motion-safe:animate-rise-in [&.is-leaving]:pointer-events-none [&.is-leaving]:animate-sink-out`
+export const PREFIX_GUIDE = `prefix-guide ${PREFIX_CORNER} flex max-h-[min(38dvh,320px)] w-100 flex-col narrow:max-h-[28dvh] narrow:w-76 rounded-overlay border-hairline border-border/60 bg-popover px-3.5 py-3 text-meta shadow-popover motion-safe:animate-rise-in [&.is-leaving]:pointer-events-none [&.is-leaving]:animate-sink-out`
 export const PREFIX_KEY = "min-w-[3ch] text-primary"
 export const PREFIX_GUIDE_HEAD = "mb-1.5 flex flex-wrap justify-between gap-x-2"
 export const PREFIX_GUIDE_BODY =
@@ -143,10 +144,10 @@ export const PREFIX_GUIDE_ROW =
 export const PALETTE_LIST = "mx-0 my-2 overflow-x-hidden overflow-y-auto scrollbar-none"
 export const FILE_LIST = `${PALETTE_LIST} max-h-[52vh] min-h-40`
 export const paletteRow = (selected: boolean): string =>
-  `flex w-full min-w-0 justify-between gap-4 rounded-sm px-1.5 py-1 text-left font-sans text-body ${FONT_RESET} text-foreground touch:py-2.5 ${selected ? "is-selected bg-accent" : ""}`
+  `flex w-full min-w-0 justify-between gap-4 rounded-item px-2.5 py-1.5 text-left font-sans text-body ${FONT_RESET} text-foreground touch:py-2.5 ${selected ? "is-selected bg-accent" : ""}`
 export const PALETTE_NAME = "min-w-0 truncate"
 export const PALETTE_INPUT =
-  "w-full rounded-none border-0 [border-bottom:var(--hairline)_solid_var(--line)] bg-transparent px-1.5 py-2 font-sans text-body font-normal normal-nums text-foreground focus-visible:outline-none"
+  "w-full rounded-none border-0 [border-bottom:var(--hairline)_solid_var(--line)] bg-transparent px-2.5 py-2 font-sans text-body font-normal normal-nums text-foreground focus-visible:outline-none"
 
 export const HELP_HEAD = "flex justify-between gap-4"
 export const HELP_CORNER = `flex flex-col items-end ${META}`
@@ -156,14 +157,15 @@ export const HELP_TITLE = "m-0 mb-1 font-sans text-meta font-medium normal-nums 
 export const HELP_ROW = `flex gap-3 py-px ${META}`
 export const HELP_CAP = "min-w-[14ch] text-foreground"
 
-export const PREFIX_HUD = `keys-only ${PREFIX_CORNER} w-fit rounded-sm border-hairline border-border bg-popover px-3 py-2 font-mono text-meta ${FONT_RESET} text-foreground shadow-popover`
+export const PREFIX_HUD = `keys-only ${PREFIX_CORNER} w-fit rounded-overlay border-hairline border-border/60 bg-popover px-3.5 py-2 font-mono text-meta ${FONT_RESET} text-foreground shadow-popover`
 export const prefixHudLine = (back: boolean): string =>
   `mb-0.5 ${back ? "motion-safe:[animation:sink-out_140ms_ease-in_var(--hud-out,3860ms)_forwards]" : "motion-safe:[animation:rise-in_140ms_ease-out,sink-out_140ms_ease-in_var(--hud-out,3860ms)_forwards]"}`
 
 export const PLACEHOLDER = `m-auto font-sans text-meta ${FONT_RESET} text-subtle-foreground`
 export const PLACEHOLDER_BOX = `${PLACEHOLDER} flex flex-col items-center gap-3 [&_p]:m-0`
 
-export const WORKSPACE = "workspace isolate row-1 flex min-h-0 min-w-0 flex-col gap-1.5 px-1 pt-2 pb-1 keyboard:pb-0"
+export const WORKSPACE =
+  "workspace isolate row-1 flex min-h-0 min-w-0 flex-col gap-1.5 px-1 pt-2 pb-1 keyboard:pb-0 wide:has-[>.page]:p-0"
 export const PANE =
   "relative flex min-h-0 flex-1 overflow-hidden border-hairline border-transparent bg-background narrow:border-0"
 export const PANE_COVER = "absolute inset-0 z-10 flex bg-background"
@@ -179,9 +181,9 @@ export const TERM_BOX =
 export const TERM_SNAPSHOT =
   "pointer-events-none absolute inset-0 z-1 overflow-hidden [&_pre]:m-0 [&_pre>div>div]:overflow-hidden [&_pre>div>div]:[height:var(--row-h,1.15em)] [&_pre>div>div]:[line-height:var(--row-h,1.15em)]"
 export const termNotice = (error: boolean): string =>
-  `absolute right-2.5 bottom-2.5 z-5 flex max-w-[calc(100%-20px)] flex-wrap items-center gap-x-3 gap-y-1 rounded-sm border-hairline border-border bg-secondary px-2.5 py-1.25 font-sans text-meta ${FONT_RESET} ${error ? "text-destructive" : "text-muted-foreground"} [&_.link:disabled]:pointer-events-none [&_.link:disabled]:opacity-60 [&_button]:whitespace-nowrap`
+  `absolute right-2.5 bottom-2.5 z-5 flex max-w-[calc(100%-20px)] flex-wrap items-center gap-x-3 gap-y-1 rounded-overlay border-hairline border-border/60 bg-popover px-3.5 py-1.5 font-sans text-meta shadow-popover ${FONT_RESET} ${error ? "text-destructive" : "text-muted-foreground"} [&_.link:disabled]:pointer-events-none [&_.link:disabled]:opacity-60 [&_button]:whitespace-nowrap`
 
-export const INTERRUPTED_NOTICE = `narrow:min-h-13 narrow:rounded-lg narrow:border-0 narrow:bg-card narrow:px-4 narrow:text-body narrow:text-foreground narrow:[&_button]:min-h-11 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-sm border-hairline border-border bg-secondary px-1.75 py-1.25 font-sans text-meta ${FONT_RESET} text-muted-foreground [&_button]:whitespace-nowrap`
+export const INTERRUPTED_NOTICE = `narrow:min-h-13 narrow:rounded-panel narrow:bg-panel narrow:px-4 narrow:text-body narrow:text-foreground narrow:[&_button]:min-h-11 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-item bg-secondary px-2 py-1.5 font-sans text-meta ${FONT_RESET} text-muted-foreground [&_button]:whitespace-nowrap`
 
 export const STATUS_BAR = `col-span-full touch:[&_.link]:after:inset-[-2px_-6px_-4px] flex min-w-0 items-center gap-2 [border-top:var(--hairline)_solid_var(--line)] bg-card px-3 py-1 font-sans text-meta ${FONT_RESET} whitespace-nowrap text-muted-foreground`
 export const connDot = (retrying: boolean): string =>
@@ -197,7 +199,7 @@ export const USAGE_TONE: Readonly<Record<string, string>> = {
   crit: "text-destructive",
 }
 export const quotaPop = (leaving: boolean): string =>
-  `fixed z-20 flex max-h-[min(30rem,72vh)] w-[min(23.5rem,calc(100vw-1rem))] origin-bottom-left flex-col overflow-hidden rounded-md border-hairline border-border-strong bg-popover font-sans text-meta text-muted-foreground normal-nums shadow-popover ${
+  `fixed z-20 flex max-h-[min(30rem,72vh)] w-[min(23.5rem,calc(100vw-1rem))] origin-bottom-left flex-col overflow-hidden rounded-overlay border-hairline border-border/60 bg-popover font-sans text-meta text-muted-foreground normal-nums shadow-popover ${
     leaving ? "pointer-events-none motion-safe:animate-pop-out" : "motion-safe:animate-pop-in"
   }`
 export const QUOTA_POP_BODY = "flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto p-2.5 pb-1.5"
@@ -207,9 +209,7 @@ export const QUOTA_GROUP_HEAD = "flex items-baseline justify-between gap-2 px-0.
 export const QUOTA_TAG = "font-normal whitespace-nowrap text-subtle-foreground"
 export const QUOTA_LIVE = "text-success"
 export const quotaAccount = (active: boolean): string =>
-  `flex flex-col gap-1 rounded-sm border-hairline px-2.5 py-2 ${
-    active ? "border-border-strong/75 bg-card" : "border-border/60 bg-card/55"
-  }`
+  `flex flex-col gap-1 rounded-item px-2.5 py-2 ${active ? "bg-secondary" : "bg-secondary/45"}`
 export const QUOTA_ACCOUNT_HEAD = "flex min-w-0 items-baseline gap-2"
 export const QUOTA_ACCOUNT_NAME = "min-w-0 flex-1 truncate"
 export const QUOTA_ACCOUNT_LIVE = "text-foreground"
@@ -234,9 +234,8 @@ export const WORDMARK =
   "font-mono text-title font-bold normal-nums tracking-[0.02em] whitespace-nowrap narrow:text-[22px]"
 export const BRACKET = "text-primary"
 
-export const CONNECT = "grid h-full place-items-center p-6"
-export const CONNECT_CARD =
-  "flex w-[min(460px,100%)] flex-col gap-3 rounded-md border-hairline border-border bg-card p-6 [&_p]:m-0"
+export const CONNECT = "grid h-full place-items-center bg-canvas p-6"
+export const CONNECT_CARD = "flex w-[min(460px,100%)] flex-col gap-3 rounded-panel bg-panel p-6 [&_p]:m-0"
 
 export const REMOTE_NOTICE = `flex flex-col gap-2 p-3.5 text-left font-sans text-meta ${FONT_RESET} leading-[1.5]`
 export const CHAT_MAIN = "flex min-h-0 min-w-0 flex-1"
@@ -247,4 +246,4 @@ export const PHONE_BOT_TOP =
   "pointer-events-none absolute inset-x-1 top-0 z-20 pt-[calc(env(safe-area-inset-top)+--spacing(2))] [&_a]:pointer-events-auto [&_button]:pointer-events-auto [&_[data-refresh-rove]]:bg-popover [&_[data-refresh-rove]]:shadow-popover"
 export const HEAD_ROW = "contents has-[>nav]:flex has-[>nav]:min-w-0 has-[>nav]:items-start [&>nav]:flex-1"
 export const HEAD_FLOAT =
-  "absolute top-2 right-1 panel-closed:right-[calc(--spacing(1)+var(--shell-inset-right,0px))] z-20 rounded-sm bg-background has-[+nav]:static has-[+nav]:order-1 has-[+nav]:flex-none has-[+nav]:panel-closed:mr-[var(--shell-inset-right,0px)]"
+  "absolute top-2 right-1 panel-closed:right-[calc(--spacing(1)+var(--shell-inset-right,0px))] z-20 rounded-control bg-background has-[+nav]:static has-[+nav]:order-1 has-[+nav]:flex-none has-[+nav]:panel-closed:mr-[var(--shell-inset-right,0px)]"

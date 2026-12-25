@@ -13,7 +13,7 @@ export const RT_NAME = "font-sans text-display font-semibold normal-nums wrap-an
 export const RT_META =
   "mx-0 mt-1 mb-0 grid grid-cols-[max-content_minmax(0,1fr)] items-baseline gap-x-3.5 gap-y-1 [&_dd]:m-0 [&_dd]:wrap-anywhere [&_dd_.mono]:whitespace-pre"
 export const rtPromptClass = (open: boolean): string =>
-  `rounded-sm bg-secondary px-2.5 py-2 select-text whitespace-pre-wrap wrap-anywhere ${open ? "max-h-[24lh] overflow-y-auto" : ""}`
+  `rounded-item bg-secondary px-3 py-2.5 select-text whitespace-pre-wrap wrap-anywhere ${open ? "max-h-[24lh] overflow-y-auto" : ""}`
 export const RT_PROMPT_CLAMP = "line-clamp-4"
 
 export const RT_RUN = "min-w-0 text-meta leading-[inherit] text-foreground"

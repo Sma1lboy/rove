@@ -14,20 +14,23 @@ export interface ToastItem {
 
 const TOASTER_STYLE = { "--width": "380px" } as CSSProperties
 
-const PILL_BASE =
-  "group relative inline-flex w-fit max-w-full items-center gap-2 border-hairline border-border bg-popover font-sans text-meta leading-[1.4] text-foreground shadow-popover transition-[background-color,border-color,opacity] duration-120 motion-reduce:transition-none"
-const PILL_ACTION =
-  "flex-none cursor-pointer whitespace-nowrap rounded-full bg-accent px-2.5 py-[3px] font-sans text-meta font-medium text-foreground transition-[background-color,transform] duration-120 hover:bg-selected active:scale-97 motion-reduce:active:scale-none focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-ring"
-const PILL_CLOSE =
-  "-mr-0.5 grid size-5 flex-none cursor-pointer place-items-center rounded-full text-muted-foreground transition-[background-color,color] duration-120 hover:bg-accent hover:text-foreground focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-ring"
+const PILL_SURFACE =
+  "inline-flex w-fit max-w-full items-center border-hairline border-border/60 bg-popover font-sans text-meta leading-4.5 font-medium text-foreground shadow-popover"
+const PILL_LINE = "rounded-control py-2 pr-2.5 pl-4"
+const PILL_BLOCK = "rounded-overlay py-3 pr-3 pl-4"
+const PILL_BASE = `group relative ${PILL_SURFACE} gap-2.5 transition-opacity duration-120 motion-reduce:transition-none`
+const PILL_BUTTON =
+  "flex-none cursor-pointer rounded-control transition-[color,background-color,scale] duration-120 ease-out motion-reduce:transition-none motion-reduce:active:scale-none focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-ring"
+const PILL_ACTION_LOOK =
+  "flex-none whitespace-nowrap rounded-control bg-control px-3 py-1 font-sans text-meta leading-4 font-medium text-foreground"
+const PILL_ACTION = `${PILL_BUTTON} ${PILL_ACTION_LOOK} -my-1 hover:bg-selected active:scale-97`
+const PILL_CLOSE = `${PILL_BUTTON} -my-0.5 grid size-5.5 place-items-center text-muted-foreground hover:bg-accent hover:text-foreground active:scale-92`
 const PILL_CLOSE_MARK =
-  "-mr-0.5 grid size-5 flex-none place-items-center text-muted-foreground group-hover:text-foreground"
-const PILL_TEXT = "min-w-0 flex-1 font-medium text-foreground wrap-anywhere"
+  "-my-0.5 grid size-5.5 flex-none place-items-center rounded-control text-muted-foreground transition-[color,background-color] duration-120 ease-out motion-reduce:transition-none group-hover:bg-accent group-hover:text-foreground"
+const PILL_TEXT = "min-w-0 flex-1 text-pretty wrap-anywhere"
 
-export const TOAST_TILE_CARD =
-  "inline-flex w-fit max-w-full items-center gap-2 rounded-full border-hairline border-border bg-popover py-1.5 pr-2 pl-3 font-sans text-meta font-medium leading-[1.4] text-foreground shadow-popover"
-export const TOAST_TILE_ACTION =
-  "flex-none whitespace-nowrap rounded-full bg-accent px-2.5 py-[3px] font-sans text-meta font-medium text-foreground"
+export const TOAST_TILE_CARD = `${PILL_SURFACE} ${PILL_LINE} gap-2.5`
+export const TOAST_TILE_ACTION = `${PILL_ACTION_LOOK} -my-1`
 
 const TONE_DOT: Record<ToastTone, string | null> = {
   info: null,
@@ -57,7 +60,7 @@ export function ToastPill({
 }) {
   const mark = icon ?? <ToneDot tone={item.tone} />
   const multi = item.text.length > 42 || item.text.includes("\n")
-  const shape = multi ? "rounded-lg py-2 pr-2.5 pl-3" : "rounded-full py-1.5 pr-2 pl-3"
+  const shape = multi ? PILL_BLOCK : PILL_LINE
 
   if (!item.action) {
     return (
@@ -65,7 +68,7 @@ export function ToastPill({
         type="button"
         data-pill-toast
         onClick={onClose}
-        className={`${PILL_BASE} ${shape} cursor-pointer text-left hover:border-border-strong`}
+        className={`${PILL_BASE} ${shape} cursor-pointer text-left focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-ring`}
       >
         {mark}
         <span className={PILL_TEXT}>{item.text}</span>

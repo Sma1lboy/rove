@@ -28,7 +28,7 @@ const BAR_ALWAYS = `relative z-5 flex min-h-[calc(60px+2*var(--hairline))] items
 const QUEUE_ABOVE = "flex-none empty:hidden narrow:px-[calc(var(--spacing)*0.5+var(--hairline))]"
 const CHIPS = "basis-full px-1.5 pt-1.5 pb-1"
 const row = (faint: boolean): string =>
-  `relative flex min-w-0 flex-1 flex-wrap items-end gap-0.5 rounded-lg p-0.5 ${glassSurface(faint ? "faint" : "neutral")} focus-within:border-border-strong transition-colors duration-120 has-[[data-recording]]:border-primary has-[[data-recording=on]]:bg-primary-soft has-[[data-recording=on]]:text-primary has-[[data-recording]]:*:text-inherit`
+  `relative flex min-w-0 flex-1 flex-wrap items-end gap-0.5 rounded-[min(var(--radius-control),1.5rem)] p-0.5 ${glassSurface(faint ? "faint" : "neutral")} focus-within:border-border-strong transition-colors duration-120 has-[[data-recording]]:border-primary has-[[data-recording=on]]:bg-primary-soft has-[[data-recording=on]]:text-primary has-[[data-recording]]:*:text-inherit`
 const FIELD_BOX = "flex min-h-11 min-w-0 flex-1 items-end has-[textarea:disabled]:opacity-60"
 const FIELD_PAD = "py-[11px] pr-2 pl-1"
 const FIELD_TEXT = "relative flex min-w-0 flex-1 font-sans text-display leading-[22px] [&:has(+button)>*]:pr-0"
@@ -52,7 +52,7 @@ export const composerAttach = (on = false): string => `${KEY} ${on ? "text-prima
 export const composerMic = (recording: boolean): string =>
   `${KEY} ${recording ? "text-primary" : "text-muted-foreground"}`
 
-const HOLD = `relative z-6 flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-lg px-3.5 font-sans touch-manipulation disabled:text-muted-foreground ${PRESS_WIDE}`
+const HOLD = `relative z-6 flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-control px-3.5 font-sans touch-manipulation disabled:text-muted-foreground ${PRESS_WIDE}`
 
 export const composerHold = (recording: boolean): string =>
   `${HOLD} ${recording ? "bg-primary-soft text-primary" : "bg-transparent text-muted-foreground"}`
@@ -65,7 +65,7 @@ export function ClipGlyph() {
 }
 
 const CARD_SEND =
-  "flex size-7 flex-none items-center justify-center rounded-sm touch:size-11 narrow:size-11 narrow:rounded-lg bg-primary text-primary-foreground transition-[scale] duration-120 active:scale-95 disabled:bg-accent disabled:text-muted-foreground motion-reduce:transition-none motion-reduce:active:scale-none"
+  "flex size-7 flex-none items-center justify-center rounded-control touch:size-11 narrow:size-11 bg-primary text-primary-foreground transition-[scale] duration-120 active:scale-95 disabled:bg-accent disabled:text-muted-foreground motion-reduce:transition-none motion-reduce:active:scale-none"
 
 export function SendButton(props: { label: string; disabled: boolean; card?: boolean }) {
   return (
@@ -133,11 +133,11 @@ interface Bubble {
 }
 
 const BUBBLE =
-  "pointer-events-none absolute inset-x-0 bottom-full z-6 mb-2.5 flex min-h-17 origin-bottom items-center rounded-lg border-hairline bg-popover px-4 py-3 text-left shadow-dialog transition-colors duration-120"
+  "pointer-events-none absolute inset-x-0 bottom-full z-6 mb-2.5 flex min-h-17 origin-bottom items-center rounded-overlay border-hairline bg-popover px-4 py-3 text-left shadow-dialog transition-colors duration-120"
 function HoldBubble({ bubble, leaving }: { bubble: Bubble; leaving: boolean }) {
   return (
     <span
-      className={`${BUBBLE} ${leaving ? "motion-safe:animate-sink-out" : "motion-safe:animate-bubble-in"} border-border`}
+      className={`${BUBBLE} ${leaving ? "motion-safe:animate-sink-out" : "motion-safe:animate-bubble-in"} border-border/60`}
     >
       {bubble.text ? (
         <span

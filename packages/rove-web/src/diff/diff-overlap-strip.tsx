@@ -112,7 +112,7 @@ export function DiffOverlap({
                         variant="row"
                         title={name}
                         aria-label={name}
-                        className="flex w-full items-center gap-2 rounded-sm py-0.5 text-left hover:bg-hover touch:min-h-10 narrow:min-h-11"
+                        className="flex w-full items-center gap-2 rounded-item py-0.5 text-left hover:bg-hover touch:min-h-10 narrow:min-h-11"
                         onClick={() => {
                           model.select(id)
                           openDiff({ taskId: id, path: there.path, scope: there.scope })
