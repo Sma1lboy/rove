@@ -1,5 +1,5 @@
 import { type ChildProcess, spawn } from "node:child_process"
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs"
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { awaitPasteReady, writeHostedPrompt } from "@sma1lboy/rove-core/engine/session/hosted-session.ts"
@@ -260,6 +260,26 @@ describe.skipIf(process.platform === "win32")("pty host live handoff", () => {
       for (let i = 0; i < 3; i++) await add(client, `t6::${round}-${i}`)
     }
   }, 90_000)
+
+  it("keeps a moved session whose program lets go of its terminal for a moment", async () => {
+    await bootHost()
+    const { client } = await connect()
+    const reply = join(dir, "back")
+    const script = `while [ ! -e ${dir}/go ]; do sleep 0.1; done; exec <&- >&- 2>&-; sleep 1; exec <>/dev/tty >&0 2>&0; echo back-again; read -r l; echo "$l" > ${reply}; sleep 60`
+    const { pid } = await client.request<PtyOpenResult>("pty.open", {
+      key: "t8::tab-1",
+      cwd: dir,
+      command: ["sh", "-c", script],
+    })
+    pids.push(pid as number)
+    await handOffSessions(socketPath)
+    const next = await connect()
+    writeFileSync(join(dir, "go"), "")
+    await new Promise((resolve) => setTimeout(resolve, 2500))
+    expect(alive(pid as number)).toBe(true)
+    await next.client.request("pty.write", { key: "t8::tab-1", data: "typed\n" })
+    await until(() => existsSync(reply) && readFileSync(reply, "utf8").includes("typed"), "the program to read again")
+  }, 30_000)
 
   it("moves nothing when the running host would hand one terminal to two sessions", async () => {
     const oldHost = await bootHost({ ROVE_TEST_REPEAT_TERMINAL: "1" })

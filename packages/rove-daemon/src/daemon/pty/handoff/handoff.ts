@@ -23,6 +23,7 @@ const READY_TIMEOUT_MS = 20_000
 const EXIT_POLL_MS = 1000
 const EXIT_DRAIN_MS = 200
 const WRITE_RETRY_MS = 10
+const READ_RETRY_MS = 100
 const NOTHING_LEFT: HandoffRest = { typed: {}, closed: [] }
 
 export interface HandoffSession {
@@ -273,15 +274,20 @@ export function adoptPtyChild(opts: {
       setTimeout(finish, EXIT_DRAIN_MS)
     }, EXIT_POLL_MS)
     poll.unref?.()
-    try {
-      reader = Bun.file(fd).stream().getReader()
-      for (;;) {
-        const { value, done } = await reader.read()
-        if (done) break
-        if (value) opts.onData(value)
-      }
-    } catch {}
-    if (!stopped) finish()
+    for (;;) {
+      try {
+        reader = Bun.file(fd).stream().getReader()
+        for (;;) {
+          const { value, done } = await reader.read()
+          if (done) break
+          if (value) opts.onData(value)
+        }
+      } catch {}
+      if (stopped) return
+      if (!pidAlive(pid)) return finish()
+      await new Promise((resolve) => setTimeout(resolve, READ_RETRY_MS))
+      if (stopped) return
+    }
   })()
   return {
     pid,
