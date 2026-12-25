@@ -1,11 +1,13 @@
+import { describeBot } from "@sma1lboy/rove-core/bots/home/describe.ts"
+import { DESCRIPTION_MAX, descriptionLength, oneLine } from "@sma1lboy/rove-core/bots/home/description.ts"
 import { botEngine, setBotEffort } from "@sma1lboy/rove-core/bots/session.ts"
-import { botHome, listBots } from "@sma1lboy/rove-core/bots/store.ts"
+import { botHome, listBots, updateBot } from "@sma1lboy/rove-core/bots/store.ts"
 import { MAGPIE_ENGINE, magpieStatus } from "@sma1lboy/rove-core/engine/core/magpie-bot.ts"
 import { protocolEntry } from "@sma1lboy/rove-core/engine/core/registry.ts"
 import { headlessLivePath, readHeadlessLive } from "@sma1lboy/rove-core/engine/headless/live.ts"
 import { invalidateBotsCache } from "../../feeds/bot-cache.ts"
 import { BridgeError } from "../../transport/protocol.ts"
-import { tabId, taskId, text } from "../args.ts"
+import { optText, tabId, taskId, text } from "../args.ts"
 import { optEffort } from "../tasks/tasks-shared.ts"
 import type { Args, OpTable } from "../types.ts"
 import { checkBotEffort, restartKeepingConversation } from "./bot-engine-restart.ts"
@@ -43,6 +45,22 @@ function magpieModelOf(home: string): MagpieModelOf {
 }
 
 export const sessionOps: OpTable = {
+  "bots.describe": {
+    kind: "write",
+    destructive: false,
+    wraps:
+      "updateBot: the owner's one-line description of the bot whose session is the task (at most 60 characters). It stays until the owner changes it; empty text hands the line back to the bot, and the reply carries the automatic one",
+    async run(args) {
+      const bot = botOfTask(args)
+      const line = oneLine(optText(args, "text", 1000) ?? "")
+      if (descriptionLength(line) > DESCRIPTION_MAX)
+        throw new BridgeError("BAD_ARGS", `the description is longer than ${DESCRIPTION_MAX} characters`)
+      const next = updateBot(bot.id, { describe: line ? { description: line, descriptionSource: "manual" } : null })
+      invalidateBotsCache()
+      return describeBot(next)
+    },
+  },
+
   "bots.setEffort": {
     kind: "write",
     destructive: false,

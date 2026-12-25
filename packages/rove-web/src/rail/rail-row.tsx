@@ -410,6 +410,7 @@ export function BotLineText(props: { line: BotLine; onAsks?: (() => void) | unde
         </span>
       )}
       <BotAsks label={line.text} className="" onOpen={line.kind === "waiting" ? props.onAsks : undefined} />
+      {line.about && <span className="text-subtle-foreground"> · {line.about}</span>}
     </span>
   )
 }

@@ -8,6 +8,7 @@ import type { TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "../bot-avatar.tsx"
 import { t } from "../i18n/index.ts"
 import { BotAsks } from "../inbox/bot-asks.tsx"
+import { ago } from "../lib/when.ts"
 import type { AppModel } from "../model.ts"
 import { usePageFocus, usePageKeys } from "../mods/pages-kit.ts"
 import { botManagementItems } from "../rail/row-actions.tsx"
@@ -65,7 +66,8 @@ function BotRow({ model, task, asks }: { model: AppModel; task: TaskRow; asks: n
   useEffect(() => {
     if (task.archived) void loadBotFace(model, task.id)
   }, [model, task.archived, task.id])
-  const info = botDetails(task)
+  const active = task.botAbout?.activeAt
+  const info = [active && t("bots.lastActive", { when: ago(active) }), botDetails(task)].filter(Boolean).join(" · ")
   const identity = (
     <>
       <BotAvatar task={task} action={action} className={`${BOT_AVATAR} size-12`} />
@@ -80,6 +82,7 @@ function BotRow({ model, task, asks }: { model: AppModel; task: TaskRow; asks: n
             />
           )}
         </span>
+        {task.botAbout?.text && <span className="line-clamp-2 text-base">{task.botAbout.text}</span>}
         <span className="truncate text-meta text-muted-foreground" title={info}>
           {info}
         </span>

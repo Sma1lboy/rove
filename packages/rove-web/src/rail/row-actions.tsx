@@ -2,6 +2,7 @@ import { legendCap } from "@sma1lboy/rove-client/keys/help-groups.ts"
 import type { SwipeAction } from "@sma1lboy/rove-ui/swipe-row.tsx"
 import type { TabRow, TaskRow } from "rove-bridge/protocol"
 import { askBotMenu } from "../bots/ask-bot.ts"
+import { editBotAbout } from "../bots/bot-about.tsx"
 import { inviteBot } from "../bots/bot-group-dialog.tsx"
 import { canGroup } from "../bots/bot-groups.ts"
 import { openBotLook } from "../bots/bot-look.tsx"
@@ -200,6 +201,9 @@ export function botManagementItems(model: AppModel, task: TaskRow): MenuItem[] {
     items.push({ label: t("bots.roleSave"), section: "edit", run: () => openSaveRole(model, task) })
   items.push(
     renameItem(model, task),
+    ...(task.machine
+      ? []
+      : [{ label: t("bots.describe"), section: "edit" as const, run: () => editBotAbout(model, task) }]),
     pinItem(model, task),
     { label: tc("tasks", "menu.copyId"), section: "copy", run: () => void copy(task.id, t("menu.what.id")) },
     {

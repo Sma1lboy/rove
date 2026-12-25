@@ -1,8 +1,10 @@
 import { parseArgs } from "node:util"
 import { defaultApiRuntime, invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
+import { botListRows } from "@sma1lboy/rove-api/cli/api/runtime/bot-rows.ts"
 import { wakeExitedBot } from "@sma1lboy/rove-api/cli/api/runtime/bot-wake.ts"
 import { SUBCOMMAND_VERBS } from "@sma1lboy/rove-api/cli/subcommands.ts"
 import { readMemory } from "@sma1lboy/rove-core/bots/bot-files.ts"
+import { describeBot } from "@sma1lboy/rove-core/bots/home/describe.ts"
 import {
   OPEN_TOPIC,
   PRESENT_MS,
@@ -20,7 +22,7 @@ import {
   setBotEffort,
   setBotModel,
 } from "@sma1lboy/rove-core/bots/session.ts"
-import { type BotRecord, botHome, getBot, listBots, updateBot } from "@sma1lboy/rove-core/bots/store.ts"
+import { type BotRecord, botHome, getBot, updateBot } from "@sma1lboy/rove-core/bots/store.ts"
 import { openDaemonSession } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import { hasHelpFlag } from "@sma1lboy/rove-core/lib/pure/argv.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
@@ -28,6 +30,8 @@ import { readTabsSnapshot } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import { chatMovedAt } from "@sma1lboy/rove-daemon/daemon/automations/owner-activity.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { canonicalEngineTab } from "@sma1lboy/rove-daemon/daemon/stores/engine-tabs.ts"
+
+import { botTable } from "./bot-table.ts"
 
 const CLI = `${ROVE_PRODUCT_NAME} bot`
 
@@ -43,6 +47,10 @@ export const USAGE = `Usage:
   ${CLI} list [--json]
   ${CLI} show ID [--json]
   ${CLI} open ID [--json]             make sure the bot has its pinned session; prints the task id
+  ${CLI} set ID --description TEXT [--json]
+                                      say in one line what the bot does (at most 60 characters).
+                                      Your line stays until you change it; an empty TEXT lets the
+                                      bot write its own again
   ${CLI} set ID [--model MODEL] [--effort LEVEL] [--json]
                                       run the bot on another model or effort from now on. A
                                       running conversation switches model at once; a Codex bot
@@ -82,6 +90,7 @@ interface BotParsedValues {
   model?: string
   effort?: string
   look?: string
+  description?: string
   "no-hello"?: boolean
   json?: boolean
 }
@@ -192,6 +201,7 @@ export async function runBotSubcommand(argv: readonly string[]): Promise<void> {
         model: { type: "string" },
         effort: { type: "string" },
         look: { type: "string" },
+        description: { type: "string" },
         "no-hello": { type: "boolean" },
         json: { type: "boolean" },
       },
@@ -199,13 +209,16 @@ export async function runBotSubcommand(argv: readonly string[]): Promise<void> {
     const [arg] = positionals
     if (verb === "create" || verb === "install") return await runBotCreate(verb, arg, values)
     if (verb === "list") {
-      const bots = listBots()
-      print(values.json, { bots }, bots.length ? bots.map(line).join("\n") : `No bots. Make one: ${CLI} create NAME`)
+      const bots = await botListRows()
+      const text = botTable(bots, process.stdout.columns)
+      print(values.json, { bots }, text || `No bots. Make one: ${CLI} create NAME`)
       return
     }
     const bot = need(arg)
     if (verb === "show") {
-      print(values.json, { bot, home: botHome(bot.id) }, `${line(bot)}\n${botHome(bot.id)}`)
+      const about = describeBot(bot)
+      const text = [line(bot), about.description, botHome(bot.id)].filter(Boolean).join("\n")
+      print(values.json, { bot: { ...bot, ...about }, home: botHome(bot.id) }, text)
       return
     }
     if (verb === "open") {
@@ -213,6 +226,18 @@ export async function runBotSubcommand(argv: readonly string[]): Promise<void> {
       try {
         const taskId = await ensureBotSession(session.client, bot)
         print(values.json, { taskId }, taskId)
+      } finally {
+        session.close()
+      }
+      return
+    }
+    if (verb === "set" && values.description !== undefined) {
+      const text = values.description.trim()
+      const args = ["--id", bot.id, ...(text ? ["--text", text] : ["--clear"]), "--owner"]
+      const session = await openDaemonSession()
+      try {
+        const done = (await invokeVerb("bot-describe", args, { client: session.client })) as { bot: BotRecord }
+        print(values.json, done, `${line(done.bot)}  ${done.bot.description ?? ""}`)
       } finally {
         session.close()
       }

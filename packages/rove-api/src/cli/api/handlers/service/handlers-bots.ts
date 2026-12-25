@@ -32,6 +32,7 @@ import {
   packageRoutines,
   requirementChecks,
 } from "../../runtime/bot-package.ts"
+import { botListRows } from "../../runtime/bot-rows.ts"
 import { ownSession } from "../../runtime/dispatcher.ts"
 import { WEB_URL } from "../../verbs/flags.ts"
 import { ApiError, type VerbContext, type VerbSpec, helpStep } from "../../verbs/types.ts"
@@ -446,9 +447,10 @@ export const BOT_VERBS: readonly VerbSpec[] = [
     name: "bots",
     group: "read",
     offline: true,
-    summary: "List the bots on this machine. Returns { bots: [{ id, name, taskId?, engine?, look?, paused?, home }] }.",
+    summary:
+      "List the bots on this machine. Returns { bots: [{ id, name, description?, descriptionSource?, state?, lastActiveAt?, taskId?, engine?, look?, paused?, home }] }. `description` is one line on what the bot does or is busy with, `descriptionSource` says who wrote it (`auto` or `manual`; `bot-describe` changes it). `state` is idle, working, waiting (it or a session it started needs the owner), paused or error, left out when the daemon is not running. `lastActiveAt` is when its chat last moved, check-ins included.",
     flags: [],
-    handler: async () => ({ bots: listBots().map((bot) => ({ ...bot, home: botHome(bot.id) })) }),
+    handler: async () => ({ bots: await botListRows() }),
   },
   {
     name: "bot-rename",

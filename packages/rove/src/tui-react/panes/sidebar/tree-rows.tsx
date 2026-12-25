@@ -2,6 +2,7 @@
 
 import { TextAttributes } from "@opentui/core"
 import type { RowToken, TaskEngineState } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
+import { BOT_CONNECTOR } from "@sma1lboy/rove-core/bots/store.ts"
 import { GENERIC_PROTOCOL } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
 import { engineDisplayName } from "@sma1lboy/rove-core/engine/session/interactive-command.ts"
 import { charWidth, displayWidth } from "@sma1lboy/rove-core/lib/pure/display/display-width.ts"
@@ -21,6 +22,7 @@ import { memo, useMemo, useState, useSyncExternalStore } from "react"
 import { breathColor } from "../../../tui/lib/breathe"
 import { subscribeSidebarPollClock } from "../../../tui/lib/sidebar-poll-clock"
 import { dotsDip, dotsGlyph, litDots } from "../../../tui/lib/status-dots"
+import { ALL_BOTS, botAbout, pollBots } from "../../../tui/panes/sidebar/bot-about"
 import { currentBranch, pollCurrentBranch } from "../../../tui/panes/sidebar/git-head"
 import { remoteMarkLive, remoteRowCaption } from "../../../tui/panes/sidebar/machine-layer"
 import { type SidebarRowView, buildSidebarRowView, withSpinnerFrame } from "../../../tui/panes/sidebar/row-view"
@@ -205,12 +207,16 @@ export const WorktreeTreeRow = memo(function WorktreeTreeRow(props: {
     done: theme.success,
     idle: theme.textMuted,
   }[look]
-  const twoLine = shared.twoLine === true
+  const localBot = task.connector === BOT_CONNECTOR && !task.origin
+  usePollOnClock(localBot ? ALL_BOTS : null, pollBots)
+  const about = localBot ? botAbout(task.id) : undefined
+  const twoLine = shared.twoLine === true || !!about?.description
   const engineName = task.vendor && task.vendor !== GENERIC_PROTOCOL ? engineDisplayName(task.vendor) : null
-  const age = useAgeText(props.activityAt ?? Date.parse(task.updatedAt), twoLine)
+  const age = useAgeText(about?.activeAt ?? props.activityAt ?? Date.parse(task.updatedAt), twoLine)
+  const botAge = about?.description && about.activeAt ? age : null
   const caption = twoLine
     ? truncateEndCells(
-        rowCaption(look, age, engineName, t),
+        about?.description || rowCaption(look, age, engineName, t),
         treeLabelBudget(shared, 2 * ((props.depth ?? 1) - 1) + 1),
         charWidth,
       )
@@ -231,6 +237,7 @@ export const WorktreeTreeRow = memo(function WorktreeTreeRow(props: {
       ? clusterCells(fold.collapsed ? FOLD_CLOSED : FOLD_OPEN) + (fold.collapsed ? clusterCells(String(fold.count)) : 0)
       : 0) +
     (cloud ? clusterCells(cloud) : 0) +
+    (botAge ? clusterCells(botAge) : 0) +
     (task.pinned === true ? 2 : 0) +
     (moving ? clusterCells(t("tasks.moveChip").trim()) : 0)
   const budget = treeLabelBudget(shared, reserved)
@@ -318,6 +325,11 @@ export const WorktreeTreeRow = memo(function WorktreeTreeRow(props: {
           {cloud ? (
             <text fg={remoteLive ? theme.textMuted : theme.warning} wrapMode="none" flexShrink={0}>
               {cloud}
+            </text>
+          ) : null}
+          {botAge ? (
+            <text fg={theme.textMuted} wrapMode="none" flexShrink={0}>
+              {botAge}
             </text>
           ) : null}
           {quiet ? null : (

@@ -13,7 +13,9 @@ export function botDirectory(payload: TasksPayload | null | undefined, tab: "vis
   const empty = !visible.length && !hidden.length
   const term = query.trim().toLowerCase()
   const rows = (tab === "hidden" ? hidden : visible).filter(
-    (task) => !term || `${task.label} ${botDetails(task)} ${task.model ?? ""}`.toLowerCase().includes(term),
+    (task) =>
+      !term ||
+      `${task.label} ${task.botAbout?.text ?? ""} ${botDetails(task)} ${task.model ?? ""}`.toLowerCase().includes(term),
   )
   return { visible: visible.length, hidden: hidden.length, empty, term, rows }
 }

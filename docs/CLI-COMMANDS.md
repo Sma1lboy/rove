@@ -223,6 +223,7 @@ rove bot install <url|path> [--id <id>] [--engine <engine>] [--no-hello] [--json
 rove bot list [--json]
 rove bot show <id> [--json]
 rove bot open <id> [--json]
+rove bot set <id> --description <text> [--json]
 rove bot set <id> [--model <model>] [--effort <level>] [--json]
 rove bot pause <id>
 rove bot resume <id>

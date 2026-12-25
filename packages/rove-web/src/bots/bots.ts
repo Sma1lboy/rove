@@ -1,3 +1,11 @@
+import {
+  botFamily,
+  botNeedsCount,
+  isLivingWorker,
+  isWorkerError,
+  isWorkerWaiting,
+  openAsks,
+} from "@sma1lboy/rove-core/bots/home/family.ts"
 import type { BotLook } from "@sma1lboy/rove-core/bots/look.ts"
 import { BOT_QUIET, saysQuiet, withoutQuietLine } from "@sma1lboy/rove-core/bots/quiet.ts"
 import { dotLook } from "@sma1lboy/rove-core/lib/pure/display/status-dots.ts"
@@ -12,6 +20,7 @@ export type BotAction = "idle" | "working" | "waiting" | "done"
 export type BotPose = BotAction | "failed" | "asleep"
 
 export type { BotLook }
+export { botFamily, botNeedsCount, isLivingWorker, isWorkerError, isWorkerWaiting, openAsks }
 
 export interface BotFace {
   readonly images: Partial<Record<BotPose, string>>
@@ -112,8 +121,9 @@ const botUnread = (task: TaskRow, asks = 0, status = task.rowStatus): boolean =>
   botAction(status?.kind, asks) === "done" && task.botSaid?.fresh === true
 
 export type BotLine = {
-  readonly kind: "waiting" | "working" | "said" | "none"
+  readonly kind: "waiting" | "working" | "said" | "about" | "none"
   readonly text: string
+  readonly about?: string
   readonly trouble: string | undefined
   readonly unread: boolean
 }
@@ -121,7 +131,10 @@ export type BotLine = {
 export function botLine(task: TaskRow, asks = 0, status = task.rowStatus): BotLine {
   const mood = botMood(task, asks, status)
   const base = { trouble: botTrouble(task, status), unread: botUnread(task, asks, status) }
-  if (mood === "waiting" || mood === "working") return { kind: mood, text: t(`bots.${mood}`), ...base }
+  const about = task.botAbout?.text
+  if (mood === "waiting" || mood === "working")
+    return { kind: mood, text: t(`bots.${mood}`), ...(about ? { about } : {}), ...base }
+  if (about && !base.unread) return { kind: "about", text: about, ...base }
   const said = task.botSaid?.text
   if (!said) return { kind: "none", text: "", ...base }
   return { kind: "said", text: task.botSaid?.from === "you" ? t("bots.saidYou", { text: said }) : said, ...base }
@@ -159,24 +172,6 @@ export function napsAt(task: Partial<Pick<TaskRow, "rowStatus" | "createdAt">>):
   return since > 0 ? since + NAP_MS : undefined
 }
 
-export function botFamily(bot: TaskRow, tasks: readonly TaskRow[]): TaskRow[] {
-  const ids = new Set([bot.id])
-  const out: TaskRow[] = []
-  for (let grew = true; grew; ) {
-    grew = false
-    for (const task of tasks) {
-      if (ids.has(task.id)) continue
-      const fromParent = task.parentTaskId !== undefined && ids.has(task.parentTaskId)
-      const fromDispatcher = task.dispatcherTaskId !== undefined && ids.has(task.dispatcherTaskId)
-      if (!fromParent && !fromDispatcher) continue
-      ids.add(task.id)
-      out.push(task)
-      grew = true
-    }
-  }
-  return out
-}
-
 export function botOwners(tasks: readonly TaskRow[]): Map<string, TaskRow> {
   const owners = new Map<string, TaskRow>()
   for (const bot of tasks) {
@@ -204,24 +199,10 @@ export function isWorkerCompacting(row: TaskRow, live?: WorkerLiveMap): boolean 
   return false
 }
 
-export function isLivingWorker(row: TaskRow): boolean {
-  if (row.archived || row.deleting) return false
-  if (row.status === "done" || row.status === "canceled") return false
-  return true
-}
-
 export function isWorkerRunning(row: TaskRow, live?: WorkerLiveMap): boolean {
   if (row.rowStatus?.kind === "running") return true
   if (row.rowStatus?.kind === "busy" && row.rowStatus.reason !== "deleting") return true
   return isWorkerCompacting(row, live)
-}
-
-export function isWorkerError(row: TaskRow): boolean {
-  return row.rowStatus?.kind === "attention" || row.status === "error"
-}
-
-export function isWorkerWaiting(row: TaskRow): boolean {
-  return row.rowStatus?.kind === "needs-input"
 }
 
 export function isActiveWorker(row: TaskRow, live?: WorkerLiveMap): boolean {
@@ -355,14 +336,6 @@ export function stepWorkerHold(
     nextExpiry,
   }
 }
-
-export function openAsks(bot: TaskRow, tasks: readonly TaskRow[], gates: readonly GateRow[] | undefined): GateRow[] {
-  const ids = new Set([bot.id, ...botFamily(bot, tasks).map((row) => row.id)])
-  return (gates ?? []).filter((gate) => gate.status === "open" && ids.has(gate.taskId))
-}
-
-export const botNeedsCount = (bot: TaskRow, tasks: readonly TaskRow[], gates: readonly GateRow[] | undefined): number =>
-  openAsks(bot, tasks, gates).length + botPanelWorkers(bot, tasks, gates).needs.length
 
 export const BOT_NEW_MS = 2600
 export const freshBots = createStore<ReadonlySet<string>>(new Set())

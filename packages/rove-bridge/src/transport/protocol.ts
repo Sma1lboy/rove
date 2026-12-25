@@ -165,6 +165,9 @@ export interface TaskRowPr {
   readonly headSha?: string
 }
 
+export type { BotAbout } from "./bot-about.ts"
+import type { BotAbout } from "./bot-about.ts"
+
 export interface BotSaid {
   readonly text?: string
   readonly from?: "you"
@@ -205,6 +208,7 @@ export interface TaskRow {
   readonly connector?: string
   readonly inboxBot?: true
   readonly botSaid?: BotSaid
+  readonly botAbout?: BotAbout
   readonly order?: number
   readonly createdAt?: string
   readonly updatedAt?: string
