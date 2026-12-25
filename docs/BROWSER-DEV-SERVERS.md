@@ -2,11 +2,11 @@
 
 Rove finds the ports your session's processes listen on. The ones that serve HTML show up as `[ open :PORT ]` in **Files** and as rows on a blank Browser tab.
 
-![A remote browser requests localhost, traffic crosses the tunnel, or the relay from the iPhone app, with a 512 KB cap, the host bridge checks loopback and confirmation, and proxies HTTP and HMR to the local dev server](assets/clients/localhost-proxy.svg)
+![A remote browser requests localhost, traffic crosses the tunnel, or the relay with a 512 KB cap, the host bridge checks loopback and confirmation, and proxies HTTP and HMR to the local dev server](assets/clients/localhost-proxy.svg)
 
 When you open Rove from another device over a tunnel, `http://localhost:<port>` still loads: Rove proxies it to the host computer, hot reload included.
 
-Over the relay, only the iPhone app opens these pages for now. In a browser or the Android app, open them on the host computer, in Rove Desktop there, or over a tunnel. HTML files, notebooks, recordings and other sites open as before.
+Over Rove's relay these pages open too, each at an address of its own; with a relay of your own, [set that address first](#preview-names-over-the-relay). The browser needs service workers and must allow storage for the preview address. Not tested in the Android app.
 
 - Only loopback ports are proxied.
 - A port you did not open yourself asks for confirmation once.
