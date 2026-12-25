@@ -114,17 +114,17 @@
   --shadow-dialog: 0 4px 12px rgb(0 0 0 / 30%);
   --scrim: rgb(10 10 9 / 62%);
   /* The document editor's own set, measured from the reference picture the owner gave (dark). The picture has no
-     light half: the light values, under `:root` below, keep the same steps between page, control and text and are ours. */
-  --doc-paper: #000000;
-  --doc-ink: #ededed;
-  --doc-control: #303030;
-  --doc-edge: #3d3d3d;
-  --doc-rule: #3b3b3b;
-  --doc-grip: #bababa;
-  --doc-selection: #2d4261;
-  --doc-quiet: #a8a8a8;
-  --doc-inset: #1c1c1c;
-  --doc-scrim: rgb(0 0 0 / 43%);
+     light half: the light values keep the same steps between page, control and text and are ours. */
+  --doc-paper: light-dark(#ffffff, #000000);
+  --doc-ink: light-dark(#121212, #ededed);
+  --doc-control: light-dark(#f0f0f0, #303030);
+  --doc-edge: light-dark(#e2e2e2, #3d3d3d);
+  --doc-rule: light-dark(#dcdcdc, #3b3b3b);
+  --doc-grip: light-dark(#6b6b6b, #bababa);
+  --doc-selection: light-dark(#bcd4f2, #2d4261);
+  --doc-quiet: light-dark(#5f5f5f, #a8a8a8);
+  --doc-inset: light-dark(#f6f6f6, #1c1c1c);
+  --doc-scrim: light-dark(rgb(255 255 255 / 80%), rgb(0 0 0 / 43%));
   /* A merged PR, as GitHub and Claude draw it. */
   --merged: #9b87f5;
   --focus: var(--accent);
@@ -161,21 +161,6 @@
   /* A growing text field stops here and scrolls: ten lines of the phone composer, never past half of what the keyboard leaves. */
   --field-max: min(242px, calc(var(--vvh, 100dvh) * 0.5));
   color-scheme: dark;
-}
-
-/* `showScheme` (prefs-theme.ts) writes the attribute. The CSS function that picks a value by `color-scheme` cannot stand here:
-   the build rewrites it into variables that never see a scheme set from script, and Safari before 17.5 lacks it. */
-:root[data-scheme="light"] {
-  --doc-paper: #ffffff;
-  --doc-ink: #121212;
-  --doc-control: #f0f0f0;
-  --doc-edge: #e2e2e2;
-  --doc-rule: #dcdcdc;
-  --doc-grip: #6b6b6b;
-  --doc-selection: #bcd4f2;
-  --doc-quiet: #5f5f5f;
-  --doc-inset: #f6f6f6;
-  --doc-scrim: rgb(255 255 255 / 80%);
 }
 
 @media (min-resolution: 2dppx) {
