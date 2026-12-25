@@ -1,13 +1,11 @@
-const BRACKETED_PASTE_ON = "\x1b[?2004h"
-const BRACKETED_PASTE_OFF = "\x1b[?2004l"
+const ESC = "\x1b"
+const BRACKETED_PASTE = new RegExp(`${ESC}\\[\\?(?:\\d+;)*2004(?:;\\d+)*[hl]`, "g")
 
 export const PASTE_READY_TIMEOUT_MS = 15_000
 export const PASTE_READY_POLL_MS = 100
 
 export function bracketedPasteActive(output: string): boolean {
-  const on = output.lastIndexOf(BRACKETED_PASTE_ON)
-  if (on === -1) return false
-  return on > output.lastIndexOf(BRACKETED_PASTE_OFF)
+  return output.match(BRACKETED_PASTE)?.at(-1)?.endsWith("h") === true
 }
 
 export function encodePaste(prompt: string, bracketed: boolean): string {
