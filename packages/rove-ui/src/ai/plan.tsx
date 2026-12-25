@@ -110,7 +110,7 @@ export function Plan({
           }}
         >
           <span
-            className="min-w-0 truncate font-semibold text-foreground"
+            className="line-clamp-2 min-w-0 font-semibold text-foreground"
             data-tip={titleTip ?? (typeof title === "string" ? title : undefined)}
             data-tip-cut=""
           >

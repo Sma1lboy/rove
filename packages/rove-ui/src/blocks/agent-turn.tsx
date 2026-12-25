@@ -50,7 +50,7 @@ export function AgentTurn({
         name={avatars ? agent : undefined}
         avatar={
           avatars ? (
-            <MessageAvatar name={agent}>
+            <MessageAvatar name={agent} className="@max-[34rem]/chat:hidden">
               <Icon name="planet" />
             </MessageAvatar>
           ) : undefined
