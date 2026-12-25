@@ -40,6 +40,12 @@ const TONE_DOT: Record<ToastTone, string | null> = {
   error: "bg-destructive",
 }
 
+const LINE_COLUMNS = 42
+const ACTION_MS = 6000
+const WIDE = /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe4f\uff00-\uff60\uffe0-\uffe6]/
+
+export const columns = (text: string): number => [...text].reduce((n, ch) => n + (WIDE.test(ch) ? 2 : 1), 0)
+
 function ToneDot({ tone }: { tone: ToastTone }) {
   const colour = TONE_DOT[tone]
   return colour && <span className={`size-1.5 flex-none rounded-full ${colour}`} aria-hidden="true" />
@@ -59,7 +65,7 @@ export function ToastPill({
   onAction?: () => void
 }) {
   const mark = icon ?? <ToneDot tone={item.tone} />
-  const multi = item.text.length > 42 || item.text.includes("\n")
+  const multi = columns(item.text) > LINE_COLUMNS || item.text.includes("\n")
   const shape = multi ? PILL_BLOCK : PILL_LINE
 
   if (!item.action) {
@@ -118,7 +124,12 @@ export function showToast(
         onAction={item.action && runAction}
       />
     ),
-    { id: item.id, duration: options.duration, onDismiss: gone, onAutoClose: gone },
+    {
+      id: item.id,
+      duration: options.duration ?? (item.action ? ACTION_MS : undefined),
+      onDismiss: gone,
+      onAutoClose: gone,
+    },
   )
 }
 
