@@ -294,7 +294,7 @@ export function EngineMenu(props: {
       </span>
       {menu()}
       {props.foot && !view && (
-        <div className="flex flex-none flex-col gap-2 border-t-hairline border-t-border px-3.5 py-3 motion-safe:animate-fade-in w-narrow:px-5 w-narrow:pb-0">
+        <div className="flex flex-none flex-col gap-2 border-t-hairline border-t-border px-edge-4 py-3 motion-safe:animate-fade-in w-narrow:px-5 w-narrow:pb-0">
           {props.foot}
         </div>
       )}

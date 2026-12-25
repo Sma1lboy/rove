@@ -1,6 +1,7 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { ACTIONS } from "@sma1lboy/rove-ui/dialog-recipes.ts"
 import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
+import { rowClass } from "@sma1lboy/rove-ui/popover-recipes.ts"
 import { Switch } from "@sma1lboy/rove-ui/switch.tsx"
 import { useId, useState } from "react"
 import { EngineMenu, MenuRow } from "../../engine-pick/engine-menu.tsx"
@@ -134,7 +135,7 @@ export function BotEngine(props: {
       more={
         <>
           {at === "claude" && !other && (
-            <div className="flex items-center justify-between px-2 py-1 w-narrow:min-h-11">
+            <div className={`${rowClass({ cursor: false })} justify-between`}>
               <span id={maxId}>{t("chatbar.maxMode")}</span>
               <Switch
                 on={!!runtime.compactWindow}

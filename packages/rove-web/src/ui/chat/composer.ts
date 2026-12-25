@@ -74,7 +74,7 @@ export const ENGINE_MENU =
   "flex min-h-0 w-[42ch] max-w-full flex-col font-sans text-meta w-narrow:w-full w-narrow:text-body"
 export const WIDE_MENU = `${MENU} w-[52ch] max-w-full`
 export const SUBMENU_DIM = `${DIM} inline-flex items-center gap-1`
-export const MENU_NOTE = "max-w-[34ch] px-2 pb-1 text-meta text-muted-foreground w-narrow:max-w-none"
+export const MENU_NOTE = "max-w-[36ch] px-3 pb-1 text-meta text-muted-foreground w-narrow:max-w-none w-narrow:px-2"
 export const CHIP_TEXT = `${CLIP} narrow:max-w-[13ch]`
 
 export const FIELD = "flex flex-col gap-0.5 px-2 py-0.5"
