@@ -26,6 +26,8 @@ The owner's PRs get two gates: local `bun run pre-pr` and the cloud `unit-gate` 
 | bot return on a phone (`e2e:bot-return`) | if the phone list, a group chat, drafts, the demo or the check changed | same | no | no | no |
 | bot questions in one card (`e2e:bot-asks`) | if the question cards, the chat message box, the bot panel, the Inbox peek, the demo or the check changed | same | no | no | no |
 | side panel width per session (`e2e:panel-width`) | if the side panel's layout or storage, `app.tsx`, the native Browser's placement or the check changed | same | no | no | no |
+| Diff toolbar (`e2e:diff-tools`) | if the Diff toolbar, its jumps or the check changed | same | no | no | no |
+| Browser tab drag (`e2e:tab-drag`) | if the Browser tab strip, the shared drag helpers or the check changed | same | no | no | no |
 | script tests (`scripts/*.test.mjs`) | yes | yes | no | no | 3 files |
 | typecheck | tsgo | tsgo | no | tsc and tsgo | tsc and tsgo |
 | lint | yes | yes | no | yes | yes |
@@ -35,6 +37,8 @@ The owner's PRs get two gates: local `bun run pre-pr` and the cloud `unit-gate` 
 `release.yml` (the tag) repeats rove unit, socket, behavior, render and visual; `nightly.yml` does the same. Both run the whole render track in one process on macOS, which no other gate does: a test that only passes in its own shard fails there first. `mod-windows.yml` runs the mod acceptance against the checked-out head only. `ios.yml`, `android.yml`, `desktop.yml`, `mod-windows.yml` and `docs-site.yml` have their own path filters; `mod-windows.yml` and `docs-site.yml` also run in `pre-pr` when their paths change (mod acceptance only with `--full` on Windows). `web:shots`, `web:gpu-flicker`, `e2e:browser-place`, `e2e:files`, `perf:measure` and `playwright test` without `ROVE_VISUAL` are in no gate.
 
 The browser walks (`web:align` and the `e2e:*` ones) open a production build of rove-web, not a dev server. `pre-pr` builds it once per run into that run's own temp directory and every walk of the run opens that copy; a walk started by hand builds its own. No build outlives its run, so a walk never sees an older one. `e2e/web-site.ts` owns this.
+
+The minifier rewrites colours, so a theme can break in the published build alone. Every rove-web build fails when a colour picked with `light-dark()` is left in the finished CSS (`vite.config.ts`). `bun e2e/web-themes.ts` in `packages/rove-harness` then opens the main pages at 1440 and 390 px in both themes, and fails on a colour variable that is the same in both, a large area painted for the other theme, or text with a contrast below 3. Not a `pre-pr` gate.
 
 To run walks on GitHub instead of this machine, start `browser-walks.yml` by hand; nothing else starts it:
 

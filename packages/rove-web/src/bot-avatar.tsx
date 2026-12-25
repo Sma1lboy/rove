@@ -109,6 +109,7 @@ const PlushFace = memo(function PlushFace(props: {
       state={PLUSH_STATE[pose]}
       follow={follow}
       fps={follow ? undefined : LIST_FPS}
+      paused={pose === "idle" || pose === "asleep"}
       frozenAt={props.still || reduced ? 1 : undefined}
       transition="warp"
     />

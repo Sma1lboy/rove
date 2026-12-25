@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test"
+import { WorktreePathTakenError } from "@sma1lboy/rove-core/orchestrator/errors.ts"
 import { locale } from "../src/i18n/index.ts"
 import { FakeSocket, connected, fakePage } from "./fixtures/fake-bridge-socket.ts"
 
@@ -26,6 +27,18 @@ test("a write refused because the disk is full says so in words", async () => {
 test("a write refused for lack of permission says so and keeps the path", async () => {
   expect(await refusedWith("EACCES: permission denied, open '/w/a.txt'")).toBe(
     "Rove has no permission to read or write this: EACCES: permission denied, open '/w/a.txt'",
+  )
+})
+
+test("a file Rove may not touch is named by its path alone", async () => {
+  expect(await refusedWith("Rove is not allowed to do this with /w/a.txt")).toBe(
+    "Rove has no permission to read or write this: /w/a.txt",
+  )
+})
+
+test("a folder standing where the session's was is named, with what to do", async () => {
+  expect(await refusedWith(new WorktreePathTakenError("/w/otter").message)).toBe(
+    "Another folder is where this session's was. Move or rename it, then try again: /w/otter",
   )
 })
 

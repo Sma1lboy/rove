@@ -5,6 +5,7 @@ import { type BotLook, newLook } from "@sma1lboy/rove-core/bots/look.ts"
 import {
   DEFAULT_BOT_ENGINE,
   botCheckins,
+  botEffortLevels,
   botEngine,
   ensureBotSession,
   removeBot,
@@ -57,8 +58,9 @@ import { canonicalEngineTab } from "@sma1lboy/rove-daemon/daemon/stores/engine-t
 import { invalidateBotsCache } from "../../feeds/bot-cache.ts"
 import { BridgeError } from "../../transport/protocol.ts"
 import { flag, oneOf, optText, tabId, taskId, taskOrigin, text } from "../args.ts"
+import { optEffort, optModel } from "../tasks/tasks-shared.ts"
 import type { Args, BridgeApi, OpTable } from "../types.ts"
-import { magpieModel, restartKeepingConversation } from "./bot-engine-restart.ts"
+import { checkBotEffort, magpieModel, restartKeepingConversation } from "./bot-engine-restart.ts"
 import { moveBotEngine, switchPlan } from "./bot-engine-switch.ts"
 
 const FILE_MAX = 256 * 1024
@@ -126,10 +128,11 @@ async function makeBot(args: Args, api: BridgeApi, asks: boolean) {
       throw new BridgeError("NOT_FOUND", "Claude Code is not installed on this machine. Install it, then add the bot.")
     })
   }
+  if (!old) checkBotEffort(engine, optEffort(args))
   if (args.checkins !== undefined && typeof args.checkins !== "boolean")
     throw new BridgeError("BAD_ARGS", "checkins must be true or false")
   const base = { engine, cli: ROVE_PRODUCT_NAME, ...(args.checkins === false ? { checkins: false } : {}), asks }
-  const bot =
+  let bot =
     old ??
     (args.template === ROVE_BOT
       ? createBot({ ...base, name: "Rove", id: ROVE_BOT, prompt: roveBotPrompt(ROVE_PRODUCT_NAME) })
@@ -139,6 +142,9 @@ async function makeBot(args: Args, api: BridgeApi, asks: boolean) {
           prompt: optText(args, "prompt", 8000) ?? "",
           ...(args.look === undefined ? {} : { look: lookOf(args) }),
         }))
+  const model = old ? undefined : optModel(args)
+  const effort = old ? undefined : optEffort(args)
+  if (model || effort) bot = updateBot(bot.id, { model, effort })
   invalidateBotsCache()
   if (asks && getBot(bot.id)?.startMode !== "default")
     throw new BridgeError("ASK_FIRST_NOT_KEPT", "Could not set this bot to ask before it acts. Nothing ran.")
@@ -231,18 +237,19 @@ export const chatOps: OpTable = {
         null
       const models = live?.models ?? null
       const window = bot?.compactWindow
-      const compactWindow = window ? { compactWindow: window } : {}
-      if (live?.model) return { engine, model: live.model, source: "live", models, ...compactWindow }
-      if (task?.model) return { engine, model: task.model, source: "configured", models, ...compactWindow }
+      const effort = bot ? bot.effort : task?.modelEffort
+      const pins = { ...(window ? { compactWindow: window } : {}), ...(effort ? { effort } : {}) }
+      if (live?.model) return { engine, model: live.model, source: "live", models, ...pins }
+      if (task?.model) return { engine, model: task.model, source: "configured", models, ...pins }
       const worktree = task?.worktreePath
       if (engine && worktree && !api.machineOf?.(id) && !isRemoteWorkspace(worktree)) {
         const pinned = tabRow?.kind === "engine" ? (tabRow.sessionId ?? undefined) : undefined
         const observed = await chatDeps
           .historyModel(engine, worktree, pinned, task ? taskOrigin(api, task) : undefined, tabRow?.id ?? tab)
           .catch(() => null)
-        if (observed) return { engine, model: observed, source: "history", models, ...compactWindow }
+        if (observed) return { engine, model: observed, source: "history", models, ...pins }
       }
-      return { engine, model: null, source: "default", models, ...compactWindow }
+      return { engine, model: null, source: "default", models, ...pins }
     },
   },
 
@@ -257,7 +264,9 @@ export const chatOps: OpTable = {
       const magpie = status.ready
         ? { ready: true, models: status.models, icon }
         : { ready: false, reason: status.reason, icon }
-      return { engines: headlessEngineIds(), defaultEngine: DEFAULT_BOT_ENGINE, magpie }
+      const engines = headlessEngineIds()
+      const effortLevels = Object.fromEntries([...engines, MAGPIE_ENGINE].map((id) => [id, botEffortLevels(id)]))
+      return { engines, defaultEngine: DEFAULT_BOT_ENGINE, magpie, effortLevels }
     },
   },
 

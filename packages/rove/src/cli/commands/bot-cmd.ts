@@ -1,7 +1,13 @@
 import { parseArgs } from "node:util"
 import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
 import { SUBCOMMAND_VERBS } from "@sma1lboy/rove-api/cli/subcommands.ts"
-import { ensureBotSession, setBotModel } from "@sma1lboy/rove-core/bots/session.ts"
+import {
+  botEffortLevels,
+  botEngine,
+  ensureBotSession,
+  setBotEffort,
+  setBotModel,
+} from "@sma1lboy/rove-core/bots/session.ts"
 import { type BotRecord, botHome, getBot, listBots, updateBot } from "@sma1lboy/rove-core/bots/store.ts"
 import { openDaemonSession } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import { hasHelpFlag } from "@sma1lboy/rove-core/lib/pure/argv.ts"
@@ -13,7 +19,7 @@ const CLI = `${ROVE_PRODUCT_NAME} bot`
 
 export const USAGE = `Usage:
   ${CLI} create NAME [--prompt TEXT | --soul-file PATH] [--hello TEXT] [--id ID] [--engine ENGINE]
-                    [--model MODEL] [--look JSON] [--no-hello] [--json]
+                    [--model MODEL] [--effort LEVEL] [--look JSON] [--no-hello] [--json]
                                       make the bot, open its session and have it greet you.
                                       --prompt: what it is for (goes into its SOUL.md);
                                       --soul-file: its whole SOUL.md; --hello: the first thing it does
@@ -23,9 +29,10 @@ export const USAGE = `Usage:
   ${CLI} list [--json]
   ${CLI} show ID [--json]
   ${CLI} open ID [--json]             make sure the bot has its pinned session; prints the task id
-  ${CLI} set ID --model MODEL [--json]
-                                      run the bot on another model from now on; a running
-                                      conversation switches at once
+  ${CLI} set ID [--model MODEL] [--effort LEVEL] [--json]
+                                      run the bot on another model or effort from now on. A
+                                      running conversation switches model at once; a Codex bot
+                                      also switches effort at once, others at their next start
   ${CLI} pause ID | resume ID
 
 A bot is a standing personal agent: a home directory under ~/.rove/bots/<id>/ with SOUL.md (who it
@@ -57,6 +64,7 @@ interface BotParsedValues {
   "soul-file"?: string
   hello?: string
   model?: string
+  effort?: string
   look?: string
   "no-hello"?: boolean
   json?: boolean
@@ -75,7 +83,7 @@ async function runBotCreate(
       [
         verb === "create" ? "--name" : "--from",
         arg,
-        ...(["id", "engine", "prompt", "soul-file", "hello", "model", "look"] as const).flatMap((flag) =>
+        ...(["id", "engine", "prompt", "soul-file", "hello", "model", "effort", "look"] as const).flatMap((flag) =>
           values[flag] ? [`--${flag}`, values[flag]] : [],
         ),
         ...(values["no-hello"] ? ["--no-hello"] : []),
@@ -100,15 +108,24 @@ async function runBotCreate(
   }
 }
 
-async function runBotSetModel(bot: BotRecord, values: BotParsedValues): Promise<void> {
+async function runBotSet(bot: BotRecord, values: BotParsedValues): Promise<void> {
   const model = values.model?.trim()
-  if (!model) throw new UsageError("set needs --model MODEL")
+  const effort = values.effort?.trim()
+  if (!model && !effort) throw new UsageError("set needs --model MODEL or --effort LEVEL")
+  const levels = botEffortLevels(botEngine(bot))
+  if (effort && !levels.includes(effort))
+    throw new UsageError(`${botEngine(bot)} takes ${levels.join(", ") || "no effort setting"}, not ${effort}`)
   const session = await openDaemonSession()
   try {
     const tab = bot.taskId ? canonicalEngineTab(readTabsSnapshot(bot.taskId)?.tabs ?? [])?.id : undefined
-    const { taskId, live } = await setBotModel(session.client, bot, model, tab)
+    const set = [
+      ...(model ? [{ name: model, ...(await setBotModel(session.client, bot, model, tab)) }] : []),
+      ...(effort ? [{ name: effort, ...(await setBotEffort(session.client, bot, effort, tab)) }] : []),
+    ]
     const next = getBot(bot.id) ?? bot
-    print(values.json, { bot: next, taskId, live }, `${line(next)}  ${model}${live ? "  (switched now)" : ""}`)
+    const live = set.every((one) => one.live)
+    const said = set.map((one) => `${one.name}${one.live ? "  (switched now)" : ""}`).join("  ")
+    print(values.json, { bot: next, taskId: set[0]?.taskId, live }, `${line(next)}  ${said}`)
   } finally {
     session.close()
   }
@@ -132,6 +149,7 @@ export async function runBotSubcommand(argv: readonly string[]): Promise<void> {
         "soul-file": { type: "string" },
         hello: { type: "string" },
         model: { type: "string" },
+        effort: { type: "string" },
         look: { type: "string" },
         "no-hello": { type: "boolean" },
         json: { type: "boolean" },
@@ -159,7 +177,7 @@ export async function runBotSubcommand(argv: readonly string[]): Promise<void> {
       }
       return
     }
-    if (verb === "set") return await runBotSetModel(bot, values)
+    if (verb === "set") return await runBotSet(bot, values)
     const next = updateBot(bot.id, { paused: verb === "pause" })
     print(values.json, { bot: next }, line(next))
   } catch (err) {

@@ -173,13 +173,17 @@ export function columnWeights(panel: TaskPanel): number[] {
   return raw.map((w) => (w / sum) * WEIGHT_TOTAL)
 }
 
-export function setWidths(panel: TaskPanel, widths: readonly number[]): TaskPanel {
+export function setWidths(
+  panel: TaskPanel,
+  widths: readonly number[],
+  kinds: readonly PanelKind[] = panel.columns.map((col) => col.kind),
+): TaskPanel {
   const total = widths.reduce((a, b) => a + b, 0)
-  if (widths.length !== panel.columns.length || !(total > 0)) return panel
+  if (widths.length !== kinds.length || !(total > 0)) return panel
   const weights = Object.fromEntries(
-    panel.columns.map((col, i) => [col.kind, Math.round(((widths[i] as number) / total) * 1000) / 1000]),
+    kinds.map((kind, i) => [kind, Math.round(((widths[i] as number) / total) * 1000) / 1000]),
   )
-  const same = panel.columns.every((col) => Math.abs((panel.weights[col.kind] ?? 0) - (weights[col.kind] ?? 0)) < 0.001)
+  const same = kinds.every((kind) => Math.abs((panel.weights[kind] ?? 0) - (weights[kind] ?? 0)) < 0.001)
   return same ? panel : { ...panel, weights }
 }
 

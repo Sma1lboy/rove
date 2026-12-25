@@ -14,21 +14,27 @@ Settings → Engines lists the engines installed on this machine. Your default e
 |---|---|---|
 | `claude` | `low`, `medium`, `high`, `xhigh`, `max` | `--effort <level>` |
 | `codex` | `low`, `medium`, `high`, `xhigh`, `max`, `ultra`, `persistent` | `-c model_reasoning_effort=<level>` |
-| `pi`, `omp` | `off`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max` (`omp` adds `auto`) | `--thinking <level>` |
-| `antigravity` | `low`, `medium`, `high`, `xhigh`, `max` | `--effort <level>` |
+| `pi`, `omp` | `off`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max` (`omp` adds `persistent` and `auto`) | `--thinking <level>` |
+| `antigravity` | `none`, `low`, `medium`, `high`, `xhigh`, `max` | `--effort <level>` |
 | `qodercli` | `low`, `medium`, `high`, `xhigh`, `max` | `--reasoning-effort <level>` |
 | `codebuddy` | `minimal`, `low`, `medium`, `high`, `xhigh`, `max` | `--effort <level>` |
 | `vibe` | `off`, `low`, `medium`, `high`, `xhigh`, `max` | `--thinking <level>` |
 
 For Antigravity, model ids with a tier suffix (such as `gemini-4-neon-high`) override `--effort`. Pin the bare id (such as `gemini-4-neon`) to control tier with effort.
 
-Set effort in three places:
+Cursor Agent has no effort flag. Some of its models take one inside the model name: `--model 'claude-opus-4-8[effort=high]'`.
+
+Set effort in these places:
 
 - `rove api add --effort LEVEL` (reaches the first turn)
 - Sidebar row menu → **Change engine** (`←`/`→`, clear with **engine default**)
 - `rove api update --task-id ID --effort LEVEL`
+- `rove api tab-new --kind engine --effort LEVEL` and `rove api send --replace --effort LEVEL`, for one conversation
+- `rove bot set ID --effort LEVEL`, for a Claude or Codex [bot](BOTS.md)
 
-Engines without effort support ignore this setting.
+A new conversation in the same worktree starts on its parent's model and effort. On another engine it takes the nearest level that engine has, and that engine's default model. An engine with no levels starts without one. A different command that writes its own model or effort (`codex -m gpt-x`, or a preset with `--effort high`) takes neither from the parent; a command of the same engine that writes neither takes both.
+
+When several engines run the same prompt (`rove api add --agents claude:1,codex:1`), `--effort` works the same way: each engine takes its nearest level. Set them apart with `--agent-models claude=opus,codex=gpt-6.3-astra` and `--agent-efforts claude=high,codex=ultra`.
 
 ## Model
 

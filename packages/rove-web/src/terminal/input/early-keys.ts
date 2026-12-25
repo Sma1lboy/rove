@@ -1,7 +1,10 @@
 import { useEffect, useRef } from "react"
 import type { BridgeClient } from "../../bridge.ts"
 import { t } from "../../i18n/index.ts"
+import { chordCandidates } from "../../keys/chord.ts"
 import { type EscapePress, terminalMayFocus } from "../../keys/esc-interrupt.ts"
+import { hud } from "../../keys/prefix-state.ts"
+import { userKeys } from "../../keys/user-keys.ts"
 import { covered } from "../../lib/focus-trap.ts"
 import { useStore } from "../../store.ts"
 import { toast } from "../../ui.ts"
@@ -45,6 +48,42 @@ export class EarlyKeys {
   }
 }
 
+const secondStrokeDue = (): boolean => hud.get().guide?.kind === "prefix"
+const lastRun = (): number => hud.get().entries.at(-1)?.id ?? 0
+
+function startsPrefix(e: KeyboardEvent): boolean {
+  const strokes = chordCandidates(e)
+  return userKeys.get().prefix.firstStrokes.some((first) => strokes.includes(first))
+}
+
+export function catchEarlyKeys(free: () => boolean, take: (key: string) => void): () => void {
+  let seen = lastRun()
+  let shortcutRan = false
+  const stopWatching = hud.subscribe(() => {
+    if (lastRun() > seen) shortcutRan = true
+    seen = Math.max(seen, lastRun())
+  })
+  const onKey = (e: KeyboardEvent) => {
+    if (secondStrokeDue() || startsPrefix(e)) return
+    if (e.ctrlKey || e.metaKey || e.altKey) {
+      setTimeout(() => {
+        if (e.defaultPrevented) shortcutRan = true
+      })
+      return
+    }
+    const key = shortcutRan ? null : earlyKey(e)
+    if (key === null || !free()) return
+    e.preventDefault()
+    e.stopImmediatePropagation()
+    take(key)
+  }
+  window.addEventListener("keydown", onKey, { capture: true })
+  return () => {
+    stopWatching()
+    window.removeEventListener("keydown", onKey, { capture: true })
+  }
+}
+
 export function useEarlyKeys(
   client: BridgeClient,
   stream: string,
@@ -71,15 +110,11 @@ export function useEarlyKeys(
       early.current?.hand({ stream: handle.stream, asking: askingNow.current }, (key) => handle.term.input(key, true))
       return
     }
-    const onKey = (e: KeyboardEvent) => {
-      const keys = early.current
-      const key = earlyKey(e)
-      if (!keys || key === null || covered() || !terminalMayFocus()) return
-      e.preventDefault()
-      e.stopImmediatePropagation()
-      keys.take(key)
-    }
-    window.addEventListener("keydown", onKey, { capture: true })
-    return () => window.removeEventListener("keydown", onKey, { capture: true })
-  }, [catching, handle])
+    return catchEarlyKeys(
+      () => !covered() && terminalMayFocus(),
+      (key) => {
+        if (early.current?.stream === stream) early.current.take(key)
+      },
+    )
+  }, [catching, handle, stream])
 }

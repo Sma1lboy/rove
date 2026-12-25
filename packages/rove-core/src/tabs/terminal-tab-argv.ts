@@ -1,6 +1,9 @@
 import {
+  type EngineLaunchSpec,
+  type EnginePinSource,
   engineForkArgv,
   engineResumeArgv,
+  inheritedPins,
   withPinnedSessionId,
 } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
 import { trustEngineWorktree } from "@sma1lboy/rove-core/engine/core/trust-worktree.ts"
@@ -13,6 +16,17 @@ import {
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { TabSpawn } from "./terminal-tab-spawn"
 import type { EngineTab, TabsState, TerminalTab } from "./terminal-tabs-core"
+
+export function pinnedTabSpec(tab: EngineTab, task: EnginePinSource): EngineLaunchSpec | null {
+  if (!tab.engineCommand && !tab.vendor) return null
+  const pins = inheritedPins(task, { vendor: tab.vendor, command: tab.engineCommand })
+  return {
+    command: tab.engineCommand,
+    vendor: tab.vendor ?? task.vendor,
+    effort: tab.modelEffort ?? pins.modelEffort,
+    model: tab.model ?? pins.model,
+  }
+}
 
 export function engineTabArgv(
   tab: EngineTab,

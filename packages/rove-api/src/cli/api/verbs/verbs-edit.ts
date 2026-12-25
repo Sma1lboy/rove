@@ -424,7 +424,7 @@ export const EDIT_VERBS: readonly VerbSpec[] = [
         type: "string",
         placeholder: "LEVEL",
         description:
-          "Reasoning effort level the task's engine declares (codex: none/low/medium/high/xhigh/max; pi, omp: off/minimal/low/medium/high/xhigh/max; claude: low/medium/high/xhigh/max). BAD_EFFORT names the accepted levels.",
+          "Reasoning effort level the task's engine declares (claude: low/medium/high/xhigh/max; codex: low/medium/high/xhigh/max/ultra/persistent; pi: off/minimal/low/medium/high/xhigh/max; omp adds persistent and auto; `engine-list` shows every engine's). BAD_EFFORT names the accepted levels.",
       },
       {
         name: "pinned",

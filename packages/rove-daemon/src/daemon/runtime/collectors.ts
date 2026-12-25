@@ -60,6 +60,7 @@ const DEFAULT_UPDATE_POLL_MS = 6 * 60 * 60 * 1000
 
 export interface DaemonCollectorOptions {
   readonly homeDir?: string
+  readonly isViewed?: (taskId: string) => boolean
   readonly checkUpdate?: () => Promise<UpdateInfo | null>
   readonly updatePollMs?: number
   readonly autoTitlePollMs?: number
@@ -314,7 +315,7 @@ function startWatcherAndTelemetryCollectors(
       bus,
       options.worktreeChangesTickMs ?? DEFAULT_WORKTREE_CHANGES_TICK_MS,
       () => hasSubscribersFor("worktree.changes"),
-      activity ? () => activity.workingTaskIds() : undefined,
+      activity ? () => activity.changingTaskIds(options.isViewed ?? (() => false)) : undefined,
     ),
     startLowDiskWatch(
       { listTasks: () => orch.listTasks(), readDisk, publish: (n) => bus.publish("notice.event", n), now: Date.now },

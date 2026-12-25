@@ -17,8 +17,7 @@ import { awaitEngineInput, inputBoxShown } from "./hosted-screen-readiness.ts"
 import { type HostedSessionRpc, listHostedSessionsOrNull, writeHosted } from "./hosted-session-host.ts"
 import { PASTE_READY_POLL_MS, PASTE_READY_TIMEOUT_MS, bracketedPasteActive, encodePaste } from "./paste-readiness.ts"
 import { type EnginePresence, enginePresence, noEngineMessage } from "./session-engine-presence.ts"
-
-const SUBMIT_DELAY_MS = 150
+import { squash, untilTypedTextSeen } from "./typed-text-seen.ts"
 
 export interface HostedPromptDeliveryOpts {
   readonly images?: readonly string[]
@@ -38,23 +37,19 @@ const CONFIRM_TAIL_CHARS = 24
 const CONFIRM_TIMEOUT_MS = 2_000
 const CONFIRM_POLL_MS = 100
 
-function flatten(text: string): string {
-  return text.replace(/\s+/g, " ")
-}
-
 async function confirmPromptLanded(
   rpc: HostedSessionRpc,
   key: string,
   prompt: string,
   sinceOffset: number,
 ): Promise<boolean> {
-  const tail = flatten(prompt).trim().slice(-CONFIRM_TAIL_CHARS)
+  const tail = squash(prompt).slice(-CONFIRM_TAIL_CHARS)
   if (tail.length === 0) return false
   const deadline = Date.now() + CONFIRM_TIMEOUT_MS
   for (;;) {
     const peek = await rpc.request<PtyPeekResult>("pty.peek", { key, sinceOffset })
     if (!peek.alive) return false
-    if (flatten(Buffer.from(peek.data, "base64").toString("utf8")).includes(tail)) return true
+    if (squash(Buffer.from(peek.data, "base64").toString("utf8")).includes(tail)) return true
     if (Date.now() >= deadline) return false
     await new Promise((resolve) => setTimeout(resolve, CONFIRM_POLL_MS))
   }
@@ -184,9 +179,11 @@ export async function writeHostedPrompt(
       bytes += await pasteImages(rpc, key, opts.images, capabilities.firstPromptImages.ready)
       await engine.requireUp(true)
     }
+    const plain = bracketed && !opts?.images?.length
+    const before = plain ? (await listHostedSessionsOrNull(rpc))?.find((row) => row.key === key)?.totalBytes : undefined
     const typed = prompt ? await typeInto(rpc, key, data, Boolean(opts?.images?.length)) : undefined
     if (typed === false) return null
-    await new Promise((resolve) => setTimeout(resolve, SUBMIT_DELAY_MS))
+    await untilTypedTextSeen(rpc, key, prompt, before)
     if (typed === undefined && (await rpc.request<PtyPeekResult>("pty.peek", { key })).alive === false) return null
     await engine.requireUp(true)
     const sent = await typeInto(rpc, key, `${capabilities?.beforePromptSubmit ?? ""}\r`, true)

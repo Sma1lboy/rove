@@ -24,7 +24,8 @@ async function webTerminal() {
     ext.resize(cols, rows, 17, 37)
     return out
   }
-  return { send, resize, ext }
+  const shown = () => term.viewport().viewportRows.map((row) => row.text.trimEnd())
+  return { send, resize, ext, shown }
 }
 
 test("graphemes are one wide cell, as in Ghostty, and stay so after a full reset", async () => {
@@ -52,6 +53,28 @@ test("pixel size queries and in-band resize reports use the cell metrics in devi
   expect(t.send("\x1b[18t")).toBe("\x1b[8;24;80t")
   expect(t.send("\x1b[?2048h")).toBe(`\x1b[48;24;80;${24 * 37};${80 * 17}t`)
   expect(t.resize(100, 30)).toBe(`\x1b[48;30;100;${30 * 37};${100 * 17}t`)
+})
+
+for (const [what, words] of [
+  ["short lines", "of the terminal"],
+  ["lines that wrap", "of the terminal, long enough to wrap when held upright"],
+])
+  test(`a phone turned to landscape and back shows the same screen again: ${what}`, async () => {
+    const t = await webTerminal()
+    t.resize(42, 21)
+    t.send(`${Array.from({ length: 40 }, (_, i) => `line ${i} ${words}\r\n`).join("")}$ `)
+    const upright = t.shown()
+    expect(upright.filter(Boolean)).toHaveLength(21)
+    t.resize(49, 5)
+    t.resize(42, 21)
+    expect(t.shown()).toEqual(upright)
+  })
+
+test("a program that asked for resize reports gets one, with the final size, when the phone turns back", async () => {
+  const t = await webTerminal()
+  t.resize(49, 5)
+  t.send("\x1b[?2048h")
+  expect(t.resize(42, 21)).toBe(`\x1b[48;21;42;${21 * 37};${42 * 17}t`)
 })
 
 test("the web terminal reports 2027 set, 2031 and 2048 reset, as Ghostty does and the daemon answers for it", async () => {

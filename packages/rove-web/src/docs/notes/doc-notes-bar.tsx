@@ -14,6 +14,7 @@ import { dropDraft } from "../../terminal/composer/form-draft.ts"
 import { menu, toast } from "../../ui.ts"
 import { Chip } from "../../ui/controls/chip.tsx"
 import { NoteRow } from "../../ui/review/note-row.tsx"
+import { PANE_SCROLL } from "../../ui/shell/pane.tsx"
 import { followDoc, sessionName } from "./doc-followers.tsx"
 import {
   type DocNote,
@@ -132,7 +133,7 @@ export function DocNotesBar({
           </Button>
         </div>
       )}
-      <div className="min-h-0 overflow-y-auto">
+      <div className={PANE_SCROLL}>
         <Fold open={open}>
           <ul className="m-0 list-none p-0 pb-1">
             {notes.map((note) => (
