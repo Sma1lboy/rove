@@ -139,7 +139,9 @@ export function Sidebar({
                     }}
                   >
                     <Icon name={item.icon} size="md" className="mr-2" />
-                    <span className={cn("flex-1 truncate", HIDE)}>{item.label}</span>
+                    <span className={cn("flex-1 truncate", HIDE)} data-tip={item.label} data-tip-cut="">
+                      {item.label}
+                    </span>
                     {item.count !== undefined && <span className={cn(COUNT, HIDE)}>{item.count}</span>}
                     {kids && <Chevron right={!shown} className={cn("mr-1 ml-2 text-subtle-foreground", HIDE)} />}
                   </button>
