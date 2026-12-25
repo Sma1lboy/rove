@@ -25,7 +25,7 @@ export const DOC_VERSION_ACTIONS = "flex flex-wrap gap-1.5 px-2 py-1"
 
 export const DOC_FILES = "flex h-44 flex-none flex-col overflow-y-auto rounded-overlay bg-secondary p-1.5"
 
-export const DOC_PAGE_FRAME = "h-[44vh] min-h-40 w-full shrink rounded-item border-hairline border-border/60 bg-white"
+export const DOC_PAGE_FRAME = "h-[44vh] min-h-40 w-full shrink rounded-item border-hairline border-border/60 bg-[white]"
 
 export const SOURCE_BAR =
   "flex flex-none items-center gap-x-3 px-2.5 py-1 w-narrow:order-last w-narrow:gap-x-1 w-narrow:border-t-hairline w-narrow:border-border w-narrow:bg-background"

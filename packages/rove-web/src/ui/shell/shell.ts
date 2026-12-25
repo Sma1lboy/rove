@@ -53,7 +53,7 @@ export const railFrame = (flushTop = false): string =>
 
 export const RAIL_FRAME = railFrame(false)
 
-export const PAGE_CANVAS = "[--paper:var(--canvas)] bg-background"
+export const PAGE_CANVAS = "on-canvas [--paper:var(--canvas)] bg-background"
 export const WORKSPACE_FRAME =
   "rail-folded:col-2 panel-expanded:invisible panel-expanded:col-2 narrow-sidebar:hidden narrow-content:motion-safe:animate-push-in narrow-back:motion-safe:animate-push-in narrow-back:z-1 narrow-back:col-1 narrow-back:translate-x-(--back-x) narrow-back:bg-background narrow-back:shadow-dialog"
 export const SIDE_PANEL_FRAME = `${PANE_HAIRLINE.panelLeft} rail-folded:col-3 panel-expanded:z-2 panel-expanded:col-[2/-1] panel-expanded:bg-background panel-expanded:pl-2`
@@ -183,7 +183,7 @@ export const TERM_SNAPSHOT =
 export const termNotice = (error: boolean): string =>
   `absolute right-2.5 bottom-2.5 z-5 flex max-w-[calc(100%-20px)] flex-wrap items-center gap-x-3 gap-y-1 rounded-overlay border-hairline border-border/60 bg-popover px-3.5 py-1.5 font-sans text-meta shadow-popover ${FONT_RESET} ${error ? "text-destructive" : "text-muted-foreground"} [&_.link:disabled]:pointer-events-none [&_.link:disabled]:opacity-60 [&_button]:whitespace-nowrap`
 
-export const INTERRUPTED_NOTICE = `narrow:min-h-13 narrow:rounded-panel narrow:bg-panel narrow:px-4 narrow:text-body narrow:text-foreground narrow:[&_button]:min-h-11 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-item bg-secondary px-2 py-1.5 font-sans text-meta ${FONT_RESET} text-muted-foreground [&_button]:whitespace-nowrap`
+export const INTERRUPTED_NOTICE = `narrow:min-h-13 narrow:rounded-panel narrow:border-hairline narrow:border-border/60 narrow:bg-panel narrow:px-4 narrow:text-body narrow:text-foreground narrow:[&_button]:min-h-11 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-item bg-secondary px-2 py-1.5 font-sans text-meta ${FONT_RESET} text-muted-foreground [&_button]:whitespace-nowrap`
 
 export const STATUS_BAR = `col-span-full touch:[&_.link]:after:inset-[-2px_-6px_-4px] flex min-w-0 items-center gap-2 [border-top:var(--hairline)_solid_var(--line)] bg-card px-3 py-1 font-sans text-meta ${FONT_RESET} whitespace-nowrap text-muted-foreground`
 export const connDot = (retrying: boolean): string =>
@@ -235,7 +235,8 @@ export const WORDMARK =
 export const BRACKET = "text-primary"
 
 export const CONNECT = "grid h-full place-items-center bg-canvas p-6"
-export const CONNECT_CARD = "flex w-[min(460px,100%)] flex-col gap-3 rounded-panel bg-panel p-6 [&_p]:m-0"
+export const CONNECT_CARD =
+  "flex w-[min(460px,100%)] flex-col gap-3 rounded-panel border-hairline border-border/60 bg-panel p-6 [&_p]:m-0"
 
 export const REMOTE_NOTICE = `flex flex-col gap-2 p-3.5 text-left font-sans text-meta ${FONT_RESET} leading-[1.5]`
 export const CHAT_MAIN = "flex min-h-0 min-w-0 flex-1"

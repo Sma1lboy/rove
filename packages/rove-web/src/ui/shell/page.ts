@@ -9,18 +9,20 @@ export const PAGE_BODY = "mt-3"
 export const PAGE_BODY_FILL = "mt-3 flex min-h-0 flex-1 flex-col"
 export const PG_TOP =
   "flex flex-wrap items-start justify-between gap-x-4 gap-y-2 panel-closed:pr-[var(--shell-inset-right,0px)] [&_.page-title]:m-0"
-export const ON_CANVAS = "[&_:is(button:not([role=tab],[role=radio]),input)]:[--inset:var(--panel)]"
-export const PG_EMPTY = `my-10 flex animate-blur-in flex-col items-center gap-3 text-center font-sans text-body text-muted-foreground motion-reduce:animate-none ${ON_CANVAS}`
+export const PG_EMPTY =
+  "my-10 flex animate-blur-in flex-col items-center gap-3 text-center font-sans text-body text-muted-foreground motion-reduce:animate-none"
 export const PG_GROUP_LABEL =
   "m-0 flex items-center gap-2 px-2 pb-1 font-sans text-meta font-medium normal-nums text-muted-foreground narrow:px-4"
 export const PAGE_NOTE = "m-0 text-body text-muted-foreground"
 export const PG_SUB = "m-0 text-meta text-muted-foreground"
-export const PG_ACTIONS = `flex flex-wrap items-center gap-2 ${ON_CANVAS}`
-export const PG_CARD = "narrow:flex-none narrow:overflow-hidden narrow:rounded-panel narrow:bg-panel"
+export const PG_ACTIONS = "flex flex-wrap items-center gap-2"
+export const PG_CARD =
+  "narrow:flex-none narrow:overflow-hidden narrow:rounded-panel narrow:border-hairline narrow:border-border/60 narrow:bg-panel"
 export const PG_CARD_ROW =
   "narrow:not-first:before:pointer-events-none narrow:not-first:before:absolute narrow:not-first:before:top-0 narrow:not-first:before:right-0 narrow:not-first:before:border-t-hairline narrow:not-first:before:border-border narrow:relative narrow:rounded-none narrow:border-0"
 export const PG_LIST = `flex flex-col ${PG_CARD}`
-export const PG_TOOLBAR = `mb-3 flex flex-wrap items-center justify-between gap-2 border-b-hairline border-line pb-3 narrow:mb-0 narrow:border-0 narrow:pb-0 ${ON_CANVAS}`
+export const PG_TOOLBAR =
+  "mb-3 flex flex-wrap items-center justify-between gap-2 border-b-hairline border-line pb-3 narrow:mb-0 narrow:border-0 narrow:pb-0"
 export const PG_NOTICE = "mx-0 mt-2 mb-0 text-meta leading-[inherit]"
 
 export const pgRowClass = (cursor: boolean): string =>

@@ -46,7 +46,7 @@ export const chipClass = (on = false): string =>
   `inline-flex min-w-0 max-w-[28ch] narrow:max-w-full ${CHIP_FLOOR} items-center gap-1.5 overflow-hidden rounded-control ${CHIP_PRESS} border-hairline px-2.5 py-0.75 text-ellipsis whitespace-nowrap touch:py-1.75 touch:min-h-11 narrow:min-h-11 narrow:text-meta hover:bg-accent hover:text-foreground aria-expanded:bg-accent aria-expanded:text-foreground ${
     on
       ? "border-transparent bg-primary-soft text-primary"
-      : "border-transparent text-muted-foreground narrow:bg-secondary"
+      : "border-transparent text-muted-foreground narrow:bg-control"
   }`
 export const TOGGLE_DISABLED = "disabled:cursor-default disabled:opacity-60"
 export const dictateChip = (recording: boolean): string =>
