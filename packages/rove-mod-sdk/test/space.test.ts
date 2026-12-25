@@ -47,6 +47,7 @@ describe("space data", () => {
     expect(code(() => space.write([{ key: "a", value: 1 }], viewer))).toBe("SPACE_FORBIDDEN")
     for (const actor of [owner, guest])
       expect(code(() => space.write([{ key: "ext/npm", value: 1 }], actor))).toBe("SPACE_FORBIDDEN")
+    expect(() => space.write([{ key: "ext/npm", value: 1 }], owner)).toThrow(/only an agent or the space's own process.*Use a key/)
     expect(space.write([{ key: "ext/npm", value: 1 }], mod).rev).toBe(1)
   })
 
