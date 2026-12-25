@@ -1,0 +1,18 @@
+{
+  "use": "For the top of a card about one thing you connect or configure: an integration, an engine, a machine. Put its buttons in as children.",
+  "avoid": "For a plain heading over a list, use Section. For one setting with one control, use a Row from Settings rows.",
+  "keys": [],
+  "related": ["section", "settings-rows", "chip", "button"],
+  "zh": {
+    "description": "卡片的头部，用在一个可以连接或配置的东西上：一个标记、它的名字和可选的徽标、名字下面的一行说明，右边放按钮，放不下时按钮会换到下一行。",
+    "use": "卡片讲的是一个可以连接或配置的东西时，用它做头部：一个集成、一个引擎、一台机器。按钮作为 children 放进去。",
+    "avoid": "只是列表上面的一个小标题，用 Section。一项设置配一个控件，用 Settings rows 里的 Row。",
+    "keys": [],
+    "examples": {
+      "badge": "带徽标",
+      "mark": "带标记",
+      "action": "带按钮",
+      "wraps": "按钮换行"
+    }
+  }
+}

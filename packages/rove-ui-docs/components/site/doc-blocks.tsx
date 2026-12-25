@@ -52,7 +52,7 @@ export function Keys({ rows }: { rows: readonly (readonly [string, string])[] })
           <tr key={keys} className="group/row">
             <td className="rounded-l-item px-4 py-2 align-top group-hover/row:bg-accent">
               <span className="flex flex-wrap items-center gap-1">
-                {keys.split(" ").map((part, i) =>
+                {(keys.match(/Page Up|Page Down|\S+/g) ?? []).map((part, i) =>
                   part === "/" ? (
                     <span key={`${i}-or`} className="text-subtle-foreground">
                       /

@@ -1,0 +1,23 @@
+{
+  "use": "For a list where you tick any number of things: repositories to add, branches to delete. The right slot holds one small button for that row.",
+  "avoid": "For a setting that takes effect at once, use Switch or the Toggle row in Settings rows. To pick only one from a list, use OptionList.",
+  "keys": [
+    ["Space", "Tick or untick the row"],
+    ["Tab", "Move to the next row, or to the button on the right"]
+  ],
+  "related": ["task-box", "switch", "option-list", "settings-rows"],
+  "zh": {
+    "description": "可以勾选的一行：一个复选框、一个图标、一个名字和可选的第二行文字，右边留了放按钮的位置。整行都是 label，点哪里都能勾。",
+    "use": "列表里可以勾任意多项时用：要添加的仓库、要删除的分支。右边的位置放这一行自己的一个小按钮。",
+    "avoid": "改了立刻生效的设置，用 Switch 或 Settings rows 里的 Toggle。列表里只能选一项，用 OptionList。",
+    "keys": ["勾选或取消这一行", "移到下一行，或移到右边的按钮"],
+    "examples": {
+      "list": "列表",
+      "disabled": "禁用",
+      "action": "带按钮",
+      "without-subtitle": "没有副标题",
+      "checkbox": "单独的复选框",
+      "long-name": "长名字"
+    }
+  }
+}

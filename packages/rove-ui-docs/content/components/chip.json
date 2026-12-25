@@ -1,0 +1,18 @@
+{
+  "use": "For a short label beside a row title: a branch name, a state, a count of files. Use plain for coloured text with no pill, such as added and removed lines.",
+  "avoid": "A chip cannot be pressed; for something to press use Button. For a count on the corner of a button use CountBadge, and for the state of a session use StatusDots.",
+  "keys": [],
+  "related": ["count-badge", "status-dots", "keycap"],
+  "zh": {
+    "description": "一个短标签，有六种色调（primary、muted、danger、warning、info、success），放在行标题旁边表示数量或状态：带底色的胶囊，或者用 plain 只留彩色文字。className 可以传你自己的颜色。",
+    "use": "行标题旁边的短标签：分支名、状态、文件数。只要彩色文字、不要胶囊底色时用 plain，比如新增和删除的行数。",
+    "avoid": "Chip 不能点；要点的用 Button。按钮角上的数字用 CountBadge，会话的状态用 StatusDots。",
+    "keys": [],
+    "examples": {
+      "tone": "色调",
+      "plain": "纯文字",
+      "own-colour": "自定义颜色",
+      "long-label": "长标签"
+    }
+  }
+}

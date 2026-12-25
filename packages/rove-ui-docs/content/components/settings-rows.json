@@ -1,0 +1,35 @@
+{
+  "use": "For a settings page. Put related settings in a Group and pick the row that matches the value: Toggle for on or off, Choice for one of a few, TextRow for text, IntRow for a whole number, ReadOnlyRow for a value you only show.",
+  "avoid": "For a control that is not on a settings page, use Switch, Select, Segmented or TextField on its own. To show a list of values with nothing to change, use Facts.",
+  "keys": [
+    ["Tab", "Move to the next row's control"],
+    ["Enter / Space", "Flip a Toggle"],
+    ["↑ ↓", "Open the menu of a Choice that shows a Select, or change an IntRow by one step"],
+    ["Enter", "Save what you typed in a TextRow or IntRow"],
+    ["Esc", "Drop what you typed in a TextRow and put the saved value back"]
+  ],
+  "related": ["switch", "select", "segmented", "text-field"],
+  "zh": {
+    "description": "搭设置页用的几种行：Group、Row、Toggle、Choice（选项放得下就用分段控件，放不下就用 Select）、TextRow、IntRow 和 ReadOnlyRow。一个 Group 是一张圆角卡片，行与行之间有一条细线。",
+    "use": "做设置页时用。相关的设置放进同一个 Group，再按值的类型选行：开或关用 Toggle，几个里选一个用 Choice，文字用 TextRow，整数用 IntRow，只展示不能改的值用 ReadOnlyRow。",
+    "avoid": "不在设置页里的控件，直接用 Switch、Select、Segmented 或 TextField。只列出一组值、没有东西可改，用 Facts。",
+    "keys": [
+      "移到下一行的控件",
+      "切换 Toggle",
+      "Choice 显示成 Select 时打开菜单；在 IntRow 里加减一步",
+      "保存 TextRow 或 IntRow 里输入的内容",
+      "丢掉 TextRow 里刚输入的内容，恢复成已保存的值"
+    ],
+    "examples": {
+      "group": "分组",
+      "toggle": "开关行",
+      "choice": "选项行",
+      "int-row": "整数行",
+      "text-row": "文字行",
+      "read-only-row": "只读行",
+      "row": "自定义行",
+      "page": "整页",
+      "long-label": "长标题"
+    }
+  }
+}

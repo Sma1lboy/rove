@@ -1,0 +1,21 @@
+{
+  "use": "Use Icon for a named icon next to a label or alone in a Button. Use Mark for a small symbol inside a line of text, where it takes the size of the text. Use Chevron for the arrow on something that folds or opens.",
+  "avoid": "All three are hidden from screen readers, so the control around them needs its own label. For an agent's state use AgentStatus or StatusDots, not an icon you colour yourself.",
+  "keys": [],
+  "related": ["button", "chip", "agent-status", "status-dots"],
+  "zh": {
+    "description": "Icon 按名字画图标，五种尺寸（12、14、16、22、28px），每种尺寸的线宽都是 1.33px；Chevron 是会转向的折叠箭头；Mark 是一组行内小符号（对勾、关闭、更多、返回…），大小跟着周围的文字走。",
+    "use": "标签旁边或 Button 里单独放一个有名字的图标，用 Icon。一行文字里的小符号用 Mark，它的大小跟着文字。能折叠或展开的东西上的箭头用 Chevron。",
+    "avoid": "这三个对读屏软件都是隐藏的，所以外面的控件要有自己的标签。agent 的状态用 AgentStatus 或 StatusDots，别自己给图标上色。",
+    "keys": [],
+    "examples": {
+      "marks": "Mark 符号",
+      "chevron": "折叠箭头",
+      "size": "跟随字号",
+      "colour": "颜色",
+      "icon-sizes": "Icon 尺寸",
+      "pull-request-marks": "PR 符号",
+      "change": "切换图标"
+    }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "use": "For the picture on an empty page, a welcome screen or a sign-in page. Pick the scene with scene and set the width with className; the height follows.",
+  "avoid": "It is decoration and is hidden from screen readers, so never use it to show that work is going on. For that use StatusDots or AgentStatus. Keep it to one per screen.",
+  "keys": [],
+  "related": ["status-dots", "dots", "agent-status"],
+  "zh": {
+    "description": "一片缓慢转动的点阵星空，用主题的颜色画在 canvas 上：轨道上的行星、带环的行星，或一颗彗星。滚出屏幕时停止，系统要求减弱动效时停在一帧上。",
+    "use": "放在空页面、欢迎页或登录页上当插图。用 scene 选场景，用 className 定宽度，高度跟着走。",
+    "avoid": "它是装饰，对读屏软件隐藏，所以别用它表示「正在干活」，那种情况用 StatusDots 或 AgentStatus。一屏只放一个。",
+    "keys": [],
+    "examples": {
+      "scene": "场景",
+      "size": "尺寸",
+      "empty-page": "空页面"
+    }
+  }
+}

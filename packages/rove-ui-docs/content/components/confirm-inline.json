@@ -1,0 +1,21 @@
+{
+  "use": "To confirm an action right under the thing it is about, without covering the page: a sentence, Cancel and the action. It scrolls itself into view when it opens.",
+  "avoid": "When the answer must come before anything else can happen, or the action can fail and needs to show an error, use ConfirmDialog from Dialog.",
+  "keys": [
+    ["Tab / Shift+Tab", "Move between Cancel and the action"],
+    ["Enter / Space", "Press the focused button"]
+  ],
+  "related": ["dialog", "button", "toaster"],
+  "zh": {
+    "description": "在对象下方原地展开的确认：一句话、Cancel 和动作按钮。",
+    "use": "在对象正下方确认一个动作，不遮住页面：一句话、Cancel 和动作按钮。展开时会自己滚动到可见位置。",
+    "avoid": "必须先回答才能做别的，或者动作可能失败、需要显示错误时，用 Dialog 里的 ConfirmDialog。",
+    "keys": ["在 Cancel 和动作按钮之间移动", "按下有焦点的按钮"],
+    "examples": {
+      "tone": "色调",
+      "busy": "执行中",
+      "without-title": "不带标题",
+      "decision": "两种结果"
+    }
+  }
+}

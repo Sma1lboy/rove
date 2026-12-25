@@ -1,0 +1,18 @@
+{
+  "use": "Use Fold to open and close a block so the content under it slides. Use Swap when a short text changes in place, such as a count. Use Arrive around each row of a list so new rows open in and removed rows fold out.",
+  "avoid": "Dialog, Sheet, Popover, Menu and the Toaster already animate themselves, so do not wrap them. The sliding highlight in Segmented and Tabs is built in too.",
+  "keys": [],
+  "related": ["segmented", "tabs", "dialog", "toaster"],
+  "zh": {
+    "description": "三个包裹组件，让变化被看见而不是直接跳过去：Fold 按内容自身的高度展开和收起一块内容，Swap 让新文字从模糊变清晰，Arrive 让一行在列表里展开出现、离开时再折回去。",
+    "use": "展开和收起一块内容、让下面的内容跟着滑动，用 Fold。一小段文字原地变化（比如数量）用 Swap。列表的每一行包一层 Arrive，新行展开进来，删掉的行折叠出去。",
+    "avoid": "Dialog、Sheet、Popover、Menu 和 Toaster 自己带动效，不用再包。Segmented 和 Tabs 里滑动的高亮块也是自带的。",
+    "keys": [],
+    "examples": {
+      "fold": "Fold 折叠",
+      "swap": "Swap 换字",
+      "arrive": "Arrive 入场",
+      "arrive-plain": "Arrive 无底色"
+    }
+  }
+}
