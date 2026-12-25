@@ -110,6 +110,17 @@ async function phone(where: string, url: string, task: string, opens: boolean): 
   const { context, page, left } = await enter(PHONE, url, task)
   await print(page)
   await shoot(page, `${where}-390-terminal`)
+  await page.evaluate(() => {
+    const heard: string[] = []
+    Reflect.set(window, "heard", heard)
+    for (const type of ["touchstart", "touchend", "pointerdown", "pointerup", "pointercancel", "mousemove", "mousedown", "mouseup", "click"])
+      document.addEventListener(type, (e) => { const m = e as PointerEvent; heard.push(`${type} ${m.pointerType ?? ""} ${m.button} ${Math.round(m.clientX)},${Math.round(m.clientY)} ${(e.target as Element).className}`); setTimeout(() => heard.push(`  ${type} prevented ${e.defaultPrevented}`)) }, true)
+  })
+  console.log("LAB size", await readFile(size, "utf8"), JSON.stringify(await terminal(page).evaluate((el) => [...el.querySelectorAll("canvas,[data-term-ready]")].map((c) => ({ c: c.className, ready: (c as HTMLElement).dataset.termReady, w: (c as HTMLCanvasElement).width, show: getComputedStyle(c).display, box: c.getBoundingClientRect() })))))
+  await press(page, APP, true)
+  await page.waitForTimeout(3000)
+  console.log("LAB heard", JSON.stringify(await page.evaluate(() => Reflect.get(window, "heard")), null, 1), "browser", await inRove(page).isVisible(), "selection", await page.evaluate(() => String(getSelection())))
+  if (await inRove(page).isVisible()) { await page.evaluate(() => history.back()); await page.waitForTimeout(1000) }
   const comesBack = async (after: string) => {
     await page.evaluate(() => history.back())
     check(`${where}: Back from ${after} is the terminal again`, await until(async () => (await terminal(page).isVisible()) && !(await inRove(page).isVisible())))
