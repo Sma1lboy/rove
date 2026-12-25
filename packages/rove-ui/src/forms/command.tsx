@@ -14,6 +14,7 @@ import {
 import { Fragment, type ReactNode, useEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { cn } from "../cn"
+import { Dots } from "../dots"
 import { Icon, type IconName } from "../icon"
 import { MATCH, POPUP_EMPTY, POPUP_HEADING, POPUP_ROW, POPUP_RULE } from "./popup"
 
@@ -58,6 +59,8 @@ export function CommandMenu(props: {
   label: string
   sections: readonly CommandSection[]
   onRun: (value: string) => unknown
+  onType?: (text: string) => void
+  loading?: boolean
   placeholder?: string
   empty?: ReactNode
   foot?: ReactNode
@@ -67,7 +70,9 @@ export function CommandMenu(props: {
   return (
     <Root
       onAction={(value) => props.onRun(value)}
-      filter="fuzzy"
+      filter={props.onType ? false : "fuzzy"}
+      onQueryChange={props.onType}
+      status={props.loading ? "loading" : undefined}
       autoHighlight
       loop
       className={cn("flex min-h-0 w-full min-w-0 flex-col font-sans", props.className)}
@@ -81,8 +86,15 @@ export function CommandMenu(props: {
           spellCheck={false}
           className="h-12 min-w-0 flex-1 border-0 bg-transparent p-0 font-sans text-title text-foreground outline-none placeholder:text-subtle-foreground"
         />
+        {props.loading && (
+          <span className="flex-none text-subtle-foreground">
+            <Dots />
+          </span>
+        )}
       </div>
-      <CommandEmpty className={POPUP_EMPTY}>{props.empty ?? "No command matches."}</CommandEmpty>
+      <CommandEmpty className={cn(POPUP_EMPTY, props.loading && "hidden!")}>
+        {props.empty ?? "No command matches."}
+      </CommandEmpty>
       <CommandList className="flex min-h-0 flex-col gap-0.5 overflow-x-hidden overflow-y-auto scrollbar-thin p-edge-1 outline-none peer-data-empty/empty:hidden empty:hidden">
         {props.sections.map((section, i) => (
           <Fragment key={section.heading}>
