@@ -7,7 +7,7 @@
       "name": "theme",
       "type": "registry:theme",
       "title": "Rove UI tokens",
-      "description": "What Rove UI components need on top of a shadcn theme: eleven more colour names with defaults worked out from the theme's own colours, the control, row, overlay and panel radii (small on a desktop, round on a phone), spacing steps counted from a hairline, continuous corners, the 12px and 13px text sizes, a hairline rule, and the motion.",
+      "description": "What Rove UI components need on top of a shadcn theme: eleven more colour names with defaults worked out from the theme's own colours, the control, icon button, row, overlay and panel radii (small on a desktop, round on a phone), spacing steps counted from a hairline, continuous corners, the 12px and 13px text sizes, a hairline rule, and the motion.",
       "cssVars": {
         "theme": {
           "color-subtle-foreground": "var(--subtle-foreground)",
@@ -56,6 +56,7 @@
           "color-panel": "var(--panel)",
           "color-raised": "var(--raised)",
           "radius-control": "var(--radius-control)",
+          "radius-icon": "var(--radius-icon)",
           "radius-item": "var(--radius-item)",
           "radius-overlay": "var(--radius-overlay)",
           "radius-panel": "var(--radius-panel)",
@@ -93,6 +94,7 @@
           "popover-raised": "var(--raised)",
           "popover-subtle-foreground": "var(--subtle-foreground)",
           "radius-control": "clamp(8px, var(--radius-touch, 0px), 999px)",
+          "radius-icon": "999px",
           "radius-item": "max(4px, calc(var(--radius-overlay) - 4px))",
           "radius-overlay": "clamp(12px, var(--radius-touch, 0px), 16px)",
           "radius-panel": "clamp(12px, var(--radius-touch, 0px), 20px)",

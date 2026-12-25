@@ -133,7 +133,7 @@ export function CodeBlock({
           </span>
         </figcaption>
       ) : (
-        <span className="absolute top-1 right-1 z-1 rounded-full bg-control opacity-0 transition-opacity duration-120 group-focus-within/code:opacity-100 group-hover/code:opacity-100 motion-reduce:transition-none touch:opacity-100">
+        <span className="absolute top-1 right-1 z-1 rounded-icon bg-control opacity-0 transition-opacity duration-120 group-focus-within/code:opacity-100 group-hover/code:opacity-100 motion-reduce:transition-none touch:opacity-100">
           <CopyButton text={text} label={copyLabel} copiedLabel={copiedLabel} />
         </span>
       )}

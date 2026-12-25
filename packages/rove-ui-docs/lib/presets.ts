@@ -74,16 +74,17 @@ export const ACCENTS = {
 } as const satisfies Record<string, { label: string } & Record<Mode, string>>
 
 export const RADII = {
-  square: { label: "Square", control: "4px", item: "3px", overlay: "6px", panel: "8px" },
+  square: { label: "Square", control: "4px", icon: "4px", item: "3px", overlay: "6px", panel: "8px" },
   soft: {
     label: "Soft",
     control: themes.base.light["radius-control"],
+    icon: themes.base.light["radius-icon"],
     item: themes.base.light["radius-item"],
     overlay: themes.base.light["radius-overlay"],
     panel: themes.base.light["radius-panel"],
   },
-  round: { label: "Round", control: "14px", item: "10px", overlay: "16px", panel: "20px" },
-  pill: { label: "Pill", control: "999px", item: "10px", overlay: "16px", panel: "20px" },
+  round: { label: "Round", control: "14px", icon: "999px", item: "10px", overlay: "16px", panel: "20px" },
+  pill: { label: "Pill", control: "999px", icon: "999px", item: "10px", overlay: "16px", panel: "20px" },
 } as const
 
 export type BaseId = keyof typeof BASES

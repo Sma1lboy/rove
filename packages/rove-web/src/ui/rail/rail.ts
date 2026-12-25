@@ -64,5 +64,5 @@ export const projectChevron = (folded: boolean): string =>
   folded ? "" : "opacity-0 group-hover/head:opacity-100 group-focus-visible/toggle:opacity-100 touch:opacity-100"
 export const PROJECT_TOOLS = "-mr-[4.5px] ml-auto flex shrink-0 items-center narrow:-mr-0.5"
 const HEAD_ACTION =
-  "flex size-5 shrink-0 items-center justify-center cursor-pointer rounded-full border-none bg-transparent text-muted-foreground hover:bg-accent hover:text-foreground touch:size-11"
+  "flex size-5 shrink-0 items-center justify-center cursor-pointer rounded-icon border-none bg-transparent text-muted-foreground hover:bg-accent hover:text-foreground touch:size-11"
 export const PROJECT_ADD = `${HEAD_ACTION} opacity-0 group-hover/head:opacity-100 focus-visible:opacity-100 touch:opacity-100`

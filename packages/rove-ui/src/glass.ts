@@ -12,8 +12,8 @@ const TONE = {
 export const glassSurface = (tone: keyof typeof TONE): string => `${BLUR} ${TONE[tone]}`
 export const glass = (tone: keyof typeof TONE = "neutral"): string => `${glassSurface(tone)} ${ELEVATION}`
 
-export const SQUARE = "rounded-full"
-export const SQUARE_BAR = "rounded-full"
+export const SQUARE = "rounded-icon"
+export const SQUARE_BAR = "rounded-icon"
 
 export const PRESS =
   "transition-transform duration-120 active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-none"

@@ -138,7 +138,7 @@ const en = {
 
   themesTitle: "Pick a theme and this page changes",
   themesLead:
-    "Components read your shadcn colour variables and four radii. Change those and every piece follows, the ones above included.",
+    "Components read your shadcn colour variables and five radii. Change those and every piece follows, the ones above included.",
   themes: "Themes",
   themesNote: (corners: string) => `${corners} corners, your own accent, light and dark. Build one and copy the CSS.`,
   openPlayground: "Open the theme playground",
@@ -410,7 +410,7 @@ const zh: typeof en = {
   comet: "彗星",
 
   themesTitle: "选一套主题，整个页面跟着变",
-  themesLead: "组件读的是你项目里 shadcn 的颜色变量，外加四个圆角。改掉这些，所有组件一起变，上面那些也一样。",
+  themesLead: "组件读的是你项目里 shadcn 的颜色变量，外加五个圆角。改掉这些，所有组件一起变，上面那些也一样。",
   themes: "主题",
   themesNote: (corners) => `现在是${corners}圆角。换强调色、切深浅，调好了把 CSS 复制走。`,
   openPlayground: "打开主题试玩",

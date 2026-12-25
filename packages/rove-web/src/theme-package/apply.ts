@@ -4,7 +4,7 @@ import { themeTokensStore } from "./runtime.ts"
 
 const RADIUS_VARS = {
   radius: ["--radius", "--radius-overlay", "--radius-panel"],
-  radiusSm: ["--radius-sm", "--radius-item", "--radius-control"],
+  radiusSm: ["--radius-sm", "--radius-item", "--radius-control", "--radius-icon"],
   radiusXs: ["--radius-xs"],
 } as const
 const LAYOUT_VARS = [...Object.values(RADIUS_VARS).flat(), "--hairline", "--tp-pane-gap", "--tp-shell-pad"]

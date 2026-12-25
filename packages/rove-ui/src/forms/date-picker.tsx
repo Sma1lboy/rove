@@ -13,7 +13,7 @@ import { type DateRange, Months } from "./calendar"
 import { POPUP } from "./popup"
 
 const SIDE =
-  "grid flex-none cursor-pointer place-items-center rounded-full text-subtle-foreground transition-colors duration-120 ease-out hover:text-foreground data-disabled:cursor-default motion-reduce:transition-none"
+  "grid flex-none cursor-pointer place-items-center rounded-icon text-subtle-foreground transition-colors duration-120 ease-out hover:text-foreground data-disabled:cursor-default motion-reduce:transition-none"
 const INPUT =
   "min-w-0 flex-1 border-0 bg-transparent py-1 font-sans text-meta text-foreground tabular-nums outline-none placeholder:text-subtle-foreground data-invalid:text-[color-mix(in_oklab,var(--destructive)_85%,var(--foreground))]"
 const PRESET =
