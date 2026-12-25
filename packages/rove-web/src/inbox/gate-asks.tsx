@@ -29,6 +29,7 @@ import {
   BOT_AVATAR_START,
   askOptionClass,
 } from "../ui/chat/bot.ts"
+import { halfRowCut } from "../ui/chat/half-row.ts"
 import { PEEK_QUESTION } from "../ui/pages/inbox-peek.ts"
 import { answerGate } from "./inbox-peek.ts"
 
@@ -183,10 +184,27 @@ function AskOptions({ children }: { children: ReactNode }) {
   useLayoutEffect(() => {
     const el = list.current
     if (!el) return
-    const sizes = new ResizeObserver(measure)
-    for (const box of [el, ...el.children]) sizes.observe(box)
-    measure()
-    return () => sizes.disconnect()
+    const fit = () => {
+      const top = el.scrollTop
+      el.style.maxHeight = ""
+      const rows = [...el.children].filter((row) => row instanceof HTMLElement)
+      const cut = halfRowCut(
+        rows.map((row) => ({ top: row.offsetTop - (rows[0]?.offsetTop ?? 0), height: row.offsetHeight })),
+        el.clientHeight,
+      )
+      if (cut !== null && el.scrollHeight > el.clientHeight) el.style.maxHeight = `${cut}px`
+      el.scrollTop = top
+      measure()
+    }
+    const later = () => requestAnimationFrame(fit)
+    const sizes = new ResizeObserver(fit)
+    for (const row of el.children) sizes.observe(row)
+    window.visualViewport?.addEventListener("resize", later)
+    fit()
+    return () => {
+      sizes.disconnect()
+      window.visualViewport?.removeEventListener("resize", later)
+    }
   }, [])
   return (
     <div ref={list} className={ASK_OPTIONS} data-ask-options="" onScroll={measure}>

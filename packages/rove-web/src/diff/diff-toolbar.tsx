@@ -3,9 +3,17 @@ import { Icon, type IconName } from "@sma1lboy/rove-ui/icon.tsx"
 import type { ReactNode } from "react"
 import { t } from "../i18n/index.ts"
 
+const FACT = "relative pl-3 before:absolute before:left-1 before:content-['·']"
+
 function Tool(props: { icon: IconName; label: string; onPress: () => void }) {
   return (
-    <Button variant="icon" title={props.label} aria-label={props.label} onClick={props.onPress}>
+    <Button
+      variant="icon"
+      className="touch:size-11!"
+      title={props.label}
+      aria-label={props.label}
+      onClick={props.onPress}
+    >
       <Icon name={props.icon} />
     </Button>
   )
@@ -45,15 +53,17 @@ export function DiffToolbar(props: {
       {(props.files > 0 || props.onNextComment) && (
         <span className="flex min-w-0 basis-full items-center gap-x-2">
           {props.files > 0 && (
-            <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 text-muted-foreground">
-              {t(props.files === 1 ? "review.totalsOne" : "review.totals", {
-                files: props.files,
-                added: props.added,
-                removed: props.removed,
-              })}
-              {props.shape && <span>· {props.shape}</span>}
-              <span className="whitespace-nowrap">
-                · {t("review.viewedCount", { done: props.viewed, files: props.files })}
+            <span className="min-w-0 flex-1 overflow-hidden text-muted-foreground">
+              <span className="-ml-3 flex flex-wrap">
+                <span className={FACT}>
+                  {t(props.files === 1 ? "review.totalsOne" : "review.totals", {
+                    files: props.files,
+                    added: props.added,
+                    removed: props.removed,
+                  })}
+                </span>
+                <span className={FACT}>{t("review.viewedCount", { done: props.viewed, files: props.files })}</span>
+                {props.shape && <span className={FACT}>{props.shape}</span>}
               </span>
             </span>
           )}

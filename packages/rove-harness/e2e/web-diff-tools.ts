@@ -25,6 +25,13 @@ const inView = (page: Page, text: string) =>
     })
   }, text)
 
+const still = (page: Page) =>
+  page.waitForFunction(() =>
+    document
+      .getAnimations()
+      .every((a) => a.playState !== "running" || a.effect?.getComputedTiming().iterations === Number.POSITIVE_INFINITY),
+  )
+
 async function openDiff(context: BrowserContext, task: string, phone: boolean): Promise<Page> {
   const page = await context.newPage()
   page.setDefaultTimeout(15_000)
@@ -44,6 +51,7 @@ async function openDiff(context: BrowserContext, task: string, phone: boolean): 
 const toolsOn = (phone: boolean) => async (context: BrowserContext, A: string) => {
   const at = `${ENGINE}-${phone ? 390 : 1440}`
   const page = await openDiff(context, A, phone)
+  await still(page)
   await shoot(page, `${at}-diff`)
   const press = (name: string) => (phone ? tool(page, name).tap() : tool(page, name).click())
 

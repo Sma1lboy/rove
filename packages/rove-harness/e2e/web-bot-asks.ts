@@ -371,6 +371,7 @@ async function run(name: string, opts: { width: number; height: number; touch: b
     }
     await setGates(page, [many])
     await onStep(page, many.question)
+    await shot("many-options")
     const area = await c.locator("[data-ask-options]").evaluate((el) => {
       const box = el.getBoundingClientRect()
       const rows = [...el.children].map((row) => row.getBoundingClientRect())
@@ -378,14 +379,16 @@ async function run(name: string, opts: { width: number; height: number; touch: b
         height: box.height,
         scrolls: el.scrollHeight > el.clientHeight + 1,
         fades: Number.parseFloat(getComputedStyle(el).getPropertyValue("--below")) > 1 && getComputedStyle(el).maskImage !== "none",
-        whole: [...el.querySelectorAll("button *")].every((part) => part.scrollWidth <= part.clientWidth + 1 || getComputedStyle(part).display === "inline"),
+        whole: [...el.querySelectorAll("button > span:nth-child(2) > span:last-child")].every(
+          (part) => getComputedStyle(part).textOverflow !== "ellipsis" && part.scrollHeight <= part.clientHeight + 1,
+        ),
+        half: rows.some((row) => Math.abs((box.bottom - row.top) / row.height - 0.5) < 0.1),
         lowest: Math.min(...rows.map((row) => row.height)),
       }
     })
-    await shot("many-options")
     if (opts.touch) {
       check(area.height <= opts.height * 0.4 + 1, `the options take ${area.height}px of a ${opts.height}px phone`)
-      check(area.scrolls && area.fades, "the list does not fade at its foot, so nothing says it scrolls")
+      check(area.scrolls && area.fades && area.half, "the list does not end in a fading half row, so nothing says it scrolls")
       check(area.lowest >= 44, `an option is ${area.lowest}px tall, want 44`)
     } else check(!area.scrolls, "the options scroll on a desktop")
     check(area.whole, "an option's description is cut short")
