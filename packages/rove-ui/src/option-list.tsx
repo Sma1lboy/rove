@@ -161,8 +161,8 @@ export function SearchList(props: {
           {item.dimPath ? <bdi>{item.dim}</bdi> : item.dim}
         </span>
       )}
-      {item.checked && (
-        <span className={item.dim ? CHECK_AFTER : CHECK} aria-hidden="true">
+      {(item.checked || (item.dim && item.checked === false)) && (
+        <span className={`${item.dim ? CHECK_AFTER : CHECK} ${item.checked ? "" : "invisible"}`} aria-hidden="true">
           <Mark is="check" />
         </span>
       )}
