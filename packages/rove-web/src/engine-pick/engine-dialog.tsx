@@ -52,7 +52,7 @@ export function EngineDialog(props: {
     })
 
   return (
-    <DialogShell title={t("enginePick.title")} wide>
+    <DialogShell title={t("enginePick.title")}>
       <form
         className={DIALOG_BODY}
         onSubmit={(e) => {
@@ -72,6 +72,7 @@ export function EngineDialog(props: {
         {engines && !engine && <p className={HINT}>{t("pages.noOtherEngines")}</p>}
         {engine && (
           <EngineMenu
+            inDialog
             engines={panelRows(rows)}
             sets={sets}
             onEngine={setPicked}

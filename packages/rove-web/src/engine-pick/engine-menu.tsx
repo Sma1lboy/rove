@@ -7,7 +7,7 @@ import { t } from "../i18n/index.ts"
 import { ChoiceMenu, SearchList } from "../new-session/new-session-menus.tsx"
 import { useNarrow } from "../shell/layout.ts"
 import { EngineIcon } from "../ui/brand/engine-icon.tsx"
-import { ENGINE_MENU, MENU_NOTE, SUBMENU_DIM } from "../ui/chat/composer.ts"
+import { ENGINE_MENU, ENGINE_MENU_IN_DIALOG, MENU_NOTE, SUBMENU_DIM } from "../ui/chat/composer.ts"
 import { type EngineSet, type EngineSets, type PanelEngine, modelLabel } from "./engine-set.ts"
 
 const LISTED = 8
@@ -146,6 +146,7 @@ export function EngineMenu(props: {
   compare?: EngineChipCompare
   defaultNote?: string
   modelOnly?: boolean
+  inDialog?: boolean
   more?: ReactNode
   foot?: ReactNode
 }) {
@@ -288,7 +289,13 @@ export function EngineMenu(props: {
   }
   return (
     // biome-ignore lint/a11y/useSemanticElements: a fieldset does not lay out as a flex column in every browser
-    <div role="group" aria-labelledby={label} data-engine-panel className={ENGINE_MENU} onKeyDown={onKeyDown}>
+    <div
+      role="group"
+      aria-labelledby={label}
+      data-engine-panel
+      className={props.inDialog ? ENGINE_MENU_IN_DIALOG : ENGINE_MENU}
+      onKeyDown={onKeyDown}
+    >
       <span id={label} className="sr-only">
         {t("enginePick.title")}
       </span>

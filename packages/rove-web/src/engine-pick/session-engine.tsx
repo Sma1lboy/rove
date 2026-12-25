@@ -1,5 +1,5 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
-import { ACTIONS } from "@sma1lboy/rove-ui/dialog-recipes.ts"
+import { ACTIONS, ACTIONS_STACK } from "@sma1lboy/rove-ui/dialog-recipes.ts"
 import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { useState } from "react"
 import { loadSessionModel, useKnownEngines, useSessionModel } from "../bots/bot-model.ts"
@@ -73,6 +73,7 @@ export function SessionEngine(props: {
   taskId: string
   tabId: string
   onDone: () => void
+  inDialog?: boolean
 }) {
   const { model, taskId, tabId } = props
   const { engine, engines, start, seen, alive, working } = useSessionPick(model, taskId, tabId)
@@ -181,6 +182,7 @@ export function SessionEngine(props: {
   )
   return (
     <EngineMenu
+      inDialog={props.inDialog}
       engines={panelRows(engines)}
       sets={sets}
       onEngine={(id) => {
@@ -194,7 +196,7 @@ export function SessionEngine(props: {
           <>
             <p className={`${HINT} m-0`}>{note}</p>
             <ErrorLine>{error}</ErrorLine>
-            <div className={ACTIONS}>{actions}</div>
+            <div className={asking ? ACTIONS : `${ACTIONS} ${ACTIONS_STACK}`}>{actions}</div>
           </>
         )
       }
@@ -205,8 +207,8 @@ export function SessionEngine(props: {
 function SessionEngineDialog({ model, taskId }: { model: AppModel; taskId: string }) {
   const tabId = useEngineTab(model, taskId) ?? "tab-1"
   return (
-    <DialogShell title={t("enginePick.title")} wide keeps>
-      <SessionEngine model={model} taskId={taskId} tabId={tabId} onDone={() => dialog.set(null)} />
+    <DialogShell title={t("enginePick.title")} keeps>
+      <SessionEngine model={model} taskId={taskId} tabId={tabId} inDialog onDone={() => dialog.set(null)} />
     </DialogShell>
   )
 }
