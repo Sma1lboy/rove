@@ -149,6 +149,7 @@ import {
   IconUsersPlus,
   IconWorld,
   IconX,
+  IconZzz,
 } from "@tabler/icons-react"
 import { createMorph } from "morphicons/dom"
 import { useLayoutEffect, useRef } from "react"
@@ -305,6 +306,7 @@ const ICONS = {
   "users-plus": IconUsersPlus,
   trophy: IconTrophy,
   world: IconWorld,
+  zzz: IconZzz,
 } as const
 
 export type IconName = keyof typeof ICONS
