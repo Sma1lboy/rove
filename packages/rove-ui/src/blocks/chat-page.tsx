@@ -134,7 +134,9 @@ export function ChatPage({
                   }}
                 >
                   <StatusDots look={at} />
-                  <span className="min-w-0 flex-1 truncate">{s.title}</span>
+                  <span className="min-w-0 flex-1 truncate" data-tip={s.title} data-tip-cut="">
+                    {s.title}
+                  </span>
                   {s.unread && !on ? (
                     <CountPill count={s.unread} />
                   ) : (
@@ -169,7 +171,9 @@ export function ChatPage({
           >
             <Icon name="layout-sidebar" />
           </button>
-          <h2 className="m-0 min-w-0 truncate text-title font-semibold">{session.title}</h2>
+          <h2 className="m-0 min-w-0 truncate text-title font-semibold" data-tip={session.title} data-tip-cut="">
+            {session.title}
+          </h2>
           <span className="flex min-w-0 flex-initial items-center gap-1 font-mono text-meta text-subtle-foreground @max-[34rem]/chat:hidden">
             <Icon name="git-branch" />
             <span className="truncate">{session.branch}</span>
