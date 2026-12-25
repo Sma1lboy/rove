@@ -3,6 +3,7 @@ import { setTimeout as delay } from "node:timers/promises"
 import { BOT_TAB, noBotNotice } from "@sma1lboy/rove-core/connectors/bot-entry.ts"
 import { type ConnectorHealthTracker, NO_HEALTH_TRACKER } from "@sma1lboy/rove-core/connectors/health.ts"
 import type { MessageVia } from "@sma1lboy/rove-core/types/engine.ts"
+import { mayHaveLanded } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { REPLY_HINT, type RoveOps, formatAgentBlocked, handleInbound as routeInbound } from "./commands.ts"
 import {
   type FetchFn,
@@ -30,6 +31,7 @@ const BACKOFF_MS = 30_000
 const MAX_CONSECUTIVE_FAILURES = 3
 const EXPIRED_PAUSE_MS = 10 * 60 * 1000
 const DEFAULT_NOTIFY_TICK_MS = 20_000
+const MAX_HANDOFF_WAIT_MS = 10 * 60_000
 const SEEN_CAP = 256
 
 export interface WeixinBridgeDeps {
@@ -59,6 +61,9 @@ interface BridgeState {
   readonly pollAbort: AbortController
   readonly seen: Set<string>
   readonly routineTracker: RoutineTracker
+  readonly reports: string[]
+  reportTries: number
+  reportsWaitUntil: number
   readonly typing: Map<string, TypingHandle>
   stopped: boolean
   account: WeixinAccount | null
@@ -297,19 +302,31 @@ async function pollLoop(s: BridgeState): Promise<void> {
   }
 }
 
+async function handOnReports(s: BridgeState): Promise<void> {
+  for (let text = s.reports[0]; text !== undefined && !s.stopped; text = s.reports[0]) {
+    try {
+      const taskId = await s.deps.ops.botSession(s.deps.store.readAccount()?.bot)
+      if (taskId) await s.deps.ops.send(taskId, BOT_TAB, `${text}\n\n${REPLY_HINT("rove")}`)
+      else s.deps.log("weixin", "routine report not handed on: no bot is connected")
+    } catch (err) {
+      if (!mayHaveLanded(err)) {
+        const tick = s.deps.notifyTickMs ?? DEFAULT_NOTIFY_TICK_MS
+        s.reportsWaitUntil = s.now() + Math.min(tick * 2 ** s.reportTries++, MAX_HANDOFF_WAIT_MS)
+        throw err
+      }
+      s.deps.log("weixin", "routine report may not have arrived: the bot did not confirm it")
+    }
+    s.reports.shift()
+    s.reportTries = 0
+  }
+}
+
 async function notifyTick(s: BridgeState): Promise<void> {
   if (s.notifying || s.stopped || !s.account) return
   s.notifying = true
   try {
-    const runs = s.routineTracker.observe(await s.deps.ops.notifyingRoutineRuns())
-    for (const text of renderRoutineRuns(runs)) {
-      const taskId = await s.deps.ops.botSession(s.deps.store.readAccount()?.bot)
-      if (!taskId) {
-        s.deps.log("weixin", "routine report not handed on: no bot is connected")
-        continue
-      }
-      await s.deps.ops.send(taskId, BOT_TAB, `${text}\n\n${REPLY_HINT("rove")}`)
-    }
+    s.reports.push(...renderRoutineRuns(s.routineTracker.observe(await s.deps.ops.notifyingRoutineRuns())))
+    if (s.now() >= s.reportsWaitUntil) await handOnReports(s)
   } catch (err) {
     s.deps.log("weixin", `routine hand-off failed: ${err instanceof Error ? err.message : String(err)}`)
   } finally {
@@ -326,6 +343,9 @@ export function startWeixinBridge(deps: WeixinBridgeDeps): WeixinBridge {
     pollAbort: new AbortController(),
     seen: new Set(),
     routineTracker: new RoutineTracker(),
+    reports: [],
+    reportTries: 0,
+    reportsWaitUntil: 0,
     typing: new Map(),
     stopped: false,
     account: deps.store.readAccount(),
