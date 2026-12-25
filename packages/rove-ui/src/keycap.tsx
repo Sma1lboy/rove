@@ -13,7 +13,7 @@ const TONE = {
 } as const
 
 const REMOVE =
-  "absolute -top-2 -right-2 flex size-4 cursor-pointer items-center justify-center rounded-full bg-raised p-0 leading-none text-subtle-foreground shadow-knob transition-[color,opacity,scale] duration-120 ease-out hover:text-destructive active:scale-92 motion-reduce:transition-none motion-reduce:active:scale-none focus-visible:outline-1 focus-visible:outline-ring focus-visible:opacity-100 group-hover/cap:opacity-100 touch:size-5 touch:opacity-100 after:absolute after:-inset-1.5 after:content-[''] touch:after:-inset-2.5 [&_svg]:size-2.5"
+  "absolute -top-2 -right-2 flex size-4 cursor-pointer items-center justify-center rounded-icon bg-raised p-0 leading-none text-subtle-foreground shadow-knob transition-[color,opacity,scale] duration-120 ease-out hover:text-destructive active:scale-92 motion-reduce:transition-none motion-reduce:active:scale-none focus-visible:outline-1 focus-visible:outline-ring focus-visible:opacity-100 group-hover/cap:opacity-100 touch:size-5 touch:opacity-100 after:absolute after:-inset-1.5 after:content-[''] touch:after:-inset-2.5 [&_svg]:size-2.5"
 
 export function Keycap(props: {
   tone?: keyof typeof TONE

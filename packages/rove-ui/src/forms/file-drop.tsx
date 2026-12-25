@@ -45,7 +45,7 @@ const BROWSE =
 const ROW =
   "flex min-w-0 items-center gap-2 rounded-item bg-control py-2 pr-2 pl-2 font-sans animate-fade-in outline-none focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-ring motion-reduce:animate-none"
 const REMOVE =
-  "grid size-6 flex-none cursor-pointer place-items-center rounded-full text-subtle-foreground transition-[color,background-color,scale] duration-120 ease-out hover:bg-selected hover:text-foreground active:scale-92 focus-visible:outline-1 focus-visible:outline-ring data-disabled:hidden motion-reduce:transition-none motion-reduce:active:scale-none touch:size-9"
+  "grid size-6 flex-none cursor-pointer place-items-center rounded-icon text-subtle-foreground transition-[color,background-color,scale] duration-120 ease-out hover:bg-selected hover:text-foreground active:scale-92 focus-visible:outline-1 focus-visible:outline-ring data-disabled:hidden motion-reduce:transition-none motion-reduce:active:scale-none touch:size-9"
 
 const WHY: Record<string, string> = {
   "file-type": "is not a type this takes",

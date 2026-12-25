@@ -19,7 +19,7 @@ export function RefreshRoveButton({ client, railBar }: { client: BridgeClient; r
   const button = (
     <Button
       variant="pill"
-      className="ml-auto min-h-6 min-w-6 justify-center touch:min-h-8 rounded-full focus-visible:outline-1 focus-visible:outline-ring"
+      className="ml-auto min-h-6 min-w-6 justify-center touch:min-h-8 rounded-icon focus-visible:outline-1 focus-visible:outline-ring"
       aria-label={label}
       title={hint}
       data-refresh-rove=""

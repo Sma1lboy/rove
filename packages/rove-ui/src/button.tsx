@@ -4,7 +4,7 @@ import { Dots } from "./dots"
 import { CONTROL_FILL, EASE_COLORS, TOOLBAR_HEIGHT, iconButton } from "./recipes"
 
 const FOCUS = "focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-ring"
-const ICON_ONLY = "has-[>svg:only-child]:aspect-square has-[>svg:only-child]:rounded-full has-[>svg:only-child]:px-0"
+const ICON_ONLY = "has-[>svg:only-child]:aspect-square has-[>svg:only-child]:rounded-icon has-[>svg:only-child]:px-0"
 const BUTTON_FRAME = `inline-flex cursor-pointer items-center justify-center rounded-control border-hairline text-center font-sans text-meta font-medium not-italic normal-nums no-underline ${EASE_COLORS} not-disabled:active:scale-97 motion-reduce:not-disabled:active:scale-none disabled:cursor-default disabled:opacity-50 touch:min-h-11 ${FOCUS}`
 
 const TONE = {
@@ -43,8 +43,8 @@ const VARIANT = {
   icon: `${iconButton({ small: true })} ${FOCUS}`,
   iconOn: `${iconButton({ small: true, on: true })} ${FOCUS}`,
   pillDrop:
-    "transition-colors duration-120 motion-reduce:transition-none grid size-5 place-items-center rounded-full bg-accent text-muted-foreground hover:text-foreground",
-  pillSend: "grid size-5 place-items-center rounded-full bg-foreground text-background",
+    "transition-colors duration-120 motion-reduce:transition-none grid size-5 place-items-center rounded-icon bg-accent text-muted-foreground hover:text-foreground",
+  pillSend: "grid size-5 place-items-center rounded-icon bg-foreground text-background",
   card: `flex min-w-0 flex-col gap-1 rounded-item border-hairline p-edge-1 text-left ${FOCUS}`,
 } as const
 

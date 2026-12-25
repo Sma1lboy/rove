@@ -33,7 +33,7 @@ export function Toggle(props: {
       disabled={props.disabled}
       aria-label={props.iconOnly ? props.label : undefined}
       title={props.iconOnly ? props.label : undefined}
-      className={cn(TOGGLE, props.iconOnly ? `${SQUARE[size]} rounded-full p-0` : `${SIZE[size]} rounded-control`)}
+      className={cn(TOGGLE, props.iconOnly ? `${SQUARE[size]} rounded-icon p-0` : `${SIZE[size]} rounded-control`)}
     >
       {props.icon && <Icon name={props.icon} size={size === "sm" ? "xs" : "sm"} />}
       {!props.iconOnly && (props.children ?? props.label)}
