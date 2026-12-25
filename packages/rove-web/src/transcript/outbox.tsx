@@ -61,6 +61,21 @@ function Sent({ model, taskId, text }: { model: AppModel; taskId: string; text: 
   )
 }
 
+export const Sending = () => (
+  <output className="text-subtle" aria-label={t("chatbar.sending")}>
+    <Dots />
+  </output>
+)
+
+export const OpeningWords = ({ model, taskId, text }: { model: AppModel; taskId: string; text: string }) => (
+  <article className={s.chatTurnClass({ flash: false, role: "user" })} data-tp-part="unsent">
+    <div className={s.chatBubble(false)}>
+      <Sent model={model} taskId={taskId} text={text} />
+    </div>
+    <Sending />
+  </article>
+)
+
 export function Outbox({
   model,
   taskId,
@@ -138,11 +153,7 @@ export function Outbox({
       >
         <Sent model={model} taskId={taskId} text={item.text} />
       </div>
-      {item.sending && (item.failed === undefined || unanswered(item)) && (
-        <output className="text-subtle" aria-label={t("chatbar.sending")}>
-          <Dots />
-        </output>
-      )}
+      {item.sending && (item.failed === undefined || unanswered(item)) && <Sending />}
       {item.failed !== undefined && !item.sending && (
         <div className={s.CHAT_UNSENT} role="alert">
           <LeftActions
