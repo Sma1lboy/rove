@@ -52,7 +52,7 @@ import {
   type IgnoredWorkProbe,
   MAX_IGNORED_ENTRY_KB,
   type PendingWork,
-  duKb,
+  ignoredKb,
   smallIgnoredPaths,
 } from "./salvage-ignored.ts"
 import type { SalvageRecord } from "./salvage.ts"
@@ -298,7 +298,7 @@ export class GitWorktreeManager implements WorktreeManager {
     const regenerable = regenerableDirNames(exec, worktreePath, this.cloneDeps(exec))
     const measured = ignored.filter((p) => !regenerable.includes(path.posix.basename(p)))
     if (measured.length === 0) return true
-    const sizes = await duKb(exec, worktreePath, measured)
+    const sizes = await ignoredKb(exec, worktreePath, measured)
     return measured.every((p) => (sizes.get(p) ?? 0) > MAX_IGNORED_ENTRY_KB)
   }
 

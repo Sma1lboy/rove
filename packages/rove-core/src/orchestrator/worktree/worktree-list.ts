@@ -4,6 +4,7 @@ export interface RawWorktree {
   branch?: string
   detached?: boolean
   bare?: boolean
+  locked?: boolean
 }
 
 export function parseWorktreeListPorcelain(out: string): RawWorktree[] {
@@ -28,6 +29,8 @@ export function parseWorktreeListPorcelain(out: string): RawWorktree[] {
       current.detached = true
     } else if (line === "bare") {
       current.bare = true
+    } else if (line === "locked" || line.startsWith("locked ")) {
+      current.locked = true
     }
   }
   if (current) records.push(current)
