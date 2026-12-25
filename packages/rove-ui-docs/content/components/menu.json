@@ -48,6 +48,7 @@
     "align-right": "`right` is the x the menu's right edge lines up with, so a wide menu grows leftwards from the trigger's right edge.",
     "from-keyboard": "`fromKeyboard` moves focus into the menu as it opens, and `start` picks which row is highlighted first."
   },
+  "open": {"main": "press", "shortcuts": "press", "checked": "press"},
   "zh": {
     "description": "出现在屏幕某一点的右键菜单或下拉菜单：分区、多层子菜单、选中项、快捷键提示、方向键和 vim 键、输入字母定位，还会翻转位置留在窗口内。指针在一行上停 220 毫秒才打开子菜单，朝子菜单滑过去的途中它不会关，路过的行也不会触发。打开状态由你保存再传进来。",
     "use": "对某一样东西的几个动作，从按钮或右键打开时用。打开状态由你保存再传进来。",

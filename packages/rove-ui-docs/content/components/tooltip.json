@@ -23,6 +23,7 @@
     "by-hand": "`showTip(el, text, placement)` shows a tooltip from your own code, here after a click to confirm the copy; `hideTip` closes it on leave or blur.",
     "only-when-cut": "Adding `data-tip-cut` shows the tooltip only when the text is actually truncated, so the short first row has none."
   },
+  "open": {"main": "hover"},
   "zh": {
     "description": "整个页面共用一个提示。调用一次 installTooltips()，之后所有 title 或 data-tip 属性都会在悬停或键盘焦点时显示成提示；showTip 和 hideTip 用来手动放一个。第一个提示等 500 毫秒，400 毫秒内移到下一个就立刻在原地换内容，键盘焦点不用等，按过的按钮在指针离开前不再提示。加上 data-tip-cut，只有文字被截断时才提示。",
     "use": "给只有图标的按钮起名字，或给控件补一句短说明。调用一次 installTooltips()，再在元素上写 title 或 data-tip。",

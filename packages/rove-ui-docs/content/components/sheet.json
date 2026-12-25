@@ -13,6 +13,8 @@
     "custom-header": "`header` replaces `title` and receives `close`, which plays the leaving animation before `onClose` runs.",
     "disabled-row": "`disabled` on a `SheetRow` fades it to half opacity and it no longer takes presses."
   },
+  "open": {"main": "press"},
+  "openNarrow": true,
   "zh": {
     "description": "手机上的底部面板：从底边升起，可以下拉关闭，点遮罩或按 Escape 也会关闭。SheetRow 和 SheetCheck 是它的行；PickSheet 是现成的单选列表。",
     "use": "手机上的一列动作或选项。它从底边升起，拇指够得着。里面放 SheetRow；现成的单选列表用 PickSheet。",
