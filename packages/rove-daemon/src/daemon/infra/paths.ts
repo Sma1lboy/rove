@@ -191,6 +191,10 @@ export function defaultSentOnceDir(homeDir = readRoveHomeDirEnv() ?? homedir()):
   return runtimeDataPath(homeDir, "sent-once")
 }
 
+export function defaultWorkflowRunsDir(homeDir = readRoveHomeDirEnv() ?? homedir()): string {
+  return join(homeDir, ROVE_STATE_DIR_BASENAME, "workflows", "runs")
+}
+
 export function defaultDesktopBrowserSocketPath(
   homeDir?: string,
   platform: NodeJS.Platform = process.platform,
