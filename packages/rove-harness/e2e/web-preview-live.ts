@@ -231,10 +231,10 @@ try {
 } catch (err) {
   check("the walk finished", false, (err instanceof Error ? err.message : String(err)).split("\n")[0])
 } finally {
-  await browser?.close().catch(() => {})
+  await (browser as Browser | null)?.close().catch(() => {})
   if (bridge) await stopBridge(bridge as Bridge)
   if (home) stopHome(home as Home)
-  front?.stop()
+  ;(front as Awaited<ReturnType<typeof httpsFront>> | null)?.stop()
   a.stop()
   b.stop()
   for (const problem of await release(root, false)) console.log(`cleanup: ${problem}`)
