@@ -121,6 +121,7 @@ export class LocalPortProxy {
   readonly media: MediaLinks
   readonly previews: Previews
   readonly relayPreviews: RelayPreviews
+  localhostPort: number | undefined
   private readonly grants = new Map<string, GrantRecord>()
   private readonly byOwnerPort = new Map<string, string>()
   private readonly extraBlockedPorts = new Set<number>()
@@ -180,7 +181,8 @@ export class LocalPortProxy {
       return { ...this.grant(credential, port, site), outer: site.own }
     }
     if (page.origin === null || !this.previews.offers(page.origin)) {
-      return { ...this.grant(credential, port), sealed: page.origin !== null }
+      const sealed = page.origin !== null
+      return { ...this.grant(credential, port), sealed, ...(sealed ? { roveAt: this.localhostPort } : {}) }
     }
     if (!page.own) throw new BridgeError("CLIENT_OUTDATED", "this page is older than Rove here; reload it")
     return this.previews.grant(credential, port, page.origin, page.closed)
