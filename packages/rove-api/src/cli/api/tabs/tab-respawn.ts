@@ -5,7 +5,7 @@ import {
 } from "@sma1lboy/rove-core/engine/session/session-launch.ts"
 import type { GatewayEndpointEnv } from "@sma1lboy/rove-core/state/integrations/provider-gateway.ts"
 import { readTabsSnapshot } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
-import { engineTabArgv } from "@sma1lboy/rove-core/tabs/terminal-tab-argv.ts"
+import { engineTabArgv, pinnedTabSpec } from "@sma1lboy/rove-core/tabs/terminal-tab-argv.ts"
 import type { EngineTab } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { PtySessionInfo } from "@sma1lboy/rove-daemon/daemon/pty/pty-host.ts"
@@ -49,12 +49,14 @@ export interface RespawnTaskContext {
 }
 
 export function tabEngineBase(task: RespawnTaskContext, tab: EngineTab): readonly string[] {
-  return engineLaunchArgv({
-    command: tab.engineCommand ?? (tab.vendor ? undefined : task.command),
-    vendor: tab.vendor ?? task.vendor,
-    effort: task.modelEffort,
-    model: tab.engineCommand || tab.vendor ? undefined : task.model,
-  })
+  return engineLaunchArgv(
+    pinnedTabSpec(tab, task) ?? {
+      command: task.command,
+      vendor: task.vendor,
+      effort: task.modelEffort,
+      model: task.model,
+    },
+  )
 }
 
 const savedEngineTab = (taskId: string, tabId: string): EngineTab | undefined =>

@@ -82,6 +82,7 @@ export type HeadlessControl =
     }
   | { readonly op: "mode"; readonly mode: HeadlessMode }
   | { readonly op: "model"; readonly model: string }
+  | { readonly op: "effort"; readonly effort: string }
   | { readonly op: "compactWindow"; readonly window: number | null }
 
 const SAFE = /^[A-Za-z0-9_-]{1,64}$/
@@ -165,6 +166,7 @@ export interface HeadlessSession {
   interrupt(): Promise<unknown>
   setMode(mode: HeadlessMode): Promise<unknown>
   setModel(model: string): Promise<unknown>
+  setEffort?(effort: string): void
   setCompactWindow?(window: number | null): Promise<unknown>
   ready?(): void
   close(): void
@@ -252,6 +254,7 @@ export type HeadlessRunner = (argv: readonly string[], host: HeadlessHost) => Pr
 
 export interface HeadlessEngine {
   readonly modes: readonly HeadlessMode[]
+  readonly effort?: "live" | "restart"
   readonly load: () => Promise<HeadlessRunner>
 }
 

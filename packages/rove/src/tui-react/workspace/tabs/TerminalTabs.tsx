@@ -1,6 +1,10 @@
 /** @jsxImportSource @opentui/react */
 
-import { engineLaunchArgv, withPinnedSessionId } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
+import {
+  type EnginePinSource,
+  engineLaunchArgv,
+  withPinnedSessionId,
+} from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
 import { remoteTaskOf } from "../hub-singleton.ts"
 
 import { prefixAction } from "@sma1lboy/rove-client/keys/keymap-dispatch.ts"
@@ -15,7 +19,7 @@ import {
   ARCHIVE_ON_LAST_TAB_CLOSE_KEY,
   shouldArchiveOnLastTabClose,
 } from "@sma1lboy/rove-core/state/sidebar/sidebar-archive.ts"
-import { engineTabSpawnFor } from "@sma1lboy/rove-core/tabs/terminal-tab-argv.ts"
+import { engineTabSpawnFor, pinnedTabSpec } from "@sma1lboy/rove-core/tabs/terminal-tab-argv.ts"
 import { shellTabInput } from "@sma1lboy/rove-core/tabs/terminal-tab-spawn.ts"
 import type { TabSpawn } from "@sma1lboy/rove-core/tabs/terminal-tab-spawn.ts"
 import {
@@ -84,7 +88,7 @@ export interface TerminalTabsProps {
   onOpenSettings?: (section: SectionId) => void
   command: readonly string[]
   vendor: VendorId
-  modelEffort?: string
+  pins?: EnginePinSource
   profile?: string
   onEditorTabReady?: (open: (command: readonly string[], label: string) => void) => void
   onEngineSendReady?: (send: (text: string) => boolean) => void
@@ -116,7 +120,7 @@ export function TerminalTabs(props: TerminalTabsProps): ReactNode {
   const propsRef = useLatest(props)
 
   const pinSession = (s: TabsState, vendor: VendorId | undefined): TabsState => {
-    const base = vendor ? engineLaunchArgv({ vendor, effort: props.modelEffort }) : props.command
+    const base = vendor ? engineLaunchArgv({ vendor, effort: props.pins?.modelEffort }) : props.command
     const { sessionId } = withPinnedSessionId(base, vendor ?? props.vendor)
     return setTabSessionId(s, s.activeId, sessionId)
   }
@@ -169,10 +173,8 @@ export function TerminalTabs(props: TerminalTabsProps): ReactNode {
   const activeLeafSizeRef = useLatest(activeLeafSize)
 
   const engineTabSpawn = (tab: EngineTab): TabSpawn => {
-    const base =
-      tab.engineCommand || tab.vendor
-        ? engineLaunchArgv({ command: tab.engineCommand, vendor: tab.vendor, effort: props.modelEffort })
-        : props.command
+    const pinned = pinnedTabSpec(tab, { vendor: props.vendor, ...props.pins })
+    const base = pinned ? engineLaunchArgv(pinned) : props.command
     const live = getDefaultPtyRegistry().has(tabPtyKeyFor(props.taskId, tab))
     return engineTabSpawnFor(stateRef.current, tab, base, {
       live,

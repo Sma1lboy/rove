@@ -21,7 +21,7 @@ import {
   pinSessionArgv,
   resumeSessionArgv,
 } from "../session/session-identity.ts"
-import { type EngineSpec, engineSpec, isContribEngine } from "./engine-spec.ts"
+import { type EngineSpec, engineSpec, isContribEngine, nearestEffort } from "./engine-spec.ts"
 import { MAGPIE_ENGINE } from "./magpie.ts"
 
 export const GENERIC_PROTOCOL = "generic" as const
@@ -101,14 +101,47 @@ export function engineLaunchArgv(spec: EngineLaunchSpec): readonly string[] {
   const command = spec.command?.trim()
   if (!command) return interactiveEngineCommand(spec.vendor, spec.effort, spec.model)
   const vendor = (isPresetId(command) ? getEngineProtocol(command) : undefined) ?? resolveCommandProtocol(command)
-  const base = isPresetId(command)
-    ? presetBaseArgv(command)
-    : (() => {
-        const argv = parseEngineCommand(command)
-        return argv.length > 0 ? argv : null
-      })()
+  const base = commandBaseArgv(command)
   if (!base) return interactiveEngineCommand(spec.vendor, spec.effort, spec.model)
   return withEngineHostedArgs(withEngineModel(withEngineEffort(base, vendor, spec.effort), vendor, spec.model), vendor)
+}
+
+function commandBaseArgv(command: string): readonly string[] | null {
+  if (isPresetId(command)) return presetBaseArgv(command)
+  const argv = parseEngineCommand(command)
+  return argv.length > 0 ? argv : null
+}
+
+export function commandSetsPins(command: string): boolean {
+  const spec = engineSpec(resolveCommandProtocol(command))
+  const probe = "PIN"
+  const keys = [spec.modelArgv?.([], probe), spec.effortArgv?.([], probe)].flatMap((argv = []) => {
+    const at = argv.findIndex((word) => word.endsWith(probe))
+    const key = argv[at] === probe ? argv[at - 1] : argv[at]?.slice(0, -`=${probe}`.length)
+    return key ? [key] : []
+  })
+  return (commandBaseArgv(command.trim()) ?? []).some(
+    (word) => spec.ownPinArg?.test(word) || keys.some((key) => word === key || word.startsWith(`${key}=`)),
+  )
+}
+
+export interface EnginePinSource {
+  readonly vendor?: VendorId
+  readonly command?: string
+  readonly model?: string
+  readonly modelEffort?: string
+}
+
+export function inheritedPins(
+  parent: EnginePinSource,
+  pick: { readonly vendor?: VendorId; readonly command?: string },
+): { readonly model?: string; readonly modelEffort?: string } {
+  const picked = pick.command?.trim()
+  const command = picked || pick.vendor
+  if (command && command !== (parent.command?.trim() || parent.vendor) && commandSetsPins(command)) return {}
+  const from = sessionProtocol(parent.vendor)
+  const to = pick.vendor ? sessionProtocol(pick.vendor) : picked ? resolveCommandProtocol(picked) : from
+  return { model: to === from ? parent.model : undefined, modelEffort: nearestEffort(to, parent.modelEffort) }
 }
 
 function presetBaseArgv(id: string): readonly string[] | null {

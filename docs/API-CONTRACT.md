@@ -129,7 +129,7 @@ How `rove api` formats JSON responses, sets exit codes, and reports structured e
 | `ENGINE_LIMIT` | Launch would exceed `engine.maxLiveSessions` |
 | `ENGINE_ADMISSION_UNAVAILABLE` | PTY host predates atomic session admission |
 | `ENGINE_ADMISSION_BUSY` | Admission race; retry returned command |
-| `BAD_EFFORT` | Effort level unsupported by engine |
+| `BAD_EFFORT` | Effort level unsupported by engine, or by that engine's bots (`bot-create`) |
 | `BAD_MODEL` | Engine declares no model flag |
 | `PROFILE_NOT_FOUND` | `--profile` names no entry under `engineProfiles` in `state.json` |
 | `PROFILE_VENDOR_MISMATCH` | `--profile` belongs to a different engine than the resolved one |

@@ -163,7 +163,7 @@ export function ShowWorkspace(props: {
         model: props.task?.model,
       })}
       vendor={props.task?.vendor ?? DEFAULT_TASK_VENDOR}
-      modelEffort={props.task?.modelEffort}
+      pins={props.task}
       profile={props.task?.profile}
       focused={props.focused}
       queue={props.task ? queue : undefined}
