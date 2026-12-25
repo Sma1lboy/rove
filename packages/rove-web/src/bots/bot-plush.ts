@@ -30,7 +30,7 @@ export const HAIR_SHAPE: Readonly<Record<string, PlushShapeId>> = {
 }
 
 export { BODY_COLORS, SHAPE_IDS }
-export const DEALT_FACES: readonly ExpressionId[] = ["attentive", "surprised", "excited", "curious", "neutral"]
+export const DEALT_FACES: readonly ExpressionId[] = ["attentive", "surprised", "excited", "curious"]
 
 export interface Plush {
   readonly character?: PlushCharacterId
