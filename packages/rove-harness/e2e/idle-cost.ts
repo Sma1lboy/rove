@@ -2,9 +2,9 @@ import { spawn, type ChildProcess } from "node:child_process"
 import { chmod, mkdir, mkdtemp, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
-import { chromium } from "@playwright/test"
+import { type Page, chromium } from "@playwright/test"
 import { claim, release } from "./away/cleanup.ts"
-import { type Group, type Sample, groupOf, newPids, perMinute, ptyHost, sample, spawnsBySite, traceFiles } from "./idle/proc.ts"
+import { type Group, type Sample, groupOf, newPids, perMinute, ptyHost, sample, spawnsBySite, traceCalls, traceFiles } from "./idle/proc.ts"
 import { done, plan } from "./steps.ts"
 import { type Home, seedHome, stopHome } from "./tour/seed.ts"
 import { startBridge, stopBridge } from "./tour/shoot.ts"
@@ -14,6 +14,7 @@ const ROVE_DIR = join(REPO, "packages/rove")
 const SESSIONS = Number(process.env.ROVE_IDLE_SESSIONS ?? 100)
 const SECONDS = Number(process.env.ROVE_IDLE_SECONDS ?? 300)
 const TRACE_SECONDS = Number(process.env.ROVE_IDLE_TRACE_SECONDS ?? 20)
+const CALLS_SECONDS = 10
 const BUDGET_SECONDS = 840
 const RUNNING = 5
 const ARCHIVED = Math.floor(SESSIONS * 0.6)
@@ -95,6 +96,44 @@ function openTui(h: Home): ChildProcess {
   })
 }
 
+interface PageCost {
+  readonly metrics: Record<string, number>
+  readonly frames: Map<string, { count: number; bytes: number }>
+}
+
+async function watchPage(page: Page): Promise<{ read(): Promise<PageCost> }> {
+  const frames = new Map<string, { count: number; bytes: number }>()
+  const asked = new Map<string, string>()
+  const note = (way: string, payload: string | Buffer): void => {
+    const text = typeof payload === "string" ? payload.slice(0, 300) : ""
+    const id = /"id":(\d+)/.exec(text)?.[1]
+    const said = /"(?:event|op)":"([^"]+)"/.exec(text)?.[1]
+    if (way === "sent" && id && said) asked.set(id, said)
+    const reply = way === "got" && !said && id ? asked.get(id) : undefined
+    const name = reply ? `reply to ${reply}` : `${way} ${said ?? (text ? "other" : "binary")}`
+    const row = frames.get(name) ?? { count: 0, bytes: 0 }
+    row.count++
+    row.bytes += payload.length
+    frames.set(name, row)
+  }
+  page.on("websocket", (ws) => {
+    ws.on("framereceived", (f) => note("got", f.payload))
+    ws.on("framesent", (f) => note("sent", f.payload))
+  })
+  await page.reload()
+  await page.getByText("Running 1").first().waitFor({ timeout: 60_000 }).catch(() => {})
+  const cdp = await page.context().newCDPSession(page)
+  await cdp.send("Performance.enable")
+  const wanted = ["ScriptDuration", "LayoutCount", "RecalcStyleCount", "TaskDuration", "LayoutDuration"]
+  return {
+    async read() {
+      const { metrics } = await cdp.send("Performance.getMetrics")
+      const picked = Object.fromEntries(metrics.filter((m) => wanted.includes(m.name)).map((m) => [m.name, m.value]))
+      return { metrics: picked, frames: new Map([...frames].map(([k, v]) => [k, { ...v }])) }
+    },
+  }
+}
+
 function table(head: readonly string[], rows: readonly (readonly (string | number)[])[]): string {
   return [`| ${head.join(" | ")} |`, `|${head.map(() => "---").join("|")}|`, ...rows.map((r) => `| ${r.join(" | ")} |`)].join("\n")
 }
@@ -127,6 +166,7 @@ let home: Home | null = null
 let bridge: Awaited<ReturnType<typeof startBridge>> | null = null
 let browser: Awaited<ReturnType<typeof chromium.launch>> | null = null
 let tui: ChildProcess | null = null
+let web: Awaited<ReturnType<typeof watchPage>> | null = null
 let code = 1
 try {
   const version = (await Bun.file(join(ROVE_DIR, "package.json")).json()).version as string
@@ -144,17 +184,19 @@ try {
     await page.goto(bridge.url)
     await page.getByText("Running 1").first().waitFor({ timeout: 60_000 }).catch(() => log("the page never showed the first session"))
     await page.screenshot({ path: join(out, "web.png") })
+    web = await watchPage(page)
     tui = openTui(home)
   }
   done()
 
   await sleep(30_000)
-  const left = BUDGET_SECONDS - (Date.now() - began) / 1000 - TRACE_SECONDS * 3 - 40
+  const left = BUDGET_SECONDS - (Date.now() - began) / 1000 - (TRACE_SECONDS + CALLS_SECONDS + 4) * (watched ? 4 : 3) - 40
   const seconds = Math.max(30, Math.min(SECONDS, Math.floor(left)))
   if (seconds < SECONDS) log(`window cut to ${seconds} s: seeding left too little of the walk's time`)
   const roots = { self: process.pid, bridge: bridge.proc.pid ?? 0, tui: tui?.pid ?? null, host: ptyHost() }
   const group = (pid: number, cmd: string): Group | null => groupOf(pid, cmd, roots)
   const before = sample(group)
+  const webBefore = await web?.read()
   const seen = new Map<number, string>()
   const t0 = Date.now()
   while (Date.now() - t0 < seconds * 1000) {
@@ -163,6 +205,7 @@ try {
   }
   const after = sample(group)
   const took = (Date.now() - t0) / 1000
+  const webAfter = await web?.read()
   done()
 
   const parts = [
@@ -174,11 +217,31 @@ try {
     table(["site and command", "per minute"], spawnsBySite(home.env.ROVE_SPAWN_PROFILE!, t0, t0 + took * 1000).slice(0, 15).map(([what, n]) => [what, perMinute(n, took)])),
   ]
   if (tui) parts.push(`TUI still running at the end: ${tui.exitCode === null}`)
-  for (const name of ["daemon", "bridge", "pty-host"] as const) {
+  if (webBefore && webAfter) {
+    const frames = [...webAfter.frames].map(([name, at]) => {
+      const was = webBefore.frames.get(name) ?? { count: 0, bytes: 0 }
+      return [name, at.count - was.count, at.bytes - was.bytes] as const
+    })
+    parts.push(
+      "### The web page, per minute",
+      table(
+        ["what", "per minute"],
+        Object.keys(webAfter.metrics).map((key) => [key, perMinute(webAfter.metrics[key]! - (webBefore.metrics[key] ?? 0), took)]),
+      ),
+      "### Frames the page got from or sent to the bridge, per minute",
+      table(
+        ["frame", "count", "KB"],
+        frames.filter(([, n]) => n > 0).sort((a, b) => b[2] - a[2]).slice(0, 15).map(([name, n, bytes]) => [name, perMinute(n, took), perMinute(bytes / 1024, took)]),
+      ),
+    )
+  }
+  for (const name of ["daemon", "bridge", "pty-host", "tui"] as const) {
     const pid = [...after.keys()].find((p) => after.get(p)!.group === name)
     if (!pid) continue
     const rows = traceFiles(pid, TRACE_SECONDS, join(out, `${name}.strace`), root)
     parts.push(`### ${name}: file system calls per minute (strace, ${TRACE_SECONDS} s)`, rows ? table(["call", "per minute"], rows.slice(0, 25).map(([what, n]) => [what, perMinute(n, TRACE_SECONDS)])) : "strace could not attach")
+    const calls = traceCalls(pid, CALLS_SECONDS, join(out, `${name}.calls`))
+    if (calls) parts.push(`### ${name}: every system call per minute (strace, ${CALLS_SECONDS} s)`, table(["call", "per minute"], calls.slice(0, 12).map(([what, n]) => [what, perMinute(n, CALLS_SECONDS)])))
   }
   const text = `${parts.join("\n\n")}\n`
   await writeFile(join(out, `idle-cost-${watched ? "watched" : "quiet"}.md`), text)

@@ -134,3 +134,18 @@ export function traceFiles(pid: number, seconds: number, file: string, root: str
   }
   return top(counts)
 }
+
+export function traceCalls(pid: number, seconds: number, file: string): [string, number][] | null {
+  spawnSync("sudo", ["timeout", "-s", "INT", String(seconds), "strace", "-f", "-qq", "-c", "-o", file, "-p", String(pid)], {
+    stdio: "ignore",
+    timeout: (seconds + 20) * 1000,
+  })
+  if (!existsSync(file)) return null
+  spawnSync("sudo", ["chmod", "a+r", file])
+  const rows: [string, number][] = []
+  for (const line of read(file).split("\n")) {
+    const hit = /^\s*[\d.]+\s+[\d.]+\s+\d+\s+(\d+)\s+(?:\d+\s+)?(\w+)$/.exec(line)
+    if (hit && hit[2] !== "total") rows.push([hit[2]!, Number(hit[1])])
+  }
+  return rows.sort((a, b) => b[1] - a[1])
+}
