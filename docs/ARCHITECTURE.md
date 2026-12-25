@@ -221,7 +221,7 @@ To find the file for one change, use [Where to look](./agents/where-to-look.md).
 - `packages/rove-android/`, `packages/rove-ios/` — the native phone apps.
 - `packages/rove-landing/` — the rove.run landing page.
 - `packages/rove-relay/` — the hosted end-to-end encrypted relay at `relay.sma1lboy.me`: relay-kit's Cloudflare Worker (vendored, MIT) with per-IP, per-pairing and daily byte limits. `bun run deploy` there ships it with `rove-web`'s loader page.
-- `packages/rove-preview/` — a static Cloudflare Worker that gives each local preview opened over the relay an address of its own ([ADR 0035](adr/0035-relay-previews-on-their-own-address.md)).
+- `packages/rove-preview/` — static files that give each local preview opened over the relay an address of its own ([ADR 0035](adr/0035-relay-previews-on-their-own-address.md)).
 - `packages/promo-kit/` — the team's promo asset site.
 - `packages/branding/` — Remotion assets and checked-in replay rendering.
 - `packages/rove-docs/` — public docs site (Fumadocs on Next.js, static
