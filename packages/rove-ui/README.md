@@ -76,7 +76,7 @@ Measure from the edge you can see. A surface with a hairline pads with `p-edge-N
 
 Content sits the same distance from all four sides of its container, measured to the letters and not to the line box: a menu's text is 16px from the top, the bottom and the sides. A dialog's title is trimmed to its capitals (`text-box`) so it starts 24px down, the same as it starts 24px in. Siblings of one level share one gap.
 
-Radii nest: the inner radius is the outer one minus the gap between them, and never less than 4px.
+Radii nest: the inner radius is the outer one minus the gap between them. A block inside a card never goes below `rounded-item`.
 
 | Outside | Gap | Inside |
 | --- | --- | --- |
