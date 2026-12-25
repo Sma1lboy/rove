@@ -64,6 +64,7 @@ export const KEEPS: readonly Scenario[] = [
       await run.step("its files panel says the folder is gone", async () => {
         await page.locator("button:has(svg.tabler-icon-folder)").filter({ visible: true }).first().click()
         await gone.waitFor()
+        await page.mouse.move(400, 500)
       })
       await Bun.sleep(600)
       await run.step("the files column fills the side panel", async () => {
@@ -74,7 +75,7 @@ export const KEEPS: readonly Scenario[] = [
         must(spare < 12, `${spare}px beside it are empty`)
       })
       await page.screenshot({ path: join(w.out, "folder-gone-1440.png") })
-      const again = page.getByRole("button", { name: "Make it again", exact: true }).filter({ visible: true })
+      const again = page.getByRole("button", { name: "Recreate folder", exact: true }).filter({ visible: true })
       await run.step("a phone says it too, with the same button", async () => {
         const wide = page.viewportSize()!
         await page.setViewportSize({ width: 390, height: 844 })

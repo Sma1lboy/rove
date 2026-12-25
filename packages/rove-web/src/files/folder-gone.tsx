@@ -1,6 +1,6 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BridgeRequestError } from "../bridge.ts"
 import { t, useLocale } from "../i18n/index.ts"
@@ -21,8 +21,8 @@ export function FilesUnread({
   if (isFolderGone(error) && of.task.ownsBranch === true)
     return (
       <>
-        <ErrorLine className={PANE_INSET}>{requestErrorText(error)}</ErrorLine>
-        <FolderGone {...of} onBack={onRetry} />
+        <ErrorLine className={`${PANE_INSET} pt-1`}>{requestErrorText(error)}</ErrorLine>
+        <FolderGone {...of} error={error} onBack={onRetry} />
       </>
     )
   return (
@@ -32,21 +32,30 @@ export function FilesUnread({
   )
 }
 
-function FolderGone({ model, task, onBack }: { model: AppModel; task: TaskRow; onBack: () => void }) {
+function FolderGone({
+  model,
+  task,
+  error,
+  onBack,
+}: { model: AppModel; task: TaskRow; error: unknown; onBack: () => void }) {
   useLocale()
-  const [busy, setBusy] = useState(false)
+  const [step, setStep] = useState<"idle" | "asking" | "reading">("idle")
+  const busy = step !== "idle"
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new error is the answer to the read.
+  useEffect(() => setStep((now) => (now === "reading" ? "idle" : now)), [error])
   const remake = () => {
-    setBusy(true)
-    model.client
-      .request("task.ensureWorktree", { taskId: task.id })
-      .then(
-        () => {
-          toast(t("files.remade"))
-          onBack()
-        },
-        (err) => toast(requestErrorText(err), "error"),
-      )
-      .finally(() => setBusy(false))
+    setStep("asking")
+    model.client.request("task.ensureWorktree", { taskId: task.id }).then(
+      () => {
+        toast(t("files.remade"))
+        setStep("reading")
+        onBack()
+      },
+      (err) => {
+        toast(requestErrorText(err), "error")
+        setStep("idle")
+      },
+    )
   }
   return (
     <div data-folder-gone="">
