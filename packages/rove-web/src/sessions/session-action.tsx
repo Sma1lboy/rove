@@ -77,7 +77,7 @@ export function SessionAction({
   return (
     <div className="order-first flex min-w-0 flex-col gap-1 font-sans text-meta">
       <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-        <span className="inline-flex max-w-full items-center gap-1.5 rounded-sm bg-accent-soft px-2 py-1 font-medium text-primary">
+        <span className="inline-flex max-w-full items-center gap-1.5 rounded-control bg-accent-soft px-2.5 py-1 font-medium text-primary">
           <Icon name={lead} />
           <span className="truncate">{badge}</span>
         </span>

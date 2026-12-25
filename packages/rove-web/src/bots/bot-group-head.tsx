@@ -67,7 +67,7 @@ export function GroupHead(props: {
   const title = (
     <Button
       variant="row"
-      className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-sm text-left focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-ring"
+      className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-item text-left focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-ring"
       aria-haspopup="dialog"
       data-group-title=""
       onClick={() => props.side("members")}
@@ -107,7 +107,7 @@ export function GroupHead(props: {
           variant="row"
           data-group-board-chip=""
           title={t("bots.sideBoard")}
-          className={`flex h-7 flex-none items-center gap-1 rounded-sm px-1.5 font-sans text-meta text-muted-foreground hover:bg-accent hover:text-foreground motion-safe:animate-fade-in ${EASE_COLORS}`}
+          className={`flex h-7 flex-none items-center gap-1 rounded-control px-2 font-sans text-meta text-muted-foreground hover:bg-accent hover:text-foreground motion-safe:animate-fade-in ${EASE_COLORS}`}
           onClick={() => props.side("board")}
         >
           <Icon name="checklist" size="md" />

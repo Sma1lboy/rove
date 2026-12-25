@@ -219,7 +219,7 @@ function LongText() {
   const [on, setOn] = useState(true)
   return (
     <Tile name="Long text in two narrow boxes" from="packages/rove-ui/src" wide>
-      <div className="flex w-72 flex-col gap-2.5 self-start rounded-sm border-hairline border-line p-2">
+      <div className="flex w-72 flex-col gap-2.5 self-start rounded-item bg-inset/50 p-2">
         <Button className="max-w-full">
           <span className="truncate">{LONG}</span>
         </Button>
@@ -244,7 +244,7 @@ function LongText() {
           </Fact>
         </Facts>
       </div>
-      <div className="flex w-72 flex-col gap-2.5 self-start rounded-sm border-hairline border-line p-2">
+      <div className="flex w-72 flex-col gap-2.5 self-start rounded-item bg-inset/50 p-2">
         <PhoneGroup label={LONG}>
           <PhoneListRow title={LONG} subtitle={LONG} trailing={<Chip>2m</Chip>} onClick={() => {}} />
         </PhoneGroup>

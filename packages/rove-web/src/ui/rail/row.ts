@@ -27,7 +27,7 @@ export function rowClass(o: {
         : "hover:bg-accent data-menu-open:bg-accent"
   const press = o.lifted ? "" : "active:scale-97 motion-reduce:active:scale-none"
   const grab = o.grab && !o.lifted ? "cursor-grab" : ""
-  return `relative flex w-full rounded-sm text-left ${press} ${grab} ${layout} ${SIZE[o.size ?? "row"]} ${bg}`
+  return `relative flex w-full rounded-item text-left ${press} ${grab} ${layout} ${SIZE[o.size ?? "row"]} ${bg}`
 }
 
 export const ROW_TITLE = "row-title min-w-0 flex-1 truncate"

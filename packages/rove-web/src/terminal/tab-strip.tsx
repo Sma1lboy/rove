@@ -44,7 +44,7 @@ export function TabStrip({
           role="tab"
           key={tab.id}
           aria-selected={tab.id === selection.tabId}
-          className={`group/tab flex items-center gap-1.5 whitespace-nowrap rounded-sm px-2.5 py-1 active:scale-97 motion-reduce:active:scale-none touch:select-none touch:touch-callout-none ${hidden ? "hidden" : ""} ${tab.id === selection.tabId ? "bg-inset text-ink" : "text-muted-foreground hover:bg-hover data-menu-open:bg-hover"}`}
+          className={`group/tab flex items-center gap-1.5 whitespace-nowrap rounded-control px-3 py-1 active:scale-97 motion-reduce:active:scale-none touch:select-none touch:touch-callout-none ${hidden ? "hidden" : ""} ${tab.id === selection.tabId ? "bg-inset text-ink" : "text-muted-foreground hover:bg-hover data-menu-open:bg-hover"}`}
           onClick={() => openTab(model, task.id, tab.id)}
           onContextMenu={(e) => openMenu(e, sessionTabMenu(model, task, tab, narrow))}
         >

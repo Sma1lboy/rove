@@ -18,7 +18,7 @@ export const RELEASE_SCOPE = "mt-4 first:mt-0"
 export const RELEASE_SCOPE_HEAD = "mx-0 mt-0 mb-1.5 flex items-baseline gap-2"
 export const RELEASE_SCOPE_TITLE = "font-sans text-meta font-semibold text-foreground"
 export const RELEASE_SCOPE_COUNT =
-  "rounded-xs bg-secondary px-1.5 font-sans text-meta font-normal text-muted-foreground"
+  "rounded-control bg-secondary px-2 font-sans text-meta font-normal text-muted-foreground"
 export const WHATS_NEW_BODY = "max-h-[55vh] overflow-x-hidden overflow-y-auto"
 export const WHATS_NEW_KEYS = "mr-auto text-[length:var(--fs-meta)]"
 export const WHATS_NEW_SHEET_BODY =

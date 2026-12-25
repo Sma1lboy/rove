@@ -13,7 +13,7 @@ import type { SideProps } from "../bot-group-side.tsx"
 import { OwnerAvatar, openOwnerLook } from "../bot-owner.tsx"
 
 const COUNT = "font-normal tabular-nums"
-const ROW = "-mx-2 flex min-h-11 items-center gap-1 rounded-md pr-1 transition-colors duration-120 hover:bg-accent/50"
+const ROW = "-mx-2 flex min-h-11 items-center gap-1 rounded-item pr-1 transition-colors duration-120 hover:bg-accent/50"
 
 const MEMBER_FAULT = {
   auth: "bots.memberAuth",
@@ -77,7 +77,7 @@ export function Members(props: SideProps) {
             >
               <Button
                 variant="row"
-                className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-md px-2 py-1.5 text-left"
+                className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-item px-2 py-1.5 text-left"
                 title={t("bots.memberMention", { name: member.name })}
                 data-member-mention={member.handle}
                 onClick={() => props.mention(member)}

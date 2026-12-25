@@ -1,4 +1,3 @@
-import { SQUARE } from "@sma1lboy/rove-ui/glass.ts"
 import { GROW as GROWS } from "@sma1lboy/rove-ui/grow.ts"
 import { CLIP, DIM, MENU, popClass } from "@sma1lboy/rove-ui/popover-recipes.ts"
 import { COMPOSER_FRAME } from "../controls/text.ts"
@@ -32,9 +31,9 @@ export const BAR_GROUP = `flex min-w-0 group-data-measuring/bar:min-w-max items-
 export const BAR_GROUP_END = `group/end ml-auto flex min-w-0 flex-none items-center gap-1.5 ${PHONE_GROUP}`
 export const GROW = "flex-1"
 export const cardIcon = (on = false): string =>
-  `flex h-7 min-w-7 touch:min-h-11 touch:min-w-11 narrow:min-h-11 narrow:min-w-11 cursor-pointer items-center justify-center rounded-sm px-1 narrow:first:-ml-1.25 has-[:disabled]:opacity-60 disabled:opacity-60 hover:bg-accent hover:text-foreground ${on ? "text-primary" : "text-muted-foreground"}`
+  `flex h-7 min-w-7 touch:min-h-11 touch:min-w-11 narrow:min-h-11 narrow:min-w-11 cursor-pointer items-center justify-center rounded-control px-1 narrow:first:-ml-1.25 has-[:disabled]:opacity-60 disabled:opacity-60 hover:bg-accent hover:text-foreground ${on ? "text-primary" : "text-muted-foreground"}`
 export const cardKey = (): string =>
-  "flex size-7 touch:size-11 narrow:size-11 flex-none cursor-pointer items-center justify-center rounded-sm bg-accent text-foreground hover:bg-selected disabled:opacity-60"
+  "flex size-7 touch:size-11 narrow:size-11 flex-none cursor-pointer items-center justify-center rounded-control bg-accent text-foreground hover:bg-selected disabled:opacity-60"
 
 export const CHIP_WORD = "narrow:sr-only"
 
@@ -44,10 +43,10 @@ const CHIP_PRESS =
   "transition-[scale,background-color,color] duration-120 ease-snap active:scale-97 active:bg-accent active:text-foreground motion-reduce:transition-none motion-reduce:active:scale-none"
 
 export const chipClass = (on = false): string =>
-  `inline-flex min-w-0 max-w-[28ch] narrow:max-w-full ${CHIP_FLOOR} items-center gap-1.5 overflow-hidden rounded-sm narrow:${SQUARE} ${CHIP_PRESS} border-hairline px-2.5 py-0.75 text-ellipsis whitespace-nowrap touch:py-1.75 touch:min-h-11 narrow:min-h-11 narrow:text-meta hover:bg-accent hover:text-foreground aria-expanded:bg-accent aria-expanded:text-foreground ${
+  `inline-flex min-w-0 max-w-[28ch] narrow:max-w-full ${CHIP_FLOOR} items-center gap-1.5 overflow-hidden rounded-control ${CHIP_PRESS} border-hairline px-2.5 py-0.75 text-ellipsis whitespace-nowrap touch:py-1.75 touch:min-h-11 narrow:min-h-11 narrow:text-meta hover:bg-accent hover:text-foreground aria-expanded:bg-accent aria-expanded:text-foreground ${
     on
-      ? "border-[color-mix(in_srgb,var(--accent)_45%,transparent)] bg-primary-soft text-primary"
-      : "border-transparent text-muted-foreground narrow:border-border"
+      ? "border-transparent bg-primary-soft text-primary"
+      : "border-transparent text-muted-foreground narrow:bg-secondary"
   }`
 export const TOGGLE_DISABLED = "disabled:cursor-default disabled:opacity-60"
 export const dictateChip = (recording: boolean): string =>

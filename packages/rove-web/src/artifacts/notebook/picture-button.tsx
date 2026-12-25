@@ -28,7 +28,7 @@ export function PictureButton(props: {
         width={size?.[0]}
         height={size?.[1]}
         data-gallery=""
-        className={`block h-auto max-w-full rounded-sm ${backdrop ? BACKDROPS[backdrop] : ""}`}
+        className={`block h-auto max-w-full rounded-item ${backdrop ? BACKDROPS[backdrop] : ""}`}
         onError={() => setFailed(src)}
       />
     </Button>

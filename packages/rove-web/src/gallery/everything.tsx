@@ -82,6 +82,7 @@ function paint(mode: Mode): void {
   for (const [name, value] of Object.entries(cssVars(palette, { focusAccent: "primary", colorblind: "off" })))
     root.style.setProperty(name, value)
   root.style.colorScheme = mode
+  root.dataset.mode = mode
 }
 
 function Kind({ title, children, columns }: { title: string; children: ReactNode; columns?: boolean }) {
@@ -105,7 +106,7 @@ function LibraryCard({ name }: { name: string }) {
   return (
     <section
       data-tile={name}
-      className="mb-2.5 flex min-w-0 break-inside-avoid flex-col gap-2.5 rounded-md border-hairline border-line bg-surface px-3 py-2.5"
+      className="mb-2.5 flex min-w-0 break-inside-avoid flex-col gap-2.5 rounded-panel bg-panel px-4 py-3.5"
     >
       <a
         href={SITE + name}
@@ -117,7 +118,7 @@ function LibraryCard({ name }: { name: string }) {
       </a>
       <p className="m-0 text-body text-muted-foreground">{item?.description}</p>
       {Demo && (
-        <div className="flex min-w-0 flex-wrap items-center justify-center-safe gap-4 overflow-x-auto rounded-sm bg-paper p-4 text-body text-foreground">
+        <div className="flex min-w-0 flex-wrap items-center justify-center-safe gap-4 overflow-x-auto rounded-item bg-paper p-4 text-body text-foreground">
           <Demo key={path} />
         </div>
       )}

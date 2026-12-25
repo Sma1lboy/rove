@@ -53,7 +53,7 @@ function TaskList({ model, tasks }: { model: AppModel; tasks: readonly TaskRow[]
         <Button
           key={task.id}
           variant="row"
-          className={`${MC_ITEM} w-full rounded-sm py-0.5 hover:bg-hover`}
+          className={`${MC_ITEM} w-full rounded-item py-0.5 hover:bg-hover`}
           onClick={() => openTask(model, task)}
         >
           <span className={MC_ITEM_TITLE}>{task.label}</span>

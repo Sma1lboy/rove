@@ -75,7 +75,7 @@ function fileScope(list: readonly Attachment[]): string {
 function ReplyPreview({ m, cancel }: { m: GroupMsg; cancel: () => void }) {
   return (
     <div
-      className="mx-1 mb-1 flex min-w-0 items-center gap-2 rounded-md border-l-2 border-primary bg-accent/50 py-1 pr-1 pl-2 font-sans text-meta text-muted-foreground motion-safe:animate-fade-in"
+      className="mx-1 mb-1 flex min-w-0 items-center gap-2 rounded-item bg-accent/50 py-1 pr-1 pl-2.5 font-sans text-meta text-muted-foreground motion-safe:animate-fade-in"
       data-group-replying={m.ref}
     >
       <Icon name="reply" />

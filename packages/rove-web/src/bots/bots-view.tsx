@@ -44,7 +44,7 @@ function DirectoryRow({ children, open, action }: { children: ReactNode; open?: 
       {open ? (
         <Button
           variant="row"
-          className={`${row} ${EASE_COLORS} rounded-sm narrow:rounded-none hover:bg-hover active:scale-99 motion-reduce:active:scale-none`}
+          className={`${row} ${EASE_COLORS} rounded-item narrow:rounded-none hover:bg-hover active:scale-99 motion-reduce:active:scale-none`}
           onClick={open}
         >
           {children}

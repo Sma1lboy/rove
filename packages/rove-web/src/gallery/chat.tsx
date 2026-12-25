@@ -249,7 +249,7 @@ function More() {
           </span>
           {rows.map((row, i) => (
             <Arrive key={row} fresh={i === rows.length - 1 && row > 2}>
-              <div className="rounded-sm bg-raised px-2 py-1">Row {row}</div>
+              <div className="rounded-item bg-inset px-2 py-1">Row {row}</div>
             </Arrive>
           ))}
         </div>

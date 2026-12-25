@@ -2,7 +2,12 @@ import { type ThemePackageManifest, resolveEngineColors } from "@sma1lboy/rove-c
 import type { Mode } from "../settings/prefs-theme.ts"
 import { themeTokensStore } from "./runtime.ts"
 
-const LAYOUT_VARS = ["--radius", "--radius-sm", "--radius-xs", "--hairline", "--tp-pane-gap", "--tp-shell-pad"] as const
+const RADIUS_VARS = {
+  radius: ["--radius", "--radius-overlay", "--radius-panel"],
+  radiusSm: ["--radius-sm", "--radius-item", "--radius-control"],
+  radiusXs: ["--radius-xs"],
+} as const
+const LAYOUT_VARS = [...Object.values(RADIUS_VARS).flat(), "--hairline", "--tp-pane-gap", "--tp-shell-pad"]
 
 export function applyThemePackage(
   root: HTMLElement,
@@ -18,9 +23,9 @@ export function applyThemePackage(
 
   const layout = pack.manifest.layout
   if (layout) {
-    if (layout.radius !== undefined) root.style.setProperty("--radius", `${layout.radius}px`)
-    if (layout.radiusSm !== undefined) root.style.setProperty("--radius-sm", `${layout.radiusSm}px`)
-    if (layout.radiusXs !== undefined) root.style.setProperty("--radius-xs", `${layout.radiusXs}px`)
+    for (const key of ["radius", "radiusSm", "radiusXs"] as const)
+      if (layout[key] !== undefined)
+        for (const name of RADIUS_VARS[key]) root.style.setProperty(name, `${layout[key]}px`)
     if (layout.paneGap !== undefined) root.style.setProperty("--tp-pane-gap", `${layout.paneGap}px`)
     if (layout.shellPadding !== undefined) root.style.setProperty("--tp-shell-pad", `${layout.shellPadding}px`)
     if (layout.borderStyle === "none") root.style.setProperty("--hairline", "0px")

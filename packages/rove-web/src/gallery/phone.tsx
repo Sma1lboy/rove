@@ -66,7 +66,7 @@ function Composer() {
         wide
       >
         <form
-          className="flex w-full flex-col gap-1 rounded-md border-hairline border-line bg-raised p-1.5"
+          className="flex w-full flex-col gap-1 rounded-overlay border-hairline border-line/60 bg-popover p-1.5"
           onSubmit={(e) => {
             e.preventDefault()
             setSent(text)

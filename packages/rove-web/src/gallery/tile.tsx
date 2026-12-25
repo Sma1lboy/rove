@@ -16,7 +16,7 @@ export function Tile(props: { name: string; from: string; wide?: boolean; childr
   return (
     <section
       data-tile={props.name}
-      className={`flex min-w-0 flex-col gap-2.5 rounded-md border-hairline border-line bg-surface px-3 py-2.5 ${size}`}
+      className={`flex min-w-0 flex-col gap-2.5 rounded-panel bg-panel px-4 py-3.5 ${size}`}
     >
       <header className="flex items-baseline justify-between gap-3">
         <h2 className="m-0 font-mono text-body font-medium">
