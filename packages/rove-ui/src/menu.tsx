@@ -90,11 +90,15 @@ function MenuRow(props: {
     >
       {item.unavailable ? (
         <span className="min-w-0">
-          <span className="block truncate">{item.label}</span>
+          <span className="block truncate" data-tip={item.label} data-tip-cut="">
+            {item.label}
+          </span>
           <span className={MENU_WHY}>{item.unavailable}</span>
         </span>
       ) : (
-        <span className="min-w-0 truncate">{item.label}</span>
+        <span className="min-w-0 truncate" data-tip={item.label} data-tip-cut="">
+          {item.label}
+        </span>
       )}
       {item.children ? (
         <Chevron right className={menuChevronClass(Boolean(props.selected || props.open))} />

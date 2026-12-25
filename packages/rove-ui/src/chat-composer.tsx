@@ -207,8 +207,20 @@ export function PickerMenu(props: {
             onClick={() => props.onPick(i)}
           >
             {(row.lead || row.session) && <span className={PICKER_LEAD}>{row.lead ?? <Icon name="at" />}</span>}
-            <span className="min-w-0 max-w-[60%] flex-none truncate font-medium text-foreground">{row.name}</span>
-            <span className="min-w-0 flex-auto truncate text-meta text-subtle-foreground">{row.note}</span>
+            <span
+              className="min-w-0 max-w-[60%] flex-none truncate font-medium text-foreground"
+              data-tip={row.name}
+              data-tip-cut=""
+            >
+              {row.name}
+            </span>
+            <span
+              className="min-w-0 flex-auto truncate text-meta text-subtle-foreground"
+              data-tip={row.note}
+              data-tip-cut=""
+            >
+              {row.note}
+            </span>
             {row.trail}
           </button>
         </div>
@@ -252,7 +264,11 @@ export function QueueRows<T extends { readonly id: string; readonly text: string
             {typeof props.tag === "function" ? props.tag(item) : props.tag}
           </span>
           {props.before?.(item)}
-          <span className={`min-w-0 flex-auto truncate ${item.pending ? "text-subtle-foreground" : ""}`}>
+          <span
+            className={`min-w-0 flex-auto truncate ${item.pending ? "text-subtle-foreground" : ""}`}
+            data-tip={item.text}
+            data-tip-cut=""
+          >
             {item.text}
           </span>
           {onNow && (props.canNow ? props.canNow(item) : !props.fixed?.(item)) && (
