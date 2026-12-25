@@ -119,7 +119,13 @@ export function Sources({
                 </span>
                 <SourceMark source={source} />
                 <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate text-body font-medium text-foreground">{source.title}</span>
+                  <span
+                    className="truncate text-body font-medium text-foreground"
+                    data-tip={source.title}
+                    data-tip-cut=""
+                  >
+                    {source.title}
+                  </span>
                   <span className="truncate text-meta text-subtle-foreground">
                     {sourceHost(source.url)}
                     {source.date ? ` · ${source.date}` : ""}
