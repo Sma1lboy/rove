@@ -73,6 +73,7 @@ export const chipWrap = (yields: ChipYield = false): string => {
 export const POP = popClass(false)
 
 export const WIDE_MENU = `${MENU} w-[52ch] max-w-full`
+export const SUBMENU_DIM = `${DIM} inline-flex items-center gap-1`
 export const MENU_NOTE = "max-w-[34ch] px-2 pb-1 text-meta text-muted-foreground w-narrow:max-w-none"
 export const CHIP_TEXT = `${CLIP} narrow:max-w-[13ch]`
 

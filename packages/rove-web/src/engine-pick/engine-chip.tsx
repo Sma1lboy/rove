@@ -1,4 +1,3 @@
-import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { Chevron } from "@sma1lboy/rove-ui/chevron.tsx"
 import { CLIP } from "@sma1lboy/rove-ui/popover-recipes.ts"
 import { FORM_HEIGHT } from "@sma1lboy/rove-ui/recipes.ts"
@@ -8,8 +7,7 @@ import { ChipPopover } from "../new-session/new-session-menus.tsx"
 import { engineChipLabel } from "../new-session/new-session.ts"
 import { EngineIcon } from "../ui/brand/engine-icon.tsx"
 import { ENGINE_MARKS } from "../ui/chat/composer.ts"
-import { HINT } from "../ui/controls/text.ts"
-import { type EngineCompare, EnginePanel, PanelFrame } from "./engine-panel.tsx"
+import { type EngineChipCompare, EngineMenu } from "./engine-menu.tsx"
 import { type EngineSets, type PanelEngine, modelLabel, setLabel } from "./engine-set.ts"
 
 const QUIET = "@max-sm/bar:group-data-tight/bar:sr-only"
@@ -17,11 +15,6 @@ const LOOK = {
   bar: { yields: true },
   chat: { chat: true, sans: true, align: "end" },
 } as const
-
-export interface EngineChipCompare extends EngineCompare {
-  readonly offered: boolean
-  set(on: boolean): void
-}
 
 export function EngineSetChip(props: {
   engines: readonly PanelEngine[]
@@ -80,32 +73,14 @@ export function EngineSetChip(props: {
       }
     >
       {(close) => (
-        <PanelFrame
-          foot={
-            (props.note || (compare?.offered && engines.length > 1)) && (
-              <>
-                {props.note}
-                {compare?.offered && (
-                  <div className="flex items-center justify-between gap-3">
-                    <Button variant="link" data-field="compare-engines" onClick={() => compare.set(!compare.on)}>
-                      {t(compare.on ? "compare.oneEngine" : "compare.severalEngines")}
-                    </Button>
-                    {ids.length > 1 && <span className={HINT}>{t("compare.starts", { count: ids.length })}</span>}
-                  </div>
-                )}
-              </>
-            )
-          }
-        >
-          <EnginePanel
-            engines={engines}
-            sets={sets}
-            onEngine={props.onEngine}
-            compare={compare}
-            autoFocus
-            onEnter={close}
-          />
-        </PanelFrame>
+        <EngineMenu
+          engines={engines}
+          sets={sets}
+          onEngine={props.onEngine}
+          onDone={close}
+          compare={compare}
+          foot={props.note}
+        />
       )}
     </ChipPopover>
   )

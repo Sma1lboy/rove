@@ -1,7 +1,7 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
-import { ACTIONS, DIALOG_BODY } from "@sma1lboy/rove-ui/dialog-recipes.ts"
+import { ACTIONS } from "@sma1lboy/rove-ui/dialog-recipes.ts"
 import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
-import { type ReactNode, useState } from "react"
+import { useState } from "react"
 import { loadSessionModel, useKnownEngines, useSessionModel } from "../bots/bot-model.ts"
 import { BridgeRequestError } from "../bridge.ts"
 import { t } from "../i18n/index.ts"
@@ -14,7 +14,7 @@ import { useEngineTab } from "../transcript/screen-chat.ts"
 import { dialog, openNewSessionFrom, toast } from "../ui.ts"
 import { DialogShell } from "../ui/controls/dialogs.tsx"
 import { HINT } from "../ui/controls/text.ts"
-import { EnginePanel } from "./engine-panel.tsx"
+import { EngineMenu } from "./engine-menu.tsx"
 import { panelRows } from "./engine-rows.ts"
 import { setLabel, setPins, useEngineSets } from "./engine-set.ts"
 import { formatModelLabel } from "./model-name.ts"
@@ -73,7 +73,6 @@ export function SessionEngine(props: {
   taskId: string
   tabId: string
   onDone: () => void
-  children: (body: ReactNode, foot: ReactNode) => ReactNode
 }) {
   const { model, taskId, tabId } = props
   const { engine, engines, start, seen, alive, working } = useSessionPick(model, taskId, tabId)
@@ -129,7 +128,7 @@ export function SessionEngine(props: {
     openNewSessionFrom({ handoff: { taskId, tabId }, engine: at, pins: setPins(set) })
   }
   const primary = () => {
-    if (!changed || busy || asking) return
+    if (busy) return
     if (other) elsewhere()
     else void apply("after-turn")
   }
@@ -148,7 +147,7 @@ export function SessionEngine(props: {
             .filter(Boolean)
             .join(" ")
   const main = (copy: string, go: () => void) => (
-    <Button tone="primary" disabled={!changed || busy} onClick={go}>
+    <Button tone="primary" disabled={busy} onClick={go}>
       {t(busy ? "enginePick.restarting" : copy, { engine: name })}
     </Button>
   )
@@ -172,7 +171,7 @@ export function SessionEngine(props: {
     </>
   ) : working && alive ? (
     <>
-      <Button variant="link" disabled={!changed || busy} onClick={() => setAsking(true)}>
+      <Button variant="link" disabled={busy} onClick={() => setAsking(true)}>
         {t("enginePick.now")}
       </Button>
       {main("enginePick.afterTurn", primary)}
@@ -180,23 +179,26 @@ export function SessionEngine(props: {
   ) : (
     main(alive ? "enginePick.apply" : "enginePick.startApply", primary)
   )
-  return props.children(
-    <EnginePanel
+  return (
+    <EngineMenu
       engines={panelRows(engines)}
       sets={sets}
       onEngine={(id) => {
         setAsking(false)
         setPicked(id)
       }}
+      onDone={props.onDone}
       defaultNote={seen}
-      autoFocus
-      onEnter={primary}
-    />,
-    <>
-      <p className={`${HINT} m-0 min-h-[2lh]`}>{note}</p>
-      <ErrorLine>{error}</ErrorLine>
-      <div className={ACTIONS}>{actions}</div>
-    </>,
+      foot={
+        changed && (
+          <>
+            <p className={`${HINT} m-0`}>{note}</p>
+            <ErrorLine>{error}</ErrorLine>
+            <div className={ACTIONS}>{actions}</div>
+          </>
+        )
+      }
+    />
   )
 }
 
@@ -204,14 +206,7 @@ function SessionEngineDialog({ model, taskId }: { model: AppModel; taskId: strin
   const tabId = useEngineTab(model, taskId) ?? "tab-1"
   return (
     <DialogShell title={t("enginePick.title")} wide keeps>
-      <SessionEngine model={model} taskId={taskId} tabId={tabId} onDone={() => dialog.set(null)}>
-        {(body, foot) => (
-          <div className={DIALOG_BODY}>
-            {body}
-            {foot}
-          </div>
-        )}
-      </SessionEngine>
+      <SessionEngine model={model} taskId={taskId} tabId={tabId} onDone={() => dialog.set(null)} />
     </DialogShell>
   )
 }

@@ -76,7 +76,7 @@ const field = (page: Page, name: string) => page.locator(`[data-field="${name}"]
 
 async function engine(page: Page, name: string): Promise<void> {
   await field(page, "engine").click()
-  await page.getByRole("radio", { name }).filter({ visible: true }).click()
+  await page.getByRole("option", { name }).filter({ visible: true }).click()
   await page.keyboard.press("Escape")
   await page.locator("[data-engine-panel]").waitFor({ state: "hidden" })
 }

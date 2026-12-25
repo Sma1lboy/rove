@@ -197,9 +197,9 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
         if ((await draft.inputValue({ timeout: STEP_MS })).length !== original.length + 1) throw new Error("Expected a line break")
         await draft.fill(original, { timeout: STEP_MS })
         await picker.click({ timeout: STEP_MS })
-        await page.getByRole("radio", { name: /^Copilot/ }).click({ timeout: STEP_MS })
+        await page.getByRole("option", { name: /^Copilot/ }).click({ timeout: STEP_MS })
         await page.locator('form button[type=submit]:disabled').waitFor({ timeout: STEP_MS })
-        await page.getByRole("radio", { name: "Codex", exact: true }).click({ timeout: STEP_MS })
+        await page.getByRole("option", { name: "Codex", exact: true }).click({ timeout: STEP_MS })
         await page.keyboard.press("Escape")
         await page.locator('form button[type=submit]:enabled').waitFor({ timeout: STEP_MS })
       }

@@ -11,7 +11,6 @@ import {
 import { botTab, isBot } from "../bots/bots.ts"
 import { BotSessionsMenu } from "../bots/engine/bot-engine-switch.tsx"
 import { BotEngine } from "../bots/engine/bot-engine.tsx"
-import { PanelFrame } from "../engine-pick/engine-panel.tsx"
 import { SessionEngine, useSessionPick } from "../engine-pick/session-engine.tsx"
 import { t, useLocale } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
@@ -81,9 +80,7 @@ function SessionEngineChip({ model, task, tabId, label }: ChipProps) {
       onOpen={() => void loadSessionModel(model, task.id, tabId)}
     >
       {(close) => (
-        <SessionEngine model={model} taskId={task.id} tabId={tabId} onDone={close}>
-          {(body, foot) => <PanelFrame foot={foot}>{body}</PanelFrame>}
-        </SessionEngine>
+        <SessionEngine model={model} taskId={task.id} tabId={tabId} onDone={close} />
       )}
     </ChatChip>
   )
