@@ -14,8 +14,8 @@ const CODE = {
   colors: { "editor.foreground": "var(--foreground)", "editor.background": "var(--panel)" },
   tokenColors: [
     ink("muted-foreground", "comment", "punctuation", "meta.brace", "keyword.operator", "storage.type.function.arrow"),
-    ink("primary", "keyword.control", "keyword.operator.expression", "keyword.operator.new", "storage", "entity.name.tag"),
-    ink("primary", "support.class.component"),
+    ink("primary", "keyword.control", "keyword.operator.expression", "keyword.operator.new", "storage"),
+    ink("primary", "entity.name.tag", "support.class.component"),
     ink("success", "string", "punctuation.definition.string"),
     ink("info", "constant", "support.type.primitive", "entity.name.type"),
     ink("warning", "entity.name.function", "support.function", "entity.other.attribute-name"),
