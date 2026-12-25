@@ -16,6 +16,7 @@ import {
   type HeadlessMode,
   deferredGate,
   outputTail,
+  plainTitle,
   replyKey,
 } from "./live.ts"
 import type { TurnPhase } from "./turn-progress.ts"
@@ -254,13 +255,14 @@ function buildHostCallbacks(
   }
   const asks = askQueue(
     (card) => {
+      const title = plainTitle(card)
       io.fresh()
-      io.say(`\x1b[33m? ${card.title}\x1b[0m\n`)
+      io.say(`\x1b[33m? ${title}\x1b[0m\n`)
       for (const line of card.body) io.note(`  ${line}`)
       card.options.forEach((option, i) => io.say(`  ${i + 1}) ${option.label}\n`))
       live.set({ ask: card })
       turn.answer = asks.answer
-      report("awaiting-input", { waiting: "permission", note: card.title })
+      report("awaiting-input", { waiting: "permission", note: title })
     },
     () => {
       turn.answer = null

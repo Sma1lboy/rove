@@ -12,7 +12,6 @@ export const en = {
     choose: "Choose an engine",
     sendTo: "Send to {engine}",
     sendFailed: "Handoff unconfirmed. Check the session before retrying.",
-    defaultModel: "Engine default",
     continueFrom: "Picks up from {engine} · {tab}. The original session stays as it is.",
   },
   chatbar: {
@@ -49,9 +48,7 @@ export const en = {
     questionClosed: "Not sent: that question is no longer open. Send again to send this as a message.",
     context: "{percent}% of context used",
     contextOpen: "{percent}% of context used. See what fills it",
-    engine: "Engine and model",
     modeSwitch: "{mode} · click to switch",
-    modelEffort: "Model and effort…",
     model: "Model",
     maxMode: "Max mode",
     mode: {
@@ -105,7 +102,6 @@ export const zh: typeof en = {
     choose: "请选择引擎",
     sendTo: "发送给 {engine}",
     sendFailed: "未能确认交接结果，请先检查会话再重试。",
-    defaultModel: "引擎默认模型",
     continueFrom: "从 {engine} · {tab} 接着做，原会话保持不动。",
   },
   chatbar: {
@@ -142,9 +138,7 @@ export const zh: typeof en = {
     questionClosed: "没发出：那个问题已经关了。再按一次会当普通消息发出。",
     context: "上下文已用 {percent}%",
     contextOpen: "上下文已用 {percent}%，点开看占用",
-    engine: "引擎与模型",
     modeSwitch: "{mode} · 点击切换",
-    modelEffort: "模型和推理强度…",
     model: "模型",
     maxMode: "Max 模式",
     mode: {

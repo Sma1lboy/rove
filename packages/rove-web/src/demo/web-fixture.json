@@ -4952,6 +4952,11 @@
   "bots.engines": {
     "engines": ["claude", "codex"],
     "defaultEngine": "claude",
+    "effortLevels": {
+      "claude": ["low", "medium", "high", "xhigh", "max"],
+      "codex": ["low", "medium", "high", "xhigh", "max", "ultra"],
+      "rove.magpie": ["low", "medium", "high", "xhigh", "max"]
+    },
     "magpie": {
       "ready": true,
       "models": [
@@ -4965,6 +4970,24 @@
       ]
     }
   },
+  "session.model": {
+    "$by": "taskId",
+    "T-LAND": {
+      "engine": "codex",
+      "model": "gpt-6-astra",
+      "source": "configured",
+      "pinned": "gpt-6-astra",
+      "effort": "high"
+    },
+    "T-WORK": { "engine": "codex", "model": "gpt-6.3-astra", "source": "history" },
+    "T-IDLE": { "engine": "claude", "model": "claude-opus-5-6", "source": "history", "effort": "high" }
+  },
+  "tab.setEngine": {
+    "$by": "when",
+    "after-turn": { "applied": "after-turn" },
+    "*": { "applied": "now" }
+  },
+  "bots.setEffort": { "applied": "now" },
   "browser.ports": {
     "$by": "taskId",
     "*": { "ports": [] },

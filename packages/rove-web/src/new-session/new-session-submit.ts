@@ -1,4 +1,5 @@
 import { type Dispatch, type SetStateAction, useState } from "react"
+import { type EngineSets, setPins } from "../engine-pick/engine-set.ts"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { askForPush } from "../relay/web-push.ts"
@@ -60,7 +61,7 @@ export interface SessionSubmitInput {
   readonly worktree: boolean
   readonly engineId: string
   readonly engineName: string
-  readonly modelValue: string
+  readonly sets: EngineSets
   readonly missingEngines?: ReadonlySet<string>
   readonly shellOn: boolean
   readonly pickIds: readonly string[]
@@ -107,7 +108,7 @@ export function useSessionSubmit(input: SessionSubmitInput) {
     worktree,
     engineId,
     engineName,
-    modelValue,
+    sets,
     missingEngines,
     shellOn,
     pickIds,
@@ -122,7 +123,10 @@ export function useSessionSubmit(input: SessionSubmitInput) {
     setError,
   } = input
 
+  const pins = setPins(sets.of(engineId))
+
   const finish = (created?: string, compared?: string, at?: Date) => {
+    if (!shellOn) sets.keep(pickIds.length > 1 ? pickIds : [engineId])
     if (!shellOn && !(remote && engineThere) && pickIds.length <= 1) rememberPreferredEngine(model, engineId)
     if (at) toast(t("newSession.laterSet", { time: formatStartsAt(at) }))
     if (early.left() || (seed.retryOf && !finishAction(seed))) return
@@ -151,7 +155,7 @@ export function useSessionSubmit(input: SessionSubmitInput) {
         baseRef: remotePlain ? "" : remoteBase,
         ...(remoteInPlace && remoteCheckoutPath !== null ? { checkout: remoteCheckoutPath } : {}),
         engineThere,
-        model: modelValue,
+        ...pins,
         sentBefore: seed.engineThere === true && seed.machine === machine,
       })
       finish(created)
@@ -190,13 +194,13 @@ export function useSessionSubmit(input: SessionSubmitInput) {
       const picked = list.map((path, i) => ({ repo: fresh[i]?.repo ?? path, baseRef: bases[path] ?? "" }))
       const only = (list.length + clones.length === 1 && !worktree) || plainNow
       const checkout = only ? (picked[0]?.repo ?? clones[0] ?? "") : null
-      if (sandbox) created = await spawnInSandbox(model, request, sandboxRepo, remoteBase, engineId, first, modelValue)
+      if (sandbox) created = await spawnInSandbox(model, request, sandboxRepo, remoteBase, engineId, first, pins)
       else if (shellOn) {
         const place = ungrouped ? null : (checkout ?? { repos: picked, branch: branchName.trim() })
         created = await startShell(request, place, text)
-      } else if (ungrouped) created = await startUngrouped(request, engineId, first, modelValue, mark)
+      } else if (ungrouped) created = await startUngrouped(request, engineId, first, pins, mark)
       else if (checkout !== null)
-        created = await startInCheckout(request, checkout, engineId, text, first, at, modelValue, launched, mark)
+        created = await startInCheckout(request, checkout, engineId, text, first, at, pins, launched, mark)
       else {
         const commandFrom = retryCommandFrom(seed, engineId)
         const alone = list.length === 1 && clones.length === 0
@@ -211,7 +215,8 @@ export function useSessionSubmit(input: SessionSubmitInput) {
             engines: at ? [] : pickIds,
             prompt: first,
             ...(at ? { at } : {}),
-            model: modelValue,
+            ...pins,
+            pinsOf: Object.fromEntries(pickIds.map((id) => [id, setPins(sets.of(id))])),
             clones,
           }),
           ...(place ? { machine: AUTO } : {}),

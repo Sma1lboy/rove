@@ -12,6 +12,7 @@ import { BotLookPicker, LookSheet } from "../bots/bot-look.tsx"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { useNarrow } from "../shell/layout.ts"
+import { MarkdownView } from "../transcript/markdown-view.tsx"
 import { askLabel } from "../ui/chat/ask-label.ts"
 import {
   ASK_OPTIONS,
@@ -273,6 +274,13 @@ export function GateChoices({ steps }: { steps: GateSteps }) {
   )
 }
 
+const ONLY_LINKS = /^(?:\[[^\]\n]+\]\(rove:\/\/[^)\s]+\)\n?)+$/
+
+export function GateContext({ text, className }: { text?: string; className: string }) {
+  if (!text) return null
+  return <div className={className}>{ONLY_LINKS.test(text) ? <MarkdownView source={text} /> : text}</div>
+}
+
 function GateCard({ steps }: { steps: GateSteps }) {
   const gate = steps.current
   if (!gate) return null
@@ -280,7 +288,7 @@ function GateCard({ steps }: { steps: GateSteps }) {
     <div className={BOT_ASK} data-tp-part="gate-ask">
       <GateStepTabs steps={steps} />
       <p className={`${PEEK_QUESTION} leading-body`}>{gate.question}</p>
-      {gate.context && <p className={BOT_ASK_CONTEXT}>{gate.context}</p>}
+      <GateContext text={gate.context} className={BOT_ASK_CONTEXT} />
       <GateFace steps={steps} />
       <GateChoices steps={steps} />
     </div>

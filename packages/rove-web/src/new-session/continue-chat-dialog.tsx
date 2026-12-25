@@ -6,6 +6,9 @@ import { useGrow } from "@sma1lboy/rove-ui/grow.ts"
 import { FORM_HEIGHT } from "@sma1lboy/rove-ui/recipes.ts"
 import { useEffect, useRef, useState } from "react"
 import { primaryModifier } from "../browser/desktop-browser.ts"
+import { EngineSetChip } from "../engine-pick/engine-chip.tsx"
+import { panelRows } from "../engine-pick/engine-rows.ts"
+import { setPins, useEngineSets } from "../engine-pick/engine-set.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import { cycleStop } from "../keys/tab-stops.ts"
 import { useRow } from "../lib/every-row.ts"
@@ -27,7 +30,6 @@ import { useKeyboardScroll } from "../ui/controls/grow.ts"
 import { Pending } from "../ui/controls/stale.tsx"
 import { FORK_CONTROLS } from "../ui/controls/toolbar.ts"
 import { useSessionAttempt } from "./new-session-attempt.ts"
-import { EngineChip, useEnginePicks } from "./new-session-engines.tsx"
 import { ActionCard, NewSessionFrame } from "./new-session-frame.tsx"
 import { useEnginesOn } from "./new-session-machine.tsx"
 import { partialRoundId } from "./new-session.ts"
@@ -46,7 +48,7 @@ export function ForkComposer({ model, taskId, seed }: SourceProps) {
   const { prompt, attempts, baseRef } = form.now
   const setPrompt = (text: string) => form.patch({ prompt: text })
   const { busy, error, failure, setError, run } = useSessionAttempt(model.client)
-  const picks = useEnginePicks(choice, false)
+  const sets = useEngineSets(choice.engines, choice.engine)
   const uploads = useAttachments(model, setError, undefined, taskId)
   const { attachments, attach, ready } = uploads
 
@@ -66,7 +68,7 @@ export function ForkComposer({ model, taskId, seed }: SourceProps) {
           source: taskId,
           baseBranch: base,
           prompt: first,
-          ...(pick ? { engine: pick } : {}),
+          ...(pick ? { engine: pick, ...setPins(sets.set) } : {}),
           ...(Number(attempts) > 1 ? { count: Number(attempts) } : {}),
           ...(base === task.branch ? { forkFrom: taskId } : {}),
         })
@@ -78,6 +80,7 @@ export function ForkComposer({ model, taskId, seed }: SourceProps) {
         openCompare(round)
         return
       }
+      sets.keep()
       if (!finishAction(seed)) return
       if (res.forkRefused) toast(t("taskops.forkLeftBehind", { reason: res.forkRefused }))
       const created = res.taskIds[0]
@@ -93,7 +96,7 @@ export function ForkComposer({ model, taskId, seed }: SourceProps) {
         onKeyDown={(e) => {
           if (
             e.key === "Tab" &&
-            !(e.target as HTMLElement).closest("[role=menu], [role=listbox]") &&
+            !(e.target as HTMLElement).closest("[role=menu], [role=listbox], [data-engine-panel]") &&
             !e.ctrlKey &&
             !e.metaKey &&
             !e.altKey
@@ -142,11 +145,16 @@ export function ForkComposer({ model, taskId, seed }: SourceProps) {
           submitLabel={t("taskops.forkSend")}
         />
         <div data-align-controls className={FORK_CONTROLS}>
-          <EngineChip choice={choice} picks={picks} available={false} missing={choice.missing} required />
+          <EngineSetChip
+            look="form"
+            engines={panelRows(choice.engines, choice.missing)}
+            sets={sets}
+            onEngine={choice.setEngine}
+          />
           <label className="flex min-w-0 flex-1 basis-56 items-center gap-2">
             <span className={FIELD_LABEL}>{t("taskops.forkBranch")}</span>
             <input
-              className={`${INPUT_FRAME} min-w-0 flex-1 px-4 py-2`}
+              className={`${INPUT_FRAME} min-w-0 flex-1 px-4 py-1`}
               data-field="fork-base"
               spellCheck={false}
               value={baseRef}
@@ -176,6 +184,8 @@ interface BriefTask {
   readonly prompt?: string
   readonly repo: string
   readonly engine?: string
+  readonly model?: string
+  readonly effort?: string
   readonly baseRef?: string
   readonly codeOn?: CodeOn
 }
@@ -185,6 +195,9 @@ export function RunAgainComposer({ model, taskId, seed }: SourceProps) {
   const task = useRow(model, taskId)
   const [brief, setBrief] = useState<BriefTask | null>(null)
   const { busy, blocked, error, failure, setError, request, run } = useSessionAttempt(model.client, seed)
+  const choice = useEnginesOn(model, task?.machine?.id ?? "", useEngineChoice(model, brief?.engine))
+  const engine = choice.engine
+  const sets = useEngineSets(choice.engines, engine, brief ?? undefined)
   const area = useRef<HTMLTextAreaElement>(null)
   const grow = useGrow(brief?.prompt ?? "", area)
   const scroller = useKeyboardScroll(brief?.prompt)
@@ -210,7 +223,7 @@ export function RunAgainComposer({ model, taskId, seed }: SourceProps) {
       const res = await request<{ taskIds: string[] }>("task.spawn", {
         repo: brief.repo,
         prompt: brief.prompt,
-        ...(brief.engine ? { engine: brief.engine } : {}),
+        ...(engine ? { engine, ...setPins(sets.set) } : {}),
         ...(brief.baseRef ? { baseBranch: brief.baseRef } : {}),
         ...rerunPlace(task, brief.codeOn),
       })
@@ -230,9 +243,7 @@ export function RunAgainComposer({ model, taskId, seed }: SourceProps) {
         <SessionAction
           seed={seed}
           source={task?.label || task?.title || taskId}
-          target={
-            [task?.engine?.name ?? brief?.engine, brief?.baseRef].filter(Boolean).join(" · ") || t("taskops.ownFolder")
-          }
+          target={brief?.baseRef || t("taskops.ownFolder")}
           hint={tc("tasks", "runAgain.hint")}
         />
         <div className={C.CARD}>
@@ -246,8 +257,16 @@ export function RunAgainComposer({ model, taskId, seed }: SourceProps) {
             value={brief?.prompt ?? ""}
             placeholder={error ? "" : tc("tasks", "fieldNotes.loading")}
           />
-          <div data-align-controls className={C.CARD_ACTIONS}>
+          <div data-align-controls className={C.HANDOFF_ACTIONS}>
             <CancelAction />
+            {brief && (
+              <EngineSetChip
+                look="chat"
+                engines={panelRows(choice.engines, choice.missing)}
+                sets={sets}
+                onEngine={choice.setEngine}
+              />
+            )}
             <Button
               type="submit"
               tone="primary"

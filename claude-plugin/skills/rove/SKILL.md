@@ -3,7 +3,7 @@ name: rove
 description: Use when controlling Rove tasks, parallel coding attempts, hosted agent sessions, task lifecycle, or the daemon-owned issue tracker from a shell. Also use inside a Rove session ($ROVE_TASK_ID set) whenever opening, previewing, inspecting, or verifying a localhost dev server, web page, dashboard, or UI change — prefer Rove's side-panel Browser (`rove api web` in Desktop or `rove api panel-show --view browser` in Web) so the user can watch live and hand off logins or markup. Also use when asked to build or change a Rove mod (模组): actions, events, panes, settings, a native panel, built in one turn from a one-line request. Also use to make the user a page or board that keeps data (空间, 看板): a space. Also use to run agents in a scripted order (workflow, 工作流). Also use when asked to change how Rove looks (外观, 主题, a theme): write the theme and switch Rove to it in the same turn. Also the ONLY channel for messaging another agent session on this machine — `rove api send`, never a peer/MCP side channel.
 ---
 
-<!-- rove-skill-version: 232 — bump in lockstep with ROVE_SKILL_VERSION (src/lib/skill-install.ts). -->
+<!-- rove-skill-version: 234 — bump in lockstep with ROVE_SKILL_VERSION (src/lib/skill-install.ts). -->
 
 # Rove shell control
 
@@ -203,8 +203,8 @@ rove api context --repo "$PWD" --text
 
 ## Talking to the user
 
-- Name a task by its **title** (add the id when it must be unique), never by its worktree
-  directory, which the UI does not show.
+- Name a task by its **title** (plus id if ambiguous), never its worktree directory, which the
+  UI hides. No `rove://` links: only a bot's own chat draws them.
 - A question only the owner can answer is a gate: `rove api gate-raise --task-id
   "$ROVE_TASK_ID" --question "…" --option a="…" --option b="…" --recommend a`, then stop and
   wait. The answer is pasted back as `[ROVE GATE g-N answered] …`.

@@ -50,14 +50,15 @@ export const SEND_VERB: VerbSpec = {
       name: "model",
       type: "string",
       placeholder: "MODEL",
-      description: "With --replace: the model for the tab's new conversation. Omitted = that engine's default.",
+      description:
+        "With --replace: the model for the tab's new conversation. Omitted = the task's own model when that engine is the task's, else that engine's default; \"\" = that engine's default.",
     },
     {
       name: "effort",
       type: "string",
       placeholder: "LEVEL",
       description:
-        "With --replace: the reasoning effort for the tab's new conversation, one of the engine's levels (`engine-list`). Omitted = the task's own level, or the nearest one that engine declares.",
+        "With --replace: the reasoning effort for the tab's new conversation, one of the engine's levels (`engine-list`). Omitted = the task's own level, or the nearest one that engine declares; \"\" = that engine's default.",
     },
     {
       name: "respawn",

@@ -20,7 +20,7 @@ export function rowClass(o: {
 }): string {
   const layout = o.stack
     ? "flex-col items-stretch gap-0.5 px-2 py-2"
-    : `items-center gap-2 py-1 ${o.pane ? "pr-1.75 pl-1" : "pr-1.5 pl-2"}`
+    : `items-center gap-2 py-1 ${o.pane ? "pr-1.75 pl-1.5" : "pr-1.5 pl-2"}`
   const bg = o.lifted
     ? LIFTED
     : o.moving

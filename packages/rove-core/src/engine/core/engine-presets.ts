@@ -101,7 +101,8 @@ export function engineLaunchArgv(spec: EngineLaunchSpec): readonly string[] {
   const command = spec.command?.trim()
   if (!command) return interactiveEngineCommand(spec.vendor, spec.effort, spec.model)
   const vendor = (isPresetId(command) ? getEngineProtocol(command) : undefined) ?? resolveCommandProtocol(command)
-  const base = commandBaseArgv(command)
+  const written = commandBaseArgv(command)
+  const base = written && withoutReplacedPins(written, vendor, spec)
   if (!base) return interactiveEngineCommand(spec.vendor, spec.effort, spec.model)
   return withEngineHostedArgs(withEngineModel(withEngineEffort(base, vendor, spec.effort), vendor, spec.model), vendor)
 }
@@ -112,17 +113,37 @@ function commandBaseArgv(command: string): readonly string[] | null {
   return argv.length > 0 ? argv : null
 }
 
+function pinWord(spec: EngineSpec, pin: "model" | "effort"): (word: string) => boolean {
+  const probe = "PIN"
+  const argv = (pin === "model" ? spec.modelArgv : spec.effortArgv)?.([], probe) ?? []
+  const at = argv.findIndex((word) => word.endsWith(probe))
+  const key = argv[at] === probe ? argv[at - 1] : argv[at]?.slice(0, -`=${probe}`.length)
+  return (word) =>
+    (key !== undefined && (word === key || word.startsWith(`${key}=`))) ||
+    (spec.ownPinArg?.test(word) === true && word.includes("reasoning_effort") === (pin === "effort"))
+}
+
+function withoutPin(argv: readonly string[], isPin: (word: string) => boolean): readonly string[] {
+  return argv.filter((word, i) => {
+    const [before, after] = [argv[i - 1] ?? "", argv[i + 1] ?? ""]
+    const takesNext = (flag: string) => /^(-\w|--[\w-]+)$/.test(flag) && isPin(flag)
+    const holdsPin = /^(-c|--config)$/.test(word) && isPin(after)
+    return !(isPin(word) || takesNext(before) || holdsPin)
+  })
+}
+
+function withoutReplacedPins(argv: readonly string[], vendor: VendorId, pick: EngineLaunchSpec): readonly string[] {
+  const spec = engineSpec(vendor)
+  const effort = spec.effortLevels?.includes(pick.effort?.trim() ?? "")
+    ? withoutPin(argv, pinWord(spec, "effort"))
+    : argv
+  return pick.model?.trim() && spec.modelArgv ? withoutPin(effort, pinWord(spec, "model")) : effort
+}
+
 export function commandSetsPins(command: string): boolean {
   const spec = engineSpec(resolveCommandProtocol(command))
-  const probe = "PIN"
-  const keys = [spec.modelArgv?.([], probe), spec.effortArgv?.([], probe)].flatMap((argv = []) => {
-    const at = argv.findIndex((word) => word.endsWith(probe))
-    const key = argv[at] === probe ? argv[at - 1] : argv[at]?.slice(0, -`=${probe}`.length)
-    return key ? [key] : []
-  })
-  return (commandBaseArgv(command.trim()) ?? []).some(
-    (word) => spec.ownPinArg?.test(word) || keys.some((key) => word === key || word.startsWith(`${key}=`)),
-  )
+  const [model, effort] = [pinWord(spec, "model"), pinWord(spec, "effort")]
+  return (commandBaseArgv(command.trim()) ?? []).some((word) => model(word) || effort(word))
 }
 
 export interface EnginePinSource {

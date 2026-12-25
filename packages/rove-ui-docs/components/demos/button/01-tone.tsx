@@ -5,6 +5,7 @@ const TONES = [
   ["primary", "Create session"],
   ["ink", "Get started"],
   ["raised", "Browse"],
+  ["clear", "Skip"],
   ["dangerQuiet", "Discard"],
   ["danger", "Delete worktree"],
 ] as const

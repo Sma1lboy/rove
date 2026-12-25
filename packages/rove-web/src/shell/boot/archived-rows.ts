@@ -6,6 +6,7 @@ import { scheduleIdle } from "./boot-cache.ts"
 const CACHE = "rove.archived.v1"
 const KEEP_AFTER_MS = 2000
 const MAX_TRIES = 5
+const RETRY_MS = [2000, 5000, 15_000, 60_000]
 
 interface ArchivedReply {
   readonly archivedKey: string
@@ -45,6 +46,8 @@ export function clearArchived(): void {
 
 export class ArchivedSync {
   private filling: Promise<void> | null = null
+  private failures = 0
+  private again: number | null = null
   private keptKey = ""
   private cancelKeep = () => {}
 
@@ -68,11 +71,10 @@ export class ArchivedSync {
     const hold = open !== null && !shown?.archived && !payload.tasks.some((task) => task.id === open)
     if (hold) this.served.hold(payload)
     else this.served.accept(payload)
-    this.filling ??= this.fill().finally(() => {
-      this.filling = null
-    })
+    this.failures = 0
+    const filling = this.start()
     if (hold)
-      void this.filling.then(() => {
+      void filling.then(() => {
         const now = this.served.get()
         if (now && !now.archived) this.served.accept(now)
       })
@@ -83,6 +85,22 @@ export class ArchivedSync {
     this.keptKey = archivedKey
     this.cancelKeep()
     this.cancelKeep = scheduleIdle(() => void keepRows({ archivedKey, archived }), KEEP_AFTER_MS)
+  }
+
+  private start(): Promise<void> {
+    if (this.again !== null) window.clearTimeout(this.again)
+    this.again = null
+    this.filling ??= this.fill().finally(() => {
+      this.filling = null
+      const now = this.served.get()
+      if (!now?.archivedKey || now.archived) return
+      const wait = RETRY_MS[Math.min(this.failures++, RETRY_MS.length - 1)]
+      this.again = window.setTimeout(() => {
+        this.again = null
+        void this.start()
+      }, wait)
+    })
+    return this.filling
   }
 
   private async fill(): Promise<void> {

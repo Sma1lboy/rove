@@ -51,17 +51,27 @@ export function ArchivedPane(props: {
   const { theme } = useTheme()
   const t = useT()
   const [said, setSaid] = useState<readonly Said[]>([])
+  const [failed, setFailed] = useState<string | null>(null)
+  const [tabId] = useState(() => takeTabActivation(taskId)?.tabId ?? readTabsSnapshot(taskId)?.activeId)
+  const [attempt, setAttempt] = useState(0)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: attempt is a TRIGGER — the effect body doesn't read it.
   useEffect(() => {
     let current = true
-    const tabId = takeTabActivation(taskId)?.tabId ?? readTabsSnapshot(taskId)?.activeId
     readSaid(orchestrator, taskId, tabId).then(
-      (messages) => current && setSaid(messages),
-      (err: unknown) => logClientError("archived-pane", err),
+      (messages) => {
+        if (!current) return
+        setFailed(null)
+        setSaid(messages)
+      },
+      (err: unknown) => {
+        logClientError("archived-pane", err)
+        if (current) setFailed(err instanceof Error ? err.message : String(err))
+      },
     )
     return () => {
       current = false
     }
-  }, [taskId, orchestrator])
+  }, [taskId, tabId, orchestrator, attempt])
   useBindings(() => ({
     enabled: props.focused,
     bindings: bindByIds({ "workspace.reopenSession": onUnarchive }),
@@ -77,6 +87,21 @@ export function ArchivedPane(props: {
           </box>
         ))}
       </scrollbox>
+      {failed !== null ? (
+        <box flexShrink={0} flexDirection="column" paddingBottom={1}>
+          <text fg={theme.error} wrapMode="word">
+            {t("workspace.empty.archivedReadFailed", { message: failed })}
+          </text>
+          <text
+            fg={theme.primary}
+            onMouseUp={(event) => {
+              if (event.button === 0) setAttempt((n) => n + 1)
+            }}
+          >
+            {t("workspace.empty.archivedRetry")}
+          </text>
+        </box>
+      ) : null}
       <text
         flexShrink={0}
         fg={theme.info}

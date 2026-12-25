@@ -64,6 +64,15 @@ describe("a message interrupting a multi-question card", () => {
     expect(s.delivered[0]?.text).toContain(`[ROVE GATE ${name?.id} answered] Which name?\nAnswer: 2 — B`)
   })
 
+  it("shows a link in a question by its name, and never rewrites what a permission request says", () => {
+    const title = "[Launch post](rove://file//tmp/post.md) is ready. Go on?"
+    expect(deferredGate({ id: "q", title, body: [], options: [], question: true })).toMatchObject({
+      question: "Launch post is ready. Go on?",
+      context: "[Launch post](rove://file//tmp/post.md)",
+    })
+    expect(deferredGate({ id: "p", title, body: [], options: [] }).question).toBe(title)
+  })
+
   it("a reply the owner types in the chat answers the question: nothing is kept open, and an approval is never answered by text", async () => {
     const s = await setup()
     const kept: HeadlessAsk[] = []

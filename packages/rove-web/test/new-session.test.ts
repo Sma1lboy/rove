@@ -4,8 +4,6 @@ import {
   defaultEngineId,
   digitRow,
   engineChipLabel,
-  modelChipLabel,
-  modelChoices,
   offeredEngines,
   partialRoundId,
   repoChipLabel,
@@ -24,11 +22,6 @@ test("a single stored image can be the entire first message", () => {
   const args = spawnArgs({ repos: [{ repo: "/work", baseRef: "" }], engine: "codex", model: "", branch: "", prompt })
   expect(args.prompt).toBe("images[0]: /tmp/photo.png")
 })
-
-const engine = {
-  id: "alpha",
-  models: [{ id: "m-big", label: "Big" }, { id: "m-small" }],
-}
 
 describe("engines a picker offers", () => {
   const list = [
@@ -66,29 +59,6 @@ describe("engines a picker offers", () => {
 })
 
 describe("New session composer", () => {
-  test("the menu offers the engine's default first, then exactly the registry's models and levels", () => {
-    expect(modelChoices(engine, "Default")).toEqual([
-      { id: "", label: "Default" },
-      { id: "m-big", label: "Big" },
-      { id: "m-small", label: "m-small" },
-    ])
-  })
-
-  test("an engine with no model flag offers nothing to pick", () => {
-    expect(modelChoices({ id: "x", acceptsModel: false, models: [{ id: "m" }] }, "Default")).toEqual([])
-    expect(modelChoices(undefined, "Default")).toEqual([])
-  })
-
-  test("an engine with unknown models still offers its default", () => {
-    expect(modelChoices({ id: "x", models: null }, "Default")).toEqual([{ id: "", label: "Default" }])
-  })
-
-  test("the chip reads the picked model, and its own name when nothing is pinned", () => {
-    const models = modelChoices(engine, "Default")
-    expect(modelChipLabel(models, "m-big", "Model")).toBe("Big")
-    expect(modelChipLabel(models, "", "Model")).toBe("Model")
-  })
-
   test("digits 1-9 pick that row of the open list; 0, letters and rows past the end pick nothing", () => {
     expect(digitRow("1", 3)).toBe(0)
     expect(digitRow("3", 3)).toBe(2)
@@ -207,6 +177,25 @@ describe("New session composer", () => {
     })
   })
 
+  test("each compared engine starts on its own model and effort; the ones left on default are not named", () => {
+    expect(
+      spawnArgs({
+        repos: [{ repo: "/w/app", baseRef: "" }],
+        branch: "",
+        engine: "alpha",
+        engines: ["alpha", "beta", "gamma"],
+        pinsOf: { alpha: { model: "m-big", effort: "high" }, beta: { effort: "low" } },
+        prompt: "fix it",
+      }),
+    ).toEqual({
+      repo: "/w/app",
+      prompt: "fix it",
+      agents: "alpha:1,beta:1,gamma:1",
+      agentModels: { alpha: "m-big" },
+      agentEfforts: { alpha: "high", beta: "low" },
+    })
+  })
+
   test("the compare list keeps pick order, never empties, and the chip names the first two", () => {
     expect(toggleEngine(["a"], "b")).toEqual(["a", "b"])
     expect(toggleEngine(["a", "b"], "a")).toEqual(["b"])
@@ -253,12 +242,15 @@ describe("Start with Worktree off", () => {
       "fix the flaky login test",
       "fix the flaky login test @a.png",
       undefined,
-      "gpt-5",
+      { model: "gpt-5", effort: "high" },
     )
 
     expect(id).toBe("S1")
     expect(calls).toEqual([
-      ["task.openCheckout", { repo: "/w/rove", engine: "codex", title: "fix the flaky login test", model: "gpt-5" }],
+      [
+        "task.openCheckout",
+        { repo: "/w/rove", engine: "codex", title: "fix the flaky login test", model: "gpt-5", effort: "high" },
+      ],
       ["tab.new", { taskId: "S1", kind: "engine", engine: "codex", prompt: "fix the flaky login test @a.png" }],
     ])
   })
@@ -275,7 +267,7 @@ describe("Start with Worktree off", () => {
     const opened = new Promise<string>((resolve) => {
       handed = resolve
     })
-    const started = startInCheckout(request, "/w/rove", "codex", "go", "go", undefined, "", undefined, (id) => {
+    const started = startInCheckout(request, "/w/rove", "codex", "go", "go", undefined, {}, undefined, (id) => {
       handed(id)
       return () => {}
     })

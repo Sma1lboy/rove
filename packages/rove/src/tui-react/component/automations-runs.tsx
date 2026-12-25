@@ -88,6 +88,7 @@ function PrecheckDetail(props: { run: AutomationRun | undefined }): ReactNode {
 
 export function RunHistory(props: {
   runs: readonly AutomationRun[]
+  error: string | null
   now: number
   onOpenTask?: (taskId: string) => void
 }): ReactNode {
@@ -99,7 +100,11 @@ export function RunHistory(props: {
       <text attributes={TextAttributes.BOLD} fg={theme.text}>
         {t("automations.recentRuns")}
       </text>
-      {runs.length === 0 ? (
+      {props.error !== null ? (
+        <text fg={theme.error} wrapMode="word">
+          {t("automations.runsFailed", { message: props.error })}
+        </text>
+      ) : runs.length === 0 ? (
         <text fg={theme.textMuted}>{t("automations.noRuns")}</text>
       ) : (
         runs.slice(0, 5).map((run) => {

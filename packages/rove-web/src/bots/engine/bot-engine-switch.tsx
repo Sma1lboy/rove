@@ -6,35 +6,11 @@ import { ChoiceMenu } from "../../new-session/new-session-menus.tsx"
 import { dialog, toast } from "../../ui.ts"
 import { MENU_NOTE } from "../../ui/chat/composer.ts"
 import { ConfirmDialog } from "../../ui/controls/dialogs.tsx"
+import { Pending } from "../../ui/controls/stale.tsx"
 
 interface Target {
   readonly taskId: string
   readonly tabId: string
-}
-
-export function confirmBotSwitch(
-  model: AppModel,
-  target: Target,
-  pick: { readonly engine: string; readonly model?: string; readonly name: string; readonly from: string },
-  before?: () => void,
-): void {
-  dialog.set(
-    <ConfirmDialog
-      tone="primary"
-      title={t("bots.switchTitle", { engine: pick.name })}
-      body={t("bots.switchBody", { engine: pick.name, from: pick.from })}
-      confirmLabel={t("bots.switchConfirm")}
-      onConfirm={async () => {
-        before?.()
-        await model.client.request("bots.setEngine", {
-          ...target,
-          engine: pick.engine,
-          ...(pick.model ? { model: pick.model } : {}),
-        })
-        toast(t("bots.engineSwitched", { engine: pick.name }))
-      }}
-    />,
-  )
 }
 
 type Blocked = "ambiguous" | "unsupported" | "model"
@@ -92,8 +68,10 @@ export function BotSessionsMenu(props: {
       value={sessions?.find((s) => s.current)?.sessionId ?? ""}
       onBack={props.onBack}
       footer={
-        sessions && (
-          <p className={MENU_NOTE}>{sessions.length === 0 ? t("bots.sessionsEmpty") : t("bots.sessionsNote")}</p>
+        sessions ? (
+          <p className={MENU_NOTE}>{t(sessions.length === 0 ? "bots.sessionsEmpty" : "bots.sessionsNote")}</p>
+        ) : (
+          <Pending rows={3} />
         )
       }
       onPick={(id) => {

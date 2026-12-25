@@ -447,7 +447,7 @@
       "type": "registry:ui",
       "categories": ["controls"],
       "title": "Button",
-      "description": "A button in four heights (24, 28, 32, 40) and six tones, plus the link, icon and pill kinds. A button that holds only an icon is a circle. Pass busy while its action runs: it keeps its width, stops taking presses, and after 300 ms dots take the place of the label.",
+      "description": "A button in four heights (24, 28, 32, 40) and seven tones, plus the link, icon and pill kinds. A button that holds only an icon is a circle. Pass busy while its action runs: it keeps its width, stops taking presses, and after 300 ms dots take the place of the label.",
       "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/dots"],
       "files": [
         {
@@ -1066,6 +1066,11 @@
           "path": "src/chat-composer.tsx",
           "type": "registry:ui",
           "target": "@ui/rove/chat-composer.tsx"
+        },
+        {
+          "path": "src/recipes.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/recipes.ts"
         }
       ],
       "dependencies": ["@tabler/icons-react"]
@@ -1325,7 +1330,7 @@
       "type": "registry:ui",
       "categories": ["display"],
       "title": "Card",
-      "description": "A white box for one thing on the page: a title line, anything under it, and a bar of actions at the bottom. A block set into it gets a smaller corner than the card.",
+      "description": "A box for one thing on the page: a title line, anything under it, and a bar of actions at the bottom. A block set into it gets a smaller corner than the card.",
       "registryDependencies": ["@rove/theme", "@rove/cn"],
       "files": [
         {

@@ -214,6 +214,7 @@ export interface NewSessionStart {
   readonly prompt?: string
   readonly ungrouped?: true
   readonly engine?: string
+  readonly pins?: { readonly model?: string; readonly effort?: string }
   readonly worktree?: boolean
   readonly extras?: readonly { readonly repo: string; readonly baseRef?: string }[]
   readonly retryOf?: { readonly id: string; readonly label: string }
@@ -341,8 +342,9 @@ export function openNewSessionFrom(seed: NewSessionStart): void {
     const drafts = actionDrafts.get()
     const existing = drafts.find((item) => actionKey(item) === actionKey(seed))
     if (existing) {
-      actionDrafts.set([existing, ...drafts.filter((item) => item !== existing)])
-      newSession.set(existing)
+      const again = seed.engine ? { ...existing, engine: seed.engine, pins: seed.pins } : existing
+      actionDrafts.set([again, ...drafts.filter((item) => item !== existing)])
+      newSession.set(again)
       return
     }
     const next = { ...seed, sky: nextSky() }

@@ -98,8 +98,8 @@ export async function spawnChildTaskRow(deps: SpawnChildDeps, input: SpawnChildI
     command: input.command ?? (inherit ? parent.command : undefined),
     dispatcher: input.dispatcher as TaskDispatcher | undefined,
     prompt: input.prompt,
-    modelEffort: input.modelEffort ?? pins.modelEffort,
-    model: input.model ?? pins.model,
+    modelEffort: (input.modelEffort ?? pins.modelEffort) || undefined,
+    model: (input.model ?? pins.model) || undefined,
     profile: input.profile ?? (inherit ? parent.profile : undefined),
     groupId: input.groupId,
   }

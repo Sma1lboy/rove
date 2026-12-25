@@ -186,6 +186,23 @@ export function windowInboxRows(rows: readonly InboxRow[], cursor: number, budge
   }
 }
 
+const HEADER_ROWS = 2
+const CARD_ROWS = 3
+const MAX_VISIBLE_CARDS = 6
+
+function windowHeight({ visible, hiddenAbove, hiddenBelow }: InboxWindow): number {
+  const body = visible.reduce((sum, row) => sum + (row.kind === "header" ? HEADER_ROWS : CARD_ROWS), 0)
+  return body + (hiddenAbove ? HEADER_ROWS : 0) + (hiddenBelow ? HEADER_ROWS : 0) - 1
+}
+
+export function fitInboxRows(rows: readonly InboxRow[], cursor: number, room: number): InboxWindow {
+  for (let budget = MAX_VISIBLE_CARDS; budget > 1; budget--) {
+    const fitted = windowInboxRows(rows, cursor, budget)
+    if (windowHeight(fitted) <= room) return fitted
+  }
+  return windowInboxRows(rows, cursor, 1)
+}
+
 export function nextAttentionInboxTarget(
   items: readonly AttentionInboxItem[],
   taskOrder: readonly string[],

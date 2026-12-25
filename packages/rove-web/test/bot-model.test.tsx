@@ -1,17 +1,12 @@
 import { afterEach, expect, test } from "bun:test"
 import { renderToStaticMarkup } from "react-dom/server"
 import type { TaskRow } from "rove-bridge/protocol"
-import {
-  botModelOptimistic,
-  formatModelLabel,
-  knownEngines,
-  resolveBotRuntime,
-  sessionModels,
-} from "../src/bots/bot-model.ts"
+import { botModelOptimistic, knownEngines, resolveBotRuntime, sessionModels } from "../src/bots/bot-model.ts"
 import { BotPanel } from "../src/bots/bot-panel.tsx"
+import type { PickerEngine } from "../src/engine-pick/engine-set.ts"
+import { formatModelLabel } from "../src/engine-pick/model-name.ts"
 import { locale } from "../src/i18n/index.ts"
 import type { AppModel } from "../src/model.ts"
-import type { PickerEngine } from "../src/new-session/engine-dialog.tsx"
 import { createStore } from "../src/store.ts"
 import { ChatEngineChip } from "../src/transcript/chat-engine-chip.tsx"
 import { headlessLive, liveKey } from "../src/transcript/headless-live.ts"
@@ -58,7 +53,7 @@ test("resolveBotRuntime covers live, history fallback, non-Claude engines, and e
 
   const defaultOnly = resolveBotRuntime({ task: claudeBot, engines: ENGINES })
   expect(defaultOnly.isDefault).toBe(true)
-  expect(defaultOnly.summary).toBe("Claude · 引擎默认")
+  expect(defaultOnly.summary).toBe("Claude · 默认")
   expect(defaultOnly.compactSummary).toBe("Claude")
 
   const fromHistory = resolveBotRuntime({
@@ -108,7 +103,7 @@ test("resolveBotRuntime covers live, history fallback, non-Claude engines, and e
     engines: ENGINES,
   })
   expect(staleOtherEngine.isDefault).toBe(true)
-  expect(staleOtherEngine.summary).toBe("Codex · Engine default")
+  expect(staleOtherEngine.summary).toBe("Codex · default")
   expect(staleOtherEngine.compactSummary).toBe("Codex")
 })
 
@@ -133,11 +128,11 @@ test("BotEngineChip and BotPanel both render live/observed model and engine-defa
 
   const defaultChip = renderToStaticMarkup(<ChatEngineChip model={model} task={task} tabId="tab-1" label="Claude" />)
   const defaultPanel = renderToStaticMarkup(<BotPanel model={model} task={task} />)
-  expect(defaultChip).toContain("Claude · 引擎默认")
+  expect(defaultChip).toContain("Claude · 默认")
   expect(defaultChip).toContain(">Claude<")
   expect(defaultChip).toContain("border-none")
   expect(defaultChip).not.toContain("narrow:border-line")
-  expect(defaultPanel).toContain("Claude · 引擎默认")
+  expect(defaultPanel).toContain("Claude · 默认")
 
   sessionModels.set({
     [liveKey("BOT-42", "tab-1")]: { engine: "claude", model: "claude-opus-5-5", source: "history" },

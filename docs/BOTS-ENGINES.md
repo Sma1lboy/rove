@@ -21,7 +21,7 @@ rove bot create "Scout" --engine antigravity
 | Codex | `--engine codex` | `codex app-server` | Ask first, Auto (sandboxed), Bypass permissions | Codex sign-in and `~/.codex/config.toml` |
 | Antigravity | `--engine antigravity` | `agy acp` | Ask first, Accept edits, Auto, Plan, Bypass permissions | `agy` sign-in |
 
-With the **Magpie** mod on (**Mods**), an existing bot's Engine menu also offers **Magpie**: Claude Code on a model from [Magpie](https://usemagpie.ai) on this computer. It is picked in the menu, not with `--engine`, and leaves Claude's sign-in and endpoint as they are ([Bots on Magpie](BOTS-MAGPIE.md)).
+With the **Magpie** mod on (**Mods**), an existing bot's engine menu also offers **Magpie**: Claude Code on a model from [Magpie](https://usemagpie.ai) on this computer. It is picked in the menu, not with `--engine`, and leaves Claude's sign-in and endpoint as they are ([Bots on Magpie](BOTS-MAGPIE.md)).
 
 While a command runs, its row in Chat shows how long it has run. With Claude Code and Codex, open the row to see the last lines the command has printed so far; Antigravity reports output only when the command ends.
 
@@ -29,10 +29,10 @@ Your existing login, settings, hooks, skills, and instruction files apply as usu
 
 ## Switch engine, model, or reset chat
 
-Click the engine and model chip next to the mode chip in Chat:
+Click the engine and model chip next to the mode chip in Chat. It opens the engine list, with Model and Effort under it:
 
-- **Switch model:** picks the model used on the next message.
-- **Switch engine:** moves the bot to another installed headless engine after you confirm. It stays the same chat: the earlier messages stay on screen above the new ones, and the bot's next message (from you, a connector, a routine, a check-in or another session) carries a handoff of the recent conversation to the new engine. Switching sends nothing by itself. Going back to an engine this chat used before resumes that engine's own session and hands over only what was said since. An engine that can't resume safely starts a new session with the handoff and says it was not resumed. Timers and background jobs the old engine started stop with it. `SOUL.md`, `MEMORY.md`, and the bot's home directory stay unchanged.
+- **Switch model or effort:** press **Apply**. The next message uses it.
+- **Switch engine:** moves the bot to another installed headless engine when you press **Switch to …**. It stays the same chat: the earlier messages stay on screen above the new ones, and the bot's next message (from you, a connector, a routine, a check-in or another session) carries a handoff of the recent conversation to the new engine. Switching sends nothing by itself. Going back to an engine this chat used before resumes that engine's own session and hands over only what was said since. An engine that can't resume safely starts a new session with the handoff and says it was not resumed. Timers and background jobs the old engine started stop with it. `SOUL.md`, `MEMORY.md`, and the bot's home directory stay unchanged.
 - **Busy bot:** while the bot works, runs a check-in or waits on a question, switching is refused. Click **Stop** in Chat, or **Stop what it is doing** in the engine menu, then switch. After Stop the switch goes ahead even if the engine never answers; Rove ends its process.
 - **Earlier conversations:** lists this bot's earlier sessions from its home, newest first, with the engine, time and last line. Picking one resumes it on the engine it ran on, after you confirm. The chat you leave is added to the list. A session Rove can't place (Claude or Magpie unclear), whose Magpie model is unknown or gone, or on an engine that can't resume, is shown greyed out with the reason.
 - **Clear conversation:** type `/clear` to start an empty chat on the same engine while keeping `SOUL.md` and `MEMORY.md`. Only `/clear` starts a new chat; the one before it goes to Earlier conversations.

@@ -37,6 +37,11 @@ export interface ApplyResult {
   readonly opened: readonly (string | null)[]
 }
 
+const REOPEN_MS = 60_000
+
+export const rowReopening = (row: TabRow | { readonly reopening?: unknown }): boolean =>
+  typeof row.reopening === "number" && Date.now() - row.reopening < REOPEN_MS
+
 const ID_RE = /^tab-(\d+)$/
 
 export function tabOrdinalOf(id: string): number | null {

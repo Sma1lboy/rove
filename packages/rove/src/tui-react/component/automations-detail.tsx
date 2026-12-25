@@ -18,6 +18,7 @@ export function AutomationsDetail(props: {
   compact: boolean
   selected: Automation | undefined
   runs: readonly AutomationRun[]
+  runsError: string | null
   busy: boolean
   engineFull: string | null
   targetTitle: string | undefined
@@ -93,11 +94,11 @@ export function AutomationsDetail(props: {
                   })}
                 </text>
               ) : null}
-              <RunHistory runs={runs} now={now} onOpenTask={props.onOpenTask} />
+              <RunHistory runs={runs} error={props.runsError} now={now} onOpenTask={props.onOpenTask} />
             </scrollbox>
           </box>
           <box flexDirection="column" flexGrow={1} flexShrink={1} flexBasis={0}>
-            <RunResponses runs={runs} now={now} />
+            {props.runsError === null ? <RunResponses runs={runs} now={now} /> : null}
           </box>
         </>
       ) : (

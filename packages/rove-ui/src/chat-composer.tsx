@@ -1,14 +1,14 @@
 import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react"
 import { Dots } from "./dots"
 import { Icon } from "./icon"
+import { CLEAR_FILL } from "./recipes"
 
 const BAR_INSET = "px-edge-2"
 const FOCUS = "focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-ring"
 const PRESS_IN =
   "transition-[scale,background-color,color] duration-120 ease-snap active:scale-92 motion-reduce:transition-none motion-reduce:active:scale-none"
 const HIT = "relative touch:after:absolute touch:after:content-[''] touch:after:-inset-1.5"
-const FILL =
-  "bg-control text-subtle-foreground enabled:hover:bg-selected enabled:hover:text-foreground has-[:enabled]:hover:bg-selected has-[:enabled]:hover:text-foreground"
+const FILL = `${CLEAR_FILL} has-[:enabled]:hover:bg-accent has-[:enabled]:hover:text-foreground`
 export const CHAT_PANEL =
   "relative flex min-w-0 flex-col rounded-panel border-hairline border-border bg-panel transition-[border-color] duration-120 has-[:is(input,textarea):focus]:border-ring motion-reduce:transition-none"
 export const CHAT_BAR = `@container/chatbar flex min-w-0 basis-full items-center gap-1 touch:flex-wrap touch:gap-5 ${BAR_INSET} pb-edge-2`
@@ -22,7 +22,7 @@ export const chatMic = (recording: boolean): string =>
   recording
     ? `flex h-8 flex-none cursor-pointer items-center rounded-control border-none bg-[color-mix(in_oklab,var(--primary)_12%,transparent)] px-3 font-medium text-[color-mix(in_oklab,var(--primary)_85%,var(--foreground))] ${HIT} ${FOCUS} [&_svg]:size-4`
     : chatTool()
-const CHIP = `flex h-8 min-w-0 max-w-full flex-initial cursor-pointer items-center gap-1 overflow-hidden rounded-control border-none bg-control font-sans text-meta font-medium text-subtle-foreground whitespace-nowrap touch:overflow-visible hover:bg-selected hover:text-foreground active:scale-97 aria-expanded:bg-selected aria-expanded:text-foreground disabled:cursor-default disabled:opacity-60 ${HIT} transition-[scale,background-color,color] duration-120 ease-snap motion-reduce:transition-none motion-reduce:active:scale-none ${FOCUS} [&_svg]:block [&_svg]:size-4 [&_svg]:flex-none`
+const CHIP = `flex h-8 min-w-0 max-w-full flex-initial cursor-pointer items-center gap-1 overflow-hidden rounded-control border-none ${CLEAR_FILL} font-sans text-meta font-medium whitespace-nowrap touch:overflow-visible active:scale-97 aria-expanded:bg-accent aria-expanded:text-foreground disabled:cursor-default disabled:opacity-60 ${HIT} transition-[scale,background-color,color] duration-120 ease-snap motion-reduce:transition-none motion-reduce:active:scale-none ${FOCUS} [&_svg]:block [&_svg]:size-4 [&_svg]:flex-none`
 export const CHAT_CHIP = `${CHIP} px-3 has-[>.sr-only]:w-8 has-[>.sr-only]:rounded-icon has-[>.sr-only]:flex-none has-[>.sr-only]:justify-center has-[>.sr-only]:px-0`
 export const CHAT_CHIP_WRAP = "group/chip relative inline-flex min-w-0 max-w-full flex-initial"
 export const CHAT_ENGINE_TEXT = "min-w-0 truncate font-sans text-meta leading-4"
@@ -249,6 +249,7 @@ export function QueueRows<T extends { readonly id: string; readonly text: string
   editLabel?: string
   removeLabel?: string
   onEdit?: (item: T) => void
+  canEdit?: (item: T) => boolean
   onRemove?: (item: T) => void
   nowLabel?: string
   onNow?: (item: T) => void
@@ -292,7 +293,7 @@ export function QueueRows<T extends { readonly id: string; readonly text: string
           )}
           {onRemove && !props.fixed?.(item) && (
             <>
-              {onEdit && (
+              {onEdit && props.canEdit?.(item) !== false && (
                 <button
                   type="button"
                   className={QUEUE_TOOL}

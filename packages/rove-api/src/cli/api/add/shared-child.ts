@@ -77,7 +77,7 @@ export async function conversationHome(
 ): Promise<ConversationHome> {
   const own = await ownConversation(daemon, runtime, task, command, "")
   if (!own) return { task: await spawnSharedChild(daemon, task.id, command, undefined, pins), child: true }
-  if (!pins.effort && !pins.model) return { task: own, child: false }
+  if (pins.effort === undefined && pins.model === undefined) return { task: own, child: false }
   await daemon.request("task.setVendor", { taskId: own.id, vendor: own.vendor, ...pins })
   return { task: (await daemon.request<{ task: SerializedTask }>("task.get", { taskId: own.id })).task, child: false }
 }

@@ -12,6 +12,7 @@ import {
 import { PANEL_SHOW_VERB } from "../handlers/session/handlers-panel.ts"
 import { QUEUE_CANCEL_VERB, QUEUE_EDIT_VERB, QUEUE_SEND_VERB } from "../handlers/session/handlers-queue.ts"
 import { RESUME_QUOTA_VERB } from "../handlers/session/handlers-resume-quota.ts"
+import { TAB_ENGINE_VERB } from "../handlers/session/handlers-tab-engine.ts"
 import { TAB_REVIVE_VERB } from "../handlers/session/handlers-tab-revive.ts"
 import { WEB_VERB } from "../handlers/session/handlers-web.ts"
 import { ROW_TOKEN_VERB } from "../handlers/task/handlers-row-token.ts"
@@ -76,6 +77,7 @@ export const DRIVE_VERBS: readonly VerbSpec[] = [
   TAB_NEW_VERB,
   TAB_SPLIT_VERB,
   TAB_REVIVE_VERB,
+  TAB_ENGINE_VERB,
   PANEL_SHOW_VERB,
   WEB_VERB,
   {

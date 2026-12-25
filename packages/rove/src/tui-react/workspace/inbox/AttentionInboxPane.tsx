@@ -33,11 +33,11 @@ import { activeTabIdFor, knownTaskTab, tabsRevision, taskTabExists } from "../ta
 import {
   type InboxRow,
   clampSelectableRow,
+  fitInboxRows,
   inboxRows,
   isAttentionInboxItemAvailable,
   nextSelectableRow,
   partitionAttentionInboxAvailability,
-  windowInboxRows,
 } from "./attention-inbox-core"
 import { GATE_ANSWERED_STATE_KEY, itemColor, itemGlyph, quotaResumeNote, reportMissingNote } from "./inbox-item-view"
 import { readInboxVisits } from "./inbox-visits"
@@ -47,9 +47,7 @@ function isDismissible(row: InboxRow | undefined): boolean {
   return row.item.state !== "decision_needed" && !row.item.detail?.gate
 }
 
-const MAX_VISIBLE_CARDS = 6
-const CARD_ROWS_WITH_GAP = 3
-const DIALOG_CHROME_ROWS = 12
+const DIALOG_CHROME_ROWS = 10
 const AGE_REFRESH_MS = 30_000
 const IDENTITY_FLOOR_CELLS = 16
 
@@ -222,16 +220,8 @@ export function AttentionInboxPane(props: {
   )
   const spinnerFrame = useSpinnerFrame(anyRunning)
   const glyphs = useGlyphs()
-  const extraHeaders = Math.max(0, rows.filter((row) => row.kind === "header").length - 2)
-  const maxVisibleCards = Math.max(
-    1,
-    Math.min(
-      MAX_VISIBLE_CARDS,
-      Math.floor((dimensions.height - DIALOG_CHROME_ROWS - extraHeaders * 2) / CARD_ROWS_WITH_GAP),
-    ),
-  )
   const safeCursor = clampSelectableRow(rows, cursor)
-  const { visible, hiddenAbove, hiddenBelow } = windowInboxRows(rows, safeCursor, maxVisibleCards)
+  const { visible, hiddenAbove, hiddenBelow } = fitInboxRows(rows, safeCursor, dimensions.height - DIALOG_CHROME_ROWS)
   const handoff = (task: Task | undefined) => {
     const changes = task && props.worktreeChanges?.get(task.worktreePath)
     return task ? handoffOf(task.report, task.prStatus, changes === "no-repo" ? null : changes) : null

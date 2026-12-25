@@ -92,6 +92,8 @@ tab-drag.chromium	chromium	site			bun e2e/web-tab-drag.ts
 tab-drag.webkit	webkit	site webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-tab-drag.ts
 code-blocks.chromium	chromium	site	6		bun e2e/web-code-blocks.ts
 code-blocks.webkit	webkit	site webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-code-blocks.ts
+engine-pick.chromium	chromium	site			bun e2e/web-engine-pick.ts
+engine-pick.webkit	webkit	site webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-engine-pick.ts
 queue-rows.chromium	chromium	site	7		bun e2e/web-queue-rows.ts
 queue-rows.webkit	webkit	site webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-queue-rows.ts
 held-enter.chromium	chromium	site	53		bun e2e/web-held-enter.ts

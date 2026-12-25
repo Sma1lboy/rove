@@ -1,3 +1,4 @@
+import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { AdoptableWorktree } from "@sma1lboy/rove-core/types/worktree.ts"
 import { useEffect, useMemo, useRef, useState } from "react"
@@ -18,9 +19,10 @@ function useAdoptableDiscovery(
   active: boolean,
   expandedRepo: string,
   discoverAdoptable: ((repo: string) => Promise<readonly AdoptableWorktree[]>) | undefined,
-): { adoptable: readonly AdoptableWorktree[] | undefined; adoptLoading: boolean } {
+): { adoptable: readonly AdoptableWorktree[] | undefined; adoptLoading: boolean; adoptError: string | null } {
   const [adoptable, setAdoptable] = useState<readonly AdoptableWorktree[] | undefined>(undefined)
   const [adoptLoading, setAdoptLoading] = useState(false)
+  const [adoptError, setAdoptError] = useState<string | null>(null)
 
   useEffect(() => {
     if (!active) return
@@ -28,13 +30,15 @@ function useAdoptableDiscovery(
     setAdoptLoading(true)
     void (async () => {
       let list: readonly AdoptableWorktree[] = []
+      let failed: string | null = null
       try {
         list = discoverAdoptable ? await discoverAdoptable(expandedRepo) : []
-      } catch {
-        list = []
+      } catch (err) {
+        failed = errorMessage(err)
       }
       if (disposed) return
       setAdoptable(list)
+      setAdoptError(failed)
       setAdoptLoading(false)
     })()
     return () => {
@@ -42,7 +46,7 @@ function useAdoptableDiscovery(
     }
   }, [active, expandedRepo, discoverAdoptable])
 
-  return { adoptable, adoptLoading }
+  return { adoptable, adoptLoading, adoptError }
 }
 
 export function useAdoptState(args: {
@@ -56,7 +60,11 @@ export function useAdoptState(args: {
   const [adoptFilter, setAdoptFilter] = useState("")
   const [adoptCursor, setAdoptCursor] = useState(0)
   const [adoptSelected, setAdoptSelected] = useState<ReadonlySet<string>>(new Set())
-  const { adoptable, adoptLoading } = useAdoptableDiscovery(args.active, args.expandedRepo, args.discoverAdoptable)
+  const { adoptable, adoptLoading, adoptError } = useAdoptableDiscovery(
+    args.active,
+    args.expandedRepo,
+    args.discoverAdoptable,
+  )
 
   const adoptList = useMemo(() => filterAdoptableByGlob(adoptable ?? [], adoptFilter), [adoptable, adoptFilter])
   const adoptWindow: PickerWindow = windowAround(
@@ -84,7 +92,9 @@ export function useAdoptState(args: {
 
   function commitAdopt(): void {
     if (adoptList.length === 0) {
-      args.setSubmitError(t("newTask.error.noAdoptable"))
+      args.setSubmitError(
+        adoptError === null ? t("newTask.error.noAdoptable") : t("worktrees.loadFailed", { message: adoptError }),
+      )
       return
     }
     const chosen =
@@ -103,6 +113,7 @@ export function useAdoptState(args: {
   return {
     adoptFilter,
     adoptLoading,
+    adoptError,
     adoptDiscoveredCount,
     adoptList,
     adoptWindow,

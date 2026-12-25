@@ -91,6 +91,7 @@ export const VERB_LOADERS: Readonly<Record<string, VerbLoader>> = {
   "tab-new": () => import("../handlers/session/handlers-pane.ts").then((m) => m.TAB_NEW_VERB),
   "tab-split": () => import("../handlers/session/handlers-pane.ts").then((m) => m.TAB_SPLIT_VERB),
   "tab-revive": () => import("../handlers/session/handlers-tab-revive.ts").then((m) => m.TAB_REVIVE_VERB),
+  "tab-engine": () => import("../handlers/session/handlers-tab-engine.ts").then((m) => m.TAB_ENGINE_VERB),
   "panel-show": () => import("../handlers/session/handlers-panel.ts").then((m) => m.PANEL_SHOW_VERB),
   web: () => import("../handlers/session/handlers-web.ts").then((m) => m.WEB_VERB),
   "row-token": () => import("../handlers/task/handlers-row-token.ts").then((m) => m.ROW_TOKEN_VERB),

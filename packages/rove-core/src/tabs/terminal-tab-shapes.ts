@@ -1,4 +1,5 @@
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
+import { rowReopening } from "@sma1lboy/rove-daemon/daemon/stores/tabs-ops.ts"
 import type { PersistedSplit } from "./split-core"
 
 interface TabBase {
@@ -54,10 +55,7 @@ export interface EngineTab extends TabBase {
   readonly ptyTask?: { readonly id: string; readonly worktree: string; readonly tabId?: string }
 }
 
-const REOPEN_MS = 60_000
-
-export const isReopening = (tab: TerminalTab): boolean =>
-  tab.kind === "engine" && tab.reopening !== undefined && Date.now() - tab.reopening < REOPEN_MS
+export const isReopening = (tab: TerminalTab): boolean => tab.kind === "engine" && rowReopening(tab)
 
 export interface CommandTab extends TabBase {
   readonly kind: "command"

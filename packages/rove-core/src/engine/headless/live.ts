@@ -3,6 +3,7 @@ import { dirname, join } from "node:path"
 import type { EngineStartFailure } from "@sma1lboy/rove-core/types/start-failure.ts"
 import { ROVE_STATE_DIR_BASENAME } from "@sma1lboy/rove-daemon/compat-env.ts"
 import { resolveDaemonHomeDir } from "@sma1lboy/rove-daemon/daemon/infra/paths.ts"
+import { markdownAsPlain } from "../../lib/pure/display/markdown-plain.ts"
 import { withoutMemoryCitations } from "../adapters/codex-local/citation.ts"
 import type { TurnPhase, TurnPlan, TurnProgress } from "./turn-progress.ts"
 
@@ -220,7 +221,8 @@ export async function askSteps(
     keys[at] = key
     if (key === ASK_REPLIED)
       cards.forEach((card, i) => {
-        if (keys[i] === undefined) host.keep({ id: `${id}:${i}`, title: card.title, body: [], options: card.options })
+        if (keys[i] === undefined)
+          host.keep({ id: `${id}:${i}`, title: card.title, body: [], options: card.options, question: true })
       })
     if (last(key)) break
     at = keys.indexOf(undefined)
@@ -237,6 +239,11 @@ export const ASK_IN_WORDS =
 export const APPROVAL_DEFERRED =
   "This did not run: the user has not decided yet and sent a message instead; it follows, handle it first. Rove keeps the request open for them. If they allow it later, a message that starts with [ROVE GATE … answered] says so; run it again then, not before."
 
+const ROVE_LINK = /\[[^\]\n]+\]\(rove:\/\/[^)\s]+\)/g
+
+export const plainTitle = (card: Pick<HeadlessAsk, "title" | "question">): string =>
+  card.question ? markdownAsPlain(card.title, 500) : card.title
+
 export function deferredGate(card: HeadlessAsk): {
   readonly question: string
   readonly options: readonly { readonly key: string; readonly label: string; readonly detail?: string }[]
@@ -244,7 +251,7 @@ export function deferredGate(card: HeadlessAsk): {
   readonly group?: string
 } {
   const [first = "", ...rest] = card.body
-  const question = [card.title.trim(), first.trim()].filter(Boolean).join("\n").slice(0, 500) || "?"
+  const question = [plainTitle(card).trim(), first.trim()].filter(Boolean).join("\n").slice(0, 500) || "?"
   const options = card.options
     .filter((option) => option.key !== "always" && option.label.trim())
     .slice(0, 6)
@@ -253,7 +260,8 @@ export function deferredGate(card: HeadlessAsk): {
       label: option.label,
       ...(option.detail ? { detail: option.detail } : {}),
     }))
-  const context = rest.join("\n").slice(0, 4000)
+  const links = card.question ? (card.title.match(ROVE_LINK) ?? []) : []
+  const context = [...rest, ...links].join("\n").slice(0, 4000)
   const group = /^(.+):\d+$/.exec(card.id)?.[1]
   return { question, options, ...(context ? { context } : {}), ...(group ? { group } : {}) }
 }
