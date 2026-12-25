@@ -2,6 +2,7 @@
   "use": "When an agent must not continue until someone answers, and the request deserves the whole screen.",
   "avoid": "Not when the agent can keep the request in the transcript; use Approval there.",
   "keys": [["Enter", "Allow, while focus is on the Allow button, where it starts"], ["Esc", "Close without answering"], ["← →", "Change how long to allow it, when that choice is shown"]],
+  "open": {"main": "press", "high-risk": "press"},
   "related": ["approval", "dialog"],
   "lines": {
     "high-risk": "`risk=\"high\"` adds a warning line, hides the how-long-to-allow choice and makes Allow a danger button that always answers `once`."
