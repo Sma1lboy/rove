@@ -30,6 +30,7 @@ export default function ChatComposerFull() {
   const [at, setAt] = useState(0)
   const [queue, setQueue] = useState([{ id: "1", text: "Then run the whole test suite" }])
   const [files, setFiles] = useState([{ id: "log", name: "refund.log", size: 20480 }])
+  const [said, setSaid] = useState("")
   const rows = LISTS[text] ?? []
   const drop = (id: string) => setQueue(queue.filter((item) => item.id !== id))
   const pick = (i: number) => {
@@ -40,6 +41,7 @@ export default function ChatComposerFull() {
   const send = () => {
     if (!text.trim()) return
     if (running) setQueue([...queue, { id: String(Date.now()), text: text.trim() }])
+    else setSaid(text.trim())
     setRunning(true)
     setText("")
     setFiles([])
@@ -56,7 +58,12 @@ export default function ChatComposerFull() {
     }
   }
   return (
-    <div className="flex w-full max-w-lg flex-col pt-24">
+    <div className="flex w-full max-w-lg flex-col gap-2 pt-24">
+      {said && (
+        <p className="m-0 self-end rounded-panel bg-control px-3 py-2 text-body wrap-anywhere" aria-live="polite">
+          {said}
+        </p>
+      )}
       <form
         className={CHAT_PANEL}
         onSubmit={(e) => {
@@ -98,7 +105,7 @@ export default function ChatComposerFull() {
                 label="Attach"
                 title="Attach a file"
                 part="attach"
-                onClick={() => setFiles([{ id: String(Date.now()), name: "refund.log", size: 20480 }])}
+                onClick={() => setFiles([...files, { id: String(Date.now()), name: "refund.log", size: 20480 }])}
               />
               <button type="button" className={CHAT_CHIP}>
                 Claude Opus
