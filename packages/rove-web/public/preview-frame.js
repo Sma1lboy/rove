@@ -1,4 +1,4 @@
-const ROVE_FRAMES = ["/artifact-frame.html", "/widget-frame.html"]
+const ROVE_FRAMES = ["/artifact-frame.html", "/widget-frame.html", "/relay-media/frame"]
 const passedFrames = new Set()
 
 function findPreview(form) {

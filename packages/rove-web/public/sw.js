@@ -1,7 +1,8 @@
-self.importScripts?.("preview-frame.js")
+self.importScripts?.("preview-frame.js", "sw-media.js")
 
 const GLYPH = { done: "✓", needs_input: "?", error: "✕" }
 const PROXY_PREFIX = "/__port/"
+const isPage = (client) => !/^https?:\/\/[^/]+\/(relay-media|__port)\//.test(client.url)
 const STATE_CACHE = "rove-port-proxy-v1"
 const STATE_URL = "https://rove-sw.internal/state"
 const NO_BODY = new Set([101, 204, 205, 304])
@@ -150,7 +151,7 @@ async function findHostClient() {
   }
   const all = await self.clients.matchAll({ type: "window", includeUncontrolled: true })
   for (const client of all) {
-    if (clientGrants.has(client.id)) continue
+    if (clientGrants.has(client.id) || !isPage(client)) continue
     const hit = await pingClient(client)
     if (hit) {
       hostClientId = hit.client.id
@@ -256,6 +257,8 @@ async function relayFetchOnce(host, path, method, headers, bodyBuf) {
     }
   })
 }
+
+self.relayFetchOnce = relayFetchOnce
 
 async function proxyViaRelay(request, proxyPath) {
   const host = await findHostClient()
@@ -385,6 +388,10 @@ self.addEventListener("message", (event) => {
     event.ports?.[0]?.postMessage({ ok: true, mode: proxyMode })
     return
   }
+  if (data.type === "rove.mediaPing") {
+    event.ports?.[0]?.postMessage({ media: event.source.id })
+    return
+  }
   if (data.type === "rove.proxyRegisterGrant") {
     if (typeof data.grant === "string" && typeof data.port === "number") {
       grantPorts.set(data.grant, data.port)
@@ -404,6 +411,10 @@ self.addEventListener("fetch", (event) => {
   if (url.protocol !== "http:" && url.protocol !== "https:") return
   if (url.origin === self.location.origin) {
     if (url.pathname === "/sw.js" || url.pathname.startsWith("/c/") || url.pathname.includes("/__alma_e2e__")) return
+    if (url.pathname.startsWith("/relay-media/")) {
+      event.respondWith(self.serveMedia(event.request, url.pathname.slice("/relay-media/".length)))
+      return
+    }
     if (url.pathname.startsWith(PROXY_PREFIX)) {
       if (!modeKnown || proxyMode === "relay") event.respondWith(handlePortRequest(event, url))
       else bindPortRequest(event, url)
@@ -445,7 +456,7 @@ self.addEventListener("push", (event) => {
 
 async function openTask(taskId) {
   const pages = await self.clients.matchAll({ type: "window", includeUncontrolled: true })
-  const page = pages.find((client) => new URL(client.url).origin === self.location.origin)
+  const page = pages.find(isPage)
   if (page) {
     await page.focus().catch(() => undefined)
     page.postMessage({ type: "rove.openTask", taskId })
