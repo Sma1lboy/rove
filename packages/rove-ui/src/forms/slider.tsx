@@ -11,7 +11,7 @@ import { cn } from "../cn"
 
 const CONTROL =
   "group/slide relative flex h-5 w-full cursor-pointer touch-none items-center rounded-control bg-control transition-[background-color] duration-120 ease-out hover:bg-selected data-disabled:cursor-default data-disabled:hover:bg-control motion-reduce:transition-none touch:h-7"
-const TRACK = "relative mx-0.5 h-4 flex-1 touch:h-6"
+const TRACK = "relative mx-0.5 h-4 flex-1 [--knob:1rem] touch:h-6 touch:[--knob:1.5rem]"
 const FILL =
   "-my-0.5 h-5! rounded-control bg-primary transition-[left,width,inset-inline-start] duration-150 ease-snap group-data-dragging/slide:transition-none motion-reduce:transition-none touch:h-7!"
 const LEAD = "before:absolute before:inset-y-0 before:-left-0.5 before:w-3 before:rounded-l-control before:bg-primary"
@@ -69,7 +69,11 @@ export function Slider<V extends number | readonly [number, number]>(props: {
         <SliderTrack className={TRACK}>
           <SliderIndicator className={cn(FILL, !range && LEAD)} />
           {props.ticks?.map((tick) => (
-            <span key={tick.value} className={TICK} style={{ left: at(tick.value) }} />
+            <span
+              key={tick.value}
+              className={TICK}
+              style={{ left: `calc(var(--knob) / 2 + (100% - var(--knob)) * ${(tick.value - min) / (max - min)})` }}
+            />
           ))}
           {range ? (
             <>
