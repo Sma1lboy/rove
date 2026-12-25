@@ -1,14 +1,8 @@
 import type { WorkflowRun, WorkflowStep } from "../contracts/workflow-contracts.ts"
-import { replaced, treeName } from "./prompts.ts"
-import { treeOwner } from "./session.ts"
-
-export const inFlight = (step: WorkflowStep): boolean =>
-  step.status === "launching" || step.status === "running" || step.status === "stopping"
-
-const reads = (step: WorkflowStep): boolean => step.call.kind === "agent" && step.call.agent.mode === "read"
+import { inFlight, maybeAgent, reads, replaced, treeName, treeOwner } from "./steps.ts"
 
 export function launches(run: WorkflowRun, nextPrint?: string): number {
-  const agents = run.steps.filter((s) => s.call.kind === "agent" && s.status !== "held")
+  const agents = run.steps.filter((s) => maybeAgent(s) && s.status !== "held")
   const current = agents.filter((s) => !replaced(s))
   const kept = new Set(current.map((s) => s.taskId))
   const old = agents.filter(

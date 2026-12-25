@@ -320,6 +320,8 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
   sessionProtocol,
   resolveProtocolUpgrade: resolveProtocolUpgradeAndLearnPreset,
   readEngineTurns: async (vendor, transcriptPath) => (await protocolEntry(vendor).readTurns?.(transcriptPath)) ?? [],
+  sessionTranscript: async (vendor, sessionId, worktree) =>
+    (await protocolEntry(vendor).history.transcriptPath?.(sessionId, worktree)) ?? null,
   toolCallEnd,
   toolCallsNaming,
   turnsUsd,

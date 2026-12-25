@@ -122,6 +122,15 @@ export function appendMemory(
   })
 }
 
+export function editMemory(id: string, topic: string, change: (text: string) => string, homeDir?: string): MemoryRead {
+  const path = memoryPath(id, topic, homeDir)
+  return lockedHome(id, homeDir, () => {
+    const next = change(readOrEmpty(path))
+    replace(path, next, topic)
+    return { path, text: next, version: memoryVersion(next) }
+  })
+}
+
 export type MemoryReplace =
   | (MemoryRead & { readonly replaced: true })
   | (MemoryRead & { readonly replaced: false; readonly kept: string })

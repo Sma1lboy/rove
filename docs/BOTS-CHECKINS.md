@@ -18,6 +18,20 @@ The wording of this prompt comes with Rove: every bot gets the current one when 
 
 If a check-in fires while the bot is busy or waiting on a question card, Rove skips it without queuing it. If the bot's engine has exited, the check-in (or any message to the bot) starts it again in the same conversation first.
 
+### Things you left unfinished
+
+When a bot hands you something and you do not get back to it, the bot mentions it once in your chat. It keeps a short list in `memory/open.md`: what it is, where it stopped, and the link.
+
+- It brings it up when its chat has been still for about an hour **and you are using Rove**. If you are away, it waits.
+- When you come back after two hours or more, at any hour, one bot with something open may bring it up. An empty list starts no engine and uses no quota.
+- It is a sentence or two in the bot's own voice, not a question to fill in. Answer however you like ("go on", "in a few days", "never mind") or not at all. Nothing continues or goes out until you answer. Dropped things are not raised again, and nothing is raised more than twice.
+- If you named a time ("remind me on Friday at 10"), that time counts instead.
+- The message marks the bot unread in Rove. It does not send a push to your phone.
+
+To tell whether you are there, Rove keeps one time, `~/.rove/owner-active`, on the computer that runs it: your last click, key press or message in the web app, on the phone or in the terminal. An open page, a reconnect or an agent's message does not count. The time is not uploaded, and nothing about what you did is stored.
+
+The reminder is a routine named "<bot>: unfinished things". It exists only while the list has something on it, and bots with check-ins off do not bring things up.
+
 ### Turn check-ins off
 
 When you create a bot in the web client, switching **Checks in on you** off makes it without the daily check-ins: its check-in routine exists but is off, so it does not wake at 10:00, 14:00 and 18:00. The switch covers only those three wake-ups. The bot still greets you when it is created and answers when you message it, and that work uses your quota as usual. New bots have check-ins on unless you switch them off there.

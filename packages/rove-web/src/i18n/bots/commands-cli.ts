@@ -22,6 +22,7 @@ export const en = {
     open: "Opening a bot's chat",
     set: "Moving a bot to another model",
     pause: "Letting a bot rest",
+    due: "Checking whether to bring up unfinished things",
     resume: "Waking a bot back up",
   },
   mod: {
@@ -156,6 +157,7 @@ export const zh: typeof en = {
     open: "打开 bot 的聊天",
     set: "给 bot 换个模型",
     pause: "让 bot 歇一歇",
+    due: "看要不要提没做完的事",
     resume: "把 bot 叫醒",
   },
   mod: {

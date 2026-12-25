@@ -42,8 +42,8 @@ function fakeOrchestrator(opts: { automations?: unknown[] } = {}) {
   return {
     orchestrator,
     connection,
-    failReads: () => {
-      failing = true
+    failReads: (on = true) => {
+      failing = on
     },
     readRejected: rejected.promise,
   }
@@ -85,4 +85,21 @@ test("the routines page keeps its rows when a poll fails", async () => {
   })
   await act(async () => {})
   expect(await frame()).toContain("weekday audit")
+})
+
+test("the routines page says a first read failed instead of claiming there are none, then recovers", async () => {
+  const { orchestrator, failReads } = fakeOrchestrator({ automations: [AUTOMATION] })
+  failReads()
+  const { frame, mockInput } = await renderComponent(
+    <AutomationsPage orchestrator={orchestrator} focused={true} onClose={() => {}} />,
+    { width: 74, height: 20, providers: { dialog: true, notifications: true } },
+  )
+  const failed = await waitForFrameText(frame, "Could not read the routines: daemon socket closed")
+  expect(failed).not.toContain("No routines")
+  expect(failed).not.toContain("none active")
+  failReads(false)
+  await act(async () => {
+    mockInput.pressKey("r")
+  })
+  expect(await waitForFrameText(frame, "weekday audit")).not.toContain("Could not read")
 })

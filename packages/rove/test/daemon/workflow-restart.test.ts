@@ -1,6 +1,6 @@
 import { isProcessAlive } from "@sma1lboy/rove-daemon/daemon/infra/process-alive.ts"
 import { afterEach, describe, expect, it } from "vitest"
-import { type Turn, WorkflowWorld, agentSteps } from "./workflow-fixtures.ts"
+import { type Turn, WorkflowWorld, agentSteps, nameOf } from "./workflow-fixtures.ts"
 
 const TWO_ROUNDS = `
   const seen = [Date.now(), new Date().getTime(), Math.random()]
@@ -12,7 +12,6 @@ const TWO_ROUNDS = `
   }
   return { out, seen }
 `
-const nameOf = (turn: Turn): string => turn.prompt.split("\n", 1)[0] ?? ""
 
 describe("workflow recovery", { timeout: 60_000 }, () => {
   let world: WorkflowWorld

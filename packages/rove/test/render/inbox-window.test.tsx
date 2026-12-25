@@ -4,10 +4,12 @@ import { expect, test } from "bun:test"
 import { TextAttributes } from "@opentui/core"
 import type { AttentionInboxItem, WorktreeChangesMap } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import { type Task, toTaskId } from "@sma1lboy/rove-core/types/task.ts"
+import { useEffect } from "react"
 import type { KVContext } from "../../src/tui-react/context/kv"
+import { useDialog } from "../../src/tui-react/ui/dialog"
 import { AttentionInboxPane } from "../../src/tui-react/workspace/inbox/AttentionInboxPane"
 import { writeInboxVisit } from "../../src/tui-react/workspace/inbox/inbox-visits"
-import { renderComponent, settle } from "./harness"
+import { act, renderComponent, settle } from "./harness"
 
 function task(id: string, over: Partial<Task> = {}): Task {
   return {
@@ -84,8 +86,50 @@ async function pane(
 test("clipped cards surface as +N more instead of vanishing", async () => {
   const tasks = Array.from({ length: 9 }, (_, index) => task(`t${index}`))
   const items = tasks.map((entry) => item(entry.id, "turn_complete"))
-  const text = await pane(items, tasks, { width: 80, height: 30 })
+  const text = await pane(items, tasks, { width: 80, height: 40 })
   expect(text).toContain("+3 more")
+})
+
+function InDialog(props: { items: AttentionInboxItem[]; tasks: Task[] }) {
+  const dialog = useDialog()
+  // biome-ignore lint/correctness/useExhaustiveDependencies: mount-once setup.
+  useEffect(() => {
+    dialog.replace(() => (
+      <AttentionInboxPane
+        {...props}
+        kv={stubKv()}
+        onOpen={() => {}}
+        onOpenTask={() => {}}
+        onDelete={() => {}}
+        onClose={() => {}}
+      />
+    ))
+  }, [])
+  return null
+}
+
+test("every card keeps both its lines in an 80x24 terminal", async () => {
+  const tasks = Array.from({ length: 9 }, (_, index) => task(`t${index}`))
+  const items = tasks.slice(0, 5).map((entry) => item(entry.id, "turn_complete"))
+  const { frame, mockInput } = await renderComponent(<InDialog items={items} tasks={tasks} />, {
+    width: 80,
+    height: 24,
+    providers: { dialog: true },
+  })
+  await settle()
+  const reached = new Set<string | undefined>()
+  for (const _ of tasks) {
+    const text = await frame()
+    const lines = text.split("\n")
+    const titles = lines.flatMap((line, index) => (/^[ ▌]*t\d\b/.test(line) ? [index] : []))
+    expect(titles.length).toBeGreaterThan(1)
+    for (const index of titles) expect(lines[index - 1]).toMatch(/^[ ▌]*rove /)
+    reached.add(text.match(/▌ (t\d)\b/)?.[1])
+    expect(text).toContain("d handle")
+    await act(async () => mockInput.pressKey("j"))
+    await settle()
+  }
+  expect([...reached].sort()).toEqual(tasks.map(({ id }) => String(id)))
 })
 
 test("a card says what the session delivered and how much it changed", async () => {

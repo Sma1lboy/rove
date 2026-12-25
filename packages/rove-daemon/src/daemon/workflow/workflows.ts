@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto"
-import { mkdir, readFile, readdir } from "node:fs/promises"
+import { readFile, readdir } from "node:fs/promises"
 import { join } from "node:path"
 import type {
   WorkflowOrigin,
@@ -10,11 +10,13 @@ import type {
 } from "../contracts/workflow-contracts.ts"
 import { logDaemonError } from "../infra/crash-log.ts"
 import { serialized } from "../infra/json-file.ts"
-import { OWNER_ONLY_DIR_MODE } from "../infra/owner-only.ts"
+import { ensureOwnerOnlyDir } from "../infra/owner-only.ts"
+import { isMissing } from "../infra/real-file.ts"
 import { startTicker } from "../runtime/ticker.ts"
 import type { WorkflowHost } from "./host.ts"
 import { WorkflowRunner } from "./run.ts"
 import { launches } from "./slots.ts"
+import { maybeAgent } from "./steps.ts"
 import { killLeftoverWorker } from "./worker-link.ts"
 
 const RUN_ID = /^wf-[0-9a-f]{12}$/
@@ -29,14 +31,15 @@ export interface StartWorkflow {
   readonly origin?: WorkflowOrigin
 }
 
-function stepView(step: WorkflowStep): WorkflowStepView {
-  const agent = step.call.kind === "agent" ? step.call.agent : undefined
+function stepView(step: WorkflowStep, engine: string | undefined): WorkflowStepView {
+  const agent = maybeAgent(step)
   return {
     step: step.key,
     kind: step.call.kind,
     status: step.status,
+    label: step.label,
     phase: step.phase,
-    engine: agent?.engine,
+    engine: agent && (agent.engine ?? engine),
     model: agent?.model,
     machine: step.machine ?? agent?.machine,
     mode: agent?.mode,
@@ -45,7 +48,7 @@ function stepView(step: WorkflowStep): WorkflowStepView {
     taskId: step.taskId,
     gateId: step.gateId,
     reason: step.note,
-    ...(step.superseded ? { superseded: true } : {}),
+    superseded: step.superseded || undefined,
     result: step.value,
     startedAt: step.startedAt,
     endedAt: step.endedAt,
@@ -61,7 +64,7 @@ export class Workflows {
   constructor(private readonly dir: string) {}
 
   async start(host: WorkflowHost, onRest: () => void = () => {}): Promise<void> {
-    await mkdir(this.dir, { recursive: true, mode: OWNER_ONLY_DIR_MODE })
+    await ensureOwnerOnlyDir(this.dir)
     for (const run of await this.readAll()) {
       if (run.workerPid !== undefined) killLeftoverWorker(run.workerPid, run.id)
       const runner = new WorkflowRunner(run, host, this.pathOf(run.id))
@@ -87,7 +90,7 @@ export class Workflows {
       id: `wf-${randomUUID().replaceAll("-", "").slice(0, 12)}`,
       repo: input.repo,
       cwd: input.cwd,
-      ...(input.origin ? { origin: input.origin } : {}),
+      origin: input.origin,
       createdAt: at,
       updatedAt: at,
       status: "running",
@@ -190,7 +193,7 @@ export class Workflows {
       if (run?.version === 1 && Array.isArray(run.steps)) return run
       throw new Error(`${path} is not a workflow run this version can read`)
     } catch (err) {
-      if ((err as NodeJS.ErrnoException).code !== "ENOENT") logDaemonError("workflow-read", err)
+      if (!isMissing(err)) logDaemonError("workflow-read", err)
       return null
     }
   }
@@ -207,6 +210,7 @@ export class Workflows {
       runId: run.id,
       status: run.status,
       repo: run.repo,
+      ...run.meta,
       phase: run.phase,
       reason: run.reason,
       result: run.result,
@@ -215,7 +219,11 @@ export class Workflows {
       createdAt: run.createdAt,
       updatedAt: run.updatedAt,
       ...(full
-        ? { output: run.output, logs: run.logs, steps: run.steps.filter((s) => s.call.kind !== "group").map(stepView) }
+        ? {
+            output: run.output,
+            logs: run.logs,
+            steps: run.steps.filter((s) => s.call.kind !== "group").map((s) => stepView(s, run.origin?.engine)),
+          }
         : {}),
     }
   }

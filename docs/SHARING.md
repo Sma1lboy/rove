@@ -43,7 +43,7 @@ Let someone watch one session's conversation live without seeing anything else o
 
 - **What a guest sees:** the session title, computer name, and live conversation (or terminal tail when Rove cannot read the engine's history). No files, diffs, other sessions, settings, or attached images.
 - **What a guest can send:** a question up to 400 characters (at most 5 pending at a time). It arrives in your Inbox across TUI, web, iOS, and Android; **Send to the session** pastes it marked as from a guest, **Dismiss** drops it.
-- **Ending access:** links expire after 24 hours, when you click **Stop sharing**, when you create a new link, or when the session is archived or deleted.
+- **Ending access:** links expire after 24 hours, when you click **Stop sharing** (in any web or desktop client on that computer), when you create a new link, or when the session is archived or deleted.
 
 Guest links travel through the [encrypted relay](WEB-SECURITY.md#through-an-encrypted-relay) in an isolated room and survive a `rove --web` restart. The TUI has no menu item to create guest links yet.
 

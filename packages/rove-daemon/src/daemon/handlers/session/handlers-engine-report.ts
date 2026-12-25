@@ -280,6 +280,7 @@ export const ENGINE_REPORT_HANDLER: DaemonRequestHandler = {
           ...(tabId ? { tabId } : {}),
           ...(vendor ? { vendor } : {}),
           ...(transcriptPath ? { transcriptPath } : {}),
+          ...(sessionId && ctx.from === undefined ? { sessionId } : {}),
         },
         (latest) =>
           ctx.mods?.handleEngineReport(

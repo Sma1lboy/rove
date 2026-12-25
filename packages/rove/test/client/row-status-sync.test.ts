@@ -45,6 +45,7 @@ function fakeTransport(listed: RowStatusPayload = payload(1)) {
     answered: async (taskId, tabId) => {
       calls.answered.push([taskId, tabId])
     },
+    ownerActive: async () => {},
     onChanged: (l) => {
       listener = l
       return () => {

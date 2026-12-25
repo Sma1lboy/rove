@@ -1,4 +1,5 @@
-import type { WorkflowShape } from "../contracts/workflow-contracts.ts"
+import type { WorkflowAgent, WorkflowShape } from "../contracts/workflow-contracts.ts"
+import { type JsonSchema, jsonSchemaProblem } from "./json-schema.ts"
 
 const REVIEW: WorkflowShape = { verdict: "PASS|WARN|BLOCK", summary: "string", "findings?": ["string"] }
 const PLAIN = ["string", "number", "boolean"]
@@ -27,30 +28,16 @@ export function shapeText(shape: WorkflowShape): string {
   return JSON.stringify(resolve(shape))
 }
 
-function mismatch(given: WorkflowShape, value: unknown, at: string): string | null {
+function schemaOfShape(given: WorkflowShape): JsonSchema {
   const shape = resolve(given)
-  if (typeof shape === "string") {
-    const kind: string = typeof value
-    if (PLAIN.includes(shape)) return kind === shape ? null : `${at} must be a ${shape}`
-    return shape.split("|").includes(value as string) ? null : `${at} must be one of ${shape}`
+  if (typeof shape === "string") return PLAIN.includes(shape) ? { type: shape } : { enum: shape.split("|") }
+  if (isList(shape)) return { type: "array", items: schemaOfShape(shape[0]) }
+  const fields = Object.entries(shape).map(([key, inner]) => ({ key, name: key.replace(/\?$/, ""), inner }))
+  return {
+    type: "object",
+    required: fields.flatMap(({ key, name }) => (key === name ? [name] : [])),
+    properties: Object.fromEntries(fields.map(({ name, inner }) => [name, schemaOfShape(inner)])),
   }
-  if (isList(shape)) {
-    if (!Array.isArray(value)) return `${at} must be a list`
-    for (const [i, item] of value.entries()) {
-      const problem = mismatch(shape[0], item, `${at}[${i}]`)
-      if (problem) return problem
-    }
-    return null
-  }
-  if (!value || typeof value !== "object" || Array.isArray(value)) return `${at} must be an object`
-  for (const [key, inner] of Object.entries(shape)) {
-    const name = key.replace(/\?$/, "")
-    const field = (value as Record<string, unknown>)[name]
-    if (field === undefined && name !== key) continue
-    const problem = mismatch(inner, field, `${at}.${name}`)
-    if (problem) return problem
-  }
-  return null
 }
 
 function parseJson(text: string): unknown {
@@ -65,12 +52,13 @@ function parseJson(text: string): unknown {
 }
 
 export function readResult(
-  shape: WorkflowShape | undefined,
+  { schema, jsonSchema }: Pick<WorkflowAgent, "schema" | "jsonSchema">,
   summary: string,
 ): { readonly data: unknown; readonly problem?: string } {
-  if (shape === undefined) return { data: summary }
+  const wanted = jsonSchema ?? (schema === undefined ? undefined : schemaOfShape(schema))
+  if (!wanted) return { data: summary }
   const data = parseJson(summary)
   if (data === undefined) return { data: null, problem: "the report summary is not JSON" }
-  const problem = mismatch(shape, data, "result")
+  const problem = jsonSchemaProblem(wanted, data)
   return problem ? { data: null, problem } : { data }
 }

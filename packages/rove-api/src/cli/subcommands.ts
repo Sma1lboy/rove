@@ -82,6 +82,6 @@ export const SUBCOMMAND_VERBS: Readonly<Record<VerbedSubcommand, readonly string
   theme: ["list", "add", "import", "use", "remove"],
   weixin: ["login", "logout", "status", "allow", "deny", "send", "bot"],
   inbox: ["token", "rotate", "send"],
-  bot: ["create", "install", "list", "show", "open", "set", "pause", "resume"],
+  bot: ["create", "install", "list", "show", "open", "set", "pause", "resume", "due"],
   lark: ["connect", "disconnect", "status", "allow", "deny", "tone", "bot"],
 }

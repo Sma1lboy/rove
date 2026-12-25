@@ -1,6 +1,7 @@
 import { type BotLook, newLook } from "@sma1lboy/rove-core/bots/look.ts"
 import { type DaemonRpc, resolveActiveTaskId } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import { taskArchivedError } from "@sma1lboy/rove-core/lib/pure/api-error.ts"
+import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { taskCwd } from "@sma1lboy/rove-core/orchestrator/task-tree.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { DaemonRequestName, SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
@@ -10,6 +11,14 @@ import { ApiError, type PromptTarget, type VerbContext, type VerbSpec, helpStep 
 export function daemonOf(ctx: VerbContext): DaemonRpc {
   if (!ctx.client) throw new ApiError("daemon required", "BAD_DAEMON")
   return ctx.client
+}
+
+export function parseJsonFlag<T = unknown>(raw: string, flag: string, verb: string): T {
+  try {
+    return JSON.parse(raw) as T
+  } catch (err) {
+    throw new ApiError(`--${flag} must be valid JSON: ${errorMessage(err)}`, "BAD_FLAG", helpStep(verb))
+  }
 }
 
 export function lookFlag(ctx: VerbContext, verb: string): BotLook | undefined {

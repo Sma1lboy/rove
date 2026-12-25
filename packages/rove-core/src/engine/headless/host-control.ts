@@ -1,6 +1,7 @@
 import { readFileSync, rmSync } from "node:fs"
 import { join } from "node:path"
 import type { HandoffTicket } from "../../bots/chat-handoff.ts"
+import { UNFINISHED } from "../../bots/home/unfinished-rules.ts"
 import { BOT_CHECKIN, BOT_RULES_CHANGED } from "../../bots/store.ts"
 import { withoutSentFrom } from "../../connectors/bot-entry.ts"
 import type { createDaemonReporter } from "../hooks/daemon-reporter.ts"
@@ -191,6 +192,7 @@ export function createSubmitter(opts: {
       handoff?.drop()
     }
     const opened = !live.get().working && !turn.checkin
+    if (opened || live.get().nudge) live.set({ nudge: text.includes(UNFINISHED) })
     if (opened && text.includes(BOT_CHECKIN)) {
       turn.checkin = true
       live.set({ checkin: true, stopped: false })

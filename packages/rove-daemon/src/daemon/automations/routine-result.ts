@@ -1,5 +1,5 @@
 import type { AutomationRun } from "../contracts/contracts.ts"
-import type { Delivery } from "../contracts/delivery-contracts.ts"
+import { type Delivery, missingText } from "../contracts/delivery-contracts.ts"
 import { logDaemonError } from "../infra/crash-log.ts"
 import type { RunnerInbox } from "./automation-runner.ts"
 import type { AutomationsStore } from "./automations-store.ts"
@@ -21,8 +21,7 @@ export async function recordRoutineDelivery(
     return
   }
   if (delivery.missing) {
-    const { cause, note } = delivery.missing
-    await recordRoutineResult(store, inbox, run, note ? `${cause}: ${note}` : cause, now, "report_missing")
+    await recordRoutineResult(store, inbox, run, missingText(delivery.missing), now, "report_missing")
   } else if (delivery.report?.outcome === "failed") {
     await recordRoutineResult(store, inbox, run, delivery.report.summary, now, "failed")
   } else if (delivery.status === "quiet" || delivery.report?.outcome === "done") {

@@ -10,6 +10,7 @@ import { App } from "./app.tsx"
 import { BridgeClient, bridgeUrl } from "./bridge.ts"
 import { browserDeps, reloadOnStaleChunk, watchBridgeVersion } from "./desktop/version-reload.ts"
 import { ensureLocale, locale, t } from "./i18n/index.ts"
+import { watchOwner } from "./inbox/viewing.ts"
 import { holdDialogFocus, trapDialogFocus } from "./lib/focus-trap.ts"
 import { longPressOpensMenus } from "./lib/long-press.ts"
 import { installPerfGlobal } from "./lib/perf-marks.ts"
@@ -62,6 +63,7 @@ function start(token: string): void {
     })
   })
   watchPanel(model, client)
+  watchOwner(client)
   watchBridgeVersion(
     client,
     browserDeps((run) => toast(t("newBuild.title"), "info", { label: t("newBuild.reload"), run })),

@@ -61,6 +61,7 @@ client. "Before" is how a running client saw another process's change.
 | Rail fold/width, Files shown, split style, key hints, keys legend fold | `sidebar.*`, `files.open`, `hints.*`; web localStorage | per window | the kv core keeps `sidebar.collapsed`, `sidebar.width`, `files.open` per window when following | b |
 | Web selection, rail width, collapsed projects; phone tab marks | browser localStorage, UserDefaults, SharedPreferences | per device | unchanged | b |
 | Onboarding and version bookkeeping | `app.*`, welcome keys | per machine CLI | unchanged | b |
+| Guest links | `~/.rove/bridge/guests.json`; one `GuestLinks` per web bridge | per-process copy, written back whole: a stopped link stayed live in the other bridge | locked change of one link; every bridge follows the file and closes rooms whose link is gone | a |
 | Secrets, bridge auth | `secrets.json`, `~/.rove/bridge/` | local only | unchanged | b |
 
 ## Machines

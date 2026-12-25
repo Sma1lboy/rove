@@ -42,7 +42,15 @@ import { StatusGlyph } from "../ui/status/status-orb.tsx"
 import { ArchiveFlags } from "./archive/archive-button.tsx"
 import { archiveFlow, archiveLabel, archiveMany } from "./archive/archive-flow.tsx"
 import { archivePlan, togglePick } from "./archive/archive-plan.ts"
-import { type SessionsTab, matchesSession, saidIn, sessionRepos, sessionRows, sessionsFound } from "./sessions-data.ts"
+import {
+  type SessionsTab,
+  archivedUnread,
+  matchesSession,
+  saidIn,
+  sessionRepos,
+  sessionRows,
+  sessionsFound,
+} from "./sessions-data.ts"
 
 export function SessionsView({ model }: { model: AppModel }) {
   const scope = useStore(sessionsRepo) ?? ""
@@ -66,6 +74,7 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
   const said = useConversationHits(model, picked ? "" : query, repo)
   const active = useMemo(() => sessionRows(payload, repo, "active"), [payload, repo])
   const archived = useMemo(() => sessionRows(payload, repo, "archived"), [payload, repo])
+  const unlisted = archivedUnread(payload)
   const repoLabels = useMemo(() => {
     const map = new Map<string, string>()
     for (const r of repos) map.set(r, projectLabel(r, repos))
@@ -241,7 +250,10 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
           <PageTabs
             tabs={[
               { id: "active", label: `${t("sessions.active")} ${found.active.length}` },
-              { id: "archived", label: `${t("sessions.archived")} ${found.archived.length}` },
+              {
+                id: "archived",
+                label: unlisted ? t("sessions.archived") : `${t("sessions.archived")} ${found.archived.length}`,
+              },
             ]}
             value={tab}
             onChange={flip}
@@ -287,7 +299,7 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
           <SessionRecap key={repoKey(scope)} scope={repoKey(scope)} rows={active} payload={payload} open={open} />
         </div>
       ) : null}
-      {!payload ? (
+      {!payload || (unlisted && rows.length === 0 && (searching || tab === "archived")) ? (
         <Pending rows={6} row="h-11" />
       ) : rows.length === 0 && (hits.length > 0 || waiting) ? null : rows.length === 0 ? (
         <PageEmpty>

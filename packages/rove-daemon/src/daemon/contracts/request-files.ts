@@ -69,6 +69,7 @@ export const REQUEST_FILES: Readonly<Record<DaemonRequestName, RequestFiles>> = 
   "status.list": "none",
   "ui.viewing": "none",
   "ui.viewers": "none",
+  "owner.active": "none",
   "panel.show": "place",
   "activity.answered": "none",
   "doc.list": "kept",

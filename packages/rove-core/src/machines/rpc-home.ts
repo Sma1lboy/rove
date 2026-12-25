@@ -69,6 +69,7 @@ export const RPC_HOME: Readonly<Record<DaemonRequestName, RpcHome>> = {
   "status.list": "here",
   "ui.viewing": "session",
   "ui.viewers": "here",
+  "owner.active": "here",
   "panel.show": "here",
   "activity.answered": "session",
   "doc.list": "session",

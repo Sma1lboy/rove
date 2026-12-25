@@ -58,7 +58,7 @@ export function measureAlignment({ min, max, wide, touch = false }: { min: numbe
   }
   const inView = (r: { left: number; right: number; top: number; bottom: number }) =>
     r.right - r.left > 1 && r.bottom - r.top > 1 && r.left >= 0 && r.right <= vw && r.top >= 0 && r.bottom <= vh
-  const skip = (el: Element) => !!el.closest("[data-align-skip],.xterm,canvas,pre,code,[aria-hidden=true]:not(svg)")
+  const skip = (el: Element) => !!el.closest("[data-align-skip],.xterm,canvas,pre,code,.cm-content,[aria-hidden=true]:not(svg)")
 
   const nudged = (el: Element) => {
     const s = getComputedStyle(el)
@@ -91,10 +91,14 @@ export function measureAlignment({ min, max, wide, touch = false }: { min: numbe
       centered: isCentered(held === el ? el : (held.parentElement ?? held)),
     })
   }
+  const midSentence = (el: Element) => {
+    const before = el.previousSibling
+    return before?.nodeType === Node.TEXT_NODE && !!before.textContent?.trim() && getComputedStyle(el).display === "inline"
+  }
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
   const range = document.createRange()
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-    if (!n.textContent?.trim() || !n.parentElement || n.parentElement.closest("svg")) continue
+    if (!n.textContent?.trim() || !n.parentElement || n.parentElement.closest("svg") || midSentence(n.parentElement)) continue
     range.selectNodeContents(n)
     const first = [...range.getClientRects()].find((r) => r.width > 1)
     if (first) add(n.parentElement, "text", first)

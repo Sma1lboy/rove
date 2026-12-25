@@ -436,6 +436,8 @@ export async function handleRequest(
       )
       return {}
     }
+    case "owner.active":
+      return deps.api.rpc("owner.active", {})
     case "guest.share":
     case "guest.stop":
     case "guest.list":

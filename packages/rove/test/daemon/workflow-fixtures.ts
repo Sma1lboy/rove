@@ -2,7 +2,10 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "n
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { resolveRoveSpawn } from "@sma1lboy/rove-daemon/client/daemon-process.ts"
-import type { DeliveryOutcome } from "@sma1lboy/rove-daemon/daemon/contracts/delivery-contracts.ts"
+import type {
+  DeliveryMissingCause,
+  DeliveryOutcome,
+} from "@sma1lboy/rove-daemon/daemon/contracts/delivery-contracts.ts"
 import type {
   WorkflowRunStatus,
   WorkflowRunView,
@@ -15,7 +18,7 @@ import { Workflows } from "@sma1lboy/rove-daemon/daemon/workflow/workflows.ts"
 import { expect } from "vitest"
 import { waitFor } from "./harness.ts"
 
-export const ORIGIN = { taskId: "caller", tabId: "tab-1" }
+export const ORIGIN = { taskId: "caller", tabId: "tab-1", engine: "claude" }
 const PATIENCE_MS = 20_000
 
 type Params = Readonly<Record<string, string | boolean>>
@@ -49,6 +52,7 @@ export class WorkflowWorld {
   answer: ((turn: Turn) => Reply | undefined) | undefined
   beforeAdd: ((params: Params) => void) | undefined
   loseNextReply = false
+  failNotice: string | undefined
   workflows!: Workflows
   private readonly runs = join(this.dir, "runs")
   private readonly tasks = new Map<string, { groupId: string; engine: string; tree: string; writes: boolean }>()
@@ -137,8 +141,8 @@ export class WorkflowWorld {
     return head
   }
 
-  async loseReport(turn: Turn): Promise<void> {
-    await this.deliveries.markMissing(turn.deliveryId, "engine-dead")
+  async loseReport(turn: Turn, cause: DeliveryMissingCause = "engine-dead"): Promise<void> {
+    await this.deliveries.markMissing(turn.deliveryId, cause)
   }
 
   private treeOf(taskId: string): string {
@@ -169,6 +173,7 @@ export class WorkflowWorld {
         if (verb === "interrupt") return {}
         if (verb === "send" && params["task-id"] === ORIGIN.taskId) {
           this.notices.push(String(params.prompt))
+          if (this.failNotice) throw Object.assign(new Error(this.failNotice), { code: this.failNotice })
           return {}
         }
         if (verb === "send") {
@@ -209,6 +214,8 @@ export class WorkflowWorld {
     }
   }
 }
+
+export const nameOf = (turn: Turn): string => turn.prompt.split("\n", 1)[0] ?? ""
 
 export const agentSteps = (view: WorkflowRunView): readonly WorkflowStepView[] =>
   (view.steps ?? []).filter((step) => step.kind === "agent")

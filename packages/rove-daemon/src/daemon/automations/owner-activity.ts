@@ -1,0 +1,60 @@
+import { readFileSync, statSync } from "node:fs"
+import { join } from "node:path"
+import { ROVE_STATE_DIR_BASENAME } from "../../compat-env.ts"
+import { writeTextAtomicSync } from "../infra/json-file.ts"
+import { headlessLiveDir, resolveDaemonHomeDir } from "../infra/paths.ts"
+import { OWNER_BACK } from "./automation-event-contracts.ts"
+import { dispatchAutomationEvent } from "./automation-events.ts"
+import type { RunnerDeps } from "./automation-runner.ts"
+
+export function chatMovedAt(taskId: string, tabId: string, homeDir?: string): number | undefined {
+  try {
+    return statSync(join(headlessLiveDir(homeDir), `${taskId}.${tabId}.json`)).mtimeMs
+  } catch {
+    return undefined
+  }
+}
+
+export const OWNER_AWAY_MS = 2 * 60 * 60_000
+
+const pathOf = (homeDir?: string): string =>
+  join(resolveDaemonHomeDir(homeDir), ROVE_STATE_DIR_BASENAME, "owner-active")
+
+export function ownerActiveAt(homeDir?: string): number | null {
+  try {
+    const at = Date.parse(readFileSync(pathOf(homeDir), "utf8").trim())
+    return Number.isFinite(at) ? at : null
+  } catch {
+    return null
+  }
+}
+
+export function markOwnerActive(homeDir: string | undefined, now: number): { back: boolean } {
+  const last = ownerActiveAt(homeDir)
+  if (last === null || now > last) writeTextAtomicSync(pathOf(homeDir), `${new Date(now).toISOString()}\n`, 0o600)
+  return { back: last !== null && now - last >= OWNER_AWAY_MS }
+}
+
+export async function dispatchOwnerBack(
+  deps: RunnerDeps,
+  movedAt: (taskId: string, tabId: string) => number | undefined,
+): Promise<string | null> {
+  const now = (deps.now ?? Date.now)()
+  const ranAt = (a: { target?: { taskId: string; tabId: string } }) =>
+    (a.target && movedAt(a.target.taskId, a.target.tabId)) ?? 0
+  const ready = deps.store
+    .list()
+    .filter((a) => now - ranAt(a) >= OWNER_AWAY_MS)
+    .sort((a, b) => ranAt(b) - ranAt(a))
+  let spoke: string | null = null
+  for (const automation of ready) {
+    if (automation.target && spoke) continue
+    const [run] = await dispatchAutomationEvent(
+      deps,
+      { kind: "local", name: OWNER_BACK, summary: "the owner is back in Rove after two hours or more" },
+      { automationId: automation.id },
+    )
+    if (automation.target && run?.status === "dispatched") spoke = automation.id
+  }
+  return spoke
+}

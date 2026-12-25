@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import { macHost, onMacEvent } from "../../desktop/mac-host.ts"
+import { ownerActed } from "../../inbox/viewing.ts"
 import { isMachineAway, useMachineRetry } from "../../machines/machine-away.ts"
 import { exitIsReset } from "../../sessions/reset-guard.ts"
 import { terminalTheme } from "../../settings/prefs-theme.ts"
@@ -152,6 +153,7 @@ export function MacTerminal(props: TerminalViewProps) {
     const unregister = registerTerm(control)
     const offNative = onMacEvent((e) => {
       if (e.id !== id) return
+      if (e.action === "input") ownerActed()
       if ((e.action === "input" || e.action === "reply") && e.data) replies.forward(e.data)
       if (e.action === "selection") selected = e.selected === true
       if (e.action === "blur" && focusedTerm.get() === control) focusedTerm.set(null)
