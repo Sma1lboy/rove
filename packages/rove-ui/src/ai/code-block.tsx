@@ -1,4 +1,4 @@
-import { type ReactNode, useMemo, useState } from "react"
+import { type CSSProperties, type ReactNode, useMemo, useState } from "react"
 import { Chevron } from "../chevron"
 import { cn } from "../cn"
 import { Icon } from "../icon"
@@ -114,7 +114,7 @@ export function CodeBlock({
               // biome-ignore lint/suspicious/noArrayIndexKey: a line is its index
               key={i}
               data-n={lineNumbers ? startLine + i : undefined}
-              style={lineNumbers ? { ["--gutter" as string]: `${gutter}ch` } : undefined}
+              style={lineNumbers ? ({ "--gutter": `${gutter}ch` } as CSSProperties) : undefined}
               className={
                 lineNumbers
                   ? "block before:mr-4 before:inline-block before:w-(--gutter) before:text-right before:text-subtle-foreground/70 before:tabular-nums before:content-[attr(data-n)] before:select-none"

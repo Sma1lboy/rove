@@ -67,7 +67,8 @@ export function tokenize(code: string, language = ""): Token[][] {
   for (const hit of code.matchAll(scan)) {
     const start = hit.index
     if (start > at) push("plain", code.slice(at, start))
-    const [text, comment, string, number, word] = hit
+    const text = hit[0]
+    const [, comment, string, number, word] = hit
     const after = code.slice(start + text.length)
     const kind: TokenKind = comment
       ? "comment"
