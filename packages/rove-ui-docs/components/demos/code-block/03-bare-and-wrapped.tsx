@@ -9,6 +9,14 @@ export default function CodeBlockBare() {
         header={false}
         wrap
       />
+      <CodeBlock
+        code={
+          'const where = "packages/billing/src/refunds/partial/refund-share.test.ts"\nexpect(refundShare(lines, 100).reduce((a, b) => a + b, 0)).toBe(100)'
+        }
+        language="ts"
+        lineNumbers
+        wrapToggle
+      />
     </div>
   )
 }

@@ -53,7 +53,7 @@ export function MessageAvatar({
 export function MessageAction({
   icon,
   label,
-  on = false,
+  on,
   disabled,
   onClick,
 }: {
@@ -68,13 +68,44 @@ export function MessageAction({
       type="button"
       title={label}
       aria-label={label}
-      aria-pressed={on || undefined}
+      aria-pressed={on}
       disabled={disabled}
       className={cn(iconButton({ small: true, on }), AI_FOCUS)}
       onClick={onClick}
     >
       <Icon name={icon} />
     </button>
+  )
+}
+
+export type Feedback = "up" | "down" | null
+
+export function MessageFeedback({
+  value,
+  onChange,
+  upLabel = "Good answer",
+  downLabel = "Bad answer",
+}: {
+  value: Feedback
+  onChange: (value: Feedback) => void
+  upLabel?: string
+  downLabel?: string
+}) {
+  return (
+    <>
+      <MessageAction
+        icon="thumb-up"
+        label={upLabel}
+        on={value === "up"}
+        onClick={() => onChange(value === "up" ? null : "up")}
+      />
+      <MessageAction
+        icon="thumb-down"
+        label={downLabel}
+        on={value === "down"}
+        onClick={() => onChange(value === "down" ? null : "down")}
+      />
+    </>
   )
 }
 
