@@ -13,7 +13,7 @@ import {
   SETTINGS_CONTROL,
   SETTINGS_FLASH,
   SETTINGS_GROUP,
-  SETTINGS_GROUP_HINT,
+  SETTINGS_GROUP_FOOT,
   SETTINGS_GROUP_LABEL,
   SETTINGS_NAME,
   SETTINGS_NOTE,
@@ -35,8 +35,8 @@ export function Group(props: { title?: string; hint?: string; settingId?: string
       data-setting-id={props.settingId}
     >
       {props.title && <h2 className={SETTINGS_GROUP_LABEL}>{props.title}</h2>}
-      {props.hint && <p className={SETTINGS_GROUP_HINT}>{codeText(props.hint)}</p>}
       <div className={SETTINGS_ROWS}>{props.children}</div>
+      {props.hint && <p className={SETTINGS_GROUP_FOOT}>{codeText(props.hint)}</p>}
     </section>
   )
 }

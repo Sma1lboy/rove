@@ -3,7 +3,7 @@ import { Chip } from "@sma1lboy/rove-ui/chip.tsx"
 
 export default function CardHeadBadge() {
   return (
-    <div className="w-full max-w-md rounded-md border border-border bg-card p-3">
+    <div className="w-full max-w-md rounded-panel border-hairline border-border/60 bg-panel p-edge-5">
       <CardHead
         name="GitHub"
         badge={<Chip tone="success">connected</Chip>}

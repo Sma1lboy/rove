@@ -7,7 +7,7 @@ export default function AttachSheetExample() {
   const [items, setItems] = useState<Thumb[]>([])
   return (
     <>
-      <Button onClick={() => setOpen(true)}>Attach</Button>
+      <Button onClick={() => setOpen(true)}>Add files</Button>
       <AttachThumbs items={items} onRemove={(id) => setItems(items.filter((item) => item.id !== id))} />
       {open && (
         <AttachSheet

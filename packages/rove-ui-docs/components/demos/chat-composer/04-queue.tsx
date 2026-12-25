@@ -1,4 +1,4 @@
-import { QueueRows } from "@sma1lboy/rove-ui/chat-composer.tsx"
+import { CHAT_PANEL, ChatBar, QueueRows, SendOrStop } from "@sma1lboy/rove-ui/chat-composer.tsx"
 import { useState } from "react"
 
 export default function ChatComposerQueue() {
@@ -6,16 +6,48 @@ export default function ChatComposerQueue() {
     { id: "1", text: "Then run the whole test suite" },
     { id: "2", text: "Open a pull request when it passes" },
   ])
+  const [text, setText] = useState("")
+  const drop = (id: string) => setQueue(queue.filter((item) => item.id !== id))
   return (
-    <div className="w-full max-w-md rounded-md border border-border bg-card pb-1">
+    <form
+      className={`${CHAT_PANEL} w-full max-w-md`}
+      onSubmit={(e) => {
+        e.preventDefault()
+        setQueue([...queue, { id: String(Date.now()), text: text.trim() }])
+        setText("")
+      }}
+    >
       <QueueRows
         items={queue}
-        tag="next"
+        tag="Next"
         editLabel="Edit"
         removeLabel="Remove"
-        onEdit={(item) => setQueue(queue.filter((q) => q.id !== item.id))}
-        onRemove={(item) => setQueue(queue.filter((q) => q.id !== item.id))}
+        onEdit={(item) => {
+          setText(item.text)
+          drop(item.id)
+        }}
+        onRemove={(item) => drop(item.id)}
       />
-    </div>
+      <input
+        aria-label="Message"
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        placeholder="Add another message to the queue"
+        className="bg-transparent px-edge-4 pt-edge-3 pb-3 text-title outline-none placeholder:text-subtle-foreground touch:text-display"
+      />
+      <ChatBar
+        start={null}
+        end={
+          <SendOrStop
+            stops={false}
+            ready={text.trim().length > 0}
+            busy={false}
+            sendLabel="Queue"
+            stopLabel="Stop"
+            onStop={() => {}}
+          />
+        }
+      />
+    </form>
   )
 }

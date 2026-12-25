@@ -48,7 +48,7 @@ export function ResumeActions({ model }: { model: AppModel }) {
           >
             <Icon name="reply" size="md" className="mr-2 text-primary" />
             <span className="shrink-0 font-sans text-title text-primary">{label}</span>
-            <span className="ml-1.5 min-w-0 truncate font-sans text-meta">{name}</span>
+            <span className="ml-2 min-w-0 truncate font-sans text-meta">{name}</span>
           </Button>
         )
       })}

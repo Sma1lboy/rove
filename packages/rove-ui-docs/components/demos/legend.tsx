@@ -2,13 +2,13 @@ import { Legend } from "@sma1lboy/rove-ui/legend.tsx"
 
 export default function LegendDemo() {
   return (
-    <div className="flex w-full max-w-xs flex-col rounded-md border border-border bg-card">
-      <ul className="m-0 flex list-none flex-col p-1">
-        <li className="rounded-sm bg-accent px-2 py-1">Claude</li>
+    <div className="w-full max-w-xs rounded-panel border border-border/60 bg-panel">
+      <ul className="m-0 flex list-none flex-col gap-0.5 p-2">
+        <li className="rounded-item bg-selected px-2 py-1">Claude</li>
         <li className="px-2 py-1">Codex</li>
         <li className="px-2 py-1">Antigravity</li>
       </ul>
-      <div className="border-t border-border px-3 py-1.5 font-mono text-meta text-muted-foreground">
+      <div className="border-t border-border/60 px-5 py-2 text-meta text-subtle-foreground">
         <Legend text="↑↓ move · enter open · esc close" />
       </div>
     </div>

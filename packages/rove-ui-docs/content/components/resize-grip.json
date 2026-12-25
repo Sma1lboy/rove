@@ -1,0 +1,29 @@
+{
+  "use": "For the edge of a side panel whose width the reader can change. Put it inside a positioned panel and set edge to the side it sits on. Pass onNudge as well, so the width can be changed from the keyboard.",
+  "avoid": "It does not store or limit the width; your handlers do. It only resizes sideways. To hide or show a panel use Button, and to reveal actions behind a row use SwipeRow.",
+  "keys": [
+    ["Tab", "Move to the grip (only when onNudge is set)"],
+    ["← →", "Make the panel 16px narrower or wider"],
+    ["Shift+← →", "Change the width by 64px"],
+    ["Esc", "Cancel a drag in progress"]
+  ],
+  "related": ["section", "swipe-row", "phone"],
+  "lines": {
+    "edge": "`onResize` reports pixels moved since the drag began; `onNudge` makes the grip focusable and reports 16px per arrow key, 64 with Shift.",
+    "left-edge": "`edge=\"left\"` puts the grip on the left side; subtract the reported distance, because dragging left makes this panel wider."
+  },
+  "zh": {
+    "description": "面板边上那条可以拖动改宽度的细条。悬停时显示一条线和一个小滑块，指针事件的处理函数由你传入。",
+    "use": "侧边面板的宽度可以调时，放在它的边上。把它放进一个有定位的面板里，edge 设成它所在的那一侧。同时传 onNudge，这样用键盘也能改宽度。",
+    "avoid": "它不保存也不限制宽度，这些由你的处理函数来做。它只能横向调整。显示或隐藏面板用 Button，露出行后面的操作用 SwipeRow。",
+    "keys": ["移到拖动条（只有传了 onNudge 才行）", "把面板调窄或调宽 16px", "一次调 64px", "取消正在进行的拖动"],
+    "examples": {
+      "edge": "右边缘",
+      "left-edge": "左边缘"
+    },
+    "lines": {
+      "edge": "`onResize` 给出从开始拖动算起移动的像素；`onNudge` 让手柄可聚焦，每按一次方向键报 16px，按住 Shift 是 64px。",
+      "left-edge": "`edge=\"left\"` 把手柄放在左侧；往左拖是变宽，所以要把回报的距离减掉而不是加上。"
+    }
+  }
+}

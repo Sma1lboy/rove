@@ -5,8 +5,8 @@ export default function PhoneGroupHeadExample() {
   const [collapsed, setCollapsed] = useState(false)
   const [added, setAdded] = useState(0)
   return (
-    <div className="flex w-full max-w-sm flex-col gap-1.5">
-      <div className="flex items-center font-mono text-meta text-muted-foreground">
+    <div className="flex w-full max-w-sm flex-col">
+      <div className="flex items-center px-4 text-meta font-medium text-muted-foreground">
         <PhoneGroupHead
           label="rove"
           collapsed={collapsed}

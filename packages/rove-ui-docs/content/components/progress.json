@@ -1,0 +1,29 @@
+{
+  "use": "A wait with a known length, or a share of a limit: an upload, tests run, context used.",
+  "avoid": "For a wait of a second or two, use Spinner. For a loading page, use Skeleton.",
+  "related": ["spinner", "skeleton", "stat"],
+  "lines": {
+    "ring": "`ProgressRing` takes `size` and `stroke` in pixels and centres its children; the children are hidden from screen readers, which read `label`.",
+    "waiting": "Leave out `value` and the bar slides back and forth; `caption` shows the label above it and `hint` replaces the percentage.",
+    "moving": "Press the button: bar and ring animate to each new `value`, and the example switches `tone` to `success` at 100.",
+    "sizes": "`size` sets the bar's height and `tone` its colour; without `caption` the `label` is only read by screen readers."
+  },
+  "zh": {
+    "description": "某件事做到哪了，用进度条或圆环表示。没有估计值时不传 value，它会一直动。",
+    "use": "长度已知的等待，或某个上限用掉了多少：上传、已跑的测试、已用的上下文。",
+    "avoid": "一两秒的等待用 Spinner。加载中的页面用 Skeleton。",
+    "keys": [],
+    "examples": {
+      "ring": "圆环",
+      "waiting": "没有估计值",
+      "moving": "进度变化",
+      "sizes": "尺寸"
+    },
+    "lines": {
+      "ring": "`ProgressRing` 的 `size` 和 `stroke` 以像素计，子元素居中显示；读屏软件不读子元素，只读 `label`。",
+      "waiting": "不传 `value` 时进度条来回滑动；`caption` 把标签显示在上方，`hint` 代替百分比。",
+      "moving": "点按钮试试：进度条和圆环会过渡到新的 `value`，到 100 时示例把 `tone` 换成 `success`。",
+      "sizes": "`size` 决定进度条的高度，`tone` 决定颜色；不加 `caption` 时 `label` 只给读屏软件读。"
+    }
+  }
+}

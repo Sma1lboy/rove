@@ -86,12 +86,12 @@ function paint(mode: Mode): void {
 
 function Kind({ title, children, columns }: { title: string; children: ReactNode; columns?: boolean }) {
   return (
-    <section className="flex flex-none flex-col gap-2.5">
+    <section className="flex flex-none flex-col gap-2">
       <h2 className="m-0 mt-4 font-mono text-title font-medium text-ink">{title}</h2>
       {NOTES[title.replace("rove-web · ", "")] && (
         <p className="m-0 max-w-150 text-muted-foreground">{NOTES[title.replace("rove-web · ", "")]}</p>
       )}
-      <div className={columns ? "columns-sm gap-2.5" : "flex flex-wrap items-start gap-2.5"}>{children}</div>
+      <div className={columns ? "columns-sm gap-2" : "flex flex-wrap items-start gap-2"}>{children}</div>
     </section>
   )
 }
@@ -105,7 +105,7 @@ function LibraryCard({ name }: { name: string }) {
   return (
     <section
       data-tile={name}
-      className="mb-2.5 flex min-w-0 break-inside-avoid flex-col gap-2.5 rounded-md border-hairline border-line bg-surface px-3 py-2.5"
+      className="mb-2 flex min-w-0 break-inside-avoid flex-col gap-2 rounded-panel bg-panel px-4 py-4"
     >
       <a
         href={SITE + name}
@@ -117,7 +117,7 @@ function LibraryCard({ name }: { name: string }) {
       </a>
       <p className="m-0 text-body text-muted-foreground">{item?.description}</p>
       {Demo && (
-        <div className="flex min-w-0 flex-wrap items-center justify-center-safe gap-4 overflow-x-auto rounded-sm bg-paper p-4 text-body text-foreground">
+        <div className="flex min-w-0 flex-wrap items-center justify-center-safe gap-4 overflow-x-auto rounded-item bg-paper p-4 text-body text-foreground">
           <Demo key={path} />
         </div>
       )}
@@ -147,7 +147,7 @@ export function Everything() {
   return (
     <InWall value>
       <main ref={top} className="h-dvh overflow-x-hidden overflow-y-auto bg-paper font-sans text-body text-ink">
-        <div data-wall className="flex flex-col gap-2.5 overflow-x-clip p-4">
+        <div data-wall className="flex flex-col gap-2 overflow-x-clip p-4">
           <header className="flex flex-wrap items-center gap-4">
             <h1 className="m-0 font-mono text-display font-bold text-primary">rove</h1>
             <p className="m-0 max-w-150 flex-1 text-muted-foreground">

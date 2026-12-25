@@ -20,7 +20,7 @@ export const NB_FACE_BADGE =
 export const NB_NAME =
   "w-full max-w-80 border-0 border-b-hairline border-border bg-transparent px-2 pb-2 text-center font-sans text-[22px] leading-[1.3] font-semibold text-foreground outline-none placeholder:font-normal placeholder:text-subtle-foreground focus:border-primary"
 export const NB_ROVE_NOTE = "m-0 max-w-80 text-center font-sans text-body text-muted-foreground"
-export const NB_PURPOSE = `${GROW} block min-h-28 w-full resize-none border-0 bg-transparent px-4 py-3 font-sans text-body leading-[1.45] text-foreground outline-none placeholder:text-subtle-foreground focus:bg-secondary`
+export const NB_PURPOSE = `${GROW} block min-h-28 w-full resize-none border-0 bg-transparent px-4 py-3 font-sans text-body leading-[1.45] text-foreground outline-none placeholder:text-subtle-foreground focus:bg-control`
 export const NB_NOTE = "m-0 px-4 font-sans text-meta text-muted-foreground [&_button]:inline"
 
 export const NB_RUNS =
@@ -30,4 +30,4 @@ export const NB_RUNS_SUB = "text-meta leading-[1.3] text-muted-foreground"
 export const NB_RUNS_SHEET = "flex min-h-0 flex-col gap-2 overflow-y-auto px-3 pb-1"
 
 export const NB_ROLE = "flex items-center pr-2"
-export const NB_LOOK_BODY = "flex min-h-0 flex-1 flex-col px-5 pt-1 [--color-popover:var(--color-card)]"
+export const NB_LOOK_BODY = "flex min-h-0 flex-1 flex-col px-5 pt-1"

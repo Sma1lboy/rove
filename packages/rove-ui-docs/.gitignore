@@ -7,6 +7,8 @@ node_modules
 .vercel/output
 /content/docs/components
 /app/rove-theme.css
-/public/r
+/public
 /components/demos.generated.ts
 /lib/registry-themes.json
+/AGENTS.md
+/CLAUDE.md

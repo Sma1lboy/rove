@@ -57,7 +57,7 @@ function TaskList({ model, tasks }: { model: AppModel; tasks: readonly TaskRow[]
         <Button
           key={task.id}
           variant="row"
-          className={`${MC_ITEM} w-full rounded-sm py-0.5 hover:bg-hover`}
+          className={`${MC_ITEM} w-full rounded-item py-0.5 hover:bg-hover`}
           onClick={() => openTask(model, task)}
         >
           <span className={MC_ITEM_TITLE}>{task.label}</span>
@@ -240,7 +240,7 @@ export function MachinesDialog({
           <Pending rows={2} row="h-10" />
         ) : (
           <Stale stale={known.kept} className="flex flex-col">
-            {machines.length === 0 && <p className={`${MC_NOTE} pb-2.5`}>{t("machines.none")}</p>}
+            {machines.length === 0 && <p className={`${MC_NOTE} pb-2`}>{t("machines.none")}</p>}
             {machines.map((row) => (
               <Machine
                 key={row.alias}

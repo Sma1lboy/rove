@@ -1,0 +1,35 @@
+{
+  "use": "To name an icon-only button or add one short line about a control. Call installTooltips() once, then put title or data-tip on the element.",
+  "avoid": "Do not put anything in a tip that people must read or press; it never shows on touch. For content you can interact with use Popover.",
+  "keys": [["Tab", "Focus a control that has a tip to show it"], ["Esc", "Hide the tip"]],
+  "related": ["popover", "button", "keycap"],
+  "lines": {
+    "data-tip": "Call `installTooltips()` once, and any element with `data-tip` shows that text on hover or keyboard focus.",
+    "icon-only": "A plain `title` is picked up too: it becomes the styled tooltip, and the `aria-label` when the button has no text.",
+    "along-a-toolbar": "Once one tooltip has shown, moving to the next button within 400ms opens its tooltip at once, without the usual wait.",
+    "by-hand": "`showTip(el, text, placement)` shows a tooltip from your own code, here after a click to confirm the copy; `hideTip` closes it on leave or blur.",
+    "only-when-cut": "Adding `data-tip-cut` shows the tooltip only when the text is actually truncated, so the short first row has none."
+  },
+  "open": { "main": "hover" },
+  "openRoom": "sm",
+  "zh": {
+    "description": "整个页面共用一个提示。调用一次 installTooltips()，之后所有 title 或 data-tip 属性都会在悬停或键盘焦点时显示成提示；showTip 和 hideTip 用来手动放一个。第一个提示等 500 毫秒，400 毫秒内移到下一个就立刻在原地换内容，键盘焦点不用等，按过的按钮在指针离开前不再提示。加上 data-tip-cut，只有文字被截断时才提示。",
+    "use": "给只有图标的按钮起名字，或给控件补一句短说明。调用一次 installTooltips()，再在元素上写 title 或 data-tip。",
+    "avoid": "必须读到或要点的内容别放进提示，触屏上它不会出现。可以交互的内容用 Popover。",
+    "keys": ["焦点移到带提示的控件上，提示出现", "隐藏提示"],
+    "examples": {
+      "data-tip": "data-tip 属性",
+      "icon-only": "图标按钮",
+      "by-hand": "手动显示",
+      "along-a-toolbar": "沿工具栏移动",
+      "only-when-cut": "截断时才显示"
+    },
+    "lines": {
+      "data-tip": "调用一次 `installTooltips()` 之后，任何带 `data-tip` 的元素在悬停或键盘聚焦时都会显示这段文字。",
+      "icon-only": "普通的 `title` 也会被接管：它变成统一样式的悬浮提示，按钮没有文字时还会用作 `aria-label`。",
+      "along-a-toolbar": "一个悬浮提示出现过之后，400 毫秒内移到下一个按钮，它的提示会立刻出现，不用再等。",
+      "by-hand": "`showTip(el, text, placement)` 由你的代码主动显示悬浮提示，这里在点击后用来确认已复制；`hideTip` 在移开或失焦时收起。",
+      "only-when-cut": "加上 `data-tip-cut` 后，只有文字真的被截断时才显示悬浮提示，所以第一行短名字没有提示。"
+    }
+  }
+}

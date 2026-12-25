@@ -8,7 +8,7 @@
   "scripts": {
     "gen": "bun scripts/gen.ts",
     "dev": "bun run gen && next dev",
-    "build": "bun run gen && next build"
+    "build": "bun run gen && next build && bun scripts/lang.ts"
   },
   "dependencies": {
     "@floating-ui/dom": "^1.8.0",

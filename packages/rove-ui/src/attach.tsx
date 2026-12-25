@@ -26,14 +26,32 @@ function bytes(n: number): string {
   return `${Number(oneDecimal) >= 100 ? Math.round(v) : oneDecimal} ${units[i]}`
 }
 
-const BLOCK = "size-14 rounded-sm border-hairline border-border object-cover"
+const BLOCK = "size-14 rounded-item bg-control"
+const EDGE = "outline-1 -outline-offset-1 outline-foreground/10"
 
 function Face({ name, thumb }: Thumb) {
-  if (thumb) return <img src={thumb} alt="" draggable={false} className={BLOCK} />
+  const [state, setState] = useState<"loading" | "shown" | "failed">("loading")
+  if (thumb && state !== "failed")
+    return (
+      <span className={`${BLOCK} block overflow-hidden`}>
+        <img
+          ref={(img) => {
+            if (img?.complete) setState(img.naturalWidth > 0 ? "shown" : "failed")
+          }}
+          src={thumb}
+          alt=""
+          draggable={false}
+          onLoad={() => setState("shown")}
+          onError={() => setState("failed")}
+          className={`size-full rounded-[inherit] ${EDGE} object-cover transition-opacity duration-180 ease-out motion-reduce:transition-none ${state === "shown" ? "" : "opacity-0"}`}
+        />
+      </span>
+    )
   const ext = name.includes(".") ? (name.split(".").pop() ?? "") : ""
   return (
-    <span className={`${BLOCK} flex items-center justify-center font-mono text-meta uppercase text-muted-foreground`}>
-      {ext.slice(0, 4) || "file"}
+    <span className={`${BLOCK} flex flex-col items-start justify-between p-2 text-subtle-foreground`}>
+      <Icon name="file" size="md" />
+      <span className="font-mono text-meta leading-none uppercase">{ext.slice(0, 4) || "file"}</span>
     </span>
   )
 }
@@ -47,7 +65,7 @@ function Item(props: { item: Thumb; removeLabel: (name: string) => string; onRem
       title={item.size === undefined ? item.name : `${item.name} · ${bytes(item.size)}`}
     >
       <div
-        className={`transition-opacity duration-120 motion-reduce:transition-none ${item.pending ? "opacity-50" : ""}`}
+        className={`transition-opacity duration-120 motion-reduce:transition-none ${item.pending ? "opacity-50 motion-safe:animate-mark-pulse" : ""}`}
       >
         <Face {...item} />
       </div>
@@ -55,7 +73,7 @@ function Item(props: { item: Thumb; removeLabel: (name: string) => string; onRem
         <button
           type="button"
           aria-label={props.removeLabel(item.name)}
-          className="absolute top-0.5 right-0.5 flex size-5 cursor-pointer items-center justify-center rounded-full border-hairline border-border bg-background p-0 text-meta leading-none text-foreground opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 touch:size-7 touch:opacity-100 touch:after:absolute touch:after:-inset-2 touch:after:content-['']"
+          className="absolute top-1 right-1 flex size-5 scale-75 cursor-pointer items-center justify-center rounded-icon border-none bg-raised p-0 text-meta leading-none text-foreground opacity-0 shadow-knob transition-[opacity,scale] duration-120 ease-snap group-focus-within:scale-100 group-focus-within:opacity-100 group-hover:scale-100 group-hover:opacity-100 focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-ring active:scale-92 motion-reduce:transition-none touch:size-6 touch:scale-100 touch:opacity-100 touch:after:absolute touch:after:-inset-2.5 touch:after:content-['']"
           onClick={() => onRemove(item.id)}
         >
           <Mark is="close" />
@@ -77,7 +95,7 @@ export function AttachThumbs({
   if (items.length === 0) return null
   return (
     <ul
-      className="m-0 flex min-w-0 flex-none list-none flex-wrap gap-1.5 p-0 keyboard:flex-nowrap keyboard:overflow-x-auto keyboard:scrollbar-none"
+      className="m-0 flex min-w-0 flex-none list-none flex-wrap gap-2 p-0 keyboard:flex-nowrap keyboard:overflow-x-auto keyboard:scrollbar-none"
       data-field="attachments"
     >
       {items.map((item) => (
@@ -90,8 +108,9 @@ export function AttachThumbs({
 const HEADER = "grid grid-cols-[44px_1fr_44px] items-center gap-2 px-4 pt-2 pb-3"
 const HEADING = "m-0 truncate text-center font-sans text-title font-semibold text-foreground"
 const BODY = "flex flex-col gap-3 px-4 pb-2"
+const ROW_ICON = "grid size-9 flex-none place-items-center rounded-full bg-panel text-foreground"
 const ROW =
-  "flex min-h-13 cursor-pointer select-none items-center gap-3.5 px-4 py-2 text-left font-sans text-body font-medium text-foreground hover:bg-accent active:bg-accent focus-within:bg-accent focus-within:outline focus-within:outline-1 focus-within:-outline-offset-1 focus-within:outline-ring"
+  "flex min-h-14 cursor-pointer select-none items-center gap-3 px-3 py-2 text-left font-sans text-body font-medium text-foreground hover:bg-accent active:bg-accent focus-within:bg-accent focus-within:outline focus-within:outline-1 focus-within:-outline-offset-1 focus-within:outline-ring [--rule-x:--spacing(15)]"
 
 export function AttachSheet({
   title = "Attach",
@@ -133,17 +152,23 @@ export function AttachSheet({
         <div className={BODY} data-attach-sheet>
           <PhoneGroup inset>
             <label className={ROW} data-attach-action="photos" onPointerDown={() => haptic()}>
-              <Icon name="photo" size="lg" className="text-foreground" />
+              <span className={ROW_ICON}>
+                <Icon name="photo" size="lg" />
+              </span>
               <span className="min-w-0 truncate">{photosLabel}</span>
               <input type="file" accept="image/*,video/*" multiple className="sr-only" onChange={pick(close)} />
             </label>
             <label className={ROW} data-attach-action="camera" onPointerDown={() => haptic()}>
-              <Icon name="camera" size="lg" className="text-foreground" />
+              <span className={ROW_ICON}>
+                <Icon name="camera" size="lg" />
+              </span>
               <span className="min-w-0 truncate">{cameraLabel}</span>
               <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={pick(close)} />
             </label>
             <label className={ROW} data-attach-action="files" onPointerDown={() => haptic()}>
-              <Icon name="file-upload" size="lg" className="text-foreground" />
+              <span className={ROW_ICON}>
+                <Icon name="file-upload" size="lg" />
+              </span>
               <span className="min-w-0 truncate">{filesLabel}</span>
               <input type="file" multiple className="sr-only" onChange={pick(close)} />
             </label>

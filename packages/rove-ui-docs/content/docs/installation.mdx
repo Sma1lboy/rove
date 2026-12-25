@@ -1,13 +1,19 @@
 ---
 title: Installation
-description: Add the @rove registry to a shadcn project, then install components by name.
+description: Add the @rove registry to your project once, then install components by name.
 ---
 
-Rove UI needs React 19 and Tailwind CSS v4. Components arrive through the [shadcn CLI](https://ui.shadcn.com/docs/cli), so your project needs a `components.json`. If it has none yet, create one:
+## What you need
 
-```bash
-npx shadcn@latest init
-```
+| | Version |
+| --- | --- |
+| React | 19 |
+| Tailwind CSS | 4 |
+| shadcn CLI | 3 or newer, the first with named registries |
+
+Components are installed with the [shadcn CLI](https://ui.shadcn.com/docs/cli), which reads a `components.json`. If your project has none, create one:
+
+<Command run="init" />
 
 ## Add the registry
 
@@ -23,11 +29,9 @@ Open `components.json` and add `@rove` under `registries`:
 
 ## Install a component
 
-```bash
-npx shadcn@latest add @rove/button
-```
+<Command run="add @rove/button" />
 
-The CLI writes `button.tsx` and the files it imports into `components/ui/rove`, and adds the `theme` item to your stylesheet the first time. Import it like any file of your own:
+The CLI writes `button.tsx` and the files it imports into `components/ui/rove`. The first time, it also adds the `theme` item to your stylesheet. Import a component like any file of your own:
 
 ```tsx
 import { Button } from "@/components/ui/rove/button"
@@ -37,13 +41,23 @@ export function Save() {
 }
 ```
 
-## Copy that components show
+You can name several at once, and the CLI adds whatever they depend on:
 
-A few components show words of their own, such as the Cancel button of a dialog. The default is English and each one takes a prop to replace it (`cancelLabel`, `closeLabel`), so you can pass your own translation.
+<Command run="add @rove/menu @rove/dialog @rove/toaster" />
+
+## Set the page colour
+
+Cards and controls are told apart from the page by their fill, so the page needs the `canvas` colour:
+
+```css title="app/globals.css"
+body {
+  background-color: var(--canvas);
+}
+```
 
 ## Two calls at startup
 
-Two pieces work through a script you start once, where your app mounts:
+Two pieces listen to the whole page, so you start them once where your app mounts:
 
 ```tsx
 import { followVisualViewport } from "@/components/ui/rove/follow-viewport"
@@ -53,4 +67,18 @@ followVisualViewport()
 installTooltips()
 ```
 
-`followVisualViewport()` comes with Dialog and Sheet. It tracks the on-screen keyboard of a phone, so a dialog moves up when the keyboard opens and never sits under it. Without the call both still work, they just do not react to the keyboard. `installTooltips()` comes with the tooltip item and turns every `title` into a styled tooltip.
+`followVisualViewport()` comes with Dialog and Sheet. It keeps an open dialog above the keyboard of a phone. Without the call, dialogs still open and close, but the keyboard can cover them.
+
+`installTooltips()` comes with Tip. It turns every `title` attribute on the page into a styled tooltip.
+
+## Words inside components
+
+A few components show words of their own, such as the Cancel button of a dialog. They are in English. Each one has a prop to replace it, such as `cancelLabel` or `closeLabel`, so you can pass your own translation.
+
+## Updating
+
+Run the same `add` command again. The CLI shows a diff for each file you changed and asks before it overwrites. The [changelog](/changelog) says what moved.
+
+## Without the CLI
+
+Every component page has **Copy the files by hand** under its install command: the packages to install, the pieces it builds on and the full source. Keep the files in one folder, because they import each other as siblings.

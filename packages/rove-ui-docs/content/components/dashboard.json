@@ -1,0 +1,24 @@
+{
+  "use": "A starting point for an overview page, to copy and fill with your own data.",
+  "avoid": "It is an example, not a component. Take the pieces you need.",
+  "related": ["sidebar", "data-table", "stat"],
+  "open": {
+    "phone-navigation": "press"
+  },
+  "openNarrow": true,
+  "lines": {
+    "phone-navigation": "On a phone the sidebar moves into a sheet, opened from the top left."
+  },
+  "zh": {
+    "description": "用展示和导航组件搭出来的一整个概览页：可折叠的侧栏、数字变化时会滚动的数字卡片、能排序、选择和翻页的表格、活动时间线、发布步骤条和用量条。它跑在虚构数据上，接上自己的数据之前就能看到每种状态。",
+    "use": "概览页的起点，复制过去再填上自己的数据。",
+    "avoid": "它是示例，不是组件。需要哪块拿哪块。",
+    "keys": [],
+    "examples": {
+      "phone-navigation": "手机上的导航"
+    },
+    "lines": {
+      "phone-navigation": "手机上侧栏收进底部抽屉，点左上角的按钮打开。"
+    }
+  }
+}

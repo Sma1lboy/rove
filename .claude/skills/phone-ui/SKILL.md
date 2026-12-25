@@ -38,7 +38,7 @@ The owner's rule, meant everywhere: **what you act on sits where the thumb is, n
 - Fewer, bigger controls beat a full row of small ones: a key row shows ~6 and folds the rest behind `⋯`.
 
 ### 1.5 Glass (iOS 26 look)
-- Only on **controls that float over content**: bottom bars, rounded-square icon buttons (back, settings, new; same
+- Only on **controls that float over content**: bottom bars, round icon buttons (back, settings, new; same
   shape family as Send), the composer, key rows, the session's single view button. Never on content, rows or cards.
 - Controls that belong together share one capsule, not a row of separate bubbles.
 - Primary action = accent-tinted glass; the rest neutral. Solid fill under reduced transparency / no backdrop-filter.

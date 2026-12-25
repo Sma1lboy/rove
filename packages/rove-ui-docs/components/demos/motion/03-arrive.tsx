@@ -8,6 +8,7 @@ export default function MotionArrive() {
   return (
     <div className="flex w-full max-w-sm flex-col gap-2">
       <Button
+        className="self-start"
         onClick={() => {
           setRows([...rows, { id: next, name: `Session ${next}` }])
           setNext(next + 1)
@@ -15,12 +16,12 @@ export default function MotionArrive() {
       >
         Add a session
       </Button>
-      <div className="flex flex-col rounded-md border border-border bg-card p-1.5">
+      <div className="flex flex-col rounded-overlay border-hairline border-border/60 bg-panel p-edge-1">
         {rows.map((row, i) => (
           <Arrive key={row.id} fresh={i > 0} leave={() => true}>
             <button
               type="button"
-              className="rounded-sm px-2 py-1 text-left text-meta hover:bg-accent"
+              className="min-h-8 rounded-item px-3 py-1 text-left font-medium hover:bg-accent"
               onClick={() => setRows(rows.filter((each) => each.id !== row.id))}
             >
               {row.name}

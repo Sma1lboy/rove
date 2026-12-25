@@ -1,5 +1,5 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
-import { Sheet, SheetRow } from "@sma1lboy/rove-ui/sheet.tsx"
+import { SHEET_LIST, Sheet, SheetRow } from "@sma1lboy/rove-ui/sheet.tsx"
 import { useState } from "react"
 
 export default function SheetRowTone() {
@@ -10,7 +10,7 @@ export default function SheetRowTone() {
       {open && (
         <Sheet label="Session actions" title="Fix the flaky login test" onClose={() => setOpen(false)}>
           {(close) => (
-            <div className="flex flex-col px-3 pb-1">
+            <div className={SHEET_LIST}>
               <SheetRow onClick={close}>Open worktree</SheetRow>
               <SheetRow tone="muted" onClick={close}>
                 Copy branch name

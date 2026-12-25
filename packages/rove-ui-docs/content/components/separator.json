@@ -1,0 +1,20 @@
+{
+  "use": "Rows or groups that share one surface and need a line between them. A label too long for the line is cut and shows whole in a tip; pass tip when the label is not plain text.",
+  "avoid": "Do not draw a line around a control or a card. Fill tells those apart.",
+  "related": ["section", "card"],
+  "lines": {
+    "with-a-label": "Children become a label between two rules; a long one is cut, and `tip` gives the tooltip text when the children are not a string."
+  },
+  "zh": {
+    "description": "行与行之间、或一条栏里各项之间的细线，横竖都行，中间可以放一个词。",
+    "use": "同在一个面上的几行或几组，中间需要一条线。文字太长时会截断，悬停显示全文；文字不是纯文本时传 tip。",
+    "avoid": "别给控件或卡片画一圈线，它们靠填充色区分。",
+    "keys": [],
+    "examples": {
+      "with-a-label": "带文字"
+    },
+    "lines": {
+      "with-a-label": "子元素会变成两条线之间的文字；太长就截断，子元素不是字符串时用 `tip` 提供悬浮提示的内容。"
+    }
+  }
+}

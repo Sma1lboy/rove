@@ -145,11 +145,13 @@ const SHADE: Record<AgentState, Shade> = {
   },
   verifying: (x, y, t) =>
     reach(x, y, VERIFY, Math.max(0.02, clamp(frac(Math.floor(t * 10) / 15) * 1.2))) < 0.7 ? 1 : 0,
-  done: (x, y) => (reach(x, y, CHECK) < BOLD ? 1 : 0),
-  error: (x, y) =>
-    Math.min(Math.abs(x - y), Math.abs(x + y - 2 * MID)) < 1.35 && Math.max(Math.abs(x - MID), Math.abs(y - MID)) < 3.4
-      ? 1
-      : 0,
+  done: (x, y, drawn) => (reach(x, y, CHECK, drawn) < BOLD ? 1 : 0),
+  error: (x, y, drawn) => {
+    if (Math.max(Math.abs(x - MID), Math.abs(y - MID)) >= 3.4) return 0
+    const first = Math.abs(x - y) < 1.35 && x + y <= 4 * MID * clamp(drawn * 2)
+    const second = Math.abs(x + y - 2 * MID) < 1.35 && y <= 2 * MID * clamp(drawn * 2 - 1)
+    return first || second ? 1 : 0
+  },
 }
 
 const FINE: ReadonlySet<AgentState> = new Set([
@@ -163,6 +165,15 @@ const FINE: ReadonlySet<AgentState> = new Set([
 ])
 
 const RESTING = 0.9
+const SWAP_S = 0.24
+const WRITE_S = 0.42
+const SHAKE: Keyframe[] = [
+  { translate: "0" },
+  { translate: "-1.5px" },
+  { translate: "1.5px" },
+  { translate: "-1px" },
+  {},
+]
 const STEPS: Partial<Record<AgentState, number>> = { waiting: 1 / 0.27, verifying: 10 }
 const SETTLED = (state: AgentState): boolean => state === "done" || state === "error"
 
@@ -239,45 +250,74 @@ const still = (): boolean => matchMedia("(prefers-reduced-motion: reduce)").matc
 const REPORTS_COLOUR_CHANGE = "transition-colors duration-1"
 const COLOUR_CHANGED = "transitionend"
 
-export function AgentGlyph({ state, className }: { state: AgentState; className?: string }) {
+export function AgentGlyph({ state, label, className }: { state: AgentState; label?: string; className?: string }) {
   const canvas = useRef<HTMLCanvasElement>(null)
+  const was = useRef(state)
   useEffect(() => {
     const el = canvas.current
     if (!el) return
-    if (!SETTLED(state) && !still()) {
-      let stop: (() => void) | undefined
-      const seen = new IntersectionObserver(([entry]) => {
-        stop?.()
-        let drawn = -1
-        stop = entry?.isIntersecting
-          ? everyFrame((t) => {
-              const step = STEPS[state] ? Math.floor(t * (STEPS[state] as number)) : t
-              if (step === drawn) return
-              drawn = step
-              paint(el, state, t)
-            })
-          : undefined
-      })
-      seen.observe(el)
-      return () => {
-        seen.disconnect()
-        stop?.()
-      }
+    const from = was.current
+    was.current = state
+    const settled = SETTLED(state)
+    const rest = () => paint(el, state, settled ? 1 : RESTING, true)
+    if (settled) el.addEventListener(COLOUR_CHANGED, rest)
+    const unlisten = () => el.removeEventListener(COLOUR_CHANGED, rest)
+    if (still()) {
+      rest()
+      return unlisten
     }
-    const repaint = () => paint(el, state, RESTING, true)
-    repaint()
-    el.addEventListener(COLOUR_CHANGED, repaint)
-    return () => el.removeEventListener(COLOUR_CHANGED, repaint)
+    const swapAt = from === state ? 0 : performance.now() / 1000 + SWAP_S / 2
+    let stop: (() => void) | undefined
+    const seen = new IntersectionObserver(([entry]) => {
+      stop?.()
+      let drawn = -1
+      stop = entry?.isIntersecting
+        ? everyFrame((t) => {
+            const before = t < swapAt
+            const shown = before ? from : state
+            el.style.opacity =
+              swapAt && Math.abs(t - swapAt) < SWAP_S / 2 ? `${Math.abs(t - swapAt) / (SWAP_S / 2)}` : ""
+            if (SETTLED(shown)) {
+              const written = before || !swapAt ? 1 : clamp((t - swapAt) / WRITE_S)
+              paint(el, shown, written)
+              if (before || written < 1) return
+              stop?.()
+              stop = undefined
+              if (swapAt && state === "error" && t - swapAt < WRITE_S + 0.1)
+                el.animate?.(SHAKE, { duration: 260, easing: "ease-out" })
+              return
+            }
+            const step = STEPS[shown] ? Math.floor(t * (STEPS[shown] as number)) : t
+            if (step === drawn) return
+            drawn = step
+            paint(el, shown, t)
+          })
+        : undefined
+    })
+    if (from === state) rest()
+    seen.observe(el)
+    return () => {
+      seen.disconnect()
+      stop?.()
+      el.style.opacity = ""
+      unlisten()
+    }
   }, [state])
   return (
-    <span aria-hidden="true" data-agent-state={state} className={cn("size-4 flex-none", className)}>
+    <span
+      role={label ? "img" : undefined}
+      aria-label={label}
+      aria-hidden={label ? undefined : "true"}
+      data-agent-state={state}
+      className={cn("size-4 flex-none", className)}
+    >
       <canvas ref={canvas} className={cn("block size-full", REPORTS_COLOUR_CHANGE)} />
     </span>
   )
 }
 
-const LABEL = "font-sans text-meta"
-const WORKING = `${LABEL} bg-[linear-gradient(90deg,var(--muted-foreground)_0%,var(--muted-foreground)_35%,var(--foreground)_50%,var(--muted-foreground)_65%,var(--muted-foreground)_100%)] bg-size-[300%_100%] bg-clip-text text-transparent motion-safe:animate-shimmer motion-reduce:text-muted-foreground`
+const LABEL = "font-sans text-meta font-medium"
+const WORKING = `${LABEL} bg-[linear-gradient(90deg,var(--subtle-foreground)_0%,var(--subtle-foreground)_35%,var(--foreground)_50%,var(--subtle-foreground)_65%,var(--subtle-foreground)_100%)] bg-size-[300%_100%] bg-clip-text text-transparent motion-safe:animate-shimmer motion-reduce:text-subtle-foreground`
 
 export function AgentStatus({
   state,
@@ -303,17 +343,17 @@ export function AgentStatus({
     <output
       className={cn(
         "inline-flex items-center gap-2",
-        state === "error" ? "text-destructive" : "text-foreground",
+        state === "error" ? "text-[color-mix(in_oklab,var(--destructive)_85%,var(--foreground))]" : "text-foreground",
         className,
       )}
     >
-      <AgentGlyph state={state} />
+      <AgentGlyph state={state} className={state === "done" ? "text-success" : undefined} />
       {settled ? (
-        <span className={`${LABEL} font-semibold`}>{text}</span>
+        <span className={LABEL}>{text}</span>
       ) : (
         <span className="inline-flex">
           <span className={WORKING}>{text}</span>
-          <span ref={dots} aria-hidden="true" className={`${LABEL} inline-block w-[3ch] text-muted-foreground`}>
+          <span ref={dots} aria-hidden="true" className={`${LABEL} inline-block w-[3ch] text-subtle-foreground`}>
             ...
           </span>
         </span>

@@ -1,0 +1,27 @@
+{
+  "use": "For one line that says what went wrong, right where it went wrong: under a field, inside a dialog, in a row. Pass null or an empty string and it renders nothing.",
+  "avoid": "For an error away from where the person is looking use a toast from Toaster. For a section that failed to load use SectionPending, which adds Retry.",
+  "keys": [],
+  "related": ["toaster", "text-field", "stale", "dialog"],
+  "lines": {
+    "inline": "`as=\"span\"` renders a span instead of a paragraph, so the message can sit on the same line as other text.",
+    "empty": "With null or empty children it renders nothing and takes no space; press Push to see the line appear.",
+    "long-message": "A long message wraps, and a path with no spaces breaks anywhere instead of pushing the card wider."
+  },
+  "zh": {
+    "description": "一行文字说明出了什么错，读屏软件会读出来；没有错误时什么都不渲染。",
+    "use": "在出错的地方用一行字说明出了什么错：输入框下面、对话框里、某一行里。传 null 或空字符串时什么都不渲染。",
+    "avoid": "错误不在用户正看着的地方时，用 Toaster 的轻提示。整块内容加载失败用 SectionPending，它带 Retry。",
+    "keys": [],
+    "examples": {
+      "inline": "行内",
+      "empty": "没有错误",
+      "long-message": "长消息"
+    },
+    "lines": {
+      "inline": "`as=\"span\"` 渲染成 span 而不是段落，可以和别的文字排在同一行。",
+      "empty": "children 为 null 或空时什么都不渲染，也不占位置；点 Push 看这一行出现。",
+      "long-message": "长消息会换行，没有空格的路径可以在任意位置断开，不会把卡片撑宽。"
+    }
+  }
+}

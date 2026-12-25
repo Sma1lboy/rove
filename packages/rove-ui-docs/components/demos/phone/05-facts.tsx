@@ -5,8 +5,10 @@ export default function PhoneFacts() {
     <div className="w-full max-w-sm">
       <PhoneGroup label="Worktree">
         <PhoneFact label="Branch">feat/refund-rounding</PhoneFact>
-        <PhoneFact label="Engine">claude</PhoneFact>
-        <PhoneFact label="Changes">4 files, 62 lines added and 9 removed</PhoneFact>
+        <PhoneFact label="Engine">Claude</PhoneFact>
+        <PhoneFact label="Changes" onClick={() => {}}>
+          4 files
+        </PhoneFact>
       </PhoneGroup>
     </div>
   )

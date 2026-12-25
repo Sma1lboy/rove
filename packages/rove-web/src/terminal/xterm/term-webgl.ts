@@ -1,12 +1,13 @@
 import type { CanvasAddon } from "@xterm/addon-canvas"
 import { WebglAddon } from "@xterm/addon-webgl"
-import type { FontWeight, Terminal } from "@xterm/xterm"
+import type { FontWeight, IDisposable, Terminal } from "@xterm/xterm"
 import { requireChunk } from "../../lib/chunk-load.ts"
 import { prefsStore } from "../../settings/prefs.ts"
 import { record } from "../../shell/crash-log.ts"
 
 type RenderServiceInternals = {
   readonly _isPaused?: boolean
+  readonly _pausedResizeTask?: { flush(): void }
   _renderRows?(start: number, end: number): void
   handleCharSizeChanged?(): void
   _handleIntersectionChange?(entry: { isIntersecting: boolean; intersectionRatio: number }): void
@@ -107,6 +108,7 @@ class TerminalRendererController implements TerminalRenderer {
   private stuck = 0
   private lastWeight = prefsStore.get().prefs.termFontWeight
   private readonly offWeight: () => void
+  private readonly resized: IDisposable
   private readonly el: HTMLElement | undefined
 
   constructor(
@@ -121,6 +123,7 @@ class TerminalRendererController implements TerminalRenderer {
       this.lastWeight = next
       this.move()
     })
+    this.resized = term.onResize(() => renderServiceOf(term)?._pausedResizeTask?.flush())
     this.el = term.element
     this.el?.addEventListener("contextlost", this.onLost2d, true)
     this.el?.addEventListener("contextrestored", this.onRestored2d, true)
@@ -305,6 +308,7 @@ class TerminalRendererController implements TerminalRenderer {
     this.disposed = true
     document.fonts.removeEventListener("loadingdone", this.fontCame)
     this.offWeight()
+    this.resized.dispose()
     document.removeEventListener("visibilitychange", this.onShown)
     this.el?.removeEventListener("contextlost", this.onLost2d, true)
     this.el?.removeEventListener("contextrestored", this.onRestored2d, true)

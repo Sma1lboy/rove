@@ -282,7 +282,7 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
           {moving && (
             <div className={`${RAIL_SEARCH} mono`}>
               <span className="text-primary">{tc("tasks", "moveChip").trim()}</span>
-              <span className="keys-only ml-1.5 text-muted-foreground">
+              <span className="keys-only ml-2 text-muted-foreground">
                 <Legend text={t("taskops.moveHint")} />
               </span>
             </div>

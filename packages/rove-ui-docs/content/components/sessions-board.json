@@ -1,0 +1,24 @@
+{
+  "use": "To watch several agents at once and answer the ones that are waiting.",
+  "avoid": "Not for one session's detail; open the Chat page for that.",
+  "keys": [
+    ["Tab", "Move through the cards and their buttons"],
+    ["Enter / Space", "Open a card, or answer with the focused button"]
+  ],
+  "related": ["session-card", "chat-page"],
+  "lines": {
+    "loading": "`loading` fills each lane with skeleton cards, blanks the lane counts and pauses the board's live updates."
+  },
+  "zh": {
+    "description": "一个项目的所有会话分成三列：进行中、等你处理、已完成。agent 干完或请求权限时，卡片会换到另一列，你可以直接在卡片上回答。",
+    "use": "同时盯着几个 agent，并回答正在等待的那些。",
+    "avoid": "看单个会话的细节不用它，打开 Chat page。",
+    "keys": ["在卡片和它们的按钮之间移动", "打开卡片，或用焦点所在的按钮回答"],
+    "examples": {
+      "loading": "加载中"
+    },
+    "lines": {
+      "loading": "`loading` 在每一列放上骨架卡片，列的计数留空，并暂停看板的实时更新。"
+    }
+  }
+}

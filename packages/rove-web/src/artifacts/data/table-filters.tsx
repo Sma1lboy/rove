@@ -17,7 +17,7 @@ export function TableFilters(props: {
     <div
       // biome-ignore lint/suspicious/noArrayIndexKey: a filter has no identity but its place
       key={at}
-      className="flex min-w-0 items-center gap-2 px-3 pb-1.5 motion-safe:animate-options-in"
+      className="flex min-w-0 items-center gap-2 px-3 pb-2 motion-safe:animate-options-in"
       data-align-controls
     >
       <span className="max-w-2/5 truncate font-mono text-meta text-foreground" title={names[filter.column]}>
@@ -33,7 +33,7 @@ export function TableFilters(props: {
         <input
           // biome-ignore lint/a11y/noAutofocus: the person has just asked for this filter
           autoFocus={filter.value === ""}
-          className={`${FIELD_FRAME} ${FORM_HEIGHT} min-w-0 flex-1 px-2.5 font-sans text-meta narrow:text-body`}
+          className={`${FIELD_FRAME} ${FORM_HEIGHT} min-w-0 flex-1 px-3 font-sans text-meta narrow:text-body`}
           value={filter.value}
           spellCheck={false}
           autoCapitalize="off"

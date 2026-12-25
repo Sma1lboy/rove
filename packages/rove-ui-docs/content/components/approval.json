@@ -1,0 +1,28 @@
+{
+  "use": "When an agent has to stop and ask before it runs a command or changes something.",
+  "avoid": "Not for a question about your own action, such as deleting a session; that is ConfirmInline or ConfirmDialog.",
+  "keys": [
+    ["Tab", "Move between Deny, Always allow (when you pass onAllowAlways) and Allow"],
+    ["Enter / Space", "Answer with the focused button"]
+  ],
+  "related": ["tool-call", "confirm-inline", "dialog"],
+  "lines": {
+    "high-risk": "`risk=\"high\"` turns the shield red, adds the warning line and makes the allow button red; answer it to see the card fold away.",
+    "decided": "With `state` set to `allowed` or `denied` the card is replaced by one line: the answer and the `tool` text."
+  },
+  "zh": {
+    "description": "agent 运行命令或改文件之前需要你点头时显示的卡片：它想做什么，以及 Allow、Always allow 和 Deny。回答之后收成不起眼的一行。",
+    "use": "agent 在运行命令或改动东西之前必须停下来问一句时用。",
+    "avoid": "确认你自己的操作（比如删除一个会话）不用它，那是 ConfirmInline 或 ConfirmDialog 的事。",
+    "keys": ["在 Deny、Always allow（传了 onAllowAlways 才有）和 Allow 之间移动", "用焦点所在的按钮回答"],
+    "examples": {
+      "high-risk": "高风险",
+      "decided": "已回答",
+      "sending-the-answer": "正在发送答复"
+    },
+    "lines": {
+      "high-risk": "`risk=\"high\"` 让盾牌变成红色、多出一行警告、允许按钮变红；点一个答案，卡片会收起来。",
+      "decided": "`state` 为 `allowed` 或 `denied` 时卡片换成一行：答案加上 `tool` 的内容。"
+    }
+  }
+}

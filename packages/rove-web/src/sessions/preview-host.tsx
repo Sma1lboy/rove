@@ -68,7 +68,7 @@ export function PreviewHost(props: {
   if (!kind && !editable) return <PreviewView {...props} reloadAt={reloadAt} />
   return (
     <div data-file-view={key} className="flex min-h-0 min-w-0 flex-1 flex-col">
-      {modes && !editing && <div className="flex gap-x-3 px-2.5 py-1">{modes}</div>}
+      {modes && !editing && <div className="flex gap-x-3 px-2 py-1">{modes}</div>}
       {kind && (
         <div className={source || editing ? "hidden" : "flex min-h-0 min-w-0 flex-1 flex-col"}>
           <ArtifactView

@@ -11,7 +11,7 @@ tmp="$(mktemp -d)"
 patch="$tmp/change.patch"
 
 cd "$root"
-git diff "$base" -- packages ':!packages/rove-web/src/demo' >"$patch"
+git diff --binary "$base" -- packages ':!packages/rove-web/src/demo' >"$patch"
 [ -s "$patch" ] || { echo "no change against $base under packages/" >&2; exit 1; }
 
 build() {

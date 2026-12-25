@@ -1,0 +1,32 @@
+{
+  "use": "For each turn of a chat between a person and a model. A name too long for its row is cut and shows whole in a tip; pass nameTip when the name is not plain text.",
+  "avoid": "Not for one step of an agent's work; that is a ToolCall or a ChatRow.",
+  "keys": [["Tab", "Reach the copy and retry buttons, which show as soon as one has focus"]],
+  "related": ["conversation", "markdown", "chat-row"],
+  "lines": {
+    "waiting": "`MessagePending` as the children shows three moving dots until the first words arrive, and is labelled for a screen reader.",
+    "without-avatars": "Leave out `avatar` and `name` for a plain transcript; `time` sits under the user bubble and `copyText` adds a copy button on hover.",
+    "long-text": "Long Chinese and an unbroken path wrap inside the bubble; a long `name` is cut to one line, with the full text in `nameTip`.",
+    "stopped-and-failed": "`MessageNotice` under a reply says why it ended early: `tone` is `stopped`, `failed` or `blocked`, and `action` takes the button that carries on."
+  },
+  "zh": {
+    "description": "聊天里的一轮。用户说的话放在右侧的气泡里；助手说的话占满宽度，带名字、时间和一排操作（复制、重试），悬停或获得焦点时显示。组成部分有 MessageAvatar、MessageActions、MessageAction、MessageFeedback（赞和踩，再点一次取消）、MessageBranch（在重试出来的几个版本之间翻页）、MessageQuote（回复针对的那段话）、MessageQueued（等当前这轮结束再发的消息）、MessageNotice（回复被停下、出错或被拦下时，下面的那一行说明）和 MessagePending。",
+    "use": "人和模型聊天时的每一轮。名字太长时会截断，悬停显示全文；名字不是纯文本时传 nameTip。",
+    "avoid": "不用来表示 agent 工作中的某一步，那是 ToolCall 或 ChatRow。",
+    "keys": ["移到复制和重试按钮，其中一个获得焦点时这排按钮就会显示"],
+    "examples": {
+      "waiting": "等待回复",
+      "without-avatars": "不带头像",
+      "long-text": "长文本",
+      "versions": "多个版本",
+      "queued-and-quoted": "排队和引用",
+      "stopped-and-failed": "停下和出错"
+    },
+    "lines": {
+      "waiting": "把 `MessagePending` 当作 children，第一个字到来之前显示三个跳动的点，并带有给读屏软件的标签。",
+      "without-avatars": "不传 `avatar` 和 `name` 就是最朴素的对话；`time` 显示在用户气泡下面，`copyText` 在悬停时给出复制按钮。",
+      "long-text": "很长的中文和没有空格的路径都在气泡内换行；过长的 `name` 截成一行，完整内容放在 `nameTip` 里。",
+      "stopped-and-failed": "回复下面的 `MessageNotice` 说明它为什么提前结束：`tone` 取 `stopped`、`failed` 或 `blocked`，`action` 放继续下去的那个按钮。"
+    }
+  }
+}

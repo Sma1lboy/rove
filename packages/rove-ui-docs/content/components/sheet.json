@@ -1,0 +1,36 @@
+{
+  "use": "For a list of actions or choices on a phone. It rises from the bottom edge, where the thumb reaches. Fill it with SheetRow, or use PickSheet for a ready-made pick-one list.",
+  "avoid": "On a desktop use Popover or Dialog; both turn into a sheet on a phone by themselves. For a menu you already have as Menu state use MenuSheet.",
+  "keys": [
+    ["Esc", "Close the sheet"],
+    ["Tab / Shift+Tab", "Move between the rows"],
+    ["Enter / Space", "Press the focused row"]
+  ],
+  "related": ["menu-sheet", "dialog", "popover", "phone"],
+  "lines": {
+    "row-tone": "`tone` on `SheetRow` picks `muted` or `danger` text; `action` and `cancel` render as full-width buttons below the list.",
+    "stacked-rows": "`stacked` lays a row's children out as two lines; `aria-pressed` highlights the current choice and `SheetCheck` adds the tick.",
+    "custom-header": "`header` replaces `title` and receives `close`, which plays the leaving animation before `onClose` runs.",
+    "disabled-row": "`disabled` on a `SheetRow` fades it to half opacity and it no longer takes presses."
+  },
+  "open": { "main": "press" },
+  "openNarrow": true,
+  "zh": {
+    "description": "手机上的底部面板：从底边升起，可以下拉关闭，点遮罩或按 Escape 也会关闭。SheetRow 和 SheetCheck 是它的行；PickSheet 是现成的单选列表。",
+    "use": "手机上的一列动作或选项。它从底边升起，拇指够得着。里面放 SheetRow；现成的单选列表用 PickSheet。",
+    "avoid": "桌面上用 Popover 或 Dialog，它们在手机上会自己变成底部面板。已经有 Menu 状态的菜单用 MenuSheet。",
+    "keys": ["关闭底部面板", "在行之间移动", "按下有焦点的行"],
+    "examples": {
+      "row-tone": "行的色调",
+      "stacked-rows": "两行文字的行",
+      "custom-header": "自定义头部",
+      "disabled-row": "禁用的行"
+    },
+    "lines": {
+      "row-tone": "`SheetRow` 的 `tone` 可以选 `muted` 或 `danger` 的文字色；`action` 和 `cancel` 渲染成列表下方的整宽按钮。",
+      "stacked-rows": "`stacked` 把行内的子元素排成上下两行；`aria-pressed` 高亮当前选项，`SheetCheck` 加上对勾。",
+      "custom-header": "`header` 取代 `title`，并拿到 `close`；调用它会先播放离场动画，再触发 `onClose`。",
+      "disabled-row": "`SheetRow` 加上 `disabled` 后变成半透明，也点不动了。"
+    }
+  }
+}

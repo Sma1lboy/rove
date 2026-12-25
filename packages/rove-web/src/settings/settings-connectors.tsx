@@ -3,7 +3,7 @@ import { CardHead } from "@sma1lboy/rove-ui/card-head.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { PhoneGroup } from "@sma1lboy/rove-ui/phone.tsx"
 import {
-  SETTINGS_GROUP_HINT,
+  SETTINGS_GROUP_FOOT,
   SETTINGS_GROUP_LABEL,
   SETTINGS_NOTE,
   SETTINGS_VALUE,
@@ -130,7 +130,7 @@ function DeviceFlow({ login, onCancel }: { login: LoginState; onCancel: () => vo
         <>
           <button
             type="button"
-            className="font-sans font-normal normal-nums rounded-sm border-hairline border-dashed border-line px-2 py-0.5 text-display tracking-code"
+            className="font-sans font-normal normal-nums rounded-control border-hairline border-dashed border-line px-3 py-0.5 text-display tracking-code"
             title={c("codeHint")}
             onClick={() => copyCode(login.code ?? "")}
           >
@@ -203,7 +203,7 @@ function MachineLinePhone(p: LineProps) {
           </div>
         )}
         {login && (
-          <div className="pt-1.5">
+          <div className="pt-2">
             <DeviceFlow login={login} onCancel={p.onCancel} />
           </div>
         )}
@@ -308,7 +308,7 @@ export function GithubCard({ model, example }: { model: AppModel; example?: Reac
             </CardFold>
           )}
           {!rove && local?.status?.login && (
-            <div className="px-3 py-2.5">
+            <div className="px-3 py-2">
               <DeviceFlow login={local.status.login} onCancel={() => void cancel(LOCAL)} />
             </div>
           )}
@@ -435,7 +435,7 @@ export function MachinesConnector({ model, example }: { model: AppModel; example
             {t("machines.manage")}
           </PhoneConnectorActionRow>
         </PhoneGroup>
-        {machines.length === 0 && example && <div className="[--example-x:--spacing(3.75)]">{example}</div>}
+        {machines.length === 0 && example && <div className="[--example-x:--spacing(4)]">{example}</div>}
       </PhoneConnectorSection>
     )
   }
@@ -457,7 +457,6 @@ export function MachinesConnector({ model, example }: { model: AppModel; example
           </Button>
         )}
       </div>
-      <p className={SETTINGS_GROUP_HINT}>{c("machinesHint")}</p>
       <ul className={MACHINE_LIST}>
         <MachineLine
           name={c("thisMachine")}
@@ -483,12 +482,13 @@ export function MachinesConnector({ model, example }: { model: AppModel; example
           />
         ))}
       </ul>
-      <div className="pt-2.5">
+      <p className={SETTINGS_GROUP_FOOT}>{c("machinesHint")}</p>
+      <div className="pt-2">
         <Button variant="link" onClick={() => openMachines(model)}>
           {t("machines.manage")}
         </Button>
       </div>
-      {machines.length === 0 && example && <div className="pt-2.5 [--example-x:--spacing(3.5)]">{example}</div>}
+      {machines.length === 0 && example && <div className="pt-2 [--example-x:--spacing(4)]">{example}</div>}
     </section>
   )
 }

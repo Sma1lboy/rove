@@ -1,0 +1,33 @@
+{
+  "use": "For code the reader may want to copy: a snippet in an answer, a file a tool read.",
+  "avoid": "Not for a change to a file (DiffView) or for what a command printed (TerminalOutput).",
+  "keys": [
+    ["Tab", "Focus the code so the arrow keys scroll it sideways. Wrapped code takes no focus"],
+    ["Enter / Space", "Copy, wrap long lines, or show the rest of long code"]
+  ],
+  "related": ["diff-view", "terminal-output", "markdown"],
+  "lines": {
+    "long": "Code longer than `maxLines` is cut off behind a button that shows all lines; `lineNumbers` adds the gutter and `filename` the header label.",
+    "languages": "`language` chooses how the code is coloured and, when there is no `filename`, is the label in the header.",
+    "bare-and-wrapped": "`header=false` removes the header and shows the copy button on hover; `wrap` breaks a long line instead of scrolling sideways, and `wrapToggle` puts a button in the header that lets the reader switch."
+  },
+  "zh": {
+    "description": "一块代码，带语言或文件名、复制按钮、可选的行号，以及跟随主题的浅色语法高亮。代码太长时折成几行，按钮可以展开剩下的部分。",
+    "use": "读者可能想复制的代码：回答里的片段、工具读到的文件。",
+    "avoid": "文件的改动用 DiffView，命令打印的内容用 TerminalOutput。",
+    "keys": [
+      "让代码获得焦点，之后方向键可以左右滚动；开了换行的代码不接收焦点",
+      "复制、切换长行换行，或展开长代码剩下的部分"
+    ],
+    "examples": {
+      "long": "长代码",
+      "languages": "语言",
+      "bare-and-wrapped": "无头部与换行"
+    },
+    "lines": {
+      "long": "超过 `maxLines` 的代码先收起，点按钮显示全部；`lineNumbers` 加行号，`filename` 显示在头部。",
+      "languages": "`language` 决定怎么着色；没有 `filename` 时，头部显示的就是它。",
+      "bare-and-wrapped": "`header=false` 去掉头部，复制按钮悬停时才出现；`wrap` 让长行折行，不再横向滚动；`wrapToggle` 在头部加一个按钮，让读者自己切换。"
+    }
+  }
+}

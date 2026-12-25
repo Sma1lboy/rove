@@ -206,7 +206,7 @@ export function RewindDialog(props: {
           if (!nothingPicked && !busy) void go()
         }}
       >
-        <p className="line-clamp-2 border-border-strong border-l-2 pl-2.5 text-muted-foreground wrap-anywhere">
+        <p className="line-clamp-2 border-border-strong border-l-2 pl-2 text-muted-foreground wrap-anywhere">
           {quoteOf(entry)}
         </p>
         {!preview ? (

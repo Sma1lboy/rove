@@ -2,7 +2,7 @@ import { PENDING_BLOCK } from "@sma1lboy/rove-ui/stale.tsx"
 import { PANEL_GUTTER } from "../shell/panel.ts"
 
 export const CTX = `scrollbar-none flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto ${PANEL_GUTTER} py-3`
-export const CTX_INLINE = "flex flex-col gap-1 px-1.5 pt-1 text-meta tabular-nums"
+export const CTX_INLINE = "flex flex-col gap-1 px-2 pt-1 text-meta tabular-nums"
 export const CTX_EMPTY = `m-0 ${PANEL_GUTTER} py-3 font-sans text-meta text-muted-foreground`
 export const CTX_HEAD = "flex items-baseline justify-between gap-3 font-sans text-meta tabular-nums"
 export const CTX_HEAD_USED = "text-display font-semibold text-foreground"
@@ -12,12 +12,12 @@ export const ctxSegClass = (dim: boolean): string =>
 export const CTX_PENDING_TEXT = `h-3 w-20 flex-none ${PENDING_BLOCK}`
 export const CTX_PENDING_BAR = `${CTX_BAR} ${PENDING_BLOCK}`
 export const CTX_ROWS = "m-0 flex list-none flex-col gap-0.5 p-0"
-const CTX_ROW = "-mx-1.5 flex h-7 min-w-0 items-center gap-2 rounded-sm px-1.5 font-sans text-body tabular-nums"
+const CTX_ROW = "-mx-2 flex h-7 min-w-0 items-center gap-2 rounded-item px-2 font-sans text-body tabular-nums"
 export const CTX_GAP = "mt-2 border-t-hairline border-t-border pt-2"
 export const ctxRowClass = (lit: boolean): string =>
   `${CTX_ROW} transition-colors duration-120 hover:bg-accent ${lit ? "bg-accent" : ""}`
 export const CTX_SWATCH = "grid size-[9px] flex-none grid-cols-2 grid-rows-2 gap-px text-border [&>i]:bg-current"
-export const CTX_NAME = "flex min-w-0 flex-1 items-center gap-1.5"
+export const CTX_NAME = "flex min-w-0 flex-1 items-center gap-1"
 export const CTX_LABEL = "min-w-0 truncate text-foreground"
 export const CTX_VALUE = "w-[7ch] flex-none text-right text-meta text-foreground"
 export const CTX_PCT = "w-[6ch] flex-none text-right text-meta text-subtle-foreground"
@@ -39,7 +39,7 @@ export const CTX_BRIEF = `flex min-h-0 w-96 max-w-full flex-col gap-3 overflow-y
 export const CTX_TOTAL = "m-0 flex min-h-6 items-center gap-2 font-sans text-body tabular-nums"
 export const CTX_TOP = "m-0 pb-0.5 font-sans text-meta text-muted-foreground"
 export const CTX_COST =
-  "-mx-1.5 flex min-h-7 w-[calc(100%+12px)] min-w-0 items-center gap-2 rounded-sm px-1.5 text-left font-sans text-body tabular-nums transition-colors duration-120 enabled:hover:bg-accent enabled:active:bg-accent touch:min-h-11 w-narrow:min-h-11 motion-reduce:transition-none"
+  "-mx-2 flex min-h-7 w-[calc(100%+16px)] min-w-0 items-center gap-2 rounded-item px-2 text-left font-sans text-body tabular-nums transition-colors duration-120 enabled:hover:bg-accent enabled:active:bg-accent touch:min-h-11 w-narrow:min-h-11 motion-reduce:transition-none"
 export const CTX_COST_NAME = "flex min-w-0 flex-1 items-baseline gap-2"
 export const CTX_COST_LEAF = "max-w-full flex-none truncate text-foreground"
 export const CTX_COST_NOTE = "min-w-0 flex-1 truncate text-meta text-subtle-foreground"

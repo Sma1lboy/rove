@@ -1,0 +1,27 @@
+{
+  "use": "A choice that takes effect when the form is saved, or several choices that can all be on at once.",
+  "avoid": "A setting that applies the moment it changes is a switch. Exactly one of a few is a radio group. A row in a list you tick is a check row, which has its own bare box.",
+  "keys": [["Space", "Tick or untick the box"], ["Tab", "Move to the next box"]],
+  "related": ["switch", "radio-group", "check-row", "field"],
+  "lines": {
+    "group": "`CheckboxGroup` keeps the checked values in one array; a pick can carry a `hint` or be `disabled` on its own.",
+    "select-all": "`all` adds a parent box that checks or clears every pick, with a dash when only some are checked; `columns` makes two columns.",
+    "states": "`invalid` marks the box until it is checked, `checked=\"mixed\"` draws a dash, and `disabled` works in either state."
+  },
+  "zh": {
+    "description": "带标签和说明的复选框，以及一组复选框加一个全选。",
+    "use": "保存表单时才生效的选项，或者可以同时勾多个的选项。",
+    "avoid": "改了立刻生效的设置用开关；几个里只能选一个用单选组；列表里整行可勾的用 CheckRow，它自带一个不带标签的原生复选框。",
+    "keys": [["Space", "勾选或取消"], ["Tab", "移到下一个复选框"]],
+    "examples": {
+      "group": "一组",
+      "select-all": "全选",
+      "states": "状态"
+    },
+    "lines": {
+      "group": "`CheckboxGroup` 用一个数组记录勾选的值；每一项可以单独带 `hint`，也可以单独 `disabled`。",
+      "select-all": "`all` 加一个上级复选框，可以全选或全部取消，只勾了一部分时显示横线；`columns` 把选项排成两列。",
+      "states": "`invalid` 在勾选之前把方框标成出错，`checked=\"mixed\"` 显示一条横线，`disabled` 在勾选和未勾选时都能用。"
+    }
+  }
+}

@@ -28,7 +28,7 @@ export function SearchChip(props: { query: string; count: string; onChange: (que
         aria-label={t("rail.searchPlaceholder")}
         onChange={(e) => props.onChange(e.target.value)}
       />
-      {props.query && <span className="ml-1.5 text-muted-foreground">{props.count}</span>}
+      {props.query && <span className="ml-2 text-muted-foreground">{props.count}</span>}
     </div>
   )
 }

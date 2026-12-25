@@ -43,7 +43,7 @@ export function BrowserImportFdaStep({
   return (
     <DialogShell title={t("browserImport.fdaTitle")} onClose={onClose}>
       <div className={DIALOG_BODY}>
-        <div className="flex items-start gap-2.5 text-muted-foreground">
+        <div className="flex items-start gap-2 text-muted-foreground">
           <Icon name="shield-lock" size="lg" className="mt-0.5 text-primary" />
           <p className="text-body text-ink">{t("browserImport.fdaBody")}</p>
         </div>
@@ -81,7 +81,7 @@ export function BrowserImportProgressStep({
   return (
     <DialogShell title={t("browserImport.importingTitle")} onClose={onClose}>
       <div className={DIALOG_BODY}>
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2">
           <BrowserLogo id={sourceId} size="md" />
           <p className="text-body text-ink">
             {t("browserImport.importingProgress", { browser: sourceName, current, total })}
@@ -129,8 +129,8 @@ export function BrowserImportDoneStep({
       <div className={DIALOG_BODY}>
         <div className={BROWSER_PICK_LIST}>
           {outcomes.map((item) => (
-            <div key={item.sourceId} className="flex items-start justify-between gap-3 px-3 py-2.5">
-              <div className="flex min-w-0 items-center gap-2.5">
+            <div key={item.sourceId} className="flex items-start justify-between gap-3 px-3 py-2">
+              <div className="flex min-w-0 items-center gap-2">
                 <BrowserLogo id={item.sourceId} size="md" />
                 <div className="flex min-w-0 flex-col">
                   <span className="truncate font-sans text-body font-medium text-ink">{item.sourceName}</span>
@@ -141,7 +141,7 @@ export function BrowserImportDoneStep({
                   )}
                 </div>
               </div>
-              <div className="flex flex-none items-center gap-1.5 font-sans text-meta">
+              <div className="flex flex-none items-center gap-1 font-sans text-meta">
                 {item.ok ? (
                   <>
                     <Icon name="check" size="md" className="text-primary" />

@@ -1,0 +1,30 @@
+{
+  "use": "For the top of a card about one thing you connect or configure: an integration, an engine, a machine. Put its buttons in as children.",
+  "avoid": "For a plain heading over a list, use Section. For one setting with one control, use a Row from Settings rows.",
+  "keys": [],
+  "related": ["section", "settings-rows", "chip", "button"],
+  "lines": {
+    "badge": "`badge` sits on the name line next to the name, so the state reads before the note below it.",
+    "mark": "`mark` takes any node and puts it before the text, centred against the name and note together.",
+    "action": "Children go to the right end of the head; press the button to see the badge and the button tone switch.",
+    "wraps": "When the card is too narrow for text and buttons on one line, the buttons drop below and stay right aligned."
+  },
+  "zh": {
+    "description": "卡片的头部，用在一个可以连接或配置的东西上：一个标记、它的名字和可选的徽标、名字下面的一行说明，右边放按钮，放不下时按钮会换到下一行。",
+    "use": "卡片讲的是一个可以连接或配置的东西时，用它做头部：一个集成、一个引擎、一台机器。按钮作为 children 放进去。",
+    "avoid": "只是列表上面的一个小标题，用 Section。一项设置配一个控件，用 Settings rows 里的 Row。",
+    "keys": [],
+    "examples": {
+      "badge": "带徽标",
+      "mark": "带标记",
+      "action": "带按钮",
+      "wraps": "按钮换行"
+    },
+    "lines": {
+      "badge": "`badge` 和名字在同一行、紧跟在名字后面，状态会先于下面的说明被看到。",
+      "mark": "`mark` 可以是任何节点，放在文字前面，和名字加说明的整体垂直居中。",
+      "action": "子元素放在标题行的最右边；点一下按钮，徽标和按钮的色调会跟着切换。",
+      "wraps": "卡片窄到文字和按钮放不进一行时，按钮掉到下一行，仍然靠右。"
+    }
+  }
+}

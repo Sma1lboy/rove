@@ -19,8 +19,8 @@ export function rowClass(o: {
   readonly pane?: boolean
 }): string {
   const layout = o.stack
-    ? "flex-col items-stretch gap-0.5 px-2.5 py-1.5"
-    : `items-center gap-2 py-0.75 ${o.pane ? "pr-1.75 pl-1.5" : "px-2"}`
+    ? "flex-col items-stretch gap-0.5 px-2 py-2"
+    : `items-center gap-2 py-1 ${o.pane ? "pr-1.75 pl-1" : "pr-1.5 pl-2"}`
   const bg = o.lifted
     ? LIFTED
     : o.moving
@@ -30,7 +30,7 @@ export function rowClass(o: {
         : "hover:bg-accent data-menu-open:bg-accent"
   const press = o.lifted ? "" : "active:scale-97 motion-reduce:active:scale-none"
   const grab = o.grab && !o.lifted ? "cursor-grab" : ""
-  return `relative flex w-full rounded-sm text-left ${press} ${grab} ${layout} ${SIZE[o.size ?? "row"]} ${bg}`
+  return `relative flex w-full rounded-item text-left ${press} ${grab} ${layout} ${SIZE[o.size ?? "row"]} ${bg}`
 }
 
 export const ROW_TITLE = "row-title min-w-0 flex-1 truncate"
@@ -41,4 +41,4 @@ export const ROW_TITLE_RUNNING =
 
 export const GLYPH = "flex w-[1ch] flex-none items-center justify-center font-mono"
 
-export const CHIPS = "flex flex-none gap-1.5 font-sans tabular-nums text-meta"
+export const CHIPS = "flex flex-none gap-1 font-sans tabular-nums text-meta"

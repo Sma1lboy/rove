@@ -35,7 +35,7 @@ import { ProcessPane } from "./members/bot-group-process.tsx"
 
 export type SideTab = "members" | "threads" | "board" | "search" | "process"
 const COUNT = "font-normal tabular-nums"
-const ROW = "-mx-2 flex min-h-11 items-center gap-1 rounded-md pr-1 transition-colors duration-120 hover:bg-accent/50"
+const ROW = "-mx-2 flex min-h-11 items-center gap-1 rounded-item pr-1 transition-colors duration-120 hover:bg-accent/50"
 
 export interface SideProps {
   model: AppModel
@@ -80,7 +80,7 @@ function ThreadList(props: SideProps) {
           <li key={th.root} className={ROW}>
             <Button
               variant="row"
-              className="flex min-w-0 flex-1 cursor-pointer flex-col items-start rounded-md px-2 py-1.5 text-left"
+              className="flex min-w-0 flex-1 cursor-pointer flex-col items-start rounded-item px-2 py-2 text-left"
               data-thread-root={th.root}
               onClick={() => props.setThread(th.root)}
             >
@@ -267,7 +267,7 @@ function Manage(props: SideProps) {
         {t("bots.sideRules")}
       </Button>
       <Fold open={rules}>
-        <p className="m-0 pt-1.5 pl-3.5 font-sans text-meta text-muted-foreground">{t("bots.groupRules")}</p>
+        <p className="m-0 pt-2 pl-4 font-sans text-meta text-muted-foreground">{t("bots.groupRules")}</p>
       </Fold>
       <div className="flex flex-wrap gap-2 pt-2">
         <Button size="sm" disabled={props.locked} data-group-edit="" onClick={props.edit}>
@@ -299,11 +299,11 @@ export function GroupSide(props: SideProps) {
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-group-side={inThread ? "threads" : props.tab}>
       {(props.close || inThread || search) && (
-        <div className="flex min-h-12 flex-none items-center gap-1 border-b-hairline border-border px-3.5 py-1.5">
+        <div className="flex min-h-12 flex-none items-center gap-1 border-b-hairline border-border px-4 py-1">
           {(inThread || search) && (
             <Button
               variant="icon"
-              className="-ml-1.5"
+              className="-ml-2"
               aria-label={t("bots.sideBack")}
               title={t("bots.sideBack")}
               data-thread-back=""
@@ -326,7 +326,7 @@ export function GroupSide(props: SideProps) {
           {props.close && (
             <Button
               variant="icon"
-              className="-mr-1.5"
+              className="-mr-2"
               aria-label={t("bots.sideClose")}
               title={t("bots.sideClose")}
               data-group-side-close=""

@@ -1,5 +1,5 @@
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { PhoneActions } from "@sma1lboy/rove-ui/phone.tsx"
-import { IconPlus } from "@tabler/icons-react"
 import { useState } from "react"
 
 export default function PhoneActionsExample() {
@@ -13,7 +13,7 @@ export default function PhoneActionsExample() {
             { label: "Merge", tone: "accent", onClick: () => setLast("Merge") },
             {
               label: "New session",
-              glyph: <IconPlus className="size-5.5" aria-hidden="true" />,
+              glyph: <Icon name="add" size="lg" />,
               onClick: () => setLast("New session"),
             },
           ]}
@@ -27,7 +27,7 @@ export default function PhoneActionsExample() {
           ]}
         />
       </div>
-      <span className="text-meta text-muted-foreground">{last}</span>
+      <span className="text-center text-meta text-muted-foreground">{last}</span>
     </div>
   )
 }

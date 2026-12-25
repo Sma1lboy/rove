@@ -1,5 +1,4 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
-import { Chip } from "@sma1lboy/rove-ui/chip.tsx"
 import { errorText } from "@sma1lboy/rove-ui/dialog.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { Stale } from "@sma1lboy/rove-ui/stale.tsx"
@@ -10,6 +9,7 @@ import { requestErrorText } from "../lib/request-error.ts"
 import { ago } from "../lib/when.ts"
 import type { AppModel } from "../model.ts"
 import { dialog, page, toast } from "../ui.ts"
+import { Chip } from "../ui/controls/chip.tsx"
 import { ConfirmDialog } from "../ui/controls/dialogs.tsx"
 import { SectionPending } from "../ui/controls/stale.tsx"
 import { Page, PageEmpty } from "../ui/shell/page-frame.tsx"
@@ -243,7 +243,7 @@ export function WorktreesView({ model }: { model: AppModel }) {
                             {row.verdictReason !== "dirty" && row.verdictReason !== "fresh" && (
                               <Chip
                                 tone={
-                                  row.verdict === "merged" ? "success" : row.verdict === "stale" ? "warning" : "primary"
+                                  row.verdict === "merged" ? "success" : row.verdict === "stale" ? "warning" : "accent"
                                 }
                               >
                                 {(w.verdict as Record<string, string>)[row.verdictReason] ?? row.verdictReason}

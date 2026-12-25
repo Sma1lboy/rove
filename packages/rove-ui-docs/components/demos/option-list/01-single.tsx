@@ -10,7 +10,7 @@ const ENGINES = [
 export default function OptionListSingle() {
   const [engine, setEngine] = useState("claude")
   return (
-    <div className="w-64">
+    <div className="w-64 rounded-overlay border-hairline border-border/60 bg-popover shadow-popover">
       <OptionList autoFocus={false} heading="Engine" options={ENGINES} value={engine} onPick={setEngine} />
     </div>
   )
