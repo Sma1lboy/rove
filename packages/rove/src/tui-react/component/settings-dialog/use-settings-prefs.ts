@@ -259,6 +259,12 @@ function editorAndScrollbackPrefs(kv: KVContext, dialog: DialogContext, t: Retur
   }
   return {
     editorKind,
+    editorKindLabel: (): string => {
+      const kind = editorKind()
+      if (kind === "auto") return t("settings.general.editorKindAuto")
+      if (kind === "custom") return t("settings.general.worktreeKindCustom")
+      return kind
+    },
     cycleEditorKind: () => {
       const i = EDITOR_KINDS.indexOf(editorKind())
       const next = EDITOR_KINDS[(i + 1) % EDITOR_KINDS.length]
