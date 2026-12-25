@@ -27,9 +27,16 @@ async function fresh(before: ReadonlySet<string>): Promise<Task | undefined> {
   return made()
 }
 
+async function list(page: Page, id: string): Promise<void> {
+  const back = page.getByRole("button", { name: "Sessions", exact: true }).filter({ visible: true })
+  await back.or(shown(page, id)).first().waitFor()
+  if (!(await shown(page, id).isVisible())) await back.first().click()
+}
+
 async function menu(page: Page, id: string, phone: boolean, label: string): Promise<void> {
   await page.goto("about:blank")
   await page.goto(address())
+  if (phone) await list(page, id)
   await shown(page, id).click({ button: "right" })
   if (phone) await page.getByText("More", { exact: true }).filter({ visible: true }).last().click()
   const item = page.getByText(label, { exact: true }).filter({ visible: true }).last()
