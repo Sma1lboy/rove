@@ -110,7 +110,7 @@ export const ROW_THUMBS: Record<string, ReactNode> = {
     </div>
   ),
   "chat-composer": (
-    <div className="flex w-full max-w-64 flex-col rounded-overlay bg-secondary p-1.5">
+    <div className="flex w-full max-w-64 flex-col rounded-overlay bg-control p-1.5">
       <span className="px-2 py-1.5 text-body text-subtle-foreground">Reply to the agent</span>
       <ChatBar
         start={

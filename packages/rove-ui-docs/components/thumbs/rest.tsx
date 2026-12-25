@@ -2,6 +2,7 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { CelestialPlate } from "@sma1lboy/rove-ui/celestial.tsx"
 import { Chip } from "@sma1lboy/rove-ui/chip.tsx"
+import { CONFIRM_INLINE } from "@sma1lboy/rove-ui/confirm-inline.tsx"
 import { CountBadge } from "@sma1lboy/rove-ui/count-badge.tsx"
 import { Dots } from "@sma1lboy/rove-ui/dots.tsx"
 import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
@@ -33,7 +34,7 @@ function Changing() {
   }, [])
   const word = WORDS[at % WORDS.length] ?? WORDS[0]
   return (
-    <span className="rounded-control bg-secondary px-4 py-2 font-medium text-body">
+    <span className="rounded-control bg-control px-4 py-2 font-medium text-body">
       <Swap on={word}>{word}</Swap>
     </span>
   )
@@ -47,16 +48,15 @@ export const REST_THUMBS: Record<string, ReactNode> = {
     </div>
   ),
   "confirm-inline": (
-    <div className="flex w-full max-w-60 flex-col gap-3 rounded-overlay bg-secondary p-3">
-      <span className="text-meta text-muted-foreground">Stop this session?</span>
-      <span className="flex justify-end gap-2">
-        <Button size="sm" tone="raised">
-          Cancel
-        </Button>
+    <div className={`w-full max-w-60 ${CONFIRM_INLINE}`}>
+      <strong className="font-semibold">Stop this session?</strong>
+      <p>The branch stays.</p>
+      <div className="mt-2 flex justify-end gap-2">
+        <Button size="sm">Cancel</Button>
         <Button size="sm" tone="danger">
           Stop
         </Button>
-      </span>
+      </div>
     </div>
   ),
   "error-line": <ErrorLine>A branch named main already exists.</ErrorLine>,
@@ -87,7 +87,7 @@ export const REST_THUMBS: Record<string, ReactNode> = {
   "swipe-row": (
     <div className="relative w-full max-w-60 overflow-hidden rounded-item bg-destructive text-body">
       <span className="absolute inset-y-0 right-4 flex items-center font-semibold text-background">Delete</span>
-      <div className="relative -translate-x-18 bg-secondary py-3 pr-3 pl-21">Flaky upload test</div>
+      <div className="relative -translate-x-18 bg-control py-3 pr-3 pl-21">Flaky upload test</div>
     </div>
   ),
   icons: (

@@ -27,7 +27,7 @@ export default function DefaultSearchDialog(props: SharedProps) {
         <SearchDialogHeader className="gap-3 px-4">
           <SearchDialogIcon />
           <SearchDialogInput />
-          <SearchDialogClose className="rounded-control! border-none bg-secondary px-2.5" />
+          <SearchDialogClose className="rounded-control! border-none bg-control px-2.5" />
         </SearchDialogHeader>
         <SearchDialogList items={query.data !== "empty" ? query.data : null} />
       </SearchDialogContent>

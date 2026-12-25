@@ -81,7 +81,7 @@ function SearchPill() {
     >
       <Icon name="search" size="md" />
       <span className="max-lg:hidden">Search</span>
-      <kbd className="ml-3 rounded-control bg-secondary px-2 py-1 font-mono text-meta leading-none max-lg:hidden">
+      <kbd className="ml-3 rounded-control bg-control px-2 py-1 font-mono text-meta leading-none max-lg:hidden">
         {hotKey.map((key, i) => (
           <span key={`${i}-${String(key.key)}`}>{key.display}</span>
         ))}
@@ -111,7 +111,7 @@ function PhoneMenu() {
   const [open, setOpen] = useState(false)
   const current = pageAt(usePathname())
   const row =
-    "flex min-h-11 items-center gap-3 rounded-item px-3 font-medium text-title text-muted-foreground aria-[current=page]:bg-secondary aria-[current=page]:text-foreground"
+    "flex min-h-11 items-center gap-3 rounded-item px-3 font-medium text-title text-muted-foreground aria-[current=page]:bg-control aria-[current=page]:text-foreground"
   return (
     <>
       <Button

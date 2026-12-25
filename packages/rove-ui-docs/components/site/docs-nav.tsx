@@ -31,7 +31,7 @@ export function DocsNav({ onNavigate, roomy = false }: { onNavigate?: () => void
           href={page.url}
           aria-current={path === page.url ? "page" : undefined}
           onClick={onNavigate}
-          className={`flex items-center rounded-item px-3 font-medium text-muted-foreground transition-colors duration-120 hover:text-foreground focus-visible:outline-1 focus-visible:outline-ring focus-visible:-outline-offset-1 motion-reduce:transition-none ${roomy ? "min-h-11 text-title aria-[current=page]:bg-secondary" : "min-h-8 text-body aria-[current=page]:bg-panel"} aria-[current=page]:text-foreground`}
+          className={`flex items-center rounded-item px-3 font-medium text-muted-foreground transition-colors duration-120 hover:text-foreground focus-visible:outline-1 focus-visible:outline-ring focus-visible:-outline-offset-1 motion-reduce:transition-none ${roomy ? "min-h-11 text-title aria-[current=page]:bg-control" : "min-h-8 text-body aria-[current=page]:bg-panel"} aria-[current=page]:text-foreground`}
         >
           {page.name}
         </Link>

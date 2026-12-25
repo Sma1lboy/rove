@@ -13,6 +13,7 @@ Every component depends on `@rove/theme`, so the CLI installs it with the first 
 | --- | --- |
 | `canvas` | the page itself |
 | `panel` | a card on the page |
+| `control` | a button, a field, a select, the track of a segmented control |
 | `raised` | the thumb that marks the picked segment |
 | `selected` | the current row in a list |
 | `subtle-foreground` | text one step quieter than `muted-foreground` |
@@ -24,7 +25,7 @@ It also adds text sizes from 12 to 16px, a hairline border, the `touch`, `narrow
 
 ## Surfaces
 
-Things are told apart by their fill instead of an outline. The page is `canvas`, cards on it are `panel`, and buttons and fields inside a card use shadcn's `secondary`. Menus and dialogs use `popover` with a shadow.
+Things are told apart by their fill instead of an outline. The page is `canvas`, cards on it are `panel`, and buttons and fields inside a card are `control`. Menus and dialogs use `popover` with a shadow.
 
 <Surfaces />
 
