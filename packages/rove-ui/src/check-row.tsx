@@ -1,6 +1,7 @@
 import type { ComponentProps, ReactNode } from "react"
 import { cn } from "./cn"
-import { Icon } from "./icon"
+import { Mark } from "./glyph"
+import { tickBox } from "./task-box"
 
 export interface PickProps {
   readonly name: string
@@ -14,17 +15,21 @@ export interface PickProps {
 export function Checkbox({ checked, disabled, ...rest }: Omit<ComponentProps<"input">, "type" | "className">) {
   return (
     <span className={cn("relative grid flex-none", disabled && "opacity-50")}>
-      <input type="checkbox" className="peer absolute inset-0 m-0 size-full cursor-[inherit] opacity-0" checked={checked} disabled={disabled} {...rest} />
+      <input
+        type="checkbox"
+        className="peer absolute inset-0 m-0 size-full cursor-[inherit] opacity-0"
+        checked={checked}
+        disabled={disabled}
+        {...rest}
+      />
       <span
         aria-hidden="true"
         className={cn(
-          "pointer-events-none grid size-4 flex-none place-items-center rounded-sm border-hairline transition-colors peer-focus-visible:outline-1 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring",
-          checked
-            ? "border-primary bg-primary text-primary-foreground"
-            : "border-border-strong bg-card text-transparent",
+          "pointer-events-none peer-focus-visible:outline-1 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring",
+          tickBox(checked === true),
         )}
       >
-        <Icon name="check" size="xs" />
+        <Mark is="check" />
       </span>
     </span>
   )
@@ -42,15 +47,14 @@ export function CheckRow({
   return (
     <div
       className={cn(
-        "flex items-center gap-2.5 rounded-sm px-2 py-1.5 transition-colors",
-        checked && !disabled && "bg-primary-soft",
-        disabled && "opacity-65",
+        "flex items-center gap-2.5 rounded-item px-2.5 py-2 transition-colors duration-120 ease-out motion-reduce:transition-none",
+        !disabled && "hover:bg-accent",
       )}
     >
       <label
         className={cn(
           "flex min-w-0 flex-1 items-center gap-2.5 text-left",
-          disabled ? "cursor-default" : "cursor-pointer",
+          disabled ? "cursor-default *:not-first:opacity-60" : "cursor-pointer",
         )}
       >
         <Checkbox checked={checked && !disabled} disabled={disabled} onChange={onToggle} />
