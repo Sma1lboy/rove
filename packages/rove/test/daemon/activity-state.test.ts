@@ -1,3 +1,4 @@
+import { WAITING_FAST_MS } from "@sma1lboy/rove-daemon/daemon/activity/activity-readers.ts"
 import { DaemonActivityRegistry } from "@sma1lboy/rove-daemon/daemon/activity/activity-registry.ts"
 import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/runtime/event-bus.ts"
 import { afterEach, describe, expect, it, vi } from "vitest"
@@ -192,6 +193,23 @@ describe("activity readers", () => {
       },
     }
   }
+
+  it("a task waiting for the user counts as changing for two minutes, and after that only while it is open", () => {
+    const { registry, tick } = world()
+    for (const id of ["done", "asks", "busy"]) {
+      registry.report(id, "turn-start", undefined, "tab-1", { id: `s-${id}`, transcriptPath: `/${id}` }, "claude")
+    }
+    registry.report("done", "turn-complete", undefined, "tab-1")
+    registry.report("asks", "awaiting-input", undefined, "tab-1")
+    const nobody = () => false
+
+    expect(registry.changingTaskIds(nobody).sort()).toEqual(["asks", "busy", "done"])
+    tick(WAITING_FAST_MS)
+    registry.report("busy", "turn-start", undefined, "tab-1")
+    expect(registry.changingTaskIds(nobody)).toEqual(["busy"])
+    expect(registry.changingTaskIds((taskId) => taskId === "done").sort()).toEqual(["busy", "done"])
+    registry.close()
+  })
 
   it("a task whose only tab was observed idle is not a working task", () => {
     const { registry, tick } = world()

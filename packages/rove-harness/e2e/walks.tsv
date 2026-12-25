@@ -207,3 +207,6 @@ phone-links.chromium	chromium	web			bun e2e/web-phone-links.ts
 phone-links.webkit	webkit	web webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-phone-links.ts
 update-notes.chromium	chromium	web	60		ROVE_UPDATE_SHOTS=/tmp/shots bun e2e/web-update-notes.ts
 update-notes.webkit	webkit	web webkit	70		ROVE_WALK_BROWSER=webkit ROVE_UPDATE_SHOTS=/tmp/shots bun e2e/web-update-notes.ts
+idle-cost-quiet.chromium	chromium	web	700	4	bun e2e/idle-cost.ts --out /tmp/shots/idle-cost
+idle-cost-watched.chromium	chromium	web	700	4	bun e2e/idle-cost.ts watched --out /tmp/shots/idle-cost
+idle-compare.chromium	chromium	web	700	1	bun e2e/idle-compare.ts --out /tmp/shots/idle-compare
