@@ -761,7 +761,7 @@
       "categories": ["controls"],
       "title": "Select",
       "description": "A pick-one control in our own look: a menu under the button on a desktop, a bottom sheet on a phone. It holds a value: the button shows the pick and the list ticks it. Use it for six or more choices, long names or a list that can grow; a list of actions is a Menu. It draws its own menu unless openMenu hands the menu to the app.",
-      "registryDependencies": ["@rove/theme", "@rove/icons", "@rove/menu", "@rove/sheet"],
+      "registryDependencies": ["@rove/theme", "@rove/button", "@rove/icons", "@rove/menu", "@rove/sheet"],
       "files": [
         {
           "path": "src/select.tsx",

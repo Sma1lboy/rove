@@ -61,7 +61,7 @@ export function CheckRow({
       >
         <Checkbox id={box} checked={checked} disabled={disabled} onChange={onToggle} />
         {icon}
-        <span className="flex min-w-0 flex-col">
+        <span className="flex min-w-0 flex-col gap-1">
           <span className="truncate font-sans text-body font-medium text-foreground" data-tip={name} data-tip-cut="">
             {name}
           </span>

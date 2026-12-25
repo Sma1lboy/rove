@@ -19,7 +19,7 @@ const TONE = {
     "border-transparent bg-[color-mix(in_oklab,var(--destructive)_10%,var(--panel))] text-[color-mix(in_oklab,var(--destructive)_85%,var(--foreground))] not-disabled:hover:bg-[color-mix(in_oklab,var(--destructive)_16%,var(--panel))]",
 } as const
 const SIZE = {
-  sm: "min-h-6 gap-1 px-2 py-0",
+  sm: "min-h-6 gap-1 px-2 py-0 touch:px-3",
   md: "min-h-7 gap-1 px-3 py-1",
   lg: `${TOOLBAR_HEIGHT} gap-1 px-4 py-1`,
   xl: "min-h-10 gap-2 px-5 py-1 text-title touch:min-h-11 narrow:min-h-11",
