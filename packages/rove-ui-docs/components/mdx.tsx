@@ -25,7 +25,7 @@ function ByHand({ children }: { children: ReactNode }) {
         <Chevron right className="group-open:rotate-0" />
         Copy the files by hand
       </summary>
-      <div className="pt-4">{children}</div>
+      <div className="pt-4 pl-2">{children}</div>
     </details>
   )
 }
