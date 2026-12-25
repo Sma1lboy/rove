@@ -216,6 +216,34 @@ async function walk(phone: boolean, url: string, task: string, dir: string, outs
     check: (what, ok, detail) => check(`${name}: ${what}`, ok, detail),
     shot,
   })
+  await step("the tree follows the open file", async () => {
+    await files()
+    await field.fill("")
+    await (await quickOpen("guide.md")).press("Enter")
+    await field.waitFor({ state: phone ? "hidden" : "visible" })
+    await files()
+    const guide = page.locator(`section[data-kind='files'] [data-row]:is([title="docs/guide.md"], [data-tip="docs/guide.md"])`)
+    const inTree = guide.filter({ visible: true })
+    await inTree.waitFor()
+    check(`${name}: the tree opens to the file on screen`, true)
+    await shot("tree-follows")
+    await page.locator("[data-fold-tree]").filter({ visible: true }).click()
+    await inTree.waitFor({ state: "detached" })
+    check(`${name}: one press folds the whole tree`, true)
+  })
+  await step("nothing by that name", async () => {
+    const words = "A Needle in the guide"
+    await quickOpen(words)
+    await page.getByRole("dialog").getByRole("button", { name: `Search the text of files for “${words}”` }).click()
+    await says("1 matching line in 1 file")
+    check(`${name}: quick open hands its words to the text search`, (await field.inputValue()) === words)
+    await shot("quick-open-to-search")
+    if (phone) return
+    await page.locator('[data-hit][title^="docs/guide.md:"]').first().click({ button: "right" })
+    await page.getByRole("menuitem", { name: "Attach as context" }).waitFor()
+    check(`${name}: a search result has the file's menu`, true)
+    await page.keyboard.press("Escape")
+  })
   if (phone)
     await step("a bot's files", async () => {
       const chat = page.locator("[data-bot-head]")
