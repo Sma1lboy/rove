@@ -27,7 +27,7 @@ const LAYOUT = {
   },
   fit: {
     list: "flex-row w-narrow:flex-col",
-    step: "flex-1 flex-col gap-2 last:max-w-[40%] last:flex-none w-narrow:max-w-none w-narrow:flex-none w-narrow:flex-row w-narrow:gap-3",
+    step: "flex-1 flex-col gap-2 last:max-w-[40%] last:flex-none w-narrow:last:max-w-none w-narrow:flex-none w-narrow:flex-row w-narrow:gap-3",
     head: "flex-row items-center gap-2 w-narrow:flex-col w-narrow:gap-2",
     line: "mr-2 h-0.5 min-w-4 flex-1 w-narrow:mr-0 w-narrow:mb-2 w-narrow:h-auto w-narrow:min-h-4 w-narrow:w-0.5 w-narrow:min-w-0",
     fill: "bg-[length:0%_100%] w-narrow:bg-[length:100%_0%]",

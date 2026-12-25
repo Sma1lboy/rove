@@ -41,7 +41,7 @@ const SEND = CIRCLE
 const SEND_TONE = {
   idle: "bg-control text-subtle-foreground",
   ready: "bg-primary text-primary-foreground hover:bg-[color-mix(in_oklab,var(--primary)_88%,var(--foreground))]",
-  busy: "bg-primary text-primary-foreground opacity-60",
+  busy: "bg-primary text-primary-foreground",
   stop: "bg-foreground text-background hover:bg-foreground/88 disabled:opacity-60",
 } as const
 const SEND_ICON = "motion-safe:animate-pop-in"

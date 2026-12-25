@@ -23,7 +23,7 @@ export default function ToolbarSearchInAToolbar() {
         onChange={setQuery}
         className="w-narrow:min-w-0 w-narrow:flex-1"
       />
-      <Select label="State" value={state} picks={STATES} onPick={setState} />
+      <Select filled label="State" value={state} picks={STATES} onPick={setState} />
       <span className="contents w-narrow:hidden">
         <NumberField label="Days" value={days} min={1} max={90} onCommit={setDays} />
       </span>
