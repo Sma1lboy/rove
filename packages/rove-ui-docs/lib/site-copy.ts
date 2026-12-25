@@ -14,7 +14,7 @@ const en = {
   heroTitle: "Your first ADE UI components",
   heroLead:
     "Session lists, agent status, chat, menus, dialogs and settings rows for an app that runs coding agents. One command copies the source into your React project, and the files are yours to change.",
-  stageCaption: "These are the components, not a picture. Send a message or right-click a session.",
+  stageCaption: "These are the components, not a picture. Send a message, or open another session.",
   stageLabel: "Rove UI components at work",
 
   sessions: "Sessions",
@@ -194,6 +194,8 @@ const en = {
   diffOne: "Show one column",
   diffSplit: "Show old and new side by side",
   diffCopy: "Copy the new version",
+  diffUnchanged: (lines: number) => `Show ${lines} unchanged ${lines === 1 ? "line" : "lines"}`,
+  diffStat: (added: number, removed: number) => `${added} added, ${removed} removed`,
 
   agentsTitle: "Let your agent install it",
   agentsLead:
@@ -285,7 +287,7 @@ const zh: typeof en = {
   heroTitle: "你的第一套 ADE 界面组件",
   heroLead:
     "做一个跑 coding agent 的应用要用到的界面都在这里：会话列表、agent 状态、对话、菜单、弹窗、设置行。一条命令把源码拷进你的 React 项目，之后文件归你，想怎么改就怎么改。",
-  stageCaption: "下面是组件本身，不是截图。发一条消息，或者在会话上点右键试试。",
+  stageCaption: "下面是组件本身，不是截图。发一条消息，或者点开别的会话试试。",
   stageLabel: "正在运行的 Rove UI 组件",
 
   sessions: "会话",
@@ -458,6 +460,8 @@ const zh: typeof en = {
   diffOne: "单列显示",
   diffSplit: "新旧并排显示",
   diffCopy: "复制新版本",
+  diffUnchanged: (lines) => `显示没变的 ${lines} 行`,
+  diffStat: (added, removed) => `新增 ${added} 行，删除 ${removed} 行`,
   agentsTitle: "让你的 agent 来装",
   agentsLead:
     "把这段话贴给 Claude Code、Codex 或者你在用的 agent。每个页面都有一份 Markdown，它不用开浏览器就能查到参数。",

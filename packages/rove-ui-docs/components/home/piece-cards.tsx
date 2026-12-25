@@ -18,7 +18,7 @@ import { Choice, Group, IntRow, Toggle } from "@sma1lboy/rove-ui/settings-rows.t
 import { Switch } from "@sma1lboy/rove-ui/switch.tsx"
 import { TextField } from "@sma1lboy/rove-ui/text-field.tsx"
 import { showToast } from "@sma1lboy/rove-ui/toaster.tsx"
-import { type CSSProperties, Fragment, useId, useRef, useState } from "react"
+import { Fragment, useId, useRef, useState } from "react"
 
 const ENGINES = [
   { value: "claude", label: "Claude" },
@@ -30,12 +30,11 @@ const ENGINES = [
 export function StatesCard({
   className = "xl:col-span-2",
   named,
-  style,
-}: { className?: string; named?: boolean; style?: CSSProperties }) {
+}: { className?: string; named?: boolean }) {
   const [state, setState] = useState<AgentState>("thinking")
   const { t: { site: c } } = useLang()
   return (
-    <Card title={c.agentStatus} className={className} style={style} aside={named && <AgentStatus state={state} />}>
+    <Card title={c.agentStatus} className={className} aside={named && <AgentStatus state={state} />}>
       <div className="grid grid-cols-4 gap-1">
         {AGENT_STATES.map((each) => (
           <button
@@ -55,7 +54,7 @@ export function StatesCard({
   )
 }
 
-export function ControlsCard({ className = "xl:col-span-4", fill }: { className?: string; fill?: string }) {
+export function ControlsCard({ className = "xl:col-span-4" }: { className?: string }) {
   const [view, setView] = useState<string>("chat")
   const [engine, setEngine] = useState<string>("claude")
   const [auto, setAuto] = useState(true)
@@ -73,7 +72,6 @@ export function ControlsCard({ className = "xl:col-span-4", fill }: { className?
     <Card
       title={c.controls}
       className={className}
-      fill={fill}
       aside={<Chip tone={busy ? "primary" : "success"}>{busy ? c.running : c.clean}</Chip>}
     >
       <div className="flex flex-wrap items-center gap-2">
@@ -122,7 +120,7 @@ export function ControlsCard({ className = "xl:col-span-4", fill }: { className?
   )
 }
 
-export function MenuCard({ className = "xl:col-span-2" }: { className?: string }) {
+export function MenuList({ className }: { className?: string }) {
   const [at, setAt] = useState(0)
   const [pinned, setPinned] = useState(false)
   const rows = useRef<(HTMLButtonElement | null)[]>([])
@@ -135,56 +133,63 @@ export function MenuCard({ className = "xl:col-span-2" }: { className?: string }
   ]
   const move = (to: number) => rows.current[(to + actions.length) % actions.length]?.focus()
   return (
+    <div
+      role="menu"
+      aria-label={c.session}
+      className={`flex flex-col gap-0.5 ${className ?? ""}`}
+      onKeyDown={(e) => {
+        if (e.key === "ArrowDown") move(at + 1)
+        else if (e.key === "ArrowUp") move(at - 1)
+        else if (e.key === "Home") move(0)
+        else if (e.key === "End") move(-1)
+        else return
+        e.preventDefault()
+      }}
+    >
+      {actions.map((item, i) => {
+        const pins = Boolean(item.pins)
+        const danger = Boolean(item.danger)
+        return (
+          <Fragment key={item.label}>
+            {danger && <hr className={MENU_SEP} />}
+            <button
+              ref={(el) => {
+                rows.current[i] = el
+              }}
+              type="button"
+              role={pins ? "menuitemcheckbox" : "menuitem"}
+              aria-checked={pins ? pinned : undefined}
+              tabIndex={i === at ? 0 : -1}
+              className={`${menuItemClass({ selected: i === at, danger })} focus-visible:outline-1! focus-visible:-outline-offset-1 focus-visible:outline-ring`}
+              onMouseEnter={() => setAt(i)}
+              onFocus={() => setAt(i)}
+              onClick={() =>
+                pins
+                  ? setPinned(!pinned)
+                  : showToast({ id: "menu", tone: danger ? "warning" : "info", text: c.youPicked(item.label) })
+              }
+            >
+              <span className="min-w-0 truncate">{item.label}</span>
+              {pins && pinned ? (
+                <span className={MENU_CHECK} aria-hidden="true">
+                  <Mark is="check" />
+                </span>
+              ) : (
+                item.key && <span className={menuKeyClass({ selected: i === at })}>{item.key}</span>
+              )}
+            </button>
+          </Fragment>
+        )
+      })}
+    </div>
+  )
+}
+
+export function MenuCard({ className = "xl:col-span-2" }: { className?: string }) {
+  const { t: { site: c } } = useLang()
+  return (
     <Card title={c.menu} className={className}>
-      <div
-        role="menu"
-        aria-label={c.session}
-        className="-mx-1.5 flex flex-col gap-0.5"
-        onKeyDown={(e) => {
-          if (e.key === "ArrowDown") move(at + 1)
-          else if (e.key === "ArrowUp") move(at - 1)
-          else if (e.key === "Home") move(0)
-          else if (e.key === "End") move(-1)
-          else return
-          e.preventDefault()
-        }}
-      >
-        {actions.map((item, i) => {
-          const pins = Boolean(item.pins)
-          const danger = Boolean(item.danger)
-          return (
-            <Fragment key={item.label}>
-              {danger && <hr className={MENU_SEP} />}
-              <button
-                ref={(el) => {
-                  rows.current[i] = el
-                }}
-                type="button"
-                role={pins ? "menuitemcheckbox" : "menuitem"}
-                aria-checked={pins ? pinned : undefined}
-                tabIndex={i === at ? 0 : -1}
-                className={`${menuItemClass({ selected: i === at, danger })} focus-visible:outline-1! focus-visible:-outline-offset-1 focus-visible:outline-ring`}
-                onMouseEnter={() => setAt(i)}
-                onFocus={() => setAt(i)}
-                onClick={() =>
-                  pins
-                    ? setPinned(!pinned)
-                    : showToast({ id: "menu", tone: danger ? "warning" : "info", text: c.youPicked(item.label) })
-                }
-              >
-                <span className="min-w-0 truncate">{item.label}</span>
-                {pins && pinned ? (
-                  <span className={MENU_CHECK} aria-hidden="true">
-                    <Mark is="check" />
-                  </span>
-                ) : (
-                  item.key && <span className={menuKeyClass({ selected: i === at })}>{item.key}</span>
-                )}
-              </button>
-            </Fragment>
-          )
-        })}
-      </div>
+      <MenuList className="-mx-1.5" />
     </Card>
   )
 }

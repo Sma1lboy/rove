@@ -4,8 +4,6 @@ import { Composer, Transcript, useOnScreen, useScript } from "@/components/home/
 import { ControlsCard, MenuCard, SettingsCard, StatesCard } from "@/components/home/piece-cards"
 import { SESSIONS, type Session, lookOf } from "@/components/home/sessions"
 import { useHomeTheme } from "@/lib/home-theme"
-import { themeStyle } from "@/lib/look"
-import { paletteOf } from "@/lib/presets"
 import { useLang } from "@/lib/use-lang"
 import type { AgentState } from "@sma1lboy/rove-ui/agent-status.tsx"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
@@ -165,12 +163,9 @@ export function Stage() {
         </Card>
       )}
 
-      <ControlsCard fill="bg-[color-mix(in_oklab,var(--primary)_8%,var(--panel))]" />
+      <ControlsCard />
       <MenuCard />
-      <StatesCard
-        key={`${theme.base} ${theme.accent}`}
-        style={{ ...themeStyle(paletteOf(theme, "dark"), true), colorScheme: "dark" }}
-      />
+      <StatesCard key={`${theme.base} ${theme.accent}`} className="dark xl:col-span-2" />
       <SettingsCard short />
 
       <Menu state={menu} onClose={() => setMenu(null)} />
