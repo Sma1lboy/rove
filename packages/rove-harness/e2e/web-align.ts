@@ -149,7 +149,10 @@ async function annotate(page: Page, findings: readonly AlignFinding[]): Promise<
 const site = await openWebSite(process.env.ROVE_ALIGN_URL && new URL(process.env.ROVE_ALIGN_URL).origin)
 const PAGE = process.env.ROVE_ALIGN_URL ?? `${site.origin}/demo.html?bots`
 
-const KNOWN_ON_MAIN_ONLY_SHRINKS: readonly { has: string; why: string }[] = []
+const KNOWN_ON_MAIN_ONLY_SHRINKS: readonly { has: string; why: string }[] =
+  engine.name() === "webkit" && process.platform === "linux"
+    ? [{ has: "center|span.inline-grid flex-none grid-cols-[repeat(3,3px)]", why: "row-ink @1440: Linux WebKit draws a sidebar row's status dots 1px above its engine icon; Chromium does not, and no Safari was seen doing it, so the product is left alone" }]
+    : []
 
 const sizes: readonly Size[] = AUDIT ? [1440, 1280, 760, 390, 320] : [1440, 390]
 const schemes = AUDIT ? (["light", "dark"] as const) : (["light"] as const)
@@ -374,7 +377,7 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
       return
     }
     const findings = [
-      ...(await page.evaluate(measureAlignment, { min: 0.5, max: AUDIT ? 6 : 3, wide: AUDIT ? 40 : 12 })),
+      ...(await page.evaluate(measureAlignment, { min: 0.5, max: AUDIT ? 6 : 3, wide: AUDIT ? 40 : 12, touch: size <= 390 })),
       ...(await page.evaluate(measureOverflow)),
       ...(await page.evaluate(measureIconInk, { ratio: 2 })),
     ]

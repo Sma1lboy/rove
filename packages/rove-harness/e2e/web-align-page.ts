@@ -13,7 +13,7 @@ export interface AlignFinding {
   readonly b: AlignBox
 }
 
-export function measureAlignment({ min, max, wide }: { min: number; max: number; wide: number }): AlignFinding[] {
+export function measureAlignment({ min, max, wide, touch = false }: { min: number; max: number; wide: number; touch?: boolean }): AlignFinding[] {
   interface Mark {
     readonly el: Element
     readonly kind: "text" | "icon" | "control"
@@ -276,10 +276,20 @@ export function measureAlignment({ min, max, wide }: { min: number; max: number;
       ? r.right - Number.parseFloat(css.paddingRight) - Number.parseFloat(css.borderRightWidth)
       : r.left + Number.parseFloat(css.paddingLeft) + Number.parseFloat(css.borderLeftWidth)
   }
+  const lane = (el: Element): number => {
+    let wide = 0
+    for (let p = el.parentElement; p; p = p.parentElement) {
+      const css = getComputedStyle(p)
+      if (p instanceof HTMLElement && /auto|scroll/.test(css.overflowY))
+        wide += p.offsetWidth - p.clientWidth - Number.parseFloat(css.borderLeftWidth) - Number.parseFloat(css.borderRightWidth)
+    }
+    return wide
+  }
+  const edge = (el: Element, right: boolean) => inner(el, right) + (touch && right ? lane(el) : 0)
   for (const [key, els] of declared) {
     for (const el of els.slice(1)) {
       const right = key.includes(":right:")
-      const d = inner(el, right) - inner(els[0]!, right)
+      const d = edge(el, right) - edge(els[0]!, right)
       if (Math.abs(d) > LINE) out.push({ rule: "line", region: key, delta: d, a: box(els[0]!), b: box(el) })
     }
   }

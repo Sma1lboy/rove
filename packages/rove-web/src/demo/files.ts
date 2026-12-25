@@ -105,12 +105,48 @@ const FOLDERS: Readonly<Record<string, readonly string[]>> = {
   [`${HOME}/work`]: ["payments-api/", "payments-web/", "todo.md"],
 }
 
+const many = new URLSearchParams(globalThis.location?.search ?? "").has("many")
+const MANY = [
+  ".dockerignore",
+  ".editorconfig",
+  ".env.example",
+  ".gitattributes",
+  ".gitignore",
+  ".npmrc",
+  ".nvmrc",
+  ".prettierrc",
+  "CHANGELOG.md",
+  "CODEOWNERS",
+  "CONTRIBUTING.md",
+  "Dockerfile",
+  "LICENSE",
+  "Makefile",
+  "Procfile",
+  "README.md",
+  "SECURITY.md",
+  "biome.json",
+  "bun.lock",
+  "codecov.yml",
+  "docker-compose.yml",
+  "drizzle.config.ts",
+  "eslint.config.js",
+  "fly.toml",
+  "openapi.yaml",
+  "package.json",
+  "playwright.config.ts",
+  "renovate.json",
+  "tsconfig.build.json",
+  "tsconfig.json",
+  "turbo.json",
+  "vitest.config.ts",
+]
+
 interface Args {
   readonly [key: string]: unknown
 }
 
 export function demoFile(op: string, args: Record<string, unknown>) {
-  if (op === "files.list") return { files: Object.keys(TEXTS) }
+  if (op === "files.list") return { files: [...Object.keys(TEXTS), ...(many ? MANY : [])] }
   const text = typeof args.path === "string" ? TEXTS[args.path] : undefined
   if (text === undefined) return null
   if (op === "diff.file") return args.content === true ? { kind: "code", text } : null
