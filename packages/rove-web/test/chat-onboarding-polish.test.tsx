@@ -5,12 +5,12 @@ import type { AppModel } from "../src/model.ts"
 import { canDismissNewSession } from "../src/new-session/new-session.ts"
 import { createStore } from "../src/store.ts"
 import { composing, noteCompositionEnd, resetCompositionEnd } from "../src/terminal/composer/ime.ts"
+import { boxAfterSend, reclaimStopped } from "../src/terminal/composer/stop-turn.ts"
 import { TermComposer } from "../src/terminal/composer/term-composer.tsx"
 import { draftKey, restoreDrafts, setDraft } from "../src/terminal/composer/term-drafts.ts"
 import { leaseGhosttySurface, liveGhosttyScreen } from "../src/terminal/desktop/desktop-ghostty-pool.ts"
 import type { DesktopTerminalBridge } from "../src/terminal/desktop/desktop-terminal.ts"
 import { hasPainted } from "../src/terminal/term-painted.ts"
-import { reclaimStopped } from "../src/transcript/chat-tools.tsx"
 import { headlessLive, liveKey } from "../src/transcript/headless-live.ts"
 import { hasLiveScreen, screenFacts } from "../src/transcript/screen-chat.ts"
 import { scrollToEnd, staysPinned, threadScrollHandlers } from "../src/transcript/transcript-follow.ts"
@@ -222,6 +222,15 @@ describe("Desktop Ghostty paint notification and live screen chat", () => {
     expect(result).toBeNull()
     expect(performance.now() - started).toBeLessThan(200)
   })
+})
+
+test("a message sent while the stopped one comes back leaves the stopped one in the box", () => {
+  expect(boxAfterSend("stopped words\nnew message", "new message", "stopped words\n")).toBe("stopped words")
+  expect(boxAfterSend("stopped words\nnew message, more", "new message", "stopped words\n")).toBe(
+    "stopped words\n, more",
+  )
+  expect(boxAfterSend("new message", "new message", "")).toBe("")
+  expect(boxAfterSend("cleared", "new message", "stopped words\n")).toBe("")
 })
 
 describe("Chat composer Stop button, Phone Send button, Escape interrupt, and WebKit IME", () => {
