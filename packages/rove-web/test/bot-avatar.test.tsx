@@ -67,7 +67,7 @@ test("a plush face carries a badge only when the owner has to act", () => {
     expect(badged(show(pose))).toBe(false)
   }
   expect(show("waiting")).toContain("tabler-icon-question-mark")
-  expect(show("failed")).toContain("tabler-icon-alert-triangle")
+  expect(show("failed")).toContain("tabler-icon-exclamation-mark")
   expect(show("idle")).toContain("<svg")
 })
 
@@ -79,7 +79,7 @@ test("a bot's own pictures come first and keep their badges", () => {
   expect(one).toContain("/own.png")
   expect(one).toContain("tabler-icon-device-laptop")
   expect(show("idle", { idle: "/own.png" })).not.toContain("<svg")
-  expect(show("failed", { idle: "/own.png" })).toContain("tabler-icon-alert-triangle")
+  expect(show("failed", { idle: "/own.png" })).toContain("tabler-icon-exclamation-mark")
   expect(show("asleep", { idle: "/own.png" })).toContain("tabler-icon-zzz")
 })
 
