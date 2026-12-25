@@ -213,12 +213,12 @@ export function PhoneConnector({ model, example }: { model: AppModel; example?: 
               <div className="flex flex-col items-center gap-3 px-3 py-3 text-center">
                 {pairing ? (
                   <img
-                    className="size-48 flex-none rounded-sm bg-white p-2 motion-safe:animate-qr-in"
+                    className="size-48 flex-none rounded-overlay bg-white p-2 motion-safe:animate-qr-in"
                     alt={c("phoneQrAlt")}
                     src={`data:image/svg+xml;utf8,${encodeURIComponent(renderSVG(pairing.link, { blackColor: "#000", whiteColor: "#fff" }))}`}
                   />
                 ) : (
-                  <output className="flex size-48 flex-none flex-col items-center justify-center gap-2 rounded-sm border-hairline border-dashed border-line text-meta text-muted-foreground">
+                  <output className="flex size-48 flex-none flex-col items-center justify-center gap-2 rounded-overlay bg-inset text-meta text-muted-foreground">
                     <Dots />
                     {c("phoneMaking")}
                   </output>
@@ -283,12 +283,12 @@ export function PhoneConnector({ model, example }: { model: AppModel; example?: 
             <div className="flex flex-wrap items-start gap-4 pt-1">
               {pairing ? (
                 <img
-                  className="size-48 flex-none rounded-sm bg-white p-2 motion-safe:animate-qr-in"
+                  className="size-48 flex-none rounded-overlay bg-white p-2 motion-safe:animate-qr-in"
                   alt={c("phoneQrAlt")}
                   src={`data:image/svg+xml;utf8,${encodeURIComponent(renderSVG(pairing.link, { blackColor: "#000", whiteColor: "#fff" }))}`}
                 />
               ) : (
-                <output className="flex size-48 flex-none flex-col items-center justify-center gap-2 rounded-sm border-hairline border-dashed border-line text-meta text-muted-foreground">
+                <output className="flex size-48 flex-none flex-col items-center justify-center gap-2 rounded-overlay bg-inset text-meta text-muted-foreground">
                   <Dots />
                   {c("phoneMaking")}
                 </output>

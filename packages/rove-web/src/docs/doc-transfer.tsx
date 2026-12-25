@@ -67,7 +67,7 @@ function ImportDialog({ model, task, onDone }: { model: AppModel; task: TaskRow;
           {!files.value ? (
             <SectionPending {...files} rows={5} className="px-2" onRetry={files.reload} />
           ) : found.length === 0 ? (
-            <p className={PLACEHOLDER_LINE}>{t("find.noFiles")}</p>
+            <p className={`${PLACEHOLDER_LINE} px-2 py-1`}>{t("find.noFiles")}</p>
           ) : (
             <div className={staleClass(files.stale)}>
               {found.map((file) => (

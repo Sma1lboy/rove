@@ -39,7 +39,7 @@ export function PickGroup({ label, children }: { label: string; children: ReactN
       <h2 className="m-0 animate-blur-in px-2 @max-[40rem]:px-4 font-sans text-meta font-medium text-muted-foreground normal-nums motion-reduce:animate-none">
         {label}
       </h2>
-      <div className="flex flex-col gap-0.5 @max-[40rem]:gap-0 @max-[40rem]:overflow-hidden @max-[40rem]:rounded-lg @max-[40rem]:bg-card @max-[40rem]:[&>*+*]:before:pointer-events-none @max-[40rem]:[&>*+*]:before:absolute @max-[40rem]:[&>*+*]:before:top-0 @max-[40rem]:[&>*+*]:before:right-0 @max-[40rem]:[&>*+*]:before:left-15 @max-[40rem]:[&>*+*]:before:border-t-hairline @max-[40rem]:[&>*+*]:before:border-t-border">
+      <div className="flex flex-col gap-0.5 @max-[40rem]:gap-0 @max-[40rem]:overflow-hidden @max-[40rem]:rounded-panel @max-[40rem]:bg-panel @max-[40rem]:[&>*+*]:before:pointer-events-none @max-[40rem]:[&>*+*]:before:absolute @max-[40rem]:[&>*+*]:before:top-0 @max-[40rem]:[&>*+*]:before:right-0 @max-[40rem]:[&>*+*]:before:left-15 @max-[40rem]:[&>*+*]:before:border-t-hairline @max-[40rem]:[&>*+*]:before:border-t-border">
         {children}
       </div>
     </section>
@@ -61,7 +61,7 @@ export function PickRow(props: {
       variant="row"
       data-pick={props.id}
       aria-pressed={props.on}
-      className={`relative flex min-h-13 w-full min-w-0 animate-blur-in items-center gap-3 motion-reduce:animate-none rounded-sm px-2 py-1.5 text-left ${EASE_COLORS} active:scale-99 motion-reduce:active:scale-none focus-visible:outline-1 focus-visible:outline-ring @max-[40rem]:rounded-none @max-[40rem]:px-4 @max-[40rem]:focus-visible:-outline-offset-1 ${props.on ? "bg-selected" : "hover:bg-accent"}`}
+      className={`relative flex min-h-13 w-full min-w-0 animate-blur-in items-center gap-3 motion-reduce:animate-none rounded-item px-2 py-1.5 text-left ${EASE_COLORS} active:scale-99 motion-reduce:active:scale-none focus-visible:outline-1 focus-visible:outline-ring @max-[40rem]:rounded-none @max-[40rem]:px-4 @max-[40rem]:focus-visible:-outline-offset-1 ${props.on ? "bg-selected" : "hover:bg-accent"}`}
       onClick={props.onPick}
     >
       <span className="grid size-8 flex-none items-center justify-items-start">{props.mark}</span>
@@ -89,7 +89,7 @@ export function PickRow(props: {
 
 export function Example({ label, note, children }: { label: string; note: string; children: ReactNode }) {
   return (
-    <div className="flex min-w-0 flex-col gap-3 rounded-sm border-hairline border-border bg-background p-3 font-sans text-body">
+    <div className="flex min-w-0 flex-col gap-3 rounded-overlay border-hairline border-border/60 bg-background p-3 font-sans text-body">
       <div className="flex items-baseline justify-between gap-3 text-meta text-muted-foreground">
         <span className="min-w-0 truncate">{label}</span>
         <span className="flex-none">{note}</span>
@@ -108,7 +108,7 @@ export function CardFold({ open, row, children }: { open: boolean; row?: boolean
 }
 
 export const Said = ({ children }: { children: ReactNode }) => (
-  <p className="m-0 max-w-[85%] self-end rounded-md bg-secondary px-2.5 py-1.5 text-foreground">{children}</p>
+  <p className="m-0 max-w-[85%] self-end rounded-overlay bg-secondary px-3 py-1.5 text-foreground">{children}</p>
 )
 
 export function SampleChat({ ask, by, answer }: { ask: string; by: string; answer: string }) {
@@ -169,7 +169,7 @@ export function ExampleBoard(props: { name: string; note: string; hint: string; 
               <Button
                 variant="card"
                 aria-pressed={at === n}
-                className={`flex-1 justify-between ${EASE_COLORS} active:scale-97 motion-reduce:active:scale-none ${at === n ? "border-border-strong bg-selected" : "border-border bg-card hover:bg-accent"}`}
+                className={`flex-1 justify-between ${EASE_COLORS} active:scale-97 motion-reduce:active:scale-none ${at === n ? "border-border-strong bg-selected" : "border-transparent bg-secondary hover:bg-selected"}`}
                 onClick={() => setAt(at === n ? null : n)}
               >
                 <span className={SETTINGS_NAME}>{card.title}</span>

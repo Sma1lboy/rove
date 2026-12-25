@@ -22,11 +22,11 @@ export const PR_CHIP = "inline-flex items-center gap-1"
 export const PR_CHIP_COUNT = `min-w-[1ch] translate-y-px font-sans tabular-nums ${CAP_CENTRED}`
 export const PR_CHIP_HIT = "group -mx-2.5 -my-2 grid min-h-11 min-w-11 flex-none cursor-pointer place-items-center px-1"
 export const PR_CHIP_FACE =
-  "inline-flex items-center gap-1 whitespace-nowrap rounded-sm px-1.5 py-0.5 font-mono text-body leading-[1.3] group-hover:bg-accent group-active:bg-accent motion-safe:transition-transform motion-safe:duration-120 motion-safe:ease-out group-active:scale-97"
+  "inline-flex items-center gap-1 whitespace-nowrap rounded-control px-2 py-0.5 font-mono text-body leading-[1.3] group-hover:bg-accent group-active:bg-accent motion-safe:transition-transform motion-safe:duration-120 motion-safe:ease-out group-active:scale-97"
 export const PR_SHEET_LIST = "max-h-[60dvh] overscroll-contain"
 export const prListClass = (closing: boolean): string =>
-  `fixed z-35 flex max-h-[min(380px,60vh)] w-85 max-w-[calc(100vw-24px)] animate-pr-list-in flex-col overflow-y-auto overscroll-contain rounded-md border-hairline border-border bg-popover p-1.5 shadow-popover transition-[opacity,translate] duration-120 ease-in motion-reduce:animate-none motion-reduce:transition-none ${closing ? "-translate-x-1 opacity-0" : ""}`
-export const PR_LIST_ITEM = "flex flex-col gap-1 rounded-xs px-3 py-2 text-left font-sans enabled:hover:bg-accent"
+  `fixed z-35 flex max-h-[min(380px,60vh)] w-85 max-w-[calc(100vw-24px)] animate-pr-list-in flex-col overflow-y-auto overscroll-contain rounded-overlay border-hairline border-border/60 bg-popover p-1.5 shadow-popover transition-[opacity,translate] duration-120 ease-in motion-reduce:animate-none motion-reduce:transition-none ${closing ? "-translate-x-1 opacity-0" : ""}`
+export const PR_LIST_ITEM = "flex flex-col gap-1 rounded-item px-3 py-2 text-left font-sans enabled:hover:bg-accent"
 export const PR_LIST_TITLE = "truncate font-semibold text-foreground"
 export const PR_LIST_LINE = "flex items-baseline gap-0 text-meta leading-[inherit] whitespace-nowrap"
 export const PR_LIST_STATE = "inline-flex items-baseline gap-1.25"
@@ -48,7 +48,7 @@ export const RAIL_SEARCH_FIELD =
 export const RAIL_EMPTY = "m-0 px-2 py-3 font-sans text-meta text-subtle-foreground"
 export const RAIL_BODY_WRAP = "relative flex min-h-0 flex-1 flex-col"
 export const railPickBar = (open: boolean): string =>
-  `absolute inset-x-1.5 bottom-2 rounded-md narrow:bottom-[calc(--spacing(2)+var(--tabs-h,0px))] border-hairline border-border bg-popover p-1 shadow-popover transition-[opacity,translate] motion-reduce:transition-none narrow:inset-x-2 ${open ? "duration-160 ease-snap" : "pointer-events-none translate-y-2 opacity-0 duration-120 ease-in"}`
+  `absolute inset-x-1.5 bottom-2 rounded-overlay narrow:bottom-[calc(--spacing(2)+var(--tabs-h,0px))] border-hairline border-border/60 bg-popover p-1.5 shadow-popover transition-[opacity,translate] motion-reduce:transition-none narrow:inset-x-2 ${open ? "duration-160 ease-snap" : "pointer-events-none translate-y-2 opacity-0 duration-120 ease-in"}`
 export const railBody = (sorting: boolean): string =>
   `flex-1 overflow-y-auto px-1.5 pt-1 pb-14 narrow:px-0 narrow:pb-[calc(--spacing(16)+var(--tabs-h,0px))] scrollbar-none ${sorting ? "[&_[data-row]]:[transition:transform_150ms_ease-out,scale_150ms_ease-out,opacity_150ms_ease-out] motion-reduce:[&_[data-row]]:transition-none [&_[data-row]]:[box-shadow:none]! [&_[data-row]:not([data-lifted])]:opacity-45 [&_[data-row]:hover:not([data-lifted],.bg-selected,.bg-primary-soft)]:bg-transparent [&_*]:cursor-grabbing!" : ""}`
 export const RAIL_CURSOR =
@@ -57,12 +57,12 @@ export const RAIL_CURSOR =
 export const projectHead = (o: { moving: boolean; dragging: boolean; grab: boolean; section?: boolean }): string =>
   `group/head mx-2 narrow:mx-4 mb-1 flex items-center gap-1 font-sans text-meta normal-nums ${o.section ? "mt-2 pl-2 font-medium" : "mt-1.5 font-semibold not-first:mt-4.5"} ${o.dragging ? "origin-left scale-[1.03] cursor-grabbing text-foreground motion-reduce:scale-none" : "text-subtle-foreground"} ${o.grab && !o.dragging ? "cursor-grab [&>button:first-child]:cursor-grab" : ""} ${o.moving ? "bg-primary-soft after:font-mono after:text-meta after:font-medium after:normal-nums after:text-primary after:content-['move']" : ""}`
 const PROJECT_BUTTON =
-  "inline-flex min-w-0 cursor-pointer items-center gap-1 rounded-xs border-none bg-transparent px-1 py-0.5 text-inherit [font:inherit] hover:text-foreground touch:min-h-11"
+  "inline-flex min-w-0 cursor-pointer items-center gap-1 rounded-control border-none bg-transparent px-1 py-0.5 text-inherit [font:inherit] hover:text-foreground touch:min-h-11"
 export const PROJECT_NAME = `-ml-1 ${PROJECT_BUTTON}`
 export const PROJECT_TOGGLE = `group/toggle touch:min-w-11 ${PROJECT_BUTTON}`
 export const projectChevron = (folded: boolean): string =>
   folded ? "" : "opacity-0 group-hover/head:opacity-100 group-focus-visible/toggle:opacity-100 touch:opacity-100"
 export const PROJECT_TOOLS = "-mr-[4.5px] ml-auto flex shrink-0 items-center narrow:-mr-0.5"
 const HEAD_ACTION =
-  "flex size-5 shrink-0 items-center justify-center cursor-pointer rounded-xs border-none bg-transparent text-muted-foreground hover:bg-accent hover:text-foreground touch:size-11"
+  "flex size-5 shrink-0 items-center justify-center cursor-pointer rounded-control border-none bg-transparent text-muted-foreground hover:bg-accent hover:text-foreground touch:size-11"
 export const PROJECT_ADD = `${HEAD_ACTION} opacity-0 group-hover/head:opacity-100 focus-visible:opacity-100 touch:opacity-100`

@@ -33,7 +33,7 @@ export function TableFilters(props: {
         <input
           // biome-ignore lint/a11y/noAutofocus: the person has just asked for this filter
           autoFocus={filter.value === ""}
-          className={`${FIELD_FRAME} ${FORM_HEIGHT} min-w-0 flex-1 px-2.5 font-sans text-meta narrow:text-body`}
+          className={`${FIELD_FRAME} ${FORM_HEIGHT} min-w-0 flex-1 px-3 font-sans text-meta narrow:text-body`}
           value={filter.value}
           spellCheck={false}
           autoCapitalize="off"

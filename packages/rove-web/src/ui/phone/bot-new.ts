@@ -2,7 +2,7 @@ import { OVERLAY_BASE } from "@sma1lboy/rove-ui/dialog-recipes.ts"
 import { GROW } from "@sma1lboy/rove-ui/grow.ts"
 
 export const nbOverlay = (covered: boolean): string =>
-  `${OVERLAY_BASE} top-(--vvt,0px) bottom-auto h-(--vvh,100dvh) pt-0! ${covered ? "bg-background" : "bg-transparent"}`
+  `${OVERLAY_BASE} top-(--vvt,0px) bottom-auto h-(--vvh,100dvh) pt-0! [--paper:var(--canvas)] ${covered ? "bg-background" : "bg-transparent"}`
 export const NB_SCREEN =
   "dialog m-0 flex h-full max-h-none w-screen translate-x-[var(--back-x,0px)] max-w-none flex-col overflow-x-hidden border-0 bg-background p-0 text-inherit focus:outline-none motion-safe:animate-sheet-in [.is-leaving_&]:animate-sheet-out"
 export const NB_TOP = "flex-none px-3 pt-[calc(env(safe-area-inset-top)+--spacing(1))]"
@@ -30,4 +30,4 @@ export const NB_RUNS_SUB = "text-meta leading-[1.3] text-muted-foreground"
 export const NB_RUNS_SHEET = "flex min-h-0 flex-col gap-2 overflow-y-auto px-3 pb-1"
 
 export const NB_ROLE = "flex items-center pr-2"
-export const NB_LOOK_BODY = "flex min-h-0 flex-1 flex-col px-5 pt-1 [--color-popover:var(--color-card)]"
+export const NB_LOOK_BODY = "flex min-h-0 flex-1 flex-col px-5 pt-1"

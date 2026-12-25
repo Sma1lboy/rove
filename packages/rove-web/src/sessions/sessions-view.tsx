@@ -308,7 +308,7 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
                 <label
                   key={task.id}
                   data-row={index}
-                  className={`flex shrink-0 items-center gap-2 rounded-sm px-2.5 py-1.5 ${PG_CARD_ROW} narrow:min-h-16 narrow:gap-3 narrow:px-4 narrow:not-first:before:left-12 ${checked ? "bg-menu" : "hover:bg-hover"} ${why ? "cursor-default" : "cursor-pointer"}`}
+                  className={`flex shrink-0 items-center gap-2 rounded-item px-2.5 py-1.5 ${PG_CARD_ROW} narrow:min-h-16 narrow:gap-3 narrow:px-4 narrow:not-first:before:left-12 ${checked ? "bg-menu" : "hover:bg-hover"} ${why ? "cursor-default" : "cursor-pointer"}`}
                 >
                   <Checkbox
                     aria-label={task.label}

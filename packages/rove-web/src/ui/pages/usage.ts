@@ -22,7 +22,7 @@ export const USG_LEADER = "min-w-[2ch] flex-1 -translate-y-0.75 border-b-hairlin
 export const USG_USD =
   "inline-block min-w-[11ch] pl-[2ch] text-right text-subtle-foreground narrow:min-w-[8ch] narrow:pl-[1ch]"
 export const USG_SUB = "pl-[2ch] text-subtle-foreground"
-export const USG_ITEM = "-mx-[1ch] block rounded-sm px-[1ch] py-0.5 text-left"
+export const USG_ITEM = "-mx-[1ch] block rounded-item px-[1ch] py-0.5 text-left"
 export const USG_ITEM_OPEN = `${USG_ITEM} w-[calc(100%+2ch)] cursor-pointer hover:bg-accent focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-ring`
 
 export const USG_DAY =
@@ -36,10 +36,9 @@ export const USG_SWATCH = "mr-[1ch] inline-block size-2 align-baseline"
 export const USG_QUOTA_HEAD = "mb-2 flex flex-wrap items-center justify-between gap-x-[4ch] gap-y-1"
 export const USG_QUOTA_TOOLS = "flex items-center gap-[1ch]"
 export const USG_CARDS = "columns-[56ch] gap-4"
-export const USG_CARD =
-  "mb-4 flex min-w-0 break-inside-avoid flex-col gap-1.5 rounded-sm border-hairline border-border-strong p-3"
+export const USG_CARD = "mb-4 flex min-w-0 break-inside-avoid flex-col gap-1.5 rounded-panel bg-panel p-4"
 export const USG_CARD_HEAD = "flex items-baseline justify-between gap-[2ch]"
-const USG_ROW = "flex w-full flex-wrap items-center gap-x-[2ch] rounded-sm py-0.5 text-left whitespace-nowrap"
+const USG_ROW = "flex w-full flex-wrap items-center gap-x-[2ch] rounded-item py-0.5 text-left whitespace-nowrap"
 export const USG_ROW_OPEN = `${USG_ROW} hover:bg-accent`
 export const USG_ROW_NAME = "flex min-w-[min(100%,20ch)] flex-1 items-center gap-[1ch]"
 export const USG_ROW_NAME_TIGHT = `${USG_ROW_NAME} narrow:min-w-full`

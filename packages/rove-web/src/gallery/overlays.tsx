@@ -292,7 +292,7 @@ function Popovers() {
             { id: "sandbox", label: "Sandbox", dim: true },
           ]}
         />
-        <div className="w-56 rounded-md border-hairline border-line bg-raised p-1">
+        <div className="w-56 rounded-overlay border-hairline border-line/60 bg-popover p-1">
           <MenuBackRow label={depth === 1 ? "Models" : "Effort"} onClick={() => setDepth(depth === 1 ? 2 : 1)} />
           <p className="m-0 px-2 py-1 text-meta text-subtle">Press the row to go back a level.</p>
         </div>
@@ -356,7 +356,7 @@ function Sheets() {
       <Tile name="NavButton, CountBadge, DialogClose" from="ui/controls/nav-button.tsx">
         <NavButton kind="back" label="Back" onClick={() => setCount(count + 1)} />
         <NavButton kind="close" label="Close" onClick={() => setCount(0)} />
-        <span className="relative inline-block size-6 rounded-sm bg-raised">
+        <span className="relative inline-block size-6 rounded-item bg-inset">
           <CountBadge count={count} />
         </span>
         <DialogClose onClick={() => setCount(0)} />

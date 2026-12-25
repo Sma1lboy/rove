@@ -83,7 +83,7 @@ export function Secret({ label, value }: { label: string; value: string }) {
     <div className={FIELD}>
       <span className={FIELD_LABEL}>{label}</span>
       <div className="flex min-w-0 items-start gap-2">
-        <code className="min-w-0 flex-1 select-all break-all rounded-sm bg-inset px-2 py-1 text-meta">{value}</code>
+        <code className="min-w-0 flex-1 select-all break-all rounded-item bg-inset px-2.5 py-1 text-meta">{value}</code>
         <CopyButton label={c("inboxCopy")} text={value}>
           {c("inboxCopy")}
         </CopyButton>

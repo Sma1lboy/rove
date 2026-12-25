@@ -32,7 +32,7 @@ function LoadSwitch() {
   return (
     <div
       data-demo-load
-      className={`fixed bottom-3 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-md p-1.5 ${glass()}`}
+      className={`fixed bottom-3 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-overlay p-1.5 ${glass()}`}
     >
       <Segmented
         label={tFrom(COPY, "label")}
