@@ -100,9 +100,7 @@ function Face({ m, task, me }: { m: GroupMsg; task: (id: string) => TaskRow | un
     ) : (
       <OwnerAvatar className={FACE} />
     )
-  return (
-    <BotAvatar task={task(m.who.taskId) ?? { repo: m.who.id }} action={m.live ? "working" : "idle"} className={FACE} />
-  )
+  return <BotAvatar task={task(m.who.taskId) ?? { repo: m.who.id }} className={FACE} />
 }
 
 type Speaker = Pick<StreamActions, "model"> & { readonly task: (id: string) => TaskRow | undefined }

@@ -3,15 +3,7 @@ import type { CSSProperties } from "react"
 import { useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { isBot } from "../bots/bots.ts"
-import {
-  POINTER_DRAG,
-  type PointerHit,
-  edgeScroll,
-  hitOf,
-  pointAt,
-  releaseOf,
-  useMouseDrag,
-} from "../lib/drag-pointer.ts"
+import { POINTER_DRAG, type PointerHit, edgeScroll, hitOf, pointAt, useMouseDrag } from "../lib/drag-pointer.ts"
 import { useDropSettle } from "../lib/drop-settle.ts"
 import type { AppModel } from "../model.ts"
 import { tc } from "../shell/tui-copy.ts"
@@ -225,7 +217,6 @@ export function useRowDrag(
     slots.current = measureRowSlots(railBody.current)
     blockHeight.current = rowBlockHeight(rows, from, slots.current)
     lastY.current = y + (railBody.current?.scrollTop ?? 0)
-    lastHit.current = null
     set({
       fromRow: current.id,
       from: task,
@@ -235,7 +226,7 @@ export function useRowDrag(
       project: current.kind === "project",
     })
   }
-  const over = (hit: PointerHit | null, lettingGo = false) => {
+  const over = (hit: PointerHit | null) => {
     const now = live.current
     const body = railBody.current
     if (!now || !body || !hit) return
@@ -246,11 +237,6 @@ export function useRowDrag(
       return
     }
     const sliding = hit.target.closest("[data-row]") ? [] : slides(body)
-    if (sliding.length > 0 && lettingGo) {
-      for (const slide of sliding) slide.finish()
-      over(pointAt(hit.x, hit.y))
-      return
-    }
     if (sliding.length > 0) {
       void Promise.allSettled(sliding.map((a) => a.finished)).then(() => {
         if (lastHit.current === hit) over(pointAt(hit.x, hit.y))
@@ -272,8 +258,6 @@ export function useRowDrag(
     if (next) set(next)
   }
   const drop = (hit: PointerHit | null) => {
-    const last = lastHit.current
-    if (last?.x !== hit?.x || last?.y !== hit?.y || !last?.target?.closest("[data-row]")) over(hit, true)
     const now = live.current
     if (!now) return
     if (!hit?.target || !railBody.current?.contains(hit.target)) {
@@ -293,7 +277,7 @@ export function useRowDrag(
       if (row) start(row, (e.activatorEvent as MouseEvent).clientY)
     },
     onDragMove: (e) => over(hitOf(e)),
-    onDragEnd: (e) => drop(releaseOf(e)),
+    onDragEnd: (e) => drop(hitOf(e)),
     onDragCancel: () => live.current && set(null),
   }
   return {

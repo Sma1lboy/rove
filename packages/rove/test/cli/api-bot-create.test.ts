@@ -296,27 +296,27 @@ it("a bot nobody gave a face gets one no other bot wears; the Rove bot keeps its
   for (const name of ["One", "Two", "Three"]) await invokeVerb("bot-create", ["--name", name], { client })
   await invokeVerb("bot-create", ["--template", "rove"], { client })
   const looks = ["one", "two", "three"].map((id) => getBot(id)?.look)
-  expect(looks.every((look) => look?.shape && look.color)).toBe(true)
-  expect(new Set(looks.map((look) => look?.shape)).size).toBe(3)
+  expect(looks.every((look) => look?.hair && look.color)).toBe(true)
+  expect(new Set(looks.map((look) => look?.hair)).size).toBe(3)
   expect(new Set(looks.map((look) => look?.color)).size).toBe(3)
   expect(getBot("rove")?.look).toBeUndefined()
 })
 
 it("a part that does not exist is refused with the ones that do, and nothing is made or changed", async () => {
   const make = (look: string) => invokeVerb("bot-create", ["--name", "Scout", "--look", look], { client })
-  await expect(make('{"shape":"clowd"}')).rejects.toMatchObject({
+  await expect(make('{"hair":"bobb"}')).rejects.toMatchObject({
     code: "BAD_BOT",
-    message: expect.stringContaining("circle, pebble, squircle"),
+    message: expect.stringContaining("short, long, bob"),
   })
   await expect(make('{"acc":["glasses","monocle"]}')).rejects.toThrow(/"monocle".*headphones/)
   await expect(make('{"color":"teal"}')).rejects.toThrow(/"teal".*#rrggbb/)
-  await expect(make('{"hat":"cap"}')).rejects.toThrow(/"hat".*shape/)
+  await expect(make('{"hat":"cap"}')).rejects.toThrow(/"hat".*acc/)
   expect(getBot("scout")).toBeNull()
-  await make('{"shape":"cloud","color":"#123ABC"}')
-  await expect(invokeVerb("bot-look", ["--id", "scout", "--look", '{"shape":"clowd"}'], { client })).rejects.toThrow(
-    /circle, pebble, squircle/,
+  await make('{"hair":"bun","color":"#123ABC"}')
+  await expect(invokeVerb("bot-look", ["--id", "scout", "--look", '{"hair":"bobb"}'], { client })).rejects.toThrow(
+    /short, long, bob/,
   )
-  expect(getBot("scout")?.look).toEqual({ shape: "cloud", color: "#123ABC" })
+  expect(getBot("scout")?.look).toEqual({ hair: "bun", color: "#123ABC" })
 })
 
 it("bot-look lists the parts and what each bot wears, and changes one bot's face", async () => {
@@ -325,8 +325,8 @@ it("bot-look lists the parts and what each bot wears, and changes one bot's face
     parts: LOOK_PARTS,
     bots: [{ id: "scout", name: "Scout", look: { hair: "bun" } }],
   })
-  await invokeVerb("bot-look", ["--id", "scout", "--look", '{"color":"#3fa860","face":"shy"}'], { client })
-  expect(getBot("scout")?.look).toEqual({ color: "#3fa860", face: "shy" })
+  await invokeVerb("bot-look", ["--id", "scout", "--look", '{"color":"#3fa860","acc":["cap"]}'], { client })
+  expect(getBot("scout")?.look).toEqual({ color: "#3fa860", acc: ["cap"] })
   for (const args of [
     ["--id", "scout"],
     ["--look", "{}"],
@@ -353,7 +353,7 @@ it("a package's own face is used; one with unknown parts installs with an automa
     return getBot(id)?.look
   }
   expect(await install("own", { hair: "curly", acc: ["star"] })).toEqual({ hair: "curly", acc: ["star"] })
-  expect(await install("newer", { hair: "from-the-future" })).toMatchObject({ shape: "circle" })
+  expect(await install("newer", { hair: "from-the-future" })).toMatchObject({ hair: "short" })
   expect(await install("told", { hair: "curly" }, "--look", '{"hair":"side"}')).toEqual({ hair: "side" })
 })
 

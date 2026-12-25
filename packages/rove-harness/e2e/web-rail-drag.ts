@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test"
-import { engine, flick } from "./browser.ts"
+import { engine } from "./browser.ts"
 import { step } from "./steps.ts"
 import { checkRowDraws, countRowDraws } from "./web-row-draws.ts"
 import { openWebSite } from "./web-site.ts"
@@ -225,26 +225,6 @@ try {
   await page.waitForTimeout(300)
   await check("across workspaces", { order: tasks.order }, "T-")
   expect("across workspaces writes nothing", (await writes(from)).length === 0, await writes(from))
-  from = await mark()
-  await lift("T-WAIT")
-  await over("T-REV", "bottom", "T-")
-  await flick(page, idle.x + 60, idle.y + 10)
-  await page.mouse.up()
-  await page.waitForTimeout(300)
-  await check("let go in another workspace before the last move is drawn", { order: tasks.order }, "T-")
-  expect("a quick let go in another workspace writes nothing", (await writes(from)).length === 0, await writes(from))
-  await page.waitForTimeout(3500)
-
-  await lift("T-WAIT")
-  const rev = await row("T-REV").boundingBox()
-  if (!rev) throw new Error("no T-REV")
-  await flick(page, rev.x + rev.width / 2, rev.y + rev.height - 4)
-  await page.mouse.up()
-  await page.waitForTimeout(600)
-  expect("a quick let go in its own workspace lands where it was let go", below((await state("T-")).order), await state("T-"))
-  await page.waitForTimeout(3500)
-
-  from = await mark()
   await lift("B-MOMO")
   await page.mouse.move(work.x + 60, work.y + 10, { steps: 8 })
   await page.mouse.up()

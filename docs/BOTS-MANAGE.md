@@ -28,7 +28,7 @@ A bot renames itself only when you ask it to. `rove api update --title` run insi
 
 ```bash
 rove api bot-look                                   # every part, and what each bot wears
-rove api bot-look --id scout --look '{"shape":"cloud","color":"#3ecf8e"}'
+rove api bot-look --id scout --look '{"hair":"bun","color":"#3fa860"}'
 ```
 
 The new look replaces the old one whole. See [Faces and custom avatars](BOTS-PANEL.md#faces-and-custom-avatars).

@@ -1,12 +1,12 @@
 import { freeLook } from "@sma1lboy/rove-core/bots/look.ts"
 import { t } from "../i18n/index.ts"
-import { BOT_WAKE, type BotLook } from "./bots.ts"
+import { BOT_WAKE, type BotLook, HAIR_COLORS } from "./bots.ts"
 
 export const ROLES = {
-  prs: { shape: "circle", color: "#2fbfa0" },
-  brief: { shape: "squircle", color: "#f08a24" },
-  research: { shape: "cloud", color: "#8b5cf6" },
-  review: { shape: "triangle", color: "#3ecf8e" },
+  prs: { hair: "short", color: HAIR_COLORS[0] },
+  brief: { hair: "bob", color: HAIR_COLORS[1] },
+  research: { hair: "curly", color: HAIR_COLORS[2] },
+  review: { hair: "spiky", color: HAIR_COLORS[5] },
 } as const satisfies Record<string, BotLook>
 export type Role = keyof typeof ROLES
 export type Start = Role | "rove" | "own"
