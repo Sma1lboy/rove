@@ -194,13 +194,19 @@ async function states(context: BrowserContext, A: string, phone = false): Promis
   const where = phone ? "phone" : "desktop"
   const names = { locked: `locked-${where}.md`, kept: `kept-${where}.md` }
   const copy = `/docs/kept-${where}.rove-1a2b3c4d.md`
+  let heldReads: (() => void)[] | null = null
   await context.routeWebSocket(/\/ws/, (ws) => {
     const server = ws.connectToServer()
     const writes = new Set<unknown>()
     ws.onMessage((raw) => {
       const sent = typeof raw === "string" ? JSON.parse(raw) : null
+      if (heldReads && sent?.op === "doc.read") return void heldReads.push(() => server.send(raw))
       if (sent?.op === "doc.write") writes.add(sent.id)
       server.send(raw)
+      if (heldReads && sent?.op === "doc.write") {
+        for (const send of heldReads) send()
+        heldReads = null
+      }
     })
     server.onMessage((raw) => {
       const got = typeof raw === "string" && raw.startsWith("{") ? JSON.parse(raw) : null
@@ -232,6 +238,7 @@ async function states(context: BrowserContext, A: string, phone = false): Promis
   await open(page, names.kept)
   await mode(page, "Edit")
   await caret(page, "First words.")
+  heldReads = []
   await page.keyboard.type(" Mine.")
   await writeFile(join(dir, names.kept), typed(" Theirs."))
   await bar(page).waitFor()
