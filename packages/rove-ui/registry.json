@@ -391,7 +391,7 @@
           "background": "#141413",
           "foreground": "#eae7df",
           "card": "#1a1917",
-          "popover": "color-mix(in oklab, var(--foreground) 6%, var(--background))",
+          "popover": "color-mix(in oklab, var(--foreground) 11%, var(--background))",
           "card-foreground": "#eae7df",
           "popover-foreground": "#eae7df",
           "secondary-foreground": "#eae7df",
