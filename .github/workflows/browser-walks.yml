@@ -62,7 +62,7 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq fonts-noto-cjk > /dev/null
-          bunx playwright install --with-deps chromium webkit > /dev/null
+          for i in 1 2 3; do timeout 240 bunx playwright install --with-deps ${{ matrix.what == 'time' && 'chromium webkit' || 'chromium' }} && break; done
           bun --filter @sma1lboy/rove-mod-sdk build
           mkdir -p "$RUNNER_TEMP/walks"
       - name: Build both
