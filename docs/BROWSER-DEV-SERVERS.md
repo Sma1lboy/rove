@@ -10,6 +10,7 @@ Over the relay, only the iPhone app opens these pages for now. In a browser or t
 
 - Only loopback ports are proxied.
 - A port you did not open yourself asks for confirmation once.
+- Links, forms, and Back and Forward stay in the project the preview shows, also with several previews open. In Safari, a form sent as `text/plain` is refused with a message.
 - Over the relay, a request body or WebSocket frame is capped at 512 KB.
 
 ## Where a preview runs
