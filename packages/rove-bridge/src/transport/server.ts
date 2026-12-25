@@ -150,6 +150,9 @@ async function handleFetch(
   if (previewed !== null) {
     return localProxy.previews.answer(req, server, previewed, `https://${req.headers.get("host")?.toLowerCase()}`)
   }
+  if (localProxy.previews.isStray(req.headers.get("host"), deps.publicHost ?? null)) {
+    return new Response("not found\n", { status: 404 })
+  }
   const upgrade = req.headers.get("upgrade")?.toLowerCase() === "websocket"
   const peer = server.requestIP(req)?.address
   const local = deps.signIn?.opens(req, peer) === true
