@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
-import { WorkflowWorld, agentSteps } from "./workflow-fixtures.ts"
+import { WorkflowWorld, agentSteps, nameOf } from "./workflow-fixtures.ts"
 
 const look = (what: string) => `await wait(agent({ engine: "omp" }, { prompt: "${what}" }))\n`
 const publish = (what: string) =>
@@ -14,10 +14,10 @@ describe("work that was already done", { timeout: 60_000 }, () => {
   })
   afterEach(() => world.dispose())
 
-  const names = () => world.turns.map((turn) => turn.prompt.split("\n", 1)[0])
+  const names = () => world.turns.map(nameOf)
 
   it("keeps an unchanged writing step whose commit is still there, although a step before it changed", async () => {
-    world.answer = (turn) => ({ summary: `did ${turn.prompt.split("\n", 1)[0]}` })
+    world.answer = (turn) => ({ summary: `did ${nameOf(turn)}` })
     const id = await world.run(look("Read A") + publish("Publish") + FAIL)
     await world.reaches(id, "failed")
     await world.workflows.resume(id, { script: `${look("Read B")}${publish("Publish")}return out` })
@@ -26,7 +26,7 @@ describe("work that was already done", { timeout: 60_000 }, () => {
   })
 
   it("finds a finished writing step again when the edited script puts another step before it", async () => {
-    world.answer = (turn) => ({ summary: `did ${turn.prompt.split("\n", 1)[0]}` })
+    world.answer = (turn) => ({ summary: `did ${nameOf(turn)}` })
     const id = await world.run(publish("Publish") + FAIL)
     await world.reaches(id, "failed")
     await world.workflows.resume(id, { script: `${look("Read A")}${publish("Publish")}return out` })
@@ -65,7 +65,7 @@ describe("work that was already done", { timeout: 60_000 }, () => {
 
   it("does not count a finished step twice toward the limit when an edited script keeps it", async () => {
     world.limits.agents = 2
-    world.answer = (turn) => ({ summary: `did ${turn.prompt.split("\n", 1)[0]}` })
+    world.answer = (turn) => ({ summary: `did ${nameOf(turn)}` })
     const id = await world.run(publish("Publish") + FAIL)
     await world.reaches(id, "failed")
     await world.workflows.resume(id, { script: `${look("Read A")}${publish("Publish")}return out` })

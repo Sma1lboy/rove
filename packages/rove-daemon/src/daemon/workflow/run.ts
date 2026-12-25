@@ -1,3 +1,4 @@
+import { mayHaveLanded } from "../contracts/protocol.ts"
 import {
   WORKFLOW_ASKS_MAX,
   WORKFLOW_CALLS_MAX,
@@ -13,20 +14,19 @@ import { serialized, writeJsonAtomic } from "../infra/json-file.ts"
 import { OWNER_ONLY_FILE_MODE } from "../infra/owner-only.ts"
 import { checkQuestion, dropQuestion } from "./ask.ts"
 import { isAfter } from "./call-path.ts"
-import { type WorkflowHost, codeOf } from "./host.ts"
-import { block, vetReplay } from "./replay-check.ts"
+import { type WorkflowContext, type WorkflowHost, codeOf, messageOf } from "./host.ts"
+import { endNotice } from "./prompts.ts"
+import { vetReplay } from "./replay-check.ts"
 import { checkSession, haltSession, openFailed, openSession } from "./session.ts"
-import { inFlight, isMoving, launches, nextToLaunch } from "./slots.ts"
+import { isMoving, launches, nextToLaunch } from "./slots.ts"
+import { block, cutOff, inFlight, isOver } from "./steps.ts"
 import { type WorkerLink, startWorker } from "./worker-link.ts"
 import { readWorkerMessage } from "./worker-message.ts"
 
 const LOGS_MAX = 500
 const LOG_TEXT_MAX = 2_000
 const OUTPUT_MAX = 8_000
-const RESULT_NOTICE_MAX = 8_000
 const NOTICE_TRIES_MAX = 40
-
-const textOf = (err: unknown): string => (err instanceof Error ? err.message : String(err))
 
 export class WorkflowRunner {
   private worker: WorkerLink | null = null
@@ -40,12 +40,15 @@ export class WorkflowRunner {
   private greeted = false
   private atLimit = false
   private closed = false
+  private readonly ctx: WorkflowContext
 
   constructor(
     readonly run: WorkflowRun,
     private readonly host: WorkflowHost,
     private readonly path: string,
-  ) {}
+  ) {
+    this.ctx = { run, host, save: () => this.save() }
+  }
 
   isLive(): boolean {
     const { status, notice, steps } = this.run
@@ -72,7 +75,11 @@ export class WorkflowRunner {
     this.idleFor = 0
     this.quietFor = 0
     for (const step of run.steps) {
-      if (!manual || step.superseded || (step.status !== "blocked" && step.status !== "stopped")) continue
+      const waits =
+        step.status === "blocked" ||
+        step.status === "stopped" ||
+        (step.status === "failed" && step.key === run.failedStep)
+      if (!manual || step.superseded || !waits) continue
       if (step.call.kind === "ask") {
         step.status = "asking"
         step.gateId = undefined
@@ -81,12 +88,15 @@ export class WorkflowRunner {
         step.status = "queued"
         step.again = true
         step.nudged = undefined
+        step.closeAt = undefined
       }
     }
     run.status = "running"
     run.reason = undefined
     run.phase = undefined
     run.output = undefined
+    run.failedStep = undefined
+    run.meta = undefined
     run.notice = undefined
     run.logs = []
     await this.save()
@@ -97,7 +107,7 @@ export class WorkflowRunner {
         try {
           this.hear(readWorkerMessage(message))
         } catch (err) {
-          this.end("failed", `the script process sent a message Rove cannot use: ${textOf(err)}`)
+          this.end("failed", `the script process sent a message Rove cannot use: ${messageOf(err)}`)
         }
       },
       output: (text) => {
@@ -124,7 +134,7 @@ export class WorkflowRunner {
 
   stopStep(name: string): boolean {
     const step = this.run.steps.find((s) => !s.superseded && (s.key === name || s.id === name))
-    if (!step || step.status === "done" || step.status === "stopped") return false
+    if (!step || isOver(step) || step.status === "stopped") return false
     this.halt(step)
     this.saveSoon()
     return true
@@ -140,9 +150,9 @@ export class WorkflowRunner {
     const { run } = this
     const now = Date.now()
     for (const step of run.steps) {
-      if (this.busy.has(step.id) || (this.waitUntil.get(step.id) ?? 0) > now) continue
+      if (this.isWaiting(step.id, now)) continue
       if (run.status === "stopping" && step.status === "running") this.halt(step)
-      if (step.status === "stopping") this.work(step, () => this.haltNow(step))
+      if (step.status === "stopping") this.work(step, () => haltSession(this.ctx, step))
       else if (step.status === "asking" && this.seen.has(step.id)) this.work(step, () => this.checkAsk(step))
       else if (step.status === "running" || (step.status === "blocked" && this.seen.has(step.id)))
         this.work(step, () => this.check(step))
@@ -152,7 +162,7 @@ export class WorkflowRunner {
       this.launchReady(now)
       this.watchForRest()
     } else if (run.status === "stopping" && !run.steps.some(inFlight)) this.end("stopped", "stopped on request")
-    this.deliverNotice(now)
+    void this.deliverNotice(now)
     if (this.unsaved) this.saveSoon()
   }
 
@@ -175,9 +185,10 @@ export class WorkflowRunner {
       const link = this.worker
       this.save().then(
         () => link?.tell({ t: "init", script, args, clock, limits: this.host.limits() }),
-        (err) => this.end("failed", textOf(err)),
+        (err) => this.end("failed", messageOf(err)),
       )
     } else if (message.t === "step") this.place(message)
+    else if (message.t === "meta") run.meta = message.meta
     else if (message.t === "budget") this.limits = message.limits
     else if (message.t === "phase") run.phase = message.title.slice(0, LOG_TEXT_MAX)
     else if (message.t === "log") this.log(message.text)
@@ -186,8 +197,10 @@ export class WorkflowRunner {
         throw new RangeError(`more than ${WORKFLOW_CLOCK_MAX} clock values`)
       run.clock[message.key] = message.value
     } else if (message.t === "unclock") for (const key of message.keys) delete run.clock[key]
-    else if (message.t === "failed") this.end("failed", message.error)
-    else {
+    else if (message.t === "failed") {
+      run.failedStep = message.step
+      this.end("failed", message.error)
+    } else {
       run.result = message.result
       this.end("done")
     }
@@ -195,17 +208,19 @@ export class WorkflowRunner {
 
   private place(message: Extract<WorkerMessage, { t: "step" }>): void {
     const { run } = this
-    const { key, print, call, phase } = message
+    const { key, print, call, phase, label } = message
     this.idleFor = 0
     const known = run.steps.find((step) => step.key === key && !step.superseded)
     const full = call.kind === "agent" && (message.over || launches(run, print) >= this.effectiveLimits().agents)
     if (known && known.print === print && !known.stale) {
       known.rev = run.rev
+      known.phase = phase
+      known.label = label
       this.seen.add(known.id)
       if (known.status === "held" && !full) known.status = "queued"
       if (message.over && known.status === "queued" && !known.attempted) known.status = "held"
       if (message.over || known.status === "held") this.reachLimit()
-      else if (known.status === "done") this.worker?.tell({ t: "settled", key, value: known.value ?? null })
+      else if (isOver(known)) this.tellOutcome(known)
       return
     }
     this.checkRoom(call.kind)
@@ -219,7 +234,8 @@ export class WorkflowRunner {
       key,
       print,
       call,
-      ...(phase === undefined ? {} : { phase }),
+      phase,
+      label,
       startedAt: new Date().toISOString(),
       rev: run.rev,
       turn: 0,
@@ -246,13 +262,13 @@ export class WorkflowRunner {
 
   private supersede(step: WorkflowStep): void {
     step.superseded = true
-    if (step.status !== "done" && step.status !== "stopped") this.halt(step)
+    if (!isOver(step) && step.status !== "stopped") this.halt(step)
   }
 
   private halt(step: WorkflowStep): void {
     if (step.call.kind === "ask") dropQuestion(this.host, step)
     if (this.busy.has(step.id)) step.halt = true
-    else step.status = step.attempted ? "stopping" : "stopped"
+    else cutOff(step)
     step.note = "stopped on request"
   }
 
@@ -261,21 +277,24 @@ export class WorkflowRunner {
     this.busy.add(step.id)
     fn()
       .catch((err: unknown) => {
-        if (step.status !== "stopping") return block(step, textOf(err))
-        step.note = `still stopping: ${textOf(err)}`
-        this.pause(step)
+        if (step.status !== "stopping") return block(step, messageOf(err))
+        step.note = `still stopping: ${messageOf(err)}`
+        this.pause(step.id)
       })
       .finally(() => {
         this.busy.delete(step.id)
-        if (step.halt && step.status !== "done" && step.status !== "stopped")
-          step.status = step.attempted ? "stopping" : "stopped"
+        if (step.halt && step.status !== "done" && step.status !== "stopped") cutOff(step)
         step.halt = undefined
         if (JSON.stringify(step) !== before) this.saveSoon()
       })
   }
 
-  private pause(step: WorkflowStep): void {
-    this.waitUntil.set(step.id, Date.now() + this.host.timing.retryMs)
+  private pause(id: string): void {
+    this.waitUntil.set(id, Date.now() + this.host.timing.retryMs)
+  }
+
+  private isWaiting(id: string, now: number): boolean {
+    return this.busy.has(id) || (this.waitUntil.get(id) ?? 0) > now
   }
 
   private launchReady(now: number): void {
@@ -286,7 +305,7 @@ export class WorkflowRunner {
       const tried = step.attempted === true
       step.status = "launching"
       step.attempted = true
-      const ctx = { run: this.run, host: this.host, save: () => this.save() }
+      const { ctx } = this
       this.work(step, async () => {
         try {
           await this.save()
@@ -296,39 +315,43 @@ export class WorkflowRunner {
           await openSession(ctx, step, tried)
         } catch (err) {
           await openFailed(ctx, step, err)
+          if (isOver(step)) await this.settle(step)
         }
       })
     }
   }
 
   private async check(step: WorkflowStep): Promise<void> {
-    if (step.machine) this.pause(step)
-    const found = await checkSession({ run: this.run, host: this.host, save: () => this.save() }, step).catch((err) => {
+    if (step.machine) this.pause(step.id)
+    const found = await checkSession(this.ctx, step).catch((err) => {
       if (!step.machine) throw err
-      step.note = `could not read ${step.machine}: ${textOf(err)}`
+      step.note = `could not read ${step.machine}: ${messageOf(err)}`
       return null
     })
-    if (!found) return
+    if (!found && !isOver(step)) return
     if (!step.machine) step.closeAt = Date.now() + this.host.timing.closeMs
-    await this.settle(step, found.value)
+    await this.settle(step, found?.value)
   }
 
   private async checkAsk(step: WorkflowStep): Promise<void> {
-    const found = await checkQuestion(this.run, this.host, step, (text) => this.log(text))
+    const found = await checkQuestion(this.ctx, step, (text) => this.log(text))
     if (found) await this.settle(step, found.value)
   }
 
-  private async settle(step: WorkflowStep, value: unknown): Promise<void> {
-    step.value = value
-    step.status = "done"
-    step.note = undefined
+  private async settle(step: WorkflowStep, value?: unknown): Promise<void> {
+    if (step.status !== "failed") {
+      step.value = value
+      step.status = "done"
+      step.note = undefined
+    }
     step.endedAt = new Date().toISOString()
     await this.save()
-    if (!step.superseded && this.seen.has(step.id)) this.worker?.tell({ t: "settled", key: step.key, value })
+    const stopped = step.halt && step.status === "failed"
+    if (!step.superseded && !stopped && this.seen.has(step.id)) this.tellOutcome(step)
   }
 
-  private async haltNow(step: WorkflowStep): Promise<void> {
-    await haltSession({ run: this.run, host: this.host, save: () => this.save() }, step)
+  private tellOutcome({ key, status, value = null, note = "failed" }: WorkflowStep): void {
+    this.worker?.tell({ t: "settled", key, value, ...(status === "failed" ? { error: note } : {}) })
   }
 
   private closeEngine(step: WorkflowStep): void {
@@ -345,7 +368,7 @@ export class WorkflowRunner {
 
   private watchForRest(): void {
     const { tickMs, idleMs, settleMs } = this.host.timing
-    const open = this.run.steps.filter((s) => this.seen.has(s.id) && !s.superseded && s.status !== "done")
+    const open = this.run.steps.filter((s) => this.seen.has(s.id) && !s.superseded && !isOver(s))
     this.idleFor = open.length === 0 && !this.atLimit ? this.idleFor + tickMs : 0
     if (this.idleFor >= idleMs) {
       this.end(
@@ -376,50 +399,40 @@ export class WorkflowRunner {
       if (step.status === "asking") this.halt(step)
       else if (status === "done" && !this.seen.has(step.id) && !step.superseded && inFlight(step)) this.supersede(step)
     }
-    if (status !== "stopped") this.notify(status)
+    if (status !== "stopped") this.notify()
     this.saveSoon()
   }
 
-  private notify(status: string): void {
+  private notify(): void {
     const { run, host } = this
     if (!run.origin) return
-    const body = status === "done" ? JSON.stringify(run.result, null, 2) : (run.reason ?? "")
-    const more = `${host.apiCommand} workflow-status --run ${run.id}`
-    const next = status === "done" ? more : `${more}\nContinue: ${host.apiCommand} workflow-resume --run ${run.id}`
     run.notices += 1
     run.notice = {
-      text: `[ROVE WORKFLOW] ${run.id} ${status}.\n${body.slice(0, RESULT_NOTICE_MAX)}\nDetails: ${next}`,
+      text: endNotice(run, host.apiCommand),
       once: `workflow:${run.id}:notice:${run.notices}`,
       tries: 0,
     }
   }
 
-  private deliverNotice(now: number): void {
+  private async deliverNotice(now: number): Promise<void> {
     const { notice, origin } = this.run
-    if (!notice || !origin || this.busy.has("notice") || (this.waitUntil.get("notice") ?? 0) > now) return
+    if (!notice || !origin || this.isWaiting("notice", now)) return
     this.busy.add("notice")
     notice.tries += 1
     const tab: Record<string, string> = notice.anyTab ? {} : { tab: origin.tabId }
     const params = { "task-id": origin.taskId, ...tab, prompt: notice.text, plain: true, queue: true }
-    this.host
-      .api("send", params, { once: notice.once })
-      .then(
-        () => true,
-        (err: unknown) => {
-          if (codeOf(err) === "UNCONFIRMED" || notice.tries >= NOTICE_TRIES_MAX) {
-            logDaemonError("workflow-notice", err)
-            return true
-          }
-          if (codeOf(err).startsWith("TAB_")) notice.anyTab = true
-          this.waitUntil.set("notice", Date.now() + this.host.timing.retryMs)
-          return false
-        },
-      )
-      .then((over) => {
-        this.busy.delete("notice")
-        if (over && this.run.notice === notice) this.run.notice = undefined
-        this.saveSoon()
-      })
+    let over = true
+    try {
+      await this.host.api("send", params, { once: notice.once })
+    } catch (err) {
+      over = mayHaveLanded(err) || notice.tries >= NOTICE_TRIES_MAX
+      if (over) logDaemonError("workflow-notice", err)
+      else this.pause("notice")
+      if (codeOf(err).startsWith("TAB_")) notice.anyTab = true
+    }
+    this.busy.delete("notice")
+    if (over && this.run.notice === notice) this.run.notice = undefined
+    this.saveSoon()
   }
 
   private log(text: string): void {

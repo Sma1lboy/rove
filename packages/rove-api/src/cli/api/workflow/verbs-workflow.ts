@@ -2,8 +2,8 @@ import { readFileSync } from "node:fs"
 import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { workflowLimits } from "@sma1lboy/rove-core/state/prefs/workflow-limits.ts"
 import type { WorkflowLimits } from "@sma1lboy/rove-daemon/daemon/contracts/workflow-contracts.ts"
-import { compileWorkflow } from "@sma1lboy/rove-daemon/daemon/workflow/worker.ts"
-import { daemonOf, simpleRpc } from "../handlers/handler-helpers.ts"
+import { compileWorkflow } from "@sma1lboy/rove-daemon/daemon/workflow/script.ts"
+import { daemonOf, parseJsonFlag, simpleRpc } from "../handlers/handler-helpers.ts"
 import { ownSession } from "../runtime/dispatcher.ts"
 import { ApiError, type FlagSpec, type VerbContext, type VerbSpec, helpStep } from "../verbs/types.ts"
 
@@ -47,7 +47,7 @@ function readScript(ctx: VerbContext, verb: string): string | undefined {
     compileWorkflow(script)
   } catch (err) {
     throw new ApiError(`the script does not parse: ${errorMessage(err)}`, "BAD_SCRIPT", {
-      hint: "write plain JavaScript: no import, export or type annotations; await and return work at the top level",
+      hint: "write plain JavaScript: no import or type annotations, no export except `export const meta = { … }` as the first statement; await and return work at the top level",
     })
   }
   return script
@@ -55,12 +55,7 @@ function readScript(ctx: VerbContext, verb: string): string | undefined {
 
 function readArgs(ctx: VerbContext, verb: string): Record<string, unknown> {
   const raw = ctx.args.str("args")
-  if (raw === undefined) return {}
-  try {
-    return { args: JSON.parse(raw) }
-  } catch (err) {
-    throw new ApiError(`--args is not JSON: ${errorMessage(err)}`, "BAD_FLAG", helpStep(verb))
-  }
+  return raw === undefined ? {} : { args: parseJsonFlag(raw, "args", verb) }
 }
 
 export function estimateLine(script: string, limits: WorkflowLimits): string {
@@ -72,11 +67,11 @@ export function estimateLine(script: string, limits: WorkflowLimits): string {
     )
   const agents = Math.min(limits.agents, asked("agents"))
   const parallel = Math.min(limits.parallel, asked("parallel"))
-  const repeats = /\b(for|while|parallel|map|forEach|function)\b|=>/.test(script)
+  const repeats = /\b(for|while|parallel|pipeline|map|forEach|function)\b|=>/.test(script)
   const most = repeats ? agents : Math.min(agents, calls)
   return [
     `Estimate: agent() is written ${calls} time(s)${repeats ? ", and loops or functions may repeat it" : ""}`,
-    `engines ${engines.join(", ") || "chosen at run time"}`,
+    `engines ${engines.join(", ") || "the calling session's, or chosen at run time"}`,
     `at most ${agents} agent() calls, ${parallel} at once`,
     ...(most >= LARGE_RUN ? ["this can become a large run; budget({ agents: N }) lowers the limit"] : []),
   ].join("; ")
@@ -120,7 +115,7 @@ export const WORKFLOW_VERBS: readonly VerbSpec[] = [
     group: "drive",
     cliOnly: true,
     summary:
-      "Run a JavaScript workflow in the background. The script calls agent(), wait(), parallel(), pipe(), ask(), phase(), log() and budget(); every agent() is a real Rove session you can open. The script runs with your own permissions: it is not a sandbox. Progress is saved, so a daemon restart continues the run. Returns { runId, status, limits } at once and prints a one-line size estimate on stderr. When the run is done, failed or paused, the calling session gets one message with the result or the reason: end your turn and wait for it, do not poll.",
+      "Run a JavaScript workflow in the background. The script calls agent(), parallel(), pipeline(), ask(), phase(), log() and budget(); every agent() is a real Rove session you can open. The script runs with your own permissions: it is not a sandbox. Progress is saved, so a daemon restart continues the run. Returns { runId, status, limits } at once and prints a one-line size estimate on stderr. When the run is done, failed or paused, the calling session gets one message with the result or the reason: end your turn and wait for it, do not poll.",
     flags: [
       fileFlag(true, "The script (`-` = stdin). Plain JavaScript; top-level await and return work."),
       argsFlag("Value the script reads as `args`."),
@@ -139,7 +134,7 @@ export const WORKFLOW_VERBS: readonly VerbSpec[] = [
     group: "drive",
     cliOnly: true,
     summary:
-      "Show one workflow run: status, reason, result, log lines and every step with its session (`taskId`), status, reason and result. Without --run, lists the 20 newest runs as { runs } without their steps.",
+      "Show one workflow run: name, status, reason, result, log lines and every step with its label, phase, session (`taskId`), status, reason and result. Without --run, lists the 20 newest runs as { runs } without their steps.",
     flags: [{ ...RUN, required: false }],
     handler: (ctx) => {
       const run = ctx.args.str("run")
@@ -173,7 +168,7 @@ export const WORKFLOW_VERBS: readonly VerbSpec[] = [
     group: "drive",
     cliOnly: true,
     summary:
-      "Continue a paused, stopped or failed workflow run. The script runs again from the top, and every step whose place and input are unchanged returns its saved result instead of running again. With --file, a changed script keeps the unchanged steps before the first difference and runs the rest anew. Steps that were cut off or blocked continue in their own session. Plain JavaScript side effects in the script run again.",
+      "Continue a paused, stopped or failed workflow run. The script runs again from the top, and every step whose place and input are unchanged returns its saved result instead of running again. With --file, a changed script keeps the unchanged steps before the first difference and runs the rest anew. Steps that were cut off or blocked, and a failed step that ended the run, continue in their own session. Plain JavaScript side effects in the script run again.",
     flags: [
       RUN,
       fileFlag(false, "A changed script to continue with (`-` = stdin). Default: the script of the run."),

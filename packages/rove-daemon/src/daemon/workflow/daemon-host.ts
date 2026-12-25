@@ -1,5 +1,3 @@
-import { execFile } from "node:child_process"
-import { promisify } from "node:util"
 import { resolveRoveSpawn } from "../../client/daemon-process.ts"
 import type { Delivery } from "../contracts/delivery-contracts.ts"
 import type { ApiEnvelope, SerializedTask } from "../contracts/protocol.ts"
@@ -7,19 +5,17 @@ import type { DaemonHandlerContext } from "../handlers/handlers.ts"
 import { logDaemonError } from "../infra/crash-log.ts"
 import { prSettledInto, readPrNow } from "../pr/pr-now.ts"
 import { ptyScopeFor } from "../pty/pty-alias.ts"
-import { gitBinary } from "../worktree/git-binary.ts"
+import { runGit } from "../worktree/worktree-status-runner.ts"
 import { type SessionFacts, WORKFLOW_TIMING, type WorkflowHost } from "./host.ts"
-import { prsOfTask } from "./pull-requests.ts"
+import { prsOnRecord } from "./pull-requests.ts"
 
 const ENGINE_TAB = "tab-1"
-const GIT_OUTPUT_MAX = 32 * 1024 * 1024
 
 export const WORKFLOW_WORKER_COMMAND = "_workflow-worker"
 
-const run = promisify(execFile)
-
 async function git(cwd: string, ...args: string[]): Promise<string> {
-  const { stdout } = await run(gitBinary(), ["-C", cwd, ...args], { maxBuffer: GIT_OUTPUT_MAX })
+  const stdout = await runGit(cwd, args, new AbortController().signal)
+  if (stdout === null) throw new Error(`git ${args[0]} failed in ${cwd}`)
   return stdout.trim()
 }
 
@@ -28,7 +24,10 @@ export function daemonWorkflowHost(context: () => DaemonHandlerContext): Workflo
   const { runtime, orch } = ctx
   const api: WorkflowHost["api"] = async (verb, params, route) => {
     const envelope = await context().selfLink.request<ApiEnvelope>("api.invoke", { verb, params, ...route })
-    if (!envelope.ok) throw Object.assign(new Error(envelope.error.message), { code: envelope.error.code })
+    if (!envelope.ok) {
+      const { message, code, failure } = envelope.error
+      throw Object.assign(new Error(message), { code, failure })
+    }
     return envelope.result as Record<string, unknown>
   }
   const farFacts = async (taskId: string, machine: string): Promise<SessionFacts> => {
@@ -66,13 +65,13 @@ export function daemonWorkflowHost(context: () => DaemonHandlerContext): Workflo
     async pullRequests(taskId, machine) {
       if (machine) {
         const { task } = await api("get-task", { "task-id": taskId }, { machine })
-        return prsOfTask(task as SerializedTask)
+        return prsOnRecord(task as SerializedTask)
       }
       await readPrNow(orch, runtime, taskId, prSettledInto(context().outcomes)).catch((err) =>
         logDaemonError("workflow-pr", err),
       )
       const task = orch.getTask(taskId)
-      return task ? prsOfTask(task) : []
+      return task ? prsOnRecord(task) : []
     },
     async stopEngine(taskId) {
       if (!orch.getTask(taskId)) return

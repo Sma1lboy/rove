@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
-import { type Turn, WorkflowWorld, agentSteps } from "./workflow-fixtures.ts"
+import { type Turn, WorkflowWorld, agentSteps, nameOf } from "./workflow-fixtures.ts"
 
 const REVIEW_LOOP = `
   const draftWith = (engine, notes) =>
@@ -66,6 +66,32 @@ describe("workflow runs", { timeout: 60_000 }, () => {
     const id = await world.run(REVIEW_LOOP, ARGS)
     expect((await world.reaches(id, "done")).result).toEqual({ by: "omp", round: 1 })
     expect(world.turns.map((turn) => turn.verb)).toEqual(["add", "add", "send"])
+  })
+
+  it("checks an answer against the short schema form and says what is wrong", async () => {
+    const good = { kind: "bug", tags: ["a"], note: "n" }
+    world.answer = (turn) => ({ summary: JSON.stringify(turn.verb === "add" ? { kind: "other", tags: [1] } : good) })
+    const id = await world.run(
+      `return (await wait(agent({ engine: "omp" }, { prompt: "Sort", schema: { kind: "bug|idea", tags: ["string"], "note?": "string", by: "string" } }))).data`,
+    )
+    const paused = await world.reaches(id, "paused")
+    expect(world.turns.map((turn) => turn.verb)).toEqual(["add", "send"])
+    for (const part of ["result/kind", "result/tags/0", '"by"']) expect(world.turns[1]?.prompt).toContain(part)
+    expect(paused.reason).toContain('"by"')
+    expect(paused.reason).not.toContain("note")
+    world.answer = () => ({ summary: JSON.stringify({ kind: "idea", tags: [], by: "me" }) })
+    await world.workflows.resume(id, {})
+    expect((await world.reaches(id, "done")).result).toEqual({ kind: "idea", tags: [], by: "me" })
+  })
+
+  it("sends the end message again after a lost connection, but not when it may already be there", async () => {
+    world.failNotice = "CONNECTION_LOST"
+    await world.reaches(await world.run("return 1"), "done")
+    await world.until(() => world.notices.length >= 2)
+    world.failNotice = "TYPED_NOT_SENT"
+    const tried = world.notices.length
+    await world.until(() => !world.workflows.isActive())
+    expect(world.notices).toHaveLength(tried + 1)
   })
 
   it("does not accept a writing step while its worktree has uncommitted changes", async () => {
@@ -179,7 +205,7 @@ describe("workflow runs", { timeout: 60_000 }, () => {
   })
 
   it("reruns an edited script from the first changed step and keeps the old records", async () => {
-    world.answer = (turn) => ({ summary: turn.prompt.split("\n", 1)[0] ?? "" })
+    world.answer = (turn) => ({ summary: nameOf(turn) })
     const script = (second: string, end: string) => `
       const step = async (prompt) => (await wait(agent({ engine: "omp" }, { prompt }))).data
       const out = [await step("first"), await step("${second}"), await step("third")]
@@ -190,13 +216,7 @@ describe("workflow runs", { timeout: 60_000 }, () => {
     await world.workflows.resume(id, { script: script("changed", "return out") })
     const done = await world.reaches(id, "done")
     expect(done.result).toEqual(["first", "changed", "third"])
-    expect(world.turns.map((turn) => turn.prompt.split("\n", 1)[0])).toEqual([
-      "first",
-      "second",
-      "third",
-      "changed",
-      "third",
-    ])
+    expect(world.turns.map(nameOf)).toEqual(["first", "second", "third", "changed", "third"])
     expect(agentSteps(done).filter((step) => step.superseded)).toHaveLength(2)
     expect(world.turns[3]?.prompt).toContain(world.turns[1]?.taskId)
   })

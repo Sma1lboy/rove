@@ -46,6 +46,9 @@ export interface Delivery {
   readonly repeats?: number
 }
 
+export const missingText = ({ cause, note }: NonNullable<Delivery["missing"]>): string =>
+  note ? `${cause}: ${note}` : cause
+
 export const DELIVERY_SUMMARY_MAX_CHARS = 32_000
 export const DELIVERY_EVIDENCE_MAX_ITEMS = 50
 export const DELIVERY_EVIDENCE_MAX_CHARS = 2_000

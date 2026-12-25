@@ -1,11 +1,10 @@
-import type { WorkflowRun, WorkflowStep } from "../contracts/workflow-contracts.ts"
+import type { WorkflowStep } from "../contracts/workflow-contracts.ts"
 import { logDaemonError } from "../infra/crash-log.ts"
-import type { WorkflowHost } from "./host.ts"
-import { block } from "./replay-check.ts"
+import type { WorkflowContext, WorkflowHost } from "./host.ts"
+import { block } from "./steps.ts"
 
 export async function checkQuestion(
-  run: WorkflowRun,
-  host: WorkflowHost,
+  { run, host }: WorkflowContext,
   step: WorkflowStep,
   log: (text: string) => void,
 ): Promise<{ readonly value: string } | null> {

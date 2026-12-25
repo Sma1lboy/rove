@@ -1,33 +1,20 @@
-import type { DaemonTask, TaskPRStatus } from "../contracts/contracts.ts"
 import type { WorkflowStep } from "../contracts/workflow-contracts.ts"
-import { canonicalPrUrl } from "../pr/session-prs.ts"
+import { prUrlsIn, prsOfTask } from "../pr/session-prs.ts"
 import type { KnownPr, WorkflowHost } from "./host.ts"
 
-const PR_LINK = /https?:\/\/(?:www\.)?github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+/gi
-
-function prOf(status: TaskPRStatus | undefined, url = status?.url): KnownPr[] {
-  const name = url ?? (status?.number === undefined ? undefined : `#${status.number}`)
-  if (name === undefined) return []
-  return [{ name, state: status?.lifecycle ?? "unknown", ...(status?.headSha ? { headSha: status.headSha } : {}) }]
-}
-
-export function prsOfTask(task: Pick<DaemonTask, "prStatus" | "extraRepos" | "sessionPrs">): KnownPr[] {
-  return [
-    ...prOf(task.prStatus),
-    ...(task.extraRepos ?? []).flatMap((repo) => prOf(repo.prStatus)),
-    ...(task.sessionPrs ?? []).flatMap((pr) => prOf(pr.status, pr.url)),
-  ]
-}
-
-const prsInText = (text: string): KnownPr[] =>
-  [...text.matchAll(PR_LINK)].map(([link]) => ({ name: canonicalPrUrl(link) ?? link, state: "unknown" }))
+export const prsOnRecord = (task: Parameters<typeof prsOfTask>[0]): KnownPr[] =>
+  prsOfTask(task).flatMap(({ url, status }) => {
+    const name = url ?? (status?.number === undefined ? undefined : `#${status.number}`)
+    return name === undefined ? [] : [{ name, state: status?.lifecycle ?? "unknown", headSha: status?.headSha }]
+  })
 
 async function prsOf(host: WorkflowHost, step: WorkflowStep, reports: boolean): Promise<KnownPr[]> {
   const taskId = step.taskId ?? ""
   try {
     const rows = reports ? await host.deliveries(taskId, step.machine) : []
     const texts = rows.flatMap((row) => (row.report ? [row.report.summary, ...row.report.evidence] : []))
-    return [...(await host.pullRequests(taskId, step.machine)), ...texts.flatMap(prsInText)]
+    const named = texts.flatMap(prUrlsIn).map((name) => ({ name, state: "unknown" }))
+    return [...(await host.pullRequests(taskId, step.machine)), ...named]
   } catch {
     return [{ name: `the pull requests of session ${taskId}`, state: "not readable" }]
   }

@@ -4,23 +4,19 @@ import {
   type WorkflowCall,
   type WorkflowLimits,
 } from "../contracts/workflow-contracts.ts"
-import { recheckAgent, recheckQuestion } from "./call-spec.ts"
+import { fieldsOf, readMeta, recheckAgent, recheckQuestion } from "./call-spec.ts"
 
 const STEP_KEY = /^\d[\d.[\]]*$/
 const CLOCK_KEY = /^\d[\d.[\]]*@\d+$/
 const PRINT = /^[0-9a-f]{32}$/
 
-type Fields = Readonly<Record<string, unknown>>
-
-function fields(value: unknown, what: string): Fields {
-  if (!value || typeof value !== "object" || Array.isArray(value)) throw new TypeError(`${what} is not an object`)
-  return value as Fields
-}
-
 function text(value: unknown, what: string, form?: RegExp): string {
   if (typeof value !== "string" || (form && !form.test(value))) throw new TypeError(`${what} is not valid`)
   return value
 }
+
+const maybeText = (value: unknown, what: string, form?: RegExp): string | undefined =>
+  value === undefined ? undefined : text(value, what, form)
 
 function whole(value: unknown, what: string, least: number): number {
   if (!Number.isSafeInteger(value) || (value as number) < least) throw new TypeError(`${what} is not valid`)
@@ -28,7 +24,7 @@ function whole(value: unknown, what: string, least: number): number {
 }
 
 function readCall(value: unknown): WorkflowCall {
-  const call = fields(value, "call")
+  const call = fieldsOf(value, "call")
   if (call.kind === "agent") return { kind: "agent", agent: recheckAgent(call.agent) }
   if (call.kind === "ask") return { kind: "ask", ask: recheckQuestion(call.ask) }
   if (call.kind !== "group") throw new TypeError("call kind is not valid")
@@ -38,12 +34,12 @@ function readCall(value: unknown): WorkflowCall {
 }
 
 function readLimits(value: unknown): WorkflowLimits {
-  const { parallel, agents } = fields(value, "limits")
+  const { parallel, agents } = fieldsOf(value, "limits")
   return { parallel: whole(parallel, "parallel limit", 1), agents: whole(agents, "agents limit", 1) }
 }
 
 export function readWorkerMessage(raw: unknown): WorkerMessage {
-  const message = fields(raw, "message")
+  const message = fieldsOf(raw, "message")
   switch (message.t) {
     case "ready":
       return { t: "ready" }
@@ -53,9 +49,12 @@ export function readWorkerMessage(raw: unknown): WorkerMessage {
         key: text(message.key, "step key", STEP_KEY),
         print: text(message.print, "step print", PRINT),
         call: readCall(message.call),
-        ...(message.over === true ? { over: true } : {}),
-        ...(message.phase === undefined ? {} : { phase: text(message.phase, "step phase") }),
+        over: message.over === true || undefined,
+        phase: maybeText(message.phase, "step phase"),
+        label: maybeText(message.label, "step label"),
       }
+    case "meta":
+      return { t: "meta", meta: readMeta(message.meta) }
     case "budget":
       return { t: "budget", limits: readLimits(message.limits) }
     case "phase":
@@ -73,7 +72,11 @@ export function readWorkerMessage(raw: unknown): WorkerMessage {
     case "done":
       return { t: "done", result: message.result ?? null }
     case "failed":
-      return { t: "failed", error: text(message.error, "error") }
+      return {
+        t: "failed",
+        error: text(message.error, "error"),
+        step: maybeText(message.step, "step key", STEP_KEY),
+      }
     default:
       throw new TypeError("message type is not known")
   }

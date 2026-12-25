@@ -16,6 +16,7 @@ import {
   type Delivery,
   type DeliveryMissingCause,
   type DeliveryReport,
+  missingText,
 } from "../contracts/delivery-contracts.ts"
 import { logDaemonError } from "../infra/crash-log.ts"
 import type { AttentionInboxStore } from "./attention-inbox.ts"
@@ -62,8 +63,7 @@ export function lastRoutineFailure(
     const delivery = run.deliveryId ? deliveries.get(run.deliveryId) : undefined
     if (delivery?.report?.outcome === "failed") return { at: delivery.report.at, reason: delivery.report.summary }
     const missing = delivery?.missing
-    if (missing && missing.cause !== "rate-limited")
-      return { at: missing.at, reason: `${missing.cause}${missing.note ? `: ${missing.note}` : ""}` }
+    if (missing && missing.cause !== "rate-limited") return { at: missing.at, reason: missingText(missing) }
   }
   return undefined
 }

@@ -6,6 +6,7 @@ import { refused } from "../../runtime/file-limit.ts"
 import { requestDesktopBrowser } from "../../runtime/web-ipc.ts"
 import { F } from "../../verbs/flags.ts"
 import { ApiError, type VerbContext, type VerbSpec, helpStep } from "../../verbs/types.ts"
+import { parseJsonFlag } from "../handler-helpers.ts"
 
 const WEB_ACTIONS = ["tab", "nav", "snap", "batch", "eval", "fetch", "handoff", "screenshot"] as const
 type WebAction = (typeof WEB_ACTIONS)[number]
@@ -76,18 +77,6 @@ export function normalizeWebArgv(argv: readonly string[]): readonly string[] {
   return out
 }
 
-function parseJsonFlag<T>(raw: string, flagName: string): T {
-  try {
-    return JSON.parse(raw) as T
-  } catch (err) {
-    throw new ApiError(
-      `--${flagName} must be valid JSON: ${err instanceof Error ? err.message : String(err)}`,
-      "BAD_FLAG",
-      helpStep("web"),
-    )
-  }
-}
-
 function readBatchSteps(ctx: VerbContext): unknown[] {
   const inline = ctx.args.str("steps")
   const file = ctx.args.str("steps-file")
@@ -108,7 +97,7 @@ function readBatchSteps(ctx: VerbContext): unknown[] {
     }
   }
   if (!raw) throw new ApiError("batch requires --steps JSON (or --steps-file PATH)", "MISSING_FLAG", helpStep("web"))
-  const parsed = parseJsonFlag<unknown>(raw, file ? "steps-file" : "steps")
+  const parsed = parseJsonFlag<unknown>(raw, file ? "steps-file" : "steps", "web")
   if (!Array.isArray(parsed)) {
     throw new ApiError("batch steps must be a JSON array", "BAD_FLAG", helpStep("web"))
   }
@@ -163,7 +152,7 @@ function handleWebFetch(
   const url = ctx.args.str("url")
   if (!url) throw new ApiError("fetch requires --url", "MISSING_FLAG", helpStep("web"))
   const headersRaw = ctx.args.str("headers")
-  const headers = headersRaw ? parseJsonFlag<unknown>(headersRaw, "headers") : undefined
+  const headers = headersRaw ? parseJsonFlag<unknown>(headersRaw, "headers", "web") : undefined
   if (headers !== undefined && (typeof headers !== "object" || headers === null || Array.isArray(headers))) {
     throw new ApiError("--headers must be a JSON object", "BAD_FLAG", helpStep("web"))
   }
