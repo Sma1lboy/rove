@@ -78,7 +78,9 @@ export function TagsInput(props: {
           {(state) =>
             (state.value as string[]).map((tag) => (
               <ComboboxChip key={tag} value={tag} className={TAG}>
-                <span className="truncate">{tag}</span>
+                <span className="truncate" data-tip={tag} data-tip-cut="">
+                  {tag}
+                </span>
                 <ComboboxChipRemove aria-label={`Remove ${tag}`} className={TAG_REMOVE}>
                   <Icon name="close" size="xs" />
                 </ComboboxChipRemove>
