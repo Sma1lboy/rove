@@ -1,13 +1,13 @@
 {
   "use": "When an agent has to stop and ask before it runs a command or changes something.",
   "avoid": "Not for a question about your own action, such as deleting a session; that is ConfirmInline or ConfirmDialog.",
-  "keys": [["Tab", "Move between Deny, Always allow and Allow"], ["Enter / Space", "Answer with the focused button"]],
+  "keys": [["Tab", "Move between Deny, Always allow (when you pass onAllowAlways) and Allow"], ["Enter / Space", "Answer with the focused button"]],
   "related": ["tool-call", "confirm-inline", "dialog"],
   "zh": {
     "description": "agent 运行命令或改文件之前需要你点头时显示的卡片：它想做什么，以及 Allow、Always allow 和 Deny。回答之后收成不起眼的一行。",
     "use": "agent 在运行命令或改动东西之前必须停下来问一句时用。",
     "avoid": "确认你自己的操作（比如删除一个会话）不用它，那是 ConfirmInline 或 ConfirmDialog 的事。",
-    "keys": ["在 Deny、Always allow 和 Allow 之间移动", "用焦点所在的按钮回答"],
+    "keys": ["在 Deny、Always allow（传了 onAllowAlways 才有）和 Allow 之间移动", "用焦点所在的按钮回答"],
     "examples": {
       "high-risk": "高风险",
       "decided": "已回答"

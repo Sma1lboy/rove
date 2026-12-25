@@ -3,7 +3,7 @@
   "avoid": "For pages side by side, use Tabs or a Sidebar.",
   "keys": [
     ["Tab", "Move between the links"],
-    ["Enter", "Follow a link, or open the folded middle"],
+    ["Enter / Space", "Follow a link, or open the folded middle"],
     ["↑ ↓", "Move through the folded links"],
     ["Esc", "Close the folded links"]
   ],
