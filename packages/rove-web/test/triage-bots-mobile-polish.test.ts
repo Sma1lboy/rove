@@ -35,6 +35,7 @@ const { BridgeClient } = await import("../src/bridge.ts")
 const { resolveRemembered } = await import("../src/lib/remembered.ts")
 const { AppModel } = await import("../src/model.ts")
 const { narrowViewsFor } = await import("../src/rail/rail-chrome.tsx")
+const { hasNoRepo } = await import("../src/review/code-home.ts")
 const { freezeRowOrder } = await import("../src/rail/rail-slide.ts")
 const { allCommands } = await import("../src/shell/commands.ts")
 const { paletteMatchScore, rankPaletteTasks } = await import("../src/shell/palette-view.tsx")
@@ -151,6 +152,13 @@ describe("Mobile ergonomics and phone views sheet", () => {
     const bot = narrowViewsFor(true)
     expect(bot).toContain("bot")
     expect(bot).not.toContain("chat")
+  })
+
+  test("Diff leaves the Views sheet only when the folder is known to be outside git", () => {
+    const task = (changes?: TaskRow["changes"]) => ({ changes })
+    expect(narrowViewsFor(false, hasNoRepo(task({ unreadable: true, noRepo: true })))).not.toContain("diff")
+    for (const changes of [undefined, { unreadable: true }, { added: 0, deleted: 0 }] as const)
+      expect(narrowViewsFor(false, hasNoRepo(task(changes)))).toContain("diff")
   })
 
   test("SETTINGS_DIALOG uses --vvh and clears bottom padding when keyboard is open", () => {

@@ -32,6 +32,20 @@ bun run hooks:install           # once per clone — runs the same check on comm
 
 Worth the two seconds: the same check (`scripts/check-changeset.mjs`) runs in `pre-pr` and in `pr-gates.yml`. Once a bad package name merges, it checks every pending changeset, so **`pre-pr` on every branch cut from main fails** until someone retargets that line (PR #445, 2026-08-15). The pre-commit hook exists to move that discovery from "everyone else's CI" to "your keyboard".
 
+### 1b. Checking the frozen commit
+
+Pick the commit on `main` that will be released and stop merging. Then start three things at once; none of them waits for another:
+
+1. **The full CI**: `scripts/ci-run-for-sha.sh <commit>`. It prints the run id.
+2. **Browser walks** (`browser-walks.yml`) for what this release changes, once each.
+3. **Upgrade and go back**: last stable → this commit → last stable → this commit, in a throwaway home. It uses the package from the CI run in step 1, not the `next` build on npm: the `clean-linux-install` job uploads it as the `rove-package` artifact about two minutes in, long before the run ends (`gh run download <run id> -n rove-package`, kept 7 days). Its version is `X.Y.(Z+1)-next.<CI run number>`, stamped the way `next.yml` does it. That number is not on npm, and `gitHead` in its `package.json` names the commit.
+
+Tag when CI is green and the other two show nothing new that loses data, drops a session, fails to install or fails to open. Anything else goes under known issues or into the next release.
+
+- A red CI job is rerun once. If it passes, or the last release fails the same way, note it and go on.
+- A red walk is first compared with the last release. Rerun only the group that was red, not every walk.
+- While a release is frozen, GitHub's machines serve it first. Walks for the next release wait until it is out.
+
 ### 2. Cutting a release — on demand
 
 **Merging a PR banks its changeset; it does not cut a stable release.** A release happens when someone runs [`changesets.yml`](../.github/workflows/changesets.yml) (Actions → Changesets → Run workflow), and it consumes every changeset banked since the last one. The workflow:

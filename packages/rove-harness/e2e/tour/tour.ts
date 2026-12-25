@@ -1,7 +1,7 @@
 
 import { execFileSync } from "node:child_process"
 import { existsSync } from "node:fs"
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
+import { mkdtemp, readFile, rename, writeFile } from "node:fs/promises"
 import { homedir, tmpdir } from "node:os"
 import { basename, join, resolve } from "node:path"
 import { parseArgs } from "node:util"
@@ -58,13 +58,14 @@ const head = (dir: string) =>
 const missing = theme ? [] : uncovered()
 if (missing.length > 0) log(`manifest misses: ${missing.join(", ")}`)
 
+let passes = 0
 async function pass(checkout: string, dir: string): Promise<{ shots: Shot[]; failures: string[] }> {
   log(`building rove-web in ${checkout}`)
   sh("bun", ["run", "build"], join(checkout, "packages/rove-web"))
   const window = flags.electron ? await electronWindow(join(runRoot, "electron"), REPO) : undefined
   try {
     const homes = join(runRoot, "homes")
-    await rm(homes, { recursive: true, force: true })
+    if (existsSync(homes)) await rename(homes, `${homes}-${passes++}`)
     const result = await shoot({ checkout, out: dir, runRoot: homes, viewports, variants, filter, window, theme: theme && themeIn(checkout) }, log)
     const sha = head(checkout)
     const note = `${result.shots.length} shots of ${sha}${flags.electron ? " in the Electron window" : ""}, ${new Date().toLocaleString()}.${result.failures.length ? ` ${result.failures.length} failed: ${result.failures.join("; ")}` : ""}`
@@ -82,11 +83,13 @@ try {
     const { shots, failures } = await pass(REPO, out)
     exitCode = failures.length > 0 ? 1 : 0
     log(`\n${shots.length} shots, ${failures.length} failed, ${((Date.now() - started) / 1000).toFixed(0)}s → ${join(out, "index.html")}`)
+    log(`walk steps: ${shots.length} of ${shots.length + failures.length}, 0 skipped`)
     if (flags.share) await share(`rove-tour-${head(REPO)}`, await sharePages(shots))
   } else {
     refCheckout = join(runRoot, "ref-checkout")
     log(`checking out ${flags.compare} at ${refCheckout}`)
     sh("git", ["worktree", "add", "--detach", refCheckout, flags.compare], REPO)
+    sh("git", ["submodule", "update", "--init", "--depth", "1"], refCheckout)
     sh("bun", ["install", "--frozen-lockfile"], refCheckout)
     const before = await pass(refCheckout, join(out, "before"))
     const after = await pass(REPO, join(out, "after"))
@@ -97,12 +100,13 @@ try {
     const src = (side: "before" | "after", file: string) => `${side}/${file}`
     await writeFile(join(out, "compare.html"), comparePage(title, note, changes, src))
     log(`\n${changes.length} changed of ${after.shots.length}, ${((Date.now() - started) / 1000).toFixed(0)}s → ${join(out, "compare.html")}`)
+    log(`walk steps: ${after.shots.length} of ${after.shots.length + after.failures.length}, 0 skipped`)
     for (const c of changes) log(`  ${c.kind} ${c.shot.file}${c.pixels ? ` (${c.pixels}px)` : ""}`)
     if (flags.share && changes.length > 0) await share(`rove-ui-${head(REPO)}`, await shareCompare(title, note, changes))
   }
 } finally {
   if (refCheckout) sh("git", ["worktree", "remove", "--force", refCheckout], REPO)
-  if (!flags.keep) await rm(runRoot, { recursive: true, force: true })
+  if (!flags.keep) sh("rm", ["-rf", runRoot], REPO)
 }
 process.exit(exitCode)
 

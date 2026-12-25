@@ -12,6 +12,7 @@ import { VIEWS, showNarrowView } from "../rail/rail-chrome.tsx"
 import { stateOf } from "../rail/rail-states.ts"
 import { tabLabel } from "../rail/rail.ts"
 import { sessionTabMenu } from "../rail/row-actions.tsx"
+import { showsView } from "../review/code-home.ts"
 import { useMode } from "../sessions/task-colors.ts"
 import type { Mode } from "../settings/prefs-theme.ts"
 import { usePrefs } from "../settings/prefs.ts"
@@ -97,7 +98,7 @@ export function sessionSlotData(
     engineColor: engineColorForPack(manifest, task.engine, mode),
     statusKind: task.rowStatus?.kind ?? "idle",
     state: stateOf(task),
-    views: PANEL_KINDS.map((kind) => ({ kind, title: t(`panel.${kind}`) })),
+    views: PANEL_KINDS.filter((kind) => showsView(task, kind)).map((kind) => ({ kind, title: t(`panel.${kind}`) })),
     tabs: tabs.map((tab) => ({ id: tab.id, label: tabLabel(tab), active: tab.id === tabId })),
     activeTab: activeTab ? tabLabel(activeTab) : undefined,
     tabCount: tabs.length,

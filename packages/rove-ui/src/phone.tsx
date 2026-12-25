@@ -61,8 +61,11 @@ export function PhoneBar(props: {
   )
 }
 
-export const PHONE_LIST =
-  "flex min-h-0 w-full flex-1 flex-col gap-5 overflow-y-auto scrollbar-none px-3 pt-(--head-h,0px) after:-mt-5 after:h-[calc(var(--list-end,2rem)+var(--tabs-h,0px))] after:flex-none after:content-[''] scroll-pt-(--head-h,0px) scroll-pb-(--tabs-h,0px)"
+const LIST_FRAME =
+  "flex min-h-0 w-full flex-1 gap-5 overflow-y-auto scrollbar-none px-3 scroll-pt-(--head-h,0px) scroll-pb-(--tabs-h,0px)"
+export const PHONE_LIST = `${LIST_FRAME} flex-col pt-(--head-h,0px) after:-mt-5 after:h-[calc(var(--list-end,2rem)+var(--tabs-h,0px))] after:flex-none after:content-['']`
+export const PHONE_LIST_UP = `${LIST_FRAME} flex-col-reverse before:-mt-5 before:h-[calc(var(--list-end,2rem)+var(--tabs-h,0px))] before:flex-none before:content-['']`
+export const PHONE_LIST_UP_HEAD = "order-1 mb-auto pt-(--head-h,0px)"
 
 export function PhoneTitle({ children, trailing }: { children: ReactNode; trailing?: ReactNode }) {
   return (
@@ -204,7 +207,7 @@ export function PhoneListRow(props: {
         </span>
       )}
       {props.lead && <span className={`${LIST_LEAD} w-8`}>{props.lead}</span>}
-      <span className={`${LIST_BODY} min-h-16 flex-col justify-center gap-0.5 py-2`} data-rule>
+      <span className={`${LIST_BODY} min-h-16 flex-col justify-center gap-1 py-2.5`} data-rule>
         <span className="flex min-w-0 items-baseline gap-3">
           <span className="line-clamp-2 min-w-0 flex-1 text-title leading-[1.25] font-medium wrap-anywhere">
             {props.title}

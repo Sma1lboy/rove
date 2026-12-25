@@ -63,6 +63,13 @@ bot-faces.chromium	chromium	site	90	16	ROVE_BOT_FACES_SHOTS=/tmp/shots bun e2e/w
 bot-faces.webkit	webkit	site webkit	120	16	ROVE_WALK_BROWSER=webkit ROVE_BOT_FACES_SHOTS=/tmp/shots bun e2e/web-bot-faces.ts
 phone-tabs.chromium	chromium	site	48		bun e2e/web-phone-tabs.ts
 phone-tabs.webkit	webkit	site webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-phone-tabs.ts
+inbox-long.chromium	chromium	site	20	11	ROVE_INBOX_SHOTS=/tmp/shots bun e2e/web-inbox-long.ts
+inbox-long.webkit	webkit	site webkit	30	11	ROVE_WALK_BROWSER=webkit ROVE_INBOX_SHOTS=/tmp/shots bun e2e/web-inbox-long.ts
+tour-phone.chromium	chromium	-	200		ROVE_TOUR_AUDIT=1 bun e2e/tour/tour.ts --viewports phone --variants light --out /tmp/shots
+tour-phone-375.chromium	chromium	-	100		ROVE_TOUR_AUDIT=1 ROVE_TOUR_PHONE=375x667 bun e2e/tour/tour.ts --viewports phone --out /tmp/shots
+tour-phone-430.chromium	chromium	-	100		ROVE_TOUR_AUDIT=1 ROVE_TOUR_PHONE=430x932 bun e2e/tour/tour.ts --viewports phone --out /tmp/shots
+tour-phone-wide.chromium	chromium	-	100		ROVE_TOUR_AUDIT=1 ROVE_TOUR_PHONE=844x390 bun e2e/tour/tour.ts --viewports phone --out /tmp/shots
+tour-desktop.chromium	chromium	-	240		bun e2e/tour/tour.ts --viewports desktop --out /tmp/shots
 bot-asks.chromium	chromium	site	8		ROVE_BOT_ASKS_SHOTS=/tmp/shots bun e2e/web-bot-asks.ts
 bot-asks.webkit	webkit	site webkit			ROVE_WALK_BROWSER=webkit ROVE_BOT_ASKS_SHOTS=/tmp/shots bun e2e/web-bot-asks.ts
 overlays.chromium	chromium	site	56		bun e2e/web-overlays.ts
@@ -139,6 +146,7 @@ away-desktop-engine-out-of-quota.both	both	web webkit			bun e2e/web-away.ts --on
 away-desktop-daemon-restart.both	both	web webkit			bun e2e/web-away.ts --only '^desktop-daemon-restart$' --out /tmp/shots/away-desktop-daemon-restart
 away-desktop-engine-found-late.both	both	web webkit	30		bun e2e/web-away.ts --only '^desktop-engine-found-late$' --out /tmp/shots/away-desktop-engine-found-late
 away-desktop-long-idle.both	both	web webkit	35		bun e2e/web-away.ts --only '^desktop-long-idle$' --out /tmp/shots/away-desktop-long-idle
+away-desktop-plain-folder.both	both	web webkit			bun e2e/web-away.ts --only '^desktop-plain-folder$' --out /tmp/shots/away-desktop-plain-folder
 away-desktop-prompt-while-away.both	both	web webkit			bun e2e/web-away.ts --only '^desktop-prompt-while-away$' --out /tmp/shots/away-desktop-prompt-while-away
 away-desktop-rebuilt.both	both	web webkit			bun e2e/web-away.ts --only '^desktop-rebuilt$' --out /tmp/shots/away-desktop-rebuilt
 away-desktop-sleep.both	both	web webkit			bun e2e/web-away.ts --only '^desktop-sleep$' --out /tmp/shots/away-desktop-sleep
@@ -151,6 +159,7 @@ away-phone-group-return.both	both	web webkit			bun e2e/web-away.ts --only '^phon
 away-phone-group-send-reconnecting.both	both	web webkit			bun e2e/web-away.ts --only '^phone-group-send-reconnecting$' --out /tmp/shots/away-phone-group-send-reconnecting
 away-phone-long-background.both	both	web webkit			bun e2e/web-away.ts --only '^phone-long-background$' --out /tmp/shots/away-phone-long-background
 away-phone-network-change.both	both	web webkit			bun e2e/web-away.ts --only '^phone-network-change$' --out /tmp/shots/away-phone-network-change
+away-phone-plain-folder.both	both	web webkit			bun e2e/web-away.ts --only '^phone-plain-folder$' --out /tmp/shots/away-phone-plain-folder
 away-phone-reply-while-away.both	both	web webkit			bun e2e/web-away.ts --only '^phone-reply-while-away$' --out /tmp/shots/away-phone-reply-while-away
 away-phone-send-then-background.both	both	web webkit			bun e2e/web-away.ts --only '^phone-send-then-background$' --out /tmp/shots/away-phone-send-then-background
 away-phone-send-then-bridge-restart.both	both	web webkit			bun e2e/web-away.ts --only '^phone-send-then-bridge-restart$' --out /tmp/shots/away-phone-send-then-bridge-restart
@@ -193,6 +202,8 @@ space-demo.chromium	chromium	-	60		bun e2e/web-space-demo.ts --out /tmp/shots
 space-demo.webkit	webkit	webkit	90		ROVE_WALK_BROWSER=webkit bun e2e/web-space-demo.ts --out /tmp/shots
 rail-load.chromium	chromium	web	40		bun e2e/web-rail-load.ts
 rail-load.webkit	webkit	web webkit	50		ROVE_WALK_BROWSER=webkit bun e2e/web-rail-load.ts
+stop-send.chromium	chromium	web		12	ROVE_SHOTS=/tmp/shots bun e2e/web-stop-send.ts
+stop-send.webkit	webkit	web webkit		12	ROVE_WALK_BROWSER=webkit ROVE_SHOTS=/tmp/shots bun e2e/web-stop-send.ts
 chat-hold.chromium	chromium	site			ROVE_SHOTS=/tmp/shots bun e2e/web-chat-hold.ts
 chat-hold.webkit	webkit	site webkit			ROVE_WALK_BROWSER=webkit ROVE_SHOTS=/tmp/shots bun e2e/web-chat-hold.ts
 message-copy.chromium	chromium	site			ROVE_SHOTS=/tmp/shots bun e2e/web-message-copy.ts

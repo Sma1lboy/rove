@@ -36,7 +36,7 @@ export function Tabs<Id extends string>({
   panelClassName,
 }: {
   tabs: readonly { id: Id; label: string }[]
-  value: Id
+  value: Id | null
   onChange: (id: Id) => void
   boxed?: boolean
   full?: boolean

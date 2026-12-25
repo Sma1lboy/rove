@@ -29,6 +29,8 @@ Channels: `latest` (stable releases), `nightly` (daily full-suite builds), and `
 
 **Updating files does not restart running processes.** Run `rove daemon restart` to reload the daemon (live sessions survive). Run `rove pty-host handoff` to move live sessions to a new PTY host; if it refuses, nothing changes, and only `rove reset` replaces the host, which ends all live sessions. Run `rove doctor` to see which process is stale.
 
+If the socket still accepts connections but Rove cannot verify its owner, restart waits for the old listener to close rather than launching a competing daemon. On Windows this can happen when a daemon started over SSH or from an elevated terminal. Run `rove daemon restart` in the original account and privilege level. `rove daemon status --json` reports `unresponsive: true` instead of a stale PID in this case.
+
 ## Launching
 
 ```bash

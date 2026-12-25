@@ -1,3 +1,6 @@
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import type { WorktreeChanges } from "@sma1lboy/rove-client/worktree/worktree-changes.ts"
 import { type Task, toTaskId } from "@sma1lboy/rove-core/types/task.ts"
 import type { WorktreeChangesPayload } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
@@ -8,7 +11,7 @@ import {
   parseAheadBehind,
   trackedWorktreePaths,
 } from "@sma1lboy/rove-daemon/daemon/worktree/worktree-changes-collector.ts"
-import { describe, expect, test, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
 
 function task(over: Omit<Partial<Task>, "id"> & { id: string }): Task {
   const { id, ...rest } = over
@@ -330,5 +333,50 @@ describe("a worktree whose git status fails", () => {
     expect(h.published.length).toBe(before)
     expect(h.published.at(-1)?.changes["/wt/a"]).toEqual({ added: 4, deleted: 0 })
     expect(h.published.at(-1)?.unreadable).toBeUndefined()
+  })
+})
+
+describe("a session whose folder is outside git", () => {
+  let root = ""
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), "rove-plain-"))
+  })
+  afterEach(() => rmSync(root, { recursive: true, force: true }))
+
+  const at = (path: string) => harness([task({ id: "a", worktreePath: path })], {})
+  const once = async (h: ReturnType<typeof harness>) => {
+    h.collector.tick()
+    await settle()
+    return h.published.at(-1)
+  }
+
+  test("is told apart, and git is not asked again until a repository is there", async () => {
+    const folder = join(root, "notes")
+    mkdirSync(folder)
+    const h = at(folder)
+    expect(await once(h)).toEqual({ changes: {}, unreadable: [folder], noRepo: [folder] })
+    await once(h)
+    expect(h.runs).toHaveLength(1)
+
+    mkdirSync(join(root, ".git"))
+    h.counts[folder] = { added: 1, deleted: 0 }
+    expect(await once(h)).toEqual({ changes: { [folder]: { added: 1, deleted: 0 } } })
+  })
+
+  test("a failed read inside a repository, or of a missing folder, says nothing about git", async () => {
+    mkdirSync(join(root, ".git"))
+    mkdirSync(join(root, "sub"))
+    for (const path of [root, join(root, "sub"), join(root, "missing")])
+      expect(await once(at(path))).toEqual({ changes: {}, unreadable: [path] })
+  })
+
+  test("a repository whose .git is removed stops showing its last counts", async () => {
+    mkdirSync(join(root, ".git"))
+    const h = at(root)
+    h.counts[root] = { added: 2, deleted: 0 }
+    await once(h)
+    rmSync(join(root, ".git"), { recursive: true })
+    Reflect.deleteProperty(h.counts, root)
+    expect(await once(h)).toEqual({ changes: {}, unreadable: [root], noRepo: [root] })
   })
 })
