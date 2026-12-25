@@ -83,6 +83,7 @@ function WindowButtons({ taskId, kind, expand }: { taskId: string; kind: PanelKi
         className={iconButton({ tool: true })}
         title={t("panel.close")}
         aria-label={t("panel.close")}
+        data-align-right="pane-end"
         onClick={() => closePanelColumn(taskId, kind)}
       >
         <Icon name="close" />

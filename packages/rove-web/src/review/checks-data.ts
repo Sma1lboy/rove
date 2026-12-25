@@ -90,3 +90,8 @@ export function mergeParts(view: {
   else if (review === "REVIEW_REQUIRED") parts.push({ key: "files.merge.reviewRequired", tone: "warning" })
   return parts
 }
+
+const URGENCY: readonly MergeTone[] = ["attention", "warning", "success"]
+export function mostUrgent<T extends { readonly tone: MergeTone }>(states: readonly T[]): T | undefined {
+  return [...states].sort((a, b) => URGENCY.indexOf(a.tone) - URGENCY.indexOf(b.tone))[0]
+}

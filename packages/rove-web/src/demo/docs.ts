@@ -78,6 +78,7 @@ export function demoDocs(op: string, args: Record<string, unknown>, now: number)
   const name = String(args.name ?? "")
   const file = files.get(name)
   if (op === "doc.list") {
+    if (args.taskId === "T-IDLE") return { dir: "/Users/demo/.rove/docs/marketing-site", docs: [] } satisfies DocList
     const docs = [...files].map(([key, { text, minutes }]) => ({
       name: key,
       path: `${DIR}/${key}`,

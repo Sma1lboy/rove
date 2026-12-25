@@ -75,6 +75,7 @@ if (query.has("bots")) {
       label: "Add retry backoff",
       title: "Add retry backoff",
       branch: "feat/retry-backoff",
+      changes: { added: 0, deleted: 0, ahead: 0, behind: 0 },
       createdAt: new Date().toISOString(),
     },
     {
@@ -112,6 +113,8 @@ if (query.has("bots")) {
   if (isObj(ops["task.tabs"]))
     ops["task.tabs"] = { ...ops["task.tabs"], ...extra.tabs, "T-MERGED": { tabs: [] }, "T-OPENING": { tabs: [] } }
   sessionStarting("T-OPENING")
+  if (isObj(ops["diff.files"]))
+    ops["diff.files"] = { ...ops["diff.files"], "T-OPENING": { files: [] }, "T-MERGED": { files: [] } }
   Object.assign(ops, extra.ops)
   if (unreadDemo && isObj(ops["task.tabs"])) {
     const yuzu = extra.tasks.find((task) => isObj(task) && task.id === "B-MOMO")

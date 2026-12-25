@@ -1,6 +1,7 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { Dots } from "@sma1lboy/rove-ui/dots.tsx"
 import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
+import { Icon, type IconName } from "@sma1lboy/rove-ui/icon.tsx"
 import { type PhoneAction, PhoneActions } from "@sma1lboy/rove-ui/phone.tsx"
 import { PENDING_BLOCK } from "@sma1lboy/rove-ui/stale.tsx"
 import { useState } from "react"
@@ -9,16 +10,25 @@ import { t } from "../i18n/index.ts"
 import { useRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
 import { askAgent } from "../new-session/engine-prefill.ts"
+import { openDiff } from "../panels/panel-state.ts"
 import { archiveFlow } from "../sessions/archive/archive-flow.tsx"
 import { fixChecksFlow, landFlow } from "../sessions/task-flows.tsx"
 import { tc } from "../shell/tui-copy.ts"
 import { menu } from "../ui.ts"
 import { PHONE_ACTION_ROW } from "../ui/phone/phone.tsx"
+import { PaneSection } from "../ui/shell/pane.tsx"
+import { TONE } from "../ui/status/tone.ts"
 import { codeHost } from "./code-home.ts"
 import { mergePrFlow } from "./merge-pr.tsx"
 import { type PrAction, asksForPr, prActions, prWait } from "./pr-strip.ts"
 
 const PR_READ_MS = 30_000
+
+const ICON: Partial<Record<PrAction, IconName>> = {
+  commit: "git-commit",
+  createPR: "git-pull-request",
+  land: "git-merge",
+}
 
 const label: Record<PrAction, (task: TaskRow) => string> = {
   commit: () => t("files.stripCommit"),
@@ -74,7 +84,7 @@ function WaitLine({ task, className }: { task: TaskRow; className: string }) {
   return (
     <p
       key={wait}
-      className={`m-0 min-w-0 px-1 font-sans text-meta whitespace-normal text-muted-foreground motion-safe:animate-fade-in ${className}`}
+      className={`m-0 min-w-0 font-sans text-meta whitespace-normal text-muted-foreground motion-safe:animate-fade-in ${className}`}
     >
       {t(`files.wait.${wait}`, { base: task.pr?.baseRef ?? "?" })}
       {NEEDS_GITHUB.has(wait) && task.pr?.url && (
@@ -86,6 +96,20 @@ function WaitLine({ task, className }: { task: TaskRow; className: string }) {
         </>
       )}
     </p>
+  )
+}
+
+function Changed({ task }: { task: TaskRow }) {
+  const changes = task.changes && "added" in task.changes ? task.changes : null
+  if (!changes || changes.added + changes.deleted === 0) return <span className="truncate">{t("files.noChanges")}</span>
+  return (
+    <>
+      <span className="truncate @max-[9rem]:sr-only">{t("files.changed")}</span>
+      <span className="flex flex-none gap-1.5 font-mono tabular-nums">
+        {changes.added > 0 && <span className={TONE.success}>+{changes.added}</span>}
+        {changes.deleted > 0 && <span className={TONE.attention}>−{changes.deleted}</span>}
+      </span>
+    </>
   )
 }
 
@@ -126,22 +150,39 @@ export function PrStrip({
         )}
       </div>
     )
+  const tools = (
+    <>
+      {reading && <span className={`mx-1.75 h-3.5 w-8 ${PENDING_BLOCK}`} aria-hidden="true" />}
+      {actions.map((action) => {
+        const icon = action === "land" && codeHost(task) ? undefined : ICON[action]
+        const busy = busyAction === action
+        return (
+          <Button
+            key={action}
+            variant={icon ? "icon" : "pill"}
+            className={`animate-fade-in motion-reduce:animate-none ${icon ? "" : "min-h-7 px-1.75"}`}
+            title={label[action](task)}
+            aria-label={label[action](task)}
+            aria-busy={busy || undefined}
+            disabled={busyAction !== null}
+            data-pr-action={action}
+            onClick={() => run(action)}
+          >
+            {!icon && label[action](task)}
+            {busy ? <Dots /> : icon && <Icon name={icon} />}
+          </Button>
+        )
+      })}
+    </>
+  )
   return (
-    <div className="flex flex-wrap justify-end gap-1.5 px-2 pb-2 font-sans text-meta whitespace-nowrap">
-      {waits && <WaitLine task={task} className="flex-1 basis-48 self-center" />}
-      {reading && <span className={`h-7 w-24 touch:h-10 ${PENDING_BLOCK}`} aria-hidden="true" />}
-      {actions.map((action) => (
-        <Button
-          key={action}
-          size="sm"
-          className="min-h-7 gap-1.5"
-          disabled={busyAction !== null}
-          onClick={() => run(action)}
-        >
-          {label[action](task)}
-          {busyAction === action && <Dots />}
-        </Button>
-      ))}
+    <div className={why ? "pl-0.5" : ""} data-pr-strip="" onKeyDown={(e) => e.stopPropagation()}>
+      <PaneSection
+        lead={<Icon name="file-diff" />}
+        title={waits ? <WaitLine task={task} className="" /> : <Changed task={task} />}
+        onPress={why ? undefined : () => openDiff({ taskId: task.id, path: ".", scope: "working" }, true)}
+        tools={tools}
+      />
     </div>
   )
 }
