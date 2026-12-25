@@ -6,7 +6,6 @@ import type { BridgeClient } from "../bridge.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import { Chip } from "../ui/controls/chip.tsx"
 import { NoteRow } from "../ui/review/note-row.tsx"
-import { PANE_SCROLL } from "../ui/shell/pane.tsx"
 import type { NoteDraft } from "./note-drafts.ts"
 import { useNoteFates } from "./note-fate.ts"
 import { type Note, type NoteFate, noteLabel } from "./review-notes.ts"
@@ -73,7 +72,7 @@ export function ReviewTray(props: {
           </Button>
         )}
       </div>
-      <div className={PANE_SCROLL}>
+      <div className="min-h-0 overflow-y-auto">
         <Fold open={open}>
           <ul className="m-0 list-none p-0 pb-1">
             {drafts.map((draft) => (

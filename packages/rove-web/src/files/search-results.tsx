@@ -21,7 +21,7 @@ import { composing } from "../terminal/composer/ime.ts"
 import { type MenuItem, openMenu } from "../ui.ts"
 import { Pending, SectionPending } from "../ui/controls/stale.tsx"
 import { rowClass } from "../ui/rail/row.ts"
-import { PANE_FADE, PANE_HINT, PANE_INSET, PANE_LEAD, PANE_NOTE, PANE_SCROLL } from "../ui/shell/pane.tsx"
+import { PANE_HINT, PANE_INSET, PANE_LEAD, PANE_NOTE } from "../ui/shell/pane.tsx"
 import { Marked } from "./marked.tsx"
 import { type ResultRow, editSearch, hitText, resultRows, retrySearch, useTextSearch } from "./text-search.ts"
 
@@ -108,7 +108,7 @@ export function SearchResults(props: {
   if (failed)
     return <SectionPending failed error={search.error ?? ""} onRetry={() => retrySearch(model.client, taskId)} />
   return (
-    <div ref={box} className={`${PANE_SCROLL} ${PANE_FADE} flex-1`}>
+    <div ref={box} className="min-h-0 flex-1 overflow-y-auto">
       {rows.length === 0 && search.state === "running" && <Pending rows={6} row="h-6" className={PANE_INSET} />}
       <div className={staleClass(search.stale)} aria-busy={search.stale || undefined}>
         {rows.slice(0, upTo).map((row, i) => {
