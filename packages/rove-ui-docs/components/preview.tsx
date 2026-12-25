@@ -8,11 +8,24 @@ import { Segmented } from "@sma1lboy/rove-ui/segmented.tsx"
 import { IconMoon, IconSun } from "@tabler/icons-react"
 import { type CSSProperties, type ReactNode, useState } from "react"
 
-export function Stage({ style, tall, children }: { style?: CSSProperties; tall?: boolean; children: ReactNode }) {
+const DARK_STAGE = "bg-canvas outline-hairline outline-border/60"
+const tone = (dark?: boolean) =>
+  dark === undefined
+    ? "bg-panel dark:bg-canvas dark:outline-hairline dark:outline-border/60"
+    : dark
+      ? DARK_STAGE
+      : "bg-panel"
+
+export function Stage({
+  style,
+  dark,
+  tall,
+  children,
+}: { style?: CSSProperties; dark?: boolean; tall?: boolean; children: ReactNode }) {
   return (
     <div
       style={style}
-      className={`flex flex-wrap items-center justify-center gap-4 rounded-panel bg-panel px-4 py-10 text-body text-foreground transition-colors duration-180 motion-reduce:transition-none sm:px-10 ${tall ? "min-h-56" : "min-h-36"} ${style ? "outline-6 outline-canvas" : ""}`}
+      className={`flex flex-wrap items-center justify-center gap-4 rounded-panel px-4 py-10 text-body text-foreground transition-colors duration-180 motion-reduce:transition-none sm:px-10 ${tall ? "min-h-56" : "min-h-36"} ${style && dark !== true ? "outline-6 outline-canvas" : ""} ${tone(dark)}`}
     >
       {children}
     </div>
@@ -35,6 +48,7 @@ function useStage() {
   return {
     look,
     dark,
+    forced: flipped ? dark : undefined,
     style,
     flipped,
     phone,
@@ -94,7 +108,7 @@ function Shown({ name, tall, stage }: { name: string; tall?: boolean; stage: Ret
   if (!Demo) return null
   if (stage.phone)
     return (
-      <div className="flex justify-center rounded-panel bg-panel p-4">
+      <div className={`flex justify-center rounded-panel p-4 ${tone(stage.forced)}`}>
         <iframe
           key={`${frameUrl(name, stage)}#${stage.run}`}
           src={frameUrl(name, stage)}
@@ -104,7 +118,7 @@ function Shown({ name, tall, stage }: { name: string; tall?: boolean; stage: Ret
       </div>
     )
   return (
-    <Stage style={stage.style} tall={tall}>
+    <Stage style={stage.style} dark={stage.forced} tall={tall}>
       <Demo key={stage.run} />
     </Stage>
   )
