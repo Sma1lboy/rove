@@ -22,7 +22,7 @@ export default function ToasterTone() {
     <>
       {(Object.keys(TEXT) as ToastTone[]).map((tone) => (
         <Button key={tone} onClick={() => showToast({ id: `${tone}-${Date.now()}`, tone, text: TEXT[tone] })}>
-          {DOT[tone] && <span className={`mr-1.5 size-1.5 flex-none rounded-full ${DOT[tone]}`} aria-hidden="true" />}
+          {DOT[tone] && <span className={`mr-1 size-1.5 flex-none rounded-full ${DOT[tone]}`} aria-hidden="true" />}
           {tone}
         </Button>
       ))}

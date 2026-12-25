@@ -357,7 +357,7 @@ export function DiffView({
                   {onReview && isChange(chunk) && (
                     <div
                       className={cn(
-                        "flex min-h-8 items-center gap-1 bg-foreground/4 px-3.5 font-sans text-meta text-subtle-foreground touch:min-h-11",
+                        "flex min-h-8 items-center gap-1 bg-foreground/4 px-4 font-sans text-meta text-subtle-foreground touch:min-h-11",
                         split && "col-span-2",
                       )}
                     >
