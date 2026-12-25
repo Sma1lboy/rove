@@ -17,7 +17,7 @@ import { absPath, bool, flag, oneOf, optOneOf, optText, tabId, taskId, text } fr
 import { SwrCache } from "../session/swr-cache.ts"
 import type { Args, BridgeApi, OpTable } from "../types.ts"
 import { gateId } from "./gates.ts"
-import { effortLevel, engineId, model } from "./tasks-shared.ts"
+import { effortLevel, engineId, model, optEffort, optModel } from "./tasks-shared.ts"
 
 const ISSUE_STATUSES = ["open", "doing", "hold", "done"] as const
 const TITLE_MAX = 300
@@ -253,8 +253,8 @@ export const pagesOps: OpTable = {
     kind: "write",
     destructive: false,
     wraps:
-      "rove api routine-create (name, optional repo — absent = no project, prompt, schedule and/or event trigger, optional existing conversation targetTask+targetTab; never a precheck)",
-    run: (args, { api }) => {
+      "rove api routine-create (name, optional repo — absent = no project, prompt, schedule and/or event trigger, optional engine+model+effort, optional existing conversation targetTask+targetTab; never a precheck)",
+    async run(args, ctx) {
       const repo = optStr(args, "repo") === undefined ? "--no-repo" : flag("repo", absPath(args, "repo"))
       const schedule = optStr(args, "schedule") === undefined ? undefined : cron(args, "schedule")
       const event = optStr(args, "event") === undefined ? undefined : eventKinds(args, "event")
@@ -281,7 +281,12 @@ export const pagesOps: OpTable = {
       if (hasTask !== hasTab) throw new BridgeError("BAD_ARGS", "targetTask and targetTab go together")
       if (hasTask)
         argv.push(flag("target-task", taskId(args, "targetTask")), flag("target-tab", tabId(args, "targetTab")))
-      return api.verb("routine-create", argv)
+      if (optStr(args, "engine") !== undefined) argv.push(flag("vendor", await engineId(args, "engine", ctx)))
+      const pinned = optModel(args)
+      const effort = optEffort(args)
+      if (pinned) argv.push(flag("model", pinned))
+      if (effort) argv.push(flag("effort", effort))
+      return ctx.api.verb("routine-create", argv)
     },
   },
   "routine.update": {

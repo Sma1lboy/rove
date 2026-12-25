@@ -12,7 +12,7 @@ To keep the terminal and the chat side by side, turn on **Settings → Appearanc
 |---|---|
 | Paperclip | Attach a file |
 | Mode | How much the engine may do without asking |
-| Engine icon | Change the engine or model |
+| Engine icon | Change the engine, model or [reasoning effort](ENGINES-PICKING.md#change-a-running-session) |
 | Ring | How full the context window is. Click to see [what fills it](#what-fills-the-context) |
 | Arrow | Send. Shows Stop while the engine works |
 

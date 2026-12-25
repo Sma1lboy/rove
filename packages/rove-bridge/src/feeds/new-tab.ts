@@ -32,8 +32,8 @@ export function newTabInvocation(
   tab: NewTabRequest,
 ): { readonly verb: "add" | "send" | "tab-new"; readonly argv: readonly string[] } {
   const command = tab.engine ? [flag("command", tab.engine)] : []
-  if (tab.model) command.push(flag("model", tab.model))
-  if (tab.effort) command.push(flag("effort", tab.effort))
+  if (tab.model !== undefined) command.push(flag("model", tab.model))
+  if (tab.effort !== undefined) command.push(flag("effort", tab.effort))
   if (tab.prompt === undefined && !tab.engine && tab.latest) command.push("--latest")
   if (tab.replaceTab !== undefined) {
     return {
@@ -74,8 +74,8 @@ export function newTabRequest(a: Args): NewTabRequest {
   const engine = optStr(a, "engine")
   const latest = optBool(a, "latest")
   const replaceTab = optStr(a, "replaceTab")
-  const model = kind === "shell" ? undefined : optModel(a)
-  const effort = kind === "shell" ? undefined : optEffort(a)
+  const model = kind === "shell" ? undefined : a.model === "" ? "" : optModel(a)
+  const effort = kind === "shell" ? undefined : a.effort === "" ? "" : optEffort(a)
   if (kind === "handoff" && (!prompt?.trim() || !engine || latest)) {
     throw new BridgeError("BAD_ARGS", "handoff needs an engine and a message")
   }
@@ -90,8 +90,8 @@ export function newTabRequest(a: Args): NewTabRequest {
     kind,
     prompt,
     engine,
-    ...(model ? { model } : {}),
-    ...(effort ? { effort } : {}),
+    ...(model === undefined ? {} : { model }),
+    ...(effort === undefined ? {} : { effort }),
     ...(type ? { type } : {}),
     ...(kind === "shell" && optBool(a, "own") ? { own: true } : {}),
     ...(latest ? { latest } : {}),

@@ -138,7 +138,7 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
   const newRoutine = (): void =>
     dialog.set(
       <RoutineComposer
-        client={model.client}
+        model={model}
         repos={[task.repo]}
         tasks={[{ id: task.id, title: task.label, repo: task.repo }]}
         defaultRepo={task.repo}

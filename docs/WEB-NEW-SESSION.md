@@ -2,7 +2,7 @@
 
 Click **New session** in the sidebar, pick a folder and an engine, type what you want done, and click the arrow.
 
-![The New session page in the web client with a folder and Worktree picked, a prompt typed, and the engine menu open on Claude, Codex, Kimi and others](assets/clients/web-new-session.png)
+![The New session page in the web client with a folder and Worktree picked, a prompt typed, and the engine menu open](assets/clients/web-new-session.png)
 
 ## Pick where it works
 
@@ -11,8 +11,8 @@ Click **New session** in the sidebar, pick a folder and an engine, type what you
 | **Choose folder** | A saved workspace, any folder, or no folder |
 | **Worktree** | On: a new branch in its own copy. Off: your current checkout |
 | Branch name | The branch the new one starts from |
-| Engine | The agent that runs, and **Compare engines** |
-| **Advanced** (the sliders) | Model, machine and start time |
+| Engine | The agent that runs, its model and reasoning effort, and **Compare engines** |
+| **Advanced** (the sliders) | Machine and start time |
 
 - To work on several repositories, Shift-click them in the folder menu.
 - To clone one, paste a GitHub URL or `owner/repo` into the folder menu.
@@ -20,7 +20,7 @@ Click **New session** in the sidebar, pick a folder and an engine, type what you
 
 ## Try several engines on one prompt
 
-Choose **Compare engines** in the engine menu and pick two or more. Each gets its own worktree and spends its own quota. When they finish, open **Compare** on their row, and read the replies, diffs, PR checks and [review verdicts](VERIFY.md) side by side.
+Choose **Compare engines** in the engine menu and pick two or more, each with its own model and effort. Each gets its own worktree and spends its own quota. When they finish, open **Compare** on their row, and read the replies, diffs, PR checks and [review verdicts](VERIFY.md) side by side.
 
 Click **Land this one** to merge the winner and archive the rest in one confirmation. The rest are archived only after the merge succeeds, and their worktrees and branches stay, uncommitted changes included. An attempt that owns a sandbox is not archived, because that would close the sandbox. **Keep this one** marks a winner without merging it.
 

@@ -244,14 +244,14 @@ export const TAB_NEW_VERB: VerbSpec = {
       type: "string",
       placeholder: "MODEL",
       description:
-        "Engine only: the model for the new conversation. Omitted = the task's own model when the tab runs the task's engine, else that engine's default.",
+        "Engine only: the model for the new conversation. Omitted = the task's own model when the tab runs the task's engine, else that engine's default; \"\" = that engine's default.",
     },
     {
       name: "effort",
       type: "string",
       placeholder: "LEVEL",
       description:
-        "Engine only: the reasoning effort for the new conversation, one of the engine's levels (`engine-list`). Omitted = the task's own level, or the nearest one the tab's engine declares.",
+        "Engine only: the reasoning effort for the new conversation, one of the engine's levels (`engine-list`). Omitted = the task's own level, or the nearest one the tab's engine declares; \"\" = the engine's default.",
     },
     {
       name: "latest",
@@ -312,8 +312,8 @@ export const TAB_NEW_VERB: VerbSpec = {
     if (ctx.args.str("line") !== undefined && kind !== "editor") {
       throw new ApiError("--line only applies to an editor tab; pass --kind editor", "BAD_FLAG", helpStep("tab-new"))
     }
-    const model = ctx.args.str("model")?.trim() || undefined
-    const effort = ctx.args.str("effort")?.trim() || undefined
+    const model = ctx.args.raw("model")?.trim()
+    const effort = ctx.args.raw("effort")?.trim()
     if ((ctx.args.str("command") || latest || model || effort) && kind !== "engine") {
       throw new ApiError(
         "--command, --model, --effort and --latest only apply to an engine tab; pass --kind engine",
@@ -341,8 +341,8 @@ export const TAB_NEW_VERB: VerbSpec = {
       if (engine && effort) assertEngineAcceptsEffort(engine, effort, recover)
       return withFirstConversationLock(taskId, async () => {
         const home = await conversationHome(daemon, ctx.runtime, task, command, {
-          ...(effort ? { effort } : {}),
-          ...(model ? { model } : {}),
+          ...(effort === undefined ? {} : { effort }),
+          ...(model === undefined ? {} : { model }),
         })
         const target = {
           id: home.task.id,

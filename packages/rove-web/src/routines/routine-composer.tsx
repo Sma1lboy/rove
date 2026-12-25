@@ -17,10 +17,14 @@ import { useGrow } from "@sma1lboy/rove-ui/grow.ts"
 import { Legend } from "@sma1lboy/rove-ui/legend.tsx"
 import { Segmented } from "@sma1lboy/rove-ui/segmented.tsx"
 import { type KeyboardEvent, useEffect, useRef, useState } from "react"
-import type { BridgeClient } from "../bridge.ts"
+import { EngineSetChip } from "../engine-pick/engine-chip.tsx"
+import { panelRows } from "../engine-pick/engine-rows.ts"
+import { type EnginePins, setPins, useEngineSets } from "../engine-pick/engine-set.ts"
 import { t } from "../i18n/index.ts"
 import { deviceHint, isTouch } from "../keys/key-hints.ts"
+import type { AppModel } from "../model.ts"
 import { capital, projectLabel, repoKey, useCopy } from "../mods/pages-kit.ts"
+import { useEngineChoice } from "../sessions/task-dialogs.tsx"
 import { cancelForm, useFormDraft } from "../terminal/composer/form-draft.ts"
 import { composing } from "../terminal/composer/ime.ts"
 import { closeDialog } from "../ui.ts"
@@ -37,7 +41,7 @@ export interface TargetTask {
   readonly repo: string
 }
 
-export function routineCreateArgs(draft: ComposerDraft) {
+export function routineCreateArgs(draft: ComposerDraft, engine: RoutineEngine = {}) {
   const trigger =
     draftTriggerMode(draft) === "event"
       ? buildEventTriggerFromDraft(draft.eventKind ?? "ci_failed", draft.eventFilter)
@@ -54,19 +58,21 @@ export function routineCreateArgs(draft: ComposerDraft) {
           ...(trigger.filter?.action ? { eventAction: trigger.filter.action } : {}),
         }
       : { schedule: draft.schedule }),
-    ...(draft.target ? { targetTask: draft.target.taskId, targetTab: draft.target.tabId } : {}),
+    ...(draft.target ? { targetTask: draft.target.taskId, targetTab: draft.target.tabId } : engine),
   }
 }
 
+export type RoutineEngine = EnginePins & { readonly engine?: string }
+
 export function RoutineComposer(props: {
-  client: BridgeClient
+  model: AppModel
   repos: readonly string[]
   tasks: readonly TargetTask[]
   defaultRepo?: string
   defaultTarget?: ComposerDraft["target"]
   editing?: Automation
   startAt?: "name" | "schedule"
-  onSubmit: (draft: ComposerDraft) => Promise<void> | void
+  onSubmit: (draft: ComposerDraft, engine: RoutineEngine) => Promise<void> | void
 }) {
   const { editing } = props
   const { auto, common } = useCopy()
@@ -86,6 +92,11 @@ export function RoutineComposer(props: {
       null,
   })
   const draft = form.now
+  const [engine, setEngine] = useState("")
+  const offered = useEngineChoice(props.model).engines
+  const engines = [{ id: "", name: t("enginePick.default"), bare: true }, ...panelRows(offered)]
+  const sets = useEngineSets(engines, engine)
+  const fresh = !editing && !draft.target
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const refs = useRef<Record<string, HTMLElement | null>>({})
@@ -108,16 +119,21 @@ export function RoutineComposer(props: {
       setBusy(true)
       setError(null)
       try {
-        await props.onSubmit({
-          name: draft.name.trim(),
-          repo: draft.repo === null ? null : draft.repo.trim(),
-          prompt: draft.prompt.trim(),
-          triggerMode,
-          schedule: draft.schedule === editing?.schedule ? draft.schedule : spaced(draft.schedule),
-          eventKind,
-          eventFilter: (draft.eventFilter ?? "").trim(),
-          ...(draft.target ? { target: draft.target } : {}),
-        })
+        const pick: RoutineEngine = fresh && engine ? { engine, ...setPins(sets.set) } : {}
+        await props.onSubmit(
+          {
+            name: draft.name.trim(),
+            repo: draft.repo === null ? null : draft.repo.trim(),
+            prompt: draft.prompt.trim(),
+            triggerMode,
+            schedule: draft.schedule === editing?.schedule ? draft.schedule : spaced(draft.schedule),
+            eventKind,
+            eventFilter: (draft.eventFilter ?? "").trim(),
+            ...(draft.target ? { target: draft.target } : {}),
+          },
+          pick,
+        )
+        if (pick.engine) sets.keep()
         form.clear()
         closeDialog()
       } catch (err) {
@@ -193,6 +209,12 @@ export function RoutineComposer(props: {
             </div>
           </>
         )}
+        {fresh && (
+          <div className={FIELD}>
+            <span className={FIELD_LABEL}>{t("enginePick.engine")}</span>
+            <EngineSetChip engines={engines} sets={sets} onEngine={setEngine} look="form" />
+          </div>
+        )}
         {!editing && draft.target && (
           <label className={FIELD}>
             <span className={`${FIELD_LABEL}`}>{auto.fieldTargetTab}</span>
@@ -242,7 +264,7 @@ export function RoutineComposer(props: {
         )}
         {triggerMode === "schedule" ? (
           <ScheduleField
-            client={props.client}
+            client={props.model.client}
             value={draft.schedule}
             paused={editing?.enabled === false}
             onChange={(schedule) => patch({ schedule })}

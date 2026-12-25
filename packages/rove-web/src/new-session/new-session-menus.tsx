@@ -22,6 +22,7 @@ export function ChipPopover(props: {
   yields?: ChipYield
   align?: "start" | "end"
   sans?: boolean
+  tall?: boolean
   chat?: boolean
   part?: string
   className?: string
@@ -38,6 +39,7 @@ export function ChipPopover(props: {
       disabled={props.disabled}
       align={props.yields === "trail" ? "end" : props.align}
       sans={props.sans}
+      tall={props.tall}
       narrow={narrow}
       wrapClassName={
         props.action

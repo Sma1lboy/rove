@@ -29,8 +29,8 @@ export function enginePayload(
   return {
     ...(choice.command ? { command: choice.command } : {}),
     ...(choice.vendor ? { vendor: choice.vendor } : {}),
-    ...(effort ? { effort } : {}),
-    ...(model ? { model } : {}),
+    ...(effort === undefined ? {} : { effort }),
+    ...(model === undefined ? {} : { model }),
     ...(profile ? { profile } : {}),
   }
 }
@@ -43,8 +43,8 @@ export interface EngineFields {
 }
 
 export function modelFor(ctx: VerbContext, engines: readonly VendorId[]): string | undefined {
-  const model = ctx.args.str("model")?.trim()
-  if (!model) return undefined
+  const model = ctx.args.raw("model")?.trim()
+  if (!model) return model
   for (const engine of new Set(engines)) {
     assertEngineAcceptsModel(engine, model, ["api", "engine-list"])
   }
@@ -52,8 +52,8 @@ export function modelFor(ctx: VerbContext, engines: readonly VendorId[]): string
 }
 
 export function effortFor(ctx: VerbContext, engines: readonly VendorId[]): string | undefined {
-  const level = ctx.args.str("effort")?.trim()
-  if (!level) return undefined
+  const level = ctx.args.raw("effort")?.trim()
+  if (!level) return level
   for (const engine of new Set(engines)) {
     assertEngineAcceptsEffort(engine, level, ["api", "engine-list"])
   }
@@ -103,7 +103,7 @@ export function roundPins(ctx: VerbContext, plan: readonly VendorId[]): Map<Vend
   const mixed = engines.length > 1
   const ownEfforts = enginePairs(ctx, "agent-efforts", plan)
   const ownModels = enginePairs(ctx, "agent-models", plan)
-  const sharedEffort = mixed ? ctx.args.str("effort")?.trim() || undefined : effortFor(ctx, engines)
+  const sharedEffort = mixed ? ctx.args.raw("effort")?.trim() : effortFor(ctx, engines)
   const unnamed = engines.filter((engine) => !ownModels.has(engine))
   const sharedModel = modelFor(ctx, unnamed)
   const pins = new Map<VendorId, EnginePins>()
@@ -112,9 +112,9 @@ export function roundPins(ctx: VerbContext, plan: readonly VendorId[]): Map<Vend
     const ownModel = ownModels.get(engine)
     if (ownEffort) assertEngineAcceptsEffort(engine, ownEffort, recover)
     if (ownModel) assertEngineAcceptsModel(engine, ownModel, recover)
-    const effort = ownEffort ?? (mixed ? nearestEffort(engine, sharedEffort) : sharedEffort)
+    const effort = ownEffort ?? (mixed && sharedEffort ? nearestEffort(engine, sharedEffort) : sharedEffort)
     const model = ownModel ?? sharedModel
-    pins.set(engine, { ...(effort ? { effort } : {}), ...(model ? { model } : {}) })
+    pins.set(engine, { ...(effort === undefined ? {} : { effort }), ...(model === undefined ? {} : { model }) })
   }
   if (mixed && sharedEffort && engines.every((engine) => !nearestEffort(engine, sharedEffort))) {
     assertEngineAcceptsEffort(engines[0] as VendorId, sharedEffort, recover)

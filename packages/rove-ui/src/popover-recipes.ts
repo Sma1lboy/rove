@@ -5,9 +5,16 @@ export const RULE = "mx-3 my-1 h-(--hairline) flex-none border-none bg-border w-
 
 export const popClass = (
   leaving = false,
-  o: { readonly align?: "start" | "end"; readonly below?: boolean; readonly sans?: boolean } = {},
+  o: {
+    readonly align?: "start" | "end"
+    readonly below?: boolean
+    readonly sans?: boolean
+    readonly tall?: boolean
+  } = {},
 ): string =>
-  `fixed top-0 left-0 z-30 flex max-h-[min(50vh,420px)] w-max max-w-[min(52ch,calc(100vw-16px))] min-w-[min(34ch,calc(100vw-16px))] flex-col overflow-hidden ${SURFACE} ${
+  `fixed top-0 left-0 z-30 flex w-max max-w-[min(52ch,calc(100vw-16px))] min-w-[min(34ch,calc(100vw-16px))] flex-col overflow-hidden ${SURFACE} ${
+    o.tall ? "max-h-[680px]" : "max-h-[min(50vh,420px)]"
+  } ${
     o.sans
       ? "font-sans text-body leading-[1.4]"
       : "font-sans text-meta leading-[1.5] font-normal not-italic normal-nums"

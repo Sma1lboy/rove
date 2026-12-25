@@ -4,9 +4,9 @@ import type { AppModel } from "../src/model.ts"
 import { createStore } from "../src/store.ts"
 import { TermComposer } from "../src/terminal/composer/term-composer.tsx"
 import { draftKey, getDraft, setDraft } from "../src/terminal/composer/term-drafts.ts"
-import { QueueList } from "../src/transcript/chat-tools.tsx"
 import { liveKey } from "../src/transcript/headless-live.ts"
 import { Outbox, type SendReply, deliver, outbox, queueRead, sendNow } from "../src/transcript/outbox.tsx"
+import { QueueList } from "../src/transcript/queue/queue-list.tsx"
 import { editLeft, removeLeft } from "../src/unsent/left-notice.tsx"
 
 const taskId = "busy"
@@ -65,6 +65,24 @@ test("a message behind a quiet turn says so and can be sent now, also when anoth
     expect(rows("turn", text)).not.toContain("queue-send-now")
   }
   expect(rows("quiet", peer)).not.toContain("Remove")
+})
+
+test("a waiting engine restart names what it changes and can only be taken back", () => {
+  const row = (waits: string) =>
+    renderToStaticMarkup(
+      <QueueList
+        items={[{ id: "q-1", tabId, text: "", waits, restart: { model: "", effort: "high" } }]}
+        unread={false}
+        onEdit={() => {}}
+        onRemove={() => {}}
+        onNow={() => {}}
+      />,
+    )
+  expect(row("turn")).toContain("Restart on the default model · high effort")
+  expect(row("turn")).toContain('aria-label="Remove"')
+  expect(row("turn")).not.toContain('aria-label="Edit"')
+  expect(row("draft")).toContain("Waits for the text in the terminal")
+  expect(row("unsure")).toContain("Restart failed")
 })
 
 test("a rejected queue request keeps the prompt for retry in the thread", async () => {

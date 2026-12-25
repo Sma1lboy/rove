@@ -140,8 +140,8 @@ function parseSendOptions(ctx: VerbContext): SendOptions {
   }
   const pick = {
     command: ctx.args.str("command"),
-    model: ctx.args.str("model")?.trim() || undefined,
-    effort: ctx.args.str("effort")?.trim() || undefined,
+    model: ctx.args.raw("model")?.trim(),
+    effort: ctx.args.raw("effort")?.trim(),
   }
   if ((pick.command || pick.model || pick.effort) && !replace) {
     throw new ApiError(

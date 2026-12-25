@@ -183,6 +183,8 @@ try {
     await page.getByRole("option", { name: "payments-api" }).click()
     await field(page, "engine").click()
     await page.getByRole("option", { name: "Codex", exact: true }).click()
+    await page.keyboard.press("Escape")
+    await page.locator("[data-engine-panel]").waitFor({ state: "hidden" })
     const composerTop = await top(page, "form[data-composer], form textarea")
 
     for (const away of ["bots", "sessions"]) {

@@ -5,6 +5,7 @@ import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { EMPTY_NOTE } from "@sma1lboy/rove-ui/popover-recipes.ts"
 import { type ReactNode, useEffect, useState } from "react"
 import { type BridgeClient, BridgeRequestError } from "../bridge.ts"
+import type { EnginePins } from "../engine-pick/engine-set.ts"
 import { t, tuiCopy, useLocale } from "../i18n/index.ts"
 import { lastReply, requestRemembered } from "../lib/remembered.ts"
 import { type MachineRow, e2bReady, machineLabel, useMachines } from "../machines/machines-view.tsx"
@@ -420,7 +421,7 @@ export async function spawnInSandbox(
   baseRef: string,
   engine: string,
   prompt: string,
-  modelId: string,
+  pins: EnginePins,
 ): Promise<string | undefined> {
   const res = await request<Spawned>("task.spawn", {
     repo,
@@ -429,7 +430,7 @@ export async function spawnInSandbox(
     prompt,
     ...(baseRef ? { baseBranch: baseRef } : {}),
     ...(engine ? { engine } : {}),
-    ...(modelId ? { model: modelId } : {}),
+    ...pins,
   })
   return taskOrLaunch(model, res)
 }

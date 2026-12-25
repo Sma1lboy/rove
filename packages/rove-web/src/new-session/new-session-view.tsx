@@ -1,6 +1,9 @@
 import { SendOrStop } from "@sma1lboy/rove-ui/chat-composer.tsx"
 import { useGrow } from "@sma1lboy/rove-ui/grow.ts"
 import { useEffect, useRef, useState } from "react"
+import { EngineSetChip } from "../engine-pick/engine-chip.tsx"
+import { panelRows } from "../engine-pick/engine-rows.ts"
+import { useEngineSets } from "../engine-pick/engine-set.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import { lastReply, requestRemembered } from "../lib/remembered.ts"
 import { useReturnField } from "../lib/soft-return.ts"
@@ -41,7 +44,7 @@ import { voiceTouch } from "../voice/this-browser.ts"
 import { useLeaveOnOpen, useSessionAttempt } from "./new-session-attempt.ts"
 import { BranchChips } from "./new-session-branch.tsx"
 import { ATTACHMENTS_KEY, WORKTREE_KEY, usePromptDraft } from "./new-session-draft.ts"
-import { EngineChip, ModelChip, useEnginePicks } from "./new-session-engines.tsx"
+import { useEngineCompare } from "./new-session-engines.tsx"
 import { NewSessionFrame, useFallbackRepo } from "./new-session-frame.tsx"
 import {
   AgentPlaceChip,
@@ -57,7 +60,7 @@ import { remoteCheckout, remoteRef } from "./new-session-remote.ts"
 import { RepoChip } from "./new-session-repo-menu.tsx"
 import { useShellPick } from "./new-session-shell.ts"
 import { useSessionSubmit } from "./new-session-submit.ts"
-import { REPO_CAP, canDismissNewSession, modelChoices, startsInPlace, toggleRepo } from "./new-session.ts"
+import { REPO_CAP, canDismissNewSession, startsInPlace, toggleRepo } from "./new-session.ts"
 import { PreparingWorktree } from "./preparing-worktree.tsx"
 
 export { startNewTask, startNewUngrouped }
@@ -93,7 +96,6 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
   const [branchName, setBranchName] = useState("")
   const [repoQuery, setRepoQuery] = useState("")
   const [prompt, setPrompt] = usePromptDraft(seed)
-  const [pickedModel, setPickedModel] = useState("")
   const { run, request, busy, blocked, error, failure, setError, retry } = useSessionAttempt(
     model.client,
     seed.retryOf ? seed : undefined,
@@ -169,7 +171,7 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
       const popup =
         dialog.get() !== null ||
         menu.get() !== null ||
-        document.querySelector('[role="menu"],[role="listbox"],dialog[open]') !== null
+        document.querySelector('[role="menu"],[role="listbox"],[data-engine-panel],dialog[open]') !== null
       const targetHasText = e.target instanceof HTMLInputElement && e.target.value.trim() !== ""
       if (!canDismissNewSession(e, { ...dismissState.current, overlayOpen: popup, targetHasText })) return
       e.preventDefault()
@@ -180,13 +182,12 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
   }, [seed])
 
   const compareAvailable = !remote && !ungrouped && !inPlace && !sh.on
-  const picks = useEnginePicks(sh.choice, compareAvailable)
-  const engineMenu = picks.comparing ? shown : sh.choice
+  const compare = useEngineCompare(sh.choice, compareAvailable)
+  const engineMenu = compare.on ? shown : sh.choice
+  const from = seed.pins || seed.retryOf ? { engine: seed.engine, ...seed.pins } : undefined
+  const sets = useEngineSets(engineMenu.engines, engineMenu.engine, from)
   const bar = useTightBar()
-  const engine = choice.engines.find((e) => e.id === engineId)
   const engineName = shown.engines.find((e) => e.id === engineId)?.name ?? engineId
-  const models = modelChoices(engine, t("newSession.modelDefault"))
-  const modelValue = models.some((m) => m.id === pickedModel) ? pickedModel : ""
 
   const startRef = useRef<(at?: Date) => Promise<void>>(async () => {})
   const promptField = usePromptField({ onChange: setPrompt, onEnter: () => void startRef.current() })
@@ -225,10 +226,10 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
     worktree,
     engineId,
     engineName,
-    modelValue,
+    sets,
     missingEngines: shown.missing,
     shellOn: sh.on,
-    pickIds: picks.ids,
+    pickIds: compare.ids,
     prompt,
     expandPrompt: badges.expand,
     readyAttachments: ready,
@@ -241,8 +242,7 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
   })
   startRef.current = start
 
-  const showModel = !(remote && engineThere) && !picks.comparing && !sh.on && models.length > 0
-  const canSchedule = !remote && !ungrouped && !picks.comparing && !sh.on
+  const canSchedule = !remote && !ungrouped && !compare.on && !sh.on
   const pickMachine = (alias: string): void => {
     repoTouched.current = true
     at_.switchTo(alias, primary)
@@ -264,7 +264,6 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
         <AdvancedOptions open={advanced} onToggle={() => expand(!advanced)}>
           <MachineChip at={at_} onPick={pickMachine} onManage={() => openMachines(model, pickMachine)} />
           {remote && <AgentPlaceChip machine={machineName} there={engineThere} onPick={at_.setEngineThere} />}
-          {showModel && <ModelChip models={models} model={modelValue} onModel={setPickedModel} />}
           <ComposerMore busy={busy} onLater={canSchedule ? (at) => void start(at) : undefined} onInvalid={setError} />
         </AdvancedOptions>
         <div className={C.CARD} {...targets?.drop}>
@@ -401,7 +400,13 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
             />
           </div>
           <div className={C.BAR_GROUP_END}>
-            <EngineChip choice={engineMenu} picks={picks} available={compareAvailable} missing={shown.missing} />
+            <EngineSetChip
+              look="bar"
+              engines={panelRows(engineMenu.engines, shown.missing)}
+              sets={sets}
+              onEngine={engineMenu.setEngine}
+              compare={compare}
+            />
           </div>
         </div>
         <ComposerNote

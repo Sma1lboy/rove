@@ -132,14 +132,14 @@ export const CREATE_VERBS: readonly VerbSpec[] = [
         type: "string",
         placeholder: "LEVEL",
         description:
-          "Reasoning effort for the FIRST session, not just later ones. Validated against the engine's declared levels (claude: low/medium/high/xhigh/max; codex: low/medium/high/xhigh/max/ultra/persistent; pi: off/minimal/low/medium/high/xhigh/max; omp adds persistent and auto; `engine-list` shows every engine's) — free-form, since a mod engine may declare its own. With --agents naming several engines, one that declares no levels starts without one and one that lacks this level takes its nearest; `effort` on each task in the reply says which.",
+          "Reasoning effort for the FIRST session, not just later ones. Validated against the engine's declared levels (claude: low/medium/high/xhigh/max; codex: low/medium/high/xhigh/max/ultra/persistent; pi: off/minimal/low/medium/high/xhigh/max; omp adds persistent and auto; `engine-list` shows every engine's) — free-form, since a mod engine may declare its own. With --agents naming several engines, one that declares no levels starts without one and one that lacks this level takes its nearest; `effort` on each task in the reply says which. A child that omits it starts on its parent's level; \"\" = the engine's default.",
       },
       {
         name: "model",
         type: "string",
         placeholder: "MODEL",
         description:
-          "Model for the FIRST session and every rebuild, in the engine's own spelling (claude alias/full id, codex slug, pi/omp pattern or provider/id) — passed verbatim, so `engine-list`'s `models` are suggestions, not a closed list. Rejected (BAD_MODEL) on an engine that declares no model flag; with --agents, every engine in the plan must.",
+          "Model for the FIRST session and every rebuild, in the engine's own spelling (claude alias/full id, codex slug, pi/omp pattern or provider/id) — passed verbatim, so `engine-list`'s `models` are suggestions, not a closed list. Rejected (BAD_MODEL) on an engine that declares no model flag; with --agents, every engine in the plan must. A child that omits it starts on its parent's; \"\" = the engine's default.",
       },
       {
         name: "profile",

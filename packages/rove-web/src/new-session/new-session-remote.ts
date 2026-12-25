@@ -1,3 +1,4 @@
+import { setPins } from "../engine-pick/engine-set.ts"
 import { isAbsolutePath, splitRepoRow } from "./new-task-paths.ts"
 
 export interface RemoteRepo {
@@ -85,7 +86,8 @@ export interface RemoteStartInput {
   readonly baseRef: string
   readonly checkout?: string
   readonly engineThere: boolean
-  readonly model: string
+  readonly model?: string
+  readonly effort?: string
   readonly sentBefore?: boolean
 }
 
@@ -100,7 +102,7 @@ export function remoteSpawnArgs(input: RemoteStartInput): Record<string, unknown
     ...(input.engine ? { engine: input.engine } : {}),
     ...(input.engineThere ? { engineThere: true } : {}),
     ...(input.engineThere && input.sentBefore ? { sentBefore: true } : {}),
-    ...(!input.engineThere && input.model ? { model: input.model } : {}),
+    ...setPins(input),
     ...(input.pick.clone && !input.engineThere && input.prompt ? { background: true } : {}),
   }
 }

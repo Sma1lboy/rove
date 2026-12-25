@@ -1,5 +1,6 @@
 import { isUngrouped } from "@sma1lboy/rove-core/types/task-scratch.ts"
 import type { TaskRow } from "rove-bridge/protocol"
+import { setPins } from "../engine-pick/engine-set.ts"
 import type { NewSessionStart } from "../ui.ts"
 
 export interface CodeOn {
@@ -17,6 +18,8 @@ export interface RetryBrief {
   readonly prompt: string
   readonly repo: string
   readonly engine?: string
+  readonly model?: string
+  readonly effort?: string
   readonly baseRef?: string
   readonly extraRepos?: readonly { readonly repo: string; readonly baseRef?: string }[]
 }
@@ -34,6 +37,7 @@ export function retrySeed(task: RetryRow, brief: RetryBrief): NewSessionStart {
     ...(brief.codeOn ? { machine: brief.codeOn.machine } : {}),
     prompt: brief.prompt,
     ...(brief.engine ? { engine: brief.engine } : {}),
+    ...(brief.engine && (brief.model || brief.effort) ? { pins: setPins(brief) } : {}),
     worktree: brief.codeOn ? !brief.codeOn.inPlace : task.kind === "task",
     retryOf: { id: task.id, label: task.label },
   }

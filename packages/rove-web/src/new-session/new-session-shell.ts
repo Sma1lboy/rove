@@ -41,7 +41,7 @@ export async function startShell(request: Request, place: ShellPlace, command: s
   const run = line ? { type: line } : {}
   const title = line ? deriveTitleFromPrompt(line) : t("newSession.shell")
   if (place !== null && typeof place === "object") {
-    const args = spawnArgs({ repos: place.repos, branch: place.branch, engine: "", prompt: "", model: "" })
+    const args = spawnArgs({ repos: place.repos, branch: place.branch, engine: "", prompt: "" })
     const res = await request<{ taskIds: string[] }>("task.spawn", { ...args, title, shell: true, ...run })
     return res.taskIds[0]
   }

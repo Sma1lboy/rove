@@ -21,8 +21,13 @@ const ROW_MAX = 48
 
 const clip = (text: string, max: number): string => (text.length > max ? `${text.slice(0, max)}…` : text)
 
+const restartState = ({ waits }: HeldItem): string =>
+  waits === "unsure" ? "failed" : waits === "draft" || waits === "commands" ? waits : "waits"
+
 const stateOf = (t: T, item: HeldItem): string =>
-  t(`terminal.queue.state.${item.waits === undefined || item.waits === "line" ? "rest" : item.waits}`)
+  item.restart
+    ? t(`terminal.queue.restart.${restartState(item)}`)
+    : t(`terminal.queue.state.${item.waits === undefined || item.waits === "line" ? "rest" : item.waits}`)
 
 function QueuedPicker(props: {
   items: readonly HeldItem[]
@@ -87,7 +92,14 @@ export async function changeQueued(
       ? items[0]
       : await showDialog<HeldItem>(dialog, (resolve) => <QueuedPicker items={items} onPick={resolve} />)
   if (!item) return
-  const hint = item.waits === "unsure" ? "unsureHint" : item.waits === "aside" ? "asideHint" : undefined
+  const hint =
+    item.waits === "unsure"
+      ? item.restart
+        ? "restart.failedHint"
+        : "unsureHint"
+      : item.waits === "aside"
+        ? "asideHint"
+        : undefined
   const mine = hint !== undefined || (!item.notice && item.waits !== "sending")
   const quiet = item.waits === "quiet"
   const note = quiet ? "quietHint" : hint
@@ -97,7 +109,7 @@ export async function changeQueued(
     options: [
       { value: undefined, label: t("terminal.queue.leave") },
       ...(quiet ? [{ value: "send" as const, label: t("terminal.queue.sendNow") }] : []),
-      ...(mine && !hint ? [{ value: "edit" as const, label: t("terminal.queue.edit") }] : []),
+      ...(mine && !hint && !item.restart ? [{ value: "edit" as const, label: t("terminal.queue.edit") }] : []),
       ...(mine
         ? [{ value: "back" as const, label: t(hint ? "terminal.queue.clear" : "terminal.queue.takeBack") }]
         : []),

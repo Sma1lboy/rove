@@ -8,7 +8,8 @@ import { usePullDown } from "./pull-down"
 
 const SCRIM = "fixed inset-x-0 top-(--vvt,0px) z-50 flex h-(--vvh,100dvh) items-end bg-[var(--scrim)]"
 const PANEL =
-  "static m-0 flex max-h-[85dvh] w-full max-w-none flex-col rounded-t-overlay border-0 p-0 text-inherit bg-card pb-[calc(env(safe-area-inset-bottom)+12px)] shadow-dialog focus:outline-none keyboard:max-h-[calc(var(--vvh,100dvh)-24px)] keyboard:pb-3"
+  "static m-0 flex w-full max-w-none flex-col rounded-t-overlay border-0 p-0 text-inherit bg-card pb-[calc(env(safe-area-inset-bottom)+12px)] shadow-dialog focus:outline-none keyboard:max-h-[calc(var(--vvh,100dvh)-24px)] keyboard:pb-3"
+const TALL = "max-h-[calc(100dvh-env(safe-area-inset-top)-24px)]"
 const HEAD = "flex flex-none touch-none flex-col"
 const HANDLE = "mx-auto my-2 h-1 w-9 rounded-full bg-border-strong/50"
 const TITLE = "m-0 px-5 pt-1 pb-2 font-sans text-title font-semibold text-foreground"
@@ -37,6 +38,7 @@ export function Sheet(props: {
   header?: (close: () => void) => ReactNode
   restoreFocus?: { readonly current: boolean }
   keepFocus?: boolean
+  tall?: boolean
   onClose: () => void
   children: (close: () => void) => ReactNode
 }) {
@@ -97,7 +99,7 @@ export function Sheet(props: {
         aria-modal="true"
         data-yields-focus={leaving || props.keepFocus ? "" : undefined}
         aria-label={props.label}
-        className={`${PANEL} ${pull.pulling ? pull.className : leaving ? "animate-sheet-out" : pull.moved ? "" : "motion-safe:animate-sheet-in"}`}
+        className={`${PANEL} ${props.tall ? TALL : "max-h-[85dvh]"} ${pull.pulling ? pull.className : leaving ? "animate-sheet-out" : pull.moved ? "" : "motion-safe:animate-sheet-in"}`}
         style={pull.style}
         onAnimationEnd={(e) => leaving && e.target === e.currentTarget && props.onClose()}
         {...pull.bind}

@@ -41,6 +41,7 @@ export function Popover(props: {
   align?: "start" | "end"
   sans?: boolean
   narrow?: boolean
+  tall?: boolean
   className?: string
   wrapClassName?: string
   button?: ButtonExtras
@@ -101,7 +102,7 @@ export function Popover(props: {
           size({
             padding: POP_PAD,
             apply: ({ availableHeight }) => {
-              el.style.maxHeight = `min(${Math.floor(availableHeight)}px, 50vh, 420px)`
+              el.style.maxHeight = `min(${Math.floor(availableHeight)}px, ${props.tall ? "680px" : "50vh, 420px"})`
             },
           }),
         ],
@@ -118,7 +119,7 @@ export function Popover(props: {
       live = false
       stop()
     }
-  }, [open, narrow, props.align])
+  }, [open, narrow, props.align, props.tall])
   const dismiss = (refocus: boolean) => {
     if (narrow || reducedMotion()) setPhase("closed")
     else {
@@ -184,14 +185,14 @@ export function Popover(props: {
       </button>
       {phase !== "closed" &&
         (narrow ? (
-          <Sheet label={props.title} onClose={close}>
+          <Sheet label={props.title} tall={props.tall} onClose={close}>
             {(slide) => <div className="flex min-h-0 flex-col">{props.children(slide)}</div>}
           </Sheet>
         ) : (
           createPortal(
             <div
               ref={pop}
-              className={popClass(leaving, { align: resolvedAlign, below, sans: props.sans })}
+              className={popClass(leaving, { align: resolvedAlign, below, sans: props.sans, tall: props.tall })}
               inert={leaving || undefined}
               aria-hidden={leaving || undefined}
               onAnimationEnd={(e) => {

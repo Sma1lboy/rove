@@ -110,7 +110,7 @@ const FORMS: Record<string, { open: (model: AppModel) => void; submit?: string; 
   routine: {
     open: (model) =>
       dialog.set(
-        <RoutineComposer client={model.client} repos={["/w/a"]} tasks={[]} onSubmit={() => model.client.request("routine.create") as never} />,
+        <RoutineComposer model={model} repos={["/w/a"]} tasks={[]} onSubmit={() => model.client.request("routine.create") as never} />,
       ),
   },
   "kanban card": {

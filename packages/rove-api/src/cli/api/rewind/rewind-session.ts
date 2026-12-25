@@ -62,7 +62,7 @@ function sameWhenRepeated(name: string, payload: unknown): boolean {
   return READS.has(name)
 }
 
-function askingAgain(daemon: DaemonRpc): DaemonRpc {
+export function askingAgain(daemon: DaemonRpc): DaemonRpc {
   return {
     subscribe: (opts) => daemon.subscribe(opts),
     onChannel: (channel, handler) => daemon.onChannel(channel, handler),
@@ -88,24 +88,26 @@ function askingAgain(daemon: DaemonRpc): DaemonRpc {
   }
 }
 
-export async function tabState(daemon: DaemonRpc, { task, tabId }: RewindTab): Promise<string | undefined> {
+export type TabPlace = Pick<RewindTab, "task" | "tabId" | "key">
+
+export async function tabState(daemon: DaemonRpc, { task, tabId }: TabPlace): Promise<string | undefined> {
   return (await readActivityRegistry(daemon))?.tabs[task.id]?.[tabId]?.state
 }
 
 export const isBusy = (state: string | undefined): boolean => state !== undefined && ENGINE_BUSY.has(state)
 
-const stillRunning = (tab: RewindTab, reason = "the session did not stop, so nothing was taken back") =>
+const stillRunning = (tab: TabPlace, reason = "the session did not stop, so nothing was changed") =>
   new ApiError(reason, "ENGINE_STILL_RUNNING", {
     taskId: tab.task.id,
     tabId: tab.tabId,
   })
 
-async function closeEngine(daemon: DaemonRpc, tab: RewindTab): Promise<void> {
+async function closeEngine(daemon: DaemonRpc, tab: TabPlace): Promise<void> {
   const busy = isBusy(await tabState(daemon, tab))
   const host = await ensureHostFor(tab.task.id, "no PTY host to stop the session in")
   try {
     const sessions = await listHostedSessionsOrNull(host.rpc)
-    const unseen = "could not see what the session is running, so nothing was taken back"
+    const unseen = "could not see what the session is running, so nothing was changed"
     if (!sessions) throw stillRunning(tab, unseen)
     const session = sessions.find((row) => row.key === tab.key && row.alive)
     if (session) {
@@ -117,7 +119,7 @@ async function closeEngine(daemon: DaemonRpc, tab: RewindTab): Promise<void> {
       if (started.includes(process.pid))
         throw stillRunning(
           tab,
-          "a session cannot take itself back while it runs; do it from the chat or another session",
+          "a session cannot restart or take itself back while it runs; do it from the chat or another session",
         )
       const { ended } = await host.rpc.request<{ ended?: boolean }>("pty.kill", { key: tab.key, wait: true })
       signal(started, "SIGKILL")
@@ -132,13 +134,17 @@ async function closeEngine(daemon: DaemonRpc, tab: RewindTab): Promise<void> {
   await (busy ? report({ kind: "turn-interrupted" }).catch(stopped) : stopped()).catch(() => {})
 }
 
-const patchTab = (daemon: DaemonRpc, tab: RewindTab, set: Record<string, unknown>, unset: readonly string[]) =>
+export const patchTab = (daemon: DaemonRpc, tab: TabPlace, set: Record<string, unknown>, unset: readonly string[]) =>
   applyTabOps(daemon, tab.task.id, [{ op: "patch", id: tab.tabId, set, unset }])
 
 export async function moveSession(ctx: VerbContext, client: DaemonRpc, tab: RewindTab, move: Move): Promise<Moved> {
   const daemon = askingAgain(client)
   const reopens = move.session !== undefined || isBusy(await tabState(daemon, tab))
   if (!reopens) return relocate(ctx, daemon, tab, move, false)
+  return whileClosed(daemon, tab, () => relocate(ctx, daemon, tab, move, true))
+}
+
+export async function whileClosed<T>(daemon: DaemonRpc, tab: TabPlace, work: () => Promise<T>): Promise<T> {
   const mark = async () => void (await patchTab(daemon, tab, { reopening: Date.now() }, []))
   await mark()
   let marked = Promise.resolve()
@@ -147,7 +153,7 @@ export async function moveSession(ctx: VerbContext, client: DaemonRpc, tab: Rewi
   }, MARK_EVERY_MS)
   try {
     await closeEngine(daemon, tab)
-    return await relocate(ctx, daemon, tab, move, true)
+    return await work()
   } finally {
     clearInterval(again)
     await marked

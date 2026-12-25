@@ -21,10 +21,11 @@ export const OPTIONS = "flex flex-none items-start gap-1 narrow:contents"
 export const OPTION_ITEMS =
   "flex min-w-0 flex-wrap items-center gap-1 narrow:w-full narrow:order-first narrow:gap-2 narrow:[&_button[data-field=more]]:w-11 narrow:[&_button[data-field=more]]:justify-center motion-safe:animate-options-in"
 export const ADVANCED = "narrow:order-[-1] narrow:size-11 narrow:justify-center narrow:self-end"
-export const BAR =
-  "group/bar @container/bar flex items-center gap-1 narrow:contents narrow:[&_button[aria-pressed]]:order-[-2] narrow:[&_button]:h-11 narrow:[&_button]:justify-center narrow:[&_button]:px-2 narrow:[&_button[aria-pressed]]:w-11 narrow:[&_button[data-field]]:w-full narrow:[&_button_svg]:size-5"
+const ENGINE_BY_BRANCH =
+  "narrow:has-[button[data-field=branch]]:[&_span:has(>button[data-field=engine])]:order-[-3] narrow:has-[button[data-field=branch]]:[&_span:has(>button[data-field=engine])]:basis-3/5"
+export const BAR = `group/bar @container/bar flex items-center gap-1 narrow:contents narrow:[&_button[aria-pressed]]:order-[-2] narrow:[&_button]:h-11 narrow:[&_button]:justify-center narrow:[&_button]:px-2 narrow:[&_button[aria-pressed]]:w-11 narrow:[&_button[data-field]]:w-full narrow:[&_button_svg]:size-5 ${ENGINE_BY_BRANCH}`
 const PHONE_GROUP =
-  "narrow:contents narrow:[&>span]:order-[-2] narrow:[&>span]:flex-1 narrow:[&>span:has(>button[data-field=branch])]:order-[-3] narrow:[&>span:has(>button[data-field=branch])]:basis-full"
+  "narrow:contents narrow:[&>span]:order-[-2] narrow:[&>span]:flex-1 narrow:[&>span:has(>button[data-field=branch])]:order-[-3] narrow:[&>span:has(>button[data-field=branch])]:basis-[calc(40%-8px)]"
 export const ENGINE_MARKS = "flex min-h-[1lh] items-center gap-1"
 export const TIGHT_WORD = "wide:group-data-tight/bar:sr-only"
 export const TIGHT_MARK = "hidden wide:group-data-tight/bar:contents narrow:contents"
@@ -69,10 +70,13 @@ export const chipWrap = (yields: ChipYield = false): string => {
 }
 export const POP = popClass(false)
 
+export const ENGINE_MENU =
+  "flex min-h-0 w-[42ch] max-w-full flex-col font-sans text-meta w-narrow:w-full w-narrow:text-body"
+export const ENGINE_MENU_IN_DIALOG =
+  "flex min-h-0 flex-col font-sans text-meta w-narrow:text-body [&>*]:px-0! [&>*>p]:bg-popover!"
 export const WIDE_MENU = `${MENU} w-[52ch] max-w-full`
-export const MENU_NOTE = "max-w-[34ch] px-2 pb-1 text-meta text-muted-foreground w-narrow:max-w-none"
-
 export const SUBMENU_DIM = `${DIM} inline-flex items-center gap-1`
+export const MENU_NOTE = "max-w-[36ch] px-3 pb-1 text-meta text-muted-foreground w-narrow:max-w-none w-narrow:px-2"
 export const CHIP_TEXT = `${CLIP} narrow:max-w-[13ch]`
 
 export const FIELD = "flex flex-col gap-0.5 px-2 py-0.5"
