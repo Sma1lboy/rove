@@ -36,10 +36,13 @@ describe("quickTaskBindings registration gating", () => {
     expect(keysOn(field).filter((key) => ["return", "left", "right", "h", "l"].includes(key))).toEqual([])
   })
 
-  test.each(["attempts", "engine", "effort"] as const)("chip row %s registers them, and steps its own value", (field) => {
-    expect(keysOn(field)).toEqual(expect.arrayContaining(["left", "right", "h", "l", "return"]))
-    expect(press(field, "left", "right")).toEqual([`${field}-1`, `${field}1`])
-  })
+  test.each(["attempts", "engine", "effort"] as const)(
+    "chip row %s registers them, and steps its own value",
+    (field) => {
+      expect(keysOn(field)).toEqual(expect.arrayContaining(["left", "right", "h", "l", "return"]))
+      expect(press(field, "left", "right")).toEqual([`${field}-1`, `${field}1`])
+    },
+  )
 
   test("up and down walk the model list only while the model field has focus", () => {
     expect(press("model", "up", "down")).toEqual(["model-1", "model1"])

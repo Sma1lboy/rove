@@ -150,13 +150,7 @@ export function ModelSection(props: {
         </box>
       ) : null}
       {props.focused && field.window.total > 0 ? (
-        <PickerList
-          window={field.window}
-          cursor={field.cursor}
-          rows={rows}
-          onPick={field.pickAt}
-          paddingBottom={1}
-        />
+        <PickerList window={field.window} cursor={field.cursor} rows={rows} onPick={field.pickAt} paddingBottom={1} />
       ) : null}
     </>
   )

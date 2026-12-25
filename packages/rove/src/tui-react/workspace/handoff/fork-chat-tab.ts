@@ -32,12 +32,7 @@ export function addForkTab(
   return setTabForkFrom(launched, launched.activeId, sourceSessionId)
 }
 
-export function addHandoffTab(
-  state: TabsState,
-  vendor: VendorId,
-  prompt: string,
-  pins: EnginePick = {},
-): TabsState {
+export function addHandoffTab(state: TabsState, vendor: VendorId, prompt: string, pins: EnginePick = {}): TabsState {
   const next = addTab(state, vendor)
   return setTabInitialPrompt(pinTab(next, next.activeId, pins), next.activeId, prompt)
 }
