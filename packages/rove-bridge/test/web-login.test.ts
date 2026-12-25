@@ -171,6 +171,18 @@ describe("POST /logout", () => {
   })
 })
 
+test("a preview beside Rove's name signs nobody in, sends nothing and opens no socket, even with the token", async () => {
+  const s = await setup()
+  const { token } = (await (await s.post("/login", { password: PASSWORD })).json()) as { token: string }
+  const beside = { Host: "rove.example.com", Origin: "https://preview-5173.example.com", "Sec-Fetch-Site": "same-site" }
+  const auth = { ...beside, Authorization: `Bearer ${token}` }
+  expect((await s.post("/login", { password: PASSWORD }, beside)).status).toBe(403)
+  expect((await s.post("/send", { once: "1" }, auth)).status).toBe(403)
+  const key = { "Sec-WebSocket-Version": "13", "Sec-WebSocket-Key": "dGhlIHNhbXBsZSBub25jZQ==" }
+  const upgrade = { ...auth, ...key, Upgrade: "websocket", Connection: "Upgrade" }
+  expect((await fetch(s.http, { headers: upgrade })).status).toBe(403)
+})
+
 test("a tunnel origin is this page only over https and only for the configured name", () => {
   expect(browserOriginAllowed("https://rove.example.com", "127.0.0.1:7878", "rove.example.com")).toBe(true)
   expect(browserOriginAllowed("http://rove.example.com", "127.0.0.1:7878", "rove.example.com")).toBe(false)
