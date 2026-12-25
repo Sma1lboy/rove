@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { executeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
 import { followUpsPath } from "@sma1lboy/rove-core/engine/headless/follow-ups.ts"
@@ -78,8 +78,11 @@ function bot() {
   }
 }
 
+let reopening: number | undefined
+
 function send(params: Record<string, string | boolean>, once = "k1") {
   const client = new FakeClient({
+    "tabs.get": () => ({ state: { tabs: [{ kind: "engine", id: "tab-1", reopening }] } }),
     "task.get": () => ({ task: taskFixture({ id: "t1", vendor: "claude" }) }),
     "send.check": () => ({ awaiting: [], settleMs: 0 }),
   })
@@ -166,4 +169,16 @@ it("a bot says it has a waiting message only once it is saved, and still sends i
   const third = bot()
   third.drain()
   expect(third.read).toEqual([])
+})
+
+it("a message that arrives while the session is being restarted goes to the new process, not the closing one", async () => {
+  const host = bot()
+  reopening = Date.now()
+  const { reply, client } = send({})
+  await vi.waitFor(() => expect(client.requests.filter((r) => r.name === "tabs.get").length).toBeGreaterThan(2))
+  expect(existsSync(headlessControlPath("t1", "tab-1"))).toBe(false)
+  reopening = undefined
+  await host.take()
+  expect(await reply).toMatchObject({ ok: true, result: { delivered: true } })
+  expect(host.read).toEqual(["the blue one"])
 })

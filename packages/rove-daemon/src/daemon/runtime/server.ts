@@ -25,9 +25,11 @@ import { PromptBroker } from "../stores/prompt-broker.ts"
 import { PromptQueue } from "../stores/prompt-queue.ts"
 import { closeDaemonStores, initDaemonStores } from "../stores/stores.ts"
 import { TabCloseBroker } from "../stores/tab-close-broker.ts"
+import type { TabsStore } from "../stores/tabs-store.ts"
 import { WorkerStops } from "../stores/worker-stops.ts"
 import { createDirectLink } from "../tasks/direct-link.ts"
 import { daemonWorkflowHost } from "../workflow/daemon-host.ts"
+import { afterReopening } from "./after-reopening.ts"
 import { type ClientState, broadcast } from "./client-connection.ts"
 import { DaemonEventBus } from "./event-bus.ts"
 import { DaemonLifetime, FIRST_GUI_GRACE_MS, resolveIdleGraceMs } from "./lifetime.ts"
@@ -203,10 +205,12 @@ function createStopSoon(
 
 async function startOwnedServer(
   orch: DaemonOrchestrator,
-  options: DaemonServerOptions,
+  given: DaemonServerOptions,
   resources: DaemonResources,
 ): Promise<DaemonServer> {
-  const { runtime } = options
+  const opened: { tabs?: TabsStore } = {}
+  const runtime = afterReopening(given.runtime, () => opened.tabs)
+  const options = { ...given, runtime }
   const socketPath = options.socketPath ?? defaultDaemonSocketPath(options.homeDir)
   const pidPath = options.pidPath ?? defaultDaemonPidPath(options.homeDir)
   const homeDir = resolveDaemonHomeDir(options.homeDir)
@@ -223,6 +227,7 @@ async function startOwnedServer(
     stopSoon(r),
   )
   const { residentMarker, resident, lifetime, ptyHold, bus, stores, rowStatus, hookSpool } = state
+  opened.tabs = stores.tabs
   const serverApi = createServerApi(socketPath, pidPath, startedAt, clients, lifetime, resources, bus)
   const stopSoon = createStopSoon(
     lifetime,

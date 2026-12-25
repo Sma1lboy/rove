@@ -4,6 +4,7 @@ import { roveApiInvocation } from "@sma1lboy/rove-core/engine/session/interactiv
 import { startFailureText } from "@sma1lboy/rove-core/engine/session/start-failure.ts"
 import { taskCwd } from "@sma1lboy/rove-core/orchestrator/task-tree.ts"
 import { deriveTitleFromPrompt } from "@sma1lboy/rove-core/orchestrator/title.ts"
+import { whenReopened } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { type SkipVerdict, deliveryFooter } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 import {
@@ -304,6 +305,7 @@ async function sendNow(ctx: VerbContext, rollback: ReplaceRollback): Promise<unk
       nextCommandArgs: ["api", "get-task", "--task-id", taskId],
     })
   }
+  await whenReopened(daemon, taskId, tab)
   const woke = await wakeExitedBot(daemon, ctx.runtime, task, tab)
   const plain = ctx.args.bool("plain")
     ? prompt
