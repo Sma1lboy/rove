@@ -62,6 +62,7 @@ function ImportDialog({ model, task, onDone }: { model: AppModel; task: TaskRow;
             autoCorrect="off"
             // biome-ignore lint/a11y/noAutofocus: the dialog has one thing to fill in first
             autoFocus
+            placeholder={t("docs.importHint")}
             value={path}
             onChange={(e) => {
               setPath(e.target.value)
@@ -73,7 +74,7 @@ function ImportDialog({ model, task, onDone }: { model: AppModel; task: TaskRow;
           {!files.value ? (
             <SectionPending {...files} rows={5} className="px-2" onRetry={files.reload} />
           ) : found.length === 0 ? (
-            <p className={`${PLACEHOLDER_LINE} px-2 py-1`}>{t("find.noFiles")}</p>
+            <p className={PLACEHOLDER_LINE}>{t(typed.trim() ? "find.noFiles" : "docs.importNone")}</p>
           ) : (
             <div className={staleClass(files.stale)}>
               {found.map((file) => (

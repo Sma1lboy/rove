@@ -73,7 +73,7 @@ function Item(props: { item: Thumb; removeLabel: (name: string) => string; onRem
         <button
           type="button"
           aria-label={props.removeLabel(item.name)}
-          className="absolute top-1 right-1 flex size-5 scale-75 cursor-pointer items-center justify-center rounded-full border-none bg-raised p-0 text-meta leading-none text-foreground opacity-0 shadow-knob transition-[opacity,scale] duration-120 ease-snap group-focus-within:scale-100 group-focus-within:opacity-100 group-hover:scale-100 group-hover:opacity-100 focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-ring active:scale-92 motion-reduce:transition-none touch:size-6 touch:scale-100 touch:opacity-100 touch:after:absolute touch:after:-inset-2.5 touch:after:content-['']"
+          className="absolute top-1 right-1 flex size-5 scale-75 cursor-pointer items-center justify-center rounded-icon border-none bg-raised p-0 text-meta leading-none text-foreground opacity-0 shadow-knob transition-[opacity,scale] duration-120 ease-snap group-focus-within:scale-100 group-focus-within:opacity-100 group-hover:scale-100 group-hover:opacity-100 focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-ring active:scale-92 motion-reduce:transition-none touch:size-6 touch:scale-100 touch:opacity-100 touch:after:absolute touch:after:-inset-2.5 touch:after:content-['']"
           onClick={() => onRemove(item.id)}
         >
           <Mark is="close" />

@@ -37,7 +37,7 @@ Worth the two seconds: the same check (`scripts/check-changeset.mjs`) runs in `p
 Pick the commit on `main` that will be released and stop merging. Then start three things at once; none of them waits for another:
 
 1. **The full CI**: `scripts/ci-run-for-sha.sh <commit>`. It prints the run id.
-2. **Browser walks** (`browser-walks.yml`) for what this release changes, once each.
+2. **Browser walks** (`browser-walks.yml`): the whole list in Chromium and WebKit, once. PRs run only their own walks in Chromium, so this is where WebKit is checked.
 3. **Upgrade and go back**: last stable → this commit → last stable → this commit, in a throwaway home. It uses the package from the CI run in step 1, not the `next` build on npm: the `clean-linux-install` job uploads it as the `rove-package` artifact about two minutes in, long before the run ends (`gh run download <run id> -n rove-package`, kept 7 days). Its version is `X.Y.(Z+1)-next.<CI run number>`, stamped the way `next.yml` does it. That number is not on npm, and `gitHead` in its `package.json` names the commit.
 
 Tag when CI is green and the other two show nothing new that loses data, drops a session, fails to install or fails to open. Anything else goes under known issues or into the next release.

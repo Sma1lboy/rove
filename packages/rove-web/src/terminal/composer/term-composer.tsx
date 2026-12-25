@@ -5,7 +5,7 @@ import { flushSync } from "react-dom"
 import { isBot } from "../../bots/bots.ts"
 import { BridgeRequestError } from "../../bridge.ts"
 import { t } from "../../i18n/index.ts"
-import { ASK_STACK, ComposerAsks, GateAsks } from "../../inbox/gate-asks.tsx"
+import { AskStack } from "../../inbox/gate-asks.tsx"
 import {
   composerTakesFocus,
   focusAfterText,
@@ -285,7 +285,6 @@ export function TermComposer({
     stop()
     return true
   }
-  const gates = chat ? (payload?.gates ?? []).filter((gate) => gate.status === "open" && gate.taskId === taskId) : []
   const onFiles = attach
   const talk = {
     client: model.client,
@@ -470,15 +469,14 @@ export function TermComposer({
       <InterruptedNotice model={model} taskId={taskId} tabId={tabId} chat={chat} />
       <QuestionMovedNotice moved={questionHold.moved} open={!!question} />
       <LeftUnsent model={model} taskId={taskId} tabId={tabId} cue={turn} chat={chat} />
-      {chat && bot ? (
-        <ComposerAsks key={taskId} model={model} gates={gates} className={ASK_STACK} />
-      ) : (
-        gates.length > 0 && (
-          <div className={ASK_STACK}>
-            <GateAsks model={model} gates={gates} />
-          </div>
-        )
-      )}
+      <AskStack
+        key={taskId}
+        model={model}
+        taskId={taskId}
+        gates={payload?.gates ?? []}
+        chat={chat === true}
+        together={bot}
+      />
       {bar}
     </>
   )

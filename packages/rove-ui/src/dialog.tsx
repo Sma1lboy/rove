@@ -308,7 +308,7 @@ export function TextDialog(
         )}
         <ErrorLine>{error}</ErrorLine>
         <DialogActions
-          busy={busy}
+          busy={busy || !(props.allowEmpty || value.trim())}
           submitLabel={props.submitLabel}
           cancelLabel={props.cancelLabel}
           onCancel={props.onClose}

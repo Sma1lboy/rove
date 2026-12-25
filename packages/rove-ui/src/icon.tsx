@@ -15,6 +15,7 @@ import {
   IconArrowsDiagonal,
   IconArrowsDiagonalMinimize2,
   IconArrowsExchange,
+  IconArrowsMoveVertical,
   IconArrowsSplit,
   IconAspectRatio,
   IconAt,
@@ -327,6 +328,7 @@ const ICONS = {
   "users-group": IconUsersGroup,
   "users-plus": IconUsersPlus,
   trophy: IconTrophy,
+  unfold: IconArrowsMoveVertical,
   world: IconWorld,
   "layout-columns": IconLayoutColumns,
   "layout-rows": IconLayoutRows,
@@ -354,6 +356,7 @@ const FIT: Partial<Record<IconName, string>> = {
   delete: "*:scale-88",
   "expand-corners":
     "rotate-90 [&>:nth-child(1)]:hidden [&>:nth-child(2)]:-translate-y-[2px] [&>:nth-child(3)]:translate-y-[2px]",
+  "file-search": "*:scale-88",
   "git-commit": "*:scale-120",
   page: "[&>:nth-child(2)]:hidden [&>:nth-child(3)]:-translate-x-[1px] [&>:nth-child(3)]:translate-y-[8px] [&>:nth-child(4)]:-translate-y-[8px]",
   "table-header": "[&>:nth-child(n+2):nth-child(-n+5)]:hidden",

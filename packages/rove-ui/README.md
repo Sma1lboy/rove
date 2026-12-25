@@ -37,7 +37,8 @@ Radii are given for a desktop, then for a phone or a touch screen, where `--radi
 | A menu, popover, dialog or toast | `rounded-overlay` (12px, 16px); a one-line toast is a pill on a phone | `bg-popover`, `shadow-popover` or `shadow-dialog`, hairline in `border-border/60` |
 | A row inside a list or a menu, a thumbnail | `rounded-item` (8px, 12px: the overlay radius minus 4px) | nothing at rest, `bg-accent` on hover, `bg-selected` when current |
 | A button, field, select, chip, segment | `rounded-control` (8px, a pill) | `bg-control` with no border (`CONTROL_FILL`, `FIELD_EDGE` in `recipes.ts`); `bg-panel` when it sits straight on the canvas |
-| A switch, a radio or slider mark, an avatar, a count, a status badge, a button with only an icon | `rounded-full` at every size | by meaning |
+| A switch, a radio or slider mark, an avatar, a count, a status badge | `rounded-full` at every size | by meaning |
+| A button with only an icon | `rounded-icon` (round, unless the theme is square) | none, or `bg-control` |
 | A field with more than one line | `AREA_ROUND` (8px, 16px) | same as a field |
 | The picked one of a few | `rounded-control` | a `bg-raised shadow-knob` thumb that slides inside a `bg-control` track |
 
@@ -85,7 +86,7 @@ Radii nest: the inner radius is the outer one minus the gap between them, and ne
 | a field (32px) | 4px | a stepper (24px) |
 | a one-line toast (36px) | 8px | its close button (20px) |
 
-A pill or a circle stays round and takes no part in this, and so does anything a full corner radius away from the corner. A component writes no radius number: it uses the four names, or `calc(var(--radius-…) ± a step)`.
+A pill or a circle stays round and takes no part in this, and so does anything a full corner radius away from the corner. A component writes no radius number: it uses the five names, or `calc(var(--radius-…) ± a step)`.
 
 `rounded-item`, `rounded-overlay` and `rounded-panel` get continuous corners (`corner-shape: var(--corner-shape)`, `superellipse(1.25)`: a little squarer than an arc, so the radius still reads as its size) in a browser that draws them. The rule sits in `@supports`, so Safari and Firefox keep the plain radius. Pills and circles are left round.
 

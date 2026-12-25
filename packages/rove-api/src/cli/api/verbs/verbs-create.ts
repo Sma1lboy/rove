@@ -176,6 +176,13 @@ export const CREATE_VERBS: readonly VerbSpec[] = [
           "With --agents: a reasoning effort per engine, as engine=level pairs, each checked against that engine's levels. An engine not named here takes --effort, or its nearest level.",
       },
       {
+        name: "group-id",
+        type: "string",
+        placeholder: "ID",
+        description:
+          "Record the new task under this group, so `collect`, `list` and the other --group selectors find it again. One task only: --count and --agents make their own group (CONFLICTING_FLAGS).",
+      },
+      {
         name: "status",
         type: "enum",
         values: TASK_STATUSES,

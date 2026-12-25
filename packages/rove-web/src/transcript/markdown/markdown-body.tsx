@@ -30,6 +30,7 @@ export function markText(text: string, needle: string): ReactNode {
 }
 
 export const Rise = createContext(false)
+export const OnPaper = createContext(false)
 
 export const MentionsContext = createContext<((href: string) => ReactNode | null) | null>(null)
 export const PathLinksContext = createContext<OpenPath | null>(null)

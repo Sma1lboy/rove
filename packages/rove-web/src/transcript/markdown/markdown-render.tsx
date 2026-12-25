@@ -29,6 +29,14 @@ import { linkedPath } from "../../editor/rich/links.ts"
 import { t } from "../../i18n/index.ts"
 import * as s from "../../ui/chat/transcript.ts"
 import { CopyButton } from "../../ui/controls/copy-button.tsx"
+import {
+  RICH_BOX,
+  RICH_BOX_DONE,
+  RICH_BOX_OPEN,
+  RICH_CODE,
+  RICH_TICK,
+  RICH_TICK_PATH,
+} from "../../ui/controls/rich-text.ts"
 import { MermaidBlock, isMermaid } from "../mermaid/mermaid-block.tsx"
 import { InsideLink } from "../transcript-image.tsx"
 import { ExternalImage } from "./external-image.tsx"
@@ -38,6 +46,7 @@ import {
   LocalLinkContext,
   MentionsContext,
   Needle,
+  OnPaper,
   PathLinksContext,
   Pieces,
   Rise,
@@ -46,6 +55,7 @@ import {
   markText,
   riseText,
 } from "./markdown-body.tsx"
+import { PaperCode } from "./paper-code.tsx"
 import type { Part, Piece } from "./pieces.ts"
 
 const Source = createContext("")
@@ -200,6 +210,7 @@ function CodeBlock({ node }: { node?: Element }) {
   const source = useContext(Source)
   const needle = useContext(Needle)
   const renderCard = useContext(Cards)
+  const paper = useContext(OnPaper)
   const code = node?.children[0]
   if (code?.type !== "element") return null
   const lang = String((code.properties.className as string[] | undefined)?.[0] ?? "").replace(/^language-/, "")
@@ -219,6 +230,12 @@ function CodeBlock({ node }: { node?: Element }) {
     const found = needle.trim() !== "" && value.toLowerCase().includes(needle.trim().toLowerCase())
     return <MermaidBlock source={value} writing={open} found={found} plain={plain} copy={copy} />
   }
+  if (paper)
+    return (
+      <div className={RICH_CODE} data-paper-code="">
+        <PaperCode source={value} language={lang} found={needle.trim() ? markText(value, needle) : null} />
+      </div>
+    )
   return (
     <div className={s.MD_PRE_BOX} data-md-code="">
       {plain}
@@ -236,6 +253,27 @@ const heading = (
     {useWords(children)}
   </Tag>
 )
+
+function Check({ done }: { done: boolean }) {
+  if (!useContext(OnPaper))
+    return (
+      <span className="-ml-1">
+        <TaskBox done={done} />
+      </span>
+    )
+  return (
+    <span
+      role="img"
+      aria-label={t(done ? "docs.taskDone" : "docs.taskOpen")}
+      className={cn(RICH_BOX, "cursor-default!", done ? RICH_BOX_DONE : RICH_BOX_OPEN)}
+      data-align-skip="the tick sits inside its box"
+    >
+      <svg viewBox="0 0 16 16" className={RICH_TICK} aria-hidden="true">
+        <path d={RICH_TICK_PATH} />
+      </svg>
+    </span>
+  )
+}
 
 const isTask = (node?: Element) => (node?.properties.className as string[] | undefined)?.includes("task-list-item")
 
@@ -262,12 +300,8 @@ const COMPONENTS: Components = {
       {children}
     </ol>
   ),
-  li: ({ node, children }) => <li className={isTask(node) ? "list-none" : undefined}>{useWords(children)}</li>,
-  input: ({ checked }) => (
-    <span className="-ml-1">
-      <TaskBox done={checked === true} />
-    </span>
-  ),
+  li: ({ node, children }) => <li className={isTask(node) ? "relative list-none" : undefined}>{useWords(children)}</li>,
+  input: ({ checked }) => <Check done={checked === true} />,
   table: ({ children }) => <table className={s.MD_TABLE}>{children}</table>,
   th: ({ children }) => <th className={cn(s.MD_CELL, "text-left font-semibold")}>{useWords(children)}</th>,
   td: ({ children }) => <td className={s.MD_CELL}>{useWords(children)}</td>,

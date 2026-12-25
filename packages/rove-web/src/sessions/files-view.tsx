@@ -446,6 +446,7 @@ export function FilesView({ model, task, narrow = false }: { model: AppModel; ta
                   data-row={i}
                   className={rowClass({ selected: r === row, size: narrow ? "file-narrow" : "file", pane: true })}
                   style={{ paddingLeft: 6 + r.depth * 14 }}
+                  data-align-level={r.depth}
                   title={r.path}
                   onContextMenu={(e) => {
                     setCursor(i)

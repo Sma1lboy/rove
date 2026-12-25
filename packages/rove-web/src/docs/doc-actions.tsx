@@ -129,6 +129,11 @@ export function docMenu(
       ),
     },
     { label: t("docs.rename"), section: "edit", run: () => renameDoc(model, task, doc.name, changed) },
-    { label: t("docs.delete"), section: "edit", run: () => removeDoc(model, task, doc.name, changed) },
+    {
+      label: t("docs.delete"),
+      section: "danger",
+      danger: true,
+      run: () => removeDoc(model, task, doc.name, changed),
+    },
   ]
 }

@@ -11,7 +11,8 @@ import { logDaemonError } from "../../infra/crash-log.ts"
 import { ptyScopeFor } from "../../pty/pty-alias.ts"
 import { workOf } from "../../spaces/space-jobs.ts"
 import { type GateAnswerDelivery, armGateAnswerDelivery, countGateRaiseAsReport } from "../../stores/gate-deliveries.ts"
-import { takeUndeliveredGateAnswers } from "../../stores/gate-handoff.ts"
+import { formatGateAnswer, takeUndeliveredGateAnswers } from "../../stores/gate-handoff.ts"
+import type { GateSendEnd } from "../../stores/gates-store.ts"
 import { optionalString, requireString } from "../handler-validators.ts"
 import type { DaemonHandlerContext, DaemonRequestHandler } from "../handlers.ts"
 
@@ -50,37 +51,48 @@ function deliverGateAnswer(ctx: DaemonHandlerContext, gate: Gate): Promise<boole
   return run
 }
 
-async function pasteGateAnswer(ctx: DaemonHandlerContext, gate: Gate): Promise<boolean> {
-  const task = ctx.orch.getTask(gate.taskId)
-  if (!task || task.deletion || !task.worktreePath) return false
-  const handoff = takeUndeliveredGateAnswers(ctx.gates, gate.taskId, gate.tabId)
-  if (!handoff) return false
-  const target = {
-    id: task.id,
-    vendor: task.vendor,
-    command: task.command,
-    worktreePath: task.worktreePath,
-    scope: ptyScopeFor(ctx.orch.listTasks(), task.id),
-  }
+async function pasteGateAnswer(ctx: DaemonHandlerContext, { id }: Gate): Promise<boolean> {
+  let ids = [id]
+  let end: GateSendEnd = "undelivered"
   let armed: GateAnswerDelivery | null = null
   try {
+    const gate = ctx.gates.get(id)
+    const task = gate && ctx.orch.getTask(gate.taskId)
+    if (!task || task.deletion || !task.worktreePath || gate.handoff !== "undelivered" || gate.status !== "answered")
+      return false
+    const owed = [...ctx.gates.undeliveredFor(gate.taskId, gate.tabId), gate]
+    ids = owed.map((g) => g.id)
+    const target = {
+      id: task.id,
+      vendor: task.vendor,
+      command: task.command,
+      worktreePath: task.worktreePath,
+      scope: ptyScopeFor(ctx.orch.listTasks(), task.id),
+    }
     armed = gate.forward === undefined ? await armGateAnswerDelivery(ctx, task, gate) : null
-    const text = armed ? `${handoff.text}\n\n${armed.footer}` : handoff.text
+    const text = [...owed.map(formatGateAnswer), ...(armed ? [armed.footer] : [])].join("\n\n")
+    await ctx.gates.startSending(ids)
+    end = "unsure"
     const result = gate.tabId
       ? await ctx.runtime.deliverPromptToLiveEngineTabDetailed({ ...target, tabId: gate.tabId }, text)
       : await ctx.runtime.deliverPromptToLiveEngineDetailed(target, text)
-    if (result.outcome !== "delivered") {
-      if (armed) await ctx.deliveries.cancel(armed.deliveryId)
-      return false
-    }
-    if (armed) await ctx.deliveries.setTab(armed.deliveryId, result.tabId)
-    await ctx.gates.markDelivered(handoff.gateIds)
-    return true
+    end = result.outcome === "delivered" ? "delivered" : "undelivered"
+    if (armed && result.outcome === "delivered") await ctx.deliveries.setTab(armed.deliveryId, result.tabId)
   } catch (err) {
     logDaemonError("gate-answer-delivery", err)
-    if (armed) await ctx.deliveries.cancel(armed.deliveryId).catch(() => {})
-    return false
+  } finally {
+    if (armed && end !== "delivered") await ctx.deliveries.cancel(armed.deliveryId).catch(() => {})
+    await ctx.gates.endSending(ids, end)
   }
+  return end === "delivered"
+}
+
+function sendInBackground(ctx: DaemonHandlerContext, gate: Gate): void {
+  const sent = deliverGateAnswer(ctx, gate).then(
+    () => {},
+    (err) => logDaemonError("gate-answer-delivery", err),
+  )
+  ctx.track?.(sent)
 }
 
 async function raiseGate(payload: Record<string, unknown>, ctx: DaemonHandlerContext, replaces: string | undefined) {
@@ -142,10 +154,24 @@ export const GATE_HANDLERS: readonly DaemonRequestHandler[] = [
         ...(text !== undefined ? { text } : {}),
         ...optionalLook(payload),
         by: by as GateAnswerSurface,
+        claim: true,
       })
       if (gate.press) return { gate, delivered: await answerPress(ctx, gate) }
-      const delivered = gate.handoff === "delivered" || (await deliverGateAnswer(ctx, gate))
+      if (gate.handoff === "delivered") return { gate, delivered: true }
+      if (payload.background === true) {
+        sendInBackground(ctx, gate)
+        return { gate, delivered: false, pending: true }
+      }
+      const delivered = await deliverGateAnswer(ctx, gate)
       return { gate: ctx.gates.get(gateId) ?? gate, delivered }
+    },
+  },
+  {
+    name: "gate.resend",
+    async handle(payload, ctx) {
+      const gate = await ctx.gates.claimAgain(requireString(payload, "gateId"))
+      sendInBackground(ctx, gate)
+      return { gate, pending: true }
     },
   },
   {

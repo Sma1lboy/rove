@@ -5,6 +5,9 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import type { DiffRenderable } from "@opentui/core"
+import { formatChord } from "@sma1lboy/rove-client/keys/chord-glyphs.ts"
+import { bindByIds } from "@sma1lboy/rove-client/keys/keybindings.ts"
+import { currentPrefixConfiguration } from "@sma1lboy/rove-client/keys/keymap-dispatch.ts"
 import {
   type DiffComment,
   type DiffCommentsKv,
@@ -14,6 +17,8 @@ import {
 } from "@sma1lboy/rove-core/worktree/diff-comments.ts"
 import { useRef, useState } from "react"
 import { ToastOverlay } from "../../src/tui-react/component/toast-overlay"
+import { FocusProvider, type PaneId } from "../../src/tui-react/context/focus"
+import { useBindings } from "../../src/tui-react/lib/keymap"
 import { PreviewScreen } from "../../src/tui-react/ops/preview"
 import { useDiffReview } from "../../src/tui-react/ops/preview-review"
 import { act, renderComponent, waitForFrameText } from "./harness"
@@ -211,7 +216,7 @@ test("the footer offers the focus chord instead of chords that cannot fire", asy
     height: 20,
     providers: { dialog: true, notifications: true },
   })
-  const idle = await waitForFrameText(unfocused.frame, "ctrl+q to focus")
+  const idle = await waitForFrameText(unfocused.frame, "to focus, then")
   expect(idle).not.toContain("s send · r reload")
 
   const focused = await renderComponent(<ReviewHarness kv={kv} deliver={false} focused={true} />, {
@@ -220,6 +225,25 @@ test("the footer offers the focus chord instead of chords that cannot fire", asy
     providers: { dialog: true, notifications: true },
   })
   await waitForFrameText(focused.frame, "s send · r reload")
+})
+
+function PaneKeys() {
+  useBindings(() => ({ enabled: true, bindings: bindByIds({ "focus.next": () => {}, "focus.previous": () => {} }) }))
+  return null
+}
+
+test.each<[PaneId, () => string]>([
+  ["sidebar", () => formatChord("f4")],
+  ["files", () => `${formatChord(currentPrefixConfiguration().key ?? "")} ${formatChord("h")}`],
+])("from the %s the footer names the key that moves focus towards the diff", async (pane, key) => {
+  const handle = await renderComponent(
+    <FocusProvider initial={pane}>
+      <PaneKeys />
+      <ReviewHarness kv={memoryKv()} deliver={false} focused={false} />
+    </FocusProvider>,
+    { width: 80, height: 20, providers: { dialog: true, notifications: true } },
+  )
+  await waitForFrameText(handle.frame, `${key()} to focus, then`)
 })
 
 test("a narrow pane still shows how many notes are unsent and every review key", async () => {

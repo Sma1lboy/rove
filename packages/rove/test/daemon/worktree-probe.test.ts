@@ -107,6 +107,26 @@ describe("worktreeFingerprint", () => {
     git(repo, "worktree", "remove", "--force", linked)
   })
 
+  test("does not move when a fetch brings nothing new or refs are packed, and still moves when the packed base does", () => {
+    const linked = join(repo, "..", `linked-fetch-${Date.now()}`)
+    git(repo, "worktree", "add", "-q", "-b", "linkedfetch", linked)
+    dirs.push(linked)
+    git(repo, "update-ref", "refs/remotes/origin/main", git(repo, "rev-parse", "HEAD"))
+    const before = worktreeFingerprint(linked)
+    pause()
+    git(repo, "fetch", "-q", ".", "HEAD")
+    git(linked, "fetch", "-q", ".", "HEAD")
+    expect(worktreeFingerprint(linked)).toBe(before)
+    git(repo, "pack-refs", "--all")
+    expect(worktreeFingerprint(linked)).toBe(before)
+    pause()
+    const next = git(repo, ...AUTHOR, "commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "advance")
+    git(repo, "update-ref", "refs/remotes/origin/main", next)
+    git(repo, "pack-refs", "--all")
+    expect(worktreeFingerprint(linked)).not.toBe(before)
+    git(repo, "worktree", "remove", "--force", linked)
+  })
+
   test("a linked worktree moves when its own branch or the shared base ref moves", () => {
     const linked = join(repo, "..", `linked-moves-${Date.now()}`)
     git(repo, "worktree", "add", "-q", "-b", "linkedmoves", linked)

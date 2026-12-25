@@ -101,7 +101,10 @@ export async function handleBatch(ctx: VerbContext): Promise<unknown> {
     try {
       const spec = findVerb(op.verb)
       if (spec?.cliOnly) {
-        throw new ApiError(`"${op.verb}" streams over stdout/stdin and cannot run inside \`batch\``, "CLI_ONLY_VERB")
+        throw new ApiError(
+          `"${op.verb}" runs only as its own \`rove api\` command, not inside \`batch\``,
+          "CLI_ONLY_VERB",
+        )
       }
       const input = op.argv !== undefined ? { argv: op.argv } : { params: op.params ?? {} }
       const result = await runVerb(op.verb, input, { client: ctx.client, runtime: ctx.runtime, caller: ctx.caller })

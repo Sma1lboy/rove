@@ -3,6 +3,7 @@ import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { GATE_STACK } from "@sma1lboy/rove-ui/chat-composer.tsx"
 import { Chevron } from "@sma1lboy/rove-ui/chevron.tsx"
 import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
+import { Arrive } from "@sma1lboy/rove-ui/motion.tsx"
 import { Tabs } from "@sma1lboy/rove-ui/tabs.tsx"
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react"
 import type { GateRow } from "rove-bridge/protocol"
@@ -32,6 +33,7 @@ import {
 import { halfRowCut } from "../ui/chat/half-row.ts"
 import { PEEK_QUESTION } from "../ui/pages/inbox-peek.ts"
 import { answerGate } from "./inbox-peek.ts"
+import { OwedAnswer, pickedText } from "./owed-answer.tsx"
 
 type GateAnswer = { readonly option: string } | { readonly text: string }
 
@@ -69,12 +71,12 @@ export function useGateSteps(model: AppModel, gates: readonly GateRow[]) {
   const open = gates.filter((g) => !answered.has(g.id))
   const held = [...answered.values()].map((a) => a.gate)
   if (sending) held.push(sending)
-  const gone = open.length || sending ? held.filter((gate) => !gates.some((g) => g.id === gate.id)) : []
+  const gone = open.length || sending || chosen ? held.filter((gate) => !gates.some((g) => g.id === gate.id)) : []
   const steps = [...gates, ...new Map(gone.map((g) => [g.id, g])).values()].sort(raised)
   const from = steps.findIndex((g) => g.id === last)
   const next = [...steps.slice(from + 1), ...steps.slice(0, from + 1)].find((g) => !answered.has(g.id))
   const current = steps.find((g) => g.id === (at ?? sending?.id)) ?? next ?? steps[0]
-  const done = open.length === 0 && !sending
+  const done = open.length === 0 && !sending && !chosen
   useEffect(() => {
     if (!done) return
     setAt(null)
@@ -220,14 +222,10 @@ export function GateChoices({ steps }: { steps: GateSteps }) {
   if (!gate) return null
   const done = steps.answered.get(gate.id)
   if (done && steps.chosen === null) {
-    const picked =
-      "option" in done
-        ? askLabel(gate.options.find((o) => o.key === done.option)?.label ?? done.option).text
-        : done.text
     return (
       <output className={BOT_ASK_ANSWERED}>
         <Mark is="check" className="text-success" />
-        <span>{t("inbox.gateAnswered", { answer: picked })}</span>
+        <span>{t("inbox.gateAnswered", { answer: pickedText(gate, done) })}</span>
       </output>
     )
   }
@@ -281,7 +279,7 @@ function GateCard({ steps }: { steps: GateSteps }) {
   return (
     <div className={BOT_ASK} data-tp-part="gate-ask">
       <GateStepTabs steps={steps} />
-      <p className={PEEK_QUESTION}>{gate.question}</p>
+      <p className={`${PEEK_QUESTION} leading-body`}>{gate.question}</p>
       {gate.context && <p className={BOT_ASK_CONTEXT}>{gate.context}</p>}
       <GateFace steps={steps} />
       <GateChoices steps={steps} />
@@ -290,29 +288,44 @@ function GateCard({ steps }: { steps: GateSteps }) {
 }
 
 function GateAsk({ model, gates }: { model: AppModel; gates: readonly GateRow[] }) {
-  return <GateCard steps={useGateSteps(model, gates)} />
-}
-
-export function GateAsks({ model, gates }: { model: AppModel; gates: readonly GateRow[] }) {
-  return gateGroups(gates).map((group) => <GateAsk key={group[0]?.group ?? group[0]?.id} model={model} gates={group} />)
-}
-
-export const ASK_STACK = `${GATE_STACK} ${ASK_OPTIONS_CAP}`
-
-export function ComposerAsks({
-  model,
-  gates,
-  className,
-}: {
-  model: AppModel
-  gates: readonly GateRow[]
-  className: string
-}) {
   const steps = useGateSteps(model, gates)
+  const settled = useRef(false)
+  settled.current = steps.done
   if (steps.done) return null
   return (
-    <div className={className}>
+    <Arrive fresh={false} plain leave={() => settled.current}>
       <GateCard steps={steps} />
+    </Arrive>
+  )
+}
+
+const NONE: readonly GateRow[] = []
+
+export function GateAsks({ model, gates }: { model: AppModel; gates: readonly GateRow[] }) {
+  const seen = useRef(new Set<string>())
+  const groups = new Map(gateGroups(gates).map((group) => [group[0]?.group ?? group[0]?.id ?? "", group]))
+  for (const key of groups.keys()) seen.current.add(key)
+  return [...seen.current].map((key) => <GateAsk key={key} model={model} gates={groups.get(key) ?? NONE} />)
+}
+
+export function AskStack(props: {
+  model: AppModel
+  taskId: string
+  gates: readonly GateRow[]
+  chat: boolean
+  together: boolean
+}) {
+  const { model, chat } = props
+  const mine = props.gates.filter((gate) => gate.taskId === props.taskId)
+  const open = chat ? mine.filter((gate) => gate.status === "open") : NONE
+  return (
+    <div className={`${GATE_STACK} ${ASK_OPTIONS_CAP} empty:hidden`}>
+      {mine
+        .filter((gate) => gate.status === "answered")
+        .map((gate) => (
+          <OwedAnswer key={gate.id} model={model} gate={gate} />
+        ))}
+      {props.together ? <GateAsk model={model} gates={open} /> : <GateAsks model={model} gates={open} />}
     </div>
   )
 }

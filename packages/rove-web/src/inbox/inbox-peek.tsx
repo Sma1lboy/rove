@@ -29,12 +29,13 @@ import { TONE } from "../ui/status/tone.ts"
 import { GateChoices, GateFace, GateStepTabs, useGateSteps } from "./gate-asks.tsx"
 import { gateDraftKey, pressKeys, readTail, sendReply } from "./inbox-peek.ts"
 import { PEEK_LINES, type PeekTail, nextPeekTail } from "./inbox.ts"
+import { OwedAnswer } from "./owed-answer.tsx"
 
 const REFRESH_MS = 2000
 const AFTER_SEND_MS = 600
 const BOTTOM_SLACK_PX = 24
 
-export type PeekMode = "reply" | "menu" | "gate" | "readonly"
+export type PeekMode = "reply" | "menu" | "gate" | "owed" | "readonly"
 
 function sameTail(a: PeekTail, b: PeekTail): boolean {
   if (a === b) return true
@@ -201,6 +202,7 @@ export function InboxPeek(props: {
           </pre>
         )}
         {mode === "gate" && gate && <GateChoices steps={steps} />}
+        {mode === "owed" && gate && <OwedAnswer model={model} gate={gate} />}
         {mode === "menu" && tabId && (
           <div className={PEEK_CHOICES}>
             {MENU_KEYS.map((key) => (
