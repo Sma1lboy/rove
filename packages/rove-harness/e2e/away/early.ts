@@ -21,13 +21,16 @@ export const EARLY: Scenario = {
       await held
       await route.continue()
     })
-    const typeEarly = async (word: string) => {
+    const reloadHeld = async () => {
       held = new Promise((done) => {
         letGo = done
       })
       await page.reload()
       await row(page, "Early shell").click()
       await page.locator("[data-stream]").filter({ visible: true }).first().waitFor()
+    }
+    const typeEarly = async (word: string) => {
+      await reloadHeld()
       await page.keyboard.type(`echo ${word} >> ${log}`)
       await page.keyboard.press("Enter")
       must((await terminal.count()) === 0, "the terminal was there before the typing ended")
@@ -41,6 +44,42 @@ export const EARLY: Scenario = {
       await step("it runs only once", async () => {
         await Bun.sleep(3000)
         must((await ran()).join() === "early", `the shell ran ${(await ran()).join()}`)
+      })
+      const box = page.locator('input[aria-label="Open a file"]')
+      await step("Ctrl+A then g opens the file box before the terminal is there", async () => {
+        await reloadHeld()
+        await page.keyboard.press("Control+a")
+        await page.keyboard.press("g")
+        await box.waitFor()
+        must((await terminal.count()) === 0, "the terminal was there before the shortcut")
+        await page.keyboard.press("Escape")
+        await box.waitFor({ state: "detached" })
+        letGo()
+      })
+      await step("what is typed before the box shows does not reach the session", async () => {
+        let letBox = () => {}
+        const boxHeld = new Promise<void>((done) => {
+          letBox = done
+        })
+        const chunk = /lazy-panels[^/]*\.js/
+        await page.route(chunk, async (route) => {
+          await boxHeld
+          await route.continue()
+        })
+        await reloadHeld()
+        await page.keyboard.press("Control+a")
+        await page.keyboard.press("g")
+        await page.keyboard.type(`echo box >> ${log}`)
+        await page.keyboard.press("Enter")
+        letGo()
+        await terminal.first().waitFor()
+        letBox()
+        await box.waitFor()
+        await Bun.sleep(3000)
+        must((await ran()).join() === "early", `the shell ran ${(await ran()).join()}`)
+        await page.unroute(chunk)
+        await page.keyboard.press("Escape")
+        await box.waitFor({ state: "detached" })
       })
       await step("a command is typed early again, then another session is opened", async () => {
         await typeEarly("stray")
