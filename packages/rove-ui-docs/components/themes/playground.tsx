@@ -186,7 +186,7 @@ function PlaygroundBody() {
             <li className="flex min-w-0 flex-col gap-2">
               <p className="font-medium">{preset?.id === "rove" ? c.useStep2Rove : c.useStep2}</p>
               <div className="dark relative rounded-panel bg-panel text-foreground">
-                <pre className="max-h-96 overflow-auto p-5 font-mono text-body leading-relaxed">{cssOf(theme)}</pre>
+                <pre className="max-h-96 overflow-auto p-5 pb-16 [mask-image:linear-gradient(to_bottom,black_calc(100%-4rem),transparent)] font-mono text-body leading-relaxed">{cssOf(theme)}</pre>
                 <CopyButton
                   label={c.copyCss}
                   tone="neutral"

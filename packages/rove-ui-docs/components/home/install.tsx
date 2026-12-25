@@ -66,11 +66,17 @@ const CSS_AFTER = `@import "tailwindcss";
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
   --primary: oklch(0.205 0 0);
-  --canvas: color-mix(in oklab, var(--foreground) 3.5%, var(--background));
-  --control: color-mix(in oklab, var(--foreground) 8%, var(--background));
+  --subtle-foreground: color-mix(in oklab, var(--muted-foreground) 85%, var(--foreground));
+  --border-strong: color-mix(in oklab, var(--foreground) 45%, var(--background));
+  --primary-soft: color-mix(in srgb, var(--primary) 14%, transparent);
   --selected: color-mix(in oklab, var(--foreground) 12%, var(--background));
+  --control: color-mix(in oklab, var(--foreground) 8%, var(--background));
+  --canvas: color-mix(in oklab, var(--foreground) 3.5%, var(--background));
   --panel: #ffffff;
   --raised: #ffffff;
+  --success: #2e7c4c;
+  --warning: #8a6220;
+  --info: #1b6cc0;
 }`
 const JSON_BEFORE = `{
   "style": "new-york",
@@ -121,7 +127,8 @@ const TREE: readonly FileNode[] = [
 ]
 
 export function Compat() {
-  const { t: { site: c } } = useLang()
+  const { t } = useLang()
+  const c = t.site
   const [file, setFile] = useState("src/app/globals.css")
   const shown = CHANGED[file]
   return (
@@ -132,40 +139,41 @@ export function Compat() {
         </h2>
         <p className="max-w-xl text-pretty text-muted-foreground leading-relaxed">{c.compatLead}</p>
       </div>
-      <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
-        <ul className="reveal m-0 flex list-none flex-col rounded-panel bg-panel px-5 py-1">
-          {c.fits.map((fit) => (
-            <li key={fit.title} className="flex flex-col gap-1.5 border-border/60 border-t-hairline py-4 first:border-t-0">
-              <h3 className="font-semibold text-title">{fit.title}</h3>
-              <p className="text-pretty text-body text-muted-foreground leading-relaxed">{fit.text}</p>
-            </li>
-          ))}
-        </ul>
-        <div className="reveal grid min-w-0 content-start gap-3 rounded-panel bg-panel p-3 text-body md:grid-cols-[14rem_minmax(0,1fr)]">
-          <FileTree
-            nodes={TREE}
-            label={c.compatFiles}
-            selected={file}
-            statusLabel={(status) => c.fileStatus[status]}
-            onSelect={(path) => {
-              if (CHANGED[path]) setFile(path)
-            }}
+      <div className="reveal grid min-w-0 content-start gap-3 rounded-panel bg-panel p-3 text-body md:grid-cols-[14rem_minmax(0,1fr)]">
+        <FileTree
+          nodes={TREE}
+          label={c.compatFiles}
+          selected={file}
+          statusLabel={(status) => c.fileStatus[status]}
+          onSelect={(path) => {
+            if (CHANGED[path]) setFile(path)
+          }}
+        />
+        {shown && (
+          <DiffView
+            key={file}
+            filename={file}
+            language={shown.language}
+            before={shown.before}
+            after={shown.after}
+            unifiedLabel={c.diffOne}
+            splitLabel={c.diffSplit}
+            copyLabel={c.diffCopy}
+            copiedLabel={t.copied}
+            unchangedLabel={c.diffUnchanged}
+            statLabel={c.diffStat}
+            className="min-w-0 self-start"
           />
-          {shown && (
-            <DiffView
-              key={file}
-              filename={file}
-              language={shown.language}
-              before={shown.before}
-              after={shown.after}
-              unifiedLabel={c.diffOne}
-              splitLabel={c.diffSplit}
-              copyLabel={c.diffCopy}
-              className="min-w-0 self-start"
-            />
-          )}
-        </div>
+        )}
       </div>
+      <ul className="m-0 grid list-none gap-x-8 gap-y-5 p-0 px-3 sm:grid-cols-2 lg:grid-cols-4">
+        {c.fits.map((fit) => (
+          <li key={fit.title} className="flex flex-col gap-1.5">
+            <h3 className="font-semibold text-title">{fit.title}</h3>
+            <p className="text-pretty text-body text-muted-foreground leading-relaxed">{fit.text}</p>
+          </li>
+        ))}
+      </ul>
     </section>
   )
 }

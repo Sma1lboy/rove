@@ -4,7 +4,7 @@ import { useLang } from "@/lib/use-lang"
 import { type AgentState, AgentStatus } from "@sma1lboy/rove-ui/agent-status.tsx"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { ChatRow } from "@sma1lboy/rove-ui/chat-row.tsx"
-import { Chip } from "@sma1lboy/rove-ui/chip.tsx"
+import { Sparkline, Stat } from "@sma1lboy/rove-ui/display/stat.tsx"
 import { reducedMotion } from "@sma1lboy/rove-ui/motion.tsx"
 import { Segmented } from "@sma1lboy/rove-ui/segmented.tsx"
 import { PENDING_BLOCK, Pending } from "@sma1lboy/rove-ui/stale.tsx"
@@ -18,34 +18,34 @@ type Range = (typeof RANGES)[number]
 const DATA: Record<
   Range,
   {
-    readonly stats: readonly (readonly [value: string, delta: number])[]
+    readonly stats: readonly (readonly [value: string, delta: number, points: readonly number[]])[]
     readonly bars: readonly number[]
   }
 > = {
   "7d": {
     stats: [
-      ["38", 12],
-      ["24", 9],
-      ["4.1M", -6],
-      ["42s", -11],
+      ["38", 12, [4, 7, 5, 9, 8, 2, 3]],
+      ["24", 9, [2, 4, 3, 6, 5, 2, 2]],
+      ["4.1M", -6, [0.5, 0.8, 0.6, 0.9, 0.8, 0.2, 0.3]],
+      ["42s", -11, [49, 47, 45, 44, 41, 40, 42]],
     ],
     bars: [4, 7, 5, 9, 8, 2, 3],
   },
   "30d": {
     stats: [
-      ["161", 21],
-      ["97", 14],
-      ["18.6M", 8],
-      ["47s", -4],
+      ["161", 21, [31, 44, 39, 47]],
+      ["97", 14, [18, 26, 24, 29]],
+      ["18.6M", 8, [3.9, 4.8, 4.6, 5.3]],
+      ["47s", -4, [49, 48, 46, 47]],
     ],
     bars: [31, 44, 39, 47],
   },
   "90d": {
     stats: [
-      ["472", 34],
-      ["288", 30],
-      ["55.2M", 19],
-      ["51s", 3],
+      ["472", 34, [121, 168, 183]],
+      ["288", 30, [71, 102, 115]],
+      ["55.2M", 19, [15.1, 19.2, 20.9]],
+      ["51s", 3, [49, 50, 51]],
     ],
     bars: [121, 168, 183],
   },
@@ -57,6 +57,7 @@ const RUNNING: readonly (readonly [branch: string, state: AgentState])[] = [
   ["feat/settings-zh", "verifying"],
 ]
 const FAILED = 2
+const LOWER_IS_BETTER = 2
 
 function Panel({ title, aside, className = "", children }: { title: string; aside?: ReactNode; className?: string; children: ReactNode }) {
   return (
@@ -107,20 +108,16 @@ export function DashboardPage() {
         </header>
 
         <ul aria-busy={loading} className="m-0 grid list-none grid-cols-2 gap-3 p-0 lg:grid-cols-4">
-          {stats.map(([value, delta], i) => (
-            <li key={t.stats[i]} className="flex min-w-0 flex-col gap-2 rounded-panel bg-panel p-4">
-              <span className="truncate pl-1 text-muted-foreground">{t.stats[i]}</span>
-              {loading ? (
-                <span className={`my-2 ml-1 h-7 w-20 ${PENDING_BLOCK}`} />
-              ) : (
-                <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1 pl-1">
-                  <span className="font-semibold text-4xl tabular-nums tracking-tight">{value}</span>
-                  <Chip tone={delta >= 0 ? "success" : "danger"}>
-                    {delta >= 0 ? "+" : "−"}
-                    {Math.abs(delta)}%
-                  </Chip>
-                </span>
-              )}
+          {stats.map(([value, delta, points], i) => (
+            <li key={t.stats[i]} className="min-w-0 rounded-panel bg-panel p-4">
+              <Stat
+                label={t.stats[i] ?? ""}
+                value={value}
+                delta={delta}
+                good={i >= LOWER_IS_BETTER ? "down" : "up"}
+              >
+                <Sparkline points={points} label={t.trend(t.stats[i] ?? "")} tone="ink" className="mt-1" />
+              </Stat>
             </li>
           ))}
         </ul>
@@ -133,13 +130,11 @@ export function DashboardPage() {
               <ol aria-label={t.started} className="m-0 flex h-52 list-none items-end gap-2 p-0 px-1">
                 {bars.map((value, i) => (
                   <li key={t.bars[range][i]} title={t.barTitle(t.bars[range][i] ?? "", value)} className="group flex h-full min-w-0 flex-1 flex-col justify-end gap-2">
-                    <span className="text-center font-mono text-meta text-subtle-foreground tabular-nums">
-                      {value}
-                    </span>
-                    <span className="flex min-h-0 flex-1 items-end">
+                    <span className="flex min-h-0 flex-1 flex-col justify-end gap-1">
+                      <span className="text-center font-mono text-meta text-subtle-foreground tabular-nums">{value}</span>
                       <span
-                        style={{ height: `${(value / top) * 100}%` }}
-                        className={`min-h-1 w-full rounded-item transition-colors duration-120 motion-safe:animate-rise-in motion-reduce:transition-none ${value === top ? "bg-primary" : "bg-control group-hover:bg-selected"}`}
+                        style={{ height: `calc((100% - 24px) * ${value / top})` }}
+                        className={`min-h-1 w-full flex-none rounded-item transition-colors duration-120 motion-safe:animate-rise-in motion-reduce:transition-none ${value === top ? "bg-primary" : "bg-control group-hover:bg-selected"}`}
                       />
                     </span>
                     <span className="truncate text-center text-meta text-muted-foreground">{t.bars[range][i]}</span>

@@ -10,7 +10,7 @@ export function Closing() {
   return (
     <section
       aria-labelledby="start"
-      className="reveal grid items-center gap-x-10 gap-y-4 overflow-hidden rounded-panel bg-panel p-6 sm:p-10 lg:grid-cols-[minmax(0,1fr)_22rem]"
+      className="reveal grid items-center gap-x-10 gap-y-4 overflow-hidden rounded-panel bg-panel p-4 pt-6 sm:p-10 lg:grid-cols-[minmax(0,1fr)_22rem]"
     >
       <div className="flex min-w-0 flex-col items-start gap-5">
         <h2 id="start" className="max-w-lg text-balance font-semibold text-3xl tracking-tight sm:text-5xl">

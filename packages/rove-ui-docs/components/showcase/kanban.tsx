@@ -49,7 +49,7 @@ function TicketCard({
   return (
     <li
       onContextMenu={onMenu}
-      className="flex flex-col gap-2 rounded-[calc(var(--radius-panel)-8px)] bg-panel p-3 motion-safe:animate-rise-in"
+      className="flex flex-col gap-2 rounded-panel bg-panel p-4 motion-safe:animate-rise-in"
     >
       <div className="flex items-start gap-2">
         <p className="min-w-0 flex-1 font-medium leading-normal wrap-anywhere">{title}</p>
@@ -151,20 +151,20 @@ export function KanbanPage() {
           </Button>
         </div>
       </header>
-      <div className="flex min-h-0 flex-1 snap-x snap-mandatory gap-3 overflow-x-auto px-6 pb-6 scrollbar-none w-narrow:px-4 w-narrow:pb-4">
+      <div className="flex min-h-0 flex-1 snap-x snap-mandatory gap-4 overflow-x-auto px-6 pb-6 scrollbar-none w-narrow:px-4 w-narrow:pb-4">
         {columns.map((column) => {
           const cards = shown.filter((each) => each.column === column.id)
           return (
             <section
               key={column.id}
               aria-label={column.title}
-              className="flex min-h-0 w-72 min-w-64 flex-1 snap-center flex-col rounded-panel bg-foreground/3 p-2 w-narrow:w-[85%] w-narrow:flex-none"
+              className="flex min-h-0 w-72 min-w-64 flex-1 snap-center flex-col w-narrow:w-[85%] w-narrow:flex-none"
             >
               <h2 className="flex min-h-9 flex-none items-center gap-2 px-2 font-semibold text-title">
                 {column.title}
                 <span className="font-mono font-normal text-meta text-subtle-foreground tabular-nums">{cards.length}</span>
               </h2>
-              <ul className="m-0 flex min-h-0 flex-1 list-none flex-col gap-2 overflow-y-auto p-0 scrollbar-none">
+              <ul className="m-0 flex min-h-0 list-none flex-col gap-2 overflow-y-auto p-0 scrollbar-none">
                 {cards.map((ticket) => (
                   <TicketCard key={ticket.id} ticket={ticket} title={titleOf(ticket)} onMenu={actions(ticket)} />
                 ))}
@@ -174,7 +174,7 @@ export function KanbanPage() {
                   </li>
                 )}
               </ul>
-              <Button className="mt-2 flex-none justify-start! bg-transparent!" onClick={() => setAdding(column.id)}>
+              <Button className="mt-2 flex-none self-start bg-transparent! hover:bg-accent!" onClick={() => setAdding(column.id)}>
                 <Icon name="add" />
                 {t.addCard}
               </Button>

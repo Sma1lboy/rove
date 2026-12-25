@@ -27,7 +27,7 @@ export function PresetCards({
         >
           <span
             style={themeStyle(paletteOf(preset.theme, dark ? "dark" : "light"), dark)}
-            className="flex min-w-0 flex-1 flex-col gap-3 bg-canvas p-2 text-foreground"
+            className="flex min-w-0 flex-1 flex-col gap-3 rounded-[inherit] border-hairline border-border bg-canvas p-edge-2 text-foreground"
           >
             <span
               aria-hidden="true"

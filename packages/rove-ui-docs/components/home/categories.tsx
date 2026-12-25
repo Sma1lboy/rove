@@ -1,4 +1,6 @@
 "use client"
+import { MenuList } from "@/components/home/piece-cards"
+import { SESSIONS, lookOf, settled } from "@/components/home/sessions"
 import { Thumb } from "@/components/thumbs"
 import type { CatalogGroup } from "@/lib/catalog"
 import { GROUPS } from "@/lib/i18n"
@@ -21,8 +23,10 @@ import { Menu } from "@sma1lboy/rove-ui/menu.tsx"
 import { NavRow } from "@sma1lboy/rove-ui/nav-row.tsx"
 import { NumberField } from "@sma1lboy/rove-ui/number-field.tsx"
 import { PairDigits } from "@sma1lboy/rove-ui/pair-digits.tsx"
+import { SURFACE } from "@sma1lboy/rove-ui/popover-recipes.ts"
 import { Popover } from "@sma1lboy/rove-ui/popover.tsx"
 import { Segmented } from "@sma1lboy/rove-ui/segmented.tsx"
+import { StatusDots } from "@sma1lboy/rove-ui/status-dots.tsx"
 import { Switch } from "@sma1lboy/rove-ui/switch.tsx"
 import { Tabs } from "@sma1lboy/rove-ui/tabs.tsx"
 import { TextField } from "@sma1lboy/rove-ui/text-field.tsx"
@@ -80,36 +84,38 @@ export function Fields() {
   )
 }
 
-export function Overlays() {
+export function Overlays({ open }: { open?: boolean }) {
   const [menu, setMenu] = useState<MenuState | null>(null)
   const [asking, setAsking] = useState(false)
   const { t: { site: c } } = useLang()
   return (
-    <div className="flex flex-wrap items-center justify-center gap-2">
-      <Button
-        aria-haspopup="menu"
-        onClick={(e) => {
-          const box = e.currentTarget.getBoundingClientRect()
-          setMenu({
-            x: box.left,
-            y: box.bottom + 4,
-            target: e.currentTarget,
-            items: [
-              { label: c.rename, key: "r", run: () => {} },
-              {
-                label: c.moveTo,
-                children: [
-                  { label: c.backlog, run: () => {} },
-                  { label: c.inReview, run: () => {} },
-                ],
-              },
-              { label: c.deleteAsk, section: "end", danger: true, run: () => setAsking(true) },
-            ],
-          })
-        }}
-      >
-        {c.menu}
-      </Button>
+    <div className={open ? "flex flex-col items-start gap-2" : "flex flex-wrap items-center justify-center gap-2"}>
+      {!open && (
+        <Button
+          aria-haspopup="menu"
+          onClick={(e) => {
+            const box = e.currentTarget.getBoundingClientRect()
+            setMenu({
+              x: box.left,
+              y: box.bottom + 4,
+              target: e.currentTarget,
+              items: [
+                { label: c.rename, key: "r", run: () => {} },
+                {
+                  label: c.moveTo,
+                  children: [
+                    { label: c.backlog, run: () => {} },
+                    { label: c.inReview, run: () => {} },
+                  ],
+                },
+                { label: c.deleteAsk, section: "end", danger: true, run: () => setAsking(true) },
+              ],
+            })
+          }}
+        >
+          {c.menu}
+        </Button>
+      )}
       <Popover label={c.popover} title={c.branchDetails} sans>
         {() => (
           <div className="flex flex-col gap-1 p-4">
@@ -130,6 +136,17 @@ export function Overlays() {
           onClose={() => setAsking(false)}
         />
       )}
+    </div>
+  )
+}
+
+function OpenOverlays() {
+  return (
+    <div className="flex items-center justify-center gap-4">
+      <div className={`w-46 p-edge-1 ${SURFACE}`}>
+        <MenuList />
+      </div>
+      <Overlays open />
     </div>
   )
 }
@@ -256,10 +273,12 @@ function Display() {
   const { t: { site: c } } = useLang()
   const [passing, delta, covered] = RUNS[run % RUNS.length] ?? RUNS[0]
   return (
-    <div className="flex w-56 max-w-full flex-col items-start gap-4">
-      <Stat label={c.passing} value={passing} delta={delta} className="w-full" />
+    <div className="flex w-64 max-w-full flex-col gap-5">
+      <div className="flex items-start justify-between gap-4">
+        <Stat label={c.passing} value={passing} delta={delta} />
+        <Button onClick={() => setRun(run + 1)}>{c.rerun}</Button>
+      </div>
       <Progress label={c.coverage} caption value={covered} />
-      <Button onClick={() => setRun(run + 1)}>{c.rerun}</Button>
     </div>
   )
 }
@@ -283,12 +302,56 @@ function Navigation() {
   )
 }
 
+function Blocks() {
+  const { lang, t: { site: c } } = useLang()
+  const sessions = SESSIONS[lang].slice(0, 4)
+  const [open, setOpen] = useState(0)
+  const session = sessions[open]
+  if (!session) return null
+  const rows = settled(session.script)
+  const asked = rows.find((row) => row.kind === "you")
+  const did = rows.find((row) => row.kind === "tool")
+  return (
+    <div className="flex h-full w-full max-w-88 gap-1 rounded-overlay bg-canvas p-1 text-meta">
+      <div role="group" aria-label={c.sessions} className="flex w-32 flex-none flex-col gap-0.5 p-1">
+        {sessions.map((each, i) => (
+          <button
+            key={each.id}
+            type="button"
+            aria-pressed={i === open}
+            onClick={() => setOpen(i)}
+            className="flex min-h-8 items-center gap-2 rounded-control px-2 text-left transition-colors duration-120 hover:bg-accent focus-visible:outline-1 focus-visible:outline-ring aria-pressed:bg-selected motion-reduce:transition-none"
+          >
+            <StatusDots look={lookOf(each.ends)} />
+            <span className="truncate font-medium">{each.title}</span>
+          </button>
+        ))}
+      </div>
+      <div
+        key={session.id}
+        className="flex min-w-0 flex-1 flex-col gap-1.5 rounded-[calc(var(--radius-overlay)-4px)] bg-panel p-3 motion-safe:animate-fade-in"
+      >
+        {asked && (
+          <p className="line-clamp-2 max-w-[90%] self-end rounded-item bg-control px-2.5 py-1.5 leading-normal">{asked.text}</p>
+        )}
+        {did?.kind === "tool" && (
+          <ChatRow lead={did.state} doing={did.doing}>
+            <span className="truncate">{did.text}</span>
+          </ChatRow>
+        )}
+        <AgentStatus state={session.ends} className="mt-auto" />
+      </div>
+    </div>
+  )
+}
+
 const PREVIEWS: Record<string, () => ReactNode> = {
   display: Display,
   navigation: Navigation,
   controls: Controls,
   fields: Fields,
-  overlays: Overlays,
+  overlays: OpenOverlays,
+  blocks: Blocks,
   "lists-and-rows": Rows,
   "chat-and-agents": Agents,
   feedback: Feedback,
