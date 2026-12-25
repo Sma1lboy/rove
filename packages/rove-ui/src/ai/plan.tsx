@@ -46,11 +46,14 @@ function Words({ item }: { item: PlanItem }) {
       <span className="min-w-0 wrap-anywhere">
         <span
           className={cn(
-            STRIKE,
-            item.state === "done" ? "bg-[length:100%_1px] text-muted-foreground" : "bg-[length:0%_1px]",
-            item.state === "doing" && `font-medium ${TOOL_RUNNING}`,
-            item.state === "skipped" && "text-subtle-foreground",
-            item.state === "todo" && "text-foreground",
+            item.state === "doing"
+              ? `font-medium ${TOOL_RUNNING}`
+              : cn(
+                  STRIKE,
+                  item.state === "done" ? "bg-[length:100%_1px] text-muted-foreground" : "bg-[length:0%_1px]",
+                  item.state === "skipped" && "text-subtle-foreground",
+                  item.state === "todo" && "text-foreground",
+                ),
           )}
         >
           {item.text}
