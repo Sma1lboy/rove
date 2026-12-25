@@ -40,7 +40,7 @@ function shownLook(gate: GateRow | undefined): BotLook | undefined {
 }
 type Answered = GateAnswer & { readonly gate: GateRow }
 
-const SHOW_PICK_MS = 900
+const SHOW_PICK_MS = 300
 
 const raised = (a: GateRow, b: GateRow): number =>
   a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id, undefined, { numeric: true })
