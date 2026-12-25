@@ -1,3 +1,4 @@
+import { commandSetsPins } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
 import { isPlaceholderDerivedBranch, sanitizeTaskTitle } from "@sma1lboy/rove-core/orchestrator/title.ts"
 import { isRemoteRepoKey } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import type {
@@ -150,7 +151,8 @@ export class TaskEditor {
     if (task.command === trimmed && !switching) return
     await this.store.update(task.id, {
       command: trimmed,
-      ...(switching ? { vendor, model: undefined, modelEffort: undefined, profile: undefined } : {}),
+      ...(switching || commandSetsPins(trimmed) ? { model: undefined, modelEffort: undefined } : {}),
+      ...(switching ? { vendor, profile: undefined } : {}),
     })
   }
 

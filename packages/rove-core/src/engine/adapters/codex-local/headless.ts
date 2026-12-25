@@ -383,6 +383,7 @@ function wireCodexStdout(
 
 export const runCodexHeadless: HeadlessRunner = async (argv, host) => {
   const args = parseCodexHeadlessArgs(argv)
+  let effort = args.effort
   const child = spawn(await findCodexBinary(), ["app-server", "--enable", "default_mode_request_user_input"], {
     cwd: host.cwd,
     stdio: ["pipe", "pipe", "pipe"],
@@ -476,6 +477,7 @@ export const runCodexHeadless: HeadlessRunner = async (argv, host) => {
                   approvalPolicy: policy()?.approval,
                   sandboxPolicy: policy()?.policy,
                   ...(state.model ? { model: state.model } : {}),
+                  ...(effort ? { effort } : {}),
                 }),
               )
       start.catch((err) => host.turnEnd(err instanceof Error ? err.message : String(err)))
@@ -487,6 +489,9 @@ export const runCodexHeadless: HeadlessRunner = async (argv, host) => {
     },
     setModel: async (want) => {
       state.model = want
+    },
+    setEffort: (want) => {
+      effort = want
     },
     close: () => {
       child.kill()

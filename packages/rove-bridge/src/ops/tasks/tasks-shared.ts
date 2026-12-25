@@ -124,6 +124,11 @@ export function effortLevel(args: Args, name = "level"): string {
   return v
 }
 
+export function optEffort(args: Args, name = "effort"): string | undefined {
+  const v = args[name]
+  return v === undefined || v === null || v === "" ? undefined : effortLevel(args, name)
+}
+
 async function knownEngineIds(ctx: OpContext): Promise<ReadonlySet<string>> {
   const res = await ctx.api.verb<{ engines?: ReadonlyArray<{ id: string }> }>("engine-list", [])
   return new Set((res.engines ?? []).map((e) => e.id))
@@ -161,6 +166,25 @@ export function parseAgents(args: Args, name = "agents"): Array<{ id: string; n:
     plan.push({ id, n })
   }
   return plan
+}
+
+export function agentPins(
+  args: Args,
+  name: "agentModels" | "agentEfforts",
+  plan: ReadonlyArray<{ id: string }> | undefined,
+): string | undefined {
+  const raw = args[name]
+  if (raw === undefined || raw === null) return undefined
+  if (typeof raw !== "object" || Array.isArray(raw))
+    throw new BridgeError("BAD_ARGS", `${name} must map engine to value`)
+  const pairs: string[] = []
+  for (const [engine, value] of Object.entries(raw as Args)) {
+    if (value === undefined || value === null || value === "") continue
+    if (!plan?.some((p) => p.id === engine)) throw new BridgeError("BAD_ARGS", `${name} names ${engine}, not in agents`)
+    const checked = name === "agentModels" ? model({ value }, "value") : effortLevel({ value }, "value")
+    pairs.push(`${engine}=${checked}`)
+  }
+  return pairs.length > 0 ? pairs.join(",") : undefined
 }
 
 export async function checkAgentEngines(plan: ReadonlyArray<{ id: string }>, ctx: OpContext): Promise<void> {

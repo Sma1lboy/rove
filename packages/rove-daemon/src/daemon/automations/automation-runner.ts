@@ -58,7 +58,7 @@ export type AutomationRuntime = Pick<
   DaemonRuntimeAdapter,
   "startTaskSessionWithPrompt" | "deliverPromptToLiveEngineDetailed" | "deliverPromptToLiveEngineTabDetailed"
 > &
-  Partial<Pick<DaemonRuntimeAdapter, "roveApiInvocation" | "getPersistedString">>
+  Partial<Pick<DaemonRuntimeAdapter, "roveApiInvocation" | "getPersistedString" | "inheritedEffort">>
 
 export interface RunnerDeps {
   readonly store: AutomationsStore

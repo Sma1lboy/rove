@@ -7,8 +7,10 @@ import {
   resetVerifiedSelfSession,
   verifiedSelfSession,
 } from "@sma1lboy/rove-api/cli/api/runtime/dispatcher.ts"
+import { tabEngineBase } from "@sma1lboy/rove-api/cli/api/tabs/tab-respawn.ts"
 import { encodeCwd } from "@sma1lboy/rove-core/engine/adapters/claude-code-local/history.ts"
 import { planWorktreeHandoff } from "@sma1lboy/rove-core/engine/session/session-handoff-plan.ts"
+import type { EngineTab } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { FakeClient, expectApiError, recordingDelivery, stubRuntime, taskFixture } from "./api-handler-fixtures.ts"
 
@@ -159,6 +161,37 @@ describe("send --replace", () => {
     expect(revived).toEqual(["tab-1:true:true"])
     expect(calls[0]?.target).toMatchObject({ id: "abc", tab: "tab-1" })
     expect(calls[0]?.prompt).toContain(transcript)
+  })
+
+  it("keeps the picked model and effort on the tab, so every later start of it uses them", async () => {
+    const client = fixture()
+    const { deliver } = recordingDelivery({ session: "abc::tab-1" })
+    await invokeVerb(
+      "send",
+      [
+        ...["--task-id", "abc", "--tab", "tab-1", "--replace", "--plain"],
+        ...["--command", "codex", "--model", "gpt-6", "--effort", "ultra"],
+      ],
+      {
+        client,
+        runtime: {
+          ...withTabs([deadTab]),
+          deliverPrompt: deliver,
+          reviveTab: async () => ({ revived: true, resumed: false }),
+        },
+      },
+    )
+    const patch = client.requests.find((r) => r.name === "tabs.apply")?.payload as {
+      ops: Array<{ set: Record<string, unknown> }>
+    }
+    const set = patch.ops[0]?.set
+    expect(set).toEqual({ vendor: "codex", model: "gpt-6", modelEffort: "ultra" })
+    const argv = tabEngineBase({ id: "abc", vendor: "claude", model: "opus", modelEffort: "low" }, {
+      id: "tab-1",
+      kind: "engine",
+      ...set,
+    } as EngineTab)
+    expect(argv).toEqual(expect.arrayContaining(["codex", "model_reasoning_effort=ultra", "--model", "gpt-6"]))
   })
 
   it("previews only the pinned session and delivers the edited replacement without restoring private text", async () => {

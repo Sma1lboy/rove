@@ -1,3 +1,4 @@
+import { botEffortLevels } from "@sma1lboy/rove-core/bots/session.ts"
 import type { MagpieStatus } from "@sma1lboy/rove-core/engine/core/magpie-bot.ts"
 import { headlessLivePath, readHeadlessLive } from "@sma1lboy/rove-core/engine/headless/live.ts"
 import { BridgeError } from "../../transport/protocol.ts"
@@ -16,6 +17,13 @@ export async function stopped(pid: number): Promise<void> {
     }
     await Bun.sleep(100)
   }
+}
+
+export function checkBotEffort(engine: string, effort: string | undefined): void {
+  if (!effort) return
+  const levels = botEffortLevels(engine)
+  if (levels.length === 0) throw new BridgeError("BAD_ARGS", `${engine} bots have no effort setting`)
+  if (!levels.includes(effort)) throw new BridgeError("BAD_ARGS", `${engine} takes ${levels.join(", ")}, not ${effort}`)
 }
 
 export function magpieModel(args: Args, status: MagpieStatus): string {

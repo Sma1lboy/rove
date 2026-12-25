@@ -2,7 +2,12 @@ import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { type BotLook, LOOK_EXAMPLE, LOOK_GUIDE, LOOK_PARTS, botLook, newLook } from "@sma1lboy/rove-core/bots/look.ts"
 import { MAKE_BOT_OK, MAKE_BOT_SKILL } from "@sma1lboy/rove-core/bots/make-bot-skill.ts"
-import { DEFAULT_BOT_ENGINE, botSessionRenamed, ensureBotSession } from "@sma1lboy/rove-core/bots/session.ts"
+import {
+  DEFAULT_BOT_ENGINE,
+  botEffortLevels,
+  botSessionRenamed,
+  ensureBotSession,
+} from "@sma1lboy/rove-core/bots/session.ts"
 import {
   BOT_WAKE,
   type BotMaker,
@@ -172,6 +177,18 @@ async function validateBotEngine(engine: string): Promise<void> {
     })
 }
 
+function assertBotEffort(engine: string, effort: string): void {
+  const levels = botEffortLevels(engine)
+  if (levels.includes(effort)) return
+  throw new ApiError(
+    levels.length > 0
+      ? `a ${engine} bot takes ${levels.join(", ")}, not ${JSON.stringify(effort)}`
+      : `a ${engine} bot has no effort setting`,
+    "BAD_EFFORT",
+    { engine, levels },
+  )
+}
+
 async function createBotRoutines(
   ctx: VerbContext,
   bot: { readonly id: string; readonly name: string },
@@ -244,6 +261,8 @@ async function botCreate(ctx: VerbContext): Promise<unknown> {
     throw new ApiError("pass --name NAME, --from SRC or --template rove", "MISSING_FLAG", helpStep("bot-create"))
   const engine = args.str("engine") ?? DEFAULT_BOT_ENGINE
   await validateBotEngine(engine)
+  const effort = args.str("effort")?.trim() || undefined
+  if (effort) assertBotEffort(engine, effort)
   const soul = soulFile(ctx) ?? (args.str("prompt") === undefined ? pkg?.soul : undefined)
   const asked = lookFlag(ctx, "bot-create")
   const model = args.str("model")?.trim()
@@ -265,7 +284,7 @@ async function botCreate(ctx: VerbContext): Promise<unknown> {
   } catch (err) {
     throw new ApiError(err instanceof Error ? err.message : String(err), "BAD_BOT")
   }
-  if (bot && !old && model) bot = updateBot(bot.id, { model })
+  if (bot && !old && (model || effort)) bot = updateBot(bot.id, { model, effort })
   const taskId = await ensureBotSession(daemonOf(ctx), bot)
   const { routines, routineError } = !old
     ? await createBotRoutines(ctx, bot, taskId, pkg?.routines ?? [])
@@ -361,6 +380,13 @@ export const BOT_VERBS: readonly VerbSpec[] = [
         type: "string",
         placeholder: "MODEL",
         description: "The model the bot runs on, as the engine names it. Default: the engine's own default.",
+      },
+      {
+        name: "effort",
+        type: "string",
+        placeholder: "LEVEL",
+        description:
+          "The bot's reasoning effort, one of its engine's levels. BAD_EFFORT names them, or says the engine's bots have none. Default: the engine's own default.",
       },
       {
         name: "look",

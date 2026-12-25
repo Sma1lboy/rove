@@ -71,7 +71,14 @@ export interface RoveOps {
   tasks(): Promise<TasksPayload>
   engines(opts?: EngineQueryOptions): Promise<readonly EngineRow[]>
   repos(): Promise<readonly string[]>
-  createTask(input: { repo: string; engine?: string; prompt?: string; title?: string }): Promise<{ taskId: string }>
+  createTask(input: {
+    repo: string
+    engine?: string
+    prompt?: string
+    title?: string
+    model?: string
+    effort?: string
+  }): Promise<{ taskId: string }>
   deleteTask(taskId: string, force: boolean, cascade?: boolean): Promise<TaskDeleted>
   landTask(
     taskId: string,
@@ -353,9 +360,11 @@ export function createRoveOps(
     engines,
     repos: async () => [...getSavedRepos()].sort(),
 
-    async createTask({ repo, engine, prompt, title }) {
+    async createTask({ repo, engine, prompt, title, model, effort }) {
       const argv = [flag("repo", repo)]
       if (engine) argv.push(flag("command", engine))
+      if (model) argv.push(flag("model", model))
+      if (effort) argv.push(flag("effort", effort))
       if (title) argv.push(flag("title", title))
       if (prompt) argv.push(flag("prompt", prompt))
       const res = await api.verb<{ taskId: string }>("add", argv)
