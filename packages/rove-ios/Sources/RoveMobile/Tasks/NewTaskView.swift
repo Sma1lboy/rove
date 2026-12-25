@@ -17,7 +17,7 @@ struct NewTaskView: View {
     }
 
     var body: some View {
-        SheetScaffold(title: String(localized: "new task"), kicker: kicker, error: draft.error,
+        SheetScaffold(title: String(localized: "new session"), kicker: kicker, error: draft.error,
                       primary: PrimaryBar(label: primaryLabel, enabled: draft.canCreate, busy: draft.busy,
                                           identifier: "createButton") { Task { await run() } }) {
             ScrollView(.horizontal, showsIndicators: false) {
@@ -46,7 +46,7 @@ struct NewTaskView: View {
     private var kicker: String {
         switch draft.mode {
         case .existing: String(localized: "worktree + branch")
-        case .openProject: String(localized: "the project checkout")
+        case .openProject: String(localized: "the workspace checkout")
         case .clone: String(localized: "git clone")
         case .adopt: String(localized: "existing worktrees")
         }
@@ -54,8 +54,8 @@ struct NewTaskView: View {
 
     private var primaryLabel: String {
         switch draft.mode {
-        case .existing: draft.spawn.isFanOut ? String(localized: "create \(draft.spawn.fanOutTotal) tasks") : String(localized: "create task")
-        case .openProject: String(localized: "open project")
+        case .existing: draft.spawn.isFanOut ? String(localized: "create \(draft.spawn.fanOutTotal) sessions") : String(localized: "create session")
+        case .openProject: String(localized: "open workspace")
         case .clone: draft.busy ? String(localized: "cloning…") : String(localized: "clone")
         case .adopt:
             if let p = draft.progress { String(localized: "adopting \(p)") } else { draft.adopt.count > 0 ? String(localized: "adopt \(draft.adopt.count)") : String(localized: "adopt") }

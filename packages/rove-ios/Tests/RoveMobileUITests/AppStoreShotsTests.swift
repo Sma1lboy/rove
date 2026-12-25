@@ -62,7 +62,7 @@ final class AppStoreShotsTests: XCTestCase {
         shot("5-routines")
 
         relaunch()
-        tap("new task")
+        tap("new session")
         let tip = app.buttons["Continue"]
         if tip.waitForExistence(timeout: 3) { tip.tap() }
         app.textViews.firstMatch.typeText("Add rate limiting to the refunds endpoint")

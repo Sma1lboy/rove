@@ -35,7 +35,7 @@ struct NewTaskCloneForm: View {
             }
             soft(draft.clone.folder, draft.clone.folderIssue)
         }
-        Hint(text: String(localized: "git clone runs on the Mac. then the checkout opens in the new-task form."))
+        Hint(text: String(localized: "git clone runs on the Mac. then the checkout opens in the new-session form."))
     }
 
     @ViewBuilder private func soft(_ text: String, _ issue: String?) -> some View {
