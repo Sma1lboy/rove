@@ -2,7 +2,6 @@ import { relativeAge } from "@sma1lboy/rove-core/lib/pure/display/relative-time.
 import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
 import { useEffect, useMemo, useRef, useState } from "react"
 
-import { t } from "../i18n/index.ts"
 import { touchHint } from "../keys/key-hints.ts"
 import { lastReply, recall, remember, replyAge, requestRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
@@ -261,12 +260,8 @@ function IssueList({ model }: { model: AppModel }) {
             setReloadTick((n) => n + 1)
           }}
         />
-      ) : !repo ? (
-        <PageEmpty>{t("pages.issuesNoWorkspace")}</PageEmpty>
       ) : rows.length === 0 ? (
-        <PageEmpty action={mine ? { label: t("pages.issuesShowAll"), onClick: () => setMine(false) } : undefined}>
-          {mine ? t("pages.issuesNoneMine") : copy.empty}
-        </PageEmpty>
+        <PageEmpty>{copy.empty}</PageEmpty>
       ) : (
         <div
           key={`${repo} ${mine}`}

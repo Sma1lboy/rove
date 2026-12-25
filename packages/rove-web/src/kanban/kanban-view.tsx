@@ -195,7 +195,7 @@ export function KanbanView({ model }: { model: AppModel }) {
     boards === null ? (
       <Pending rows={6} row="h-14" />
     ) : !board ? (
-      <PageEmpty>{t("pages.kanbanNoWorkspace")}</PageEmpty>
+      <PageEmpty>{kanban.noRepos}</PageEmpty>
     ) : (
       <>
         {board.readError ? (
@@ -246,7 +246,7 @@ export function KanbanView({ model }: { model: AppModel }) {
   return (
     <Page
       title={nav.kanban}
-      note={board && board.issues.length === 0 && !board.readError ? t("pages.kanbanEmpty") : undefined}
+      note={board && board.issues.length === 0 && !board.readError ? kanban.empty : undefined}
       tools={
         board && (
           <ProjectPick
