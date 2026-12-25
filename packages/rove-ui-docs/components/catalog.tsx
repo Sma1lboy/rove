@@ -29,7 +29,7 @@ export function Catalog({ groups }: { groups: readonly CatalogGroup[] }) {
         value={query}
         onChange={setQuery}
         size="form"
-        className="w-full sm:max-w-md [&_input:not(:focus)]:bg-panel [&_input]:min-h-10"
+        className="w-full sm:max-w-md [&_input:not(:focus)]:bg-panel [&_input]:min-h-10 touch:[&_input]:min-h-11 narrow:[&_input]:min-h-11"
       />
       {shown.map((group) => (
         <section key={group.id} aria-labelledby={group.id} className="flex flex-col gap-4">
