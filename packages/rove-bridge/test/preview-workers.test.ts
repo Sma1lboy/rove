@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { PREVIEW_PASS_SCRIPT, reopenScript } from "@sma1lboy/rove-core/lib/pure/preview-pass.ts"
+import { PREVIEW_PASS_SCRIPT, reopenScript } from "@sma1lboy/rove-core/lib/pure/preview/preview-pass.ts"
 
 const drop = (serviceWorker: unknown): Promise<string> =>
   new Function(

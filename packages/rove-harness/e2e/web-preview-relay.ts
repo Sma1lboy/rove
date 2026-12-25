@@ -6,6 +6,7 @@ import { type Browser, type Frame, type Page, chromium, webkit } from "@playwrig
 import { PREFIX, claim, release, sweepStale } from "./away/cleanup.ts"
 import { httpsFront } from "./preview-origin/https-front.ts"
 import { innerPage, installWorker, plainSite, strangerSite, viteSite } from "./preview-origin/sites.ts"
+import { step } from "./steps.ts"
 import { type Home, api, seedHome, stopHome } from "./tour/seed.ts"
 import { type Bridge, freePort, startBridge, stopBridge } from "./tour/shoot.ts"
 
@@ -14,6 +15,7 @@ const SHOTS = process.env.ROVE_PREVIEW_SHOTS
 const PATTERN = "*.previews.example.net"
 const failures: string[] = []
 const check = (what: string, ok: boolean, detail: unknown = "") => {
+  step()
   const more = typeof detail === "string" ? detail : JSON.stringify(detail)
   console.log(`${ok ? "✓" : "✗"} ${what}${more === "" ? "" : `: ${more}`}`)
   if (!ok) failures.push(what)

@@ -322,13 +322,19 @@ async function dispatchProxy(request, proxyPath) {
   return proxyViaDirect(request, proxyPath)
 }
 
-async function handlePortRequest(event, url) {
+function bindPortRequest(event, url) {
   const parsed = parsePortPath(url.pathname)
-  await hydrate()
-  if (!parsed || proxyMode === "direct") return fetch(event.request)
+  if (!parsed) return null
   const port = grantPorts.get(parsed.grant) || 0
   if (event.resultingClientId) bindClient(event.resultingClientId, parsed.grant, port)
   if (event.clientId && event.request.mode !== "navigate") bindClient(event.clientId, parsed.grant, port)
+  return parsed
+}
+
+async function handlePortRequest(event, url) {
+  await hydrate()
+  const parsed = bindPortRequest(event, url)
+  if (!parsed || proxyMode === "direct") return fetch(event.request)
   return dispatchProxy(event.request, `${PROXY_PREFIX}${parsed.grant}${parsed.rest}${url.search}`)
 }
 
@@ -411,6 +417,7 @@ self.addEventListener("fetch", (event) => {
     }
     if (url.pathname.startsWith(PROXY_PREFIX)) {
       if (!modeKnown || proxyMode === "relay") event.respondWith(handlePortRequest(event, url))
+      else bindPortRequest(event, url)
       return
     }
   }

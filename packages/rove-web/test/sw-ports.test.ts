@@ -35,12 +35,13 @@ function worker(kept?: "direct" | "relay") {
         data: { type: "rove.proxyRegisterGrant", grant: "g".repeat(32), port: 5173 },
         ports: [],
       }),
-    ask() {
-      const request = new Request(PORT_URL)
+    ask(url = PORT_URL, from: { clientId?: string; resultingClientId?: string } = {}) {
+      const request = new Request(url)
       let answer: Promise<Response> | undefined
       listeners.get("fetch")?.({
         request,
         clientId: "",
+        ...from,
         respondWith: (given: Promise<Response>) => {
           answer = given
         },
@@ -54,6 +55,15 @@ test("without the relay, the service worker leaves a preview's requests to the b
   const sw = worker("relay")
   sw.tell("direct")
   expect(sw.ask().answer).toBeUndefined()
+})
+
+test("without the relay, a page that changes its own address stays in its preview", async () => {
+  const sw = worker()
+  sw.tell("direct")
+  for (let i = 0; i < 100 && sw.saved.length === 0; i++) await Promise.resolve()
+  expect(sw.ask(PORT_URL, { resultingClientId: "page" }).answer).toBeUndefined()
+  await sw.ask(`${ORIGIN}/holder`, { clientId: "page" }).answer
+  expect(sw.fetched.map((one) => (one as Request).url)).toEqual([`${ORIGIN}/__port/${"g".repeat(32)}/holder`])
 })
 
 test("a service worker that just started sends a direct preview's request on unchanged", async () => {
