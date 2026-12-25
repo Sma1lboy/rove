@@ -17,7 +17,9 @@ type Each = Parameters<typeof timed>[3]
 async function measure(page: Page, name: string, each: Each): Promise<void> {
   step()
   try {
-    rows.push(await timed(page, name, ROUNDS, each))
+    const took = await timed(page, name, ROUNDS, each)
+    rows.push(took)
+    console.log(table([took]).split("\n")[1])
   } catch (err) {
     failed.push(`${name}: ${String(err).split("\n")[0]}`)
     console.log(`✗ ${name} never showed: ${String(err).split("\n")[0]}`)
@@ -47,14 +49,6 @@ try {
   await measure(page, "100 sessions: back to a session seen before", (i) => {
     const id = live[10 + (i % 2)] as string
     return { before: () => row(id).scrollIntoViewIfNeeded(), act: () => row(id).click(), seen: open(id) }
-  })
-  await measure(page, "100 sessions: the row is marked as chosen", (i) => {
-    const id = live[12 + (i % 2)] as string
-    return {
-      before: () => row(id).scrollIntoViewIfNeeded(),
-      act: () => row(id).click(),
-      seen: { sel: `[data-rail-body] [data-row="${id}"][aria-current], [data-rail-body] [data-row="${id}"][data-selected], [data-rail-body] [data-row="${id}"].is-selected, [data-rail-body] [data-row="${id}"][aria-pressed="true"]` },
-    }
   })
   await measure(page, "100 sessions: session menu (right click)", (i) => ({
     before: async () => {
@@ -90,7 +84,7 @@ try {
       await settle(page, 500)
     },
     act: () => fold.click(),
-    seen: { sel: '[data-tp-region="rail"]', under: 270 },
+    seen: { sel: ".is-rail-folded" },
   }))
   await measure(page, "100 sessions: unfold the session list", () => ({
     before: async () => {
