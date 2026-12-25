@@ -17,6 +17,8 @@ const inflight = new WeakMap<BridgeClient, Map<string, Promise<unknown>>>()
 
 const MAX_REPLIES = 200
 
+const cutByDisconnect = (e: unknown): boolean => e instanceof Error && "code" in e && e.code === "NOT_CONNECTED"
+
 const watchers = new Map<string, Set<() => void>>()
 
 const KEPT_OPS: ReadonlySet<string> = new Set([
@@ -317,6 +319,7 @@ export function useRemembered<T>(
         },
         (e: unknown) =>
           live &&
+          !cutByDisconnect(e) &&
           setRead({
             key,
             failed: true,
