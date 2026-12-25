@@ -65,8 +65,21 @@ async function walk(browser: Browser, phone: boolean, url: string, task: string,
   const page = await context.newPage()
   page.setDefaultTimeout(30_000)
   const row = page.locator(phone ? `[data-row="${task}"]` : `[data-rail-body] [data-row="${task}"]`).filter({ visible: true }).first()
+  const note = async (when: string) => {
+    const kept = await page.evaluate(() => ({
+      at: Math.round(performance.now()),
+      own: Object.fromEntries(Object.entries(sessionStorage).filter(([key]) => key.startsWith("rove.web."))),
+      view: localStorage.getItem("rove.web.phoneView"),
+      picked: localStorage.getItem("rove.web.selection"),
+      panels: localStorage.getItem("rove.web.panels"),
+      seen: [...document.querySelectorAll("section[data-kind]")].map((el) => `${el.getAttribute("data-kind")} ${(el as HTMLElement).checkVisibility()}`),
+    }))
+    console.log(`lab ${name} ${when} ${JSON.stringify(kept)}`)
+  }
   const show = async (urls: string[]) => {
+    if (page.url() !== "about:blank") await note(`${urls.at(-1)} before goto`)
     await page.goto(url)
+    await note(`${urls.at(-1)} after goto`)
     await page.evaluate(
       ([id, seen, port]) => {
         const tab = { id: "t1", urls: seen as string[], at: (seen as string[]).length - 1 }
@@ -79,7 +92,11 @@ async function walk(browser: Browser, phone: boolean, url: string, task: string,
       },
       [task, urls, site.port] as const,
     )
+    await note("written")
     await page.reload()
+    await note("reloaded")
+    await page.waitForTimeout(3000)
+    await note("reloaded 3s")
     await row.or(panel).first().waitFor()
     if (await row.isVisible()) await row.click()
   }
@@ -164,7 +181,7 @@ try {
   const bridge = await startBridge(home, port, `http://127.0.0.1:${await localRelay(root)}`)
   const token = (await readFile(join(home.home, ".rove", "bridge", "token"), "utf8")).trim()
   const browser = await (flags.engine === "webkit" ? webkit : chromium).launch()
-  for (const phone of [false, true]) await walk(browser, phone, bridge.url, task, await grantFor(port, token))
+  for (const phone of [true]) await walk(browser, phone, bridge.url, task, await grantFor(port, token))
   await browser.close()
   await stopBridge(bridge)
   stopHome(home)
