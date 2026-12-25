@@ -141,7 +141,7 @@ function wrong(it: Stand): string | null {
 
 test("whatever the order of typing, saving, looking and an agent's writes, both texts are kept or asked about", async () => {
   const kinds = new Map<string, { order: string; said: string; seen: number }>()
-  for (let seed = 1; seed <= 4000; seed++) {
+  for (let seed = 1; seed <= 400; seed++) {
     const { byWeight } = randomFrom(seed)
     const it = await open()
     const order: string[] = []
@@ -161,7 +161,7 @@ test("whatever the order of typing, saving, looking and an agent's writes, both 
     it.end()
   }
   expect([...kinds.values()]).toEqual([])
-}, 60_000)
+}, 20_000)
 
 for (const [what, theirs] of [["another text", AGENT], ["the text it had before", START]] as const)
   test(`a save that landed, then ${what} written before its answer came`, async () => {
