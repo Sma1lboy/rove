@@ -112,7 +112,7 @@ Starts one session, waits, and returns its answer: the text, or the checked valu
 
 | Option | Meaning |
 |---|---|
-| `label` | Short name of the step in `workflow-status` and in the session title. Give every step one. |
+| `label` | Short name of the step. `workflow-status` keeps it. The session's first title contains it, but the engine may rename the session later. Give every step one. |
 | `phase` | The phase the step belongs to. Without it, the last `phase()` call. |
 | `schema` | The shape of the answer, see below. |
 | `input` | Data for the agent, as JSON. Better than pasting data into the prompt. |
