@@ -76,7 +76,7 @@ export function Frame({ name }: { name: string }) {
   if (!Demo) return null
   return (
     <main
-      className={`flex min-h-dvh flex-wrap justify-center gap-4 p-4 text-body text-foreground ${opened ? "content-start items-start pt-14" : "content-center items-center"} ${dark === undefined ? "invisible" : dark ? "bg-canvas" : "bg-panel"}`}
+      className={`flex min-h-dvh flex-wrap justify-center gap-4 p-4 text-body text-foreground ${opened ? "content-start items-center pt-14" : "content-center items-center"} ${dark === undefined ? "invisible" : dark ? "bg-canvas" : "bg-panel"}`}
     >
       <Demo key={run} />
     </main>
