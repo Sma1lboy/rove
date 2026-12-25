@@ -20,6 +20,12 @@
   --animate-pop-in: pop-in 170ms cubic-bezier(0.16, 1, 0.3, 1);
   --animate-pop-out: pop-out 110ms ease-in forwards;
   --animate-pop: pop 260ms cubic-bezier(0.16, 1, 0.3, 1);
+  --spacing-edge-1: calc(var(--spacing) * 1 - var(--hairline));
+  --spacing-edge-2: calc(var(--spacing) * 2 - var(--hairline));
+  --spacing-edge-3: calc(var(--spacing) * 3 - var(--hairline));
+  --spacing-edge-4: calc(var(--spacing) * 4 - var(--hairline));
+  --spacing-edge-5: calc(var(--spacing) * 5 - var(--hairline));
+  --spacing-edge-6: calc(var(--spacing) * 6 - var(--hairline));
 }
 @custom-variant touch (@media (hover: none) and (pointer: coarse));
 @custom-variant w-narrow (@media (max-width: 559px));
@@ -59,6 +65,13 @@
 }
 @utility scrollbar-none {
   scrollbar-width: none;
+}
+@supports (corner-shape: squircle) {
+  [class*="rounded-item"],
+  [class*="rounded-overlay"],
+  [class*="rounded-panel"] {
+    corner-shape: var(--corner-shape);
+  }
 }
 @keyframes shimmer {
   from {

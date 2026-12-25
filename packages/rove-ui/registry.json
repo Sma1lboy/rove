@@ -57,7 +57,13 @@
           "radius-item": "var(--radius-item)",
           "radius-overlay": "var(--radius-overlay)",
           "radius-panel": "var(--radius-panel)",
-          "shadow-knob": "var(--shadow-knob)"
+          "shadow-knob": "var(--shadow-knob)",
+          "spacing-edge-1": "calc(var(--spacing) * 1 - var(--hairline))",
+          "spacing-edge-2": "calc(var(--spacing) * 2 - var(--hairline))",
+          "spacing-edge-3": "calc(var(--spacing) * 3 - var(--hairline))",
+          "spacing-edge-4": "calc(var(--spacing) * 4 - var(--hairline))",
+          "spacing-edge-5": "calc(var(--spacing) * 5 - var(--hairline))",
+          "spacing-edge-6": "calc(var(--spacing) * 6 - var(--hairline))"
         },
         "light": {
           "subtle-foreground": "color-mix(in oklab, var(--muted-foreground) 85%, var(--foreground))",
@@ -81,9 +87,10 @@
           "panel": "#ffffff",
           "raised": "#ffffff",
           "radius-control": "999px",
-          "radius-item": "10px",
+          "radius-item": "max(4px, calc(var(--radius-overlay) - 4px))",
           "radius-overlay": "16px",
           "radius-panel": "20px",
+          "corner-shape": "squircle",
           "shadow-knob": "0 1px 3px rgb(0 0 0 / 14%)"
         },
         "dark": {
@@ -140,6 +147,11 @@
         },
         "@utility scrollbar-none": {
           "scrollbar-width": "none"
+        },
+        "@supports (corner-shape: squircle)": {
+          "[class*=\"rounded-item\"], [class*=\"rounded-overlay\"], [class*=\"rounded-panel\"]": {
+            "corner-shape": "var(--corner-shape)"
+          }
         },
         "@keyframes shimmer": {
           "from": {
