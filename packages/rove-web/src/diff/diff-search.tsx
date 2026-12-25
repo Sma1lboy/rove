@@ -76,24 +76,12 @@ export function DiffSearchField({ search, onDone }: { search: DiffSearch; onDone
               ? t("review.searchCount", { n: search.at + 1, total: search.hits.length })
               : t("review.searchNone")}
           </span>
-          <span className="flex flex-none items-center">
-            <Button
-              variant="icon"
-              title={t("review.searchPrev")}
-              aria-label={t("review.searchPrev")}
-              onClick={() => search.step(-1)}
-            >
-              <Icon name="chevron-up" />
-            </Button>
-            <Button
-              variant="icon"
-              title={t("review.searchNext")}
-              aria-label={t("review.searchNext")}
-              onClick={() => search.step(1)}
-            >
-              <Icon name="chevron-down" />
-            </Button>
-          </span>
+          <Button size="lg" aria-label={t("review.searchPrev")} onClick={() => search.step(-1)}>
+            <Icon name="chevron-up" />
+          </Button>
+          <Button size="lg" aria-label={t("review.searchNext")} onClick={() => search.step(1)}>
+            <Icon name="chevron-down" />
+          </Button>
         </>
       )}
     </span>
