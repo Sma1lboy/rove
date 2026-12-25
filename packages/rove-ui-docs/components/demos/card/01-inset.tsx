@@ -18,7 +18,10 @@ export default function CardInsetDemo() {
             </div>
           ))}
         </CardInset>
-        <CardTitle title="src/main.tsx" note="The inset sits 8px from the edge, so its corner is the card's minus 8px." />
+        <CardTitle
+          title="src/main.tsx"
+          note="The inset sits 8px from the edge, so its corner is the card's minus 8px."
+        />
       </Card>
     </div>
   )

@@ -5,19 +5,23 @@ const TONE = {
   muted: { dot: "bg-border-strong", plate: "bg-control text-muted-foreground" },
   primary: {
     dot: "bg-primary",
-    plate: "bg-[color-mix(in_oklab,var(--primary)_12%,var(--panel))] text-[color-mix(in_oklab,var(--primary)_85%,var(--foreground))]",
+    plate:
+      "bg-[color-mix(in_oklab,var(--primary)_12%,var(--panel))] text-[color-mix(in_oklab,var(--primary)_85%,var(--foreground))]",
   },
   success: {
     dot: "bg-success",
-    plate: "bg-[color-mix(in_oklab,var(--success)_12%,var(--panel))] text-[color-mix(in_oklab,var(--success)_85%,var(--foreground))]",
+    plate:
+      "bg-[color-mix(in_oklab,var(--success)_12%,var(--panel))] text-[color-mix(in_oklab,var(--success)_85%,var(--foreground))]",
   },
   warning: {
     dot: "bg-warning",
-    plate: "bg-[color-mix(in_oklab,var(--warning)_14%,var(--panel))] text-[color-mix(in_oklab,var(--warning)_85%,var(--foreground))]",
+    plate:
+      "bg-[color-mix(in_oklab,var(--warning)_14%,var(--panel))] text-[color-mix(in_oklab,var(--warning)_85%,var(--foreground))]",
   },
   danger: {
     dot: "bg-destructive",
-    plate: "bg-[color-mix(in_oklab,var(--destructive)_12%,var(--panel))] text-[color-mix(in_oklab,var(--destructive)_85%,var(--foreground))]",
+    plate:
+      "bg-[color-mix(in_oklab,var(--destructive)_12%,var(--panel))] text-[color-mix(in_oklab,var(--destructive)_85%,var(--foreground))]",
   },
 } as const
 
@@ -25,7 +29,10 @@ export type TimelineTone = keyof typeof TONE
 
 export function Timeline({ label, className, children }: { label?: string; className?: string; children: ReactNode }) {
   return (
-    <ol aria-label={label} className={cn("m-0 flex w-full min-w-0 list-none flex-col p-0 font-sans text-body", className)}>
+    <ol
+      aria-label={label}
+      className={cn("m-0 flex w-full min-w-0 list-none flex-col p-0 font-sans text-body", className)}
+    >
       {children}
     </ol>
   )

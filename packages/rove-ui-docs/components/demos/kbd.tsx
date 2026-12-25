@@ -11,7 +11,10 @@ export default function KbdDemo() {
   return (
     <ul className="m-0 flex w-full max-w-xs list-none flex-col p-0">
       {ROWS.map((row) => (
-        <li key={row.name} className="flex min-h-8 items-center justify-between gap-3 rounded-item px-2.5 hover:bg-accent">
+        <li
+          key={row.name}
+          className="flex min-h-8 items-center justify-between gap-3 rounded-item px-2.5 hover:bg-accent"
+        >
           <span className="min-w-0 truncate">{row.name}</span>
           <Keys combo={row.combo} />
         </li>

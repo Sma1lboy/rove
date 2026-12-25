@@ -8,7 +8,12 @@ export default function TimelineDemo() {
         <TimelineItem tone="success" live title="Running the tests" time="now">
           184 of 240 passed so far.
         </TimelineItem>
-        <TimelineItem tone="primary" icon={<Icon name="git-pull-request" />} title="Opened pull request #4127" time="2m">
+        <TimelineItem
+          tone="primary"
+          icon={<Icon name="git-pull-request" />}
+          title="Opened pull request #4127"
+          time="2m"
+        >
           Faster cold start: read the theme before the first paint.
         </TimelineItem>
         <TimelineItem icon={<Icon name="file-diff" />} title="Changed 3 files" time="6m" />

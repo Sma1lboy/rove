@@ -80,7 +80,11 @@ export function Pagination({
         )}
         {shown.map((p, i) =>
           p === "gap" ? (
-            <li key={i < shown.length / 2 ? "gap-start" : "gap-end"} aria-hidden="true" className="grid h-7 min-w-5 place-items-center text-subtle-foreground">
+            <li
+              key={i < shown.length / 2 ? "gap-start" : "gap-end"}
+              aria-hidden="true"
+              className="grid h-7 min-w-5 place-items-center text-subtle-foreground"
+            >
               …
             </li>
           ) : (
@@ -106,7 +110,10 @@ export function Pagination({
       </ol>
       <span
         aria-live="polite"
-        className={cn("px-2 text-meta font-medium text-muted-foreground tabular-nums", compact ? "" : "hidden w-narrow:inline")}
+        className={cn(
+          "px-2 text-meta font-medium text-muted-foreground tabular-nums",
+          compact ? "" : "hidden w-narrow:inline",
+        )}
       >
         <span className="text-foreground">{page}</span> of {pages}
       </span>

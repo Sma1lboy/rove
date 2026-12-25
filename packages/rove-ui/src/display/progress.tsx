@@ -51,15 +51,14 @@ export function Progress({
       {caption && (
         <div className="flex min-w-0 items-baseline justify-between gap-3">
           <span className="min-w-0 truncate font-medium text-foreground">{label}</span>
-          <span className="flex-none text-muted-foreground tabular-nums">{hint ?? (waiting ? "" : `${Math.round(part * 100)}%`)}</span>
+          <span className="flex-none text-muted-foreground tabular-nums">
+            {hint ?? (waiting ? "" : `${Math.round(part * 100)}%`)}
+          </span>
         </div>
       )}
+      <progress className="sr-only" aria-label={label} max={max} value={waiting ? undefined : value} />
       <div
-        role="progressbar"
-        aria-label={label}
-        aria-valuemin={0}
-        aria-valuemax={max}
-        aria-valuenow={waiting ? undefined : Math.min(max, Math.max(0, value))}
+        aria-hidden="true"
         className={cn("relative w-full overflow-hidden rounded-control bg-control", HEIGHT[size])}
       >
         <span
@@ -101,14 +100,10 @@ export function ProgressRing({
   const part = waiting ? 0.25 : share(value, max)
   return (
     <span
-      role="progressbar"
-      aria-label={label}
-      aria-valuemin={0}
-      aria-valuemax={max}
-      aria-valuenow={waiting ? undefined : Math.min(max, Math.max(0, value))}
       style={{ width: size, height: size }}
       className={cn("relative inline-grid flex-none place-items-center align-middle", className)}
     >
+      <progress className="sr-only" aria-label={label} max={max} value={waiting ? undefined : value} />
       <svg
         viewBox={`0 0 ${size} ${size}`}
         fill="none"
@@ -135,7 +130,10 @@ export function ProgressRing({
         />
       </svg>
       {children && (
-        <span className="relative font-sans text-meta leading-none font-semibold text-foreground tabular-nums">
+        <span
+          aria-hidden="true"
+          className="relative font-sans text-meta leading-none font-semibold text-foreground tabular-nums"
+        >
           {children}
         </span>
       )}

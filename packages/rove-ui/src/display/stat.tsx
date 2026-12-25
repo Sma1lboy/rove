@@ -29,7 +29,10 @@ export function RollingNumber({ value, className }: { value: string | number; cl
             <span key={place} className={WINDOW}>
               <span
                 className={REEL}
-                style={{ transform: `translateY(-${digit * 10}%)`, transitionDelay: `${Math.min(place - 1, 6) * 45}ms` }}
+                style={{
+                  transform: `translateY(-${digit * 10}%)`,
+                  transitionDelay: `${Math.min(place - 1, 6) * 45}ms`,
+                }}
               >
                 {DIGITS.map((d) => (
                   <span key={d} className="h-[1lh]">
@@ -94,8 +97,15 @@ export function Sparkline({
   const low = Math.min(...points)
   const span = Math.max(...points) - low || 1
   const step = points.length > 1 ? 100 / (points.length - 1) : 100
-  const line = points.map((p, i) => `${i === 0 ? "M" : "L"}${(i * step).toFixed(2)} ${(28 - ((p - low) / span) * 24).toFixed(2)}`).join(" ")
-  const colour = { primary: "text-primary", success: "text-success", danger: "text-destructive", ink: "text-foreground" }[tone]
+  const line = points
+    .map((p, i) => `${i === 0 ? "M" : "L"}${(i * step).toFixed(2)} ${(28 - ((p - low) / span) * 24).toFixed(2)}`)
+    .join(" ")
+  const colour = {
+    primary: "text-primary",
+    success: "text-success",
+    danger: "text-destructive",
+    ink: "text-foreground",
+  }[tone]
   return (
     <svg
       role="img"
@@ -104,7 +114,12 @@ export function Sparkline({
       preserveAspectRatio="none"
       className={cn("block h-8 w-full overflow-visible", colour, className)}
     >
-      <path d={`${line} L100 32 L0 32 Z`} fill="currentColor" fillOpacity="0.1" className="transition-[d] duration-300 ease-snap motion-reduce:transition-none" />
+      <path
+        d={`${line} L100 32 L0 32 Z`}
+        fill="currentColor"
+        fillOpacity="0.1"
+        className="transition-[d] duration-300 ease-snap motion-reduce:transition-none"
+      />
       <path
         d={line}
         fill="none"

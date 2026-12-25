@@ -45,7 +45,9 @@ export function keyParts(combo: string, apple: boolean): (readonly [string, stri
     .map((chord) =>
       chord.split(/(?<=.)\+/).map((key) => {
         const name = key.toLowerCase()
-        return (apple ? APPLE : OTHER)[name] ?? NAMED[name] ?? [key.length === 1 ? key.toUpperCase() : key, key]
+        return (
+          (apple ? APPLE : OTHER)[name] ?? NAMED[name] ?? ([key.length === 1 ? key.toUpperCase() : key, key] as const)
+        )
       }),
     )
 }
@@ -91,7 +93,9 @@ export function Keys({
   const detected = useSyncExternalStore(never, onApple, () => false)
   const chords = keyParts(combo, apple ?? detected)
   return (
-    <kbd className={cn("inline-flex flex-none items-center gap-1 align-middle font-sans text-meta not-italic", className)}>
+    <kbd
+      className={cn("inline-flex flex-none items-center gap-1 align-middle font-sans text-meta not-italic", className)}
+    >
       {chords.map((chord, i) => (
         <Fragment key={chord.map(([, name]) => name).join("+")}>
           {i > 0 && <span className="px-0.5 text-subtle-foreground">{then}</span>}

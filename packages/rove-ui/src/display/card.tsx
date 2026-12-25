@@ -9,7 +9,8 @@ const PAD = {
 const PRESS =
   "cursor-pointer text-left transition-[background-color,scale] duration-120 ease-out hover:bg-[color-mix(in_oklab,var(--accent)_45%,var(--panel))] active:scale-99 focus-visible:outline-1 focus-visible:outline-ring motion-reduce:transition-none motion-reduce:active:scale-none"
 const BLEED = "mx-[calc(var(--card-inset)-var(--card-pad))]"
-const BLEED_ENDS = "first:mt-[calc(var(--card-inset)-var(--card-pad))] last:mb-[calc(var(--card-inset)-var(--card-pad))]"
+const BLEED_ENDS =
+  "first:mt-[calc(var(--card-inset)-var(--card-pad))] last:mb-[calc(var(--card-inset)-var(--card-pad))]"
 
 export const CARD_INNER_RADIUS = "rounded-[calc(var(--radius-panel)-var(--card-inset))]"
 
