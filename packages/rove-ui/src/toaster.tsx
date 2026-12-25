@@ -145,12 +145,16 @@ export function clearOf(
   room: number,
   taken: readonly (readonly [number, number])[],
 ): number {
-  let at = home
-  for (;;) {
-    const hit = taken.find(([from, to]) => from < at + height + ROOM && to + ROOM > at)
-    if (!hit) return at + height <= room ? at : home
-    at = hit[1] + ROOM
+  const fits = (at: number) => at + height <= room
+  const past = (at: number, gap: number) =>
+    Math.max(...taken.filter(([from, to]) => from < at + height + gap && to + gap > at).map(([, to]) => to + gap))
+  for (const gap of [ROOM, 0]) {
+    let at = home
+    for (let next = past(at, gap); next > at; next = past(at, gap)) at = next
+    if (fits(at)) return at
   }
+  const offTheFirst = past(home, 0)
+  return fits(offTheFirst) ? Math.max(home, offTheFirst) : home
 }
 
 function formOf(field: HTMLElement): Element | null {

@@ -184,7 +184,7 @@ export const TERM_SNAPSHOT =
 export const termNotice = (error: boolean): string =>
   `absolute right-2.5 bottom-2.5 z-5 flex max-w-[calc(100%-20px)] flex-wrap items-center gap-x-3 gap-y-1 rounded-overlay border-hairline border-border bg-secondary px-4 py-2 font-sans text-meta shadow-popover ${FONT_RESET} ${error ? "text-destructive" : "text-muted-foreground"} [&_.link:disabled]:pointer-events-none [&_.link:disabled]:opacity-60 [&_button]:whitespace-nowrap`
 
-export const INTERRUPTED_NOTICE = `narrow:min-h-13 narrow:rounded-panel narrow:outline-hairline narrow:outline-border/60 narrow:bg-panel narrow:px-4 narrow:text-body narrow:text-foreground narrow:[&_button]:min-h-11 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-item border-hairline border-border bg-secondary px-2 py-2 font-sans text-meta ${FONT_RESET} text-muted-foreground [&_button]:whitespace-nowrap`
+export const INTERRUPTED_NOTICE = `narrow:min-h-13 narrow:rounded-panel narrow:outline-hairline narrow:outline-border/60 narrow:bg-panel narrow:px-4 narrow:text-body narrow:text-foreground narrow:[&_button]:min-h-11 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-item border-hairline border-border bg-secondary px-[calc(--spacing(2)-var(--hairline))] py-2 font-sans text-meta ${FONT_RESET} text-muted-foreground [&_button]:whitespace-nowrap`
 
 export const UNSENT_NOTICE = `${INTERRUPTED_NOTICE} narrow:pt-3`
 
