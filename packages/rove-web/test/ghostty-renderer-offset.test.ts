@@ -68,7 +68,7 @@ describe("GhosttyRenderer sub-pixel offset", () => {
         cells: [cell(0, "B")],
         wrapped: false,
         wrapContinuation: false,
-        selection: { start: 0, end: 1 },
+        selection: { start: 0, end: 0 },
       },
     ])
     const edgeRow: RenderRow = {

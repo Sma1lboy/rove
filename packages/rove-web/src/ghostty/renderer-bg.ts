@@ -1,4 +1,4 @@
-import type { RenderColor, RenderRow, ViewportSnapshot } from "@gespenst/core/headless"
+import type { RenderCell, RenderColor, RenderRow, ViewportSnapshot } from "@gespenst/core/headless"
 import type { RenderMetrics, RendererBackend } from "./protocol.ts"
 
 export interface BgRect {
@@ -54,6 +54,12 @@ export function buildVertices(rects: readonly BgRect[], width: number, height: n
   return out
 }
 
+export function isCellSelected(row: RenderRow, cell: RenderCell): boolean {
+  if (!row.selection) return false
+  const { start, end: lastSelected } = row.selection
+  return cell.x + (cell.width === "wide" ? 1 : 0) >= start && cell.x <= lastSelected
+}
+
 export function collectBgRects(
   frame: ViewportSnapshot,
   metrics: RenderMetrics,
@@ -72,9 +78,7 @@ export function collectBgRects(
       if (cell.width === "spacer-tail" && cell.x === tail) continue
       const wide = cell.width === "wide"
       if (wide) tail = cell.x + 1
-      const selected = Boolean(
-        row.selection && cell.x + (wide ? 1 : 0) >= row.selection.start && cell.x < row.selection.end,
-      )
+      const selected = isCellSelected(row, cell)
       const bg = cell.style.inverse
         ? (cell.foreground ?? frame.colors.foreground)
         : (cell.background ?? frame.colors.background)
