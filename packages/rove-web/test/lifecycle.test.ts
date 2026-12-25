@@ -144,6 +144,20 @@ test("a task arriving during the tab debounce gets its live tab without another 
   expect(timers).toHaveLength(0)
 })
 
+test("switching quickly through new sessions reads the first at once and the rest together, each once", async () => {
+  const { model, calls, timers } = modelHarness()
+  calls[0].resolve({ tasks: ["A", "B", "C", "D"].map((id) => ({ id })), attention: [] })
+  await flush()
+  for (const id of ["B", "C", "B", "D"]) model.select(id)
+  while (timers.length > 0) timers.shift()?.()
+  const asked = calls.flatMap(({ op, args }) =>
+    op === "task.tabs" ? [args.taskId] : op === "tasks.tabs" ? (args.taskIds as string[]) : [],
+  )
+  expect(asked[0]).toBe("B")
+  expect([...asked].sort()).toEqual(["A", "B", "C", "D"])
+  expect(calls.filter(({ op }) => op === "task.tabs" || op === "tasks.tabs")).toHaveLength(3)
+})
+
 test("multi-task tab refresh falls back to task.tabs on older bridges without tasks.tabs", async () => {
   const { model, calls, timers, push } = modelHarness()
   calls[0].resolve({ tasks: [{ id: "A" }, { id: "B" }], attention: [] })
