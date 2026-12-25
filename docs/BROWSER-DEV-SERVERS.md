@@ -21,7 +21,7 @@ Where Rove can, it opens each preview at an address of its own, apart from Rove 
 | --- | --- |
 | `http://<name or IPv4 address>:<port>` | The same host on a port from 27800 to 28799. A dev port keeps the port it got |
 | `https://rove.example.com` with `--preview-host 'preview-*.example.com'` | `https://preview-5173.example.com` |
-| `https://rove.example.com` alone | Rove's address, in a sandbox. Browser storage doesn't work there and some pages show only in part; the panel says so. Add a preview name to lift that |
+| `https://rove.example.com` alone | Rove's address, in a sandbox. Browser storage doesn't work there, a local page embedded in another local page stays empty, and other parts may be missing; the panel says so. Add a preview name to lift that |
 | Rove's relay | `https://<32 characters>.shenyuanmc.com`, one name per computer and dev port |
 | Your own relay, with `--relay-preview-host '*.previews.example'` | `https://<32 characters>.previews.example` |
 | Your own relay alone | It doesn't open; the panel says where to open the page instead |

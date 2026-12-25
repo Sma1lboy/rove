@@ -390,7 +390,7 @@ export async function requestProxyGrant(
   const granted = known ?? (await askProxyGrant(client, port))
   if (isRelayed && !inIosApp() && !("outer" in granted && granted.outer)) throw new Error("no preview address")
   grantsByPort.set(port, granted)
-  if ("origin" in granted || granted.sealed) return granted
+  if ("origin" in granted) return granted
   activeGrants.set(granted.grant, port)
   if (granted.outer) return granted
   if (await ensureProxyWorker(isRelayed)) {
