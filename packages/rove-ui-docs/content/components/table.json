@@ -1,5 +1,15 @@
 {
   "use": "A few columns of facts you lay out yourself.",
   "avoid": "When rows sort, select or load, use DataTable. For two columns of names and values, use Facts.",
-  "related": ["data-table", "facts", "scroll-area"]
+  "related": ["data-table", "facts", "scroll-area"],
+  "zh": {
+    "description": "不带框线的朴素表格：低调的表头，行与行之间一条细线，指针所在的那一行细线会让开；表头可以在行滚动时固定不动，手机上每一行变成卡片。",
+    "use": "几列数据，由你自己排版。",
+    "avoid": "行要排序、选择或加载时用 DataTable。两列的名称和值用 Facts。",
+    "keys": [],
+    "examples": {
+      "sticky-header": "固定表头",
+      "cards-on-a-phone": "手机上的卡片"
+    }
+  }
 }

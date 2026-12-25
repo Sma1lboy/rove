@@ -1,5 +1,15 @@
 {
   "use": "To show how much of the context or a monthly allowance is used.",
   "avoid": "Not for progress of a task; that is a Plan or an AgentStatus.",
-  "related": ["chat-composer", "session-card"]
+  "related": ["chat-composer", "session-card"],
+  "zh": {
+    "description": "上下文用了多少：放在工具栏里的小圆环加百分比，或者按 token 用途分段的长条，带费用。到 70% 变琥珀色，到 90% 变红。",
+    "use": "显示上下文或每月额度用掉了多少。",
+    "avoid": "任务进度不用它，那是 Plan 或 AgentStatus。",
+    "keys": [],
+    "examples": {
+      "compact": "紧凑",
+      "almost-full": "快满了"
+    }
+  }
 }

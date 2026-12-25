@@ -1,5 +1,15 @@
 {
   "use": "A list, a table or a page with nothing in it yet, or nothing that matches.",
   "avoid": "While content is loading, show a Skeleton. For an error with a retry inside a form, use ErrorLine.",
-  "related": ["skeleton", "data-table", "alert"]
+  "related": ["skeleton", "data-table", "alert"],
+  "zh": {
+    "description": "列表、表格或页面什么都没有时显示的内容：图标、标题、一句话和下一步做什么。三种尺寸，小到菜单里的一行，大到整页。",
+    "use": "列表、表格或页面里还没有内容，或没有匹配项。",
+    "avoid": "内容还在加载时显示 Skeleton。表单里带重试的错误用 ErrorLine。",
+    "keys": [],
+    "examples": {
+      "sizes": "尺寸",
+      "error": "出错"
+    }
+  }
 }

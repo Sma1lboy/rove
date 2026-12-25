@@ -1,5 +1,14 @@
 {
   "use": "Rows or groups that share one surface and need a line between them.",
   "avoid": "Do not draw a line around a control or a card. Fill tells those apart.",
-  "related": ["section", "card"]
+  "related": ["section", "card"],
+  "zh": {
+    "description": "行与行之间、或一条栏里各项之间的细线，横竖都行，中间可以放一个词。",
+    "use": "同在一个面上的几行或几组，中间需要一条线。",
+    "avoid": "别给控件或卡片画一圈线，它们靠填充色区分。",
+    "keys": [],
+    "examples": {
+      "with-a-label": "带文字"
+    }
+  }
 }

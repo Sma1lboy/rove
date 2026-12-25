@@ -1,5 +1,15 @@
 {
   "use": "Content that takes more than a moment to load and whose shape you know.",
   "avoid": "For a short wait inside a button use Spinner. When you know how far along it is, use Progress.",
-  "related": ["spinner", "progress", "stale"]
+  "related": ["spinner", "progress", "stale"],
+  "zh": {
+    "description": "灰色的形状，给加载中的内容占位。一道光同时扫过页面上所有形状，系统要求减弱动效时停下。",
+    "use": "加载要等上一会儿、形状又已知的内容。",
+    "avoid": "按钮里的短暂等待用 Spinner。知道进度时用 Progress。",
+    "keys": [],
+    "examples": {
+      "card": "卡片",
+      "then-content": "加载完成"
+    }
+  }
 }

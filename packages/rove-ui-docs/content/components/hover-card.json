@@ -6,5 +6,18 @@
     ["Enter", "Follow the link"],
     ["Esc", "Close the card"]
   ],
-  "related": ["tooltip", "popover", "avatar"]
+  "related": ["tooltip", "popover", "avatar"],
+  "zh": {
+    "description": "预览一个链接指向的东西，比如一个人或一个分支。指针停在链接上、或键盘焦点留在上面时打开，链接本身照常能点。",
+    "use": "预览链接通向哪里：一个人、一个分支、一个 issue。",
+    "avoid": "只有一行的提示用 Tooltip。需要让人按的东西放进 Popover，悬停卡片在触屏上够不着。",
+    "keys": [
+      "让链接获得焦点，稍等一下卡片就打开",
+      "打开链接",
+      "关闭卡片"
+    ],
+    "examples": {
+      "a-branch": "分支"
+    }
+  }
 }

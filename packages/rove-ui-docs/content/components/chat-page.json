@@ -2,5 +2,12 @@
   "use": "As the starting point for an agent chat screen with a session list.",
   "avoid": "Not for a phone; start from Phone chat.",
   "keys": [["Enter", "Send the message"], ["Shift + Enter", "Add a line"]],
-  "related": ["conversation", "message", "chat-composer", "phone-chat"]
+  "related": ["conversation", "message", "chat-composer", "phone-chat"],
+  "zh": {
+    "description": "一整个 agent 聊天页面：左边是会话列表，中间是对话，里面有思考、工具调用、计划、diff、权限请求和一次测试运行，底部是输入区。它会播放一段写好的会话，接上自己的数据之前就能看到每种状态。",
+    "use": "带会话列表的 agent 聊天界面，从这里起步。",
+    "avoid": "手机上不用它，从 Phone chat 起步。",
+    "keys": ["发送消息", "换行"],
+    "examples": {}
+  }
 }

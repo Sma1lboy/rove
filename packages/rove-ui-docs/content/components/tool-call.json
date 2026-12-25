@@ -2,5 +2,15 @@
   "use": "For each tool an agent runs in a turn, in the order it ran them.",
   "avoid": "Not for a command's full output (TerminalOutput) or a request that needs an answer first (Approval).",
   "keys": [["Enter / Space", "Open or close the input and output"]],
-  "related": ["chat-row", "reasoning", "approval", "terminal-output"]
+  "related": ["chat-row", "reasoning", "approval", "terminal-output"],
+  "zh": {
+    "description": "agent 跑过的一个工具，占一行：运行时是一个会动的字形，结束时是勾或叉，后面是调用参数和耗时。展开这一行可以看输入、输出和错误。ToolGroup 把多次调用折在一行下面。",
+    "use": "agent 在一轮里跑的每个工具，按运行顺序排列。",
+    "avoid": "命令的完整输出用 TerminalOutput，要先得到答复的请求用 Approval。",
+    "keys": ["展开或收起输入和输出"],
+    "examples": {
+      "one-after-another": "依次运行",
+      "grouped": "合并成组"
+    }
+  }
 }

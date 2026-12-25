@@ -2,5 +2,19 @@
   "use": "One message about the page that stays until it is dealt with: a warning, an error, a tip.",
   "avoid": "For news about something that just happened, use a toast. For an error under one field, use ErrorLine.",
   "keys": [["Tab", "Move to the buttons and the close button"], ["Enter / Space", "Press the focused button"]],
-  "related": ["toaster", "error-line", "stale"]
+  "related": ["toaster", "error-line", "stale"],
+  "zh": {
+    "description": "带底色的盒子，告诉读者关于这个页面的一件事：说明、好消息、警告或错误。可以放标题、一句话、按钮，以及一个把它收起的关闭按钮。",
+    "use": "关于页面的一条消息，处理掉之前一直留着：警告、错误、提示。",
+    "avoid": "刚发生的事用轻提示。某个输入框下面的错误用 ErrorLine。",
+    "keys": [
+      "移到按钮和关闭按钮",
+      "按下焦点所在的按钮"
+    ],
+    "examples": {
+      "tone": "色调",
+      "dismiss": "可关闭",
+      "long-text": "长文本"
+    }
+  }
 }

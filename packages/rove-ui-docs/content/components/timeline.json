@@ -1,5 +1,15 @@
 {
   "use": "Things that happened in order: what a session did, a deploy, a history.",
   "avoid": "For the steps of a task that is still ahead, use Stepper.",
-  "related": ["stepper", "agent-status"]
+  "related": ["stepper", "agent-status"],
+  "zh": {
+    "description": "沿一条线按顺序排列的事件，最新的在前或在后：一个圆点或图标、标题、时间和一句话。进行中的圆点会脉冲。",
+    "use": "按顺序发生过的事：一个会话做了什么、一次部署、一段历史。",
+    "avoid": "还没做的任务步骤用 Stepper。",
+    "keys": [],
+    "examples": {
+      "tone": "色调",
+      "long-text": "长文本"
+    }
+  }
 }

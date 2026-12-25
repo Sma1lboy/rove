@@ -1,5 +1,16 @@
 {
   "use": "A person or a bot next to their name, a comment or a row they own.",
   "avoid": "Do not use it for a file, a repo or a status. Use an Icon or a Badge.",
-  "related": ["hover-card", "badge", "chip"]
+  "related": ["hover-card", "badge", "chip"],
+  "zh": {
+    "description": "用圆形或方形图片表示一个人或 bot，没有图片或图片加载失败时显示姓名首字母。状态点落在图片上切出的缺口里，头像组也这样重叠，所以放在任何背景上都行。",
+    "use": "放在名字、评论或某人名下的行旁边，表示一个人或 bot。",
+    "avoid": "别用来表示文件、仓库或状态，用 Icon 或 Badge。",
+    "keys": [],
+    "examples": {
+      "sizes": "尺寸",
+      "group": "头像组",
+      "no-picture": "没有图片"
+    }
+  }
 }

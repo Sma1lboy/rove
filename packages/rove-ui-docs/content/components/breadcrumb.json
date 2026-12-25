@@ -7,5 +7,20 @@
     ["↑ ↓", "Move through the folded links"],
     ["Esc", "Close the folded links"]
   ],
-  "related": ["sidebar", "tabs", "menu"]
+  "related": ["sidebar", "tabs", "menu"],
+  "zh": {
+    "description": "通往当前页面的路径。路径太长时保留头尾，中间折进一个菜单；名称太长时截断，不换行。",
+    "use": "嵌在其他页面里面的页面，让人看出它在哪，并能往上走。",
+    "avoid": "并列的页面用 Tabs 或 Sidebar。",
+    "keys": [
+      "在链接之间移动",
+      "打开链接，或展开折起来的中间部分",
+      "在折起来的链接里移动",
+      "关闭折起来的链接"
+    ],
+    "examples": {
+      "short": "短路径",
+      "long-names": "长名称"
+    }
+  }
 }
