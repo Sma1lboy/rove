@@ -80,6 +80,7 @@ jobs:
 
       - name: Record the screenshots, then verify
         run: |
+          npm ci --prefix web --ignore-scripts --no-audit --no-fund
           ./gradlew :app:recordPaparazziDebug
           mkdir -p "$RUNNER_TEMP/shots" && cp -R app/src/test/snapshots/images/. "$RUNNER_TEMP/shots/"
           ./scripts/verify.sh
