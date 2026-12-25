@@ -2723,7 +2723,6 @@
         "@rove/sheet",
         "@rove/progress",
         "@rove/scroll-area",
-        "@rove/separator",
         "@rove/sidebar",
         "@rove/spinner",
         "@rove/stat",

@@ -105,7 +105,7 @@ export function Sidebar({
           )}
         </div>
       )}
-      <div className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-x-hidden overflow-y-auto scrollbar-thin">
+      <div className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-x-hidden overflow-y-auto pb-3 [mask-image:linear-gradient(#000_calc(100%_-_0.75rem),transparent)] scrollbar-thin">
         {groups.map((group, g) => (
           <div
             key={group.title ?? group.items[0]?.id}
