@@ -54,6 +54,7 @@ export function Frame({ name }: { name: string }) {
         )
       } else on.click()
     }
+    root.dataset.opened = ""
     setOpened(true)
     const first = window.setTimeout(act, 60)
     const again = how === "repeat" ? window.setInterval(act, 3500) : undefined

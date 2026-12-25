@@ -16,6 +16,7 @@
     "long-label": "A string `label` is cut with an ellipsis once the button reaches its container's width; the button never grows past it."
   },
   "open": {"main": "press", "with-options": "press"},
+  "openRoom": "md",
   "zh": {
     "description": "一个按钮加一块浮层，里面放什么都行：浮层在按钮上方打开，会翻转和平移留在屏幕内，窗口太矮放不下时在里面滚动，按 Escape 或点外面关闭，在手机上变成底部面板。",
     "use": "按钮点开一小块浮层时用，里面可以是详情、一列选项或短表单。在手机上它自己会变成底部面板。读屏器默认把浮层报成菜单；里面是列表框或对话框时传 popup。",

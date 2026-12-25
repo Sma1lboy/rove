@@ -8,9 +8,5 @@
     "avoid": "它是示例，不是组件。需要哪块拿哪块。",
     "keys": [],
     "examples": {}
-  },
-  "open": {
-    "main": "press"
-  },
-  "openNarrow": true
+  }
 }

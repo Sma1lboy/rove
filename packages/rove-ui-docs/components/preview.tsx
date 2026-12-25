@@ -106,6 +106,8 @@ function Tools({ name, stage }: { name: string; stage: ReturnType<typeof useStag
   )
 }
 
+const ROOM = { sm: "h-40", md: "h-88", lg: "h-104" } as const
+export type Room = keyof typeof ROOM
 export type Opens = "press" | "repeat" | "hover" | "context" | "type"
 
 const frameUrl = (name: string, stage: { look: string; dark: boolean }, opens?: Opens) =>
@@ -117,7 +119,15 @@ function Shown({
   stage,
   opens,
   narrow,
-}: { name: string; tall?: boolean; stage: ReturnType<typeof useStage>; opens?: Opens; narrow?: boolean }) {
+  room = "lg",
+}: {
+  name: string
+  tall?: boolean
+  stage: ReturnType<typeof useStage>
+  opens?: Opens
+  narrow?: boolean
+  room?: Room
+}) {
   const Demo = DEMOS[name]
   const { t } = useLang()
   if (!Demo) return null
@@ -146,7 +156,11 @@ function Shown({
           tabIndex={-1}
           aria-hidden="true"
           loading="lazy"
-          className={narrow ? "mx-auto block h-140 w-97.5 max-w-full" : "block h-104 w-full"}
+          className={
+            narrow
+              ? "mx-auto my-4 block h-128 w-97.5 max-w-[calc(100%-2rem)] rounded-[calc(var(--radius-panel)_-_1rem)] outline-hairline outline-border"
+              : `block w-full ${ROOM[room]}`
+          }
         />
         <div className="flex flex-wrap items-center justify-center gap-3 border-border/60 border-t-hairline px-4 py-4">
           <span className="text-meta text-subtle-foreground">{t.tryIt}</span>
@@ -165,8 +179,9 @@ export function Example({
   name,
   opens,
   narrow,
+  room,
   children,
-}: { name: string; opens?: Opens; narrow?: boolean; children: ReactNode }) {
+}: { name: string; opens?: Opens; narrow?: boolean; room?: Room; children: ReactNode }) {
   const { t } = useLang()
   const stage = useStage()
   const [view, setView] = useState<"preview" | "code">("preview")
@@ -191,7 +206,7 @@ export function Example({
       </div>
       {view === "preview" ? (
         <div className="not-prose">
-          <Shown name={name} tall={main} stage={stage} opens={opens} narrow={narrow} />
+          <Shown name={name} tall={main} stage={stage} opens={opens} narrow={narrow} room={room} />
         </div>
       ) : (
         <div className="[&_figure]:my-0">{children}</div>

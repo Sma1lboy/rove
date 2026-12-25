@@ -40,7 +40,7 @@ export function Keys({ rows }: { rows: readonly (readonly [string, string])[] })
     <table className="not-prose my-4 w-full border-separate border-spacing-0 rounded-panel bg-panel p-1 text-body">
       <thead>
         <tr className="text-left text-meta text-subtle-foreground">
-          <th scope="col" className="w-2/5 px-4 py-2 font-medium">
+          <th scope="col" className="w-[46%] py-2 pr-1 pl-4 sm:w-2/5 sm:pr-4 font-medium">
             {t.key}
           </th>
           <th scope="col" className="px-4 py-2 font-medium">
@@ -51,7 +51,7 @@ export function Keys({ rows }: { rows: readonly (readonly [string, string])[] })
       <tbody>
         {rows.map(([keys, does]) => (
           <tr key={keys} className="group/row">
-            <td className="rounded-l-item px-4 py-2 align-top group-hover/row:bg-accent">
+            <td className="rounded-l-item py-2 pr-1 pl-4 sm:pr-4 align-top group-hover/row:bg-accent">
               <span className="flex flex-wrap items-center gap-x-1 gap-y-1.5">
                 {keys.split(" / ").map((group, at) => (
                   <span key={group} className="inline-flex items-center gap-1 whitespace-nowrap">

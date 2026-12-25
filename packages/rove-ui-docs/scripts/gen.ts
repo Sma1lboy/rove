@@ -84,6 +84,7 @@ interface Notes {
   lines?: Record<string, string>
   open?: Record<string, "press" | "repeat" | "hover" | "context" | "type">
   openNarrow?: boolean
+  openRoom?: "sm" | "md" | "lg"
   zh?: {
     description?: string
     use?: string
@@ -234,7 +235,9 @@ function manual(item: RegistryItem, lang: Lang): string {
 const demoCode = (name: string) => fence("tsx", local(read(demoOf(name))))
 function example(name: string, notes: Notes = {}) {
   const opens = notes.open?.[name.includes("/") ? (name.split("/")[1] ?? "").replace(/^\d+-/, "") : "main"]
-  const how = opens ? ` opens="${opens}"${notes.openNarrow ? " narrow" : ""}` : ""
+  const how = opens
+    ? ` opens="${opens}"${notes.openNarrow ? " narrow" : ""}${notes.openRoom ? ` room="${notes.openRoom}"` : ""}`
+    : ""
   return `<Example name="${name}"${how}>\n\n${demoCode(name)}\n\n</Example>`
 }
 const slugOf = (name: string) => (name.split("/")[1] ?? "").replace(/^\d+-/, "")
