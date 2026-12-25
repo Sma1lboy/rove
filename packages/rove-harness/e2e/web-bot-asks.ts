@@ -13,7 +13,7 @@ const failures: string[] = []
 const shots = process.env.ROVE_BOT_ASKS_SHOTS
 const browser = await engine.launch()
 
-type Gate = { id: string; question: string; options: { key: string; label: string }[]; group?: string; taskId?: string }
+type Gate = { id: string; question: string; options: { key: string; label: string; detail?: string }[]; group?: string; taskId?: string }
 
 function recordAsks(): void {
   const log: { id: number; gateId?: string; option?: string; ok?: boolean }[] = []
@@ -52,7 +52,7 @@ const setGates = (page: Page, gates: Gate[]) =>
   )
 
 const T0 = Date.now() - 3_600_000
-const ORDER = ["z-1", "z-2", "x-1", "x-2", "d-1", "d-2", "m-3", "m-4", "m-5", "m-6", "m-7", "s-1", "s-2", "s-3", "s-4", "s-5", "s-6", "w-1", "w-2", "w-3", "w-4", "y-1"]
+const ORDER = ["z-1", "z-2", "x-1", "x-2", "d-1", "d-2", "m-3", "m-4", "m-5", "m-6", "m-7", "s-1", "s-2", "s-3", "s-4", "s-5", "s-6", "w-1", "w-2", "w-3", "w-4", "l-1", "y-1"]
 
 const load = (page: Page, mode: "live" | "hold" | "fail") =>
   page.evaluate((m) => Reflect.get(globalThis, "__roveDemo").load.set(m), mode)
@@ -359,6 +359,37 @@ async function run(name: string, opts: { width: number; height: number; touch: b
     await shot("withdraw-folded")
     const wTally = (await asks(page)).filter((a) => a.gateId.startsWith("w-")).map((a) => `${a.gateId}=${a.option}`).join()
     check(wTally === "w-2=a", `answers sent around withdrawals ${wTally}`)
+
+    const many: Gate = {
+      id: "l-1",
+      question: "退款重试放在哪一层？",
+      options: Array.from({ length: 7 }, (_, i) => ({
+        key: `k${i + 1}`,
+        label: i === 0 ? "放进队列 (Recommended)" : `方案 ${i + 1}`,
+        detail: "失败后隔一分钟再试，最多五次，仍失败就转人工，并把原因写进退款记录里",
+      })),
+    }
+    await setGates(page, [many])
+    await onStep(page, many.question)
+    const area = await c.locator("[data-ask-options]").evaluate((el) => {
+      const box = el.getBoundingClientRect()
+      const rows = [...el.children].map((row) => row.getBoundingClientRect())
+      return {
+        height: box.height,
+        scrolls: el.scrollHeight > el.clientHeight + 1,
+        cut: rows.some((row) => row.top < box.bottom - 8 && row.bottom > box.bottom + 8),
+        lowest: Math.min(...rows.map((row) => row.height)),
+      }
+    })
+    await shot("many-options")
+    if (opts.touch) {
+      check(area.height <= opts.height * 0.4 + 1, `the options take ${area.height}px of a ${opts.height}px phone`)
+      check(area.scrolls && area.cut, "no option is cut at the edge, so nothing says the list scrolls")
+      check(area.lowest >= 44, `an option is ${area.lowest}px tall, want 44`)
+    } else check(!area.scrolls, "the options scroll on a desktop")
+    await press(c, "方案 7")
+    await c.waitFor({ state: "detached" })
+    check((await asks(page)).at(-1)?.option === "k7", "the last option was not the one sent")
 
     await setGates(page, [{ id: "y-1", question: "Alfred 的题", options: [{ key: "a", label: "嗯" }] }])
     await c.waitFor()

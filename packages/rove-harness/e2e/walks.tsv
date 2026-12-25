@@ -57,8 +57,8 @@ bot-return.chromium	chromium	site	22		bun e2e/web-bot-return.ts
 bot-return.webkit	webkit	site webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-bot-return.ts
 phone-tabs.chromium	chromium	site	48		bun e2e/web-phone-tabs.ts
 phone-tabs.webkit	webkit	site webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-phone-tabs.ts
-bot-asks.chromium	chromium	site	8		bun e2e/web-bot-asks.ts
-bot-asks.webkit	webkit	site webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-bot-asks.ts
+bot-asks.chromium	chromium	site	8		ROVE_BOT_ASKS_SHOTS=/tmp/shots bun e2e/web-bot-asks.ts
+bot-asks.webkit	webkit	site webkit			ROVE_WALK_BROWSER=webkit ROVE_BOT_ASKS_SHOTS=/tmp/shots bun e2e/web-bot-asks.ts
 overlays.chromium	chromium	site	56		bun e2e/web-overlays.ts
 overlays.webkit	webkit	site webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-overlays.ts
 controls.chromium	chromium	site	5		bun e2e/web-controls.ts

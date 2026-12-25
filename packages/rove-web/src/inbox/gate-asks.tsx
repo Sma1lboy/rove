@@ -1,5 +1,6 @@
 import { type BotLook, botLook } from "@sma1lboy/rove-core/bots/look.ts"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { GATE_STACK } from "@sma1lboy/rove-ui/chat-composer.tsx"
 import { Chevron } from "@sma1lboy/rove-ui/chevron.tsx"
 import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
 import { Tabs } from "@sma1lboy/rove-ui/tabs.tsx"
@@ -13,6 +14,7 @@ import { useNarrow } from "../shell/layout.ts"
 import { askLabel } from "../ui/chat/ask-label.ts"
 import {
   ASK_OPTIONS,
+  ASK_OPTIONS_CAP,
   ASK_OPTION_DETAIL,
   ASK_OPTION_DOT,
   ASK_OPTION_END,
@@ -187,7 +189,7 @@ export function GateChoices({ steps }: { steps: GateSteps }) {
     )
   }
   return (
-    <div className={ASK_OPTIONS}>
+    <div className={ASK_OPTIONS} data-ask-options="">
       {gate.options.map((option, at) => {
         const { text, best } = askLabel(option.label, option.key === gate.recommended)
         return (
@@ -251,6 +253,8 @@ function GateAsk({ model, gates }: { model: AppModel; gates: readonly GateRow[] 
 export function GateAsks({ model, gates }: { model: AppModel; gates: readonly GateRow[] }) {
   return gateGroups(gates).map((group) => <GateAsk key={group[0]?.group ?? group[0]?.id} model={model} gates={group} />)
 }
+
+export const ASK_STACK = `${GATE_STACK} ${ASK_OPTIONS_CAP}`
 
 export function ComposerAsks({
   model,

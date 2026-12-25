@@ -59,8 +59,9 @@ export const BOT_ASK_FACE = "flex items-center gap-3"
 export const BOT_ASK_LOOK = `${BOT_LOOK_BOX} [--sidebar:var(--card)]`
 export const BOT_ASK_ANSWERED = "m-0 flex items-baseline gap-1.5 pt-0.5 text-body text-foreground wrap-anywhere"
 export const BOT_ASK_CHOICES = "flex flex-wrap items-center gap-1.5 pt-0.5"
-export const ASK_OPTIONS =
-  "flex flex-col gap-1 pt-0.5 touch:gap-2 narrow:max-h-[min(40dvh,14.375rem)] narrow:overflow-y-auto narrow:overscroll-contain"
+export const ASK_OPTIONS = "flex flex-col gap-1 pt-0.5 touch:gap-2"
+export const ASK_OPTIONS_CAP =
+  "narrow:[&_[data-ask-options]]:max-h-[min(calc(var(--vvh,100dvh)*0.4),14.375rem)] narrow:[&_[data-ask-options]]:overflow-y-auto narrow:[&_[data-ask-options]]:overscroll-contain"
 export const askOptionClass = (picked: boolean): string =>
   `flex min-h-9 w-full flex-none items-start gap-2 rounded-md px-2.5 py-2 text-left text-body ${EASE_COLORS} focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring disabled:cursor-default touch:min-h-11 touch:py-3 narrow:min-h-11 ${picked ? "bg-primary-soft" : "bg-secondary hover:bg-accent active:bg-selected disabled:opacity-50"}`
 export const ASK_OPTION_LEAD = "grid h-[1lh] w-3.5 flex-none place-items-center"
