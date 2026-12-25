@@ -438,8 +438,8 @@ async function main() {
   await fetchPromise
   const touched = diffChecks(opts, body, diffState ?? (await collectDiffState(ROOT, opts.base, range)))
   p.add(
-    cachedJob(cache, "opentui-submodule", "opentui-submodule", null, [
-      { cmd: "node", args: ["scripts/ensure-opentui-submodule.mjs", "--check", "--base", opts.base] },
+    cachedJob(cache, "submodules", "submodules", null, [
+      { cmd: "node", args: ["scripts/ensure-submodules.mjs", "--check", "--base", opts.base] },
     ]),
   )
   check("web ui rules", () => {

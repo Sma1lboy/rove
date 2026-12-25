@@ -70,7 +70,7 @@
     "yet-another-react-lightbox": "3.33.2"
   },
   "devDependencies": {
-    "@hsinsekai-nanami/client": "0.2.4",
+    "@hsinsekai-nanami/client": "workspace:*",
     "@sma1lboy/rove-api": "workspace:*",
     "@sma1lboy/rove-core": "workspace:*",
     "@sma1lboy/rove-mod-sdk": "workspace:*",

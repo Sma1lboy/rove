@@ -6,3 +6,7 @@
 	path = vendor/opentui
 	url = https://github.com/Sma1lboy/opentui-rove.git
 	branch = rove
+[submodule "vendor/relay-kit"]
+	path = vendor/relay-kit
+	url = https://github.com/Sma1lboy/relay-kit.git
+	branch = rove

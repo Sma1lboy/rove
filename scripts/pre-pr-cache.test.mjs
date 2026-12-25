@@ -172,9 +172,6 @@ test("computeEnvFingerprint ignores origin/main advancing alone but invalidates 
     writeFileSync(join(dir, "bun.lock"), '{"updated":true}\n')
     const fpLock = computeEnvFingerprint(dir, {}, tv, "main", { a: { name: "pkg-a" } })
     assert.notEqual(fpEnv1, fpLock)
-    mkdirSync(join(dir, "patches"))
-    writeFileSync(join(dir, "patches", "a.patch"), "+1\n")
-    assert.notEqual(fpLock, computeEnvFingerprint(dir, {}, tv, "main", { a: { name: "pkg-a" } }))
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }

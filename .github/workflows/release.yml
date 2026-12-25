@@ -54,8 +54,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v5
 
-      - name: Init OpenTUI submodule
-        run: git submodule update --init --depth 1 vendor/opentui
+      - name: Init submodules
+        run: git submodule update --init --depth 1 vendor/opentui vendor/relay-kit
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
@@ -82,8 +82,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v5
 
-      - name: Init OpenTUI submodule
-        run: git submodule update --init --depth 1 vendor/opentui
+      - name: Init submodules
+        run: git submodule update --init --depth 1 vendor/opentui vendor/relay-kit
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
@@ -106,8 +106,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v5
 
-      - name: Init OpenTUI submodule
-        run: git submodule update --init --depth 1 vendor/opentui
+      - name: Init submodules
+        run: git submodule update --init --depth 1 vendor/opentui vendor/relay-kit
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
@@ -157,8 +157,8 @@ jobs:
           # reach back if needed.
           fetch-depth: 0
 
-      - name: Init OpenTUI submodule
-        run: git submodule update --init --depth 1 vendor/opentui
+      - name: Init submodules
+        run: git submodule update --init --depth 1 vendor/opentui vendor/relay-kit
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2

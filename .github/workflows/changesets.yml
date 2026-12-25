@@ -112,9 +112,9 @@ jobs:
         with:
           bun-version: 1.3.14
 
-      - name: Init OpenTUI submodule
+      - name: Init submodules
         if: steps.ci.outputs.green == 'true'
-        run: git submodule update --init --depth 1 vendor/opentui
+        run: git submodule update --init --depth 1 vendor/opentui vendor/relay-kit
 
       - name: Version, verify, commit, tag
         if: steps.ci.outputs.green == 'true'
