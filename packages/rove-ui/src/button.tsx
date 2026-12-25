@@ -12,7 +12,8 @@ const TONE = {
   neutral: `${CONTROL_FILL} text-foreground disabled:hover:bg-control`,
   ink: "border-transparent bg-foreground text-background not-disabled:hover:bg-foreground/88",
   raised: "border-transparent bg-panel text-foreground not-disabled:hover:bg-selected",
-  dangerQuiet: "border-transparent bg-destructive/10 text-destructive not-disabled:hover:bg-destructive/16",
+  dangerQuiet:
+    "border-transparent bg-[color-mix(in_oklab,var(--destructive)_10%,var(--panel))] text-[color-mix(in_oklab,var(--destructive)_85%,var(--foreground))] not-disabled:hover:bg-[color-mix(in_oklab,var(--destructive)_16%,var(--panel))]",
 } as const
 const SIZE = {
   sm: "min-h-6 px-2.5 py-0.5",
@@ -28,12 +29,12 @@ export const buttonClass = ({ tone = "neutral", size = "md" }: { tone?: ButtonTo
   `${BUTTON_FRAME} ${TONE[tone]} ${SIZE[size]}`
 
 const VARIANT = {
-  link: "link text-primary hover:underline",
+  link: "link text-[color-mix(in_oklab,var(--primary)_85%,var(--foreground))] hover:underline",
   linkDanger: "link text-destructive hover:underline",
   floating:
     "whitespace-nowrap rounded-control border-hairline border-border/60 bg-popover px-3 py-1 font-sans text-meta font-medium text-foreground shadow-popover",
   row: "",
-  pill: "transition-colors duration-120 motion-reduce:transition-none inline-flex flex-none items-center gap-1.5 whitespace-nowrap font-sans text-meta text-muted-foreground hover:text-foreground aria-[current=true]:text-primary",
+  pill: "transition-colors duration-120 motion-reduce:transition-none inline-flex flex-none items-center gap-1.5 whitespace-nowrap font-sans text-meta text-muted-foreground hover:text-foreground aria-[current=true]:text-[color-mix(in_oklab,var(--primary)_85%,var(--foreground))]",
   mention:
     "transition-colors duration-120 motion-reduce:transition-none inline-flex max-w-full items-center gap-1.5 rounded-control bg-control px-2 align-bottom text-foreground hover:bg-accent hover:text-primary",
   icon: `${iconButton({ small: true })} ${FOCUS}`,
