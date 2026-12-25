@@ -23,7 +23,7 @@ export function Showcase({ shown, picker, children }: { shown: string; picker: R
     <div className="@container mt-4 narrow:mt-0">
       <div className="grid items-start gap-6 @max-[40rem]:gap-4 @min-[40rem]:grid-cols-[minmax(0,46fr)_minmax(0,54fr)]">
         <div ref={panel} className="order-2 min-w-0 scroll-my-4 @max-[40rem]:order-1">
-          <div key={shown} className="@container flex flex-col gap-2.5 animate-blur-in motion-reduce:animate-none">
+          <div key={shown} className="@container flex flex-col gap-2 animate-blur-in motion-reduce:animate-none">
             {children}
           </div>
         </div>
@@ -61,7 +61,7 @@ export function PickRow(props: {
       variant="row"
       data-pick={props.id}
       aria-pressed={props.on}
-      className={`relative flex min-h-13 w-full min-w-0 animate-blur-in items-center gap-3 motion-reduce:animate-none rounded-item px-2 py-1.5 text-left ${EASE_COLORS} active:scale-99 motion-reduce:active:scale-none focus-visible:outline-1 focus-visible:outline-ring @max-[40rem]:rounded-none @max-[40rem]:px-4 @max-[40rem]:focus-visible:-outline-offset-1 ${props.on ? "bg-selected" : "hover:bg-accent"}`}
+      className={`relative flex min-h-13 w-full min-w-0 animate-blur-in items-center gap-3 motion-reduce:animate-none rounded-item px-2 py-1 text-left ${EASE_COLORS} active:scale-99 motion-reduce:active:scale-none focus-visible:outline-1 focus-visible:outline-ring @max-[40rem]:rounded-none @max-[40rem]:px-4 @max-[40rem]:focus-visible:-outline-offset-1 ${props.on ? "bg-selected" : "hover:bg-accent"}`}
       onClick={props.onPick}
     >
       <span className="grid size-8 flex-none items-center justify-items-start">{props.mark}</span>
@@ -101,14 +101,14 @@ export function Example({ label, note, children }: { label: string; note: string
 
 export function CardFold({ open, row, children }: { open: boolean; row?: boolean; children: ReactNode }) {
   return (
-    <Fold open={open} className={row ? (open ? "" : "before:hidden") : "-mt-2.5"}>
-      <div className={row ? "flex flex-col gap-2 px-4 py-2.5" : "flex flex-col gap-2.5 pt-2.5"}>{children}</div>
+    <Fold open={open} className={row ? (open ? "" : "before:hidden") : "-mt-2"}>
+      <div className={row ? "flex flex-col gap-2 px-4 py-2" : "flex flex-col gap-2 pt-2"}>{children}</div>
     </Fold>
   )
 }
 
 export const Said = ({ children }: { children: ReactNode }) => (
-  <p className="m-0 max-w-[85%] self-end rounded-overlay bg-secondary px-3 py-1.5 text-foreground">{children}</p>
+  <p className="m-0 max-w-[85%] self-end rounded-overlay bg-secondary px-3 py-2 text-foreground">{children}</p>
 )
 
 export function SampleChat({ ask, by, answer }: { ask: string; by: string; answer: string }) {
@@ -162,9 +162,9 @@ export function ExampleBoard(props: { name: string; note: string; hint: string; 
   return (
     <div className="@container min-w-0">
       <Example label={props.name} note={props.note}>
-        <div className="grid gap-2.5 @min-[26rem]:grid-cols-3">
+        <div className="grid gap-2 @min-[26rem]:grid-cols-3">
           {props.cards.map((card, n) => (
-            <div key={card.ref} className="flex min-w-0 flex-col gap-1.5">
+            <div key={card.ref} className="flex min-w-0 flex-col gap-2">
               <span className="truncate text-meta text-muted-foreground">{card.lane}</span>
               <Button
                 variant="card"

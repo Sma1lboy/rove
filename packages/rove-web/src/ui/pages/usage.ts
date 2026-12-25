@@ -6,7 +6,7 @@ export const USG_CAPS = "font-bold tracking-code uppercase"
 export const USG_DIM = "text-muted-foreground"
 export const USG_FAINT = "text-subtle-foreground"
 export const USG_RULE = "my-4 border-t-hairline border-dashed! border-border-strong"
-export const USG_HEAD = `m-0 mb-1.5 text-meta text-muted-foreground ${USG_CAPS}`
+export const USG_HEAD = `m-0 mb-2 text-meta text-muted-foreground ${USG_CAPS}`
 export const USG_HEAD_SPLIT = `${USG_HEAD} flex flex-wrap items-baseline justify-between gap-x-[4ch]`
 
 export const USG_LEAD = "flex flex-wrap items-start gap-x-[8ch] gap-y-4"
@@ -37,17 +37,17 @@ export const USG_QUOTA_HEAD = "mb-2 flex flex-wrap items-center justify-between 
 export const USG_QUOTA_TOOLS = "flex items-center gap-[1ch]"
 export const USG_CARDS = "columns-[56ch] gap-4"
 export const USG_CARD =
-  "mb-4 flex min-w-0 break-inside-avoid flex-col gap-1.5 rounded-panel outline-hairline outline-border/60 bg-panel p-4"
+  "mb-4 flex min-w-0 break-inside-avoid flex-col gap-2 rounded-panel outline-hairline outline-border/60 bg-panel p-4"
 export const USG_CARD_HEAD = "flex items-baseline justify-between gap-[2ch]"
 const USG_ROW = "flex w-full flex-wrap items-center gap-x-[2ch] rounded-item py-0.5 text-left whitespace-nowrap"
 export const USG_ROW_OPEN = `${USG_ROW} hover:bg-accent`
 export const USG_ROW_NAME = "flex min-w-[min(100%,20ch)] flex-1 items-center gap-[1ch]"
 export const USG_ROW_NAME_TIGHT = `${USG_ROW_NAME} narrow:min-w-full`
-export const USG_AVG = `${USG_ROW} mb-0.5 border-b-hairline border-border pb-1.5`
+export const USG_AVG = `${USG_ROW} mb-0.5 border-b-hairline border-border pb-2`
 export const USG_AVG_NAME = "min-w-[min(100%,20ch)] flex-1 truncate pl-[calc(0.625rem+1ch)] text-muted-foreground"
 export const USG_CELLS = "ml-auto flex gap-x-[2ch]"
 export const USG_CELL = "grid w-[15ch] grid-cols-[3ch_minmax(3ch,1fr)_5ch] items-center gap-x-[1ch] whitespace-nowrap"
-const USG_WINDOWS_BASE = "grid items-center gap-x-[2ch] gap-y-0.5 pb-1.5 whitespace-nowrap"
+const USG_WINDOWS_BASE = "grid items-center gap-x-[2ch] gap-y-0.5 pb-2 whitespace-nowrap"
 const USG_WINDOWS_3 = "grid-cols-[auto_minmax(4ch,1fr)_5ch]"
 const USG_WINDOWS_4 = "grid-cols-[auto_minmax(4ch,1fr)_5ch_auto] narrow:grid-cols-[auto_minmax(4ch,1fr)_5ch]"
 export const usgWindows = (dated: boolean, inset: boolean): string =>
@@ -65,8 +65,8 @@ export const USG_FOOT = "flex flex-wrap items-baseline justify-between gap-x-[4c
 
 export const USG_FIGURES = "grid grid-cols-[repeat(auto-fit,minmax(min(100%,16ch),1fr))] gap-x-[4ch] gap-y-3"
 export const USG_FIGURE = "text-display leading-tight font-bold tracking-[-0.01em] text-foreground"
-export const USG_NOTE = "mt-1.5 text-subtle-foreground"
-export const USG_HEAT = "grid grid-cols-21 gap-0.75"
+export const USG_NOTE = "mt-2 text-subtle-foreground"
+export const USG_HEAT = "grid grid-cols-21 gap-1"
 const USG_HEAT_LEVELS = ["bg-secondary", "bg-primary/25", "bg-primary/50", "bg-primary/75", "bg-primary"] as const
 export const usgHeatCell = (level: number): string =>
   `aspect-square rounded-[2px] ${USG_HEAT_LEVELS[level] ?? USG_HEAT_LEVELS[0]}`
