@@ -84,6 +84,7 @@ export interface Conn {
   readonly who: string
   readonly device: string
   readonly credential: Credential
+  readonly pageOrigin: string | null
   readonly openedAt: number
   readonly closed: AbortController
   lastOp: string

@@ -53,7 +53,9 @@ async function staysPut(page: Page, root: string, file: string, at: string): Pro
   await whole(page, root)
   await scrollTo(page, root, 90_000)
   await Bun.sleep(600)
-  const [, top, before] = (await shown(page, root)).rows
+  const { rows, box } = await shown(page, root)
+  const next = rows.findIndex((row) => row.top > box)
+  const [top, before] = rows.slice(next)
   await shoot(page, `before-${at.replace(" ", "-")}`)
   const far = (row: number) =>
     page.evaluate(
