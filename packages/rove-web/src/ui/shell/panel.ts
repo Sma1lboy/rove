@@ -74,7 +74,7 @@ export const BROWSER_ACTIVITY_PILL =
   "inline-flex max-w-44 flex-none items-center gap-1.5 rounded-control bg-secondary px-2.5 py-0.5 font-sans text-meta text-muted-foreground"
 export const BROWSER_ACTIVITY_DOT = "size-1.5 flex-none rounded-full bg-primary motion-safe:animate-pulse"
 export const PANEL_BANNER =
-  "flex flex-wrap items-center justify-between gap-2 rounded-item bg-secondary px-3 py-2 font-sans text-meta text-foreground"
+  "on-inset flex flex-wrap items-center justify-between gap-2 rounded-item bg-secondary px-3 py-2 font-sans text-meta text-foreground"
 export const BROWSER_ERROR_CARD =
   "m-auto flex max-w-[44ch] flex-col items-center gap-3 rounded-panel outline-hairline outline-border/60 bg-panel p-5 text-center font-sans text-meta leading-[1.5] text-muted-foreground normal-nums"
 export const BROWSER_ERROR_ACTIONS = "flex flex-wrap items-center justify-center gap-2"

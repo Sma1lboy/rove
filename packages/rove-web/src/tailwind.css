@@ -947,13 +947,19 @@ button:focus-visible {
   border-top-style: solid;
 }
 
-/* Keyboard-only text (key legends, chord columns): a touch screen has no keys to press. */
 @utility on-canvas {
   & :is(button, input, textarea):not([role="tab"], [role="radio"], [role="switch"], .bg-panel, .bg-panel *, [class~="narrow:bg-panel"] *) {
     --inset: var(--panel);
   }
 }
 
+@utility on-inset {
+  & button:not([role="tab"], [role="radio"], [role="switch"]) {
+    --inset: var(--panel);
+  }
+}
+
+/* Keyboard-only text (key legends, chord columns): a touch screen has no keys to press. */
 @utility keys-only {
   @variant touch {
     display: none !important;

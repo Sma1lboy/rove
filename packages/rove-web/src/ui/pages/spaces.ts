@@ -19,6 +19,6 @@ export const SV_ROW = "flex min-h-12 items-center gap-3 py-1.5 font-sans text-me
 export const SV_TITLE = "flex flex-wrap items-baseline gap-x-2 text-body text-foreground"
 export const SV_SUB = "m-0 text-meta text-muted-foreground"
 export const SV_ITEM = "flex flex-col not-first:border-t-hairline not-first:border-border"
-export const SV_PICK = "mb-2.5 flex flex-col items-start gap-2.5 rounded-overlay bg-secondary px-3.5 py-3"
+export const SV_PICK = "on-inset mb-2.5 flex flex-col items-start gap-2.5 rounded-overlay bg-secondary px-3.5 py-3"
 export const SV_PICK_ACTIONS = "flex flex-wrap items-center justify-end gap-2.5 self-stretch"
 export const SV_SHARED = "flex flex-col items-start gap-2 border-t-hairline border-border pt-3"

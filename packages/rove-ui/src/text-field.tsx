@@ -43,6 +43,7 @@ export function TextField(props: {
     >
       <input
         ref={props.inputRef}
+        size={17}
         className="min-w-0 flex-1 border-0 bg-transparent py-1.5 pr-1 pl-3.5 font-sans text-meta text-foreground outline-none placeholder:text-subtle-foreground"
         value={props.value}
         spellCheck={false}

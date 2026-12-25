@@ -25,7 +25,8 @@ export const kbCardTitleClass = (done: boolean): string =>
   `min-w-0 font-sans text-body font-medium leading-snug wrap-anywhere ${done ? "text-muted-foreground" : "text-foreground"}`
 export const KB_CARD_ID = "flex-none pt-px font-sans text-meta tabular-nums text-subtle-foreground"
 export const KB_CARD_BODY = `line-clamp-2 whitespace-pre-wrap wrap-anywhere text-muted-foreground ${META}`
-export const KB_CARD_FOOT = "flex items-center justify-between gap-2 pt-0.5 font-sans text-meta text-subtle-foreground"
+export const KB_CARD_FOOT =
+  "flex flex-wrap items-center justify-between gap-x-2 gap-y-1 whitespace-nowrap pt-0.5 font-sans text-meta text-subtle-foreground"
 export const KB_CARD_BADGE = "rounded-control bg-secondary px-2 py-px font-sans text-meta"
 
 export const KB_DRAWER_HEAD = "m-0 flex flex-wrap items-baseline gap-x-3.5"

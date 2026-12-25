@@ -5,7 +5,7 @@ export const HINT = "font-sans text-meta text-subtle-foreground"
 export const BRIEF =
   "m-0 max-h-[38vh] overflow-auto rounded-item bg-secondary px-3 py-2.5 font-mono text-meta leading-[1.5] whitespace-pre-wrap wrap-anywhere"
 
-export const INSET_BOX = "flex flex-col gap-2 rounded-item bg-secondary px-3 py-2.5"
+export const INSET_BOX = "on-inset flex flex-col gap-2 rounded-item bg-secondary px-3 py-2.5"
 
 export const NOTES = "flex max-h-[44vh] flex-col gap-2 overflow-y-auto"
 export const noteClass = (selected: boolean): string =>
