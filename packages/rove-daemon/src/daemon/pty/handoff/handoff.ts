@@ -269,7 +269,6 @@ export function adoptPtyChild(opts: {
     } catch {}
     poll = setInterval(() => {
       if (pidAlive(pid)) return
-      console.log(`DIAG pid-gone ${pid} fd ${fd}`)
       clearInterval(poll)
       setTimeout(finish, EXIT_DRAIN_MS)
     }, EXIT_POLL_MS)
@@ -278,15 +277,10 @@ export function adoptPtyChild(opts: {
       reader = Bun.file(fd).stream().getReader()
       for (;;) {
         const { value, done } = await reader.read()
-        if (done) {
-          if (!stopped) console.log(`DIAG read-done pid ${pid} fd ${fd} alive ${pidAlive(pid)}`)
-          break
-        }
+        if (done) break
         if (value) opts.onData(value)
       }
-    } catch (err) {
-      if (!stopped) console.log(`DIAG read-error pid ${pid} fd ${fd} alive ${pidAlive(pid)} ${String(err)}`)
-    }
+    } catch {}
     if (!stopped) finish()
   })()
   return {
