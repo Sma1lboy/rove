@@ -419,7 +419,9 @@ async function run(viewport: Viewport, worker: boolean, url: string, A: string, 
     const openList = async () => {
       await page.reload()
       if (viewport === "phone") {
-        await page.locator(`[data-row='${B}']`).filter({ visible: true }).first().click()
+        const at = page.locator(`[data-row='${B}']`).filter({ visible: true }).first()
+        await at.or(row.first()).first().waitFor()
+        if (await at.isVisible()) await at.click()
       } else await page.locator(`[data-rail-body] [data-row='${B}']`).click()
       await row.first().waitFor()
     }
