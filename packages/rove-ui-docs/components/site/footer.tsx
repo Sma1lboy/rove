@@ -37,7 +37,7 @@ export function SiteFooter() {
   ]
   return (
     <footer className="mx-auto mt-28 w-full max-w-360 px-4 pb-10 text-body text-muted-foreground sm:px-6">
-      <div className="mx-auto grid max-w-300 gap-x-10 gap-y-10 border-t-hairline border-border/60 pt-10 sm:grid-cols-[minmax(0,1fr)_auto]">
+      <div className="mx-auto grid max-w-288 gap-x-10 gap-y-10 border-t-hairline border-border/60 pt-10 sm:grid-cols-[minmax(0,1fr)_auto]">
         <div className="flex max-w-xs flex-col items-start gap-3">
           <Link href={to("/")} className={`flex items-center gap-2.5 font-semibold text-foreground text-title ${LINK}`}>
             <img src={icon.src} alt="" width={24} height={24} className="size-6" />

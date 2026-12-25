@@ -142,6 +142,40 @@ const EN: readonly Session[] = [
       { say: "翻译好了，84 条都有中文，构建通过。" },
     ],
   },
+  {
+    id: 6,
+    title: "Dark mode for the docs",
+    branch: "feat/docs-dark",
+    ends: "done",
+    script: [
+      { you: "The docs have no dark mode. Add one that follows the system." },
+      { tool: "Edit docs/theme.css", doing: "executing", ms: 1300 },
+      { say: "The docs follow the system now, and the header has a switch for it." },
+    ],
+  },
+  {
+    id: 7,
+    title: "Pair a phone with a six digit code",
+    branch: "feat/pairing",
+    ends: "executing",
+    script: [
+      { you: "Let me pair my phone by typing a six digit code." },
+      { rest: "thinking", ms: 900 },
+      { tool: "Read src/pair/code.ts", doing: "reading", ms: 900 },
+      { say: "The code is made on the server and lasts two minutes. I am adding the screen that asks for it." },
+    ],
+  },
+  {
+    id: 8,
+    title: "Remember the last engine per project",
+    branch: "feat/engine-memory",
+    ends: "waiting",
+    script: [
+      { you: "A new session should start with the engine I used last in that project." },
+      { tool: "Search for defaultEngine", doing: "searching", ms: 1000 },
+      { say: "Should a project you have never opened start with Claude, or ask you?" },
+    ],
+  },
 ]
 
 const ZH: readonly Session[] = [
@@ -220,6 +254,40 @@ const ZH: readonly Session[] = [
       { say: "There are 84 strings. I will go through them one by one and keep the shortcuts as they are." },
       { tool: "Edit src/i18n/en.ts", doing: "executing", ms: 1500 },
       { say: "All 84 strings have English now, and the build passes." },
+    ],
+  },
+  {
+    id: 6,
+    title: "给文档加深色模式",
+    branch: "feat/docs-dark",
+    ends: "done",
+    script: [
+      { you: "文档还没有深色模式，加一个，默认跟随系统。" },
+      { tool: "Edit docs/theme.css", doing: "executing", ms: 1300 },
+      { say: "文档现在跟随系统外观，页头多了一个切换按钮。" },
+    ],
+  },
+  {
+    id: 7,
+    title: "用六位数字配对手机",
+    branch: "feat/pairing",
+    ends: "executing",
+    script: [
+      { you: "我想输入一个六位数字就能把手机配上。" },
+      { rest: "thinking", ms: 900 },
+      { tool: "Read src/pair/code.ts", doing: "reading", ms: 900 },
+      { say: "配对码由服务器生成，两分钟内有效。我正在加输入配对码的那一屏。" },
+    ],
+  },
+  {
+    id: 8,
+    title: "记住每个项目上次用的引擎",
+    branch: "feat/engine-memory",
+    ends: "waiting",
+    script: [
+      { you: "新建会话时，默认用我在这个项目里上次用的引擎。" },
+      { tool: "Search for defaultEngine", doing: "searching", ms: 1000 },
+      { say: "从没打开过的项目，是默认用 Claude，还是先问你？" },
     ],
   },
 ]

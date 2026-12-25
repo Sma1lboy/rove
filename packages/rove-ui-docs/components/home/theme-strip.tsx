@@ -1,19 +1,19 @@
 "use client"
 import { ModeSwitch } from "@/components/home/hero"
 import { PresetCards } from "@/components/themes/preset-cards"
+import { setHomeTheme, useHomeTheme } from "@/lib/home-theme"
 import { usePageTheme, withTransition } from "@/lib/page-theme"
-import { ROVE, type Theme, paletteOf } from "@/lib/presets"
+import { paletteOf } from "@/lib/presets"
 import { useLang } from "@/lib/use-lang"
 import { buttonClass } from "@sma1lboy/rove-ui/button.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import Link from "next/link"
-import { useState } from "react"
 
 const SHOWN = ["background", "primary", "muted-foreground", "radius-control", "radius-panel"]
 
 export function ThemeStrip() {
   const { t: { site: c }, to } = useLang()
-  const [theme, setTheme] = useState<Theme>(ROVE)
+  const theme = useHomeTheme()
   const dark = usePageTheme(theme)
   const palette = paletteOf(theme, dark ? "dark" : "light")
   return (
@@ -27,7 +27,7 @@ export function ThemeStrip() {
         </div>
         <ModeSwitch />
       </div>
-      <PresetCards theme={theme} dark={dark} onPick={(next) => withTransition(() => setTheme(next))} />
+      <PresetCards theme={theme} dark={dark} onPick={(next) => withTransition(() => setHomeTheme(next))} />
       <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto]">
         <pre className="fade-end overflow-x-auto rounded-panel bg-panel px-5 py-4 font-mono text-body leading-relaxed scrollbar-none">
           {SHOWN.map((name) => (
