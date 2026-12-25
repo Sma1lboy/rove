@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test"
 import { createCoreRuntime } from "@gespenst/core/headless"
+import { isCellSelected } from "../src/ghostty/renderer-bg.ts"
 import { selectFromCellMiddle } from "../src/ghostty/selection-point.ts"
 
 test("a drag takes the letter it starts or ends on from the middle of its cell", async () => {
@@ -50,4 +51,44 @@ test("a drag takes the letter it starts or ends on from the middle of its cell",
     })
     term.dispose()
   }
+})
+
+test("the highlight covers exactly the text a copy takes", async () => {
+  const asset = (name: string) => Bun.file(Bun.resolveSync(`@gespenst/core/${name}`, import.meta.dir)).arrayBuffer()
+  const runtime = await createCoreRuntime({
+    wasm: await asset("ghostty-vt.wasm"),
+    callbacksWasm: await WebAssembly.compile(await asset("ghostty-callbacks.wasm")),
+  })
+  const term = runtime.createTerminal({ cols: 20, rows: 2, cellWidthPx: 10, cellHeightPx: 20 })
+  term.write(new TextEncoder().encode("go main 合进 ok"))
+  let timeMs = 0
+  const drag = (from: number, to: number) => {
+    term.clearSelection()
+    timeMs += 2000
+    for (const [action, cell] of [
+      ["press", from],
+      ["motion", to],
+      ["release", to],
+    ] as const)
+      term.pointer({
+        action,
+        x: cell * 10,
+        y: 10,
+        button: "left",
+        anyButtonPressed: true,
+        forceSelection: true,
+        timeMs,
+      })
+    const row = term.viewport().viewportRows[0]
+    const lit = row?.cells.filter((c) => isCellSelected(row, c) && c.width !== "spacer-tail").map((c) => c.text)
+    return { copied: term.getSelection(), lit: lit?.join("") }
+  }
+  expect(drag(6.9, 3.1)).toEqual({ copied: "main", lit: "main" })
+  expect(drag(3.1, 6.9)).toEqual({ copied: "main", lit: "main" })
+  expect(drag(6.1, 6.9)).toEqual({ copied: "n", lit: "n" })
+  expect(drag(8.1, 11.9)).toEqual({ copied: "合进", lit: "合进" })
+  term.clearSelection()
+  const row = term.viewport().viewportRows[0]
+  expect(row?.cells.some((c) => isCellSelected(row, c))).toBe(false)
+  term.dispose()
 })

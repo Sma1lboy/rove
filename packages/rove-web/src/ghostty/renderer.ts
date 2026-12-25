@@ -3,7 +3,7 @@ import { createBackgroundPainter } from "./bg-painters.ts"
 import { drawBlockOrPowerlineGlyph } from "./glyphs-block.ts"
 import { drawBoxDrawingGlyph } from "./glyphs-box.ts"
 import type { RenderMetrics, RendererBackend } from "./protocol.ts"
-import { type BackgroundPainter, collectBgRects, colorCss } from "./renderer-bg.ts"
+import { type BackgroundPainter, collectBgRects, colorCss, isCellSelected } from "./renderer-bg.ts"
 
 const DIM_OPACITY = 0.5
 const IS_FIREFOX = typeof navigator !== "undefined" && /firefox/i.test(navigator.userAgent)
@@ -339,8 +339,7 @@ export class GhosttyRenderer {
     const rowY = row.y * m.cellHeight + offsetY
     if (clearRow) ctx.clearRect(0, rowY, m.width, m.cellHeight)
     const baseline = rowY + yOffset + m.charHeight
-    const isSelected = (c: RenderCell) =>
-      Boolean(row.selection && c.x >= row.selection.start && c.x < row.selection.end)
+    const isSelected = (c: RenderCell) => isCellSelected(row, c)
     const cursorLit = this.focused && (!frame.cursor.blinking || this.blinkVisible)
 
     for (let i = 0; i < row.cells.length; i++) {
