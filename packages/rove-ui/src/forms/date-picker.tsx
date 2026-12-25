@@ -78,14 +78,13 @@ export function DatePicker(props: Shared & (One | Span)) {
       name={props.name}
       data-field-frame=""
       className={cn(
-        "flex min-w-0 items-stretch rounded-control data-disabled:opacity-50 data-disabled:hover:bg-control w-narrow:w-full",
-        props.range ? "w-64" : "w-44",
+        "flex min-w-0 items-stretch rounded-control data-disabled:opacity-50 data-disabled:hover:bg-control",
         FIELD_EDGE,
         EASE_COLORS,
         FORM_HEIGHT,
         "data-invalid:border-destructive!",
         props.invalid && "border-destructive!",
-        props.className,
+        props.className ?? (props.range ? "w-64 w-narrow:w-full" : "w-44 w-narrow:w-full"),
       )}
     >
       <DatePickerInput

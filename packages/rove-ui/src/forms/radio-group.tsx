@@ -4,7 +4,7 @@ import { cn } from "../cn"
 import { PRESS } from "../motion"
 import { CHOICE_HINT, CHOICE_HIT, CHOICE_ROW, CHOICE_TEXT } from "./checkbox"
 
-const DOT = `group/dot ${CHOICE_HIT} mt-px grid size-4 flex-none cursor-pointer place-items-center rounded-control border-hairline border-border-strong bg-panel p-0 transition-[background-color,border-color,scale] duration-120 ease-out not-data-disabled:hover:border-foreground/70 not-data-disabled:data-press:scale-92 data-checked:border-primary data-checked:bg-primary not-data-disabled:data-checked:hover:border-primary data-disabled:cursor-default data-disabled:opacity-50 aria-invalid:border-destructive motion-reduce:transition-none motion-reduce:not-data-disabled:data-press:scale-none touch:size-5`
+const DOT = `group/dot ${CHOICE_HIT} mt-px grid size-4 flex-none cursor-pointer place-items-center rounded-control border-hairline border-border-strong bg-panel p-0 transition-[background-color,border-color,scale] duration-120 ease-out not-data-disabled:hover:border-foreground/70 not-data-disabled:data-press:scale-92 data-checked:border-primary data-checked:bg-primary not-data-disabled:data-checked:hover:border-primary data-disabled:cursor-default data-disabled:opacity-50 aria-invalid:border-destructive! motion-reduce:transition-none motion-reduce:not-data-disabled:data-press:scale-none touch:size-5`
 const PIP =
   "size-1.5 scale-0 rounded-control bg-primary-foreground opacity-0 transition-[scale,opacity] duration-180 ease-snap group-data-checked/dot:scale-100 group-data-checked/dot:opacity-100 motion-reduce:transition-none touch:size-2"
 const LABEL = "text-body leading-[1.4] text-foreground select-none"
@@ -75,8 +75,8 @@ export function RadioGroup<T extends string>(props: {
       name={props.name}
       className={cn(
         "min-w-0",
-        props.columns ? "grid grid-cols-2 gap-x-6 w-narrow:grid-cols-1" : "flex flex-col",
-        cards ? "gap-2 gap-x-2" : "gap-y-2 touch:gap-y-4",
+        props.columns ? "grid grid-cols-2 w-narrow:grid-cols-1" : "flex flex-col",
+        cards ? "gap-2" : "gap-x-6 gap-y-2 touch:gap-y-4",
       )}
     >
       {props.picks.map((pick) => (

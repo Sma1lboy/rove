@@ -123,9 +123,8 @@ export function Combobox<T extends string>(props: Shared<T> & (One<T> | Many<T>)
           className={cn(
             TAGS_FRAME,
             FRAME,
-            "w-64 w-narrow:w-full",
             props.invalid && "border-destructive!",
-            props.className,
+            props.className ?? "w-64 w-narrow:w-full",
           )}
         >
           <ComboboxValue>
@@ -155,11 +154,11 @@ export function Combobox<T extends string>(props: Shared<T> & (One<T> | Many<T>)
         <div
           data-field-frame=""
           className={cn(
-            "flex w-56 min-w-0 items-stretch rounded-control w-narrow:w-full",
+            "flex min-w-0 items-stretch rounded-control",
             FRAME,
             FORM_HEIGHT,
             props.invalid && "border-destructive!",
-            props.className,
+            props.className ?? "w-56 w-narrow:w-full",
           )}
         >
           <ComboboxInput
@@ -190,7 +189,7 @@ export function Combobox<T extends string>(props: Shared<T> & (One<T> | Many<T>)
         align="start"
         className={cn(
           POPUP,
-          "max-h-[min(var(--available-height),320px)] w-max min-w-[max(var(--anchor-width),14rem)] max-w-[min(22rem,calc(100vw-16px))]",
+          "p-0 max-h-[min(var(--available-height),320px)] w-max min-w-[max(var(--anchor-width),14rem)] max-w-[min(22rem,calc(100vw-16px))]",
         )}
       >
         <ComboboxEmpty className={POPUP_EMPTY}>{props.empty ?? "Nothing matches."}</ComboboxEmpty>

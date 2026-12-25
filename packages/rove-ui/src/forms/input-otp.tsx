@@ -4,9 +4,9 @@ import { cn } from "../cn"
 
 const SLOT =
   "relative grid h-11 w-9 min-w-0 place-items-center rounded-item border-hairline border-transparent bg-control font-mono text-[20px] leading-none font-medium text-foreground tabular-nums transition-[background-color,border-color,scale] duration-120 ease-out data-active:border-ring data-active:bg-panel motion-safe:data-active:scale-105 data-fake-caret:after:h-5 data-fake-caret:after:w-px data-fake-caret:after:animate-mark-pulse data-fake-caret:after:bg-foreground motion-reduce:transition-none touch:h-12 touch:w-10"
-const BAD = "border-destructive! bg-[color-mix(in_oklab,var(--destructive)_8%,var(--panel))]"
+const BAD = "border-destructive! bg-[color-mix(in_oklab,var(--destructive)_8%,var(--panel))]!"
 const GOOD =
-  "bg-[color-mix(in_oklab,var(--success)_14%,var(--panel))] text-[color-mix(in_oklab,var(--success)_85%,var(--foreground))]"
+  "bg-[color-mix(in_oklab,var(--success)_14%,var(--panel))]! text-[color-mix(in_oklab,var(--success)_85%,var(--foreground))]!"
 
 export function InputOtp(props: {
   label: string

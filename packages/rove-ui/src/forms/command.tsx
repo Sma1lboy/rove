@@ -33,7 +33,7 @@ export interface CommandSection {
 }
 
 const KEY =
-  "grid h-5 min-w-5 flex-none place-items-center rounded-[calc(var(--radius-item)/2)] bg-control px-1 font-sans text-[11px] in-data-highlighted:bg-raised in-data-highlighted:shadow-knob leading-none font-medium text-muted-foreground"
+  "grid h-5 min-w-5 flex-none place-items-center rounded-[calc(var(--radius-item)/2)] bg-control font-sans text-[11px] in-data-highlighted:bg-raised in-data-highlighted:shadow-knob leading-none font-medium text-muted-foreground"
 const SCRIM =
   "fixed inset-0 z-20 grid justify-items-center [align-items:start] bg-(--scrim) px-4 pt-[14vh] motion-safe:animate-fade-in short:pt-3"
 const PANEL =
@@ -46,7 +46,7 @@ function Keys({ children }: { children: string }) {
     <span className="flex items-center gap-0.5">
       {keys.map((key, i) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: the keys of one shortcut never reorder
-        <kbd key={i} className={key.length > 1 ? `${KEY} px-2` : KEY}>
+        <kbd key={i} className={`${KEY} ${key.length > 1 ? "px-2" : "px-1"}`}>
           {key}
         </kbd>
       ))}
@@ -82,7 +82,7 @@ export function CommandMenu(props: {
           className="h-12 min-w-0 flex-1 border-0 bg-transparent p-0 font-sans text-title text-foreground outline-none placeholder:text-subtle-foreground"
         />
       </div>
-      <CommandEmpty className={`${POPUP_EMPTY} py-8`}>{props.empty ?? "No command matches."}</CommandEmpty>
+      <CommandEmpty className={POPUP_EMPTY}>{props.empty ?? "No command matches."}</CommandEmpty>
       <CommandList className="flex min-h-0 flex-col gap-0.5 overflow-x-hidden overflow-y-auto scrollbar-thin p-edge-1 outline-none peer-data-empty/empty:hidden empty:hidden">
         {props.sections.map((section, i) => (
           <Fragment key={section.heading}>
@@ -100,8 +100,8 @@ export function CommandMenu(props: {
                   className={cn(
                     "group/cmd",
                     POPUP_ROW,
-                    "min-h-9 gap-2 data-pending:opacity-60",
-                    item.danger && "text-[color-mix(in_oklab,var(--destructive)_85%,var(--foreground))]",
+                    "data-pending:opacity-60",
+                    item.danger && "text-[color-mix(in_oklab,var(--destructive)_85%,var(--foreground))]!",
                   )}
                 >
                   {item.icon && (
@@ -140,13 +140,13 @@ export function CommandMenu(props: {
           <>
             <span className="flex items-center gap-1">
               <span className="flex gap-0.5">
-                <kbd className={KEY}>↑</kbd>
-                <kbd className={KEY}>↓</kbd>
+                <kbd className={`${KEY} px-1`}>↑</kbd>
+                <kbd className={`${KEY} px-1`}>↓</kbd>
               </span>
               Move
             </span>
             <span className="flex items-center gap-1">
-              <kbd className={KEY}>↵</kbd>
+              <kbd className={`${KEY} px-1`}>↵</kbd>
               Run
             </span>
             <span className="ml-auto flex items-center gap-1">

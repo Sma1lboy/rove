@@ -73,9 +73,9 @@ export function TagsInput(props: {
           TAGS_FRAME,
           FIELD_EDGE,
           EASE_COLORS,
-          "min-h-8 w-64 has-data-disabled:opacity-50 has-data-disabled:hover:bg-control touch:min-h-11 w-narrow:w-full",
+          "min-h-8 has-data-disabled:opacity-50 has-data-disabled:hover:bg-control touch:min-h-11",
           props.invalid && "border-destructive!",
-          props.className,
+          props.className ?? "w-64 w-narrow:w-full",
         )}
       >
         <ComboboxValue>
@@ -120,7 +120,7 @@ export function TagsInput(props: {
           align="start"
           className={cn(
             POPUP,
-            "max-h-[min(var(--available-height),260px)] w-(--anchor-width) min-w-48 max-w-[calc(100vw-16px)]",
+            "p-0 max-h-[min(var(--available-height),260px)] w-(--anchor-width) min-w-48 max-w-[calc(100vw-16px)]",
           )}
         >
           <ComboboxList className="flex min-h-0 flex-col gap-0.5 overflow-x-hidden overflow-y-auto scrollbar-thin p-edge-1 outline-none empty:hidden">
