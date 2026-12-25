@@ -113,7 +113,7 @@ export function ChatPage({
             <Icon name="edit-box" />
           </button>
         </div>
-        <ul className="m-0 flex min-h-0 flex-1 list-none flex-col gap-0.5 overflow-y-auto p-0">
+        <ul className="m-0 flex min-h-0 flex-1 list-none flex-col gap-0.5 overflow-y-auto scrollbar-thin p-0">
           {sessions.map((s) => {
             const on = s.id === session.id
             const at = states[s.id] ?? s.state
