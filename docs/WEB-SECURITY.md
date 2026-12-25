@@ -15,6 +15,8 @@
 | `--list-devices` / `--revoke-device phone` | List device tokens or revoke one |
 | `--rotate-token` | Revoke shared and device tokens (keeps password) |
 | `--frame-ancestors <origin>` | Let one site [embed Rove](WEB-EMBED.md) in an iframe (repeatable) |
+| `--preview-host <pattern>` | Give each previewed dev server [a name of its own](BROWSER-DEV-SERVERS.md#where-a-preview-runs) on your domain |
+| `--relay-preview-host <pattern>` | The same [over a relay of your own](BROWSER-DEV-SERVERS.md#preview-names-over-the-relay) |
 
 ## Sign-in modes
 
@@ -90,6 +92,6 @@ rove --web --preset relay --relay-server https://your-worker.your-account.worker
 
 Run `rove --web --rotate-relay` to mint a new pairing code and disconnect every relayed browser.
 
-Hosted relay limits: 60 connections/min per IP, 8 browsers per pairing, and 2 GB relayed per pairing per UTC day. The relay cannot read content, but it can drop or delay traffic and observe sizes and timing.
+Hosted relay limits: 60 connections/min per IP, 8 browsers per pairing, and 2 GB relayed per pairing per UTC day. Recordings may use half of that; when all of it is used, the relay disconnects every browser until 00:00 UTC. The relay cannot read content, but it can drop or delay traffic and observe sizes and timing.
 
 The same relay carries the encrypted external inbox (`rove inbox`). See [Routines → the inbox](ROUTINES-INBOX.md).

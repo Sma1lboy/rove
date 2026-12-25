@@ -1,4 +1,5 @@
 import { Extension, type Extensions, InputRule } from "@tiptap/core"
+import { BubbleMenu } from "@tiptap/extension-bubble-menu"
 import { Placeholder } from "@tiptap/extension-placeholder"
 import { t } from "../../i18n/index.ts"
 import { deleteAcross, toggleTasks } from "./blocks.ts"
@@ -11,11 +12,13 @@ import { passagesPlugin } from "./plugins/passages.ts"
 import { type SlashKeys, slashPlugin } from "./plugins/slash.ts"
 import { cellBelow, tidyTables } from "./plugins/tables.ts"
 import { schemaExtensions } from "./schema.ts"
+import { SELECTION_BAR, showsBar } from "./shows-bar.ts"
 
 export interface Hooks {
   save(): void
   find(): void
   slashKeys(): SlashKeys | null
+  bar: { element: HTMLElement; appendTo: HTMLElement; scroller: HTMLElement }
 }
 
 const VIEWS = { listItem: itemView, codeBlock: codeView, sourceBlock: sourceView }
@@ -81,5 +84,26 @@ const behaviour = (hooks: Hooks) =>
 export const richExtensions = (hooks: Hooks): Extensions => [
   behaviour(hooks),
   ...schemaExtensions(VIEWS),
+  BubbleMenu.configure({
+    pluginKey: SELECTION_BAR,
+    element: hooks.bar.element,
+    appendTo: hooks.bar.appendTo,
+    updateDelay: 0,
+    resizeDelay: 0,
+    shouldShow: ({ editor }) => showsBar(editor),
+    getReferencedVirtualElement: () => {
+      const picked = getSelection()
+      const range = picked?.rangeCount ? picked.getRangeAt(0) : null
+      return range && hooks.bar.scroller.contains(range.commonAncestorContainer) ? range : null
+    },
+    options: {
+      placement: "top",
+      offset: 7.5,
+      flip: { padding: { top: 46, bottom: 8 } },
+      shift: { padding: 8 },
+      hide: { padding: { top: 40 } },
+      scrollTarget: hooks.bar.scroller,
+    },
+  }),
   Placeholder.configure({ placeholder: () => t("rich.placeholder"), includeChildren: false }),
 ]

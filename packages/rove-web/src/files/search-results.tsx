@@ -10,15 +10,14 @@ import { openFile } from "../panels/panel-state.ts"
 import { followLinkTo } from "../shell/nav-history.ts"
 import { composing } from "../terminal/composer/ime.ts"
 import { Pending, SectionPending } from "../ui/controls/stale.tsx"
-import { HINT } from "../ui/controls/text.ts"
-import { CHEVRON_CELL, rowClass } from "../ui/rail/row.ts"
-import { SEARCH_LINE_NO } from "../ui/shell/search.ts"
+import { rowClass } from "../ui/rail/row.ts"
+import { PANE_HINT, PANE_INSET, PANE_LEAD, PANE_NOTE } from "../ui/shell/pane.tsx"
 import { Marked } from "./marked.tsx"
 import { type ResultRow, editSearch, hitText, resultRows, retrySearch, useTextSearch } from "./text-search.ts"
 
 const DRAW_STEP = 300
 const CHAR_PX = 7.5
-const ROW_EXTRA_PX = 64
+const ROW_EXTRA_PX = 80
 
 export function useSearchResults(model: AppModel, taskId: string, root: string | null) {
   const { files, closed, cursor, dir, stale, state, query, matchCase, wholeWord, regex } = useTextSearch(taskId)
@@ -99,7 +98,7 @@ export function SearchResults(props: {
     return <SectionPending failed error={search.error ?? ""} onRetry={() => retrySearch(model.client, taskId)} />
   return (
     <div ref={box} className="min-h-0 flex-1 overflow-y-auto">
-      {rows.length === 0 && search.state === "running" && <Pending rows={6} row="h-6" className="px-2" />}
+      {rows.length === 0 && search.state === "running" && <Pending rows={6} row="h-6" className={PANE_INSET} />}
       <div className={staleClass(search.stale)} aria-busy={search.stale || undefined}>
         {rows.slice(0, upTo).map((row, i) => {
           const pick = () => {
@@ -114,21 +113,23 @@ export function SearchResults(props: {
                 variant="row"
                 key={path}
                 data-hit={i}
-                className={rowClass({ selected: i === at, size })}
+                className={rowClass({ selected: i === at, size, pane: true })}
                 title={path}
                 aria-expanded={row.open}
                 onClick={pick}
               >
-                <span className={CHEVRON_CELL}>
+                <span className={PANE_LEAD} data-align-left="panel">
                   <Chevron right={!row.open} />
                 </span>
-                <span className="flex min-w-0 flex-1 items-baseline gap-2">
+                <span className="flex min-w-0 flex-1 items-baseline gap-2" data-align-left="pane-text">
                   <span className="max-w-full flex-none truncate">{path.slice(cut)}</span>
                   <span className="min-w-0 truncate text-meta text-subtle-foreground">
                     {path.slice(0, Math.max(0, cut - 1))}
                   </span>
                 </span>
-                <span className="flex-none text-meta text-subtle-foreground tabular-nums">{hits.length + more}</span>
+                <span className={PANE_NOTE} data-align-right="pane-end">
+                  {hits.length + more}
+                </span>
               </Button>
             )
           }
@@ -138,17 +139,23 @@ export function SearchResults(props: {
               <Button
                 variant="row"
                 data-hit={i}
-                className={rowClass({ selected: i === at, size })}
+                className={rowClass({ selected: i === at, size, pane: true })}
                 title={`${path}:${row.hit.line}`}
                 onClick={pick}
               >
-                <span className={SEARCH_LINE_NO}>{row.hit.line}</span>
-                <span className="min-w-0 flex-1 truncate font-mono text-meta whitespace-pre">
+                <span className={PANE_LEAD} data-align-left="panel" />
+                <span
+                  className="min-w-0 flex-1 truncate font-mono text-meta whitespace-pre"
+                  data-align-left="pane-text"
+                >
                   <Marked text={text} ranges={ranges} />
+                </span>
+                <span className={PANE_NOTE} data-align-right="pane-end">
+                  {row.hit.line}
                 </span>
               </Button>
               {more > 0 && row.hit === hits.at(-1) && (
-                <p className={`${HINT} m-0 px-2 py-0.5`}>{t("find.more", { count: more.toLocaleString() })}</p>
+                <p className={PANE_HINT}>{t("find.more", { count: more.toLocaleString() })}</p>
               )}
             </Fragment>
           )

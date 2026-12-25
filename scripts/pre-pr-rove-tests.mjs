@@ -4,6 +4,7 @@ import { execFileSync } from "node:child_process"
 import { appendFileSync, existsSync, readdirSync } from "node:fs"
 import { dirname, join, relative, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
+import { SUBMODULES } from "./ensure-submodules.mjs"
 
 export const ROVE_CODE_PREFIXES = [
   "packages/rove/",
@@ -25,6 +26,7 @@ export const ROVE_FULL_TRIGGER_FILES = new Set([
   "packages/rove-daemon/package.json",
   "bun.lock",
   "vendor/opentui",
+  "vendor/relay-kit",
 ])
 
 const CLOUD_GATE_FILES = new Set([".github/workflows/unit-gate.yml", "scripts/pre-pr-rove-tests.mjs"])
@@ -44,7 +46,7 @@ function isExcludedTest(rel) {
 }
 
 function isFullTrigger(rel) {
-  return ROVE_FULL_TRIGGER_FILES.has(rel) || rel.startsWith("vendor/opentui/") || rel.startsWith("patches/")
+  return ROVE_FULL_TRIGGER_FILES.has(rel) || SUBMODULES.some(({ path }) => rel.startsWith(`${path}/`))
 }
 
 function isDaemonRelevant(rel) {

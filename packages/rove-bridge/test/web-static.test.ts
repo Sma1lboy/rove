@@ -136,3 +136,20 @@ test("the relay page's files come packed or in parts, and only out of the asset 
     rmSync(root, { recursive: true, force: true })
   }
 })
+
+test("the page may frame other ports of the host it was opened at, over plain http and at no other host", async () => {
+  const root = mkdtempSync(join(tmpdir(), "rove-web-static-"))
+  try {
+    writeFileSync(join(root, "index.html"), "<!doctype html>")
+    const frames = async (url: string, headers: Record<string, string> = {}) =>
+      /frame-src ([^;]*)/.exec(
+        (await serveWebFile({ root }, new Request(url, { headers })))?.headers.get("Content-Security-Policy") ?? "",
+      )?.[1]
+    const always = "https: http://localhost:* http://127.0.0.1:*"
+    expect(await frames("http://mac.local:7878/")).toBe(`${always} http://mac.local:* 'self' blob:`)
+    expect(await frames("http://rove.example.com/", { "X-Forwarded-Proto": "https" })).toBe(`${always} 'self' blob:`)
+    expect(await frames("http://[fe80::1]:7878/")).toBe(`${always} 'self' blob:`)
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+  }
+})

@@ -149,6 +149,7 @@ const SCRIPT_TESTS = [
   "scripts/scan-mods.test.mjs",
   "scripts/strip-rove-session-env.test.mjs",
   "scripts/ui-evidence.test.mjs",
+  "scripts/pr-images.test.mjs",
   "scripts/pre-pr.test.mjs",
   "scripts/browser-walks.test.mjs",
   "scripts/walk-crashes.test.mjs",
@@ -267,11 +268,9 @@ function fastJobs(touched, includeAlways = true, cache = null) {
 }
 
 async function modWindowsAcceptance() {
-  const evidenceClean = git(["status", "--porcelain", "--", "mod-evidence"]).length === 0
   await job("mod-windows acceptance", [
     bun(["packages/rove/test/behavior/mod-process/compare.mjs"], ROOT),
   ])()
-  if (evidenceClean) git(["checkout", "--", "mod-evidence"])
 }
 
 function wslJob(touched, distro, jobs, full) {
@@ -438,8 +437,8 @@ async function main() {
   await fetchPromise
   const touched = diffChecks(opts, body, diffState ?? (await collectDiffState(ROOT, opts.base, range)))
   p.add(
-    cachedJob(cache, "opentui-submodule", "opentui-submodule", null, [
-      { cmd: "node", args: ["scripts/ensure-opentui-submodule.mjs", "--check", "--base", opts.base] },
+    cachedJob(cache, "submodules", "submodules", null, [
+      { cmd: "node", args: ["scripts/ensure-submodules.mjs", "--check", "--base", opts.base] },
     ]),
   )
   check("web ui rules", () => {

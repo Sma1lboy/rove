@@ -2,7 +2,7 @@
 
 Local-first TUI for parallel AI coding sessions with git worktrees and local engine CLIs. A Session is one conversation in a Workspace (code/CLI still say Task and repo/project; [CONCEPTS](docs/CONCEPTS.md)). Bun monorepo under `packages/` ([where](docs/agents/where-to-look.md)); bare `src/…`/`test/…` mean `packages/rove/`.
 
-**`bun run pre-pr -- --body-file <body>` is the gate.** Failures say what to fix. This file holds only what no check sees.
+**`bun run pre-pr -- --body-file <body>` is the gate.** This file holds only what no check sees. PR images: `scripts/pr-images.mjs`.
 
 ## How work lands on `main`
 

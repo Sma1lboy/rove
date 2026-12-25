@@ -1,9 +1,9 @@
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
-import { type Browser, chromium } from "@playwright/test"
+import { type Browser, chromium, webkit } from "@playwright/test"
 import { PREFIX, claim, release, sweepStale } from "./away/cleanup.ts"
-import { at, elsewhere, hopFrom, seedFiles, site } from "./browser-place/site.ts"
+import { at, browserColumn, elsewhere, hopFrom, seedFiles, site } from "./browser-place/site.ts"
 import { done, matching, plan, step } from "./steps.ts"
 import { type Home, api, seedHome, stopHome, worktree } from "./tour/seed.ts"
 import { type Bridge, startBridge, stopBridge } from "./tour/shoot.ts"
@@ -29,15 +29,6 @@ let browser: Browser | null = null
 let hop: ReturnType<typeof hopFrom> | null = null
 
 type Viewport = "desktop" | "phone"
-const tab = (id: string, url: string) => ({ id, urls: [url], at: 0 })
-const browserColumn = (...urls: string[]) => ({
-  kind: "browser",
-  active: "t1",
-  recent: ["t1"],
-  next: urls.length + 1,
-  tabs: urls.map((url, i) => tab(`t${i + 1}`, url)),
-})
-
 async function run(viewport: Viewport, worker: boolean, url: string, A: string, B: string, dir: string): Promise<void> {
   const name = `${viewport}${worker ? "" : ", no service worker"}`
   const context = await (browser as Browser).newContext(
@@ -62,16 +53,25 @@ async function run(viewport: Viewport, worker: boolean, url: string, A: string, 
   const page = await context.newPage()
   page.setDefaultTimeout(15_000)
   const errors: string[] = []
-  page.on("pageerror", (err) => errors.push(`${err.message} ${err.stack}`))
+  page.on("pageerror", (err) => {
+    if (!/\/(assets\/[^ ]*\.woff2|build\.json) due to access control checks/.test(err.message)) errors.push(`${err.message} ${err.stack}`)
+  })
 
   const open = async (id: string) => {
     if (viewport === "phone") {
       const list = page.locator(`[data-row='${id}']`).filter({ visible: true }).first()
       for (let i = 0; i < 40 && !(await list.isVisible()); i++) {
-        await page.locator("button[aria-label*='Back'], button[aria-label='Sessions']").filter({ visible: true }).first().click({ timeout: 500 }).catch(() => {})
+        await page.locator('[data-nav="back"]').filter({ visible: true }).last().click({ timeout: 500 }).catch(() => {})
         await page.waitForTimeout(250)
       }
       await list.click()
+      const views = page.locator('[data-nav="view"]').filter({ visible: true }).first()
+      const shown = page.locator("section[data-kind='browser']").filter({ visible: true }).first()
+      await views.or(shown).first().waitFor()
+      if (!(await shown.isVisible())) {
+        await views.click()
+        await page.locator("dialog[open]").getByText("Browser", { exact: true }).click()
+      }
     } else await page.locator(`[data-rail-body] [data-row='${id}']`).click()
     await page.locator("section[data-kind='browser']").filter({ visible: true }).first().waitFor()
   }
@@ -79,23 +79,18 @@ async function run(viewport: Viewport, worker: boolean, url: string, A: string, 
     await page.reload()
     await open(id)
   }
-  const inFrame = <T>(fn: (win: Window, arg: unknown) => T, arg: unknown = null): Promise<T | null> =>
-    page.evaluate(
-      ([source, value]) => {
-        const frame = [...document.querySelectorAll<HTMLIFrameElement>("section[data-kind='browser'] iframe")].find(
-          (el) => el.clientHeight > 0,
-        )
-        let win: Window | null | undefined = null
-        try {
-          win = frame?.contentWindow
-          if (!win?.document?.querySelector("p")) return null
-        } catch {
-          return null
-        }
-        return new Function("win", "arg", `return (${source})(win, arg)`)(win, value) as T
-      },
-      [fn.toString(), arg] as const,
-    )
+  const inFrame = async <T>(fn: (win: Window, arg: unknown) => T, arg: unknown = null): Promise<T | null> => {
+    const frames = page.locator("section[data-kind='browser'] iframe").filter({ visible: true })
+    const frame = await (await frames.first().elementHandle({ timeout: 1000 }).catch(() => null))?.contentFrame()
+    if (!frame || frame.url().includes(`:${elsewhere.port}/`)) return null
+    return frame
+      .evaluate(
+        ([source, value]) =>
+          document.querySelector("p:not([id])") ? (new Function("win", "arg", `return (${source})(win, arg)`)(window, value) as T) : null,
+        [fn.toString(), arg] as const,
+      )
+      .catch(() => null)
+  }
   const shows = async (path: string) => {
     for (let i = 0; i < 200; i++) {
       const here = await inFrame((win) => win.location.pathname + win.location.search)
@@ -319,7 +314,7 @@ async function run(viewport: Viewport, worker: boolean, url: string, A: string, 
         ([id, p, col]) => {
           const all = JSON.parse(localStorage.getItem("rove.web.panels") ?? "{}")
           all[id as string] = { columns: [JSON.parse(col as string)], weights: {} }
-          localStorage.setItem("rove.web.panels", JSON.stringify(all))
+          localStorage.setItem("rove.web.panels", JSON.stringify(all)); sessionStorage.removeItem("rove.web.phonePlace")
           return p
         },
         [B, path, JSON.stringify(browserColumn(`file:${path}`))] as const,
@@ -387,7 +382,7 @@ async function run(viewport: Viewport, worker: boolean, url: string, A: string, 
         ([id, col]) => {
           const all = JSON.parse(localStorage.getItem("rove.web.panels") ?? "{}")
           all[id as string] = { columns: [JSON.parse(col as string)], weights: {} }
-          localStorage.setItem("rove.web.panels", JSON.stringify(all))
+          localStorage.setItem("rove.web.panels", JSON.stringify(all)); sessionStorage.removeItem("rove.web.phonePlace")
         },
         [B, JSON.stringify(browserColumn(`file:${path}`))] as const,
       )
@@ -417,14 +412,16 @@ async function run(viewport: Viewport, worker: boolean, url: string, A: string, 
     await page.evaluate((id) => {
       const all = JSON.parse(localStorage.getItem("rove.web.panels") ?? "{}")
       all[id] = { columns: [{ kind: "files" }], weights: {} }
-      localStorage.setItem("rove.web.panels", JSON.stringify(all))
+      localStorage.setItem("rove.web.panels", JSON.stringify(all)); sessionStorage.removeItem("rove.web.phonePlace")
       localStorage.setItem("rove.web.phoneView", JSON.stringify({ [`${id}::tab-1`]: "files" }))
     }, B)
     const row = page.locator("section[data-kind='files'] [data-row][title^='many/']")
     const openList = async () => {
       await page.reload()
       if (viewport === "phone") {
-        await page.locator(`[data-row='${B}']`).filter({ visible: true }).first().click()
+        const at = page.locator(`[data-row='${B}']`).filter({ visible: true }).first()
+        await at.or(row.first()).first().waitFor()
+        if (await at.isVisible()) await at.click()
       } else await page.locator(`[data-rail-body] [data-row='${B}']`).click()
       await row.first().waitFor()
     }
@@ -464,7 +461,7 @@ try {
   )
   const token = (await readFile(join(home.home, ".rove", "bridge", "token"), "utf8")).trim()
   const url = `http://localhost:${port}/#token=${token}`
-  browser = await chromium.launch()
+  browser = await (process.env.ROVE_WALK_BROWSER === "webkit" ? webkit : chromium).launch()
   const looks = [["desktop", true], ["phone", true], ["desktop", false]] as const
   const chosen = matching(looks, only, ([viewport, worker], only) => `${viewport}${worker ? "" : "-nosw"}` === only)
   plan(chosen.length)

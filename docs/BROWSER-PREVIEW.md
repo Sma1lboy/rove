@@ -12,13 +12,13 @@ A `mermaid` code block in Markdown or a chat reply, and a `.mmd` file, is drawn 
 
 HTML pages and SVGs with scripts work as they would in a browser: buttons, tabs, sorting and charts run. CSS, JavaScript, images and fonts next to the page load by relative path. The preview has no network access, so a library from a CDN does not load; put the file next to the page or inline it. JavaScript modules that import other files do not load either. A line above the page names what could not be loaded.
 
-A previewed page cannot read Rove's cookies, storage or page, call Rove, open windows or download files. In a browser without Trusted Types (Safari before 26, Firefox before 148), or through a relay that does not serve the preview frame yet, scripts stay off and the preview says so.
+A previewed page cannot read Rove's cookies, storage or page, call Rove, open windows or download files. In a browser without Trusted Types (Safari before 26, Firefox before 148) pages and spaces run too, still sandboxed and without network access; only the browser's own check behind Rove's filter of frames and links is missing there. Through a relay that does not serve the current preview frame yet, scripts stay off in such a browser and the preview says so.
 
 ## Video and audio
 
-`.mp4`, `.m4v`, `.mov`, `.webm`, `.mp3`, `.m4a`, `.aac`, `.wav`, `.ogg`, `.oga`, `.opus` and `.flac` files play in the panel, at any size. A link to one in a chat reply shows a player above the link. Playing and seeking read only the parts they need.
+`.mp4`, `.m4v`, `.mov`, `.webm`, `.mp3`, `.m4a`, `.aac`, `.wav`, `.ogg`, `.oga`, `.opus` and `.flac` files play in the panel, at any size. A link to one in a chat reply shows a player above the link, and so does an `https` address that ends in one of these names. Playing and seeking read only the parts they need.
 
-On a phone nothing is downloaded until you press play. Through a relay, press **Load and play** to download the whole file first, up to 200 MB. Links to recordings on other sites stay links. Whether a file plays depends on the browser: one it cannot play offers **Download** instead.
+On a phone nothing is downloaded until you press play, and a recording from another site is never fetched before that. Through a relay a file plays while it loads. Recordings may use half of the relay's [daily limit](WEB-SECURITY.md#through-an-encrypted-relay), about 550 MB of files a day across all your browsers, and then stop until 00:00 UTC, so chat and terminals keep working. A large file says how much of the day it uses before it plays. Where that does not work, in the iPhone app or with a relay that is not updated yet, press **Load and play** to download the whole file first, up to 200 MB. Recordings on other sites stay links through a relay. Whether a file plays depends on the browser: one it cannot play offers **Download** instead.
 
 Pictures, recordings and sounds that a Markdown file names show in its preview, whether written as a picture (`![](demo.webm)`) or as a link. A relative path counts from the folder of that Markdown file, on the computer the file is on. The words of a link stay. A changed picture is read again with the text; a recording is read when the preview opens. A picture on another site loads when you press it.
 

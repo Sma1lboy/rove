@@ -11,8 +11,9 @@ import type { AppModel } from "../model.ts"
 import { codeHost } from "../review/code-home.ts"
 import { useStore } from "../store.ts"
 import { HINT } from "../ui/controls/text.ts"
+import { PANE_INSET, PANE_SEARCH } from "../ui/shell/pane.tsx"
 import { savedFiles } from "./file-source.ts"
-import { openFolderPick, openQuickOpen } from "./quick-open.tsx"
+import { openFolderPick } from "./quick-open.tsx"
 import { searchAsked } from "./search-asked.ts"
 import {
   askSearch,
@@ -104,11 +105,12 @@ export function SearchHead({ model, taskId, onLeave }: { model: AppModel; taskId
   }, [asked, taskId])
 
   return (
-    <div className="flex-none pb-1.5">
-      <div className="flex items-center gap-1" data-align-controls>
+    <div className="flex-none pb-2">
+      <div className="flex items-center">
         <ToolbarSearch
           ref={input}
-          className="min-w-0 flex-1"
+          className={`min-w-0 flex-1 ${PANE_SEARCH}`}
+          data-align-left="pane-text"
           label={t("find.searchText")}
           clearLabel={t("find.clear")}
           value={search.query}
@@ -124,18 +126,9 @@ export function SearchHead({ model, taskId, onLeave }: { model: AppModel; taskId
             else onLeave()
           }}
         />
-        <Button
-          variant="icon"
-          className="min-h-8 min-w-8"
-          title={t("find.openTitle")}
-          aria-label={t("find.openTitle")}
-          onClick={() => openQuickOpen(model, taskId)}
-        >
-          <Icon name="file-search" narrow="md" />
-        </Button>
       </div>
       <Fold open={active}>
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-2 pt-1.5">
+        <div className={`flex flex-wrap items-center gap-x-2 gap-y-1 pt-1.5 ${PANE_INSET}`}>
           {OPTIONS.map((option) => (
             <Button
               key={option}
@@ -161,7 +154,7 @@ export function SearchHead({ model, taskId, onLeave }: { model: AppModel; taskId
             </span>
           </Button>
         </div>
-        <p className={`${HINT} m-0 flex min-h-6 flex-wrap items-center gap-x-2 px-2 pt-1`} aria-live="polite">
+        <p className={`${HINT} m-0 flex min-h-6 flex-wrap items-center gap-x-2 pt-1 ${PANE_INSET}`} aria-live="polite">
           <SearchStatus model={model} taskId={taskId} />
         </p>
       </Fold>

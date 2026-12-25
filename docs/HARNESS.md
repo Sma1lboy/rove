@@ -82,6 +82,20 @@ fill in `Capture:`, `Viewport:`, `Fixture:` and `Theme:`. Use durable image URLs
 in the PR, not local paths or an expiring review-board URL. For remote review,
 publish both states on one share-server series board as well.
 
+PR images, for the web client too, never go into the repository's files. Open each one,
+check that it shows no real computer name, account, home path or token, then run:
+
+```bash
+node scripts/pr-images.mjs <name> before.png after.png --checked
+```
+
+It pushes the images under `refs/pr-images/<commit>`, which belongs to no branch and which
+a normal clone does not download, and prints Markdown that names the commit. A copy stays in
+`rove-pr-images/` beside the main checkout (`ROVE_PR_IMAGES_DIR` changes that). Without
+push access, drag the images into the description on GitHub. An image the docs or a README
+show goes in the matching `docs/assets/` folder instead.
+`test/architecture/no-pr-images-in-git.test.ts` fails when the old folders come back.
+
 The evidence check covers `packages/rove/src/tui/`,
 `packages/rove/src/tui-react/` and `packages/rove-harness/src/`, including deleted
 or renamed files. `bun run pre-pr -- --body-file <body>` runs it against the body

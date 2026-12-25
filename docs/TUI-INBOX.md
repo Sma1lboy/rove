@@ -2,7 +2,7 @@
 
 Press `ctrl+a` `i` to open the Inbox. `F7` jumps to the next active item.
 
-![The Inbox modal with a decision, an exception and a turn ready for review](assets/reviews/inbox-triage/after.png)
+![The Inbox modal with a decision, an exception and a turn ready for review](assets/sessions/tui-inbox-triage.png)
 
 Web and TUI show decisions and permission prompts first, then exceptions, then finished turns ready for review. Each group starts with its oldest item. The rail counts active items. A dot marks unread items. Recent tabs appear below pending items. When the session reported its work, its row shows the report's first line, and how much it changed: its PR's lines (`+42 −3`), or the number of changed files when it has no PR; the web preview of a selected item shows the same.
 

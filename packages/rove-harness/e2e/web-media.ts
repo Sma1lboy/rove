@@ -7,6 +7,7 @@ import { MediaLinks } from "../../rove-bridge/src/transport/media.ts"
 import { serveWebFile } from "../../rove-bridge/src/transport/web-static.ts"
 import { readFilePart } from "../../rove-client/src/worktree/file-part.ts"
 import { keepBlobs } from "./combined/blobs.ts"
+import { tone } from "./fixtures/tone.ts"
 import { checklist } from "./frame-strangers.ts"
 import { openWebSite } from "./web-site.ts"
 
@@ -18,25 +19,6 @@ const files = mkdtempSync(join(tmpdir(), "rove-media-"))
 await copyFile(join(import.meta.dirname, "fixtures/clip.webm"), join(files, "clip.webm"))
 writeFileSync(join(files, "broken.mp4"), "this is not a recording")
 writeFileSync(join(files, "tone.wav"), tone(12))
-
-function tone(seconds: number): Buffer {
-  const rate = 8_000
-  const data = Buffer.from(Array.from({ length: rate * seconds }, (_, i) => 128 + 40 * Math.sin(i / 3)))
-  const head = Buffer.alloc(44)
-  head.write("RIFF", 0)
-  head.writeUInt32LE(36 + data.length, 4)
-  head.write("WAVEfmt ", 8)
-  head.writeUInt32LE(16, 16)
-  head.writeUInt16LE(1, 20)
-  head.writeUInt16LE(1, 22)
-  head.writeUInt32LE(rate, 24)
-  head.writeUInt32LE(rate, 28)
-  head.writeUInt16LE(1, 32)
-  head.writeUInt16LE(8, 34)
-  head.write("data", 36)
-  head.writeUInt32LE(data.length, 40)
-  return Buffer.concat([head, data])
-}
 
 let biggest = 0
 const links = new MediaLinks()
@@ -68,6 +50,7 @@ const server = Bun.serve({
   hostname: "127.0.0.1",
   fetch: async (req) => {
     const url = new URL(req.url)
+    if (url.pathname === "/sw.js") return new Response("", { status: 404 })
     const media = real.get(url.pathname)
     if (media) {
       const reply = (await links.serve(new Request(new URL(media, url), req))) ?? new Response("", { status: 404 })
@@ -218,17 +201,17 @@ async function desktop(browser: Browser, engine: string) {
     `${engine}: a file it cannot play can be downloaded`,
   )
   expect(
-    (await page.locator("[data-media]").count()) === 3 && (await page.getByText("gone.mp4").count()) === 1,
+    (await page.locator("[data-media]").count()) === 4 && (await page.getByText("gone.mp4").count()) === 1,
     `${engine}: a file that is gone stays a link`,
   )
-  expect(
-    outside.length === 0 && (await page.locator('a[href="https://media.test/intro.webm"]').count()) === 1,
-    `${engine}: an outside recording stays a link`,
-  )
+  expect(outside.length === 0, `${engine}: an outside recording is not fetched before you play it`)
   if (SHOTS && engine === "chromium") {
     await page.mouse.move(800, 20)
     await shoot(page, "media-desktop-dark")
   }
+  await playFrom(page, '[data-media="external"] video', 1)
+  expect(outside.length > 0, `${engine}: an outside recording plays in place`)
+  if (SHOTS && engine === "chromium") await shoot(page, "media-desktop-link")
   expect(blocked.length === 0, `${engine}: the page policy allows all of it (${blocked[0] ?? ""})`)
   await page.context().close()
 }
@@ -252,6 +235,8 @@ async function phone(browser: Browser, engine: string) {
   if (SHOTS && engine === "chromium") {
     await page.locator('[data-media="ready"] video').first().scrollIntoViewIfNeeded()
     await shoot(page, "media-phone-light")
+    await page.getByText("From the docs:").evaluate((el) => el.scrollIntoView({ block: "center" }))
+    await shoot(page, "media-phone-link")
   }
   await page.context().close()
 }
@@ -262,6 +247,10 @@ async function relay(browser: Browser, engine: string) {
   await load.waitFor()
   await page.waitForTimeout(500)
   expect(media.length === 0, `${engine}, relay: nothing is loaded before you ask`)
+  expect(
+    (await page.locator('[data-media="external"]').count()) === 0,
+    `${engine}, relay: an outside recording stays a link`,
+  )
   if (SHOTS && engine === "chromium") await shoot(page, "media-relay-phone")
   const whole = await Bun.file(join(files, "clip.webm")).bytes()
   await page.evaluate((base64) => {

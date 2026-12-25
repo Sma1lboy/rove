@@ -83,6 +83,7 @@ function WindowButtons({ taskId, kind, expand }: { taskId: string; kind: PanelKi
         className={iconButton({ tool: true })}
         title={t("panel.close")}
         aria-label={t("panel.close")}
+        data-align-right="pane-end"
         onClick={() => closePanelColumn(taskId, kind)}
       >
         <Icon name="close" />
@@ -100,6 +101,11 @@ function ChatComposer({ model, taskId }: { model: AppModel; taskId: string }) {
   ) : null
 }
 
+const docShown = ({ tabs, active }: BrowserColumn): boolean => {
+  const tab = tabs.find((one) => one.id === active)
+  return tab !== undefined && docOf(browserUrl(tab)) !== null
+}
+
 export function ColumnHead({ taskId, column, narrow }: { taskId: string; column: Column; narrow: boolean }) {
   useLocale()
   const expanded = useStore(panelExpanded)
@@ -108,7 +114,7 @@ export function ColumnHead({ taskId, column, narrow }: { taskId: string; column:
     const head = (
       <div className={sideHeadClass(narrow)}>
         <BrowserTabStrip taskId={taskId} column={column} />
-        <WindowButtons taskId={taskId} kind="browser" expand />
+        {!docShown(column) && <WindowButtons taskId={taskId} kind="browser" expand />}
       </div>
     )
     return (
