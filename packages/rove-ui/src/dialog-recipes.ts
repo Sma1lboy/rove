@@ -10,7 +10,7 @@ export const DIALOG_GRAB =
   "w-narrow:before:absolute w-narrow:before:top-2 w-narrow:before:left-1/2 w-narrow:before:h-1 w-narrow:before:w-9 w-narrow:before:-translate-x-1/2 w-narrow:before:rounded-full w-narrow:before:bg-border-strong/50 w-narrow:before:content-['']"
 export const DIALOG_HEAD = "flex items-center justify-between gap-3"
 export const DIALOG_TITLE =
-  "m-0 min-w-0 font-sans text-display leading-[1.4] font-semibold w-narrow:text-title normal-nums text-foreground wrap-anywhere"
+  "m-0 min-w-0 font-sans text-display leading-[1.4] font-semibold w-narrow:text-title normal-nums text-foreground text-balance wrap-anywhere"
 export const DIALOG_CLOSE =
   "grid size-7 flex-none place-items-center -my-0.75 rounded-control bg-control text-display leading-none text-subtle-foreground transition-[color,background-color,scale] duration-120 ease-out hover:bg-selected hover:text-foreground active:scale-92 motion-reduce:transition-none motion-reduce:active:scale-none focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-ring touch:relative touch:after:absolute touch:after:-inset-2.5 touch:after:content-['']"
 export const DIALOG_CLOSE_GLASS =

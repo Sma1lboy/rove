@@ -34,6 +34,11 @@
     scrollbar-gutter: stable;
   }
 
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in oklab, var(--foreground) 28%, transparent) transparent;
+  }
+
   body {
     background-color: var(--canvas);
   }

@@ -26,6 +26,20 @@
 @custom-variant w-narrow (@media (max-width: 559px));
 @custom-variant keyboard (html[data-keyboard] &);
 @custom-variant short (@media (max-height: 500px));
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+  :lang(zh),
+  :lang(ja),
+  :lang(ko) {
+    text-autospace: normal;
+    text-spacing-trim: trim-start;
+  }
+  :is(code,pre,kbd,samp,input,textarea,.font-mono) {
+    text-autospace: no-autospace;
+  }
+}
 @keyframes pop-in {
   from {
     opacity: 0;
