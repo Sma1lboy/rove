@@ -68,7 +68,7 @@ async function open(on: Browser, token: string, task: string, phone: boolean) {
     })
     if (!found) {
       const texts = await Promise.all(page.frames().slice(1).map(async (f) => `${f.url()} ${await f.evaluate(() => document.body?.innerText.slice(0, 80)).catch(() => "?")}`))
-      console.log(`  frames: ${JSON.stringify(texts)}\n  traffic: ${JSON.stringify(traffic.slice(0, 20))}`)
+      console.log(`  frames: ${JSON.stringify(texts)}\n  traffic: ${JSON.stringify(traffic.slice(-30))}`)
       throw new Error(`no frame shows ${has}`)
     }
     return found
