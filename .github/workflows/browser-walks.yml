@@ -60,8 +60,17 @@ jobs:
             bun test test 2>&1 | grep -vE "^\(pass\)|^$" | tail -150
             cd ../rove && bunx vitest run test/architecture 2>&1 | tail -60
           ) 2>&1 | tee "$RUNNER_TEMP/walks/check.txt" || true
+      - name: One test
+        if: matrix.what == 'test'
+        env:
+          REF: ${{ inputs.ref }}
+          ONLY: ${{ inputs.only }}
+        run: |
+          git checkout -q "$REF"
+          mkdir -p "$RUNNER_TEMP/walks"
+          cd packages/rove-web && bun test $ONLY 2>&1 | cut -c1-1500 | tee "$RUNNER_TEMP/walks/test.txt"
       - name: Browsers
-        if: matrix.what != 'check'
+        if: matrix.what != 'check' && matrix.what != 'test'
         working-directory: packages/rove-harness
         run: |
           sudo apt-get update -qq
@@ -70,7 +79,7 @@ jobs:
           bun --filter @sma1lboy/rove-mod-sdk build
           mkdir -p "$RUNNER_TEMP/walks"
       - name: Build both
-        if: matrix.what != 'check'
+        if: matrix.what != 'check' && matrix.what != 'test'
         env:
           REF: ${{ inputs.ref }}
           BASE: ${{ inputs.base }}
