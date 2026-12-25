@@ -37,6 +37,10 @@ Verbs for sending prompts, queuing turns, managing tabs and splits, driving the 
 - `gate-answer --gate g-N [--option KEY] [--text TEXT]`: persists answer and delivers it to the gate's tab (or holds as `undelivered` until next `send`/routine). Decisions raised for page notes and guest questions take `--option send` or `--option dismiss` only.
 - `gate-withdraw --gate g-N`: closes an open or undelivered gate.
 - `gates [--repo PATH] [--task-id ID] [--status open|answered|withdrawn|all]`: lists decision gates (default `open`).
+- `workflow-run --file PATH|- [--args JSON] [--repo PATH]`: runs a [workflow](ORCHESTRATION-WORKFLOWS.md) script in the background (`{ runId, status, limits }`; size estimate on stderr).
+- `workflow-status [--run ID]`: shows one run step by step, or the 20 newest runs (`{ runs }`).
+- `workflow-stop --run ID [--step STEP]`: stops a run and its sessions, or one step. Worktrees and results stay.
+- `workflow-resume --run ID [--file PATH|-] [--args JSON]`: continues a paused, stopped or failed run, optionally with a changed script.
 - `page-publish --file PATH [--title TEXT] [--task-id ID] [--tab TAB]`: publishes a self-contained HTML file (`≤4 MB`) to the page server in `pages.server` and returns `{ page }` with the `url` to send; the same file from the same session again is the next round behind the same link ([Sharing](SHARING.md#pages)).
 - `pane-open [--task-id ID] [--tab TAB] [--command CMD] [--direction right|down] [--placement split|tab] [--title TEXT]`: asks attached TUIs to open a split or command tab (`reached: false` when headless).
 - `pane-close [--task-id ID] --title TEXT [--tab TAB]`: closes matching non-engine panes (`reached: false` when headless).

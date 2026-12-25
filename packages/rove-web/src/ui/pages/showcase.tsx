@@ -89,7 +89,7 @@ export function PickRow(props: {
 
 export function Example({ label, note, children }: { label: string; note: string; children: ReactNode }) {
   return (
-    <div className="flex min-w-0 flex-col gap-3 rounded-sm border-hairline border-border bg-background p-3 font-sans text-body">
+    <div className="flex min-w-0 flex-col gap-3 rounded-sm border-hairline border-border bg-background px-[var(--example-x,--spacing(3))] py-3 font-sans text-body">
       <div className="flex items-baseline justify-between gap-3 text-meta text-muted-foreground">
         <span className="min-w-0 truncate">{label}</span>
         <span className="flex-none">{note}</span>

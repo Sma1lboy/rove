@@ -3,6 +3,7 @@ import { DEFAULT_BASE_REF, getCurrentBranch, listLocalBranches } from "@sma1lboy
 import { useEffect, useMemo, useState } from "react"
 import {
   type PickerWindow,
+  branchRowFor,
   clampCursor,
   filterBranches,
   resolveBaseRef,
@@ -24,10 +25,11 @@ export function useBranchField(opts: BranchFieldOpts) {
     () => opts.initialBaseRef || (getCurrentBranch(expandHome(opts.defaultRepo.trim())) ?? DEFAULT_BASE_REF),
   )
   const [baseRefTouched, setBaseRefTouched] = useState(() => Boolean(opts.initialBaseRef))
-  const [branchCursor, setBranchCursor] = useState(0)
+  const [moved, setMoved] = useState<number | null>(null)
 
   const branches = useMemo(() => listLocalBranches(opts.expandedRepo), [opts.expandedRepo])
   const branchFiltered = useMemo(() => filterBranches(branches, baseRef), [branches, baseRef])
+  const branchCursor = moved ?? branchRowFor(baseRef, branchFiltered)
   const branchWindow: PickerWindow = windowAround(branchFiltered, branchCursor, opts.pickerRows)
 
   useEffect(() => {
@@ -39,7 +41,7 @@ export function useBranchField(opts: BranchFieldOpts) {
   function setBaseRefText(v: string): void {
     setBaseRefTouched(true)
     setBaseRef(stripNewlines(v))
-    setBranchCursor(0)
+    setMoved(null)
   }
 
   function pickBranchAt(absoluteIndex: number): void {
@@ -47,23 +49,29 @@ export function useBranchField(opts: BranchFieldOpts) {
     if (!name) return
     setBaseRef(name)
     setBaseRefTouched(true)
-    setBranchCursor(absoluteIndex)
+    setMoved(null)
     opts.onPicked()
   }
 
   function onBaseRefSubmit(): void {
     setBaseRef(resolveBaseRef(baseRef, branchFiltered, branchCursor))
     setBaseRefTouched(true)
+    setMoved(null)
     opts.onResolved()
   }
 
   function moveBranchCursor(delta: 1 | -1): void {
     if (branchFiltered.length === 0) return
-    setBranchCursor((c) => clampCursor(c + delta, branchFiltered.length))
+    setMoved(clampCursor(branchCursor + delta, branchFiltered.length))
   }
 
-  function resetBranchCursor(): void {
-    setBranchCursor(0)
+  const movedBaseRef = (): string => (moved === null ? baseRef : (branchFiltered[moved] ?? baseRef))
+
+  function keepMovedBranch(): void {
+    if (moved === null) return
+    setBaseRef(movedBaseRef())
+    setBaseRefTouched(true)
+    setMoved(null)
   }
 
   return {
@@ -76,6 +84,7 @@ export function useBranchField(opts: BranchFieldOpts) {
     pickBranchAt,
     onBaseRefSubmit,
     moveBranchCursor,
-    resetBranchCursor,
+    movedBaseRef,
+    keepMovedBranch,
   }
 }

@@ -97,6 +97,10 @@ export const VERB_LOADERS: Readonly<Record<string, VerbLoader>> = {
   "row-token": () => import("../handlers/task/handlers-row-token.ts").then((m) => m.ROW_TOKEN_VERB),
   batch: () => import("../handlers/handlers-batch.ts").then((m) => m.BATCH_VERB),
   ...groupLoaders(loadGates, ["gate-raise", "gate-answer", "gate-withdraw", "gates"]),
+  ...groupLoaders(
+    () => import("../workflow/verbs-workflow.ts").then((m) => m.WORKFLOW_VERBS),
+    ["workflow-run", "workflow-status", "workflow-stop", "workflow-resume"],
+  ),
   ...groupLoaders(loadPages, ["page-publish", "page-list"]),
   ...groupLoaders(
     () => import("../spaces/verbs-spaces.ts").then((m) => m.SPACE_VERBS),

@@ -275,6 +275,8 @@ export interface DaemonOrchestrator extends CheckpointOrchestrator {
     modelEffort?: string
     profile?: string
     routine?: TaskRoutineLink
+    parentTaskId?: string
+    dispatcher?: TaskDispatcher
   }): Promise<DaemonTask>
   moveTaskToProject(id: string, repo: string | null): Promise<{ repo: string | null; moved: readonly string[] }>
   ensureWorktree(id: string, opts?: { onProgress?: (percent: number) => void }): Promise<string>

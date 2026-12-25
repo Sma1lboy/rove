@@ -164,7 +164,7 @@ export function useNewTaskViewModel(props: NewTaskDialogProps) {
       noFolder,
       intent,
       canOpenProject,
-      baseRef: branch.baseRef,
+      baseRef: field === "baseRef" ? branch.movedBaseRef() : branch.baseRef,
       effort,
       extraPicked: extras.extraPicked,
       onSubmit: props.onSubmit,
@@ -245,7 +245,10 @@ export function useNewTaskViewModel(props: NewTaskDialogProps) {
           : tab === "clone" && field === "cloneParent"
             ? clone.completeCloneParent()
             : false,
-      advance: () => setField(advanceField),
+      advance: () => {
+        if (tab === "existing" && field === "baseRef") branch.keepMovedBranch()
+        setField(advanceField)
+      },
       switchToTab,
       cycleEngine,
       pasteAttachment,

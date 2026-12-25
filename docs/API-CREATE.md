@@ -4,7 +4,7 @@ Verbs for spawning new sessions with `rove api add` and updating their metadata,
 
 ## create
 
-- `add --repo PATH|REPO [--repo PATH|REPO …] [--clone] [--allow-fork] [--fork TASK_ID] [--workspace layerfs] [--workspace-on MACHINE] [--sandbox e2b] [--engine-there] [--parent ID | --no-parent] [--no-worktree [--handoff-from TAB] | --isolate-in LINK] [--title T] [--branch B] [--base-branch B] [--base-for REPO=REF …] [--worktree-name NAME] [--command CMD] [--profile NAME] [--model M] [--effort LEVEL] [--count N | --agents claude:2,codex:1 [--agent-models claude=opus] [--agent-efforts claude=high]] [--status S] [--pin] [--activate] [--no-dispatcher] [--require-report] [--expect-report] [--prompt TEXT | --prompt-file PATH | --start | --worktree-only]`: creates one or more sessions (alias `spawn-task`).
+- `add --repo PATH|REPO [--repo PATH|REPO …] [--clone] [--allow-fork] [--fork TASK_ID] [--workspace layerfs] [--workspace-on MACHINE] [--sandbox e2b] [--engine-there] [--parent ID | --no-parent] [--no-worktree [--handoff-from TAB] | --isolate-in LINK] [--title T] [--branch B] [--base-branch B] [--base-for REPO=REF …] [--worktree-name NAME] [--command CMD] [--profile NAME] [--model M] [--effort LEVEL] [--count N | --agents claude:2,codex:1 [--agent-models claude=opus] [--agent-efforts claude=high]] [--status S] [--pin] [--activate] [--no-dispatcher] [--require-report] [--expect-report] [--group-id ID] [--prompt TEXT | --prompt-file PATH | --start | --worktree-only]`: creates one or more sessions (alias `spawn-task`).
 
 Must include one of `--prompt`, `--prompt-file`, `--start`, `--count`, `--agents`, or `--worktree-only` (bare `add` returns `EMPTY_SESSION`).
 
@@ -17,17 +17,18 @@ Key modes and flags:
 - `--repo`: accepts local path, subdirectory, or repo id (`owner/name`, `host/owner/name`, URL; `--clone` clones to `~/.rove/repos/`).
 - `--fork TASK_ID`: copy-on-write clone of an existing worktree including uncommitted work ([Worktrees](./WORKTREES-FORK.md)).
 - `--workspace-on MACHINE` / `--sandbox e2b` / `--workspace layerfs`: runs agent locally with workspace on another machine (SSH or relay-paired), shared E2B cloud sandbox ([Machines](./MACHINES-SANDBOX.md)), or a LayerFS mount on Linux or macOS 26 or later ([Worktrees](./WORKTREES-LAYERFS.md)).
-- `--parent ID` / `--no-parent`: controls nesting (inside a verified Rove session, `add` nests under the caller's top-level session and cuts from its branch tip unless overridden; `--no-dispatcher` omits reply address).
+- `--parent ID` / `--no-parent`: controls nesting (inside a verified Rove session, `add` nests under the caller's top-level session and cuts from its branch tip unless overridden; from a [bot](./BOTS-PANEL.md#sessions-a-bot-starts), a `--repo` that is not a workspace yet nests under the bot instead of adding one; `--no-dispatcher` omits reply address).
 - `--no-worktree`: shares parent's directory; add `--handoff-from tab-N` to pass an ~8 KB transcript handoff brief into the new engine.
 - `--isolate-in LINK`: cuts worktree inside a top-level symlinked git repo.
 - `--worktree-name NAME`: explicit worktree directory segment (refuses collisions with `WORKTREE_NAME_TAKEN`).
 - `--require-report` / `--expect-report`: arms delivery reports (`deliveryId`).
+- `--group-id ID`: records one new session under a group of your choice, for `list`, `collect` and the `--group` selectors.
 
 ## edit
 
 - `update [--task-id ID | --task-ids a,b,c | --group GROUPID] [--tab TAB] [--title T] [--branch B] [--parent ID|none] [--project PATH | --no-project] [--command CMD] [--model M] [--effort LEVEL] [--pinned true|false] [--kept true|false] [--connector ID|none] [--require-report on|off] [--auto-fix-ci on|off] [--status S] [--report-branch B] [--report-pr N] [--report-summary TEXT] [--progress TEXT]`: updates one or more session fields (defaults to calling session).
   - `--title` + `--tab`: renames a single tab.
-  - `--parent ID|none` (supports `--group`): reparents session and moves its `dispatcher` reply address (`none` promotes to top level).
+  - `--parent ID|none` (supports `--group`): reparents session and moves its `dispatcher` reply address (`none` promotes to top level, and a repository that was only under a bot becomes a workspace).
   - `--project PATH` / `--no-project`: regroups a top-level session without moving its files or PTYs.
   - `--command` / `--model` / `--effort`: takes effect on next session rebuild (changing engine clears model/effort pins).
   - `--kept`: marks parallel-round winner without archiving siblings.

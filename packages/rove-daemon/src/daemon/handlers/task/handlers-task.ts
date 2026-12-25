@@ -1,9 +1,8 @@
 import { isBuiltinModInstalled } from "../../../mods/builtin-mods.ts"
 import { refuseSshSession } from "../../../ssh-session.ts"
 import { deletionTargets, pickRepos } from "../../../task-tree.ts"
-import { coerceDispatcherGroup } from "../../../task-tree.ts"
 import type { CheckpointsLeft } from "../../contracts/child-contracts.ts"
-import type { DaemonTask, TaskDispatcher } from "../../contracts/contracts.ts"
+import type { DaemonTask } from "../../contracts/contracts.ts"
 import { logDaemonError } from "../../infra/crash-log.ts"
 import { landPrs, prSettledInto } from "../../pr/pr-now.ts"
 import { teardownScope } from "../../pty/pty-alias.ts"
@@ -20,6 +19,7 @@ import {
 } from "../handler-validators.ts"
 import type { DaemonHandlerContext, DaemonRequestHandler } from "../handlers.ts"
 import { publishIssueSnapshot } from "../work/handlers-issues.ts"
+import { payloadDispatcher, recordAddDispatch } from "./add-dispatch.ts"
 
 async function releaseDeletedTask(
   ctx: DaemonHandlerContext,
@@ -63,34 +63,6 @@ function optionalExtraRepos(payload: Record<string, unknown>): { repo: string; b
     if (!repo) throw new Error(`extraRepos[${i}].repo is required`)
     const baseRef = optionalString(item, "baseRef")
     return { repo, ...(baseRef ? { baseRef } : {}) }
-  })
-}
-
-function dispatcherGroup(payload: Record<string, unknown>): TaskDispatcher["group"] | undefined {
-  const raw = optionalString(payload, "dispatcherGroup")
-  if (!raw) return undefined
-  try {
-    return coerceDispatcherGroup(JSON.parse(raw))
-  } catch {
-    return undefined
-  }
-}
-
-function payloadDispatcher(payload: Record<string, unknown>): TaskDispatcher | undefined {
-  const taskId = optionalString(payload, "dispatcherTaskId")
-  if (!taskId) return undefined
-  const group = dispatcherGroup(payload)
-  return { taskId, tabId: optionalString(payload, "dispatcherTabId") || "tab-1", ...(group && { group }) }
-}
-
-function recordAddDispatch(ctx: DaemonHandlerContext, dispatcher: TaskDispatcher | undefined, task: DaemonTask): void {
-  if (!dispatcher) return
-  ctx.dispatches?.record({
-    kind: "add",
-    from: dispatcher,
-    to: { taskId: task.id, tabId: "tab-1" },
-    promptHead: task.title,
-    delivered: true,
   })
 }
 

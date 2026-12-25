@@ -163,6 +163,7 @@ const MODULES = [
               ["ORCHESTRATION-FAN-OUT.md", "rove/orchestration/fan-out"],
               ["ORCHESTRATION-REPORTS.md", "rove/orchestration/reports"],
               ["ORCHESTRATION-BATCH.md", "rove/orchestration/batch"],
+              ["ORCHESTRATION-WORKFLOWS.md", "rove/orchestration/workflows"],
             ],
           },
           ["WORK-TRACKING.md", "rove/work-tracking"],

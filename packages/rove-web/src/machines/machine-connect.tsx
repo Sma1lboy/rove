@@ -2,6 +2,7 @@ import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { codeText } from "@sma1lboy/rove-ui/code-text.tsx"
 import { INPUT } from "@sma1lboy/rove-ui/dialog-recipes.ts"
 import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { Arrive } from "@sma1lboy/rove-ui/motion.tsx"
 import { useId, useState } from "react"
 import { t } from "../i18n/index.ts"
@@ -10,7 +11,7 @@ import type { AppModel } from "../model.ts"
 import { CopyButton } from "../ui/controls/copy-button.tsx"
 import { CHIPS_ROW, FIELD, FIELD_LABEL, chipClass } from "../ui/controls/form.ts"
 import { BRIEF, INSET_BOX } from "../ui/controls/text.ts"
-import { MC_ACTIONS, MC_NOTE, machineSection } from "../ui/pages/machines.ts"
+import { MC_ACTIONS, MC_ADD, MC_NOTE, MC_SECTION } from "../ui/pages/machines.ts"
 import { BusyDots } from "../ui/status/status-dots.tsx"
 import { type ConnectStep, type MachineFix, nextKey, reasonKey } from "./machines-overview.ts"
 
@@ -82,7 +83,7 @@ export function ConnectSteps({ connect, onStart }: { connect: Connect; onStart: 
 
 const Again = ({ connect }: { connect: Connect }) => (
   <div className={MC_ACTIONS}>
-    <Button size="sm" onClick={connect.again}>
+    <Button variant="link" onClick={connect.again}>
       {t("machines.checkAgain")}
     </Button>
   </div>
@@ -159,7 +160,7 @@ function StepButtons({ connect, step, onStart }: StepProps) {
         </Button>
       )}
       {step.reason !== "bad-address" && (
-        <Button size="sm" onClick={connect.again}>
+        <Button variant="link" onClick={connect.again}>
           {t("machines.checkAgain")}
         </Button>
       )}
@@ -186,12 +187,11 @@ export function AddMachine(props: {
   if (props.first && !open) setOpen(true)
   if (open) return <AddForm {...props} onClose={() => setOpen(false)} />
   return (
-    <section className={machineSection(props.first)}>
-      <div className={MC_ACTIONS}>
-        <Button hit="tight" onClick={() => setOpen(true)}>
-          {t("machines.add")}
-        </Button>
-      </div>
+    <section className={MC_SECTION}>
+      <Button variant="row" className={MC_ADD} onClick={() => setOpen(true)}>
+        <Icon name="add" />
+        {t("machines.add")}
+      </Button>
     </section>
   )
 }
@@ -225,7 +225,7 @@ function AddForm(props: { model: AppModel; first: boolean; onStart: (alias: stri
   const id = useId()
   return (
     <Arrive fresh plain>
-      <section className={`${machineSection(props.first)} gap-2.5`}>
+      <section className={`${MC_SECTION} gap-2.5 py-1.5`}>
         <form
           className={FIELD}
           onSubmit={(e) => {
@@ -278,7 +278,7 @@ function AddForm(props: { model: AppModel; first: boolean; onStart: (alias: stri
         <ConnectSteps connect={connect} onStart={props.onStart} />
         {!props.first && (
           <div className={MC_ACTIONS}>
-            <Button hit="tight" disabled={connect.busy} onClick={props.onClose}>
+            <Button variant="link" disabled={connect.busy} onClick={props.onClose}>
               {t("machines.hide")}
             </Button>
           </div>

@@ -8,7 +8,7 @@ export function useNear(
   useEffect(() => {
     if (!el.current || (near && stay)) return
     const watcher = new IntersectionObserver((seen) => setNear(seen.at(-1)?.isIntersecting === true), {
-      root: el.current.closest("[data-notebook]"),
+      root: el.current.closest("[data-notebook],[data-doc-text]"),
       rootMargin: `${margin}px 0px`,
     })
     watcher.observe(el.current)

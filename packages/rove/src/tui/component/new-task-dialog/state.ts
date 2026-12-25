@@ -211,14 +211,16 @@ export function clampCursor(cursor: number, listLength: number): number {
   return Math.max(0, Math.min(listLength - 1, cursor))
 }
 
+export function branchRowFor(typed: string, filteredBranches: readonly string[]): number {
+  const lower = typed.trim().toLowerCase()
+  return Math.max(
+    0,
+    filteredBranches.findIndex((b) => b.toLowerCase() === lower),
+  )
+}
+
 export function resolveBaseRef(typed: string, filteredBranches: readonly string[], cursor: number): string {
-  const t = typed.trim()
-  const lower = t.toLowerCase()
-  const exact = t ? filteredBranches.find((b) => b.toLowerCase() === lower) : undefined
-  if (exact) return exact
-  const picked = filteredBranches[cursor]
-  if (picked) return picked
-  return t || DEFAULT_BASE_REF
+  return filteredBranches[cursor] ?? (typed.trim() || DEFAULT_BASE_REF)
 }
 
 export type ExistingIntent = "task" | "project"

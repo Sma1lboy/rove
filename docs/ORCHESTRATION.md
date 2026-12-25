@@ -54,6 +54,7 @@ rove api delete --task-id <loser2> --wait
 - [Fan out and fan in](ORCHESTRATION-FAN-OUT.md)
 - [Report back](ORCHESTRATION-REPORTS.md)
 - [Batch operations](ORCHESTRATION-BATCH.md)
+- [Workflows](ORCHESTRATION-WORKFLOWS.md)
 
 ## See also
 

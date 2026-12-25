@@ -460,6 +460,8 @@ button:focus-visible {
 
 @theme inline {
   --color-*: initial;
+  --color-white: #fff;
+  --color-black: #000;
   /* Rove's own names, for app code outside src/ui. */
   --color-paper: var(--paper);
   --color-sidebar: var(--sidebar);

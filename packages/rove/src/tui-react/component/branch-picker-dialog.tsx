@@ -8,7 +8,6 @@ import {
   clampCursor,
   filterBranches,
   pickerVisibleRows,
-  resolveBaseRef,
   stripNewlines,
   windowAround,
 } from "../../tui/component/new-task-dialog/state"
@@ -34,7 +33,7 @@ export function BranchPickerDialogView(props: {
   const padX = useDialogPaddingX()
 
   const [value, setValue] = useState(props.currentBranch)
-  const [cursor, setCursor] = useState(0)
+  const [cursor, setCursor] = useState(-1)
 
   const branches = useMemo(() => (props.host ? [] : listLocalBranches(props.repo)), [props.repo, props.host])
   const filtered = useMemo(() => filterBranches(branches, value), [branches, value])
@@ -84,9 +83,9 @@ export function BranchPickerDialogView(props: {
             focused={true}
             onInput={(v: string) => {
               setValue(stripNewlines(v))
-              setCursor(0)
+              setCursor(-1)
             }}
-            onSubmit={() => commit(resolveBaseRef(value, filtered, cursor))}
+            onSubmit={() => commit(filtered[cursor] ?? value)}
           />
         </DialogField>
       </DialogSection>

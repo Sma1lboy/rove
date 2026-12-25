@@ -20,6 +20,7 @@ import {
   defaultOpenTurnsPath,
   defaultPtyHostPidPath,
   defaultRowTokensPath,
+  defaultWorkflowRunsDir,
 } from "../infra/paths.ts"
 import { makeGhPrUrlRunner } from "../pr/pr-gh-runner.ts"
 import { QuotaUsageCache } from "../quota/quota-usage-cache.ts"
@@ -31,6 +32,7 @@ import { Spaces } from "../spaces/spaces.ts"
 import { AliasKeeper } from "../tasks/alias-keeper.ts"
 import { RowTokenStore } from "../tasks/row-tokens.ts"
 import { TaskDeletionRunner } from "../tasks/task-deletion-runner.ts"
+import { Workflows } from "../workflow/workflows.ts"
 import { AttentionInboxStore, defaultAttentionInboxPath } from "./attention-inbox.ts"
 import { DeliveriesStore } from "./deliveries-store.ts"
 import { DispatchLedger } from "./dispatch-ledger.ts"
@@ -71,6 +73,7 @@ export interface DaemonStores {
   readonly gateway: ProviderGatewayController
   readonly mcp: McpServerController
   readonly spaces: Spaces
+  readonly workflows: Workflows
 }
 
 const PAGE_NOTES_TICK_MS = 60_000
@@ -268,6 +271,7 @@ export async function initDaemonStores(
     gateway,
     mcp,
     spaces: new Spaces({ ...(homeDir ? { homeDir } : {}), bus, tasks: () => orch.listTasks(), gates: core.gates }),
+    workflows: new Workflows(defaultWorkflowRunsDir(homeDir)),
   }
 }
 

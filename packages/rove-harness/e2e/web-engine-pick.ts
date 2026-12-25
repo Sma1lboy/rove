@@ -293,9 +293,25 @@ async function routine(view: View): Promise<void> {
   await shoot("routine")
 }
 
+async function routineEngine({ page, phone, settled, shoot }: View): Promise<void> {
+  if (phone) {
+    await page.locator("[data-tab=more]").click()
+    await settled()
+  }
+  await page.getByText("Routines", { exact: true }).filter({ visible: true }).first().click()
+  await settled()
+  await page.getByText("docs link check", { exact: true }).filter({ visible: true }).first().click()
+  await settled()
+  await page.getByRole("button", { name: "Change", exact: true }).filter({ visible: true }).first().click()
+  await option(page, "Codex").click()
+  await set(page, "effort", "high")
+  await expect(row(page, "effort")).toContainText("high")
+  await shoot("routine-engine")
+}
+
 const failed: string[] = []
 for (const name of ["desktop", "phone"] as const) {
-  for (const walk of [newSession, running, idle, bot, kanban, routine]) {
+  for (const walk of [newSession, running, idle, bot, kanban, routine, routineEngine]) {
     const view = await open(name)
     try {
       await walk(view)

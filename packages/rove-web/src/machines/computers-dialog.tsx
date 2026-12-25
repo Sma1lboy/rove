@@ -12,8 +12,10 @@ import { relayed } from "../relay/relay-transport.ts"
 import { ShowPairCode } from "../relay/show-pair-code.tsx"
 import { useStore } from "../store.ts"
 import { dialog } from "../ui.ts"
+import { ConfirmInline } from "../ui/controls/confirm-inline.tsx"
 import { DialogShell } from "../ui/controls/dialogs.tsx"
 import { FIELD, FIELD_LABEL } from "../ui/controls/form.ts"
+import { MoreButton } from "../ui/controls/more-button.tsx"
 import { HINT } from "../ui/controls/text.ts"
 import {
   COMPUTER_LIST,
@@ -130,6 +132,7 @@ function ComputersDialog({ model }: { model: AppModel }) {
   useLocale()
   const hello = useStore(model.client.conn).hello
   const [list, setList] = useState(relayed ? savedComputers : [])
+  const [forgetting, setForgetting] = useState<string | null>(null)
   const relay = relayed ? window.location.origin : hello?.relay
   const home = relayed ? window.roveDesktop?.computers?.home : undefined
   const { client } = model
@@ -138,6 +141,14 @@ function ComputersDialog({ model }: { model: AppModel }) {
       (reply) => setList(reply.computers),
       () => setList(otherwise),
     )
+  const forget = (c: Computer) => {
+    if (!relayed) return kept(client.request<Paired>("computers.forget", { server: c.server, code: c.code }))
+    const current = isCurrent(c)
+    forgetPages(c)
+    forgetComputer(c)
+    if (!current) setList(savedComputers())
+    void forgetPairingCaches(c.code).then(() => current && reloadTo(PAIR_HASH))
+  }
   useEffect(() => {
     if (relayed) return
     void client.request<Paired>("computers.list").then(
@@ -153,40 +164,54 @@ function ComputersDialog({ model }: { model: AppModel }) {
             {home && (
               <li className={COMPUTER_ROW}>
                 <span className={COMPUTER_NAME}>{t("pairing.thisComputer")}</span>
-                <Button onClick={() => void home()}>{t("pairing.open")}</Button>
-              </li>
-            )}
-            {list.map((c) => (
-              <li key={`${c.server} ${c.code}`} className={COMPUTER_ROW}>
-                <span className={COMPUTER_NAME}>{c.name ?? new URL(c.server).host}</span>
-                {relayed && isCurrent(c) ? (
-                  <span className={COMPUTER_NOTE}>{t("pairing.current")}</span>
-                ) : (
-                  <Button
-                    onClick={() => {
-                      if (!relayed) return openElsewhere(c)
-                      openComputer(c)
-                      reloadTo("")
-                    }}
-                  >
-                    {t("pairing.open")}
-                  </Button>
-                )}
-                <Button
-                  onClick={() => {
-                    if (!relayed)
-                      return kept(client.request<Paired>("computers.forget", { server: c.server, code: c.code }))
-                    const current = isCurrent(c)
-                    forgetPages(c)
-                    forgetComputer(c)
-                    if (!current) setList(savedComputers())
-                    void forgetPairingCaches(c.code).then(() => current && reloadTo(PAIR_HASH))
-                  }}
-                >
-                  {t("pairing.forget")}
+                <Button variant="link" onClick={() => void home()}>
+                  {t("pairing.open")}
                 </Button>
               </li>
-            ))}
+            )}
+            {list.map((c) => {
+              const key = `${c.server} ${c.code}`
+              const name = c.name ?? new URL(c.server).host
+              return (
+                <li key={key}>
+                  <div className={COMPUTER_ROW}>
+                    <span className={COMPUTER_NAME}>{name}</span>
+                    {relayed && isCurrent(c) ? (
+                      <span className={COMPUTER_NOTE}>{t("pairing.current")}</span>
+                    ) : (
+                      <Button
+                        variant="link"
+                        onClick={() => {
+                          if (!relayed) return openElsewhere(c)
+                          openComputer(c)
+                          reloadTo("")
+                        }}
+                      >
+                        {t("pairing.open")}
+                      </Button>
+                    )}
+                    <MoreButton
+                      label={t("pairing.moreFor", { name })}
+                      items={[{ label: t("pairing.forget"), danger: true, run: () => setForgetting(key) }]}
+                    />
+                  </div>
+                  {forgetting === key && (
+                    <div className="pb-2">
+                      <ConfirmInline
+                        title={t("pairing.forgetTitle", { name })}
+                        body={t("pairing.forgetBody")}
+                        action={t("pairing.forget")}
+                        onCancel={() => setForgetting(null)}
+                        onConfirm={() => {
+                          setForgetting(null)
+                          forget(c)
+                        }}
+                      />
+                    </div>
+                  )}
+                </li>
+              )
+            })}
           </ul>
         )}
         {relay && (

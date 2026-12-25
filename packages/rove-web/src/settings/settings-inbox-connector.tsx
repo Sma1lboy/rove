@@ -27,6 +27,7 @@ import { useNarrow } from "../shell/layout.ts"
 import { useStore } from "../store.ts"
 import { dialog, page, toast } from "../ui.ts"
 import { ConfirmInline } from "../ui/controls/confirm-inline.tsx"
+import { MoreButton } from "../ui/controls/more-button.tsx"
 import { SectionPending } from "../ui/controls/stale.tsx"
 import { CONNECTOR_ACTIONS } from "../ui/pages/connectors.ts"
 import { BENTO, TOKEN_RECENT_ROW, bentoCardClass } from "../ui/pages/settings.ts"
@@ -126,20 +127,22 @@ function TokenCard({
             : c(row.agent ? "inboxStartsAgent" : "inboxKeeps"))
         }
       >
-        {canBind(row) && (
-          <Button disabled={busy} onClick={onBind}>
-            {c("inboxChange")}
-          </Button>
-        )}
-        <Button disabled={busy} onClick={() => setConfirming(true)}>
-          {c("inboxRevoke")}
-        </Button>
+        <MoreButton
+          label={c("moreFor", { name: row.name })}
+          disabled={busy}
+          items={[
+            ...(canBind(row) ? [{ label: c("inboxChange"), run: onBind }] : []),
+            { label: c("inboxRevoke"), danger: true, run: () => setConfirming(true) },
+          ]}
+        />
       </CardHead>
       <dl className={FACTS}>
         {!row.routineId && (
           <Fact term={c("chatAgent")}>
             {chat ? (
-              <Button onClick={() => onOpen(chat)}>{c("chatOpen")}</Button>
+              <Button variant="link" onClick={() => onOpen(chat)}>
+                {c("chatOpen")}
+              </Button>
             ) : (
               <span className="text-muted-foreground">{c("inboxNoSession")}</span>
             )}
@@ -147,7 +150,11 @@ function TokenCard({
         )}
         <Fact term={c("inboxToken")}>
           {(row.pending || row.noToken) && <span className="text-muted-foreground">{c("inboxPending")}</span>}
-          <Button disabled={busy} onClick={() => (row.pending || row.noToken ? void run(onIssue) : setReissue(true))}>
+          <Button
+            variant="link"
+            disabled={busy}
+            onClick={() => (row.pending || row.noToken ? void run(onIssue) : setReissue(true))}
+          >
             {c(row.pending || row.noToken ? "inboxIssue" : "inboxReissue")}
           </Button>
         </Fact>
@@ -288,7 +295,7 @@ export function InboxConnector({ model, example }: { model: AppModel; example?: 
               </Fact>
               <Fact term={c("inboxKey")}>
                 <code className="min-w-0 select-all break-all">{address.recipient}</code>
-                <Button disabled={busy} onClick={() => setConfirmRotate(true)}>
+                <Button variant="link" disabled={busy} onClick={() => setConfirmRotate(true)}>
                   {c("inboxRotate")}
                 </Button>
               </Fact>

@@ -6,6 +6,23 @@ interface Scene {
   readonly shows?: string
 }
 
+export const DEMO_REPLIES: Readonly<Record<string, object>> = {
+  "machines.list": {
+    sandboxes: ["e2b"],
+    machines: [
+      { alias: "demo-mac", hostLabel: "Demo Mac", address: "me@demo-mac.local", state: "online", version: "0.9.0" },
+      { alias: "studio", hostLabel: "Studio", address: "me@studio.local", state: "mismatch", version: "0.8.2", behind: true },
+      { alias: "attic", hostLabel: "Attic", address: "me@attic.local", state: "offline", version: null, reason: "timeout" },
+      { alias: "sandbox-1", hostLabel: "E2B sandbox", state: "online", version: "0.9.0", sandbox: true },
+    ],
+  },
+}
+
+export const PAIRED_COMPUTERS = [
+  { server: "https://relay.example.com", code: "DEMO0001", token: "demo", name: "Demo Mac" },
+  { server: "https://relay.example.com", code: "DEMO0002", token: "demo", name: "Studio" },
+]
+
 const UNDER_MORE = new Set(["Routines", "Connectors", "Settings"])
 const phoneWay = (scene: Scene): Scene =>
   scene.phone === undefined && UNDER_MORE.has(scene.steps[0] ?? "") ? { ...scene, phone: ["More", ...scene.steps] } : scene
@@ -100,6 +117,10 @@ const ALL: readonly Scene[] = [
   { name: "connectors-e2b", steps: ["Connectors", "pick:e2b"] },
   { name: "connectors-lark", steps: ["Connectors", "pick:lark"] },
   { name: "connectors-inbox", steps: ["Connectors", "pick:inbox"] },
+  { name: "connectors-machines", steps: ["Connectors", "pick:machines"] },
+  { name: "machines-dialog", steps: ["demo:machines.list", "Connectors", "pick:machines", "Add or manage machines…"], phone: null },
+  { name: "machines-dialog-more", steps: ["demo:machines.list", "Connectors", "pick:machines", "Add or manage machines…", "More for Demo Mac"], phone: null },
+  { name: "machines-dialog-remove", steps: ["demo:machines.list", "Connectors", "pick:machines", "Add or manage machines…", "More for Demo Mac", "Remove"], phone: null },
   { name: "connectors-pair", steps: ["Connectors", "pick:phone", "Show code"] },
   { name: "routine-no-runs", steps: ["Routines", "Morning brief: PRs, CI, inbox"] },
   { name: "issues", steps: ["Issues"], phone: ["More", "Issues"] },
@@ -134,6 +155,7 @@ const ALL: readonly Scene[] = [
   { name: "add-bot", steps: ["Add bot"] },
   { name: "group-sort", steps: ["Group and sort"] },
   { name: "computers", steps: ["Switch computer or pair another"] },
+  { name: "computers-forget", steps: ["paired:", "Switch computer or pair another", "More for Demo Mac", "Forget"], phone: null },
   ...["General", "Appearance", "Notifications", "Keybindings", "Voice", "About"].map(
     (tab) => ({ name: `settings-${tab.toLowerCase().replace(/\W+/g, "-")}`, steps: ["Settings", tab] }),
   ),

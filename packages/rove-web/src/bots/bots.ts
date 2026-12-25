@@ -143,6 +143,9 @@ export function poseOf(
   return task.status === "error" && action === "idle" ? "failed" : action
 }
 
+export const restingPose = (task: TaskRow | undefined): BotPose =>
+  task && poseOf(task, "idle") === "asleep" ? "asleep" : "idle"
+
 export function botPose(task: TaskRow, asks = 0, status = task.rowStatus): BotPose {
   const action = botAction(status?.kind, asks)
   return poseOf(task, action === "working" && task.botSaid?.quiet ? "idle" : action, status)

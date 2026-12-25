@@ -51,7 +51,7 @@ export async function add(ctx: VerbContext): Promise<unknown> {
   const requestedRepo = inherited ? inherited.repo : fork ? fork.repo : await resolveRepoFlag(ctx, refs[0] ?? "")
   const repo = inherited ? inherited.repo : await runtime.resolveRepoRoot(requestedRepo)
   if (!inherited && !(await runtime.isUsableRepo(repo))) {
-    if (!fork && isDirectory(repo)) return addInPlainFolder(ctx, repo)
+    if (!fork && isDirectory(repo)) return addInPlainFolder(ctx, repo, flags)
     throw new ApiError(
       `--repo ${repo} is neither a git repository nor a directory on this machine — point --repo at a checkout, or at a folder to run a session in`,
       "NOT_A_REPO",
@@ -64,6 +64,13 @@ export async function add(ctx: VerbContext): Promise<unknown> {
   if (args.bool("start") && (parallel || args.promptText() || handoffFrom)) {
     throw new ApiError(
       "--start boots one idle engine without a first message: it conflicts with --prompt/--prompt-file and --handoff-from (which already start the engine) and with --count/--agents",
+      "CONFLICTING_FLAGS",
+      helpStep("add"),
+    )
+  }
+  if (parallel && args.str("group-id") !== undefined) {
+    throw new ApiError(
+      "--count/--agents make a group of their own: they conflict with --group-id",
       "CONFLICTING_FLAGS",
       helpStep("add"),
     )
@@ -194,6 +201,8 @@ async function buildAddPayload(
   if (payload.worktreeOnly && ctx.caller.forwarded && ctx.caller.from?.startsWith("relay:")) {
     payload.worktreeRoot = "projects"
   }
+  const groupId = args.str("group-id")
+  if (groupId) payload.groupId = groupId
   const branch = args.str("branch")
   if (branch) payload.branch = branch
   const baseRef = args.str("base-branch") ?? repoSet.primaryBaseRef

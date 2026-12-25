@@ -64,7 +64,9 @@ export const SETTINGS_FONT_SAMPLE_UI = "min-w-0 truncate font-sans text-body tex
 export const SETTINGS_ACTIONS =
   "flex flex-wrap items-center justify-end gap-2.5 [&>button:not([role])]:min-h-8 touch:[&>button:not([role])]:min-h-11"
 
-export const SETTINGS_PANEL = "flex items-center gap-2.5 rounded-sm bg-secondary px-3 py-2 text-meta"
+export const SETTINGS_PANEL =
+  "flex items-center gap-2.5 rounded-sm bg-secondary px-3 py-2 text-meta narrow:min-h-11 narrow:py-0"
+export const SETTINGS_PANEL_QUIT = "ml-auto narrow:min-h-11"
 
 export const ENG_LIST = "grid grid-cols-[minmax(0,1fr)_auto_auto_auto] gap-x-3 border-t-hairline border-t-border"
 export const engItemClass = (dragging: boolean, lifted: boolean): string =>

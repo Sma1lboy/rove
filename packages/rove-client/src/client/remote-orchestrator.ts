@@ -319,6 +319,7 @@ export class RemoteOrchestrator {
   readonly ensureProject = this.bind(writes.ensureProjectOp)
   readonly openDirectoryTask = this.bind(writes.openDirectoryTaskOp)
   readonly moveTaskToProject: Orchestrator["moveTaskToProject"] = this.bind(writes.moveTaskToProjectOp)
+  readonly setParent = this.bind(writes.setParentOp)
   readonly ensureWorktree = this.bind(writes.ensureWorktreeOp)
   readonly forgetProject = this.bind(writes.forgetProjectOp)
   readonly setTitle = this.bind(writes.setTitleOp)

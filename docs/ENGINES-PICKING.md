@@ -32,7 +32,7 @@ Set effort in these places:
 - `rove api tab-new --kind engine --effort LEVEL` and `rove api send --replace --effort LEVEL`, for one conversation
 - `rove bot set ID --effort LEVEL`, for a Claude or Codex [bot](BOTS.md)
 
-A new conversation in the same worktree starts on its parent's model and effort. On another engine it takes the nearest level that engine has, and that engine's default model. An engine with no levels starts without one. A different command that writes its own model or effort (`codex -m gpt-x`, or a preset with `--effort high`) takes neither from the parent; a command of the same engine that writes neither takes both. Pick **Default**, or pass `--model ""` or `--effort ""`, to start on the engine's own default instead.
+A new conversation in the same worktree starts on its parent's model and effort. On another engine it takes the nearest level that engine has, and that engine's default model. An engine with no levels starts without one. A different command that writes its own model or effort (`codex -m gpt-x`, or a preset with `--effort high`) takes neither from the parent; a command of the same engine that writes neither takes both. Pick **default**, or pass `--model ""` or `--effort ""`, to start on the engine's own default instead.
 
 When several engines run the same prompt (`rove api add --agents claude:1,codex:1`), `--effort` works the same way: each engine takes its nearest level. Set them apart with `--agent-models claude=opus,codex=gpt-6.3-astra` and `--agent-efforts claude=high,codex=ultra`.
 
@@ -55,7 +55,7 @@ If the engine is answering, choose when:
 | **Restart after this answer** | Waits as the first message in the queue. Remove it there to cancel |
 | **Restart now** | Asks first, then stops the answer where it is |
 
-Queued messages go out after the engine is back. The restart also waits for commands the session is still running and, on engines whose input box Rove can read, for text you typed in the terminal but have not sent. On the others the panel says that text is lost.
+Queued messages go out after the engine is back. The restart also waits for commands the session is still running and, on engines whose input box Rove can read, for text you typed in the terminal but have not sent. On the others the menu says that text is lost.
 
 Picking another engine starts a new conversation with a handoff you can edit, because one engine cannot open another's conversation. Bots switch [in place](BOTS-ENGINES.md#switch-engine-model-or-reset-chat).
 

@@ -10,6 +10,7 @@ import { TODO_VERB } from "../handlers/task/handlers-todo.ts"
 import { FORK_FROM_VERB } from "../rewind/fork-from.ts"
 import { REWIND_VERBS } from "../rewind/verbs-rewind.ts"
 import { SPACE_VERBS } from "../spaces/verbs-spaces.ts"
+import { WORKFLOW_VERBS } from "../workflow/verbs-workflow.ts"
 import { DOC_LIST_VERB } from "./docs/verbs-docs.ts"
 import { formatFullSchema, formatGroupSchema, formatSchemaIndex, verbSchema } from "./schema-format.ts"
 import { ApiError, VERB_ALIASES, VERB_GROUP_IDS, type VerbContext, type VerbGroup, type VerbSpec } from "./types.ts"
@@ -190,6 +191,7 @@ export const VERBS: readonly VerbSpec[] = [
   REPORT_VERB,
   ATTENTION_DISMISS_VERB,
   ...GATE_VERBS,
+  ...WORKFLOW_VERBS,
   ...PAGE_VERBS,
   ...SPACE_VERBS,
   ...FEEDBACK_VERBS,

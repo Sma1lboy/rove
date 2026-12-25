@@ -215,6 +215,10 @@ gate-raise           --task-id(REQ) --tab --question(REQ) --option --recommend -
                      --look --replaces
 gate-answer          --gate(REQ) --option --text
 gate-withdraw        --gate(REQ)
+workflow-run         --file(REQ) --args --repo
+workflow-status      --run
+workflow-stop        --run(REQ) --step
+workflow-resume      --run(REQ) --file --args
 page-publish         --file(REQ) --title --task-id --tab
 space-set            --space(REQ) --key(REQ) --value --remove --if-rev
 space-restore        --space(REQ) --version(REQ) --data
@@ -321,7 +325,7 @@ add               --repo(REQ) --clone --fork --workspace{layerfs} --workspace-on
                   --branch --base-branch --base-for --worktree-name --command --effort
                   --model --profile --count --agents <claude:2,codex:1>
                   --agent-models <claude=opus,codex=gpt-5.2>
-                  --agent-efforts <claude=high,codex=xhigh>
+                  --agent-efforts <claude=high,codex=xhigh> --group-id
                   --status{backlog|in_progress|in_review|done|canceled|error}(backlog)
                   --pin --require-report --expect-report --activate(false) --worktree-only
                   --start --prompt|--prompt-file
@@ -581,6 +585,7 @@ Errors go to stderr as `{"error":{"message","code",...}}`. Most carry `hint`
 | Code | Means | Recover |
 |---|---|---|
 | `BAD_FLAG` | flag not on that verb | check the table above, then `schema --verb <v>` |
+| `BAD_SCRIPT` | the workflow script does not parse | plain JavaScript only: no `import`, `export` or types |
 | `TASK_NOT_FOUND` | id deleted or mistyped | `rove api list` |
 | `EMPTY_SESSION` | `add` with nothing to run, from any caller: it would be a task with no agent | add `--prompt` or `--start` for a session, `--worktree-only` for a checkout |
 | `DELIVERY_NOT_FOUND` | `report --delivery` names no delivery | copy the id from the prompt's `[ROVE]` line; `deliveries --task-id <id>` |
