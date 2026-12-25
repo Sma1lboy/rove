@@ -10,7 +10,7 @@ export default function SwipeRowTone() {
   return (
     <div className="flex w-full max-w-sm flex-col divide-y-(--hairline) divide-border overflow-hidden rounded-panel border-hairline border-border/60 bg-panel">
       {ROWS.map(({ tone, label, title }) => (
-        <SwipeRow key={tone} right={{ label, tone, run: () => {} }}>
+        <SwipeRow key={tone} peek={132} right={{ label, tone, run: () => {} }}>
           <div className="flex min-h-13 items-center justify-between px-4">
             <span className="font-medium">{title}</span>
             <span className="text-meta text-muted-foreground">{tone}</span>
