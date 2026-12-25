@@ -28,6 +28,8 @@ const FAILED: Tab = {
   exit: { code: 1, signal: null, failure: { cause: "signIn", engine: "Codex", fix: "codex login" } },
 }
 
+const EXITED: Tab = { ...STOPPED, exit: { code: 0, signal: null, failure: { cause: "stopped", engine: "Codex" } } }
+
 const said = (role: string, text: string, minute: number) => ({
   role,
   timestamp: new Date(Date.UTC(2026, 11, 8, 9, minute)).toISOString(),
@@ -111,8 +113,9 @@ const shown = (page: Page, sel: string) =>
 const site = await openWebSite(process.env.ROVE_CHAT_START_URL)
 const browser = await engine.launch()
 
-async function opened(name: string, tab: Tab) {
-  const context = await browser.newContext({ viewport: { width: 1440, height: 900 } })
+async function opened(name: string, tab: Tab, phone = false) {
+  const viewport = phone ? { width: 390, height: 844 } : { width: 1440, height: 900 }
+  const context = await browser.newContext({ viewport, hasTouch: phone })
   await context.addInitScript((id) => localStorage.setItem("rove.web.chatModeTasks", JSON.stringify([id])), TASK)
   await context.addInitScript(ownChat, { task: TASK, history: HISTORY })
   await context.addInitScript(record, [TERMINAL, CHAT] as const)
@@ -121,7 +124,7 @@ async function opened(name: string, tab: Tab) {
   await page.goto(`${site.origin}/demo.html?bots`)
   const row = page.locator(`[data-row="${TASK}"]`).filter({ visible: true }).first()
   await row.waitFor()
-  await page.locator('[data-row="T-WORK"]').filter({ visible: true }).first().click()
+  if (!phone) await page.locator('[data-row="T-WORK"]').filter({ visible: true }).first().click()
   await put(page, tab)
   await page.waitForTimeout(600)
   await frames(page)
@@ -136,10 +139,12 @@ async function opened(name: string, tab: Tab) {
 }
 
 async function starts(): Promise<void> {
-  const { page, snap, close } = await opened("starts", STOPPED)
+  const { page, snap, close } = await opened("starts", EXITED)
   if (!(await shown(page, `${CHAT} [data-tp-part="entry"]`))) failures.push("a stopped session: its chat never showed")
   await snap("stopped")
   await page.waitForTimeout(500)
+  if (await page.locator(`${CHAT} [data-engine-failure]`).count())
+    failures.push("a stopped session: its chat says the engine stopped while it is starting")
   const opening = await frames(page)
   await put(page, STARTING)
   await page.waitForTimeout(500)
@@ -202,8 +207,19 @@ async function unreadable(): Promise<void> {
   await close()
 }
 
+async function phone(): Promise<void> {
+  const { page, snap, close } = await opened("phone", EXITED, true)
+  await page.locator("[data-nav=view]").tap()
+  await page.getByRole("button", { name: "Chat", exact: true }).tap()
+  if (!(await shown(page, "[data-engine-failure] button")))
+    failures.push("a stopped session's chat on a phone: no button to resume it")
+  await page.waitForTimeout(400)
+  await snap("resume")
+  await close()
+}
+
 try {
-  for (const run of [starts, fails, failsUntyped, givesUp, unreadable]) {
+  for (const run of [starts, fails, failsUntyped, givesUp, unreadable, phone]) {
     await run().catch((err) => failures.push(`${run.name}: ${String(err).split("\n")[0]}`))
     step()
   }
@@ -212,7 +228,9 @@ try {
   site.close()
 }
 if (failures.length) {
-  console.error(failures.join("\n"))
+  console.error(failures.map((failure) => `FAILED: ${failure}`).join("\n"))
   process.exit(1)
 }
-console.log("chat start: a stopped session opens on its chat and stays there; a failed start says why and keeps the draft")
+console.log(
+  "chat start: a stopped session opens on its chat and stays there; a failed start says why and keeps the draft; a phone keeps its button to resume",
+)

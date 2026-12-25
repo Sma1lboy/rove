@@ -5,6 +5,7 @@ import { t } from "../../i18n/index.ts"
 import { updateEpisode } from "../../inbox/inbox-open.ts"
 import { interruptedText, isResuming, useInterrupted, useResumeInterrupted } from "../../inbox/interrupted.ts"
 import type { AppModel } from "../../model.ts"
+import { useNarrow } from "../../shell/layout.ts"
 import { useStore } from "../../store.ts"
 import { liveKey } from "../../transcript/headless-live.ts"
 import { useEngineStarting } from "../../transcript/live/engine-start.ts"
@@ -23,7 +24,9 @@ export function InterruptedNotice({
   const exit = useTabFailure(model, taskId, tabId)
   const tab = useStore(model.tabs)[taskId]?.find((row) => row.id === tabId)
   const alive = tab?.engineAlive === true
-  const starting = useEngineStarting(liveKey(taskId, tabId), tab)
+  const opening = useEngineStarting(liveKey(taskId, tabId), tab)
+  const narrow = useNarrow()
+  const starting = !narrow && opening
   const [reviving, setReviving] = useState(false)
   if (!row) {
     if (!chat || !exit || starting) return null
