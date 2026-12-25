@@ -19,6 +19,11 @@ export default function BadgeToneDemo() {
           </Badge>
         ))}
       </div>
+      <div className="flex w-44 justify-center">
+        <Badge tone="info" dot tip="Waiting for a reviewer to approve the migration">
+          <span>Waiting for a reviewer to approve the migration</span>
+        </Badge>
+      </div>
     </div>
   )
 }
