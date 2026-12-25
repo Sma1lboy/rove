@@ -82,7 +82,7 @@ function BotRow({ model, task, asks }: { model: AppModel; task: TaskRow; asks: n
             />
           )}
         </span>
-        {task.botAbout?.text && <span className="line-clamp-2 text-base">{task.botAbout.text}</span>}
+        {task.botAbout?.text && <span className="line-clamp-2 text-body">{task.botAbout.text}</span>}
         <span className="truncate text-meta text-muted-foreground" title={info}>
           {info}
         </span>
