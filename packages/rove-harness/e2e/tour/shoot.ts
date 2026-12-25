@@ -37,12 +37,19 @@ export interface WindowDriver {
 
 const SIZES: Record<Viewport, { width: number; height: number }> = {
   desktop: { width: 1440, height: 900 },
-  phone: { width: 390, height: 844 },
+  phone: phoneSize(process.env.ROVE_TOUR_PHONE),
 }
+const AUDIT = Boolean(process.env.ROVE_TOUR_AUDIT)
 const READY: Record<HomeKind, Target> = {
   full: "Fix login redirect loop",
   empty: { t: "rail.settings" },
   token: { css: "input" },
+}
+
+function phoneSize(text = "390x844"): { width: number; height: number } {
+  const [width, height] = text.split("x").map(Number)
+  if (!width || !height) throw new Error(`ROVE_TOUR_PHONE must look like 390x844, got ${text}`)
+  return { width, height }
 }
 
 export async function freePort(): Promise<number> {
@@ -237,6 +244,7 @@ async function shootEntry({ entry, viewport, variant, name, kind, bridges, conte
       const file = `${name}${n > 0 ? `-p${n + 1}` : ""}.png`
       await writeFile(join(opts.out, file), await settle(page, capture))
       const moving = opts.window ? undefined : await page.evaluate(MOVING)
+      if (AUDIT && viewport === "phone") await writeFile(join(opts.out, file.replace(/png$/, "audit.json")), JSON.stringify(await page.evaluate(PHONE_AUDIT), null, 1))
       shots.push({ file, entry: entry.id, caption: entry.caption, viewport, variant, page: n + 1, moving })
     }
     return shots
@@ -268,6 +276,36 @@ const THEME_FAULTS = () => {
     .filter((e) => !e.closest(".xterm") && e.children.length === 0 && e.textContent?.trim() && overrun(e) > 2)
     .map((e) => `text cut off: "${e.textContent!.trim().slice(0, 40)}"`)
   return [...banners, ...new Set(cut)]
+}
+
+const PHONE_AUDIT = () => {
+  const name = (e: Element) => (e.getAttribute("aria-label") || e.textContent?.trim() || e.getAttribute("title") || e.tagName).slice(0, 40)
+  const owns = (e: Element, x: number, y: number) => {
+    const hit = document.elementFromPoint(x, y)
+    return Boolean(hit && (e.contains(hit) || hit.contains(e)))
+  }
+  const small = [...document.querySelectorAll<HTMLElement>("button, a[href], input, select, textarea, [role=button], [role=tab], [role=menuitem], [role=option], [role=switch], [role=checkbox], [role=radio]")]
+    .filter((e) => !e.closest(".xterm"))
+    .flatMap((e) => {
+      const r = e.getBoundingClientRect()
+      const x = r.left + r.width / 2
+      const y = r.top + r.height / 2
+      if (r.width < 1 || r.height < 1 || x < 0 || y < 0 || x > innerWidth || y > innerHeight || !owns(e, x, y)) return []
+      const wide = r.width >= 44 || (owns(e, x - 21, y) && owns(e, x + 21, y))
+      const tall = r.height >= 44 || (owns(e, x, y - 21) && owns(e, x, y + 21))
+      return wide && tall ? [] : [{ name: name(e), w: Math.round(r.width), h: Math.round(r.height), x: Math.round(r.left), y: Math.round(r.top) }]
+    })
+  const tiny = [...document.querySelectorAll<HTMLElement>("body *")]
+    .filter((e) => !e.closest(".xterm") && [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent?.trim()))
+    .flatMap((e) => {
+      const r = e.getBoundingClientRect()
+      const size = Number.parseFloat(getComputedStyle(e).fontSize)
+      return size < 12 && r.width > 0 && r.top < innerHeight && r.bottom > 0 ? [{ name: name(e), size }] : []
+    })
+  const zooms = [...document.querySelectorAll<HTMLElement>("input, textarea, select")]
+    .filter((e) => e.getBoundingClientRect().width > 0 && Number.parseFloat(getComputedStyle(e).fontSize) < 16)
+    .map((e) => ({ name: name(e) || e.getAttribute("placeholder") || e.tagName, size: Number.parseFloat(getComputedStyle(e).fontSize) }))
+  return { small, tiny, zooms, wider: document.documentElement.scrollWidth - innerWidth }
 }
 
 const MOVING = () =>
