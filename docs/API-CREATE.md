@@ -4,7 +4,7 @@ Verbs for spawning new sessions with `rove api add` and updating their metadata,
 
 ## create
 
-- `add --repo PATH|REPO [--repo PATH|REPO …] [--clone] [--allow-fork] [--fork TASK_ID] [--workspace layerfs] [--workspace-on MACHINE] [--sandbox e2b] [--engine-there] [--parent ID | --no-parent] [--no-worktree [--handoff-from TAB] | --isolate-in LINK] [--title T] [--branch B] [--base-branch B] [--base-for REPO=REF …] [--worktree-name NAME] [--command CMD] [--profile NAME] [--model M] [--effort LEVEL] [--count N | --agents claude:2,codex:1 [--agent-models claude=opus] [--agent-efforts claude=high]] [--status S] [--pin] [--activate] [--no-dispatcher] [--require-report] [--expect-report] [--prompt TEXT | --prompt-file PATH | --start | --worktree-only]`: creates one or more sessions (alias `spawn-task`).
+- `add --repo PATH|REPO [--repo PATH|REPO …] [--clone] [--allow-fork] [--fork TASK_ID] [--workspace layerfs] [--workspace-on MACHINE] [--sandbox e2b] [--engine-there] [--parent ID | --no-parent] [--no-worktree [--handoff-from TAB] | --isolate-in LINK] [--title T] [--branch B] [--base-branch B] [--base-for REPO=REF …] [--worktree-name NAME] [--command CMD] [--profile NAME] [--model M] [--effort LEVEL] [--count N | --agents claude:2,codex:1 [--agent-models claude=opus] [--agent-efforts claude=high]] [--status S] [--pin] [--activate] [--no-dispatcher] [--require-report] [--expect-report] [--group-id ID] [--prompt TEXT | --prompt-file PATH | --start | --worktree-only]`: creates one or more sessions (alias `spawn-task`).
 
 Must include one of `--prompt`, `--prompt-file`, `--start`, `--count`, `--agents`, or `--worktree-only` (bare `add` returns `EMPTY_SESSION`).
 
@@ -22,6 +22,7 @@ Key modes and flags:
 - `--isolate-in LINK`: cuts worktree inside a top-level symlinked git repo.
 - `--worktree-name NAME`: explicit worktree directory segment (refuses collisions with `WORKTREE_NAME_TAKEN`).
 - `--require-report` / `--expect-report`: arms delivery reports (`deliveryId`).
+- `--group-id ID`: records one new session under a group of your choice, for `list`, `collect` and the `--group` selectors.
 
 ## edit
 
