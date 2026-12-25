@@ -2,7 +2,7 @@ import { ChatFoldRow } from "@sma1lboy/rove-ui/chat-row.tsx"
 
 export default function ChatRowFoldStatus() {
   return (
-    <div className="w-full max-w-md rounded-panel border-hairline border-border/60 bg-panel px-4 py-3">
+    <div className="w-full max-w-md rounded-panel border-hairline border-border/60 bg-panel px-edge-4 py-edge-2">
       <ChatFoldRow lead="running" doing="executing" summary="Run bun test billing">
         <p className="my-1 rounded-item bg-control px-3 py-2 font-mono text-meta text-subtle-foreground">
           12 passed, 0 failed so far
