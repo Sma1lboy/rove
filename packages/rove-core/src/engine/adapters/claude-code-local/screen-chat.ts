@@ -104,7 +104,7 @@ function tableOf(rows: readonly ScreenRow[]): ScreenPart {
   return { kind: "table", rows: out }
 }
 
-function partsOf(rows: readonly ScreenRow[], truecolor: boolean): ScreenPart[] {
+export function partsOf(rows: readonly ScreenRow[], isCode: (row: ScreenRow) => boolean | undefined): ScreenPart[] {
   const parts: ScreenPart[] = []
   let open: ScreenInline[] | null = null
   for (let i = 0; i < rows.length; i++) {
@@ -125,7 +125,7 @@ function partsOf(rows: readonly ScreenRow[], truecolor: boolean): ScreenPart[] {
       i = stop
       continue
     }
-    const code = (truecolor && row.some((run) => /^p\d+$/.test(run.fg ?? ""))) || (last?.kind === "code" && !open)
+    const code = isCode(row) ?? (last?.kind === "code" && !open)
     if (code) {
       if (last?.kind === "code") parts[parts.length - 1] = { kind: "code", lines: [...last.lines, text] }
       else parts.push({ kind: "code", lines: [text] })
@@ -336,7 +336,10 @@ function finalizeDrafts(drafts: readonly Draft[], truecolor: boolean): ScreenBlo
         : draft.diff
       return [{ ...draft.tool, result: draft.result, diff }]
     }
-    const parts = partsOf(draft.rows, truecolor)
+    const parts = partsOf(
+      draft.rows,
+      (row) => (truecolor && row.some((run) => /^p\d+$/.test(run.fg ?? ""))) || undefined,
+    )
     if (parts.length === 0) return []
     if (draft.kind === "user") return [{ kind: "user", parts, ...(draft.queued ? { queued: true as const } : {}) }]
     return [{ kind: "text", parts, ...(draft.partial ? { partial: true as const } : {}) }]

@@ -80,6 +80,14 @@ describe("where the screen takes over from history", () => {
     expect(liveTail(history, blocks)).toEqual({ from: null, blocks })
   })
 
+  test("a Codex reply that opens like an earlier one is shown while it is written, and hidden once this turn has it", () => {
+    const opening = "I'll read greet.py and then change it."
+    const asked = [...history, entry(6, "user", "now the tests")]
+    expect(liveTail(asked, [said(opening)], true)).toEqual({ from: null, blocks: [said(opening)] })
+    const kept = [...asked, entry(7, "assistant", opening)]
+    expect(liveTail(kept, [said(opening)], true)).toEqual({ from: null, blocks: [] })
+  })
+
   test("a screen of calls with no whole message adds only the call still running", () => {
     const done: ScreenBlock = { ...running, state: "ok" }
     expect(liveTail(history, [said("cut off above", true), done, running])).toEqual({ from: null, blocks: [running] })
