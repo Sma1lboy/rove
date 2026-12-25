@@ -40,6 +40,7 @@ export function useAutomationsList(orchestrator: RemoteOrchestrator | null, relo
         .listAutomations()
         .then((result) => {
           if (disposed) return
+          setLoadError(null)
           setAutomations(result.automations)
           setKeepsDaemonAlive(result.keepsDaemonAlive)
           setLastRunStatus(result.lastRunStatus ?? {})
@@ -47,8 +48,7 @@ export function useAutomationsList(orchestrator: RemoteOrchestrator | null, relo
         })
         .catch((err: unknown) => {
           if (disposed) return
-          setAutomations((prev) => prev ?? [])
-          setLoadError((prev) => prev ?? (err instanceof Error ? err.message : String(err)))
+          setLoadError(errorMessage(err))
         })
     }
     load()
@@ -66,12 +66,14 @@ export function useAutomationRuns(
   orchestrator: RemoteOrchestrator | null,
   selected: Automation | undefined,
   reloadTick: number,
-): readonly AutomationRun[] {
+): { readonly runs: readonly AutomationRun[]; readonly runsError: string | null } {
   const [runs, setRuns] = useState<readonly AutomationRun[]>([])
+  const [runsError, setRunsError] = useState<string | null>(null)
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: reloadTick is a TRIGGER (the body doesn't read it).
   useEffect(() => {
     let disposed = false
+    setRunsError(null)
     if (!orchestrator || !selected) {
       setRuns([])
       return
@@ -81,15 +83,17 @@ export function useAutomationRuns(
       .then((result) => {
         if (!disposed) setRuns(result.runs)
       })
-      .catch(() => {
-        if (!disposed) setRuns([])
+      .catch((err: unknown) => {
+        if (disposed) return
+        setRuns([])
+        setRunsError(errorMessage(err))
       })
     return () => {
       disposed = true
     }
   }, [orchestrator, selected, reloadTick])
 
-  return runs
+  return { runs, runsError }
 }
 
 export function useAutomationActions(args: {

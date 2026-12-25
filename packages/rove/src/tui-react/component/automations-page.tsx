@@ -180,7 +180,7 @@ export function AutomationsPage(props: {
 
   const selected = rows[cursor]
   const follow = useCursorFollow(cursor)
-  const runs = useAutomationRuns(props.orchestrator, selected, reloadTick)
+  const { runs, runsError } = useAutomationRuns(props.orchestrator, selected, reloadTick)
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: the id is a TRIGGER — the body clears state rather than reading it.
   useEffect(() => {
@@ -260,9 +260,11 @@ export function AutomationsPage(props: {
             {t("automations.needAttention", { count: String(needAttention), total: String(all.length) })}
           </text>
         ) : null}
-        <text fg={keepsDaemonAlive ? theme.success : theme.textMuted} wrapMode="none" flexShrink={0}>
-          {keepsDaemonAlive ? t("automations.holdingDaemon") : t("automations.notHolding")}
-        </text>
+        {automations === null ? null : (
+          <text fg={keepsDaemonAlive ? theme.success : theme.textMuted} wrapMode="none" flexShrink={0}>
+            {keepsDaemonAlive ? t("automations.holdingDaemon") : t("automations.notHolding")}
+          </text>
+        )}
       </box>
 
       {search.active || kept ? (
@@ -279,10 +281,10 @@ export function AutomationsPage(props: {
 
       {automations === null ? (
         <box paddingTop={1}>
-          <text fg={theme.textMuted}>{t("common.loading")}</text>
+          <text fg={loadError === null ? theme.textMuted : theme.error} wrapMode="word">
+            {loadError === null ? t("common.loading") : t("automations.loadFailed", { message: loadError })}
+          </text>
         </box>
-      ) : loadError !== null && automations === null ? (
-        <text fg={theme.textMuted}>{t("automations.loadFailed", { message: loadError })}</text>
       ) : all.length > 0 && rows.length === 0 ? (
         <text fg={theme.textMuted}>{t("automations.noMatch", { query: query.trim() })}</text>
       ) : rows.length === 0 ? (
@@ -321,6 +323,7 @@ export function AutomationsPage(props: {
         compact={compact}
         selected={selected}
         runs={runs}
+        runsError={runsError}
         busy={Boolean(selected && busyId === selected.id)}
         engineFull={selectedEngine?.full ?? null}
         targetTitle={
