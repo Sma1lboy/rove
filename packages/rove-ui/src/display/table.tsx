@@ -12,7 +12,7 @@ export const TABLE =
 export const TABLE_HEAD_CELL =
   "h-9 border-b-hairline border-b-border/60 bg-(--table-surface,var(--panel)) px-3 text-left align-middle text-meta font-medium whitespace-nowrap text-subtle-foreground"
 export const TABLE_ROW =
-  "group/row [&>td]:border-t-hairline [&>td]:border-t-border/60 first:[&>td]:border-t-transparent hover:[&>td]:border-t-transparent [&:hover+tr>td]:border-t-transparent aria-selected:[&>td]:border-t-transparent [&[aria-selected=true]+tr>td]:border-t-transparent"
+  "group/row [&>td]:border-t-hairline [&>td]:border-t-border/60 first:[&>td]:border-t-transparent hover:[&>td]:border-t-transparent [&:hover+tr>td]:border-t-transparent aria-selected:[&>td]:border-t-transparent [&[aria-selected=true]+tr>td]:border-t-transparent [&[aria-selected=true]+tr[aria-selected=true]>td]:rounded-t-none aria-selected:has-[+tr[aria-selected=true]]:[&>td]:rounded-b-none"
 export const TABLE_CELL =
   "h-10 px-3 py-1 align-middle transition-[background-color] duration-120 ease-out group-hover/row:bg-accent group-hover/row:first:rounded-l-item group-hover/row:last:rounded-r-item group-aria-selected/row:bg-selected group-aria-selected/row:first:rounded-l-item group-aria-selected/row:last:rounded-r-item motion-reduce:transition-none touch:h-11"
 
