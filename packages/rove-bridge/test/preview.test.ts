@@ -336,6 +336,26 @@ describe("a preview that has to share Rove's address", () => {
     expect(a.asked.length).toBe(before)
   })
 
+  test("a dev server is told only of its own pages as the referrer", async () => {
+    const { http, localProxy, basePath } = await shared()
+    const heard: (string | null)[] = []
+    const dev = Bun.serve({
+      port: 0,
+      hostname: "127.0.0.1",
+      fetch(req) {
+        heard.push(req.headers.get("referer"))
+        return new Response("ok")
+      },
+    })
+    cleanup.push(() => void dev.stop(true))
+    const own = localProxy.grant(OWNER, dev.port as number).basePath
+    for (const path of [`${own}main.js?v=1`, `${basePath}main.js`, "/?task=one"]) {
+      const res = await fetch(`${http}${own}x`, { headers: { Origin: "null", Referer: `${http}${path}` } })
+      expect(res.status).toBe(200)
+    }
+    expect(heard).toEqual([`http://localhost:${dev.port}/main.js?v=1`, null, null])
+  })
+
   test("its grant opens one port only and stops at once when the credential is revoked", async () => {
     const { a, b, http, localProxy, basePath } = await shared()
     for (const path of [`//localhost:${b.port}/`, `http://localhost:${b.port}/`, "../../__port/x/", "%2e%2e/"])
@@ -359,4 +379,46 @@ describe("a preview that has to share Rove's address", () => {
     expect((await fetch(`${http}${basePath}`)).status).toBe(401)
     expect(a.asked.length).toBe(before)
   })
+})
+
+test("a page's service worker loads where the preview has its own address, not where it shares Rove's", async () => {
+  const dev = Bun.serve({
+    port: 0,
+    hostname: "127.0.0.1",
+    fetch: () => new Response("", { headers: { "Content-Type": "text/javascript", "Service-Worker-Allowed": "/" } }),
+  })
+  cleanup.push(() => void dev.stop(true))
+  const { enter, localProxy, bridge } = await rove()
+  const { origin, pass } = await enter(dev.port as number)
+  const { basePath } = localProxy.grant(OWNER, dev.port as number)
+  const underRove = `${bridge.url.replace("ws:", "http:").replace(/\/$/, "")}${basePath}`
+  for (const [at, headers, script, reach] of [
+    [`${origin}/`, { Cookie: pass, Referer: `${origin}/` }, 200, "/"],
+    [underRove, { Origin: "null" }, 403, null],
+  ] as const) {
+    const worker = await fetch(`${at}worker.js`, { headers: { ...headers, "Service-Worker": "script" } })
+    expect(worker.status, at).toBe(script)
+    expect(worker.headers.get("service-worker-allowed"), at).toBe(reach)
+    const plain = await fetch(`${at}main.js`, { headers })
+    expect(plain.status, at).toBe(200)
+    expect(plain.headers.get("service-worker-allowed"), at).toBe(reach)
+  }
+})
+
+test("a page load that the page's own service worker passes on opens the preview", async () => {
+  const dev = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: () => new Response("dev") })
+  cleanup.push(() => void dev.stop(true))
+  const { enter, page } = await rove()
+  const { origin, pass } = await enter(dev.port as number)
+  const passedOn = {
+    Accept: "text/html",
+    Referer: `${page}/`,
+    "Sec-Fetch-Dest": "empty",
+    "Sec-Fetch-Site": "same-site",
+  }
+  const open = (headers: Record<string, string>) => fetch(`${origin}/`, { headers: { ...passedOn, ...headers } })
+  const entry = await open({ "Sec-Fetch-Mode": "navigate" })
+  expect(entry.headers.get("content-type")).toContain("text/html")
+  expect(await (await open({ "Sec-Fetch-Mode": "navigate", Cookie: pass })).text()).toBe("dev")
+  expect((await open({ "Sec-Fetch-Mode": "cors", Cookie: pass })).status).toBe(403)
 })

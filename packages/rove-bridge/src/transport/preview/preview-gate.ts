@@ -5,8 +5,6 @@ export interface PreviewSite {
   readonly rove: string
 }
 
-export const OPEN_PATH = "/__rove/open"
-export const HERE_PATH = "/__rove/here"
 export const TO_PATH = "/__rove/to"
 export const COOKIE_PATH = "/__rove/cookie"
 
@@ -39,7 +37,11 @@ export function opensPage(req: Request): boolean {
   return (
     req.method === "GET" &&
     (req.headers.get("accept") ?? "").includes("text/html") &&
-    (into === null || into === "document" || into === "iframe" || into === "frame")
+    (into === null ||
+      into === "document" ||
+      into === "iframe" ||
+      into === "frame" ||
+      (into === "empty" && req.headers.get("sec-fetch-mode") === "navigate"))
   )
 }
 
