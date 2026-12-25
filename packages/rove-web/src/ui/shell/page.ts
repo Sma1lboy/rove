@@ -1,8 +1,8 @@
 import { chipTint } from "@sma1lboy/rove-ui/chip.tsx"
-export const PAGE = "page min-h-0 flex-1 px-5.5 pt-5.5 pb-4.5 focus:outline-none narrow:px-3 narrow:pt-0 narrow:pb-8"
+export const PAGE = "page min-h-0 flex-1 px-6 pt-6 pb-4 focus:outline-none narrow:px-3 narrow:pt-0 narrow:pb-8"
 export const PAGE_SCROLL = `${PAGE} overflow-y-auto`
 export const PAGE_TITLE =
-  "page-title mx-0 mt-0 mb-1.5 font-sans text-display leading-8 font-semibold normal-nums narrow:text-[28px] narrow:leading-[1.2]"
+  "page-title mx-0 mt-0 mb-2 font-sans text-display leading-8 font-semibold normal-nums narrow:text-[28px] narrow:leading-[1.2]"
 
 export const PAGE_COLUMN = "@container mx-auto w-full"
 export const PAGE_COLUMN_FILL = "@container mx-auto flex min-h-0 w-full flex-1 flex-col"
@@ -27,24 +27,24 @@ export const PG_TOOLBAR =
 export const PG_NOTICE = "mx-0 mt-2 mb-0 text-meta leading-[inherit]"
 
 export const pgRowClass = (cursor: boolean): string =>
-  `flex min-w-0 cursor-pointer flex-col gap-0.5 rounded-item px-2 py-1.5 select-none ${PG_CARD_ROW} narrow:min-h-16 narrow:justify-center narrow:px-4 narrow:py-2.5 narrow:not-first:before:left-4 narrow:active:bg-accent ${cursor ? "bg-selected" : "hover:bg-accent"}`
-export const PG_ROW_LINE = "flex min-w-0 items-center gap-2.5"
+  `flex min-w-0 cursor-pointer flex-col gap-0.5 rounded-item px-2 py-2 select-none ${PG_CARD_ROW} narrow:min-h-16 narrow:justify-center narrow:px-4 narrow:py-3 narrow:not-first:before:left-4 narrow:active:bg-accent ${cursor ? "bg-selected" : "hover:bg-accent"}`
+export const PG_ROW_LINE = "flex min-w-0 items-center gap-2"
 export const pgRowNameClass = (off: boolean): string =>
   `min-w-0 flex-1 truncate font-medium narrow:text-title narrow:leading-[1.25] narrow:font-normal ${off ? "text-muted-foreground" : "text-foreground"}`
 export const PG_ROW_WHEN = "flex flex-none items-center gap-2 whitespace-nowrap text-meta text-muted-foreground"
 export const PG_ROW_MARK = "flex size-[11px] flex-none items-center justify-center narrow:size-4"
-export const PG_ROW_SUB = "flex min-w-0 gap-2.5 text-meta text-muted-foreground"
+export const PG_ROW_SUB = "flex min-w-0 gap-2 text-meta text-muted-foreground"
 export const pgRowActionsClass = (cursor: boolean): string =>
   `flex flex-none items-center gap-0.5 transition-opacity duration-120 motion-reduce:transition-none touch:opacity-100 ${cursor ? "" : "opacity-0 group-hover/row:opacity-100 focus-within:opacity-100"}`
 export const PG_GROW = "min-w-0 flex-1 truncate"
 
-export const RAIL_NAV = "flex max-h-[max(5rem,calc(100dvh-320px))] flex-col overflow-y-auto px-1.5 pb-2 narrow:px-2"
-export const RAIL_FOOT = "flex flex-col border-t-hairline border-t-border px-1.5 py-1.5"
+export const RAIL_NAV = "flex max-h-[max(5rem,calc(100dvh-320px))] flex-col overflow-y-auto px-2 pb-2 narrow:px-2"
+export const RAIL_FOOT = "flex flex-col border-t-hairline border-t-border px-2 py-2"
 export const RAIL_FOOT_ROW = "relative flex flex-col"
 
 export const RAIL_NAV_CUE = "ml-2 min-w-0 truncate text-meta text-subtle-foreground"
-export const RAIL_NAV_BADGE = `ml-1.5 rounded-control px-1.5 py-0.5 font-sans text-meta leading-none uppercase ${chipTint("primary")}`
+export const RAIL_NAV_BADGE = `ml-2 rounded-control px-2 py-0.5 font-sans text-meta leading-none uppercase ${chipTint("primary")}`
 
-export const ISSUE_SHEET = "flex flex-col gap-1.5 px-5 pt-1"
+export const ISSUE_SHEET = "flex flex-col gap-2 px-5 pt-1"
 export const ISSUE_SHEET_TITLE = "m-0 font-sans text-display font-semibold text-foreground wrap-anywhere"
 export const ISSUE_SHEET_META = "m-0 font-sans text-body text-muted-foreground wrap-anywhere last-of-type:mb-3"

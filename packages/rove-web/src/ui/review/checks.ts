@@ -6,4 +6,4 @@ export const CK_GLYPH = "flex w-[1ch] flex-none items-center justify-center"
 export const CK_NAME = "min-w-0 flex-1 truncate"
 export const CK_AGE = "flex-none text-subtle-foreground"
 export const CK_LOG =
-  "m-0 ml-4 mb-1 h-40 overflow-y-auto rounded-sm border-hairline border-border bg-secondary px-2 py-1.5 whitespace-pre-wrap wrap-anywhere text-muted-foreground"
+  "m-0 ml-4 mb-1 h-40 overflow-y-auto rounded-sm border-hairline border-border bg-secondary px-2 py-1 whitespace-pre-wrap wrap-anywhere text-muted-foreground"
