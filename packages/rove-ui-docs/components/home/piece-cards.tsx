@@ -18,7 +18,7 @@ import { Choice, Group, IntRow, Toggle } from "@sma1lboy/rove-ui/settings-rows.t
 import { Switch } from "@sma1lboy/rove-ui/switch.tsx"
 import { TextField } from "@sma1lboy/rove-ui/text-field.tsx"
 import { showToast } from "@sma1lboy/rove-ui/toaster.tsx"
-import { Fragment, useId, useRef, useState } from "react"
+import { type CSSProperties, Fragment, useId, useRef, useState } from "react"
 
 const ENGINES = [
   { value: "claude", label: "Claude" },
@@ -27,11 +27,15 @@ const ENGINES = [
   { value: "opencode", label: "OpenCode" },
 ] as const
 
-export function StatesCard({ className = "xl:col-span-2", named }: { className?: string; named?: boolean }) {
+export function StatesCard({
+  className = "xl:col-span-2",
+  named,
+  style,
+}: { className?: string; named?: boolean; style?: CSSProperties }) {
   const [state, setState] = useState<AgentState>("thinking")
   const { t: { site: c } } = useLang()
   return (
-    <Card title={c.agentStatus} className={className} aside={named && <AgentStatus state={state} />}>
+    <Card title={c.agentStatus} className={className} style={style} aside={named && <AgentStatus state={state} />}>
       <div className="grid grid-cols-4 gap-1">
         {AGENT_STATES.map((each) => (
           <button
@@ -51,7 +55,7 @@ export function StatesCard({ className = "xl:col-span-2", named }: { className?:
   )
 }
 
-export function ControlsCard({ className = "xl:col-span-4" }: { className?: string }) {
+export function ControlsCard({ className = "xl:col-span-4", fill }: { className?: string; fill?: string }) {
   const [view, setView] = useState<string>("chat")
   const [engine, setEngine] = useState<string>("claude")
   const [auto, setAuto] = useState(true)
@@ -69,6 +73,7 @@ export function ControlsCard({ className = "xl:col-span-4" }: { className?: stri
     <Card
       title={c.controls}
       className={className}
+      fill={fill}
       aside={<Chip tone={busy ? "primary" : "success"}>{busy ? c.running : c.clean}</Chip>}
     >
       <div className="flex flex-wrap items-center gap-2">

@@ -36,7 +36,7 @@ export function Install() {
         <li className="flex min-w-0 flex-col gap-2">
           <p className="font-medium">{c.installStep1}</p>
           <div className="relative rounded-overlay bg-canvas">
-            <pre className="fade-end mr-12 overflow-x-auto touch:mr-14 narrow:mr-14 px-4 py-3.5 font-mono text-body leading-relaxed scrollbar-none">
+            <pre className="fade-end mr-12 overflow-x-auto touch:mr-14 narrow:mr-14 px-4 py-3.5 font-mono text-body leading-relaxed scrollbar-none max-sm:whitespace-pre-wrap max-sm:break-all max-sm:[mask-image:none]">
               {REGISTRY}
             </pre>
             <CopyButton label={c.copy} bare tone="neutral" text={REGISTRY} className="absolute! top-2 right-2" />

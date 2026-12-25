@@ -1,5 +1,6 @@
 "use client"
-import { EXAMPLES, type ExampleId } from "@/components/showcase/ids"
+import { EXAMPLES, type ExampleId, blockOf } from "@/components/showcase/ids"
+import { CommandPill } from "@/components/site/command"
 import { ModeSwitch } from "@/components/home/hero"
 import { useLang } from "@/lib/use-lang"
 import { buttonClass } from "@sma1lboy/rove-ui/button.tsx"
@@ -12,11 +13,12 @@ const isExample = (id: string): id is ExampleId => EXAMPLES.some((example) => ex
 
 export function Viewer() {
   const [id, setId] = useState<ExampleId>("chat")
-  const [width, setWidth] = useState<"desktop" | "phone">("desktop")
+  const [width, setWidth] = useState<"desktop" | "tablet" | "phone">("desktop")
   const [loaded, setLoaded] = useState("")
   const { t: { site: c }, to } = useLang()
   const [label = "", note = ""] = c.examples[id] ?? []
   const src = to(`/showcase/${id}`)
+  const block = blockOf(id)
   useEffect(() => {
     const fromHash = () => {
       const want = location.hash.slice(1)
@@ -43,26 +45,32 @@ export function Viewer() {
           />
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Segmented
-            label={c.width}
-            value={width}
-            picks={[
-              { value: "desktop", label: c.desktop },
-              { value: "phone", label: c.phoneWidth },
-            ]}
-            onPick={setWidth}
-          />
+          <div className="max-sm:hidden">
+            <Segmented
+              label={c.width}
+              value={width}
+              picks={[
+                { value: "desktop", label: c.desktop },
+                { value: "tablet", label: c.tablet },
+                { value: "phone", label: c.phoneWidth },
+              ]}
+              onPick={setWidth}
+            />
+          </div>
           <ModeSwitch />
           <a href={src} target="_blank" rel="noreferrer" className={`${buttonClass({ tone: "raised", size: "lg" })} gap-1.5`}>
             {c.openAlone} <Icon name="external" />
           </a>
         </div>
       </div>
-      <p className="pl-1 text-muted-foreground">{note}</p>
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 pl-1">
+        <p className="text-muted-foreground">{note}</p>
+        {block && <CommandPill run={`add @rove/${block}`} />}
+      </div>
       <div className="flex justify-center rounded-[calc(var(--radius-panel)+8px)] bg-control p-2 max-sm:-mx-2">
         <div
-          className={`relative w-full overflow-hidden bg-canvas transition-[max-width,height] duration-300 ease-snap motion-reduce:transition-none ${
-            width === "phone" ? "h-190 max-w-97.5 rounded-panel" : "h-180 max-w-full rounded-panel"
+          className={`relative w-full overflow-hidden rounded-panel bg-canvas transition-[max-width,height] duration-300 ease-snap motion-reduce:transition-none ${
+            width === "phone" ? "h-190 max-w-97.5" : width === "tablet" ? "h-180 max-w-3xl" : "h-180 max-w-full"
           }`}
         >
           {loaded !== src && (

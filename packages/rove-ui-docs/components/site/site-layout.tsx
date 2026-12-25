@@ -27,7 +27,7 @@ export function SiteLayout({
       >
         {children}
       </main>
-      <SiteFooter />
+      <SiteFooter wide={wide} />
       {toasts && <Toaster theme={dark ? "dark" : "light"} />}
     </HomeLayout>
   )

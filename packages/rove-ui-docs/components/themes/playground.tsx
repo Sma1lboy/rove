@@ -153,7 +153,7 @@ function PlaygroundBody() {
           <ControlsCard className="xl:col-span-5" />
           <SettingsCard className="xl:col-span-5" />
           <MenuCard className="xl:col-span-3" />
-          <StatesCard className="xl:col-span-4" named />
+          <StatesCard key={`${theme.base} ${theme.accent} ${dark}`} className="xl:col-span-4" named />
           <WorktreeCard className="xl:col-span-5" />
           <Card title={c.fields} className="xl:col-span-4">
             <div className="grid flex-1 place-items-center py-2">

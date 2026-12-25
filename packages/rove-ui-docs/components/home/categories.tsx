@@ -325,14 +325,16 @@ export function Categories({ groups, count }: { groups: readonly CatalogGroup[];
                 {Preview ? <Preview /> : <Thumb name={group.items[0]?.name ?? ""} className="h-full w-full" />}
               </div>
               <div className="flex flex-col gap-1.5 px-5 pt-3 pb-5">
-                <h3 className="flex items-baseline gap-2 font-semibold text-title">
+                <h3 className="flex items-baseline justify-between gap-2 font-semibold text-title">
                   <Link
                     href={to(`/components#${group.id}`)}
                     className="rounded-control hover:text-primary focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-ring"
                   >
                     {lang === "zh" ? (GROUPS[group.id] ?? group.title) : group.title}
                   </Link>
-                  <span className="font-mono font-normal text-meta text-subtle-foreground">{group.items.length}</span>
+                  <span className="font-semibold text-xl text-foreground leading-none tracking-tight tabular-nums">
+                    {group.items.length}
+                  </span>
                 </h3>
                 <p className="line-clamp-2 text-meta text-muted-foreground leading-normal">
                   {group.items.map((item) => item.title).join(", ")}
