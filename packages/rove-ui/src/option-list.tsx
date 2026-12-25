@@ -148,7 +148,13 @@ export function SearchList(props: {
           <span className={OPTION_DETAIL}>{item.detail}</span>
         </span>
       ) : (
-        <span className={NAME}>{item.text}</span>
+        <span
+          className={item.dim ? `${NAME} max-w-[70%] overflow-hidden text-ellipsis` : CLIP}
+          data-tip={item.text}
+          data-tip-cut=""
+        >
+          {item.text}
+        </span>
       )}
       {item.dim && (
         <span className={`${DIM} text-meta text-subtle-foreground ${item.dimPath ? CLIP_HEAD : CLIP}`}>
@@ -218,7 +224,9 @@ function OptionBody(props: { option: Option; checked: boolean; digit?: number })
       )}
       {props.option.note && (
         <span
-          className={`${DIM} flex-none text-meta text-warning in-[.bg-selected]:text-[color-mix(in_oklab,var(--warning)_85%,var(--foreground))]`}
+          className={`${DIM} max-w-[50%] min-w-0 flex-none truncate text-meta text-warning in-[.bg-selected]:text-[color-mix(in_oklab,var(--warning)_85%,var(--foreground))]`}
+          data-tip={props.option.note}
+          data-tip-cut=""
         >
           {props.option.note}
         </span>
