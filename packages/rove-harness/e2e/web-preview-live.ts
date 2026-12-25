@@ -23,7 +23,7 @@ const failures: string[] = []
 const check = (what: string, ok: boolean, detail: unknown = "") => {
   step()
   const more = typeof detail === "string" ? detail : JSON.stringify(detail)
-  console.log(`${ok ? "✓" : "✗"} ${what}${more ? `: ${more}` : ""}`)
+  console.log(`${ok ? "✓" : "✗"} ${Math.round(performance.now() / 1000)}s ${what}${more ? `: ${more}` : ""}`)
   if (!ok) failures.push(what)
 }
 async function until(done: () => Promise<boolean>, ms = WAIT_MS): Promise<boolean> {
@@ -103,7 +103,16 @@ const keeps = (frame: Frame) =>
     cookie: document.cookie,
     local: localStorage.getItem("mine"),
     session: sessionStorage.getItem("mine"),
-    databases: (await indexedDB.databases()).map((d) => d.name),
+    database: await new Promise<boolean>((done, fail) => {
+      let made = false
+      const asked = indexedDB.open("mine")
+      asked.onupgradeneeded = () => void (made = true)
+      asked.onsuccess = () => {
+        asked.result.close()
+        done(!made)
+      }
+      asked.onerror = fail
+    }),
     caches: await caches.keys(),
   }))
 
@@ -154,12 +163,12 @@ async function walk(on: Browser, url: string, task: string): Promise<void> {
     await caches.open("mine")
     await new Promise((done, fail) => {
       const asked = indexedDB.open("mine")
-      asked.onsuccess = done
+      asked.onsuccess = () => done(asked.result.close())
       asked.onerror = fail
     })
   })
   const kept = await keeps(await framed("SECRET-A"))
-  check("a preview keeps its own cookies and storage", kept.cookie.includes("mine=A") && kept.local === "A" && kept.session === "A" && kept.databases.includes("mine") && kept.caches.includes("mine"), kept)
+  check("a preview keeps its own cookies and storage", kept.cookie.includes("mine=A") && kept.local === "A" && kept.session === "A" && kept.database && kept.caches.includes("mine"), kept)
 
   a.hits.splice(0)
   const inner = await innerPage(page, await framed("SECRET-A"), a.hits)
@@ -170,7 +179,7 @@ async function walk(on: Browser, url: string, task: string): Promise<void> {
   const originB = new URL(second.url()).origin
   check("the second port has another address", mine.test(originB) && originB !== originA && originB !== rove, originB)
   const seen = await keeps(second)
-  check("the second port sees none of the first one's cookies and storage", !seen.cookie && !seen.local && !seen.session && !seen.databases.length && !seen.caches.length, seen)
+  check("the second port sees none of the first one's cookies and storage", !seen.cookie && !seen.local && !seen.session && !seen.database && !seen.caches.length, seen)
   const before = a.hits.length
   const reached = await second.evaluate((to) => fetch(`${to}/data.json?from-b`, { credentials: "include" }).then((r) => r.text(), (err: Error) => err.name), originA)
   check("the second port cannot fetch from the first", !reached.includes("SECRET") && a.hits.length === before, { reached: reached.slice(0, 40), hits: a.hits.slice(before) })
@@ -181,6 +190,7 @@ async function walk(on: Browser, url: string, task: string): Promise<void> {
 
 async function wrongDomain(on: Browser, url: string, task: string): Promise<void> {
   const { context, page } = await open(on, url, task)
+  console.log(`  ${Math.round(performance.now() / 1000)}s the window with a wrong domain is open`)
   const said = page.getByText(/Previews open under .* did not load/).filter({ visible: true }).first()
   const told = await until(() => said.isVisible())
   const rove = page.frames().filter((f) => /__port|localhost:/.test(f.url()))
