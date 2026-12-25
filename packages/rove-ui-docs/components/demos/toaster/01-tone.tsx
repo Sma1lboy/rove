@@ -9,8 +9,8 @@ const TEXT: Record<ToastTone, string> = {
   question: "Delete the worktree too?",
 }
 
-const DOT: Record<ToastTone, string> = {
-  info: "bg-muted-foreground",
+const DOT: Record<ToastTone, string | null> = {
+  info: null,
   success: "bg-success",
   warning: "bg-warning",
   error: "bg-destructive",
@@ -22,7 +22,7 @@ export default function ToasterTone() {
     <>
       {(Object.keys(TEXT) as ToastTone[]).map((tone) => (
         <Button key={tone} onClick={() => showToast({ id: `${tone}-${Date.now()}`, tone, text: TEXT[tone] })}>
-          <span className={`mr-1.5 size-1.5 flex-none rounded-full ${DOT[tone]}`} aria-hidden="true" />
+          {DOT[tone] && <span className={`mr-1.5 size-1.5 flex-none rounded-full ${DOT[tone]}`} aria-hidden="true" />}
           {tone}
         </Button>
       ))}
