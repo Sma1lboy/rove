@@ -82,7 +82,7 @@ interface Notes {
   keys?: [string, string][]
   related?: string[]
   lines?: Record<string, string>
-  open?: Record<string, "press" | "repeat" | "hover">
+  open?: Record<string, "press" | "repeat" | "hover" | "context">
   openNarrow?: boolean
   zh?: {
     description?: string

@@ -106,7 +106,7 @@ function Tools({ name, stage }: { name: string; stage: ReturnType<typeof useStag
   )
 }
 
-export type Opens = "press" | "repeat" | "hover"
+export type Opens = "press" | "repeat" | "hover" | "context"
 
 const frameUrl = (name: string, stage: { look: string; dark: boolean }, opens?: Opens) =>
   `/preview/${name}?look=${stage.look}&mode=${stage.dark ? "dark" : "light"}${opens ? `&open=${opens}` : ""}`

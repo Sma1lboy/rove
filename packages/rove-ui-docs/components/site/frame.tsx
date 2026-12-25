@@ -3,6 +3,12 @@ import { DEMOS } from "@/components/demos.generated"
 import { type Look, lookStyle } from "@/lib/look"
 import { useEffect, useState } from "react"
 
+const FIRST: Record<string, string> = {
+  press: "main button",
+  hover: "main [title], main [data-tip], main a",
+  context: "main [tabindex]",
+}
+
 export function Frame({ name }: { name: string }) {
   const Demo = DEMOS[name]
   const [dark, setDark] = useState<boolean>()
@@ -20,9 +26,26 @@ export function Frame({ name }: { name: string }) {
     if (!how) return
     HTMLElement.prototype.focus = () => {}
     const act = () => {
-      const on = document.querySelector<HTMLElement>(how === "hover" ? "main [title], main [data-tip]" : "main button")
-      if (how === "hover") on?.dispatchEvent(new PointerEvent("pointerover", { bubbles: true, pointerType: "mouse" }))
-      else on?.click()
+      const on = [...document.querySelectorAll<HTMLElement>(`main [data-opens], ${FIRST[how] ?? FIRST.press}`)]
+        .sort((a, b) => Number(b.hasAttribute("data-opens")) - Number(a.hasAttribute("data-opens")))
+        .find((el) => el.getClientRects().length > 0)
+      if (!on) return
+      const box = on.getBoundingClientRect()
+      const at = { clientX: box.left + Math.min(box.width / 2, 40), clientY: box.top + box.height / 2 }
+      if (how === "hover") {
+        for (const [name, bubbles] of [
+          ["pointerover", true],
+          ["pointerenter", false],
+        ] as const)
+          on.dispatchEvent(new PointerEvent(name, { bubbles, pointerType: "mouse", ...at }))
+        for (const [name, bubbles] of [
+          ["mouseover", true],
+          ["mouseenter", false],
+        ] as const)
+          on.dispatchEvent(new MouseEvent(name, { bubbles, ...at }))
+      } else if (how === "context")
+        on.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, ...at }))
+      else on.click()
     }
     setOpened(true)
     const first = window.setTimeout(act, 60)
