@@ -10,16 +10,17 @@ const REGIONS = [
 export default function ComboboxStates() {
   const [value, setValue] = useState<string | null>(null)
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex w-full max-w-xs flex-col gap-3">
       <Combobox
         label="Region"
+        className="w-full"
         placeholder="Pick a region"
         invalid={value === null}
         options={REGIONS}
         value={value}
         onPick={setValue}
       />
-      <Combobox label="Region" options={REGIONS} value="sin" onPick={() => {}} disabled />
+      <Combobox label="Region" options={REGIONS} value="sin" onPick={() => {}} className="w-full" disabled />
       <Combobox label="Regions" options={REGIONS} values={["fra", "iad"]} onChange={() => {}} disabled />
     </div>
   )

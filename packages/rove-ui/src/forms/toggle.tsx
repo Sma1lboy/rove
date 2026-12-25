@@ -65,7 +65,10 @@ export function ToggleGroup<T extends string>(props: {
       multiple={!props.single}
       deselectable
       disabled={props.disabled}
-      className={cn(TRACK, "m-0 inline-flex min-h-8 max-w-full min-w-0 flex-wrap self-start gap-0.5 data-disabled:opacity-50 touch:gap-1")}
+      className={cn(
+        TRACK,
+        "m-0 inline-flex min-h-8 max-w-full min-w-0 flex-wrap self-start gap-0.5 data-disabled:opacity-50 touch:gap-1",
+      )}
     >
       {props.picks.map((pick) => (
         <Control

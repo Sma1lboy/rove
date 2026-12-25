@@ -8,6 +8,6 @@ const VIEWS = [
 ] as const
 
 export default function TogglePickOne() {
-  const [value, setValue] = useState<string[]>([])
+  const [value, setValue] = useState<string[]>(["board"])
   return <ToggleGroup label="Group by" single value={value} picks={VIEWS} onChange={setValue} />
 }

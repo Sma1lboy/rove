@@ -40,7 +40,8 @@ const PANEL =
   "static m-0 flex p-0 text-inherit max-h-[min(460px,calc(100dvh-28vh))] w-[min(560px,100%)] flex-col overflow-hidden rounded-overlay border-hairline border-border/60 bg-popover shadow-dialog outline-none motion-safe:animate-rise-in short:max-h-[calc(100dvh-24px)]"
 
 function Keys({ children }: { children: string }) {
-  const keys = children.includes("+") ? children.split("+") : [...children]
+  const text = children.replace(/[\p{Cf}\s]/gu, "")
+  const keys = text.length > 1 && text.includes("+") ? text.split("+").filter(Boolean) : [...text]
   return (
     <span className="flex items-center gap-0.5">
       {keys.map((key, i) => (
