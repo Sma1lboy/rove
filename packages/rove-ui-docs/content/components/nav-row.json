@@ -1,0 +1,21 @@
+{
+  "use": "For the pages listed in a sidebar. Set active on the row for the page that is open. Add plus to the row that creates something, such as a new session.",
+  "avoid": "To switch views inside one page, use Tabs or Segmented. For a list of choices in a popover, use OptionList.",
+  "keys": [
+    ["Enter / Space", "Open the row's page"],
+    ["Tab", "Move to the next row"]
+  ],
+  "related": ["tabs", "option-list", "status-dots", "icons"],
+  "zh": {
+    "description": "侧栏导航里的一行：一个图标、一个名字，当前页会标出来；用来新建东西的那一行，末尾可以加一个加号。",
+    "use": "列出侧栏里的各个页面时用。当前打开的页面那一行设 active。用来新建东西的那一行加 plus，比如新建会话。",
+    "avoid": "在同一页里切换视图，用 Tabs 或 Segmented。浮层里的一列选项，用 OptionList。",
+    "keys": ["打开这一行的页面", "移到下一行"],
+    "examples": {
+      "active": "当前页",
+      "plus": "带加号",
+      "without-icon": "没有图标",
+      "mark": "自定义标记"
+    }
+  }
+}

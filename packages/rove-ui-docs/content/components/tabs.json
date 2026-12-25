@@ -1,0 +1,23 @@
+{
+  "use": "For switching between views of the same thing, such as a session's chat, diff and terminal. Use the boxed look inside a panel and the full look across a phone screen.",
+  "avoid": "To pick a value for a setting use Segmented. To move to another page use a link or NavRow.",
+  "keys": [
+    ["Tab", "Move into the tab list, onto the current tab, then on to its panel"],
+    ["← →", "Move to the next or previous tab"],
+    ["Home", "Move to the first tab"],
+    ["End", "Move to the last tab"]
+  ],
+  "related": ["segmented", "nav-row", "select"],
+  "zh": {
+    "description": "标签页列表，三种外观：朴素、带轨道的盒装、给手机用的整宽。当前标签页下面的标记会滑到新的标签页上。方向键、Home 和 End 在标签页之间移动，整个列表只占一个 Tab 停靠点；传入 children，它们就放在选中标签页的面板里。键盘和 ARIA 来自 @ui-sdk/react。",
+    "use": "在同一样东西的几个视图间切换时用，比如一个会话的对话、diff 和终端。面板里用 boxed，手机上横跨整屏用 full。",
+    "avoid": "给设置项选值用 Segmented。跳到另一个页面用链接或 NavRow。",
+    "keys": ["进入标签页列表并停在当前标签页上，再按一次到它的面板", "移到下一个或上一个标签页", "移到第一个标签页", "移到最后一个标签页"],
+    "examples": {
+      "boxed": "盒装",
+      "full": "整宽",
+      "with-panels": "带面板",
+      "long-labels": "长标签"
+    }
+  }
+}

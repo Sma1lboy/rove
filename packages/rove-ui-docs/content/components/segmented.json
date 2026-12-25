@@ -1,0 +1,21 @@
+{
+  "use": "For picking one of two to five short choices that change a setting right away, such as a diff layout or a count. Every choice stays visible.",
+  "avoid": "With more choices or long labels use Select. To switch between views of the same content use Tabs, and for on/off use Switch.",
+  "keys": [
+    ["Tab", "Move into the control, onto the current pick, and out again"],
+    ["← → / ↑ ↓", "Move the pick to the next or previous choice"]
+  ],
+  "related": ["tabs", "select", "switch"],
+  "zh": {
+    "description": "一小排选项，只选中一个；高亮块会滑到新的选中项上。整个控件只占一个 Tab 停靠点，方向键移动选中项。键盘和 ARIA 来自 @ui-sdk/react。",
+    "use": "在两到五个短选项里选一个、选完马上生效时用，比如 diff 布局或数量。所有选项一直看得见。",
+    "avoid": "选项多或者标签长用 Select。在同一份内容的几个视图间切换用 Tabs，开和关用 Switch。",
+    "keys": ["进入控件并停在当前选中项上，再按一次离开", "把选中项移到下一个或上一个"],
+    "examples": {
+      "three-picks": "三个选项",
+      "number-values": "数字值",
+      "long-labels": "长标签",
+      "nothing-picked": "未选中"
+    }
+  }
+}

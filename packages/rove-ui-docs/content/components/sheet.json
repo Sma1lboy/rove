@@ -1,0 +1,22 @@
+{
+  "use": "For a list of actions or choices on a phone. It rises from the bottom edge, where the thumb reaches. Fill it with SheetRow, or use PickSheet for a ready-made pick-one list.",
+  "avoid": "On a desktop use Popover or Dialog; both turn into a sheet on a phone by themselves. For a menu you already have as Menu state use MenuSheet.",
+  "keys": [
+    ["Esc", "Close the sheet"],
+    ["Tab / Shift+Tab", "Move between the rows"],
+    ["Enter / Space", "Press the focused row"]
+  ],
+  "related": ["menu-sheet", "dialog", "popover", "phone"],
+  "zh": {
+    "description": "手机上的底部面板：从底边升起，可以下拉关闭，点遮罩或按 Escape 也会关闭。SheetRow 和 SheetCheck 是它的行；PickSheet 是现成的单选列表。",
+    "use": "手机上的一列动作或选项。它从底边升起，拇指够得着。里面放 SheetRow；现成的单选列表用 PickSheet。",
+    "avoid": "桌面上用 Popover 或 Dialog，它们在手机上会自己变成底部面板。已经有 Menu 状态的菜单用 MenuSheet。",
+    "keys": ["关闭底部面板", "在行之间移动", "按下有焦点的行"],
+    "examples": {
+      "row-tone": "行的色调",
+      "stacked-rows": "两行文字的行",
+      "custom-header": "自定义头部",
+      "disabled-row": "禁用的行"
+    }
+  }
+}

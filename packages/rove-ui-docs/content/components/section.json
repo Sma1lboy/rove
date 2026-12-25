@@ -1,0 +1,17 @@
+{
+  "use": "For a block inside a panel or a sidebar that needs a small heading. Use trailing for a count or a link after the heading.",
+  "avoid": "For a group of settings, use Group from Settings rows. For the head of a card with a name, a note and buttons, use CardHead.",
+  "keys": [],
+  "related": ["card-head", "settings-rows", "count-badge"],
+  "zh": {
+    "description": "带一个小标题的区块，标题后面可以再放一样东西，比如数量或链接。",
+    "use": "面板或侧栏里的一块内容需要小标题时用。标题后面的数量或链接放进 trailing。",
+    "avoid": "一组设置用 Settings rows 里的 Group。卡片头部要有名字、说明和按钮，用 CardHead。",
+    "keys": [],
+    "examples": {
+      "trailing": "标题后的内容",
+      "stacked": "连着放",
+      "hidden": "隐藏"
+    }
+  }
+}

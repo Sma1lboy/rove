@@ -1,0 +1,17 @@
+{
+  "use": "For a short list of names and values that the reader only looks at: a version, a path, a status. Set warn on a value that needs attention.",
+  "avoid": "If the reader can change a value, use Settings rows. For one status word on its own, use Chip.",
+  "keys": [],
+  "related": ["settings-rows", "chip", "card-head"],
+  "zh": {
+    "description": "两列的名称和值，用来列版本、路径、状态。Facts 是整个列表，Fact 是其中一对，加 warn 后值变成琥珀色。",
+    "use": "列出几对只看不改的名称和值时用：版本、路径、状态。需要留意的值加 warn。",
+    "avoid": "值可以改的话，用 Settings rows。只有一个状态词，用 Chip。",
+    "keys": [],
+    "examples": {
+      "warn": "警告",
+      "rich-content": "值里放别的组件",
+      "long-value": "长内容"
+    }
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "use": "For one line of an agent transcript: a tool call, a note, a step. Use ChatFoldRow when the line has output the reader may want to open.",
+  "avoid": "For the agent's current state outside the transcript, use AgentStatus. For a message waiting to be sent, use QueueRows from Chat composer.",
+  "keys": [
+    ["Enter / Space", "Open or close a ChatFoldRow"],
+    ["Tab", "Move to the next ChatFoldRow"]
+  ],
+  "related": ["agent-status", "chat-composer", "task-box"],
+  "zh": {
+    "description": "agent 对话记录里的一行：一次工具调用、一条说明、一个步骤。行首的标记表示状态（运行时是会动的图形，完成或失败后是一个点），ChatFoldRow 可以展开看里面的内容。",
+    "use": "对话记录里的每一行用它：一次工具调用、一条说明、一个步骤。这一行有输出、读者可能想展开看，就用 ChatFoldRow。",
+    "avoid": "对话记录以外的地方显示 agent 当前状态，用 AgentStatus。等着发送的消息，用 Chat composer 里的 QueueRows。",
+    "keys": ["展开或收起 ChatFoldRow", "移到下一个 ChatFoldRow"],
+    "examples": {
+      "lead": "行首标记",
+      "doing": "运行中的图形",
+      "fold": "可展开",
+      "fold-open": "默认展开",
+      "fold-status": "展开行的状态"
+    }
+  }
+}

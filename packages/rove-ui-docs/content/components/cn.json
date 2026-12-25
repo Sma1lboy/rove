@@ -1,0 +1,13 @@
+{
+  "use": "For building a className from parts when some of them are conditional. Falsy parts (false, null, undefined, an empty string) are left out.",
+  "avoid": "It does not resolve Tailwind conflicts: if two parts set the same property, both stay in the string. Write the condition so only one of them is passed.",
+  "keys": [],
+  "related": ["button", "icons", "motion"],
+  "zh": {
+    "description": "把多个 class 名拼成一个字符串，跳过为假的值。",
+    "use": "className 由几段拼成、其中有些带条件时用。为假的值（false、null、undefined、空字符串）会被丢掉。",
+    "avoid": "它不处理 Tailwind 冲突：两段设了同一个属性，两段都会留在字符串里。把条件写成只传其中一段。",
+    "keys": [],
+    "examples": {}
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "use": "For a count of things waiting, on the corner of a button or an icon. The parent needs position relative. Use CountPill for the same count inside a row.",
+  "avoid": "Do not render it for zero; leave it out. For a label with words in it use Chip.",
+  "keys": [],
+  "related": ["chip", "button", "tabs"],
+  "zh": {
+    "description": "一个小圆形数字，贴在按钮的角上，数字变化时会弹一下。超过 99 显示 99+。",
+    "use": "表示有多少东西在等着处理，贴在按钮或图标的角上。父元素要有 position: relative。同样的数字放在行里用 CountPill。",
+    "avoid": "数字是 0 时别渲染，直接不放。带文字的标签用 Chip。",
+    "keys": [],
+    "examples": {
+      "count": "数字",
+      "live": "数字变化",
+      "on-an-icon": "放在图标上",
+      "in-a-row": "放在行里"
+    }
+  }
+}
