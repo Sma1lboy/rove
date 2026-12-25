@@ -21,8 +21,8 @@ export const popClass = (
         : "origin-bottom-left"
   } ${leaving ? "pointer-events-none motion-safe:animate-pop-out" : "motion-safe:animate-pop-in"}`
 export const MENU =
-  "flex min-h-0 flex-col gap-0.5 overflow-x-hidden overflow-y-auto p-edge-1 [outline:0] w-narrow:px-3 w-narrow:pt-1 w-narrow:pb-1"
-export const ROWS = "flex min-h-0 flex-col gap-0.5 overflow-x-hidden overflow-y-auto"
+  "flex min-h-0 flex-col gap-0.5 overflow-x-hidden overflow-y-auto scrollbar-thin p-edge-1 [outline:0] w-narrow:px-3 w-narrow:pt-1 w-narrow:pb-1"
+export const ROWS = "flex min-h-0 flex-col gap-0.5 overflow-x-hidden overflow-y-auto scrollbar-thin"
 export const MENU_INPUT = `${FIELD_FRAME} ${FORM_HEIGHT} mb-1 w-full flex-none px-edge-3 py-1 font-sans text-body font-normal normal-nums`
 export const HEADING =
   "sticky top-0 z-1 m-0 bg-popover px-3 pt-2 pb-1 text-left font-sans text-meta leading-[1.4] font-medium normal-nums text-muted-foreground w-narrow:px-2 w-narrow:pt-1 w-narrow:pb-2 w-narrow:text-body w-narrow:font-semibold w-narrow:text-foreground"
