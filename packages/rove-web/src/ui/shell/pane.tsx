@@ -5,8 +5,8 @@ import { EASE_COLORS } from "@sma1lboy/rove-ui/recipes.ts"
 import type { ReactNode } from "react"
 
 export const PANE = "group/pane flex min-h-0 min-w-0 flex-1 flex-col outline-none"
-export const PANE_REST =
-  "scrollbar-none min-h-0 basis-0 overflow-y-auto transition-[flex-grow,opacity] duration-180 ease-snap motion-reduce:transition-none"
+export const PANE_FADE = "pb-6 mask-b-from-[calc(100%-1.5rem)]"
+export const PANE_REST = `scrollbar-none min-h-0 basis-0 overflow-y-auto transition-[flex-grow,opacity] duration-180 ease-snap motion-reduce:transition-none ${PANE_FADE}`
 export const PANE_SCROLL = "scrollbar-none min-h-0 overflow-y-auto"
 export const PANE_LEAD = "grid w-3.5 flex-none place-items-center text-subtle-foreground"
 export const PANE_INSET = "pr-1.75 pl-7"
