@@ -223,3 +223,4 @@ update-notes.webkit	webkit	web webkit	70		ROVE_WALK_BROWSER=webkit ROVE_UPDATE_S
 idle-cost-quiet.chromium	chromium	web	700	4	bun e2e/idle-cost.ts --out /tmp/shots/idle-cost
 idle-cost-watched.chromium	chromium	web	700	4	bun e2e/idle-cost.ts watched --out /tmp/shots/idle-cost
 idle-compare.chromium	chromium	web	700	1	bun e2e/idle-compare.ts --out /tmp/shots/idle-compare
+idle-profile.chromium	chromium	web	420	4	ROVE_IDLE_TRACE_SECONDS=0 ROVE_IDLE_SECONDS=150 bun e2e/idle-cost.ts watched profile --out /tmp/shots/idle-profile

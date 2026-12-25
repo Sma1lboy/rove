@@ -37,6 +37,7 @@ interface LoadedMod {
 
 const RELOAD_DEBOUNCE_MS = 150
 const REGISTRY_POLL_MS = 200
+const SOURCES_EVERY_POLLS = 5
 
 function fileStamp(path: string | null): string {
   if (!path) return "absent"
@@ -311,12 +312,14 @@ export class ModRuntime {
     return out
   }
 
-  private sourcesChanged(): boolean {
+  private registryChanged(): boolean {
     const stamp = fileStamp(modRegistryPath(this.opts.homeDir))
-    if (stamp !== this.registryStamp) {
-      this.registryStamp = stamp
-      return true
-    }
+    if (stamp === this.registryStamp) return false
+    this.registryStamp = stamp
+    return true
+  }
+
+  private sourcesChanged(): boolean {
     for (const [root, was] of this.manifestStamps) {
       if (fileStamp(modManifestPath(root)) !== was) return true
     }
@@ -330,9 +333,11 @@ export class ModRuntime {
 
   private watchRegistry(): void {
     this.registryStamp = fileStamp(modRegistryPath(this.opts.homeDir))
+    let polls = 0
     this.pollTimer = setInterval(() => {
       this.opts.spaces?.poll()
-      if (!this.sourcesChanged()) return
+      polls++
+      if (!this.registryChanged() && !(polls % SOURCES_EVERY_POLLS === 0 && this.sourcesChanged())) return
       if (this.reloadTimer) clearTimeout(this.reloadTimer)
       this.reloadTimer = setTimeout(() => {
         if (this.stopped) return
