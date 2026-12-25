@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto"
-import { appendFileSync, mkdirSync, realpathSync, writeFileSync } from "node:fs"
+import { appendFileSync, existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { createInterface } from "node:readline"
 
@@ -103,5 +103,10 @@ function tty() {
   })
 }
 
+const refusal = join(process.env.HOME ?? "", "claude-refuses.json")
 if (streaming) stream()
-else tty()
+else if (existsSync(refusal)) {
+  const { says, code } = JSON.parse(readFileSync(refusal, "utf8"))
+  process.stdout.write(`${says}\r\n`)
+  process.exitCode = code
+} else tty()

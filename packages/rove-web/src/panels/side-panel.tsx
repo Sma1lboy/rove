@@ -171,7 +171,7 @@ function TaskPanel({
       : []
 
   const kinds = visible.map((col) => col.kind)
-  const shares = narrow ? [1] : columnWeights(panel)
+  const shares = narrow ? [1] : columnWeights({ ...panel, columns: visible })
   const tracks = columnTracks(visible, shares, narrow)
   const restored = useRef(visible.map(viewKey))
 

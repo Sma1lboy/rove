@@ -72,12 +72,21 @@ export async function runWorktreeGit(
       status: -1,
     }
   }
+  const silent = result.exitCode === -1 && !result.stderr && !signal?.aborted
+  if (silent && !exec.isRemote && (await folderIsGone(worktreePath)))
+    return { stdout: "", stderr: `the folder ${worktreePath} does not exist`, status: -1 }
   return {
     stdout: result.stdout,
     stderr: result.stderr,
     status: result.exitCode,
   }
 }
+
+export const folderIsGone = (path: string): Promise<boolean> =>
+  stat(path).then(
+    () => false,
+    (err: NodeJS.ErrnoException) => err.code === "ENOENT",
+  )
 
 export function readLocalWorktreeHead(worktreePath: string, deps: WorktreeContentDeps = {}): string | null {
   if (!worktreePath || (deps.execForPath ?? execHostForWorktreePath)(worktreePath).isRemote) return null

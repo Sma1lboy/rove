@@ -315,7 +315,7 @@ export function ColumnDivider({
     const from = drag.current
     if (!from) return
     const widths = moveDivider(from.widths, index, e.clientX - from.x, COLUMN_MIN_PX)
-    editPanel(taskId, (p) => setWidths(p, widths), { persist: false })
+    editPanel(taskId, (p) => setWidths(p, widths, kinds), { persist: false })
   }
   return (
     <div
