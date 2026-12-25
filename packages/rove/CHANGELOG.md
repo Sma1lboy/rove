@@ -1,5 +1,63 @@
 # Changelog
 
+## 0.9.350
+
+### Patch Changes
+
+- [#4106](https://github.com/Sma1lboy/rove/pull/4106) [`1880d87`](https://github.com/Sma1lboy/rove/commit/1880d87976499d0b46a5946a741c7875de3ea1cc) **web** A bot's face is now a plush character that acts out what the bot is doing: working, waiting for you, done with an unread reply, failed, or asleep after 30 idle minutes or until its usage limit resets. Pick a shape and colour under Change look, or bring your own art for every state; a look you saved before keeps its colour, and extras are no longer drawn — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4138](https://github.com/Sma1lboy/rove/pull/4138) [`d9a3a6e`](https://github.com/Sma1lboy/rove/commit/d9a3a6e6e5236fb5485e3c666ee5072e9e790c06) **web · ios** In Chat, a reply types out evenly and closer to the terminal, and the busy line goes away as soon as Claude or Codex says it is done — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4124](https://github.com/Sma1lboy/rove/pull/4124) [`fe0bb78`](https://github.com/Sma1lboy/rove/commit/fe0bb782e02897e1aa76156ea7b4538d51c48413) **cli** Deleting a session whose worktree holds a very large ignored folder no longer times out, and a deletion cut off by a daemon restart is finished afterwards instead of failing on the half-deleted folder. Work that is not committed is still refused, and is now checked once more right before anything is deleted. `rove api list` waits at most 3 seconds, not 8, for a computer that does not answer — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4109](https://github.com/Sma1lboy/rove/pull/4109) [`b461600`](https://github.com/Sma1lboy/rove/commit/b461600155db8a0c11546a5c8ec8d430604fd875) **web** The Files panel lines up. Search, changes, checks, background commands, project docs and files share one left line and one right line, and each section has the same title row. Commit, Create PR and Land are icons on the Changes row on desktop; on a phone they keep their labels. Background commands and the file list fold, a failed check opens its log in place, and the button that opens a file by name moved to the All files row, and sits beside the result count while you search. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4140](https://github.com/Sma1lboy/rove/pull/4140) [`4eaa4c6`](https://github.com/Sma1lboy/rove/commit/4eaa4c68eaa808f93bd6159d05c41746d7936f7c) **web** A long Markdown document opens for editing without freezing the page. The file tree opens to the file you are looking at, folds with one button, and the left arrow goes to the parent folder. When no file has the name you typed, Open a file offers to search the text of files instead. Search results have the same right-click menu as files and can be collapsed together. The document that is open is marked in the list, a document deleted while open can be restored in place, history marks the current version, only one row is marked while a document is open, and a file or file list that failed to load has a Retry button. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4139](https://github.com/Sma1lboy/rove/pull/4139) [`a95a540`](https://github.com/Sma1lboy/rove/commit/a95a540bc44b452712b15cfcb8d96909b5a0df71) **web · ios** The first message of a new session appears in Chat as soon as you send it, marked as sending, instead of after the engine has started its history — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4143](https://github.com/Sma1lboy/rove/pull/4143) [`585adf0`](https://github.com/Sma1lboy/rove/commit/585adf00301f8a5e67ff29a792f9c5ad0623e9f3) **web** Keys typed right after opening a session, before its terminal is on screen, are kept and typed into it once it is ready. If you switch away, the connection drops, or the agent is waiting for an answer, Rove discards them and tells you — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4145](https://github.com/Sma1lboy/rove/pull/4145) [`1899742`](https://github.com/Sma1lboy/rove/commit/1899742f6c79d999acf5fb392d41591b8c787e86) **web** Documents are light again in the light theme. In 0.9.349 a document stayed on black paper whatever the theme, because the published build dropped the light half of its colours. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4125](https://github.com/Sma1lboy/rove/pull/4125) [`fadb529`](https://github.com/Sma1lboy/rove/commit/fadb529bc1002549e9cf55af07f8aa47d700fc12) **web · ios · tui** A message to a session that has already printed a lot, such as a Codex chat after a few replies, is sent at once instead of waiting 15 seconds — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4119](https://github.com/Sma1lboy/rove/pull/4119) [`ffc15ac`](https://github.com/Sma1lboy/rove/commit/ffc15ac88590cb76771c46517f32926844631a1f) **web** A menu opened from a button sits under that button, also when the keyboard opened it. A right-click menu still opens at the pointer. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4130](https://github.com/Sma1lboy/rove/pull/4130) [`181963a`](https://github.com/Sma1lboy/rove/commit/181963ae0ac50f57a8929f8fca0ca57069e45ace) **ios · android** Use "session" and "workspace" (「会话」 and 「工作区」 in Chinese) consistently across the iOS and Android apps and branding copy. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4123](https://github.com/Sma1lboy/rove/pull/4123) [`1435f69`](https://github.com/Sma1lboy/rove/commit/1435f697ec79126632011bc05dd7c6e9407aed16) **web** The new session page sends with the same round button as a chat. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4132](https://github.com/Sma1lboy/rove/pull/4132) [`aecb35f`](https://github.com/Sma1lboy/rove/commit/aecb35f0c790561518e9a6b83d6ad897e62924d5) **web** In Safari before 26.2, the Browser panel's address follows a single-page app, so a reload opens the page you were on — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4134](https://github.com/Sma1lboy/rove/pull/4134) [`48ba063`](https://github.com/Sma1lboy/rove/commit/48ba0634f73bec67c744b1e5e077d62acbda9858) **web · ios** Chat on a phone shows a running Claude or Codex reply as it is written, where Codex used to stay blank until the end. With Codex, Chat also stays busy while the reply is being written, on the desktop too. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4129](https://github.com/Sma1lboy/rove/pull/4129) [`7b6add6`](https://github.com/Sma1lboy/rove/commit/7b6add61a448d292ee21317fcacc6ef24fa5e0d3) **web · ios** On a phone, Settings → General → Open sessions in Chat opens a session in Chat instead of the terminal — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4136](https://github.com/Sma1lboy/rove/pull/4136) [`f779394`](https://github.com/Sma1lboy/rove/commit/f779394ca6f9679dbcbf689ad8084d068dd3e6a0) **web** On a phone, tapping a `localhost` link in a terminal opens the page from the computer in Rove's Browser instead of the phone's own `localhost`; a page that cannot open there says why. `0.0.0.0` links work the same way, in chat too. An address that only changes after the `#` no longer counts as Back. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4126](https://github.com/Sma1lboy/rove/pull/4126) [`5bf0900`](https://github.com/Sma1lboy/rove/commit/5bf090016d22a20561c19f2393921302db8dae2c) **web** Pages carry fewer boxed buttons. A routine is paused and enabled with a switch that says Active or Paused beside it; Edit is an icon and Delete moved behind "⋯", and still asks first. Kanban and Issues pick their workspace from a list instead of stepping through them one press at a time, and Issues can now switch workspace on a phone. A space's Versions and Share are icons in its head, and going back to a version, stopping a share link and returning to your bots are plain text actions. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4135](https://github.com/Sma1lboy/rove/pull/4135) [`219caa8`](https://github.com/Sma1lboy/rove/commit/219caa8d5dabe6ceb6f8eab09aa1736d4c7740c4) **web** Clicking the session list's right edge folds it at once instead of after almost half a second. A double-click there still resets the width — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4108](https://github.com/Sma1lboy/rove/pull/4108) [`6cee01c`](https://github.com/Sma1lboy/rove/commit/6cee01cf6d072d9b9eeb7c5c1d998861ec9b320c) **web** Dragging a session in the sidebar and letting go quickly now drops it where you let go. Before, a slow browser could drop it on a row you had only passed, even when you let go over another workspace — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4131](https://github.com/Sma1lboy/rove/pull/4131) [`02eb0d7`](https://github.com/Sma1lboy/rove/commit/02eb0d7786de2ba64a8f99bb2f5afd1f0b1c930d) **web** A list that was loading when the connection dropped now loads by itself once it is back, instead of showing "connection lost" with a Retry button. A read that gets no answer for a minute stops and says so. A full disk or a file Rove may not write is named in words, in your language — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4118](https://github.com/Sma1lboy/rove/pull/4118) [`6a1fb66`](https://github.com/Sma1lboy/rove/commit/6a1fb66a1e51b624c3a75feacd75a49019b1f18b) **cli** `rove api tab-revive` no longer says `resumed: true` when the engine reopens and exits at once, for example because it cannot find the conversation: it fails with what the engine printed. `rove api interrupt` no longer says it stopped a turn when the engine has already exited to its shell — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4115](https://github.com/Sma1lboy/rove/pull/4115) [`a5dda9a`](https://github.com/Sma1lboy/rove/commit/a5dda9a0370b8df3bdfbcbc9f23bb8129e213e67) **web** When a local page opens with limits because Rove is at your own domain, the note in the Browser panel now also gives the localhost address that has none, for when you are at that computer — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4121](https://github.com/Sma1lboy/rove/pull/4121) [`087fe69`](https://github.com/Sma1lboy/rove/commit/087fe69bef4e815eb4721922017535e57a380313) **cli** `rove api space-set` now says who may write keys under `ext/`, in its help and in the error, and what key to use instead — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4114](https://github.com/Sma1lboy/rove/pull/4114) [`bb045ed`](https://github.com/Sma1lboy/rove/commit/bb045ed265afae36fad8867945716d61da5705e6) **web** With `--preview-host` set, a name under the same domain that is neither Rove's nor a preview's now gets a 404. Before, any such name showed Rove's sign-in page — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4120](https://github.com/Sma1lboy/rove/pull/4120) [`c826615`](https://github.com/Sma1lboy/rove/commit/c8266156332b70b341b26980b6c2e1fd4ffecbdb) **web** Keys typed into a terminal while the page was reconnecting are no longer lost. They are sent once the connection is back, never twice, and when Rove cannot tell whether they arrived they stay above the terminal with Send and Discard. A failed action while disconnected now says "Not connected" instead of a raw error — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4142](https://github.com/Sma1lboy/rove/pull/4142) [`ed73dff`](https://github.com/Sma1lboy/rove/commit/ed73dff12a9d0d094e975ec8850a86ea184fcbb0) **web** The "Rove … is available" box opens at the first change again instead of partway down, and so does every other box with long text above its buttons. On the `next` channel, What's new shows the notes of the build you are on; it used to look for a stable release that was not out yet. "Skip this version" is a quiet text action at the left of that box. Kanban and Issues say what to do when there is no workspace or no issue yet, in words for the web instead of terminal commands, and Issues with only yours shown offers "Show all issues" when none are assigned to you. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4141](https://github.com/Sma1lboy/rove/pull/4141) [`bc4718d`](https://github.com/Sma1lboy/rove/commit/bc4718df676f725bff6aa0047e28493861bbdda9) **web** Finding a file by name lists matches as you type over a slow connection, without waiting for the server after each letter. Moving through the session list with the keyboard loads the chat you stop on before you open it, and a session opened for the first time gets its tabs sooner — [@Sma1lboy](https://github.com/Sma1lboy)
+
 ## 0.9.349
 
 ### Patch Changes
