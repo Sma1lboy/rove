@@ -1,7 +1,14 @@
 import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
 import { useEffect, useRef, useState } from "react"
 import { t } from "../i18n/index.ts"
-import { SANDBOX_FRAME, tellFrame, useFrameMessages, useFrameMissing, useKeepFocus } from "../lib/sandbox-frame.ts"
+import {
+  SANDBOX_FRAME,
+  framePage,
+  tellFrame,
+  useFrameMessages,
+  useFrameMissing,
+  useKeepFocus,
+} from "../lib/sandbox-frame.ts"
 import type { AppModel } from "../model.ts"
 import { fill } from "../mods/pages-kit.ts"
 import { useMode } from "../sessions/task-colors.ts"
@@ -10,7 +17,7 @@ import { readArtifactPlace, readArtifactScroll, writeArtifactPlace } from "./art
 import { HTML_POLICY, htmlDocument } from "./artifact.ts"
 import { type FileReply, NAMES_SHOWN, type PageBundle, bundlePage, notLoadedNames, pageSaid } from "./page-bundle.ts"
 
-export const ARTIFACT_PAGE = "/artifact-frame.html"
+export const ARTIFACT_PAGE = framePage("artifact-frame.html")
 const MAX_BLOCKED = 20
 
 export function PageView(props: {

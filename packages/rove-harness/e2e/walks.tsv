@@ -165,6 +165,8 @@ crash-noticed.chromium	chromium	any	60		bun e2e/web-crash-noticed.ts
 crash-noticed.webkit	webkit	webkit	60		ROVE_WALK_BROWSER=webkit bun e2e/web-crash-noticed.ts
 space-board.chromium	chromium	-	10		bun e2e/web-space-board.ts
 space-board.webkit	webkit	webkit	20		ROVE_WALK_BROWSER=webkit bun e2e/web-space-board.ts
+space-demo.chromium	chromium	-	60		bun e2e/web-space-demo.ts --out /tmp/shots
+space-demo.webkit	webkit	webkit	90		ROVE_WALK_BROWSER=webkit bun e2e/web-space-demo.ts --out /tmp/shots
 rail-load.chromium	chromium	web	40		bun e2e/web-rail-load.ts
 rail-load.webkit	webkit	web webkit	50		ROVE_WALK_BROWSER=webkit bun e2e/web-rail-load.ts
 chat-hold.chromium	chromium	site			ROVE_SHOTS=/tmp/shots bun e2e/web-chat-hold.ts
