@@ -284,13 +284,13 @@ export function Dashboard({ className }: { className?: string }) {
           </span>
           <span className="flex items-center gap-2">
             <AvatarGroup label="People in this workspace" people={Object.values(PEOPLE)} size="sm" max={3} />
-            <Button tone="raised" disabled={loading} onClick={() => setLoading(true)}>
+            <Button tone="raised" className="whitespace-nowrap" disabled={loading} onClick={() => setLoading(true)}>
               {loading ? <Spinner size="sm" label="Refreshing" /> : <Icon name="refresh" />}
               Refresh
             </Button>
-            <Button tone="primary">
+            <Button tone="primary" className="whitespace-nowrap">
               New session
-              <Keys combo="mod+n" tone="ghost" />
+              <Keys combo="mod+n" tone="ghost" className="touch:hidden w-narrow:hidden" />
             </Button>
           </span>
         </header>
