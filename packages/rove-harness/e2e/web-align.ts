@@ -172,14 +172,15 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
   try {
     const page = await context.newPage()
     page.setDefaultTimeout(30_000)
-    const fixture = scene.name === "session-recap" ? "&recap" : scene.name === "bot-unread" ? "&unread" : ""
+    const fixture = scene.query ?? (scene.name === "session-recap" ? "&recap" : scene.name === "bot-unread" ? "&unread" : "")
     await page.goto(PAGE + fixture)
-    await page.getByText("payments-api").first().waitFor()
+    await page.getByText(scene.query === "&bare" ? "Alfred" : "payments-api").first().waitFor()
     try {
       if (scene.name === "session-recap" && size <= 390) {
         await page.getByText("payments-api", { exact: true }).first().click({ button: "right", timeout: STEP_MS })
       }
       for (const step of steps) await click(page, step)
+      if (scene.shows) await page.getByText(scene.shows).first().waitFor({ timeout: STEP_MS })
       if (scene.name === "bot-group-invite") {
         const dialog = page.getByRole("dialog", { name: "New group" })
         await dialog.getByText("Choose 2–6 bots.").waitFor({ timeout: STEP_MS })

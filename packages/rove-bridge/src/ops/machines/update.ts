@@ -19,7 +19,7 @@ import { BridgeError, optBool } from "../../transport/protocol.ts"
 import { optOneOf, text } from "../args.ts"
 import type { OpTable } from "../types.ts"
 
-const VERSION = /^\d+\.\d+\.\d+$/
+const VERSION = /^\d+\.\d+\.\d+(-next\.\d+)?$/
 const LOCALES = ["en", "zh"] as const
 
 interface UpdateDeps {
@@ -93,10 +93,10 @@ export function createUpdateOps(deps: UpdateDeps = realDeps): OpTable {
     "release.notes": {
       kind: "read",
       destructive: false,
-      wraps: "fetchReleaseNotes (GitHub release notes for vX.Y.Z, in `locale` when translated)",
+      wraps: "fetchReleaseNotes (GitHub release notes for vX.Y.Z or vX.Y.Z-next.N, in `locale` when translated)",
       async run(args) {
         const version = text(args, "version", 32)
-        if (!VERSION.test(version)) throw new BridgeError("BAD_ARGS", "version must be x.y.z")
+        if (!VERSION.test(version)) throw new BridgeError("BAD_ARGS", "version must be x.y.z or x.y.z-next.n")
         return { notes: await deps.notes(version, optOneOf(args, "locale", LOCALES) ?? "en") }
       },
     },
