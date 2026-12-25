@@ -9,7 +9,7 @@ import { TOOL_ROW, TOOL_RUNNING } from "./tool-call"
 
 export const REASONING_TEXT =
   "font-sans text-body leading-[1.6] text-muted-foreground wrap-anywhere whitespace-pre-wrap [&_p]:m-0"
-const RAIL = "ml-[8.5px] border-0 border-l-hairline border-solid border-border-strong/35 pl-[17px]"
+const RAIL = "ml-[8.5px] border-0 border-l-[length:var(--hairline)] border-solid border-border-strong/35 pl-[17px]"
 
 const STEP_DOT = {
   done: "bg-border-strong",

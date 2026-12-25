@@ -85,7 +85,7 @@ export function PhoneChat({
           busy={state === "working"}
           percent={42}
           placeholder="Reply"
-          className="rounded-[calc(var(--radius-panel)*2-8px)]"
+          className="rounded-[calc(var(--radius-panel)*2-8px)]!"
         />
       </div>
     </div>

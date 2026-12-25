@@ -15,10 +15,8 @@ export default function MessageVersions() {
     <div className="flex w-full max-w-xl flex-col gap-6">
       <Message from="user">Where should the leftover cent go?</Message>
       <Message
-        key={at}
         from="assistant"
         name="Rove"
-        fresh
         avatar={
           <MessageAvatar name="Rove">
             <Icon name="planet" />
@@ -40,7 +38,9 @@ export default function MessageVersions() {
           </>
         }
       >
-        {ANSWERS[at]}
+        <span key={at} className="block motion-safe:animate-fade-in">
+          {ANSWERS[at]}
+        </span>
       </Message>
     </div>
   )

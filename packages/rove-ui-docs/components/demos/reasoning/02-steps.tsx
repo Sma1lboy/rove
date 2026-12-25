@@ -19,7 +19,7 @@ export default function ReasoningSteps() {
       <Button size="sm" className="self-start" onClick={() => setAt(0)}>
         Replay
       </Button>
-      <Reasoning streaming={at < LAST} seconds={at < LAST ? undefined : 6} open>
+      <Reasoning streaming={at < LAST} seconds={at < LAST ? undefined : 6} defaultOpen>
         <ReasoningStep label="Find where a refund is split" state={state(0)}>
           <ReasoningChip>
             <IconFile />

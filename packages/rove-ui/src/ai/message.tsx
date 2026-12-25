@@ -173,10 +173,10 @@ export function MessageQueued({
       <div
         className={cn(
           MESSAGE_TEXT,
-          "line-clamp-2 max-w-[min(85%,36rem)] rounded-overlay rounded-br-[calc(var(--radius-overlay)/3)] px-4 py-2 text-muted-foreground outline-hairline outline-border-strong/70 outline-dashed",
+          "max-w-[min(85%,36rem)] rounded-overlay rounded-br-[calc(var(--radius-overlay)/3)] px-4 py-2 outline-hairline outline-border-strong/70 outline-dashed",
         )}
       >
-        {children}
+        <span className="line-clamp-2 opacity-70">{children}</span>
       </div>
       <span className={cn(MESSAGE_META, "flex min-h-7 items-center gap-1 pl-2")}>
         {label}

@@ -70,11 +70,15 @@ export function DiffStat({
   )
 }
 
-const VERDICT = `inline-flex min-h-6 cursor-pointer items-center gap-1 rounded-control border-none bg-transparent px-2 font-sans text-meta font-medium text-muted-foreground transition-[color,background-color,scale] duration-120 ease-out hover:bg-foreground/8 hover:text-foreground active:scale-96 motion-reduce:transition-none motion-reduce:active:scale-none touch:min-h-10 touch:px-3 ${AI_FOCUS}`
+const VERDICT = `inline-flex min-h-6 cursor-pointer items-center gap-1 rounded-control border-none px-2 font-sans text-meta font-medium transition-[color,background-color,scale] duration-120 ease-out active:scale-96 motion-reduce:transition-none motion-reduce:active:scale-none touch:min-h-10 touch:px-3 ${AI_FOCUS}`
+const VERDICT_OFF = "bg-transparent text-muted-foreground hover:bg-foreground/8 hover:text-foreground"
 const VERDICT_ON = {
   kept: `bg-[color-mix(in_oklab,var(--success)_16%,transparent)] hover:bg-[color-mix(in_oklab,var(--success)_22%,transparent)] ${AI_TINT.success}`,
   undone: `bg-[color-mix(in_oklab,var(--destructive)_14%,transparent)] hover:bg-[color-mix(in_oklab,var(--destructive)_20%,transparent)] ${AI_TINT.danger}`,
 } as const
+
+const isChange = (chunk: { readonly gap: boolean; readonly rows: readonly DiffRow[] }) =>
+  !chunk.gap && chunk.rows.some((row) => row.kind === "add" || row.kind === "del")
 
 function useUnder(ref: RefObject<HTMLElement | null>, width: number): boolean {
   const [under, setUnder] = useState(false)
@@ -257,8 +261,8 @@ export function DiffView({
   )
   const chunks = useMemo(() => foldSame(parsed.rows, Math.max(0, context)), [parsed, context])
   const stat = diffStat(parsed.rows)
-  const changes = chunks.filter((chunk) => !chunk.gap).length
-  const changeOf = (i: number) => chunks.slice(0, i).filter((chunk) => !chunk.gap).length
+  const changes = chunks.filter(isChange).length
+  const changeOf = (i: number) => chunks.slice(0, i).filter(isChange).length
   const name = filename ?? parsed.filename
   const lang = language ?? (name?.includes(".") ? (name.split(".").pop() ?? "") : "")
   const mode = held ?? own
@@ -343,14 +347,14 @@ export function DiffView({
                 <div
                   // biome-ignore lint/suspicious/noArrayIndexKey: chunks of one diff never reorder
                   key={i}
-                  data-verdict={chunk.gap ? undefined : review?.[changeOf(i)]}
+                  data-verdict={isChange(chunk) ? review?.[changeOf(i)] : undefined}
                   className={cn(
                     "group/change",
                     split && "col-span-2 grid grid-cols-subgrid",
                     chunk.gap && "motion-safe:animate-fade-in",
                   )}
                 >
-                  {onReview && !chunk.gap && (
+                  {onReview && isChange(chunk) && (
                     <div
                       className={cn(
                         "flex min-h-8 items-center gap-1 bg-foreground/4 px-3.5 font-sans text-meta text-subtle-foreground touch:min-h-11",
@@ -365,7 +369,7 @@ export function DiffView({
                             key={verdict}
                             type="button"
                             aria-pressed={on}
-                            className={cn(VERDICT, on && VERDICT_ON[verdict])}
+                            className={cn(VERDICT, on ? VERDICT_ON[verdict] : VERDICT_OFF)}
                             onClick={() => onReview(changeOf(i), on ? undefined : verdict)}
                           >
                             <Icon name={verdict === "kept" ? "check" : "undo"} />

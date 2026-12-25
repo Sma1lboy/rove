@@ -27,7 +27,7 @@ const NAMES = "w-44 flex-none @max-[30rem]/trace:w-28"
 const ROW =
   "group/span -mx-2 flex min-h-8 min-w-0 items-center gap-3 rounded-item border-none bg-transparent px-2 text-left font-sans text-body text-muted-foreground transition-colors duration-120 ease-out motion-reduce:transition-none touch:min-h-11"
 const PICKABLE = `w-[calc(100%+1rem)] cursor-pointer hover:bg-accent hover:text-foreground aria-pressed:bg-selected aria-pressed:text-foreground ${AI_FOCUS} focus-visible:-outline-offset-1`
-const END_FLIP = 0.8
+const LANE = "relative mr-14 block min-w-0 flex-1"
 const STAGGER_MS = 28
 
 const percent = (share: number) => `${Math.min(100, Math.max(0, share * 100))}%`
@@ -35,10 +35,9 @@ const percent = (share: number) => `${Math.min(100, Math.max(0, share * 100))}%`
 function Bar({ span, total, order, drawn }: { span: TraceSpan; total: number; order: number; drawn: boolean }) {
   const from = total ? span.start / total : 0
   const to = total ? (span.start + span.duration) / total : 0
-  const flip = to > END_FLIP
   const failed = span.state === "error"
   return (
-    <span className="relative block h-8 min-w-0 flex-1 touch:h-11">
+    <span className={cn(LANE, "h-8 touch:h-11")}>
       <span
         className="absolute top-1/2 h-2.5 min-w-1 -translate-y-1/2"
         style={{ left: percent(from), width: percent(to - from) }}
@@ -57,7 +56,7 @@ function Bar({ span, total, order, drawn }: { span: TraceSpan; total: number; or
           "absolute top-1/2 -translate-y-1/2 font-sans text-meta whitespace-nowrap tabular-nums transition-colors duration-120 ease-out group-hover/span:text-foreground motion-reduce:transition-none",
           failed ? AI_TINT.danger : "text-subtle-foreground",
         )}
-        style={flip ? { right: `calc(${percent(1 - from)} + 6px)` } : { left: `calc(${percent(to)} + 6px)` }}
+        style={{ left: `calc(${percent(to)} + 6px)` }}
       >
         {clock(span.duration)}
       </span>
@@ -98,10 +97,7 @@ export function Trace({
           <span className="min-w-0 truncate font-semibold text-foreground">{title}</span>
           <span className="flex-none text-meta text-subtle-foreground tabular-nums">{clock(total)}</span>
         </span>
-        <span
-          className="relative block h-4 min-w-0 flex-1 text-meta text-subtle-foreground tabular-nums"
-          aria-hidden="true"
-        >
+        <span className={cn(LANE, "h-4 text-meta text-subtle-foreground tabular-nums")} aria-hidden="true">
           <span className="absolute left-0">0s</span>
           <span className="absolute left-1/2 -translate-x-1/2">{clock(total / 2)}</span>
           <span className="absolute right-0">{clock(total)}</span>
@@ -113,17 +109,17 @@ export function Trace({
         <div className="relative min-w-0">
           <div className="pointer-events-none absolute inset-0 flex gap-3" aria-hidden="true">
             <span className={NAMES} />
-            <span className="relative block min-w-0 flex-1">
+            <span className={LANE}>
               {TICKS.map((tick) => (
                 <i
                   key={tick}
-                  className="absolute inset-y-0 border-0 border-l-hairline border-solid border-border/70"
+                  className="absolute inset-y-0 border-0 border-l-[length:var(--hairline)] border-solid border-border/70"
                   style={{ left: percent(tick) }}
                 />
               ))}
               {now !== undefined && total > 0 && (
                 <i
-                  className="absolute inset-y-0 border-0 border-l-hairline border-solid border-primary transition-[left] duration-120 ease-linear motion-reduce:transition-none"
+                  className="absolute inset-y-0 border-0 border-l-[length:var(--hairline)] border-solid border-primary transition-[left] duration-120 ease-linear motion-reduce:transition-none"
                   style={{ left: percent(now / total) }}
                 />
               )}
@@ -146,8 +142,8 @@ export function Trace({
                     <span
                       className={cn(
                         "min-w-0 truncate",
-                        span.depth ? "" : "font-medium text-foreground",
-                        span.state === "error" && AI_TINT.danger,
+                        !span.depth && "font-medium",
+                        span.state === "error" ? AI_TINT.danger : !span.depth && "text-foreground",
                       )}
                       data-tip={span.note ? `${span.name} · ${span.note}` : span.name}
                       data-tip-cut={span.note ? undefined : ""}
