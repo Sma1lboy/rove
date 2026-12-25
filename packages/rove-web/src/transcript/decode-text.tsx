@@ -1,16 +1,47 @@
 import { useEffect, useRef, useState } from "react"
 import { MarkdownView } from "./markdown-view.tsx"
 
-const FRAME_MS = 32
+const CATCHUP_S = 0.18
+const MIN_CPS = 45
+const MAX_CPS = 360
+const SMOOTH_MS = 65
+const MAX_DT_MS = 48
+const WORD_MAX = 18
 const HEAD = 24
 const CARRY_MS = 15_000
+const WORD_CHAR = /[A-Za-z0-9_.-]/
 
 const still = (): boolean => window.matchMedia("(prefers-reduced-motion: reduce)").matches
 const headOf = (text: string): string => text.replace(/\s+/g, "").slice(0, HEAD)
 
 let last = { head: "", shown: 0, at: 0 }
 
-export const typedStep = (left: number): number => Math.min(12, Math.max(2, Math.ceil(left / 45)))
+export function nextVelocity(current: number, backlog: number, dtMs: number): number {
+  if (backlog <= 0) return 0
+  const target = Math.min(MAX_CPS, Math.max(MIN_CPS, backlog / CATCHUP_S))
+  const alpha = 1 - Math.exp(-Math.min(MAX_DT_MS, Math.max(0, dtMs)) / SMOOTH_MS)
+  return current + (target - current) * alpha
+}
+
+export function stepWordAware(text: string, shown: number, budget: number): number {
+  const len = text.length
+  const backlog = len - shown
+  if (backlog <= 0 || budget < 1) return 0
+  const target = Math.min(len, shown + Math.floor(budget))
+  if (target >= len) return backlog
+  const prev = text[target - 1]
+  const next = text[target]
+  if (prev && next && WORD_CHAR.test(prev) && WORD_CHAR.test(next)) {
+    let end = target
+    while (end < len && end - shown <= WORD_MAX && WORD_CHAR.test(text[end] ?? "")) end++
+    let start = target - 1
+    while (start > shown && WORD_CHAR.test(text[start - 1] ?? "")) start--
+    if (start > shown) return start - shown
+    const wordLen = end - shown
+    if (end < len && wordLen <= WORD_MAX) return budget >= wordLen * 0.72 || backlog > 60 ? wordLen : 0
+  }
+  return target - shown
+}
 
 export function typedFrom(text: string, now = Date.now()): number | null {
   if (last.head === "" || now - last.at > CARRY_MS || headOf(text) !== last.head) return null
@@ -25,20 +56,40 @@ export function useTyped(text: string, typeFromMountIfTrue = false): string {
   const shown = useRef(typeFromMountIfTrue ? (typedFrom(text) ?? 0) : text.length)
   const latest = useRef(text)
   latest.current = text
+  const velocity = useRef(0)
+  const accum = useRef(0)
   const [, tick] = useState(0)
-  if (shown.current > text.length) shown.current = 0
+  if (shown.current > text.length) {
+    shown.current = 0
+    velocity.current = 0
+    accum.current = 0
+  }
   const behind = shown.current < text.length
   useEffect(() => {
     if (!behind || still()) return
-    const timer = window.setInterval(() => {
+    let prev = performance.now()
+    let frame = requestAnimationFrame(function step(now) {
+      const dt = Math.min(MAX_DT_MS, Math.max(0, now - prev))
+      prev = now
       const cur = latest.current
       const left = cur.length - shown.current
-      if (left <= 0) return window.clearInterval(timer)
-      shown.current += Math.min(left, typedStep(left))
-      noteTyped(cur, shown.current)
-      tick((n) => n + 1)
-    }, FRAME_MS)
-    return () => window.clearInterval(timer)
+      if (left <= 0) {
+        velocity.current = 0
+        accum.current = 0
+        return
+      }
+      velocity.current = nextVelocity(velocity.current, left, dt)
+      accum.current += (velocity.current * dt) / 1000
+      const advance = stepWordAware(cur, shown.current, accum.current)
+      if (advance > 0) {
+        shown.current += advance
+        accum.current = Math.max(0, accum.current - advance)
+        noteTyped(cur, shown.current)
+        tick((n) => n + 1)
+      }
+      if (shown.current < cur.length) frame = requestAnimationFrame(step)
+    })
+    return () => cancelAnimationFrame(frame)
   }, [behind])
   return !behind || still() ? text : text.slice(0, shown.current)
 }

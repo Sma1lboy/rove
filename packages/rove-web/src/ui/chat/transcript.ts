@@ -48,7 +48,7 @@ export const CHAT_VIA_CHANNEL =
 export const CHAT_SENT = "mt-1 flex items-center gap-1 font-sans text-meta text-subtle-foreground"
 export const CHAT_SAID = "min-w-0 [[data-tp-part=thinking]+&]:mt-2"
 export const CHAT_HELLO = `${chatTurnClass({ flash: false, role: "assistant" })} motion-safe:animate-char-in`
-export const MD_RISE = "inline-block motion-safe:animate-char-in"
+export const MD_RISE = "motion-safe:animate-stream-fade"
 export const CHAT_DAY = "m-0 mt-5 mb-1 text-center font-sans text-meta text-subtle-foreground first:mt-0"
 export const CHAT_BUBBLE_IN = `${CHAT_BUBBLE} origin-bottom-right motion-safe:animate-bubble-in`
 export const chatSaidClass = (role: string, fresh: boolean): string =>
