@@ -12,12 +12,12 @@ import (
 	"rove-native/internal/theme"
 )
 
-func inboxCard(app *state.App, m *model, flash bool, example ui.Element) ui.Element {
+func inboxCard(app *state.App, m *model, flash bool, example func()) ui.Element {
 	v := m.Inbox.Peek()
 	return card(app, flash, func() {
 		cardHead(app, "inbox", i18n.T("connectors.inboxTitle"), i18n.T("connectors.inboxNote"))
 		if v.Loaded && v.Err == "" && len(v.Status.Tokens) == 0 {
-			example
+			example()
 		}
 		ui.Row().Style(s.Wrap(true), s.Gap(8), s.Align(s.Center)).Children(func() {
 			disabled := func() bool { return v.Busy }

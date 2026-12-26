@@ -42,7 +42,7 @@ func stdioCommand(status mcpStatus) string {
 	return "rove mcp serve --mode " + status.Mode
 }
 
-func mcpCard(app *state.App, m *model, flash bool, example ui.Element) ui.Element {
+func mcpCard(app *state.App, m *model, flash bool, example func()) ui.Element {
 	v := m.MCP.Peek()
 	return card(app, flash, func() {
 		cardHead(app, "plug-connected", i18n.T("connectors.mcpTitle"), i18n.T("connectors.mcpNote"), func() {
@@ -51,7 +51,7 @@ func mcpCard(app *state.App, m *model, flash bool, example ui.Element) ui.Elemen
 				Disabled(func() bool { return !m.MCP.Peek().Loaded || m.MCP.Peek().Busy })
 		})
 		if !v.Status.Enabled {
-			example
+			example()
 		}
 		if v.Err != "" {
 			ui.Column().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {

@@ -281,13 +281,13 @@ func phoneRow(app *state.App, m *model, v phoneView, phone pairedPhone) {
 	})
 }
 
-func phoneCard(app *state.App, m *model, flash bool, example ui.Element) ui.Element {
+func phoneCard(app *state.App, m *model, flash bool, example func()) ui.Element {
 	v := m.Phones.Peek()
 	sz := typeScale(app)
 	return card(app, flash, func() {
 		cardHead(app, "device-mobile", i18n.T("connectors.phone"), i18n.T("connectors.phoneNote"))
 		if !v.Open && len(v.Phones) == 0 {
-			example
+			example()
 		}
 		if v.Err != "" {
 			ui.Column().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {

@@ -10,7 +10,7 @@ import (
 	"rove-native/internal/state"
 )
 
-func e2bCard(app *state.App, m *model, flash bool, example ui.Element) ui.Element {
+func e2bCard(app *state.App, m *model, flash bool, example func()) ui.Element {
 	v := m.E2B.Peek()
 	status := v.Status
 	hasKey := status.Key != nil && *status.Key != ""
@@ -43,7 +43,7 @@ func e2bCard(app *state.App, m *model, flash bool, example ui.Element) ui.Elemen
 			})
 		})
 		if !hasKey {
-			example
+			example()
 		}
 		if v.Err != "" {
 			ui.Column().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {

@@ -369,7 +369,7 @@ func detail(app *state.App, m *model) {
 			).Children(func() {
 				shown := m.shown()
 				flash := m.Flash.Get() == shown
-				example := connectorExample(app, shown)
+				example := func() { _ = connectorExample(app, shown) }
 				switch shown {
 				case "github":
 					githubCard(app, m, flash, example)

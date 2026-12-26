@@ -34,7 +34,7 @@ func chatCommand(id string) string {
 	return i18n.T("connectors.chatCommand." + id)
 }
 
-func chatCard(app *state.App, m *model, id string, flash bool, example ui.Element) ui.Element {
+func chatCard(app *state.App, m *model, id string, flash bool, example func()) ui.Element {
 	v := m.Chats.Peek()
 	row := chatRow(v.Rows, id)
 	name := chatName(id)
@@ -72,7 +72,7 @@ func chatCard(app *state.App, m *model, id string, flash bool, example ui.Elemen
 		}
 		busy := v.BusyID != ""
 		if !row.Connected {
-			example
+			example()
 			command := v.Notice
 			if command == "" {
 				command = chatCommand(id)

@@ -275,7 +275,7 @@ func inboxNewDialog(app *state.App, m *model) {
 			}
 			return value
 		}
-		dest := ui.SelectNamed(m.InboxNewDest, destOptions, destLabel)
+		dest := ui.SelectNamed[func() []string](m.InboxNewDest, destOptions, destLabel)
 		dest.Key("inbox-new-dest").Label(func() string { return i18n.T("connectors.inboxPickRoutine") }).Style(s.Of(selectStyle(app), s.Width(s.Fill)))
 		dest.Disabled(func() bool { return m.InboxNewBusy.Get() })
 		ui.Show(func() bool {
@@ -381,7 +381,7 @@ func inboxBindDialog(app *state.App, m *model) {
 			}
 			return value
 		}
-		sel := ui.SelectNamed(m.InboxBindPick, options, labelOf)
+		sel := ui.SelectNamed[func() []string](m.InboxBindPick, options, labelOf)
 		sel.Key("inbox-bind-pick").Label(func() string { return i18n.T("connectors.inboxGoesTo") }).Style(s.Of(selectStyle(app), s.Width(s.Fill)))
 		sel.Disabled(func() bool { return m.InboxBindBusy.Get() })
 		warningLine(app, i18n.T("connectors.inboxBindRisk")+" "+i18n.T("connectors.inboxBindLater"))

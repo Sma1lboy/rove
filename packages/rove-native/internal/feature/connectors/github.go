@@ -108,7 +108,7 @@ func githubDeviceFlow(app *state.App, m *model, v ghView) {
 	}
 }
 
-func githubCard(app *state.App, m *model, flash bool, example ui.Element) ui.Element {
+func githubCard(app *state.App, m *model, flash bool, example func()) ui.Element {
 	v := m.Github.Peek()
 	status := v.Probe.Status
 	return card(app, flash, func() {
@@ -129,7 +129,7 @@ func githubCard(app *state.App, m *model, flash bool, example ui.Element) ui.Ele
 			})
 		})
 		if !signedIn {
-			example
+			example()
 		}
 		text, tone := githubStatusLine(v.Probe, v.Loaded)
 		ui.Row().Style(s.Wrap(true), s.Gap(8), s.Align(s.Center)).Children(func() {

@@ -79,7 +79,7 @@ func machineDeviceFlow(app *state.App, m *model, alias string, status *githubSta
 	}
 }
 
-func machinesCard(app *state.App, m *model, flash bool, example ui.Element) ui.Element {
+func machinesCard(app *state.App, m *model, flash bool, example func()) ui.Element {
 	v := m.Machines.Peek()
 	gh := m.Github.Peek()
 	rove := ""
@@ -130,7 +130,7 @@ func machinesCard(app *state.App, m *model, flash bool, example ui.Element) ui.E
 		})
 		if v.Loaded && v.Err == "" && len(v.Rows) == 0 {
 			noteText(app, i18n.T("connectors.machinesEmpty"))
-			example
+			example()
 		}
 	})
 }
