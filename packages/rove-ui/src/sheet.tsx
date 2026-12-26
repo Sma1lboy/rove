@@ -3,7 +3,7 @@ import { type ComponentProps, type ReactNode, useEffect, useLayoutEffect, useRef
 import { createPortal } from "react-dom"
 import { haptic } from "./haptic"
 import { Icon } from "./icon"
-import { layerInstantBack, useOverlayLayer } from "./layer"
+import { layerClosing, layerInstantBack, useOverlayLayer } from "./layer"
 import { reducedMotion, rowsIn, turnRound } from "./motion"
 import { usePullDown } from "./pull-down"
 
@@ -54,6 +54,7 @@ export function Sheet(props: {
   restoreFocus.current = props.restoreFocus
   const keepFocus = useRef(props.keepFocus)
   const close = () => {
+    layerClosing()
     if (reducedMotion() || layerInstantBack()) return onClose.current()
     turnRound(panel.current)
     turnRound(scrim.current)
