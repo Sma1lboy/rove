@@ -3,6 +3,7 @@ package keys
 import (
 	"context"
 	"log"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -146,23 +147,25 @@ type trackedSurface struct {
 
 var (
 	trackMu sync.Mutex
-	tracked = map[*state.App]map[*trackedSurface]struct{}{}
+	tracked = map[*state.App][]*trackedSurface{}
 )
 
 func TrackSurface(app *state.App, surface Surface, el ui.Element) {
-	entry := &trackedSurface{surface: surface, el: el}
+	own := &trackedSurface{surface: surface, el: el}
 	trackMu.Lock()
-	if tracked[app] == nil {
-		tracked[app] = map[*trackedSurface]struct{}{}
-	}
-	tracked[app][entry] = struct{}{}
+	tracked[app] = append(tracked[app], own)
 	trackMu.Unlock()
+	ui.OnCleanup(func() {
+		trackMu.Lock()
+		defer trackMu.Unlock()
+		tracked[app] = slices.DeleteFunc(tracked[app], func(e *trackedSurface) bool { return e == own })
+		if len(tracked[app]) == 0 {
+			delete(tracked, app)
+		}
+	})
 	ui.Watch(func() Surface {
 		trackMu.Lock()
-		entries := make([]*trackedSurface, 0, len(tracked[app]))
-		for e := range tracked[app] {
-			entries = append(entries, e)
-		}
+		entries := slices.Clone(tracked[app])
 		trackMu.Unlock()
 		best := SurfaceNone
 		bestRank := -1
@@ -194,14 +197,6 @@ func TrackSurface(app *state.App, surface Surface, el ui.Element) {
 		if store := For(app); store != nil {
 			store.SetSurface(best)
 		}
-	})
-	ui.OnCleanup(func() {
-		trackMu.Lock()
-		delete(tracked[app], entry)
-		if len(tracked[app]) == 0 {
-			delete(tracked, app)
-		}
-		trackMu.Unlock()
 	})
 }
 

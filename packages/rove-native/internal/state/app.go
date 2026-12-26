@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"log"
+	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -224,7 +225,7 @@ func New(cfg bridge.Config, localeOverride string, initialPage ...string) *App {
 		SidebarOpen:    ui.NewSignal(true),
 		PaletteOpen:    ui.NewSignal(false),
 		HelpOpen:       ui.NewSignal(false),
-		Mods:           ui.NewSignal(map[string]bool{}),
+		Mods:           ui.NewSignalFunc(map[string]bool{}, maps.Equal),
 		done:           make(chan struct{}),
 		retryBackoff:   []time.Duration{500 * time.Millisecond, time.Second, 2 * time.Second, 4 * time.Second, 8 * time.Second},
 		StateDir:       stateDir,

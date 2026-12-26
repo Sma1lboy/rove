@@ -607,7 +607,7 @@ func foldToggle(app *state.App, it Item, collapsed *ui.Signal[map[string]bool], 
 		}).Expanded(func() bool { return !folded() }).Children(func() {
 		ui.Show(folded, func() {
 			ui.Row().Style(s.Gap(2), s.Align(s.Center)).Children(func() {
-				ui.Text(fmt.Sprintf("%d", it.ChildCount)).Style(s.Font("monospace"), s.FontSize(sz.Meta()), s.TextColor(foldColor))
+				ui.Text(fmt.Sprintf("%d", it.ChildCount)).Style(s.Font("monospace"), s.FontSize(sessionType(app).Meta()), s.TextColor(foldColor))
 				icons.Icon("chevron-right").Style(s.Width(12), s.Height(12), s.TextColor(foldColor))
 			})
 		}, func() {
