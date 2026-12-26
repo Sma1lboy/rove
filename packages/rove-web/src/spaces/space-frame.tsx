@@ -5,7 +5,7 @@ import { type FileReply, bundlePage, pageSaid } from "../artifacts/page-bundle.t
 import { ARTIFACT_PAGE } from "../artifacts/page-view.tsx"
 import { type BridgeClient, BridgeRequestError } from "../bridge.ts"
 import type { Place } from "../lib/kept/scroll-hold.ts"
-import { SANDBOX_FRAME, tellFrame, useFrameMessages, useFrameMissing, useKeepFocus } from "../lib/sandbox-frame.ts"
+import { SANDBOX_FRAME, tellFrame, useFrameLoad, useFrameMessages, useKeepFocus } from "../lib/sandbox-frame.ts"
 import { SPACE_FRAME } from "../ui/pages/spaces.ts"
 import { spaceDocument, takePort } from "./channel.ts"
 import { SPACE_PAGE_API } from "./page-api.ts"
@@ -58,7 +58,7 @@ export function SpaceFrame(props: {
   const [html, setHtml] = useState<string | null>(null)
   const [ready, setReady] = useState(false)
   const [attempt, setAttempt] = useState(0)
-  const { missing, onLoad } = useFrameMissing(ready)
+  const { attempt: frameTry, missing, onLoad } = useFrameLoad(ARTIFACT_PAGE, ready)
 
   const judge = (): void => {
     window.clearTimeout(timer.current)
@@ -164,6 +164,7 @@ export function SpaceFrame(props: {
 
   return (
     <iframe
+      key={frameTry}
       ref={frame}
       title={props.title}
       {...SANDBOX_FRAME}

@@ -319,6 +319,24 @@ const unloaded = (phone: boolean) => async (context: BrowserContext, A: string) 
   check(`${on}: and works after reconnecting`, await until(there, 25_000), page.url())
 }
 
+const frameLost = async (context: BrowserContext, A: string) => {
+  let gone = true
+  let asked = 0
+  await context.route(/\/artifact-frame\.html$/, (route) => {
+    asked++
+    return gone ? route.abort() : route.continue()
+  })
+  const sample = SAMPLES.find((one) => one.name === "page.html") as Sample
+  const page = await visit(context, A, true)
+  await put(work, sample, 70)
+  await quick(page, true, `mix/${sample.name}`)
+  await until(async () => asked > 0)
+  await page.waitForTimeout(5000)
+  check("phone: a page whose frame did not arrive shows nothing yet", !(await sample.shows(page, 70)))
+  gone = false
+  check("phone: and shows once the connection is back, by itself", await until(() => sample.shows(page, 70), 15_000), await said(page))
+}
+
 await walk(
   [
     ["unloaded-desktop", WIDE, unloaded(false)],
@@ -329,6 +347,7 @@ await walk(
     ["left-out-phone", PHONE, leftOut(true)],
     ["beside", WIDE, beside],
     ["twice", WIDE, twice],
+    ["frame-lost", PHONE, frameLost],
     ["change-desktop", WIDE, changing(false)],
     ["change-phone", PHONE, changing(true)],
     ["picture-desktop", WIDE, pictured(false)],

@@ -1,7 +1,7 @@
 import { cn } from "@sma1lboy/rove-ui/cn.ts"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { t } from "../../i18n/index.ts"
-import { SANDBOX_FRAME, tellFrame, useFrameMessages, useFrameMissing, useKeepFocus } from "../../lib/sandbox-frame.ts"
+import { SANDBOX_FRAME, tellFrame, useFrameLoad, useFrameMessages, useKeepFocus } from "../../lib/sandbox-frame.ts"
 import { fill } from "../../mods/pages-kit.ts"
 import { useMode } from "../../sessions/task-colors.ts"
 import { NOTEBOOK_FRAME } from "../../ui/shell/notebook.ts"
@@ -46,7 +46,7 @@ function OutputFrame({
   const [shown, setShown] = useState(false)
   const [refused, setRefused] = useState(false)
   const [blocked, setBlocked] = useState<readonly string[]>([])
-  const { missing, onLoad } = useFrameMissing(ready)
+  const { attempt, missing, onLoad } = useFrameLoad(ARTIFACT_PAGE, ready)
   const scriptsOff = refused || missing
   const page = useMemo(() => {
     const ink = getComputedStyle(document.body).color
@@ -84,6 +84,7 @@ function OutputFrame({
         />
       ) : (
         <iframe
+          key={attempt}
           ref={frame}
           title={title}
           {...SANDBOX_FRAME}

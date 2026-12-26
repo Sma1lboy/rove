@@ -1,4 +1,5 @@
 import { type RefObject, useEffect, useRef, useState } from "react"
+import { pageAnswers } from "../desktop/version-reload.ts"
 
 export const framePage = (name: "artifact-frame.html" | "widget-frame.html"): string =>
   `${(import.meta.env.BASE_URL ?? "/").replace("/relay-client/", "/")}${name}`
@@ -22,16 +23,34 @@ export function tellFrame(frame: RefObject<HTMLIFrameElement | null>, data: Reco
 }
 
 const READY_WAIT_MS = 1_000
+const LOAD_WAIT_MS = 3_000
+const ASK_AGAIN_MS = 1_000
 
-export function useFrameMissing(ready: boolean): { readonly missing: boolean; readonly onLoad: () => void } {
-  const [loaded, setLoaded] = useState(false)
+export interface FrameLoad {
+  readonly attempt: number
+  readonly missing: boolean
+  readonly onLoad: () => void
+}
+
+export function useFrameLoad(src: string, ready: boolean): FrameLoad {
+  const [{ attempt, loaded }, setTry] = useState({ attempt: 0, loaded: false })
   const [missing, setMissing] = useState(false)
   useEffect(() => {
-    if (!loaded || ready) return
-    const timer = setTimeout(() => setMissing(true), READY_WAIT_MS)
-    return () => clearTimeout(timer)
-  }, [loaded, ready])
-  return { missing, onLoad: () => setLoaded(true) }
+    if (ready || missing) return
+    let live = true
+    const check = async () => {
+      while (live && !(await pageAnswers(src))) await new Promise((next) => setTimeout(next, ASK_AGAIN_MS))
+      if (!live) return
+      if (loaded && attempt > 0) setMissing(true)
+      else setTry({ attempt: attempt + 1, loaded: false })
+    }
+    const timer = setTimeout(() => void check(), loaded ? READY_WAIT_MS : LOAD_WAIT_MS)
+    return () => {
+      live = false
+      clearTimeout(timer)
+    }
+  }, [src, ready, missing, attempt, loaded])
+  return { attempt, missing, onLoad: () => setTry((now) => ({ ...now, loaded: true })) }
 }
 
 const TYPING_MS = 500

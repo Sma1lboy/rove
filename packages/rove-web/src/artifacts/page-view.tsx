@@ -5,8 +5,8 @@ import {
   SANDBOX_FRAME,
   framePage,
   tellFrame,
+  useFrameLoad,
   useFrameMessages,
-  useFrameMissing,
   useKeepFocus,
 } from "../lib/sandbox-frame.ts"
 import type { AppModel } from "../model.ts"
@@ -37,7 +37,7 @@ export function PageView(props: {
   const [ready, setReady] = useState(false)
   const [shown, setShown] = useState(false)
   const [refused, setRefused] = useState(false)
-  const { missing, onLoad } = useFrameMissing(ready)
+  const { attempt, missing, onLoad } = useFrameLoad(ARTIFACT_PAGE, ready)
   const scriptsOff = refused || missing
   const [blocked, setBlocked] = useState<readonly string[]>([])
 
@@ -120,7 +120,7 @@ export function PageView(props: {
         />
       ) : (
         <iframe
-          key="live"
+          key={`live-${attempt}`}
           ref={frame}
           title={path}
           {...SANDBOX_FRAME}
