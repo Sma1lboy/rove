@@ -16,7 +16,7 @@ export function urlTermEngine(search = windowSearch()): TermEngine | null {
 }
 
 export function resolveTermEngine(pref: TermEngine, search?: string, overRelay = relayed): TermEngine {
-  if (overRelay) return "xterm"
+  if (overRelay || pref) return "xterm"
   return urlTermEngine(search) ?? pref
 }
 
