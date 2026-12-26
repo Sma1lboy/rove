@@ -388,11 +388,15 @@ func effortOf(blocks []*docBlock) int {
 }
 
 // shapeText is rove-web's shapeLine: empty for fewer than two files.
-func shapeText(blocks []*docBlock) string {
+func shapeText(blocks []*docBlock) string { return shapeTextWith(i18n.T, blocks) }
+
+func shapeTextPeek(blocks []*docBlock) string { return shapeTextWith(i18n.Peek, blocks) }
+
+func shapeTextWith(t func(string) string, blocks []*docBlock) string {
 	if len(blocks) < 2 {
 		return ""
 	}
-	parts := []string{fmt.Sprintf(i18n.T("files.shapeEffort"), effortOf(blocks))}
+	parts := []string{fmt.Sprintf(t("files.shapeEffort"), effortOf(blocks))}
 	count := func(group string) int {
 		n := 0
 		for _, b := range blocks {
@@ -414,14 +418,20 @@ func shapeText(blocks []*docBlock) string {
 	}
 	if locks > 0 {
 		if locks == 1 {
-			parts = append(parts, fmt.Sprintf(i18n.T("files.shapeLockfile"), locks))
+			parts = append(parts, fmt.Sprintf(t("files.shapeLockfile"), locks))
 		} else {
-			parts = append(parts, fmt.Sprintf(i18n.T("files.shapeLockfiles"), locks))
+			parts = append(parts, fmt.Sprintf(t("files.shapeLockfiles"), locks))
 		}
 	}
-	for _, g := range []string{"generated", "tests", "config", "docs", "source"} {
-		if n := count(g); n > 0 {
-			parts = append(parts, fmt.Sprintf(i18n.T("files.shape."+g), n))
+	for _, g := range []struct{ group, key string }{
+		{"generated", "files.shapeGenerated"},
+		{"tests", "files.shapeTests"},
+		{"config", "files.shapeConfig"},
+		{"docs", "files.shapeDocs"},
+		{"source", "files.shapeSource"},
+	} {
+		if n := count(g.group); n > 0 {
+			parts = append(parts, fmt.Sprintf(t(g.key), n))
 		}
 	}
 	return strings.Join(parts, " · ")

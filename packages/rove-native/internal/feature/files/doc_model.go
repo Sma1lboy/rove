@@ -245,8 +245,8 @@ func (m *Model) finishDoc(s *session, seq int, key, base string, pd previewReply
 	d.added, d.removed, d.listed = added, removed, listed
 	d.hash = hash
 	m.pruneStates(s)
-	s.searchHits = nil
-	s.searchAt = 0
+	s.diffHits = nil
+	s.diffAt = 0
 	m.applySearchMarks(s)
 	m.bump(s)
 	if s.searchQuery.Peek() != "" {

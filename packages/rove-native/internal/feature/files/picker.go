@@ -50,12 +50,12 @@ func scopeAgainst(s *session) string {
 
 func turnLabel(s *session) string {
 	if s.turnShown == nil {
-		return i18n.T("files.turnLatest")
+		return i18n.Peek("files.turnLatest")
 	}
 	if s.turnShown.Live {
-		return fmt.Sprintf(i18n.T("files.turnLive"), s.turnShown.N)
+		return fmt.Sprintf(i18n.Peek("files.turnLive"), s.turnShown.N)
 	}
-	return fmt.Sprintf(i18n.T("files.turnNumber"), s.turnShown.N)
+	return fmt.Sprintf(i18n.Peek("files.turnNumber"), s.turnShown.N)
 }
 
 func (m *Model) scopeLabel(s *session) string {
@@ -149,7 +149,7 @@ type refChoice struct {
 }
 
 func baseChoices(s *session, typed string) []refChoice {
-	all := []refChoice{{ref: "", text: s.base, dim: i18n.T("files.baseDefault"), accent: true}}
+	all := []refChoice{{ref: "", text: s.base, dim: i18n.Peek("files.baseDefault"), accent: true}}
 	if s.refs != nil {
 		add := func(list []string, kind string) {
 			for _, ref := range list {
@@ -158,9 +158,9 @@ func baseChoices(s *session, typed string) []refChoice {
 				}
 			}
 		}
-		add(s.refs.Branches, i18n.T("files.baseBranch"))
-		add(s.refs.Remotes, i18n.T("files.baseRemote"))
-		add(s.refs.Tags, i18n.T("files.baseTag"))
+		add(s.refs.Branches, i18n.Peek("files.baseBranch"))
+		add(s.refs.Remotes, i18n.Peek("files.baseRemote"))
+		add(s.refs.Tags, i18n.Peek("files.baseTag"))
 		for _, c := range s.refs.Commits {
 			all = append(all, refChoice{ref: c.SHA, text: c.SHA, dim: c.Subject})
 		}
@@ -223,7 +223,7 @@ type turnChoice struct {
 }
 
 func turnChoices(s *session, typed string) []turnChoice {
-	all := []turnChoice{{n: 0, text: i18n.T("files.turnLatest"), accent: true}}
+	all := []turnChoice{{n: 0, text: i18n.Peek("files.turnLatest"), accent: true}}
 	if s.refs != nil {
 		for i := len(s.refs.Turns) - 1; i >= 0; i-- {
 			t := s.refs.Turns[i]

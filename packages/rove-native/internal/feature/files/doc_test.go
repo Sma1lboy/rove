@@ -128,36 +128,36 @@ func TestChangesPanelPickerSearchLayout(t *testing.T) {
 	}
 	tt.Type("added")
 	tt.Frame()
-	if len(s.searchHits) != 2 || s.searchAt != 0 || !tt.HasText("1/2") {
-		t.Fatalf("search added: hits=%d at=%d texts=%q", len(s.searchHits), s.searchAt, tt.Texts())
+	if len(s.diffHits) != 2 || s.diffAt != 0 || !tt.HasText("1/2") {
+		t.Fatalf("search added: hits=%d at=%d texts=%q", len(s.diffHits), s.diffAt, tt.Texts())
 	}
 	if err := tt.Click("下一个匹配（enter）"); err != nil {
 		t.Fatal(err)
 	}
-	if s.searchAt != 1 || !tt.HasText("2/2") {
-		t.Fatalf("next hit: at=%d texts=%q", s.searchAt, tt.Texts())
+	if s.diffAt != 1 || !tt.HasText("2/2") {
+		t.Fatalf("next hit: at=%d texts=%q", s.diffAt, tt.Texts())
 	}
 	if err := tt.Click("下一个匹配（enter）"); err != nil {
 		t.Fatal(err)
 	}
-	if s.searchAt != 0 {
-		t.Fatalf("search did not wrap: at=%d", s.searchAt)
+	if s.diffAt != 0 {
+		t.Fatalf("search did not wrap: at=%d", s.diffAt)
 	}
 	if err := tt.Click("上一个匹配（shift+enter）"); err != nil {
 		t.Fatal(err)
 	}
-	if s.searchAt != 1 {
-		t.Fatalf("previous hit: at=%d", s.searchAt)
+	if s.diffAt != 1 {
+		t.Fatalf("previous hit: at=%d", s.diffAt)
 	}
 	s.searchQuery.Set("zzzz")
 	tt.Frame()
-	if len(s.searchHits) != 0 || !tt.HasText("无匹配") {
-		t.Fatalf("no-match state: hits=%d texts=%q", len(s.searchHits), tt.Texts())
+	if len(s.diffHits) != 0 || !tt.HasText("无匹配") {
+		t.Fatalf("no-match state: hits=%d texts=%q", len(s.diffHits), tt.Texts())
 	}
 	s.searchQuery.Set("x")
 	tt.Frame()
-	if len(s.searchHits) != 1 {
-		t.Fatalf("x hits = %d", len(s.searchHits))
+	if len(s.diffHits) != 1 {
+		t.Fatalf("x hits = %d", len(s.diffHits))
 	}
 	if m.isFolded(s, s.doc.byPath["gen.min.js"]) {
 		t.Fatalf("search did not unfold generated file")
@@ -167,8 +167,8 @@ func TestChangesPanelPickerSearchLayout(t *testing.T) {
 	}
 	tt.Key(0, ui.KeyEscape)
 	tt.Frame()
-	if s.searchQuery.Peek() != "" || len(s.searchHits) != 0 {
-		t.Fatalf("escape did not clear search: q=%q hits=%d", s.searchQuery.Peek(), len(s.searchHits))
+	if s.searchQuery.Peek() != "" || len(s.diffHits) != 0 {
+		t.Fatalf("escape did not clear search: q=%q hits=%d", s.searchQuery.Peek(), len(s.diffHits))
 	}
 
 	// Layout toggle: side by side, then stacked again.
@@ -511,7 +511,8 @@ func TestChangesPanelLiveErrorsAndSessions(t *testing.T) {
 	fb.rows = []diffFileRow{{Path: "a.go", Status: "M", Added: &one, Scope: "working"}, {Path: "b.go", Status: "M", Added: &one, Scope: "working"}}
 	app.Tasks.Set([]bridge.TaskRow{{ID: "t1", Label: "One", UpdatedAt: "2"}, {ID: "t2", Label: "Two", UpdatedAt: "1"}})
 	tt.Frame()
-	tt.Advance(600 * time.Millisecond)
+	tt.Advance(3200 * time.Millisecond)
+	tt.Frame()
 	if s.doc.kind != "error" || !tt.HasText("diff failed") {
 		t.Fatalf("error doc = %q texts=%q", s.doc.kind, tt.Texts())
 	}
@@ -551,7 +552,7 @@ func TestChangesPanelLiveErrorsAndSessions(t *testing.T) {
 	}
 	app.Selected.Set("t1")
 	tt.Frame()
-	if got := m.session("t1").doc; got.kind != "turnNone" {
+	if got := m.session("t1").doc; got.want != "turn||false|0" || len(got.blocks) != 1 || got.blocks[0].path != "a.go" {
 		t.Fatalf("t1 doc not kept: %+v", got)
 	}
 

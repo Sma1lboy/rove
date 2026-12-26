@@ -15,7 +15,6 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"github.com/egoist/mygo/ui/editor"
 
 	"rove-native/internal/bridge"
 	"rove-native/internal/i18n"

@@ -63,17 +63,19 @@ func changesFacts(app *state.App, m *Model, sess *session) {
 	files := len(sess.doc.blocks)
 	ui.Row().Style(s.Width(s.Fill), s.Height(24), s.Align(s.Center), s.Gap(4)).Children(func() {
 		factLine(app, true, func() string {
+			sess.rev.Get()
 			if files == 1 {
 				return fmt.Sprintf(i18n.T("files.totalsOne"), sess.doc.added, sess.doc.removed)
 			}
 			return fmt.Sprintf(i18n.T("files.totals"), files, sess.doc.added, sess.doc.removed)
 		})
 		factLine(app, false, func() string {
+			sess.rev.Get()
 			return fmt.Sprintf(i18n.T("files.viewedCount"), m.viewedCount(sess), files)
 		})
-		if shapeText(sess.doc.blocks) != "" {
-			factLine(app, false, func() string { return shapeText(sess.doc.blocks) })
-		}
+		ui.Show(func() bool { return len(sess.doc.blocks) >= 2 }, func() {
+			factLine(app, false, func() string { sess.rev.Get(); return shapeText(sess.doc.blocks) })
+		}, func() {})
 		ui.Box().Style(s.Grow(1))
 		if files > 1 {
 			iconButton(app, "file-next", "files.nextFile", "changes-next", func() { m.nextFile(sess) })
@@ -201,8 +203,6 @@ func refPanel(app *state.App, m *Model, sess *session) {
 	ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
 		ui.TextInput(sess.refQuery).
 			Placeholder(func() string { return i18n.T(placeholder) }).
-			Label(func() string { return i18n.T(placeholder) }).
-			Key("changes-ref-query").
 			OnTextKey(func(k ui.TextKey) bool {
 				switch k.Key {
 				case ui.KeyEscape:
@@ -219,6 +219,8 @@ func refPanel(app *state.App, m *Model, sess *session) {
 				}
 				return false
 			}).
+			Key("changes-ref-query").
+			Label(func() string { return i18n.T(placeholder) }).
 			AutoFocus().
 			Style(
 				s.Width(s.Fill), s.Height(28), s.Padding(2, 8), s.Radius(6),
@@ -407,11 +409,9 @@ func wsButton(app *state.App, sess *session) ui.Element {
 }
 
 func diffSearchRow(app *state.App, m *Model, sess *session) ui.Element {
-	ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(2)).Children(func() {
+	return ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(2)).Children(func() {
 		ui.TextInput(sess.searchQuery).
 			Placeholder(func() string { return i18n.T("files.searchHint") }).
-			Label(func() string { return i18n.T("files.search") }).
-			Key("changes-search").
 			OnTextKey(func(k ui.TextKey) bool {
 				switch k.Key {
 				case ui.KeyEscape:
@@ -429,6 +429,8 @@ func diffSearchRow(app *state.App, m *Model, sess *session) ui.Element {
 				}
 				return false
 			}).
+			Key("changes-search").
+			Label(func() string { return i18n.T("files.search") }).
 			Style(
 				s.Grow(1), s.MinWidth(0), s.Height(32), s.Padding(4, 28, 4, 32), s.Radius(8),
 				s.BorderWidth(1),
@@ -470,10 +472,10 @@ func diffSearchRow(app *state.App, m *Model, sess *session) ui.Element {
 		ui.Show(func() bool { return sess.searchQuery.Get() != "" }, func() {
 			ui.Text(func() string {
 				sess.rev.Get()
-				if len(sess.searchHits) == 0 {
+				if len(sess.diffHits) == 0 {
 					return i18n.T("files.searchNone")
 				}
-				return fmt.Sprintf(i18n.T("files.searchCount"), sess.searchAt+1, len(sess.searchHits))
+				return fmt.Sprintf(i18n.T("files.searchCount"), sess.diffAt+1, len(sess.diffHits))
 			}).Style(
 				s.FontSize(12), s.NoShrink(true), s.Padding(0, 4),
 				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
@@ -713,15 +715,20 @@ func docBlockView(app *state.App, m *Model, sess *session, path, hash string) ui
 		for _, line := range b.meta {
 			text := line
 			if note := readStub(line); note != nil {
-				text = noteText(note)
+				text = noteTextPeek(note)
 			}
 			docMetaLine(app, text)
 		}
 		if b.hasHunks && b.hasPatch {
 			ui.DynamicOn(func() string {
-				return fmt.Sprintf("%s|%d", b.hash, sess.layout.Get())
-			}, func(_ string) {
-				st := m.blockDiffState(sess, b, editor.DiffLayout(sess.layout.Get()))
+				return fmt.Sprint(sess.layout.Get())
+			}, func(k string) {
+				lay := editor.DiffUnified
+				var n int
+				if _, err := fmt.Sscanf(k, "%d", &n); err == nil {
+					lay = editor.DiffLayout(n)
+				}
+				st := m.blockDiffState(sess, b, lay)
 				m.applyBlockSearch(sess, b, st)
 				editor.DiffView(st).Style(s.Width(s.Fill))
 			})

@@ -143,8 +143,8 @@ type session struct {
 	refs      *diffRefsReply
 
 	searchQuery *ui.Signal[string]
-	searchHits  []docHit
-	searchAt    int
+	diffHits    []docHit
+	diffAt      int
 }
 
 type Model struct {

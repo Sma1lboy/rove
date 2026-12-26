@@ -320,28 +320,36 @@ func diffScopeArg(scope int, _ string) string {
 }
 
 func noteText(n *diffNote) string {
+	return noteTextWith(i18n.T, n)
+}
+
+func noteTextPeek(n *diffNote) string {
+	return noteTextWith(i18n.Peek, n)
+}
+
+func noteTextWith(t func(string) string, n *diffNote) string {
 	if n == nil {
-		return i18n.T("files.noContent")
+		return t("files.noContent")
 	}
 	switch n.Kind {
 	case "binary":
-		return i18n.T("files.diffBinary")
+		return t("files.diffBinary")
 	case "mode":
-		return fmt.Sprintf(i18n.T("files.diffMode"), n.From, n.To)
+		return fmt.Sprintf(t("files.diffMode"), n.From, n.To)
 	case "rename":
-		return fmt.Sprintf(i18n.T("files.diffRenamed"), n.From)
+		return fmt.Sprintf(t("files.diffRenamed"), n.From)
 	case "empty-file":
 		if n.Change == "added" {
-			return i18n.T("files.diffEmptyAdded")
+			return t("files.diffEmptyAdded")
 		}
-		return i18n.T("files.diffEmptyDeleted")
+		return t("files.diffEmptyDeleted")
 	case "large":
-		return i18n.T("files.diffLarge")
+		return t("files.diffLarge")
 	case "unlisted":
-		return i18n.T("files.diffUnlisted")
+		return t("files.diffUnlisted")
 	case "repo":
-		return i18n.T("files.diffRepo")
+		return t("files.diffRepo")
 	default:
-		return i18n.T("files.noContent")
+		return t("files.noContent")
 	}
 }

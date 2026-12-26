@@ -94,33 +94,33 @@ func (m *Model) searchQueryChanged(s *session, _ string) {
 }
 
 func (m *Model) resetSearch(s *session) {
-	if len(s.searchHits) == 0 && s.searchAt == 0 {
+	if len(s.diffHits) == 0 && s.diffAt == 0 {
 		return
 	}
-	s.searchHits = nil
-	s.searchAt = 0
+	s.diffHits = nil
+	s.diffAt = 0
 	m.applySearchMarks(s)
 }
 
 func (m *Model) recomputeSearch(s *session) {
 	q := s.searchQuery.Peek()
 	if q == "" || s.doc.kind != "diff" {
-		s.searchHits = nil
-		s.searchAt = 0
+		s.diffHits = nil
+		s.diffAt = 0
 		m.applySearchMarks(s)
 		m.bump(s)
 		return
 	}
-	s.searchHits = computeDocHits(s.doc.blocks, q)
-	if len(s.searchHits) == 0 {
-		s.searchAt = 0
+	s.diffHits = computeDocHits(s.doc.blocks, q)
+	if len(s.diffHits) == 0 {
+		s.diffAt = 0
 		m.applySearchMarks(s)
 		m.bump(s)
 		return
 	}
 	at := 0
 	top := m.topBlock(s)
-	for i, h := range s.searchHits {
+	for i, h := range s.diffHits {
 		if h.block >= top {
 			at = i
 			break
@@ -155,20 +155,20 @@ func (m *Model) topBlock(s *session) int {
 }
 
 func (m *Model) stepHit(s *session, by int) {
-	if len(s.searchHits) == 0 {
+	if len(s.diffHits) == 0 {
 		return
 	}
-	m.gotoHit(s, s.searchAt+by)
+	m.gotoHit(s, s.diffAt+by)
 }
 
 func (m *Model) gotoHit(s *session, i int) {
-	n := len(s.searchHits)
+	n := len(s.diffHits)
 	if n == 0 {
 		return
 	}
 	i = ((i % n) + n) % n
-	s.searchAt = i
-	h := s.searchHits[i]
+	s.diffAt = i
+	h := s.diffHits[i]
 	if h.block >= 0 && h.block < len(s.doc.blocks) {
 		b := s.doc.blocks[h.block]
 		if m.isFolded(s, b) {
@@ -195,21 +195,13 @@ func (m *Model) applySearchMarks(s *session) {
 
 func (m *Model) applyBlockSearch(s *session, b *docBlock, st *editor.DiffState) {
 	var extra []editor.DiffLineRange
-	var cur editor.DiffLineRange
-	hasCur := false
-	for i, h := range s.searchHits {
+	for _, h := range s.diffHits {
 		if h.header || h.path != b.path {
 			continue
 		}
-		r := editor.DiffLineRange{Side: h.side, Start: h.line, End: h.line + 1}
-		if i == s.searchAt {
-			cur, hasCur = r, true
-		} else {
-			extra = append(extra, r)
-		}
+		extra = append(extra, editor.DiffLineRange{Side: h.side, Start: h.line, End: h.line + 1})
 	}
 	st.SetExtraSelectedLines(extra)
-	st.SetSelectedLines(cur, hasCur)
 }
 
 func hitY(b *docBlock, h docHit) float32 {
