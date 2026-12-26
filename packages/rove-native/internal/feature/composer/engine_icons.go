@@ -18,8 +18,3 @@ type engineIcon struct {
 func engineIconEqual(a, b engineIcon) bool {
 	return a.svg == b.svg && a.img == b.img
 }
-
-func parseEngineIcon(icon *rawEngineIcon) engineIcon {
-	out := icons.ParseEngineIcon(icon)
-	return engineIcon{svg: out.SVG, img: out.Img}
-}
