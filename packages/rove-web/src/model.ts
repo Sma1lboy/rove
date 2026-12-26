@@ -10,6 +10,7 @@ import { markPerf, markSessionSwitch, startPerf } from "./lib/perf-marks.ts"
 import { requestRemembered } from "./lib/remembered.ts"
 import { type WithMods, fetchInstalledMods, installedMods, keepInstalledMods } from "./mods/installed-mods.ts"
 import { requestRows } from "./relay/rows.ts"
+import { beforeLayer, layerDepth, layersSuppressed } from "./shell/back/layers.ts"
 import { ArchivedSync } from "./shell/boot/archived-rows.ts"
 import {
   type StoredSelection,
@@ -25,7 +26,7 @@ import {
   saveSelection,
   scheduleIdle,
 } from "./shell/boot/boot-cache.ts"
-import { narrowPane } from "./shell/layout.ts"
+import { isNarrow, narrowPane } from "./shell/layout.ts"
 import { type Store, createStore } from "./store.ts"
 import { SELECTION_KEY, newSession, page, temporarySession, toast } from "./ui.ts"
 
@@ -184,6 +185,10 @@ export class AppModel {
   }
 
   select(taskId: string, tabId: string | null = null, reopen = false): void {
+    if (isNarrow() && !layersSuppressed()) {
+      const depth = layerDepth()
+      if (depth === 0 || (depth === 1 && (page.get() === "inbox" || page.get() === "more"))) beforeLayer()
+    }
     markSessionSwitch(taskId)
     this.onSelect()
     const intent = ++this.selectIntent
