@@ -1365,7 +1365,7 @@ func liveStatusRow(app *state.App, m *Model) {
 func composer(app *state.App, m *Model) {
 	h := m.composerHandle()
 	ui.Column().Style(
-		s.Width(s.Fill), s.Padding(8, 6, 21, 6), s.Align(s.Center),
+		s.Width(s.Fill), s.Padding(8, 6, 17, 6), s.Align(s.Center),
 	).Children(func() {
 		ui.Show(func() bool { return m.QuestionMoved != nil && m.QuestionMoved.Get() }, func() {
 			ui.Row().Key("chat-question-moved").Style(
