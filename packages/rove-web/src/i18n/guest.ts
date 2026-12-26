@@ -31,9 +31,12 @@ export const en = {
   },
   participant: {
     lead: "Invite a trusted colleague to join this one session live. They keep their own scroll position and draft, see the same replies, and can send messages directly without per-message approval.",
-    riskTitle: "Host access notice",
-    riskBody:
-      "Participants cannot approve tool prompts, switch sessions, or open a terminal, but sending prompts to an agent that runs shell commands can indirectly affect this computer. Chat roles are not an OS sandbox.",
+    riskSkipsTitle: "Participants can make the agent run commands here",
+    riskSkipsBody:
+      "This session was started with permission prompts off: one message from a participant is enough to run commands on this computer, and you are not asked first.",
+    riskUnknownTitle: "Participants could make the agent run commands here",
+    riskUnknownBody:
+      "Rove can't tell whether this session asks you first. Assume it doesn't: one message from a participant could be enough to run commands on this computer.",
     unsupported: "Direct participation isn't available for this session ({reason}). Use View & ask instead.",
     namePlaceholder: "Colleague's name (shown on their messages)",
     invite: "Create invite link",
@@ -113,9 +116,11 @@ export const zh: typeof en = {
   },
   participant: {
     lead: "邀请信任的同事共同参与这一个会话。对方保留自己的滚动与输入状态，实时看到同一条 Agent 回复，并可直接发话或排队，无需逐条审批。",
-    riskTitle: "宿主机风险提示",
-    riskBody:
-      "参与者不能审批权限弹窗、切换其他会话或直接控制终端，但直接给能运行 Shell 的 Agent 发话仍可能间接影响这台电脑。聊天角色不是系统沙箱。",
+    riskSkipsTitle: "参与者能让 Agent 在这台电脑上跑命令",
+    riskSkipsBody: "这个会话启动时关掉了权限确认：对方发一句话，Agent 就能直接在这台电脑上跑命令，不会先问你。",
+    riskUnknownTitle: "参与者可能让 Agent 在这台电脑上跑命令",
+    riskUnknownBody:
+      "Rove 判断不出这个会话跑命令前会不会先问你。请当作不会：对方发一句话，Agent 就能直接在这台电脑上跑命令。",
     unsupported: "当前会话暂不支持直接参与（{reason}）。请改用「普通访客」模式。",
     namePlaceholder: "同事称呼（会显示在对方的每条消息上）",
     invite: "生成参与链接",

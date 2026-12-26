@@ -51,7 +51,7 @@ Invite up to 8 trusted colleagues into one live session so you can read, scroll,
 
 1. Make sure `rove --web` is running and the session has started with an engine that supports structured history and input detection.
 2. Right-click the session → **More** → **Share session** → **Collaborate**.
-3. Read the host access notice, enter the colleague's display name, click **Create invite link**, and copy the one-time link.
+3. Read the warning about running commands, enter the colleague's display name, click **Create invite link**, and copy the one-time link.
 
 - **Three distinct roles, checked on every server request:**
   - **Owner:** full control of the session, permission/tool approvals, sharing, and revocation.
@@ -60,7 +60,9 @@ Invite up to 8 trusted colleagues into one live session so you can read, scroll,
 - **Hard boundaries & host risk:**
   - Participant messages are wrapped with a `[ROVE PARTICIPANT …]` attribution block and never impersonate the owner or carry owner authorization.
   - Participants cannot approve permission prompts/gates, switch sessions, read other workspaces, edit settings, or access a raw PTY/terminal. When the session is waiting for an approval prompt, delivery pauses and shows that only the owner can confirm.
-  - Sending prompts to an agent that can run shell commands and edit files can still indirectly affect your computer. **Chat roles are not an OS sandbox.** Sessions on engines where Rove cannot reliably distinguish approval menus from the message box refuse direct participation and stay on the ordinary guest confirmation path.
+  - **A participant's message can make the agent run commands on your computer.** Keeping approvals to the owner only helps while the session asks for them. A session started with permission prompts off (`--dangerously-skip-permissions` or `--permission-mode bypassPermissions` in Claude Code, `--dangerously-bypass-approvals-and-sandbox` in Codex) never asks, so one message is enough. Rove starts engines this way unless you turn off **Settings → Engines → Skip permission prompts**.
+  - The invite dialog says so when it finds such a flag on the running engine. In every other case it tells you to assume the same, because the engine's own config or a mode change inside the session can also turn prompts off.
+  - Chat roles are not an OS sandbox. Sessions on engines where Rove cannot reliably distinguish approval menus from the message box refuse direct participation and stay on the ordinary guest confirmation path.
 - **Revocation:** clicking **Revoke** for a participant immediately closes their active sockets, rejects reconnects with their old link/token, and drops any of their unsent queued messages before delivery (messages already mid-paste cannot be recalled and the toast says so).
 
 Both guest and participant links travel through the [encrypted relay](WEB-SECURITY.md#through-an-encrypted-relay) in isolated rooms and survive a `rove --web` restart. The TUI has no menu item to create share links yet.
