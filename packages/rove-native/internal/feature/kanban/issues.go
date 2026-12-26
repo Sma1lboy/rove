@@ -650,12 +650,12 @@ func issuesHeader(app *state.App, m *IssuesModel) {
 		s.BorderWidth(0, 0, 1, 0), s.BorderColor(func() s.Color { return app.Palette.Get().LineFaint }),
 	).Children(func() {
 		ui.Text(func() string { return i18nT("issues.title") }).Style(
-			s.FontSize(18), s.FontWeight(s.Bold), s.SingleLine(true),
+			s.FontSize(typeScale(app).Display), s.FontWeight(s.Bold), s.SingleLine(true),
 			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 		)
 		if note != "" {
 			ui.Text(func() string { return note }).Style(
-				s.FontSize(12), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+				s.FontSize(typeScale(app).Meta), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 			)
 		}
 		ui.Box().Style(s.Grow(1))
@@ -684,7 +684,7 @@ func issuesHeader(app *state.App, m *IssuesModel) {
 				).OnClick(func() { m.SetSource(src) }).Key(key).Role(ui.RoleButton).
 					Label(func() string { return i18nT(labelKey) }).Children(func() {
 					ui.Text(func() string { return i18nT(labelKey) }).Style(
-						s.FontSize(12), s.FontWeight(s.Medium), s.SingleLine(true),
+						s.FontSize(typeScale(app).Meta), s.FontWeight(s.Medium), s.SingleLine(true),
 						s.TextColor(func() s.Color {
 							if active {
 								return app.Palette.Get().Paper
@@ -717,7 +717,7 @@ func issuesRepoPicker(app *state.App, m *IssuesModel) {
 		}
 	}, ui.PopoverMenuButtonOptions{Open: open}).Key("issues-repo").Role(ui.RoleButton).Label(func() string { return baseName(repo) }).
 		Children(func() {
-			ui.Text(func() string { return baseName(repo) }).Style(s.FontSize(12), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Ink }))
+			ui.Text(func() string { return baseName(repo) }).Style(s.FontSize(typeScale(app).Meta), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Ink }))
 			icons.Icon("chevron-down").Style(s.Width(12), s.Height(12), s.TextColor(func() s.Color { return app.Palette.Get().Muted }))
 		})
 }
@@ -784,12 +784,12 @@ func issuesBody(app *state.App, m *IssuesModel) {
 					Children(func() {
 						ui.Row().Style(s.Width(s.Fill), s.Gap(10), s.Align(s.Center)).Children(func() {
 							ui.Text(func() string { return it.Title }).Style(
-								s.FontSize(13), s.FontWeight(s.Medium), s.Grow(1), s.SingleLine(true),
+								s.FontSize(typeScale(app).Body), s.FontWeight(s.Medium), s.Grow(1), s.SingleLine(true),
 								s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 							)
 							if age := updatedAge(it.UpdatedAt); age != "" {
 								ui.Text(age).Style(
-									s.FontSize(11), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+									s.FontSize(typeScale(app).Meta), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 								)
 							}
 						})
@@ -806,7 +806,7 @@ func issuesBody(app *state.App, m *IssuesModel) {
 								bits = append(bits, it.Labels[:n]...)
 							}
 							ui.Text(strings.Join(bits, " · ")).Style(
-								s.FontSize(11), s.SingleLine(true), s.Grow(1),
+								s.FontSize(typeScale(app).Meta), s.SingleLine(true), s.Grow(1),
 								s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 							)
 							if linked != "" {
@@ -815,7 +815,7 @@ func issuesBody(app *state.App, m *IssuesModel) {
 									title = linked
 								}
 								ui.Text(fill("issues.linkedChip", "title", title)).Style(
-									s.FontSize(11), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Accent }),
+									s.FontSize(typeScale(app).Meta), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Accent }),
 								)
 							}
 						})
@@ -823,7 +823,7 @@ func issuesBody(app *state.App, m *IssuesModel) {
 			}
 			if notice := m.Notice.Get(); notice != "" {
 				ui.Text(func() string { return notice }).Style(
-					s.FontSize(12), s.Padding(8, 4), s.Wrap(true), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+					s.FontSize(typeScale(app).Meta), s.Padding(8, 4), s.Wrap(true), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 				)
 			}
 		})
@@ -851,7 +851,7 @@ func issuesReviews(app *state.App, m *IssuesModel) {
 		issuesEmpty(app, i18nP("issues.review.empty"), "")
 		if reply.Other > 0 {
 			ui.Text(func() string { return fill("issues.review.other", "count", strconv.Itoa(reply.Other)) }).Style(
-				s.FontSize(12), s.Padding(0, 24), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+				s.FontSize(typeScale(app).Meta), s.Padding(0, 24), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 			)
 		}
 		return
@@ -877,12 +877,12 @@ func issuesReviews(app *state.App, m *IssuesModel) {
 					Children(func() {
 						ui.Row().Style(s.Width(s.Fill), s.Gap(10), s.Align(s.Center)).Children(func() {
 							ui.Text(func() string { return it.Title }).Style(
-								s.FontSize(13), s.FontWeight(s.Medium), s.Grow(1), s.SingleLine(true),
+								s.FontSize(typeScale(app).Body), s.FontWeight(s.Medium), s.Grow(1), s.SingleLine(true),
 								s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 							)
 							if age := updatedAge(it.CreatedAt); age != "" {
 								ui.Text(age).Style(
-									s.FontSize(11), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+									s.FontSize(typeScale(app).Meta), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 								)
 							}
 							primaryButton(app, "issues-review:"+strconv.Itoa(it.Number), func() string { return i18nT("issues.review.start") }, func() bool {
@@ -913,11 +913,11 @@ func issuesReviews(app *state.App, m *IssuesModel) {
 								bits = append(bits, i18nP("issues.review.checksPending"))
 							}
 							ui.Text(strings.Join(bits, " · ")).Style(
-								s.FontSize(11), s.SingleLine(true), s.Grow(1),
+								s.FontSize(typeScale(app).Meta), s.SingleLine(true), s.Grow(1),
 								s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 							)
 							ui.Text("+"+strconv.Itoa(it.Additions)+" −"+strconv.Itoa(it.Deletions)).Style(
-								s.FontSize(11), s.SingleLine(true),
+								s.FontSize(typeScale(app).Meta), s.SingleLine(true),
 								s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 							)
 						})
@@ -925,12 +925,12 @@ func issuesReviews(app *state.App, m *IssuesModel) {
 			}
 			if reply.Other > 0 {
 				ui.Text(func() string { return fill("issues.review.other", "count", strconv.Itoa(reply.Other)) }).Style(
-					s.FontSize(12), s.Padding(8, 4), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+					s.FontSize(typeScale(app).Meta), s.Padding(8, 4), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 				)
 			}
 			if notice := m.ReviewNotice.Get(); notice != "" {
 				ui.Text(func() string { return notice }).Style(
-					s.FontSize(12), s.Padding(4), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+					s.FontSize(typeScale(app).Meta), s.Padding(4), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 				)
 			}
 		})
@@ -944,7 +944,7 @@ func issuesEmpty(app *state.App, text, action string, clicks ...func()) {
 	}
 	ui.Column().Style(s.Width(s.Fill), s.Grow(1), s.Align(s.Center), s.Justify(s.Center), s.Gap(10), s.Padding(32)).Children(func() {
 		ui.Text(func() string { return text }).Style(
-			s.FontSize(13), s.Wrap(true), s.Align(s.Center),
+			s.FontSize(typeScale(app).Body), s.Wrap(true), s.Align(s.Center),
 			s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 		)
 		if action != "" && onClick != nil {
@@ -956,7 +956,7 @@ func issuesEmpty(app *state.App, text, action string, clicks ...func()) {
 func issuesError(app *state.App, m *IssuesModel, text string, retry func()) {
 	ui.Row().Style(s.Width(s.Fill), s.Padding(14, 24), s.Gap(10), s.Align(s.Center)).Children(func() {
 		ui.Text(func() string { return text }).Style(
-			s.FontSize(13), s.Grow(1), s.Wrap(true), s.TextColor(func() s.Color { return app.Palette.Get().Error }),
+			s.FontSize(typeScale(app).Body), s.Grow(1), s.Wrap(true), s.TextColor(func() s.Color { return app.Palette.Get().Error }),
 		)
 		linkButton(app, "issues-retry", func() string { return i18nT("issues.reload") }, retry, app.Palette.Get().Accent)
 	})
