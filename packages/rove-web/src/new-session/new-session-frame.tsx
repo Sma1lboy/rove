@@ -80,7 +80,7 @@ export function HandoffComposer({
   const submitting = useRef(false)
   const [error, setError] = useState<string | null>(null)
   const [status, setStatus] = useState<"loading" | "ready" | "failed" | "missing">("loading")
-  const uploads = useAttachments(model, setError, undefined, taskId)
+  const uploads = useAttachments(model, undefined, taskId)
   const { attachments, attach, ready } = uploads
   const scroller = useKeyboardScroll(`${prompt.length}:${attachments.length}`)
   const engine = engines.find((e) => e.id === target && e.ready !== false)
@@ -227,13 +227,13 @@ export function ActionCard({
   const grow = useGrow(prompt, area)
   const returnField = useReturnField(grow)
   const field = usePromptField({ onChange: setPrompt, onEnter: () => area.current?.form?.requestSubmit() })
-  const { attachments, attach, remove } = uploads
+  const { attachments, attach, remove, retry } = uploads
   useEffect(() => {
     if (!count && window.matchMedia("(pointer: fine)").matches) area.current?.focus()
   }, [count])
   return (
     <div className={C.CARD}>
-      <AttachmentThumbs attachments={attachments} onRemove={remove} returnFocus={area} />
+      <AttachmentThumbs attachments={attachments} onRemove={remove} onRetry={retry} returnFocus={area} />
       <div className={C.PROMPT_BOX}>
         <textarea
           ref={picker ? returnField : grow}

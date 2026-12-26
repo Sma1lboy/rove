@@ -30,6 +30,7 @@ import {
 } from "../transcript/attachments.tsx"
 import { useChatPicker } from "../transcript/chat-tools.tsx"
 import { usePromptField } from "../transcript/prompt-field.ts"
+import { UploadFailure } from "../transcript/uploads/errors.ts"
 import { toast } from "../ui.ts"
 import { COMPOSER_LAYER, ClipGlyph, TermComposerBar } from "../ui/chat/term-composer.tsx"
 import { HINT } from "../ui/controls/text.ts"
@@ -125,9 +126,8 @@ export function GroupComposer({
   const replyNow = useRef(reply)
   replyNow.current = reply
   const field = fieldRef ?? own
-  const { attachments, attach, remove, ready, uploading, restore, clear } = useAttachments(
+  const { attachments, attach, remove, retry, ready, uploading, restore, clear } = useAttachments(
     model,
-    (message) => toast(message, "error"),
     `rove.web.attach.${key}`,
   )
   const fileDrop = useFileDrop(attach)
@@ -236,11 +236,13 @@ export function GroupComposer({
     } catch (err) {
       const why = err instanceof Error ? err.message : ""
       setFailed(
-        /Unknown group/.test(why)
-          ? t("bots.groupGone")
-          : /not found/.test(why)
-            ? t("bots.quoteMissing")
-            : t("bots.groupSendError"),
+        err instanceof UploadFailure
+          ? why
+          : /Unknown group/.test(why)
+            ? t("bots.groupGone")
+            : /not found/.test(why)
+              ? t("bots.quoteMissing")
+              : t("bots.groupSendError"),
       )
     } finally {
       uploaded()
@@ -312,7 +314,9 @@ export function GroupComposer({
         busy={sending}
         drop={fileDrop.drop}
         attached={
-          attachments.length > 0 && <AttachmentThumbs attachments={attachments} onRemove={remove} returnFocus={field} />
+          attachments.length > 0 && (
+            <AttachmentThumbs attachments={attachments} onRemove={remove} onRetry={retry} returnFocus={field} />
+          )
         }
         attach={
           <>

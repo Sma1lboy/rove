@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, test } from "bun:test"
 import { BridgeClient } from "../src/bridge.ts"
+import { fakeIndexedDB } from "./fixtures/fake-idb.ts"
 
 class FakeSocket {
   static readonly OPEN = 1
@@ -31,6 +32,8 @@ const saved = {
   window: globalThis.window,
   document: globalThis.document,
   localStorage: globalThis.localStorage,
+  sessionStorage: globalThis.sessionStorage,
+  indexedDB: globalThis.indexedDB,
 }
 const store = new Map<string, string>()
 let timers = 0
@@ -65,6 +68,8 @@ afterEach(() => {
     window: saved.window,
     document: saved.document,
     localStorage: saved.localStorage,
+    sessionStorage: saved.sessionStorage,
+    indexedDB: saved.indexedDB,
   })
 })
 
@@ -83,6 +88,35 @@ test("a 4401 close forgets the token and stops retrying", async () => {
   expect(store.has("rove.bridge.token")).toBe(false)
   expect(timers).toBe(0)
   expect(FakeSocket.all).toHaveLength(1)
+})
+
+test("a 4401 close also clears cached attachment photos", async () => {
+  const idb = fakeIndexedDB()
+  const attach = new Map<string, string>([
+    ["rove.web.attach.T1/tab-1.pending", "[]"],
+    ["rove.web.attach.T1/tab-1", "[]"],
+  ])
+  Object.assign(globalThis, {
+    indexedDB: idb.factory,
+    sessionStorage: {
+      get length() {
+        return attach.size
+      },
+      key: (i: number) => [...attach.keys()][i] ?? null,
+      getItem: (k: string) => attach.get(k) ?? null,
+      setItem: (k: string, v: string) => void attach.set(k, v),
+      removeItem: (k: string) => void attach.delete(k),
+    },
+  })
+  const client = new BridgeClient("ws://x/ws", "t")
+  client.start()
+  FakeSocket.all[0]?.open()
+  FakeSocket.all[0]?.answerHello()
+  await Promise.resolve()
+  FakeSocket.all[0]?.onclose?.({ code: 4401 })
+  for (let i = 0; i < 5; i++) await Promise.resolve()
+  expect(idb.cleared()).toBe(1)
+  expect(attach.size).toBe(0)
 })
 
 test("an ordinary drop still reconnects", async () => {

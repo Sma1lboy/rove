@@ -4,6 +4,7 @@ import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { draftKey, getDraft, setDraft } from "../terminal/composer/term-drafts.ts"
 import { type StartFailure, startFailureOf } from "../terminal/failure/engine-failure.tsx"
+import { UploadFailure } from "../transcript/uploads/errors.ts"
 import { type NewSessionStart, newSession, toast } from "../ui.ts"
 import { ATTACHMENTS_KEY, keepDraft, promptDraft } from "./new-session-draft.ts"
 import { startError } from "./new-session-machine.tsx"
@@ -180,7 +181,7 @@ export function useLeaveOnOpen(
             if (!current || current === "[]") sessionStorage.setItem(attachmentsKey, keptAttachments.current)
           } catch {}
         }
-        toast(startError(err), "error")
+        if (!(err instanceof UploadFailure)) toast(startError(err), "error")
       }
     }
   return { open, guard, left: () => typed.current !== null }

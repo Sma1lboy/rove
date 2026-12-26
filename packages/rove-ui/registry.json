@@ -1266,7 +1266,7 @@
       "title": "Attachments",
       "description": "A row of attached files as thumbnails you can remove, and the bottom sheet a phone opens to add photos, take a picture or choose files. A picture fades into its square once loaded, and one that fails to load shows as a file.",
       "dependencies": ["@tabler/icons-react"],
-      "registryDependencies": ["@rove/theme", "@rove/icons", "@rove/phone", "@rove/sheet"],
+      "registryDependencies": ["@rove/theme", "@rove/button", "@rove/icons", "@rove/phone", "@rove/sheet"],
       "files": [
         {
           "path": "src/attach.tsx",

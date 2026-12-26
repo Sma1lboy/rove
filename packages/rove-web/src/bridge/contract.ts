@@ -8,6 +8,7 @@ export interface Hello {
   readonly peer?: { readonly surface: "web" | "phone"; readonly local: boolean }
   readonly localProxy?: boolean
   readonly inputOnce?: boolean
+  readonly attachments?: { readonly resume?: boolean; readonly sha256?: boolean }
   readonly relayPreviews?: boolean
   readonly relay?: string
   readonly guest?: { readonly taskId: string; readonly title: string; readonly expiresAt: string }

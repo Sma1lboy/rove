@@ -49,7 +49,7 @@ export function ForkComposer({ model, taskId, seed }: SourceProps) {
   const setPrompt = (text: string) => form.patch({ prompt: text })
   const { busy, error, failure, setError, run } = useSessionAttempt(model.client)
   const sets = useEngineSets(choice.engines, choice.engine)
-  const uploads = useAttachments(model, setError, undefined, taskId)
+  const uploads = useAttachments(model, undefined, taskId)
   const { attachments, attach, ready } = uploads
 
   const scroller = useKeyboardScroll(`${prompt.length}:${attachments.length}`)

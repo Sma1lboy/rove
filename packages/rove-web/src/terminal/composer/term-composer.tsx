@@ -37,6 +37,7 @@ import { usePromptField } from "../../transcript/prompt-field.ts"
 import { cancelFollowUp, putBack } from "../../transcript/queue/follow-ups.ts"
 import { QueueList, reclaimQueued, useQueue } from "../../transcript/queue/queue-list.tsx"
 import { backInComposer } from "../../transcript/rewind/set-aside.ts"
+import { UploadFailure } from "../../transcript/uploads/errors.ts"
 import { toast } from "../../ui.ts"
 import {
   COMPOSER_LAYER,
@@ -109,7 +110,7 @@ export function TermComposer({
   useHeadlessLive(model, taskId, tabId, !chat && bot)
   const live = useStore(headlessLive)[liveKey(taskId, tabId)]
   const queue = useQueue(model, taskId, tabId, task?.tabStatus?.[tabId], live?.ask != null)
-  const files = useAttachments(model, (message) => toast(message, "error"), `rove.web.attach.${key}`, taskId)
+  const files = useAttachments(model, `rove.web.attach.${key}`, taskId)
   const { attachments, ready, uploading, clear } = files
   const attach = (picked: Iterable<File>) => {
     acted.current = true
@@ -275,7 +276,7 @@ export function TermComposer({
     } catch (err) {
       if (!released && err instanceof BridgeRequestError && err.code === "QUESTION_CHANGED") tellQuestionMoved(key)
       else if (startFailureOf(err)) void model.refreshTabsNow(taskId)
-      else if (!released) toast(sendError(err), "error")
+      else if (!released && !(err instanceof UploadFailure)) toast(sendError(err), "error")
       return chat && released
     } finally {
       uploaded()
@@ -356,7 +357,9 @@ export function TermComposer({
       }
       busy={busy && !chat}
       attached={
-        attachments.length > 0 && <AttachmentThumbs attachments={attachments} onRemove={remove} returnFocus={field} />
+        attachments.length > 0 && (
+          <AttachmentThumbs attachments={attachments} onRemove={remove} onRetry={files.retry} returnFocus={field} />
+        )
       }
       attach={
         <AttachPicker
