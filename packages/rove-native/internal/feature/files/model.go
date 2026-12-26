@@ -126,6 +126,10 @@ type session struct {
 	treeSel    string
 
 	query         *ui.Signal[string]
+	nameMode      bool
+	nameQuery     *ui.Signal[string]
+	nameHits      []findHit
+	nameSeq       int
 	searchSeq     int
 	searchCancel  func()
 	searchHits    []findHit
@@ -327,6 +331,7 @@ func (m *Model) session(id string) *session {
 			id:          id,
 			rev:         ui.NewSignal(0),
 			query:       ui.NewSignal(""),
+			nameQuery:   ui.NewSignal(""),
 			scope:       ui.NewSignal(scopeWorking),
 			ws:          ui.NewSignal(false),
 			layout:      ui.NewSignal(int(editor.DiffUnified)),

@@ -125,7 +125,12 @@ func view(app *state.App, m *Model, kind panelKind) {
 }
 
 func filesBody(app *state.App, m *Model, sess *session) {
-	ui.Watch(sess.query.Get, func(q, _ string) { m.queryChanged(sess, q) })
+	ui.Watch(sess.query.Get, func(q, _ string) {
+		if !sess.nameMode {
+			m.queryChanged(sess, q)
+		}
+	})
+	ui.Watch(sess.nameQuery.Get, func(q, _ string) { m.nameQueryChanged(sess, q) })
 	ui.Column().Style(
 		s.Grow(1), s.MinHeight(0), s.Width(s.Fill),
 		s.Padding(6, 4, 6, 2),
@@ -163,16 +168,29 @@ func filesTreeColumn(app *state.App, m *Model, sess *session) {
 	var input ui.Element
 	ui.Column().Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0)).Children(func() {
 		ui.Column().Style(s.Width(s.Fill), s.Padding(0, 0, 8, 0)).Children(func() {
-			searchField(app, sess.query, "files-search", "files.searchLabel", "files.searchPlaceholder",
-				func(focused bool) { m.searchFocus(sess, focused) },
-				func() bool {
-					if sess.searchOpen {
-						sess.searchOpen = false
-						m.bump(sess)
-						return true
-					}
-					return false
-				}).Ref(&input)
+			ui.DynamicOn(func() string {
+				sess.rev.Get()
+				if sess.nameMode {
+					return "name"
+				}
+				return "content"
+			}, func(kind string) {
+				if kind == "name" {
+					searchField(app, sess.nameQuery, "files-name-search", "files.searchNameLabel", "files.searchNamePlaceholder",
+						func(bool) {}, func() bool { return false }).Ref(&input)
+					return
+				}
+				searchField(app, sess.query, "files-search", "files.searchLabel", "files.searchPlaceholder",
+					func(focused bool) { m.searchFocus(sess, focused) },
+					func() bool {
+						if sess.searchOpen {
+							sess.searchOpen = false
+							m.bump(sess)
+							return true
+						}
+						return false
+					}).Ref(&input)
+			})
 		})
 		focusSearch := func() {
 			if input.Valid() {
@@ -184,15 +202,22 @@ func filesTreeColumn(app *state.App, m *Model, sess *session) {
 		}, func() {})
 		ui.Show(func() bool {
 			sess.rev.Get()
-			return sess.query.Get() != "" || (sess.searchOpen && len(sess.recent) > 0)
+			return sess.nameMode
 		}, func() {
-			searchList(app, m, sess)
+			nameSearchList(app, m, sess)
 		}, func() {
-			filesChangesStrip(app, m, sess)
-			filesHead(app, m, sess, focusSearch)
-			ui.Show(func() bool { sess.rev.Get(); return sess.treeOpen }, func() {
-				treeView(app, m, sess, focusSearch)
-			}, func() {})
+			ui.Show(func() bool {
+				sess.rev.Get()
+				return sess.query.Get() != "" || (sess.searchOpen && len(sess.recent) > 0)
+			}, func() {
+				searchList(app, m, sess)
+			}, func() {
+				filesChangesStrip(app, m, sess)
+				filesHead(app, m, sess, focusSearch)
+				ui.Show(func() bool { sess.rev.Get(); return sess.treeOpen }, func() {
+					treeView(app, m, sess, focusSearch)
+				}, func() {})
+			})
 		})
 	})
 }
