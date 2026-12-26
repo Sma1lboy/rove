@@ -32,12 +32,9 @@ export const appearanceEn = {
   railRowHeight: "Sidebar row height",
   railRowHeightNote: "Pixels. Touch screens keep larger rows.",
   fontThemePlaceholder: "Theme ({font})",
-  fontTooLong:
-    "{setting}: use a font name of at most 200 characters, such as {example}. Blank uses the default font.",
-  fontBadChars:
-    "{setting}: use a font name without ; { } or control characters, such as {example}. Blank uses the default font.",
-  fontInvalid:
-    "{setting}: use a font name such as {example}, up to 200 characters, without ; { } or control characters. Blank uses the default font.",
+  fontTooLong: "{setting} takes at most 200 characters.",
+  fontBadChars: "{setting} can't contain ; { } or control characters.",
+  fontInvalid: "{setting} needs a font name, such as {example}.",
   fontClear: "Reset font to default",
   taskColorsNote: "Gives each session its own hue on the working border and in the list.",
   colorblindNote: "Shows added and removed lines in blue and red instead of green and red.",
@@ -111,9 +108,9 @@ export const appearanceZh: typeof appearanceEn = {
   railRowHeight: "侧栏行高",
   railRowHeightNote: "单位像素。触屏上保持更高的行。",
   fontThemePlaceholder: "主题（{font}）",
-  fontTooLong: "{setting}：字体名称最多 200 个字符，例如 {example}。留空用默认字体。",
-  fontBadChars: "{setting}：字体名称不能包含 ; { } 或控制字符，例如 {example}。留空用默认字体。",
-  fontInvalid: "{setting}：请输入字体名称，例如 {example}，最多 200 个字符，不能包含 ; { } 或控制字符。留空用默认字体。",
+  fontTooLong: "{setting}最多 200 个字符。",
+  fontBadChars: "{setting}不能包含 ; { } 或控制字符。",
+  fontInvalid: "{setting}要填字体名称，例如 {example}。",
   fontClear: "恢复默认字体",
   taskColorsNote: "让每个会话在工作边框和列表里有自己的色调。",
   colorblindNote: "新增和删除的行用蓝色和红色，而不是绿色和红色。",
