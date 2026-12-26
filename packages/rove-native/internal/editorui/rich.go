@@ -15,12 +15,13 @@ import (
 )
 
 type RichView struct {
-	App      *state.App
-	Doc      *textdoc.TextDoc
-	Name     string
-	RT       *richtext.Document
-	last     string
-	applying bool
+	App     *state.App
+	Doc     *textdoc.TextDoc
+	Name    string
+	RT      *richtext.Document
+	last    string
+	md      mdDoc
+	version uint64
 
 	StyleOpen   *ui.Signal[bool]
 	LinkOpen    *ui.Signal[bool]
@@ -33,34 +34,47 @@ type RichView struct {
 }
 
 func NewRichView(app *state.App, doc *textdoc.TextDoc, name string) *RichView {
-	text := doc.State.Peek().Text
 	v := &RichView{
 		App: app, Doc: doc, Name: name,
-		RT:        richtext.NewDocument(richtext.ParseMarkdown(text)),
-		last:      text,
 		StyleOpen: ui.NewSignal(false), LinkOpen: ui.NewSignal(false),
 		InsertOpen: ui.NewSignal(false), OutlineOpen: ui.NewSignal(false),
 		FindOpen: ui.NewSignal(false), LinkURL: ui.NewSignal(""),
 		Query: ui.NewSignal(""), FindCase: ui.NewSignal(false),
 	}
+	v.load(doc.State.Peek().Text)
 	return v
 }
 
+func (v *RichView) load(src string) {
+	md, text := openMarkdown(src)
+	v.md, v.last = md, src
+	if v.RT == nil {
+		v.RT = richtext.NewDocument(text)
+		v.RT.SetSelection(0, 0)
+	} else {
+		v.RT.SetText(text)
+	}
+	v.version = v.RT.Version()
+}
+
+// sync takes text that came from outside the editor, such as another writer's.
 func (v *RichView) sync() {
+	v.changed()
 	st := v.Doc.State.Get()
 	if st.Phase == textdoc.PhaseReady && st.Text != v.last {
-		v.last = st.Text
-		v.applying = true
-		v.RT.SetText(richtext.ParseMarkdown(st.Text))
-		v.applying = false
+		v.load(st.Text)
 	}
 }
 
+// changed hands the editor's text to the document after any edit, typed or
+// made by a toolbar.
 func (v *RichView) changed() {
-	if v.applying {
+	if v.RT.Version() == v.version || v.Doc.State.Peek().Phase != textdoc.PhaseReady {
 		return
 	}
-	md := v.RT.Text().Markdown()
+	v.version = v.RT.Version()
+	// An undo back to the loaded text writes the file as it was.
+	md := v.md.save(v.RT.Text())
 	if md == v.last {
 		return
 	}
@@ -70,6 +84,7 @@ func (v *RichView) changed() {
 
 func (v *RichView) Element(readOnly bool) ui.Element {
 	ui.AfterFrame(v.sync)
+	ui.OnCleanup(v.changed)
 	ui.Watch(v.Doc.State.Get, func(_, _ textdoc.State) { v.sync() })
 	opts := richtext.EditorOptions{
 		Label:       v.Name,
