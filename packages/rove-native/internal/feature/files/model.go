@@ -86,27 +86,6 @@ type fileContent struct {
 	imgH      int
 }
 
-type diffView struct {
-	seq     int
-	path    string
-	want    string
-	loading bool
-	hasData bool
-	kind    string
-	text    string
-	note    *diffNote
-	errMsg  string
-	refErr  string
-	hash    string
-
-	diffState *editor.DiffState
-	diffHash  string
-	diffPath  string
-
-	codeState *editor.State
-	codePath  string
-}
-
 type session struct {
 	id  string
 	rev *ui.Signal[int]
@@ -143,9 +122,29 @@ type session struct {
 
 	scope  *ui.Signal[int]
 	ws     *ui.Signal[bool]
-	chosen string
-	diff   diffView
-	seq    int
+	docSig string
+
+	doc         docView
+	docSeq      int
+	docList     *ui.ListElement[docItem, string]
+	layout      *ui.Signal[int]
+	foldChoice  map[string]bool
+	marks       map[string]string
+	blockStates map[string]*blockState
+	pickedBase  string
+	turnPick    int
+	turnShown   *turnInfo
+
+	menuOpen  *ui.Signal[bool]
+	menuPanel *ui.Signal[int]
+	refQuery  *ui.Signal[string]
+	refsBusy  bool
+	refsErr   string
+	refs      *diffRefsReply
+
+	searchQuery *ui.Signal[string]
+	diffHits    []docHit
+	diffAt      int
 }
 
 type Model struct {
@@ -223,14 +222,22 @@ func (m *Model) session(id string) *session {
 	s := m.sessions[id]
 	if s == nil {
 		s = &session{
-			id:         id,
-			rev:        ui.NewSignal(0),
-			query:      ui.NewSignal(""),
-			scope:      ui.NewSignal(scopeWorking),
-			ws:         ui.NewSignal(false),
-			expanded:   map[string]bool{},
-			treeOpen:   true,
-			fileStates: map[string]fileState{},
+			id:          id,
+			rev:         ui.NewSignal(0),
+			query:       ui.NewSignal(""),
+			scope:       ui.NewSignal(scopeWorking),
+			ws:          ui.NewSignal(false),
+			layout:      ui.NewSignal(int(editor.DiffUnified)),
+			menuOpen:    ui.NewSignal(false),
+			menuPanel:   ui.NewSignal(panelScopes),
+			refQuery:    ui.NewSignal(""),
+			searchQuery: ui.NewSignal(""),
+			expanded:    map[string]bool{},
+			treeOpen:    true,
+			fileStates:  map[string]fileState{},
+			foldChoice:  map[string]bool{},
+			marks:       map[string]string{},
+			blockStates: map[string]*blockState{},
 		}
 		m.sessions[id] = s
 	}
@@ -295,13 +302,9 @@ func (m *Model) setPalettes(p theme.Palettes) {
 		s.content.editor.Theme = m.edTheme
 		s.content.editor.Refresh()
 	}
-	if d := &s.diff; d.diffState != nil {
-		d.diffState.Theme = m.edTheme
-		d.diffState.Refresh()
-	}
-	if d := &s.diff; d.codeState != nil {
-		d.codeState.Theme = m.edTheme
-		d.codeState.Refresh()
+	for _, bs := range s.blockStates {
+		bs.st.Theme = m.edTheme
+		bs.st.Refresh()
 	}
 }
 
@@ -341,7 +344,7 @@ func (m *Model) focus(id string, kind panelKind) {
 		}
 	case panelChanges:
 		m.ensureDiffFiles(s)
-		m.ensureChosen(s)
+		m.ensureDoc(s)
 	}
 	m.startPoll()
 }
@@ -404,7 +407,7 @@ func (m *Model) pollTick() {
 			m.refreshContent(s)
 		case panelChanges:
 			m.loadDiffFiles(s, false)
-			m.refreshChosenDiff(s)
+			m.refreshDoc(s)
 		}
 	}
 	m.schedulePoll()
@@ -427,7 +430,7 @@ func (m *Model) touched() {
 		m.refreshContent(s)
 	case panelChanges:
 		m.loadDiffFiles(s, true)
-		m.refreshChosenDiff(s)
+		m.requestDoc(s, true)
 	}
 }
 
@@ -443,6 +446,6 @@ func (m *Model) reconnected() {
 		m.refreshContent(s)
 	case panelChanges:
 		m.loadDiffFiles(s, false)
-		m.requestChosenDiff(s, false)
+		m.requestDoc(s, s.doc.kind != "")
 	}
 }

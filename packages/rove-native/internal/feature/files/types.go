@@ -72,6 +72,11 @@ type diffNote struct {
 	Deleted int    `json:"deleted"`
 }
 
+type turnInfo struct {
+	N    int  `json:"n"`
+	Live bool `json:"live"`
+}
+
 type previewReply struct {
 	Kind      string    `json:"kind"`
 	Text      string    `json:"text"`
@@ -81,4 +86,24 @@ type previewReply struct {
 	Note      *diffNote `json:"note"`
 	Message   string    `json:"message"`
 	Version   string    `json:"version"`
+	Turn      *turnInfo `json:"turn"`
+}
+
+type diffCommit struct {
+	SHA     string `json:"sha"`
+	Subject string `json:"subject"`
+	At      *int64 `json:"at"`
+}
+
+type diffTurn struct {
+	N  int    `json:"n"`
+	At string `json:"at"`
+}
+
+type diffRefsReply struct {
+	Branches []string     `json:"branches"`
+	Remotes  []string     `json:"remotes"`
+	Tags     []string     `json:"tags"`
+	Commits  []diffCommit `json:"commits"`
+	Turns    []diffTurn   `json:"turns"`
 }
