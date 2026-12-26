@@ -174,7 +174,8 @@ export const DITHER_WAVE = "pointer-events-none absolute inset-0 z-20 size-full 
 
 export const TERM_PANE = "relative flex min-w-0 flex-1 flex-col"
 export const TERM_BODY = "relative flex min-h-0 min-w-0 flex-1 flex-col"
-export const TERM_HOST = "term-host relative min-h-0 min-w-0 flex-1 touch-none overflow-clip"
+export const TERM_HOST =
+  "term-host relative min-h-0 min-w-0 flex-1 touch-none overflow-clip [&_textarea]:whitespace-pre!"
 export const TERM_IMAGES = "pointer-events-none absolute inset-0 z-5 h-full w-full"
 export const TERM_LINK_BAR = "pointer-events-none absolute z-4 h-px bg-primary opacity-90"
 export const TERM_BOX =
