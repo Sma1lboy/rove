@@ -146,16 +146,15 @@ try {
       const lit = () => document.querySelector('[data-phone-tabs] [aria-current="page"]')?.getAttribute("data-tab")
       const from = pill.style.transform
       ;(document.querySelector('[data-phone-tabs] [data-tab="inbox"]') as HTMLElement).click()
+      await null
+      const [move] = pill.getAnimations()
+      move?.pause()
       await new Promise((r) => requestAnimationFrame(r))
       const first = { to: pill.style.transform, lit: lit() }
-      const t0 = performance.now()
-      while (!pill.getAnimations().length && performance.now() - t0 < 400) await new Promise((r) => requestAnimationFrame(r))
-      const [move] = pill.getAnimations()
       const lasts = Number(move?.effect?.getComputedTiming().duration ?? 0)
       const seen = new Set<number>()
       for (const part of [0, 0.1, 0.2, 0.4, 0.6]) {
         if (!move) break
-        move.pause()
         move.currentTime = lasts * part
         seen.add(Math.round(pill.getBoundingClientRect().left))
       }

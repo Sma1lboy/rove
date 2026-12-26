@@ -155,6 +155,7 @@ export async function fileBack(browser: Browser, origin: string, looks: readonly
     if (wrong.length && shots) await page.screenshot({ path: `${shots}/red-${what.replaceAll(/\W+/g, "-")}.png` })
     console.log(`${wrong.length ? "✗" : "✓"} ${what}${wrong.length ? `: ${wrong.join("; ")}` : ""}`)
     failures.push(...wrong.map((one) => `${what}: ${one}`))
+    await context.unrouteAll({ behavior: "wait" })
     await context.close()
   }
   for (const { width, full } of looks) {
