@@ -30,4 +30,12 @@ describe("stripEngineStatusPrefix", () => {
   it("only strips at the START — a glyph inside the name survives", () => {
     expect(stripEngineStatusPrefix("build ✳ step", "claude")).toBe("build ✳ step")
   })
+
+  it("drops the Nerd Font icons a title leads with, which draw as a box without that font", () => {
+    expect(stripEngineStatusPrefix("π > \u{F00F0} NEXT: Fix the label", "omp")).toBe("NEXT: Fix the label")
+    expect(stripEngineStatusPrefix("π ⠋ \u{F062F}\uE0A0 修复标题", "omp")).toBe("修复标题")
+    expect(stripEngineStatusPrefix("\u{F00F0} Fix the label", "claude")).toBe("Fix the label")
+    expect(stripEngineStatusPrefix("\u{F00F0}", "omp")).toBe("\u{F00F0}")
+    expect(stripEngineStatusPrefix("🚀 ship \u{F00F0} it", "omp")).toBe("🚀 ship \u{F00F0} it")
+  })
 })
