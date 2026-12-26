@@ -7,14 +7,20 @@ export interface EngineTerminalTitle {
   readonly sessionIdFromTitle?: (title: string) => string | null
 }
 
+const LEADING_PRIVATE_USE_ICONS = /^(?:[\u{E000}-\u{F8FF}\u{F0000}-\u{FFFFD}\u{100000}-\u{10FFFD}]+\s*)+/u
+
 export function stripStatusPrefix(title: string, prefixes: readonly string[]): string {
+  let body = title
   for (const prefix of [...prefixes].sort((a, b) => b.length - a.length)) {
     if (!title.startsWith(prefix)) continue
     const rest = title.slice(prefix.length).trimStart()
     if (rest.length === 0) return title
-    return rest
+    body = rest
+    break
   }
-  return title
+  const cleaned = body.replace(LEADING_PRIVATE_USE_ICONS, "")
+  if (cleaned.length === 0) return title
+  return cleaned
 }
 
 export function titleTurnHint(config: EngineTerminalTitle | undefined, title: string): "working" | "rest" | null {
