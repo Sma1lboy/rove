@@ -12,6 +12,7 @@ import {
   participantText,
 } from "../../contracts/participant-contracts.ts"
 import { claimSend, noteSend } from "../../infra/sent-once.ts"
+import { ptyScopeFor } from "../../pty/pty-alias.ts"
 import { canonicalEngineTab } from "../../stores/engine-tabs.ts"
 import type { Participants } from "../../stores/participants/participants.ts"
 import type { PromptQueue, QueueRow } from "../../stores/prompt-queue.ts"
@@ -139,13 +140,16 @@ export const PARTICIPANT_HANDLERS: readonly DaemonRequestHandler[] = [
   },
   {
     name: "participant.list",
-    handle(payload, ctx) {
+    async handle(payload, ctx) {
       const taskId = optionalString(payload, "taskId")
       const participants = peopleOf(ctx).list(taskId)
       if (!taskId) return { participants }
       try {
-        speakingTab(ctx, openTask(ctx, taskId))
-        return { participants, offered: true }
+        const tabId = speakingTab(ctx, openTask(ctx, taskId))
+        const skips = await ctx.runtime
+          .skipsPrompts?.(taskId, tabId, ptyScopeFor(ctx.orch.listTasks(), taskId))
+          .catch(() => false)
+        return { participants, offered: true, ...(skips ? { skipsPrompts: true } : {}) }
       } catch (err) {
         if (err instanceof ParticipantError) return { participants, offered: false, reason: err.message }
         throw err

@@ -45,6 +45,7 @@ export interface ParticipantListResult {
   readonly participants: readonly PublicParticipant[]
   readonly offered: boolean
   readonly reason?: string
+  readonly skipsPrompts?: true
 }
 
 const shown = ({ id, taskId, name, createdAt, expiresAt }: Participant): PublicParticipant => ({
@@ -100,11 +101,13 @@ export class ParticipantLinks {
         participants: readonly Participant[]
         offered?: boolean
         reason?: string
+        skipsPrompts?: boolean
       }>("participant.list", { taskId })
       return {
         participants: res.participants.map(shown),
         offered: res.offered === true,
         ...(res.reason ? { reason: res.reason } : {}),
+        ...(res.skipsPrompts ? { skipsPrompts: true as const } : {}),
       }
     } catch (err) {
       mapError(err)

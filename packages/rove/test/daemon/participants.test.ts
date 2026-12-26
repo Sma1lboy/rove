@@ -28,7 +28,14 @@ function handlerOf(name: string) {
   return found.handle
 }
 
-function setup(opts: { state?: TaskActivityState; takesParticipants?: boolean; connector?: string } = {}) {
+function setup(
+  opts: {
+    state?: TaskActivityState
+    takesParticipants?: boolean
+    connector?: string
+    skipsPrompts?: (taskId: string, tabId: string) => Promise<boolean>
+  } = {},
+) {
   const dir = mkdtempSync(join(tmpdir(), "rove-participants-"))
   dirs.push(dir)
   const bus = new DaemonEventBus()
@@ -93,6 +100,7 @@ function setup(opts: { state?: TaskActivityState; takesParticipants?: boolean; c
     },
     runtime: {
       takesParticipants: () => opts.takesParticipants !== false,
+      ...(opts.skipsPrompts ? { skipsPrompts: opts.skipsPrompts } : {}),
       deliverPromptToLiveEngineTabDetailed: async (_target: unknown, prompt: string) => {
         delivered.push(prompt)
         return { outcome: "delivered" as const, tabId: "tab-1" }
@@ -153,11 +161,15 @@ describe("participant prompts and attribution", () => {
 })
 
 describe("participant lifecycle, queueing and revocation", () => {
-  it("enforces unique names, session cap, unsupported engines, and bot chats", () => {
+  it("enforces unique names, session cap, unsupported engines, and bot chats", async () => {
     const { ctx } = setup()
     const invite = handlerOf("participant.invite")
     const list = handlerOf("participant.list")
-    expect(list({ taskId: "t1" }, ctx)).toMatchObject({ offered: true, participants: [] })
+    expect(await list({ taskId: "t1" }, ctx)).toEqual({ offered: true, participants: [] })
+    const skipping = setup({ skipsPrompts: async (taskId, tabId) => taskId === "t1" && tabId === "tab-1" })
+    expect(await list({ taskId: "t1" }, skipping.ctx)).toMatchObject({ offered: true, skipsPrompts: true })
+    const unreadable = setup({ skipsPrompts: () => Promise.reject(new Error("ps did not answer")) })
+    expect(await list({ taskId: "t1" }, unreadable.ctx)).toEqual({ offered: true, participants: [] })
     invite({ taskId: "t1", name: "Alice", code: "c0", sha256: "s0" }, ctx)
     expect(() => invite({ taskId: "t1", name: "alice", code: "c1", sha256: "s1" }, ctx)).toThrow(ParticipantError)
     for (let i = 1; i < PARTICIPANTS_PER_SESSION; i++) {
@@ -166,13 +178,13 @@ describe("participant lifecycle, queueing and revocation", () => {
     expect(() => invite({ taskId: "t1", name: "Extra", code: "cx", sha256: "sx" }, ctx)).toThrow(ParticipantError)
 
     const unsupported = setup({ takesParticipants: false })
-    expect(list({ taskId: "t1" }, unsupported.ctx)).toMatchObject({ offered: false })
+    expect(await list({ taskId: "t1" }, unsupported.ctx)).toMatchObject({ offered: false })
     expect(() => invite({ taskId: "t1", name: "Alice", code: "c0", sha256: "s0" }, unsupported.ctx)).toThrow(
       ParticipantError,
     )
 
     const bot = setup({ connector: "bot" })
-    expect(list({ taskId: "t1" }, bot.ctx)).toMatchObject({ offered: false })
+    expect(await list({ taskId: "t1" }, bot.ctx)).toMatchObject({ offered: false })
   })
 
   it("queues busy sends idempotently, isolates takeBack and owner edits, and drops unsent items on revoke", async () => {

@@ -11,6 +11,7 @@ import { handOver } from "@sma1lboy/rove-core/engine/headless/hand-over.ts"
 import { headlessLivePath, readHeadlessLive } from "@sma1lboy/rove-core/engine/headless/live.ts"
 import { hearsFromItsHook } from "@sma1lboy/rove-core/engine/hooks/doc-note.ts"
 import { hasEngineInput } from "@sma1lboy/rove-core/engine/screen/screen-input.ts"
+import { foregroundEngine } from "@sma1lboy/rove-core/engine/session/foreground.ts"
 import {
   awaitEngineProcess,
   deliverToHostedKey,
@@ -26,6 +27,7 @@ import {
 } from "@sma1lboy/rove-core/engine/session/hosted-session.ts"
 import { enginePresence } from "@sma1lboy/rove-core/engine/session/session-engine-presence.ts"
 import { buildEngineSessionLaunch } from "@sma1lboy/rove-core/engine/session/session-launch.ts"
+import { startedWithoutPrompts } from "@sma1lboy/rove-core/engine/session/skips-prompts.ts"
 import { TaskDeletingError } from "@sma1lboy/rove-core/orchestrator/errors.ts"
 import { taskCwd } from "@sma1lboy/rove-core/orchestrator/task-tree.ts"
 import {
@@ -339,6 +341,19 @@ export async function deliverPromptToLiveEngineDetailedAdapter(
 
 export const takesParticipantsAdapter = (vendor: VendorId | undefined): boolean =>
   hasEngineInput(sessionProtocol(vendor)) && supportsStructuredHistory(sessionProtocol(vendor) as VendorId)
+
+export async function skipsPromptsAdapter(taskId: string, tabId: string, scope?: PtyScope): Promise<boolean> {
+  const host = await openHostedSessionHost()
+  if (!host) return false
+  try {
+    const key = hostedKeyFor(taskId, tabId, scope)
+    const pid = (await listHostedSessions(host.rpc)).find((one) => one.alive && one.key === key)?.pid
+    const engine = pid ? await foregroundEngine(pid) : null
+    return engine !== null && startedWithoutPrompts(engine)
+  } finally {
+    host.close()
+  }
+}
 
 export const wantsDocNoteAdapter = (target: { taskId: string; tabId: string; engine?: string }): boolean =>
   !hearsFromItsHook({

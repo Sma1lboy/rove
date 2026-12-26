@@ -29,6 +29,7 @@ interface ParticipantListReply {
   readonly participants: readonly PublicParticipant[]
   readonly offered: boolean
   readonly reason?: string
+  readonly skipsPrompts?: true
 }
 
 interface CreatedInvite {
@@ -176,13 +177,19 @@ function ParticipantSharePanel({ model, task }: { model: AppModel; task: TaskRow
   return (
     <>
       <p className="text-muted-foreground">{t("participant.lead")}</p>
-      <div className={GUEST_RISK_BOX} role="note" data-share-risk>
-        <Icon name="alert-triangle" size="md" className="mt-0.5 text-warning" />
-        <div className="min-w-0">
-          <strong className="block font-medium text-foreground">{t("participant.riskTitle")}</strong>
-          <p className="mt-0.5 mb-0 text-meta text-muted-foreground">{t("participant.riskBody")}</p>
+      {state?.offered && (
+        <div className={GUEST_RISK_BOX} role="note" data-share-risk={state.skipsPrompts ? "skips" : "unknown"}>
+          <Icon name="alert-triangle" size="md" className="mt-0.5 text-warning" />
+          <div className="min-w-0">
+            <strong className="block font-medium text-foreground">
+              {t(state.skipsPrompts ? "participant.riskSkipsTitle" : "participant.riskUnknownTitle")}
+            </strong>
+            <p className="mt-0.5 mb-0 text-meta text-muted-foreground">
+              {t(state.skipsPrompts ? "participant.riskSkipsBody" : "participant.riskUnknownBody")}
+            </p>
+          </div>
         </div>
-      </div>
+      )}
       {state === null ? (
         <Pending rows={3} />
       ) : !state.offered ? (
