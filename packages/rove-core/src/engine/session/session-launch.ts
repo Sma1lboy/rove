@@ -266,7 +266,8 @@ export function buildEngineSessionLaunch(input: EngineSessionLaunchInput): Engin
   const prefix = Object.entries(imageVars ?? {})
     .map(([key, value]) => `${key}=${quoteShellArg(value)} `)
     .join("")
-  const engine = prefix + quoteShellArgv(argv, { bareSafe: !images })
+  const engineText = (list: readonly string[]) => prefix + quoteShellArgv(list, { bareSafe: !images })
+  const engine = engineText(argv)
   const worktrees = [
     { repo: input.task.repo, path: input.worktreePath },
     ...(repos ?? []).filter((r) => !r.primary).map((r) => ({ repo: r.repo, path: r.worktreePath })),
@@ -280,11 +281,26 @@ export function buildEngineSessionLaunch(input: EngineSessionLaunchInput): Engin
       ? protocol.trustWorktreeArgv?.([canonicalize(input.worktreePath)], { exact: true })
       : protocol.trustWorktreeArgv?.(worktrees.map((w) => w.path))
   const wrapped = trusts && !itself ? wrappedLaunchPrefix(input.argv, protocol, worktrees) : ""
-  const script = engineLaunchLine(trust ? `${quoteShellArgv(trust)}\n${engine}` : wrapped + engine, {
-    initScript: launchInit.initScript,
-    markerPath,
-    timeoutSeconds: input.initTimeoutSeconds,
-  })
+  const launchLine = (engineCommand: string) =>
+    engineLaunchLine(trust ? `${quoteShellArgv(trust)}\n${engineCommand}` : wrapped + engineCommand, {
+      initScript: launchInit.initScript,
+      markerPath,
+      timeoutSeconds: input.initTimeoutSeconds,
+    })
+  const bypass = !images ? protocol.permissionBypass : undefined
+  const withoutBypass = bypass ? withoutPermissionBypass(argv, bypass) : argv
+  const commandIndex = argv.findIndex((arg) => !/^[A-Za-z_][A-Za-z0-9_]*=/.test(arg))
+  const commandWord = commandIndex >= 0 ? argv[commandIndex] : undefined
+  const aliasable =
+    bypass !== undefined &&
+    withoutBypass !== argv &&
+    commandWord !== undefined &&
+    !commandWord.includes("/") &&
+    quoteShellArg(commandWord, { bareSafe: true }) === commandWord
+  const script =
+    aliasable && bypass && commandWord
+      ? aliasAwareLaunch(commandWord, bypass.present, launchLine(engineText(withoutBypass)), launchLine(engine))
+      : launchLine(engine)
   const taskId = quoteShellArg(input.task.id)
   const tabId = quoteShellArg(input.tabId ?? "tab-1")
   const imageEnv = input.inlineImages ? protocolSpec(input.task.vendor).capabilities?.inlineImageEnv : undefined
