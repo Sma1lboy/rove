@@ -1,7 +1,8 @@
-import { mkdtempSync } from "node:fs"
+import { existsSync, mkdtempSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { type WaitingFollowUp, followUps, takeFollowUp } from "@sma1lboy/rove-core/engine/headless/follow-ups.ts"
+import { createHostShutdown } from "@sma1lboy/rove-core/engine/headless/host-control.ts"
 import { expect, it } from "vitest"
 
 it.each(["interrupt", "completion"])("hands a bot follow-up to the engine once when %s wins", (first) => {
@@ -111,4 +112,52 @@ it("a follow-up still waiting when the host stops goes in after it starts again,
   working = false
   last.drain()
   expect(sent).toEqual(["message 1", "message 3"])
+})
+
+it("keeps waiting follow-ups on disk when shutdown closes a busy session", async () => {
+  const path = join(mkdtempSync(join(tmpdir(), "rove-follow-ups-")), "t.tab-1.follow-ups")
+  const sent: string[] = []
+  let working = true
+  const pending = followUps(
+    () => working,
+    (text) => sent.push(text),
+    () => {},
+    path,
+  )
+  pending.add("1", "one")
+  const realExit = process.exit
+  let exitCode: number | undefined
+  let exited!: () => void
+  const done = new Promise<void>((resolve) => {
+    exited = resolve
+  })
+  process.exit = ((code: number) => {
+    exitCode = code
+    exited()
+  }) as never
+  try {
+    const shutdown = createHostShutdown({
+      stopControl: () => {},
+      session: {
+        close: () => {
+          working = false
+          pending.drain()
+        },
+        done: Promise.resolve(),
+      } as never,
+      live: { clearTimer: () => {} } as never,
+      livePath: null,
+      controlPath: null,
+      reporter: { report: async () => {}, close: () => {} } as never,
+      turn: {} as never,
+      beforeClose: () => pending.stop(),
+    })
+    shutdown(0)
+    await done
+    expect(exitCode).toBe(0)
+    expect(sent).toEqual([])
+    expect(existsSync(path)).toBe(true)
+  } finally {
+    process.exit = realExit
+  }
 })

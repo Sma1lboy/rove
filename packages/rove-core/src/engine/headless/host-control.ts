@@ -312,12 +312,14 @@ export function createHostShutdown(opts: {
   readonly controlPath: string | null
   readonly reporter: ReturnType<typeof createDaemonReporter>
   readonly turn: HostTurnState
+  readonly beforeClose?: () => void
 }): (code: number) => void {
   const { stopControl, session, live, livePath, controlPath, reporter, turn } = opts
   let closing = false
   return (code: number): void => {
     if (closing) return
     closing = true
+    opts.beforeClose?.()
     stopControl()
     session.close()
     live.clearTimer()

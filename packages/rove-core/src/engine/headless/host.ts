@@ -259,6 +259,7 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
     controlPath,
     reporter,
     turn,
+    beforeClose: () => bridge.pending.stop(),
   })
 
   turn.interrupt = (hard) => {
