@@ -333,6 +333,16 @@ func groupHeader(app *state.App, m *Model, id string) {
 				}
 				return ""
 			}).Style(s.FontSize(14), s.FontWeight(s.Semibold), s.SingleLine(true), s.TextColor(app.Palette.Get().Ink))
+			ui.Text(func() string {
+				th := m.Thread.Get()
+				sub := fmt.Sprintf(i18n.T("bots.groupSub"), len(th.Group.Members))
+				if groupBusy(th.Turn) {
+					sub += " · " + i18n.T("bots.groupWorking")
+				} else if th.Group.Writing {
+					sub += " · " + i18n.T("bots.groupTyping")
+				}
+				return sub
+			}).Style(s.FontSize(12), s.SingleLine(true), s.TextColor(app.Palette.Get().Muted))
 			ui.Row().Style(s.Gap(4), s.Align(s.Center)).Children(func() {
 				ui.Dynamic(func() {
 					_ = m.Thread.Get()

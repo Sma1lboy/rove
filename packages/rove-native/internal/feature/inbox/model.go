@@ -457,6 +457,22 @@ func (m *Model) prune(p Payload) {
 			m.ClosePeek()
 		}
 	}
+	m.ensureCursor()
+}
+
+func (m *Model) ensureCursor() {
+	cards := m.VisibleCards()
+	cur := m.Cursor.Peek()
+	for _, c := range cards {
+		if c.Key == cur {
+			return
+		}
+	}
+	if len(cards) > 0 {
+		m.Cursor.Set(cards[0].Key)
+	} else if cur != "" {
+		m.Cursor.Set("")
+	}
 }
 
 func (m *Model) fetchTabs(p Payload) {
@@ -1124,6 +1140,9 @@ func (m *Model) OpenPeek(key string) {
 		return
 	}
 	m.Open.Set(key)
+	if card := m.cardByKey(key); card != nil && card.Attention != nil && card.Attention.Unread {
+		m.episodeAsync(*card.Attention, "read")
+	}
 	m.tailGen++
 	gen := m.tailGen
 	m.Tail.Update(func(old map[string]string) map[string]string {
@@ -1347,12 +1366,21 @@ func (m *Model) MoveCursor(by int) {
 		return
 	}
 	at := 0
+	found := false
 	key := m.Cursor.Peek()
 	for i, c := range cards {
 		if c.Key == key {
 			at = i
+			found = true
 			break
 		}
+	}
+	if !found {
+		if by < 0 {
+			at = len(cards) - 1
+		}
+		m.Cursor.Set(cards[at].Key)
+		return
 	}
 	at += by
 	if at < 0 {
@@ -1373,13 +1401,13 @@ func (m *Model) OpenTask(taskID string) {
 }
 
 func (m *Model) OpenCard(card Card) {
-	if card.Attention != nil && card.Attention.Unread {
-		m.episodeAsync(*card.Attention, "read")
-	}
 	peek := BuildPeek(card, m.Payload.Peek())
 	if peek != nil && (len(peek.Gates) > 0 || peek.Mode == PeekMessage) {
 		m.OpenPeek(card.Key)
 		return
+	}
+	if card.Attention != nil && card.Attention.Unread {
+		m.episodeAsync(*card.Attention, "read")
 	}
 	m.OpenTask(card.TaskID)
 }
