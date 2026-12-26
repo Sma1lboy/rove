@@ -47,9 +47,15 @@ func (s *session) compareAvailable() bool {
 }
 
 func engineMark(app *state.App, e *engineRow) ui.Element {
+	if e != nil && e.Img != nil {
+		src := e.Img
+		return ui.Image(func() ui.ImageSource { return src }).Fit(ui.Contain).Style(
+			s.Width(16), s.Height(16), s.NoShrink(true),
+		)
+	}
 	if e != nil && e.SVG != nil {
-		return ui.Icon(e.SVG).Style(
-			s.Width(16), s.Height(16),
+		return ui.Image(e.SVG).Fit(ui.Contain).Style(
+			s.Width(16), s.Height(16), s.NoShrink(true),
 			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 		)
 	}
@@ -71,7 +77,7 @@ func engineMark(app *state.App, e *engineRow) ui.Element {
 		s.Align(s.Center), s.Justify(s.Center),
 	).Children(func() {
 		ui.Text(letter).Style(
-			s.Font("monospace"), s.FontWeight(s.Bold), s.FontSize(9),
+			s.Font("monospace"), s.FontWeight(s.Bold), s.FontSize(func() float32 { return typeScale(app).Meta() * 0.72 }),
 			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 		)
 	})
@@ -136,7 +142,7 @@ func engineChip(app *state.App, ns *session) {
 			}
 		})
 		ui.Text(func() string { return label() }).Style(
-			s.FontSize(12), s.SingleLine(true), s.MaxWidth(260),
+			s.FontSize(typeScale(app).Meta), s.SingleLine(true), s.MaxWidth(260),
 			s.TextColor(func() s.Color {
 				p := app.Palette.Get()
 				if active() {
@@ -145,13 +151,9 @@ func engineChip(app *state.App, ns *session) {
 				return p.Muted
 			}),
 		)
-		icon("chevron-down").Style(
-			s.Width(12), s.Height(12),
-			s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
-		)
 	})
 	ui.PopoverBase(anchor, open, func(panel ui.Element) {
-		panel.Style(popoverStyle(app, 288))
+		panel.Style(popoverStyle(app, 344))
 		engineMenu(app, ns, func() { open.Set(false) })
 	}, ui.Placement{Side: ui.SideTop, Align: s.End, Offset: 8})
 }
@@ -246,10 +248,10 @@ func engineRootMenu(app *state.App, ns *session, close func(), openSettings func
 		if shellOn {
 			selected = shellEngine
 		}
-		ui.ScrollView().Style(s.Width(s.Fill), s.MaxHeight(360)).Children(func() {
+		ui.ScrollView().Style(s.Width(s.Fill), s.MaxHeight(680)).Children(func() {
 			ui.Column().Style(s.Width(s.Fill), s.Gap(1)).Children(func() {
 				ui.Text(func() string { return i18n.T("newsession.engine") }).Style(
-					s.Padding(6, 12, 4, 12), s.FontSize(12), s.FontWeight(s.Medium),
+					s.Padding(8, 12, 4, 12), s.FontSize(typeScale(app).Meta), s.FontWeight(s.Medium),
 					s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 				)
 				for _, row := range rows {
@@ -299,7 +301,7 @@ func engineRootMenu(app *state.App, ns *session, close func(), openSettings func
 						ns.pickEngineMenu(e.ID)
 					})
 					item.Style(
-						s.MinHeight(34), s.Width(s.Fill), s.Padding(0, 10), s.Gap(8), s.Align(s.Center),
+						s.MinHeight(32), s.Width(s.Fill), s.Padding(0, 12), s.Gap(8), s.Align(s.Center),
 						s.Radius(8), s.Cursor(s.CursorPointer),
 						s.Background(func() s.Color {
 							p := app.Palette.Get()
@@ -317,7 +319,7 @@ func engineRootMenu(app *state.App, ns *session, close func(), openSettings func
 							engineMark(app, &e)
 						}
 						ui.Text(e.Name).Style(
-							s.FontSize(13), s.FontWeight(s.Medium), s.Grow(1), s.SingleLine(true),
+							s.FontSize(typeScale(app).Body), s.FontWeight(s.Medium), s.Grow(1), s.SingleLine(true),
 							s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 							s.Opacity(func() float32 {
 								if e.Ready != nil && !*e.Ready && !isMissing {
@@ -328,7 +330,7 @@ func engineRootMenu(app *state.App, ns *session, close func(), openSettings func
 						)
 						if note != "" {
 							ui.Text(note).Style(
-								s.FontSize(12), s.SingleLine(true),
+								s.FontSize(typeScale(app).Meta), s.SingleLine(true),
 								s.TextColor(func() s.Color { return app.Palette.Get().Warning }),
 							)
 						}
@@ -432,7 +434,7 @@ func engineSettingsMenu(app *state.App, ns *session, id string, up func(), openP
 			icon("chevron-left").Style(s.Width(14), s.Height(14),
 				s.TextColor(func() s.Color { return app.Palette.Get().Muted }))
 			ui.Text(e.Name).Style(
-				s.FontSize(13), s.FontWeight(s.Medium),
+				s.FontSize(typeScale(app).Body), s.FontWeight(s.Medium),
 				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 			)
 		})
@@ -505,7 +507,7 @@ func modelMenu(app *state.App, ns *session, id string, query *ui.Signal[string],
 			icon("chevron-left").Style(s.Width(14), s.Height(14),
 				s.TextColor(func() s.Color { return app.Palette.Get().Muted }))
 			ui.Text(func() string { return i18n.T("newsession.model") }).Style(
-				s.FontSize(13), s.FontWeight(s.Medium),
+				s.FontSize(typeScale(app).Body), s.FontWeight(s.Medium),
 				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 			)
 		})
@@ -679,7 +681,7 @@ func effortMenu(app *state.App, ns *session, id string, up func()) {
 			icon("chevron-left").Style(s.Width(14), s.Height(14),
 				s.TextColor(func() s.Color { return app.Palette.Get().Muted }))
 			ui.Text(func() string { return i18n.T("newsession.effort") }).Style(
-				s.FontSize(13), s.FontWeight(s.Medium),
+				s.FontSize(typeScale(app).Body), s.FontWeight(s.Medium),
 				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 			)
 		})

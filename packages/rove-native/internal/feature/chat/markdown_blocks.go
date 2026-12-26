@@ -103,7 +103,13 @@ func (m *Model) customList(d *parser.Document, i int) {
 
 func (m *Model) listMarker(d *parser.Document, item int, ib *parser.Block, list *parser.Block, number int) {
 	app := m.app
-	ui.Row().Style(s.Width(24), s.NoShrink(true), s.Justify(s.Center), s.Align(s.Center)).Children(func() {
+	lineH := bodySize(app)() * 1.5
+	ordered := list.Ordered && ib.Task == parser.NoTask
+	justify := s.Center
+	if ordered {
+		justify = s.Start
+	}
+	ui.Row().Style(s.Width(24), s.Height(lineH), s.NoShrink(true), s.Justify(justify), s.Align(s.Center)).Children(func() {
 		if ib.Task != parser.NoTask {
 			done := ib.Task == parser.Checked
 			plain := ""
@@ -143,13 +149,13 @@ func (m *Model) listMarker(d *parser.Document, item int, ib *parser.Block, list 
 		if list.Ordered {
 			ui.Text(fmt.Sprintf("%d%c", number, list.Marker)).Style(
 				s.FontSize(bodySize(app)), s.LineHeight(1.5), s.TextAlign(s.End),
-				s.Width(24),
+				s.Width(18),
 				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 			)
 			return
 		}
 		ui.Box().Style(
-			s.Width(24), s.Height(21), s.Align(s.Center), s.Justify(s.Center),
+			s.Width(24), s.Height(lineH), s.Align(s.Center), s.Justify(s.Center),
 		).Children(func() {
 			ui.Box().Style(
 				s.Width(5), s.Height(5), s.Radius(999),

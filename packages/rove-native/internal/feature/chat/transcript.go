@@ -3,6 +3,7 @@ package chat
 import (
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -24,13 +25,19 @@ type Tool struct {
 }
 
 type RawEntry struct {
-	Index     int
-	Role      string
-	Ref       string
-	Text      string
-	Thought   string
-	Timestamp string
-	Tools     []Tool
+	Index         int
+	Role          string
+	Ref           string
+	Text          string
+	Thought       string
+	Timestamp     string
+	Tools         []Tool
+	Marker        string
+	TokensBefore  *int
+	NoticeKind    string
+	NoticeStatus  string
+	NoticeSummary string
+	NoticeDetails string
 }
 
 type toolResult struct {
@@ -84,11 +91,22 @@ func (t *Transcript) Merge(messages []bridge.RawMessage, firstIndex int) {
 		if len(thought) > 0 {
 			t.thoughts[index] = strings.Join(thought, "\n\n")
 		}
+		if marker, tokens := markerBlock(msg.Blocks); marker != "" {
+			t.msgs[index] = RawEntry{Index: index, Role: "system", Timestamp: msg.Timestamp, Marker: marker, TokensBefore: tokens}
+			continue
+		}
 		entry, ok := convertMessage(msg, index)
 		if !ok {
 			continue
 		}
 		if entry.Role == "user" || entry.Role == "assistant" || entry.Role == "system" {
+			if entry.Role != "assistant" && len(entry.Tools) == 0 {
+				if kind, status, summary, details, ok := parseNotice(entry.Text); ok {
+					entry.Role = "system"
+					entry.NoticeKind, entry.NoticeStatus, entry.NoticeSummary, entry.NoticeDetails = kind, status, summary, details
+					entry.Text = summary
+				}
+			}
 			t.msgs[index] = entry
 		}
 	}
@@ -322,4 +340,107 @@ func stringValue(v any) string {
 
 func normalizeText(s string) string {
 	return strings.TrimSpace(s)
+}
+
+func markerBlock(blocks []bridge.RawBlock) (string, *int) {
+	for _, b := range blocks {
+		if b.Type == "compaction" || b.Type == "interrupted" {
+			return b.Type, b.TokensBefore
+		}
+	}
+	return "", nil
+}
+
+var noticeAnyTagRe = regexp.MustCompile(`<[^>]+>`)
+
+func splitNoticeTag(text string) (tag, inner string, ok bool) {
+	if !strings.HasPrefix(text, "<") {
+		return "", "", false
+	}
+	end := strings.IndexByte(text, '>')
+	if end <= 1 {
+		return "", "", false
+	}
+	tag = text[1:end]
+	if !strings.Contains(tag, "-") {
+		return "", "", false
+	}
+	for i, r := range tag {
+		if (r < 'a' || r > 'z') && (r < '0' || r > '9') && !(i > 0 && r == '-') {
+			return "", "", false
+		}
+	}
+	closeTag := "</" + tag + ">"
+	if !strings.HasSuffix(text, closeTag) || len(text) < end+1+len(closeTag) {
+		return "", "", false
+	}
+	return tag, text[end+1 : len(text)-len(closeTag)], true
+}
+
+func noticeFields(inner string) [][2]string {
+	var out [][2]string
+	rest := inner
+	for {
+		open := strings.IndexByte(rest, '<')
+		if open < 0 {
+			break
+		}
+		end := strings.IndexByte(rest[open:], '>')
+		if end < 0 {
+			break
+		}
+		end += open
+		name := rest[open+1 : end]
+		if name == "" || strings.ContainsAny(name, " /") {
+			rest = rest[end+1:]
+			continue
+		}
+		closeTag := "</" + name + ">"
+		after := rest[end+1:]
+		at := strings.Index(after, closeTag)
+		if at < 0 {
+			rest = rest[end+1:]
+			continue
+		}
+		out = append(out, [2]string{name, strings.TrimSpace(after[:at])})
+		rest = after[at+len(closeTag):]
+	}
+	return out
+}
+
+func parseNotice(text string) (kind, status, summary, details string, ok bool) {
+	trimmed := strings.TrimSpace(text)
+	tag, inner, ok := splitNoticeTag(trimmed)
+	if !ok {
+		return "", "", "", "", false
+	}
+	kind = strings.ReplaceAll(tag, "-", " ")
+	fields := noticeFields(inner)
+	field := func(name string) string {
+		for _, f := range fields {
+			if f[0] == name {
+				return f[1]
+			}
+		}
+		return ""
+	}
+	status = field("status")
+	words := strings.Join(strings.Fields(noticeAnyTagRe.ReplaceAllString(inner, " ")), " ")
+	summary = field("summary")
+	if summary == "" {
+		summary = words
+	}
+	if r := []rune(summary); len(r) > 100 {
+		summary = string(r[:99]) + "…"
+	}
+	if len(fields) > 0 {
+		parts := make([]string, 0, len(fields))
+		for _, f := range fields {
+			parts = append(parts, f[0]+": "+f[1])
+		}
+		details = strings.Join(parts, "\n")
+	} else {
+		details = words
+	}
+	return kind, status, summary, details, true
 }

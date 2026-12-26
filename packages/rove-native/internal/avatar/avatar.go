@@ -288,7 +288,37 @@ func (a *state) paint(p *ui.Painter, r ui.Rect, t float64, static bool) {
 	}
 	var bodyPath ui.Path
 	traceClosed(&bodyPath, bodyPts, sx, sy)
-	p.FillPath(&bodyPath, a.res.ink)
+	light := a.res.ink.Mix(s.Hex("#ffffff"), 0.34)
+	dark := a.res.ink.Mix(s.Hex("#000000"), 0.3)
+	p.FillPathGradient(&bodyPath, ui.LinearGradient{
+		Stops: []ui.GradientStop{
+			{Color: light, At: 0},
+			{Color: a.res.ink, At: 0.46},
+			{Color: dark, At: 1},
+		},
+		Angle: 135,
+	})
+	p.ClipPath(&bodyPath, func() {
+		hr := float32(r.W) * 0.62
+		hx := sx(-0.38 * 100)
+		hy := sy(-0.5 * 100)
+		p.FillRadialGradient(ui.Rect{X: hx - hr, Y: hy - hr, W: hr * 2, H: hr * 2}, ui.RadialGradient{
+			Stops: []ui.GradientStop{
+				{Color: s.RGBA(255, 255, 255, 0.3), At: 0},
+				{Color: s.RGBA(255, 255, 255, 0), At: 1},
+			},
+		}, hr)
+		sr := float32(r.W) * 0.78
+		sx0 := sx(0.3 * 100)
+		sy0 := sy(0.95 * 100)
+		p.FillRadialGradient(ui.Rect{X: sx0 - sr, Y: sy0 - sr, W: sr * 2, H: sr * 2}, ui.RadialGradient{
+			Stops: []ui.GradientStop{
+				{Color: s.RGBA(0, 0, 0, 0.22), At: 0},
+				{Color: s.RGBA(0, 0, 0, 0), At: 1},
+			},
+		}, sr)
+	})
+	p.StrokePath(&bodyPath, max(float32(1), float32(r.W)*0.03), dark.Alpha(0.4))
 
 	paper := s.Hex("#f9f9f9")
 	if alive && pose != Working {
