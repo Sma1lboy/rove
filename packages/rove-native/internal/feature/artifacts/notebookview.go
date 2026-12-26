@@ -4,16 +4,13 @@ import (
 	"encoding/base64"
 	"fmt"
 	"net/url"
-	"os"
 	"regexp"
 	"strings"
 
-	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/markdown"
 
-	"rove-native/internal/pagebundle"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -337,69 +334,9 @@ func (v *notebookView) renderPicture(app *state.App, sz theme.TypeScale, out nbO
 }
 
 func (v *notebookView) renderHTMLOutput(app *state.App, sz theme.TypeScale, book *notebook, out nbOutput, number int) {
-	win := mygo.CurrentWindow()
-	if win == nil {
-		noteLine(app, func() string { return tr("notebook.htmlOutput") })
-		return
-	}
 	setups := []string{}
 	if out.setups > 0 && out.setups <= len(book.setups) {
 		setups = book.setups[:out.setups]
 	}
-	box := ui.Box().Style(s.Width(s.Fill), s.Height(240), s.BorderWidth(1),
-		s.BorderColor(func() s.Color { return app.Palette.Get().Line }), s.Radius(6), s.Overflow(s.Clip))
-	box.Children(func() {
-		wv, err := win.NewWebView(mygo.WebViewOptions{
-			Page: mygo.PageOptions{
-				Untrusted: true,
-				Session:   mygo.NewEphemeralSession(),
-				DevTools:  mygo.DevToolsDisabled,
-			},
-		})
-		if err != nil {
-			noteLine(app, func() string { return tr("notebook.htmlOutput") })
-			return
-		}
-		var docPath string
-		ui.OnCleanup(func() {
-			wv.Destroy()
-			if docPath != "" {
-				_ = os.Remove(docPath)
-			}
-		})
-		p := wv.Page()
-		p.SetWindowOpenHandler(func(mygo.WindowOpenRequest) *mygo.WindowOptions { return nil })
-		p.SetPermissionHandler(func(mygo.PermissionRequest) bool { return false })
-		p.OnWillNavigate(func(e *mygo.NavigateEvent) {
-			if !strings.HasPrefix(strings.ToLower(e.URL), "about:") {
-				e.PreventDefault()
-			}
-		})
-		style := `<style>:where(html,body){margin:0;background:transparent;} :where(body){color:canvastext;font:13px/1.45 system-ui,sans-serif;} :where(img,svg){max-width:100%;} :where(pre){margin:0;}</style>`
-		report := `<script>(()=>{const r=document.documentElement;const t=()=>{parent.postMessage({rove:"page",scroll:0,place:{"h":[Math.ceil(r.getBoundingClientRect().height),0]}},"*")};addEventListener("load",t);})()</script>`
-		doc := style + report + strings.Join(setups, "") + `<div style="overflow-x:auto">` + out.html + `</div>`
-		mode := "light"
-		if app.Palette.Peek().Dark {
-			mode = "dark"
-		}
-		full := pagebundle.HTMLDocument(doc, mode, pagebundle.LivePolicy)
-		ui.AfterFrame(func() {
-			if docPath != "" {
-				return
-			}
-			f, err := os.CreateTemp("", "rove-artifact-output-*.html")
-			if err != nil {
-				return
-			}
-			path := f.Name()
-			_ = f.Close()
-			if err := os.WriteFile(path, []byte(full), 0o600); err != nil {
-				_ = os.Remove(path)
-				return
-			}
-			docPath = path
-			_ = p.LoadFile(path)
-		})
-		ui.WebView(wv).Style(s.Grow(1), s.Width(s.Fill), s.MinHeight(0))
-	})
+	htmlOutput(app, out.html, setups)
 }
