@@ -5,7 +5,7 @@ let opened = 0
 
 export function demoUpdating(ops: Row): void {
   const tab = bots.tabs["B-MOMO"].tabs[0]
-  const updating = { ...tab, alive: null, engineAlive: null, updating: true }
+  const updating = { ...tab, alive: null, engineAlive: null, updating: { remainingMs: 60_000 } }
   Object.assign(ops["task.tabs"] as Row, { "B-MOMO": { tabs: [updating] } })
 }
 

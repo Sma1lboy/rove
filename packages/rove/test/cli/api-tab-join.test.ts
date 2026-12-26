@@ -232,7 +232,10 @@ describe("joinTaskTabs", () => {
       const exit = { code: 1, signal: null, at: "2026-12-26T00:00:00Z" }
       return joinTaskTabs({ ...before, tabs }, "t1", [], { "t1::tab-1": exit })[0]
     }
-    expect(visible(Date.now(), true)).toMatchObject({ updating: true, engineAlive: null, exit: null })
+    const active = visible(Date.now() - 40_000, true)
+    expect(active).toMatchObject({ engineAlive: null, exit: null })
+    expect(active?.updating?.remainingMs).toBeGreaterThan(0)
+    expect(active?.updating?.remainingMs).toBeLessThanOrEqual(20_000)
     expect(visible(Date.now(), false)?.updating).toBeUndefined()
     expect(visible(1, true)?.updating).toBeUndefined()
     expect(visible(1, true)?.exit?.code).toBe(1)

@@ -1,4 +1,4 @@
-import { afterEach, expect, spyOn, test } from "bun:test"
+import { afterEach, expect, jest, spyOn, test } from "bun:test"
 
 Object.defineProperty(globalThis, "localStorage", {
   configurable: true,
@@ -10,6 +10,7 @@ const { AppModel } = await import("../src/model.ts")
 
 const hadWindow = Object.getOwnPropertyDescriptor(globalThis, "window")
 afterEach(() => {
+  jest.useRealTimers()
   if (hadWindow) Object.defineProperty(globalThis, "window", hadWindow)
   else Reflect.deleteProperty(globalThis, "window")
 })
@@ -31,4 +32,36 @@ test("a selected session with no tabs is not re-selected when its tabs load, so 
   await model.refreshTabsNow("bot")
   expect(model.selection.get()).toEqual({ taskId: "bot", tabId: null })
   expect(reselected).toBe(0)
+})
+
+test("a killed bot updater stops hiding the exit without another tabs push", async () => {
+  jest.useFakeTimers()
+  const client = new BridgeClient("ws://test", "test")
+  const model = new AppModel(client, { cacheBoot: false })
+  const tab = { id: "tab-1", kind: "engine", title: null, conversation: null, engineName: "Codex" }
+  const updating = (remainingMs: number) => ({ ...tab, alive: null, engineAlive: null, updating: { remainingMs } })
+  const stopped = { ...tab, alive: false, engineAlive: false, exit: { code: null, signal: "SIGKILL" } }
+  const reads = spyOn(client, "request")
+    .mockResolvedValueOnce({ tabs: [updating(20_000)] } as never)
+    .mockResolvedValueOnce({ tabs: [updating(60_000)] } as never)
+    .mockResolvedValueOnce({ tabs: [stopped] } as never)
+  await model.refreshTabsNow("bot")
+  jest.advanceTimersByTime(10_000)
+  await model.refreshTabsNow("bot")
+  jest.advanceTimersByTime(59_999)
+  expect(reads).toHaveBeenCalledTimes(2)
+  expect(model.tabs.get().bot?.[0]?.updating).toBeTruthy()
+  const exited = Promise.withResolvers<void>()
+  const stop = model.tabs.subscribe(() => {
+    if (model.tabs.get().bot?.[0]?.exit) exited.resolve()
+  })
+  jest.advanceTimersByTime(1)
+  expect(model.tabs.get().bot?.[0]?.updating).toBeUndefined()
+  expect(reads).toHaveBeenCalledTimes(3)
+  expect(reads).toHaveBeenLastCalledWith("task.tabs", { taskId: "bot" })
+  await exited.promise
+  stop()
+  expect(model.tabs.get().bot).toEqual([stopped])
+  jest.advanceTimersByTime(60_000)
+  expect(reads).toHaveBeenCalledTimes(3)
 })
