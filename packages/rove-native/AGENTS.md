@@ -93,10 +93,12 @@ Build one per view and pass its fields to `style.FontSize`; the fields are react
 ```go
 sz := theme.Type(func() float64 { return app.Prefs.Get().UIFontSize })
 ui.Text(label).Style(s.FontSize(sz.Body), s.TextColor(func() s.Color { return app.Palette.Get().Ink }))
-ui.Text(code).Style(s.Font("monospace"), s.FontSize(sz.Mono))
+ui.Text(code).Style(s.Font(theme.MonoFont), s.FontSize(sz.Mono))
 ```
 
-`theme.MyGoTheme` sets the UI font cascade to `system-ui, PingFang SC`: Latin keeps the system UI font while Chinese falls back to PingFang SC, matching rove-web's CJK advances (14.28px per char at 14px). `main()` calls `theme.DisableFontSmoothing()` before anything is drawn so MyGo renders text without Core Text's font smoothing, matching rove-web's `-webkit-font-smoothing: antialiased`; do not try to re-enable smoothing per feature. `theme.MyGoTheme` keeps `FontSize: 13` because the shell owns the theme and is out of this scale's scope.
+Fonts come from the theme, never a literal: omit `s.Font` for UI text (`theme.MyGoTheme` sets `theme.SansFont = ".SF NS, system-ui, .PingFang SC"`: `.SF NS` keeps the system Latin metrics, and the hidden `.PingFang SC` fallback matches rove-web's CJK advances, 14.28px per char at 14px; plain `PingFang SC` gives 14.0 and `system-ui`'s own fallback gives 13.89 under zh-Hans shaping) and use `s.Font(theme.MonoFont)` (`Menlo, monospace`, advance 0.602em vs JetBrains Mono's 0.6em; the web font is not bundled for Core Text). rove-web's body line-height is 1.4 and `text-meta/title/display` resolve to about 1.4 too: pair text with `s.LineHeight(theme.BodyLineHeight)`; the wordmark uses `s.LetterSpacing(func() float32 { return sz.Title() * 0.02 })` and a `0.6 * Title` gap for rove-web's `tracking-[0.02em]` and mono spaces.
+
+`main()` calls `theme.DisableFontSmoothing()` before anything is drawn. It sets `AppleFontSmoothing=0` in this process's volatile `NSArgumentDomain` (nothing on disk, other apps untouched) so MyGo reads 0 in `fontSmoothing()` and renders without Core Text's font smoothing, matching rove-web's `-webkit-font-smoothing: antialiased`; do not try to re-enable smoothing per feature. `theme.MyGoTheme` keeps `FontSize: 13` only as the fallback for code that does not pass a size; shell text passes the `TypeScale` fields.
 
 ## Checks
 

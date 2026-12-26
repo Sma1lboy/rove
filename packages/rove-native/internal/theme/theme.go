@@ -290,12 +290,6 @@ func fromMyGo(dark bool, t *ui.Theme) Palette {
 	}
 }
 
-// uiFont is rove-web's sans stack on macOS with PingFang SC named as the
-// Chinese fallback: Latin stays the system UI font, while CJK advances match
-// rove-web's 1.02em PingFang SC metrics (14.28px at 14px) instead of the
-// .AppleSystemUIFont fallback's 0.9922em.
-const uiFont = "system-ui, PingFang SC"
-
 func MyGoTheme(p Palette) *ui.Theme {
 	return &ui.Theme{
 		Dark:               p.Dark,
@@ -325,7 +319,7 @@ func MyGoTheme(p Palette) *ui.Theme {
 		InverseText:        p.Ink,
 		Radius:             8,
 		FontSize:           13,
-		Font:               uiFont,
+		Font:               SansFont,
 		Spacing:            4,
 	}
 }
