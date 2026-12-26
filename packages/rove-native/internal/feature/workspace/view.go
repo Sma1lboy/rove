@@ -30,6 +30,7 @@ func TabStripVisible(app *state.App, r *feature.Registry) bool {
 	return state.TabStripVisible(app.Prefs.Get().TabStrip, len(ts.Tabs.Get()))
 }
 
+// HeaderActions adds the new-tab button to the shell's session header.
 func HeaderActions(app *state.App, r *feature.Registry) {
 	id := app.Selected.Get()
 	if id == "" {
@@ -38,14 +39,25 @@ func HeaderActions(app *state.App, r *feature.Registry) {
 	m := managerFor(app, r)
 	ts := m.taskState(id)
 	m.enterTask(ts)
-	ui.Show(func() bool {
-		t, ok := m.selectedLive(ts)
-		return ok && m.canChat(t)
-	}, func() {
-		m.chatButton(app, ts)
-	}, func() {})
 	m.addButton(app, ts)
 }
+
+// Chat reports whether the selected session's tab can show a chat, and whether it does.
+func Chat(app *state.App, r *feature.Registry) (available, on bool) {
+	id := app.Selected.Get()
+	if id == "" {
+		return false, false
+	}
+	m := managerFor(app, r)
+	ts := m.taskState(id)
+	tab, ok := m.selectedLive(ts)
+	if !ok || !m.canChat(tab) {
+		return false, false
+	}
+	return true, m.effectiveChat(ts, tab)
+}
+
+func ToggleChat(app *state.App, r *feature.Registry) { managerFor(app, r).toggleChatActive() }
 
 func CurrentTab(app *state.App, taskID string) string {
 	m := managerIf(app)
@@ -185,7 +197,11 @@ func (m *Model) header(app *state.App, r *feature.Registry, ts *taskState) {
 	ui.Row().Style(
 		s.Height(32), s.Width(s.Fill), s.NoShrink(true), s.Gap(4), s.Align(s.Center),
 	).Children(func() {
-		ui.Box().Style(s.Grow(1), s.MinWidth(0))
+		if m.hooks.HeaderLead != nil {
+			m.hooks.HeaderLead(app, ts.taskID)
+		} else {
+			ui.Box().Style(s.Grow(1), s.MinWidth(0))
+		}
 		ui.Row().Style(
 			s.MinWidth(0), s.MaxWidth(s.Percent(65)), s.Shrink(1), s.Height(s.Fill), s.Gap(2), s.Align(s.Center),
 			s.Overflow(s.ScrollX),
@@ -194,12 +210,6 @@ func (m *Model) header(app *state.App, r *feature.Registry, ts *taskState) {
 				m.tabItem(app, ts, t.ID)
 			})
 		})
-		ui.Show(func() bool {
-			t, ok := m.selectedLive(ts)
-			return ok && m.canChat(t)
-		}, func() {
-			m.chatButton(app, ts)
-		}, func() {})
 		m.addButton(app, ts)
 		if m.hooks.PanelButtons != nil {
 			m.hooks.PanelButtons(app, r, m.isBotTask(ts.taskID))
@@ -341,49 +351,6 @@ func (m *Model) tabItem(app *state.App, ts *taskState, id string) {
 				s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 			)
 		})
-	})
-}
-
-func (m *Model) chatButton(app *state.App, ts *taskState) {
-	mode := func() bool {
-		t, ok := m.selectedLive(ts)
-		return ok && m.effectiveChat(ts, t)
-	}
-	ui.Box().Key("workspace-chat-toggle").
-		Label(func() string { return i18n.T("workspace.chat") }).
-		Tooltip(func() string { return i18n.T("workspace.chat") }).
-		OnClick(func() { m.toggleChatActive() }).
-		Style(
-			s.Width(24), s.Height(24), s.Radius(6), s.Align(s.Center), s.Justify(s.Center),
-			s.NoShrink(true), s.Cursor(s.CursorPointer),
-			s.Background(func() s.Color {
-				p := app.Palette.Get()
-				if mode() {
-					return p.Inset
-				}
-				if m.HoverTab.Get() == "chat" {
-					return p.Hover
-				}
-				return s.Transparent
-			}),
-			s.Hover(s.Background(s.Palette.SurfaceHover)),
-		).
-		OnHover(func(in bool) {
-			if in {
-				m.HoverTab.Set("chat")
-			} else if m.HoverTab.Peek() == "chat" {
-				m.HoverTab.Set("")
-			}
-		}).Children(func() {
-		icons.Icon("message-circle").Style(
-			s.Width(15), s.Height(15),
-			s.TextColor(func() s.Color {
-				if mode() {
-					return app.Palette.Get().Accent
-				}
-				return app.Palette.Get().Muted
-			}),
-		)
 	})
 }
 

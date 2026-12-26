@@ -13,6 +13,7 @@ import (
 	"rove-native/internal/feature/bots"
 	"rove-native/internal/feature/continuechat"
 	"rove-native/internal/i18n"
+	"rove-native/internal/keys"
 	"rove-native/internal/state"
 )
 
@@ -341,6 +342,14 @@ func taskMenu(app *state.App, reg *feature.Registry, a *actions, it Item) func(m
 		}
 		label(m, "menuRename", func() { renameTask(app, task) })
 		pinItem(app, m, task)
+		if local {
+			tuck(entry("menuReorder", func() {
+				if r := railFor(app); r != nil {
+					keys.FocusSurface(app, keys.SurfaceSidebar)
+					r.setMove(!r.moving.Peek())
+				}
+			}))
+		}
 		if parent, ok := findTask(app, task.ParentTaskID); ok && local && parent.Repo != task.Repo {
 			label(m, "moveOut", func() { send(app, "task.moveOut", map[string]any{"taskId": task.ID}) })
 		}

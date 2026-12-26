@@ -149,7 +149,7 @@ func savePref(app *state.App, key string, value string) error {
 	return app.Client.Request(ctx, "prefs.set", map[string]any{"key": key, "value": value}, nil)
 }
 
-func watchRailPrefs(app *state.App, sortSig *ui.Signal[SortMode], groupSig *ui.Signal[GroupMode], userChanged *bool) func() {
+func watchRailPrefs(app *state.App, sortSig *ui.Signal[SortMode], groupSig *ui.Signal[GroupMode], pins *ui.Signal[[]string], userChanged *bool) func() {
 	fetch := func() {
 		go func() {
 			ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
@@ -161,7 +161,12 @@ func watchRailPrefs(app *state.App, sortSig *ui.Signal[SortMode], groupSig *ui.S
 			}
 			sortRaw := reply.String("railSort")
 			groupRaw := reply.String("railGroup")
+			var saved []string
+			_ = json.Unmarshal(reply.Prefs["railPins"], &saved)
 			app.Post(func() {
+				if saved != nil {
+					pins.Set(saved)
+				}
 				if *userChanged {
 					return
 				}

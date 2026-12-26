@@ -139,10 +139,10 @@ func subtreeState(n *node) string {
 }
 
 func build(tasks []bridge.TaskRow, meta map[string]Meta, collapsed map[string]bool, mode SortMode, group GroupMode) []Item {
-	return buildFold(tasks, meta, collapsed, mode, group, false, "")
+	return buildFold(tasks, meta, collapsed, mode, group, false, "", nil)
 }
 
-func buildFold(tasks []bridge.TaskRow, meta map[string]Meta, collapsed map[string]bool, mode SortMode, group GroupMode, peekFolded bool, openID string) []Item {
+func buildFold(tasks []bridge.TaskRow, meta map[string]Meta, collapsed map[string]bool, mode SortMode, group GroupMode, peekFolded bool, openID string, find *finder) []Item {
 	kept := make([]bridge.TaskRow, 0, len(tasks))
 	for _, t := range tasks {
 		if t.Archived || t.Routine || t.Deleting {
@@ -180,7 +180,7 @@ func buildFold(tasks []bridge.TaskRow, meta map[string]Meta, collapsed map[strin
 		sortChildren(n.kids, mode)
 	}
 
-	var out []Item
+	e := &emitter{openID: openID, collapsed: collapsed, find: find}
 	firstGroup := true
 	emitGroup := func(key, label, repo string, bots, ungrouped, canAdd bool, buildRows func()) {
 		top, height := 8, 32
@@ -188,12 +188,12 @@ func buildFold(tasks []bridge.TaskRow, meta map[string]Meta, collapsed map[strin
 			top, height = 16, 40
 		}
 		firstGroup = false
-		out = append(out, Item{
+		e.out = append(e.out, Item{
 			Key: "g:" + key, Kind: KindGroup, Label: label, Group: key,
 			Repo: repo, Bots: bots, Ungrouped: ungrouped, CanAdd: canAdd,
 			Top: top, Height: height,
 		})
-		if collapsed[key] {
+		if collapsed[key] && find == nil {
 			if !peekFolded || group != GroupProject || key == BotsKey {
 				return
 			}
@@ -217,14 +217,16 @@ func buildFold(tasks []bridge.TaskRow, meta map[string]Meta, collapsed map[strin
 			byState[subtreeState(r)] = append(byState[subtreeState(r)], r)
 		}
 		for _, st := range railStates {
-			list := byState[st]
+			list := e.matching(byState[st], stateLabel(st))
 			if len(list) == 0 {
 				continue
 			}
 			state := st
+			hit := e.groupHit
 			emitGroup("state:"+state, stateLabel(state), "", false, false, false, func() {
+				e.groupHit = hit
 				for _, r := range list {
-					emit(r, 1, "state:"+state, openID, collapsed, &out)
+					e.emit(r, 1, "state:"+state, false)
 				}
 			})
 		}
@@ -266,8 +268,8 @@ func buildFold(tasks []bridge.TaskRow, meta map[string]Meta, collapsed map[strin
 			}
 			return a.task.ID < b.task.ID
 		})
-		for _, r := range roots {
-			emit(r, 1, "~latest", openID, collapsed, &out)
+		for _, r := range e.matching(roots, "") {
+			e.emit(r, 1, "~latest", false)
 		}
 	default:
 		groups := map[string]*bucket{}
@@ -327,163 +329,26 @@ func buildFold(tasks []bridge.TaskRow, meta map[string]Meta, collapsed map[strin
 			live = append(live, b)
 		}
 		sortGroups(live, mode)
-		for _, b := range live {
-			bucket := b
-			canAdd := !bucket.bots
-			pk := bucket
-			emitGroup(pk.key, pk.label, pk.repo, pk.bots, pk.ungrouped, canAdd, func() {
-				if collapsed[pk.key] {
-					var keep func(*node) bool
-					keep = func(n *node) bool {
-						if n.task.ID == openID {
-							return true
-						}
-						if LookOf(n.task) != LookIdle {
-							return true
-						}
-						for _, kid := range n.kids {
-							if keep(kid) {
-								return true
-							}
-						}
-						return false
-					}
-					for _, n := range pk.roots {
-						emitPeek(n, 1, pk.key, openID, collapsed, &out, keep)
-					}
-					return
+		for _, pk := range live {
+			roots := e.matching(pk.roots, pk.label)
+			if len(roots) == 0 {
+				continue
+			}
+			hit := e.groupHit
+			emitGroup(pk.key, pk.label, pk.repo, pk.bots, pk.ungrouped, !pk.bots, func() {
+				e.groupHit, e.keep = hit, nil
+				if collapsed[pk.key] && find == nil {
+					e.keep = func(n *node) bool { return holdsLive(n, openID) }
 				}
-				for _, n := range pk.roots {
-					emit(n, 1, pk.key, openID, collapsed, &out)
+				for _, n := range roots {
+					e.emit(n, 1, pk.key, false)
 				}
 			})
 		}
 	}
 
-	assignGuides(out)
-	return out
-}
-
-func emit(n *node, level int, group, openID string, collapsed map[string]bool, out *[]Item) {
-	count := descendants(n)
-	folded := count > 0 && isFolded(n, collapsed, openID)
-	height := 32
-	if isBotRow(n.task) {
-		height = 46
-	}
-	*out = append(*out, Item{
-		Key: "t:" + n.task.ID, Kind: KindTask, Group: group, ID: n.task.ID,
-		Depth: min(level, MaxRowDepth), Level: level, ChildCount: count, Collapsed: folded,
-		Height: height,
-	})
-	if folded {
-		return
-	}
-	for _, kid := range n.kids {
-		emit(kid, level+1, group, openID, collapsed, out)
-	}
-}
-
-func emitPeek(n *node, level int, group, openID string, collapsed map[string]bool, out *[]Item, keep func(*node) bool) {
-	if !keep(n) {
-		return
-	}
-	count := descendants(n)
-	folded := count > 0 && isFolded(n, collapsed, openID)
-	height := 32
-	if isBotRow(n.task) {
-		height = 46
-	}
-	*out = append(*out, Item{
-		Key: "t:" + n.task.ID, Kind: KindTask, Group: group, ID: n.task.ID,
-		Depth: min(level, MaxRowDepth), Level: level, ChildCount: count, Collapsed: folded,
-		Height: height,
-	})
-	if folded {
-		return
-	}
-	for _, kid := range n.kids {
-		emitPeek(kid, level+1, group, openID, collapsed, out, keep)
-	}
-}
-
-func assignGuides(items []Item) {
-	depthAt := func(i int) int {
-		if items[i].Kind == KindGroup {
-			return 0
-		}
-		return items[i].Depth
-	}
-	for i := range items {
-		if (items[i].Kind != KindTask && items[i].Kind != KindPane) || items[i].Depth < 2 {
-			continue
-		}
-		var b []byte
-		depth := items[i].Depth
-		for d := 2; d <= depth; d++ {
-			j := i + 1
-			for j < len(items) && depthAt(j) > d {
-				j++
-			}
-			more := j < len(items) && depthAt(j) == d
-			if d == depth {
-				if more {
-					b = append(b, 't')
-				} else {
-					b = append(b, 'e')
-				}
-			} else if more {
-				b = append(b, 'p')
-			} else {
-				b = append(b, 'b')
-			}
-		}
-		items[i].Guides = string(b)
-	}
-}
-
-const autoFoldChildren = 5
-
-func isFolded(n *node, collapsed map[string]bool, openID string) bool {
-	if v, set := collapsed[FoldKey(n.task.ID)]; set {
-		return v
-	}
-	kids := 0
-	for _, kid := range n.kids {
-		if kid.task.Connector != "bot-chat" {
-			kids++
-		}
-	}
-	return kids > autoFoldChildren && !holds(n, openID)
-}
-
-func holds(n *node, id string) bool {
-	for _, kid := range n.kids {
-		if kid.task.ID == id || holds(kid, id) {
-			return true
-		}
-	}
-	return false
-}
-
-func descendants(n *node) int {
-	total := 0
-	for _, kid := range n.kids {
-		total += 1 + descendants(kid)
-	}
-	return total
-}
-
-func createsCycle(child, parent *node, nodes map[string]*node) bool {
-	seen := map[string]bool{child.task.ID: true}
-	for cur := parent; cur != nil; {
-		if seen[cur.task.ID] {
-			return true
-		}
-		seen[cur.task.ID] = true
-		cur = nodes[cur.meta.Parent]
-	}
-	return false
+	assignGuides(e.out)
+	return e.out
 }
 
 func sortChildren(kids []*node, mode SortMode) {

@@ -26,31 +26,6 @@ func relayLink(c desktop.Computer) string {
 	return strings.TrimRight(c.Server, "/") + "/#" + q.Encode()
 }
 
-func railBarLeft(bar ui.TitleBar) float32 {
-	if bar.Height > 0 {
-		return max(float32(72), bar.Left) + 8
-	}
-	return 8
-}
-
-func sidebarStripHeight(bar ui.TitleBar) float32 {
-	if bar.Height == 0 {
-		return 36
-	}
-	return max(float32(36), bar.Bottom)
-}
-
-func workspaceHeaderLeft(bar ui.TitleBar) float32 {
-	return railBarLeft(bar)
-}
-
-func workspaceHeaderRight(bar ui.TitleBar) float32 {
-	if bar.Right > 0 {
-		return bar.Right + 4
-	}
-	return 4
-}
-
 func computerName(app *state.App) string {
 	conn := app.Conn.Get()
 	if conn.Hello == nil {
@@ -167,11 +142,9 @@ func brandHead(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar
 		}
 		update.Chip(app)
 		ui.Show(func() bool { return bar.Get().Height == 0 }, func() {
-			historyButton(app, "nav-back", "chevron-left", "shell.navBack", -1)
-			historyButton(app, "nav-forward", "chevron-right", "shell.navForward", 1)
-			iconButton(app, "sidebar-collapse", "layout-sidebar",
-				func() string { return i18n.T("shell.sidebarCollapse") }, nil,
-				func() { app.SidebarOpen.Set(false) })
+			refreshPill(app, func() bool { return true })
+			historyButtons(app)
+			foldButton(app)
 		}, func() {})
 	})
 }
@@ -180,8 +153,7 @@ type navPage struct {
 	id, label, icon, badge, binding string
 }
 
-func pageNav(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar]) {
-	_ = bar
+func pageNav(app *state.App, reg *feature.Registry) {
 	exclude := map[string]bool{}
 	if def := reg.DefaultPage(); def != "" {
 		exclude[def] = true
@@ -255,7 +227,7 @@ func pageNav(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar])
 				navRow(app, "page:new", func() string { return i18n.T("shell.newTask") }, "edit-box",
 					func() bool { return false }, func() {
 						app.Page.Set("new-session")
-					}, "", "task.new.global", true)
+					}, "", "task.new.global", true, nil)
 			}
 			for _, item := range items {
 				it := item
@@ -267,13 +239,13 @@ func pageNav(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar])
 				}
 				navRow(app, "page:"+it.id, func() string { return it.label }, it.icon, func() bool { return isActive(it.id) }, func() {
 					app.Page.Set(it.id)
-				}, it.badge, it.binding, false)
+				}, it.badge, it.binding, false, nil)
 			}
 		})
 	})
 }
 
-func navRow(app *state.App, key string, label func() string, iconName string, active func() bool, onClick func(), badge string, bindingID string, plus bool) {
+func navRow(app *state.App, key string, label func() string, iconName string, active func() bool, onClick func(), badge string, bindingID string, plus bool, cue func()) {
 	sz := typeScale(app)
 	hovered := ui.NewSignal(false)
 	isActive := func() bool { return active != nil && active() }
@@ -325,6 +297,9 @@ func navRow(app *state.App, key string, label func() string, iconName string, ac
 				)
 			})
 		}
+		if cue != nil {
+			cue()
+		}
 		if bindingID != "" {
 			ui.Box().Style(s.Grow(1))
 			ui.Show(func() bool { return keys.BadgeText(app, bindingID) != "" }, func() {
@@ -347,5 +322,3 @@ func navRow(app *state.App, key string, label func() string, iconName string, ac
 		}
 	})
 }
-
-var _ = icons.Icon

@@ -8,6 +8,8 @@ import (
 
 func init() {
 	maps.Copy(zh, menuZh)
+	maps.Copy(zh, railZh)
+	maps.Copy(en, railEn)
 	maps.Copy(en, menuEn)
 	i18n.Register("sessions", zh, en)
 }

@@ -1,0 +1,164 @@
+package shell
+
+import (
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+
+	"rove-native/internal/feature"
+	"rove-native/internal/feature/bots"
+	wksp "rove-native/internal/feature/workspace"
+	"rove-native/internal/i18n"
+	"rove-native/internal/keys"
+	"rove-native/internal/state"
+	"rove-native/internal/theme"
+)
+
+// PanelButtons is the launcher the workspace's tab strip ends with.
+func PanelButtons(app *state.App, reg *feature.Registry, bot bool) {
+	ui.Row().Style(s.Gap(2), s.Align(s.Center), s.NoShrink(true)).Children(func() {
+		botButton := func(key, icon, label string, click func(id string)) {
+			toolButton{
+				key: key, icon: named(icon),
+				label: func() string { return i18n.T(label) },
+				click: func() {
+					if id := app.Selected.Peek(); id != "" {
+						click(id)
+					}
+				},
+			}.view(app)
+		}
+		if bot {
+			botButton("panel:new-conversation", "message-plus", "bots.newConversation", func(id string) { bots.OpenNewConversation(app, id) })
+			botButton("panel:bot", "mood-smile", "bots.group", func(id string) { bots.OpenBot(app, id) })
+		} else {
+			ui.Show(func() bool {
+				shown, _ := wksp.Chat(app, reg)
+				return shown
+			}, func() {
+				toolButton{
+					key: "workspace-chat-toggle", icon: named("message-circle"),
+					label: func() string { return i18n.T("shell.panelChat") },
+					active: func() bool {
+						_, on := wksp.Chat(app, reg)
+						return on
+					},
+					click: func() { wksp.ToggleChat(app, reg) },
+				}.view(app)
+			}, func() {})
+		}
+		panels := reg.Panels()
+		order := []string{"files", "changes", "browser"}
+		if bot {
+			order = []string{"files", "browser"}
+		}
+		seen := map[string]bool{"session-info": true, "changes": bot}
+		render := func(p feature.Panel) {
+			seen[p.ID] = true
+			iconName := p.Icon
+			switch p.ID {
+			case "files":
+				iconName = "folder"
+			case "changes":
+				iconName = "file-diff"
+			case "browser":
+				iconName = "world"
+			}
+			if iconName == "" {
+				iconName = "layout-sidebar-right"
+			}
+			iconButton(app, "panel:"+p.ID, iconName, panelTitle(p), func() bool { return app.RightPanel.Get() == p.ID }, func() {
+				if app.RightPanel.Peek() == p.ID {
+					app.RightPanel.Set("")
+				} else {
+					app.RightPanel.Set(p.ID)
+				}
+			})
+		}
+		for _, id := range order {
+			for _, panel := range panels {
+				if panel.ID == id {
+					render(panel)
+				}
+			}
+		}
+		for _, panel := range panels {
+			if !seen[panel.ID] {
+				render(panel)
+			}
+		}
+		if bot {
+			iconButton(app, "panel:add-group", "users-plus",
+				func() string { return i18n.T("bots.addToGroup") }, nil,
+				func() { bots.OpenNewGroup(app) })
+		}
+	})
+}
+
+func panelTitle(p feature.Panel) func() string {
+	return func() string {
+		if p.Title != nil {
+			return p.Title()
+		}
+		return p.ID
+	}
+}
+
+func panelPane(app *state.App, reg *feature.Registry, panels []feature.Panel, expanded *ui.Signal[bool], bar *ui.Signal[ui.TitleBar]) {
+	sz := typeScale(app)
+	root := ui.Column().Style(
+		s.Grow(1), s.MinHeight(0), s.Width(s.Fill),
+		s.Background(func() s.Color { return app.Palette.Get().Paper }),
+		s.BorderWidth(0, 0, 0, 1),
+		s.BorderColor(func() s.Color {
+			if expanded.Get() {
+				return s.Transparent
+			}
+			return app.Palette.Get().LineFaint
+		}),
+	).Children(func() {
+		for _, p := range panels {
+			ui.Show(func() bool { return app.RightPanel.Get() == p.ID }, func() {
+				ui.Row().Style(
+					s.Width(s.Fill), s.PaddingTop(8), s.PaddingBottom(8), s.Gap(2), s.Align(s.Center), s.NoShrink(true),
+					s.PaddingRight(func() float32 { return 4 + bar.Get().Right }),
+					s.PaddingLeft(func() float32 {
+						if expanded.Get() && !app.SidebarOpen.Get() {
+							return collapsedInset(bar.Get()) - splitMinPane
+						}
+						return 8
+					}),
+				).DragWindow().Children(func() {
+					ui.Text(panelTitle(p)).Style(
+						s.FontSize(sz.Meta), s.LineHeight(theme.BodyLineHeight), s.Grow(1), s.MinWidth(0), s.SingleLine(true),
+						s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+					)
+					toolButton{
+						key: "panel-expand:" + p.ID, size: 14,
+						icon: func() string {
+							if expanded.Get() {
+								return "collapse"
+							}
+							return "expand"
+						},
+						label: func() string {
+							if expanded.Get() {
+								return i18n.T("shell.panelCollapse")
+							}
+							return i18n.T("shell.panelExpand")
+						},
+						click: func() { expanded.Set(!expanded.Peek()) },
+					}.view(app)
+					toolButton{
+						key: "panel-close:" + p.ID, size: 14, icon: named("close"),
+						label: func() string { return i18n.T("shell.panelClose") },
+						click: func() { app.RightPanel.Set("") },
+					}.view(app)
+				})
+				ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
+					p.View(app, reg)
+				})
+			}, func() {})
+		}
+	})
+	keys.TrackSurface(app, keys.SurfaceFiles, root)
+}

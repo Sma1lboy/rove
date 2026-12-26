@@ -1,0 +1,123 @@
+package shell
+
+import (
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+
+	"rove-native/internal/feature"
+	wksp "rove-native/internal/feature/workspace"
+	"rove-native/internal/keys"
+	"rove-native/internal/state"
+)
+
+func sidebar(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar], width *ui.Signal[float32], quota quotaSignals) {
+	root := ui.Column().Style(
+		s.Width(s.Fill), s.Height(s.Fill),
+		s.Background(func() s.Color { return app.Palette.Get().Sidebar }),
+		s.BorderWidth(0, 1, 0, 0),
+		s.BorderColor(func() s.Color { return app.Palette.Get().LineFaint }),
+	).Children(func() {
+		sidebarStrip(app, bar, width)
+		brandHead(app, reg, bar)
+		pageNav(app, reg)
+		ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
+			for _, slot := range reg.Sidebar() {
+				slot.View(app, reg)
+			}
+		})
+		footer(app, reg, quota)
+	})
+	keys.TrackSurface(app, keys.SurfaceSidebar, root)
+}
+
+func activePage(app *state.App, reg *feature.Registry) string {
+	if id := app.Page.Get(); id != "" {
+		return id
+	}
+	return reg.DefaultPage()
+}
+
+func chatPageActive(app *state.App, reg *feature.Registry) bool {
+	return activePage(app, reg) == reg.DefaultPage()
+}
+
+func workspace(app *state.App, reg *feature.Registry, panelWidth *ui.Signal[float32], bar *ui.Signal[ui.TitleBar]) {
+	panels := reg.Panels()
+	expanded := ui.NewSignal(false)
+	panelShown := func() bool {
+		_, ok := reg.Panel(app.RightPanel.Get())
+		return ok && chatPageActive(app, reg)
+	}
+	ui.Watch(func() bool { return app.RightPanel.Get() == "" }, func(closed, _ bool) {
+		if closed {
+			expanded.Set(false)
+		}
+	})
+	var restore float32
+	ui.Watch(expanded.Get, func(on, was bool) {
+		if on {
+			restore = panelWidth.Peek()
+		} else if was && restore > 0 {
+			panelWidth.Set(restore)
+		}
+	})
+	root := ui.Column().Style(
+		s.Grow(1), s.MinHeight(0), s.Width(s.Fill),
+		s.Background(func() s.Color { return app.Palette.Get().Paper }),
+	).Children(func() {
+		ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
+			if len(panels) == 0 {
+				mainPane(app, reg, bar)
+				return
+			}
+			split := ui.Split(panelWidth, func() {
+				mainPane(app, reg, bar).Hidden(func() bool { return expanded.Get() && panelShown() })
+			}, func() {
+				panelPane(app, reg, panels, expanded, bar)
+			}).Second().Gap(0).
+				Collapsed(func() bool { return !panelShown() }).
+				Reset(panelDefaultWidth)
+			split.Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill))
+			ui.Effect(func() {
+				full := expanded.Get()
+				split.LimitsFunc(func(room float32) ui.SplitLimits {
+					if full {
+						// A Split pane keeps 40 DIPs, so the hidden main pane stays as a blank margin.
+						return ui.SplitLimits{SecondMin: room - splitMinPane}
+					}
+					return ui.SplitLimits{SecondMin: panelMinWidth, SecondMax: panelMaxWidth}
+				})
+			})
+		})
+		ui.Show(func() bool { return !app.SidebarOpen.Get() }, func() {
+			collapsedHeader(app, bar)
+			unfoldEdge(app, bar)
+		}, func() {})
+	})
+	keys.TrackSurface(app, keys.SurfaceWorkspace, root)
+}
+
+func mainPane(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar]) ui.Element {
+	ctx := ui.Current()
+	return ui.Column().Style(
+		s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Position(s.Relative),
+		s.Background(func() s.Color { return app.Palette.Get().Paper }),
+	).Children(func() {
+		ui.Show(func() bool { return chatPageActive(app, reg) && !wksp.TabStripVisible(app, reg) }, func() {
+			sessionHeader(app, reg, bar)
+		}, func() {})
+		ui.Column().Style(
+			s.Grow(1), s.MinHeight(0), s.Width(s.Fill),
+		).Children(func() {
+			for _, page := range reg.Pages() {
+				p := page
+				ui.Show(func() bool { return activePage(app, reg) == p.ID && p.VisibleFor(app) }, func() {
+					p.View(app, reg)
+				}, func() {})
+			}
+		})
+		ui.Show(func() bool { return workingBorderActive(app, reg) }, func() {
+			workingBorderBox(app, ctx)
+		}, func() {})
+	})
+}

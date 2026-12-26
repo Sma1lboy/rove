@@ -173,15 +173,7 @@ func textDialog(app *state.App) {
 
 func closeButton(app *state.App, key string, label func() string, onClick func()) ui.Element {
 	hovered := ui.NewSignal(false)
-	return ui.Box().Style(
-		s.Width(28), s.Height(28), s.Radius(999), s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
-		s.Background(func() s.Color {
-			if hovered.Get() {
-				return app.Palette.Get().Hover
-			}
-			return s.Transparent
-		}),
-	).OnHover(hovered.Set).OnClick(onClick).
+	return roundBox(28, hoverFill(app, hovered)).OnHover(hovered.Set).OnClick(onClick).
 		Key(key).Role(ui.RoleButton).Label(label).Tooltip(label).Children(func() {
 		icons.Icon("close").Style(
 			s.Width(16), s.Height(16),
@@ -194,4 +186,21 @@ func closeButton(app *state.App, key string, label func() string, onClick func()
 			}),
 		)
 	})
+}
+
+func hoverFill(app *state.App, hovered *ui.Signal[bool]) func() s.Color {
+	return func() s.Color {
+		if hovered.Get() {
+			return app.Palette.Get().Hover
+		}
+		return s.Transparent
+	}
+}
+
+// roundBox is the frame of a round icon button.
+func roundBox(size float32, fill func() s.Color) ui.Element {
+	return ui.Box().Style(
+		s.Width(size), s.Height(size), s.Radius(999), s.Align(s.Center), s.Justify(s.Center),
+		s.Cursor(s.CursorPointer), s.Background(fill),
+	)
 }

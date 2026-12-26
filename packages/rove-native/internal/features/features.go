@@ -48,6 +48,7 @@ func New() *feature.Registry {
 		},
 		TerminalReattach: terminal.ReattachLeaf,
 		PanelButtons:     shell.PanelButtons,
+		HeaderLead:       shell.StackLead,
 		ChatView:         chat.Embedded,
 		ChatComposer:     chat.Composer,
 		ChatFocus:        func(app *state.App, taskID, tabID string) { chat.Focus(app, r, taskID, tabID) },
@@ -130,6 +131,13 @@ func New() *feature.Registry {
 		Keywords: "routines automations schedule 例行任务",
 		Bindings: []string{"automations.open"},
 		Run:      func(app *state.App) { app.Page.Set("routines") },
+	})
+	r.AddCommand(feature.Command{
+		ID:       "shell.refresh",
+		Title:    func() string { return i18n.T("shell.refresh") },
+		Keywords: "refresh restart daemon reload 刷新 重启",
+		Bindings: []string{"app.refresh"},
+		Run:      shell.RefreshRove,
 	})
 	r.AddCommand(feature.Command{
 		ID:       "shell.update",

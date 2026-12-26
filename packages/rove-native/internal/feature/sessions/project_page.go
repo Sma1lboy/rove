@@ -5,6 +5,7 @@ import (
 	"log"
 	"maps"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -35,91 +36,6 @@ func projectOf(app *state.App) string {
 	projectMu.Lock()
 	defer projectMu.Unlock()
 	return projectRepo[app]
-}
-
-func projectStamp(t state.Task) int64 {
-	raw := t.UpdatedAt
-	if raw == "" {
-		raw = t.CreatedAt
-	}
-	if raw == "" {
-		return 0
-	}
-	if ts, err := time.Parse(time.RFC3339Nano, raw); err == nil {
-		return ts.UnixMilli()
-	}
-	if ts, err := time.Parse(time.RFC3339, raw); err == nil {
-		return ts.UnixMilli()
-	}
-	return 0
-}
-
-func projectAge(stamp int64) string {
-	if stamp <= 0 {
-		return ""
-	}
-	ms := time.Now().UnixMilli() - stamp
-	if ms < 0 {
-		ms = 0
-	}
-	minutes := ms / 60000
-	hours := minutes / 60
-	days := hours / 24
-	var n int64
-	var unit byte
-	switch {
-	case minutes < 1:
-		n, unit = ms/1000, 's'
-	case hours < 1:
-		n, unit = minutes, 'm'
-	case days < 1:
-		n, unit = hours, 'h'
-	default:
-		n, unit = days, 'd'
-	}
-	switch unit {
-	case 's':
-		return itoa(n) + "s"
-	case 'm':
-		return itoa(n) + "m"
-	case 'h':
-		return itoa(n) + "h"
-	default:
-		return itoa(n) + "d"
-	}
-}
-
-func itoa(n int64) string {
-	if n == 0 {
-		return "0"
-	}
-	var b [20]byte
-	i := len(b)
-	for n > 0 {
-		i--
-		b[i] = byte('0' + n%10)
-		n /= 10
-	}
-	return string(b[i:])
-}
-
-func projectMatches(t state.Task, needle string) bool {
-	if needle == "" {
-		return true
-	}
-	for _, field := range []string{t.Name(), t.Branch, t.Repo} {
-		if strings.Contains(strings.ToLower(field), needle) {
-			return true
-		}
-	}
-	return false
-}
-
-func taskLookOf(t state.Task) Look {
-	if r := t.RowStatus; r != nil {
-		return statusdots.LookOf(r.Kind, r.Reason, r.AutoResumes)
-	}
-	return LookIdle
 }
 
 func projectView(app *state.App, _ *feature.Registry) {
@@ -221,7 +137,7 @@ func projectView(app *state.App, _ *feature.Registry) {
 			ui.Show(func() bool { return picked.Get() && len(chosen.Get()) > 0 }, func() {
 				hovered := ui.NewSignal(false)
 				ids := selectedIDs()
-				label := i18n.Peek("sessions.menuArchive") + " " + itoa(int64(len(ids)))
+				label := i18n.Peek("sessions.menuArchive") + " " + strconv.Itoa(len(ids))
 				ui.Box().Style(
 					s.Height(32), s.Padding(0, 12), s.Radius(8), s.Align(s.Center), s.Justify(s.Center),
 					s.Cursor(s.CursorPointer), s.NoShrink(true),
@@ -262,8 +178,8 @@ func projectView(app *state.App, _ *feature.Registry) {
 						id    string
 						label func() string
 					}{
-						{"active", func() string { return i18n.Peek("sessions.active") + " " + itoa(int64(activeFound())) }},
-						{"archived", func() string { return i18n.Peek("sessions.archived") + " " + itoa(int64(archivedFound())) }},
+						{"active", func() string { return i18n.Peek("sessions.active") + " " + strconv.Itoa(activeFound()) }},
+						{"archived", func() string { return i18n.Peek("sessions.archived") + " " + strconv.Itoa(archivedFound()) }},
 					} {
 						tabDef := def
 						active := func() bool { return tab.Get() == tabDef.id }
