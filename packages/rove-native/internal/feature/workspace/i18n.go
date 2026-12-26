@@ -55,6 +55,11 @@ var zh = map[string]string{
 	"workspace.tabEngine":         "引擎",
 	"workspace.tabShell":          "终端",
 	"workspace.splitResize":       "调整分屏比例",
+	"workspace.archived":          "已归档",
+	"workspace.unarchive":         "取消归档",
+	"workspace.filesElsewhere":    "在 {host} 上",
+	"workspace.filesHint":         "{host} 暂时连不上；重新连上后这里会再显示它的文件。",
+	"workspace.machines":          "机器",
 }
 
 var en = map[string]string{
@@ -106,4 +111,9 @@ var en = map[string]string{
 	"workspace.tabEngine":         "engine",
 	"workspace.tabShell":          "shell",
 	"workspace.splitResize":       "Resize panes",
+	"workspace.archived":          "Archived",
+	"workspace.unarchive":         "Unarchive",
+	"workspace.filesElsewhere":    "on {host}",
+	"workspace.filesHint":         "{host} is unreachable right now; its files show here again when it reconnects.",
+	"workspace.machines":          "Machines",
 }

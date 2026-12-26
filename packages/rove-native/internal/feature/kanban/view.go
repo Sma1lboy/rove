@@ -8,6 +8,7 @@ import (
 
 	"rove-native/internal/feature"
 	"rove-native/internal/icons"
+	"rove-native/internal/listparts"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 
@@ -597,7 +598,7 @@ func eventsFeed(app *state.App, m *Model, taskID string) {
 		for _, ev := range events {
 			e := ev
 			ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center)).Children(func() {
-				ui.Text(relativeAge(e.At, float64(nowMillis()))).Style(
+				ui.Text(listparts.RelativeAge(e.At, float64(nowMillis()))).Style(
 					s.FontSize(typeScale(app).Meta), s.Font(theme.MonoFont), s.Width(38), s.SingleLine(true),
 					s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 				)

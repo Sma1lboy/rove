@@ -1,12 +1,19 @@
 package settings
 
 import (
-	s "github.com/egoist/mygo/style"
+	"cmp"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
+	"rove-native/internal/i18n"
 	"rove-native/internal/state"
-	"rove-native/internal/theme"
 )
+
+const embeddedBrowserSession = "rove-browser"
 
 func init() {
 	registerSection(sectionDef{
@@ -19,16 +26,150 @@ func init() {
 
 func browserSearch() []searchRow {
 	return []searchRow{
-		{id: "browser.import", labelKey: "settings.section.browser", hintKey: "settings.browser.note", keywords: "browser cookies import 浏览器 Cookie 导入"},
+		{id: "browser.import", labelKey: "settings.browser.groupSources", hintKey: "settings.browser.note", keywords: "browser cookie cookies import login session chrome arc brave edge firefox safari zen 浏览器 导入 登录态"},
+		{id: "browser.clearCookies", labelKey: "settings.browser.clearLabel", hintKey: "settings.browser.clearHint", keywords: "browser cookie clear logout sign out 清除 退出登录"},
 	}
 }
 
-func browserView(app *state.App, _ *model) {
-	sz := typeScale(app)
-	ui.Column().Style(s.Width(s.Fill)).Children(func() {
-		ui.Text(tr("settings.browser.note")).Style(
-			s.FontSize(sz.Body), s.Wrap(true), s.LineHeight(theme.BodyLineHeight),
-			s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
-		)
+type cookieSummary struct {
+	Count   int
+	Domains []string
+}
+
+type browserDataState struct {
+	m       *model
+	summary *ui.Signal[*cookieSummary]
+	err     *ui.Signal[string]
+	busy    *ui.Signal[bool]
+	ask     *ui.Signal[bool]
+}
+
+func browserDataFor(m *model) *browserDataState {
+	return m.stateOf("browser", func() any {
+		return &browserDataState{
+			m:       m,
+			summary: ui.NewSignal[*cookieSummary](nil),
+			err:     ui.NewSignal(""),
+			busy:    ui.NewSignal(false),
+			ask:     ui.NewSignal(false),
+		}
+	}).(*browserDataState)
+}
+
+func summarizeCookies(cookies []mygo.Cookie) *cookieSummary {
+	counts := map[string]int{}
+	for _, c := range cookies {
+		if domain := strings.ToLower(strings.TrimLeft(c.Domain, ".")); domain != "" {
+			counts[domain]++
+		}
+	}
+	domains := make([]string, 0, len(counts))
+	for domain := range counts {
+		domains = append(domains, domain)
+	}
+	slices.SortFunc(domains, func(a, b string) int {
+		return cmp.Or(cmp.Compare(counts[b], counts[a]), strings.Compare(a, b))
 	})
+	return &cookieSummary{Count: len(cookies), Domains: domains}
+}
+
+func (st *browserDataState) refresh() {
+	go func() {
+		cookies, err := mygo.NewSession(embeddedBrowserSession).Cookies.List(mygo.CookieFilter{})
+		st.m.app.Post(func() {
+			if err != nil {
+				st.err.Set(err.Error())
+				return
+			}
+			st.err.Set("")
+			st.summary.Set(summarizeCookies(cookies))
+		})
+	}()
+}
+
+func (st *browserDataState) clear() {
+	if st.busy.Peek() {
+		return
+	}
+	st.busy.Set(true)
+	go func() {
+		jar := mygo.NewSession(embeddedBrowserSession).Cookies
+		before, err := jar.List(mygo.CookieFilter{})
+		if err == nil {
+			err = jar.Clear()
+		}
+		st.m.app.Post(func() {
+			st.busy.Set(false)
+			switch {
+			case err != nil:
+				st.m.toast(tfp("settings.browser.clearFailed", "error", err.Error()))
+			case len(before) == 0:
+				st.m.notify(i18n.Peek("settings.browser.clearedToastEmpty"))
+			case len(before) == 1:
+				st.m.notify(i18n.Peek("settings.browser.clearedToastOne"))
+			default:
+				st.m.notify(tfp("settings.browser.clearedToast", "count", strconv.Itoa(len(before))))
+			}
+			st.refresh()
+		})
+	}()
+}
+
+func (st *browserDataState) savedText() string {
+	if st.err.Get() != "" {
+		return tf("settings.browser.loadFailed", "error", st.err.Get())
+	}
+	sum := st.summary.Get()
+	if sum == nil {
+		return "…"
+	}
+	switch sum.Count {
+	case 0:
+		return i18n.T("settings.browser.savedNone")
+	case 1:
+		return i18n.T("settings.browser.savedCountOne")
+	}
+	saved := tf("settings.browser.savedCount", "count", strconv.Itoa(sum.Count), "domains", strconv.Itoa(len(sum.Domains)))
+	shown := sum.Domains[:min(4, len(sum.Domains))]
+	if len(shown) == 0 {
+		return saved
+	}
+	sites := strings.Join(shown, ", ")
+	if more := len(sum.Domains) - len(shown); more > 0 {
+		return saved + "\n" + tf("settings.browser.savedSitesMore", "sites", sites, "more", strconv.Itoa(more))
+	}
+	return saved + "\n" + tf("settings.browser.savedSitesSample", "sites", sites)
+}
+
+func browserView(app *state.App, m *model) {
+	st := browserDataFor(m)
+	st.refresh()
+	confirmDialog(app, "browser-clear-cookies", st.ask, tr("settings.browser.clearConfirmTitle"),
+		tr("settings.browser.clearConfirmBody"), tr("settings.browser.clearConfirmAction"), true, st.clear)
+
+	settingGroup(app, "settings.browser.groupSources", func() {
+		settingRow(app, "browser.import", tr("settings.browser.importRowLabel"), tr("settings.browser.note"), nil)
+	})
+	settingGroupFoot(app, "settings.browser.groupData", tr("settings.browser.groupDataHint"),
+		func() {
+			settingRow(app, "browser.savedCookies", tr("settings.browser.savedLabel"), st.savedText, func() {
+				ui.Show(func() bool { return st.err.Get() != "" }, func() {
+					settingButton(app, "browser-cookies-retry", tr("settings.retry"), false, nil, st.refresh)
+				}, func() {})
+			})
+		},
+		func() {
+			settingRow(app, "browser.clearCookies", tr("settings.browser.clearLabel"), tr("settings.browser.clearHint"), func() {
+				dangerButton(app, "browser-clear-cookies-button", func() string {
+					if st.busy.Get() {
+						return i18n.T("settings.browser.clearing")
+					}
+					return i18n.T("settings.browser.clearButton")
+				}, func() bool {
+					sum := st.summary.Get()
+					return st.busy.Get() || (sum != nil && sum.Count == 0)
+				}, func() { st.ask.Set(true) })
+			})
+		},
+	)
 }

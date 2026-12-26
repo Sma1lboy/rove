@@ -47,9 +47,15 @@ func (s *session) applySeed(seed state.NewSessionSeed) {
 		s.worktree.Set(*seed.Worktree)
 	}
 	s.ungrouped.Set(seed.Ungrouped)
-	if seed.Machine != "" {
+	if seed.Machine != "" || seed.Repo != "" || seed.Ungrouped {
 		s.machine.Set(seed.Machine)
+		s.carryFrom, s.carryRef = "", ""
+		s.remotePick.Set(remotePickState{})
+	}
+	if seed.Machine != "" {
 		s.sandbox.Set(false)
+		s.autoMachine.Set(false)
+		s.remotePick.Set(seedRemotePick(seed.Repo, s.repoLists.Peek()[seed.Machine].Repos))
 	}
 	if seed.Engine != "" {
 		s.enginePicked.Set(seed.Engine)
@@ -57,7 +63,7 @@ func (s *session) applySeed(seed state.NewSessionSeed) {
 	if seed.Ungrouped {
 		s.repoPicked.Set(nil)
 		s.toClones.Set(nil)
-	} else if seed.Repo != "" {
+	} else if seed.Machine == "" && seed.Repo != "" {
 		s.repoPicked.Set([]string{seed.Repo})
 		s.toClones.Set(nil)
 		if seed.BaseBranch != "" {

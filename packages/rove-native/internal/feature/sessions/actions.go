@@ -119,6 +119,36 @@ func (a *actions) submitRename() {
 	}()
 }
 
+func canUnarchive(task bridge.TaskRow) bool {
+	return !task.Deleting && (task.Machine == nil || !task.Machine.Stale)
+}
+
+func Unarchive(app *state.App, ctx *ui.Context, id string, done func()) {
+	title := id
+	if t, ok := app.PeekTask(id); ok {
+		title = t.Name()
+	}
+	go func() {
+		call, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		err := app.Client.Request(call, "task.archive", map[string]any{"taskId": id, "archived": false}, nil)
+		app.Post(func() {
+			if done != nil {
+				done()
+			}
+			if ctx == nil {
+				return
+			}
+			toast := ui.Toast{Title: strings.ReplaceAll(i18n.Peek("sessions.restored"), "{title}", title)}
+			if err != nil {
+				toast.Type = "error"
+				toast.Title = strings.ReplaceAll(i18n.Peek("sessions.restoreFailed"), "{error}", errorText(err))
+			}
+			ctx.AddToast(toast)
+		})
+	}()
+}
+
 func setFold(collapsed *ui.Signal[map[string]bool], id string, folded bool) {
 	collapsed.Update(func(m map[string]bool) map[string]bool {
 		next := maps.Clone(m)
@@ -140,12 +170,7 @@ func toggleFold(collapsed *ui.Signal[map[string]bool], id string) {
 }
 
 func taskByID(app *state.App, id string) (bridge.TaskRow, bool) {
-	for _, t := range app.Tasks.Peek() {
-		if t.ID == id {
-			return t, true
-		}
-	}
-	return bridge.TaskRow{}, false
+	return app.PeekTask(id)
 }
 
 func taskMenu(app *state.App, a *actions, it Item) func(m *ui.Menu) {
@@ -176,6 +201,11 @@ func taskMenu(app *state.App, a *actions, it Item) func(m *ui.Menu) {
 			m.Item(i18n.T("sessions.menuPin")).OnClick(func() { a.togglePin(it.ID, true) })
 		}
 		m.Separator()
+		if ok && task.Archived {
+			m.Item(i18n.T("sessions.menuUnarchive")).Disabled(!canUnarchive(task)).
+				OnClick(func() { Unarchive(app, a.ctx, it.ID, nil) })
+			return
+		}
 		m.Item(i18n.T("sessions.menuArchive")).OnClick(func() { a.archive(it.ID) })
 	}
 }

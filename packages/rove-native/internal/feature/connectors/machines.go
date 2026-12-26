@@ -128,6 +128,9 @@ func machinesCard(app *state.App, m *model, flash bool, example func()) ui.Eleme
 				machineRowView(app, m, v, gh, alias, name, false, rove, i+1)
 			}
 		})
+		if cmd, ok := m.reg.Command("machines.manage"); ok {
+			linkButton(app, "machines-manage", cmd.Title, nil, func() { cmd.Run(app) })
+		}
 		if v.Loaded && v.Err == "" && len(v.Rows) == 0 {
 			noteText(app, i18n.T("connectors.machinesEmpty"))
 			example()

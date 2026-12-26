@@ -21,6 +21,8 @@ func Register(r *feature.Registry) {
 		Icon:  "settings",
 		View:  View,
 	})
+	registerMods(r)
+	registerMachines(r)
 }
 
 func View(app *state.App, r *feature.Registry) {

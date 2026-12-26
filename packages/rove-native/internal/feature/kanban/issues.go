@@ -2,7 +2,6 @@ package kanban
 
 import (
 	"context"
-	"math"
 	"sort"
 	"strconv"
 	"strings"
@@ -14,6 +13,7 @@ import (
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
+	"rove-native/internal/listparts"
 	"rove-native/internal/state"
 
 	s "github.com/egoist/mygo/style"
@@ -1082,29 +1082,10 @@ func issuesShortcuts(app *state.App, m *IssuesModel) {
 
 func nowMillis() int64 { return time.Now().UnixMilli() }
 
-func relativeAge(ms, now float64) string {
-	delta := now - ms
-	if delta < 0 {
-		delta = 0
-	}
-	minutes := int(math.Floor(delta / 60000))
-	hours := minutes / 60
-	days := hours / 24
-	switch {
-	case minutes < 1:
-		return strconv.Itoa(int(delta/1000)) + "s"
-	case hours < 1:
-		return strconv.Itoa(minutes) + "m"
-	case days < 1:
-		return strconv.Itoa(hours) + "h"
-	}
-	return strconv.Itoa(days) + "d"
-}
-
 func updatedAge(stamp string) string {
 	t, err := time.Parse(time.RFC3339, stamp)
 	if err != nil {
 		return ""
 	}
-	return relativeAge(float64(t.UnixMilli()), float64(nowMillis()))
+	return listparts.RelativeAge(float64(t.UnixMilli()), float64(nowMillis()))
 }

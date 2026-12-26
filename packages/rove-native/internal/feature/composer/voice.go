@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/binary"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"math"
 	"strings"
@@ -14,6 +15,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"rove-native/internal/dictation"
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
 	"rove-native/internal/state"
@@ -51,9 +53,10 @@ type nativeVoice struct {
 	stopped sync.Once
 }
 
-func startNativeVoice() (voiceRecorder, error) {
+func startNativeVoice(mic string) (voiceRecorder, error) {
 	n := &nativeVoice{}
-	rec, err := audiocapture.Open(audiocapture.Options{
+	options := audiocapture.Options{
+		DeviceID: mic,
 		Format:   audiocapture.PresetSpeech,
 		HighPass: true,
 		OnSamples: func(samples []float32, _ audiocapture.FrameInfo) {
@@ -74,7 +77,12 @@ func startNativeVoice() (voiceRecorder, error) {
 			}
 			n.mu.Unlock()
 		},
-	})
+	}
+	rec, err := audiocapture.Open(options)
+	if errors.Is(err, audiocapture.ErrDeviceNotFound) && mic != "" {
+		options.DeviceID = ""
+		rec, err = audiocapture.Open(options)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -200,8 +208,9 @@ func (sc *composerState) startVoice(h feature.ComposerHandle) {
 	v.Seconds = 0
 	sc.voiceSig.Set(v)
 	started := time.Now()
+	mic := dictation.Signal(sc.app).Peek().Mic
 	go func() {
-		take, err := start()
+		take, err := start(mic)
 		if err != nil {
 			sc.dispatch(func() {
 				if sc.voiceRun.Load() != run {
@@ -390,7 +399,13 @@ func (sc *composerState) insertDictated(h feature.ComposerHandle, taskID, text s
 func voiceButton(app *state.App, h feature.ComposerHandle) {
 	sc := stateOf(app)
 	sc.bind(h)
-	ui.Show(func() bool { return sc.voiceSig.Get().Available }, func() {
+	device := dictation.Signal(app)
+	ui.Watch(app.Page.Get, func(page, prev string) {
+		if prev == "settings" && page != "settings" {
+			sc.fetchVoiceStatus()
+		}
+	})
+	ui.Show(func() bool { return sc.voiceSig.Get().Available && device.Get().Mode != "off" }, func() {
 		phase := func() string { return sc.voiceSig.Get().Phase }
 		recording := func() bool { return phase() == "recording" }
 		transcribing := func() bool { return phase() == "transcribing" }

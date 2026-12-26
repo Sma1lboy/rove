@@ -1462,7 +1462,12 @@ func composerBox(app *state.App, m *Model, h feature.ComposerHandle) {
 			ta := ui.TextAreaBase(m.Draft)
 			m.editor = ta
 			ta.Lines(1, 8).
-				Placeholder(func() string { return i18n.T("chat.placeholder") }).
+				Placeholder(func() string {
+					if t, ok := app.SelectedTask(); ok && t.Archived {
+						return i18n.T("chat.placeholderArchived")
+					}
+					return i18n.T("chat.placeholder")
+				}).
 				OnTextKey(func(k ui.TextKey) bool {
 					if m.editor != nil && m.editor.Valid() && m.editor.Composing() {
 						return false

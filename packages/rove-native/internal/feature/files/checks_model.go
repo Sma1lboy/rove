@@ -125,7 +125,7 @@ func checkCounts(checks []prCheck) (fail, pending, pass, skipped int) {
 }
 
 func formatDuration(ms int64) string {
-	s := ms / 1000
+	s := (ms + 500) / 1000
 	if s < 0 {
 		s = 0
 	}

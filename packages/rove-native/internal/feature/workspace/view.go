@@ -21,8 +21,9 @@ func typeScale(app *state.App) theme.TypeScale {
 }
 
 func TabStripVisible(app *state.App, r *feature.Registry) bool {
-	id := app.Selected.Get()
-	if id == "" {
+	face := selectedFace(app)
+	id := face.ID
+	if id == "" || face.Kind != "" {
 		return false
 	}
 	m := managerFor(app, r)
@@ -31,8 +32,9 @@ func TabStripVisible(app *state.App, r *feature.Registry) bool {
 }
 
 func HeaderActions(app *state.App, r *feature.Registry) {
-	id := app.Selected.Get()
-	if id == "" {
+	face := selectedFace(app)
+	id := face.ID
+	if id == "" || face.Kind != "" {
 		return
 	}
 	m := managerFor(app, r)
@@ -69,7 +71,7 @@ func SelectTab(app *state.App, r *feature.Registry, taskID, tabID string) bool {
 		m.selectTab(ts, tabID)
 		return true
 	}
-	ts.pendingSelect = tabID
+	ts.pendingSelect, ts.pendingLeaf = tabID, ""
 	m.refreshTask(ts, false)
 	return false
 }
@@ -100,29 +102,20 @@ func View(app *state.App, r *feature.Registry) {
 		s.Width(s.Fill), s.Height(s.Fill),
 		s.Background(func() s.Color { return app.Palette.Get().Paper }),
 	).Children(func() {
-		selectedLive := func() string {
-			id := app.Selected.Get()
-			if id == "" {
-				return ""
-			}
-			if !app.Loaded.Get() {
-				return id
-			}
-			for _, row := range app.Tasks.Get() {
-				if row.ID == id && !row.Deleting {
-					return id
-				}
-			}
-			return ""
-		}
-		ui.Show(func() bool { return selectedLive() == "" }, func() {
+		face := func() paneFace { return selectedFace(app) }
+		ui.Show(func() bool { return face().ID == "" }, func() {
 			selectEmpty(app, r)
 		}, func() {})
-		ui.DynamicOn(selectedLive, func(taskID string) {
-			if taskID == "" {
-				return
+		ui.DynamicOn(face, func(f paneFace) {
+			switch {
+			case f.ID == "":
+			case f.Kind == faceArchived:
+				m.restingPane(app, r, f.ID)
+			case f.Kind == faceRemote:
+				remoteNotice(app, r, f.ID)
+			default:
+				workspacePane(app, r, m, f.ID)
 			}
-			workspacePane(app, r, m, taskID)
 		})
 		m.dialogs(app)
 		m.toastOverlay(app)

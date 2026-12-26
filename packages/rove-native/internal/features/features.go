@@ -45,6 +45,7 @@ func New() *feature.Registry {
 		WelcomeView:      chat.Welcome,
 		InitialTab:       func(app *state.App, taskID string) string { return app.BootTab(taskID) },
 		TabSelected:      func(app *state.App, taskID, tabID string) { app.SetBootTab(taskID, tabID) },
+		Unarchive:        sessions.Unarchive,
 	})
 	sessions.SetPaneHooks(
 		func(app *state.App, r *feature.Registry, taskIDs []string) map[string][]sessions.PaneInfo {
@@ -65,6 +66,9 @@ func New() *feature.Registry {
 	)
 	sessions.Register(r)
 	settings.Register(r)
+	inbox.SetPaneHook(func(app *state.App, taskID, tabID, leafID string) {
+		workspace.SidebarPaneSelect(app, r, taskID, tabID, leafID)
+	})
 	inbox.Register(r)
 	bots.Register(r)
 	routines.Register(r)

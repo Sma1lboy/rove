@@ -43,6 +43,7 @@ type Item struct {
 	Group      string
 	ID         string
 	Repo       string
+	Machine    string
 	Depth      int
 	Level      int
 	ChildCount int
@@ -52,6 +53,7 @@ type Item struct {
 	Top        int
 	Bots       bool
 	Ungrouped  bool
+	Inbox      bool
 	CanAdd     bool
 	TaskID     string
 	TabID      string
@@ -76,9 +78,11 @@ type bucket struct {
 	label        string
 	repo         string
 	repoID       string
+	machine      string
 	ungrouped    bool
 	bots         bool
 	hasConnector bool
+	inbox        bool
 	order        float64
 	tasks        []*node
 	roots        []*node
@@ -179,18 +183,16 @@ func build(tasks []bridge.TaskRow, meta map[string]Meta, collapsed map[string]bo
 
 	var out []Item
 	firstGroup := true
-	emitGroup := func(key, label, repo string, bots, ungrouped, canAdd bool, buildRows func()) {
+	emitGroup := func(head Item, buildRows func()) {
 		top, height := 8, 32
 		if !firstGroup {
 			top, height = 16, 40
 		}
 		firstGroup = false
-		out = append(out, Item{
-			Key: "g:" + key, Kind: KindGroup, Label: label, Group: key,
-			Repo: repo, Bots: bots, Ungrouped: ungrouped, CanAdd: canAdd,
-			Top: top, Height: height,
-		})
-		if collapsed[key] {
+		head.Key, head.Kind = "g:"+head.Group, KindGroup
+		head.Top, head.Height = top, height
+		out = append(out, head)
+		if collapsed[head.Group] {
 			return
 		}
 		buildRows()
@@ -215,7 +217,7 @@ func build(tasks []bridge.TaskRow, meta map[string]Meta, collapsed map[string]bo
 				continue
 			}
 			state := st
-			emitGroup("state:"+state, stateLabel(state), "", false, false, false, func() {
+			emitGroup(Item{Group: "state:" + state, Label: stateLabel(state)}, func() {
 				for _, r := range list {
 					emit(r, 1, "state:"+state, collapsed, &out)
 				}
@@ -265,19 +267,28 @@ func build(tasks []bridge.TaskRow, meta map[string]Meta, collapsed map[string]bo
 	default:
 		groups := map[string]*bucket{}
 		var order []*bucket
+		repoIDs := map[string]string{}
+		for _, t := range kept {
+			if place := repoPlace(t); repoIDs[place] == "" {
+				repoIDs[place] = t.RepoID
+			}
+		}
 		for _, t := range kept {
 			key := UngroupedKey
 			label := i18n.T("sessions.ungrouped")
 			ungrouped, bots := true, false
-			repo, repoID := "", ""
+			repo, repoID, machine := "", "", ""
 			if meta[t.ID].Connector == "bot" {
 				key = BotsKey
 				label = i18n.T("sessions.bots")
 				ungrouped, bots = false, true
 			} else if !t.NoProject && t.Repo != "" && t.Repo != "." {
 				repo = t.Repo
-				repoID = t.RepoID
-				key = repo
+				key = repoPlace(t)
+				repoID = repoIDs[key]
+				if t.Machine != nil {
+					machine = t.Machine.ID
+				}
 				if repoID != "" {
 					key = repoID
 				}
@@ -286,12 +297,15 @@ func build(tasks []bridge.TaskRow, meta map[string]Meta, collapsed map[string]bo
 			b := groups[key]
 			if b == nil {
 				b = &bucket{
-					key: key, repo: repo, repoID: repoID, ungrouped: ungrouped, bots: bots,
+					key: key, repo: repo, repoID: repoID, machine: machine, ungrouped: ungrouped, bots: bots,
 					label: label, order: orderOf(t),
 				}
 				groups[key] = b
 				order = append(order, b)
+			} else if b.machine != "" && machine == "" {
+				b.repo, b.machine = repo, ""
 			}
+			b.inbox = b.inbox || (!ungrouped && t.Connector == "inbox")
 			if meta[t.ID].Connector != "" || t.Connector != "" {
 				b.hasConnector = true
 			}
@@ -322,8 +336,10 @@ func build(tasks []bridge.TaskRow, meta map[string]Meta, collapsed map[string]bo
 		sortGroups(live, mode)
 		for _, b := range live {
 			bucket := b
-			canAdd := !bucket.bots
-			emitGroup(bucket.key, bucket.label, bucket.repo, bucket.bots, bucket.ungrouped, canAdd, func() {
+			emitGroup(Item{
+				Group: bucket.key, Label: bucket.label, Repo: bucket.repo, Machine: bucket.machine,
+				Bots: bucket.bots, Ungrouped: bucket.ungrouped, Inbox: bucket.inbox, CanAdd: !bucket.bots,
+			}, func() {
 				for _, n := range bucket.roots {
 					emit(n, 1, bucket.key, collapsed, &out)
 				}
@@ -333,6 +349,13 @@ func build(tasks []bridge.TaskRow, meta map[string]Meta, collapsed map[string]bo
 
 	assignGuides(out)
 	return out
+}
+
+func repoPlace(t bridge.TaskRow) string {
+	if t.Machine == nil {
+		return t.Repo
+	}
+	return t.Machine.ID + "\x00" + t.Repo
 }
 
 func emit(n *node, level int, group string, collapsed map[string]bool, out *[]Item) {

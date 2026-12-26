@@ -149,7 +149,7 @@ type composerState struct {
 	modeWait      time.Duration
 
 	voiceSig    *ui.Signal[voiceInfo]
-	voiceStart  func() (voiceRecorder, error)
+	voiceStart  func(mic string) (voiceRecorder, error)
 	voiceTake   voiceRecorder
 	voiceTaskID string
 	voiceRun    atomic.Uint64

@@ -53,7 +53,7 @@ func settingRow(app *state.App, id string, label func() string, hint func() stri
 			)
 			if hint != nil {
 				ui.Show(func() bool { return hint() != "" }, func() {
-					ui.Text(hint).Style(
+					codeText(app, hint).Style(
 						s.FontSize(sz.Meta), s.LineHeight(theme.BodyLineHeight), s.Wrap(true),
 						s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 					)
@@ -95,7 +95,7 @@ func settingGroupFoot(app *state.App, titleKey string, foot func() string, rows 
 		})
 		if foot != nil {
 			ui.Show(func() bool { return foot() != "" }, func() {
-				ui.Text(foot).Style(
+				codeText(app, foot).Style(
 					s.FontSize(sz.Meta), s.Padding(0, 14), s.LineHeight(theme.BodyLineHeight), s.Wrap(true),
 					s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 				)
@@ -318,41 +318,45 @@ func (m *model) selectRow(app *state.App, id, labelKey, hintKey, prefKey, fallba
 			ui.SelectNamed(sel, options, labelOf).Key("setting-select:" + id).Label(tr(labelKey)).Style(selectStyle(app))
 			return
 		}
-		ui.Dynamic(func() {
-			choices := options()
-			ui.Row().Style(
-				s.Background(func() s.Color { return app.Palette.Get().Inset }),
-				s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
-				s.Radius(8), s.Padding(2), s.Gap(2), s.Align(s.Center),
-			).Children(func() {
-				for _, choice := range choices {
-					value := choice
-					active := func() bool { return sel.Get() == value }
-					ui.Row().Style(
-						s.Height(24), s.Padding(0, 10), s.Radius(6), s.Align(s.Center), s.Justify(s.Center),
-						s.Cursor(s.CursorPointer),
-						s.Background(func() s.Color {
+		segmentedChoice(app, id, options, labelOf, sel.Get, sel.Set)
+	})
+}
+
+func segmentedChoice(app *state.App, id string, options func() []string, labelOf func(string) string, get func() string, pick func(string)) {
+	ui.DynamicOn(func() string { return strings.Join(options(), "\x00") }, func(string) {
+		choices := options()
+		ui.Row().Style(
+			s.Background(func() s.Color { return app.Palette.Get().Inset }),
+			s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
+			s.Radius(8), s.Padding(2), s.Gap(2), s.Align(s.Center),
+		).Children(func() {
+			for _, choice := range choices {
+				value := choice
+				active := func() bool { return get() == value }
+				ui.Row().Style(
+					s.Height(24), s.Padding(0, 10), s.Radius(6), s.Align(s.Center), s.Justify(s.Center),
+					s.Cursor(s.CursorPointer),
+					s.Background(func() s.Color {
+						p := app.Palette.Get()
+						if active() {
+							return p.Paper
+						}
+						return s.Transparent
+					}),
+				).OnClick(func() { pick(value) }).
+					Key("setting-choice:" + id + ":" + value).Role(ui.RoleButton).Label(func() string { return labelOf(value) }).Children(func() {
+					ui.Text(func() string { return labelOf(value) }).Style(
+						s.FontSize(typeScale(app).Meta), s.SingleLine(true),
+						s.TextColor(func() s.Color {
 							p := app.Palette.Get()
 							if active() {
-								return p.Paper
+								return p.Ink
 							}
-							return s.Transparent
+							return p.Muted
 						}),
-					).OnClick(func() { sel.Set(value) }).
-						Key("setting-choice:" + id + ":" + value).Role(ui.RoleButton).Label(labelOf(value)).Children(func() {
-						ui.Text(func() string { return labelOf(value) }).Style(
-							s.FontSize(typeScale(app).Meta), s.SingleLine(true),
-							s.TextColor(func() s.Color {
-								p := app.Palette.Get()
-								if active() {
-									return p.Ink
-								}
-								return p.Muted
-							}),
-						)
-					})
-				}
-			})
+					)
+				})
+			}
 		})
 	})
 }
@@ -438,7 +442,7 @@ func settingStackRow(app *state.App, id string, label func() string, hint func()
 			)
 			if hint != nil {
 				ui.Show(func() bool { return hint() != "" }, func() {
-					ui.Text(hint).Style(
+					codeText(app, hint).Style(
 						s.FontSize(sz.Meta), s.LineHeight(theme.BodyLineHeight), s.Wrap(true),
 						s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 					)

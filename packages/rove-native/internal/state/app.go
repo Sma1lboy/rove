@@ -167,6 +167,8 @@ type App struct {
 	knownLive     bool
 	autoBlank     bool
 	bootTab       string
+	archivedKey   string
+	archivedBusy  bool
 	bootMu        sync.Mutex
 	bootLast      bootState
 	bootPending   *bootState
@@ -483,13 +485,7 @@ func (a *App) reportViewing(id string) {
 }
 
 func (a *App) SelectedTask() (bridge.TaskRow, bool) {
-	id := a.Selected.Get()
-	for _, t := range a.Tasks.Get() {
-		if t.ID == id {
-			return t, true
-		}
-	}
-	return bridge.TaskRow{}, false
+	return a.FindTask(a.Selected.Get())
 }
 
 func liveTask(rows []bridge.TaskRow, id string) bool {
@@ -509,6 +505,7 @@ func (a *App) reconcileTasks(prev, rows []bridge.TaskRow) {
 	sel := a.Selected.Peek()
 	wasLive := liveTask(prev, sel)
 	nowLive := liveTask(rows, sel)
+	open := nowLive || archivedTask(a.Payload.Peek().Archived, sel)
 	deleted := false
 	if sel != "" {
 		if nowLive {
@@ -517,13 +514,14 @@ func (a *App) reconcileTasks(prev, rows []bridge.TaskRow) {
 			a.Selected.Set("")
 			sel = ""
 			a.knownLive = false
+			open = false
 			deleted = true
 		}
 	} else {
 		a.knownLive = false
 	}
 	if a.Page.Peek() == "" {
-		if sel != "" && !nowLive {
+		if sel != "" && !open {
 			if len(rows) > 0 && a.blankPage != "" {
 				a.Page.Set(a.blankPage)
 				a.autoBlank = true
@@ -535,10 +533,10 @@ func (a *App) reconcileTasks(prev, rows []bridge.TaskRow) {
 			} else {
 				a.autoBlank = true
 			}
-		} else if sel != "" && nowLive {
+		} else if open {
 			a.autoBlank = false
 		}
-	} else if a.autoBlank && sel != "" && nowLive && a.Page.Peek() == a.blankPage {
+	} else if a.autoBlank && open && a.Page.Peek() == a.blankPage {
 		a.Page.Set("")
 		a.autoBlank = false
 	}
@@ -661,6 +659,7 @@ func (a *App) applyPayload(payload Payload) {
 	for i := range payload.Tasks {
 		rows[i] = payload.Tasks[i].Row()
 	}
+	a.carryArchived(&payload)
 	prev := a.Tasks.Peek()
 	a.Tasks.Set(rows)
 	a.Payload.Set(payload)
@@ -668,14 +667,18 @@ func (a *App) applyPayload(payload Payload) {
 	a.Gates.Set(gateRows(payload.Gates))
 	a.Loaded.Set(true)
 	a.reconcileTasks(prev, rows)
+	a.notifyPayloadHooks(payload)
+	a.notifyInboxHooks(payload, a.Tabs.Peek())
+	go a.fetchTabs(payload)
+}
+
+func (a *App) notifyPayloadHooks(payload Payload) {
 	a.hooksMu.Lock()
 	hooks := append([]func(Payload){}, a.payloadHooks...)
 	a.hooksMu.Unlock()
 	for _, fn := range hooks {
 		fn(payload)
 	}
-	a.notifyInboxHooks(payload, a.Tabs.Peek())
-	go a.fetchTabs(payload)
 }
 
 func (a *App) OnPayload(fn func(Payload)) func() {

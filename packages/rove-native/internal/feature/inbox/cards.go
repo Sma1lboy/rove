@@ -368,7 +368,7 @@ type Peek struct {
 
 func tabAtMenu(task Task, tabID string) bool {
 	status, ok := task.TabStatus[tabID]
-	return ok && status.Kind == "needs-input"
+	return ok && status.Kind == "needs-input" && status.Pane == ""
 }
 
 func BuildPeek(card Card, p Payload) *Peek {

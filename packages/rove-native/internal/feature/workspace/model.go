@@ -32,6 +32,7 @@ type Hooks struct {
 	ChatFocus         func(app *state.App, taskID, tabID string)
 	InitialTab        func(app *state.App, taskID string) string
 	TabSelected       func(app *state.App, taskID, tabID string)
+	Unarchive         func(app *state.App, ctx *ui.Context, taskID string, done func())
 }
 
 var (
@@ -75,6 +76,7 @@ type taskState struct {
 	tabs          []Tab
 	lastTab       string
 	pendingSelect string
+	pendingLeaf   string
 	requested     bool
 	fetching      bool
 	again         bool
@@ -378,9 +380,13 @@ func (m *Model) finishTabs(ts *taskState, seq int, reply tabsReply, err error) {
 	ts.Rev.Set(ts.Rev.Peek() + 1)
 	m.syncTabs(ts, tabs)
 	if pending := ts.pendingSelect; pending != "" {
-		ts.pendingSelect = ""
-		if _, ok := m.findTab(ts, pending); ok {
+		leaf := ts.pendingLeaf
+		ts.pendingSelect, ts.pendingLeaf = "", ""
+		if t, ok := m.findTab(ts, pending); ok {
 			m.selectTab(ts, pending)
+			if leaf != "" && t.HasLeaf(leaf) {
+				m.setLeaf(ts, t, leaf)
+			}
 		}
 	}
 	if ts.again {

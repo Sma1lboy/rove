@@ -93,6 +93,10 @@ type Task struct {
 	ParentTaskID     string               `json:"parentTaskId"`
 	DispatcherTaskID string               `json:"dispatcherTaskId"`
 	Machine          *Machine             `json:"machine"`
+	OwnsBranch       *bool                `json:"ownsBranch"`
+	HasPrompt        bool                 `json:"hasPrompt"`
+	NoWorktree       bool                 `json:"noWorktree"`
+	WorkspaceOn      string               `json:"workspaceOn"`
 	BaseRef          string               `json:"baseRef"`
 	SharesWorkspace  string               `json:"sharesWorkspaceOf"`
 	GroupID          string               `json:"groupId"`
@@ -133,6 +137,8 @@ func (t Task) Row() bridge.TaskRow {
 		Pinned: t.Pinned, InboxBot: t.InboxBot, Routine: t.Routine, Archived: t.Archived,
 		NoProject: t.NoProject, Activity: t.Activity, RowStatus: rs, Engine: eng,
 		ParentTaskID: t.ParentTaskID, Connector: t.Connector, BotSaid: bs, Deleting: t.Deleting,
+		Machine: (*bridge.TaskMachine)(t.Machine), WorkspaceOn: t.WorkspaceOn,
+		OwnsBranch: t.OwnsBranch, HasPrompt: t.HasPrompt, NoWorktree: t.NoWorktree,
 		CreatedAt: t.CreatedAt, UpdatedAt: t.UpdatedAt,
 	}
 }
@@ -215,7 +221,12 @@ type Payload struct {
 	Attention     []Attention `json:"attention"`
 	Gates         []Gate      `json:"gates"`
 	Archived      []Task      `json:"archived"`
+	ArchivedKey   string      `json:"archivedKey"`
 	InboxChannels []Channel   `json:"inboxChannels"`
+}
+
+func (p Payload) ArchivedPending() bool {
+	return p.ArchivedKey != "" && p.Archived == nil
 }
 
 func isRoutineState(s string) bool { return s == "routine_failed" }
