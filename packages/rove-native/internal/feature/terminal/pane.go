@@ -923,6 +923,7 @@ func (p *pane) takeFocus() bool {
 }
 
 func (p *pane) setPalette(pal theme.Palette) {
+	prev := p.palette
 	p.palette = pal
 	a := p.currentActive()
 	if a == nil {
@@ -930,4 +931,7 @@ func (p *pane) setPalette(pal theme.Palette) {
 	}
 	a.term.SetTheme(terminalTheme(pal), nil)
 	a.dock.setColors(colorHex(pal.Ink), colorHex(pal.Paper))
+	if (prev.Ink != pal.Ink || prev.Paper != pal.Paper) && a.dock.needsRecolor() {
+		p.reattachDock(a.dock)
+	}
 }
