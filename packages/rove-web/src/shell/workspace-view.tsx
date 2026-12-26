@@ -1,7 +1,10 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { Activity, type CSSProperties, type ReactNode, Suspense, useContext, useEffect } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
-import { botTab, isBot } from "../bots/bots.ts"
+import { botTab, chatsAsBot, isConversation } from "../bots/bots.ts"
+import { ConversationHead } from "../bots/conversations/conversation-head.tsx"
+import { mainChatOf, newConversation } from "../bots/conversations/conversations.ts"
+import { NewConversation } from "../bots/conversations/new-conversation.tsx"
 import { PhoneBrowserMore, tabName, useLeaveGoneFile, usePhoneBrowserTab } from "../browser/phone-browser-more.tsx"
 import { t } from "../i18n/index.ts"
 import { worktreeGone } from "../lib/optimistic.ts"
@@ -169,14 +172,17 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
   const chatPicked = useChatMode(task?.id)
   const chatSide = useStore(chatSidebar)
   const chatReadable = useChatReadable(model, task?.id)
-  const bot = isBot(task)
+  const bot = chatsAsBot(task)
   const phoneBot = narrow && bot
   const chatOn = !!task && (bot ? !panelOn : chatPicked && chatReadable && !chatSide && !narrow)
   const floatTop = phoneBot && chatOn
   const selectedTab = tabs.find((tab) => tab.id === selection.tabId)
   const browserTab = usePhoneBrowserTab(narrow && view === "browser" ? task?.id : undefined)
   useLeaveGoneFile(model, task?.id, browserTab?.tab)
-  const composerTab = selectedTab?.kind === "engine" ? selectedTab.id : isBot(task) ? botTab(tabs) : undefined
+  const composerTab = selectedTab?.kind === "engine" ? selectedTab.id : chatsAsBot(task) ? botTab(tabs) : undefined
+  const drafting = useStore(newConversation) === task?.id && bot && chatOn
+  const mainChat = task && (drafting ? task : mainChatOf(payload?.tasks ?? [], task))
+  const conversationTitle = drafting ? t("bots.newConversation") : mainChat ? task?.label : undefined
   useEffect(() => {
     let last = model.selection.get()
     openNarrowView(last.taskId, last.tabId, opensInChat(model, last.taskId, last.tabId))
@@ -187,6 +193,7 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
         page.set(null)
         newSession.set(null)
         launchFocus.set(null)
+        newConversation.set(null)
       }
       if (next.taskId !== last.taskId && themePackageStore.get().activePack?.manifest.slots?.["package.view"])
         packageView.set(null)
@@ -360,7 +367,9 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
                   ) : undefined
                 }
                 center={
-                  task && phoneBot && !browserTab ? <PhoneBotHead key={task.id} model={model} task={task} /> : undefined
+                  task && phoneBot && !browserTab ? (
+                    <PhoneBotHead key={(mainChat ?? task).id} model={model} task={task} title={conversationTitle} />
+                  ) : undefined
                 }
               />
             }
@@ -368,6 +377,9 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
         </div>
       )}
       <div className={chatOn || !narrow ? HEAD_ROW : "contents"}>
+        {task && !narrow && chatOn && mainChat && (
+          <ConversationHead model={model} task={mainChat} title={conversationTitle ?? ""} />
+        )}
         {task && !phoneBot && (
           <div className={chatOn || !narrow ? HEAD_FLOAT : "contents"}>
             <TabStrip model={model} task={task} tabs={tabs} narrow={narrow} />
@@ -378,7 +390,7 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
       </div>
       {withBody(
         <div className={PANE} style={taskInk ? ({ "--task-ink": taskInk } as CSSProperties) : undefined}>
-          {task && <DitherWave key={task.id} id={task.id} createdAt={task.createdAt} />}
+          {task && !isConversation(task) && <DitherWave key={task.id} id={task.id} createdAt={task.createdAt} />}
           {!narrow && !task && !remoteTask && payload && payload.tasks.length + remote.length === 0 && (
             <WelcomePane model={model} />
           )}
@@ -428,27 +440,31 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
           {task && chatOn && (
             <div key={task.id} className={CHAT_MAIN}>
               <Suspense fallback={null}>
-                <TranscriptView
-                  model={model}
-                  task={task}
-                  active
-                  footer={
-                    composerTab ? (
-                      <TermComposer
-                        key={composerTab}
-                        model={model}
-                        taskId={task.id}
-                        tabId={composerTab}
-                        inPackage={{}}
-                        faint
-                        chat
-                        lead
-                      />
-                    ) : (
-                      <span />
-                    )
-                  }
-                />
+                {drafting ? (
+                  <NewConversation model={model} task={task} />
+                ) : (
+                  <TranscriptView
+                    model={model}
+                    task={task}
+                    active
+                    footer={
+                      composerTab ? (
+                        <TermComposer
+                          key={composerTab}
+                          model={model}
+                          taskId={task.id}
+                          tabId={composerTab}
+                          inPackage={{}}
+                          faint
+                          chat
+                          lead
+                        />
+                      ) : (
+                        <span />
+                      )
+                    }
+                  />
+                )}
               </Suspense>
             </div>
           )}

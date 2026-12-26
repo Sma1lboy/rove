@@ -1,5 +1,4 @@
-import { CHAT_ENGINE_COMPACT, CHAT_ENGINE_FULL, CHAT_ENGINE_TEXT } from "@sma1lboy/rove-ui/chat-composer.tsx"
-import { type ReactNode, useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import {
   loadSessionModel,
@@ -8,49 +7,17 @@ import {
   useBotEngines,
   useBotRuntime,
 } from "../bots/bot-model.ts"
-import { botTab, isBot } from "../bots/bots.ts"
+import { botTab, chatsAsBot } from "../bots/bots.ts"
+import { ChatChip, EngineChipLabel } from "../bots/conversations/chat-chip.tsx"
 import { BotSessionsMenu } from "../bots/engine/bot-engine-switch.tsx"
 import { BotEngine } from "../bots/engine/bot-engine.tsx"
 import { SessionEngine, useSessionPick } from "../engine-pick/session-engine.tsx"
 import { t, useLocale } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
-import { ChipPopover } from "../new-session/new-session-menus.tsx"
 import { useStore } from "../store.ts"
 import { toast } from "../ui.ts"
-import { EngineIcon, type EngineIconData } from "../ui/brand/engine-icon.tsx"
 import { liveKey } from "./headless-live.ts"
 import { useEngineTab } from "./screen-chat.ts"
-
-function EngineChipLabel({
-  text,
-  compact,
-  icon,
-}: { text: string; compact?: string; icon: EngineIconData | undefined }) {
-  if (icon)
-    return (
-      <>
-        <EngineIcon icon={icon} />
-        <span className="sr-only">{text}</span>
-      </>
-    )
-  const short = compact && compact !== text ? compact : null
-  return (
-    <>
-      <span className={short ? CHAT_ENGINE_FULL : CHAT_ENGINE_TEXT}>{text}</span>
-      {short && <span className={CHAT_ENGINE_COMPACT}>{short}</span>}
-    </>
-  )
-}
-
-function ChatChip(props: {
-  title: string
-  label: ReactNode
-  onOpen: () => void
-  onClose?: () => void
-  children: (close: () => void) => ReactNode
-}) {
-  return <ChipPopover field="chat-engine" align="end" chat sans tall {...props} />
-}
 
 export function ChatEngineChip({
   model,
@@ -61,7 +28,7 @@ export function ChatEngineChip({
   useLocale()
   const engineTab = useEngineTab(model, task.id)
   const tab = tabId ?? engineTab
-  return isBot(task) ? (
+  return chatsAsBot(task) ? (
     <BotEngineChip model={model} task={task} tabId={tab ?? botTab([])} label={label} />
   ) : (
     <SessionEngineChip model={model} task={task} tabId={tab ?? "tab-1"} label={label} />

@@ -1,3 +1,4 @@
+import { runsBot } from "../contracts/bot-rows.ts"
 import type { Automation, AutomationRunStatus, DaemonOrchestrator, DaemonTask } from "../contracts/contracts.ts"
 import type { RunnabilityVerdict, SkipReason, SkipVerdict } from "../contracts/runnability-contracts.ts"
 import { ptyScopeFor } from "../pty/pty-alias.ts"
@@ -182,7 +183,7 @@ async function dispatchExistingTab(
   }
   if (deps.canDeliver?.() === false) return { status: "skipped_cancelled", taskId: task.id, tabId: target.tabId }
   let started: [SkipReason[]] | [] = []
-  if (task.connector === "bot" && deps.runtime.wakeBot) {
+  if (runsBot(task.connector) && deps.runtime.wakeBot) {
     try {
       if (await deps.runtime.wakeBot(task.id, target.tabId)) started = [["engine-dead"]]
     } catch (error) {

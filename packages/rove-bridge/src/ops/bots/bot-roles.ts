@@ -1,6 +1,6 @@
 import { readBotFile } from "@sma1lboy/rove-core/bots/bot-files.ts"
+import { botOfTask } from "@sma1lboy/rove-core/bots/home/chats.ts"
 import { deleteRole, listRoles, saveRole, soulPurpose } from "@sma1lboy/rove-core/bots/roles.ts"
-import { listBots } from "@sma1lboy/rove-core/bots/store.ts"
 import { BridgeError } from "../../transport/protocol.ts"
 import { optText, taskId, text } from "../args.ts"
 import type { OpTable } from "../types.ts"
@@ -31,7 +31,7 @@ export const roleOps: OpTable = {
       "soulPurpose: only the purpose part of SOUL.md of the bot whose pinned session is the task (the text under its What I am for heading, or the Chinese headings a bot writes for it), to offer as a role. An unrecognised SOUL.md gives an empty purpose; MEMORY.md and every other file are not read",
     async run(args) {
       const id = taskId(args)
-      const bot = listBots().find((row) => row.taskId === id)
+      const bot = botOfTask(id)
       if (!bot) throw new BridgeError("NOT_FOUND", `task ${id} is not a bot's session`)
       const found = soulPurpose(readBotFile(bot.id, "SOUL.md"))
       return { name: bot.name, purpose: found?.text ?? "", heading: found?.heading ?? null }

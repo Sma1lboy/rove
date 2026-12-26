@@ -13,6 +13,14 @@ export const en = {
     "{engine} picks up the conversation from {when}. The current chat stays in Earlier conversations, and nothing from it is passed over.",
   resumeConfirm: "Resume",
   resumed: "Resumed on {engine}",
+  newConversation: "New conversation",
+  conversationBack: "Back to the main chat with {name}",
+  conversationHello: "New conversation with {name}",
+  conversationNote: "Same personality and memory as the main chat, with its own context.",
+  conversationBring: "Bring the main points of the main chat",
+  conversationFirst: "What do you want to talk about?",
+  conversationEngine: "Use for this conversation",
+  conversationKind: "Conversation",
 }
 
 export const zh: typeof en = {
@@ -29,4 +37,12 @@ export const zh: typeof en = {
   resumeBody: "{engine} 会接着 {when} 的那段会话。当前的聊天会留在「以前的会话」里，不会把它的内容带过去。",
   resumeConfirm: "恢复",
   resumed: "已在 {engine} 上恢复",
+  newConversation: "新对话",
+  conversationBack: "回到和 {name} 的主聊天",
+  conversationHello: "和 {name} 开一个新对话",
+  conversationNote: "性格和记忆跟主聊天一样，上下文分开。",
+  conversationBring: "带上主聊天的要点",
+  conversationFirst: "想聊什么？",
+  conversationEngine: "用于这个对话",
+  conversationKind: "对话",
 }

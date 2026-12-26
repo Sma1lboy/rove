@@ -1,4 +1,5 @@
-import { getBot, listBots } from "@sma1lboy/rove-core/bots/store.ts"
+import { botOfTask as seatOfTask } from "@sma1lboy/rove-core/bots/home/chats.ts"
+import { getBot } from "@sma1lboy/rove-core/bots/store.ts"
 import type { ConnectorHealthMap } from "@sma1lboy/rove-core/connectors/health.ts"
 import {
   chatConnectorStatuses,
@@ -17,7 +18,7 @@ const ensureBuiltInConnectors = () =>
   })
 
 function botOfTask(taskId: string): string {
-  const bot = listBots().find((row) => row.taskId === taskId)
+  const bot = seatOfTask(taskId)
   if (!bot) throw new BridgeError("NOT_FOUND", `task ${taskId} is not a bot's session`)
   return bot.id
 }

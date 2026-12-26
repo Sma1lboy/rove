@@ -12,6 +12,7 @@ import { demoBrowse, demoFile, demoFind, demoSearch, demoTextFile } from "./file
 import { demoKanban } from "./group-archive.ts"
 import { demoGroups } from "./groups.ts"
 import { LONG_CHAT, longChatAdd, longChatRead, longChatSay, quietEnd, quietStart } from "./long-chat.ts"
+import { demoNewChat } from "./new-chat.ts"
 import { createDemoPose } from "./poses.ts"
 import { demoSpaces, spaceNews } from "./spaces.ts"
 import { demoOutcomes, demoReceipt, demoUsageSessions, demoUsageStats } from "./usage-stats.ts"
@@ -294,12 +295,15 @@ export function answer(op: string, args: Obj = {}, now = Date.now()): Json {
     ops["e2b.status"] = status
     return status
   }
+  if (op === "bots.chatNew") return demoNewChat(ops, args) as Json
   if (longDemo && op === "output.read" && args.taskId === LONG_CHAT.taskId)
     return longChatRead(args.cursor) as unknown as Json
   let entry: Json = ops[op] ?? {}
   if (isObj(entry) && typeof entry.$same_as === "string") entry = ops[entry.$same_as] ?? {}
   if (op === "output.read" && args.taskId === "B-ALFRED" && args.tab === "tab-2" && ops["bots.routines"])
     entry = bots.weeklyConversation
+  if (op === "output.read" && ops["bots.routines"])
+    entry = (bots.conversations as unknown as Obj)[String(args.taskId)] ?? entry
   if (op === "routine.runs" && args.id === "r-b3" && ops["bots.routines"]) entry = { runs: bots.weeklyRuns }
   if (op === "routine.runs" && isObj(entry) && Array.isArray(entry.runs))
     entry = { runs: entry.runs.filter((run) => isObj(run) && run.automationId === args.id) }
@@ -457,7 +461,7 @@ class DemoSocket {
         if (longDemo && op === "tab.send" && args?.taskId === LONG_CHAT.taskId)
           this.said("user", String(args.prompt ?? ""))
         for (const told of spaceNews()) this.onmessage?.({ data: JSON.stringify(told) })
-        if (op === "gate.answer" || op === "gate.skip" || op === "attention.update")
+        if (op === "bots.chatNew" || op === "gate.answer" || op === "gate.skip" || op === "attention.update")
           this.onmessage?.({ data: JSON.stringify({ event: "tasks", data: answer("tasks.subscribe") }) })
       },
       delay,

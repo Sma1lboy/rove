@@ -1,6 +1,7 @@
 import { GROUP_VERBS } from "../bot-group/verbs-group.ts"
 import { MEMORY_VERBS } from "../bot-group/verbs-memory.ts"
 import { BATCH_VERB } from "../handlers/handlers-batch.ts"
+import { BOT_CHAT_VERBS } from "../handlers/service/handlers-bot-chat.ts"
 import { BOT_DESCRIBE_VERBS } from "../handlers/service/handlers-bot-describe.ts"
 import { BOT_VERBS } from "../handlers/service/handlers-bots.ts"
 import { THEME_IMPORT_VERB } from "../handlers/service/handlers-theme.ts"
@@ -203,6 +204,7 @@ export const VERBS: readonly VerbSpec[] = [
   THEME_IMPORT_VERB,
   ...BOT_VERBS,
   ...BOT_DESCRIBE_VERBS,
+  ...BOT_CHAT_VERBS,
   ...GROUP_VERBS,
   ...MEMORY_VERBS,
   TODO_VERB,

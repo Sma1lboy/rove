@@ -2,6 +2,7 @@ import { realpath, stat } from "node:fs/promises"
 import { homedir } from "node:os"
 import type { EngineHistoryReader } from "@sma1lboy/rove-core/engine/core/registry.ts"
 import type { TerminalTab } from "@sma1lboy/rove-core/tabs/terminal-tab-shapes.ts"
+import { runsBot } from "@sma1lboy/rove-daemon/daemon/contracts/bot-rows.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { canonicalEngineTab } from "@sma1lboy/rove-daemon/daemon/stores/engine-tabs.ts"
 
@@ -9,7 +10,7 @@ export const readsStartedOver = (
   task: Pick<SerializedTask, "connector">,
   cursor: string | undefined,
   source: string | undefined,
-): boolean => task.connector === "bot" && !cursor && !source
+): boolean => runsBot(task.connector) && !cursor && !source
 
 export interface SessionTimes {
   readonly born: number

@@ -74,6 +74,10 @@ export function dropQuietTurns(entries: readonly Entry[]): Entry[] {
 }
 
 export const isBot = (task: Pick<TaskRow, "connector"> | null | undefined): boolean => task?.connector === "bot"
+export const isConversation = (task: Pick<TaskRow, "connector"> | null | undefined): boolean =>
+  task?.connector === "bot-chat"
+export const chatsAsBot = (task: Pick<TaskRow, "connector"> | null | undefined): boolean =>
+  isBot(task) || isConversation(task)
 export const botById = (tasks: readonly TaskRow[], id: string): TaskRow | undefined =>
   tasks.find((task) => isBot(task) && task.repo.replace(/\\/g, "/").endsWith(`/bots/${id}`))
 export const botTab = (tabs: readonly { readonly id: string; readonly kind: string }[]): string =>
@@ -259,6 +263,7 @@ export function botPanelWorkers(
   const stopped: TaskRow[] = []
   const finished: TaskRow[] = []
   for (const row of family) {
+    if (isConversation(row)) continue
     if (isActiveWorker(row, live)) active.push(row)
     else if (isLivingWorker(row) && isWorkerError(row)) needs.push(row)
     else if (isLivingWorker(row) && isWorkerWaiting(row) && !gateTaskIds.has(row.id)) needs.push(row)

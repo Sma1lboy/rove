@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process"
 import { existsSync, readdirSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
+import { BOT_CHAT_CONNECTOR } from "@sma1lboy/rove-daemon/daemon/contracts/bot-rows.ts"
 import { logDaemonError } from "@sma1lboy/rove-daemon/daemon/infra/crash-log.ts"
 import { type DaemonRpc, taskRows } from "../client/daemon-session.ts"
 import { commandSetsPins, engineProtocolKey, sessionProtocol } from "../engine/core/engine-presets.ts"
@@ -22,6 +23,7 @@ import { ROVE_PRODUCT_NAME } from "../product.ts"
 import { getCustomEngineIds } from "../state/repos/repos.ts"
 import { patchStateFile } from "../state/store.ts"
 import { readBotFile, writeBotFile } from "./bot-files.ts"
+import { botChats, editChats, setBotPins } from "./home/chats.ts"
 import { settleReminder } from "./home/unfinished.ts"
 import { soulIntro } from "./soul.ts"
 import {
@@ -83,6 +85,7 @@ interface TaskRow {
   readonly model?: string
   readonly modelEffort?: string
   readonly deletion?: { readonly phase?: string }
+  readonly connector?: string
 }
 
 export function botCheckinScript(taskId: string): { command: string; timeoutSeconds: number } {
@@ -128,14 +131,25 @@ export function refreshBotFiles(bot: BotRecord): void {
 export async function refreshBots(client: Pick<DaemonRpc, "request">): Promise<void> {
   const bots = listBots()
   if (bots.length === 0) return
-  const tasks: TaskRow[] = await taskRows(client, ["id", "vendor", "command", "deletion"])
-  for (const bot of bots) {
+  const seated = bots.map((bot) => ({ bot, chats: botChats(bot) }))
+  const tasks: TaskRow[] = await taskRows(client, ["id", "vendor", "command", "deletion", "connector"])
+  for (const { bot, chats } of seated) {
     refreshBotFiles(bot)
     const engine = botEngine(bot)
     const task = tasks.find((row) => row.id === bot.taskId && !row.deletion)
     if (task?.vendor === sessionProtocol(engine) && task.command !== botCommand(engine))
       await ensureBotSession(client, bot).catch((err) => logDaemonError(`bot-command ${bot.id}`, err))
     else if (bot.taskId && bot.wake) await ensureBotWake(client, bot, bot.taskId)
+    const gone = chats.map((chat) => chat.taskId).filter((id) => !tasks.some((row) => row.id === id))
+    if (gone.length > 0) editChats(bot.id, (rows) => rows.filter((chat) => !gone.includes(chat.taskId)))
+    for (const chat of chats) {
+      const row = tasks.find((task) => task.id === chat.taskId && !task.deletion)
+      if (row && row.connector !== BOT_CHAT_CONNECTOR)
+        await client.request("task.connector", { taskId: chat.taskId, connector: BOT_CHAT_CONNECTOR })
+      const own = botEngine(chat)
+      if (row?.vendor === sessionProtocol(own) && row.command !== botCommand(own))
+        await ensureBotSession(client, chat).catch((err) => logDaemonError(`bot-command ${chat.taskId}`, err))
+    }
   }
   await settleReminders(client)
 }
@@ -152,7 +166,7 @@ export function botEffortLevels(engine: string): readonly string[] {
 
 export async function ensureBotSession(client: Pick<DaemonRpc, "request">, bot: BotRecord): Promise<string> {
   const engine = botEngine(bot)
-  if (bot.engine !== engine) updateBot(bot.id, { engine })
+  if (bot.engine !== engine) setBotPins(bot, { engine })
   dropLegacyEngines()
   refreshBotFiles(bot)
   const command = botCommand(engine)
@@ -163,7 +177,8 @@ export async function ensureBotSession(client: Pick<DaemonRpc, "request">, bot: 
     const tasks: TaskRow[] = await taskRows(client, fields)
     const task = tasks.find((t) => t.id === bot.taskId)
     if (task && task.deletion?.phase !== "queued" && task.deletion?.phase !== "running") {
-      if (task.title !== bot.name) await client.request("task.rename", { taskId: task.id, title: bot.name })
+      if (!bot.chat && task.title !== bot.name)
+        await client.request("task.rename", { taskId: task.id, title: bot.name })
       const vendorChanged = task.vendor !== vendor
       if (task.command !== command || vendorChanged)
         await client.request("task.setCommand", { taskId: task.id, command, vendor })
@@ -177,10 +192,11 @@ export async function ensureBotSession(client: Pick<DaemonRpc, "request">, bot: 
           model: wantModel,
           ...(effortChanged ? { effort } : {}),
         })
-      await ensureBotWake(client, bot, task.id)
+      if (!bot.chat) await ensureBotWake(client, bot, task.id)
       return task.id
     }
   }
+  if (bot.chat) throw new Error(`this conversation of ${bot.name} is gone`)
   const { taskId } = await client.request<{ taskId: string }>("task.openDir", {
     dir: botHome(bot.id),
     title: bot.name,
@@ -219,7 +235,7 @@ export async function setBotModel(
   model: string,
   tab = "tab-1",
 ): Promise<{ taskId: string; live: boolean }> {
-  const taskId = await ensureBotSession(client, updateBot(bot.id, { model }))
+  const taskId = await ensureBotSession(client, setBotPins(bot, { model }))
   return { taskId, live: controlBot(taskId, tab, { op: "model", model }, botEngine(bot) === MAGPIE_ENGINE) }
 }
 
@@ -237,7 +253,7 @@ export async function setBotEffort(
         ? `${engine} takes ${levels.join(", ")}, not ${effort}`
         : `${engine} bots have no effort setting`,
     )
-  const taskId = await ensureBotSession(client, updateBot(bot.id, { effort }))
+  const taskId = await ensureBotSession(client, setBotPins(bot, { effort }))
   if (!effort || engineSpec(sessionProtocol(engine)).headless?.effort !== "live") return { taskId, live: false }
   return { taskId, live: controlBot(taskId, tab, { op: "effort", effort }) }
 }
@@ -255,10 +271,11 @@ export async function removeBot(
     session: (taskId: string) => Promise<unknown>
   },
 ): Promise<string> {
-  const delivering = bot.taskId ? (await drop.routines()).filter((r) => r.target?.taskId === bot.taskId) : []
+  const seats = [...botChats(bot).map((chat) => chat.taskId), ...(bot.taskId ? [bot.taskId] : [])]
+  const delivering = seats.length ? (await drop.routines()).filter((r) => seats.includes(r.target?.taskId ?? "")) : []
   for (const id of [...(bot.wake ? [bot.wake] : []), ...delivering.map((r) => r.id)])
     await drop.routine(id).catch(() => null)
-  if (bot.taskId) await drop.session(bot.taskId)
+  for (const taskId of seats) await drop.session(taskId)
   const trash = deleteBot(bot.id)
   if (delivering.length > 0) writeFileSync(join(trash, "routines.json"), `${JSON.stringify(delivering, null, 2)}\n`)
   return trash

@@ -182,6 +182,7 @@ How `rove api` formats JSON responses, sets exit codes, and reports structured e
 | `BOT_RENAME_REFUSED` | `update --title` run by a bot on its own session (a bot's title is its name; when the owner asked for a new one, use `bot-rename --name`), or `bot-rename --id` from a bot's session naming another bot. Nothing is written |
 | `BAD_DESCRIPTION` | `bot-describe --text`: empty, or more than 60 characters. Nothing is written |
 | `BOT_DESCRIBE_REFUSED` | `bot-describe` from a bot's own session: it named another bot, or cleared its line without `--owner` |
+| `BOT_CHAT_REFUSED` | `bot-chat --id` from a bot's own session naming another bot. Nothing is opened |
 | `BAD_BOT` | `bot-create`: empty name, bad or taken id, a `--soul-file` that cannot be read or is over 8000 characters, or an engine that cannot run without its terminal screen. `bot-look`: unknown id, or the Rove bot. Any `--look` (also on `gate-raise`): not JSON, or a part that does not exist; the message lists the ones that do |
 | `BOT_NEEDS_OWNER_OK` | `bot-create` from a bot's own session: no `--gate`, or the gate is not one that bot raised and the owner answered `create` in the app, or it already made a bot |
 | `BAD_BOT_PACKAGE` | `bot-create --from` / `bot install`: the package is not https or a local path, is too large, or is not valid bot JSON |

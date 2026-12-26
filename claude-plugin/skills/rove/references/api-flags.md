@@ -342,6 +342,7 @@ bot-create        --name --id --engine --model --effort --look --prompt --soul-f
 bot-rename        --name --id
 bot-look          --id --look
 bot-describe      --text --clear --id --owner
+bot-chat          --id --prompt|--prompt-file --title --bring --engine --model --effort
 group-board-add   --kind{point|todo|decision|link}(REQ) --text(REQ) --url
 group-board-done  --item(REQ)
 memory-add        --text --text-file --topic --at <"YYYY-MM-DD HH:MM"> --asked

@@ -1,6 +1,6 @@
 import type { TaskRow } from "rove-bridge/protocol"
 import { openGroup } from "../bots/bot-groups.ts"
-import { isBot } from "../bots/bots.ts"
+import { chatsAsBot } from "../bots/bots.ts"
 import { t } from "../i18n/index.ts"
 import { leaveField } from "../keys/esc-interrupt.ts"
 import { workspaceText } from "../keys/keymap-text.ts"
@@ -129,7 +129,7 @@ function behind(): { readonly label: string; readonly open: () => void } | null 
   const model = tracked
   if (!model) return null
   const row = rowOnScreen(model)
-  const leave = () => row && leaveView(row.id, isBot(row))
+  const leave = () => row && leaveView(row.id, chatsAsBot(row))
   const origin = linkOrigin(model)
   if (origin) {
     const title = "group" in origin ? t("rail.tabs.bots") : rowOf(model, origin.taskId)?.title
@@ -140,7 +140,7 @@ function behind(): { readonly label: string; readonly open: () => void } | null 
     return { label: title || workspaceText("narrowBack"), open }
   }
   const tab = fromTab()
-  const view = row && !(tab && isOpenedByPage()) && viewBehind(row.id, isBot(row))
+  const view = row && !(tab && isOpenedByPage()) && viewBehind(row.id, chatsAsBot(row))
   if (row && view)
     return { label: isMain(view) ? row.label : t(`panel.${view}`), open: () => narrowBackTo(row.id, view) }
   if (!tab) return null

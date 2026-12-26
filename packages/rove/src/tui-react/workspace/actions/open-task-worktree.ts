@@ -3,6 +3,7 @@ import { t } from "@sma1lboy/rove-core/i18n/index.ts"
 import { isDiskFull, userFacingErrorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import { detectWorktreeOpener, openWorktree } from "@sma1lboy/rove-core/worktree/worktree-opener.ts"
+import { runsBot } from "@sma1lboy/rove-daemon/daemon/contracts/bot-rows.ts"
 
 type OpenTaskWorktreeDeps = {
   taskPath?: string
@@ -47,7 +48,7 @@ export function openTaskWorktreeFor(
   },
 ): void {
   const task = opts.tasks.find((row) => row.id === id)
-  if (task?.connector === "bot") return
+  if (runsBot(task?.connector)) return
   if (task?.origin && task.origin.machineId !== "local") {
     opts.notifyError(t("tasks.machine.onlyThere", { host: task.origin.hostLabel }))
     return

@@ -7,7 +7,8 @@ import {
   threadKey,
 } from "@sma1lboy/rove-core/bots/chat-chain.ts"
 import { handoffTurns, withoutHandoffs } from "@sma1lboy/rove-core/bots/chat-handoff.ts"
-import { type BotRecord, botHome } from "@sma1lboy/rove-core/bots/store.ts"
+import { botChats } from "@sma1lboy/rove-core/bots/home/chats.ts"
+import { type BotRecord, botHome, getBot } from "@sma1lboy/rove-core/bots/store.ts"
 import { listSessionFilesForWorktree } from "@sma1lboy/rove-core/engine/adapters/claude-code-local/history.ts"
 import { sessionProtocol } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
 import { MAGPIE_ENGINE } from "@sma1lboy/rove-core/engine/core/magpie-bot.ts"
@@ -111,6 +112,20 @@ async function candidates(protocol: string, home: string): Promise<readonly Cand
 
 export type MagpieModelOf = (sessionId: string, recorded: string | undefined) => Promise<string | null>
 
+function openElsewhere(bot: BotRecord, task: string): ReadonlySet<string> {
+  const main = getBot(bot.id)
+  const seats = main ? [main.taskId, ...botChats(main).map((chat) => chat.taskId)] : []
+  return new Set(
+    seats.flatMap((id) =>
+      id && id !== task
+        ? (readTabsSnapshot(id)?.tabs ?? []).flatMap((tab) =>
+            tab.kind === "engine" && tab.sessionId ? [tab.sessionId] : [],
+          )
+        : [],
+    ),
+  )
+}
+
 export async function pastSessions(
   bot: BotRecord,
   task: string,
@@ -123,11 +138,13 @@ export async function pastSessions(
   const known = knownSegments(thread)
   const row = readTabsSnapshot(task)?.tabs.find((t) => t.id === tab)
   const current = row?.kind === "engine" ? row.sessionId : undefined
+  const elsewhere = openElsewhere(bot, task)
   const magpie = magpieSessions(bot)
   const protocols = [...new Set([...headlessEngineIds(), MAGPIE_ENGINE].map((e) => sessionProtocol(e as VendorId)))]
   const found: PastSession[] = []
   for (const protocol of protocols) {
     for (const { sessionId, path, mtimeMs } of await candidates(protocol, home)) {
+      if (elsewhere.has(sessionId)) continue
       if (protocol === "claude" && !(await claudeOwned(path, sessionId, homes))) continue
       const seen = known.get(sessionId)
       let engine = seen?.engine ?? protocol

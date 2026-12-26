@@ -6,7 +6,7 @@ import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
 import { useEffect, useMemo, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
-import { botLine, isBot } from "../bots/bots.ts"
+import { botLine, chatsAsBot, isBot } from "../bots/bots.ts"
 import { t } from "../i18n/index.ts"
 import { type Hit, MIN_CHARS } from "../lib/search-hits.ts"
 import type { AppModel } from "../model.ts"
@@ -108,7 +108,7 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
   const workspaceOf = (task: TaskRow) =>
     repo !== null || isNoProject(task)
       ? undefined
-      : isBot(task)
+      : chatsAsBot(task)
         ? t("bots.group")
         : (repoLabels.get(task.repo) ?? projectLabel(task.repo, repos))
   const idle = archivePlan(model, settled).chosen

@@ -1,7 +1,7 @@
 import { announce } from "@ui-sdk/core"
 import type { KeyboardEvent, PointerEvent } from "react"
 import { useEffect, useRef, useState } from "react"
-import { isBot } from "../bots/bots.ts"
+import { chatsAsBot } from "../bots/bots.ts"
 import { t } from "../i18n/index.ts"
 import { chordCandidates } from "../keys/chord.ts"
 import { keysOf } from "../keys/user-keys.ts"
@@ -134,7 +134,7 @@ export function openTaskRow(model: AppModel, taskId: string): void {
 }
 
 async function cycleTaskEngine(model: AppModel, row: Stop | undefined): Promise<void> {
-  if (row?.kind !== "task" || row.machine !== undefined || isBot(row.task)) return
+  if (row?.kind !== "task" || row.machine !== undefined || chatsAsBot(row.task)) return
   try {
     const { engines } = await model.client.request<{
       engines: Array<{ id: string; name: string; ready?: boolean; enabled?: boolean }>
@@ -248,7 +248,7 @@ function dispatchRailAction(ctx: {
       break
     case "task.new":
       opts.onNewTask(
-        (row?.kind === "task" || row?.kind === "pane") && !isBot(row.task) ? row.task.repo : undefined,
+        (row?.kind === "task" || row?.kind === "pane") && !chatsAsBot(row.task) ? row.task.repo : undefined,
         row?.machine,
       )
       break

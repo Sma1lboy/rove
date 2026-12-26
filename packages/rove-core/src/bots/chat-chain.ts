@@ -24,6 +24,7 @@ export interface PendingHandoff {
   readonly from: string
   readonly covers: readonly number[]
   readonly resumed: boolean
+  readonly source?: readonly ChainSegment[]
   readonly sentAt?: number
 }
 
@@ -192,7 +193,17 @@ export function switchedThread(
     thread: {
       chain: [...closed, next],
       past: thread.past,
-      ...(last ? { pending: { id: randomUUID(), from: last.engine, covers, resumed: resume !== null } } : {}),
+      ...(last
+        ? {
+            pending: {
+              id: randomUUID(),
+              from: last.engine,
+              covers,
+              resumed: resume !== null,
+              ...(thread.pending?.source ? { source: thread.pending.source } : {}),
+            },
+          }
+        : {}),
     },
     resume,
   }

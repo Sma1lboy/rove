@@ -1,6 +1,6 @@
 import { readThread, syncedThread, threadKey } from "@sma1lboy/rove-core/bots/chat-chain.ts"
+import { botOfTask } from "@sma1lboy/rove-core/bots/home/chats.ts"
 import { botEngine } from "@sma1lboy/rove-core/bots/session.ts"
-import { listBots } from "@sma1lboy/rove-core/bots/store.ts"
 import { sessionProtocol } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
 import type { EngineHistoryReader } from "@sma1lboy/rove-core/engine/core/registry.ts"
 import { structuredHistoryReader } from "@sma1lboy/rove-core/engine/history/history-loaders.ts"
@@ -13,6 +13,7 @@ import {
 import type { TerminalTab } from "@sma1lboy/rove-core/tabs/terminal-tab-shapes.ts"
 import type { Message } from "@sma1lboy/rove-core/types/engine.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
+import { runsBot } from "@sma1lboy/rove-daemon/daemon/contracts/bot-rows.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { canonicalEngineTab } from "@sma1lboy/rove-daemon/daemon/stores/engine-tabs.ts"
 import type { HistoryCursor } from "./read-output-page.ts"
@@ -123,8 +124,8 @@ export async function botChainParts(
   tabId: string | undefined,
   tabs: readonly TerminalTab[],
 ): Promise<readonly ChainPart[] | null> {
-  if (task.connector !== "bot") return null
-  const bot = listBots().find((row) => row.taskId === task.id)
+  if (!runsBot(task.connector)) return null
+  const bot = botOfTask(task.id)
   const tab = tabId ? tabs.find((t) => t.id === tabId) : canonicalEngineTab(tabs)
   if (!bot || tab?.kind !== "engine") return null
   const engine = botEngine(bot)

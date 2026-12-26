@@ -3,6 +3,7 @@ import { appendFileSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFile
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { readThread, threadKey, updateThread } from "@sma1lboy/rove-core/bots/chat-chain.ts"
+import { editChats } from "@sma1lboy/rove-core/bots/home/chats.ts"
 import { alignBots } from "@sma1lboy/rove-core/bots/home/running-engine.ts"
 import { botHome, createBot, getBot, updateBot } from "@sma1lboy/rove-core/bots/store.ts"
 import { encodeCwd } from "@sma1lboy/rove-core/engine/adapters/claude-code-local/history.ts"
@@ -359,6 +360,24 @@ test("earlier conversations list only this bot's own, read the end, and block wh
   const again = (await rig().op("bots.sessions", {})) as { sessions: { blocked?: string }[] }
   expect(again.sessions.every((s) => s.blocked === "ambiguous")).toBe(true)
   await expect(rig().op("bots.resumeSession", { sessionId: S1 })).rejects.toMatchObject({ code: "BAD_ARGS" })
+  await expect(rig().op("bots.resumeSession", { sessionId: S2 })).rejects.toMatchObject({ code: "NOT_FOUND" })
+})
+
+test("a session open in another of the bot's conversations is neither listed nor resumed", async () => {
+  claudeFile(S2, [{ type: "user", message: { role: "user", content: "the side topic" } }])
+  editChats("cody", () => [{ taskId: "T-SIDE", engine: "claude" }])
+  patchStateFile({
+    [terminalTabsKey("T-SIDE")]: {
+      tabs: [{ id: "tab-1", kind: "engine", title: null, sessionId: S2 }],
+      active: "tab-1",
+    },
+  })
+  const listed = async (taskId: string) =>
+    ((await rig().op("bots.sessions", { taskId })) as { sessions: { sessionId: string }[] }).sessions.map(
+      (s) => s.sessionId,
+    )
+  expect(await listed("T-BOT")).toEqual([S1])
+  expect(await listed("T-SIDE")).toEqual([S2])
   await expect(rig().op("bots.resumeSession", { sessionId: S2 })).rejects.toMatchObject({ code: "NOT_FOUND" })
 })
 

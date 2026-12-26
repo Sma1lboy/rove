@@ -13,7 +13,8 @@ import {
 import { SwipeRow } from "@sma1lboy/rove-ui/swipe-row.tsx"
 import { type ReactNode, memo, useEffect } from "react"
 import { BotAvatar } from "../bot-avatar.tsx"
-import { botLine, botPose, freshBots, isBot } from "../bots/bots.ts"
+import { botLine, botPose, chatsAsBot, freshBots, isBot, isConversation } from "../bots/bots.ts"
+import { ConversationFace } from "../bots/conversations/conversation-head.tsx"
 import type { Hello } from "../bridge.ts"
 import { useChatsDown } from "../connectors/chat-health.ts"
 import { t, useLocale } from "../i18n/index.ts"
@@ -138,6 +139,8 @@ function PhoneRailRowInner(props: RailRowProps) {
             action={action}
             className={fresh ? `${BOT_AVATAR_ROW} ${BOT_AVATAR_LAND}` : BOT_AVATAR_ROW}
           />
+        ) : isConversation(task) ? (
+          <ConversationFace task={task} />
         ) : (
           <EngineIcon icon={props.engineIcon} name={task.engine?.name} blank={agentless(task, props.tabs)} />
         )
@@ -154,6 +157,7 @@ function PhoneRailRowInner(props: RailRowProps) {
               onAsks={props.asks && props.onAsks ? () => props.onAsks?.(task.id) : undefined}
             />
           )}
+          {isConversation(task) && <span className="flex-none text-subtle">{t("bots.conversationKind")}</span>}
           {props.repo && <span className="max-w-24 flex-none truncate text-subtle">{props.repo}</span>}
           {line.branch && <span className="min-w-0 truncate font-mono">{line.branch}</span>}
           {line.behind && <span className="flex-none tabular-nums">{line.behind}</span>}
@@ -287,7 +291,7 @@ export function PhoneTabs({ model }: { model: AppModel }) {
   const task = payload?.tasks.find((row) => row.id === selection.taskId)
   const list = pane === "sidebar"
   const composing = !list && pageOn === null && draft !== null && !temporarySession(draft)
-  const bot = isBot(task) || group !== null
+  const bot = chatsAsBot(task) || group !== null
   const chat = !list && pageOn === null && draft === null && (bot || view === "chat")
   if (!list && pageOn === null && !composing && !chat) return null
   const current: Tab = composing

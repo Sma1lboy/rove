@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto"
 import { readFileSync, renameSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { type BotRecord, botHome, listBots } from "../../bots/store.ts"
+import { botOfTask } from "../../bots/home/chats.ts"
+import { type BotRecord, botHome } from "../../bots/store.ts"
 import { flagValue } from "../../lib/pure/argv.ts"
 
 export const MAGPIE_APP_KEY = "magpie-rove"
@@ -37,8 +38,7 @@ const SESSIONS_FILE = "magpie-sessions.json"
 const RESUME_FLAGS = new Set(["--resume", "-r"])
 
 export function taskBot(): BotRecord | undefined {
-  const taskId = process.env.ROVE_TASK_ID?.trim()
-  return taskId ? listBots().find((bot) => bot.taskId === taskId) : undefined
+  return botOfTask(process.env.ROVE_TASK_ID?.trim())
 }
 
 export type MagpieSessions = { readonly known: true; readonly ids: ReadonlySet<string> } | { readonly known: false }

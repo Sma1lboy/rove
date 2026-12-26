@@ -3,7 +3,7 @@ import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { useGrow } from "@sma1lboy/rove-ui/grow.ts"
 import { FORM_HEIGHT } from "@sma1lboy/rove-ui/recipes.ts"
 import { type ReactNode, type Ref, useEffect, useRef, useState } from "react"
-import { isBot } from "../bots/bots.ts"
+import { chatsAsBot } from "../bots/bots.ts"
 import { primaryModifier } from "../browser/desktop-browser.ts"
 import { CelestialPlate } from "../celestial/plate.tsx"
 import { EngineSetChip } from "../engine-pick/engine-chip.tsx"
@@ -32,7 +32,7 @@ import { useKeyboardScroll } from "../ui/controls/grow.ts"
 
 export function useFallbackRepo(model: AppModel) {
   const selected = useStore(model.selection).taskId
-  return model.tasks.get()?.tasks.find((task) => task.id === selected && !isBot(task))?.repo
+  return model.tasks.get()?.tasks.find((task) => task.id === selected && !chatsAsBot(task))?.repo
 }
 
 export function NewSessionFrame({

@@ -10,6 +10,7 @@ import type { HostedSessionRpc } from "@sma1lboy/rove-core/engine/session/hosted
 import { fieldsBack, taskEngineArgv } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import type { EngineTab } from "@sma1lboy/rove-core/tabs/terminal-tab-shapes.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
+import { runsBot } from "@sma1lboy/rove-daemon/daemon/contracts/bot-rows.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { type RewindTab, rewindTab } from "../../rewind/rewind-point.ts"
 import { askingAgain, isBusy, patchTab, tabState, whileClosed } from "../../rewind/rewind-session.ts"
@@ -184,7 +185,7 @@ async function tabEngine(ctx: VerbContext): Promise<unknown> {
   const place = { taskId, tabId }
   const go = async () => {
     const tab = await rewindTab(daemon, taskId, tabId)
-    if (tab.task.connector === "bot")
+    if (runsBot(tab.task.connector))
       throw refused(tab, "UNSUPPORTED", "a bot takes its model and effort without a restart", "use `rove bot set`")
     const next = change(daemon, tab, picked)
     const { tabs } = await ctx.runtime.taskTabs(taskId, taskEngineArgv(tab.task), await ptyScopeOf(daemon, tab.task))

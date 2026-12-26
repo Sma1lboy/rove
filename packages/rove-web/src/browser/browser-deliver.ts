@@ -1,4 +1,4 @@
-import { botTab, isBot } from "../bots/bots.ts"
+import { botTab, chatsAsBot } from "../bots/bots.ts"
 import { t } from "../i18n/index.ts"
 import { PART_BYTES, putAttachment } from "../kanban/kanban-attach.ts"
 import { isTouch } from "../keys/key-hints.ts"
@@ -53,7 +53,7 @@ export function resolveTaskTabId(model: AppModel, taskId: string, preferredTabId
   const engine = tabs.find((tab) => tab.kind === "engine")
   if (engine) return engine.id
   const task = model.tasks?.get()?.tasks.find((row) => row.id === taskId)
-  if (isBot(task)) return botTab(tabs)
+  if (chatsAsBot(task)) return botTab(tabs)
   return tabs[0]?.id ?? null
 }
 

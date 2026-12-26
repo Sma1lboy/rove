@@ -1,6 +1,6 @@
 import { type PermissionMode, type Query, query } from "@anthropic-ai/claude-agent-sdk"
 import { botEndpointEnv } from "../../../bots/endpoint.ts"
-import { listBots } from "../../../bots/store.ts"
+import { botOfTask } from "../../../bots/home/chats.ts"
 import { claudeArgvForBot, taskBot } from "../../core/magpie-sessions.ts"
 import {
   HEADLESS_MODES,
@@ -282,8 +282,7 @@ export async function runClaudeWith(
         process.env.CLAUDE_CODE_USE_VERTEX ||
         process.env.CLAUDE_CODE_USE_FOUNDRY,
     )
-  const taskId = process.env.ROVE_TASK_ID
-  let compactWindow = (taskId && listBots().find((bot) => bot.taskId === taskId)?.compactWindow) || null
+  let compactWindow = botOfTask(process.env.ROVE_TASK_ID)?.compactWindow ?? null
   const options = buildClaudeQueryOptions({
     args,
     host,

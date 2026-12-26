@@ -1,5 +1,5 @@
 import type { ArchiveBlock, ArchivePreflightRow, TaskRow } from "rove-bridge/protocol"
-import { isBot } from "../../bots/bots.ts"
+import { chatsAsBot } from "../../bots/bots.ts"
 import { t } from "../../i18n/index.ts"
 import { everyRow } from "../../lib/every-row.ts"
 import { subtree } from "../../lib/optimistic.ts"
@@ -50,7 +50,7 @@ export function archivePlan(
   const blocked = new Map<string, string>()
   for (const task of tasks) {
     const busy = found.get(task.id) ?? busyKind(task, asked)
-    if (task.deleting || isBot(task) || task.routine || task.machine?.stale || owners.has(task.id))
+    if (task.deleting || chatsAsBot(task) || task.routine || task.machine?.stale || owners.has(task.id))
       blocked.set(task.id, t("menu.archiveSkip"))
     else if (busy) blocked.set(task.id, WHY[busy]())
   }

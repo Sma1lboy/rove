@@ -133,7 +133,8 @@ export async function buildChainHandoff(thread: ChatThread, home: string): Promi
   const pending = thread.pending
   const last = thread.chain.at(-1)
   if (!pending || !last) return null
-  const covered = pending.covers.flatMap((i) => (thread.chain[i] ? [thread.chain[i] as ChainSegment] : []))
+  const covered =
+    pending.source ?? pending.covers.flatMap((i) => (thread.chain[i] ? [thread.chain[i] as ChainSegment] : []))
   const gathered: Message[] = []
   let budget = HANDOFF_READ
   for (const segment of [...covered].reverse()) {
@@ -159,7 +160,7 @@ export async function buildChainHandoff(thread: ChatThread, home: string): Promi
     excerpt: context.excerpt,
     omitted: context.omitted,
     ...(lastUserRequest ? { lastUserRequest } : {}),
-    bot: { toEngine: engineName(last.engine), resumed: pending.resumed },
+    bot: { toEngine: engineName(last.engine), resumed: pending.resumed, ...(pending.source ? { branched: true } : {}) },
   })
 }
 

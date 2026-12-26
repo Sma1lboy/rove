@@ -62,6 +62,108 @@
       }
     },
     {
+      "kind": "dir",
+      "status": "in_progress",
+      "repo": "/Users/demo/.rove/bots/alfred",
+      "deleting": false,
+      "pr": null,
+      "report": null,
+      "branch": "",
+      "rank": 0,
+      "order": 0,
+      "engine": {
+        "id": "claude",
+        "name": "Claude",
+        "protocol": "claude"
+      },
+      "prChip": null,
+      "id": "C-WORKSPACES",
+      "title": "Shared workspaces",
+      "label": "Shared workspaces",
+      "pinned": false,
+      "connector": "bot-chat",
+      "parentTaskId": "B-ALFRED",
+      "createdAt": {
+        "$ago_min": 90
+      },
+      "updatedAt": {
+        "$ago_min": 2
+      },
+      "rowStatus": {
+        "kind": "running",
+        "state": "running",
+        "since": {
+          "$ago_min": 2,
+          "$as": "ms"
+        }
+      },
+      "tabStatus": {
+        "tab-1": {
+          "kind": "running",
+          "state": "running",
+          "since": {
+            "$ago_min": 2,
+            "$as": "ms"
+          },
+          "alive": true,
+          "restored": false,
+          "tracked": true
+        }
+      },
+      "activity": null
+    },
+    {
+      "kind": "dir",
+      "status": "in_progress",
+      "repo": "/Users/demo/.rove/bots/alfred",
+      "deleting": false,
+      "pr": null,
+      "report": null,
+      "branch": "",
+      "rank": 0,
+      "order": 0,
+      "engine": {
+        "id": "claude",
+        "name": "Claude",
+        "protocol": "claude"
+      },
+      "prChip": null,
+      "id": "C-STRIPE",
+      "title": "Stripe or Adyen fees",
+      "label": "Stripe or Adyen fees",
+      "pinned": false,
+      "connector": "bot-chat",
+      "parentTaskId": "B-ALFRED",
+      "createdAt": {
+        "$ago_min": 90
+      },
+      "updatedAt": {
+        "$ago_min": 20
+      },
+      "rowStatus": {
+        "kind": "unseen",
+        "state": "turn_complete",
+        "since": {
+          "$ago_min": 20,
+          "$as": "ms"
+        }
+      },
+      "tabStatus": {
+        "tab-1": {
+          "kind": "unseen",
+          "state": "turn_complete",
+          "since": {
+            "$ago_min": 20,
+            "$as": "ms"
+          },
+          "alive": true,
+          "restored": false,
+          "tracked": true
+        }
+      },
+      "activity": null
+    },
+    {
       "id": "B-MOMO",
       "kind": "task",
       "status": "in_progress",
@@ -676,6 +778,56 @@
           }
         }
       ]
+    },
+    "C-WORKSPACES": {
+      "tabs": [
+        {
+          "id": "tab-1",
+          "kind": "engine",
+          "title": null,
+          "engineName": "Claude",
+          "engineProtocol": "claude",
+          "alive": true,
+          "engineAlive": true,
+          "conversation": null,
+          "status": {
+            "kind": "running",
+            "state": "running",
+            "since": {
+              "$ago_min": 2,
+              "$as": "ms"
+            },
+            "alive": true,
+            "restored": false,
+            "tracked": true
+          }
+        }
+      ]
+    },
+    "C-STRIPE": {
+      "tabs": [
+        {
+          "id": "tab-1",
+          "kind": "engine",
+          "title": null,
+          "engineName": "Claude",
+          "engineProtocol": "claude",
+          "alive": true,
+          "engineAlive": true,
+          "conversation": null,
+          "status": {
+            "kind": "unseen",
+            "state": "turn_complete",
+            "since": {
+              "$ago_min": 20,
+              "$as": "ms"
+            },
+            "alive": true,
+            "restored": false,
+            "tracked": true
+          }
+        }
+      ]
     }
   },
   "weeklyConversation": {
@@ -773,7 +925,13 @@
   ],
   "ops": {
     "commands.list": {
-      "commands": [{ "name": "clear", "source": "builtin", "description": "Start a new conversation" }]
+      "commands": [
+        {
+          "name": "clear",
+          "source": "builtin",
+          "description": "Start a new conversation"
+        }
+      ]
     },
     "context.usage": {
       "$by": "taskId",
@@ -783,7 +941,6 @@
           "used": 70000,
           "window": 200000,
           "approximate": false,
-
           "costs": [
             {
               "kind": "mcp",
@@ -1000,12 +1157,21 @@
           "messages": [
             {
               "role": "user",
-              "timestamp": { "$ago_min": 4320 },
-              "blocks": [{ "type": "text", "text": "Try the ledger as an append-only table and tell me what breaks." }]
+              "timestamp": {
+                "$ago_min": 4320
+              },
+              "blocks": [
+                {
+                  "type": "text",
+                  "text": "Try the ledger as an append-only table and tell me what breaks."
+                }
+              ]
             },
             {
               "role": "assistant",
-              "timestamp": { "$ago_min": 4310 },
+              "timestamp": {
+                "$ago_min": 4310
+              },
               "blocks": [
                 {
                   "type": "text",
@@ -2097,6 +2263,90 @@
       "test/webhook.test.ts": {
         "kind": "code",
         "text": "import { expect, test } from \"bun:test\"\nimport { handleRefund } from \"../src/webhook\"\n\ntest(\"refund webhook is idempotent\", async () => {\n  const first = await handleRefund(event)\n  const second = await handleRefund(event)\n  expect(second).toEqual(first)\n})\n"
+      }
+    }
+  },
+  "conversations": {
+    "C-WORKSPACES": {
+      "source": "history",
+      "vendor": "claude",
+      "running": true,
+      "history": {
+        "totalMessages": 3,
+        "limited": false,
+        "messages": [
+          {
+            "role": "user",
+            "timestamp": {
+              "$ago_min": 26
+            },
+            "blocks": [
+              {
+                "type": "text",
+                "text": "Let's plan shared workspaces here. Who needs access first?"
+              }
+            ]
+          },
+          {
+            "role": "assistant",
+            "timestamp": {
+              "$ago_min": 25
+            },
+            "blocks": [
+              {
+                "type": "text",
+                "text": "Support and finance. You told me on Monday that finance only reads refunds, so I would start with two roles:\n\n- **Member**: everything you can do today\n- **Viewer**: refunds and reports, read only\n\nInvites go by email and expire after seven days."
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "timestamp": {
+              "$ago_min": 3
+            },
+            "blocks": [
+              {
+                "type": "text",
+                "text": "Good. Write down what has to change in the API."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "C-STRIPE": {
+      "source": "history",
+      "vendor": "claude",
+      "running": false,
+      "history": {
+        "totalMessages": 2,
+        "limited": false,
+        "messages": [
+          {
+            "role": "user",
+            "timestamp": {
+              "$ago_min": 24
+            },
+            "blocks": [
+              {
+                "type": "text",
+                "text": "Compare Stripe and Adyen fees for our refund volume."
+              }
+            ]
+          },
+          {
+            "role": "assistant",
+            "timestamp": {
+              "$ago_min": 20
+            },
+            "blocks": [
+              {
+                "type": "text",
+                "text": "Stripe keeps the original fee on a refund, Adyen charges a new one. At 1,200 refunds a month Stripe costs about $360 more. I would stay on Stripe until refunds pass 2,000."
+              }
+            ]
+          }
+        ]
       }
     }
   }

@@ -114,8 +114,10 @@ export async function deleteTaskFlow(ctx: TaskActionContext, taskId: string): Pr
     await removeBot(bot, {
       routine: async (id) => ("deleteAutomation" in orch ? orch.deleteAutomation(id) : undefined),
       routines: async () => ("listAutomations" in orch ? (await orch.listAutomations()).automations : []),
-      session: async () => {
-        if (!(await removeTask(ctx, task, { deleteBranch: false, cascade: false }))) throw new Error("session kept")
+      session: async (id) => {
+        const seat = ctx.tasks().find((row) => row.id === id)
+        if (seat && !(await removeTask(ctx, seat, { deleteBranch: false, cascade: false })))
+          throw new Error("session kept")
       },
     }).catch((err) => ctx.logger.error(`${ctx.logPrefix} bot delete stopped:`, err))
     return

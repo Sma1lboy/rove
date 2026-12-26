@@ -91,6 +91,15 @@ describe("chat chain", () => {
     expect(back.thread.pending).toMatchObject({ covers: [], resumed: true })
   })
 
+  it("what a new conversation was asked to bring survives a switch made before its first message landed", () => {
+    const source = [seg(A, SID(1))]
+    const opened = {
+      ...thread([{ ...seg(A, SID(2)), sessionId: null }]),
+      pending: { id: "p", from: "claude", covers: [], resumed: false, source },
+    }
+    expect(switchedThread(opened, null, B, () => true).thread.pending).toMatchObject({ source, resumed: false })
+  })
+
   it("an engine that can't resume gets a new session and says it wasn't resumed", () => {
     const away = switchedThread(thread([seg(A, SID(1))]), { id: 10, line: 10 }, B, () => true).thread
     const spoke = syncedThread(away, { ...B, sessionId: SID(2) })

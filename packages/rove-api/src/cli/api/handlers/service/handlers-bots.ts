@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
+import { botOfTask } from "@sma1lboy/rove-core/bots/home/chats.ts"
 import { type BotLook, LOOK_EXAMPLE, LOOK_GUIDE, LOOK_PARTS, botLook, newLook } from "@sma1lboy/rove-core/bots/look.ts"
 import { MAKE_BOT_OK, MAKE_BOT_SKILL } from "@sma1lboy/rove-core/bots/make-bot-skill.ts"
 import {
@@ -61,11 +62,11 @@ export const botDeps = {
   has: requirementChecks,
   self: (ctx: VerbContext): Promise<{ taskId: string } | null> =>
     ctx.caller.cli ? ownSession(daemonOf(ctx)).catch(() => null) : Promise.resolve(null),
-  async send(ctx: VerbContext, taskId: string, prompt: string): Promise<void> {
+  async send(ctx: VerbContext, taskId: string, prompt: string, signed = false): Promise<void> {
     const { runVerb } = await import("../../runtime/invoke.ts")
     await runVerb(
       "send",
-      { argv: ["--task-id", taskId, "--plain", "--prompt", prompt] },
+      { argv: ["--task-id", taskId, ...(signed ? [] : ["--plain"]), "--prompt", prompt] },
       { client: ctx.client, runtime: ctx.runtime, caller: ctx.caller },
     )
   },
@@ -120,7 +121,7 @@ async function botPackage(ctx: VerbContext, src: string): Promise<BotPackage> {
 
 async function ownerOk(ctx: VerbContext): Promise<{ madeBy?: BotMaker; look?: BotLook }> {
   const self = await botDeps.self(ctx)
-  const maker = self && listBots().find((bot) => bot.taskId === self.taskId)
+  const maker = botOfTask(self?.taskId)
   const id = ctx.args.str("gate")
   const { gates } = id
     ? await daemonOf(ctx).request<{ gates: Gate[] }>("gate.list", { status: "answered" })
@@ -166,7 +167,7 @@ function packageLook(value: unknown): BotLook | undefined {
   }
 }
 
-async function validateBotEngine(engine: string): Promise<void> {
+export async function validateBotEngine(engine: string): Promise<void> {
   if (!engineEntry(engine).headless)
     throw new ApiError(`${engine} cannot run a bot: it has no headless mode`, "BAD_BOT")
   if (engine === "claude")
@@ -178,7 +179,7 @@ async function validateBotEngine(engine: string): Promise<void> {
     })
 }
 
-function assertBotEffort(engine: string, effort: string): void {
+export function assertBotEffort(engine: string, effort: string): void {
   const levels = botEffortLevels(engine)
   if (levels.includes(effort)) return
   throw new ApiError(
@@ -313,7 +314,7 @@ async function botRename(ctx: VerbContext): Promise<unknown> {
   if (!name || name.length > 80)
     throw new ApiError("pass --name NAME, at most 80 characters", "BAD_BOT", helpStep("bot-rename"))
   const self = await botDeps.self(ctx)
-  const mine = self ? listBots().find((bot) => bot.taskId === self.taskId) : undefined
+  const mine = botOfTask(self?.taskId)
   const id = ctx.args.str("id") ?? mine?.id
   if (!id) throw new ApiError("pass --id BOT (`bots` lists them)", "MISSING_FLAG", helpStep("bot-rename"))
   if (mine && mine.id !== id)

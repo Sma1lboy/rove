@@ -1,6 +1,6 @@
 export { projectLabel } from "@sma1lboy/rove-core/lib/pure/repo-label.ts"
 import { useCallback, useEffect, useRef, useState } from "react"
-import { isBot } from "../bots/bots.ts"
+import { chatsAsBot } from "../bots/bots.ts"
 import { tuiCopy, useLocale } from "../i18n/index.ts"
 import { everyVisible } from "../lib/every-visible.ts"
 import type { AppModel } from "../model.ts"
@@ -76,7 +76,7 @@ export function mergeRepos(...lists: readonly (readonly string[])[]): string[] {
 export function useTaskRepos(model: AppModel): string[] {
   const payload = useStore(model.tasks)
   return mergeRepos(
-    (payload?.tasks ?? []).filter((task) => !isNoProject(task) && !isBot(task)).map((task) => task.repo),
+    (payload?.tasks ?? []).filter((task) => !isNoProject(task) && !chatsAsBot(task)).map((task) => task.repo),
   )
 }
 

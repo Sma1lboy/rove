@@ -2,7 +2,9 @@ import { ChatChip, PickerMenu, pickerOptionId } from "@sma1lboy/rove-ui/chat-com
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { type KeyboardEvent, type RefObject, useEffect, useId, useMemo, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
-import { isBot } from "../bots/bots.ts"
+import { chatsAsBot } from "../bots/bots.ts"
+import { DRAFT_TAB } from "../bots/conversations/conversations.ts"
+import { DraftEngineChip } from "../bots/conversations/draft-engine.tsx"
 import { t } from "../i18n/index.ts"
 import { useHeldEnter } from "../keys/held-enter.ts"
 import { caretPoint } from "../lib/caret.ts"
@@ -130,9 +132,10 @@ export function ModeChip({ model, task, tabId }: { model: AppModel; task: TaskRo
 
 export function EngineChips({ model, task, tabId }: { model: AppModel; task: TaskRow; tabId: string }) {
   const engine = task.model || task.engine?.name || ""
+  if (tabId === DRAFT_TAB) return <DraftEngineChip model={model} task={task} />
   return (
     <>
-      {(engine || isBot(task)) && <ChatEngineChip model={model} task={task} tabId={tabId} label={engine} />}
+      {(engine || chatsAsBot(task)) && <ChatEngineChip model={model} task={task} tabId={tabId} label={engine} />}
       <ContextRingChip key={tabId} model={model} task={task} tabId={tabId} />
     </>
   )

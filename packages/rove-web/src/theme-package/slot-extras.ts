@@ -14,7 +14,7 @@ import type {
 } from "@sma1lboy/rove-core/theme/package/index.ts"
 import { useEffect, useMemo, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
-import { isBot } from "../bots/bots.ts"
+import { chatsAsBot } from "../bots/bots.ts"
 import { answerGate, gateDraftKey } from "../inbox/inbox-peek.ts"
 import { everyVisible } from "../lib/every-visible.ts"
 import { lastReply, requestRemembered } from "../lib/remembered.ts"
@@ -318,7 +318,7 @@ export function useSlotExtras(
     task?.pr?.checkState,
     60_000,
   )
-  const loaded = useTranscript(model, want("transcript") && taskId ? taskId : "", want("transcript"), isBot(task))
+  const loaded = useTranscript(model, want("transcript") && taskId ? taskId : "", want("transcript"), chatsAsBot(task))
   const transcript = useMemo(() => toSlotTranscript(loaded.state), [loaded.state])
 
   const rows = payload?.tasks ?? []

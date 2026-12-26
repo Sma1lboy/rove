@@ -46,7 +46,9 @@ export function useKanbanBoards(args: {
     }
     const local = [
       ...getSavedRepos(),
-      ...orchestrator.listTasks().flatMap((task) => (task.connector === "bot" ? [] : [task.repo])),
+      ...orchestrator
+        .listTasks()
+        .flatMap((task) => (task.connector === "bot" || task.connector === "bot-chat" ? [] : [task.repo])),
     ]
     void orchestrator
       .listIssueRepos()

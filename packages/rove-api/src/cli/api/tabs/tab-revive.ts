@@ -37,6 +37,7 @@ import type { CommandTab, EngineTab } from "@sma1lboy/rove-core/tabs/terminal-ta
 import { readPersistedTerminalDefaultColors } from "@sma1lboy/rove-core/theme/terminal-colors.ts"
 import type { EngineStartFailure } from "@sma1lboy/rove-core/types/start-failure.ts"
 import { DEFAULT_TASK_VENDOR, type VendorId } from "@sma1lboy/rove-core/types/task.ts"
+import { runsBot } from "@sma1lboy/rove-daemon/daemon/contracts/bot-rows.ts"
 import type { PtyOpenResult } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { resolveSessionShell } from "@sma1lboy/rove-daemon/daemon/infra/platform-shell.js"
 import type { PtySessionInfo } from "@sma1lboy/rove-daemon/daemon/pty/pty-host.ts"
@@ -101,7 +102,7 @@ export async function withDiscoveredSession(
     const { task } = await client.request<{ task: TranscriptOrigin & { connector?: string } }>("task.get", {
       taskId: target.id,
     })
-    if (task.connector === "bot") return row
+    if (runsBot(task.connector)) return row
     if (reader.matchSession) {
       const sessionId = await taskSessionId(reader, worktree, task, row.id)
       return sessionId && !leftSessions(row).includes(sessionId) ? { ...row, sessionId, spawned: true } : row

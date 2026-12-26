@@ -4,7 +4,8 @@ import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { iconButton } from "@sma1lboy/rove-ui/recipes.ts"
 import { inviteBot } from "../bots/bot-group-dialog.tsx"
 import { canGroup } from "../bots/bot-groups.ts"
-import { isBot } from "../bots/bots.ts"
+import { chatsAsBot } from "../bots/bots.ts"
+import { mainChatOf, startConversation } from "../bots/conversations/conversations.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import { useRow } from "../lib/every-row.ts"
 import type { AppModel } from "../model.ts"
@@ -28,7 +29,9 @@ export function PanelLauncher({ model, taskId }: { model: AppModel; taskId: stri
   const sidebar = useStore(chatSidebar)
   const readable = useChatReadable(model, taskId)
   const task = useRow(model, taskId)
-  const bot = isBot(task)
+  const bot = chatsAsBot(task)
+  const payload = useStore(model.tasks)
+  const mainChat = task && (mainChatOf(payload?.tasks ?? [], task) ?? task)
   const mode = useChatMode(taskId)
   const selection = useStore(model.selection)
   const tabs = useStore(model.tabs)[taskId] ?? []
@@ -37,6 +40,17 @@ export function PanelLauncher({ model, taskId }: { model: AppModel; taskId: stri
   const percent = useContextPercent(model, taskId, engineTab, engineTab && task?.tabStatus?.[engineTab]?.kind)
   return (
     <div className={PANEL_LAUNCH}>
+      {task && bot && !task.machine && (
+        <Button
+          variant="row"
+          className={iconButton({ on: false })}
+          title={t("bots.newConversation")}
+          aria-label={t("bots.newConversation")}
+          onClick={() => startConversation(model, task)}
+        >
+          <Icon name="message-plus" size="md" />
+        </Button>
+      )}
       {LAUNCHED_KINDS.filter(
         (kind) =>
           showsView(task, kind) &&
@@ -73,14 +87,14 @@ export function PanelLauncher({ model, taskId }: { model: AppModel; taskId: stri
           </button>
         )
       })}
-      {task && canGroup(task) && (
+      {mainChat && canGroup(mainChat) && (
         <Button
           variant="row"
           className={iconButton({ on: false })}
           title={t("bots.addToGroup")}
           aria-label={t("bots.addToGroup")}
           aria-haspopup="dialog"
-          onClick={() => inviteBot(model, task)}
+          onClick={() => inviteBot(model, mainChat)}
         >
           <Icon name="users-plus" size="md" />
         </Button>

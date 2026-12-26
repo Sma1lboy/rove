@@ -1,5 +1,5 @@
 import { readThread, threadKey, updateThread } from "@sma1lboy/rove-core/bots/chat-chain.ts"
-import { listBots } from "@sma1lboy/rove-core/bots/store.ts"
+import { botOfTask } from "@sma1lboy/rove-core/bots/home/chats.ts"
 import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import type { ConversationCutter, NewFolder } from "@sma1lboy/rove-core/engine/history/conversation-cut.ts"
 import { isGroupTab } from "@sma1lboy/rove-core/engine/session/group-tab.ts"
@@ -7,6 +7,7 @@ import { taskCwd } from "@sma1lboy/rove-core/orchestrator/task-tree.ts"
 import { readDaemonTabs } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import type { EngineTab } from "@sma1lboy/rove-core/tabs/terminal-tab-shapes.ts"
 import type { Message } from "@sma1lboy/rove-core/types/engine.ts"
+import { runsBot } from "@sma1lboy/rove-daemon/daemon/contracts/bot-rows.ts"
 import type { RewindPlan } from "@sma1lboy/rove-daemon/daemon/contracts/checkpoint-contracts.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { hostedKeyFor } from "@sma1lboy/rove-daemon/daemon/pty/pty-alias.ts"
@@ -65,8 +66,7 @@ export async function rewindTab(daemon: DaemonRpc, taskId: string, tabId: string
   return { task, tabId, key, worktree, row, history: typeof history === "string" ? null : history }
 }
 
-const botOf = (task: SerializedTask) =>
-  task.connector === "bot" ? listBots().find((bot) => bot.taskId === task.id) : undefined
+const botOf = (task: SerializedTask) => (runsBot(task.connector) ? botOfTask(task.id) : undefined)
 
 export function moveBotChain({ task, tabId }: RewindTab, from: string | null, to: string | null): void {
   const bot = botOf(task)

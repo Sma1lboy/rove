@@ -1,5 +1,4 @@
 import type { RoveOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
-import { BOT_CONNECTOR } from "@sma1lboy/rove-core/bots/store.ts"
 import { availableEngineIds } from "@sma1lboy/rove-core/engine/routing/account-detect.ts"
 import { engineDisplayName } from "@sma1lboy/rove-core/engine/session/interactive-command.ts"
 import { t } from "@sma1lboy/rove-core/i18n/index.ts"
@@ -9,6 +8,7 @@ import { getSavedRepos, isRemoteRepoKey } from "@sma1lboy/rove-core/state/repos/
 import { isUngrouped } from "@sma1lboy/rove-core/types/task-scratch.ts"
 import { DEFAULT_TASK_VENDOR, type Task, type VendorId } from "@sma1lboy/rove-core/types/task.ts"
 import { nextVendorWithin } from "@sma1lboy/rove-core/types/vendor.ts"
+import { runsBot } from "@sma1lboy/rove-daemon/daemon/contracts/bot-rows.ts"
 import { samePath } from "@sma1lboy/rove-daemon/path-identity.ts"
 
 export interface TaskActionLogger {
@@ -166,7 +166,7 @@ export async function pickVendorFlow(ctx: TaskActionContext, taskId: string): Pr
 
 export async function cycleVendorFlow(ctx: TaskActionContext, taskId: string): Promise<void> {
   const task = ctx.tasks().find((t) => t.id === taskId)
-  if (!task || !ctx.orch || task.connector === BOT_CONNECTOR) return
+  if (!task || !ctx.orch || runsBot(task.connector)) return
   const engines = await engineChoices(ctx, taskId)
   if (!engines) return
   const next = nextVendorWithin(engines, task.vendor ?? DEFAULT_TASK_VENDOR)

@@ -99,6 +99,21 @@ describe("task.archive", () => {
     expect(stopped).toEqual(["p"])
   })
 
+  it("keeps a bot's conversations with the bot when its other children move up", async () => {
+    const chat = { ...TASK, id: "chat", parentTaskId: "p", connector: "bot-chat" } as Task
+    const { ctx, calls } = archiveCtx()
+    const orch = { ...ctx.orch, listTasks: () => [...TASKS, chat] } as typeof ctx.orch
+    const reply = await dispatch("task.archive", { taskId: "p", archived: true, promote: true }, { ...ctx, orch })
+    expect(reply).toMatchObject({ promoted: ["c"] })
+    expect(calls).toEqual(
+      expect.arrayContaining([
+        ["p", true],
+        ["chat", true],
+      ]),
+    )
+    expect(calls).toHaveLength(2)
+  })
+
   it("undoing a promote restores the task first, then puts the named children back", async () => {
     const { ctx, calls } = archiveCtx()
     const orch = {

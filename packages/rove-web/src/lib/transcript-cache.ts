@@ -1,4 +1,4 @@
-import { isBot } from "../bots/bots.ts"
+import { chatsAsBot } from "../bots/bots.ts"
 import type { AppModel } from "../model.ts"
 import { streamKey } from "../terminal/term-contract.ts"
 import { readSharded, writeSharded } from "../transcript/kept.ts"
@@ -137,7 +137,7 @@ function warmTargetFor(
 ): { target: TranscriptTarget; key: string } | null {
   const task = model.tasks.get()?.tasks.find((item) => item.id === taskId)
   if (task?.deleting) return null
-  const bot = botHint ?? (task ? isBot(task) : false)
+  const bot = botHint ?? (task ? chatsAsBot(task) : false)
   if (bot) {
     const engines = model.tabs.get()[taskId]?.filter((tab) => tab.kind === "engine")
     if (engines?.length !== 1) return null
