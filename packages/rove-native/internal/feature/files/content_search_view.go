@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"rove-native/internal/theme"
 	"strconv"
+	"strings"
 	"unicode/utf16"
 
 	s "github.com/egoist/mygo/style"
@@ -125,6 +126,37 @@ func searchOptionsRow(app *state.App, m *Model, sess *session) {
 					)
 				})
 		}
+		ui.ButtonBase().
+			Key("search-session").
+			Role(ui.RoleButton).
+			Label(func() string { return i18n.T("files.searchThisSession") }).
+			OnClick(func() { m.queryChanged(sess, sess.query.Peek()) }).
+			Style(s.Height(22), s.Padding(0, 8), s.Radius(6), s.NoShrink(true), s.Align(s.Center), s.Cursor(s.CursorPointer)).
+			Children(func() {
+				ui.Text(func() string { return i18n.T("files.searchThisSession") }).Style(
+					s.FontSize(sz.Meta), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+				)
+			})
+		iconButton(app, "fold", "files.searchFoldAll", "search-fold", func() {
+			if sess.contentClosed == nil {
+				sess.contentClosed = map[string]bool{}
+			}
+			allClosed := len(sess.contentHits) > 0
+			for _, f := range sess.contentHits {
+				if !sess.contentClosed[f.Path] {
+					allClosed = false
+					break
+				}
+			}
+			for _, f := range sess.contentHits {
+				sess.contentClosed[f.Path] = !allClosed
+			}
+			m.bump(sess)
+		})
+		iconButton(app, "file-search", "files.searchByName", "search-name", func() {
+			sess.nameMode = !sess.nameMode
+			m.bump(sess)
+		})
 	})
 }
 
@@ -154,10 +186,19 @@ func contentFileRow(app *state.App, m *Model, sess *session, r contentRow) {
 		}).
 		Children(func() {
 			disclosure(app, func() bool { sess.rev.Get(); return !sess.contentClosed[r.path] })
-			ui.Text(r.path).Style(
-				s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.Grow(1), s.SingleLine(true),
-				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
-			)
+			name, dir := splitPathName(r.path)
+			ui.Row().Style(s.Grow(1), s.MinWidth(0), s.Gap(6), s.Align(s.Center)).Children(func() {
+				ui.Text(name).Style(
+					s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.SingleLine(true),
+					s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+				)
+				if dir != "" {
+					ui.Text(dir).Style(
+						s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.SingleLine(true),
+						s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+					)
+				}
+			})
 			ui.Text(strconv.Itoa(r.count)).Style(
 				s.FontSize(sz.Meta), s.NoShrink(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
@@ -192,12 +233,17 @@ func contentHitRow(app *state.App, m *Model, sess *session, r contentRow) {
 		})
 }
 
+const maxHitRunes = 44
+
 func contentHitText(app *state.App, hit searchHit) ui.Element {
 	row := ui.Row().Style(
 		s.Grow(1), s.MinWidth(0), s.Align(s.Center), s.Overflow(s.Clip),
 	)
 	row.Children(func() {
 		units := utf16.Encode([]rune(hit.Text))
+		if len(units) > maxHitRunes {
+			units = append(units[:maxHitRunes], '…')
+		}
 		at := 0
 		for _, rg := range hit.Ranges {
 			from, to := rg[0], rg[1]
@@ -233,9 +279,68 @@ func appendHitSegment(app *state.App, text string, marked bool) {
 		s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 		s.Background(func() s.Color {
 			if marked {
-				return app.Palette.Get().AccentSoft
+				p := app.Palette.Get()
+				return mixLab(p.AccentSoft, p.Accent, 0.22)
 			}
 			return s.Transparent
 		}),
 	)
+}
+
+func (m *Model) nameQueryChanged(s *session, q string) {
+	s.nameSeq++
+	seq := s.nameSeq
+	if strings.TrimSpace(q) == "" {
+		s.nameHits = nil
+		m.bump(s)
+		return
+	}
+	m.async(func() error {
+		var reply findReply
+		err := m.do("files.find", map[string]any{"taskId": s.id, "query": q}, &reply)
+		if err != nil {
+			return err
+		}
+		m.dispatch(func() {
+			if s.nameSeq != seq {
+				return
+			}
+			s.nameHits = reply.Hits
+			m.bump(s)
+		})
+		return nil
+	}, func(error) {})
+}
+
+func nameSearchList(app *state.App, m *Model, sess *session) {
+	sz := typeScale(app)
+	ui.List(func() []findHit {
+		sess.rev.Get()
+		return sess.nameHits
+	}, func(h findHit) string { return "searchname:" + h.Path }, func(h findHit, _ ui.ListRow) {
+		hover := ui.NewSignal(false)
+		ui.Row().Style(
+			s.Height(28), s.Width(s.Fill), s.Align(s.Center), s.Gap(8), s.Radius(8),
+			s.Padding(0, 8), s.Cursor(s.CursorPointer),
+			s.Background(func() s.Color {
+				if hover.Get() {
+					return app.Palette.Get().Hover
+				}
+				return s.Transparent
+			}),
+		).OnHover(hover.Set).
+			Key("searchname:" + h.Path).
+			Role(ui.RoleButton).
+			Label(h.Path).
+			OnClick(func() { m.openFile(sess, h.Path) }).
+			Children(func() {
+				name, dir := splitPathName(h.Path)
+				ui.Text(name).Style(s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.TextColor(func() s.Color { return app.Palette.Get().Ink }))
+				if dir != "" {
+					ui.Text(dir).Style(s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.TextColor(func() s.Color { return app.Palette.Get().Muted }))
+				}
+			})
+	}).RowHeight(28).Overscan(6).
+		Label(func() string { return i18n.T("files.searchNameLabel") }).
+		Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill))
 }

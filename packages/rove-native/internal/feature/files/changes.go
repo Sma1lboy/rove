@@ -28,6 +28,7 @@ func changesBody(app *state.App, m *Model, sess *session) {
 		s.Grow(1), s.MinHeight(0), s.Width(s.Fill),
 		s.Padding(0, 4, 4, 0),
 	).Children(func() {
+		filesChangesStrip(app, m, sess)
 		ui.Show(func() bool { sess.rev.Get(); return !sess.diffNotRepo }, func() {
 			changesToolbar(app, m, sess)
 		}, func() {})
@@ -45,7 +46,6 @@ func changesToolbar(app *state.App, m *Model, sess *session) {
 		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(8)).Children(func() {
 			scopeMenu(app, m, sess)
 			wsButton(app, sess)
-			layoutMenu(app, m, sess)
 			ui.Box().Style(s.Grow(1))
 		})
 		diffSearchRow(app, m, sess)
@@ -88,7 +88,7 @@ func changesFacts(app *state.App, m *Model, sess *session) {
 		}
 	})
 	ui.Show(func() bool { return len(sess.doc.blocks) >= 2 }, func() {
-		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(8)).Children(func() {
+		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(8), s.Padding(0, 0, 6, 0)).Children(func() {
 			factLine(app, true, func() string { sess.rev.Get(); return shapeText(sess.doc.blocks) })
 		})
 	}, func() {})
@@ -738,12 +738,14 @@ func docBlockView(app *state.App, m *Model, sess *session, path, hash string) ui
 		return ui.Box()
 	}
 	return ui.Column().Style(s.Width(s.Fill)).Children(func() {
+		shift, _ := m.gutterShift(b)
+		metaPad := shift + float32(m.monoSize())*1.1
 		for _, line := range b.meta {
 			text := line
 			if note := readStub(line); note != nil {
 				text = noteTextPeek(note)
 			}
-			docMetaLine(app, text)
+			docMetaLine(app, text, metaPad)
 		}
 		if b.hasHunks && b.hasPatch {
 			ui.DynamicOn(func() string {
@@ -781,10 +783,10 @@ func docBlockView(app *state.App, m *Model, sess *session, path, hash string) ui
 	})
 }
 
-func docMetaLine(app *state.App, text string) {
+func docMetaLine(app *state.App, text string, leftPad float32) {
 	sz := typeScale(app)
 	ui.Text(text).Selectable().Style(
-		s.Width(s.Fill), s.Padding(0, 12, 0, 108),
+		s.Width(s.Fill), s.Padding(0, 12, 0, leftPad),
 		s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.LineHeight(1.4),
 		s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 	)

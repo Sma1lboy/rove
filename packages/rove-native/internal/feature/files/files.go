@@ -3,6 +3,7 @@ package files
 import (
 	"fmt"
 	"github.com/egoist/mygo"
+	"strings"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -17,6 +18,12 @@ import (
 )
 
 func Register(r *feature.Registry) {
+	r.AddPage(feature.Page{
+		ID:    "compare",
+		Title: func() string { return i18n.Peek("compare.title") },
+		Icon:  "file",
+		View:  compareView,
+	})
 	r.AddPanel(feature.Panel{
 		ID:    "files",
 		Title: func() string { return i18n.T("files.panelTitle") },
@@ -120,7 +127,12 @@ func view(app *state.App, m *Model, kind panelKind) {
 }
 
 func filesBody(app *state.App, m *Model, sess *session) {
-	ui.Watch(sess.query.Get, func(q, _ string) { m.queryChanged(sess, q) })
+	ui.Watch(sess.query.Get, func(q, _ string) {
+		if !sess.nameMode {
+			m.queryChanged(sess, q)
+		}
+	})
+	ui.Watch(sess.nameQuery.Get, func(q, _ string) { m.nameQueryChanged(sess, q) })
 	ui.Column().Style(
 		s.Grow(1), s.MinHeight(0), s.Width(s.Fill),
 		s.Padding(6, 4, 6, 2),
@@ -129,8 +141,47 @@ func filesBody(app *state.App, m *Model, sess *session) {
 			sess.rev.Get()
 			return sess.opened == ""
 		}, func() {
-			var input ui.Element
-			ui.Column().Style(s.Width(s.Fill), s.Padding(0, 0, 8, 0)).Children(func() {
+			filesTreeColumn(app, m, sess)
+		}, func() {
+			ui.Row().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
+				ui.Column().Style(
+					s.Width(s.Percent(44)), s.MinWidth(140), s.MinHeight(0),
+					s.Padding(0, 5, 0, 0),
+					s.BorderWidth(0, 1, 0, 0),
+					s.BorderColor(func() s.Color { return app.Palette.Get().LineFaint }),
+				).Children(func() {
+					filesTreeColumn(app, m, sess)
+				})
+				ui.Column().Style(s.Grow(1), s.MinWidth(0), s.MinHeight(0)).Children(func() {
+					contentView(app, m, sess)
+				})
+			})
+		})
+		ui.Show(func() bool {
+			sess.rev.Get()
+			return sess.opened == ""
+		}, func() {
+			checksView(app, m, sess)
+		}, func() {})
+	})
+}
+
+func filesTreeColumn(app *state.App, m *Model, sess *session) {
+	var input ui.Element
+	ui.Column().Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0)).Children(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Padding(0, 0, 8, 0)).Children(func() {
+			ui.DynamicOn(func() string {
+				sess.rev.Get()
+				if sess.nameMode {
+					return "name"
+				}
+				return "content"
+			}, func(kind string) {
+				if kind == "name" {
+					searchField(app, sess.nameQuery, "files-name-search", "files.searchNameLabel", "files.searchNamePlaceholder",
+						func(bool) {}, func() bool { return false }).Ref(&input)
+					return
+				}
 				searchField(app, sess.query, "files-search", "files.searchLabel", "files.searchPlaceholder",
 					func(focused bool) { m.searchFocus(sess, focused) },
 					func() bool {
@@ -142,15 +193,22 @@ func filesBody(app *state.App, m *Model, sess *session) {
 						return false
 					}).Ref(&input)
 			})
-			focusSearch := func() {
-				if input.Valid() {
-					input.Focus()
-				}
+		})
+		focusSearch := func() {
+			if input.Valid() {
+				input.Focus()
 			}
-			keys.SetFocusTarget(app, keys.SurfaceFiles, focusSearch)
-			ui.Show(func() bool { sess.rev.Get(); return sess.fileNotice != "" }, func() {
-				m.fileNoticeRow(app, sess)
-			}, func() {})
+		}
+		keys.SetFocusTarget(app, keys.SurfaceFiles, focusSearch)
+		ui.Show(func() bool { sess.rev.Get(); return sess.fileNotice != "" }, func() {
+			m.fileNoticeRow(app, sess)
+		}, func() {})
+		ui.Show(func() bool {
+			sess.rev.Get()
+			return sess.nameMode
+		}, func() {
+			nameSearchList(app, m, sess)
+		}, func() {
 			ui.Show(func() bool {
 				sess.rev.Get()
 				return sess.query.Get() != "" || (sess.searchOpen && len(sess.recent) > 0)
@@ -163,10 +221,7 @@ func filesBody(app *state.App, m *Model, sess *session) {
 					treeView(app, m, sess, focusSearch)
 				}, func() {})
 			})
-		}, func() {
-			contentView(app, m, sess)
 		})
-		checksView(app, m, sess)
 	})
 }
 
@@ -541,16 +596,52 @@ func contentView(app *state.App, m *Model, sess *session) {
 	c := sess.content
 	ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
 		ui.Row().Style(
-			s.Height(32), s.Width(s.Fill), s.Padding(0, 7, 0, 4), s.Gap(2), s.Align(s.Center),
+			s.Height(30), s.Width(s.Fill), s.Padding(0, 4, 0, 4), s.Gap(2), s.Align(s.Center),
+			s.BorderWidth(0, 0, 1, 0),
+			s.BorderColor(func() s.Color { return app.Palette.Get().LineFaint }),
 		).Children(func() {
-			iconButton(app, "arrow-left", "files.back", "files-back", func() { m.closeFile(sess) })
+			base := sess.opened
+			if i := strings.LastIndexByte(base, '/'); i >= 0 {
+				base = base[i+1:]
+			}
+			ui.Row().Style(
+				s.Height(26), s.Padding(0, 8), s.Gap(6), s.Align(s.Center),
+				s.Radius(6),
+				s.Background(func() s.Color { return app.Palette.Get().Menu }),
+			).Children(func() {
+				ui.Text(base).Style(
+					s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.SingleLine(true),
+					s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+				)
+				ui.ButtonBase().
+					Key("files-back").
+					Role(ui.RoleButton).
+					Label(func() string { return i18n.T("files.back") }).
+					OnClick(func() { m.closeFile(sess) }).
+					Style(s.Width(16), s.Height(16), s.Radius(4), s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer)).
+					Children(func() {
+						fileIcon("close").Style(s.Width(10), s.Height(10), s.TextColor(func() s.Color { return app.Palette.Get().Muted }))
+					})
+			})
+		})
+		ui.Row().Style(
+			s.Height(30), s.Width(s.Fill), s.Padding(0, 8, 0, 6), s.Gap(6), s.Align(s.Center),
+		).Children(func() {
 			ui.Text(func() string {
 				sess.rev.Get()
 				return sess.opened
 			}).Style(
-				s.FontSize(sz.Meta), s.Grow(1), s.SingleLine(true), s.Padding(0, 8),
-				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+				s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.Grow(1), s.MinWidth(0), s.SingleLine(true),
+				s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 			)
+			neutralButton(app, func() string { return i18n.T("files.diffButton") }, "files-open-diff", func() {
+				if p := sess.opened; p != "" {
+					sess.scope.Set(scopeWorking)
+					sess.locatePath = p
+					m.bump(sess)
+					m.app.RightPanel.Set("changes")
+				}
+			}, false)
 			iconButton(app, "external", "files.menuOpenExternal", "files-external", func() {
 				if p := sess.opened; p != "" {
 					m.runFileOp(sess, "file.openExternal", p, i18n.Peek("files.openedExternal"))
@@ -671,21 +762,17 @@ func contentDynamic(app *state.App, m *Model, sess *session, c *fileContent) {
 			})
 		case (c.kind == contentPDF || c.kind == contentAudio) && c.web != nil:
 			ui.Column().Style(
-				s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Padding(12),
+				s.Width(s.Fill), s.Height(480), s.Padding(12),
 			).Children(func() {
 				if c.kind == contentAudio {
-					ui.WebView(c.web).Style(
-						s.Width(s.Fill), s.Height(96), s.Radius(8),
-						s.BorderWidth(1),
-						s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
-					)
+					ui.Box().Style(s.Width(s.Fill), s.Height(96), s.Radius(8), s.Overflow(s.Clip)).Children(func() {
+						ui.WebView(c.web).Style(s.Width(s.Fill), s.Height(s.Fill))
+					})
 					return
 				}
-				ui.WebView(c.web).Style(
-					s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Radius(8),
-					s.BorderWidth(1),
-					s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
-				)
+				ui.Box().Style(s.Width(s.Fill), s.Height(456), s.Radius(8), s.Overflow(s.Clip)).Children(func() {
+					ui.WebView(c.web).Style(s.Width(s.Fill), s.Height(456))
+				})
 			})
 		case c.kind == contentVideo && c.video != nil:
 			ui.ScrollView().Style(
