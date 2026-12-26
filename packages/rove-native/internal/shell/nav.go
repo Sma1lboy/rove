@@ -77,7 +77,7 @@ func inboxCount(tasks []bridge.TaskRow) int {
 
 func brandHead(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar]) {
 	ui.Row().Style(
-		s.Width(s.Fill), s.Height(32), s.Padding(4, 10, 8, 16), s.Gap(8), s.Align(s.Center),
+		s.Width(s.Fill), s.Height(32), s.Padding(4, 16, 8, 16), s.Gap(8), s.Align(s.Center),
 	).DragWindow().Children(func() {
 		ui.Text("[").Style(s.Font("monospace"), s.FontSize(14), s.FontWeight(s.Bold), s.TextColor(func() s.Color { return app.Palette.Get().Accent }))
 		ui.Text("rove").Style(s.Font("monospace"), s.FontSize(14), s.FontWeight(s.Bold), s.TextColor(func() s.Color { return app.Palette.Get().Ink }))

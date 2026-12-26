@@ -588,7 +588,10 @@ func botAvatarSmall(app *state.App, faces botFaces, task bridge.TaskRow) {
 		id = task.ParentTaskID
 	}
 	img, _ := avatarImage(faces, id, BotIdle)
-	ui.Box().Style(s.Width(18), s.Height(18), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+	ui.Box().Style(
+		s.Width(18), s.Height(18), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center),
+		s.MarginLeft(-1), s.MarginRight(-1),
+	).Children(func() {
 		if img != nil {
 			src := img
 			ui.Image(func() ui.ImageSource { return src }).Fit(ui.Contain).Style(s.Width(18), s.Height(18))

@@ -2,6 +2,7 @@ package sessions
 
 import (
 	"sort"
+	"strings"
 	"time"
 
 	"rove-native/internal/bridge"
@@ -66,15 +67,16 @@ type node struct {
 }
 
 type bucket struct {
-	key       string
-	label     string
-	repo      string
-	repoID    string
-	ungrouped bool
-	bots      bool
-	order     float64
-	tasks     []*node
-	roots     []*node
+	key          string
+	label        string
+	repo         string
+	repoID       string
+	ungrouped    bool
+	bots         bool
+	hasConnector bool
+	order        float64
+	tasks        []*node
+	roots        []*node
 }
 
 var railStates = []string{"needs", "working", "ready", "idle"}
@@ -157,7 +159,8 @@ func build(tasks []bridge.TaskRow, meta map[string]Meta, collapsed map[string]bo
 		nodes[t.ID] = &node{task: t, meta: meta[t.ID]}
 	}
 	nested := make(map[string]bool)
-	for _, n := range nodes {
+	for _, t := range kept {
+		n := nodes[t.ID]
 		parent := nodes[n.meta.Parent]
 		if parent == nil || parent == n || createsCycle(n, parent, nodes) {
 			continue
@@ -166,7 +169,7 @@ func build(tasks []bridge.TaskRow, meta map[string]Meta, collapsed map[string]bo
 		nested[n.task.ID] = true
 	}
 	for _, n := range nodes {
-		sortFixed(n.kids)
+		sortChildren(n.kids, mode)
 	}
 
 	var out []Item
@@ -284,6 +287,9 @@ func build(tasks []bridge.TaskRow, meta map[string]Meta, collapsed map[string]bo
 				groups[key] = b
 				order = append(order, b)
 			}
+			if meta[t.ID].Connector != "" || t.Connector != "" {
+				b.hasConnector = true
+			}
 			b.tasks = append(b.tasks, nodes[t.ID])
 		}
 		projectLabels(order)
@@ -391,16 +397,38 @@ func createsCycle(child, parent *node, nodes map[string]*node) bool {
 	return false
 }
 
-func sortFixed(kids []*node) {
+func sortChildren(kids []*node, mode SortMode) {
 	if len(kids) == 0 {
 		return
 	}
 	sort.SliceStable(kids, func(i, j int) bool {
 		a, b := kids[i], kids[j]
-		if at, bt := stamp(a.task.CreatedAt), stamp(b.task.CreatedAt); at != bt {
-			return at < bt
+		if ta, tb := tier(a.task), tier(b.task); ta != tb {
+			return ta < tb
 		}
-		return a.task.ID < b.task.ID
+		ac := a.meta.Connector == "bot-chat" || a.task.Connector == "bot-chat"
+		bc := b.meta.Connector == "bot-chat" || b.task.Connector == "bot-chat"
+		if ac != bc {
+			return ac
+		}
+		if a.task.Pinned {
+			return compareOrder(a.task, b.task) < 0
+		}
+		switch mode {
+		case SortDefault:
+			return compareOrder(a.task, b.task) < 0
+		case SortActivity, SortAttention:
+			return compareNewestTask(b.task, a.task) < 0
+		case SortName:
+			an := strings.ToLower(strings.TrimSpace(a.task.Name()))
+			bn := strings.ToLower(strings.TrimSpace(b.task.Name()))
+			if an != bn {
+				return an < bn
+			}
+			return a.task.ID < b.task.ID
+		default:
+			return compareNewestTask(a.task, b.task) < 0
+		}
 	})
 }
 

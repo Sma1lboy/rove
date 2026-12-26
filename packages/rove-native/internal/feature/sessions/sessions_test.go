@@ -182,7 +182,7 @@ func TestChildOrderStaysFixed(t *testing.T) {
 		return out
 	}
 	got := ids(Build(tasks, meta, nil))
-	want := "[p c1 c2 c3 a b]"
+	want := "[p c3 c2 c1 a b]"
 	if fmt.Sprint(got) != want {
 		t.Fatalf("tasks = %v, want %s", got, want)
 	}
@@ -197,9 +197,18 @@ func TestChildOrderStaysFixed(t *testing.T) {
 
 	tasks[5].UpdatedAt = at(500)
 	got = ids(Build(tasks, meta, nil))
-	want = "[p c1 c2 c3 b a]"
+	want = "[p c3 c2 c1 a b]"
 	if fmt.Sprint(got) != want {
-		t.Fatalf("top level did not follow recent update: %v, want %s", got, want)
+		t.Fatalf("recent top-level order moved with update time: %v, want %s", got, want)
+	}
+
+	older := ids(build(tasks, meta, nil, SortActivity, GroupProject))
+	if wantOlder := "[p c1 c2 c3 b a]"; fmt.Sprint(older) != wantOlder {
+		t.Fatalf("activity children = %v, want %s", older, wantOlder)
+	}
+	attention := ids(build(tasks, meta, nil, SortAttention, GroupProject))
+	if wantAttention := "[b a p c1 c2 c3]"; fmt.Sprint(attention) != wantAttention {
+		t.Fatalf("attention children = %v, want %s", attention, wantAttention)
 	}
 }
 
@@ -234,8 +243,8 @@ func TestFoldChildrenAndDepthCap(t *testing.T) {
 	if seen[0].ChildCount != 4 || seen[0].Depth != 1 {
 		t.Fatalf("parent = %+v", seen[0])
 	}
-	wantDepth := []int{1, 2, 2, 3, 3}
-	wantLevel := []int{1, 2, 2, 3, 4}
+	wantDepth := []int{1, 2, 3, 3, 2}
+	wantLevel := []int{1, 2, 3, 4, 2}
 	for i, it := range seen {
 		if it.Depth != wantDepth[i] || it.Level != wantLevel[i] {
 			t.Errorf("row %s depth/level = %d/%d, want %d/%d", it.ID, it.Depth, it.Level, wantDepth[i], wantLevel[i])
@@ -261,7 +270,7 @@ func TestFoldChildrenAndDepthCap(t *testing.T) {
 			ids = append(ids, it.ID)
 		}
 	}
-	if fmt.Sprint(ids) != "[p c1 c2]" {
+	if fmt.Sprint(ids) != "[p c2 c1]" {
 		t.Fatalf("folded child rows = %v", ids)
 	}
 }

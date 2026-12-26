@@ -7,7 +7,6 @@ import (
 	"maps"
 	"strings"
 	"time"
-	"unicode"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -124,40 +123,22 @@ func watchEngines(app *state.App) *ui.Signal[engineIcons] {
 }
 
 func engineBadge(app *state.App, icons engineIcons, engine *bridge.Engine, blank bool) ui.Element {
-	if blank {
-		return ui.Box().Style(s.Width(16), s.Height(16))
+	if blank || engine == nil || engine.ID == "" {
+		return ui.Box().Style(s.Width(16), s.Height(16), s.NoShrink(true))
 	}
-	var icon engineIcon
-	if engine != nil && engine.ID != "" {
-		icon = icons[engine.ID]
+	icon, ok := icons[engine.ID]
+	if !ok {
+		return ui.Box().Style(s.Width(16), s.Height(16), s.NoShrink(true))
 	}
 	if icon.img != nil {
 		src := icon.img
-		return ui.Image(func() ui.ImageSource { return src }).Fit(ui.Contain).Style(s.Width(16), s.Height(16))
+		return ui.Image(func() ui.ImageSource { return src }).Fit(ui.Contain).Style(s.Width(16), s.Height(16), s.NoShrink(true))
 	}
 	if icon.svg != nil {
-		return ui.Icon(icon.svg).Style(s.Width(16), s.Height(16))
-	}
-	if engine == nil || (engine.ID == "" && engine.Name == "") {
-		return ui.Box().Style(s.Width(16), s.Height(16))
-	}
-	name := strings.TrimSpace(engine.Name)
-	if name == "" {
-		name = strings.TrimSpace(engine.ID)
-	}
-	letter := "?"
-	for _, r := range name {
-		letter = string(unicode.ToUpper(r))
-		break
-	}
-	return ui.Box().Style(
-		s.Width(16), s.Height(16), s.Radius(4), s.BorderWidth(1),
-		s.BorderColor(func() s.Color { return app.Palette.Get().LineActive }),
-		s.Align(s.Center), s.Justify(s.Center),
-	).Children(func() {
-		ui.Text(letter).Style(
-			s.Font("monospace"), s.FontWeight(s.Bold), s.FontSize(9),
-			s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+		return ui.Image(icon.svg).Fit(ui.Contain).Style(
+			s.Width(16), s.Height(16), s.NoShrink(true),
+			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 		)
-	})
+	}
+	return ui.Box().Style(s.Width(16), s.Height(16), s.NoShrink(true))
 }
