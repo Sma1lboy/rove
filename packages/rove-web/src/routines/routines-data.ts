@@ -4,7 +4,7 @@ import {
   automationRunNeedsAttention,
 } from "@sma1lboy/rove-core/automations/automation-run-core.ts"
 import type { DotLook } from "@sma1lboy/rove-core/lib/pure/display/status-dots.ts"
-import { day, dayWithYear, needsYear } from "../lib/when.ts"
+import { day } from "../lib/when.ts"
 import { fill } from "../mods/pages-kit.ts"
 
 export interface RoutinesReply {
@@ -42,6 +42,6 @@ export function whenText(copy: WhenCopy, now: number): (iso: string | undefined)
     if (minutes < 1) return ahead ? copy.now : copy.justNow
     if (minutes < 60) return fill(ahead ? copy.inMinutes : copy.minutesAgo, { n: minutes })
     if (hours < 24) return fill(ahead ? copy.inHours : copy.hoursAgo, { n: hours })
-    return needsYear(time, now) ? dayWithYear(time) : day(time)
+    return day(time, now)
   }
 }

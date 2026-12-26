@@ -257,7 +257,10 @@ export function AutomationsPage(props: {
         </text>
         {needAttention > 0 ? (
           <text fg={theme.error} wrapMode="none" flexShrink={0}>
-            {t("automations.needAttention", { count: String(needAttention), total: String(all.length) })}
+            {t(needAttention === 1 ? "automations.needAttentionOne" : "automations.needAttention", {
+              count: String(needAttention),
+              total: String(all.length),
+            })}
           </text>
         ) : null}
         {automations === null ? null : (
