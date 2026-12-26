@@ -112,7 +112,8 @@ export function SandboxConnector({
           {SIZES.map((one) => (
             <Button
               key={one}
-              tone={status.size === one ? "primary" : undefined}
+              aria-pressed={status.size === one}
+              className="aria-pressed:border-primary"
               disabled={busy}
               onClick={() => pickSize(one)}
             >
@@ -290,7 +291,7 @@ export function SandboxConnector({
             <Button disabled={busy} onClick={() => github(true)}>
               {c(`${provider}GithubAllow`)}
             </Button>
-            <Button tone="primary" disabled={busy} onClick={() => github(false)}>
+            <Button disabled={busy} onClick={() => github(false)}>
               {c(`${provider}GithubDeny`)}
             </Button>
           </div>
