@@ -111,6 +111,24 @@ describe("task.spawn", () => {
     expect(calls).toEqual([{ verb: "add", argv: ["--repo=sma1lboy/.dotfiles", "--sandbox=e2b", "--prompt=p"] }])
   })
 
+  test("a Daytona sandbox carries its size and warns at dispatch when the GitHub opt-in is off", async () => {
+    const { calls, result } = await run(
+      "task.spawn",
+      { repo: "sma1lboy/rove", sandbox: "daytona", sandboxSize: "small", prompt: "p" },
+      { add: { taskId: "N1", task: {} } },
+    )
+    expect(calls).toEqual([
+      {
+        verb: "add",
+        argv: ["--repo=sma1lboy/rove", "--sandbox=daytona", "--sandbox-size=small", "--prompt=p"],
+      },
+    ])
+    expect(result).toMatchObject({ taskIds: ["N1"] })
+    expect((result as { sandboxNotice?: string }).sandboxNotice).toMatch(/GitHub login is not passed into Daytona/)
+    await refused("task.spawn", { repo: "sma1lboy/rove", sandbox: "e2b", sandboxSize: "small", prompt: "p" })
+    await refused("task.spawn", { repo: "sma1lboy/rove", sandbox: "daytona", sandboxSize: "tiny", prompt: "p" })
+  })
+
   test.each(["sma1lboy/rove", "git@github.com:sma1lboy/rove.git", "https://gitlab.com/g/s/p.git"])(
     "clone takes the repo id %p as written",
     async (repo) => {

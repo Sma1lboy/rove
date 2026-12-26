@@ -84,6 +84,7 @@ export const en = {
     phone: "Pair with phone app",
     chat: "Connect WeChat or Lark",
     e2b: "Connect E2B",
+    daytona: "Connect Daytona",
   },
   connectNudge: {
     title: "A few things you haven't connected",
@@ -297,6 +298,7 @@ export const zh: typeof en = {
     phone: "配对手机 app",
     chat: "连接微信或飞书",
     e2b: "连接 E2B",
+    daytona: "连接 Daytona",
   },
   connectNudge: {
     title: "还有几样没连上",

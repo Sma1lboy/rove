@@ -379,7 +379,7 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
               ungrouped={remote ? undefined : { on: ungrouped, pick: pickUngrouped }}
             />
             <BranchChips
-              remote={remote || at_.sandbox}
+              remote={remote || at_.sandbox !== null}
               remotePick={at_.sandbox ? (sandboxRepo ? { ref: sandboxRepo, clone: true } : null) : remotePick}
               remoteBase={remoteBase}
               onRemoteBase={setRemoteBase}

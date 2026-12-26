@@ -1,6 +1,7 @@
 import { ApiError } from "../lib/pure/api-error.ts"
 import type { RemoteAuthConfig } from "../state/repos/remote-repos.ts"
 import { type StateSnapshot, loadStateFile, updateStateFile } from "../state/store.ts"
+import type { SandboxProvider } from "./sandboxes/types.ts"
 
 const LOCAL_MACHINE_ID = "local"
 
@@ -45,7 +46,7 @@ export function refuseSshOnRelay(config: Pick<MachineConfig, "relay">, what = "t
 }
 
 export interface MachineSandbox {
-  readonly provider: "e2b"
+  readonly provider: SandboxProvider
   readonly id: string
   readonly owner?: string
   readonly ownerRemote?: string

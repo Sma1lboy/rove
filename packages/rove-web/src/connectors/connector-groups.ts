@@ -1,4 +1,14 @@
-export const CONNECTOR_ROWS = ["github", "phone", "lark", "weixin", "e2b", "machines", "inbox", "mcp"] as const
+export const CONNECTOR_ROWS = [
+  "github",
+  "phone",
+  "lark",
+  "weixin",
+  "e2b",
+  "daytona",
+  "machines",
+  "inbox",
+  "mcp",
+] as const
 export type ConnectorRow = (typeof CONNECTOR_ROWS)[number]
 export type ConnectorGroup = "connected" | "start" | "next" | "more"
 

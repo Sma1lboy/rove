@@ -295,6 +295,25 @@ export function answer(op: string, args: Obj = {}, now = Date.now()): Json {
     ops["e2b.status"] = status
     return status
   }
+  if (op === "daytona.connect" || op === "daytona.disconnect") {
+    const on = op === "daytona.connect"
+    const status = {
+      ...(isObj(ops["daytona.status"]) ? ops["daytona.status"] : {}),
+      key: on ? "saved" : null,
+      size: "medium",
+    }
+    ops["daytona.status"] = status
+    return status
+  }
+  if (op === "daytona.size" && isObj(ops["daytona.status"])) {
+    ops["daytona.status"] = { ...ops["daytona.status"], size: args.size }
+    return ops["daytona.status"]
+  }
+  if ((op === "e2b.github" || op === "daytona.github") && isObj(ops[`${op.split(".")[0]}.status`])) {
+    const key = `${op.split(".")[0]}.status`
+    ops[key] = { ...(ops[key] as Obj), github: args.allow }
+    return ops[key]
+  }
   if (op === "bots.chatNew") return demoNewChat(ops, args) as Json
   if (longDemo && op === "output.read" && args.taskId === LONG_CHAT.taskId)
     return longChatRead(args.cursor) as unknown as Json

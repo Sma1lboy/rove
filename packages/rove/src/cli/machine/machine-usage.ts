@@ -36,7 +36,7 @@ export const MACHINE_USAGE = [
   "  primary [<path>] [--clear]    The checkout a repo id resolves to here when there are several",
   "  mcp <alias> [<name> <url>|<name> --clear]  MCP servers on <alias> to forward into sessions whose workspace is there",
   ...SANDBOX_USAGE,
-  "  sandbox-exec [-t] <id> <command>  Run a command in an E2B sandbox (a sandbox machine's `ssh`)",
+  "  sandbox-exec [-t] [--provider e2b|daytona] <id> <command>  Run a command in a cloud sandbox (a sandbox machine's `ssh`)",
   "",
   "Add options:",
   "  --alias <name>          Local name for the machine (default: the target you typed)",

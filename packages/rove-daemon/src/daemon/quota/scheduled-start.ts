@@ -105,8 +105,10 @@ async function createPendingStart(deps: ScheduledStartDeps, start: PendingStart)
   const { create } = start
   if (create.via === "add") {
     if (!deps.invoke) return { error: "this daemon cannot run verbs" }
-    const { sandbox, ...params } = create.params
-    const box = sandbox ? await openSandbox(deps, start) : undefined
+    const { sandbox, "sandbox-size": sandboxSize, ...params } = create.params
+    const provider = typeof sandbox === "string" ? sandbox : "e2b"
+    const size = typeof sandboxSize === "string" ? sandboxSize : undefined
+    const box = sandbox ? await openSandbox(deps, start, provider, size) : undefined
     if (box && "error" in box) return box
     const where: ApiParams = box ? { "workspace-on": box.alias, clone: true } : {}
     const on = box?.alias ?? params["workspace-on"]
@@ -139,12 +141,14 @@ async function createPendingStart(deps: ScheduledStartDeps, start: PendingStart)
 async function openSandbox(
   deps: ScheduledStartDeps,
   start: PendingStart,
+  provider: string,
+  size: string | undefined,
 ): Promise<{ readonly alias: string } | { readonly error: string }> {
   const open = deps.runtime.openSandbox
   if (!open) return { error: "this daemon cannot open sandboxes" }
   const note = (line: string) => deps.pending?.progress.set(start.id, line)
-  note("starting an E2B sandbox")
-  const alias = await open(note)
+  note(`starting a ${provider === "daytona" ? "Daytona" : "E2B"} sandbox`)
+  const alias = await open(provider, note, size)
   if (deps.pending?.canceled.has(start.id)) {
     await closeSandbox(deps, alias)
     return { error: "removed" }

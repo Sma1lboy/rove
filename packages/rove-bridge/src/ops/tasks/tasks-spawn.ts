@@ -1,5 +1,11 @@
 import { argvToParams } from "@sma1lboy/rove-api/cli/api/runtime/invoke.ts"
 import { AUTO_MACHINE, withRepoThere } from "@sma1lboy/rove-core/machines/forward.ts"
+import {
+  SANDBOX_PROVIDERS,
+  SANDBOX_SIZES,
+  noGithubInSandbox,
+  sandboxGithubAllowed,
+} from "@sma1lboy/rove-core/machines/sandbox.ts"
 import { deriveTitleFromPrompt } from "@sma1lboy/rove-core/orchestrator/title.ts"
 import { MULTI_REPO_CAP } from "@sma1lboy/rove-daemon/task-tree.ts"
 import { BridgeError, optBool, optInt } from "../../transport/protocol.ts"
@@ -62,7 +68,11 @@ async function resolveSpawnPlan(raw: Args, ctx: OpContext) {
   const args = withClones(raw, targets)
   const asked = optText(args, "machine", 64)
   const auto = asked === AUTO_MACHINE
-  const sandbox = optOneOf(args, "sandbox", ["e2b"])
+  const sandbox = optOneOf(args, "sandbox", [...SANDBOX_PROVIDERS])
+  const sandboxSize = optOneOf(args, "sandboxSize", [...SANDBOX_SIZES])
+  if (sandboxSize && !sandbox) throw new BridgeError("BAD_ARGS", "sandboxSize needs a sandbox")
+  if (sandboxSize && sandbox !== "daytona")
+    throw new BridgeError("BAD_ARGS", "sandboxSize only applies to a Daytona sandbox")
   const repo = (asked && !auto) || sandbox ? remoteRepoRef(args, "repo") : absPath(args, "repo")
   const title = optText(args, "title", 200)
   const prompt = optText(args, "prompt", SPAWN_PROMPT_MAX)
@@ -130,6 +140,7 @@ async function resolveSpawnPlan(raw: Args, ctx: OpContext) {
     clones,
     auto,
     sandbox,
+    sandboxSize,
     repo,
     title,
     prompt,
@@ -165,6 +176,7 @@ async function buildSpawnArgv(p: SpawnPlan): Promise<string[]> {
   if (p.machine && !p.there) argv.push(flag("workspace-on", p.machine))
   if (p.clone) argv.push(flag("clone", "true"))
   if (p.sandbox) argv.push(flag("sandbox", p.sandbox))
+  if (p.sandboxSize) argv.push(flag("sandbox-size", p.sandboxSize))
   for (const extra of p.extras) argv.push(flag("repo", extra.repo))
   for (const extra of p.extras) if (extra.baseRef) argv.push(flag("base-for", `${extra.repo}=${extra.baseRef}`))
   if (p.title) argv.push(flag("title", p.title))
@@ -188,6 +200,7 @@ async function buildSpawnArgv(p: SpawnPlan): Promise<string[]> {
 export async function spawnTask(raw: Args, ctx: OpContext): Promise<unknown> {
   const p = await resolveSpawnPlan(raw, ctx)
   const argv = await buildSpawnArgv(p)
+  const notice = p.sandbox === "daytona" && !sandboxGithubAllowed(p.sandbox) ? noGithubInSandbox(p.sandbox) : undefined
   if (p.shell) {
     const cut = await ctx.api.verb<{ taskId?: string }>("add", [...argv, flag("worktree-only", "true")])
     if (typeof cut.taskId !== "string") throw new BridgeError("BAD_RESULT", "add returned no task id")
@@ -225,7 +238,7 @@ export async function spawnTask(raw: Args, ctx: OpContext): Promise<unknown> {
       ...(p.clones.length > 0 ? { clones: p.clones } : {}),
     })
     if (p.engine && !p.there) taskOpDeps.rememberEngine(p.engine)
-    return { taskIds: [], pendingStartId: pending.id }
+    return { taskIds: [], pendingStartId: pending.id, ...(notice ? { sandboxNotice: notice } : {}) }
   }
   const add = () =>
     ctx.api.verb<{ taskId?: string; groupId?: string; tasks?: ReadonlyArray<{ taskId?: string }> }>(
@@ -237,8 +250,16 @@ export async function spawnTask(raw: Args, ctx: OpContext): Promise<unknown> {
   if (p.engine && !p.there) taskOpDeps.rememberEngine(p.engine)
   if (Array.isArray(res.tasks)) {
     const taskIds = res.tasks.flatMap((t) => (typeof t.taskId === "string" ? [t.taskId] : []))
-    return { taskIds, ...(res.groupId ? { groupId: res.groupId } : {}) }
+    return {
+      taskIds,
+      ...(res.groupId ? { groupId: res.groupId } : {}),
+      ...(notice ? { sandboxNotice: notice } : {}),
+    }
   }
   if (typeof res.taskId !== "string") throw new BridgeError("BAD_RESULT", "add returned no task id")
-  return { taskIds: [res.taskId], ...(p.auto && p.machine ? { machine: p.machine } : {}) }
+  return {
+    taskIds: [res.taskId],
+    ...(p.auto && p.machine ? { machine: p.machine } : {}),
+    ...(notice ? { sandboxNotice: notice } : {}),
+  }
 }

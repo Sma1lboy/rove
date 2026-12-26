@@ -32,6 +32,7 @@ import { BotEndpoint } from "../settings/settings-bot-endpoint.tsx"
 import { BrowserSettingsSection } from "../settings/settings-browser.tsx"
 import { ChatConnector } from "../settings/settings-chat-connectors.tsx"
 import { GithubCard, MachinesConnector } from "../settings/settings-connectors.tsx"
+import { DaytonaConnector } from "../settings/settings-daytona-connector.tsx"
 import { DevSection } from "../settings/settings-dev.tsx"
 import { E2bConnector } from "../settings/settings-e2b-connector.tsx"
 import { EnginesSection } from "../settings/settings-engines.tsx"
@@ -79,6 +80,7 @@ const SECTIONS: Record<string, () => ReactNode> = {
 const CONNECTORS: Record<string, () => ReactNode> = {
   GitHub: () => <GithubCard model={model} />,
   E2B: () => <E2bConnector model={model} />,
+  Daytona: () => <DaytonaConnector model={model} />,
   Lark: () => <ChatConnector model={model} id="lark" />,
   WeChat: () => <ChatConnector model={model} id="weixin" />,
   Phone: () => <PhoneConnector model={model} />,

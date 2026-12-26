@@ -102,7 +102,7 @@ rove api session-move --task-id ID --to local --delete-source
 - [What a paired computer can do](MACHINES-RELAY-ACCESS.md)
 - [Agent here, work there](MACHINES-WORKSPACE.md)
 - [Reverse tunnel](MACHINES-TUNNEL.md)
-- [E2B sandbox](MACHINES-SANDBOX.md)
+- [Cloud sandboxes (E2B and Daytona)](MACHINES-SANDBOX.md)
 - [Windows machines](MACHINES-WINDOWS.md)
 
 ## See also

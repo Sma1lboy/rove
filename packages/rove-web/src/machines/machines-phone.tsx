@@ -19,7 +19,7 @@ import { ActionRow, ConnectPhone, Grow, RenameRow, RowNote } from "./machine-row
 import { type MachineDoes, MachineSheet } from "./machine-sheet-phone.tsx"
 import { useMachineWork, useRemoval, useSandbox } from "./machine-work.ts"
 import { groupByState, reasonKey, tasksOfMachine } from "./machines-overview.ts"
-import { type MachineRow, e2bReady, machineStatus } from "./machines-view.tsx"
+import { type MachineRow, machineStatus, sandboxReady } from "./machines-view.tsx"
 
 type Words = ReturnType<typeof tuiCopy<"tasks">>["machine"]
 type Asking = "rename" | "remove" | "close" | null
@@ -95,7 +95,9 @@ function MachinePhone(props: {
       )}
       {row.closeFailed && (
         <RowNote fresh={moves} tone={TONE.warning}>
-          {t("machines.closeStuck", { message: row.closeFailed })}
+          {t(row.sandboxProvider === "daytona" ? "machines.closeStuckDaytona" : "machines.closeStuck", {
+            message: row.closeFailed,
+          })}
         </RowNote>
       )}
       {(update.busy || update.note) && (
@@ -218,15 +220,15 @@ function AddPhone(props: { model: AppModel; first: boolean; onStart: (alias: str
   )
 }
 
-function SandboxPhone({ model }: { model: AppModel }) {
-  const { busy, note, open } = useSandbox(model)
-  if (!e2bReady(model)) return null
+function SandboxPhone({ model, provider }: { model: AppModel; provider: "e2b" | "daytona" }) {
+  const { busy, note, open } = useSandbox(model, provider)
+  if (!sandboxReady(model, provider)) return null
   return (
     <div>
       <PhoneStatusRow
         disabled={busy}
         mark={<Icon name="cloud" size="lg" className="text-primary" />}
-        title={t("machines.newSandbox")}
+        title={t(provider === "daytona" ? "machines.newSandboxDaytona" : "machines.newSandbox")}
         line2={null}
         status={busy && <BusyDots />}
         onClick={open}
@@ -271,7 +273,8 @@ export function MachinesPhone(props: {
       </div>
       <PhoneGroup inset>
         <AddPhone model={model} first={machines.length === 0} onStart={props.onStart} />
-        <SandboxPhone model={model} />
+        <SandboxPhone model={model} provider="e2b" />
+        <SandboxPhone model={model} provider="daytona" />
       </PhoneGroup>
     </div>
   )

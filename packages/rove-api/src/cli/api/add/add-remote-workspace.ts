@@ -12,7 +12,7 @@ import {
   remoteWorkspaceDir,
   removeRemoteLink,
 } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
-import { NO_GITHUB_IN_SANDBOX, e2bStatus } from "@sma1lboy/rove-core/machines/sandbox.ts"
+import { noGithubInSandbox, sandboxGithubAllowed } from "@sma1lboy/rove-core/machines/sandbox.ts"
 import { isWindowsPath } from "@sma1lboy/rove-core/machines/windows-remote.ts"
 import { deriveTitleFromPrompt } from "@sma1lboy/rove-core/orchestrator/title.ts"
 import type { ApiParams, SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
@@ -162,8 +162,9 @@ const isAbsoluteThere = (path: string): boolean => isWindowsPath(path) || path.s
 async function cutWorktreeThere(entry: MachineEntry, params: ApiParams): Promise<There> {
   const cut = await forwardVerb(entry, "add", params)
   if (!cut.ok) {
-    const hint = entry.sandbox && cut.error.code === "CLONE_FAILED" && !e2bStatus().github
-    const message = hint ? `${cut.error.message} — ${NO_GITHUB_IN_SANDBOX}` : cut.error.message
+    const box = entry.sandbox
+    const hint = box && cut.error.code === "CLONE_FAILED" && !sandboxGithubAllowed(box.provider)
+    const message = hint && box ? `${cut.error.message} — ${noGithubInSandbox(box.provider)}` : cut.error.message
     throw new ApiError(message, cut.error.code, cut.error.data as Record<string, unknown> | undefined)
   }
   return cut.result as There

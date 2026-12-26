@@ -33,7 +33,7 @@ function harness(store: PendingStartsStore, invoke: (verb: string, params: ApiPa
         calls.push(`start:${id}:${p}`)
         return { started: true }
       },
-      openSandbox: async (onProgress) => {
+      openSandbox: async (_provider, onProgress) => {
         onProgress("installing Rove")
         calls.push("open")
         return "e2b-1"
