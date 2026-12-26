@@ -5,6 +5,7 @@ import {
   DAYTONA_SDK_VERSION,
   DaytonaApiError,
   SANDBOX_TMP_SETUP,
+  errorText,
   toBytes,
   toolbox,
   wsUrl,
