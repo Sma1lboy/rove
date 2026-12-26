@@ -14,6 +14,7 @@ import (
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
+	"rove-native/internal/mods"
 	"rove-native/internal/state"
 
 	s "github.com/egoist/mygo/style"
@@ -77,13 +78,11 @@ type IssuesModel struct {
 	loading map[string]bool
 	pollGen int
 
-	ModsKnown *ui.Signal[bool]
-	ModsOn    *ui.Signal[bool]
-	Source    *ui.Signal[string]
-	Repos     *ui.Signal[[]string]
-	Repo      *ui.Signal[string]
-	Mine      *ui.Signal[bool]
-	Cursor    *ui.Signal[int]
+	Source *ui.Signal[string]
+	Repos  *ui.Signal[[]string]
+	Repo   *ui.Signal[string]
+	Mine   *ui.Signal[bool]
+	Cursor *ui.Signal[int]
 
 	Items    *ui.Signal[[]WorkItem]
 	Links    *ui.Signal[map[int]string]
@@ -107,7 +106,10 @@ var (
 )
 
 func RegisterIssues(r *feature.Registry) {
-	r.AddPage(feature.Page{ID: "issues", Title: func() string { return i18n.Peek("issues.title") }, Icon: "circle-dot", View: IssuesView})
+	r.AddPage(feature.Page{
+		ID: "issues", Title: func() string { return i18n.Peek("issues.title") }, Icon: "circle-dot", View: IssuesView,
+		Visible: func(app *state.App) bool { return mods.Installed(app, "issues") },
+	})
 }
 
 func issuesModelFor(app *state.App) *IssuesModel {
@@ -127,8 +129,6 @@ func newIssuesModel(app *state.App) *IssuesModel {
 		request:       app.Client.Request,
 		post:          app.Post,
 		loading:       map[string]bool{},
-		ModsKnown:     ui.NewSignal(false),
-		ModsOn:        ui.NewSignal(true),
 		Source:        ui.NewSignal("issues"),
 		Repos:         ui.NewSignalFunc([]string(nil), nil),
 		Repo:          ui.NewSignal(""),
@@ -182,7 +182,6 @@ func (m *IssuesModel) do(ctx context.Context, op string, args any, out any) erro
 }
 
 func (m *IssuesModel) Enter() {
-	m.loadMods()
 	m.loadRepos()
 	m.StartPoll()
 }
@@ -211,33 +210,6 @@ func (m *IssuesModel) StartPoll() {
 				m.loadIssues(false)
 			}
 		}
-	}()
-}
-
-func (m *IssuesModel) loadMods() {
-	if !m.begin("mods") {
-		return
-	}
-	go func() {
-		defer m.end("mods")
-		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-		defer cancel()
-		var reply BuiltinModsReply
-		err := m.do(ctx, "builtinMods.list", map[string]any{}, &reply)
-		if err != nil {
-			return
-		}
-		on := true
-		for _, mod := range reply.Mods {
-			if mod.ID == "issues" {
-				on = mod.Installed
-				break
-			}
-		}
-		m.post(func() {
-			m.ModsOn.Set(on)
-			m.ModsKnown.Set(true)
-		})
 	}()
 }
 
@@ -527,17 +499,19 @@ func (m *IssuesModel) StartReview(pr ReviewPr) {
 	prCopy := pr
 	go func() {
 		defer m.end("review:" + strconv.Itoa(prCopy.Number))
-		req := func(timeout time.Duration, op string, args any, out any) error {
-			ctx, cancel := context.WithTimeout(context.Background(), timeout)
-			defer cancel()
-			return m.do(ctx, op, args, out)
-		}
+		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+		defer cancel()
 		var prepared struct {
 			Ref string `json:"ref"`
 		}
-		err := req(60*time.Second, "review.prepare", map[string]any{"repo": repo, "number": prCopy.Number}, &prepared)
-		var taskID string
-		if err == nil {
+		err := m.do(ctx, "review.prepare", map[string]any{"repo": repo, "number": prCopy.Number}, &prepared)
+		m.post(func() {
+			m.ReviewBusy.Set(0)
+			m.ReviewNotice.Set("")
+			if err != nil {
+				m.toast("error", fillT("issues.review.failed", "number", strconv.Itoa(prCopy.Number), "error", errorText(err)))
+				return
+			}
 			prompt := fill("issues.review.prompt",
 				"number", strconv.Itoa(prCopy.Number),
 				"repo", prCopy.NameWithOwn,
@@ -546,27 +520,14 @@ func (m *IssuesModel) StartReview(pr ReviewPr) {
 				"head", prCopy.HeadRef,
 				"base", prCopy.BaseRef,
 			)
-			if prepared.Ref != "" {
-				prompt += "\n\n" + fill(i18nP("issues.review.refHint"), "ref", prepared.Ref)
-			}
-			var created struct {
-				TaskID string `json:"taskId"`
-			}
-			err = req(60*time.Second, "task.create", map[string]any{"repo": repo, "prompt": prompt, "title": "Review #" + strconv.Itoa(prCopy.Number) + " " + prCopy.Title}, &created)
-			taskID = created.TaskID
-		}
-		m.post(func() {
-			m.ReviewBusy.Set(0)
-			m.ReviewNotice.Set("")
-			if err != nil {
-				m.toast("error", fillT("issues.review.failed", "number", strconv.Itoa(prCopy.Number), "error", errorText(err)))
-				return
-			}
-			if taskID != "" {
-				m.openTask(taskID)
-			}
+			worktree := true
+			feature.OpenNewSession(m.app, state.NewSessionSeed{
+				Repo:       repo,
+				BaseBranch: prepared.Ref,
+				Prompt:     prompt,
+				Worktree:   &worktree,
+			})
 		})
-		m.loadReviews(false)
 	}()
 }
 
@@ -596,8 +557,7 @@ func IssuesView(app *state.App, reg *feature.Registry) {
 	}
 	ui.Dynamic(func() {
 		_ = app.Palette.Get()
-		_ = m.ModsKnown.Get()
-		_ = m.ModsOn.Get()
+		_ = mods.Installed(app, "issues")
 		_ = m.Source.Get()
 		_ = m.Repos.Get()
 		_ = m.Repo.Get()
@@ -717,13 +677,15 @@ func issuesRepoPicker(app *state.App, m *IssuesModel) {
 		}
 	}, ui.PopoverMenuButtonOptions{Open: open}).Key("issues-repo").Role(ui.RoleButton).Label(func() string { return baseName(repo) }).
 		Children(func() {
-			ui.Text(func() string { return baseName(repo) }).Style(s.FontSize(typeScale(app).Meta), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Ink }))
-			icons.Icon("chevron-down").Style(s.Width(12), s.Height(12), s.TextColor(func() s.Color { return app.Palette.Get().Muted }))
+			ui.Row().Style(s.Gap(5), s.Align(s.Center)).Children(func() {
+				ui.Text(func() string { return baseName(repo) }).Style(s.FontSize(typeScale(app).Meta), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Ink }))
+				icons.Icon("chevron-down").Style(s.Width(12), s.Height(12), s.NoShrink(true), s.TextColor(func() s.Color { return app.Palette.Get().Muted }))
+			})
 		})
 }
 
 func issuesBody(app *state.App, m *IssuesModel) {
-	if m.ModsKnown.Get() && !m.ModsOn.Get() {
+	if !mods.Installed(app, "issues") {
 		issuesEmpty(app, fill("kanban.pageOff", "name", i18nP("issues.title")), "")
 		return
 	}

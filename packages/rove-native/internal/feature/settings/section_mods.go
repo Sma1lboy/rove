@@ -11,6 +11,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/i18n"
+	"rove-native/internal/mods"
 	"rove-native/internal/state"
 )
 
@@ -141,6 +142,7 @@ func (ms *modsState) run(op string, args map[string]any, timeout time.Duration, 
 				return
 			}
 			ms.reload()
+			mods.Reload(ms.plugins.app)
 			if done != nil {
 				done(true)
 			}

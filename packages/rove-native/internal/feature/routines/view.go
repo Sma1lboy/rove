@@ -65,10 +65,10 @@ func View(app *state.App, _ *feature.Registry) {
 				_ = m.Busy.Get()
 				_ = m.Notice.Get()
 				_ = m.ShowAllPrompt.Get()
+				_ = m.RunFilter.Get()
 				_ = app.Tasks.Get()
-				ui.Row().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
+				ui.Row().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Gap(16), s.Padding(0, 24, 16, 24), s.Align(s.Start)).Children(func() {
 					listPane(app, m)
-					ui.Box().Style(s.Width(1), s.Height(s.Fill), s.Background(func() s.Color { return app.Palette.Get().LineFaint }))
 					detailPane(app, m)
 				})
 				ui.Show(func() bool { return m.Notice.Get() != "" }, func() {
@@ -205,53 +205,80 @@ func (m *Model) step(by int) {
 
 func routinesHeader(app *state.App, m *Model) {
 	ui.Row().Style(
-		s.Width(s.Fill), s.MinHeight(54), s.Padding(10, 24), s.Gap(12), s.Align(s.Center),
-		s.BorderWidth(0, 0, 1, 0), s.BorderColor(func() s.Color { return app.Palette.Get().LineFaint }),
+		s.Width(s.Fill), s.Padding(20, 24, 8, 24), s.Gap(12), s.Align(s.Start),
 	).Children(func() {
-		ui.Text(func() string { return i18n.T("routines.title") }).Style(
-			s.FontSize(typeScale(app).Title), s.FontWeight(s.Semibold), s.SingleLine(true),
-			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
-		)
-		ui.Dynamic(func() {
-			rep := m.List.Get()
-			filter := m.Filter.Get()
-			rows := VisibleRows(rep, filter)
-			need := 0
-			for _, a := range rows {
-				if RoutineNeedsYou(rep, a.ID) {
-					need++
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+			ui.Text(func() string { return i18n.T("routines.title") }).Style(
+				s.FontSize(typeScale(app).Display), s.FontWeight(s.Semibold), s.SingleLine(true),
+				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+			)
+			ui.Dynamic(func() {
+				rep := m.List.Get()
+				filter := m.Filter.Get()
+				rows := VisibleRows(rep, filter)
+				need := 0
+				for _, a := range rows {
+					if RoutineNeedsYou(rep, a.ID) {
+						need++
+					}
 				}
+				if need == 0 {
+					return
+				}
+				ui.Text(func() string {
+					return fillT("routines.needYouCount", "count", fmt.Sprint(need), "total", fmt.Sprint(len(rows)))
+				}).Style(
+					s.FontSize(typeScale(app).Body), s.SingleLine(true),
+					s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+				)
+			})
+		})
+		primaryPlusButton(app, "routines-new", func() string { return i18n.T("routines.newRoutine") }, m.OpenCreate)
+	})
+}
+
+func primaryPlusButton(app *state.App, key string, label func() string, onClick func()) ui.Element {
+	hovered := ui.NewSignal(false)
+	return ui.Box().Style(
+		s.Height(32), s.Padding(0, 14), s.Radius(8), s.Align(s.Center), s.Justify(s.Center),
+		s.Cursor(s.CursorPointer),
+		s.Background(func() s.Color {
+			p := app.Palette.Get()
+			if hovered.Get() {
+				return p.Accent.Mix(p.Ink, 0.1)
 			}
-			if need == 0 {
-				return
-			}
-			ui.Text(func() string {
-				return fillT("routines.needYouCount", "count", fmt.Sprint(need), "total", fmt.Sprint(len(rows)))
-			}).Style(
-				s.FontSize(typeScale(app).Meta), s.SingleLine(true),
-				s.TextColor(func() s.Color { return app.Palette.Get().Warning }),
+			return p.Accent
+		}),
+	).OnHover(hovered.Set).OnClick(onClick).Key(key).Role(ui.RoleButton).Label(label).Children(func() {
+		ui.Row().Style(s.Gap(4), s.Align(s.Center)).Children(func() {
+			icons.Icon("plus").Style(s.Width(14), s.Height(14), s.TextColor(func() s.Color { return app.Palette.Get().Paper }))
+			ui.Text(label).Style(
+				s.FontSize(typeScale(app).Meta), s.FontWeight(s.Medium), s.SingleLine(true),
+				s.TextColor(func() s.Color { return app.Palette.Get().Paper }),
 			)
 		})
-		ui.Box().Style(s.Grow(1))
-		pill(app, "routines-new", func() string { return i18n.T("routines.newRoutine") }, true, nil, m.OpenCreate)
 	})
 }
 
 func listPane(app *state.App, m *Model) {
-	ui.Column().Style(s.Width(380), s.Height(s.Fill), s.MinHeight(0), s.Padding(8, 16, 8, 16)).Children(func() {
-		ui.Row().Style(s.Width(s.Fill), s.Gap(6), s.Padding(0, 0, 8, 0), s.Align(s.Center)).Children(func() {
+	ui.Column().Style(s.Grow(2), s.MinWidth(260), s.Height(s.Fill), s.MinHeight(0), s.Gap(10)).Children(func() {
+		ui.Row().Style(
+			s.Width(s.Fill), s.Gap(2), s.Padding(2), s.Radius(10), s.Align(s.Center),
+			s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().LineFaint }),
+			s.Background(func() s.Color { return app.Palette.Get().Inset }),
+		).Children(func() {
 			labels := []string{"routines.filterAll", "routines.filterSchedule", "routines.filterEvent"}
 			for i, key := range labels {
 				idx := i
 				active := func() bool { return m.Filter.Get() == idx }
 				ui.Box().Style(
-					s.Height(26), s.Padding(0, 10), s.Radius(999), s.Align(s.Center), s.Justify(s.Center),
+					s.Grow(1), s.Height(26), s.Radius(8), s.Align(s.Center), s.Justify(s.Center),
 					s.Cursor(s.CursorPointer),
 					s.Background(func() s.Color {
 						if active() {
-							return app.Palette.Get().Accent
+							return app.Palette.Get().Surface
 						}
-						return app.Palette.Get().Inset
+						return s.Transparent
 					}),
 				).OnClick(func() { m.SetFilter(idx) }).Key(fmt.Sprintf("routines-filter:%d", i)).Role(ui.RoleButton).
 					Label(func() string { return i18n.T(key) }).Children(func() {
@@ -259,7 +286,7 @@ func listPane(app *state.App, m *Model) {
 						s.FontSize(typeScale(app).Meta), s.FontWeight(s.Medium), s.SingleLine(true),
 						s.TextColor(func() s.Color {
 							if active() {
-								return app.Palette.Get().Paper
+								return app.Palette.Get().Ink
 							}
 							return app.Palette.Get().Muted
 						}),
@@ -404,9 +431,13 @@ func (m *Model) triggerSub(a Automation) string {
 }
 
 func detailPane(app *state.App, m *Model) {
-	ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Height(s.Fill), s.MinHeight(0)).Children(func() {
+	ui.Column().Style(
+		s.Grow(3), s.MinWidth(0), s.Height(s.Fill), s.MinHeight(0),
+		s.BorderWidth(0, 0, 0, 1), s.BorderColor(func() s.Color { return app.Palette.Get().LineFaint }),
+		s.Padding(0, 0, 0, 16),
+	).Children(func() {
 		ui.ScrollView().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
-			ui.Column().Style(s.Width(s.Fill), s.MaxWidth(900), s.Padding(18, 24, 28, 24), s.Gap(12)).Children(func() {
+			ui.Column().Style(s.Width(s.Fill), s.Padding(0, 0, 24, 0), s.Gap(8)).Children(func() {
 				sel := m.Selected.Get()
 				var a Automation
 				found := false
@@ -563,12 +594,50 @@ func routineDetail(app *state.App, m *Model, a Automation) {
 			}
 			ui.Text(text).Style(s.FontSize(typeScale(app).Body), s.Wrap(true), s.TextColor(app.Palette.Get().Ink))
 		})
-		if full, _, ok := routineEngineText(a, m.engineName, i18n.T("routines.engineDefault")); ok {
+		if choices := m.choicesFor(a); len(choices) > 0 {
 			metaRow(app, i18n.T("routines.engine"), func() {
-				ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center), s.Wrap(true)).Children(func() {
-					ui.Text(full).Style(s.FontSize(typeScale(app).Body), s.Grow(1), s.Wrap(true), s.TextColor(app.Palette.Get().Ink))
-					linkButton(app, "routines-change-engine", i18n.T("routines.changeEngine"), func() {
-						m.OpenEnginePicker(a)
+				ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
+					for idx, choice := range choices {
+						i := idx
+						c := choice
+						label := i18n.T("routines.enginePrimary")
+						if i > 0 {
+							label = fill("routines.engineBackup", "n", fmt.Sprint(i))
+						}
+						name := m.engineName(c.vendor)
+						if c.vendor == "" {
+							name = i18n.T("routines.engineDefault")
+						}
+						valueParts := []string{name}
+						if c.model != "" {
+							valueParts = append(valueParts, m.modelLabel(c.vendor, c.model))
+						}
+						if i == 0 && a.ModelEffort != "" {
+							valueParts = append(valueParts, a.ModelEffort)
+						}
+						ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center), s.Wrap(true)).Children(func() {
+							ui.Text(label).Style(
+								s.FontSize(typeScale(app).Meta), s.SingleLine(true),
+								s.TextColor(app.Palette.Get().Muted),
+							)
+							ui.Text(strings.Join(valueParts, " · ")).Style(
+								s.FontSize(typeScale(app).Body), s.Grow(1), s.Wrap(true), s.TextColor(app.Palette.Get().Ink),
+							)
+							linkButton(app, "routines-change-engine:"+fmt.Sprint(i), i18n.T("routines.changeEngine"), func() {
+								m.OpenEngineChoice(a, i)
+							}, app.Palette.Get().Accent)
+							if len(choices) > 1 && i > 0 {
+								iconButton(app, "routines-engine-up:"+fmt.Sprint(i), "arrow-up", func() string { return i18n.T("routines.engineEarlier") },
+									func() bool { return busy || i == 1 }, func() { m.MoveEngineChoice(a, i, i-1) })
+								iconButton(app, "routines-engine-down:"+fmt.Sprint(i), "arrow-down", func() string { return i18n.T("routines.engineLater") },
+									func() bool { return busy || i == len(choices)-1 }, func() { m.MoveEngineChoice(a, i, i+1) })
+								iconButton(app, "routines-engine-remove:"+fmt.Sprint(i), "x", func() string { return i18n.T("routines.engineRemove") },
+									func() bool { return busy }, func() { m.RemoveEngineChoice(a, i) })
+							}
+						})
+					}
+					linkButton(app, "routines-add-backup", i18n.T("routines.engineAddBackup"), func() {
+						m.OpenEngineChoice(a, len(choices))
 					}, app.Palette.Get().Accent)
 				})
 			})
@@ -597,6 +666,8 @@ func routineDetail(app *state.App, m *Model, a Automation) {
 		promptText := ui.Text(prompt).Selectable()
 		promptText.Style(
 			s.FontSize(typeScale(app).Body), s.LineHeight(1.5), s.Wrap(true),
+			s.Padding(8, 12), s.Radius(8),
+			s.Background(func() s.Color { return app.Palette.Get().Inset }),
 			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 			s.MaxLines(func() int {
 				if long && !showAll {
@@ -616,18 +687,60 @@ func routineDetail(app *state.App, m *Model, a Automation) {
 	}
 
 	sectionTitle(app, i18n.T("routines.recentRuns"))
+	outcome := m.RunFilter.Get()
+	ui.Row().Style(
+		s.Width(s.Fill), s.Gap(2), s.Padding(2), s.Radius(10), s.Align(s.Center),
+		s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().LineFaint }),
+		s.Background(func() s.Color { return app.Palette.Get().Inset }),
+	).Children(func() {
+		for _, opt := range []struct{ id, key string }{
+			{"", "routines.outcomeAll"},
+			{"ok", "routines.outcomeOk"},
+			{"blocked", "routines.outcomeBlocked"},
+			{"failed", "routines.outcomeFailed"},
+			{"skipped", "routines.outcomeSkipped"},
+		} {
+			value := opt.id
+			active := outcome == value
+			ui.Box().Style(
+				s.Padding(4, 10), s.Radius(8), s.Align(s.Center), s.Justify(s.Center),
+				s.Cursor(s.CursorPointer),
+				s.Background(func() s.Color {
+					if active {
+						return app.Palette.Get().Surface
+					}
+					return s.Transparent
+				}),
+			).OnClick(func() { m.RunFilter.Set(value) }).Key("routines-runfilter:" + value).
+				Role(ui.RoleButton).Label(func() string { return i18n.T(opt.key) }).Children(func() {
+				ui.Text(func() string { return i18n.T(opt.key) }).Style(
+					s.FontSize(typeScale(app).Meta), s.FontWeight(s.Medium), s.SingleLine(true),
+					s.TextColor(func() s.Color {
+						if active {
+							return app.Palette.Get().Ink
+						}
+						return app.Palette.Get().Muted
+					}),
+				)
+			})
+		}
+	})
 	if runsErr != "" {
 		errorLine(app, fillT("routines.runsFailed", "message", runsErr))
 	} else if runsFor != a.ID || !runsLoaded {
 		emptyNote(app, i18n.T("routines.loadingRuns"))
 	} else {
-		ordered := FilterRuns(runs, "")
+		ordered := FilterRuns(runs, outcome)
 		if len(ordered) == 0 {
-			emptyNote(app, i18n.T("routines.noRuns"))
+			if len(runs) == 0 {
+				emptyNote(app, i18n.T("routines.noRuns"))
+			} else {
+				emptyNote(app, i18n.T("routines.runFilterEmpty"))
+			}
 		} else {
 			limit := len(ordered)
-			if limit > 12 {
-				limit = 12
+			if limit > 30 {
+				limit = 30
 			}
 			for i := range limit {
 				runRow(app, m, ordered[i], now)
@@ -647,7 +760,7 @@ func routineDetail(app *state.App, m *Model, a Automation) {
 			}
 		}
 		if len(responded) == 0 {
-			emptyNote(app, i18n.T("routines.noResponses"))
+			inlineCodeLine(app, i18n.T("routines.noResponses"))
 		} else {
 			for _, g := range GroupRuns(responded) {
 				run := g.Runs[0]
@@ -805,6 +918,9 @@ func routineDots(app *state.App, look string) {
 			color = pal.Success
 		}
 		var lv [9]float32
+		for i := range lv {
+			lv[i] = 0.12
+		}
 		switch look {
 		case "error":
 			for _, i := range []int{0, 4, 8, 2, 6} {
@@ -815,6 +931,9 @@ func routineDots(app *state.App, look string) {
 				lv[i] = 1
 			}
 		case "done":
+			for i := range lv {
+				lv[i] = 0.4
+			}
 			for _, i := range []int{3, 7, 5, 2} {
 				lv[i] = 1
 			}
@@ -831,6 +950,30 @@ func routineDots(app *state.App, look string) {
 			}
 			col, row := float32(i%3), float32(i/3)
 			p.Fill(ui.Rect{X: ox + col*4, Y: oy + row*4, W: 3, H: 3}, color.Alpha(level), 1.5)
+		}
+	})
+}
+
+func inlineCodeLine(app *state.App, text string) {
+	parts := strings.Split(text, "`")
+	ui.Row().Style(s.Width(s.Fill), s.Gap(0), s.Wrap(true), s.Align(s.Center)).Children(func() {
+		for i, part := range parts {
+			if part == "" {
+				continue
+			}
+			if i%2 == 1 {
+				ui.Text(part).Style(
+					s.FontSize(typeScale(app).Meta), s.Font(theme.MonoFont), s.SingleLine(true),
+					s.Padding(1, 4), s.Radius(4),
+					s.Background(func() s.Color { return app.Palette.Get().Inset }),
+					s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+				)
+			} else {
+				ui.Text(part).Style(
+					s.FontSize(typeScale(app).Meta), s.Wrap(true),
+					s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+				)
+			}
 		}
 	})
 }

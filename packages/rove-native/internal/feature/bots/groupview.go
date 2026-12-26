@@ -108,6 +108,22 @@ func memberTask(m *Model, member GroupMember) Task {
 
 func memberAvatar(app *state.App, m *Model, member GroupMember, size float32, working bool) ui.Element {
 	task := memberTask(m, member)
+	pose := "idle"
+	if working {
+		pose = "working"
+	}
+	if src, ok := m.avatarImage(task.ID, pose); ok {
+		return ui.Box().Style(s.Width(size), s.Height(size)).Children(func() {
+			ui.Image(func() ui.ImageSource { return src }).Fit(ui.Cover).Style(s.Width(size), s.Height(size), s.Radius(size/2))
+		})
+	}
+	if task.ParentTaskID != "" {
+		if src, ok := m.avatarImage(task.ParentTaskID, pose); ok {
+			return ui.Box().Style(s.Width(size), s.Height(size)).Children(func() {
+				ui.Image(func() ui.ImageSource { return src }).Fit(ui.Cover).Style(s.Width(size), s.Height(size), s.Radius(size/2))
+			})
+		}
+	}
 	props := avatar.Props{
 		Repo:  task.Repo,
 		Look:  m.Look(member.TaskID),
@@ -334,6 +350,7 @@ func groupChatView(app *state.App, m *Model, id string) {
 	groupHeader(app, m, id)
 	ui.Row().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.MinHeight(0), s.Height(s.Fill)).Children(func() {
+			groupThreadStrip(app, m, id)
 			groupThreadList(app, m, id)
 			groupQueue(app, m, id)
 			groupComposer(app, m, id)
@@ -433,33 +450,89 @@ func groupTurns(history []GroupTurn, cur *GroupTurn) []GroupTurn {
 	return out
 }
 
-func groupThreadList(app *state.App, m *Model, id string) {
+func groupThreadStrip(app *state.App, m *Model, id string) {
 	ui.Dynamic(func() {
-		_ = m.Thread.Get()
-		_ = m.History.Get()
-		_ = m.Payload.Get()
-		_ = m.LookRev.Get()
-		th := m.Thread.Peek()
-		turns := groupTurns(m.History.Peek(), th.Turn)
-		if len(turns) == 0 {
+		root := m.ThreadRoot.Get()
+		if root == "" {
+			return
+		}
+		text := ""
+		uims := m.ThreadTurns.Get()
+		if len(uims) > 0 {
+			t := uims[0]
+			if t.Quote != nil && t.Quote.Excerpt != "" {
+				text = t.Quote.Excerpt
+			} else {
+				text = t.Text
+			}
+			if t.Quote != nil && t.Quote.Member != nil && t.Quote.Member.Name != "" {
+				text = t.Quote.Member.Name + " · " + text
+			}
+		}
+		ui.Row().Style(
+			s.Width(s.Fill), s.Padding(8, 20), s.Gap(8), s.Align(s.Center),
+			s.Background(func() s.Color { return app.Palette.Get().Inset }),
+			s.BorderWidth(0, 0, 1, 0), s.BorderColor(app.Palette.Get().LineFaint),
+		).Children(func() {
+			ui.Text(func() string { return i18n.T("bots.threadTitle") }).Style(
+				s.FontSize(12), s.FontWeight(s.Semibold), s.SingleLine(true),
+				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+			)
+			ui.Text("· #"+root).Style(
+				s.FontSize(11), s.Font("monospace"), s.SingleLine(true),
+				s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+			)
+			ui.Text(truncateRunes(text, 80)).Style(
+				s.FontSize(12), s.Grow(1), s.SingleLine(true),
+				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+			)
+			iconButton(app, "group-thread-close", "close", i18n.T("bots.close"), nil, func() { m.CloseThread() })
+		})
+	})
+}
+
+func groupThreadList(app *state.App, m *Model, id string) {
+	ui.Show(func() bool { return len(m.Turns.Get()) == 0 }, func() {
+		ui.Dynamic(func() {
+			root := m.ThreadRoot.Get()
+			errText := m.ThreadErr.Get()
+			loaded := m.ThreadLoaded.Get()
 			ui.Column().Style(
 				s.Grow(1), s.Width(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Gap(8), s.Padding(40),
 			).Children(func() {
-				ui.Text(func() string { return i18n.T("bots.groupEmpty") }).Style(
-					s.FontSize(13), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+				msg := i18n.Peek("bots.groupEmpty")
+				hint := i18n.Peek("bots.groupEmptyHint")
+				if root != "" {
+					msg = i18n.Peek("bots.threadEmpty")
+					hint = ""
+					if errText != "" {
+						msg = groupFill("bots.openThreadFailed", "error", errText)
+					} else if !loaded {
+						msg = i18n.Peek("bots.loading")
+						hint = ""
+					}
+				}
+				ui.Text(func() string { return msg }).Style(
+					s.FontSize(13), s.Wrap(true), s.Align(s.Center),
+					s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 				)
-				ui.Text(func() string { return i18n.T("bots.groupEmptyHint") }).Style(
-					s.FontSize(12), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
-				)
+				if hint != "" {
+					ui.Text(func() string { return hint }).Style(
+						s.FontSize(12), s.Wrap(true), s.Align(s.Center),
+						s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+					)
+				}
 			})
-			return
-		}
-		now := float64(time.Now().UnixMilli())
-		ui.List(turns, func(t GroupTurn) int { return t.Seq }, func(t GroupTurn, _ ui.ListRow) {
-			turnRow(app, m, id, th.Group, t, now)
-		}).Style(
-			s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Padding(14, 20, 10, 20), s.Gap(10),
-		).FollowEnd().FollowAnimation(ui.Smooth)
+		})
+	}, func() {
+		ui.DynamicOn(func() int { return m.LookRev.Get() }, func(_ int) {
+			now := float64(time.Now().UnixMilli())
+			ui.List(m.Turns, func(t GroupTurn) int { return t.Seq }, func(t GroupTurn, _ ui.ListRow) {
+				turnRow(app, m, id, m.Thread.Peek().Group, t, now)
+			}).Style(
+				s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Padding(14, 20, 10, 20), s.Gap(10),
+			).FollowEnd().FollowAnimation(ui.Smooth)
+		})
 	})
 }
 
@@ -476,34 +549,93 @@ func memberTone(app *state.App, members []GroupMember, taskID string) s.Color {
 	return tones[idx%len(tones)]
 }
 
+func messageActions(app *state.App, m *Model, groupID, root string, member *GroupMember, text string) {
+	ui.Row().Style(s.Gap(4), s.Align(s.Center)).Children(func() {
+		linkButton(app, "group-quote:"+root, i18n.T("bots.reply"), func() {
+			m.QuoteMessage(root, member, text)
+		})
+		linkButton(app, "group-thread:"+root, i18n.T("bots.openThread"), func() {
+			m.OpenThread(groupID, root)
+		})
+	})
+}
+
+func quoteBox(app *state.App, q *GroupQuote) {
+	if q == nil || q.Excerpt == "" {
+		return
+	}
+	who := i18n.Peek("bots.you")
+	if q.Member != nil && q.Member.Name != "" {
+		who = q.Member.Name
+	}
+	ui.Row().Style(
+		s.MaxWidth(s.Percent(100)), s.Padding(4, 8), s.Gap(6), s.Align(s.Center),
+		s.BorderWidth(0, 0, 0, 2), s.BorderColor(func() s.Color { return app.Palette.Get().Accent }),
+		s.Background(func() s.Color { return app.Palette.Get().Inset }),
+		s.Radius(6),
+	).Children(func() {
+		ui.Text(who).Style(s.FontSize(11), s.FontWeight(s.Medium), s.SingleLine(true),
+			s.TextColor(func() s.Color { return app.Palette.Get().Accent }))
+		ui.Text(truncateRunes(q.Excerpt, 120)).Style(s.FontSize(11), s.SingleLine(true), s.Grow(1),
+			s.TextColor(func() s.Color { return app.Palette.Get().Muted }))
+	})
+}
+
+func groupFilesList(app *state.App, m *Model, files []GroupFile, bot bool) {
+	if len(files) == 0 {
+		return
+	}
+	ui.Row().Style(s.Width(s.Fill), s.Gap(6), s.Wrap(true), s.Align(s.Center)).Children(func() {
+		for _, f := range files {
+			file := f
+			if bot && file.Kind == "image" {
+				ui.Dynamic(func() {
+					_ = m.GroupMediaRev.Get()
+					if src := m.groupImage(file.Path); src != nil {
+						ui.Image(func() ui.ImageSource { return src }).Fit(ui.Cover).Style(
+							s.MaxWidth(260), s.MaxHeight(200), s.Radius(8),
+						)
+						return
+					}
+					ui.Text(file.Name).Style(s.FontSize(11), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }))
+				})
+				continue
+			}
+			row := ui.Row().Style(
+				s.Padding(3, 8), s.Radius(8), s.Gap(5), s.Align(s.Center),
+				s.Background(func() s.Color { return app.Palette.Get().Inset }),
+				s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().LineFaint }),
+			).Children(func() {
+				icons.Icon("paperclip").Style(s.Width(12), s.Height(12), s.TextColor(func() s.Color { return app.Palette.Get().Muted }))
+				ui.Text(file.Name).Style(s.FontSize(11), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Ink }))
+				if !bot && file.Kind != "text" {
+					ui.Text(" · "+i18n.Peek("bots.fileUnread")).Style(
+						s.FontSize(11), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+					)
+				}
+			})
+			_ = row
+		}
+	})
+}
+
 func turnRow(app *state.App, m *Model, groupID string, group BotGroup, turn GroupTurn, now float64) {
 	if turn.Author == nil {
 		ui.Row().Style(s.Width(s.Fill), s.Justify(s.End)).Children(func() {
 			ui.Column().Style(s.MaxWidth(s.Percent(82)), s.Gap(4), s.Align(s.End)).Children(func() {
-				if turn.Quote != nil && turn.Quote.Excerpt != "" {
-					ui.Text(truncateRunes(turn.Quote.Excerpt, 160)).Style(
-						s.FontSize(11), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
-					)
-				}
+				quoteBox(app, turn.Quote)
 				ui.Box().Style(
 					s.Padding(8, 14), s.Radius(12),
 					s.Background(func() s.Color { return app.Palette.Get().Inset }),
 				).Children(func() {
 					markdown.View(func() string { return turn.Text }, groupMD(app))
 				})
-				if len(turn.Files) > 0 {
-					names := make([]string, 0, len(turn.Files))
-					for _, f := range turn.Files {
-						names = append(names, f.Name)
-					}
-					ui.Text(strings.Join(names, ", ")).Style(
-						s.FontSize(11), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
-					)
-				}
+				groupFilesList(app, m, turn.Files, false)
 				ui.Row().Style(s.Gap(4), s.Align(s.Center)).Children(func() {
 					linkButton(app, "group-handoff:"+strconv.Itoa(turn.Seq), i18n.T("bots.handoff"), func() {
 						m.OpenHandoff(HandoffSource{From: strconv.Itoa(turn.Seq), Text: turn.Text})
 					})
+					messageActions(app, m, groupID, strconv.Itoa(turn.Seq), nil, turn.Text)
 				})
 			})
 		})
@@ -524,6 +656,7 @@ func turnRow(app *state.App, m *Model, groupID string, group BotGroup, turn Grou
 						s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 					)
 				})
+				quoteBox(app, turn.Quote)
 				if turn.Text != "" {
 					ui.Column().Style(
 						s.Width(s.Fill), s.Padding(8, 14), s.Radius(12),
@@ -532,6 +665,8 @@ func turnRow(app *state.App, m *Model, groupID string, group BotGroup, turn Grou
 						markdown.View(func() string { return turn.Text }, groupMD(app))
 					})
 				}
+				groupFilesList(app, m, turn.Files, true)
+				messageActions(app, m, groupID, strconv.Itoa(turn.Seq), &author, turn.Text)
 			})
 		})
 	}
@@ -567,6 +702,11 @@ func turnRow(app *state.App, m *Model, groupID string, group BotGroup, turn Grou
 					}
 				})
 				replyBody(app, m, groupID, turn, reply, ref)
+				bodyText := reply.Text
+				if bodyText == "" {
+					bodyText = reply.Partial
+				}
+				messageActions(app, m, groupID, ref, &reply.Member, bodyText)
 			})
 		})
 	}
@@ -753,12 +893,47 @@ func insertMention(sig *ui.Signal[string], ta *ui.TextAreaElement, handle string
 	sig.Set(cur + need + token)
 }
 
+func groupFileScope(files []GroupFile) string {
+	var shut, big, cut []string
+	room := 32000
+	for _, f := range files {
+		switch {
+		case f.Kind == "image" || f.Kind == "pdf":
+			shut = append(shut, f.Name)
+		case f.Bytes > 256*1024:
+			big = append(big, f.Name)
+		default:
+			if f.Bytes > room {
+				cut = append(cut, f.Name)
+			}
+			room -= f.Bytes
+			if room < 0 {
+				room = 0
+			}
+		}
+	}
+	out := []string{}
+	if len(shut) > 0 {
+		out = append(out, groupFill("bots.filesShut", "names", strings.Join(shut, ", ")))
+	}
+	if len(big) > 0 {
+		out = append(out, groupFill("bots.filesBig", "names", strings.Join(big, ", ")))
+	}
+	if len(cut) > 0 {
+		out = append(out, groupFill("bots.filesLong", "kb", "32", "names", strings.Join(cut, ", ")))
+	}
+	return strings.Join(out, " ")
+}
+
 func groupComposer(app *state.App, m *Model, id string) {
-	draftKey := groupDraftKey(id)
-	sig := m.draft(draftKey)
+	draftFor := func(root string) *ui.Signal[string] {
+		return m.draft(groupDraftKey(id, root))
+	}
+	sig := draftFor(m.ThreadRoot.Peek())
 	var ta *ui.TextAreaElement
 	mentionKey := func() string {
-		text := sig.Get()
+		root := m.ThreadRoot.Get()
+		text := draftFor(root).Get()
 		q, at := mentionToken(text)
 		if at < 0 {
 			return "\x00none"
@@ -770,8 +945,18 @@ func groupComposer(app *state.App, m *Model, id string) {
 		if text == "" {
 			return
 		}
+		if utf8.RuneCountInString(text) > 12000 {
+			m.toast("error", groupFill("bots.tooLong", "limit", "12000"))
+			return
+		}
 		th := m.Thread.Peek()
-		m.SendGroup(id, text, th.Group.Updated, "")
+		replyTo := ""
+		if q := m.GroupQuote.Peek(); q != nil {
+			replyTo = q.Ref
+		}
+		thread := m.ThreadRoot.Peek()
+		files := append([]GroupFile(nil), m.GroupFiles.Peek()...)
+		m.sendGroup(id, text, th.Group.Updated, replyTo, thread, files)
 	}
 	sendOrInsert := func() {
 		text := sig.Peek()
@@ -788,7 +973,9 @@ func groupComposer(app *state.App, m *Model, id string) {
 	ui.Column().Style(
 		s.Width(s.Fill), s.Padding(10, 20, 14, 20), s.Gap(6),
 		s.BorderWidth(1, 0, 0, 0), s.BorderColor(app.Palette.Get().LineFaint),
-	).Children(func() {
+	).OnFileDrop(func(paths []string) {
+		m.AttachGroupPaths(paths)
+	}).Children(func() {
 		ui.DynamicOn(mentionKey, func(key string) {
 			if key == "\x00none" {
 				return
@@ -855,35 +1042,101 @@ func groupComposer(app *state.App, m *Model, id string) {
 			s.Width(s.Fill), s.Radius(12), s.BorderWidth(1), s.BorderColor(app.Palette.Get().Line),
 			s.Background(func() s.Color { return app.Palette.Get().Inset }),
 		).Children(func() {
-			ta = ui.TextArea(sig)
-			ta.Lines(1, 6).
-				Placeholder(func() string { return i18n.T("bots.groupPlaceholder") }).
-				OnTextKey(func(k ui.TextKey) bool {
-					if ta != nil && ta.Valid() && ta.Composing() {
-						return false
+			ui.Dynamic(func() {
+				if q := m.GroupQuote.Get(); q != nil {
+					who := i18n.T("bots.you")
+					if q.Member != nil && q.Member.Name != "" {
+						who = q.Member.Name
 					}
-					if k.Key == ui.KeyEnter && k.Mods == ui.Shift {
-						if ta != nil && ta.Valid() {
-							start, end := ta.TextSelection()
-							ta.ReplaceText(start, end, "\n")
+					ui.Row().Style(
+						s.Width(s.Fill), s.Padding(6, 10), s.Gap(6), s.Align(s.Center),
+						s.Background(func() s.Color { return app.Palette.Get().AccentSoft }),
+					).Children(func() {
+						ui.Text(func() string { return groupFill("bots.replyingTo", "name", who) }).Style(
+							s.FontSize(11), s.FontWeight(s.Medium), s.SingleLine(true),
+							s.TextColor(func() s.Color { return app.Palette.Get().Accent }),
+						)
+						ui.Text(func() string { return truncateRunes(q.Excerpt, 80) }).Style(
+							s.FontSize(11), s.Grow(1), s.SingleLine(true),
+							s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+						)
+						iconButton(app, "group-quote-cancel", "close", i18n.T("bots.cancelReply"), nil, func() { m.ClearQuote() })
+					})
+				}
+			})
+			ui.Dynamic(func() {
+				_ = m.GroupFiles.Get()
+				_ = m.GroupUploading.Get()
+				files := m.GroupFiles.Peek()
+				uploading := m.GroupUploading.Peek()
+				if len(files) == 0 && uploading == 0 {
+					return
+				}
+				ui.Row().Style(s.Width(s.Fill), s.Padding(6, 10, 0, 10), s.Gap(6), s.Wrap(true), s.Align(s.Center)).Children(func() {
+					for _, f := range files {
+						file := f
+						ui.Row().Style(
+							s.Padding(3, 8), s.Radius(8), s.Gap(5), s.Align(s.Center),
+							s.Background(func() s.Color { return app.Palette.Get().Surface }),
+							s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().LineFaint }),
+						).Children(func() {
+							ui.Text(file.Name).Style(s.FontSize(11), s.SingleLine(true),
+								s.TextColor(func() s.Color { return app.Palette.Get().Ink }))
+							iconButton(app, "group-file-remove:"+file.Name, "close",
+								func() string { return groupFill("bots.fileRemove", "name", file.Name) }, nil,
+								func() { m.RemoveGroupFile(file.Path) })
+						})
+					}
+					if uploading > 0 {
+						ui.Text("…").Style(s.FontSize(11), s.TextColor(func() s.Color { return app.Palette.Get().Accent }))
+					}
+				})
+				if scope := groupFileScope(files); scope != "" {
+					ui.Text(scope).Style(
+						s.FontSize(11), s.Padding(2, 10, 0, 10), s.Wrap(true),
+						s.TextColor(func() s.Color { return app.Palette.Get().Warning }),
+					)
+				}
+			})
+			ui.DynamicOn(func() string { return m.ThreadRoot.Get() }, func(root string) {
+				sig = draftFor(root)
+				ta = ui.TextArea(sig)
+				ta.Lines(1, 6).
+					Placeholder(func() string {
+						if m.ThreadRoot.Peek() != "" {
+							return i18n.T("bots.threadPrompt")
 						}
-						return true
-					}
-					if k.Key == ui.KeyEnter && k.Mods == 0 {
-						sendOrInsert()
-						return true
-					}
-					return false
-				}).
-				Style(
-					s.Width(s.Fill), s.MinHeight(36), s.MaxHeight(150), s.Padding(10, 14),
-					s.FontSize(14), s.LineHeight(1.4), s.TextColor(app.Palette.Get().Ink),
-					s.PlaceholderColor(func() s.Color { return app.Palette.Get().Subtle }),
-					s.Background(s.Transparent), s.BorderWidth(0), s.Radius(0),
-				).
-				Key("group-input").
-				Label(func() string { return i18n.T("bots.groupPlaceholder") })
+						return i18n.T("bots.groupPlaceholder")
+					}).
+					OnPaste(func(text string) bool { return m.PasteGroupFiles() }).
+					OnTextKey(func(k ui.TextKey) bool {
+						if ta != nil && ta.Valid() && ta.Composing() {
+							return false
+						}
+						if k.Key == ui.KeyEnter && k.Mods == ui.Shift {
+							if ta != nil && ta.Valid() {
+								start, end := ta.TextSelection()
+								ta.ReplaceText(start, end, "\n")
+							}
+							return true
+						}
+						if k.Key == ui.KeyEnter && k.Mods == 0 {
+							sendOrInsert()
+							return true
+						}
+						return false
+					}).
+					Style(
+						s.Width(s.Fill), s.MinHeight(36), s.MaxHeight(150), s.Padding(10, 14),
+						s.FontSize(14), s.LineHeight(1.4), s.TextColor(app.Palette.Get().Ink),
+						s.PlaceholderColor(func() s.Color { return app.Palette.Get().Subtle }),
+						s.Background(s.Transparent), s.BorderWidth(0), s.Radius(0),
+					).
+					Key("group-input").
+					Label(func() string { return i18n.T("bots.groupPlaceholder") })
+			})
 			ui.Row().Style(s.Width(s.Fill), s.Padding(0, 8, 8, 8), s.Gap(6), s.Align(s.Center)).Children(func() {
+				iconButton(app, "group-attach", "paperclip", i18n.T("bots.attach"), nil, func() { m.PickGroupFiles() })
 				ui.Text(func() string { return i18n.T("bots.groupHint") }).Style(
 					s.FontSize(11), s.Grow(1), s.SingleLine(true),
 					s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
@@ -903,7 +1156,8 @@ func groupComposer(app *state.App, m *Model, id string) {
 					})
 				}, func() {})
 				pill(app, "group-send", i18n.T("bots.send"), true, func() bool {
-					return m.BusyPeek("group-send:"+id) || strings.TrimSpace(sig.Get()) == ""
+					root := m.ThreadRoot.Get()
+					return m.BusyPeek("group-send:"+id) || strings.TrimSpace(draftFor(root).Get()) == ""
 				}, submit)
 			})
 		})
@@ -924,6 +1178,7 @@ func groupSide(app *state.App, m *Model, id string) {
 			tab := m.SideTab.Get()
 			ui.Row().Style(s.Width(s.Fill), s.Padding(8, 8), s.Gap(4), s.Align(s.Center), s.Wrap(true)).Children(func() {
 				sideTabButton(app, m, "members", i18n.T("bots.members"))
+				sideTabButton(app, m, "threads", i18n.T("bots.sideThreads"))
 				sideTabButton(app, m, "board", i18n.T("bots.sideBoard"))
 				sideTabButton(app, m, "search", i18n.T("bots.sideSearch"))
 				if src := m.HandoffSource.Get(); src.From != "" || src.Item != "" {
@@ -937,6 +1192,8 @@ func groupSide(app *state.App, m *Model, id string) {
 					switch tab {
 					case "board":
 						boardPane(app, m, id)
+					case "threads":
+						threadsPane(app, m, id)
 					case "search":
 						searchPane(app, m, id)
 					case "handoff":
@@ -971,6 +1228,9 @@ func sideTabButton(app *state.App, m *Model, id, label string) {
 		if id == "board" {
 			m.loadBoard(m.GroupID.Peek())
 		}
+		if id == "threads" {
+			m.loadThreads(m.GroupID.Peek())
+		}
 	}).Children(func() {
 		ui.Text(label).Style(
 			s.FontSize(12),
@@ -982,6 +1242,50 @@ func sideTabButton(app *state.App, m *Model, id, label string) {
 				return p.Muted
 			}),
 		)
+	})
+}
+
+func threadsPane(app *state.App, m *Model, id string) {
+	ui.Dynamic(func() {
+		_ = m.ThreadList.Get()
+		_ = m.ThreadListLoaded.Get()
+		if !m.ThreadListLoaded.Get() {
+			ui.Text(func() string { return i18n.T("bots.loading") }).Style(
+				s.FontSize(12), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+			)
+			return
+		}
+		list := m.ThreadList.Get()
+		if len(list) == 0 {
+			ui.Text(func() string { return i18n.T("bots.threadsEmpty") }).Style(
+				s.FontSize(12), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+			)
+			return
+		}
+		for _, item := range list {
+			it := item
+			excerpt := "#" + it.Root
+			if it.Quote != nil && it.Quote.Excerpt != "" {
+				who := i18n.Peek("bots.you")
+				if it.Quote.Member != nil && it.Quote.Member.Name != "" {
+					who = it.Quote.Member.Name
+				}
+				excerpt = who + ": " + truncateRunes(it.Quote.Excerpt, 60)
+			}
+			ui.Column().Style(
+				s.Width(s.Fill), s.Padding(6, 8), s.Radius(8), s.Gap(2), s.Cursor(s.CursorPointer),
+				s.Background(func() s.Color { return app.Palette.Get().Inset }),
+			).OnClick(func() {
+				m.OpenThread(id, it.Root)
+				m.SideOpen.Set(false)
+			}).Key("group-thread-row:" + it.Root).Role(ui.RoleButton).Label(excerpt).Children(func() {
+				ui.Text(excerpt).Style(s.FontSize(12), s.SingleLine(true),
+					s.TextColor(func() s.Color { return app.Palette.Get().Ink }))
+				ui.Text(fmt.Sprintf("%d", it.Count)).Style(
+					s.FontSize(11), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+				)
+			})
+		}
 	})
 }
 
