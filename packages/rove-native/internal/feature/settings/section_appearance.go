@@ -159,7 +159,7 @@ func appearanceView(app *state.App, m *model) {
 		},
 		func() {
 			m.selectRow(app, "appearance.statusMark", "settings.appearance.statusMark", "", "statusMark", "both",
-				func() []string { return []string{"engine", "both", "dots"} },
+				func() []string { return []string{"both", "engine", "dots"} },
 				labelOfT("settings.appearance.statusMark_"), nil)
 			statusMarkSample(app, m)
 		},
@@ -248,7 +248,7 @@ func statusMarkSample(app *state.App, m *model) {
 	}
 	es := enginesFor(m)
 	es.ensure()
-	ui.Column().Style(s.Width(s.Fill), s.Padding(0, 16, 12, 16), s.Gap(6)).Children(func() {
+	ui.Row().Style(s.MaxWidth(380), s.Padding(0, 16, 12, 16), s.Gap(16), s.Wrap(true)).Children(func() {
 		for _, sample := range samples {
 			row := sample
 			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {

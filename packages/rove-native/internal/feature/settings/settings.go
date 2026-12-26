@@ -150,7 +150,7 @@ func content(app *state.App, m *model) {
 
 func pageHeader(app *state.App, title, desc func() string) {
 	sz := typeScale(app)
-	ui.Column().Style(s.Width(s.Fill), s.Gap(4)).Children(func() {
+	ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
 		ui.Text(title).Style(
 			s.FontSize(sz.Display), s.FontWeight(s.Semibold), s.SingleLine(true),
 			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),

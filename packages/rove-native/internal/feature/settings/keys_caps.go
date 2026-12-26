@@ -1,6 +1,7 @@
 package settings
 
 import (
+	"slices"
 	"strings"
 
 	s "github.com/egoist/mygo/style"
@@ -31,6 +32,14 @@ func spelled(direct, prefix []string, prefixName string) []string {
 		out = append(out, prefixName+" "+stroke)
 	}
 	return out
+}
+
+func joinCaps(strokes []string) string {
+	var lines []string
+	for chunk := range slices.Chunk(strokes, 4) {
+		lines = append(lines, strings.Join(chunk, " / "))
+	}
+	return strings.Join(lines, " /\n")
 }
 
 func bindingCaps(app *state.App, k *keysState, spec capsSpec) {
@@ -66,10 +75,10 @@ func bindingCaps(app *state.App, k *keysState, spec capsSpec) {
 				})
 			}
 			if len(spec.direct) > 0 {
-				one("direct", func() string { return strings.Join(spec.direct, " / ") })
+				one("direct", func() string { return joinCaps(spec.direct) })
 			}
 			if len(spec.prefix) > 0 {
-				one("prefix", func() string { return strings.Join(spelled(nil, spec.prefix, k.prefixName()), " / ") })
+				one("prefix", func() string { return joinCaps(spelled(nil, spec.prefix, k.prefixName())) })
 			}
 		})
 	})
@@ -100,7 +109,7 @@ func removable(app *state.App, k *keysState, spec capsSpec, mode string, cap fun
 
 func keycap(app *state.App, key, tone string, label, text func() string, onClick func()) ui.Element {
 	el := ui.Row().Style(
-		s.MinHeight(28), s.Padding(0, 12), s.Radius(6), s.Align(s.Center), s.NoShrink(true),
+		s.MinHeight(28), s.Padding(4, 12), s.Radius(6), s.Align(s.Center), s.NoShrink(true),
 		s.Cursor(s.CursorPointer), s.BorderWidth(1),
 		s.BorderColor(func() s.Color {
 			if tone == "active" {
@@ -118,7 +127,7 @@ func keycap(app *state.App, key, tone string, label, text func() string, onClick
 	).OnClick(onClick).Key(key).Role(ui.RoleButton).Label(label)
 	el.Children(func() {
 		ui.Text(text).Style(
-			s.Font(theme.MonoFont), s.FontSize(typeScale(app).Meta), s.FontWeight(s.Medium), s.SingleLine(true),
+			s.Font(theme.MonoFont), s.FontSize(typeScale(app).Meta), s.FontWeight(s.Medium),
 			s.TextColor(func() s.Color {
 				p := app.Palette.Get()
 				switch tone {

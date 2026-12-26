@@ -74,14 +74,14 @@ func segmented(app *state.App, key string, options []string, labelOf func(string
 				s.Cursor(s.CursorPointer),
 				s.Background(func() s.Color {
 					if active() {
-						return app.Palette.Get().Paper
+						return app.Palette.Get().Menu
 					}
 					return s.Transparent
 				}),
 				s.BorderWidth(1),
 				s.BorderColor(func() s.Color {
 					if active() {
-						return app.Palette.Get().Line
+						return app.Palette.Get().LineFaint
 					}
 					return s.Transparent
 				}),

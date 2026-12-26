@@ -44,6 +44,10 @@ func engineIconView(app *state.App, es *engineState, e engineInfo, size float32)
 		if seed != "" {
 			letter = strings.ToUpper(string([]rune(seed)[0]))
 		}
+		letterSize := sz.Meta
+		if size < 20 {
+			letterSize = func() float32 { return size * 0.6 }
+		}
 		ui.Box().Style(
 			s.Width(size), s.Height(size), s.Radius(size*0.22), s.BorderWidth(1.6),
 			s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true),
@@ -51,7 +55,7 @@ func engineIconView(app *state.App, es *engineState, e engineInfo, size float32)
 			s.Opacity(iconOpacity(e.Enabled)),
 		).Children(func() {
 			ui.Text(letter).Style(
-				s.Font(theme.MonoFont), s.FontSize(sz.Meta), s.FontWeight(s.Bold),
+				s.Font(theme.MonoFont), s.FontSize(letterSize), s.FontWeight(s.Bold),
 				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 			)
 		})

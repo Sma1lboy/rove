@@ -150,7 +150,7 @@ func engineRow(app *state.App, es *engineState, e engineInfo) {
 			ui.Row().Style(s.Grow(1), s.MinWidth(0), s.Gap(12), s.Align(s.Center), s.Cursor(s.CursorPointer)).
 				OnClick(toggle).Key("engine-open:" + e.ID).Role(ui.RoleButton).Label(e.Name).Expanded(expanded).
 				Children(func() {
-					engineIconView(app, es, e, 36)
+					engineIconView(app, es, e, 28)
 					ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(4)).Children(func() {
 						ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(8)).Children(func() {
 							ui.Text(e.Name).Style(
@@ -305,7 +305,7 @@ func absentGroup(app *state.App, es *engineState, absent func() []engineInfo) {
 func engineAbsentRow(app *state.App, es *engineState, e engineInfo) {
 	sz := typeScale(app)
 	row := ui.Row().Style(s.Width(s.Fill), s.Padding(12, 16), s.Gap(12), s.Align(s.Center)).Children(func() {
-		engineIconView(app, es, e, 36)
+		engineIconView(app, es, e, 28)
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
 			ui.Text(e.Name).Style(
 				s.FontSize(sz.Body), s.FontWeight(s.Medium), s.SingleLine(true),
