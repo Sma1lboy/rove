@@ -1,7 +1,9 @@
 import { chipTint } from "@sma1lboy/rove-ui/chip.tsx"
 import { OVERLAY_BASE } from "@sma1lboy/rove-ui/dialog-recipes.ts"
 
-export const SETTINGS_OVERLAY = `${OVERLAY_BASE} w-narrow:top-(--vvt,0px) w-narrow:bottom-auto w-narrow:h-(--vvh,100dvh) w-narrow:pt-0 `
+export const PHONE_TOP_COVER =
+  "w-narrow:before:pointer-events-none w-narrow:before:absolute w-narrow:before:inset-x-0 w-narrow:before:top-[calc(0px_-_min(env(safe-area-inset-top),var(--vvt,0px)))] w-narrow:before:h-[env(safe-area-inset-top)] w-narrow:before:bg-background w-narrow:before:content-['']"
+export const SETTINGS_OVERLAY = `${OVERLAY_BASE} w-narrow:top-(--vvt,0px) w-narrow:bottom-auto w-narrow:h-(--vvh,100dvh) w-narrow:pt-0 ${PHONE_TOP_COVER}`
 export const SETTINGS_DIALOG =
   "dialog relative m-0 flex h-[min(640px,80vh)] w-[min(880px,calc(100vw-32px))] overflow-hidden rounded-overlay border-hairline border-border not-w-narrow:bg-popover text-inherit shadow-dialog focus:outline-none motion-safe:animate-rise-in [.is-leaving_&]:animate-sink-out w-narrow:motion-safe:animate-push-in w-narrow:[.is-leaving_&]:animate-push-out w-narrow:bg-background w-narrow:h-(--vvh,100dvh) w-narrow:w-screen w-narrow:flex-col w-narrow:rounded-none w-narrow:border-0 w-narrow:pt-0 w-narrow:translate-x-[var(--back-x,0px)] w-narrow:px-0 w-narrow:pb-0 short:h-[calc(100dvh-24px)]"
 export const SETTINGS_CLOSE =

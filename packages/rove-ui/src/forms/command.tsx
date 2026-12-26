@@ -14,6 +14,7 @@ import {
 import { Fragment, type ReactNode, useEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { cn } from "../cn"
+import { useOverlayLayer } from "../dialog-parts/layer"
 import { Dots } from "../dots"
 import { Icon, type IconName } from "../icon"
 import { MATCH, POPUP_EMPTY, POPUP_HEADING, POPUP_ROW, POPUP_RULE } from "./popup"
@@ -176,6 +177,8 @@ type PaletteProps = { onClose: () => void } & Omit<Parameters<typeof CommandMenu
 
 function Layer({ onClose, onRun, ...menu }: PaletteProps) {
   const panel = useRef<HTMLDialogElement>(null)
+  const scrim = useRef<HTMLDivElement>(null)
+  useOverlayLayer(scrim)
   const close = useRef(onClose)
   close.current = onClose
   const [opener] = useState(() => document.activeElement)
@@ -189,7 +192,7 @@ function Layer({ onClose, onRun, ...menu }: PaletteProps) {
     }
   }, [opener])
   return createPortal(
-    <div className={SCRIM}>
+    <div ref={scrim} className={SCRIM}>
       <dialog ref={panel} open aria-modal="true" aria-label={menu.label} tabIndex={-1} className={PANEL}>
         <CommandMenu
           {...menu}

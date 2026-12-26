@@ -23,6 +23,7 @@ import {
   temporarySession,
 } from "../ui.ts"
 import { keepPlaces, keptPlaces } from "./back/kept-places.ts"
+import { withoutLayerPush } from "./back/layers.ts"
 import { backToTasks, isNarrow, narrowPane, openPage, openSpace } from "./layout.ts"
 
 export type NavPlace =
@@ -175,6 +176,9 @@ export function trackNav(model: AppModel): () => void {
     spaceFocus.subscribe(record),
     newSession.subscribe(record),
     settingsAt.subscribe(record),
+    narrowPane.subscribe(() => {
+      if (onPhone() && narrowPane.get() === "sidebar" && page.get() === null) navState.set(emptyNav)
+    }),
   ]
   return () => {
     for (const off of offs) off()
@@ -187,26 +191,28 @@ export function go(model: AppModel, dir: -1 | 1): void {
   const place = state.entries[to]
   if (!place) return
   traversing = true
-  if (place.kind === "settings") {
-    if (railFolded.get()) railFolded.set(false)
-    settingsAt.set({ section: place.section })
-  } else if (place.kind === "task") {
-    settingsAt.set(null)
-    page.set(null)
-    newSession.set(null)
-    leaveField()
-    model.select(place.taskId, place.tabId)
-  } else if (place.kind === "page") {
-    settingsAt.set(null)
-    newSession.set(null)
-    if (place.space) openSpace(place.space)
-    else openPage(place.id)
-  } else {
-    settingsAt.set(null)
-    page.set(null)
-    newSession.set(place.start)
-  }
-  navState.set({ entries: state.entries, at: to })
+  withoutLayerPush(() => {
+    if (place.kind === "settings") {
+      if (railFolded.get()) railFolded.set(false)
+      settingsAt.set({ section: place.section })
+    } else if (place.kind === "task") {
+      settingsAt.set(null)
+      page.set(null)
+      newSession.set(null)
+      leaveField()
+      model.select(place.taskId, place.tabId)
+    } else if (place.kind === "page") {
+      settingsAt.set(null)
+      newSession.set(null)
+      if (place.space) openSpace(place.space)
+      else openPage(place.id)
+    } else {
+      settingsAt.set(null)
+      page.set(null)
+      newSession.set(place.start)
+    }
+    navState.set({ entries: state.entries, at: to })
+  })
   queueMicrotask(() => {
     traversing = false
   })

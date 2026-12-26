@@ -1,6 +1,7 @@
 import { bindLayer } from "@ui-sdk/core"
 import { type ComponentProps, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
+import { layerClosing, layerInstantBack, useOverlayLayer } from "./dialog-parts/layer"
 import { haptic } from "./haptic"
 import { Icon } from "./icon"
 import { reducedMotion, rowsIn, turnRound } from "./motion"
@@ -46,13 +47,15 @@ export function Sheet(props: {
   const [leaving, setLeaving] = useState(false)
   const pull = usePullDown(props.onClose, () => setLeaving(true))
   const scrim = useRef<HTMLDivElement>(null)
+  useOverlayLayer(scrim)
   const onClose = useRef(props.onClose)
   onClose.current = props.onClose
   const restoreFocus = useRef(props.restoreFocus)
   restoreFocus.current = props.restoreFocus
   const keepFocus = useRef(props.keepFocus)
   const close = () => {
-    if (reducedMotion()) return onClose.current()
+    layerClosing()
+    if (reducedMotion() || layerInstantBack()) return onClose.current()
     turnRound(panel.current)
     turnRound(scrim.current)
     setLeaving(true)

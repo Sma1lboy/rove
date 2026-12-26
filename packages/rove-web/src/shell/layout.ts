@@ -20,6 +20,7 @@ import {
   spaceFocus,
   toast,
 } from "../ui.ts"
+import { beforeLayer, layerDepth, takePrePushed } from "./back/layers.ts"
 import { loadStoredSelection } from "./boot/boot-cache.ts"
 
 export const CELL_PX = 8
@@ -73,6 +74,12 @@ narrowPane.subscribe(() => {
 export const enterWorkspace = (): void => narrowPane.set("workspace")
 export const backToTasks = (): void => narrowPane.set("sidebar")
 export function openPage(id: PageId): void {
+  if (isNarrow() && !takePrePushed() && page.get() !== id) {
+    const depth = layerDepth()
+    const root = id === "inbox" || id === "more" || id === "bots"
+    const hereTab = page.get() === "inbox" || page.get() === "more"
+    if (depth === 0 || (!root && depth === 1 && hereTab)) beforeLayer()
+  }
   settingsAt.set(null)
   botGroupFocus.set(null)
   page.set(id)
@@ -125,7 +132,8 @@ export function openSessions(repo: string, tab: "active" | "archived" = "active"
 }
 
 const narrowMedia = (): MediaQueryList => window.matchMedia(NARROW_QUERY)
-export const isNarrow = (): boolean => narrowMedia().matches
+export const isNarrow = (): boolean =>
+  typeof window !== "undefined" && typeof window.matchMedia === "function" && narrowMedia().matches
 export const onNarrowChange = (listener: () => void): (() => void) => {
   const query = narrowMedia()
   query.addEventListener("change", listener)
