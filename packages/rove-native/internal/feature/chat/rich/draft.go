@@ -16,7 +16,7 @@ func (v *View) draftCard(turn Turn, st *cardState, d *draftData, live bool) {
 		if d != nil {
 			title, variants = d.title, d.variants
 		}
-		v.head(title, live, "rich.cardDraft", func() {
+		v.head(title, "", live, "rich.cardDraft", func() {
 			if len(variants) < 2 {
 				return
 			}

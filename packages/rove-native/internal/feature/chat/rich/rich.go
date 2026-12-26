@@ -4,6 +4,7 @@ package rich
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"time"
 
@@ -104,6 +105,19 @@ func (v *View) options(turn *Turn) *markdown.Options {
 	}
 	if turn != nil {
 		o.Block = func(d *parser.Document, i int) bool { return v.imageBlock(turn.TaskID, d, i) }
+		// A picture among words is drawn by the parser's view; one from the
+		// web waits for a click, so it shows as its description there.
+		o.LoadImage = func(dest string) (ui.ImageSource, error) {
+			path := imagePath(dest, true)
+			if path == "" || remote(path) {
+				return nil, errors.New("not loaded")
+			}
+			data, err := v.read(turn.TaskID, path)
+			if err != nil {
+				return nil, err
+			}
+			return ui.DecodeBitmapScaled(data, thumbSide)
+		}
 	}
 	return o
 }

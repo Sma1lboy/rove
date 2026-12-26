@@ -40,7 +40,12 @@ func hostPage() string {
 <script>
 const frame = document.querySelector("iframe")
 let ready = false, last = null, n = 0
-window.roveSet = (data) => { last = data; if (ready) frame.contentWindow.postMessage(data, "*") }
+window.roveSet = (data) => {
+  // An iframe whose colour scheme differs from its page's is painted white.
+  document.documentElement.style.colorScheme = data.scheme
+  last = data
+  if (ready) frame.contentWindow.postMessage(data, "*")
+}
 addEventListener("message", (event) => {
   const data = event.data
   if (event.source !== frame.contentWindow || !data || data.rove !== "widget") return

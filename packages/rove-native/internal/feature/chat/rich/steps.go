@@ -19,7 +19,7 @@ func (v *View) stepsCard(st *cardState, d *stepsData, live bool) {
 		if d != nil {
 			title, steps, more = d.title, d.steps, d.more
 		}
-		v.head(title, live, "rich.cardSteps", nil)
+		v.head(title, "", live, "rich.cardSteps", nil)
 		ui.DynamicOn(st.all.Get, func(all int) {
 			ui.Column().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
 				if all == 1 {

@@ -98,14 +98,11 @@ func rowText(c *chartData, r chartRow) string {
 
 func (v *View) chartCard(st *cardState, c *chartData, live bool) {
 	v.frame("chart", func() {
-		title := ""
+		title, unit := "", ""
 		if c != nil {
-			title = c.title
-			if c.unit != "" && title != "" {
-				title += "  " + c.unit
-			}
+			title, unit = c.title, c.unit
 		}
-		v.head(title, live, "", func() {
+		v.head(title, unit, live, "", func() {
 			v.segmented("chat-card-view", "rich.cardView", st.table, []string{i18n.T("rich.cardChart"), i18n.T("rich.cardTable")})
 		})
 		ui.Column().Style(s.Width(s.Fill), s.Height(224)).Children(func() {

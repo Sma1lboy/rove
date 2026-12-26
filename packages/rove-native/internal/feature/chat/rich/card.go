@@ -113,19 +113,24 @@ func (v *View) frame(key string, children func()) {
 }
 
 // head is the card's title, or a bar while the title is still coming.
-func (v *View) head(title string, live bool, fallback string, side func()) {
+func (v *View) head(title, unit string, live bool, fallback string, side func()) {
 	sz := v.size()
 	ui.Row().Style(s.Width(s.Fill), s.MinHeight(28), s.Gap(8), s.Justify(s.SpaceBetween), s.Align(s.Center), s.Wrap(true)).Children(func() {
-		if title == "" && live {
-			ui.Box().Style(s.Width(128), s.Height(12), s.Radius(4), s.Background(v.color(line)))
-		} else {
+		ui.Row().Style(s.Grow(1), s.Shrink(1), s.Gap(8), s.Align(s.Baseline)).Children(func() {
+			if title == "" && live {
+				ui.Box().Style(s.Width(128), s.Height(12), s.Radius(4), s.Background(v.color(line)))
+				return
+			}
 			ui.Text(func() string {
 				if title == "" && fallback != "" {
 					return i18n.T(fallback)
 				}
 				return title
-			}).Style(s.Grow(1), s.Shrink(1), s.MaxLines(2), s.FontSize(sz.Title), s.FontWeight(s.Semibold), s.TextColor(v.color(ink)))
-		}
+			}).Style(s.Shrink(1), s.MaxLines(2), s.FontSize(sz.Title), s.FontWeight(s.Semibold), s.TextColor(v.color(ink)))
+			if unit != "" {
+				ui.Text(unit).Style(s.NoShrink(true), s.FontSize(sz.Meta), s.TextColor(v.color(subtle)))
+			}
+		})
 		if side != nil {
 			side()
 		}
@@ -190,7 +195,7 @@ func (v *View) segmented(key, label string, selected *ui.Signal[int], picks []st
 	sz := v.size()
 	parts := ui.SegmentedBase(selected)
 	parts.Group.Label(func() string { return i18n.T(label) }).Style(
-		s.Gap(2), s.Wrap(true), s.Padding(2), s.Radius(12), s.BorderWidth(1), s.NoShrink(true),
+		s.Gap(2), s.Wrap(true), s.Padding(2), s.Radius(12), s.BorderWidth(1), s.NoShrink(true), s.AlignSelf(s.Start),
 		s.Background(v.color(inset)), s.BorderColor(v.color(line)),
 	)
 	parts.Group.Children(func() {
