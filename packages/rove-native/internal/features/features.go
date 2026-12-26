@@ -8,6 +8,7 @@ import (
 	"rove-native/internal/feature/browser"
 	"rove-native/internal/feature/chat"
 	"rove-native/internal/feature/composer"
+	"rove-native/internal/feature/connectors"
 	"rove-native/internal/feature/files"
 	"rove-native/internal/feature/inbox"
 	"rove-native/internal/feature/kanban"
@@ -46,6 +47,7 @@ func New() *feature.Registry {
 	routines.Register(r)
 	kanban.Register(r)
 	usage.Register(r)
+	connectors.Register(r)
 	browser.Register(r)
 	composer.Register(r)
 	files.Register(r)
