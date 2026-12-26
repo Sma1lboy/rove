@@ -47,7 +47,11 @@ async function decide(owner: Person, phone: boolean, question: string, choice: s
     const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)
     return !(top && (el.contains(top) || top.contains(el)))
   })
-  const card = `${covered ? "covered: " : ""}${await asked.evaluate((el) => el.parentElement?.innerText ?? "")}`
+  const card = `${covered ? "covered: " : ""}${await asked.evaluate((el, label) => {
+    let card: HTMLElement | null = el as HTMLElement
+    while (card && !card.innerText.includes(label)) card = card.parentElement
+    return card?.innerText ?? ""
+  }, choice)}`
   await shot(owner, out, name)
   before()
   await button.click()
