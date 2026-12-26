@@ -107,6 +107,53 @@ func TestClientRequestReplyEventAndRefusal(t *testing.T) {
 	}
 }
 
+func TestClientReportsLostMidwayForPendingRequest(t *testing.T) {
+	up := websocket.Upgrader{Subprotocols: []string{"rove.v1"}}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		conn, err := up.Upgrade(w, r, nil)
+		if err != nil {
+			return
+		}
+		defer conn.Close()
+		for {
+			_, data, err := conn.ReadMessage()
+			if err != nil {
+				return
+			}
+			var req struct {
+				ID int64  `json:"id"`
+				Op string `json:"op"`
+			}
+			if json.Unmarshal(data, &req) != nil {
+				return
+			}
+			if req.Op == "hello" {
+				conn.WriteJSON(map[string]any{"id": req.ID, "ok": true, "result": map[string]any{"protocol": 1}})
+				continue
+			}
+			return
+		}
+	}))
+	defer srv.Close()
+	cfg, err := ParseConfig(srv.URL, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := NewClient(cfg)
+	statuses := make(chan Status, 8)
+	c.OnStatus(func(s Status) { statuses <- s })
+	c.Start()
+	defer c.Close()
+	waitFor(t, statuses, StateOpen)
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	err = c.Request(ctx, "tab.send", map[string]any{"taskId": "t1", "prompt": "hi"}, nil)
+	var api *APIError
+	if !errors.As(err, &api) || api.Code != "NOT_CONNECTED" || !api.Sent {
+		t.Fatalf("lost request error = %#v, want NOT_CONNECTED with sent=true", err)
+	}
+}
+
 func TestClientReconnectsAndSendsBearerSubprotocol(t *testing.T) {
 	up := websocket.Upgrader{Subprotocols: []string{"rove.v1"}}
 	var (

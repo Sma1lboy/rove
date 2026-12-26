@@ -57,22 +57,21 @@ func TestReconnectResubscribesWithCursorAndKeepsTranscript(t *testing.T) {
 		}
 		return nil
 	}
-	loaded := make(chan struct{}, 1)
-	m.post = func(fn func()) {
-		fn()
-		select {
-		case loaded <- struct{}{}:
-		default:
-		}
-	}
+	posts := make(chan func(), 8)
+	m.post = func(fn func()) { posts <- fn }
 	m.Select("t1")
-	waitCh(t, loaded, "initial load")
+	fn := waitCh(t, posts, "initial load")
+	fn()
+	waitCh(t, subCh, "initial subscribe")
+	fn = waitCh(t, posts, "initial subscribe result")
+	fn()
 	if m.Status.Peek() != StatusReady || len(m.Entries.Peek()) != 60 {
 		t.Fatalf("after load: status=%v entries=%d", m.Status.Peek(), len(m.Entries.Peek()))
 	}
 	m.reconnect()
 	waitCh(t, subCh, "resubscribe")
-	waitCh(t, subCh, "initial subscribe")
+	fn = waitCh(t, posts, "resubscribe result")
+	fn()
 	mu.Lock()
 	last := subCalls[len(subCalls)-1]
 	calls := len(subCalls)

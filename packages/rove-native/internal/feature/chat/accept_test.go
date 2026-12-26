@@ -26,6 +26,7 @@ func TestSendFailureRestoresOriginatingSessionDraft(t *testing.T) {
 	app := testApp()
 	m := New(app)
 	m.Select("a")
+	blockSubscribe(t, m, nil)
 	m.applyRead(historyOf())
 	m.Draft.Set("hello a")
 	m.Select("b")
@@ -104,6 +105,7 @@ func TestPendingStaysUntilNewUserMessage(t *testing.T) {
 	app := testApp()
 	m := New(app)
 	m.Select("t1")
+	blockSubscribe(t, m, nil)
 	m.applyRead(historyOf(
 		textMessage("user", 0, "继续"),
 		textMessage("assistant", 1, "好的。"),

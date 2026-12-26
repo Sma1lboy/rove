@@ -13,6 +13,7 @@ import (
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
 	"rove-native/internal/state"
+	"rove-native/internal/theme"
 )
 
 func Register(r *feature.Registry) {
@@ -50,6 +51,9 @@ func view(app *state.App, m *Model, watchSelection bool) {
 		m.ctx = c
 		app.Attach(c)
 	}
+	ui.WatchFunc(func() theme.Palettes { return app.Palettes.Get() }, func(pals, _ theme.Palettes) {
+		m.applyPalettes(pals)
+	}, func(a, b theme.Palettes) bool { return a == b })
 	if watchSelection {
 		ui.Watch(app.Selected.Get, func(id, prev string) {
 			m.Select(id)
@@ -128,20 +132,46 @@ func slug(text string) string {
 
 func thread(app *state.App, m *Model) {
 	ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
-		ui.Show(func() bool { return m.Older.Get() != "" }, func() {
-			ui.Row().Style(s.Width(s.Fill), s.Justify(s.Center), s.Padding(8, 0, 0, 0)).Children(func() {
-				ui.Button(func() string {
-					if m.LoadingOlder.Get() {
-						return i18n.T("chat.loadingOlder")
+		ui.Show(func() bool { return m.SubErr.Get() != "" }, func() {
+			ui.Row().Key("chat-sub-error").Style(
+				s.Width(s.Fill), s.Padding(8, 12), s.Gap(8), s.Align(s.Center),
+			).Children(func() {
+				ui.Show(func() bool { return m.SubRetrying.Get() }, func() {
+					ui.Spinner()
+				}, func() {})
+				ui.Text(func() string {
+					msg := i18n.T("chat.subscribeFailed")
+					if m.SubRetrying.Get() {
+						msg = i18n.T("chat.subscribeRetrying")
 					}
-					return i18n.T("chat.loadOlder")
-				}).Key("chat-load-older").Disabled(func() bool { return m.LoadingOlder.Get() }).OnClick(m.LoadOlder).
-					Style(s.FontSize(12), s.Padding(4, 12), s.Radius(999))
+					if e := m.SubErr.Get(); e != "" {
+						msg += e
+					}
+					return msg
+				}).Style(
+					s.FontSize(12), s.Grow(1),
+					s.TextColor(func() s.Color { return app.Palette.Get().Error }),
+				)
+				ui.Show(func() bool { return !m.SubRetrying.Get() }, func() {
+					ui.Button(func() string { return i18n.T("chat.retry") }).Key("chat-sub-retry").OnClick(m.Resubscribe).
+						Style(s.FontSize(12), s.FontWeight(s.Medium), s.Height(28), s.Padding(0, 12), s.Radius(8))
+				}, func() {})
+			})
+		}, func() {})
+		ui.Show(func() bool { return m.Older.Get() != "" && (m.OlderStalled.Get() || m.OlderTop.Get()) }, func() {
+			ui.Row().Style(s.Width(s.Fill), s.Justify(s.Center)).Children(func() {
+				ui.Column().Style(s.Width(s.Fill), s.MaxWidth(768), s.Padding(8, 12)).Children(func() {
+					ui.Button(func() string { return i18n.T("chat.loadOlder") }).Key("chat-load-older").OnClick(m.LoadOlder).
+						Style(s.FontSize(12), s.FontWeight(s.Medium), s.Height(28), s.Padding(0, 12), s.Radius(8))
+				})
 			})
 		}, func() {})
 		ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
-			ui.Show(func() bool { return m.Status.Get() == StatusReady }, func() {
+			ui.Show(func() bool { return m.Status.Get() == StatusReady && len(m.Entries.Get()) > 0 }, func() {
 				threadList(app, m)
+			}, func() {})
+			ui.Show(func() bool { return m.Status.Get() == StatusReady && len(m.Entries.Get()) == 0 }, func() {
+				noteView(app, func() string { return i18n.T("chat.noTranscript") })
 			}, func() {})
 			ui.Show(func() bool { return m.Status.Get() == StatusLoading }, func() {
 				ui.Column().Style(s.Grow(1), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
@@ -149,39 +179,139 @@ func thread(app *state.App, m *Model) {
 				})
 			}, func() {})
 			ui.Show(func() bool { return m.Status.Get() == StatusEmpty }, func() {
-				centered(app, func() string { return i18n.T("chat.noTranscript") })
+				noteView(app, func() string { return i18n.T("chat.noTranscript") })
+			}, func() {})
+			ui.Show(func() bool { return m.Status.Get() == StatusTerminal }, func() {
+				terminalView(app, m)
 			}, func() {})
 			ui.Show(func() bool { return m.Status.Get() == StatusError }, func() {
-				ui.Column().Style(s.Grow(1), s.Align(s.Center), s.Justify(s.Center), s.Gap(8)).Children(func() {
-					ui.Text(func() string { return i18n.T("chat.loadFailed") }).Style(s.FontSize(14), s.TextColor(s.Palette.Text))
-					ui.Text(func() string { return m.ErrMsg.Get() }).Style(
-						s.FontSize(12), s.MaxWidth(420), s.TextAlign(s.Center),
-						s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
-					)
-					ui.Button(func() string { return i18n.T("chat.retry") }).Key("chat-retry").OnClick(m.Retry).Style(s.FontSize(13))
+				ui.Row().Style(s.Grow(1), s.Width(s.Fill), s.Justify(s.Center)).Children(func() {
+					ui.Column().Style(s.Width(s.Fill), s.MaxWidth(768), s.Padding(0, 12)).Children(func() {
+						ui.Text(func() string {
+							msg := i18n.T("chat.loadFailed")
+							if e := m.ErrMsg.Get(); e != "" {
+								msg += e
+							}
+							return msg
+						}).Style(s.FontSize(12), s.Padding(8, 0), s.TextColor(func() s.Color { return app.Palette.Get().Error }))
+						ui.Row().Style(s.Padding(8, 0)).Children(func() {
+							ui.Button(func() string { return i18n.T("chat.retry") }).Key("chat-retry").OnClick(m.Retry).
+								Style(s.FontSize(12), s.FontWeight(s.Medium), s.Height(28), s.Padding(0, 12), s.Radius(8))
+						})
+					})
 				})
 			}, func() {})
 		})
 	})
 }
 
-func centered(app *state.App, label func() string) {
-	ui.Column().Style(s.Grow(1), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
-		ui.Text(label).Style(s.FontSize(13), s.TextColor(func() s.Color { return app.Palette.Get().Muted }))
+func noteView(app *state.App, label func() string) {
+	ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Align(s.Center), s.Justify(s.End)).Children(func() {
+		ui.Column().Style(s.Width(s.Fill), s.MaxWidth(768)).Children(func() {
+			ui.Text(label).Style(
+				s.FontSize(12), s.Padding(8, 12),
+				s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+			)
+		})
+	})
+}
+
+func terminalView(app *state.App, m *Model) {
+	ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
+		ui.Text(func() string { return i18n.T("chat.terminalNoHistory") }).Style(
+			s.FontSize(12), s.Padding(8, 12),
+			s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+		)
+		ui.ScrollView().Style(
+			s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Padding(0, 12, 12, 12),
+		).Children(func() {
+			ui.Text(func() string { return strings.Join(m.Terminal.Get(), "\n") }).Selectable().Style(
+				s.Font("monospace"), s.FontSize(12), s.LineHeight(1.45),
+				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+			)
+		})
 	})
 }
 
 func threadList(app *state.App, m *Model) {
-	ui.List(m.Entries, func(e *Entry) string { return e.Key }, func(e *Entry, _ ui.ListRow) {
-		ui.Column().Style(s.Width(s.Fill), s.Align(s.Center)).Children(func() {
-			ui.Column().Style(s.Width(s.Fill), s.MaxWidth(768)).Children(func() {
-				entryRow(app, m, e)
+	var previous *ui.ListElement[*Entry, string]
+	ui.DynamicOn(m.themeGen.Get, func(int) {
+		first, last := 0, 0
+		preserve := false
+		if previous != nil && previous.Valid() && !previous.AtEnd() {
+			first, last = previous.Visible()
+			preserve = last > first
+		}
+		var list *ui.ListElement[*Entry, string]
+		canOlder := func() *session {
+			session := m.current()
+			if session == nil || session.older == "" || session.loadingOlder || session.olderStalled {
+				return nil
+			}
+			return session
+		}
+		probe := false
+		holder := ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill))
+		holder.OnScroll(func(ev ui.ScrollEvent) bool {
+			if list != nil {
+				f, _ := list.Visible()
+				atTop := f == 0 && canOlder() != nil
+				if atTop != m.OlderTop.Peek() {
+					m.OlderTop.Set(atTop)
+				}
+			}
+			_, dy := ev.Distance()
+			if dy >= 0 || probe || canOlder() == nil {
+				return false
+			}
+			probe = true
+			frames := 0
+			ui.OnFrame(func(ui.Frame) bool {
+				frames++
+				if frames < 2 {
+					return true
+				}
+				if canOlder() != nil && list != nil {
+					if f, _ := list.Visible(); f == 0 {
+						m.LoadOlder()
+					}
+				}
+				probe = false
+				return false
 			})
+			return false
 		})
-	}).RowStyle(s.Padding(2, 0)).Style(
-		s.Grow(1), s.MinHeight(0), s.Width(s.Fill),
-		s.Padding(12, 12, 16, 12), s.Gap(16),
-	).FollowEnd().FollowAnimation(ui.Smooth)
+		holder.Children(func() {
+			list = ui.List(m.Entries, func(e *Entry) string { return e.Key }, func(e *Entry, _ ui.ListRow) {
+				ui.Column().Style(s.Width(s.Fill), s.Align(s.Center)).Children(func() {
+					ui.Column().Style(s.Width(s.Fill), s.MaxWidth(768)).Children(func() {
+						entryRow(app, m, e)
+					})
+				})
+			}).RowStyle(s.Padding(2, 0)).Style(
+				s.Grow(1), s.MinHeight(0), s.Width(s.Fill),
+				s.Padding(12, 12, 16, 12), s.Gap(16),
+			).FollowEnd().FollowAnimation(ui.Smooth)
+			previous = list
+			if preserve {
+				list.ScrollTo(first, s.Start)
+			}
+		})
+		frames := 0
+		ui.OnFrame(func(ui.Frame) bool {
+			frames++
+			if frames < 2 {
+				return true
+			}
+			if canOlder() != nil && list.ContentHeight() > 0 {
+				f, l := list.Visible()
+				if f == 0 && l >= len(m.Entries.Peek()) {
+					m.LoadOlder()
+				}
+			}
+			return false
+		})
+	})
 }
 
 func entryRow(app *state.App, m *Model, e *Entry) {
@@ -189,7 +319,7 @@ func entryRow(app *state.App, m *Model, e *Entry) {
 	case "user":
 		opacity := float32(1)
 		if e.Pending {
-			opacity = 0.7
+			opacity = 0.6
 		}
 		ui.Row().Style(s.Width(s.Fill), s.Justify(s.End)).Children(func() {
 			ui.Box().Style(
@@ -200,7 +330,7 @@ func entryRow(app *state.App, m *Model, e *Entry) {
 				s.Background(func() s.Color { return app.Palette.Get().Inset }),
 			).Children(func() {
 				ui.Text(e.Text).Selectable().Style(
-					s.FontSize(14), s.LineHeight(1.5),
+					s.FontSize(13), s.LineHeight(1.5),
 					s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 				)
 			})
@@ -212,7 +342,7 @@ func entryRow(app *state.App, m *Model, e *Entry) {
 				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 			)
 			ui.Text(e.Text).Selectable().Style(
-				s.FontSize(14), s.LineHeight(1.5),
+				s.FontSize(13), s.LineHeight(1.5),
 				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 			)
 		})
@@ -247,14 +377,14 @@ func toolRow(app *state.App, t feature.ToolData) {
 	if t.Failed {
 		lead = "✕"
 	}
-	ui.Row().Style(s.Width(s.Fill), s.Gap(6), s.Align(s.Center)).Children(func() {
+	ui.Row().Style(s.Width(s.Fill), s.MinHeight(28), s.Gap(8), s.Align(s.Center)).Children(func() {
 		ui.Text(lead).Style(
-			s.Font("monospace"), s.FontSize(12),
+			s.Font("monospace"), s.FontSize(12), s.Width(16), s.TextAlign(s.Center),
 			s.TextColor(func() s.Color {
 				if t.Failed {
 					return app.Palette.Get().Error
 				}
-				return app.Palette.Get().Subtle
+				return app.Palette.Get().Muted
 			}),
 		)
 		ui.Text(t.Name).Style(
@@ -265,6 +395,11 @@ func toolRow(app *state.App, t feature.ToolData) {
 			ui.Text(t.Summary).Style(
 				s.Font("monospace"), s.FontSize(12), s.Grow(1), s.SingleLine(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+			)
+		}
+		if t.Failed {
+			ui.Text(func() string { return i18n.T("chat.failed") }).Style(
+				s.FontSize(12), s.TextColor(func() s.Color { return app.Palette.Get().Error }),
 			)
 		}
 	})

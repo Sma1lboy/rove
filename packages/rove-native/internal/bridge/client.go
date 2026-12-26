@@ -13,6 +13,8 @@ import (
 
 var ErrNotConnected = &APIError{Code: "NOT_CONNECTED", Message: "bridge is not connected"}
 
+var ErrLostMidway = &APIError{Code: "NOT_CONNECTED", Message: "bridge closed the connection before replying", Sent: true}
+
 const (
 	writeTimeout  = 10 * time.Second
 	connectTimout = 10 * time.Second
@@ -90,7 +92,7 @@ func (c *Client) Close() {
 		conn.Close()
 	}
 	for _, ch := range pending {
-		ch <- envelope{Error: ErrNotConnected}
+		ch <- envelope{Error: ErrLostMidway}
 	}
 }
 
@@ -149,7 +151,10 @@ func (c *Client) Request(ctx context.Context, op string, args any, out any) erro
 	}
 	if err := c.write(msg); err != nil {
 		c.forget(id)
-		return ErrNotConnected
+		if errors.Is(err, ErrNotConnected) {
+			return ErrNotConnected
+		}
+		return ErrLostMidway
 	}
 	select {
 	case env := <-ch:
@@ -167,7 +172,7 @@ func (c *Client) Request(ctx context.Context, op string, args any, out any) erro
 		c.forget(id)
 		return ctx.Err()
 	case <-c.done:
-		return ErrNotConnected
+		return ErrLostMidway
 	}
 }
 
@@ -329,7 +334,7 @@ func (c *Client) dropConn(conn *websocket.Conn) {
 	c.mu.Unlock()
 	conn.Close()
 	for _, ch := range pending {
-		ch <- envelope{Error: ErrNotConnected}
+		ch <- envelope{Error: ErrLostMidway}
 	}
 }
 

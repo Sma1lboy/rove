@@ -6,7 +6,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -53,7 +55,129 @@ func Bootstrap(getenv func(string) string) (Boot, error) {
 		launched.Stop()
 		return Boot{}, err
 	}
-	return Boot{Config: cfg, Stop: launched.Stop}, nil
+	port := urlPort(launched.URL)
+	if port == 0 {
+		launched.Stop()
+		return Boot{}, errors.New("bridge: started url has no port")
+	}
+	sup := &supervisor{
+		bin:     bin,
+		port:    port,
+		current: launched,
+		stopCh:  make(chan struct{}),
+		doneCh:  make(chan struct{}),
+	}
+	go sup.run()
+	return Boot{Config: cfg, Stop: sup.stop}, nil
+}
+
+func urlPort(raw string) int {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return 0
+	}
+	port, err := strconv.Atoi(u.Port())
+	if err != nil {
+		return 0
+	}
+	return port
+}
+
+type supervisor struct {
+	bin     string
+	port    int
+	mu      sync.Mutex
+	current *Launched
+	stopped bool
+	stopCh  chan struct{}
+	doneCh  chan struct{}
+}
+
+var errSupervisorStopped = errors.New("bridge supervisor stopped")
+
+func (s *supervisor) run() {
+	defer close(s.doneCh)
+	for {
+		s.mu.Lock()
+		cur := s.current
+		stopped := s.stopped
+		s.mu.Unlock()
+		if stopped || cur == nil {
+			return
+		}
+		select {
+		case <-cur.done:
+		case <-s.stopCh:
+			return
+		}
+		s.mu.Lock()
+		stopped = s.stopped
+		s.mu.Unlock()
+		if stopped {
+			return
+		}
+		log.Printf("[rove-native] bridge exited; restarting on %d", s.port)
+		next, err := s.restart()
+		if err != nil {
+			if errors.Is(err, errSupervisorStopped) {
+				return
+			}
+			log.Printf("[rove-native] bridge did not come back: %s", redact(err.Error()))
+			return
+		}
+		s.mu.Lock()
+		if s.stopped {
+			s.mu.Unlock()
+			next.Stop()
+			return
+		}
+		s.current = next
+		s.mu.Unlock()
+		log.Printf("[rove-native] bridge back on %d", s.port)
+	}
+}
+
+func (s *supervisor) restart() (*Launched, error) {
+	var lastErr error
+	for _, wait := range []time.Duration{500 * time.Millisecond, time.Second, 2 * time.Second, 4 * time.Second, 8 * time.Second} {
+		timer := time.NewTimer(wait)
+		select {
+		case <-timer.C:
+		case <-s.stopCh:
+			timer.Stop()
+			return nil, errSupervisorStopped
+		}
+		s.mu.Lock()
+		stopped := s.stopped
+		s.mu.Unlock()
+		if stopped {
+			return nil, errSupervisorStopped
+		}
+		launched, err := launch(s.bin, s.port, s.stopCh)
+		if err == nil {
+			return launched, nil
+		}
+		lastErr = err
+	}
+	if lastErr == nil {
+		lastErr = errors.New("rove --web did not come back")
+	}
+	return nil, lastErr
+}
+
+func (s *supervisor) stop() {
+	s.mu.Lock()
+	if s.stopped {
+		s.mu.Unlock()
+		return
+	}
+	s.stopped = true
+	cur := s.current
+	s.mu.Unlock()
+	close(s.stopCh)
+	if cur != nil {
+		cur.Stop()
+	}
 }
 
 func FindRove(getenv func(string) string) (string, error) {
@@ -213,6 +337,10 @@ func freePort() (int, error) {
 }
 
 func launchOnce(bin string, port int) (*Launched, error) {
+	return launch(bin, port, nil)
+}
+
+func launch(bin string, port int, stop <-chan struct{}) (*Launched, error) {
 	cmd := exec.Command(bin, "--web", "--no-qr", "--port", strconv.Itoa(port))
 	cmd.Env = launchEnv(bin, port)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
@@ -291,7 +419,12 @@ func launchOnce(bin string, port int) (*Launched, error) {
 		return nil, fmt.Errorf("rove --web exited: %v", err)
 	case <-timer.C:
 		_ = syscall.Kill(-l.PID, syscall.SIGKILL)
+		_ = l.stdin.Close()
 		return nil, fmt.Errorf("no page from rove --web after %s (port %d)", launchTimeout, port)
+	case <-stop:
+		_ = syscall.Kill(-l.PID, syscall.SIGKILL)
+		_ = l.stdin.Close()
+		return nil, errSupervisorStopped
 	}
 }
 
