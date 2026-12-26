@@ -24,6 +24,7 @@ import { getCustomEngineIds } from "../state/repos/repos.ts"
 import { patchStateFile } from "../state/store.ts"
 import { readBotFile, writeBotFile } from "./bot-files.ts"
 import { botChats, editChats, setBotPins } from "./home/chats.ts"
+import { forgetSeat } from "./home/file-news.ts"
 import { settleReminder } from "./home/unfinished.ts"
 import { soulIntro } from "./soul.ts"
 import {
@@ -33,7 +34,6 @@ import {
   type BotRecord,
   botCheckinPrompt,
   botHome,
-  botRenameNote,
   deleteBot,
   getBot,
   installBotSkill,
@@ -142,6 +142,7 @@ export async function refreshBots(client: Pick<DaemonRpc, "request">): Promise<v
     else if (bot.taskId && bot.wake) await ensureBotWake(client, bot, bot.taskId)
     const gone = chats.map((chat) => chat.taskId).filter((id) => !tasks.some((row) => row.id === id))
     if (gone.length > 0) editChats(bot.id, (rows) => rows.filter((chat) => !gone.includes(chat.taskId)))
+    for (const id of gone) forgetSeat(bot.id, id)
     for (const chat of chats) {
       const row = tasks.find((task) => task.id === chat.taskId && !task.deletion)
       if (row && row.connector !== BOT_CHAT_CONNECTOR)
@@ -290,11 +291,7 @@ function rove(args: readonly string[]): void {
     .unref()
 }
 
-function tellBot(taskId: string, text: string): void {
-  rove(["send", "--task-id", taskId, "--if-runnable", "--plain", "--prompt", text])
-}
-
-export async function botSessionRenamed(client: Rpc, taskId: string, title: string, tell = tellBot): Promise<void> {
+export async function botSessionRenamed(client: Rpc, taskId: string, title: string): Promise<void> {
   const bot = listBots().find((row) => row.taskId === taskId)
   const name = title.trim()
   if (!bot || !name || name === bot.name) return
@@ -307,7 +304,6 @@ export async function botSessionRenamed(client: Rpc, taskId: string, title: stri
       soul.replace(soulIntro(bot.name), () => soulIntro(name)),
     )
   if (bot.wake) await client.request("automation.update", { id: bot.wake, name: `${name} check-in` }).catch(() => null)
-  if (readHeadlessLive(headlessLivePath(taskId, "tab-1"))) tell(taskId, botRenameNote(name))
 }
 
 export async function botSessionArchived(

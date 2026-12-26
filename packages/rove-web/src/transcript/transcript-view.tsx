@@ -8,6 +8,7 @@ import type { TaskRow } from "rove-bridge/protocol"
 import { BotHello } from "../bots/bot-hello.tsx"
 import { botTab, chatsAsBot, isConversation, quietTurns } from "../bots/bots.ts"
 import { mainChatOf } from "../bots/conversations/conversations.ts"
+import { FileNewsRow } from "../bots/conversations/file-news-row.tsx"
 import { CardHostFor, CardOpen } from "../cards/card-host.tsx"
 import { byHand } from "../files/cut-short.ts"
 import { t, useLocale } from "../i18n/index.ts"
@@ -278,6 +279,7 @@ export function TranscriptView({
           forkAt={points.get(entry.index)}
           perspective={perspective}
         />
+        {entry.fileNews && !perspective && <FileNewsRow news={entry.fileNews} />}
         {rewound.get(entry.index)}
       </CardOpen.Provider>
     ))

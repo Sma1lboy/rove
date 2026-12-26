@@ -183,3 +183,9 @@ export const CONVERSATION_HERO =
   "flex min-h-0 flex-1 flex-col items-center justify-center gap-2 px-6 pb-40 text-center narrow:pt-[var(--chat-top,0px)]"
 export const CONVERSATION_BRING =
   "flex min-h-9 w-fit cursor-pointer items-center gap-2 px-3 text-meta text-muted-foreground animate-fade-in motion-reduce:animate-none touch:min-h-11"
+
+export const FILE_NEWS_ROW = "mt-2 font-sans"
+export const FILE_NEWS_LIST = "flex flex-col gap-3 py-1 text-meta"
+export const FILE_NEWS_FILE = "m-0 mb-1 text-subtle-foreground"
+export const FILE_NEWS_LINE = "group/news m-0 flex gap-2 leading-normal text-muted-foreground wrap-anywhere"
+export const FILE_NEWS_SIGN = "w-2 flex-none text-diff-added group-data-gone/news:text-diff-removed"

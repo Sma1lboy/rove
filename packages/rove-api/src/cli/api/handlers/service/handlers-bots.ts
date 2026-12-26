@@ -33,6 +33,7 @@ import {
   packageRoutines,
   requirementChecks,
 } from "../../runtime/bot-package.ts"
+import { ownWrite } from "../../bot-group/group-self.ts"
 import { botListRows } from "../../runtime/bot-rows.ts"
 import { ownSession } from "../../runtime/dispatcher.ts"
 import { WEB_URL } from "../../verbs/flags.ts"
@@ -326,9 +327,11 @@ async function botRename(ctx: VerbContext): Promise<unknown> {
   if (!bot.taskId)
     throw new ApiError(`bot "${id}" has no session yet`, "BAD_BOT", { hint: `run \`rove bot open ${id}\` first` })
   const daemon = daemonOf(ctx)
-  await daemon.request("task.rename", { taskId: bot.taskId, title: name })
-  const renamedItself = mine !== undefined
-  await botSessionRenamed(daemon, bot.taskId, name, renamedItself ? () => {} : undefined)
+  const { taskId } = bot
+  await ownWrite(ctx, id, async () => {
+    await daemon.request("task.rename", { taskId, title: name })
+    await botSessionRenamed(daemon, taskId, name)
+  })
   return { ok: true, bot: getBot(id), taskId: bot.taskId }
 }
 

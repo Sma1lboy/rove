@@ -17,6 +17,7 @@ import {
   threadKey,
   updateThread,
 } from "./chat-chain.ts"
+import { readFileNews } from "./home/file-news.ts"
 import { saysQuiet } from "./quiet.ts"
 import { BOT_CHECKIN, BOT_WAKE } from "./store.ts"
 
@@ -28,6 +29,8 @@ const MARK_READ = 4 * 1024 * 1024
 export const wrapHandoff = (id: string, handoff: string, text: string): string =>
   `<rove-handoff id="${id}">\n${handoff}\n</rove-handoff id="${id}">\n\n${text}`
 
+export const withFileNews = (wrapped: string, news: string): string => wrapped.replace("\n", () => `\n${news}\n\n`)
+
 export const withoutHandoff = (text: string): string => text.replace(BLOCK, "")
 
 export function withoutHandoffs(messages: readonly Message[]): readonly Message[] {
@@ -37,8 +40,9 @@ export function withoutHandoffs(messages: readonly Message[]): readonly Message[
     const block = message.blocks[at]
     if (!block || block.type !== "text" || !BLOCK.test(block.text)) return message
     const text = withoutHandoff(block.text)
+    const fileNews = readFileNews(block.text.slice(0, block.text.length - text.length))
     const blocks = message.blocks.flatMap((b, i) => (i !== at ? [b] : text ? [{ ...block, text }] : []))
-    return { ...message, blocks }
+    return { ...message, blocks, ...(fileNews ? { fileNews } : {}) }
   })
 }
 

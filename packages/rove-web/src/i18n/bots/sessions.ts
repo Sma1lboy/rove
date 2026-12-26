@@ -21,6 +21,12 @@ export const en = {
   conversationFirst: "What do you want to talk about?",
   conversationEngine: "Use for this conversation",
   conversationKind: "Conversation",
+  newsMemory: "Memory updated",
+  newsSoul: "Personality updated",
+  newsName: "Name updated",
+  newsNow: "Now called {name}",
+  newsReread: "Too much changed to list here.",
+  newsDeleted: "Deleted",
 }
 
 export const zh: typeof en = {
@@ -45,4 +51,10 @@ export const zh: typeof en = {
   conversationFirst: "想聊什么？",
   conversationEngine: "用于这个对话",
   conversationKind: "对话",
+  newsMemory: "记忆已更新",
+  newsSoul: "性格已更新",
+  newsName: "名字已更新",
+  newsNow: "现在叫 {name}",
+  newsReread: "改动太多，这里不列了。",
+  newsDeleted: "已删除",
 }
