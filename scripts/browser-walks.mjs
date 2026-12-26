@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 
 import { spawnSync } from "node:child_process"
-import { appendFileSync, existsSync, mkdirSync, openSync, readFileSync } from "node:fs"
+import { appendFileSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync } from "node:fs"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
-import { collect, countText } from "./walk-crashes.mjs"
+import { KNOWN_CRASH, afterRerun, collect, countText, onlyKnownCrash } from "./walk-crashes.mjs"
 
 const LIST = fileURLToPath(new URL("../packages/rove-harness/e2e/walks.tsv", import.meta.url))
 const HARNESS = "packages/rove-harness"
@@ -123,45 +123,60 @@ async function plan() {
   output("shards", JSON.stringify(found))
 }
 
+async function walkOnce({ name, id, floor, command, counts }) {
+  const shots = join(process.env.WALK_OUT, id)
+  mkdirSync(shots, { recursive: true })
+  const log = openSync(join(shots, "log.txt"), "w")
+  const began = Date.now()
+  const env = { ...process.env }
+  for (const key of ["ROVE_DOCS_SHOTS", "ROVE_FILES_SHOTS", "ROVE_FILE_BACK_SHOTS", "ROVE_BACK_SWIPE_SHOTS"])
+    env[key] = shots
+  const { status, signal } = spawnSync(
+    "timeout",
+    ["-k", "10", String(LIMIT_SECONDS), "bash", "-c", command.replaceAll("/tmp/shots", shots)],
+    { cwd: HARNESS, env, stdio: ["ignore", log, log] },
+  )
+  const seconds = Math.round((Date.now() - began) / 1000)
+  const text = withoutPaths(readFileSync(join(shots, "log.txt"), "utf8"), {
+    workspace: process.cwd(),
+    home: process.env.HOME,
+  })
+  const { state, said, steps } = resultOf({ status, signal, text, floor, counts })
+  if (state === "red") console.log(`::group::${id} ${said}\n${text.split("\n").slice(-80).join("\n")}\n::endgroup::`)
+  const crashes = await collect(shots, Math.ceil(began / 1000))
+  const did = stepsText(steps, floor)
+  console.log(`${id} ${said}, steps: ${did}, ${seconds}s, browser crashes: ${countText(crashes)}`)
+  const row = (run) => `| ${name} | ${run} | ${said} | ${did} | ${seconds} | ${countText(crashes)} |`
+  return { state, said, log: text, row, ...crashes }
+}
+
 async function run() {
-  const out = process.env.WALK_OUT
   const rows = ["| walk | run | result | steps | seconds | browser crashes |", "|---|---|---|---|---|---|"]
   const old = []
   const loose = []
+  const rerun = []
   let failed = 0
   const counts = existsSync(join(HARNESS, "e2e/steps.ts"))
   const list = counts ? readWalks(readFileSync(join(HARNESS, "e2e/walks.tsv"), "utf8")) : []
+  const kept = join(process.env.HOME, ".cache/ms-playwright")
+  const browsers = existsSync(kept) ? readdirSync(kept) : []
   for (const { name, run, steps, command } of JSON.parse(process.env.WALKS)) {
     const id = `${name}.${run}`
-    const shots = join(out, id)
-    mkdirSync(shots, { recursive: true })
-    const log = openSync(join(shots, "log.txt"), "w")
-    const began = Date.now()
-    const env = { ...process.env }
-    for (const key of ["ROVE_DOCS_SHOTS", "ROVE_FILES_SHOTS", "ROVE_FILE_BACK_SHOTS", "ROVE_BACK_SWIPE_SHOTS"])
-      env[key] = shots
-    const { status, signal } = spawnSync(
-      "timeout",
-      ["-k", "10", String(LIMIT_SECONDS), "bash", "-c", command.replaceAll("/tmp/shots", shots)],
-      { cwd: HARNESS, env, stdio: ["ignore", log, log] },
-    )
-    const seconds = Math.round((Date.now() - began) / 1000)
-    const text = withoutPaths(readFileSync(join(shots, "log.txt"), "utf8"), {
-      workspace: process.cwd(),
-      home: process.env.HOME,
-    })
     const floor = list.find((walk) => walk.name === name)?.steps ?? steps
-    const { state, said, steps: count } = resultOf({ status, signal, text, floor, counts })
-    if (state === "old") old.push(id)
-    if (state === "ok" && !floor) loose.push(id)
-    if (state === "red") {
+    const first = await walkOnce({ name, id, floor, command, counts })
+    rows.push(first.row(run))
+    if (first.state === "old") old.push(id)
+    if (first.state === "ok" && !floor) loose.push(id)
+    if (first.state !== "red") continue
+    if (!onlyKnownCrash({ ...first, browsers })) {
       failed++
-      console.log(`::group::${id} ${said}\n${text.split("\n").slice(-80).join("\n")}\n::endgroup::`)
+      continue
     }
-    const crashes = countText(await collect(shots, Math.ceil(began / 1000)))
-    const did = stepsText(count, floor)
-    console.log(`${id} ${said}, steps: ${did}, ${seconds}s, browser crashes: ${crashes}`)
-    rows.push(`| ${name} | ${run} | ${said} | ${did} | ${seconds} | ${crashes} |`)
+    const again = await walkOnce({ name, id: `${id}.again`, floor, command, counts })
+    rows.push(again.row(`${run}, again`))
+    const { red, text } = afterRerun(first, again)
+    if (red) failed++
+    rerun.push(`${id}: ${text}`)
   }
   summary(rows.join("\n"))
   for (const [ids, what] of [
@@ -173,6 +188,14 @@ async function run() {
       console.log(`::warning::${text}`)
       summary(`\n${text}`)
     }
+  if (rerun.length) {
+    const text = [
+      `Run once more because of a known crash in ${KNOWN_CRASH.browser} (${KNOWN_CRASH.packaged}):`,
+      ...rerun,
+    ]
+    console.log(`::warning::${text.join(" ")}`)
+    summary(`\n${text.join("\n- ")}`)
+  }
   process.exitCode = failed ? 1 : 0
 }
 
