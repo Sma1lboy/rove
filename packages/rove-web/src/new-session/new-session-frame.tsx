@@ -227,13 +227,13 @@ export function ActionCard({
   const grow = useGrow(prompt, area)
   const returnField = useReturnField(grow)
   const field = usePromptField({ onChange: setPrompt, onEnter: () => area.current?.form?.requestSubmit() })
-  const { attachments, attach, remove } = uploads
+  const { attachments, attach, remove, retry } = uploads
   useEffect(() => {
     if (!count && window.matchMedia("(pointer: fine)").matches) area.current?.focus()
   }, [count])
   return (
     <div className={C.CARD}>
-      <AttachmentThumbs attachments={attachments} onRemove={remove} returnFocus={area} />
+      <AttachmentThumbs attachments={attachments} onRemove={remove} onRetry={retry} returnFocus={area} />
       <div className={C.PROMPT_BOX}>
         <textarea
           ref={picker ? returnField : grow}
