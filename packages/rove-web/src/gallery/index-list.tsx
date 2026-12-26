@@ -38,7 +38,7 @@ export function IndexList() {
           <ToolbarSearch label="Find a component" value={find} onChange={setFind} />
         </span>
       </header>
-      <div className="gap-x-6 sm:columns-2">
+      <div className="gap-x-6 sm:columns-2 [content-visibility:auto] [contain-intrinsic-size:auto_4000px]">
         {[...INVENTORY].map(([name, entries]) => {
           const rows = entries.filter(keep(which, find))
           const on = open.includes(name) || (find !== "" && rows.length > 0)
