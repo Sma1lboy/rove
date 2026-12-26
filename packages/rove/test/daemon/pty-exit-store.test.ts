@@ -152,6 +152,24 @@ describe("pty exit store", () => {
     expect(records["burst::tab-49"]).toBeDefined()
   })
 
+  it("keeps 50 diagnostics even after more than 50 requested closes", () => {
+    const reasons = ["owner-stop", "rove-replace", "rove-update"] as const
+    for (let i = 0; i < 50; i++) {
+      const exit = { code: i ? 1 : null, signal: i ? null : "SIGTERM", at: new Date(i).toISOString() }
+      recordPtyExit(endInfo({ key: `failed::tab-${i}`, exit }), path)
+    }
+    for (let i = 0; i < 51; i++) {
+      const exit = { code: 0, signal: null, at: new Date(100 + i).toISOString() }
+      recordPtyExit(endInfo({ key: `closed::tab-${i}`, exit, reason: reasons[i % reasons.length] }), path)
+    }
+    const records = readPtyExitRecords(path)
+    expect(records["failed::tab-0"]?.reason).toBe("external-signal")
+    expect(records["failed::tab-1"]?.reason).toBe("engine-crash")
+    expect(records["closed::tab-0#closed"]).toBeUndefined()
+    expect(records["closed::tab-50#closed"]?.reason).toBe("rove-update")
+    expect(Object.keys(records)).toHaveLength(100)
+  })
+
   it("a corrupt or missing file reads as empty and recovers on next write", () => {
     expect(readPtyExitRecords(path)).toEqual({})
     writeFileSync(path, "{not json", "utf8")

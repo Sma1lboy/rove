@@ -25,7 +25,7 @@ export interface PtyExitRecord {
   readonly atStart?: true
 }
 
-const MAX_RECORDS = 50
+const MAX_PER_KIND = 50
 const TAIL_LINES = 40
 const TAIL_LINE_CHARS = 500
 
@@ -226,9 +226,11 @@ function editRecords(path: string, edit: (records: Record<string, PtyExitRecord>
       throw new Error(`pty-exits store is unreadable (${path}) — refusing to overwrite it`)
     const records = store.records
     edit(records)
+    let requested = 0
+    let diagnostics = 0
     const newest = Object.entries(records)
       .sort(([, a], [, b]) => compareByExitAtDesc(a, b))
-      .slice(0, MAX_RECORDS)
+      .filter(([, record]) => (requestedExit(record) ? ++requested : ++diagnostics) <= MAX_PER_KIND)
     const tmp = `${path}.tmp-${process.pid}-${randomUUID()}`
     writeFileSync(tmp, JSON.stringify(Object.fromEntries(newest), null, 2), {
       encoding: "utf8",

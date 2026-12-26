@@ -34,7 +34,7 @@ Revoke an unrecognized device with `rove --web --revoke-device <name>`.
 
 Two bounded recovery stores live under `~/.rove/`:
 
-- **`pty-exits.json`** holds up to 50 recent exit records, also shown as `sessionExits` in `rove api inspect`. Check `reason` for a bot update (`rove-update`), requested stop (`owner-stop`), replacement (`rove-replace`), external signal (`external-signal`), or failure (`engine-crash`). An unknown exit stays `unknown`. Requested closes keep no terminal text and survive a restart under `<key>#closed`. Abnormal exits keep up to 40 lines. Signals sent by the PTY host appear in `pty.log` under `[pty-signal]`.
+- **`pty-exits.json`** keeps the latest 50 diagnostics and the latest 50 requested closes separately. Both appear in `sessionExits` in `rove api inspect`. Check `reason` for a bot update (`rove-update`), requested stop (`owner-stop`), replacement (`rove-replace`), external signal (`external-signal`), or failure (`engine-crash`). An unknown exit stays `unknown`. Requested closes keep no terminal text and survive a restart under `<key>#closed`. Abnormal exits keep up to 40 lines. Signals sent by the PTY host appear in `pty.log` under `[pty-signal]`.
 - **`pty-sessions/`:** frozen metadata and scrollback rings for reboot/crash restore (deleted on tab close, session delete, or `rove reset`).
 
 Both can contain visible terminal text. Protect `~/.rove/` like shell history and engine transcripts.
