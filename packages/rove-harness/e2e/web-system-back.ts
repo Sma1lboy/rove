@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process"
 import { readFile, writeFile } from "node:fs/promises"
 import { join } from "node:path"
-import type { BrowserContext, Page } from "@playwright/test"
+import type { Browser, BrowserContext, Page } from "@playwright/test"
 import { ENGINE, button, conflict, field, hand, has, long, panel, shown, words } from "./cross/page.ts"
 import { PHONE, type Step, WIDE, WRITER, address, check, home, pick, shoot, until, visit, walk } from "./docs/stand.ts"
 import { skip } from "./steps.ts"
@@ -443,7 +443,7 @@ async function places(context: BrowserContext, A: string): Promise<void> {
 async function real(context: BrowserContext, A: string): Promise<void> {
   if (!process.env.ROVE_WALK_HEADED) return skip("real keys, they need ROVE_WALK_HEADED, X and xdotool")
   const read = async (page: Page, expression: string) => {
-    const cdp = await context.newCDPSession(page)
+    const cdp = await page.context().newCDPSession(page)
     const { result } = await cdp.send("Runtime.evaluate", { expression, returnByValue: true })
     await cdp.detach()
     return result.value as unknown
@@ -455,8 +455,8 @@ async function real(context: BrowserContext, A: string): Promise<void> {
   }
   const list = (page: Page) => read(page, `[...document.querySelectorAll("[data-row]")].filter((row) => row.getClientRects().length).length > 3`)
   const { origin, hash } = new URL(address())
-  const enter = async () => {
-    const page = await context.newPage()
+  const enter = async (within = context) => {
+    const page = await within.newPage()
     await page.goto(`${origin}/build.json`)
     await page.goto(`${origin}/?task=${A}${hash}`)
     await page.bringToFront()
@@ -484,7 +484,8 @@ async function real(context: BrowserContext, A: string): Promise<void> {
   await press(again, "alt+Left")
   say("and the next one leaves", !inRove(again))
   await again.close()
-  const typed = await enter()
+  const touch = await (context.browser() as Browser).newContext({ viewport: null, hasTouch: true })
+  const typed = await enter(touch)
   await press(typed, "alt+Left")
   await keepsUnsent(typed, () => press(typed, "alt+Left", "alt+Left"), "two real Back presses")
 }
