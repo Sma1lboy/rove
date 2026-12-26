@@ -31,13 +31,13 @@ func TestRecentFilesAndSearchFocus(t *testing.T) {
 		t.Fatalf("focus search: %v", err)
 	}
 	tt.Frame()
-	if !s.searchOpen || !tt.HasText("最近") || !tt.HasText("a.go") || tt.HasText("所有文件") {
+	if !s.searchOpen || !tt.HasText("最近") || !tt.HasText("a.go") || tt.HasText("全部文件") {
 		t.Fatalf("recent list not shown: open=%v texts=%q", s.searchOpen, tt.Texts())
 	}
 	// Escape closes the empty search and brings the tree back.
 	tt.Key(0, ui.KeyEscape)
 	tt.Frame()
-	if s.searchOpen || !tt.HasText("所有文件") {
+	if s.searchOpen || !tt.HasText("全部文件") {
 		t.Fatalf("escape did not close search: %q", tt.Texts())
 	}
 	// Recent order keeps the newest first and open dedupes.

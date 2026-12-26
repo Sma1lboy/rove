@@ -209,6 +209,8 @@ type Model struct {
 	mdOpts  markdown.Options
 }
 
+var lastApp *state.App
+
 var (
 	modelsMu sync.Mutex
 	models   = map[*state.App]*Model{}
@@ -482,6 +484,7 @@ func (m *Model) touched() {
 	case panelChanges:
 		m.loadDiffFiles(s, true)
 		m.requestDoc(s, true)
+		m.loadNotes(s)
 	}
 }
 

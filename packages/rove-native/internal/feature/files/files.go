@@ -23,7 +23,7 @@ func Register(r *feature.Registry) {
 	})
 	r.AddPanel(feature.Panel{
 		ID:    "changes",
-		Title: func() string { return i18n.T("files.changesTitle") },
+		Title: changesPanelTitle,
 		Icon:  "file",
 		View:  viewChanges,
 	})
@@ -42,6 +42,24 @@ func Register(r *feature.Registry) {
 	registerComposerBridge(r)
 }
 
+func changesPanelTitle() string {
+	modelsMu.Lock()
+	app := lastApp
+	var m *Model
+	if app != nil {
+		m = models[app]
+	}
+	modelsMu.Unlock()
+	if m == nil || m.taskID == "" {
+		return i18n.T("files.changesTitle")
+	}
+	s := m.sessions[m.taskID]
+	if s == nil {
+		return i18n.T("files.changesTitle")
+	}
+	return scopeName(s)
+}
+
 func togglePanel(id string) func(*state.App) {
 	return func(app *state.App) {
 		if app.RightPanel.Peek() == id {
@@ -52,9 +70,15 @@ func togglePanel(id string) func(*state.App) {
 	}
 }
 
-func viewFiles(app *state.App, _ *feature.Registry) { view(app, modelFor(app), panelFiles) }
+func viewFiles(app *state.App, _ *feature.Registry) {
+	lastApp = app
+	view(app, modelFor(app), panelFiles)
+}
 
-func viewChanges(app *state.App, _ *feature.Registry) { view(app, modelFor(app), panelChanges) }
+func viewChanges(app *state.App, _ *feature.Registry) {
+	lastApp = app
+	view(app, modelFor(app), panelChanges)
+}
 
 func view(app *state.App, m *Model, kind panelKind) {
 	c := ui.Current()

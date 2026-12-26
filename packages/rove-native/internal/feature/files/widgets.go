@@ -202,14 +202,14 @@ func errorRow(app *state.App, msg func() string, retry func(), key string, top, 
 // followed by 12px muted text. The first fact drops the column, as the
 // toolbar's -ml-4.5 does.
 func factLine(app *state.App, first bool, text func() string) ui.Element {
-	return ui.Row().Style(s.Align(s.Center), s.NoShrink(true)).Children(func() {
+	return ui.Row().Style(s.Align(s.Center)).Children(func() {
 		if !first {
 			ui.Box().Style(s.Width(18), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
 				ui.Text("·").Style(s.FontSize(12), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }))
 			})
 		}
 		ui.Text(text).Style(
-			s.FontSize(12), s.SingleLine(true),
+			s.FontSize(12), s.Wrap(true),
 			s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 		)
 	})

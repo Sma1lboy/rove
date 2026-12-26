@@ -13,7 +13,7 @@ var zh = map[string]string{
 	"files.cmdFiles":             "文件面板",
 	"files.cmdChanges":           "改动面板",
 	"files.docLabel":             "改动",
-	"files.all":                  "所有文件",
+	"files.all":                  "全部文件",
 	"files.fold":                 "折叠 %s",
 	"files.unfold":               "展开 %s",
 	"files.foldAll":              "全部折叠",

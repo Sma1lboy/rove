@@ -62,22 +62,23 @@ func changesFacts(app *state.App, m *Model, sess *session) {
 		return
 	}
 	files := len(sess.doc.blocks)
-	ui.Row().Style(s.Width(s.Fill), s.Height(24), s.Align(s.Center), s.Gap(4)).Children(func() {
-		factLine(app, true, func() string {
-			sess.rev.Get()
-			if files == 1 {
-				return fmt.Sprintf(i18n.T("files.totalsOne"), sess.doc.added, sess.doc.removed)
-			}
-			return fmt.Sprintf(i18n.T("files.totals"), files, sess.doc.added, sess.doc.removed)
+	ui.Row().Style(s.Width(s.Fill), s.MinHeight(24), s.Align(s.Center), s.Gap(8)).Children(func() {
+		ui.Row().Style(s.Grow(1), s.MinWidth(0), s.Wrap(true), s.Gap(4), s.Align(s.Center)).Children(func() {
+			factLine(app, true, func() string {
+				sess.rev.Get()
+				if files == 1 {
+					return fmt.Sprintf(i18n.T("files.totalsOne"), sess.doc.added, sess.doc.removed)
+				}
+				return fmt.Sprintf(i18n.T("files.totals"), files, sess.doc.added, sess.doc.removed)
+			})
+			factLine(app, false, func() string {
+				sess.rev.Get()
+				return fmt.Sprintf(i18n.T("files.viewedCount"), m.viewedCount(sess), files)
+			})
+			ui.Show(func() bool { return len(sess.doc.blocks) >= 2 }, func() {
+				factLine(app, false, func() string { sess.rev.Get(); return shapeText(sess.doc.blocks) })
+			}, func() {})
 		})
-		factLine(app, false, func() string {
-			sess.rev.Get()
-			return fmt.Sprintf(i18n.T("files.viewedCount"), m.viewedCount(sess), files)
-		})
-		ui.Show(func() bool { return len(sess.doc.blocks) >= 2 }, func() {
-			factLine(app, false, func() string { sess.rev.Get(); return shapeText(sess.doc.blocks) })
-		}, func() {})
-		ui.Box().Style(s.Grow(1))
 		if files > 1 {
 			iconButton(app, "file-next", "files.nextFile", "changes-next", func() { m.nextFile(sess) })
 			ui.Show(func() bool { sess.rev.Get(); return m.allFolded(sess) }, func() {
@@ -123,6 +124,7 @@ func scopeMenu(app *state.App, m *Model, sess *session) ui.Element {
 func menuItemStyle(app *state.App, hover *ui.Signal[bool]) []s.Attr {
 	return []s.Attr{
 		s.Height(28), s.Width(s.Fill), s.Padding(0, 8), s.Radius(6),
+		s.Direction(s.Horizontal), s.Justify(s.Start),
 		s.Align(s.Center), s.Gap(8), s.Cursor(s.CursorPointer),
 		s.Background(func() s.Color {
 			if hover.Get() {
@@ -329,8 +331,9 @@ func turnList(app *state.App, m *Model, sess *session) {
 
 func layoutMenu(app *state.App, m *Model, sess *session) ui.Element {
 	open := ui.NewSignal(false)
-	cur := func() int { return sess.layout.Get() }
+	cur := func() int { return sess.layout.Peek() }
 	label := func() string {
+		sess.layout.Get()
 		if editor.DiffLayout(cur()) == editor.DiffSplit {
 			return i18n.T("files.layoutSplitLabel")
 		}
