@@ -123,7 +123,8 @@
       "autoStatus": false,
       "dispatcher": false,
       "updateChannel": "latest",
-      "updateNotify": true
+      "updateNotify": true,
+      "directLink": true
     },
     "options": {
       "locale": ["en", "zh"],

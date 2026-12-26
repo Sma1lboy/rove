@@ -116,7 +116,7 @@ export function relayHolder(
 }
 
 export function relayIngressDeps(deps: BridgeDeps): BridgeDeps {
-  const { access: _cloudflaredOnly, ...rest } = deps
+  const { access: _cloudflaredOnly, direct: _domainOnly, ...rest } = deps
   return {
     ...rest,
     tokenInQuery: true,

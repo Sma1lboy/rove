@@ -24,6 +24,7 @@ export interface ConnView {
   readonly state: ConnState
   readonly hello: Hello | null
   readonly failures: number
+  readonly direct?: boolean
 }
 
 export class BridgeRequestError extends Error {

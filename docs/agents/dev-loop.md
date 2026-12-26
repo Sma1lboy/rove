@@ -98,6 +98,8 @@ The owner's machine only. The owner's live web is the test build: rove-web.sma1l
 
 `bun --filter rove-harness e2e:preview-origin` (same build) opens Rove at this computer's network address in Chromium and WebKit and checks that previews are isolated from each other. It also runs a real Vite server with hot reload and a cookie login, across a bridge restart. `e2e:preview-https` does the same behind https, with one host name and with `--preview-host`. `e2e:preview-relay` does it through a local relay Worker and a local `rove-preview` Worker. `ROVE_PREVIEW_ONLY=chromium|webkit`, `ROVE_PREVIEW_SHOTS=<dir>`. None is a `pre-pr` gate.
 
+`bun --filter rove-harness e2e:direct` (same build) opens Rove behind https with 40 ms of added delay and checks the direct connection: starting, dying mid-reply, coming back, the setting, a signed-out device, and long messages through a 1280-byte network. `ROVE_WALK_BROWSER=chromium|webkit|firefox` runs one, `ROVE_DIRECT_SHOTS=<dir>` saves screenshots. Not a `pre-pr` gate.
+
 `bun --filter rove-harness e2e:preview-links` follows links and sends forms in two previews at once, through the real port proxy and service worker. It needs no build. In Chromium it runs a second time with the empty `clientId` Safari gives; `ROVE_WALK_BROWSER=webkit` runs it in WebKit. Not a `pre-pr` gate.
 
 ## Finding files and searching text
