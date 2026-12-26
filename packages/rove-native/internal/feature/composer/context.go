@@ -286,11 +286,11 @@ func contextChip(app *state.App, h feature.ComposerHandle) {
 			ui.Column().Style(s.Width(s.Fill), s.Padding(4, 8, 4, 8), s.Gap(8)).Children(func() {
 				ui.Row().Style(s.Width(s.Fill), s.Align(s.Baseline), s.Gap(8)).Children(func() {
 					ui.Text(func() string { return contextSummary(sc.contextSig.Get()) }).Style(
-						s.FontSize(13), s.FontWeight(s.Medium), s.Grow(1),
+						s.FontSize(typeScale(app).Body), s.FontWeight(s.Medium), s.Grow(1),
 						s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 					)
 					ui.Text(func() string { return contextCapacity(sc.contextSig.Get()) }).Style(
-						s.FontSize(12), s.Shrink(0),
+						s.FontSize(typeScale(app).Meta), s.Shrink(0),
 						s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 					)
 				})
@@ -320,7 +320,7 @@ func contextChip(app *state.App, h feature.ComposerHandle) {
 							row := r
 							ui.Row().Style(s.Width(s.Fill), s.Height(26), s.Gap(8), s.Align(s.Center)).Children(func() {
 								ui.Text(func() string { return contextLabel(row) }).Style(
-									s.FontSize(12), s.Grow(1), s.SingleLine(true),
+									s.FontSize(typeScale(app).Meta), s.Grow(1), s.SingleLine(true),
 									s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 								)
 								ui.Text(func() string {
@@ -331,7 +331,7 @@ func contextChip(app *state.App, h feature.ComposerHandle) {
 									}
 									return about + tokensText(row.Tokens)
 								}).Style(
-									s.FontSize(12), s.Shrink(0),
+									s.FontSize(typeScale(app).Meta), s.Shrink(0),
 									s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 								)
 								ui.Text(func() string {
@@ -351,7 +351,7 @@ func contextChip(app *state.App, h feature.ComposerHandle) {
 									}
 									return percentText(row.Tokens / base * 100)
 								}).Style(
-									s.FontSize(12), s.Shrink(0), s.Width(48), s.TextAlign(s.End),
+									s.FontSize(typeScale(app).Meta), s.Shrink(0), s.Width(48), s.TextAlign(s.End),
 									s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 								)
 							})
@@ -363,14 +363,14 @@ func contextChip(app *state.App, h feature.ComposerHandle) {
 					return !contextDetailed(m)
 				}, func() {
 					ui.Text(func() string { return i18n.T("composer.contextProbing") }).Style(
-						s.FontSize(12),
+						s.FontSize(typeScale(app).Meta),
 						s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 					)
 				}, func() {})
 				ui.Text(func() string {
 					return contextNote(sc.contextSig.Get(), engineLabel(app, sc, h.TaskID()))
 				}).Style(
-					s.FontSize(12), s.LineHeight(1.4),
+					s.FontSize(typeScale(app).Meta), s.LineHeight(1.4),
 					s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 				)
 			})

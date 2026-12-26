@@ -1,6 +1,7 @@
 package browser
 
 import (
+	"math"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -10,6 +11,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/bridge"
+	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
 	"rove-native/internal/state"
 )
@@ -275,7 +277,7 @@ func TestBrowserPanelUI(t *testing.T) {
 	defer forgetManager(app)
 	tt := ui.NewTester(func() { viewBrowser(app, nil) }, 900, 720)
 	tt.Frame()
-	if !tt.HasText(i18n.T("browser.empty")) {
+	if !tt.HasText(i18n.T("browser.emptyPorts")) {
 		t.Fatalf("blank page missing: %q", tt.Texts())
 	}
 	if !tt.HasText(i18n.T("browser.newTab")) {
@@ -327,7 +329,7 @@ func TestBrowserPanelUI(t *testing.T) {
 	}
 	app.Selected.Set("t2")
 	tt.Frame()
-	if !tt.HasText(i18n.T("browser.empty")) {
+	if !tt.HasText(i18n.T("browser.emptyPorts")) {
 		t.Fatalf("t2 blank page missing: %q", tt.Texts())
 	}
 	if len(m.sessionFor("t2").list()) != 1 {
@@ -365,6 +367,195 @@ func TestNarrowToolbarAndMoreMenu(t *testing.T) {
 	tt.Frame()
 	if !tt.HasText(i18n.T("browser.openExternal")) || !tt.HasText(i18n.T("browser.handToAgent")) {
 		t.Fatalf("More menu items missing: %q", tt.Texts())
+	}
+	if !tt.HasText(i18n.T("browser.annotate")) || !tt.HasText(i18n.T("browser.pick")) {
+		t.Fatalf("markup and pick actions missing from More: %q", tt.Texts())
+	}
+}
+
+func TestActivityPillAndActionLabel(t *testing.T) {
+	app, m := testApp(t)
+	defer forgetManager(app)
+	s := m.sessionFor("t1")
+	tb := s.activeTab()
+	m.loadURL(tb, "example.com")
+	m.updateTab(tb, func(tv *tabView) { tv.Action = "click"; tv.ActionAt = 1 })
+	tt := ui.NewTester(func() { viewBrowser(app, nil) }, 900, 720)
+	tt.Frame()
+	if !tt.HasText(i18n.T("browser.actionClick")) {
+		t.Fatalf("activity pill missing: %q", tt.Texts())
+	}
+	if got := actionLabel("eval"); got != i18n.T("browser.actionRead") {
+		t.Fatalf("actionLabel(eval) = %q", got)
+	}
+}
+
+func TestFormatPickTextAndAnnotateConfig(t *testing.T) {
+	p := pickedElement{
+		URL: "https://example.com/app", Selector: "#go", Tag: "button",
+		Attrs: map[string]string{"id": "go", "class": "primary"},
+		Text:  "Go now", Rect: pickRect{X: 10, Y: 20, Width: 80, Height: 30},
+		Viewport: pickViewport{Width: 345, Height: 702},
+	}
+	got := formatPickText(p)
+	want := "Picked element on https://example.com/app\nselector: #go\nelement: <button id=\"go\" class=\"primary\">\ntext: \"Go now\"\nbox: 80×30 at (10, 20) in a 345×702 viewport\n"
+	if got != want {
+		t.Fatalf("formatPickText =\n%s\nwant\n%s", got, want)
+	}
+	if host := fileHost("http://127.0.0.1:47998/page/home"); host != "127.0.0.1" {
+		t.Fatalf("fileHost = %q", host)
+	}
+	app, _ := testApp(t)
+	defer forgetManager(app)
+	if expr := buildAnnotateExpr(app); strings.Contains(expr, "__CONFIG__") || !strings.Contains(expr, i18n.T("browser.addToChat")) {
+		t.Fatalf("annotate script did not receive localized config")
+	}
+	if expr := buildPickExpr(app); strings.Contains(expr, "__CONFIG__") || !strings.Contains(expr, `"meta"`) {
+		t.Fatalf("pick script did not receive overlay type config")
+	}
+}
+
+func TestSanitizePickRejectsHostilePageData(t *testing.T) {
+	long := strings.Repeat("x", 2500)
+	hostile := pickedElement{
+		URL:      "https://evil.example/steal",
+		Selector: "div\n\x00" + long,
+		Tag:      "button\r\n\x00" + strings.Repeat("T", 200),
+		Attrs: map[string]string{
+			"id":         "id\n\x00" + strings.Repeat("a", 300),
+			"role":       "button\r\n",
+			"aria-label": "\x00\n" + strings.Repeat("b", 300),
+			"class":      strings.Repeat("c", 120) + "\n\x07",
+			"onclick":    "alert(1)",
+		},
+		Text:      "hello\nworld\t\x00" + strings.Repeat("z", 400),
+		Component: "Widget\n\x00" + strings.Repeat("C", 300),
+		Source:    "https://evil.example/x.js:1\r\n" + strings.Repeat("s", 500),
+		Rect:      pickRect{X: math.NaN(), Y: -50, Width: math.Inf(1), Height: 99999},
+		Viewport:  pickViewport{Width: 1e9, Height: math.NaN()},
+	}
+	got := sanitizePick(hostile, "http://localhost:47998/page/home", 345, 702)
+	if got.URL != "http://localhost:47998/page/home" {
+		t.Fatalf("url = %q, want WebView URL", got.URL)
+	}
+	if len([]rune(got.Selector)) > 1000 || strings.ContainsAny(got.Selector, "\n\r\x00") {
+		t.Fatalf("selector not bounded/clean: len=%d", len([]rune(got.Selector)))
+	}
+	if len([]rune(got.Tag)) > 60 || strings.ContainsAny(got.Tag, "\n\r\x00") {
+		t.Fatalf("tag not bounded/clean: %q", got.Tag)
+	}
+	if _, ok := got.Attrs["onclick"]; ok {
+		t.Fatalf("unknown attr kept: %v", got.Attrs)
+	}
+	for k, v := range got.Attrs {
+		if strings.ContainsAny(v, "\n\r\t\x00\x07") {
+			t.Fatalf("attr %q contains control chars: %q", k, v)
+		}
+		if k == "class" {
+			if len([]rune(v)) > 81 || !strings.HasSuffix(v, "…") {
+				t.Fatalf("class not truncated like original: len=%d", len([]rune(v)))
+			}
+		} else if len([]rune(v)) > 120 {
+			t.Fatalf("attr %q too long: %d", k, len([]rune(v)))
+		}
+	}
+	if got.Attrs["role"] != "button" {
+		t.Fatalf("role = %q", got.Attrs["role"])
+	}
+	if len([]rune(got.Text)) > 201 || !strings.HasSuffix(got.Text, "…") || strings.ContainsAny(got.Text, "\n\r\t\x00") {
+		t.Fatalf("text not bounded/clean: len=%d", len([]rune(got.Text)))
+	}
+	if len([]rune(got.Component)) > 200 || len([]rune(got.Source)) > 400 || strings.ContainsAny(got.Component+got.Source, "\n\r\t\x00") {
+		t.Fatalf("component/source not bounded/clean: %q %q", got.Component, got.Source)
+	}
+	if got.Rect.X < 0 || got.Rect.Y < 0 || got.Rect.X+got.Rect.Width > 345 || got.Rect.Y+got.Rect.Height > 702 {
+		t.Fatalf("rect outside viewport: %+v", got.Rect)
+	}
+	if got.Rect.X != 0 || got.Rect.Y != 0 || got.Rect.Width != 0 || got.Rect.Height != 702 {
+		t.Fatalf("clamped rect = %+v, want 0,0 0x702", got.Rect)
+	}
+	if got.Viewport.Width != 345 || got.Viewport.Height != 702 {
+		t.Fatalf("viewport = %+v", got.Viewport)
+	}
+	formatted := formatPickText(got)
+	if strings.Contains(formatted, "Picked element on https://evil.example") || strings.ContainsAny(formatted, "\x00\r\t") {
+		t.Fatalf("formatted pick leaked hostile data: %q", formatted)
+	}
+	if !strings.Contains(formatted, "Picked element on http://localhost:47998/page/home") {
+		t.Fatalf("formatted pick missing WebView URL: %q", formatted)
+	}
+}
+
+func TestDeliveryKeepsOriginalSessionWhenSwitchedMidUpload(t *testing.T) {
+	currentTask, currentTab := "t2", "tab-2"
+	key := func(task, tab string) string { return task + "::" + tab }
+	drafts := map[string]string{key("t2", "tab-2"): "unsent"}
+	atts := map[string][]feature.Attachment{}
+	focus := 0
+	h := feature.ComposerHandle{
+		TaskID: func() string { return currentTask },
+		TabID:  func() string { return currentTab },
+		InsertForTab: func(task, tab, text string) {
+			drafts[key(task, tab)] += text
+		},
+		Insert: func(text string) { drafts[key(currentTask, currentTab)] += text },
+		AddAttachmentForTab: func(task, tab string, a feature.Attachment) {
+			atts[key(task, tab)] = append(atts[key(task, tab)], a)
+		},
+		Focus: func() { focus++ },
+	}
+	if !deliverPickToComposer(h, "t1", "tab-1", "Picked element\n", "element-127.0.0.1.png", "/tmp/e.png", "image") {
+		t.Fatal("pick delivery reported no composer")
+	}
+	if drafts[key("t1", "tab-1")] != "Picked element\n" || drafts[key("t2", "tab-2")] != "unsent" {
+		t.Fatalf("drafts after pick delivery: %v", drafts)
+	}
+	if len(atts[key("t1", "tab-1")]) != 1 || len(atts[key("t2", "tab-2")]) != 0 || focus != 0 {
+		t.Fatalf("pick delivery atts=%v focus=%d", atts, focus)
+	}
+	if !deliverAnnotateToComposer(h, "t1", "tab-1", "browser-127.0.0.1.png", "/tmp/a.png", "image") {
+		t.Fatal("annotate delivery reported no composer")
+	}
+	if len(atts[key("t1", "tab-1")]) != 2 || len(atts[key("t2", "tab-2")]) != 0 || focus != 0 {
+		t.Fatalf("annotate delivery atts=%v focus=%d", atts, focus)
+	}
+	currentTask, currentTab = "t1", "tab-2"
+	if !deliverPickToComposer(h, "t1", "tab-1", "second\n", "element-127.0.0.1.png", "/tmp/e2.png", "image") {
+		t.Fatal("pick delivery while another tab of same task is shown failed")
+	}
+	if focus != 0 || drafts[key("t1", "tab-1")] != "Picked element\nsecond\n" || drafts[key("t1", "tab-2")] != "" {
+		t.Fatalf("other-tab delivery focus=%d drafts=%v", focus, drafts)
+	}
+	currentTab = "tab-1"
+	if !deliverPickToComposer(h, "t1", "tab-1", "third\n", "element-127.0.0.1.png", "/tmp/e3.png", "image") {
+		t.Fatal("pick delivery on current tab failed")
+	}
+	if focus != 1 || len(atts[key("t1", "tab-1")]) != 4 {
+		t.Fatalf("current-tab delivery focus=%d atts=%v", focus, atts)
+	}
+}
+
+func TestBlankTabListsTaskPorts(t *testing.T) {
+	app, m := testApp(t)
+	defer forgetManager(app)
+	s := m.sessionFor("t1")
+	s.ports.Set([]pagePort{
+		{Port: 5173, URL: "http://localhost:5173/", Command: "vite dev"},
+		{Port: 3000, URL: "http://localhost:3000/", Command: "bun server"},
+	})
+	tt := ui.NewTester(func() { viewBrowser(app, nil) }, 900, 720)
+	tt.Frame()
+	if !tt.HasText("vite dev") || !tt.HasText(":5173") || !tt.HasText("bun server") {
+		t.Fatalf("port rows missing: %q", tt.Texts())
+	}
+	if !tt.HasText(i18n.T("browser.empty")) {
+		t.Fatalf("port hint missing: %q", tt.Texts())
+	}
+	if err := tt.Click("vite dev :5173"); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.activeTab().cur().URL; got != "http://localhost:5173/" {
+		t.Fatalf("clicked port url = %q", got)
 	}
 }
 

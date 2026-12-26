@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"rove-native/internal/i18n"
+	"rove-native/internal/state"
 )
 
 const (
@@ -88,40 +89,7 @@ func AttentionKey(a Attention) string {
 }
 
 func AvailableAttention(p Payload, tabs map[string][]Tab) []Attention {
-	live := map[string]bool{}
-	for _, t := range p.Tasks {
-		if !t.Deleting {
-			live[t.ID] = true
-		}
-	}
-	out := make([]Attention, 0, len(p.Attention))
-	for _, row := range p.Attention {
-		if row.GateID != "" || row.State == "decision_needed" || isRoutineState(row.State) {
-			out = append(out, row)
-			continue
-		}
-		if row.TaskID == "" || !live[row.TaskID] {
-			continue
-		}
-		if row.State == "report_missing" || row.TabID == "" {
-			out = append(out, row)
-			continue
-		}
-		if list, ok := tabs[row.TaskID]; ok {
-			found := false
-			for _, tb := range list {
-				if tb.ID == row.TabID {
-					found = true
-					break
-				}
-			}
-			if !found {
-				continue
-			}
-		}
-		out = append(out, row)
-	}
-	return out
+	return state.AvailableAttention(p, tabs)
 }
 
 func SortAttention(rows []Attention, taskOrder []string) []Attention {

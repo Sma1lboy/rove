@@ -19,7 +19,7 @@ func (m *Model) terminalBody(app *state.App, ts *taskState) {
 		if !t.IsSplit() {
 			return "one:" + t.ID + ":" + m.selectedLeaf(ts, t)
 		}
-		return "split:" + t.ID + ":" + splitKey(t.Split)
+		return "split:" + t.ID + ":" + splitKey(t.Split) + ":" + app.Prefs.Get().SplitStyle
 	}, func(key string) {
 		if key == "" {
 			return
@@ -42,15 +42,40 @@ func (m *Model) mountLeaf(app *state.App, ts *taskState, tab Tab, leaf string) {
 		ui.Box().Style(s.Grow(1), s.Width(s.Fill), s.Height(s.Fill), s.Background(s.Palette.Background))
 		return
 	}
-	m.hooks.TerminalView(app, ts.taskID, tab.ID, leaf, func() bool {
-		if app.Selected.Peek() != ts.taskID || ts.SelTab.Peek() != tab.ID {
+	ui.Column().Style(
+		s.Grow(1), s.Width(s.Fill), s.Height(s.Fill), s.MinHeight(0),
+	).Children(func() {
+		m.hooks.TerminalView(app, ts.taskID, tab.ID, leaf, func() bool {
+			if app.Selected.Peek() != ts.taskID || ts.SelTab.Peek() != tab.ID {
+				return false
+			}
+			cur, ok := m.tabPlain(ts, tab.ID)
+			if !ok || m.effectiveChatPeek(ts, cur) {
+				return false
+			}
+			return m.selectedLeafPeek(ts, cur) == leaf
+		})
+		m.terminalComposer(app, ts, tab, leaf)
+	})
+}
+
+func (m *Model) terminalComposer(app *state.App, ts *taskState, tab Tab, leaf string) {
+	if m.hooks.ChatComposer == nil || m.reg == nil || tab.Kind != "engine" {
+		return
+	}
+	if leaf != "" && leaf != "leaf-1" {
+		return
+	}
+	taskID, tabID, leafID := ts.taskID, tab.ID, leaf
+	m.hooks.ChatComposer(app, m.reg, taskID, tabID, func() bool {
+		if app.Selected.Peek() != taskID || ts.SelTab.Peek() != tabID {
 			return false
 		}
-		cur, ok := m.tabPlain(ts, tab.ID)
+		cur, ok := m.tabPlain(ts, tabID)
 		if !ok || m.effectiveChatPeek(ts, cur) {
 			return false
 		}
-		return m.selectedLeafPeek(ts, cur) == leaf
+		return m.selectedLeafPeek(ts, cur) == leafID
 	})
 }
 
@@ -216,12 +241,33 @@ func dividerFraction(weights *ui.Signal[[]float32], i int) func() s.Length {
 
 func (m *Model) leafEl(app *state.App, ts *taskState, tabID, leaf string, left, top bool) ui.Element {
 	active := func() bool { return m.leafActive(ts, tabID, leaf) }
-	var btop, bleft float32
-	if top {
-		btop = 1
+	style := app.Prefs.Peek().SplitStyle
+	if style == "" {
+		style = "line"
 	}
-	if left {
-		bleft = 1
+	var bt, br, bb, bl float32
+	var padTop, padLeft float32 = 20, 0
+	radius := 0
+	switch style {
+	case "box":
+		bt, br, bb, bl = 1, 1, 1, 1
+		radius = 7
+	case "rail":
+		bl = 1
+		padTop = 16
+	case "rule":
+		bt = 1
+		padTop = 4
+		if left {
+			padLeft = 8
+		}
+	default:
+		if top {
+			bt = 1
+		}
+		if left {
+			bl = 1
+		}
 	}
 	el := ui.Column().
 		Key("workspace-leaf:"+tabID+":"+leaf).
@@ -244,14 +290,14 @@ func (m *Model) leafEl(app *state.App, ts *taskState, tabID, leaf string, left, 
 		}).
 		Style(
 			s.Grow(1), s.Width(s.Fill), s.Height(s.Fill), s.MinWidth(0), s.MinHeight(0),
-			s.PaddingTop(20),
-			s.BorderWidth(btop, 0, 0, bleft),
+			s.PaddingTop(padTop), s.PaddingLeft(padLeft), s.Radius(radius),
+			s.BorderWidth(bt, br, bb, bl),
 			s.BorderColor(func() s.Color {
 				p := app.Palette.Get()
 				if active() {
 					return p.Accent
 				}
-				return p.LineFaint
+				return p.Line
 			}),
 			s.Background(func() s.Color { return app.Palette.Get().Paper }),
 		)
@@ -267,6 +313,9 @@ func (m *Model) leafEl(app *state.App, ts *taskState, tabID, leaf string, left, 
 				}
 				return m.selectedLeafPeek(ts, cur) == leaf
 			})
+		}
+		if t, ok := m.tabPlain(ts, tabID); ok {
+			m.terminalComposer(app, ts, t, leaf)
 		}
 		ui.Row().
 			Key("workspace-pane-menu:"+tabID+":"+leaf).
@@ -308,7 +357,7 @@ func (m *Model) leafEl(app *state.App, ts *taskState, tabID, leaf string, left, 
 				}
 				return leaf
 			}).Style(
-				s.FontSize(12), s.SingleLine(true),
+				s.FontSize(typeScale(app).Meta), s.SingleLine(true),
 				s.TextColor(func() s.Color {
 					p := app.Palette.Get()
 					if active() {

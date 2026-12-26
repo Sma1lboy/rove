@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"slices"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -47,6 +48,12 @@ type Prefs struct {
 	TermFontWeight    int
 	TermLineHeight    float64
 	TermLetterSpacing float64
+	TabStrip          string
+	SplitStyle        string
+	ScrollbackRows    int
+	FontLigatures     bool
+	TermCursorStyle   string
+	TermCursorBlink   bool
 }
 
 type App struct {
@@ -57,7 +64,10 @@ type App struct {
 
 	Conn        *ui.Signal[Conn]
 	Tasks       *ui.Signal[[]bridge.TaskRow]
+	Payload     *ui.Signal[Payload]
+	Attention   *ui.Signal[[]Attention]
 	Gates       *ui.Signal[[]bridge.GateRow]
+	Tabs        *ui.Signal[map[string][]Tab]
 	Selected    *ui.Signal[string]
 	Prefs       *ui.Signal[Prefs]
 	Palettes    *ui.Signal[theme.Palettes]
@@ -77,6 +87,10 @@ type App struct {
 	resyncGen    int
 	retryBackoff []time.Duration
 	request      func(ctx context.Context, op string, args any, out any) error
+	hooksMu      sync.Mutex
+	payloadHooks []func(Payload)
+	inboxHooks   []func(Payload, map[string][]Tab)
+	tabsBusy     bool
 }
 
 func New(cfg bridge.Config, localeOverride string, initialPage ...string) *App {
@@ -91,7 +105,10 @@ func New(cfg bridge.Config, localeOverride string, initialPage ...string) *App {
 		Locale:    localeOverride,
 		Conn:      ui.NewSignal(Conn{Status: Connecting}),
 		Tasks:     ui.NewSignalFunc([]bridge.TaskRow(nil), slices.Equal),
+		Payload:   ui.NewSignalFunc(Payload{}, nil),
+		Attention: ui.NewSignalFunc([]Attention(nil), nil),
 		Gates:     ui.NewSignalFunc([]bridge.GateRow(nil), func(a, b []bridge.GateRow) bool { return reflect.DeepEqual(a, b) }),
+		Tabs:      ui.NewSignalFunc(map[string][]Tab{}, nil),
 		Selected:  ui.NewSignal(""),
 		Prefs: ui.NewSignal(Prefs{
 			Locale:            "zh",
@@ -101,6 +118,12 @@ func New(cfg bridge.Config, localeOverride string, initialPage ...string) *App {
 			TermFontWeight:    defaultTermFontWeight,
 			TermLineHeight:    defaultTermLineHeight,
 			TermLetterSpacing: defaultTermLetterSpacing,
+			TabStrip:          defaultTabStrip,
+			SplitStyle:        defaultSplitStyle,
+			ScrollbackRows:    defaultScrollbackRows,
+			FontLigatures:     true,
+			TermCursorStyle:   defaultTermCursorStyle,
+			TermCursorBlink:   true,
 		}),
 		Palettes:     ui.NewSignal(pals),
 		Palette:      ui.NewSignal(pals.Dark),
@@ -139,14 +162,30 @@ func New(cfg bridge.Config, localeOverride string, initialPage ...string) *App {
 		go a.resync()
 	})
 	a.Client.On("tasks", func(raw json.RawMessage) {
-		var payload bridge.TasksPayload
+		var payload Payload
 		if json.Unmarshal(raw, &payload) != nil {
 			return
 		}
+		a.Post(func() { a.applyPayload(payload) })
+	})
+	a.Client.On("tabs", func(raw json.RawMessage) {
+		var ev struct {
+			TaskIDs []string `json:"taskIds"`
+		}
+		if json.Unmarshal(raw, &ev) != nil {
+			return
+		}
 		a.Post(func() {
-			a.Tasks.Set(payload.Tasks)
-			a.Gates.Set(payload.Gates)
-			a.ensureSelected()
+			next := make(map[string][]Tab, len(a.Tabs.Peek()))
+			for id, list := range a.Tabs.Peek() {
+				next[id] = list
+			}
+			for _, id := range ev.TaskIDs {
+				delete(next, id)
+			}
+			a.Tabs.Set(next)
+			a.notifyInboxHooks(a.Payload.Peek(), next)
+			go a.fetchTabs(a.Payload.Peek())
 		})
 	})
 	a.Client.On("prefs", func(json.RawMessage) {
@@ -214,13 +253,17 @@ func (a *App) IsOpen() bool {
 }
 
 func (a *App) Select(id string) {
+	prev := a.Selected.Peek()
+	changed := prev != id
+	if changed {
+		a.Selected.Set(id)
+	}
 	if id != "" {
 		a.Page.Set("")
 	}
-	if a.Selected.Peek() == id {
+	if !changed {
 		return
 	}
-	a.Selected.Set(id)
 	if a.IsOpen() {
 		go a.reportViewing(id)
 	}
@@ -317,15 +360,11 @@ func (a *App) resyncPrefs(gen int) {
 func (a *App) resyncTasks(gen int) {
 	for attempt := 0; a.alive(gen); attempt++ {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-		var payload bridge.TasksPayload
+		var payload Payload
 		err := a.request(ctx, "tasks.subscribe", map[string]any{"archived": "later"}, &payload)
 		cancel()
 		if err == nil {
-			a.Post(func() {
-				a.Tasks.Set(payload.Tasks)
-				a.Gates.Set(payload.Gates)
-				a.ensureSelected()
-			})
+			a.Post(func() { a.applyPayload(payload) })
 			return
 		}
 		log.Printf("[rove-native] tasks.subscribe: %v", err)
@@ -335,12 +374,159 @@ func (a *App) resyncTasks(gen int) {
 	}
 }
 
+func (a *App) RefreshTasks() {
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+		var payload Payload
+		if err := a.request(ctx, "tasks.subscribe", map[string]any{"archived": "later"}, &payload); err != nil {
+			log.Printf("[rove-native] tasks.subscribe: %v", err)
+			return
+		}
+		a.Post(func() { a.applyPayload(payload) })
+	}()
+}
+
+func gateRows(gates []Gate) []bridge.GateRow {
+	if len(gates) == 0 {
+		return nil
+	}
+	out := make([]bridge.GateRow, len(gates))
+	for i, g := range gates {
+		row := bridge.GateRow{
+			ID: g.ID, TaskID: g.TaskID, TabID: g.TabID, Question: g.Question,
+			Recommended: g.Recommended, Context: g.Context, Group: g.Group,
+			Status: g.Status, Held: g.Held, Unsure: g.Unsure,
+			CreatedAt: g.CreatedAt, Label: g.Label,
+		}
+		if len(g.Options) > 0 {
+			row.Options = make([]bridge.GateOption, len(g.Options))
+			for j, option := range g.Options {
+				row.Options[j] = bridge.GateOption{Key: option.Key, Label: option.Label, Detail: option.Detail}
+			}
+		}
+		if g.Answer != nil {
+			row.Answer = &bridge.GateAnswer{Option: g.Answer.Option, Text: g.Answer.Text}
+		}
+		out[i] = row
+	}
+	return out
+}
+
+func (a *App) applyPayload(payload Payload) {
+	rows := make([]bridge.TaskRow, len(payload.Tasks))
+	for i := range payload.Tasks {
+		rows[i] = payload.Tasks[i].Row()
+	}
+	a.Tasks.Set(rows)
+	a.Payload.Set(payload)
+	a.Attention.Set(payload.Attention)
+	a.Gates.Set(gateRows(payload.Gates))
+	a.ensureSelected()
+	a.hooksMu.Lock()
+	hooks := append([]func(Payload){}, a.payloadHooks...)
+	a.hooksMu.Unlock()
+	for _, fn := range hooks {
+		fn(payload)
+	}
+	a.notifyInboxHooks(payload, a.Tabs.Peek())
+	go a.fetchTabs(payload)
+}
+
+func (a *App) OnPayload(fn func(Payload)) func() {
+	a.hooksMu.Lock()
+	a.payloadHooks = append(a.payloadHooks, fn)
+	a.hooksMu.Unlock()
+	return func() {}
+}
+
+func (a *App) OnInbox(fn func(Payload, map[string][]Tab)) func() {
+	a.hooksMu.Lock()
+	a.inboxHooks = append(a.inboxHooks, fn)
+	a.hooksMu.Unlock()
+	return func() {}
+}
+
+func (a *App) notifyInboxHooks(payload Payload, tabs map[string][]Tab) {
+	a.hooksMu.Lock()
+	hooks := append([]func(Payload, map[string][]Tab){}, a.inboxHooks...)
+	a.hooksMu.Unlock()
+	for _, fn := range hooks {
+		fn(payload, tabs)
+	}
+}
+
+func (a *App) fetchTabs(payload Payload) {
+	ids := map[string]bool{}
+	for _, row := range payload.Attention {
+		if row.TaskID != "" {
+			ids[row.TaskID] = true
+		}
+	}
+	for _, gate := range payload.Gates {
+		if gate.TaskID != "" {
+			ids[gate.TaskID] = true
+		}
+	}
+	if len(ids) == 0 {
+		return
+	}
+	have := a.Tabs.Peek()
+	var need []string
+	for id := range ids {
+		if _, ok := have[id]; !ok {
+			need = append(need, id)
+		}
+	}
+	if len(need) == 0 {
+		return
+	}
+	sort.Strings(need)
+	if len(need) > 200 {
+		need = need[:200]
+	}
+	a.mu.Lock()
+	if a.tabsBusy {
+		a.mu.Unlock()
+		return
+	}
+	a.tabsBusy = true
+	a.mu.Unlock()
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	var reply struct {
+		TabsByTask map[string][]Tab `json:"tabsByTask"`
+	}
+	err := a.request(ctx, "tasks.tabs", map[string]any{"taskIds": need}, &reply)
+	a.mu.Lock()
+	a.tabsBusy = false
+	a.mu.Unlock()
+	if err != nil || len(reply.TabsByTask) == 0 {
+		return
+	}
+	a.Post(func() {
+		next := make(map[string][]Tab, len(a.Tabs.Peek())+len(reply.TabsByTask))
+		for id, list := range a.Tabs.Peek() {
+			next[id] = list
+		}
+		for id, list := range reply.TabsByTask {
+			next[id] = list
+		}
+		a.Tabs.Set(next)
+		a.notifyInboxHooks(a.Payload.Peek(), next)
+	})
+}
+
 const (
 	defaultUIFontSize        = 14.0
 	defaultTermFontSize      = 15.0
 	defaultTermFontWeight    = 400
 	defaultTermLineHeight    = 115.0
 	defaultTermLetterSpacing = 0.0
+	defaultTabStrip          = "never"
+	defaultSplitStyle        = "line"
+	defaultScrollbackRows    = 1000
+	defaultTermCursorStyle   = "block"
 )
 
 func prefFloat(raw map[string]json.RawMessage, key string, fallback float64) float64 {
@@ -391,17 +577,48 @@ func prefString(raw map[string]json.RawMessage, key string) string {
 	return value
 }
 
-func (a *App) fetchPrefs() error {
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-	defer cancel()
-	var reply bridge.PrefsReply
-	if err := a.request(ctx, "prefs.get", nil, &reply); err != nil {
-		return err
+func prefBool(raw map[string]json.RawMessage, key string, fallback bool) bool {
+	data, ok := raw[key]
+	if !ok || len(data) == 0 {
+		return fallback
 	}
-	pals := theme.PalettesFrom(reply, reply.String("focusAccent"))
-	prefs := Prefs{
+	var value bool
+	if json.Unmarshal(data, &value) != nil {
+		return fallback
+	}
+	return value
+}
+
+func prefInt(raw map[string]json.RawMessage, key string, fallback int) int {
+	data, ok := raw[key]
+	if !ok || len(data) == 0 {
+		return fallback
+	}
+	var value int
+	if json.Unmarshal(data, &value) != nil || value <= 0 {
+		return fallback
+	}
+	return value
+}
+
+func prefChoice(raw map[string]json.RawMessage, key, fallback string, choices ...string) string {
+	value := prefString(raw, key)
+	for _, choice := range choices {
+		if value == choice {
+			return value
+		}
+	}
+	return fallback
+}
+
+func PrefsFrom(reply bridge.PrefsReply) Prefs {
+	mode := reply.String("themeMode")
+	if mode == "" {
+		mode = "auto"
+	}
+	return Prefs{
 		Locale:            reply.String("locale"),
-		ThemeMode:         reply.String("themeMode"),
+		ThemeMode:         mode,
 		ThemeLight:        reply.String("themeLight"),
 		ThemeDark:         reply.String("themeDark"),
 		FocusAccent:       reply.String("focusAccent"),
@@ -411,7 +628,24 @@ func (a *App) fetchPrefs() error {
 		TermFontWeight:    termFontWeightFrom(reply.Prefs),
 		TermLineHeight:    prefFloat(reply.Prefs, "termLineHeight", defaultTermLineHeight),
 		TermLetterSpacing: prefFloat(reply.Prefs, "termLetterSpacing", defaultTermLetterSpacing),
+		TabStrip:          prefChoice(reply.Prefs, "tabStrip", defaultTabStrip, "never", "multipleOnly", "always"),
+		SplitStyle:        prefChoice(reply.Prefs, "splitStyle", defaultSplitStyle, "box", "line", "rail", "rule"),
+		ScrollbackRows:    prefInt(reply.Prefs, "scrollbackRows", defaultScrollbackRows),
+		FontLigatures:     prefBool(reply.Prefs, "fontLigatures", true),
+		TermCursorStyle:   prefChoice(reply.Prefs, "termCursorStyle", defaultTermCursorStyle, "block", "bar", "underline"),
+		TermCursorBlink:   prefBool(reply.Prefs, "termCursorBlink", true),
 	}
+}
+
+func (a *App) fetchPrefs() error {
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	var reply bridge.PrefsReply
+	if err := a.request(ctx, "prefs.get", nil, &reply); err != nil {
+		return err
+	}
+	pals := theme.PalettesFrom(reply, reply.String("focusAccent"))
+	prefs := PrefsFrom(reply)
 	if prefs.ThemeMode == "" {
 		prefs.ThemeMode = "auto"
 	}

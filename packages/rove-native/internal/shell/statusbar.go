@@ -17,7 +17,12 @@ func statusBar(app *state.App, c *ui.Context) {
 	sz := typeScale(app)
 	late := ui.NewSignal(false)
 	var cancel func()
+	last := state.ConnStatus(-1)
 	ui.WatchFunc(func() state.ConnStatus { return app.Conn.Get().Status }, func(status, _ state.ConnStatus) {
+		if status == last {
+			return
+		}
+		last = status
 		if cancel != nil {
 			cancel()
 			cancel = nil
@@ -47,7 +52,7 @@ func statusBar(app *state.App, c *ui.Context) {
 			s.Width(s.Fill), s.Height(28), s.Padding(0, 12), s.Gap(8), s.Align(s.Center),
 			s.BorderWidth(1, 0, 0, 0),
 			s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
-			s.Background(func() s.Color { return app.Palette.Get().Paper }),
+			s.Background(func() s.Color { return app.Palette.Get().Surface }),
 		).Key("conn-status").Children(func() {
 			retrying := func() bool { return app.Conn.Get().Status == state.Retrying }
 			ui.Box().Style(
@@ -74,6 +79,22 @@ func statusBar(app *state.App, c *ui.Context) {
 				s.FontSize(sz.Meta), s.LineHeight(theme.BodyLineHeight), s.SingleLine(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 			)
+			ui.Show(retrying, func() {
+				hovered := ui.NewSignal(false)
+				ui.Box().Style(s.Padding(2, 4), s.Radius(6), s.Cursor(s.CursorPointer)).
+					OnHover(hovered.Set).OnClick(func() { app.Client.RetryNow() }).
+					Key("conn-retry").Role(ui.RoleButton).
+					Label(func() string { return i18n.T("shell.statusRetry") }).Children(func() {
+					ui.Text(func() string { return i18n.T("shell.statusRetry") }).Style(
+						s.FontSize(sz.Meta), s.FontWeight(s.Medium), s.LineHeight(theme.BodyLineHeight), s.SingleLine(true),
+						s.Underline(func() bool { return hovered.Get() }),
+						s.TextColor(func() s.Color {
+							p := app.Palette.Get()
+							return p.Accent.Mix(p.Ink, 0.15)
+						}),
+					)
+				})
+			}, func() {})
 		})
 	}, func() {})
 }
