@@ -12,6 +12,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/i18n"
+	"rove-native/internal/icons"
 )
 
 const repoCap = 8
@@ -23,19 +24,9 @@ type modelOption struct {
 	Label string `json:"label"`
 }
 
-type rawEnginePath struct {
-	D       string    `json:"d"`
-	Fill    string    `json:"fill"`
-	EvenOdd bool      `json:"evenodd"`
-	Plate   bool      `json:"plate"`
-	Fade    []float64 `json:"fade"`
-}
+type rawEnginePath = icons.RawEnginePath
 
-type rawEngineIcon struct {
-	ViewBox string          `json:"viewBox"`
-	Image   string          `json:"image"`
-	Paths   []rawEnginePath `json:"paths"`
-}
+type rawEngineIcon = icons.RawEngineIcon
 
 type engineRow struct {
 	ID           string         `json:"id"`
