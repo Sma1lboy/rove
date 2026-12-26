@@ -15,7 +15,7 @@ export function noteFailedPreloads(target: Pick<Window, "addEventListener"> = wi
   )
 }
 
-export async function reloadPage(reload: () => void = () => location.reload()): Promise<void> {
+export async function reloadPage(reload: () => void = () => window.location.reload()): Promise<void> {
   const again = [...failedPreloads].map(async (href) => {
     const res = await fetch(href, { cache: "reload", signal: AbortSignal.timeout(FETCH_AGAIN_MS) })
     await res.arrayBuffer()
