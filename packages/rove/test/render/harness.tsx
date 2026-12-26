@@ -148,8 +148,8 @@ function AnsweredPrompts(props: { children: ReactNode }): ReactNode {
 function withProviders(ui: ReactNode, flags: ProviderFlags | undefined): ReactNode {
   const { theme = true, kv = false, focus = false, dialog = false, notifications = false } = flags ?? {}
   let node = ui
-  if (dialog) node = <DialogProvider>{node}</DialogProvider>
   if (notifications) node = <NotificationsProvider>{node}</NotificationsProvider>
+  if (dialog) node = <DialogProvider>{node}</DialogProvider>
   if (focus) node = <FocusProvider>{node}</FocusProvider>
   if (kv === "answered") node = <AnsweredPrompts>{node}</AnsweredPrompts>
   if (kv)

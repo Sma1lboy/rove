@@ -59,8 +59,6 @@ async function manageEngineProfilesFlow(
   engineName: (vendor: VendorId) => string,
   engineProfiles: (vendor: VendorId) => readonly { name: string; description?: string }[] | undefined,
 ): Promise<void> {
-  let draftName = ""
-  let draftError: string | undefined
   for (;;) {
     const profiles = engineProfiles(vendor)
     if (!profiles) return
@@ -72,6 +70,8 @@ async function manageEngineProfilesFlow(
       })
       continue
     }
+    let draftName = ""
+    let draftError: string | undefined
     for (;;) {
       const typed = await RenameTaskDialog.show(dialog, draftName, {
         dialogTitle: t("settings.engines.profiles.addTitle", { name: engineName(vendor) }),
@@ -79,7 +79,7 @@ async function manageEngineProfilesFlow(
         submitLabel: t("settings.action.add"),
         ...(draftError ? { error: draftError } : {}),
       })
-      if (typed === undefined) return
+      if (typed === undefined) break
       draftName = typed
       const name = typed.trim()
       if (!name) continue
@@ -95,8 +95,6 @@ async function manageEngineProfilesFlow(
       writeEngineProfiles(kv, (all) => {
         all[name] = { vendor }
       })
-      draftName = ""
-      draftError = undefined
       break
     }
   }

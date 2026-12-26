@@ -5,6 +5,7 @@ import { mkdtempSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { useEffect, useRef } from "react"
+import { EngineProfilesDialog } from "../../src/tui-react/component/engine-profiles-dialog"
 import { EngineProtocolPickerDialog } from "../../src/tui-react/component/engine-protocol-picker-dialog"
 import { RenameTaskDialog } from "../../src/tui-react/component/rename-task-dialog"
 import { useEngineSettings } from "../../src/tui-react/component/settings-dialog/use-engine-settings"
@@ -16,6 +17,7 @@ const NOOP = (): void => {}
 
 function scriptDialog(answers: readonly (string | undefined)[]) {
   const asked: string[] = []
+  const fields: { current: string; error?: string }[] = []
   let i = 0
   const originalRename = RenameTaskDialog.show
   const originalPicker = EngineProtocolPickerDialog.show
@@ -24,14 +26,20 @@ function scriptDialog(answers: readonly (string | undefined)[]) {
     if (i >= answers.length) throw new Error(`unscripted step for "${label}"`)
     return answers[i++]
   }
-  RenameTaskDialog.show = (async (_dialog: unknown, _current: string, opts?: { fieldLabel?: string }) =>
-    answer(opts?.fieldLabel ?? "?")) as typeof RenameTaskDialog.show
+  RenameTaskDialog.show = (async (
+    _dialog: unknown,
+    current: string,
+    opts?: { fieldLabel?: string; error?: string },
+  ) => {
+    fields.push({ current, ...(opts?.error ? { error: opts.error } : {}) })
+    return answer(opts?.fieldLabel ?? "?")
+  }) as typeof RenameTaskDialog.show
   EngineProtocolPickerDialog.show = (async () => answer("PROTOCOL")) as typeof EngineProtocolPickerDialog.show
   const restore = (): void => {
     RenameTaskDialog.show = originalRename
     EngineProtocolPickerDialog.show = originalPicker
   }
-  return { asked, restore }
+  return { asked, fields, restore }
 }
 
 function Driver(props: { onReady: (api: ReturnType<typeof useEngineSettings>, kv: KVContext) => void }) {
@@ -130,5 +138,40 @@ describe("Settings → Engines protocol declaration", () => {
     expect(read("customEngineIds")).toEqual([])
     expect(read("engineProtocol.mypi")).toBe("")
     expect(read("engineCommand.mypi")).toBe("")
+  })
+
+  it("gives a taken engine id back with the reason instead of closing", async () => {
+    const script = scriptDialog(["Claude", "mypi", undefined])
+    try {
+      await withEngineSettings((api) => api.addEngineFlow())
+    } finally {
+      script.restore()
+    }
+    expect(script.asked).toEqual(["ID", "ID", "COMMAND"])
+    expect(script.fields.slice(0, 2)).toEqual([
+      { current: "" },
+      { current: "Claude", error: "claude is already an engine id — pick another." },
+    ])
+  })
+
+  it("gives a profile name back with the reason, and Escape goes back to the profile list", async () => {
+    const script = scriptDialog(["no spaces", "work", "work", undefined])
+    const originalProfiles = EngineProfilesDialog.show
+    const lists: string[][] = []
+    EngineProfilesDialog.show = (async (_dialog: unknown, opts: { profiles: readonly { name: string }[] }) => {
+      lists.push(opts.profiles.map((profile) => profile.name))
+      return lists.length < 3 ? { add: true } : undefined
+    }) as typeof EngineProfilesDialog.show
+    try {
+      await withEngineSettings((api) => api.manageProfiles("claude"))
+    } finally {
+      EngineProfilesDialog.show = originalProfiles
+      script.restore()
+    }
+    expect(script.fields[1]?.current).toBe("no spaces")
+    expect(script.fields[1]?.error).toContain("starting with a letter or digit")
+    expect(script.fields[2]).toEqual({ current: "" })
+    expect(script.fields[3]).toEqual({ current: "work", error: "work is already a profile name — pick another." })
+    expect(lists).toEqual([[], ["work"], ["work"]])
   })
 })

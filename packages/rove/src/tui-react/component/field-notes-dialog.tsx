@@ -5,7 +5,6 @@ import type { ScrollBoxRenderable } from "@opentui/core"
 import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import type { StoredFieldNote } from "@sma1lboy/rove-core/state/issues/field-notes.ts"
 import { useEffect, useRef, useState } from "react"
-import { useOptionalNotifications } from "../context/notifications"
 import { useTheme } from "../context/theme"
 import { useT } from "../i18n"
 import { useBindings } from "../lib/keymap"
@@ -42,7 +41,6 @@ export function FieldNotesDialogView(props: {
   const { theme } = useTheme()
   const t = useT()
   const dialog = useDialog()
-  const notif = useOptionalNotifications()
   const padX = useDialogPaddingX()
   const [state, setState] = useState<LoadState>({ kind: "loading" })
   const [cursor, setCursor] = useState(0)
@@ -87,16 +85,10 @@ export function FieldNotesDialogView(props: {
       undefined,
       { danger: true },
     ).then(async (confirmed) => {
-      if (confirmed !== true) {
-        props.onReopen?.()
-        return
-      }
       try {
-        await remove(id)
+        if (confirmed === true) await remove(id)
       } catch (err) {
-        const title = t("tasks.fieldNotes.deleteFailed", { error: errorMessage(err) })
-        if (props.notifyError) props.notifyError(title)
-        else notif?.notify({ kind: "error", taskId: "", tabId: "", title })
+        props.notifyError?.(t("tasks.fieldNotes.deleteFailed", { error: errorMessage(err) }))
       }
       props.onReopen?.()
     })
