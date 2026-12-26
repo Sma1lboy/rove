@@ -228,6 +228,7 @@ export function PhoneBar(props: {
     >
       <Button
         variant="pill"
+        hit="none"
         className="h-11 px-1"
         aria-haspopup="menu"
         aria-label={t(`rich.blocks.${style}`)}
@@ -263,6 +264,7 @@ export function PhoneBar(props: {
           {onNote && (
             <Button
               variant="pill"
+              hit="none"
               className="h-11 min-w-9 px-1.5"
               aria-label={t("docNotes.actionTitle")}
               onClick={onNote}
