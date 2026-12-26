@@ -13,7 +13,7 @@ import {
 } from "@sma1lboy/rove-core/machines/ssh-args.ts"
 import { clearUnreachable, markUnreachable } from "./reachability.ts"
 import { ensureRelayForwards, stopRelayForwards } from "./relay/link.ts"
-import { daemonAnswers, ensureStdioForwards, stopStdioForwards } from "./stdio-forward.ts"
+import { daemonAnswers, daemonAnswersLately, ensureStdioForwards, stopStdioForwards } from "./stdio-forward.ts"
 
 const DIR_MODE = 0o700
 
@@ -145,7 +145,7 @@ export async function ensureForwards(args: {
     return ensureRelayForwards(args.alias, args.config, home, args.signal).catch(() => false)
   if (useStdioTransport(undefined, args.config)) {
     return ensureStdioForwards({ alias: args.alias, config: args.config, home })
-      .then((path) => daemonAnswers(path, args.signal))
+      .then((path) => daemonAnswersLately(path, args.signal))
       .catch(() => false)
   }
   const daemonLocal = localDaemonSocketPath(args.alias, home)

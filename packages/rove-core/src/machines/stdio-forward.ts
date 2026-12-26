@@ -114,6 +114,37 @@ export async function daemonAnswers(path: string, signal?: AbortSignal): Promise
   }
 }
 
+const PROBE_HOLDS_MS = 2_000
+const probes = new Map<string, { readonly answer: Promise<boolean>; until: number }>()
+
+export function daemonAnswersLately(
+  path: string,
+  signal?: AbortSignal,
+  ask: (path: string) => Promise<boolean> = daemonAnswers,
+  now: () => number = Date.now,
+): Promise<boolean> {
+  if (signal?.aborted) return Promise.resolve(false)
+  let probe = probes.get(path)
+  if (!probe || now() >= probe.until) {
+    const mine = { answer: ask(path), until: now() + PROBE_HOLDS_MS }
+    void mine.answer.then((yes) => {
+      if (!yes) mine.until = 0
+    })
+    probes.set(path, mine)
+    probe = mine
+  }
+  if (!signal) return probe.answer
+  const { answer } = probe
+  return new Promise((resolve) => {
+    const stop = () => resolve(false)
+    signal.addEventListener("abort", stop, { once: true })
+    void answer.then((yes) => {
+      signal.removeEventListener("abort", stop)
+      resolve(yes)
+    })
+  })
+}
+
 export async function ensureStdioForwards(args: {
   readonly alias: string
   readonly config: MachineConfig
@@ -139,5 +170,6 @@ export function stopStdioForwards(alias: string, config: MachineConfig, home?: s
     servers.get(path)?.server.close()
     rmSync(path, { force: true })
     servers.delete(path)
+    probes.delete(path)
   }
 }
