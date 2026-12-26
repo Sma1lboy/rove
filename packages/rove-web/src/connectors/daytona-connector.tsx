@@ -1,6 +1,6 @@
 import type { ReactNode } from "react"
 import type { AppModel } from "../model.ts"
-import { SandboxConnector, type SandboxStatus } from "./settings-sandbox-connector.tsx"
+import { SandboxConnector, type SandboxStatus } from "../settings/settings-sandbox-connector.tsx"
 
 export type DaytonaStatus = SandboxStatus
 

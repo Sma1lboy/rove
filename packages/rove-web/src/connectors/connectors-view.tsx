@@ -7,7 +7,6 @@ import { useLastReply } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
 import { ChatConnector, ChatMark, type ChatStatus } from "../settings/settings-chat-connectors.tsx"
 import { GithubCard, GithubMark, MachinesConnector } from "../settings/settings-connectors.tsx"
-import { DaytonaConnector, type DaytonaStatus } from "../settings/settings-daytona-connector.tsx"
 import { E2bConnector, type E2bStatus } from "../settings/settings-e2b-connector.tsx"
 import { InboxConnector } from "../settings/settings-inbox-connector.tsx"
 import { McpConnector } from "../settings/settings-mcp-connector.tsx"
@@ -24,6 +23,7 @@ import { connectorExample } from "./connector-examples.tsx"
 import { CONNECTOR_ROWS, type ConnectorRow, connectorOf, firstConnector, groupConnectors } from "./connector-groups.ts"
 import type { Probe } from "./connectors-github.ts"
 import { readConnectors } from "./connectors-status.ts"
+import { DaytonaConnector, type DaytonaStatus } from "./daytona-connector.tsx"
 
 const FLASH_MS = 1800
 const PLACE_BY_MS = 1500
