@@ -162,6 +162,24 @@ function instantOf(d: LocalDay, hour: number, minute: number): number {
   return new Date(d.year, d.month - 1, d.day, hour, minute, 0, 0).getTime()
 }
 
+function wallTimeMatches(ms: number, d: LocalDay, hour: number, minute: number): boolean {
+  const at = new Date(ms)
+  return (
+    at.getFullYear() === d.year &&
+    at.getMonth() + 1 === d.month &&
+    at.getDate() === d.day &&
+    at.getHours() === hour &&
+    at.getMinutes() === minute
+  )
+}
+
+function instantsOf(d: LocalDay, hour: number, minute: number): readonly number[] {
+  const first = instantOf(d, hour, minute)
+  if (!wallTimeMatches(first, d, hour, minute)) return [first]
+  const second = first + 60 * 60_000
+  return wallTimeMatches(second, d, hour, minute) ? [first, second] : [first]
+}
+
 function localDayOf(ms: number): LocalDay {
   const d = new Date(ms)
   return { year: d.getFullYear(), month: d.getMonth() + 1, day: d.getDate() }
@@ -208,8 +226,7 @@ export function nextCronAfter(expression: string, afterMs: number): number {
         if (hour < fromHour) continue
         for (const minute of minutes) {
           if (hour === fromHour && minute < fromMinute) continue
-          const at = instantOf(day, hour, minute)
-          if (at > afterMs) return at
+          for (const at of instantsOf(day, hour, minute)) if (at > afterMs) return at
         }
       }
     }
@@ -244,9 +261,10 @@ export function latestCronAtOrBefore(expression: string, nowMs: number, notBefor
       for (const hour of hours) {
         if (hour > fromHour) continue
         for (const minute of minutes) {
-          const at = instantOf(day, hour, minute)
-          if (at > nowMs) continue
-          return at >= notBeforeMs ? at : null
+          for (const at of instantsOf(day, hour, minute).slice().reverse()) {
+            if (at > nowMs) continue
+            return at >= notBeforeMs ? at : null
+          }
         }
       }
     }

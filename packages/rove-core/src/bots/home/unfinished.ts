@@ -81,7 +81,13 @@ const nextDue = (text: string): number =>
     ...openLines(text)
       .map(readLine)
       .filter((line) => line.asked < MAX_ASKS)
-      .map(({ since, from }) => from ?? (since ?? 0) + QUIET_MS),
+      .map(({ since, from, asked, askedOn }) => {
+        if (from !== null) return from
+        const quiet = (since ?? 0) + QUIET_MS
+        if (asked === 0 || !askedOn) return quiet
+        const [year = 0, month = 1, date = 1] = askedOn.split("-").map(Number)
+        return Math.max(quiet, new Date(year, month - 1, date + 1, 0, 0, 0, 0).getTime())
+      }),
   )
 
 export const stillOpen = (text: string): boolean => openLines(text).some((line) => readLine(line).asked < MAX_ASKS)
@@ -137,6 +143,7 @@ export const unask = (text: string, since: number): string =>
 interface Reminder {
   readonly id: string
   readonly enabled: boolean
+  readonly schedule?: string
   readonly nextRunAt?: string
   readonly target?: { readonly taskId: string }
   readonly eventTriggers?: readonly { readonly filter?: { readonly event?: string } }[]
@@ -181,12 +188,12 @@ export async function remind(client: Rpc, bot: BotLike, text: string, at?: numbe
     if (mine) await client.request("automation.delete", { id: mine.id })
     return
   }
-  if (mine && at === undefined) return
   const taken = reminders.flatMap((row) => (row !== mine && row.nextRunAt ? [Date.parse(row.nextRunAt)] : []))
-  let when = Math.max(at ?? Date.now() + QUIET_MS, Date.now() + 60_000)
+  let when = Math.max(at ?? (mine ? nextDue(text) : Date.now() + QUIET_MS), Date.now() + 60_000)
   while (taken.some((t) => Math.abs(t - when) < APART_MS)) when += APART_MS
   const schedule = cronAt(when)
   if (mine) {
+    if (mine.schedule === schedule) return
     await client.request("automation.update", { id: mine.id, schedule })
     return
   }
