@@ -22,13 +22,19 @@ const level = (page: Page) => page.evaluate(() => (history.state as { roveBack?:
 const rest = (page: Page) => page.waitForTimeout(500)
 const back = async (page: Page, times = 1) => {
   await page.evaluate(async (n) => {
+    const log: string[] = []
+    const note = (what: string) => log.push(`${Math.round(performance.now())} ${what} at ${JSON.stringify(history.state)}`)
+    Reflect.set(window, "__backs", log)
+    addEventListener("popstate", () => note("popstate"))
     for (let i = 0; i < n; i++) {
       if (i > 0) await new Promise((done) => setTimeout(done, 100))
+      note("back")
       history.back()
     }
   }, times).catch(() => {})
   await rest(page)
 }
+const backs = (page: Page) => page.evaluate(() => Reflect.get(window, "__backs") as string[]).catch(() => [])
 const toList = async (page: Page) => {
   for (let i = 0; i < 4 && !(await onList(page)); i++) await back(page)
 }
@@ -142,7 +148,7 @@ async function fast(context: BrowserContext, A: string): Promise<void> {
   await page.locator("form textarea").waitFor()
   await page.locator("form textarea").fill("kept draft")
   await back(page, 2)
-  say("Back twice from a new session leaves Rove", await until(async () => !inRove(page), 3000), await place(page))
+  say("Back twice from a new session leaves Rove", await until(async () => !inRove(page), 3000), { ...(await place(page)), backs: await backs(page) })
   await page.goForward().catch(() => {})
   await tab(page, "new").tap()
   say(

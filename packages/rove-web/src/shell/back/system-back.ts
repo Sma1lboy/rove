@@ -96,7 +96,8 @@ const entry = (at: number, step = stepHere()) => ({
   [LOAD_KEY]: thisLoad,
   [FRAMES_KEY]: previews,
 })
-const mark = (at: number, step?: number) => history.replaceState(entry(at, step), "")
+const mark = (at: number, step?: number) =>
+  history.replaceState({ ...entry(at, step), [LOAD_KEY]: history.state?.[LOAD_KEY] ?? thisLoad }, "")
 
 const concernsBack = ({ type, addedNodes, removedNodes }: MutationRecord): boolean =>
   type === "attributes" ||
@@ -256,8 +257,8 @@ export function followSystemBack(): () => void {
   }
 
   const twinForPreview = () => {
-    const misses = madeBeforeReload() || numberAt(FRAMES_KEY) < previews
-    if (!preview || !wentBack || depth === 0 || !misses) return
+    const misses = madeBeforeReload() ? wentBack || previews > 1 : wentBack && numberAt(FRAMES_KEY) < previews
+    if (!preview || depth === 0 || !misses) return
     wentBack = false
     step += 1
     history.pushState(entry(depth, step), "")
