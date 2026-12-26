@@ -2,6 +2,7 @@ import { chmod, stat, unlink, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import type { BrowserContext, Locator, Page } from "@playwright/test"
 import { PHONE, WIDE, browser, check, dir, docMenu, editor, mode, onDisk, open, pick, rich, shoot, text, toFiles, toggleMarkdown, until, visit, walk } from "./docs/stand.ts"
+import { readable } from "./readable.ts"
 
 const TEXT = "---\nowner: web\n---\n\nPlan\n====\n\nFirst words.\n\n*   one\n*   two\n\nSecond words.\n\n<!-- kept -->\n"
 const bar = (page: Page) => page.locator("[data-text-conflict]").filter({ visible: true })
@@ -275,8 +276,8 @@ async function states(context: BrowserContext, A: string, phone = false): Promis
     await Bun.sleep(150)
   }
   await bar(page).waitFor()
-  const noticed = await bar(page).innerText()
-  check(`${where}: a change the page sees before it saves is a conflict, and no copy is named`, saves === 0 && !noticed.includes(".rove-"), { saves, noticed })
+  const noticed = await readable(bar(page))
+  check(`${where}: a change the page sees before it saves is a conflict, and no copy is named`, saves === 0 && noticed !== "" && !noticed.includes(".rove-"), { saves, noticed })
   await bar(page).getByRole("button", { name: "Keep my edits", exact: true }).click()
   await bar(page).waitFor({ state: "detached" })
   await Bun.sleep(3000)
