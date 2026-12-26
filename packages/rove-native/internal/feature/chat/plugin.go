@@ -40,11 +40,57 @@ func Embedded(app *state.App, r *feature.Registry, taskID string, tabID string, 
 			}
 		})
 	}
+	registerSearchShortcuts(app, m)
 	ui.Column().Style(
 		s.Width(s.Fill), s.Height(s.Fill), s.Grow(1), s.MinHeight(0),
 		s.Background(s.Palette.Background),
 	).Children(func() {
-		thread(app, m)
+		chatSearchBar(app, m)
+		ui.Show(func() bool { return searchActive(m) }, func() {
+			chatSearchResults(app, m)
+		}, func() {
+			thread(app, m)
+		})
 		composer(app, m)
 	})
+}
+
+func Composer(app *state.App, r *feature.Registry, taskID string, tabID string, focused func() bool) {
+	c := ui.Current()
+	if c == nil {
+		return
+	}
+	m := modelFor(app, r)
+	m.ctx = c
+	app.Attach(c)
+	alive := true
+	app.Post(func() {
+		if !alive {
+			return
+		}
+		m.SelectTab(taskID, tabID)
+		if focused != nil && focused() {
+			m.focusInput()
+		}
+	})
+	ui.OnCleanup(func() {
+		alive = false
+		m.ReleaseTab(taskID, tabID)
+	})
+	ui.Column().Style(
+		s.Width(s.Fill), s.NoShrink(true),
+		s.Background(s.Palette.Background),
+	).Children(func() {
+		composer(app, m)
+	})
+}
+
+func Focus(app *state.App, r *feature.Registry, taskID, tabID string) bool {
+	m := modelFor(app, r)
+	m.SelectTab(taskID, tabID)
+	if m.input.Valid() {
+		m.input.Focus()
+		return true
+	}
+	return false
 }

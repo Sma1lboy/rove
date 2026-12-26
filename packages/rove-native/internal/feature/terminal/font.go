@@ -26,12 +26,35 @@ func terminalFont(prefs state.Prefs) myterm.Font {
 	if lineHeight <= 0 {
 		lineHeight = 1.15
 	}
-	return myterm.Font{
+	font := myterm.Font{
 		Family:     family,
 		Size:       size,
 		Weight:     weight,
 		LineHeight: lineHeight,
 	}
+	if !prefs.FontLigatures {
+		font.Features = []string{"-calt", "-liga", "-clig"}
+	}
+	return font
+}
+
+func terminalCursor(prefs state.Prefs) myterm.CursorStyle {
+	switch prefs.TermCursorStyle {
+	case "bar":
+		return myterm.CursorBar
+	case "underline":
+		return myterm.CursorUnderline
+	default:
+		return myterm.CursorBlock
+	}
+}
+
+func terminalScrollback(prefs state.Prefs) int {
+	rows := prefs.ScrollbackRows
+	if rows <= 0 {
+		rows = 1000
+	}
+	return rows * 64
 }
 
 func (p *pane) setFont(prefs state.Prefs) {

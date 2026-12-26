@@ -266,3 +266,14 @@ func PendingCount(p Payload, tabs map[string][]Tab) int {
 	}
 	return n
 }
+
+func TabStripVisible(mode string, tabCount int) bool {
+	switch mode {
+	case "always":
+		return true
+	case "multipleOnly":
+		return tabCount > 1
+	default:
+		return false
+	}
+}

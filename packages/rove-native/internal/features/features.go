@@ -1,17 +1,17 @@
 package features
 
 import (
-	"github.com/egoist/mygo/ui"
-
 	"rove-native/internal/feature"
 	"rove-native/internal/feature/artifacts"
 	"rove-native/internal/feature/bots"
 	"rove-native/internal/feature/browser"
 	"rove-native/internal/feature/chat"
 	"rove-native/internal/feature/composer"
+	"rove-native/internal/feature/connectors"
 	"rove-native/internal/feature/docs"
 	"rove-native/internal/feature/files"
 	"rove-native/internal/feature/inbox"
+	"rove-native/internal/feature/kanban"
 	"rove-native/internal/feature/newsession"
 	"rove-native/internal/feature/routines"
 	"rove-native/internal/feature/sessions"
@@ -19,20 +19,54 @@ import (
 	"rove-native/internal/feature/spaces"
 	"rove-native/internal/feature/terminal"
 	"rove-native/internal/feature/toolcard"
+	"rove-native/internal/feature/update"
+	"rove-native/internal/feature/usage"
 	"rove-native/internal/feature/widgets"
 	"rove-native/internal/feature/workspace"
 	"rove-native/internal/i18n"
+	"rove-native/internal/keys"
+	"rove-native/internal/shell"
 	"rove-native/internal/state"
 )
 
 func New() *feature.Registry {
 	r := &feature.Registry{}
-	workspace.Register(r, workspace.Hooks{TerminalView: terminal.ViewLeaf, TerminalFocus: terminal.FocusLeaf, TerminalSearch: terminal.OpenSearch, TerminalSize: terminal.PaneSize, TerminalKeys: terminal.SetKeyHandler, TerminalFocusHook: terminal.SetFocusHandler, ChatView: chat.Embedded})
+	workspace.Register(r, workspace.Hooks{
+		TerminalView:      terminal.ViewLeaf,
+		TerminalFocus:     terminal.FocusLeaf,
+		TerminalSearch:    terminal.OpenSearch,
+		TerminalSize:      terminal.PaneSize,
+		TerminalKeys:      terminal.SetKeyHandler,
+		TerminalFocusHook: terminal.SetFocusHandler,
+		TerminalReattach:  terminal.ReattachLeaf,
+		PanelButtons:      shell.PanelButtons,
+		ChatView:          chat.Embedded,
+		ChatComposer:      chat.Composer,
+		ChatFocus:         func(app *state.App, taskID, tabID string) { chat.Focus(app, r, taskID, tabID) },
+		WelcomeView:       chat.Welcome,
+		InitialTab:        func(app *state.App, taskID string) string { return app.BootTab(taskID) },
+		TabSelected:       func(app *state.App, taskID, tabID string) { app.SetBootTab(taskID, tabID) },
+	})
+	sessions.SetTabHooks(
+		func(app *state.App, r *feature.Registry, taskID string) []sessions.TabInfo {
+			tabs := workspace.SidebarTabs(app, r, taskID)
+			out := make([]sessions.TabInfo, 0, len(tabs))
+			for _, t := range tabs {
+				out = append(out, sessions.TabInfo{ID: t.ID, Label: t.Label, Active: t.Active})
+			}
+			return out
+		},
+		workspace.SidebarTabSelect,
+		workspace.SidebarTabClose,
+	)
 	sessions.Register(r)
 	settings.Register(r)
 	inbox.Register(r)
 	bots.Register(r)
 	routines.Register(r)
+	kanban.Register(r)
+	usage.Register(r)
+	connectors.Register(r)
 	browser.Register(r)
 	artifacts.Register(r)
 	docs.Register(r)
@@ -41,21 +75,115 @@ func New() *feature.Registry {
 	composer.Register(r)
 	files.Register(r)
 	newsession.Register(r)
+	update.Register(r)
 	r.SetInitialPage("new-session")
 	toolcard.Register(r)
 	r.AddCommand(feature.Command{
 		ID:       "shell.command-palette",
 		Title:    func() string { return i18n.T("shell.cmdPalette") },
 		Keywords: "commands palette",
-		Shortcut: ui.KeyShortcut{Mods: ui.Cmd, Key: ui.KeyK},
+		Bindings: []string{"palette.open"},
 		Run:      func(app *state.App) { app.PaletteOpen.Set(true) },
+	})
+	r.AddCommand(feature.Command{
+		ID:       "shell.help",
+		Title:    func() string { return i18n.T("shell.cmdHelp") },
+		Keywords: "keybindings shortcuts help 快捷键 帮助",
+		Bindings: []string{"help.open"},
+		Run:      func(app *state.App) { app.HelpOpen.Set(true) },
 	})
 	r.AddCommand(feature.Command{
 		ID:       "shell.toggle-sidebar",
 		Title:    func() string { return i18n.T("shell.cmdToggleSidebar") },
 		Keywords: "sidebar hide show",
-		Shortcut: ui.KeyShortcut{Mods: ui.Cmd, Key: ui.KeyB},
 		Run:      func(app *state.App) { app.SidebarOpen.Set(!app.SidebarOpen.Peek()) },
 	})
+	r.AddCommand(feature.Command{
+		ID:       "shell.settings",
+		Title:    func() string { return i18n.T("shell.cmdSettings") },
+		Keywords: "settings preferences 设置",
+		Bindings: []string{"settings.open", "settings.open.sidebar"},
+		Run:      func(app *state.App) { app.Page.Set("settings") },
+	})
+	r.AddCommand(feature.Command{
+		ID:       "shell.inbox",
+		Title:    func() string { return i18n.T("shell.cmdInbox") },
+		Keywords: "inbox attention 收件箱",
+		Bindings: []string{"inbox.show"},
+		Run:      func(app *state.App) { app.Page.Set("inbox") },
+	})
+	r.AddCommand(feature.Command{
+		ID:       "shell.routines",
+		Title:    func() string { return i18n.T("shell.cmdRoutines") },
+		Keywords: "routines automations schedule 例行任务",
+		Bindings: []string{"automations.open"},
+		Run:      func(app *state.App) { app.Page.Set("routines") },
+	})
+	r.AddCommand(feature.Command{
+		ID:       "shell.update",
+		Title:    func() string { return i18n.T("shell.cmdUpdate") },
+		Keywords: "update version release 更新",
+		Bindings: []string{"tasks.update"},
+		Live: func(app *state.App) bool {
+			_, ok := r.Page("update")
+			return ok
+		},
+		Run: func(app *state.App) { app.Page.Set("update") },
+	})
+	r.AddCommand(feature.Command{
+		ID:       "shell.focus-previous",
+		Title:    func() string { return i18n.T("shell.cmdFocusPrev") },
+		Keywords: "focus pane previous 焦点",
+		Bindings: []string{"focus.previous"},
+		Run:      func(app *state.App) { keys.FocusPane(app, r, keys.FocusPrev) },
+	})
+	r.AddCommand(feature.Command{
+		ID:       "shell.focus-next",
+		Title:    func() string { return i18n.T("shell.cmdFocusNext") },
+		Keywords: "focus pane next 焦点",
+		Bindings: []string{"focus.next"},
+		Run:      func(app *state.App) { keys.FocusPane(app, r, keys.FocusNext) },
+	})
+	r.AddCommand(feature.Command{
+		ID:       "shell.attention-next",
+		Title:    func() string { return i18n.T("shell.cmdAttentionNext") },
+		Keywords: "attention next inbox 下一个",
+		Bindings: []string{"attention.next"},
+		Run:      func(app *state.App) { jumpNextAttention(app) },
+	})
+	if _, ok := r.Page("kanban"); ok {
+		r.AddCommand(feature.Command{ID: "shell.kanban", Title: func() string { return i18n.T("shell.cmdKanban") }, Keywords: "kanban issues", Bindings: []string{"kanban.open"}, Run: func(app *state.App) { app.Page.Set("kanban") }})
+	}
+	if _, ok := r.Page("issues"); ok {
+		r.AddCommand(feature.Command{ID: "shell.issues", Title: func() string { return i18n.T("shell.cmdIssues") }, Keywords: "github issues", Bindings: []string{"workItems.open"}, Run: func(app *state.App) { app.Page.Set("issues") }})
+	}
 	return r
+}
+
+func jumpNextAttention(app *state.App) {
+	payload := app.Payload.Peek()
+	selected := app.Selected.Peek()
+	ids := make([]string, 0, len(app.Tasks.Peek()))
+	for _, row := range app.Tasks.Peek() {
+		if !row.Routine && !row.Deleting {
+			ids = append(ids, row.ID)
+		}
+	}
+	at := -1
+	for i, id := range ids {
+		if id == selected {
+			at = i
+			break
+		}
+	}
+	for step := 1; step <= len(ids); step++ {
+		idx := (at + step + len(ids)) % len(ids)
+		id := ids[idx]
+		for _, row := range payload.Attention {
+			if row.TaskID == id && !row.Later {
+				app.Select(id)
+				return
+			}
+		}
+	}
 }

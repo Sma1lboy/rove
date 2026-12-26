@@ -16,6 +16,7 @@ import (
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
+	"rove-native/internal/keys"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -96,23 +97,33 @@ func View(app *state.App, reg *feature.Registry) {
 	a := newActions(app, ctx, collapsed)
 	items := func() []Item {
 		tasks := app.Tasks.Get()
-		return build(tasks, nil, collapsed.Get(), sortSig.Get(), groupSig.Get())
+		base := build(tasks, nil, collapsed.Get(), sortSig.Get(), groupSig.Get())
+		return withWorkspaceTabs(base, app, reg)
 	}
 	ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
 		ui.Box().Style(s.Height(4))
-		ui.List(items, func(it Item) string { return it.Key }, func(it Item, _ ui.ListRow) {
+		list := ui.List(items, func(it Item) string { return it.Key }, func(it Item, _ ui.ListRow) {
 			if it.Kind == KindGroup {
 				groupRow(app, reg, it, collapsed, canNewSession, change)
+				return
+			}
+			if it.Kind == KindTab {
+				tabRow(app, it, reg, theme.Type(func() float64 { return app.Prefs.Get().UIFontSize }))
 				return
 			}
 			taskRow(app, ctx, it, collapsed, engines, faces, a)
 		}).EstimatedRowHeight(32).Overscan(4).Label(func() string { return i18n.T("sessions.listLabel") }).Style(
 			s.Grow(1), s.MinHeight(0), s.Width(s.Fill),
 		).Children(func() {
-			ui.Text(func() string { return i18n.T("sessions.empty") }).Style(
-				s.FontSize(12), s.Padding(12, 8),
-				s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
-			)
+			ui.Show(func() bool { return app.Loaded.Get() }, func() {
+				ui.Text(func() string { return i18n.T("sessions.empty") }).Style(
+					s.FontSize(12), s.Padding(12, 8),
+					s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+				)
+			}, func() {})
+		})
+		keys.SetFocusTarget(app, keys.SurfaceSidebar, func() {
+			list.Focus()
 		})
 	})
 	renameDialog(a)

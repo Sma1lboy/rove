@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 	"github.com/egoist/mygo/ui/markdown"
@@ -16,6 +17,7 @@ import (
 	"rove-native/internal/feature"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
+	"rove-native/internal/webview"
 )
 
 const (
@@ -50,6 +52,9 @@ const (
 	contentImage
 	contentHint
 	contentError
+	contentVideo
+	contentPDF
+	contentAudio
 )
 
 type contentResult struct {
@@ -63,6 +68,7 @@ type contentResult struct {
 	img       ui.ImageSource
 	imgW      int
 	imgH      int
+	videoPath string
 	errMsg    string
 	decodeErr bool
 }
@@ -100,6 +106,9 @@ type fileContent struct {
 	imgH       int
 	revealLine int
 	preview    *feature.Preview
+	video      *ui.VideoPlayer
+	web        *mygo.WebView
+	webDir     string
 }
 
 type session struct {
@@ -235,6 +244,7 @@ type Model struct {
 	runAsync        func(work func() error, done func(error))
 
 	overlapCache map[string]overlapCacheRow
+	views        webview.Host
 
 	edTheme *editor.Theme
 	mdOpts  markdown.Options
