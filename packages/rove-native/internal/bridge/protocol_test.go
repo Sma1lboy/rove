@@ -37,6 +37,29 @@ func TestDecodeTasksPayload(t *testing.T) {
 	}
 }
 
+func TestDecodeTasksPayloadGates(t *testing.T) {
+	raw := `{"rev":4,"tasks":[],"gates":[{
+		"id":"g-1","taskId":"t1","tabId":"tab-1","question":"Which way?",
+		"options":[{"key":"a","label":"First","detail":"Quick"},{"key":"b","label":"Second"}],
+		"recommended":"a","context":"Some context","group":"grp","status":"open",
+		"held":true,"createdAt":"2026-01-01T00:00:00Z","label":"Task"
+	}]}`
+	var p TasksPayload
+	if err := json.Unmarshal([]byte(raw), &p); err != nil {
+		t.Fatal(err)
+	}
+	if len(p.Gates) != 1 {
+		t.Fatalf("gates = %+v", p.Gates)
+	}
+	g := p.Gates[0]
+	if g.ID != "g-1" || g.TaskID != "t1" || g.Question != "Which way?" || g.Recommended != "a" || g.Group != "grp" || !g.Held {
+		t.Fatalf("gate = %+v", g)
+	}
+	if len(g.Options) != 2 || g.Options[0].Key != "a" || g.Options[0].Detail != "Quick" || g.Options[1].Label != "Second" {
+		t.Fatalf("options = %+v", g.Options)
+	}
+}
+
 func TestDecodeTranscriptUpdateStreamingTail(t *testing.T) {
 	raw := `{"taskId":"t1","tab":"tab-1","source":"history",
 		"history":{"sessionId":"s1","firstIndex":10,"totalMessages":12,"messages":[
