@@ -13,6 +13,14 @@ import (
 )
 
 func (m *Model) codeBlock(b *markdown.CodeBlockView) {
+	if kind := cardLang(b.Language); kind != "" {
+		m.cardView(b, kind)
+		return
+	}
+	m.plainCode(b)
+}
+
+func (m *Model) plainCode(b *markdown.CodeBlockView) {
 	app := m.app
 	c := ui.Current()
 	hovered := ui.NewSignal(false)

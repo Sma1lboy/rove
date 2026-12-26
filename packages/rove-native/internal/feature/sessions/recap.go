@@ -1,0 +1,359 @@
+package sessions
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"reflect"
+	"sort"
+	"sync"
+	"time"
+
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+
+	"rove-native/internal/i18n"
+	"rove-native/internal/icons"
+	"rove-native/internal/state"
+)
+
+type recapChange struct {
+	TaskID string
+	Label  string
+	TabID  string
+	Group  string
+	Reason string
+	At     float64
+}
+
+type recapStore struct {
+	mu       sync.Mutex
+	loaded   bool
+	previous map[string]bool
+	saved    string
+	changes  []recapChange
+}
+
+var recaps sync.Map
+
+var recapGroups = []string{"blocked", "pending", "completed"}
+
+func recapGroup(stateName string) string {
+	switch stateName {
+	case "turn_complete", "done":
+		return "completed"
+	case "permission_needed", "decision_needed", "report_missing":
+		return "pending"
+	case "dead", "error", "rate_limited":
+		return "blocked"
+	}
+	return ""
+}
+
+func recapStoreFor(app *state.App) *recapStore {
+	if v, ok := recaps.Load(app); ok {
+		return v.(*recapStore)
+	}
+	st := &recapStore{}
+	actual, _ := recaps.LoadOrStore(app, st)
+	return actual.(*recapStore)
+}
+
+func recapPath(app *state.App) string {
+	if app.StateDir == "" {
+		return ""
+	}
+	return filepath.Join(app.StateDir, "recap.json")
+}
+
+func (st *recapStore) load(app *state.App) {
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	if st.loaded {
+		return
+	}
+	st.loaded = true
+	st.previous = map[string]bool{}
+	path := recapPath(app)
+	if path == "" {
+		return
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		return
+	}
+	var saved map[string]string
+	if json.Unmarshal(raw, &saved) != nil {
+		return
+	}
+	st.saved = saved["all"]
+	for _, key := range decodeRecapKeys(st.saved) {
+		st.previous[key] = true
+	}
+}
+
+func decodeRecapKeys(raw string) []string {
+	var out []string
+	if raw == "" || json.Unmarshal([]byte(raw), &out) != nil {
+		return nil
+	}
+	return out
+}
+
+func (st *recapStore) save(app *state.App, baseline string) {
+	if baseline == st.saved {
+		return
+	}
+	st.saved = baseline
+	path := recapPath(app)
+	if path == "" {
+		return
+	}
+	raw, err := os.ReadFile(path)
+	saved := map[string]string{}
+	if err == nil {
+		_ = json.Unmarshal(raw, &saved)
+	}
+	saved["all"] = baseline
+	data, err := json.Marshal(saved)
+	if err != nil {
+		return
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return
+	}
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, data, 0o600); err != nil {
+		return
+	}
+	_ = os.Rename(tmp, path)
+}
+
+func recapKey(app *state.App) string {
+	p := app.Payload.Get()
+	return fmt.Sprintf("%d:%d:%d", p.Rev, len(p.Tasks), len(p.Attention))
+}
+
+func recapCompute(app *state.App, previous map[string]bool) ([]recapChange, string) {
+	p := app.Payload.Get()
+	tasks := map[string]state.Task{}
+	var order []state.Task
+	for _, task := range p.Tasks {
+		if task.Deleting {
+			continue
+		}
+		tasks[task.ID] = task
+		order = append(order, task)
+	}
+	baseline := map[string]bool{}
+	changes := map[string]recapChange{}
+	record := func(id, tab, reason string, at float64) {
+		task, ok := tasks[id]
+		if !ok || reason == "" {
+			return
+		}
+		group := recapGroup(reason)
+		if group == "" || at != at {
+			return
+		}
+		key := fmt.Sprintf("%q", []any{task.ID, tab, reason, at})
+		baseline[key] = true
+		if previous[key] {
+			return
+		}
+		label := task.Label
+		if label == "" {
+			label = task.Title
+		}
+		prior, exists := changes[task.ID]
+		if exists {
+			oldIdx := indexOfGroup(prior.Group)
+			newIdx := indexOfGroup(group)
+			if oldIdx < newIdx || (oldIdx == newIdx && prior.At >= at) {
+				return
+			}
+		}
+		changes[task.ID] = recapChange{TaskID: task.ID, Label: label, TabID: tab, Group: group, Reason: reason, At: at}
+	}
+	for _, ev := range p.Attention {
+		record(ev.TaskID, ev.TabID, ev.State, ev.At)
+	}
+	for _, gate := range p.Gates {
+		if gate.Status == "open" {
+			at := float64(0)
+			if t, err := parseTimeMillis(gate.CreatedAt); err == nil {
+				at = t
+			}
+			record(gate.TaskID, gate.TabID, "decision_needed", at)
+		}
+	}
+	for _, task := range order {
+		if task.Status == "done" {
+			record(task.ID, "", "done", 0)
+		}
+		status := task.RowStatus
+		if status == nil {
+			continue
+		}
+		tab := ""
+		for id, ts := range task.TabStatus {
+			if ts.Kind == status.Kind {
+				tab = id
+				break
+			}
+		}
+		reason := status.Reason
+		if status.Kind == "unseen" {
+			reason = "turn_complete"
+		} else if status.Kind == "needs-input" {
+			reason = "permission_needed"
+		}
+		record(task.ID, tab, reason, status.Since)
+	}
+	keys := make([]string, 0, len(baseline))
+	for k := range baseline {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	encoded, _ := json.Marshal(keys)
+	out := make([]recapChange, 0, len(changes))
+	for _, c := range changes {
+		out = append(out, c)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].At > out[j].At })
+	return out, string(encoded)
+}
+
+func indexOfGroup(g string) int {
+	for i, x := range recapGroups {
+		if x == g {
+			return i
+		}
+	}
+	return len(recapGroups)
+}
+
+func parseTimeMillis(v string) (float64, error) {
+	parsed, err := time.Parse(time.RFC3339Nano, v)
+	if err != nil {
+		return 0, err
+	}
+	return float64(parsed.UnixMilli()), nil
+}
+
+func recapSection(app *state.App) {
+	st := recapStoreFor(app)
+	st.load(app)
+	expanded := ui.NewSignal(true)
+	scope := ui.NewSignalFunc([]recapChange(nil), func(a, b []recapChange) bool { return reflect.DeepEqual(a, b) })
+	ui.DynamicOnFunc(func() string { return recapKey(app) }, func(string) {
+		changes, baseline := recapCompute(app, st.previous)
+		if !reflect.DeepEqual(changes, scope.Peek()) {
+			scope.Set(changes)
+		}
+		st.save(app, baseline)
+	}, func(a, b string) bool { return a == b })
+	ui.Show(func() bool { return len(scope.Get()) > 0 }, func() {
+		changes := scope.Get()
+		ui.Column().Style(s.Width(s.Fill), s.Padding(0, 8, 4, 8)).Children(func() {
+			hovered := ui.NewSignal(false)
+			ui.Row().Style(
+				s.Width(s.Fill), s.Height(28), s.Padding(0, 6), s.Gap(6), s.Align(s.Center), s.Radius(6),
+				s.Cursor(s.CursorPointer),
+				s.Background(func() s.Color {
+					if hovered.Get() {
+						return app.Palette.Get().Hover
+					}
+					return s.Transparent
+				}),
+			).OnHover(hovered.Set).OnClick(func() { expanded.Set(!expanded.Get()) }).
+				Key("sessions-recap").Role(ui.RoleButton).Label(func() string { return i18n.T("sessions.recap") }).
+				Expanded(func() bool { return expanded.Get() }).Children(func() {
+				if expanded.Get() {
+					icons.Icon("chevron-down").Style(s.Width(12), s.Height(12), s.TextColor(func() s.Color { return app.Palette.Get().Muted }))
+				} else {
+					icons.Icon("chevron-right").Style(s.Width(12), s.Height(12), s.TextColor(func() s.Color { return app.Palette.Get().Muted }))
+				}
+				ui.Text(i18n.T("sessions.recap")).Style(
+					s.FontSize(12), s.FontWeight(s.Semibold), s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+				)
+				for _, group := range recapGroups {
+					n := 0
+					for _, c := range changes {
+						if c.Group == group {
+							n++
+						}
+					}
+					if n == 0 {
+						continue
+					}
+					ui.Text(fmt.Sprintf("%s %d", i18n.T("sessions."+group), n)).Style(
+						s.FontSize(11), s.TextColor(func() s.Color {
+							p := app.Palette.Get()
+							switch group {
+							case "completed":
+								return p.Success
+							case "pending":
+								return p.Warning
+							}
+							return p.Warning
+						}),
+					)
+				}
+			})
+			ui.Show(func() bool { return expanded.Get() }, func() {
+				ui.ScrollView().Style(
+					s.Width(s.Fill), s.MaxHeight(240), s.Gap(2), s.PaddingBottom(4),
+					s.BorderWidth(0, 0, 1, 0), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
+				).Children(func() {
+					for _, group := range recapGroups {
+						for _, c := range changes {
+							if c.Group != group {
+								continue
+							}
+							change := c
+							rowHover := ui.NewSignal(false)
+							ui.Row().Key("recap:"+change.TaskID).Role(ui.RoleButton).
+								Label(change.Label).Tooltip(change.Label).
+								OnHover(rowHover.Set).
+								OnClick(func() { app.Select(change.TaskID) }).
+								Style(
+									s.Width(s.Fill), s.MinHeight(28), s.Padding(0, 6), s.Gap(6), s.Align(s.Center), s.Radius(6),
+									s.Background(func() s.Color {
+										if rowHover.Get() {
+											return app.Palette.Get().Hover
+										}
+										return s.Transparent
+									}),
+								).Children(func() {
+								ui.Text(change.Label).Style(
+									s.FontSize(12), s.Grow(1), s.SingleLine(true),
+									s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+								)
+								ui.Text(recapReason(change)).Style(
+									s.FontSize(11), s.NoShrink(true),
+									s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+								)
+							})
+						}
+					}
+				})
+			}, func() {})
+		})
+	}, func() {})
+}
+
+func recapReason(c recapChange) string {
+	switch c.Reason {
+	case "turn_complete":
+		return i18n.T("sessions.turn")
+	case "done":
+		return i18n.T("sessions.completed")
+	case "permission_needed", "decision_needed":
+		return i18n.T("sessions.pending")
+	case "report_missing":
+		return i18n.T("sessions.pending")
+	}
+	return i18n.T("sessions.blocked")
+}

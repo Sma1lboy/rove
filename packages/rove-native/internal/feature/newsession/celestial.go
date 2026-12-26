@@ -143,7 +143,7 @@ func buildCelestialGrid(t float64) [celestialRows * celestialCols]uint8 {
 		back := dir * step
 		for k := trail / step; k >= 0; k-- {
 			col, row, over, ok := at(head + k*back)
-			if !ok || over {
+			if !ok || !over {
 				continue
 			}
 			for dy := -2; dy <= 2; dy++ {
@@ -153,8 +153,8 @@ func buildCelestialGrid(t float64) [celestialRows * celestialCols]uint8 {
 			}
 		}
 		for k := trail / step; k > 0; k-- {
-			col, row, over, ok := at(head + k*back)
-			if !ok || over {
+			col, row, _, ok := at(head + k*back)
+			if !ok {
 				continue
 			}
 			fade := 1 - (k*step)/trail
