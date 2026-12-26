@@ -58,6 +58,7 @@ type Client struct {
 	status      Status
 	closed      bool
 	done        chan struct{}
+	retry       chan struct{}
 }
 
 func NewClient(cfg Config) *Client {
@@ -73,6 +74,20 @@ func NewClient(cfg Config) *Client {
 		events:  map[string]map[int]func(json.RawMessage){},
 		status:  Status{State: StateConnecting},
 		done:    make(chan struct{}),
+		retry:   make(chan struct{}, 1),
+	}
+}
+
+func (c *Client) RetryNow() {
+	c.mu.Lock()
+	retrying := c.status.State == StateRetrying && !c.closed
+	c.mu.Unlock()
+	if !retrying {
+		return
+	}
+	select {
+	case c.retry <- struct{}{}:
+	default:
 	}
 }
 
@@ -220,6 +235,8 @@ func (c *Client) run() {
 			timer := time.NewTimer(delay)
 			select {
 			case <-timer.C:
+			case <-c.retry:
+				timer.Stop()
 			case <-c.done:
 				timer.Stop()
 				return

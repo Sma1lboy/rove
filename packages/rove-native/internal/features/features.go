@@ -18,12 +18,25 @@ import (
 	"rove-native/internal/feature/toolcard"
 	"rove-native/internal/feature/workspace"
 	"rove-native/internal/i18n"
+	"rove-native/internal/shell"
 	"rove-native/internal/state"
 )
 
 func New() *feature.Registry {
 	r := &feature.Registry{}
-	workspace.Register(r, workspace.Hooks{TerminalView: terminal.ViewLeaf, TerminalFocus: terminal.FocusLeaf, TerminalSearch: terminal.OpenSearch, TerminalSize: terminal.PaneSize, TerminalKeys: terminal.SetKeyHandler, TerminalFocusHook: terminal.SetFocusHandler, ChatView: chat.Embedded})
+	workspace.Register(r, workspace.Hooks{TerminalView: terminal.ViewLeaf, TerminalFocus: terminal.FocusLeaf, TerminalSearch: terminal.OpenSearch, TerminalSize: terminal.PaneSize, TerminalKeys: terminal.SetKeyHandler, TerminalFocusHook: terminal.SetFocusHandler, TerminalReattach: terminal.ReattachLeaf, PanelButtons: shell.PanelButtons, ChatView: chat.Embedded, ChatComposer: chat.Composer})
+	sessions.SetTabHooks(
+		func(app *state.App, r *feature.Registry, taskID string) []sessions.TabInfo {
+			tabs := workspace.SidebarTabs(app, r, taskID)
+			out := make([]sessions.TabInfo, 0, len(tabs))
+			for _, t := range tabs {
+				out = append(out, sessions.TabInfo{ID: t.ID, Label: t.Label, Active: t.Active})
+			}
+			return out
+		},
+		workspace.SidebarTabSelect,
+		workspace.SidebarTabClose,
+	)
 	sessions.Register(r)
 	settings.Register(r)
 	inbox.Register(r)

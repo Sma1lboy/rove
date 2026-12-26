@@ -39,13 +39,13 @@ func (sc *composerState) installToastViewport() {
 				)
 			}
 			ui.Text(t.Title).Style(
-				s.FontSize(12), s.FontWeight(s.Medium), s.LineHeight(1.5), s.Grow(1), s.MinWidth(0),
+				s.FontSize(typeScale(app).Meta), s.FontWeight(s.Medium), s.LineHeight(1.5), s.Grow(1), s.MinWidth(0),
 				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 			)
 			if t.Action != "" {
 				t.ActionButton().Style(
 					s.Height(24), s.Padding(0, 10), s.Radius(8), s.Shrink(0),
-					s.BorderWidth(0), s.FontSize(12), s.FontWeight(s.Medium), s.Cursor(s.CursorPointer),
+					s.BorderWidth(0), s.FontSize(typeScale(app).Meta), s.FontWeight(s.Medium), s.Cursor(s.CursorPointer),
 					s.Background(func() s.Color { return app.Palette.Get().Inset }),
 					s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 					s.Hover(s.Background(s.Palette.SurfaceHover)),

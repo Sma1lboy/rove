@@ -45,6 +45,12 @@ type tabView struct {
 	DevToolsOpen     bool
 	Action           string
 	ActionAt         float64
+	Annotating       bool
+	AnnotateBusy     bool
+	AnnotateTool     string
+	AnnotateCount    int
+	Picking          bool
+	PickBusy         bool
 }
 
 func tabViewEqual(a, b tabView) bool { return a == b }
@@ -82,11 +88,15 @@ type navWaiter struct {
 func (t *tabState) cur() tabView { return t.state.Peek() }
 
 type sessionState struct {
-	id     string
-	tabs   *ui.Signal[[]*tabState]
-	active *ui.Signal[string]
-	next   int
-	recent []string
+	id         string
+	tabs       *ui.Signal[[]*tabState]
+	active     *ui.Signal[string]
+	next       int
+	recent     []string
+	ports      *ui.Signal[[]pagePort]
+	portsAt    time.Time
+	portsBusy  bool
+	portsTimer *time.Timer
 }
 
 func (s *sessionState) list() []*tabState { return s.tabs.Peek() }
@@ -315,6 +325,7 @@ func (m *manager) sessionFor(taskID string) *sessionState {
 		active: ui.NewSignal(active),
 		next:   next,
 		recent: []string{active},
+		ports:  ui.NewSignalFunc([]pagePort(nil), slices.Equal),
 	}
 	m.sessions[taskID] = s
 	return s
@@ -593,6 +604,12 @@ func (m *manager) applyTheme(v *mygo.WebView) {
 	_ = v.SetBackgroundColor(fmt.Sprintf("light-dark(%s,%s)", light, dark))
 }
 
+func (m *manager) uiLoopActive() bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.ctx != nil || m.onMain != nil
+}
+
 func (m *manager) postUI(fn func()) {
 	m.mu.Lock()
 	app := m.app
@@ -655,6 +672,11 @@ func (m *manager) setupPage(t *tabState, v *mygo.WebView) {
 				tv.Problem = ""
 				tv.CanBack = back
 				tv.CanForward = fwd
+				tv.Annotating = false
+				tv.AnnotateBusy = false
+				tv.AnnotateCount = 0
+				tv.Picking = false
+				tv.PickBusy = false
 			})
 		})
 	})
@@ -1020,6 +1042,10 @@ func (m *manager) setContext(c *ui.Context) {
 
 func (m *manager) shutdown() {
 	for _, sess := range m.sessions {
+		if sess.portsTimer != nil {
+			sess.portsTimer.Stop()
+			sess.portsTimer = nil
+		}
 		for _, t := range sess.list() {
 			if t.view != nil {
 				m.views.Destroy(t.view)

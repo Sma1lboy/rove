@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"maps"
-	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -21,164 +20,22 @@ import (
 	"rove-native/internal/state"
 )
 
-type Status struct {
-	Kind        string  `json:"kind"`
-	Reason      string  `json:"reason"`
-	AutoResumes bool    `json:"autoResumes"`
-	Since       float64 `json:"since"`
-}
-
-type TabStatus struct {
-	Kind string `json:"kind"`
-	Pane string `json:"pane"`
-}
-
-type Engine struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
-}
-
-type Report struct {
-	Summary string `json:"summary"`
-	At      string `json:"at"`
-}
-
-type Changes struct {
-	Added      int  `json:"added"`
-	Deleted    int  `json:"deleted"`
-	Unreadable bool `json:"unreadable"`
-}
-
-type BotSaid struct {
-	Text  string `json:"text"`
-	From  string `json:"from"`
-	Fresh bool   `json:"fresh"`
-	Quiet bool   `json:"quiet"`
-}
-
-type Machine struct {
-	ID    string `json:"id"`
-	Label string `json:"label"`
-	Stale bool   `json:"stale"`
-}
-
-type Task struct {
-	ID               string               `json:"id"`
-	Title            string               `json:"title"`
-	Label            string               `json:"label"`
-	Branch           string               `json:"branch"`
-	Repo             string               `json:"repo"`
-	RepoID           string               `json:"repoId"`
-	Kind             string               `json:"kind"`
-	Status           string               `json:"status"`
-	Group            string               `json:"group"`
-	Connector        string               `json:"connector"`
-	Model            string               `json:"model"`
-	RowStatus        *Status              `json:"rowStatus"`
-	TabStatus        map[string]TabStatus `json:"tabStatus"`
-	Engine           *Engine              `json:"engine"`
-	Report           *Report              `json:"report"`
-	Changes          *Changes             `json:"changes"`
-	BotSaid          *BotSaid             `json:"botSaid"`
-	Deleting         bool                 `json:"deleting"`
-	Archived         bool                 `json:"archived"`
-	Routine          bool                 `json:"routine"`
-	NoProject        bool                 `json:"noProject"`
-	InboxBot         bool                 `json:"inboxBot"`
-	ParentTaskID     string               `json:"parentTaskId"`
-	DispatcherTaskID string               `json:"dispatcherTaskId"`
-	Machine          *Machine             `json:"machine"`
-	CreatedAt        string               `json:"createdAt"`
-	UpdatedAt        string               `json:"updatedAt"`
-}
-
-func (t Task) Name() string {
-	if t.Label != "" {
-		return t.Label
-	}
-	return t.Title
-}
-
-type Interrupted struct {
-	Reason     string  `json:"reason"`
-	StartedAt  float64 `json:"startedAt"`
-	StoppedAt  float64 `json:"stoppedAt"`
-	ResumingAt float64 `json:"resumingAt"`
-	Needs      *string `json:"needs"`
-}
-
-type Attention struct {
-	Pane         string       `json:"pane"`
-	EpisodeKey   string       `json:"episodeKey"`
-	Later        bool         `json:"later"`
-	TaskID       string       `json:"taskId"`
-	TabID        string       `json:"tabId"`
-	State        string       `json:"state"`
-	Unread       bool         `json:"unread"`
-	At           float64      `json:"at"`
-	Label        string       `json:"label"`
-	DeliveryID   string       `json:"deliveryId"`
-	AutomationID string       `json:"automationId"`
-	GateID       string       `json:"gateId"`
-	Interrupted  *Interrupted `json:"interrupted"`
-}
-
-type Option struct {
-	Key    string `json:"key"`
-	Label  string `json:"label"`
-	Detail string `json:"detail"`
-}
-
-type GateAnswer struct {
-	Option string          `json:"option"`
-	Text   string          `json:"text"`
-	Look   json.RawMessage `json:"look"`
-}
-
-type Gate struct {
-	ID          string          `json:"id"`
-	TaskID      string          `json:"taskId"`
-	TabID       string          `json:"tabId"`
-	Question    string          `json:"question"`
-	Options     []Option        `json:"options"`
-	Recommended string          `json:"recommended"`
-	Context     string          `json:"context"`
-	Group       string          `json:"group"`
-	Held        bool            `json:"held"`
-	Status      string          `json:"status"`
-	Answer      *GateAnswer     `json:"answer"`
-	Unsure      bool            `json:"unsure"`
-	Sending     bool            `json:"sending"`
-	Handoff     string          `json:"handoff"`
-	Label       string          `json:"label"`
-	CreatedAt   string          `json:"createdAt"`
-	Look        json.RawMessage `json:"look"`
-}
-
-type Channel struct {
-	ID        string `json:"id"`
-	Name      string `json:"name"`
-	Icon      string `json:"icon"`
-	CreatedAt string `json:"createdAt"`
-}
-
-type Payload struct {
-	Rev           int         `json:"rev"`
-	Tasks         []Task      `json:"tasks"`
-	Attention     []Attention `json:"attention"`
-	Gates         []Gate      `json:"gates"`
-	Archived      []Task      `json:"archived"`
-	InboxChannels []Channel   `json:"inboxChannels"`
-}
-
-type Tab struct {
-	ID          string `json:"id"`
-	Kind        string `json:"kind"`
-	Title       string `json:"title"`
-	EngineName  string `json:"engineName"`
-	Alive       *bool  `json:"alive"`
-	EngineAlive *bool  `json:"engineAlive"`
-}
+type Status = state.Status
+type TabStatus = state.TabStatus
+type Engine = state.Engine
+type Report = state.Report
+type Changes = state.Changes
+type BotSaid = state.BotSaid
+type Machine = state.Machine
+type Task = state.Task
+type Interrupted = state.Interrupted
+type Attention = state.Attention
+type Option = state.Option
+type GateAnswer = state.GateAnswer
+type Gate = state.Gate
+type Channel = state.Channel
+type Payload = state.Payload
+type Tab = state.Tab
 
 const (
 	unreadableTail = "\x00unreadable"
@@ -217,7 +74,6 @@ type Model struct {
 	answered    map[string]bool
 	onceFor     map[string]string
 	lastFP      string
-	tabsBusy    bool
 	drafts      map[string]*ui.Signal[string]
 	ctx         *ui.Context
 	clock       timerClock
@@ -265,10 +121,10 @@ func newModel(app *state.App) *Model {
 	m := &Model{
 		app:          app,
 		post:         app.Post,
-		Payload:      ui.NewSignalFunc(Payload{}, nil),
+		Payload:      app.Payload,
 		Loaded:       ui.NewSignal(false),
 		LoadErr:      ui.NewSignal(""),
-		Tabs:         ui.NewSignalFunc(map[string][]Tab{}, nil),
+		Tabs:         app.Tabs,
 		Skipped:      ui.NewSignalFunc(map[string]bool{}, maps.Equal),
 		Handled:      ui.NewSignalFunc(map[string]bool{}, maps.Equal),
 		Answered:     ui.NewSignalFunc(map[string]bool{}, maps.Equal),
@@ -294,38 +150,7 @@ func newModel(app *state.App) *Model {
 		lookAsked:    map[string]bool{},
 		clock:        wallClock{},
 	}
-	app.Client.On("tasks", func(raw json.RawMessage) {
-		var p Payload
-		if json.Unmarshal(raw, &p) != nil {
-			return
-		}
-		app.Post(func() { m.publish(p) })
-	})
-	app.Client.On("tasks.patch", func(json.RawMessage) {
-		go m.refresh()
-	})
-	app.Client.On("tabs", func(raw json.RawMessage) {
-		var ev struct {
-			TaskIDs []string `json:"taskIds"`
-		}
-		if json.Unmarshal(raw, &ev) != nil {
-			return
-		}
-		app.Post(func() {
-			next := maps.Clone(m.Tabs.Peek())
-			if next == nil {
-				next = map[string][]Tab{}
-			}
-			for _, id := range ev.TaskIDs {
-				delete(next, id)
-			}
-			m.Tabs.Set(next)
-			if !m.noFetch {
-				go m.fetchTabs(m.Payload.Peek())
-			}
-		})
-	})
-	app.Client.OnOpen(func() { go m.refresh() })
+	app.OnPayload(func(p state.Payload) { m.publish(p) })
 	return m
 }
 
@@ -367,29 +192,6 @@ func (m *Model) toastAction(kind, msg, action string, run func(), id string) {
 	m.post(func() { m.toastActionNow(kind, msg, action, run, id, 8*time.Second) })
 }
 
-func (m *Model) refresh() {
-	if !m.app.IsOpen() {
-		return
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-	defer cancel()
-	var p Payload
-	err := m.do(ctx, "tasks.subscribe", map[string]any{"archived": "later"}, &p)
-	if err != nil {
-		m.post(func() {
-			if m.Loaded.Peek() {
-				return
-			}
-			m.LoadErr.Set(errorText(err))
-		})
-		return
-	}
-	m.post(func() {
-		m.LoadErr.Set("")
-		m.publish(p)
-	})
-}
-
 func (m *Model) publish(p Payload) {
 	raw, _ := json.Marshal(p)
 	fp := string(raw)
@@ -402,7 +204,6 @@ func (m *Model) publish(p Payload) {
 	m.Loaded.Set(true)
 	m.prune(p)
 	if !m.noFetch {
-		go m.fetchTabs(p)
 		go m.fetchLooks(p)
 	}
 }
@@ -494,66 +295,6 @@ func (m *Model) ensureCursor() {
 	} else if cur != "" {
 		m.Cursor.Set("")
 	}
-}
-
-func (m *Model) fetchTabs(p Payload) {
-	ids := map[string]bool{}
-	for _, a := range p.Attention {
-		if a.TaskID != "" {
-			ids[a.TaskID] = true
-		}
-	}
-	for _, g := range p.Gates {
-		if g.TaskID != "" {
-			ids[g.TaskID] = true
-		}
-	}
-	if len(ids) == 0 {
-		return
-	}
-	have := m.Tabs.Peek()
-	var need []string
-	for id := range ids {
-		if _, ok := have[id]; !ok {
-			need = append(need, id)
-		}
-	}
-	if len(need) == 0 {
-		return
-	}
-	sort.Strings(need)
-	if len(need) > 200 {
-		need = need[:200]
-	}
-	m.mu.Lock()
-	if m.tabsBusy {
-		m.mu.Unlock()
-		return
-	}
-	m.tabsBusy = true
-	m.mu.Unlock()
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-	defer cancel()
-	var reply struct {
-		TabsByTask map[string][]Tab `json:"tabsByTask"`
-	}
-	err := m.do(ctx, "tasks.tabs", map[string]any{"taskIds": need}, &reply)
-	m.mu.Lock()
-	m.tabsBusy = false
-	m.mu.Unlock()
-	if err != nil || len(reply.TabsByTask) == 0 {
-		return
-	}
-	m.post(func() {
-		next := maps.Clone(m.Tabs.Peek())
-		if next == nil {
-			next = map[string][]Tab{}
-		}
-		for id, list := range reply.TabsByTask {
-			next[id] = list
-		}
-		m.Tabs.Set(next)
-	})
 }
 
 func newOnce() string {

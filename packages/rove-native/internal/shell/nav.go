@@ -2,17 +2,27 @@ package shell
 
 import (
 	"fmt"
+	"net/url"
 	"strings"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"rove-native/internal/desktop"
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
+
+func relayLink(c desktop.Computer) string {
+	q := url.Values{}
+	q.Set("code", c.Code)
+	q.Set("relay", c.Server)
+	q.Set("token", c.Token)
+	return strings.TrimRight(c.Server, "/") + "/#" + q.Encode()
+}
 
 func railBarLeft(bar ui.TitleBar) float32 {
 	if bar.Height > 0 {
@@ -50,7 +60,7 @@ func computerName(app *state.App) string {
 	return trimHost(conn.Hello.Host)
 }
 
-func brandHead(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar], attention *ui.Signal[[]attentionRow]) {
+func brandHead(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar]) {
 	sz := typeScale(app)
 	wordmark := func(color func() s.Color) s.Attr {
 		return s.Of(
@@ -73,14 +83,53 @@ func brandHead(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar
 			ui.Text("]").Style(wordmark(accent))
 		})
 		ui.Show(func() bool { return computerName(app) != "" }, func() {
-			ui.Text(func() string { return computerName(app) }).Style(
-				s.Font(theme.MonoFont), s.FontSize(sz.Meta), s.LineHeight(theme.BodyLineHeight),
-				s.SingleLine(true), s.Shrink(1), s.MinWidth(0),
-				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
-			)
+			hovered := ui.NewSignal(false)
+			ui.Row().Style(
+				s.Height(24), s.Gap(4), s.Align(s.Center), s.Shrink(1), s.MinWidth(0), s.Cursor(s.CursorPointer),
+			).OnHover(hovered.Set).PopoverMenuButton(func(m *ui.Menu) {
+				m.Item(i18n.T("shell.thisComputer")).Checked(true)
+				for _, c := range desktop.SavedComputers() {
+					comp := c
+					label := comp.Name
+					if label == "" {
+						if u, err := url.Parse(comp.Server); err == nil && u.Host != "" {
+							label = u.Host
+						} else {
+							label = comp.Server
+						}
+					}
+					m.Item(label).OnClick(func() {
+						go func() { _ = desktop.OpenComputer(relayLink(comp)) }()
+					})
+				}
+			}, ui.PopoverMenuButtonOptions{}).Key("host-switcher").Role(ui.RoleButton).
+				Label(func() string { return i18n.T("shell.switchComputer") }).
+				Tooltip(func() string { return i18n.T("shell.switchComputer") }).Children(func() {
+				ui.Text(func() string { return computerName(app) }).Style(
+					s.Font(theme.MonoFont), s.FontSize(sz.Meta), s.LineHeight(theme.BodyLineHeight),
+					s.SingleLine(true), s.Shrink(1), s.MinWidth(0),
+					s.TextColor(func() s.Color {
+						p := app.Palette.Get()
+						if hovered.Get() {
+							return p.Ink
+						}
+						return p.Muted
+					}),
+				)
+				icons.Icon("chevron-down").Style(
+					s.Width(10), s.Height(10), s.NoShrink(true),
+					s.TextColor(func() s.Color {
+						p := app.Palette.Get()
+						if hovered.Get() {
+							return p.Ink
+						}
+						return p.Muted
+					}),
+				)
+			})
 		}, func() {})
 		ui.Box().Style(s.Grow(1))
-		count := func() int { return pendingCount(attention.Get(), app.Tasks.Get()) }
+		count := func() int { return state.PendingCount(app.Payload.Get(), app.Tabs.Get()) }
 		label := func() string { return fmt.Sprintf(i18n.T("shell.inbox"), count()) }
 		_, inboxPage := reg.Page("inbox")
 		if inboxPage {
@@ -113,6 +162,8 @@ func brandHead(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar
 			)
 		}
 		ui.Show(func() bool { return bar.Get().Height == 0 }, func() {
+			historyButton(app, "nav-back", "chevron-left", "shell.navBack", -1)
+			historyButton(app, "nav-forward", "chevron-right", "shell.navForward", 1)
 			iconButton(app, "sidebar-collapse", "layout-sidebar",
 				func() string { return i18n.T("shell.sidebarCollapse") }, nil,
 				func() { app.SidebarOpen.Set(false) })
@@ -188,7 +239,7 @@ func pageNav(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar])
 		}
 		return cur == id
 	}
-	ui.Column().Style(s.Width(s.Fill), s.Padding(0, 8, 8, 8)).Children(func() {
+	ui.Column().Style(s.Width(s.Fill), s.Padding(4, 8, 8, 8)).Children(func() {
 		if _, ok := reg.Page("new-session"); ok {
 			navRow(app, "page:new", func() string { return i18n.T("shell.newTask") }, "edit-box",
 				func() bool { return app.Page.Get() == "new-session" }, func() {

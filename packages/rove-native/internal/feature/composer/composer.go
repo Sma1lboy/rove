@@ -6,7 +6,12 @@ import (
 
 	"rove-native/internal/feature"
 	"rove-native/internal/state"
+	"rove-native/internal/theme"
 )
+
+func typeScale(app *state.App) theme.TypeScale {
+	return theme.Type(func() float64 { return app.Prefs.Get().UIFontSize })
+}
 
 func Register(r *feature.Registry) {
 	r.AddComposerArea(feature.ComposerArea{ID: "composer.queue", View: queueArea})

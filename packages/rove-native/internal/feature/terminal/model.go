@@ -43,6 +43,7 @@ const (
 	NoticeTabsFailed
 	NoticeNotLive
 	NoticeUploadFailed
+	NoticeReopenFailed
 )
 
 type Notice struct {

@@ -56,11 +56,14 @@ type Attachment struct {
 
 type ComposerHandle struct {
 	TaskID               func() string
+	TabID                func() string
 	Draft                func() string
 	DraftFor             func(taskID string) string
 	SetDraft             func(string)
 	SetDraftFor          func(taskID, text string)
 	Insert               func(string)
+	InsertFor            func(taskID, text string)
+	InsertForTab         func(taskID, tabID, text string)
 	Caret                func() int
 	Select               func(start, end int)
 	Focus                func()
@@ -69,6 +72,7 @@ type ComposerHandle struct {
 	Sending              func() bool
 	AddAttachment        func(Attachment)
 	AddAttachmentFor     func(taskID string, a Attachment)
+	AddAttachmentForTab  func(taskID, tabID string, a Attachment)
 	Attachments          func() []Attachment
 	RemoveAttachment     func(id string)
 	RemoveAttachmentsFor func(taskID string, ids []string)

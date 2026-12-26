@@ -1,0 +1,279 @@
+package state
+
+import (
+	"encoding/json"
+
+	"rove-native/internal/bridge"
+)
+
+type Status struct {
+	Kind        string  `json:"kind"`
+	Reason      string  `json:"reason"`
+	AutoResumes bool    `json:"autoResumes"`
+	Since       float64 `json:"since"`
+}
+
+type TabStatus struct {
+	Kind string `json:"kind"`
+	Pane string `json:"pane"`
+}
+
+type Engine struct {
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Protocol string `json:"protocol"`
+}
+
+type Report struct {
+	Summary string `json:"summary"`
+	At      string `json:"at"`
+}
+
+type Changes struct {
+	Added      int  `json:"added"`
+	Deleted    int  `json:"deleted"`
+	Unreadable bool `json:"unreadable"`
+}
+
+type BotSaid struct {
+	Text  string `json:"text"`
+	From  string `json:"from"`
+	Fresh bool   `json:"fresh"`
+	Quiet bool   `json:"quiet"`
+}
+
+type Machine struct {
+	ID    string `json:"id"`
+	Label string `json:"label"`
+	Stale bool   `json:"stale"`
+}
+
+type TaskPR struct {
+	Number         int    `json:"number"`
+	URL            string `json:"url"`
+	Title          string `json:"title"`
+	Additions      int    `json:"additions"`
+	Deletions      int    `json:"deletions"`
+	Lifecycle      string `json:"lifecycle"`
+	CheckState     string `json:"checkState"`
+	ReviewDecision string `json:"reviewDecision"`
+	Mergeable      string `json:"mergeable"`
+	MergeState     string `json:"mergeState"`
+	BaseRef        string `json:"baseRef"`
+	HeadSHA        string `json:"headSha"`
+}
+
+type Task struct {
+	ID               string               `json:"id"`
+	Title            string               `json:"title"`
+	Label            string               `json:"label"`
+	Branch           string               `json:"branch"`
+	Repo             string               `json:"repo"`
+	RepoID           string               `json:"repoId"`
+	Kind             string               `json:"kind"`
+	Status           string               `json:"status"`
+	Group            string               `json:"group"`
+	Rank             float64              `json:"rank"`
+	Order            *float64             `json:"order"`
+	Pinned           bool                 `json:"pinned"`
+	InboxBot         bool                 `json:"inboxBot"`
+	Routine          bool                 `json:"routine"`
+	Archived         bool                 `json:"archived"`
+	NoProject        bool                 `json:"noProject"`
+	Activity         *bridge.Activity     `json:"activity"`
+	RowStatus        *Status              `json:"rowStatus"`
+	Connector        string               `json:"connector"`
+	Model            string               `json:"model"`
+	TabStatus        map[string]TabStatus `json:"tabStatus"`
+	Engine           *Engine              `json:"engine"`
+	Report           *Report              `json:"report"`
+	Changes          *Changes             `json:"changes"`
+	BotSaid          *BotSaid             `json:"botSaid"`
+	Deleting         bool                 `json:"deleting"`
+	ParentTaskID     string               `json:"parentTaskId"`
+	DispatcherTaskID string               `json:"dispatcherTaskId"`
+	Machine          *Machine             `json:"machine"`
+	BaseRef          string               `json:"baseRef"`
+	SharesWorkspace  string               `json:"sharesWorkspaceOf"`
+	GroupID          string               `json:"groupId"`
+	GroupTitle       string               `json:"groupTitle"`
+	Kept             bool                 `json:"kept"`
+	PR               *TaskPR              `json:"pr"`
+	SessionPRs       []TaskPR             `json:"sessionPrs"`
+	ExtraRepoCount   int                  `json:"extraRepoCount"`
+	CreatedAt        string               `json:"createdAt"`
+	UpdatedAt        string               `json:"updatedAt"`
+}
+
+type _unusedFloat64 = float64
+
+func (t Task) Name() string {
+	if t.Label != "" {
+		return t.Label
+	}
+	return t.Title
+}
+
+func (t Task) Row() bridge.TaskRow {
+	var rs *bridge.RowStatus
+	if t.RowStatus != nil {
+		rs = &bridge.RowStatus{Kind: t.RowStatus.Kind, Reason: t.RowStatus.Reason, AutoResumes: t.RowStatus.AutoResumes, Since: t.RowStatus.Since}
+	}
+	var bs *bridge.BotSaid
+	if t.BotSaid != nil {
+		bs = &bridge.BotSaid{Text: t.BotSaid.Text, From: t.BotSaid.From, Fresh: t.BotSaid.Fresh, Quiet: t.BotSaid.Quiet}
+	}
+	var eng *bridge.Engine
+	if t.Engine != nil {
+		eng = &bridge.Engine{ID: t.Engine.ID, Name: t.Engine.Name, Protocol: t.Engine.Protocol}
+	}
+	return bridge.TaskRow{
+		ID: t.ID, Title: t.Title, Label: t.Label, Branch: t.Branch, Repo: t.Repo, RepoID: t.RepoID,
+		Kind: t.Kind, Status: t.Status, Group: t.Group, Rank: t.Rank, Order: t.Order,
+		Pinned: t.Pinned, InboxBot: t.InboxBot, Routine: t.Routine, Archived: t.Archived,
+		NoProject: t.NoProject, Activity: t.Activity, RowStatus: rs, Engine: eng,
+		ParentTaskID: t.ParentTaskID, Connector: t.Connector, BotSaid: bs, Deleting: t.Deleting,
+		CreatedAt: t.CreatedAt, UpdatedAt: t.UpdatedAt,
+	}
+}
+
+type Interrupted struct {
+	Reason     string  `json:"reason"`
+	StartedAt  float64 `json:"startedAt"`
+	StoppedAt  float64 `json:"stoppedAt"`
+	ResumingAt float64 `json:"resumingAt"`
+	Needs      *string `json:"needs"`
+}
+
+type Attention struct {
+	Pane         string       `json:"pane"`
+	EpisodeKey   string       `json:"episodeKey"`
+	Later        bool         `json:"later"`
+	TaskID       string       `json:"taskId"`
+	TabID        string       `json:"tabId"`
+	State        string       `json:"state"`
+	Unread       bool         `json:"unread"`
+	At           float64      `json:"at"`
+	Label        string       `json:"label"`
+	DeliveryID   string       `json:"deliveryId"`
+	AutomationID string       `json:"automationId"`
+	GateID       string       `json:"gateId"`
+	Interrupted  *Interrupted `json:"interrupted"`
+}
+
+type Option struct {
+	Key    string `json:"key"`
+	Label  string `json:"label"`
+	Detail string `json:"detail"`
+}
+
+type GateAnswer struct {
+	Option string          `json:"option"`
+	Text   string          `json:"text"`
+	Look   json.RawMessage `json:"look"`
+}
+
+type Gate struct {
+	ID          string          `json:"id"`
+	TaskID      string          `json:"taskId"`
+	TabID       string          `json:"tabId"`
+	Question    string          `json:"question"`
+	Options     []Option        `json:"options"`
+	Recommended string          `json:"recommended"`
+	Context     string          `json:"context"`
+	Group       string          `json:"group"`
+	Held        bool            `json:"held"`
+	Status      string          `json:"status"`
+	Answer      *GateAnswer     `json:"answer"`
+	Unsure      bool            `json:"unsure"`
+	Sending     bool            `json:"sending"`
+	Handoff     string          `json:"handoff"`
+	Label       string          `json:"label"`
+	CreatedAt   string          `json:"createdAt"`
+	Look        json.RawMessage `json:"look"`
+}
+
+type Channel struct {
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	Icon      string `json:"icon"`
+	CreatedAt string `json:"createdAt"`
+}
+
+type Tab struct {
+	ID          string `json:"id"`
+	Kind        string `json:"kind"`
+	Title       string `json:"title"`
+	EngineName  string `json:"engineName"`
+	Alive       *bool  `json:"alive"`
+	EngineAlive *bool  `json:"engineAlive"`
+}
+
+type Payload struct {
+	Rev           int         `json:"rev"`
+	Tasks         []Task      `json:"tasks"`
+	Attention     []Attention `json:"attention"`
+	Gates         []Gate      `json:"gates"`
+	Archived      []Task      `json:"archived"`
+	InboxChannels []Channel   `json:"inboxChannels"`
+}
+
+func isRoutineState(s string) bool { return s == "routine_failed" }
+
+func AvailableAttention(p Payload, tabs map[string][]Tab) []Attention {
+	live := make(map[string]bool, len(p.Tasks))
+	for _, t := range p.Tasks {
+		if !t.Deleting {
+			live[t.ID] = true
+		}
+	}
+	out := make([]Attention, 0, len(p.Attention))
+	for _, row := range p.Attention {
+		if row.GateID != "" || row.State == "decision_needed" || isRoutineState(row.State) {
+			out = append(out, row)
+			continue
+		}
+		if row.TaskID == "" || !live[row.TaskID] {
+			continue
+		}
+		if row.State == "report_missing" || row.TabID == "" {
+			out = append(out, row)
+			continue
+		}
+		if list, ok := tabs[row.TaskID]; ok {
+			found := false
+			for _, tb := range list {
+				if tb.ID == row.TabID {
+					found = true
+					break
+				}
+			}
+			if !found {
+				continue
+			}
+		}
+		out = append(out, row)
+	}
+	return out
+}
+
+func PendingCount(p Payload, tabs map[string][]Tab) int {
+	n := 0
+	for _, row := range AvailableAttention(p, tabs) {
+		if !row.Later {
+			n++
+		}
+	}
+	return n
+}
+
+func TabStripVisible(mode string, tabCount int) bool {
+	switch mode {
+	case "always":
+		return true
+	case "multipleOnly":
+		return tabCount > 1
+	default:
+		return false
+	}
+}
