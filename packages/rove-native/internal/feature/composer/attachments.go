@@ -323,17 +323,7 @@ func (sc *composerState) sendAfterUpload(h feature.ComposerHandle, taskID string
 	if sc.app.Selected.Peek() != taskID || h.TaskID() != taskID {
 		return
 	}
-	if strings.TrimSpace(h.Draft()) == "" {
-		if len(h.Attachments()) > 0 {
-			sc.sendDirect(h, taskID, mode == "queue")
-		}
-		return
-	}
-	if mode == "queue" {
-		sc.queueSend(h, taskID)
-		return
-	}
-	h.Send()
+	h.Send(mode == "queue")
 }
 
 func (sc *composerState) setThumb(path string, bm ui.ImageSource) {

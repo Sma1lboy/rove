@@ -53,6 +53,7 @@ type App struct {
 	RightPanel  *ui.Signal[string]
 	SidebarOpen *ui.Signal[bool]
 	PaletteOpen *ui.Signal[bool]
+	HoldPlace   func()
 
 	mu           sync.Mutex
 	post         func(func())

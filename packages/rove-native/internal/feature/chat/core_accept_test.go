@@ -48,7 +48,7 @@ func TestEmptyHistoryShowsEmptyNote(t *testing.T) {
 	}
 }
 
-func TestSendFailureKeepsNewDraftAndOriginal(t *testing.T) {
+func TestSendFailureKeepsDraftTypedWhileSending(t *testing.T) {
 	app := testApp()
 	m := New(app)
 	m.Select("t1")
@@ -72,17 +72,21 @@ func TestSendFailureKeepsNewDraftAndOriginal(t *testing.T) {
 	close(release)
 	fn := waitCh(t, posts, "send failure")
 	fn()
-	if got := m.Draft.Peek(); got != "new\nold" {
-		t.Fatalf("draft after failure = %q, want new\\nold", got)
+	if got := m.Draft.Peek(); got != "new" {
+		t.Fatalf("draft after failure = %q, want new", got)
+	}
+	entries := m.Entries.Peek()
+	if len(entries) != 1 || !entries[0].Failed || entries[0].Text.Peek() != "old" {
+		t.Fatalf("failed bubble = %+v", entries)
 	}
 	m.Select("other")
 	m.Select("t1")
-	if got := m.Draft.Peek(); got != "new\nold" {
-		t.Fatalf("draft after switch = %q, want new\\nold", got)
+	if got := m.Draft.Peek(); got != "new" {
+		t.Fatalf("draft after switch = %q, want new", got)
 	}
 }
 
-func TestSendFailureWhileAwayMergesDraft(t *testing.T) {
+func TestSendFailureWhileAwayLeavesTypedDraft(t *testing.T) {
 	app := testApp()
 	m := New(app)
 	m.Select("a")
@@ -111,8 +115,15 @@ func TestSendFailureWhileAwayMergesDraft(t *testing.T) {
 		t.Fatalf("b draft changed to %q", got)
 	}
 	m.Select("a")
-	if got := m.Draft.Peek(); got != "new a\nold a" {
-		t.Fatalf("a draft after failure away = %q, want new a\\nold a", got)
+	if got := m.Draft.Peek(); got != "new a" {
+		t.Fatalf("a draft after failure away = %q, want new a", got)
+	}
+	entries := m.Entries.Peek()
+	if len(entries) != 1 || !entries[0].Failed || entries[0].Text.Peek() != "old a" {
+		if len(entries) > 0 {
+			t.Fatalf("a failed bubble after away failure = len %d failed %v text %q", len(entries), entries[0].Failed, entries[0].Text.Peek())
+		}
+		t.Fatalf("a failed bubble after away failure = %+v", entries)
 	}
 	m.Select("b")
 	if got := m.Draft.Peek(); got != "draft b" {
@@ -199,10 +210,14 @@ func TestSendOnceReusedAfterUncertainFailure(t *testing.T) {
 	m.Send()
 	fn := waitCh(t, posts, "first result")
 	fn()
-	if m.Draft.Peek() != "hello" {
+	if m.Draft.Peek() != "" {
 		t.Fatalf("draft after uncertain failure = %q", m.Draft.Peek())
 	}
-	m.Send()
+	entries := m.Entries.Peek()
+	if len(entries) != 1 || !entries[0].Failed {
+		t.Fatalf("failed entry = %+v", entries)
+	}
+	m.RetryUnsent(entries[0].Key)
 	fn = waitCh(t, posts, "second result")
 	fn()
 	mu.Lock()
@@ -239,7 +254,11 @@ func TestSendOnceRotatesAfterDefinitiveFailure(t *testing.T) {
 	m.Send()
 	fn := waitCh(t, posts, "first reply")
 	fn()
-	m.Send()
+	entries := m.Entries.Peek()
+	if len(entries) != 1 || !entries[0].Failed {
+		t.Fatalf("failed entry = %+v", entries)
+	}
+	m.RetryUnsent(entries[0].Key)
 	fn = waitCh(t, posts, "second reply")
 	fn()
 	mu.Lock()
@@ -397,7 +416,7 @@ func TestTerminalSessionShowsTail(t *testing.T) {
 	}
 }
 
-func TestThemeNameChangeUpdatesCodeHighlight(t *testing.T) {
+func TestThemeNameChangeUpdatesCodeText(t *testing.T) {
 	app := testApp()
 	app.Selected.Set("t1")
 	m := New(app)
@@ -409,16 +428,19 @@ func TestThemeNameChangeUpdatesCodeHighlight(t *testing.T) {
 		t.Fatalf("code block text missing: %q", tt.Texts())
 	}
 	before := m.md.Theme.CodeColors.Tokens[syntax.TokenKeyword].Color
+	if before != m.md.Theme.CodeColors.Tokens[syntax.TokenString].Color {
+		t.Fatalf("code block should be monochrome: keyword %v, string %v", before, m.md.Theme.CodeColors.Tokens[syntax.TokenString].Color)
+	}
 	made := tt.Stats().Made
 	pals := app.Palettes.Peek()
-	pals.Dark.SyntaxKeyword = style.Hex("#ff00ff")
-	pals.Light.SyntaxKeyword = style.Hex("#00ffff")
+	pals.Dark.Ink = style.Hex("#ff00ff")
+	pals.Light.Ink = style.Hex("#00ffff")
 	app.Palettes.Set(pals)
 	tt.Frame()
 	tt.Frame()
 	after := m.md.Theme.CodeColors.Tokens[syntax.TokenKeyword].Color
 	if after == before {
-		t.Fatalf("code highlight color did not follow the palette change: %v", after)
+		t.Fatalf("code text color did not follow the palette change: %v", after)
 	}
 	if tt.Stats().Made == made {
 		t.Fatal("rendered markdown was not rebuilt for the new theme")

@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
-	"errors"
 	"image"
 	"image/color"
 	"image/png"
@@ -95,6 +94,7 @@ type harness struct {
 	atts   *ui.Signal[[]feature.Attachment]
 	posts  chan func()
 	sent   chan string
+	queued chan string
 	byTask map[string][]feature.Attachment
 	drafts map[string]string
 	reqed  int
@@ -115,6 +115,7 @@ func newHarnessWith(t *testing.T, fb *fakeBridge, view func(*harness) func()) *h
 		atts:   ui.NewSignalFunc([]feature.Attachment(nil), nil),
 		posts:  make(chan func(), 64),
 		sent:   make(chan string, 8),
+		queued: make(chan string, 8),
 		byTask: map[string][]feature.Attachment{},
 		drafts: map[string]string{},
 	}
@@ -162,9 +163,18 @@ func newHarnessWith(t *testing.T, fb *fakeBridge, view func(*harness) func()) *h
 		Composing: func() bool {
 			return h.editor != nil && h.editor.Valid() && h.editor.Composing()
 		},
-		Send: func() {
+		Send: func(queued bool) {
 			text := h.draft.Peek()
+			if queued {
+				h.queued <- text
+				return
+			}
 			if text == "" {
+				if len(h.atts.Peek()) > 0 {
+					h.sent <- "files"
+					h.byTask[h.app.Selected.Peek()] = nil
+					h.publishAtts()
+				}
 				return
 			}
 			h.sent <- text
@@ -261,7 +271,7 @@ func (h *harness) view() {
 						}
 					}
 					if k.Key == ui.KeyEnter && k.Mods == 0 {
-						h.handle.Send()
+						h.handle.Send(false)
 						return true
 					}
 					return false
@@ -571,40 +581,11 @@ func TestAttachmentUploadLandsOnOriginSession(t *testing.T) {
 	}
 }
 
-func TestQueueSendFailureKeepsDraftAndQueueShows(t *testing.T) {
-	var mu sync.Mutex
-	fail := true
-	setFail := func(v bool) {
-		mu.Lock()
-		fail = v
-		mu.Unlock()
-	}
+func TestQueueAndAttachmentSendRouteThroughHandle(t *testing.T) {
 	fb := &fakeBridge{handler: func(op string, args map[string]any) (any, error) {
 		switch op {
-		case "engines.list", "session.model":
+		case "engines.list", "session.model", "queue.list":
 			return map[string]any{}, nil
-		case "queue.list":
-			mu.Lock()
-			queued := !fail
-			mu.Unlock()
-			items := []map[string]any{}
-			if queued {
-				items = append(items, map[string]any{"id": "q-7", "taskId": "t1", "tabId": "tab-1", "text": "新排队的消息", "waits": "turn"})
-			}
-			return map[string]any{"items": items}, nil
-		case "tab.send":
-			mu.Lock()
-			f := fail
-			mu.Unlock()
-			if f {
-				return nil, errors.New("connection lost")
-			}
-			return map[string]any{"delivered": false, "queued": true, "queueId": "q-7"}, nil
-		case "queue.cancel":
-			mu.Lock()
-			fail = true
-			mu.Unlock()
-			return map[string]any{"cancelled": true}, nil
 		}
 		return map[string]any{}, nil
 	}}
@@ -623,44 +604,29 @@ func TestQueueSendFailureKeepsDraftAndQueueShows(t *testing.T) {
 	h.handle.AddAttachmentFor("t1", feature.Attachment{Name: "notes.txt", Path: "/tmp/notes.txt", Kind: "file"})
 	h.tt.Frame()
 	h.tt.Key(ui.Cmd, ui.KeyEnter)
-	h.waitFor(func() bool { return len(fb.calls("tab.send")) == 1 && !h.sc.queuing["t1"] })
-	h.pump()
-	if got := h.draft.Peek(); got != "排队消息" {
-		t.Fatalf("draft after failed queue send = %q", got)
+	select {
+	case got := <-h.queued:
+		if got != "排队消息" {
+			t.Fatalf("queued send got %q", got)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("Cmd+Enter did not call Send(true)")
 	}
-	if len(h.atts.Peek()) != 1 {
-		t.Fatalf("attachments after failed queue send = %+v", h.atts.Peek())
-	}
-	args := fb.calls("tab.send")[0]
-	if args["queue"] != true || args["taskId"] != "t1" || args["tabId"] != "tab-1" {
-		t.Fatalf("tab.send args = %+v", args)
-	}
-	if args["prompt"] != "排队消息\nfiles[0]: /tmp/notes.txt" {
-		t.Fatalf("tab.send prompt = %q", args["prompt"])
+	if len(h.sent) != 0 {
+		t.Fatal("Cmd+Enter used direct Send(false)")
 	}
 
-	setFail(false)
-	h.tt.Key(ui.Cmd, ui.KeyEnter)
-	h.waitFor(func() bool {
-		return len(fb.calls("tab.send")) == 2 && !h.sc.queuing["t1"] && len(h.sc.queueSig.Peek()) == 1
-	})
-	h.pump()
-	if got := h.draft.Peek(); got != "" {
-		t.Fatalf("draft after queued send = %q", got)
-	}
-	if len(h.atts.Peek()) != 0 {
-		t.Fatalf("attachments after queued send = %+v", h.atts.Peek())
-	}
+	app.Tasks.Set([]bridge.TaskRow{{ID: "t1", Title: "One"}})
+	h.handle.SetDraft("")
 	h.tt.Frame()
-	if !h.tt.HasText("新排队的消息") {
-		t.Fatalf("queued row missing: %q", h.tt.Texts())
-	}
-	if err := h.tt.Click(i18n.T("composer.queueEdit")); err != nil {
-		t.Fatal(err)
-	}
-	h.waitFor(func() bool { return len(h.sc.queueSig.Peek()) == 0 && h.draft.Peek() == "新排队的消息" })
-	if h.sc.modelOpen.Peek() || h.sc.effortOpen.Peek() {
-		t.Fatal("queue edit opened a menu")
+	h.tt.Key(0, ui.KeyEnter)
+	select {
+	case got := <-h.sent:
+		if got != "files" {
+			t.Fatalf("attachment-only send got %q", got)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("attachment-only Enter did not call Send(false)")
 	}
 
 	h.handle.SetDraft("直接发送")
@@ -750,9 +716,16 @@ func TestDroppedFileUploadsThroughBridge(t *testing.T) {
 	h.tt.Frame()
 	h.focus()
 	h.tt.Key(0, ui.KeyEnter)
-	h.waitFor(func() bool { return len(fb.calls("tab.send")) == 1 && len(h.byTask["t1"]) == 0 })
-	if args := fb.calls("tab.send")[0]; args["prompt"] != "files[0]: /tmp/attachments/attach-9-notes.txt" || args["queue"] != nil {
-		t.Fatalf("attachment-only send args = %+v", args)
+	select {
+	case got := <-h.sent:
+		if got != "files" {
+			t.Fatalf("attachment-only send got %q", got)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("attachment-only Enter did not call Send(false)")
+	}
+	if len(h.byTask["t1"]) != 0 {
+		t.Fatalf("attachments stayed after Send: %+v", h.byTask["t1"])
 	}
 }
 

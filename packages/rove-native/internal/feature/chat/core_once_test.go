@@ -45,7 +45,11 @@ func TestSendOnceForLostMidwayAndSpent(t *testing.T) {
 		m.Send()
 		fn := waitCh(t, posts, "first result")
 		fn()
-		m.Send()
+		entries := m.Entries.Peek()
+		if len(entries) != 1 || !entries[0].Failed {
+			t.Fatalf("failed entry = %+v", entries)
+		}
+		m.RetryUnsent(entries[0].Key)
 		fn = waitCh(t, posts, "second result")
 		fn()
 		mu.Lock()

@@ -130,9 +130,15 @@ func view(app *state.App, t feature.ToolData) {
 	}
 	cs := cardFor(app, t.CallID)
 	hovered := ui.NewSignal(false)
-	ui.Watch(cs.open.Get, func(open, _ bool) {
+	ui.Watch(cs.open.Get, func(open, prev bool) {
+		if open == prev {
+			return
+		}
 		if !open {
 			cs.clear()
+		}
+		if app.HoldPlace != nil {
+			app.HoldPlace()
 		}
 	})
 	co := ui.CollapsibleBase(cs.open)

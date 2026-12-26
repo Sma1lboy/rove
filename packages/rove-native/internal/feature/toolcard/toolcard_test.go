@@ -39,6 +39,12 @@ func TestAliasesCoverEngines(t *testing.T) {
 			t.Errorf("alias %q not registered", name)
 		}
 	}
+	if _, ok := r.Tool("mcp__any-server__any_tool"); !ok {
+		t.Fatal("arbitrary mcp tool did not match the mcp prefix")
+	}
+	if _, ok := r.Tool("mcp__"); !ok {
+		t.Fatal("mcp prefix itself is not registered")
+	}
 	cases := map[string]Kind{
 		"Bash": kindBash, "bash": kindBash, "shell": kindBash,
 		"Read": kindRead, "read": kindRead,
@@ -193,6 +199,37 @@ func testApp(t *testing.T) *state.App {
 	app.Conn.Set(state.Conn{Status: state.Open})
 	app.Selected.Set("t1")
 	return app
+}
+
+func TestCardToggleHoldsTranscriptPlace(t *testing.T) {
+	app := testApp(t)
+	held := 0
+	app.HoldPlace = func() { held++ }
+	read := feature.ToolData{
+		CallID: "read-hold",
+		Name:   "Read",
+		Input:  raw(t, map[string]any{"file_path": "/work/app/src/retry.ts"}),
+		Output: "     1→export function retry() {}\n",
+	}
+	tt := ui.NewTester(func() { view(app, read) }, 760, 420)
+	tt.Frame()
+	if held != 0 {
+		t.Fatalf("initial render held place %d times", held)
+	}
+	if err := tt.Click("Read /work/app/src/retry.ts"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if held != 1 {
+		t.Fatalf("open held place %d times, want 1", held)
+	}
+	if err := tt.Click("Read /work/app/src/retry.ts"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if held != 2 {
+		t.Fatalf("close held place %d times, want 2", held)
+	}
 }
 
 func TestCardOpensAndKeepsStateAcrossRebuild(t *testing.T) {

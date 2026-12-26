@@ -2,6 +2,7 @@ package feature
 
 import (
 	"encoding/json"
+	"strings"
 
 	"github.com/egoist/mygo/ui"
 
@@ -62,7 +63,7 @@ type ComposerHandle struct {
 	Select               func(start, end int)
 	Focus                func()
 	Composing            func() bool
-	Send                 func()
+	Send                 func(queued bool)
 	Sending              func() bool
 	AddAttachment        func(Attachment)
 	AddAttachmentFor     func(taskID string, a Attachment)
@@ -227,6 +228,11 @@ func (r *Registry) Tools() []ToolRenderer {
 func (r *Registry) Tool(name string) (ToolRenderer, bool) {
 	for _, tool := range r.tools {
 		if tool.Name == name {
+			return tool, true
+		}
+	}
+	for _, tool := range r.tools {
+		if strings.HasSuffix(tool.Name, "__") && strings.HasPrefix(name, tool.Name) {
 			return tool, true
 		}
 	}
