@@ -135,8 +135,16 @@ func (t Task) Row() bridge.TaskRow {
 	if t.Machine != nil {
 		machine = &bridge.TaskMachine{ID: t.Machine.ID, Label: t.Machine.Label, Stale: t.Machine.Stale}
 	}
+	var pr *bridge.TaskPR
+	if p := t.PR; p != nil {
+		pr = &bridge.TaskPR{
+			Number: &p.Number, URL: p.URL, Title: p.Title, Additions: &p.Additions, Deletions: &p.Deletions,
+			Lifecycle: p.Lifecycle, CheckState: p.CheckState, ReviewDecision: p.ReviewDecision,
+			Mergeable: p.Mergeable, MergeState: p.MergeState, BaseRef: p.BaseRef, HeadSha: p.HeadSHA,
+		}
+	}
 	return bridge.TaskRow{
-		Machine: machine, HasPrompt: t.HasPrompt, OwnsBranch: t.OwnsBranch,
+		PR: pr, Machine: machine, HasPrompt: t.HasPrompt, OwnsBranch: t.OwnsBranch,
 		WorkspaceOn: t.WorkspaceOn, NoWorktree: t.NoWorktree, BaseRef: t.BaseRef,
 		ID: t.ID, Title: t.Title, Label: t.Label, Branch: t.Branch, Repo: t.Repo, RepoID: t.RepoID,
 		Kind: t.Kind, Status: t.Status, Group: t.Group, Rank: t.Rank, Order: t.Order,

@@ -109,22 +109,14 @@ func send(app *state.App, op string, args map[string]any) {
 	}()
 }
 
+// setFold records both answers: an unrecorded session folds itself once it has more than autoFoldChildren.
 func setFold(collapsed *ui.Signal[map[string]bool], id string, folded bool) {
 	collapsed.Update(func(m map[string]bool) map[string]bool {
 		next := maps.Clone(m)
 		if next == nil {
 			next = map[string]bool{}
 		}
-		key := FoldKey(id)
-		if folded {
-			next[key] = true
-		} else {
-			delete(next, key)
-		}
+		next[FoldKey(id)] = folded
 		return next
 	})
-}
-
-func toggleFold(collapsed *ui.Signal[map[string]bool], id string) {
-	setFold(collapsed, id, !collapsed.Peek()[FoldKey(id)])
 }

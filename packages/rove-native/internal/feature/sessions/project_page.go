@@ -16,6 +16,7 @@ import (
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
 	"rove-native/internal/state"
+	"rove-native/internal/statusdots"
 )
 
 var (
@@ -115,24 +116,10 @@ func projectMatches(t state.Task, needle string) bool {
 }
 
 func taskLookOf(t state.Task) Look {
-	if t.RowStatus == nil {
-		return LookIdle
+	if r := t.RowStatus; r != nil {
+		return statusdots.LookOf(r.Kind, r.Reason, r.AutoResumes)
 	}
-	switch t.RowStatus.Kind {
-	case "busy", "running":
-		return LookWorking
-	case "needs-input":
-		return LookWaiting
-	case "attention":
-		if t.RowStatus.Reason == "rate_limited" && t.RowStatus.AutoResumes {
-			return LookPaused
-		}
-		return LookError
-	case "unseen":
-		return LookDone
-	default:
-		return LookIdle
-	}
+	return LookIdle
 }
 
 func projectView(app *state.App, _ *feature.Registry) {
@@ -461,7 +448,7 @@ func projectView(app *state.App, _ *feature.Registry) {
 											)
 										}
 										if !it.Archived {
-											statusDots(app, ctx, func() Look { return taskLookOf(it) }, func() float64 {
+											statusdots.View(app, ctx, func() Look { return taskLookOf(it) }, func() float64 {
 												if it.RowStatus != nil {
 													return it.RowStatus.Since
 												}

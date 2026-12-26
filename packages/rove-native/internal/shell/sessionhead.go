@@ -1,7 +1,6 @@
 package shell
 
 import (
-	"math"
 	"sort"
 
 	s "github.com/egoist/mygo/style"
@@ -14,6 +13,7 @@ import (
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
 	"rove-native/internal/state"
+	"rove-native/internal/statusdots"
 	"rove-native/internal/theme"
 )
 
@@ -148,95 +148,12 @@ func taskFromBridge(row bridge.TaskRow) state.Task {
 	}
 }
 
-func statusLook(status *state.Status) string {
-	if status == nil {
-		return "idle"
-	}
-	switch status.Kind {
-	case "busy", "running":
-		return "working"
-	case "needs-input":
-		return "waiting"
-	case "attention":
-		if status.Reason == "rate_limited" && status.AutoResumes {
-			return "paused"
-		}
-		return "error"
-	case "unseen":
-		return "done"
-	}
-	return "idle"
-}
-
-func statusGlyphColor(p theme.Palette, look string) s.Color {
-	switch look {
-	case "working":
-		return p.Info
-	case "waiting":
-		return p.Warning
-	case "error":
-		return p.Error
-	case "done":
-		return p.Success
-	default:
-		return p.Muted
-	}
-}
-
-func staticStatusLevels(look string) [9]float32 {
-	var levels [9]float32
-	for i := range levels {
-		levels[i] = 0.12
-	}
-	dist := [9]float64{1.414, 1, 1.414, 1, 0, 1, 1.414, 1, 1.414}
-	switch look {
-	case "working":
-		for i, d := range dist {
-			t := -d * 0.3
-			levels[i] = float32(0.35 + 0.65*(0.5+0.5*math.Cos(2*math.Pi*t/1.2)))
-		}
-	case "waiting":
-		for i := range levels {
-			levels[i] = 1
-		}
-	case "paused":
-		for _, i := range []int{0, 3, 6, 2, 5, 8} {
-			levels[i] = 1
-		}
-	case "error":
-		for _, i := range []int{0, 4, 8, 2, 6} {
-			levels[i] = 1
-		}
-	case "done":
-		for _, i := range []int{3, 7, 5, 2} {
-			levels[i] = 1
-		}
-	case "idle":
-		for _, i := range []int{1, 2, 5, 8, 7, 6, 3, 0} {
-			levels[i] = 0.6
-		}
-	}
-	return levels
-}
-
 func statusGlyph(app *state.App, status *state.Status) ui.Element {
-	return ui.Box().Style(
-		s.Width(11), s.Height(11), s.NoShrink(true),
-		s.TextColor(func() s.Color { return statusGlyphColor(app.Palette.Get(), statusLook(status)) }),
-	).Draw(func(p *ui.Painter, r ui.Rect) {
-		look := statusLook(status)
-		color := statusGlyphColor(app.Palette.Peek(), look)
-		levels := staticStatusLevels(look)
-		ox := r.X + (r.W-11)/2
-		oy := r.Y + (r.H-11)/2
-		for i, level := range levels {
-			if level <= 0 {
-				continue
-			}
-			col, row := float32(i%3), float32(i/3)
-			p.Fill(ui.Rect{X: ox + col*4, Y: oy + row*4, W: 3, H: 3}, color.Alpha(level), 1.5)
-		}
-	})
+	look, since := statusdots.Idle, 0.0
+	if status != nil {
+		look, since = statusdots.LookOf(status.Kind, status.Reason, status.AutoResumes), status.Since
+	}
+	return statusdots.View(app, ui.Current(), func() statusdots.Look { return look }, func() float64 { return since }, 11, 3, 1)
 }
 
 func stackArrow(app *state.App, sz theme.TypeScale) ui.Element {

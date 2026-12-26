@@ -324,7 +324,10 @@ func taskMenu(app *state.App, reg *feature.Registry, a *actions, it Item) func(m
 			label(m, "openEditor", func() { openEditor(app, task.ID) })
 		}
 		if it.ChildCount > 0 {
-			folded := a.collapsed.Peek()[FoldKey(it.ID)]
+			folded, set := a.collapsed.Peek()[FoldKey(it.ID)]
+			if !set {
+				folded = it.Collapsed
+			}
 			key := "menuCollapse"
 			if folded {
 				key = "menuExpand"

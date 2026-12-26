@@ -18,37 +18,24 @@ import (
 	"rove-native/internal/icons"
 	"rove-native/internal/keys"
 	"rove-native/internal/state"
+	"rove-native/internal/statusdots"
 	"rove-native/internal/theme"
 )
 
-type Look string
+type Look = statusdots.Look
 
 const (
-	LookWorking Look = "working"
-	LookWaiting Look = "waiting"
-	LookPaused  Look = "paused"
-	LookError   Look = "error"
-	LookDone    Look = "done"
-	LookIdle    Look = "idle"
+	LookWorking = statusdots.Working
+	LookWaiting = statusdots.Waiting
+	LookPaused  = statusdots.Paused
+	LookError   = statusdots.Error
+	LookDone    = statusdots.Done
+	LookIdle    = statusdots.Idle
 )
 
 func LookOf(t bridge.TaskRow) Look {
 	if s := t.RowStatus; s != nil {
-		switch s.Kind {
-		case "busy", "running":
-			return LookWorking
-		case "needs-input":
-			return LookWaiting
-		case "attention":
-			if s.Reason == "rate_limited" && s.AutoResumes {
-				return LookPaused
-			}
-			return LookError
-		case "unseen":
-			return LookDone
-		default:
-			return LookIdle
-		}
+		return statusdots.LookOf(s.Kind, s.Reason, s.AutoResumes)
 	}
 	switch t.Group {
 	case "waiting-on-you":
@@ -59,21 +46,6 @@ func LookOf(t bridge.TaskRow) Look {
 		return LookDone
 	}
 	return LookIdle
-}
-
-func LookColor(p theme.Palette, look Look) s.Color {
-	switch look {
-	case LookWorking:
-		return p.Info
-	case LookWaiting:
-		return p.Warning
-	case LookError:
-		return p.Error
-	case LookDone:
-		return p.Success
-	default:
-		return p.Muted
-	}
 }
 
 func sessionType(app *state.App) theme.TypeScale {
@@ -502,7 +474,7 @@ func taskRow(app *state.App, reg *feature.Registry, ctx *ui.Context, it Item, co
 						).Label(func() string { return i18n.T("sessions.unread") })
 					}, func() {})
 				}, func() {
-					statusDots(app, ctx, lookPeek, sincePeek, 11, 3, 1)
+					statusdots.View(app, ctx, lookPeek, sincePeek, 11, 3, 1)
 				})
 			})
 		})
@@ -603,7 +575,12 @@ func guides(app *state.App, spec string, height int) {
 }
 
 func foldToggle(app *state.App, it Item, collapsed *ui.Signal[map[string]bool], rowHover *ui.Signal[bool]) {
-	folded := func() bool { return collapsed.Get()[FoldKey(it.ID)] }
+	folded := func() bool {
+		if v, set := collapsed.Get()[FoldKey(it.ID)]; set {
+			return v
+		}
+		return it.Collapsed
+	}
 	hovered := ui.NewSignal(false)
 	foldColor := func() s.Color {
 		p := app.Palette.Get()
@@ -615,7 +592,7 @@ func foldToggle(app *state.App, it Item, collapsed *ui.Signal[map[string]bool], 
 	ui.Box().Style(
 		s.Width(24), s.Height(24), s.MarginLeft(-4), s.MarginRight(-4),
 		s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
-	).OnHover(hovered.Set).OnClick(func() { toggleFold(collapsed, it.ID) }).
+	).OnHover(hovered.Set).OnClick(func() { setFold(collapsed, it.ID, !folded()) }).
 		Key("fold:" + it.ID).Role(ui.RoleButton).
 		Label(func() string {
 			if folded() {
@@ -747,139 +724,4 @@ func botBadge(app *state.App, pose BotPose) {
 			s.TextColor(func() s.Color { return app.Palette.Get().Paper }),
 		)
 	})
-}
-
-func statusDots(app *state.App, ctx *ui.Context, lookPeek func() Look, sincePeek func() float64, size, dot, gap float32) {
-	ui.Box().Style(
-		s.Width(size), s.Height(size), s.NoShrink(true),
-		s.TextColor(func() s.Color { return LookColor(app.Palette.Get(), lookPeek()) }),
-	).Draw(func(p *ui.Painter, r ui.Rect) {
-		lk := lookPeek()
-		color := LookColor(app.Palette.Peek(), lk)
-		now := p.Now()
-		step := int64(math.Floor(float64(now.UnixMilli()) / 80.0))
-		held := math.Inf(1)
-		if since := sincePeek(); since > 0 {
-			age := float64(now.UnixMilli()) - since
-			if age < 0 {
-				age = 0
-			}
-			held = math.Floor(age / 80.0)
-		}
-		reduced := p.ReduceMotion()
-		var levels [9]float32
-		moving := false
-		if reduced {
-			levels = staticDotLevels(lk)
-		} else {
-			levels, moving = dotLevels(lk, step, held)
-		}
-		total := dot*3 + gap*2
-		ox := r.X + (r.W-total)/2
-		oy := r.Y + (r.H-total)/2
-		for i, level := range levels {
-			if level <= 0 {
-				continue
-			}
-			if lk == LookDone && level < 0.4 {
-				level = 0.4
-			}
-			col, row := float32(i%3), float32(i/3)
-			p.Fill(ui.Rect{
-				X: ox + col*(dot+gap), Y: oy + row*(dot+gap), W: dot, H: dot,
-			}, color.Alpha(level), dot/2)
-		}
-		hidden := ctx != nil && ctx.WindowHidden().Peek()
-		visible := !r.Intersect(p.Visible()).Empty()
-		if moving && !reduced && !hidden && visible {
-			next := time.UnixMilli((step + 1) * 80)
-			d := next.Sub(now)
-			if d < time.Millisecond {
-				d = time.Millisecond
-			}
-			p.RepaintAfter(d)
-		}
-	})
-}
-
-func staticDotLevels(look Look) [9]float32 {
-	var lv [9]float32
-	switch look {
-	case LookWorking:
-		dist := [9]float64{1.414, 1, 1.414, 1, 0, 1, 1.414, 1, 1.414}
-		for i, d := range dist {
-			t := -d * 0.3
-			lv[i] = float32(0.35 + 0.65*(0.5+0.5*math.Cos(2*math.Pi*t/1.2)))
-		}
-	case LookWaiting:
-		for i := range lv {
-			lv[i] = 1
-		}
-	case LookPaused:
-		for _, i := range []int{0, 3, 6, 2, 5, 8} {
-			lv[i] = 1
-		}
-	case LookError:
-		for _, i := range []int{0, 4, 8, 2, 6} {
-			lv[i] = 1
-		}
-	case LookDone:
-		for _, i := range []int{3, 7, 5, 2} {
-			lv[i] = 1
-		}
-	case LookIdle:
-		for _, i := range []int{1, 2, 5, 8, 7, 6, 3, 0} {
-			lv[i] = 0.6
-		}
-	}
-	return lv
-}
-
-func dotLevels(look Look, step int64, held float64) ([9]float32, bool) {
-	var lv [9]float32
-	for i := range lv {
-		lv[i] = 0.12
-	}
-	switch look {
-	case LookWorking:
-		dist := [9]float64{1.414, 1, 1.414, 1, 0, 1, 1.414, 1, 1.414}
-		for i, d := range dist {
-			t := float64(step)*0.08 - d*0.3
-			lv[i] = float32(0.35 + 0.65*(0.5+0.5*math.Cos(2*math.Pi*t/1.2)))
-		}
-		return lv, true
-	case LookWaiting:
-		dips := [4]int64{0, 1, 4, 5}
-		dip := false
-		mod := ((step % 20) + 20) % 20
-		for _, d := range dips {
-			if d == mod {
-				dip = true
-			}
-		}
-		v := float32(1)
-		if dip {
-			v = 0.25
-		}
-		for i := range lv {
-			lv[i] = v
-		}
-		return lv, true
-	}
-	dots := map[Look][]int{
-		LookPaused: {0, 3, 6, 2, 5, 8},
-		LookError:  {0, 4, 8, 2, 6},
-		LookDone:   {3, 7, 5, 2},
-		LookIdle:   {1, 2, 5, 8, 7, 6, 3, 0},
-	}[look]
-	bright := float32(1)
-	if look == LookIdle {
-		bright = 0.6
-	}
-	for rank, dot := range dots {
-		lit := math.Min(math.Max(held-float64(rank), 0), 2) / 2
-		lv[dot] = bright*float32(lit) + 0.12*float32(1-lit)
-	}
-	moving := held < float64((len(dots)-1)+2)
-	return lv, moving
 }

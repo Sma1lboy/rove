@@ -2,7 +2,6 @@ package sessions
 
 import (
 	"sort"
-	"strings"
 	"time"
 
 	"rove-native/internal/bridge"
@@ -103,7 +102,7 @@ func stateOfTask(t bridge.TaskRow) string {
 	case "landing", "ready-for-review":
 		return "ready"
 	}
-	if t.Status == "done" {
+	if t.Status == "done" || (t.PR != nil && t.PR.Lifecycle == "open") {
 		return "ready"
 	}
 	return "idle"
@@ -225,7 +224,7 @@ func buildFold(tasks []bridge.TaskRow, meta map[string]Meta, collapsed map[strin
 			state := st
 			emitGroup("state:"+state, stateLabel(state), "", false, false, false, func() {
 				for _, r := range list {
-					emit(r, 1, "state:"+state, collapsed, &out)
+					emit(r, 1, "state:"+state, openID, collapsed, &out)
 				}
 			})
 		}
@@ -268,7 +267,7 @@ func buildFold(tasks []bridge.TaskRow, meta map[string]Meta, collapsed map[strin
 			return a.task.ID < b.task.ID
 		})
 		for _, r := range roots {
-			emit(r, 1, "~latest", collapsed, &out)
+			emit(r, 1, "~latest", openID, collapsed, &out)
 		}
 	default:
 		groups := map[string]*bucket{}
@@ -350,12 +349,12 @@ func buildFold(tasks []bridge.TaskRow, meta map[string]Meta, collapsed map[strin
 						return false
 					}
 					for _, n := range pk.roots {
-						emitPeek(n, 1, pk.key, collapsed, &out, keep)
+						emitPeek(n, 1, pk.key, openID, collapsed, &out, keep)
 					}
 					return
 				}
 				for _, n := range pk.roots {
-					emit(n, 1, pk.key, collapsed, &out)
+					emit(n, 1, pk.key, openID, collapsed, &out)
 				}
 			})
 		}
@@ -365,9 +364,9 @@ func buildFold(tasks []bridge.TaskRow, meta map[string]Meta, collapsed map[strin
 	return out
 }
 
-func emit(n *node, level int, group string, collapsed map[string]bool, out *[]Item) {
+func emit(n *node, level int, group, openID string, collapsed map[string]bool, out *[]Item) {
 	count := descendants(n)
-	folded := count > 0 && collapsed[FoldKey(n.task.ID)]
+	folded := count > 0 && isFolded(n, collapsed, openID)
 	height := 32
 	if isBotRow(n.task) {
 		height = 46
@@ -381,16 +380,16 @@ func emit(n *node, level int, group string, collapsed map[string]bool, out *[]It
 		return
 	}
 	for _, kid := range n.kids {
-		emit(kid, level+1, group, collapsed, out)
+		emit(kid, level+1, group, openID, collapsed, out)
 	}
 }
 
-func emitPeek(n *node, level int, group string, collapsed map[string]bool, out *[]Item, keep func(*node) bool) {
+func emitPeek(n *node, level int, group, openID string, collapsed map[string]bool, out *[]Item, keep func(*node) bool) {
 	if !keep(n) {
 		return
 	}
 	count := descendants(n)
-	folded := count > 0 && collapsed[FoldKey(n.task.ID)]
+	folded := count > 0 && isFolded(n, collapsed, openID)
 	height := 32
 	if isBotRow(n.task) {
 		height = 46
@@ -404,7 +403,7 @@ func emitPeek(n *node, level int, group string, collapsed map[string]bool, out *
 		return
 	}
 	for _, kid := range n.kids {
-		emitPeek(kid, level+1, group, collapsed, out, keep)
+		emitPeek(kid, level+1, group, openID, collapsed, out, keep)
 	}
 }
 
@@ -441,6 +440,30 @@ func assignGuides(items []Item) {
 		}
 		items[i].Guides = string(b)
 	}
+}
+
+const autoFoldChildren = 5
+
+func isFolded(n *node, collapsed map[string]bool, openID string) bool {
+	if v, set := collapsed[FoldKey(n.task.ID)]; set {
+		return v
+	}
+	kids := 0
+	for _, kid := range n.kids {
+		if kid.task.Connector != "bot-chat" {
+			kids++
+		}
+	}
+	return kids > autoFoldChildren && !holds(n, openID)
+}
+
+func holds(n *node, id string) bool {
+	for _, kid := range n.kids {
+		if kid.task.ID == id || holds(kid, id) {
+			return true
+		}
+	}
+	return false
 }
 
 func descendants(n *node) int {
@@ -483,15 +506,10 @@ func sortChildren(kids []*node, mode SortMode) {
 		switch mode {
 		case SortDefault:
 			return compareOrder(a.task, b.task) < 0
-		case SortActivity, SortAttention:
+		case SortActivity:
 			return compareNewestTask(b.task, a.task) < 0
-		case SortName:
-			an := strings.ToLower(strings.TrimSpace(a.task.Name()))
-			bn := strings.ToLower(strings.TrimSpace(b.task.Name()))
-			if an != bn {
-				return an < bn
-			}
-			return a.task.ID < b.task.ID
+		case SortAttention, SortName:
+			return compareFor(mode, a, b) < 0
 		default:
 			return compareNewestTask(a.task, b.task) < 0
 		}
