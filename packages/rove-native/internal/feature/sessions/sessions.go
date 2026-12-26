@@ -77,6 +77,10 @@ func LookColor(p theme.Palette, look Look) s.Color {
 	}
 }
 
+func sessionType(app *state.App) theme.TypeScale {
+	return theme.Type(func() float64 { return app.Prefs.Get().UIFontSize })
+}
+
 func View(app *state.App, reg *feature.Registry) {
 	ctx := ui.Current()
 	collapsed := ui.NewSignalFunc(decodeCollapsed(loadRailFile()), maps.Equal)
@@ -98,7 +102,17 @@ func View(app *state.App, reg *feature.Registry) {
 	a := newActions(app, ctx, collapsed)
 	items := func() []Item {
 		tasks := app.Tasks.Get()
-		base := build(tasks, nil, collapsed.Get(), sortSig.Get(), groupSig.Get())
+		peekFolded := app.Prefs.Get().RailFoldShowsActive
+		openID := ""
+		if selected := app.Selected.Get(); selected != "" {
+			for _, t := range tasks {
+				if t.ID == selected && t.ParentTaskID != "" {
+					openID = selected
+					break
+				}
+			}
+		}
+		base := buildFold(tasks, nil, collapsed.Get(), sortSig.Get(), groupSig.Get(), peekFolded, openID)
 		return withSplitPanes(base, app, reg)
 	}
 	ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
@@ -110,16 +124,16 @@ func View(app *state.App, reg *feature.Registry) {
 				return
 			}
 			if it.Kind == KindPane {
-				paneRow(app, it, reg, theme.Type(func() float64 { return app.Prefs.Get().UIFontSize }))
+				paneRow(app, it, reg, sessionType(app))
 				return
 			}
 			taskRow(app, ctx, it, collapsed, engines, faces, a)
 		}).EstimatedRowHeight(32).Overscan(4).Label(func() string { return i18n.T("sessions.listLabel") }).Style(
 			s.Grow(1), s.MinHeight(0), s.Width(s.Fill),
-		).Children(func() {
+		).Scrollbars(false).Children(func() {
 			ui.Show(func() bool { return app.Loaded.Get() }, func() {
 				ui.Text(func() string { return i18n.T("sessions.empty") }).Style(
-					s.FontSize(12), s.Padding(12, 8),
+					s.FontSize(sessionType(app).Meta()), s.Padding(12, 8),
 					s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 				)
 			}, func() {})
@@ -160,6 +174,7 @@ func sortLabel(mode SortMode) string {
 
 func groupRow(app *state.App, reg *feature.Registry, it Item, collapsed *ui.Signal[map[string]bool], canNewSession bool, change func(SortMode, GroupMode)) {
 	group := it.Group
+	sz := sessionType(app)
 	hovered := ui.NewSignal(false)
 	menuOpen := ui.NewSignal(false)
 	toggle := func() {
@@ -210,7 +225,7 @@ func groupRow(app *state.App, reg *feature.Registry, it Item, collapsed *ui.Sign
 			ui.Box().Style(s.Shrink(1), s.MinWidth(0), s.Cursor(s.CursorPointer)).
 				OnClick(openLabel).Key("group-name:" + group).Role(ui.RoleButton).Label(it.Label).Children(func() {
 				ui.Text(it.Label).Style(
-					s.FontSize(12), s.FontWeight(s.Semibold), s.SingleLine(true),
+					s.FontSize(sz.Meta()), s.FontWeight(s.Semibold), s.SingleLine(true),
 					s.Shrink(1), s.MinWidth(0),
 					s.TextColor(func() s.Color {
 						p := app.Palette.Get()
@@ -297,6 +312,7 @@ func groupRow(app *state.App, reg *feature.Registry, it Item, collapsed *ui.Sign
 }
 
 func taskRow(app *state.App, ctx *ui.Context, it Item, collapsed *ui.Signal[map[string]bool], engines *ui.Signal[engineIcons], faces *ui.Signal[botFaces], a *actions) {
+	sz := sessionType(app)
 	find := func() (bridge.TaskRow, bool) {
 		for _, t := range app.Tasks.Get() {
 			if t.ID == it.ID {
@@ -363,7 +379,10 @@ func taskRow(app *state.App, ctx *ui.Context, it Item, collapsed *ui.Signal[map[
 				return s.Transparent
 			}),
 		).OnHover(hovered.Set).ContextMenu(taskMenu(app, a, it)).
-			OnClick(func() { app.Select(it.ID) }).
+			OnClick(func() {
+				app.Select(it.ID)
+				keys.FocusSurface(app, keys.SurfaceSidebar)
+			}).
 			Key("session:" + it.ID).Role(ui.RoleButton).Label(name).
 			Description(func() string {
 				t, ok := find()
@@ -407,7 +426,7 @@ func taskRow(app *state.App, ctx *ui.Context, it Item, collapsed *ui.Signal[map[
 			}
 			ui.Show(isBot, func() {
 				ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(0)).Children(func() {
-					rowTitle(app, ctx, name, namePeek, running, runningPeek, false)
+					rowTitle(app, ctx, sz, name, namePeek, running, runningPeek, false)
 					ui.Dynamic(func() {
 						t, ok := find()
 						if !ok {
@@ -426,7 +445,7 @@ func taskRow(app *state.App, ctx *ui.Context, it Item, collapsed *ui.Signal[map[
 								)
 							}
 							ui.Text(line.Text).Style(
-								s.FontSize(12), s.SingleLine(true), s.Shrink(1), s.MinWidth(0),
+								s.FontSize(sz.Meta()), s.SingleLine(true), s.Shrink(1), s.MinWidth(0),
 								s.TextColor(func() s.Color {
 									p := app.Palette.Get()
 									if line.Kind == "working" {
@@ -439,12 +458,12 @@ func taskRow(app *state.App, ctx *ui.Context, it Item, collapsed *ui.Signal[map[
 					})
 				})
 			}, func() {
-				rowTitle(app, ctx, name, namePeek, running, runningPeek, true)
+				rowTitle(app, ctx, sz, name, namePeek, running, runningPeek, true)
 			})
 			ui.Row().Style(s.Gap(4), s.Align(s.Center)).Children(func() {
 				if it.Level > MaxRowDepth {
 					ui.Text(fmt.Sprintf("%d", it.Level)).Style(
-						s.FontSize(12),
+						s.FontSize(sz.Meta()),
 						s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 					)
 				}
@@ -475,7 +494,7 @@ func taskRow(app *state.App, ctx *ui.Context, it Item, collapsed *ui.Signal[map[
 	})
 }
 
-func rowTitle(app *state.App, ctx *ui.Context, name func() string, namePeek func() string, running func() bool, runningPeek func() bool, grow bool) {
+func rowTitle(app *state.App, ctx *ui.Context, sz theme.TypeScale, name func() string, namePeek func() string, running func() bool, runningPeek func() bool, grow bool) {
 	ui.Show(running, func() {
 		shimmer := ui.Box().Style(
 			s.Height(20),
@@ -495,7 +514,7 @@ func rowTitle(app *state.App, ctx *ui.Context, name func() string, namePeek func
 			if text == "" {
 				return
 			}
-			attrs := s.Of(s.FontSize(14), s.SingleLine(true))
+			attrs := s.Of(s.FontSize(sz.Title()), s.SingleLine(true))
 			layout := p.ShapeText(text, attrs, r.W)
 			y := r.Y + (r.H-layout.Height)/2
 			pal := app.Palette.Peek()
@@ -532,13 +551,13 @@ func rowTitle(app *state.App, ctx *ui.Context, name func() string, namePeek func
 	}, func() {
 		if grow {
 			ui.Text(name).Style(
-				s.FontSize(14), s.SingleLine(true), s.Grow(1), s.MinWidth(0),
+				s.FontSize(sz.Title()), s.SingleLine(true), s.Grow(1), s.MinWidth(0),
 				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 			)
 			return
 		}
 		ui.Text(name).Style(
-			s.FontSize(14), s.SingleLine(true), s.Shrink(1), s.MinWidth(0),
+			s.FontSize(sz.Title()), s.SingleLine(true), s.Shrink(1), s.MinWidth(0),
 			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 		)
 	})
@@ -556,8 +575,9 @@ func guides(app *state.App, spec string, height int) {
 				h := r.H
 				mid := h / 2
 				if kind == 'e' {
-					p.Fill(ui.Rect{X: r.X + 4, Y: r.Y, W: 1, H: mid - 2}, color, 0)
-					p.Fill(ui.Rect{X: r.X + 5, Y: r.Y + mid - 2, W: 1, H: 1}, color, 0)
+					p.Fill(ui.Rect{X: r.X + 4, Y: r.Y, W: 1, H: max(0, mid-2)}, color, 0)
+					p.Fill(ui.Rect{X: r.X + 4, Y: r.Y + mid - 2, W: 1, H: 1}, color, 0)
+					p.Fill(ui.Rect{X: r.X + 5, Y: r.Y + mid - 1, W: 1, H: 1}, color, 0)
 					p.Fill(ui.Rect{X: r.X + 6, Y: r.Y + mid - 1, W: 6, H: 1}, color, 0)
 					return
 				}
@@ -590,7 +610,7 @@ func foldToggle(app *state.App, it Item, collapsed *ui.Signal[map[string]bool], 
 		}).Expanded(func() bool { return !folded() }).Children(func() {
 		ui.Show(folded, func() {
 			ui.Row().Style(s.Gap(2), s.Align(s.Center)).Children(func() {
-				ui.Text(fmt.Sprintf("%d", it.ChildCount)).Style(s.Font("monospace"), s.FontSize(12), s.TextColor(foldColor))
+				ui.Text(fmt.Sprintf("%d", it.ChildCount)).Style(s.Font("monospace"), s.FontSize(sessionType(app).Meta()), s.TextColor(foldColor))
 				icons.Icon("chevron-right").Style(s.Width(12), s.Height(12), s.TextColor(foldColor))
 			})
 		}, func() {

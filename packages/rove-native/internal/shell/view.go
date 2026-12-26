@@ -413,77 +413,85 @@ func panelButtons(app *state.App, panels []feature.Panel) {
 }
 
 func panelButtonsFor(app *state.App, panels []feature.Panel, bot bool) {
-	if bot {
-		iconButton(app, "panel:new-conversation", "message-plus",
-			func() string { return i18n.T("bots.newConversation") }, nil,
-			func() {
-				if id := app.Selected.Peek(); id != "" {
-					bots.OpenNewConversation(app, id)
+	ui.Row().Style(s.Gap(2), s.Align(s.Center)).Children(func() {
+		if !bot {
+			iconButton(app, "panel:chat", "message-circle",
+				func() string { return i18n.T("shell.panelChat") },
+				func() bool { return true },
+				func() { app.RightPanel.Set("") })
+		}
+		if bot {
+			iconButton(app, "panel:new-conversation", "message-plus",
+				func() string { return i18n.T("bots.newConversation") }, nil,
+				func() {
+					if id := app.Selected.Peek(); id != "" {
+						bots.OpenNewConversation(app, id)
+					}
+				})
+			iconButton(app, "panel:bot", "mood-smile",
+				func() string { return i18n.T("bots.group") }, nil,
+				func() {
+					if id := app.Selected.Peek(); id != "" {
+						bots.OpenBot(app, id)
+					}
+				})
+		}
+		order := []string{"files", "changes", "browser"}
+		if bot {
+			order = []string{"files", "browser"}
+		}
+		seen := map[string]bool{}
+		render := func(p feature.Panel) {
+			label := func() string {
+				if p.Title != nil {
+					return p.Title()
+				}
+				return p.ID
+			}
+			iconName := p.Icon
+			switch p.ID {
+			case "files":
+				iconName = "folder"
+			case "changes":
+				iconName = "file-diff"
+			case "browser":
+				iconName = "world"
+			}
+			if iconName == "" {
+				iconName = "layout-sidebar-right"
+			}
+			active := func() bool { return app.RightPanel.Get() == p.ID }
+			iconButton(app, "panel:"+p.ID, iconName, label, active, func() {
+				if app.RightPanel.Peek() == p.ID {
+					app.RightPanel.Set("")
+				} else {
+					app.RightPanel.Set(p.ID)
 				}
 			})
-		iconButton(app, "panel:bot", "mood-smile",
-			func() string { return i18n.T("bots.group") }, nil,
-			func() {
-				if id := app.Selected.Peek(); id != "" {
-					bots.OpenBot(app, id)
+		}
+		for _, id := range order {
+			for _, panel := range panels {
+				if panel.ID == id {
+					seen[id] = true
+					render(panel)
 				}
-			})
-	}
-	order := []string{"files", "changes", "browser"}
-	if bot {
-		order = []string{"files", "browser"}
-	}
-	seen := map[string]bool{}
-	render := func(p feature.Panel) {
-		label := func() string {
-			if p.Title != nil {
-				return p.Title()
 			}
-			return p.ID
 		}
-		iconName := p.Icon
-		switch p.ID {
-		case "files":
-			iconName = "folder"
-		case "changes":
-			iconName = "file-diff"
-		case "browser":
-			iconName = "world"
-		}
-		if iconName == "" {
-			iconName = "layout-sidebar-right"
-		}
-		active := func() bool { return app.RightPanel.Get() == p.ID }
-		iconButton(app, "panel:"+p.ID, iconName, label, active, func() {
-			if app.RightPanel.Peek() == p.ID {
-				app.RightPanel.Set("")
-			} else {
-				app.RightPanel.Set(p.ID)
-			}
-		})
-	}
-	for _, id := range order {
 		for _, panel := range panels {
-			if panel.ID == id {
-				seen[id] = true
-				render(panel)
+			if panel.ID == "session-info" || seen[panel.ID] {
+				continue
 			}
+			if bot && panel.ID == "changes" {
+				continue
+			}
+			render(panel)
 		}
-	}
-	for _, panel := range panels {
-		if panel.ID == "session-info" || seen[panel.ID] {
-			continue
+		if bot {
+			iconButton(app, "panel:add-group", "users-plus",
+				func() string { return i18n.T("bots.addToGroup") }, nil,
+				func() { bots.OpenNewGroup(app) })
 		}
-		if bot && panel.ID == "changes" {
-			continue
-		}
-		render(panel)
-	}
-	if bot {
-		iconButton(app, "panel:add-group", "users-plus",
-			func() string { return i18n.T("bots.addToGroup") }, nil,
-			func() { bots.OpenNewGroup(app) })
-	}
+	})
 }
 
 func historyButton(app *state.App, key, iconName, labelKey string, dir int) ui.Element {
