@@ -7,7 +7,6 @@ func init() {
 }
 
 var zh = map[string]string{
-	"chat.pageTitle":         "聊天",
 	"chat.noTranscript":      "还没有对话内容。",
 	"chat.terminalNoHistory": "这个引擎没有 Rove 能读取的历史记录，显示的是它的终端末尾。",
 	"chat.subscribeFailed":   "实时更新已断开：",
@@ -84,7 +83,6 @@ var zh = map[string]string{
 }
 
 var en = map[string]string{
-	"chat.pageTitle":         "Chat",
 	"chat.noTranscript":      "Nothing said yet.",
 	"chat.terminalNoHistory": "This engine keeps no history Rove can read. Showing its terminal tail.",
 	"chat.subscribeFailed":   "Live updates stopped: ",

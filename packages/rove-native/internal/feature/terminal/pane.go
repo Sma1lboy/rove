@@ -304,7 +304,7 @@ func (p *pane) applyTab(tab Tab) {
 	}
 	if a := p.currentActive(); a != nil {
 		if !mainLeaf {
-			if a.dock.isAttachedAlive() || a.dock.isAttaching() {
+			if p.exited || a.dock.hasScreen() || a.dock.isAttaching() {
 				return
 			}
 			p.Notice.Set(Notice{})

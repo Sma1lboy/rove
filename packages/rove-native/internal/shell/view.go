@@ -176,7 +176,7 @@ func activePage(app *state.App, reg *feature.Registry) string {
 }
 
 func chatPageActive(app *state.App, reg *feature.Registry) bool {
-	return activePage(app, reg) == "chat"
+	return activePage(app, reg) == reg.DefaultPage()
 }
 
 func workspace(app *state.App, reg *feature.Registry, panelWidth *ui.Signal[float32], bar *ui.Signal[ui.TitleBar]) {
