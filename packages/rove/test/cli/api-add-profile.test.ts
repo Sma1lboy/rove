@@ -186,7 +186,7 @@ describe("engine-list profiles", () => {
 })
 
 describe("task metadata persistence and revive continuity", () => {
-  it("persists profile through coerceTask/serializeTask and re-injects profile env on restoredTabLaunch", () => {
+  it("persists profile through coerceTask/serializeTask and re-injects profile env on restoredTabLaunch", async () => {
     const coerced = coerceTask({
       id: "task-prof-1",
       title: "work task",
@@ -209,7 +209,7 @@ describe("task metadata persistence and revive continuity", () => {
         tabs: [{ id: "tab-1", kind: "engine", title: null, spawned: true, sessionId: "sess-1" }],
       },
     })
-    const relaunch = restoredTabLaunch(
+    const relaunch = await restoredTabLaunch(
       {
         id: "task-prof-1",
         kind: "task",

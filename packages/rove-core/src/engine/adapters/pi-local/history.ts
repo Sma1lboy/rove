@@ -9,6 +9,7 @@ import { readTextFileIfRegular } from "../../history/file-bounds.ts"
 import { fullHistory, readJsonlWindow } from "../../history/history-window.ts"
 import { scanJsonlFromEnd } from "../../history/transcript-tail.ts"
 import { parsePiSessionRaw, piContextFromRecord, piFold } from "./history-parse.ts"
+import { ompSubagentRootId } from "./subagents.ts"
 
 export type PiStoreVendor = "pi" | "omp"
 
@@ -39,9 +40,12 @@ const defaultPiHistoryDeps: PiHistoryDeps = {
   readFile: (p) => readTextFileIfRegular(p),
 }
 
-interface PiSessionFile {
+interface PiSessionPath {
   readonly sessionId: string
   readonly path: string
+}
+
+interface PiSessionFile extends PiSessionPath {
   readonly mtimeMs: number
 }
 
@@ -94,13 +98,13 @@ export function sessionIdFromFileName(fileName: string): string | null {
   return id.length > 0 ? id : null
 }
 
-async function worktreeSessionFiles(
+async function worktreeSessionPaths(
   vendor: PiStoreVendor,
   worktree: string,
   deps: PiHistoryDeps = defaultPiHistoryDeps,
-): Promise<readonly PiSessionFile[]> {
+): Promise<readonly PiSessionPath[]> {
   const root = piSessionsRoot(vendor, deps)
-  const out: PiSessionFile[] = []
+  const out: PiSessionPath[] = []
   for (const dirName of sessionDirNamesForWorktree(vendor, worktree, deps)) {
     const dir = path.join(root, dirName)
     let entries: readonly string[]
@@ -111,12 +115,21 @@ async function worktreeSessionFiles(
     }
     for (const entry of entries) {
       const sessionId = sessionIdFromFileName(entry)
-      if (!sessionId) continue
-      const file = path.join(dir, entry)
-      const info = await deps.stat(file)
-      if (!info?.isFile) continue
-      out.push({ sessionId, path: file, mtimeMs: info.mtimeMs })
+      if (sessionId) out.push({ sessionId, path: path.join(dir, entry) })
     }
+  }
+  return out
+}
+
+async function worktreeSessionFiles(
+  vendor: PiStoreVendor,
+  worktree: string,
+  deps: PiHistoryDeps = defaultPiHistoryDeps,
+): Promise<readonly PiSessionFile[]> {
+  const out: PiSessionFile[] = []
+  for (const file of await worktreeSessionPaths(vendor, worktree, deps)) {
+    const info = await deps.stat(file.path)
+    if (info?.isFile) out.push({ ...file, mtimeMs: info.mtimeMs })
   }
   return out.sort((a, b) => a.mtimeMs - b.mtimeMs)
 }
@@ -204,4 +217,8 @@ function piFamilyHistoryReader(vendor: PiStoreVendor): EngineHistoryReader {
 }
 
 export const piHistoryReader = piFamilyHistoryReader("pi")
-export const ompHistoryReader = piFamilyHistoryReader("omp")
+export const ompHistoryReader: EngineHistoryReader = {
+  ...piFamilyHistoryReader("omp"),
+  subagentRootId: async (sessionId, worktree) =>
+    ompSubagentRootId(sessionId, worktree, await worktreeSessionPaths("omp", worktree)),
+}

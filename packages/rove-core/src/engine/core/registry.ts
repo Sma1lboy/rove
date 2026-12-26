@@ -59,6 +59,7 @@ export type MatchSession = (
 export interface EngineHistoryReader {
   matchSession?: MatchSession
   sessionMatcher?(): MatchSession
+  subagentRootId?(sessionId: string, worktree: string): Promise<string | null>
   listSessionIdsForWorktree(worktree: string): Promise<readonly string[]>
   readHistory(sessionId: string): Promise<readonly Message[]>
   readHistoryWindow?(sessionId: string, range: HistoryRange): Promise<HistoryWindow>

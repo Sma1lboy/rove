@@ -10,6 +10,8 @@ Reopen an engine's native conversation history on restart, fork it natively, or 
 
 Some engines take a session id at launch. The rest (`codex`, `antigravity`, `cursor` among them) pick their own, so Rove reads it back from the engine's saved conversations for the worktree. When a tab is reopened before that happened, Rove resumes the newest conversation saved for the worktree, and only when no other session shares that directory.
 
+On OMP and Pi, the main agent owns the tab's conversation and activity. If an older version saved an OMP subagent's ID, Rove checks the nested transcripts in that worktree when reopening the tab. It follows the parent links only when they identify one main conversation. A fork you made yourself counts as its own conversation.
+
 **Continue in a new tab:** press `ctrl+a` `c` (TUI) or choose **Continue in another engine…** from the tab or session menu (web/desktop) to branch in the same worktree.
 
 - **Same engine (native fork):**

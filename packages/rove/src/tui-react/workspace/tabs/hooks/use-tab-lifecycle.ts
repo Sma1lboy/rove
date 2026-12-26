@@ -3,6 +3,7 @@ import { deriveTitleFromSessionId } from "@/monitor/auto-title"
 import { protocolSpec } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
 import { engineSessionIdFromTitle } from "@sma1lboy/rove-core/engine/core/registry.ts"
 import type { TranscriptOrigin } from "@sma1lboy/rove-core/engine/history/task-transcript.ts"
+import { tabForResume } from "@sma1lboy/rove-core/tabs/terminal-tab-argv.ts"
 import { leftSessions } from "@sma1lboy/rove-core/tabs/terminal-tab-shapes.ts"
 import {
   type EngineTab,
@@ -48,7 +49,14 @@ export function useTabHydration(rehydrated: boolean, io: TabLifecycleIO): boolea
           const vendor = vendorOfTab(tab)
           if (tab.sessionId) {
             const exists = await engineSessionExists(vendor, worktree, tab.sessionId)
+            const held = exists ? tab : await tabForResume(tab, vendor, worktree)
             if (cancelled) return
+            const current = io.stateRef.current.tabs.find((t) => t.id === tab.id)
+            if (current?.kind !== "engine" || current.sessionId !== tab.sessionId) continue
+            if (held.sessionId && held.sessionId !== tab.sessionId) {
+              io.update(setTabSpawned(setTabSessionId(io.stateRef.current, tab.id, held.sessionId), tab.id, true))
+              continue
+            }
             io.update(setTabSpawned(io.stateRef.current, tab.id, exists))
             if (exists || protocolSpec(vendor).sessionIdentity?.pinFlag) continue
           }

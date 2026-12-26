@@ -15,6 +15,8 @@ export type PiFamilyVendor = "pi" | "omp"
 
 export const ACTIVITY_EXTENSION_FILE = "rove-activity.ts"
 
+const OMP_CHILD_TRANSCRIPT = /[/\\]\d{4}-\d\d-\d\dT[\d-]+Z_[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}[/\\].+\.jsonl$/i
+
 export function piExtensionsDir(vendor: PiFamilyVendor, deps?: VendorHomeDeps): string {
   return path.join(vendorAgentDir(vendor, deps), "extensions")
 }
@@ -53,6 +55,11 @@ export class PiFamilyHookAdapter implements EngineHookAdapter {
 
   sessionFromPayload(payload: Record<string, unknown>): EngineSessionRef | undefined {
     return sessionRefFromPayload(payload)
+  }
+
+  isUnattendedSession(_env: NodeJS.ProcessEnv, payload?: Record<string, unknown>): boolean {
+    const file = payload?.transcript_path
+    return this.family === "omp" && typeof file === "string" && OMP_CHILD_TRANSCRIPT.test(file)
   }
 
   async installActivityHooks(settingsFilePath: string, opts: { toolEvents?: boolean } = {}): Promise<HookEditOutcome> {

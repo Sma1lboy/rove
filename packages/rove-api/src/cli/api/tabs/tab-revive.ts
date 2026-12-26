@@ -31,6 +31,7 @@ import {
   seedCanonicalTab,
   whenReopened,
 } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
+import { tabForResume } from "@sma1lboy/rove-core/tabs/terminal-tab-argv.ts"
 import { leftSessions } from "@sma1lboy/rove-core/tabs/terminal-tab-shapes.ts"
 import { shellIdentityInput } from "@sma1lboy/rove-core/tabs/terminal-tab-spawn.ts"
 import type { CommandTab, EngineTab } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
@@ -94,9 +95,10 @@ export async function withDiscoveredSession(
   row: EngineTab,
   worktree: string,
 ): Promise<EngineTab> {
+  if (row.sessionId) return tabForResume(row, target.vendor, worktree)
   const vendor = row.vendor ?? target.vendor
   const identity = protocolSpec(vendor).sessionIdentity
-  if (row.sessionId || !identity?.resumeArgv || identity.pinFlag) return row
+  if (!identity?.resumeArgv || identity.pinFlag) return row
   try {
     const reader = protocolEntry(vendor).history
     const { task } = await client.request<{ task: TranscriptOrigin & { connector?: string } }>("task.get", {

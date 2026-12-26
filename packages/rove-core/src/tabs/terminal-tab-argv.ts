@@ -6,6 +6,7 @@ import {
   inheritedPins,
   withPinnedSessionId,
 } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
+import { protocolEntry } from "@sma1lboy/rove-core/engine/core/registry.ts"
 import { trustEngineWorktree } from "@sma1lboy/rove-core/engine/core/trust-worktree.ts"
 import {
   type EngineSessionLaunchTask,
@@ -26,6 +27,13 @@ export function pinnedTabSpec(tab: EngineTab, task: EnginePinSource): EngineLaun
     effort: tab.modelEffort ?? pins.modelEffort,
     model: tab.model ?? pins.model,
   }
+}
+
+export async function tabForResume(tab: EngineTab, vendor: VendorId | undefined, worktree: string): Promise<EngineTab> {
+  if (!tab.sessionId) return tab
+  const reader = protocolEntry(tab.vendor ?? vendor).history
+  const root = await reader.subagentRootId?.(tab.sessionId, worktree).catch(() => null)
+  return root ? { ...tab, sessionId: root, spawned: true } : tab
 }
 
 export function engineTabArgv(
