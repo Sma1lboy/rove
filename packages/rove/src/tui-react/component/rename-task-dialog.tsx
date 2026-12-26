@@ -2,6 +2,7 @@
 
 import { useState } from "react"
 import { isBlankText, stripNewlines } from "../../tui/component/new-task-dialog/state"
+import { useTheme } from "../context/theme"
 import { useT } from "../i18n"
 import { type DialogContext, showDialog, useDialog, useDialogPaddingX } from "../ui/dialog"
 import { DialogField, DialogFooter, DialogHeader, DialogSection } from "../ui/dialog-parts"
@@ -14,12 +15,14 @@ export function RenameTaskDialogView(props: {
   submitLabel?: string
   placeholder?: string
   allowEmpty?: boolean
+  error?: string
   onType?: (value: string) => void
   onSubmit: (value: string) => void
   onCancel: () => void
 }) {
   const dialog = useDialog()
   const t = useT()
+  const { theme } = useTheme()
   const padX = useDialogPaddingX()
   const [value, setValue] = useState(props.currentTitle)
 
@@ -48,6 +51,11 @@ export function RenameTaskDialogView(props: {
           />
         </DialogField>
       </DialogSection>
+      {props.error ? (
+        <text fg={theme.error} wrapMode="word">
+          ※ {props.error}
+        </text>
+      ) : null}
       <DialogFooter>
         {t("common.rename.footerHint", { submitLabel: props.submitLabel ?? t("common.rename.defaultSubmitLabel") })}
       </DialogFooter>
@@ -64,6 +72,7 @@ function show(
     submitLabel?: string
     placeholder?: string
     allowEmpty?: boolean
+    error?: string
     onType?: (value: string) => void
   } = {},
 ): Promise<string | undefined> {
@@ -75,6 +84,7 @@ function show(
       submitLabel={opts.submitLabel}
       placeholder={opts.placeholder}
       allowEmpty={opts.allowEmpty}
+      error={opts.error}
       onType={opts.onType}
       onSubmit={(v) => resolve(v)}
       onCancel={() => resolve(undefined)}

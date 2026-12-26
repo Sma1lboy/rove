@@ -114,6 +114,7 @@ export const en = {
       title: "Delete this field note?",
       body: "“{text}” stops being injected into new sessions on this repo. Nothing else changes.",
     },
+    deleteFailed: "Couldn't delete the field note: {error}",
   },
   confirm: confirmEn,
   renameBranch: {
@@ -303,6 +304,7 @@ export const zh: typeof en = {
       title: "删除这条现场笔记？",
       body: "「{text}」将不再注入该仓库的新会话。其他内容不受影响。",
     },
+    deleteFailed: "删除现场笔记失败：{error}",
   },
   moveChip: " 移动",
   recentJump: "最近：{title}",

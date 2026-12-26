@@ -134,3 +134,45 @@ test("confirming a delete leaves the reader open — the confirm stacks, it does
   expect(after).toContain("the daemon needs a restart")
   expect(after).not.toContain("tests must run under bun")
 })
+
+test("the reader comes back after a declined and after a failed delete, and the failure is told", async () => {
+  const told: string[] = []
+  function Opener() {
+    const dialog = useDialog()
+    const opened = useRef(false)
+    useEffect(() => {
+      if (opened.current) return
+      opened.current = true
+      FieldNotesDialog.show(dialog, {
+        repo: "/repo/x",
+        orchestrator: {
+          listFieldNotes: async () => NOTES,
+          deleteFieldNote: async () => {
+            throw new Error("daemon is gone")
+          },
+        },
+        notifyError: (message) => told.push(message),
+      })
+    }, [dialog])
+    return null
+  }
+  const { frame, mockInput } = await renderComponent(<Opener />, {
+    width: 100,
+    height: 30,
+    providers: { dialog: true },
+  })
+  await waitForFrameText(frame, "tests must run under bun")
+
+  act(() => mockInput.pressKey("d"))
+  await waitForFrameText(frame, "Delete this field note?")
+  act(() => mockInput.pressEnter())
+  await waitForFrameText(frame, "the daemon needs a restart")
+  expect(told).toEqual([])
+
+  act(() => mockInput.pressKey("d"))
+  await waitForFrameText(frame, "Delete this field note?")
+  act(() => mockInput.pressArrow("left"))
+  act(() => mockInput.pressEnter())
+  await waitForFrameText(frame, "the daemon needs a restart")
+  expect(told).toEqual(["Couldn't delete the field note: daemon is gone"])
+})

@@ -394,7 +394,7 @@ export function useWorkspaceTaskActions(deps: WorkspaceTaskActionDeps): Workspac
     copyTaskField: (id, field, tabId) => {
       void copyTaskFieldFlow(taskActions, id, field, tabId)
     },
-    showFieldNotes: (repo) => FieldNotesDialog.show(dialog, { repo, orchestrator }),
+    showFieldNotes: (repo) => FieldNotesDialog.show(dialog, { repo, orchestrator, notifyError }),
     confirmRunAgain,
     landTask: (id) => runLandTask(deps, id),
     archiveTask: (id) => runArchiveTask(deps, id, (taskId) => onTaskUnarchivedRef.current?.(taskId)),

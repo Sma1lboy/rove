@@ -2,6 +2,7 @@
 
 import { TextAttributes } from "@opentui/core"
 import type { ScrollBoxRenderable } from "@opentui/core"
+import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import type { StoredFieldNote } from "@sma1lboy/rove-core/state/issues/field-notes.ts"
 import { useEffect, useRef, useState } from "react"
 import { useTheme } from "../context/theme"
@@ -33,6 +34,8 @@ export function FieldNotesDialogView(props: {
   repo: string
   load: () => Promise<readonly StoredFieldNote[]>
   remove?: (id: number) => Promise<boolean>
+  onReopen?: () => void
+  notifyError?: (message: string) => void
   onClose: () => void
 }) {
   const { theme } = useTheme()
@@ -82,8 +85,12 @@ export function FieldNotesDialogView(props: {
       undefined,
       { danger: true },
     ).then(async (confirmed) => {
-      if (confirmed !== true) return
-      await remove(id).catch(() => false)
+      try {
+        if (confirmed === true) await remove(id)
+      } catch (err) {
+        props.notifyError?.(t("tasks.fieldNotes.deleteFailed", { error: errorMessage(err) }))
+      }
+      props.onReopen?.()
     })
   }
 
@@ -156,17 +163,18 @@ export function FieldNotesDialogView(props: {
   )
 }
 
-function show(dialog: DialogContext, opts: { repo: string; orchestrator: FieldNotesIO }): void {
+function show(
+  dialog: DialogContext,
+  opts: { repo: string; orchestrator: FieldNotesIO; notifyError?: (message: string) => void },
+): void {
   const { repo, orchestrator } = opts
   void showDialog<void>(dialog, (resolve) => (
     <FieldNotesDialogView
       repo={repo}
       load={() => orchestrator.listFieldNotes(repo)}
-      remove={async (id) => {
-        const deleted = await orchestrator.deleteFieldNote(repo, id)
-        if (deleted) show(dialog, opts)
-        return deleted
-      }}
+      remove={(id) => orchestrator.deleteFieldNote(repo, id)}
+      onReopen={() => show(dialog, opts)}
+      notifyError={opts.notifyError}
       onClose={() => resolve(undefined)}
     />
   ))
