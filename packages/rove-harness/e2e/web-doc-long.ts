@@ -163,29 +163,32 @@ const between = (kind: keyof typeof texts, phone: boolean) => async (context: Br
 }
 
 
-const busy = () => {
-  const ps = Bun.spawnSync(["bash", "-c", "top -b -n 2 -d 0.5 | awk '/^top -/{n++} n==2' | sed -n '1p;3p;8,14p' | cut -c1-110; ps -eo args | grep -c '[s]ystemd-coredump'"]).stdout.toString()
-  return ps
-}
-const probe = (kind: keyof typeof texts, wait: number) => async (context: BrowserContext, task: string) => {
+
+const probe = (kind: keyof typeof texts, warm: boolean) => async (context: BrowserContext, task: string) => {
   const name = `long-${kind}.md`
   await writeFile(join(dir, name), texts[kind])
+  await context.addInitScript((warm) => {
+    const w = window as any
+    w.gaps = []
+    let last = performance.now()
+    const tick = () => { const n = performance.now(); if (n - last > 80) w.gaps.push([Math.round(last), Math.round(n - last)]); last = n; requestAnimationFrame(tick) }
+    requestAnimationFrame(tick)
+    w.timers = []
+    const real = window.setTimeout.bind(window)
+    ;(window as any).setTimeout = (run: any, ms?: number, ...rest: any[]) => { if ((ms === 1500 || ms === 400) && performance.now() < 6000) { w.timers.push([Math.round(performance.now()), ms]); if (!warm) return 0 } return real(run, ms, ...rest) }
+    w.idle = typeof w.requestIdleCallback
+  }, warm)
   const page = await visit(context, task, false, false)
   const file = list(page).getByRole("button", { name })
   await file.waitFor()
-  await Bun.sleep(wait)
-  const top = busy()
+  const at = await page.evaluate(() => Math.round(performance.now()))
   const viewed = await press(file, VIEW)
-  const size = page.viewportSize()
-  console.log(`PROBE ${kind} ${size?.width}x${size?.height} wait ${wait}: view ${viewed.join(" / ")}\n${top}`)
+  const seen = await page.evaluate(() => { const w = window as any; return JSON.stringify({ idle: w.idle, timers: w.timers, gaps: w.gaps, js: performance.getEntriesByType("resource").filter((r) => /\.js$/.test(r.name)).map((r) => [r.name.split("/").pop()!.replace(/-[\w-]{8}\.js/, ""), Math.round(r.startTime), Math.round((r as any).responseEnd)].join(":")).join(" ") }) })
+  console.log(`PROBE ${kind} warm ${warm}: click at ${at} view ${viewed.join(" / ")} ${seen}`)
   check(`probe`, true)
 }
-const look = (height: number) => ({ viewport: { width: 1440, height } })
-await walk([0, 1, 2].flatMap((n) => [
-  [`a${n}`, look(900), probe("paragraphs", 0)],
-  [`b${n}`, look(900), probe("bullets", 0)],
-  [`c${n}`, look(900), probe("paragraphs", 0)],
-  [`d${n}`, look(300), probe("paragraphs", 0)],
-  [`e${n}`, look(900), probe("paragraphs", 40000)],
-  [`f${n}`, look(300), probe("paragraphs", 40000)],
-] as [string, ReturnType<typeof look>, ReturnType<typeof probe>][]))
+await walk([0, 1, 2, 3, 4].flatMap((n) => [
+  [`a${n}`, WIDE, probe("paragraphs", true)],
+  [`b${n}`, WIDE, probe("paragraphs", false)],
+  [`c${n}`, WIDE, probe("bullets", true)],
+] as [string, typeof WIDE, ReturnType<typeof probe>][]))
