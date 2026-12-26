@@ -5,6 +5,7 @@ export interface LayerHost {
   readonly depthNow: () => number
   readonly historyDepth: () => number
   readonly push: () => void
+  readonly reuse: () => void
   readonly finish: (exclude?: Element | null) => void
 }
 
@@ -13,6 +14,7 @@ const pendingOverlays = new Set<object>()
 let overlayPendingAt = 0
 let prePushed = 0
 let suppressed = 0
+let ahead = 0
 let uaBack = false
 
 export function installLayers(next: LayerHost | null): void {
@@ -23,16 +25,8 @@ export function installLayers(next: LayerHost | null): void {
   }
 }
 
-export function layersActive(): boolean {
-  return host?.active() === true
-}
-
 export function layerDepth(): number {
   return host?.active() ? host.depthNow() : 0
-}
-
-export function historyDepth(): number {
-  return host?.active() ? host.historyDepth() : 0
 }
 
 export function layersSuppressed(): boolean {
@@ -48,10 +42,31 @@ export function withoutLayerPush(run: () => void): void {
   }
 }
 
+function count(layers: 1 | -1): void {
+  if (ahead === 0)
+    queueMicrotask(() => {
+      ahead = 0
+    })
+  ahead += layers
+}
+
+export function overlayClosing(): void {
+  if (host?.active() && suppressed === 0) count(-1)
+}
+
+function enter(active: LayerHost, exclude: Element | null = null, shown = 0): void {
+  const needed = active.depthNow() - shown + ahead + prePushed + pendingOverlays.size
+  count(1)
+  if (active.historyDepth() > needed) active.reuse()
+  else {
+    active.finish(exclude)
+    active.push()
+  }
+}
+
 export function beforeLayer(exclude?: Element | null): boolean {
   if (!host?.active() || suppressed > 0) return false
-  host.finish(exclude)
-  host.push()
+  enter(host, exclude)
   return true
 }
 
@@ -73,8 +88,7 @@ export function takePrePushed(): boolean {
 
 export function beginOverlay(owner: object): void {
   if (!host?.active() || suppressed > 0) return
-  host.finish(null)
-  host.push()
+  enter(host)
   pendingOverlays.add(owner)
   overlayPendingAt = performance.now()
 }
@@ -97,8 +111,7 @@ export function overlayOpened(root: Element | null): void {
     return
   }
   if (root?.parentElement?.closest('[role="menu"],[role="listbox"],dialog[open]')) return
-  host.finish(root)
-  host.push()
+  enter(host, root, 1)
 }
 
 export function watchOverlayStore<T>(store: Store<T>): Store<T> {

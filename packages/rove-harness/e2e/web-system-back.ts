@@ -362,6 +362,7 @@ async function widths(context: BrowserContext, A: string): Promise<void> {
   await page.getByText("More", { exact: true }).filter({ visible: true }).last().click()
   await page.getByText(/^Rename/).filter({ visible: true }).first().click()
   await sheet(page).first().waitFor()
+  await until(async () => (await page.locator("dialog[open]").count()) === 1)
   const resize = async (to: typeof PHONE) => {
     await page.setViewportSize(to.viewport as { width: number; height: number })
     await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))

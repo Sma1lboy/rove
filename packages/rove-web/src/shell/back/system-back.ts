@@ -1,6 +1,6 @@
 import { setLayerHooks } from "@sma1lboy/rove-ui/layer.ts"
 import { EDGE_PX } from "@sma1lboy/rove-ui/swipe-row.tsx"
-import { narrowView, viewDepth } from "../../panels/panel-layout.ts"
+import { viewDepth } from "../../panels/panel-layout.ts"
 import { botGroupFocus, newSession, page } from "../../ui.ts"
 import { appShell } from "../app-shell.ts"
 import { enterWorkspace, isNarrow, narrowPane, onNarrowChange } from "../layout.ts"
@@ -9,6 +9,7 @@ import {
   awaitingOverlay,
   clearPendingOverlays,
   installLayers,
+  overlayClosing,
   overlayOpened,
   setUABack,
   uaBackActive,
@@ -16,7 +17,10 @@ import {
 } from "./layers.ts"
 
 const KEY = "roveBack"
-const HASH_KEY = "roveHash"
+const LOAD_KEY = "roveLoad"
+const STEP_KEY = "roveStep"
+const FRAMES_KEY = "roveFrames"
+const PREVIEW = '[data-kind="browser"] iframe'
 const LOOK_MS = 120
 const LOST_MS = 1000
 const PUSH_GRACE_MS = 400
@@ -25,7 +29,7 @@ const UA_SETTLE_MS = 150
 const OVERLAYS = '[role="menu"],[role="listbox"],dialog[open]'
 const BUTTONS = '[data-nav="back"],[data-nav="close"]'
 const TAB_AWAY = '[data-phone-tabs] [aria-current="page"]:not([data-tab="sessions"])'
-const WATCHED = `${OVERLAYS},${BUTTONS},[data-phone-tabs]`
+const WATCHED = `${OVERLAYS},${BUTTONS},[data-phone-tabs],iframe`
 const FIRST_TAB = '[data-phone-tabs] [data-tab="sessions"]'
 const ROVE_ANIMATIONS: Record<string, true> = {
   "push-in": true,
@@ -74,22 +78,25 @@ export function wayBack(): (() => void) | null {
   return button ? () => button.click() : null
 }
 
-const level = (): number => {
-  const at: unknown = history.state?.[KEY]
-  return typeof at === "number" ? at : 0
+const numberAt = (key: string): number => {
+  const value: unknown = history.state?.[key]
+  return typeof value === "number" ? value : 0
 }
+const level = (): number => numberAt(KEY)
+const stepHere = (): number => numberAt(STEP_KEY)
 
-const LOAD_KEY = "roveLoad"
 const thisLoad = Math.random().toString(36).slice(2)
 const marked = (): boolean => typeof history.state?.[KEY] === "number"
 const madeBeforeReload = (): boolean => history.state?.[LOAD_KEY] !== thisLoad
-const entry = (at: number) => ({ ...history.state, [KEY]: at, [LOAD_KEY]: thisLoad })
-const mark = (at: number) => history.replaceState(entry(at), "")
-const hashOf = (): number => {
-  const raw: unknown = history.state?.[HASH_KEY]
-  return typeof raw === "number" ? raw : 0
-}
-const showsFrame = (): boolean => narrowView.get() === "browser" || document.querySelector("iframe") !== null
+let previews = 0
+const entry = (at: number, step = stepHere()) => ({
+  ...history.state,
+  [KEY]: at,
+  [STEP_KEY]: step,
+  [LOAD_KEY]: thisLoad,
+  [FRAMES_KEY]: previews,
+})
+const mark = (at: number, step?: number) => history.replaceState(entry(at, step), "")
 
 const concernsBack = ({ type, addedNodes, removedNodes }: MutationRecord): boolean =>
   type === "attributes" ||
@@ -183,11 +190,13 @@ export function followSystemBack(): () => void {
   let backBusy = false
   let backQueue = 0
   let clearing: ReturnType<typeof setTimeout> | undefined
-  let hashSeq = hashOf()
+  let step = stepHere()
+  let preview: Element | null = null
 
   const push = () => {
     depth += 1
     lastPushAt = performance.now()
+    wentBack = false
     history.pushState(entry(depth), "")
   }
 
@@ -196,9 +205,12 @@ export function followSystemBack(): () => void {
     depthNow,
     historyDepth: () => depth,
     push,
+    reuse: () => {
+      if (going !== null) going = Math.min(depth, going + 1)
+    },
     finish: finishRoveTransitions,
   })
-  setLayerHooks({ opened: overlayOpened, instant: uaBackActive })
+  setLayerHooks({ opened: overlayOpened, closing: overlayClosing, instant: uaBackActive })
   if (isNarrow() && !marked()) mark(depth)
 
   const holdUA = () => {
@@ -222,7 +234,6 @@ export function followSystemBack(): () => void {
   const trimTo = (target: number) => {
     if (going !== null || target >= depth) return
     going = target
-    wentBack = true
     armLost()
     history.go(-1)
   }
@@ -235,6 +246,23 @@ export function followSystemBack(): () => void {
     }
   }
 
+  const followPreview = () => {
+    const now = document.querySelector(PREVIEW)
+    if (now === preview) return
+    preview = now
+    if (!now) return
+    previews += 1
+    if (!wentBack || !madeBeforeReload()) mark(depth)
+  }
+
+  const twinForPreview = () => {
+    const misses = madeBeforeReload() || numberAt(FRAMES_KEY) < previews
+    if (!preview || !wentBack || depth === 0 || !misses) return
+    wentBack = false
+    step += 1
+    history.pushState(entry(depth, step), "")
+  }
+
   const settle = () => {
     clearTimeout(looking)
     looking = undefined
@@ -244,6 +272,7 @@ export function followSystemBack(): () => void {
       return
     }
     if (!marked()) mark(depth)
+    followPreview()
     const now = depthShown()
     if (now > depth) return pushMissing(now - depth)
     if (depth > now) {
@@ -252,10 +281,7 @@ export function followSystemBack(): () => void {
       return trimTo(now)
     }
     clearPendingOverlays()
-    if (wentBack && depth > 0 && madeBeforeReload() && showsFrame()) {
-      trimTo(depth - 1)
-      wentBack = false
-    }
+    twinForPreview()
   }
 
   const runBack = () => {
@@ -307,8 +333,10 @@ export function followSystemBack(): () => void {
       from,
       to: at,
     })
+    wentBack = true
     if (going !== null) {
       clearTimeout(lost)
+      step = stepHere()
       if (at <= going) {
         going = null
         depth = at
@@ -330,8 +358,8 @@ export function followSystemBack(): () => void {
       return later()
     }
     if (!marked()) {
-      hashSeq += 1
-      history.replaceState({ ...entry(depth), [HASH_KEY]: hashSeq }, "")
+      step += 1
+      mark(depth, step)
       if (moved && depthShown() === 0 && depth === 0) {
         going = 0
         armLost()
@@ -340,11 +368,13 @@ export function followSystemBack(): () => void {
       }
       return later()
     }
+    const twin = at === from && stepHere() <= step
+    step = stepHere()
     depth = at
-    if (at < from) {
-      wentBack = true
+    if (at < from || twin) {
+      const to = twin ? at - 1 : at
       if (ua) holdUA()
-      queueBack(Math.min(from - at, Math.max(0, depthShown() - at - backQueue)))
+      queueBack(Math.min(from - to, Math.max(0, depthShown() - to - backQueue)))
       if (ua) finishForFrames(3)
       return
     }
@@ -355,12 +385,6 @@ export function followSystemBack(): () => void {
       })
       if (ua) finishForFrames(3)
       return later()
-    }
-    if (moved) {
-      const targetHash = hashOf()
-      const back = targetHash < hashSeq
-      hashSeq = targetHash
-      if (back) return queueBack(1)
     }
     later()
   }
@@ -396,7 +420,7 @@ export function followSystemBack(): () => void {
     offPane()
     offNarrow()
     installLayers(null)
-    setLayerHooks({ opened: null, instant: () => false })
+    setLayerHooks({ opened: null, closing: () => {}, instant: () => false })
     setUABack(false)
   }
 }
