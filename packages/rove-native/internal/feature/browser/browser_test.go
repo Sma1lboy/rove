@@ -275,7 +275,7 @@ func TestBrowserPanelUI(t *testing.T) {
 	defer forgetManager(app)
 	tt := ui.NewTester(func() { viewBrowser(app, nil) }, 900, 720)
 	tt.Frame()
-	if !tt.HasText(i18n.T("browser.empty")) {
+	if !tt.HasText(i18n.T("browser.emptyPorts")) {
 		t.Fatalf("blank page missing: %q", tt.Texts())
 	}
 	if !tt.HasText(i18n.T("browser.newTab")) {
@@ -327,7 +327,7 @@ func TestBrowserPanelUI(t *testing.T) {
 	}
 	app.Selected.Set("t2")
 	tt.Frame()
-	if !tt.HasText(i18n.T("browser.empty")) {
+	if !tt.HasText(i18n.T("browser.emptyPorts")) {
 		t.Fatalf("t2 blank page missing: %q", tt.Texts())
 	}
 	if len(m.sessionFor("t2").list()) != 1 {
@@ -365,6 +365,72 @@ func TestNarrowToolbarAndMoreMenu(t *testing.T) {
 	tt.Frame()
 	if !tt.HasText(i18n.T("browser.openExternal")) || !tt.HasText(i18n.T("browser.handToAgent")) {
 		t.Fatalf("More menu items missing: %q", tt.Texts())
+	}
+	if !tt.HasText(i18n.T("browser.annotate")) || !tt.HasText(i18n.T("browser.pick")) {
+		t.Fatalf("markup and pick actions missing from More: %q", tt.Texts())
+	}
+}
+
+func TestActivityPillAndActionLabel(t *testing.T) {
+	app, m := testApp(t)
+	defer forgetManager(app)
+	s := m.sessionFor("t1")
+	tb := s.activeTab()
+	m.loadURL(tb, "example.com")
+	m.updateTab(tb, func(tv *tabView) { tv.Action = "click"; tv.ActionAt = 1 })
+	tt := ui.NewTester(func() { viewBrowser(app, nil) }, 900, 720)
+	tt.Frame()
+	if !tt.HasText(i18n.T("browser.actionClick")) {
+		t.Fatalf("activity pill missing: %q", tt.Texts())
+	}
+	if got := actionLabel("eval"); got != i18n.T("browser.actionRead") {
+		t.Fatalf("actionLabel(eval) = %q", got)
+	}
+}
+
+func TestFormatPickTextAndAnnotateConfig(t *testing.T) {
+	p := pickedElement{
+		URL: "https://example.com/app", Selector: "#go", Tag: "button",
+		Attrs: map[string]string{"id": "go", "class": "primary"},
+		Text:  "Go now", Rect: pickRect{X: 10, Y: 20, Width: 80, Height: 30},
+		Viewport: pickViewport{Width: 345, Height: 702},
+	}
+	got := formatPickText(p)
+	want := "Picked element on https://example.com/app\nselector: #go\nelement: <button id=\"go\" class=\"primary\">\ntext: \"Go now\"\nbox: 80×30 at (10, 20) in a 345×702 viewport\n"
+	if got != want {
+		t.Fatalf("formatPickText =\n%s\nwant\n%s", got, want)
+	}
+	if host := fileHost("http://127.0.0.1:47998/page/home"); host != "127.0.0.1" {
+		t.Fatalf("fileHost = %q", host)
+	}
+	app, _ := testApp(t)
+	defer forgetManager(app)
+	if expr := buildAnnotateExpr(app); strings.Contains(expr, "__CONFIG__") || !strings.Contains(expr, i18n.T("browser.addToChat")) {
+		t.Fatalf("annotate script did not receive localized config")
+	}
+}
+
+func TestBlankTabListsTaskPorts(t *testing.T) {
+	app, m := testApp(t)
+	defer forgetManager(app)
+	s := m.sessionFor("t1")
+	s.ports.Set([]pagePort{
+		{Port: 5173, URL: "http://localhost:5173/", Command: "vite dev"},
+		{Port: 3000, URL: "http://localhost:3000/", Command: "bun server"},
+	})
+	tt := ui.NewTester(func() { viewBrowser(app, nil) }, 900, 720)
+	tt.Frame()
+	if !tt.HasText("vite dev") || !tt.HasText(":5173") || !tt.HasText("bun server") {
+		t.Fatalf("port rows missing: %q", tt.Texts())
+	}
+	if !tt.HasText(i18n.T("browser.empty")) {
+		t.Fatalf("port hint missing: %q", tt.Texts())
+	}
+	if err := tt.Click("vite dev :5173"); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.activeTab().cur().URL; got != "http://localhost:5173/" {
+		t.Fatalf("clicked port url = %q", got)
 	}
 }
 

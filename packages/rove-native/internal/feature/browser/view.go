@@ -78,7 +78,7 @@ func browserBody(app *state.App, m *manager, win *mygo.Window, sess *sessionStat
 				addressRow(app, m, t)
 				permissionBanner(app, m, t)
 				handoffBanner(app, m, t)
-				stageArea(app, m, win, t)
+				stageArea(app, m, win, sess, t)
 			})
 		})
 	})
@@ -316,9 +316,45 @@ func addressRow(app *state.App, m *manager, t *tabState) {
 			})
 		})
 		addressInput(app, m, t, focused)
+		ui.Show(func() bool { return st().Action != "" }, func() {
+			activityPill(app, t)
+		}, func() {})
 		ui.Show(func() bool { return st().URL != "" }, func() {
 			moreMenuButton(app, m, t)
 		}, func() {})
+	})
+}
+
+func actionLabel(raw string) string {
+	switch strings.ToLower(raw) {
+	case "nav", "navigate", "goto":
+		return i18n.Peek("browser.actionNav")
+	case "click", "hover":
+		return i18n.Peek("browser.actionClick")
+	case "type", "fill", "press", "select":
+		return i18n.Peek("browser.actionType")
+	case "scroll":
+		return i18n.Peek("browser.actionScroll")
+	case "snap", "snapshot", "screenshot", "eval", "fetch":
+		return i18n.Peek("browser.actionRead")
+	}
+	return i18n.Peek("browser.actionWorking")
+}
+
+func activityPill(app *state.App, t *tabState) {
+	ui.Row().Key("browser-activity").Style(
+		s.Height(24), s.Padding(0, 8, 0, 8), s.Gap(5), s.Radius(999),
+		s.Direction(s.Horizontal), s.Align(s.Center), s.NoShrink(true),
+		s.Background(func() s.Color { return app.Palette.Get().AccentSoft }),
+	).Children(func() {
+		ui.Box().Style(
+			s.Width(6), s.Height(6), s.Radius(999), s.NoShrink(true),
+			s.Background(func() s.Color { return app.Palette.Get().Accent }),
+		)
+		ui.Text(func() string { return actionLabel(t.state.Get().Action) }).Style(
+			s.FontSize(11), s.SingleLine(true),
+			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+		)
 	})
 }
 
@@ -343,6 +379,16 @@ func moreMenuButton(app *state.App, m *manager, t *tabState) {
 				m.handoff(t, ownerAgent, "")
 			}
 		})
+		if cur.Annotating {
+			menu.Item(i18n.Peek("browser.annotateDone")).OnClick(func() { m.cancelAnnotate(t) })
+		} else if !cur.Picking {
+			menu.Item(i18n.Peek("browser.annotate")).OnClick(func() { m.startAnnotate(app, t) })
+		}
+		if cur.Picking {
+			menu.Item(i18n.Peek("browser.pickDone")).OnClick(func() { m.cancelPick(t) })
+		} else if !cur.Annotating {
+			menu.Item(i18n.Peek("browser.pick")).OnClick(func() { m.startPick(app, t) })
+		}
 		if t.view != nil {
 			menu.Item(i18n.T("browser.devTools")).Checked(cur.DevToolsOpen).OnClick(func() {
 				m.toggleDevTools(t)
@@ -500,7 +546,7 @@ func handoffBanner(app *state.App, m *manager, t *tabState) {
 	}, func() {})
 }
 
-func stageArea(app *state.App, m *manager, win *mygo.Window, t *tabState) {
+func stageArea(app *state.App, m *manager, win *mygo.Window, sess *sessionState, t *tabState) {
 	ui.Column().Style(
 		s.Grow(1), s.MinHeight(0), s.Width(s.Fill),
 		s.Radius(8), s.Overflow(s.Clip),
@@ -515,7 +561,7 @@ func stageArea(app *state.App, m *manager, win *mygo.Window, t *tabState) {
 				errorCard(app, msg, func() string { return t.state.Peek().URL }, func() { m.reload(t) })
 			}, func() {
 				ui.Show(func() bool { return t.state.Get().URL == "" }, func() {
-					blankPage(app)
+					blankPage(app, m, sess, t)
 				}, func() {
 					pageStage(app, m, win, t)
 				})
@@ -569,9 +615,23 @@ func progressBar(app *state.App, loading func() bool) {
 	})
 }
 
-func blankPage(app *state.App) {
-	ui.Column().Style(s.Grow(1), s.Width(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Padding(24)).Children(func() {
-		ui.Text(func() string { return i18n.T("browser.empty") }).Style(
+func blankPage(app *state.App, m *manager, sess *sessionState, t *tabState) {
+	if sess == nil || sess.ports == nil {
+		return
+	}
+	ui.Column().Style(s.Grow(1), s.Width(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Padding(24), s.Gap(14)).Children(func() {
+		ui.Effect(func() {
+			_ = app.Conn.Get()
+			_ = sess.ports.Get()
+			m.refreshPorts(app, sess, false)
+		})
+		portRows(app, m, sess, t)
+		ui.Text(func() string {
+			if len(sess.ports.Get()) > 0 {
+				return i18n.T("browser.empty")
+			}
+			return i18n.T("browser.emptyPorts")
+		}).Style(
 			s.FontSize(13), s.LineHeight(1.5), s.MaxWidth(320), s.TextAlign(s.Center),
 			s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 		)

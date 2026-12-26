@@ -91,6 +91,18 @@ func (m *manager) emitAction(t *tabState, kind, detail string) {
 		tv.Action = kind
 		tv.ActionAt = at
 	})
+	if m.uiLoopActive() {
+		time.AfterFunc(1800*time.Millisecond, func() {
+			m.postUI(func() {
+				if t.cur().ActionAt == at {
+					m.updateTab(t, func(tv *tabView) {
+						tv.Action = ""
+						tv.ActionAt = 0
+					})
+				}
+			})
+		})
+	}
 	_ = detail
 }
 
@@ -371,7 +383,10 @@ func (m *manager) evalInTab(ctx context.Context, t *tabState, expr string) (map[
 	return map[string]any{"id": prep.id, "url": prep.info.URL, "value": val}, nil
 }
 
-func (m *manager) screenshotView(ctx context.Context, id string, info tabView, view *mygo.WebView, rect map[string]float64, out string) (map[string]any, error) {
+func captureViewPNG(ctx context.Context, view *mygo.WebView) ([]byte, error) {
+	if view == nil || view.IsDestroyed() {
+		return nil, browserErrorf("BROWSER_UNAVAILABLE", "the tab has no live web view; open the browser panel and load the tab first")
+	}
 	type capResult struct {
 		png []byte
 		err error
@@ -393,36 +408,53 @@ func (m *manager) screenshotView(ctx context.Context, id string, info tabView, v
 	if len(res.png) == 0 {
 		return nil, browserErrorf("BROWSER_ERROR", "could not capture page: the tab is not showing or has no painted content")
 	}
-	data := res.png
+	return res.png, nil
+}
+
+func cropPNG(data []byte, rect map[string]float64, viewportWidth float64) ([]byte, error) {
+	if viewportWidth <= 0 {
+		return nil, browserErrorf("BROWSER_ERROR", "could not read viewport width for crop")
+	}
+	img, err := png.Decode(bytes.NewReader(data))
+	if err != nil {
+		return nil, browserErrorf("BROWSER_ERROR", "could not decode screenshot: %v", err)
+	}
+	scale := float64(img.Bounds().Dx()) / viewportWidth
+	x0 := int(rect["x"] * scale)
+	y0 := int(rect["y"] * scale)
+	x1 := int((rect["x"] + rect["width"]) * scale)
+	y1 := int((rect["y"] + rect["height"]) * scale)
+	clip := image.Rect(x0, y0, x1, y1).Intersect(img.Bounds())
+	if clip.Empty() {
+		return nil, browserErrorf("BAD_FLAG", "screenshot rect is outside the page viewport")
+	}
+	var buf bytes.Buffer
+	if err := png.Encode(&buf, img.(interface {
+		SubImage(r image.Rectangle) image.Image
+	}).SubImage(clip)); err != nil {
+		return nil, browserErrorf("BROWSER_ERROR", "could not crop screenshot: %v", err)
+	}
+	return buf.Bytes(), nil
+}
+
+func (m *manager) screenshotView(ctx context.Context, id string, info tabView, view *mygo.WebView, rect map[string]float64, out string) (map[string]any, error) {
+	data, err := captureViewPNG(ctx, view)
+	if err != nil {
+		return nil, err
+	}
 	if rect != nil {
-		img, err := png.Decode(bytes.NewReader(data))
-		if err != nil {
-			return nil, browserErrorf("BROWSER_ERROR", "could not decode screenshot: %v", err)
-		}
 		val, err := view.Page().EvalContext(ctx, "window.innerWidth")
 		if err != nil {
 			return nil, browserErrorf("BROWSER_ERROR", "could not read viewport width for crop: %v", err)
 		}
 		w, ok := val.(float64)
-		if !ok || w <= 0 {
+		if !ok {
 			return nil, browserErrorf("BROWSER_ERROR", "could not read viewport width for crop")
 		}
-		scale := float64(img.Bounds().Dx()) / w
-		x0 := int(rect["x"] * scale)
-		y0 := int(rect["y"] * scale)
-		x1 := int((rect["x"] + rect["width"]) * scale)
-		y1 := int((rect["y"] + rect["height"]) * scale)
-		clip := image.Rect(x0, y0, x1, y1).Intersect(img.Bounds())
-		if clip.Empty() {
-			return nil, browserErrorf("BAD_FLAG", "screenshot rect is outside the page viewport")
+		data, err = cropPNG(data, rect, w)
+		if err != nil {
+			return nil, err
 		}
-		var buf bytes.Buffer
-		if err := png.Encode(&buf, img.(interface {
-			SubImage(r image.Rectangle) image.Image
-		}).SubImage(clip)); err != nil {
-			return nil, browserErrorf("BROWSER_ERROR", "could not crop screenshot: %v", err)
-		}
-		data = buf.Bytes()
 	}
 	width, height := pngDimensions(data)
 	path := strings.TrimSpace(out)
