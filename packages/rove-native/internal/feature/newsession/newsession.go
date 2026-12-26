@@ -31,13 +31,20 @@ func Register(r *feature.Registry) {
 		ID:       "newsession.open",
 		Title:    func() string { return i18n.T("newsession.pageTitle") },
 		Keywords: "new session compose",
-		Bindings: []string{"chat.tab.new", "task.new.global", "task.new"},
+		Bindings: []string{"chat.tab.new", "task.new"},
+		Run:      func(app *state.App) { app.Page.Set("new-session") },
+	})
+	r.AddCommand(feature.Command{
+		ID:       "newsession.newGlobal",
+		Title:    func() string { return i18n.T("newsession.pageTitle") },
+		Keywords: "new session compose",
+		Bindings: []string{"task.new.global"},
 		Run:      func(app *state.App) { app.Page.Set("new-session") },
 	})
 }
 
 func (s *session) applySeed(seed state.NewSessionSeed) {
-	if seed.Repo == "" && seed.BaseBranch == "" && seed.Prompt == "" && seed.Machine == "" && seed.Engine == "" && seed.Worktree == nil && !seed.Ungrouped {
+	if seed.Empty() {
 		return
 	}
 	if seed.Prompt != "" {
@@ -93,7 +100,7 @@ func View(app *state.App, _ *feature.Registry) {
 		}
 	})
 	ui.Watch(app.NewSessionSeed.Get, func(seed state.NewSessionSeed, _ state.NewSessionSeed) {
-		if seed.Repo == "" && seed.BaseBranch == "" && seed.Prompt == "" && seed.Machine == "" && seed.Engine == "" && seed.Worktree == nil && !seed.Ungrouped {
+		if seed.Empty() {
 			return
 		}
 		ui.AfterFrame(func() {
@@ -174,7 +181,9 @@ func formView(app *state.App, ns *session) {
 			).Busy(func() bool { return ns.busy.Get() }).
 				IgnoreInput(func() bool { return ns.busy.Get() }).
 				Children(func() {
-					composerNote(app, ns)
+					ui.Show(func() bool { return composerNoteVisible(app, ns) }, func() {
+						composerNote(app, ns)
+					}, func() {})
 					advancedRow(app, ns)
 					composerCardView(app, ns)
 					ui.Row().Style(
@@ -199,11 +208,11 @@ func hero(app *state.App) {
 		ui.Text(func() string { return i18n.T("newsession.pageTitle") }).
 			Role(ui.RoleHeading).Level(1).
 			Style(
-				s.FontSize(14), s.FontWeight(s.Semibold), s.TextAlign(s.Center),
+				s.FontSize(typeScale(app).Title), s.FontWeight(s.Semibold), s.TextAlign(s.Center),
 				s.TextColor(func() s.Color { return app.Palette.Get().Accent }),
 			)
 		ui.Text(func() string { return i18n.T("newsession.tagline") }).Style(
-			s.FontSize(12), s.TextAlign(s.Center),
+			s.FontSize(typeScale(app).Meta), s.TextAlign(s.Center),
 			s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 		)
 	})
@@ -244,7 +253,7 @@ func preparingView(app *state.App, ns *session) {
 		).Children(func() {
 			ui.Show(func() bool { return strings.TrimSpace(ns.prompt.Get()) != "" && !ns.opening.Get() }, func() {
 				ui.Text(func() string { return firstLine(ns.prompt.Get(), 120) }).Style(
-					s.FontSize(12), s.SingleLine(true), s.MaxWidth(formWidth),
+					s.FontSize(typeScale(app).Meta), s.SingleLine(true), s.MaxWidth(formWidth),
 					s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 				)
 			}, func() {})
@@ -255,7 +264,7 @@ func preparingView(app *state.App, ns *session) {
 					}
 					return i18n.T("newsession.preparing")
 				}).Style(
-					s.FontSize(12),
+					s.FontSize(typeScale(app).Meta),
 					s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 				)
 				ui.Spinner().Style(s.Width(14), s.Height(14))

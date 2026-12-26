@@ -11,6 +11,7 @@ import (
 
 	"rove-native/internal/bridge"
 	"rove-native/internal/desktop"
+	"rove-native/internal/feature/update"
 	"rove-native/internal/features"
 	"rove-native/internal/shell"
 	"rove-native/internal/state"
@@ -60,6 +61,7 @@ func openApp(started bridge.Boot) {
 		defaultStateDir()
 		reg := features.New()
 		app := state.New(started.Config, "", reg.InitialPage())
+		update.WatchWhatsNew(app)
 		desktop.RegisterNotifications(app, reg)
 		view := shell.View(app, reg)
 		win := mygo.NewWindow(mygo.WindowOptions{

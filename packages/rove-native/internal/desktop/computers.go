@@ -76,6 +76,14 @@ func OpenComputer(raw string) error {
 	return nil
 }
 
+func OpenURL(raw string) error {
+	target, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || (target.Scheme != "https" && target.Scheme != "http" && target.Scheme != "mailto") {
+		return errors.New("desktop: only http, https or mailto links can be opened")
+	}
+	return mygo.Shell.OpenExternal(target.String())
+}
+
 func showComputer(target *url.URL) {
 	origin := target.Scheme + "://" + target.Host
 	computers.Lock()

@@ -200,6 +200,19 @@ func cardStyle(app *state.App) s.Attr {
 }
 
 func botAvatar(app *state.App, m *Model, task Task, size float32, lively bool) ui.Element {
+	pose := botPose(task, m.asksOf(task))
+	if src, ok := m.avatarImage(task.ID, poseKey(pose)); ok {
+		return ui.Box().Style(s.Width(size), s.Height(size)).Children(func() {
+			ui.Image(func() ui.ImageSource { return src }).Fit(ui.Cover).Style(s.Width(size), s.Height(size), s.Radius(size/2))
+		})
+	}
+	if task.ParentTaskID != "" {
+		if src, ok := m.avatarImage(task.ParentTaskID, poseKey(pose)); ok {
+			return ui.Box().Style(s.Width(size), s.Height(size)).Children(func() {
+				ui.Image(func() ui.ImageSource { return src }).Fit(ui.Cover).Style(s.Width(size), s.Height(size), s.Radius(size/2))
+			})
+		}
+	}
 	look := m.Look(task.ID)
 	if lookEmpty(look) && task.ParentTaskID != "" {
 		look = m.Look(task.ParentTaskID)

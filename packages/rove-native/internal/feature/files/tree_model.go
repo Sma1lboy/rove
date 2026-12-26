@@ -115,6 +115,12 @@ func (m *Model) openFile(s *session, p string) {
 		s.expanded[dir] = true
 	}
 	c := &fileContent{path: p, loading: true, mode: -1}
+	if m.reg != nil {
+		if pv, ok := m.reg.PreviewFor(p); ok {
+			c.preview = &pv
+			c.mode = modePreview
+		}
+	}
 	s.content = c
 	m.bump(s)
 	m.reloadContent(s, c, false)

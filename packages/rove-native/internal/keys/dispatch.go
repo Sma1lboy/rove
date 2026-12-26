@@ -56,6 +56,27 @@ func clearFocus(app *state.App) {
 	focusMu.Unlock()
 }
 
+func FocusSurface(app *state.App, surface Surface) {
+	entry := focusFor(app)
+	focusMu.Lock()
+	var fn func()
+	switch surface {
+	case SurfaceSidebar:
+		fn = entry.sidebar
+	case SurfaceWorkspace:
+		fn = entry.workspace
+	case SurfaceFiles:
+		fn = entry.files
+	}
+	focusMu.Unlock()
+	if store := For(app); store != nil {
+		store.SetSurface(surface)
+	}
+	if fn != nil {
+		fn()
+	}
+}
+
 type FocusDirection int
 
 const (
@@ -148,12 +169,12 @@ func TrackSurface(app *state.App, surface Surface, el ui.Element) {
 		trackMu.Unlock()
 		best := SurfaceNone
 		bestRank := -1
-		for _, entry := range entries {
-			if !entry.el.FocusWithin() {
+		for _, e := range entries {
+			if !e.el.FocusWithin() {
 				continue
 			}
 			rank := 0
-			switch entry.surface {
+			switch e.surface {
 			case SurfaceWorkspace:
 				rank = 1
 			case SurfaceSidebar:
@@ -165,7 +186,7 @@ func TrackSurface(app *state.App, surface Surface, el ui.Element) {
 			}
 			if rank > bestRank {
 				bestRank = rank
-				best = entry.surface
+				best = e.surface
 			}
 		}
 		if best == SurfaceNone {

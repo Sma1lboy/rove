@@ -448,15 +448,22 @@ func legibleOn(c style.Color, surfaces []style.Color, floor func(style.Color) fl
 	return style.RGB(0, 0, 0)
 }
 
-func toOklab(c style.Color) (float64, float64, float64) {
-	toLinear := func(v uint8) float64 {
-		s := float64(v) / 255
-		if s <= 0.04045 {
-			return s / 12.92
-		}
-		return math.Pow((s+0.055)/1.055, 2.4)
+func SRGBDecode(v float64) float64 {
+	if v <= 0.04045 {
+		return v / 12.92
 	}
-	r, g, b := toLinear(c.R), toLinear(c.G), toLinear(c.B)
+	return math.Pow((v+0.055)/1.055, 2.4)
+}
+
+func SRGBEncode(v float64) float64 {
+	if v <= 0.0031308 {
+		return 12.92 * v
+	}
+	return 1.055*math.Pow(math.Max(v, 0), 1/2.4) - 0.055
+}
+
+func ToOklab(c style.Color) (float64, float64, float64) {
+	r, g, b := SRGBDecode(float64(c.R)/255), SRGBDecode(float64(c.G)/255), SRGBDecode(float64(c.B)/255)
 	l := math.Cbrt(0.4122214708*r + 0.5363325363*g + 0.0514459929*b)
 	m := math.Cbrt(0.2119034982*r + 0.6806995451*g + 0.1073969566*b)
 	s := math.Cbrt(0.0883024619*r + 0.2817188376*g + 0.6299787005*b)
@@ -465,32 +472,31 @@ func toOklab(c style.Color) (float64, float64, float64) {
 		0.0259040371*l + 0.7827717662*m - 0.808675766*s
 }
 
-func fromOklab(L, A, B float64) style.Color {
+func OklabLinear(L, A, B float64) [3]float64 {
 	l := math.Pow(L+0.3963377774*A+0.2158037573*B, 3)
 	m := math.Pow(L-0.1055613458*A-0.0638541728*B, 3)
 	s := math.Pow(L-0.0894841775*A-1.291485548*B, 3)
-	lin := [3]float64{
+	return [3]float64{
 		4.0767416621*l - 3.3077115913*m + 0.2309699292*s,
 		-1.2684380046*l + 2.6097574011*m - 0.3413193965*s,
 		-0.0041960863*l - 0.7034186147*m + 1.707614701*s,
 	}
+}
+
+func FromOklab(L, A, B float64) style.Color {
 	var rgb [3]uint8
-	for i, v := range lin {
-		s := 12.92 * v
-		if v > 0.0031308 {
-			s = 1.055*math.Pow(math.Max(v, 0), 1/2.4) - 0.055
-		}
-		s = math.Min(1, math.Max(0, s))
+	for i, v := range OklabLinear(L, A, B) {
+		s := math.Min(1, math.Max(0, SRGBEncode(v)))
 		rgb[i] = uint8(math.Round(s * 255))
 	}
 	return style.RGB(rgb[0], rgb[1], rgb[2])
 }
 
 func sidebarOf(paper style.Color) style.Color {
-	L, A, B := toOklab(paper)
+	L, A, B := ToOklab(paper)
 	dl := -0.008
 	if luminance(paper) < 0.18 {
 		dl = -0.01
 	}
-	return fromOklab(L+dl, A, B)
+	return FromOklab(L+dl, A, B)
 }
