@@ -197,7 +197,7 @@ async function openAcpSession(
   }
 }
 
-function askAcpQuestion(host: HeadlessHost, questions: readonly Question[], send: (text: string) => void): void {
+async function askAcpQuestion(host: HeadlessHost, questions: readonly Question[]): Promise<string | undefined> {
   const [q] = questions
   if (!q) return
   const labels = (q.options ?? []).map(optionLabel).filter(Boolean)
@@ -207,10 +207,8 @@ function askAcpQuestion(host: HeadlessHost, questions: readonly Question[], send
     body: [],
     options: [...labels.map((label, n) => ({ key: String(n), label })), { key: "deny", label: "Skip" }],
   }
-  void host.ask(card).then((key) => {
-    const label = labels[Number(key)]
-    if (label) send(label)
-  })
+  const key = await host.ask(card)
+  return labels[Number(key)]
 }
 
 async function runAcpHeadless(
@@ -252,33 +250,61 @@ async function runAcpHeadless(
     throw err
   }
 
-  const send = (text: string): void => {
-    host.turnStart()
+  const messageOf = (err: unknown): string => (err instanceof Error ? err.message : String(err))
+  const queue: string[] = []
+  let active = false
+  let closed = false
+
+  const runTurn = async (text: string): Promise<void> => {
     state.asked = []
     state.reply = ""
-    const turn =
-      text === "/clear"
-        ? openAcpSession(client, state, host).then(() => ({ stopReason: "end_turn" }))
-        : state.blocked
-          ? Promise.reject(new Error(state.blocked))
-          : client.prompt(state.session, text).then((result) => {
-              if (state.blocked) throw new Error(state.blocked)
-              const failed = ENGINE_NOTICE.exec(state.reply)
-              if (!failed) host.settle(state.reply)
-              else {
-                const said = state.reply.slice(0, failed.index)
-                if (said.trim()) host.settle(said)
-                throw new Error(failed[1])
-              }
-              return result
-            })
-    turn.then(
-      (result) => {
-        host.turnEnd(result.stopReason === "refusal" ? "refused" : undefined)
-        if (state.asked.length > 0) askAcpQuestion(host, state.asked, send)
-      },
-      (err) => host.turnEnd(err instanceof Error ? err.message : String(err)),
-    )
+    let failure: string | undefined
+    let stopReason: string | undefined
+    const one = async (promptText: string): Promise<void> => {
+      if (state.blocked) throw new Error(state.blocked)
+      const result = await client.prompt(state.session, promptText)
+      stopReason = result.stopReason
+      if (state.blocked) throw new Error(state.blocked)
+      const failed = ENGINE_NOTICE.exec(state.reply)
+      if (!failed) host.settle(state.reply)
+      else {
+        const said = state.reply.slice(0, failed.index)
+        if (said.trim()) host.settle(said)
+        throw new Error(failed[1])
+      }
+    }
+    try {
+      if (text === "/clear") {
+        await openAcpSession(client, state, host)
+        stopReason = "end_turn"
+      } else await one(text)
+      while (state.asked.length > 0) {
+        const label = await askAcpQuestion(host, state.asked)
+        state.asked = []
+        if (!label) break
+        state.reply = ""
+        await one(label)
+      }
+    } catch (err) {
+      failure = messageOf(err)
+    }
+    host.turnEnd(failure ?? (stopReason === "refusal" ? "refused" : undefined))
+  }
+  const pump = (): void => {
+    if (closed || active) return
+    const next = queue.shift()
+    if (next === undefined) return
+    active = true
+    host.turnStart()
+    void runTurn(next).finally(() => {
+      active = false
+      if (!closed) pump()
+    })
+  }
+  const send = (text: string): void => {
+    if (closed) return
+    queue.push(text)
+    pump()
   }
 
   return {
@@ -298,6 +324,7 @@ async function runAcpHeadless(
       state.model = want
     },
     close: () => {
+      closed = true
       client.close()
       child.kill()
     },
