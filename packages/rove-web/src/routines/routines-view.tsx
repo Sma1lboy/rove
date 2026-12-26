@@ -13,7 +13,6 @@ import { useRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
 import {
   capital,
-  fill,
   projectLabel,
   useCopy,
   useCronTranslate,
@@ -299,7 +298,7 @@ export function RoutinesView({ model }: { model: AppModel }) {
       title={nav.automations}
       note={
         needAttention > 0
-          ? fill(t("pages.routinesNeedYouCount"), { count: String(needAttention), total: String(rows.length) })
+          ? t("pages.routinesNeedYouCount", { count: needAttention, total: rows.length })
           : undefined
       }
       primary={{ label: t("pages.newRoutine"), onClick: () => void createRoutine() }}

@@ -22,7 +22,7 @@ import {
 import { NewTokenDialog } from "../inbox/inbox-new-channel.tsx"
 import { WebhookControls, type WebhookView, recentText } from "../inbox/inbox-webhook.tsx"
 import { lastReply, requestRemembered } from "../lib/remembered.ts"
-import { dayClock, weekdayDayClock } from "../lib/when.ts"
+import { dayClock, needsYear, weekdayDayClock } from "../lib/when.ts"
 import type { AppModel } from "../model.ts"
 import { useNarrow } from "../shell/layout.ts"
 import { useStore } from "../store.ts"
@@ -72,8 +72,7 @@ const rateText = (perSecond: number): string =>
       ? `${+(perSecond * 60).toFixed(2)}/m`
       : `${+(perSecond * 3600).toFixed(2)}/h`
 
-const when = weekdayDayClock
-const shortWhen = dayClock
+const when = (at: string): string => weekdayDayClock(at, undefined, needsYear(at))
 
 const cardIssue = (row: TokenRow | undefined) =>
   row ? { pending: row.pending === true, expect: seenAs(row) } : { pending: true }
@@ -164,7 +163,11 @@ function TokenCard({
         </Fact>
         <Fact term={c("inboxRate")}>{limits.join(" · ")}</Fact>
         <Fact term={c("inboxLastUsed")}>
-          {row.lastUsedAt ? <time title={when(row.lastUsedAt)}>{shortWhen(row.lastUsedAt)}</time> : c("inboxNever")}
+          {row.lastUsedAt ? (
+            <time title={when(row.lastUsedAt)}>{dayClock(row.lastUsedAt, needsYear(row.lastUsedAt))}</time>
+          ) : (
+            c("inboxNever")
+          )}
         </Fact>
         <Fact term={c("inboxDay")}>{c("inboxDayValue", row.last24h)}</Fact>
         {row.recent.length > 0 && (
@@ -173,7 +176,7 @@ function TokenCard({
               {row.recent.slice(0, 5).map((d) => (
                 <li key={d.at} className={TOKEN_RECENT_ROW}>
                   <time className="text-subtle" title={when(d.at)}>
-                    {shortWhen(d.at)}
+                    {dayClock(d.at, needsYear(d.at))}
                   </time>
                   <span className={d.accepted ? "text-diff-added" : "text-diff-removed"}>{recentText(d)}</span>
                 </li>

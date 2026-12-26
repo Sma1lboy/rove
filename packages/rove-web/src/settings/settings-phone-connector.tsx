@@ -13,7 +13,7 @@ import { type PairedPhone, describeAgent, roveAppOf } from "rove-bridge/protocol
 import { renderSVG } from "uqr"
 import { t, useLocale } from "../i18n/index.ts"
 import { useRemembered } from "../lib/remembered.ts"
-import { day, dayClock as time } from "../lib/when.ts"
+import { day, dayClock, dayWithYear, needsYear } from "../lib/when.ts"
 import type { AppModel } from "../model.ts"
 import { phoneLabel } from "../rail/phone-label.ts"
 import { useNarrow } from "../shell/layout.ts"
@@ -69,7 +69,9 @@ function PhoneRow({ phone, model, onForgot }: { phone: PairedPhone; model: AppMo
   useLocale()
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
-  const seen = phone.connected ? c("phoneConnected") : c("phoneLastSeen", { time: time(phone.lastSeenAt) })
+  const seen = phone.connected
+    ? c("phoneConnected")
+    : c("phoneLastSeen", { time: dayClock(phone.lastSeenAt, needsYear(phone.lastSeenAt)) })
   const forget = async () => {
     setBusy(true)
     try {
@@ -101,7 +103,9 @@ function PhoneRow({ phone, model, onForgot }: { phone: PairedPhone; model: AppMo
           <p className="m-0 font-sans text-meta text-muted-foreground">
             <span className={phone.connected ? "text-success" : undefined}>{seen}</span>
             {" · "}
-            {c("phonePairedOn", { date: day(phone.pairedAt) })}
+            {c("phonePairedOn", {
+              date: needsYear(phone.pairedAt) ? dayWithYear(phone.pairedAt) : day(phone.pairedAt),
+            })}
           </p>
           <p className="m-0 font-mono text-meta text-subtle">{deviceId}</p>
         </PhoneConnectorStackRow>
@@ -126,7 +130,9 @@ function PhoneRow({ phone, model, onForgot }: { phone: PairedPhone; model: AppMo
           <span className={`${SETTINGS_NOTE} truncate`}>
             <span className={phone.connected ? "text-success" : undefined}>{seen}</span>
             {" · "}
-            {c("phonePairedOn", { date: day(phone.pairedAt) })}
+            {c("phonePairedOn", {
+              date: needsYear(phone.pairedAt) ? dayWithYear(phone.pairedAt) : day(phone.pairedAt),
+            })}
             {" · "}
             <span className="font-mono">{roveAppOf(phone.userAgent)?.deviceId ?? phone.device}</span>
           </span>

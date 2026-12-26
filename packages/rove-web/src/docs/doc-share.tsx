@@ -7,7 +7,7 @@ import { useState } from "react"
 import type { DocSharePreview, DocSharedPage, TaskRow } from "rove-bridge/protocol"
 import { t } from "../i18n/index.ts"
 import { useRemembered } from "../lib/remembered.ts"
-import { dayClock } from "../lib/when.ts"
+import { dayClock, needsYear } from "../lib/when.ts"
 import type { AppModel } from "../model.ts"
 import { closeDialog, dialog } from "../ui.ts"
 import { CopyButton } from "../ui/controls/copy-button.tsx"
@@ -88,7 +88,12 @@ function ShareDialog({ model, task, name }: { model: AppModel; task: TaskRow; na
               value={page.url}
               onFocus={(e) => e.currentTarget.select()}
             />
-            <p className={HINT}>{t("docs.shareRound", { round: page.round, time: dayClock(page.publishedAt) })}</p>
+            <p className={HINT}>
+              {t("docs.shareRound", {
+                round: page.round,
+                time: dayClock(page.publishedAt, needsYear(page.publishedAt)),
+              })}
+            </p>
             <p className={HINT}>{t("docs.shareLapses")}</p>
           </>
         )}

@@ -38,8 +38,15 @@ const EDIT_LINES = 14
 
 export function duration(ms: number): string {
   if (ms < 1000) return `${Math.max(1, Math.round(ms))}ms`
-  if (ms < 60_000) return `${(ms / 1000).toFixed(ms < 10_000 ? 1 : 0)}s`
-  return `${Math.floor(ms / 60_000)}m ${String(Math.round((ms % 60_000) / 1000)).padStart(2, "0")}s`
+  if (ms < 10_000) {
+    const seconds = Math.round(ms / 100) / 10
+    if (seconds < 10) return `${seconds.toFixed(1)}s`
+  }
+  const total = Math.round(ms / 1000)
+  if (total < 60) return `${total}s`
+  const minutes = Math.floor(total / 60)
+  if (minutes < 60) return `${minutes}m ${String(total % 60).padStart(2, "0")}s`
+  return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, "0")}m`
 }
 
 export function runFor(ms: number): string {

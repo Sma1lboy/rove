@@ -6,7 +6,7 @@ import { t } from "../i18n/index.ts"
 import { ChannelMark } from "../inbox/channel-mark.tsx"
 import { type BoundBot, EditButton, canBind, targetText } from "../inbox/inbox-channel.tsx"
 import { WebhookControls, type WebhookView, recentText } from "../inbox/inbox-webhook.tsx"
-import { dayClock, weekdayDayClock } from "../lib/when.ts"
+import { dayClock, needsYear, weekdayDayClock } from "../lib/when.ts"
 import type { AppModel } from "../model.ts"
 import { ConfirmInline } from "../ui/controls/confirm-inline.tsx"
 import { SectionPending } from "../ui/controls/stale.tsx"
@@ -58,8 +58,7 @@ const rateText = (perSecond: number): string =>
       ? `${+(perSecond * 60).toFixed(2)}/m`
       : `${+(perSecond * 3600).toFixed(2)}/h`
 
-const when = weekdayDayClock
-const shortWhen = dayClock
+const when = (at: string): string => weekdayDayClock(at, undefined, needsYear(at))
 
 function PhoneTokenCard({
   model,
@@ -137,7 +136,11 @@ function PhoneTokenCard({
         </PhoneConnectorStackRow>
         <PhoneFact label={c("inboxRate")}>{limits.join(" · ")}</PhoneFact>
         <PhoneFact label={c("inboxLastUsed")}>
-          {row.lastUsedAt ? <time title={when(row.lastUsedAt)}>{shortWhen(row.lastUsedAt)}</time> : c("inboxNever")}
+          {row.lastUsedAt ? (
+            <time title={when(row.lastUsedAt)}>{dayClock(row.lastUsedAt, needsYear(row.lastUsedAt))}</time>
+          ) : (
+            c("inboxNever")
+          )}
         </PhoneFact>
         <PhoneFact label={c("inboxDay")}>{c("inboxDayValue", row.last24h)}</PhoneFact>
         {row.recent.length > 0 && (
@@ -146,7 +149,7 @@ function PhoneTokenCard({
               {row.recent.slice(0, 5).map((d) => (
                 <li key={d.at} className={TOKEN_RECENT_ROW}>
                   <time className="text-subtle" title={when(d.at)}>
-                    {shortWhen(d.at)}
+                    {dayClock(d.at, needsYear(d.at))}
                   </time>
                   <span className={d.accepted ? "text-diff-added" : "text-diff-removed"}>{recentText(d)}</span>
                 </li>

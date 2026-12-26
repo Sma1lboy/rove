@@ -359,14 +359,16 @@ export function rowSlotData(props: RowProps, manifest: ThemePackageManifest | un
       ? { files: task.changes.added + task.changes.deleted, added: task.changes.added, removed: task.changes.deleted }
       : undefined
   const ageMs = task.activity?.forMs
+  const ageSeconds = Math.max(1, Math.round((ageMs ?? 0) / 1000))
+  const ageMinutes = Math.round((ageMs ?? 0) / 60_000)
   const age =
     ageMs === undefined
       ? undefined
-      : ageMs < 60_000
-        ? `${Math.max(1, Math.round(ageMs / 1000))}s`
-        : ageMs < 3_600_000
-          ? `${Math.round(ageMs / 60_000)}m`
-          : `${Math.round(ageMs / 3_600_000)}h`
+      : ageSeconds < 60
+        ? `${ageSeconds}s`
+        : ageMinutes < 60
+          ? `${ageMinutes}m`
+          : `${Math.round(ageMinutes / 60)}h`
   return {
     id: task.id,
     title: row.attempt ?? task.label,

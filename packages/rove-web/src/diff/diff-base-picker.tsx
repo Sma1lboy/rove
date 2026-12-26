@@ -4,7 +4,7 @@ import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
 import { useEffect, useState } from "react"
 import { t } from "../i18n/index.ts"
 import { requestRemembered } from "../lib/remembered.ts"
-import { dayClock, clock as timeOf } from "../lib/when.ts"
+import { dayClock, clock as timeOf, needsYear } from "../lib/when.ts"
 import type { AppModel } from "../model.ts"
 import type { DiffScope } from "../panels/panel-model.ts"
 import { SuggestField, type Suggestion } from "../transcript/suggest-field.tsx"
@@ -57,7 +57,7 @@ function choices(refs: Refs | null, base: string, typed: string): Choice[] {
 const clock = (at: string) => {
   const when = new Date(at)
   if (Number.isNaN(when.getTime())) return ""
-  return when.toDateString() === new Date().toDateString() ? timeOf(when) : dayClock(when)
+  return when.toDateString() === new Date().toDateString() ? timeOf(when) : dayClock(when, needsYear(when))
 }
 
 type TurnChoice = { readonly n: number | null; readonly suggestion: Suggestion }
