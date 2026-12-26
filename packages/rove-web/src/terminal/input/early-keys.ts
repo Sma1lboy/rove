@@ -58,23 +58,26 @@ function startsPrefix(e: KeyboardEvent): boolean {
 
 export function catchEarlyKeys(free: () => boolean, take: (key: string) => void): () => void {
   let seen = lastRun()
-  let shortcutRan = false
+  let keysElsewhere = false
+  let kept = false
   const stopWatching = hud.subscribe(() => {
-    if (lastRun() > seen) shortcutRan = true
+    if (lastRun() > seen) keysElsewhere = true
     seen = Math.max(seen, lastRun())
   })
   const onKey = (e: KeyboardEvent) => {
     if (secondStrokeDue() || startsPrefix(e)) return
     if (e.ctrlKey || e.metaKey || e.altKey) {
       setTimeout(() => {
-        if (e.defaultPrevented) shortcutRan = true
+        if (e.defaultPrevented) keysElsewhere = true
       })
       return
     }
-    const key = shortcutRan ? null : earlyKey(e)
+    if (e.key === "Tab" && !kept) keysElsewhere = true
+    const key = keysElsewhere ? null : earlyKey(e)
     if (key === null || !free()) return
     e.preventDefault()
     e.stopImmediatePropagation()
+    kept = true
     take(key)
   }
   window.addEventListener("keydown", onKey, { capture: true })

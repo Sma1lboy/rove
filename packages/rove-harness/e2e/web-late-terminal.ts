@@ -213,7 +213,8 @@ try {
   await play("editor", WIDE, await file("desktop.txt"), (scene) => editor(scene, "editor", "zdesk"))
   await play("editor on a phone", PHONE, await file("phone.txt"), (scene) => editor(scene, "editor on a phone", "zhand", false))
   await play("session search", WIDE, "", async (scene) => {
-    await scene.page.locator(".rail").first().focus()
+    await scene.page.keyboard.press("Tab")
+    await scene.page.keyboard.press("Shift+Tab")
     await scene.page.keyboard.press("/")
     await field(scene, "session search", "zlook", ".rail input[type=text]")
   })
