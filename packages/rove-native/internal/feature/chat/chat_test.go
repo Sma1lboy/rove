@@ -12,6 +12,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/bridge"
+	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
 	"rove-native/internal/state"
 )
@@ -57,6 +58,29 @@ func TestInsertTextForTargetsOriginalSessionDraft(t *testing.T) {
 	m.InsertTextFor("t1", "more")
 	if got := m.DraftFor("t1"); got != "Picked element on http://localhost:47998\nmore" {
 		t.Fatalf("current session insert = %q", got)
+	}
+}
+
+func TestInsertTextForTabTargetsOriginalTabDraft(t *testing.T) {
+	app := testApp()
+	m := New(app)
+	m.taskID, m.tabID = "t2", "tab-2"
+	current := m.sessionFor("t2", "tab-2")
+	current.draft = "keep current"
+	target := m.sessionFor("t1", "tab-1")
+	m.InsertTextForTab("t1", "tab-1", "Picked element\n")
+	if target.draft != "Picked element\n" {
+		t.Fatalf("background tab draft = %q", target.draft)
+	}
+	if current.draft != "keep current" {
+		t.Fatalf("current tab draft changed: %q", current.draft)
+	}
+	m.AddAttachmentForTab("t1", "tab-1", feature.Attachment{Name: "element.png", Path: "/tmp/e.png", Kind: "image"})
+	if len(target.attachments) != 1 || target.attachments[0].Name != "element.png" {
+		t.Fatalf("background tab attachments = %+v", target.attachments)
+	}
+	if len(current.attachments) != 0 {
+		t.Fatalf("current tab attachments changed: %+v", current.attachments)
 	}
 }
 

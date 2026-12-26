@@ -1906,14 +1906,18 @@ func (m *Model) InsertText(text string) {
 }
 
 func (m *Model) InsertTextFor(taskID, text string) {
+	m.InsertTextForTab(taskID, "", text)
+}
+
+func (m *Model) InsertTextForTab(taskID, tabID, text string) {
 	if taskID == "" {
 		return
 	}
-	if m.taskID == taskID {
+	if m.taskID == taskID && (tabID == "" || m.tabID == tabID) {
 		m.InsertText(text)
 		return
 	}
-	s := m.session(taskID)
+	s := m.sessionFor(taskID, tabID)
 	if s == nil {
 		return
 	}
@@ -1930,9 +1934,18 @@ func (m *Model) AddAttachment(a feature.Attachment) {
 }
 
 func (m *Model) AddAttachmentFor(taskID string, a feature.Attachment) {
-	s := m.sessionForTask(taskID)
-	if s == nil {
-		s = m.sessionFor(taskID, "")
+	m.AddAttachmentForTab(taskID, "", a)
+}
+
+func (m *Model) AddAttachmentForTab(taskID, tabID string, a feature.Attachment) {
+	if taskID == "" {
+		return
+	}
+	var s *session
+	if m.taskID == taskID && (tabID == "" || m.tabID == tabID) {
+		s = m.current()
+	} else {
+		s = m.sessionFor(taskID, tabID)
 	}
 	if s == nil {
 		return
@@ -2023,13 +2036,15 @@ func (m *Model) DraftFor(taskID string) string {
 
 func (m *Model) composerHandle() feature.ComposerHandle {
 	return feature.ComposerHandle{
-		TaskID:      func() string { return m.taskID },
-		Draft:       func() string { return m.Draft.Get() },
-		DraftFor:    m.DraftFor,
-		SetDraft:    m.SetDraft,
-		SetDraftFor: m.SetDraftFor,
-		Insert:      m.InsertText,
-		InsertFor:   m.InsertTextFor,
+		TaskID:       func() string { return m.taskID },
+		TabID:        func() string { return m.tabID },
+		Draft:        func() string { return m.Draft.Get() },
+		DraftFor:     m.DraftFor,
+		SetDraft:     m.SetDraft,
+		SetDraftFor:  m.SetDraftFor,
+		Insert:       m.InsertText,
+		InsertFor:    m.InsertTextFor,
+		InsertForTab: m.InsertTextForTab,
 		Caret: func() int {
 			if m.editor != nil && m.editor.Valid() {
 				start, _ := m.editor.TextSelection()
@@ -2052,6 +2067,7 @@ func (m *Model) composerHandle() feature.ComposerHandle {
 			m.AddAttachment(a)
 		},
 		AddAttachmentFor:     m.AddAttachmentFor,
+		AddAttachmentForTab:  m.AddAttachmentForTab,
 		Attachments:          m.Attachments.Get,
 		RemoveAttachment:     m.RemoveAttachment,
 		RemoveAttachmentsFor: m.RemoveAttachmentsFor,

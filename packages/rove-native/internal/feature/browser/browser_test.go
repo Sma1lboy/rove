@@ -487,42 +487,51 @@ func TestSanitizePickRejectsHostilePageData(t *testing.T) {
 }
 
 func TestDeliveryKeepsOriginalSessionWhenSwitchedMidUpload(t *testing.T) {
-	current := "t2"
-	drafts := map[string]string{"t2": "unsent"}
+	currentTask, currentTab := "t2", "tab-2"
+	key := func(task, tab string) string { return task + "::" + tab }
+	drafts := map[string]string{key("t2", "tab-2"): "unsent"}
 	atts := map[string][]feature.Attachment{}
 	focus := 0
 	h := feature.ComposerHandle{
-		TaskID:      func() string { return current },
-		DraftFor:    func(id string) string { return drafts[id] },
-		SetDraftFor: func(id, text string) { drafts[id] = text },
-		InsertFor:   func(id, text string) { drafts[id] += text },
-		Insert:      func(text string) { drafts[current] += text },
-		AddAttachmentFor: func(id string, a feature.Attachment) {
-			atts[id] = append(atts[id], a)
+		TaskID: func() string { return currentTask },
+		TabID:  func() string { return currentTab },
+		InsertForTab: func(task, tab, text string) {
+			drafts[key(task, tab)] += text
+		},
+		Insert: func(text string) { drafts[key(currentTask, currentTab)] += text },
+		AddAttachmentForTab: func(task, tab string, a feature.Attachment) {
+			atts[key(task, tab)] = append(atts[key(task, tab)], a)
 		},
 		Focus: func() { focus++ },
 	}
-	if !deliverPickToComposer(h, "t1", "Picked element\n", "element-127.0.0.1.png", "/tmp/e.png", "image") {
+	if !deliverPickToComposer(h, "t1", "tab-1", "Picked element\n", "element-127.0.0.1.png", "/tmp/e.png", "image") {
 		t.Fatal("pick delivery reported no composer")
 	}
-	if drafts["t1"] != "Picked element\n" || drafts["t2"] != "unsent" {
+	if drafts[key("t1", "tab-1")] != "Picked element\n" || drafts[key("t2", "tab-2")] != "unsent" {
 		t.Fatalf("drafts after pick delivery: %v", drafts)
 	}
-	if len(atts["t1"]) != 1 || len(atts["t2"]) != 0 || focus != 0 {
+	if len(atts[key("t1", "tab-1")]) != 1 || len(atts[key("t2", "tab-2")]) != 0 || focus != 0 {
 		t.Fatalf("pick delivery atts=%v focus=%d", atts, focus)
 	}
-	if !deliverAnnotateToComposer(h, "t1", "browser-127.0.0.1.png", "/tmp/a.png", "image") {
+	if !deliverAnnotateToComposer(h, "t1", "tab-1", "browser-127.0.0.1.png", "/tmp/a.png", "image") {
 		t.Fatal("annotate delivery reported no composer")
 	}
-	if len(atts["t1"]) != 2 || len(atts["t2"]) != 0 || focus != 0 {
+	if len(atts[key("t1", "tab-1")]) != 2 || len(atts[key("t2", "tab-2")]) != 0 || focus != 0 {
 		t.Fatalf("annotate delivery atts=%v focus=%d", atts, focus)
 	}
-	current = "t1"
-	if !deliverPickToComposer(h, "t1", "second\n", "element-127.0.0.1.png", "/tmp/e2.png", "image") {
-		t.Fatal("pick delivery on current session failed")
+	currentTask, currentTab = "t1", "tab-2"
+	if !deliverPickToComposer(h, "t1", "tab-1", "second\n", "element-127.0.0.1.png", "/tmp/e2.png", "image") {
+		t.Fatal("pick delivery while another tab of same task is shown failed")
 	}
-	if focus != 1 || drafts["t1"] != "Picked element\nsecond\n" || len(atts["t1"]) != 3 {
-		t.Fatalf("current delivery focus=%d drafts=%v atts=%v", focus, drafts, atts)
+	if focus != 0 || drafts[key("t1", "tab-1")] != "Picked element\nsecond\n" || drafts[key("t1", "tab-2")] != "" {
+		t.Fatalf("other-tab delivery focus=%d drafts=%v", focus, drafts)
+	}
+	currentTab = "tab-1"
+	if !deliverPickToComposer(h, "t1", "tab-1", "third\n", "element-127.0.0.1.png", "/tmp/e3.png", "image") {
+		t.Fatal("pick delivery on current tab failed")
+	}
+	if focus != 1 || len(atts[key("t1", "tab-1")]) != 4 {
+		t.Fatalf("current-tab delivery focus=%d atts=%v", focus, atts)
 	}
 }
 

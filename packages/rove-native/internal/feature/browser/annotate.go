@@ -46,8 +46,17 @@ func currentComposer() feature.ComposerHandle {
 	return composerBridge
 }
 
+func composerTabID() string {
+	h := currentComposer()
+	if h.TabID != nil {
+		return h.TabID()
+	}
+	return ""
+}
+
 func hasComposer() bool {
-	return currentComposer().AddAttachmentFor != nil
+	h := currentComposer()
+	return h.AddAttachmentFor != nil || h.AddAttachmentForTab != nil
 }
 
 func cssHex(c s.Color) string {
@@ -67,7 +76,7 @@ type annotateConfig struct {
 }
 
 func overlayTypeSizes(app *state.App) (float64, float64) {
-	shift := app.Prefs.Peek().UIFontSize - theme.UI_FONT_SIZE
+	shift := app.Prefs.Peek().UIFontSize - theme.UIFontSize
 	return 12 + shift, 13 + shift
 }
 
@@ -338,6 +347,7 @@ func (m *manager) startAnnotate(app *state.App, t *tabState) {
 		tv.PickBusy = false
 	})
 	expr := buildAnnotateExpr(app)
+	tabID := composerTabID()
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
@@ -348,7 +358,7 @@ func (m *manager) startAnnotate(app *state.App, t *tabState) {
 			})
 			return
 		}
-		m.pollAnnotate(app, t)
+		m.pollAnnotate(app, t, tabID)
 	}()
 }
 
@@ -368,7 +378,7 @@ func (m *manager) cancelAnnotate(t *tabState) {
 	}()
 }
 
-func (m *manager) pollAnnotate(app *state.App, t *tabState) {
+func (m *manager) pollAnnotate(app *state.App, t *tabState, tabID string) {
 	go func() {
 		ticker := time.NewTicker(200 * time.Millisecond)
 		defer ticker.Stop()
@@ -399,7 +409,7 @@ func (m *manager) pollAnnotate(app *state.App, t *tabState) {
 					m.postUI(func() {
 						m.updateTab(t, func(tv *tabView) { tv.AnnotateBusy = true; tv.AnnotateCount = int(count) })
 					})
-					m.finishAnnotate(app, t)
+					m.finishAnnotate(app, t, tabID)
 					return
 				case "cancel", "gone":
 					if result == "cancel" {
@@ -436,7 +446,7 @@ func (m *manager) failAnnotate(t *tabState, err error) {
 	})
 }
 
-func (m *manager) finishAnnotate(app *state.App, t *tabState) {
+func (m *manager) finishAnnotate(app *state.App, t *tabState, tabID string) {
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
@@ -470,40 +480,58 @@ func (m *manager) finishAnnotate(app *state.App, t *tabState) {
 				tv.AnnotateCount = 0
 			})
 			h := currentComposer()
-			if !deliverAnnotateToComposer(h, t.taskID, name, path, kind) {
+			if !deliverAnnotateToComposer(h, t.taskID, tabID, name, path, kind) {
 				m.toast(i18n.Peek("browser.noEngine"), true)
 			}
 		})
 	}()
 }
 
-func deliverAnnotateToComposer(h feature.ComposerHandle, taskID, name, path, kind string) bool {
-	if h.AddAttachmentFor == nil {
+func composerIsCurrent(h feature.ComposerHandle, taskID, tabID string) bool {
+	if h.TaskID == nil || h.TaskID() != taskID {
 		return false
 	}
-	h.AddAttachmentFor(taskID, feature.Attachment{Name: name, Path: path, Kind: kind})
-	if h.Focus != nil && h.TaskID != nil && h.TaskID() == taskID {
+	return tabID == "" || h.TabID == nil || h.TabID() == tabID
+}
+
+func deliverAnnotateToComposer(h feature.ComposerHandle, taskID, tabID, name, path, kind string) bool {
+	att := feature.Attachment{Name: name, Path: path, Kind: kind}
+	switch {
+	case h.AddAttachmentForTab != nil:
+		h.AddAttachmentForTab(taskID, tabID, att)
+	case h.AddAttachmentFor != nil:
+		h.AddAttachmentFor(taskID, att)
+	default:
+		return false
+	}
+	if h.Focus != nil && composerIsCurrent(h, taskID, tabID) {
 		h.Focus()
 	}
 	return true
 }
 
-func deliverPickToComposer(h feature.ComposerHandle, taskID, text, name, path, kind string) bool {
-	if h.InsertFor == nil && h.Insert == nil && h.SetDraftFor == nil && h.AddAttachmentFor == nil {
+func deliverPickToComposer(h feature.ComposerHandle, taskID, tabID, text, name, path, kind string) bool {
+	if h.InsertForTab == nil && h.InsertFor == nil && h.Insert == nil && h.SetDraftFor == nil && h.AddAttachmentForTab == nil && h.AddAttachmentFor == nil {
 		return false
 	}
 	switch {
+	case h.InsertForTab != nil:
+		h.InsertForTab(taskID, tabID, text)
 	case h.InsertFor != nil:
 		h.InsertFor(taskID, text)
-	case h.TaskID != nil && h.TaskID() == taskID && h.Insert != nil:
+	case composerIsCurrent(h, taskID, tabID) && h.Insert != nil:
 		h.Insert(text)
 	case h.SetDraftFor != nil && h.DraftFor != nil:
 		h.SetDraftFor(taskID, h.DraftFor(taskID)+text)
 	}
-	if h.AddAttachmentFor != nil {
-		h.AddAttachmentFor(taskID, feature.Attachment{Name: name, Path: path, Kind: kind})
+	att := feature.Attachment{Name: name, Path: path, Kind: kind}
+	switch {
+	case h.AddAttachmentForTab != nil:
+		h.AddAttachmentForTab(taskID, tabID, att)
+	case h.AddAttachmentFor != nil:
+		h.AddAttachmentFor(taskID, att)
 	}
-	if h.Focus != nil && h.TaskID != nil && h.TaskID() == taskID {
+	if h.Focus != nil && composerIsCurrent(h, taskID, tabID) {
 		h.Focus()
 	}
 	return true
@@ -918,6 +946,7 @@ func (m *manager) startPick(app *state.App, t *tabState) {
 		tv.AnnotateBusy = false
 	})
 	expr := buildPickExpr(app)
+	tabID := composerTabID()
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
@@ -928,7 +957,7 @@ func (m *manager) startPick(app *state.App, t *tabState) {
 			})
 			return
 		}
-		m.pollPick(app, t)
+		m.pollPick(app, t, tabID)
 	}()
 }
 
@@ -947,7 +976,7 @@ func (m *manager) cancelPick(t *tabState) {
 	}()
 }
 
-func (m *manager) pollPick(app *state.App, t *tabState) {
+func (m *manager) pollPick(app *state.App, t *tabState, tabID string) {
 	go func() {
 		ticker := time.NewTicker(150 * time.Millisecond)
 		defer ticker.Stop()
@@ -1008,14 +1037,14 @@ func (m *manager) pollPick(app *state.App, t *tabState) {
 				m.postUI(func() {
 					m.updateTab(t, func(tv *tabView) { tv.PickBusy = true })
 				})
-				m.finishPick(app, t, picked)
+				m.finishPick(app, t, tabID, picked)
 				return
 			}
 		}
 	}()
 }
 
-func (m *manager) finishPick(app *state.App, t *tabState, picked pickedElement) {
+func (m *manager) finishPick(app *state.App, t *tabState, tabID string, picked pickedElement) {
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
@@ -1062,7 +1091,7 @@ func (m *manager) finishPick(app *state.App, t *tabState, picked pickedElement) 
 		m.postUI(func() {
 			m.updateTab(t, func(tv *tabView) { tv.Picking = false; tv.PickBusy = false })
 			h := currentComposer()
-			if !deliverPickToComposer(h, t.taskID, text, name, path, kind) {
+			if !deliverPickToComposer(h, t.taskID, tabID, text, name, path, kind) {
 				m.toast(i18n.Peek("browser.noEngine"), true)
 			}
 		})

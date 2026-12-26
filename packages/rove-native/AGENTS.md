@@ -44,12 +44,12 @@ Register what the feature owns (one line of real code each):
 - command (MyGo palette Cmd+K, shortcut bound by shell): `r.AddCommand(feature.Command{ID: "session.next", Title: func() string { return i18n.T("sessions.cmdNext") }, Shortcut: ui.KeyShortcut{Mods: ui.Cmd, Key: ui.KeyBracketRight}, Run: func(app *state.App) { sessions.Step(app, 1) }})`
 - sidebar slot: `r.AddSidebar("sessions", sessions.View)`
 
-The composer handle passed to composer seams: `TaskID()`, `Draft()`,
+The composer handle passed to composer seams: `TaskID()`, `TabID()`, `Draft()`,
 `DraftFor(taskID)`, `SetDraft(s)` (current session), `SetDraftFor(taskID, s)`,
-`Insert(s)` (at the caret), `InsertFor(taskID, s)` (appends to that session's draft even when another is shown), `Caret()`, `Select(start, end)`, `Focus()`,
+`Insert(s)` (at the caret), `InsertFor(taskID, s)` / `InsertForTab(taskID, tabID, s)` (appends to that session's draft even when another is shown), `Caret()`, `Select(start, end)`, `Focus()`,
 `Composing()`, `Send(queued bool)` (true forces the hold/queue path),
 `Sending()`, `AddAttachment(feature.Attachment)`,
-`AddAttachmentFor(taskID, a)`, `Attachments() []feature.Attachment`,
+`AddAttachmentFor(taskID, a)` / `AddAttachmentForTab(taskID, tabID, a)`, `Attachments() []feature.Attachment`,
 `RemoveAttachment(id)`, `RemoveAttachmentsFor(taskID, ids)` and
 `ClearAttachments()`. Attachments and drafts are per session; the chat model's
 unified `Send(queued bool)` appends `files[i]: path` lines and clears the
