@@ -5,9 +5,59 @@ import (
 	"os"
 	"regexp"
 	"strings"
+	"sync"
 
 	"rove-native/internal/i18n"
 )
+
+var (
+	bridgeOriginMu     sync.RWMutex
+	activeBridgeOrigin string
+)
+
+func setBridgeOriginURL(raw string) {
+	if origin := canonicalOrigin(raw); origin != "" {
+		bridgeOriginMu.Lock()
+		activeBridgeOrigin = origin
+		bridgeOriginMu.Unlock()
+	}
+}
+
+func canonicalOrigin(raw string) string {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || u.Host == "" {
+		return ""
+	}
+	scheme := strings.ToLower(u.Scheme)
+	switch scheme {
+	case "ws":
+		scheme = "http"
+	case "wss":
+		scheme = "https"
+	}
+	if scheme != "http" && scheme != "https" {
+		return ""
+	}
+	host := strings.ToLower(u.Hostname())
+	if host == "" {
+		return ""
+	}
+	switch host {
+	case "localhost", "127.0.0.1", "0.0.0.0", "::1", "0:0:0:0:0:0:0:1":
+		host = "localhost"
+	}
+	port := u.Port()
+	if (scheme == "http" && port == "80") || (scheme == "https" && port == "443") {
+		port = ""
+	}
+	if strings.Contains(host, ":") {
+		host = "[" + host + "]"
+	}
+	if port != "" {
+		host += ":" + port
+	}
+	return scheme + "://" + host
+}
 
 var bareLoopback = regexp.MustCompile(`(?i)^(localhost|127(?:\.\d{1,3}){3}|\[::1\])(?::\d+)?(?:[/?#]|$)`)
 
@@ -47,15 +97,12 @@ func hasScheme(text string) bool {
 }
 
 func bridgeOrigin() string {
-	raw := strings.TrimSpace(os.Getenv("ROVE_NATIVE_URL"))
-	if raw == "" {
-		return ""
+	if origin := canonicalOrigin(os.Getenv("ROVE_NATIVE_URL")); origin != "" {
+		return origin
 	}
-	u, err := url.Parse(raw)
-	if err != nil || u.Scheme == "" || u.Host == "" {
-		return ""
-	}
-	return u.Scheme + "://" + u.Host
+	bridgeOriginMu.RLock()
+	defer bridgeOriginMu.RUnlock()
+	return activeBridgeOrigin
 }
 
 func normalizeURL(input string) (string, string) {
@@ -97,8 +144,7 @@ func normalizeURL(input string) (string, string) {
 		u.Host = host
 	}
 	normalized := u.String()
-	origin := u.Scheme + "://" + u.Host
-	if b := bridgeOrigin(); b != "" && origin == b {
+	if b := bridgeOrigin(); b != "" && canonicalOrigin(normalized) == b {
 		return "", "self"
 	}
 	return normalized, ""

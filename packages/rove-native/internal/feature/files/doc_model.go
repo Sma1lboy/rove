@@ -281,7 +281,21 @@ func (m *Model) blockDiffState(s *session, b *docBlock, layout editor.DiffLayout
 	st.Theme = m.edTheme
 	st.RenderSeparator = docSeparator
 	st.Wrap = true
+	path := b.path
+	st.LineSelection = true
+	st.OnLineSelection = func(r editor.DiffLineRange) { m.pickLines(s, path, r) }
+	st.OnGutterButton = func(r editor.DiffLineRange) { m.gutterComment(s, path, r) }
+	st.RenderLineActions = func(bar ui.Element, a editor.DiffLineAction) { m.renderLineActions(bar, s, path, a) }
+	st.RenderAnnotation = func(a editor.DiffAnnotation) { m.renderAnnotation(s, a) }
+	if s.pick != nil && s.pick.path == path {
+		st.LineActions = []editor.DiffLineAction{{
+			Side: s.pick.side,
+			Line: s.pick.lastBuf,
+			Key:  fmt.Sprintf("pick|%s|%d|%d", path, layout, s.pick.lastBuf),
+		}}
+	}
 	s.blockStates[key] = &blockState{hash: b.hash, layout: layout, st: st}
+	m.annotateBlock(s, b, st)
 	return st
 }
 
@@ -397,6 +411,9 @@ func (m *Model) wsChanged(s *session, _ bool) {
 }
 
 func (m *Model) refreshDoc(s *session) {
+	if !s.notesLoaded && !s.notesBusy {
+		m.loadNotes(s)
+	}
 	if s.doc.kind == "turnNone" || s.doc.kind == "error" || s.doc.kind == "" {
 		m.requestDoc(s, true)
 		return

@@ -639,6 +639,52 @@ func TestQueueAndAttachmentSendRouteThroughHandle(t *testing.T) {
 	}
 }
 
+func TestEngineChipIsIconOnlyWithStableWidth(t *testing.T) {
+	for _, withIcon := range []bool{false, true} {
+		engine := map[string]any{
+			"id": "claude", "name": "Claude Code", "protocol": "claude", "acceptsModel": true,
+			"models": []map[string]any{{"id": "claude-sonnet-4-5", "label": "Sonnet 4.5"}},
+		}
+		if withIcon {
+			engine["icon"] = map[string]any{"viewBox": "0 0 24 24", "paths": []map[string]any{{"d": "M4 4h16v16H4z", "fill": "#d97757"}}}
+		}
+		fb := &fakeBridge{handler: func(op string, args map[string]any) (any, error) {
+			switch op {
+			case "engines.list":
+				return map[string]any{"engines": []map[string]any{engine}}, nil
+			case "session.model":
+				return map[string]any{"engine": "claude", "model": "claude-sonnet-4-5"}, nil
+			}
+			return map[string]any{}, nil
+		}}
+		h := newHarness(t, fb)
+		h.app.Conn.Set(state.Conn{Status: state.Open})
+		h.app.Tasks.Set([]bridge.TaskRow{{ID: "t1", Title: "One", Engine: &bridge.Engine{ID: "claude", Name: "Claude Code"}}})
+		h.app.Selected.Set("t1")
+		h.tt.Frame()
+		h.waitFor(func() bool { return h.sc.modelSig.Peek().Loaded && h.sc.modelSig.Peek().Name == "Claude Code" })
+		h.tt.Frame()
+		chip := i18n.T("composer.engineTitle") + ": Claude Code · Sonnet 4.5"
+		rect, ok := h.tt.Find(chip)
+		if !ok {
+			t.Fatalf("withIcon=%v: engine chip missing", withIcon)
+		}
+		if rect.W > 44 || rect.W < 36 {
+			t.Fatalf("withIcon=%v: engine chip width = %v, want an icon-only 40px button", withIcon, rect.W)
+		}
+	}
+}
+
+func TestParseEngineIconSupportsImageAndColorFills(t *testing.T) {
+	dataURL := "data:image/png;base64," + base64.StdEncoding.EncodeToString(tinyPNG(t))
+	if ic := parseEngineIcon(&rawEngineIcon{Image: dataURL}); ic.img == nil {
+		t.Fatal("engine icon image data URL was not decoded")
+	}
+	if ic := parseEngineIcon(&rawEngineIcon{Paths: []rawEnginePath{{D: "M4 4h16v16H4z", Fill: "#d97757"}}}); ic.svg == nil {
+		t.Fatal("engine SVG paths were not parsed")
+	}
+}
+
 func TestModelMenuEscapeClosesMenuBeforeStopping(t *testing.T) {
 	fb := &fakeBridge{handler: func(op string, args map[string]any) (any, error) {
 		switch op {

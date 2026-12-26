@@ -3,8 +3,6 @@ package files
 import (
 	"encoding/json"
 	"strings"
-
-	"github.com/egoist/mygo/ui/editor"
 )
 
 func (m *Model) reloadContent(s *session, c *fileContent, useKnown bool) {
@@ -136,6 +134,8 @@ func (m *Model) finishContent(s *session, c *fileContent, seq int, res contentRe
 		m.bump(s)
 		return
 	}
+	prevReady := c.ready
+	oldText, oldRev := c.text, c.rev
 	c.loading = false
 	c.ready = true
 	c.errMsg = ""
@@ -149,22 +149,28 @@ func (m *Model) finishContent(s *session, c *fileContent, seq int, res contentRe
 	c.rev = res.rev
 	switch res.kind {
 	case contentText:
-		if c.editor == nil {
-			c.editor = m.newCodeState(c.path, res.text, c.path)
-		} else {
-			if c.editor.Buffer.String() != res.text {
-				c.editor.Buffer.Reset(res.text)
-			}
-			if l := editor.LanguageFor(c.path); l != nil {
-				c.editor.Buffer.SetLanguage(l)
-			}
-			c.editor.Theme = m.edTheme
-			c.editor.Refresh()
+		if c.mode < 0 || c.mode == modePreview {
+			c.mode = modeSource
+		}
+		m.adoptText(s, c, res.text, res.rev, !prevReady, oldText, oldRev)
+		if c.mode == modeEdit && c.editor != nil && c.editor.Buffer.Modified() && c.conflict == nil {
+			m.scheduleSave(s, c)
+		}
+	case contentMarkdown:
+		if c.mode < 0 {
+			c.mode = modePreview
+		}
+		m.adoptText(s, c, res.text, res.rev, !prevReady, oldText, oldRev)
+		if c.mode == modeEdit && c.editor != nil && c.editor.Buffer.Modified() && c.conflict == nil {
+			m.scheduleSave(s, c)
 		}
 	case contentImage:
 		c.img = res.img
 		c.imgW = res.imgW
 		c.imgH = res.imgH
+		c.editable = false
+	case contentHint, contentError:
+		c.editable = false
 	}
 	m.bump(s)
 }
