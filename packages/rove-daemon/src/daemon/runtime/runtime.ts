@@ -219,14 +219,16 @@ export interface DaemonRuntimeAdapter {
       readonly worktreePath: string
       readonly scope?: PtyScope
       readonly once?: string
+      readonly guarded?: boolean
     },
     prompt: string,
   ): Promise<
     | { readonly outcome: "delivered"; readonly tabId: string }
-    | { readonly outcome: "no-session" | "busy" }
+    | { readonly outcome: "no-session" | "busy" | "draft" }
     | { readonly outcome: "awaiting-permission"; readonly error?: string }
     | { readonly outcome: "no-engine"; readonly tabId: string }
   >
+  takesParticipants?(vendor: VendorId | undefined): boolean
   wantsDocNote?(target: { readonly taskId: string; readonly tabId: string; readonly engine?: string }): boolean
   buildCIPrompt(
     worktree: string,

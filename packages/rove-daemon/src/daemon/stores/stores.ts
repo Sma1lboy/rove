@@ -18,6 +18,7 @@ import {
   defaultDeliveriesPath,
   defaultDispatchesPath,
   defaultOpenTurnsPath,
+  defaultParticipantsPath,
   defaultPtyHostPidPath,
   defaultRowTokensPath,
   defaultWorkflowRunsDir,
@@ -42,6 +43,7 @@ import { GatesStore, defaultGatesStorePath } from "./gates-store.ts"
 import { IssuesStore, defaultIssuesStorePath } from "./issues-store.ts"
 import { NotesStore, defaultNotesStorePath } from "./notes-store.ts"
 import { PagesStore, checkPageNotes, defaultPagesStorePath } from "./pages.ts"
+import { Participants } from "./participants/participants.ts"
 import { PendingStartsStore, defaultPendingStartsPath } from "./pending-starts-store.ts"
 import { type TabsChangedPayload, TabsStore } from "./tabs-store.ts"
 import { TaskOutcomesStore, defaultTaskOutcomesPath } from "./task-outcomes.ts"
@@ -70,6 +72,7 @@ export interface DaemonStores {
   readonly dispatches: DispatchLedger
   readonly aliases: AliasKeeper
   readonly pendingStarts: PendingStartsStore
+  readonly participants: Participants
   readonly gateway: ProviderGatewayController
   readonly mcp: McpServerController
   readonly spaces: Spaces
@@ -251,6 +254,17 @@ export async function initDaemonStores(
   const automations = await initAutomationsStore(homeDir)
   const pendingStarts = new PendingStartsStore(defaultPendingStartsPath(homeDir))
   await pendingStarts.init()
+  const participants = new Participants({
+    path: defaultParticipantsPath(homeDir),
+    open: (taskId) => {
+      const task = orch.getTask(taskId)
+      return !!task && !task.archived && !task.deletion
+    },
+    changed: () => bus.publish("participants", { at: Date.now() }),
+  })
+  bus.onPublish((event) => {
+    if (event.channel === "task.snapshot") participants.sweep()
+  })
   const { gateway, mcp } = await initExternalControllers(runtime, homeDir, socketPath, onHoldChange)
   return {
     ...core,
@@ -268,6 +282,7 @@ export async function initDaemonStores(
     dispatches: new DispatchLedger(bus, undefined, defaultDispatchesPath(homeDir)),
     aliases,
     pendingStarts,
+    participants,
     gateway,
     mcp,
     spaces: new Spaces({ ...(homeDir ? { homeDir } : {}), bus, tasks: () => orch.listTasks(), gates: core.gates }),
@@ -277,6 +292,7 @@ export async function initDaemonStores(
 
 export async function closeDaemonStores(stores: DaemonStores): Promise<void> {
   stores.heldReports.close()
+  stores.participants.close()
   stores.activity.close()
   stores.rowTokens.close()
   stores.tabs.flush()

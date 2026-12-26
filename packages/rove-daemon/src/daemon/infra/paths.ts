@@ -162,6 +162,10 @@ export function defaultPromptQueuePath(homeDir = readRoveHomeDirEnv() ?? homedir
   return join(homeDir, ROVE_STATE_DIR_BASENAME, "prompt-queue.json")
 }
 
+export function defaultParticipantsPath(homeDir = readRoveHomeDirEnv() ?? homedir()): string {
+  return join(homeDir, ROVE_STATE_DIR_BASENAME, "participants.json")
+}
+
 export function defaultDispatchesPath(homeDir = readRoveHomeDirEnv() ?? homedir()): string {
   return join(homeDir, ROVE_STATE_DIR_BASENAME, "dispatches.json")
 }

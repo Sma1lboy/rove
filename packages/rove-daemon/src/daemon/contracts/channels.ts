@@ -66,6 +66,7 @@ export interface ChannelPayloads extends SpaceChannels {
   }
   "attention.inbox": { items: AttentionInboxItem[] }
   gates: GatesPayload
+  participants: { at: number }
   "ui-prefs": {
     theme: string | null
     themeLight?: string | null

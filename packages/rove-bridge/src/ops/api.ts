@@ -21,14 +21,13 @@ import type { BridgeApi, CodeHome } from "./types.ts"
 
 function asBridgeError(err: unknown, fallback: string): BridgeError {
   if (err instanceof BridgeError) return err
-  const code = err && typeof err === "object" && "code" in err ? err.code : undefined
+  const raw = err && typeof err === "object" ? (err as { code?: unknown; data?: unknown }) : null
+  const dataCode =
+    raw?.data && typeof raw.data === "object" && "code" in raw.data ? (raw.data as { code?: unknown }).code : undefined
+  const code = typeof raw?.code === "string" ? raw.code : typeof dataCode === "string" ? dataCode : undefined
   const named = err instanceof Error && /^[A-Z][A-Z0-9_]+$/.test(err.name) ? err.name : fallback
   const data = err instanceof ApiError ? err.data : undefined
-  return new BridgeError(
-    typeof code === "string" ? code : named,
-    err instanceof Error ? err.message : String(err),
-    data,
-  )
+  return new BridgeError(code ?? named, err instanceof Error ? err.message : String(err), data)
 }
 
 const DAEMON_WAIT_MS = 10_000

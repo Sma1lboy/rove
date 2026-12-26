@@ -38,7 +38,7 @@ const BUBBLE = `max-w-[88%] min-w-0 rounded-overlay bg-secondary px-4 py-2 [&_co
 const BOT_BUBBLE_INLINE_IN_BUBBLE_COLOURS =
   "group-data-bot/chat:[&_a]:text-inherit group-data-bot/chat:[&_:is(pre,code)]:border-transparent group-data-bot/chat:[&_:is(pre,code)]:bg-foreground/15 group-data-bot/chat:[&_:is(pre,code)]:text-inherit group-data-bot/chat:[&_:is(pre,code)_*]:text-inherit"
 export const CHAT_BUBBLE = `${BUBBLE} group-data-bot/chat:bg-primary group-data-bot/chat:text-primary-foreground ${BOT_BUBBLE_INLINE_IN_BUBBLE_COLOURS}`
-export const CHAT_BUBBLE_OTHER = BUBBLE
+export const CHAT_BUBBLE_OTHER = `${BUBBLE} border-hairline border-border bg-card`
 export const CHAT_FILES = "m-0 mt-1 flex max-w-[88%] list-none flex-wrap justify-end gap-1 p-0"
 export const CHAT_VIA =
   "mb-1 flex w-fit max-w-full items-center gap-1 rounded-control bg-secondary px-3 py-0.5 font-sans text-meta text-muted-foreground"

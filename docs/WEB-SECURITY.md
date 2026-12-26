@@ -65,7 +65,7 @@ A browser paired through the relay remembers multiple computers: click the compu
 
 The page a computer serves for itself (`rove --web` opened locally, and Rove Desktop) keeps the computers it paired with in `<ROVE_HOME>/.rove/bridge/computers.json` (mode 600), with the credential each one issued. They are listed under the same computer name beside `[ rove ]`. **Open** shows that computer through the relay: in a new tab in a browser, in the same window in Rove Desktop. **Forget** removes it from the file.
 
-A [guest link](SHARING.md#guest-links) uses the same relay with its own room and a credential that can only read one session's conversation and ask you a question. It pairs no device and needs no approval, so treat the link as the access.
+A [guest link](SHARING.md#guest-links-view--ask) or [trusted participant link](SHARING.md#trusted-participant-links-collaborate) uses the same relay with its own isolated room and a credential scoped strictly to one session (read + Inbox-gated ask for guests; read + attributed prompt send/queue for explicitly invited participants, with no terminal, approval, or other-session access). Neither pairs a device, so treat the link as the access and revoke it when done.
 
 Traffic is end-to-end encrypted (`relay-e2e/v1`) through `https://relay.sma1lboy.me`. Keep `rove --web` running at login with no terminal open:
 

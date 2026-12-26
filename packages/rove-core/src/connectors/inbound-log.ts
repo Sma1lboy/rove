@@ -1,5 +1,6 @@
 import { appendFileSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
+import { readParticipantPrompt } from "@sma1lboy/rove-daemon/daemon/contracts/participant-contracts.ts"
 import { roveStateDir } from "../env.ts"
 import type { Message, MessageVia } from "../types/engine.ts"
 
@@ -50,11 +51,17 @@ function readInbound(file: string): Map<string, MessageVia> {
 
 export function withConnectorSources(messages: readonly Message[], file = inboundLogPath()): readonly Message[] {
   const byPrompt = readInbound(file)
-  if (byPrompt.size === 0) return messages
   return messages.map((message) => {
     if (message.role !== "user" || message.blocks.some((b) => b.type !== "text")) return message
     const raw = message.blocks.map((b) => (b.type === "text" ? b.text : "")).join("\n\n")
     const text = raw.match(PASTED)?.[2] ?? raw
+    const participant = readParticipantPrompt(text)
+    if (participant) {
+      const { id, name, text: said } = participant
+      const via = { connector: "participant", participantId: id, owner: false, sender: name, text: said } as const
+      return { ...message, via }
+    }
+    if (byPrompt.size === 0) return message
     const marker = text.match(/^\s*(\[Rove (mod|inbox) \S+ [a-f0-9-]+\])(?:\r?\n\r?\n|\s)/)
     if (marker) {
       const via = byPrompt.get(marker[1]!)

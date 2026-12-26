@@ -31,14 +31,55 @@ function InboxVia({ model, via, at }: { model: AppModel; via: MessageVia & { con
   )
 }
 
-export function ViaLabel({ model, via, at }: { model: AppModel; via: MessageVia; at?: string }) {
-  if (via.connector === "inbox") return <InboxVia model={model} via={via} at={at} />
-  const icon = via.connector === "mod" ? "puzzle" : CONN_ICON[via.connector]
+export interface TranscriptPerspective {
+  readonly role: "owner" | "participant" | "guest"
+  readonly id?: string
+  readonly name?: string
+  readonly hostName?: string
+}
+
+export function OwnerLabel({ hostName }: { hostName?: string }) {
   return (
     <span
       className={s.CHAT_VIA}
       data-tp-part="entry-via"
-      data-owner={via.owner}
+      data-owner={true}
+      data-align-skip="right-aligned: its left edge follows the text width"
+    >
+      <Icon name="shield-lock" />
+      <span className={s.CHAT_VIA_WHO}>{t("transcript.viaOwner")}</span>
+      {hostName && (
+        <>
+          <span aria-hidden="true">·</span>
+          <span className="truncate">{hostName}</span>
+        </>
+      )}
+    </span>
+  )
+}
+
+export function ViaLabel({
+  model,
+  via,
+  at,
+  perspective,
+}: {
+  model: AppModel
+  via: MessageVia
+  at?: string
+  perspective?: TranscriptPerspective
+}) {
+  if (via.connector === "inbox") return <InboxVia model={model} via={via} at={at} />
+  const isMe =
+    via.connector === "participant" && perspective?.role === "participant" && perspective.id === via.participantId
+  const icon =
+    via.connector === "mod" ? "puzzle" : via.connector === "participant" ? "users-group" : CONN_ICON[via.connector]
+  return (
+    <span
+      className={s.CHAT_VIA}
+      data-tp-part="entry-via"
+      data-owner={isMe || via.owner}
+      data-participant={via.connector === "participant" ? via.participantId : undefined}
       data-align-skip="right-aligned: its left edge follows the text width"
     >
       {!via.owner && via.connector !== "mod" && (
@@ -54,6 +95,8 @@ export function ViaLabel({ model, via, at }: { model: AppModel; via: MessageVia;
         <span className={s.CHAT_VIA_WHO} title={via.modId}>
           {via.sender}
         </span>
+      ) : isMe ? (
+        t("transcript.viaYou")
       ) : (
         t(`transcript.cardVia.${via.connector}`)
       )}

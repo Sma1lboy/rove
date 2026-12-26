@@ -26,6 +26,14 @@ export type {
   RestoredText,
 } from "@sma1lboy/rove-daemon/daemon/contracts/doc-contracts.ts"
 export type Pasted = { readonly pasted: true } | { readonly pasted: false; readonly reason: "no-agent" | "not-ready" }
+export type {
+  ParticipantQueueRow,
+  ParticipantRowWait,
+  ParticipantSessionState,
+  ParticipantView,
+  PublicParticipant,
+  QueueAuthor,
+} from "@sma1lboy/rove-daemon/daemon/contracts/participant-contracts.ts"
 export type { WidgetRow, WidgetsPayload } from "../widgets/row.ts"
 
 export const BRIDGE_PROTOCOL_VERSION = 1
@@ -80,6 +88,9 @@ export const OPS = [
   "guest.share",
   "guest.stop",
   "guest.list",
+  "participant.invite",
+  "participant.end",
+  "participant.list",
   "widgets.subscribe",
   "widgets.unsubscribe",
   "widgets.allow",

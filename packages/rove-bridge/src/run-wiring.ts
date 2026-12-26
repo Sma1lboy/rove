@@ -29,6 +29,7 @@ import { guestDeps } from "./auth/guest.ts"
 import { LOCAL_CREDENTIAL, plainLocalRun } from "./auth/local-access.ts"
 import { type PairCodeSession, openPairCode, whereIs } from "./auth/pair-code.ts"
 import { createPairingGate } from "./auth/pairing-gate.ts"
+import { participantDeps } from "./auth/participants.ts"
 import { createSignIn } from "./auth/sign-in.ts"
 import { SpaceLinks } from "./auth/spaces/space-links.ts"
 import { createWebLogin, loginDeviceName } from "./auth/web-login.ts"
@@ -96,6 +97,8 @@ export interface BridgeRuntime {
   readonly transcripts: NonNullable<BridgeDeps["transcripts"]>
   readonly rowStatus: RowStatusFeed
   readonly connectorHealth: ReturnType<RemoteOrchestrator["rawChannelSignal"]>
+  readonly onParticipants: (listener: () => void) => () => void
+  readonly onEngineState: (listener: (taskId: string) => void) => () => void
   readonly dispatches: DispatchFeed
   readonly spaces: SpacePresence
   readonly spaceFeed: SpaceFeed
@@ -111,6 +114,23 @@ async function connectStatusClient(daemonSocket: string, far: FarStatus) {
   statusClient.onChannel("panel.show", (panel) => panels.push(panel))
   const engineEvents = new EngineEventFeed()
   statusClient.onChannel("engine.event", (event) => engineEvents.push(event))
+  const participantListeners = new Set<() => void>()
+  const fireParticipants = () => {
+    for (const listener of participantListeners) listener()
+  }
+  statusClient.onChannel("participants", fireParticipants)
+  const onParticipants = (listener: () => void) => {
+    participantListeners.add(listener)
+    return () => participantListeners.delete(listener)
+  }
+  const engineStateListeners = new Set<(taskId: string) => void>()
+  statusClient.onChannel("engine-state", (ev) => {
+    for (const listener of engineStateListeners) listener(ev.taskId)
+  })
+  const onEngineState = (listener: (taskId: string) => void) => {
+    engineStateListeners.add(listener)
+    return () => engineStateListeners.delete(listener)
+  }
   const { spaces, spaceFeed, resync: resyncSpaces } = wireSpaces(statusClient)
   let statusRetryMs = STATUS_RECONNECT_MS
   const syncStatus = async (): Promise<void> => {
@@ -124,11 +144,13 @@ async function connectStatusClient(daemonSocket: string, far: FarStatus) {
           "engine-state",
           "engine.lifecycle",
           "engine.event",
+          "participants",
           ...SPACE_CHANNELS,
         ],
         role: "pane",
       })
       await Promise.all([rowStatus.resync(), dispatches.resync(), resyncSpaces()])
+      fireParticipants()
       statusRetryMs = STATUS_RECONNECT_MS
     } catch {
       statusClient.forceDisconnect()
@@ -140,7 +162,7 @@ async function connectStatusClient(daemonSocket: string, far: FarStatus) {
     setTimeout(() => void syncStatus(), STATUS_RECONNECT_MS)
   })
   await syncStatus()
-  return { statusClient, rowStatus, dispatches, panels, engineEvents, spaces, spaceFeed }
+  return { statusClient, rowStatus, dispatches, panels, engineEvents, onParticipants, onEngineState, spaces, spaceFeed }
 }
 
 function wireOrchestratorFeeds(
@@ -217,10 +239,17 @@ export async function connectBridgeRuntime(bridgeDir: string): Promise<BridgeRun
   }
   const statePath = defaultUiPrefsStatePath()
   const readState = createStateReader(statePath)
-  const { statusClient, rowStatus, dispatches, panels, engineEvents, spaces, spaceFeed } = await connectStatusClient(
-    daemonSocket,
-    farStatus(hub, machineOf),
-  )
+  const {
+    statusClient,
+    rowStatus,
+    dispatches,
+    panels,
+    engineEvents,
+    onParticipants,
+    onEngineState,
+    spaces,
+    spaceFeed,
+  } = await connectStatusClient(daemonSocket, farStatus(hub, machineOf))
   const localTasks = () => orchestrator.serializedTasks()
   const api = createBridgeApi(verbClient, {
     machineOf,
@@ -298,6 +327,8 @@ export async function connectBridgeRuntime(bridgeDir: string): Promise<BridgeRun
     transcripts,
     rowStatus,
     connectorHealth: orchestrator.rawChannelSignal("connectors"),
+    onParticipants,
+    onEngineState,
     dispatches,
     spaces,
     spaceFeed,
@@ -425,6 +456,22 @@ export function buildBridgeDeps(input: BuildBridgeDepsInput) {
     log: (line) => console.log(line),
     onChange: () => sockets.broadcast(pushEvent("pairing", {})),
   })
+  const { participants } = participantDeps({
+    web,
+    api: runtime.api,
+    transcripts: runtime.transcripts,
+    relay: () => relayRef.current?.server,
+  })
+  if (participants) {
+    void participants.sync()
+    runtime.onParticipants(() => {
+      void participants.sync()
+      participants.notifyAll()
+      sockets.broadcast(pushEvent("participants", {}))
+    })
+    runtime.onEngineState((taskId) => participants.notifyTask(taskId))
+    runtime.rowStatus.subscribe(() => participants.notifyAll())
+  }
   const deps: BridgeDeps = {
     token: sharedToken,
     sockets,
@@ -477,6 +524,7 @@ export function buildBridgeDeps(input: BuildBridgeDepsInput) {
       transcripts: runtime.transcripts,
       relay: () => relayRef.current?.server,
     }),
+    ...(participants ? { participants } : {}),
     ...(signIn ? { signIn } : {}),
     ...(web ? { login: createBridgeLogin(input, signIn, localProxy, sockets) } : {}),
     publicHost: args.publicHost,

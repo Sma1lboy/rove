@@ -76,6 +76,7 @@ export interface RoomRules {
 
 export interface Room {
   readonly visitors: number
+  broadcast(event: string, data: unknown): void
   hangUp(): void
   stop(): void
 }
@@ -148,6 +149,10 @@ export function openRoom(host: RoomHost, key: RoomKey, rules: RoomRules): Room {
   return {
     get visitors() {
       return sockets.size
+    },
+    broadcast: (event, data) => {
+      if (gone) return
+      for (const ws of sockets) ws.data.seat.push(event, data)
     },
     hangUp: () => {
       for (const ws of sockets) ws.data.seat.sendAway()

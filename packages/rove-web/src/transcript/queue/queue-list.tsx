@@ -1,6 +1,6 @@
 import { QueueRows } from "@sma1lboy/rove-ui/chat-composer.tsx"
 import { useCallback, useEffect, useRef, useState } from "react"
-import type { TabStatus } from "rove-bridge/protocol"
+import type { QueueAuthor, TabStatus } from "rove-bridge/protocol"
 import { BridgeRequestError } from "../../bridge.ts"
 import type { EnginePins } from "../../engine-pick/engine-set.ts"
 import { t } from "../../i18n/index.ts"
@@ -28,6 +28,7 @@ export interface QueueItem {
   readonly text: string
   readonly waits?: string
   readonly restart?: EnginePins
+  readonly by?: QueueAuthor
 }
 
 const NAMED_WAITS = ["answer", "limit", "engine", "unsure", "aside", "quiet", "sending"]
@@ -146,6 +147,7 @@ export async function reclaimQueued(model: AppModel, taskId: string, tabId: stri
     (item) =>
       item.tabId === tabId &&
       !item.restart &&
+      !item.by &&
       item.waits !== "unsure" &&
       item.waits !== "aside" &&
       !RELAYED.test(item.text),
@@ -187,9 +189,17 @@ export function QueueList(props: {
         }))}
         name={t("chatbar.queued")}
         tag={(item) => {
+          const full = props.items.find((one) => one.id === item.id)
           const notice = from(item)
           const unsure = item.waits === "unsure"
           const said = unsure || item.waits === "quiet"
+          if (full?.by) {
+            return {
+              label: [full.by.name, waitText(item)].filter(Boolean).join(" · "),
+              plain: false,
+              warn: unsure,
+            }
+          }
           return {
             label: notice ? [label(notice), said && waitText(item)].filter(Boolean).join(" · ") : waitText(item),
             plain: !notice && !item.restart && !NAMED_WAITS.includes(item.waits ?? ""),
@@ -200,7 +210,10 @@ export function QueueList(props: {
           <QueuedImages model={props.model} taskId={props.taskId} item={props.items.find((one) => one.id === id)} />
         )}
         fixed={(item) => item.pending || (item.waits !== "unsure" && from(item) !== null)}
-        canEdit={(item) => !item.restart}
+        canEdit={(item) => {
+          const full = props.items.find((one) => one.id === item.id)
+          return !item.restart && !full?.by
+        }}
         onEdit={(item) => props.onEdit(props.items.find((one) => one.id === item.id) ?? item)}
         onRemove={props.onRemove}
         onNow={props.onNow}

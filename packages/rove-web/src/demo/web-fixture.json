@@ -5275,6 +5275,7 @@
     "device": "demo-mac"
   },
   "guest.list": { "links": [] },
+  "participant.list": { "participants": [], "offered": true },
   "worktrees.list": {
     "projects": [
       {

@@ -37,6 +37,7 @@ import { useLiveChat } from "./transcript-live.tsx"
 import { type TranscriptState, useChatPending, useTranscript } from "./transcript-load.ts"
 import { TaskTitlesFrom, type TranscriptShow } from "./transcript-parts.tsx"
 import { useReadingPlace } from "./transcript-place.ts"
+import type { TranscriptPerspective } from "./transcript-via.tsx"
 
 const LIVE_MS = 3000
 const FALLBACK_POLL_MS = 15_000
@@ -67,6 +68,7 @@ export function TranscriptView({
   show = task.engine?.protocol === "codex" ? CODEX_SHOW : PLAIN,
   footer,
   tab,
+  perspective,
 }: {
   model: AppModel
   task: TaskRow
@@ -74,6 +76,7 @@ export function TranscriptView({
   show?: TranscriptShow
   footer?: ReactNode
   tab?: string
+  perspective?: TranscriptPerspective
 }) {
   const locale = useLocale()
   const past = useStore(earlierChat)
@@ -271,6 +274,7 @@ export function TranscriptView({
           locale={locale}
           acts={acts}
           forkAt={points.get(entry.index)}
+          perspective={perspective}
         />
         {rewound.get(entry.index)}
       </CardOpen.Provider>
@@ -294,6 +298,7 @@ export function TranscriptView({
     points,
     rewound,
     day,
+    perspective,
   ])
 
   const early =

@@ -221,6 +221,12 @@ export type DaemonRequestName =
   | "queue.cancel"
   | "queue.send"
   | "queue.setAside"
+  | "participant.invite"
+  | "participant.list"
+  | "participant.end"
+  | "participant.say"
+  | "participant.takeBack"
+  | "participant.view"
   | "send.check"
   | "task.runnability"
   | "send.admit"
@@ -344,6 +350,11 @@ export function mayHaveLanded(err: unknown): boolean {
 }
 
 export const AT_MENU = "AWAITING_PERMISSION"
+
+export const ENGINE_DRAFT = "ENGINE_DRAFT"
+
+export const refusedAtDraft = (err: unknown): boolean =>
+  err instanceof Error && "code" in err && err.code === ENGINE_DRAFT
 
 export const refusedAtMenu = (err: unknown): boolean => err instanceof Error && "code" in err && err.code === AT_MENU
 

@@ -10,11 +10,10 @@ import { dayClock } from "../lib/when.ts"
 import type { AppModel } from "../model.ts"
 import { useStore } from "../store.ts"
 import { useFormDraft } from "../terminal/composer/form-draft.ts"
+import type { TranscriptPerspective } from "../transcript/transcript-via.tsx"
 import { TranscriptView } from "../transcript/transcript-view.tsx"
 
 import { GUEST_ASK_CARD, GUEST_ASK_FIELD, GUEST_DOT, GUEST_HEAD, GUEST_THREAD, GUEST_TITLE } from "../ui/pages/guest.ts"
-
-import { CHAT_FLOAT } from "../ui/chat/transcript.ts"
 
 import { GUEST_NAME_KEY, GuestNotice } from "./guest-notice.tsx"
 
@@ -51,7 +50,7 @@ function AskBox({ model, taskId }: { model: AppModel; taskId: string }) {
   }
   return (
     <form
-      className={`${CHAT_FLOAT} pb-3`}
+      className="pb-1"
       onSubmit={(e) => {
         e.preventDefault()
         send()
@@ -130,6 +129,8 @@ export function GuestApp({ model }: { model: AppModel }) {
     [guest],
   )
   const [stopped, setStopped] = useState(false)
+  const hostName = conn.hello?.name
+  const perspective = useMemo<TranscriptPerspective>(() => ({ role: "guest", hostName }), [hostName])
   useEffect(() => model.client.on("guest.ended", () => setStopped(true)), [model])
   useEffect(() => document.documentElement.style.setProperty("--fs-shift", "2px"), [])
   const ended = stopped || (conn.state === "retrying" && conn.hello === null && conn.failures >= 2)
@@ -147,9 +148,14 @@ export function GuestApp({ model }: { model: AppModel }) {
         </p>
       </header>
       <div className={GUEST_THREAD}>
-        <TranscriptView model={model} task={task} active footer={<span />} />
+        <TranscriptView
+          model={model}
+          task={task}
+          active
+          perspective={perspective}
+          footer={<AskBox model={model} taskId={task.id} />}
+        />
       </div>
-      <AskBox model={model} taskId={task.id} />
     </div>
   )
 }

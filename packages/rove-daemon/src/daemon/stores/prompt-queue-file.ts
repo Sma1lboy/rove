@@ -13,9 +13,26 @@ export interface QueueSnapshot {
 
 const EMPTY: QueueSnapshot = { seq: 1, items: [], pasting: [], asking: [] }
 
+function isAuthor(value: unknown): boolean {
+  if (value === undefined) return true
+  if (!value || typeof value !== "object") return false
+  const a = value as Record<string, unknown>
+  return (
+    typeof a.id === "string" &&
+    a.id !== "" &&
+    typeof a.name === "string" &&
+    a.name !== "" &&
+    (a.once === undefined || typeof a.once === "string")
+  )
+}
+
 function isItem(value: unknown): value is QueuedPrompt {
   const i = value as Partial<QueuedPrompt> | null
-  return [i?.id, i?.taskId, i?.tabId, i?.text].every((field) => typeof field === "string") && typeof i?.at === "number"
+  return (
+    [i?.id, i?.taskId, i?.tabId, i?.text].every((field) => typeof field === "string") &&
+    typeof i?.at === "number" &&
+    isAuthor(i?.by)
+  )
 }
 
 export function loadQueue(path: string): QueueSnapshot {

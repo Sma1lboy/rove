@@ -6,7 +6,7 @@ test("a guest whose link reaches no computer is sent to the owner, and the owner
   await ensureLocale("en")
   locale.set("en")
   const gone = new Error("closed 4404 No agent connected")
-  for (const token of ["guest-1", "space-1"]) {
+  for (const token of ["guest-1", "part-1", "space-1"]) {
     expect(relayFailure(gone, token)).toContain("Ask them for a new link")
     expect(relayFailure(gone, token)).not.toContain("rove --web")
   }
