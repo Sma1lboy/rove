@@ -1,3 +1,4 @@
+import { installClaudeRemoteWorkspace } from "@sma1lboy/rove-core/engine/adapters/claude-code-local/remote-workspace.ts"
 import { remoteNotesFiles } from "@sma1lboy/rove-core/engine/core/engine-spec.ts"
 import { homeDir } from "@sma1lboy/rove-core/env.ts"
 import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
@@ -96,6 +97,7 @@ export async function addOnMachine(ctx: VerbContext, alias: string, forced: ApiP
 
   let task: SerializedTask
   try {
+    installClaudeRemoteWorkspace(dir)
     task = await openDirSession(ctx, daemon, dir, title, { remote: true })
   } catch (err) {
     if (!shared) removeRemoteLink(dir)
