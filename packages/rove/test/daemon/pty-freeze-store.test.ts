@@ -88,6 +88,26 @@ describe("pty freeze store", () => {
     sink.drop("never-existed")
   })
 
+  it("a background save about to land never outlives a drop or replaces a later save", async () => {
+    const sink = fileFreezeSink(dir)
+    const staged = () => readdirSync(dir).some((name) => name.endsWith(".tmp"))
+    const tick = () => new Promise((done) => setImmediate(done))
+    const late: string[] = []
+    for (let round = 0; round < 400; round++) {
+      const key = `t${round}::tab-1`
+      const dropped = round % 2 === 0
+      sink.saveAsync(freezeSession(fakeSession({ key, title: "older" })))
+      while (!staged() && loadFrozenSessions(dir).length === 0) await tick()
+      for (let wait = round % 5; wait > 0; wait--) await tick()
+      if (dropped) sink.drop(key)
+      else sink.save(freezeSession(fakeSession({ key, title: "newer" })))
+      for (let wait = 0; wait < 5 || staged(); wait++) await tick()
+      if (loadFrozenSessions(dir)[0]?.title !== (dropped ? undefined : "newer")) late.push(key)
+      sink.drop(key)
+    }
+    expect(late).toEqual([])
+  })
+
   it("thawRing trims an oversized ring to the cap's TAIL (the reattach repaint)", () => {
     const big = Buffer.alloc(1024, 0x61)
     const record = freezeSession(fakeSession({ chunks: [big], bytes: 1024, totalBytes: 2048 }))
