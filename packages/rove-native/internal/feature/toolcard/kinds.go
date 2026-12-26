@@ -339,13 +339,13 @@ func webSummary(obj map[string]any, raw string, t feature.ToolData) (string, str
 		s := `"` + clip(q, 80) + `"`
 		return s, s
 	}
+	if p := str(obj, "prompt"); p != "" {
+		s := `"` + clip(p, 80) + `"`
+		return s, p
+	}
 	if rawURL := str(obj, "url", "uri", "href"); rawURL != "" {
 		s := clip(rawURL, 96)
 		return s, rawURL
-	}
-	if p := str(obj, "prompt"); p != "" {
-		s := clip(p, 96)
-		return s, p
 	}
 	if s := clip(t.Summary, 96); s != "" {
 		return s, s

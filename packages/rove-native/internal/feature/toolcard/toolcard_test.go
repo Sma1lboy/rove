@@ -80,7 +80,7 @@ func TestDescribeSummaries(t *testing.T) {
 		{feature.ToolData{Name: "Grep", Input: raw(t, map[string]any{"pattern": "retry"})}, "retry"},
 		{feature.ToolData{Name: "WebSearch", Input: raw(t, map[string]any{"query": "mygo diff viewer"})}, `"mygo diff viewer"`},
 		{feature.ToolData{Name: "WebFetch", Input: raw(t, map[string]any{"url": "https://www.example.com/a/b"})}, "https://www.example.com/a/b"},
-		{feature.ToolData{Name: "WebFetch", Input: raw(t, map[string]any{"url": "https://example.com/cursor-paging", "prompt": "How do cursors handle deletes?"})}, "https://example.com/cursor-paging"},
+		{feature.ToolData{Name: "WebFetch", Input: raw(t, map[string]any{"url": "https://example.com/cursor-paging", "prompt": "How do cursors handle deletes?"})}, `"How do cursors handle deletes?"`},
 		{feature.ToolData{Name: "TodoWrite", Input: raw(t, map[string]any{"todos": []any{
 			map[string]any{"content": "Read files", "status": "completed"},
 			map[string]any{"content": "Fix the bug", "status": "in_progress"},
