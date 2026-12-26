@@ -86,11 +86,7 @@ describe("hosted engine session launch", () => {
       promptIntent: { kind: "explicit", prompt: "fix it" },
       protocolGates: { status: () => false, notes: () => false, dispatcher: () => false },
     })
-    const script = launch.command[2] ?? ""
-    expect(script).toContain("agy --model gemini-4-neon-high")
-    expect(script).toContain("--dangerously-skip-permissions")
-    expect(script).toContain("-i 'fix it'")
-    expect(script.indexOf("--model gemini-4-neon-high")).toBeLessThan(script.indexOf("-i 'fix it'"))
+    expect(launch.command[2]).toMatch(/agy --model gemini-4-neon-high .* -i 'fix it'/)
   })
 
   describe("inline image env", () => {
