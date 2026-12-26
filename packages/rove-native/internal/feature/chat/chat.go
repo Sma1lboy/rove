@@ -16,6 +16,7 @@ import (
 	"rove-native/internal/bridge"
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
+	"rove-native/internal/icons"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -110,28 +111,70 @@ func selectedTask(app *state.App) (bridge.TaskRow, bool) {
 }
 
 func header(app *state.App) {
+	isConversation := func() bool {
+		t, ok := selectedTask(app)
+		return ok && t.Connector == "bot-chat"
+	}
+	botLabel := func() string {
+		t, ok := selectedTask(app)
+		if !ok {
+			return ""
+		}
+		if t.ParentTaskID != "" {
+			for _, p := range app.Tasks.Get() {
+				if p.ID == t.ParentTaskID {
+					return p.Name()
+				}
+			}
+		}
+		return ""
+	}
 	title := func() string {
 		if t, ok := selectedTask(app); ok {
 			return t.Name()
 		}
 		return ""
 	}
-	branch := func() string {
-		t, ok := selectedTask(app)
-		if !ok || t.Branch == "" || t.Branch == slug(t.Name()) {
-			return ""
-		}
-		return t.Branch
-	}
-	ui.Row().Style(s.Height(44), s.Width(s.Fill), s.Padding(0, 16), s.Gap(10), s.Align(s.Center)).Children(func() {
-		ui.Text(title).Style(s.FontSize(14), s.FontWeight(s.Medium), s.TextColor(s.Palette.Text), s.SingleLine(true))
-		ui.Show(func() bool { return branch() != "" }, func() {
-			ui.Text(branch).Style(
-				s.Font("monospace"), s.FontSize(12), s.SingleLine(true),
-				s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+	ui.Show(isConversation, func() {
+		ui.Row().Style(
+			s.Position(s.Absolute), s.Top(0), s.ZIndex(20),
+			s.MaxWidth(576), s.Height(36), s.PaddingTop(7), s.Gap(4), s.Align(s.Center),
+			s.PaddingRight(8),
+			s.Left(func() float32 {
+				if app.SidebarOpen.Get() {
+					return 16
+				}
+				return 112
+			}),
+			s.Background(func() s.Color { return app.Palette.Get().Paper }),
+		).Children(func() {
+			ui.Show(func() bool { return botLabel() != "" }, func() {
+				ui.Row().Style(
+					s.Height(28), s.Padding(0, 6), s.Gap(8), s.Align(s.Center), s.Radius(6), s.NoShrink(true),
+					s.Background(func() s.Color { return app.Palette.Get().Paper }),
+				).Children(func() {
+					icons.Icon("ghost").Style(
+						s.Width(16), s.Height(16),
+						s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+					)
+					ui.Text(botLabel).Style(
+						s.FontSize(14), s.SingleLine(true), s.Shrink(1), s.MinWidth(0),
+						s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+					)
+				})
+				ui.Text("/").Style(
+					s.FontSize(14), s.SingleLine(true), s.NoShrink(true),
+					s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+				)
+			}, func() {})
+			ui.Text(title).Style(
+				s.FontSize(14), s.FontWeight(s.Semibold), s.SingleLine(true), s.Shrink(1), s.MinWidth(0),
+				s.Padding(0, 4),
+				s.Background(func() s.Color { return app.Palette.Get().Paper }),
+				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 			)
-		}, func() {})
-	})
+		})
+	}, func() {})
 }
 
 func slug(text string) string {
