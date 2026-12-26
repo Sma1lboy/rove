@@ -410,12 +410,7 @@ func panelButtons(app *state.App, panels []feature.Panel) {
 }
 
 func panelButtonsFor(app *state.App, panels []feature.Panel, bot bool) {
-	if !bot {
-		iconButton(app, "panel:chat", "message-circle",
-			func() string { return i18n.T("shell.panelChat") },
-			func() bool { return app.RightPanel.Get() == "" },
-			func() { app.RightPanel.Set("") })
-	} else {
+	if bot {
 		iconButton(app, "panel:new-conversation", "message-plus",
 			func() string { return i18n.T("bots.newConversation") }, nil,
 			func() {
@@ -540,12 +535,16 @@ func mainPane(app *state.App, reg *feature.Registry, panels []feature.Panel, bar
 		ui.Show(func() bool { return chatPageActive(app, reg) && !wksp.TabStripVisible(app, reg) }, func() {
 			SessionHeaderRow(app, reg, bar)
 		}, func() {})
-		for _, page := range reg.Pages() {
-			p := page
-			ui.Show(func() bool { return activePage(app, reg) == p.ID && p.VisibleFor(app) }, func() {
-				p.View(app, reg)
-			}, func() {})
-		}
+		ui.Column().Style(
+			s.Grow(1), s.MinHeight(0), s.Width(s.Fill),
+		).Children(func() {
+			for _, page := range reg.Pages() {
+				p := page
+				ui.Show(func() bool { return activePage(app, reg) == p.ID && p.VisibleFor(app) }, func() {
+					p.View(app, reg)
+				}, func() {})
+			}
+		})
 	})
 }
 

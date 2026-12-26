@@ -11,6 +11,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/bridge"
+	"rove-native/internal/feature/continuechat"
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
 	"rove-native/internal/state"
@@ -163,6 +164,12 @@ func taskMenu(app *state.App, a *actions, it Item) func(m *ui.Menu) {
 			title = task.Name()
 		}
 		m.Item(i18n.T("sessions.menuRename")).OnClick(func() { a.openRename(it.ID, title) })
+		if ok && canContinueFork(task) {
+			m.Item(i18n.T("sessions.menuContinue")).OnClick(func() { continuechat.OpenFork(app, it.ID) })
+		}
+		if ok && canRunAgain(task) {
+			m.Item(i18n.T("sessions.menuRunAgain")).OnClick(func() { continuechat.OpenRunAgain(app, it.ID) })
+		}
 		if ok && task.Pinned {
 			m.Item(i18n.T("sessions.menuUnpin")).OnClick(func() { a.togglePin(it.ID, false) })
 		} else {
@@ -270,4 +277,29 @@ func renameDialog(a *actions) {
 			})
 		})
 	})
+}
+
+func canContinueFork(task bridge.TaskRow) bool {
+	if task.Archived || task.Deleting {
+		return false
+	}
+	ownsBranch := task.OwnsBranch != nil && *task.OwnsBranch
+	ownsCode := task.Kind == "task" || (task.WorkspaceOn != "" && ownsBranch)
+	if !ownsCode || task.NoProject || task.NoWorktree {
+		return false
+	}
+	if task.Machine != nil && task.Machine.Stale {
+		return false
+	}
+	if task.WorkspaceOn != "" && !ownsBranch {
+		return false
+	}
+	return true
+}
+
+func canRunAgain(task bridge.TaskRow) bool {
+	if task.Archived || task.Deleting || !task.HasPrompt {
+		return false
+	}
+	return !(task.Machine != nil && task.WorkspaceOn != "")
 }

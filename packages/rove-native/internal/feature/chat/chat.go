@@ -303,10 +303,19 @@ func threadList(app *state.App, m *Model) {
 			})
 			return false
 		})
+		ss := searchFor(m)
 		holder.Children(func() {
 			list = ui.List(m.Entries, func(e *Entry) string { return e.Key }, func(e *Entry, _ ui.ListRow) {
 				ui.Column().Style(s.Width(s.Fill), s.Align(s.Center)).Children(func() {
-					ui.Column().Style(s.Width(s.Fill), s.MaxWidth(768)).Children(func() {
+					ui.Column().Style(
+						s.Width(s.Fill), s.MaxWidth(768), s.Radius(8),
+						s.Background(func() s.Color {
+							if ss.focus.Get() == e.Key {
+								return app.Palette.Get().Accent.Alpha(0.14)
+							}
+							return s.Transparent
+						}),
+					).Children(func() {
 						entryRow(app, m, e)
 					})
 				})
@@ -323,6 +332,23 @@ func threadList(app *state.App, m *Model) {
 			if preserve {
 				list.ScrollTo(first, s.Start)
 			}
+			if idx := ss.scrollIndex.Peek(); idx >= 0 {
+				ui.AfterFrame(func() {
+					if list != nil && list.Valid() {
+						list.ScrollTo(idx, s.Center)
+					}
+					ss.scrollIndex.Set(-1)
+				})
+			}
+		})
+		ui.Watch(ss.scrollIndex.Get, func(idx, prev int) {
+			if idx < 0 || idx == prev {
+				return
+			}
+			if list != nil && list.Valid() {
+				list.ScrollTo(idx, s.Center)
+			}
+			ss.scrollIndex.Set(-1)
 		})
 		frames := 0
 		ui.OnFrame(func(ui.Frame) bool {
@@ -463,8 +489,12 @@ func entryActions(app *state.App, m *Model, e *Entry, hovered, focused *ui.Signa
 				)
 			})
 		}
+		anchor := s.Left(0)
+		if e.Role == "user" {
+			anchor = s.Right(0)
+		}
 		ui.Row().Key("chat-actions:"+e.Key).Style(
-			s.Position(s.Absolute), s.Right(0), s.Bottom(-22), s.Gap(2), s.Align(s.Center),
+			s.Position(s.Absolute), anchor, s.Bottom(-22), s.Gap(2), s.Align(s.Center),
 			s.Opacity(func() float32 {
 				if hovered.Get() || focused.Get() {
 					return 1
@@ -478,6 +508,9 @@ func entryActions(app *state.App, m *Model, e *Entry, hovered, focused *ui.Signa
 				}
 			})
 			action("reply", "chat.quote", "quote", func() { m.QuoteEntry(e.Key) })
+			ui.Show(func() bool { return e.ForkRef != nil && e.ForkRef.Get() != "" }, func() {
+				action("git-fork", "chat.fork", "fork", func() { m.ForkEntry(e) })
+			}, func() {})
 		})
 	}, func() {})
 }
@@ -708,6 +741,12 @@ func toolsSection(app *state.App, m *Model, e *Entry) {
 
 func toolsFold(app *state.App, m *Model, e *Entry, tools []Tool, earlier bool) {
 	open := ui.NewSignal(false)
+	ui.Column().Style(s.Width(s.Fill), s.Gap(0)).Children(func() {
+		toolsFoldBody(app, m, e, tools, earlier, open)
+	})
+}
+
+func toolsFoldBody(app *state.App, m *Model, e *Entry, tools []Tool, earlier bool, open *ui.Signal[bool]) {
 	ui.Watch(open.Get, func(v, prev bool) {
 		if v != prev && app.HoldPlace != nil {
 			app.HoldPlace()
@@ -759,7 +798,7 @@ func toolsFold(app *state.App, m *Model, e *Entry, tools []Tool, earlier bool) {
 		})
 	})
 	co.Panel(func(panel ui.Element) {
-		panel.Style(s.Width(s.Fill), s.Padding(4, 0, 4, 24), s.Gap(2))
+		panel.Style(s.Width(s.Fill), s.Padding(0, 0, 4, 24), s.Gap(2))
 		for _, t := range tools {
 			renderToolItem(app, m, t)
 		}
@@ -892,7 +931,7 @@ func liveAskRow(app *state.App, m *Model) {
 					Disabled(pending).
 					OnHover(skipHover.Set).
 					OnClick(func() { m.AnswerAsk(id, "deny") }).
-					Style(s.Width(28), s.Height(28), s.Padding(0), s.Radius(999),
+					Style(s.Width(24), s.Height(24), s.Padding(0), s.Radius(999), s.BorderWidth(0),
 						s.Background(func() s.Color {
 							if skipHover.Get() {
 								return app.Palette.Get().Hover
@@ -972,7 +1011,7 @@ func liveAskRow(app *state.App, m *Model) {
 				Disabled(pending).
 				OnHover(hovered.Set).
 				OnClick(func() { m.AnswerAsk(id, opt.Key) }).
-				Style(s.Width(s.Fill), s.Padding(8), s.Radius(8), s.Gap(8), s.Align(s.Start),
+				Style(s.Width(s.Fill), s.MinHeight(37), s.Padding(8, 12), s.Radius(8), s.Gap(8), s.Align(s.Start), s.BorderWidth(0),
 					s.Background(func() s.Color {
 						if hovered.Get() {
 							return app.Palette.Get().Hover
@@ -983,7 +1022,10 @@ func liveAskRow(app *state.App, m *Model) {
 				ui.Column().Style(s.Grow(1), s.Gap(2), s.Align(s.Start)).Children(func() {
 					ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center)).Children(func() {
 						if best {
-							ui.Text("★").Style(s.FontSize(bodySize(app)), s.TextColor(func() s.Color { return app.Palette.Get().Accent }))
+							icons.Icon("star-filled").Style(
+								s.Width(14), s.Height(14),
+								s.TextColor(func() s.Color { return app.Palette.Get().Accent }),
+							)
 						}
 						ui.Text(labelText).Style(
 							s.FontSize(bodySize(app)), s.FontWeight(weight), s.LineHeight(1.4),
@@ -1365,7 +1407,7 @@ func liveStatusRow(app *state.App, m *Model) {
 func composer(app *state.App, m *Model) {
 	h := m.composerHandle()
 	ui.Column().Style(
-		s.Width(s.Fill), s.Padding(8, 6, 21, 6), s.Align(s.Center),
+		s.Width(s.Fill), s.Padding(8, 6, 17, 6), s.Align(s.Center),
 	).Children(func() {
 		ui.Show(func() bool { return m.QuestionMoved != nil && m.QuestionMoved.Get() }, func() {
 			ui.Row().Key("chat-question-moved").Style(

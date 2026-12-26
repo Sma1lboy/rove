@@ -8,6 +8,8 @@ func init() {
 
 var zh = map[string]string{
 	"sessions.menuRename":             "重命名",
+	"sessions.menuContinue":           "继续聊天",
+	"sessions.menuRunAgain":           "再跑一次",
 	"sessions.menuPin":                "置顶",
 	"sessions.menuUnpin":              "取消置顶",
 	"sessions.menuArchive":            "归档",
@@ -22,7 +24,6 @@ var zh = map[string]string{
 	"sessions.notConnected":           "没有连上 rove，正在重连（连上后这里会自动刷新）",
 	"sessions.unread":                 "未读",
 	"sessions.empty":                  "还没有会话",
-	"sessions.tabClose":               "关闭标签页",
 	"sessions.newTask":                "新建会话",
 	"sessions.viewTitle":              "分组和排序",
 	"sessions.sortBy":                 "排序",
@@ -77,6 +78,8 @@ var zh = map[string]string{
 
 var en = map[string]string{
 	"sessions.menuRename":             "Rename",
+	"sessions.menuContinue":           "Continue chat",
+	"sessions.menuRunAgain":           "Run again",
 	"sessions.menuPin":                "Pin",
 	"sessions.menuUnpin":              "Unpin",
 	"sessions.menuArchive":            "Archive",
@@ -91,7 +94,6 @@ var en = map[string]string{
 	"sessions.notConnected":           "Not connected to rove — reconnecting (the view refreshes on its own)",
 	"sessions.unread":                 "Unread",
 	"sessions.empty":                  "No sessions yet",
-	"sessions.tabClose":               "Close tab",
 	"sessions.newTask":                "New session",
 	"sessions.viewTitle":              "Group and sort",
 	"sessions.sortBy":                 "Sort by",

@@ -141,7 +141,7 @@ func dayDivider(app *state.App, e *Entry) {
 	ui.Show(func() bool { return selectedChatsAsBot(app) && e.DayLabel.Get() != "" }, func() {
 		dc := dayClockFor(app)
 		ui.Row().Style(
-			s.Width(s.Fill), s.Justify(s.Center), s.PaddingTop(8), s.PaddingBottom(4),
+			s.Width(s.Fill), s.Justify(s.Center), s.PaddingTop(8), s.PaddingBottom(21),
 		).Children(func() {
 			ui.Text(func() string {
 				_ = dc.date.Get()

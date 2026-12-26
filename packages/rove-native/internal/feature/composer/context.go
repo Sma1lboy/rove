@@ -248,7 +248,7 @@ func contextChip(app *state.App, h feature.ComposerHandle) {
 	}, func() {
 		active := func() bool { return sc.contextOpen.Get() }
 		label := func() string {
-			pct := int(math.Round(contextPercent(sc.contextSig.Peek())))
+			pct := int(math.Round(contextPercent(sc.contextSig.Get())))
 			return strings.ReplaceAll(i18n.T("composer.contextOpen"), "{percent}", fmt.Sprintf("%d", pct))
 		}
 		var ring ui.Element
