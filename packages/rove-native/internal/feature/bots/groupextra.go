@@ -16,6 +16,7 @@ import (
 	"rove-native/internal/attach"
 	"rove-native/internal/avatar"
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 )
 
 type GroupThreadItem struct {
@@ -185,7 +186,7 @@ func (m *Model) loadThread(id, root string) {
 				return
 			}
 			if err != nil {
-				m.ThreadErr.Set(errorText(err))
+				m.ThreadErr.Set(kit.ErrorText(err))
 				m.ThreadLoaded.Set(true)
 				return
 			}
@@ -263,7 +264,7 @@ func (m *Model) AttachGroupPaths(paths []string) {
 		}
 		info, err := os.Stat(path)
 		if err != nil {
-			m.toast("error", errorText(err))
+			m.toast("error", kit.ErrorText(err))
 			continue
 		}
 		name := filepath.Base(path)
@@ -319,9 +320,9 @@ func (m *Model) AttachGroupPaths(paths []string) {
 			for _, res := range results {
 				if res.err != nil {
 					if res.err == attach.ErrTooLarge {
-						m.toastError(groupFill("bots.filesBig", "names", res.name))
+						m.toast("error", groupFill("bots.filesBig", "names", res.name))
 					} else {
-						m.toastError(errorText(res.err))
+						m.toast("error", kit.ErrorText(res.err))
 					}
 					continue
 				}
@@ -334,7 +335,7 @@ func (m *Model) AttachGroupPaths(paths []string) {
 					return append(append([]GroupFile(nil), old...), res.file)
 				})
 				if !added {
-					m.toastError(groupFill("bots.tooManyFiles", "limit", "5"))
+					m.toast("error", groupFill("bots.tooManyFiles", "limit", "5"))
 				}
 			}
 		})
@@ -365,7 +366,7 @@ func (m *Model) AttachGroupBytes(name string, data []byte) {
 			}
 			m.GroupUploading.Update(func(n int) int { return n - 1 })
 			if err != nil {
-				m.toastError(errorText(err))
+				m.toast("error", kit.ErrorText(err))
 				return
 			}
 			added := false
@@ -377,7 +378,7 @@ func (m *Model) AttachGroupBytes(name string, data []byte) {
 				return append(append([]GroupFile(nil), old...), GroupFile{Name: name, Path: uploaded, Kind: kind, Bytes: len(data)})
 			})
 			if !added {
-				m.toastError(groupFill("bots.tooManyFiles", "limit", "5"))
+				m.toast("error", groupFill("bots.tooManyFiles", "limit", "5"))
 			}
 		})
 	}()
@@ -396,18 +397,11 @@ func (m *Model) PasteGroupFiles() bool {
 	return false
 }
 
-func (m *Model) toastError(msg string) {
-	if m.ctx == nil {
-		return
-	}
-	m.ctx.AddToast(ui.Toast{ID: "bots-error", Type: "error", Title: msg})
-}
-
 func (m *Model) PickGroupFiles() {
 	go func() {
 		paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{Multiple: true})
 		if err != nil {
-			m.post(func() { m.toastError(errorText(err)) })
+			m.post(func() { m.toast("error", kit.ErrorText(err)) })
 			return
 		}
 		m.post(func() {

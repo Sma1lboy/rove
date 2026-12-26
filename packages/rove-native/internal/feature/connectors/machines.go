@@ -5,6 +5,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -38,16 +39,16 @@ func machineDeviceFlow(app *state.App, m *model, alias string, status *githubSta
 	case "failed":
 		ui.Column().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
 			errorLine(app, fill("connectors.githubLoginFailed", "error", login.Error))
-			secondaryButton(app, "machine-dismiss:"+alias, func() string { return i18n.T("connectors.githubDismiss") }, disabled, func() {
+			kit.Button(app, kit.ButtonProps{Key: "machine-dismiss:" + alias, Label: func() string { return i18n.T("connectors.githubDismiss") }, Disabled: disabled, OnClick: func() {
 				m.machineCancel(alias)
-			})
+			}})
 		})
 	case "syncing":
 		ui.Column().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
 			noteText(app, i18n.T("connectors.githubSyncing"))
-			secondaryButton(app, "machine-cancel:"+alias, func() string { return i18n.T("connectors.cancel") }, disabled, func() {
+			kit.Button(app, kit.ButtonProps{Key: "machine-cancel:" + alias, Label: func() string { return i18n.T("connectors.cancel") }, Disabled: disabled, OnClick: func() {
 				m.machineCancel(alias)
-			})
+			}})
 		})
 	default:
 		ui.Column().Style(
@@ -71,9 +72,9 @@ func machineDeviceFlow(app *state.App, m *model, alias string, status *githubSta
 				})
 				openURLButton(app, "machine-open-url:"+alias,
 					func() string { return fill("connectors.githubOpenUrl", "url", login.URL) }, login.URL)
-				secondaryButton(app, "machine-cancel:"+alias, func() string { return i18n.T("connectors.cancel") }, disabled, func() {
+				kit.Button(app, kit.ButtonProps{Key: "machine-cancel:" + alias, Label: func() string { return i18n.T("connectors.cancel") }, Disabled: disabled, OnClick: func() {
 					m.machineCancel(alias)
-				})
+				}})
 			})
 		})
 	}
@@ -89,10 +90,8 @@ func machinesCard(app *state.App, m *model, flash bool, example func()) ui.Eleme
 	return card(app, flash, func() {
 		cardHead(app, "device-desktop", i18n.T("connectors.machines"), i18n.T("connectors.machinesHint"))
 		ui.Row().Style(s.Wrap(true), s.Gap(10), s.Align(s.Center)).Children(func() {
-			secondaryButton(app, "machines-add", func() string { return i18n.T("connectors.machinesAdd") },
-				nil, m.machineAddOpen)
-			secondaryButton(app, "machines-refresh", func() string { return i18n.T("connectors.machinesRefresh") },
-				func() bool { return v.Refreshing }, m.loadMachines)
+			kit.Button(app, kit.ButtonProps{Key: "machines-add", Label: func() string { return i18n.T("connectors.machinesAdd") }, OnClick: m.machineAddOpen})
+			kit.Button(app, kit.ButtonProps{Key: "machines-refresh", Label: func() string { return i18n.T("connectors.machinesRefresh") }, Disabled: func() bool { return v.Refreshing }, OnClick: m.loadMachines})
 			if v.Refreshing {
 				noteText(app, i18n.T("connectors.refreshing"))
 			}
@@ -100,7 +99,7 @@ func machinesCard(app *state.App, m *model, flash bool, example func()) ui.Eleme
 		if v.Err != "" {
 			ui.Column().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
 				errorLine(app, fill("connectors.machinesFailed", "error", v.Err))
-				secondaryButton(app, "machines-retry", func() string { return i18n.T("connectors.retry") }, nil, m.loadMachines)
+				kit.Button(app, kit.ButtonProps{Key: "machines-retry", Label: func() string { return i18n.T("connectors.retry") }, OnClick: m.loadMachines})
 			})
 		}
 		if v.Notice != "" {
@@ -148,7 +147,7 @@ func machineAddress(rows []machineRow, alias string, local bool) string {
 }
 
 func machineRowView(app *state.App, m *model, v machinesView, gh ghView, alias, name string, local bool, rove string, index int) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	var probe *githubProbe
 	machineState := ""
 	if local {
@@ -197,12 +196,12 @@ func machineRowView(app *state.App, m *model, v machinesView, gh ghView, alias, 
 				noteText(app, i18n.T("connectors.refreshing"))
 			}
 			if !local {
-				moreMenu(app, "machine-more:"+alias, func() string {
+				kit.MoreMenu(app, "machine-more:"+alias, func() string {
 					return fill("connectors.machinesMore", "machine", name)
-				}, func() []menuAction {
+				}, func() []kit.MenuAction {
 					cur := m.Machines.Peek()
 					disabled := cur.Busy != ""
-					return []menuAction{
+					return []kit.MenuAction{
 						{Label: i18n.T("connectors.machinesRename"), Disabled: disabled, Run: func() {
 							m.machineRenameOpen(alias, name)
 						}},
@@ -228,10 +227,10 @@ func machineRowView(app *state.App, m *model, v machinesView, gh ghView, alias, 
 				switch status.Login.State {
 				case "failed":
 					errorLine(app, fill("connectors.githubLoginFailed", "error", status.Login.Error))
-					secondaryButton(app, "github-dismiss", func() string { return i18n.T("connectors.githubDismiss") }, disabled, m.githubCancel)
+					kit.Button(app, kit.ButtonProps{Key: "github-dismiss", Label: func() string { return i18n.T("connectors.githubDismiss") }, Disabled: disabled, OnClick: m.githubCancel})
 				case "syncing":
 					noteText(app, i18n.T("connectors.githubSyncing"))
-					secondaryButton(app, "github-cancel", func() string { return i18n.T("connectors.cancel") }, disabled, m.githubCancel)
+					kit.Button(app, kit.ButtonProps{Key: "github-cancel", Label: func() string { return i18n.T("connectors.cancel") }, Disabled: disabled, OnClick: m.githubCancel})
 				default:
 					ui.Row().Style(s.Wrap(true), s.Gap(8), s.Align(s.Center)).Children(func() {
 						if status.Login.Code != "" {
@@ -247,7 +246,7 @@ func machineRowView(app *state.App, m *model, v machinesView, gh ghView, alias, 
 						openURLButton(app, "github-open-url", func() string {
 							return fill("connectors.githubOpenUrl", "url", status.Login.URL)
 						}, status.Login.URL)
-						secondaryButton(app, "github-cancel", func() string { return i18n.T("connectors.cancel") }, disabled, m.githubCancel)
+						kit.Button(app, kit.ButtonProps{Key: "github-cancel", Label: func() string { return i18n.T("connectors.cancel") }, Disabled: disabled, OnClick: m.githubCancel})
 					})
 				}
 			} else {
