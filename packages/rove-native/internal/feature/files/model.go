@@ -68,6 +68,9 @@ type contentResult struct {
 	imgW      int
 	imgH      int
 	videoPath string
+	tempDir   string
+	encoding  string
+	fullPath  string
 	errMsg    string
 	decodeErr bool
 }
@@ -108,6 +111,13 @@ type fileContent struct {
 	diffBaseLoaded bool
 	web            *mygo.WebView
 	webDir         string
+	encoding       string
+	fullPath       string
+	epoch          int
+	mediaGen       int
+	diffSig        string
+	diffSeq        int
+	pickSig        *ui.Signal[string]
 }
 
 type session struct {
@@ -118,6 +128,8 @@ type session struct {
 	filesBusy  bool
 	filesErr   string
 	filesKey   string
+	filesGone  string
+	remaking   bool
 	files      []string
 	filesTrunc bool
 	index      treeIndex
@@ -126,10 +138,7 @@ type session struct {
 	treeSel    string
 
 	query         *ui.Signal[string]
-	nameMode      bool
-	nameQuery     *ui.Signal[string]
-	nameHits      []findHit
-	nameSeq       int
+	find          findState
 	searchSeq     int
 	searchCancel  func()
 	searchHits    []findHit
@@ -178,13 +187,14 @@ type session struct {
 	doc         docView
 	docSeq      int
 	docList     *ui.ListElement[docItem, string]
-	layout      *ui.Signal[int]
 	foldChoice  map[string]bool
 	marks       map[string]string
 	blockStates map[string]*blockState
 	pickedBase  string
 	turnPick    int
 	turnShown   *turnInfo
+
+	dui diffUI
 
 	menuOpen  *ui.Signal[bool]
 	menuPanel *ui.Signal[int]
@@ -209,7 +219,6 @@ type session struct {
 
 	root          string
 	recent        []string
-	searchOpen    bool
 	fileNotice    string
 	fileNoticeErr bool
 	mdFind        *ui.Signal[bool]
@@ -233,6 +242,8 @@ type Model struct {
 	noteDrafts map[string]*noteDraft
 	draftSeq   int
 	fileDrafts map[string]*fileDraft
+	picked     map[string]string
+	lastCtx    *ui.Context
 	taskID     string
 	panel      panelKind
 
@@ -248,13 +259,9 @@ type Model struct {
 	overlapCache map[string]overlapCacheRow
 	views        webview.Host
 
-	compareRev      *ui.Signal[int]
-	compareSig      string
-	compareAttempts []compareAttempt
-	compareGroup    string
-	compareBusy     bool
-	compareErr      string
-	compareNotice   string
+	cmp *compareState
+
+	saved diffSaved
 
 	edTheme *editor.Theme
 	mdOpts  markdown.Options
@@ -281,8 +288,9 @@ func modelFor(app *state.App) *Model {
 }
 
 func New(app *state.App) *Model {
-	m := &Model{app: app, sessions: map[string]*session{}, noteDrafts: map[string]*noteDraft{}, fileDrafts: map[string]*fileDraft{}, overlapCache: map[string]overlapCacheRow{}, compareRev: ui.NewSignal(0)}
+	m := &Model{app: app, sessions: map[string]*session{}, noteDrafts: map[string]*noteDraft{}, fileDrafts: map[string]*fileDraft{}, picked: map[string]string{}, overlapCache: map[string]overlapCacheRow{}}
 	m.setPalettes(app.Palettes.Peek())
+	m.restoreSaved()
 	app.Client.OnOpen(func() { m.dispatch(func() { m.reconnected() }) })
 	return m
 }
@@ -331,10 +339,8 @@ func (m *Model) session(id string) *session {
 			id:          id,
 			rev:         ui.NewSignal(0),
 			query:       ui.NewSignal(""),
-			nameQuery:   ui.NewSignal(""),
 			scope:       ui.NewSignal(scopeWorking),
 			ws:          ui.NewSignal(false),
-			layout:      ui.NewSignal(int(editor.DiffUnified)),
 			menuOpen:    ui.NewSignal(false),
 			menuPanel:   ui.NewSignal(panelScopes),
 			refQuery:    ui.NewSignal(""),
@@ -352,6 +358,7 @@ func (m *Model) session(id string) *session {
 			marks:       map[string]string{},
 			blockStates: map[string]*blockState{},
 		}
+		m.seedSession(s)
 		m.sessions[id] = s
 	}
 	return s
@@ -475,6 +482,7 @@ func taskStamp(app *state.App) string {
 
 func (m *Model) focus(id string, kind panelKind) {
 	if m.taskID != id {
+		m.leave(m.sessions[m.taskID])
 		m.lastTouch = time.Time{}
 	}
 	m.panel = kind
@@ -489,6 +497,7 @@ func (m *Model) focus(id string, kind panelKind) {
 		m.ensureTree(s)
 		m.ensureDiffFiles(s)
 		m.ensureChecks(s)
+		m.filesTick(s)
 		if s.opened != "" {
 			m.refreshContent(s)
 		}
@@ -504,6 +513,8 @@ func (m *Model) panelClosed(c *ui.Context) {
 	if c == nil || m.ctx != c {
 		return
 	}
+	m.lastCtx = c
+	m.leave(m.sessions[m.taskID])
 	m.stopPoll()
 	m.panel = panelNone
 	m.taskID = ""
@@ -556,6 +567,7 @@ func (m *Model) pollTick() {
 			m.loadTree(s, false)
 			m.loadDiffFiles(s, false)
 			m.refreshContent(s)
+			m.filesTick(s)
 		case panelChanges:
 			m.loadDiffFiles(s, false)
 			m.refreshDoc(s)
@@ -578,8 +590,9 @@ func (m *Model) touched() {
 	case panelFiles:
 		m.loadTree(s, false)
 		m.loadDiffFiles(s, true)
-		m.loadChecks(s, true)
+		m.loadChecks(s, false)
 		m.refreshContent(s)
+		m.refreshSearch(s, true)
 	case panelChanges:
 		m.loadDiffFiles(s, true)
 		m.requestDoc(s, true)

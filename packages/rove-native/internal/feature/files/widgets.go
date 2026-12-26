@@ -17,9 +17,14 @@ func errorInk(app *state.App) s.Color {
 
 // searchField is rove-web's ToolbarSearch: 32px high, 12px sans, 16px
 // magnifier at 12px, 12px clear mark at the end.
-func searchField(app *state.App, sig *ui.Signal[string], key, labelKey, placeholderKey string, onFocus func(bool), onEscapeEmpty func() bool) ui.Element {
+func searchField(app *state.App, sig *ui.Signal[string], key, labelKey, placeholderKey string, onFocus func(bool), onEscapeEmpty func() bool, extra ...func(ui.TextKey) bool) ui.Element {
+	return searchInput(app, sig, key, labelKey, placeholderKey, onFocus, onEscapeEmpty, extra...).Element
+}
+
+func searchInput(app *state.App, sig *ui.Signal[string], key, labelKey, placeholderKey string, onFocus func(bool), onEscapeEmpty func() bool, extra ...func(ui.TextKey) bool) *ui.TextInputElement {
 	sz := typeScale(app)
-	el := ui.TextInput(sig).
+	input := ui.TextInput(sig)
+	el := input.
 		Placeholder(func() string { return i18n.T(placeholderKey) }).
 		OnTextKey(func(k ui.TextKey) bool {
 			if k.Key == ui.KeyEscape && k.Mods == 0 {
@@ -28,6 +33,11 @@ func searchField(app *state.App, sig *ui.Signal[string], key, labelKey, placehol
 					return true
 				}
 				if onEscapeEmpty != nil && onEscapeEmpty() {
+					return true
+				}
+			}
+			for _, fn := range extra {
+				if fn(k) {
 					return true
 				}
 			}
@@ -74,7 +84,24 @@ func searchField(app *state.App, sig *ui.Signal[string], key, labelKey, placehol
 	if onFocus != nil {
 		el.OnFocus(onFocus)
 	}
-	return el
+	return input
+}
+
+func hoverRow(app *state.App, selected func() bool) ui.Element {
+	hovered := ui.NewSignal(false)
+	return ui.Row().Style(
+		s.Width(s.Fill), s.Align(s.Center), s.Radius(8), s.Cursor(s.CursorPointer),
+		s.Background(func() s.Color {
+			p := app.Palette.Get()
+			if selected != nil && selected() {
+				return p.Menu
+			}
+			if hovered.Get() {
+				return p.Hover
+			}
+			return s.Transparent
+		}),
+	).OnHover(hovered.Set)
 }
 
 // iconButton is rove-web's iconButton({small: true}): a 28px round clear

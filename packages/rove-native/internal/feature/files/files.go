@@ -16,7 +16,7 @@ import (
 func Register(r *feature.Registry) {
 	r.AddPage(feature.Page{
 		ID:    "compare",
-		Title: func() string { return i18n.Peek("compare.title") },
+		Title: func() string { return i18n.Peek("files.compare.title") },
 		Icon:  "file",
 		View:  compareView,
 	})
@@ -44,6 +44,20 @@ func Register(r *feature.Registry) {
 		Title:    func() string { return i18n.T("files.cmdChanges") },
 		Keywords: "changes diff panel",
 		Run:      togglePanel("changes"),
+	})
+	r.AddCommand(feature.Command{
+		ID:       "files.quickOpen",
+		Title:    func() string { return i18n.T("files.quickOpenTitle") },
+		Keywords: "open file quick",
+		Bindings: []string{"files.quickOpen"},
+		Run:      func(app *state.App) { requestQuick(app, wantQuickOpen) },
+	})
+	r.AddCommand(feature.Command{
+		ID:       "files.searchText",
+		Title:    func() string { return i18n.T("files.searchLabel") },
+		Keywords: "search grep text",
+		Bindings: []string{"files.searchText"},
+		Run:      func(app *state.App) { requestQuick(app, wantSearch) },
 	})
 	registerComposerBridge(r)
 }
@@ -123,12 +137,7 @@ func view(app *state.App, m *Model, kind panelKind) {
 }
 
 func filesBody(app *state.App, m *Model, sess *session) {
-	ui.Watch(sess.query.Get, func(q, _ string) {
-		if !sess.nameMode {
-			m.queryChanged(sess, q)
-		}
-	})
-	ui.Watch(sess.nameQuery.Get, func(q, _ string) { m.nameQueryChanged(sess, q) })
+	quickDialog(app, m, sess)
 	ui.Column().Style(
 		s.Grow(1), s.MinHeight(0), s.Width(s.Fill),
 		s.Padding(6, 4, 6, 2),
@@ -163,60 +172,48 @@ func filesBody(app *state.App, m *Model, sess *session) {
 }
 
 func filesTreeColumn(app *state.App, m *Model, sess *session) {
-	var input ui.Element
-	ui.Column().Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0)).Children(func() {
-		ui.Column().Style(s.Width(s.Fill), s.Padding(0, 0, 8, 0)).Children(func() {
-			ui.DynamicOn(func() string {
-				sess.rev.Get()
-				if sess.nameMode {
-					return "name"
-				}
-				return "content"
-			}, func(kind string) {
-				if kind == "name" {
-					searchField(app, sess.nameQuery, "files-name-search", "files.searchNameLabel", "files.searchNamePlaceholder",
-						func(bool) {}, func() bool { return false }).Ref(&input)
-					return
-				}
-				searchField(app, sess.query, "files-search", "files.searchLabel", "files.searchPlaceholder",
-					func(focused bool) { m.searchFocus(sess, focused) },
-					func() bool {
-						if sess.searchOpen {
-							sess.searchOpen = false
-							m.bump(sess)
-							return true
-						}
-						return false
-					}).Ref(&input)
-			})
-		})
+	ui.Column().Style(
+		s.Width(s.Fill), s.Grow(1), s.MinHeight(0),
+		s.Opacity(func() float32 {
+			if app.Conn.Get().Status != state.Open {
+				return 0.5
+			}
+			return 1
+		}),
+	).Children(func() {
+		input := searchHead(app, m, sess)
 		focusSearch := func() {
 			if input.Valid() {
 				input.Focus()
+				input.SetTextSelection(0, len([]rune(sess.query.Peek())))
 			}
 		}
 		keys.SetFocusTarget(app, keys.SurfaceFiles, focusSearch)
+		ui.Watch(func() int { sess.rev.Get(); return sess.find.want }, func(want, _ int) {
+			sess.find.want = wantNothing
+			switch want {
+			case wantSearch:
+				focusSearch()
+			case wantQuickOpen:
+				m.openQuick(sess, false)
+			}
+		})
 		ui.Show(func() bool { sess.rev.Get(); return sess.fileNotice != "" }, func() {
 			m.fileNoticeRow(app, sess)
 		}, func() {})
-		ui.Show(func() bool {
-			sess.rev.Get()
-			return sess.nameMode
+		ui.Show(func() bool { return sess.query.Get() != "" }, func() {
+			searchList(app, m, sess)
 		}, func() {
-			nameSearchList(app, m, sess)
-		}, func() {
-			ui.Show(func() bool {
-				sess.rev.Get()
-				return sess.query.Get() != "" || (sess.searchOpen && len(sess.recent) > 0)
-			}, func() {
-				searchList(app, m, sess)
-			}, func() {
-				filesChangesStrip(app, m, sess)
-				filesHead(app, m, sess, focusSearch)
-				ui.Show(func() bool { sess.rev.Get(); return sess.treeOpen }, func() {
+			filesChangesStrip(app, m, sess)
+			portsStrip(app, sess)
+			filesHead(app, m, sess)
+			ui.Show(func() bool { sess.rev.Get(); return sess.treeOpen }, func() {
+				ui.Show(func() bool { sess.rev.Get(); return m.folderGone(sess) }, func() {
+					folderGoneView(app, m, sess)
+				}, func() {
 					treeView(app, m, sess, focusSearch)
-				}, func() {})
-			})
+				})
+			}, func() {})
 		})
 	})
 }

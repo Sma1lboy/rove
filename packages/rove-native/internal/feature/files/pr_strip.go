@@ -87,22 +87,22 @@ func (m *Model) runPrAction(sess *session, task bridge.TaskRow, kind string) {
 			Outcome string `json:"outcome"`
 			Detail  string `json:"detail"`
 		}
+		target := m.engineTarget(task.ID)
 		m.async(func() error {
-			return m.do("task.fixChecks", map[string]any{"taskId": task.ID}, &res)
+			return m.do("task.fixChecks", target(), &res)
 		}, func(err error) {
-			if err != nil {
+			switch {
+			case err != nil && strings.Contains(err.Error(), "INPUT_TYPED"):
+				m.setFileNotice(sess, i18n.Peek("files.stripFixTyped"), true)
+			case err != nil:
 				m.setFileNotice(sess, errorText(err), true)
-				return
-			}
-			if res.Outcome == "none" {
+			case res.Outcome == "none":
 				m.setFileNotice(sess, i18n.Peek("files.stripFixNone"), true)
-				return
-			}
-			if res.Outcome == "unavailable" {
+			case res.Outcome == "unavailable":
+				m.setFileNotice(sess, strings.ReplaceAll(i18n.Peek("files.stripFixUnavailable"), "{detail}", res.Detail), true)
+			default:
 				m.setFileNotice(sess, i18n.Peek("files.stripFixSent"), false)
-				return
 			}
-			m.setFileNotice(sess, i18n.Peek("files.stripFixSent"), false)
 		})
 		return
 	}

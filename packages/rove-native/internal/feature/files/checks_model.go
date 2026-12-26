@@ -18,6 +18,7 @@ const (
 	toneSuccess = iota
 	toneWarning
 	toneAttention
+	toneMuted
 )
 
 func (m *Model) ensureChecks(s *session) {
@@ -42,6 +43,16 @@ func (m *Model) loadChecks(s *session, fresh bool) {
 		return m.do("pr.checks", args, &reply)
 	}, func(err error) {
 		s.checksBusy = false
+		had := s.checks != nil && s.checks.Outcome == "ok"
+		if had && (err != nil || reply.Outcome == "unavailable") {
+			why := reply.Detail
+			if err != nil {
+				why = errorText(err)
+			}
+			m.toast(fmt.Sprintf(i18n.Peek("files.checksUnavailable"), why))
+			m.bump(s)
+			return
+		}
 		if err != nil {
 			s.checksErr = errorText(err)
 			m.bump(s)
@@ -82,11 +93,11 @@ func (m *Model) toggleCheckLog(s *session, ck prCheck) {
 		return
 	}
 	entry.open = true
-	if entry.loading || entry.tail != "" || entry.msg != "" {
+	if entry.loading || entry.tail != "" {
 		m.bump(s)
 		return
 	}
-	entry.loading = true
+	entry.loading, entry.msg = true, ""
 	m.bump(s)
 	id, runID, job := s.id, *ck.RunID, ck.Name
 	var reply prCheckLogReply

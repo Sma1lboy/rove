@@ -30,9 +30,12 @@ type Report struct {
 }
 
 type Changes struct {
-	Added      int  `json:"added"`
-	Deleted    int  `json:"deleted"`
-	Unreadable bool `json:"unreadable"`
+	Added      int    `json:"added"`
+	Deleted    int    `json:"deleted"`
+	Unreadable bool   `json:"unreadable"`
+	Head       string `json:"head"`
+	Ahead      int    `json:"ahead"`
+	Behind     int    `json:"behind"`
 }
 
 type BotSaid struct {
@@ -40,6 +43,11 @@ type BotSaid struct {
 	From  string `json:"from"`
 	Fresh bool   `json:"fresh"`
 	Quiet bool   `json:"quiet"`
+}
+
+type AutoFixCi struct {
+	Attempts int  `json:"attempts"`
+	Stopped  bool `json:"stopped"`
 }
 
 type Machine struct {
@@ -89,15 +97,23 @@ type Task struct {
 	Report           *Report              `json:"report"`
 	Changes          *Changes             `json:"changes"`
 	BotSaid          *BotSaid             `json:"botSaid"`
+	HasPrompt        bool                 `json:"hasPrompt"`
+	PrChipStale      bool                 `json:"prChipStale"`
 	Deleting         bool                 `json:"deleting"`
 	ParentTaskID     string               `json:"parentTaskId"`
 	DispatcherTaskID string               `json:"dispatcherTaskId"`
 	Machine          *Machine             `json:"machine"`
 	BaseRef          string               `json:"baseRef"`
 	SharesWorkspace  string               `json:"sharesWorkspaceOf"`
+	Workspace        string               `json:"workspace"`
+	WorkspaceOn      string               `json:"workspaceOn"`
+	NoWorktree       bool                 `json:"noWorktree"`
+	AutoFixCi        *AutoFixCi           `json:"autoFixCi"`
 	GroupID          string               `json:"groupId"`
 	GroupTitle       string               `json:"groupTitle"`
 	Kept             bool                 `json:"kept"`
+	OwnsBranch       *bool                `json:"ownsBranch"`
+	PrChip           string               `json:"prChip"`
 	PR               *TaskPR              `json:"pr"`
 	SessionPRs       []TaskPR             `json:"sessionPrs"`
 	ExtraRepoCount   int                  `json:"extraRepoCount"`
@@ -127,13 +143,44 @@ func (t Task) Row() bridge.TaskRow {
 	if t.Engine != nil {
 		eng = &bridge.Engine{ID: t.Engine.ID, Name: t.Engine.Name, Protocol: t.Engine.Protocol}
 	}
-	return bridge.TaskRow{
+	row := bridge.TaskRow{
 		ID: t.ID, Title: t.Title, Label: t.Label, Branch: t.Branch, Repo: t.Repo, RepoID: t.RepoID,
 		Kind: t.Kind, Status: t.Status, Group: t.Group, Rank: t.Rank, Order: t.Order,
 		Pinned: t.Pinned, InboxBot: t.InboxBot, Routine: t.Routine, Archived: t.Archived,
 		NoProject: t.NoProject, Activity: t.Activity, RowStatus: rs, Engine: eng,
 		ParentTaskID: t.ParentTaskID, Connector: t.Connector, BotSaid: bs, Deleting: t.Deleting,
 		CreatedAt: t.CreatedAt, UpdatedAt: t.UpdatedAt,
+		Kept: t.Kept, NoWorktree: t.NoWorktree, BaseRef: t.BaseRef,
+		PrChip: t.PrChip, PrChipStale: t.PrChipStale, HasPrompt: t.HasPrompt,
+		WorkspaceOn: t.WorkspaceOn, OwnsBranch: t.OwnsBranch,
+	}
+	if t.Machine != nil {
+		row.Machine = &bridge.TaskMachine{ID: t.Machine.ID, Label: t.Machine.Label, Stale: t.Machine.Stale}
+	}
+	if t.PR != nil {
+		pr := t.PR.row()
+		row.PR = &pr
+	}
+	if t.SessionPRs != nil {
+		prs := make([]bridge.TaskPR, len(t.SessionPRs))
+		for i, pr := range t.SessionPRs {
+			prs[i] = pr.row()
+		}
+		row.SessionPRs = &prs
+	}
+	if c := t.Changes; c != nil {
+		added, deleted, ahead, behind := c.Added, c.Deleted, c.Ahead, c.Behind
+		row.Changes = &bridge.RowChanges{Added: &added, Deleted: &deleted, Ahead: &ahead, Behind: &behind, Head: c.Head, Unreadable: c.Unreadable}
+	}
+	return row
+}
+
+func (p TaskPR) row() bridge.TaskPR {
+	number, additions, deletions := p.Number, p.Additions, p.Deletions
+	return bridge.TaskPR{
+		Number: &number, URL: p.URL, Title: p.Title, Additions: &additions, Deletions: &deletions,
+		Lifecycle: p.Lifecycle, CheckState: p.CheckState, ReviewDecision: p.ReviewDecision,
+		Mergeable: p.Mergeable, MergeState: p.MergeState, BaseRef: p.BaseRef, HeadSha: p.HeadSHA,
 	}
 }
 

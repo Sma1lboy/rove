@@ -2,6 +2,7 @@ package files
 
 import (
 	"fmt"
+	"strings"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -11,7 +12,7 @@ import (
 	"rove-native/internal/theme"
 )
 
-func filesHead(app *state.App, m *Model, sess *session, focusSearch func()) {
+func filesHead(app *state.App, m *Model, sess *session) {
 	sz := typeScale(app)
 	hovered := ui.NewSignal(false)
 	ui.Row().Style(
@@ -44,13 +45,9 @@ func filesHead(app *state.App, m *Model, sess *session, focusSearch func()) {
 			sess.rev.Get()
 			return sess.treeOpen && len(sess.expanded) > 0
 		}, func() {
-			iconButton(app, "fold", "files.foldAll", "files-fold-all", func() { m.foldTree(sess) })
+			iconButton(app, "fold", "files.foldAll", "files-fold-all", func() { m.foldTreeKeeping(sess) })
 		}, func() {})
-		iconButton(app, "refresh", "files.refresh", "files-refresh", func() {
-			m.loadTree(sess, true)
-			m.ensureDiffFiles(sess)
-		})
-		iconButton(app, "file-search", "files.searchLabel", "files-search-open", focusSearch)
+		iconButton(app, "file-search", "files.quickOpenTitle", "files-quick-open", func() { m.openQuick(sess, false) })
 	})
 }
 
@@ -81,7 +78,7 @@ func treeView(app *state.App, m *Model, sess *session, focusSearch func()) {
 						ui.Show(func() bool { sess.rev.Get(); return sess.filesTrunc }, func() {
 							hintRow(app, func() string {
 								sess.rev.Get()
-								return fmt.Sprintf(i18n.T("files.truncated"), len(sess.files))
+								return fmt.Sprintf(i18n.T("files.truncated"), formatCount(len(sess.files)))
 							})
 						}, func() {})
 					})
@@ -108,6 +105,28 @@ func treeList(app *state.App, m *Model, sess *session, focusSearch func()) {
 	}).RowHeight(24).Overscan(8).
 		Label(func() string { return i18n.T("files.treeLabel") }).
 		Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill))
+	sess.find.focusTree = func() {
+		if box.Valid() {
+			box.Focus()
+		}
+	}
+	ui.Watch(func() string {
+		sess.rev.Get()
+		if sess.filesState != loadReady || !treeHas(sess, sess.opened) {
+			return ""
+		}
+		return sess.opened
+	}, func(shown, _ string) {
+		if shown == "" {
+			return
+		}
+		for i, r := range flattenTree(sess.index, sess.expanded, sess.fileStates) {
+			if r.path == shown {
+				list.Reveal(i, 0, 24)
+				return
+			}
+		}
+	})
 	ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).
 		Focusable().
 		Ref(&box).
@@ -118,7 +137,7 @@ func treeList(app *state.App, m *Model, sess *session, focusSearch func()) {
 }
 
 func (m *Model) treeKey(sess *session, k ui.KeyEvent, list *ui.ListElement[treeRow, string], focusSearch func()) bool {
-	if k.Mods != 0 && k.Mods&ui.Shift == 0 {
+	if k.Mods != 0 && !(k.Mods == ui.Shift && k.Key == ui.KeyD) {
 		return false
 	}
 	rows := flattenTree(sess.index, sess.expanded, sess.fileStates)
@@ -142,8 +161,12 @@ func (m *Model) treeKey(sess *session, k ui.KeyEvent, list *ui.ListElement[treeR
 		sess.treeSel = rows[i].path
 		m.bump(sess)
 		if list != nil {
-			list.ScrollTo(i, s.Start)
+			list.Reveal(i, 0, 24)
 		}
+	}
+	if k.Key == ui.KeyD && k.Mods == ui.Shift {
+		m.showChanges(sess, "")
+		return true
 	}
 	var row *treeRow
 	if at >= 0 {
@@ -205,7 +228,7 @@ func (m *Model) treeKey(sess *session, k ui.KeyEvent, list *ui.ListElement[treeR
 		if row.dir {
 			path += "/"
 		}
-		m.attachToPrompt(sess, "@"+path+" ")
+		m.askText(sess, "@"+path+" ")
 		return true
 	}
 	if k.Key == ui.KeyO && !row.dir {
@@ -213,34 +236,32 @@ func (m *Model) treeKey(sess *session, k ui.KeyEvent, list *ui.ListElement[treeR
 		return true
 	}
 	if k.Key == ui.KeyD {
-		sess.scope.Set(scopeWorking)
-		sess.locatePath = row.path
-		m.bump(sess)
-		m.app.RightPanel.Set("changes")
+		m.showChanges(sess, row.path)
 		return true
 	}
 	return false
 }
 
+func (m *Model) showChanges(sess *session, path string) {
+	if sess.diffNotRepo {
+		return
+	}
+	sess.scope.Set(scopeWorking)
+	sess.locatePath = path
+	m.bump(sess)
+	m.app.RightPanel.Set("changes")
+}
+
+func (m *Model) foldTreeKeeping(sess *session) {
+	sess.treeSel, _, _ = strings.Cut(sess.treeSel, "/")
+	m.foldTree(sess)
+}
+
 func treeRowView(app *state.App, m *Model, sess *session, r treeRow, focus func()) {
 	sz := typeScale(app)
-	hovered := ui.NewSignal(false)
-	row := ui.Row().Style(
-		s.Height(24), s.Width(s.Fill), s.Align(s.Center), s.Gap(8), s.Radius(8),
-		s.Padding(0, 7, 0, 6+float32(r.depth)*14),
-		s.Cursor(s.CursorPointer),
-		s.Background(func() s.Color {
-			p := app.Palette.Get()
-			sess.rev.Get()
-			if sess.treeSel == r.path {
-				return p.Menu
-			}
-			if hovered.Get() {
-				return p.Hover
-			}
-			return s.Transparent
-		}),
-	).OnHover(hovered.Set).
+	row := hoverRow(app, func() bool { sess.rev.Get(); return sess.treeSel == r.path }).Style(
+		s.Height(24), s.Gap(8), s.Padding(0, 7, 0, 6+float32(r.depth)*14),
+	).
 		Key("file:" + r.path).
 		Role(ui.RoleButton).
 		Label(func() string {
@@ -290,45 +311,6 @@ func treeRowView(app *state.App, m *Model, sess *session, r treeRow, focus func(
 			)
 		}, func() {})
 	})
-}
-
-func recentRowView(app *state.App, m *Model, sess *session, p string) {
-	sz := typeScale(app)
-	hovered := ui.NewSignal(false)
-	name, dir := splitPath(p)
-	ui.Row().Style(
-		s.Height(28), s.Width(s.Fill), s.Align(s.Center), s.Gap(8), s.Radius(8),
-		s.Padding(0, 7, 0, 30), s.Cursor(s.CursorPointer),
-		s.Background(func() s.Color {
-			if hovered.Get() {
-				return app.Palette.Get().Hover
-			}
-			return s.Transparent
-		}),
-	).OnHover(hovered.Set).
-		Key("recent:" + p).
-		Role(ui.RoleButton).
-		Label(p).
-		Tooltip(p).
-		OnClick(func() { m.openFile(sess, p) }).
-		Children(func() {
-			ui.Text(name).Style(
-				s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.SingleLine(true),
-				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
-			)
-			if dir != "" {
-				ui.Text(dir).Style(
-					s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.Grow(1), s.SingleLine(true),
-					s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
-				)
-			} else {
-				ui.Box().Style(s.Grow(1))
-			}
-			ui.Text(func() string { return i18n.T("files.recent") }).Style(
-				s.FontSize(sz.Meta), s.NoShrink(true),
-				s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
-			)
-		})
 }
 
 func (m *Model) fileNoticeRow(app *state.App, sess *session) ui.Element {
