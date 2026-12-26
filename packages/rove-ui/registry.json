@@ -827,6 +827,11 @@
           "target": "@ui/rove/dialog.tsx"
         },
         {
+          "path": "src/dialog-parts/layer.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/dialog-parts/layer.ts"
+        },
+        {
           "path": "src/dialog-recipes.ts",
           "type": "registry:ui",
           "target": "@ui/rove/dialog-recipes.ts"
@@ -995,6 +1000,11 @@
           "path": "src/sheet.tsx",
           "type": "registry:ui",
           "target": "@ui/rove/sheet.tsx"
+        },
+        {
+          "path": "src/dialog-parts/layer.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/dialog-parts/layer.ts"
         },
         {
           "path": "src/haptic.ts",
@@ -2421,6 +2431,11 @@
           "path": "src/forms/command.tsx",
           "type": "registry:ui",
           "target": "@ui/rove/forms/command.tsx"
+        },
+        {
+          "path": "src/dialog-parts/layer.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/dialog-parts/layer.ts"
         },
         {
           "path": "src/forms/popup.ts",

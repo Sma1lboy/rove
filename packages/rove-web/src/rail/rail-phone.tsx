@@ -33,6 +33,7 @@ import { PrChip } from "../review/pr-chip.tsx"
 import { type RoutinesReply, routineNeedsYou } from "../routines/routines-data.ts"
 import { useMode } from "../sessions/task-colors.ts"
 import { appShell } from "../shell/app-shell.ts"
+import { beginLayer, hasPrePushed, layerDepth, takePrePushed } from "../shell/back/layers.ts"
 import {
   backToTasks,
   enterWorkspace,
@@ -328,12 +329,20 @@ export function PhoneTabs({ model }: { model: AppModel }) {
     count: counts[id],
     dot: id === "more" && (skillGap || chatsDown !== null),
     lead: id === "new",
-    onClick: go[id],
+    onClick: () => {
+      go[id]()
+      takePrePushed()
+    },
   }))
+  const beforePress = (tab: PhoneTab) => {
+    if (tab.id === current || hasPrePushed()) return
+    const depth = layerDepth()
+    if (depth === 0 || (tab.id === "new" && depth === 1 && (pageOn === "inbox" || pageOn === "more"))) beginLayer()
+  }
   return (
     <>
       <div className={chatAtMenu(task, selection.tabId, view) ? "touch:hidden" : "contents"}>
-        <PhoneTabBar label={t("rail.tabs.label")} tabs={tabs} />
+        <PhoneTabBar label={t("rail.tabs.label")} tabs={tabs} beforePress={beforePress} />
       </div>
     </>
   )

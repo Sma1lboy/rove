@@ -1,8 +1,9 @@
 import { OVERLAY_BASE } from "@sma1lboy/rove-ui/dialog-recipes.ts"
 import { GROW } from "@sma1lboy/rove-ui/grow.ts"
+import { PHONE_TOP_COVER } from "../pages/settings.ts"
 
 export const nbOverlay = (covered: boolean): string =>
-  `${OVERLAY_BASE} top-(--vvt,0px) bottom-auto h-(--vvh,100dvh) pt-0! ${covered ? "bg-background" : "bg-transparent"}`
+  `${OVERLAY_BASE} top-(--vvt,0px) bottom-auto h-(--vvh,100dvh) pt-0! ${PHONE_TOP_COVER} ${covered ? "bg-background" : "bg-transparent"}`
 export const NB_SCREEN =
   "dialog m-0 flex h-full max-h-none w-screen translate-x-[var(--back-x,0px)] max-w-none flex-col overflow-x-hidden border-0 bg-background p-0 text-inherit focus:outline-none motion-safe:animate-sheet-in [.is-leaving_&]:animate-sheet-out"
 export const NB_TOP = "flex-none px-3 pt-[calc(env(safe-area-inset-top)+--spacing(1))]"

@@ -3,6 +3,7 @@ import { type ReactNode, type RefObject, useEffect, useRef, useState } from "rea
 import { createPortal, flushSync } from "react-dom"
 import { Button, type ButtonTone } from "./button"
 import { codeText } from "./code-text"
+import { useOverlayLayer } from "./dialog-parts/layer"
 import { showField, useTypedFields } from "./dialog-parts/typed-fields"
 import {
   ACTIONS,
@@ -165,6 +166,7 @@ export function DialogShell(
 ) {
   const ref = useRef<HTMLDialogElement>(null)
   const overlay = useRef<HTMLDivElement>(null)
+  useOverlayLayer(overlay)
   const close = props.onClose
   const onClose = useRef(close)
   onClose.current = close

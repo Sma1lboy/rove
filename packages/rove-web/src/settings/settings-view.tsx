@@ -1,4 +1,5 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { useOverlayLayer } from "@sma1lboy/rove-ui/dialog-parts/layer.ts"
 import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
 import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
 import {
@@ -15,6 +16,7 @@ import { workspaceText } from "../keys/keymap-text.ts"
 import { lastReply, requestRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
 import { backPanel, backSwiping } from "../shell/back/back-swipe.ts"
+import { beforeLayer } from "../shell/back/layers.ts"
 import { narrowPane, useNarrow } from "../shell/layout.ts"
 import { useStore } from "../store.ts"
 import { composing } from "../terminal/composer/ime.ts"
@@ -241,6 +243,8 @@ export function SettingsDialog({
   const engines = useSearchEngines(model.client)
   const searchRef = useRef<HTMLInputElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
+  const overlayRef = useRef<HTMLDivElement>(null)
+  useOverlayLayer(overlayRef)
   const narrow = useNarrow()
 
   const searching = query.trim() !== ""
@@ -254,6 +258,7 @@ export function SettingsDialog({
   }
 
   const pickResult = (hit: WebSettingHit) => {
+    if (!searching) beforeLayer()
     clearSearch()
     setView({ section: hit.section, drilled: true })
     setHighlight((prev) => ({ section: hit.section, id: hit.id, seq: (prev?.seq ?? 0) + 1 }))
@@ -328,6 +333,7 @@ export function SettingsDialog({
       inputRef={searchRef}
       query={query}
       onChange={(next) => {
+        if (query.trim() === "" && next.trim() !== "") beforeLayer()
         setQuery(next)
         setSelected(0)
       }}
@@ -336,13 +342,19 @@ export function SettingsDialog({
   )
 
   return (
-    <div className={SETTINGS_OVERLAY} onMouseDown={(e) => e.target === e.currentTarget && closeDialog()}>
+    <div
+      ref={overlayRef}
+      className={SETTINGS_OVERLAY}
+      onMouseDown={(e) => e.target === e.currentTarget && closeDialog()}
+    >
       <dialog
         ref={narrow && !view.drilled ? backPanel(closeDialog) : undefined}
         tabIndex={-1}
         open
         className={SETTINGS_DIALOG}
         aria-label={t("settings.title")}
+        data-settings-view={view.drilled ? "section" : "list"}
+        data-settings-search={!view.drilled && searching ? "on" : undefined}
         onKeyDown={blurSettingsField}
       >
         {!narrow && (
@@ -372,6 +384,7 @@ export function SettingsDialog({
               onClick: closeDialog,
             }}
             onPick={(id) => {
+              if (!searching) beforeLayer()
               clearSearch()
               setView({ section: id, drilled: true })
             }}
