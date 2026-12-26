@@ -7,7 +7,6 @@ func init() {
 }
 
 var zh = map[string]string{
-	"chat.pageTitle":         "聊天",
 	"chat.noTranscript":      "还没有对话内容。",
 	"chat.terminalNoHistory": "这个引擎没有 Rove 能读取的历史记录，显示的是它的终端末尾。",
 	"chat.subscribeFailed":   "实时更新已断开：",
@@ -81,10 +80,23 @@ var zh = map[string]string{
 	"chat.liveUnavailable":   "实时状态不可用：%s",
 	"chat.copyCode":          "复制代码",
 	"chat.copyDone":          "已复制",
+	"chat.copy":              "复制",
+	"chat.quote":             "引用回复",
+	"chat.gateSkip":          "跳过",
+	"chat.gateFailed":        "没发出去：%s",
+	"chat.gateKept":          "已记下；引擎没在运行，下次发消息时一并送达。",
+	"chat.gateAnswered":      "已回答：%s",
+	"chat.gateNotArrived":    "这条没有送到 agent",
+	"chat.gateUnsure":        "这条可能没送到 agent",
+	"chat.gateMayRepeat":     "对方可能已经收到",
+	"chat.gateResend":        "重发",
+	"chat.today":             "今天 %s",
+	"chat.yesterday":         "昨天 %s",
+	"chat.monthDay":          "%d月%d日",
+	"chat.dayAt":             "%s %s",
 }
 
 var en = map[string]string{
-	"chat.pageTitle":         "Chat",
 	"chat.noTranscript":      "Nothing said yet.",
 	"chat.terminalNoHistory": "This engine keeps no history Rove can read. Showing its terminal tail.",
 	"chat.subscribeFailed":   "Live updates stopped: ",
@@ -158,4 +170,18 @@ var en = map[string]string{
 	"chat.liveUnavailable":   "Live status unavailable: %s",
 	"chat.copyCode":          "Copy code",
 	"chat.copyDone":          "Copied",
+	"chat.copy":              "Copy",
+	"chat.quote":             "Quote in reply",
+	"chat.gateSkip":          "Skip",
+	"chat.gateFailed":        "Couldn't send: %s",
+	"chat.gateKept":          "Saved; the engine isn't running and will get it with its next message.",
+	"chat.gateAnswered":      "Answered: %s",
+	"chat.gateNotArrived":    "This did not reach the agent",
+	"chat.gateUnsure":        "This may not have reached the agent",
+	"chat.gateMayRepeat":     "The other side may already have it",
+	"chat.gateResend":        "Send again",
+	"chat.today":             "Today %s",
+	"chat.yesterday":         "Yesterday %s",
+	"chat.monthDay":          "%d月%d日",
+	"chat.dayAt":             "%s %s",
 }

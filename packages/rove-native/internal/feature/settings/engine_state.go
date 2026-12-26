@@ -91,23 +91,24 @@ func engineHealthOf(e engineInfo) (string, engineTone) {
 }
 
 type engineState struct {
-	app      *state.App
-	ctx      *ui.Context
-	data     *ui.Signal[enginesData]
-	loaded   *ui.Signal[int]
-	err      *ui.Signal[string]
-	order    *ui.Signal[[]string]
-	expanded *ui.Signal[string]
-	editOpen *ui.Signal[bool]
-	editKind *ui.Signal[string]
-	editID   *ui.Signal[string]
-	editName *ui.Signal[string]
-	editText *ui.Signal[string]
-	editErr  *ui.Signal[string]
-	mu       sync.Mutex
-	started  bool
-	loading  bool
-	pending  bool
+	app              *state.App
+	ctx              *ui.Context
+	data             *ui.Signal[enginesData]
+	loaded           *ui.Signal[int]
+	err              *ui.Signal[string]
+	order            *ui.Signal[[]string]
+	expanded         *ui.Signal[string]
+	editOpen         *ui.Signal[bool]
+	editKind         *ui.Signal[string]
+	editID           *ui.Signal[string]
+	editName         *ui.Signal[string]
+	editText         *ui.Signal[string]
+	editErr          *ui.Signal[string]
+	integrationsBusy *ui.Signal[bool]
+	mu               sync.Mutex
+	started          bool
+	loading          bool
+	pending          bool
 }
 
 func enginesFor(m *model) *engineState {
@@ -120,18 +121,19 @@ func enginesFor(m *model) *engineState {
 
 func newEngineState(app *state.App) *engineState {
 	return &engineState{
-		app:      app,
-		data:     ui.NewSignalFunc(enginesData{}, nil),
-		loaded:   ui.NewSignal(0),
-		err:      ui.NewSignal(""),
-		order:    ui.NewSignalFunc([]string(nil), nil),
-		expanded: ui.NewSignal(""),
-		editOpen: ui.NewSignal(false),
-		editKind: ui.NewSignal(""),
-		editID:   ui.NewSignal(""),
-		editName: ui.NewSignal(""),
-		editText: ui.NewSignal(""),
-		editErr:  ui.NewSignal(""),
+		app:              app,
+		data:             ui.NewSignalFunc(enginesData{}, nil),
+		loaded:           ui.NewSignal(0),
+		err:              ui.NewSignal(""),
+		order:            ui.NewSignalFunc([]string(nil), nil),
+		expanded:         ui.NewSignal(""),
+		editOpen:         ui.NewSignal(false),
+		editKind:         ui.NewSignal(""),
+		editID:           ui.NewSignal(""),
+		editName:         ui.NewSignal(""),
+		editText:         ui.NewSignal(""),
+		editErr:          ui.NewSignal(""),
+		integrationsBusy: ui.NewSignal(false),
 	}
 }
 
@@ -360,6 +362,54 @@ func (es *engineState) saveEdit() {
 	})
 }
 
+func (es *engineState) runIntegrations(op string) {
+	if es.integrationsBusy.Peek() {
+		return
+	}
+	es.integrationsBusy.Set(true)
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+		defer cancel()
+		var out map[string]any
+		err := es.app.Client.Request(ctx, op, nil, &out)
+		es.app.Post(func() {
+			es.integrationsBusy.Set(false)
+			if err != nil {
+				es.toast(errorText(err))
+			}
+			go es.load()
+		})
+	}()
+}
+
+func (es *engineState) installCommand(command string) {
+	cmd := strings.TrimSpace(command)
+	if cmd == "" {
+		return
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		var scratch struct {
+			TaskID string `json:"taskId"`
+		}
+		if err := es.app.Client.Request(ctx, "task.openScratch", nil, &scratch); err != nil {
+			es.app.Post(func() { es.toast(errorText(err)) })
+			return
+		}
+		if scratch.TaskID == "" {
+			return
+		}
+		if err := es.app.Client.Request(ctx, "tab.new", map[string]any{
+			"taskId": scratch.TaskID, "kind": "shell", "own": true, "type": cmd,
+		}, nil); err != nil {
+			es.app.Post(func() { es.toast(errorText(err)) })
+			return
+		}
+		es.app.Post(func() { es.app.Select(scratch.TaskID) })
+	}()
+}
+
 func (es *engineState) installSkill() {
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
@@ -377,7 +427,7 @@ func (es *engineState) installSkill() {
 			if reply.Error != nil && *reply.Error != "" {
 				es.toast(*reply.Error)
 			} else {
-				es.notify(i18n.T("settings.engines.skillInstalledToast"))
+				es.notify(i18n.Peek("settings.engines.skillInstalledToast"))
 			}
 			go es.load()
 		})

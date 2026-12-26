@@ -22,6 +22,14 @@ func tf(key string, pairs ...string) string {
 	return s
 }
 
+func tfp(key string, pairs ...string) string {
+	s := i18n.Peek(key)
+	for i := 0; i+1 < len(pairs); i += 2 {
+		s = strings.ReplaceAll(s, "{"+pairs[i]+"}", pairs[i+1])
+	}
+	return s
+}
+
 var zh = map[string]string{
 	"settings.title":                 "设置",
 	"settings.back":                  "返回会话",
@@ -75,6 +83,8 @@ var zh = map[string]string{
 	"settings.general.tabStrip_never":            "关闭 — 标签在左侧树里",
 	"settings.general.tabStrip_multipleOnly":     "仅 2 个以上标签时显示",
 	"settings.general.tabStrip_always":           "始终显示",
+	"settings.general.keyHints":                  "键盘提示",
+	"settings.general.keyHintsHint":              "状态栏里的命令键和帮助键提醒。",
 	"settings.general.worktree":                  "Worktree 位置",
 	"settings.general.worktreeHint":              "新会话的 worktree 建在哪里。",
 	"settings.general.worktree_default":          "默认 ~/.rove/worktrees",
@@ -156,6 +166,9 @@ var zh = map[string]string{
 	"settings.appearance.runningTitle":            "运行中标题",
 	"settings.appearance.runningTitle_shimmer":    "流光",
 	"settings.appearance.runningTitle_still":      "静止",
+	"settings.appearance.workingBorder":           "运行中边框",
+	"settings.appearance.workingBorder_flow":      "流动渐变",
+	"settings.appearance.workingBorder_still":     "静止",
 	"settings.appearance.splitStyle":              "分屏面板",
 	"settings.appearance.split_line":              "单线分隔",
 	"settings.appearance.split_box":               "方框边框",
@@ -232,6 +245,17 @@ var zh = map[string]string{
 	"settings.engines.namePlaceholder":        "显示名称（留空 = 默认）",
 	"settings.engines.rename":                 "重命名",
 	"settings.engines.reset":                  "恢复默认",
+	"settings.engines.remove":                 "移除",
+	"settings.engines.install":                "安装",
+	"settings.engines.integrationsTitle":      "引擎接入",
+	"settings.engines.integrationsHint":       "装了钩子，标签页会即时显示工作、等待、完成。",
+	"settings.engines.integrationsSummary":    "已安装 {installed}/{total}",
+	"settings.engines.integrationsInstall":    "安装缺失的（{count}）",
+	"settings.engines.integrationsUpToDate":   "全部已是最新",
+	"settings.engines.integrationsRemove":     "全部移除（{count}）",
+	"settings.engines.permissionTitle":        "权限",
+	"settings.engines.permissionBypass":       "跳过权限确认",
+	"settings.engines.permissionBypassHint":   "启动引擎时带上跳过权限确认的参数，启动命令里已选权限模式的除外。",
 	"settings.engines.save":                   "保存",
 	"settings.engines.cancel":                 "取消",
 	"settings.engines.command":                "启动命令",
@@ -389,6 +413,13 @@ var zh = map[string]string{
 
 	"settings.mods.installed":          "已安装",
 	"settings.mods.builtin":            "内置",
+	"settings.mods.market":             "模组市场",
+	"settings.mods.marketOffline":      "连不上 GitHub 搜索，只列出了 Rove 官方的模组。",
+	"settings.mods.marketEmpty":        "没有可安装的模组。",
+	"settings.mods.installedTag":       "已安装",
+	"settings.mods.review":             "查看并安装",
+	"settings.mods.byRove":             "Rove 官方",
+	"settings.mods.stars":              "★ {stars}",
 	"settings.mods.enabled":            "启用 {name}",
 	"settings.mods.none":               "还没有安装模组。",
 	"settings.mods.remove":             "移除",
@@ -578,6 +609,8 @@ var en = map[string]string{
 	"settings.general.tabStrip_never":            "Off — the sidebar tree lists tabs",
 	"settings.general.tabStrip_multipleOnly":     "Only with 2+ tabs",
 	"settings.general.tabStrip_always":           "Always",
+	"settings.general.keyHints":                  "Keyboard hints",
+	"settings.general.keyHintsHint":              "The status-bar reminder of the command and help keys.",
 	"settings.general.worktree":                  "Worktree location",
 	"settings.general.worktreeHint":              "Where worktrees for new sessions are created.",
 	"settings.general.worktree_default":          "Default ~/.rove/worktrees",
@@ -659,6 +692,9 @@ var en = map[string]string{
 	"settings.appearance.runningTitle":            "Running title",
 	"settings.appearance.runningTitle_shimmer":    "Shimmer",
 	"settings.appearance.runningTitle_still":      "Still",
+	"settings.appearance.workingBorder":           "Working border",
+	"settings.appearance.workingBorder_flow":      "Flowing gradient",
+	"settings.appearance.workingBorder_still":     "Still",
 	"settings.appearance.splitStyle":              "Split panes",
 	"settings.appearance.split_line":              "Divider line",
 	"settings.appearance.split_box":               "Box frames",
@@ -735,6 +771,17 @@ var en = map[string]string{
 	"settings.engines.namePlaceholder":        "Display name (blank = default)",
 	"settings.engines.rename":                 "Rename",
 	"settings.engines.reset":                  "Reset to defaults",
+	"settings.engines.remove":                 "Remove",
+	"settings.engines.install":                "Install",
+	"settings.engines.integrationsTitle":      "Engine integrations",
+	"settings.engines.integrationsHint":       "Hooks let a tab show working, waiting or done at once.",
+	"settings.engines.integrationsSummary":    "{installed} of {total} installed",
+	"settings.engines.integrationsInstall":    "Install missing ({count})",
+	"settings.engines.integrationsUpToDate":   "All up to date",
+	"settings.engines.integrationsRemove":     "Remove all ({count})",
+	"settings.engines.permissionTitle":        "Permissions",
+	"settings.engines.permissionBypass":       "Skip permission prompts",
+	"settings.engines.permissionBypassHint":   "Starts engines with their skip-permissions flag, unless your launch command already picks a mode.",
 	"settings.engines.save":                   "Save",
 	"settings.engines.cancel":                 "Cancel",
 	"settings.engines.command":                "Launch command",
@@ -892,6 +939,13 @@ var en = map[string]string{
 
 	"settings.mods.installed":          "Installed",
 	"settings.mods.builtin":            "Built in",
+	"settings.mods.market":             "Mod market",
+	"settings.mods.marketOffline":      "GitHub search is unreachable, so only Rove's own mods are listed.",
+	"settings.mods.marketEmpty":        "No mods to install.",
+	"settings.mods.installedTag":       "Installed",
+	"settings.mods.review":             "Review install",
+	"settings.mods.byRove":             "by Rove",
+	"settings.mods.stars":              "★ {stars}",
 	"settings.mods.enabled":            "Enable {name}",
 	"settings.mods.none":               "No mods installed yet.",
 	"settings.mods.remove":             "Remove",

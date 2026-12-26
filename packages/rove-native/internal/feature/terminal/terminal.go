@@ -151,6 +151,7 @@ func (p *pane) build(app *state.App) {
 	).Children(func() {
 		p.body(app)
 		p.overlay(app)
+		p.searchBar(app)
 	})
 }
 
@@ -175,15 +176,26 @@ func (p *pane) body(app *state.App) {
 				p.termEl = ui.Element{}
 				return
 			}
-			el := myterm.View(term).Key("terminal-view").Label(func() string {
-				return i18n.T("terminal.termLabel")
-			}).Style(
+			ui.Column().Style(
 				s.Grow(1), s.Width(s.Fill), s.Height(s.Fill), s.MinHeight(0),
-			)
-			p.termEl = el
-			if p.takeFocus() {
-				el.Focus()
-			}
+				s.PaddingLeft(3),
+				s.Background(func() s.Color { return app.Palette.Get().Paper }),
+			).Children(func() {
+				key := "terminal-view"
+				if p.leaf != "" {
+					key = "terminal-view:" + p.leaf
+				}
+				el := myterm.View(term).Key(key).Label(func() string {
+					return i18n.T("terminal.termLabel")
+				}).Style(
+					s.Grow(1), s.Width(s.Fill), s.Height(s.Fill), s.MinHeight(0),
+				)
+				el.FocusBind(p.Focused, true)
+				p.termEl = el
+				if p.takeFocus() {
+					el.Focus()
+				}
+			})
 		})
 		ui.Show(func() bool {
 			return p.Term.Get() == nil && (p.Phase.Get() == PhaseEnded || p.Phase.Get() == PhaseNotLive)
@@ -211,6 +223,25 @@ func (p *pane) overlay(app *state.App) {
 		s.Position(s.Absolute), s.Right(10), s.Bottom(10), s.Gap(6),
 		s.Align(s.End), s.MaxWidth(s.Percent(100)),
 	).Children(func() {
+		ui.Show(func() bool { return p.Term.Get() != nil && p.Scrolled.Get() > 0 }, func() {
+			scrollPill(app).Children(func() {
+				ui.Text(func() string { return fmt.Sprintf(i18n.T("terminal.scrolledBack"), p.Scrolled.Get()) }).Style(
+					s.FontSize(12), s.TextColor(func() s.Color { return app.Palette.Get().Warning }),
+				)
+				linkButton(app, func() string { return i18n.T("terminal.scrollFirst") }, "terminal-scroll-first", func() {
+					if term := p.Term.Peek(); term != nil {
+						term.ScrollToRow(0)
+						p.app.Post(func() { p.refreshScrolled(p.currentActive()) })
+					}
+				})
+				linkButton(app, func() string { return i18n.T("terminal.scrollLatest") }, "terminal-scroll-latest", func() {
+					if term := p.Term.Peek(); term != nil {
+						term.ScrollToBottom()
+						p.Scrolled.Set(0)
+					}
+				})
+			})
+		}, func() {})
 		ui.Show(func() bool { return p.EngineExited.Get() && p.Notice.Get().Kind == NoticeNone }, func() {
 			noticeBar(app, func() string { return i18n.T("terminal.engineExited") }, false, nil)
 		}, func() {})
@@ -244,6 +275,15 @@ func bar(app *state.App) ui.Element {
 		s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
 		s.Background(func() s.Color { return app.Palette.Get().Surface }),
 		s.Gap(4), s.Wrap(true), s.Align(s.Center), s.MaxWidth(s.Percent(100)),
+	)
+}
+
+func scrollPill(app *state.App) ui.Element {
+	return ui.Row().Style(
+		s.Padding(4, 12), s.Radius(8), s.BorderWidth(1),
+		s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
+		s.Background(func() s.Color { return app.Palette.Get().Surface }),
+		s.Gap(12), s.Align(s.Center), s.Font("monospace"),
 	)
 }
 
@@ -306,6 +346,77 @@ func (p *pane) centerError(app *state.App) {
 	})
 }
 
+func (p *pane) searchBar(app *state.App) {
+	ui.Show(p.SearchOpen.Get, func() {
+		ui.Row().Style(
+			s.Position(s.Absolute), s.Right(10), s.Top(10), s.Gap(4), s.Align(s.Center),
+			s.Padding(4, 8), s.Radius(10), s.BorderWidth(1),
+			s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
+			s.Background(func() s.Color { return app.Palette.Get().Menu }),
+		).Children(func() {
+			inp := ui.TextInput(p.SearchQuery).
+				Placeholder(func() string { return i18n.T("terminal.searchPlaceholder") }).
+				OnChange(func() {
+					if term := p.Term.Peek(); term != nil {
+						term.Search(p.SearchQuery.Peek())
+					}
+				}).
+				OnTextKey(func(k ui.TextKey) bool {
+					term := p.Term.Peek()
+					if term == nil {
+						return false
+					}
+					switch k.Key {
+					case ui.KeyEscape:
+						p.closeSearch()
+						return true
+					case ui.KeyEnter:
+						if k.Mods == ui.Shift {
+							term.SearchPrevious()
+						} else {
+							term.SearchNext()
+						}
+						return true
+					}
+					return false
+				})
+			inp.Key("terminal-search-input").
+				Label(func() string { return i18n.T("terminal.searchLabel") }).
+				Style(s.Width(180), s.FontSize(12), s.Padding(2, 4), s.BorderWidth(0), s.Background(s.Transparent), s.TextColor(s.Palette.Text))
+			inp.Ref(&p.searchEl)
+			inp.Focus()
+			ui.Text(func() string { return searchCount(p.SearchStatus.Get()) }).Style(
+				s.FontSize(12), s.NoShrink(true),
+				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+			)
+			linkButton(app, func() string { return i18n.T("terminal.searchPrev") }, "terminal-search-prev", func() {
+				if term := p.Term.Peek(); term != nil {
+					term.SearchPrevious()
+				}
+			})
+			linkButton(app, func() string { return i18n.T("terminal.searchNext") }, "terminal-search-next", func() {
+				if term := p.Term.Peek(); term != nil {
+					term.SearchNext()
+				}
+			})
+			linkButton(app, func() string { return "×" }, "terminal-search-close", p.closeSearch)
+		})
+	}, func() {})
+}
+
+func searchCount(st myterm.SearchStatus) string {
+	if st.Text == "" {
+		return ""
+	}
+	if st.Total == 0 {
+		if st.Searching {
+			return "…"
+		}
+		return i18n.T("terminal.searchNone")
+	}
+	return fmt.Sprintf(i18n.T("terminal.searchCount"), st.Selected, st.Total)
+}
+
 func noticeText(n Notice) string {
 	switch n.Kind {
 	case NoticeRestored:
@@ -316,10 +427,14 @@ func noticeText(n Notice) string {
 		return i18n.T("terminal.exitedNoCode")
 	case NoticeAttachFailed:
 		return i18n.T("terminal.attachFailed") + n.Message
+	case NoticeCloseFailed:
+		return i18n.T("terminal.closeFailed") + n.Message
 	case NoticeTabsFailed:
 		return i18n.T("terminal.tabsFailed") + n.Message
 	case NoticeNotLive:
 		return i18n.T("terminal.notLive")
+	case NoticeUploadFailed:
+		return i18n.T("terminal.uploadFailed") + n.Message
 	}
 	return ""
 }

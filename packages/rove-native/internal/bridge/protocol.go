@@ -133,9 +133,38 @@ func (t TaskRow) Name() string {
 	return t.Title
 }
 
+type GateOption struct {
+	Key    string `json:"key"`
+	Label  string `json:"label"`
+	Detail string `json:"detail"`
+}
+
+type GateAnswer struct {
+	Option string `json:"option"`
+	Text   string `json:"text"`
+}
+
+type GateRow struct {
+	ID          string       `json:"id"`
+	TaskID      string       `json:"taskId"`
+	TabID       string       `json:"tabId"`
+	Question    string       `json:"question"`
+	Options     []GateOption `json:"options"`
+	Recommended string       `json:"recommended"`
+	Context     string       `json:"context"`
+	Group       string       `json:"group"`
+	Status      string       `json:"status"`
+	Answer      *GateAnswer  `json:"answer"`
+	Held        bool         `json:"held"`
+	Unsure      bool         `json:"unsure"`
+	CreatedAt   string       `json:"createdAt"`
+	Label       string       `json:"label"`
+}
+
 type TasksPayload struct {
 	Rev   int       `json:"rev"`
 	Tasks []TaskRow `json:"tasks"`
+	Gates []GateRow `json:"gates"`
 }
 
 type TabRow struct {

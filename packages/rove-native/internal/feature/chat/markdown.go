@@ -26,14 +26,27 @@ func (m *Model) codeBlock(b *markdown.CodeBlockView) {
 	})
 	code := func() string { return strings.TrimSuffix(b.Code(), "\n") }
 	ui.Row().Style(s.Width(s.Fill), s.Gap(2), s.Align(s.Start)).OnHover(hovered.Set).Children(func() {
-		body := b.Body()
-		body.Style(
-			s.Grow(1), s.MinWidth(0),
+		ui.Column().Style(
+			s.Grow(1), s.MinWidth(0), s.Width(s.Fill),
 			s.Background(func() s.Color { return app.Palette.Get().Inset }),
 			s.BorderWidth(1),
 			s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
 			s.Radius(6),
-		)
+			s.Overflow(s.Clip),
+		).Children(func() {
+			ui.Column().Style(
+				s.Width(s.Fill), s.Overflow(s.ScrollX),
+			).Children(func() {
+				ui.Column().Style(
+					s.Padding(8, 8, 0, 8), s.NoShrink(true), s.Align(s.Start),
+				).Children(func() {
+					ui.Text(code).Selectable().Style(
+						s.Font("monospace"), s.FontSize(13), s.LineHeight(1.45), s.NoWrap(true),
+						s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+					)
+				})
+			})
+		})
 		ui.Row().Style(
 			s.Width(28), s.Height(28), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center),
 			s.Radius(999), s.Cursor(s.CursorPointer),
