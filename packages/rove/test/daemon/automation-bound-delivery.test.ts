@@ -116,6 +116,49 @@ describe("existing-tab routine delivery", () => {
     },
   )
 
+  it("starts a bot that is not running before handing it the routine, and says why when it cannot", async () => {
+    const f = await fixture()
+    const order: string[] = []
+    const run = async (task: DaemonTask, wakeBot: () => Promise<boolean>) =>
+      await dispatchAutomation(
+        {
+          ...f.deps,
+          orch: { ...f.deps.orch, getTask: () => task },
+          link: () => f.deps.link,
+          runnability: {
+            check: (_task, _tab, ignore) =>
+              order.includes("wake") && !ignore?.includes("engine-dead")
+                ? { run: false, reason: "engine-dead" }
+                : { run: true },
+            freshQuota: () => undefined,
+          },
+          runtime: {
+            ...f.deps.runtime,
+            wakeBot,
+            deliverPromptToLiveEngineTabDetailed: async ({ tabId }) => {
+              order.push("deliver")
+              return { outcome: "delivered", tabId }
+            },
+          },
+        },
+        f.routine,
+      )
+    const wake = async () => {
+      order.push("wake")
+      return true
+    }
+    expect((await run(TASK, wake)).status).toBe("dispatched")
+    expect(order.splice(0)).toEqual(["deliver"])
+    const bot = { ...TASK, connector: "bot" }
+    expect((await run(bot, wake)).status).toBe("dispatched")
+    expect(order.splice(0)).toEqual(["wake", "deliver"])
+    expect(await run(bot, () => Promise.reject(new Error("the engine is not installed")))).toMatchObject({
+      status: "dispatch_failed",
+      error: "the bot did not start: the engine is not installed",
+    })
+    expect(order).toEqual([])
+  })
+
   it.each(["disable", "edit", "stop"])("%s after precheck began prevents delivery", async (action) => {
     const f = await fixture()
     const entered = join(f.dir, "entered")

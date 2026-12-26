@@ -168,7 +168,7 @@ const TARGET_FLAGS = [
     type: "string",
     placeholder: "ID",
     description:
-      "Existing task id. Requires --target-tab; never creates or revives a session. Pass both empty to clear on update.",
+      "Existing task id. Requires --target-tab; never creates or revives a session, except that a stopped bot is started. Pass both empty to clear on update.",
   },
   {
     name: "target-tab",

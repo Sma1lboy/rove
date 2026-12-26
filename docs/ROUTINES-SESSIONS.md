@@ -14,7 +14,7 @@ rove api routine-create --repo . --name "Check progress" \
   --target-task TASK_ID --target-tab tab-2
 ```
 
-**Delivery pastes and submits unconditionally into that tab.** Clear the binding with `--target-task '' --target-tab ''`. Bound routines cannot set `--vendor`, `--model`, `--effort`, `--base-branch`, or `--persistent-session`. If the tab is missing or its engine exited, the run records `dispatch_failed` without creating a replacement.
+**Delivery pastes and submits unconditionally into that tab.** Clear the binding with `--target-task '' --target-tab ''`. Bound routines cannot set `--vendor`, `--model`, `--effort`, `--base-branch`, or `--persistent-session`. If the tab is missing or its engine exited, the run records `dispatch_failed` without creating a replacement. A bot is different: if its engine exited, the routine starts it first, unless you paused the bot.
 
 ## Standing sessions and cleanup
 

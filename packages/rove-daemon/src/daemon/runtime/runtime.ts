@@ -75,6 +75,7 @@ export interface DaemonRuntimeAdapter {
     id: string,
   ): { readonly name: string; readonly createdAt: string; readonly taskId?: string; readonly paused?: boolean } | null
   settleReminders?(socketPath: string): Promise<void>
+  wakeBot?(taskId: string, tabId: string): Promise<boolean>
   deliverToBot?(
     socketPath: string,
     bot: { readonly id: string; readonly createdAt: string },

@@ -14,7 +14,7 @@ export type DispatchRuntime = Pick<
   DaemonRuntimeAdapter,
   "startTaskSessionWithPrompt" | "deliverPromptToLiveEngineDetailed" | "deliverPromptToLiveEngineTabDetailed"
 > &
-  Partial<Pick<DaemonRuntimeAdapter, "stopTaskEngineTab" | "defaultTaskVendor">>
+  Partial<Pick<DaemonRuntimeAdapter, "stopTaskEngineTab" | "defaultTaskVendor" | "wakeBot">>
 
 export interface DispatchRunnability {
   check(taskId: string, tabId: string | null, ignore?: readonly SkipReason[]): RunnabilityVerdict
@@ -181,11 +181,21 @@ async function dispatchExistingTab(
     }
   }
   if (deps.canDeliver?.() === false) return { status: "skipped_cancelled", taskId: task.id, tabId: target.tabId }
+  let woke = false
+  if (task.connector === "bot" && deps.runtime.wakeBot) {
+    try {
+      woke = await deps.runtime.wakeBot(task.id, target.tabId)
+    } catch (error) {
+      const why = error instanceof Error ? error.message : String(error)
+      return { status: "dispatch_failed", taskId: task.id, tabId: target.tabId, error: `the bot did not start: ${why}` }
+    }
+    if (deps.canDeliver?.() === false) return { status: "skipped_cancelled", taskId: task.id, tabId: target.tabId }
+  }
   const currentTask = deps.orch.getTask(task.id)
   if (!currentTask || currentTask.deletion || !currentTask.worktreePath) {
     return { status: "skipped_unavailable", taskId: task.id, tabId: target.tabId, error: "target task unavailable" }
   }
-  const blocked = blockedOutcome(deps.runnability?.check(task.id, target.tabId), {
+  const blocked = blockedOutcome(deps.runnability?.check(task.id, target.tabId, woke ? ["engine-dead"] : []), {
     taskId: task.id,
     tabId: target.tabId,
   })
