@@ -216,6 +216,11 @@ async function walk(name: string, open: Browser, url: string, task: string, port
   await stopBridge(bridge as Bridge)
   bridge = await startBridge(home as Home, port, undefined, "0.0.0.0")
   const back = await inPage("the login after a bridge restart", async () => (await live.evaluate(() => (window as unknown as { whoami(): Promise<string> }).whoami())) === "owner")
+  if (!back) {
+    console.log(`  DBG who ${await live.evaluate(() => (window as unknown as { whoami(): Promise<string> }).whoami()).catch(String)} url ${live.url()} detached ${live.isDetached()}`)
+    console.log(`  DBG frames ${page.frames().map((f) => f.url()).join(" | ")}`)
+    console.log(`  DBG body ${JSON.stringify(await page.evaluate(() => document.body.innerText.slice(0, 600)).catch(String))}`)
+  }
   check(`${name}: after a bridge restart the open page works again without a reload`, back && (await live.evaluate(() => Reflect.get(window, "born"))) === born)
   await page.reload()
   await openTask()
@@ -243,10 +248,19 @@ async function blockedPort(name: string, open: Browser, url: string, task: strin
     [task, at(a.port), a.port] as const,
   )
   const page = await context.newPage()
+  const seen: string[] = []
+  page.on("requestfailed", (r) => void seen.push(`failed ${r.url()} ${r.failure()?.errorText}`))
+  page.on("request", (r) => void (/:2[78]\d{3}\//.test(r.url()) && seen.push(`asked ${r.url()}`)))
+  page.on("console", (m) => void (m.type() === "error" && seen.push(m.text().slice(0, 200))))
   await page.goto(url)
   await page.locator(`[data-row='${task}']`).filter({ visible: true }).first().click()
   const said = page.getByText(/can't reach port 2780\d/).filter({ visible: true }).first()
   const told = await inPage("the blocked-port message", () => said.isVisible())
+  if (!told) {
+    console.log(`  DBG ${JSON.stringify(seen.slice(-25))}`)
+    console.log(`  DBG frames ${page.frames().map((f) => f.url()).join(" | ")}`)
+    console.log(`  DBG panel ${await page.locator("[data-kind='browser']").first().evaluate((el) => el.innerHTML.replace(/<svg.*?<\/svg>/g, "").slice(0, 2000)).catch(String)}`)
+  }
   const width = phone ? "phone" : "desktop"
   const card = said.locator("xpath=..")
   const inside = await inPage("the whole message on screen", () =>
