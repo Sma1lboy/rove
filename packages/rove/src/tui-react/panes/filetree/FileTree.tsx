@@ -288,11 +288,11 @@ export function FileTree(props: FileTreeProps) {
     bindings: fileTreeBindings({
       moveDown: () => {
         if (rows.length === 0) return
-        setCursorIndex(Math.min(cursorIndex + 1, rows.length - 1))
+        setCursorIndex((i) => Math.min(i + 1, rows.length - 1))
       },
       moveUp: () => {
         if (rows.length === 0) return
-        setCursorIndex(Math.max(cursorIndex - 1, 0))
+        setCursorIndex((i) => Math.max(i - 1, 0))
       },
       setTab,
       currentTab: () => tab,
@@ -359,9 +359,9 @@ export function FileTree(props: FileTreeProps) {
     bindings: fileSearchBindings({
       moveDown: () => {
         if (rows.length === 0) return
-        setCursorIndex(Math.min(cursorIndex + 1, rows.length - 1))
+        setCursorIndex((i) => Math.min(i + 1, rows.length - 1))
       },
-      moveUp: () => setCursorIndex(Math.max(cursorIndex - 1, 0)),
+      moveUp: () => setCursorIndex((i) => Math.max(i - 1, 0)),
       openCurrent: () => {
         const row = rows[cursorIndex]
         search.exit()

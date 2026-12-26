@@ -239,7 +239,7 @@ export function AttentionInboxPane(props: {
 
   function move(delta: 1 | -1): void {
     if (rows.length === 0) return
-    setCursor(nextSelectableRow(rows, safeCursor, delta))
+    setCursor((index) => nextSelectableRow(rows, index, delta))
   }
 
   function selected(): InboxRow | undefined {
@@ -265,7 +265,9 @@ export function AttentionInboxPane(props: {
       },
       "inbox.later": () => {
         const row = selected()
-        if (row?.kind === "attention" && isDismissible(row)) props.onLater?.(row.item)
+        if (row?.kind !== "attention" || !isDismissible(row) || !props.onLater) return
+        props.onLater(row.item)
+        move(1)
       },
       "inbox.delete": () => {
         const row = selected()

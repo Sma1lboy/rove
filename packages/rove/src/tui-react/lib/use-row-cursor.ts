@@ -7,7 +7,7 @@ export function useRowCursor<R>(
   rows: readonly R[],
   keyOf: (row: R) => string | null,
   clamp: (rows: readonly R[], index: number) => number,
-): [number, (index: number, key?: string | null) => void] {
+): [number, (next: number | ((index: number) => number), key?: string | null) => void] {
   const [anchor, setAnchor] = useState<RowCursor>({ index: 0, key: null })
   const rowsRef = useLatest(rows)
   const keyOfRef = useLatest(keyOf)
@@ -19,10 +19,13 @@ export function useRowCursor<R>(
     const key = row === undefined ? null : keyOf(row)
     if (key !== anchor.key || index !== anchor.index) setAnchor({ index, key })
   }
-  const setCursor = useCallback((next: number, key?: string | null): void => {
-    const row = rowsRef.current[next]
-    const nextKey = key !== undefined ? key : row === undefined ? null : keyOfRef.current(row)
-    setAnchor((prev) => (prev.index === next && prev.key === nextKey ? prev : { index: next, key: nextKey }))
+  const setCursor = useCallback((next: number | ((index: number) => number), key?: string | null): void => {
+    setAnchor((prev) => {
+      const to = typeof next === "number" ? next : next(prev.index)
+      const row = rowsRef.current[to]
+      const toKey = key !== undefined ? key : row === undefined ? null : keyOfRef.current(row)
+      return prev.index === to && prev.key === toKey ? prev : { index: to, key: toKey }
+    })
   }, [])
   return [index, setCursor]
 }
