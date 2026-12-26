@@ -108,9 +108,13 @@ function outputTail(output: string): string {
   return trimmed ? `: ${trimmed.split("\n").slice(-3).join(" / ")}` : ""
 }
 
-async function git(args: readonly string[], opts: { cwd?: string; inherit: boolean }): Promise<void> {
+async function git(
+  args: readonly string[],
+  opts: { cwd?: string; inherit: boolean },
+  problem = `git ${args[0]} failed`,
+): Promise<void> {
   const { code, output } = await run("git", args, opts)
-  if (code !== 0) fail(`git ${args[0]} failed${outputTail(output)}`)
+  if (code !== 0) fail(`${problem}${outputTail(output)}`)
 }
 
 async function runBuildCommands(parsed: ParsedModManifest, root: string, opts: { inherit: boolean }): Promise<void> {
@@ -168,11 +172,12 @@ export async function prepareModInstall(spec: string, opts: ModInstallOptions = 
   try {
     const url = `https://github.com/${owner}/${repo}.git`
     if (inherit) console.log(`cloning ${url}${ref ? ` @ ${ref}` : ""}`)
+    const unread = `git could not clone github.com/${owner}/${repo}; check the name, your network and that you can read it`
     if (ref) {
-      await git(["clone", "--quiet", url, tmp], { inherit })
+      await git(["clone", "--quiet", url, tmp], { inherit }, unread)
       await git(["checkout", "--quiet", ref], { cwd: tmp, inherit })
     } else {
-      await git(["clone", "--quiet", "--depth", "1", url, tmp], { inherit })
+      await git(["clone", "--quiet", "--depth", "1", url, tmp], { inherit }, unread)
     }
     const rootInClone = subdir ? join(tmp, subdir) : tmp
     const rel = relative(tmp, rootInClone)

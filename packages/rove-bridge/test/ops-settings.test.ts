@@ -4,7 +4,7 @@ import type { EngineStatus } from "@sma1lboy/rove-core/engine/routing/engine-sta
 import type { BuiltinModId } from "@sma1lboy/rove-daemon/mods/builtin-mods.ts"
 import { UsageStore } from "../src/feeds/usage-store.ts"
 import { type EngineDeps, createEngineOps } from "../src/ops/settings/settings-engines.ts"
-import { type SettingsDeps, createSettingsOps } from "../src/ops/settings/settings.ts"
+import { type SettingsDeps, createSettingsOps, installFailure } from "../src/ops/settings/settings.ts"
 import { run } from "./ops-harness.ts"
 
 function settingsDeps(over: Partial<SettingsDeps> = {}): { deps: SettingsDeps; toggled: [string, boolean][] } {
@@ -475,4 +475,11 @@ describe("engine switches keep the section's invariants", () => {
       .sort()
     expect(harmless).toEqual(["engines.settings", "skill.missing"])
   })
+})
+
+test("a failed mod install says why, not the usage hint printed after it", () => {
+  const hint = "Run rove mod --help for usage."
+  const why = "git could not clone github.com/o/r; check the name, your network and that you can read it"
+  expect(installFailure(`fatal: could not read Username\nrove mod: ${why}\n${hint}\n`)).toBe(why)
+  expect(installFailure("spawn rove ENOENT")).toBe("spawn rove ENOENT")
 })
