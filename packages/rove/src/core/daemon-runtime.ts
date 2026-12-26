@@ -63,8 +63,9 @@ import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { turnsUsd } from "@sma1lboy/rove-core/usage-stats/prices.ts"
 import { CURRENT_VERSION, checkLatestVersion } from "@sma1lboy/rove-core/version.ts"
 import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
+import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { logDaemonInfo } from "@sma1lboy/rove-daemon/daemon/infra/crash-log.ts"
-import { defaultPtyHostSocketPath } from "@sma1lboy/rove-daemon/daemon/infra/paths.ts"
+import { defaultDaemonSocketPath, defaultPtyHostSocketPath } from "@sma1lboy/rove-daemon/daemon/infra/paths.ts"
 import type { DaemonRuntimeAdapter } from "@sma1lboy/rove-daemon/daemon/runtime/runtime.ts"
 import { gitBinary } from "@sma1lboy/rove-daemon/daemon/worktree/git-binary.ts"
 import { parseAheadBehind, runGitStatus } from "@sma1lboy/rove-daemon/daemon/worktree/worktree-changes-collector.ts"
@@ -127,6 +128,20 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
     const { settleReminders } = await import("@sma1lboy/rove-core/bots/session.ts")
     const client = new RoveDaemonClient(socketPath)
     await settleReminders(client).finally(() => client.close())
+  },
+  async wakeBot(taskId, tabId) {
+    if (listBots().some((bot) => bot.taskId === taskId && bot.paused)) return false
+    const [{ defaultApiRuntime }, { wakeExitedBot }] = await Promise.all([
+      import("@sma1lboy/rove-api/cli/api-cmd.ts"),
+      import("@sma1lboy/rove-api/cli/api/runtime/bot-wake.ts"),
+    ])
+    const client = new RoveDaemonClient(defaultDaemonSocketPath())
+    try {
+      const { task } = await client.request<{ task: SerializedTask }>("task.get", { taskId })
+      return await wakeExitedBot(client, defaultApiRuntime, task, tabId)
+    } finally {
+      client.close()
+    }
   },
   async deliverToBot(socketPath, binding, prompt, source) {
     const [{ RoveDaemonClient }, { BOT_TAB }, { ensureBotSession }, { recordInbound }, { createRoveOps }] =
