@@ -1393,7 +1393,7 @@ func composerBox(app *state.App, m *Model, h feature.ComposerHandle) {
 					m.saveDraft()
 				}).
 				Style(
-					s.Width(s.Fill), s.MinHeight(0), s.Padding(12, 18, 14, 14),
+					s.Width(s.Fill), s.MinHeight(0), s.Padding(12, 18, 13, 14),
 					s.FontSize(16), s.LineHeight(1.375),
 					s.TextColor(s.Palette.Text),
 					s.PlaceholderColor(func() s.Color { return app.Palette.Get().Muted }),
