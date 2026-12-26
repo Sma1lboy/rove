@@ -84,7 +84,7 @@ func feedbackTitle(text string) string {
 func (st *feedbackState) submit() {
 	body := strings.TrimSpace(st.text.Peek())
 	if body == "" {
-		st.err.Set(i18n.T("settings.feedback.empty"))
+		st.err.Set(i18n.Peek("settings.feedback.empty"))
 		return
 	}
 	kind := st.kind.Peek()

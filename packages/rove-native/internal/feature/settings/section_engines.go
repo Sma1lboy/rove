@@ -13,19 +13,39 @@ import (
 
 func init() {
 	registerSection(sectionDef{
-		id:     "engines",
-		icon:   "robot",
-		view:   enginesView,
-		search: enginesSearch,
+		id:          "engines",
+		icon:        "robot",
+		view:        enginesView,
+		search:      enginesSearch,
+		searchModel: enginesSearchModel,
 	})
 }
 
 func enginesSearch() []searchRow {
 	return []searchRow{
 		{id: "engines.list", labelKey: "settings.engines.list", hintKey: "settings.engines.hint", keywords: "engines agents claude codex gemini opencode 引擎 智能体"},
+		{id: "engines.integrations", labelKey: "settings.engines.integrationsTitle", hintKey: "settings.engines.integrationsHint", keywords: "hooks integrations install uninstall activity 钩子 接入 引擎"},
 		{id: "engines.skill", labelKey: "settings.engines.skillTitle", hintKey: "settings.engines.skillHint", keywords: "skill engines rove 技能 引擎"},
+		{id: "engines.permissionBypass", labelKey: "settings.engines.permissionBypass", hintKey: "settings.engines.permissionBypassHint", keywords: "permission bypass skip prompts 权限 跳过 确认"},
 		{id: "engines.profiles", labelKey: "settings.engines.profiles", hintKey: "settings.engines.profilesNone", keywords: "profiles engine account 配置档 登录"},
 	}
+}
+
+func enginesSearchModel(m *model) []searchRow {
+	es := enginesFor(m)
+	es.ensure()
+	data := es.data.Get()
+	rows := make([]searchRow, 0, len(data.Engines))
+	for _, e := range data.Engines {
+		engine := e
+		rows = append(rows, searchRow{
+			id:       "engines.item:" + engine.ID,
+			label:    func() string { return engine.Name },
+			hint:     func() string { return engine.ID },
+			keywords: "engine agent " + engine.ID + " " + engine.Name,
+		})
+	}
+	return rows
 }
 
 func enginesView(app *state.App, m *model) {
@@ -35,7 +55,7 @@ func enginesView(app *state.App, m *model) {
 	}
 	es.ensure()
 	ui.Show(func() bool { return es.loaded.Get() == 1 }, func() {
-		enginesBody(app, es)
+		enginesBody(app, m, es)
 	}, func() {
 		enginesStatus(app, es)
 	})
@@ -62,7 +82,7 @@ func enginesStatus(app *state.App, es *engineState) {
 	})
 }
 
-func enginesBody(app *state.App, es *engineState) {
+func enginesBody(app *state.App, m *model, es *engineState) {
 	engineEditDialog(app, es)
 	listed := func() []engineInfo {
 		var out []engineInfo
@@ -83,7 +103,7 @@ func enginesBody(app *state.App, es *engineState) {
 		return out
 	}
 
-	ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
+	listCol := ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
 		ui.Column().Style(
 			s.Width(s.Fill), s.Radius(10), s.Overflow(s.Clip),
 			s.Background(func() s.Color { return app.Palette.Get().Surface }),
@@ -109,6 +129,7 @@ func enginesBody(app *state.App, es *engineState) {
 			s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 		)
 	})
+	registerRowRef(app, "engines.list", &listCol)
 
 	ui.Show(func() bool { return len(absent()) > 0 }, func() {
 		settingGroupTitle(app, func() string {
@@ -116,7 +137,7 @@ func enginesBody(app *state.App, es *engineState) {
 		}, func() {
 			ui.For(absent, func(e engineInfo) string { return e.ID }, func(e engineInfo) {
 				withDivider(app, func() bool { return absent()[0].ID == e.ID }, func() {
-					engineAbsentRow(app, e)
+					engineAbsentRow(app, es, e)
 				})
 			})
 		})
@@ -164,6 +185,80 @@ func enginesBody(app *state.App, es *engineState) {
 			})
 		})
 	})
+
+	ui.Show(func() bool { return len(hookedEngines(es)) > 0 }, func() {
+		integrationsGroup := settingGroup(app, "settings.engines.integrationsTitle", func() {
+			settingRow(app, "engines.integrations", func() string {
+				current, total, _ := integrationCounts(es)
+				return tf("settings.engines.integrationsSummary", "installed", strconv.Itoa(current), "total", strconv.Itoa(total))
+			}, tr("settings.engines.integrationsHint"), func() {
+				ui.Row().Style(s.Align(s.Center), s.Gap(8)).Children(func() {
+					ui.Show(func() bool {
+						_, _, needInstall := integrationCounts(es)
+						return needInstall > 0
+					}, func() {
+						settingButton(app, "engines-integrations-install", func() string {
+							_, _, count := integrationCounts(es)
+							return tf("settings.engines.integrationsInstall", "count", strconv.Itoa(count))
+						}, true, func() bool { return es.integrationsBusy.Get() }, func() {
+							es.runIntegrations("engines.hooks.install")
+						})
+					}, func() {
+						ui.Text(tr("settings.engines.integrationsUpToDate")).Style(
+							s.FontSize(12),
+							s.TextColor(func() s.Color { return app.Palette.Get().Success }),
+						)
+					})
+					ui.Show(func() bool { return onDiskHooks(es) > 0 }, func() {
+						settingButton(app, "engines-integrations-remove", func() string {
+							return tf("settings.engines.integrationsRemove", "count", strconv.Itoa(onDiskHooks(es)))
+						}, false, func() bool { return es.integrationsBusy.Get() }, func() {
+							es.runIntegrations("engines.hooks.uninstall")
+						})
+					}, func() {})
+				})
+			})
+		})
+		registerRowRef(app, "engines.integrations", &integrationsGroup)
+	}, func() {})
+
+	settingGroup(app, "settings.engines.permissionTitle", func() {
+		m.toggleRow(app, "engines.permissionBypass", "settings.engines.permissionBypass", "settings.engines.permissionBypassHint",
+			"permissionBypass", true)
+	})
+}
+
+func hookedEngines(es *engineState) []engineInfo {
+	var out []engineInfo
+	for _, e := range es.data.Get().Engines {
+		if e.Hooks != "unsupported" {
+			out = append(out, e)
+		}
+	}
+	return out
+}
+
+func integrationCounts(es *engineState) (installed, total, needInstall int) {
+	for _, e := range hookedEngines(es) {
+		if e.BinaryFound != nil && !*e.BinaryFound {
+			continue
+		}
+		total++
+		if e.Hooks == "installed" {
+			installed++
+		}
+	}
+	return installed, total, total - installed
+}
+
+func onDiskHooks(es *engineState) int {
+	n := 0
+	for _, e := range hookedEngines(es) {
+		if e.Hooks != "not-installed" {
+			n++
+		}
+	}
+	return n
 }
 
 func engineRow(app *state.App, es *engineState, e engineInfo, listed func() []engineInfo) {
@@ -194,7 +289,7 @@ func engineRow(app *state.App, es *engineState, e engineInfo, listed func() []en
 		}
 	})
 
-	ui.Column().Style(s.Width(s.Fill)).Children(func() {
+	rowCol := ui.Column().Style(s.Width(s.Fill)).Children(func() {
 		ui.Show(func() bool { return pos() > 0 }, func() {
 			ui.Row().Style(s.Width(s.Fill), s.Padding(0, 14)).Children(func() {
 				ui.Box().Style(
@@ -306,6 +401,7 @@ func engineRow(app *state.App, es *engineState, e engineInfo, listed func() []en
 			engineDetail(app, es, e)
 		}, func() {})
 	})
+	registerRowRef(app, "engines.item:"+e.ID, &rowCol)
 }
 
 func toneColor(app *state.App, tone engineTone) s.Color {
@@ -424,7 +520,11 @@ func engineDetail(app *state.App, es *engineState, e engineInfo) {
 							es.beginEdit("name", e.ID, e.Name, e.Name)
 						})
 					}
-					dangerLinkButton(app, "engine-reset:"+e.ID, tr("settings.engines.reset"), func() {
+					resetLabel := tr("settings.engines.reset")
+					if e.Custom {
+						resetLabel = tr("settings.engines.remove")
+					}
+					dangerLinkButton(app, "engine-reset:"+e.ID, resetLabel, func() {
 						es.run("engine.reset", map[string]any{"id": e.ID}, nil)
 					})
 				})
@@ -479,8 +579,8 @@ func linkButtonColor(app *state.App, key string, label func() string, fg func() 
 	})
 }
 
-func engineAbsentRow(app *state.App, e engineInfo) {
-	ui.Row().Style(s.Width(s.Fill), s.Padding(10, 14), s.Gap(12), s.Align(s.Center)).Children(func() {
+func engineAbsentRow(app *state.App, es *engineState, e engineInfo) {
+	row := ui.Row().Style(s.Width(s.Fill), s.Padding(10, 14), s.Gap(12), s.Align(s.Center)).Children(func() {
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
 			ui.Text(e.Name).Style(
 				s.FontSize(13), s.FontWeight(s.Medium), s.SingleLine(true),
@@ -494,7 +594,14 @@ func engineAbsentRow(app *state.App, e engineInfo) {
 				)
 			}
 		})
+		if e.Install != nil && *e.Install != "" {
+			cmd := *e.Install
+			settingButton(app, "engine-install:"+e.ID, tr("settings.engines.install"), false, nil, func() {
+				es.installCommand(cmd)
+			})
+		}
 	})
+	registerRowRef(app, "engines.item:"+e.ID, &row)
 }
 
 func engineEditDialog(app *state.App, es *engineState) {

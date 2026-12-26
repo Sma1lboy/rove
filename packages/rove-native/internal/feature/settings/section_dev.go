@@ -110,14 +110,14 @@ func devView(app *state.App, m *model) {
 		func() string { return i18n.T("settings.dev.restart") },
 		func() string { return i18n.T("settings.dev.restartBody") },
 		func() string { return i18n.T("settings.dev.restartAction") }, false,
-		func() { ds.run("daemon.restart", i18n.T("settings.dev.restartDone")) })
+		func() { ds.run("daemon.restart", i18n.Peek("settings.dev.restartDone")) })
 	confirmDialog(app, "dev-reset", ds.askReset,
 		func() string { return i18n.T("settings.dev.reset") },
 		func() string { return i18n.T("settings.dev.resetBody") },
 		func() string { return i18n.T("settings.dev.resetAction") }, true,
-		func() { ds.run("dev.reset", i18n.T("settings.dev.resetDone")) })
+		func() { ds.run("dev.reset", i18n.Peek("settings.dev.resetDone")) })
 
-	settingGroup(app, "settings.dev.experimental",
+	experimentalGroup := settingGroup(app, "settings.dev.experimental",
 		func() {
 			m.toggleRow(app, "dev.remote", "settings.dev.remote", "settings.dev.remoteHint", "remoteProjects", false)
 		},
@@ -125,6 +125,7 @@ func devView(app *state.App, m *model) {
 			m.toggleRow(app, "dev.dispatcher", "settings.dev.dispatcher", "settings.dev.dispatcherHint", "dispatcher", false)
 		},
 	)
+	registerRowRef(app, "dev.experimental", &experimentalGroup)
 
 	settingGroup(app, "settings.dev.groupMaintenance",
 		func() {

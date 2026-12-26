@@ -152,11 +152,11 @@ func (ms *machinesState) add(target string, trust []string) {
 				ms.err.Set("")
 				ms.addTarget.Set("")
 				if ms.ctx != nil {
-					ms.ctx.AddToast(ui.Toast{Title: i18n.T("settings.machines.added")})
+					ms.ctx.AddToast(ui.Toast{Title: i18n.Peek("settings.machines.added")})
 				}
 			case "host-key":
 				if len(trust) > 0 && equalStrings(trust, step.Fingerprints) {
-					msg := tf("settings.machines.addFailed", "reason", i18n.T("settings.machines.hostKeyAsk"))
+					msg := tfp("settings.machines.addFailed", "reason", i18n.Peek("settings.machines.hostKeyAsk"))
 					ms.err.Set(msg)
 					ms.toast(msg)
 					return
@@ -172,7 +172,7 @@ func (ms *machinesState) add(target string, trust []string) {
 				if reason == "" {
 					reason = step.Detail
 				}
-				msg := tf("settings.machines.addFailed", "reason", reason)
+				msg := tfp("settings.machines.addFailed", "reason", reason)
 				ms.err.Set(msg)
 				ms.toast(msg)
 			}

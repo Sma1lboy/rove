@@ -403,6 +403,14 @@ func connectionsChatName(id string) string {
 	return id
 }
 
+func connectionsChatNamePeek(id string) string {
+	key := "settings.connectors.chatName_" + id
+	if text := i18n.Peek(key); text != key {
+		return text
+	}
+	return id
+}
+
 func connectorsChatRow(app *state.App, cs *connectorsState, c chatConnector) {
 	name := func() string { return connectionsChatName(c.ID) }
 	settingRow(app, "connectors.chat."+c.ID, name, func() string {
@@ -434,7 +442,7 @@ func connectorsChatRow(app *state.App, cs *connectorsState, c chatConnector) {
 				func() bool { return cs.busy.Get() }, func() {
 					cs.confirmKind.Set("chat")
 					cs.confirmID.Set(c.ID)
-					cs.confirmName.Set(connectionsChatName(c.ID))
+					cs.confirmName.Set(connectionsChatNamePeek(c.ID))
 					cs.confirmOpen.Set(true)
 				})
 		}, func() {

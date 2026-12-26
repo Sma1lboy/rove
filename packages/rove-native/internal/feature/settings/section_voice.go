@@ -76,6 +76,12 @@ type voiceState struct {
 	err        *ui.Signal[string]
 	askLocal   *ui.Signal[bool]
 	askCloud   *ui.Signal[bool]
+
+	synced      bool
+	seenBackend string
+	seenBase    string
+	seenModel   string
+	seenLocal   string
 }
 
 func voiceFor(m *model) *voiceState {
@@ -130,20 +136,35 @@ func syncVoice(st *voiceState) {
 	if setup == nil {
 		return
 	}
-	if st.backend.Peek() == "" {
-		st.backend.Set(setup.Backend)
-	}
+	serverBase, serverModel := "", ""
 	if setup.Cloud != nil {
-		if st.baseURL.Peek() == "" {
-			st.baseURL.Set(setup.Cloud.BaseURL)
-		}
-		if st.model.Peek() == "" {
-			st.model.Set(setup.Cloud.Model)
-		}
+		serverBase = setup.Cloud.BaseURL
+		serverModel = setup.Cloud.Model
 	}
-	if st.localModel.Peek() == "" {
+	if !st.synced {
+		st.backend.Set(setup.Backend)
+		st.baseURL.Set(serverBase)
+		st.model.Set(serverModel)
 		st.localModel.Set(setup.LocalModel)
+		st.synced = true
+	} else {
+		if st.backend.Peek() == st.seenBackend {
+			st.backend.Set(setup.Backend)
+		}
+		if st.baseURL.Peek() == st.seenBase {
+			st.baseURL.Set(serverBase)
+		}
+		if st.model.Peek() == st.seenModel {
+			st.model.Set(serverModel)
+		}
+		if st.localModel.Peek() == st.seenLocal {
+			st.localModel.Set(setup.LocalModel)
+		}
 	}
+	st.seenBackend = setup.Backend
+	st.seenBase = serverBase
+	st.seenModel = serverModel
+	st.seenLocal = setup.LocalModel
 }
 
 func voiceView(app *state.App, m *model) {

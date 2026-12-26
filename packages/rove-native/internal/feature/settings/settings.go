@@ -20,9 +20,12 @@ func Register(r *feature.Registry) {
 
 func View(app *state.App, r *feature.Registry) {
 	m := modelFor(app, r)
+	topInset := func() float32 { return 44 }
 	if c := ui.Current(); c != nil {
 		m.ctx = c
 		app.Attach(c)
+		bar := c.TitleBar()
+		topInset = func() float32 { return max(float32(44), bar.Get().Height) }
 	}
 	m.start()
 	prevSidebar := app.SidebarOpen.Peek()
@@ -45,14 +48,14 @@ func View(app *state.App, r *feature.Registry) {
 		s.Width(s.Fill), s.Height(s.Fill), s.MinHeight(0), s.Align(s.Start),
 		s.Background(func() s.Color { return app.Palette.Get().Paper }),
 	).Children(func() {
-		rail(app, m)
+		rail(app, m, topInset)
 		content(app, m)
 	})
 }
 
-func rail(app *state.App, m *model) {
+func rail(app *state.App, m *model, topInset func() float32) {
 	ui.Column().Style(
-		s.Width(280), s.Height(s.Fill), s.MinHeight(0),
+		s.Width(280), s.Height(s.Fill), s.MinHeight(0), s.PaddingTop(topInset),
 		s.Background(func() s.Color { return app.Palette.Get().Sidebar }),
 		s.BorderWidth(0, 1, 0, 0),
 		s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
@@ -195,6 +198,7 @@ func sectionPane(app *state.App, m *model) {
 		if def == nil {
 			return
 		}
+		m.rowRefs = map[string]*ui.Element{}
 		ui.ScrollView().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
 			ui.Row().Style(s.Width(s.Fill), s.Align(s.Start)).Children(func() {
 				ui.Column().Style(
@@ -266,6 +270,12 @@ func searchResults(app *state.App, m *model) {
 
 func searchResultRow(app *state.App, m *model, h searchHit) {
 	hovered := ui.NewSignal(false)
+	label := func() string {
+		if h.labelText != "" {
+			return h.labelText
+		}
+		return i18n.T(h.labelKey)
+	}
 	ui.Row().Style(
 		s.Width(s.Fill), s.Padding(8, 10), s.Radius(6), s.Gap(12), s.Align(s.Center),
 		s.Cursor(s.CursorPointer),
@@ -276,12 +286,11 @@ func searchResultRow(app *state.App, m *model, h searchHit) {
 			return s.Transparent
 		}),
 	).OnHover(hovered.Set).OnClick(func() {
-		m.section.Set(h.section)
-		m.query.Set("")
+		m.jump(h.section, h.id)
 	}).Key("settings-result:" + h.section + ":" + h.id).Role(ui.RoleButton).
-		Label(tr(h.labelKey)).Children(func() {
+		Label(label).Children(func() {
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
-			ui.Text(tr(h.labelKey)).Style(
+			ui.Text(label).Style(
 				s.FontSize(13), s.FontWeight(s.Medium), s.SingleLine(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 			)
