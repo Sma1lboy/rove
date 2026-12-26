@@ -181,11 +181,8 @@ func keysBody(app *state.App, m *model, k *keysState) {
 		settingGroup(app, "settings.keys.warnings", rows...)
 	})
 
-	type bindingGroup struct {
-		category string
-		rows     []keymap.Binding
-	}
-	var groups []bindingGroup
+	var categoryOrder []string
+	byCategory := map[string][]keymap.Binding{}
 	for _, binding := range keymap.DefaultBindings {
 		if binding.ID == "app.quit" || binding.ID == "view.redraw" {
 			continue
@@ -193,18 +190,19 @@ func keysBody(app *state.App, m *model, k *keysState) {
 		if len(binding.Keys) == 0 && len(binding.PrefixKeys) == 0 {
 			continue
 		}
-		if len(groups) == 0 || groups[len(groups)-1].category != binding.Category {
-			groups = append(groups, bindingGroup{category: binding.Category})
+		if _, ok := byCategory[binding.Category]; !ok {
+			categoryOrder = append(categoryOrder, binding.Category)
 		}
-		groups[len(groups)-1].rows = append(groups[len(groups)-1].rows, binding)
+		byCategory[binding.Category] = append(byCategory[binding.Category], binding)
 	}
-	for _, group := range groups {
-		g := group
+	for _, category := range categoryOrder {
+		cat := category
+		rows := byCategory[cat]
 		settingGroupTitle(app, func() string {
-			names := keymap.CategoryNames[g.category]
+			names := keymap.CategoryNames[cat]
 			return keymapText(names[0], names[1])
 		}, func() {
-			for i, binding := range g.rows {
+			for i, binding := range rows {
 				b := binding
 				isFirst := i == 0
 				withDivider(app, func() bool { return isFirst }, func() { keysBindingRow(app, k, b) })

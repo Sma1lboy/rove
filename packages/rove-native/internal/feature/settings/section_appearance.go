@@ -380,7 +380,7 @@ func themeCard(app *state.App, m *model, slot, prefKey string, t bridge.ThemeEnt
 	paperC := slotColor(slots, "background", pal.Paper)
 	borderC := slotColor(slots, "border", pal.Line)
 	ui.Column().Style(
-		s.Width(124), s.Padding(8), s.Gap(6), s.Radius(8),
+		s.Width(104), s.Padding(8), s.Gap(6), s.Radius(8),
 		s.Cursor(s.CursorPointer),
 		s.BorderWidth(1),
 		s.BorderColor(func() s.Color {

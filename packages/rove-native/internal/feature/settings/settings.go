@@ -33,6 +33,7 @@ func View(app *state.App, r *feature.Registry) {
 		topInset = func() float32 { return max(float32(44), bar.Get().Height) }
 	}
 	m.start()
+	enginesFor(m).ensure()
 	ui.Watch(app.PageArg.Get, func(arg, _ string) {
 		if arg == "" || app.Page.Peek() != "settings" {
 			return
