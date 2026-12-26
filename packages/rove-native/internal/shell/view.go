@@ -492,8 +492,8 @@ func mainPane(app *state.App, reg *feature.Registry, panels []feature.Panel, bar
 		s.Grow(1), s.MinHeight(0), s.Width(s.Fill),
 		s.Background(func() s.Color { return app.Palette.Get().Paper }),
 	).Children(func() {
-		ui.Show(func() bool { return chatPageActive(app, reg) }, func() {
-			sessionHeader(app, reg, bar, panels)
+		ui.Show(func() bool { return chatPageActive(app, reg) && !wksp.TabStripVisible(app, reg) }, func() {
+			SessionHeaderRow(app, reg, bar)
 		}, func() {})
 		for _, page := range reg.Pages() {
 			p := page

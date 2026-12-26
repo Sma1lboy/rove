@@ -457,7 +457,18 @@ func sessionHeader(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.Titl
 			} else {
 				ui.Box().Style(s.Grow(1))
 			}
+			if _, ok := reg.Page("workspace"); ok {
+				wksp.HeaderActions(app, reg)
+			}
 			panelButtonsFor(app, panels, bot)
 		})
 	})
+}
+
+func SessionHeaderRow(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar]) {
+	sessionHeader(app, reg, bar, reg.Panels())
+}
+
+func PanelButtons(app *state.App, reg *feature.Registry, bot bool) {
+	panelButtonsFor(app, reg.Panels(), bot)
 }

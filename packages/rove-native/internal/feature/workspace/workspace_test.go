@@ -18,6 +18,9 @@ import (
 func testApp(t *testing.T) *state.App {
 	t.Helper()
 	app := state.New(bridge.Config{URL: "ws://127.0.0.1:1/ws"}, "")
+	p := app.Prefs.Peek()
+	p.TabStrip = "always"
+	app.Prefs.Set(p)
 	app.Conn.Set(state.Conn{Status: state.Open})
 	t.Cleanup(app.Close)
 	return app
