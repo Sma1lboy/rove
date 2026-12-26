@@ -4,7 +4,7 @@ import { useCallback, useMemo, useRef } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { newGroup } from "../bots/bot-group-dialog.tsx"
 import { openNewBot } from "../bots/bots-dialog.tsx"
-import { chatsAsBot, isBot } from "../bots/bots.ts"
+import { chatsAsBot, isBot, isConversation } from "../bots/bots.ts"
 import { t } from "../i18n/index.ts"
 import { isInboxGroup } from "../inbox/inbox-helpers.ts"
 import type { useMachines } from "../machines/machines-view.tsx"
@@ -213,10 +213,8 @@ export function sessionRowMenu(
   toggle: () => void,
   phone: boolean,
 ): MenuItem[] {
-  const items = withSplitEntries(
-    withFoldEntry(taskMenu(model, task, null), fold, toggle),
-    taskSplitItems(model, task.id),
-  )
+  const own = withFoldEntry(taskMenu(model, task, null), fold, toggle)
+  const items = isConversation(task) ? own : withSplitEntries(own, taskSplitItems(model, task.id))
   return (phone ? phoneRowMenu : tuckRare)(items, t("menu.more"))
 }
 

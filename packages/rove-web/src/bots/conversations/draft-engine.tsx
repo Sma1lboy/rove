@@ -12,7 +12,7 @@ import { loadSessionModel, sessionModels, useBotEngines, useBotRuntime } from ".
 import { botTab } from "../bots.ts"
 import { botRows } from "../engine/bot-engine.tsx"
 import { ChatChip, EngineChipLabel } from "./chat-chip.tsx"
-import { draftPins } from "./conversations.ts"
+import { conversationDrafts, editDraft } from "./conversations.ts"
 
 export function DraftEngineChip({ model, task }: { model: AppModel; task: TaskRow }) {
   const tabs = useStore(model.tabs)[task.id] ?? []
@@ -21,7 +21,7 @@ export function DraftEngineChip({ model, task }: { model: AppModel; task: TaskRo
   const runtime = useBotRuntime(model, task, tabId, task.engine?.name ?? "")
   const effort = useStore(sessionModels)[liveKey(task.id, tabId)]?.effort ?? ""
   const engines = botRows(offer, runtime)
-  const pins = useStore(draftPins)
+  const pins = useStore(conversationDrafts)[task.id]?.pins
   const now = pins
     ? { engine: pins.engine, model: pins.model ?? "", effort: pins.effort ?? "" }
     : { engine: runtime.engineId, model: runtime.selectedModelId, effort }
@@ -38,12 +38,13 @@ export function DraftEngineChip({ model, task }: { model: AppModel; task: TaskRo
       }}
       label={<EngineChipLabel icon={row?.icon} text={text} />}
     >
-      {(close) => <DraftEngine engines={engines} now={now} onDone={close} />}
+      {(close) => <DraftEngine botTaskId={task.id} engines={engines} now={now} onDone={close} />}
     </ChatChip>
   )
 }
 
 function DraftEngine(props: {
+  botTaskId: string
   engines: ReturnType<typeof botRows>
   now: { readonly engine: string; readonly model: string; readonly effort: string }
   onDone: () => void
@@ -67,7 +68,7 @@ function DraftEngine(props: {
               tone="primary"
               disabled={!!row?.why || (!!row?.needsModel && !sets.set.model)}
               onClick={() => {
-                draftPins.set({ engine: at, ...setPins(sets.set) })
+                editDraft(props.botTaskId, { pins: { engine: at, ...setPins(sets.set) } })
                 sets.keep()
                 props.onDone()
               }}

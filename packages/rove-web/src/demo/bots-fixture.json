@@ -62,7 +62,7 @@
       }
     },
     {
-      "kind": "task",
+      "kind": "dir",
       "status": "in_progress",
       "repo": "/Users/demo/.rove/bots/alfred",
       "deleting": false,
@@ -113,7 +113,7 @@
       "activity": null
     },
     {
-      "kind": "task",
+      "kind": "dir",
       "status": "in_progress",
       "repo": "/Users/demo/.rove/bots/alfred",
       "deleting": false,

@@ -4,6 +4,7 @@ import { enterWorkspace } from "../../shell/layout.ts"
 import { createStore } from "../../store.ts"
 import { deliver } from "../../transcript/outbox-store.ts"
 import { isBot, isConversation } from "../bots.ts"
+import { composerFoot, settleComposer } from "./draft-motion.ts"
 
 export interface ConversationPins {
   readonly engine: string
@@ -13,7 +14,15 @@ export interface ConversationPins {
 
 export const DRAFT_TAB = "new-conversation"
 export const newConversation = createStore<string | null>(null)
-export const draftPins = createStore<ConversationPins | null>(null)
+export interface ConversationDraft {
+  readonly pins?: ConversationPins
+  readonly bring?: boolean
+}
+export const conversationDrafts = createStore<Readonly<Record<string, ConversationDraft>>>({})
+export const editDraft = (botTaskId: string, patch: ConversationDraft): void => {
+  const all = conversationDrafts.get()
+  conversationDrafts.set({ ...all, [botTaskId]: { ...all[botTaskId], ...patch } })
+}
 
 export function mainChatOf(tasks: readonly TaskRow[], task: TaskRow): TaskRow | undefined {
   return isConversation(task) ? tasks.find((row) => row.id === task.parentTaskId && isBot(row)) : undefined
@@ -27,9 +36,10 @@ export function openMainChat(model: AppModel, task: TaskRow): void {
 
 export function startConversation(model: AppModel, task: TaskRow): void {
   const main = mainChatOf(model.tasks.get()?.tasks ?? [], task) ?? task
+  const foot = composerFoot()
   openMainChat(model, main)
-  draftPins.set(null)
   newConversation.set(main.id)
+  settleComposer(foot)
 }
 
 const TITLE_MAX = 48
@@ -38,16 +48,21 @@ export function conversationTitle(prompt: string): string {
   return chars.length > TITLE_MAX ? `${chars.slice(0, TITLE_MAX).join("").trimEnd()}…` : chars.join("")
 }
 
-export async function sendFirst(model: AppModel, bot: TaskRow, prompt: string, bring: boolean): Promise<void> {
+export async function sendFirst(model: AppModel, bot: TaskRow, prompt: string): Promise<void> {
+  const { pins, bring } = conversationDrafts.get()[bot.id] ?? {}
   const { taskId } = await model.client.request<{ taskId: string }>("bots.chatNew" as never, {
     taskId: bot.id,
     title: conversationTitle(prompt),
     ...(bring ? { bring } : {}),
-    ...draftPins.get(),
+    ...pins,
   })
+  const { [bot.id]: _sent, ...rest } = conversationDrafts.get()
+  conversationDrafts.set(rest)
   if (newConversation.get() === bot.id) {
+    const foot = composerFoot()
     model.select(taskId)
     newConversation.set(null)
+    settleComposer(foot)
   }
   void deliver(model, taskId, "tab-1", prompt, false).catch(() => {})
 }

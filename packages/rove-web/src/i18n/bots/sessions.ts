@@ -20,6 +20,7 @@ export const en = {
   conversationBring: "Bring the main points of the main chat",
   conversationFirst: "What do you want to talk about?",
   conversationEngine: "Use for this conversation",
+  conversationKind: "Conversation",
 }
 
 export const zh: typeof en = {
@@ -43,4 +44,5 @@ export const zh: typeof en = {
   conversationBring: "带上主聊天的要点",
   conversationFirst: "想聊什么？",
   conversationEngine: "用于这个对话",
+  conversationKind: "对话",
 }

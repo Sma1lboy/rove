@@ -178,7 +178,7 @@ export function TermComposer({
   useEffect(() => {
     if (text === "") dropFailed(key)
   }, [text, key])
-  const picker = useChatPicker({ model, task, on: chat, text, setText: (next) => setDraft(key, next), field })
+  const picker = useChatPicker({ model, task, on: chat && !first, text, setText: (next) => setDraft(key, next), field })
   const fileDrop = useFileDrop(attach)
   const badges = useLinkBadges({
     model,
@@ -221,14 +221,8 @@ export function TermComposer({
     let released = false
     submitting.current = true
     setBusy(true)
-    const uploaded = first
-      ? () => {}
-      : holdUploads(
-          key,
-          "tab.send",
-          { taskId, tabId, prompt: withRefs(badges.expand(draft).trim(), attachments).trim() },
-          uploading(),
-        )
+    const held = { taskId, tabId, prompt: withRefs(badges.expand(draft).trim(), attachments).trim() }
+    const uploaded = first ? () => {} : holdUploads(key, "tab.send", held, uploading())
     try {
       const prompt = withRefs(badges.expand(draft).trim(), await ready()).trim()
       if (!prompt) return false

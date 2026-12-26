@@ -478,14 +478,7 @@ export function taskMenu(model: AppModel, task: TaskRow, tab: TabRow | null): Me
   if (isBot(task)) return [...items, ...botMenu(model, task)]
   if (isConversation(task)) {
     const ends = gitAndTailMenuItems(model, task).filter((item) => item.section === "danger")
-    return [
-      ...items,
-      newConversationItem(model, task),
-      renameItem(model, task),
-      pinItem(model, task),
-      copyIdItem(task),
-      ...ends,
-    ]
+    return [newConversationItem(model, task), renameItem(model, task), pinItem(model, task), copyIdItem(task), ...ends]
   }
   const local = !task.machine
   return [

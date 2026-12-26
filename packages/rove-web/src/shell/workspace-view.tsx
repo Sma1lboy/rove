@@ -1,7 +1,7 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { Activity, type CSSProperties, type ReactNode, Suspense, useContext, useEffect } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
-import { botTab, chatsAsBot } from "../bots/bots.ts"
+import { botTab, chatsAsBot, isConversation } from "../bots/bots.ts"
 import { ConversationHead } from "../bots/conversations/conversation-head.tsx"
 import { mainChatOf, newConversation } from "../bots/conversations/conversations.ts"
 import { NewConversation } from "../bots/conversations/new-conversation.tsx"
@@ -368,7 +368,7 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
                 }
                 center={
                   task && phoneBot && !browserTab ? (
-                    <PhoneBotHead key={task.id} model={model} task={task} title={conversationTitle} />
+                    <PhoneBotHead key={(mainChat ?? task).id} model={model} task={task} title={conversationTitle} />
                   ) : undefined
                 }
               />
@@ -390,7 +390,7 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
       </div>
       {withBody(
         <div className={PANE} style={taskInk ? ({ "--task-ink": taskInk } as CSSProperties) : undefined}>
-          {task && <DitherWave key={task.id} id={task.id} createdAt={task.createdAt} />}
+          {task && !isConversation(task) && <DitherWave key={task.id} id={task.id} createdAt={task.createdAt} />}
           {!narrow && !task && !remoteTask && payload && payload.tasks.length + remote.length === 0 && (
             <WelcomePane model={model} />
           )}

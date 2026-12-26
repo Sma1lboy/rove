@@ -27,7 +27,9 @@ export function ConversationHead({ model, task, title }: { model: AppModel; task
       <span className="flex-none text-subtle" aria-hidden="true">
         /
       </span>
-      <h1 className={CONVERSATION_TITLE}>{title}</h1>
+      <h1 className={CONVERSATION_TITLE} title={title}>
+        {title}
+      </h1>
     </div>
   )
 }

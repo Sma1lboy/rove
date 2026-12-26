@@ -157,6 +157,7 @@ function PhoneRailRowInner(props: RailRowProps) {
               onAsks={props.asks && props.onAsks ? () => props.onAsks?.(task.id) : undefined}
             />
           )}
+          {isConversation(task) && <span className="flex-none text-subtle">{t("bots.conversationKind")}</span>}
           {props.repo && <span className="max-w-24 flex-none truncate text-subtle">{props.repo}</span>}
           {line.branch && <span className="min-w-0 truncate font-mono">{line.branch}</span>}
           {line.behind && <span className="flex-none tabular-nums">{line.behind}</span>}

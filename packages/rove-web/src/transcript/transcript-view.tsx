@@ -6,7 +6,8 @@ import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotHello } from "../bots/bot-hello.tsx"
-import { chatsAsBot, quietTurns } from "../bots/bots.ts"
+import { chatsAsBot, isConversation, quietTurns } from "../bots/bots.ts"
+import { mainChatOf } from "../bots/conversations/conversations.ts"
 import { CardHostFor, CardOpen } from "../cards/card-host.tsx"
 import { byHand } from "../files/cut-short.ts"
 import { t, useLocale } from "../i18n/index.ts"
@@ -345,6 +346,8 @@ export function TranscriptView({
   )
   const blank = entries.length === 0 && !screen && !first
   const hello = blank && !live && startedOver
+  const greets = startedOver && (!isConversation(task) || (blank && !sending))
+  const speaker = mainChatOf(model.tasks.get()?.tasks ?? [], task)?.label ?? task.label
   return (
     <TaskTitlesFrom model={model} taskId={task.id}>
       <CardHostFor key={task.id} model={model} task={task} tabId={engineTab}>
@@ -381,8 +384,8 @@ export function TranscriptView({
                     </Button>
                   </p>
                 )}
-                {startedOver && !ready?.older && entries.find((e) => e.role !== "system")?.role !== "assistant" ? (
-                  <BotHello name={task.label} typed={hello} />
+                {greets && !ready?.older && entries.find((e) => e.role !== "system")?.role !== "assistant" ? (
+                  <BotHello name={speaker} typed={hello} />
                 ) : (
                   blank &&
                   !sending && <p className={s.CHAT_NOTE}>{t(live ? "transcript.started" : "transcript.empty")}</p>
