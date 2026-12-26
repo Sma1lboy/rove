@@ -168,3 +168,11 @@ func (m *Model) openFileAtLine(s *session, path string, line int) {
 		m.bump(s)
 	}
 }
+
+func splitPathName(p string) (name, dir string) {
+	i := strings.LastIndexByte(p, '/')
+	if i < 0 {
+		return p, ""
+	}
+	return p[i+1:], strings.TrimSuffix(p[:i], "/") + "/"
+}
