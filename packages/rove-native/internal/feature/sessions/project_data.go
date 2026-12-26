@@ -1,6 +1,7 @@
 package sessions
 
 import (
+	"maps"
 	"regexp"
 	"sort"
 	"strconv"
@@ -19,6 +20,9 @@ type projectPage struct {
 	query    *ui.Signal[string]
 	archived *ui.Signal[bool]
 	cursor   *ui.Signal[int]
+	picking  *ui.Signal[bool]
+	chosen   *ui.Signal[map[string]bool]
+	busy     *ui.Signal[bool]
 }
 
 var (
@@ -36,6 +40,9 @@ func projectPageFor(app *state.App) *projectPage {
 			query:    ui.NewSignal(""),
 			archived: ui.NewSignal(false),
 			cursor:   ui.NewSignal(0),
+			picking:  ui.NewSignal(false),
+			chosen:   ui.NewSignalFunc(map[string]bool{}, maps.Equal),
+			busy:     ui.NewSignal(false),
 		}
 		projectPages[app] = p
 	}
@@ -52,12 +59,14 @@ func (p *projectPage) scope(repo string) {
 		p.query.Set("")
 	}
 	p.repo.Set(repo)
+	p.picking.Set(false)
 	p.show(false)
 }
 
 func (p *projectPage) show(archived bool) {
 	p.archived.Set(archived)
 	p.cursor.Set(0)
+	p.chosen.Set(map[string]bool{})
 }
 
 func (p *projectPage) cycle(repos []string, by int) {

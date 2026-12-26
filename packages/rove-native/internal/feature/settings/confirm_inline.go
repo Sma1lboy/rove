@@ -12,7 +12,6 @@ func confirmInline(app *state.App, key string, open *ui.Signal[bool], body, acti
 	sz := typeScale(app)
 	ui.Show(open.Get, func() {
 		ui.Column().Style(s.Width(s.Fill), s.Padding(0, 14, 12, 14)).Children(func() {
-			var cancel ui.Element
 			ui.Column().Style(
 				s.Width(s.Fill), s.Padding(12, 14), s.Gap(12), s.Radius(10),
 				s.Background(func() s.Color { return app.Palette.Get().Inset }),
@@ -31,7 +30,8 @@ func confirmInline(app *state.App, key string, open *ui.Signal[bool], body, acti
 					s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 				)
 				ui.Row().Style(s.Width(s.Fill), s.Justify(s.End), s.Gap(8), s.Align(s.Center)).Children(func() {
-					cancel = settingButton(app, key+":cancel", tr("settings.cancel"), false, busy, func() { open.Set(false) })
+					cancel := settingButton(app, key+":cancel", tr("settings.cancel"), false, busy, func() { open.Set(false) })
+					cancel.AutoFocus()
 					if danger {
 						dangerButton(app, key+":confirm", action, busy, onConfirm)
 					} else {
@@ -39,7 +39,6 @@ func confirmInline(app *state.App, key string, open *ui.Signal[bool], body, acti
 					}
 				})
 			})
-			cancel.Focus()
 		})
 	}, func() {})
 }

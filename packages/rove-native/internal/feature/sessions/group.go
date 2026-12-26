@@ -144,6 +144,10 @@ func subtreeState(n *node) string {
 }
 
 func build(tasks []bridge.TaskRow, meta map[string]Meta, collapsed map[string]bool, mode SortMode, group GroupMode) []Item {
+	return buildFold(tasks, meta, collapsed, mode, group, false, "")
+}
+
+func buildFold(tasks []bridge.TaskRow, meta map[string]Meta, collapsed map[string]bool, mode SortMode, group GroupMode, peekFolded bool, openID string) []Item {
 	kept := make([]bridge.TaskRow, 0, len(tasks))
 	for _, t := range tasks {
 		if t.Archived || t.Routine || t.Deleting {
@@ -193,6 +197,10 @@ func build(tasks []bridge.TaskRow, meta map[string]Meta, collapsed map[string]bo
 		head.Top, head.Height = top, height
 		out = append(out, head)
 		if collapsed[head.Group] {
+			if !peekFolded || group != GroupProject || head.Group == BotsKey {
+				return
+			}
+			buildRows()
 			return
 		}
 		buildRows()
@@ -340,6 +348,27 @@ func build(tasks []bridge.TaskRow, meta map[string]Meta, collapsed map[string]bo
 				Group: bucket.key, Label: bucket.label, Repo: bucket.repo, Machine: bucket.machine,
 				Bots: bucket.bots, Ungrouped: bucket.ungrouped, Inbox: bucket.inbox, CanAdd: !bucket.bots,
 			}, func() {
+				if collapsed[bucket.key] {
+					var keep func(*node) bool
+					keep = func(n *node) bool {
+						if n.task.ID == openID {
+							return true
+						}
+						if LookOf(n.task) != LookIdle {
+							return true
+						}
+						for _, kid := range n.kids {
+							if keep(kid) {
+								return true
+							}
+						}
+						return false
+					}
+					for _, n := range bucket.roots {
+						emitPeek(n, 1, bucket.key, collapsed, &out, keep)
+					}
+					return
+				}
 				for _, n := range bucket.roots {
 					emit(n, 1, bucket.key, collapsed, &out)
 				}
@@ -356,81 +385,6 @@ func repoPlace(t bridge.TaskRow) string {
 		return t.Repo
 	}
 	return t.Machine.ID + "\x00" + t.Repo
-}
-
-func emit(n *node, level int, group string, collapsed map[string]bool, out *[]Item) {
-	count := descendants(n)
-	folded := count > 0 && collapsed[FoldKey(n.task.ID)]
-	height := 32
-	if isBotRow(n.task) {
-		height = 46
-	}
-	*out = append(*out, Item{
-		Key: "t:" + n.task.ID, Kind: KindTask, Group: group, ID: n.task.ID,
-		Depth: min(level, MaxRowDepth), Level: level, ChildCount: count, Collapsed: folded,
-		Height: height,
-	})
-	if folded {
-		return
-	}
-	for _, kid := range n.kids {
-		emit(kid, level+1, group, collapsed, out)
-	}
-}
-
-func assignGuides(items []Item) {
-	depthAt := func(i int) int {
-		if items[i].Kind == KindGroup {
-			return 0
-		}
-		return items[i].Depth
-	}
-	for i := range items {
-		if items[i].Kind != KindTask || items[i].Depth < 2 {
-			continue
-		}
-		var b []byte
-		depth := items[i].Depth
-		for d := 2; d <= depth; d++ {
-			j := i + 1
-			for j < len(items) && depthAt(j) > d {
-				j++
-			}
-			more := j < len(items) && depthAt(j) == d
-			if d == depth {
-				if more {
-					b = append(b, 't')
-				} else {
-					b = append(b, 'e')
-				}
-			} else if more {
-				b = append(b, 'p')
-			} else {
-				b = append(b, 'b')
-			}
-		}
-		items[i].Guides = string(b)
-	}
-}
-
-func descendants(n *node) int {
-	total := 0
-	for _, kid := range n.kids {
-		total += 1 + descendants(kid)
-	}
-	return total
-}
-
-func createsCycle(child, parent *node, nodes map[string]*node) bool {
-	seen := map[string]bool{child.task.ID: true}
-	for cur := parent; cur != nil; {
-		if seen[cur.task.ID] {
-			return true
-		}
-		seen[cur.task.ID] = true
-		cur = nodes[cur.meta.Parent]
-	}
-	return false
 }
 
 func sortChildren(kids []*node, mode SortMode) {

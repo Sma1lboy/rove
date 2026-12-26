@@ -70,6 +70,10 @@ func LookColor(p theme.Palette, look Look) s.Color {
 	}
 }
 
+func sessionType(app *state.App) theme.TypeScale {
+	return theme.Type(func() float64 { return app.Prefs.Get().UIFontSize })
+}
+
 func View(app *state.App, reg *feature.Registry) {
 	ctx := ui.Current()
 	collapsed := ui.NewSignalFunc(decodeCollapsed(loadRailFile()), maps.Equal)
@@ -92,27 +96,38 @@ func View(app *state.App, reg *feature.Registry) {
 	a := newActions(app, ctx, collapsed)
 	items := func() []Item {
 		tasks := app.Tasks.Get()
-		base := build(tasks, nil, collapsed.Get(), sortSig.Get(), groupSig.Get())
+		peekFolded := app.Prefs.Get().RailFoldShowsActive
+		openID := ""
+		if selected := app.Selected.Get(); selected != "" {
+			for _, t := range tasks {
+				if t.ID == selected && t.ParentTaskID != "" {
+					openID = selected
+					break
+				}
+			}
+		}
+		base := buildFold(tasks, nil, collapsed.Get(), sortSig.Get(), groupSig.Get(), peekFolded, openID)
 		return withSplitPanes(base, app, reg)
 	}
 	ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
 		ui.Box().Style(s.Height(4))
+		recapSection(app)
 		list := ui.List(items, func(it Item) string { return it.Key }, func(it Item, _ ui.ListRow) {
 			if it.Kind == KindGroup {
 				groupRow(app, reg, it, collapsed, canNewSession, change)
 				return
 			}
 			if it.Kind == KindPane {
-				paneRow(app, it, reg, theme.Type(func() float64 { return app.Prefs.Get().UIFontSize }))
+				paneRow(app, it, reg, sessionType(app))
 				return
 			}
 			taskRow(app, ctx, it, collapsed, engines, faces, machines, a)
 		}).EstimatedRowHeight(32).Overscan(4).Label(func() string { return i18n.T("sessions.listLabel") }).Style(
 			s.Grow(1), s.MinHeight(0), s.Width(s.Fill),
-		).Children(func() {
+		).Scrollbars(false).Children(func() {
 			ui.Show(func() bool { return app.Loaded.Get() }, func() {
 				ui.Text(func() string { return i18n.T("sessions.empty") }).Style(
-					s.FontSize(12), s.Padding(12, 8),
+					s.FontSize(sessionType(app).Meta()), s.Padding(12, 8),
 					s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 				)
 			}, func() {})

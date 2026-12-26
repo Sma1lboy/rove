@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"log"
+	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -37,25 +38,36 @@ type Conn struct {
 }
 
 type Prefs struct {
-	Locale            string
-	ThemeMode         string
-	ThemeLight        string
-	ThemeDark         string
-	FocusAccent       string
-	UIFontSize        float64
-	WorkingBorder     string
-	KeyHints          bool
-	MonoFont          string
-	TermFontSize      float64
-	TermFontWeight    int
-	TermLineHeight    float64
-	TermLetterSpacing float64
-	TabStrip          string
-	SplitStyle        string
-	ScrollbackRows    int
-	FontLigatures     bool
-	TermCursorStyle   string
-	TermCursorBlink   bool
+	Locale              string
+	ThemeMode           string
+	ThemeLight          string
+	ThemeDark           string
+	FocusAccent         string
+	UIFontSize          float64
+	WorkingBorder       string
+	KeyHints            bool
+	RailFoldShowsActive bool
+	MonoFont            string
+	TermFontSize        float64
+	TermFontWeight      int
+	TermLineHeight      float64
+	TermLetterSpacing   float64
+	TabStrip            string
+	SplitStyle          string
+	ScrollbackRows      int
+	FontLigatures       bool
+	TermCursorStyle     string
+	TermCursorBlink     bool
+	CrossTask           bool
+	Sound               bool
+	FinishedAlerts      bool
+}
+
+type PromptPush struct {
+	PromptID    string `json:"promptId"`
+	Title       string `json:"title"`
+	Placeholder string `json:"placeholder"`
+	Initial     string `json:"initial"`
 }
 
 type NewSessionSeed struct {
@@ -140,12 +152,15 @@ type App struct {
 	Page           *ui.Signal[string]
 	PageArg        *ui.Signal[string]
 	NewSessionSeed *ui.Signal[NewSessionSeed]
+	Prompt         *ui.Signal[*PromptPush]
 	ConnectorFocus *ui.Signal[string]
 	ModFocus       *ui.Signal[string]
 	RightPanel     *ui.Signal[string]
 	SidebarOpen    *ui.Signal[bool]
 	PaletteOpen    *ui.Signal[bool]
+	PaletteSurface *ui.Signal[string]
 	HelpOpen       *ui.Signal[bool]
+	Mods           *ui.Signal[map[string]bool]
 	HoldPlace      func()
 
 	mu            sync.Mutex
@@ -198,33 +213,40 @@ func New(cfg bridge.Config, localeOverride string, initialPage ...string) *App {
 		Selected:  ui.NewSignal(saved.Selected),
 		Loaded:    ui.NewSignal(false),
 		Prefs: ui.NewSignal(Prefs{
-			Locale:            "zh",
-			ThemeMode:         "auto",
-			UIFontSize:        defaultUIFontSize,
-			WorkingBorder:     defaultWorkingBorder,
-			KeyHints:          defaultKeyHints,
-			TermFontSize:      defaultTermFontSize,
-			TermFontWeight:    defaultTermFontWeight,
-			TermLineHeight:    defaultTermLineHeight,
-			TermLetterSpacing: defaultTermLetterSpacing,
-			TabStrip:          defaultTabStrip,
-			SplitStyle:        defaultSplitStyle,
-			ScrollbackRows:    defaultScrollbackRows,
-			FontLigatures:     true,
-			TermCursorStyle:   defaultTermCursorStyle,
-			TermCursorBlink:   true,
+			Locale:              "zh",
+			ThemeMode:           "auto",
+			UIFontSize:          defaultUIFontSize,
+			WorkingBorder:       defaultWorkingBorder,
+			KeyHints:            defaultKeyHints,
+			RailFoldShowsActive: true,
+			TermFontSize:        defaultTermFontSize,
+			TermFontWeight:      defaultTermFontWeight,
+			TermLineHeight:      defaultTermLineHeight,
+			TermLetterSpacing:   defaultTermLetterSpacing,
+			TabStrip:            defaultTabStrip,
+			SplitStyle:          defaultSplitStyle,
+			ScrollbackRows:      defaultScrollbackRows,
+			FontLigatures:       true,
+			TermCursorStyle:     defaultTermCursorStyle,
+			TermCursorBlink:     true,
+			CrossTask:           true,
+			Sound:               true,
+			FinishedAlerts:      true,
 		}),
 		Palettes:       ui.NewSignal(pals),
 		Palette:        ui.NewSignal(pals.Dark),
 		Page:           ui.NewSignal(saved.Page),
 		PageArg:        ui.NewSignal(""),
 		NewSessionSeed: ui.NewSignal(NewSessionSeed{}),
+		Prompt:         ui.NewSignal[*PromptPush](nil),
 		ConnectorFocus: ui.NewSignal(""),
 		ModFocus:       ui.NewSignal(""),
 		RightPanel:     ui.NewSignal(""),
 		SidebarOpen:    ui.NewSignal(true),
 		PaletteOpen:    ui.NewSignal(false),
+		PaletteSurface: ui.NewSignal(""),
 		HelpOpen:       ui.NewSignal(false),
+		Mods:           ui.NewSignalFunc(map[string]bool{}, maps.Equal),
 		done:           make(chan struct{}),
 		retryBackoff:   []time.Duration{500 * time.Millisecond, time.Second, 2 * time.Second, 4 * time.Second, 8 * time.Second},
 		StateDir:       stateDir,
@@ -287,6 +309,17 @@ func New(cfg bridge.Config, localeOverride string, initialPage ...string) *App {
 			a.Tabs.Set(next)
 			a.notifyInboxHooks(a.Payload.Peek(), next)
 			go a.fetchTabs(a.Payload.Peek())
+		})
+	})
+	a.Client.On("prompt", func(raw json.RawMessage) {
+		var push PromptPush
+		if json.Unmarshal(raw, &push) != nil || push.PromptID == "" || push.Title == "" {
+			return
+		}
+		a.Post(func() {
+			if a.Prompt.Peek() == nil {
+				a.Prompt.Set(&push)
+			}
 		})
 	})
 	a.Client.On("prefs", func(json.RawMessage) {
@@ -556,6 +589,7 @@ func (a *App) resync() {
 	a.mu.Unlock()
 	go a.resyncPrefs(gen)
 	go a.resyncTasks(gen)
+	go a.fetchMods()
 }
 
 func (a *App) alive(gen int) bool {
@@ -583,6 +617,25 @@ func (a *App) sleepAlive(gen int, d time.Duration) bool {
 	case <-a.done:
 		return false
 	}
+}
+
+func (a *App) fetchMods() {
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	var reply struct {
+		Mods []struct {
+			ID        string `json:"id"`
+			Installed bool   `json:"installed"`
+		} `json:"mods"`
+	}
+	if err := a.request(ctx, "builtinMods.list", map[string]any{}, &reply); err != nil {
+		return
+	}
+	next := make(map[string]bool, len(reply.Mods))
+	for _, m := range reply.Mods {
+		next[m.ID] = m.Installed
+	}
+	a.Post(func() { a.Mods.Set(next) })
 }
 
 func (a *App) resyncPrefs(gen int) {
@@ -875,25 +928,29 @@ func PrefsFrom(reply bridge.PrefsReply) Prefs {
 		mode = "auto"
 	}
 	return Prefs{
-		Locale:            reply.String("locale"),
-		ThemeMode:         mode,
-		ThemeLight:        reply.String("themeLight"),
-		ThemeDark:         reply.String("themeDark"),
-		FocusAccent:       reply.String("focusAccent"),
-		UIFontSize:        uiFontSizeFrom(reply.Prefs),
-		WorkingBorder:     workingBorderFrom(reply.Prefs),
-		KeyHints:          prefBool(reply.Prefs, "keyHints", defaultKeyHints),
-		MonoFont:          prefString(reply.Prefs, "monoFont"),
-		TermFontSize:      termFontSizeFrom(reply.Prefs),
-		TermFontWeight:    termFontWeightFrom(reply.Prefs),
-		TermLineHeight:    prefFloat(reply.Prefs, "termLineHeight", defaultTermLineHeight),
-		TermLetterSpacing: prefFloat(reply.Prefs, "termLetterSpacing", defaultTermLetterSpacing),
-		TabStrip:          prefChoice(reply.Prefs, "tabStrip", defaultTabStrip, "never", "multipleOnly", "always"),
-		SplitStyle:        prefChoice(reply.Prefs, "splitStyle", defaultSplitStyle, "box", "line", "rail", "rule"),
-		ScrollbackRows:    prefInt(reply.Prefs, "scrollbackRows", defaultScrollbackRows),
-		FontLigatures:     prefBool(reply.Prefs, "fontLigatures", true),
-		TermCursorStyle:   prefChoice(reply.Prefs, "termCursorStyle", defaultTermCursorStyle, "block", "bar", "underline"),
-		TermCursorBlink:   prefBool(reply.Prefs, "termCursorBlink", true),
+		Locale:              reply.String("locale"),
+		ThemeMode:           mode,
+		ThemeLight:          reply.String("themeLight"),
+		ThemeDark:           reply.String("themeDark"),
+		FocusAccent:         reply.String("focusAccent"),
+		UIFontSize:          uiFontSizeFrom(reply.Prefs),
+		WorkingBorder:       workingBorderFrom(reply.Prefs),
+		KeyHints:            prefBool(reply.Prefs, "keyHints", defaultKeyHints),
+		RailFoldShowsActive: prefBool(reply.Prefs, "railFoldShowsActive", true),
+		MonoFont:            prefString(reply.Prefs, "monoFont"),
+		TermFontSize:        termFontSizeFrom(reply.Prefs),
+		TermFontWeight:      termFontWeightFrom(reply.Prefs),
+		TermLineHeight:      prefFloat(reply.Prefs, "termLineHeight", defaultTermLineHeight),
+		TermLetterSpacing:   prefFloat(reply.Prefs, "termLetterSpacing", defaultTermLetterSpacing),
+		TabStrip:            prefChoice(reply.Prefs, "tabStrip", defaultTabStrip, "never", "multipleOnly", "always"),
+		SplitStyle:          prefChoice(reply.Prefs, "splitStyle", defaultSplitStyle, "box", "line", "rail", "rule"),
+		ScrollbackRows:      prefInt(reply.Prefs, "scrollbackRows", defaultScrollbackRows),
+		FontLigatures:       prefBool(reply.Prefs, "fontLigatures", true),
+		TermCursorStyle:     prefChoice(reply.Prefs, "termCursorStyle", defaultTermCursorStyle, "block", "bar", "underline"),
+		TermCursorBlink:     prefBool(reply.Prefs, "termCursorBlink", true),
+		CrossTask:           prefBool(reply.Prefs, "crossTask", true),
+		Sound:               prefBool(reply.Prefs, "sound", true),
+		FinishedAlerts:      prefBool(reply.Prefs, "finishedAlerts", true),
 	}
 }
 

@@ -44,7 +44,13 @@ func projectView(app *state.App, _ *feature.Registry) {
 				s.FontSize(sz.Body), s.LineHeight(theme.BodyLineHeight), s.SingleLine(true), s.PaddingTop(4),
 				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 			)
-			projectToolbar(app, ctx, p, data, sz)
+			projectToolbar(app, ctx, a, p, data, sz)
+			ui.Show(p.picking.Get, func() {
+				ui.Text(func() string { return i18n.T("sessions.archiveNote") }).Style(
+					s.FontSize(sz.Meta), s.PaddingBottom(8), s.SingleLine(true),
+					s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+				)
+			}, func() {})
 			ui.Show(func() bool { return data.Get().pending }, func() {
 				projectPending(app)
 			}, func() {})
@@ -64,7 +70,7 @@ func projectView(app *state.App, _ *feature.Registry) {
 			}, func() {})
 			ui.Show(func() bool { return len(data.Get().rows) > 0 }, func() {
 				list := ui.List(func() []projectRow { return data.Get().rows }, func(r projectRow) string { return r.ID },
-					func(r projectRow, _ ui.ListRow) { projectSession(app, ctx, a, r, current, sz) },
+					func(r projectRow, _ ui.ListRow) { projectSession(app, ctx, a, p, r, current, sz) },
 				).EstimatedRowHeight(56).Label(func() string { return i18n.T("sessions.listLabel") }).
 					Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill))
 				ui.Watch(p.cursor.Get, func(at, _ int) { list.ScrollTo(data.Peek().at(at), 0) })
@@ -102,7 +108,13 @@ func projectKeys(app *state.App, ctx *ui.Context, a *actions, p *projectPage, da
 	key(0, ui.KeyUp, step(-1))
 	key(0, ui.KeyTab, func() { p.cycle(data.Peek().repos, 1) })
 	key(ui.Shift, ui.KeyTab, func() { p.cycle(data.Peek().repos, -1) })
-	key(0, ui.KeyEscape, func() { app.Page.Set("") })
+	key(0, ui.KeyEscape, func() {
+		if p.picking.Peek() {
+			p.pick(false)
+			return
+		}
+		app.Page.Set("")
+	})
 	key(0, ui.KeyA, func() {
 		if !data.Peek().searching {
 			p.show(!p.archived.Peek())
@@ -110,12 +122,12 @@ func projectKeys(app *state.App, ctx *ui.Context, a *actions, p *projectPage, da
 	})
 	key(0, ui.KeyEnter, func() {
 		if d := data.Peek(); len(d.rows) > 0 {
-			app.Select(d.rows[d.at(p.cursor.Peek())].ID)
+			p.choose(app, d.rows[d.at(p.cursor.Peek())])
 		}
 	})
 }
 
-func projectToolbar(app *state.App, ctx *ui.Context, p *projectPage, data *ui.Memo[projectData], sz theme.TypeScale) {
+func projectToolbar(app *state.App, ctx *ui.Context, a *actions, p *projectPage, data *ui.Memo[projectData], sz theme.TypeScale) {
 	ui.Row().Style(
 		s.Width(s.Fill), s.NoShrink(true), s.MarginTop(12), s.MarginBottom(12), s.PaddingBottom(12), s.Gap(8),
 		s.Align(s.Center), s.BorderWidth(0, 0, 1, 0), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
@@ -148,6 +160,9 @@ func projectToolbar(app *state.App, ctx *ui.Context, p *projectPage, data *ui.Me
 					return true
 				})
 		})
+		ui.Show(func() bool { return data.Get().searching || !p.archived.Get() }, func() {
+			projectSelectButtons(app, a, p, sz)
+		}, func() {})
 	})
 }
 
@@ -191,7 +206,7 @@ func projectPending(app *state.App) {
 	})
 }
 
-func projectSession(app *state.App, ctx *ui.Context, a *actions, r projectRow, current *ui.Memo[string], sz theme.TypeScale) {
+func projectSession(app *state.App, ctx *ui.Context, a *actions, p *projectPage, r projectRow, current *ui.Memo[string], sz theme.TypeScale) {
 	hovered := ui.NewSignal(false)
 	muted := func() s.Color { return app.Palette.Get().Muted }
 	ui.Column().Style(
@@ -205,11 +220,14 @@ func projectSession(app *state.App, ctx *ui.Context, a *actions, r projectRow, c
 			}
 			return s.Transparent
 		}),
-	).OnHover(hovered.Set).OnClick(func() { app.Select(r.ID) }).
+	).OnHover(hovered.Set).OnClick(func() { p.choose(app, r) }).
 		ContextMenu(taskMenu(app, a, Item{ID: r.ID})).
 		Key("project-session:" + r.ID).Role(ui.RoleButton).Label(r.Name).
 		Description(func() string { return statusLabel(r.Look) }).Children(func() {
 		ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center)).Children(func() {
+			ui.Show(func() bool { return p.picking.Get() && !r.Archived }, func() {
+				projectCheckbox(app, p, r.ID)
+			}, func() {})
 			ui.Text(r.Name).Style(
 				s.FontSize(sz.Body), s.LineHeight(theme.BodyLineHeight), s.FontWeight(s.Medium),
 				s.SingleLine(true), s.Grow(1), s.MinWidth(0),

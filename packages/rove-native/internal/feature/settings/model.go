@@ -334,6 +334,9 @@ func (m *model) applySideEffects(s snap) {
 	keep("fontLigatures", func() { next.FontLigatures = prev.FontLigatures })
 	keep("termCursorStyle", func() { next.TermCursorStyle = prev.TermCursorStyle })
 	keep("termCursorBlink", func() { next.TermCursorBlink = prev.TermCursorBlink })
+	keep("crossTask", func() { next.CrossTask = prev.CrossTask })
+	keep("sound", func() { next.Sound = prev.Sound })
+	keep("finishedAlerts", func() { next.FinishedAlerts = prev.FinishedAlerts })
 	m.app.Prefs.Set(next)
 	if loc != "" {
 		norm := i18n.Normalize(loc)
@@ -489,8 +492,10 @@ func (m *model) jump(section, id string) {
 	m.query.Set("")
 	m.section.Set(section)
 	m.highlight.Set(id)
+	scrolled := false
 	ui.AfterFrame(func() {
-		if el := m.rowRefs[id]; el != nil {
+		if el := m.rowRefs[id]; el != nil && !scrolled {
+			scrolled = true
 			el.ScrollIntoView(ui.ScrollIntoViewOptions{Align: style.Center})
 		}
 	})

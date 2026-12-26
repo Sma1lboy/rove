@@ -54,6 +54,7 @@ func Embedded(app *state.App, r *feature.Registry, taskID string, tabID string, 
 			thread(app, m)
 		})
 		composer(app, m)
+		chatDialogs(app, m)
 	})
 }
 
@@ -84,6 +85,7 @@ func Composer(app *state.App, r *feature.Registry, taskID string, tabID string, 
 		s.Background(s.Palette.Background),
 	).Children(func() {
 		composer(app, m)
+		chatDialogs(app, m)
 	})
 }
 

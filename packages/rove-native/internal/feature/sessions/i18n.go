@@ -9,6 +9,11 @@ func init() {
 var zh = map[string]string{
 	"sessions.menuRename":             "重命名",
 	"sessions.menuContinue":           "继续聊天",
+	"sessions.recap":                  "上次离开后",
+	"sessions.blocked":                "受阻",
+	"sessions.pending":                "待处理",
+	"sessions.completed":              "已完成",
+	"sessions.turn":                   "回复完成",
 	"sessions.menuRunAgain":           "再跑一次",
 	"sessions.menuPin":                "置顶",
 	"sessions.menuUnpin":              "取消置顶",
@@ -92,11 +97,18 @@ var zh = map[string]string{
 	"sessions.machineUnsupported":     "不支持",
 	"sessions.machineMismatch":        "协议不兼容",
 	"sessions.machineRunsOn":          "在 {host} 上",
+	"sessions.select":                 "多选",
+	"sessions.archiveNote":            "文件、分支和对话都会保留。",
 }
 
 var en = map[string]string{
 	"sessions.menuRename":             "Rename",
 	"sessions.menuContinue":           "Continue chat",
+	"sessions.recap":                  "Since you left",
+	"sessions.blocked":                "Blocked",
+	"sessions.pending":                "Pending",
+	"sessions.completed":              "Completed",
+	"sessions.turn":                   "Turn complete",
 	"sessions.menuRunAgain":           "Run again",
 	"sessions.menuPin":                "Pin",
 	"sessions.menuUnpin":              "Unpin",
@@ -140,7 +152,7 @@ var en = map[string]string{
 	"sessions.botTroubleDelete":       "Couldn't delete it.",
 	"sessions.listLabel":              "Sessions",
 	"sessions.ungrouped":              "Ungrouped",
-	"sessions.bots":                   "Bots",
+	"sessions.bots":                   "Bot",
 	"sessions.connectorWeixin":        "WeChat",
 	"sessions.connectorLark":          "Lark",
 	"sessions.connectorInbox":         "Webhooks",
@@ -180,4 +192,6 @@ var en = map[string]string{
 	"sessions.machineUnsupported":     "unsupported",
 	"sessions.machineMismatch":        "protocol mismatch",
 	"sessions.machineRunsOn":          "on {host}",
+	"sessions.select":                 "Select",
+	"sessions.archiveNote":            "Files, branches and conversations stay in place.",
 }

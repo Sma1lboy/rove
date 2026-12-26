@@ -22,6 +22,7 @@ func addToGroup(app *state.App, it Item) {
 
 func groupRow(app *state.App, reg *feature.Registry, it Item, collapsed *ui.Signal[map[string]bool], canNewSession bool, change func(SortMode, GroupMode)) {
 	group := it.Group
+	sz := sessionType(app)
 	hovered := ui.NewSignal(false)
 	menuOpen := ui.NewSignal(false)
 	toggle := func() {
@@ -72,7 +73,7 @@ func groupRow(app *state.App, reg *feature.Registry, it Item, collapsed *ui.Sign
 			ui.Box().Style(s.Shrink(1), s.MinWidth(0), s.Cursor(s.CursorPointer)).
 				OnClick(openLabel).Key("group-name:" + group).Role(ui.RoleButton).Label(it.Label).Children(func() {
 				ui.Text(it.Label).Style(
-					s.FontSize(12), s.FontWeight(s.Semibold), s.SingleLine(true),
+					s.FontSize(sz.Meta()), s.FontWeight(s.Semibold), s.SingleLine(true),
 					s.Shrink(1), s.MinWidth(0),
 					s.TextColor(func() s.Color {
 						p := app.Palette.Get()

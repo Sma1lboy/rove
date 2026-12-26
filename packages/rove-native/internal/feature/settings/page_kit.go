@@ -335,7 +335,6 @@ func pageDialog(app *state.App, open *ui.Signal[bool], width float32, title func
 }
 
 func pageConfirm(app *state.App, key string, title, body, action func() string, busy func() bool, onCancel, onConfirm func()) {
-	var cancel ui.Element
 	ui.Column().Style(
 		s.Width(s.Fill), s.Gap(4), s.Padding(15), s.Radius(12), s.BorderWidth(1),
 		s.Background(paint(app, func(p theme.Palette) s.Color { return p.Inset })),
@@ -354,15 +353,10 @@ func pageConfirm(app *state.App, key string, title, body, action func() string, 
 		}
 		metaText(app, body, subtleTone)
 		ui.Row().Style(s.Width(s.Fill), s.MarginTop(12), s.Gap(8), s.Wrap(true), s.Justify(s.End)).Children(func() {
-			cancel = pageButton(app, key+":cancel", tr("settings.cancel"), pageButtonLook{height: 32, disabled: busy}, onCancel)
+			cancel := pageButton(app, key+":cancel", tr("settings.cancel"), pageButtonLook{height: 32, disabled: busy}, onCancel)
+			cancel.AutoFocus()
 			pageButton(app, key+":confirm", action, pageButtonLook{tone: "danger", height: 32, disabled: busy}, onConfirm)
 		})
-	})
-	ui.AfterFrame(func() {
-		if cancel.Valid() {
-			cancel.Focus()
-			cancel.ScrollIntoView(ui.ScrollIntoViewOptions{Align: s.End})
-		}
 	})
 }
 

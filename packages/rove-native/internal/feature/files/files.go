@@ -36,6 +36,7 @@ func Register(r *feature.Registry) {
 		Title:    func() string { return i18n.T("files.cmdFiles") },
 		Keywords: "files tree panel",
 		Bindings: []string{"workspace.filesToggle"},
+		Live:     func(app *state.App) bool { return app.Selected.Peek() != "" },
 		Run:      togglePanel("files"),
 	})
 	r.AddCommand(feature.Command{

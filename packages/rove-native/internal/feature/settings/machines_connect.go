@@ -155,11 +155,7 @@ func addMachineForm(app *state.App, m *machinesModel, first func() bool) {
 				}
 				pageButton(app, "machine-connect", tr("machines.connect"), look, submit)
 			})
-			ui.AfterFrame(func() {
-				if input.Valid() {
-					input.Focus()
-				}
-			})
+			input.AutoFocus()
 		})
 		codeNote(app, tr("machines.addressHint"), mutedTone)
 		ui.Show(func() bool { return len(offered()) > 0 }, func() {
@@ -215,11 +211,7 @@ func renameMachine(app *state.App, m *machinesModel, w *machineWork) {
 			pageButton(app, "machine-name-cancel:"+w.alias, tr("settings.cancel"), pageButtonLook{}, w.stopManaging)
 			pageButton(app, "machine-name-save:"+w.alias, tr("machines.save"),
 				pageButtonLook{tone: "primary", disabled: w.busy.Get}, save)
-			ui.AfterFrame(func() {
-				if input.Valid() {
-					input.Focus()
-				}
-			})
+			input.AutoFocus()
 		})
 		pageErrorLine(app, w.err.Get)
 	})

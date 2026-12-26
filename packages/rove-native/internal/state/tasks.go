@@ -92,6 +92,7 @@ type Task struct {
 	Deleting         bool                 `json:"deleting"`
 	ParentTaskID     string               `json:"parentTaskId"`
 	DispatcherTaskID string               `json:"dispatcherTaskId"`
+	Muted            bool                 `json:"muted"`
 	Machine          *Machine             `json:"machine"`
 	OwnsBranch       *bool                `json:"ownsBranch"`
 	HasPrompt        bool                 `json:"hasPrompt"`

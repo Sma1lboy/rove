@@ -75,6 +75,7 @@ func view(app *state.App, m *Model, watchSelection bool) {
 		}, func() {
 			emptyState(app)
 		})
+		chatDialogs(app, m)
 	})
 }
 
@@ -369,6 +370,18 @@ func threadList(app *state.App, m *Model) {
 
 func entryRow(app *state.App, m *Model, e *Entry) {
 	dayDivider(app, e)
+	if e.Marker == "compaction" {
+		compactionRow(app, e)
+		return
+	}
+	if e.Marker == "interrupted" {
+		interruptedRow(app)
+		return
+	}
+	if e.NoticeKind != "" {
+		noticeRow(app, e)
+		return
+	}
 	switch e.Role {
 	case "live-text":
 		liveTextRow(app, m)
@@ -458,16 +471,20 @@ func entryRow(app *state.App, m *Model, e *Entry) {
 
 func entryActions(app *state.App, m *Model, e *Entry, hovered, focused *ui.Signal[bool]) {
 	ui.Show(func() bool { return e.Text.Get() != "" && e.Role != "system" }, func() {
-		action := func(iconName, labelKey, key string, run func()) {
+		action := func(iconName, labelKey, key string, run func(), disabled func() bool) {
 			buttonHover := ui.NewSignal(false)
 			label := func() string { return i18n.T(labelKey) }
-			ui.Button("").Key("chat-action-"+key+":"+e.Key).Label(label).Tooltip(label).
+			b := ui.Button("").Key("chat-action-" + key + ":" + e.Key).Label(label).Tooltip(label).
 				OnHover(buttonHover.Set).
 				OnFocus(func(on bool) {
 					if on {
 						focused.Set(true)
 					}
-				}).
+				})
+			if disabled != nil {
+				b.Disabled(disabled)
+			}
+			b.
 				OnClick(run).
 				Style(
 					s.Width(24), s.Height(24), s.Radius(999), s.Padding(0), s.BorderWidth(0),
@@ -506,10 +523,13 @@ func entryActions(app *state.App, m *Model, e *Entry, hovered, focused *ui.Signa
 				if c := ui.Current(); c != nil {
 					c.WriteClipboard(e.Text.Peek())
 				}
-			})
-			action("reply", "chat.quote", "quote", func() { m.QuoteEntry(e.Key) })
+			}, nil)
+			action("reply", "chat.quote", "quote", func() { m.QuoteEntry(e.Key) }, nil)
+			ui.Show(func() bool { return e.Role == "user" && e.Ref != "" }, func() {
+				action("history", "chat.rewind.act", "rewind", func() { m.OpenRewind(e) }, func() bool { return m.Rewind.busy.Get() })
+			}, func() {})
 			ui.Show(func() bool { return e.ForkRef != nil && e.ForkRef.Get() != "" }, func() {
-				action("git-fork", "chat.fork", "fork", func() { m.ForkEntry(e) })
+				action("git-fork", "chat.fork", "fork", func() { m.ForkEntry(e) }, func() bool { return m.Forking.Get() })
 			}, func() {})
 		})
 	}, func() {})
@@ -1592,4 +1612,73 @@ func emptyState(app *state.App) {
 			)
 		})
 	})
+}
+
+func compactionRow(app *state.App, e *Entry) {
+	text := i18n.T("chat.compacted")
+	if e.TokensBefore != nil {
+		text = fmt.Sprintf(i18n.T("chat.compactedFrom"), compactTokens(*e.TokensBefore))
+	}
+	ui.Row().Key("chat-compaction:"+e.Key).Style(
+		s.Width(s.Fill), s.Padding(6, 0), s.Gap(6), s.Align(s.Center),
+	).Children(func() {
+		ui.Text(text).Style(
+			s.FontSize(metaSize(app)), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+		)
+		when := clockLabel(app, e.Timestamp)
+		if when != "" {
+			ui.Text("· "+when).Style(
+				s.FontSize(metaSize(app)), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+			)
+		}
+	})
+}
+
+func interruptedRow(app *state.App) {
+	ui.Text(i18n.T("chat.interrupted")).Style(
+		s.FontSize(bodySize(app)), s.Padding(4, 0),
+		s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+	)
+}
+
+func noticeRow(app *state.App, e *Entry) {
+	ui.Column().Key("chat-notice:"+e.Key).Style(s.Width(s.Fill), s.Gap(2)).Children(func() {
+		ui.Row().Style(s.Width(s.Fill), s.Gap(6), s.Align(s.Center)).Children(func() {
+			ui.Text(e.NoticeKind).Style(
+				s.FontSize(metaSize(app)), s.FontWeight(s.Medium),
+				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+			)
+			if e.NoticeStatus != "" {
+				ui.Text(e.NoticeStatus).Style(
+					s.FontSize(metaSize(app)), s.TextColor(func() s.Color { return app.Palette.Get().Warning }),
+				)
+			}
+			ui.Text(e.NoticeSummary).Style(
+				s.FontSize(bodySize(app)), s.Grow(1), s.Wrap(true),
+				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+			)
+			if when := clockLabel(app, e.Timestamp); when != "" {
+				ui.Text(when).Style(
+					s.FontSize(metaSize(app)), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+				)
+			}
+		})
+		if e.NoticeDetails != "" && e.NoticeDetails != e.NoticeSummary {
+			ui.Text(e.NoticeDetails).Selectable().Style(
+				s.FontSize(metaSize(app)), s.LineHeight(1.45), s.Wrap(true),
+				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+			)
+		}
+	})
+}
+
+func clockLabel(app *state.App, stamp string) string {
+	t, err := time.Parse(time.RFC3339Nano, stamp)
+	if err != nil {
+		t, err = time.Parse(time.RFC3339, stamp)
+	}
+	if err != nil {
+		return ""
+	}
+	return t.Local().Format("15:04")
 }

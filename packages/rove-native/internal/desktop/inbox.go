@@ -176,6 +176,18 @@ func notifyRow(app *state.App, row state.Attention, tasks []state.Task) {
 	}()
 }
 
+func alerts(prefs state.Prefs, row state.Attention, tasks []state.Task) bool {
+	if !prefs.CrossTask || !prefs.Sound || (!prefs.FinishedAlerts && row.State == "turn_complete") {
+		return false
+	}
+	for _, task := range tasks {
+		if task.ID == row.TaskID {
+			return !task.Muted && (task.DispatcherTaskID == "" || row.State == "decision_needed")
+		}
+	}
+	return true
+}
+
 func handleInbox(app *state.App, payload state.Payload, tabs map[string][]state.Tab) {
 	seenMu.Lock()
 	defer seenMu.Unlock()
@@ -186,7 +198,7 @@ func handleInbox(app *state.App, payload state.Payload, tabs map[string][]state.
 	for _, row := range payload.Attention {
 		key := attentionKey(row)
 		nextSeen[key] = true
-		if primed && !seen[key] && !row.Later && win != nil {
+		if primed && !seen[key] && !row.Later && win != nil && alerts(app.Prefs.Peek(), row, payload.Tasks) {
 			notifyRow(app, row, payload.Tasks)
 		}
 	}
