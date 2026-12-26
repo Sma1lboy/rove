@@ -156,6 +156,7 @@ func (p *pane) build(app *state.App) {
 	).Children(func() {
 		p.body(app)
 		p.overlay(app)
+		p.quoteOverlay(app)
 		p.searchBar(app)
 	})
 }
@@ -228,6 +229,25 @@ func (p *pane) overlay(app *state.App) {
 		s.Position(s.Absolute), s.Right(10), s.Bottom(10), s.Gap(6),
 		s.Align(s.End), s.MaxWidth(s.Percent(100)),
 	).Children(func() {
+		ui.Show(func() bool { _, ok := p.interruptedRow(); return ok }, func() {
+			p.interruptedBar(app)
+		}, func() {})
+		ui.Show(func() bool {
+			since := p.RateLimited.Get()
+			return since > 0 && p.RateDismiss.Get() != since && p.Notice.Get().Kind == NoticeNone && !p.EngineExited.Get()
+		}, func() {
+			noticeBar(app, func() string { return i18n.T("terminal.usageLimit") }, false, func() {
+				linkButton(app, func() string { return i18n.T("terminal.resumeQuota") }, "terminal-resume-quota", p.resumeQuota)
+				linkButton(app, func() string { return i18n.T("terminal.dismiss") }, "terminal-dismiss-limit", func() {
+					p.RateDismiss.Set(p.RateLimited.Peek())
+				})
+			})
+		}, func() {})
+		ui.Show(func() bool {
+			return p.Failure.Get() != nil && (p.EngineExited.Get() || p.Notice.Get().Kind == NoticeExited || p.Notice.Get().Kind == NoticeExitedNoCode)
+		}, func() {
+			p.failureBar(app)
+		}, func() {})
 		ui.Show(func() bool { return p.Term.Get() != nil && p.Scrolled.Get() > 0 }, func() {
 			scrollPill(app).Children(func() {
 				ui.Text(func() string { return fmt.Sprintf(i18n.T("terminal.scrolledBack"), p.Scrolled.Get()) }).Style(
@@ -247,7 +267,9 @@ func (p *pane) overlay(app *state.App) {
 				})
 			})
 		}, func() {})
-		ui.Show(func() bool { return p.EngineExited.Get() && p.Notice.Get().Kind == NoticeNone }, func() {
+		ui.Show(func() bool {
+			return p.EngineExited.Get() && p.Failure.Get() == nil && p.Notice.Get().Kind == NoticeNone
+		}, func() {
 			noticeBar(app, func() string { return i18n.T("terminal.engineExited") }, false, func() {
 				if p.leaf == "" {
 					p.reopenButton(app)
@@ -256,7 +278,13 @@ func (p *pane) overlay(app *state.App) {
 		}, func() {})
 		ui.Show(func() bool {
 			n := p.Notice.Get()
-			return n.Kind != NoticeNone && !(p.Term.Get() == nil && p.Phase.Get() == PhaseError)
+			if p.Term.Get() == nil && p.Phase.Get() == PhaseError {
+				return false
+			}
+			if p.Failure.Get() != nil && (n.Kind == NoticeExited || n.Kind == NoticeExitedNoCode) {
+				return false
+			}
+			return n.Kind != NoticeNone
 		}, func() {
 			ui.DynamicOn(p.Notice.Get, func(n Notice) {
 				noticeBar(app, func() string { return noticeText(n) }, n.Error, func() {
@@ -463,6 +491,8 @@ func noticeText(n Notice) string {
 		return i18n.T("terminal.tabsFailed") + n.Message
 	case NoticeNotLive:
 		return i18n.T("terminal.notLive")
+	case NoticeOpFailed:
+		return i18n.T("terminal.opFailed") + n.Message
 	case NoticeUploadFailed:
 		return i18n.T("terminal.uploadFailed") + n.Message
 	case NoticeReopenFailed:

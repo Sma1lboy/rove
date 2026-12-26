@@ -105,10 +105,12 @@ type dock struct {
 
 	fg string
 	bg string
+
+	rewriter ansiRewriter
 }
 
 func newDock(mgr *manager, p *pane, gen int, taskID, tabID, leaf, fg, bg string) *dock {
-	return &dock{
+	d := &dock{
 		mgr:      mgr,
 		p:        p,
 		gen:      gen,
@@ -120,6 +122,8 @@ func newDock(mgr *manager, p *pane, gen int, taskID, tabID, leaf, fg, bg string)
 		fg:       fg,
 		bg:       bg,
 	}
+	d.rewriter.setColors(fg, bg)
+	return d
 }
 
 var dockSeq atomic.Uint64
@@ -369,6 +373,8 @@ func (d *dock) replayLocked(replayB64 string) {
 	if err != nil {
 		return
 	}
+	d.rewriter.reset()
+	raw = d.rewriter.write(raw)
 	d.replaying++
 	marker := fmt.Sprintf("\x00rove-replay-%d-%d\x00", d.gen, d.replaySeq)
 	d.replaySeq++
@@ -388,7 +394,7 @@ func (d *dock) handleFrameLocked(f *frame) {
 	case frameData:
 		raw, err := base64.StdEncoding.DecodeString(f.data)
 		if err == nil && d.term != nil {
-			d.term.Feed(raw)
+			d.term.Feed(d.rewriter.write(raw))
 		}
 		d.ackLocked(len(f.data))
 	case frameReset:
@@ -599,6 +605,7 @@ func (d *dock) setColors(fg, bg string) {
 	d.mu.Lock()
 	changed := d.fg != fg || d.bg != bg
 	d.fg, d.bg = fg, bg
+	d.rewriter.setColors(fg, bg)
 	d.mu.Unlock()
 	if changed {
 		d.syncColors()
