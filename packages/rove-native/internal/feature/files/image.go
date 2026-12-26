@@ -21,6 +21,8 @@ const (
 	kindImage
 	kindSVG
 	kindVideo
+	kindPDF
+	kindAudio
 )
 
 func extOf(p string) string {
@@ -44,6 +46,10 @@ func kindOf(p string) fileKind {
 		return kindImage
 	case "mp4", "mov", "m4v":
 		return kindVideo
+	case "pdf":
+		return kindPDF
+	case "mp3", "m4a", "wav", "aac", "flac", "ogg", "opus", "aiff":
+		return kindAudio
 	default:
 		return kindText
 	}

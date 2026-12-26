@@ -2,6 +2,7 @@ package files
 
 import (
 	"fmt"
+	"github.com/egoist/mygo"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -82,6 +83,7 @@ func viewChanges(app *state.App, _ *feature.Registry) {
 }
 
 func view(app *state.App, m *Model, kind panelKind) {
+	m.views.Attach(mygo.CurrentWindow(), nil)
 	c := ui.Current()
 	if c != nil {
 		m.ctx = c
@@ -663,6 +665,24 @@ func contentDynamic(app *state.App, m *Model, sess *session, c *fileContent) {
 						return ""
 					}, opts).HighlightText(found)
 				})
+			})
+		case (c.kind == contentPDF || c.kind == contentAudio) && c.web != nil:
+			ui.Column().Style(
+				s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Padding(12),
+			).Children(func() {
+				if c.kind == contentAudio {
+					ui.WebView(c.web).Style(
+						s.Width(s.Fill), s.Height(96), s.Radius(8),
+						s.BorderWidth(1),
+						s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
+					)
+					return
+				}
+				ui.WebView(c.web).Style(
+					s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Radius(8),
+					s.BorderWidth(1),
+					s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
+				)
 			})
 		case c.kind == contentVideo && c.video != nil:
 			ui.ScrollView().Style(

@@ -29,10 +29,17 @@ func (m *Model) reloadContent(s *session, c *fileContent, useKnown bool) {
 	var res contentResult
 	root := s.root
 	m.async(func() error {
-		if kind == kindVideo && root != "" && !strings.HasPrefix(p, "/") {
+		if (kind == kindVideo || kind == kindPDF || kind == kindAudio) && root != "" && !strings.HasPrefix(p, "/") {
 			local := filepath.Join(root, p)
 			if st, err := os.Stat(local); err == nil && !st.IsDir() {
-				res.kind = contentVideo
+				switch kind {
+				case kindVideo:
+					res.kind = contentVideo
+				case kindPDF:
+					res.kind = contentPDF
+				default:
+					res.kind = contentAudio
+				}
 				res.videoPath = local
 				res.size = st.Size()
 				return nil
@@ -197,6 +204,22 @@ func (m *Model) finishContent(s *session, c *fileContent, seq int, res contentRe
 			c.video.Close()
 		}
 		c.video = player
+	case contentPDF, contentAudio:
+		c.editable = false
+		v, dir, werr := m.openMediaWeb(res.videoPath, res.kind)
+		if werr != nil {
+			c.kind = contentHint
+			c.hint = hintBinary
+			break
+		}
+		if c.web != nil {
+			m.views.Destroy(c.web)
+		}
+		if c.webDir != "" {
+			_ = os.RemoveAll(c.webDir)
+		}
+		c.web, c.webDir = v, dir
+		c.kind = res.kind
 	case contentHint, contentError:
 		c.editable = false
 	}

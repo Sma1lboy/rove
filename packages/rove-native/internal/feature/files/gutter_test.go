@@ -83,7 +83,7 @@ func TestMediaKinds(t *testing.T) {
 			t.Errorf("%s kind = %v, want video", p, kindOf(p))
 		}
 	}
-	if kindOf("song.mp3") != kindText {
-		t.Errorf("mp3 should not be treated as MyGo video")
+	if kindOf("song.mp3") != kindAudio || kindOf("a.pdf") != kindPDF {
+		t.Errorf("audio/pdf kinds wrong: %v %v", kindOf("song.mp3"), kindOf("a.pdf"))
 	}
 }

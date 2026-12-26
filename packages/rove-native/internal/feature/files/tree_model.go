@@ -1,5 +1,6 @@
 package files
 
+import "os"
 import "slices"
 import "strings"
 
@@ -126,6 +127,14 @@ func (m *Model) closeFile(s *session) {
 		if s.content.video != nil {
 			s.content.video.Close()
 			s.content.video = nil
+		}
+		if s.content.web != nil {
+			m.views.Destroy(s.content.web)
+			s.content.web = nil
+		}
+		if s.content.webDir != "" {
+			_ = os.RemoveAll(s.content.webDir)
+			s.content.webDir = ""
 		}
 	}
 	s.opened = ""
