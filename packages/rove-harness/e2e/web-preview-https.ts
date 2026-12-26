@@ -209,8 +209,12 @@ async function named(name: string, on: Browser, token: string, task: string): Pr
     return fetch("/login")
   })
   const reload = async (fresh: boolean, secret: string) => {
-    if (fresh) await context.clearCookies({ name: "__Host-rove_preview" })
-    await page.reload()
+    const rove = page.url()
+    if (fresh) {
+      await page.goto("about:blank")
+      await context.clearCookies({ name: "__Host-rove_preview" })
+    }
+    await page.goto(rove)
     await page.locator(`[data-row='${task}']`).filter({ visible: true }).first().click()
     await tab(1)
     return framed(`#secret:text('${secret}')`)
