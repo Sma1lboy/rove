@@ -40,7 +40,10 @@ type store struct {
 	// placeholder, newest first.
 	kept    []kept
 	keptRev *ui.Signal[int]
-	asked   map[string]buttonKey
+	// last is what the button asked for, so a rebuilt header asks nothing;
+	// seq drops an older answer for the same session.
+	last buttonKey
+	seq  map[string]int
 }
 
 var (
@@ -54,7 +57,7 @@ func storeFor(app *state.App) *store {
 	defer storesMu.Unlock()
 	st := stores[app]
 	if st == nil {
-		st = &store{app: app, keptRev: ui.NewSignal(0), asked: map[string]buttonKey{}}
+		st = &store{app: app, keptRev: ui.NewSignal(0), seq: map[string]int{}}
 		if app.StateDir != "" {
 			if data, err := os.ReadFile(filepath.Join(app.StateDir, "context.json")); err == nil {
 				_ = json.Unmarshal(data, &st.kept)
@@ -78,19 +81,23 @@ func (st *store) usage(taskID, tabID string, probe bool) (meter.Reply, error) {
 }
 
 func (st *store) glance(key buttonKey) {
-	at := key.task + "/" + key.tab
-	if st.asked[at] == key {
+	if st.last == key {
 		return
 	}
-	st.asked[at] = key
+	st.last = key
+	at := key.task + "/" + key.tab
+	st.seq[at]++
+	seq := st.seq[at]
 	go func() {
 		reply, err := st.usage(key.task, key.tab, false)
 		st.app.Post(func() {
-			if st.asked[at] != key {
+			if st.seq[at] != seq {
 				return
 			}
 			if err != nil {
-				delete(st.asked, at)
+				if st.last == key {
+					st.last = buttonKey{}
+				}
 				return
 			}
 			st.keep(at, reply.Meter)

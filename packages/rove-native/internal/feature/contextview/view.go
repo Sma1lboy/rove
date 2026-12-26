@@ -423,30 +423,37 @@ func (r *reading) items(row meter.Row) {
 	listed := 0.0
 	for _, item := range row.Items {
 		listed += item.Tokens
-		r.item(item.Name, item.Tokens)
+		r.item(item.Name, func() string { return item.Name }, item.Tokens)
 	}
 	count := len(row.Items)
 	if row.ItemCount != nil {
 		count = *row.ItemCount
 	}
 	if more := count - len(row.Items); more > 0 {
-		r.item(strings.ReplaceAll(i18n.T("context.more"), "{count}", strconv.Itoa(more)), row.Tokens-listed)
+		text := func() string { return strings.ReplaceAll(i18n.T("context.more"), "{count}", strconv.Itoa(more)) }
+		r.item("", text, row.Tokens-listed)
 	}
 }
 
-func (r *reading) item(name string, tokens float64) {
-	cut := strings.LastIndex(name, "/") + 1
-	mono := func(v string, color func() s.Color) ui.Element {
-		return r.text(func() string { return v }, r.sz.Mono, color).Style(s.Font(theme.MonoFont), s.SingleLine(true))
+// item is one line of a fold; path is empty for the "+N more" line, whose
+// text follows the locale.
+func (r *reading) item(path string, name func() string, tokens float64) {
+	cut := strings.LastIndex(path, "/") + 1
+	mono := func(v func() string, color func() s.Color) ui.Element {
+		return r.text(v, r.sz.Mono, color).Style(s.Font(theme.MonoFont), s.SingleLine(true))
 	}
-	r.rowStyle(ui.Box(), 24, 23, func() bool { return false }).Tooltip(name).Children(func() {
+	row := r.rowStyle(ui.Box(), 24, 23, func() bool { return false })
+	if path != "" {
+		row.Tooltip(path)
+	}
+	row.Children(func() {
 		ui.Row().Style(s.Grow(1), s.MinWidth(0), s.Overflow(s.Clip)).Children(func() {
 			if cut == 0 {
 				mono(name, r.subtle).Style(s.MinWidth(0), s.Shrink(1))
 				return
 			}
-			mono(name[:cut], r.subtle).Style(s.MinWidth(0), s.Shrink(1))
-			mono(name[cut:], r.muted).Style(s.NoShrink(true))
+			mono(func() string { return path[:cut] }, r.subtle).Style(s.MinWidth(0), s.Shrink(1))
+			mono(func() string { return path[cut:] }, r.muted).Style(s.NoShrink(true))
 		})
 		r.right(func() string { return r.about() + meter.TokensText(math.Max(0, tokens)) }, r.sz.Mono, 7, r.muted)
 		ui.Box().Style(s.Width(func() float32 { return r.sz.Mono() * 0.62 * 6 }), s.NoShrink(true))
