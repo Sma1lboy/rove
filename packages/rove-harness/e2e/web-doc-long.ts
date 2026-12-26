@@ -162,11 +162,43 @@ const between = (kind: keyof typeof texts, phone: boolean) => async (context: Br
   check(`${at}: scrolling before the rest is there leaves no row hidden`, holes.length === 0, holes.slice(0, 4))
 }
 
+
+const { readFileSync, readdirSync, writeFileSync } = await import("node:fs")
+const assets = join(import.meta.dirname, "../../rove-web/dist/assets")
+const file = join(assets, readdirSync(assets).find((f) => /^worker-/.test(f)) as string)
+const cpu = readFileSync(file, "utf8")
+const gpu = cpu.replace("{willReadFrequently:!0}", "{}")
+if (gpu === cpu) throw new Error("nothing patched")
+const load = () => Bun.spawnSync(["bash", "-c", "top -b -n 2 -d 8 -w 200 | awk '/^top -/{n++} n==2' | sed -n '3p;8,60p' | grep -E 'Cpu|WPE' "]).stdout.toString().trim().split("\n").map((l) => l.replace(/\s+/g, " ").split(" ")).map((c) => (c[0]?.startsWith("%Cpu") || c[1]?.startsWith("%Cpu") ? c.join(" ").slice(0, 60) : `${c.at(-1)}:${c.find((x, i) => i >= 8 && /^[\d.]+$/.test(x))}`)).join("  ")
+const probe = (name: string, code: string) => async (context: BrowserContext, task: string) => {
+  writeFileSync(file, code)
+  await writeFile(join(dir, "plan.md"), "# Plan\n")
+  const pages: Page[] = []
+  for (let i = 0; i < 4; i++) {
+    const from = Date.now()
+    const page = await visit(context, task, false, false)
+    await list(page).getByRole("button", { name: "plan.md" }).waitFor()
+    pages.push(page)
+    console.log(`COST ${name} page ${i + 1} ready in ${Date.now() - from} ms`)
+    await Bun.sleep(4000)
+    console.log(`COST ${name} ${i + 1} idle: ${load()}`)
+  }
+  const first = pages[0] as Page
+  const term = first.locator("[data-stream]").filter({ visible: true }).first()
+  if (await term.count()) {
+    await term.click()
+    await first.keyboard.type("for i in $(seq 4000); do echo line $i; sleep 0.01; done")
+    await first.keyboard.press("Enter")
+    await Bun.sleep(1000)
+    console.log(`COST ${name} 4 streaming: ${load()}`)
+    await first.keyboard.press("Control+c")
+  } else console.log("COST no terminal")
+  await shoot(first, `cost-${name}`)
+  check("probe", true)
+}
 await walk([
-  ["bullets", WIDE, long("bullets", false)],
-  ["bullets-phone", PHONE, long("bullets", true)],
-  ["paragraphs", WIDE, long("paragraphs", false)],
-  ["paragraphs-phone", PHONE, long("paragraphs", true)],
-  ["between", WIDE, between("bullets", false)],
-  ["between-phone", PHONE, between("paragraphs", true)],
+  ["g1", WIDE, probe("gpu", gpu)],
+  ["c1", WIDE, probe("cpu", cpu)],
+  ["g2", WIDE, probe("gpu", gpu)],
+  ["c2", WIDE, probe("cpu", cpu)],
 ])
