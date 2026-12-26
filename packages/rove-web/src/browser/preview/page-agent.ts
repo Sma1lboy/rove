@@ -84,6 +84,7 @@ export function runPageAgent(
       }
       if (!("hold" in asked) || !isPlace(asked.hold)) return
       holding = asked.hold
+      tell({ scrolled: asked.hold })
       stopHold = holdScroll({
         touched: win,
         place: asked.hold,

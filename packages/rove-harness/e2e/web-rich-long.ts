@@ -273,6 +273,7 @@ for (const kind of matching(Object.keys(kinds), only, (kind, only) => kind === o
       const name = `${kind} ${phone ? "phone" : "desktop"}`
       const seen = await evidence(name.replace(" ", "-")).catch(String)
       failures.push(`${name}: ${String(err).split("\n").slice(0, 3).join(" ")} ${seen}`)
+      await last?.context().close()
     })
 await browser.close()
 site.close()
