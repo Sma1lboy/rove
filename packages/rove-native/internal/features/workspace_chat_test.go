@@ -94,6 +94,7 @@ func TestFullShellChatSwitchDoesNotCrashAndClearsPanelIcons(t *testing.T) {
 	})
 	app := state.New(bridge.Config{URL: url}, "")
 	app.StateDir = t.TempDir()
+	app.Select("t1")
 	t.Cleanup(app.Close)
 	tt := ui.NewTester(shell.View(app, New()), 1280, 820)
 	t.Cleanup(tt.Close)

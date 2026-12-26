@@ -142,6 +142,10 @@ func welcomeOpenSettings(app *state.App, section string) {
 	app.Page.Set("settings")
 }
 
+func Welcome(app *state.App) {
+	welcomeView(app)
+}
+
 func welcomeView(app *state.App) {
 	env := ui.NewSignal(&welcomeEnv{})
 	loaded := ui.NewSignal(false)
