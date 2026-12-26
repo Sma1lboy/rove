@@ -2,6 +2,7 @@ package kanban
 
 import (
 	"context"
+	"rove-native/internal/kit"
 	"strconv"
 	"strings"
 	"time"
@@ -179,7 +180,7 @@ func (m *Model) drawerAction(kind string) {
 		fail := func(err error, key string, kv ...string) {
 			m.post(func() {
 				m.DrawerBusy.Set(false)
-				m.DrawerErr.Set(fillT(key, append(kv, "error", errorText(err))...))
+				m.DrawerErr.Set(fillT(key, append(kv, "error", kit.ErrorText(err))...))
 			})
 		}
 		req := func(timeout time.Duration, op string, args any, out any) error {
@@ -260,7 +261,7 @@ func (m *Model) drawerAction(kind string) {
 			var state Board
 			if err := req(30*time.Second, "issue.setStatus", map[string]any{"repo": repo, "id": issue.ID, "status": fields.status}, &state); err != nil {
 				m.post(func() {
-					m.toast("error", fillT("kanban.statusFailed", "id", strconv.Itoa(issue.ID), "error", errorText(err)))
+					kit.Toast(m.ctx, "error", fillT("kanban.statusFailed", "id", strconv.Itoa(issue.ID), "error", kit.ErrorText(err)))
 				})
 			} else {
 				saved.Status = fields.status
@@ -324,7 +325,7 @@ func (m *Model) startStory(repo string, issue Issue, engine, placement string, j
 			Prompt string `json:"prompt"`
 		}
 		if err := req(30*time.Second, "issue.prompt", map[string]any{"repo": repo, "id": issue.ID, "where": where}, &drafted); err != nil {
-			m.post(func() { m.toast("error", errorText(err)) })
+			m.post(func() { kit.Toast(m.ctx, "error", kit.ErrorText(err)) })
 			return
 		}
 		var taskID string
@@ -337,7 +338,7 @@ func (m *Model) startStory(repo string, issue Issue, engine, placement string, j
 				TaskID string `json:"taskId"`
 			}
 			if err := req(60*time.Second, "task.create", args, &started); err != nil {
-				m.post(func() { m.toast("error", errorText(err)) })
+				m.post(func() { kit.Toast(m.ctx, "error", kit.ErrorText(err)) })
 				m.loadBoards()
 				return
 			}
@@ -346,7 +347,7 @@ func (m *Model) startStory(repo string, issue Issue, engine, placement string, j
 				var state Board
 				if err := req(30*time.Second, "issue.update", map[string]any{"repo": repo, "id": issue.ID, "task": taskID}, &state); err != nil {
 					m.post(func() {
-						m.toast("error", fillT("kanban.linkFailed", "id", strconv.Itoa(issue.ID), "error", errorText(err)))
+						kit.Toast(m.ctx, "error", fillT("kanban.linkFailed", "id", strconv.Itoa(issue.ID), "error", kit.ErrorText(err)))
 					})
 				}
 			}
@@ -359,19 +360,19 @@ func (m *Model) startStory(repo string, issue Issue, engine, placement string, j
 				TaskID string `json:"taskId"`
 			}
 			if err := req(60*time.Second, "task.openCheckout", args, &opened); err != nil {
-				m.post(func() { m.toast("error", errorText(err)) })
+				m.post(func() { kit.Toast(m.ctx, "error", kit.ErrorText(err)) })
 				m.loadBoards()
 				return
 			}
 			taskID = opened.TaskID
 			if taskID != "" {
 				if err := req(30*time.Second, "tab.new", map[string]any{"taskId": taskID, "kind": "engine", "engine": engine, "prompt": drafted.Prompt}, &map[string]any{}); err != nil {
-					m.post(func() { m.toast("error", errorText(err)) })
+					m.post(func() { kit.Toast(m.ctx, "error", kit.ErrorText(err)) })
 				}
 				var state Board
 				if err := req(30*time.Second, "issue.setStatus", map[string]any{"repo": repo, "id": issue.ID, "status": "doing"}, &state); err != nil {
 					m.post(func() {
-						m.toast("error", fillT("kanban.statusFailed", "id", strconv.Itoa(issue.ID), "error", errorText(err)))
+						kit.Toast(m.ctx, "error", fillT("kanban.statusFailed", "id", strconv.Itoa(issue.ID), "error", kit.ErrorText(err)))
 					})
 				}
 			}
@@ -380,7 +381,7 @@ func (m *Model) startStory(repo string, issue Issue, engine, placement string, j
 			m.post(func() { m.OpenTask(taskID) })
 		} else if taskID != "" {
 			title := "#" + strconv.Itoa(issue.ID) + " " + issue.Title
-			m.post(func() { m.toast("success", fillT("kanban.detail.startedBackground", "title", title)) })
+			m.post(func() { kit.Toast(m.ctx, "success", fillT("kanban.detail.startedBackground", "title", title)) })
 		}
 		m.loadBoards()
 	}()
@@ -444,7 +445,7 @@ func (m *Model) DropIssue(id int, targetColumn string) {
 		if err != nil {
 			m.post(func() {
 				m.Boards.Set(snapshot)
-				m.toast("error", fillT("kanban.statusFailed", "id", strconv.Itoa(id), "error", errorText(err)))
+				kit.Toast(m.ctx, "error", fillT("kanban.statusFailed", "id", strconv.Itoa(id), "error", kit.ErrorText(err)))
 			})
 			return
 		}
@@ -494,7 +495,7 @@ func (m *Model) ConfirmDelete() {
 		err := m.do(ctx, "issue.delete", map[string]any{"repo": repo, "id": issue.ID}, &Board{})
 		if err != nil {
 			m.post(func() {
-				m.toast("error", fillT("kanban.deleteFailed", "id", strconv.Itoa(issue.ID), "error", errorText(err)))
+				kit.Toast(m.ctx, "error", fillT("kanban.deleteFailed", "id", strconv.Itoa(issue.ID), "error", kit.ErrorText(err)))
 			})
 			return
 		}
@@ -532,7 +533,7 @@ func (m *Model) loadEvents(taskID string) {
 			}
 			if err != nil {
 				m.Events.Set(nil)
-				m.EventsErr.Set(errorText(err))
+				m.EventsErr.Set(kit.ErrorText(err))
 				m.EventsLoaded.Set(true)
 				return
 			}

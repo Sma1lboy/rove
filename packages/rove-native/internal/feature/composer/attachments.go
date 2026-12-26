@@ -3,11 +3,8 @@ package composer
 import (
 	"context"
 	"encoding/base64"
-	"errors"
 	"fmt"
 	"maps"
-	"mime"
-	"net/http"
 	"os"
 	"path/filepath"
 	"slices"
@@ -17,6 +14,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"rove-native/internal/attach"
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
@@ -155,25 +153,7 @@ func (sc *composerState) attachImage(h feature.ComposerHandle, taskID, name stri
 	}()
 }
 
-func attachmentMime(name string, data []byte) string {
-	known := func(t string) string {
-		if i := strings.IndexByte(t, ';'); i >= 0 {
-			t = strings.TrimSpace(t[:i])
-		}
-		switch t {
-		case "image/png", "image/jpeg", "image/gif", "image/webp", "application/pdf":
-			return t
-		}
-		return ""
-	}
-	if t := known(mime.TypeByExtension(filepath.Ext(name))); t != "" {
-		return t
-	}
-	if len(data) > 0 {
-		return known(http.DetectContentType(data))
-	}
-	return ""
-}
+func attachmentMime(name string, data []byte) string { return attach.Mime(name, data) }
 
 func (sc *composerState) uploadBytes(h feature.ComposerHandle, taskID, key, name, mimeType string, data []byte) {
 	path, kind, err := sc.putAttachment(taskID, name, mimeType, data)
@@ -201,57 +181,9 @@ func (sc *composerState) uploadBytes(h feature.ComposerHandle, taskID, key, name
 func (sc *composerState) putAttachment(taskID, name, mimeType string, data []byte) (string, string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
 	defer cancel()
-	const partBytes = 1 << 20
-	baseArgs := func() map[string]any {
-		args := map[string]any{"name": name, "mime": mimeType}
-		if taskID != "" {
-			args["task"] = taskID
-		}
-		return args
-	}
-	kindOf := func(kind string) string {
-		if kind == "" {
-			return "file"
-		}
-		return kind
-	}
-	if len(data) <= partBytes {
-		args := baseArgs()
-		args["data"] = base64.StdEncoding.EncodeToString(data)
-		var reply struct {
-			Path string `json:"path"`
-			Kind string `json:"kind"`
-		}
-		if err := sc.do(ctx, "attachment.put", args, &reply); err != nil {
-			return "", "", err
-		}
-		return reply.Path, kindOf(reply.Kind), nil
-	}
-	upload := ""
-	for offset := 0; offset < len(data); {
-		end := min(offset+partBytes, len(data))
-		args := baseArgs()
-		args["offset"] = offset
-		args["data"] = base64.StdEncoding.EncodeToString(data[offset:end])
-		args["done"] = end == len(data)
-		if upload != "" {
-			args["upload"] = upload
-		}
-		var reply struct {
-			Upload string `json:"upload"`
-			Path   string `json:"path"`
-			Kind   string `json:"kind"`
-		}
-		if err := sc.do(ctx, "attachment.part", args, &reply); err != nil {
-			return "", "", err
-		}
-		if reply.Path != "" {
-			return reply.Path, kindOf(reply.Kind), nil
-		}
-		upload = reply.Upload
-		offset = end
-	}
-	return "", "", errors.New("upload did not finish")
+	return attach.Put(ctx, func(ctx context.Context, op string, args any, out any) error {
+		return sc.do(ctx, op, args, out)
+	}, taskID, name, mimeType, data)
 }
 
 func (sc *composerState) addPending(taskID, key, name string, thumb ui.ImageSource) {
