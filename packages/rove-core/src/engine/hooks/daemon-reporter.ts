@@ -30,6 +30,7 @@ export function createDaemonReporter(cwd: string, engine: string, hidden = false
       sessionId: string,
       transcriptPath: string,
       detail?: EngineActivityDetail,
+      silent?: true,
     ): Promise<void> {
       const client = await ensureClient()
       if (!client || !taskId) return
@@ -43,6 +44,7 @@ export function createDaemonReporter(cwd: string, engine: string, hidden = false
           ...(sessionId ? { sessionId } : {}),
           ...(transcriptPath ? { transcriptPath } : {}),
           ...(detail ? { detail } : {}),
+          ...(silent ? { silent } : {}),
         })
       } catch {
         rpc?.close()

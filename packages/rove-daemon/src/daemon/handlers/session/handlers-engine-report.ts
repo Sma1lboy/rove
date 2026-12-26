@@ -5,7 +5,7 @@ import { logDaemonError } from "../../infra/crash-log.ts"
 import { chooseEngine, routineQueue } from "../../quota/engine-fallback.ts"
 import { normalizeLimit } from "../../quota/quota-message.ts"
 import { scheduleQuotaResume } from "../../quota/quota-resume.ts"
-import { trackDeliveryTurn } from "../../stores/delivery-ops.ts"
+import { noteDeliveryTurnStart, trackDeliveryTurn } from "../../stores/delivery-ops.ts"
 import { tellDispatcherQuotaWall } from "../../stores/dispatcher-notify.ts"
 import { matchTaskByCwd, resolvePtyOwner } from "../../worktree/cwd-task.ts"
 import { optionalActivityDetail, optionalNumber, optionalString, requireString } from "../handler-validators.ts"
@@ -213,6 +213,12 @@ export const ENGINE_REPORT_HANDLER: DaemonRequestHandler = {
     if (!taskId) return {}
     const rawDetail = optionalActivityDetail(payload)
     const detail = kind === "turn-failed" ? normalizeLimit(rawDetail) : rawDetail
+    if (payload.silent === true) {
+      const deps = deliveryDepsOf(ctx)
+      if (kind !== "turn-failed") await noteDeliveryTurnStart(deps, taskId, tabId ?? null)
+      await trackDeliveryTurn(deps, taskId, tabId ?? null, kind, detail)
+      return {}
+    }
     const sessionId = optionalString(payload, "sessionId")
     const transcriptPath = optionalString(payload, "transcriptPath")
     if (transcriptPath) await limitToWorktree(ctx, ctx.orch.getTask(taskId)?.worktreePath ?? "", transcriptPath)

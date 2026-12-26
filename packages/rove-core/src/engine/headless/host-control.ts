@@ -197,6 +197,7 @@ export function createSubmitter(opts: {
     if (opened || live.get().nudge) live.set({ nudge: text.includes(UNFINISHED) })
     if (opened && text.includes(BOT_CHECKIN)) {
       turn.checkin = true
+      turn.since = Date.now()
       live.set({ checkin: true, stopped: false })
     }
     turnStart()

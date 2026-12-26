@@ -53,7 +53,10 @@ export function quietTurns(entries: readonly Entry[]): Set<number> {
   let turn: Entry[] | null = null
   const close = () => {
     const said = turn?.filter((entry) => entry.role === "assistant" && entry.text.trim() !== "").at(-1)
-    if (turn && said && saysQuiet(said.text)) for (const entry of turn) quiet.add(entry.index)
+    const failed = !said && turn?.some((entry) => entry.role === "system" && !entry.tools?.length)
+    const asked = turn?.[0]
+    const hide = said ? saysQuiet(said.text) : failed && asked && botCheckin(asked.text)
+    if (turn && hide) for (const entry of turn) quiet.add(entry.index)
     turn = null
   }
   for (const entry of entries) {

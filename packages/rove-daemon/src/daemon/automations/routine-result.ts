@@ -5,7 +5,8 @@ import type { RunnerInbox } from "./automation-runner.ts"
 import type { AutomationsStore } from "./automations-store.ts"
 
 import { messageResetAt } from "../quota/quota-message.ts"
-type Results = Pick<AutomationsStore, "getRun" | "recordResult" | "holdQuota">
+import { isReminder } from "./automation-event-contracts.ts"
+type Results = Pick<AutomationsStore, "get" | "getRun" | "recordResult" | "holdQuota" | "retryReminder">
 
 export async function recordRoutineDelivery(
   store: Results,
@@ -16,6 +17,13 @@ export async function recordRoutineDelivery(
   if (delivery.source !== "routine" || !delivery.automationRunId) return
   const run = store.getRun(delivery.automationRunId)
   if (!run) return
+  const { missing } = delivery
+  const routine = store.get(run.automationId)
+  if (missing && missing.cause !== "interrupted" && !delivery.turnStartedAt && routine && isReminder(routine)) {
+    const until = missing.note ? messageResetAt(missing.note, now) : null
+    await store.retryReminder(run, missingText(missing).slice(0, 500), until)
+    return
+  }
   if (delivery.missing?.cause === "rate-limited") {
     if (run.engine) await store.holdQuota(run, messageResetAt(delivery.missing.note ?? "", now) ?? now + 3600000)
     return

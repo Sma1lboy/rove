@@ -14,6 +14,7 @@ import { chooseEngine, routineQueue } from "../quota/engine-fallback.ts"
 import type { DispatchOutcome } from "./automation-dispatch.ts"
 import { dispatchAutomation } from "./automation-dispatch.ts"
 import { automationEnvPolicy } from "./automation-env.ts"
+import { isReminder } from "./automation-event-contracts.ts"
 import { formatPrecheckSkip, precheckPassed, runAutomationPrecheck } from "./automation-precheck.ts"
 import type { RunnerDeps } from "./automation-runner.ts"
 import { ensureRoutineCwd } from "./routine-dir.ts"
@@ -176,7 +177,11 @@ export function createRoutineRunRecorder(opts: {
       )
     }
     emitRoutineRunEvent(deps, automation, status, args, extra)
-    if (automationRunNeedsAttention(status) || status === "ran") {
+    const unsent = automationRunNeedsAttention(status) || status === "skipped_blocked"
+    if (unsent && isReminder(automation)) {
+      const until = Date.parse(run.blocked?.until ?? "")
+      await deps.store.retryReminder(run, run.error ?? run.blocked?.reason ?? status, until > now() ? until : null)
+    } else if (automationRunNeedsAttention(status) || status === "ran") {
       await recordRoutineResult(
         deps.store,
         deps.inbox,

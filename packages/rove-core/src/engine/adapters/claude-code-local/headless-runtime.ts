@@ -40,6 +40,7 @@ export type SdkMessage = {
     content_block?: { type: string; name?: string; id?: string }
   }
   message?: { content?: unknown; model?: string }
+  error?: string
   is_error?: boolean
   result?: string
   errors?: readonly string[]
@@ -226,8 +227,9 @@ export async function readClaudeStream(params: {
           name?: string
           input?: Record<string, unknown>
         }[]) {
-          if (block.type === "text" && block.text) host.settle(block.text)
-          else if (block.type === "tool_use" && block.name) host.tool(toolLabel(block.name, block.input ?? {}))
+          if (block.type === "text" && block.text) {
+            if (!m.error) host.settle(block.text)
+          } else if (block.type === "tool_use" && block.name) host.tool(toolLabel(block.name, block.input ?? {}))
         }
       }
     } else if (m.type === "user") {
