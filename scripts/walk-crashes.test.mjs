@@ -91,6 +91,17 @@ test("a walk runs again only when the known crash explains every failed step", (
   assert.equal(ask(named("7"), [compositor("7")], { browsers: ["webkit-2312"] }), false)
 })
 
+test("a crash that names no process is the last one before it was seen", () => {
+  const at = (time, one) => ({ ...one, text: `${one.text}Timestamp: Sat 2026-12-26 ${time} UTC (6min ago)\n` })
+  const log = "✗ open: THE BROWSER CRASHED (seen at 2026-12-26T19:01:50.120Z); the step said: Target crashed"
+  const ask = (...stacks) => onlyKnownCrash({ log, stacks, bare: 0, off: false, browsers: ["webkit-2311"] })
+  const early = at("18:56:40", other("6"))
+  const late = at("19:02:34", other("9"))
+  assert.equal(ask(early, late, at("19:01:37", compositor("7"))), true)
+  assert.equal(ask(at("18:50:00", compositor("7")), at("19:01:37", other("8"))), false)
+  assert.equal(ask(at("19:02:00", compositor("7")), late), false)
+})
+
 test("the second run decides, and the same crash in it is red", () => {
   const first = { state: "red", said: "failed (1)", stacks: [compositor("7")] }
   const after = (state, said, stacks) => afterRerun(first, { state, said, stacks })

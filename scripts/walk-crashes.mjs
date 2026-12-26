@@ -84,14 +84,26 @@ export function isKnownCrash(text) {
   return frames.some((_, at) => known.every((frame, i) => frames[at + i] === frame))
 }
 
+const crashedAt = (text) => {
+  const [, day, time] = /^Timestamp: \w+ (\S+) (\S+) UTC/m.exec(text) ?? []
+  return day ? Date.parse(`${day}T${time}Z`) : Number.NaN
+}
+
+function causeOf(line, stacks) {
+  const pid = /page process (\d+), still/.exec(line)?.[1]
+  if (pid) return stacks.find((one) => one.pid === pid) ?? {}
+  const seen = Date.parse(/seen at (\S+)\)/.exec(line)?.[1] ?? "")
+  const before = stacks.filter((one) => crashedAt(one.text) <= seen)
+  return before.sort((a, b) => crashedAt(b.text) - crashedAt(a.text))[0]
+}
+
 export function onlyKnownCrash({ log, stacks, bare, off, browsers }) {
   if (bare || off || !browsers.includes(KNOWN_CRASH.browser)) return false
   const known = stacks.filter((one) => isKnownCrash(one.text))
   const failed = log.split("\n").filter((line) => line.trimStart().startsWith("✗"))
   if (!known.length || !failed.length || !failed.every((line) => PAGE_GONE.test(line))) return false
-  const crashed = failed.filter((line) => line.includes("THE BROWSER CRASHED"))
-  const named = crashed.map((line) => /page process (\d+)/.exec(line)?.[1])
-  if (named.length && named.every(Boolean)) return named.every((pid) => known.some((one) => one.pid === pid))
+  const causes = failed.filter((line) => line.includes("THE BROWSER CRASHED")).map((line) => causeOf(line, stacks))
+  if (causes.length && causes.every(Boolean)) return causes.every((one) => known.includes(one))
   return known.length === stacks.length
 }
 
