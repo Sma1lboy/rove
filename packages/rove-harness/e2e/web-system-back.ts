@@ -135,6 +135,43 @@ async function fast(context: BrowserContext, A: string): Promise<void> {
   await leaves(page, "after fast Backs")
 }
 
+async function closing(context: BrowserContext, A: string): Promise<void> {
+  const page = await visit(context, A, true)
+  await until(async () => (await sheet(page).count()) === 0)
+  if ((await field(page).count()) > 0) await back(page)
+  const open = async () => {
+    await page.locator('[data-nav="view"]').filter({ visible: true }).first().click()
+    await sheet(page).first().waitFor()
+    await rest(page)
+  }
+  const closeThenBack = (after: number) =>
+    page.evaluate(async (after) => {
+      const top = [...document.querySelectorAll<HTMLElement>("dialog[open]")].filter((d) => d.getClientRects().length > 0).at(-1)
+      top?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", keyCode: 27, bubbles: true, cancelable: true }))
+      await new Promise((resolve) => setTimeout(resolve, after))
+      const touch = new Event("touchstart", { bubbles: true })
+      Object.defineProperty(touch, "touches", { value: [{ clientX: 2 }] })
+      Object.defineProperty(PopStateEvent.prototype, "hasUAVisualTransition", { configurable: true, get: () => true })
+      document.body.dispatchEvent(touch)
+      history.back()
+    }, after)
+  for (const after of [0, 30, 120]) {
+    await open()
+    await closeThenBack(after)
+    await rest(page)
+    const gone = (await page.locator("dialog[open]").count()) === 0
+    say(`a swipe back ${after} ms after a sheet starts closing goes no further than the session`, inRove(page) && !(await onList(page)) && gone, { ...(await place(page)), gone })
+    await rest(page)
+  }
+  await open()
+  await page.evaluate(() => history.back())
+  await rest(page)
+  const frozen = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>("[style]")].filter((el) => el.style.animationName === "none" || el.style.transitionProperty === "none" || el.style.transition === "none").map((el) => el.className.slice(0, 60)))
+  say("and system Back leaves no element with its motion switched off", frozen.length === 0, frozen)
+  await toList(page)
+  await leaves(page, "after those")
+}
+
 async function reload(context: BrowserContext, A: string): Promise<void> {
   const page = await visit(context, A, true)
   await page.reload()
@@ -194,6 +231,10 @@ async function anchors(context: BrowserContext, A: string): Promise<void> {
     await page.goto(`${origin}/${hash}`)
     await rest(page)
   }
+  await go("#first")
+  await back(page)
+  say("Back after one such address closes the file", inRove(page) && (await panel(page).count()) === 0, await place(page))
+  await openFile(page, "a.ts")
   for (const [hash, what] of [["#one", "an address that differs only after the #"], ["#one", "the same address again"], ["#two", "another one"]] as const) {
     await go(hash)
     say(`${what} keeps the open file`, (await panel(page).count()) === 1 && !(await onList(page)), await place(page))
@@ -411,6 +452,7 @@ async function real(context: BrowserContext, A: string): Promise<void> {
 const steps: Step[] = [
   ["layers", PHONE, layers],
   ["fast", PHONE, fast],
+  ["closing", PHONE, closing],
   ["reload", PHONE, reload],
   ["link", PHONE, link],
   ["anchors", PHONE, anchors],
