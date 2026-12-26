@@ -31,6 +31,7 @@ import {
   BOT_ASK_HEAD,
   BOT_ASK_LOOK,
   BOT_ASK_SKIP,
+  BOT_ASK_TABS,
   BOT_ASK_TITLE,
   BOT_AVATAR_START,
   askOptionClass,
@@ -142,7 +143,7 @@ function GateStepTabs({ steps }: { steps: GateSteps }) {
   return (
     <Tabs
       boxed
-      className="flex-wrap"
+      className={BOT_ASK_TABS}
       tabs={steps.steps.map((gate, i) => ({
         id: gate.id,
         label: steps.answered.has(gate.id) ? `✓ ${i + 1}` : String(i + 1),

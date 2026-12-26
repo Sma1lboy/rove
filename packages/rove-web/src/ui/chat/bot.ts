@@ -57,6 +57,7 @@ export const BOT_ASK =
 export const BOT_ASK_CONTEXT = "m-0 text-meta text-muted-foreground wrap-anywhere"
 export const BOT_ASK_HEAD = "flex items-start gap-1"
 export const BOT_ASK_SKIP = "ml-auto -my-1 flex-none touch:-my-2"
+export const BOT_ASK_TABS = "flex-wrap touch:gap-0! touch:[&_[role=tab]]:px-1"
 export const BOT_ASK_TITLE = "flex min-w-0 flex-1 flex-col gap-2"
 export const BOT_ASK_FACE = "flex items-center gap-3"
 export const BOT_ASK_LOOK = BOT_LOOK_BOX
