@@ -102,8 +102,28 @@ func panel(app *state.App, m *Model) {
 				})
 			})
 		}, func() {})
-		composer(app, m)
+		ui.Show(func() bool { return composerVisible(app) }, func() {
+			composer(app, m)
+		}, func() {})
 	})
+}
+
+func composerVisible(app *state.App) bool {
+	t, ok := selectedTask(app)
+	if !ok {
+		return true
+	}
+	if t.Engine == nil {
+		return false
+	}
+	id := strings.TrimSpace(t.Engine.ID)
+	if id == "" {
+		return false
+	}
+	if strings.EqualFold(id, "generic") || strings.EqualFold(strings.TrimSpace(t.Engine.Name), "generic") {
+		return false
+	}
+	return true
 }
 
 func selectedTask(app *state.App) (bridge.TaskRow, bool) {
@@ -1276,7 +1296,7 @@ func liveStatusRow(app *state.App, m *Model) {
 func composer(app *state.App, m *Model) {
 	h := m.composerHandle()
 	ui.Column().Style(
-		s.Width(s.Fill), s.Padding(8, 6, 16, 6), s.Align(s.Center),
+		s.Width(s.Fill), s.Padding(8, 6, 21, 6), s.Align(s.Center),
 	).Children(func() {
 		composerBox(app, m, h)
 	})
@@ -1373,7 +1393,7 @@ func composerBox(app *state.App, m *Model, h feature.ComposerHandle) {
 					m.saveDraft()
 				}).
 				Style(
-					s.Width(s.Fill), s.MinHeight(0), s.Padding(11, 18, 11, 14),
+					s.Width(s.Fill), s.MinHeight(0), s.Padding(12, 18, 14, 14),
 					s.FontSize(16), s.LineHeight(1.375),
 					s.TextColor(s.Palette.Text),
 					s.PlaceholderColor(func() s.Color { return app.Palette.Get().Muted }),

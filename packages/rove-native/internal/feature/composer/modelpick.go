@@ -85,7 +85,7 @@ func (sc *composerState) buildModelInfo(taskID string) sessionModelInfo {
 	}
 	if e := sc.engineFor(info.Engine); e != nil {
 		info.Name = e.Name
-		info.Icon = e.iconSVG
+		info.Icon = e.icon
 		info.Models = slices.Clone(e.Models)
 		info.EffortLevels = slices.Clone(e.EffortLevels)
 		info.Protocol = e.Protocol
@@ -229,28 +229,25 @@ func (sc *composerState) anyMenuOpen() bool {
 }
 
 func engineChipFace(app *state.App, h feature.ComposerHandle, info, peek func() sessionModelInfo, active func() bool) {
-	ui.Show(func() bool { return info().Icon != nil }, func() {
-		ic := peek().Icon
-		ui.Icon(ic).Style(
-			s.Width(16), s.Height(16),
-			s.TextColor(func() s.Color {
-				if active() {
-					return app.Palette.Get().Ink
-				}
-				return app.Palette.Get().Muted
-			}),
+	_ = h
+	_ = info
+	_ = active
+	ic := peek().Icon
+	if ic.img != nil {
+		src := ic.img
+		ui.Image(func() ui.ImageSource { return src }).Fit(ui.Contain).Style(
+			s.Width(16), s.Height(16), s.NoShrink(true),
 		)
-	}, func() {
-		ui.Text(func() string { return engineSummary(app, h.TaskID(), info()) }).Style(
-			s.FontSize(12), s.FontWeight(s.Medium), s.SingleLine(true),
-			s.TextColor(func() s.Color {
-				if active() {
-					return app.Palette.Get().Ink
-				}
-				return app.Palette.Get().Muted
-			}),
+		return
+	}
+	if ic.svg != nil {
+		ui.Image(ic.svg).Fit(ui.Contain).Style(
+			s.Width(16), s.Height(16), s.NoShrink(true),
+			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 		)
-	})
+		return
+	}
+	ui.Box().Style(s.Width(16), s.Height(16), s.NoShrink(true))
 }
 
 func engineChip(app *state.App, h feature.ComposerHandle) {
