@@ -84,7 +84,7 @@ func (m *Model) cancelStart(l *laterStarts, id string) {
 				return
 			}
 			l.starts.Set(slices.DeleteFunc(slices.Clone(l.starts.Peek()), func(p PendingStart) bool { return p.ID == id }))
-			go m.Refresh()
+			m.Refresh()
 		})
 	}()
 }

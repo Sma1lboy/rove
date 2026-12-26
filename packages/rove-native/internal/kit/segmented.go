@@ -16,16 +16,29 @@ type Pick struct {
 // Segmented is rove-web's segmented control. Call it inside a Dynamic that
 // reads whatever value comes from.
 func Segmented(app *state.App, key, value string, picks []Pick, onPick func(string)) ui.Element {
+	return segmented(app, key, value, picks, onPick, false)
+}
+
+// SegmentedFill is Segmented across the whole width, its segments equal.
+func SegmentedFill(app *state.App, key, value string, picks []Pick, onPick func(string)) ui.Element {
+	return segmented(app, key, value, picks, onPick, true)
+}
+
+func segmented(app *state.App, key, value string, picks []Pick, onPick func(string), fill bool) ui.Element {
 	sz := Type(app)
-	return ui.Row().Style(
+	row := ui.Row().Style(
 		s.Padding(2), s.Gap(2), s.Radius(12), s.BorderWidth(1), s.NoShrink(true),
 		s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
 		s.Background(func() s.Color { return app.Palette.Get().Inset }),
-	).Children(func() {
+	)
+	if fill {
+		row.Style(s.Width(s.Fill))
+	}
+	return row.Children(func() {
 		for _, pick := range picks {
 			on := pick.Value == value
 			hovered := ui.NewSignal(false)
-			ui.Box().Style(
+			box := ui.Box().Style(
 				s.Height(26), s.Padding(0, 10), s.Radius(8), s.Align(s.Center), s.Justify(s.Center),
 				s.Cursor(s.CursorPointer),
 				s.Background(func() s.Color {
@@ -40,7 +53,11 @@ func Segmented(app *state.App, key, value string, picks []Pick, onPick func(stri
 					if !on {
 						onPick(pick.Value)
 					}
-				}).Children(func() {
+				})
+			if fill {
+				box.Style(s.Grow(1), s.Basis(0))
+			}
+			box.Children(func() {
 				ui.Text(pick.Label).Style(
 					s.FontSize(sz.Meta), s.FontWeight(s.Medium), s.SingleLine(true),
 					s.TextColor(func() s.Color {
