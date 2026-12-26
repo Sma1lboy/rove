@@ -51,6 +51,73 @@ type docBlock struct {
 	patch    editor.FilePatch
 	hasPatch bool
 	parseErr string
+
+	// oldFile and newFile map each line of that side's patch buffer to its
+	// 1-based line in the file, as SetPatch orders the hunks' lines.
+	oldFile []int
+	newFile []int
+}
+
+// anchor finds the side and buffer line a file line shows on, preferring
+// the new side.
+func (b *docBlock) anchor(line int) (editor.DiffSide, int, bool) {
+	for i, n := range b.newFile {
+		if n == line {
+			return editor.DiffNew, i, true
+		}
+	}
+	for i, n := range b.oldFile {
+		if n == line {
+			return editor.DiffOld, i, true
+		}
+	}
+	return editor.DiffNew, 0, false
+}
+
+func linesInRange(arr []int, start, end int) (int, int, bool) {
+	if len(arr) == 0 {
+		return 0, 0, false
+	}
+	s, e := start, end-1
+	if s < 0 {
+		s = 0
+	}
+	if e >= len(arr) {
+		e = len(arr) - 1
+	}
+	if s > e || s >= len(arr) {
+		return 0, 0, false
+	}
+	lo, hi := arr[s], arr[s]
+	for i := s; i <= e; i++ {
+		if arr[i] < lo {
+			lo = arr[i]
+		}
+		if arr[i] > hi {
+			hi = arr[i]
+		}
+	}
+	return lo, hi, true
+}
+
+// pickRange turns a diff line selection into buffer lines and file lines.
+func (b *docBlock) pickRange(r editor.DiffLineRange) (firstBuf, lastBuf, startLine, endLine int, ok bool) {
+	arr := b.newFile
+	if r.Side == editor.DiffOld {
+		arr = b.oldFile
+	}
+	lo, hi, ok := linesInRange(arr, r.Start, r.End)
+	if !ok {
+		return 0, 0, 0, 0, false
+	}
+	s, e := r.Start, r.End-1
+	if s < 0 {
+		s = 0
+	}
+	if e >= len(arr) {
+		e = len(arr) - 1
+	}
+	return s, e, lo, hi, true
 }
 
 // splitPatchChunks splits a combined `git diff` at each "diff --git " line.
@@ -220,6 +287,7 @@ func parseDocBlock(chunk string) *docBlock {
 	var (
 		inHunk               bool
 		binary               bool
+		oldNo, newNo         int
 		oldMode, newMode     string
 		renameFrom, renameTo string
 		emptyChange          string
@@ -231,6 +299,10 @@ func parseDocBlock(chunk string) *docBlock {
 			if strings.HasPrefix(line, "@@") {
 				inHunk = true
 				b.hasHunks = true
+				if m := hunkHeaderRe.FindStringSubmatch(line); m != nil {
+					oldNo, _ = strconv.Atoi(m[1])
+					newNo, _ = strconv.Atoi(m[2])
+				}
 				continue
 			}
 			if p := patchPathLine(line, b.path); p != b.path {
@@ -264,11 +336,24 @@ func parseDocBlock(chunk string) *docBlock {
 		switch {
 		case strings.HasPrefix(line, "@@"):
 			b.hasHunks = true
-		case strings.HasPrefix(line, "\\"):
-		case strings.HasPrefix(line, "+"):
+			if m := hunkHeaderRe.FindStringSubmatch(line); m != nil {
+				oldNo, _ = strconv.Atoi(m[1])
+				newNo, _ = strconv.Atoi(m[2])
+			}
+		case line == "", strings.HasPrefix(line, "\\"):
+		case line[0] == ' ':
+			b.oldFile = append(b.oldFile, oldNo)
+			b.newFile = append(b.newFile, newNo)
+			oldNo++
+			newNo++
+		case line[0] == '+':
 			b.added++
-		case strings.HasPrefix(line, "-"):
+			b.newFile = append(b.newFile, newNo)
+			newNo++
+		case line[0] == '-':
 			b.removed++
+			b.oldFile = append(b.oldFile, oldNo)
+			oldNo++
 		}
 	}
 	b.name, b.dir = splitPath(b.path)
@@ -320,11 +405,12 @@ func buildDocBlocks(text string) []*docBlock {
 }
 
 var (
-	lockfileRe  = regexp.MustCompile(`(^|/)(bun\.lockb?|package-lock\.json|yarn\.lock|pnpm-lock\.yaml|Cargo\.lock|poetry\.lock|uv\.lock|Gemfile\.lock|go\.sum|composer\.lock)$`)
-	generatedRe = regexp.MustCompile(`(^|/)(dist|build|generated|__generated__|\.next)/|\.min\.(js|css)$|\.snap$|\.generated\.|\.pb\.go$|\.map$`)
-	testsRe     = regexp.MustCompile(`(^|/)(tests?|__tests__|spec|e2e)/|\.(test|spec)\.[cm]?[jt]sx?$|_test\.(go|py)$|(^|/)test_[^/]+\.py$`)
-	docsRe      = regexp.MustCompile(`(?i)\.(md|mdx|rst|txt)$|(^|/)docs/`)
-	configRe    = regexp.MustCompile(`(^|/)(\.[\w.-]+rc(\.\w+)?|[\w.-]*\.config\.[cm]?[jt]s|tsconfig[\w.-]*\.json|package\.json|biome\.json|Dockerfile|Makefile)$|\.(ya?ml|toml|ini|env)$|(^|/)\.(github|changeset|vscode)/`)
+	hunkHeaderRe = regexp.MustCompile(`^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@`)
+	lockfileRe   = regexp.MustCompile(`(^|/)(bun\.lockb?|package-lock\.json|yarn\.lock|pnpm-lock\.yaml|Cargo\.lock|poetry\.lock|uv\.lock|Gemfile\.lock|go\.sum|composer\.lock)$`)
+	generatedRe  = regexp.MustCompile(`(^|/)(dist|build|generated|__generated__|\.next)/|\.min\.(js|css)$|\.snap$|\.generated\.|\.pb\.go$|\.map$`)
+	testsRe      = regexp.MustCompile(`(^|/)(tests?|__tests__|spec|e2e)/|\.(test|spec)\.[cm]?[jt]sx?$|_test\.(go|py)$|(^|/)test_[^/]+\.py$`)
+	docsRe       = regexp.MustCompile(`(?i)\.(md|mdx|rst|txt)$|(^|/)docs/`)
+	configRe     = regexp.MustCompile(`(^|/)(\.[\w.-]+rc(\.\w+)?|[\w.-]*\.config\.[cm]?[jt]s|tsconfig[\w.-]*\.json|package\.json|biome\.json|Dockerfile|Makefile)$|\.(ya?ml|toml|ini|env)$|(^|/)\.(github|changeset|vscode)/`)
 )
 
 func isLockfile(p string) bool { return lockfileRe.MatchString(p) }
