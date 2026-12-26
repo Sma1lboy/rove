@@ -19,7 +19,7 @@ interface Chunk {
   readonly id: string
   readonly kind: "chunk"
   readonly at: number
-  readonly bytes: Uint8Array
+  readonly bytes: Uint8Array<ArrayBuffer>
 }
 
 function openDb(): Promise<IDBDatabase | null> {
@@ -128,7 +128,7 @@ export async function takeFile(id: string): Promise<File | null> {
   try {
     const meta = await readRow(db, id)
     if (!meta || !("chunks" in meta) || Date.now() - meta.at > KEEP_MS) return null
-    const parts: Uint8Array[] = []
+    const parts: Uint8Array<ArrayBuffer>[] = []
     for (let i = 0; i < meta.chunks; i++) {
       const row = await readRow(db, `${id}#${i}`)
       if (!row || !("bytes" in row) || !(row.bytes instanceof Uint8Array)) return null
