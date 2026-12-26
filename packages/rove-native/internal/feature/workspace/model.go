@@ -27,8 +27,8 @@ type Hooks struct {
 	PanelButtons      func(app *state.App, r *feature.Registry, bot bool)
 	ChatComposer      func(app *state.App, r *feature.Registry, taskID, tabID string, focused func() bool)
 	ChatView          func(app *state.App, r *feature.Registry, taskID, tabID string, focused func() bool, onEmpty func())
-	InitialTab        func(taskID string) string
-	TabSelected       func(taskID, tabID string)
+	InitialTab        func(app *state.App, taskID string) string
+	TabSelected       func(app *state.App, taskID, tabID string)
 }
 
 var (
@@ -420,7 +420,7 @@ func (m *Model) syncTabs(ts *taskState, tabs []Tab) {
 		} else if ts.lastTab != "" && present[ts.lastTab] {
 			next = ts.lastTab
 		} else if m.hooks.InitialTab != nil {
-			if initial := m.hooks.InitialTab(ts.taskID); initial != "" && present[initial] {
+			if initial := m.hooks.InitialTab(m.app, ts.taskID); initial != "" && present[initial] {
 				next = initial
 			}
 		}
@@ -541,7 +541,7 @@ func (m *Model) notifySelected(ts *taskState) {
 		return
 	}
 	m.notified = key
-	m.hooks.TabSelected(ts.taskID, id)
+	m.hooks.TabSelected(m.app, ts.taskID, id)
 }
 
 func (m *Model) setLeaf(ts *taskState, tab Tab, leaf string) {
