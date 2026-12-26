@@ -11,6 +11,7 @@ import (
 )
 
 func contentBar(app *state.App, m *Model, sess *session, c *fileContent) ui.Element {
+	sz := typeScale(app)
 	return ui.Row().Style(
 		s.Width(s.Fill), s.MinHeight(28), s.Padding(2, 12), s.Gap(12), s.Align(s.Center),
 	).Children(func() {
@@ -27,7 +28,7 @@ func contentBar(app *state.App, m *Model, sess *session, c *fileContent) ui.Elem
 				Style(s.Height(22), s.Padding(0, 2), s.NoShrink(true), s.Cursor(s.CursorPointer)).
 				Children(func() {
 					ui.Text(label).Style(
-						s.FontSize(12), s.SingleLine(true),
+						s.FontSize(sz.Meta), s.SingleLine(true),
 						s.TextColor(func() s.Color {
 							p := app.Palette.Get()
 							sess.rev.Get()
@@ -53,7 +54,7 @@ func contentBar(app *state.App, m *Model, sess *session, c *fileContent) ui.Elem
 				return text
 			}
 			ui.Text(note).Tooltip(note).Style(
-				s.FontSize(12), s.Grow(1), s.MinWidth(0), s.SingleLine(true),
+				s.FontSize(sz.Meta), s.Grow(1), s.MinWidth(0), s.SingleLine(true),
 				s.TextColor(func() s.Color {
 					sess.rev.Get()
 					cur := sess.content
@@ -89,6 +90,7 @@ func contentBar(app *state.App, m *Model, sess *session, c *fileContent) ui.Elem
 }
 
 func miniControl(app *state.App, label func() string, key string, tooltip func() string, onclick func()) ui.Element {
+	sz := typeScale(app)
 	hover := ui.NewSignal(false)
 	btn := ui.ButtonBase().
 		Key(key).
@@ -98,7 +100,7 @@ func miniControl(app *state.App, label func() string, key string, tooltip func()
 		OnClick(onclick).
 		Style(
 			s.Height(24), s.Padding(2, 10), s.Radius(7), s.NoShrink(true),
-			s.FontSize(12), s.FontWeight(s.Medium), s.LineHeight(1.2),
+			s.FontSize(sz.Meta), s.FontWeight(s.Medium), s.LineHeight(1.2),
 			s.Cursor(s.CursorPointer),
 			s.Background(func() s.Color {
 				if hover.Get() {
@@ -115,7 +117,7 @@ func miniControl(app *state.App, label func() string, key string, tooltip func()
 	}
 	btn.Children(func() {
 		ui.Text(label).Style(
-			s.FontSize(12), s.FontWeight(s.Medium), s.SingleLine(true),
+			s.FontSize(sz.Meta), s.FontWeight(s.Medium), s.SingleLine(true),
 			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 		)
 	})
@@ -123,6 +125,7 @@ func miniControl(app *state.App, label func() string, key string, tooltip func()
 }
 
 func conflictBar(app *state.App, m *Model, sess *session, c *fileContent) ui.Element {
+	sz := typeScale(app)
 	cur := func() *fileContent {
 		sess.rev.Get()
 		if sess.content != nil && sess.content.conflict != nil {
@@ -152,7 +155,7 @@ func conflictBar(app *state.App, m *Model, sess *session, c *fileContent) ui.Ele
 				}
 				return msg
 			}).Style(
-				s.FontSize(12), s.Wrap(true),
+				s.FontSize(sz.Meta), s.Wrap(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 			)
 			ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Gap(8), s.Align(s.Center)).Children(func() {

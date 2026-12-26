@@ -80,7 +80,6 @@ func panel(app *state.App, m *Model) {
 		s.Grow(1), s.MinHeight(0), s.Width(s.Fill),
 		s.Background(s.Palette.Background),
 	).Children(func() {
-		header(app)
 		thread(app, m)
 		ui.Show(func() bool { return m.Live.Get().LiveErr != "" }, func() {
 			ui.Row().Style(s.Width(s.Fill), s.Justify(s.Center)).Children(func() {
@@ -131,74 +130,6 @@ func selectedChatsAsBot(app *state.App) bool {
 	t, ok := selectedTask(app)
 	return ok && (t.Connector == "bot" || t.Connector == "bot-chat")
 }
-
-func header(app *state.App) {
-	isConversation := func() bool {
-		t, ok := selectedTask(app)
-		return ok && t.Connector == "bot-chat"
-	}
-	botLabel := func() string {
-		t, ok := selectedTask(app)
-		if !ok {
-			return ""
-		}
-		if t.ParentTaskID != "" {
-			for _, p := range app.Tasks.Get() {
-				if p.ID == t.ParentTaskID {
-					return p.Name()
-				}
-			}
-		}
-		return ""
-	}
-	title := func() string {
-		if t, ok := selectedTask(app); ok {
-			return t.Name()
-		}
-		return ""
-	}
-	ui.Show(isConversation, func() {
-		ui.Row().Style(
-			s.Position(s.Absolute), s.Top(0), s.ZIndex(20),
-			s.MaxWidth(576), s.Height(36), s.PaddingTop(7), s.Gap(4), s.Align(s.Center),
-			s.PaddingRight(8),
-			s.Left(func() float32 {
-				if app.SidebarOpen.Get() {
-					return 16
-				}
-				return 112
-			}),
-			s.Background(func() s.Color { return app.Palette.Get().Paper }),
-		).Children(func() {
-			ui.Show(func() bool { return botLabel() != "" }, func() {
-				ui.Row().Style(
-					s.Height(28), s.Padding(0, 6), s.Gap(8), s.Align(s.Center), s.Radius(6), s.NoShrink(true),
-					s.Background(func() s.Color { return app.Palette.Get().Paper }),
-				).Children(func() {
-					icons.Icon("ghost").Style(
-						s.Width(16), s.Height(16),
-						s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
-					)
-					ui.Text(botLabel).Style(
-						s.FontSize(14), s.SingleLine(true), s.Shrink(1), s.MinWidth(0),
-						s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
-					)
-				})
-				ui.Text("/").Style(
-					s.FontSize(14), s.SingleLine(true), s.NoShrink(true),
-					s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
-				)
-			}, func() {})
-			ui.Text(title).Style(
-				s.FontSize(14), s.FontWeight(s.Semibold), s.SingleLine(true), s.Shrink(1), s.MinWidth(0),
-				s.Padding(0, 4),
-				s.Background(func() s.Color { return app.Palette.Get().Paper }),
-				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
-			)
-		})
-	}, func() {})
-}
-
 func slug(text string) string {
 	var b strings.Builder
 	dash := false
@@ -376,7 +307,7 @@ func threadList(app *state.App, m *Model) {
 				})
 			}).RowStyle(s.Padding(2, 0)).Style(
 				s.Grow(1), s.MinHeight(0), s.Width(s.Fill),
-				s.Padding(12, 12, 16, 12), s.Gap(16),
+				s.Padding(13, 12, 16, 12), s.Gap(16),
 			).FollowEnd().FollowAnimation(ui.Smooth)
 			previous = list
 			app.HoldPlace = func() {

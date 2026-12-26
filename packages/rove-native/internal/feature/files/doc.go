@@ -56,6 +56,17 @@ type docBlock struct {
 	// 1-based line in the file, as SetPatch orders the hunks' lines.
 	oldFile []int
 	newFile []int
+	// gutter lists the patch's hunk lines in display order with both line
+	// numbers and the buffer index of each side, for the unified view's
+	// self-drawn number columns.
+	gutter []gutterRow
+}
+
+type gutterRow struct {
+	kind             byte // ' ', '+' or '-'
+	oldLine, newLine int
+	oldIdx, newIdx   int
+	hunk             int
 }
 
 // anchor finds the side and buffer line a file line shows on, preferring
@@ -288,6 +299,7 @@ func parseDocBlock(chunk string) *docBlock {
 		inHunk               bool
 		binary               bool
 		oldNo, newNo         int
+		hunkIdx              int
 		oldMode, newMode     string
 		renameFrom, renameTo string
 		emptyChange          string
@@ -299,6 +311,7 @@ func parseDocBlock(chunk string) *docBlock {
 			if strings.HasPrefix(line, "@@") {
 				inHunk = true
 				b.hasHunks = true
+				hunkIdx++
 				if m := hunkHeaderRe.FindStringSubmatch(line); m != nil {
 					oldNo, _ = strconv.Atoi(m[1])
 					newNo, _ = strconv.Atoi(m[2])
@@ -336,21 +349,28 @@ func parseDocBlock(chunk string) *docBlock {
 		switch {
 		case strings.HasPrefix(line, "@@"):
 			b.hasHunks = true
+			hunkIdx++
 			if m := hunkHeaderRe.FindStringSubmatch(line); m != nil {
 				oldNo, _ = strconv.Atoi(m[1])
 				newNo, _ = strconv.Atoi(m[2])
 			}
 		case line == "", strings.HasPrefix(line, "\\"):
 		case line[0] == ' ':
+			oi, ni := len(b.oldFile), len(b.newFile)
+			b.gutter = append(b.gutter, gutterRow{kind: ' ', oldLine: oldNo, newLine: newNo, oldIdx: oi, newIdx: ni, hunk: hunkIdx})
 			b.oldFile = append(b.oldFile, oldNo)
 			b.newFile = append(b.newFile, newNo)
 			oldNo++
 			newNo++
 		case line[0] == '+':
+			ni := len(b.newFile)
+			b.gutter = append(b.gutter, gutterRow{kind: '+', newLine: newNo, oldIdx: -1, newIdx: ni, hunk: hunkIdx})
 			b.added++
 			b.newFile = append(b.newFile, newNo)
 			newNo++
 		case line[0] == '-':
+			oi := len(b.oldFile)
+			b.gutter = append(b.gutter, gutterRow{kind: '-', oldLine: oldNo, newIdx: -1, oldIdx: oi, hunk: hunkIdx})
 			b.removed++
 			b.oldFile = append(b.oldFile, oldNo)
 			oldNo++

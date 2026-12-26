@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"sync"
 	"time"
 
@@ -66,36 +67,37 @@ type contentResult struct {
 }
 
 type fileContent struct {
-	path      string
-	seq       int
-	mode      int
-	editable  bool
-	dirty     bool
-	saving    bool
-	saveErr   string
-	locked    bool
-	conflict  *saveConflict
-	held      bool
-	wired     bool
-	applying  bool
-	editOff   func()
-	editTimer func()
-	busy      bool
-	loading   bool
-	ready     bool
-	kind      contentKind
-	hint      hintKind
-	fromImg   bool
-	size      int64
-	text      string
-	rev       string
-	errMsg    string
-	decodeErr bool
-	refErr    string
-	editor    *editor.State
-	img       ui.ImageSource
-	imgW      int
-	imgH      int
+	path       string
+	seq        int
+	mode       int
+	editable   bool
+	dirty      bool
+	saving     bool
+	saveErr    string
+	locked     bool
+	conflict   *saveConflict
+	held       bool
+	wired      bool
+	applying   bool
+	editOff    func()
+	editTimer  func()
+	busy       bool
+	loading    bool
+	ready      bool
+	kind       contentKind
+	hint       hintKind
+	fromImg    bool
+	size       int64
+	text       string
+	rev        string
+	errMsg     string
+	decodeErr  bool
+	refErr     string
+	editor     *editor.State
+	img        ui.ImageSource
+	imgW       int
+	imgH       int
+	revealLine int
 }
 
 type session struct {
@@ -120,8 +122,31 @@ type session struct {
 	searchErr     string
 	searchLoading bool
 
-	opened  string
-	content *fileContent
+	contentHits    []searchFile
+	contentEnd     *searchEnd
+	contentRunning bool
+	contentErr     string
+	contentSeq     int
+	contentCase    bool
+	contentWord    bool
+	contentRegex   bool
+	contentClosed  map[string]bool
+	revealLine     int
+
+	overlapOffset  int
+	overlapBusy    bool
+	overlapLoaded  bool
+	overlapErr     bool
+	overlapFailed  int
+	overlapMatches []overlapMatch
+	overlapCount   int
+	overlapPeers   int
+	overlapStale   bool
+	overlapSig     string
+
+	opened     string
+	locatePath string
+	content    *fileContent
 
 	diffBusy    bool
 	diffLoaded  bool
@@ -201,13 +226,20 @@ type Model struct {
 	polling    bool
 	lastTouch  time.Time
 
-	post     func(func())
-	request  func(ctx context.Context, op string, args any, out any) error
-	runAsync func(work func() error, done func(error))
+	post            func(func())
+	request         func(ctx context.Context, op string, args any, out any) error
+	requestProgress func(ctx context.Context, op string, args any, out any, progress func(json.RawMessage)) error
+	runAsync        func(work func() error, done func(error))
+
+	overlapCache map[string]overlapCacheRow
 
 	edTheme *editor.Theme
 	mdOpts  markdown.Options
 }
+
+var lastApp *state.App
+
+var titleTick = ui.NewSignal(0)
 
 var (
 	modelsMu sync.Mutex
@@ -226,7 +258,7 @@ func modelFor(app *state.App) *Model {
 }
 
 func New(app *state.App) *Model {
-	m := &Model{app: app, sessions: map[string]*session{}, noteDrafts: map[string]*noteDraft{}, fileDrafts: map[string]*fileDraft{}}
+	m := &Model{app: app, sessions: map[string]*session{}, noteDrafts: map[string]*noteDraft{}, fileDrafts: map[string]*fileDraft{}, overlapCache: map[string]overlapCacheRow{}}
 	m.setPalettes(app.Palettes.Peek())
 	app.Client.OnOpen(func() { m.dispatch(func() { m.reconnected() }) })
 	return m
@@ -258,6 +290,15 @@ func (m *Model) do(op string, args any, out any) error {
 		return m.request(ctx, op, args, out)
 	}
 	return m.app.Client.Request(ctx, op, args, out)
+}
+
+func (m *Model) doProgress(op string, args any, out any, progress func(json.RawMessage)) error {
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	if m.requestProgress != nil {
+		return m.requestProgress(ctx, op, args, out, progress)
+	}
+	return m.app.Client.RequestProgress(ctx, op, args, out, progress)
 }
 
 func (m *Model) session(id string) *session {
@@ -293,6 +334,7 @@ func (m *Model) session(id string) *session {
 }
 
 func (m *Model) bump(s *session) {
+	titleTick.Set(titleTick.Peek() + 1)
 	if s != nil {
 		s.rev.Update(func(v int) int { return v + 1 })
 	}
@@ -326,7 +368,7 @@ func (m *Model) newCodeState(path, text, label string) *editor.State {
 		Buffer:        buf,
 		ReadOnly:      true,
 		LineNumbers:   editor.LineNumbersOn,
-		Font:          editor.Font{Size: 12},
+		Font:          editor.Font{Family: theme.MonoFont, Size: m.monoSize()},
 		LineHeight:    1.6,
 		GutterPadding: 12,
 		Theme:         m.edTheme,
@@ -334,10 +376,44 @@ func (m *Model) newCodeState(path, text, label string) *editor.State {
 	}
 }
 
+func (m *Model) uiFont() float64 {
+	if m.app == nil {
+		return 14
+	}
+	return m.app.Prefs.Peek().UIFontSize
+}
+
+func (m *Model) monoSize() float32 {
+	return theme.Type(m.uiFont).Mono()
+}
+
+func (m *Model) bodySize() float32 {
+	return theme.Type(m.uiFont).Body()
+}
+
+func (m *Model) prefsChanged() {
+	m.setPalettes(m.app.Palettes.Peek())
+	for _, s := range m.sessions {
+		if s.content != nil && s.content.editor != nil {
+			s.content.editor.Font.Family = theme.MonoFont
+			s.content.editor.Font.Size = m.monoSize()
+			s.content.editor.Refresh()
+		}
+		for _, bs := range s.blockStates {
+			bs.st.Font.Family = theme.MonoFont
+			bs.st.Font.Size = m.monoSize()
+			bs.st.Refresh()
+		}
+		if s.content != nil && (s.content.kind == contentMarkdown || s.content.kind == contentText) {
+			m.bump(s)
+		}
+	}
+}
+
 func (m *Model) setPalettes(p theme.Palettes) {
 	m.edTheme = editorTheme(p)
 	md := theme.MarkdownTheme(p.Light, p.Dark)
-	md.FontSize = 13
+	md.FontSize = m.bodySize()
 	m.mdOpts = markdown.Options{Theme: md}
 	if m.taskID == "" {
 		return
@@ -482,6 +558,7 @@ func (m *Model) touched() {
 	case panelChanges:
 		m.loadDiffFiles(s, true)
 		m.requestDoc(s, true)
+		m.loadNotes(s)
 	}
 }
 

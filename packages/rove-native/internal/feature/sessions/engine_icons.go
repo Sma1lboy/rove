@@ -128,7 +128,7 @@ func engineBadge(app *state.App, icons engineIcons, engine *bridge.Engine, blank
 	}
 	icon, ok := icons[engine.ID]
 	if !ok {
-		return ui.Box().Style(s.Width(16), s.Height(16), s.NoShrink(true))
+		return engineSeedBadge(app, engine.Name, engine.ID)
 	}
 	if icon.img != nil {
 		src := icon.img
@@ -141,4 +141,31 @@ func engineBadge(app *state.App, icons engineIcons, engine *bridge.Engine, blank
 		)
 	}
 	return ui.Box().Style(s.Width(16), s.Height(16), s.NoShrink(true))
+}
+
+func engineSeedBadge(app *state.App, name, id string) ui.Element {
+	seed := strings.TrimSpace(name)
+	if seed == "" {
+		seed = strings.TrimSpace(id)
+	}
+	letter := ""
+	for _, r := range seed {
+		letter = strings.ToUpper(string(r))
+		break
+	}
+	if letter == "" {
+		return ui.Box().Style(s.Width(16), s.Height(16), s.NoShrink(true))
+	}
+	return ui.Box().Style(s.Width(16), s.Height(16), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+		ui.Box().Style(
+			s.Width(15), s.Height(15), s.Radius(4),
+			s.BorderWidth(1.5), s.BorderColor(func() s.Color { return app.Palette.Get().Accent }),
+			s.Align(s.Center), s.Justify(s.Center),
+		).Children(func() {
+			ui.Text(letter).Style(
+				s.Font("monospace"), s.FontSize(9), s.FontWeight(s.Bold), s.SingleLine(true),
+				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+			)
+		})
+	})
 }
