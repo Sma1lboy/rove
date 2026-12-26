@@ -84,13 +84,13 @@ type adoptableWorktree struct {
 }
 
 type probeResult struct {
-	OK        bool               `json:"ok"`
-	Repo      string             `json:"repo"`
-	Reason    string             `json:"reason"`
-	Git       *bool              `json:"git"`
-	Denied    bool               `json:"denied"`
-	Branches  []string           `json:"branches"`
-	Current   *string            `json:"current"`
+	OK        bool                `json:"ok"`
+	Repo      string              `json:"repo"`
+	Reason    string              `json:"reason"`
+	Git       *bool               `json:"git"`
+	Denied    bool                `json:"denied"`
+	Branches  []string            `json:"branches"`
+	Current   *string             `json:"current"`
 	Worktrees []adoptableWorktree `json:"worktrees"`
 }
 
