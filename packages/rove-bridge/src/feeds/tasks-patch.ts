@@ -83,13 +83,13 @@ export function diffPayload(
     archived,
     archivedKey: archived ? archivedKeyOf(after) : undefined,
     attention: attention ? payload.attention : undefined,
-    gates: gates ? payload.gates ?? [] : undefined,
-    inboxChannels: inboxChannels ? payload.inboxChannels ?? [] : undefined,
-    inboxStamp: inboxStamp ? payload.inboxStamp ?? 0 : undefined,
+    gates: gates ? (payload.gates ?? []) : undefined,
+    inboxChannels: inboxChannels ? (payload.inboxChannels ?? []) : undefined,
+    inboxStamp: inboxStamp ? (payload.inboxStamp ?? 0) : undefined,
   }
-  const present = Object.fromEntries(
-    Object.entries(fields).filter(([, value]) => value !== undefined),
-  ) as Partial<Pick<TasksPatch, PatchField>>
+  const present = Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined)) as Partial<
+    Pick<TasksPatch, PatchField>
+  >
   if (Object.keys(present).length === 0) return null
   return { from, rev: from + 1, ...present }
 }
@@ -105,7 +105,7 @@ function applyRows(rows: readonly TaskRow[], patch: RowsPatch | undefined): read
 
 export function applyTasksPatch(base: TasksPayload, patch: TasksPatch): TasksPayload {
   const awaitingArchived = !!base.archivedKey && !base.archived
-  const fields: { readonly [K in PatchField]-?: unknown } = {
+  const fields: { readonly [K in PatchField]-?: TasksPayload[K] | undefined } = {
     tasks: applyRows(base.tasks, patch.tasks),
     archived: patch.archived && !awaitingArchived ? applyRows(base.archived ?? [], patch.archived) : undefined,
     archivedKey: patch.archivedKey,

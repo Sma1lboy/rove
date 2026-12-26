@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { applyTasksPatch, archivedKeyOf, diffPayload, indexPayload } from "../src/feeds/tasks-patch.ts"
+import { applyTasksPatch, archivedKeyOf, diffPayload, indexPayload, isStampPatch } from "../src/feeds/tasks-patch.ts"
 import type { TaskRow, TasksPayload } from "../src/transport/protocol.ts"
 
 const row = (id: string, more: Record<string, unknown> = {}) => ({ id, title: id, ...more }) as unknown as TaskRow
@@ -40,4 +40,12 @@ test("a renamed Webhooks channel reaches open pages as a patch, and an unchanged
   const patch = patchOf(ch("old"), ch("new"))
   expect(patch?.inboxChannels).toEqual([{ id: "c1", createdAt: "t", name: "new" }])
   expect(applyTasksPatch(ch("old"), patch as never).inboxChannels).toEqual(ch("new").inboxChannels)
+})
+
+test("only an update that carries nothing but the inbox stamp counts as one, whatever fields come later", () => {
+  const stamp = { from: 1, rev: 2, inboxStamp: 7 }
+  expect(isStampPatch({ ...stamp, tasks: undefined })).toBe(true)
+  expect(isStampPatch({ from: 1, rev: 2 })).toBe(false)
+  for (const more of [{ gates: [] }, { archivedKey: "k" }, { fieldAddedLater: 0 }])
+    expect(isStampPatch({ ...stamp, ...more } as never)).toBe(false)
 })
