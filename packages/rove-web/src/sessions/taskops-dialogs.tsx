@@ -5,7 +5,7 @@ import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
 import { useEffect, useRef, useState } from "react"
 import { t } from "../i18n/index.ts"
-import { dayClock, needsYear } from "../lib/when.ts"
+import { dayClock } from "../lib/when.ts"
 import type { AppModel } from "../model.ts"
 import { tc } from "../shell/tui-copy.ts"
 import { closeDialog } from "../ui.ts"
@@ -23,7 +23,7 @@ interface FieldNote {
 
 function formatAt(at: string): string {
   const d = new Date(at)
-  return Number.isNaN(d.getTime()) ? at : dayClock(d, needsYear(d))
+  return Number.isNaN(d.getTime()) ? at : dayClock(d)
 }
 
 type NotesState =

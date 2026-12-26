@@ -1,7 +1,7 @@
 import { useState } from "react"
 import type { AttentionRow } from "rove-bridge/protocol"
 import { t } from "../i18n/index.ts"
-import { clock, dayClock, needsYear } from "../lib/when.ts"
+import { clock, dayClock } from "../lib/when.ts"
 import type { AppModel } from "../model.ts"
 import { useStore } from "../store.ts"
 import type { StartFailure } from "../terminal/failure/engine-failure.tsx"
@@ -20,7 +20,7 @@ export function interruptedText(row: InterruptedRow, now = Date.now()): string {
   const { reason, stoppedAt, needs } = row.interrupted
   if (needs !== undefined && !isResuming(row, now))
     return needs ? t("workspace.interruptedMenu", { option: needs }) : t("workspace.interruptedNotReady")
-  const time = now - stoppedAt < 12 * 3_600_000 ? clock(stoppedAt) : dayClock(stoppedAt, needsYear(stoppedAt, now))
+  const time = now - stoppedAt < 12 * 3_600_000 ? clock(stoppedAt) : dayClock(stoppedAt)
   return t(reason === "restart" ? "workspace.interruptedRestart" : "workspace.interruptedExit", { time })
 }
 

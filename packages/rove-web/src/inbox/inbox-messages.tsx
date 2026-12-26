@@ -2,7 +2,7 @@ import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { errorText } from "@sma1lboy/rove-ui/dialog.tsx"
 import { type ReactNode, useEffect, useState } from "react"
 import { t } from "../i18n/index.ts"
-import { dayClock, needsYear } from "../lib/when.ts"
+import { dayClock } from "../lib/when.ts"
 import type { AppModel } from "../model.ts"
 import { useStore } from "../store.ts"
 import { MarkdownView } from "../transcript/markdown-view.tsx"
@@ -63,9 +63,7 @@ export function ExternalMessage({
         </header>
         {thread.messages.map((message) => (
           <article key={message.at} className="mt-5 text-display">
-            <time className="mb-1 block font-sans text-meta text-subtle">
-              {dayClock(message.at, needsYear(message.at))}
-            </time>
+            <time className="mb-1 block font-sans text-meta text-subtle">{dayClock(message.at)}</time>
             <MarkdownView source={message.text} />
             {message.images && (
               <div className={s.CHAT_IMAGES}>

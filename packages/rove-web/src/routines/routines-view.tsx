@@ -297,9 +297,7 @@ export function RoutinesView({ model }: { model: AppModel }) {
     <Page
       title={nav.automations}
       note={
-        needAttention > 0
-          ? t("pages.routinesNeedYouCount", { count: needAttention, total: rows.length })
-          : undefined
+        needAttention > 0 ? t("pages.routinesNeedYouCount", { count: needAttention, total: rows.length }) : undefined
       }
       primary={{ label: t("pages.newRoutine"), onClick: () => void createRoutine() }}
       rootRef={root}

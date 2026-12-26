@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 import { t } from "../../i18n/index.ts"
-import { dayClock, needsYear } from "../../lib/when.ts"
+import { dayClock } from "../../lib/when.ts"
 import type { AppModel } from "../../model.ts"
 import { ChoiceMenu } from "../../new-session/new-session-menus.tsx"
 import { dialog, toast } from "../../ui.ts"
@@ -55,7 +55,7 @@ export function BotSessionsMenu(props: {
   }, [model, taskId, tabId])
   const options = (sessions ?? []).map((s) => ({
     id: s.sessionId,
-    label: `${name(s.engine)} · ${dayClock(s.at, needsYear(s.at))}`,
+    label: `${name(s.engine)} · ${dayClock(s.at)}`,
     ...(s.said ? { detail: s.said } : {}),
     ...(s.current ? { note: t("bots.sessionCurrent") } : s.blocked ? { note: t(WHY[s.blocked]) } : {}),
     ...(s.blocked ? { disabled: true, dim: true } : {}),
@@ -83,7 +83,7 @@ export function BotSessionsMenu(props: {
           <ConfirmDialog
             tone="primary"
             title={t("bots.resumeTitle", { engine })}
-            body={t("bots.resumeBody", { engine, when: dayClock(pick.at, needsYear(pick.at)) })}
+            body={t("bots.resumeBody", { engine, when: dayClock(pick.at) })}
             confirmLabel={t("bots.resumeConfirm")}
             onConfirm={async () => {
               await model.client.request("bots.resumeSession" as never, { taskId, tabId, sessionId: id })
