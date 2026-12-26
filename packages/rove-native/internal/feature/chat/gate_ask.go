@@ -237,7 +237,7 @@ func gateMessages(app *state.App, st *gateUI) {
 	ui.Show(func() bool { return st.err.Get() != "" }, func() {
 		ui.Column().Style(s.Width(s.Fill), s.MaxWidth(784)).Children(func() {
 			ui.Text(func() string { return st.err.Get() }).Style(
-				s.FontSize(12), s.Padding(0, 4),
+				s.FontSize(metaSize(app)), s.Padding(0, 4),
 				s.TextColor(func() s.Color { return app.Palette.Get().Error }),
 			)
 		})
@@ -245,7 +245,7 @@ func gateMessages(app *state.App, st *gateUI) {
 	ui.Show(func() bool { return st.notice.Get() != "" }, func() {
 		ui.Column().Style(s.Width(s.Fill), s.MaxWidth(784)).Children(func() {
 			ui.Text(func() string { return st.notice.Get() }).Style(
-				s.FontSize(12), s.Padding(0, 4),
+				s.FontSize(metaSize(app)), s.Padding(0, 4),
 				s.TextColor(func() s.Color { return app.Palette.Get().Warning }),
 			)
 		})
@@ -293,7 +293,7 @@ func gateGroupCard(app *state.App, m *Model, st *gateUI, grp gateGroup) {
 							}),
 						).Children(func() {
 						ui.Text(tabLabel).Style(
-							s.FontSize(12), s.FontWeight(s.Medium),
+							s.FontSize(metaSize(app)), s.FontWeight(s.Medium),
 							s.TextColor(func() s.Color {
 								if _, done := st.answered.Get()[gate.ID]; done {
 									return app.Palette.Get().Success
@@ -324,7 +324,7 @@ func gateCard(app *state.App, m *Model, st *gateUI, gate bridge.GateRow, grp gat
 	).Children(func() {
 		ui.Row().Style(s.Width(s.Fill), s.Gap(4), s.Align(s.Start)).Children(func() {
 			ui.Text(gate.Question).Style(
-				s.FontSize(14), s.FontWeight(s.Semibold), s.LineHeight(1.4),
+				s.FontSize(bodySize(app)), s.FontWeight(s.Semibold), s.LineHeight(1.4),
 				s.Grow(1), s.MinWidth(0),
 				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 			)
@@ -358,7 +358,7 @@ func gateCard(app *state.App, m *Model, st *gateUI, gate bridge.GateRow, grp gat
 		})
 		if gate.Context != "" {
 			ui.Text(gate.Context).Style(
-				s.FontSize(12), s.LineHeight(1.45),
+				s.FontSize(metaSize(app)), s.LineHeight(1.45),
 				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 			)
 		}
@@ -369,7 +369,7 @@ func gateCard(app *state.App, m *Model, st *gateUI, gate bridge.GateRow, grp gat
 					s.TextColor(func() s.Color { return app.Palette.Get().Success }),
 				)
 				ui.Text(fmt.Sprintf(i18n.T("chat.gateAnswered"), answered)).Style(
-					s.FontSize(13), s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+					s.FontSize(metaSize(app)), s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 				)
 			})
 			return
@@ -433,12 +433,12 @@ func gateCard(app *state.App, m *Model, st *gateUI, gate bridge.GateRow, grp gat
 						})
 						ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2), s.Align(s.Start)).Children(func() {
 							ui.Text(text).Style(
-								s.FontSize(14), s.FontWeight(weight), s.LineHeight(1.4),
+								s.FontSize(bodySize(app)), s.FontWeight(weight), s.LineHeight(1.4),
 								s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 							)
 							if opt.Detail != "" {
 								ui.Text(opt.Detail).Style(
-									s.FontSize(12), s.LineHeight(1.4),
+									s.FontSize(metaSize(app)), s.LineHeight(1.4),
 									s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 								)
 							}
@@ -473,7 +473,7 @@ func owedAnswerCard(app *state.App, m *Model, st *gateUI, gate bridge.GateRow) {
 	).Children(func() {
 		if text := gatePickedText(gate); text != "" {
 			ui.Text(text).Style(
-				s.FontSize(13), s.LineHeight(1.45), s.Wrap(true),
+				s.FontSize(metaSize(app)), s.LineHeight(1.45), s.Wrap(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 			)
 		}
@@ -489,7 +489,7 @@ func owedAnswerCard(app *state.App, m *Model, st *gateUI, gate bridge.GateRow) {
 				return i18n.T("chat.gateNotArrived")
 			}
 			ui.Text(msg).Style(
-				s.FontSize(12), s.Grow(1),
+				s.FontSize(metaSize(app)), s.Grow(1),
 				s.TextColor(func() s.Color { return app.Palette.Get().Warning }),
 			)
 			hovered := ui.NewSignal(false)
@@ -507,7 +507,7 @@ func owedAnswerCard(app *state.App, m *Model, st *gateUI, gate bridge.GateRow) {
 					}),
 				).Children(func() {
 				ui.Text(func() string { return i18n.T("chat.gateResend") }).Style(
-					s.FontSize(12), s.TextColor(func() s.Color {
+					s.FontSize(metaSize(app)), s.TextColor(func() s.Color {
 						if resending() {
 							return app.Palette.Get().Subtle
 						}
@@ -518,7 +518,7 @@ func owedAnswerCard(app *state.App, m *Model, st *gateUI, gate bridge.GateRow) {
 		})
 		if gate.Unsure {
 			ui.Text(func() string { return i18n.T("chat.gateMayRepeat") }).Style(
-				s.FontSize(12), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+				s.FontSize(metaSize(app)), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 			)
 		}
 	})

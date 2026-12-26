@@ -270,14 +270,16 @@ func toolsEqual(a, b []Tool) bool {
 	return true
 }
 
-func chatMarkdownTheme(p theme.Palettes) *markdown.Theme {
+func chatMarkdownTheme(p theme.Palettes, sz theme.TypeScale) *markdown.Theme {
 	th := theme.MarkdownTheme(p.Light, p.Dark)
-	th.FontSize = 14
+	body := sz.Body()
+	meta := sz.Meta()
+	th.FontSize = body
 	th.LineHeight = 1.5
 	th.CodeLineHeight = 1.45
-	th.CodeSize = 13.0 / 14.0
-	th.InlineCodeSize = 13.0 / 14.0
-	th.InlineCodePadding = 4.0 / 14.0
+	th.CodeSize = meta / body
+	th.InlineCodeSize = meta / body
+	th.InlineCodePadding = 4.0 / body
 	th.Text = st.LightDark(p.Light.Ink, p.Dark.Ink)
 	th.Strong = th.Text
 	th.Muted = th.Text
@@ -288,16 +290,16 @@ func chatMarkdownTheme(p theme.Palettes) *markdown.Theme {
 	th.StrongWeight = st.Bold
 	th.LinkWeight = 0
 	th.LinkUnderline = true
-	th.BlockSpacing = 8.0 / 14.0
-	th.ItemSpacing = 2.0 / 14.0
-	th.ListIndent = 24.0 / 14.0
+	th.BlockSpacing = 8.0 / body
+	th.ItemSpacing = 2.0 / body
+	th.ListIndent = 24.0 / body
 	th.TableBorder = st.LightDark(p.Light.Line, p.Dark.Line)
 	th.TableHeader = st.LightDark(p.Light.Inset, p.Dark.Inset)
-	th.TableCellPadding = [2]float32{8.0 / 14.0, 2.0 / 14.0}
+	th.TableCellPadding = [2]float32{8.0 / body, 2.0 / body}
 	th.CodeBackground = st.LightDark(p.Light.Inset, p.Dark.Inset)
 	th.CodeBlockBackground = th.CodeBackground
 	th.CodeBlockBorder = th.TableBorder
-	th.CodeBlockPadding = 8.0 / 14.0
+	th.CodeBlockPadding = 8.0 / body
 	th.CodeBlockRadius = 6
 	sizes := [6]float32{1.17, 1.17, 1, 0.83, 0.67, 0.67}
 	for i := range th.Headings {
@@ -305,8 +307,8 @@ func chatMarkdownTheme(p theme.Palettes) *markdown.Theme {
 		th.Headings[i].Weight = st.Semibold
 		th.Headings[i].Color = th.Text
 		th.Headings[i].Rule = false
-		th.Headings[i].Top = 12.0 / 14.0
-		th.Headings[i].Bottom = 8.0 / 14.0
+		th.Headings[i].Top = 12.0 / body
+		th.Headings[i].Bottom = 8.0 / body
 	}
 	ink := st.LightDark(p.Light.Ink, p.Dark.Ink)
 	cc := &markdown.CodeColors{Text: ink}
@@ -319,11 +321,11 @@ func chatMarkdownTheme(p theme.Palettes) *markdown.Theme {
 
 func (m *Model) setMarkdownTheme() {
 	p := m.app.Palettes.Peek()
-	m.md.Theme = chatMarkdownTheme(p)
+	m.md.Theme = chatMarkdownTheme(p, typeScale(m.app))
 }
 
 func (m *Model) applyPalettes(p theme.Palettes) {
-	m.md.Theme = chatMarkdownTheme(p)
+	m.md.Theme = chatMarkdownTheme(p, typeScale(m.app))
 	m.themeGen.Set(m.themeGen.Peek() + 1)
 }
 
@@ -1293,11 +1295,13 @@ func (m *Model) rebuild(s *session) {
 	var changed *Entry
 	for _, r := range raws {
 		e := s.byIndex[r.Index]
+		text, attachments := splitMediaRefs(r.Text)
 		if e == nil {
 			e = newEntry("t:"+strconv.Itoa(r.Index), r.Role)
 			e.Index = r.Index
 			e.Timestamp = r.Timestamp
-			e.Text.Set(r.Text)
+			e.Text.Set(text)
+			e.Attachments = attachments
 			e.Tools.Set(r.Tools)
 			e.Thought.Set(r.Thought)
 		} else {
@@ -1305,8 +1309,9 @@ func (m *Model) rebuild(s *session) {
 				e.Role = r.Role
 			}
 			e.Timestamp = r.Timestamp
-			if e.Text.Peek() != r.Text {
-				e.Text.Set(r.Text)
+			e.Attachments = attachments
+			if e.Text.Peek() != text {
+				e.Text.Set(text)
 				changed = e
 			}
 			if !toolsEqual(e.Tools.Peek(), r.Tools) {

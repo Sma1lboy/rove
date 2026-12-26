@@ -163,8 +163,10 @@ func TestChatStreamingTailUpdatesInPlace(t *testing.T) {
 	app.Selected.Set("t1")
 	m := New(app)
 	m.taskID = "t1"
-	m.applyRead(historyOf(textMessage("assistant", 0, "Hel")))
 	tt := ui.NewTester(func() { view(app, m, false) }, 800, 500)
+	m.applyRead(historyOf(textMessage("assistant", 0, "Hel")))
+	tt.Frame()
+	tt.Frame()
 	if !tt.HasText("Hel") {
 		t.Fatalf("texts = %q", tt.Texts())
 	}
