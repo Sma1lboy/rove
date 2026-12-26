@@ -452,10 +452,13 @@ async function engineEdge(failures: string[]): Promise<void> {
   page.setDefaultTimeout(10_000)
   await page.addInitScript(spyOps)
   await page.addInitScript(() => sessionStorage.setItem("rove.web.settings", JSON.stringify({ section: "engines" })))
-  await page.goto(`${origin}/demo.html`)
   const list = page.locator("[data-engine-list] [data-engine]")
-  await list.nth(2).waitFor({ state: "attached" })
-  await page.waitForTimeout(800)
+  const load = async () => {
+    await page.goto(`${origin}/demo.html`)
+    await list.nth(2).waitFor({ state: "attached" })
+    await page.waitForTimeout(800)
+  }
+  await load()
   const ids = await page.evaluate(() =>
     [...document.querySelectorAll<HTMLElement>("[data-engine-list] [data-engine]")].map((e) => e.dataset.engine as string),
   )
@@ -466,29 +469,41 @@ async function engineEdge(failures: string[]): Promise<void> {
   }
   const last = ids.length - 1
   const view = page.viewportSize()?.height ?? 240
-  if ((await box(last)).y + 30 < view) failures.push("engines edge: the last engine starts in view")
-  const a = await box(0)
-  await page.mouse.move(a.x + 200, a.y + 20)
-  await page.mouse.down()
-  for (let i = 1; i <= 5; i++) await page.mouse.move(a.x + 200, a.y + 20 + i * 2)
-  await page.mouse.move(a.x + 200, view - 6, { steps: 8 })
-  for (let i = 0; i < 200 && (await box(last)).y + 62 > view - 90; i++) await page.waitForTimeout(25)
-  await page.mouse.move(a.x + 200, view - 120)
-  await page.waitForTimeout(300)
-  const z = await box(last)
-  await page.mouse.move(a.x + 200, z.y + z.height - 10, { steps: 3 })
-  await page.waitForTimeout(300)
+  const order = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll<HTMLElement>("[data-engine-list] [data-engine]")]
+        .sort((x, y) => x.getBoundingClientRect().top - y.getBoundingClientRect().top)
+        .map((e) => e.dataset.engine)
+        .join(),
+    )
+  const saved = () => page.evaluate(() => (Reflect.get(window, "__sent") as Sent[]).filter((s) => s.op === "engine.setOrder"))
+  const listEnd = () => page.locator("[data-engine-list]").evaluate((el) => el.getBoundingClientRect().bottom)
+  const dragPastTheEnd = async () => {
+    if ((await box(last)).y + 30 < view) failures.push("engines edge: the last engine starts in view")
+    const a = await box(0)
+    await page.mouse.move(a.x + 200, a.y + 20)
+    await page.mouse.down()
+    for (let i = 1; i <= 5; i++) await page.mouse.move(a.x + 200, a.y + 20 + i * 2)
+    await page.mouse.move(a.x + 200, view - 6, { steps: 8 })
+    for (let i = 0; i < 200 && (await listEnd()) > view - 6; i++) await page.waitForTimeout(25)
+    await page.waitForTimeout(300)
+    if ((await listEnd()) > view - 6) failures.push("engines edge: the page never scrolled past the list")
+  }
   const want = [...ids.slice(1), ids[0]].join()
-  const now = await page.evaluate(() =>
-    [...document.querySelectorAll<HTMLElement>("[data-engine-list] [data-engine]")]
-      .sort((x, y) => x.getBoundingClientRect().top - y.getBoundingClientRect().top)
-      .map((e) => e.dataset.engine)
-      .join(),
-  )
+  await dragPastTheEnd()
+  await page.keyboard.press("Escape")
+  await page.mouse.up()
+  await page.waitForTimeout(300)
+  const cancelled = await saved()
+  if (cancelled.length !== 0) failures.push(`engines Escape saved: ${JSON.stringify(cancelled)}`)
+  if ((await order()) !== ids.join()) failures.push(`engines Escape order: ${await order()}`)
+  await load()
+  await dragPastTheEnd()
+  const now = await order()
   await page.mouse.up()
   await page.waitForTimeout(300)
   if (now !== want) failures.push(`engines edge preview before letting go: ${now} (want ${want})`)
-  const saves = await page.evaluate(() => (Reflect.get(window, "__sent") as Sent[]).filter((s) => s.op === "engine.setOrder"))
+  const saves = await saved()
   if (saves.length !== 1 || (saves[0]?.args.ids as string[]).join() !== want)
     failures.push(`engines edge save: ${JSON.stringify(saves)}`)
   await context.close()
