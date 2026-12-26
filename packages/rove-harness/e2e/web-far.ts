@@ -239,20 +239,26 @@ async function openThen(context: BrowserContext, A: string, state: string, phone
 async function kept(context: BrowserContext, A: string): Promise<void> {
   const page = await visit(context, A)
   const disk = () => readFile(join(work, "draft.txt"), "utf8")
-  const put = async (words: string) => {
+  const toEnd = async () => {
     await editor(page).click()
     await page.keyboard.press("ControlOrMeta+End")
-    await page.keyboard.insertText(words)
-    return editor(page).innerText()
   }
   await file(page, "draft.txt").click()
   await page.getByRole("button", { name: "Edit", exact: true }).filter({ visible: true }).click()
-  await put("before the cut. ")
+  await toEnd()
+  await page.keyboard.insertText("before the cut. ")
   check("an edit is saved on the far computer", await until(async () => (await disk()).includes("before the cut."), 15_000), await disk())
+  await toEnd()
+  await editor(page).evaluate((el) => {
+    new MutationObserver(() => {
+      if (el.textContent?.includes("during the cut.")) document.body.dataset.typed = el.textContent
+    }).observe(el, { childList: true, characterData: true, subtree: true })
+  })
   await writeFile("/srv/ctl/down", "")
   sh("pkill -f 'daemon relay'")
   try {
-    const typed = await put("during the cut. ")
+    await page.keyboard.insertText("during the cut. ")
+    const typed = await page.evaluate(() => document.body.dataset.typed ?? "")
     check("the editor took the words typed as the link went down", typed.includes("during the cut."), typed)
     check("the page says the computer is away", await until(async () => /deck is unreachable/.test(await panel(page)), 40_000), await panel(page))
     await shoot(page, "kept-away")
