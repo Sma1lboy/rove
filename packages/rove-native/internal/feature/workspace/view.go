@@ -142,10 +142,25 @@ func View(app *state.App, r *feature.Registry) {
 		s.Width(s.Fill), s.Height(s.Fill),
 		s.Background(func() s.Color { return app.Palette.Get().Paper }),
 	).Children(func() {
-		ui.Show(func() bool { return app.Selected.Get() == "" }, func() {
-			selectEmpty(app)
+		selectedLive := func() string {
+			id := app.Selected.Get()
+			if id == "" {
+				return ""
+			}
+			if !app.Loaded.Get() {
+				return id
+			}
+			for _, row := range app.Tasks.Get() {
+				if row.ID == id && !row.Deleting {
+					return id
+				}
+			}
+			return ""
+		}
+		ui.Show(func() bool { return selectedLive() == "" }, func() {
+			selectEmpty(app, r)
 		}, func() {})
-		ui.DynamicOn(app.Selected.Get, func(taskID string) {
+		ui.DynamicOn(selectedLive, func(taskID string) {
 			if taskID == "" {
 				return
 			}
@@ -156,16 +171,28 @@ func View(app *state.App, r *feature.Registry) {
 	})
 }
 
-func selectEmpty(app *state.App) {
-	ui.Column().Style(
-		s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Gap(6),
-	).Children(func() {
-		ui.Text(func() string { return i18n.T("workspace.selectOne") }).Style(
-			s.FontSize(typeScale(app).Display), s.FontWeight(s.Medium), s.TextColor(s.Palette.Text),
-		)
-		ui.Text(func() string { return i18n.T("workspace.selectHint") }).Style(
-			s.FontSize(typeScale(app).Body), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
-		)
+func selectEmpty(app *state.App, r *feature.Registry) {
+	ui.Show(func() bool { return !app.Loaded.Get() }, func() {
+		ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill))
+	}, func() {
+		ui.Show(func() bool { return len(app.Tasks.Get()) == 0 }, func() {
+			if hooks := hooksFor(r); hooks.WelcomeView != nil {
+				hooks.WelcomeView(app)
+				return
+			}
+			ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill))
+		}, func() {
+			ui.Column().Style(
+				s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Gap(6),
+			).Children(func() {
+				ui.Text(func() string { return i18n.T("workspace.selectOne") }).Style(
+					s.FontSize(typeScale(app).Display), s.FontWeight(s.Medium), s.TextColor(s.Palette.Text),
+				)
+				ui.Text(func() string { return i18n.T("workspace.selectHint") }).Style(
+					s.FontSize(typeScale(app).Body), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+				)
+			})
+		})
 	})
 }
 

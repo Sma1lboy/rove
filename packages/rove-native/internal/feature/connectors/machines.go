@@ -1,0 +1,226 @@
+package connectors
+
+import (
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+
+	"rove-native/internal/i18n"
+	"rove-native/internal/state"
+)
+
+func markLabel(mark string, probe *githubProbe) string {
+	login := ""
+	if probe != nil && probe.Status != nil && probe.Status.Account != nil {
+		login = *probe.Status.Account
+	}
+	return fill(markKey(mark), "login", login)
+}
+
+func markTone(mark string) string {
+	switch mark {
+	case markSame:
+		return "success"
+	case markDifferent, markOutdated:
+		return "warning"
+	case markSignedOut, markFailed, markDenied:
+		return "error"
+	}
+	return "muted"
+}
+
+func machineDeviceFlow(app *state.App, m *model, alias string, status *githubStatus, busyKey string) {
+	if status == nil || status.Login == nil {
+		return
+	}
+	login := status.Login
+	disabled := func() bool { return m.Machines.Peek().Busy != "" }
+	switch login.State {
+	case "failed":
+		ui.Column().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
+			errorLine(app, fill("connectors.githubLoginFailed", "error", login.Error))
+			secondaryButton(app, "machine-dismiss:"+alias, func() string { return i18n.T("connectors.githubDismiss") }, disabled, func() {
+				m.machineCancel(alias)
+			})
+		})
+	case "syncing":
+		ui.Column().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
+			noteText(app, i18n.T("connectors.githubSyncing"))
+			secondaryButton(app, "machine-cancel:"+alias, func() string { return i18n.T("connectors.cancel") }, disabled, func() {
+				m.machineCancel(alias)
+			})
+		})
+	default:
+		ui.Column().Style(
+			s.Width(s.Fill), s.Gap(8), s.Padding(10), s.Radius(9),
+			s.Background(func() s.Color { return app.Palette.Get().Inset }),
+			s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
+		).Children(func() {
+			if login.Code == "" {
+				noteText(app, i18n.T("connectors.githubLoading"))
+				return
+			}
+			ui.Row().Style(s.Wrap(true), s.Gap(8), s.Align(s.Center)).Children(func() {
+				code := login.Code
+				ui.Box().Style(
+					s.Padding(4, 10), s.Radius(7), s.Cursor(s.CursorPointer),
+					s.Background(func() s.Color { return app.Palette.Get().Surface }),
+					s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().LineActive }),
+				).OnClick(func() { m.copyText(code) }).Key("machine-code-copy:" + alias).
+					Role(ui.RoleButton).Label(func() string { return i18n.T("connectors.githubCodeHint") }).Children(func() {
+					monoText(app, code)
+				})
+				openURLButton(app, "machine-open-url:"+alias,
+					func() string { return fill("connectors.githubOpenUrl", "url", login.URL) }, login.URL)
+				secondaryButton(app, "machine-cancel:"+alias, func() string { return i18n.T("connectors.cancel") }, disabled, func() {
+					m.machineCancel(alias)
+				})
+			})
+		})
+	}
+}
+
+func machinesCard(app *state.App, m *model, flash bool) ui.Element {
+	v := m.Machines.Peek()
+	gh := m.Github.Peek()
+	rove := ""
+	if gh.Loaded && gh.Err == "" && gh.Probe.Status != nil && gh.Probe.Status.Account != nil {
+		rove = *gh.Probe.Status.Account
+	}
+	return card(app, flash, func() {
+		cardHead(app, "device-desktop", i18n.T("connectors.machines"), i18n.T("connectors.machinesHint"))
+		ui.Row().Style(s.Wrap(true), s.Gap(10), s.Align(s.Center)).Children(func() {
+			secondaryButton(app, "machines-refresh", func() string { return i18n.T("connectors.machinesRefresh") },
+				func() bool { return v.Refreshing }, m.loadMachines)
+			if v.Refreshing {
+				noteText(app, i18n.T("connectors.refreshing"))
+			}
+		})
+		if v.Err != "" {
+			ui.Column().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
+				errorLine(app, fill("connectors.machinesFailed", "error", v.Err))
+				secondaryButton(app, "machines-retry", func() string { return i18n.T("connectors.retry") }, nil, m.loadMachines)
+			})
+		}
+		if v.Notice != "" {
+			successLine(app, v.Notice)
+		}
+		if v.Error != "" {
+			errorLine(app, v.Error)
+		}
+		if !v.Loaded && v.Err == "" {
+			noteText(app, i18n.T("connectors.loading"))
+		}
+		ui.Column().Style(
+			s.Width(s.Fill), s.Gap(0), s.Radius(10), s.Overflow(s.Clip),
+			s.Background(func() s.Color { return app.Palette.Get().Surface }),
+			s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
+		).Children(func() {
+			machineRowView(app, m, v, gh, "", i18n.T("connectors.thisMachine"), true, rove, 0)
+			for i, row := range v.Rows {
+				alias := row.Alias
+				name := row.HostLabel
+				if name == "" {
+					name = alias
+				}
+				divider(app)
+				machineRowView(app, m, v, gh, alias, name, false, rove, i+1)
+			}
+		})
+		if v.Loaded && v.Err == "" && len(v.Rows) == 0 {
+			noteText(app, i18n.T("connectors.machinesEmpty"))
+		}
+		noteText(app, i18n.T("connectors.machinesManageHint"))
+	})
+}
+
+func machineRowView(app *state.App, m *model, v machinesView, gh ghView, alias, name string, local bool, rove string, index int) {
+	sz := typeScale(app)
+	var probe *githubProbe
+	machineState := ""
+	if local {
+		if gh.Loaded {
+			if gh.Err != "" {
+				probe = &githubProbe{Reason: "failed", Message: gh.Err}
+			} else {
+				probe = &gh.Probe
+			}
+		}
+	} else {
+		for _, row := range v.Rows {
+			if row.Alias == alias {
+				machineState = row.State
+				break
+			}
+		}
+		if p, ok := v.Probes[alias]; ok {
+			probe = &p
+		}
+	}
+	mark := markOf(probe, machineState, rove)
+	status := (*githubStatus)(nil)
+	if probe != nil {
+		status = probe.Status
+	}
+	busy := v.Busy != ""
+	ui.Column().Style(s.Width(s.Fill), s.Padding(12, 14), s.Gap(8)).Children(func() {
+		ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Gap(10), s.Align(s.Center)).Children(func() {
+			ui.Text(name).Style(
+				s.FontSize(sz.Body), s.FontWeight(s.Medium), s.SingleLine(true),
+				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+			)
+			statePill(app, markLabel(mark, probe), markTone(mark))
+			ui.Box().Style(s.Grow(1))
+			if !local && (mark == markDifferent || mark == markSignedOut) && !loginBusy(status) {
+				disabled := func() bool { return busy }
+				if rove != "" {
+					linkButton(app, "machine-sync:"+alias, func() string { return i18n.T("connectors.githubUseRove") },
+						disabled, func() { m.machineSync(alias) })
+				}
+				linkButton(app, "machine-login:"+alias, func() string { return i18n.T("connectors.githubLoginThere") },
+					disabled, func() { m.machineLogin(alias) })
+			}
+			if v.Busy == "sync:"+alias || v.Busy == "login:"+alias || v.Busy == "cancel:"+alias {
+				noteText(app, i18n.T("connectors.refreshing"))
+			}
+		})
+		if detail := githubDetailLine(status); detail != "" {
+			noteText(app, detail)
+		}
+		if probe != nil && probe.Message != "" && probe.Status == nil {
+			noteText(app, probe.Message)
+		}
+		if status != nil && status.Login != nil {
+			if local {
+				disabled := func() bool { return gh.Busy }
+				switch status.Login.State {
+				case "failed":
+					errorLine(app, fill("connectors.githubLoginFailed", "error", status.Login.Error))
+					secondaryButton(app, "github-dismiss", func() string { return i18n.T("connectors.githubDismiss") }, disabled, m.githubCancel)
+				case "syncing":
+					noteText(app, i18n.T("connectors.githubSyncing"))
+					secondaryButton(app, "github-cancel", func() string { return i18n.T("connectors.cancel") }, disabled, m.githubCancel)
+				default:
+					ui.Row().Style(s.Wrap(true), s.Gap(8), s.Align(s.Center)).Children(func() {
+						if status.Login.Code != "" {
+							ui.Box().Style(
+								s.Padding(4, 10), s.Radius(7), s.Cursor(s.CursorPointer),
+								s.Background(func() s.Color { return app.Palette.Get().Inset }),
+								s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().LineActive }),
+							).OnClick(func() { m.copyText(status.Login.Code) }).Key("github-code-copy").
+								Role(ui.RoleButton).Label(func() string { return i18n.T("connectors.githubCodeHint") }).Children(func() {
+								monoText(app, status.Login.Code)
+							})
+						}
+						openURLButton(app, "github-open-url", func() string {
+							return fill("connectors.githubOpenUrl", "url", status.Login.URL)
+						}, status.Login.URL)
+						secondaryButton(app, "github-cancel", func() string { return i18n.T("connectors.cancel") }, disabled, m.githubCancel)
+					})
+				}
+			} else {
+				machineDeviceFlow(app, m, alias, status, "machine:"+alias)
+			}
+		}
+		_ = index
+	})
+}
