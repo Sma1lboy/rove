@@ -22,7 +22,7 @@ func blockSubscribe(t *testing.T, m *Model, handle func(op string, args any, out
 	t.Helper()
 	block := make(chan struct{})
 	m.request = func(ctx context.Context, op string, args any, out any) error {
-		if op == "transcript.subscribe" {
+		if op == "transcript.subscribe" || (op == "output.read" && handle == nil) {
 			<-block
 			return nil
 		}
@@ -109,10 +109,19 @@ func TestSendFailureWhileAwayLeavesTypedDraft(t *testing.T) {
 	m.Select("b")
 	m.Draft.Set("draft b")
 	close(release)
-	fn := waitCh(t, posts, "send failure")
-	fn()
+	for {
+		fn := waitCh(t, posts, "send failure")
+		fn()
+		a := m.sessions["a"]
+		if a != nil && len(a.pending) == 1 && a.pending[0].Failed {
+			break
+		}
+	}
 	if got := m.Draft.Peek(); got != "draft b" {
 		t.Fatalf("b draft changed to %q", got)
+	}
+	if a := m.sessions["a"]; len(a.pending) != 1 || !a.pending[0].Failed || a.pending[0].Text.Peek() != "old a" {
+		t.Fatalf("away failure did not land on a: %+v", a.pending)
 	}
 	m.Select("a")
 	if got := m.Draft.Peek(); got != "new a" {
