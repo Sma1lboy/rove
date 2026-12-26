@@ -55,7 +55,11 @@ func (m *Model) scopeArg(s *session) string {
 }
 
 func (s *session) seenIn(scopeArg string) string {
-	return seenInOf(scopeArg, s.ws.Peek(), s.pickedBase)
+	custom := ""
+	if scopeArg == "task" {
+		custom = s.pickedBase
+	}
+	return seenInOf(scopeArg, s.ws.Peek(), custom)
 }
 
 func (m *Model) isViewed(s *session, b *docBlock) bool {
@@ -165,6 +169,9 @@ func (m *Model) finishDoc(s *session, seq int, key, base string, pd previewReply
 		return
 	}
 	d.loading = false
+	if strings.HasPrefix(key, "turn|") {
+		s.turnShown = pd.Turn
+	}
 	if err != nil {
 		var ae *bridge.APIError
 		if errors.As(err, &ae) {
@@ -173,6 +180,7 @@ func (m *Model) finishDoc(s *session, seq int, key, base string, pd previewReply
 				d.kind, d.text, d.errMsg = "turnNone", "", ""
 				d.blocks, d.byPath, d.hash = nil, nil, ""
 				m.pruneStates(s)
+				m.resetSearch(s)
 				m.bump(s)
 				return
 			case "BAD_REF":
@@ -188,6 +196,7 @@ func (m *Model) finishDoc(s *session, seq int, key, base string, pd previewReply
 		d.blocks, d.byPath, d.hash = nil, nil, ""
 		d.added, d.removed, d.listed = 0, 0, 0
 		m.pruneStates(s)
+		m.resetSearch(s)
 		m.bump(s)
 		return
 	}
@@ -203,6 +212,7 @@ func (m *Model) finishDoc(s *session, seq int, key, base string, pd previewReply
 			d.kind, d.errMsg, d.text = "note", "", pd.Message
 		}
 		m.pruneStates(s)
+		m.resetSearch(s)
 		m.bump(s)
 		return
 	}
@@ -210,6 +220,7 @@ func (m *Model) finishDoc(s *session, seq int, key, base string, pd previewReply
 		d.kind, d.errMsg, d.blocks, d.byPath, d.hash = "empty", "", nil, nil, ""
 		d.added, d.removed, d.listed = 0, 0, 0
 		m.pruneStates(s)
+		m.resetSearch(s)
 		m.bump(s)
 		return
 	}
@@ -234,7 +245,13 @@ func (m *Model) finishDoc(s *session, seq int, key, base string, pd previewReply
 	d.added, d.removed, d.listed = added, removed, listed
 	d.hash = hash
 	m.pruneStates(s)
+	s.searchHits = nil
+	s.searchAt = 0
+	m.applySearchMarks(s)
 	m.bump(s)
+	if s.searchQuery.Peek() != "" {
+		m.recomputeSearch(s)
+	}
 }
 
 func (m *Model) pruneStates(s *session) {
@@ -369,39 +386,12 @@ func (m *Model) nextFile(s *session) {
 	}
 }
 
-func (m *Model) scopeChanged(s *session, v int) {
-	m.syncBase(s, v)
+func (m *Model) scopeChanged(s *session, _ int) {
 	m.bump(s)
 	m.requestDoc(s, false)
 }
 
-func (m *Model) wsChanged(s *session, v bool) {
-	m.bump(s)
-	m.requestDoc(s, false)
-}
-
-// syncBase keeps the picked base meaningful: a custom base belongs to the
-// all-changes scope only, and the session base comes from diff.files.
-func (m *Model) syncBase(s *session, scope int) {
-	if scope != scopeAll {
-		s.pickedBase = ""
-	}
-}
-
-func (m *Model) pickBase(s *session, ref string) {
-	s.pickedBase = ref
-	if scope := s.scope.Peek(); scope != scopeAll {
-		s.scope.Set(scopeAll)
-	}
-	m.bump(s)
-	m.requestDoc(s, false)
-}
-
-func (m *Model) pickTurn(s *session, turn int) {
-	s.turnPick = turn
-	if s.scope.Peek() != scopeTurn {
-		s.scope.Set(scopeTurn)
-	}
+func (m *Model) wsChanged(s *session, _ bool) {
 	m.bump(s)
 	m.requestDoc(s, false)
 }

@@ -133,6 +133,18 @@ type session struct {
 	blockStates map[string]*blockState
 	pickedBase  string
 	turnPick    int
+	turnShown   *turnInfo
+
+	menuOpen  *ui.Signal[bool]
+	menuPanel *ui.Signal[int]
+	refQuery  *ui.Signal[string]
+	refsBusy  bool
+	refsErr   string
+	refs      *diffRefsReply
+
+	searchQuery *ui.Signal[string]
+	searchHits  []docHit
+	searchAt    int
 }
 
 type Model struct {
@@ -216,6 +228,10 @@ func (m *Model) session(id string) *session {
 			scope:       ui.NewSignal(scopeWorking),
 			ws:          ui.NewSignal(false),
 			layout:      ui.NewSignal(int(editor.DiffUnified)),
+			menuOpen:    ui.NewSignal(false),
+			menuPanel:   ui.NewSignal(panelScopes),
+			refQuery:    ui.NewSignal(""),
+			searchQuery: ui.NewSignal(""),
 			expanded:    map[string]bool{},
 			treeOpen:    true,
 			fileStates:  map[string]fileState{},

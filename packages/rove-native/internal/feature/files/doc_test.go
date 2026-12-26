@@ -10,7 +10,266 @@ import (
 	"github.com/egoist/mygo/ui/editor"
 
 	"rove-native/internal/bridge"
+	"rove-native/internal/i18n"
 )
+
+func TestPickerChoicesAndScopeLabel(t *testing.T) {
+	i18n.Set("zh")
+	s := &session{rev: ui.NewSignal(0), scope: ui.NewSignal(scopeWorking), ws: ui.NewSignal(false)}
+	s.base = "main"
+	s.refs = &diffRefsReply{
+		Branches: []string{"main", "feature/login", "login-ui"},
+		Remotes:  []string{"origin/main", "origin/feature/login"},
+		Tags:     []string{"v1.0.0"},
+		Commits:  []diffCommit{{SHA: "abc1234", Subject: "fix login"}},
+		Turns:    []diffTurn{{N: 1, At: "2026-01-01T10:00:00Z"}, {N: 3, At: "2026-01-02T10:00:00Z"}},
+	}
+	m := &Model{}
+	all := baseChoices(s, "")
+	if len(all) == 0 || all[0].ref != "" || all[0].text != "main" || all[0].dim != "会话基准" || !all[0].accent {
+		t.Fatalf("default base choice = %+v", all[0])
+	}
+	for _, c := range all[1:] {
+		if c.ref == "main" {
+			t.Fatalf("session base listed again: %+v", c)
+		}
+	}
+	if got := baseChoices(s, "feature/login"); len(got) == 0 || got[0].ref != "feature/login" {
+		t.Fatalf("exact base match first: %+v", got)
+	}
+	if got := baseChoices(s, "fix"); len(got) == 0 || got[0].ref != "abc1234" {
+		t.Fatalf("commit subject match: %+v", got)
+	}
+	if got := baseChoices(s, "v1"); len(got) == 0 || got[0].ref != "v1.0.0" {
+		t.Fatalf("tag match: %+v", got)
+	}
+	if got := baseChoices(s, "zzz"); len(got) != 0 {
+		t.Fatalf("unexpected matches: %+v", got)
+	}
+	turns := turnChoices(s, "")
+	if len(turns) != 3 || turns[0].n != 0 || turns[1].text != "#3" || turns[2].text != "#1" {
+		t.Fatalf("turn choices = %+v", turns)
+	}
+	if got := turnChoices(s, "1"); len(got) != 1 || got[0].n != 1 {
+		t.Fatalf("turn filter = %+v", got)
+	}
+	if got := scopeChoices(s); len(got) != 4 || got[0].value != scopeAll || got[3].value != scopeTurn {
+		t.Fatalf("scopes with base = %+v", got)
+	}
+	if got := scopeChoices(&session{}); len(got) != 2 || got[0].value != scopeWorking || got[1].value != scopeTurn {
+		t.Fatalf("scopes without base = %+v", got)
+	}
+	if got := m.scopeLabel(s); got != "main → 未提交的改动" {
+		t.Fatalf("working label = %q", got)
+	}
+	s.pickedBase = "dev"
+	if got := m.scopeLabel(s); got != "main → 未提交的改动" {
+		t.Fatalf("picked base leaked into working label = %q", got)
+	}
+	s.scope.Set(scopeAll)
+	if got := m.scopeLabel(s); got != "dev → 全部改动" {
+		t.Fatalf("all label with picked base = %q", got)
+	}
+	s.pickedBase = ""
+	s.base = ""
+	s.scope.Set(scopeTurn)
+	if got := m.scopeLabel(s); got != "本轮改动 · 最新" {
+		t.Fatalf("turn label = %q", got)
+	}
+	s.turnShown = &turnInfo{N: 3, Live: true}
+	if got := m.scopeLabel(s); got != "本轮改动 · 第 3 轮之后" {
+		t.Fatalf("live turn label = %q", got)
+	}
+	s.turnShown = &turnInfo{N: 2}
+	if got := m.scopeLabel(s); got != "本轮改动 · 第 2 轮" {
+		t.Fatalf("turn number label = %q", got)
+	}
+	s.scope.Set(scopeWorking)
+	if got := m.scopeLabel(s); got != "未提交的改动" {
+		t.Fatalf("working label without base = %q", got)
+	}
+}
+
+func TestChangesPanelPickerSearchLayout(t *testing.T) {
+	fb := newFake()
+	fb.files = []string{"a.go", "b.go", "gen.min.js"}
+	fb.base = "main"
+	one := 1
+	fb.rows = []diffFileRow{
+		{Path: "a.go", Status: "M", Added: &one, Scope: "working"},
+		{Path: "b.go", Status: "M", Added: &one, Scope: "working"},
+	}
+	fb.refs = diffRefsReply{
+		Branches: []string{"main", "feature/login"},
+		Tags:     []string{"v1.0.0"},
+		Commits:  []diffCommit{{SHA: "abc1234", Subject: "fix login"}},
+		Turns:    []diffTurn{{N: 1, At: "2026-01-01T10:00:00Z"}, {N: 3, At: "2026-01-02T10:00:00Z"}},
+	}
+	fb.docFn = func(_, scope string, args map[string]any) previewReply {
+		text := sampleDiff("a.go") + sampleDiff("b.go") +
+			"diff --git a/gen.min.js b/gen.min.js\nnew file mode 100644\n--- /dev/null\n+++ b/gen.min.js\n@@ -0,0 +1 @@\n+x\n"
+		pd := previewReply{Kind: "diff", Text: text}
+		if scope == "turn" {
+			if n := argInt(args, "turn"); n > 0 {
+				pd.Turn = &turnInfo{N: n}
+			} else {
+				pd.Turn = &turnInfo{N: 3, Live: true}
+			}
+		}
+		return pd
+	}
+	app, m := testModel(t, fb)
+	tt := ui.NewTester(func() { view(app, m, panelChanges) }, 420, 760)
+	s := m.session("t1")
+
+	// Search across files: count, step, wrap, unfold a folded generated file.
+	if err := tt.Focus("在 diff 中搜索"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Type("added")
+	tt.Frame()
+	if len(s.searchHits) != 2 || s.searchAt != 0 || !tt.HasText("1/2") {
+		t.Fatalf("search added: hits=%d at=%d texts=%q", len(s.searchHits), s.searchAt, tt.Texts())
+	}
+	if err := tt.Click("下一个匹配（enter）"); err != nil {
+		t.Fatal(err)
+	}
+	if s.searchAt != 1 || !tt.HasText("2/2") {
+		t.Fatalf("next hit: at=%d texts=%q", s.searchAt, tt.Texts())
+	}
+	if err := tt.Click("下一个匹配（enter）"); err != nil {
+		t.Fatal(err)
+	}
+	if s.searchAt != 0 {
+		t.Fatalf("search did not wrap: at=%d", s.searchAt)
+	}
+	if err := tt.Click("上一个匹配（shift+enter）"); err != nil {
+		t.Fatal(err)
+	}
+	if s.searchAt != 1 {
+		t.Fatalf("previous hit: at=%d", s.searchAt)
+	}
+	s.searchQuery.Set("zzzz")
+	tt.Frame()
+	if len(s.searchHits) != 0 || !tt.HasText("无匹配") {
+		t.Fatalf("no-match state: hits=%d texts=%q", len(s.searchHits), tt.Texts())
+	}
+	s.searchQuery.Set("x")
+	tt.Frame()
+	if len(s.searchHits) != 1 {
+		t.Fatalf("x hits = %d", len(s.searchHits))
+	}
+	if m.isFolded(s, s.doc.byPath["gen.min.js"]) {
+		t.Fatalf("search did not unfold generated file")
+	}
+	if err := tt.Focus("在 diff 中搜索"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Key(0, ui.KeyEscape)
+	tt.Frame()
+	if s.searchQuery.Peek() != "" || len(s.searchHits) != 0 {
+		t.Fatalf("escape did not clear search: q=%q hits=%d", s.searchQuery.Peek(), len(s.searchHits))
+	}
+
+	// Layout toggle: side by side, then stacked again.
+	if err := tt.Click("上下"); err != nil {
+		t.Fatalf("open layout: %v", err)
+	}
+	if !tt.HasText("左右排布") || !tt.HasText("上下排布") {
+		t.Fatalf("layout items missing: %q", tt.Texts())
+	}
+	if err := tt.Click("左右排布"); err != nil {
+		t.Fatal(err)
+	}
+	if editor.DiffLayout(s.layout.Peek()) != editor.DiffSplit {
+		t.Fatalf("layout = %v", s.layout.Peek())
+	}
+	if st := m.blockDiffState(s, s.doc.byPath["a.go"], editor.DiffSplit); st.Layout != editor.DiffSplit {
+		t.Fatalf("block layout = %v", st.Layout)
+	}
+	if err := tt.Click("左右"); err != nil {
+		t.Fatalf("reopen layout: %v", err)
+	}
+	if err := tt.Click("上下排布"); err != nil {
+		t.Fatal(err)
+	}
+	if editor.DiffLayout(s.layout.Peek()) != editor.DiffUnified {
+		t.Fatalf("layout back = %v", s.layout.Peek())
+	}
+
+	// Scope popover: scopes, compare item, base search, turn pick.
+	if err := tt.Click("main → 未提交的改动"); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"全部改动", "未提交的改动", "已提交的改动", "本轮改动", "对比基准：main…"} {
+		if !tt.HasText(want) {
+			t.Fatalf("scope popover missing %q: %q", want, tt.Texts())
+		}
+	}
+	if err := tt.Click("对比基准：main…"); err != nil {
+		t.Fatal(err)
+	}
+	if fb.last("diff.refs").op != "diff.refs" {
+		t.Fatalf("diff.refs not requested")
+	}
+	if err := tt.Focus("分支、标签或提交"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Type("feature")
+	tt.Frame()
+	if !tt.HasText("feature/login") || tt.HasText("v1.0.0") {
+		t.Fatalf("filtered refs wrong: %q", tt.Texts())
+	}
+	if err := tt.Click("feature/login"); err != nil {
+		t.Fatal(err)
+	}
+	if s.pickedBase != "feature/login" || s.scope.Peek() != scopeAll {
+		t.Fatalf("pickBase state: %q scope=%d", s.pickedBase, s.scope.Peek())
+	}
+	if args := fb.last("diff.file").args; argStr(args, "scope") != "task" || argStr(args, "base") != "feature/login" {
+		t.Fatalf("doc args after pick base: %+v", args)
+	}
+	if !tt.HasText("feature/login → 全部改动") {
+		t.Fatalf("scope label after pick: %q", tt.Texts())
+	}
+
+	// Turn scope and a specific turn.
+	if err := tt.Click("feature/login → 全部改动"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.Click("本轮改动"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if s.scope.Peek() != scopeTurn || fb.last("diff.file").args["scope"] != "turn" {
+		t.Fatalf("turn scope: scope=%d args=%+v", s.scope.Peek(), fb.last("diff.file").args)
+	}
+	if _, has := fb.last("diff.file").args["turn"]; has {
+		t.Fatalf("latest turn sent turn arg: %+v", fb.last("diff.file").args)
+	}
+	if !tt.HasText("本轮改动 · 第 3 轮之后") {
+		t.Fatalf("turn label: %q", tt.Texts())
+	}
+	if err := tt.Click("本轮改动 · 第 3 轮之后"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.Click("选择轮次…"); err != nil {
+		t.Fatal(err)
+	}
+	if !tt.HasText("最新") || !tt.HasText("#3") || !tt.HasText("#1") {
+		t.Fatalf("turn list: %q", tt.Texts())
+	}
+	if err := tt.Click("#1"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if argInt(fb.last("diff.file").args, "turn") != 1 {
+		t.Fatalf("turn arg: %+v", fb.last("diff.file").args)
+	}
+	if !tt.HasText("本轮改动 · 第 1 轮") {
+		t.Fatalf("turn label after pick: %q", tt.Texts())
+	}
+}
 
 func combinedSample() string {
 	return strings.Join([]string{

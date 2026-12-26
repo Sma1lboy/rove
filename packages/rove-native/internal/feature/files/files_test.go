@@ -154,6 +154,7 @@ type fakeBridge struct {
 	code     map[string]string
 	notes    map[string]*diffNote
 	docFn    func(task, scope string, args map[string]any) previewReply
+	refs     diffRefsReply
 	diffFail map[string]error
 	diffArg  map[string]string
 	forceWS  bool
@@ -313,6 +314,9 @@ func (b *fakeBridge) request(_ context.Context, op string, args any, out any) er
 		r := out.(*diffFilesReply)
 		r.Base = b.base
 		r.Files = append([]diffFileRow(nil), b.rows...)
+	case "diff.refs":
+		r := out.(*diffRefsReply)
+		*r = b.refs
 	case "diff.file":
 		r := out.(*previewReply)
 		p := argStr(args, "path")
