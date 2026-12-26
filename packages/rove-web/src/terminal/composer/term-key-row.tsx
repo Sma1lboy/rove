@@ -48,7 +48,7 @@ export function TermKeyRow({ to, atMenu }: { to: TermHandle | ((data: string) =>
       className={`mono ${TERM_KEY_ROW}`}
       role="toolbar"
       aria-label={t("layout.termKeys")}
-      onPointerDown={(e) => e.preventDefault()}
+      onMouseDown={(e) => e.preventDefault()}
     >
       {more && handle && (
         <button
