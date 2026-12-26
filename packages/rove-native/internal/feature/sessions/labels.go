@@ -3,7 +3,34 @@ package sessions
 import (
 	"path/filepath"
 	"strings"
+
+	"rove-native/internal/i18n"
 )
+
+func connectorGroupLabel(g *bucket) string {
+	id := ""
+	for _, n := range g.tasks {
+		if n.meta.Connector != "" {
+			id = n.meta.Connector
+			break
+		}
+		if n.task.Connector != "" {
+			id = n.task.Connector
+			break
+		}
+	}
+	switch id {
+	case "bot":
+		return i18n.T("sessions.bots")
+	case "weixin":
+		return i18n.T("sessions.connectorWeixin")
+	case "lark":
+		return i18n.T("sessions.connectorLark")
+	case "inbox":
+		return i18n.T("sessions.connectorInbox")
+	}
+	return ""
+}
 
 func projectLabels(groups []*bucket) {
 	byBase := map[string][]*bucket{}

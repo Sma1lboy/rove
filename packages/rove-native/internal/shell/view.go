@@ -25,20 +25,25 @@ func View(app *state.App, reg *feature.Registry) func() {
 		ui.WatchFunc(func() ui.TitleBar { return c.TitleBar().Get() }, func(v, _ ui.TitleBar) {
 			bar.Set(v)
 		}, func(a, b ui.TitleBar) bool { return a == b })
+		usage := watchUsage(app, c)
+		attention, unsubInbox := watchInbox(app)
+		ui.OnCleanup(unsubInbox)
 		ui.Column().Style(
 			s.Width(s.Fill), s.Height(s.Fill),
-			s.Direction(s.Horizontal),
 			s.Background(s.Palette.Background),
 		).Children(func() {
-			ui.Split(sidebarWidth, func() {
-				sidebar(app, reg, bar)
-			}, func() {
-				workspace(app, reg, panelWidth, bar)
-			}).Gap(0).
-				Collapsed(func() bool { return !app.SidebarOpen.Get() }).
-				Reset(sidebarDefaultWidth).
-				Limits(ui.SplitLimits{FirstMin: sidebarMinWidth, FirstMax: sidebarMaxWidth}).
-				Style(s.Width(s.Fill), s.Height(s.Fill))
+			ui.Row().Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0)).Children(func() {
+				ui.Split(sidebarWidth, func() {
+					sidebar(app, reg, bar, usage, attention)
+				}, func() {
+					workspace(app, reg, panelWidth, bar)
+				}).Gap(0).
+					Collapsed(func() bool { return !app.SidebarOpen.Get() }).
+					Reset(sidebarDefaultWidth).
+					Limits(ui.SplitLimits{FirstMin: sidebarMinWidth, FirstMax: sidebarMaxWidth}).
+					Style(s.Width(s.Fill), s.Height(s.Fill))
+			})
+			statusBar(app, c)
 			commandPalette(app, reg)
 		})
 		app.Start()
@@ -93,30 +98,7 @@ func watchTheme(app *state.App, c *ui.Context) {
 
 func headerHeight(bar ui.TitleBar) float32 { return max(float32(44), bar.Height) }
 
-func sidebarStripHeight(bar ui.TitleBar) float32 {
-	if bar.Height == 0 {
-		return 0
-	}
-	return max(float32(36), bar.Bottom)
-}
-
-func sidebarStripLeft(bar ui.TitleBar) float32 {
-	return max(float32(72), bar.Left) + 8
-}
-
-func workspaceHeaderLeft(bar ui.TitleBar) float32 {
-	if bar.Height == 0 {
-		return 8
-	}
-	return max(float32(72), bar.Left) + 8
-}
-
-func workspaceHeaderRight(bar ui.TitleBar) float32 {
-	if bar.Right > 0 {
-		return bar.Right + 4
-	}
-	return 4
-}
+func sidebarStripLeft(bar ui.TitleBar) float32 { return railBarLeft(bar) }
 
 func iconButton(app *state.App, key, iconName string, label func() string, active func() bool, onClick func()) ui.Element {
 	return iconButtonSize(app, key, iconName, label, active, onClick, 16)
@@ -157,188 +139,33 @@ func iconButtonSize(app *state.App, key, iconName string, label func() string, a
 	})
 }
 
-func sidebar(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar]) {
+func sidebar(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar], usage *ui.Signal[[]usageRow], attention *ui.Signal[[]attentionRow]) {
 	ui.Column().Style(
 		s.Width(s.Fill), s.Height(s.Fill),
 		s.Background(func() s.Color { return app.Palette.Get().Sidebar }),
 		s.BorderWidth(0, 1, 0, 0),
 		s.BorderColor(func() s.Color { return app.Palette.Get().LineFaint }),
 	).Children(func() {
-		sidebarHeader(app, bar)
-		pageNav(app, reg)
+		ui.Show(func() bool { return bar.Get().Height > 0 }, func() {
+			ui.Row().Style(
+				s.Width(s.Fill), s.Align(s.Start), s.PaddingTop(8),
+				s.Height(func() float32 { return sidebarStripHeight(bar.Get()) }),
+				s.PaddingLeft(func() float32 { return sidebarStripLeft(bar.Get()) }),
+			).DragWindow().Children(func() {
+				iconButton(app, "sidebar-collapse", "layout-sidebar",
+					func() string { return i18n.T("shell.sidebarCollapse") }, nil,
+					func() { app.SidebarOpen.Set(false) })
+			})
+		}, func() {})
+		brandHead(app, reg, bar, attention)
+		pageNav(app, reg, bar)
 		ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
 			for _, slot := range reg.Sidebar() {
 				slot.View(app, reg)
 			}
 		})
-		footer(app)
+		footer(app, reg, usage)
 	})
-}
-
-func sidebarHeader(app *state.App, bar *ui.Signal[ui.TitleBar]) {
-	wordmark := func(text string, accent bool) {
-		ui.Text(text).Style(
-			s.Font("monospace"), s.FontSize(14), s.FontWeight(s.Bold), s.SingleLine(true),
-			s.TextColor(func() s.Color {
-				p := app.Palette.Get()
-				if accent {
-					return p.Accent
-				}
-				return p.Ink
-			}),
-		)
-	}
-	collapse := func() ui.Element {
-		return iconButton(app, "sidebar-collapse", "layout-sidebar",
-			func() string { return i18n.T("shell.sidebarCollapse") }, nil,
-			func() { app.SidebarOpen.Set(false) })
-	}
-	hidden := func() bool { return bar.Get().Height > 0 }
-	ui.Show(hidden, func() {
-		ui.Row().Style(
-			s.Width(s.Fill), s.Align(s.Start), s.PaddingTop(8),
-			s.Height(func() float32 { return sidebarStripHeight(bar.Get()) }),
-			s.PaddingLeft(func() float32 { return sidebarStripLeft(bar.Get()) }),
-		).DragWindow().Children(func() {
-			collapse()
-		})
-	}, func() {})
-	ui.Row().Style(
-		s.Width(s.Fill), s.Align(s.Center), s.Gap(8), s.PaddingLeft(16), s.PaddingRight(10),
-		s.Height(func() float32 {
-			if hidden() {
-				return 32
-			}
-			return 44
-		}),
-		s.PaddingTop(func() float32 {
-			if hidden() {
-				return 4
-			}
-			return 0
-		}),
-		s.PaddingBottom(func() float32 {
-			if hidden() {
-				return 8
-			}
-			return 0
-		}),
-	).DragWindow().Children(func() {
-		wordmark("[", true)
-		wordmark("rove", false)
-		wordmark("]", true)
-		ui.Box().Style(s.Grow(1))
-		ui.Show(func() bool { return !hidden() }, func() {
-			collapse()
-		}, func() {})
-	})
-}
-
-func pageNav(app *state.App, reg *feature.Registry) {
-	def := reg.DefaultPage()
-	pages := make([]feature.Page, 0, len(reg.Pages()))
-	for _, page := range reg.Pages() {
-		if page.ID != def {
-			pages = append(pages, page)
-		}
-	}
-	if len(pages) == 0 {
-		return
-	}
-	ui.Column().Style(s.Width(s.Fill), s.Padding(0, 8, 8, 8)).Children(func() {
-		for _, page := range pages {
-			p := page
-			title := func() string {
-				if p.Title != nil {
-					return p.Title()
-				}
-				return p.ID
-			}
-			active := func() bool { return app.Page.Get() == p.ID }
-			hovered := ui.NewSignal(false)
-			iconName := p.Icon
-			if iconName == "" {
-				iconName = "file"
-			}
-			ui.Row().Style(
-				s.Height(32), s.Width(s.Fill), s.Radius(8), s.Padding(0, 8), s.Gap(8), s.Align(s.Center),
-				s.Cursor(s.CursorPointer),
-				s.Background(func() s.Color {
-					pal := app.Palette.Get()
-					if active() {
-						return pal.Menu
-					}
-					if hovered.Get() {
-						return pal.Hover
-					}
-					return s.Transparent
-				}),
-			).OnHover(hovered.Set).OnClick(func() { app.Page.Set(p.ID) }).
-				Key("page:" + p.ID).Role(ui.RoleButton).Label(title).Children(func() {
-				icons.Icon(iconName).Style(
-					s.Width(16), s.Height(16),
-					s.TextColor(func() s.Color {
-						pal := app.Palette.Get()
-						if active() || hovered.Get() {
-							return pal.Ink
-						}
-						return pal.Muted
-					}),
-				)
-				ui.Text(title).Style(
-					s.FontSize(13), s.Grow(1), s.SingleLine(true),
-					s.TextColor(func() s.Color {
-						pal := app.Palette.Get()
-						if active() || hovered.Get() {
-							return pal.Ink
-						}
-						return pal.Muted
-					}),
-				)
-			})
-		}
-	})
-}
-
-func footer(app *state.App) {
-	ui.Row().Style(
-		s.Height(36), s.Width(s.Fill), s.Padding(0, 16), s.Align(s.Center), s.Gap(8),
-		s.BorderWidth(1, 0, 0, 0), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
-	).Children(func() {
-		ui.Box().Style(
-			s.Width(8), s.Height(8), s.Radius(4),
-			s.Background(func() s.Color {
-				p := app.Palette.Get()
-				switch app.Conn.Get().Status {
-				case state.Open:
-					return p.Success
-				case state.Retrying:
-					return p.Warning
-				case state.SignedOut:
-					return p.Error
-				default:
-					return p.Muted
-				}
-			}),
-		)
-		ui.Text(func() string { return connLabel(app.Conn.Get()) }).Style(
-			s.FontSize(12), s.Grow(1), s.SingleLine(true),
-			s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
-		)
-	})
-}
-
-func connLabel(c state.Conn) string {
-	switch c.Status {
-	case state.Open:
-		return i18n.T("conn.open")
-	case state.Retrying:
-		return i18n.T("conn.retrying")
-	case state.SignedOut:
-		return i18n.T("conn.signedOut")
-	default:
-		return i18n.T("conn.connecting")
-	}
 }
 
 func activePage(app *state.App, reg *feature.Registry) string {
@@ -348,15 +175,16 @@ func activePage(app *state.App, reg *feature.Registry) string {
 	return reg.DefaultPage()
 }
 
+func chatPageActive(app *state.App, reg *feature.Registry) bool {
+	return activePage(app, reg) == "chat"
+}
+
 func workspace(app *state.App, reg *feature.Registry, panelWidth *ui.Signal[float32], bar *ui.Signal[ui.TitleBar]) {
 	panels := reg.Panels()
 	ui.Column().Style(
 		s.Grow(1), s.MinHeight(0), s.Width(s.Fill),
 		s.Background(func() s.Color { return app.Palette.Get().Paper }),
 	).Children(func() {
-		ui.Show(func() bool { return !app.SidebarOpen.Get() }, func() {
-			workspaceBar(app, panels, bar)
-		}, func() {})
 		ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
 			if len(panels) == 0 {
 				mainPane(app, reg, panels, bar)
@@ -369,12 +197,33 @@ func workspace(app *state.App, reg *feature.Registry, panelWidth *ui.Signal[floa
 			}).Second().
 				Collapsed(func() bool {
 					_, ok := reg.Panel(app.RightPanel.Get())
-					return !ok
+					return !ok || !chatPageActive(app, reg)
 				}).
 				Reset(panelDefaultWidth).
 				Limits(ui.SplitLimits{SecondMin: panelMinWidth, SecondMax: panelMaxWidth}).
 				Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill))
 		})
+		ui.Show(func() bool { return !app.SidebarOpen.Get() }, func() {
+			collapsedHeader(app, reg, panels, bar)
+		}, func() {})
+	})
+}
+
+func collapsedHeader(app *state.App, reg *feature.Registry, panels []feature.Panel, bar *ui.Signal[ui.TitleBar]) {
+	ui.Row().Style(
+		s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.ZIndex(10),
+		s.Height(func() float32 { return headerHeight(bar.Get()) }),
+		s.PaddingTop(8), s.Gap(2), s.Align(s.Start),
+		s.PaddingLeft(func() float32 { return workspaceHeaderLeft(bar.Get()) }),
+		s.PaddingRight(func() float32 { return workspaceHeaderRight(bar.Get()) }),
+	).DragWindow().Children(func() {
+		iconButton(app, "sidebar-expand", "layout-sidebar",
+			func() string { return i18n.T("shell.sidebarExpand") }, nil,
+			func() { app.SidebarOpen.Set(true) })
+		ui.Box().Style(s.Grow(1))
+		ui.Show(func() bool { return chatPageActive(app, reg) }, func() {
+			panelButtons(app, panels)
+		}, func() {})
 	})
 }
 
@@ -402,21 +251,6 @@ func panelButtons(app *state.App, panels []feature.Panel) {
 	}
 }
 
-func workspaceBar(app *state.App, panels []feature.Panel, bar *ui.Signal[ui.TitleBar]) {
-	ui.Row().Style(
-		s.Width(s.Fill), s.Gap(2), s.Align(s.Center),
-		s.Height(func() float32 { return headerHeight(bar.Get()) }),
-		s.PaddingLeft(func() float32 { return workspaceHeaderLeft(bar.Get()) }),
-		s.PaddingRight(func() float32 { return workspaceHeaderRight(bar.Get()) }),
-	).DragWindow().Children(func() {
-		iconButton(app, "sidebar-expand", "layout-sidebar",
-			func() string { return i18n.T("shell.sidebarExpand") }, nil,
-			func() { app.SidebarOpen.Set(true) })
-		ui.Box().Style(s.Grow(1))
-		panelButtons(app, panels)
-	})
-}
-
 func mainPane(app *state.App, reg *feature.Registry, panels []feature.Panel, bar *ui.Signal[ui.TitleBar]) {
 	ui.Column().Style(
 		s.Grow(1), s.MinHeight(0), s.Width(s.Fill),
@@ -428,7 +262,7 @@ func mainPane(app *state.App, reg *feature.Registry, panels []feature.Panel, bar
 				p.View(app, reg)
 			}, func() {})
 		}
-		ui.Show(func() bool { return app.SidebarOpen.Get() && len(panels) > 0 }, func() {
+		ui.Show(func() bool { return app.SidebarOpen.Get() && len(panels) > 0 && chatPageActive(app, reg) }, func() {
 			ui.Row().Style(
 				s.Position(s.Absolute), s.Top(8), s.Left(0), s.Right(0), s.ZIndex(10),
 				s.Justify(s.End), s.Gap(2),

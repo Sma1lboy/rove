@@ -48,7 +48,7 @@ func Register(r *feature.Registry) {
 }
 
 func Step(app *state.App, delta int) {
-	items := Build(app.Tasks.Peek(), metaFor(app), nil)
+	items := Build(app.Tasks.Peek(), metaFromTasks(app.Tasks.Peek()), nil)
 	ids := make([]string, 0, len(items))
 	for _, it := range items {
 		if it.Kind == KindTask {

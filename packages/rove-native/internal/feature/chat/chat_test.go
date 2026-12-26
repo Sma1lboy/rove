@@ -32,7 +32,34 @@ func historyOf(messages ...bridge.RawMessage) bridge.TranscriptRead {
 }
 
 func testApp() *state.App {
-	return state.New(bridge.Config{URL: "ws://127.0.0.1:1/ws"}, "")
+	app := state.New(bridge.Config{URL: "ws://127.0.0.1:1/ws"}, "")
+	app.StateDir = ""
+	return app
+}
+
+func TestComposerHiddenForEngineLessShellSession(t *testing.T) {
+	app := testApp()
+	app.Conn.Set(state.Conn{Status: state.Open})
+	app.Selected.Set("shell")
+	m := New(app)
+	m.taskID = "shell"
+	m.applyRead(historyOf(textMessage("assistant", 0, "hello")))
+	tt := ui.NewTester(func() { view(app, m, false) }, 800, 500)
+	app.Tasks.Set([]bridge.TaskRow{{ID: "shell", Title: "bash", Kind: "shell"}})
+	tt.Frame()
+	if tt.HasText(i18n.T("chat.placeholder")) {
+		t.Fatalf("engine-less task rendered composer: %q", tt.Texts())
+	}
+	app.Tasks.Set([]bridge.TaskRow{{ID: "shell", Title: "bash", Kind: "shell", Engine: &bridge.Engine{ID: "", Name: "generic"}}})
+	tt.Frame()
+	if tt.HasText(i18n.T("chat.placeholder")) || tt.HasText("generic") {
+		t.Fatalf("generic-engine task rendered composer: %q", tt.Texts())
+	}
+	app.Tasks.Set([]bridge.TaskRow{{ID: "shell", Title: "bash", Engine: &bridge.Engine{ID: "claude", Name: "Claude Code"}}})
+	tt.Frame()
+	if !tt.HasText(i18n.T("chat.placeholder")) {
+		t.Fatalf("agent task missing composer: %q", tt.Texts())
+	}
 }
 
 func TestTranscriptMergeStreamingAndTools(t *testing.T) {
