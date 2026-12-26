@@ -91,10 +91,11 @@ func settingsWindow(app *state.App, m *model, topInset func() float32) {
 			s.Background(func() s.Color { return app.Palette.Get().Paper }),
 			s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
 			s.Shadow(s.BoxShadow{Y: 12, Blur: 40, Color: s.RGBA(0, 0, 0, 0.25)}),
-		)
-		ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.MinHeight(0), s.Align(s.Start)).Children(func() {
-			rail(app, m, func() float32 { return max(float32(16), topInset()-24) })
-			content(app, m)
+		).Children(func() {
+			ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.MinHeight(0), s.Align(s.Start)).Children(func() {
+				rail(app, m, func() float32 { return max(float32(16), topInset()-24) })
+				content(app, m)
+			})
 		})
 	})
 }
