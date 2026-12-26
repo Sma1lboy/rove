@@ -116,7 +116,6 @@ func View(app *state.App, reg *feature.Registry) {
 	}, nil)
 	ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
 		ui.Box().Style(s.Height(4))
-		recapSection(app)
 		ui.Show(r.searching.Get, r.searchChip, func() {})
 		ui.Show(r.moving.Get, r.moveChip, func() {})
 		ui.Show(func() bool { return app.Loaded.Get() && !r.searching.Get() && len(items()) == 0 }, func() {

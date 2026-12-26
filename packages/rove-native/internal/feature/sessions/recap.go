@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"sort"
 	"sync"
 	"time"
@@ -242,7 +243,7 @@ func parseTimeMillis(v string) (float64, error) {
 	return float64(parsed.UnixMilli()), nil
 }
 
-func recapSection(app *state.App) {
+func recapSection(app *state.App, keep func(taskID string) bool) {
 	st := recapStoreFor(app)
 	st.load(app)
 	expanded := ui.NewSignal(true)
@@ -254,8 +255,11 @@ func recapSection(app *state.App) {
 		}
 		st.save(app, baseline)
 	}, func(a, b string) bool { return a == b })
-	ui.Show(func() bool { return len(scope.Get()) > 0 }, func() {
-		changes := scope.Get()
+	shown := func() []recapChange {
+		return slices.DeleteFunc(slices.Clone(scope.Get()), func(c recapChange) bool { return !keep(c.TaskID) })
+	}
+	ui.Show(func() bool { return len(shown()) > 0 }, func() {
+		changes := shown()
 		ui.Column().Style(s.Width(s.Fill), s.Padding(0, 8, 4, 8)).Children(func() {
 			hovered := ui.NewSignal(false)
 			ui.Row().Style(

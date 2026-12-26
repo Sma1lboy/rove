@@ -1,14 +1,11 @@
 package sessions
 
 import (
-	"context"
-	"log"
 	"maps"
 	"sort"
 	"strconv"
 	"strings"
 	"sync"
-	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -45,7 +42,6 @@ func projectView(app *state.App, _ *feature.Registry) {
 	query := ui.NewSignal("")
 	picked := ui.NewSignal(false)
 	chosen := ui.NewSignalFunc(map[string]bool{}, maps.Equal)
-	busy := ui.NewSignal(false)
 	sz := sessionType(app)
 
 	collect := func(kind string, needle string) []state.Task {
@@ -89,28 +85,19 @@ func projectView(app *state.App, _ *feature.Registry) {
 		return ids
 	}
 
-	archive := func(ids []string, archived bool) {
-		if len(ids) == 0 || busy.Peek() {
-			return
-		}
-		busy.Set(true)
-		go func() {
-			for _, id := range ids {
-				c, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-				var out struct{}
-				err := app.Client.Request(c, "task.archive", map[string]any{"taskId": id, "archived": archived}, &out)
-				cancel()
-				if err != nil {
-					log.Printf("[rove-native] task.archive %s: %v", id, err)
-				}
+	archive := func(ids []string) {
+		var tasks []state.Task
+		for _, id := range ids {
+			if t, ok := findTask(app, id); ok && !t.Archived {
+				tasks = append(tasks, t)
 			}
-			app.Post(func() {
-				busy.Set(false)
+		}
+		if len(tasks) > 0 {
+			archiveMany(app, tasks, func() {
 				chosen.Set(map[string]bool{})
 				picked.Set(false)
-				app.RefreshTasks()
 			})
-		}()
+		}
 	}
 
 	ui.Column().Style(
@@ -146,12 +133,9 @@ func projectView(app *state.App, _ *feature.Registry) {
 						if hovered.Get() {
 							return p.Accent.Mix(p.Ink, 0.15)
 						}
-						if busy.Get() {
-							return p.Muted
-						}
 						return p.Accent
 					}),
-				).OnHover(hovered.Set).OnClick(func() { archive(ids, true) }).
+				).OnHover(hovered.Set).OnClick(func() { archive(ids) }).
 					Key("project-archive").Role(ui.RoleButton).Label(label).Children(func() {
 					ui.Text(label).Style(
 						s.FontSize(sz.Body()), s.FontWeight(s.Medium), s.SingleLine(true),
@@ -274,6 +258,13 @@ func projectView(app *state.App, _ *feature.Registry) {
 				})
 			}, func() {})
 
+			ui.Show(func() bool { return tab.Get() == "active" && q() == "" }, func() {
+				recapSection(app, func(taskID string) bool {
+					t, ok := findTask(app, taskID)
+					return ok && (repo() == "" || t.Repo == repo())
+				})
+			}, func() {})
+
 			rows := func() []state.Task {
 				curTab := tab.Get()
 				needle := q()
@@ -322,7 +313,7 @@ func projectView(app *state.App, _ *feature.Registry) {
 										return
 									}
 									if it.Archived {
-										archive([]string{it.ID}, false)
+										restore(app, it.ID)
 										return
 									}
 									app.Select(it.ID)

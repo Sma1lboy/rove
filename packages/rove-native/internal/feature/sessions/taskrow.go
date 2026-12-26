@@ -109,7 +109,7 @@ func taskRow(r *rail, it Item, engines *ui.Signal[engineIcons], faces *ui.Signal
 				}
 				return s.Transparent
 			}),
-		).OnHover(hovered.Set).ContextMenu(func(m *ui.Menu) {
+		).OnHover(hovered.Set).PopoverMenu(func(m *ui.Menu) {
 			if r.picked.PeekHas(it.ID) {
 				if tasks := r.pickedTasks(); len(tasks) > 1 {
 					r.pickMenu(m, tasks)

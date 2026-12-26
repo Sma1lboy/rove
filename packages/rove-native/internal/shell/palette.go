@@ -101,7 +101,9 @@ func commandPalette(app *state.App, reg *feature.Registry) {
 			held = false
 			search.run(text)
 			chosen.Set(firstSelectable(entries.Peek()))
-			list.ScrollTo(0, 0)
+			if list != nil {
+				list.ScrollTo(0, 0)
+			}
 		})
 		ui.WatchFunc(entries.Get, func(items, _ []paletteItem) {
 			if _, at := itemByKey(items, chosen.Peek()); at < 0 {

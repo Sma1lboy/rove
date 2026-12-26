@@ -80,9 +80,9 @@ func groupRow(r *rail, it Item, shown func() []string) {
 	row := ui.Box()
 	switch {
 	case it.Ungrouped:
-		row.ContextMenu(ungroupedMenu(app))
+		row.PopoverMenu(ungroupedMenu(app))
 	case !it.Bots && it.Repo != "":
-		row.ContextMenu(projectMenu(app, it.Repo, it.Label, shown))
+		row.PopoverMenu(projectMenu(app, it.Repo, it.Label, shown))
 	}
 	r.dragRow(row, it)
 	row.Style(

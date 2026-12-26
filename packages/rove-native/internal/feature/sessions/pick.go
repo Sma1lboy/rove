@@ -146,7 +146,7 @@ func (r *rail) pickMenu(m *ui.Menu, tasks []state.Task) {
 		})
 	}
 	m.Separator()
-	item("archiveMany").OnClick(func() { r.archiveMany(tasks) })
+	item("archiveMany").OnClick(func() { archiveMany(r.app, tasks, func() { r.picked.Clear() }) })
 	item("removeMany").Danger().OnClick(func() {
 		ask(app, confirmReq{
 			title: fill("sessions.removeManyTitle", "count", count), body: i18n.Peek("sessions.removeManyBody"),
@@ -291,8 +291,8 @@ func planArchive(payload state.Payload, owners map[string]bool, picked map[strin
 	return p
 }
 
-func (r *rail) archiveMany(tasks []state.Task) {
-	app := r.app
+// archiveMany asks before anything is written; done runs once the person has confirmed.
+func archiveMany(app *state.App, tasks []state.Task, done func()) {
 	if len(tasks) == 1 {
 		Archive(app, tasks[0].ID)
 		return
@@ -316,12 +316,11 @@ func (r *rail) archiveMany(tasks []state.Task) {
 			owners[box.SandboxOwner] = true
 		}
 		checked := preflight(app, ids)
-		app.Post(func() { r.confirmArchive(planArchive(app.Payload.Peek(), owners, picked, checked), checked) })
+		app.Post(func() { confirmArchive(app, planArchive(app.Payload.Peek(), owners, picked, checked), checked, done) })
 	}()
 }
 
-func (r *rail) confirmArchive(p archivePlan, checked map[string]preflightRow) {
-	app := r.app
+func confirmArchive(app *state.App, p archivePlan, checked map[string]preflightRow, done func()) {
 	var skipped string
 	if len(p.skipped) > 0 {
 		skipped = i18n.Peek("sessions.archiveSkipped") + "\n" + named(p.skipped)
@@ -356,7 +355,7 @@ func (r *rail) confirmArchive(p archivePlan, checked map[string]preflightRow) {
 		title: title, body: strings.Join(body, "\n\n"), ok: i18n.Peek("sessions.menuArchive"), danger: lost,
 		run: func(bool) error {
 			go archiveEach(app, p.roots)
-			app.Post(func() { r.picked.Clear() })
+			app.Post(done)
 			return nil
 		},
 	})
@@ -439,7 +438,7 @@ func (r *rail) pickBar() {
 			ui.Row().Style(
 				s.Width(s.Fill), s.Height(28), s.Padding(0, 8), s.Gap(8), s.Align(s.Center), s.Radius(6),
 				s.Cursor(s.CursorPointer), s.Background(hoverFill(app, hovered)),
-			).OnHover(hovered.Set).OnClick(func() { r.archiveMany(r.pickedTasks()) }).
+			).OnHover(hovered.Set).OnClick(func() { archiveMany(r.app, r.pickedTasks(), func() { r.picked.Clear() }) }).
 				Key("sessions-pick-archive").Role(ui.RoleButton).Label(text).Children(func() {
 				icons.Icon("archive").Style(s.Width(14), s.Height(14), s.NoShrink(true),
 					s.TextColor(func() s.Color { return app.Palette.Get().Muted }))

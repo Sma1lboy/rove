@@ -158,7 +158,7 @@ func pageNav(app *state.App, reg *feature.Registry) {
 	if def := reg.DefaultPage(); def != "" {
 		exclude[def] = true
 	}
-	for _, id := range []string{"settings", "usage", "inbox", "sessions", "new-session", "update", "worktrees"} {
+	for _, id := range []string{"settings", "usage", "inbox", "sessions", "new-session", "update", "worktrees", "compare", "widgets"} {
 		exclude[id] = true
 	}
 	known := []struct {
