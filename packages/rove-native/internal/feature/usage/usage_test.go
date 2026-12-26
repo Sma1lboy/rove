@@ -3,6 +3,7 @@ package usage
 import (
 	"context"
 	"errors"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -188,12 +189,38 @@ func TestReceiptWindowAndModels(t *testing.T) {
 	}
 }
 
+type testPost struct {
+	mu sync.Mutex
+	q  []func()
+}
+
+func (p *testPost) post(f func()) {
+	p.mu.Lock()
+	p.q = append(p.q, f)
+	p.mu.Unlock()
+}
+
+func (p *testPost) drain() {
+	for {
+		p.mu.Lock()
+		if len(p.q) == 0 {
+			p.mu.Unlock()
+			return
+		}
+		f := p.q[0]
+		p.q = p.q[1:]
+		p.mu.Unlock()
+		f()
+	}
+}
+
 func TestQuotaLoadDedupe(t *testing.T) {
 	release := make(chan struct{})
 	started := make(chan struct{}, 1)
 	var calls atomic.Int32
+	var tp testPost
 	m := &Model{
-		post:        func(f func()) { f() },
+		post:        tp.post,
 		loading:     map[string]bool{},
 		Quota:       ui.NewSignalFunc([]QuotaUsage(nil), nil),
 		QuotaErr:    ui.NewSignal(""),
@@ -214,7 +241,11 @@ func TestQuotaLoadDedupe(t *testing.T) {
 	m.loadQuota()
 	close(release)
 	deadline := time.Now().Add(time.Second)
-	for !m.QuotaLoaded.Peek() && time.Now().Before(deadline) {
+	for time.Now().Before(deadline) {
+		tp.drain()
+		if m.QuotaLoaded.Peek() {
+			break
+		}
 		time.Sleep(time.Millisecond)
 	}
 	if calls.Load() != 1 {
@@ -225,15 +256,24 @@ func TestQuotaLoadDedupe(t *testing.T) {
 	}
 	m.loadQuota()
 	deadline = time.Now().Add(time.Second)
-	for m.loading["quota"] && time.Now().Before(deadline) {
+	for time.Now().Before(deadline) {
+		tp.drain()
+		m.mu.Lock()
+		busy := m.loading["quota"]
+		m.mu.Unlock()
+		if !busy && calls.Load() == 2 {
+			break
+		}
 		time.Sleep(time.Millisecond)
 	}
+	tp.drain()
 }
 
 func TestQuotaLoadKeepsDataOnError(t *testing.T) {
 	var fail atomic.Bool
+	var tp testPost
 	m := &Model{
-		post:        func(f func()) { f() },
+		post:        tp.post,
 		loading:     map[string]bool{},
 		Quota:       ui.NewSignalFunc([]QuotaUsage(nil), nil),
 		QuotaErr:    ui.NewSignal(""),
@@ -250,14 +290,25 @@ func TestQuotaLoadKeepsDataOnError(t *testing.T) {
 		},
 	}
 	m.loadQuota()
-	for !m.QuotaLoaded.Peek() {
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		tp.drain()
+		if m.QuotaLoaded.Peek() {
+			break
+		}
 		time.Sleep(time.Millisecond)
 	}
 	fail.Store(true)
 	m.loadQuota()
-	for !m.QuotaStale.Peek() {
+	deadline = time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		tp.drain()
+		if m.QuotaStale.Peek() {
+			break
+		}
 		time.Sleep(time.Millisecond)
 	}
+	tp.drain()
 	if m.QuotaErr.Peek() != "boom" || len(m.Quota.Peek()) != 1 {
 		t.Fatalf("error=%q rows=%d", m.QuotaErr.Peek(), len(m.Quota.Peek()))
 	}

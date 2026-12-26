@@ -51,7 +51,7 @@ func TestWhenTextLocal(t *testing.T) {
 		t.Fatalf("hoursAgo = %q", got)
 	}
 	far := time.Date(2026, 3, 9, 9, 30, 0, 0, time.Local)
-	if got := whenText(now, far.Format(time.RFC3339)); got != "03-09 09:30" {
+	if got := whenText(now, far.Format(time.RFC3339)); got != "3月9日" {
 		t.Fatalf("far = %q", got)
 	}
 	if got := whenText(now, ""); got != "—" {
@@ -147,6 +147,20 @@ func TestRunsOutcomeFilterGroup(t *testing.T) {
 	summary, _ := runErrorText(`failed: {"error":{"code":"E1","message":"nope"}}`)
 	if summary != "failed — E1: nope" {
 		t.Fatalf("summary = %q", summary)
+	}
+}
+
+func TestWeekdayDayClockLocalized(t *testing.T) {
+	at := time.Date(2026, 12, 21, 9, 0, 0, 0, time.Local)
+	prev := i18n.Current()
+	defer i18n.Set(prev)
+	i18n.Set("zh")
+	if got := weekdayDayClock(at, false); got != "12月21日 周一 09:00" {
+		t.Fatalf("zh weekday clock = %q", got)
+	}
+	i18n.Set("en")
+	if got := weekdayDayClock(at, false); got != "Mon, Dec 21 at 09:00" {
+		t.Fatalf("en weekday clock = %q", got)
 	}
 }
 
