@@ -8,6 +8,7 @@ import (
 
 	"rove-native/internal/feature"
 	"rove-native/internal/icons"
+	"rove-native/internal/mods"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 
@@ -29,8 +30,7 @@ func View(app *state.App, reg *feature.Registry) {
 	}
 	ui.Dynamic(func() {
 		_ = app.Palette.Get()
-		_ = m.ModsKnown.Get()
-		_ = m.ModsOn.Get()
+		_ = mods.Installed(app, "kanban")
 		_ = m.Boards.Get()
 		_ = m.BoardsLoaded.Get()
 		_ = m.Stale.Get()
@@ -121,18 +121,20 @@ func repoPicker(app *state.App, m *Model) {
 		}
 		return ""
 	}).Children(func() {
-		ui.Text(func() string {
-			if board != nil {
-				return baseName(board.RepoRoot)
-			}
-			return ""
-		}).Style(s.FontSize(typeScale(app).Meta), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Ink }))
-		icons.Icon("chevron-down").Style(s.Width(12), s.Height(12), s.TextColor(func() s.Color { return app.Palette.Get().Muted }))
+		ui.Row().Style(s.Gap(5), s.Align(s.Center)).Children(func() {
+			ui.Text(func() string {
+				if board != nil {
+					return baseName(board.RepoRoot)
+				}
+				return ""
+			}).Style(s.FontSize(typeScale(app).Meta), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Ink }))
+			icons.Icon("chevron-down").Style(s.Width(12), s.Height(12), s.NoShrink(true), s.TextColor(func() s.Color { return app.Palette.Get().Muted }))
+		})
 	})
 }
 
 func body(app *state.App, m *Model) {
-	if m.ModsKnown.Get() && !m.ModsOn.Get() {
+	if !mods.Installed(app, "kanban") {
 		emptyNote(app, fill("kanban.pageOff", "name", i18nP("kanban.title")))
 		return
 	}
@@ -360,11 +362,13 @@ func cardView(app *state.App, m *Model, board *Board, column string, issue Issue
 
 func drawerDialog(app *state.App, m *Model) {
 	ui.Dialog(m.DrawerOpen, func(panel ui.Element) {
+		panel = panel.OnFileDrop(func(files []string) { m.AttachPaths(files) })
 		ui.Dynamic(func() {
 			_ = m.DrawerCreate.Get()
 			_ = m.DrawerIssue.Get()
 			_ = m.DrawerErr.Get()
 			_ = m.DrawerBusy.Get()
+			_ = m.Uploading.Get()
 			_ = m.FormTitle.Get()
 			_ = m.FormBody.Get()
 			_ = m.FormStatus.Get()
@@ -437,9 +441,16 @@ func drawerDialog(app *state.App, m *Model) {
 							s.FontSize(typeScale(app).Meta), s.SingleLine(true), s.Grow(1), s.Align(s.End),
 							s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 						)
+						if m.Uploading.Get() > 0 {
+							ui.Text("…").Style(
+								s.FontSize(typeScale(app).Meta), s.SingleLine(true),
+								s.TextColor(func() s.Color { return app.Palette.Get().Accent }),
+							)
+						}
 					})
 					area := ui.TextArea(m.FormBody)
 					area.Lines(6, 14).OnChange(m.ClearComposerErr)
+					area.OnPaste(m.PasteIntoBody)
 					area.Style(
 						s.Width(s.Fill), s.MinHeight(150), s.MaxHeight(300), s.Padding(10, 12), s.Radius(8),
 						s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
