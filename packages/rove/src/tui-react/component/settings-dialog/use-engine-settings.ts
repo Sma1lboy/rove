@@ -59,6 +59,8 @@ async function manageEngineProfilesFlow(
   engineName: (vendor: VendorId) => string,
   engineProfiles: (vendor: VendorId) => readonly { name: string; description?: string }[] | undefined,
 ): Promise<void> {
+  let draftName = ""
+  let draftError: string | undefined
   for (;;) {
     const profiles = engineProfiles(vendor)
     if (!profiles) return
@@ -70,29 +72,61 @@ async function manageEngineProfilesFlow(
       })
       continue
     }
-    const typed = await RenameTaskDialog.show(dialog, "", {
-      dialogTitle: t("settings.engines.profiles.addTitle", { name: engineName(vendor) }),
-      fieldLabel: t("settings.engines.profiles.nameField"),
-      submitLabel: t("settings.action.add"),
-    })
-    const name = typed?.trim() ?? ""
-    if (!isValidProfileName(name)) continue
-    writeEngineProfiles(kv, (all) => {
-      if (all[name] === undefined) all[name] = { vendor }
-    })
+    for (;;) {
+      const typed = await RenameTaskDialog.show(dialog, draftName, {
+        dialogTitle: t("settings.engines.profiles.addTitle", { name: engineName(vendor) }),
+        fieldLabel: t("settings.engines.profiles.nameField"),
+        submitLabel: t("settings.action.add"),
+        ...(draftError ? { error: draftError } : {}),
+      })
+      if (typed === undefined) return
+      draftName = typed
+      const name = typed.trim()
+      if (!name) continue
+      if (!isValidProfileName(name)) {
+        draftError = t("settings.engines.profiles.invalidName")
+        continue
+      }
+      const storedProfiles = kv.get(ENGINE_PROFILES_STATE_KEY, {})
+      if (isObject(storedProfiles) && storedProfiles[name] !== undefined) {
+        draftError = t("settings.engines.profiles.nameTaken", { name })
+        continue
+      }
+      writeEngineProfiles(kv, (all) => {
+        all[name] = { vendor }
+      })
+      draftName = ""
+      draftError = undefined
+      break
+    }
   }
 }
 
 async function addCustomEngineFlow(kv: KVContext, dialog: DialogContext): Promise<void> {
-  const idRaw = await RenameTaskDialog.show(dialog, "", {
-    dialogTitle: t("settings.engines.addTitle"),
-    fieldLabel: t("settings.field.id"),
-    submitLabel: t("settings.action.next"),
-    placeholder: t("settings.engines.idPlaceholder"),
-  })
-  if (idRaw === undefined) return
-  const id = idRaw.trim().toLowerCase()
-  if (!id || isBuiltinVendor(id) || idList(kv.get("customEngineIds", [])).includes(id)) return
+  let draftId = ""
+  let draftError: string | undefined
+  let id = ""
+  for (;;) {
+    const idRaw = await RenameTaskDialog.show(dialog, draftId, {
+      dialogTitle: t("settings.engines.addTitle"),
+      fieldLabel: t("settings.field.id"),
+      submitLabel: t("settings.action.next"),
+      placeholder: t("settings.engines.idPlaceholder"),
+      ...(draftError ? { error: draftError } : {}),
+    })
+    if (idRaw === undefined) return
+    draftId = idRaw
+    id = idRaw.trim().toLowerCase()
+    if (!id) {
+      draftError = undefined
+      continue
+    }
+    if (isBuiltinVendor(id) || idList(kv.get("customEngineIds", [])).includes(id)) {
+      draftError = t("settings.engines.idTaken", { id })
+      continue
+    }
+    break
+  }
   const command = await RenameTaskDialog.show(dialog, "", {
     dialogTitle: t("settings.engines.addStepTitle", { id }),
     fieldLabel: t("settings.field.command"),

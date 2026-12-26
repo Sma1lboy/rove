@@ -205,9 +205,9 @@ export async function bootPaneHost(opts: BootPaneHostOpts): Promise<void> {
       </PaneErrorBoundary>
     </>
   )
-  const withNotifications = notifications ? <NotificationsProvider>{body}</NotificationsProvider> : body
-  const withDialog = <DialogProvider>{withNotifications}</DialogProvider>
-  const withFocus = focus ? <FocusProvider initial="sidebar">{withDialog}</FocusProvider> : withDialog
+  const withDialog = <DialogProvider>{body}</DialogProvider>
+  const withNotifications = notifications ? <NotificationsProvider>{withDialog}</NotificationsProvider> : withDialog
+  const withFocus = focus ? <FocusProvider initial="sidebar">{withNotifications}</FocusProvider> : withNotifications
   const withKv = kv ? <KVProvider>{withFocus}</KVProvider> : withFocus
   createRoot(renderer).render(<ThemeProvider>{withKv}</ThemeProvider>)
   const afterFirstFrame = opts.afterFirstFrame
