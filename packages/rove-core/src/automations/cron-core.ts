@@ -199,9 +199,12 @@ function formatAbsolute(atMs: number, nowMs: number, t: Translate, locale: strin
     at.getFullYear() === now.getFullYear() && at.getMonth() === now.getMonth() && at.getDate() === now.getDate()
   if (sameDay) return time
   const withinWeek = atMs - nowMs < 6 * 24 * 60 * 60 * 1000
+  const withYear = atMs - nowMs >= 180 * 24 * 60 * 60 * 1000
   const date = at.toLocaleDateString(
     locale,
-    withinWeek ? { weekday: "short" } : { weekday: "short", month: "short", day: "numeric" },
+    withinWeek
+      ? { weekday: "short" }
+      : { weekday: "short", month: "short", day: "numeric", ...(withYear ? { year: "numeric" } : {}) },
   )
   return withinWeek ? `${date} ${time}` : t("automations.when.dateTime", { date, time })
 }
