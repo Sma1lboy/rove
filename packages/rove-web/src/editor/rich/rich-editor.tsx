@@ -153,15 +153,25 @@ function Rich(props: RichEditorProps) {
     }
     const early = new AbortController()
     let reading: ReturnType<typeof setTimeout> | undefined
+    let notPainted = () => {}
+    let onScreen = false
     const read = () => {
       if (sync.readOn()) finish(false)
       else reading = setTimeout(read)
     }
-    const notPainted = afterFirstPaint(read)
+    const seen = new ResizeObserver(() => {
+      if (element.clientHeight > 0 === onScreen) return
+      onScreen = !onScreen
+      notPainted()
+      clearTimeout(reading)
+      if (onScreen && !sync.whole) notPainted = afterFirstPaint(read)
+    })
+    seen.observe(element)
     for (const act of ["pointerdown", "keydown", "beforeinput"])
       element.parentElement?.addEventListener(act, () => finish(true), { capture: true, signal: early.signal })
     show()
     return () => {
+      seen.disconnect()
       notPainted()
       clearTimeout(reading)
       early.abort()

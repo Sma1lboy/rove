@@ -12,7 +12,7 @@ export const RICH_P = "my-[14px] [li_&]:my-0 [li_&+&]:mt-2 [td_&]:my-0 [th_&]:my
 export const RICH_H =
   "mt-7 mb-3 tracking-[0] leading-[1.3] font-semibold [h1&]:text-[2em] [h2&]:text-[1.5em] [h3&]:text-[1.25em] w-narrow:[h1&]:text-[1.6em] w-narrow:[h2&]:text-[1.35em]"
 export const RICH_LIST =
-  "my-[14px] pl-[1.58em] [&>li+li]:mt-2 [ul&]:list-none [ul&>li]:relative [ul&>li]:before:absolute [ul&>li]:before:top-[calc(0.85em-2.6px)] [ul&>li]:before:-left-[14.9px] [ul&>li]:before:size-[5.2px] [ul&>li]:before:rounded-full [ul&>li]:before:bg-foreground [ul&>li]:before:content-[''] [ul&>li[data-task]]:before:hidden [ol&]:list-decimal [ol&:has(>li:nth-child(100))]:pl-8 [ol&:has(>li:nth-child(1000))]:pl-10 [&_&]:mt-2 [&_&]:mb-0"
+  "my-[14px] pl-[1.58em] [&>li+li]:mt-2 [ul&]:list-none [ul&>li]:relative [ul&>li]:before:absolute [ul&>li]:before:top-[calc(0.85em-2.6px)] [ul&>li]:before:-left-[14.9px] [ul&>li]:before:size-[5.2px] [ul&>li]:before:rounded-full [ul&>li]:before:bg-foreground [ul&>li]:before:content-[''] [ul&>li[data-task]]:before:hidden [ol&]:list-decimal data-[digits=3]:pl-8 data-[digits=4]:pl-10 [&_&]:mt-2 [&_&]:mb-0"
 export const RICH_QUOTE = "my-[14px] border-l-2 border-border pl-3 text-muted-foreground"
 export const RICH_RULE = "my-6 cursor-pointer border-0 border-t border-border"
 export const RICH_CELL = `${MD_CELL} [th&]:whitespace-normal relative`

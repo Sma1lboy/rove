@@ -114,7 +114,7 @@ const cellAttributes = {
   colwidth: { default: null, parseHTML: () => null, rendered: false },
 }
 
-export type Views = Partial<Record<"listItem" | "codeBlock" | "sourceBlock", NodeViewRenderer>>
+export type Views = Partial<Record<"listItem" | "orderedList" | "codeBlock" | "sourceBlock", NodeViewRenderer>>
 
 const styled = (name: string) => ({ HTMLAttributes: { class: name } })
 
@@ -135,6 +135,8 @@ function adjusted(one: AnyExtension, views: Views): AnyExtension {
         },
         ...seen(views.codeBlock),
       })
+    case "orderedList":
+      return (one as Node).extend(seen(views.orderedList))
     case "hardBreak":
       return (one as Node).extend({ marks: "_", addAttributes: () => ({ spaces: hidden(false) }) })
     default:
