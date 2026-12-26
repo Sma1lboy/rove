@@ -14,6 +14,7 @@ import (
 	"rove-native/internal/avatar"
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -59,11 +60,11 @@ func groupsTab(app *state.App, m *Model, p Payload, now float64) {
 	if errText := m.GroupsErr.Get(); errText != "" {
 		ui.Column().Style(s.Padding(16, 4), s.Gap(8), s.Align(s.Start)).Children(func() {
 			errorLine(app, errText)
-			linkButton(app, "bots-groups-retry", i18n.T("bots.retry"), func() { m.refreshGroups() })
+			kit.Link(app, "bots-groups-retry", kit.Fixed(i18n.T("bots.retry")), func() { m.refreshGroups() })
 		})
 	}
 	if countCanGroup(p) < 2 {
-		emptyState(app, i18n.T("bots.needAnother"), "", func() { m.OpenNewForm() })
+		kit.Empty(app, kit.EmptyProps{Message: i18n.T("bots.needAnother"), Retry: func() { m.OpenNewForm() }, Key: "bots-retry"})
 		return
 	}
 	term := strings.ToLower(strings.TrimSpace(m.Query.Peek()))
@@ -87,7 +88,7 @@ func groupsTab(app *state.App, m *Model, p Payload, now float64) {
 		if term != "" {
 			msg = i18n.T("bots.noGroupMatch")
 		}
-		emptyState(app, msg, "", nil)
+		kit.Empty(app, kit.EmptyProps{Message: msg})
 		return
 	}
 	for _, g := range shown {
@@ -194,18 +195,16 @@ func groupRow(app *state.App, m *Model, g BotGroup, p Payload, now float64) {
 				ui.Text(func() string { return i18n.T("bots.dissolveAsk") }).Style(
 					s.FontSize(12), s.TextColor(app.Palette.Get().Warning),
 				)
-				pill(app, "group-delete-confirm:"+g.ID, i18n.T("bots.dissolve"), true,
-					func() bool { return m.BusyPeek("group-delete:" + g.ID) },
-					func() { m.DeleteGroup(g) })
-				linkButton(app, "group-delete-cancel:"+g.ID, i18n.T("bots.cancel"), func() {
+				kit.Button(app, kit.ButtonProps{Key: "group-delete-confirm:" + g.ID, Label: kit.Fixed(i18n.T("bots.dissolve")), Tone: kit.Primary, Disabled: func() bool { return m.BusyPeek("group-delete:" + g.ID) }, OnClick: func() { m.DeleteGroup(g) }})
+				kit.Link(app, "group-delete-cancel:"+g.ID, kit.Fixed(i18n.T("bots.cancel")), func() {
 					m.GroupDeleteConfirm.Set("")
 				})
 			})
 		} else {
-			iconButton(app, "group-edit:"+g.ID, "pencil", i18n.T("bots.editGroup"), nil, func() { m.OpenGroupForm(g.ID) })
-			iconButton(app, "group-delete:"+g.ID, "close", i18n.T("bots.dissolve"), nil, func() {
+			kit.IconButton(app, kit.IconButtonProps{Key: "group-edit:" + g.ID, Icon: "pencil", Label: kit.Fixed(i18n.T("bots.editGroup")), OnClick: func() { m.OpenGroupForm(g.ID) }})
+			kit.IconButton(app, kit.IconButtonProps{Key: "group-delete:" + g.ID, Icon: "close", Label: kit.Fixed(i18n.T("bots.dissolve")), OnClick: func() {
 				m.GroupDeleteConfirm.Set(g.ID)
-			})
+			}})
 		}
 	})
 	_ = p
@@ -222,7 +221,7 @@ func groupFormView(app *state.App, m *Model) {
 		s.Width(s.Fill), s.MinHeight(54), s.Padding(10, 24), s.Gap(8), s.Align(s.Center),
 		s.BorderWidth(0, 0, 1, 0), s.BorderColor(app.Palette.Get().LineFaint),
 	).Children(func() {
-		iconButton(app, "group-form-back", "chevron-left", i18n.T("bots.back"), nil, func() { m.CloseGroupForm() })
+		kit.IconButton(app, kit.IconButtonProps{Key: "group-form-back", Icon: "chevron-left", Label: kit.Fixed(i18n.T("bots.back")), OnClick: func() { m.CloseGroupForm() }})
 		ui.Text(title).Style(s.FontSize(14), s.FontWeight(s.Medium), s.TextColor(app.Palette.Get().Ink))
 	})
 	ui.ScrollView().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
@@ -319,10 +318,10 @@ func groupFormView(app *state.App, m *Model) {
 					}
 					errorLine(app, m.GroupErr.Get())
 					ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
-						pill(app, "group-save", i18n.T("bots.save"), true, func() bool {
+						kit.Button(app, kit.ButtonProps{Key: "group-save", Label: kit.Fixed(i18n.T("bots.save")), Tone: kit.Primary, Disabled: func() bool {
 							return m.BusyPeek("group-save") || count < 2
-						}, func() { m.SaveGroup() })
-						linkButton(app, "group-cancel", i18n.T("bots.cancel"), func() { m.CloseGroupForm() })
+						}, OnClick: func() { m.SaveGroup() }})
+						kit.Link(app, "group-cancel", kit.Fixed(i18n.T("bots.cancel")), func() { m.CloseGroupForm() })
 					})
 				})
 			})
@@ -349,7 +348,7 @@ func groupHeader(app *state.App, m *Model, id string) {
 		s.Width(s.Fill), s.MinHeight(54), s.Padding(10, 24), s.Gap(8), s.Align(s.Center),
 		s.BorderWidth(0, 0, 1, 0), s.BorderColor(app.Palette.Get().LineFaint),
 	).Children(func() {
-		iconButton(app, "group-back", "chevron-left", i18n.T("bots.backToList"), nil, func() { m.CloseGroup() })
+		kit.IconButton(app, kit.IconButtonProps{Key: "group-back", Icon: "chevron-left", Label: kit.Fixed(i18n.T("bots.backToList")), OnClick: func() { m.CloseGroup() }})
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
 			ui.Text(func() string {
 				th := m.Thread.Get()
@@ -384,24 +383,24 @@ func groupHeader(app *state.App, m *Model, id string) {
 				})
 			})
 		})
-		iconButton(app, "group-side-members", "robot", i18n.T("bots.members"), func() bool {
+		kit.IconButton(app, kit.IconButtonProps{Key: "group-side-members", Icon: "robot", Label: kit.Fixed(i18n.T("bots.members")), Active: func() bool {
 			return m.SideOpen.Get() && m.SideTab.Get() == "members"
-		}, func() { openSide(m, "members") })
-		iconButton(app, "group-side-board", "layout-kanban", i18n.T("bots.sideBoard"), func() bool {
+		}, OnClick: func() { openSide(m, "members") }})
+		kit.IconButton(app, kit.IconButtonProps{Key: "group-side-board", Icon: "layout-kanban", Label: kit.Fixed(i18n.T("bots.sideBoard")), Active: func() bool {
 			return m.SideOpen.Get() && m.SideTab.Get() == "board"
-		}, func() { openSide(m, "board") })
-		iconButton(app, "group-side-search", "search", i18n.T("bots.sideSearch"), func() bool {
+		}, OnClick: func() { openSide(m, "board") }})
+		kit.IconButton(app, kit.IconButtonProps{Key: "group-side-search", Icon: "search", Label: kit.Fixed(i18n.T("bots.sideSearch")), Active: func() bool {
 			return m.SideOpen.Get() && m.SideTab.Get() == "search"
-		}, func() { openSide(m, "search") })
-		iconButton(app, "group-side-toggle", "layout-sidebar-right", i18n.T("bots.sidePanel"), func() bool {
+		}, OnClick: func() { openSide(m, "search") }})
+		kit.IconButton(app, kit.IconButtonProps{Key: "group-side-toggle", Icon: "layout-sidebar-right", Label: kit.Fixed(i18n.T("bots.sidePanel")), Active: func() bool {
 			return m.SideOpen.Get()
-		}, func() {
+		}, OnClick: func() {
 			open := !m.SideOpen.Peek()
 			m.SideOpen.Set(open)
 			if open && m.SideTab.Peek() == "" {
 				m.SideTab.Set("members")
 			}
-		})
+		}})
 	})
 }
 
@@ -501,7 +500,7 @@ func turnRow(app *state.App, m *Model, groupID string, group BotGroup, turn Grou
 					)
 				}
 				ui.Row().Style(s.Gap(4), s.Align(s.Center)).Children(func() {
-					linkButton(app, "group-handoff:"+strconv.Itoa(turn.Seq), i18n.T("bots.handoff"), func() {
+					kit.Link(app, "group-handoff:"+strconv.Itoa(turn.Seq), kit.Fixed(i18n.T("bots.handoff")), func() {
 						m.OpenHandoff(HandoffSource{From: strconv.Itoa(turn.Seq), Text: turn.Text})
 					})
 				})
@@ -578,7 +577,7 @@ func replyBody(app *state.App, m *Model, groupID string, turn GroupTurn, reply G
 		if reply.Text != "" {
 			markdown.View(func() string { return reply.Text }, groupMD(app))
 			ui.Row().Style(s.Gap(4), s.Align(s.Center)).Children(func() {
-				linkButton(app, "group-handoff:"+ref, i18n.T("bots.handoff"), func() {
+				kit.Link(app, "group-handoff:"+ref, kit.Fixed(i18n.T("bots.handoff")), func() {
 					m.OpenHandoff(HandoffSource{From: ref, Text: reply.Text})
 				})
 			})
@@ -631,11 +630,11 @@ func askCard(app *state.App, m *Model, groupID string, seq int, reply GroupReply
 		ui.Row().Style(s.Gap(6), s.Wrap(true)).Children(func() {
 			for _, opt := range ask.Options {
 				o := opt
-				pill(app, "group-ask:"+ask.ID+":"+o.Key, o.Label, false, func() bool {
+				kit.Button(app, kit.ButtonProps{Key: "group-ask:" + ask.ID + ":" + o.Key, Label: kit.Fixed(o.Label), Disabled: func() bool {
 					return m.BusyPeek("group-answer:" + groupID + ":" + ask.ID)
-				}, func() {
+				}, OnClick: func() {
 					m.AnswerGroupAsk(groupID, seq, reply.Member.TaskID, ask.ID, o.Key)
-				})
+				}})
 			}
 		})
 	})
@@ -663,10 +662,10 @@ func offerCard(app *state.App, m *Model, groupID, ref string, offer *GroupOffer)
 			)
 		}
 		ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
-			pill(app, "group-offer-take:"+ref, i18n.T("bots.offerTake"), true, func() bool {
+			kit.Button(app, kit.ButtonProps{Key: "group-offer-take:" + ref, Label: kit.Fixed(i18n.T("bots.offerTake")), Tone: kit.Primary, Disabled: func() bool {
 				return m.BusyPeek("offer:" + groupID)
-			}, func() { m.OfferTake(groupID, ref) })
-			linkButton(app, "group-offer-decline:"+ref, i18n.T("bots.offerDecline"), func() {
+			}, OnClick: func() { m.OfferTake(groupID, ref) }})
+			kit.Link(app, "group-offer-decline:"+ref, kit.Fixed(i18n.T("bots.offerDecline")), func() {
 				m.OfferDecline(groupID, ref)
 			})
 		})
@@ -723,9 +722,9 @@ func groupQueue(app *state.App, m *Model, id string) {
 							s.FontSize(11), s.TextColor(app.Palette.Get().Warning),
 						)
 					}
-					iconButton(app, "group-queue-cancel:"+item.ID, "close", i18n.T("bots.queueCancel"), nil, func() {
+					kit.IconButton(app, kit.IconButtonProps{Key: "group-queue-cancel:" + item.ID, Icon: "close", Label: kit.Fixed(i18n.T("bots.queueCancel")), OnClick: func() {
 						m.CancelQueued(id, item.ID)
-					})
+					}})
 				})
 			}
 		})
@@ -891,20 +890,20 @@ func groupComposer(app *state.App, m *Model, id string) {
 				ui.Show(func() bool {
 					return groupBusy(m.Thread.Get().Turn)
 				}, func() {
-					pill(app, "group-stop", i18n.T("bots.stop"), false, func() bool {
+					kit.Button(app, kit.ButtonProps{Key: "group-stop", Label: kit.Fixed(i18n.T("bots.stop")), Disabled: func() bool {
 						return m.BusyPeek("group-stop:" + id)
-					}, func() {
+					}, OnClick: func() {
 						th := m.Thread.Peek()
 						seq := 0
 						if th.Turn != nil {
 							seq = th.Turn.Seq
 						}
 						m.StopGroup(id, seq)
-					})
+					}})
 				}, func() {})
-				pill(app, "group-send", i18n.T("bots.send"), true, func() bool {
+				kit.Button(app, kit.ButtonProps{Key: "group-send", Label: kit.Fixed(i18n.T("bots.send")), Tone: kit.Primary, Disabled: func() bool {
 					return m.BusyPeek("group-send:"+id) || strings.TrimSpace(sig.Get()) == ""
-				}, submit)
+				}, OnClick: submit})
 			})
 		})
 		ui.Show(func() bool { return m.GroupErr.Get() != "" }, func() {
@@ -930,7 +929,7 @@ func groupSide(app *state.App, m *Model, id string) {
 					sideTabButton(app, m, "handoff", i18n.T("bots.handoff"))
 				}
 				ui.Box().Style(s.Grow(1))
-				iconButton(app, "group-side-close", "close", i18n.T("bots.close"), nil, func() { m.SideOpen.Set(false) })
+				kit.IconButton(app, kit.IconButtonProps{Key: "group-side-close", Icon: "close", Label: kit.Fixed(i18n.T("bots.close")), OnClick: func() { m.SideOpen.Set(false) }})
 			})
 			ui.ScrollView().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
 				ui.Column().Style(s.Width(s.Fill), s.Padding(10, 10, 20, 10), s.Gap(8)).Children(func() {
@@ -1028,24 +1027,24 @@ func membersPane(app *state.App, m *Model, id string) {
 			if role := info[member.TaskID]; role != "" {
 				ui.Text(role).Style(s.FontSize(12), s.Wrap(true), s.TextColor(app.Palette.Get().Muted))
 			}
-			linkButton(app, "group-mention-insert:"+member.Handle, "@"+member.Handle, func() {
+			kit.Link(app, "group-mention-insert:"+member.Handle, kit.Fixed("@"+member.Handle), func() {
 				insertMention(m.draft(groupDraftKey(id)), nil, member.Handle)
 			})
 		})
 	}
 	ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center)).Children(func() {
-		pill(app, "group-edit", i18n.T("bots.editGroup"), false, nil, func() { m.OpenGroupForm(id) })
+		kit.Button(app, kit.ButtonProps{Key: "group-edit", Label: kit.Fixed(i18n.T("bots.editGroup")), OnClick: func() { m.OpenGroupForm(id) }})
 		if m.GroupDeleteConfirm.Get() == id {
-			pill(app, "group-dissolve-confirm", i18n.T("bots.dissolve"), true, func() bool {
+			kit.Button(app, kit.ButtonProps{Key: "group-dissolve-confirm", Label: kit.Fixed(i18n.T("bots.dissolve")), Tone: kit.Primary, Disabled: func() bool {
 				return m.BusyPeek("group-delete:" + id)
-			}, func() {
+			}, OnClick: func() {
 				if g, ok := m.findGroup(id); ok {
 					m.DeleteGroup(g)
 				}
-			})
-			linkButton(app, "group-dissolve-cancel", i18n.T("bots.cancel"), func() { m.GroupDeleteConfirm.Set("") })
+			}})
+			kit.Link(app, "group-dissolve-cancel", kit.Fixed(i18n.T("bots.cancel")), func() { m.GroupDeleteConfirm.Set("") })
 		} else {
-			pill(app, "group-dissolve", i18n.T("bots.dissolve"), false, nil, func() { m.GroupDeleteConfirm.Set(id) })
+			kit.Button(app, kit.ButtonProps{Key: "group-dissolve", Label: kit.Fixed(i18n.T("bots.dissolve")), OnClick: func() { m.GroupDeleteConfirm.Set(id) }})
 		}
 	})
 }
@@ -1060,9 +1059,9 @@ func boardPane(app *state.App, m *Model, id string) {
 	ui.Row().Style(s.Width(s.Fill), s.Gap(6), s.Wrap(true), s.Align(s.Center)).Children(func() {
 		for _, k := range kinds {
 			kind := k
-			pill(app, "board-kind:"+kind, i18n.T("bots.board_"+kind), m.BoardAddKind.Peek() == kind, nil, func() {
+			kit.Button(app, kit.ButtonProps{Key: "board-kind:" + kind, Label: kit.Fixed(i18n.T("bots.board_" + kind)), Tone: kit.PrimaryIf(m.BoardAddKind.Peek() == kind), OnClick: func() {
 				m.BoardAddKind.Set(kind)
-			})
+			}})
 		}
 	})
 	textInput(app, m.BoardAddText, "board-add-text", i18n.T("bots.boardText"), i18n.T("bots.boardText"),
@@ -1070,9 +1069,9 @@ func boardPane(app *state.App, m *Model, id string) {
 	if m.BoardAddKind.Get() == "link" {
 		textInput(app, m.BoardAddURL, "board-add-url", i18n.T("bots.boardUrl"), "https://…", nil)
 	}
-	pill(app, "board-add", i18n.T("bots.boardAdd"), true, func() bool {
+	kit.Button(app, kit.ButtonProps{Key: "board-add", Label: kit.Fixed(i18n.T("bots.boardAdd")), Tone: kit.Primary, Disabled: func() bool {
 		return m.BusyPeek("board-add:"+id) || strings.TrimSpace(m.BoardAddText.Get()) == ""
-	}, func() { m.BoardAdd(id) })
+	}, OnClick: func() { m.BoardAdd(id) }})
 	errorLine(app, m.BoardErr.Peek())
 	groups := boardGroups(board)
 	if len(board.Items) == 0 {
@@ -1099,9 +1098,9 @@ func boardPane(app *state.App, m *Model, id string) {
 			).Children(func() {
 				ui.Row().Style(s.Width(s.Fill), s.Gap(6), s.Align(s.Start)).Children(func() {
 					if it.Kind == "todo" {
-						iconButton(app, "board-done:"+it.ID, checkIcon(done), i18n.T("bots.boardToggle"), func() bool { return done }, func() {
+						kit.IconButton(app, kit.IconButtonProps{Key: "board-done:" + it.ID, Icon: checkIcon(done), Label: kit.Fixed(i18n.T("bots.boardToggle")), Active: func() bool { return done }, OnClick: func() {
 							m.BoardDone(id, it.ID, !done)
-						})
+						}})
 					}
 					ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
 						ui.Text(it.Text).Style(
@@ -1118,12 +1117,12 @@ func boardPane(app *state.App, m *Model, id string) {
 						}
 						ui.Text(boardBy(it)).Style(s.FontSize(11), s.TextColor(app.Palette.Get().Subtle))
 					})
-					iconButton(app, "board-remove:"+it.ID, "close", i18n.T("bots.boardRemove"), nil, func() {
+					kit.IconButton(app, kit.IconButtonProps{Key: "board-remove:" + it.ID, Icon: "close", Label: kit.Fixed(i18n.T("bots.boardRemove")), OnClick: func() {
 						m.BoardRemove(id, it.ID)
-					})
+					}})
 				})
 				ui.Row().Style(s.Gap(4)).Children(func() {
-					linkButton(app, "board-handoff:"+it.ID, i18n.T("bots.handoff"), func() {
+					kit.Link(app, "board-handoff:"+it.ID, kit.Fixed(i18n.T("bots.handoff")), func() {
 						m.OpenHandoff(HandoffSource{Item: it.ID, Text: it.Text})
 					})
 				})
@@ -1155,9 +1154,9 @@ func searchPane(app *state.App, m *Model, id string) {
 	textInput(app, m.SearchQuery, "group-search-input", i18n.T("bots.searchPlaceholder"), i18n.T("bots.searchPlaceholder"),
 		func() { m.SearchGroup(id) })
 	ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
-		pill(app, "group-search-run", i18n.T("bots.sideSearch"), true, func() bool {
+		kit.Button(app, kit.ButtonProps{Key: "group-search-run", Label: kit.Fixed(i18n.T("bots.sideSearch")), Tone: kit.Primary, Disabled: func() bool {
 			return m.BusyPeek("search:"+id) || strings.TrimSpace(m.SearchQuery.Get()) == ""
-		}, func() { m.SearchGroup(id) })
+		}, OnClick: func() { m.SearchGroup(id) }})
 		ui.Text(func() string { return i18n.T("bots.searchNote") }).Style(
 			s.FontSize(11), s.Grow(1), s.Wrap(true), s.TextColor(app.Palette.Get().Subtle),
 		)
@@ -1179,7 +1178,7 @@ func searchPane(app *state.App, m *Model, id string) {
 				ui.Text(name).Style(s.FontSize(12), s.FontWeight(s.Medium), s.SingleLine(true), s.TextColor(app.Palette.Get().Ink))
 				ui.Text(tsLabel(h.At, now)).Style(s.FontSize(11), s.TextColor(app.Palette.Get().Subtle))
 				ui.Box().Style(s.Grow(1))
-				linkButton(app, "group-around:"+h.Ref, i18n.T("bots.around"), func() { m.GroupAround(id, h.Ref) })
+				kit.Link(app, "group-around:"+h.Ref, kit.Fixed(i18n.T("bots.around")), func() { m.GroupAround(id, h.Ref) })
 			})
 			ui.Text(h.Text).Style(s.FontSize(12), s.Wrap(true), s.TextColor(app.Palette.Get().Muted))
 		})
@@ -1229,7 +1228,7 @@ func handoffPane(app *state.App, m *Model, id string) {
 		for _, kind := range []string{"session", "issue"} {
 			k := kind
 			label := i18nLabel(kind)
-			pill(app, "handoff-kind:"+k, label, m.HandoffKind.Peek() == k, nil, func() {
+			kit.Button(app, kit.ButtonProps{Key: "handoff-kind:" + k, Label: kit.Fixed(label), Tone: kit.PrimaryIf(m.HandoffKind.Peek() == k), OnClick: func() {
 				m.HandoffKind.Set(k)
 				m.HandoffPreview.Set("")
 				m.HandoffSeen.Set("")
@@ -1240,7 +1239,7 @@ func handoffPane(app *state.App, m *Model, id string) {
 				} else {
 					m.HandoffTarget.Set("")
 				}
-			})
+			}})
 		}
 	})
 	ui.Text(func() string {
@@ -1260,9 +1259,9 @@ func handoffPane(app *state.App, m *Model, id string) {
 					}
 					shown++
 					task := t
-					pill(app, "handoff-pick:"+task.ID, truncateRunes(task.Name(), 22), false, nil, func() {
+					kit.Button(app, kit.ButtonProps{Key: "handoff-pick:" + task.ID, Label: kit.Fixed(truncateRunes(task.Name(), 22)), OnClick: func() {
 						m.HandoffTarget.Set(task.ID)
-					})
+					}})
 				}
 			} else {
 				seen := map[string]bool{}
@@ -1274,9 +1273,9 @@ func handoffPane(app *state.App, m *Model, id string) {
 					seen[t.Repo] = true
 					shown++
 					repo := t.Repo
-					pill(app, "handoff-repo:"+repo, repoFolder(repo), false, nil, func() {
+					kit.Button(app, kit.ButtonProps{Key: "handoff-repo:" + repo, Label: kit.Fixed(repoFolder(repo)), OnClick: func() {
 						m.HandoffTarget.Set(repo)
-					})
+					}})
 				}
 			}
 		})
@@ -1292,22 +1291,22 @@ func handoffPane(app *state.App, m *Model, id string) {
 				)
 			})
 		})
-		pill(app, "handoff-confirm", i18n.T("bots.handoffConfirm"), true, func() bool {
+		kit.Button(app, kit.ButtonProps{Key: "handoff-confirm", Label: kit.Fixed(i18n.T("bots.handoffConfirm")), Tone: kit.Primary, Disabled: func() bool {
 			return m.BusyPeek("handoff:" + id)
-		}, func() { m.HandoffSend(id) })
+		}, OnClick: func() { m.HandoffSend(id) }})
 	} else if m.HandoffDone.Peek() == "" {
-		pill(app, "handoff-preview", i18n.T("bots.handoffPreview"), true, func() bool {
+		kit.Button(app, kit.ButtonProps{Key: "handoff-preview", Label: kit.Fixed(i18n.T("bots.handoffPreview")), Tone: kit.Primary, Disabled: func() bool {
 			return m.BusyPeek("handoff:"+id) || strings.TrimSpace(m.HandoffTarget.Get()) == ""
-		}, func() { m.HandoffDry(id) })
+		}, OnClick: func() { m.HandoffDry(id) }})
 	}
 	errorLine(app, m.HandoffErr.Peek())
 	if done := m.HandoffDone.Peek(); done != "" {
 		ui.Text(i18n.T("bots.handoffSent")+" "+done).Style(
 			s.FontSize(12), s.Wrap(true), s.TextColor(app.Palette.Get().Success),
 		)
-		linkButton(app, "handoff-new", i18n.T("bots.handoffAnother"), func() { m.setHandoffSource(HandoffSource{}) })
+		kit.Link(app, "handoff-new", kit.Fixed(i18n.T("bots.handoffAnother")), func() { m.setHandoffSource(HandoffSource{}) })
 	}
-	linkButton(app, "handoff-close", i18n.T("bots.handoffClose"), func() {
+	kit.Link(app, "handoff-close", kit.Fixed(i18n.T("bots.handoffClose")), func() {
 		m.setHandoffSource(HandoffSource{})
 		m.SideTab.Set("members")
 	})

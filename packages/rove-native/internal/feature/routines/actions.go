@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 )
 
 func (m *Model) replaceAutomation(id string, fn func(*Automation)) {
@@ -64,9 +65,9 @@ func (m *Model) ToggleEnabled(id string) {
 				if auto.Enabled {
 					msgKey = "routines.disableFailed"
 				}
-				msg := fill(msgKey, "name", auto.Name, "error", errorText(err))
+				msg := fill(msgKey, "name", auto.Name, "error", kit.ErrorText(err))
 				m.Notice.Set(msg)
-				m.toastNow("error", msg)
+				kit.Toast(m.ctx, "error", msg)
 			} else {
 				m.Notice.Set("")
 				m.Refresh()
@@ -102,7 +103,7 @@ func (m *Model) RunNow(id string) {
 		m.post(func() {
 			if err != nil {
 				m.Notice.Set("")
-				m.toastNow("error", fill("routines.runFailed", "name", auto.Name, "error", errorText(err)))
+				kit.Toast(m.ctx, "error", fill("routines.runFailed", "name", auto.Name, "error", kit.ErrorText(err)))
 			} else {
 				status := reply.Status
 				if status == "" {
@@ -154,7 +155,7 @@ func (m *Model) DeleteCurrent() {
 		m.post(func() {
 			m.DeleteOpen.Set(false)
 			if err != nil {
-				m.toastNow("error", fill("routines.deleteFailed", "name", auto.Name, "error", errorText(err)))
+				kit.Toast(m.ctx, "error", fill("routines.deleteFailed", "name", auto.Name, "error", kit.ErrorText(err)))
 			} else {
 				m.Selected.Set("")
 				m.Notice.Set("")
@@ -337,7 +338,7 @@ func (m *Model) SubmitComposer() {
 			err := m.do(ctx, "routine.create", args, &reply)
 			m.post(func() {
 				if err != nil {
-					m.FormErr.Set(fill("routines.createFailed", "error", errorText(err)))
+					m.FormErr.Set(fill("routines.createFailed", "error", kit.ErrorText(err)))
 				} else {
 					m.ComposerOpen.Set(false)
 					m.FormErr.Set("")
@@ -379,7 +380,7 @@ func (m *Model) SubmitComposer() {
 		}
 		m.post(func() {
 			if err != nil {
-				m.FormErr.Set(fill("routines.updateFailed", "name", auto.Name, "error", errorText(err)))
+				m.FormErr.Set(fill("routines.updateFailed", "name", auto.Name, "error", kit.ErrorText(err)))
 			} else {
 				m.ComposerOpen.Set(false)
 				m.FormErr.Set("")
@@ -454,7 +455,7 @@ func (m *Model) SaveEngineFromPicker() {
 		}, nil)
 		m.post(func() {
 			if err != nil {
-				m.PickErr.Set(fill("routines.engineFailed", "error", errorText(err)))
+				m.PickErr.Set(fill("routines.engineFailed", "error", kit.ErrorText(err)))
 			} else {
 				m.EnginePickOpen.Set(false)
 				m.PickErr.Set("")

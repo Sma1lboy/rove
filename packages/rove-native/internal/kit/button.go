@@ -7,6 +7,7 @@ import (
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
 	"rove-native/internal/state"
+	"rove-native/internal/theme"
 )
 
 // IconButtonProps describes a round, clear icon button. Key, Label and OnClick
@@ -117,7 +118,16 @@ const (
 	Neutral Tone = iota
 	Primary
 	Danger
+	DangerQuiet // outlined, red text
 )
+
+// PrimaryIf marks the chosen one of a row of buttons.
+func PrimaryIf(on bool) Tone {
+	if on {
+		return Primary
+	}
+	return Neutral
+}
 
 // ButtonProps describes a text button. Key, Label and OnClick are required.
 type ButtonProps struct {
@@ -159,7 +169,7 @@ func Button(app *state.App, p ButtonProps) ui.Element {
 			return pal.Inset
 		}),
 		s.BorderColor(func() s.Color {
-			if p.Tone == Neutral {
+			if p.Tone == Neutral || p.Tone == DangerQuiet {
 				return app.Palette.Get().Line
 			}
 			return s.Transparent
@@ -190,6 +200,9 @@ func Button(app *state.App, p ButtonProps) ui.Element {
 				if p.Tone == Neutral {
 					return pal.Ink
 				}
+				if p.Tone == DangerQuiet {
+					return pal.Error
+				}
 				return pal.Paper
 			}),
 		)
@@ -197,14 +210,31 @@ func Button(app *state.App, p ButtonProps) ui.Element {
 	return el
 }
 
-// Link is an inline text action.
-func Link(app *state.App, key string, label func() string, onClick func()) ui.Element {
+// Link is an inline text action, in the accent colour unless color says other.
+func Link(app *state.App, key string, label func() string, onClick func(), color ...func(theme.Palette) s.Color) ui.Element {
 	sz := Type(app)
-	el := ui.Button(label).Key(key).Label(label).OnClick(onClick)
-	el.Style(
-		s.Padding(0), s.NoShrink(true), s.BorderWidth(0), s.Cursor(s.CursorPointer),
-		s.FontSize(sz.Meta), s.FontWeight(s.Medium), s.Background(s.Transparent),
-		s.TextColor(func() s.Color { return app.Palette.Get().Accent }),
-	)
-	return el
+	hovered := ui.NewSignal(false)
+	return ui.Box().Style(
+		s.Padding(4, 6), s.Radius(6), s.NoShrink(true), s.Cursor(s.CursorPointer),
+		s.Background(func() s.Color {
+			if hovered.Get() {
+				return app.Palette.Get().Hover
+			}
+			return s.Transparent
+		}),
+	).Key(key).Role(ui.RoleButton).Label(label).Focusable().OnHover(hovered.Set).OnClick(onClick).Children(func() {
+		ui.Text(label).Style(s.FontSize(sz.Meta), s.FontWeight(s.Medium), s.SingleLine(true), s.TextColor(func() s.Color {
+			if len(color) > 0 {
+				return color[0](app.Palette.Get())
+			}
+			return app.Palette.Get().Accent
+		}))
+	})
 }
+
+// Ink and Muted are Link colours.
+func Ink(p theme.Palette) s.Color   { return p.Ink }
+func Muted(p theme.Palette) s.Color { return p.Muted }
+
+// Fixed is a label that never changes.
+func Fixed(text string) func() string { return func() string { return text } }

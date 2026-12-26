@@ -12,9 +12,9 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"rove-native/internal/bridge"
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -421,43 +421,6 @@ func (m *Model) setBusy(key string, on bool) {
 
 func (m *Model) BusyKey(key string) bool { return m.Busy.Get()[key] }
 
-func (m *Model) toastNow(kind, msg string) {
-	if m.ctx == nil || msg == "" {
-		return
-	}
-	m.ctx.AddToast(ui.Toast{Type: kind, Title: msg, Timeout: 5 * time.Second})
-}
-
-func errorText(err error) string {
-	if err == nil {
-		return ""
-	}
-	var apiErr *bridge.APIError
-	if ok := asAPIError(err, &apiErr); ok && apiErr != nil {
-		if apiErr.Message != "" {
-			if apiErr.Code != "" {
-				return apiErr.Code + ": " + apiErr.Message
-			}
-			return apiErr.Message
-		}
-		if apiErr.Code != "" {
-			return apiErr.Code
-		}
-	}
-	return err.Error()
-}
-
-func asAPIError(err error, target **bridge.APIError) bool {
-	if err == nil {
-		return false
-	}
-	if e, ok := err.(*bridge.APIError); ok {
-		*target = e
-		return true
-	}
-	return false
-}
-
 func (m *Model) Refresh() {
 	if !m.app.IsOpen() {
 		return
@@ -479,7 +442,7 @@ func (m *Model) Refresh() {
 			m.listBusy = false
 			m.mu.Unlock()
 			if err != nil {
-				m.LoadErr.Set(errorText(err))
+				m.LoadErr.Set(kit.ErrorText(err))
 				if !m.Loaded.Peek() {
 					m.Loaded.Set(true)
 				}
@@ -561,7 +524,7 @@ func (m *Model) RefreshRuns(id string) {
 			}
 			m.RunsLoaded.Set(true)
 			if err != nil {
-				m.RunsErr.Set(errorText(err))
+				m.RunsErr.Set(kit.ErrorText(err))
 				return
 			}
 			m.RunsErr.Set("")
