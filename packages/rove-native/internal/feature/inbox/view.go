@@ -58,7 +58,7 @@ func Overlay(app *state.App, reg *feature.Registry) {
 			s.Background(func() s.Color { return app.Palette.Get().Sidebar }),
 			s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
 			s.Shadow(s.BoxShadow{Y: 16, Blur: 48, Color: s.RGBA(0, 0, 0, 0.5)}),
-		)
+		).OverlayShortcut(0, ui.KeyEscape, m.escape)
 		m.dialog()
 	})
 }
@@ -119,18 +119,17 @@ func (m *Model) shortcuts() {
 			m.confirm.Set(true)
 		}
 	})
-	ui.DynamicOn(func() bool { return m.confirm.Get() || m.peeked.Get() != "" }, func(layered bool) {
-		if !layered {
-			return
-		}
-		ui.Shortcut(0, ui.KeyEscape, func() {
-			if m.confirm.Peek() {
-				m.confirm.Set(false)
-				return
-			}
-			m.closePeek()
-		})
-	})
+}
+
+func (m *Model) escape() {
+	switch {
+	case m.confirm.Peek():
+		m.confirm.Set(false)
+	case m.peeked.Peek() != "":
+		m.closePeek()
+	default:
+		m.hide()
+	}
 }
 
 func (m *Model) body() {

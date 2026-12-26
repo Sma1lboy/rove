@@ -164,7 +164,7 @@ func View(app *state.App, _ *feature.Registry) {
 		})
 	})
 	ui.AfterFrame(func() {
-		if !ns.busyFlag && ns.editor != nil && ns.editor.Valid() {
+		if !ns.busyFlag && !ui.Current().FocusInOverlay() && ns.editor != nil && ns.editor.Valid() {
 			ns.editor.Focus()
 		}
 	})
