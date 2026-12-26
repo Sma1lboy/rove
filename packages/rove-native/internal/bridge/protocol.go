@@ -22,6 +22,8 @@ type envelope struct {
 type APIError struct {
 	Code    string `json:"code"`
 	Message string `json:"message"`
+	Sent    bool   `json:"sent"`
+	Spent   bool   `json:"spent"`
 }
 
 func (e *APIError) Error() string {

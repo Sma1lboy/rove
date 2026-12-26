@@ -14,6 +14,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	st "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/markdown"
 
@@ -34,7 +35,13 @@ const (
 	StatusReady
 	StatusEmpty
 	StatusError
+	StatusTerminal
 )
+
+type unsentSend struct {
+	prompt string
+	once   string
+}
 
 type Entry struct {
 	Key     string
@@ -46,6 +53,7 @@ type Entry struct {
 	Pending bool
 
 	afterIndex int
+	once       string
 }
 
 type session struct {
@@ -54,6 +62,15 @@ type session struct {
 	loaded       bool
 	loading      bool
 	subscribed   bool
+	subscribing  bool
+	subRetrying  bool
+	subErr       string
+	subSeq       int
+	subAttempts  int
+	cancelSub    func()
+	terminal     []string
+	unsent       *unsentSend
+	olderStalled bool
 	cursor       string
 	transcript   *Transcript
 	byIndex      map[int]*Entry
@@ -85,16 +102,23 @@ type Model struct {
 	ErrMsg       *ui.Signal[string]
 	Older        *ui.Signal[string]
 	LoadingOlder *ui.Signal[bool]
+	OlderStalled *ui.Signal[bool]
+	OlderTop     *ui.Signal[bool]
 	Sending      *ui.Signal[bool]
 	Draft        *ui.Signal[string]
 	Attachments  *ui.Signal[[]feature.Attachment]
+	Terminal     *ui.Signal[[]string]
+	SubErr       *ui.Signal[string]
+	SubRetrying  *ui.Signal[bool]
+	themeGen     *ui.Signal[int]
 
-	input    ui.Element
-	editor   *ui.TextAreaElement
-	post     func(func())
-	request  func(ctx context.Context, op string, args any, out any) error
-	md       markdown.Options
-	sendOnce func(taskID, text, once string) (bridge.SendReply, error)
+	input      ui.Element
+	editor     *ui.TextAreaElement
+	post       func(func())
+	request    func(ctx context.Context, op string, args any, out any) error
+	md         markdown.Options
+	sendOnce   func(taskID, text, once string) (bridge.SendReply, error)
+	subBackoff []time.Duration
 }
 
 func (m *Model) do(ctx context.Context, op string, args any, out any) error {
@@ -113,9 +137,16 @@ func New(app *state.App) *Model {
 		ErrMsg:       ui.NewSignal(""),
 		Older:        ui.NewSignal(""),
 		LoadingOlder: ui.NewSignal(false),
+		OlderStalled: ui.NewSignal(false),
+		OlderTop:     ui.NewSignal(false),
 		Sending:      ui.NewSignal(false),
 		Draft:        ui.NewSignal(""),
 		Attachments:  ui.NewSignalFunc([]feature.Attachment(nil), slices.Equal),
+		Terminal:     ui.NewSignalFunc([]string(nil), slices.Equal),
+		SubErr:       ui.NewSignal(""),
+		SubRetrying:  ui.NewSignal(false),
+		themeGen:     ui.NewSignal(0),
+		subBackoff:   []time.Duration{500 * time.Millisecond, time.Second, 2 * time.Second, 4 * time.Second, 8 * time.Second},
 	}
 	m.setMarkdownTheme()
 	app.Client.On("transcript.update", func(raw json.RawMessage) {
@@ -154,9 +185,38 @@ func toolsEqual(a, b []Tool) bool {
 	return true
 }
 
+func chatMarkdownTheme(p theme.Palettes) *markdown.Theme {
+	th := theme.MarkdownTheme(p.Light, p.Dark)
+	th.FontSize = 13
+	th.LineHeight = 1.5
+	th.CodeSize = 12.0 / 13.0
+	th.InlineCodeSize = 12.0 / 13.0
+	for i := range th.Headings {
+		th.Headings[i].Size = 1
+		th.Headings[i].Weight = st.Semibold
+		th.Headings[i].Rule = false
+		th.Headings[i].Top = 0.9
+		th.Headings[i].Bottom = 0.55
+	}
+	return th
+}
+
 func (m *Model) setMarkdownTheme() {
 	p := m.app.Palettes.Peek()
-	m.md.Theme = theme.MarkdownTheme(p.Light, p.Dark)
+	m.md.Theme = chatMarkdownTheme(p)
+}
+
+func (m *Model) applyPalettes(p theme.Palettes) {
+	m.md.Theme = chatMarkdownTheme(p)
+	m.themeGen.Set(m.themeGen.Peek() + 1)
+}
+
+func (m *Model) after(d time.Duration, fn func()) func() {
+	if m.ctx != nil {
+		return m.ctx.After(d, func() { m.dispatch(fn) })
+	}
+	timer := time.AfterFunc(d, func() { m.dispatch(fn) })
+	return func() { timer.Stop() }
 }
 
 func (m *Model) session(id string) *session {
@@ -188,9 +248,14 @@ func (m *Model) show(s *session) {
 		m.ErrMsg.Set("")
 		m.Older.Set("")
 		m.LoadingOlder.Set(false)
+		m.OlderStalled.Set(false)
+		m.OlderTop.Set(false)
 		m.Sending.Set(false)
 		m.Draft.Set("")
 		m.Attachments.Set(nil)
+		m.Terminal.Set(nil)
+		m.SubErr.Set("")
+		m.SubRetrying.Set(false)
 		m.Entries.Set(nil)
 		return
 	}
@@ -209,11 +274,15 @@ func (m *Model) project(s *session, draft bool) {
 	m.ErrMsg.Set(s.errMsg)
 	m.Older.Set(s.older)
 	m.LoadingOlder.Set(s.loadingOlder)
+	m.OlderStalled.Set(s.olderStalled)
 	m.Sending.Set(s.sending)
 	if draft {
 		m.Draft.Set(s.draft)
 	}
 	m.Attachments.Set(s.attachments)
+	m.Terminal.Set(s.terminal)
+	m.SubErr.Set(s.subErr)
+	m.SubRetrying.Set(s.subRetrying)
 	m.Entries.Set(s.entries)
 }
 
@@ -222,7 +291,7 @@ func (m *Model) ensureLoaded(s *session) {
 		return
 	}
 	if s.loaded {
-		if !s.subscribed {
+		if !s.subscribed && !s.subscribing {
 			m.subscribe(s)
 		}
 		return
@@ -256,10 +325,12 @@ func (m *Model) Select(id string) {
 					e.Done.Set(true)
 				}
 			}
-			if s.subscribed && m.app.IsOpen() {
+			hadSub := s.subscribed || s.subscribing
+			m.resetSubscribe(s)
+			s.subErr = ""
+			if hadSub && m.app.IsOpen() {
 				go m.unsubscribe(old)
 			}
-			s.subscribed = false
 		}
 	}
 	m.taskID = id
@@ -268,6 +339,7 @@ func (m *Model) Select(id string) {
 		return
 	}
 	s := m.session(id)
+	s.olderStalled = false
 	if !s.loaded && !s.loading {
 		s.status = StatusLoading
 		s.errMsg = ""
@@ -289,13 +361,16 @@ func (m *Model) Retry() {
 	}
 	s.gen++
 	m.stopSettle(s)
+	m.resetSubscribe(s)
 	s.loaded = false
 	s.loading = false
-	s.subscribed = false
+	s.subErr = ""
+	s.terminal = nil
 	s.status = StatusLoading
 	s.errMsg = ""
 	s.cursor = ""
 	s.older = ""
+	s.olderStalled = false
 	s.byIndex = map[int]*Entry{}
 	s.entries = nil
 	s.transcript = NewTranscript()
@@ -353,19 +428,34 @@ func (m *Model) applyRead(read bridge.TranscriptRead) {
 
 func (m *Model) applyReadTo(s *session, read bridge.TranscriptRead) {
 	m.stopSettle(s)
+	m.resetSubscribe(s)
+	s.subErr = ""
 	s.transcript = NewTranscript()
 	s.byIndex = map[int]*Entry{}
 	s.loading = false
 	s.loaded = true
 	s.errMsg = ""
+	if read.Source == "terminal" {
+		s.cursor = ""
+		s.older = ""
+		s.olderStalled = false
+		s.terminal = tailOf(read.Terminal)
+		s.status = StatusTerminal
+		m.rebuild(s)
+		m.publish(s)
+		m.subscribe(s)
+		return
+	}
 	if read.Source != "history" || read.History == nil {
 		s.cursor = ""
 		s.older = ""
+		s.terminal = nil
 		s.status = StatusEmpty
 		m.rebuild(s)
 		m.publish(s)
 		return
 	}
+	s.terminal = nil
 	s.transcript.Merge(read.History.Messages, read.History.FirstIndex)
 	s.cursor = deref(read.Cursor)
 	if read.OlderCursor != nil {
@@ -386,11 +476,43 @@ func (m *Model) applyReadTo(s *session, read bridge.TranscriptRead) {
 	m.subscribe(s)
 }
 
-func (m *Model) subscribe(s *session) {
-	if s == nil || s.id == "" || s.subscribed {
+func tailOf(t *bridge.TerminalTail) []string {
+	if t == nil || len(t.Tail) == 0 {
+		return nil
+	}
+	return append([]string(nil), t.Tail...)
+}
+
+func (m *Model) resetSubscribe(s *session) {
+	if s == nil {
 		return
 	}
-	s.subscribed = true
+	s.subSeq++
+	if s.cancelSub != nil {
+		s.cancelSub()
+		s.cancelSub = nil
+	}
+	s.subscribed = false
+	s.subscribing = false
+	s.subRetrying = false
+	s.subAttempts = 0
+}
+
+func (m *Model) subscribe(s *session) {
+	if s == nil || s.id == "" || s.subscribed || s.subscribing {
+		return
+	}
+	m.resetSubscribe(s)
+	s.subErr = ""
+	s.subscribing = true
+	m.publish(s)
+	m.attemptSubscribe(s, s.subSeq)
+}
+
+func (m *Model) attemptSubscribe(s *session, seq int) {
+	if s == nil || seq != s.subSeq || s.id == "" {
+		return
+	}
 	id := s.id
 	cursor := s.cursor
 	go func() {
@@ -400,8 +522,66 @@ func (m *Model) subscribe(s *session) {
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		_ = m.do(ctx, "transcript.subscribe", args, nil)
+		err := m.do(ctx, "transcript.subscribe", args, nil)
+		m.dispatch(func() { m.finishSubscribe(s, seq, err) })
 	}()
+}
+
+func (m *Model) finishSubscribe(s *session, seq int, err error) {
+	if s == nil || seq != s.subSeq {
+		return
+	}
+	if err == nil {
+		s.subscribing = false
+		s.subscribed = true
+		s.subRetrying = false
+		s.subAttempts = 0
+		s.subErr = ""
+		s.cancelSub = nil
+		m.publish(s)
+		return
+	}
+	s.subscribed = false
+	s.subErr = errorText(err)
+	if permanentSubscribeError(err) || s.subAttempts >= len(m.subBackoff) {
+		s.subscribing = false
+		s.subRetrying = false
+		m.publish(s)
+		return
+	}
+	delay := m.subBackoff[s.subAttempts]
+	s.subAttempts++
+	s.subRetrying = true
+	m.publish(s)
+	s.cancelSub = m.after(delay, func() {
+		s.cancelSub = nil
+		if seq == s.subSeq {
+			m.attemptSubscribe(s, seq)
+		}
+	})
+}
+
+func permanentSubscribeError(err error) bool {
+	var api *bridge.APIError
+	if !errors.As(err, &api) {
+		return false
+	}
+	switch api.Code {
+	case "TASK_NOT_FOUND", "NOT_FOUND", "FORBIDDEN", "BAD_ARGS", "UNKNOWN_OP", "UNKNOWN_MACHINE":
+		return true
+	}
+	return false
+}
+
+func (m *Model) Resubscribe() {
+	s := m.current()
+	if s == nil || !s.loaded {
+		return
+	}
+	m.resetSubscribe(s)
+	s.subErr = ""
+	m.publish(s)
+	m.subscribe(s)
 }
 
 func (m *Model) reconnect() {
@@ -409,12 +589,16 @@ func (m *Model) reconnect() {
 	if s == nil {
 		return
 	}
+	m.resetSubscribe(s)
+	s.subErr = ""
 	if s.loaded {
-		s.subscribed = false
+		m.publish(s)
 		m.subscribe(s)
 		return
 	}
 	if !s.loading {
+		s.status = StatusLoading
+		m.publish(s)
 		m.startLoad(s)
 	}
 }
@@ -430,10 +614,25 @@ func (m *Model) applyUpdate(ev bridge.TranscriptUpdate) {
 		}
 		s = m.session(ev.TaskID)
 	}
+	if ev.Source == "terminal" {
+		m.stopSettle(s)
+		s.transcript = NewTranscript()
+		s.byIndex = map[int]*Entry{}
+		s.terminal = tailOf(ev.Terminal)
+		s.cursor = ""
+		s.older = ""
+		s.status = StatusTerminal
+		s.loaded = true
+		s.errMsg = ""
+		m.rebuild(s)
+		m.publish(s)
+		return
+	}
 	if ev.Reset {
 		m.stopSettle(s)
 		s.transcript = NewTranscript()
 		s.byIndex = map[int]*Entry{}
+		s.terminal = nil
 		s.errMsg = ""
 		if ev.Source == "history" && ev.History != nil {
 			s.transcript.Merge(ev.History.Messages, ev.History.FirstIndex)
@@ -460,6 +659,7 @@ func (m *Model) applyUpdate(ev bridge.TranscriptUpdate) {
 		return
 	}
 	if ev.Source == "history" && ev.History != nil {
+		s.terminal = nil
 		s.transcript.Merge(ev.History.Messages, ev.History.FirstIndex)
 		if ev.Cursor != nil {
 			s.cursor = *ev.Cursor
@@ -572,9 +772,13 @@ func (m *Model) reconcilePending(s *session) {
 				break
 			}
 		}
-		if !matched {
-			keep = append(keep, p)
+		if matched {
+			if p.once != "" && s.unsent != nil && s.unsent.once == p.once {
+				s.unsent = nil
+			}
+			continue
 		}
+		keep = append(keep, p)
 	}
 	s.pending = keep
 }
@@ -602,6 +806,12 @@ func (m *Model) Send() {
 		}
 		prompt = b.String()
 	}
+	once := newOnce()
+	if s.unsent != nil && s.unsent.prompt == prompt {
+		once = s.unsent.once
+	} else {
+		s.unsent = nil
+	}
 	s.draft = ""
 	s.sending = true
 	s.attachments = nil
@@ -617,12 +827,12 @@ func (m *Model) Send() {
 		Tools:      ui.NewSignalFunc([]Tool(nil), toolsEqual),
 		Pending:    true,
 		afterIndex: s.transcript.MaxIndex(),
+		once:       once,
 	}
 	s.pending = append(s.pending, p)
 	m.rebuild(s)
 	m.publish(s)
 	id := s.id
-	once := newOnce()
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
 		defer cancel()
@@ -633,13 +843,38 @@ func (m *Model) Send() {
 		} else {
 			err = m.do(ctx, "tab.send", map[string]any{"taskId": id, "prompt": prompt, "once": once}, &reply)
 		}
-		m.dispatch(func() { m.finishSend(s, p, text, attachments, reply, err) })
+		m.dispatch(func() { m.finishSend(s, p, text, prompt, once, attachments, reply, err) })
 	}()
 }
 
-func (m *Model) finishSend(s *session, p *Entry, text string, attachments []feature.Attachment, reply bridge.SendReply, err error) {
+func restoreDraft(live, text string) string {
+	trimmed := strings.TrimRightFunc(live, func(r rune) bool {
+		return r == ' ' || r == '\t' || r == '\r' || r == '\n'
+	})
+	if trimmed == "" {
+		return text
+	}
+	return trimmed + "\n" + text
+}
+
+func uncertainSendError(err error) bool {
+	var api *bridge.APIError
+	if errors.As(err, &api) {
+		switch api.Code {
+		case "UNCONFIRMED":
+			return true
+		case "NOT_CONNECTED":
+			return api.Sent
+		}
+		return false
+	}
+	return errors.Is(err, context.DeadlineExceeded)
+}
+
+func (m *Model) finishSend(s *session, p *Entry, text, prompt, once string, attachments []feature.Attachment, reply bridge.SendReply, err error) {
 	s.sending = false
 	if err == nil && (reply.Delivered || reply.Queued) {
+		s.unsent = nil
 		m.publish(s)
 		return
 	}
@@ -652,18 +887,51 @@ func (m *Model) finishSend(s *session, p *Entry, text string, attachments []feat
 		}
 	}
 	if !found {
+		if s.unsent != nil && s.unsent.once == once {
+			s.unsent = nil
+		}
 		m.publish(s)
 		return
 	}
 	m.rebuild(s)
-	if s.draft == "" {
-		s.draft = text
-		if s.id == m.taskID && m.Draft.Peek() == "" {
-			m.Draft.Set(text)
+	if err != nil {
+		if uncertainSendError(err) {
+			nextOnce := once
+			var api *bridge.APIError
+			if errors.As(err, &api) && api.Spent {
+				nextOnce = newOnce()
+			}
+			s.unsent = &unsentSend{prompt: prompt, once: nextOnce}
+		} else {
+			s.unsent = nil
 		}
+	} else {
+		s.unsent = nil
 	}
-	if len(attachments) > 0 && len(s.attachments) == 0 {
-		s.attachments = attachments
+	live := s.draft
+	if s.id == m.taskID {
+		live = m.Draft.Peek()
+	}
+	restored := restoreDraft(live, text)
+	s.draft = restored
+	if s.id == m.taskID {
+		m.Draft.Set(restored)
+	}
+	if len(attachments) > 0 {
+		merged := append([]feature.Attachment(nil), attachments...)
+		for _, a := range s.attachments {
+			seen := false
+			for _, b := range merged {
+				if b.Path == a.Path {
+					seen = true
+					break
+				}
+			}
+			if !seen {
+				merged = append(merged, a)
+			}
+		}
+		s.attachments = merged
 	}
 	m.publish(s)
 	reason := ""
@@ -674,7 +942,7 @@ func (m *Model) finishSend(s *session, p *Entry, text string, attachments []feat
 	}
 	msg := i18n.T("chat.sendFailed")
 	if reason != "" {
-		msg += ": " + reason
+		msg += reason
 	}
 	if s.id != m.taskID {
 		if title := m.sessionTitle(s.id); title != "" {
@@ -699,6 +967,8 @@ func (m *Model) LoadOlder() {
 		return
 	}
 	s.loadingOlder = true
+	s.olderStalled = false
+	m.OlderTop.Set(false)
 	m.publish(s)
 	older := s.older
 	id := s.id
@@ -716,8 +986,9 @@ func (m *Model) LoadOlder() {
 			}
 			s.loadingOlder = false
 			if err != nil {
+				s.olderStalled = true
 				m.publish(s)
-				m.toast(i18n.T("chat.loadFailed") + ": " + errorText(err))
+				m.toast(i18n.T("chat.loadOlderFailed") + errorText(err))
 				return
 			}
 			if read.History != nil {
