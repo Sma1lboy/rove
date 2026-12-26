@@ -73,6 +73,16 @@ const themedColours: Plugin = {
   },
 }
 
+const scriptsNotPreloads: Plugin = {
+  name: "scripts-not-preloads",
+  apply: "build",
+  transformIndexHtml: {
+    order: "post",
+    handler: (html) =>
+      html.replace(/<link rel="modulepreload"([^>]*) href=("[^"]+")>/g, '<script type="module"$1 src=$2></script>'),
+  },
+}
+
 const bridge = process.env.ROVE_BRIDGE_URL ?? "ws://127.0.0.1:7878"
 const bridgeHttp = bridge.replace(/^ws/, "http")
 
@@ -89,7 +99,7 @@ export default defineConfig({
     },
   },
   define: { __ROVE_WEB_BUILD__: JSON.stringify(webBuild) },
-  plugins: [woff2Only, lazyI18n, buildId, themedColours, react(), tailwindcss()],
+  plugins: [woff2Only, lazyI18n, buildId, themedColours, scriptsNotPreloads, react(), tailwindcss()],
   worker: { format: "es" },
   build: {
     outDir: "dist",

@@ -1,5 +1,5 @@
 import type { BridgeClient } from "../bridge.ts"
-import { CHUNK_RELOAD_AT, loadingOutsideBuild } from "../lib/chunk-load.ts"
+import { CHUNK_RELOAD_AT, loadingOutsideBuild, reloadPage } from "../lib/chunk-load.ts"
 import { bridgeFetch } from "../relay/relay-transport.ts"
 
 const RELOADED_FOR = "rove-web.reloadedFor"
@@ -76,7 +76,7 @@ export function browserDeps(offer?: (reload: () => void) => void): VersionWatchD
   try {
     storage = window.sessionStorage
   } catch {}
-  const reload = () => window.location.reload()
+  const reload = () => void reloadPage()
   const reachable = () => pageAnswers(window.location.href)
   const build: BuildWatch | undefined =
     ownBuild && offer
