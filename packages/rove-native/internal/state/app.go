@@ -44,13 +44,14 @@ type Prefs struct {
 	ThemeDark           string
 	FocusAccent         string
 	UIFontSize          float64
+	WorkingBorder       string
+	KeyHints            bool
+	RailFoldShowsActive bool
 	MonoFont            string
 	TermFontSize        float64
 	TermFontWeight      int
 	TermLineHeight      float64
 	TermLetterSpacing   float64
-	KeyHints            bool
-	RailFoldShowsActive bool
 	TabStrip            string
 	SplitStyle          string
 	ScrollbackRows      int
@@ -202,12 +203,13 @@ func New(cfg bridge.Config, localeOverride string, initialPage ...string) *App {
 			Locale:              "zh",
 			ThemeMode:           "auto",
 			UIFontSize:          defaultUIFontSize,
+			WorkingBorder:       defaultWorkingBorder,
+			KeyHints:            defaultKeyHints,
+			RailFoldShowsActive: true,
 			TermFontSize:        defaultTermFontSize,
 			TermFontWeight:      defaultTermFontWeight,
 			TermLineHeight:      defaultTermLineHeight,
 			TermLetterSpacing:   defaultTermLetterSpacing,
-			KeyHints:            true,
-			RailFoldShowsActive: true,
 			TabStrip:            defaultTabStrip,
 			SplitStyle:          defaultSplitStyle,
 			ScrollbackRows:      defaultScrollbackRows,
@@ -789,6 +791,8 @@ func (a *App) fetchTabs(payload Payload) {
 
 const (
 	defaultUIFontSize        = 14.0
+	defaultWorkingBorder     = "flow"
+	defaultKeyHints          = true
 	defaultTermFontSize      = 15.0
 	defaultTermFontWeight    = 400
 	defaultTermLineHeight    = 115.0
@@ -859,6 +863,14 @@ func prefBool(raw map[string]json.RawMessage, key string, fallback bool) bool {
 	return value
 }
 
+func workingBorderFrom(raw map[string]json.RawMessage) string {
+	value := prefString(raw, "workingBorder")
+	if value == "flow" || value == "still" {
+		return value
+	}
+	return defaultWorkingBorder
+}
+
 func prefInt(raw map[string]json.RawMessage, key string, fallback int) int {
 	data, ok := raw[key]
 	if !ok || len(data) == 0 {
@@ -893,13 +905,14 @@ func PrefsFrom(reply bridge.PrefsReply) Prefs {
 		ThemeDark:           reply.String("themeDark"),
 		FocusAccent:         reply.String("focusAccent"),
 		UIFontSize:          uiFontSizeFrom(reply.Prefs),
+		WorkingBorder:       workingBorderFrom(reply.Prefs),
+		KeyHints:            prefBool(reply.Prefs, "keyHints", defaultKeyHints),
+		RailFoldShowsActive: prefBool(reply.Prefs, "railFoldShowsActive", true),
 		MonoFont:            prefString(reply.Prefs, "monoFont"),
 		TermFontSize:        termFontSizeFrom(reply.Prefs),
 		TermFontWeight:      termFontWeightFrom(reply.Prefs),
 		TermLineHeight:      prefFloat(reply.Prefs, "termLineHeight", defaultTermLineHeight),
 		TermLetterSpacing:   prefFloat(reply.Prefs, "termLetterSpacing", defaultTermLetterSpacing),
-		KeyHints:            prefBool(reply.Prefs, "keyHints", true),
-		RailFoldShowsActive: prefBool(reply.Prefs, "railFoldShowsActive", true),
 		TabStrip:            prefChoice(reply.Prefs, "tabStrip", defaultTabStrip, "never", "multipleOnly", "always"),
 		SplitStyle:          prefChoice(reply.Prefs, "splitStyle", defaultSplitStyle, "box", "line", "rail", "rule"),
 		ScrollbackRows:      prefInt(reply.Prefs, "scrollbackRows", defaultScrollbackRows),

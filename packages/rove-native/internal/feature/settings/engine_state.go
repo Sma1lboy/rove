@@ -2,6 +2,7 @@ package settings
 
 import (
 	"context"
+	"maps"
 	"strings"
 	"sync"
 	"time"
@@ -9,6 +10,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/i18n"
+	"rove-native/internal/icons"
 	"rove-native/internal/state"
 )
 
@@ -98,6 +100,8 @@ type engineState struct {
 	err              *ui.Signal[string]
 	order            *ui.Signal[[]string]
 	expanded         *ui.Signal[string]
+	absentOpen       *ui.Signal[bool]
+	iconSet          *ui.Signal[map[string]icons.EngineIcon]
 	editOpen         *ui.Signal[bool]
 	editKind         *ui.Signal[string]
 	editID           *ui.Signal[string]
@@ -121,12 +125,16 @@ func enginesFor(m *model) *engineState {
 
 func newEngineState(app *state.App) *engineState {
 	return &engineState{
-		app:              app,
-		data:             ui.NewSignalFunc(enginesData{}, nil),
-		loaded:           ui.NewSignal(0),
-		err:              ui.NewSignal(""),
-		order:            ui.NewSignalFunc([]string(nil), nil),
-		expanded:         ui.NewSignal(""),
+		app:        app,
+		data:       ui.NewSignalFunc(enginesData{}, nil),
+		loaded:     ui.NewSignal(0),
+		err:        ui.NewSignal(""),
+		order:      ui.NewSignalFunc([]string(nil), nil),
+		expanded:   ui.NewSignal(""),
+		absentOpen: ui.NewSignal(false),
+		iconSet: ui.NewSignalFunc(map[string]icons.EngineIcon{}, func(a, b map[string]icons.EngineIcon) bool {
+			return maps.EqualFunc(a, b, func(x, y icons.EngineIcon) bool { return x.SVG == y.SVG && x.Img == y.Img })
+		}),
 		editOpen:         ui.NewSignal(false),
 		editKind:         ui.NewSignal(""),
 		editID:           ui.NewSignal(""),
@@ -146,6 +154,7 @@ func (es *engineState) ensure() {
 	es.started = true
 	es.mu.Unlock()
 	go es.load()
+	go es.loadIcons()
 }
 
 func (es *engineState) onOpen() {
@@ -154,7 +163,30 @@ func (es *engineState) onOpen() {
 	es.mu.Unlock()
 	if started {
 		go es.load()
+		go es.loadIcons()
 	}
+}
+
+func (es *engineState) loadIcons() {
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	var reply struct {
+		Engines []struct {
+			ID   string               `json:"id"`
+			Icon *icons.RawEngineIcon `json:"icon"`
+		} `json:"engines"`
+	}
+	if err := es.app.Client.Request(ctx, "engines.list", map[string]any{"all": true}, &reply); err != nil {
+		return
+	}
+	all := make(map[string]icons.EngineIcon, len(reply.Engines))
+	for _, engine := range reply.Engines {
+		icon := icons.ParseEngineIcon(engine.Icon)
+		if engine.ID != "" && (icon.SVG != nil || icon.Img != nil) {
+			all[engine.ID] = icon
+		}
+	}
+	es.app.Post(func() { es.iconSet.Set(all) })
 }
 
 func (es *engineState) load() {
