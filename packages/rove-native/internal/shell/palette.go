@@ -141,7 +141,10 @@ func paletteIndex(id string) int {
 
 func paletteRows(app *state.App, reg *feature.Registry) []paletteRow {
 	cmds := reg.Commands()
-	surface := string(keys.CurrentSurface(app, reg))
+	surface := app.PaletteSurface.Peek()
+	if surface == "" {
+		surface = string(keys.CurrentSurface(app, reg))
+	}
 	out := make([]paletteRow, 0, len(cmds))
 	store := keys.For(app)
 	for i, cmd := range cmds {
@@ -704,7 +707,7 @@ func commandPalette(app *state.App, reg *feature.Registry) {
 		)
 		panel.Label(func() string { return i18n.T("shell.cmdPalette") }).Style(
 			s.Width(620), s.MaxWidth(s.Percent(100)), s.MaxHeight(s.Percent(76)),
-			s.Padding(24), s.Gap(8), s.Radius(12),
+			s.Padding(24), s.Gap(16), s.Radius(12),
 			s.Background(func() s.Color { return app.Palette.Get().Sidebar }),
 			s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
 			s.Shadow(s.BoxShadow{Y: 12, Blur: 40, Color: s.RGBA(0, 0, 0, 0.25)}),
@@ -822,7 +825,7 @@ func commandPalette(app *state.App, reg *feature.Registry) {
 				EstimatedRowHeight(33).
 				RowStyle(s.Of(s.Padding(0), s.Background(s.Transparent))).
 				Label(func() string { return i18n.T("shell.paletteLabel") }).
-				Style(s.MaxHeight(func() float32 { return sz.Body() * 19 }), s.MinHeight(0), s.Width(s.Fill), s.Padding(4, 0, 4, 0))
+				Style(s.MaxHeight(func() float32 { return sz.Body() * 34.2 }), s.MinHeight(0), s.Width(s.Fill), s.Padding(4, 0, 4, 0))
 			listView.Scrollbars(false)
 			listView.Children(func() {
 				ui.Text(func() string { return i18n.T("shell.paletteEmpty") }).Role(ui.RoleStatus).Style(

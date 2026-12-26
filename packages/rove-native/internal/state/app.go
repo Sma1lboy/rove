@@ -146,6 +146,7 @@ type App struct {
 	RightPanel     *ui.Signal[string]
 	SidebarOpen    *ui.Signal[bool]
 	PaletteOpen    *ui.Signal[bool]
+	PaletteSurface *ui.Signal[string]
 	HelpOpen       *ui.Signal[bool]
 	Mods           *ui.Signal[map[string]bool]
 	HoldPlace      func()
@@ -224,6 +225,7 @@ func New(cfg bridge.Config, localeOverride string, initialPage ...string) *App {
 		RightPanel:     ui.NewSignal(""),
 		SidebarOpen:    ui.NewSignal(true),
 		PaletteOpen:    ui.NewSignal(false),
+		PaletteSurface: ui.NewSignal(""),
 		HelpOpen:       ui.NewSignal(false),
 		Mods:           ui.NewSignalFunc(map[string]bool{}, maps.Equal),
 		done:           make(chan struct{}),

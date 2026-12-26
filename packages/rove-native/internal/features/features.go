@@ -74,7 +74,14 @@ func New() *feature.Registry {
 		Title:    func() string { return i18n.T("shell.cmdPalette") },
 		Keywords: "commands palette",
 		Bindings: []string{"palette.open"},
-		Run:      func(app *state.App) { app.PaletteOpen.Set(true) },
+		Run: func(app *state.App) {
+			surface := keys.CurrentSurface(app, r)
+			if surface == keys.SurfaceTerminal {
+				surface = keys.SurfaceSidebar
+			}
+			app.PaletteSurface.Set(string(surface))
+			app.PaletteOpen.Set(true)
+		},
 	})
 	r.AddCommand(feature.Command{
 		ID:       "shell.help",
