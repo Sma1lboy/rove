@@ -10,9 +10,11 @@ import (
 
 	"rove-native/internal/i18n"
 	"rove-native/internal/state"
+	"rove-native/internal/theme"
 )
 
 func statusBar(app *state.App, c *ui.Context) {
+	sz := typeScale(app)
 	late := ui.NewSignal(false)
 	var cancel func()
 	ui.WatchFunc(func() state.ConnStatus { return app.Conn.Get().Status }, func(status, _ state.ConnStatus) {
@@ -69,7 +71,7 @@ func statusBar(app *state.App, c *ui.Context) {
 					return i18n.T("shell.statusConnecting")
 				}
 			}).Style(
-				s.FontSize(12), s.SingleLine(true),
+				s.FontSize(sz.Meta), s.LineHeight(theme.BodyLineHeight), s.SingleLine(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 			)
 		})

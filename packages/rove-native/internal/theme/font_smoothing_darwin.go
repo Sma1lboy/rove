@@ -8,14 +8,6 @@ import (
 	"github.com/ebitengine/purego/objc"
 )
 
-// DisableFontSmoothing turns Core Text's font smoothing off for this process
-// only, matching rove-web's -webkit-font-smoothing: antialiased. MyGo reads
-// AppleFontSmoothing from NSUserDefaults when its text engine starts, so call
-// this first in main before any text is laid out.
-//
-// It sets AppleFontSmoothing=0 in the volatile NSArgumentDomain of this
-// process's standardUserDefaults: nothing is written to disk and no other
-// app sees it. Existing launch arguments are kept.
 func DisableFontSmoothing() {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
