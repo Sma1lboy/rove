@@ -1,0 +1,515 @@
+package settings
+
+import (
+	"strconv"
+	"strings"
+
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+
+	"rove-native/internal/i18n"
+	"rove-native/internal/state"
+)
+
+func init() {
+	registerSection(sectionDef{
+		id:     "keys",
+		icon:   "slash",
+		view:   keysView,
+		search: keysSearch,
+	})
+}
+
+func keysSearch() []searchRow {
+	return []searchRow{
+		{id: "keys.tapPresentation", labelKey: "settings.keys.tapPresentation", hintKey: "settings.keys.tapPresentationHint", keywords: "prefix tap keybindings 前缀 快捷键"},
+		{id: "keys.prefix", labelKey: "settings.keys.prefixTitle", hintKey: "settings.keys.prefixHint", keywords: "prefix key chord keybindings 前缀键 快捷键"},
+		{id: "keys.overrides", labelKey: "settings.keys.overrides", keywords: "keybindings shortcuts chords rebind 快捷键 按键"},
+		{id: "keys.configFile", labelKey: "settings.keys.configFile", hintKey: "settings.keys.note", keywords: "keybindings yaml file config 配置文件 快捷键"},
+	}
+}
+
+func keysView(app *state.App, m *model) {
+	k := keysFor(m)
+	if c := ui.Current(); c != nil {
+		k.ctx = c
+	}
+	k.ensure()
+	ui.Show(func() bool { return k.loaded.Get() == 1 }, func() {
+		keysBody(app, m, k)
+	}, func() {
+		keysStatus(app, k)
+	})
+}
+
+func keysStatus(app *state.App, k *keysState) {
+	ui.Column().Style(s.Width(s.Fill), s.Gap(10)).Children(func() {
+		ui.Show(func() bool { return k.loaded.Get() == 0 }, func() {
+			ui.Text(tr("settings.loading")).Style(
+				s.FontSize(13),
+				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+			)
+		}, func() {
+			ui.Text(func() string { return tf("settings.keys.loadFailed", "error", k.err.Get()) }).Style(
+				s.FontSize(13), s.Wrap(true),
+				s.TextColor(func() s.Color { return app.Palette.Get().Error }),
+			)
+			settingButton(app, "keys-retry", tr("settings.retry"), false, nil, func() {
+				k.err.Set("")
+				k.loaded.Set(0)
+				go k.load()
+			})
+		})
+	})
+}
+
+func keysBody(app *state.App, m *model, k *keysState) {
+	keysRecordDialog(app, k)
+	data := func() kbData { return k.data.Get() }
+	prefixName := func() string {
+		if key := data().Prefix.keyText(); key != "" {
+			return key
+		}
+		return i18n.T("settings.keys.prefixDisabled")
+	}
+	settingGroup(app, "",
+		func() {
+			m.selectRow(app, "keys.tapPresentation", "settings.keys.tapPresentation", "settings.keys.tapPresentationHint",
+				"prefixTap", "local", func() []string { return []string{"local", "guide"} },
+				labelOfT("settings.keys.tapPresentation_"), nil)
+		},
+		func() {
+			settingRow(app, "keys.prefix", func() string {
+				return tf("settings.keys.prefixTitle", "prefix", prefixName())
+			}, func() string {
+				return tf("settings.keys.prefixHint", "prefix", prefixName(), "timeout", strconv.Itoa(int(data().Prefix.TimeoutMs)))
+			}, func() {
+				d := data()
+				strokes := d.Prefix.FirstStrokes
+				if len(strokes) == 0 {
+					keycap(app, "keys-prefix-record", tr("settings.keys.unbound"), false, func() {
+						k.startRecord("prefix.key", "direct")
+					})
+				}
+				for _, stroke := range strokes {
+					st := stroke
+					keycap(app, "keys-prefix:"+st, func() string { return st }, false, func() {
+						k.startRecord("prefix.key", "direct")
+					})
+				}
+				if changed := len(strokes) != 1 || strokes[0] != "ctrl+a"; changed {
+					settingButton(app, "keys-prefix-reset", tr("settings.keys.resetBinding"), false, nil, func() {
+						k.saveReset("prefix.key")
+					})
+				}
+			})
+		},
+	)
+
+	if warnings := data().Warnings; len(warnings) > 0 {
+		rows := make([]func(), 0, len(warnings))
+		for _, w := range warnings {
+			warning := w
+			rows = append(rows, func() {
+				ui.Row().Style(s.Width(s.Fill), s.Padding(10, 14)).Children(func() {
+					ui.Text(func() string { return warning }).Style(
+						s.FontSize(12), s.Wrap(true),
+						s.TextColor(func() s.Color { return app.Palette.Get().Warning }),
+					)
+				})
+			})
+		}
+		settingGroup(app, "settings.keys.warnings", rows...)
+	}
+
+	settingGroup(app, "settings.keys.overrides", func() {
+		rows := func() []kbRow { return k.data.Get().Rows }
+		ui.Show(func() bool { return len(rows()) == 0 }, func() {
+			ui.Row().Style(s.Width(s.Fill), s.Padding(10, 14)).Children(func() {
+				ui.Text(tr("settings.keys.noOverrides")).Style(
+					s.FontSize(12), s.Wrap(true),
+					s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+				)
+			})
+		}, func() {
+			ui.For(rows, func(r kbRow) string { return r.ID }, func(r kbRow) {
+				keysOverrideRow(app, k, r)
+			})
+		})
+	})
+
+	if mods := data().Mods; len(mods) > 0 {
+		rows := make([]func(), 0, len(mods))
+		for _, mod := range mods {
+			item := mod
+			rows = append(rows, func() {
+				ui.Row().Style(s.Width(s.Fill), s.Padding(10, 14), s.Gap(12), s.Align(s.Center)).Children(func() {
+					ui.Text(func() string { return item.Chord }).Style(
+						s.Font("monospace"), s.FontSize(12),
+						s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+					)
+					ui.Text(func() string { return item.Kind + ":" + item.Target }).Style(
+						s.Font("monospace"), s.FontSize(12), s.Grow(1), s.SingleLine(true),
+						s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+					)
+				})
+			})
+		}
+		settingGroup(app, "settings.keys.modChords", rows...)
+	}
+
+	settingGroup(app, "settings.keys.configFile",
+		func() {
+			readOnlyRow(app, "keys.configPath", tr("settings.keys.exists"), nil,
+				func() string { return k.data.Get().Path })
+		},
+		func() {
+			settingRow(app, "keys.configCreate", func() string { return i18n.T("settings.keys.configFile") },
+				func() string {
+					if k.data.Get().Exists {
+						return ""
+					}
+					return i18n.T("settings.keys.notCreated")
+				}, func() {
+					settingButton(app, "keys-create-file", tr("settings.keys.createFile"), true,
+						func() bool { return k.data.Get().Exists }, func() { k.createFile() })
+				})
+		},
+	)
+	ui.Text(tr("settings.keys.note")).Style(
+		s.FontSize(11.5), s.PaddingLeft(14), s.Wrap(true),
+		s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+	)
+}
+
+func keysOverrideRow(app *state.App, k *keysState, row kbRow) {
+	prefixName := func() string {
+		if key := k.data.Get().Prefix.keyText(); key != "" {
+			return key
+		}
+		return i18n.T("settings.keys.prefixDisabled")
+	}
+	settingRow(app, "keys.binding:"+row.ID, func() string { return row.ID }, func() string {
+		d := k.data.Get()
+		var mine *kbRow
+		for i := range d.Rows {
+			if d.Rows[i].ID == row.ID {
+				mine = &d.Rows[i]
+				break
+			}
+		}
+		if mine == nil {
+			return ""
+		}
+		var bits []string
+		if len(mine.Keys) > 0 {
+			bits = append(bits, i18n.T("settings.keys.direct")+": "+strings.Join(mine.Keys, " / "))
+		}
+		if len(mine.PrefixKeys) > 0 {
+			named := make([]string, 0, len(mine.PrefixKeys))
+			for _, stroke := range mine.PrefixKeys {
+				named = append(named, prefixName()+" "+stroke)
+			}
+			bits = append(bits, i18n.T("settings.keys.prefix")+": "+strings.Join(named, " / "))
+		}
+		return strings.Join(bits, " · ")
+	}, func() {
+		if len(row.Keys) > 0 {
+			keycap(app, "keys-record:"+row.ID+":direct", func() string {
+				return i18n.T("settings.keys.direct") + ": " + strings.Join(row.Keys, " / ")
+			}, false, func() {
+				k.startRecord(row.ID, "direct")
+			})
+			smallIconButton(app, "keys-clear:"+row.ID+":direct", "close",
+				func() string { return i18n.T("settings.keys.removeBinding") },
+				func() { k.save(row.ID, "direct", []string{}) })
+		} else {
+			keycap(app, "keys-record:"+row.ID+":direct", tr("settings.keys.unbound"), false, func() {
+				k.startRecord(row.ID, "direct")
+			})
+		}
+		if len(row.PrefixKeys) > 0 {
+			keycap(app, "keys-record:"+row.ID+":prefix", func() string {
+				return i18n.T("settings.keys.prefix") + ": " + strings.Join(row.PrefixKeys, " / ")
+			}, false, func() {
+				k.startRecord(row.ID, "prefix")
+			})
+			smallIconButton(app, "keys-clear:"+row.ID+":prefix", "close",
+				func() string { return i18n.T("settings.keys.removeBinding") },
+				func() { k.save(row.ID, "prefix", []string{}) })
+		} else {
+			keycap(app, "keys-record:"+row.ID+":prefix", tr("settings.keys.recordPrefix"), false, func() {
+				k.startRecord(row.ID, "prefix")
+			})
+		}
+		settingButton(app, "keys-reset:"+row.ID, tr("settings.keys.resetBinding"), false, nil, func() {
+			k.saveReset(row.ID)
+		})
+	})
+}
+
+func keycap(app *state.App, key string, label func() string, active bool, onClick func()) {
+	hovered := ui.NewSignal(false)
+	ui.Row().Style(
+		s.Height(26), s.Padding(0, 8), s.Radius(5), s.Gap(4), s.Align(s.Center),
+		s.Cursor(s.CursorPointer), s.BorderWidth(1),
+		s.BorderColor(func() s.Color {
+			p := app.Palette.Get()
+			if active || hovered.Get() {
+				return p.LineActive
+			}
+			return p.Line
+		}),
+		s.Background(func() s.Color {
+			p := app.Palette.Get()
+			if active {
+				return p.AccentSoft
+			}
+			if hovered.Get() {
+				return p.Hover
+			}
+			return p.Inset
+		}),
+	).OnHover(hovered.Set).OnClick(onClick).Key(key).Role(ui.RoleButton).Label(label).Children(func() {
+		ui.Text(label).Style(
+			s.Font("monospace"), s.FontSize(11.5), s.SingleLine(true),
+			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+		)
+	})
+}
+
+func keysRecordDialog(app *state.App, k *keysState) {
+	ui.Dialog(k.recordOpen, func(panel ui.Element) {
+		panel.Style(
+			s.Width(400), s.MaxWidth(s.Percent(100)), s.Padding(20), s.Gap(12), s.Radius(12),
+			s.Background(func() s.Color { return app.Palette.Get().Sidebar }),
+			s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
+		).Focusable().AutoFocus().OnKey(func(ev ui.KeyEvent) bool {
+			if ev.Key == ui.KeyEscape && ev.Mods == 0 {
+				k.recordOpen.Set(false)
+				return true
+			}
+			chord, ok := chordOfKeyEvent(ev)
+			if !ok {
+				return true
+			}
+			if ev.Mods&ui.Shift != 0 && ev.Mods&^(ui.Shift) != 0 && len(chordKeyName(ev.Key)) == 1 {
+				k.recordErr.Set(tf("settings.keys.recordInvalid", "reason", chord))
+				return true
+			}
+			id := k.recordID.Peek()
+			mode := k.recordMode.Peek()
+			k.recordOpen.Set(false)
+			k.save(id, mode, []string{chord})
+			return true
+		})
+		ui.Text(tr("settings.keys.recordTitle")).Style(
+			s.FontSize(15), s.FontWeight(s.Semibold), s.SingleLine(true),
+			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+		)
+		ui.Text(func() string {
+			mode := k.recordMode.Get()
+			label := i18n.T("settings.keys.direct")
+			if mode == "prefix" {
+				label = i18n.T("settings.keys.prefix")
+			}
+			return k.recordID.Get() + " · " + label
+		}).Style(
+			s.Font("monospace"), s.FontSize(12),
+			s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+		)
+		ui.Text(tr("settings.keys.recordWaiting")).Style(
+			s.FontSize(13), s.Wrap(true),
+			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+		)
+		ui.Show(func() bool { return k.recordErr.Get() != "" }, func() {
+			ui.Text(func() string { return k.recordErr.Get() }).Style(
+				s.FontSize(12), s.Wrap(true),
+				s.TextColor(func() s.Color { return app.Palette.Get().Error }),
+			)
+		}, func() {})
+		ui.Row().Style(s.Width(s.Fill), s.Justify(s.End)).Children(func() {
+			settingButton(app, "keys-record-cancel", tr("settings.cancel"), false, nil, func() {
+				k.recordOpen.Set(false)
+			})
+		})
+	})
+}
+
+func chordKeyName(key ui.Key) string {
+	switch key {
+	case ui.KeyA:
+		return "a"
+	case ui.KeyB:
+		return "b"
+	case ui.KeyC:
+		return "c"
+	case ui.KeyD:
+		return "d"
+	case ui.KeyE:
+		return "e"
+	case ui.KeyF:
+		return "f"
+	case ui.KeyG:
+		return "g"
+	case ui.KeyH:
+		return "h"
+	case ui.KeyI:
+		return "i"
+	case ui.KeyJ:
+		return "j"
+	case ui.KeyK:
+		return "k"
+	case ui.KeyL:
+		return "l"
+	case ui.KeyM:
+		return "m"
+	case ui.KeyN:
+		return "n"
+	case ui.KeyO:
+		return "o"
+	case ui.KeyP:
+		return "p"
+	case ui.KeyQ:
+		return "q"
+	case ui.KeyR:
+		return "r"
+	case ui.KeyS:
+		return "s"
+	case ui.KeyT:
+		return "t"
+	case ui.KeyU:
+		return "u"
+	case ui.KeyV:
+		return "v"
+	case ui.KeyW:
+		return "w"
+	case ui.KeyX:
+		return "x"
+	case ui.KeyY:
+		return "y"
+	case ui.KeyZ:
+		return "z"
+	case ui.Key0:
+		return "0"
+	case ui.Key1:
+		return "1"
+	case ui.Key2:
+		return "2"
+	case ui.Key3:
+		return "3"
+	case ui.Key4:
+		return "4"
+	case ui.Key5:
+		return "5"
+	case ui.Key6:
+		return "6"
+	case ui.Key7:
+		return "7"
+	case ui.Key8:
+		return "8"
+	case ui.Key9:
+		return "9"
+	case ui.KeyMinus:
+		return "-"
+	case ui.KeyEqual:
+		return "="
+	case ui.KeyComma:
+		return ","
+	case ui.KeyPeriod:
+		return "."
+	case ui.KeySlash:
+		return "/"
+	case ui.KeySemicolon:
+		return ";"
+	case ui.KeyQuote:
+		return "'"
+	case ui.KeyBracketLeft:
+		return "["
+	case ui.KeyBracketRight:
+		return "]"
+	case ui.KeyBackslash:
+		return "\\"
+	case ui.KeyBackquote:
+		return "`"
+	case ui.KeySpace:
+		return "space"
+	case ui.KeyEnter:
+		return "enter"
+	case ui.KeyEscape:
+		return "escape"
+	case ui.KeyTab:
+		return "tab"
+	case ui.KeyBackspace:
+		return "backspace"
+	case ui.KeyDelete:
+		return "delete"
+	case ui.KeyInsert:
+		return "insert"
+	case ui.KeyHome:
+		return "home"
+	case ui.KeyEnd:
+		return "end"
+	case ui.KeyPageUp:
+		return "pageup"
+	case ui.KeyPageDown:
+		return "pagedown"
+	case ui.KeyLeft:
+		return "left"
+	case ui.KeyRight:
+		return "right"
+	case ui.KeyUp:
+		return "up"
+	case ui.KeyDown:
+		return "down"
+	case ui.KeyF1:
+		return "f1"
+	case ui.KeyF2:
+		return "f2"
+	case ui.KeyF3:
+		return "f3"
+	case ui.KeyF4:
+		return "f4"
+	case ui.KeyF5:
+		return "f5"
+	case ui.KeyF6:
+		return "f6"
+	case ui.KeyF7:
+		return "f7"
+	case ui.KeyF8:
+		return "f8"
+	case ui.KeyF9:
+		return "f9"
+	case ui.KeyF10:
+		return "f10"
+	case ui.KeyF11:
+		return "f11"
+	case ui.KeyF12:
+		return "f12"
+	}
+	return ""
+}
+
+func chordOfKeyEvent(ev ui.KeyEvent) (string, bool) {
+	name := chordKeyName(ev.Key)
+	if name == "" {
+		return "", false
+	}
+	var mods []string
+	if ev.Mods&ui.Ctrl != 0 {
+		mods = append(mods, "ctrl")
+	}
+	if ev.Mods&ui.Super != 0 {
+		mods = append(mods, "cmd")
+	}
+	if ev.Mods&ui.Alt != 0 {
+		mods = append(mods, "alt")
+	}
+	if ev.Mods&ui.Shift != 0 {
+		mods = append(mods, "shift")
+	}
+	if len(mods) == 0 {
+		return name, true
+	}
+	return strings.Join(append(mods, name), "+"), true
+}
