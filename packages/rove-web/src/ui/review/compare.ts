@@ -15,4 +15,4 @@ export const CMP_DIFF_FILE = "group w-full text-left"
 export const CMP_DIFF_NAME = "min-w-0 truncate group-hover:underline"
 export const CMP_ACTIONS = "flex min-h-7.5 flex-wrap items-center gap-x-4 gap-y-1 pt-1 font-sans text-meta"
 
-export const ATTEMPTS_STRIP = "flex min-w-0 flex-wrap items-center gap-x-4 gap-y-0.5 px-2 py-1 font-sans text-meta"
+export const ATTEMPTS_STRIP = "flex min-w-0 flex-wrap items-center gap-x-4 gap-y-0.5 px-2 py-1 font-sans text-meta touch:gap-y-2"

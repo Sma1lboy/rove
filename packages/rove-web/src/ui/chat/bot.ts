@@ -153,13 +153,13 @@ export const botLookFade = (edge: "top" | "bottom", on: boolean): string =>
   }`
 export const BOT_LOOK_ON = "border-border-strong bg-selected"
 export const BOT_LOOK_GRID = "grid grid-cols-[repeat(auto-fill,minmax(2.625rem,1fr))] gap-2"
-export const BOT_LOOK_SWATCHES = "flex flex-wrap items-center gap-1 py-0.5"
+export const BOT_LOOK_SWATCHES = "flex flex-wrap items-center gap-1 py-0.5 touch:gap-2"
 export const botLookPart = (on: boolean): string =>
   `block aspect-square w-full rounded-item bg-card p-0.5 ${EASE_COLORS} hover:bg-accent active:scale-95 motion-reduce:active:scale-none ${
     on ? "outline-2 outline-border-strong" : "outline-1 outline-border"
   }`
 export const botLookSwatch = (on: boolean): string =>
-  `size-6 flex-none rounded-full ${EASE_COLORS} active:scale-92 motion-reduce:active:scale-none ${
+  `size-6 flex-none rounded-full touch:size-9 ${EASE_COLORS} active:scale-92 motion-reduce:active:scale-none ${
     on ? "outline-2 outline-offset-2 outline-border-strong" : "outline-1 outline-border"
   }`
 

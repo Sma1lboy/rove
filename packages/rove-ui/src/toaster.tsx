@@ -20,11 +20,11 @@ const PILL_LINE = "rounded-[max(var(--radius-overlay),var(--radius-control))] py
 const PILL_BLOCK = "rounded-overlay py-edge-3 pr-edge-3 pl-edge-4"
 const PILL_BASE = `group relative ${PILL_SURFACE} gap-2 transition-opacity duration-120 motion-reduce:transition-none`
 const PILL_BUTTON =
-  "max-w-[45%] flex-none cursor-pointer truncate transition-[color,background-color,scale] duration-120 ease-out motion-reduce:transition-none motion-reduce:active:scale-none focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-ring"
+  "relative max-w-[45%] flex-none cursor-pointer transition-[color,background-color,scale] duration-120 ease-out motion-reduce:transition-none motion-reduce:active:scale-none focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-ring"
 const PILL_ACTION_LOOK =
   "flex-none whitespace-nowrap rounded-control bg-control px-3 py-1 font-sans text-meta leading-4 font-medium text-foreground"
-const PILL_ACTION = `${PILL_BUTTON} ${PILL_ACTION_LOOK} -my-1 hover:bg-selected active:scale-97`
-const PILL_CLOSE = `${PILL_BUTTON} grid size-5 rounded-icon place-items-center text-muted-foreground hover:bg-accent hover:text-foreground active:scale-92`
+const PILL_ACTION = `${PILL_BUTTON} ${PILL_ACTION_LOOK} -my-1 hover:bg-selected active:scale-97 touch:after:absolute touch:after:content-[''] touch:after:-inset-y-2 touch:after:-left-1 touch:after:right-0`
+const PILL_CLOSE = `${PILL_BUTTON} grid size-5 rounded-icon place-items-center text-muted-foreground hover:bg-accent hover:text-foreground active:scale-92 touch:after:absolute touch:after:content-[''] touch:after:-inset-y-2.5 touch:after:-left-1.5 touch:after:-right-3.5`
 const PILL_CLOSE_MARK =
   "grid size-5 flex-none place-items-center rounded-icon text-muted-foreground transition-[color,background-color] duration-120 ease-out motion-reduce:transition-none group-hover:bg-accent group-hover:text-foreground"
 const PILL_TEXT = "min-w-0 flex-1 text-pretty wrap-anywhere"
@@ -90,7 +90,7 @@ export function ToastPill({
       {mark}
       <span className={PILL_TEXT}>{item.text}</span>
       <button type="button" className={PILL_ACTION} onClick={onAction}>
-        {item.action.label}
+        <span className="block min-w-0 truncate">{item.action.label}</span>
       </button>
       <button type="button" className={PILL_CLOSE} onClick={onClose} aria-label={dismissLabel}>
         <Icon name="close" size="xs" />

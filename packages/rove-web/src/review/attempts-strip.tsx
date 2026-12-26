@@ -19,6 +19,7 @@ export function AttemptsStrip({ model, taskId, groupId }: { model: AppModel; tas
           key={row.id}
           variant="pill"
           hit="tight"
+          className="touch:min-h-10"
           aria-current={row.id === taskId}
           onClick={() => model.select(row.id)}
         >
