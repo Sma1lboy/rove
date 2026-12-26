@@ -42,11 +42,17 @@ func Embedded(app *state.App, r *feature.Registry, taskID string, tabID string, 
 			}
 		})
 	}
+	registerSearchShortcuts(app, m)
 	ui.Column().Style(
 		s.Width(s.Fill), s.Height(s.Fill), s.Grow(1), s.MinHeight(0),
 		s.Background(s.Palette.Background),
 	).Children(func() {
-		thread(app, m)
+		chatSearchBar(app, m)
+		ui.Show(func() bool { return searchActive(m) }, func() {
+			chatSearchResults(app, m)
+		}, func() {
+			thread(app, m)
+		})
 		composer(app, m)
 	})
 }
@@ -99,4 +105,14 @@ func AppendTerminalQuote(app *state.App, taskID, tabID, quote string) {
 		m.SetDraft(typed + "\n\n" + quote)
 	}
 	m.focusInput()
+}
+
+func Focus(app *state.App, r *feature.Registry, taskID, tabID string) bool {
+	m := modelFor(app, r)
+	m.SelectTab(taskID, tabID)
+	if m.input.Valid() {
+		m.input.Focus()
+		return true
+	}
+	return false
 }

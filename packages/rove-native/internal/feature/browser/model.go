@@ -19,6 +19,7 @@ import (
 	"rove-native/internal/i18n"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
+	"rove-native/internal/webview"
 )
 
 const (
@@ -140,6 +141,7 @@ type manager struct {
 	path        string
 	ctx         *ui.Context
 	window      *mygo.Window
+	views       webview.Host
 	webSession  *mygo.Session
 	winHooked   bool
 	toastFn     func(msg string, isErr bool)
@@ -449,7 +451,7 @@ func (m *manager) updateTab(t *tabState, fn func(*tabView)) {
 func (m *manager) destroyTab(sess *sessionState, t *tabState) {
 	m.notifyWaiters(t, "load", errors.New("tab is closed"))
 	if t.view != nil {
-		t.view.Close()
+		m.views.Destroy(t.view)
 		t.view = nil
 		t.viewSig.Set(nil)
 	}
@@ -547,16 +549,11 @@ func (m *manager) moveTab(sess *sessionState, id string, to int) {
 }
 
 func viewerFor(m *manager, win *mygo.Window, t *tabState) *mygo.WebView {
-	if m.window == nil && win != nil {
-		m.window = win
-	}
-	if m.window == nil {
+	win = m.views.Attach(win, m.shutdown)
+	if win == nil {
 		return nil
 	}
-	if !m.winHooked {
-		m.winHooked = true
-		m.window.OnClosed(func() { m.shutdown() })
-	}
+	m.window = win
 	if t.view != nil {
 		return t.view
 	}
@@ -564,7 +561,7 @@ func viewerFor(m *manager, win *mygo.Window, t *tabState) *mygo.WebView {
 		m.webSession = mygo.NewSession(browserSession)
 	}
 	light, dark := m.backgrounds()
-	v, err := m.window.NewWebView(mygo.WebViewOptions{
+	v, err := m.views.New(mygo.WebViewOptions{
 		BackgroundColor: fmt.Sprintf("light-dark(%s,%s)", light, dark),
 		Page: mygo.PageOptions{
 			Session:         m.webSession,
@@ -1051,7 +1048,7 @@ func (m *manager) shutdown() {
 		}
 		for _, t := range sess.list() {
 			if t.view != nil {
-				t.view.Close()
+				m.views.Destroy(t.view)
 				t.view = nil
 			}
 		}

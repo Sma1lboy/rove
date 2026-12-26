@@ -1,0 +1,313 @@
+package connectors
+
+import (
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+
+	"rove-native/internal/i18n"
+	"rove-native/internal/state"
+	"rove-native/internal/theme"
+)
+
+func chatName(id string) string {
+	if id == "weixin" {
+		return i18n.T("connectors.weixinName")
+	}
+	return i18n.T("connectors.larkName")
+}
+
+func chatDescription(id string) string {
+	if id == "weixin" {
+		return i18n.T("connectors.weixinDescription")
+	}
+	return i18n.T("connectors.larkDescription")
+}
+
+func chatIcon(id string) string {
+	if id == "weixin" {
+		return "brand-wechat"
+	}
+	return "brand-lark"
+}
+
+func chatCommand(id string) string {
+	return i18n.T("connectors.chatCommand." + id)
+}
+
+func chatCard(app *state.App, m *model, id string, flash bool) ui.Element {
+	v := m.Chats.Peek()
+	row := chatRow(v.Rows, id)
+	return card(app, flash, func() {
+		cardHead(app, chatIcon(id), chatName(id), chatDescription(id))
+		if v.Err != "" {
+			ui.Column().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
+				errorLine(app, v.Err)
+				secondaryButton(app, "chat-retry:"+id, func() string { return i18n.T("connectors.retry") }, nil, m.loadChats)
+			})
+		}
+		if !v.Loaded && v.Err == "" {
+			noteText(app, i18n.T("connectors.loading"))
+		}
+		if v.Loaded && row == nil {
+			noteText(app, i18n.T("connectors.noData"))
+			return
+		}
+		if row == nil {
+			return
+		}
+		name := chatName(id)
+		busy := v.BusyID != ""
+		if !row.Connected {
+			command := v.Notice
+			if command == "" {
+				command = chatCommand(id)
+			}
+			if v.Notice != "" || !row.Connectable {
+				noteText(app, fill("connectors.chatRunInTerminal", "command", command))
+			}
+			if row.Connectable {
+				disabled := func() bool { return busy }
+				label := func() string {
+					if v.BusyID == id {
+						return i18n.T("connectors.chatConnecting")
+					}
+					return fill("connectors.chatSetUp", "name", name)
+				}
+				ui.Row().Style(s.Width(s.Fill), s.Align(s.Start)).Children(func() {
+					primaryButton(app, "chat-connect:"+id, label, disabled, func() { m.chatConnect(id) })
+				})
+				noteText(app, i18n.T("connectors.chatWho"))
+			}
+			if v.Error != "" {
+				errorLine(app, fill("connectors.chatConnectFailed", "message", v.Error))
+			}
+			return
+		}
+		if stateKey, fixKey, down := chatHealth(row); stateKey != "" {
+			stateText := i18n.T(stateKey)
+			tone := "muted"
+			if down {
+				tone = "warning"
+			} else if row.Health != nil && row.Health.State == "receiving" {
+				tone = "success"
+			}
+			ui.Row().Style(s.Gap(8), s.Wrap(true), s.Align(s.Center)).Children(func() {
+				statePill(app, stateText, tone)
+				if fixKey != "" {
+					warningLine(app, fill(fixKey, "app", name, "command", chatCommand(id)))
+				}
+			})
+		}
+		if row.Account != "" {
+			since := ""
+			if row.Since != "" {
+				date := row.Since
+				if len(date) >= 10 {
+					date = date[:10]
+				}
+				since = fill("connectors.chatSince", "date", date)
+			}
+			ui.Column().Style(s.Width(s.Fill), s.Gap(2)).Children(func() {
+				keyValue(app, i18n.T("connectors.chatBot"), row.Account, false)
+				if since != "" {
+					subtleText(app, since)
+				}
+			})
+		}
+		chatBotsRow(app, m, v, row, name, busy)
+		if confirm := m.BotConfirm.Peek(); confirm != nil && confirm.ChatID == id {
+			chatBotConfirmBlock(app, m, v, confirm)
+		}
+		chatAllowRow(app, m, v, row, busy)
+		if row.Tone != nil {
+			chatToneRow(app, m, v, row, id, busy)
+		}
+		if v.Error != "" {
+			errorLine(app, v.Error)
+		}
+		if v.Notice != "" {
+			successLine(app, v.Notice)
+		}
+		ui.Row().Style(s.Wrap(true), s.Gap(8), s.Align(s.Center)).Children(func() {
+			disabled := func() bool { return busy }
+			dangerButton(app, "chat-disconnect:"+id, func() string { return i18n.T("connectors.disconnect") }, disabled, func() {
+				m.updateChats(func(c *chatView) { c.DisconnectID = id; c.Error = "" })
+			})
+		})
+		if v.DisconnectID == id {
+			confirmBlock(app, "chat-disconnect-confirm:"+id,
+				fill("connectors.chatDisconnectBody", "name", name, "command", chatCommand(id)),
+				i18n.T("connectors.disconnect"), busy,
+				func() { m.chatDisconnect(id) },
+				func() { m.updateChats(func(c *chatView) { c.DisconnectID = "" }) })
+		}
+		ui.Row().Style(s.Wrap(true), s.Gap(6), s.Align(s.Center)).Children(func() {
+			noteText(app, i18n.T("connectors.tipBots"))
+			linkButton(app, "chat-tip-bots:"+id, func() string { return i18n.T("connectors.tipBotsGo") }, nil, func() {
+				app.Page.Set("bots")
+			})
+		})
+	})
+}
+
+func chatBotsRow(app *state.App, m *model, v chatView, row *chatStatus, name string, busy bool) {
+	sz := typeScale(app)
+	ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
+		ui.Row().Style(s.Wrap(true), s.Gap(8), s.Align(s.Center)).Children(func() {
+			ui.Text(i18n.T("connectors.chatAnswers")).Style(
+				s.FontSize(sz.Meta), s.NoShrink(true),
+				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+			)
+			if row.BotTaskID != "" {
+				linkButton(app, "chat-open-agent:"+row.ID, func() string { return i18n.T("connectors.chatOpen") }, nil, func() {
+					app.Select(row.BotTaskID)
+				})
+			}
+		})
+		bots := m.chatBots()
+		found := false
+		for _, bot := range bots {
+			if bot.ID == row.BotTaskID {
+				found = true
+				break
+			}
+		}
+		if row.BotTaskID != "" && !found {
+			name := row.BotName
+			if name == "" {
+				name = row.BotTaskID
+			}
+			bots = append(bots, botChoice{ID: row.BotTaskID, Name: name})
+		}
+		ui.Row().Style(s.Wrap(true), s.Gap(6), s.Align(s.Center)).Children(func() {
+			choiceButton(app, "chat-bot-none:"+row.ID, i18n.T("connectors.chatNoBot"), row.BotTaskID == "", busy, func() {
+				m.chatSetBot(row.ID, "")
+			})
+			for _, bot := range bots {
+				b := bot
+				choiceButton(app, "chat-bot:"+row.ID+":"+b.ID, b.Name, row.BotTaskID == b.ID, busy, func() {
+					m.chatSetBot(row.ID, b.ID)
+				})
+			}
+		})
+		if row.BotTaskID == "" {
+			warningLine(app, i18n.T("connectors.chatNoBotNote"))
+		}
+	})
+}
+
+func chatBotConfirmBlock(app *state.App, m *model, v chatView, c *chatBotConfirm) {
+	busy := v.BusyID != ""
+	title := fill("connectors.chatTakeTitle", "name", c.ChatName, "to", c.ToName)
+	body := fill("connectors.chatTakeBody", "name", c.ChatName, "from", c.FromName, "to", c.ToName)
+	action := fill("connectors.chatTakeOk", "to", c.ToName)
+	if c.Release {
+		title = fill("connectors.chatReleaseTitle", "name", c.ChatName)
+		body = fill("connectors.chatReleaseBody", "name", c.ChatName, "from", c.FromName)
+		action = i18n.T("connectors.chatReleaseOk")
+	}
+	ui.Column().Style(
+		s.Width(s.Fill), s.Padding(12), s.Gap(10), s.Radius(10),
+		s.Background(func() s.Color { return app.Palette.Get().Inset }),
+		s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
+	).Children(func() {
+		ui.Text(title).Style(
+			s.FontSize(typeScale(app).Body), s.FontWeight(s.Semibold), s.Wrap(true),
+			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+		)
+		confirmBlock(app, "chat-bot-confirm:"+c.ChatID, body, action, busy,
+			func() { m.chatMove(c.ChatID, c.ToTask, c.ToName, c.ChatName, c.Release) },
+			func() { m.BotConfirm.Set(nil) })
+	})
+}
+
+func chatAllowRow(app *state.App, m *model, v chatView, row *chatStatus, busy bool) {
+	sz := typeScale(app)
+	editing := m.ChatEditing.Get() == "allow:"+row.ID
+	ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
+		ui.Row().Style(s.Wrap(true), s.Gap(8), s.Align(s.Center)).Children(func() {
+			ui.Text(i18n.T("connectors.chatAllowed")).Style(
+				s.FontSize(sz.Meta), s.NoShrink(true),
+				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+			)
+			owner := i18n.T("connectors.chatYou")
+			if row.Owner != "" {
+				owner = fill("connectors.chatYouNamed", "name", row.Owner)
+			}
+			bodyText(app, owner)
+			for _, allow := range row.Allow {
+				id := allow
+				ui.Row().Style(s.Gap(2), s.Align(s.Center), s.Padding(2, 6), s.Radius(999),
+					s.Background(func() s.Color { return app.Palette.Get().Inset })).Children(func() {
+					ui.Text(id).Style(
+						s.FontSize(sz.Meta), s.SingleLine(true), s.MaxWidth(180),
+						s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+					)
+					linkButton(app, "chat-allow-remove:"+row.ID+":"+id,
+						func() string { return "×" }, func() bool { return busy },
+						func() { m.chatRemoveAllow(row.ID, id) }).
+						Label(func() string { return fill("connectors.chatRemove", "id", id) })
+				})
+			}
+			if !editing {
+				linkButton(app, "chat-allow-add:"+row.ID,
+					func() string { return i18n.T("connectors.add") }, func() bool { return busy },
+					func() {
+						m.ChatAllowDraft.Set("")
+						m.ChatEditing.Set("allow:" + row.ID)
+					})
+			}
+		})
+		if editing {
+			ui.Row().Style(s.Wrap(true), s.Gap(8), s.Align(s.Center)).Children(func() {
+				input := ui.TextInput(m.ChatAllowDraft)
+				input.Placeholder(func() string { return i18n.T("connectors.chatAllowAdd") })
+				input.Label(func() string { return i18n.T("connectors.chatAllowAdd") })
+				input.Key("chat-allow-input:" + row.ID)
+				input.OnSubmit(func() { m.chatAddAllow(row.ID, m.ChatAllowDraft.Peek()) })
+				input.Style(s.Of(inputWidth(app), s.Grow(1)))
+				secondaryButton(app, "chat-allow-save:"+row.ID, func() string { return i18n.T("connectors.add") },
+					func() bool { return busy }, func() { m.chatAddAllow(row.ID, m.ChatAllowDraft.Peek()) })
+				secondaryButton(app, "chat-allow-cancel:"+row.ID, func() string { return i18n.T("connectors.cancel") },
+					nil, func() { m.ChatEditing.Set(""); m.ChatAllowDraft.Set("") })
+			})
+		}
+	})
+}
+
+func chatToneRow(app *state.App, m *model, v chatView, row *chatStatus, id string, busy bool) {
+	sz := typeScale(app)
+	editing := m.ChatEditing.Get() == "tone:"+id
+	ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Gap(8), s.Align(s.Center)).Children(func() {
+		ui.Text(i18n.T("connectors.chatTone")).Style(
+			s.FontSize(sz.Meta), s.NoShrink(true),
+			s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+		)
+		if editing {
+			input := ui.TextInput(m.ChatToneDraft)
+			input.Label(func() string { return i18n.T("connectors.chatTone") })
+			input.Key("chat-tone-input:" + id)
+			input.OnSubmit(func() { m.chatSetTone(id, m.ChatToneDraft.Peek()) })
+			input.Style(inputWidth(app))
+			secondaryButton(app, "chat-tone-save:"+id, func() string { return i18n.T("connectors.save") },
+				func() bool { return busy }, func() { m.chatSetTone(id, m.ChatToneDraft.Peek()) })
+			secondaryButton(app, "chat-tone-cancel:"+id, func() string { return i18n.T("connectors.cancel") },
+				nil, func() { m.ChatEditing.Set("") })
+			return
+		}
+		tone := ""
+		if row.Tone != nil {
+			tone = *row.Tone
+		}
+		bodyText(app, tone)
+		linkButton(app, "chat-tone-edit:"+id, func() string { return i18n.T("connectors.edit") },
+			func() bool { return busy }, func() {
+				m.ChatToneDraft.Set(tone)
+				m.ChatEditing.Set("tone:" + id)
+			})
+	})
+}
+
+func inputWidth(app *state.App) s.Attr {
+	return s.Of(s.Width(220), s.FontSize(typeScale(app).Body), s.Font(theme.SansFont))
+}

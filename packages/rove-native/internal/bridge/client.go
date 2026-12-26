@@ -156,10 +156,22 @@ func (c *Client) Request(ctx context.Context, op string, args any, out any) erro
 	return c.RequestProgress(ctx, op, args, out, nil)
 }
 
+func requestArgs(args any) (any, error) {
+	raw, err := json.Marshal(args)
+	if err != nil || string(raw) == "null" {
+		return nil, err
+	}
+	return json.RawMessage(raw), nil
+}
+
 // RequestProgress is Request with the op.progress events of this request
 // delivered to progress as they arrive on the read goroutine. Events of
 // other requests are not passed here.
 func (c *Client) RequestProgress(ctx context.Context, op string, args any, out any, progress func(json.RawMessage)) error {
+	args, err := requestArgs(args)
+	if err != nil {
+		return err
+	}
 	c.mu.Lock()
 	if c.conn == nil || c.closed {
 		c.mu.Unlock()

@@ -11,6 +11,7 @@ import (
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
+	"rove-native/internal/keys"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -78,24 +79,46 @@ func View(app *state.App, r *feature.Registry) {
 		app.Attach(c)
 	}
 	m := managerFor(app, r)
-	keys := []ui.Key{ui.Key1, ui.Key2, ui.Key3, ui.Key4, ui.Key5, ui.Key6, ui.Key7, ui.Key8, ui.Key9}
-	for i, key := range keys {
-		idx := i
-		ui.Shortcut(ui.Ctrl, key, func() {
-			ts := m.currentTask()
-			if ts != nil && idx < len(ts.tabs) {
-				m.selectTab(ts, ts.tabs[idx].ID)
+	keys.SetFocusTarget(app, keys.SurfaceWorkspace, func() {
+		ts := m.currentTask()
+		if ts == nil {
+			return
+		}
+		tab, ok := m.selected(ts)
+		if !ok {
+			return
+		}
+		if m.effectiveChatPeek(ts, tab) {
+			if m.hooks.ChatFocus != nil {
+				m.hooks.ChatFocus(app, ts.taskID, tab.ID)
 			}
-		})
-	}
+			return
+		}
+		m.focusTerminal(ts, tab)
+	})
 	ui.Column().Style(
 		s.Width(s.Fill), s.Height(s.Fill),
 		s.Background(func() s.Color { return app.Palette.Get().Paper }),
 	).Children(func() {
-		ui.Show(func() bool { return app.Selected.Get() == "" }, func() {
-			selectEmpty(app)
+		selectedLive := func() string {
+			id := app.Selected.Get()
+			if id == "" {
+				return ""
+			}
+			if !app.Loaded.Get() {
+				return id
+			}
+			for _, row := range app.Tasks.Get() {
+				if row.ID == id && !row.Deleting {
+					return id
+				}
+			}
+			return ""
+		}
+		ui.Show(func() bool { return selectedLive() == "" }, func() {
+			selectEmpty(app, r)
 		}, func() {})
-		ui.DynamicOn(app.Selected.Get, func(taskID string) {
+		ui.DynamicOn(selectedLive, func(taskID string) {
 			if taskID == "" {
 				return
 			}
@@ -106,16 +129,28 @@ func View(app *state.App, r *feature.Registry) {
 	})
 }
 
-func selectEmpty(app *state.App) {
-	ui.Column().Style(
-		s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Gap(6),
-	).Children(func() {
-		ui.Text(func() string { return i18n.T("workspace.selectOne") }).Style(
-			s.FontSize(typeScale(app).Display), s.FontWeight(s.Medium), s.TextColor(s.Palette.Text),
-		)
-		ui.Text(func() string { return i18n.T("workspace.selectHint") }).Style(
-			s.FontSize(typeScale(app).Body), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
-		)
+func selectEmpty(app *state.App, r *feature.Registry) {
+	ui.Show(func() bool { return !app.Loaded.Get() }, func() {
+		ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill))
+	}, func() {
+		ui.Show(func() bool { return len(app.Tasks.Get()) == 0 }, func() {
+			if hooks := hooksFor(r); hooks.WelcomeView != nil {
+				hooks.WelcomeView(app)
+				return
+			}
+			ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill))
+		}, func() {
+			ui.Column().Style(
+				s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Gap(6),
+			).Children(func() {
+				ui.Text(func() string { return i18n.T("workspace.selectOne") }).Style(
+					s.FontSize(typeScale(app).Display), s.FontWeight(s.Medium), s.TextColor(s.Palette.Text),
+				)
+				ui.Text(func() string { return i18n.T("workspace.selectHint") }).Style(
+					s.FontSize(typeScale(app).Body), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+				)
+			})
+		})
 	})
 }
 
