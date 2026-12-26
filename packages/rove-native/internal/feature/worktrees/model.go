@@ -74,6 +74,7 @@ type Model struct {
 
 	loaded       bool
 	legacyLoaded bool
+	requesting   bool
 	ctx          *ui.Context
 	request      func(context.Context, string, any, any) error
 	post         func(func())
@@ -151,18 +152,21 @@ func (m *Model) flatten() []Row {
 }
 
 func (m *Model) ensure(app *state.App) {
-	if m.loaded || m.loading.Peek() {
+	if m.loaded || m.requesting {
 		return
 	}
 	m.reload(app)
 }
 
 func (m *Model) reload(app *state.App) {
-	if m.loading.Peek() {
+	if m.requesting {
 		return
 	}
-	m.loading.Set(true)
-	m.loadErr.Set("")
+	m.requesting = true
+	m.post(func() {
+		m.loading.Set(true)
+		m.loadErr.Set("")
+	})
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
@@ -187,6 +191,7 @@ func (m *Model) reload(app *state.App) {
 		}
 		fullErr := m.request(ctx, "worktrees.list", map[string]any{"network": true}, &full)
 		m.post(func() {
+			m.requesting = false
 			if fullErr == nil {
 				m.projects.Set(full.Projects)
 				m.loading.Set(false)

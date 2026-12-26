@@ -259,6 +259,9 @@ func openWhatsNew(app *state.App) {
 	if version != "" && from == "" {
 		writeWhatsNewSeen(version)
 	}
+	if from == version {
+		from = ""
+	}
 	m.prevPage = app.Page.Peek()
 	if m.prevPage == whatsNewPageID {
 		m.prevPage = ""
