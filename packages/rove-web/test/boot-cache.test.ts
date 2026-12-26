@@ -6,6 +6,7 @@ import { AppModel } from "../src/model.ts"
 import { forgetToken, rememberOpenAuth, rememberedOpenAuth, saveToken } from "../src/relay/auth.ts"
 import { BOOT_CACHE_KEY, clearBootSnapshot, loadBootSnapshot, saveBootSnapshot } from "../src/shell/boot/boot-cache.ts"
 import { tc } from "../src/shell/tui-copy.ts"
+import { fakeIndexedDB } from "./fixtures/fake-idb.ts"
 
 const saved = {
   window: globalThis.window,
@@ -19,6 +20,10 @@ function makeStorage() {
   const data = new Map<string, string>()
   return {
     data,
+    get length() {
+      return data.size
+    },
+    key: (i: number) => [...data.keys()][i] ?? null,
     getItem: (k: string) => data.get(k) ?? null,
     setItem: (k: string, v: string) => void data.set(k, v),
     removeItem: (k: string) => void data.delete(k),
@@ -120,6 +125,24 @@ describe("SWR localStorage boot snapshot", () => {
     const warm = loadBootSnapshot()
     expect(warm.tasks?.tasks.map((row) => row.id)).toEqual(["t1"])
     expect(warm.tasks?.archived).toBeUndefined()
+  })
+
+  test("forgetToken clears cached attachment photos and pending metadata", async () => {
+    const idb = fakeIndexedDB()
+    Object.assign(globalThis, { indexedDB: idb.factory })
+    ss.setItem("rove.web.attach.T1/tab-1.pending", "[]")
+    ss.setItem("rove.web.attach.T1/tab-1", "[]")
+    ss.setItem("rove.web.kept", "1")
+    try {
+      await forgetToken()
+      for (let i = 0; i < 5; i++) await Promise.resolve()
+      expect(idb.cleared()).toBe(1)
+      expect(ss.getItem("rove.web.attach.T1/tab-1.pending")).toBeNull()
+      expect(ss.getItem("rove.web.attach.T1/tab-1")).toBeNull()
+      expect(ss.getItem("rove.web.kept")).toBe("1")
+    } finally {
+      Reflect.deleteProperty(globalThis, "indexedDB")
+    }
   })
 
   test("forgetToken clears token, open-auth hint, and boot cache", () => {

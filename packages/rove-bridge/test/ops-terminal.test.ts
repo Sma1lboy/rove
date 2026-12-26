@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, test } from "bun:test"
+import { createHash } from "node:crypto"
 import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -413,6 +414,7 @@ describe("attachment.get", () => {
 
 describe("attachment.part", () => {
   const b64 = (text: string | Uint8Array) => Buffer.from(text).toString("base64")
+  const sha = (text: string | Uint8Array) => createHash("sha256").update(text).digest("hex")
   const inTmp = () => {
     const dir = mkdtempSync(join(tmpdir(), "rove-parts-"))
     return { dir, part: (args: Record<string, unknown>) => run("attachment.part", args, { attachmentsDir: () => dir }) }
@@ -424,17 +426,72 @@ describe("attachment.part", () => {
     expect(readdirSync(dir)).toEqual([`upload-${first.upload}.part`])
     const last = await part({ name: "big log.txt", upload: first.upload, offset: 6, data: b64("world"), done: true })
     expect(last.result).toEqual({ path: join(dir, "attach-20261005-deadbeef-big-log.txt"), kind: "file", bytes: 11 })
-    expect(readdirSync(dir)).toEqual(["attach-20261005-deadbeef-big-log.txt"])
+    expect(readdirSync(dir).sort()).toEqual(
+      ["attach-20261005-deadbeef-big-log.txt", `upload-${first.upload}.done`].sort(),
+    )
+    expect(readFileSync(join(dir, "attach-20261005-deadbeef-big-log.txt"), "utf8")).toBe("hello world")
+    const again = await part({ name: "big log.txt", upload: first.upload, offset: 6, data: b64("world"), done: true })
+    expect(again.result).toEqual(last.result)
+    expect(readdirSync(dir).filter((name) => name.startsWith("attach-"))).toHaveLength(1)
+  })
+
+  test("a part sent twice is accepted once, and a different part at the same place is refused", async () => {
+    const { part } = inTmp()
+    const { upload } = (await part({ offset: 0, data: b64("abc") })).result as { upload: string }
+    expect((await part({ upload, offset: 0, data: b64("abc") })).result).toEqual({ upload, bytes: 3 })
+    await expect(part({ upload, offset: 0, data: b64("xyz") })).rejects.toThrow("stands at 3")
+    await expect(part({ upload: "../../etc", offset: 3, data: b64("x") })).rejects.toThrow("not an id")
+    await expect(part({ upload: "0123456789abcdef", offset: 3, data: b64("x") })).rejects.toThrow("no such upload")
+    expect((await part({ upload, offset: 3, data: b64("d") })).result).toEqual({ upload, bytes: 4 })
+  })
+
+  test("a client-chosen upload id starts an upload, and a lost last answer is answered again without a second file", async () => {
+    const { dir, part } = inTmp()
+    const upload = "0123456789abcdef"
+    expect((await part({ upload, name: "big log.txt", offset: 0, data: b64("hello ") })).result).toEqual({
+      upload,
+      bytes: 6,
+    })
+    const last = await part({
+      upload,
+      name: "big log.txt",
+      offset: 6,
+      data: b64("world"),
+      done: true,
+      sha256: sha("hello world"),
+    })
+    expect(last.result).toMatchObject({ path: join(dir, "attach-20261005-deadbeef-big-log.txt"), kind: "file" })
+    const again = await part({ upload, name: "big log.txt", offset: 6, data: b64("world"), done: true })
+    expect(again.result).toEqual(last.result)
+    expect(readdirSync(dir).filter((name) => name.startsWith("attach-"))).toHaveLength(1)
     expect(readFileSync(join(dir, "attach-20261005-deadbeef-big-log.txt"), "utf8")).toBe("hello world")
   })
 
-  test("a part sent twice or out of turn is refused and leaves the upload as it was", async () => {
-    const { part } = inTmp()
-    const { upload } = (await part({ offset: 0, data: b64("abc") })).result as { upload: string }
-    await expect(part({ upload, offset: 0, data: b64("abc") })).rejects.toThrow("stands at 3")
-    await expect(part({ upload: "../../etc", offset: 3, data: b64("x") })).rejects.toThrow("not an id")
-    await expect(part({ upload: "0123456789abcdef", offset: 0, data: b64("x") })).rejects.toThrow("no such upload")
-    expect((await part({ upload, offset: 3, data: b64("d") })).result).toEqual({ upload, bytes: 4 })
+  test("a checksum that does not match is refused and leaves nothing behind; a matching one is stored", async () => {
+    const { dir, part } = inTmp()
+    await expect(
+      part({
+        upload: "0123456789abcdef",
+        name: "big log.txt",
+        offset: 0,
+        data: b64("hello"),
+        done: true,
+        sha256: sha("bye"),
+      }),
+    ).rejects.toMatchObject({ code: "SHA_MISMATCH" })
+    expect(readdirSync(dir)).toEqual([])
+    expect(
+      (
+        await part({
+          upload: "abcdef0123456789",
+          name: "big.log.txt",
+          offset: 0,
+          data: b64("hello"),
+          done: true,
+          sha256: sha("hello"),
+        })
+      ).result,
+    ).toMatchObject({ bytes: 5 })
   })
 
   test("a finished upload that is not the image it claims to be is removed", async () => {
