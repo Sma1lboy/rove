@@ -74,19 +74,21 @@ func SelectTab(app *state.App, r *feature.Registry, taskID, tabID string) bool {
 	return false
 }
 
-type SidebarTab struct {
-	ID     string
+type SidebarPane struct {
+	TabID  string
+	LeafID string
 	Label  string
 	Active bool
 }
 
-func SidebarTabs(app *state.App, r *feature.Registry, taskID string) []SidebarTab {
+func SidebarPanes(app *state.App, r *feature.Registry, taskID string) []SidebarPane {
 	if taskID == "" {
 		return nil
 	}
 	m := managerFor(app, r)
 	var ts *taskState
-	if app.Selected.Get() == taskID {
+	selected := app.Selected.Get() == taskID
+	if selected {
 		ts = m.taskState(taskID)
 		m.enterTask(ts)
 	} else {
@@ -96,32 +98,41 @@ func SidebarTabs(app *state.App, r *feature.Registry, taskID string) []SidebarTa
 		}
 	}
 	tabs := ts.Tabs.Get()
-	if len(tabs) == 0 {
-		return nil
-	}
-	out := make([]SidebarTab, 0, len(tabs))
 	sel := ts.SelTab.Get()
+	var out []SidebarPane
 	for _, t := range tabs {
-		out = append(out, SidebarTab{ID: t.ID, Label: tabLabel(t), Active: app.Selected.Get() == taskID && t.ID == sel})
+		if !t.IsSplit() {
+			continue
+		}
+		names := leafNames(t)
+		activeLeaf := t.Split.ActiveLeafID
+		if selected && t.ID == sel {
+			activeLeaf = m.selectedLeaf(ts, t)
+		}
+		for _, leaf := range t.Leaves() {
+			label := names[leaf.ID]
+			if label == "" {
+				label = leaf.ID
+			}
+			out = append(out, SidebarPane{
+				TabID: t.ID, LeafID: leaf.ID, Label: label,
+				Active: selected && t.ID == sel && leaf.ID == activeLeaf,
+			})
+		}
 	}
 	return out
 }
 
-func SidebarTabSelect(app *state.App, r *feature.Registry, taskID, tabID string) {
+func SidebarPaneSelect(app *state.App, r *feature.Registry, taskID, tabID, leafID string) {
 	m := managerFor(app, r)
 	ts := m.taskState(taskID)
 	m.enterTask(ts)
 	app.Select(taskID)
 	m.selectTab(ts, tabID)
-	m.notifySelected(ts)
-}
-
-func SidebarTabClose(app *state.App, r *feature.Registry, taskID, tabID string) {
-	m := managerFor(app, r)
-	ts := m.taskState(taskID)
 	if t, ok := m.findTab(ts, tabID); ok {
-		m.closeTabRequest(ts, t)
+		m.setLeaf(ts, t, leafID)
 	}
+	m.notifySelected(ts)
 }
 
 func View(app *state.App, r *feature.Registry) {

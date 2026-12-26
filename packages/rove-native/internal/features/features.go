@@ -43,17 +43,16 @@ func New() *feature.Registry {
 		InitialTab:        func(app *state.App, taskID string) string { return app.BootTab(taskID) },
 		TabSelected:       func(app *state.App, taskID, tabID string) { app.SetBootTab(taskID, tabID) },
 	})
-	sessions.SetTabHooks(
-		func(app *state.App, r *feature.Registry, taskID string) []sessions.TabInfo {
-			tabs := workspace.SidebarTabs(app, r, taskID)
-			out := make([]sessions.TabInfo, 0, len(tabs))
-			for _, t := range tabs {
-				out = append(out, sessions.TabInfo{ID: t.ID, Label: t.Label, Active: t.Active})
+	sessions.SetPaneHooks(
+		func(app *state.App, r *feature.Registry, taskID string) []sessions.PaneInfo {
+			panes := workspace.SidebarPanes(app, r, taskID)
+			out := make([]sessions.PaneInfo, 0, len(panes))
+			for _, p := range panes {
+				out = append(out, sessions.PaneInfo{TabID: p.TabID, LeafID: p.LeafID, Label: p.Label, Active: p.Active})
 			}
 			return out
 		},
-		workspace.SidebarTabSelect,
-		workspace.SidebarTabClose,
+		workspace.SidebarPaneSelect,
 	)
 	sessions.Register(r)
 	settings.Register(r)
@@ -144,10 +143,10 @@ func New() *feature.Registry {
 		Run:      func(app *state.App) { jumpNextAttention(app) },
 	})
 	if _, ok := r.Page("kanban"); ok {
-		r.AddCommand(feature.Command{ID: "shell.kanban", Title: func() string { return i18n.T("shell.cmdKanban") }, Keywords: "kanban issues", Bindings: []string{"kanban.open"}, Run: func(app *state.App) { app.Page.Set("kanban") }})
+		r.AddCommand(feature.Command{ID: "shell.kanban", Title: func() string { return i18n.T("shell.cmdKanban") }, Keywords: "kanban issues", Bindings: []string{"kanban.open"}, Live: func(app *state.App) bool { return app.Mods.Get()["kanban"] }, Run: func(app *state.App) { app.Page.Set("kanban") }})
 	}
 	if _, ok := r.Page("issues"); ok {
-		r.AddCommand(feature.Command{ID: "shell.issues", Title: func() string { return i18n.T("shell.cmdIssues") }, Keywords: "github issues", Bindings: []string{"workItems.open"}, Run: func(app *state.App) { app.Page.Set("issues") }})
+		r.AddCommand(feature.Command{ID: "shell.issues", Title: func() string { return i18n.T("shell.cmdIssues") }, Keywords: "github issues", Bindings: []string{"workItems.open"}, Live: func(app *state.App) bool { return app.Mods.Get()["issues"] }, Run: func(app *state.App) { app.Page.Set("issues") }})
 	}
 	return r
 }

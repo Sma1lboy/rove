@@ -31,7 +31,14 @@ func Register(r *feature.Registry) {
 		ID:       "newsession.open",
 		Title:    func() string { return i18n.T("newsession.pageTitle") },
 		Keywords: "new session compose",
-		Bindings: []string{"chat.tab.new", "task.new.global", "task.new"},
+		Bindings: []string{"chat.tab.new", "task.new"},
+		Run:      func(app *state.App) { app.Page.Set("new-session") },
+	})
+	r.AddCommand(feature.Command{
+		ID:       "newsession.newGlobal",
+		Title:    func() string { return i18n.T("newsession.pageTitle") },
+		Keywords: "new session compose",
+		Bindings: []string{"task.new.global"},
 		Run:      func(app *state.App) { app.Page.Set("new-session") },
 	})
 }

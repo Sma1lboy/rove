@@ -55,6 +55,27 @@ func clearFocus(app *state.App) {
 	focusMu.Unlock()
 }
 
+func FocusSurface(app *state.App, surface Surface) {
+	entry := focusFor(app)
+	focusMu.Lock()
+	var fn func()
+	switch surface {
+	case SurfaceSidebar:
+		fn = entry.sidebar
+	case SurfaceWorkspace:
+		fn = entry.workspace
+	case SurfaceFiles:
+		fn = entry.files
+	}
+	focusMu.Unlock()
+	if store := For(app); store != nil {
+		store.SetSurface(surface)
+	}
+	if fn != nil {
+		fn()
+	}
+}
+
 type FocusDirection int
 
 const (
