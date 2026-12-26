@@ -1,7 +1,9 @@
+import { compareNewest } from "@sma1lboy/rove-client/sidebar/groups.ts"
 import { descendantIds, loopsBack } from "@sma1lboy/rove-client/sidebar/tree-relations.ts"
 import { isSharedChild } from "@sma1lboy/rove-core/orchestrator/task-tree.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
+import { runsBot } from "@sma1lboy/rove-daemon/daemon/contracts/bot-rows.ts"
 import { type SidebarGroup, type SidebarGroupInput, buildSidebarGroups } from "./project-groups"
 import { RECENT_ROW_ID } from "./tree-ids"
 
@@ -109,7 +111,16 @@ function indexChildren(groups: readonly SidebarGroup[]): ChildIndex {
     if (siblings) siblings.push(task)
     else children.set(parent, [task])
   }
+  if (groups.some((group) => group.childrenByCreated)) for (const kids of children.values()) kids.sort(compareChildren)
   return { children, nested }
+}
+
+function compareChildren(a: Task, b: Task): number {
+  return (
+    Number(b.pinned === true) - Number(a.pinned === true) ||
+    Number(runsBot(b.connector)) - Number(runsBot(a.connector)) ||
+    compareNewest(b, a)
+  )
 }
 
 interface PushContext extends ChildIndex {

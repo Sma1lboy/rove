@@ -46,6 +46,26 @@ describe("child tasks", () => {
     ])
   })
 
+  test("children never move with activity under the attention sort; top-level rows still do", () => {
+    const order = (a: string, b: string) =>
+      shape(
+        rows({
+          sortMode: "attention",
+          tasks: [
+            root({ connector: "bot", repo: "/bots/x", updatedAt: "2026-08-05T00:00:00.000Z" }),
+            child("a", "root", { createdAt: "2026-08-01T00:00:00.000Z", updatedAt: a }),
+            child("b", "root", { createdAt: "2026-08-02T00:00:00.000Z", updatedAt: b, repo: "/repos/two" }),
+            task("x", { updatedAt: a }),
+            task("y", { updatedAt: b }),
+          ],
+        }),
+      ).map(([id]) => id)
+    const early = "2026-08-03T00:00:00.000Z"
+    const late = "2026-08-04T00:00:00.000Z"
+    expect(order(late, early)).toEqual(["x", "y", "root", "a", "b"])
+    expect(order(early, late)).toEqual(["y", "x", "root", "a", "b"])
+  })
+
   test("a child whose parent is missing or filtered out renders top-level", () => {
     const deleting = { phase: "running" } as Task["deletion"]
     const result = rows({

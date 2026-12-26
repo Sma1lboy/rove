@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import type { RowStatus, TaskRow } from "rove-bridge/protocol"
 import { railLatestRows, railStateRows, stateOf } from "../src/rail/rail-states.ts"
-import { foldProjects, orderTasks } from "../src/rail/rail.ts"
+import { foldProjects } from "../src/rail/rail.ts"
 
 const status = (kind: RowStatus["kind"]): RowStatus => ({ kind, since: 0 })
 const task = (id: string, extra: Partial<TaskRow> = {}): TaskRow =>
@@ -102,6 +102,5 @@ describe("the latest-activity rail", () => {
       child("third", "2026-01-03T00:00:00Z", 50),
     ]
     expect(order(tasks)).toEqual(["p", "first", "second", "third"])
-    expect(orderTasks(tasks, "activity").map((row) => row.id)).toEqual(["p", "first", "second", "third"])
   })
 })

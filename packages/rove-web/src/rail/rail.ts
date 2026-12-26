@@ -21,6 +21,7 @@ export interface ProjectGroup {
   readonly key?: string
   readonly machine?: string
   readonly noProject?: true
+  readonly sort?: SortMode
 }
 
 interface Remote {
@@ -126,17 +127,9 @@ export const isNoProject = (task: TaskRow): boolean => isUngrouped(task)
 export const projectName = (task: Pick<TaskRow, "repo" | "connector">): string =>
   chatsAsBot(task) ? t("bots.group") : repoFolder(task.repo)
 
-export function childrenFixed(sorted: readonly TaskRow[]): TaskRow[] {
-  const ids = new Set(sorted.map((task) => task.id))
-  const isChild = (task: TaskRow) => task.parentTaskId !== undefined && ids.has(task.parentTaskId)
-  const oldest = (a: TaskRow, b: TaskRow) => createdTime(a) - createdTime(b) || a.id.localeCompare(b.id)
-  return [...sorted.filter((task) => !isChild(task)), ...sorted.filter(isChild).sort(oldest)]
-}
-
 export function orderTasks(tasks: readonly TaskRow[], sort: SortMode): TaskRow[] {
   const cmp = headFirst(COMPARE[sort])
-  const sorted = [...tasks].sort((a, b) => cmp(a, b) || byOrder(a, b))
-  return sort === "activity" ? childrenFixed(sorted) : sorted
+  return [...tasks].sort((a, b) => cmp(a, b) || byOrder(a, b))
 }
 export function groupByProject(tasks: readonly TaskRow[], sort: SortMode = "default"): ProjectGroup[] {
   const ordered = [...tasks].sort((a, b) => (a.order ?? a.rank) - (b.order ?? b.rank))
@@ -149,15 +142,16 @@ export function groupByProject(tasks: readonly TaskRow[], sort: SortMode = "defa
   }
   const compare = COMPARE[sort]
   const built = [...groups].map(([bucket, rows]): ProjectGroup => {
-    const sorted = sort === "activity" ? childrenFixed(rows.sort(headFirst(compare))) : rows.sort(headFirst(compare))
+    const sorted = rows.sort(headFirst(compare))
     if (bucket === NO_PROJECT_KEY && rows.every(isNoProject)) {
-      return { repo: "", label: t("rail.noProject"), tasks: sorted, key: NO_PROJECT_KEY, noProject: true }
+      return { repo: "", label: t("rail.noProject"), tasks: sorted, key: NO_PROJECT_KEY, noProject: true, sort }
     }
     const repoId = rows.find((task) => task.repoId)?.repoId
     return {
       repo: bucket,
       label: repoFolder(bucket),
       tasks: sorted,
+      sort,
       ...(repoId ? { repoId } : {}),
     }
   })
@@ -174,12 +168,27 @@ const headFirst =
 
 export const MAX_ROW_DEPTH = 3
 
+const compareOldest = (a: TaskRow, b: TaskRow): number => compareNewest(b, a)
+
+const CHILD_COMPARE: Record<SortMode, (a: TaskRow, b: TaskRow) => number> = {
+  default: byOrder,
+  recent: compareNewest,
+  activity: compareOldest,
+  attention: compareOldest,
+  name: compareName,
+}
+
 export function indexChildren(groups: readonly ProjectGroup[]): {
   children: ReadonlyMap<string, readonly TaskRow[]>
   nested: ReadonlySet<string>
 } {
   const byId = new Map<string, TaskRow>()
-  for (const group of groups) for (const task of group.tasks) byId.set(task.id, task)
+  const sortOf = new Map<string, SortMode>()
+  for (const group of groups)
+    for (const task of group.tasks) {
+      byId.set(task.id, task)
+      sortOf.set(task.id, group.sort ?? "default")
+    }
   const children = new Map<string, TaskRow[]>()
   const nested = new Set<string>()
   for (const task of byId.values()) {
@@ -191,11 +200,13 @@ export function indexChildren(groups: readonly ProjectGroup[]): {
     else children.set(parent, [task])
   }
   for (const [parent, kids] of children) {
-    if (kids.some(isConversation))
-      children.set(
-        parent,
-        [...kids].sort((a, b) => tier(a) - tier(b)),
-      )
+    const compare = CHILD_COMPARE[sortOf.get(parent) ?? "default"]
+    kids.sort(
+      (a, b) =>
+        tier(a) - tier(b) ||
+        Number(isConversation(b)) - Number(isConversation(a)) ||
+        (a.pinned ? byOrder(a, b) : compare(a, b)),
+    )
   }
   return { children, nested }
 }
@@ -383,6 +394,7 @@ export function railRows(input: RailInput): { rows: NavRow[]; groups: ProjectGro
       repo: head.group.repo,
       label: noProject ? head.group.label : "",
       key,
+      sort: own ?? input.sort,
       tasks:
         key === BOTS_KEY
           ? all
