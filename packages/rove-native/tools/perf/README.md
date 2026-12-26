@@ -82,7 +82,12 @@ iteration). Warmup is not counted. Median and worst are reported. Trial runs
   faster transport. Native internal frame build durations (`MYGO_FRAME_STATS`)
   and Chromium compositor timing are not measured by default; `--frame-stats`
   enables native internal logging (it calls `runtime.ReadMemStats` per frame
-  and therefore distorts timing; diagnostics only).
+  and therefore distorts timing; diagnostics only). During streaming, native's
+  tree exposes text/bounds changes at roughly frame cadence (~3× as many
+  signature changes as the 45 chunks), while Electron's DOM commits once per
+  chunk; stream median intervals are therefore not one-to-one (native's lower
+  median means more frequent signature changes), and stream CPU / peak RSS are
+  the directly comparable numbers.
 - **Startup first-frame** means "automation/CDP reports a usable window/page",
   not a pixel-level first-present timestamp. Both endpoints are coarse.
 - **Idle foreground** is not measured because the apps must not steal focus;

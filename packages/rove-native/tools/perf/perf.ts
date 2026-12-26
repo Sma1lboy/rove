@@ -586,14 +586,17 @@ function buildMarkdown(
     const ib = ALL_SCENARIOS.findIndex((x) => b.startsWith(x))
     return ia - ib || a.localeCompare(b)
   })
+  const idleSec = `${Math.round(args.idleMs / 100) / 10}s`
+  const soakSec = `${Math.round(args.soakMs / 100) / 10}s`
   for (const key of keys) {
     const metaLabel = LABELS[key]
     if (!metaLabel) continue
+    const label = metaLabel.label.replaceAll("60s", idleSec).replace("10-minute continuous use", `Soak (${soakSec})`)
     const n = results.native?.[key]
     const e = results.electron?.[key]
     const ratio = n && e && e.median > 0 ? `${fmt(n.median / e.median)}×` : "—"
     lines.push(
-      `| ${metaLabel.label} | ${metaLabel.unit} | ${n ? `${fmt(n.median)} (${fmt(n.worst)})` : "—"} | ${e ? `${fmt(e.median)} (${fmt(e.worst)})` : "—"} | ${ratio} | ${metaLabel.lower ? "lower" : "higher"} |`,
+      `| ${label} | ${metaLabel.unit} | ${n ? `${fmt(n.median)} (${fmt(n.worst)})` : "—"} | ${e ? `${fmt(e.median)} (${fmt(e.worst)})` : "—"} | ${ratio} | ${metaLabel.lower ? "lower" : "higher"} |`,
     )
   }
   lines.push("")
@@ -602,10 +605,12 @@ function buildMarkdown(
   lines.push("- Both sides are production builds (Electron: electron-builder `--mac --dir --arm64`; Native: `build-macos-app.sh`), same 1440×900 content size, dark `claude` theme, fake bridge seeded with the same data, isolated temp HOME/userData/socket, launched without focus.")
   lines.push("- Chats: fake bridge returns all 1500 long-conversation messages on first `output.read` (ignores `limit`), so both sides materialize 1500 rows.")
   lines.push("- Frame intervals for scrolling/streaming are measured the same way on both sides: poll visible row signatures (bounds/DOM rects) and take intervals between changes. Native reads the automation tree; Electron evaluates DOM. Poll latency differs (native unix socket vs CDP) — bias is toward the side with the faster poll, and internals (MyGo frame durations vs Chromium compositor) are not measured.")
+  lines.push("- Streaming visible-update intervals are not one-to-one: native's tree exposes text/bounds changes at roughly frame cadence (about 3× as many signature changes as the 45 chunks), while Electron's DOM commits once per chunk. Native's lower median interval therefore reflects more frequent signature changes, not necessarily faster painting; stream CPU and peak RSS are the directly comparable metrics.")
+  lines.push("- Scroll/stream signature-poll methods do not measure actual paint cost; treat medians/worst as a consistent relative signal and re-check native with `--frame-stats` before drawing conclusions.")
   lines.push("- Startup first-frame endpoint: native = automation socket reports a window; Electron = CDP page is reachable. Both are coarse readiness markers, not a pixel-level first-present timestamp. Ready-to-type = first text input present in tree/DOM.")
   lines.push("- Idle: app is launched without focus (`NO_FOCUS` / `showInactive`); `background` is the app hidden via NSRunningApplication.hide(), not merely occluded. Foreground window not measured (owner rule: do not steal focus).")
   lines.push("- Terminal engine: fake bridge forces web pref `termEngine: xterm` (xterm.js DOM renderer) so CDP can drive/observe it. Production Electron defaults to Ghostty; this is a real difference from default Electron, and MyGo's native terminal vs xterm.js is a renderer difference, not just Electron vs Go.")
-  lines.push("- Terminal keystroke → screen: both sides measured by PNG capture hash changing after one injected character (resolution limited by screenshot capture time, 10–40 ms); native automation `capture` vs Electron CDP screenshot. Cursor blink can cause early changes.")
+  lines.push("- Terminal keystroke → screen: both sides measured by PNG capture hash changing after one injected character. Native `capture` takes ~80 ms per call and often needs two calls after input (~140 ms measured), while Electron CDP screenshot is faster (~35 ms); this gap favours Electron. Cursor blink can also change the hash early. Treat this item as a coarse screen-change check, not a precise latency number.")
   lines.push("- Terminal 200k lines receive time is measured server-side from first byte sent to all client `term.ack`s (after parsing/write callback, before final paint). CPU/memory sums all app process-tree descendants; the shared Bun bridge is excluded.")
   lines.push("- Soak performs continuous wheel scrolling and occasional session switches; CPU is average over the whole window; memory is process-tree RSS summed (Electron includes GPU/renderer/helpers, native includes helper processes).")
   lines.push("- Cold start is a fresh temp user dir/process launch, not OS page-cache cold (no `purge`/sudo). Warm start reuses the same user dir immediately after cold stop.")
