@@ -222,6 +222,50 @@ describe("pi-family session parsing", () => {
   })
 })
 
+describe("pi-family spilled prompt references", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+  })
+
+  it("expands a long-prompt file reference back to the full message", () => {
+    const home = join(tmpHome, "spill-home")
+    vi.stubEnv("ROVE_HOME_DIR", home)
+    const dir = join(home, ".rove", "attachments")
+    mkdirSync(dir, { recursive: true })
+    const path = join(dir, "paste-20261226-deadbeef.md")
+    const body = `HEAD\n${"middle line of the original long message\n".repeat(120)}TAIL`
+    writeFileSync(path, body)
+    const reference = `The message is too long to paste into the input box. Its full text is saved at:\n${path}\n\nRead that file in full; it is the message for this turn.`
+    const raw = JSON.stringify({
+      type: "message",
+      id: "m1",
+      timestamp: "2026-01-01T00:00:00.000Z",
+      message: { role: "user", content: [{ type: "text", text: reference }] },
+    })
+
+    const messages = parsePiSessionJsonl(raw, "s1")
+
+    expect(messages[0]?.blocks).toEqual([{ type: "text", text: body }])
+  })
+
+  it("leaves the reference as text when the saved prompt is gone", () => {
+    const home = join(tmpHome, "spill-missing")
+    vi.stubEnv("ROVE_HOME_DIR", home)
+    const path = join(home, ".rove", "attachments", "paste-20261226-missing.md")
+    const reference = `The message is too long to paste into the input box. Its full text is saved at:\n${path}\n\nRead that file in full; it is the message for this turn.`
+    const raw = JSON.stringify({
+      type: "message",
+      id: "m1",
+      timestamp: "2026-01-01T00:00:00.000Z",
+      message: { role: "user", content: [{ type: "text", text: reference }] },
+    })
+
+    const messages = parsePiSessionJsonl(raw, "s1")
+
+    expect(messages[0]?.blocks).toEqual([{ type: "text", text: reference }])
+  })
+})
+
 describe("pi-family session store, default deps", () => {
   afterEach(() => {
     vi.unstubAllEnvs()

@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto"
-import { copyFileSync, existsSync, mkdirSync, writeFileSync } from "node:fs"
-import { dirname, extname, isAbsolute, join } from "node:path"
+import { copyFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs"
+import { basename, dirname, extname, isAbsolute, join } from "node:path"
 import { promptAttachmentsDir } from "../../env.ts"
 import { PDF_EXTENSION_REGEX, attachmentLabel } from "../pure/attachment-placeholders.ts"
 
@@ -122,4 +122,37 @@ function newAttachmentPath(extension = ".png"): string {
   mkdirSync(dir, { recursive: true })
   const stamp = new Date().toISOString().slice(0, 10).replaceAll("-", "")
   return join(dir, `paste-${stamp}-${randomBytes(4).toString("hex")}${extension}`)
+}
+
+const SPILLED_PROMPT_MAX_BYTES = 1024 * 1024
+const SPILLED_PROMPT_HEAD = "The message is too long to paste into the input box. Its full text is saved at:\n"
+const SPILLED_PROMPT_TAIL = "\n\nRead that file in full; it is the message for this turn."
+
+export function spillPromptText(text: string): string {
+  const path = newAttachmentPath(".md")
+  mkdirSync(dirname(path), { recursive: true, mode: 0o700 })
+  writeFileSync(path, text, { mode: 0o600 })
+  return `${SPILLED_PROMPT_HEAD}${path}${SPILLED_PROMPT_TAIL}`
+}
+
+export function spilledPromptPath(text: string): string | null {
+  if (!text.startsWith(SPILLED_PROMPT_HEAD) || !text.endsWith(SPILLED_PROMPT_TAIL)) return null
+  const end = text.length - SPILLED_PROMPT_TAIL.length
+  if (end <= SPILLED_PROMPT_HEAD.length) return null
+  const path = text.slice(SPILLED_PROMPT_HEAD.length, end)
+  if (path.includes("\n") || path.includes("\0")) return null
+  if (dirname(path) !== promptAttachmentsDir() || !/^paste-[^/\\]+\.md$/u.test(basename(path))) return null
+  return path
+}
+
+export function expandSpilledPrompt(text: string): string {
+  const path = spilledPromptPath(text)
+  if (!path) return text
+  try {
+    const info = statSync(path)
+    if (!info.isFile() || info.size > SPILLED_PROMPT_MAX_BYTES) return text
+    return readFileSync(path, "utf8")
+  } catch {
+    return text
+  }
 }
