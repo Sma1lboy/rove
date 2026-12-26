@@ -9,6 +9,7 @@ import (
 
 	"rove-native/internal/desktop"
 	"rove-native/internal/feature"
+	"rove-native/internal/feature/bots"
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
 	"rove-native/internal/state"
@@ -63,6 +64,7 @@ func View(app *state.App, reg *feature.Registry) func() {
 		zoomMu.Unlock()
 		watchTheme(app, c)
 		hookShortcuts(app, reg)
+		initHistory(app)
 		lost := watchBridgeLost(app, c)
 		st := loadLayout()
 		sidebarWidth := ui.NewSignal(st.SidebarWidth)
@@ -261,13 +263,15 @@ func sidebar(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar],
 	).Children(func() {
 		ui.Show(func() bool { return bar.Get().Height > 0 }, func() {
 			ui.Row().Style(
-				s.Width(s.Fill), s.Align(s.Start), s.PaddingTop(8),
+				s.Width(s.Fill), s.Align(s.Start), s.PaddingTop(8), s.Gap(2),
 				s.Height(func() float32 { return sidebarStripHeight(bar.Get()) }),
 				s.PaddingLeft(func() float32 { return sidebarStripLeft(bar.Get()) }),
 			).DragWindow().Children(func() {
 				iconButton(app, "sidebar-collapse", "layout-sidebar",
 					func() string { return i18n.T("shell.sidebarCollapse") }, nil,
 					func() { app.SidebarOpen.Set(false) })
+				historyButton(app, "nav-back", "chevron-left", "shell.navBack", -1)
+				historyButton(app, "nav-forward", "chevron-right", "shell.navForward", 1)
 			})
 		}, func() {})
 		brandHead(app, reg, bar)
@@ -350,16 +354,42 @@ func collapsedHeader(app *state.App, reg *feature.Registry, panels []feature.Pan
 			func() string { return i18n.T("shell.sidebarExpand") }, nil,
 			func() { app.SidebarOpen.Set(true) },
 			func() bool { return waitingForPerson(app) })
+		historyButton(app, "nav-back", "chevron-left", "shell.navBack", -1)
+		historyButton(app, "nav-forward", "chevron-right", "shell.navForward", 1)
 		ui.Box().Style(s.Grow(1))
 	})
 }
 
 func panelButtons(app *state.App, panels []feature.Panel) {
-	iconButton(app, "panel:chat", "message-circle",
-		func() string { return i18n.T("shell.panelChat") },
-		func() bool { return app.RightPanel.Get() == "" },
-		func() { app.RightPanel.Set("") })
+	panelButtonsFor(app, panels, false)
+}
+
+func panelButtonsFor(app *state.App, panels []feature.Panel, bot bool) {
+	if !bot {
+		iconButton(app, "panel:chat", "message-circle",
+			func() string { return i18n.T("shell.panelChat") },
+			func() bool { return app.RightPanel.Get() == "" },
+			func() { app.RightPanel.Set("") })
+	} else {
+		iconButton(app, "panel:new-conversation", "message-plus",
+			func() string { return i18n.T("bots.newConversation") }, nil,
+			func() {
+				if id := app.Selected.Peek(); id != "" {
+					bots.OpenNewConversation(app, id)
+				}
+			})
+		iconButton(app, "panel:bot", "mood-smile",
+			func() string { return i18n.T("bots.group") }, nil,
+			func() {
+				if id := app.Selected.Peek(); id != "" {
+					bots.OpenBot(app, id)
+				}
+			})
+	}
 	order := []string{"files", "changes", "browser"}
+	if bot {
+		order = []string{"files", "browser"}
+	}
 	seen := map[string]bool{}
 	render := func(p feature.Panel) {
 		label := func() string {
@@ -401,8 +431,60 @@ func panelButtons(app *state.App, panels []feature.Panel) {
 		if panel.ID == "session-info" || seen[panel.ID] {
 			continue
 		}
+		if bot && panel.ID == "changes" {
+			continue
+		}
 		render(panel)
 	}
+	if bot {
+		iconButton(app, "panel:add-group", "users-plus",
+			func() string { return i18n.T("bots.addToGroup") }, nil,
+			func() { bots.OpenNewGroup(app) })
+	}
+}
+
+func historyButton(app *state.App, key, iconName, labelKey string, dir int) ui.Element {
+	hovered := ui.NewSignal(false)
+	enabled := func() bool { return historyCan(app, dir) }
+	return ui.Box().Style(
+		s.Width(28), s.Height(28), s.Radius(999),
+		s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
+		s.Background(func() s.Color {
+			if enabled() && hovered.Get() {
+				return app.Palette.Get().Hover
+			}
+			return s.Transparent
+		}),
+	).OnHover(func(on bool) {
+		if enabled() {
+			hovered.Set(on)
+		}
+	}).OnClick(func() {
+		if enabled() {
+			historyGo(app, dir)
+		}
+	}).Key(key).Role(ui.RoleButton).
+		Label(func() string { return i18n.T(labelKey) }).Tooltip(func() string { return i18n.T(labelKey) }).Children(func() {
+		icons.Icon(iconName).Style(
+			s.Width(16), s.Height(16),
+			s.TextColor(func() s.Color {
+				p := app.Palette.Get()
+				if !enabled() {
+					return p.Subtle
+				}
+				if hovered.Get() {
+					return p.Ink
+				}
+				return p.Muted
+			}),
+			s.Opacity(func() float32 {
+				if !enabled() {
+					return 0.35
+				}
+				return 1
+			}),
+		)
+	})
 }
 
 func mainPane(app *state.App, reg *feature.Registry, panels []feature.Panel, bar *ui.Signal[ui.TitleBar]) {

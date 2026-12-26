@@ -52,7 +52,7 @@ func statusBar(app *state.App, c *ui.Context) {
 			s.Width(s.Fill), s.Height(28), s.Padding(0, 12), s.Gap(8), s.Align(s.Center),
 			s.BorderWidth(1, 0, 0, 0),
 			s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
-			s.Background(func() s.Color { return app.Palette.Get().Paper }),
+			s.Background(func() s.Color { return app.Palette.Get().Surface }),
 		).Key("conn-status").Children(func() {
 			retrying := func() bool { return app.Conn.Get().Status == state.Retrying }
 			ui.Box().Style(

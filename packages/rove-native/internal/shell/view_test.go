@@ -328,7 +328,7 @@ func TestTitleBarInsetAndDrag(t *testing.T) {
 	if brand, ok := tt.Find("["); !ok || brand.X > 20 || brand.Y < 36 {
 		t.Fatalf("brand should sit below the title strip: %+v ok=%v", brand, ok)
 	}
-	tt.Drag(ui.Point{X: 150, Y: 20}, ui.Point{X: 190, Y: 34})
+	tt.Drag(ui.Point{X: 220, Y: 20}, ui.Point{X: 260, Y: 34})
 	if tt.WindowDrags() == 0 {
 		t.Fatal("title strip is not a window drag handle")
 	}
@@ -500,5 +500,122 @@ func TestPaletteFiltersAndClearsOnReopen(t *testing.T) {
 	tt.Frame()
 	if !tt.HasText("Alpha thing") || !tt.HasText("Beta thing") {
 		t.Fatalf("query not cleared on reopen: %q", tt.Texts())
+	}
+}
+
+func TestSessionHeaderStackLayout(t *testing.T) {
+	i18n.Set("zh")
+	tempLayout(t)
+	app := state.New(bridge.Config{URL: "ws://127.0.0.1:1/ws"}, "")
+	defer app.Close()
+	page := state.Task{ID: "p", Label: "Page the audit log", Title: "Page the audit log", Branch: "page-branch", Repo: "/work/api", CreatedAt: "2026-01-01T00:00:00Z"}
+	move := state.Task{ID: "m", Label: "Move the write path", Title: "Move the write path", Branch: "move-branch", BaseRef: "page-branch", Repo: "/work/api", ParentTaskID: "p", CreatedAt: "2026-01-02T00:00:00Z"}
+	check := state.Task{ID: "c", Label: "Check the indexes", Title: "Check the indexes", Branch: "check-branch", BaseRef: "page-branch", Repo: "/work/api", ParentTaskID: "m", CreatedAt: "2026-01-03T00:00:00Z"}
+	app.Payload.Set(state.Payload{Tasks: []state.Task{page, move, check}})
+	app.Selected.Set("p")
+	reg := &feature.Registry{}
+	reg.AddPage(feature.Page{ID: "chat", Title: func() string { return "Chat" }, View: func(app *state.App, r *feature.Registry) {
+		ui.Text("page-default")
+	}})
+	reg.AddPanel(feature.Panel{ID: "files", Title: func() string { return "Files" }, View: func(app *state.App, r *feature.Registry) {}})
+	tt := ui.NewTester(View(app, reg), 1200, 800)
+	root, ok := tt.Find("Page the audit log")
+	if !ok {
+		t.Fatalf("current pill missing: %q", tt.Texts())
+	}
+	firstKid, ok := tt.Find("Move the write path")
+	if !ok {
+		t.Fatalf("first child pill missing: %q", tt.Texts())
+	}
+	secondKid, ok := tt.Find("Check the indexes")
+	if !ok {
+		t.Fatalf("second child pill missing: %q", tt.Texts())
+	}
+	if !(firstKid.X > root.X && secondKid.X > firstKid.X) {
+		t.Fatalf("stack order wrong: root=%+v move=%+v check=%+v", root, firstKid, secondKid)
+	}
+	if !tt.HasText("{") || !tt.HasText("}") || !tt.HasText("|") {
+		t.Fatalf("stack separators missing: %q", tt.Texts())
+	}
+}
+
+func TestHistoryBackAndForward(t *testing.T) {
+	i18n.Set("zh")
+	tempLayout(t)
+	app := state.New(bridge.Config{URL: "ws://127.0.0.1:1/ws"}, "")
+	defer app.Close()
+	app.Tasks.Set([]bridge.TaskRow{{ID: "t1", Label: "One"}, {ID: "t2", Label: "Two"}})
+	app.Selected.Set("t1")
+	reg := &feature.Registry{}
+	reg.AddPage(feature.Page{ID: "chat", Title: func() string { return "Chat" }, View: func(app *state.App, r *feature.Registry) {
+		ui.Text("page-default")
+	}})
+	reg.AddPage(feature.Page{ID: "settings", Title: func() string { return "Settings" }, View: func(app *state.App, r *feature.Registry) {
+		ui.Text("page-settings")
+	}})
+	tt := ui.NewTester(View(app, reg), 1200, 800)
+	app.Select("t2")
+	tt.Frame()
+	app.Page.Set("settings")
+	tt.Frame()
+	if err := tt.Click("后退"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if app.Selected.Peek() != "t2" || app.Page.Peek() != "" {
+		t.Fatalf("back = selected %q page %q", app.Selected.Peek(), app.Page.Peek())
+	}
+	if err := tt.Click("后退"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if app.Selected.Peek() != "t1" {
+		t.Fatalf("second back = selected %q", app.Selected.Peek())
+	}
+	if err := tt.Click("前进"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if app.Selected.Peek() != "t2" {
+		t.Fatalf("forward = selected %q", app.Selected.Peek())
+	}
+}
+
+func TestBotSessionHidesStackHeader(t *testing.T) {
+	i18n.Set("zh")
+	tempLayout(t)
+	app := state.New(bridge.Config{URL: "ws://127.0.0.1:1/ws"}, "")
+	defer app.Close()
+	bot := state.Task{ID: "b", Label: "Scout", Title: "Scout", Connector: "bot", Repo: "/work/bots/scout"}
+	app.Payload.Set(state.Payload{Tasks: []state.Task{bot}})
+	app.Selected.Set("b")
+	reg := &feature.Registry{}
+	reg.AddPage(feature.Page{ID: "chat", Title: func() string { return "Chat" }, View: func(app *state.App, r *feature.Registry) {
+		ui.Text("page-default")
+	}})
+	reg.AddPanel(feature.Panel{ID: "files", Title: func() string { return "Files" }, View: func(app *state.App, r *feature.Registry) {}})
+	reg.AddPanel(feature.Panel{ID: "changes", Title: func() string { return "Changes" }, View: func(app *state.App, r *feature.Registry) {}})
+	reg.AddPanel(feature.Panel{ID: "browser", Title: func() string { return "Browser" }, View: func(app *state.App, r *feature.Registry) {}})
+	tt := ui.NewTester(View(app, reg), 1200, 800)
+	if tt.HasText("Scout") {
+		t.Fatalf("bot header title shown: %q", tt.Texts())
+	}
+	if _, ok := tt.Find("对话"); ok {
+		t.Fatal("chat button shown for a bot session")
+	}
+	if _, ok := tt.Find("Changes"); ok {
+		t.Fatal("diff button shown for a bot session")
+	}
+	if _, ok := tt.Find("Files"); !ok {
+		t.Fatalf("files button missing for a bot session: %q", tt.Texts())
+	}
+	if _, ok := tt.Find("Browser"); !ok {
+		t.Fatalf("browser button missing for a bot session: %q", tt.Texts())
+	}
+	if _, ok := tt.Find("新对话"); !ok {
+		t.Fatalf("new conversation button missing for a bot session: %q", tt.Texts())
+	}
+	if _, ok := tt.Find("拉入群聊"); !ok {
+		t.Fatalf("add to group button missing for a bot session: %q", tt.Texts())
 	}
 }

@@ -227,13 +227,17 @@ func (a *App) IsOpen() bool {
 }
 
 func (a *App) Select(id string) {
+	prev := a.Selected.Peek()
+	changed := prev != id
+	if changed {
+		a.Selected.Set(id)
+	}
 	if id != "" {
 		a.Page.Set("")
 	}
-	if a.Selected.Peek() == id {
+	if !changed {
 		return
 	}
-	a.Selected.Set(id)
 	if a.IsOpen() {
 		go a.reportViewing(id)
 	}
