@@ -38,6 +38,13 @@ export const composing = (
   return e.key === "Enter" && now - compositionEndedAt <= COMPOSITION_GRACE_MS
 }
 
+export type InlineCommit = (value: string) => boolean | Promise<boolean>
+
+export function settleInlineCommit(saved: ReturnType<InlineCommit>, onDone: () => void): void {
+  if (typeof saved !== "boolean") void saved.then((ok) => ok && onDone())
+  else if (saved) onDone()
+}
+
 export function inlineEditKeyDown(
   e: {
     readonly key: string
@@ -46,13 +53,12 @@ export function inlineEditKeyDown(
     stopPropagation(): void
   },
   value: string,
-  onCommit: (value: string) => void,
+  onCommit: InlineCommit,
   onDone: () => void,
 ): void {
   if (composing(e)) return
   if (e.key === "Enter") {
-    onCommit(value)
-    onDone()
+    settleInlineCommit(onCommit(value), onDone)
   } else if (e.key === "Escape") {
     e.stopPropagation()
     onDone()

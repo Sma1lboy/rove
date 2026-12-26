@@ -140,11 +140,30 @@ export function LookSheet(props: { look: BotLook; onChange: (look: BotLook) => v
 
 function BotLookDialog({ model, task }: { model: AppModel; task: TaskRow }) {
   const face = useStore(botFaces)[task.id]
+  const settled = useRef<BotLook | undefined>(face?.look)
+  const choice = useRef(0)
+  const inFlight = useRef(0)
   const setLook = (look: BotLook): void => {
-    botFaces.set({ ...botFaces.get(), [task.id]: { images: face?.images ?? {}, look } })
+    const faces = botFaces.get()
+    if (inFlight.current === 0) settled.current = faces[task.id]?.look
+    const mine = ++choice.current
+    inFlight.current++
+    botFaces.set({ ...faces, [task.id]: { images: faces[task.id]?.images ?? {}, look } })
     model.client
       .request("bots.lookSet" as never, { taskId: task.id, look })
-      .catch((err) => toast(err instanceof Error ? err.message : String(err)))
+      .then(() => {
+        settled.current = look
+      })
+      .catch((err) => {
+        toast(err instanceof Error ? err.message : String(err))
+        if (choice.current !== mine) return
+        const current = botFaces.get()
+        const { look: _, ...rest } = current[task.id] ?? { images: {} }
+        botFaces.set({ ...current, [task.id]: settled.current ? { ...rest, look: settled.current } : rest })
+      })
+      .finally(() => {
+        inFlight.current--
+      })
   }
   return (
     <DialogShell title={t("bots.faceEdit")}>

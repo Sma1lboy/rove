@@ -199,6 +199,7 @@ function IssueList({ model }: { model: AppModel }) {
       if (res.started) openTask(res.taskId)
       else setNotice(fill(copy.startedNoEngine, { title: res.title ?? item.title }))
     } catch (err) {
+      setNotice(null)
       toast(fill(copy.startFailed, { number: item.number, error: errorMessage(err) }), "error")
     } finally {
       setStarting(false)
