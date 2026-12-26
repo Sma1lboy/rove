@@ -85,6 +85,13 @@ var zh = map[string]string{
 	"chat.gateSkip":          "跳过",
 	"chat.gateFailed":        "没发出去：%s",
 	"chat.gateKept":          "已记下；引擎没在运行，下次发消息时一并送达。",
+	"chat.gateAnswerHint":    "写下你的回答…",
+	"chat.gateSend":          "发送",
+	"chat.gateAnswered":      "已回答：%s",
+	"chat.gateNotArrived":    "这条没有送到 agent",
+	"chat.gateUnsure":        "这条可能没送到 agent",
+	"chat.gateMayRepeat":     "对方可能已经收到",
+	"chat.gateResend":        "重发",
 }
 
 var en = map[string]string{
@@ -166,4 +173,11 @@ var en = map[string]string{
 	"chat.gateSkip":          "Skip",
 	"chat.gateFailed":        "Couldn't send: %s",
 	"chat.gateKept":          "Saved; the engine isn't running and will get it with its next message.",
+	"chat.gateAnswerHint":    "Write your answer…",
+	"chat.gateSend":          "Send",
+	"chat.gateAnswered":      "Answered: %s",
+	"chat.gateNotArrived":    "This did not reach the agent",
+	"chat.gateUnsure":        "This may not have reached the agent",
+	"chat.gateMayRepeat":     "The other side may already have it",
+	"chat.gateResend":        "Send again",
 }

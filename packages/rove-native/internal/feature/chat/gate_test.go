@@ -1,6 +1,7 @@
 package chat
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/egoist/mygo/ui"
@@ -10,6 +11,11 @@ import (
 	"rove-native/internal/state"
 )
 
+type gateCall struct {
+	op   string
+	args map[string]any
+}
+
 func gateTestModel(t *testing.T) (*state.App, *Model, chan func(), chan gateCall) {
 	t.Helper()
 	i18n.Set("zh")
@@ -17,9 +23,9 @@ func gateTestModel(t *testing.T) (*state.App, *Model, chan func(), chan gateCall
 	app.Selected.Set("t1")
 	m := New(app)
 	m.Select("t1")
-	calls := make(chan gateCall, 4)
+	calls := make(chan gateCall, 8)
 	blockSubscribe(t, m, func(op string, args any, out any) bool {
-		if op != "gate.answer" && op != "gate.skip" {
+		if op != "gate.answer" && op != "gate.skip" && op != "gate.resend" {
 			return false
 		}
 		call := gateCall{op: op}
@@ -32,16 +38,11 @@ func gateTestModel(t *testing.T) (*state.App, *Model, chan func(), chan gateCall
 		calls <- call
 		return true
 	})
-	posts := make(chan func(), 8)
+	posts := make(chan func(), 16)
 	m.post = func(fn func()) { posts <- fn }
 	m.applyRead(historyOf())
 	app.Conn.Set(state.Conn{Status: state.Open})
 	return app, m, posts, calls
-}
-
-type gateCall struct {
-	op   string
-	args map[string]any
 }
 
 func TestGateCardShowsAboveComposerAndAnswers(t *testing.T) {
@@ -72,12 +73,43 @@ func TestGateCardShowsAboveComposerAndAnswers(t *testing.T) {
 	}
 	fn := waitCh(t, posts, "gate answer result")
 	fn()
-	if m.GatePending.Peek() != "" || m.GateErr.Peek() != "" {
-		t.Fatalf("gate state after answer pending=%q err=%q", m.GatePending.Peek(), m.GateErr.Peek())
+	st := gateUiFor(m)
+	if st.pending.Peek() != "" || st.err.Peek() != "" {
+		t.Fatalf("gate state after answer pending=%q err=%q", st.pending.Peek(), st.err.Peek())
+	}
+	tt.Frame()
+	if tt.HasText("Pick a route") {
+		t.Fatalf("answered gate card still shown: %q", tt.Texts())
 	}
 }
 
-func TestGateCardSkipSendsGroupGateIDs(t *testing.T) {
+func TestGateCardFreeTextAnswers(t *testing.T) {
+	app, m, posts, calls := gateTestModel(t)
+	app.Gates.Set([]bridge.GateRow{{
+		ID: "g-text", TaskID: "t1", Question: "How should this look?",
+		Options: []bridge.GateOption{{Key: "plain", Label: "Plain"}},
+		Status:  "open",
+	}})
+	tt := ui.NewTester(func() { view(app, m, false) }, 900, 700)
+	tt.Frame()
+	if err := tt.Focus(i18n.T("chat.gateAnswerHint")); err != nil {
+		t.Fatalf("gate answer field not focusable: %v", err)
+	}
+	tt.Type("Use a warm tone")
+	tt.Key(0, ui.KeyEnter)
+	call := waitCh(t, calls, "gate text answer request")
+	if call.op != "gate.answer" || call.args["text"] != "Use a warm tone" || call.args["option"] != nil {
+		t.Fatalf("gate text call = %+v", call)
+	}
+	fn := waitCh(t, posts, "gate text answer result")
+	fn()
+	tt.Frame()
+	if tt.HasText("How should this look?") {
+		t.Fatalf("gate card still shown after text answer: %q", tt.Texts())
+	}
+}
+
+func TestGateCardSkipSendsGroupGateIDsAndHidesCard(t *testing.T) {
 	app, m, posts, calls := gateTestModel(t)
 	app.Gates.Set([]bridge.GateRow{
 		{ID: "g-1", TaskID: "t1", Question: "First", Group: "grp", Status: "open",
@@ -90,7 +122,7 @@ func TestGateCardSkipSendsGroupGateIDs(t *testing.T) {
 	tt := ui.NewTester(func() { view(app, m, false) }, 900, 700)
 	tt.Frame()
 	if tt.HasText("Second") || tt.HasText("Other task") {
-		t.Fatalf("only one group card should show: %q", tt.Texts())
+		t.Fatalf("only one group step should show: %q", tt.Texts())
 	}
 	if err := tt.Click(i18n.T("chat.gateSkip")); err != nil {
 		t.Fatalf("skip not clickable: %v", err)
@@ -103,15 +135,88 @@ func TestGateCardSkipSendsGroupGateIDs(t *testing.T) {
 	if !ok || len(ids) != 2 || ids[0] != "g-1" || ids[1] != "g-2" {
 		t.Fatalf("gate skip ids = %#v", call.args["gateIds"])
 	}
+	tt.Frame()
+	if tt.HasText("First") || tt.HasText("Second") {
+		t.Fatalf("skipped gates still shown: %q", tt.Texts())
+	}
 	fn := waitCh(t, posts, "gate skip result")
 	fn()
-	if m.GatePending.Peek() != "" {
-		t.Fatalf("gate pending after skip = %q", m.GatePending.Peek())
+	if st := gateUiFor(m); st.pending.Peek() != "" {
+		t.Fatalf("gate pending after skip = %q", st.pending.Peek())
 	}
 }
 
-func TestGateCardHeldHidesSkipAndShowsFailure(t *testing.T) {
+func TestGateCardStepsNavigateAndShowAnswered(t *testing.T) {
 	app, m, posts, calls := gateTestModel(t)
+	app.Gates.Set([]bridge.GateRow{
+		{ID: "g-1", TaskID: "t1", Question: "First", Group: "grp", Status: "open",
+			Options: []bridge.GateOption{{Key: "a", Label: "Alpha"}}},
+		{ID: "g-2", TaskID: "t1", Question: "Second", Group: "grp", Status: "open",
+			Options: []bridge.GateOption{{Key: "b", Label: "Beta"}}},
+	})
+	tt := ui.NewTester(func() { view(app, m, false) }, 900, 700)
+	tt.Frame()
+	if err := tt.Click("Alpha"); err != nil {
+		t.Fatalf("alpha not clickable: %v", err)
+	}
+	<-calls
+	fn := waitCh(t, posts, "first answer")
+	fn()
+	tt.Frame()
+	if !tt.HasText("Second") || tt.HasText("First") {
+		t.Fatalf("should advance to second question: %q", tt.Texts())
+	}
+	if !tt.HasText("✓ 1") {
+		t.Fatalf("answered step marker missing: %q", tt.Texts())
+	}
+	if err := tt.Click("✓ 1"); err != nil {
+		t.Fatalf("answered tab not clickable: %v", err)
+	}
+	tt.Frame()
+	if want := fmt.Sprintf(i18n.T("chat.gateAnswered"), "Alpha"); !tt.HasText(want) {
+		t.Fatalf("answered state missing %q: %q", want, tt.Texts())
+	}
+	if tt.HasText("Beta") {
+		t.Fatalf("answered step still offers choices: %q", tt.Texts())
+	}
+}
+
+func TestOwedAnswerCardResends(t *testing.T) {
+	app, m, posts, calls := gateTestModel(t)
+	app.Gates.Set([]bridge.GateRow{{
+		ID: "g-owed", TaskID: "t1", Question: "Already answered?",
+		Options: []bridge.GateOption{{Key: "a", Label: "Alpha (recommended)"}},
+		Status:  "answered", Answer: &bridge.GateAnswer{Option: "a"}, Unsure: true,
+	}})
+	tt := ui.NewTester(func() { view(app, m, false) }, 900, 700)
+	tt.Frame()
+	for _, want := range []string{"Alpha", i18n.T("chat.gateUnsure"), i18n.T("chat.gateMayRepeat"), i18n.T("chat.gateResend")} {
+		if !tt.HasText(want) {
+			t.Fatalf("owed answer missing %q: %q", want, tt.Texts())
+		}
+	}
+	if err := tt.Click(i18n.T("chat.gateResend")); err != nil {
+		t.Fatalf("resend not clickable: %v", err)
+	}
+	call := waitCh(t, calls, "gate resend request")
+	if call.op != "gate.resend" || call.args["gateId"] != "g-owed" {
+		t.Fatalf("resend call = %+v", call)
+	}
+	fn := waitCh(t, posts, "gate resend result")
+	fn()
+}
+
+func TestGateCardHeldHidesSkipAndShowsKept(t *testing.T) {
+	app, m, posts, calls := gateTestModel(t)
+	app.Gates.Set([]bridge.GateRow{{
+		ID: "g-1", TaskID: "t1", Held: true, Question: "Held question", Status: "open",
+		Options: []bridge.GateOption{{Key: "a", Label: "Option A"}},
+	}})
+	tt := ui.NewTester(func() { view(app, m, false) }, 900, 700)
+	tt.Frame()
+	if tt.HasText(i18n.T("chat.gateSkip")) {
+		t.Fatalf("held gate should not show skip: %q", tt.Texts())
+	}
 	blockSubscribe(t, m, func(op string, args any, out any) bool {
 		if op != "gate.answer" {
 			return false
@@ -122,22 +227,13 @@ func TestGateCardHeldHidesSkipAndShowsFailure(t *testing.T) {
 		}
 		return true
 	})
-	app.Gates.Set([]bridge.GateRow{{
-		ID: "g-1", TaskID: "t1", Held: true, Question: "Held question", Status: "open",
-		Options: []bridge.GateOption{{Key: "a", Label: "Option A"}},
-	}})
-	tt := ui.NewTester(func() { view(app, m, false) }, 900, 700)
-	tt.Frame()
-	if tt.HasText(i18n.T("chat.gateSkip")) {
-		t.Fatalf("held gate should not show skip: %q", tt.Texts())
-	}
 	if err := tt.Click("Option A"); err != nil {
 		t.Fatalf("option not clickable: %v", err)
 	}
 	<-calls
 	fn := waitCh(t, posts, "gate answer result")
 	fn()
-	if got := m.GateNotice.Peek(); got != i18n.T("chat.gateKept") {
+	if got := gateUiFor(m).notice.Peek(); got != i18n.T("chat.gateKept") {
 		t.Fatalf("gate kept notice = %q", got)
 	}
 }
