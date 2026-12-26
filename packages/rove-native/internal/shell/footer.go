@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 	"math"
+	"slices"
 	"strings"
 	"time"
 
@@ -178,6 +179,21 @@ func footer(app *state.App, reg *feature.Registry, usage *ui.Signal[[]usageRow])
 		}
 		return i18n.T("shell.settings")
 	}
+	gap := ui.NewSignalFunc([]string(nil), slices.Equal)
+	fetchGap := func() {
+		go func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+			defer cancel()
+			var reply struct {
+				Engines []string `json:"engines"`
+			}
+			if err := app.Client.Request(ctx, "skill.missing", map[string]any{}, &reply); err != nil {
+				return
+			}
+			app.Post(func() { gap.Set(reply.Engines) })
+		}()
+	}
+	app.Client.OnOpen(fetchGap)
 	slot := func() (usageSlotView, bool) { return usageSlot(usage.Get(), selectedEngine(app)) }
 	slotPeek := func() (usageSlotView, bool) { return usageSlot(usage.Peek(), selectedEnginePeek(app)) }
 	hasSlot := func() bool {
@@ -281,7 +297,7 @@ func footer(app *state.App, reg *feature.Registry, usage *ui.Signal[[]usageRow])
 						}),
 					)
 					ui.Text(settingsTitle).Style(
-						s.FontSize(sz.Body), s.LineHeight(theme.BodyLineHeight), s.SingleLine(true), s.Grow(1),
+						s.FontSize(sz.Body), s.LineHeight(theme.BodyLineHeight), s.SingleLine(true),
 						s.TextColor(func() s.Color {
 							p := app.Palette.Get()
 							if active() || hovered.Get() {
@@ -290,6 +306,14 @@ func footer(app *state.App, reg *feature.Registry, usage *ui.Signal[[]usageRow])
 							return p.Muted
 						}),
 					)
+					ui.Show(func() bool { return len(gap.Get()) > 0 }, func() {
+						ui.Text(func() string { return i18n.T("shell.skillCue") }).Style(
+							s.FontSize(sz.Meta), s.LineHeight(theme.BodyLineHeight), s.SingleLine(true),
+							s.MarginLeft(8), s.Shrink(1), s.MinWidth(0),
+							s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+						)
+					}, func() {})
+					ui.Box().Style(s.Grow(1))
 				})
 			}, func() {})
 		})

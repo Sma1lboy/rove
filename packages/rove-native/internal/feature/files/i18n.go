@@ -8,7 +8,7 @@ func init() {
 
 var zh = map[string]string{
 	"files.panelTitle":           "文件",
-	"files.changesTitle":         "改动",
+	"files.changesTitle":         "差异",
 	"files.noSession":            "未选择会话",
 	"files.cmdFiles":             "文件面板",
 	"files.cmdChanges":           "改动面板",
@@ -194,7 +194,7 @@ var zh = map[string]string{
 
 var en = map[string]string{
 	"files.panelTitle":           "Files",
-	"files.changesTitle":         "Changes",
+	"files.changesTitle":         "Diff",
 	"files.noSession":            "No session selected",
 	"files.cmdFiles":             "Files panel",
 	"files.cmdChanges":           "Changes panel",
