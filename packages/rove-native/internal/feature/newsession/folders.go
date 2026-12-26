@@ -205,12 +205,12 @@ func folderBrowser(app *state.App, ns *session, start string, picked func() []st
 			backBtn.Style(s.Padding(2, 4), s.Radius(6), s.Cursor(s.CursorPointer),
 				s.Hover(s.Background(s.Palette.SurfaceHover))).Children(func() {
 				ui.Text(func() string { return i18n.T("newsession.openFolderHeading") }).Style(
-					s.FontSize(12), s.FontWeight(s.Medium),
+					s.FontSize(typeScale(app).Meta), s.FontWeight(s.Medium),
 					s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 				)
 			})
 			ui.Text(func() string { return currentBase() }).Style(
-				s.Font("monospace"), s.FontSize(11), s.Grow(1), s.SingleLine(true), s.TextAlign(s.End),
+				s.Font("monospace"), s.FontSize(typeScale(app).Meta), s.Grow(1), s.SingleLine(true), s.TextAlign(s.End),
 				s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 			)
 		})
@@ -291,7 +291,7 @@ func folderBrowser(app *state.App, ns *session, start string, picked func() []st
 						row := r
 						if i == actions && empty {
 							ui.Text(i18n.T("newsession.folderEmpty")).Style(
-								s.Padding(6, 10), s.FontSize(12),
+								s.Padding(6, 10), s.FontSize(typeScale(app).Meta),
 								s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 							)
 							menuRule(app)
@@ -319,7 +319,7 @@ func folderBrowser(app *state.App, ns *session, start string, picked func() []st
 			})
 		})
 		ui.Text(func() string { return i18n.T("newsession.folderHint") }).Style(
-			s.FontSize(11), s.Padding(6, 10, 4, 10),
+			s.FontSize(typeScale(app).Meta), s.Padding(6, 10, 4, 10),
 			s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 		)
 	})

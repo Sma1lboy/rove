@@ -47,30 +47,6 @@ func isEngineStartFail(code string) bool {
 	return false
 }
 
-func isNotConnected(err error) bool {
-	var api *bridge.APIError
-	if errors.As(err, &api) {
-		return api.Code == "NOT_CONNECTED"
-	}
-	return errors.Is(err, bridge.ErrNotConnected) || errors.Is(err, bridge.ErrLostMidway)
-}
-
-func uncertainOf(err error) bool {
-	if errors.Is(err, bridge.ErrLostMidway) {
-		return true
-	}
-	var api *bridge.APIError
-	if errors.As(err, &api) {
-		switch api.Code {
-		case "BAD_RESULT", "PARTIAL_FANOUT":
-			return true
-		case "NOT_CONNECTED":
-			return api.Sent
-		}
-	}
-	return false
-}
-
 func (s *session) start(at *time.Time) {
 	if s.busyFlag || s.uncertain {
 		return
@@ -383,7 +359,7 @@ func (s *session) probeAll(paths []string) ([]probeResult, error) {
 func (s *session) req(op string, args map[string]any, out any) error {
 	timeout := 2 * time.Minute
 	switch op {
-	case "task.spawn", "task.openCheckout":
+	case "task.spawn", "task.openCheckout", "tab.forkTask":
 		timeout = 5 * time.Minute
 	case "tab.new":
 		timeout = 3 * time.Minute
@@ -443,7 +419,7 @@ func (s *session) resumable(op string, args map[string]any, out any) error {
 			err := s.req("term.revive", map[string]any{
 				"taskId": taskID, "tabId": tabID, "restartExited": true,
 			}, nil)
-			if err != nil && isNotConnected(err) {
+			if err != nil && bridge.NotConnected(err) {
 				return err
 			}
 		}
@@ -779,14 +755,14 @@ func (s *session) finish(p plan, at *time.Time, out outcome, err error) {
 			s.errMsg.Set(string(val))
 			return
 		}
-		if uncertainOf(err) {
+		if bridge.Uncertain(err) {
 			s.uncertain = true
 			s.blocked.Set(true)
 			s.retryable.Set(false)
 			s.errMsg.Set(i18n.Peek("newsession.uncertain"))
 			return
 		}
-		if isNotConnected(err) {
+		if bridge.NotConnected(err) {
 			if s.app.Conn.Peek().Status == appstate.SignedOut {
 				s.errMsg.Set(i18n.Peek("newsession.signedOut"))
 			} else {
@@ -860,7 +836,7 @@ func (s *session) onShown() {
 	s.shellOn.Set(false)
 	s.enginePicked.Set("")
 	s.setsPicked.Set(map[string]enginePins{})
-	s.ungrouped.Set(false)
+	s.ungrouped.Set(len(s.repoPicked.Peek()) == 0)
 	s.machine.Set("")
 	s.sandbox.Set(false)
 	s.engineThere.Set(false)

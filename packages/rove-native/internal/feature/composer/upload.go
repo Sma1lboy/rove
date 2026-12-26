@@ -5,8 +5,6 @@ import (
 	"encoding/base64"
 	"errors"
 	"maps"
-	"mime"
-	"net/http"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -16,19 +14,15 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"rove-native/internal/attach"
 	"rove-native/internal/bridge"
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
 )
 
-const (
-	partBytes       = 1 << 20
-	maxUploadBytes  = 500 << 20
-	maxOtherRetries = 2
-)
+const maxOtherRetries = 2
 
 var (
-	errTooLarge    = errors.New("file too large")
 	uploadBackoff  = []time.Duration{500 * time.Millisecond, time.Second, 2 * time.Second, 4 * time.Second, 8 * time.Second, 15 * time.Second}
 	fullDiskRe     = regexp.MustCompile(`(?i)ENOSPC|no space left|disk full|quota exceeded`)
 	noWriteRe      = regexp.MustCompile(`(?i)EACCES|EPERM|permission denied|EROFS|read-only file system`)
@@ -97,8 +91,8 @@ func (sc *composerState) startUpload(u *upload) {
 	go func() {
 		if data == nil {
 			info, err := os.Stat(source)
-			if err == nil && info.Size() > maxUploadBytes {
-				err = errTooLarge
+			if err == nil && info.Size() > attach.MaxBytes {
+				err = attach.ErrTooLarge
 			}
 			if err == nil {
 				data, err = os.ReadFile(source)
@@ -109,7 +103,7 @@ func (sc *composerState) startUpload(u *upload) {
 			}
 		}
 		if kind == "" {
-			kind = attachmentMime(u.name, data)
+			kind = attach.Mime(u.name, data)
 		}
 		var thumb ui.ImageSource
 		if strings.HasPrefix(kind, "image/") {
@@ -149,9 +143,9 @@ func (sc *composerState) startUpload(u *upload) {
 // ponytail: a retry starts from byte 0; resume by offset when hello advertises attachments.resume.
 func (sc *composerState) putAttachment(ctx context.Context, taskID, name, mimeType string, data []byte, progress func(int)) (string, string, error) {
 	upload := ""
-	chunked := len(data) > partBytes
+	chunked := len(data) > attach.PartBytes
 	for offset := 0; ; {
-		end := min(offset+partBytes, len(data))
+		end := min(offset+attach.PartBytes, len(data))
 		args := map[string]any{"name": name, "mime": mimeType, "data": base64.StdEncoding.EncodeToString(data[offset:end])}
 		if taskID != "" {
 			args["task"] = taskID
@@ -203,7 +197,7 @@ func isNetworkUploadError(err error) bool {
 }
 
 func uploadReason(err error) (string, bool) {
-	if errors.Is(err, errTooLarge) {
+	if errors.Is(err, attach.ErrTooLarge) {
 		return i18n.T("composer.reasonTooLarge"), false
 	}
 	var api *bridge.APIError
@@ -340,26 +334,6 @@ func (sc *composerState) sendAfterUpload(h feature.ComposerHandle, session strin
 	if want.queued || turnRunning(sc.app) {
 		sc.refreshQueueSoon(task)
 	}
-}
-
-func attachmentMime(name string, data []byte) string {
-	known := func(t string) string {
-		if i := strings.IndexByte(t, ';'); i >= 0 {
-			t = strings.TrimSpace(t[:i])
-		}
-		switch t {
-		case "image/png", "image/jpeg", "image/gif", "image/webp", "application/pdf":
-			return t
-		}
-		return ""
-	}
-	if t := known(mime.TypeByExtension(filepath.Ext(name))); t != "" {
-		return t
-	}
-	if len(data) > 0 {
-		return known(http.DetectContentType(data))
-	}
-	return ""
 }
 
 func (sc *composerState) setThumb(path string, bm ui.ImageSource) {

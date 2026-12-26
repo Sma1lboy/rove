@@ -64,7 +64,7 @@ func worktreeToggle(app *state.App, ns *session, on func() bool, disabled func()
 			}),
 		)
 		ui.Text(func() string { return i18n.T("newsession.worktree") }).Style(
-			s.FontSize(12), s.SingleLine(true),
+			s.FontSize(typeScale(app).Meta), s.SingleLine(true),
 			s.TextColor(func() s.Color {
 				p := app.Palette.Get()
 				if on != nil && on() {
@@ -155,7 +155,7 @@ func branchPickerChip(app *state.App, ns *session, key, label string, branches [
 			ui.Text(label).Style(chipTextStyle(app, func() bool { return open.Get() }), s.MaxWidth(220))
 		})
 	ui.PopoverBase(anchor, open, func(panel ui.Element) {
-		panel.Style(popoverStyle(app, 300))
+		panel.Style(popoverStyle(app, 276))
 		branchSearchList(app, ns, func() string { return i18n.T("newsession.branchSearch") }, branches, current, "", func(ref string) {
 			onPick(ref)
 			open.Set(false)
@@ -197,12 +197,11 @@ func branchSearchList(app *state.App, ns *session, placeholder func() string, br
 	cursor := ui.NewSignal(0)
 	var input *ui.TextInputElement
 	input = textField(app, query, "newsession-branch-search", placeholder, placeholder)
-	includeDefault := func() bool { return current == "" || placeholder() == i18n.T("newsession.branchSearch") }
 	input.OnTextKey(func(k ui.TextKey) bool {
 		if input != nil && input.Composing() {
 			return false
 		}
-		rows := branchSearchRows(branches, query.Peek(), current, extraLabel, includeDefault())
+		rows := branchSearchRows(branches, query.Peek(), current, extraLabel, false)
 		at := clampInt(cursor.Peek(), len(rows))
 		switch k.Key {
 		case ui.KeyDown:
@@ -224,11 +223,11 @@ func branchSearchList(app *state.App, ns *session, placeholder func() string, br
 		return false
 	})
 	ui.Dynamic(func() {
-		rows := branchSearchRows(branches, query.Get(), current, extraLabel, includeDefault())
+		rows := branchSearchRows(branches, query.Get(), current, extraLabel, false)
 		at := clampInt(cursor.Get(), len(rows))
 		ui.Show(func() bool { return len(rows) == 0 }, func() {
 			ui.Text(func() string { return i18n.T("newsession.branchEmpty") }).Style(
-				s.Padding(12, 10), s.FontSize(12),
+				s.Padding(12, 10), s.FontSize(typeScale(app).Meta),
 				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 			)
 		}, func() {
@@ -276,12 +275,12 @@ func branchesMenuChip(app *state.App, ns *session, repos []string) {
 	}, func() string { return i18n.T("newsession.branches") },
 		func() bool { return open.Get() }, func() { open.Set(!open.Peek()) }, func() {
 			ui.Text(func() string { return i18n.T("newsession.branches") }).Style(
-				s.FontSize(12),
+				s.FontSize(typeScale(app).Meta),
 				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 			)
 		})
 	ui.PopoverBase(anchor, open, func(panel ui.Element) {
-		panel.Style(popoverStyle(app, 360))
+		panel.Style(popoverStyle(app, 292))
 		view := ui.NewSignal("")
 		query := ui.NewSignal("")
 		var input *ui.TextInputElement
@@ -297,7 +296,7 @@ func branchesMenuChip(app *state.App, ns *session, repos []string) {
 			back.Style(s.Padding(6, 10), s.Radius(6), s.Cursor(s.CursorPointer),
 				s.Hover(s.Background(s.Palette.SurfaceHover))).Children(func() {
 				ui.Text(name).Style(
-					s.FontSize(13), s.FontWeight(s.Medium),
+					s.FontSize(typeScale(app).Body), s.FontWeight(s.Medium),
 					s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 				)
 			})
@@ -356,12 +355,12 @@ func branchesMenuChip(app *state.App, ns *session, repos []string) {
 		}, func() {
 			ui.Column().Style(s.Width(s.Fill), s.Gap(4)).Children(func() {
 				ui.Text(func() string { return i18n.T("newsession.branches") }).Style(
-					s.Padding(6, 10, 2, 10), s.FontSize(12), s.FontWeight(s.Medium),
+					s.Padding(6, 10, 2, 10), s.FontSize(typeScale(app).Meta), s.FontWeight(s.Medium),
 					s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 				)
 				ui.Column().Style(s.Width(s.Fill), s.Padding(0, 8, 2, 8), s.Gap(3)).Children(func() {
 					ui.Text(func() string { return i18n.T("newsession.branchName") }).Style(
-						s.FontSize(12), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+						s.FontSize(typeScale(app).Meta), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 					)
 					textField(app, ns.branchName, "newsession-branch-name",
 						func() string { return i18n.T("newsession.branchName") },
@@ -478,7 +477,7 @@ func remoteBranchChips(app *state.App, ns *session, machine string, sandbox bool
 			}).Style(chipTextStyle(app, func() bool { return open.Get() }), s.MaxWidth(220))
 		})
 	ui.PopoverBase(anchor, open, func(panel ui.Element) {
-		panel.Style(popoverStyle(app, 300))
+		panel.Style(popoverStyle(app, 276))
 		query := ui.NewSignal("")
 		cursor := ui.NewSignal(0)
 		var input *ui.TextInputElement

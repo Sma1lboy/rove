@@ -11,6 +11,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"rove-native/internal/attach"
 	"rove-native/internal/bridge"
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
@@ -39,19 +40,25 @@ const (
 	wakePoll     = 400 * time.Millisecond
 )
 
+// promptWithFiles is rove-web's withRefs: one numbered line per attachment,
+// labelled by kind, a blank line after the message.
 func promptWithFiles(text string, attachments []feature.Attachment) string {
 	if len(attachments) == 0 {
 		return text
 	}
-	var b strings.Builder
-	b.WriteString(text)
+	refs := make([]string, len(attachments))
 	for i, a := range attachments {
-		if b.Len() > 0 {
-			b.WriteByte('\n')
+		label := attach.Label(a.Path, i)
+		if name, ok := map[string]string{"image": "images", "pdf": "pdf", "file": "files"}[a.Kind]; ok {
+			label = fmt.Sprintf("%s[%d]", name, i)
 		}
-		fmt.Fprintf(&b, "files[%d]: %s", i, a.Path)
+		refs[i] = label + ": " + a.Path
 	}
-	return b.String()
+	lines := strings.Join(refs, "\n")
+	if strings.TrimSpace(text) == "" {
+		return lines
+	}
+	return text + "\n\n" + lines
 }
 
 func (m *Model) promptFor(s *session, text string) (prompt string, attachments []feature.Attachment) {

@@ -303,6 +303,7 @@ func (m *Model) closeLeafRequest(ts *taskState, tab Tab, leaf string) {
 }
 
 func (m *Model) closeLeaf(ts *taskState, tab Tab, leaf string) {
+	before := m.activeLeaf(ts, tab)
 	taskID, tabID := ts.taskID, tab.ID
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
@@ -321,7 +322,16 @@ func (m *Model) closeLeaf(ts *taskState, tab Tab, leaf string) {
 			if cur := m.tasks[taskID]; cur != nil {
 				if err == nil && reply.Split != nil {
 					delete(m.leafMem, taskID+"::"+tabID)
-					cur.SelLeaf.Set(reply.Split.ActiveLeafID)
+					keep := reply.Split.ActiveLeafID
+					if before != leaf {
+						for _, id := range splitLeavesOrdered(reply.Split) {
+							if id == before {
+								keep = before
+								break
+							}
+						}
+					}
+					cur.SelLeaf.Set(keep)
 				}
 				m.refreshTask(cur, true)
 			}
