@@ -6,6 +6,7 @@ import (
 	"maps"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
@@ -16,6 +17,7 @@ import (
 	"github.com/gorilla/websocket"
 
 	"rove-native/internal/bridge"
+	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
 	"rove-native/internal/state"
 )
@@ -27,6 +29,54 @@ func task(id, repo, created string) bridge.TaskRow {
 		Title:     "Task " + id,
 		Repo:      repo,
 		CreatedAt: created,
+	}
+}
+
+func TestGroupLabelOpensProjectAndToggleFolds(t *testing.T) {
+	i18n.Set("zh")
+	t.Setenv("ROVE_NATIVE_UI_STATE", filepath.Join(t.TempDir(), "layout.json"))
+	app := state.New(bridge.Config{URL: "ws://127.0.0.1:1/ws"}, "")
+	defer app.Close()
+	app.Tasks.Set([]bridge.TaskRow{
+		task("t1", "/work/alpha", "2026-01-02T00:00:00Z"),
+		task("t2", "/work/alpha", "2026-01-03T00:00:00Z"),
+	})
+	app.Selected.Set("t1")
+	reg := &feature.Registry{}
+	Register(reg)
+	tt := ui.NewTester(func() { View(app, reg) }, 320, 600)
+	if err := tt.Click("alpha"); err != nil {
+		t.Fatal(err)
+	}
+	if app.Page.Peek() != "sessions" || projectOf(app) != "/work/alpha" {
+		t.Fatalf("project click = page %q repo %q", app.Page.Peek(), projectOf(app))
+	}
+	app.Page.Set("")
+	tt.Frame()
+	if err := tt.Click("折叠分组"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if app.Page.Peek() == "sessions" {
+		t.Fatal("fold toggle opened the project page")
+	}
+	if tt.HasText("Task t1") || tt.HasText("Task t2") {
+		t.Fatalf("fold toggle did not collapse the group: %q", tt.Texts())
+	}
+}
+
+func TestEngineBadgeFallsBackToInitialWhileIconsLoad(t *testing.T) {
+	i18n.Set("zh")
+	t.Setenv("ROVE_NATIVE_UI_STATE", filepath.Join(t.TempDir(), "layout.json"))
+	app := state.New(bridge.Config{URL: "ws://127.0.0.1:1/ws"}, "")
+	defer app.Close()
+	row := task("t1", "/work/alpha", "2026-01-02T00:00:00Z")
+	row.Engine = &bridge.Engine{ID: "zeta", Name: "Zeta"}
+	app.Tasks.Set([]bridge.TaskRow{row})
+	app.Selected.Set("t1")
+	tt := ui.NewTester(func() { View(app, nil) }, 320, 600)
+	if !tt.HasText("Z") {
+		t.Fatalf("engine icon fallback missing before engines.list: %q", tt.Texts())
 	}
 }
 
