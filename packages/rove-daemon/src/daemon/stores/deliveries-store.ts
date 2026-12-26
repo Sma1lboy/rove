@@ -12,6 +12,7 @@ import { type SkipVerdict, parseSkipVerdict } from "../contracts/runnability-con
 import { logDaemonError } from "../infra/crash-log.ts"
 import { serialized, writeJsonAtomic } from "../infra/json-file.ts"
 import { InflightClaims } from "./inflight-claims.ts"
+import { salvageUnreadable } from "./store-salvage.ts"
 
 interface DeliveriesFile {
   readonly version: 1
@@ -109,10 +110,9 @@ function normalizeDelivery(value: unknown): Delivery | null {
 
 async function readStore(path: string): Promise<{ deliveries: Delivery[]; nextId: number }> {
   try {
-    const parsed = JSON.parse(await readFile(path, "utf8")) as Partial<DeliveriesFile>
-    const deliveries = Array.isArray(parsed.deliveries)
-      ? parsed.deliveries.map(normalizeDelivery).filter((d): d is Delivery => d !== null)
-      : []
+    const parsed = JSON.parse(await readFile(path, "utf8")) as Partial<DeliveriesFile> | null
+    if (!Array.isArray(parsed?.deliveries)) throw new Error("not a list of deliveries")
+    const deliveries = parsed.deliveries.map(normalizeDelivery).filter((d): d is Delivery => d !== null)
     const floor = deliveries.reduce((n, d) => Math.max(n, idNumber(d.id) + 1), 1)
     const stored = typeof parsed.nextId === "number" && Number.isFinite(parsed.nextId) ? parsed.nextId : 1
     return { deliveries, nextId: Math.max(floor, stored) }
@@ -120,7 +120,7 @@ async function readStore(path: string): Promise<{ deliveries: Delivery[]; nextId
     const code = (err as NodeJS.ErrnoException).code
     if (code === "ENOENT" || code === "ENOTDIR") return { deliveries: [], nextId: 1 }
     if (code !== undefined) throw err
-    logDaemonError("deliveries-load", err)
+    salvageUnreadable(path, "deliveries-load", err)
     return { deliveries: [], nextId: 1 }
   }
 }

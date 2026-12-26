@@ -1,6 +1,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
+import { updateModRegistry } from "@sma1lboy/rove-core/state/integrations/mod-registry.ts"
 import { modRegistryPath } from "@sma1lboy/rove-daemon/mods/mod-paths.ts"
 import {
   type ModRegistryEntry,
@@ -54,5 +55,13 @@ describe("mod registry", () => {
     expect(loadModRegistry(dir).mods).toEqual([])
     writeFileSync(modRegistryPath(dir), JSON.stringify({ mods: [{ id: 1 }] }))
     expect(loadModRegistry(dir).mods).toEqual([])
+  })
+
+  it("leaves a file it cannot read as it is instead of writing a list with one mod over it", () => {
+    const dir = home()
+    mkdirSync(dirname(modRegistryPath(dir)), { recursive: true })
+    writeFileSync(modRegistryPath(dir), '{"mods":[{"id":"example.b"')
+    expect(() => updateModRegistry((registry) => upsertModEntry(registry, entry), dir)).toThrow("nothing was changed")
+    expect(readFileSync(modRegistryPath(dir), "utf8")).toBe('{"mods":[{"id":"example.b"')
   })
 })
