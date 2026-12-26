@@ -15,6 +15,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"rove-native/internal/avatar"
 	"rove-native/internal/bridge"
 	"rove-native/internal/i18n"
 	"rove-native/internal/state"
@@ -225,8 +226,8 @@ type Model struct {
 	heldCancel  func()
 	heldToken   int
 	tailGen     int
-	pickedLooks map[string]Look
-	botLooks    map[string]Look
+	pickedLooks map[string]avatar.Look
+	botLooks    map[string]avatar.Look
 	lookAsked   map[string]bool
 	noFetch     bool
 	inline      bool
@@ -288,8 +289,8 @@ func newModel(app *state.App) *Model {
 		answered:     map[string]bool{},
 		onceFor:      map[string]string{},
 		drafts:       map[string]*ui.Signal[string]{},
-		pickedLooks:  map[string]Look{},
-		botLooks:     map[string]Look{},
+		pickedLooks:  map[string]avatar.Look{},
+		botLooks:     map[string]avatar.Look{},
 		lookAsked:    map[string]bool{},
 		clock:        wallClock{},
 	}
@@ -411,7 +412,7 @@ func (m *Model) fetchLooks(p Payload) {
 		if len(reply.Look) == 0 || string(reply.Look) == "null" {
 			continue
 		}
-		var look Look
+		var look avatar.Look
 		if json.Unmarshal(reply.Look, &look) != nil {
 			continue
 		}
@@ -422,7 +423,7 @@ func (m *Model) fetchLooks(p Payload) {
 	}
 }
 
-func (m *Model) BotLook(id string) Look {
+func (m *Model) BotLook(id string) avatar.Look {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.botLooks[id]
@@ -599,7 +600,7 @@ type GateReply struct {
 	Pending   bool `json:"pending"`
 }
 
-func (m *Model) answerClaimed(ctx context.Context, gate Gate, option, text string, look *Look) (GateReply, error) {
+func (m *Model) answerClaimed(ctx context.Context, gate Gate, option, text string, look *avatar.Look) (GateReply, error) {
 	args := map[string]any{"gateId": gate.ID, "background": true}
 	if option != "" {
 		args["option"] = option
@@ -618,7 +619,7 @@ func (m *Model) AnswerSync(ctx context.Context, gate Gate, option, text string) 
 	return m.AnswerWithLookSync(ctx, gate, option, text, nil)
 }
 
-func (m *Model) AnswerWithLookSync(ctx context.Context, gate Gate, option, text string, look *Look) (bool, GateReply, error) {
+func (m *Model) AnswerWithLookSync(ctx context.Context, gate Gate, option, text string, look *avatar.Look) (bool, GateReply, error) {
 	if m.isAnswered(gate) {
 		return false, GateReply{}, nil
 	}
@@ -635,14 +636,14 @@ func (m *Model) AnswerWithLookSync(ctx context.Context, gate Gate, option, text 
 	return true, reply, nil
 }
 
-func (m *Model) PickedLook(gateID string) (Look, bool) {
+func (m *Model) PickedLook(gateID string) (avatar.Look, bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	look, ok := m.pickedLooks[gateID]
 	return look, ok
 }
 
-func (m *Model) SetPickedLook(gateID string, look Look) {
+func (m *Model) SetPickedLook(gateID string, look avatar.Look) {
 	m.mu.Lock()
 	m.pickedLooks[gateID] = look
 	m.mu.Unlock()
@@ -668,7 +669,7 @@ func (m *Model) answerGateAsync(gate Gate, option, text string) {
 		})
 	}
 	m.setFlag(m.Busy, key, true)
-	var lookPtr *Look
+	var lookPtr *avatar.Look
 	if look, ok := m.PickedLook(gate.ID); ok {
 		lookPtr = &look
 	}
@@ -1289,18 +1290,18 @@ func (m *Model) cardByKey(key string) *Card {
 	return nil
 }
 
-func GateLookOf(g Gate) (Look, bool) {
+func GateLookOf(g Gate) (avatar.Look, bool) {
 	if len(g.Look) == 0 || string(g.Look) == "null" {
-		return Look{}, false
+		return avatar.Look{}, false
 	}
-	var l Look
+	var l avatar.Look
 	if json.Unmarshal(g.Look, &l) != nil {
-		return Look{}, false
+		return avatar.Look{}, false
 	}
 	return l, true
 }
 
-func (m *Model) CurrentLook(g Gate) (Look, bool) {
+func (m *Model) CurrentLook(g Gate) (avatar.Look, bool) {
 	if l, ok := m.PickedLook(g.ID); ok {
 		return l, true
 	}

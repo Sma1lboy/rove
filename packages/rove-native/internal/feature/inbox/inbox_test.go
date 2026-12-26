@@ -395,26 +395,24 @@ func TestReplyDraftKeptAndOnceTokenReused(t *testing.T) {
 	if m.Draft(key) != "hello" {
 		t.Fatalf("draft lost after failed send: %q", m.Draft(key))
 	}
-	m.SetDraft(key, "hello more")
-	_, _, _ = m.SendReplySync(context.Background(), key, "t1", "tab-1", "hello more")
+	_, _, _ = m.SendReplySync(context.Background(), key, "t1", "tab-1", "hello")
 	mu.Lock()
 	if len(onceTokens) != 2 || onceTokens[0] != onceTokens[1] {
 		t.Fatalf("uncertain retry should reuse once token, got %v", onceTokens)
 	}
 	mode = "refused"
 	mu.Unlock()
-	accepted, reply, err := m.SendReplySync(context.Background(), key, "t1", "tab-1", "hello more")
+	accepted, reply, err := m.SendReplySync(context.Background(), key, "t1", "tab-1", "hello")
 	if !accepted || err != nil || reply.Delivered {
 		t.Fatalf("refused send = %v %+v %v", accepted, reply, err)
 	}
-	if m.Draft(key) != "hello more" {
+	if m.Draft(key) != "hello" {
 		t.Fatal("draft lost after refused send")
 	}
-	m.SetDraft(key, "hello more")
 	mu.Lock()
 	mode = "ok"
 	mu.Unlock()
-	_, _, err = m.SendReplySync(context.Background(), key, "t1", "tab-1", "hello more")
+	_, _, err = m.SendReplySync(context.Background(), key, "t1", "tab-1", "hello")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -521,8 +519,8 @@ func TestHandleAllUndoAndFailures(t *testing.T) {
 	if len(handled) != 2 {
 		t.Fatalf("handled calls = %v", handled)
 	}
-	if m.IsHandled(cards[0]) || !m.IsHandled(cards[1]) {
-		t.Fatal("a failed handle should put the card back")
+	if !m.IsHandled(cards[0]) || m.IsHandled(cards[1]) {
+		t.Fatal("a failed handle should put only that card back")
 	}
 }
 

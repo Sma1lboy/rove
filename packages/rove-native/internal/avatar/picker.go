@@ -15,6 +15,32 @@ func ShapeLabel(id string) string {
 	return i18n.T("avatar.shape." + id)
 }
 
+func FreeLook(worn []Look) Look {
+	shapes := map[string]int{}
+	colors := map[string]int{}
+	for _, l := range worn {
+		if validPart(l.Shape) && shapeProfiles[l.Shape] != nil {
+			shapes[l.Shape]++
+		}
+		if validHex(l.Color) {
+			colors[normalizeHex(l.Color)]++
+		}
+	}
+	bestShape := shapeIDs[0]
+	for _, id := range shapeIDs {
+		if shapes[id] < shapes[bestShape] {
+			bestShape = id
+		}
+	}
+	bestColor := bodyColors[0]
+	for _, c := range bodyColors {
+		if colors[c] < colors[bestColor] {
+			bestColor = c
+		}
+	}
+	return Look{Shape: bestShape, Color: bestColor}
+}
+
 func LookPicker(pal theme.Palette, repo string, look Look, onChange func(Look)) ui.Element {
 	base := look
 	base.Character = ""
