@@ -212,6 +212,16 @@ func newState(app *state.App) *composerState {
 		thumbReq:      map[string]bool{},
 		afterUpload:   map[string]string{},
 		stopping:      ui.NewSignal(false),
+		stopWait:      5 * time.Second,
+		contextSig:    ui.NewSignal[*contextMeter](nil),
+		contextOpen:   ui.NewSignal(false),
+		modeOpen:      ui.NewSignal(false),
+		modeCursor:    ui.NewSignal(0),
+		modeWant:      ui.NewSignal(""),
+		modeWait:      6 * time.Second,
+		liveSig:       ui.NewSignalFunc(liveInfo{}, liveInfoEqual),
+		voiceSig:      ui.NewSignalFunc(voiceInfo{}, voiceInfoEqual),
+		voiceStart:    startNativeVoice,
 	}
 	app.Client.OnOpen(func() {
 		app.Post(func() { s.onOpen() })

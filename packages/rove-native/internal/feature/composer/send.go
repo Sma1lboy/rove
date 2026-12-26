@@ -167,6 +167,24 @@ func (sc *composerState) stop(h feature.ComposerHandle) {
 	})
 }
 
+func dotAlpha(t, delay float32) float32 {
+	if t >= 1 {
+		return 1
+	}
+	phase := math.Mod(float64(t-delay)+1, 1)
+	var p float32
+	if phase < 0.4 {
+		p = 0.25 + 0.75*smoothStep(float32(phase)/0.4)
+	} else {
+		p = 0.25 + 0.75*(1-smoothStep((float32(phase)-0.4)/0.6))
+	}
+	return p
+}
+
+func smoothStep(x float32) float32 {
+	return x * x * (3 - 2*x)
+}
+
 func sendHook(app *state.App, h feature.ComposerHandle, k feature.ComposerKey) bool {
 	if k.Key == 0 {
 		return false
