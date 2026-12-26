@@ -128,3 +128,17 @@ test("a prefix the user changed to a plain key is not typed either", () => {
   hit("a")
   expect(taken).toEqual(["a"])
 })
+
+test("after Tab moves the focus the keys go where it went, unless typing had begun", () => {
+  hit("Tab")
+  expect(hit("/").defaultPrevented).toBe(false)
+  expect(hit("Enter").defaultPrevented).toBe(false)
+  expect(taken).toEqual([])
+  stop()
+  stop = catchEarlyKeys(
+    () => true,
+    (key) => taken.push(key),
+  )
+  for (const key of ["l", "Tab", "s"]) hit(key)
+  expect(taken).toEqual(["l", "s"])
+})
