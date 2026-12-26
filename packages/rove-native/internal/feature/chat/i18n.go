@@ -92,6 +92,10 @@ var zh = map[string]string{
 	"chat.gateUnsure":        "这条可能没送到 agent",
 	"chat.gateMayRepeat":     "对方可能已经收到",
 	"chat.gateResend":        "重发",
+	"chat.today":             "今天 %s",
+	"chat.yesterday":         "昨天 %s",
+	"chat.monthDay":          "%d月%d日",
+	"chat.dayAt":             "%s %s",
 }
 
 var en = map[string]string{
@@ -180,4 +184,8 @@ var en = map[string]string{
 	"chat.gateUnsure":        "This may not have reached the agent",
 	"chat.gateMayRepeat":     "The other side may already have it",
 	"chat.gateResend":        "Send again",
+	"chat.today":             "Today %s",
+	"chat.yesterday":         "Yesterday %s",
+	"chat.monthDay":          "%d月%d日",
+	"chat.dayAt":             "%s %s",
 }

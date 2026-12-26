@@ -73,8 +73,12 @@ type App struct {
 	request      func(ctx context.Context, op string, args any, out any) error
 }
 
-func New(cfg bridge.Config, localeOverride string) *App {
+func New(cfg bridge.Config, localeOverride string, initialPage ...string) *App {
 	pals := theme.DefaultPalettes()
+	page := ""
+	if len(initialPage) > 0 {
+		page = initialPage[0]
+	}
 	a := &App{
 		Client:       bridge.NewClient(cfg),
 		BridgeURL:    cfg.URL,
@@ -86,7 +90,7 @@ func New(cfg bridge.Config, localeOverride string) *App {
 		Prefs:        ui.NewSignal(Prefs{Locale: "zh", ThemeMode: "auto"}),
 		Palettes:     ui.NewSignal(pals),
 		Palette:      ui.NewSignal(pals.Dark),
-		Page:         ui.NewSignal(""),
+		Page:         ui.NewSignal(page),
 		RightPanel:   ui.NewSignal(""),
 		SidebarOpen:  ui.NewSignal(true),
 		PaletteOpen:  ui.NewSignal(false),

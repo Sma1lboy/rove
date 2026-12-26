@@ -229,3 +229,85 @@ func TestLegacyTaskOnlyChatStateReadsForFirstTab(t *testing.T) {
 		t.Fatalf("legacy draft duplicated on tab-2: %q", m.Draft.Peek())
 	}
 }
+
+func TestQuestionMovedHoldsFirstSendAndApprovalStaysPlain(t *testing.T) {
+	i18n.Set("zh")
+	app := testApp()
+	app.Selected.Set("t1")
+	app.Conn.Set(state.Conn{Status: state.Open})
+	m := New(app)
+	m.Select("t1")
+	posts := make(chan func(), 64)
+	m.post = func(fn func()) { posts <- fn }
+	blockSubscribe(t, m, nil)
+	m.applyRead(historyOf())
+	mu := &sync.Mutex{}
+	var sent []map[string]any
+	m.request = func(_ context.Context, op string, args any, out any) error {
+		if op == "tab.send" {
+			am, _ := args.(map[string]any)
+			cp := map[string]any{}
+			for k, v := range am {
+				cp[k] = v
+			}
+			mu.Lock()
+			sent = append(sent, cp)
+			mu.Unlock()
+			if r, ok := out.(*bridge.SendReply); ok {
+				*r = bridge.SendReply{Delivered: true}
+			}
+		}
+		return nil
+	}
+	sends := func() []map[string]any {
+		mu.Lock()
+		defer mu.Unlock()
+		return append([]map[string]any(nil), sent...)
+	}
+	ask := func(id string, question bool) *bridge.LiveState {
+		return &bridge.LiveState{Ask: &bridge.LiveAsk{
+			ID: id, Question: question,
+			Options: []bridge.LiveOption{{Key: "allow", Label: "Allow"}},
+		}}
+	}
+	s := m.current()
+	m.applyLiveState(s, ask("ask-1", true), 1)
+	m.publish(s)
+	m.SetDraft("answer one")
+	m.Send()
+	runPosts(t, posts, func() bool { return len(sends()) == 1 && !m.Sending.Peek() }, "first question send")
+	if got := sends()[0]["ask"]; got != "ask-1" {
+		t.Fatalf("ask = %v, want ask-1", got)
+	}
+
+	m.SetDraft("answer two")
+	m.applyLiveState(s, ask("ask-2", true), 2)
+	m.publish(s)
+	m.Send()
+	if m.QuestionMoved.Peek() != true || m.Draft.Peek() != "answer two" {
+		t.Fatalf("question change not held: moved=%v draft=%q", m.QuestionMoved.Peek(), m.Draft.Peek())
+	}
+	if len(sends()) != 1 {
+		t.Fatalf("held press sent: %v", sends())
+	}
+	m.Send()
+	runPosts(t, posts, func() bool { return len(sends()) == 2 && !m.Sending.Peek() }, "second press send")
+	if got := sends()[1]["ask"]; got != "ask-2" {
+		t.Fatalf("second ask = %v, want ask-2", got)
+	}
+	if m.QuestionMoved.Peek() {
+		t.Fatal("QuestionMoved stayed set after sending")
+	}
+
+	m.SetDraft("approval text")
+	m.applyLiveState(s, ask("approval-1", false), 3)
+	m.publish(s)
+	m.Send()
+	runPosts(t, posts, func() bool { return len(sends()) == 3 && !m.Sending.Peek() }, "approval send")
+	if _, ok := sends()[2]["ask"]; ok {
+		t.Fatalf("approval send carried ask: %v", sends()[2])
+	}
+	if m.QuestionMoved.Peek() {
+		t.Fatal("QuestionMoved set for approval")
+	}
+}

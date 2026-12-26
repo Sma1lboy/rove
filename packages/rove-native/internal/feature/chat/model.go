@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -101,6 +100,9 @@ type session struct {
 	cancelSub      func()
 	terminal       []string
 	detached       bool
+	draftAskID     string
+	draftAskSet    bool
+	questionMoved  bool
 	unsent         *unsentSend
 	olderStalled   bool
 	cursor         string
@@ -166,21 +168,22 @@ type Model struct {
 	statePath string
 	restored  persistedChat
 
-	Entries      *ui.Signal[[]*Entry]
-	Status       *ui.Signal[Status]
-	ErrMsg       *ui.Signal[string]
-	Older        *ui.Signal[string]
-	LoadingOlder *ui.Signal[bool]
-	OlderStalled *ui.Signal[bool]
-	OlderTop     *ui.Signal[bool]
-	Sending      *ui.Signal[bool]
-	Draft        *ui.Signal[string]
-	Attachments  *ui.Signal[[]feature.Attachment]
-	Terminal     *ui.Signal[[]string]
-	SubErr       *ui.Signal[string]
-	SubRetrying  *ui.Signal[bool]
-	Live         *ui.Signal[LiveView]
-	themeGen     *ui.Signal[int]
+	Entries       *ui.Signal[[]*Entry]
+	Status        *ui.Signal[Status]
+	ErrMsg        *ui.Signal[string]
+	Older         *ui.Signal[string]
+	LoadingOlder  *ui.Signal[bool]
+	OlderStalled  *ui.Signal[bool]
+	OlderTop      *ui.Signal[bool]
+	Sending       *ui.Signal[bool]
+	Draft         *ui.Signal[string]
+	Attachments   *ui.Signal[[]feature.Attachment]
+	Terminal      *ui.Signal[[]string]
+	SubErr        *ui.Signal[string]
+	SubRetrying   *ui.Signal[bool]
+	Live          *ui.Signal[LiveView]
+	QuestionMoved *ui.Signal[bool]
+	themeGen      *ui.Signal[int]
 
 	input      ui.Element
 	editor     *ui.TextAreaElement
@@ -200,24 +203,25 @@ func (m *Model) do(ctx context.Context, op string, args any, out any) error {
 
 func New(app *state.App) *Model {
 	m := &Model{
-		app:          app,
-		sessions:     map[string]*session{},
-		Entries:      ui.NewSignalFunc([]*Entry(nil), slices.Equal),
-		Status:       ui.NewSignal(StatusIdle),
-		ErrMsg:       ui.NewSignal(""),
-		Older:        ui.NewSignal(""),
-		LoadingOlder: ui.NewSignal(false),
-		OlderStalled: ui.NewSignal(false),
-		OlderTop:     ui.NewSignal(false),
-		Sending:      ui.NewSignal(false),
-		Draft:        ui.NewSignal(""),
-		Attachments:  ui.NewSignalFunc([]feature.Attachment(nil), slices.Equal),
-		Terminal:     ui.NewSignalFunc([]string(nil), slices.Equal),
-		SubErr:       ui.NewSignal(""),
-		SubRetrying:  ui.NewSignal(false),
-		Live:         ui.NewSignal(LiveView{}),
-		themeGen:     ui.NewSignal(0),
-		subBackoff:   []time.Duration{500 * time.Millisecond, time.Second, 2 * time.Second, 4 * time.Second, 8 * time.Second},
+		app:           app,
+		sessions:      map[string]*session{},
+		Entries:       ui.NewSignalFunc([]*Entry(nil), slices.Equal),
+		Status:        ui.NewSignal(StatusIdle),
+		ErrMsg:        ui.NewSignal(""),
+		Older:         ui.NewSignal(""),
+		LoadingOlder:  ui.NewSignal(false),
+		OlderStalled:  ui.NewSignal(false),
+		OlderTop:      ui.NewSignal(false),
+		Sending:       ui.NewSignal(false),
+		Draft:         ui.NewSignal(""),
+		Attachments:   ui.NewSignalFunc([]feature.Attachment(nil), slices.Equal),
+		Terminal:      ui.NewSignalFunc([]string(nil), slices.Equal),
+		SubErr:        ui.NewSignal(""),
+		SubRetrying:   ui.NewSignal(false),
+		Live:          ui.NewSignal(LiveView{}),
+		QuestionMoved: ui.NewSignal(false),
+		themeGen:      ui.NewSignal(0),
+		subBackoff:    []time.Duration{500 * time.Millisecond, time.Second, 2 * time.Second, 4 * time.Second, 8 * time.Second},
 	}
 	m.statePath = chatStatePath(app)
 	m.restored = loadPersistedChat(m.statePath)
@@ -423,6 +427,7 @@ func (m *Model) show(s *session) {
 		m.SubErr.Set("")
 		m.SubRetrying.Set(false)
 		m.Live.Set(LiveView{})
+		m.QuestionMoved.Set(false)
 		m.Entries.Set(nil)
 		return
 	}
@@ -464,6 +469,7 @@ func (m *Model) project(s *session, draft bool) {
 	m.SubErr.Set(s.subErr)
 	m.SubRetrying.Set(s.subRetrying)
 	m.Live.Set(m.liveView(s))
+	m.QuestionMoved.Set(s.questionMoved)
 	m.Entries.Set(s.entries)
 }
 
@@ -483,10 +489,34 @@ func (m *Model) ensureLoaded(s *session) {
 	}
 }
 
+func (m *Model) syncDraftAsk(s *session, text string) {
+	if s == nil {
+		return
+	}
+	if text == "" {
+		s.draftAskID = ""
+		s.draftAskSet = false
+		s.questionMoved = false
+		return
+	}
+	if !s.draftAskSet {
+		s.draftAskID = m.currentAskID(s)
+		s.draftAskSet = true
+	}
+}
+
+func (m *Model) syncDraftAskSignal(s *session) {
+	if m.isCurrent(s) {
+		m.QuestionMoved.Set(s.questionMoved)
+	}
+}
+
 func (m *Model) saveDraft() {
 	s := m.current()
 	if s != nil {
 		s.draft = m.Draft.Peek()
+		m.syncDraftAsk(s, s.draft)
+		m.syncDraftAskSignal(s)
 	}
 	m.persistChat()
 }
@@ -948,20 +978,25 @@ func (m *Model) finishLiveStart(s *session, seq int, tab string, reply bridge.Li
 }
 
 func (m *Model) applyLiveState(s *session, live *bridge.LiveState, at int64) {
-	s.live = live
-	s.liveAt = at
 	newAsk := ""
 	if live != nil && live.Ask != nil {
 		newAsk = live.Ask.ID
 	}
 	if newAsk != s.askID {
+		if m.isCurrent(s) && strings.TrimSpace(m.Draft.Peek()) != "" && !s.draftAskSet {
+			s.draftAskID = m.currentAskID(s)
+			s.draftAskSet = true
+		}
 		s.askID = newAsk
 		s.answerPending = false
 		s.answerKey = ""
 		s.answerAskID = ""
 		s.answerErr = ""
 		s.answerSeq++
+		s.questionMoved = false
 	}
+	s.live = live
+	s.liveAt = at
 }
 
 func (m *Model) applyLiveUpdate(ev bridge.LiveUpdate) {
@@ -1303,66 +1338,6 @@ func (m *Model) syncEntries(s *session) {
 	updateDayLabels(list)
 }
 
-func parseEntryTime(raw string) (time.Time, bool) {
-	if raw == "" {
-		return time.Time{}, false
-	}
-	ts, err := time.Parse(time.RFC3339Nano, raw)
-	if err != nil {
-		ts, err = time.Parse(time.RFC3339, raw)
-	}
-	if err != nil {
-		return time.Time{}, false
-	}
-	return ts, true
-}
-
-func dayLabelAt(at, now time.Time, locale string) string {
-	at = at.In(now.Location())
-	y, m, d := now.Date()
-	nowStart := time.Date(y, m, d, 0, 0, 0, 0, now.Location())
-	y, m, d = at.Date()
-	atStart := time.Date(y, m, d, 0, 0, 0, 0, at.Location())
-	days := int(math.Round(nowStart.Sub(atStart).Hours() / 24))
-	clock := fmt.Sprintf("%02d:%02d", at.Hour(), at.Minute())
-	if locale == "en" {
-		switch days {
-		case 0:
-			return "Today " + clock
-		case 1:
-			return "Yesterday " + clock
-		}
-		return at.Format("Jan 2") + " " + clock
-	}
-	switch days {
-	case 0:
-		return "今天 " + clock
-	case 1:
-		return "昨天 " + clock
-	}
-	return fmt.Sprintf("%d月%d日 %s", int(at.Month()), at.Day(), clock)
-}
-
-func updateDayLabels(list []*Entry) {
-	now := time.Now()
-	locale := i18n.Current()
-	var prev time.Time
-	prevOK := false
-	for i, e := range list {
-		label := ""
-		at, ok := parseEntryTime(e.Timestamp)
-		if ok && e.Role != "system" {
-			if i == 0 || (prevOK && at.Sub(prev) > 30*time.Minute) {
-				label = dayLabelAt(at, now, locale)
-			}
-		}
-		if e.DayLabel != nil && e.DayLabel.Peek() != label {
-			e.DayLabel.Set(label)
-		}
-		prev, prevOK = at, ok
-	}
-}
-
 func (m *Model) armSettle(s *session, e *Entry) {
 	m.stopSettle(s)
 	gen := s.gen
@@ -1488,6 +1463,20 @@ func (m *Model) send(queued bool) {
 	if strings.TrimSpace(prompt) == "" {
 		return
 	}
+	askID := m.currentAskID(s)
+	if askID != "" {
+		if !s.draftAskSet {
+			s.draftAskID = askID
+			s.draftAskSet = true
+		}
+		if s.draftAskID != askID {
+			s.draftAskID = askID
+			s.questionMoved = true
+			m.publish(s)
+			return
+		}
+	}
+	s.questionMoved = false
 	once := newOnce()
 	if s.unsent != nil && s.unsent.prompt == prompt {
 		once = s.unsent.once
@@ -1495,7 +1484,8 @@ func (m *Model) send(queued bool) {
 		s.unsent = nil
 	}
 	m.dropFailedForPrompt(s, prompt)
-	askID := m.currentAskID(s)
+	s.draftAskID = ""
+	s.draftAskSet = false
 	s.draft = ""
 	s.sending = true
 	s.attachments = nil
@@ -1642,8 +1632,10 @@ func (m *Model) EditUnsent(key string) {
 		restored = text + "\n" + live
 	}
 	s.draft = restored
+	m.syncDraftAsk(s, restored)
 	if m.isCurrent(s) {
 		m.Draft.Set(restored)
+		m.syncDraftAskSignal(s)
 	}
 	m.mergeAttachments(s, p.Attachments)
 	m.rebuild(s)
@@ -1727,8 +1719,10 @@ func (m *Model) restoreFailedDraft(s *session, text string, attachments []featur
 	}
 	restored := restoreDraft(live, text)
 	s.draft = restored
+	m.syncDraftAsk(s, restored)
 	if m.isCurrent(s) {
 		m.Draft.Set(restored)
+		m.syncDraftAskSignal(s)
 	}
 	m.mergeAttachments(s, attachments)
 }
@@ -1894,6 +1888,8 @@ func (m *Model) toast(msg string) {
 func (m *Model) SetDraft(text string) {
 	if s := m.current(); s != nil {
 		s.draft = text
+		m.syncDraftAsk(s, text)
+		m.syncDraftAskSignal(s)
 	}
 	m.Draft.Set(text)
 	m.persistChat()
@@ -1994,8 +1990,10 @@ func (m *Model) SetDraftFor(taskID, text string) {
 		return
 	}
 	s.draft = text
+	m.syncDraftAsk(s, text)
 	if m.isCurrent(s) {
 		m.Draft.Set(text)
+		m.syncDraftAskSignal(s)
 	}
 	m.persistChat()
 }
