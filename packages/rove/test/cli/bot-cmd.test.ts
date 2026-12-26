@@ -118,8 +118,10 @@ describe("ensureBotSession", () => {
       utimesSync(file, notedAt, notedAt)
     }
     const rows: { id: string; nextRunAt: string; target: { taskId: string }; schedule: string }[] = []
+    const dismissed: string[] = []
     const client = {
       request: async (name: string, p: Record<string, never>) => {
+        if (name === "attention.dismissRoutine") dismissed.push(p.automationId ?? "")
         if (name === "automation.create") {
           const [m = 0, h = 0, d = 0, mo = 0] = String(p.schedule).split(" ").map(Number)
           const nextRunAt = new Date(new Date().getFullYear(), mo - 1, d, h, m).toISOString()
@@ -131,6 +133,7 @@ describe("ensureBotSession", () => {
     await refreshBots(client)
     await refreshBots(client)
     expect(rows.map((row) => row.target.taskId).sort()).toEqual(["T-one", "T-two"])
+    expect(dismissed.sort()).toEqual(["A0", "A1"])
     const [a = 0, b = 0] = rows.map((row) => Date.parse(row.nextRunAt))
     expect(b - a).toBeGreaterThanOrEqual(5 * 60_000)
     expect(a - Date.now()).toBeLessThan(2 * 60_000)

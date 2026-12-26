@@ -216,6 +216,9 @@ export async function settleReminder(client: Rpc, bot: BotLike): Promise<void> {
     ? editMemory(bot.id, OPEN_TOPIC, (now) => dateOpen(now, Math.min(statSync(path).mtimeMs, Date.now()))).text
     : text
   const mine = await reminderOf(client, bot)
-  if (mine) await client.request("automation.update", { id: mine.id, ...reminderRun(bot) })
+  if (mine) {
+    await client.request("automation.update", { id: mine.id, ...reminderRun(bot) })
+    await client.request("attention.dismissRoutine", { automationId: mine.id })
+  }
   await remind(client, bot, dated, undated || !mine ? nextDue(dated) : undefined)
 }

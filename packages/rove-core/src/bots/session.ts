@@ -126,8 +126,10 @@ export function refreshBotFiles(bot: BotRecord): void {
 }
 
 export async function refreshBots(client: Pick<DaemonRpc, "request">): Promise<void> {
+  const bots = listBots()
+  if (bots.length === 0) return
   const tasks: TaskRow[] = await taskRows(client, ["id", "vendor", "command", "deletion"])
-  for (const bot of listBots()) {
+  for (const bot of bots) {
     refreshBotFiles(bot)
     const engine = botEngine(bot)
     const task = tasks.find((row) => row.id === bot.taskId && !row.deletion)

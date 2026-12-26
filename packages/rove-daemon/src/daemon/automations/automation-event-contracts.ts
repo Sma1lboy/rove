@@ -15,6 +15,12 @@ export const isReminder = (row: {
   readonly eventTriggers?: readonly { readonly filter?: { readonly event?: string } }[]
 }): boolean =>
   !!row.target && DATED.test(row.schedule ?? "") && !!row.eventTriggers?.some((t) => t.filter?.event === OWNER_BACK)
+
+export const BOT_ROUTINE_TAG = "bot"
+
+export const isBotWake = (row: Parameters<typeof isReminder>[0] & { readonly tag?: string }): boolean =>
+  row.tag === BOT_ROUTINE_TAG || isReminder(row)
+
 export type AutomationEventKind = (typeof AUTOMATION_EVENT_KINDS)[number]
 
 export type AutomationTriggerMode = "schedule" | "event" | "hybrid"

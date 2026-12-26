@@ -24,7 +24,7 @@ export const BOT_WAKE = "[wake] "
 export const BOT_CHECKIN = "[check-in] "
 export { BOT_QUIET }
 export { roveBotPrompt } from "./home/rove-prompt.ts"
-export const BOT_ROUTINE_TAG = "bot"
+export { BOT_ROUTINE_TAG } from "@sma1lboy/rove-daemon/daemon/automations/automation-event-contracts.ts"
 export const BOT_RULES_CHANGED =
   "Before anything else: Rove was updated and `AGENTS.md` in this directory changed since this conversation began. Read it again now, and the skills it points at when you next need one."
 export const BOT_CHECKIN_SCHEDULE = "0 10,14,18 * * *"
