@@ -56,21 +56,23 @@ type App struct {
 	Locale    string
 	StateDir  string
 
-	Conn        *ui.Signal[Conn]
-	Tasks       *ui.Signal[[]bridge.TaskRow]
-	Payload     *ui.Signal[Payload]
-	Attention   *ui.Signal[[]Attention]
-	Gates       *ui.Signal[[]bridge.GateRow]
-	Tabs        *ui.Signal[map[string][]Tab]
-	Selected    *ui.Signal[string]
-	Prefs       *ui.Signal[Prefs]
-	Palettes    *ui.Signal[theme.Palettes]
-	Palette     *ui.Signal[theme.Palette]
-	Page        *ui.Signal[string]
-	RightPanel  *ui.Signal[string]
-	SidebarOpen *ui.Signal[bool]
-	PaletteOpen *ui.Signal[bool]
-	HoldPlace   func()
+	Conn           *ui.Signal[Conn]
+	Tasks          *ui.Signal[[]bridge.TaskRow]
+	Payload        *ui.Signal[Payload]
+	Attention      *ui.Signal[[]Attention]
+	Gates          *ui.Signal[[]bridge.GateRow]
+	Tabs           *ui.Signal[map[string][]Tab]
+	Selected       *ui.Signal[string]
+	Prefs          *ui.Signal[Prefs]
+	Palettes       *ui.Signal[theme.Palettes]
+	Palette        *ui.Signal[theme.Palette]
+	Page           *ui.Signal[string]
+	ConnectorFocus *ui.Signal[string]
+	ModFocus       *ui.Signal[string]
+	RightPanel     *ui.Signal[string]
+	SidebarOpen    *ui.Signal[bool]
+	PaletteOpen    *ui.Signal[bool]
+	HoldPlace      func()
 
 	mu           sync.Mutex
 	post         func(func())
@@ -113,14 +115,16 @@ func New(cfg bridge.Config, localeOverride string, initialPage ...string) *App {
 			TermLineHeight:    defaultTermLineHeight,
 			TermLetterSpacing: defaultTermLetterSpacing,
 		}),
-		Palettes:     ui.NewSignal(pals),
-		Palette:      ui.NewSignal(pals.Dark),
-		Page:         ui.NewSignal(page),
-		RightPanel:   ui.NewSignal(""),
-		SidebarOpen:  ui.NewSignal(true),
-		PaletteOpen:  ui.NewSignal(false),
-		done:         make(chan struct{}),
-		retryBackoff: []time.Duration{500 * time.Millisecond, time.Second, 2 * time.Second, 4 * time.Second, 8 * time.Second},
+		Palettes:       ui.NewSignal(pals),
+		Palette:        ui.NewSignal(pals.Dark),
+		Page:           ui.NewSignal(page),
+		ConnectorFocus: ui.NewSignal(""),
+		ModFocus:       ui.NewSignal(""),
+		RightPanel:     ui.NewSignal(""),
+		SidebarOpen:    ui.NewSignal(true),
+		PaletteOpen:    ui.NewSignal(false),
+		done:           make(chan struct{}),
+		retryBackoff:   []time.Duration{500 * time.Millisecond, time.Second, 2 * time.Second, 4 * time.Second, 8 * time.Second},
 	}
 	if dir := strings.TrimSpace(os.Getenv("ROVE_NATIVE_STATE_DIR")); dir != "" {
 		a.StateDir = dir

@@ -407,7 +407,7 @@ var zh = map[string]string{
 	"settings.connectors.refresh":           "刷新",
 	"settings.connectors.empty":             "没有找到连接器。",
 	"settings.connectors.chatConnectFailed": "连接失败：{message}",
-	"settings.connectors.note":              "收件箱、MCP 与 E2B 暂未接入原生客户端。",
+	"settings.connectors.note":              "收件箱、MCP 与 E2B 在左侧「连接器」页管理。",
 	"settings.connectors.chatHint":          "从聊天应用接着工作，让消息进入 Rove。",
 	"settings.connectors.githubHint":        "这台电脑上的 GitHub 登录与 SSH。",
 
@@ -933,7 +933,7 @@ var en = map[string]string{
 	"settings.connectors.refresh":           "Refresh",
 	"settings.connectors.empty":             "No connectors found.",
 	"settings.connectors.chatConnectFailed": "Connect failed: {message}",
-	"settings.connectors.note":              "Inbox, MCP and E2B are not wired into the native client yet.",
+	"settings.connectors.note":              "Manage Inbox, MCP and E2B in the Connectors page.",
 	"settings.connectors.chatHint":          "Work on from chat apps, letting their messages reach Rove.",
 	"settings.connectors.githubHint":        "GitHub sign-in and SSH on this computer.",
 
