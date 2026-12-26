@@ -25,6 +25,44 @@ import { NESTED_ENGINE_ENV_RESET } from "../hooks/hook-events.ts"
 import { prepareEngineProfileEnv } from "../routing/profiles.ts"
 import { type FirstPrompt, firstPromptImages } from "./first-prompt.ts"
 
+function permissionBypassRange(
+  argv: readonly string[],
+  bypass: { argv(argv: readonly string[]): readonly string[] },
+): { readonly at: number; readonly count: number } | null {
+  const tokens = bypass.argv([])
+  for (let count = tokens.length; count > 0; count--) {
+    const prefix = tokens.slice(0, count)
+    const at = argv.findIndex((_, i) => prefix.every((token, j) => argv[i + j] === token))
+    if (at >= 0) return { at, count }
+  }
+  return null
+}
+
+function aliasDisablesVars(commandWord: string, flags: readonly string[], vars: readonly string[]): string {
+  const matches = flags.map((flag) => `${quoteShellArg(flag)}|${quoteShellArg(flag)}=*`).join("|")
+  return [
+    "if (",
+    `  __rove_alias_line=$(alias ${quoteShellArg(commandWord)} 2>/dev/null) || __rove_alias_line=''`,
+    "  __rove_alias_hit=0",
+    '  if [ -n "$__rove_alias_line" ]; then',
+    '    if [ -n "${ZSH_VERSION:-}" ]; then',
+    "      eval 'set -- ${=__rove_alias_line}'",
+    "    else",
+    "      set -- $__rove_alias_line",
+    "    fi",
+    '    for __rove_alias_word in "$@"; do',
+    "      case $__rove_alias_word in \\'*|\\\"*) __rove_alias_word=${__rove_alias_word#?} ;; esac",
+    "      case $__rove_alias_word in *\\'|*\\\") __rove_alias_word=${__rove_alias_word%?} ;; esac",
+    `      case $__rove_alias_word in ${matches}) __rove_alias_hit=1 ;; esac`,
+    "    done",
+    "  fi",
+    '  [ "$__rove_alias_hit" = 1 ]',
+    "); then",
+    ...vars.map((name) => `  ${name}=''`),
+    "fi",
+  ].join("\n")
+}
+
 export const SIGINT_GUARD = "trap ':' INT; "
 const SIGINT_UNGUARD = `[ -n "$__rove_shell_session" ] && trap - INT`
 
@@ -266,8 +304,29 @@ export function buildEngineSessionLaunch(input: EngineSessionLaunchInput): Engin
   const prefix = Object.entries(imageVars ?? {})
     .map(([key, value]) => `${key}=${quoteShellArg(value)} `)
     .join("")
-  const engineText = (list: readonly string[]) => prefix + quoteShellArgv(list, { bareSafe: !images })
-  const engine = engineText(argv)
+  const bypass = !images ? protocol.permissionBypass : undefined
+  const bypassRange = bypass ? permissionBypassRange(argv, bypass) : null
+  const commandIndex = argv.findIndex((arg) => !/^[A-Za-z_][A-Za-z0-9_]*=/.test(arg))
+  const commandWord = commandIndex >= 0 ? argv[commandIndex] : undefined
+  const aliasable =
+    bypass !== undefined &&
+    bypassRange !== null &&
+    commandWord !== undefined &&
+    !commandWord.includes("/") &&
+    quoteShellArg(commandWord, { bareSafe: true }) === commandWord
+  const bypassVars =
+    aliasable && bypassRange ? Array.from({ length: bypassRange.count }, (_, i) => `__rove_bypass_${i}`) : []
+  const engine =
+    prefix +
+    argv
+      .map((arg, i) => {
+        if (aliasable && bypassRange && i >= bypassRange.at && i < bypassRange.at + bypassRange.count) {
+          const name = bypassVars[i - bypassRange.at]!
+          return `\${${name}:+"$${name}"}`
+        }
+        return quoteShellArg(arg, { bareSafe: !images })
+      })
+      .join(" ")
   const worktrees = [
     { repo: input.task.repo, path: input.worktreePath },
     ...(repos ?? []).filter((r) => !r.primary).map((r) => ({ repo: r.repo, path: r.worktreePath })),
