@@ -304,7 +304,7 @@ func taskRow(app *state.App, ctx *ui.Context, it Item, collapsed *ui.Signal[map[
 		}
 		return 0
 	}
-	selected := func() bool { return app.Selected.Get() == it.ID }
+	selected := func() bool { return app.Page.Get() == "" && app.Selected.Get() == it.ID }
 	hovered := ui.NewSignal(false)
 	rowH := float32(it.Height)
 	ui.Box().Style(s.Height(rowH), s.Padding(0, 8)).Children(func() {

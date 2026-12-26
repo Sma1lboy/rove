@@ -41,7 +41,11 @@ func FreeLook(worn []Look) Look {
 	return Look{Shape: bestShape, Color: bestColor}
 }
 
-func LookPicker(pal theme.Palette, repo string, look Look, onChange func(Look)) ui.Element {
+func LookPicker(pal theme.Palette, repo string, look Look, onChange func(Look), scales ...theme.TypeScale) ui.Element {
+	sz := theme.Type(func() float64 { return 14 })
+	if len(scales) > 0 {
+		sz = scales[0]
+	}
 	base := look
 	base.Character = ""
 	base.Hair = ""
@@ -58,7 +62,7 @@ func LookPicker(pal theme.Palette, repo string, look Look, onChange func(Look)) 
 	row := ui.Column().Style(s.Width(s.Fill), s.Gap(10))
 	row.Children(func() {
 		ui.Text(func() string { return i18n.T("avatar.lookShape") }).Style(
-			s.FontSize(11), s.FontWeight(s.Semibold),
+			s.FontSize(sz.Meta), s.FontWeight(s.Medium), s.LineHeight(theme.BodyLineHeight),
 			s.TextColor(func() s.Color { return pal.Muted }),
 		)
 		ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Wrap(true)).Children(func() {
@@ -106,7 +110,7 @@ func LookPicker(pal theme.Palette, repo string, look Look, onChange func(Look)) 
 			}
 		})
 		ui.Text(func() string { return i18n.T("avatar.lookColor") }).Style(
-			s.FontSize(11), s.FontWeight(s.Semibold),
+			s.FontSize(sz.Meta), s.FontWeight(s.Medium), s.LineHeight(theme.BodyLineHeight),
 			s.TextColor(func() s.Color { return pal.Muted }),
 		)
 		ui.Row().Style(s.Width(s.Fill), s.Gap(6), s.Wrap(true), s.Align(s.Center)).Children(func() {
