@@ -13,6 +13,7 @@ import { INPUT } from "@sma1lboy/rove-ui/dialog-recipes.ts"
 import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
 import { MENU } from "@sma1lboy/rove-ui/popover-recipes.ts"
 import { type ReactNode, useRef, useState } from "react"
+import { flushSync } from "react-dom"
 import { useLocale } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { ChipPopover, ChoiceMenu } from "../new-session/new-session-menus.tsx"
@@ -132,7 +133,7 @@ function ModPicker({ node, ...props }: TreeProps & { node: Extract<ModNode, { ty
               placeholder={other.placeholder ?? other.label}
               onFocus={() => props.onFocus(ref)}
               onSubmit={(value) => props.onSubmit({ ...ref, kind: "input", key: other.key }, value)}
-              onSaved={close}
+              onSaved={() => flushSync(close)}
             />
           </div>
         ) : (

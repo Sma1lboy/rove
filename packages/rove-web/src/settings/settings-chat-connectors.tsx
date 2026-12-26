@@ -391,11 +391,7 @@ function ChatCard({
           {row.tone !== undefined && (
             <Fact term={c("chatTone")}>
               {editing === "tone" ? (
-                <InlineEdit
-                  initial={row.tone}
-                  onCommit={commitTone}
-                  onDone={() => setEditing(null)}
-                />
+                <InlineEdit initial={row.tone} onCommit={commitTone} onDone={() => setEditing(null)} />
               ) : (
                 <>
                   <span className="min-w-0">{row.tone}</span>
