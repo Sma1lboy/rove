@@ -200,7 +200,7 @@ export function TextRow(props: {
     setDraft(props.value)
     lastSent.current = null
   }, [props.value])
-  const commit = (raw: string) => {
+  const commit = (raw: string, force = false) => {
     typing.current = false
     if (cancel.current) {
       cancel.current = false
@@ -212,7 +212,7 @@ export function TextRow(props: {
       setDraft(props.value)
       return
     }
-    if (next === lastSent.current) return
+    if (!force && next === lastSent.current) return
     lastSent.current = next
     props.onCommit(next)
   }
@@ -236,6 +236,7 @@ export function TextRow(props: {
         clearLabel={props.clearLabel}
         onChange={(next) => {
           typing.current = true
+          lastSent.current = null
           setDraft(next)
         }}
         onBlur={() => commit(draft)}
@@ -244,6 +245,7 @@ export function TextRow(props: {
           if (e.nativeEvent.isComposing || e.keyCode === 229) return
           if (e.key === "Enter") {
             e.preventDefault()
+            commit(draft, true)
             e.currentTarget.blur()
           } else if (e.key === "Escape") {
             e.preventDefault()
