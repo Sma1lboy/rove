@@ -425,6 +425,86 @@ async function confirmInView(page: Page) {
   step("confirm: one that opens below the fold scrolls into view")
 }
 
+async function phoneSlides(page: Page) {
+  await page.goto(`${origin}/demo.html?bots`)
+  await page.getByText("payments-api").first().waitFor()
+  await page.locator('[data-phone-tabs] [data-tab="more"]').tap()
+  await page.locator("main h1", { hasText: /^More$/ }).filter({ visible: true }).waitFor()
+  await page.getByRole("button", { name: "Release board" }).filter({ visible: true }).first().waitFor()
+  await page.locator('[data-more-row="kanban"]').filter({ visible: true }).waitFor()
+  await page.locator('[data-more-row="issues"]').filter({ visible: true }).waitFor()
+  await page.locator('[data-more-row="mods"]').filter({ visible: true }).waitFor()
+  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running" || a.effect?.getTiming().iterations === Number.POSITIVE_INFINITY))
+  const place = () =>
+    page.evaluate(() => {
+      const main = [...document.querySelectorAll(".app > main")].find((m) => m.clientHeight > 0) as HTMLElement
+      const box = (el: Element | null) => {
+        if (!el) return null
+        const r = el.getBoundingClientRect()
+        return [r.left, r.top, r.width, r.height].map(Math.round)
+      }
+      const list = main.querySelector<HTMLElement>("[data-phone-list]")
+      return {
+        title: box(main.querySelector("h1")),
+        settings: box(main.querySelector('[data-more-row="settings"]')),
+        tabs: box(document.querySelector("[data-phone-tabs]")),
+        scroll: list?.scrollTop ?? null,
+      }
+    })
+  const before = await place()
+  const watch = (leaving: boolean) =>
+    page.evaluate((leaving) => {
+      const state = { frames: [] as { left: number; right: number; clipped: boolean }[], done: false, seen: false }
+      Reflect.set(window, "__slide", state)
+      const tick = () => {
+        const dialog = [...document.querySelectorAll("dialog")].find((d) => {
+          const ghost = d.closest(".overlay.is-leaving") !== null
+          return d.getClientRects().length > 0 && ghost === leaving
+        })
+        if (dialog) {
+          state.seen = true
+          const r = dialog.getBoundingClientRect()
+          const overlay = dialog.closest(".overlay")
+          const overflow = overlay ? getComputedStyle(overlay).overflowX : ""
+          state.frames.push({ left: Math.round(r.left), right: Math.round(r.right), clipped: overflow !== "visible" })
+        }
+        const running = document.getAnimations().some(
+          (a) => a.playState === "running" && a.effect?.getTiming().iterations !== Number.POSITIVE_INFINITY,
+        )
+        if (state.seen && !running) {
+          state.done = true
+          return
+        }
+        requestAnimationFrame(tick)
+      }
+      requestAnimationFrame(tick)
+    }, leaving)
+  const frames = async () => {
+    await page.waitForFunction(() => Reflect.get(window, "__slide")?.done === true)
+    return page.evaluate(() => Reflect.get(window, "__slide") as { frames: { left: number; right: number; clipped: boolean }[] })
+  }
+  const offscreen = (label: string, list: { left: number; right: number; clipped: boolean }[]) => {
+    const wide = list.filter((f) => f.right > 390 + 1)
+    expect(wide.length, `${label}: the dialog never slid past the right edge`).toBeGreaterThan(0)
+    expect(wide.filter((f) => !f.clipped).length, `${label}: part of the dialog sat off screen with no clipping overlay`).toBe(0)
+  }
+  await watch(false)
+  await page.locator('[data-more-row="settings"]').tap()
+  offscreen("Settings opening", (await frames()).frames)
+  await page.locator('[data-section="about"]').tap()
+  await page.locator("dialog h1", { hasText: "About" }).waitFor()
+  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running" || a.effect?.getTiming().iterations === Number.POSITIVE_INFINITY))
+  await page.locator("dialog [data-nav=back]").filter({ visible: true }).last().tap()
+  await page.locator("dialog h1", { hasText: "Settings" }).waitFor()
+  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running" || a.effect?.getTiming().iterations === Number.POSITIVE_INFINITY))
+  await watch(true)
+  await page.locator("dialog [data-nav=back]").filter({ visible: true }).last().tap()
+  offscreen("Settings closing", (await frames()).frames)
+  await page.waitForFunction(() => document.querySelector(".overlay.is-leaving") === null)
+  expect(await place()).toEqual(before)
+  step("phone: Settings slides past the screen edge inside a clipped overlay and leaves More where it was")
+}
+
 async function confirmLast(page: Page) {
   await page.emulateMedia({ reducedMotion: "reduce" })
   await page.goto(`${origin}/gallery.html`)
@@ -451,6 +531,7 @@ try {
     [(page: Page) => noticeClearsUntouchedComposer(page, origin), { viewport: { width: 1440, height: 900 } }],
     [(page: Page) => restoreStaysClearOnPhone(page, origin), { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
     [confirmLast, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
+    [phoneSlides, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
     [botSetup, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
     [issueSheet, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
     [(page: Page) => sessionTitle(page, origin).then(step), { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
