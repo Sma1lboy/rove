@@ -23,6 +23,7 @@ export interface MachineRow {
   readonly reason?: string | null
   readonly behind?: boolean
   readonly sandbox?: boolean
+  readonly sandboxProvider?: string
   readonly relay?: boolean
   readonly closeFailed?: string
 }
@@ -30,8 +31,12 @@ export interface MachineRow {
 const POLL_MS = 10_000
 const NO_MACHINES: readonly MachineRow[] = []
 
-export const e2bReady = (model: AppModel): boolean =>
-  lastReply<{ sandboxes?: string[] }>(model, "machines.list")?.sandboxes?.includes("e2b") === true
+export const sandboxReady = (model: AppModel, provider: string): boolean =>
+  lastReply<{ sandboxes?: string[] }>(model, "machines.list")?.sandboxes?.includes(provider) === true
+
+export const e2bReady = (model: AppModel): boolean => sandboxReady(model, "e2b")
+
+export const daytonaReady = (model: AppModel): boolean => sandboxReady(model, "daytona")
 
 export function machineLabel(row: MachineRow, words: (typeof tasksEn)["machine"]): string {
   const name = row.hostLabel || row.alias

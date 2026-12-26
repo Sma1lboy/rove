@@ -7,6 +7,7 @@ import { useLastReply } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
 import { ChatConnector, ChatMark, type ChatStatus } from "../settings/settings-chat-connectors.tsx"
 import { GithubCard, GithubMark, MachinesConnector } from "../settings/settings-connectors.tsx"
+import { DaytonaConnector, type DaytonaStatus } from "../settings/settings-daytona-connector.tsx"
 import { E2bConnector, type E2bStatus } from "../settings/settings-e2b-connector.tsx"
 import { InboxConnector } from "../settings/settings-inbox-connector.tsx"
 import { McpConnector } from "../settings/settings-mcp-connector.tsx"
@@ -34,6 +35,7 @@ const BODY: Readonly<Record<ConnectorRow, (model: AppModel, example: ReactNode) 
   lark: (m, example) => <ChatConnector model={m} id="lark" example={example} />,
   weixin: (m, example) => <ChatConnector model={m} id="weixin" example={example} />,
   e2b: (m, example) => <E2bConnector model={m} example={example} />,
+  daytona: (m, example) => <DaytonaConnector model={m} example={example} />,
   machines: (m, example) => <MachinesConnector model={m} example={example} />,
   inbox: (m, example) => <InboxConnector model={m} example={example} />,
   mcp: (m, example) => <McpConnector model={m} example={example} />,
@@ -45,6 +47,7 @@ const MARK: Readonly<Record<ConnectorRow, () => ReactNode>> = {
   lark: () => <ChatMark id="lark" className="size-5.5" />,
   weixin: () => <ChatMark id="weixin" className="size-5.5" />,
   e2b: () => <Icon name="cloud-computing" size="lg" />,
+  daytona: () => <Icon name="cloud-computing" size="lg" />,
   machines: () => <Icon name="device-desktop" size="lg" />,
   inbox: () => <Icon name="inbox" size="lg" />,
   mcp: () => <Icon name="plug-connected" size="lg" />,
@@ -56,6 +59,7 @@ const TITLE: Readonly<Record<ConnectorRow, () => string>> = {
   lark: () => c("larkName"),
   weixin: () => c("weixinName"),
   e2b: () => c("e2bTitle"),
+  daytona: () => c("daytonaTitle"),
   machines: () => c("machines"),
   inbox: () => c("inboxTitle"),
   mcp: () => c("mcpTitle"),
@@ -81,16 +85,19 @@ function useRows(model: AppModel) {
   const phones = useLastReply<{ phones: readonly unknown[] }>(client, "phone.list")?.phones
   const chats = useLastReply<{ connectors: readonly ChatStatus[] }>(client, "connectors.chat")?.connectors
   const e2b = useLastReply<E2bStatus>(client, "e2b.status")
+  const daytona = useLastReply<DaytonaStatus>(client, "daytona.status")
   const on: Partial<Record<ConnectorRow, boolean | null>> = {
     github: github ? github.account !== null : null,
     phone: phones ? phones.length > 0 : null,
     e2b: e2b ? !!e2b.key : null,
+    daytona: daytona ? !!daytona.key : null,
   }
-  const known = checked || !!(chats && (late || (github && phones && e2b)))
+  const known = checked || !!(chats && (late || (github && phones && e2b && daytona)))
   const label: Partial<Record<ConnectorRow, Label>> = {}
   if (github?.account) label.github = { text: `@${github.account}` }
   if (phones?.length) label.phone = { text: c("rowPaired", { count: phones.length }) }
   if (e2b?.key) label.e2b = { text: c("rowConnected") }
+  if (daytona?.key) label.daytona = { text: c("rowConnected") }
   for (const id of ["lark", "weixin"] as const) {
     const chat = chats?.find((one) => one.id === id)
     on[id] = chat ? chat.connected : null

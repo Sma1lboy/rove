@@ -4,7 +4,7 @@ Verbs for spawning new sessions with `rove api add` and updating their metadata,
 
 ## create
 
-- `add --repo PATH|REPO [--repo PATH|REPO …] [--clone] [--allow-fork] [--fork TASK_ID] [--workspace layerfs] [--workspace-on MACHINE] [--sandbox e2b] [--engine-there] [--parent ID | --no-parent] [--no-worktree [--handoff-from TAB] | --isolate-in LINK] [--title T] [--branch B] [--base-branch B] [--base-for REPO=REF …] [--worktree-name NAME] [--command CMD] [--profile NAME] [--model M] [--effort LEVEL] [--count N | --agents claude:2,codex:1 [--agent-models claude=opus] [--agent-efforts claude=high]] [--status S] [--pin] [--activate] [--no-dispatcher] [--require-report] [--expect-report] [--group-id ID] [--prompt TEXT | --prompt-file PATH | --start | --worktree-only]`: creates one or more sessions (alias `spawn-task`).
+- `add --repo PATH|REPO [--repo PATH|REPO …] [--clone] [--allow-fork] [--fork TASK_ID] [--workspace layerfs] [--workspace-on MACHINE] [--sandbox e2b|daytona [--sandbox-size small|medium|large]] [--engine-there] [--parent ID | --no-parent] [--no-worktree [--handoff-from TAB] | --isolate-in LINK] [--title T] [--branch B] [--base-branch B] [--base-for REPO=REF …] [--worktree-name NAME] [--command CMD] [--profile NAME] [--model M] [--effort LEVEL] [--count N | --agents claude:2,codex:1 [--agent-models claude=opus] [--agent-efforts claude=high]] [--status S] [--pin] [--activate] [--no-dispatcher] [--require-report] [--expect-report] [--group-id ID] [--prompt TEXT | --prompt-file PATH | --start | --worktree-only]`: creates one or more sessions (alias `spawn-task`).
 
 Must include one of `--prompt`, `--prompt-file`, `--start`, `--count`, `--agents`, or `--worktree-only` (bare `add` returns `EMPTY_SESSION`).
 
@@ -16,7 +16,7 @@ Key modes and flags:
 - Multi-repo: repeat `--repo` (up to 8 local repos); `--base-for REPO=REF` sets per-repo bases.
 - `--repo`: accepts local path, subdirectory, or repo id (`owner/name`, `host/owner/name`, URL; `--clone` clones to `~/.rove/repos/`).
 - `--fork TASK_ID`: copy-on-write clone of an existing worktree including uncommitted work ([Worktrees](./WORKTREES-FORK.md)).
-- `--workspace-on MACHINE` / `--sandbox e2b` / `--workspace layerfs`: runs agent locally with workspace on another machine (SSH or relay-paired), shared E2B cloud sandbox ([Machines](./MACHINES-SANDBOX.md)), or a LayerFS mount on Linux or macOS 26 or later ([Worktrees](./WORKTREES-LAYERFS.md)).
+- `--workspace-on MACHINE` / `--sandbox e2b|daytona` / `--workspace layerfs`: runs agent locally with workspace on another machine (SSH or relay-paired), a shared E2B or Daytona cloud sandbox ([Machines](./MACHINES-SANDBOX.md)), or a LayerFS mount on Linux or macOS 26 or later ([Worktrees](./WORKTREES-LAYERFS.md)). Daytona defaults to a medium sandbox (2 cores, 4 GB RAM, 8 GB disk); `--sandbox-size small|medium|large` changes it. When the GitHub token opt-in is off, the result includes `sandboxNotice` explaining that branches cannot be pushed and how to allow it.
 - `--parent ID` / `--no-parent`: controls nesting (inside a verified Rove session, `add` nests under the caller's top-level session and cuts from its branch tip unless overridden; from a [bot](./BOTS-PANEL.md#sessions-a-bot-starts), a `--repo` that is not a workspace yet nests under the bot instead of adding one; `--no-dispatcher` omits reply address).
 - `--no-worktree`: shares parent's directory; add `--handoff-from tab-N` to pass an ~8 KB transcript handoff brief into the new engine.
 - `--isolate-in LINK`: cuts worktree inside a top-level symlinked git repo.

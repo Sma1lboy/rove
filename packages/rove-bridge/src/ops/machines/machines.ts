@@ -2,14 +2,21 @@ import type { MachineReason, MachineStatus } from "@sma1lboy/rove-client/machine
 import { machineDaemonSocket } from "@sma1lboy/rove-core/machines/forward.ts"
 import { type MachineEntry, listMachines, sshTargetOf } from "@sma1lboy/rove-core/machines/registry.ts"
 import {
+  SANDBOX_PROVIDERS,
+  type SandboxProvider,
   createSandboxMachine,
   disposeSandboxMachine,
-  e2bApiKey,
   e2bStatus,
-  forgetE2bKey,
+  forgetSandboxKey,
+  isSandboxProvider,
+  isSandboxSize,
   pruneSandboxMachines,
-  saveE2bKey,
-  setE2bGithub,
+  sandboxApiKey,
+  sandboxLabel,
+  sandboxStatus,
+  saveSandboxKey,
+  setSandboxGithub,
+  setSandboxSize,
 } from "@sma1lboy/rove-core/machines/sandbox.ts"
 import { CURRENT_VERSION, isNewerSemver } from "@sma1lboy/rove-core/version.ts"
 import { BridgeError } from "../../transport/protocol.ts"
@@ -150,12 +157,13 @@ function runMachinesList(store: MachineStore) {
       ...row,
       hostLabel: row.alias,
       sandbox: true,
+      ...(isSandboxProvider(box.provider) ? { sandboxProvider: box.provider } : {}),
       ...(box.owner ? { sandboxOwner: box.owner } : {}),
       ...(unanswered ? { state: "offline" as const, reason: "sandbox-silent" } : {}),
       ...(box.closeFailed ? { closeFailed: box.closeFailed } : {}),
     }
   })
-  return { machines, sandboxes: e2bApiKey() ? ["e2b"] : [] }
+  return { machines, sandboxes: SANDBOX_PROVIDERS.filter((provider) => sandboxApiKey(provider)) }
 }
 
 async function runMachinesRepos(store: MachineStore, args: Args, ctx: OpContext) {
@@ -172,24 +180,39 @@ async function runMachinesRepos(store: MachineStore, args: Args, ctx: OpContext)
 }
 
 async function runSandboxNew(args: Args, ctx: OpContext) {
-  if (args.provider !== "e2b") throw new BridgeError("BAD_ARGS", "provider must be e2b")
-  if (!e2bApiKey()) throw new BridgeError("E2B_UNAVAILABLE", "no E2B key: add one in Connectors → E2B")
+  if (!isSandboxProvider(args.provider)) throw new BridgeError("BAD_ARGS", "provider must be e2b or daytona")
+  const provider: SandboxProvider = args.provider
+  if (args.size !== undefined && !isSandboxSize(args.size)) {
+    throw new BridgeError("BAD_ARGS", "size must be small, medium or large")
+  }
+  if (args.size !== undefined && provider !== "daytona") {
+    throw new BridgeError("BAD_ARGS", "size only applies to a Daytona sandbox")
+  }
+  if (!sandboxApiKey(provider)) {
+    const label = sandboxLabel(provider)
+    const code = provider === "e2b" ? "E2B_UNAVAILABLE" : "DAYTONA_UNAVAILABLE"
+    throw new BridgeError(code, `no ${label} key: add one in Connectors → ${label}`)
+  }
   try {
-    const entry = await createSandboxMachine({ ...(ctx.progress ? { onProgress: ctx.progress } : {}) })
+    const entry = await createSandboxMachine({
+      provider,
+      ...(isSandboxSize(args.size) ? { size: args.size } : {}),
+      ...(ctx.progress ? { onProgress: ctx.progress } : {}),
+    })
     return { alias: entry.alias }
   } catch (err) {
     throw new BridgeError("SANDBOX_FAILED", message(err))
   }
 }
 
-async function runE2bConnect(args: Args) {
+async function runSandboxConnect(provider: SandboxProvider, args: Args) {
   if (typeof args.apiKey !== "string") throw new BridgeError("BAD_ARGS", "apiKey must be a string")
   try {
-    await saveE2bKey(args.apiKey)
+    await saveSandboxKey(provider, args.apiKey)
   } catch (err) {
-    throw new BridgeError("E2B_KEY_REJECTED", message(err))
+    throw new BridgeError(provider === "e2b" ? "E2B_KEY_REJECTED" : "DAYTONA_KEY_REJECTED", message(err))
   }
-  return e2bStatus()
+  return sandboxStatus(provider)
 }
 
 async function runMachinesEngines(store: MachineStore, args: Args, ctx: OpContext) {
@@ -248,7 +271,7 @@ export function createMachineOps(store: MachineStore = machineStore, manage: Omi
       kind: "write",
       destructive: false,
       wraps:
-        "rove machine sandbox new e2b: opens an E2B sandbox, installs Rove there and registers it as a machine (about 30 s)",
+        "rove machine sandbox new e2b|daytona: opens a cloud sandbox, installs Rove there and registers it as a machine",
       run: (args, ctx) => runSandboxNew(args, ctx),
     },
     "machines.sandboxClose": {
@@ -256,6 +279,58 @@ export function createMachineOps(store: MachineStore = machineStore, manage: Omi
       destructive: true,
       wraps: "rove machine sandbox close `machine`: kills the sandbox and forgets its machine",
       run: (args) => runSandboxClose(args),
+    },
+    "daytona.status": {
+      kind: "read",
+      destructive: false,
+      wraps:
+        "where this machine's Daytona key comes from (env, saved, dotenv or none), whether new sandboxes get its GitHub login, and the default sandbox size",
+      async run() {
+        return sandboxStatus("daytona")
+      },
+    },
+    "daytona.connect": {
+      kind: "write",
+      destructive: false,
+      wraps:
+        "rove machine sandbox login daytona: checks `apiKey` with Daytona, then saves it for this user only (0600)",
+      run: (args) => runSandboxConnect("daytona", args),
+    },
+    "daytona.disconnect": {
+      kind: "write",
+      destructive: true,
+      wraps:
+        "forgets the Daytona key saved in Rove (refused while a Daytona sandbox is open); a key from DAYTONA_API_KEY or ~/.env stays",
+      async run() {
+        try {
+          forgetSandboxKey("daytona")
+        } catch (err) {
+          throw new BridgeError("SANDBOXES_OPEN", message(err))
+        }
+        return sandboxStatus("daytona")
+      },
+    },
+    "daytona.github": {
+      kind: "write",
+      destructive: false,
+      wraps:
+        "rove machine sandbox github allow|deny: whether new Daytona sandboxes get this machine's `gh auth token` as GH_TOKEN",
+      async run(args) {
+        if (typeof args.allow !== "boolean") throw new BridgeError("BAD_ARGS", "allow must be true or false")
+        setSandboxGithub("daytona", args.allow)
+        return sandboxStatus("daytona")
+      },
+    },
+    "daytona.size": {
+      kind: "write",
+      destructive: false,
+      wraps:
+        "default size for new Daytona sandboxes: small (1 core, 1 GB), medium (2 cores, 4 GB) or large (4 cores, 8 GB)",
+      async run(args) {
+        if (!isSandboxSize(args.size)) throw new BridgeError("BAD_ARGS", "size must be small, medium or large")
+        setSandboxSize(args.size)
+        return sandboxStatus("daytona")
+      },
     },
     "e2b.status": {
       kind: "read",
@@ -270,7 +345,7 @@ export function createMachineOps(store: MachineStore = machineStore, manage: Omi
       kind: "write",
       destructive: false,
       wraps: "rove machine sandbox login e2b: checks `apiKey` with E2B, then saves it for this user only (0600)",
-      run: (args) => runE2bConnect(args),
+      run: (args) => runSandboxConnect("e2b", args),
     },
     "e2b.disconnect": {
       kind: "write",
@@ -279,7 +354,7 @@ export function createMachineOps(store: MachineStore = machineStore, manage: Omi
         "forgets the E2B key saved in Rove (refused while a sandbox is open); a key from E2B_API_KEY or ~/.env stays",
       async run() {
         try {
-          forgetE2bKey()
+          forgetSandboxKey("e2b")
         } catch (err) {
           throw new BridgeError("SANDBOXES_OPEN", message(err))
         }
@@ -293,7 +368,7 @@ export function createMachineOps(store: MachineStore = machineStore, manage: Omi
         "rove machine sandbox github allow|deny: whether new sandboxes get this machine's `gh auth token` as GH_TOKEN",
       async run(args) {
         if (typeof args.allow !== "boolean") throw new BridgeError("BAD_ARGS", "allow must be true or false")
-        setE2bGithub(args.allow)
+        setSandboxGithub("e2b", args.allow)
         return e2bStatus()
       },
     },

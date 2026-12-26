@@ -5,7 +5,6 @@ import { dirname, join } from "node:path"
 import { roveStateDir } from "../env.ts"
 import { roveCliInvocation } from "../lib/node/process/invocation.ts"
 import { quoteShellArgv } from "../lib/pure/shell-command.ts"
-import { installRoveCommand } from "./add/setup.ts"
 import { discoverMachine, learnedFrom } from "./discover.ts"
 import {
   type MachineConfig,
@@ -16,127 +15,216 @@ import {
   removeMachine,
   updateMachine,
 } from "./registry.ts"
+import { daytonaDriver } from "./sandboxes/daytona.ts"
+import { e2bDriver } from "./sandboxes/e2b.ts"
+import {
+  SANDBOX_PROVIDERS,
+  SANDBOX_SIZES,
+  type SandboxDriver,
+  type SandboxKeySource,
+  type SandboxProvider,
+  type SandboxSize,
+  isSandboxProvider,
+  isSandboxSize,
+} from "./sandboxes/types.ts"
 import { sandboxExecShim } from "./ssh-args.ts"
 
-export const SANDBOX_PROVIDERS = ["e2b"] as const
-export type SandboxProvider = (typeof SANDBOX_PROVIDERS)[number]
+export { SANDBOX_PROVIDERS, SANDBOX_SIZES, isSandboxProvider, isSandboxSize }
+export type { SandboxKeySource, SandboxProvider, SandboxSize }
+export type E2bKeySource = SandboxKeySource
 
 export const SANDBOX_TIMEOUT_MS = 60 * 60_000
 const INSTALL_TIMEOUT_MS = 5 * 60_000
 
-export type E2bKeySource = "env" | "saved" | "dotenv"
-
-interface E2bSettings {
-  readonly apiKey?: string
-  readonly github?: boolean
+const DRIVERS: Readonly<Record<SandboxProvider, SandboxDriver>> = {
+  e2b: e2bDriver,
+  daytona: daytonaDriver,
 }
 
-const settingsFile = (): string => join(roveStateDir(), "e2b.json")
+interface SandboxSettings {
+  readonly apiKey?: string
+  readonly github?: boolean
+  readonly size?: SandboxSize
+}
 
-function readSettings(): E2bSettings {
+export interface SandboxStatus {
+  readonly key: SandboxKeySource | null
+  readonly github: boolean | null
+  readonly size?: SandboxSize
+}
+
+const settingsFile = (provider: SandboxProvider): string => join(roveStateDir(), `${provider}.json`)
+
+function readSettings(provider: SandboxProvider): SandboxSettings {
   try {
-    const raw = JSON.parse(readFileSync(settingsFile(), "utf8")) as E2bSettings
+    const raw = JSON.parse(readFileSync(settingsFile(provider), "utf8")) as {
+      apiKey?: unknown
+      github?: unknown
+      size?: unknown
+    }
     return {
       ...(typeof raw.apiKey === "string" && raw.apiKey ? { apiKey: raw.apiKey } : {}),
       ...(typeof raw.github === "boolean" ? { github: raw.github } : {}),
+      ...(isSandboxSize(raw.size) ? { size: raw.size } : {}),
     }
   } catch {
     return {}
   }
 }
 
-function writeSettings(patch: E2bSettings, base: E2bSettings = readSettings()): void {
-  const file = settingsFile()
+function writeSettings(
+  provider: SandboxProvider,
+  patch: SandboxSettings,
+  base: SandboxSettings = readSettings(provider),
+): void {
+  const file = settingsFile(provider)
   mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
   writeFileSync(file, `${JSON.stringify({ ...base, ...patch }, null, 2)}\n`, { mode: 0o600 })
   chmodSync(file, 0o600)
 }
 
-function e2bKey(): { readonly key: string; readonly source: E2bKeySource } | undefined {
-  const fromEnv = process.env.E2B_API_KEY?.trim()
-  if (fromEnv) return { key: fromEnv, source: "env" }
-  const saved = readSettings().apiKey
-  if (saved) return { key: saved, source: "saved" }
+function envLine(provider: SandboxProvider): string | undefined {
   const file = join(homedir(), ".env")
   if (!existsSync(file)) return undefined
-  const match = /^\s*(?:export\s+)?E2B_API_KEY\s*=\s*["']?([^"'\s#]+)/m.exec(readFileSync(file, "utf8"))
-  return match?.[1] ? { key: match[1], source: "dotenv" } : undefined
+  const name = DRIVERS[provider].keyEnv
+  const match = new RegExp(`^\\s*(?:export\\s+)?${name}\\s*=\\s*["']?([^"'\\s#]+)`, "m").exec(
+    readFileSync(file, "utf8"),
+  )
+  return match?.[1]
 }
 
-export const e2bApiKey = (): string | undefined => e2bKey()?.key
+function keyOf(provider: SandboxProvider): { readonly key: string; readonly source: SandboxKeySource } | undefined {
+  const driver = DRIVERS[provider]
+  const fromEnv = process.env[driver.keyEnv]?.trim()
+  if (fromEnv) return { key: fromEnv, source: "env" }
+  const saved = readSettings(provider).apiKey
+  if (saved) return { key: saved, source: "saved" }
+  const fromFile = envLine(provider)
+  return fromFile ? { key: fromFile, source: "dotenv" } : undefined
+}
 
-export function e2bStatus(): { readonly key: E2bKeySource | null; readonly github: boolean | null } {
-  return { key: e2bKey()?.source ?? null, github: readSettings().github ?? null }
+export function sandboxLabel(provider: SandboxProvider): string {
+  return DRIVERS[provider].label
+}
+
+export function sandboxKeyEnv(provider: SandboxProvider): string {
+  return DRIVERS[provider].keyEnv
+}
+
+export function sandboxKeyHint(provider: SandboxProvider): string {
+  return DRIVERS[provider].keyHint
+}
+
+export function sandboxMissingKey(provider: SandboxProvider): string {
+  const driver = DRIVERS[provider]
+  return `no ${driver.label} key: run \`rove machine sandbox login ${provider}\` or set ${driver.keyEnv}`
+}
+
+export const sandboxApiKey = (provider: SandboxProvider): string | undefined => keyOf(provider)?.key
+
+export function sandboxStatus(provider: SandboxProvider): SandboxStatus {
+  const base = { key: keyOf(provider)?.source ?? null, github: readSettings(provider).github ?? null }
+  if (provider === "e2b") return base
+  return { ...base, size: readSettings(provider).size ?? "medium" }
+}
+
+export const e2bApiKey = (): string | undefined => sandboxApiKey("e2b")
+
+export function e2bStatus(): { readonly key: SandboxKeySource | null; readonly github: boolean | null } {
+  const status = sandboxStatus("e2b")
+  return { key: status.key, github: status.github }
+}
+
+export async function saveSandboxKey(provider: SandboxProvider, raw: string): Promise<void> {
+  const apiKey = raw.trim()
+  if (!apiKey) throw new Error(`the ${DRIVERS[provider].label} key is empty`)
+  await DRIVERS[provider].verifyKey(apiKey)
+  writeSettings(provider, { apiKey })
 }
 
 export async function saveE2bKey(raw: string): Promise<void> {
-  const apiKey = raw.trim()
-  if (!apiKey) throw new Error("the E2B key is empty")
-  const { Sandbox } = await import("e2b")
-  try {
-    await Sandbox.list({ apiKey, limit: 1 }).nextItems()
-  } catch (err) {
-    const why = err instanceof Error ? err.message.replaceAll(apiKey, "…") : "no answer"
-    throw new Error(`E2B did not accept this key (${why})`)
-  }
-  writeSettings({ apiKey })
+  await saveSandboxKey("e2b", raw)
 }
 
-export function forgetE2bKey(): void {
-  const open = listMachines().filter((m) => m.sandbox).length
+export function forgetSandboxKey(provider: SandboxProvider): void {
+  const open = listMachines().filter((m) => m.sandbox?.provider === provider).length
   if (open > 0) {
     throw new Error(
       `${open} sandbox${open === 1 ? " is" : "es are"} still open, and without the key Rove cannot reach or close ${open === 1 ? "it" : "them"}: close ${open === 1 ? "it" : "them"} first`,
     )
   }
-  const { apiKey: _, ...rest } = readSettings()
-  writeSettings({}, rest)
+  const { apiKey: _, ...rest } = readSettings(provider)
+  writeSettings(provider, {}, rest)
+}
+
+export function forgetE2bKey(): void {
+  forgetSandboxKey("e2b")
+}
+
+export function setSandboxGithub(provider: SandboxProvider, allow: boolean): void {
+  writeSettings(provider, { github: allow })
 }
 
 export function setE2bGithub(allow: boolean): void {
-  writeSettings({ github: allow })
+  setSandboxGithub("e2b", allow)
 }
 
-export const NO_GITHUB_IN_SANDBOX =
-  "this machine's GitHub login is not passed into E2B sandboxes, so a private repo cannot clone there. Allow it with `rove machine sandbox github allow` or in Connectors → E2B; it applies to sandboxes opened after that"
-
-async function e2b() {
-  const apiKey = e2bApiKey()
-  if (!apiKey) throw new Error("no E2B key: run `rove machine sandbox login e2b` or set E2B_API_KEY")
-  const { Sandbox } = await import("e2b")
-  return { Sandbox, apiKey }
+export function setSandboxSize(size: SandboxSize): void {
+  writeSettings("daytona", { size })
 }
+
+export function sandboxGithubAllowed(provider: SandboxProvider): boolean {
+  return readSettings(provider).github === true
+}
+
+export function noGithubInSandbox(provider: SandboxProvider): string {
+  const label = DRIVERS[provider].label
+  return `this machine's GitHub login is not passed into ${label} sandboxes, so a private repo cannot clone there and a branch cannot be pushed from it. Allow it with \`rove machine sandbox github allow\` or in Connectors → ${label}; it applies to sandboxes opened after that`
+}
+
+export const NO_GITHUB_IN_SANDBOX = noGithubInSandbox("e2b")
 
 function hubGithubToken(): string | undefined {
   const res = spawnSync("gh", ["auth", "token"], { encoding: "utf8", timeout: 10_000 })
   return res.status === 0 ? res.stdout.trim() || undefined : undefined
 }
 
-export async function createSandboxMachine(opts: {
-  readonly home?: string
-  readonly onProgress?: (line: string) => void
-}): Promise<MachineEntry> {
-  const { Sandbox, apiKey } = await e2b()
-  const token = readSettings().github === true ? hubGithubToken() : undefined
-  const sandbox = await Sandbox.create({
-    apiKey,
-    timeoutMs: SANDBOX_TIMEOUT_MS,
-    metadata: { createdBy: "rove" },
-    ...(token ? { envs: { GH_TOKEN: token } } : {}),
+export async function createSandboxMachine(
+  opts: {
+    readonly provider?: SandboxProvider
+    readonly size?: SandboxSize
+    readonly home?: string
+    readonly onProgress?: (line: string) => void
+  } = {},
+): Promise<MachineEntry> {
+  const provider = opts.provider ?? "e2b"
+  const driver = DRIVERS[provider]
+  const apiKey = sandboxApiKey(provider)
+  if (!apiKey) throw new Error(sandboxMissingKey(provider))
+  const settings = readSettings(provider)
+  const token = settings.github === true ? hubGithubToken() : undefined
+  const size = provider === "daytona" ? (opts.size ?? settings.size ?? "medium") : undefined
+  const created = await driver.create(apiKey, {
+    ...(token ? { githubToken: token } : {}),
+    ...(size ? { size } : {}),
+    ...(opts.onProgress ? { onProgress: opts.onProgress } : {}),
   })
-  const alias = `e2b-${sandbox.sandboxId.slice(0, 8)}`
+  const alias = `${driver.aliasPrefix}-${created.id.slice(0, 8)}`
   try {
     opts.onProgress?.(`installing Rove in sandbox ${alias}`)
-    const install = installRoveCommand(["--next"])
-    const setup = token ? `${install} && gh auth setup-git` : install
-    await sandbox.commands.run(setup, { timeoutMs: INSTALL_TIMEOUT_MS })
+    const setup = driver.setupCommand(token ? { githubToken: token } : {})
+    const result = await created.session.run(setup, { timeoutMs: INSTALL_TIMEOUT_MS })
+    if (result.exitCode !== 0) {
+      const tail = result.output.trim().split("\n").slice(-4).join("\n")
+      throw new Error(`installing Rove in sandbox ${alias} failed (exit ${result.exitCode})${tail ? `: ${tail}` : ""}`)
+    }
     const shim = sandboxExecShim(alias, opts.home)
     mkdirSync(dirname(shim), { recursive: true, mode: 0o700 })
-    writeFileSync(shim, shimScript(), { mode: 0o700 })
+    writeFileSync(shim, shimScript(provider), { mode: 0o700 })
     const config: MachineConfig = {
-      host: sandbox.sandboxId,
+      host: created.id,
       auth: { kind: "key" },
-      sandbox: { provider: "e2b", id: sandbox.sandboxId },
+      sandbox: { provider, id: created.id },
     }
     const found = await discoverMachine(alias, config, opts)
     if (!found.ok) throw new Error(`sandbox ${alias} did not start Rove: ${found.message}`)
@@ -144,15 +232,21 @@ export async function createSandboxMachine(opts: {
     addMachine(alias, full)
     return { alias, ...full }
   } catch (err) {
-    await sandbox.kill().catch(() => undefined)
+    await created.close().catch(() => undefined)
     throw err
   }
 }
 
-function shimScript(): string {
+function shimScript(provider: SandboxProvider): string {
   return [
     "#!/bin/sh",
-    `exec ${quoteShellArgv([...roveCliInvocation({ sameInstall: true }), "machine", "sandbox-exec"])} "$@"`,
+    `exec ${quoteShellArgv([
+      ...roveCliInvocation({ sameInstall: true }),
+      "machine",
+      "sandbox-exec",
+      "--provider",
+      provider,
+    ])} "$@"`,
     "",
   ].join("\n")
 }
@@ -170,8 +264,11 @@ export async function disposeSandboxMachine(alias: string): Promise<void> {
   const config = getMachine(alias)
   if (!config?.sandbox) return
   try {
-    const { Sandbox, apiKey } = await e2b()
-    await Sandbox.kill(config.sandbox.id, { apiKey })
+    const provider = config.sandbox.provider
+    if (!isSandboxProvider(provider)) throw new Error(`unknown sandbox provider "${String(provider)}"`)
+    const apiKey = sandboxApiKey(provider)
+    if (!apiKey) throw new Error(sandboxMissingKey(provider))
+    await DRIVERS[provider].kill(apiKey, config.sandbox.id)
   } catch (err) {
     const closeFailed = err instanceof Error ? err.message : String(err)
     updateMachine(alias, { sandbox: { ...config.sandbox, closeFailed } })
@@ -180,44 +277,69 @@ export async function disposeSandboxMachine(alias: string): Promise<void> {
   removeMachine(alias)
 }
 
-async function runningSandboxIds(): Promise<Set<string>> {
-  const { Sandbox, apiKey } = await e2b()
-  const ids = new Set<string>()
-  const pages = Sandbox.list({ apiKey, query: { metadata: { createdBy: "rove" } } })
-  while (pages.hasNext) for (const box of await pages.nextItems()) ids.add(box.sandboxId)
-  return ids
+async function runningSandboxIds(provider: SandboxProvider): Promise<Set<string>> {
+  const apiKey = sandboxApiKey(provider)
+  if (!apiKey) throw new Error(sandboxMissingKey(provider))
+  return DRIVERS[provider].running(apiKey)
 }
 
 export async function sandboxRunning(alias: string): Promise<boolean> {
-  const id = getMachine(alias)?.sandbox?.id
-  return id !== undefined && (await runningSandboxIds()).has(id)
+  const sandbox = getMachine(alias)?.sandbox
+  if (!sandbox || !isSandboxProvider(sandbox.provider)) return false
+  return (await runningSandboxIds(sandbox.provider)).has(sandbox.id)
 }
 
 export async function pruneSandboxMachines(): Promise<MachineEntry[]> {
   const boxes = listMachines().filter((m) => m.sandbox)
-  if (boxes.length === 0 || !e2bApiKey()) return boxes
-  const running = await runningSandboxIds()
-  for (const m of boxes) if (m.sandbox && !running.has(m.sandbox.id)) removeMachine(m.alias)
-  return boxes.filter((m) => m.sandbox && running.has(m.sandbox.id))
+  if (boxes.length === 0) return boxes
+  const live = new Map<SandboxProvider, Set<string>>()
+  for (const provider of new Set(boxes.map((m) => m.sandbox?.provider))) {
+    if (!provider || !isSandboxProvider(provider) || !sandboxApiKey(provider)) continue
+    live.set(provider, await runningSandboxIds(provider))
+  }
+  const kept = (m: MachineEntry): boolean => {
+    const sandbox = m.sandbox
+    if (!sandbox || !isSandboxProvider(sandbox.provider)) return true
+    const ids = live.get(sandbox.provider)
+    return !ids || ids.has(sandbox.id)
+  }
+  for (const m of boxes) if (!kept(m)) removeMachine(m.alias)
+  return boxes.filter(kept)
 }
 
-export const SANDBOX_EXEC_USAGE = "usage: rove machine sandbox-exec [-t] <sandbox-id> <command>\n"
+export const SANDBOX_EXEC_USAGE =
+  "usage: rove machine sandbox-exec [-t] [--provider e2b|daytona] <sandbox-id> <command>\n"
 
 export function parseSandboxExecArgs(
   argv: readonly string[],
-): { readonly tty: boolean; readonly id: string; readonly command: string } | { readonly help: true } | string {
+):
+  | { readonly tty: boolean; readonly id: string; readonly command: string; readonly provider?: SandboxProvider }
+  | { readonly help: true }
+  | string {
   const rest = [...argv]
   let tty = false
+  let provider: SandboxProvider | undefined
   while (rest[0]?.startsWith("-")) {
     const flag = rest.shift() as string
     if (flag === "--") break
     if (flag === "-h" || flag === "--help") return { help: true }
-    if (flag !== "-t") return `unknown flag "${flag}"`
-    tty = true
+    if (flag === "-t") {
+      tty = true
+      continue
+    }
+    const eq = flag.indexOf("=")
+    const name = eq === -1 ? flag : flag.slice(0, eq)
+    if (name === "--provider") {
+      const value = eq === -1 ? rest.shift() : flag.slice(eq + 1)
+      if (!isSandboxProvider(value)) return `unknown provider "${value ?? ""}"`
+      provider = value
+      continue
+    }
+    return `unknown flag "${flag}"`
   }
   const [id, ...words] = rest
   if (!id || words.length === 0) return "needs a sandbox id and a command"
-  return { tty, id, command: words.join(" ") }
+  return { tty, id, command: words.join(" "), ...(provider ? { provider } : {}) }
 }
 
 export async function sandboxExec(argv: readonly string[]): Promise<number> {
@@ -230,72 +352,15 @@ export async function sandboxExec(argv: readonly string[]): Promise<number> {
     process.stdout.write(SANDBOX_EXEC_USAGE)
     return 0
   }
-  const { tty, id, command } = args
+  const { tty, id, command, provider = "e2b" } = args
   try {
-    const { Sandbox, apiKey } = await e2b()
-    const sandbox = await Sandbox.connect(id, { apiKey, timeoutMs: SANDBOX_TIMEOUT_MS })
-    return tty ? await runInPty(sandbox, command) : await runPiped(sandbox, command)
+    const driver = DRIVERS[provider]
+    const apiKey = sandboxApiKey(provider)
+    if (!apiKey) throw new Error(sandboxMissingKey(provider))
+    const session = await driver.connect(apiKey, id)
+    return tty ? await session.tty(command) : await session.piped(command)
   } catch (err) {
     process.stderr.write(`rove: sandbox ${id}: ${err instanceof Error ? err.message : String(err)}\n`)
     return 255
-  }
-}
-
-type Sandbox = Awaited<ReturnType<typeof import("e2b").Sandbox.connect>>
-
-async function runPiped(sandbox: Sandbox, command: string): Promise<number> {
-  const handle = await sandbox.commands.run(command, {
-    background: true,
-    stdin: true,
-    timeoutMs: 0,
-    retainOutput: false,
-    onStdout: (data) => void process.stdout.write(data),
-    onStderr: (data) => void process.stderr.write(data),
-  })
-  let input = Promise.resolve()
-  process.stdin.on("data", (chunk: Buffer) => {
-    input = input.then(() => handle.sendStdin(chunk)).catch(() => undefined)
-  })
-  process.stdin.on("end", () => {
-    input = input.then(() => handle.closeStdin()).catch(() => undefined)
-  })
-  try {
-    return (await handle.wait()).exitCode
-  } catch (err) {
-    const code = (err as { exitCode?: number }).exitCode
-    if (typeof code === "number") return code
-    throw err
-  } finally {
-    process.stdin.destroy()
-  }
-}
-
-async function runInPty(sandbox: Sandbox, command: string): Promise<number> {
-  const handle = await sandbox.pty.create({
-    cols: process.stdout.columns || 80,
-    rows: process.stdout.rows || 24,
-    timeoutMs: 0,
-    onData: (data) => void process.stdout.write(data),
-  })
-  if (process.stdin.isTTY) process.stdin.setRawMode(true)
-  const start = `stty -echo; exec sh -c ${quoteShellArgv([`stty echo; printf '\\033[H\\033[2J'; ${command}`])}\n`
-  await sandbox.pty.sendInput(handle.pid, new TextEncoder().encode(start))
-  let input = Promise.resolve()
-  process.stdin.on("data", (chunk: Buffer) => {
-    input = input.then(() => sandbox.pty.sendInput(handle.pid, chunk)).catch(() => undefined)
-  })
-  process.stdout.on("resize", () => {
-    void sandbox.pty
-      .resize(handle.pid, { cols: process.stdout.columns, rows: process.stdout.rows })
-      .catch(() => undefined)
-  })
-  try {
-    return (await handle.wait()).exitCode
-  } catch (err) {
-    const code = (err as { exitCode?: number }).exitCode
-    if (typeof code === "number") return code
-    throw err
-  } finally {
-    process.stdin.destroy()
   }
 }

@@ -36,6 +36,18 @@ const BODY: Readonly<Record<ConnectorRow, () => ReactNode>> = {
       <ExampleLine icon="terminal" title={x("e2bTask")} note="storefront" state={x("e2bRunning")} tone="accent" />
     </>
   ),
+  daytona: () => (
+    <>
+      <ExampleLine icon="cloud-computing" title={x("daytonaPlace")} note={x("daytonaWhere")} />
+      <ExampleLine
+        icon="terminal"
+        title={x("daytonaTask")}
+        note="storefront"
+        state={x("daytonaRunning")}
+        tone="accent"
+      />
+    </>
+  ),
   machines: () => <ExampleLine icon="device-desktop" title={x("machine")} note="@demo-dev" state={x("machineSame")} />,
   inbox: () => <ExampleLine icon="inbox" title={x("inboxFrom")} note={x("inboxText")} state={x("inboxOnly")} />,
   mcp: () => <ExampleLine icon="plug" title={x("mcpCall")} note={x("mcpFrom")} state={x("mcpMode")} />,
