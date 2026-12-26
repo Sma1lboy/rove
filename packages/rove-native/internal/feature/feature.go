@@ -62,7 +62,7 @@ type ComposerHandle struct {
 	Select               func(start, end int)
 	Focus                func()
 	Composing            func() bool
-	Send                 func()
+	Send                 func(queued bool)
 	Sending              func() bool
 	AddAttachment        func(Attachment)
 	AddAttachmentFor     func(taskID string, a Attachment)

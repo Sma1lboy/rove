@@ -67,6 +67,7 @@ type Entry struct {
 
 	Prompt      string
 	AskID       string
+	Queued      bool
 	Attachments []feature.Attachment
 	afterIndex  int
 	once        string
@@ -1169,12 +1170,14 @@ func (m *Model) reconcilePending(s *session) {
 			continue
 		}
 		key := normalizeText(p.Text.Peek())
+		keyPrompt := normalizeText(p.Prompt)
 		matched := false
 		for _, msg := range msgs {
 			if used[msg.Index] || msg.Index <= p.afterIndex {
 				continue
 			}
-			if normalizeText(msg.Text) == key {
+			msgText := normalizeText(msg.Text)
+			if msgText == key || (keyPrompt != "" && msgText == keyPrompt) {
 				used[msg.Index] = true
 				matched = true
 				break
@@ -1191,18 +1194,24 @@ func (m *Model) reconcilePending(s *session) {
 	s.pending = keep
 }
 
+func promptWithFiles(text string, attachments []feature.Attachment) string {
+	if len(attachments) == 0 {
+		return text
+	}
+	var b strings.Builder
+	b.WriteString(text)
+	for i, a := range attachments {
+		if b.Len() > 0 {
+			b.WriteByte('\n')
+		}
+		fmt.Fprintf(&b, "files[%d]: %s", i, a.Path)
+	}
+	return b.String()
+}
+
 func (m *Model) promptFor(s *session, text string) (prompt string, attachments []feature.Attachment) {
 	attachments = append([]feature.Attachment(nil), s.attachments...)
-	prompt = text
-	if len(attachments) > 0 {
-		var b strings.Builder
-		b.WriteString(text)
-		for i, a := range attachments {
-			b.WriteString(fmt.Sprintf("\nfiles[%d]: %s", i, a.Path))
-		}
-		prompt = b.String()
-	}
-	return prompt, attachments
+	return promptWithFiles(text, attachments), attachments
 }
 
 func (m *Model) currentAskID(s *session) string {
@@ -1224,15 +1233,19 @@ func (m *Model) dropFailedForPrompt(s *session, prompt string) {
 }
 
 func (m *Model) Send() {
+	m.send(false)
+}
+
+func (m *Model) send(queued bool) {
 	s := m.current()
-	if s == nil {
+	if s == nil || s.sending {
 		return
 	}
 	text := strings.TrimSpace(m.Draft.Peek())
-	if text == "" || s.sending {
+	prompt, attachments := m.promptFor(s, text)
+	if strings.TrimSpace(prompt) == "" {
 		return
 	}
-	prompt, attachments := m.promptFor(s, text)
 	once := newOnce()
 	if s.unsent != nil && s.unsent.prompt == prompt {
 		once = s.unsent.once
@@ -1246,15 +1259,21 @@ func (m *Model) Send() {
 	s.attachments = nil
 	if m.taskID == s.id {
 		m.Draft.Set("")
+		m.Attachments.Set(nil)
+	}
+	display := text
+	if display == "" {
+		display = prompt
 	}
 	m.nextCount++
 	p := newEntry("p:"+strconv.Itoa(m.nextCount), "user")
-	p.Text.Set(text)
+	p.Text.Set(display)
 	p.Pending = true
 	p.afterIndex = s.transcript.MaxIndex()
 	p.once = once
 	p.Prompt = prompt
 	p.AskID = askID
+	p.Queued = queued
 	p.Attachments = attachments
 	p.Unsent.Set(UnsentState{Pending: true})
 	s.pending = append(s.pending, p)
@@ -1270,6 +1289,8 @@ func (m *Model) Send() {
 func (m *Model) launchSend(s *session, p *Entry, text, prompt, once string, attachments []feature.Attachment) {
 	id := s.id
 	askID := p.AskID
+	tabID := s.liveTabID
+	queued := p.Queued
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
 		defer cancel()
@@ -1279,6 +1300,12 @@ func (m *Model) launchSend(s *session, p *Entry, text, prompt, once string, atta
 			reply, err = m.sendOnce(id, prompt, once)
 		} else {
 			args := map[string]any{"taskId": id, "prompt": prompt, "once": once}
+			if tabID != "" {
+				args["tabId"] = tabID
+			}
+			if queued {
+				args["queue"] = true
+			}
 			if askID != "" {
 				args["ask"] = askID
 			}
@@ -1460,6 +1487,16 @@ func (m *Model) finishSend(s *session, p *Entry, text, prompt, once string, atta
 	s.sending = false
 	if err == nil && (reply.Delivered || reply.Queued) {
 		s.unsent = nil
+		if reply.Queued {
+			keep := s.pending[:0]
+			for _, q := range s.pending {
+				if q != p {
+					keep = append(keep, q)
+				}
+			}
+			s.pending = keep
+			m.rebuild(s)
+		}
 		m.publish(s)
 		return
 	}
@@ -1716,7 +1753,7 @@ func (m *Model) composerHandle() feature.ComposerHandle {
 		Composing: func() bool {
 			return m.editor != nil && m.editor.Valid() && m.editor.Composing()
 		},
-		Send:    m.Send,
+		Send:    func(queued bool) { m.send(queued) },
 		Sending: func() bool { return m.Sending.Get() },
 		AddAttachment: func(a feature.Attachment) {
 			m.AddAttachment(a)

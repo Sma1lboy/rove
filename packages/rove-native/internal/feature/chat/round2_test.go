@@ -11,6 +11,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/bridge"
+	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
 	"rove-native/internal/state"
 )
@@ -183,6 +184,219 @@ func TestUncertainUnsentClearsWhenUserMessageArrives(t *testing.T) {
 	}
 	if m.current().unsent != nil {
 		t.Fatalf("unsent once was not cleared: %+v", m.current().unsent)
+	}
+}
+
+func TestQueuedSendDisconnectRetryReusesOnce(t *testing.T) {
+	i18n.Set("zh")
+	app := testApp()
+	app.Selected.Set("t1")
+	m := New(app)
+	m.Select("t1")
+	blockSubscribe(t, m, nil)
+	m.applyRead(historyOf())
+	app.Conn.Set(state.Conn{Status: state.Open})
+	posts := make(chan func(), 8)
+	m.post = func(fn func()) { posts <- fn }
+	sent := make(chan map[string]any, 4)
+	calls := 0
+	never := make(chan struct{})
+	var mu sync.Mutex
+	m.request = func(ctx context.Context, op string, args any, out any) error {
+		if op == "transcript.subscribe" {
+			<-never
+			return nil
+		}
+		if op != "tab.send" {
+			return nil
+		}
+		if a, ok := args.(map[string]any); ok {
+			sent <- a
+		}
+		mu.Lock()
+		calls++
+		n := calls
+		mu.Unlock()
+		if n == 1 {
+			return &bridge.APIError{Code: "NOT_CONNECTED", Message: "lost midway", Sent: true}
+		}
+		if r, ok := out.(*bridge.SendReply); ok {
+			*r = bridge.SendReply{Queued: true}
+		}
+		return nil
+	}
+	h := m.composerHandle()
+	m.Draft.Set("排队消息")
+	h.Send(true)
+	first := waitCh(t, sent, "queued send")
+	fn := waitCh(t, posts, "queued failure")
+	fn()
+	if first["queue"] != true || first["once"] == "" {
+		t.Fatalf("first queued args = %v", first)
+	}
+	if got := m.Draft.Peek(); got != "排队消息" {
+		t.Fatalf("draft after queued failure = %q", got)
+	}
+	h.Send(true)
+	second := waitCh(t, sent, "queued retry")
+	fn = waitCh(t, posts, "queued success")
+	fn()
+	if second["once"] != first["once"] {
+		t.Fatalf("queued retry changed once: %q -> %q", first["once"], second["once"])
+	}
+	if second["queue"] != true {
+		t.Fatalf("queued retry args = %v", second)
+	}
+	if got := m.Draft.Peek(); got != "" {
+		t.Fatalf("draft after queued success = %q", got)
+	}
+}
+
+func TestQueuedSendSuccessClearsDraftAfterSwitchAway(t *testing.T) {
+	i18n.Set("zh")
+	app := testApp()
+	app.Selected.Set("a")
+	m := New(app)
+	m.Select("a")
+	blockSubscribe(t, m, nil)
+	m.applyRead(historyOf())
+	app.Conn.Set(state.Conn{Status: state.Open})
+	posts := make(chan func(), 8)
+	m.post = func(fn func()) { posts <- fn }
+	entered := make(chan struct{}, 1)
+	release := make(chan struct{})
+	never := make(chan struct{})
+	m.request = func(ctx context.Context, op string, args any, out any) error {
+		switch op {
+		case "tab.send":
+			entered <- struct{}{}
+			<-release
+			if r, ok := out.(*bridge.SendReply); ok {
+				*r = bridge.SendReply{Queued: true}
+			}
+		case "output.read", "transcript.subscribe":
+			<-never
+		}
+		return nil
+	}
+	m.Draft.Set("排队给 a")
+	m.AddAttachment(feature.Attachment{ID: "att-a", Name: "a.txt", Path: "/tmp/a.txt"})
+	m.composerHandle().Send(true)
+	waitCh(t, entered, "queued send start")
+	m.Select("b")
+	m.Draft.Set("b 的草稿")
+	release <- struct{}{}
+	fn := waitCh(t, posts, "queued success")
+	fn()
+	if got := m.Draft.Peek(); got != "b 的草稿" {
+		t.Fatalf("b draft changed to %q", got)
+	}
+	m.Select("a")
+	if got := m.Draft.Peek(); got != "" {
+		t.Fatalf("a draft kept after switched-away queued success: %q", got)
+	}
+	if len(m.Attachments.Peek()) != 0 {
+		t.Fatalf("a attachments kept: %+v", m.Attachments.Peek())
+	}
+	if len(m.Entries.Peek()) != 0 {
+		t.Fatalf("queued success left transcript entries: %+v", m.Entries.Peek())
+	}
+}
+
+func TestQueuedSendKeepsNewDraftTypedDuringSend(t *testing.T) {
+	i18n.Set("zh")
+	app := testApp()
+	app.Selected.Set("t1")
+	m := New(app)
+	m.Select("t1")
+	blockSubscribe(t, m, nil)
+	m.applyRead(historyOf())
+	app.Conn.Set(state.Conn{Status: state.Open})
+	posts := make(chan func(), 8)
+	m.post = func(fn func()) { posts <- fn }
+	entered := make(chan struct{}, 1)
+	release := make(chan struct{})
+	never := make(chan struct{})
+	m.request = func(ctx context.Context, op string, args any, out any) error {
+		if op == "transcript.subscribe" {
+			<-never
+			return nil
+		}
+		if op == "tab.send" {
+			entered <- struct{}{}
+			<-release
+			if r, ok := out.(*bridge.SendReply); ok {
+				*r = bridge.SendReply{Queued: true}
+			}
+		}
+		return nil
+	}
+	m.Draft.Set("原始")
+	m.AddAttachment(feature.Attachment{ID: "att-old", Name: "old.txt", Path: "/tmp/old.txt"})
+	m.composerHandle().Send(true)
+	waitCh(t, entered, "queued send start")
+	if got := m.Draft.Peek(); got != "" {
+		t.Fatalf("draft not cleared at send start: %q", got)
+	}
+	m.Draft.Set(m.Draft.Peek() + "新打的字")
+	m.AddAttachment(feature.Attachment{ID: "att-new", Name: "new.txt", Path: "/tmp/new.txt"})
+	release <- struct{}{}
+	fn := waitCh(t, posts, "queued success")
+	fn()
+	if got := m.Draft.Peek(); got != "新打的字" {
+		t.Fatalf("draft after typed-during-send success = %q, want 新打的字", got)
+	}
+	atts := m.Attachments.Peek()
+	if len(atts) != 1 || atts[0].Path != "/tmp/new.txt" {
+		t.Fatalf("attachments after typed-during-send success = %+v", atts)
+	}
+}
+
+func TestAttachmentOnlySendThroughComposerHandle(t *testing.T) {
+	i18n.Set("zh")
+	app := testApp()
+	app.Selected.Set("t1")
+	m := New(app)
+	m.Select("t1")
+	blockSubscribe(t, m, nil)
+	m.applyRead(historyOf())
+	app.Conn.Set(state.Conn{Status: state.Open})
+	posts := make(chan func(), 8)
+	m.post = func(fn func()) { posts <- fn }
+	sent := make(chan map[string]any, 2)
+	never := make(chan struct{})
+	m.request = func(ctx context.Context, op string, args any, out any) error {
+		if op == "transcript.subscribe" {
+			<-never
+			return nil
+		}
+		if op == "tab.send" {
+			if a, ok := args.(map[string]any); ok {
+				sent <- a
+			}
+			if r, ok := out.(*bridge.SendReply); ok {
+				*r = bridge.SendReply{Delivered: true}
+			}
+		}
+		return nil
+	}
+	m.AddAttachment(feature.Attachment{ID: "att-1", Name: "notes.txt", Path: "/tmp/notes.txt"})
+	m.composerHandle().Send(false)
+	args := waitCh(t, sent, "attachment-only send")
+	fn := waitCh(t, posts, "attachment-only result")
+	fn()
+	if args["prompt"] != "files[0]: /tmp/notes.txt" {
+		t.Fatalf("attachment-only prompt = %q", args["prompt"])
+	}
+	if _, ok := args["queue"]; ok {
+		t.Fatalf("attachment-only direct send queued: %v", args)
+	}
+	if len(m.Attachments.Peek()) != 0 {
+		t.Fatalf("attachments stayed after send: %+v", m.Attachments.Peek())
+	}
+	entries := m.Entries.Peek()
+	if len(entries) != 1 || entries[0].Text.Peek() != "files[0]: /tmp/notes.txt" {
+		t.Fatalf("attachment-only bubble = %+v", entries)
 	}
 }
 

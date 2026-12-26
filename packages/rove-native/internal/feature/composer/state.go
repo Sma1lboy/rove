@@ -126,7 +126,6 @@ type composerState struct {
 	thumbsSig   *ui.Signal[map[string]ui.ImageSource]
 	thumbReq    map[string]bool
 	afterUpload map[string]string
-	queuing     map[string]bool
 	seq         atomic.Uint64
 
 	stopping *ui.Signal[bool]
@@ -187,7 +186,6 @@ func newState(app *state.App) *composerState {
 		thumbsSig:     ui.NewSignalFunc(map[string]ui.ImageSource{}, imageMapEqual),
 		thumbReq:      map[string]bool{},
 		afterUpload:   map[string]string{},
-		queuing:       map[string]bool{},
 		stopping:      ui.NewSignal(false),
 	}
 	app.Client.OnOpen(func() {
@@ -494,19 +492,4 @@ func newOnce() string {
 		return hex.EncodeToString(b[:])
 	}
 	return fmt.Sprintf("once-%d", time.Now().UnixNano())
-}
-
-func withFiles(text string, attachments []feature.Attachment) string {
-	if len(attachments) == 0 {
-		return text
-	}
-	var b strings.Builder
-	b.WriteString(text)
-	for i, a := range attachments {
-		if b.Len() > 0 {
-			b.WriteByte('\n')
-		}
-		b.WriteString(fmt.Sprintf("files[%d]: %s", i, a.Path))
-	}
-	return b.String()
 }
