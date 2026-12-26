@@ -230,7 +230,7 @@ func routinesHeader(app *state.App, m *Model) {
 				)
 			})
 		})
-		kit.Button(app, kit.ButtonProps{Key: "routines-new", Icon: "plus", Height: 32, Label: func() string { return i18n.T("routines.newRoutine") }, Tone: kit.Primary, OnClick: m.OpenCreate})
+		kit.Button(app, kit.ButtonProps{Key: "routines-new", Icon: "add", Height: 32, Label: func() string { return i18n.T("routines.newRoutine") }, Tone: kit.Primary, OnClick: m.OpenCreate})
 	})
 }
 
@@ -601,11 +601,11 @@ func routineDetail(app *state.App, m *Model, a Automation) {
 								m.OpenEngineChoice(a, i)
 							})
 							if len(choices) > 1 && i > 0 {
-								kit.IconButton(app, kit.IconButtonProps{Key: "routines-engine-up:" + fmt.Sprint(i), Icon: "arrow-up", Label: func() string { return i18n.T("routines.engineEarlier") },
+								kit.IconButton(app, kit.IconButtonProps{Key: "routines-engine-up:" + fmt.Sprint(i), Icon: "chevron-up", Label: func() string { return i18n.T("routines.engineEarlier") },
 									Disabled: func() bool { return busy || i == 1 }, OnClick: func() { m.MoveEngineChoice(a, i, i-1) }})
-								kit.IconButton(app, kit.IconButtonProps{Key: "routines-engine-down:" + fmt.Sprint(i), Icon: "arrow-down", Label: func() string { return i18n.T("routines.engineLater") },
+								kit.IconButton(app, kit.IconButtonProps{Key: "routines-engine-down:" + fmt.Sprint(i), Icon: "chevron-down", Label: func() string { return i18n.T("routines.engineLater") },
 									Disabled: func() bool { return busy || i == len(choices)-1 }, OnClick: func() { m.MoveEngineChoice(a, i, i+1) }})
-								kit.IconButton(app, kit.IconButtonProps{Key: "routines-engine-remove:" + fmt.Sprint(i), Icon: "x", Label: func() string { return i18n.T("routines.engineRemove") },
+								kit.IconButton(app, kit.IconButtonProps{Key: "routines-engine-remove:" + fmt.Sprint(i), Icon: "close", Label: func() string { return i18n.T("routines.engineRemove") },
 									Disabled: func() bool { return busy }, OnClick: func() { m.RemoveEngineChoice(a, i) }})
 							}
 						})
