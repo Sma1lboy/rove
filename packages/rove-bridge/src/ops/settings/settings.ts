@@ -32,6 +32,13 @@ function roveCli(): string[] {
   return entry && isAbsolute(entry) && existsSync(entry) ? [process.execPath, entry] : [process.execPath]
 }
 
+const SAID = /^\S+ mod: /
+
+export function installFailure(output: string): string {
+  const lines = output.trim().split("\n")
+  return (lines.findLast((line) => SAID.test(line)) ?? lines.at(-1) ?? "").replace(SAID, "").trim() || "install failed"
+}
+
 function installMod(spec: string): Promise<void> {
   const [bin, ...head] = roveCli()
   return new Promise((resolve, reject) => {
@@ -41,8 +48,7 @@ function installMod(spec: string): Promise<void> {
       { timeout: INSTALL_TIMEOUT_MS },
       (err, stdout, stderr) => {
         if (!err) return resolve()
-        const reason = (stderr || stdout || err.message).trim().split("\n").pop() ?? "install failed"
-        reject(new BridgeError("MOD_FAILED", reason))
+        reject(new BridgeError("MOD_FAILED", installFailure(stderr || stdout || err.message)))
       },
     )
   })
