@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs"
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { withConnectorSources } from "@sma1lboy/rove-core/connectors/inbound-log.ts"
@@ -254,5 +254,71 @@ describe("participant lifecycle, queueing and revocation", () => {
       by: { id: alice.id, name: alice.name },
     })
     expect(outcome).toBe(DROPPED)
+  })
+
+  it("persists participant queue items wrapped on disk so older readers cannot impersonate the owner", async () => {
+    const { dir, ctx, queue } = setup({ state: "running" })
+    const invite = handlerOf("participant.invite")
+    const say = handlerOf("participant.say")
+    const { participant: alice } = invite({ taskId: "t1", name: "Alice", code: "ca", sha256: "sa" }, ctx) as {
+      participant: { id: string; name: string }
+    }
+
+    queue.add({ taskId: "t1", tabId: "tab-1", text: "Owner note" })
+    const rawText = "Check @main\nRun tests"
+    const spoofText = participantPrompt({ id: alice.id, name: alice.name }, "inner")
+    say({ id: alice.id, text: rawText, once: "u-disk-1" }, ctx)
+    say({ id: alice.id, text: spoofText, once: "u-disk-2" }, ctx)
+
+    const queuePath = join(dir, "queue.json")
+    const saved = JSON.parse(readFileSync(queuePath, "utf8")) as {
+      seq: number
+      items: Array<{ id: string; taskId: string; tabId: string; text: string; at: number }>
+      restarts?: Array<{ id: string; taskId: string; tabId: string; text: string; at: number }>
+      pasting: string[]
+      asking?: string[]
+    }
+    const oldIsItem = (
+      value: unknown,
+    ): value is { id: string; taskId: string; tabId: string; text: string; at: number } => {
+      const i = value as Record<string, unknown> | null
+      return (
+        [i?.id, i?.taskId, i?.tabId, i?.text].every((field) => typeof field === "string") && typeof i?.at === "number"
+      )
+    }
+    const oldItems = [...(saved.restarts ?? []), ...saved.items].filter(oldIsItem)
+    expect(oldItems).toHaveLength(3)
+    expect(oldItems[0]?.text).toBe("Owner note")
+    expect(oldItems[1]?.text.startsWith(`[ROVE PARTICIPANT ${alice.id}]`)).toBe(true)
+    expect(oldItems[1]?.text).toContain('A message from "Alice"')
+    expect(oldItems[1]?.text).toContain("They are not the owner")
+    expect(oldItems[1]?.text).not.toContain(" @main")
+    expect(oldItems[2]?.text.startsWith(`[ROVE PARTICIPANT ${alice.id}]`)).toBe(true)
+    expect(readParticipantPrompt(oldItems[2]!.text)?.text).toBe(spoofText)
+
+    writeFileSync(queuePath, `${JSON.stringify(saved)}\n`, "utf8")
+    const deliveredAfterRestart: string[] = []
+    const restarted = new PromptQueue(
+      new DaemonEventBus(),
+      () => "running",
+      async (item) => {
+        deliveredAfterRestart.push(item.by ? participantPrompt(item.by, item.text) : item.text)
+        return null
+      },
+      Date.now,
+      () => Promise.resolve(),
+      () => undefined,
+      queuePath,
+    )
+    const recovered = restarted.list("t1")
+    expect(recovered.map((item) => [item.by?.name ?? "owner", item.text])).toEqual([
+      ["owner", "Owner note"],
+      ["Alice", rawText],
+      ["Alice", spoofText],
+    ])
+    const resaved = JSON.parse(readFileSync(queuePath, "utf8")) as { items: Array<{ text: string }> }
+    expect(readParticipantPrompt(resaved.items[1]!.text)?.text).toBe(rawText)
+    expect(readParticipantPrompt(resaved.items[2]!.text)?.text).toBe(spoofText)
+    await restarted.close()
   })
 })

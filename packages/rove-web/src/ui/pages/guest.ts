@@ -10,6 +10,8 @@ export const GUEST_THREAD = `${CHAT_MAIN} [&>div>p]:px-[max(--spacing(3),calc((1
 export const GUEST_ASK_CARD = `flex flex-col gap-1 ${COMPOSER_FRAME} px-4 pt-3 pb-2`
 export const GUEST_ASK_FIELD =
   "w-full border-0 bg-transparent p-0 font-sans text-foreground placeholder:text-subtle-foreground focus-visible:outline-none focus-visible:placeholder:text-muted-foreground"
+export const GUEST_ASK_SEND =
+  "relative grid size-8 min-h-0! flex-none place-items-center rounded-full! border-0 p-0! touch:after:absolute touch:after:content-[''] touch:after:-inset-1.5"
 export const GUEST_RISK_BOX =
   "flex items-start gap-2.5 rounded-item border-hairline border-warning/40 bg-warning/10 px-3 py-2 text-meta text-foreground"
 export const GUEST_PARTICIPANT_LIST =

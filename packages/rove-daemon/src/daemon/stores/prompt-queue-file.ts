@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs"
+import { participantPrompt, readParticipantPrompt } from "../contracts/participant-contracts.ts"
 import { writeTextAtomicSync } from "../infra/json-file.ts"
 import { OWNER_ONLY_FILE_MODE } from "../infra/owner-only.ts"
 import type { QueuedPrompt } from "./prompt-queue.ts"
@@ -35,12 +36,23 @@ function isItem(value: unknown): value is QueuedPrompt {
   )
 }
 
+function wrapForDisk(item: QueuedPrompt): QueuedPrompt {
+  return item.by ? { ...item, text: participantPrompt(item.by, item.text) } : item
+}
+
+function unwrapFromDisk(item: QueuedPrompt): QueuedPrompt {
+  if (!item.by) return item
+  const parsed = readParticipantPrompt(item.text)
+  if (parsed && parsed.id === item.by.id && parsed.name === item.by.name) return { ...item, text: parsed.text }
+  return item
+}
+
 export function loadQueue(path: string): QueueSnapshot {
   try {
     const saved = JSON.parse(readFileSync(path, "utf8")) as Partial<QueueSnapshot> & { restarts?: unknown }
     if (!Array.isArray(saved.items) || !Array.isArray(saved.pasting)) throw new Error("not a prompt queue")
     const restarts = Array.isArray(saved.restarts) ? saved.restarts : []
-    const items = [...restarts, ...saved.items].filter(isItem)
+    const items = [...restarts, ...saved.items].filter(isItem).map(unwrapFromDisk)
     const used = items.map((item) => Number(/^q-(\d+)$/.exec(item.id)?.[1] ?? 0))
     return {
       seq: Math.max(Number(saved.seq) || 1, ...used.map((n) => n + 1)),
@@ -57,7 +69,7 @@ export function loadQueue(path: string): QueueSnapshot {
 }
 
 export function saveQueue(path: string, snapshot: QueueSnapshot): void {
-  const items = snapshot.items.filter((item) => !item.restart)
+  const items = snapshot.items.filter((item) => !item.restart).map(wrapForDisk)
   const restarts = snapshot.items.filter((item) => item.restart)
   writeTextAtomicSync(path, `${JSON.stringify({ ...snapshot, items, restarts })}\n`, OWNER_ONLY_FILE_MODE)
 }
