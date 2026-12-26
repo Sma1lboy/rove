@@ -28,6 +28,8 @@ It needs macOS, Go, and `bun run setup`. It builds both clients, starts a throwa
 
 The exit code is 1 when a scene could not be taken or a process stayed behind. A difference is not a failure.
 
+`REPORT.md` lists every difference found so far, with its status. Update it after each run.
+
 ## Adding a scene
 
 Add an entry to `SCENES` in `scenes.ts`. `open` is the title of a session in `chats.ts`; `web` and `native` do the rest of the steps:
