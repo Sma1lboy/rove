@@ -31,7 +31,7 @@ export function NavButton(props: { kind: keyof typeof ICONS; label: string; onCl
 }
 
 const CENTER_BAR =
-  "@container grid grid-cols-[1fr_minmax(0,auto)_1fr] items-start gap-2 px-1 [--bar-side:2.75rem] has-[>:last-child>:nth-child(2)]:[--bar-side:6rem]"
+  "@container grid grid-cols-[1fr_minmax(0,auto)_1fr] items-start gap-2 px-1 [--bar-side:2.75rem] has-[>[data-bar-end]>button~button]:[--bar-side:6rem]"
 
 export function PhoneBar(props: {
   back: { label: string; onClick: () => void; kind?: "back" | "close" }
@@ -47,7 +47,9 @@ export function PhoneBar(props: {
         <div className="flex max-w-[max(0px,calc(100cqw-2*var(--bar-side)-1rem))] min-w-0 justify-center">
           {props.center}
         </div>
-        <div className="flex h-14 items-center justify-end gap-2">{props.children}</div>
+        <div className="flex h-14 items-center justify-end gap-2" data-bar-end="">
+          {props.children}
+        </div>
       </div>
     )
   return (

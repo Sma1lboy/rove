@@ -97,6 +97,14 @@ test("a delayed fade-in that starts from opacity-0 never shows, so it is refused
   assert.equal(ui('+  "motion-safe:animate-[fade-in_200ms_ease-out_300ms_both]"'), 0)
 })
 
+test(":has() asks for a position only together with a tag name", () => {
+  const ui = (l) => check(diff("packages/rove-web/src/ui/bar.ts", l)).length
+  assert.equal(ui('+  "has-[>:last-child>:nth-child(2)]:px-2"'), 1)
+  assert.equal(ui('+  "[&:has(>:first-child)]:px-2"'), 1)
+  assert.equal(ui('+  "has-[>[data-bar-end]>button~button]:px-2"'), 0)
+  assert.equal(ui('+  "has-[>button]:first:px-2"'), 0)
+})
+
 test("only the icon registry imports Tabler; a file that already does may not add names", () => {
   const icons = (file, before, after) => checkIcons([{ file, before, after, added: new Set() }])
   const old = 'import { IconCopy, type Icon as TablerIcon } from "@tabler/icons-react"'

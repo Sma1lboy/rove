@@ -2,7 +2,7 @@ import { writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import type { BrowserContext, Page } from "@playwright/test"
 import { FIRST_ROWS_MS, frames, hold, holdable, press, texts } from "./docs/long.ts"
-import { PHONE, WIDE, check, dir, list, mode, onDisk, rich, shoot, until, visit, walk } from "./docs/stand.ts"
+import { PHONE, WIDE, check, dir, list, mode, onDisk, rich, shoot, toFiles, until, visit, walk } from "./docs/stand.ts"
 
 const USUAL_SCROLL_MS = 150
 const USUAL_KEY_MS = process.env.ROVE_WALK_BROWSER === "webkit" ? 120 : 80
@@ -162,6 +162,69 @@ const between = (kind: keyof typeof texts, phone: boolean) => async (context: Br
   check(`${at}: scrolling before the rest is there leaves no row hidden`, holes.length === 0, holes.slice(0, 4))
 }
 
+const atOnce = (kind: keyof typeof texts, phone: boolean) => async (context: BrowserContext, task: string) => {
+  const at = `${kind} ${phone ? "phone" : "desktop"}, at once`
+  const [name, other] = ["at-once.md", "other.md"]
+  const text = texts[kind]
+  for (const one of [name, other]) await writeFile(join(dir, one), text)
+  await holdable(context)
+  const opened = async (file = name) => {
+    const page = await visit(context, task, phone, false)
+    const row = list(page).getByRole("button", { name: file })
+    if (await until(async () => row.isVisible(), 3000)) await row.click()
+    if (!(await until(async () => rich(page).isVisible(), 1500))) await mode(page, "Edit")
+    await early(page, at)
+    return page
+  }
+  const place = (page: Page) =>
+    rich(page).evaluate((dom) => {
+      const row = [...dom.querySelectorAll("p")].find((one) => one.textContent?.startsWith("row 5 "))
+      return { row: Math.round(row?.getBoundingClientRect().top ?? -1), scrolled: dom.parentElement?.scrollTop }
+    })
+
+  const page = await opened()
+  const before = await place(page)
+  const row = rich(page).getByText("row 5 with")
+  const from = performance.now()
+  await row.click()
+  const pressed = Math.round(performance.now() - from)
+  await page.keyboard.type("typed at once")
+  const after = await place(page)
+  check(`${at}: a press in the text is answered within 2 seconds`, pressed < 2000, pressed)
+  check(`${at}: nothing moves under the press`, Math.abs(after.row - before.row) <= 1 && after.scrolled === before.scrolled, { before, after })
+  check(`${at}: the cursor stands behind the last letter`, await page.evaluate(() => {
+    const picked = getSelection()
+    return picked?.isCollapsed === true && picked.anchorNode?.textContent?.slice(0, picked.anchorOffset).endsWith("typed at once") === true
+  }))
+  const disk = async () => (await onDisk(name)) ?? ""
+  await hold(page, false)
+  check(`${at}: every letter is saved, and the rest of the file with it`, await until(async () => (await disk()).replace("typed at once", "") === text && (await disk()) !== text), (await disk()).length - text.length)
+  for (let i = 0; i < 20 && (await rich(page).innerText()).includes("typed"); i++) await page.keyboard.press("ControlOrMeta+z")
+  check(`${at}: Undo takes only those letters back`, await until(async () => (await disk()) === text), (await disk()).length - text.length)
+  await page.close()
+
+  const finding = await opened()
+  await rich(finding).focus()
+  await finding.keyboard.press("ControlOrMeta+f")
+  await finding.locator("[data-rich-find] input").fill("row 4321 ")
+  const found = async () => finding.locator("[data-rich-find] output").innerText()
+  check(`${at}: Find reaches a row that was not there yet`, await until(async () => (await found()).startsWith("1 of 1") && (await rich(finding).getByText("row 4321 with").isVisible())), await found())
+  await finding.close()
+
+  const away = await opened()
+  if (phone) await toFiles(away)
+  await list(away).getByRole("button", { name: other }).click()
+  await away.locator(`[data-doc='${other}']`).filter({ visible: true }).waitFor()
+  await hold(away, false)
+  await Bun.sleep(1500)
+  const rows = () => away.locator(`[data-doc='${name}'] .ProseMirror`).evaluate((dom) => dom.querySelectorAll("p").length)
+  check(`${at}: a document out of sight leaves its time to the one in use`, (await rows()) < 1000, await rows())
+  if (phone) await toFiles(away)
+  await list(away).getByRole("button", { name }).click()
+  check(`${at}: and is there to its end once it is looked at`, await until(async () => (await rows()) >= 7000), await rows())
+  await away.close()
+}
+
 await walk([
   ["bullets", WIDE, long("bullets", false)],
   ["bullets-phone", PHONE, long("bullets", true)],
@@ -169,4 +232,6 @@ await walk([
   ["paragraphs-phone", PHONE, long("paragraphs", true)],
   ["between", WIDE, between("bullets", false)],
   ["between-phone", PHONE, between("paragraphs", true)],
+  ["at-once", WIDE, atOnce("bullets", false)],
+  ["at-once-phone", PHONE, atOnce("paragraphs", true)],
 ])

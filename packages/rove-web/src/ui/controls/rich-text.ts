@@ -8,7 +8,7 @@ export const RICH_SCROLL =
 export const RICH_TEXT =
   "relative mx-auto min-h-full max-w-[720px] whitespace-break-spaces [&_::selection]:bg-(--doc-selection) [&>:first-child]:mt-0! wrap-anywhere outline-none [font-variant-ligatures:none] caret-foreground select-text [&_.is-editor-empty:first-child]:before:pointer-events-none [&_.is-empty]:before:float-left [&_.is-empty]:before:h-0 [&_.is-empty]:before:text-subtle-foreground [&_.is-empty]:before:content-[attr(data-placeholder)] [&_.ProseMirror-selectednode]:outline-1 [&_.ProseMirror-selectednode]:outline-ring [&_.selectedCell]:bg-primary-soft [&_.ProseMirror-gapcursor]:relative [&_.ProseMirror-gapcursor]:block [&_.ProseMirror-gapcursor]:border-t [&_.ProseMirror-gapcursor]:border-foreground"
 
-export const RICH_P = "my-[14px] [li_&]:my-0 [li_&+&]:mt-2 [td_&]:my-0 [th_&]:my-0 has-[>img[src]]:my-4"
+export const RICH_P = "my-[14px] [li_&]:my-0 [li_&+&]:mt-2 [td_&]:my-0 [th_&]:my-0"
 export const RICH_H =
   "mt-7 mb-3 tracking-[0] leading-[1.3] font-semibold [h1&]:text-[2em] [h2&]:text-[1.5em] [h3&]:text-[1.25em] w-narrow:[h1&]:text-[1.6em] w-narrow:[h2&]:text-[1.35em]"
 export const RICH_LIST =
