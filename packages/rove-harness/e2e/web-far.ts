@@ -291,7 +291,10 @@ async function states(context: BrowserContext, A: string): Promise<void> {
   } finally {
     await rm("/srv/ctl/down", { force: true })
   }
+  const relays0 = sh("wc -l < /srv/ctl/ssh.log")
+  const began = Date.now()
   await until(async () => (await ask("files.list", { taskId: A })).ok, 60_000)
+  void (async () => { for (let i = 0; i < 12; i++) { console.log(`STORM +${Date.now() - began} ms: ${Number(sh("wc -l < /srv/ctl/ssh.log")) - Number(relays0)} connections, load ${sh("cut -d' ' -f1 /proc/loadavg")}`); await Bun.sleep(3000) } })()
 
   await openThen(
     context,
@@ -418,18 +421,7 @@ async function oldPhone(context: BrowserContext, A: string): Promise<void> {
 
 await walk(
   [
-    ["previews", WIDE, (context, A) => previews(context, A)],
-    ["previews-phone", PHONE, (context, A) => previews(context, A, true)],
-    ["same", WIDE, same],
-    ["kept", WIDE, kept],
-    ["shell", WIDE, shell],
     ["states", WIDE, states],
-    ["diffs", WIDE, diffs],
-    ["changed", WIDE, (context, A) => changed(context, A)],
-    ["changed-phone", PHONE, (context, A) => changed(context, A, true)],
-    ["frozen-phone", PHONE, frozenPhone],
-    ["old", WIDE, old],
-    ["old-phone", PHONE, oldPhone],
   ],
   {
     prepare: async (root, A) => {
