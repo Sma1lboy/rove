@@ -96,7 +96,7 @@ describe("pty freeze store", () => {
     for (let round = 0; round < 400; round++) {
       const key = `t${round}::tab-1`
       const dropped = round % 2 === 0
-      sink.saveAsync(freezeSession(fakeSession({ key, title: "older" })))
+      sink.saveAsync?.(freezeSession(fakeSession({ key, title: "older" })))
       while (!staged() && loadFrozenSessions(dir).length === 0) await tick()
       for (let wait = round % 5; wait > 0; wait--) await tick()
       if (dropped) sink.drop(key)
