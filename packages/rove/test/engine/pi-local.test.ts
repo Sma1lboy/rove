@@ -39,6 +39,12 @@ describe("pi-family terminal titles", () => {
   it("reads omp's run-state separator", () => {
     expect(engineTitleTurnHint("omp", "π ⠋ Fix the sidebar")).toBe("working")
     expect(engineTitleTurnHint("omp", "π ⠏ Fix the sidebar")).toBe("working")
+    for (const frame of ["⢰", "⡆", "◔", "⠠", "|"]) {
+      const title = `π ${frame} \u{F000E} TEAM: Fix the sidebar`
+      expect(engineTitleTurnHint("omp", title)).toBe("working")
+      expect(sniffProtocolFromTitle(title)).toBe("omp")
+      expect(stripEngineStatusPrefix(title, "omp")).toBe("TEAM: Fix the sidebar")
+    }
     expect(engineTitleTurnHint("omp", "π > Fix the sidebar")).toBe("rest")
     expect(engineTitleTurnHint("omp", "π ! Fix the sidebar")).toBeNull()
   })
