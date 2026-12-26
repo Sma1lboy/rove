@@ -76,3 +76,14 @@ func TestTreeKeyboardNavigationAndLocate(t *testing.T) {
 		}
 	}
 }
+
+func TestMediaKinds(t *testing.T) {
+	for _, p := range []string{"a.mp4", "clip.MOV", "x.m4v"} {
+		if kindOf(p) != kindVideo {
+			t.Errorf("%s kind = %v, want video", p, kindOf(p))
+		}
+	}
+	if kindOf("song.mp3") != kindAudio || kindOf("a.pdf") != kindPDF {
+		t.Errorf("audio/pdf kinds wrong: %v %v", kindOf("song.mp3"), kindOf("a.pdf"))
+	}
+}

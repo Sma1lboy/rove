@@ -191,6 +191,7 @@ type RawMessage struct {
 type RawBlock struct {
 	Type         string          `json:"type"`
 	Text         string          `json:"text"`
+	Path         string          `json:"path"`
 	CallID       string          `json:"callId"`
 	Name         string          `json:"name"`
 	Input        json.RawMessage `json:"input"`

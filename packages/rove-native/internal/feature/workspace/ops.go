@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/i18n"
+	"rove-native/internal/keys"
 )
 
 type newTabReply struct {
@@ -492,62 +493,10 @@ func (m *Model) searchActive() {
 }
 
 func (m *Model) handleKey(mods ui.Modifiers, key ui.Key) bool {
-	ts := m.currentTask()
-	if ts == nil || len(ts.tabs) == 0 {
-		return false
+	if keys.For(m.app) == nil {
+		keys.Init(m.app)
 	}
-	tab, hasTab := m.selected(ts)
-	switch {
-	case mods == 0 && key == ui.KeyF2:
-		if !hasTab {
-			return false
-		}
-		if tab.IsSplit() {
-			m.openRenameLeaf(ts, tab, m.selectedLeaf(ts, tab))
-		} else {
-			m.openRenameTab(ts, tab)
-		}
-		return true
-	case mods == 0 && (key == ui.KeyF3 || key == ui.KeyF4):
-		if hasTab && tab.IsSplit() {
-			m.cycleLeaf(ts, tab, 1)
-			return true
-		}
-		return false
-	case mods == 0 && key == ui.KeyF5:
-		if hasTab {
-			m.resetLeafRequest(ts, tab)
-			return true
-		}
-		return false
-	case mods == ui.Ctrl && key == ui.KeyBracketRight:
-		m.stepTab(ts, 1)
-		return true
-	case mods == ui.Ctrl && key == ui.KeyBracketLeft:
-		m.stepTab(ts, -1)
-		return true
-	case mods == ui.Ctrl && key >= ui.Key1 && key <= ui.Key9:
-		i := int(key - ui.Key1)
-		if i < len(ts.tabs) {
-			m.selectTab(ts, ts.tabs[i].ID)
-		}
-		return true
-	case mods == ui.Ctrl && key == ui.KeyBackslash:
-		if hasTab {
-			m.splitOpen(ts, tab, "right")
-			return true
-		}
-	case mods == ui.Ctrl && key == ui.KeyEqual:
-		if hasTab {
-			m.splitOpen(ts, tab, "down")
-			return true
-		}
-	case mods == ui.Cmd && key == ui.KeyF:
-		if hasTab && !m.effectiveChatPeek(ts, tab) && m.searchActiveHandled(ts, tab) {
-			return true
-		}
-	}
-	return false
+	return keys.HandleTerminalKey(m.app, m.reg, mods, key)
 }
 
 func (m *Model) searchActiveHandled(ts *taskState, tab Tab) bool {

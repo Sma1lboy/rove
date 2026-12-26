@@ -3,8 +3,6 @@ package sessions
 import (
 	"slices"
 
-	"github.com/egoist/mygo/ui"
-
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
 	"rove-native/internal/state"
@@ -22,14 +20,13 @@ func Register(r *feature.Registry) {
 		ID:       "session.previous",
 		Title:    func() string { return i18n.T("sessions.cmdPrev") },
 		Keywords: "prev session",
-		Shortcut: ui.KeyShortcut{Mods: ui.Cmd, Key: ui.KeyBracketLeft},
+		Bindings: []string{"task.previous"},
 		Run:      func(app *state.App) { Step(app, -1) },
 	})
 	r.AddCommand(feature.Command{
 		ID:       "session.next",
 		Title:    func() string { return i18n.T("sessions.cmdNext") },
 		Keywords: "next session",
-		Shortcut: ui.KeyShortcut{Mods: ui.Cmd, Key: ui.KeyBracketRight},
 		Run:      func(app *state.App) { Step(app, 1) },
 	})
 }
