@@ -570,8 +570,14 @@ func toolsFold(app *state.App, m *Model, e *Entry, tools []Tool, earlier bool) {
 		}
 		return fmt.Sprintf(i18n.T("chat.toolsCount"), len(tools))
 	}
+	label := func() string {
+		if bad > 0 {
+			return summary() + " " + fmt.Sprintf(i18n.T("chat.toolsFailed"), bad)
+		}
+		return summary()
+	}
 	co := ui.CollapsibleBase(open)
-	co.Trigger.Key("chat-tools:"+e.Key).Label(summary).Style(
+	co.Trigger.Key("chat-tools:"+e.Key).Label(label).Style(
 		s.Width(s.Fill), s.MinHeight(28), s.Gap(8), s.Align(s.Center), s.Padding(0),
 	).Children(func() {
 		ui.Text(func() string {

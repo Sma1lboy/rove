@@ -241,9 +241,6 @@ func TestQueuedSendDisconnectRetryReusesOnce(t *testing.T) {
 	app.Selected.Set("t1")
 	m := New(app)
 	m.Select("t1")
-	blockSubscribe(t, m, nil)
-	m.applyRead(historyOf())
-	app.Conn.Set(state.Conn{Status: state.Open})
 	posts := make(chan func(), 8)
 	m.post = func(fn func()) { posts <- fn }
 	sent := make(chan map[string]any, 4)
@@ -273,6 +270,8 @@ func TestQueuedSendDisconnectRetryReusesOnce(t *testing.T) {
 		}
 		return nil
 	}
+	m.applyRead(historyOf())
+	app.Conn.Set(state.Conn{Status: state.Open})
 	h := m.composerHandle()
 	m.Draft.Set("排队消息")
 	h.Send(true)
@@ -282,10 +281,14 @@ func TestQueuedSendDisconnectRetryReusesOnce(t *testing.T) {
 	if first["queue"] != true || first["once"] == "" {
 		t.Fatalf("first queued args = %v", first)
 	}
-	if got := m.Draft.Peek(); got != "排队消息" {
+	if got := m.Draft.Peek(); got != "" {
 		t.Fatalf("draft after queued failure = %q", got)
 	}
-	h.Send(true)
+	entries := m.Entries.Peek()
+	if len(entries) != 1 || !entries[0].Failed {
+		t.Fatalf("queued failed entry = %+v", entries)
+	}
+	m.RetryUnsent(entries[0].Key)
 	second := waitCh(t, sent, "queued retry")
 	fn = waitCh(t, posts, "queued success")
 	fn()
@@ -298,6 +301,9 @@ func TestQueuedSendDisconnectRetryReusesOnce(t *testing.T) {
 	if got := m.Draft.Peek(); got != "" {
 		t.Fatalf("draft after queued success = %q", got)
 	}
+	if len(m.Entries.Peek()) != 0 {
+		t.Fatalf("queued success left entries: %+v", m.Entries.Peek())
+	}
 }
 
 func TestQueuedSendSuccessClearsDraftAfterSwitchAway(t *testing.T) {
@@ -306,9 +312,6 @@ func TestQueuedSendSuccessClearsDraftAfterSwitchAway(t *testing.T) {
 	app.Selected.Set("a")
 	m := New(app)
 	m.Select("a")
-	blockSubscribe(t, m, nil)
-	m.applyRead(historyOf())
-	app.Conn.Set(state.Conn{Status: state.Open})
 	posts := make(chan func(), 8)
 	m.post = func(fn func()) { posts <- fn }
 	entered := make(chan struct{}, 1)
@@ -327,6 +330,8 @@ func TestQueuedSendSuccessClearsDraftAfterSwitchAway(t *testing.T) {
 		}
 		return nil
 	}
+	m.applyRead(historyOf())
+	app.Conn.Set(state.Conn{Status: state.Open})
 	m.Draft.Set("排队给 a")
 	m.AddAttachment(feature.Attachment{ID: "att-a", Name: "a.txt", Path: "/tmp/a.txt"})
 	m.composerHandle().Send(true)
@@ -357,9 +362,6 @@ func TestQueuedSendKeepsNewDraftTypedDuringSend(t *testing.T) {
 	app.Selected.Set("t1")
 	m := New(app)
 	m.Select("t1")
-	blockSubscribe(t, m, nil)
-	m.applyRead(historyOf())
-	app.Conn.Set(state.Conn{Status: state.Open})
 	posts := make(chan func(), 8)
 	m.post = func(fn func()) { posts <- fn }
 	entered := make(chan struct{}, 1)
@@ -379,6 +381,8 @@ func TestQueuedSendKeepsNewDraftTypedDuringSend(t *testing.T) {
 		}
 		return nil
 	}
+	m.applyRead(historyOf())
+	app.Conn.Set(state.Conn{Status: state.Open})
 	m.Draft.Set("原始")
 	m.AddAttachment(feature.Attachment{ID: "att-old", Name: "old.txt", Path: "/tmp/old.txt"})
 	m.composerHandle().Send(true)
@@ -406,9 +410,6 @@ func TestAttachmentOnlySendThroughComposerHandle(t *testing.T) {
 	app.Selected.Set("t1")
 	m := New(app)
 	m.Select("t1")
-	blockSubscribe(t, m, nil)
-	m.applyRead(historyOf())
-	app.Conn.Set(state.Conn{Status: state.Open})
 	posts := make(chan func(), 8)
 	m.post = func(fn func()) { posts <- fn }
 	sent := make(chan map[string]any, 2)
@@ -428,6 +429,8 @@ func TestAttachmentOnlySendThroughComposerHandle(t *testing.T) {
 		}
 		return nil
 	}
+	m.applyRead(historyOf())
+	app.Conn.Set(state.Conn{Status: state.Open})
 	m.AddAttachment(feature.Attachment{ID: "att-1", Name: "notes.txt", Path: "/tmp/notes.txt"})
 	m.composerHandle().Send(false)
 	args := waitCh(t, sent, "attachment-only send")
@@ -518,7 +521,7 @@ func TestConsecutiveToolCallsFoldAndStayTight(t *testing.T) {
 	if strings.Contains(texts, "git status") {
 		t.Fatalf("folded tool rows visible before opening: %q", texts)
 	}
-	if err := tt.Click("5 次工具调用"); err != nil {
+	if err := tt.Click("5 次工具调用 1 次失败"); err != nil {
 		t.Fatalf("fold not clickable: %v", err)
 	}
 	tt.Frame()
@@ -617,7 +620,7 @@ func TestLiveTurnStatusThinkingToolsAndLiveText(t *testing.T) {
 	if !tt.HasText("Then check tests") {
 		t.Fatalf("expanded thinking missing: %q", tt.Texts())
 	}
-	if err := tt.Click("5 次工具调用"); err != nil {
+	if err := tt.Click("5 次工具调用 1 次失败"); err != nil {
 		t.Fatalf("tools fold not clickable: %v", err)
 	}
 	tt.Advance(300 * time.Millisecond)

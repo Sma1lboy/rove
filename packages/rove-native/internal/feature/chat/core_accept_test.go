@@ -120,6 +120,9 @@ func TestSendFailureWhileAwayLeavesTypedDraft(t *testing.T) {
 	}
 	entries := m.Entries.Peek()
 	if len(entries) != 1 || !entries[0].Failed || entries[0].Text.Peek() != "old a" {
+		if len(entries) > 0 {
+			t.Fatalf("a failed bubble after away failure = len %d failed %v text %q", len(entries), entries[0].Failed, entries[0].Text.Peek())
+		}
 		t.Fatalf("a failed bubble after away failure = %+v", entries)
 	}
 	m.Select("b")
@@ -207,10 +210,14 @@ func TestSendOnceReusedAfterUncertainFailure(t *testing.T) {
 	m.Send()
 	fn := waitCh(t, posts, "first result")
 	fn()
-	if m.Draft.Peek() != "hello" {
+	if m.Draft.Peek() != "" {
 		t.Fatalf("draft after uncertain failure = %q", m.Draft.Peek())
 	}
-	m.Send()
+	entries := m.Entries.Peek()
+	if len(entries) != 1 || !entries[0].Failed {
+		t.Fatalf("failed entry = %+v", entries)
+	}
+	m.RetryUnsent(entries[0].Key)
 	fn = waitCh(t, posts, "second result")
 	fn()
 	mu.Lock()
@@ -247,7 +254,11 @@ func TestSendOnceRotatesAfterDefinitiveFailure(t *testing.T) {
 	m.Send()
 	fn := waitCh(t, posts, "first reply")
 	fn()
-	m.Send()
+	entries := m.Entries.Peek()
+	if len(entries) != 1 || !entries[0].Failed {
+		t.Fatalf("failed entry = %+v", entries)
+	}
+	m.RetryUnsent(entries[0].Key)
 	fn = waitCh(t, posts, "second reply")
 	fn()
 	mu.Lock()
