@@ -8,6 +8,7 @@ import { fromTab } from "../nav-history.ts"
 import {
   awaitingOverlay,
   clearPendingOverlays,
+  hasPrePushed,
   installLayers,
   overlayClosing,
   overlayOpened,
@@ -277,7 +278,7 @@ export function followSystemBack(): () => void {
     const now = depthShown()
     if (now > depth) return pushMissing(now - depth)
     if (depth > now) {
-      if (awaitingOverlay()) return later()
+      if (awaitingOverlay() || hasPrePushed()) return later()
       if (performance.now() - lastPushAt < PUSH_GRACE_MS) return later()
       return trimTo(now)
     }

@@ -208,6 +208,51 @@ async function closing(context: BrowserContext, A: string): Promise<void> {
   await leaves(page, "after those")
 }
 
+async function lateFrames(context: BrowserContext, A: string): Promise<void> {
+  const page = await visit(context, A, true)
+  await toList(page)
+  await rest(page)
+  const heldFrames = (act: "back" | "new", hold: number) =>
+    page.evaluate(
+      async ({ act, hold }) => {
+        const wait = (ms: number) => new Promise((done) => setTimeout(done, ms))
+        const frame = window.requestAnimationFrame
+        const push = history.pushState
+        const go = history.go
+        const waiting: FrameRequestCallback[] = []
+        const calls: string[] = []
+        window.requestAnimationFrame = (run) => waiting.push(run)
+        history.pushState = (...args) => (calls.push("push"), push.apply(history, args))
+        history.go = (by) => (calls.push("go"), go.call(history, by))
+        const nudge = document.createElement("i")
+        nudge.dataset.nav = "none"
+        document.body.append(nudge)
+        nudge.dataset.nav = "still none"
+        if (act === "back") {
+          await wait(0)
+          history.back()
+        } else document.querySelector<HTMLElement>('[data-phone-tabs] [data-tab="new"]')?.click()
+        await wait(hold)
+        const held = [...calls]
+        window.requestAnimationFrame = frame
+        for (const run of waiting) frame(run)
+        await wait(700)
+        nudge.remove()
+        history.pushState = push
+        history.go = go
+        return { held, after: calls, level: (history.state as { roveBack?: number }).roveBack }
+      },
+      { act, hold },
+    )
+  const opened = await heldFrames("new", 900)
+  say("a page slow to open keeps the one history entry made for it", opened.after.join() === "push" && opened.level === 1, opened)
+  await page.locator("form textarea").waitFor()
+  await rest(page)
+  const closed = await heldFrames("back", 300)
+  say("Back adds no history when a check was due before the next frame, and ends on the list", closed.after.length === 0 && closed.level === 0 && (await onList(page)), closed)
+  await leaves(page, "after a slow Back")
+}
+
 async function reload(context: BrowserContext, A: string): Promise<void> {
   const page = await visit(context, A, true)
   await page.reload()
@@ -500,6 +545,7 @@ const steps: Step[] = [
   ["layers", PHONE, layers],
   ["fast", PHONE, fast],
   ["closing", PHONE, closing],
+  ["late-frames", PHONE, lateFrames],
   ["reload", PHONE, reload],
   ["link", PHONE, link],
   ["anchors", PHONE, anchors],

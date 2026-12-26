@@ -376,10 +376,12 @@ export function PhoneTabBar({
   label,
   tabs,
   beforePress,
+  atOnce,
 }: {
   label: string
   tabs: readonly PhoneTab[]
   beforePress?: (tab: PhoneTab) => void
+  atOnce?: () => boolean
 }) {
   const [pressed, setPressed] = useState<number | null>(null)
   const at = pressed ?? tabs.findIndex((tab) => tab.active)
@@ -407,6 +409,7 @@ export function PhoneTabBar({
           onClick={(event) => {
             beforePress?.(tab)
             haptic()
+            if (atOnce?.()) return tab.onClick()
             if (event.nativeEvent.isTrusted) playTabIcon(event.currentTarget.querySelector("svg"), tab.icon)
             setPressed(i)
             afterPillPainted(() => {
