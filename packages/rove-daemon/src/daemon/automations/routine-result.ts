@@ -5,7 +5,7 @@ import type { RunnerInbox } from "./automation-runner.ts"
 import type { AutomationsStore } from "./automations-store.ts"
 
 import { messageResetAt } from "../quota/quota-message.ts"
-import { isReminder } from "./automation-event-contracts.ts"
+import { isBotWake, isReminder } from "./automation-event-contracts.ts"
 type Results = Pick<AutomationsStore, "get" | "getRun" | "recordResult" | "holdQuota" | "retryReminder">
 
 export async function recordRoutineDelivery(
@@ -50,17 +50,18 @@ export async function recordRoutineResult(
   const { automation, paused } = result
   const { id, name, failureStreak: failure } = automation
   if (paused && failure) inbox.notifyRoutinePause?.(name, failure.count, failure.reason)
-  const write = failure
-    ? inbox.recordRoutineFailure?.(
-        {
-          automationId: id,
-          name: failure.repeats > 1 ? `${name} ×${failure.repeats}` : name,
-          status,
-          error: failure.reason,
-        },
-        run.taskId ?? null,
-        now,
-      )
-    : inbox.deleteRoutineEpisode?.(id, "routine_failed")
+  const write =
+    failure && !isBotWake(automation)
+      ? inbox.recordRoutineFailure?.(
+          {
+            automationId: id,
+            name: failure.repeats > 1 ? `${name} ×${failure.repeats}` : name,
+            status,
+            error: failure.reason,
+          },
+          run.taskId ?? null,
+          now,
+        )
+      : inbox.deleteRoutineEpisode?.(id, "routine_failed")
   await write?.catch((err) => logDaemonError("automation-inbox", err))
 }

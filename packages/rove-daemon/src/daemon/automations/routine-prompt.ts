@@ -6,6 +6,7 @@ import type {
   AutomationRun,
   AutomationTriggerEvent,
 } from "../contracts/contracts.ts"
+import { isReminder } from "./automation-event-contracts.ts"
 import type { PrecheckSeen } from "./automation-precheck.ts"
 
 export interface RoutinePrecheckFire {
@@ -37,7 +38,7 @@ export function sessionHoldsPrompt(
 }
 
 export function withRoutineRunHeader(
-  automation: Pick<Automation, "name" | "prompt">,
+  automation: Pick<Automation, "name" | "prompt"> & Parameters<typeof isReminder>[0],
   run: { runNumber: number },
   api: string,
   deliveryId: string,
@@ -54,7 +55,10 @@ export function withRoutineRunHeader(
   const body = promptHeld
     ? "Instructions unchanged from this routine's earlier run in this conversation: follow them again."
     : automation.prompt
-  return `[ROVE ROUTINE] "${automation.name}" run #${run.runNumber} — when done, report with: ${api} report --delivery ${deliveryId} --outcome done|partial|blocked|failed --summary … [--evidence …]… [--next …] (only if something happened or you are blocked)\n\n${fired}${external}${body}`
+  const report = isReminder(automation)
+    ? ""
+    : ` — when done, report with: ${api} report --delivery ${deliveryId} --outcome done|partial|blocked|failed --summary … [--evidence …]… [--next …] (only if something happened or you are blocked)`
+  return `[ROVE ROUTINE] "${automation.name}" run #${run.runNumber}${report}\n\n${fired}${external}${body}`
 }
 
 function exitText(result: AutomationPrecheckResult): string {

@@ -1,4 +1,6 @@
 import { runAutomationOnce } from "@sma1lboy/rove-daemon/daemon/automations/automation-runner.ts"
+import { withRoutineRunHeader } from "@sma1lboy/rove-daemon/daemon/automations/routine-prompt.ts"
+import { recordRoutineResult } from "@sma1lboy/rove-daemon/daemon/automations/routine-result.ts"
 import { trackDeliveryTurn } from "@sma1lboy/rove-daemon/daemon/stores/delivery-ops.ts"
 import { expect, it } from "vitest"
 import { NOW, automation, fakeDeps } from "./automation-runner-fixtures.ts"
@@ -61,4 +63,27 @@ it("tries once more in an hour when it cannot know, then leaves it until the own
   expect(r.h.automations.get(r.id)?.enabled).toBe(true)
   await r.wake("turn-complete")
   expect(r.h.automations.get(r.id)?.failureStreak).toBeUndefined()
+})
+
+it("keeps a bot's own wake-ups out of the Inbox, but not a routine the owner set up", async () => {
+  const r = await reminder()
+  expect(withRoutineRunHeader(r.h.automations.get(r.id)!, { runNumber: 1 }, "rove api", "d-1")).not.toContain("report")
+  const { deps, episodes } = fakeDeps({ store: r.h.automations })
+  const inInbox = async (own: Partial<Parameters<typeof automation>[0]>) => {
+    const { id } = await r.h.automations.create(automation(own))
+    const run = await r.h.automations.recordRun({
+      automationId: id,
+      scheduledFor: new Date(NOW).toISOString(),
+      status: "dispatched",
+      trigger: "scheduled",
+      at: new Date(NOW).toISOString(),
+    })
+    await recordRoutineResult(r.h.automations, deps.inbox, run, "stalled: tab state: idle", NOW)
+    expect(r.h.automations.get(id)?.failureStreak?.count).toBe(1)
+    return episodes.has(id)
+  }
+  const { schedule, eventTriggers, target } = r.h.automations.get(r.id)!
+  expect(await inInbox({ schedule, eventTriggers, target })).toBe(false)
+  expect(await inInbox({ tag: "bot" })).toBe(false)
+  expect(await inInbox({ target })).toBe(true)
 })
