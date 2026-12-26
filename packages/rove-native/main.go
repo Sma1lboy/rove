@@ -27,13 +27,14 @@ func main() {
 		}
 		mygo.App.WhenReady(func() {
 			win := mygo.NewWindow(mygo.WindowOptions{
-				Title:        "Rove",
-				Width:        720,
-				Height:       420,
-				MinWidth:     480,
-				MinHeight:    260,
-				DisableFocus: noFocus,
-				Content:      ui.View(shell.Fatal(err.Error())),
+				Title:         "Rove",
+				Width:         720,
+				Height:        420,
+				MinWidth:      480,
+				MinHeight:     260,
+				TitleBarStyle: mygo.TitleBarHiddenInset,
+				DisableFocus:  noFocus,
+				Content:       ui.View(shell.Fatal(err.Error())),
 			})
 			_ = win
 		})
@@ -48,14 +49,15 @@ func main() {
 	reg := features.New()
 	mygo.App.WhenReady(func() {
 		win := mygo.NewWindow(mygo.WindowOptions{
-			Title:        "Rove",
-			Width:        1280,
-			Height:       820,
-			MinWidth:     900,
-			MinHeight:    560,
-			StateKey:     "rove-native-main",
-			DisableFocus: noFocus,
-			Content:      ui.View(shell.View(app, reg)),
+			Title:         "Rove",
+			Width:         1280,
+			Height:        820,
+			MinWidth:      900,
+			MinHeight:     560,
+			StateKey:      "rove-native-main",
+			TitleBarStyle: mygo.TitleBarHiddenInset,
+			DisableFocus:  noFocus,
+			Content:       ui.View(shell.View(app, reg)),
 		})
 		win.OnClosed(func() {
 			app.Close()

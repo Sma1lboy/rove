@@ -18,30 +18,36 @@ type Tool struct {
 	Failed   bool
 	Declined bool
 	Running  bool
+	At       string
+	EndedAt  string
 }
 
 type RawEntry struct {
-	Index int
-	Role  string
-	Text  string
-	Tools []Tool
+	Index     int
+	Role      string
+	Text      string
+	Thought   string
+	Timestamp string
+	Tools     []Tool
 }
 
 type toolResult struct {
 	Output   string
 	Failed   bool
 	Declined bool
+	EndedAt  string
 }
 
 type Transcript struct {
 	msgs      map[int]RawEntry
 	results   map[string]toolResult
+	thoughts  map[int]string
 	lastIndex int
 	hasLast   bool
 }
 
 func NewTranscript() *Transcript {
-	return &Transcript{msgs: map[int]RawEntry{}, results: map[string]toolResult{}}
+	return &Transcript{msgs: map[int]RawEntry{}, results: map[string]toolResult{}, thoughts: map[int]string{}}
 }
 
 func (t *Transcript) Merge(messages []bridge.RawMessage, firstIndex int) {
@@ -54,7 +60,14 @@ func (t *Transcript) Merge(messages []bridge.RawMessage, firstIndex int) {
 			t.lastIndex = index
 			t.hasLast = true
 		}
+		var thought []string
 		for _, b := range msg.Blocks {
+			if b.Type == "thinking" {
+				if text := strings.TrimSpace(b.Text); text != "" {
+					thought = append(thought, text)
+				}
+				continue
+			}
 			if b.Type != "tool_result" || b.CallID == "" {
 				continue
 			}
@@ -62,8 +75,12 @@ func (t *Transcript) Merge(messages []bridge.RawMessage, firstIndex int) {
 				Output:   outputText(b.Output, b.Text),
 				Failed:   b.IsError,
 				Declined: b.Declined,
+				EndedAt:  msg.Timestamp,
 			}
 			t.results[b.CallID] = result
+		}
+		if len(thought) > 0 {
+			t.thoughts[index] = strings.Join(thought, "\n\n")
 		}
 		entry, ok := convertMessage(msg, index)
 		if !ok {
@@ -81,7 +98,7 @@ func (t *Transcript) Entries() []RawEntry {
 		indices = append(indices, i)
 	}
 	sort.Ints(indices)
-	out := make([]RawEntry, 0, len(indices))
+	raw := make([]RawEntry, 0, len(indices))
 	for _, i := range indices {
 		e := t.msgs[i]
 		if len(e.Tools) > 0 {
@@ -94,13 +111,41 @@ func (t *Transcript) Entries() []RawEntry {
 					tools[j].Failed = result.Failed
 					tools[j].Declined = result.Declined
 					tools[j].Running = false
+					tools[j].EndedAt = result.EndedAt
 				} else {
 					tools[j].Running = t.hasLast && i == t.lastIndex
 				}
 			}
 			e.Tools = tools
 		}
+		raw = append(raw, e)
+	}
+	out := make([]RawEntry, 0, len(raw))
+	for _, e := range raw {
+		if e.Role == "assistant" && strings.TrimSpace(e.Text) == "" && len(e.Tools) > 0 && len(out) > 0 && out[len(out)-1].Role == "assistant" {
+			last := &out[len(out)-1]
+			last.Tools = append(last.Tools, e.Tools...)
+			continue
+		}
 		out = append(out, e)
+	}
+	if len(t.thoughts) > 0 && len(out) > 0 {
+		keys := make([]int, 0, len(t.thoughts))
+		for k := range t.thoughts {
+			keys = append(keys, k)
+		}
+		sort.Ints(keys)
+		for _, k := range keys {
+			at := sort.Search(len(out), func(i int) bool { return out[i].Index >= k })
+			if at >= len(out) {
+				at = len(out) - 1
+			}
+			if out[at].Thought != "" {
+				out[at].Thought += "\n\n" + t.thoughts[k]
+			} else {
+				out[at].Thought = t.thoughts[k]
+			}
+		}
 	}
 	return out
 }
@@ -155,13 +200,13 @@ func convertMessage(msg bridge.RawMessage, index int) (RawEntry, bool) {
 			if len(b.Input) > 0 {
 				input = append(json.RawMessage(nil), b.Input...)
 			}
-			tools = append(tools, Tool{CallID: id, Name: name, Summary: toolSummary(b.Input), Input: input})
+			tools = append(tools, Tool{CallID: id, Name: name, Summary: toolSummary(b.Input), Input: input, At: msg.Timestamp})
 		}
 	}
 	if len(texts) == 0 && len(tools) == 0 {
 		return RawEntry{}, false
 	}
-	return RawEntry{Index: index, Role: msg.Role, Text: strings.Join(texts, "\n\n"), Tools: tools}, true
+	return RawEntry{Index: index, Role: msg.Role, Text: strings.Join(texts, "\n\n"), Timestamp: msg.Timestamp, Tools: tools}, true
 }
 
 func outputText(raw json.RawMessage, fallback string) string {

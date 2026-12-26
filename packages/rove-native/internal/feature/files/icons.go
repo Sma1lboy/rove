@@ -1,0 +1,70 @@
+package files
+
+import (
+	"strings"
+	"sync"
+
+	"github.com/egoist/mygo/ui"
+)
+
+type tablerIcon struct {
+	stroke float32
+	paths  []string
+}
+
+var tablerIcons = map[string]tablerIcon{
+	"chevron-down": {3, []string{"M6 9l6 6l6 -6"}},
+	"search":       {2, []string{"M3 10a7 7 0 1 0 14 0a7 7 0 1 0 -14 0", "M21 21l-6 -6"}},
+	"close":        {2, []string{"M18 6l-12 12", "M6 6l12 12"}},
+	"arrow-left":   {2, []string{"M5 12l14 0", "M5 12l6 6", "M5 12l6 -6"}},
+	"fold":         {2, []string{"M12 3v6l3 -3m-6 0l3 3", "M12 21v-6l3 3m-6 0l3 -3", "M4 12l1 0", "M9 12l1 0", "M14 12l1 0", "M19 12l1 0"}},
+	"file-next":    {2, []string{"M14 3v4a1 1 0 0 0 1 1h4", "M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2", "M9 15h6", "M12.5 17.5l2.5 -2.5l-2.5 -2.5"}},
+	"file-search":  {2, []string{"M14 3v4a1 1 0 0 0 1 1h4", "M12 21h-5a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v4.5", "M14 17.5a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0", "M18.5 19.5l2.5 2.5"}},
+	"list-tree":    {2, []string{"M9 6h11", "M12 12h8", "M15 18h5", "M5 6v.01", "M8 12v.01", "M11 18v.01"}},
+	"chevron-up":   {2, []string{"M6 15l6 -6l6 6"}},
+	"check":        {2, []string{"M5 12l5 5l10 -10"}},
+}
+
+var (
+	iconsOnce   sync.Once
+	parsedIcons map[string]*ui.SVG
+)
+
+func loadIcons() {
+	iconsOnce.Do(func() {
+		parsedIcons = make(map[string]*ui.SVG, len(tablerIcons))
+		for name, def := range tablerIcons {
+			var b strings.Builder
+			b.WriteString(`<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="`)
+			b.WriteString(ftoa(def.stroke))
+			b.WriteString(`">`)
+			for _, d := range def.paths {
+				b.WriteString(`<path d="`)
+				b.WriteString(d)
+				b.WriteString(`"/>`)
+			}
+			b.WriteString(`</svg>`)
+			parsedIcons[name] = ui.MustParseSVG([]byte(b.String()))
+		}
+	})
+}
+
+func ftoa(v float32) string {
+	switch v {
+	case 2:
+		return "2"
+	case 3:
+		return "3"
+	default:
+		return "2"
+	}
+}
+
+func fileIcon(name string) ui.Element {
+	loadIcons()
+	svg, ok := parsedIcons[name]
+	if !ok {
+		return ui.Box()
+	}
+	return ui.Icon(svg)
+}

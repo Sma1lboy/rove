@@ -2,7 +2,6 @@ package composer
 
 import (
 	"context"
-	"encoding/json"
 	"regexp"
 	"slices"
 	"strings"
@@ -85,6 +84,8 @@ func (sc *composerState) buildModelInfo(taskID string) sessionModelInfo {
 		info.Effort = *raw.Effort
 	}
 	if e := sc.engineFor(info.Engine); e != nil {
+		info.Name = e.Name
+		info.Icon = e.iconSVG
 		info.Models = slices.Clone(e.Models)
 		info.EffortLevels = slices.Clone(e.EffortLevels)
 		info.Protocol = e.Protocol
@@ -103,13 +104,6 @@ func (sc *composerState) buildModelInfo(taskID string) sessionModelInfo {
 		info.Model = *raw.Pinned
 	}
 	return info
-}
-
-func modelLabel(info sessionModelInfo) string {
-	if info.Model == "" {
-		return i18n.T("composer.defaultModel")
-	}
-	return formatModelLabel(info.Engine, info.Model, info.Models)
 }
 
 func modelOptions(info sessionModelInfo) []modelOption {
@@ -135,24 +129,6 @@ func effortOptions(info sessionModelInfo) []string {
 	return append([]string{""}, info.EffortLevels...)
 }
 
-func indexModel(options []modelOption, id string) int {
-	for i, o := range options {
-		if o.ID == id {
-			return i
-		}
-	}
-	return 0
-}
-
-func indexEffort(options []string, effort string) int {
-	for i, e := range options {
-		if e == effort {
-			return i
-		}
-	}
-	return 0
-}
-
 func clampIndex(at, n int) int {
 	if n == 0 {
 		return 0
@@ -163,157 +139,198 @@ func clampIndex(at, n int) int {
 	return at
 }
 
-func modelChip(app *state.App, h feature.ComposerHandle) {
+type engineChoice struct {
+	Kind  string
+	ID    string
+	Label string
+}
+
+func engineChoices(info sessionModelInfo) []engineChoice {
+	var out []engineChoice
+	if info.AcceptsModel {
+		for _, m := range modelOptions(info) {
+			out = append(out, engineChoice{Kind: "model", ID: m.ID, Label: m.Label})
+		}
+	}
+	if len(info.EffortLevels) > 0 {
+		for _, l := range effortOptions(info) {
+			text := l
+			if text == "" {
+				text = i18n.Peek("composer.default")
+			}
+			out = append(out, engineChoice{Kind: "effort", ID: l, Label: text})
+		}
+	}
+	return out
+}
+
+func engineSummary(app *state.App, taskID string, info sessionModelInfo) string {
+	name := info.Name
+	if name == "" {
+		if t, ok := taskByID(app, taskID); ok && t.Engine != nil {
+			name = t.Engine.Name
+		}
+	}
+	if name == "" {
+		name = info.Engine
+	}
+	parts := make([]string, 0, 3)
+	if name != "" {
+		parts = append(parts, name)
+	}
+	if info.Model != "" {
+		parts = append(parts, formatModelLabel(info.Engine, info.Model, info.Models))
+	}
+	if info.Effort != "" {
+		parts = append(parts, info.Effort)
+	}
+	return strings.Join(parts, " · ")
+}
+
+func engineChoiceKey(c engineChoice) string {
+	if c.Kind == "effort" {
+		return "composer-effort-option:" + c.ID
+	}
+	return "composer-model-option:" + c.ID
+}
+
+func currentChoice(c engineChoice, info sessionModelInfo) bool {
+	if c.Kind == "effort" {
+		return info.Effort == c.ID
+	}
+	return info.Model == c.ID
+}
+
+func initialChoiceIndex(choices []engineChoice, info sessionModelInfo) int {
+	for i, c := range choices {
+		if currentChoice(c, info) {
+			return i
+		}
+	}
+	return 0
+}
+
+func (sc *composerState) closeOtherMenus() {
+	sc.engineOpen.Set(false)
+	sc.contextOpen.Set(false)
+	sc.modeOpen.Set(false)
+}
+
+func (sc *composerState) closeMenus() {
+	if sc.open.Peek() {
+		sc.dismissed = sc.token
+		sc.open.Set(false)
+	}
+	sc.closeOtherMenus()
+}
+
+func (sc *composerState) anyMenuOpen() bool {
+	return sc.engineOpen.Peek() || sc.contextOpen.Peek() || sc.modeOpen.Peek() || sc.open.Peek()
+}
+
+func engineChipFace(app *state.App, h feature.ComposerHandle, info, peek func() sessionModelInfo, active func() bool) {
+	ui.Show(func() bool { return info().Icon != nil }, func() {
+		ic := peek().Icon
+		ui.Icon(ic).Style(
+			s.Width(16), s.Height(16),
+			s.TextColor(func() s.Color {
+				if active() {
+					return app.Palette.Get().Ink
+				}
+				return app.Palette.Get().Muted
+			}),
+		)
+	}, func() {
+		ui.Text(func() string { return engineSummary(app, h.TaskID(), info()) }).Style(
+			s.FontSize(12), s.FontWeight(s.Medium), s.SingleLine(true),
+			s.TextColor(func() s.Color {
+				if active() {
+					return app.Palette.Get().Ink
+				}
+				return app.Palette.Get().Muted
+			}),
+		)
+	})
+}
+
+func engineChip(app *state.App, h feature.ComposerHandle) {
 	sc := stateOf(app)
 	sc.bind(h)
 	ui.Show(func() bool {
 		info := sc.modelSig.Get()
-		return info.Loaded && info.AcceptsModel && (info.Engine != "" || info.Model != "")
+		return info.Loaded && (info.Engine != "" || info.Model != "")
 	}, func() {
 		info := func() sessionModelInfo { return sc.modelSig.Get() }
-		active := func() bool { return sc.modelOpen.Get() }
-		label := func() string { return modelLabel(info()) }
-		btn := ui.Button("").Key("composer-model").
-			Label(func() string { return i18n.T("composer.model") + ": " + label() }).
-			Tooltip(func() string { return i18n.T("composer.model") + ": " + label() }).
-			Disabled(func() bool { return sc.modelBusy.Get() }).
-			KeepFocus().
-			OnClick(func() {
-				if sc.modelOpen.Peek() {
-					sc.modelOpen.Set(false)
-					return
-				}
-				if sc.open.Peek() {
-					sc.dismissed = sc.token
-					sc.open.Set(false)
-				}
-				sc.effortOpen.Set(false)
-				sc.modelCursor.Set(indexModel(modelOptions(sc.modelSig.Peek()), sc.modelSig.Peek().Model))
-				sc.modelOpen.Set(true)
-			}).
-			Style(chipStyle(app, active)).Children(func() {
-			ui.Text(label).Style(
-				s.FontSize(12), s.FontWeight(s.Medium), s.SingleLine(true),
-				s.TextColor(func() s.Color {
-					if active() {
-						return app.Palette.Get().Ink
+		peek := func() sessionModelInfo { return sc.modelSig.Peek() }
+		active := func() bool { return sc.engineOpen.Get() }
+		title := func() string {
+			return i18n.T("composer.engineTitle") + ": " + engineSummary(app, h.TaskID(), info())
+		}
+		ui.Show(func() bool { return len(engineChoices(info())) > 0 }, func() {
+			btn := ui.Button("").Key("composer-engine").
+				Label(title).
+				Tooltip(title).
+				Disabled(func() bool { return sc.modelBusy.Get() }).
+				KeepFocus().
+				OnClick(func() {
+					if sc.engineOpen.Peek() {
+						sc.engineOpen.Set(false)
+						return
 					}
-					return app.Palette.Get().Muted
-				}),
-			)
-			icons.Icon("chevron-down").Style(
-				s.Width(16), s.Height(16),
-				s.TextColor(func() s.Color {
-					if active() {
-						return app.Palette.Get().Ink
-					}
-					return app.Palette.Get().Muted
-				}),
-			)
-		})
-		ui.PopoverBase(btn, sc.modelOpen, func(panel ui.Element) {
-			popoverPanel(app, panel)
-			ui.Text(func() string { return i18n.T("composer.model") }).Style(popoverHeadingStyle(app))
-			ui.ScrollView().Style(s.Width(s.Fill), s.MaxHeight(300)).Children(func() {
-				ui.Column().Style(s.Width(s.Fill), s.Gap(2)).Children(func() {
-					for i, opt := range modelOptions(sc.modelSig.Peek()) {
-						o, idx := opt, i
-						menuRow(app,
-							func() bool { return info().Model == o.ID },
-							func() bool { return sc.modelCursor.Get() == idx },
-							o.Label, "composer-model-option:"+o.ID,
-							func() {
-								sc.modelOpen.Set(false)
-								sc.setModel(h, o.ID)
-							},
-							func() { sc.modelCursor.Set(idx) },
-						)
-					}
-				})
+					sc.closeMenus()
+					choices := engineChoices(sc.modelSig.Peek())
+					sc.engineCursor.Set(initialChoiceIndex(choices, sc.modelSig.Peek()))
+					sc.engineOpen.Set(true)
+				}).
+				Style(chipStyle(app, active)).Children(func() {
+				engineChipFace(app, h, info, peek, active)
 			})
-		}, ui.Placement{Side: ui.SideTop, Align: s.Start, Offset: 6})
+			ui.PopoverBase(btn, sc.engineOpen, func(panel ui.Element) {
+				popoverPanel(app, panel)
+				ui.Text(func() string { return i18n.T("composer.engineTitle") }).Style(popoverHeadingStyle(app))
+				ui.ScrollView().Style(s.Width(s.Fill), s.MaxHeight(360)).Children(func() {
+					ui.Column().Style(s.Width(s.Fill), s.Gap(2)).Children(func() {
+						choices := engineChoices(sc.modelSig.Peek())
+						lastKind := ""
+						for i, c := range choices {
+							ch, idx := c, i
+							if ch.Kind != lastKind {
+								heading := i18n.Peek("composer.model")
+								if ch.Kind == "effort" {
+									heading = i18n.Peek("composer.effort")
+								}
+								ui.Text(heading).Style(popoverHeadingStyle(app))
+								lastKind = ch.Kind
+							}
+							menuRow(app,
+								func() bool { return currentChoice(ch, info()) },
+								func() bool { return sc.engineCursor.Get() == idx },
+								ch.Label, engineChoiceKey(ch),
+								func() {
+									sc.engineOpen.Set(false)
+									sc.pickEngine(h, ch)
+								},
+								func() { sc.engineCursor.Set(idx) },
+							)
+						}
+					})
+				})
+			}, ui.Placement{Side: ui.SideTop, Align: s.End, Offset: 6})
+		}, func() {
+			ui.Box().Style(chipStyle(app, active)).Role(ui.RoleStatus).Label(title).Children(func() {
+				engineChipFace(app, h, info, peek, active)
+			})
+		})
 	}, func() {})
 }
 
-func effortChip(app *state.App, h feature.ComposerHandle) {
-	sc := stateOf(app)
-	sc.bind(h)
-	ui.Show(func() bool {
-		info := sc.modelSig.Get()
-		return info.Loaded && len(info.EffortLevels) > 0
-	}, func() {
-		info := func() sessionModelInfo { return sc.modelSig.Get() }
-		active := func() bool { return sc.effortOpen.Get() }
-		label := func() string {
-			if info().Effort != "" {
-				return info().Effort
-			}
-			return i18n.T("composer.default")
-		}
-		btn := ui.Button("").Key("composer-effort").
-			Label(func() string { return i18n.T("composer.effort") + ": " + label() }).
-			Tooltip(func() string { return i18n.T("composer.effort") + ": " + label() }).
-			Disabled(func() bool { return sc.modelBusy.Get() }).
-			KeepFocus().
-			OnClick(func() {
-				if sc.effortOpen.Peek() {
-					sc.effortOpen.Set(false)
-					return
-				}
-				if sc.open.Peek() {
-					sc.dismissed = sc.token
-					sc.open.Set(false)
-				}
-				sc.modelOpen.Set(false)
-				sc.effortCursor.Set(indexEffort(effortOptions(sc.modelSig.Peek()), sc.modelSig.Peek().Effort))
-				sc.effortOpen.Set(true)
-			}).
-			Style(chipStyle(app, active)).Children(func() {
-			ui.Text(label).Style(
-				s.FontSize(12), s.FontWeight(s.Medium), s.SingleLine(true),
-				s.TextColor(func() s.Color {
-					if active() {
-						return app.Palette.Get().Ink
-					}
-					return app.Palette.Get().Muted
-				}),
-			)
-			icons.Icon("chevron-down").Style(
-				s.Width(16), s.Height(16),
-				s.TextColor(func() s.Color {
-					if active() {
-						return app.Palette.Get().Ink
-					}
-					return app.Palette.Get().Muted
-				}),
-			)
-		})
-		ui.PopoverBase(btn, sc.effortOpen, func(panel ui.Element) {
-			popoverPanel(app, panel)
-			ui.Text(func() string { return i18n.T("composer.effort") }).Style(popoverHeadingStyle(app))
-			ui.ScrollView().Style(s.Width(s.Fill), s.MaxHeight(300)).Children(func() {
-				ui.Column().Style(s.Width(s.Fill), s.Gap(2)).Children(func() {
-					for i, level := range effortOptions(sc.modelSig.Peek()) {
-						lv, idx := level, i
-						text := lv
-						if text == "" {
-							text = i18n.Peek("composer.default")
-						}
-						menuRow(app,
-							func() bool { return info().Effort == lv },
-							func() bool { return sc.effortCursor.Get() == idx },
-							text, "composer-effort-option:"+lv,
-							func() {
-								sc.effortOpen.Set(false)
-								sc.setEffort(h, lv)
-							},
-							func() { sc.effortCursor.Set(idx) },
-						)
-					}
-				})
-			})
-		}, ui.Placement{Side: ui.SideTop, Align: s.End, Offset: 6})
-	}, func() {})
+func (sc *composerState) pickEngine(h feature.ComposerHandle, c engineChoice) {
+	switch c.Kind {
+	case "model":
+		sc.setModel(h, c.ID)
+	case "effort":
+		sc.setEffort(h, c.ID)
+	}
 }
 
 func menuHook(app *state.App, h feature.ComposerHandle, k feature.ComposerKey) bool {
@@ -325,11 +342,11 @@ func menuHook(app *state.App, h feature.ComposerHandle, k feature.ComposerKey) b
 	}
 	sc := stateOf(app)
 	sc.handle = h
-	if sc.modelOpen.Peek() {
-		options := modelOptions(sc.modelSig.Peek())
+	if sc.modeOpen.Peek() {
+		options := sc.modeOptions()
 		switch k.Key {
 		case ui.KeyEscape:
-			sc.modelOpen.Set(false)
+			sc.modeOpen.Set(false)
 			return true
 		case ui.KeyDown, ui.KeyUp:
 			if len(options) == 0 {
@@ -339,26 +356,33 @@ func menuHook(app *state.App, h feature.ComposerHandle, k feature.ComposerKey) b
 			if k.Key == ui.KeyUp {
 				step = -1
 			}
-			sc.modelCursor.Set((clampIndex(sc.modelCursor.Peek(), len(options)) + step + len(options)) % len(options))
+			sc.modeCursor.Set((clampIndex(sc.modeCursor.Peek(), len(options)) + step + len(options)) % len(options))
 			return true
 		case ui.KeyEnter:
 			if k.Mods != 0 {
 				return false
 			}
-			at := clampIndex(sc.modelCursor.Peek(), len(options))
-			sc.modelOpen.Set(false)
+			at := clampIndex(sc.modeCursor.Peek(), len(options))
+			sc.modeOpen.Set(false)
 			if len(options) > 0 {
-				sc.setModel(h, options[at].ID)
+				sc.pickMode(h, options[at])
 			}
 			return true
 		}
 		return false
 	}
-	if sc.effortOpen.Peek() {
-		options := effortOptions(sc.modelSig.Peek())
+	if sc.contextOpen.Peek() {
+		if k.Key == ui.KeyEscape {
+			sc.contextOpen.Set(false)
+			return true
+		}
+		return false
+	}
+	if sc.engineOpen.Peek() {
+		options := engineChoices(sc.modelSig.Peek())
 		switch k.Key {
 		case ui.KeyEscape:
-			sc.effortOpen.Set(false)
+			sc.engineOpen.Set(false)
 			return true
 		case ui.KeyDown, ui.KeyUp:
 			if len(options) == 0 {
@@ -368,16 +392,16 @@ func menuHook(app *state.App, h feature.ComposerHandle, k feature.ComposerKey) b
 			if k.Key == ui.KeyUp {
 				step = -1
 			}
-			sc.effortCursor.Set((clampIndex(sc.effortCursor.Peek(), len(options)) + step + len(options)) % len(options))
+			sc.engineCursor.Set((clampIndex(sc.engineCursor.Peek(), len(options)) + step + len(options)) % len(options))
 			return true
 		case ui.KeyEnter:
 			if k.Mods != 0 {
 				return false
 			}
-			at := clampIndex(sc.effortCursor.Peek(), len(options))
-			sc.effortOpen.Set(false)
+			at := clampIndex(sc.engineCursor.Peek(), len(options))
+			sc.engineOpen.Set(false)
 			if len(options) > 0 {
-				sc.setEffort(h, options[at])
+				sc.pickEngine(h, options[at])
 			}
 			return true
 		}
@@ -460,18 +484,36 @@ func (sc *composerState) setPins(h feature.ComposerHandle, model, effort *string
 	} else {
 		args["when"] = "now"
 	}
+	pickInfo := sc.modelSig.Peek()
+	if model != nil {
+		pickInfo.Model = *model
+	}
+	if effort != nil {
+		pickInfo.Effort = *effort
+	}
+	pick := engineSummary(sc.app, taskID, pickInfo)
 	sc.switching = true
 	sc.modelBusy.Set(true)
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()
-		var out json.RawMessage
-		err := sc.do(ctx, "tab.setEngine", args, &out)
+		var reply struct {
+			Applied string `json:"applied"`
+		}
+		err := sc.do(ctx, "tab.setEngine", args, &reply)
 		sc.dispatch(func() {
 			sc.switching = false
 			sc.modelBusy.Set(false)
 			if err != nil {
-				sc.toast(i18n.T("composer.modelFailed") + ": " + requestError(err))
+				sc.toastError(i18n.T("composer.modelFailed") + ": " + requestError(err))
+			} else {
+				key := "composer.engineNow"
+				if reply.Applied == "after-turn" {
+					key = "composer.engineQueued"
+				} else if reply.Applied == "next-start" {
+					key = "composer.engineNext"
+				}
+				sc.toast(strings.ReplaceAll(i18n.T(key), "{pick}", pick))
 			}
 			if sc.app.Selected.Peek() == taskID {
 				sc.fetchModel(taskID)

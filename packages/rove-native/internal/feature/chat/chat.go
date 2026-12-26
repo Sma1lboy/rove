@@ -1,9 +1,13 @@
 package chat
 
 import (
+	"fmt"
 	"path/filepath"
+	"regexp"
+	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -12,6 +16,7 @@ import (
 	"rove-native/internal/bridge"
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
+	"rove-native/internal/icons"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -80,6 +85,23 @@ func panel(app *state.App, m *Model) {
 	).Children(func() {
 		header(app)
 		thread(app, m)
+		ui.Show(func() bool { return m.Live.Get().LiveErr != "" }, func() {
+			ui.Row().Style(s.Width(s.Fill), s.Justify(s.Center)).Children(func() {
+				ui.Column().Style(s.Width(s.Fill), s.MaxWidth(768)).Children(func() {
+					ui.Text(func() string { return i18n.T("chat.liveUnavailable") + m.Live.Get().LiveErr }).Style(
+						s.FontSize(12), s.Padding(4, 12),
+						s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+					)
+				})
+			})
+		}, func() {})
+		ui.Show(func() bool { return m.liveStatusVisible() }, func() {
+			ui.Row().Style(s.Width(s.Fill), s.Justify(s.Center)).Children(func() {
+				ui.Column().Style(s.Width(s.Fill), s.MaxWidth(768), s.Padding(2, 12, 4, 12)).Children(func() {
+					liveStatusRow(app, m)
+				})
+			})
+		}, func() {})
 		composer(app, m)
 	})
 }
@@ -89,28 +111,70 @@ func selectedTask(app *state.App) (bridge.TaskRow, bool) {
 }
 
 func header(app *state.App) {
+	isConversation := func() bool {
+		t, ok := selectedTask(app)
+		return ok && t.Connector == "bot-chat"
+	}
+	botLabel := func() string {
+		t, ok := selectedTask(app)
+		if !ok {
+			return ""
+		}
+		if t.ParentTaskID != "" {
+			for _, p := range app.Tasks.Get() {
+				if p.ID == t.ParentTaskID {
+					return p.Name()
+				}
+			}
+		}
+		return ""
+	}
 	title := func() string {
 		if t, ok := selectedTask(app); ok {
 			return t.Name()
 		}
 		return ""
 	}
-	branch := func() string {
-		t, ok := selectedTask(app)
-		if !ok || t.Branch == "" || t.Branch == slug(t.Name()) {
-			return ""
-		}
-		return t.Branch
-	}
-	ui.Row().Style(s.Height(44), s.Width(s.Fill), s.Padding(0, 16), s.Gap(10), s.Align(s.Center)).Children(func() {
-		ui.Text(title).Style(s.FontSize(14), s.FontWeight(s.Medium), s.TextColor(s.Palette.Text), s.SingleLine(true))
-		ui.Show(func() bool { return branch() != "" }, func() {
-			ui.Text(branch).Style(
-				s.Font("monospace"), s.FontSize(12), s.SingleLine(true),
-				s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+	ui.Show(isConversation, func() {
+		ui.Row().Style(
+			s.Position(s.Absolute), s.Top(0), s.ZIndex(20),
+			s.MaxWidth(576), s.Height(36), s.PaddingTop(7), s.Gap(4), s.Align(s.Center),
+			s.PaddingRight(8),
+			s.Left(func() float32 {
+				if app.SidebarOpen.Get() {
+					return 16
+				}
+				return 112
+			}),
+			s.Background(func() s.Color { return app.Palette.Get().Paper }),
+		).Children(func() {
+			ui.Show(func() bool { return botLabel() != "" }, func() {
+				ui.Row().Style(
+					s.Height(28), s.Padding(0, 6), s.Gap(8), s.Align(s.Center), s.Radius(6), s.NoShrink(true),
+					s.Background(func() s.Color { return app.Palette.Get().Paper }),
+				).Children(func() {
+					icons.Icon("ghost").Style(
+						s.Width(16), s.Height(16),
+						s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+					)
+					ui.Text(botLabel).Style(
+						s.FontSize(14), s.SingleLine(true), s.Shrink(1), s.MinWidth(0),
+						s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+					)
+				})
+				ui.Text("/").Style(
+					s.FontSize(14), s.SingleLine(true), s.NoShrink(true),
+					s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+				)
+			}, func() {})
+			ui.Text(title).Style(
+				s.FontSize(14), s.FontWeight(s.Semibold), s.SingleLine(true), s.Shrink(1), s.MinWidth(0),
+				s.Padding(0, 4),
+				s.Background(func() s.Color { return app.Palette.Get().Paper }),
+				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 			)
-		}, func() {})
-	})
+		})
+	}, func() {})
 }
 
 func slug(text string) string {
@@ -293,6 +357,11 @@ func threadList(app *state.App, m *Model) {
 				s.Padding(12, 12, 16, 12), s.Gap(16),
 			).FollowEnd().FollowAnimation(ui.Smooth)
 			previous = list
+			app.HoldPlace = func() {
+				if list != nil && list.Valid() {
+					list.HoldPlace()
+				}
+			}
 			if preserve {
 				list.ScrollTo(first, s.Start)
 			}
@@ -316,24 +385,36 @@ func threadList(app *state.App, m *Model) {
 
 func entryRow(app *state.App, m *Model, e *Entry) {
 	switch e.Role {
+	case "live-text":
+		liveTextRow(app, m)
+	case "live-ask":
+		liveAskRow(app, m)
 	case "user":
-		opacity := float32(1)
-		if e.Pending {
-			opacity = 0.6
-		}
-		ui.Row().Style(s.Width(s.Fill), s.Justify(s.End)).Children(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Align(s.End), s.Gap(4)).Children(func() {
 			ui.Box().Style(
 				s.MaxWidth(s.Percent(88)),
 				s.Padding(8, 16),
 				s.Radius(12),
-				s.Opacity(opacity),
+				s.Opacity(func() float32 {
+					st := e.Unsent.Get()
+					if st.Pending || st.Failed {
+						return 0.6
+					}
+					return 1
+				}),
 				s.Background(func() s.Color { return app.Palette.Get().Inset }),
 			).Children(func() {
 				ui.Text(e.Text).Selectable().Style(
-					s.FontSize(13), s.LineHeight(1.5),
+					s.FontSize(14), s.LineHeight(1.5),
 					s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 				)
 			})
+			ui.Show(func() bool { return e.Unsent.Get().Pending }, func() {
+				dotsView(app, "chat-sending:"+e.Key, func() string { return i18n.T("chat.sendingDots") })
+			}, func() {})
+			ui.Show(func() bool { return e.Unsent.Get().Failed }, func() {
+				unsentActions(app, m, e)
+			}, func() {})
 		})
 	case "system":
 		ui.Column().Style(s.Width(s.Fill), s.Gap(2)).Children(func() {
@@ -347,48 +428,287 @@ func entryRow(app *state.App, m *Model, e *Entry) {
 			)
 		})
 	default:
-		ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Gap(4)).Children(func() {
+			ui.Show(func() bool { return e.Thought.Get() != "" }, func() {
+				thinkingRow(app, e)
+			}, func() {})
 			markdown.Stream(e.Text, e.Done, &m.md)
-			ui.For(e.Tools, func(t Tool) string { return t.CallID }, func(t Tool) {
-				data := feature.ToolData{
-					CallID:   t.CallID,
-					Name:     t.Name,
-					Summary:  t.Summary,
-					Input:    t.Input,
-					Output:   t.Output,
-					Failed:   t.Failed,
-					Declined: t.Declined,
-					Running:  t.Running,
-				}
-				if m.registry != nil {
-					if renderer, ok := m.registry.Tool(t.Name); ok {
-						renderer.View(app, data)
-						return
-					}
-				}
-				toolRow(app, data)
-			})
+			toolsSection(app, m, e)
 		})
 	}
 }
 
-func toolRow(app *state.App, t feature.ToolData) {
-	lead := "·"
-	if t.Failed {
-		lead = "✕"
-	}
-	ui.Row().Style(s.Width(s.Fill), s.MinHeight(28), s.Gap(8), s.Align(s.Center)).Children(func() {
-		ui.Text(lead).Style(
-			s.Font("monospace"), s.FontSize(12), s.Width(16), s.TextAlign(s.Center),
+func unsentActions(app *state.App, m *Model, e *Entry) {
+	link := func(label, key string, run func()) {
+		hovered := ui.NewSignal(false)
+		ui.Button(label).Key(key).Label(label).OnClick(run).OnHover(hovered.Set).Style(
+			s.Height(18), s.MinHeight(0), s.Padding(0), s.BorderWidth(0),
+			s.Background(s.Transparent),
+			s.FontSize(13), s.FontWeight(s.Regular), s.LineHeight(1.3),
 			s.TextColor(func() s.Color {
-				if t.Failed {
-					return app.Palette.Get().Error
+				p := app.Palette.Get()
+				if hovered.Get() {
+					return p.Accent
 				}
-				return app.Palette.Get().Muted
+				return p.Accent.Mix(p.Ink, 0.15)
 			}),
+			s.Hover(s.Underline(true)),
 		)
-		ui.Text(t.Name).Style(
+	}
+	ui.Row().Key("chat-unsent:"+e.Key).Style(
+		s.Width(s.Fill), s.MarginTop(4), s.Justify(s.End), s.Align(s.Center), s.Gap(8),
+	).Children(func() {
+		ui.Text(func() string {
+			st := e.Unsent.Get()
+			if st.Uncertain {
+				return i18n.T("chat.unsure")
+			}
+			if st.Reason != "" {
+				return st.Reason
+			}
+			return i18n.T("chat.notArrived")
+		}).Style(
+			s.FontSize(13), s.LineHeight(1.3), s.Grow(1), s.TextAlign(s.End),
+			s.TextColor(func() s.Color { return app.Palette.Get().Error }),
+		)
+		link(i18n.T("chat.resend"), "chat-unsent-resend:"+e.Key, func() { m.RetryUnsent(e.Key) })
+		link(i18n.T("chat.edit"), "chat-unsent-edit:"+e.Key, func() { m.EditUnsent(e.Key) })
+		link(i18n.T("chat.remove"), "chat-unsent-remove:"+e.Key, func() { m.RemoveUnsent(e.Key) })
+	})
+}
+
+func firstLine(text string) string {
+	for _, line := range strings.Split(text, "\n") {
+		if trimmed := strings.TrimSpace(line); trimmed != "" {
+			return trimmed
+		}
+	}
+	return strings.TrimSpace(text)
+}
+
+func thinkingRow(app *state.App, e *Entry) {
+	open := ui.NewSignal(false)
+	ui.Watch(open.Get, func(v, prev bool) {
+		if v != prev && app.HoldPlace != nil {
+			app.HoldPlace()
+		}
+	})
+	co := ui.CollapsibleBase(open)
+	co.Trigger.Key("chat-thinking:"+e.Key).Label(func() string { return i18n.T("chat.thinking") }).Style(
+		s.Width(s.Fill), s.MinHeight(24), s.Gap(6), s.Align(s.Center), s.Padding(0),
+	).Children(func() {
+		ui.Text(func() string {
+			if open.Get() {
+				return "▾"
+			}
+			return "▸"
+		}).Style(s.FontSize(12), s.TextColor(func() s.Color { return app.Palette.Get().Muted }))
+		ui.Text(func() string { return i18n.T("chat.thinking") }).Style(
+			s.FontSize(12), s.FontWeight(s.Medium),
+			s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+		)
+		ui.Text(func() string { return firstLine(e.Thought.Get()) }).Style(
+			s.Font("monospace"), s.FontSize(12), s.Italic(true), s.SingleLine(true), s.Grow(1),
+			s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+		)
+	})
+	co.Panel(func(panel ui.Element) {
+		panel.Style(s.Width(s.Fill), s.Padding(4, 0, 4, 16))
+		ui.Text(func() string { return e.Thought.Get() }).Selectable().Style(
+			s.Font("monospace"), s.FontSize(12), s.LineHeight(1.45), s.Italic(true),
+			s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+		)
+	})
+}
+
+func toolsSignature(tools []Tool) string {
+	var b strings.Builder
+	for _, t := range tools {
+		fmt.Fprintf(&b, "%s|%s|%s|%t|%t|%t|%d;", t.CallID, t.Name, t.Summary, t.Running, t.Failed, t.Declined, len(t.Output))
+	}
+	return b.String()
+}
+
+func foldedSteps(count, tail int) int {
+	if count < 2 {
+		return 0
+	}
+	if tail == 0 {
+		return count
+	}
+	if count-tail > 1 {
+		return count - tail
+	}
+	return 0
+}
+
+func toolTail(m *Model, e *Entry) int {
+	lv := m.Live.Get()
+	if lv.Live == nil || !lv.Live.Working {
+		return 0
+	}
+	s := m.current()
+	if s == nil {
+		return 0
+	}
+	lastUser := -1
+	for _, b := range s.baseEntries {
+		if b.Role == "user" {
+			lastUser = b.Index
+		}
+	}
+	if lastUser < 0 || e.Index > lastUser {
+		return 3
+	}
+	return 0
+}
+
+func renderToolItem(app *state.App, m *Model, t Tool) {
+	data := feature.ToolData{
+		CallID:   t.CallID,
+		Name:     t.Name,
+		Summary:  t.Summary,
+		Input:    t.Input,
+		Output:   t.Output,
+		Failed:   t.Failed,
+		Declined: t.Declined,
+		Running:  t.Running,
+	}
+	if m.registry != nil {
+		if renderer, ok := m.registry.Tool(t.Name); ok {
+			renderer.View(app, data)
+			return
+		}
+	}
+	toolRow(app, data)
+}
+
+func toolsSection(app *state.App, m *Model, e *Entry) {
+	ui.DynamicOn(func() string {
+		return toolsSignature(e.Tools.Get()) + "|" + strconv.Itoa(toolTail(m, e))
+	}, func(string) {
+		tools := e.Tools.Peek()
+		if len(tools) == 0 {
+			return
+		}
+		folded := foldedSteps(len(tools), toolTail(m, e))
+		ui.Column().Style(s.Width(s.Fill), s.Gap(2)).Children(func() {
+			if folded > 0 {
+				toolsFold(app, m, e, tools[:folded], folded < len(tools))
+			}
+			for _, t := range tools[folded:] {
+				renderToolItem(app, m, t)
+			}
+		})
+	})
+}
+
+func toolsFold(app *state.App, m *Model, e *Entry, tools []Tool, earlier bool) {
+	open := ui.NewSignal(false)
+	ui.Watch(open.Get, func(v, prev bool) {
+		if v != prev && app.HoldPlace != nil {
+			app.HoldPlace()
+		}
+	})
+	bad := 0
+	for _, t := range tools {
+		if t.Failed && !t.Declined {
+			bad++
+		}
+	}
+	summary := func() string {
+		if earlier {
+			return fmt.Sprintf(i18n.T("chat.toolsEarlier"), len(tools))
+		}
+		return fmt.Sprintf(i18n.T("chat.toolsCount"), len(tools))
+	}
+	label := func() string {
+		if bad > 0 {
+			return summary() + " " + fmt.Sprintf(i18n.T("chat.toolsFailed"), bad)
+		}
+		return summary()
+	}
+	co := ui.CollapsibleBase(open)
+	co.Trigger.Key("chat-tools:"+e.Key).Label(label).Style(
+		s.Width(s.Fill), s.MinHeight(28), s.Gap(8), s.Align(s.Center), s.Padding(0),
+	).Children(func() {
+		ui.Text(func() string {
+			if open.Get() {
+				return "▾"
+			}
+			return "▸"
+		}).Style(s.FontSize(12), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }))
+		ui.Text(summary).Style(
 			s.Font("monospace"), s.FontSize(12),
+			s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+		)
+		if bad > 0 {
+			ui.Text(fmt.Sprintf(i18n.T("chat.toolsFailed"), bad)).Style(
+				s.FontSize(12), s.TextColor(func() s.Color { return app.Palette.Get().Error }),
+			)
+		}
+	})
+	co.Panel(func(panel ui.Element) {
+		panel.Style(s.Width(s.Fill), s.Padding(4, 0, 4, 0), s.Gap(2))
+		for _, t := range tools {
+			renderToolItem(app, m, t)
+		}
+	})
+}
+
+func dotsView(app *state.App, key string, label func() string) {
+	phase := ui.NewSignal(0)
+	var last time.Time
+	ui.OnFrame(func(f ui.Frame) bool {
+		if last.IsZero() {
+			last = f.Now
+			return true
+		}
+		if f.Now.Sub(last) >= 120*time.Millisecond {
+			last = f.Now
+			phase.Set((phase.Peek() + 1) % 4)
+		}
+		return true
+	})
+	ui.Row().Key(key).Label(label).Style(s.Width(18), s.Height(12), s.Gap(2), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+		for i := range 3 {
+			idx := i
+			ui.Box().Style(
+				s.Width(4), s.Height(4), s.Radius(999),
+				s.Background(func() s.Color { return app.Palette.Get().Accent }),
+				s.Opacity(func() float32 {
+					if (phase.Get()+3)%3 == idx {
+						return 1
+					}
+					return 0.3
+				}),
+			)
+		}
+	})
+}
+
+func toolRow(app *state.App, t feature.ToolData) {
+	ui.Row().Key("tool-row:"+t.CallID).Style(s.Width(s.Fill), s.MinHeight(28), s.Gap(8), s.Align(s.Center)).Children(func() {
+		if t.Running {
+			dotsView(app, "tool-dots:"+t.CallID, func() string { return t.Name })
+		} else {
+			ui.Box().Style(
+				s.Width(6), s.Height(6), s.Radius(999),
+				s.Background(func() s.Color {
+					p := app.Palette.Get()
+					switch {
+					case t.Failed:
+						return p.Error
+					case t.Declined:
+						return p.Subtle
+					default:
+						return p.Muted
+					}
+				}),
+			)
+		}
+		ui.Text(t.Name).Style(
+			s.Font("monospace"), s.FontSize(12), s.SingleLine(true),
 			s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 		)
 		if t.Summary != "" {
@@ -401,7 +721,555 @@ func toolRow(app *state.App, t feature.ToolData) {
 			ui.Text(func() string { return i18n.T("chat.failed") }).Style(
 				s.FontSize(12), s.TextColor(func() s.Color { return app.Palette.Get().Error }),
 			)
+		} else if t.Declined {
+			ui.Text(func() string { return i18n.T("chat.declined") }).Style(
+				s.FontSize(12), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+			)
 		}
+	})
+}
+
+func liveTextRow(app *state.App, m *Model) {
+	ui.Column().Style(s.Width(s.Fill)).Children(func() {
+		markdown.View(func() string {
+			_ = m.Live.Get()
+			_ = m.Entries.Get()
+			return m.liveTextFor(m.current())
+		}, &m.md)
+	})
+}
+
+var askBestSuffix = regexp.MustCompile(`\s*[(（](?:recommended|推荐)[)）]\s*$`)
+
+func askOptionLabel(label string) (string, bool) {
+	if loc := askBestSuffix.FindStringIndex(label); loc != nil {
+		if text := strings.TrimSpace(label[:loc[0]]); text != "" {
+			return text, true
+		}
+	}
+	return label, false
+}
+
+func hasDenyOption(ask *bridge.LiveAsk) bool {
+	for _, option := range ask.Options {
+		if option.Key == "deny" {
+			return true
+		}
+	}
+	return false
+}
+
+func liveAskRow(app *state.App, m *Model) {
+	lv := m.Live.Get()
+	if lv.Live == nil || lv.Live.Ask == nil {
+		return
+	}
+	ask := lv.Live.Ask
+	id := ask.ID
+	pending := func() bool {
+		cur := m.Live.Get()
+		return cur.AnswerPending || cur.Live == nil || cur.Live.Ask == nil || cur.Live.Ask.ID != id
+	}
+	ui.Column().Key("chat-ask:"+id).Style(
+		s.Width(s.Fill), s.MarginTop(12), s.Gap(4), s.Padding(8), s.Radius(12),
+		s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
+		s.Background(func() s.Color { return app.Palette.Get().Inset }),
+	).Children(func() {
+		ui.Row().Style(s.Width(s.Fill), s.Gap(4), s.Align(s.Start)).Children(func() {
+			ui.Box().Style(s.Grow(1), s.Padding(4, 8, 2, 8)).Children(func() {
+				ui.Text(ask.Title).Style(
+					s.FontSize(14), s.FontWeight(s.Semibold), s.LineHeight(1.4),
+					s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+				)
+			})
+			ui.Show(func() bool { return m.Live.Get().AnswerPending }, func() {
+				ui.Spinner().Label(func() string { return i18n.T("chat.askSending") })
+			}, func() {})
+			if !hasDenyOption(ask) {
+				skipHover := ui.NewSignal(false)
+				ui.Button("").Key("chat-ask-skip:"+id).Label(i18n.T("chat.askSkip")).
+					Tooltip(i18n.T("chat.askSkip")).
+					Disabled(pending).
+					OnHover(skipHover.Set).
+					OnClick(func() { m.AnswerAsk(id, "deny") }).
+					Style(s.Width(28), s.Height(28), s.Padding(0), s.Radius(999),
+						s.Background(func() s.Color {
+							if skipHover.Get() {
+								return app.Palette.Get().Hover
+							}
+							return s.Transparent
+						}),
+					).Children(func() {
+					icons.Icon("close").Style(
+						s.Width(14), s.Height(14),
+						s.TextColor(func() s.Color {
+							if skipHover.Get() {
+								return app.Palette.Get().Ink
+							}
+							return app.Palette.Get().Muted
+						}),
+					)
+				})
+			}
+		})
+		if len(ask.Steps) > 0 {
+			ui.Row().Style(
+				s.Width(s.Fill), s.Gap(2), s.Padding(4), s.Radius(12), s.Align(s.Center),
+				s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
+				s.Background(func() s.Color { return app.Palette.Get().Inset }),
+			).Children(func() {
+				for i, step := range ask.Steps {
+					index := i
+					current := step.Current
+					label := step.Label
+					if step.Done {
+						label = "✓ " + label
+					}
+					el := ui.Button(label).Key(fmt.Sprintf("chat-ask-step:%s:%d", id, index)).Label(label).
+						Disabled(pending).
+						OnClick(func() { m.AnswerAsk(id, fmt.Sprintf("step:%d", index)) }).
+						Style(s.FontSize(13), s.FontWeight(s.Medium), s.Height(24), s.Padding(0, 12), s.Radius(8),
+							s.Background(func() s.Color {
+								if current {
+									return app.Palette.Get().Menu
+								}
+								return s.Transparent
+							}),
+							s.TextColor(func() s.Color {
+								if current {
+									return app.Palette.Get().Ink
+								}
+								return app.Palette.Get().Muted
+							}),
+						)
+					el.Tooltip(label)
+				}
+			})
+		}
+		if len(ask.Body) > 0 {
+			ui.Text(strings.Join(ask.Body, "\n")).Selectable().Style(
+				s.Font("monospace"), s.FontSize(13), s.LineHeight(1.45), s.Padding(0, 8, 4, 8),
+				s.MaxHeight(160), s.Overflow(s.Scroll),
+				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+			)
+		}
+		ui.Show(func() bool { return m.Live.Get().AnswerErr != "" }, func() {
+			ui.Text(func() string { return fmt.Sprintf(i18n.T("chat.askFailed"), m.Live.Get().AnswerErr) }).Style(
+				s.FontSize(13), s.Padding(0, 8, 4, 8),
+				s.TextColor(func() s.Color { return app.Palette.Get().Error }),
+			)
+		}, func() {})
+		for i, option := range ask.Options {
+			index := i
+			labelText, best := askOptionLabel(option.Label)
+			weight := s.Regular
+			if best {
+				weight = s.Semibold
+			}
+			opt := option
+			hovered := ui.NewSignal(false)
+			ui.Button("").Key(fmt.Sprintf("chat-ask-option:%s:%d", id, index)).Label(labelText).
+				Disabled(pending).
+				OnHover(hovered.Set).
+				OnClick(func() { m.AnswerAsk(id, opt.Key) }).
+				Style(s.Width(s.Fill), s.Padding(8), s.Radius(8), s.Gap(8), s.Align(s.Start),
+					s.Background(func() s.Color {
+						if hovered.Get() {
+							return app.Palette.Get().Hover
+						}
+						return s.Transparent
+					}),
+				).Children(func() {
+				ui.Column().Style(s.Grow(1), s.Gap(2), s.Align(s.Start)).Children(func() {
+					ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center)).Children(func() {
+						if best {
+							ui.Text("★").Style(s.FontSize(14), s.TextColor(func() s.Color { return app.Palette.Get().Accent }))
+						}
+						ui.Text(labelText).Style(
+							s.FontSize(14), s.FontWeight(weight), s.LineHeight(1.4),
+							s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+						)
+					})
+					if opt.Detail != "" {
+						ui.Text(opt.Detail).Style(
+							s.FontSize(13), s.LineHeight(1.4),
+							s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+						)
+					}
+				})
+				ui.Box().Style(s.Width(14), s.Height(20), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+					icons.Icon("chevron-right").Style(
+						s.Width(14), s.Height(14),
+						s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+					)
+				})
+			})
+		}
+	})
+}
+
+func (m *Model) liveStatusVisible() bool {
+	if m.Status.Get() != StatusReady {
+		return false
+	}
+	lv := m.Live.Get()
+	_ = m.Entries.Get()
+	s := m.current()
+	if s == nil {
+		return false
+	}
+	if lv.Live != nil {
+		if lv.Live.Ask != nil {
+			return false
+		}
+		if lv.Live.Working || lv.Live.Compacting {
+			return true
+		}
+	}
+	for i := len(s.baseEntries) - 1; i >= 0; i-- {
+		e := s.baseEntries[i]
+		if e.Role != "assistant" {
+			continue
+		}
+		for _, t := range e.Tools.Get() {
+			if t.Running {
+				return true
+			}
+		}
+		break
+	}
+	return false
+}
+
+func (m *Model) nowTime() time.Time {
+	if m.ctx != nil {
+		return m.ctx.Now()
+	}
+	return time.Now()
+}
+
+func compactTokens(n int) string {
+	switch {
+	case n < 1000:
+		return fmt.Sprintf("%d", n)
+	case n < 1_000_000:
+		if n < 10_000 {
+			return strings.TrimRight(strings.TrimRight(fmt.Sprintf("%.1f", float64(n)/1000), "0"), ".") + "k"
+		}
+		return fmt.Sprintf("%.0fk", float64(n)/1000)
+	case n < 1_000_000_000:
+		if n < 10_000_000 {
+			return strings.TrimRight(strings.TrimRight(fmt.Sprintf("%.1f", float64(n)/1_000_000), "0"), ".") + "M"
+		}
+		return fmt.Sprintf("%.0fM", float64(n)/1_000_000)
+	default:
+		return fmt.Sprintf("%.1fB", float64(n)/1_000_000_000)
+	}
+}
+
+func runFor(d time.Duration) string {
+	secs := int(d / time.Second)
+	if secs < 1 {
+		secs = 1
+	}
+	if secs < 60 {
+		return fmt.Sprintf("%ds", secs)
+	}
+	return fmt.Sprintf("%dm %02ds", secs/60, secs%60)
+}
+
+func briefPath(text string) string {
+	trimmed := strings.TrimSpace(text)
+	if trimmed == "" || strings.ContainsAny(trimmed, " \t") {
+		return trimmed
+	}
+	if strings.Contains(trimmed, "/") {
+		return filepath.Base(trimmed)
+	}
+	return trimmed
+}
+
+func briefCommand(command string) string {
+	var line string
+	for _, l := range strings.Split(command, "\n") {
+		if s := strings.TrimSpace(l); s != "" {
+			line = s
+			break
+		}
+	}
+	for prev := ""; prev != line; {
+		prev = line
+		line = regexp.MustCompile(`^cd\s+(?:"[^"]*"|'[^']*'|\S+)\s*(?:&&|;)\s*`).ReplaceAllString(line, "")
+		line = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*=\S*\s+`).ReplaceAllString(line, "")
+	}
+	if len([]rune(line)) > 100 {
+		return string([]rune(line)[:99]) + "…"
+	}
+	return line
+}
+
+func briefStep(name, summary string) (verb, what, line string) {
+	lower := strings.ToLower(name)
+	verbKey := ""
+	switch {
+	case lower == "edit" || lower == "write" || lower == "multiedit" || strings.Contains(lower, "edit") || strings.Contains(lower, "write") || strings.Contains(lower, "patch"):
+		verbKey = "chat.stepEdit"
+		what = briefPath(summary)
+	case lower == "read" || strings.Contains(lower, "read"):
+		verbKey = "chat.stepRead"
+		what = briefPath(summary)
+	case lower == "bash" || lower == "powershell" || lower == "exec" || lower == "run" || strings.Contains(lower, "bash") || strings.Contains(lower, "shell"):
+		verbKey = "chat.stepRun"
+		what = briefCommand(summary)
+	case strings.Contains(lower, "grep") || strings.Contains(lower, "glob") || strings.Contains(lower, "search") || lower == "find":
+		verbKey = "chat.stepFind"
+		what = summary
+	case lower == "ls" || lower == "list" || strings.Contains(lower, "list"):
+		verbKey = "chat.stepList"
+		what = briefPath(summary)
+	case strings.Contains(lower, "web") || lower == "fetch":
+		verbKey = "chat.stepWeb"
+		what = summary
+	case strings.Contains(lower, "todo") || strings.Contains(lower, "plan") || strings.Contains(lower, "taskcreate") || strings.Contains(lower, "taskupdate"):
+		verbKey = "chat.stepPlan"
+		what = summary
+	case lower == "task" || lower == "agent" || lower == "spawn_agent" || strings.Contains(lower, "subagent"):
+		verbKey = "chat.stepAgent"
+		what = summary
+	case lower == "skill":
+		verbKey = "chat.stepSkill"
+		what = summary
+	case strings.Contains(lower, "test"):
+		verbKey = "chat.stepTest"
+		what = briefCommand(summary)
+	case lower == "git":
+		verbKey = "chat.stepGit"
+		what = summary
+	case strings.Contains(lower, "image") || strings.Contains(lower, "look"):
+		verbKey = "chat.stepLook"
+		what = briefPath(summary)
+	default:
+		verb = name
+		what = summary
+		if what != "" {
+			line = verb + " " + what
+		} else {
+			line = verb
+		}
+		return verb, what, line
+	}
+	verb = i18n.T(verbKey)
+	if what != "" {
+		line = verb + " " + what
+	} else {
+		line = verb
+	}
+	return verb, what, line
+}
+
+func parseLiveTool(label string) (string, string) {
+	trimmed := strings.TrimSpace(label)
+	if trimmed == "" {
+		return "", ""
+	}
+	idx := strings.IndexAny(trimmed, " \t")
+	if idx < 0 {
+		return trimmed, ""
+	}
+	return trimmed[:idx], strings.TrimSpace(trimmed[idx+1:])
+}
+
+func (m *Model) lastToolLine(s *session) string {
+	if s == nil {
+		return ""
+	}
+	for i := len(s.baseEntries) - 1; i >= 0; i-- {
+		e := s.baseEntries[i]
+		for j := len(e.Tools.Peek()) - 1; j >= 0; j-- {
+			t := e.Tools.Peek()[j]
+			if t.Running {
+				continue
+			}
+			_, _, line := briefStep(t.Name, t.Summary)
+			return line
+		}
+	}
+	return ""
+}
+
+func (m *Model) runningToolLine(s *session) string {
+	if s == nil {
+		return ""
+	}
+	for i := len(s.baseEntries) - 1; i >= 0; i-- {
+		e := s.baseEntries[i]
+		for j := len(e.Tools.Peek()) - 1; j >= 0; j-- {
+			t := e.Tools.Peek()[j]
+			if t.Running {
+				_, _, line := briefStep(t.Name, t.Summary)
+				return line
+			}
+		}
+	}
+	return ""
+}
+
+func (m *Model) statusText() string {
+	s := m.current()
+	lv := m.Live.Get()
+	if live := lv.Live; live != nil {
+		if live.Compacting {
+			return i18n.T("chat.compacting")
+		}
+		if live.Tool != "" {
+			name, summary := parseLiveTool(live.Tool)
+			_, _, line := briefStep(name, summary)
+			return line
+		}
+		if live.Text != "" || live.Typing || (live.Progress != nil && live.Progress.Phase == "writing") {
+			return i18n.T("chat.turnWriting")
+		}
+		nowText := i18n.T("chat.turnPreparing")
+		if live.Progress != nil && live.Progress.Phase == "thinking" {
+			nowText = i18n.T("chat.turnThinking")
+		}
+		if last := m.lastToolLine(s); last != "" {
+			return fmt.Sprintf(i18n.T("chat.turnAfter"), nowText, last)
+		}
+		return nowText
+	}
+	if line := m.runningToolLine(s); line != "" {
+		return line
+	}
+	if s != nil {
+		for i := len(s.baseEntries) - 1; i >= 0; i-- {
+			e := s.baseEntries[i]
+			if e.Role == "assistant" {
+				if !e.Done.Peek() && e.Text.Peek() != "" {
+					return i18n.T("chat.turnWriting")
+				}
+				break
+			}
+		}
+	}
+	return i18n.T("chat.turnPreparing")
+}
+
+func (m *Model) statusPlan() string {
+	lv := m.Live.Get()
+	if lv.Live == nil || lv.Live.Progress == nil || lv.Live.Progress.Plan == nil {
+		return ""
+	}
+	plan := lv.Live.Progress.Plan
+	return fmt.Sprintf(i18n.T("chat.turnPlan"), plan.Done, plan.Total)
+}
+
+func (m *Model) statusTokens() string {
+	lv := m.Live.Get()
+	if lv.ContextUsed <= 0 {
+		return ""
+	}
+	amount := compactTokens(lv.ContextUsed)
+	if lv.ContextWindow > 0 {
+		amount += "/" + compactTokens(lv.ContextWindow)
+	}
+	return fmt.Sprintf(i18n.T("chat.tokenCount"), amount)
+}
+
+func (m *Model) statusStarted(s *session, now time.Time) time.Time {
+	lv := m.Live.Get()
+	if lv.Live != nil && lv.Live.Progress != nil && lv.Live.Progress.StartedAt > 0 {
+		return time.UnixMilli(lv.Live.Progress.StartedAt)
+	}
+	if s == nil {
+		return time.Time{}
+	}
+	for i := len(s.baseEntries) - 1; i >= 0; i-- {
+		e := s.baseEntries[i]
+		if e.Role == "user" {
+			ts, err := time.Parse(time.RFC3339Nano, e.Timestamp)
+			if err != nil {
+				ts, err = time.Parse(time.RFC3339, e.Timestamp)
+			}
+			if err == nil {
+				return ts
+			}
+		}
+	}
+	return time.Time{}
+}
+
+func (m *Model) statusElapsed(now time.Time) string {
+	s := m.current()
+	started := m.statusStarted(s, now)
+	if started.IsZero() {
+		return ""
+	}
+	if now.Before(started) {
+		return runFor(0)
+	}
+	return runFor(now.Sub(started))
+}
+
+func (m *Model) statusQuiet(now time.Time) string {
+	lv := m.Live.Get()
+	if lv.Live == nil || lv.Live.Progress == nil || lv.Live.Progress.MovedAt <= 0 {
+		return ""
+	}
+	still := now.Sub(time.UnixMilli(lv.Live.Progress.MovedAt))
+	if still < 60*time.Second {
+		return ""
+	}
+	return fmt.Sprintf(i18n.T("chat.turnQuiet"), runFor(still))
+}
+
+func liveStatusRow(app *state.App, m *Model) {
+	now := ui.NewSignal(m.nowTime())
+	last := time.Time{}
+	ui.OnFrame(func(f ui.Frame) bool {
+		if last.IsZero() {
+			last = f.Now
+			now.Set(f.Now)
+			return true
+		}
+		if f.Now.Sub(last) >= time.Second {
+			last = f.Now
+			now.Set(f.Now)
+		}
+		return true
+	})
+	ui.Row().Key("chat-live-status").Style(
+		s.Width(s.Fill), s.MinHeight(28), s.Gap(8), s.Align(s.Center),
+	).Children(func() {
+		dotsView(app, "chat-live-dots", func() string { return m.statusText() })
+		ui.Text(func() string { return m.statusText() }).Style(
+			s.Font("monospace"), s.FontSize(12), s.Grow(1), s.SingleLine(true),
+			s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+		)
+		ui.Show(func() bool { return m.statusQuiet(now.Get()) != "" }, func() {
+			ui.Text(func() string { return m.statusQuiet(now.Get()) }).Style(
+				s.Font("monospace"), s.FontSize(12),
+				s.TextColor(func() s.Color { return app.Palette.Get().Warning }),
+			)
+		}, func() {})
+		ui.Show(func() bool { return m.statusPlan() != "" }, func() {
+			ui.Text(func() string { return m.statusPlan() }).Style(
+				s.Font("monospace"), s.FontSize(12),
+				s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+			)
+		}, func() {})
+		ui.Show(func() bool { return m.statusTokens() != "" }, func() {
+			ui.Text(func() string { return m.statusTokens() }).Style(
+				s.Font("monospace"), s.FontSize(12),
+				s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+			)
+		}, func() {})
+		ui.Show(func() bool { return m.statusElapsed(now.Get()) != "" }, func() {
+			ui.Text(func() string { return m.statusElapsed(now.Get()) }).Style(
+				s.Font("monospace"), s.FontSize(12),
+				s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+			)
+		}, func() {})
 	})
 }
 
