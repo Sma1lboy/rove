@@ -1033,22 +1033,115 @@ func (m *Model) AddAttachment(a feature.Attachment) {
 	if s == nil {
 		return
 	}
+	m.addAttachmentTo(s, a)
+}
+
+func (m *Model) AddAttachmentFor(taskID string, a feature.Attachment) {
+	s := m.session(taskID)
+	if s == nil {
+		return
+	}
+	m.addAttachmentTo(s, a)
+}
+
+func (m *Model) addAttachmentTo(s *session, a feature.Attachment) {
+	if a.ID == "" {
+		a.ID = "att-" + strconv.FormatUint(attachmentSeq.Add(1), 10)
+	}
 	s.attachments = append(s.attachments, a)
 	if m.taskID == s.id {
 		m.Attachments.Set(append([]feature.Attachment(nil), s.attachments...))
 	}
 }
 
+func (m *Model) RemoveAttachment(id string) {
+	s := m.current()
+	if s == nil {
+		return
+	}
+	m.removeAttachmentsFrom(s, []string{id})
+}
+
+func (m *Model) RemoveAttachmentsFor(taskID string, ids []string) {
+	s := m.sessions[taskID]
+	if s == nil {
+		return
+	}
+	m.removeAttachmentsFrom(s, ids)
+}
+
+func (m *Model) removeAttachmentsFrom(s *session, ids []string) {
+	drop := make(map[string]bool, len(ids))
+	for _, id := range ids {
+		drop[id] = true
+	}
+	kept := s.attachments[:0]
+	for _, a := range s.attachments {
+		if !drop[a.ID] {
+			kept = append(kept, a)
+		}
+	}
+	s.attachments = kept
+	if m.taskID == s.id {
+		m.Attachments.Set(append([]feature.Attachment(nil), s.attachments...))
+	}
+}
+
+func (m *Model) ClearAttachments() {
+	s := m.current()
+	if s == nil {
+		return
+	}
+	s.attachments = nil
+	if m.taskID == s.id {
+		m.Attachments.Set(nil)
+	}
+}
+
+func (m *Model) SetDraftFor(taskID, text string) {
+	s := m.session(taskID)
+	if s == nil {
+		return
+	}
+	s.draft = text
+	if m.taskID == s.id {
+		m.Draft.Set(text)
+	}
+}
+
 func (m *Model) composerHandle() feature.ComposerHandle {
 	return feature.ComposerHandle{
-		TaskID:   func() string { return m.taskID },
-		Draft:    func() string { return m.Draft.Peek() },
-		SetDraft: m.SetDraft,
-		Insert:   m.InsertText,
+		TaskID:      func() string { return m.taskID },
+		Draft:       func() string { return m.Draft.Get() },
+		SetDraft:    m.SetDraft,
+		SetDraftFor: m.SetDraftFor,
+		Insert:      m.InsertText,
+		Caret: func() int {
+			if m.editor != nil && m.editor.Valid() {
+				start, _ := m.editor.TextSelection()
+				return start
+			}
+			return len([]rune(m.Draft.Peek()))
+		},
+		Select: func(start, end int) {
+			if m.editor != nil && m.editor.Valid() {
+				m.editor.SetTextSelection(start, end)
+			}
+		},
+		Focus: m.focusInput,
+		Composing: func() bool {
+			return m.editor != nil && m.editor.Valid() && m.editor.Composing()
+		},
+		Send:    m.Send,
+		Sending: func() bool { return m.Sending.Get() },
 		AddAttachment: func(a feature.Attachment) {
 			m.AddAttachment(a)
 		},
-		Attachments: m.Attachments.Get,
+		AddAttachmentFor:     m.AddAttachmentFor,
+		Attachments:          m.Attachments.Get,
+		RemoveAttachment:     m.RemoveAttachment,
+		RemoveAttachmentsFor: m.RemoveAttachmentsFor,
+		ClearAttachments:     m.ClearAttachments,
 	}
 }
 
@@ -1074,6 +1167,8 @@ func errorText(err error) string {
 }
 
 var onceSeq atomic.Uint64
+
+var attachmentSeq atomic.Uint64
 
 func newOnce() string {
 	var b [12]byte
