@@ -537,7 +537,7 @@ func (m *Model) savePref(key string, value any, revert func()) {
 		if err != nil {
 			m.post(func() {
 				revert()
-				m.toast("error", fillT("usage.prefFailed", "error", errorText(err)))
+				m.toast("error", fill("usage.prefFailed", "error", errorText(err)))
 			})
 		}
 	}()
