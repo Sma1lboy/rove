@@ -108,10 +108,29 @@ func githubDeviceFlow(app *state.App, m *model, v ghView) {
 	}
 }
 
-func githubCard(app *state.App, m *model, flash bool) ui.Element {
+func githubCard(app *state.App, m *model, flash bool, example func()) ui.Element {
 	v := m.Github.Peek()
+	status := v.Probe.Status
 	return card(app, flash, func() {
-		cardHead(app, "brand-github", "GitHub", i18n.T("connectors.githubDescription"))
+		signedIn := githubSignedIn(status)
+		cardHead(app, "brand-github", "GitHub", i18n.T("connectors.githubDescription"), func() {
+			if !signedIn {
+				return
+			}
+			moreMenu(app, "github-more", func() string {
+				return fill("connectors.moreFor", "name", "GitHub")
+			}, func() []menuAction {
+				cur := m.Github.Peek()
+				return []menuAction{
+					{Label: i18n.T("connectors.disconnect"), Danger: true, Disabled: cur.Busy, Run: func() {
+						m.updateGithub(func(g *ghView) { g.Confirming = true; g.Error = "" })
+					}},
+				}
+			})
+		})
+		if !signedIn {
+			example()
+		}
 		text, tone := githubStatusLine(v.Probe, v.Loaded)
 		ui.Row().Style(s.Wrap(true), s.Gap(8), s.Align(s.Center)).Children(func() {
 			statePill(app, text, tone)
@@ -134,18 +153,11 @@ func githubCard(app *state.App, m *model, flash bool) ui.Element {
 		if v.Error != "" {
 			errorLine(app, v.Error)
 		}
-		status := v.Probe.Status
 		if status != nil && !githubSignedIn(status) && status.Login != nil {
 			githubDeviceFlow(app, m, v)
 		}
 		ui.Row().Style(s.Wrap(true), s.Gap(8), s.Align(s.Center)).Children(func() {
-			if githubSignedIn(status) {
-				disabled := func() bool { return v.Busy }
-				dangerButton(app, "github-disconnect", func() string { return i18n.T("connectors.disconnect") }, disabled, func() {
-					m.updateGithub(func(g *ghView) { g.Confirming = true })
-				})
-				noteText(app, i18n.T("connectors.githubUses"))
-			} else if status != nil && !loginBusy(status) {
+			if !githubSignedIn(status) && status != nil && !loginBusy(status) {
 				disabled := func() bool { return v.Busy }
 				primaryButton(app, "github-connect", func() string { return i18n.T("connectors.githubConnect") }, disabled, m.githubLogin)
 				noteText(app, i18n.T("connectors.githubUses"))

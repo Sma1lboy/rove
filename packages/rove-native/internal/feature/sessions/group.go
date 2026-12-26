@@ -12,7 +12,7 @@ import (
 const (
 	KindGroup = "group"
 	KindTask  = "task"
-	KindTab   = "tab"
+	KindPane  = "pane"
 
 	UngroupedKey = "~ungrouped"
 	BotsKey      = "~bots"
@@ -55,8 +55,8 @@ type Item struct {
 	CanAdd     bool
 	TaskID     string
 	TabID      string
-	TabIndex   int
-	TabActive  bool
+	LeafID     string
+	Active     bool
 }
 
 func FoldKey(id string) string { return "t:" + id }
@@ -416,7 +416,7 @@ func assignGuides(items []Item) {
 		return items[i].Depth
 	}
 	for i := range items {
-		if (items[i].Kind != KindTask && items[i].Kind != KindTab) || items[i].Depth < 2 {
+		if (items[i].Kind != KindTask && items[i].Kind != KindPane) || items[i].Depth < 2 {
 			continue
 		}
 		var b []byte

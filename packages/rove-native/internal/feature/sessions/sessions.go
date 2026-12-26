@@ -14,6 +14,7 @@ import (
 	"rove-native/internal/avatar"
 	"rove-native/internal/bridge"
 	"rove-native/internal/feature"
+	"rove-native/internal/feature/continuechat"
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
 	"rove-native/internal/keys"
@@ -112,7 +113,7 @@ func View(app *state.App, reg *feature.Registry) {
 			}
 		}
 		base := buildFold(tasks, nil, collapsed.Get(), sortSig.Get(), groupSig.Get(), peekFolded, openID)
-		return withWorkspacePanes(base, app, reg)
+		return withSplitPanes(base, app, reg)
 	}
 	ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
 		ui.Box().Style(s.Height(4))
@@ -121,7 +122,7 @@ func View(app *state.App, reg *feature.Registry) {
 				groupRow(app, reg, it, collapsed, canNewSession, change)
 				return
 			}
-			if it.Kind == KindTab {
+			if it.Kind == KindPane {
 				paneRow(app, it, reg, sessionType(app))
 				return
 			}
@@ -141,6 +142,7 @@ func View(app *state.App, reg *feature.Registry) {
 		})
 	})
 	renameDialog(a)
+	continuechat.Dialogs(app)
 }
 
 func groupLabel(mode GroupMode) string {

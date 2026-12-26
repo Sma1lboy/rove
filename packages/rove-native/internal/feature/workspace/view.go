@@ -74,67 +74,6 @@ func SelectTab(app *state.App, r *feature.Registry, taskID, tabID string) bool {
 	return false
 }
 
-type SidebarPane struct {
-	TabID  string
-	LeafID string
-	Label  string
-	Active bool
-}
-
-func SidebarPanes(app *state.App, r *feature.Registry, taskID string) []SidebarPane {
-	if taskID == "" {
-		return nil
-	}
-	m := managerFor(app, r)
-	var ts *taskState
-	selected := app.Selected.Get() == taskID
-	if selected {
-		ts = m.taskState(taskID)
-		m.enterTask(ts)
-	} else {
-		ts = m.tasks[taskID]
-		if ts == nil {
-			return nil
-		}
-	}
-	tabs := ts.Tabs.Get()
-	sel := ts.SelTab.Get()
-	var out []SidebarPane
-	for _, t := range tabs {
-		if !t.IsSplit() {
-			continue
-		}
-		names := leafNames(t)
-		activeLeaf := t.Split.ActiveLeafID
-		if selected && t.ID == sel {
-			activeLeaf = m.selectedLeaf(ts, t)
-		}
-		for _, leaf := range t.Leaves() {
-			label := names[leaf.ID]
-			if label == "" {
-				label = leaf.ID
-			}
-			out = append(out, SidebarPane{
-				TabID: t.ID, LeafID: leaf.ID, Label: label,
-				Active: selected && t.ID == sel && leaf.ID == activeLeaf,
-			})
-		}
-	}
-	return out
-}
-
-func SidebarPaneSelect(app *state.App, r *feature.Registry, taskID, tabID, leafID string) {
-	m := managerFor(app, r)
-	ts := m.taskState(taskID)
-	m.enterTask(ts)
-	app.Select(taskID)
-	m.selectTab(ts, tabID)
-	if t, ok := m.findTab(ts, tabID); ok {
-		m.setLeaf(ts, t, leafID)
-	}
-	m.notifySelected(ts)
-}
-
 func View(app *state.App, r *feature.Registry) {
 	if c := ui.Current(); c != nil {
 		app.Attach(c)
@@ -246,8 +185,9 @@ func (m *Model) header(app *state.App, r *feature.Registry, ts *taskState) {
 	ui.Row().Style(
 		s.Height(32), s.Width(s.Fill), s.NoShrink(true), s.Gap(4), s.Align(s.Center),
 	).Children(func() {
+		ui.Box().Style(s.Grow(1), s.MinWidth(0))
 		ui.Row().Style(
-			s.Grow(1), s.MinWidth(0), s.Height(s.Fill), s.Gap(2), s.Align(s.Center),
+			s.MinWidth(0), s.MaxWidth(s.Percent(65)), s.Shrink(1), s.Height(s.Fill), s.Gap(2), s.Align(s.Center),
 			s.Overflow(s.ScrollX),
 		).ScrollbarStyle(ui.ScrollbarStyle{TrackWidth: 3, ThumbWidth: 3}).Children(func() {
 			ui.For(ts.Tabs, func(t Tab) string { return t.ID }, func(t Tab) {
@@ -410,12 +350,8 @@ func (m *Model) chatButton(app *state.App, ts *taskState) {
 		return ok && m.effectiveChat(ts, t)
 	}
 	ui.Box().Key("workspace-chat-toggle").
-		Label(func() string {
-			if mode() {
-				return i18n.T("workspace.chatHide")
-			}
-			return i18n.T("workspace.chatShow")
-		}).
+		Label(func() string { return i18n.T("workspace.chat") }).
+		Tooltip(func() string { return i18n.T("workspace.chat") }).
 		OnClick(func() { m.toggleChatActive() }).
 		Style(
 			s.Width(24), s.Height(24), s.Radius(6), s.Align(s.Center), s.Justify(s.Center),
@@ -439,7 +375,7 @@ func (m *Model) chatButton(app *state.App, ts *taskState) {
 				m.HoverTab.Set("")
 			}
 		}).Children(func() {
-		icons.Icon("message").Style(
+		icons.Icon("message-circle").Style(
 			s.Width(15), s.Height(15),
 			s.TextColor(func() s.Color {
 				if mode() {
@@ -465,9 +401,22 @@ func (m *Model) addButton(app *state.App, ts *taskState) {
 			s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 		)
 	})
+	m.ensureModPanes()
+	panes := ui.NewSignalFunc([]ModPane(nil), modPanesEqual)
+	ui.WatchFunc(m.ModPanes.Get, func(list, _ []ModPane) {
+		panes.Set(append([]ModPane(nil), list...))
+	}, modPanesEqual)
 	btn.PopoverMenuButton(func(mu *ui.Menu) {
 		mu.Item(i18n.Peek("workspace.newEngine")).OnClick(func() { m.newTab(ts, "engine") })
 		mu.Item(i18n.Peek("workspace.newShell")).OnClick(func() { m.newTab(ts, "shell") })
+		for _, pane := range panes.Peek() {
+			p := pane
+			title := p.Title
+			if title == "" {
+				title = p.ID
+			}
+			mu.Item(title).OnClick(func() { m.openModPane(ts, p.ID) })
+		}
 	}, ui.PopoverMenuButtonOptions{Placement: ui.Placement{Align: s.End}})
 }
 

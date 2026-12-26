@@ -44,6 +44,7 @@ const (
 	NoticeNotLive
 	NoticeUploadFailed
 	NoticeReopenFailed
+	NoticeOpFailed
 )
 
 type Notice struct {
@@ -58,9 +59,17 @@ type Held struct {
 	Text string
 }
 
+type StartFailure struct {
+	Cause  string `json:"cause"`
+	Engine string `json:"engine"`
+	Output string `json:"output"`
+	Fix    string `json:"fix"`
+}
+
 type TabExit struct {
-	Code   *int   `json:"code"`
-	Signal string `json:"signal"`
+	Code    *int          `json:"code"`
+	Signal  string        `json:"signal"`
+	Failure *StartFailure `json:"failure"`
 }
 
 type TabStatus struct {
@@ -219,6 +228,7 @@ type manager struct {
 	mu      sync.Mutex
 	keys    func(ui.Modifiers, ui.Key) bool
 	focusFn func(taskID, tabID, leafID string)
+	quoteFn func(taskID, tabID, text string)
 	panes   map[*pane]struct{}
 	parked  map[paneKey]*pane
 	docks   map[*dock]struct{}
@@ -816,6 +826,23 @@ func (m *manager) focusEvent(p *pane) {
 	fn(p.taskID, p.tabID, leaf)
 }
 
+func SetQuoteHandler(app *state.App, fn func(taskID, tabID, text string)) {
+	m := managerFor(app)
+	m.mu.Lock()
+	m.quoteFn = fn
+	m.mu.Unlock()
+}
+
+func (m *manager) quoteEvent(p *pane, text string) {
+	m.mu.Lock()
+	fn := m.quoteFn
+	m.mu.Unlock()
+	if fn == nil {
+		return
+	}
+	fn(p.taskID, p.tabID, text)
+}
+
 func SetKeyHandler(app *state.App, fn func(mods ui.Modifiers, key ui.Key) bool) {
 	m := managerFor(app)
 	m.mu.Lock()
@@ -856,9 +883,9 @@ func terminalTheme(p theme.Palette) *myterm.Theme {
 		Selection:  p.Menu,
 		Palette: [16]style.Color{
 			p.Paper, p.Error, p.Success, p.Warning,
-			p.Info, p.Merged, p.Accent, p.Muted,
+			p.Info, p.Merged, p.AccentHover, p.Muted,
 			p.Subtle, p.Error, p.Success, p.Warning,
-			p.Info, p.Merged, p.Accent, p.Ink,
+			p.Info, p.Merged, p.AccentHover, p.Ink,
 		},
 	}
 }

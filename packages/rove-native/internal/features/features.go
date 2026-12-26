@@ -34,25 +34,34 @@ func New() *feature.Registry {
 		TerminalSize:      terminal.PaneSize,
 		TerminalKeys:      terminal.SetKeyHandler,
 		TerminalFocusHook: terminal.SetFocusHandler,
-		TerminalReattach:  terminal.ReattachLeaf,
-		PanelButtons:      shell.PanelButtons,
-		ChatView:          chat.Embedded,
-		ChatComposer:      chat.Composer,
-		ChatFocus:         func(app *state.App, taskID, tabID string) { chat.Focus(app, r, taskID, tabID) },
-		WelcomeView:       chat.Welcome,
-		InitialTab:        func(app *state.App, taskID string) string { return app.BootTab(taskID) },
-		TabSelected:       func(app *state.App, taskID, tabID string) { app.SetBootTab(taskID, tabID) },
+		TerminalQuote: func(app *state.App) {
+			terminal.SetQuoteHandler(app, func(taskID, tabID, text string) { chat.AppendTerminalQuote(app, taskID, tabID, text) })
+		},
+		TerminalReattach: terminal.ReattachLeaf,
+		PanelButtons:     shell.PanelButtons,
+		ChatView:         chat.Embedded,
+		ChatComposer:     chat.Composer,
+		ChatFocus:        func(app *state.App, taskID, tabID string) { chat.Focus(app, r, taskID, tabID) },
+		WelcomeView:      chat.Welcome,
+		InitialTab:       func(app *state.App, taskID string) string { return app.BootTab(taskID) },
+		TabSelected:      func(app *state.App, taskID, tabID string) { app.SetBootTab(taskID, tabID) },
 	})
 	sessions.SetPaneHooks(
-		func(app *state.App, r *feature.Registry, taskID string) []sessions.PaneInfo {
-			panes := workspace.SidebarPanes(app, r, taskID)
-			out := make([]sessions.PaneInfo, 0, len(panes))
-			for _, p := range panes {
-				out = append(out, sessions.PaneInfo{TabID: p.TabID, LeafID: p.LeafID, Label: p.Label, Active: p.Active})
+		func(app *state.App, r *feature.Registry, taskIDs []string) map[string][]sessions.PaneInfo {
+			panes := workspace.SidebarPanes(app, r, taskIDs)
+			out := make(map[string][]sessions.PaneInfo, len(panes))
+			for taskID, list := range panes {
+				items := make([]sessions.PaneInfo, 0, len(list))
+				for _, p := range list {
+					items = append(items, sessions.PaneInfo{TaskID: p.TaskID, TabID: p.TabID, LeafID: p.LeafID, Label: p.Label, Active: p.Active})
+				}
+				out[taskID] = items
 			}
 			return out
 		},
 		workspace.SidebarPaneSelect,
+		workspace.SidebarPaneRename,
+		workspace.SidebarPaneClose,
 	)
 	sessions.Register(r)
 	settings.Register(r)

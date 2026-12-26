@@ -12,7 +12,3 @@ func typeScale(app *state.App) theme.TypeScale {
 func metaSize(app *state.App) func() float32 {
 	return typeScale(app).Meta
 }
-
-func monoSize(app *state.App) func() float32 {
-	return typeScale(app).Mono
-}
