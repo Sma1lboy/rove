@@ -313,7 +313,28 @@ func (m *model) applySideEffects(s snap) {
 	accent := s.str("focusAccent", "primary")
 	m.app.Palettes.Set(theme.PalettesFrom(reply, accent))
 	loc := s.str("locale", "")
-	m.app.Prefs.Set(state.PrefsFrom(reply))
+	next := state.PrefsFrom(reply)
+	prev := m.app.Prefs.Peek()
+	keep := func(key string, restore func()) {
+		if _, ok := s.values[key]; !ok {
+			restore()
+		}
+	}
+	keep("uiFontSize", func() { next.UIFontSize = prev.UIFontSize })
+	keep("workingBorder", func() { next.WorkingBorder = prev.WorkingBorder })
+	keep("keyHints", func() { next.KeyHints = prev.KeyHints })
+	keep("monoFont", func() { next.MonoFont = prev.MonoFont })
+	keep("termFontSize", func() { next.TermFontSize = prev.TermFontSize })
+	keep("termFontWeight", func() { next.TermFontWeight = prev.TermFontWeight })
+	keep("termLineHeight", func() { next.TermLineHeight = prev.TermLineHeight })
+	keep("termLetterSpacing", func() { next.TermLetterSpacing = prev.TermLetterSpacing })
+	keep("tabStrip", func() { next.TabStrip = prev.TabStrip })
+	keep("splitStyle", func() { next.SplitStyle = prev.SplitStyle })
+	keep("scrollbackRows", func() { next.ScrollbackRows = prev.ScrollbackRows })
+	keep("fontLigatures", func() { next.FontLigatures = prev.FontLigatures })
+	keep("termCursorStyle", func() { next.TermCursorStyle = prev.TermCursorStyle })
+	keep("termCursorBlink", func() { next.TermCursorBlink = prev.TermCursorBlink })
+	m.app.Prefs.Set(next)
 	if loc != "" {
 		norm := i18n.Normalize(loc)
 		m.app.Locale = norm

@@ -9,6 +9,7 @@ import (
 
 	"rove-native/internal/i18n"
 	"rove-native/internal/state"
+	"rove-native/internal/theme"
 )
 
 func bindBool(m *model, prefKey string, fallback bool) *ui.Signal[bool] {
@@ -34,6 +35,7 @@ func hintOrNil(hintKey string) func() string {
 }
 
 func settingRow(app *state.App, id string, label func() string, hint func() string, control func()) ui.Element {
+	sz := typeScale(app)
 	row := ui.Row().Style(
 		s.Width(s.Fill), s.MinHeight(52), s.Padding(10, 14), s.Gap(16),
 		s.Align(s.Center), s.Justify(s.SpaceBetween),
@@ -46,13 +48,13 @@ func settingRow(app *state.App, id string, label func() string, hint func() stri
 	).Key("setting:" + id).Children(func() {
 		ui.Column().Style(s.Grow(1), s.MinWidth(140), s.Gap(2)).Children(func() {
 			ui.Text(label).Style(
-				s.FontSize(13), s.FontWeight(s.Medium),
+				s.FontSize(sz.Body), s.FontWeight(s.Medium),
 				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 			)
 			if hint != nil {
 				ui.Show(func() bool { return hint() != "" }, func() {
 					ui.Text(hint).Style(
-						s.FontSize(11.5), s.LineHeight(1.35), s.Wrap(true),
+						s.FontSize(sz.Meta), s.LineHeight(theme.BodyLineHeight), s.Wrap(true),
 						s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 					)
 				}, func() {})
@@ -71,10 +73,11 @@ func settingGroup(app *state.App, titleKey string, rows ...func()) ui.Element {
 }
 
 func settingGroupFoot(app *state.App, titleKey string, foot func() string, rows ...func()) ui.Element {
+	sz := typeScale(app)
 	return ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
 		if titleKey != "" {
 			ui.Text(tr(titleKey)).Style(
-				s.FontSize(12), s.FontWeight(s.Medium), s.PaddingLeft(14), s.PaddingBottom(2),
+				s.FontSize(sz.Meta), s.FontWeight(s.Medium), s.PaddingLeft(14), s.PaddingBottom(2),
 				s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 			)
 		}
@@ -93,7 +96,7 @@ func settingGroupFoot(app *state.App, titleKey string, foot func() string, rows 
 		if foot != nil {
 			ui.Show(func() bool { return foot() != "" }, func() {
 				ui.Text(foot).Style(
-					s.FontSize(11.5), s.Padding(0, 14), s.LineHeight(1.35), s.Wrap(true),
+					s.FontSize(sz.Meta), s.Padding(0, 14), s.LineHeight(theme.BodyLineHeight), s.Wrap(true),
 					s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 				)
 			}, func() {})
@@ -102,9 +105,10 @@ func settingGroupFoot(app *state.App, titleKey string, foot func() string, rows 
 }
 
 func settingGroupTitle(app *state.App, title func() string, rows ...func()) {
+	sz := typeScale(app)
 	ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
 		ui.Text(title).Style(
-			s.FontSize(12), s.FontWeight(s.Medium), s.PaddingLeft(14), s.PaddingBottom(2),
+			s.FontSize(sz.Meta), s.FontWeight(s.Medium), s.PaddingLeft(14), s.PaddingBottom(2),
 			s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 		)
 		ui.Column().Style(
@@ -139,13 +143,14 @@ func withDivider(app *state.App, isFirst func() bool, build func()) {
 }
 
 func settingButton(app *state.App, key string, label func() string, primary bool, disabled func() bool, onClick func()) ui.Element {
+	sz := typeScale(app)
 	el := ui.Button(label).Key(key).Label(label).OnClick(onClick)
 	if disabled != nil {
 		el.Disabled(disabled)
 	}
 	off := func() bool { return disabled != nil && disabled() }
 	st := s.Of(
-		s.Height(28), s.Padding(0, 10), s.Radius(6), s.FontSize(12), s.FontWeight(s.Medium),
+		s.Height(28), s.Padding(0, 10), s.Radius(6), s.FontSize(sz.Meta), s.FontWeight(s.Medium),
 		s.BorderWidth(1), s.NoShrink(true),
 		s.Background(func() s.Color {
 			p := app.Palette.Get()
@@ -183,12 +188,13 @@ func settingButton(app *state.App, key string, label func() string, primary bool
 }
 
 func dangerButton(app *state.App, key string, label func() string, disabled func() bool, onClick func()) ui.Element {
+	sz := typeScale(app)
 	el := ui.Button(label).Key(key).Label(label).OnClick(onClick)
 	if disabled != nil {
 		el.Disabled(disabled)
 	}
 	el.Style(
-		s.Height(28), s.Padding(0, 10), s.Radius(6), s.FontSize(12), s.FontWeight(s.Medium),
+		s.Height(28), s.Padding(0, 10), s.Radius(6), s.FontSize(sz.Meta), s.FontWeight(s.Medium),
 		s.BorderWidth(1), s.NoShrink(true),
 		s.Background(func() s.Color { return app.Palette.Get().Surface }),
 		s.TextColor(func() s.Color {
@@ -251,9 +257,10 @@ func smallIconButton(app *state.App, key string, iconName string, label func() s
 }
 
 func inputStyle(app *state.App) s.Attr {
+	sz := typeScale(app)
 	return s.Of(
 		s.Height(28), s.Padding(0, 10), s.Radius(6), s.MinWidth(80),
-		s.FontSize(12),
+		s.FontSize(sz.Meta),
 		s.Background(func() s.Color { return app.Palette.Get().Inset }),
 		s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 		s.PlaceholderColor(func() s.Color { return app.Palette.Get().Subtle }),
@@ -265,8 +272,9 @@ func inputStyle(app *state.App) s.Attr {
 }
 
 func selectStyle(app *state.App) s.Attr {
+	sz := typeScale(app)
 	return s.Of(
-		s.Height(28), s.Padding(0, 10), s.Radius(6), s.FontSize(12), s.MinWidth(120),
+		s.Height(28), s.Padding(0, 10), s.Radius(6), s.FontSize(sz.Meta), s.MinWidth(120),
 		s.Background(func() s.Color { return app.Palette.Get().Inset }),
 		s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 		s.BorderWidth(1),
@@ -306,7 +314,46 @@ func (m *model) selectRow(app *state.App, id, labelKey, hintKey, prefKey, fallba
 		labelOf = func(v string) string { return v }
 	}
 	settingRow(app, id, tr(labelKey), hintOrNil(hintKey), func() {
-		ui.SelectNamed(sel, options, labelOf).Key("setting-select:" + id).Label(tr(labelKey)).Style(selectStyle(app))
+		if len(options()) > 4 {
+			ui.SelectNamed(sel, options, labelOf).Key("setting-select:" + id).Label(tr(labelKey)).Style(selectStyle(app))
+			return
+		}
+		ui.Dynamic(func() {
+			choices := options()
+			ui.Row().Style(
+				s.Background(func() s.Color { return app.Palette.Get().Inset }),
+				s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
+				s.Radius(8), s.Padding(2), s.Gap(2), s.Align(s.Center),
+			).Children(func() {
+				for _, choice := range choices {
+					value := choice
+					active := func() bool { return sel.Get() == value }
+					ui.Row().Style(
+						s.Height(24), s.Padding(0, 10), s.Radius(6), s.Align(s.Center), s.Justify(s.Center),
+						s.Cursor(s.CursorPointer),
+						s.Background(func() s.Color {
+							p := app.Palette.Get()
+							if active() {
+								return p.Paper
+							}
+							return s.Transparent
+						}),
+					).OnClick(func() { sel.Set(value) }).
+						Key("setting-choice:" + id + ":" + value).Role(ui.RoleButton).Label(labelOf(value)).Children(func() {
+						ui.Text(func() string { return labelOf(value) }).Style(
+							s.FontSize(typeScale(app).Meta), s.SingleLine(true),
+							s.TextColor(func() s.Color {
+								p := app.Palette.Get()
+								if active() {
+									return p.Ink
+								}
+								return p.Muted
+							}),
+						)
+					})
+				}
+			})
+		})
 	})
 }
 
@@ -345,7 +392,7 @@ func (m *model) numberRow(app *state.App, id, labelKey, hintKey, prefKey string,
 	})
 }
 
-func (m *model) textRow(app *state.App, id, labelKey, hintKey, prefKey string, placeholder func() string, reset bool) {
+func (m *model) textRow(app *state.App, id, labelKey, hintKey, prefKey string, placeholder func() string, _ bool) {
 	draft := ui.NewSignal(m.peek().str(prefKey, ""))
 	commit := func() {
 		next := strings.TrimSpace(draft.Peek())
@@ -370,18 +417,11 @@ func (m *model) textRow(app *state.App, id, labelKey, hintKey, prefKey string, p
 				commit()
 			}
 		})
-		if reset {
-			settingButton(app, "setting-reset:"+id, tr("settings.general.clearField"), false,
-				func() bool { return m.current().str(prefKey, "") == "" },
-				func() {
-					draft.Set("")
-					commit()
-				})
-		}
 	})
 }
 
 func settingStackRow(app *state.App, id string, label func() string, hint func() string, body func()) {
+	sz := typeScale(app)
 	row := ui.Column().Style(
 		s.Width(s.Fill), s.Padding(12, 14), s.Gap(10),
 		s.Background(func() s.Color {
@@ -393,13 +433,13 @@ func settingStackRow(app *state.App, id string, label func() string, hint func()
 	).Key("setting:" + id).Children(func() {
 		ui.Column().Style(s.Width(s.Fill), s.Gap(2)).Children(func() {
 			ui.Text(label).Style(
-				s.FontSize(13), s.FontWeight(s.Medium),
+				s.FontSize(sz.Body), s.FontWeight(s.Medium),
 				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 			)
 			if hint != nil {
 				ui.Show(func() bool { return hint() != "" }, func() {
 					ui.Text(hint).Style(
-						s.FontSize(11.5), s.LineHeight(1.35), s.Wrap(true),
+						s.FontSize(sz.Meta), s.LineHeight(theme.BodyLineHeight), s.Wrap(true),
 						s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 					)
 				}, func() {})
@@ -433,11 +473,12 @@ func (m *model) enumToggleRow(app *state.App, id, labelKey, hintKey, prefKey, on
 }
 
 func readOnlyRow(app *state.App, id string, label, hint, value func() string) {
+	sz := typeScale(app)
 	var control func()
 	if value != nil {
 		control = func() {
 			ui.Text(value).Style(
-				s.Font("monospace"), s.FontSize(11.5), s.MaxWidth(320), s.Wrap(true),
+				s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.MaxWidth(320), s.Wrap(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 			)
 		}
@@ -446,6 +487,7 @@ func readOnlyRow(app *state.App, id string, label, hint, value func() string) {
 }
 
 func confirmDialog(app *state.App, key string, open *ui.Signal[bool], title, body, action func() string, danger bool, onConfirm func()) {
+	sz := typeScale(app)
 	ui.Dialog(open, func(panel ui.Element) {
 		panel.Style(
 			s.Width(420), s.MaxWidth(s.Percent(100)), s.Padding(20), s.Gap(14), s.Radius(12),
@@ -453,11 +495,11 @@ func confirmDialog(app *state.App, key string, open *ui.Signal[bool], title, bod
 			s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
 		)
 		ui.Text(func() string { return title() }).Style(
-			s.FontSize(15), s.FontWeight(s.Semibold), s.SingleLine(true),
+			s.FontSize(sz.Title), s.FontWeight(s.Semibold), s.SingleLine(true),
 			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 		)
 		ui.Text(func() string { return body() }).Style(
-			s.FontSize(13), s.Wrap(true), s.LineHeight(1.4),
+			s.FontSize(sz.Body), s.Wrap(true), s.LineHeight(theme.BodyLineHeight),
 			s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 		)
 		ui.Row().Style(s.Width(s.Fill), s.Justify(s.End), s.Gap(8), s.Align(s.Center)).Children(func() {

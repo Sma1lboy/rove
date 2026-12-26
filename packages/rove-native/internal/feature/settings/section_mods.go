@@ -149,6 +149,7 @@ func (ms *modsState) run(op string, args map[string]any, timeout time.Duration, 
 }
 
 func modsView(app *state.App, m *model) {
+	sz := typeScale(app)
 	ms := modsFor(m)
 	if c := ui.Current(); c != nil {
 		ms.ctx = c
@@ -192,7 +193,7 @@ func modsView(app *state.App, m *model) {
 			ui.Show(func() bool { return len(rows()) == 0 }, func() {
 				ui.Row().Style(s.Width(s.Fill), s.Padding(10, 14)).Children(func() {
 					ui.Text(tr("settings.mods.none")).Style(
-						s.FontSize(12),
+						s.FontSize(sz.Meta),
 						s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 					)
 				})
@@ -240,7 +241,7 @@ func modsView(app *state.App, m *model) {
 			ui.Show(func() bool { return len(entries()) == 0 }, func() {
 				ui.Row().Style(s.Width(s.Fill), s.Padding(10, 14)).Children(func() {
 					ui.Text(tr("settings.mods.marketEmpty")).Style(
-						s.FontSize(12),
+						s.FontSize(sz.Meta),
 						s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 					)
 				})
@@ -286,7 +287,7 @@ func modsView(app *state.App, m *model) {
 
 	ui.Show(func() bool { return ms.err.Get() != "" }, func() {
 		ui.Text(func() string { return ms.err.Get() }).Style(
-			s.FontSize(12), s.Wrap(true),
+			s.FontSize(sz.Meta), s.Wrap(true),
 			s.TextColor(func() s.Color { return app.Palette.Get().Error }),
 		)
 	}, func() {})
@@ -353,6 +354,7 @@ func modsInstalledRow(app *state.App, ms *modsState, p modRow) {
 }
 
 func modsMarketRow(app *state.App, ms *modsState, e marketEntry) {
+	sz := typeScale(app)
 	name := e.Ref
 	if parts := strings.Split(e.Ref, "/"); len(parts) > 0 && parts[len(parts)-1] != "" {
 		name = parts[len(parts)-1]
@@ -380,7 +382,7 @@ func modsMarketRow(app *state.App, ms *modsState, e marketEntry) {
 	settingRow(app, "mods.market:"+e.Ref, func() string { return name }, hint, func() {
 		ui.Show(installedNow, func() {
 			ui.Text(tr("settings.mods.installedTag")).Style(
-				s.FontSize(12),
+				s.FontSize(sz.Meta),
 				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 			)
 		}, func() {
