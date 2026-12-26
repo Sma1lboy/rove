@@ -177,6 +177,7 @@ export function withInboxBotRows(
     const withChannels = channels.length ? { ...payload, inboxChannels: channels } : payload
     return {
       ...withChannels,
+      inboxStamp: stamp,
       tasks: payload.tasks.map((row) => {
         const renamed = row.connector === "inbox" ? titles[row.id] : undefined
         const next = renamed

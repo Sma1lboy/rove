@@ -15,6 +15,7 @@ export interface TasksPatch {
   readonly attention?: TasksPayload["attention"]
   readonly gates?: TasksPayload["gates"]
   readonly inboxChannels?: TasksPayload["inboxChannels"]
+  readonly inboxStamp?: TasksPayload["inboxStamp"]
 }
 
 const keyOf = (value: unknown): string => JSON.stringify(value, (k, v) => (k === "forMs" ? undefined : v))
@@ -30,6 +31,7 @@ export interface PayloadIndex {
   readonly attention: string
   readonly gates: string
   readonly inboxChannels: string
+  readonly inboxStamp: number
 }
 
 const rowKey = (row: TaskRow): string =>
@@ -47,6 +49,7 @@ export function indexPayload(payload: TasksPayload): PayloadIndex {
     attention: keyOf(payload.attention),
     gates: keyOf(payload.gates ?? []),
     inboxChannels: keyOf(payload.inboxChannels ?? []),
+    inboxStamp: payload.inboxStamp ?? 0,
   }
 }
 
@@ -72,7 +75,8 @@ export function diffPayload(
   const attention = before.attention !== after.attention
   const gates = before.gates !== after.gates
   const inboxChannels = before.inboxChannels !== after.inboxChannels
-  if (!tasks && !archived && !attention && !gates && !inboxChannels) return null
+  const inboxStamp = before.inboxStamp !== after.inboxStamp
+  if (!tasks && !archived && !attention && !gates && !inboxChannels && !inboxStamp) return null
   return {
     from,
     rev: from + 1,
@@ -81,6 +85,7 @@ export function diffPayload(
     ...(attention ? { attention: payload.attention } : {}),
     ...(gates ? { gates: payload.gates ?? [] } : {}),
     ...(inboxChannels ? { inboxChannels: payload.inboxChannels ?? [] } : {}),
+    ...(inboxStamp ? { inboxStamp: payload.inboxStamp ?? 0 } : {}),
   }
 }
 
@@ -104,9 +109,18 @@ export function applyTasksPatch(base: TasksPayload, patch: TasksPatch): TasksPay
     ...(patch.attention ? { attention: patch.attention } : {}),
     ...(patch.gates ? { gates: patch.gates } : {}),
     ...(patch.inboxChannels ? { inboxChannels: patch.inboxChannels } : {}),
+    ...(patch.inboxStamp !== undefined ? { inboxStamp: patch.inboxStamp } : {}),
   }
 }
 
 export function isTasksPatch(value: unknown): value is TasksPatch {
   return !!value && typeof value === "object" && typeof (value as TasksPatch).from === "number"
 }
+
+export const isStampPatch = (patch: TasksPatch): boolean =>
+  patch.inboxStamp !== undefined &&
+  !patch.tasks &&
+  !patch.archived &&
+  !patch.attention &&
+  !patch.gates &&
+  !patch.inboxChannels
