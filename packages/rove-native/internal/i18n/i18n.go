@@ -30,6 +30,10 @@ func Current() string {
 	return current.Get()
 }
 
+func LocalePeek() string {
+	return current.Peek()
+}
+
 func Register(namespace string, zh, en map[string]string) {
 	if namespace == "" || registered[namespace] {
 		panic("i18n: namespace " + namespace + " is empty or already registered")
