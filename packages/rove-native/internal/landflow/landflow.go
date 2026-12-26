@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"rove-native/internal/kit"
 	"strconv"
 	"strings"
 	"time"
@@ -114,7 +115,7 @@ func (m *dialogModel) probed(app *state.App, target Target, host string, pf Pref
 			m.publish(app, target, branch, host, append([]string{i18n.Peek("landflow.publishPrUnread")}, target.Notes...), nil)
 			return
 		}
-		m.toast(Fill("worktrees.land.failed", "error", bridge.ErrorText(err)), true, "", nil)
+		m.toast(Fill("worktrees.land.failed", "error", kit.ErrorText(err)), true, "", nil)
 		return
 	}
 	if host != "" {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"rove-native/internal/kit"
 	"slices"
 	"sync"
 	"time"
@@ -106,23 +107,12 @@ func modelFor(app *state.App) *Model {
 	return m
 }
 
-func errorText(err error) string {
-	if bridge.NotConnected(err) {
-		return i18n.Peek("worktrees.notConnected")
-	}
-	return bridge.ErrorText(err)
-}
-
 func tf(key string, kv ...string) string {
 	_ = i18n.T(key)
 	return landflow.Fill(key, kv...)
 }
 
-func (m *Model) toast(msg string, kind string) {
-	if m.ctx != nil {
-		m.ctx.AddToast(ui.Toast{ID: "worktrees", Type: kind, Title: msg})
-	}
-}
+func (m *Model) toast(msg string, kind string) { kit.Toast(m.ctx, kind, msg) }
 
 func (m *Model) visible() []Project {
 	projects, removing := m.projects.Get(), m.removing.Get()
@@ -182,7 +172,7 @@ func (m *Model) apply(gen int, network bool, projects []Project, err error) {
 	}
 	m.stale.Set(false)
 	if err != nil {
-		m.loadErr.Set(errorText(err))
+		m.loadErr.Set(kit.ErrorText(err))
 		return
 	}
 	m.loadErr.Set("")
@@ -231,9 +221,9 @@ func (m *Model) confirmDelete(app *state.App) {
 				var api *bridge.APIError
 				c.Busy = false
 				if !c.Force && errors.As(err, &api) && api.Code == "DIRTY_WORKTREE" {
-					c.Force, c.Reason = true, errorText(err)
+					c.Force, c.Reason = true, kit.ErrorText(err)
 				} else {
-					c.Err = errorText(err)
+					c.Err = kit.ErrorText(err)
 				}
 				m.confirm.Set(c)
 				return

@@ -3,6 +3,7 @@ package worktrees
 import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"rove-native/internal/kit"
 
 	"rove-native/internal/i18n"
 	"rove-native/internal/state"
@@ -10,7 +11,7 @@ import (
 )
 
 func rowView(app *state.App, m *Model, row Row, index int) ui.Element {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	selected := func() bool { return m.at() == index }
 	hovered := ui.NewSignal(false)
 	el := ui.Column().Key("worktrees-row:" + row.Path).OnClick(func() { m.cursor.Set(index) }).Group().OnHover(hovered.Set)
@@ -50,12 +51,10 @@ func rowView(app *state.App, m *Model, row Row, index int) ui.Element {
 			).Children(func() {
 				if row.TaskID != "" {
 					label := func() string { return i18n.T("worktrees.land.button") }
-					iconButton(app, "worktrees-land:"+row.Path, mergeIcon).Label(label).Tooltip(label).
-						OnClick(func() { requestLand(app, m, row) })
+					kit.IconButton(app, kit.IconButtonProps{Key: "worktrees-land:" + row.Path, SVG: mergeIcon, IconSize: 14, Label: label, OnClick: func() { requestLand(app, m, row) }})
 				}
 				label := func() string { return i18n.T("worktrees.delete.button") }
-				iconButton(app, "worktrees-delete:"+row.Path, trashIcon).Label(label).Tooltip(label).
-					OnClick(func() { m.requestDelete(row) })
+				kit.IconButton(app, kit.IconButtonProps{Key: "worktrees-delete:" + row.Path, SVG: trashIcon, IconSize: 14, Label: label, OnClick: func() { m.requestDelete(row) }})
 			})
 		})
 		ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center)).Children(func() {
@@ -113,7 +112,7 @@ func chips(app *state.App, row Row) {
 }
 
 func chip(app *state.App, key, fallback string, kind chipTone) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	ui.Text(func() string {
 		if label := i18n.T(key); label != key {
 			return label

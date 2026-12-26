@@ -2,6 +2,7 @@ package newsession
 
 import (
 	"os"
+	"rove-native/internal/kit"
 	"strings"
 	"unicode"
 
@@ -228,11 +229,11 @@ func hero(app *state.App) {
 		ui.Text(func() string { return i18n.T("newsession.pageTitle") }).
 			Role(ui.RoleHeading).Level(1).
 			Style(
-				s.FontSize(typeScale(app).Title), s.FontWeight(s.Semibold), s.TextAlign(s.Center),
+				s.FontSize(kit.Type(app).Title), s.FontWeight(s.Semibold), s.TextAlign(s.Center),
 				s.TextColor(func() s.Color { return app.Palette.Get().Accent }),
 			)
 		ui.Text(func() string { return i18n.T("newsession.tagline") }).Style(
-			s.FontSize(typeScale(app).Meta), s.TextAlign(s.Center),
+			s.FontSize(kit.Type(app).Meta), s.TextAlign(s.Center),
 			s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 		)
 	})
@@ -273,7 +274,7 @@ func preparingView(app *state.App, ns *session) {
 		).Children(func() {
 			ui.Show(func() bool { return strings.TrimSpace(ns.prompt.Get()) != "" && !ns.opening.Get() }, func() {
 				ui.Text(func() string { return firstLine(ns.prompt.Get(), 120) }).Style(
-					s.FontSize(typeScale(app).Meta), s.SingleLine(true), s.MaxWidth(formWidth),
+					s.FontSize(kit.Type(app).Meta), s.SingleLine(true), s.MaxWidth(formWidth),
 					s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 				)
 			}, func() {})
@@ -284,7 +285,7 @@ func preparingView(app *state.App, ns *session) {
 					}
 					return i18n.T("newsession.preparing")
 				}).Style(
-					s.FontSize(typeScale(app).Meta),
+					s.FontSize(kit.Type(app).Meta),
 					s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 				)
 				ui.Spinner().Style(s.Width(14), s.Height(14))

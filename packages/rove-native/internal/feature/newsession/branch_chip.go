@@ -2,6 +2,7 @@ package newsession
 
 import (
 	"maps"
+	"rove-native/internal/kit"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -64,7 +65,7 @@ func worktreeToggle(app *state.App, ns *session, on func() bool, disabled func()
 			}),
 		)
 		ui.Text(func() string { return i18n.T("newsession.worktree") }).Style(
-			s.FontSize(typeScale(app).Meta), s.SingleLine(true),
+			s.FontSize(kit.Type(app).Meta), s.SingleLine(true),
 			s.TextColor(func() s.Color {
 				p := app.Palette.Get()
 				if on != nil && on() {

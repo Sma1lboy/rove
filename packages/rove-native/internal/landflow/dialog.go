@@ -2,6 +2,7 @@ package landflow
 
 import (
 	"errors"
+	"rove-native/internal/kit"
 	"sync"
 	"sync/atomic"
 
@@ -31,6 +32,13 @@ type ConfirmSpec struct {
 	OnConfirm func() error
 	OnSuccess func()
 	Escalate  *Escalation
+}
+
+func (spec ConfirmSpec) errorText(err error) string {
+	if spec.Key == "land" {
+		return ErrorText(err)
+	}
+	return kit.ErrorText(err)
 }
 
 type dialogModel struct {
@@ -86,14 +94,15 @@ func (m *dialogModel) close() {
 }
 
 func (m *dialogModel) toast(msg string, isErr bool, action string, run func()) {
-	if m.ctx == nil || msg == "" {
+	kind := ""
+	if isErr {
+		kind = "error"
+	}
+	if action != "" {
+		kit.ToastAction(m.ctx, kind, msg, action, run)
 		return
 	}
-	t := ui.Toast{ID: "landflow", Title: msg, Action: action, OnAction: run}
-	if isErr {
-		t.Type = "error"
-	}
-	m.ctx.AddToast(t)
+	kit.Toast(m.ctx, kind, msg)
 }
 
 func (m *dialogModel) runConfirm(app *state.App) {
@@ -109,12 +118,12 @@ func (m *dialogModel) runConfirm(app *state.App) {
 		app.Post(func() {
 			var post *postError
 			if errors.As(err, &post) {
-				m.toast(ErrorText(post.err), true, "", nil)
+				m.toast(kit.ErrorText(post.err), true, "", nil)
 				err = nil
 			}
 			if !m.shows(gen) {
 				if err != nil {
-					m.toast(ErrorText(err), true, "", nil)
+					m.toast(spec.errorText(err), true, "", nil)
 				} else if spec.OnSuccess != nil {
 					spec.OnSuccess()
 				}
@@ -140,11 +149,11 @@ func (m *dialogModel) runConfirm(app *state.App) {
 				}
 				m.spec.Set(next)
 				if esc.Body == nil {
-					m.errText.Set(ErrorText(err))
+					m.errText.Set(spec.errorText(err))
 				}
 				return
 			}
-			m.errText.Set(ErrorText(err))
+			m.errText.Set(spec.errorText(err))
 		})
 	}()
 }
@@ -160,11 +169,7 @@ func Dialogs(app *state.App) {
 	m.ctx = ui.Current()
 	sz := theme.Type(func() float64 { return app.Prefs.Get().UIFontSize })
 	ui.Dialog(m.open, func(panel ui.Element) {
-		panel.Key("landflow-dialog").Label(func() string { return m.spec.Get().Title }).Style(
-			s.Width(460), s.MaxWidth(s.Percent(100)), s.Padding(20), s.Gap(14), s.Radius(12),
-			s.Background(func() s.Color { return app.Palette.Get().Sidebar }),
-			s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
-		)
+		panel.Key("landflow-dialog").Label(func() string { return m.spec.Get().Title }).Style(kit.Panel(app, 460))
 		panel.OverlayShortcut(0, ui.KeyEscape, func() { m.close() })
 		panel.Children(func() {
 			ui.Text(func() string { return m.spec.Get().Title }).Style(
@@ -182,31 +187,20 @@ func Dialogs(app *state.App) {
 				)
 			}, func() {})
 			ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center), s.Justify(s.End)).Children(func() {
-				ui.Button(func() string { return i18n.T("worktrees.cancel") }).
-					Key("landflow-cancel").OnClick(func() { m.close() }).Style(
-					s.Height(30), s.Padding(0, 12), s.Radius(8),
-					s.FontSize(sz.Meta), s.FontWeight(s.Medium),
-					s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
-					s.Background(func() s.Color { return app.Palette.Get().Paper }),
-					s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
-				)
+				kit.Button(app, kit.ButtonProps{Key: "landflow-cancel", Label: func() string { return i18n.T("worktrees.cancel") }, OnClick: func() { m.close() }})
 				ui.Show(func() bool { return !m.spec.Get().Wait }, func() {
-					confirm := ui.Button(func() string { return m.spec.Get().Label }).
-						Key("landflow-confirm").Label(func() string { return m.spec.Get().Label }).
-						OnClick(func() { m.runConfirm(app) })
-					confirm.Disabled(func() bool { return m.busy.Get() })
-					confirm.AutoFocus()
-					confirm.Style(
-						s.Height(30), s.Padding(0, 14), s.Radius(8),
-						s.FontSize(sz.Meta), s.FontWeight(s.Medium),
-						s.TextColor(func() s.Color { return app.Palette.Get().Paper }),
-						s.Background(func() s.Color {
-							if m.spec.Get().Danger {
-								return app.Palette.Get().Error
-							}
-							return app.Palette.Get().Accent
-						}),
-					)
+					ui.Dynamic(func() {
+						tone := kit.Primary
+						if m.spec.Get().Danger {
+							tone = kit.Danger
+						}
+						kit.Button(app, kit.ButtonProps{
+							Key: "landflow-confirm", Tone: tone,
+							Label:    func() string { return m.spec.Get().Label },
+							Disabled: func() bool { return m.busy.Get() },
+							OnClick:  func() { m.runConfirm(app) },
+						}).AutoFocus()
+					})
 				}, func() {})
 			})
 		})

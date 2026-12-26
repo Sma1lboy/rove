@@ -2,6 +2,7 @@ package newsession
 
 import (
 	"fmt"
+	"rove-native/internal/kit"
 	"strconv"
 	"strings"
 
@@ -261,7 +262,7 @@ func repoMenu(app *state.App, ns *session, close func(), openFolder func(add boo
 		list := flat(rows, more, extra)
 		if len(list) == 0 {
 			ui.Text(empty).Style(
-				s.Padding(12, 10), s.FontSize(typeScale(app).Meta),
+				s.Padding(12, 10), s.FontSize(kit.Type(app).Meta),
 				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 			)
 		} else {
@@ -307,7 +308,7 @@ func repoMenu(app *state.App, ns *session, close func(), openFolder func(add boo
 					}
 					if len(more) > 0 {
 						ui.Text(i18n.T("newsession.githubGroup")).Style(
-							s.Padding(6, 12, 2, 12), s.FontSize(typeScale(app).Meta), s.FontWeight(s.Medium),
+							s.Padding(6, 12, 2, 12), s.FontSize(kit.Type(app).Meta), s.FontWeight(s.Medium),
 							s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 						)
 						for _, opt := range more {
@@ -338,7 +339,7 @@ func repoMenu(app *state.App, ns *session, close func(), openFolder func(add boo
 				}),
 			).Children(func() {
 				ui.Text(func() string { return i18n.T("newsession.openFolder") }).Style(
-					s.FontSize(typeScale(app).Body), s.FontWeight(s.Medium),
+					s.FontSize(kit.Type(app).Body), s.FontWeight(s.Medium),
 					s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 				)
 			})
@@ -386,19 +387,19 @@ func repoOptionRow(app *state.App, key string, opt repoOption, highlighted bool,
 		ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center)).Children(func() {
 			ui.Column().Style(s.Grow(1), s.Gap(1), s.MinWidth(0)).Children(func() {
 				ui.Text(opt.Text).Style(
-					s.FontSize(typeScale(app).Body), s.FontWeight(s.Medium), s.SingleLine(true),
+					s.FontSize(kit.Type(app).Body), s.FontWeight(s.Medium), s.SingleLine(true),
 					s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 				)
 				if opt.Detail != "" {
 					ui.Text(opt.Detail).Style(
-						s.FontSize(typeScale(app).Meta),
+						s.FontSize(kit.Type(app).Meta),
 						s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 					)
 				}
 			})
 			if opt.Dim != "" {
 				ui.Text(opt.Dim).Style(
-					s.FontSize(typeScale(app).Meta), s.SingleLine(true), s.MaxWidth(s.Percent(45)),
+					s.FontSize(kit.Type(app).Meta), s.SingleLine(true), s.MaxWidth(s.Percent(45)),
 					s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 				)
 			}

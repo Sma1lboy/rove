@@ -1,6 +1,7 @@
 package newsession
 
 import (
+	"rove-native/internal/kit"
 	"strings"
 
 	s "github.com/egoist/mygo/style"
@@ -76,7 +77,7 @@ func engineMark(app *state.App, e *engineRow) ui.Element {
 		s.Align(s.Center), s.Justify(s.Center),
 	).Children(func() {
 		ui.Text(letter).Style(
-			s.Font("monospace"), s.FontWeight(s.Bold), s.FontSize(func() float32 { return typeScale(app).Meta() * 0.72 }),
+			s.Font("monospace"), s.FontWeight(s.Bold), s.FontSize(func() float32 { return kit.Type(app).Meta() * 0.72 }),
 			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 		)
 	})
@@ -141,7 +142,7 @@ func engineChip(app *state.App, ns *session) {
 			}
 		})
 		ui.Text(func() string { return label() }).Style(
-			s.FontSize(typeScale(app).Meta), s.SingleLine(true), s.MaxWidth(260),
+			s.FontSize(kit.Type(app).Meta), s.SingleLine(true), s.MaxWidth(260),
 			s.TextColor(func() s.Color {
 				p := app.Palette.Get()
 				if active() {

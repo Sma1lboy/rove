@@ -2,6 +2,7 @@ package newsession
 
 import (
 	"fmt"
+	"rove-native/internal/kit"
 	"slices"
 
 	s "github.com/egoist/mygo/style"
@@ -62,7 +63,7 @@ func engineRootMenu(app *state.App, ns *session, close func(), openSettings func
 		ui.ScrollView().Style(s.Width(s.Fill), s.MaxHeight(680)).Children(func() {
 			ui.Column().Style(s.Width(s.Fill), s.Gap(1)).Children(func() {
 				ui.Text(func() string { return i18n.T("newsession.engine") }).Style(
-					s.Padding(8, 12, 4, 12), s.FontSize(typeScale(app).Meta), s.FontWeight(s.Medium),
+					s.Padding(8, 12, 4, 12), s.FontSize(kit.Type(app).Meta), s.FontWeight(s.Medium),
 					s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 				)
 				for _, row := range rows {
@@ -130,7 +131,7 @@ func engineRootMenu(app *state.App, ns *session, close func(), openSettings func
 							engineMark(app, &e)
 						}
 						ui.Text(e.Name).Style(
-							s.FontSize(typeScale(app).Body), s.FontWeight(s.Medium), s.Grow(1), s.SingleLine(true),
+							s.FontSize(kit.Type(app).Body), s.FontWeight(s.Medium), s.Grow(1), s.SingleLine(true),
 							s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 							s.Opacity(func() float32 {
 								if e.Ready != nil && !*e.Ready && !isMissing {
@@ -141,7 +142,7 @@ func engineRootMenu(app *state.App, ns *session, close func(), openSettings func
 						)
 						if note != "" {
 							ui.Text(note).Style(
-								s.FontSize(typeScale(app).Meta), s.SingleLine(true),
+								s.FontSize(kit.Type(app).Meta), s.SingleLine(true),
 								s.TextColor(func() s.Color { return app.Palette.Get().Warning }),
 							)
 						}

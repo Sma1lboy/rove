@@ -1,8 +1,8 @@
 package landflow
 
 import (
-	"context"
 	"errors"
+	"rove-native/internal/kit"
 	"strconv"
 	"strings"
 	"time"
@@ -100,10 +100,10 @@ func (m *dialogModel) askAgent(app *state.App, taskID, kind string) {
 		var res struct {
 			Prompt string `json:"prompt"`
 		}
-		err := request(app, 15*time.Second, "task.prompt", map[string]any{"taskId": taskID, "kind": kind}, &res)
+		err := kit.Call(app, 15*time.Second, "task.prompt", map[string]any{"taskId": taskID, "kind": kind}, &res)
 		app.Post(func() {
 			if err != nil {
-				m.toast(bridge.ErrorText(err), true, "", nil)
+				m.toast(kit.ErrorText(err), true, "", nil)
 				return
 			}
 			if res.Prompt == "" || hooks.Prefill == nil || !hooks.Prefill(app, taskID, res.Prompt) {
@@ -113,12 +113,6 @@ func (m *dialogModel) askAgent(app *state.App, taskID, kind string) {
 			m.toast(i18n.Peek("landflow.filled"), false, "", nil)
 		})
 	}()
-}
-
-func request(app *state.App, timeout time.Duration, op string, args map[string]any, out any) error {
-	ctx, cancel := context.WithTimeout(context.Background(), timeout)
-	defer cancel()
-	return app.Client.Request(ctx, op, args, out)
 }
 
 func (m *dialogModel) archive(app *state.App, taskID string, force bool) {
@@ -136,15 +130,15 @@ func (m *dialogModel) archive(app *state.App, taskID string, force bool) {
 		for k, v := range extra {
 			args[k] = v
 		}
-		return request(app, 30*time.Second, "task.archive", args, nil)
+		return kit.Call(app, 30*time.Second, "task.archive", args, nil)
 	}
 	done := func() {
 		m.toast(Fill("landflow.archived", "title", title), false, i18n.Peek("landflow.undo"), func() {
 			go func() {
-				err := request(app, 30*time.Second, "task.archive", map[string]any{"taskId": taskID, "archived": false}, nil)
+				err := kit.Call(app, 30*time.Second, "task.archive", map[string]any{"taskId": taskID, "archived": false}, nil)
 				app.Post(func() {
 					if err != nil {
-						m.toast(Fill("landflow.restoreFailed", "error", bridge.ErrorText(err)), true, "", nil)
+						m.toast(Fill("landflow.restoreFailed", "error", kit.ErrorText(err)), true, "", nil)
 					}
 				})
 			}()
@@ -191,7 +185,7 @@ func (m *dialogModel) archive(app *state.App, taskID string, force bool) {
 				})
 				return
 			}
-			m.toast(Fill("landflow.archiveFailed", "error", bridge.ErrorText(err)), true, "", nil)
+			m.toast(Fill("landflow.archiveFailed", "error", kit.ErrorText(err)), true, "", nil)
 		})
 	}()
 }

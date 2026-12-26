@@ -7,24 +7,13 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
 
-type tone int
-
-const (
-	neutral tone = iota
-	primary
-	danger
-)
-
-func typeScale(app *state.App) theme.TypeScale {
-	return theme.Type(func() float64 { return app.Prefs.Get().UIFontSize })
-}
-
 func dialog(app *state.App, open *ui.Signal[bool], key string, title func() string, content func()) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	ui.Dialog(open, func(panel ui.Element) {
 		panel.Key(key).Label(title).Style(
 			s.Width(440), s.MaxWidth(s.Percent(100)), s.Padding(24), s.Gap(16), s.Radius(12),
@@ -37,9 +26,7 @@ func dialog(app *state.App, open *ui.Signal[bool], key string, title func() stri
 					s.Grow(1), s.MinWidth(0), s.Wrap(true), s.FontSize(sz.Display), s.FontWeight(s.Semibold),
 					s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 				)
-				iconButton(app, key+"-close", closeIcon).
-					Label(func() string { return i18n.T("worktrees.close") }).
-					OnClick(func() { open.Set(false) })
+				kit.CloseButton(app, key+"-close", func() { open.Set(false) })
 			})
 			content()
 		})
@@ -48,7 +35,7 @@ func dialog(app *state.App, open *ui.Signal[bool], key string, title func() stri
 
 func bodyStyle(app *state.App) s.Attr {
 	return s.Of(
-		s.FontSize(typeScale(app).Body), s.Wrap(true), s.LineHeight(1.5),
+		s.FontSize(kit.Type(app).Body), s.Wrap(true), s.LineHeight(1.5),
 		s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 	)
 }
@@ -66,7 +53,7 @@ func codeSpans(text string) []ui.Span {
 }
 
 func errorLine(app *state.App, text func() string) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	ui.Show(func() bool { return text() != "" }, func() {
 		ui.Text(text).Selectable().Style(
 			s.FontSize(sz.Meta), s.Wrap(true),
@@ -80,42 +67,6 @@ func errorLine(app *state.App, text func() string) {
 
 func actions(content func()) {
 	ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center), s.Justify(s.End), s.Wrap(true)).Children(content)
-}
-
-func button(app *state.App, key, label string, kind tone) ui.Element {
-	sz := typeScale(app)
-	b := ui.Button(func() string { return i18n.T(label) }).Key(key)
-	b.Style(
-		s.MinHeight(32), s.Padding(4, 16), s.Radius(8), s.BorderWidth(1),
-		s.FontSize(sz.Meta), s.FontWeight(s.Medium),
-		s.Background(func() s.Color {
-			p := app.Palette.Get()
-			switch kind {
-			case primary:
-				return p.Accent
-			case danger:
-				return p.Error
-			}
-			return p.Inset
-		}),
-		s.BorderColor(func() s.Color {
-			p := app.Palette.Get()
-			switch kind {
-			case primary:
-				return p.Accent
-			case danger:
-				return p.Error
-			}
-			return p.Line
-		}),
-		s.TextColor(func() s.Color {
-			if kind == neutral {
-				return app.Palette.Get().Ink
-			}
-			return app.Palette.Get().Paper
-		}),
-	)
-	return b
 }
 
 func deleteDialog(app *state.App, m *Model) {
@@ -142,17 +93,14 @@ func deleteDialog(app *state.App, m *Model) {
 		}).Style(bodyStyle(app))
 		errorLine(app, func() string { return m.confirm.Get().Err })
 		actions(func() {
-			button(app, "worktrees-confirm-cancel", "worktrees.cancel", neutral).
-				OnClick(func() { m.confirmOn.Set(false) })
-			confirm := button(app, "worktrees-confirm", "worktrees.delete.button", danger)
-			confirm.OnClick(func() { m.confirmDelete(app) }).
-				Disabled(func() bool { return m.confirm.Get().Busy }).AutoFocus()
-			confirm.Style(s.Opacity(func() float32 {
-				if m.confirm.Get().Busy {
-					return 0.5
-				}
-				return 1
-			}))
+			kit.Button(app, kit.ButtonProps{Key: "worktrees-confirm-cancel", Label: label("worktrees.cancel"), OnClick: func() { m.confirmOn.Set(false) }})
+			kit.Button(app, kit.ButtonProps{
+				Key: "worktrees-confirm", Label: label("worktrees.delete.button"), Tone: kit.Danger,
+				Disabled: func() bool { return m.confirm.Get().Busy },
+				OnClick:  func() { m.confirmDelete(app) },
+			}).AutoFocus()
 		})
 	})
 }
+
+func label(key string) func() string { return func() string { return i18n.T(key) } }

@@ -1966,6 +1966,27 @@ func (m *Model) InsertTextFor(taskID, text string) {
 	m.InsertTextForTab(taskID, "", text)
 }
 
+func (m *Model) insertFromFeature(taskID, text string, inline bool) bool {
+	if taskID == "" {
+		return false
+	}
+	if !inline {
+		text += "\n"
+	}
+	if m.taskID == taskID {
+		m.InsertText(text)
+		m.focusInput()
+		return true
+	}
+	s := m.sessionFor(taskID, "")
+	if s == nil {
+		return false
+	}
+	s.draft += text
+	m.persistChat()
+	return true
+}
+
 func (m *Model) InsertTextForTab(taskID, tabID, text string) {
 	if taskID == "" {
 		return

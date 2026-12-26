@@ -1,6 +1,7 @@
 package newsession
 
 import (
+	"rove-native/internal/kit"
 	"slices"
 	"strings"
 
@@ -71,7 +72,7 @@ func branchSearchList(app *state.App, placeholder func() string, branches []stri
 		at := clampInt(cursor.Get(), len(rows))
 		ui.Show(func() bool { return len(rows) == 0 }, func() {
 			ui.Text(func() string { return i18n.T("newsession.branchEmpty") }).Style(
-				s.Padding(12, 10), s.FontSize(typeScale(app).Meta),
+				s.Padding(12, 10), s.FontSize(kit.Type(app).Meta),
 				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 			)
 		}, func() {
@@ -102,7 +103,7 @@ func branchesMenuChip(app *state.App, ns *session, repos []string) {
 	}, func() string { return i18n.T("newsession.branches") },
 		func() bool { return open.Get() }, func() { open.Set(!open.Peek()) }, func() {
 			ui.Text(func() string { return i18n.T("newsession.branches") }).Style(
-				s.FontSize(typeScale(app).Meta),
+				s.FontSize(kit.Type(app).Meta),
 				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 			)
 		})
@@ -163,12 +164,12 @@ func branchesMenuChip(app *state.App, ns *session, repos []string) {
 		}, func() {
 			ui.Column().Style(s.Width(s.Fill), s.Gap(4)).Children(func() {
 				ui.Text(func() string { return i18n.T("newsession.branches") }).Style(
-					s.Padding(6, 10, 2, 10), s.FontSize(typeScale(app).Meta), s.FontWeight(s.Medium),
+					s.Padding(6, 10, 2, 10), s.FontSize(kit.Type(app).Meta), s.FontWeight(s.Medium),
 					s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 				)
 				ui.Column().Style(s.Width(s.Fill), s.Padding(0, 8, 2, 8), s.Gap(3)).Children(func() {
 					ui.Text(func() string { return i18n.T("newsession.branchName") }).Style(
-						s.FontSize(typeScale(app).Meta), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+						s.FontSize(kit.Type(app).Meta), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 					)
 					textField(app, ns.branchName, "newsession-branch-name",
 						func() string { return i18n.T("newsession.branchName") },

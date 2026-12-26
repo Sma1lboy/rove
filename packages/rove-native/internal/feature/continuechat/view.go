@@ -2,6 +2,7 @@ package continuechat
 
 import (
 	"fmt"
+	"rove-native/internal/kit"
 	"strings"
 
 	s "github.com/egoist/mygo/style"
@@ -67,7 +68,7 @@ func Dialogs(app *state.App) {
 		panel.Children(func() {
 			ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(8)).Children(func() {
 				text(app, heading, title, ink).Style(s.FontWeight(s.Semibold), s.Grow(1), s.SingleLine(true))
-				closeButton(app, func() { d.close() })
+				kit.CloseButton(app, "continuechat-close", func() { d.close() })
 			})
 			actionRow(app, d, task, mode)
 			if mode == modeRunAgain {
@@ -269,22 +270,5 @@ func actions(app *state.App, d *dialogState, mode dialogMode, submit func()) {
 				s.TextColor(func() s.Color { return app.Palette.Get().Paper }),
 				s.Background(func() s.Color { return app.Palette.Get().Accent }),
 			)
-	})
-}
-
-func closeButton(app *state.App, onClick func()) {
-	ui.Box().Key("continuechat-close").
-		Focusable().Role(ui.RoleButton).OnClick(onClick).
-		Label(func() string { return i18n.T("continuechat.close") }).
-		Tooltip(func() string { return i18n.T("continuechat.close") }).
-		Style(
-			s.Width(28), s.Height(28), s.Radius(999),
-			s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
-			s.Hover(s.Background(s.Palette.SurfaceHover)),
-		).Children(func() {
-		icons.Icon("close").Style(
-			s.Width(15), s.Height(15),
-			s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
-		)
 	})
 }

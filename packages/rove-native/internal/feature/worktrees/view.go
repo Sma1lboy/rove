@@ -3,6 +3,7 @@ package worktrees
 import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"rove-native/internal/kit"
 
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
@@ -78,7 +79,7 @@ func muted(app *state.App) s.Attr {
 }
 
 func page(app *state.App, m *Model) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	rowEls := map[int]ui.Element{}
 	ui.Watch(m.cursor.Get, func(at, _ int) {
 		if el, ok := rowEls[at]; ok {
@@ -107,12 +108,12 @@ func page(app *state.App, m *Model) {
 }
 
 func listBody(app *state.App, m *Model, rowEls map[int]ui.Element) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	listed, loadErr := m.listed.Get(), m.loadErr.Get()
 	if loadErr != "" {
 		ui.Row().Style(s.Width(s.Fill), s.Padding(12, 0), s.Gap(12), s.Align(s.Center), s.Wrap(true)).Children(func() {
 			errorLine(app, func() string { return tf("worktrees.loadFailed", "message", loadErr) })
-			button(app, "worktrees-retry", "worktrees.retry", neutral).OnClick(func() { m.load(app, true) })
+			kit.Button(app, kit.ButtonProps{Key: "worktrees-retry", Label: label("worktrees.retry"), OnClick: func() { m.load(app, true) }})
 		})
 	}
 	if !listed {

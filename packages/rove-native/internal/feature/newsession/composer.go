@@ -2,6 +2,7 @@ package newsession
 
 import (
 	"fmt"
+	"rove-native/internal/kit"
 	"strings"
 	"unicode/utf8"
 
@@ -49,7 +50,7 @@ func composerCardView(app *state.App, ns *session) ui.Element {
 				}),
 			).Children(func() {
 				ui.Text(func() string { return i18n.T("newsession.dropHint") }).Style(
-					s.FontSize(typeScale(app).Body), s.TextColor(s.Palette.Accent),
+					s.FontSize(kit.Type(app).Body), s.TextColor(s.Palette.Accent),
 				)
 			})
 		}, func() {})
@@ -113,8 +114,8 @@ func promptArea(app *state.App, ns *session) {
 		}).
 		Disabled(func() bool { return ns.busy.Get() }).
 		Style(
-			s.Width(s.Fill), s.MinHeight(func() float32 { return typeScale(app).Meta() * 4.5 }), s.Padding(2, 0, 2, 0),
-			s.FontSize(typeScale(app).Meta), s.LineHeight(1.5),
+			s.Width(s.Fill), s.MinHeight(func() float32 { return kit.Type(app).Meta() * 4.5 }), s.Padding(2, 0, 2, 0),
+			s.FontSize(kit.Type(app).Meta), s.LineHeight(1.5),
 			s.TextColor(s.Palette.Text),
 			s.PlaceholderColor(func() s.Color { return app.Palette.Get().Muted }),
 			s.Background(s.Transparent), s.BorderWidth(0), s.Radius(0),
@@ -181,20 +182,20 @@ func composerNote(app *state.App, ns *session) {
 			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
 				ui.Spinner().Style(s.Width(14), s.Height(14))
 				ui.Text(func() string { return ns.progress.Get() }).Style(
-					s.FontSize(typeScale(app).Meta), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+					s.FontSize(kit.Type(app).Meta), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 				)
 			})
 		}, func() {})
 		ui.Show(func() bool { return ns.errMsg.Get() != "" }, func() {
 			ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Wrap(true)).Children(func() {
 				ui.Text(func() string { return ns.errMsg.Get() }).Style(
-					s.FontSize(typeScale(app).Meta), s.Grow(1), s.MinWidth(0),
+					s.FontSize(kit.Type(app).Meta), s.Grow(1), s.MinWidth(0),
 					s.TextColor(func() s.Color { return app.Palette.Get().Error }),
 				)
 				ui.Show(func() bool { return ns.retryable.Get() && !ns.blocked.Get() && !ns.busy.Get() }, func() {
 					btn := ui.Button(func() string { return i18n.T("newsession.retry") }).Key("newsession-retry").
 						OnClick(func() { ns.retry() })
-					btn.Style(s.FontSize(typeScale(app).Meta), s.FontWeight(s.Medium), s.Height(26), s.Padding(0, 10), s.Radius(7))
+					btn.Style(s.FontSize(kit.Type(app).Meta), s.FontWeight(s.Medium), s.Height(26), s.Padding(0, 10), s.Radius(7))
 				}, func() {})
 			})
 		}, func() {})
@@ -218,7 +219,7 @@ func composerNote(app *state.App, ns *session) {
 		}, func() {
 			ui.Text(func() string {
 				return fmt.Sprintf(i18n.T("newsession.remoteFolderDenied"), ns.remoteMachineName(ns.machine.Peek()))
-			}).Style(s.FontSize(typeScale(app).Meta), s.TextColor(func() s.Color { return app.Palette.Get().Muted }))
+			}).Style(s.FontSize(kit.Type(app).Meta), s.TextColor(func() s.Color { return app.Palette.Get().Muted }))
 		}, func() {})
 		ui.Show(func() bool {
 			return ns.progress.Get() == "" && ns.errMsg.Get() == "" && !ns.busy.Get()
@@ -229,7 +230,7 @@ func composerNote(app *state.App, ns *session) {
 						return i18n.T("newsession.signedOut")
 					}
 					return i18n.T("newsession.offlineHint")
-				}).Style(s.FontSize(typeScale(app).Meta), s.TextColor(func() s.Color { return app.Palette.Get().Muted }))
+				}).Style(s.FontSize(kit.Type(app).Meta), s.TextColor(func() s.Color { return app.Palette.Get().Muted }))
 			}, func() {})
 		}, func() {})
 	})

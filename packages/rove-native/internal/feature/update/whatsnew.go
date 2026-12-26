@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"rove-native/internal/kit"
 	"strconv"
 	"strings"
 	"time"
@@ -14,7 +15,6 @@ import (
 
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
-	"rove-native/internal/icons"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -117,14 +117,7 @@ func whatsNewContent(app *state.App, m *whatsNewModel, sz theme.TypeScale, size 
 		ui.Text(func() string { return i18n.T("whatsnew.title") }).Role(ui.RoleHeading).Level(1).Style(
 			s.Grow(1), s.FontSize(sz.Display), s.FontWeight(s.Semibold), s.TextColor(ink),
 		)
-		closeButton := ui.ButtonBase().Key("whatsnew-close").Label(func() string { return i18n.T("whatsnew.close") }).
-			OnClick(func() { dismissWhatsNew(app) })
-		closeButton.Style(
-			s.Width(24), s.Height(24), s.Radius(999), s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
-			s.Hover(s.Background(s.Palette.SurfaceHover)),
-		).Children(func() {
-			icons.Icon("close").Style(s.Width(14), s.Height(14), s.TextColor(muted(app)))
-		})
+		kit.CloseButton(app, "whatsnew-close", func() { dismissWhatsNew(app) })
 	})
 	ui.Dynamic(func() {
 		st := m.state.Get()
@@ -153,40 +146,18 @@ func whatsNewContent(app *state.App, m *whatsNewModel, sz theme.TypeScale, size 
 		ui.Text(func() string { return i18n.T("whatsnew.keys") }).Style(
 			s.Grow(1), s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.TextColor(muted(app)),
 		)
-		whatsNewButton(app, sz, "whatsnew-release", "whatsnew.openRelease", false, func() {
+		kit.Button(app, kit.ButtonProps{Key: "whatsnew-release", Height: 32, Label: func() string { return i18n.T("whatsnew.openRelease") }, OnClick: func() {
 			st := m.state.Peek()
 			url := releaseBase + st.To
 			if st.Note != nil && st.Note.URL != "" {
 				url = st.Note.URL
 			}
 			_ = mygo.Shell.OpenExternal(url)
-		})
-		whatsNewButton(app, sz, "whatsnew-continue", "whatsnew.continue", true, func() {
+		}})
+		kit.Button(app, kit.ButtonProps{Key: "whatsnew-continue", Height: 32, Tone: kit.Primary, Label: func() string { return i18n.T("whatsnew.continue") }, OnClick: func() {
 			dismissWhatsNew(app)
-		}).Focus()
+		}}).Focus()
 	})
-}
-
-func whatsNewButton(app *state.App, sz theme.TypeScale, key, label string, primary bool, onClick func()) ui.Element {
-	btn := ui.Button(func() string { return i18n.T(label) }).Key(key).OnClick(onClick)
-	btn.Style(
-		s.MinHeight(32), s.Padding(0, 16), s.Radius(8), s.Cursor(s.CursorPointer),
-		s.FontSize(sz.Meta), s.FontWeight(s.Medium),
-	)
-	if primary {
-		btn.Style(
-			s.BorderWidth(0), s.Background(s.Palette.Accent), s.TextColor(s.Palette.AccentText),
-			s.Hover(s.Background(s.Palette.AccentHover)),
-		)
-	} else {
-		btn.Style(
-			s.BorderWidth(0.5), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
-			s.Background(func() s.Color { return app.Palette.Get().Inset }),
-			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
-			s.Hover(s.Background(s.Palette.SurfaceHover), s.BorderColor(s.Palette.Border)),
-		)
-	}
-	return btn
 }
 
 func notesVersion(version string) string {

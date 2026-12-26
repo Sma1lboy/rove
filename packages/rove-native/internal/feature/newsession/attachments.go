@@ -3,18 +3,17 @@ package newsession
 import (
 	"context"
 	"encoding/base64"
-	"errors"
 	"fmt"
-	"mime"
-	"net/http"
 	"os"
 	"path/filepath"
+	"rove-native/internal/kit"
 	"strings"
 	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"rove-native/internal/attach"
 	"rove-native/internal/i18n"
 	"rove-native/internal/state"
 )
@@ -83,7 +82,7 @@ func fileFace(app *state.App, name string) {
 			s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 		)
 		ui.Text(strings.ToUpper(ext)).Style(
-			s.Font("monospace"), s.FontSize(typeScale(app).Meta), s.SingleLine(true),
+			s.Font("monospace"), s.FontSize(kit.Type(app).Meta), s.SingleLine(true),
 			s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 		)
 	})
@@ -178,7 +177,7 @@ func (ns *session) attachPaths(paths []string) {
 		name := filepath.Base(path)
 		ns.addPending(key, name, nil)
 		go func(path, key, name string) {
-			data, err := os.ReadFile(path)
+			data, err := attach.ReadFile(path)
 			if err != nil {
 				ns.dispatch(func() { ns.failUpload(key, err) })
 				return
@@ -210,25 +209,7 @@ func (ns *session) attachImage(name string, data []byte) {
 	}()
 }
 
-func attachmentMime(name string, data []byte) string {
-	known := func(t string) string {
-		if i := strings.IndexByte(t, ';'); i >= 0 {
-			t = strings.TrimSpace(t[:i])
-		}
-		switch t {
-		case "image/png", "image/jpeg", "image/gif", "image/webp", "application/pdf":
-			return t
-		}
-		return ""
-	}
-	if t := known(mime.TypeByExtension(filepath.Ext(name))); t != "" {
-		return t
-	}
-	if len(data) > 0 {
-		return known(http.DetectContentType(data))
-	}
-	return ""
-}
+func attachmentMime(name string, data []byte) string { return attach.Mime(name, data) }
 
 func (ns *session) uploadBytes(key, name, mimeType string, data []byte) {
 	path, kind, err := ns.putAttachment(name, mimeType, data)
@@ -261,55 +242,9 @@ func (ns *session) uploadBytes(key, name, mimeType string, data []byte) {
 }
 
 func (ns *session) putAttachment(name, mimeType string, data []byte) (string, string, error) {
-	const partBytes = 1 << 20
-	kindOf := func(kind string) string {
-		if kind == "" {
-			return "file"
-		}
-		return kind
-	}
-	call := func(op string, args map[string]any, out any) error {
-		ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
-		defer cancel()
-		return ns.request(ctx, op, args, out)
-	}
-	if len(data) <= partBytes {
-		args := map[string]any{"name": name, "mime": mimeType, "data": base64.StdEncoding.EncodeToString(data)}
-		var reply struct {
-			Path string `json:"path"`
-			Kind string `json:"kind"`
-		}
-		if err := call("attachment.put", args, &reply); err != nil {
-			return "", "", err
-		}
-		return reply.Path, kindOf(reply.Kind), nil
-	}
-	upload := ""
-	for offset := 0; offset < len(data); {
-		end := min(offset+partBytes, len(data))
-		args := map[string]any{
-			"name": name, "mime": mimeType,
-			"offset": offset, "data": base64.StdEncoding.EncodeToString(data[offset:end]),
-			"done": end == len(data),
-		}
-		if upload != "" {
-			args["upload"] = upload
-		}
-		var reply struct {
-			Upload string `json:"upload"`
-			Path   string `json:"path"`
-			Kind   string `json:"kind"`
-		}
-		if err := call("attachment.part", args, &reply); err != nil {
-			return "", "", err
-		}
-		if reply.Path != "" {
-			return reply.Path, kindOf(reply.Kind), nil
-		}
-		upload = reply.Upload
-		offset = end
-	}
-	return "", "", errors.New("upload did not finish")
+	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
+	defer cancel()
+	return attach.Put(ctx, ns.request, "", name, mimeType, data)
 }
 
 func (ns *session) addPending(key, name string, thumb ui.ImageSource) {

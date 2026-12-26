@@ -10,9 +10,9 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
 
+	"rove-native/internal/attach"
 	"rove-native/internal/bridge"
 	"rove-native/internal/i18n"
 	appstate "rove-native/internal/state"
@@ -251,31 +251,16 @@ func imageMapEqual(a, b map[string]ui.ImageSource) bool {
 	return true
 }
 
-func systemClipboard() ([]byte, []string) {
-	clip := ui.Current().Clipboard()
-	formats := clip.Formats()
-	has := func(f transfer.Format) bool {
-		for _, x := range formats {
-			if x == f {
-				return true
-			}
-		}
-		return false
-	}
-	if has(transfer.FileList) {
-		data := clip.Data(transfer.FileList, transfer.URIList)
-		if paths, err := data.Files(); err == nil && len(paths) > 0 {
-			return nil, paths
+func slicesContains(list []string, v string) bool {
+	for _, x := range list {
+		if x == v {
+			return true
 		}
 	}
-	if has(transfer.PNG) {
-		data := clip.Data(transfer.PNG)
-		if b, err := data.Read(transfer.PNG); err == nil && len(b) > 0 {
-			return b, nil
-		}
-	}
-	return nil, nil
+	return false
 }
+
+func systemClipboard() ([]byte, []string) { return attach.Clipboard() }
 
 func (s *session) dispatch(fn func()) {
 	if s.post != nil {

@@ -4,11 +4,11 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"rove-native/internal/kit"
 	"strconv"
 	"strings"
 	"time"
 
-	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/feature"
@@ -133,7 +133,7 @@ func (m *Model) legacyCleanup(app *state.App) {
 		m.post(func() {
 			m.legacyBusy.Set(false)
 			if err != nil {
-				m.legacyErr.Set(landflow.Fill("worktrees.legacy.failed", "message", errorText(err)))
+				m.legacyErr.Set(landflow.Fill("worktrees.legacy.failed", "message", kit.ErrorText(err)))
 				return
 			}
 			m.legacyOn.Set(false)
@@ -156,20 +156,15 @@ func legacyDialog(app *state.App, m *Model) {
 		}).Style(bodyStyle(app))
 		errorLine(app, m.legacyErr.Get)
 		actions(func() {
-			button(app, "worktrees-legacy-never", "worktrees.legacy.never", neutral).OnClick(func() {
+			kit.Button(app, kit.ButtonProps{Key: "worktrees-legacy-never", Label: label("worktrees.legacy.never"), OnClick: func() {
 				dismissLegacy()
 				m.legacyOn.Set(false)
-			})
-			button(app, "worktrees-legacy-later", "worktrees.legacy.later", neutral).
-				OnClick(func() { m.legacyOn.Set(false) })
-			clean := button(app, "worktrees-legacy-clean", "worktrees.legacy.clean", primary)
-			clean.OnClick(func() { m.legacyCleanup(app) }).Disabled(m.legacyBusy.Get).AutoFocus()
-			clean.Style(s.Opacity(func() float32 {
-				if m.legacyBusy.Get() {
-					return 0.5
-				}
-				return 1
-			}))
+			}})
+			kit.Button(app, kit.ButtonProps{Key: "worktrees-legacy-later", Label: label("worktrees.legacy.later"), OnClick: func() { m.legacyOn.Set(false) }})
+			kit.Button(app, kit.ButtonProps{
+				Key: "worktrees-legacy-clean", Label: label("worktrees.legacy.clean"), Tone: kit.Primary,
+				Disabled: m.legacyBusy.Get, OnClick: func() { m.legacyCleanup(app) },
+			}).AutoFocus()
 		})
 	})
 }
