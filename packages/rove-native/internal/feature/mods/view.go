@@ -8,7 +8,7 @@ import (
 
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
-	shared "rove-native/internal/mods"
+	shared "rove-native/internal/modshared"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -33,11 +33,44 @@ func View(app *state.App, reg *feature.Registry) {
 			m.refresh()
 		}
 	})
+	ui.WatchFunc(func() string {
+		focus := app.ModFocus.Get()
+		if focus == "" {
+			return ""
+		}
+		panes := m.focusPanes()
+		if len(panes) == 0 {
+			return focus + ":none"
+		}
+		controls := shared.Controls(panes)
+		if len(controls) == 0 {
+			return focus + ":empty"
+		}
+		return focus + ":" + controls[0].ID()
+	}, func(key, _ string) {
+		if key == "" || strings.HasSuffix(key, ":none") || strings.HasSuffix(key, ":empty") {
+			m.Cursor.Set("")
+			return
+		}
+		controls := shared.Controls(m.focusPanes())
+		if len(controls) == 0 {
+			m.Cursor.Set("")
+			return
+		}
+		cur := m.Cursor.Peek()
+		for _, c := range controls {
+			if c.ID() == cur {
+				return
+			}
+		}
+		m.Cursor.Set(controls[0].ID())
+	}, func(a, b string) bool { return a == b })
+	modsDialogs(app, m)
 	ui.Dynamic(func() {
 		_ = app.Palette.Get()
 		_ = app.Conn.Get()
 		_ = app.ModFocus.Get()
-		_ = app.Mods.Get()
+		_ = app.ModPanes.Get()
 		_ = m.Plugins.Get()
 		_ = m.Builtins.Get()
 		_ = m.Market.Get()
@@ -51,6 +84,11 @@ func View(app *state.App, reg *feature.Registry) {
 		_ = m.RemoveID.Get()
 		_ = m.RemoveName.Get()
 		_ = m.RemoveLinked.Get()
+		_ = m.InstallFormOpen.Get()
+		_ = m.FeaturePick.Get()
+		_ = m.Widgets.Get()
+		_ = m.WidgetsOpen.Get()
+		_ = m.WidgetsMod.Get()
 		ui.Column().Style(
 			s.Width(s.Fill), s.Height(s.Fill), s.Grow(1), s.MinHeight(0),
 			s.Background(func() s.Color { return app.Palette.Get().Paper }),
@@ -61,6 +99,10 @@ func View(app *state.App, reg *feature.Registry) {
 			}
 			managerView(app, m, reg)
 		})
+		if len(m.focusPanes()) > 0 {
+			ui.Shortcut(0, ui.KeyDown, func() { m.moveCursor(1) })
+			ui.Shortcut(0, ui.KeyUp, func() { m.moveCursor(-1) })
+		}
 	})
 }
 
@@ -79,7 +121,6 @@ func offlineBanner(app *state.App) {
 func managerView(app *state.App, m *Model, reg *feature.Registry) {
 	sz := typeScale(app)
 	active := m.activeTab()
-	busy := m.busy()
 	ui.Column().Style(s.Width(s.Fill), s.MinHeight(0), s.Grow(1)).Children(func() {
 		ui.Row().Style(
 			s.Width(s.Fill), s.MinHeight(62), s.Padding(14, 24), s.Gap(12), s.Align(s.Center),
@@ -91,7 +132,7 @@ func managerView(app *state.App, m *Model, reg *feature.Registry) {
 					s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 				)
 				ui.Text(func() string { return i18n.T("mods.about") }).Style(
-					s.FontSize(sz.Meta), s.LineHeight(theme.BodyLineHeight), s.SingleLine(true),
+					s.FontSize(sz.Meta), s.LineHeight(theme.BodyLineHeight), s.Wrap(true),
 					s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 				)
 			})
@@ -104,21 +145,6 @@ func managerView(app *state.App, m *Model, reg *feature.Registry) {
 			iconButton(app, "mods-refresh", "repeat", func() string { return i18n.T("mods.refresh") }, nil, m.refresh)
 		})
 		offlineBanner(app)
-		if owners := m.paneOwners(); len(owners) > 0 {
-			ui.Row().Style(
-				s.Width(s.Fill), s.Padding(8, 24), s.Gap(8), s.Align(s.Center), s.Wrap(true),
-				s.BorderWidth(0, 0, 1, 0), s.BorderColor(func() s.Color { return app.Palette.Get().LineFaint }),
-			).Children(func() {
-				noteText(app, i18n.T("mods.pane.pages"))
-				for _, owner := range owners {
-					o := owner
-					secondaryButton(app, "mods-open-page:"+o.Plugin,
-						func() string { return tf("mods.pane.open", "name", o.Name) }, nil, func() {
-							app.ModFocus.Set(o.Plugin)
-						})
-				}
-			})
-		}
 		ui.ScrollView().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
 			ui.Row().Style(s.Width(s.Fill), s.Align(s.Start), s.Justify(s.Center)).Children(func() {
 				ui.Column().Style(
@@ -129,13 +155,6 @@ func managerView(app *state.App, m *Model, reg *feature.Registry) {
 					}
 					if notice := m.Notice.Get(); notice != "" {
 						successLine(app, notice)
-					}
-					if m.InstallOpen.Get() {
-						spec := strings.TrimSpace(m.InstallSpec.Peek())
-						title, body, action := shared.InstallCopy(spec)
-						confirmBlock(app, "mods-install", title, body, action, busy, func() {
-							m.install(spec)
-						}, m.cancelInstall)
 					}
 					switch active {
 					case "market":

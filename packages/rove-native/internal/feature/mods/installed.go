@@ -1,15 +1,15 @@
 package mods
 
 import (
-	"strconv"
 	"strings"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"rove-native/internal/controls"
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
-	shared "rove-native/internal/mods"
+	shared "rove-native/internal/modshared"
 	"rove-native/internal/state"
 )
 
@@ -82,18 +82,15 @@ func installedTab(app *state.App, m *Model, reg *feature.Registry) {
 }
 
 func modMeta(row shared.Row) string {
-	parts := make([]string, 0, 5)
+	parts := make([]string, 0, 4)
 	if row.Version != "" {
-		parts = append(parts, tf("mods.version", "version", row.Version))
+		parts = append(parts, "v"+row.Version)
 	}
 	if row.Linked {
 		parts = append(parts, i18n.T("mods.linked"))
 	}
 	if !row.PlatformOK {
 		parts = append(parts, i18n.T("mods.platformBad"))
-	}
-	if row.Declares != nil && row.Declares.Widgets > 0 {
-		parts = append(parts, tf("mods.widgets", "count", strconv.Itoa(row.Declares.Widgets)))
 	}
 	return strings.Join(parts, " · ")
 }
@@ -107,9 +104,15 @@ func modAbout(row shared.Row) string {
 
 func installedCard(app *state.App, m *Model, row shared.Row, busy bool) {
 	name := shared.DisplayName(row)
-	enabled := row.Enabled
+	switchSig := ui.NewSignal(row.Enabled)
+	ui.Watch(switchSig.Get, func(v, _ bool) {
+		if m.busy() || v == row.Enabled {
+			return
+		}
+		m.setEnabled(row, v)
+	})
 	ui.Column().Style(
-		s.Width(300), s.Padding(14), s.Gap(10), s.Radius(12),
+		s.Width(300), s.Padding(14), s.Gap(12), s.Radius(12),
 		s.Background(func() s.Color { return app.Palette.Get().Surface }),
 		s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
 	).Key("mods-card:" + row.ID).Children(func() {
@@ -125,45 +128,29 @@ func installedCard(app *state.App, m *Model, row shared.Row, busy bool) {
 					subtleText(app, meta)
 				}
 			})
+			controls.MoreMenu(app, "mods-more:"+row.ID, func() string {
+				return tf("mods.more", "name", name)
+			}, func() []controls.MenuAction {
+				actions := make([]controls.MenuAction, 0, 2)
+				if row.Enabled && row.Declares != nil && row.Declares.Widgets > 0 {
+					actions = append(actions, controls.MenuAction{
+						Label: i18n.T("mods.widgetsDialog"), Disabled: m.busy(), Run: func() {
+							m.openWidgets(row.ID)
+						},
+					})
+				}
+				actions = append(actions, controls.MenuAction{
+					Label: i18n.T("mods.remove"), Danger: true, Disabled: m.busy(), Run: func() {
+						m.requestRemove(row)
+					},
+				})
+				return actions
+			})
+			ui.Switch(switchSig, "").Key("mods-switch:" + row.ID).
+				Label(func() string { return name }).
+				Disabled(func() bool { return busy || m.busy() })
 		})
 		noteText(app, modAbout(row))
-		if row.UpdateAvailable {
-			ui.Row().Style(s.Wrap(true), s.Gap(6), s.Align(s.Center)).Children(func() {
-				statePill(app, i18n.T("mods.updateAvailable"), "warning")
-				warningLine(app, i18n.T("mods.updateHint"))
-			})
-		}
-		ui.Row().Style(s.Wrap(true), s.Gap(8), s.Align(s.Center)).Children(func() {
-			pillText := i18n.T("mods.off")
-			tone := "muted"
-			if enabled {
-				pillText = i18n.T("mods.on")
-				tone = "success"
-			}
-			statePill(app, pillText, tone)
-			if m.busyName() == "enable:"+row.ID || m.busyName() == "remove:"+row.ID {
-				noteText(app, i18n.T("mods.refreshing"))
-			}
-			disabled := func() bool { return busy }
-			if enabled {
-				secondaryButton(app, "mods-toggle:"+row.ID, func() string { return i18n.T("mods.turnOff") }, disabled, func() {
-					m.setEnabled(row, false)
-				})
-			} else {
-				primaryButton(app, "mods-toggle:"+row.ID, func() string { return i18n.T("mods.enable") }, disabled, func() {
-					m.setEnabled(row, true)
-				})
-			}
-			linkButton(app, "mods-remove:"+row.ID, func() string { return i18n.T("mods.remove") }, disabled, func() {
-				m.requestRemove(row)
-			})
-		})
-		if m.RemoveOpen.Get() && m.RemoveID.Get() == row.ID {
-			title, body, action := shared.RemoveCopy(name, row.Linked)
-			confirmBlock(app, "mods-remove-confirm:"+row.ID, title, body, action, busy, func() {
-				m.remove(row)
-			}, m.cancelRemove)
-		}
 	})
 }
 
@@ -178,9 +165,16 @@ func builtinGlyph(id string) string {
 }
 
 func builtinCard(app *state.App, m *Model, reg *feature.Registry, row shared.Builtin, busy bool) {
-	_, kanbanPage := reg.Page("kanban")
+	_ = reg
+	switchSig := ui.NewSignal(row.Installed)
+	ui.Watch(switchSig.Get, func(v, _ bool) {
+		if m.busy() || v == row.Installed {
+			return
+		}
+		m.setBuiltin(row, v)
+	})
 	ui.Column().Style(
-		s.Width(300), s.Padding(14), s.Gap(10), s.Radius(12),
+		s.Width(300), s.Padding(14), s.Gap(12), s.Radius(12),
 		s.Background(func() s.Color { return app.Palette.Get().Surface }),
 		s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
 	).Key("mods-builtin-card:" + row.ID).Children(func() {
@@ -193,62 +187,51 @@ func builtinCard(app *state.App, m *Model, reg *feature.Registry, row shared.Bui
 				)
 				subtleText(app, i18n.T("mods.builtin"))
 			})
+			ui.Switch(switchSig, "").Key("mods-builtin-switch:" + row.ID).
+				Label(func() string { return row.Name }).
+				Disabled(func() bool { return busy || m.busy() })
 		})
 		noteText(app, row.Description)
-		ui.Row().Style(s.Wrap(true), s.Gap(8), s.Align(s.Center)).Children(func() {
-			pillText := i18n.T("mods.off")
-			tone := "muted"
-			if row.Installed {
-				pillText = i18n.T("mods.on")
-				tone = "success"
-			}
-			statePill(app, pillText, tone)
-			disabled := func() bool { return busy }
-			if row.Installed {
-				if row.ID == "kanban" && kanbanPage {
-					primaryButton(app, "mods-builtin-open:"+row.ID, func() string { return i18n.T("mods.open") }, nil, func() {
-						app.Page.Set("kanban")
-					})
-				}
-				secondaryButton(app, "mods-builtin-toggle:"+row.ID, func() string { return i18n.T("mods.turnOff") }, disabled, func() {
-					m.setBuiltin(row, false)
-				})
-			} else {
-				primaryButton(app, "mods-builtin-toggle:"+row.ID, func() string { return i18n.T("mods.enable") }, disabled, func() {
-					m.setBuiltin(row, true)
-				})
-			}
-		})
 	})
 }
 
 func installFromGithub(app *state.App, m *Model, busy bool) {
-	ui.Column().Style(panelStyle(app)).Children(func() {
-		ui.Column().Style(s.Gap(2)).Children(func() {
-			nameText(app, i18n.T("mods.installLabel"))
-			noteText(app, i18n.T("mods.installLine"))
-		})
-		ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Gap(8), s.Align(s.Center)).Children(func() {
-			input := ui.TextInput(m.InstallSpec)
-			input.Placeholder(func() string { return i18n.T("mods.installPlaceholder") })
-			input.Label(func() string { return i18n.T("mods.installLabel") })
-			input.Key("mods-install-spec")
-			input.OnSubmit(func() {
-				m.validateAndOpenInstall()
+	ui.Column().Style(s.Width(s.Fill), s.Gap(10)).Children(func() {
+		ui.Row().Style(s.Width(s.Fill), s.Align(s.Start)).Children(func() {
+			linkButton(app, "mods-install-toggle", func() string { return i18n.T("mods.installLabel") }, nil, func() {
+				m.InstallFormOpen.Set(!m.InstallFormOpen.Get())
 			})
-			input.Style(s.Of(textInputStyle(app), s.Grow(1), s.MinWidth(220)))
-			disabled := func() bool {
-				return busy || !shared.ValidSpec(strings.TrimSpace(m.InstallSpec.Get()))
-			}
-			label := func() string {
-				if strings.HasPrefix(m.busyName(), "install:") {
-					return i18n.T("mods.installing")
-				}
-				return i18n.T("mods.install")
-			}
-			primaryButton(app, "mods-install-button", label, disabled, m.validateAndOpenInstall)
 		})
-		noteText(app, i18n.T("mods.installHint"))
+		if !m.InstallFormOpen.Get() {
+			return
+		}
+		ui.Column().Style(panelStyle(app)).Children(func() {
+			ui.Column().Style(s.Gap(2)).Children(func() {
+				nameText(app, i18n.T("mods.installLabel"))
+				noteText(app, i18n.T("mods.installLine"))
+			})
+			ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Gap(8), s.Align(s.Center)).Children(func() {
+				input := ui.TextInput(m.InstallSpec)
+				input.Placeholder(func() string { return i18n.T("mods.installPlaceholder") })
+				input.Label(func() string { return i18n.T("mods.installLabel") })
+				input.Key("mods-install-spec")
+				input.OnSubmit(func() {
+					m.validateAndOpenInstall()
+				})
+				input.Style(s.Of(textInputStyle(app), s.Grow(1), s.MinWidth(220)))
+				disabled := func() bool {
+					return busy || !shared.ValidSpec(strings.TrimSpace(m.InstallSpec.Get()))
+				}
+				label := func() string {
+					if strings.HasPrefix(m.busyName(), "install:") {
+						return i18n.T("mods.installing")
+					}
+					return i18n.T("mods.install")
+				}
+				primaryButton(app, "mods-install-button", label, disabled, m.validateAndOpenInstall)
+			})
+			noteText(app, i18n.T("mods.installHint"))
+		})
 	})
 }
 

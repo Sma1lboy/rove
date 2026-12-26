@@ -2,6 +2,7 @@ package mods
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strings"
 	"sync"
@@ -11,7 +12,7 @@ import (
 
 	"rove-native/internal/bridge"
 	"rove-native/internal/i18n"
-	shared "rove-native/internal/mods"
+	shared "rove-native/internal/modshared"
 	"rove-native/internal/state"
 )
 
@@ -22,32 +23,53 @@ func modelFor(app *state.App) *Model {
 		return m
 	}
 	m := &Model{
-		app:          app,
-		request:      app.Client.Request,
-		post:         app.Post,
-		loading:      map[string]bool{},
-		pending:      map[string]bool{},
-		Plugins:      ui.NewSignalFunc(pluginsState{}, nil),
-		Builtins:     ui.NewSignalFunc(builtinsState{}, nil),
-		Market:       ui.NewSignalFunc(marketState{}, nil),
-		Tab:          ui.NewSignal(""),
-		Featured:     ui.NewSignal(""),
-		BusyAction:   ui.NewSignal(""),
-		Err:          ui.NewSignal(""),
-		Notice:       ui.NewSignal(""),
-		InstallSpec:  ui.NewSignal(""),
-		InstallOpen:  ui.NewSignal(false),
-		RemoveOpen:   ui.NewSignal(false),
-		RemoveID:     ui.NewSignal(""),
-		RemoveName:   ui.NewSignal(""),
-		RemoveLinked: ui.NewSignal(false),
-		Drafts:       map[string]*ui.Signal[string]{},
+		app:             app,
+		request:         app.Client.Request,
+		post:            app.Post,
+		loading:         map[string]bool{},
+		pending:         map[string]bool{},
+		Plugins:         ui.NewSignalFunc(pluginsState{}, nil),
+		Builtins:        ui.NewSignalFunc(builtinsState{}, nil),
+		Market:          ui.NewSignalFunc(marketState{}, nil),
+		Tab:             ui.NewSignal(""),
+		Featured:        ui.NewSignal(""),
+		BusyAction:      ui.NewSignal(""),
+		Err:             ui.NewSignal(""),
+		Notice:          ui.NewSignal(""),
+		InstallSpec:     ui.NewSignal(""),
+		InstallOpen:     ui.NewSignal(false),
+		RemoveOpen:      ui.NewSignal(false),
+		RemoveID:        ui.NewSignal(""),
+		RemoveName:      ui.NewSignal(""),
+		RemoveLinked:    ui.NewSignal(false),
+		InstallFormOpen: ui.NewSignal(false),
+		FeaturePick:     ui.NewSignal(-1),
+		Cursor:          ui.NewSignal(""),
+		MenuOther:       map[string]*ui.Signal[bool]{},
+		MenusOpen:       map[string]*ui.Signal[bool]{},
+		Widgets:         ui.NewSignalFunc(widgetsState{}, nil),
+		WidgetsOpen:     ui.NewSignal(false),
+		WidgetsMod:      ui.NewSignal(""),
+		Drafts:          map[string]*ui.Signal[string]{},
 	}
 	models[app] = m
 	app.Client.OnOpen(func() {
 		if app.Page.Peek() == "mods" {
 			m.loadAll()
 		}
+	})
+	app.Client.On("widgets", func(raw json.RawMessage) {
+		rows, ok := shared.ParseWidgetsPayload(raw)
+		if !ok {
+			return
+		}
+		m.ui(func() {
+			m.updateWidgets(func(w *widgetsState) {
+				w.Loaded = true
+				w.Err = ""
+				w.Rows = rows
+			})
+		})
 	})
 	return m
 }
@@ -71,6 +93,12 @@ type marketState struct {
 	Err     string
 }
 
+type widgetsState struct {
+	Loaded bool
+	Rows   []shared.WidgetRow
+	Err    string
+}
+
 type Model struct {
 	app     *state.App
 	mu      sync.Mutex
@@ -85,17 +113,25 @@ type Model struct {
 	Builtins *ui.Signal[builtinsState]
 	Market   *ui.Signal[marketState]
 
-	Tab          *ui.Signal[string]
-	Featured     *ui.Signal[string]
-	BusyAction   *ui.Signal[string]
-	Err          *ui.Signal[string]
-	Notice       *ui.Signal[string]
-	InstallSpec  *ui.Signal[string]
-	InstallOpen  *ui.Signal[bool]
-	RemoveOpen   *ui.Signal[bool]
-	RemoveID     *ui.Signal[string]
-	RemoveName   *ui.Signal[string]
-	RemoveLinked *ui.Signal[bool]
+	Tab             *ui.Signal[string]
+	Featured        *ui.Signal[string]
+	BusyAction      *ui.Signal[string]
+	Err             *ui.Signal[string]
+	Notice          *ui.Signal[string]
+	InstallSpec     *ui.Signal[string]
+	InstallOpen     *ui.Signal[bool]
+	RemoveOpen      *ui.Signal[bool]
+	RemoveID        *ui.Signal[string]
+	RemoveName      *ui.Signal[string]
+	RemoveLinked    *ui.Signal[bool]
+	InstallFormOpen *ui.Signal[bool]
+	FeaturePick     *ui.Signal[int]
+	Cursor          *ui.Signal[string]
+	MenuOther       map[string]*ui.Signal[bool]
+	MenusOpen       map[string]*ui.Signal[bool]
+	Widgets         *ui.Signal[widgetsState]
+	WidgetsOpen     *ui.Signal[bool]
+	WidgetsMod      *ui.Signal[string]
 
 	Drafts map[string]*ui.Signal[string]
 }
@@ -183,6 +219,11 @@ func (m *Model) loadBuiltins() {
 					v.Rows = rep.Mods
 				}
 			})
+			next := make(map[string]bool, len(rep.Mods))
+			for _, mod := range rep.Mods {
+				next[mod.ID] = mod.Installed
+			}
+			m.app.Mods.Set(next)
 		})
 	})
 }
@@ -236,6 +277,12 @@ func (m *Model) updateMarket(fn func(*marketState)) {
 	m.Market.Set(v)
 }
 
+func (m *Model) updateWidgets(fn func(*widgetsState)) {
+	v := m.Widgets.Peek()
+	fn(&v)
+	m.Widgets.Set(v)
+}
+
 func (m *Model) activeTab() string {
 	if chosen := m.Tab.Peek(); chosen != "" {
 		return chosen
@@ -256,12 +303,145 @@ func (m *Model) busyName() string {
 }
 
 func (m *Model) setTab(tab string) {
+	m.FeaturePick.Set(-1)
 	m.Tab.Set(tab)
 }
 
 func (m *Model) showFeature(id string) {
 	m.Featured.Set(id)
+	m.FeaturePick.Set(-1)
 	m.Tab.Set("market")
+}
+
+func (m *Model) openMenuOther(plugin, pane, key string) {
+	key = plugin + "/" + pane + "/" + key
+	if sig, ok := m.MenuOther[key]; ok {
+		sig.Set(true)
+		return
+	}
+	sig := ui.NewSignal(true)
+	m.MenuOther[key] = sig
+}
+
+func (m *Model) closeMenuOther(plugin, pane, key string) {
+	if sig, ok := m.MenuOther[plugin+"/"+pane+"/"+key]; ok {
+		sig.Set(false)
+	}
+}
+
+func (m *Model) menuOtherOpen(plugin, pane, key string) bool {
+	if sig, ok := m.MenuOther[plugin+"/"+pane+"/"+key]; ok {
+		return sig.Get()
+	}
+	return false
+}
+
+func (m *Model) menuOpenSignal(plugin, pane, key string) *ui.Signal[bool] {
+	id := plugin + "/" + pane + "/" + key
+	if sig, ok := m.MenusOpen[id]; ok {
+		return sig
+	}
+	sig := ui.NewSignal(false)
+	m.MenusOpen[id] = sig
+	return sig
+}
+
+func (m *Model) anyMenuOpen() bool {
+	for _, sig := range m.MenusOpen {
+		if sig.Peek() {
+			return true
+		}
+	}
+	return false
+}
+
+func (m *Model) moveCursor(delta int) {
+	if c := ui.Current(); c != nil && c.FocusTakesText() {
+		return
+	}
+	if m.anyMenuOpen() {
+		return
+	}
+	controls := shared.Controls(m.focusPanes())
+	if len(controls) == 0 {
+		return
+	}
+	next := shared.MoveCursor(controls, m.Cursor.Peek(), delta)
+	if next.ID() == "" {
+		return
+	}
+	m.Cursor.Set(next.ID())
+}
+
+func (m *Model) openWidgets(modID string) {
+	m.WidgetsMod.Set(modID)
+	m.WidgetsOpen.Set(true)
+	m.updateWidgets(func(w *widgetsState) {
+		w.Loaded = false
+		w.Err = ""
+		w.Rows = nil
+	})
+	m.loadWidgets()
+}
+
+func (m *Model) closeWidgets() {
+	if !m.WidgetsOpen.Peek() {
+		return
+	}
+	m.WidgetsOpen.Set(false)
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		var out map[string]any
+		_ = m.request(ctx, "widgets.unsubscribe", map[string]any{}, &out)
+	}()
+}
+
+func (m *Model) loadWidgets() {
+	m.schedule("widgets", func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		var reply shared.WidgetsReply
+		err := m.request(ctx, "widgets.subscribe", map[string]any{"app": false, "preview": true}, &reply)
+		cancel()
+		m.ui(func() {
+			m.updateWidgets(func(w *widgetsState) {
+				w.Loaded = true
+				if err != nil {
+					w.Err = errorText(err)
+				} else {
+					w.Err = ""
+					w.Rows = reply.Widgets
+				}
+			})
+		})
+	})
+}
+
+func (m *Model) refreshWidget(id string) {
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		var out map[string]any
+		err := m.request(ctx, "widgets.refresh", map[string]any{"widget": id}, &out)
+		cancel()
+		m.ui(func() {
+			if err != nil {
+				m.updateWidgets(func(w *widgetsState) { w.Err = errorText(err) })
+				return
+			}
+			m.loadWidgets()
+		})
+	}()
+}
+
+func (m *Model) confirmRemove() {
+	id := m.RemoveID.Peek()
+	for _, row := range m.Plugins.Peek().Rows {
+		if row.ID == id {
+			m.remove(row)
+			return
+		}
+	}
+	m.RemoveOpen.Set(false)
 }
 
 func (m *Model) refresh() {
@@ -326,6 +506,8 @@ func (m *Model) setBuiltin(row shared.Builtin, installed bool) {
 			m.BusyAction.Set("")
 			if err != nil {
 				m.Err.Set(errorText(err))
+			} else if !installed && m.app.Page.Peek() == row.ID {
+				m.app.Page.Set("")
 			}
 			m.loadBuiltins()
 		})
@@ -431,7 +613,7 @@ func (m *Model) focusPanes() []shared.Pane {
 		return nil
 	}
 	var out []shared.Pane
-	for _, pane := range m.app.Mods.Peek() {
+	for _, pane := range m.app.ModPanes.Peek() {
 		if pane.Plugin == focus {
 			out = append(out, pane)
 		}
@@ -448,7 +630,7 @@ type paneOwner struct {
 func (m *Model) paneOwners() []paneOwner {
 	seen := map[string]int{}
 	order := make([]paneOwner, 0, 4)
-	for _, pane := range m.app.Mods.Peek() {
+	for _, pane := range m.app.ModPanes.Peek() {
 		if idx, ok := seen[pane.Plugin]; ok {
 			order[idx].Count++
 			continue

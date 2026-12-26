@@ -6,19 +6,17 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"rove-native/internal/controls"
 	"rove-native/internal/i18n"
 	"rove-native/internal/state"
 )
 
 func dialogTitle(app *state.App, text string) ui.Element {
-	return ui.Text(text).Style(
-		s.FontSize(typeScale(app).Title), s.FontWeight(s.Semibold), s.Wrap(true),
-		s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
-	)
+	return controls.DialogTitle(app, text)
 }
 
 func dialogActions(app *state.App, children func()) ui.Element {
-	return ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center), s.Justify(s.End), s.Wrap(true)).Children(children)
+	return controls.DialogActions(app, children)
 }
 
 func connectorDialogs(app *state.App, m *model) {

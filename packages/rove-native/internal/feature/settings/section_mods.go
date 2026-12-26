@@ -11,6 +11,7 @@ import (
 
 	"rove-native/internal/i18n"
 	"rove-native/internal/mods"
+	shared "rove-native/internal/modshared"
 	"rove-native/internal/state"
 )
 
@@ -32,12 +33,12 @@ func modsSearch() []searchRow {
 	}
 }
 
-type modRow = mods.Row
-type pluginsReply = mods.PluginsReply
-type builtinMod = mods.Builtin
-type builtinsReply = mods.BuiltinsReply
-type marketEntry = mods.MarketEntry
-type marketReply = mods.MarketReply
+type modRow = shared.Row
+type pluginsReply = shared.PluginsReply
+type builtinMod = shared.Builtin
+type builtinsReply = shared.BuiltinsReply
+type marketEntry = shared.MarketEntry
+type marketReply = shared.MarketReply
 
 type modsState struct {
 	ctx          *ui.Context
@@ -54,15 +55,15 @@ type modsState struct {
 	installOpen  *ui.Signal[bool]
 }
 
-var modSpecRe = mods.SpecRe
+var modSpecRe = shared.SpecRe
 
 func modsFor(m *model) *modsState {
 	return m.stateOf("mods", func() any {
 		app := m.app
 		return &modsState{
-			plugins:      newLoader[pluginsReply](app, mods.OpPluginsList, nil),
-			builtins:     newLoader[builtinsReply](app, mods.OpBuiltinsList, nil),
-			market:       newLoader[marketReply](app, mods.OpPluginsMarket, nil),
+			plugins:      newLoader[pluginsReply](app, shared.OpPluginsList, nil),
+			builtins:     newLoader[builtinsReply](app, shared.OpBuiltinsList, nil),
+			market:       newLoader[marketReply](app, shared.OpPluginsMarket, nil),
 			installSpec:  ui.NewSignal(""),
 			busy:         ui.NewSignal(false),
 			err:          ui.NewSignal(""),
@@ -128,38 +129,38 @@ func modsView(app *state.App, m *model) {
 
 	confirmDialog(app, "mods-remove", ms.removeOpen,
 		func() string {
-			title, _, _ := mods.RemoveCopy(ms.removeName.Get(), ms.removeLinked.Get())
+			title, _, _ := shared.RemoveCopy(ms.removeName.Get(), ms.removeLinked.Get())
 			return title
 		},
 		func() string {
-			_, body, _ := mods.RemoveCopy(ms.removeName.Get(), ms.removeLinked.Get())
+			_, body, _ := shared.RemoveCopy(ms.removeName.Get(), ms.removeLinked.Get())
 			return body
 		},
 		func() string {
-			_, _, action := mods.RemoveCopy(ms.removeName.Get(), ms.removeLinked.Get())
+			_, _, action := shared.RemoveCopy(ms.removeName.Get(), ms.removeLinked.Get())
 			return action
 		}, true,
 		func() {
 			id := ms.removeID.Peek()
-			ms.run(mods.OpRemove, map[string]any{"id": id}, 60*time.Second, nil)
+			ms.run(shared.OpRemove, map[string]any{"id": id}, 60*time.Second, nil)
 		})
 	confirmDialog(app, "mods-install", ms.installOpen,
 		func() string {
-			title, _, _ := mods.InstallCopy(strings.TrimSpace(ms.installSpec.Get()))
+			title, _, _ := shared.InstallCopy(strings.TrimSpace(ms.installSpec.Get()))
 			return title
 		},
 		func() string {
-			_, body, _ := mods.InstallCopy(strings.TrimSpace(ms.installSpec.Get()))
+			_, body, _ := shared.InstallCopy(strings.TrimSpace(ms.installSpec.Get()))
 			return body
 		},
 		func() string {
-			_, _, action := mods.InstallCopy(strings.TrimSpace(ms.installSpec.Get()))
+			_, _, action := shared.InstallCopy(strings.TrimSpace(ms.installSpec.Get()))
 			return action
 		}, false,
 		func() {
 			spec := strings.TrimSpace(ms.installSpec.Peek())
 			if modSpecRe.MatchString(spec) {
-				ms.run(mods.OpInstall, map[string]any{"spec": spec}, 200*time.Second, func(ok bool) {
+				ms.run(shared.OpInstall, map[string]any{"spec": spec}, 200*time.Second, func(ok bool) {
 					if ok {
 						ms.installSpec.Set("")
 					}
@@ -281,7 +282,7 @@ func modsInstalledRow(app *state.App, ms *modsState, p modRow) {
 	enabledSig := ui.NewSignal(p.Enabled)
 	ui.Watch(enabledSig.Get, func(v, _ bool) {
 		if cur, ok := modsFind(ms, p.ID); ok && cur.Enabled != v {
-			ms.run(mods.OpSetEnabled, map[string]any{"id": p.ID, "enabled": v}, 20*time.Second, nil)
+			ms.run(shared.OpSetEnabled, map[string]any{"id": p.ID, "enabled": v}, 20*time.Second, nil)
 		}
 	})
 	ui.Watch(func() bool {
@@ -389,7 +390,7 @@ func modsBuiltinRow(app *state.App, ms *modsState, p builtinMod) {
 	sig := ui.NewSignal(p.Installed)
 	ui.Watch(sig.Get, func(v, _ bool) {
 		if cur, ok := modsBuiltinFind(ms, p.ID); ok && cur.Installed != v {
-			ms.run(mods.OpSetBuiltinInstalled, map[string]any{"id": p.ID, "installed": v}, 20*time.Second, nil)
+			ms.run(shared.OpSetBuiltinInstalled, map[string]any{"id": p.ID, "installed": v}, 20*time.Second, nil)
 		}
 	})
 	ui.Watch(func() bool {

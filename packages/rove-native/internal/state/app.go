@@ -19,7 +19,7 @@ import (
 
 	"rove-native/internal/bridge"
 	"rove-native/internal/i18n"
-	"rove-native/internal/mods"
+	"rove-native/internal/modshared"
 	"rove-native/internal/theme"
 )
 

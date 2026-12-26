@@ -1,7 +1,9 @@
 package mods
 
 import (
+	"encoding/base64"
 	"strings"
+	"sync"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -373,6 +375,37 @@ func confirmBlock(app *state.App, key, title, body, action string, busy bool, on
 	})
 }
 
+var (
+	modIconMu    sync.Mutex
+	modIconCache = map[string]*ui.SVG{}
+)
+
+func modIconSVG(icon string) *ui.SVG {
+	const prefix = "data:image/svg+xml;base64,"
+	trimmed := strings.TrimSpace(icon)
+	if !strings.HasPrefix(trimmed, prefix) {
+		return nil
+	}
+	modIconMu.Lock()
+	if svg, ok := modIconCache[trimmed]; ok {
+		modIconMu.Unlock()
+		return svg
+	}
+	modIconMu.Unlock()
+	raw, err := base64.StdEncoding.DecodeString(strings.TrimPrefix(trimmed, prefix))
+	if err != nil {
+		return nil
+	}
+	svg, err := ui.ParseSVG(raw)
+	if err != nil {
+		return nil
+	}
+	modIconMu.Lock()
+	modIconCache[trimmed] = svg
+	modIconMu.Unlock()
+	return svg
+}
+
 func modMark(app *state.App, name, icon, glyph string) ui.Element {
 	sz := typeScale(app)
 	return ui.Box().Style(
@@ -380,6 +413,13 @@ func modMark(app *state.App, name, icon, glyph string) ui.Element {
 		s.Align(s.Center), s.Justify(s.Center),
 		s.Background(func() s.Color { return app.Palette.Get().Inset }),
 	).Children(func() {
+		if svg := modIconSVG(icon); svg != nil {
+			ui.Image(svg).Fit(ui.Contain).Style(
+				s.Width(22), s.Height(22), s.NoShrink(true),
+				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+			)
+			return
+		}
 		if glyph != "" {
 			icons.Icon(glyph).Style(
 				s.Width(20), s.Height(20),

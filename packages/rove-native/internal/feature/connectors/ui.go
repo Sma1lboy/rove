@@ -4,6 +4,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"rove-native/internal/controls"
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
 	"rove-native/internal/state"
@@ -38,44 +39,10 @@ func card(app *state.App, flash bool, children func()) ui.Element {
 	return ui.Column().Style(cardStyle(app, flash)).Children(children)
 }
 
-type menuAction struct {
-	Label    string
-	Danger   bool
-	Disabled bool
-	Run      func()
-}
+type menuAction = controls.MenuAction
 
 func moreMenu(app *state.App, key string, label func() string, items func() []menuAction) ui.Element {
-	hovered := ui.NewSignal(false)
-	el := ui.Box().Style(
-		s.Width(28), s.Height(28), s.Radius(8), s.Align(s.Center), s.Justify(s.Center),
-		s.NoShrink(true), s.Cursor(s.CursorPointer),
-		s.Background(func() s.Color {
-			if hovered.Get() {
-				return app.Palette.Get().Hover
-			}
-			return s.Transparent
-		}),
-	).OnHover(hovered.Set).PopoverMenuButton(func(mu *ui.Menu) {
-		for _, item := range items() {
-			mi := mu.Item(item.Label)
-			if item.Danger {
-				mi.Danger()
-			}
-			if item.Disabled {
-				mi.Disabled(true)
-			}
-			if item.Run != nil {
-				mi.OnClick(item.Run)
-			}
-		}
-	}).Key(key).Role(ui.RoleButton).Label(label).Tooltip(label).Children(func() {
-		icons.Icon("dots").Style(
-			s.Width(16), s.Height(16),
-			s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
-		)
-	})
-	return el
+	return controls.MoreMenu(app, key, label, items)
 }
 
 func cardHead(app *state.App, iconName string, title, subtitle string, extra ...func()) ui.Element {
@@ -298,37 +265,15 @@ func iconButton(app *state.App, key string, iconName string, label func() string
 }
 
 func selectStyle(app *state.App) s.Attr {
-	return s.Of(
-		s.Height(30), s.Padding(0, 10), s.Radius(8), s.FontSize(typeScale(app).Body), s.MinWidth(120),
-		s.Background(func() s.Color { return app.Palette.Get().Inset }),
-		s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
-		s.BorderWidth(1),
-		s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
-		s.Hover(s.Background(s.Palette.SurfaceHover)),
-	)
+	return controls.SelectStyle(app)
 }
 
 func dialogPanelStyle(app *state.App, width float32) s.Attr {
-	return s.Of(
-		s.Width(width), s.MaxWidth(s.Percent(94)), s.Padding(20), s.Gap(14), s.Radius(12),
-		s.Background(func() s.Color { return app.Palette.Get().Sidebar }),
-		s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
-	)
+	return controls.DialogPanelStyle(app, width)
 }
 
 func textInputStyle(app *state.App) s.Attr {
-	sz := typeScale(app)
-	return s.Of(
-		s.Height(32), s.Padding(0, 10), s.Radius(8), s.MinWidth(120),
-		s.FontSize(sz.Body), s.LineHeight(theme.BodyLineHeight),
-		s.Background(func() s.Color { return app.Palette.Get().Inset }),
-		s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
-		s.PlaceholderColor(func() s.Color { return app.Palette.Get().Subtle }),
-		s.BorderWidth(1),
-		s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
-		s.Hover(s.BorderColor(s.Palette.BorderStrong)),
-		s.Focused(s.BorderColor(s.Palette.Focus)),
-	)
+	return controls.TextInputStyle(app)
 }
 
 func divider(app *state.App) ui.Element {

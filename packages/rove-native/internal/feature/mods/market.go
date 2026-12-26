@@ -9,7 +9,7 @@ import (
 
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
-	shared "rove-native/internal/mods"
+	shared "rove-native/internal/modshared"
 	"rove-native/internal/state"
 )
 
@@ -99,6 +99,7 @@ func marketTab(app *state.App, m *Model, reg *feature.Registry) {
 		}
 		makeCard(app)
 	})
+	installFromGithub(app, m, busy)
 }
 
 func flowPreviewCard(app *state.App, m *Model, installed bool) {
@@ -129,59 +130,73 @@ func flowPreviewCard(app *state.App, m *Model, installed bool) {
 
 func flowCard(app *state.App, m *Model, entry shared.MarketEntry, installed bool) {
 	card(app, func() {
-		ui.Row().Style(s.Width(s.Fill), s.Gap(12), s.Align(s.Start)).Children(func() {
-			modMark(app, i18n.T("mods.flow.name"), "", "brand-github")
-			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
-				titleText(app, i18n.T("mods.flow.name"))
-				subtleText(app, i18n.T("mods.flow.meta"))
+		ui.Row().Style(s.Width(s.Fill), s.Gap(18), s.Align(s.Start)).Children(func() {
+			ui.Column().Style(s.Grow(1), s.MinWidth(240), s.Gap(10)).Children(func() {
+				ui.Row().Style(s.Width(s.Fill), s.Gap(12), s.Align(s.Start)).Children(func() {
+					modMark(app, i18n.T("mods.flow.name"), "", "brand-github")
+					ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+						titleText(app, i18n.T("mods.flow.name"))
+						subtleText(app, i18n.T("mods.flow.meta"))
+					})
+				})
+				bodyText(app, i18n.T("mods.flow.line"))
+				noteText(app, i18n.T("mods.flow.desc"))
+				ui.Row().Style(s.Wrap(true), s.Gap(8), s.Align(s.Center)).Children(func() {
+					if installed {
+						statePill(app, i18n.T("mods.installed"), "success")
+					} else {
+						ref := entry.Ref
+						primaryButton(app, "mods-flow-review", func() string { return i18n.T("mods.market.review") }, nil, func() {
+							m.openInstall(ref)
+						})
+					}
+					if href := shared.ManifestURL(entry.Ref); href != "" {
+						openURLButton(app, "mods-flow-manifest", func() string { return i18n.T("mods.manifest") }, href)
+					}
+				})
+				noteText(app, i18n.T("mods.needsGithub"))
+			})
+			ui.Column().Style(s.Grow(1), s.MinWidth(280)).Children(func() {
+				exampleBoard(app, m, "flow", i18n.T("mods.flow.name"))
 			})
 		})
-		bodyText(app, i18n.T("mods.flow.line"))
-		noteText(app, i18n.T("mods.flow.desc"))
-		ui.Row().Style(s.Wrap(true), s.Gap(8), s.Align(s.Center)).Children(func() {
-			if installed {
-				statePill(app, i18n.T("mods.installed"), "success")
-			} else {
-				ref := entry.Ref
-				primaryButton(app, "mods-flow-review", func() string { return i18n.T("mods.market.review") }, nil, func() {
-					m.openInstall(ref)
-				})
-			}
-			if href := shared.ManifestURL(entry.Ref); href != "" {
-				openURLButton(app, "mods-flow-manifest", func() string { return i18n.T("mods.manifest") }, href)
-			}
-		})
-		noteText(app, i18n.T("mods.needsGithub"))
 	})
 }
 
 func kanbanFeatureCard(app *state.App, m *Model, reg *feature.Registry, row shared.Builtin, busy bool) {
 	card(app, func() {
-		ui.Row().Style(s.Width(s.Fill), s.Gap(12), s.Align(s.Start)).Children(func() {
-			modMark(app, row.Name, "", builtinGlyph(row.ID))
-			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
-				titleText(app, row.Name)
-				subtleText(app, i18n.T("mods.builtin"))
-			})
-		})
-		bodyText(app, i18n.T("mods.kanban.line"))
-		noteText(app, i18n.T("mods.kanban.desc"))
-		ui.Row().Style(s.Wrap(true), s.Gap(8), s.Align(s.Center)).Children(func() {
-			disabled := func() bool { return busy }
-			if row.Installed {
-				if _, ok := reg.Page("kanban"); ok {
-					primaryButton(app, "mods-kanban-open", func() string { return i18n.T("mods.open") }, nil, func() {
-						app.Page.Set("kanban")
+		ui.Row().Style(s.Width(s.Fill), s.Gap(18), s.Align(s.Start)).Children(func() {
+			ui.Column().Style(s.Grow(1), s.MinWidth(240), s.Gap(10)).Children(func() {
+				ui.Row().Style(s.Width(s.Fill), s.Gap(12), s.Align(s.Start)).Children(func() {
+					modMark(app, row.Name, "", builtinGlyph(row.ID))
+					ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+						titleText(app, row.Name)
+						subtleText(app, i18n.T("mods.builtin"))
 					})
-				}
-				secondaryButton(app, "mods-kanban-off", func() string { return i18n.T("mods.turnOff") }, disabled, func() {
-					m.setBuiltin(row, false)
 				})
-			} else {
-				primaryButton(app, "mods-kanban-enable", func() string { return i18n.T("mods.enable") }, disabled, func() {
-					m.setBuiltin(row, true)
+				bodyText(app, i18n.T("mods.kanban.line"))
+				noteText(app, i18n.T("mods.kanban.desc"))
+				ui.Row().Style(s.Wrap(true), s.Gap(8), s.Align(s.Center)).Children(func() {
+					disabled := func() bool { return busy }
+					if row.Installed {
+						if _, ok := reg.Page("kanban"); ok {
+							primaryButton(app, "mods-kanban-open", func() string { return i18n.T("mods.open") }, nil, func() {
+								app.Page.Set("kanban")
+							})
+						}
+						secondaryButton(app, "mods-kanban-off", func() string { return i18n.T("mods.turnOff") }, disabled, func() {
+							m.setBuiltin(row, false)
+						})
+					} else {
+						primaryButton(app, "mods-kanban-enable", func() string { return i18n.T("mods.enable") }, disabled, func() {
+							m.setBuiltin(row, true)
+						})
+					}
 				})
-			}
+			})
+			ui.Column().Style(s.Grow(1), s.MinWidth(280)).Children(func() {
+				exampleBoard(app, m, "kanban", row.Name)
+			})
 		})
 	})
 }
@@ -299,7 +314,7 @@ func makeCard(app *state.App) {
 		noteText(app, i18n.T("mods.makeDesc"))
 		ui.Row().Style(s.Wrap(true), s.Gap(8), s.Align(s.Center)).Children(func() {
 			secondaryButton(app, "mods-make-go", func() string { return i18n.T("mods.makeGo") }, nil, func() {
-				app.Page.Set("new-session")
+				feature.OpenNewSession(app, state.NewSessionSeed{Prompt: i18n.Peek("mods.makePrompt"), Ungrouped: true})
 			})
 		})
 	})

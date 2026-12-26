@@ -5,8 +5,8 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/feature"
-	"rove-native/internal/i18n"
-	shared "rove-native/internal/mods"
+	"rove-native/internal/icons"
+	shared "rove-native/internal/modshared"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -14,10 +14,7 @@ import (
 func paneView(app *state.App, m *Model, reg *feature.Registry, panes []shared.Pane) {
 	sz := typeScale(app)
 	first := panes[0]
-	title := first.Title
-	if title == "" {
-		title = first.Name
-	}
+	title := first.Name
 	if title == "" {
 		title = first.Plugin
 	}
@@ -26,17 +23,11 @@ func paneView(app *state.App, m *Model, reg *feature.Registry, panes []shared.Pa
 			s.Width(s.Fill), s.MinHeight(58), s.Padding(12, 24), s.Gap(12), s.Align(s.Center),
 			s.BorderWidth(0, 0, 1, 0), s.BorderColor(func() s.Color { return app.Palette.Get().LineFaint }),
 		).Children(func() {
-			secondaryButton(app, "mods-pane-back", func() string { return i18n.T("mods.pane.back") }, nil, func() {
-				app.ModFocus.Set("")
-			})
 			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
 				ui.Text(title).Style(
 					s.FontSize(sz.Display), s.FontWeight(s.Semibold), s.SingleLine(true),
 					s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 				)
-				if first.Plugin != "" {
-					subtleText(app, first.Plugin)
-				}
 			})
 		})
 		offlineBanner(app)
@@ -73,11 +64,11 @@ func paneView(app *state.App, m *Model, reg *feature.Registry, panes []shared.Pa
 func spaceOf(v int) float32 {
 	switch v {
 	case 1:
-		return 8
+		return 10
 	case 2:
-		return 12
+		return 14
 	case 3:
-		return 16
+		return 20
 	}
 	return 0
 }
@@ -97,6 +88,101 @@ func toneColor(app *state.App, tone string) s.Color {
 		return p.Muted
 	}
 	return p.Ink
+}
+
+func modControlID(kind string, pane shared.Pane, key string) string {
+	return kind + ":" + pane.Plugin + "/" + pane.ID + "/" + key
+}
+
+func bindControl(el ui.Element, m *Model, id string) ui.Element {
+	el.FocusBind(m.Cursor, id).OnFocus(func(on bool) {
+		if on {
+			m.Cursor.Set(id)
+		}
+	})
+	return el
+}
+
+func renderMenu(app *state.App, m *Model, pane shared.Pane, node shared.Node) {
+	sz := typeScale(app)
+	id := modControlID("menu", pane, node.Key)
+	hovered := ui.NewSignal(false)
+	ui.Column().Style(s.Gap(6), s.MinWidth(0)).Children(func() {
+		btn := ui.Box().Style(
+			s.Height(30), s.Padding(0, 10), s.Radius(8), s.Align(s.Center), s.Justify(s.Center),
+			s.Cursor(s.CursorPointer), s.BorderWidth(1), s.NoShrink(true),
+			s.Background(func() s.Color {
+				p := app.Palette.Get()
+				if hovered.Get() {
+					return p.Hover
+				}
+				return p.Inset
+			}),
+			s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
+		).OnHover(hovered.Set).PopoverMenuButton(func(mu *ui.Menu) {
+			for _, item := range node.Items {
+				it := item
+				text := it.Label
+				if it.Checked {
+					text = "✓ " + text
+				}
+				mi := mu.Item(text)
+				if it.Disabled {
+					mi.Disabled(true)
+				} else {
+					mi.OnClick(func() {
+						m.press(pane.Plugin, pane.ID, it.Key)
+					})
+				}
+			}
+			if node.Other != nil {
+				other := *node.Other
+				mi := mu.Item(other.Label)
+				mi.OnClick(func() {
+					m.openMenuOther(pane.Plugin, pane.ID, node.Key)
+				})
+			}
+		}, ui.PopoverMenuButtonOptions{Open: m.menuOpenSignal(pane.Plugin, pane.ID, node.Key)}).
+			Key(id).Role(ui.RoleButton).Label(func() string { return node.Label })
+		btn = bindControl(btn, m, id)
+		btn.Children(func() {
+			ui.Text(node.Label).Style(
+				s.FontSize(sz.Meta), s.FontWeight(s.Medium), s.SingleLine(true),
+				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+			)
+			icons.Icon("chevron-down").Style(
+				s.Width(14), s.Height(14),
+				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+			)
+		})
+		if node.Other != nil && m.menuOtherOpen(pane.Plugin, pane.ID, node.Key) {
+			other := *node.Other
+			sig := m.draft(pane.Plugin, pane.ID, other.Key, "")
+			inputID := modControlID("input", pane, other.Key)
+			input := ui.TextInput(sig)
+			placeholder := other.Placeholder
+			if placeholder == "" {
+				placeholder = other.Label
+			}
+			input.Placeholder(placeholder)
+			input.Label(func() string { return other.Label })
+			input.Key(inputID)
+			input.OnSubmit(func() {
+				value := sig.Peek()
+				m.submit(pane.Plugin, pane.ID, other.Key, value)
+				sig.Set("")
+				m.closeMenuOther(pane.Plugin, pane.ID, node.Key)
+			})
+			input.FocusBind(m.Cursor, inputID)
+			input.OnFocus(func(on bool) {
+				if on {
+					m.Cursor.Set(inputID)
+				}
+			})
+			input.Style(s.Of(textInputStyle(app), s.Width(220)))
+			input.Focus()
+		}
+	})
 }
 
 func renderNode(app *state.App, m *Model, pane shared.Pane, node shared.Node) {
@@ -157,73 +243,40 @@ func renderNode(app *state.App, m *Model, pane shared.Pane, node shared.Node) {
 			s.TextColor(func() s.Color { return toneColor(app, node.Tone) }),
 		)
 	case "button":
-		key := "mod-button:" + pane.Plugin + "/" + pane.ID + "/" + node.Key
+		id := modControlID("button", pane, node.Key)
 		label := func() string { return node.Label }
 		onClick := func() { m.press(pane.Plugin, pane.ID, node.Key) }
+		var el ui.Element
 		if node.Tone == "error" {
-			dangerButton(app, key, label, nil, onClick)
+			el = dangerButton(app, id, label, nil, onClick)
 		} else {
-			secondaryButton(app, key, label, nil, onClick)
+			el = secondaryButton(app, id, label, nil, onClick)
 		}
+		bindControl(el, m, id)
 	case "input":
+		id := modControlID("input", pane, node.Key)
 		sig := m.draft(pane.Plugin, pane.ID, node.Key, node.Value)
 		input := ui.TextInput(sig)
-		if node.Placeholder != "" {
-			input.Placeholder(node.Placeholder)
-		} else {
-			input.Placeholder(node.Key)
+		placeholder := node.Placeholder
+		if placeholder == "" {
+			placeholder = node.Key
 		}
-		input.Label(func() string { return node.Placeholder })
-		input.Key("mod-input:" + pane.Plugin + "/" + pane.ID + "/" + node.Key)
+		input.Placeholder(placeholder)
+		input.Label(func() string { return placeholder })
+		input.Key(id)
 		input.OnSubmit(func() {
 			value := sig.Peek()
 			m.submit(pane.Plugin, pane.ID, node.Key, value)
 			sig.Set(node.Value)
 		})
-		input.Style(s.Of(textInputStyle(app), s.Width(280)))
-	case "menu":
-		ui.Column().Style(s.Gap(6)).Children(func() {
-			if node.Label != "" {
-				noteText(app, node.Label)
-			}
-			ui.Row().Style(s.Wrap(true), s.Gap(6), s.Align(s.Center)).Children(func() {
-				for _, item := range node.Items {
-					it := item
-					text := it.Label
-					if it.Checked {
-						text = "✓ " + text
-					}
-					choiceButton(app, "mod-menu:"+pane.Plugin+"/"+pane.ID+"/"+it.Key, text, it.Checked, it.Disabled, func() {
-						m.press(pane.Plugin, pane.ID, it.Key)
-					})
-				}
-			})
-			if node.Other != nil {
-				other := node.Other
-				sig := m.draft(pane.Plugin, pane.ID, other.Key, "")
-				placeholder := other.Placeholder
-				if placeholder == "" {
-					placeholder = other.Label
-				}
-				ui.Row().Style(s.Wrap(true), s.Gap(6), s.Align(s.Center)).Children(func() {
-					input := ui.TextInput(sig)
-					input.Placeholder(placeholder)
-					input.Label(func() string { return other.Label })
-					input.Key("mod-menu-other:" + pane.Plugin + "/" + pane.ID + "/" + other.Key)
-					input.OnSubmit(func() {
-						value := sig.Peek()
-						m.submit(pane.Plugin, pane.ID, other.Key, value)
-						sig.Set("")
-					})
-					input.Style(s.Of(textInputStyle(app), s.Width(220)))
-					secondaryButton(app, "mod-menu-other-submit:"+pane.Plugin+"/"+pane.ID+"/"+other.Key,
-						func() string { return i18n.T("mods.pane.submit") }, nil, func() {
-							value := sig.Peek()
-							m.submit(pane.Plugin, pane.ID, other.Key, value)
-							sig.Set("")
-						})
-				})
+		input.FocusBind(m.Cursor, id)
+		input.OnFocus(func(on bool) {
+			if on {
+				m.Cursor.Set(id)
 			}
 		})
+		input.Style(s.Of(textInputStyle(app), s.Width(280)))
+	case "menu":
+		renderMenu(app, m, pane, node)
 	}
 }
