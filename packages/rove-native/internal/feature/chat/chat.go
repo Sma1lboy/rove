@@ -409,16 +409,7 @@ func threadList(app *state.App, m *Model) {
 }
 
 func entryRow(app *state.App, m *Model, e *Entry) {
-	ui.Show(func() bool { return selectedChatsAsBot(app) && e.DayLabel.Get() != "" }, func() {
-		ui.Row().Style(
-			s.Width(s.Fill), s.Justify(s.Center), s.PaddingTop(8), s.PaddingBottom(4),
-		).Children(func() {
-			ui.Text(func() string { return e.DayLabel.Get() }).Style(
-				s.FontSize(12), s.TextAlign(s.Center),
-				s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
-			)
-		})
-	}, func() {})
+	dayDivider(app, e)
 	switch e.Role {
 	case "live-text":
 		liveTextRow(app, m)

@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -1180,66 +1179,6 @@ func (m *Model) syncEntries(s *session) {
 	list = append(list, s.liveEntries...)
 	s.entries = list
 	updateDayLabels(list)
-}
-
-func parseEntryTime(raw string) (time.Time, bool) {
-	if raw == "" {
-		return time.Time{}, false
-	}
-	ts, err := time.Parse(time.RFC3339Nano, raw)
-	if err != nil {
-		ts, err = time.Parse(time.RFC3339, raw)
-	}
-	if err != nil {
-		return time.Time{}, false
-	}
-	return ts, true
-}
-
-func dayLabelAt(at, now time.Time, locale string) string {
-	at = at.In(now.Location())
-	y, m, d := now.Date()
-	nowStart := time.Date(y, m, d, 0, 0, 0, 0, now.Location())
-	y, m, d = at.Date()
-	atStart := time.Date(y, m, d, 0, 0, 0, 0, at.Location())
-	days := int(math.Round(nowStart.Sub(atStart).Hours() / 24))
-	clock := fmt.Sprintf("%02d:%02d", at.Hour(), at.Minute())
-	if locale == "en" {
-		switch days {
-		case 0:
-			return "Today " + clock
-		case 1:
-			return "Yesterday " + clock
-		}
-		return at.Format("Jan 2") + " " + clock
-	}
-	switch days {
-	case 0:
-		return "今天 " + clock
-	case 1:
-		return "昨天 " + clock
-	}
-	return fmt.Sprintf("%d月%d日 %s", int(at.Month()), at.Day(), clock)
-}
-
-func updateDayLabels(list []*Entry) {
-	now := time.Now()
-	locale := i18n.Current()
-	var prev time.Time
-	prevOK := false
-	for i, e := range list {
-		label := ""
-		at, ok := parseEntryTime(e.Timestamp)
-		if ok && e.Role != "system" {
-			if i == 0 || (prevOK && at.Sub(prev) > 30*time.Minute) {
-				label = dayLabelAt(at, now, locale)
-			}
-		}
-		if e.DayLabel != nil && e.DayLabel.Peek() != label {
-			e.DayLabel.Set(label)
-		}
-		prev, prevOK = at, ok
-	}
 }
 
 func (m *Model) armSettle(s *session, e *Entry) {

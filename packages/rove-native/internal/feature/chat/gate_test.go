@@ -1,8 +1,11 @@
 package chat
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 
@@ -73,7 +76,7 @@ func TestGateCardShowsAboveComposerAndAnswers(t *testing.T) {
 	}
 	fn := waitCh(t, posts, "gate answer result")
 	fn()
-	st := gateUiFor(m)
+	st := gateUiFor(m, "t1")
 	if st.pending.Peek() != "" || st.err.Peek() != "" {
 		t.Fatalf("gate state after answer pending=%q err=%q", st.pending.Peek(), st.err.Peek())
 	}
@@ -141,7 +144,7 @@ func TestGateCardSkipSendsGroupGateIDsAndHidesCard(t *testing.T) {
 	}
 	fn := waitCh(t, posts, "gate skip result")
 	fn()
-	if st := gateUiFor(m); st.pending.Peek() != "" {
+	if st := gateUiFor(m, "t1"); st.pending.Peek() != "" {
 		t.Fatalf("gate pending after skip = %q", st.pending.Peek())
 	}
 }
@@ -233,7 +236,117 @@ func TestGateCardHeldHidesSkipAndShowsKept(t *testing.T) {
 	<-calls
 	fn := waitCh(t, posts, "gate answer result")
 	fn()
-	if got := gateUiFor(m).notice.Peek(); got != i18n.T("chat.gateKept") {
+	if got := gateUiFor(m, "t1").notice.Peek(); got != i18n.T("chat.gateKept") {
 		t.Fatalf("gate kept notice = %q", got)
+	}
+}
+
+func drainGatePosts(t *testing.T, posts chan func(), st *gateUI) {
+	t.Helper()
+	deadline := time.After(2 * time.Second)
+	for st.pending.Peek() != "" {
+		select {
+		case fn := <-posts:
+			fn()
+		case <-deadline:
+			t.Fatalf("gate callback not delivered; pending=%q", st.pending.Peek())
+		}
+	}
+}
+
+func TestGateErrorStaysOnItsTaskWhenSwitching(t *testing.T) {
+	app, m, posts, _ := gateTestModel(t)
+	app.Gates.Set([]bridge.GateRow{
+		{ID: "g-a", TaskID: "t1", Question: "Question A", Status: "open",
+			Options: []bridge.GateOption{{Key: "a", Label: "Alpha"}}},
+		{ID: "g-b", TaskID: "t2", Question: "Question B", Status: "open",
+			Options: []bridge.GateOption{{Key: "b", Label: "Beta"}}},
+	})
+	m.request = func(ctx context.Context, op string, args any, out any) error {
+		if op == "gate.answer" {
+			return errors.New("boom A")
+		}
+		return nil
+	}
+	tt := ui.NewTester(func() { view(app, m, false) }, 900, 700)
+	tt.Frame()
+	if err := tt.Click("Alpha"); err != nil {
+		t.Fatalf("alpha click: %v", err)
+	}
+	drainGatePosts(t, posts, gateUiFor(m, "t1"))
+	tt.Frame()
+	if !tt.HasText(fmt.Sprintf(i18n.T("chat.gateFailed"), "boom A")) {
+		t.Fatalf("task A failure missing: %q", tt.Texts())
+	}
+	app.Selected.Set("t2")
+	tt.Frame()
+	if tt.HasText(fmt.Sprintf(i18n.T("chat.gateFailed"), "boom A")) {
+		t.Fatalf("task A failure leaked into task B: %q", tt.Texts())
+	}
+	if !tt.HasText("Question B") {
+		t.Fatalf("task B question missing: %q", tt.Texts())
+	}
+	app.Selected.Set("t1")
+	tt.Frame()
+	if !tt.HasText(fmt.Sprintf(i18n.T("chat.gateFailed"), "boom A")) {
+		t.Fatalf("task A failure lost after returning: %q", tt.Texts())
+	}
+}
+
+func TestGatePendingOnOneTaskDoesNotBlockAnother(t *testing.T) {
+	app, m, posts, _ := gateTestModel(t)
+	app.Gates.Set([]bridge.GateRow{
+		{ID: "g-a", TaskID: "t1", Question: "Question A", Status: "open",
+			Options: []bridge.GateOption{{Key: "a", Label: "Alpha"}}},
+		{ID: "g-b", TaskID: "t2", Question: "Question B", Status: "open",
+			Options: []bridge.GateOption{{Key: "b", Label: "Beta"}}},
+	})
+	releaseA := make(chan struct{})
+	calls := make(chan gateCall, 4)
+	m.request = func(ctx context.Context, op string, args any, out any) error {
+		if op != "gate.answer" {
+			return nil
+		}
+		a, _ := args.(map[string]any)
+		calls <- gateCall{op: op, args: a}
+		if a["gateId"] == "g-a" {
+			<-releaseA
+			return nil
+		}
+		if reply, ok := out.(*gateAnswerReply); ok {
+			*reply = gateAnswerReply{Delivered: true}
+		}
+		return nil
+	}
+	tt := ui.NewTester(func() { view(app, m, false) }, 900, 700)
+	tt.Frame()
+	if err := tt.Click("Alpha"); err != nil {
+		t.Fatalf("alpha click: %v", err)
+	}
+	<-calls
+	app.Selected.Set("t2")
+	tt.Frame()
+	if err := tt.Click("Beta"); err != nil {
+		t.Fatalf("beta blocked while task A pending: %v", err)
+	}
+	call := waitCh(t, calls, "task B answer")
+	if call.args["gateId"] != "g-b" {
+		t.Fatalf("task B call = %+v", call)
+	}
+	drainGatePosts(t, posts, gateUiFor(m, "t2"))
+	close(releaseA)
+	drainGatePosts(t, posts, gateUiFor(m, "t1"))
+}
+
+func TestGateIgnoresTabIDLikeWebAskStack(t *testing.T) {
+	app, m, _, _ := gateTestModel(t)
+	app.Gates.Set([]bridge.GateRow{{
+		ID: "g-tab", TaskID: "t1", TabID: "tab-9", Question: "Other tab question", Status: "open",
+		Options: []bridge.GateOption{{Key: "a", Label: "Alpha"}},
+	}})
+	tt := ui.NewTester(func() { view(app, m, false) }, 900, 700)
+	tt.Frame()
+	if !tt.HasText("Other tab question") {
+		t.Fatalf("gate for another tab should still show by taskId: %q", tt.Texts())
 	}
 }

@@ -55,10 +55,16 @@ type gateUI struct {
 	drafts        sync.Map
 }
 
+type gateUIKey struct {
+	m      *Model
+	taskID string
+}
+
 var gateUIs sync.Map
 
-func gateUiFor(m *Model) *gateUI {
-	if v, ok := gateUIs.Load(m); ok {
+func gateUiFor(m *Model, taskID string) *gateUI {
+	key := gateUIKey{m: m, taskID: taskID}
+	if v, ok := gateUIs.Load(key); ok {
 		return v.(*gateUI)
 	}
 	st := &gateUI{
@@ -71,7 +77,7 @@ func gateUiFor(m *Model) *gateUI {
 		skipped:       ui.NewSignalFunc(map[string]bool(nil), maps.Equal),
 		resendPending: ui.NewSignalFunc(map[string]bool(nil), maps.Equal),
 	}
-	actual, _ := gateUIs.LoadOrStore(m, st)
+	actual, _ := gateUIs.LoadOrStore(key, st)
 	return actual.(*gateUI)
 }
 
@@ -210,30 +216,32 @@ func gatePickedText(gate bridge.GateRow) string {
 }
 
 func gateAsks(app *state.App, m *Model) {
-	st := gateUiFor(m)
-	ui.Show(func() bool {
-		return len(gateGroups(app, st)) > 0 || len(taskGates(app, "answered")) > 0 || st.err.Get() != "" || st.notice.Get() != ""
-	}, func() {
-		ui.Column().Style(
-			s.Width(s.Fill), s.Gap(8), s.PaddingBottom(8), s.Align(s.Center),
-		).Children(func() {
-			ui.For(func() []bridge.GateRow {
-				return taskGates(app, "answered")
-			}, func(g bridge.GateRow) string {
-				return "owed:" + g.ID
-			}, func(g bridge.GateRow) {
-				owedAnswerCard(app, m, st, g)
+	ui.DynamicOn(app.Selected.Get, func(taskID string) {
+		st := gateUiFor(m, taskID)
+		ui.Show(func() bool {
+			return len(gateGroups(app, st)) > 0 || len(taskGates(app, "answered")) > 0 || st.err.Get() != "" || st.notice.Get() != ""
+		}, func() {
+			ui.Column().Style(
+				s.Width(s.Fill), s.Gap(8), s.PaddingBottom(8), s.Align(s.Center),
+			).Children(func() {
+				ui.For(func() []bridge.GateRow {
+					return taskGates(app, "answered")
+				}, func(g bridge.GateRow) string {
+					return "owed:" + g.ID
+				}, func(g bridge.GateRow) {
+					owedAnswerCard(app, m, st, g)
+				})
+				ui.For(func() []gateGroup {
+					return gateGroups(app, st)
+				}, func(g gateGroup) string {
+					return g.key
+				}, func(grp gateGroup) {
+					gateGroupCard(app, m, st, grp)
+				})
+				gateMessages(app, st)
 			})
-			ui.For(func() []gateGroup {
-				return gateGroups(app, st)
-			}, func(g gateGroup) string {
-				return g.key
-			}, func(grp gateGroup) {
-				gateGroupCard(app, m, st, grp)
-			})
-			gateMessages(app, st)
-		})
-	}, func() {})
+		}, func() {})
+	})
 }
 
 func gateMessages(app *state.App, st *gateUI) {
@@ -333,7 +341,7 @@ func gateCard(app *state.App, m *Model, st *gateUI, gate bridge.GateRow, grp gat
 					Tooltip(func() string { return i18n.T("chat.gateSkip") }).
 					Disabled(pending).
 					OnHover(hovered.Set).
-					OnClick(func() { m.SkipGateGroup(gate.ID, gate.TaskID, grp.key) }).
+					OnClick(func() { m.SkipGateGroup(gate.TaskID, gate.ID, grp.key) }).
 					Style(s.Width(28), s.Height(28), s.Padding(0), s.Radius(999), s.NoShrink(true),
 						s.Background(func() s.Color {
 							if hovered.Get() {
@@ -392,7 +400,7 @@ func gateCard(app *state.App, m *Model, st *gateUI, gate bridge.GateRow, grp gat
 						Label(text).
 						Disabled(pending).
 						OnHover(hovered.Set).
-						OnClick(func() { m.AnswerGate(gate.ID, opt.Key) }).
+						OnClick(func() { m.AnswerGate(gate.TaskID, gate.ID, opt.Key) }).
 						Style(
 							s.Width(s.Fill), s.MinHeight(36), s.Padding(10, 12), s.Radius(8), s.Gap(8),
 							s.Align(s.Start),
@@ -482,7 +490,7 @@ func gateReplyField(app *state.App, m *Model, st *gateUI, gate bridge.GateRow) {
 					}
 					if k.Key == ui.KeyEnter && k.Mods == 0 {
 						if !busy() {
-							m.AnswerGateText(gate.ID, strings.TrimSpace(sig.Peek()))
+							m.AnswerGateText(gate.TaskID, gate.ID, strings.TrimSpace(sig.Peek()))
 						}
 						return true
 					}
@@ -506,7 +514,7 @@ func gateReplyField(app *state.App, m *Model, st *gateUI, gate bridge.GateRow) {
 			if text == "" {
 				return
 			}
-			m.AnswerGateText(gate.ID, text)
+			m.AnswerGateText(gate.TaskID, gate.ID, text)
 		}
 		hovered := ui.NewSignal(false)
 		ui.Button("").Key("chat-gate-send:"+gate.ID).
@@ -586,7 +594,7 @@ func owedAnswerCard(app *state.App, m *Model, st *gateUI, gate bridge.GateRow) {
 				Label(func() string { return i18n.T("chat.gateResend") }).
 				Disabled(resending).
 				OnHover(hovered.Set).
-				OnClick(func() { m.ResendGate(gate.ID) }).
+				OnClick(func() { m.ResendGate(gate.TaskID, gate.ID) }).
 				Style(s.Height(24), s.Padding(0, 8), s.Radius(6), s.NoShrink(true),
 					s.Background(func() s.Color {
 						if hovered.Get() {
@@ -662,8 +670,8 @@ func (m *Model) gateFinish(st *gateUI, gateID, text, option string, reply gateAn
 	}
 }
 
-func (m *Model) AnswerGate(gateID, option string) {
-	st := gateUiFor(m)
+func (m *Model) AnswerGate(taskID, gateID, option string) {
+	st := gateUiFor(m, taskID)
 	if option == "" || !m.gateSetPending(st, gateID, option) {
 		return
 	}
@@ -678,11 +686,11 @@ func (m *Model) AnswerGate(gateID, option string) {
 	}()
 }
 
-func (m *Model) AnswerGateText(gateID, text string) {
+func (m *Model) AnswerGateText(taskID, gateID, text string) {
 	if strings.TrimSpace(text) == "" {
 		return
 	}
-	st := gateUiFor(m)
+	st := gateUiFor(m, taskID)
 	if !m.gateSetPending(st, gateID, "") {
 		return
 	}
@@ -697,8 +705,8 @@ func (m *Model) AnswerGateText(gateID, text string) {
 	}()
 }
 
-func (m *Model) SkipGateGroup(gateID, taskID, group string) {
-	st := gateUiFor(m)
+func (m *Model) SkipGateGroup(taskID, gateID, group string) {
+	st := gateUiFor(m, taskID)
 	if !m.gateSetPending(st, gateID, "") {
 		return
 	}
@@ -734,8 +742,8 @@ func (m *Model) SkipGateGroup(gateID, taskID, group string) {
 	}()
 }
 
-func (m *Model) ResendGate(gateID string) {
-	st := gateUiFor(m)
+func (m *Model) ResendGate(taskID, gateID string) {
+	st := gateUiFor(m, taskID)
 	if gateID == "" || st.resendPending.Get()[gateID] {
 		return
 	}
