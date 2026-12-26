@@ -12,9 +12,10 @@ vi.hoisted(() => {
 })
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true })
-const root = createRoot(document.body.appendChild(document.createElement("div")))
+let root = createRoot(document.body.appendChild(document.createElement("div")))
 afterEach(async () => {
   await act(async () => root.unmount())
+  root = createRoot(document.body.appendChild(document.createElement("div")))
   vi.restoreAllMocks()
 })
 
@@ -44,4 +45,36 @@ test("a change that did not load is read again when it is clicked again, and not
   await act(async () => openDiff(view))
   await act(async () => openDiff({ ...view, path: "src/other.ts" }))
   expect(asked()).toBe(before + 1)
+})
+
+test("clicking a file again while it is being read does not throw the answer away, and the newest answer stays", async () => {
+  const view = { taskId: "T", path: "src/slow.ts", scope: "working" } as const
+  const answers: ((text: string) => void)[] = []
+  let away = true
+  const client = new BridgeClient("ws://test", "test")
+  vi.spyOn(client, "request").mockImplementation(((op: string) => {
+    if (op !== "diff.file") return new Promise(() => {})
+    if (away) return Promise.reject(new BridgeRequestError("MACHINE_UNREACHABLE", "away"))
+    return new Promise((done) => {
+      answers.push((text) => done({ kind: "code", text }))
+    })
+  }) as never)
+  const model = new AppModel(client)
+  model.remote.set([{ id: "T", workspace: "/w/api", machine: { id: "deck" } }] as never)
+  let shown: ReturnType<typeof usePreviewData>["loaded"] = null
+  function Changes() {
+    shown = usePreviewData(model, view, true).loaded
+    return null
+  }
+  await act(async () => root.render(<Changes />))
+  expect(shown).toMatchObject({ kind: "text", error: true })
+  away = false
+  for (let i = 0; i < 3; i++) await act(async () => openDiff(view))
+  expect(answers.length).toBe(3)
+  await act(async () => answers[1]?.("second"))
+  expect(JSON.stringify(shown)).toContain("second")
+  await act(async () => answers[0]?.("first"))
+  expect(JSON.stringify(shown)).toContain("second")
+  await act(async () => answers[2]?.("third"))
+  expect(JSON.stringify(shown)).toContain("third")
 })
