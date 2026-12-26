@@ -29,14 +29,19 @@ type codeOn struct {
 	InPlace bool   `json:"inPlace"`
 }
 
+type rerunMachine struct {
+	ID string `json:"id"`
+}
+
 type rerunBrief struct {
-	Prompt  string  `json:"prompt"`
-	Repo    string  `json:"repo"`
-	Engine  string  `json:"engine"`
-	Model   string  `json:"model"`
-	Effort  string  `json:"effort"`
-	BaseRef string  `json:"baseRef"`
-	CodeOn  *codeOn `json:"codeOn"`
+	Prompt  string        `json:"prompt"`
+	Repo    string        `json:"repo"`
+	Engine  string        `json:"engine"`
+	Model   string        `json:"model"`
+	Effort  string        `json:"effort"`
+	BaseRef string        `json:"baseRef"`
+	CodeOn  *codeOn       `json:"codeOn"`
+	Machine *rerunMachine `json:"machine"`
 }
 
 type taskGetReply struct {
@@ -44,26 +49,30 @@ type taskGetReply struct {
 }
 
 type forkReply struct {
-	TaskIDs     []string `json:"taskIds"`
-	GroupID     string   `json:"groupId"`
-	ForkRefused string   `json:"forkRefused"`
+	TaskIDs        []string `json:"taskIds"`
+	GroupID        string   `json:"groupId"`
+	ForkRefused    string   `json:"forkRefused"`
+	PendingStartID string   `json:"pendingStartId"`
 }
 
 type spawnReply struct {
-	TaskIDs []string `json:"taskIds"`
+	TaskIDs        []string `json:"taskIds"`
+	Machine        string   `json:"machine"`
+	PendingStartID string   `json:"pendingStartId"`
 }
 
 type dialogState struct {
-	open     *ui.Signal[bool]
-	mode     *ui.Signal[dialogMode]
-	taskID   *ui.Signal[string]
-	prompt   *ui.Signal[string]
-	base     *ui.Signal[string]
-	attempts *ui.Signal[int]
-	busy     *ui.Signal[bool]
-	loading  *ui.Signal[bool]
-	err      *ui.Signal[string]
-	brief    *ui.Signal[*rerunBrief]
+	open      *ui.Signal[bool]
+	mode      *ui.Signal[dialogMode]
+	taskID    *ui.Signal[string]
+	prompt    *ui.Signal[string]
+	base      *ui.Signal[string]
+	attempts  *ui.Signal[int]
+	busy      *ui.Signal[bool]
+	loading   *ui.Signal[bool]
+	err       *ui.Signal[string]
+	brief     *ui.Signal[*rerunBrief]
+	uncertain *ui.Signal[bool]
 
 	request func(context.Context, string, any, any) error
 	post    func(func())
@@ -79,7 +88,7 @@ func stateFor(app *state.App) *dialogState {
 		open: ui.NewSignal(false), mode: ui.NewSignal(dialogMode(0)), taskID: ui.NewSignal(""),
 		prompt: ui.NewSignal(""), base: ui.NewSignal(""), attempts: ui.NewSignal(1),
 		busy: ui.NewSignal(false), loading: ui.NewSignal(false), err: ui.NewSignal(""),
-		brief: ui.NewSignal[*rerunBrief](nil),
+		brief: ui.NewSignal[*rerunBrief](nil), uncertain: ui.NewSignal(false),
 	}
 	actual, _ := states.LoadOrStore(app, d)
 	d = actual.(*dialogState)
@@ -125,6 +134,7 @@ func OpenFork(app *state.App, taskID string) {
 	d.brief.Set(nil)
 	d.busy.Set(false)
 	d.loading.Set(false)
+	d.uncertain.Set(false)
 	d.err.Set("")
 	d.open.Set(true)
 }
@@ -143,6 +153,7 @@ func OpenRunAgain(app *state.App, taskID string) {
 	d.brief.Set(nil)
 	d.busy.Set(false)
 	d.loading.Set(true)
+	d.uncertain.Set(false)
 	d.err.Set("")
 	d.open.Set(true)
 	go d.loadBrief(taskID)
@@ -159,12 +170,12 @@ func (d *dialogState) loadBrief(taskID string) {
 		}
 		d.loading.Set(false)
 		if err != nil {
-			d.err.Set(fmt.Sprintf(i18n.T("continuechat.failed"), errorMessage(err)))
+			d.err.Set(fmt.Sprintf(i18n.Peek("continuechat.failed"), bridge.ErrorText(err)))
 			return
 		}
 		brief := reply.Task
 		if strings.TrimSpace(brief.Prompt) == "" {
-			d.err.Set(i18n.T("continuechat.runAgainNoPrompt"))
+			d.err.Set(i18n.Peek("continuechat.runAgainNoPrompt"))
 			return
 		}
 		d.brief.Set(&brief)
@@ -172,12 +183,37 @@ func (d *dialogState) loadBrief(taskID string) {
 	})
 }
 
-func errorMessage(err error) string {
-	var api *bridge.APIError
-	if errors.As(err, &api) && api.Message != "" {
-		return api.Message
+func (d *dialogState) waitPending(id string) (string, error) {
+	for i := 0; i < 600; i++ {
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		var list struct {
+			Starts []struct {
+				ID       string `json:"id"`
+				Error    string `json:"error"`
+				Progress string `json:"progress"`
+			} `json:"starts"`
+			Started map[string]string `json:"started"`
+		}
+		err := d.request(ctx, "pendingStart.list", nil, &list)
+		cancel()
+		if err == nil {
+			if taskID := list.Started[id]; taskID != "" {
+				return taskID, nil
+			}
+			for _, st := range list.Starts {
+				if st.ID == id && st.Error != "" {
+					return "", errors.New(st.Error)
+				}
+			}
+			time.Sleep(time.Second)
+			continue
+		}
+		if i >= 4 {
+			return "", err
+		}
+		time.Sleep(time.Second)
 	}
-	return err.Error()
+	return "", context.DeadlineExceeded
 }
 
 func (d *dialogState) close() {
@@ -188,7 +224,7 @@ func (d *dialogState) close() {
 }
 
 func (d *dialogState) submitFork(app *state.App, task bridge.TaskRow) {
-	if d.busy.Peek() {
+	if d.busy.Peek() || d.uncertain.Peek() {
 		return
 	}
 	prompt := strings.TrimSpace(d.prompt.Peek())
@@ -222,10 +258,22 @@ func (d *dialogState) submitFork(app *state.App, task bridge.TaskRow) {
 		defer cancel()
 		var reply forkReply
 		err := d.request(ctx, "tab.forkTask", args, &reply)
+		if err == nil && len(reply.TaskIDs) == 0 && reply.PendingStartID != "" {
+			if id, waitErr := d.waitPending(reply.PendingStartID); waitErr != nil {
+				err = waitErr
+			} else if id != "" {
+				reply.TaskIDs = []string{id}
+			}
+		}
 		d.post(func() {
 			d.busy.Set(false)
 			if err != nil {
-				d.err.Set(fmt.Sprintf(i18n.T("continuechat.failed"), errorMessage(err)))
+				if bridge.Uncertain(err) {
+					d.uncertain.Set(true)
+					d.err.Set(i18n.Peek("newsession.uncertain"))
+					return
+				}
+				d.err.Set(fmt.Sprintf(i18n.Peek("continuechat.failed"), bridge.ErrorText(err)))
 				return
 			}
 			d.open.Set(false)
@@ -233,7 +281,7 @@ func (d *dialogState) submitFork(app *state.App, task bridge.TaskRow) {
 				if c := ui.Current(); c != nil {
 					c.AddToast(ui.Toast{
 						ID: "continuechat-fork-left", Type: "warning",
-						Title: fmt.Sprintf(i18n.T("continuechat.forkLeftBehind"), reply.ForkRefused),
+						Title: fmt.Sprintf(i18n.Peek("continuechat.forkLeftBehind"), reply.ForkRefused),
 					})
 				}
 			}
@@ -255,7 +303,7 @@ func firstTaskID(ids []string) string {
 }
 
 func (d *dialogState) submitRunAgain(app *state.App, task bridge.TaskRow) {
-	if d.busy.Peek() || d.loading.Peek() {
+	if d.busy.Peek() || d.loading.Peek() || d.uncertain.Peek() {
 		return
 	}
 	brief := d.brief.Peek()
@@ -295,6 +343,10 @@ func (d *dialogState) submitRunAgain(app *state.App, task bridge.TaskRow) {
 		args["machine"] = task.Machine.ID
 		args["engineThere"] = true
 		args["sentBefore"] = true
+	} else if brief.Machine != nil && brief.Machine.ID != "" {
+		args["machine"] = brief.Machine.ID
+		args["engineThere"] = true
+		args["sentBefore"] = true
 	}
 	d.busy.Set(true)
 	d.err.Set("")
@@ -303,10 +355,22 @@ func (d *dialogState) submitRunAgain(app *state.App, task bridge.TaskRow) {
 		defer cancel()
 		var reply spawnReply
 		err := d.request(ctx, "task.spawn", args, &reply)
+		if err == nil && len(reply.TaskIDs) == 0 && reply.PendingStartID != "" {
+			if id, waitErr := d.waitPending(reply.PendingStartID); waitErr != nil {
+				err = waitErr
+			} else if id != "" {
+				reply.TaskIDs = []string{id}
+			}
+		}
 		d.post(func() {
 			d.busy.Set(false)
 			if err != nil {
-				d.err.Set(fmt.Sprintf(i18n.T("continuechat.failed"), errorMessage(err)))
+				if bridge.Uncertain(err) {
+					d.uncertain.Set(true)
+					d.err.Set(i18n.Peek("newsession.uncertain"))
+					return
+				}
+				d.err.Set(fmt.Sprintf(i18n.Peek("continuechat.failed"), bridge.ErrorText(err)))
 				return
 			}
 			d.open.Set(false)
@@ -385,7 +449,7 @@ func Dialogs(app *state.App) {
 					submitLabel = i18n.T("continuechat.runAgainSend")
 				}
 				disabled := func() bool {
-					if d.busy.Get() || d.loading.Get() {
+					if d.busy.Get() || d.loading.Get() || d.uncertain.Get() {
 						return true
 					}
 					if mode == modeRunAgain {

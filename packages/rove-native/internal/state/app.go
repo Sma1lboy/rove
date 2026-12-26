@@ -58,6 +58,13 @@ type Prefs struct {
 	TermCursorBlink   bool
 }
 
+type PromptPush struct {
+	PromptID    string `json:"promptId"`
+	Title       string `json:"title"`
+	Placeholder string `json:"placeholder"`
+	Initial     string `json:"initial"`
+}
+
 type NewSessionSeed struct {
 	Repo       string `json:"repo,omitempty"`
 	BaseBranch string `json:"baseBranch,omitempty"`
@@ -140,6 +147,7 @@ type App struct {
 	Page           *ui.Signal[string]
 	PageArg        *ui.Signal[string]
 	NewSessionSeed *ui.Signal[NewSessionSeed]
+	Prompt         *ui.Signal[*PromptPush]
 	ConnectorFocus *ui.Signal[string]
 	ModFocus       *ui.Signal[string]
 	RightPanel     *ui.Signal[string]
@@ -217,6 +225,7 @@ func New(cfg bridge.Config, localeOverride string, initialPage ...string) *App {
 		Page:           ui.NewSignal(saved.Page),
 		PageArg:        ui.NewSignal(""),
 		NewSessionSeed: ui.NewSignal(NewSessionSeed{}),
+		Prompt:         ui.NewSignal[*PromptPush](nil),
 		ConnectorFocus: ui.NewSignal(""),
 		ModFocus:       ui.NewSignal(""),
 		RightPanel:     ui.NewSignal(""),
@@ -285,6 +294,17 @@ func New(cfg bridge.Config, localeOverride string, initialPage ...string) *App {
 			a.Tabs.Set(next)
 			a.notifyInboxHooks(a.Payload.Peek(), next)
 			go a.fetchTabs(a.Payload.Peek())
+		})
+	})
+	a.Client.On("prompt", func(raw json.RawMessage) {
+		var push PromptPush
+		if json.Unmarshal(raw, &push) != nil || push.PromptID == "" || push.Title == "" {
+			return
+		}
+		a.Post(func() {
+			if a.Prompt.Peek() == nil {
+				a.Prompt.Set(&push)
+			}
 		})
 	})
 	a.Client.On("prefs", func(json.RawMessage) {

@@ -103,6 +103,7 @@ func View(app *state.App, reg *feature.Registry) {
 	}
 	ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
 		ui.Box().Style(s.Height(4))
+		recapSection(app)
 		list := ui.List(items, func(it Item) string { return it.Key }, func(it Item, _ ui.ListRow) {
 			if it.Kind == KindGroup {
 				groupRow(app, reg, it, collapsed, canNewSession, change)
