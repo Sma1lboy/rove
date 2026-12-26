@@ -14,8 +14,9 @@ type Status struct {
 }
 
 type TabStatus struct {
-	Kind string `json:"kind"`
-	Pane string `json:"pane"`
+	Kind  string `json:"kind"`
+	Pane  string `json:"pane"`
+	Alive bool   `json:"alive"`
 }
 
 type Engine struct {

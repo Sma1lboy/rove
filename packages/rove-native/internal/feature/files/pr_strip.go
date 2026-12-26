@@ -3,8 +3,10 @@ package files
 import (
 	"strings"
 
+	"rove-native/internal/archiveflow"
 	"rove-native/internal/bridge"
 	"rove-native/internal/i18n"
+	"rove-native/internal/landflow"
 )
 
 type prAction struct {
@@ -12,8 +14,13 @@ type prAction struct {
 	label string
 }
 
+func prCodeAway(t bridge.TaskRow) bool {
+	return (t.Machine != nil && t.Machine.Stale) || (t.WorkspaceOn != "" && (t.OwnsBranch == nil || !*t.OwnsBranch))
+}
+
 func prOwnsWorktree(t bridge.TaskRow) bool {
-	return !t.NoProject && !t.NoWorktree && !t.Archived && t.Repo != ""
+	ownsCode := t.Kind == "task" || (t.WorkspaceOn != "" && t.OwnsBranch != nil && *t.OwnsBranch)
+	return ownsCode && !t.NoWorktree && !prCodeAway(t) && !t.Archived
 }
 
 func prDirty(t bridge.TaskRow) bool {
@@ -34,54 +41,140 @@ func prAhead(t bridge.TaskRow) bool {
 	return t.Changes != nil && t.Changes.Ahead != nil && *t.Changes.Ahead > 0
 }
 
-func prAsksForPR(t bridge.TaskRow) bool {
-	return t.PR == nil && prOwnsWorktree(t) && (t.SessionPRs == nil || len(*t.SessionPRs) == 0)
+func prHeadDiffers(t bridge.TaskRow) bool {
+	return t.Changes != nil && t.Changes.Head != "" && t.PR != nil && t.PR.HeadSha != "" && t.Changes.Head != t.PR.HeadSha
 }
 
-func prActionsFor(t bridge.TaskRow) []prAction {
-	if t.NoWorktree || t.NoProject || t.Repo == "" {
-		return nil
+func prAsksForPR(t bridge.TaskRow) bool {
+	noRepo := t.NoProject || (t.Changes != nil && t.Changes.NoRepo)
+	return t.PR == nil && prOwnsWorktree(t) && !noRepo && (t.SessionPRs == nil || len(*t.SessionPRs) == 0)
+}
+
+func prCodeHost(t bridge.TaskRow) string {
+	if t.Machine != nil {
+		return t.Machine.Label
 	}
-	var out []prAction
-	add := func(kind, key string) {
-		out = append(out, prAction{kind: kind, label: i18n.Peek(key)})
-	}
-	if prDirty(t) {
-		add("commit", "files.stripCommit")
-	}
+	return t.WorkspaceOn
+}
+
+func prOpen(pr *bridge.TaskPR) bool {
+	return pr.Lifecycle == "open" || pr.Lifecycle == "ready_to_merge"
+}
+
+func prStateActions(t bridge.TaskRow) []string {
 	pr := t.PR
 	if pr == nil {
-		if prAsksForPR(t) {
-			add("createPR", "files.stripCreate")
+		if !prAsksForPR(t) {
+			return nil
 		}
-		return out
+		if prAhead(t) {
+			return []string{"createPR", "land"}
+		}
+		return []string{"createPR"}
 	}
-	if pr.Lifecycle == "merged" {
-		return out
+	if pr.Lifecycle == "merged" && !t.Archived {
+		return []string{"archive"}
 	}
-	if pr.Lifecycle != "open" && pr.Lifecycle != "ready_to_merge" {
-		return out
+	if !prOpen(pr) {
+		return nil
 	}
-	conflict := strings.EqualFold(pr.Mergeable, "CONFLICTING") || t.PrChip == "conflict"
-	if conflict {
-		add("conflicts", "files.stripConflicts")
+	var out []string
+	if strings.EqualFold(pr.Mergeable, "CONFLICTING") || t.PrChip == "conflict" {
+		out = append(out, "conflicts")
 	}
 	if pr.CheckState == "failing" {
-		add("fixCI", "files.stripFix")
+		out = append(out, "fixCI")
 	}
 	if strings.EqualFold(pr.ReviewDecision, "CHANGES_REQUESTED") {
-		add("comments", "files.stripComments")
+		out = append(out, "comments")
 	}
 	if len(out) > 0 || t.Archived {
 		return out
 	}
 	if strings.EqualFold(pr.MergeState, "BEHIND") {
-		add("behind", "files.stripBehind")
+		return []string{"behind"}
+	}
+	if !t.PrChipStale && pr.URL != "" && pr.HeadSha != "" && pr.CheckState == "passing" && pr.MergeState == "CLEAN" {
+		return []string{"merge"}
+	}
+	return nil
+}
+
+func prActionsFor(t bridge.TaskRow) []prAction {
+	if prCodeAway(t) {
+		return nil
+	}
+	var kinds []string
+	if prDirty(t) {
+		kinds = append(kinds, "commit")
+	}
+	out := []prAction{}
+	for _, kind := range append(kinds, prStateActions(t)...) {
+		key := map[string]string{
+			"commit": "files.stripCommit", "createPR": "files.stripCreate", "conflicts": "files.stripConflicts",
+			"fixCI": "files.stripFix", "comments": "files.stripComments", "behind": "files.stripBehind",
+			"merge": "files.stripMerge", "archive": "files.stripArchive", "land": "files.stripLand",
+		}[kind]
+		if kind == "land" && prCodeHost(t) != "" {
+			key = "files.stripPublish"
+		}
+		out = append(out, prAction{kind: kind, label: i18n.Peek(key)})
 	}
 	return out
 }
 
+func prWait(t bridge.TaskRow) string {
+	pr := t.PR
+	if pr == nil || t.Archived || prCodeAway(t) || !prOpen(pr) {
+		return ""
+	}
+	if actions := prStateActions(t); len(actions) > 0 {
+		if actions[0] == "behind" {
+			return "behind"
+		}
+		return ""
+	}
+	state := strings.ToUpper(pr.MergeState)
+	switch {
+	case t.PrChipStale:
+		return "stale"
+	case state == "DRAFT":
+		return "draft"
+	case pr.CheckState == "pending":
+		return "pending"
+	case strings.EqualFold(pr.ReviewDecision, "REVIEW_REQUIRED"):
+		return "review"
+	case state == "BLOCKED":
+		return "blocked"
+	case pr.CheckState == "none":
+		return "noChecks"
+	case state == "UNSTABLE":
+		return "unstable"
+	}
+	return "unknown"
+}
+
 func (m *Model) runPrAction(sess *session, task bridge.TaskRow, kind string) {
+	switch kind {
+	case "archive":
+		archiveflow.Open(m.app, task.ID)
+		return
+	case "merge":
+		m.mergePR(task)
+		return
+	case "land":
+		landed := false
+		landflow.Open(m.app, landflow.Target{
+			TaskID: task.ID, Branch: task.Branch,
+			OnMerged: func(func() bool) error { landed = true; return nil },
+			OnLanded: func() {
+				if landed {
+					archiveflow.OfferArchive(m.app, task.ID)
+				}
+			},
+		})
+		return
+	}
 	if kind == "fixCI" {
 		var res struct {
 			Outcome string `json:"outcome"`

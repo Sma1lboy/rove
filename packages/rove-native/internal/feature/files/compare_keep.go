@@ -9,6 +9,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"rove-native/internal/archiveflow"
 	"rove-native/internal/bridge"
 	"rove-native/internal/i18n"
 	"rove-native/internal/state"
@@ -88,18 +89,7 @@ func (m *Model) compareKeep(keep state.Task, round []state.Task) {
 	}
 	c.working = true
 	m.async(func() error {
-		for _, other := range round {
-			if other.ID == keep.ID || !other.Kept {
-				continue
-			}
-			if err := m.do("task.keep", map[string]any{"taskId": other.ID, "kept": false}, nil); err != nil {
-				return err
-			}
-		}
-		if keep.Kept {
-			return nil
-		}
-		return m.do("task.keep", map[string]any{"taskId": keep.ID, "kept": true}, nil)
+		return m.compareMarkKept(keep, round)
 	}, func(err error) {
 		if err != nil {
 			c.working = false
@@ -119,36 +109,8 @@ func (m *Model) comparePlanFor(others []state.Task, machines []compareMachine) c
 			owners[r.SandboxOwner] = true
 		}
 	}
-	reach := func(row state.Task) []state.Task {
-		ids := map[string]bool{row.ID: true}
-		out := []state.Task{row}
-		for grew := true; grew; {
-			grew = false
-			for _, r := range rows {
-				if r.ParentTaskID != "" && ids[r.ParentTaskID] && !ids[r.ID] {
-					ids[r.ID], grew = true, true
-					out = append(out, r)
-				}
-			}
-		}
-		return out
-	}
-	plan := comparePlan{busy: map[string]bool{}}
-	var busy, sandboxed []state.Task
-	for _, row := range others {
-		tree := reach(row)
-		if slices.ContainsFunc(tree, func(t state.Task) bool { return owners[t.ID] }) {
-			sandboxed = append(sandboxed, row)
-			continue
-		}
-		plan.targets = append(plan.targets, row)
-		if slices.ContainsFunc(tree, func(t state.Task) bool {
-			return t.Activity != nil && (t.Activity.State == "running" || t.Activity.State == "permission_needed")
-		}) {
-			plan.busy[row.ID] = true
-			busy = append(busy, row)
-		}
-	}
+	targets, forced, busy, sandboxed := archiveflow.Split(rows, others, owners)
+	plan := comparePlan{targets: targets, busy: forced}
 	if len(busy) > 0 {
 		plan.notes = append(plan.notes, compareFill("files.compare.archiveBusy", "count", len(busy), "names", compareNames(busy)))
 	}
@@ -230,35 +192,44 @@ func (m *Model) compareArchiveOne(row state.Task, force bool) (gone bool, err er
 	return false, m.do("task.archive", args, nil)
 }
 
+func (m *Model) compareArchiveRows(rows []state.Task, force map[string]bool) (left []compareLeft, count int) {
+	for _, row := range rows {
+		gone, err := m.compareArchiveOne(row, force[row.ID])
+		if gone {
+			continue
+		}
+		if err == nil {
+			count++
+			continue
+		}
+		var ae *bridge.APIError
+		if errors.As(err, &ae) && ae.Code == "TASK_BUSY" {
+			left = append(left, compareLeft{row: row, busy: true, reason: i18n.Peek("files.compare.leftBusy")})
+		} else {
+			left = append(left, compareLeft{row: row, reason: compareErrorText(err)})
+		}
+	}
+	return left, count
+}
+
+func (m *Model) compareArchivedToast(count int) {
+	if count == 1 {
+		m.compareToast("", i18n.Peek("files.compare.archivedOne"))
+	} else if count > 1 {
+		m.compareToast("", compareFill("files.compare.archived", "count", count))
+	}
+}
+
 func (m *Model) compareArchive(ask *compareAsk, rows []state.Task, force map[string]bool, escalated bool) {
 	c := m.cmp
 	var left []compareLeft
 	count := 0
 	m.async(func() error {
-		for _, row := range rows {
-			gone, err := m.compareArchiveOne(row, force[row.ID])
-			if gone {
-				continue
-			}
-			if err == nil {
-				count++
-				continue
-			}
-			var ae *bridge.APIError
-			if errors.As(err, &ae) && ae.Code == "TASK_BUSY" {
-				left = append(left, compareLeft{row: row, busy: true, reason: i18n.Peek("files.compare.leftBusy")})
-			} else {
-				left = append(left, compareLeft{row: row, reason: compareErrorText(err)})
-			}
-		}
+		left, count = m.compareArchiveRows(rows, force)
 		return nil
 	}, func(error) {
 		ask.busy = false
-		if count == 1 {
-			m.compareToast("", i18n.Peek("files.compare.archivedOne"))
-		} else if count > 1 {
-			m.compareToast("", compareFill("files.compare.archived", "count", count))
-		}
+		m.compareArchivedToast(count)
 		open := c.ask == ask && c.askOpen.Peek()
 		if len(left) > 0 && open && !escalated {
 			again := make([]state.Task, len(left))

@@ -3,10 +3,12 @@ package files
 import (
 	"fmt"
 	"rove-native/internal/theme"
+	"strings"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"rove-native/internal/desktop"
 	"rove-native/internal/i18n"
 	"rove-native/internal/state"
 )
@@ -105,18 +107,24 @@ func filesChangesStrip(app *state.App, m *Model, sess *session) {
 				})
 			prActionButtons(app, m, sess)
 		})
+		prWaitLine(app, m, sess)
 	})
 }
 
 func prActionButtons(app *state.App, m *Model, sess *session) {
 	sz := typeScale(app)
 	ui.DynamicOn(func() string {
-		ts := app.Tasks.Get()
-		n := 0
+		app.Tasks.Get()
+		kinds := ""
 		if t, ok := m.currentTask(sess.id); ok {
-			n = len(prActionsFor(t))
+			for _, a := range prActionsFor(t) {
+				kinds += a.kind + a.label + ","
+			}
+			if t.PR != nil {
+				kinds += t.PR.HeadSha
+			}
 		}
-		return fmt.Sprintf("%d|%d|%d", sess.rev.Get(), n, len(ts))
+		return fmt.Sprintf("%d|%s", sess.rev.Get(), kinds)
 	}, func(_ string) {
 		task, ok := m.currentTask(sess.id)
 		if !ok {
@@ -147,5 +155,57 @@ func prActionButtons(app *state.App, m *Model, sess *session) {
 					)
 				})
 		}
+	})
+}
+
+func prWaitLine(app *state.App, m *Model, sess *session) {
+	sz := typeScale(app)
+	ui.DynamicOn(func() string {
+		app.Tasks.Get()
+		t, ok := m.currentTask(sess.id)
+		if !ok || prWait(t) == "" {
+			return ""
+		}
+		return prWait(t) + "|" + t.PR.BaseRef + "|" + t.PR.URL + "|" + i18n.T("files.wait.open")
+	}, func(string) {
+		task, ok := m.currentTask(sess.id)
+		if !ok {
+			return
+		}
+		wait := prWait(task)
+		if wait == "" {
+			return
+		}
+		base, url := task.PR.BaseRef, task.PR.URL
+		if base == "" {
+			base = "?"
+		}
+		ui.Row().Style(s.Width(s.Fill), s.Padding(0, 8, 4, 8), s.Gap(6), s.Wrap(true), s.Align(s.Center)).Children(func() {
+			ui.Text(strings.ReplaceAll(i18n.Peek("files.wait."+wait), "{base}", base)).Key("pr-wait").Style(
+				s.FontSize(sz.Meta), s.Wrap(true),
+				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+			)
+			switch wait {
+			case "stale", "draft", "review", "noChecks", "unstable", "blocked":
+			default:
+				return
+			}
+			if url == "" {
+				return
+			}
+			ui.ButtonBase().Key("pr-open").Role(ui.RoleLink).Label(i18n.Peek("files.wait.open")).
+				OnClick(func() {
+					if err := desktop.OpenURL(url); err != nil {
+						m.setFileNotice(sess, errorText(err), true)
+					}
+				}).
+				Style(s.Cursor(s.CursorPointer)).
+				Children(func() {
+					ui.Text(i18n.Peek("files.wait.open")).Style(
+						s.FontSize(sz.Meta), s.SingleLine(true),
+						s.TextColor(func() s.Color { return app.Palette.Get().Accent }),
+					)
+				})
+		})
 	})
 }

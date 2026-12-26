@@ -16,8 +16,6 @@ import (
 	"rove-native/internal/theme"
 )
 
-const compareLandReady = false
-
 func compareView(app *state.App, _ *feature.Registry) {
 	m := modelFor(app)
 	app.Attach(ui.Current())
@@ -222,12 +220,12 @@ func compareActions(app *state.App, m *Model, row state.Task, round []state.Task
 		neutralButton(app, func() string { return i18n.T(key) }, id+row.ID, run, false)
 	}
 	ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(8), s.Wrap(true)).Children(func() {
-		if compareLandReady && compareHasBranch(row) && !row.NoWorktree && !noLand {
+		if compareHasBranch(row) && !row.NoWorktree && !noLand {
 			key := "files.compare.land"
 			if row.Machine != nil {
 				key = "files.compare.publish"
 			}
-			button(key, "compare-land-", func() { compareLand(app, row.ID) })
+			button(key, "compare-land-", func() { m.compareLand(row, slices.Clone(round)) })
 		}
 		if row.Kept {
 			button("files.compare.unkeep", "compare-unkeep-", func() { m.compareUnkeep(row) })

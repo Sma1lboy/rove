@@ -1,8 +1,6 @@
 package sessions
 
 import (
-	"context"
-	"log"
 	"maps"
 	"sort"
 	"strings"
@@ -12,6 +10,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"rove-native/internal/archiveflow"
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
@@ -142,7 +141,6 @@ func projectView(app *state.App, _ *feature.Registry) {
 	query := ui.NewSignal("")
 	picked := ui.NewSignal(false)
 	chosen := ui.NewSignalFunc(map[string]bool{}, maps.Equal)
-	busy := ui.NewSignal(false)
 	sz := sessionType(app)
 
 	collect := func(kind string, needle string) []state.Task {
@@ -187,27 +185,19 @@ func projectView(app *state.App, _ *feature.Registry) {
 	}
 
 	archive := func(ids []string, archived bool) {
-		if len(ids) == 0 || busy.Peek() {
+		if len(ids) == 0 {
 			return
 		}
-		busy.Set(true)
-		go func() {
-			for _, id := range ids {
-				c, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-				var out struct{}
-				err := app.Client.Request(c, "task.archive", map[string]any{"taskId": id, "archived": archived}, &out)
-				cancel()
-				if err != nil {
-					log.Printf("[rove-native] task.archive %s: %v", id, err)
-				}
-			}
-			app.Post(func() {
-				busy.Set(false)
-				chosen.Set(map[string]bool{})
-				picked.Set(false)
-				app.RefreshTasks()
-			})
-		}()
+		finish := func() {
+			chosen.Set(map[string]bool{})
+			picked.Set(false)
+		}
+		if archived {
+			archiveflow.OpenMany(app, ids, finish)
+			return
+		}
+		archiveflow.Restore(app, ids...)
+		finish()
 	}
 
 	ui.Column().Style(
@@ -242,9 +232,6 @@ func projectView(app *state.App, _ *feature.Registry) {
 						p := app.Palette.Get()
 						if hovered.Get() {
 							return p.Accent.Mix(p.Ink, 0.15)
-						}
-						if busy.Get() {
-							return p.Muted
 						}
 						return p.Accent
 					}),

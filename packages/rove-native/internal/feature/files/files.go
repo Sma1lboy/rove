@@ -61,6 +61,7 @@ func Register(r *feature.Registry) {
 		Run:      func(app *state.App) { requestQuick(app, wantSearch) },
 	})
 	registerComposerBridge(r)
+	r.AddSessionBanner(feature.SessionBanner{ID: "files.attempts", View: AttemptsStrip})
 }
 
 func changesPanelTitle() string {
