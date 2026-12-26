@@ -84,6 +84,7 @@ export function usePreviewData(model: AppModel, view: Preview, active: boolean, 
   const [nonce, setNonce] = useState(0)
   const prevAsked = useRef(asked)
   const prevFoldKey = useRef(foldKey)
+  const reads = useRef<{ asked: string | null; last: number; shown: number }>({ asked, last: 0, shown: 0 })
   const c = model.client
   const connState = useStore(c.conn).state
   const task = useRow(model, view.taskId)
@@ -137,9 +138,19 @@ export function usePreviewData(model: AppModel, view: Preview, active: boolean, 
       return next
     })
 
+  useEffect(() => {
+    const all = reads.current
+    return () => {
+      all.asked = null
+    }
+  }, [])
+
   // biome-ignore lint/correctness/useExhaustiveDependencies: nonce is the reload trigger.
   useEffect(() => {
     let live = true
+    const all = reads.current
+    all.asked = asked
+    const mine = ++all.last
     let shownVersion: string | null | undefined
     const req =
       cacheId === view.taskId
@@ -157,7 +168,8 @@ export function usePreviewData(model: AppModel, view: Preview, active: boolean, 
       })
       .then(
         (data) => {
-          if (!live) return
+          if (all.asked !== asked || mine < all.shown) return
+          all.shown = mine
           setAway(null)
           setConfirmed(asked)
           if (file) fileShown(view.taskId, view.path, shownVersion)
