@@ -49,12 +49,19 @@ export async function compose(
         const diff = canvas(w, h)
         const shown = diff.ctx.createImageData(w, h)
         let count = 0
-        for (let i = 0; i < x.data.length; i += 4) {
-          const far = Math.max(...[0, 1, 2].map((c) => Math.abs(x.data[i + c]! - y.data[i + c]!)))
-          const grey = 225 + ((x.data[i]! + x.data[i + 1]! + x.data[i + 2]!) / 3) * 0.1
-          const off = far > (channel as number)
+        const [p, q, to] = [x.data, y.data, shown.data]
+        for (let i = 0; i < p.length; i += 4) {
+          const [r, g, b] = [i, i + 1, i + 2]
+          const off =
+            Math.abs(p[r]! - q[r]!) > (channel as number) ||
+            Math.abs(p[g]! - q[g]!) > (channel as number) ||
+            Math.abs(p[b]! - q[b]!) > (channel as number)
+          const grey = 225 + (p[r]! + p[g]! + p[b]!) / 30
           if (off) count++
-          shown.data.set(off ? [220, 30, 60, 255] : [grey, grey, grey, 255], i)
+          to[r] = off ? 220 : grey
+          to[g] = off ? 30 : grey
+          to[b] = off ? 60 : grey
+          to[i + 3] = 255
         }
         diff.ctx.putImageData(shown, 0, 0)
         const bar = 56

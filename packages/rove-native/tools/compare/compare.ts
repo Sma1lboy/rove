@@ -17,6 +17,7 @@ const REPO = resolve(import.meta.dirname, "../../../..")
 const ROVE_DIR = join(REPO, "packages/rove")
 const SIZE = { width: 1440, height: 900 }
 const OFFLINE_MS = 9000
+const WORKERS = 3
 const VARIANTS = ["light-zh", "dark-zh", "light-en", "dark-en"]
 
 const { values: flags } = parseArgs({
@@ -54,7 +55,7 @@ const results: Result[] = []
 const commit = execFileSync("git", ["rev-parse", "--short", "HEAD"], { cwd: REPO, encoding: "utf8" }).trim()
 const order = VARIANTS.flatMap((variant) => SCENES.map((scene) => `${scene.id}-${variant}`))
 let browser: Browser | undefined
-let running: Native | undefined
+const running = new Set<Native>()
 
 const homeOf = (scene: Scene) => scene.home ?? "full"
 
@@ -85,6 +86,9 @@ async function setPref(url: string, key: string, value: string): Promise<void> {
   socket.close()
 }
 
+const NOTHING = Buffer.alloc(0)
+const quiet = (page: Page) => settle(page, async () => NOTHING)
+
 async function webShot(
   page: Page,
   scene: Scene,
@@ -109,13 +113,19 @@ async function webShot(
     await page.locator("[data-row]").filter({ hasText: scene.open }).first().click()
     await page.mouse.move(SIZE.width - 2, SIZE.height - 2)
   }
-  await settle(page, () => page.screenshot({ animations: "disabled", caret: "hide" }))
+  await quiet(page)
   await page.waitForTimeout(600)
   await scene.web?.(page)
   await cut()
   if (scene.offline) await page.waitForTimeout(OFFLINE_MS)
-  const png = await settle(page, () => page.screenshot({ animations: "disabled", caret: "hide" }))
+  await quiet(page)
+  const png = await page.screenshot({ animations: "disabled", caret: "hide" })
   return { png, texts: await webTexts(page) }
+}
+
+async function openNativeChat(app: Native): Promise<void> {
+  const toggle = await app.find((node) => /^(workspace-chat-toggle|panel:bot)$/.test(String(node.key)), "chat button")
+  if (/^(切换到对话视图|Switch to chat view)$/.test(toggle.label ?? "")) await app.press(String(toggle.key))
 }
 
 async function nativeShot(
@@ -130,7 +140,10 @@ async function nativeShot(
   }
   await app.settle()
   await app.input({ type: "pointerMove", x: SIZE.width - 2, y: SIZE.height - 2 })
-  if (scene.open) await app.press(`session:${id(scene.open)}`)
+  if (scene.open) {
+    await app.press(`session:${id(scene.open)}`)
+    if (!scene.terminal) await openNativeChat(app)
+  }
   await new Promise((done) => setTimeout(done, 1800))
   await scene.native?.(app, id)
   await app.settle()
@@ -145,7 +158,28 @@ async function shoot(variant: string): Promise<void> {
     await setPref(url, "themeMode", mode)
     await setPref(url, "locale", locale)
   }
-  for (const scene of scenes) {
+  const alone = (scene: Scene) => Boolean(scene.offline || scene.prefs)
+  const queue = scenes.filter((scene) => !alone(scene))
+  await Promise.all(
+    Array.from({ length: Math.min(WORKERS, queue.length) }, async () => {
+      for (let scene = queue.shift(); scene; scene = queue.shift()) await shootScene(scene, variant, mode, locale)
+    }),
+  )
+  for (const scene of scenes.filter(alone)) {
+    const { url } = bridges.get(homeOf(scene))!
+    for (const [key, { value }] of Object.entries(scene.prefs ?? {})) await setPref(url, key, value)
+    try {
+      await shootScene(scene, variant, mode, locale)
+    } finally {
+      for (const [key, { rest }] of Object.entries(scene.prefs ?? {})) await setPref(url, key, rest)
+    }
+  }
+}
+
+let launches = 0
+async function shootScene(scene: Scene, variant: string, mode: "light" | "dark", locale: "zh" | "en"): Promise<void> {
+  {
+    const turn = launches++
     const kind = homeOf(scene)
     const name = `${scene.id}-${variant}`
     const seeded = seeds.get(kind)!
@@ -162,12 +196,12 @@ async function shoot(variant: string): Promise<void> {
       bin,
       url,
       locale,
-      home: join(root, "native-home"),
-      socket: join(root, "n.sock"),
+      home: join(root, `native-home-${turn}`),
+      socket: join(root, `n${turn}.sock`),
       size: SIZE,
       log: join(out, "native.log"),
     })
-    running = app
+    running.add(app)
     const errors: string[] = []
     const take = async <T>(side: string, shot: () => Promise<T>): Promise<T | undefined> => {
       try {
@@ -211,6 +245,7 @@ async function shoot(variant: string): Promise<void> {
       })
     } finally {
       await app.stop()
+      running.delete(app)
       await context.close()
       if (scene.offline) await serve(kind)
     }
@@ -223,7 +258,7 @@ async function shoot(variant: string): Promise<void> {
 let cleaning: Promise<boolean> | undefined
 function cleanUp(): Promise<boolean> {
   cleaning ??= (async () => {
-    await running?.stop()
+    await Promise.all([...running].map((app) => app.stop()))
     await browser?.close().catch(() => {})
     for (const bridge of bridges.values()) await stopBridge(bridge)
     if (flags.root && !flags.end) return true
@@ -242,7 +277,9 @@ let endHold = () => {}
 for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const)
   process.on(signal, () => {
     endHold()
-    void cleanUp().then(() => process.exit(130))
+    void cleanUp()
+      .then(() => writeReport(out, results, order))
+      .finally(() => process.exit(130))
   })
 
 let failed = false

@@ -270,6 +270,8 @@ export const CHATS: readonly Chat[] = [
     lines: script("Summarize the open issues.", [say("Reading them now.")]),
   },
   { title: "Dark mode for settings page", repo: "web", engine: "shell" },
+  { title: "Compare two builds", repo: "web", engine: "shell" },
+  { title: "Watch the logs", repo: "web", engine: "shell" },
   { title: "Port the CLI to Codex", repo: "web", engine: "codex" },
   { title: "新会话还没有内容", repo: "docs" },
   {

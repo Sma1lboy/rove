@@ -11,6 +11,7 @@ export interface Scene {
   readonly offline?: true
   readonly open?: string
   readonly terminal?: true
+  readonly prefs?: Readonly<Record<string, { readonly value: string; readonly rest: string }>>
   readonly web?: (page: Page) => Promise<unknown>
   readonly native?: (app: Native, id: (title: string) => string) => Promise<unknown>
 }
@@ -19,6 +20,73 @@ const row = (page: Page, title: string) => page.locator("[data-row]").filter({ h
 const field = (page: Page) => page.locator('[data-tp-part="composer-input"]').last()
 const REPLY = "Nothing here talks to Redis"
 const DRAFT = "Add a test for the empty page, then run it.\n第二行：中英文混排 with `code`."
+
+const wait = (ms: number) => new Promise((done) => setTimeout(done, ms))
+
+async function pressLike(app: Native, key: RegExp, label: string): Promise<void> {
+  const node = await app.find((n) => key.test(String(n.key)) && !!n.label?.includes(label), `${key} ${label}`)
+  await app.press(String(node.key))
+}
+
+const openRoutines = (page: Page) =>
+  page
+    .locator(".rail")
+    .getByText(/^(Routines|例行任务)$/)
+    .first()
+    .click()
+
+function newSession(id: string, about: string, chip?: string, project = false, advanced = false): Scene {
+  return {
+    id: `new-session-${id}`,
+    about: `New session: ${about}`,
+    web: async (page) => {
+      const button = (field: string) => page.locator(`[data-field="${field}"]`).first()
+      if (project) {
+        await button("repo").click()
+        await page.getByText("acme-api", { exact: true }).last().click()
+        await page.locator("main textarea").first().fill(DRAFT)
+      }
+      if (advanced)
+        await page
+          .getByRole("button", { name: /^(Advanced|More settings|高级|更多设置)/ })
+          .first()
+          .click()
+      if (chip) await button(id).click()
+    },
+    native: async (app) => {
+      if (project) {
+        await app.press("newsession-repo-chip")
+        await pressLike(app, /^newsession-repo:/, "acme-api")
+        await app.type("newsession-prompt", DRAFT)
+      }
+      if (advanced) await app.press("newsession-advanced")
+      if (chip) await app.press(chip)
+    },
+  }
+}
+
+function settingsPage(id: string, end = false): Scene {
+  return {
+    id: `settings-${id}${end ? "-end" : ""}`,
+    about: `Settings, ${id}${end ? ", scrolled to its end" : ""}`,
+    web: async (page) => {
+      await page
+        .locator(".rail")
+        .getByText(/^(Settings|设置)$/)
+        .first()
+        .click()
+      await page.locator(`[data-section="${id}"]`).first().click()
+      await page.waitForTimeout(800)
+      if (end) await scrollWeb(page, 20_000)
+    },
+    native: async (app) => {
+      await app.press("rail-settings")
+      await app.press(`settings-nav:${id}`)
+      await wait(800)
+      if (end) await app.wheel(20_000)
+    },
+  }
+}
 
 export const SCENES: readonly Scene[] = [
   { id: "empty-home", about: "A home with no sessions", home: "empty" },
@@ -92,14 +160,28 @@ export const SCENES: readonly Scene[] = [
     },
   },
   {
+    id: "project-page",
+    about: "A project's page, opened by its name",
+    open: "Choose a session store",
+    web: (page) => page.locator(".rail").getByText("acme-web", { exact: true }).first().click(),
+    native: async (app) => pressLike(app, /^group-name:/, "acme-web"),
+  },
+  {
     id: "group-folded",
     about: "A project folded in the sidebar",
     open: "Choose a session store",
-    web: (page) => page.locator(".rail").getByText("acme-web", { exact: true }).first().click(),
-    native: async (app) =>
-      app.press(
-        String((await app.find((n) => String(n.key).startsWith("group:") && n.label === "acme-web", "acme-web")).key),
-      ),
+    web: async (page) => {
+      const head = page.locator('[data-row^="project:"]').filter({ hasText: "acme-api" }).first()
+      await head.hover()
+      await head
+        .getByRole("button", { name: /acme-api/ })
+        .last()
+        .click()
+    },
+    native: async (app) => {
+      const group = await app.find((n) => String(n.key).startsWith("group:") && n.label === "acme-api", "acme-api")
+      await app.press(String(group.key).replace("group:", "group-toggle:"))
+    },
   },
   {
     id: "sidebar-hidden",
@@ -150,6 +232,95 @@ export const SCENES: readonly Scene[] = [
         .click(),
     native: (app) => app.press("panel:changes"),
   },
+  {
+    id: "search-content",
+    about: "Searching file contents",
+    open: "Page the audit log",
+    web: async (page) => {
+      await page
+        .getByRole("button", { name: /^(Files|文件)$/ })
+        .first()
+        .click()
+      await page
+        .getByPlaceholder(/^(Search text in files|搜索文件内容)/)
+        .first()
+        .fill("export")
+      await page.waitForTimeout(1500)
+    },
+    native: async (app) => {
+      await app.press("panel:files")
+      await app.type("files-search", "export")
+      await wait(1500)
+    },
+  },
+  {
+    id: "split",
+    about: "A tab split into three panes",
+    open: "Compare two builds",
+    terminal: true,
+  },
+  {
+    id: "tabs-on",
+    about: "Two tabs, the tab strip always shown",
+    open: "Watch the logs",
+    terminal: true,
+    prefs: { tabStrip: { value: "always", rest: "never" } },
+  },
+  { id: "tabs-off", about: "Two tabs, the tab strip off", open: "Watch the logs", terminal: true },
+  newSession("repo", "Project menu", "newsession-repo-chip"),
+  newSession("engine", "Engine menu", "newsession-engine-chip"),
+  newSession("branch", "Base branch menu", "newsession-branch", true),
+  newSession("more", "More options", "newsession-more", true, true),
+  newSession("typed", "A project picked and a prompt typed", undefined, true),
+  {
+    id: "routines",
+    about: "Routines, first open",
+    web: openRoutines,
+    native: async (app) => app.press("page:routines"),
+  },
+  {
+    id: "routine-failed",
+    about: "A routine whose last run failed",
+    web: async (page) => {
+      await openRoutines(page)
+      await page.locator("main").getByText("Lint on weekdays").first().click()
+    },
+    native: async (app) => {
+      await app.press("page:routines")
+      await pressLike(app, /^routine-row:/, "Lint on weekdays")
+    },
+  },
+  {
+    id: "routine-prompt",
+    about: "A paused routine that sends a prompt",
+    web: async (page) => {
+      await openRoutines(page)
+      await page.locator("main").getByText("每周更新日志").first().click()
+    },
+    native: async (app) => {
+      await app.press("page:routines")
+      await pressLike(app, /^routine-row:/, "每周更新日志")
+    },
+  },
+  {
+    id: "routine-new",
+    about: "The new routine dialog",
+    web: async (page) => {
+      await openRoutines(page)
+      await page
+        .getByRole("button", { name: /^(New routine|新建例行任务|新建)$/ })
+        .first()
+        .click()
+    },
+    native: async (app) => {
+      await app.press("page:routines")
+      await app.press("routines-new")
+    },
+  },
+  ...["general", "appearance", "notifications", "keys", "engines", "voice", "about", "feedback", "dev"].map((id) =>
+    settingsPage(id),
+  ),
+  ...["general", "appearance", "keys", "engines", "about"].map((id) => settingsPage(id, true)),
   {
     id: "palette",
     about: "The command palette",

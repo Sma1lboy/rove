@@ -8,7 +8,21 @@ import { CHATS, type Line, MODEL } from "./chats.ts"
 
 const STAND_IN =
   "#!/bin/bash\necho 'A stand-in engine: this home runs no model.'\nwhile IFS= read -r line; do :; done\n"
-const SHELL = "bash --norc --noprofile -i"
+
+const DEMO_OUTPUT = `#!/bin/bash
+printf '\\033[1mBuild report\\033[0m  \\033[2mdim text\\033[0m  \\033[4munderlined\\033[0m  \\033[3mitalic\\033[0m  \\033[7m inverse \\033[0m\\n'
+for i in 0 1 2 3 4 5 6 7; do printf '\\033[3%sm color%s \\033[0m' $i $i; done; echo
+for i in 0 1 2 3 4 5 6 7; do printf '\\033[9%sm bright%s\\033[0m' $i $i; done; echo
+for i in 0 1 2 3 4 5 6 7; do printf '\\033[4%sm      \\033[0m' $i; done; echo
+printf '\\033[38;2;217;119;87mtrue color\\033[0m  \\033[48;5;24m 256 colors \\033[0m\\n'
+echo '┌──────────────┬────────┐'
+echo '│ 中文宽字符   │ 128 kB │'
+echo '├──────────────┼────────┤'
+echo '│ vendor.js    │ 640 kB │'
+echo '└──────────────┴────────┘'
+echo '-> => != === >= ✓ ✗ ● █▓▒░ ❯'
+exec bash --norc --noprofile -i
+`
 
 export interface Seeded {
   readonly home: Home
@@ -23,6 +37,7 @@ async function baseHome(name: "empty" | "full", root: string, roveDir: string): 
   await mkdir(bins, { recursive: true })
   await writeFile(join(bins, "scutil"), "#!/bin/sh\necho 'Demo Mac'\n", { mode: 0o755 })
   for (const engine of ["claude", "codex"]) await writeFile(join(bins, engine), STAND_IN, { mode: 0o755 })
+  await writeFile(join(bins, "demo-output"), DEMO_OUTPUT, { mode: 0o755 })
   await writeFixtureWebToken(home.home)
   const version = JSON.parse(await readFile(join(roveDir, "package.json"), "utf8")).version as string
   await writeState(home, {
@@ -32,6 +47,8 @@ async function baseHome(name: "empty" | "full", root: string, roveDir: string): 
     "hints.statusMark.seen": true,
     "hints.termEngine.seen": true,
     "update.notify": "off",
+    "notifications.sound.enabled": false,
+    "notifications.toast.enabled": false,
     "engineCommand.claude": join(bins, "claude"),
     "engineCommand.codex": join(bins, "codex"),
   })
@@ -144,7 +161,7 @@ export async function seedFull(root: string, roveDir: string): Promise<Seeded> {
         "--worktree-name",
         `cmp-${n++}`,
         "--command",
-        engine === "shell" ? SHELL : engine,
+        engine === "shell" ? join(home.home, ".stand-ins", "demo-output") : engine,
         ...(engine === "claude" ? ["--model", MODEL] : []),
         ...(chat.pinned ? ["--pin"] : []),
         "--start",
@@ -205,6 +222,41 @@ printf 'export const encode = (id: number) => id.toString(36)\\nexport const dec
           ).taskId,
         )
     }
+    const split = ["tab-split", "--task-id", ids.get("Compare two builds")!, "--tab", "tab-1", "--action", "open"]
+    api(home, [...split, "--direction", "right", "--leaf", "leaf-1"])
+    api(home, [...split, "--direction", "down"])
+    const viewed = ids.get("Port the CLI to Codex")!
+    api(home, ["tab-new", "--task-id", ids.get("Watch the logs")!, "--kind", "viewport", "--view-task", viewed])
+    const routine = (at: string, args: string[]) => api(home, ["routine-create", "--repo", at, ...args])
+    routine(repos.api, [
+      "--name",
+      "Weekly dependency audit",
+      "--schedule",
+      "0 3 * * SUN",
+      "--script",
+      'echo "0 vulnerabilities found"',
+    ])
+    routine(repos.web, [
+      "--name",
+      "Lint on weekdays",
+      "--schedule",
+      "30 9 * * MON-FRI",
+      "--script",
+      'echo "src/app.tsx:12 unused import"; exit 1',
+    ])
+    routine(repos.api, [
+      "--name",
+      "每周更新日志",
+      "--schedule",
+      "0 10 * * FRI",
+      "--prompt",
+      "写这周的更新日志。\n只写用户看得到的改动。",
+      "--vendor",
+      "claude",
+      "--disabled",
+    ])
+    const { automations } = api(home, ["routine-list"]) as { automations: { id: string; enabled: boolean }[] }
+    for (const one of automations.filter((item) => item.enabled)) api(home, ["routine-run-now", "--id", one.id])
     const store = ids.get("Choose a session store")!
     api(home, [
       "gate-raise",
