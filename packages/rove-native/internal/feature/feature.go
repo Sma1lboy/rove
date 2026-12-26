@@ -115,16 +115,17 @@ type Command struct {
 }
 
 type Registry struct {
-	sidebar  []SidebarSlot
-	pages    []Page
-	panels   []Panel
-	tools    []ToolRenderer
-	controls []ComposerControl
-	areas    []ComposerArea
-	popups   []ComposerPopup
-	drops    []ComposerDrop
-	keyHooks []ComposerKeyHook
-	commands []Command
+	initialPage string
+	sidebar     []SidebarSlot
+	pages       []Page
+	panels      []Panel
+	tools       []ToolRenderer
+	controls    []ComposerControl
+	areas       []ComposerArea
+	popups      []ComposerPopup
+	drops       []ComposerDrop
+	keyHooks    []ComposerKeyHook
+	commands    []Command
 }
 
 func (r *Registry) reserve(kind, id string, seen *map[string]bool) {
@@ -174,6 +175,20 @@ func (r *Registry) DefaultPage() string {
 		return ""
 	}
 	return r.pages[0].ID
+}
+
+func (r *Registry) SetInitialPage(id string) {
+	for _, page := range r.pages {
+		if page.ID == id {
+			r.initialPage = id
+			return
+		}
+	}
+	panic("feature: unknown initial page " + id)
+}
+
+func (r *Registry) InitialPage() string {
+	return r.initialPage
 }
 
 func (r *Registry) Page(id string) (Page, bool) {

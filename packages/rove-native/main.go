@@ -14,9 +14,11 @@ import (
 	"rove-native/internal/i18n"
 	"rove-native/internal/shell"
 	"rove-native/internal/state"
+	"rove-native/internal/theme"
 )
 
 func main() {
+	theme.DisableFontSmoothing()
 	mygo.App.SetLanguages("zh", "en")
 	noFocus := os.Getenv("ROVE_NATIVE_NO_FOCUS") == "1"
 	boot, err := bridge.Bootstrap(os.Getenv)
@@ -45,8 +47,8 @@ func main() {
 	}
 	defer boot.Stop()
 	log.Printf("[rove-native] bridge %s", boot.Config.URL)
-	app := state.New(boot.Config, os.Getenv("ROVE_NATIVE_LOCALE"))
 	reg := features.New()
+	app := state.New(boot.Config, os.Getenv("ROVE_NATIVE_LOCALE"), reg.InitialPage())
 	mygo.App.WhenReady(func() {
 		win := mygo.NewWindow(mygo.WindowOptions{
 			Title:         "Rove",

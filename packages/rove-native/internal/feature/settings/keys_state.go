@@ -61,6 +61,7 @@ type keysState struct {
 	mu         sync.Mutex
 	started    bool
 	loading    bool
+	pending    bool
 }
 
 func keysFor(m *model) *keysState {
@@ -107,32 +108,38 @@ func (k *keysState) onOpen() {
 func (k *keysState) load() {
 	k.mu.Lock()
 	if k.loading {
+		k.pending = true
 		k.mu.Unlock()
 		return
 	}
 	k.loading = true
 	k.mu.Unlock()
-	defer func() {
-		k.mu.Lock()
-		k.loading = false
-		k.mu.Unlock()
-	}()
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	var data kbData
-	err := k.app.Client.Request(ctx, "keybindings.get", nil, &data)
-	k.app.Post(func() {
-		if err != nil {
-			if k.loaded.Peek() == 0 {
-				k.err.Set(errorText(err))
-				k.loaded.Set(2)
+	for {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		var data kbData
+		err := k.app.Client.Request(ctx, "keybindings.get", nil, &data)
+		cancel()
+		k.app.Post(func() {
+			if err != nil {
+				if k.loaded.Peek() == 0 {
+					k.err.Set(errorText(err))
+					k.loaded.Set(2)
+				}
+				return
 			}
+			k.data.Set(data)
+			k.err.Set("")
+			k.loaded.Set(1)
+		})
+		k.mu.Lock()
+		if !k.pending {
+			k.loading = false
+			k.mu.Unlock()
 			return
 		}
-		k.data.Set(data)
-		k.err.Set("")
-		k.loaded.Set(1)
-	})
+		k.pending = false
+		k.mu.Unlock()
+	}
 }
 
 func (k *keysState) toast(message string) {
