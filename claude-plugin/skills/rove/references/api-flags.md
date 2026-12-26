@@ -320,11 +320,11 @@ worktree-write    --task-id(REQ) --path(REQ) --text(REQ) --more --staged --offse
 publish           --task-id(REQ) --remote
 pr-attach         --url(REQ) --task-id
 add               --repo(REQ) --clone --fork --workspace{layerfs} --workspace-on
-                  --sandbox{e2b} --engine-there --allow-fork --parent --no-parent
-                  --no-worktree --handoff-from --no-dispatcher --isolate-in --title
-                  --branch --base-branch --base-for --worktree-name --command --effort
-                  --model --profile --count --agents <claude:2,codex:1>
-                  --agent-models <claude=opus,codex=gpt-5.2>
+                  --sandbox{e2b|daytona} --sandbox-size{small|medium|large} --engine-there
+                  --allow-fork --parent --no-parent --no-worktree --handoff-from
+                  --no-dispatcher --isolate-in --title --branch --base-branch --base-for
+                  --worktree-name --command --effort --model --profile --count
+                  --agents <claude:2,codex:1> --agent-models <claude=opus,codex=gpt-5.2>
                   --agent-efforts <claude=high,codex=xhigh> --group-id
                   --status{backlog|in_progress|in_review|done|canceled|error}(backlog)
                   --pin --require-report --expect-report --activate(false) --worktree-only
