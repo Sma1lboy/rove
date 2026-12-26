@@ -1,5 +1,6 @@
 import type { RenderCell, RenderColor, RenderFrame, RenderRow, ViewportSnapshot } from "@gespenst/core/headless"
 import { createBackgroundPainter } from "./bg-painters.ts"
+import { CANVAS_2D } from "./canvas-2d.ts"
 import { drawBlockOrPowerlineGlyph } from "./glyphs-block.ts"
 import { drawBoxDrawingGlyph } from "./glyphs-box.ts"
 import type { RenderMetrics, RendererBackend } from "./protocol.ts"
@@ -135,7 +136,7 @@ export class GhosttyRenderer {
     private metrics: RenderMetrics,
     initialBg: RenderColor,
   ) {
-    const ctx = textCanvas.getContext("2d", { alpha: true })
+    const ctx = textCanvas.getContext("2d", { ...CANVAS_2D, alpha: true })
     if (!ctx) throw new Error("No 2D text context")
     this.text = ctx
     this.resize(metrics)
