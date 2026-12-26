@@ -26,6 +26,15 @@ test("24 hours or more away adds the weekday, and a week or more away the date",
   expect(nextRunLabel(new Date(2027, 0, 16, 10, 0), now)).toBe("1月16日 10:00")
 })
 
+test("a next run 180 days or more away says which year", () => {
+  const edge = now + 180 * DAY
+  expect(nextRunLabel(edge - 1, now)).toBe(`${day(edge - 1)} ${clock(edge - 1)}`)
+  expect(nextRunLabel(edge, now)).toBe(`${day(edge)}, 2027 ${clock(edge)}`)
+  locale.set("zh")
+  expect(nextRunLabel(edge - 1, now)).toBe(`${day(edge - 1)} ${clock(edge - 1)}`)
+  expect(nextRunLabel(edge, now)).toBe(`2027年${day(edge)} ${clock(edge)}`)
+})
+
 test("the routine row keeps a near run to its clock on one line, with the date for screen readers and hover", () => {
   const at = new Date(Date.now() + 2 * HOUR)
   const iso = at.toISOString()

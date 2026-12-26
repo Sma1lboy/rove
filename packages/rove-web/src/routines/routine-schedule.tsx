@@ -13,7 +13,7 @@ import { useRef, useState } from "react"
 import type { BridgeClient } from "../bridge.ts"
 import { t } from "../i18n/index.ts"
 import { useRemembered } from "../lib/remembered.ts"
-import { sundayBasedWeekday, weekdayDayClock } from "../lib/when.ts"
+import { needsYear, sundayBasedWeekday, weekdayDayClock } from "../lib/when.ts"
 import { capital, capitalOr, useCopy, useCronTranslate } from "../mods/pages-kit.ts"
 import { ChipRow } from "../ui/controls/chip-row.tsx"
 import { FIELD, FIELD_LABEL, chipClass } from "../ui/controls/form.ts"
@@ -49,7 +49,7 @@ export function nextRunText(
   const away = zone && zone.timeZone !== Intl.DateTimeFormat().resolvedOptions().timeZone
   return [
     at - Date.now() < 86_400_000 ? capital(when(iso)) : null,
-    weekdayDayClock(at, zone?.timeZone),
+    weekdayDayClock(at, zone?.timeZone, needsYear(at)),
     away ? t("routineForm.otherClock", { computer: zone.computer }) : null,
   ]
     .filter(Boolean)
@@ -216,7 +216,7 @@ export function ScheduleField(props: {
           {said && <span className="text-foreground">{`${said}. `}</span>}
           {runs &&
             t(props.paused ? "routineForm.nextPaused" : "routineForm.next", {
-              runs: runs.map((at) => weekdayDayClock(at, answer.value?.timeZone)).join(" · "),
+              runs: runs.map((at) => weekdayDayClock(at, answer.value?.timeZone, needsYear(at))).join(" · "),
             })}
           {runs && <br />}
           {answer.value
