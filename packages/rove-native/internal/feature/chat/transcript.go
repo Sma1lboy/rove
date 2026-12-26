@@ -26,6 +26,7 @@ type Tool struct {
 type RawEntry struct {
 	Index     int
 	Role      string
+	Ref       string
 	Text      string
 	Thought   string
 	Timestamp string
@@ -213,7 +214,7 @@ func convertMessage(msg bridge.RawMessage, index int) (RawEntry, bool) {
 	if len(texts) == 0 && len(tools) == 0 {
 		return RawEntry{}, false
 	}
-	return RawEntry{Index: index, Role: msg.Role, Text: strings.Join(texts, "\n\n"), Timestamp: msg.Timestamp, Tools: tools}, true
+	return RawEntry{Index: index, Role: msg.Role, Ref: msg.Ref, Text: strings.Join(texts, "\n\n"), Timestamp: msg.Timestamp, Tools: tools}, true
 }
 
 func outputText(raw json.RawMessage, fallback string) string {

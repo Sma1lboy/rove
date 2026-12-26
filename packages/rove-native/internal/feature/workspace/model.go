@@ -23,6 +23,7 @@ type Hooks struct {
 	TerminalSize      func(app *state.App, taskID, tabID, leafID string) (cols, rows int, ok bool)
 	TerminalKeys      func(app *state.App, fn func(mods ui.Modifiers, key ui.Key) bool)
 	TerminalFocusHook func(app *state.App, fn func(taskID, tabID, leafID string))
+	TerminalQuote     func(app *state.App)
 	TerminalReattach  func(app *state.App, taskID, tabID, leafID string)
 	PanelButtons      func(app *state.App, r *feature.Registry, bot bool)
 	ChatComposer      func(app *state.App, r *feature.Registry, taskID, tabID string, focused func() bool)
@@ -104,11 +105,17 @@ type Model struct {
 
 	tasks map[string]*taskState
 
-	mu       sync.Mutex
-	ratios   map[string]*ui.Signal[[]float32]
-	leafMem  map[string]leafMem
-	keysOnce bool
-	notified string
+	mu              sync.Mutex
+	ratios          map[string]*ui.Signal[[]float32]
+	SidebarRev      *ui.Signal[int]
+	sidebarTabs     map[string][]Tab
+	sidebarTried    map[string]bool
+	sidebarFetching bool
+	ModPanes        *ui.Signal[[]ModPane]
+	modsAsked       bool
+	leafMem         map[string]leafMem
+	keysOnce        bool
+	notified        string
 
 	HoverTab *ui.Signal[string]
 	Toast    *ui.Signal[string]
@@ -161,6 +168,10 @@ func newModel(app *state.App, r *feature.Registry) *Model {
 		tasks:        map[string]*taskState{},
 		ratios:       map[string]*ui.Signal[[]float32]{},
 		leafMem:      map[string]leafMem{},
+		SidebarRev:   ui.NewSignal(0),
+		sidebarTabs:  map[string][]Tab{},
+		sidebarTried: map[string]bool{},
+		ModPanes:     ui.NewSignalFunc([]ModPane(nil), modPanesEqual),
 		HoverTab:     ui.NewSignal(""),
 		Toast:        ui.NewSignal(""),
 		RenameOpen:   ui.NewSignal(false),
@@ -180,17 +191,28 @@ func newModel(app *state.App, r *feature.Registry) *Model {
 			return
 		}
 		m.dispatch(func() {
+			changed := false
 			for _, id := range p.TaskIDs {
+				delete(m.sidebarTabs, id)
+				delete(m.sidebarTried, id)
+				changed = true
 				ts := m.tasks[id]
 				if ts == nil {
 					continue
 				}
 				m.refreshTask(ts, true)
 			}
+			if changed {
+				m.SidebarRev.Set(m.SidebarRev.Peek() + 1)
+			}
 		})
 	})
 	app.Client.OnOpen(func() {
 		m.dispatch(func() {
+			m.sidebarTried = map[string]bool{}
+			m.sidebarTabs = map[string][]Tab{}
+			m.SidebarRev.Set(m.SidebarRev.Peek() + 1)
+			m.modsAsked = false
 			for _, ts := range m.tasks {
 				m.refreshTask(ts, true)
 			}
@@ -288,6 +310,9 @@ func (m *Model) enterTask(ts *taskState) {
 		}
 		if m.hooks.TerminalFocusHook != nil {
 			m.hooks.TerminalFocusHook(m.app, m.onTerminalFocus)
+		}
+		if m.hooks.TerminalQuote != nil {
+			m.hooks.TerminalQuote(m.app)
 		}
 	}
 	if len(ts.tabs) > 0 {

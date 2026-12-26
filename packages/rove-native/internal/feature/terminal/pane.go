@@ -30,18 +30,23 @@ type pane struct {
 	s      *tabSession
 	focus  func() bool
 
-	Phase        *ui.Signal[Phase]
-	Notice       *ui.Signal[Notice]
-	Tail         *ui.Signal[[]string]
-	Held         *ui.Signal[Held]
-	Term         *ui.Signal[*myterm.Terminal]
-	EngineExited *ui.Signal[bool]
-	SearchOpen   *ui.Signal[bool]
-	SearchQuery  *ui.Signal[string]
-	SearchStatus *ui.Signal[myterm.SearchStatus]
-	Scrolled     *ui.Signal[int]
-	Focused      *ui.Signal[bool]
-	Reopening    *ui.Signal[bool]
+	Phase         *ui.Signal[Phase]
+	Notice        *ui.Signal[Notice]
+	Tail          *ui.Signal[[]string]
+	Held          *ui.Signal[Held]
+	Term          *ui.Signal[*myterm.Terminal]
+	EngineExited  *ui.Signal[bool]
+	SearchOpen    *ui.Signal[bool]
+	SearchQuery   *ui.Signal[string]
+	SearchStatus  *ui.Signal[myterm.SearchStatus]
+	Scrolled      *ui.Signal[int]
+	Focused       *ui.Signal[bool]
+	Reopening     *ui.Signal[bool]
+	TabKind       *ui.Signal[string]
+	Failure       *ui.Signal[*StartFailure]
+	RateLimited   *ui.Signal[float64]
+	RateDismiss   *ui.Signal[float64]
+	QuoteSelected *ui.Signal[bool]
 
 	palette     theme.Palette
 	ready       bool
@@ -91,26 +96,31 @@ func newPane(app *state.App, taskID, tabID, leafID string, focus func() bool) *p
 	}
 	leaf := normLeaf(leafID)
 	p := &pane{
-		m:            m,
-		app:          app,
-		taskID:       taskID,
-		tabID:        tabID,
-		leaf:         leaf,
-		key:          paneKey{taskID, tabID, leaf},
-		focus:        focus,
-		Phase:        ui.NewSignal(phase),
-		Notice:       ui.NewSignal(Notice{}),
-		Tail:         ui.NewSignalFunc([]string(nil), slices.Equal),
-		Held:         ui.NewSignal(Held{}),
-		Term:         ui.NewSignal[*myterm.Terminal](nil),
-		EngineExited: ui.NewSignal(false),
-		SearchOpen:   ui.NewSignal(false),
-		SearchQuery:  ui.NewSignal(""),
-		SearchStatus: ui.NewSignal(myterm.SearchStatus{}),
-		Scrolled:     ui.NewSignal(0),
-		Focused:      ui.NewSignal(false),
-		Reopening:    ui.NewSignal(false),
-		palette:      app.Palette.Peek(),
+		m:             m,
+		app:           app,
+		taskID:        taskID,
+		tabID:         tabID,
+		leaf:          leaf,
+		key:           paneKey{taskID, tabID, leaf},
+		focus:         focus,
+		Phase:         ui.NewSignal(phase),
+		Notice:        ui.NewSignal(Notice{}),
+		Tail:          ui.NewSignalFunc([]string(nil), slices.Equal),
+		Held:          ui.NewSignal(Held{}),
+		Term:          ui.NewSignal[*myterm.Terminal](nil),
+		EngineExited:  ui.NewSignal(false),
+		SearchOpen:    ui.NewSignal(false),
+		SearchQuery:   ui.NewSignal(""),
+		SearchStatus:  ui.NewSignal(myterm.SearchStatus{}),
+		Scrolled:      ui.NewSignal(0),
+		Focused:       ui.NewSignal(false),
+		Reopening:     ui.NewSignal(false),
+		TabKind:       ui.NewSignal(""),
+		Failure:       ui.NewSignal[*StartFailure](nil),
+		RateLimited:   ui.NewSignal(float64(0)),
+		RateDismiss:   ui.NewSignal(float64(0)),
+		QuoteSelected: ui.NewSignal(false),
+		palette:       app.Palette.Peek(),
 	}
 	if taskID != "" {
 		s := m.session(taskID)
@@ -293,8 +303,22 @@ func (p *pane) showTabsFailed(msg string) {
 
 func (p *pane) applyTab(tab Tab) {
 	mainLeaf := p.leaf == ""
+	p.TabKind.Set(tab.Kind)
+	var failure *StartFailure
+	if tab.Exit != nil {
+		failure = tab.Exit.Failure
+	}
+	p.Failure.Set(failure)
+	var rate float64
+	if tab.Kind == "engine" && tab.Status != nil && tab.Status.Reason == "rate_limited" {
+		rate = tab.Status.Since
+		if rate == 0 {
+			rate = 1
+		}
+	}
+	p.RateLimited.Set(rate)
 	if mainLeaf {
-		p.EngineExited.Set(tab.EngineAlive != nil && !*tab.EngineAlive)
+		p.EngineExited.Set(tab.Kind == "engine" && tab.EngineAlive != nil && !*tab.EngineAlive)
 	}
 	if !mainLeaf && !tab.HasLeaf(p.leaf) {
 		p.teardownTerm()
@@ -456,6 +480,12 @@ func (p *pane) openTabLive(tab Tab) {
 		Scrollback:    terminalScrollback(p.app.Prefs.Peek()),
 		Cursor:        terminalCursor(p.app.Prefs.Peek()),
 		NoBlink:       !p.app.Prefs.Peek().TermCursorBlink,
+		OnSelectionChange: func(st myterm.SelectionState) {
+			if p.closed || p.parked {
+				return
+			}
+			p.QuoteSelected.Set(st.Selected && !st.Selecting)
+		},
 		OnSearch: func(st myterm.SearchStatus) {
 			if p.closed || p.parked {
 				return

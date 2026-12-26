@@ -2,6 +2,7 @@ package shell
 
 import (
 	"fmt"
+	"math"
 	"sync"
 	"time"
 
@@ -410,12 +411,7 @@ func panelButtons(app *state.App, panels []feature.Panel) {
 }
 
 func panelButtonsFor(app *state.App, panels []feature.Panel, bot bool) {
-	if !bot {
-		iconButton(app, "panel:chat", "message-circle",
-			func() string { return i18n.T("shell.panelChat") },
-			func() bool { return app.RightPanel.Get() == "" },
-			func() { app.RightPanel.Set("") })
-	} else {
+	if bot {
 		iconButton(app, "panel:new-conversation", "message-plus",
 			func() string { return i18n.T("bots.newConversation") }, nil,
 			func() {
@@ -532,20 +528,133 @@ func historyButton(app *state.App, key, iconName, labelKey string, dir int) ui.E
 	})
 }
 
+const (
+	workingBorderWidth   float32 = 1.5
+	workingBorderCycleMs int64   = 3000
+	workingBorderFrame           = 50 * time.Millisecond
+)
+
+func selectedTaskRunningPeek(app *state.App) bool {
+	id := app.Selected.Peek()
+	for _, task := range app.Tasks.Peek() {
+		if task.ID == id {
+			return task.RowStatus != nil && task.RowStatus.Kind == "running"
+		}
+	}
+	return false
+}
+
+func workingBorderActive(app *state.App, reg *feature.Registry) bool {
+	if !chatPageActive(app, reg) {
+		return false
+	}
+	id := app.Selected.Get()
+	for _, task := range app.Tasks.Get() {
+		if task.ID == id {
+			return task.RowStatus != nil && task.RowStatus.Kind == "running"
+		}
+	}
+	return false
+}
+
+func workingBorderBox(app *state.App, ctx *ui.Context) ui.Element {
+	return ui.Box().PassThrough(true).Style(
+		s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0), s.ZIndex(5),
+	).Draw(func(p *ui.Painter, r ui.Rect) {
+		workingBorderDraw(p, r, app, ctx)
+	})
+}
+
+func workingBorderColor(accent, partner s.Color, pos, phase float32) s.Color {
+	wave := 0.5 - 0.5*float32(math.Cos(2*math.Pi*float64(pos*3-phase)))
+	return accent.Mix(partner, wave*0.85)
+}
+
+func colorGap(a, b s.Color) int {
+	d := int(a.R) - int(b.R)
+	if d < 0 {
+		d = -d
+	}
+	g := int(a.G) - int(b.G)
+	if g < 0 {
+		g = -g
+	}
+	bl := int(a.B) - int(b.B)
+	if bl < 0 {
+		bl = -bl
+	}
+	return d + g + bl
+}
+
+func workingBorderDraw(p *ui.Painter, r ui.Rect, app *state.App, ctx *ui.Context) {
+	if r.W < 4 || r.H < 4 || !selectedTaskRunningPeek(app) {
+		return
+	}
+	pref := app.Prefs.Peek()
+	pal := app.Palette.Peek()
+	accent := pal.Accent
+	partner := pal.Info
+	if !partner.IsSet() || colorGap(accent, partner) < 24 {
+		partner = pal.Success
+	}
+	if !partner.IsSet() || colorGap(accent, partner) < 24 {
+		partner = pal.Warning
+	}
+	hidden := ctx != nil && ctx.WindowHidden().Peek()
+	visible := !r.Intersect(p.Visible()).Empty()
+	animated := pref.WorkingBorder != "still" && !p.ReduceMotion()
+	var phase float32
+	if animated {
+		phase = float32(float64(p.Now().UnixMilli()%workingBorderCycleMs) / float64(workingBorderCycleMs))
+	}
+	const stopCount = 12
+	var stops [stopCount]ui.GradientStop
+	fillSide := func(rect ui.Rect, angle, from, to float32) {
+		for i := range stops {
+			t := float32(i) / float32(stopCount-1)
+			pos := from + (to-from)*t
+			stops[i] = ui.GradientStop{
+				Color: workingBorderColor(accent, partner, pos, phase),
+				At:    t,
+			}
+		}
+		p.FillGradient(rect, ui.LinearGradient{Stops: stops[:]}, 0)
+	}
+	w := workingBorderWidth
+	x, y := r.X, r.Y
+	right := r.X + r.W - w
+	bottom := r.Y + r.H - w
+	fillSide(ui.Rect{X: x, Y: y, W: r.W, H: w}, 90, 0, 0.25)
+	fillSide(ui.Rect{X: right, Y: y + w, W: w, H: r.H - 2*w}, 180, 0.25, 0.5)
+	fillSide(ui.Rect{X: x, Y: bottom, W: r.W, H: w}, 270, 0.5, 0.75)
+	fillSide(ui.Rect{X: x, Y: y + w, W: w, H: r.H - 2*w}, 0, 0.75, 1)
+	if animated && visible && !hidden {
+		p.RepaintAfter(workingBorderFrame)
+	}
+}
+
 func mainPane(app *state.App, reg *feature.Registry, panels []feature.Panel, bar *ui.Signal[ui.TitleBar]) {
+	ctx := ui.Current()
 	ui.Column().Style(
-		s.Grow(1), s.MinHeight(0), s.Width(s.Fill),
+		s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Position(s.Relative),
 		s.Background(func() s.Color { return app.Palette.Get().Paper }),
 	).Children(func() {
 		ui.Show(func() bool { return chatPageActive(app, reg) && !wksp.TabStripVisible(app, reg) }, func() {
 			SessionHeaderRow(app, reg, bar)
 		}, func() {})
-		for _, page := range reg.Pages() {
-			p := page
-			ui.Show(func() bool { return activePage(app, reg) == p.ID && p.VisibleFor(app) }, func() {
-				p.View(app, reg)
-			}, func() {})
-		}
+		ui.Column().Style(
+			s.Grow(1), s.MinHeight(0), s.Width(s.Fill),
+		).Children(func() {
+			for _, page := range reg.Pages() {
+				p := page
+				ui.Show(func() bool { return activePage(app, reg) == p.ID && p.VisibleFor(app) }, func() {
+					p.View(app, reg)
+				}, func() {})
+			}
+		})
+		ui.Show(func() bool { return workingBorderActive(app, reg) }, func() {
+			workingBorderBox(app, ctx)
+		}, func() {})
 	})
 }
 

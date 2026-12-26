@@ -11,6 +11,7 @@ import (
 
 	"rove-native/internal/i18n"
 	"rove-native/internal/state"
+	"rove-native/internal/theme"
 )
 
 func init() {
@@ -154,6 +155,7 @@ func (cs *connectorsState) act(op string, args map[string]any, done func(ok bool
 }
 
 func connectorsView(app *state.App, m *model) {
+	sz := typeScale(app)
 	cs := connectorsFor(m)
 	if c := ui.Current(); c != nil {
 		cs.ctx = c
@@ -206,7 +208,7 @@ func connectorsView(app *state.App, m *model) {
 			ui.Show(func() bool { return len(rows()) == 0 }, func() {
 				ui.Row().Style(s.Width(s.Fill), s.Padding(10, 14)).Children(func() {
 					ui.Text(tr("settings.connectors.empty")).Style(
-						s.FontSize(12),
+						s.FontSize(sz.Meta),
 						s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 					)
 				})
@@ -227,6 +229,7 @@ func connectorsView(app *state.App, m *model) {
 }
 
 func connectorsGithubRow(app *state.App, cs *connectorsState) {
+	sz := typeScale(app)
 	gh := cs.gh
 	probe := func() githubProbe { return gh.data.Get() }
 	statusText := func() string {
@@ -309,7 +312,7 @@ func connectorsGithubRow(app *state.App, cs *connectorsState) {
 				if login := st.Login; login != nil && (login.State == "pending" || login.State == "syncing") {
 					if login.State == "syncing" {
 						ui.Text(tr("settings.connectors.githubSyncing")).Style(
-							s.FontSize(12),
+							s.FontSize(sz.Meta),
 							s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 						)
 					}
@@ -348,12 +351,12 @@ func connectorsGithubRow(app *state.App, cs *connectorsState) {
 				}
 				return tf("settings.connectors.githubOpenUrl", "url", st.Login.URL)
 			}).Style(
-				s.FontSize(12), s.Wrap(true),
+				s.FontSize(sz.Meta), s.Wrap(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Accent }),
 			)
 			ui.Row().Style(s.Align(s.Center), s.Gap(6)).Children(func() {
 				ui.Text(tr("settings.connectors.githubCode")).Style(
-					s.FontSize(11.5),
+					s.FontSize(sz.Meta),
 					s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 				)
 				ui.Box().Style(
@@ -368,7 +371,7 @@ func connectorsGithubRow(app *state.App, cs *connectorsState) {
 						}
 						return st.Login.Code
 					}).Style(
-						s.Font("monospace"), s.FontSize(12), s.FontWeight(s.Medium),
+						s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.FontWeight(s.Medium),
 						s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 					)
 				})
@@ -388,7 +391,7 @@ func connectorsGithubRow(app *state.App, cs *connectorsState) {
 				login := st.Login
 				return tf("settings.connectors.chatConnectFailed", "message", login.Error)
 			}).Style(
-				s.FontSize(12), s.Wrap(true),
+				s.FontSize(sz.Meta), s.Wrap(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Error }),
 			)
 		})

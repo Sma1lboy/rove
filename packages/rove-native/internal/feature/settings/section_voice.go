@@ -192,6 +192,7 @@ func voiceView(app *state.App, m *model) {
 }
 
 func voiceBody(app *state.App, st *voiceState) {
+	sz := typeScale(app)
 	status := func() voiceStatus { return st.load.data.Get() }
 	setup := func() *voiceSetup { return status().Setup }
 	if st.load.data.Peek().Setup == nil {
@@ -203,7 +204,7 @@ func voiceBody(app *state.App, st *voiceState) {
 			model = i18n.T("settings.voice.unavailable")
 		}
 		ui.Text(func() string { return model }).Style(
-			s.FontSize(13), s.Wrap(true),
+			s.FontSize(sz.Body), s.Wrap(true),
 			s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 		)
 		return
@@ -422,7 +423,7 @@ func voiceBody(app *state.App, st *voiceState) {
 						current := sp.LocalInstalled && (sp.LocalModel == "" || sp.LocalModel == st.localModel.Peek())
 						if sp.Install.Phase == "running" {
 							ui.Text(tr("settings.voice.installing")).Style(
-								s.FontSize(12),
+								s.FontSize(sz.Meta),
 								s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 							)
 						} else if current {
@@ -459,7 +460,7 @@ func voiceBody(app *state.App, st *voiceState) {
 				field := func(labelKey, key string, sig *ui.Signal[string], placeholder func() string, secret bool) {
 					ui.Column().Style(s.Width(s.Fill), s.Gap(3)).Children(func() {
 						ui.Text(tr(labelKey)).Style(
-							s.FontSize(11.5),
+							s.FontSize(sz.Meta),
 							s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 						)
 						input := ui.TextInput(sig)
@@ -525,7 +526,7 @@ func voiceBody(app *state.App, st *voiceState) {
 
 	ui.Show(func() bool { return st.err.Get() != "" }, func() {
 		ui.Text(func() string { return st.err.Get() }).Style(
-			s.FontSize(12), s.Wrap(true),
+			s.FontSize(sz.Meta), s.Wrap(true),
 			s.TextColor(func() s.Color { return app.Palette.Get().Error }),
 		)
 	}, func() {})

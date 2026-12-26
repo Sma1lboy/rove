@@ -228,26 +228,25 @@ func (sc *composerState) anyMenuOpen() bool {
 	return sc.engineOpen.Peek() || sc.contextOpen.Peek() || sc.modeOpen.Peek() || sc.open.Peek()
 }
 
-func engineChipFace(app *state.App, h feature.ComposerHandle, info, peek func() sessionModelInfo, active func() bool) {
-	_ = h
-	_ = info
-	_ = active
-	ic := peek().Icon
-	if ic.img != nil {
-		src := ic.img
-		ui.Image(func() ui.ImageSource { return src }).Fit(ui.Contain).Style(
-			s.Width(16), s.Height(16), s.NoShrink(true),
-		)
-		return
-	}
-	if ic.svg != nil {
-		ui.Image(ic.svg).Fit(ui.Contain).Style(
-			s.Width(16), s.Height(16), s.NoShrink(true),
-			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
-		)
-		return
-	}
-	ui.Box().Style(s.Width(16), s.Height(16), s.NoShrink(true))
+func engineChipFace(app *state.App, info func() sessionModelInfo) {
+	ui.Dynamic(func() {
+		ic := info().Icon
+		if ic.img != nil {
+			src := ic.img
+			ui.Image(func() ui.ImageSource { return src }).Fit(ui.Contain).Style(
+				s.Width(16), s.Height(16), s.NoShrink(true),
+			)
+			return
+		}
+		if ic.svg != nil {
+			ui.Image(ic.svg).Fit(ui.Contain).Style(
+				s.Width(16), s.Height(16), s.NoShrink(true),
+				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+			)
+			return
+		}
+		ui.Box().Style(s.Width(16), s.Height(16), s.NoShrink(true))
+	})
 }
 
 func engineChip(app *state.App, h feature.ComposerHandle) {
@@ -258,7 +257,6 @@ func engineChip(app *state.App, h feature.ComposerHandle) {
 		return info.Loaded && (info.Engine != "" || info.Model != "")
 	}, func() {
 		info := func() sessionModelInfo { return sc.modelSig.Get() }
-		peek := func() sessionModelInfo { return sc.modelSig.Peek() }
 		active := func() bool { return sc.engineOpen.Get() }
 		title := func() string {
 			return i18n.T("composer.engineTitle") + ": " + engineSummary(app, h.TaskID(), info())
@@ -280,7 +278,7 @@ func engineChip(app *state.App, h feature.ComposerHandle) {
 					sc.engineOpen.Set(true)
 				}).
 				Style(chipStyle(app, active)).Children(func() {
-				engineChipFace(app, h, info, peek, active)
+				engineChipFace(app, info)
 			})
 			ui.PopoverBase(btn, sc.engineOpen, func(panel ui.Element) {
 				popoverPanel(app, panel)
@@ -315,7 +313,7 @@ func engineChip(app *state.App, h feature.ComposerHandle) {
 			}, ui.Placement{Side: ui.SideTop, Align: s.End, Offset: 6})
 		}, func() {
 			ui.Box().Style(chipStyle(app, active)).Role(ui.RoleStatus).Label(title).Children(func() {
-				engineChipFace(app, h, info, peek, active)
+				engineChipFace(app, info)
 			})
 		})
 	}, func() {})
