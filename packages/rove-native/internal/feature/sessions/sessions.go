@@ -14,7 +14,6 @@ import (
 	"rove-native/internal/avatar"
 	"rove-native/internal/bridge"
 	"rove-native/internal/feature"
-	"rove-native/internal/feature/continuechat"
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
 	"rove-native/internal/keys"
@@ -99,8 +98,17 @@ func View(app *state.App, reg *feature.Registry) {
 	change := func(sort SortMode, group GroupMode) {
 		changeModes(app, ctx, sortSig, groupSig, sort, group, &userChanged)
 	}
-	a := newActions(app, ctx, collapsed)
-	items := func() []Item {
+	a := &actions{app: app, collapsed: collapsed}
+	var items func() []Item
+	shownProjects := func() (repos []string) {
+		for _, it := range items() {
+			if it.Kind == KindGroup && it.Repo != "" && !it.Bots && !it.Ungrouped {
+				repos = append(repos, it.Repo)
+			}
+		}
+		return repos
+	}
+	items = func() []Item {
 		tasks := app.Tasks.Get()
 		peekFolded := app.Prefs.Get().RailFoldShowsActive
 		openID := ""
@@ -120,14 +128,14 @@ func View(app *state.App, reg *feature.Registry) {
 		recapSection(app)
 		list := ui.List(items, func(it Item) string { return it.Key }, func(it Item, _ ui.ListRow) {
 			if it.Kind == KindGroup {
-				groupRow(app, reg, it, collapsed, canNewSession, change)
+				groupRow(app, reg, it, collapsed, canNewSession, change, shownProjects)
 				return
 			}
 			if it.Kind == KindPane {
 				paneRow(app, it, reg, sessionType(app))
 				return
 			}
-			taskRow(app, ctx, it, collapsed, engines, faces, a)
+			taskRow(app, reg, ctx, it, collapsed, engines, faces, a)
 		}).EstimatedRowHeight(32).Overscan(4).Label(func() string { return i18n.T("sessions.listLabel") }).Style(
 			s.Grow(1), s.MinHeight(0), s.Width(s.Fill),
 		).Scrollbars(false).Children(func() {
@@ -142,8 +150,6 @@ func View(app *state.App, reg *feature.Registry) {
 			list.Focus()
 		})
 	})
-	renameDialog(a)
-	continuechat.Dialogs(app)
 }
 
 func groupLabel(mode GroupMode) string {
@@ -172,7 +178,7 @@ func sortLabel(mode SortMode) string {
 	}
 }
 
-func groupRow(app *state.App, reg *feature.Registry, it Item, collapsed *ui.Signal[map[string]bool], canNewSession bool, change func(SortMode, GroupMode)) {
+func groupRow(app *state.App, reg *feature.Registry, it Item, collapsed *ui.Signal[map[string]bool], canNewSession bool, change func(SortMode, GroupMode), shown func() []string) {
 	group := it.Group
 	sz := sessionType(app)
 	hovered := ui.NewSignal(false)
@@ -215,7 +221,14 @@ func groupRow(app *state.App, reg *feature.Registry, it Item, collapsed *ui.Sign
 		}
 		return p.Muted
 	}
-	ui.Box().Style(
+	row := ui.Box()
+	switch {
+	case it.Ungrouped:
+		row.ContextMenu(ungroupedMenu(app))
+	case !it.Bots && it.Repo != "":
+		row.ContextMenu(projectMenu(app, it.Repo, it.Label, shown))
+	}
+	row.Style(
 		s.Height(float32(it.Height)), s.Padding(0),
 		s.PaddingTop(float32(it.Top)), s.PaddingBottom(4), s.PaddingLeft(8), s.PaddingRight(8),
 		s.Cursor(s.CursorPointer),
@@ -273,7 +286,7 @@ func groupRow(app *state.App, reg *feature.Registry, it Item, collapsed *ui.Sign
 					s.Cursor(s.CursorPointer), s.Background(hoverBg),
 					s.Opacity(visible),
 				).PopoverMenuButton(func(m *ui.Menu) {
-					m.Submenu(groupLabel(GroupProject), func(m *ui.Menu) {
+					m.Submenu(i18n.T("sessions.groupBy"), func(m *ui.Menu) {
 						for _, mode := range groupOrder {
 							md := mode
 							m.Item(groupLabel(md)).Checked(modesFor(app).group == md).OnClick(func() {
@@ -299,7 +312,9 @@ func groupRow(app *state.App, reg *feature.Registry, it Item, collapsed *ui.Sign
 						s.Width(20), s.Height(20), s.Radius(999), s.Align(s.Center), s.Justify(s.Center),
 						s.Cursor(s.CursorPointer), s.Background(hoverBg),
 						s.Opacity(visible),
-					).OnClick(func() { app.Page.Set("new-session") }).
+					).OnClick(func() {
+						feature.OpenNewSession(app, state.NewSessionSeed{Repo: it.Repo, Ungrouped: it.Ungrouped})
+					}).
 						Key("group-add:" + group).Role(ui.RoleButton).
 						Label(func() string { return i18n.T("sessions.newTask") }).
 						Tooltip(func() string { return i18n.T("sessions.newTask") }).Children(func() {
@@ -311,7 +326,7 @@ func groupRow(app *state.App, reg *feature.Registry, it Item, collapsed *ui.Sign
 	})
 }
 
-func taskRow(app *state.App, ctx *ui.Context, it Item, collapsed *ui.Signal[map[string]bool], engines *ui.Signal[engineIcons], faces *ui.Signal[botFaces], a *actions) {
+func taskRow(app *state.App, reg *feature.Registry, ctx *ui.Context, it Item, collapsed *ui.Signal[map[string]bool], engines *ui.Signal[engineIcons], faces *ui.Signal[botFaces], a *actions) {
 	sz := sessionType(app)
 	find := func() (bridge.TaskRow, bool) {
 		for _, t := range app.Tasks.Get() {
@@ -378,7 +393,7 @@ func taskRow(app *state.App, ctx *ui.Context, it Item, collapsed *ui.Signal[map[
 				}
 				return s.Transparent
 			}),
-		).OnHover(hovered.Set).ContextMenu(taskMenu(app, a, it)).
+		).OnHover(hovered.Set).ContextMenu(taskMenu(app, reg, a, it)).
 			OnClick(func() {
 				app.Select(it.ID)
 				keys.FocusSurface(app, keys.SurfaceSidebar)

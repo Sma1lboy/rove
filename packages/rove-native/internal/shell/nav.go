@@ -10,6 +10,7 @@ import (
 
 	"rove-native/internal/desktop"
 	"rove-native/internal/feature"
+	"rove-native/internal/feature/update"
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
 	"rove-native/internal/keys"
@@ -164,6 +165,7 @@ func brandHead(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar
 				)
 			})
 		}
+		update.Chip(app)
 		ui.Show(func() bool { return bar.Get().Height == 0 }, func() {
 			historyButton(app, "nav-back", "chevron-left", "shell.navBack", -1)
 			historyButton(app, "nav-forward", "chevron-right", "shell.navForward", 1)

@@ -9,6 +9,7 @@ import (
 )
 
 func Register(r *feature.Registry) {
+	registerComposerBridge(r)
 	r.AddSidebar("sessions", View)
 	r.AddPage(feature.Page{
 		ID:    "sessions",

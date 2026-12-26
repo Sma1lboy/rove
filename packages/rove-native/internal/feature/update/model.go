@@ -2,6 +2,7 @@ package update
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strconv"
 	"strings"
@@ -22,14 +23,6 @@ const (
 	checkTimeout = 45 * time.Second
 	callTimeout  = 20 * time.Second
 	releaseBase  = "https://github.com/Sma1lboy/rove/releases/tag/v"
-)
-
-type phase int
-
-const (
-	phaseLoading phase = iota
-	phaseReady
-	phaseUnreachable
 )
 
 type note struct {
@@ -79,11 +72,25 @@ type Model struct {
 	gen      int
 	starting bool
 
-	Phase      *ui.Signal[phase]
+	// UI thread only.
+	store    store
+	started  bool
+	hidden   bool
+	due      bool
+	auto     bool
+	cycle    int
+	runSeen  bool
+	otherSet map[string]*ui.Signal[bool]
+
+	Checked    *ui.Signal[bool]
 	Reply      *ui.Signal[checkReply]
 	Run        *ui.Signal[*runStatus]
 	Notice     *ui.Signal[string]
 	Restarting *ui.Signal[bool]
+	Notify     *ui.Signal[bool]
+	LogOpen    *ui.Signal[bool]
+	Ask        *ui.Signal[*ask]
+	News       *ui.Signal[*news]
 }
 
 var models = map[*state.App]*Model{}
@@ -107,11 +114,17 @@ func newModel(app *state.App) *Model {
 			time.AfterFunc(d, fn)
 		},
 		open:       mygo.Shell.OpenExternal,
-		Phase:      ui.NewSignal(phaseLoading),
+		store:      loadStore(app.StateDir),
+		otherSet:   map[string]*ui.Signal[bool]{},
+		Checked:    ui.NewSignal(false),
 		Reply:      ui.NewSignalFunc(checkReply{}, nil),
 		Run:        ui.NewSignalFunc[*runStatus](nil, nil),
 		Notice:     ui.NewSignal(""),
 		Restarting: ui.NewSignal(false),
+		Notify:     ui.NewSignal(true),
+		LogOpen:    ui.NewSignal(false),
+		Ask:        ui.NewSignal[*ask](nil),
+		News:       ui.NewSignal[*news](nil),
 	}
 }
 
@@ -132,62 +145,99 @@ func (m *Model) live(gen int) bool {
 	return m.generation() == gen && m.app.Page.Peek() == pageID
 }
 
+// Begin keeps the last check result on screen while it asks again.
 func (m *Model) Begin(locale string) {
 	gen := m.bump()
 	m.mu.Lock()
 	m.starting = false
 	m.mu.Unlock()
 	m.post(func() {
-		m.Phase.Set(phaseLoading)
-		m.Reply.Set(checkReply{})
+		m.Checked.Set(false)
 		m.Run.Set(nil)
+		m.runSeen = false
 		m.Notice.Set("")
 		m.Restarting.Set(false)
 	})
 	m.spawn(func() { m.pollStatus(gen) })
-	m.spawn(func() { m.check(gen, locale) })
+	m.spawn(func() { m.pageCheck(gen, locale) })
 }
 
 func (m *Model) Retry(locale string) {
-	if m.Phase.Peek() == phaseLoading {
+	if !m.Checked.Peek() {
 		return
 	}
 	gen := m.generation()
-	m.Phase.Set(phaseLoading)
-	m.spawn(func() { m.check(gen, locale) })
+	m.Checked.Set(false)
+	m.spawn(func() { m.pageCheck(gen, locale) })
 }
 
-func (m *Model) channel() string {
+// prefs reads the two update prefs that state.Prefs does not decode.
+func (m *Model) prefs() (channel string) {
 	ctx, cancel := context.WithTimeout(context.Background(), callTimeout)
 	defer cancel()
 	var reply bridge.PrefsReply
 	if err := m.request(ctx, "prefs.get", nil, &reply); err != nil {
 		return "latest"
 	}
+	notify := true
+	if raw, ok := reply.Prefs["updateNotify"]; ok {
+		_ = json.Unmarshal(raw, &notify)
+	}
+	m.post(func() { m.Notify.Set(notify) })
 	if c := reply.String("updateChannel"); c != "" {
 		return c
 	}
 	return "latest"
 }
 
-func (m *Model) check(gen int, locale string) {
-	channel := m.channel()
+func (m *Model) fetch(locale string) (checkReply, error) {
+	channel := m.prefs()
 	ctx, cancel := context.WithTimeout(context.Background(), checkTimeout)
 	defer cancel()
 	var reply checkReply
 	err := m.request(ctx, "update.check", map[string]any{"force": true, "locale": locale, "channel": channel}, &reply)
+	return reply, err
+}
+
+func (m *Model) pageCheck(gen int, locale string) {
+	reply, err := m.fetch(locale)
 	m.post(func() {
+		if err == nil {
+			m.Reply.Set(reply)
+		}
 		if m.generation() != gen {
 			return
 		}
-		if err != nil || reply.Info == nil {
-			m.Reply.Set(checkReply{Current: reply.Current})
-			m.Phase.Set(phaseUnreachable)
+		if m.app.Page.Peek() != pageID {
+			m.auto = false
 			return
 		}
-		m.Reply.Set(reply)
-		m.Phase.Set(phaseReady)
+		m.Checked.Set(true)
+		m.runAuto()
 	})
+}
+
+// runAuto starts the run the prompt's Update click asked for, at most once.
+func (m *Model) runAuto() {
+	if !m.auto {
+		return
+	}
+	m.auto = false
+	m.Update()
+}
+
+func (m *Model) setRun(r *runStatus) {
+	failed := r != nil && !r.Running && (r.Code == nil || *r.Code != 0)
+	if !m.runSeen || failed != m.failed() {
+		m.LogOpen.Set(failed)
+	}
+	m.runSeen = r != nil
+	m.Run.Set(r)
+}
+
+func (m *Model) failed() bool {
+	r := m.Run.Peek()
+	return r != nil && !r.Running && (r.Code == nil || *r.Code != 0)
 }
 
 func (m *Model) pollStatus(gen int) {
@@ -199,7 +249,7 @@ func (m *Model) pollStatus(gen int) {
 		if err != nil || !m.live(gen) {
 			return
 		}
-		m.Run.Set(reply.Status)
+		m.setRun(reply.Status)
 		if reply.Status != nil && reply.Status.Running {
 			m.schedule(pollEvery, func() { m.pollStatus(gen) })
 		}
@@ -247,7 +297,7 @@ func (m *Model) Update() {
 				return
 			}
 			if err == nil {
-				m.Run.Set(reply.Status)
+				m.setRun(reply.Status)
 				m.spawn(func() { m.pollStatus(gen) })
 				return
 			}

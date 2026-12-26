@@ -101,6 +101,10 @@ type Task struct {
 	PR               *TaskPR              `json:"pr"`
 	SessionPRs       []TaskPR             `json:"sessionPrs"`
 	ExtraRepoCount   int                  `json:"extraRepoCount"`
+	HasPrompt        bool                 `json:"hasPrompt"`
+	OwnsBranch       *bool                `json:"ownsBranch"`
+	WorkspaceOn      string               `json:"workspaceOn"`
+	NoWorktree       bool                 `json:"noWorktree"`
 	CreatedAt        string               `json:"createdAt"`
 	UpdatedAt        string               `json:"updatedAt"`
 }
@@ -127,7 +131,13 @@ func (t Task) Row() bridge.TaskRow {
 	if t.Engine != nil {
 		eng = &bridge.Engine{ID: t.Engine.ID, Name: t.Engine.Name, Protocol: t.Engine.Protocol}
 	}
+	var machine *bridge.TaskMachine
+	if t.Machine != nil {
+		machine = &bridge.TaskMachine{ID: t.Machine.ID, Label: t.Machine.Label, Stale: t.Machine.Stale}
+	}
 	return bridge.TaskRow{
+		Machine: machine, HasPrompt: t.HasPrompt, OwnsBranch: t.OwnsBranch,
+		WorkspaceOn: t.WorkspaceOn, NoWorktree: t.NoWorktree, BaseRef: t.BaseRef,
 		ID: t.ID, Title: t.Title, Label: t.Label, Branch: t.Branch, Repo: t.Repo, RepoID: t.RepoID,
 		Kind: t.Kind, Status: t.Status, Group: t.Group, Rank: t.Rank, Order: t.Order,
 		Pinned: t.Pinned, InboxBot: t.InboxBot, Routine: t.Routine, Archived: t.Archived,

@@ -1,20 +1,15 @@
 package shell
 
 import (
-	"context"
-	"fmt"
-	"log"
 	"math"
 	"sort"
-	"time"
 
-	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/bridge"
-	"rove-native/internal/desktop"
 	"rove-native/internal/feature"
+	"rove-native/internal/feature/sessions"
 	wksp "rove-native/internal/feature/workspace"
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
@@ -347,7 +342,7 @@ func landBottomButton(app *state.App, sz theme.TypeScale, task state.Task) ui.El
 			}
 			return p.Surface
 		}),
-	).OnHover(hovered.Set).OnClick(func() { landTask(app, task) }).
+	).OnHover(hovered.Set).OnClick(func() { sessions.Land(app, task.ID) }).
 		Key("session-land").Role(ui.RoleButton).
 		Label(func() string { return i18n.T("shell.landBottom") }).
 		Tooltip(func() string { return i18n.T("shell.landTooltip") }).Children(func() {
@@ -356,34 +351,6 @@ func landBottomButton(app *state.App, sz theme.TypeScale, task state.Task) ui.El
 			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 		)
 	})
-}
-
-func landTask(app *state.App, task state.Task) {
-	go func() {
-		confirm, err := mygo.Dialog.Message(mygo.MessageOptions{
-			Parent:        mygo.CurrentWindow(),
-			Type:          mygo.MessageQuestion,
-			Title:         desktop.AppName,
-			Message:       fmt.Sprintf(i18n.T("shell.landConfirm"), task.Name()),
-			Buttons:       []string{i18n.T("shell.cancel"), i18n.T("shell.land")},
-			DefaultButton: 1,
-			CancelButton:  0,
-		})
-		if err != nil || confirm.Button != 1 {
-			return
-		}
-		ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
-		defer cancel()
-		var reply struct {
-			Published bool `json:"published"`
-		}
-		if err := app.Client.Request(ctx, "task.land", map[string]any{"taskId": task.ID}, &reply); err != nil {
-			log.Printf("[rove-native] task.land %s: %v", task.ID, desktop.Redact(err.Error()))
-			mygo.Dialog.Error(i18n.T("shell.landFailed"), desktop.Redact(err.Error()))
-			return
-		}
-		log.Printf("[rove-native] landed %s", task.ID)
-	}()
 }
 
 func sessionHeader(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar], panels []feature.Panel) {

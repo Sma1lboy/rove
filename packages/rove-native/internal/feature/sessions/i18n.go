@@ -1,20 +1,24 @@
 package sessions
 
-import "rove-native/internal/i18n"
+import (
+	"maps"
+
+	"rove-native/internal/i18n"
+)
 
 func init() {
+	maps.Copy(zh, menuZh)
+	maps.Copy(en, menuEn)
 	i18n.Register("sessions", zh, en)
 }
 
 var zh = map[string]string{
 	"sessions.menuRename":             "重命名",
-	"sessions.menuContinue":           "继续聊天",
 	"sessions.recap":                  "上次离开后",
 	"sessions.blocked":                "受阻",
 	"sessions.pending":                "待处理",
 	"sessions.completed":              "已完成",
 	"sessions.turn":                   "回复完成",
-	"sessions.menuRunAgain":           "再跑一次",
 	"sessions.menuPin":                "置顶",
 	"sessions.menuUnpin":              "取消置顶",
 	"sessions.menuArchive":            "归档",
@@ -32,6 +36,7 @@ var zh = map[string]string{
 	"sessions.newTask":                "新建会话",
 	"sessions.viewTitle":              "分组和排序",
 	"sessions.sortBy":                 "排序",
+	"sessions.groupBy":                "分组",
 	"sessions.groupProject":           "按工作区",
 	"sessions.groupState":             "按状态",
 	"sessions.groupLatest":            "按最新动态",
@@ -93,13 +98,11 @@ var zh = map[string]string{
 
 var en = map[string]string{
 	"sessions.menuRename":             "Rename",
-	"sessions.menuContinue":           "Continue chat",
 	"sessions.recap":                  "Since you left",
 	"sessions.blocked":                "Blocked",
 	"sessions.pending":                "Pending",
 	"sessions.completed":              "Completed",
 	"sessions.turn":                   "Turn complete",
-	"sessions.menuRunAgain":           "Run again",
 	"sessions.menuPin":                "Pin",
 	"sessions.menuUnpin":              "Unpin",
 	"sessions.menuArchive":            "Archive",
@@ -117,6 +120,7 @@ var en = map[string]string{
 	"sessions.newTask":                "New session",
 	"sessions.viewTitle":              "Group and sort",
 	"sessions.sortBy":                 "Sort by",
+	"sessions.groupBy":                "Group by",
 	"sessions.groupProject":           "By workspace",
 	"sessions.groupState":             "By state",
 	"sessions.groupLatest":            "Latest activity",

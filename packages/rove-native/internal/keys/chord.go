@@ -203,6 +203,16 @@ func macDesktopKeys(id string, chords []string) []string {
 	return out
 }
 
+func macDesktopHint(id, hint string) string {
+	if hint == "" || strings.Contains(hint, " ") {
+		return hint
+	}
+	if mapped, ok := macOnly[id]; ok {
+		return mapped[0]
+	}
+	return macDesktopChord(hint)
+}
+
 func keyName(key ui.Key) string {
 	switch key {
 	case ui.KeyEnter:
@@ -306,24 +316,23 @@ func ChordCandidates(mods ui.Modifiers, key ui.Key) []string {
 	if mods&ui.Alt != 0 {
 		modParts = append(modParts, "alt")
 	}
-	if mods&ui.Shift != 0 {
+	single := len([]rune(name)) == 1
+	shift := mods&ui.Shift != 0
+	if shift && !single {
 		modParts = append(modParts, "shift")
 	}
-	single := len([]rune(name)) == 1
 	if len(modParts) == 0 {
-		if mods&ui.Shift != 0 && single {
+		if shift {
 			return []string{"shift+" + name, name}
 		}
 		return []string{name}
 	}
-	if single && mods&ui.Shift != 0 && len(modParts) > 1 {
-		filtered := make([]string, 0, len(modParts))
-		for _, part := range modParts {
-			if part != "shift" {
-				filtered = append(filtered, part)
-			}
+	held := strings.Join(modParts, "+") + "+"
+	if shift && single {
+		if mods&ui.Super != 0 && key >= ui.KeyA && key <= ui.KeyZ {
+			return []string{held + "shift+" + name}
 		}
-		return []string{strings.Join(filtered, "+") + "+" + name}
+		return nil
 	}
-	return []string{strings.Join(modParts, "+") + "+" + name}
+	return []string{held + name}
 }

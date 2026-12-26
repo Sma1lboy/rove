@@ -12,7 +12,10 @@ import (
 	"rove-native/internal/desktop"
 	"rove-native/internal/feature"
 	"rove-native/internal/feature/bots"
+	"rove-native/internal/feature/continuechat"
 	"rove-native/internal/feature/promptdialog"
+	"rove-native/internal/feature/sessions"
+	"rove-native/internal/feature/update"
 	wksp "rove-native/internal/feature/workspace"
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
@@ -107,6 +110,9 @@ func View(app *state.App, reg *feature.Registry) func() {
 				desktop.BridgeLostView(app)
 			}, func() {})
 			promptdialog.Dialog(app)
+			sessions.Dialogs(app)
+			continuechat.Dialogs(app)
+			update.Dialogs(app)
 		})
 		ui.DynamicOnFunc(func() string {
 			snap := keyStore.SnapSignal().Get()

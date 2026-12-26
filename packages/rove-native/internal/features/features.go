@@ -1,12 +1,21 @@
 package features
 
 import (
+	"context"
+	"log"
+	"slices"
+	"time"
+
+	"github.com/egoist/mygo/ui"
+
+	"rove-native/internal/bridge"
 	"rove-native/internal/feature"
 	"rove-native/internal/feature/bots"
 	"rove-native/internal/feature/browser"
 	"rove-native/internal/feature/chat"
 	"rove-native/internal/feature/composer"
 	"rove-native/internal/feature/connectors"
+	"rove-native/internal/feature/continuechat"
 	"rove-native/internal/feature/files"
 	"rove-native/internal/feature/inbox"
 	"rove-native/internal/feature/kanban"
@@ -84,11 +93,7 @@ func New() *feature.Registry {
 		Keywords: "commands palette",
 		Bindings: []string{"palette.open"},
 		Run: func(app *state.App) {
-			surface := keys.CurrentSurface(app, r)
-			if surface == keys.SurfaceTerminal {
-				surface = keys.SurfaceSidebar
-			}
-			app.PaletteSurface.Set(string(surface))
+			app.PaletteSurface.Set(string(keys.CurrentSurface(app, r)))
 			app.PaletteOpen.Set(true)
 		},
 	})
@@ -156,8 +161,31 @@ func New() *feature.Registry {
 		Title:    func() string { return i18n.T("shell.cmdAttentionNext") },
 		Keywords: "attention next inbox 下一个",
 		Bindings: []string{"attention.next"},
-		Run:      func(app *state.App) { jumpNextAttention(app) },
+		Run:      func(app *state.App) { jumpNextAttention(app, r) },
 	})
+	r.AddCommand(feature.Command{
+		ID:       "shell.fork",
+		Title:    func() string { return i18n.T("shell.cmdFork") },
+		Keywords: "fork child session 派生",
+		Bindings: []string{"chat.fork.new"},
+		Live: func(app *state.App) bool {
+			task, ok := selectedTask(app)
+			return ok && canFork(task)
+		},
+		Run: func(app *state.App) { continuechat.OpenFork(app, app.Selected.Peek()) },
+	})
+	split, hasSplit := r.Command("workspace.paneClose")
+	rename, hasRename := r.Command("workspace.tabRename")
+	if hasSplit && hasRename {
+		r.AddCommand(feature.Command{
+			ID:       "shell.split-rename",
+			Title:    func() string { return i18n.T("shell.cmdSplitRename") },
+			Keywords: "rename split pane 重命名 分屏",
+			Bindings: []string{"workspace.split.rename"},
+			Live:     split.Live,
+			Run:      rename.Run,
+		})
+	}
 	if _, ok := r.Page("kanban"); ok {
 		r.AddCommand(feature.Command{ID: "shell.kanban", Title: func() string { return i18n.T("shell.cmdKanban") }, Keywords: "kanban issues", Bindings: []string{"kanban.open"}, Live: func(app *state.App) bool { return app.Mods.Get()["kanban"] }, Run: func(app *state.App) { app.Page.Set("kanban") }})
 	}
@@ -167,30 +195,86 @@ func New() *feature.Registry {
 	return r
 }
 
-func jumpNextAttention(app *state.App) {
+func selectedTask(app *state.App) (bridge.TaskRow, bool) {
+	id := app.Selected.Peek()
+	rows := app.Tasks.Peek()
+	at := slices.IndexFunc(rows, func(row bridge.TaskRow) bool { return row.ID == id })
+	if at < 0 {
+		return bridge.TaskRow{}, false
+	}
+	return rows[at], true
+}
+
+func canFork(task bridge.TaskRow) bool {
+	ownsBranch := task.OwnsBranch != nil && *task.OwnsBranch
+	ownsCode := task.Kind == "task" || task.WorkspaceOn != "" && ownsBranch
+	codeAway := task.Machine != nil && task.Machine.Stale || task.WorkspaceOn != "" && !ownsBranch
+	bot := task.Connector == "bot" || task.Connector == "bot-chat"
+	return ownsCode && !codeAway && !bot && !task.NoProject && !task.NoWorktree
+}
+
+func nextAttention(app *state.App) (state.Attention, bool) {
 	payload := app.Payload.Peek()
+	live := map[string]bool{}
+	order := make([]string, 0, len(payload.Tasks))
+	for _, task := range payload.Tasks {
+		live[task.ID] = true
+		order = append(order, task.ID)
+	}
+	rows := inbox.SortAttention(state.AvailableAttention(payload, app.Tabs.Peek()), order)
+	rows = slices.DeleteFunc(rows, func(row state.Attention) bool {
+		return row.Later || row.State != "routine_failed" && row.TaskID != "" && !live[row.TaskID]
+	})
+	if len(rows) == 0 {
+		return state.Attention{}, false
+	}
 	selected := app.Selected.Peek()
-	ids := make([]string, 0, len(app.Tasks.Peek()))
-	for _, row := range app.Tasks.Peek() {
-		if !row.Routine && !row.Deleting {
-			ids = append(ids, row.ID)
-		}
+	tab := workspace.CurrentTab(app, selected)
+	at := slices.IndexFunc(rows, func(row state.Attention) bool {
+		return selected != "" && row.TaskID == selected && row.TabID == tab
+	})
+	return rows[(at+1)%len(rows)], true
+}
+
+func jumpNextAttention(app *state.App, r *feature.Registry) {
+	row, ok := nextAttention(app)
+	if !ok {
+		ui.Current().AddToast(ui.Toast{ID: "attention", Title: i18n.Peek("inbox.empty")})
+		return
 	}
-	at := -1
-	for i, id := range ids {
-		if id == selected {
-			at = i
-			break
-		}
-	}
-	for step := 1; step <= len(ids); step++ {
-		idx := (at + step + len(ids)) % len(ids)
-		id := ids[idx]
-		for _, row := range payload.Attention {
-			if row.TaskID == id && !row.Later {
-				app.Select(id)
-				return
+	switch {
+	case row.State == "routine_failed":
+		app.Page.Set("routines")
+	case row.TaskID == "":
+		return
+	default:
+		app.Select(row.TaskID)
+		if row.TabID != "" {
+			workspace.SelectTab(app, r, row.TaskID, row.TabID)
+			if row.Pane != "" {
+				workspace.SidebarPaneSelect(app, r, row.TaskID, row.TabID, row.Pane)
 			}
 		}
+	}
+	if row.Unread {
+		go markRead(app, row)
+	}
+}
+
+func markRead(app *state.App, row state.Attention) {
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	args := map[string]any{"action": "read", "at": row.At}
+	if row.EpisodeKey != "" {
+		args["key"] = row.EpisodeKey
+	}
+	if row.GateID != "" {
+		args["gateId"] = row.GateID
+	}
+	if row.TaskID != "" {
+		args["taskId"] = row.TaskID
+	}
+	if err := app.Client.Request(ctx, "attention.update", args, nil); err != nil {
+		log.Printf("[rove-native] attention.update: %v", err)
 	}
 }
