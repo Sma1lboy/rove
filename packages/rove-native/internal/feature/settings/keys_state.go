@@ -10,6 +10,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/i18n"
+	keymap "rove-native/internal/keys"
 	"rove-native/internal/state"
 )
 
@@ -189,6 +190,7 @@ func (k *keysState) save(id, mode string, keys any) {
 			if len(reply.Lines) > 0 {
 				k.notify(strings.Join(reply.Lines, " "))
 			}
+			keymap.Reload(k.app)
 			go k.load()
 		})
 	}()
@@ -211,6 +213,7 @@ func (k *keysState) createFile() {
 			if reply.Created {
 				k.notify(i18n.Peek("settings.keys.created"))
 			}
+			keymap.Reload(k.app)
 			go k.load()
 		})
 	}()
@@ -241,6 +244,7 @@ func (k *keysState) saveReset(id string) {
 				go k.load()
 				return
 			}
+			keymap.Reload(k.app)
 			go k.load()
 		})
 	}()

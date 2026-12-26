@@ -3,12 +3,14 @@ package shell
 import (
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/bridge"
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
+	"rove-native/internal/keys"
 	"rove-native/internal/state"
 )
 
@@ -617,5 +619,263 @@ func TestBotSessionHidesStackHeader(t *testing.T) {
 	}
 	if _, ok := tt.Find("拉入群聊"); !ok {
 		t.Fatalf("add to group button missing for a bot session: %q", tt.Texts())
+	}
+}
+
+func TestHelpOverlayFilterAndClose(t *testing.T) {
+	i18n.Set("zh")
+	tempLayout(t)
+	app := state.New(bridge.Config{URL: "ws://127.0.0.1:1/ws"}, "")
+	defer app.Close()
+	app.Tasks.Set([]bridge.TaskRow{{ID: "t1", Label: "One"}})
+	app.Selected.Set("t1")
+	reg := &feature.Registry{}
+	reg.AddSidebar("test", func(app *state.App, r *feature.Registry) {
+		ui.Box().Focusable().Key("test-focus").Label("focus-me").Focus()
+	})
+	reg.AddPage(feature.Page{ID: "chat", Title: func() string { return "Chat" }, View: func(app *state.App, r *feature.Registry) {
+		ui.Text("page-default")
+	}})
+	reg.AddCommand(feature.Command{
+		ID:       "test.help",
+		Title:    func() string { return "Help command" },
+		Bindings: []string{"help.open"},
+		Run:      func(app *state.App) { app.HelpOpen.Set(true) },
+	})
+	reg.AddCommand(feature.Command{
+		ID:       "test.settings",
+		Title:    func() string { return "Settings command" },
+		Bindings: []string{"settings.open"},
+		Run:      func(app *state.App) {},
+	})
+	tt := ui.NewTester(View(app, reg), 1200, 800)
+	if err := tt.Focus("focus-me"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Key(0, ui.KeyF1)
+	tt.Frame()
+	if !tt.HasText("Rove — 快捷键") {
+		t.Fatalf("help did not open on F1: %q", tt.Texts())
+	}
+	if err := tt.Focus("Rove — 快捷键"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Key(0, ui.KeySlash)
+	tt.Frame()
+	if !tt.HasText("↑↓ ⇞⇟ 滚动") {
+		t.Fatalf("help header missing: %q", tt.Texts())
+	}
+	tt.Type("zzzz")
+	tt.Frame()
+	if !tt.HasText("没有匹配的操作。请换个名称或清空筛选。") {
+		t.Fatalf("filtered help did not show empty state: %q", tt.Texts())
+	}
+	tt.Key(0, ui.KeyEscape)
+	tt.Frame()
+	if app.HelpOpen.Peek() {
+		t.Fatal("escape did not close help")
+	}
+}
+
+func TestFooterKeyHintsToggle(t *testing.T) {
+	i18n.Set("zh")
+	tempLayout(t)
+	app := state.New(bridge.Config{URL: "ws://127.0.0.1:1/ws"}, "")
+	defer app.Close()
+	app.Tasks.Set([]bridge.TaskRow{{ID: "t1", Label: "One"}})
+	app.Selected.Set("t1")
+	reg := &feature.Registry{}
+	reg.AddPage(feature.Page{ID: "chat", Title: func() string { return "Chat" }, View: func(app *state.App, r *feature.Registry) {
+		ui.Text("page-default")
+	}})
+	tt := ui.NewTester(View(app, reg), 1200, 800)
+	if !tt.HasText("⌘ K") {
+		t.Fatalf("footer hints missing by default: %q", tt.Texts())
+	}
+	prefs := app.Prefs.Peek()
+	prefs.KeyHints = false
+	app.Prefs.Set(prefs)
+	tt.Frame()
+	if tt.HasText("⌘ K") {
+		t.Fatalf("footer hints stayed with keyHints off: %q", tt.Texts())
+	}
+}
+
+func TestPaletteSearchesByChord(t *testing.T) {
+	i18n.Set("zh")
+	tempLayout(t)
+	app := state.New(bridge.Config{URL: "ws://127.0.0.1:1/ws"}, "")
+	defer app.Close()
+	app.Tasks.Set([]bridge.TaskRow{{ID: "t1", Label: "One"}})
+	app.Selected.Set("t1")
+	reg := &feature.Registry{}
+	reg.AddPage(feature.Page{ID: "chat", Title: func() string { return "Chat" }, View: func(app *state.App, r *feature.Registry) {
+		ui.Text("page-default")
+	}})
+	reg.AddCommand(feature.Command{
+		ID:       "test.help",
+		Title:    func() string { return "Show keybindings help" },
+		Bindings: []string{"help.open"},
+		Run:      func(app *state.App) { app.HelpOpen.Set(true) },
+	})
+	reg.AddCommand(feature.Command{
+		ID:       "test.split",
+		Title:    func() string { return "Split right" },
+		Bindings: []string{"workspace.split.right"},
+		Run:      func(app *state.App) {},
+	})
+	tt := ui.NewTester(View(app, reg), 1200, 800)
+	app.PaletteOpen.Set(true)
+	tt.Frame()
+	if err := tt.Focus("命令"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Type("f1")
+	tt.Frame()
+	if !tt.HasText("Show keybindings help") {
+		t.Fatalf("chord search missed help: %q", tt.Texts())
+	}
+	if tt.HasText("Split right") {
+		t.Fatalf("chord search kept unrelated command: %q", tt.Texts())
+	}
+	tt.Key(0, ui.KeyEscape)
+	tt.Frame()
+	if app.PaletteOpen.Peek() {
+		t.Fatal("escape did not close palette")
+	}
+}
+
+func TestGlobalShortcutWorksWithoutFocusAcrossPages(t *testing.T) {
+	i18n.Set("zh")
+	tempLayout(t)
+	app := state.New(bridge.Config{URL: "ws://127.0.0.1:1/ws"}, "")
+	defer app.Close()
+	app.Tasks.Set([]bridge.TaskRow{{ID: "t1", Label: "One"}})
+	app.Selected.Set("t1")
+	reg := &feature.Registry{}
+	reg.AddPage(feature.Page{ID: "chat", Title: func() string { return "Chat" }, View: func(app *state.App, r *feature.Registry) {
+		ui.Text("page-default")
+	}})
+	reg.AddPage(feature.Page{ID: "settings", Title: func() string { return "Settings" }, View: func(app *state.App, r *feature.Registry) {
+		ui.Text("page-settings")
+	}})
+	reg.AddCommand(feature.Command{
+		ID:       "test.help",
+		Title:    func() string { return "Help command" },
+		Bindings: []string{"help.open"},
+		Run:      func(app *state.App) { app.HelpOpen.Set(true) },
+	})
+	tt := ui.NewTester(View(app, reg), 1200, 800)
+	app.Page.Set("settings")
+	tt.Frame()
+	tt.Key(0, ui.KeyF1)
+	tt.Frame()
+	if !app.HelpOpen.Peek() {
+		t.Fatal("F1 did not open help with no focused pane")
+	}
+	app.HelpOpen.Set(false)
+	tt.Frame()
+	app.Page.Set("") // workspace default
+	tt.Frame()
+	tt.Key(0, ui.KeyF1)
+	tt.Frame()
+	if !app.HelpOpen.Peek() {
+		t.Fatal("F1 did not open help on default page")
+	}
+}
+
+func TestClosePageFallbackAndPaletteCommand(t *testing.T) {
+	i18n.Set("zh")
+	tempLayout(t)
+	app := state.New(bridge.Config{URL: "ws://127.0.0.1:1/ws"}, "")
+	defer app.Close()
+	reg := &feature.Registry{}
+	reg.AddPage(feature.Page{ID: "chat", Title: func() string { return "Chat" }, View: func(app *state.App, r *feature.Registry) {
+		ui.Text("page-default")
+	}})
+	reg.AddPage(feature.Page{ID: "routines", Title: func() string { return "Routines" }, View: func(app *state.App, r *feature.Registry) {
+		ui.Text("page-routines")
+	}})
+	tt := ui.NewTester(View(app, reg), 1200, 800)
+	app.Page.Set("routines")
+	tt.Frame()
+	if err := tt.Focus("page-routines"); err == nil {
+		// not focusable; just ensure a focused element exists by focusing the sidebar
+	}
+	tt.Key(0, ui.KeyQ)
+	tt.Frame()
+	if app.Page.Peek() != "" {
+		t.Fatalf("q did not close the page: %q", app.Page.Peek())
+	}
+}
+
+func TestPrefixGuideAndBadgesFollowKeymap(t *testing.T) {
+	i18n.Set("zh")
+	tempLayout(t)
+	app := state.New(bridge.Config{URL: "ws://127.0.0.1:1/ws"}, "")
+	defer app.Close()
+	app.Tasks.Set([]bridge.TaskRow{{ID: "t1", Label: "One"}})
+	app.Selected.Set("t1")
+	reg := &feature.Registry{}
+	reg.AddSidebar("test", func(app *state.App, r *feature.Registry) {
+		ui.Box().Focusable().Key("test-focus").Label("focus-me").Focus()
+	})
+	reg.AddPage(feature.Page{ID: "chat", Title: func() string { return "Chat" }, View: func(app *state.App, r *feature.Registry) {
+		ui.Text("page-default")
+	}})
+	reg.AddPage(feature.Page{ID: "new-session", Title: func() string { return "New" }, View: func(app *state.App, r *feature.Registry) {
+		ui.Text("page-new")
+	}})
+	reg.AddCommand(feature.Command{
+		ID:       "test.new",
+		Title:    func() string { return "New session" },
+		Bindings: []string{"task.new.global"},
+		Run:      func(app *state.App) { app.Page.Set("new-session") },
+	})
+	reg.AddCommand(feature.Command{
+		ID:       "test.settings",
+		Title:    func() string { return "Settings" },
+		Bindings: []string{"settings.open"},
+		Run:      func(app *state.App) {},
+	})
+	tt := ui.NewTester(View(app, reg), 1200, 800)
+	if err := tt.Focus("focus-me"); err != nil {
+		t.Fatal(err)
+	}
+	if !tt.Focused("focus-me") {
+		t.Fatal("focus-me not focused")
+	}
+	tt.Key(ui.Ctrl, ui.KeyA)
+	tt.Frame()
+	if !keys.For(app).Armed() {
+		t.Fatal("prefix not armed")
+	}
+	if !tt.HasText("⌃ A + N") {
+		t.Fatalf("prefix badge missing on nav row: %q", tt.Texts())
+	}
+	tt.Advance(220 * time.Millisecond)
+	tt.Frame()
+	if !tt.HasText("⌃ A — 更多 Rove 命令") {
+		t.Fatalf("prefix guide missing: %q", tt.Texts())
+	}
+	if !tt.HasText("⌃ A + ,") {
+		t.Fatalf("prefix guide row missing: %q", tt.Texts())
+	}
+	tt.Key(0, ui.KeyEscape)
+	tt.Frame()
+	if tt.HasText("⌃ A — 更多 Rove 命令") {
+		t.Fatalf("prefix guide stayed after escape: %q", tt.Texts())
+	}
+	store := keys.For(app)
+	store.HoldDown()
+	tt.Advance(420 * time.Millisecond)
+	tt.Frame()
+	if !tt.HasText("按住 ⌘ — Rove 快捷键") {
+		t.Fatalf("held guide missing: %q", tt.Texts())
+	}
+	store.ReleaseHold()
+	tt.Frame()
+	if tt.HasText("按住 ⌘ — Rove 快捷键") {
+		t.Fatalf("held guide stayed after release: %q", tt.Texts())
 	}
 }

@@ -16,6 +16,7 @@ import (
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
+	"rove-native/internal/keys"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -101,7 +102,7 @@ func View(app *state.App, reg *feature.Registry) {
 	}
 	ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
 		ui.Box().Style(s.Height(4))
-		ui.List(items, func(it Item) string { return it.Key }, func(it Item, _ ui.ListRow) {
+		list := ui.List(items, func(it Item) string { return it.Key }, func(it Item, _ ui.ListRow) {
 			if it.Kind == KindGroup {
 				groupRow(app, reg, it, collapsed, canNewSession, change)
 				return
@@ -120,6 +121,9 @@ func View(app *state.App, reg *feature.Registry) {
 					s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 				)
 			}, func() {})
+		})
+		keys.SetFocusTarget(app, keys.SurfaceSidebar, func() {
+			list.Focus()
 		})
 	})
 	renameDialog(a)

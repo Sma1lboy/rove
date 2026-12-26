@@ -14,7 +14,7 @@ import (
 const (
 	sidebarDefaultWidth float32 = 280
 	sidebarMinWidth     float32 = 192
-	sidebarMaxWidth     float32 = 480
+	sidebarMaxWidth     float32 = 1600
 
 	panelDefaultWidth float32 = 388
 	panelMinWidth     float32 = 280

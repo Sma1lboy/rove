@@ -17,10 +17,15 @@ type SidebarSlot struct {
 }
 
 type Page struct {
-	ID    string
-	Title func() string
-	Icon  string
-	View  View
+	ID      string
+	Title   func() string
+	Icon    string
+	View    View
+	Visible func(app *state.App) bool
+}
+
+func (p Page) VisibleFor(app *state.App) bool {
+	return p.Visible == nil || p.Visible(app)
 }
 
 type Panel struct {
@@ -116,7 +121,10 @@ type Command struct {
 	Title    func() string
 	Keywords string
 	Shortcut ui.KeyShortcut
+	Bindings []string
+	Live     func(app *state.App) bool
 	Run      func(app *state.App)
+	RunChord func(app *state.App, chord string)
 }
 
 type Registry struct {
@@ -346,7 +354,7 @@ func (r *Registry) AddCommand(c Command) {
 		seen[command.ID] = true
 	}
 	r.reserve("command", c.ID, &seen)
-	if c.Run == nil {
+	if c.Run == nil && c.RunChord == nil {
 		panic("feature: command " + c.ID + " has no run function")
 	}
 	r.commands = append(r.commands, c)
