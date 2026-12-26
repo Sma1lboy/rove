@@ -114,15 +114,15 @@ func contentPane(app *state.App, m *Model, sess *session, c *fileContent) {
 		}, func() {})
 		ui.Show(func() bool {
 			sess.rev.Get()
-			return c == nil || (c.loading && !c.ready)
+			return c == nil || (!artifactShown(c) && c.loading && !c.ready)
 		}, func() {
 			pendingRows(app, 6, 28, 8, 12, 8, 12)
 		}, func() {
-			ui.Show(func() bool { sess.rev.Get(); return !c.ready && c.errMsg != "" }, func() {
+			ui.Show(func() bool { sess.rev.Get(); return !artifactShown(c) && !c.ready && c.errMsg != "" }, func() {
 				errorRow(app, func() string { sess.rev.Get(); return couldNotRead(app, c.errMsg) },
 					func() { m.reloadContentNow(sess) }, "files-content-retry", 12, 8, 12, 8, true)
 			}, func() {
-				ui.Show(func() bool { sess.rev.Get(); return c.ready && c.kind == contentError }, func() {
+				ui.Show(func() bool { sess.rev.Get(); return !artifactShown(c) && c.ready && c.kind == contentError }, func() {
 					errorRow(app, func() string {
 						sess.rev.Get()
 						if c.decodeErr {
@@ -131,7 +131,7 @@ func contentPane(app *state.App, m *Model, sess *session, c *fileContent) {
 						return couldNotRead(app, c.errMsg)
 					}, func() { m.reloadContentNow(sess) }, "files-content-retry", 12, 8, 12, 8, true)
 				}, func() {
-					ui.Show(func() bool { sess.rev.Get(); return c.ready && c.kind == contentHint }, func() {
+					ui.Show(func() bool { sess.rev.Get(); return !artifactShown(c) && c.ready && c.kind == contentHint }, func() {
 						ui.Show(func() bool { sess.rev.Get(); return c.hint == hintEncoding }, func() {
 							m.encodingView(app, sess, c)
 						}, func() {

@@ -218,7 +218,7 @@ func pageNav(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar])
 	}
 	for _, p := range reg.Pages() {
 		id := p.ID
-		if exclude[id] || knownIDs[id] || id == "mods" {
+		if exclude[id] || knownIDs[id] || id == "mods" || id == "compare" {
 			continue
 		}
 		label := id

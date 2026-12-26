@@ -2,6 +2,7 @@ package files
 
 import (
 	"fmt"
+	"strings"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -32,6 +33,9 @@ func contentDynamic(app *state.App, m *Model, sess *session, c *fileContent) {
 	sz := typeScale(app)
 	ui.DynamicOn(func() string {
 		sess.rev.Get()
+		if artifactShown(c) {
+			return "artifact|" + c.path
+		}
 		switch c.kind {
 		case contentVideo, contentPDF, contentAudio:
 			return fmt.Sprintf("media|%s|%d|%d", c.path, c.kind, c.mediaGen)
@@ -51,6 +55,10 @@ func contentDynamic(app *state.App, m *Model, sess *session, c *fileContent) {
 			return "none"
 		}
 	}, func(key string) {
+		if strings.HasPrefix(key, "artifact|") {
+			c.preview.View(app, sess.id, c.path)
+			return
+		}
 		switch {
 		case c.kind == contentText || key == "md-src|"+c.path || key == "md-edit|"+c.path:
 			m.editorView(sess, c)
@@ -151,4 +159,8 @@ func contentDynamic(app *state.App, m *Model, sess *session, c *fileContent) {
 			})
 		}
 	})
+}
+
+func artifactShown(c *fileContent) bool {
+	return c != nil && c.preview != nil && (c.mode == modePreview || c.mode < 0)
 }

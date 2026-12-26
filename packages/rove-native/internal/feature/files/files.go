@@ -93,14 +93,18 @@ func togglePanel(id string) func(*state.App) {
 	}
 }
 
-func viewFiles(app *state.App, _ *feature.Registry) {
+func viewFiles(app *state.App, r *feature.Registry) {
 	lastApp = app
-	view(app, modelFor(app), panelFiles)
+	m := modelFor(app)
+	m.reg = r
+	view(app, m, panelFiles)
 }
 
-func viewChanges(app *state.App, _ *feature.Registry) {
+func viewChanges(app *state.App, r *feature.Registry) {
 	lastApp = app
-	view(app, modelFor(app), panelChanges)
+	m := modelFor(app)
+	m.reg = r
+	view(app, m, panelChanges)
 }
 
 func view(app *state.App, m *Model, kind panelKind) {
@@ -208,6 +212,11 @@ func filesTreeColumn(app *state.App, m *Model, sess *session) {
 		}, func() {
 			filesChangesStrip(app, m, sess)
 			portsStrip(app, sess)
+			if m.reg != nil {
+				for _, sec := range m.reg.FilesSections() {
+					sec.View(app, sess.id)
+				}
+			}
 			filesHead(app, m, sess)
 			ui.Show(func() bool { sess.rev.Get(); return sess.treeOpen }, func() {
 				ui.Show(func() bool { sess.rev.Get(); return m.folderGone(sess) }, func() {
