@@ -1,6 +1,6 @@
 import { type ModPaneView, parseModUiPayload } from "@sma1lboy/rove-core/lib/pure/mods-core.ts"
 import type { InboxChannelRow, TabRow, TaskRow, TasksPayload } from "rove-bridge/protocol"
-import { applyTasksPatch, isTasksPatch } from "rove-bridge/tasks-patch"
+import { applyTasksPatch, isStampPatch, isTasksPatch } from "rove-bridge/tasks-patch"
 import { type BridgeClient, BridgeRequestError } from "./bridge.ts"
 import { nextSky } from "./celestial/visits.ts"
 import { onAttended } from "./inbox/attended.ts"
@@ -140,13 +140,13 @@ export class AppModel {
         this.bootPersist.flush()
       })
     }
-    client.on("tasks", (data) => {
-      if (isTasksPayload(data)) this.acceptTasks(data)
-    })
+    client.on("tasks", (data) => isTasksPayload(data) && this.acceptTasks(data))
     client.on("tasks.patch", (data) => {
       const base = this.served
-      if (base && isTasksPatch(data) && data.from === base.rev) this.acceptTasks(applyTasksPatch(base, data))
-      else void this.resync()
+      if (!base || !isTasksPatch(data) || data.from !== base.rev) return void this.resync()
+      const next = applyTasksPatch(base, data)
+      if (isStampPatch(data)) this.served = next
+      else this.acceptTasks(next)
     })
     client.on("tabs", (data) => this.scheduleTabRefresh(changedTaskIds(data)))
     client.on("mods", (data) => this.mods.set(parseModUiPayload(data) ?? []))

@@ -277,6 +277,7 @@ export interface TasksPayload {
   readonly archived?: readonly TaskRow[]
   readonly archivedKey?: string
   readonly inboxChannels?: readonly InboxChannelRow[]
+  readonly inboxStamp?: number
 }
 
 export interface InboxChannelRow {

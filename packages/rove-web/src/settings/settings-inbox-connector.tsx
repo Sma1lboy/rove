@@ -6,6 +6,7 @@ import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { SETTINGS_NOTE } from "@sma1lboy/rove-ui/settings-recipes.ts"
 import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
 import { type ReactNode, useEffect, useState } from "react"
+import { isTasksPatch } from "rove-bridge/tasks-patch"
 import { t } from "../i18n/index.ts"
 import { ChannelMark } from "../inbox/channel-mark.tsx"
 import {
@@ -233,9 +234,13 @@ export function InboxConnector({ model, example }: { model: AppModel; example?: 
     void reload()
   }
   const channels = useStore(model.inboxChannels)
-  // biome-ignore lint/correctness/useExhaustiveDependencies: read again when a channel is added, renamed, given a new icon or revoked anywhere
+  // biome-ignore lint/correctness/useExhaustiveDependencies: read again when a channel changes or an inbox delivery arrives
   useEffect(() => {
     void reload()
+    const offPatch = client.on("tasks.patch", (data) => {
+      if (isTasksPatch(data) && data.inboxStamp !== undefined) void reload()
+    })
+    return offPatch
   }, [client, channels])
   const act = async (op: string, args: Record<string, unknown> = {}) => {
     setBusy(true)
