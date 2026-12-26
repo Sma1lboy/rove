@@ -1,4 +1,5 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { useOverlayLayer } from "@sma1lboy/rove-ui/dialog-parts/layer.ts"
 import {
   ACTIONS,
   DIALOG_BODY,
@@ -9,7 +10,6 @@ import {
 } from "@sma1lboy/rove-ui/dialog-recipes.ts"
 import { errorText } from "@sma1lboy/rove-ui/dialog.tsx"
 import { FACTS, Fact } from "@sma1lboy/rove-ui/facts.tsx"
-import { useOverlayLayer } from "@sma1lboy/rove-ui/layer.ts"
 import { PairDigits } from "@sma1lboy/rove-ui/pair-digits.tsx"
 import { type KeyboardEvent, useEffect, useRef, useState } from "react"
 import { type PairingRequest, describeAgent } from "rove-bridge/protocol"

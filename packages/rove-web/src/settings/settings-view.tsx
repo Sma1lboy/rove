@@ -1,6 +1,6 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { useOverlayLayer } from "@sma1lboy/rove-ui/dialog-parts/layer.ts"
 import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
-import { useOverlayLayer } from "@sma1lboy/rove-ui/layer.ts"
 import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
 import {
   type KeyboardEvent as ReactKeyboardEvent,

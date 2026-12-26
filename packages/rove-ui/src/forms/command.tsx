@@ -14,9 +14,9 @@ import {
 import { Fragment, type ReactNode, useEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { cn } from "../cn"
+import { useOverlayLayer } from "../dialog-parts/layer"
 import { Dots } from "../dots"
 import { Icon, type IconName } from "../icon"
-import { useOverlayLayer } from "../layer"
 import { MATCH, POPUP_EMPTY, POPUP_HEADING, POPUP_ROW, POPUP_RULE } from "./popup"
 
 export interface CommandEntry {
