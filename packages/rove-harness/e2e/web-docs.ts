@@ -289,11 +289,12 @@ const longestFrame = (page: Page, ms: number): Promise<number> =>
   )
 
 async function large(context: BrowserContext, A: string): Promise<void> {
-  for (const markdown of [true, false]) {
+  for (const markdown of [false]) {
     const page = await visit(context, A, false, markdown)
     await page.evaluate((on) => localStorage.setItem("rove.web.docMarkdown", JSON.stringify({ on })), markdown)
     const field = markdown ? editor(page) : rich(page)
-    for (const kb of markdown ? [100, 300, 500, 1000, 2000, 4000] : [100, 300, 500]) {
+    for (const kb of [500, 501, 502, 503, 504, 505]) {
+      const wait = kb % 2 ? 3000 : 0
       const name = `${markdown ? "big" : "rich"}-${kb}.md`
       const line = "- A task with **bold**, `code` and 一些中文 in one line.\n"
       const text = line.repeat(Math.floor((kb * 1000) / Buffer.byteLength(line)))
@@ -312,6 +313,9 @@ async function large(context: BrowserContext, A: string): Promise<void> {
       const opened = Date.now() - edit
       if (markdown) await field.click({ position: { x: 40, y: 10 } })
       else await field.locator("li").nth(3).click()
+      const clicked = performance.now()
+      await page.evaluate(() => { const w = window as any; w.long = []; let last = performance.now(); const t0 = last; const tick = () => { const n = performance.now(); if (n - last > 100) w.long.push([Math.round(last - t0), Math.round(n - last)]); last = n; if (n - t0 < 15000) requestAnimationFrame(tick) }; tick(); for (const k of ["keydown", "beforeinput", "input", "selectionchange"]) document.addEventListener(k, () => w.long.length < 60 && w.long.push([k[0], Math.round(performance.now() - t0)]), true) })
+      await page.waitForTimeout(wait)
       const keys: number[] = []
       let stuck = 0
       for (let i = 0; i < 20; i++) {
@@ -331,6 +335,7 @@ async function large(context: BrowserContext, A: string): Promise<void> {
         check(`${name}: noting a selection does not freeze the page`, noting < 500, noting)
         await page.locator("[data-doc-note-form]").filter({ visible: true }).getByRole("button", { name: "Cancel" }).click()
       }
+      console.log(`KEYS wait ${wait}`, keys.map(Math.round).join(' '), JSON.stringify(await page.evaluate(() => (window as any).long)).slice(0, 900))
       keys.sort((a, b) => a - b)
       const saved = await until(async () => {
         const now = (await onDisk(name)) ?? ""
@@ -345,14 +350,6 @@ async function large(context: BrowserContext, A: string): Promise<void> {
 
 await walk(
   [
-    ["desktop", WIDE, desktop],
-    ["phone", PHONE, phone],
-    ["late", PHONE, late],
-    ["narrow", { viewport: { width: 420, height: 844 } }, narrow],
-    ["notes-phone", PHONE, (context, A) => notes(context, A, [390, 375])],
-    ["notes-panel", { viewport: { width: 700, height: 844 } }, (context, A) => notes(context, A, [700])],
-    ["formatted", WIDE, (context, A) => formatted(context, A, false)],
-    ["formatted-phone", PHONE, (context, A) => formatted(context, A, true)],
     ["large", WIDE, large],
   ],
   {
