@@ -4,13 +4,22 @@ import { dirname, join } from "node:path"
 
 export type SpawnHelper = { path: string; executable: boolean }
 
-export function installedSpawnHelpers(): SpawnHelper[] {
-  let pkg: string
+function resolveNodePtyDir(): string | null {
+  const require = createRequire(import.meta.url)
   try {
-    pkg = dirname(createRequire(import.meta.url).resolve("node-pty/package.json"))
+    return dirname(require.resolve("node-pty/package.json"))
+  } catch {}
+  try {
+    const daemon = require.resolve("@sma1lboy/rove-daemon/package.json")
+    return dirname(createRequire(daemon).resolve("node-pty/package.json"))
   } catch {
-    return []
+    return null
   }
+}
+
+export function installedSpawnHelpers(): SpawnHelper[] {
+  const pkg = resolveNodePtyDir()
+  if (pkg === null) return []
   const prebuilds = join(pkg, "prebuilds")
   let arches: string[]
   try {

@@ -7,6 +7,14 @@ Built with [Fumadocs](https://fumadocs.dev) (Next.js 16, static export via
 theme variables in `app/global.css`; brand values derive from
 `packages/rove-landing/tokens.css`.
 
+## Fonts
+
+IBM Plex Sans (400–700) and JetBrains Mono (100–800) are vendored as latin
+subsets in `app/fonts/` and loaded with `next/font/local`, so `next build` never
+fetches Google Fonts. Both are SIL OFL 1.1; the license texts sit beside the
+files. Only latin glyphs are bundled (the site's only subset); other scripts
+fall back to the system stack as before.
+
 ## Content model
 
 The repo's `docs/` folder is the **only** source of truth. Nothing under
