@@ -2,28 +2,46 @@ package settings
 
 import (
 	"context"
+	"errors"
 	"time"
 
+	"rove-native/internal/i18n"
 	"rove-native/internal/state"
 )
 
 func openAgentSession(app *state.App, prompt string) {
+	openAgentSessionThen(app, prompt, func(error) {
+		if m := modelOf(app); m != nil {
+			m.toast(i18n.Peek("settings.appearance.themeAgentFailed"))
+		}
+	})
+}
+
+func openAgentSessionThen(app *state.App, prompt string, failed func(error)) {
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()
 		var reply struct {
 			TaskID string `json:"taskId"`
 		}
-		if err := app.Client.Request(ctx, "task.openScratch", map[string]any{}, &reply); err != nil || reply.TaskID == "" {
-			return
+		err := app.Client.Request(ctx, "task.openScratch", map[string]any{}, &reply)
+		if err == nil && reply.TaskID == "" {
+			err = errors.New("task.openScratch returned no task")
 		}
-		args := map[string]any{"taskId": reply.TaskID, "kind": "engine"}
-		if prompt != "" {
-			args["prompt"] = prompt
+		if err == nil {
+			args := map[string]any{"taskId": reply.TaskID, "kind": "engine"}
+			if prompt != "" {
+				args["prompt"] = prompt
+			}
+			err = app.Client.Request(ctx, "tab.new", args, nil)
 		}
-		if err := app.Client.Request(ctx, "tab.new", args, nil); err != nil {
-			return
-		}
-		app.Post(func() { app.Select(reply.TaskID) })
+		app.Post(func() {
+			if err != nil {
+				failed(err)
+				return
+			}
+			app.Select(reply.TaskID)
+			app.Page.Set("")
+		})
 	}()
 }
