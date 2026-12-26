@@ -30,12 +30,29 @@ export function watchSettled(dir: string, look: () => void): () => void {
   return close
 }
 
-export function watchTarget(path: string, changed: () => void): () => void {
+export function watchTarget(path: string, changed: () => void, recheckMs: number): () => void {
   let was = fileStamp(path)
-  return watchSettled(dirname(path), () => {
+  const check = () => {
     const now = fileStamp(path)
     if (now === was) return
     was = now
     changed()
+  }
+  let startup: ReturnType<typeof setTimeout> | undefined
+  const catchUp = (delay: number, remaining: number) => {
+    if (delay >= remaining) return
+    startup = setTimeout(() => {
+      catchUp(delay * 2, remaining - delay)
+      check()
+    }, delay)
+  }
+  const unwatch = watchSettled(dirname(path), () => {
+    clearTimeout(startup)
+    check()
   })
+  catchUp(WATCH_SETTLE_MS, recheckMs)
+  return () => {
+    clearTimeout(startup)
+    unwatch()
+  }
 }

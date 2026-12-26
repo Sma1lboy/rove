@@ -23,7 +23,7 @@ function subscribeLive(ws: ServerWebSocket<Conn>, args: Readonly<Record<string, 
   const { taskId, tabId, path, key } = target(args)
   ws.data.transcriptSubs.get(key)?.()
   mkdirSync(dirname(path), { recursive: true })
-  const unwatch = watchTarget(path, () => check())
+  const unwatch = watchTarget(path, () => check(), RECHECK_MS)
   let live = readHeadlessLive(path)
   let sent = JSON.stringify(live)
   const check = (): void => {

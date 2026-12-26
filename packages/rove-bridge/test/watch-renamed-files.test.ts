@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, spyOn, test } from "bun:test"
+import * as fs from "node:fs"
 import { mkdirSync, mkdtempSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
@@ -46,13 +47,26 @@ function heard<T>() {
   }
 }
 
+function delayListener() {
+  const watch = fs.watch
+  let start: () => void
+  const delayed = (dir: string, options: fs.WatchOptionsWithStringEncoding, changed: () => void) => {
+    const watcher = watch(dir, options)
+    start = () => watcher.on("change", changed)
+    return watcher
+  }
+  const spy = spyOn(fs, "watch").mockImplementationOnce(delayed as typeof watch)
+  undo.push(() => spy.mockRestore())
+  return () => start()
+}
+
 function withoutRecheck(): void {
   const spy = spyOn(globalThis, "setInterval").mockImplementation((() => 0) as unknown as typeof setInterval)
   undo.push(() => spy.mockRestore())
 }
 
 describe("a file replaced by writing a temporary one and renaming it", () => {
-  test("reaches a page that follows a live reply without waiting for the recheck", async () => {
+  async function followReply(listen?: () => void) {
     const home = folder()
     const was = process.env.ROVE_HOME_DIR
     process.env.ROVE_HOME_DIR = home
@@ -77,8 +91,20 @@ describe("a file replaced by writing a temporary one and renaming it", () => {
     await count(1)
     say("six")
     await count(2)
+    if (listen) {
+      listen()
+      say("ten")
+      await count(3)
+      expect(got).toEqual(["two", "six", "ten"])
+      return
+    }
     expect(got).toEqual(["two", "six"])
-  })
+  }
+
+  test("reaches a page that follows a live reply without waiting for the recheck", () => followReply())
+
+  test("reaches a page even when the live reply changes before the listener is ready", () =>
+    followReply(delayListener()))
 
   test("is loaded again in the side panel, and so is one deleted, brought back, relinked or in a replaced folder", async () => {
     const dir = folder()
