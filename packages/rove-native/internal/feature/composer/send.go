@@ -126,11 +126,12 @@ func stopButton(app *state.App, sc *composerState, h feature.ComposerHandle) {
 
 func (sc *composerState) stop(h feature.ComposerHandle) {
 	taskID := h.TaskID()
-	if taskID == "" {
+	if taskID == "" || sc.stopping.Peek() {
 		return
 	}
 	sc.stopSeq++
 	seq := sc.stopSeq
+	sc.stoppingTask = taskID
 	sc.stopping.Set(true)
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -141,8 +142,10 @@ func (sc *composerState) stop(h feature.ComposerHandle) {
 			if seq != sc.stopSeq {
 				return
 			}
-			sc.stopping.Set(false)
 			if err != nil {
+				sc.stoppingTask = ""
+				sc.stopping.Set(false)
+				sc.stopSeq++
 				sc.toastError(i18n.T("composer.stopFailed") + ": " + requestError(err))
 			}
 		})
@@ -156,12 +159,11 @@ func (sc *composerState) stop(h feature.ComposerHandle) {
 			if seq != sc.stopSeq {
 				return
 			}
-			if sc.stopping.Peek() {
-				sc.stopping.Set(false)
-			}
-			if taskRunningByID(sc.app, taskID) {
+			if sc.taskID == taskID && sc.taskLiveRunning(taskID) {
 				sc.toastError(i18n.T("composer.stillWorking"))
 			}
+			sc.stoppingTask = ""
+			sc.stopping.Set(false)
 			sc.stopSeq++
 		})
 	})

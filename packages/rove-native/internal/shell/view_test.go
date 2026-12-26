@@ -64,10 +64,16 @@ func TestPagesPanelsCommandsAndSidebar(t *testing.T) {
 	if !tt.HasText("page-settings") || tt.HasText("page-default") {
 		t.Fatalf("page switch wrong: %q", tt.Texts())
 	}
+	if _, ok := tt.Find("Info"); ok {
+		t.Fatal("panel toggle shown outside the chat page")
+	}
 	app.Page.Set("")
 	tt.Frame()
 	if !tt.HasText("page-default") {
 		t.Fatal("empty page did not fall back to default")
+	}
+	if _, ok := tt.Find("Info"); !ok {
+		t.Fatal("panel toggle missing on the chat page")
 	}
 
 	if tt.HasText("panel-info") || tt.HasText("panel-other") {
@@ -167,6 +173,11 @@ func TestShellPagesPanelsSidebarAndLayout(t *testing.T) {
 	if err := tt.Click("page-default"); err == nil {
 		t.Fatal("inactive page is clickable")
 	}
+	if _, ok := tt.Find("Info"); ok {
+		t.Fatal("panel toggle shown outside chat page")
+	}
+	app.Page.Set("")
+	tt.Frame()
 
 	if tt.HasText("panel-info") {
 		t.Fatal("panel rendered while closed")
@@ -218,6 +229,59 @@ func TestShellPagesPanelsSidebarAndLayout(t *testing.T) {
 	}
 }
 
+func TestCollapsedSidebarWaitingDot(t *testing.T) {
+	i18n.Set("zh")
+	tempLayout(t)
+	app := state.New(bridge.Config{URL: "ws://127.0.0.1:1/ws"}, "")
+	defer app.Close()
+	app.Tasks.Set([]bridge.TaskRow{{ID: "t1", Label: "One"}})
+	app.Selected.Set("t1")
+	reg := &feature.Registry{}
+	reg.AddPage(feature.Page{ID: "chat", Title: func() string { return "Chat" }, View: func(app *state.App, r *feature.Registry) {
+		ui.Text("page-default")
+	}})
+	reg.AddSidebar("test", func(app *state.App, r *feature.Registry) { ui.Text("sidebar-slot") })
+	app.SidebarOpen.Set(false)
+	tt := ui.NewTester(View(app, reg), 1200, 800)
+	rect, ok := tt.Find("展开侧栏")
+	if !ok {
+		t.Fatal("expand button missing")
+	}
+	sample := func() (uint8, uint8, uint8) {
+		img := tt.Image()
+		x := int(rect.X + 28 - 3 - 3)
+		y := int(rect.Y + 3 + 3)
+		if x < 0 || y < 0 || x >= img.Bounds().Dx() || y >= img.Bounds().Dy() {
+			t.Fatalf("sample point %d,%d out of image %v", x, y, img.Bounds())
+		}
+		r, g, b, _ := img.At(x, y).RGBA()
+		return uint8(r >> 8), uint8(g >> 8), uint8(b >> 8)
+	}
+	accent := app.Palette.Peek().Accent
+	isAccent := func(r, g, b uint8) bool {
+		d := func(v, want uint8) int {
+			x := int(v) - int(want)
+			return x
+		}
+		return d(r, accent.R) >= -12 && d(r, accent.R) <= 12 &&
+			d(g, accent.G) >= -12 && d(g, accent.G) <= 12 &&
+			d(b, accent.B) >= -12 && d(b, accent.B) <= 12
+	}
+	if r, g, b := sample(); isAccent(r, g, b) {
+		t.Fatalf("dot endpoint visible without a waiting session: #%02x%02x%02x", r, g, b)
+	}
+	app.Tasks.Set([]bridge.TaskRow{{ID: "t1", Label: "One", RowStatus: &bridge.RowStatus{Kind: "attention", Reason: "rate_limited", AutoResumes: true}}})
+	tt.Frame()
+	if r, g, b := sample(); isAccent(r, g, b) {
+		t.Fatalf("dot shown for a paused rate-limit session: #%02x%02x%02x", r, g, b)
+	}
+	app.Tasks.Set([]bridge.TaskRow{{ID: "t1", Label: "One", RowStatus: &bridge.RowStatus{Kind: "needs-input"}}})
+	tt.Frame()
+	if r, g, b := sample(); !isAccent(r, g, b) {
+		t.Fatalf("dot missing for a session waiting on a person: #%02x%02x%02x, want #%02x%02x%02x", r, g, b, accent.R, accent.G, accent.B)
+	}
+}
+
 func saveLayoutTo(path string, st layoutState) error {
 	old := layoutFile
 	layoutFile = func() (string, error) { return path, nil }
@@ -264,7 +328,7 @@ func TestTitleBarInsetAndDrag(t *testing.T) {
 	if brand, ok := tt.Find("["); !ok || brand.X > 20 || brand.Y < 36 {
 		t.Fatalf("brand should sit below the title strip: %+v ok=%v", brand, ok)
 	}
-	tt.Drag(ui.Point{X: 150, Y: 20}, ui.Point{X: 190, Y: 34})
+	tt.Drag(ui.Point{X: 220, Y: 20}, ui.Point{X: 260, Y: 34})
 	if tt.WindowDrags() == 0 {
 		t.Fatal("title strip is not a window drag handle")
 	}
@@ -436,5 +500,122 @@ func TestPaletteFiltersAndClearsOnReopen(t *testing.T) {
 	tt.Frame()
 	if !tt.HasText("Alpha thing") || !tt.HasText("Beta thing") {
 		t.Fatalf("query not cleared on reopen: %q", tt.Texts())
+	}
+}
+
+func TestSessionHeaderStackLayout(t *testing.T) {
+	i18n.Set("zh")
+	tempLayout(t)
+	app := state.New(bridge.Config{URL: "ws://127.0.0.1:1/ws"}, "")
+	defer app.Close()
+	page := state.Task{ID: "p", Label: "Page the audit log", Title: "Page the audit log", Branch: "page-branch", Repo: "/work/api", CreatedAt: "2026-01-01T00:00:00Z"}
+	move := state.Task{ID: "m", Label: "Move the write path", Title: "Move the write path", Branch: "move-branch", BaseRef: "page-branch", Repo: "/work/api", ParentTaskID: "p", CreatedAt: "2026-01-02T00:00:00Z"}
+	check := state.Task{ID: "c", Label: "Check the indexes", Title: "Check the indexes", Branch: "check-branch", BaseRef: "page-branch", Repo: "/work/api", ParentTaskID: "m", CreatedAt: "2026-01-03T00:00:00Z"}
+	app.Payload.Set(state.Payload{Tasks: []state.Task{page, move, check}})
+	app.Selected.Set("p")
+	reg := &feature.Registry{}
+	reg.AddPage(feature.Page{ID: "chat", Title: func() string { return "Chat" }, View: func(app *state.App, r *feature.Registry) {
+		ui.Text("page-default")
+	}})
+	reg.AddPanel(feature.Panel{ID: "files", Title: func() string { return "Files" }, View: func(app *state.App, r *feature.Registry) {}})
+	tt := ui.NewTester(View(app, reg), 1200, 800)
+	root, ok := tt.Find("Page the audit log")
+	if !ok {
+		t.Fatalf("current pill missing: %q", tt.Texts())
+	}
+	firstKid, ok := tt.Find("Move the write path")
+	if !ok {
+		t.Fatalf("first child pill missing: %q", tt.Texts())
+	}
+	secondKid, ok := tt.Find("Check the indexes")
+	if !ok {
+		t.Fatalf("second child pill missing: %q", tt.Texts())
+	}
+	if !(firstKid.X > root.X && secondKid.X > firstKid.X) {
+		t.Fatalf("stack order wrong: root=%+v move=%+v check=%+v", root, firstKid, secondKid)
+	}
+	if !tt.HasText("{") || !tt.HasText("}") || !tt.HasText("|") {
+		t.Fatalf("stack separators missing: %q", tt.Texts())
+	}
+}
+
+func TestHistoryBackAndForward(t *testing.T) {
+	i18n.Set("zh")
+	tempLayout(t)
+	app := state.New(bridge.Config{URL: "ws://127.0.0.1:1/ws"}, "")
+	defer app.Close()
+	app.Tasks.Set([]bridge.TaskRow{{ID: "t1", Label: "One"}, {ID: "t2", Label: "Two"}})
+	app.Selected.Set("t1")
+	reg := &feature.Registry{}
+	reg.AddPage(feature.Page{ID: "chat", Title: func() string { return "Chat" }, View: func(app *state.App, r *feature.Registry) {
+		ui.Text("page-default")
+	}})
+	reg.AddPage(feature.Page{ID: "settings", Title: func() string { return "Settings" }, View: func(app *state.App, r *feature.Registry) {
+		ui.Text("page-settings")
+	}})
+	tt := ui.NewTester(View(app, reg), 1200, 800)
+	app.Select("t2")
+	tt.Frame()
+	app.Page.Set("settings")
+	tt.Frame()
+	if err := tt.Click("后退"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if app.Selected.Peek() != "t2" || app.Page.Peek() != "" {
+		t.Fatalf("back = selected %q page %q", app.Selected.Peek(), app.Page.Peek())
+	}
+	if err := tt.Click("后退"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if app.Selected.Peek() != "t1" {
+		t.Fatalf("second back = selected %q", app.Selected.Peek())
+	}
+	if err := tt.Click("前进"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if app.Selected.Peek() != "t2" {
+		t.Fatalf("forward = selected %q", app.Selected.Peek())
+	}
+}
+
+func TestBotSessionHidesStackHeader(t *testing.T) {
+	i18n.Set("zh")
+	tempLayout(t)
+	app := state.New(bridge.Config{URL: "ws://127.0.0.1:1/ws"}, "")
+	defer app.Close()
+	bot := state.Task{ID: "b", Label: "Scout", Title: "Scout", Connector: "bot", Repo: "/work/bots/scout"}
+	app.Payload.Set(state.Payload{Tasks: []state.Task{bot}})
+	app.Selected.Set("b")
+	reg := &feature.Registry{}
+	reg.AddPage(feature.Page{ID: "chat", Title: func() string { return "Chat" }, View: func(app *state.App, r *feature.Registry) {
+		ui.Text("page-default")
+	}})
+	reg.AddPanel(feature.Panel{ID: "files", Title: func() string { return "Files" }, View: func(app *state.App, r *feature.Registry) {}})
+	reg.AddPanel(feature.Panel{ID: "changes", Title: func() string { return "Changes" }, View: func(app *state.App, r *feature.Registry) {}})
+	reg.AddPanel(feature.Panel{ID: "browser", Title: func() string { return "Browser" }, View: func(app *state.App, r *feature.Registry) {}})
+	tt := ui.NewTester(View(app, reg), 1200, 800)
+	if tt.HasText("Scout") {
+		t.Fatalf("bot header title shown: %q", tt.Texts())
+	}
+	if _, ok := tt.Find("对话"); ok {
+		t.Fatal("chat button shown for a bot session")
+	}
+	if _, ok := tt.Find("Changes"); ok {
+		t.Fatal("diff button shown for a bot session")
+	}
+	if _, ok := tt.Find("Files"); !ok {
+		t.Fatalf("files button missing for a bot session: %q", tt.Texts())
+	}
+	if _, ok := tt.Find("Browser"); !ok {
+		t.Fatalf("browser button missing for a bot session: %q", tt.Texts())
+	}
+	if _, ok := tt.Find("新对话"); !ok {
+		t.Fatalf("new conversation button missing for a bot session: %q", tt.Texts())
+	}
+	if _, ok := tt.Find("拉入群聊"); !ok {
+		t.Fatalf("add to group button missing for a bot session: %q", tt.Texts())
 	}
 }

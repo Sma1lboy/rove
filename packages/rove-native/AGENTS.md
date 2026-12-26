@@ -12,6 +12,18 @@ Electron app); it never touches the daemon socket or another repo package.
 - `internal/theme/`: rove palettes -> `ui.Theme` and `markdown.Theme`.
 - `internal/i18n/`: `T("ns.key")` / `Peek`; each feature registers its own zh/en catalog with `i18n.Register("ns", zh, en)` in its own `i18n.go`. Keys must start with `ns.`. `shell` owns `app.*` and `conn.*`.
 - `internal/icons/`: shared Tabler SVG icons named like rove-web's `ICONS` (`icons.Icon("settings")`).
+- `internal/avatar/`: shared bot plush avatar (bloub geometry/faces, MyGo `Draw` + `Painter`, `LICENSE.bloub`). Use it for bot faces in lists, detail pages and the sidebar. Minimal use:
+  ```go
+  avatar.View(avatar.Props{
+      Repo: task.Repo,        // seeds the shape/colour when Look is empty
+      Look: m.Look(task.ID),  // from bots.avatar / bots.lookSet; zero uses Repo seed
+      Pose: avatar.Working,   // Idle | Working | Waiting | Done | Failed | Asleep
+      Size: 32,
+      Ring: app.Palette.Peek().Paper,
+      Still: true,            // lists: paint once, no frames
+  })
+  ```
+  Idle/asleep/reduced-motion avatars schedule no frames; Working/Done/Failed/Waiting only repaint while animating and stop when out of view. Set `Lively: true` (and `Follow: true` for pointer gaze) only on a single detail-page hero, not in lists. `avatar.FreeLook(worn)` picks an unused shape/colour for a new bot; `avatar.LookPicker(pal, repo, look, onChange)` edits shape and colour.
 - `internal/feature/`: the registry (pages, sidebar, panels, tools, composer seams, commands); it imports no feature.
 - `internal/feature/<name>/`: one directory per feature; imports shared packages only, never another feature (`features_test.go`). `chat`, `sessions`, `toolcard`, `composer` today.
 - `internal/features/features.go`: the one registration point; each feature exports `Register(r *feature.Registry)`.
@@ -61,6 +73,32 @@ Give interactive elements stable `.Key("...")` values for automation. Add string
 ## Colors and text
 
 - MyGo controls and Markdown use `s.Palette.*`; rove slots use `app.Palette.Get().*` in a binding. Never write a hex value in a feature.
+- Read `app.Palette.Get()` inside the page's outer `ui.Dynamic` (or a binding) so a theme switch repaints static colours; never cache it in a package variable.
+- Page `Title` closures are called by the sidebar outside a binding: use `i18n.Peek`, not `i18n.T`, in `feature.Page.Title`. Other view-creation strings are `i18n.Peek` too, unless read inside a `ui.Text(func() string { ... })` or other binding.
+
+## Type sizes
+
+Do not write `s.FontSize(12)`, `13`, `14`, `16` (or any other size literal) in a feature. Use the shared scale from `theme.Type`, which mirrors rove-web's `--fs-shift` (`prefs.uiFontSize - 13`; default 14 gives a +1 shift):
+
+| field | rove-web token | default (uiFontSize 14) |
+|---|---|---|
+| `Meta` | `--fs-meta` (12 + shift) | 13 |
+| `Body` | `--fs-body` (13 + shift) | 14 |
+| `Title` | `--fs-title` (14 + shift) | 15 |
+| `Display` | `--fs-display` (16 + shift) | 17 |
+| `Mono` | same as `Meta` (`.mono`, `MD_CODE`, `MD_PRE` all use `--fs-meta`) | 13 |
+
+Build one per view and pass its fields to `style.FontSize`; the fields are reactive (`func() float32`), reading `app.Prefs.Get().UIFontSize` inside the binding so a settings change repaints immediately:
+
+```go
+sz := theme.Type(func() float64 { return app.Prefs.Get().UIFontSize })
+ui.Text(label).Style(s.FontSize(sz.Body), s.TextColor(func() s.Color { return app.Palette.Get().Ink }))
+ui.Text(code).Style(s.Font(theme.MonoFont), s.FontSize(sz.Mono))
+```
+
+Fonts come from the theme, never a literal: omit `s.Font` for UI text (`theme.MyGoTheme` sets `theme.SansFont = ".SF NS, system-ui, .PingFang SC"`: `.SF NS` keeps the system Latin metrics, and the hidden `.PingFang SC` fallback matches rove-web's CJK advances, 14.28px per char at 14px; plain `PingFang SC` gives 14.0 and `system-ui`'s own fallback gives 13.89 under zh-Hans shaping) and use `s.Font(theme.MonoFont)` (`JetBrains Mono, Maple Mono, Menlo, monospace`: `main()` calls `theme.RegisterFonts()` to register JetBrains Mono 400/500/600/700 embedded under `theme.JetBrainsMonoFamily`, matching the web 0.6em advance; Maple Mono CJK is the fallback when it is registered; Menlo is the last resort). rove-web's body line-height is 1.4 and `text-meta/title/display` resolve to about 1.4 too: pair text with `s.LineHeight(theme.BodyLineHeight)`; the wordmark uses `s.LetterSpacing(func() float32 { return sz.Title() * 0.02 })` and a `0.6 * Title` gap for rove-web's `tracking-[0.02em]` and mono spaces.
+
+`main()` calls `theme.DisableFontSmoothing()` before anything is drawn. It sets `AppleFontSmoothing=0` in this process's volatile `NSArgumentDomain` (nothing on disk, other apps untouched) so MyGo reads 0 in `fontSmoothing()` and renders without Core Text's font smoothing, matching rove-web's `-webkit-font-smoothing: antialiased`; do not try to re-enable smoothing per feature. `theme.MyGoTheme` keeps `FontSize: 13` only as the fallback for code that does not pass a size; shell text passes the `TypeScale` fields. The mono font assets and their SIL OFL licenses live in `internal/theme/fonts/`; their source is `@fontsource/jetbrains-mono@5.2.8` (400/500/600/700, all unicode subsets merged per weight) and `packages/rove-web/src/fonts/maple-mono-cn-{regular,bold}.woff2` (CJK subset from `@fontsource/maple-mono@5.3.0`, regular for 400/500, bold for 600/700). The registered font names are `theme.JetBrainsMonoFamily` and `theme.MapleMonoFamily`.
 
 ## Checks
 

@@ -33,7 +33,7 @@ type sessionModelInfo struct {
 	Loaded       bool
 	Engine       string
 	Name         string
-	Icon         *ui.SVG
+	Icon         engineIcon
 	Model        string
 	Effort       string
 	Protocol     string
@@ -59,7 +59,7 @@ type engineInfo struct {
 	Models       []modelOption  `json:"models"`
 	EffortLevels []string       `json:"effortLevels"`
 	AcceptsModel *bool          `json:"acceptsModel"`
-	iconSVG      *ui.SVG
+	icon         engineIcon
 }
 
 type queueItem struct {
@@ -129,9 +129,10 @@ type composerState struct {
 	afterUpload map[string]string
 	seq         atomic.Uint64
 
-	stopping *ui.Signal[bool]
-	stopWait time.Duration
-	stopSeq  int
+	stopping     *ui.Signal[bool]
+	stoppingTask string
+	stopWait     time.Duration
+	stopSeq      int
 
 	contextSig  *ui.Signal[*contextMeter]
 	contextOpen *ui.Signal[bool]
@@ -242,7 +243,7 @@ func newState(app *state.App) *composerState {
 }
 
 func modelInfoEqual(a, b sessionModelInfo) bool {
-	return a.Loaded == b.Loaded && a.Engine == b.Engine && a.Name == b.Name && a.Icon == b.Icon &&
+	return a.Loaded == b.Loaded && a.Engine == b.Engine && a.Name == b.Name && engineIconEqual(a.Icon, b.Icon) &&
 		a.Model == b.Model &&
 		a.Effort == b.Effort && a.Protocol == b.Protocol && a.AcceptsModel == b.AcceptsModel &&
 		slices.Equal(a.Models, b.Models) && slices.Equal(a.EffortLevels, b.EffortLevels)
@@ -344,6 +345,7 @@ func (s *composerState) bind(h feature.ComposerHandle) {
 		if prev == (statusKey{}) || v == prev {
 			return
 		}
+		s.reconcileStopping()
 		if id := s.app.Selected.Peek(); id != "" {
 			s.fetchQueue(id)
 			s.fetchContext(id)
@@ -394,7 +396,12 @@ func (s *composerState) selectTask(id string) {
 	s.modeWant.Set("")
 	s.modeWantSeq++
 	s.liveSig.Set(liveInfo{})
-	s.cancelVoice()
+	s.cancelVoiceRecording()
+	if s.stopping.Peek() && s.stoppingTask != "" && s.stoppingTask != id {
+		s.stoppingTask = ""
+		s.stopping.Set(false)
+		s.stopSeq++
+	}
 	s.pendingSig.Set(slices.Clone(s.pending[id]))
 	if id == "" {
 		s.modelSig.Set(sessionModelInfo{})
@@ -455,7 +462,7 @@ func (s *composerState) fetchEngines() {
 			}
 			s.engines = reply.Engines
 			for i := range s.engines {
-				s.engines[i].iconSVG = parseEngineIcon(s.engines[i].Icon)
+				s.engines[i].icon = parseEngineIcon(s.engines[i].Icon)
 			}
 			if id := s.taskID; id != "" && id == s.app.Selected.Peek() {
 				s.modelSig.Set(s.buildModelInfo(id))
@@ -546,7 +553,34 @@ func taskRunning(t bridge.TaskRow) bool {
 
 func turnRunning(app *state.App) bool {
 	t, ok := app.SelectedTask()
-	return ok && taskRunning(t)
+	if !ok {
+		return false
+	}
+	if taskRunning(t) {
+		return true
+	}
+	s := stateOf(app)
+	return s.taskID == t.ID && s.liveSig.Get().Working
+}
+
+func (sc *composerState) liveWorkingFor(taskID string) bool {
+	return sc.taskID == taskID && sc.liveSig.Peek().Working
+}
+
+func (sc *composerState) taskLiveRunning(taskID string) bool {
+	return taskRunningByID(sc.app, taskID) || sc.liveWorkingFor(taskID)
+}
+
+func (sc *composerState) reconcileStopping() {
+	if !sc.stopping.Peek() {
+		return
+	}
+	id := sc.stoppingTask
+	if id == "" || !sc.taskLiveRunning(id) {
+		sc.stoppingTask = ""
+		sc.stopping.Set(false)
+		sc.stopSeq++
+	}
 }
 
 func taskRunningByID(app *state.App, id string) bool {

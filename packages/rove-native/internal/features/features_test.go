@@ -87,7 +87,7 @@ func TestRegistryWiresFeatures(t *testing.T) {
 	if len(r.Commands()) < 4 {
 		t.Fatalf("commands = %d, want palette, sidebar, prev/next session, panel", len(r.Commands()))
 	}
-	for _, id := range []string{"shell.command-palette", "shell.toggle-sidebar", "session.previous", "session.next", "panel.session-info"} {
+	for _, id := range []string{"shell.command-palette", "shell.toggle-sidebar", "session.previous", "session.next"} {
 		if _, ok := r.Command(id); !ok {
 			t.Errorf("command %q missing", id)
 		}
@@ -103,6 +103,9 @@ func TestFullShellBuilds(t *testing.T) {
 	tt := ui.NewTester(shell.View(app, New()), 1280, 820)
 	if !tt.HasText("One") {
 		t.Fatalf("session title missing from full shell: %q", tt.Texts())
+	}
+	if _, ok := tt.Find(i18n.Peek("files.panelTitle")); !ok {
+		t.Error("session page has no panel buttons")
 	}
 	if u := tt.Untracked(); len(u) > 0 {
 		t.Errorf("untracked reads: %v", u)

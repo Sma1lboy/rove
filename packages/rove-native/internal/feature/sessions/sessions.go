@@ -11,11 +11,11 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"rove-native/internal/avatar"
 	"rove-native/internal/bridge"
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
-	"rove-native/internal/shell"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -75,14 +75,24 @@ func LookColor(p theme.Palette, look Look) s.Color {
 	}
 }
 
-func View(app *state.App, _ *feature.Registry) {
+func View(app *state.App, reg *feature.Registry) {
 	ctx := ui.Current()
-	collapsed := ui.NewSignalFunc(map[string]bool{}, maps.Equal)
+	collapsed := ui.NewSignalFunc(decodeCollapsed(loadRailFile()), maps.Equal)
 	engines := watchEngines(app)
 	faces := watchBotAvatars(app)
-	modes := modesFor(app)
+	modes := initialModes(app)
 	sortSig := ui.NewSignal(modes.sort)
 	groupSig := ui.NewSignal(modes.group)
+	userChanged := false
+	ui.OnCleanup(watchRailPrefs(app, sortSig, groupSig, &userChanged))
+	watchCollapsed(collapsed)
+	canNewSession := false
+	if reg != nil {
+		_, canNewSession = reg.Page("new-session")
+	}
+	change := func(sort SortMode, group GroupMode) {
+		changeModes(app, ctx, sortSig, groupSig, sort, group, &userChanged)
+	}
 	a := newActions(app, ctx, collapsed)
 	items := func() []Item {
 		tasks := app.Tasks.Get()
@@ -92,7 +102,7 @@ func View(app *state.App, _ *feature.Registry) {
 		ui.Box().Style(s.Height(4))
 		ui.List(items, func(it Item) string { return it.Key }, func(it Item, _ ui.ListRow) {
 			if it.Kind == KindGroup {
-				groupRow(app, it, collapsed, sortSig, groupSig)
+				groupRow(app, reg, it, collapsed, canNewSession, change)
 				return
 			}
 			taskRow(app, ctx, it, collapsed, engines, faces, a)
@@ -134,10 +144,35 @@ func sortLabel(mode SortMode) string {
 	}
 }
 
-func groupRow(app *state.App, it Item, collapsed *ui.Signal[map[string]bool], sortSig *ui.Signal[SortMode], groupSig *ui.Signal[GroupMode]) {
+func groupRow(app *state.App, reg *feature.Registry, it Item, collapsed *ui.Signal[map[string]bool], canNewSession bool, change func(SortMode, GroupMode)) {
 	group := it.Group
 	hovered := ui.NewSignal(false)
 	menuOpen := ui.NewSignal(false)
+	toggle := func() {
+		collapsed.Update(func(m map[string]bool) map[string]bool {
+			next := maps.Clone(m)
+			if next == nil {
+				next = map[string]bool{}
+			}
+			next[group] = !next[group]
+			return next
+		})
+	}
+	openLabel := func() {
+		if it.Bots && reg != nil {
+			if _, ok := reg.Page("bots"); ok {
+				app.Page.Set("bots")
+				return
+			}
+		}
+		if !it.Bots && !it.Ungrouped && it.Repo != "" && reg != nil {
+			if _, ok := reg.Page("sessions"); ok {
+				OpenProject(app, it.Repo)
+				return
+			}
+		}
+		toggle()
+	}
 	hoverBg := func() s.Color {
 		if hovered.Get() {
 			return app.Palette.Get().Hover
@@ -155,31 +190,32 @@ func groupRow(app *state.App, it Item, collapsed *ui.Signal[map[string]bool], so
 		s.Height(float32(it.Height)), s.Padding(0),
 		s.PaddingTop(float32(it.Top)), s.PaddingBottom(4), s.PaddingLeft(8), s.PaddingRight(8),
 		s.Cursor(s.CursorPointer),
-	).OnHover(hovered.Set).Key("group:" + group).Role(ui.RoleButton).Label(it.Label).
-		Expanded(func() bool { return !collapsed.Get()[group] }).
-		OnClick(func() {
-			collapsed.Update(func(m map[string]bool) map[string]bool {
-				next := maps.Clone(m)
-				if next == nil {
-					next = map[string]bool{}
-				}
-				next[group] = !next[group]
-				return next
+	).OnHover(hovered.Set).OnClick(openLabel).Key("group:" + group).Role(ui.RoleButton).
+		Label(it.Label).Expanded(func() bool { return !collapsed.Get()[group] }).Children(func() {
+		ui.Row().Style(s.Height(20), s.Width(s.Fill), s.Padding(0, 8), s.Gap(0), s.Align(s.Center)).Children(func() {
+			ui.Box().Style(s.Shrink(1), s.MinWidth(0), s.Cursor(s.CursorPointer)).
+				OnClick(openLabel).Key("group-name:" + group).Role(ui.RoleButton).Label(it.Label).Children(func() {
+				ui.Text(it.Label).Style(
+					s.FontSize(12), s.FontWeight(s.Semibold), s.SingleLine(true),
+					s.Shrink(1), s.MinWidth(0),
+					s.TextColor(func() s.Color {
+						p := app.Palette.Get()
+						if hovered.Get() {
+							return p.Ink
+						}
+						return p.Subtle
+					}),
+				)
 			})
-		}).Children(func() {
-		ui.Row().Style(s.Height(20), s.Width(s.Fill), s.Padding(0, 8), s.Gap(4), s.Align(s.Center)).Children(func() {
-			ui.Text(it.Label).Style(
-				s.FontSize(12), s.FontWeight(s.Semibold), s.SingleLine(true),
-				s.Shrink(1), s.MinWidth(0),
-				s.TextColor(func() s.Color {
-					p := app.Palette.Get()
-					if hovered.Get() {
-						return p.Ink
+			ui.Box().Style(s.Width(16), s.Height(20), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center),
+				s.Cursor(s.CursorPointer)).
+				OnClick(toggle).Key("group-toggle:" + group).Role(ui.RoleButton).
+				Label(func() string {
+					if collapsed.Get()[group] {
+						return i18n.T("sessions.expandGroup")
 					}
-					return p.Subtle
-				}),
-			)
-			ui.Box().Style(s.Width(12), s.Height(12), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+					return i18n.T("sessions.collapseGroup")
+				}).Expanded(func() bool { return !collapsed.Get()[group] }).Children(func() {
 				ui.Show(func() bool { return collapsed.Get()[group] }, func() {
 					icons.Icon("chevron-right").Style(s.Width(12), s.Height(12), s.TextColor(func() s.Color { return app.Palette.Get().Muted }))
 				}, func() {
@@ -211,18 +247,16 @@ func groupRow(app *state.App, it Item, collapsed *ui.Signal[map[string]bool], so
 					m.Submenu(groupLabel(GroupProject), func(m *ui.Menu) {
 						for _, mode := range groupOrder {
 							md := mode
-							m.Item(groupLabel(md)).Checked(groupSig.Get() == md).OnClick(func() {
-								groupSig.Set(md)
-								setModes(app, sortSig.Peek(), md)
+							m.Item(groupLabel(md)).Checked(modesFor(app).group == md).OnClick(func() {
+								change("", md)
 							})
 						}
 					})
 					m.Submenu(i18n.T("sessions.sortBy"), func(m *ui.Menu) {
 						for _, mode := range sortOrder {
 							md := mode
-							m.Item(sortLabel(md)).Checked(sortSig.Get() == md).OnClick(func() {
-								sortSig.Set(md)
-								setModes(app, md, groupSig.Peek())
+							m.Item(sortLabel(md)).Checked(modesFor(app).sort == md).OnClick(func() {
+								change(md, "")
 							})
 						}
 					})
@@ -231,12 +265,12 @@ func groupRow(app *state.App, it Item, collapsed *ui.Signal[map[string]bool], so
 					Tooltip(func() string { return i18n.T("sessions.viewTitle") }).Children(func() {
 					icons.Icon("filter").Style(s.Width(16), s.Height(16), s.TextColor(iconColor))
 				})
-				if it.CanAdd {
+				if it.CanAdd && canNewSession {
 					ui.Box().Style(
 						s.Width(20), s.Height(20), s.Radius(999), s.Align(s.Center), s.Justify(s.Center),
 						s.Cursor(s.CursorPointer), s.Background(hoverBg),
 						s.Opacity(visible),
-					).OnClick(func() { shell.OpenNewSession(app, it.Repo) }).
+					).OnClick(func() { app.Page.Set("new-session") }).
 						Key("group-add:" + group).Role(ui.RoleButton).
 						Label(func() string { return i18n.T("sessions.newTask") }).
 						Tooltip(func() string { return i18n.T("sessions.newTask") }).Children(func() {
@@ -297,7 +331,7 @@ func taskRow(app *state.App, ctx *ui.Context, it Item, collapsed *ui.Signal[map[
 		}
 		return 0
 	}
-	selected := func() bool { return app.Selected.Get() == it.ID }
+	selected := func() bool { return app.Page.Get() == "" && app.Selected.Get() == it.ID }
 	hovered := ui.NewSignal(false)
 	rowH := float32(it.Height)
 	ui.Box().Style(s.Height(rowH), s.Padding(0, 8)).Children(func() {
@@ -407,7 +441,7 @@ func taskRow(app *state.App, ctx *ui.Context, it Item, collapsed *ui.Signal[map[
 					t, ok := find()
 					return ok && t.Pinned && !isBotRow(t)
 				}, func() {
-					icons.Icon("pin").Style(s.Width(12), s.Height(12), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }))
+					icons.Icon("pin").Style(s.Width(17), s.Height(17), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }))
 				}, func() {})
 				ui.Show(isBot, func() {
 					ui.Show(func() bool {
@@ -475,7 +509,10 @@ func rowTitle(app *state.App, ctx *ui.Context, name func() string, namePeek func
 				mix := float32(1 - d/0.12)
 				return ink.Mix(accent, mix), true
 			})
-			next := 45 - (nowMs % 45)
+			next := 80 - (nowMs % 80)
+			if next <= 0 {
+				next = 80
+			}
 			p.RepaintAfter(time.Duration(next) * time.Millisecond)
 		})
 	}, func() {
@@ -506,8 +543,8 @@ func guides(app *state.App, spec string, height int) {
 				mid := h / 2
 				if kind == 'e' {
 					p.Fill(ui.Rect{X: r.X + 4, Y: r.Y, W: 1, H: mid - 2}, color, 0)
-					p.Fill(ui.Rect{X: r.X + 4, Y: r.Y + mid - 2, W: 2, H: 2}, color, 1)
-					p.Fill(ui.Rect{X: r.X + 5, Y: r.Y + mid - 1, W: 7, H: 1}, color, 0)
+					p.Fill(ui.Rect{X: r.X + 5, Y: r.Y + mid - 2, W: 1, H: 1}, color, 0)
+					p.Fill(ui.Rect{X: r.X + 6, Y: r.Y + mid - 1, W: 6, H: 1}, color, 0)
 					return
 				}
 				p.Fill(ui.Rect{X: r.X + 4, Y: r.Y, W: 1, H: h}, color, 0)
@@ -556,6 +593,23 @@ func foldToggle(app *state.App, it Item, collapsed *ui.Signal[map[string]bool], 
 	})
 }
 
+func avatarPose(pose BotPose) avatar.Pose {
+	switch pose {
+	case BotWorking:
+		return avatar.Working
+	case BotWaiting:
+		return avatar.Waiting
+	case BotDone:
+		return avatar.Done
+	case BotFailed:
+		return avatar.Failed
+	case BotAsleep:
+		return avatar.Asleep
+	default:
+		return avatar.Idle
+	}
+}
+
 func botAvatar(app *state.App, faces botFaces, task bridge.TaskRow, look Look) {
 	pose := botPose(task, look)
 	img, own := avatarImage(faces, task.ID, pose)
@@ -564,15 +618,14 @@ func botAvatar(app *state.App, faces botFaces, task bridge.TaskRow, look Look) {
 			src := img
 			ui.Image(func() ui.ImageSource { return src }).Fit(ui.Contain).Style(s.Width(32), s.Height(32))
 		} else {
-			ui.Box().Style(
-				s.Width(32), s.Height(32), s.Radius(999),
-				s.Align(s.Center), s.Justify(s.Center),
-				s.Background(func() s.Color { return app.Palette.Get().Inset }),
-			).Children(func() {
-				icons.Icon("ghost").Style(
-					s.Width(18), s.Height(18),
-					s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
-				)
+			face := faces[task.ID]
+			avatar.View(avatar.Props{
+				Repo:  task.Repo,
+				Look:  face.look,
+				Pose:  avatarPose(pose),
+				Size:  32,
+				Ring:  app.Palette.Peek().Sidebar,
+				Still: true,
 			})
 		}
 		showBadge := pose != BotIdle && !own && (img != nil || pose == BotWaiting || pose == BotFailed)
@@ -596,10 +649,15 @@ func botAvatarSmall(app *state.App, faces botFaces, task bridge.TaskRow) {
 			src := img
 			ui.Image(func() ui.ImageSource { return src }).Fit(ui.Contain).Style(s.Width(18), s.Height(18))
 		} else {
-			icons.Icon("ghost").Style(
-				s.Width(14), s.Height(14),
-				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
-			)
+			face := faces[id]
+			avatar.View(avatar.Props{
+				Repo:  task.Repo,
+				Look:  face.look,
+				Pose:  avatar.Idle,
+				Size:  18,
+				Ring:  app.Palette.Peek().Sidebar,
+				Still: true,
+			})
 		}
 	})
 }

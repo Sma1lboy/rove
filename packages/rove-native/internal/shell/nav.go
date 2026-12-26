@@ -2,17 +2,27 @@ package shell
 
 import (
 	"fmt"
+	"net/url"
 	"strings"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"rove-native/internal/bridge"
+	"rove-native/internal/desktop"
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
 	"rove-native/internal/state"
+	"rove-native/internal/theme"
 )
+
+func relayLink(c desktop.Computer) string {
+	q := url.Values{}
+	q.Set("code", c.Code)
+	q.Set("relay", c.Server)
+	q.Set("token", c.Token)
+	return strings.TrimRight(c.Server, "/") + "/#" + q.Encode()
+}
 
 func railBarLeft(bar ui.TitleBar) float32 {
 	if bar.Height > 0 {
@@ -50,46 +60,76 @@ func computerName(app *state.App) string {
 	return trimHost(conn.Hello.Host)
 }
 
-func inboxCount(tasks []bridge.TaskRow) int {
-	n := 0
-	for _, t := range tasks {
-		if t.Archived || t.Routine || t.Deleting {
-			continue
-		}
-		if t.RowStatus != nil {
-			switch t.RowStatus.Kind {
-			case "needs-input":
-				n++
-				continue
-			case "attention":
-				if !(t.RowStatus.Reason == "rate_limited" && t.RowStatus.AutoResumes) {
-					n++
-					continue
-				}
-			}
-		}
-		if t.Connector == "bot" && t.BotSaid != nil && t.BotSaid.Fresh && t.RowStatus != nil && t.RowStatus.Kind == "unseen" {
-			n++
-		}
-	}
-	return n
-}
-
 func brandHead(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar]) {
+	sz := typeScale(app)
+	wordmark := func(color func() s.Color) s.Attr {
+		return s.Of(
+			s.Font(theme.MonoFont),
+			s.FontSize(sz.Title),
+			s.FontWeight(s.Bold),
+			s.LetterSpacing(func() float32 { return sz.Title() * 0.02 }),
+			s.LineHeight(theme.BodyLineHeight),
+			s.TextColor(color),
+		)
+	}
+	accent := func() s.Color { return app.Palette.Get().Accent }
+	ink := func() s.Color { return app.Palette.Get().Ink }
 	ui.Row().Style(
 		s.Width(s.Fill), s.Height(32), s.Padding(4, 16, 8, 16), s.Gap(8), s.Align(s.Center),
 	).DragWindow().Children(func() {
-		ui.Text("[").Style(s.Font("monospace"), s.FontSize(14), s.FontWeight(s.Bold), s.TextColor(func() s.Color { return app.Palette.Get().Accent }))
-		ui.Text("rove").Style(s.Font("monospace"), s.FontSize(14), s.FontWeight(s.Bold), s.TextColor(func() s.Color { return app.Palette.Get().Ink }))
-		ui.Text("]").Style(s.Font("monospace"), s.FontSize(14), s.FontWeight(s.Bold), s.TextColor(func() s.Color { return app.Palette.Get().Accent }))
+		ui.Row().Style(s.Gap(func() float32 { return sz.Title() * 0.6 }), s.Align(s.Center)).Children(func() {
+			ui.Text("[").Style(wordmark(accent))
+			ui.Text("rove").Style(wordmark(ink))
+			ui.Text("]").Style(wordmark(accent))
+		})
 		ui.Show(func() bool { return computerName(app) != "" }, func() {
-			ui.Text(func() string { return computerName(app) }).Style(
-				s.FontSize(12), s.SingleLine(true), s.Shrink(1), s.MinWidth(0),
-				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
-			)
+			hovered := ui.NewSignal(false)
+			ui.Row().Style(
+				s.Height(24), s.Gap(4), s.Align(s.Center), s.Shrink(1), s.MinWidth(0), s.Cursor(s.CursorPointer),
+			).OnHover(hovered.Set).PopoverMenuButton(func(m *ui.Menu) {
+				m.Item(i18n.T("shell.thisComputer")).Checked(true)
+				for _, c := range desktop.SavedComputers() {
+					comp := c
+					label := comp.Name
+					if label == "" {
+						if u, err := url.Parse(comp.Server); err == nil && u.Host != "" {
+							label = u.Host
+						} else {
+							label = comp.Server
+						}
+					}
+					m.Item(label).OnClick(func() {
+						go func() { _ = desktop.OpenComputer(relayLink(comp)) }()
+					})
+				}
+			}, ui.PopoverMenuButtonOptions{}).Key("host-switcher").Role(ui.RoleButton).
+				Label(func() string { return i18n.T("shell.switchComputer") }).
+				Tooltip(func() string { return i18n.T("shell.switchComputer") }).Children(func() {
+				ui.Text(func() string { return computerName(app) }).Style(
+					s.Font(theme.MonoFont), s.FontSize(sz.Meta), s.LineHeight(theme.BodyLineHeight),
+					s.SingleLine(true), s.Shrink(1), s.MinWidth(0),
+					s.TextColor(func() s.Color {
+						p := app.Palette.Get()
+						if hovered.Get() {
+							return p.Ink
+						}
+						return p.Muted
+					}),
+				)
+				icons.Icon("chevron-down").Style(
+					s.Width(10), s.Height(10), s.NoShrink(true),
+					s.TextColor(func() s.Color {
+						p := app.Palette.Get()
+						if hovered.Get() {
+							return p.Ink
+						}
+						return p.Muted
+					}),
+				)
+			})
 		}, func() {})
 		ui.Box().Style(s.Grow(1))
-		count := func() int { return inboxCount(app.Tasks.Get()) }
+		count := func() int { return state.PendingCount(app.Payload.Get(), app.Tabs.Get()) }
 		label := func() string { return fmt.Sprintf(i18n.T("shell.inbox"), count()) }
 		_, inboxPage := reg.Page("inbox")
 		if inboxPage {
@@ -99,7 +139,7 @@ func brandHead(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar
 			).OnHover(hovered.Set).OnClick(func() { app.Page.Set("inbox") }).
 				Key("rail-inbox").Role(ui.RoleButton).Label(label).Children(func() {
 				ui.Text(label).Style(
-					s.FontSize(12), s.FontWeight(s.Medium), s.SingleLine(true),
+					s.FontSize(sz.Meta), s.FontWeight(s.Medium), s.LineHeight(theme.BodyLineHeight), s.SingleLine(true),
 					s.TextColor(func() s.Color {
 						p := app.Palette.Get()
 						if hovered.Get() || count() > 0 {
@@ -111,7 +151,7 @@ func brandHead(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar
 			})
 		} else {
 			ui.Text(label).Style(
-				s.FontSize(12), s.FontWeight(s.Medium), s.SingleLine(true),
+				s.FontSize(sz.Meta), s.FontWeight(s.Medium), s.LineHeight(theme.BodyLineHeight), s.SingleLine(true),
 				s.TextColor(func() s.Color {
 					p := app.Palette.Get()
 					if count() > 0 {
@@ -122,6 +162,8 @@ func brandHead(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar
 			)
 		}
 		ui.Show(func() bool { return bar.Get().Height == 0 }, func() {
+			historyButton(app, "nav-back", "chevron-left", "shell.navBack", -1)
+			historyButton(app, "nav-forward", "chevron-right", "shell.navForward", 1)
 			iconButton(app, "sidebar-collapse", "layout-sidebar",
 				func() string { return i18n.T("shell.sidebarCollapse") }, nil,
 				func() { app.SidebarOpen.Set(false) })
@@ -139,7 +181,7 @@ func pageNav(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar])
 	if def := reg.DefaultPage(); def != "" {
 		exclude[def] = true
 	}
-	for _, id := range []string{"settings", "usage", "inbox", "sessions"} {
+	for _, id := range []string{"settings", "usage", "inbox", "sessions", "new-session"} {
 		exclude[id] = true
 	}
 	known := []struct {
@@ -164,10 +206,10 @@ func pageNav(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar])
 		}
 		knownIDs[k.id] = true
 		_ = p
-		label := i18n.T(k.key)
+		label := i18n.Peek(k.key)
 		badge := ""
 		if k.badge {
-			badge = strings.ToUpper(i18n.T("shell.navBeta"))
+			badge = strings.ToUpper(i18n.Peek("shell.navBeta"))
 		}
 		items = append(items, navPage{id: k.id, label: label, icon: k.icon, badge: badge})
 	}
@@ -187,7 +229,7 @@ func pageNav(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar])
 		items = append(items, navPage{id: id, label: label, icon: icon})
 	}
 	if _, ok := reg.Page("mods"); ok {
-		items = append(items, navPage{id: "mods", label: i18n.T("shell.navMods"), icon: "apps"})
+		items = append(items, navPage{id: "mods", label: i18n.Peek("shell.navMods"), icon: "apps"})
 	}
 	def := reg.DefaultPage()
 	isActive := func(id string) bool {
@@ -197,10 +239,13 @@ func pageNav(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar])
 		}
 		return cur == id
 	}
-	ui.Column().Style(s.Width(s.Fill), s.Padding(0, 8, 8, 8)).Children(func() {
-		navRow(app, "page:new", func() string { return i18n.T("shell.newTask") }, "edit-box", nil, func() {
-			OpenNewSession(app, "")
-		}, "", true)
+	ui.Column().Style(s.Width(s.Fill), s.Padding(4, 8, 8, 8)).Children(func() {
+		if _, ok := reg.Page("new-session"); ok {
+			navRow(app, "page:new", func() string { return i18n.T("shell.newTask") }, "edit-box",
+				func() bool { return app.Page.Get() == "new-session" }, func() {
+					app.Page.Set("new-session")
+				}, "", true)
+		}
 		for _, item := range items {
 			it := item
 			navRow(app, "page:"+it.id, func() string { return it.label }, it.icon, func() bool { return isActive(it.id) }, func() {
@@ -211,6 +256,7 @@ func pageNav(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar])
 }
 
 func navRow(app *state.App, key string, label func() string, iconName string, active func() bool, onClick func(), badge string, plus bool) {
+	sz := typeScale(app)
 	hovered := ui.NewSignal(false)
 	isActive := func() bool { return active != nil && active() }
 	ui.Row().Style(
@@ -238,7 +284,7 @@ func navRow(app *state.App, key string, label func() string, iconName string, ac
 			}),
 		)
 		ui.Text(label).Style(
-			s.FontSize(13), s.SingleLine(true), s.Shrink(1), s.MinWidth(0),
+			s.FontSize(sz.Body), s.LineHeight(theme.BodyLineHeight), s.SingleLine(true), s.Shrink(1), s.MinWidth(0),
 			s.TextColor(func() s.Color {
 				p := app.Palette.Get()
 				if isActive() || hovered.Get() {
@@ -249,11 +295,11 @@ func navRow(app *state.App, key string, label func() string, iconName string, ac
 		)
 		if badge != "" {
 			ui.Box().Style(
-				s.Padding(1, 8), s.Radius(999), s.NoShrink(true),
+				s.Padding(2, 8), s.Radius(999), s.NoShrink(true),
 				s.Background(func() s.Color { return app.Palette.Get().AccentSoft }),
 			).Children(func() {
 				ui.Text(badge).Style(
-					s.FontSize(11), s.FontWeight(s.Semibold), s.SingleLine(true),
+					s.FontSize(sz.Meta), s.LineHeight(1), s.SingleLine(true),
 					s.TextColor(func() s.Color {
 						p := app.Palette.Get()
 						return p.Accent.Mix(p.Ink, 0.15)

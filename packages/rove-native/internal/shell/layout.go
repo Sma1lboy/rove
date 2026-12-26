@@ -16,7 +16,7 @@ const (
 	sidebarMinWidth     float32 = 192
 	sidebarMaxWidth     float32 = 480
 
-	panelDefaultWidth float32 = 360
+	panelDefaultWidth float32 = 388
 	panelMinWidth     float32 = 280
 	panelMaxWidth     float32 = 720
 )

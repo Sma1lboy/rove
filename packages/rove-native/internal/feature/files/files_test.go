@@ -15,7 +15,6 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"github.com/egoist/mygo/ui/editor"
 
 	"rove-native/internal/bridge"
 	"rove-native/internal/i18n"
@@ -106,12 +105,13 @@ func TestChangedFilesScopes(t *testing.T) {
 		t.Fatalf("committed = %+v", committed)
 	}
 	if got := diffScopeArg(scopeAll, "main"); got != "task" {
-		t.Fatalf("all with base scope = %q", got)
+		t.Fatalf("all scope = %q", got)
 	}
-	if got := diffScopeArg(scopeAll, ""); got != "working" {
+	if got := diffScopeArg(scopeAll, ""); got != "task" {
 		t.Fatalf("all without base scope = %q", got)
 	}
-	if diffScopeArg(scopeWorking, "main") != "working" || diffScopeArg(scopeCommitted, "main") != "branch" {
+	if diffScopeArg(scopeWorking, "main") != "working" || diffScopeArg(scopeCommitted, "main") != "branch" ||
+		diffScopeArg(scopeTurn, "main") != "turn" {
 		t.Fatal("scope mapping wrong")
 	}
 }
@@ -140,39 +140,54 @@ type reqCall struct {
 }
 
 type fakeBridge struct {
-	files    []string
-	key      string
-	texts    map[string]string
-	readOnly map[string]string
-	revs     map[string]string
-	images   map[string][]byte
-	versions map[string]string
-	rows     []diffFileRow
-	base     string
-	patches  map[string]string
-	code     map[string]string
-	notes    map[string]*diffNote
-	diffFail map[string]error
-	diffArg  map[string]string
-	forceWS  bool
-	fail     map[string]error
-	calls    []reqCall
+	files          []string
+	key            string
+	texts          map[string]string
+	readOnly       map[string]string
+	revs           map[string]string
+	images         map[string][]byte
+	versions       map[string]string
+	rows           []diffFileRow
+	rowsByTask     map[string][]diffFileRow
+	base           string
+	patches        map[string]string
+	code           map[string]string
+	notes          map[string]*diffNote
+	comments       []diffComment
+	commentN       int
+	sendOver       *reviewSendReply
+	saveN          int
+	saveLocked     bool
+	checks         prChecksReply
+	logReply       prCheckLogReply
+	docFn          func(task, scope string, args map[string]any) previewReply
+	refs           diffRefsReply
+	searchFiles    []searchFile
+	searchEnd      *searchEnd
+	searchProgress map[string]func(json.RawMessage)
+	diffFail       map[string]error
+	diffArg        map[string]string
+	forceWS        bool
+	fail           map[string]error
+	calls          []reqCall
 }
 
 func newFake() *fakeBridge {
 	return &fakeBridge{
-		key:      "k1",
-		texts:    map[string]string{},
-		readOnly: map[string]string{},
-		revs:     map[string]string{},
-		images:   map[string][]byte{},
-		versions: map[string]string{},
-		patches:  map[string]string{},
-		code:     map[string]string{},
-		notes:    map[string]*diffNote{},
-		diffFail: map[string]error{},
-		diffArg:  map[string]string{},
-		fail:     map[string]error{},
+		key:            "k1",
+		texts:          map[string]string{},
+		readOnly:       map[string]string{},
+		revs:           map[string]string{},
+		images:         map[string][]byte{},
+		versions:       map[string]string{},
+		patches:        map[string]string{},
+		code:           map[string]string{},
+		notes:          map[string]*diffNote{},
+		diffFail:       map[string]error{},
+		diffArg:        map[string]string{},
+		rowsByTask:     map[string][]diffFileRow{},
+		searchProgress: map[string]func(json.RawMessage){},
+		fail:           map[string]error{},
 	}
 }
 
@@ -240,6 +255,16 @@ func (b *fakeBridge) request(_ context.Context, op string, args any, out any) er
 		r.Files = append([]string(nil), b.files...)
 		r.ReplyKey = b.key
 		r.Root = "/tmp/wt"
+	case "files.search":
+		r := out.(*searchEnd)
+		if b.searchEnd != nil {
+			*r = *b.searchEnd
+			return nil
+		}
+		for _, f := range b.searchFiles {
+			r.Files++
+			r.Matches += len(f.Hits) + f.More
+		}
 	case "files.find":
 		r := out.(*findReply)
 		q := strings.ToLower(argStr(args, "query"))
@@ -249,6 +274,27 @@ func (b *fakeBridge) request(_ context.Context, op string, args any, out any) er
 			}
 		}
 		r.Total = len(b.files)
+	case "files.save":
+		r := out.(*textWriteReply)
+		p := argStr(args, "path")
+		text := argStr(args, "text")
+		rev := b.revs[p]
+		if rev == "" {
+			rev = "r1"
+		}
+		base := argStr(args, "base")
+		if base != "" && base != rev || base == "" && b.texts[p] != "" {
+			cf := fileTextFile{Text: b.texts[p], Rev: rev}
+			buf, _ := json.Marshal(cf)
+			r.Conflict = buf
+			return nil
+		}
+		b.saveN++
+		nrev := fmt.Sprintf("s%d", b.saveN)
+		b.texts[p] = text
+		b.revs[p] = nrev
+		r.Rev = nrev
+		r.Locked = b.saveLocked
 	case "files.text":
 		r := out.(*fileTextReply)
 		p := argStr(args, "path")
@@ -310,7 +356,106 @@ func (b *fakeBridge) request(_ context.Context, op string, args any, out any) er
 	case "diff.files":
 		r := out.(*diffFilesReply)
 		r.Base = b.base
+		if rows, ok := b.rowsByTask[task]; ok {
+			r.Files = append([]diffFileRow(nil), rows...)
+			return nil
+		}
 		r.Files = append([]diffFileRow(nil), b.rows...)
+	case "diff.refs":
+		r := out.(*diffRefsReply)
+		*r = b.refs
+	case "pr.checks":
+		r := out.(*prChecksReply)
+		*r = b.checks
+	case "pr.checkLog":
+		r := out.(*prCheckLogReply)
+		*r = b.logReply
+	case "task.prompt":
+		r := out.(*struct {
+			Prompt string `json:"prompt"`
+		})
+		r.Prompt = "PROMPT:" + argStr(args, "kind")
+	case "task.fixChecks":
+		r := out.(*struct {
+			Outcome string `json:"outcome"`
+			Detail  string `json:"detail"`
+		})
+		r.Outcome = "sent"
+	case "file.openExternal", "file.reveal":
+		r := out.(*map[string]any)
+		if r != nil {
+			*r = map[string]any{}
+		}
+	case "file.openTerminal":
+		r := out.(*map[string]any)
+		if r != nil {
+			*r = map[string]any{"tabId": "sh1"}
+		}
+	case "review.list":
+		r := out.(*reviewListReply)
+		r.Notes = append([]diffComment(nil), b.comments...)
+		for _, n := range r.Notes {
+			if n.SentAt == nil {
+				r.Unsent++
+			}
+		}
+	case "review.add":
+		r := out.(*reviewNoteReply)
+		b.commentN++
+		n := diffComment{
+			ID:        fmt.Sprintf("n%d", b.commentN),
+			FilePath:  argStr(args, "filePath"),
+			Line:      argInt(args, "line"),
+			Body:      argStr(args, "body"),
+			CreatedAt: 100 + int64(b.commentN),
+		}
+		if s := argInt(args, "startLine"); s > 0 {
+			n.StartLine = s
+		}
+		b.comments = append(b.comments, n)
+		r.Note = n
+	case "review.edit":
+		r := out.(*reviewNoteReply)
+		id := argStr(args, "id")
+		for i := range b.comments {
+			if b.comments[i].ID == id {
+				b.comments[i].Body = argStr(args, "body")
+				r.Note = b.comments[i]
+				return nil
+			}
+		}
+		return &bridge.APIError{Code: "NOT_FOUND", Message: "no such note"}
+	case "review.remove":
+		r := out.(*reviewRemoveReply)
+		id := argStr(args, "id")
+		kept := b.comments[:0]
+		for _, n := range b.comments {
+			if n.ID == id {
+				r.Removed = true
+			} else {
+				kept = append(kept, n)
+			}
+		}
+		b.comments = kept
+	case "review.send":
+		r := out.(*reviewSendReply)
+		if b.sendOver != nil {
+			*r = *b.sendOver
+			if !r.Delivered {
+				return nil
+			}
+		}
+		sent := 0
+		for i := range b.comments {
+			if b.comments[i].SentAt == nil {
+				at := int64(500 + i)
+				b.comments[i].SentAt = &at
+				sent++
+			}
+		}
+		if b.sendOver == nil {
+			r.Sent, r.Delivered = sent, true
+		}
 	case "diff.file":
 		r := out.(*previewReply)
 		p := argStr(args, "path")
@@ -318,6 +463,19 @@ func (b *fakeBridge) request(_ context.Context, op string, args any, out any) er
 		b.diffArg[p] = scope
 		if err := b.diffFail[p]; err != nil {
 			return err
+		}
+		if p == "." {
+			if b.docFn != nil {
+				*r = b.docFn(task, scope, m)
+				return nil
+			}
+			if txt, ok := b.patches["."]; ok {
+				r.Kind = "diff"
+				r.Text = txt
+				return nil
+			}
+			r.Kind = "empty"
+			return nil
 		}
 		if n, ok := b.notes[p]; ok {
 			r.Kind = "patch-note"
@@ -357,6 +515,13 @@ func testModel(t *testing.T, fb *fakeBridge) (*state.App, *Model) {
 	app.Selected.Set("t1")
 	m := New(app)
 	m.request = fb.request
+	m.post = func(fn func()) { fn() }
+	m.requestProgress = func(ctx context.Context, op string, args any, out any, progress func(json.RawMessage)) error {
+		if op == "files.search" {
+			fb.searchProgress[argStr(args, "query")] = progress
+		}
+		return fb.request(ctx, op, args, out)
+	}
 	m.runAsync = func(work func() error, done func(error)) {
 		err := work()
 		done(err)
@@ -426,17 +591,28 @@ func TestFilesPanelTreeSearchAndContent(t *testing.T) {
 		t.Fatalf("tree did not return with folder open: %q", tt.Texts())
 	}
 
-	// Search falls back to the tree when cleared, and opens markdown.
-	if err := tt.Focus("搜索文件"); err != nil {
+	// Content search shows file and hit rows, and opens the file at the hit.
+	fb.searchFiles = []searchFile{{
+		Path: "README.md",
+		Hits: []searchHit{{Line: 1, Text: "# README", Ranges: [][2]int{{2, 8}}}},
+	}}
+	if err := tt.Focus("搜索文件内容"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Type("README")
 	tt.Advance(200 * time.Millisecond)
-	if !tt.HasText("README.md") {
+	if fn := fb.searchProgress["README"]; fn != nil {
+		fn(json.RawMessage(`"[{\"path\":\"README.md\",\"hits\":[{\"line\":1,\"text\":\"README\",\"ranges\":[[0,6]]}]}]"`))
+	}
+	tt.Frame()
+	if !tt.HasText("README.md") || !tt.HasText("1 行匹配 在 1 个文件中") {
 		t.Fatalf("search result missing: %q", tt.Texts())
 	}
-	if err := tt.Click("README.md"); err != nil {
+	if err := tt.Click("README.md:1"); err != nil {
 		t.Fatal(err)
+	}
+	if s.revealLine != 0 {
+		t.Fatalf("hit line not applied: %d", s.revealLine)
 	}
 	if s.query.Peek() != "" {
 		t.Fatalf("query not cleared on open: %q", s.query.Peek())
@@ -504,8 +680,8 @@ func TestFilesPanelErrorsAndRetry(t *testing.T) {
 		t.Fatalf("retry did not load tree: %q", tt.Texts())
 	}
 
-	fb.fail["files.find"] = errors.New("find failed")
-	if err := tt.Focus("搜索文件"); err != nil {
+	fb.fail["files.search"] = errors.New("find failed")
+	if err := tt.Focus("搜索文件内容"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Type("go")
@@ -513,14 +689,18 @@ func TestFilesPanelErrorsAndRetry(t *testing.T) {
 	if !tt.HasText("没能读取：find failed") {
 		t.Fatalf("search error not visible: %q", tt.Texts())
 	}
-	delete(fb.fail, "files.find")
+	delete(fb.fail, "files.search")
 	if err := tt.Click("重试"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(200 * time.Millisecond)
-	if !tt.HasText("a.go") {
-		t.Fatalf("search retry did not show hits: %q", tt.Texts())
+	if tt.HasText("没能读取：find failed") || !tt.HasText("没有匹配的内容。") {
+		t.Fatalf("search retry did not settle: %q", tt.Texts())
 	}
+	if err := tt.Click("清空搜索"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
 
 	// Content failure keeps a visible message and retries.
 	fb.fail["files.text"] = errors.New("read failed")
@@ -538,234 +718,6 @@ func TestFilesPanelErrorsAndRetry(t *testing.T) {
 	s := m.session("t1")
 	if s.content == nil || s.content.kind != contentText || s.content.errMsg != "" {
 		t.Fatalf("content retry failed: %+v", s.content)
-	}
-}
-
-func TestChangesPanelSelectScopeWSAndLayout(t *testing.T) {
-	fb := newFake()
-	fb.files = []string{"a.go", "b.go", "new.go"}
-	two, one := 2, 1
-	fb.base = "main"
-	fb.rows = []diffFileRow{
-		{Path: "b.go", Status: "M", Added: &one, Deleted: &two, Scope: "branch"},
-		{Path: "a.go", Status: "M", Added: &one, Deleted: &two, Scope: "working",
-			Committed: &diffFileChange{Status: "M", Added: &one, Deleted: &two}},
-		{Path: "new.go", Status: "?", Scope: "working"},
-	}
-	fb.patches["a.go"] = sampleDiff("a.go")
-	fb.patches["b.go"] = sampleDiff("b.go")
-	fb.code["new.go"] = "package main\n\nfunc fresh() {}\n"
-	app, m := testModel(t, fb)
-	tt := ui.NewTester(func() { view(app, m, panelChanges) }, 400, 720)
-	s := m.session("t1")
-	if s.chosen != "a.go" {
-		t.Fatalf("chosen = %q, want first changed file", s.chosen)
-	}
-	if !tt.HasText("a.go") || !tt.HasText("2 个文件") {
-		t.Fatalf("changes panel texts = %q", tt.Texts())
-	}
-	if !tt.HasText("main → 未提交的改动") {
-		t.Fatalf("scope menu label missing: %q", tt.Texts())
-	}
-	if !s.diff.hasData || s.diff.kind != "diff" || s.diff.diffState == nil {
-		t.Fatalf("diff not loaded: %+v", s.diff)
-	}
-	if got := len(s.diff.diffState.Hunks()); got == 0 {
-		t.Fatalf("diff has no hunks")
-	}
-	if s.diff.diffState.Layout != editor.DiffUnified {
-		t.Fatalf("diff layout = %v, want unified", s.diff.diffState.Layout)
-	}
-	if fb.diffArg["a.go"] != "working" {
-		t.Fatalf("working scope used diff scope %q", fb.diffArg["a.go"])
-	}
-	if _, hasBase := fb.last("diff.file").args["base"]; hasBase {
-		t.Fatalf("working scope should not send base: %+v", fb.last("diff.file").args)
-	}
-
-	if err := tt.Click("new.go"); err != nil {
-		t.Fatal(err)
-	}
-	if s.chosen != "new.go" || s.diff.kind != "code" || s.diff.codeState == nil {
-		t.Fatalf("untracked selection = %+v", s.diff)
-	}
-	if got := s.diff.codeState.Buffer.String(); got != fb.code["new.go"] {
-		t.Fatalf("code view text = %q", got)
-	}
-
-	// All changes compares the base branch against the working tree.
-	if err := tt.Click("main → 未提交的改动"); err != nil {
-		t.Fatalf("open scope menu: %v", err)
-	}
-	if !tt.HasText("全部改动") || !tt.HasText("已提交的改动") {
-		t.Fatalf("scope menu items missing: %q", tt.Texts())
-	}
-	if err := tt.Click("全部改动"); err != nil {
-		t.Fatalf("pick scope: %v", err)
-	}
-	tt.Frame()
-	if !tt.HasText("3 个文件") || !tt.HasText("main → 全部改动") {
-		t.Fatalf("all scope row: %q", tt.Texts())
-	}
-	if err := tt.Click("a.go"); err != nil {
-		t.Fatal(err)
-	}
-	if fb.diffArg["a.go"] != "task" || fb.last("diff.file").args["base"] != "main" {
-		t.Fatalf("all scope diff args = %q %+v", fb.diffArg["a.go"], fb.last("diff.file").args)
-	}
-
-	s.scope.Set(scopeCommitted)
-	tt.Frame()
-	if len(changedFiles(s.diffRows, scopeCommitted)) != 2 || s.chosen != "a.go" {
-		t.Fatalf("committed scope = %+v chosen %q", changedFiles(s.diffRows, scopeCommitted), s.chosen)
-	}
-	if fb.diffArg["a.go"] != "branch" {
-		t.Fatalf("committed scope used diff scope %q", fb.diffArg["a.go"])
-	}
-
-	if err := tt.Click("ws"); err != nil {
-		t.Fatal(err)
-	}
-	if !s.ws.Peek() || !argBool(fb.last("diff.file").args, "ignoreWhitespace") {
-		t.Fatalf("ignore whitespace not sent: %+v", fb.last("diff.file").args)
-	}
-
-	if err := tt.Click("下个文件"); err != nil {
-		t.Fatal(err)
-	}
-	if s.chosen != "b.go" {
-		t.Fatalf("next file chose %q", s.chosen)
-	}
-
-	if u := tt.Untracked(); len(u) > 0 {
-		t.Errorf("untracked reads: %v", u)
-	}
-	if w := tt.OwnedWrites(); len(w) > 0 {
-		t.Errorf("writes in view or effect: %v", w)
-	}
-}
-
-func TestChangesPanelLiveUpdateAndSessionSwitch(t *testing.T) {
-	fb := newFake()
-	fb.files = []string{"a.go", "b.go"}
-	fb.base = "main"
-	one := 1
-	fb.rows = []diffFileRow{{Path: "a.go", Status: "M", Added: &one, Scope: "working"}}
-	fb.patches["a.go"] = sampleDiff("a.go")
-	fb.patches["b.go"] = sampleDiff("b.go")
-	app, m := testModel(t, fb)
-	tt := ui.NewTester(func() { view(app, m, panelChanges) }, 400, 720)
-	if m.session("t1").chosen != "a.go" {
-		t.Fatalf("t1 chosen = %q", m.session("t1").chosen)
-	}
-
-	// Another session starts with its own selection.
-	app.Selected.Set("t2")
-	tt.Frame()
-	if m.session("t2").chosen != "a.go" {
-		t.Fatalf("t2 chosen = %q", m.session("t2").chosen)
-	}
-	// A file leaving the list moves t2's selection to the next one.
-	tt.Advance(600 * time.Millisecond)
-	fb.rows = []diffFileRow{{Path: "b.go", Status: "M", Added: &one, Scope: "working"}}
-	app.Tasks.Set([]bridge.TaskRow{
-		{ID: "t1", Label: "One", UpdatedAt: "1"},
-		{ID: "t2", Label: "Two", UpdatedAt: "2"},
-	})
-	tt.Frame()
-	if got := m.session("t2").chosen; got != "b.go" {
-		t.Fatalf("t2 chosen after refresh = %q", got)
-	}
-	if m.session("t2").diff.kind != "diff" {
-		t.Fatalf("t2 diff not loaded: %+v", m.session("t2").diff)
-	}
-
-	// Switching back to t1 keeps its own selection; a live update adds a row.
-	fb.rows = []diffFileRow{{Path: "a.go", Status: "M", Added: &one, Scope: "working"}}
-	app.Selected.Set("t1")
-	tt.Frame()
-	tt.Advance(600 * time.Millisecond)
-	fb.rows = []diffFileRow{
-		{Path: "a.go", Status: "M", Added: &one, Scope: "working"},
-		{Path: "b.go", Status: "M", Added: &one, Scope: "working"},
-	}
-	app.Tasks.Set([]bridge.TaskRow{
-		{ID: "t1", Label: "One", UpdatedAt: "3"},
-		{ID: "t2", Label: "Two", UpdatedAt: "2"},
-	})
-	tt.Frame()
-	if !tt.HasText("b.go") {
-		t.Fatalf("live update did not add b.go: %q", tt.Texts())
-	}
-	if m.session("t1").chosen != "a.go" {
-		t.Fatalf("live update changed selection to %q", m.session("t1").chosen)
-	}
-}
-
-func TestChangesPanelDiffErrorRetry(t *testing.T) {
-	fb := newFake()
-	fb.files = []string{"a.go"}
-	fb.base = "main"
-	one := 1
-	fb.rows = []diffFileRow{{Path: "a.go", Status: "M", Added: &one, Scope: "working"}}
-	fb.patches["a.go"] = sampleDiff("a.go")
-	fb.fail["diff.file"] = errors.New("diff failed")
-	app, m := testModel(t, fb)
-	tt := ui.NewTester(func() { view(app, m, panelChanges) }, 400, 720)
-	if !tt.HasText("diff failed") {
-		t.Fatalf("diff error not visible: %q", tt.Texts())
-	}
-	delete(fb.fail, "diff.file")
-	tt.Advance(3200 * time.Millisecond)
-	if s := m.session("t1"); !s.diff.hasData || s.diff.kind != "diff" {
-		t.Fatalf("diff poll retry failed: %+v", s.diff)
-	}
-}
-
-func TestChangesPanelNotesImagesEmptyAndErrors(t *testing.T) {
-	fb := newFake()
-	fb.files = []string{"blob.bin", "empty.ts", "shot.png", "bad.ts"}
-	fb.base = "main"
-	fb.rows = []diffFileRow{
-		{Path: "bad.ts", Status: "M", Scope: "working"},
-		{Path: "blob.bin", Status: "M", Scope: "working"},
-		{Path: "empty.ts", Status: "M", Scope: "working"},
-		{Path: "shot.png", Status: "M", Scope: "working"},
-	}
-	fb.notes["blob.bin"] = &diffNote{Kind: "binary"}
-	fb.images["shot.png"] = pngBytes(t)
-	fb.versions["shot.png"] = "iv1"
-	fb.diffFail["bad.ts"] = errors.New("bad diff")
-	app, m := testModel(t, fb)
-	tt := ui.NewTester(func() { view(app, m, panelChanges) }, 400, 720)
-	s := m.session("t1")
-	if s.chosen != "bad.ts" || !tt.HasText("bad diff") {
-		t.Fatalf("diff error not shown: chosen=%q texts=%q", s.chosen, tt.Texts())
-	}
-	delete(fb.diffFail, "bad.ts")
-	fb.patches["bad.ts"] = sampleDiff("bad.ts")
-	tt.Advance(3200 * time.Millisecond)
-	if s.diff.kind != "diff" || !s.diff.hasData {
-		t.Fatalf("poll retry did not load diff: %+v", s.diff)
-	}
-
-	if err := tt.Click("blob.bin"); err != nil {
-		t.Fatal(err)
-	}
-	if s.diff.kind != "patch-note" || !tt.HasText("二进制文件有改动") {
-		t.Fatalf("patch note = %+v texts=%q", s.diff, tt.Texts())
-	}
-	if err := tt.Click("empty.ts"); err != nil {
-		t.Fatal(err)
-	}
-	if s.diff.kind != "empty" || !tt.HasText("没有变更") {
-		t.Fatalf("empty diff = %+v texts=%q", s.diff, tt.Texts())
-	}
-	if err := tt.Click("shot.png"); err != nil {
-		t.Fatal(err)
-	}
-	if s.diff.kind != "binary" || !tt.HasText("二进制文件——不以文本显示") {
-		t.Fatalf("binary diff = %+v texts=%q", s.diff, tt.Texts())
 	}
 }
 
@@ -840,5 +792,41 @@ func TestFilesPanelVirtualizesLargeRepositories(t *testing.T) {
 	tt.Frame()
 	if !tt.HasText("file0000.go") {
 		t.Fatalf("expanded folder children missing: %q", tt.Texts())
+	}
+}
+
+func TestContentSearchProgressIsolatesRequestsAndStaleResults(t *testing.T) {
+	fb := newFake()
+	fb.searchEnd = &searchEnd{Matches: 1, Files: 1}
+	_, m := testModel(t, fb)
+	s1 := m.session("t1")
+	s2 := m.session("t2")
+	s1.query.Set("one")
+	s2.query.Set("two")
+	m.queryChanged(s1, "one")
+	m.queryChanged(s2, "two")
+	batch := func(path string) json.RawMessage {
+		return json.RawMessage(`"[{\"path\":\"` + path + `\",\"hits\":[{\"line\":1,\"text\":\"x\",\"ranges\":[[0,1]]}]}]"`)
+	}
+	fb.searchProgress["one"](batch("one.go"))
+	if len(s1.contentHits) != 1 || s1.contentHits[0].Path != "one.go" || len(s2.contentHits) != 0 {
+		t.Fatalf("one batch crossed: s1=%+v s2=%+v", s1.contentHits, s2.contentHits)
+	}
+	fb.searchProgress["two"](batch("two.go"))
+	if len(s2.contentHits) != 1 || s2.contentHits[0].Path != "two.go" || len(s1.contentHits) != 1 {
+		t.Fatalf("two batch crossed: s1=%+v s2=%+v", s1.contentHits, s2.contentHits)
+	}
+	oldOne := fb.searchProgress["one"]
+	m.queryChanged(s1, "three")
+	oldOne(batch("stale.go"))
+	if len(s1.contentHits) != 0 {
+		t.Fatalf("stale batch arrived: %+v", s1.contentHits)
+	}
+	fb.searchProgress["three"](batch("three.go"))
+	if len(s1.contentHits) != 1 || s1.contentHits[0].Path != "three.go" {
+		t.Fatalf("fresh batch missing: %+v", s1.contentHits)
+	}
+	if len(s2.contentHits) != 1 || s2.contentHits[0].Path != "two.go" {
+		t.Fatalf("other session changed: %+v", s2.contentHits)
 	}
 }

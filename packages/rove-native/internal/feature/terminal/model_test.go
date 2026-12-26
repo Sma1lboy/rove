@@ -3,6 +3,8 @@ package terminal
 import (
 	"context"
 	"encoding/base64"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -10,6 +12,7 @@ import (
 	"time"
 
 	myterm "github.com/egoist/mygo/plugins/terminal"
+	"github.com/egoist/mygo/transfer"
 
 	"rove-native/internal/bridge"
 	"rove-native/internal/state"
@@ -89,7 +92,7 @@ func TestDeadTabDoesNotAttachOrRevive(t *testing.T) {
 		mu.Unlock()
 		switch op {
 		case "task.tabs":
-			out.(*bridge.TabsReply).Tabs = []bridge.TabRow{
+			out.(*tabsReply).Tabs = []TabRow{
 				{ID: "tab-1", Kind: "engine", Title: "main", Alive: new(false)},
 			}
 		case "output.read":
@@ -106,7 +109,7 @@ func TestDeadTabDoesNotAttachOrRevive(t *testing.T) {
 		return nil
 	}
 	_, done := testModel(t, app, handler)
-	p := newPane(app, "dead", "tab-1", nil)
+	p := newPane(app, "dead", "tab-1", "", nil)
 	p.s.refresh(false)
 	waitCond(t, done, applyCond(p, func() bool {
 		return p.Phase.Peek() == PhaseEnded && len(p.Tail.Peek()) == 2 && p.Notice.Peek().Kind == NoticeExited
@@ -149,7 +152,7 @@ func TestAliveTabAttachInputResetReconnectResizeExit(t *testing.T) {
 		mu.Unlock()
 		switch op {
 		case "task.tabs":
-			out.(*bridge.TabsReply).Tabs = []bridge.TabRow{
+			out.(*tabsReply).Tabs = []TabRow{
 				{ID: "tab-1", Kind: "engine", Title: "中文 tab", EngineName: "codex", Alive: new(true), EngineAlive: new(true)},
 			}
 		case "term.attach":
@@ -203,7 +206,7 @@ func TestAliveTabAttachInputResetReconnectResizeExit(t *testing.T) {
 		return nil
 	}
 	m, done := testModel(t, app, handler)
-	p := newPane(app, "t1", "tab-1", nil)
+	p := newPane(app, "t1", "tab-1", "", nil)
 	p.s.refresh(false)
 	waitCond(t, done, applyCond(p, func() bool { return p.currentActive() != nil }), "terminal created")
 	a := p.currentActive()
@@ -333,7 +336,7 @@ func TestReplaySuppressesTerminalReplies(t *testing.T) {
 		am, _ := args.(map[string]any)
 		switch op {
 		case "task.tabs":
-			out.(*bridge.TabsReply).Tabs = []bridge.TabRow{
+			out.(*tabsReply).Tabs = []TabRow{
 				{ID: "tab-1", Kind: "engine", Alive: new(true)},
 			}
 		case "term.attach":
@@ -353,7 +356,7 @@ func TestReplaySuppressesTerminalReplies(t *testing.T) {
 		return nil
 	}
 	_, done := testModel(t, app, handler)
-	p := newPane(app, "t1", "tab-1", nil)
+	p := newPane(app, "t1", "tab-1", "", nil)
 	p.s.refresh(false)
 	waitCond(t, done, applyCond(p, func() bool { return p.currentActive() != nil }), "terminal created")
 	a := p.currentActive()
@@ -377,7 +380,7 @@ func TestTabSwitchDetachesOldStream(t *testing.T) {
 		am, _ := args.(map[string]any)
 		switch op {
 		case "task.tabs":
-			out.(*bridge.TabsReply).Tabs = []bridge.TabRow{
+			out.(*tabsReply).Tabs = []TabRow{
 				{ID: "tab-1", Kind: "engine", Title: "one", Alive: new(true)},
 				{ID: "tab-2", Kind: "shell", Title: "two", Alive: new(true)},
 			}
@@ -399,7 +402,7 @@ func TestTabSwitchDetachesOldStream(t *testing.T) {
 		return nil
 	}
 	_, done := testModel(t, app, handler)
-	first := newPane(app, "t1", "tab-1", nil)
+	first := newPane(app, "t1", "tab-1", "", nil)
 	first.s.refresh(false)
 	waitCond(t, done, applyCond(first, func() bool { return first.currentActive() != nil }), "tab-1 created")
 	first.currentActive().dock.Resize(80, 24)
@@ -412,7 +415,7 @@ func TestTabSwitchDetachesOldStream(t *testing.T) {
 	if stream := recv(t, detachCalls, "detach tab-1"); stream != "t1::tab-1" {
 		t.Fatalf("detach stream = %q", stream)
 	}
-	second := newPane(app, "t1", "tab-2", nil)
+	second := newPane(app, "t1", "tab-2", "", nil)
 	second.s.refresh(false)
 	waitCond(t, done, applyCond(second, func() bool { return second.currentActive() != nil }), "tab-2 created")
 	second.currentActive().dock.Resize(80, 24)
@@ -439,7 +442,7 @@ func TestTwoPanesRunIndependently(t *testing.T) {
 		switch op {
 		case "task.tabs":
 			task, _ := am["taskId"].(string)
-			out.(*bridge.TabsReply).Tabs = []bridge.TabRow{
+			out.(*tabsReply).Tabs = []TabRow{
 				{ID: "tab-1", Kind: "engine", Title: task, Alive: new(true)},
 			}
 		case "term.attach":
@@ -461,8 +464,8 @@ func TestTwoPanesRunIndependently(t *testing.T) {
 		return nil
 	}
 	m, done := testModel(t, app, handler)
-	pa := newPane(app, "task-a", "tab-1", nil)
-	pb := newPane(app, "task-b", "tab-1", nil)
+	pa := newPane(app, "task-a", "tab-1", "", nil)
+	pb := newPane(app, "task-b", "tab-1", "", nil)
 	pa.s.refresh(false)
 	pb.s.refresh(false)
 	waitCond(t, done, func() bool {
@@ -490,14 +493,361 @@ func TestTwoPanesRunIndependently(t *testing.T) {
 	if stream := recv(t, detachCalls, "detach a"); stream != "task-a::tab-1" {
 		t.Fatalf("detach a stream = %q", stream)
 	}
-	if m.pane("task-a", "tab-1") != nil {
+	if m.pane("task-a", "tab-1", "") != nil {
 		t.Fatal("closed pane stayed in manager")
 	}
-	if pb.Phase.Peek() != PhaseLive || m.pane("task-b", "tab-1") != pb {
+	if pb.Phase.Peek() != PhaseLive || m.pane("task-b", "tab-1", "") != pb {
 		t.Fatal("closing one pane disrupted the other")
 	}
 	pb.close()
 	if stream := recv(t, detachCalls, "detach b"); stream != "task-b::tab-1" {
 		t.Fatalf("detach b stream = %q", stream)
 	}
+}
+
+func TestSplitLeafParksAndWakes(t *testing.T) {
+	requireTerm(t)
+	app := testApp(t)
+	var mu sync.Mutex
+	attachCalls := 0
+	detachCalls := make(chan string, 8)
+	split := &SplitView{
+		ActiveLeafID: "leaf-2",
+		Root: SplitNode{Kind: "group", Orientation: "row", Children: []SplitNode{
+			{Kind: "leaf", ID: "leaf-1", Own: true},
+			{Kind: "leaf", ID: "leaf-2"},
+		}},
+	}
+	handler := func(_ context.Context, op string, args any, out any) error {
+		am, _ := args.(map[string]any)
+		mu.Lock()
+		defer mu.Unlock()
+		switch op {
+		case "task.tabs":
+			out.(*tabsReply).Tabs = []TabRow{
+				{ID: "tab-1", Kind: "engine", Alive: new(true), EngineAlive: new(true), Split: split},
+			}
+		case "term.attach":
+			attachCalls++
+			if am["leafId"] != "leaf-2" {
+				t.Errorf("leafId = %v, want leaf-2", am["leafId"])
+			}
+			*out.(*attachReply) = attachReply{Stream: "t1::tab-1::leaf-2", Alive: true, Replay: b64("leaf2\r\n"), Cols: 80, Rows: 24}
+		case "term.detach":
+			if s, ok := am["stream"].(string); ok {
+				detachCalls <- s
+			}
+		}
+		return nil
+	}
+	m, done := testModel(t, app, handler)
+	p := newPane(app, "t1", "tab-1", "leaf-2", nil)
+	p.s.refresh(false)
+	waitCond(t, done, applyCond(p, func() bool { return p.currentActive() != nil }), "leaf-2 created")
+	p.currentActive().dock.Resize(80, 24)
+	waitCond(t, done, applyCond(p, func() bool { return p.Phase.Peek() == PhaseLive }), "leaf-2 live")
+	term := p.Term.Peek()
+	p.park()
+	if stream := recv(t, detachCalls, "park detach"); stream != "t1::tab-1::leaf-2" {
+		t.Fatalf("detach = %q", stream)
+	}
+	if !p.parked {
+		t.Fatal("pane not parked")
+	}
+	p.currentActive().dock.onData("t1::tab-1::leaf-2", b64("stray while parked\r\n"))
+	d := p.currentActive().dock
+	d.mu.Lock()
+	if len(d.pending) != 0 || d.overflow {
+		d.mu.Unlock()
+		t.Fatalf("parked dock buffered frames: pending=%d overflow=%v", len(d.pending), d.overflow)
+	}
+	d.mu.Unlock()
+	p2 := acquirePane(m, app, "t1", "tab-1", "leaf-2", nil)
+	if p2 != p || p2.parked {
+		t.Fatal("parked pane not reused")
+	}
+	p2.apply(p2.snapshot())
+	waitCond(t, done, applyCond(p2, func() bool {
+		mu.Lock()
+		n := attachCalls
+		mu.Unlock()
+		return n == 2 && p2.Phase.Peek() == PhaseLive
+	}), "leaf-2 reattached")
+	if p2.Term.Peek() != term || !strings.Contains(term.Text(), "leaf2") {
+		t.Fatalf("terminal not reused: %q", term.Text())
+	}
+	p2.close()
+	if stream := recv(t, detachCalls, "close detach"); stream != "t1::tab-1::leaf-2" {
+		t.Fatalf("detach = %q", stream)
+	}
+}
+
+func TestPendingOverflowReattaches(t *testing.T) {
+	requireTerm(t)
+	app := testApp(t)
+	var mu sync.Mutex
+	attachCalls := 0
+	var started atomic.Bool
+	release := make(chan struct{})
+	m, done := testModel(t, app, nil)
+	handler := func(_ context.Context, op string, args any, out any) error {
+		switch op {
+		case "task.tabs":
+			out.(*tabsReply).Tabs = []TabRow{{ID: "tab-1", Kind: "shell", Alive: new(true)}}
+		case "term.attach":
+			mu.Lock()
+			attachCalls++
+			n := attachCalls
+			mu.Unlock()
+			if n == 1 {
+				started.Store(true)
+				select {
+				case done <- func() {}:
+				default:
+				}
+				<-release
+				*out.(*attachReply) = attachReply{Stream: "t1::tab-1", Alive: true, Replay: b64("first\r\n"), Cols: 80, Rows: 24}
+				return nil
+			}
+			*out.(*attachReply) = attachReply{Stream: "t1::tab-1", Alive: true, Replay: b64("second\r\n"), Cols: 80, Rows: 24}
+		}
+		return nil
+	}
+	m.request = handler
+	p := newPane(app, "t1", "tab-1", "", nil)
+	p.s.refresh(false)
+	waitCond(t, done, applyCond(p, func() bool { return p.currentActive() != nil }), "terminal created")
+	a := p.currentActive()
+	a.dock.Resize(80, 24)
+	waitCond(t, done, func() bool { return started.Load() }, "first attach started")
+	for i := 0; i < pendingMax+10; i++ {
+		a.dock.onData("t1::tab-1", b64("x"))
+	}
+	close(release)
+	waitCond(t, done, applyCond(p, func() bool {
+		mu.Lock()
+		n := attachCalls
+		mu.Unlock()
+		return n == 2 && p.Phase.Peek() == PhaseLive
+	}), "reattach after pending overflow")
+	term := p.Term.Peek()
+	if term == nil || !strings.Contains(term.Text(), "second") {
+		t.Fatalf("screen after overflow reattach = %q", term.Text())
+	}
+	p.close()
+}
+
+func TestDropAndClipboardImageUpload(t *testing.T) {
+	requireTerm(t)
+	app := testApp(t)
+	var mu sync.Mutex
+	uploads := make(chan uploadItem, 4)
+	inputs := make(chan string, 8)
+	var uploadN int
+	m, done := testModel(t, app, nil)
+	handler := func(_ context.Context, op string, args any, out any) error {
+		am, _ := args.(map[string]any)
+		switch op {
+		case "task.tabs":
+			out.(*tabsReply).Tabs = []TabRow{{ID: "tab-1", Kind: "engine", Alive: new(true)}}
+		case "term.attach":
+			*out.(*attachReply) = attachReply{Stream: "t1::tab-1", Alive: true, Replay: b64("$ "), Cols: 80, Rows: 24}
+		case "term.input":
+			if data, ok := am["data"].(string); ok {
+				select {
+				case inputs <- data:
+				default:
+				}
+				select {
+				case done <- func() {}:
+				default:
+				}
+			}
+		case "attachment.put":
+			raw, _ := am["data"].(string)
+			decoded, _ := base64.StdEncoding.DecodeString(raw)
+			mime, _ := am["mime"].(string)
+			name, _ := am["name"].(string)
+			select {
+			case uploads <- uploadItem{name: name, mime: mime, data: decoded}:
+			default:
+			}
+			mu.Lock()
+			uploadN++
+			n := uploadN
+			mu.Unlock()
+			out.(*uploadReply).Path = "/tmp/attach-" + string(rune('a'+n-1)) + "-" + name
+		}
+		return nil
+	}
+	m.request = handler
+	p := newPane(app, "t1", "tab-1", "", nil)
+	p.s.refresh(false)
+	waitCond(t, done, applyCond(p, func() bool { return p.currentActive() != nil }), "terminal created")
+	p.currentActive().dock.Resize(80, 24)
+	waitCond(t, done, applyCond(p, func() bool { return p.Phase.Peek() == PhaseLive }), "live")
+	dir := t.TempDir()
+	file := filepath.Join(dir, "hello.txt")
+	if err := os.WriteFile(file, []byte("hi file"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if !p.onDrop([]string{file}) {
+		t.Fatal("onDrop did not take the files")
+	}
+	up := recv(t, uploads, "file upload")
+	if up.name != "hello.txt" || string(up.data) != "hi file" {
+		t.Fatalf("upload = %+v", up)
+	}
+	var in string
+	gotIn := false
+	collectIn := func() {
+		select {
+		case in = <-inputs:
+			gotIn = true
+		default:
+		}
+	}
+	waitCond(t, done, func() bool { collectIn(); return gotIn }, "pasted path")
+	if !strings.Contains(in, "/tmp/attach-a-hello.txt") {
+		t.Fatalf("pasted input = %q", in)
+	}
+	png := []byte("png-bytes")
+	data := transfer.New(transfer.NewItem(transfer.Bytes(transfer.PNG, png)))
+	if !p.onPaste(data) {
+		t.Fatal("onPaste did not take the image")
+	}
+	up = recv(t, uploads, "image upload")
+	if up.name != "clipboard.png" || up.mime != "image/png" || string(up.data) != "png-bytes" {
+		t.Fatalf("image upload = %+v", up)
+	}
+	gotIn = false
+	waitCond(t, done, func() bool { collectIn(); return gotIn }, "pasted image path")
+	if !strings.Contains(in, "/tmp/attach-b-clipboard.png") {
+		t.Fatalf("pasted image input = %q", in)
+	}
+	p.close()
+}
+
+func TestParkedLimitDisposesOldest(t *testing.T) {
+	requireTerm(t)
+	app := testApp(t)
+	detachCalls := make(chan string, 16)
+	handler := func(_ context.Context, op string, args any, out any) error {
+		am, _ := args.(map[string]any)
+		switch op {
+		case "task.tabs":
+			out.(*tabsReply).Tabs = []TabRow{{ID: "tab-1", Kind: "shell", Alive: new(true)}}
+		case "term.attach":
+			task, _ := am["taskId"].(string)
+			*out.(*attachReply) = attachReply{Stream: task + "::tab-1", Alive: true, Replay: b64(task + "\r\n"), Cols: 80, Rows: 24}
+		case "term.detach":
+			if s, ok := am["stream"].(string); ok {
+				detachCalls <- s
+			}
+		}
+		return nil
+	}
+	m, done := testModel(t, app, handler)
+	saved := parkedMax
+	parkedMax = 2
+	t.Cleanup(func() { parkedMax = saved })
+	var panes []*pane
+	for _, task := range []string{"a", "b", "c"} {
+		p := newPane(app, task, "tab-1", "", nil)
+		p.s.refresh(false)
+		panes = append(panes, p)
+	}
+	waitCond(t, done, func() bool {
+		for _, p := range panes {
+			p.apply(p.snapshot())
+			if p.currentActive() == nil {
+				return false
+			}
+		}
+		return true
+	}, "three terminals created")
+	for _, p := range panes {
+		p.currentActive().dock.Resize(80, 24)
+	}
+	waitCond(t, done, func() bool {
+		for _, p := range panes {
+			p.apply(p.snapshot())
+			if p.Phase.Peek() != PhaseLive {
+				return false
+			}
+		}
+		return true
+	}, "three live")
+	for _, p := range panes {
+		p.park()
+		recv(t, detachCalls, "park detach")
+	}
+	if !panes[0].closed {
+		t.Fatal("oldest parked pane was not disposed")
+	}
+	if panes[1].closed || panes[2].closed {
+		t.Fatal("newer parked panes were disposed")
+	}
+	m.disposeParked(panes[1])
+	m.disposeParked(panes[2])
+}
+
+func TestSplitLeafExitClosesLeafOnly(t *testing.T) {
+	requireTerm(t)
+	app := testApp(t)
+	var mu sync.Mutex
+	attachCalls := 0
+	closeOps := make(chan map[string]any, 2)
+	split := &SplitView{
+		ActiveLeafID: "leaf-2",
+		Root: SplitNode{Kind: "group", Orientation: "row", Children: []SplitNode{
+			{Kind: "leaf", ID: "leaf-1", Own: true},
+			{Kind: "leaf", ID: "leaf-2"},
+		}},
+	}
+	handler := func(_ context.Context, op string, args any, out any) error {
+		mu.Lock()
+		defer mu.Unlock()
+		switch op {
+		case "task.tabs":
+			out.(*tabsReply).Tabs = []TabRow{
+				{ID: "tab-1", Kind: "engine", Alive: new(true), EngineAlive: new(true), Split: split},
+			}
+		case "term.attach":
+			attachCalls++
+			*out.(*attachReply) = attachReply{Stream: "t1::tab-1::leaf-2", Alive: true, Replay: b64("leaf2\r\n"), Cols: 80, Rows: 24}
+		case "tab.split":
+			if am, ok := args.(map[string]any); ok {
+				closeOps <- am
+			}
+		}
+		return nil
+	}
+	_, done := testModel(t, app, handler)
+	p := newPane(app, "t1", "tab-1", "leaf-2", nil)
+	p.s.refresh(false)
+	waitCond(t, done, applyCond(p, func() bool { return p.currentActive() != nil }), "leaf-2 created")
+	p.currentActive().dock.Resize(80, 24)
+	waitCond(t, done, applyCond(p, func() bool { return p.Phase.Peek() == PhaseLive }), "leaf-2 live")
+	p.currentActive().dock.onExit("t1::tab-1::leaf-2", new(int))
+	waitCond(t, done, applyCond(p, func() bool { return p.exited && p.Phase.Peek() == PhaseEnded }), "leaf-2 ended")
+	got := recv(t, closeOps, "close leaf op")
+	if got["action"] != "close" || got["leafId"] != "leaf-2" || got["tabId"] != "tab-1" {
+		t.Fatalf("close op = %v", got)
+	}
+	if tab, ok := p.s.find("tab-1"); !ok || !tabAliveState(tab) {
+		t.Fatalf("tab marked dead after leaf exit: %+v", tab)
+	}
+	p.apply(p.snapshot())
+	mu.Lock()
+	n := attachCalls
+	mu.Unlock()
+	if n != 1 {
+		t.Fatalf("exited leaf reattached: attach calls %d", n)
+	}
+	p.close()
+}
+
+func tabAliveState(tab Tab) bool {
+	return tab.Alive == nil || *tab.Alive
 }

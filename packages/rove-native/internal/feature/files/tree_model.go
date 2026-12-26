@@ -50,6 +50,9 @@ func (m *Model) loadTree(s *session, force bool) {
 		}
 		s.filesErr = ""
 		s.filesState = loadReady
+		if reply.Root != "" {
+			s.root = reply.Root
+		}
 		if !reply.Unchanged {
 			s.files = reply.Files
 			s.filesTrunc = reply.Truncated
@@ -100,18 +103,27 @@ func (m *Model) openFile(s *session, p string) {
 	if s.query.Peek() != "" {
 		s.query.Set("")
 	}
+	if s.content != nil {
+		m.keepFileDraft(s, s.content)
+		m.stopSaveTimer(s.content)
+	}
 	s.opened = p
 	s.treeSel = p
+	rememberFile(s, p)
 	for _, dir := range foldersAbove(p) {
 		s.expanded[dir] = true
 	}
-	c := &fileContent{path: p, loading: true}
+	c := &fileContent{path: p, loading: true, mode: -1}
 	s.content = c
 	m.bump(s)
 	m.reloadContent(s, c, false)
 }
 
 func (m *Model) closeFile(s *session) {
+	if s.content != nil {
+		m.keepFileDraft(s, s.content)
+		m.stopSaveTimer(s.content)
+	}
 	s.opened = ""
 	s.content = nil
 	m.bump(s)
@@ -125,52 +137,25 @@ func (m *Model) queryChanged(s *session, q string) {
 		s.searchCancel = nil
 	}
 	if strings.TrimSpace(q) == "" {
-		s.searchHits = nil
+		s.contentHits = nil
+		s.contentEnd = nil
+		s.contentErr = ""
+		s.contentRunning = false
 		s.searchErr = ""
 		s.searchLoading = false
+		s.searchHits = nil
 		m.bump(s)
 		return
 	}
-	s.searchHits = nil
-	s.searchErr = ""
-	s.searchLoading = true
+	s.contentHits = nil
+	s.contentEnd = nil
+	s.contentErr = ""
+	s.contentRunning = true
 	m.bump(s)
-	run := func() { m.startSearch(s, q, seq, false) }
+	run := func() { m.runContentSearch(s, q, seq) }
 	if m.ctx != nil {
 		s.searchCancel = m.ctx.After(searchDebounce, run)
 	} else {
 		run()
 	}
-}
-
-func (m *Model) startSearch(s *session, q string, seq int, ignored bool) {
-	id := s.id
-	var reply findReply
-	m.async(func() error {
-		args := map[string]any{"taskId": id, "query": q}
-		if ignored {
-			args["ignored"] = true
-		}
-		return m.do("files.find", args, &reply)
-	}, func(err error) {
-		if seq != s.searchSeq || s.query.Peek() != q {
-			return
-		}
-		if err != nil {
-			s.searchLoading = false
-			s.searchErr = errorText(err)
-			m.bump(s)
-			return
-		}
-		s.searchHits = reply.Hits
-		s.searchErr = ""
-		if reply.More && !ignored {
-			s.searchLoading = true
-			m.bump(s)
-			m.startSearch(s, q, seq, true)
-			return
-		}
-		s.searchLoading = false
-		m.bump(s)
-	})
 }

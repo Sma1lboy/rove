@@ -23,7 +23,7 @@ func Register(r *feature.Registry) {
 	})
 	r.AddPanel(feature.Panel{
 		ID:    "changes",
-		Title: func() string { return i18n.T("files.changesTitle") },
+		Title: changesPanelTitle,
 		Icon:  "file",
 		View:  viewChanges,
 	})
@@ -39,6 +39,26 @@ func Register(r *feature.Registry) {
 		Keywords: "changes diff panel",
 		Run:      togglePanel("changes"),
 	})
+	registerComposerBridge(r)
+}
+
+func changesPanelTitle() string {
+	titleTick.Get()
+	modelsMu.Lock()
+	app := lastApp
+	var m *Model
+	if app != nil {
+		m = models[app]
+	}
+	modelsMu.Unlock()
+	if m == nil || m.taskID == "" {
+		return i18n.T("files.scopeWorking")
+	}
+	s := m.sessions[m.taskID]
+	if s == nil {
+		return i18n.T("files.scopeWorking")
+	}
+	return scopeName(s)
 }
 
 func togglePanel(id string) func(*state.App) {
@@ -51,9 +71,15 @@ func togglePanel(id string) func(*state.App) {
 	}
 }
 
-func viewFiles(app *state.App, _ *feature.Registry) { view(app, modelFor(app), panelFiles) }
+func viewFiles(app *state.App, _ *feature.Registry) {
+	lastApp = app
+	view(app, modelFor(app), panelFiles)
+}
 
-func viewChanges(app *state.App, _ *feature.Registry) { view(app, modelFor(app), panelChanges) }
+func viewChanges(app *state.App, _ *feature.Registry) {
+	lastApp = app
+	view(app, modelFor(app), panelChanges)
+}
 
 func view(app *state.App, m *Model, kind panelKind) {
 	c := ui.Current()
@@ -64,6 +90,7 @@ func view(app *state.App, m *Model, kind panelKind) {
 	ui.OnCleanup(func() { m.panelClosed(c) })
 	ui.Watch(app.Selected.Get, func(id, _ string) { m.focus(id, kind) })
 	ui.Watch(app.Palettes.Get, func(p theme.Palettes, _ theme.Palettes) { m.setPalettes(p) })
+	ui.Watch(app.Prefs.Get, func(_, _ state.Prefs) { m.prefsChanged() })
 	ui.WatchFunc(func() string { return taskStamp(app) }, func(stamp, prev string) {
 		if stamp != "" && stamp != prev {
 			m.touched()
@@ -100,31 +127,46 @@ func filesBody(app *state.App, m *Model, sess *session) {
 		}, func() {
 			var input ui.Element
 			ui.Column().Style(s.Width(s.Fill), s.Padding(0, 0, 8, 0)).Children(func() {
-				searchField(app, sess.query, "files-search", "files.searchLabel", "files.searchPlaceholder").Ref(&input)
+				searchField(app, sess.query, "files-search", "files.searchLabel", "files.searchPlaceholder",
+					func(focused bool) { m.searchFocus(sess, focused) },
+					func() bool {
+						if sess.searchOpen {
+							sess.searchOpen = false
+							m.bump(sess)
+							return true
+						}
+						return false
+					}).Ref(&input)
 			})
 			focusSearch := func() {
 				if input.Valid() {
 					input.Focus()
 				}
 			}
+			ui.Show(func() bool { sess.rev.Get(); return sess.fileNotice != "" }, func() {
+				m.fileNoticeRow(app, sess)
+			}, func() {})
 			ui.Show(func() bool {
 				sess.rev.Get()
-				return sess.query.Get() != ""
+				return sess.query.Get() != "" || (sess.searchOpen && len(sess.recent) > 0)
 			}, func() {
 				searchList(app, m, sess)
 			}, func() {
+				filesChangesStrip(app, m, sess)
 				filesHead(app, m, sess, focusSearch)
 				ui.Show(func() bool { sess.rev.Get(); return sess.treeOpen }, func() {
-					treeView(app, m, sess)
+					treeView(app, m, sess, focusSearch)
 				}, func() {})
 			})
 		}, func() {
 			contentView(app, m, sess)
 		})
+		checksView(app, m, sess)
 	})
 }
 
 func filesHead(app *state.App, m *Model, sess *session, focusSearch func()) {
+	sz := typeScale(app)
 	hovered := ui.NewSignal(false)
 	ui.Row().Style(
 		s.Height(28), s.Width(s.Fill), s.Padding(0, 7, 0, 0), s.Align(s.Center),
@@ -143,7 +185,7 @@ func filesHead(app *state.App, m *Model, sess *session, focusSearch func()) {
 		btn.Children(func() {
 			disclosure(app, func() bool { sess.rev.Get(); return sess.treeOpen })
 			ui.Text(func() string { return i18n.T("files.all") }).Style(
-				s.FontSize(12), s.SingleLine(true),
+				s.FontSize(sz.Meta), s.SingleLine(true),
 				s.TextColor(func() s.Color {
 					if hovered.Get() {
 						return app.Palette.Get().Ink
@@ -158,11 +200,15 @@ func filesHead(app *state.App, m *Model, sess *session, focusSearch func()) {
 		}, func() {
 			iconButton(app, "fold", "files.foldAll", "files-fold-all", func() { m.foldTree(sess) })
 		}, func() {})
+		iconButton(app, "refresh", "files.refresh", "files-refresh", func() {
+			m.loadTree(sess, true)
+			m.ensureDiffFiles(sess)
+		})
 		iconButton(app, "file-search", "files.searchLabel", "files-search-open", focusSearch)
 	})
 }
 
-func treeView(app *state.App, m *Model, sess *session) {
+func treeView(app *state.App, m *Model, sess *session, focusSearch func()) {
 	ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
 		ui.Show(func() bool {
 			sess.rev.Get()
@@ -185,7 +231,7 @@ func treeView(app *state.App, m *Model, sess *session) {
 			}, func() {
 				ui.Show(func() bool { sess.rev.Get(); return sess.filesState == loadReady }, func() {
 					ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
-						treeList(app, m, sess)
+						treeList(app, m, sess, focusSearch)
 						ui.Show(func() bool { sess.rev.Get(); return sess.filesTrunc }, func() {
 							hintRow(app, func() string {
 								sess.rev.Get()
@@ -201,18 +247,137 @@ func treeView(app *state.App, m *Model, sess *session) {
 	})
 }
 
-func treeList(app *state.App, m *Model, sess *session) {
-	ui.List(func() []treeRow {
+func treeList(app *state.App, m *Model, sess *session, focusSearch func()) {
+	var box ui.Element
+	var list *ui.ListElement[treeRow, string]
+	list = ui.List(func() []treeRow {
 		sess.rev.Get()
 		return flattenTree(sess.index, sess.expanded, sess.fileStates)
 	}, func(r treeRow) string { return r.path }, func(r treeRow, _ ui.ListRow) {
-		treeRowView(app, m, sess, r)
+		treeRowView(app, m, sess, r, func() {
+			if box.Valid() {
+				box.Focus()
+			}
+		})
 	}).RowHeight(24).Overscan(8).
 		Label(func() string { return i18n.T("files.treeLabel") }).
 		Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill))
+	ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).
+		Focusable().
+		Ref(&box).
+		OnKey(func(k ui.KeyEvent) bool { return m.treeKey(sess, k, list, focusSearch) }).
+		Children(func() {
+			list.Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill))
+		})
 }
 
-func treeRowView(app *state.App, m *Model, sess *session, r treeRow) {
+func (m *Model) treeKey(sess *session, k ui.KeyEvent, list *ui.ListElement[treeRow, string], focusSearch func()) bool {
+	if k.Mods != 0 && k.Mods&ui.Shift == 0 {
+		return false
+	}
+	rows := flattenTree(sess.index, sess.expanded, sess.fileStates)
+	if len(rows) == 0 {
+		return false
+	}
+	at := -1
+	for i, r := range rows {
+		if r.path == sess.treeSel {
+			at = i
+			break
+		}
+	}
+	selectAt := func(i int) {
+		if i < 0 {
+			i = 0
+		}
+		if i >= len(rows) {
+			i = len(rows) - 1
+		}
+		sess.treeSel = rows[i].path
+		m.bump(sess)
+		if list != nil {
+			list.ScrollTo(i, s.Start)
+		}
+	}
+	var row *treeRow
+	if at >= 0 {
+		row = &rows[at]
+	}
+	switch k.Key {
+	case ui.KeyDown, ui.KeyJ:
+		selectAt(at + 1)
+		return true
+	case ui.KeyUp, ui.KeyK:
+		selectAt(at - 1)
+		return true
+	case ui.KeyRight, ui.KeyL:
+		if row != nil && row.dir {
+			if !sess.expanded[row.path] {
+				sess.expanded[row.path] = true
+				m.bump(sess)
+			} else {
+				selectAt(at + 1)
+			}
+		}
+		return true
+	case ui.KeyLeft, ui.KeyH:
+		if row == nil {
+			return true
+		}
+		if row.dir && sess.expanded[row.path] {
+			delete(sess.expanded, row.path)
+			m.bump(sess)
+		} else {
+			for i := at - 1; i >= 0; i-- {
+				if rows[i].dir && rows[i].depth < row.depth {
+					selectAt(i)
+					break
+				}
+			}
+		}
+		return true
+	case ui.KeyEnter:
+		if row != nil {
+			m.clickTree(sess, *row)
+		}
+		return true
+	case ui.KeySlash:
+		if focusSearch != nil {
+			focusSearch()
+		}
+		return true
+	case ui.KeyR:
+		m.loadTree(sess, true)
+		m.ensureDiffFiles(sess)
+		return true
+	}
+	if row == nil {
+		return false
+	}
+	if k.Key == ui.KeyA {
+		path := row.path
+		if row.dir {
+			path += "/"
+		}
+		m.attachToPrompt(sess, "@"+path+" ")
+		return true
+	}
+	if k.Key == ui.KeyO && !row.dir {
+		m.runFileOp(sess, "file.openExternal", row.path, i18n.Peek("files.openedExternal"))
+		return true
+	}
+	if k.Key == ui.KeyD {
+		sess.scope.Set(scopeWorking)
+		sess.locatePath = row.path
+		m.bump(sess)
+		m.app.RightPanel.Set("changes")
+		return true
+	}
+	return false
+}
+
+func treeRowView(app *state.App, m *Model, sess *session, r treeRow, focus func()) {
+	sz := typeScale(app)
 	hovered := ui.NewSignal(false)
 	row := ui.Row().Style(
 		s.Height(24), s.Width(s.Fill), s.Align(s.Center), s.Gap(8), s.Radius(8),
@@ -238,7 +403,13 @@ func treeRowView(app *state.App, m *Model, sess *session, r treeRow) {
 			}
 			return r.path
 		}).
-		OnClick(func() { m.clickTree(sess, r) })
+		OnClick(func() {
+			if focus != nil {
+				focus()
+			}
+			m.clickTree(sess, r)
+		}).
+		PopoverMenu(func(menu *ui.Menu) { m.treeRowMenu(menu, sess, r) })
 	if r.dir {
 		row = row.Expanded(func() bool {
 			sess.rev.Get()
@@ -252,7 +423,7 @@ func treeRowView(app *state.App, m *Model, sess *session, r treeRow) {
 			ui.Box().Style(s.Width(14), s.Height(14), s.NoShrink(true))
 		}
 		ui.Text(r.name).Style(
-			s.Font("monospace"), s.FontSize(12), s.Grow(1), s.SingleLine(true),
+			s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.Grow(1), s.SingleLine(true),
 			s.TextColor(func() s.Color {
 				if r.state != stateNone {
 					return stateColor(app.Palette.Get(), r.state)
@@ -267,7 +438,7 @@ func treeRowView(app *state.App, m *Model, sess *session, r treeRow) {
 				}
 				return r.state.letter()
 			}).Tooltip(func() string { return r.state.name() }).Style(
-				s.Width(8), s.NoShrink(true), s.Font("monospace"), s.FontSize(12),
+				s.Width(8), s.NoShrink(true), s.Font(theme.MonoFont), s.FontSize(sz.Mono),
 				s.TextAlign(s.Center),
 				s.TextColor(func() s.Color { return stateColor(app.Palette.Get(), r.state) }),
 			)
@@ -275,38 +446,10 @@ func treeRowView(app *state.App, m *Model, sess *session, r treeRow) {
 	})
 }
 
-func searchList(app *state.App, m *Model, sess *session) {
-	ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
-		ui.Show(func() bool { sess.rev.Get(); return sess.searchErr != "" }, func() {
-			errorRow(app, func() string { sess.rev.Get(); return couldNotRead(app, sess.searchErr) },
-				func() { m.queryChanged(sess, sess.query.Peek()) }, "files-search-retry", 12, 7, 12, 30, true)
-		}, func() {
-			ui.Show(func() bool {
-				sess.rev.Get()
-				return len(sess.searchHits) == 0 && sess.searchLoading
-			}, func() {
-				pendingRows(app, 6, 24, 0, 7, 0, 30)
-			}, func() {
-				ui.Show(func() bool { sess.rev.Get(); return len(sess.searchHits) == 0 }, func() {
-					hintRow(app, func() string { return i18n.T("files.noMatches") })
-				}, func() {
-					ui.List(func() []findHit {
-						sess.rev.Get()
-						return sess.searchHits
-					}, func(h findHit) string { return h.Path }, func(h findHit, _ ui.ListRow) {
-						searchRowView(app, m, sess, h)
-					}).RowHeight(28).Overscan(6).
-						Label(func() string { return i18n.T("files.searchListLabel") }).
-						Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill))
-				})
-			})
-		})
-	})
-}
-
-func searchRowView(app *state.App, m *Model, sess *session, h findHit) {
+func recentRowView(app *state.App, m *Model, sess *session, p string) {
+	sz := typeScale(app)
 	hovered := ui.NewSignal(false)
-	name, dir := splitPath(h.Path)
+	name, dir := splitPath(p)
 	ui.Row().Style(
 		s.Height(28), s.Width(s.Fill), s.Align(s.Center), s.Gap(8), s.Radius(8),
 		s.Padding(0, 7, 0, 30), s.Cursor(s.CursorPointer),
@@ -317,25 +460,66 @@ func searchRowView(app *state.App, m *Model, sess *session, h findHit) {
 			return s.Transparent
 		}),
 	).OnHover(hovered.Set).
-		Key("search:" + h.Path).
+		Key("recent:" + p).
 		Role(ui.RoleButton).
-		Label(h.Path).
-		Tooltip(h.Path).
-		OnClick(func() { m.openFile(sess, h.Path) }).
+		Label(p).
+		Tooltip(p).
+		OnClick(func() { m.openFile(sess, p) }).
 		Children(func() {
 			ui.Text(name).Style(
-				s.Font("monospace"), s.FontSize(12), s.SingleLine(true),
+				s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.SingleLine(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 			)
 			if dir != "" {
 				ui.Text(dir).Style(
-					s.Font("monospace"), s.FontSize(12), s.Grow(1), s.SingleLine(true),
+					s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.Grow(1), s.SingleLine(true),
 					s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 				)
 			} else {
 				ui.Box().Style(s.Grow(1))
 			}
+			ui.Text(func() string { return i18n.T("files.recent") }).Style(
+				s.FontSize(sz.Meta), s.NoShrink(true),
+				s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+			)
 		})
+}
+
+func (m *Model) fileNoticeRow(app *state.App, sess *session) ui.Element {
+	sz := typeScale(app)
+	hover := ui.NewSignal(false)
+	row := ui.Row().Style(
+		s.Width(s.Fill), s.Padding(2, 8), s.Gap(8), s.Align(s.Center),
+	)
+	row.Children(func() {
+		ui.Text(func() string {
+			sess.rev.Get()
+			return sess.fileNotice
+		}).Style(
+			s.FontSize(sz.Meta), s.Grow(1), s.Wrap(true),
+			s.TextColor(func() s.Color {
+				sess.rev.Get()
+				if sess.fileNoticeErr {
+					return errorInk(app)
+				}
+				return app.Palette.Get().Subtle
+			}),
+		)
+		ui.ButtonBase().Key("files-notice-close").Role(ui.RoleButton).
+			Label(func() string { return i18n.T("files.noticeClose") }).
+			OnHover(hover.Set).
+			OnClick(func() { sess.fileNotice = ""; m.bump(sess) }).
+			Style(s.Width(22), s.Height(22), s.Radius(6), s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer)).
+			Children(func() {
+				fileIcon("close").Style(s.Width(12), s.Height(12), s.TextColor(func() s.Color {
+					if hover.Get() {
+						return app.Palette.Get().Ink
+					}
+					return app.Palette.Get().Subtle
+				}))
+			})
+	})
+	return row
 }
 
 func splitPath(p string) (name, dir string) {
@@ -348,6 +532,7 @@ func splitPath(p string) (name, dir string) {
 }
 
 func contentView(app *state.App, m *Model, sess *session) {
+	sz := typeScale(app)
 	c := sess.content
 	ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
 		ui.Row().Style(
@@ -358,13 +543,33 @@ func contentView(app *state.App, m *Model, sess *session) {
 				sess.rev.Get()
 				return sess.opened
 			}).Style(
-				s.FontSize(12), s.Grow(1), s.SingleLine(true), s.Padding(0, 8),
+				s.FontSize(sz.Meta), s.Grow(1), s.SingleLine(true), s.Padding(0, 8),
 				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 			)
+			iconButton(app, "external", "files.menuOpenExternal", "files-external", func() {
+				if p := sess.opened; p != "" {
+					m.runFileOp(sess, "file.openExternal", p, i18n.Peek("files.openedExternal"))
+				}
+			})
 		})
-		ui.Show(func() bool { sess.rev.Get(); return c != nil && c.ready && c.refErr != "" }, func() {
+		ui.Show(func() bool {
+			sess.rev.Get()
+			return c != nil && c.ready && len(contentModeOptions(c)) > 0
+		}, func() {
+			contentBar(app, m, sess, c)
+		}, func() {})
+		ui.Show(func() bool {
+			sess.rev.Get()
+			return c != nil && c.ready && c.refErr != ""
+		}, func() {
 			errorRow(app, func() string { sess.rev.Get(); return couldNotRead(app, c.refErr) },
 				func() { m.reloadContentNow(sess) }, "files-content-retry", 12, 8, 12, 8, true)
+		}, func() {})
+		ui.Show(func() bool {
+			sess.rev.Get()
+			return c != nil && c.ready && c.conflict != nil
+		}, func() {
+			conflictBar(app, m, sess, c)
 		}, func() {})
 		ui.Show(func() bool {
 			sess.rev.Get()
@@ -399,6 +604,21 @@ func contentView(app *state.App, m *Model, sess *session) {
 	})
 }
 
+func (m *Model) editorView(sess *session, c *fileContent) ui.Element {
+	if c.editor == nil {
+		return ui.Box()
+	}
+	return editor.View(c.editor).OnKey(func(ev ui.KeyEvent) bool {
+		if ev.Key == ui.KeyS && ev.Mods == ui.Cmd {
+			if s := sess.content; s != nil {
+				m.saveContent(sess, s)
+			}
+			return true
+		}
+		return false
+	}).Style(s.Grow(1), s.Width(s.Fill), s.MinHeight(0))
+}
+
 func contentDynamic(app *state.App, m *Model, sess *session, c *fileContent) {
 	ui.DynamicOn(func() string {
 		sess.rev.Get()
@@ -406,6 +626,12 @@ func contentDynamic(app *state.App, m *Model, sess *session, c *fileContent) {
 		case contentText:
 			return "text|" + c.path
 		case contentMarkdown:
+			switch c.mode {
+			case modeSource:
+				return "md-src|" + c.path
+			case modeEdit:
+				return "md-edit|" + c.path
+			}
 			return "md|" + c.path
 		case contentImage:
 			return fmt.Sprintf("img|%s|%s|%d", c.path, c.rev, c.size)
@@ -413,24 +639,31 @@ func contentDynamic(app *state.App, m *Model, sess *session, c *fileContent) {
 			return "none"
 		}
 	}, func(key string) {
-		switch c.kind {
-		case contentText:
-			if c.editor != nil {
-				editor.View(c.editor).Style(s.Grow(1), s.Width(s.Fill), s.MinHeight(0))
+		switch {
+		case c.kind == contentText || key == "md-src|"+c.path || key == "md-edit|"+c.path:
+			m.editorView(sess, c)
+		case c.kind == contentMarkdown:
+			opts := m.markdownOptions(sess, c)
+			found := &ui.TextHighlight{
+				Terms:   func() []string { return []string{sess.mdQuery.Get()} },
+				Current: func() int { return sess.mdMatch.Get() },
 			}
-		case contentMarkdown:
-			ui.ScrollView().Style(
-				s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Padding(8, 12),
-			).Children(func() {
-				markdown.View(func() string {
-					sess.rev.Get()
-					if sess.content != nil {
-						return sess.content.text
-					}
-					return ""
-				}, &m.mdOpts)
+			ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
+				ui.FindBar(sess.mdFind, sess.mdQuery, found.Count, sess.mdMatch)
+				ui.Shortcut(ui.Cmd, ui.KeyF, func() { sess.mdFind.Set(true) })
+				ui.ScrollView().Style(
+					s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Padding(8, 12),
+				).Children(func() {
+					markdown.View(func() string {
+						sess.rev.Get()
+						if sess.content != nil {
+							return sess.content.text
+						}
+						return ""
+					}, opts).HighlightText(found)
+				})
 			})
-		case contentImage:
+		case c.kind == contentImage:
 			ui.ScrollView().Style(
 				s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Padding(12),
 			).Children(func() {
