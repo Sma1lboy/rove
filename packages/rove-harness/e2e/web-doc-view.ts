@@ -1,7 +1,7 @@
 import { readFile, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import type { BrowserContext, Page } from "@playwright/test"
-import { FIRST_ROWS_MS, frames, holdable, press, pressAgain, texts, words } from "./docs/long.ts"
+import { checkFirst, frames, holdable, ms, pressAgain, pressRows, texts, words } from "./docs/long.ts"
 import { PHONE, WIDE, check, dir, home, list, shoot, toFiles, until, visit, walk } from "./docs/stand.ts"
 import { worktree } from "./tour/seed.ts"
 
@@ -183,9 +183,9 @@ const doc = (phone: boolean) => async (context: BrowserContext, task: string) =>
   await warm.close()
   const quick = await visit(context, task, phone, false)
   await quick.waitForLoadState("networkidle")
-  const viewed = await press(list(quick).getByRole("button", { name }), DOC)
-  check(`${at}: a project document shows its first rows within a second`, viewed[0] < FIRST_ROWS_MS, viewed)
-  console.log(`  ${at} document: ${viewed.join(" / ")} ms`)
+  const viewed = await pressRows(list(quick).getByRole("button", { name }), DOC)
+  checkFirst(`${at}: a project document shows its first rows within a second`, viewed)
+  console.log(`  ${at} document: ${ms(viewed)} ms`)
   await shoot(quick, `view-long-${at}`)
   await staysPut(quick, DOC, join(dir, name), `${at} document`)
   const left = await shown(quick, DOC)
@@ -198,9 +198,9 @@ const doc = (phone: boolean) => async (context: BrowserContext, task: string) =>
   const back = await visit(context, task, phone, false)
   await back.waitForLoadState("networkidle")
   const again = await pressAgain(list(back).getByRole("button", { name }), DOC, row.row, row.top - left.box)
-  check(`${at}: opened again it shows the row it was left on within a second, though the file grew above it`, again.first > 0 && again.first < FIRST_ROWS_MS, again)
+  checkFirst(`${at}: opened again it shows the row it was left on within a second, though the file grew above it`, again)
   check(`${at}: and that row stays put while the rest is drawn`, again.whole > 0 && again.off <= 2, again)
-  console.log(`  ${at} opened again: ${again.first} / ${again.whole} ms`)
+  console.log(`  ${at} opened again: ${ms(again)} ms`)
   await shoot(back, `again-${at}`)
   await openIndex(back, phone, index)
   await back.close()
@@ -279,9 +279,9 @@ const file = (phone: boolean) => async (context: BrowserContext, task: string) =
   await writeFile(path, text)
   const page = await visit(context, task, phone, false)
   await page.waitForLoadState("networkidle")
-  const viewed = await press(await openFile(page, phone, "long-notes.md"), FILE)
-  check(`${at}: a Markdown file shows its first rows within a second`, viewed[0] < FIRST_ROWS_MS, viewed)
-  console.log(`  ${at} file: ${viewed.join(" / ")} ms`)
+  const viewed = await pressRows(await openFile(page, phone, "long-notes.md"), FILE)
+  checkFirst(`${at}: a Markdown file shows its first rows within a second`, viewed)
+  console.log(`  ${at} file: ${ms(viewed)} ms`)
   await staysPut(page, FILE, path, `${at} file`)
   await page.close()
 
@@ -289,8 +289,9 @@ const file = (phone: boolean) => async (context: BrowserContext, task: string) =
   await writeFile(join(path, "../short-notes.md"), "# Short\n\n[the long one](other-notes.md)\n")
   const short = await visit(context, task, phone, false)
   await (await openFile(short, phone, "short-notes.md")).click()
-  const followed = await press(short.locator(FILE).getByText("the long one"), FILE)
-  check(`${at}: a link from a short file to a long one shows its first rows within a second`, followed[0] < FIRST_ROWS_MS && followed[1] > followed[0] + 200, followed)
+  const followed = await pressRows(short.locator(FILE).getByText("the long one"), FILE)
+  checkFirst(`${at}: a link from a short file to a long one shows its first rows within a second`, followed)
+  check(`${at}: and draws the rest after them`, followed.whole > followed.drawn + 200, followed)
 }
 
 await walk([

@@ -76,7 +76,7 @@ jobs:
     name: walks ${{ matrix.shard.id }}
     needs: plan
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       max-parallel: ${{ fromJSON(inputs.machines) }}
@@ -121,10 +121,7 @@ jobs:
         env:
           WEBKIT: ${{ contains(matrix.shard.needs, ' webkit ') && 'webkit' || '' }}
           X: ${{ contains(matrix.shard.needs, ' x ') && 'xvfb xdotool' || '' }}
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq fonts-noto-cjk ffmpeg elfutils $X > /dev/null
-          bunx playwright install --with-deps chromium $WEBKIT
+        run: bash ../../.walk-tools/scripts/walks-install.sh
 
       - name: Build what these walks open
         env:
