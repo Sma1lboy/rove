@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"maps"
+	"reflect"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -58,6 +60,9 @@ type EventRow struct {
 type EngineRow struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
+
+	Enabled   *bool `json:"enabled"`
+	Installed *bool `json:"installed"`
 }
 
 type EngineList struct {
@@ -93,6 +98,14 @@ type Model struct {
 	pollGen int
 	editing map[int]bool
 	lastErr string
+
+	drafts     map[string]formDraft
+	drawerRepo string
+	drawerKey  string
+	drawerBase formDraft
+	drawerLive bool
+	deleteRepo string
+	revealed   int
 
 	Boards       *ui.Signal[[]Board]
 	BoardsLoaded *ui.Signal[bool]
@@ -158,7 +171,8 @@ func newModel(app *state.App) *Model {
 		post:          app.Post,
 		loading:       map[string]bool{},
 		editing:       map[int]bool{},
-		Boards:        ui.NewSignalFunc([]Board(nil), nil),
+		drafts:        map[string]formDraft{},
+		Boards:        ui.NewSignalFunc([]Board(nil), func(a, b []Board) bool { return reflect.DeepEqual(a, b) }),
 		BoardsLoaded:  ui.NewSignal(false),
 		Stale:         ui.NewSignal(false),
 		BoardsErr:     ui.NewSignal(""),
@@ -219,7 +233,7 @@ func (m *Model) StartPoll() {
 			if !same {
 				return
 			}
-			m.loadBoards()
+			m.pollBoards()
 		}
 	}()
 }
@@ -290,11 +304,14 @@ func (m *Model) loadEngines() {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
 		var reply EngineList
-		err := m.do(ctx, "engines.list", map[string]any{"all": true}, &reply)
+		err := m.do(ctx, "engines.list", map[string]any{}, &reply)
 		m.end("engines")
 		if err != nil {
 			return
 		}
+		reply.Engines = slices.DeleteFunc(reply.Engines, func(e EngineRow) bool {
+			return e.Enabled != nil && !*e.Enabled || e.Installed != nil && !*e.Installed
+		})
 		m.post(func() {
 			m.Engines.Set(reply.Engines)
 			m.Preferred.Set(reply.Preferred)
@@ -400,14 +417,16 @@ func gatherRepos(tasks []bridge.TaskRow, saved, stored []string) []string {
 	var out []string
 	add := func(repo string) {
 		repo = strings.TrimSpace(repo)
-		if repo == "" || seen[repo] {
+		if repo == "" || seen[repo] || strings.HasPrefix(repo, "ssh://") {
 			return
 		}
 		seen[repo] = true
 		out = append(out, repo)
 	}
 	for _, t := range tasks {
-		add(t.Repo)
+		if codeRepo(t) {
+			add(t.Repo)
+		}
 	}
 	for _, r := range saved {
 		add(r)
@@ -639,14 +658,6 @@ func (m *Model) toast(kind, text string) {
 
 func fill(key string, kv ...string) string {
 	s := i18n.Peek(key)
-	for i := 0; i+1 < len(kv); i += 2 {
-		s = strings.ReplaceAll(s, "{"+kv[i]+"}", kv[i+1])
-	}
-	return s
-}
-
-func fillT(key string, kv ...string) string {
-	s := i18n.T(key)
 	for i := 0; i+1 < len(kv); i += 2 {
 		s = strings.ReplaceAll(s, "{"+kv[i]+"}", kv[i+1])
 	}

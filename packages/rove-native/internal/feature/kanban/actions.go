@@ -18,8 +18,11 @@ func (m *Model) OpenDetail(issue Issue) {
 	m.DrawerIssue.Set(&cp)
 	m.DrawerErr.Set("")
 	m.DrawerBusy.Set(false)
-	m.FormTitle.Set(issue.Title)
-	m.FormBody.Set(issue.Body)
+	repo := ""
+	if board, _ := m.ActiveBoard(); board != nil {
+		repo = board.RepoRoot
+	}
+	m.openForm(repo, issue, false)
 	if issue.Status == "" {
 		m.FormStatus.Set("open")
 	} else {
@@ -54,6 +57,7 @@ func (m *Model) OpenCreate() {
 	m.Selected.Set(0)
 	m.DrawerCreate.Set(true)
 	m.DrawerIssue.Set(&blank)
+	m.openForm(board.RepoRoot, blank, true)
 	m.DrawerErr.Set("")
 	m.DrawerBusy.Set(false)
 	if m.FormStatus.Peek() == "" {
@@ -76,6 +80,12 @@ func (m *Model) OpenCreate() {
 }
 
 func (m *Model) closeDrawer(clearForm bool) {
+	if clearForm {
+		delete(m.drafts, m.drawerKey)
+	} else {
+		m.stashForm()
+	}
+	m.drawerLive = false
 	m.DrawerOpen.Set(false)
 	m.DrawerBusy.Set(false)
 	m.DrawerErr.Set("")
@@ -151,17 +161,16 @@ func (m *Model) drawerAction(kind string) {
 	if m.DrawerBusy.Peek() {
 		return
 	}
-	board, idx := m.ActiveBoard()
-	if board == nil {
-		return
-	}
-	boardCopy := cloneBoard(*board)
-	repo := boardCopy.RepoRoot
+	repo := m.drawerRepo
 	create := m.DrawerCreate.Peek()
 	var issue Issue
 	if ptr := m.DrawerIssue.Peek(); ptr != nil {
 		issue = *ptr
 	} else if !create {
+		return
+	}
+	if kind == "close" && (create || m.DrawerErr.Peek() != "") {
+		m.closeDrawer(false)
 		return
 	}
 	fields := m.captureFields()
@@ -179,7 +188,7 @@ func (m *Model) drawerAction(kind string) {
 		fail := func(err error, key string, kv ...string) {
 			m.post(func() {
 				m.DrawerBusy.Set(false)
-				m.DrawerErr.Set(fillT(key, append(kv, "error", errorText(err))...))
+				m.DrawerErr.Set(fill(key, append(kv, "error", errorText(err))...))
 			})
 		}
 		req := func(timeout time.Duration, op string, args any, out any) error {
@@ -188,7 +197,7 @@ func (m *Model) drawerAction(kind string) {
 			return m.do(ctx, op, args, out)
 		}
 		if create {
-			if kind == "save" || kind == "commit" || kind == "close" {
+			if kind == "save" || kind == "commit" {
 				var state Board
 				err := req(30*time.Second, "issue.create", map[string]any{"repo": repo, "title": fields.title, "body": fields.body}, &state)
 				if err != nil {
@@ -260,7 +269,7 @@ func (m *Model) drawerAction(kind string) {
 			var state Board
 			if err := req(30*time.Second, "issue.setStatus", map[string]any{"repo": repo, "id": issue.ID, "status": fields.status}, &state); err != nil {
 				m.post(func() {
-					m.toast("error", fillT("kanban.statusFailed", "id", strconv.Itoa(issue.ID), "error", errorText(err)))
+					m.toast("error", fill("kanban.statusFailed", "id", strconv.Itoa(issue.ID), "error", errorText(err)))
 				})
 			} else {
 				saved.Status = fields.status
@@ -275,7 +284,7 @@ func (m *Model) drawerAction(kind string) {
 			m.post(func() { m.closeDrawer(true) })
 			switch {
 			case saved.TaskID != "":
-				m.OpenTask(saved.TaskID)
+				m.post(func() { m.OpenTask(saved.TaskID) })
 				m.loadBoards()
 			case saved.Status != "done":
 				m.startStory(repo, saved, fields.engine, fields.placement, fields.jump)
@@ -284,8 +293,6 @@ func (m *Model) drawerAction(kind string) {
 			}
 			return
 		}
-		_ = boardCopy
-		_ = idx
 	}()
 }
 
@@ -346,7 +353,7 @@ func (m *Model) startStory(repo string, issue Issue, engine, placement string, j
 				var state Board
 				if err := req(30*time.Second, "issue.update", map[string]any{"repo": repo, "id": issue.ID, "task": taskID}, &state); err != nil {
 					m.post(func() {
-						m.toast("error", fillT("kanban.linkFailed", "id", strconv.Itoa(issue.ID), "error", errorText(err)))
+						m.toast("error", fill("kanban.linkFailed", "id", strconv.Itoa(issue.ID), "error", errorText(err)))
 					})
 				}
 			}
@@ -365,13 +372,19 @@ func (m *Model) startStory(repo string, issue Issue, engine, placement string, j
 			}
 			taskID = opened.TaskID
 			if taskID != "" {
-				if err := req(30*time.Second, "tab.new", map[string]any{"taskId": taskID, "kind": "engine", "engine": engine, "prompt": drafted.Prompt}, &map[string]any{}); err != nil {
+				tab := map[string]any{"taskId": taskID, "kind": "engine", "prompt": drafted.Prompt}
+				if engine != "" {
+					tab["engine"] = engine
+				}
+				if err := req(30*time.Second, "tab.new", tab, &map[string]any{}); err != nil {
 					m.post(func() { m.toast("error", errorText(err)) })
+					m.loadBoards()
+					return
 				}
 				var state Board
 				if err := req(30*time.Second, "issue.setStatus", map[string]any{"repo": repo, "id": issue.ID, "status": "doing"}, &state); err != nil {
 					m.post(func() {
-						m.toast("error", fillT("kanban.statusFailed", "id", strconv.Itoa(issue.ID), "error", errorText(err)))
+						m.toast("error", fill("kanban.statusFailed", "id", strconv.Itoa(issue.ID), "error", errorText(err)))
 					})
 				}
 			}
@@ -380,7 +393,7 @@ func (m *Model) startStory(repo string, issue Issue, engine, placement string, j
 			m.post(func() { m.OpenTask(taskID) })
 		} else if taskID != "" {
 			title := "#" + strconv.Itoa(issue.ID) + " " + issue.Title
-			m.post(func() { m.toast("success", fillT("kanban.detail.startedBackground", "title", title)) })
+			m.post(func() { m.toast("success", fill("kanban.detail.startedBackground", "title", title)) })
 		}
 		m.loadBoards()
 	}()
@@ -444,7 +457,8 @@ func (m *Model) DropIssue(id int, targetColumn string) {
 		if err != nil {
 			m.post(func() {
 				m.Boards.Set(snapshot)
-				m.toast("error", fillT("kanban.statusFailed", "id", strconv.Itoa(id), "error", errorText(err)))
+				m.loadBoards()
+				m.toast("error", fill("kanban.statusFailed", "id", strconv.Itoa(id), "error", errorText(err)))
 			})
 			return
 		}
@@ -468,6 +482,11 @@ func (m *Model) RequestDelete(issue *Issue) {
 	if issue == nil {
 		return
 	}
+	board, _ := m.ActiveBoard()
+	if board == nil {
+		return
+	}
+	m.deleteRepo = board.RepoRoot
 	cp := *issue
 	m.DeleteIssue.Set(&cp)
 	m.DeleteOpen.Set(true)
@@ -479,11 +498,7 @@ func (m *Model) ConfirmDelete() {
 		return
 	}
 	issue := *ptr
-	board, _ := m.ActiveBoard()
-	if board == nil {
-		return
-	}
-	repo := board.RepoRoot
+	repo := m.deleteRepo
 	if !m.begin("delete:" + strconv.Itoa(issue.ID)) {
 		return
 	}
@@ -494,7 +509,7 @@ func (m *Model) ConfirmDelete() {
 		err := m.do(ctx, "issue.delete", map[string]any{"repo": repo, "id": issue.ID}, &Board{})
 		if err != nil {
 			m.post(func() {
-				m.toast("error", fillT("kanban.deleteFailed", "id", strconv.Itoa(issue.ID), "error", errorText(err)))
+				m.toast("error", fill("kanban.deleteFailed", "id", strconv.Itoa(issue.ID), "error", errorText(err)))
 			})
 			return
 		}

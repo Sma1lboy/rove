@@ -126,7 +126,12 @@ func rankedSums(m map[string]TokenSum) []EngineSum {
 	for eng, sum := range m {
 		out = append(out, EngineSum{Engine: eng, Sum: sum})
 	}
-	sort.SliceStable(out, func(i, j int) bool { return out[i].Sum.Tokens > out[j].Sum.Tokens })
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].Sum.Tokens != out[j].Sum.Tokens {
+			return out[i].Sum.Tokens > out[j].Sum.Tokens
+		}
+		return out[i].Engine < out[j].Engine
+	})
 	return out
 }
 
@@ -320,7 +325,7 @@ func statsSection(app *state.App, m *Model) {
 					})
 				}
 			})
-			limit := strconv.Itoa(data.TurnLimit)
+			limit := formatCount(float64(data.TurnLimit))
 			ui.Text(func() string { return fillT("usage.stats.scopeRove", "limit", limit) }).Style(
 				s.FontSize(typeScale(app).Meta), s.Wrap(true), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 			)
@@ -494,7 +499,7 @@ func statsDay(app *state.App, m *Model, day DayStats) {
 
 func engineTone(app *state.App, i int) s.Color {
 	pal := app.Palette.Get()
-	tones := []s.Color{pal.Accent, pal.Success, pal.Warning, pal.Info, pal.Error, pal.Muted}
+	tones := []s.Color{pal.Accent, pal.Info, pal.Merged, pal.Subtle}
 	if i < 0 {
 		i = 0
 	}
@@ -548,7 +553,7 @@ func heatGrid(app *state.App, days []DayStats) {
 					if level == 0 {
 						return pal.Inset
 					}
-					a := []float32{0, 0.25, 0.45, 0.7, 1}[level]
+					a := []float32{0, 0.25, 0.5, 0.75, 1}[level]
 					return pal.Accent.Alpha(a)
 				}),
 			).Tooltip(fmt.Sprintf("%s · %s", shortDay(day.Day), compactTokens(day.Sum.Tokens)))
@@ -575,7 +580,7 @@ func heatGrid(app *state.App, days []DayStats) {
 						if lv == 0 {
 							return pal.Inset
 						}
-						a := []float32{0, 0.25, 0.45, 0.7, 1}[lv]
+						a := []float32{0, 0.25, 0.5, 0.75, 1}[lv]
 						return pal.Accent.Alpha(a)
 					}),
 				)

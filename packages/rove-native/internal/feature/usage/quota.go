@@ -46,6 +46,7 @@ type AccountView struct {
 
 type GroupView struct {
 	Vendor   string
+	Name     string
 	Via      string
 	Accounts []AccountView
 }
@@ -149,7 +150,7 @@ func quotaGroups(rows []QuotaUsage, now float64, show string) []GroupView {
 			})
 		}
 		if len(views) > 0 {
-			groups = append(groups, GroupView{Vendor: row.Vendor, Via: row.Via, Accounts: views})
+			groups = append(groups, GroupView{Vendor: row.Vendor, Name: row.Name, Via: row.Via, Accounts: views})
 		}
 	}
 	return groups
@@ -196,7 +197,7 @@ func paceText(at, now float64) string {
 	if at-now < 20*3_600_000 {
 		return time.UnixMilli(int64(at)).In(time.Local).Format("15:04")
 	}
-	return time.UnixMilli(int64(at)).In(time.Local).Format("Mon 15:04")
+	return weekdayClock(time.UnixMilli(int64(at)).In(time.Local))
 }
 
 func quotaToneColor(pal theme.Palette, tone string, label bool) s.Color {
@@ -249,6 +250,9 @@ func quotaSection(app *state.App, m *Model) {
 			sectionTitle(app, i18nT("usage.quota"))
 			sectionError(app, m, errText, "usage-retry-quota", m.loadQuota)
 		}
+		return
+	}
+	if len(groups) == 0 && errText == "" {
 		return
 	}
 	ui.Column().Style(s.Width(s.Fill), s.Gap(10)).Children(func() {
@@ -422,7 +426,11 @@ func quotaCard(app *state.App, m *Model, g GroupView, show string, masked bool) 
 		s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().LineFaint }),
 	).Children(func() {
 		ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center)).Children(func() {
-			ui.Text(strings.ToUpper(g.Vendor)).Style(
+			name := g.Name
+			if name == "" {
+				name = m.EngineName(g.Vendor)
+			}
+			ui.Text(strings.ToUpper(name)).Style(
 				s.FontSize(typeScale(app).Meta), s.FontWeight(s.Semibold), s.Grow(1), s.SingleLine(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 			)
@@ -482,8 +490,12 @@ func quotaCard(app *state.App, m *Model, g GroupView, show string, masked bool) 
 						Role(ui.RoleButton).Label(accountName(r, masked)).Children(func() {
 						chevronIcon(app, open, 12)
 						ui.Row().Style(s.Grow(1), s.MinWidth(0), s.Gap(6), s.Align(s.Center), s.Wrap(true)).Children(func() {
-							ui.Text(func() string { return accountName(r, masked) }).Style(
-								s.FontSize(typeScale(app).Meta), s.SingleLine(true),
+							blur, opacity := float32(0), float32(1)
+							if masked && r.Label != "" {
+								blur, opacity = 5, 0.85
+							}
+							ui.Text(func() string { return accountName(r, false) }).Style(
+								s.FontSize(typeScale(app).Meta), s.SingleLine(true), s.Blur(blur), s.Opacity(opacity),
 								s.TextColor(func() s.Color {
 									if r.Active {
 										return app.Palette.Get().Ink
@@ -506,7 +518,8 @@ func quotaCard(app *state.App, m *Model, g GroupView, show string, masked bool) 
 							tight := tightWindow(r, labels)
 							ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
 								if tight != nil {
-									ui.Text(tight.Label+" "+tight.PercentText).Style(
+									parts := strings.Split(tight.Label, " · ")
+									ui.Text(parts[len(parts)-1]+" "+tight.PercentText).Style(
 										s.FontSize(typeScale(app).Meta), s.SingleLine(true),
 										s.TextColor(func() s.Color { return quotaToneColor(app.Palette.Get(), tight.Tone, true) }),
 									)

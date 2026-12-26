@@ -76,7 +76,6 @@ type IssuesModel struct {
 	request func(context.Context, string, any, any) error
 	post    func(func())
 	loading map[string]bool
-	pollGen int
 
 	Source *ui.Signal[string]
 	Repos  *ui.Signal[[]string]
@@ -184,42 +183,14 @@ func (m *IssuesModel) do(ctx context.Context, op string, args any, out any) erro
 func (m *IssuesModel) Enter() {
 	m.post(func() {
 		m.loadRepos()
-		m.StartPoll()
 	})
-}
-
-func (m *IssuesModel) StartPoll() {
-	m.mu.Lock()
-	m.pollGen++
-	gen := m.pollGen
-	m.mu.Unlock()
-	go func() {
-		tick := time.NewTicker(15 * time.Second)
-		defer tick.Stop()
-		for range tick.C {
-			if m.app.Page.Peek() != "issues" {
-				return
-			}
-			m.mu.Lock()
-			same := m.pollGen == gen
-			m.mu.Unlock()
-			if !same {
-				return
-			}
-			if m.Source.Peek() == "reviews" {
-				m.loadReviews(false)
-			} else {
-				m.loadIssues(false)
-			}
-		}
-	}()
 }
 
 func (m *IssuesModel) taskRepos() []string {
 	seen := map[string]bool{}
 	var out []string
 	for _, t := range m.app.Tasks.Peek() {
-		if t.Repo == "" || seen[t.Repo] {
+		if t.Repo == "" || seen[t.Repo] || strings.HasPrefix(t.Repo, "ssh://") || !codeRepo(t) {
 			continue
 		}
 		seen[t.Repo] = true
@@ -271,6 +242,7 @@ func (m *IssuesModel) loadRepos() {
 
 func (m *IssuesModel) SetRepo(repo string) {
 	m.Repo.Set(repo)
+	m.Loaded.Set(false)
 	m.Cursor.Set(0)
 	m.Notice.Set("")
 	if m.Source.Peek() == "reviews" {
@@ -299,19 +271,21 @@ func (m *IssuesModel) SetSource(source string) {
 
 func (m *IssuesModel) ToggleMine() {
 	m.Mine.Update(func(old bool) bool { return !old })
+	m.Loaded.Set(false)
 	m.Cursor.Set(0)
 	m.Notice.Set("")
 	m.loadIssues(false)
 }
 
 func (m *IssuesModel) loadIssues(force bool) {
-	if !m.begin("issues") {
-		return
-	}
 	repo := m.Repo.Peek()
 	mine := m.Mine.Peek()
+	key := "issues:" + repo + ":" + strconv.FormatBool(mine)
+	if !m.begin(key) {
+		return
+	}
 	if repo == "" {
-		m.end("issues")
+		m.end(key)
 		m.post(func() {
 			m.Items.Set(nil)
 			m.Links.Set(map[int]string{})
@@ -322,7 +296,7 @@ func (m *IssuesModel) loadIssues(force bool) {
 		return
 	}
 	go func() {
-		defer m.end("issues")
+		defer m.end(key)
 		req := func(op string, args any, out any) error {
 			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 			defer cancel()
@@ -470,7 +444,7 @@ func (m *IssuesModel) StartWork(item WorkItem) {
 			m.Starting.Set(false)
 			if err != nil {
 				m.Notice.Set("")
-				m.toast("error", fillT("issues.startFailed", "number", strconv.Itoa(itemCopy.Number), "error", errorText(err)))
+				m.toast("error", fill("issues.startFailed", "number", strconv.Itoa(itemCopy.Number), "error", errorText(err)))
 				return
 			}
 			if res.Started && res.TaskID != "" {
@@ -511,7 +485,7 @@ func (m *IssuesModel) StartReview(pr ReviewPr) {
 			m.ReviewBusy.Set(0)
 			m.ReviewNotice.Set("")
 			if err != nil {
-				m.toast("error", fillT("issues.review.failed", "number", strconv.Itoa(prCopy.Number), "error", errorText(err)))
+				m.toast("error", fill("issues.review.failed", "number", strconv.Itoa(prCopy.Number), "error", errorText(err)))
 				return
 			}
 			prompt := fill("issues.review.prompt",
@@ -950,7 +924,7 @@ func issuesErrorHint(errText string) string {
 	case strings.HasPrefix(errText, "auth"):
 		return i18nP("issues.errorHint.auth")
 	}
-	return fill("issues.errorHint.fallback", "message", errText)
+	return errText
 }
 
 func reviewErrorHint(reason string) string {
@@ -978,6 +952,7 @@ func issuesShortcuts(app *state.App, m *IssuesModel) {
 	if app.Page.Peek() != "issues" {
 		return
 	}
+	ui.Shortcut(0, ui.KeyQ, func() { app.Page.Set("") })
 	rowCount := func() int {
 		if m.Source.Peek() == "reviews" {
 			if r := m.Reviews.Peek(); r != nil {

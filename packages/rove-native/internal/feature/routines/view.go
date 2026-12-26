@@ -51,6 +51,7 @@ func View(app *state.App, _ *feature.Registry) {
 			s.Background(func() s.Color { return app.Palette.Get().Paper }),
 		).Children(func() {
 			routinesHeader(app, m)
+			pendingSection(app, m)
 			ui.Dynamic(func() {
 				_ = m.Loaded.Get()
 				_ = m.LoadErr.Get()

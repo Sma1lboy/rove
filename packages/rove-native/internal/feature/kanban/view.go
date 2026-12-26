@@ -1,6 +1,7 @@
 package kanban
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 
@@ -36,25 +37,6 @@ func View(app *state.App, reg *feature.Registry) {
 		_ = m.Stale.Get()
 		_ = m.ActiveRepo.Get()
 		_ = m.Selected.Get()
-		_ = m.Engines.Get()
-		_ = m.Preferred.Get()
-		_ = m.DrawerOpen.Get()
-		_ = m.DrawerCreate.Get()
-		_ = m.DrawerIssue.Get()
-		_ = m.DrawerErr.Get()
-		_ = m.DrawerBusy.Get()
-		_ = m.FormTitle.Get()
-		_ = m.FormBody.Get()
-		_ = m.FormStatus.Get()
-		_ = m.FormEngine.Get()
-		_ = m.FormPlacement.Get()
-		_ = m.FormJump.Get()
-		_ = m.Events.Get()
-		_ = m.EventsFor.Get()
-		_ = m.EventsLoaded.Get()
-		_ = m.EventsErr.Get()
-		_ = m.DeleteOpen.Get()
-		_ = m.DeleteIssue.Get()
 		_ = app.Tasks.Get()
 		ui.Column().Style(
 			s.Width(s.Fill), s.Height(s.Fill), s.Grow(1), s.MinHeight(0),
@@ -176,7 +158,7 @@ func body(app *state.App, m *Model) {
 func columnView(app *state.App, m *Model, board *Board, col Column, group map[string]string) {
 	hovered := ui.NewSignal(false)
 	ui.Column().Style(
-		s.Grow(1), s.MinWidth(190), s.Padding(10), s.Radius(10), s.Gap(8),
+		s.Grow(1), s.MinWidth(190), s.MaxHeight(s.Percent(100)), s.Padding(10), s.Radius(10), s.Gap(8),
 		s.Background(func() s.Color {
 			p := app.Palette.Get()
 			if hovered.Get() {
@@ -212,7 +194,7 @@ func columnView(app *state.App, m *Model, board *Board, col Column, group map[st
 				}).Style(s.FontSize(typeScale(app).Meta), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Warning }))
 			}
 		})
-		ui.Column().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
+		ui.ScrollView().Style(s.Width(s.Fill), s.MinHeight(0), s.Gap(8)).Children(func() {
 			for _, issue := range col.Issues {
 				cardView(app, m, board, col.Key, issue, group)
 			}
@@ -272,7 +254,7 @@ func cardView(app *state.App, m *Model, board *Board, column string, issue Issue
 	badge := badgeFor(app, issue, column, group)
 	item := issue
 	pal := app.Palette.Get()
-	ui.Column().Style(
+	card := ui.Column().Style(
 		s.Width(s.Fill), s.Padding(10), s.Radius(8), s.Gap(4), s.Cursor(s.CursorPointer),
 		s.Background(func() s.Color {
 			p := app.Palette.Get()
@@ -306,18 +288,7 @@ func cardView(app *state.App, m *Model, board *Board, column string, issue Issue
 			}
 			st := status
 			label := fill("kanban.menu.setStatus", "status", i18nP("kanban.status."+st))
-			mu.Item(label).OnClick(func() {
-				target := "backlog"
-				switch st {
-				case "doing":
-					target = "in_progress"
-				case "hold":
-					target = "parked"
-				case "done":
-					target = "done"
-				}
-				m.DropIssue(item.ID, target)
-			})
+			mu.Item(label).OnClick(func() { m.SetStatus(item.ID, st) })
 		}
 		mu.Separator()
 		mu.Item(i18nP("kanban.deleteIssue")).Danger().OnClick(func() { m.RequestDelete(&item) })
@@ -339,7 +310,7 @@ func cardView(app *state.App, m *Model, board *Board, column string, issue Issue
 		})
 		if body := strings.TrimSpace(item.Body); body != "" {
 			txt := ui.Text(func() string { return body }).Style(
-				s.FontSize(typeScale(app).Meta), s.LineHeight(1.4), s.Wrap(true), s.MaxLines(3),
+				s.FontSize(typeScale(app).Meta), s.LineHeight(1.4), s.Wrap(true), s.MaxLines(2),
 				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 			)
 			_ = txt
@@ -357,20 +328,29 @@ func cardView(app *state.App, m *Model, board *Board, column string, issue Issue
 			}
 		})
 	})
+	if selected && m.revealed != issue.ID {
+		m.revealed = issue.ID
+		card.ScrollIntoView(ui.ScrollIntoViewOptions{NearestContainer: true})
+	}
 	_ = board
 }
 
 func drawerDialog(app *state.App, m *Model) {
 	ui.Dialog(m.DrawerOpen, func(panel ui.Element) {
 		panel = panel.OnFileDrop(func(files []string) { m.AttachPaths(files) })
+		ui.Shortcut(ui.Cmd, ui.KeyS, func() {
+			if m.DrawerCreate.Peek() {
+				m.SaveOnly()
+			}
+		})
+		ui.Shortcut(ui.Ctrl, ui.KeyEnter, m.CommitDrawer)
+		ui.Shortcut(ui.Cmd, ui.KeyEnter, m.CommitDrawer)
 		ui.Dynamic(func() {
 			_ = m.DrawerCreate.Get()
 			_ = m.DrawerIssue.Get()
 			_ = m.DrawerErr.Get()
 			_ = m.DrawerBusy.Get()
 			_ = m.Uploading.Get()
-			_ = m.FormTitle.Get()
-			_ = m.FormBody.Get()
 			_ = m.FormStatus.Get()
 			_ = m.FormEngine.Get()
 			_ = m.FormPlacement.Get()
@@ -417,7 +397,7 @@ func drawerDialog(app *state.App, m *Model) {
 					if !create {
 						if ptr := m.DrawerIssue.Get(); ptr != nil {
 							ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center), s.Wrap(true)).Children(func() {
-								ui.Text(func() string { return strings.ToUpper(i18nT("kanban.status." + m.FormStatus.Get())) }).Style(
+								ui.Text(func() string { return capital(i18nT("kanban.status." + m.FormStatus.Get())) }).Style(
 									s.FontSize(typeScale(app).Meta), s.FontWeight(s.Semibold), s.SingleLine(true),
 									s.TextColor(func() s.Color { return statusTone(app, m.FormStatus.Get()) }),
 								)
@@ -466,7 +446,7 @@ func drawerDialog(app *state.App, m *Model) {
 							for _, status := range []string{"open", "doing", "hold", "done"} {
 								st := status
 								active := m.FormStatus.Get() == st
-								chip(app, "kanban-form-status:"+st, func() string { return i18nP("kanban.status." + st) }, active, func() bool {
+								chip(app, "kanban-form-status:"+st, func() string { return capital(i18nP("kanban.status." + st)) }, active, func() bool {
 									return m.DrawerBusy.Get()
 								}, func() { m.SetFormStatus(st) })
 							}
@@ -564,23 +544,12 @@ func drawerDialog(app *state.App, m *Model) {
 			})
 		})
 	})
-	if m.DrawerOpen.Peek() {
-		ui.Shortcut(ui.Cmd, ui.KeyS, func() {
-			if m.DrawerCreate.Peek() && !m.DrawerBusy.Peek() {
-				m.SaveOnly()
-			}
-		})
-		ui.Shortcut(ui.Ctrl, ui.KeyEnter, func() {
-			if !m.DrawerBusy.Peek() {
-				m.CommitDrawer()
-			}
-		})
-		ui.Shortcut(ui.Cmd, ui.KeyEnter, func() {
-			if !m.DrawerBusy.Peek() {
-				m.CommitDrawer()
-			}
-		})
-	}
+	ui.Watch(m.DrawerOpen.Get, func(open, _ bool) {
+		if !open && m.drawerLive {
+			m.DrawerOpen.Set(true)
+			m.CloseDrawerRequest()
+		}
+	})
 }
 
 func eventsFeed(app *state.App, m *Model, taskID string) {
@@ -683,6 +652,15 @@ func shortcuts(app *state.App, m *Model) {
 			return
 		}
 		cols := ColumnsFor(*board, m.TaskGroupMap(), m.TaskExistsMap())
+		empty := !slices.ContainsFunc(cols, func(c Column) bool { return len(c.Issues) > 0 })
+		if empty && (dir == "left" || dir == "right") {
+			delta := 1
+			if dir == "left" {
+				delta = -1
+			}
+			m.cycleRepo(delta)
+			return
+		}
 		next := MoveSelection(cols, m.Selected.Peek(), dir)
 		if next != 0 {
 			m.Select(next)
@@ -692,8 +670,11 @@ func shortcuts(app *state.App, m *Model) {
 	ui.Shortcut(0, ui.KeyUp, func() { move("up") })
 	ui.Shortcut(0, ui.KeyRight, func() { move("right") })
 	ui.Shortcut(0, ui.KeyLeft, func() { move("left") })
-	ui.Shortcut(0, ui.KeyJ, func() { move("down") })
-	ui.Shortcut(0, ui.KeyK, func() { move("up") })
+	ui.Shortcut(0, ui.KeyQ, func() {
+		if !blocked() {
+			app.Page.Set("")
+		}
+	})
 	ui.Shortcut(0, ui.KeyL, func() { move("right") })
 	ui.Shortcut(0, ui.KeyH, func() { move("left") })
 	ui.Shortcut(0, ui.KeyEnter, func() {

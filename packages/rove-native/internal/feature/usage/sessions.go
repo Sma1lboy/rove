@@ -114,7 +114,7 @@ func sessionsSection(app *state.App, m *Model) {
 			note(app, i18nP("usage.bySession.untiedHint"))
 		}
 		note(app, i18nP("usage.bySession.scope"))
-		unread := unreadEngines(m, data.Readers)
+		unread, machines := unreadEngines(m, data.Readers)
 		if len(unread) > 0 {
 			names := make([]string, 0, len(unread))
 			for _, id := range unread {
@@ -122,30 +122,10 @@ func sessionsSection(app *state.App, m *Model) {
 			}
 			note(app, fill("usage.bySession.unread", "engines", strings.Join(names, ", ")))
 		}
+		if len(machines) > 0 {
+			note(app, fill("usage.bySession.machines", "machines", strings.Join(machines, ", ")))
+		}
 	})
-}
-
-func unreadEngines(m *Model, readers []string) []string {
-	known := map[string]bool{}
-	for _, r := range readers {
-		known[r] = true
-	}
-	seen := map[string]bool{}
-	var out []string
-	for _, t := range m.app.Tasks.Peek() {
-		if t.Engine == nil {
-			continue
-		}
-		id := t.Engine.Protocol
-		if id == "" {
-			id = t.Engine.ID
-		}
-		if id != "" && !known[id] && !seen[id] {
-			seen[id] = true
-			out = append(out, id)
-		}
-	}
-	return out
 }
 
 func engineBlock(app *state.App, m *Model, eng EngineUse) {

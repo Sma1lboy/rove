@@ -69,6 +69,7 @@ func (m *Model) AttachPaths(paths []string) {
 	sameDrawer := func() bool {
 		return m.DrawerOpen.Peek() && m.DrawerCreate.Peek() == createAt && m.DrawerIssue.Peek() == issueAt
 	}
+	key, base := m.drawerKey, m.drawerBase
 	m.Uploading.Update(func(n int) int { return n + len(valid) })
 	go func() {
 		type result struct {
@@ -109,6 +110,14 @@ func (m *Model) AttachPaths(paths []string) {
 					}
 					return body
 				})
+			} else {
+				var paths []string
+				for _, res := range results {
+					if res.err == nil && res.path != "" {
+						paths = append(paths, res.path)
+					}
+				}
+				m.attachToDraft(key, base, paths)
 			}
 			for _, res := range results {
 				if res.err == nil {
@@ -133,6 +142,7 @@ func (m *Model) AttachBytes(name string, data []byte) {
 	sameDrawer := func() bool {
 		return m.DrawerOpen.Peek() && m.DrawerCreate.Peek() == createAt && m.DrawerIssue.Peek() == issueAt
 	}
+	key, base := m.drawerKey, m.drawerBase
 	m.Uploading.Update(func(n int) int { return n + 1 })
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
@@ -149,6 +159,8 @@ func (m *Model) AttachBytes(name string, data []byte) {
 			}
 			if sameDrawer() {
 				m.FormBody.Update(func(body string) string { return appendPlaceholder(body, uploaded) })
+			} else {
+				m.attachToDraft(key, base, []string{uploaded})
 			}
 		})
 	}()

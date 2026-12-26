@@ -9,6 +9,10 @@ func init() {
 var zh = map[string]string{
 	"routines.title":                          "例行任务",
 	"routines.locale":                         "zh",
+	"routines.laterStarts":                    "稍后启动",
+	"routines.laterCancel":                    "取消",
+	"routines.laterFailed":                    "没有启动：{error}",
+	"routines.laterCancelFailed":              "取消失败：{error}",
 	"routines.loading":                        "正在读取例行任务…",
 	"routines.newRoutine":                     "新建例行任务",
 	"routines.newTitle":                       "新建例行任务",
@@ -215,6 +219,10 @@ var zh = map[string]string{
 var en = map[string]string{
 	"routines.title":                          "Routines",
 	"routines.locale":                         "en",
+	"routines.laterStarts":                    "Later",
+	"routines.laterCancel":                    "Cancel",
+	"routines.laterFailed":                    "Did not start: {error}",
+	"routines.laterCancelFailed":              "Could not cancel the start: {error}",
 	"routines.loading":                        "Loading routines…",
 	"routines.newRoutine":                     "New routine",
 	"routines.newTitle":                       "New routine",

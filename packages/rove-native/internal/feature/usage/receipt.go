@@ -2,6 +2,7 @@ package usage
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -124,6 +125,7 @@ func receiptSummary(data ReceiptData) receiptTotals {
 	for engine := range totals {
 		shown = append(shown, engine)
 	}
+	slices.Sort(shown)
 	sort.SliceStable(shown, func(i, j int) bool { return totals[shown[i]] > totals[shown[j]] })
 	peak := 0.0
 	for _, day := range data.Days {

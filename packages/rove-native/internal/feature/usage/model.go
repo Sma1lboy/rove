@@ -245,9 +245,10 @@ type Model struct {
 	request  func(context.Context, string, any, any) error
 	post     func(func())
 	loading  map[string]bool
-	pollGen  int
-	scanRun  bool
-	prefEdit bool
+	stopPoll func()
+	sessScan bool
+	statScan bool
+	prefGen  int
 
 	Receipt       *ui.Signal[ReceiptData]
 	ReceiptErr    *ui.Signal[string]
@@ -418,43 +419,47 @@ func (m *Model) ReloadAll() {
 	m.loadStats()
 }
 
+// StartPoll refreshes on the UI thread while the page shows in a visible window.
 func (m *Model) StartPoll() {
-	m.mu.Lock()
-	m.pollGen++
-	gen := m.pollGen
-	m.mu.Unlock()
-	go func() {
-		tick := time.NewTicker(scanPollMS * time.Millisecond)
-		defer tick.Stop()
-		n := 0
-		for range tick.C {
-			if m.app.Page.Peek() != "usage" {
-				return
-			}
-			m.mu.Lock()
-			same, scanning := m.pollGen == gen, m.scanRun
-			m.mu.Unlock()
-			if !same {
-				return
-			}
-			if scanning || n%idleTicks == idleTicks-1 {
-				m.loadSessions()
-				m.loadStats()
-			}
-			if n%pollTicks == pollTicks-1 {
-				m.loadReceipt()
-				m.loadQuota()
-				m.loadEngines()
-				m.loadOutcomes()
-			}
-			n++
-		}
-	}()
+	if m.ctx == nil {
+		return
+	}
+	if m.stopPoll != nil {
+		m.stopPoll()
+	}
+	m.pollFrom(0)
 }
 
-func (m *Model) setScanRun(on bool) {
+func (m *Model) pollFrom(n int) {
+	m.stopPoll = m.ctx.After(scanPollMS*time.Millisecond, func() {
+		if m.app.Page.Peek() != "usage" {
+			m.stopPoll = nil
+			return
+		}
+		if m.ctx.WindowHidden().Peek() {
+			m.pollFrom(n)
+			return
+		}
+		m.mu.Lock()
+		scanning := m.sessScan || m.statScan
+		m.mu.Unlock()
+		if scanning || n%idleTicks == idleTicks-1 {
+			m.loadSessions()
+			m.loadStats()
+		}
+		if n%pollTicks == pollTicks-1 {
+			m.loadReceipt()
+			m.loadQuota()
+			m.loadEngines()
+			m.loadOutcomes()
+		}
+		m.pollFrom(n + 1)
+	})
+}
+
+func (m *Model) setScanRun(flag *bool, on bool) {
 	m.mu.Lock()
-	m.scanRun = on
+	*flag = on
 	m.mu.Unlock()
 }
 
@@ -462,6 +467,9 @@ func (m *Model) loadPrefs() {
 	if !m.begin("prefs") {
 		return
 	}
+	m.mu.Lock()
+	gen := m.prefGen
+	m.mu.Unlock()
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
@@ -481,7 +489,7 @@ func (m *Model) loadPrefs() {
 		}
 		m.post(func() {
 			m.mu.Lock()
-			edited := m.prefEdit
+			edited := m.prefGen != gen || m.loading["pref:usageShow"] || m.loading["pref:usageMaskNames"]
 			m.mu.Unlock()
 			if edited {
 				return
@@ -521,7 +529,7 @@ func (m *Model) setPref(key string, value any) bool {
 		return false
 	}
 	m.loading["pref:"+key] = true
-	m.prefEdit = true
+	m.prefGen++
 	m.mu.Unlock()
 	return true
 }
@@ -701,7 +709,7 @@ func (m *Model) loadSessions() {
 			m.SessionsStale.Set(false)
 			m.Sessions.Set(&reply)
 			m.SessionsLoaded.Set(true)
-			m.setScanRun(reply.Scanning != nil)
+			m.setScanRun(&m.sessScan, reply.Scanning != nil)
 		})
 	}()
 }
@@ -732,9 +740,7 @@ func (m *Model) loadStats() {
 			m.StatsStale.Set(false)
 			m.Stats.Set(&reply)
 			m.StatsLoaded.Set(true)
-			if reply.Scanning != nil {
-				m.setScanRun(true)
-			}
+			m.setScanRun(&m.statScan, reply.Scanning != nil)
 		})
 	}()
 }
@@ -751,18 +757,8 @@ func (m *Model) EngineName(id string) string {
 	return id
 }
 
-func (m *Model) TaskLabel(id string) (string, bool) {
-	for _, t := range m.app.Tasks.Peek() {
-		if t.ID == id {
-			return t.Label, true
-		}
-	}
-	return "", false
-}
-
 func (m *Model) OpenSession(id string) {
-	m.app.Page.Set("")
-	m.app.Selected.Set(id)
+	m.app.Select(id)
 }
 
 func fill(key string, kv ...string) string {
