@@ -3,11 +3,8 @@ package composer
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
-	"runtime"
 	"slices"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -18,11 +15,10 @@ import (
 
 	"rove-native/internal/bridge"
 	"rove-native/internal/feature"
-	"rove-native/internal/i18n"
 	"rove-native/internal/state"
 )
 
-const tabID = "tab-1"
+const firstTab = "tab-1"
 
 type modelOption struct {
 	ID    string `json:"id"`
@@ -59,6 +55,7 @@ type engineInfo struct {
 	Models       []modelOption  `json:"models"`
 	EffortLevels []string       `json:"effortLevels"`
 	AcceptsModel *bool          `json:"acceptsModel"`
+	Ready        *bool          `json:"ready"`
 	icon         engineIcon
 }
 
@@ -69,12 +66,22 @@ type queueItem struct {
 	Text      string `json:"text"`
 	Waits     string `json:"waits"`
 	LastError string `json:"lastError"`
+	Restart   struct {
+		Model  string `json:"model"`
+		Effort string `json:"effort"`
+	} `json:"restart"`
+	By struct {
+		Name string `json:"name"`
+	} `json:"by"`
 }
 
 type pendingAttachment struct {
-	Key    string
-	Name   string
-	Bitmap ui.ImageSource
+	Key     string
+	Name    string
+	Bitmap  ui.ImageSource
+	Percent int
+	Waiting bool
+	Failed  string
 }
 
 type composerState struct {
@@ -88,6 +95,7 @@ type composerState struct {
 	bound  bool
 	handle feature.ComposerHandle
 	taskID string
+	tabRaw string
 
 	caret         *ui.Signal[int]
 	open          *ui.Signal[bool]
@@ -95,10 +103,10 @@ type composerState struct {
 	items         *ui.Signal[[]pickerItem]
 	cursor        *ui.Signal[int]
 	loading       *ui.Signal[bool]
-	pickErr       *ui.Signal[string]
 	lastDraft     string
 	trigger       trigger
 	token         string
+	acceptOnLoad  string
 	dismissed     string
 	files         map[string][]string
 	filesBusy     map[string]bool
@@ -111,10 +119,11 @@ type composerState struct {
 	modelBusy    *ui.Signal[bool]
 	engineOpen   *ui.Signal[bool]
 	engineCursor *ui.Signal[int]
+	choice       *ui.Signal[engineChoiceState]
+	modelSearch  *ui.Signal[string]
 	modelRaw     map[string]sessionModelReply
 	engines      []engineInfo
 	enginesBusy  bool
-	switching    bool
 
 	queueSig *ui.Signal[[]queueItem]
 	queueErr *ui.Signal[string]
@@ -126,7 +135,8 @@ type composerState struct {
 	thumbs      map[string]ui.ImageSource
 	thumbsSig   *ui.Signal[map[string]ui.ImageSource]
 	thumbReq    map[string]bool
-	afterUpload map[string]string
+	afterUpload map[string]captured
+	uploads     map[string]*upload
 	seq         atomic.Uint64
 
 	stopping     *ui.Signal[bool]
@@ -143,6 +153,7 @@ type composerState struct {
 	liveSig       *ui.Signal[liveInfo]
 	liveSubSeq    int
 	liveTask      string
+	liveTab       string
 	modeWant      *ui.Signal[string]
 	modeWantSince float64
 	modeWantSeq   int
@@ -153,6 +164,11 @@ type composerState struct {
 	voiceTake   voiceRecorder
 	voiceTaskID string
 	voiceRun    atomic.Uint64
+	voiceLive   *voiceLive
+	press       *voicePress
+	keyPress    *voicePress
+	lastTap     time.Time
+	heard       map[string]voiceHeard
 
 	cardH          func() float32
 	toastInstalled bool
@@ -191,7 +207,6 @@ func newState(app *state.App) *composerState {
 		items:         ui.NewSignalFunc([]pickerItem(nil), slices.Equal),
 		cursor:        ui.NewSignal(0),
 		loading:       ui.NewSignal(false),
-		pickErr:       ui.NewSignal(""),
 		files:         map[string][]string{},
 		filesBusy:     map[string]bool{},
 		filesFailed:   map[string]bool{},
@@ -202,6 +217,8 @@ func newState(app *state.App) *composerState {
 		modelBusy:     ui.NewSignal(false),
 		engineOpen:    ui.NewSignal(false),
 		engineCursor:  ui.NewSignal(0),
+		choice:        ui.NewSignal(engineChoiceState{}),
+		modelSearch:   ui.NewSignal(""),
 		modelRaw:      map[string]sessionModelReply{},
 		queueSig:      ui.NewSignalFunc([]queueItem(nil), slices.Equal),
 		queueErr:      ui.NewSignal(""),
@@ -211,7 +228,8 @@ func newState(app *state.App) *composerState {
 		thumbs:        map[string]ui.ImageSource{},
 		thumbsSig:     ui.NewSignalFunc(map[string]ui.ImageSource{}, imageMapEqual),
 		thumbReq:      map[string]bool{},
-		afterUpload:   map[string]string{},
+		afterUpload:   map[string]captured{},
+		uploads:       map[string]*upload{},
 		stopping:      ui.NewSignal(false),
 		stopWait:      5 * time.Second,
 		contextSig:    ui.NewSignal[*contextMeter](nil),
@@ -265,19 +283,30 @@ func imageMapEqual(a, b map[string]ui.ImageSource) bool {
 func systemClipboard() ([]byte, []string) {
 	clip := ui.Current().Clipboard()
 	formats := clip.Formats()
+	rich := slices.Contains(formats, transfer.Text) &&
+		(slices.Contains(formats, transfer.HTML) || slices.Contains(formats, transfer.Format("text/rtf")))
 	if slices.Contains(formats, transfer.FileList) {
 		data := clip.Data(transfer.FileList, transfer.URIList)
-		if paths, err := data.Files(); err == nil && len(paths) > 0 {
+		if paths, err := data.Files(); err == nil && len(paths) > 0 && !(rich && allImages(paths)) {
 			return nil, paths
 		}
 	}
-	if slices.Contains(formats, transfer.PNG) {
+	if !rich && slices.Contains(formats, transfer.PNG) {
 		data := clip.Data(transfer.PNG)
 		if b, err := data.Read(transfer.PNG); err == nil && len(b) > 0 {
 			return b, nil
 		}
 	}
 	return nil, nil
+}
+
+func allImages(paths []string) bool {
+	for _, p := range paths {
+		if !imageExtRe.MatchString(p) {
+			return false
+		}
+	}
+	return true
 }
 
 func (s *composerState) do(ctx context.Context, op string, args any, out any) error {
@@ -332,8 +361,11 @@ func (s *composerState) bind(h feature.ComposerHandle) {
 		s.toastInstalled = false
 		s.cancelVoice()
 	})
-	ui.Watch(func() string { return s.app.Selected.Get() }, func(id, _ string) {
-		s.selectTask(id)
+	ui.Watch(func() string {
+		_ = s.app.Selected.Get()
+		return sessionKey(h.TaskID(), h.TabID())
+	}, func(string, string) {
+		s.syncSelection(h)
 	})
 	ui.WatchFunc(func() statusKey {
 		t, ok := s.app.SelectedTask()
@@ -366,252 +398,4 @@ func statusKind(t bridge.TaskRow) string {
 		return t.Activity.State
 	}
 	return ""
-}
-
-func (s *composerState) selectTask(id string) {
-	if id == s.taskID {
-		return
-	}
-	s.taskID = id
-	s.trigger = trigger{}
-	s.token = ""
-	s.dismissed = ""
-	s.lastDraft = ""
-	s.cursor.Set(0)
-	s.open.Set(false)
-	s.items.Set(nil)
-	s.loading.Set(false)
-	s.pickErr.Set("")
-	s.kind.Set("")
-	s.queueSig.Set(nil)
-	s.queueErr.Set("")
-	s.queueSeq++
-	s.engineOpen.Set(false)
-	s.engineCursor.Set(0)
-	s.contextOpen.Set(false)
-	s.modeOpen.Set(false)
-	s.modeCursor.Set(0)
-	s.contextRun.Add(1)
-	s.contextSig.Set(nil)
-	s.modeWant.Set("")
-	s.modeWantSeq++
-	s.liveSig.Set(liveInfo{})
-	s.cancelVoiceRecording()
-	if s.stopping.Peek() && s.stoppingTask != "" && s.stoppingTask != id {
-		s.stoppingTask = ""
-		s.stopping.Set(false)
-		s.stopSeq++
-	}
-	s.pendingSig.Set(slices.Clone(s.pending[id]))
-	if id == "" {
-		s.modelSig.Set(sessionModelInfo{})
-		s.subscribeLive("")
-		return
-	}
-	s.modelSig.Set(s.buildModelInfo(id))
-	if len(s.engines) == 0 {
-		s.fetchEngines()
-	}
-	s.fetchModel(id)
-	s.fetchQueue(id)
-	s.fetchContext(id)
-	s.subscribeLive(id)
-	s.refresh()
-	s.lastDraft = s.draftPeek()
-}
-
-func (s *composerState) draftPeek() string {
-	if s.handle.Draft == nil {
-		return ""
-	}
-	return s.handle.Draft()
-}
-
-func (s *composerState) onOpen() {
-	s.filesFailed = map[string]bool{}
-	s.commandsTaken = map[string]bool{}
-	s.fetchVoiceStatus()
-	id := s.app.Selected.Peek()
-	if id == "" {
-		return
-	}
-	s.fetchEngines()
-	s.fetchModel(id)
-	s.fetchQueue(id)
-	s.fetchContext(id)
-	s.subscribeLive(id)
-	s.refresh()
-}
-
-func (s *composerState) fetchEngines() {
-	if s.enginesBusy || !s.app.IsOpen() {
-		return
-	}
-	s.enginesBusy = true
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-		defer cancel()
-		var reply struct {
-			Engines []engineInfo `json:"engines"`
-		}
-		err := s.do(ctx, "engines.list", map[string]any{"all": true}, &reply)
-		s.dispatch(func() {
-			s.enginesBusy = false
-			if err != nil {
-				return
-			}
-			s.engines = reply.Engines
-			for i := range s.engines {
-				s.engines[i].icon = parseEngineIcon(s.engines[i].Icon)
-			}
-			if id := s.taskID; id != "" && id == s.app.Selected.Peek() {
-				s.modelSig.Set(s.buildModelInfo(id))
-			}
-		})
-	}()
-}
-
-func (s *composerState) fetchModel(taskID string) {
-	if taskID == "" || !s.app.IsOpen() {
-		return
-	}
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-		defer cancel()
-		var reply sessionModelReply
-		err := s.do(ctx, "session.model", map[string]any{"taskId": taskID, "tabId": tabID}, &reply)
-		s.dispatch(func() {
-			if err != nil || s.app.Selected.Peek() != taskID {
-				return
-			}
-			s.modelRaw[taskID] = reply
-			s.modelSig.Set(s.buildModelInfo(taskID))
-		})
-	}()
-}
-
-func (s *composerState) fetchQueue(taskID string) {
-	if taskID == "" || !s.app.IsOpen() {
-		return
-	}
-	s.queueSeq++
-	seq := s.queueSeq
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-		var reply struct {
-			Items []queueItem `json:"items"`
-		}
-		err := s.do(ctx, "queue.list", map[string]any{"taskId": taskID}, &reply)
-		s.dispatch(func() {
-			if seq != s.queueSeq || s.taskID != taskID {
-				return
-			}
-			if err != nil {
-				s.queueSig.Set(nil)
-				s.queueErr.Set(requestError(err))
-				return
-			}
-			items := make([]queueItem, 0, len(reply.Items))
-			for _, item := range reply.Items {
-				if item.TabID == "" || item.TabID == tabID {
-					items = append(items, item)
-				}
-			}
-			s.queueErr.Set("")
-			s.queueSig.Set(items)
-		})
-	}()
-}
-
-func taskByID(app *state.App, id string) (bridge.TaskRow, bool) {
-	for _, t := range app.Tasks.Get() {
-		if t.ID == id {
-			return t, true
-		}
-	}
-	return bridge.TaskRow{}, false
-}
-
-func taskProtocol(app *state.App, id string) string {
-	t, ok := taskByID(app, id)
-	if !ok || t.Engine == nil {
-		return ""
-	}
-	if t.Engine.Protocol != "" {
-		return t.Engine.Protocol
-	}
-	return t.Engine.ID
-}
-
-func taskRunning(t bridge.TaskRow) bool {
-	if t.RowStatus != nil {
-		return t.RowStatus.Kind == "running"
-	}
-	return t.Activity != nil && t.Activity.State == "running"
-}
-
-func turnRunning(app *state.App) bool {
-	t, ok := app.SelectedTask()
-	if !ok {
-		return false
-	}
-	if taskRunning(t) {
-		return true
-	}
-	s := stateOf(app)
-	return s.taskID == t.ID && s.liveSig.Get().Working
-}
-
-func (sc *composerState) liveWorkingFor(taskID string) bool {
-	return sc.taskID == taskID && sc.liveSig.Peek().Working
-}
-
-func (sc *composerState) taskLiveRunning(taskID string) bool {
-	return taskRunningByID(sc.app, taskID) || sc.liveWorkingFor(taskID)
-}
-
-func (sc *composerState) reconcileStopping() {
-	if !sc.stopping.Peek() {
-		return
-	}
-	id := sc.stoppingTask
-	if id == "" || !sc.taskLiveRunning(id) {
-		sc.stoppingTask = ""
-		sc.stopping.Set(false)
-		sc.stopSeq++
-	}
-}
-
-func taskRunningByID(app *state.App, id string) bool {
-	t, ok := taskByID(app, id)
-	return ok && taskRunning(t)
-}
-
-func requestError(err error) string {
-	if err == nil {
-		return ""
-	}
-	var api *bridge.APIError
-	if errors.As(err, &api) {
-		if api.Message != "" {
-			return api.Message
-		}
-		return api.Code
-	}
-	if errors.Is(err, context.DeadlineExceeded) {
-		return "timeout"
-	}
-	return err.Error()
-}
-
-func modKey() string {
-	if runtime.GOOS == "darwin" {
-		return "⌘"
-	}
-	return "Ctrl"
-}
-
-func sendQueueLabel() string {
-	return strings.ReplaceAll(i18n.T("composer.sendQueue"), "{key}", modKey())
 }

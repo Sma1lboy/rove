@@ -59,11 +59,12 @@ func (sc *composerState) fetchContext(taskID string) {
 		return
 	}
 	run := sc.contextRun.Add(1)
+	tab := sc.tab()
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
 		var first contextReply
-		err := sc.do(ctx, "context.usage", map[string]any{"taskId": taskID, "tabId": tabID, "probe": false}, &first)
+		err := sc.do(ctx, "context.usage", map[string]any{"taskId": taskID, "tabId": tab, "probe": false}, &first)
 		if err != nil {
 			return
 		}
@@ -82,7 +83,7 @@ func (sc *composerState) fetchContext(taskID string) {
 			}
 			ctx2, cancel2 := context.WithTimeout(context.Background(), 15*time.Second)
 			var reply contextReply
-			err := sc.do(ctx2, "context.usage", map[string]any{"taskId": taskID, "tabId": tabID, "probe": true, "background": true}, &reply)
+			err := sc.do(ctx2, "context.usage", map[string]any{"taskId": taskID, "tabId": tab, "probe": true, "background": true}, &reply)
 			cancel2()
 			if err != nil {
 				return

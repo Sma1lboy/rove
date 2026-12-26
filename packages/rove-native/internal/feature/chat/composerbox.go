@@ -23,15 +23,35 @@ func composer(app *state.App, m *Model) {
 				s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
 				s.Background(func() s.Color { return app.Palette.Get().Surface }),
 			).Children(func() {
-				ui.Text(func() string { return i18n.T("chat.questionChanged") }).Style(
+				ui.Text(func() string {
+					_ = m.Live.Get()
+					if s := m.current(); s != nil && m.currentAskID(s) == "" {
+						return i18n.T("chat.questionClosed")
+					}
+					return i18n.T("chat.questionChanged")
+				}).Style(
 					s.FontSize(metaSize(app)), s.LineHeight(1.4), s.Grow(1), s.MinWidth(0),
 					s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 				)
 			})
 		}, func() {})
+		interruptedNotice(app, m)
 		gateAsks(app, m)
 		composerBox(app, m, h)
 	})
+}
+
+func (m *Model) placeholder(app *state.App) string {
+	if lv := m.Live.Get(); lv.Live != nil && lv.Live.Ask != nil {
+		if lv.Live.Ask.Question {
+			return i18n.T("composer.placeholderAsk")
+		}
+		return i18n.T("composer.placeholderApproval")
+	}
+	if t, ok := app.SelectedTask(); ok && t.Archived {
+		return i18n.T("composer.placeholderArchived")
+	}
+	return i18n.T("chat.placeholder")
 }
 
 func composerBox(app *state.App, m *Model, h feature.ComposerHandle) {
@@ -59,6 +79,13 @@ func composerBox(app *state.App, m *Model, h feature.ComposerHandle) {
 				return p.Inset.Mix(p.Paper, 0.4)
 			}),
 		)
+		if m.registry != nil {
+			for _, control := range m.registry.ComposerControls() {
+				if control.Attach != nil {
+					control.Attach(app, h, card)
+				}
+			}
+		}
 		card.Children(func() {
 			if m.registry != nil {
 				for _, area := range m.registry.ComposerAreas() {
@@ -69,8 +96,8 @@ func composerBox(app *state.App, m *Model, h feature.ComposerHandle) {
 			last := m.Draft.Peek()
 			ta := ui.TextAreaBase(m.Draft)
 			m.editor = ta
-			ta.Lines(1, 8).
-				Placeholder(func() string { return i18n.T("chat.placeholder") }).
+			ta.Lines(1, 10).
+				Placeholder(func() string { return m.placeholder(app) }).
 				OnTextKey(func(k ui.TextKey) bool {
 					if m.editor != nil && m.editor.Valid() && m.editor.Composing() {
 						return false
@@ -82,24 +109,6 @@ func composerBox(app *state.App, m *Model, h feature.ComposerHandle) {
 								return true
 							}
 						}
-					}
-					if k.Key == ui.KeyEnter && k.Mods == ui.Shift {
-						if m.editor != nil && m.editor.Valid() {
-							start, end := m.editor.TextSelection()
-							m.editor.ReplaceText(start, end, "\n")
-						} else {
-							k.SetText(k.Text() + "\n")
-						}
-						m.saveDraft()
-						return true
-					}
-					if k.Key == ui.KeyEnter && k.Mods == 0 {
-						before := m.Draft.Peek()
-						m.Send()
-						if before != "" && m.Draft.Peek() == "" {
-							k.SetText("")
-						}
-						return true
 					}
 					return false
 				}).

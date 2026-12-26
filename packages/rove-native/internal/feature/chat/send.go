@@ -21,6 +21,24 @@ type unsentSend struct {
 	once   string
 }
 
+// outbound is one message on its way: what tab.send carries and what to do
+// with the answer.
+type outbound struct {
+	p           *Entry
+	text        string
+	prompt      string
+	attachments []feature.Attachment
+	followUp    bool
+	done        func(error)
+}
+
+const (
+	questionHold = time.Second
+	sendTimeout  = 120 * time.Second
+	wakeWait     = 10 * time.Second
+	wakePoll     = 400 * time.Millisecond
+)
+
 func promptWithFiles(text string, attachments []feature.Attachment) string {
 	if len(attachments) == 0 {
 		return text
@@ -58,7 +76,7 @@ func (m *Model) Send() {
 
 func (m *Model) send(queued bool) {
 	s := m.current()
-	if s == nil || s.sending {
+	if s == nil {
 		return
 	}
 	text := strings.TrimSpace(m.Draft.Peek())
@@ -66,8 +84,11 @@ func (m *Model) send(queued bool) {
 	if strings.TrimSpace(prompt) == "" {
 		return
 	}
-	askID := m.currentAskID(s)
-	if askID != "" {
+	// A press right after "a new question came up" is the one that raced it.
+	if time.Since(s.movedAt) < questionHold {
+		return
+	}
+	if askID := m.currentAskID(s); askID != "" {
 		if !s.draftAskSet {
 			s.draftAskID = askID
 			s.draftAskSet = true
@@ -75,27 +96,50 @@ func (m *Model) send(queued bool) {
 		if s.draftAskID != askID {
 			s.draftAskID = askID
 			s.questionMoved = true
+			s.movedAt = time.Now()
 			m.publish(s)
 			return
 		}
 	}
 	s.questionMoved = false
-	once := newOnce()
-	if s.unsent != nil && s.unsent.prompt == prompt {
-		once = s.unsent.once
-	} else {
-		s.unsent = nil
-	}
-	m.dropFailedForPrompt(s, prompt)
 	s.draftAskID = ""
 	s.draftAskSet = false
 	s.draft = ""
-	s.sending = true
 	s.attachments = nil
 	if m.isCurrent(s) {
 		m.Draft.Set("")
 		m.Attachments.Set(nil)
 	}
+	m.post1(s, text, prompt, attachments, queued, nil)
+}
+
+// SendText sends text to a session through the same outbox as the composer. done
+// runs on the UI thread, with an error when the message was neither delivered
+// nor queued. Nothing is retried. Call it on the UI thread.
+func (m *Model) SendText(taskID, tabID, text string, done func(error)) {
+	var s *session
+	if taskID == m.taskID && (tabID == "" || tabID == m.tabID) {
+		s = m.current()
+	} else {
+		s = m.sessionFor(taskID, tabID)
+	}
+	if s == nil || strings.TrimSpace(text) == "" {
+		if done != nil {
+			done(errors.New("nothing to send"))
+		}
+		return
+	}
+	m.post1(s, text, text, nil, false, done)
+}
+
+// post1 puts a new bubble in the outbox and sends it.
+func (m *Model) post1(s *session, text, prompt string, attachments []feature.Attachment, queued bool, done func(error)) {
+	once := newOnce()
+	if s.unsent != nil && s.unsent.prompt == prompt {
+		once = s.unsent.once
+		s.unsent = nil
+	}
+	m.dropFailedForPrompt(s, prompt)
 	display := text
 	if display == "" {
 		display = prompt
@@ -105,53 +149,131 @@ func (m *Model) send(queued bool) {
 	p.Text.Set(display)
 	p.Pending = true
 	p.afterIndex = s.transcript.MaxIndex()
+	p.at = time.Now().UnixMilli()
 	p.once = once
 	p.Prompt = prompt
-	p.AskID = askID
+	if s.live != nil {
+		p.AskID, p.hasAsk = m.currentAskID(s), true
+	}
 	p.Queued = queued
+	p.waits = !queued && s.live != nil && s.live.Working && s.live.Ask == nil
 	p.Attachments = attachments
-	p.Unsent.Set(UnsentState{Pending: true})
 	s.pending = append(s.pending, p)
 	m.rebuild(s)
 	m.publish(s)
 	m.persistChat()
-	if !m.app.IsOpen() {
-		m.finishSend(s, p, text, prompt, once, attachments, bridge.SendReply{}, &bridge.APIError{Code: "NOT_CONNECTED", Message: i18n.T("chat.offline")})
-		return
-	}
-	m.launchSend(s, p, text, prompt, once, attachments)
+	m.launchSend(s, outbound{p: p, text: text, prompt: prompt, attachments: attachments, followUp: p.waits && m.chatsAsBot(s.id), done: done})
 }
 
-func (m *Model) launchSend(s *session, p *Entry, text, prompt, once string, attachments []feature.Attachment) {
+func (m *Model) launchSend(s *session, o outbound) {
+	if !m.app.IsOpen() {
+		m.finishSend(s, o, o.p.once, false, bridge.SendReply{}, &bridge.APIError{Code: "NOT_CONNECTED", Message: i18n.T("chat.offline")})
+		return
+	}
 	id := s.id
-	askID := p.AskID
 	tabID := s.tabID
 	if tabID == "" {
 		tabID = s.liveTabID
 	}
-	queued := p.Queued
+	args := map[string]any{"taskId": id, "prompt": o.prompt, "once": o.p.once}
+	if o.p.hasAsk {
+		args["ask"] = o.p.AskID
+	} else {
+		args["aside"] = true
+	}
+	if o.p.Queued {
+		args["queue"] = true
+	}
+	once := o.p.once
+	row, known := m.taskRow(id)
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
+		ctx, cancel := context.WithTimeout(context.Background(), sendTimeout)
 		defer cancel()
 		var reply bridge.SendReply
-		var err error
-		if m.sendOnce != nil {
-			reply, err = m.sendOnce(id, prompt, once)
-		} else {
-			args := map[string]any{"taskId": id, "prompt": prompt, "once": once}
+		woke, err := m.wake(ctx, id, tabID, row, known)
+		if err == nil {
 			if tabID != "" {
 				args["tabId"] = tabID
-			}
-			if queued {
-				args["queue"] = true
-			}
-			if askID != "" {
-				args["ask"] = askID
+				if o.followUp {
+					args["followUp"] = true
+				}
 			}
 			err = m.do(ctx, "tab.send", args, &reply)
 		}
-		m.dispatch(func() { m.finishSend(s, p, text, prompt, once, attachments, reply, err) })
+		m.dispatch(func() { m.finishSend(s, o, once, woke, reply, err) })
 	}()
+}
+
+// wake brings a resting session back before a message goes to it: archived,
+// worktree removed, or an engine that has exited. Runs off the UI thread.
+func (m *Model) wake(ctx context.Context, taskID, tabID string, row bridge.TaskRow, known bool) (bool, error) {
+	woke := false
+	if known && row.Archived {
+		woke = true
+		if err := m.do(ctx, "task.archive", map[string]any{"taskId": taskID, "archived": false}, nil); err != nil {
+			return woke, err
+		}
+	}
+	if known && row.WorktreeRemoved && row.Machine == nil {
+		woke = true
+		if err := m.do(ctx, "task.ensureWorktree", map[string]any{"taskId": taskID}, nil); err != nil {
+			return woke, err
+		}
+	}
+	if tabID == "" {
+		return woke, nil
+	}
+	if !woke && !m.engineExited(ctx, taskID, tabID) {
+		return false, nil
+	}
+	if err := m.do(ctx, "term.revive", map[string]any{"taskId": taskID, "tabId": tabID, "restartExited": true}, nil); err != nil {
+		return true, err
+	}
+	for until := time.Now().Add(wakeWait); time.Now().Before(until); {
+		var tabs bridge.TabsReply
+		if m.do(ctx, "task.tabs", map[string]any{"taskId": taskID}, &tabs) == nil {
+			for _, t := range tabs.Tabs {
+				if t.ID == tabID && t.EngineAlive != nil && *t.EngineAlive {
+					return true, nil
+				}
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return true, ctx.Err()
+		case <-time.After(wakePoll):
+		}
+	}
+	return true, nil
+}
+
+// engineExited is true only when the tab is known to have no engine; "could
+// not look" is not exited.
+func (m *Model) engineExited(ctx context.Context, taskID, tabID string) bool {
+	var tabs bridge.TabsReply
+	if m.do(ctx, "task.tabs", map[string]any{"taskId": taskID}, &tabs) != nil {
+		return false
+	}
+	for _, t := range tabs.Tabs {
+		if t.ID == tabID {
+			return t.Kind == "engine" && t.EngineAlive != nil && !*t.EngineAlive
+		}
+	}
+	return false
+}
+
+func (m *Model) taskRow(id string) (bridge.TaskRow, bool) {
+	for _, t := range m.app.Tasks.Peek() {
+		if t.ID == id {
+			return t, true
+		}
+	}
+	return bridge.TaskRow{}, false
+}
+
+func (m *Model) chatsAsBot(taskID string) bool {
+	t, ok := m.taskRow(taskID)
+	return ok && (t.Connector == "bot" || t.Connector == "bot-chat")
 }
 
 func restoreDraft(live, text string) string {
@@ -205,32 +327,23 @@ func (m *Model) restoreFailedDraft(s *session, text string, attachments []featur
 	}
 	restored := restoreDraft(live, text)
 	s.draft = restored
+	m.mergeAttachments(s, attachments)
 	m.syncDraftAsk(s, restored)
 	if m.isCurrent(s) {
 		m.Draft.Set(restored)
+		m.Attachments.Set(s.attachments)
 		m.syncDraftAskSignal(s)
 	}
-	m.mergeAttachments(s, attachments)
 }
 
-func (m *Model) finishSend(s *session, p *Entry, text, prompt, once string, attachments []feature.Attachment, reply bridge.SendReply, err error) {
-	s.sending = false
-	if err == nil && (reply.Delivered || reply.Queued) {
-		s.unsent = nil
-		if reply.Queued {
-			keep := s.pending[:0]
-			for _, q := range s.pending {
-				if q != p {
-					keep = append(keep, q)
-				}
-			}
-			s.pending = keep
-			m.rebuild(s)
+func (m *Model) finishSend(s *session, o outbound, once string, woke bool, reply bridge.SendReply, err error) {
+	p := o.p
+	done := func(e error) {
+		if o.done != nil {
+			o.done(e)
 		}
-		m.publish(s)
-		m.persistChat()
-		return
 	}
+	accepted := err == nil && (reply.Delivered || reply.Queued || reply.FollowUp != "")
 	idx := -1
 	for i, q := range s.pending {
 		if q == p {
@@ -238,54 +351,89 @@ func (m *Model) finishSend(s *session, p *Entry, text, prompt, once string, atta
 			break
 		}
 	}
+	if accepted {
+		if s.unsent != nil && s.unsent.once == once {
+			s.unsent = nil
+		}
+		if idx >= 0 {
+			switch {
+			case reply.FollowUp != "":
+				p.followUp, p.waits = reply.FollowUp, true
+			case reply.Queued:
+				s.pending = append(s.pending[:idx], s.pending[idx+1:]...)
+			}
+			p.Pending, p.delivered, p.once = false, true, ""
+			p.Failed, p.Uncertain = false, false
+			p.cleared = isClear(p.Prompt)
+			if reply.Delivered && p.Queued {
+				p.sending = true
+				p.Unsent.Set(UnsentState{Pending: true})
+			}
+			m.reconcilePending(s)
+		}
+		m.rebuild(s)
+		m.publish(s)
+		m.persistChat()
+		done(nil)
+		return
+	}
+	var api *bridge.APIError
+	if !errors.As(err, &api) {
+		api = nil
+	}
+	reason := ""
+	if err != nil {
+		reason = sendErrorReason(err)
+	} else if reply.Reason != "" {
+		reason = fmt.Sprintf(i18n.Peek("chat.notSent"), reply.Reason)
+	} else {
+		reason = i18n.Peek("chat.notArrived")
+	}
+	failed := errors.New(reason)
 	if idx < 0 {
+		// The transcript already showed it, or the owner took it back.
 		if s.unsent != nil && s.unsent.once == once {
 			s.unsent = nil
 		}
 		m.publish(s)
-		return
-	}
-	var api *bridge.APIError
-	if err != nil && errors.As(err, &api) && api.Code == "QUESTION_CHANGED" {
-		s.pending = append(s.pending[:idx], s.pending[idx+1:]...)
-		s.unsent = nil
-		m.restoreFailedDraft(s, text, attachments)
-		m.rebuild(s)
-		m.publish(s)
-		m.persistChat()
+		done(failed)
 		return
 	}
 	uncertain := err != nil && uncertainSendError(err)
-	reason := ""
-	if err != nil {
-		reason = sendErrorReason(err)
-	} else {
-		reason = reply.Reason
-		if reason == "" {
-			reason = i18n.Peek("chat.notArrived")
+	changed := api != nil && api.Code == "QUESTION_CHANGED"
+	if changed || (woke && !uncertain) {
+		s.pending = append(s.pending[:idx], s.pending[idx+1:]...)
+		m.restoreFailedDraft(s, o.text, o.attachments)
+		if changed {
+			s.draftAskID, s.draftAskSet = m.currentAskID(s), true
+			s.questionMoved, s.movedAt = true, time.Now()
 		} else {
-			reason = fmt.Sprintf(i18n.Peek("chat.notSent"), reason)
+			m.toast(reason)
 		}
+		m.rebuild(s)
+		m.publish(s)
+		m.persistChat()
+		done(failed)
+		return
 	}
-	nextOnce := ""
+	next := ""
 	if uncertain {
-		nextOnce = once
-		if errors.As(err, &api) && api.Spent {
-			nextOnce = newOnce()
+		next = once
+		if api != nil && api.Spent {
+			next = newOnce()
 		}
-		s.unsent = &unsentSend{prompt: prompt, once: nextOnce}
-	} else {
-		s.unsent = nil
+		s.unsent = &unsentSend{prompt: o.prompt, once: next}
 	}
-	p.Pending = false
+	p.Pending, p.sending = false, false
 	p.Failed = true
 	p.Uncertain = uncertain
 	p.Reason = reason
-	p.once = nextOnce
+	p.once = next
 	p.Unsent.Set(UnsentState{Failed: true, Uncertain: uncertain, Reason: reason})
 	m.rebuild(s)
 	m.publish(s)
 	m.persistChat()
+	done(failed)
 }
 
 func sendErrorReason(err error) string {
@@ -304,7 +452,7 @@ func sendErrorReason(err error) string {
 			return i18n.Peek("chat.questionChanged")
 		}
 	}
-	return i18n.Peek("chat.notArrived")
+	return errorText(err)
 }
 
 var onceSeq atomic.Uint64

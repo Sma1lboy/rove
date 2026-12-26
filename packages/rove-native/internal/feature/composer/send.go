@@ -22,7 +22,7 @@ func sendControls(app *state.App, h feature.ComposerHandle) {
 		stopButton(app, sc, h)
 	}, func() {})
 	ui.Show(func() bool {
-		return !turnRunning(app) || strings.TrimSpace(h.Draft()) != "" || len(h.Attachments()) > 0
+		return !turnRunning(app) || strings.TrimSpace(h.Draft()) != "" || len(h.Attachments()) > 0 || len(sc.pendingSig.Get()) > 0
 	}, func() {
 		sendButton(app, sc, h)
 	}, func() {})
@@ -30,9 +30,13 @@ func sendControls(app *state.App, h feature.ComposerHandle) {
 
 func sendButton(app *state.App, sc *composerState, h feature.ComposerHandle) {
 	ready := func() bool {
-		return (strings.TrimSpace(h.Draft()) != "" || len(h.Attachments()) > 0) && app.IsOpen()
+		return strings.TrimSpace(h.Draft()) != "" || len(h.Attachments()) > 0 || len(sc.pendingSig.Get()) > 0
 	}
-	busy := func() bool { return h.Sending() }
+	busy := func() bool {
+		sc.tick.Get()
+		_, waiting := sc.afterUpload[sc.key()]
+		return h.Sending() || waiting
+	}
 	label := func() string {
 		if turnRunning(app) {
 			return sendQueueLabel()
@@ -44,17 +48,7 @@ func sendButton(app *state.App, sc *composerState, h feature.ComposerHandle) {
 		OnHover(hovered.Set).
 		KeepFocus().
 		Disabled(func() bool { return !ready() || busy() }).
-		OnClick(func() {
-			taskID := h.TaskID()
-			if len(sc.pending[taskID]) > 0 {
-				sc.afterUpload[taskID] = "send"
-				return
-			}
-			if turnRunning(app) {
-				sc.refreshQueueSoon(taskID)
-			}
-			h.Send(false)
-		}).
+		OnClick(func() { sc.submit(h, false) }).
 		Style(
 			s.Width(32), s.Height(32), s.Radius(999), s.Padding(0), s.Align(s.Center), s.Justify(s.Center),
 			s.BorderWidth(0), s.Cursor(s.CursorPointer),
@@ -126,6 +120,8 @@ func stopButton(app *state.App, sc *composerState, h feature.ComposerHandle) {
 
 func (sc *composerState) stop(h feature.ComposerHandle) {
 	taskID := h.TaskID()
+	tab := sc.tab()
+	answered := false
 	if taskID == "" || sc.stopping.Peek() {
 		return
 	}
@@ -137,8 +133,9 @@ func (sc *composerState) stop(h feature.ComposerHandle) {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 		var out json.RawMessage
-		err := sc.do(ctx, "tab.interrupt", map[string]any{"taskId": taskID, "tabId": tabID}, &out)
+		err := sc.do(ctx, "tab.interrupt", map[string]any{"taskId": taskID, "tabId": tab}, &out)
 		sc.dispatch(func() {
+			answered = err == nil
 			if seq != sc.stopSeq {
 				return
 			}
@@ -146,7 +143,7 @@ func (sc *composerState) stop(h feature.ComposerHandle) {
 				sc.stoppingTask = ""
 				sc.stopping.Set(false)
 				sc.stopSeq++
-				sc.toastError(i18n.T("composer.stopFailed") + ": " + requestError(err))
+				sc.toastError(requestError(err))
 			}
 		})
 	}()
@@ -159,7 +156,7 @@ func (sc *composerState) stop(h feature.ComposerHandle) {
 			if seq != sc.stopSeq {
 				return
 			}
-			if sc.taskID == taskID && sc.taskLiveRunning(taskID) {
+			if !answered && sc.taskID == taskID && sc.taskLiveRunning(taskID) {
 				sc.toastError(i18n.T("composer.stillWorking"))
 			}
 			sc.stoppingTask = ""
@@ -187,6 +184,30 @@ func smoothStep(x float32) float32 {
 	return x * x * (3 - 2*x)
 }
 
+func (sc *composerState) submit(h feature.ComposerHandle, queue bool) {
+	session := sessionKey(h.TaskID(), h.TabID())
+	if list := sc.pending[session]; len(list) > 0 {
+		for _, p := range list {
+			if p.Failed != "" {
+				sc.toastError(p.Name + ": " + p.Failed)
+				return
+			}
+		}
+		sc.learnSent(session, h.Draft())
+		sc.afterUpload[session] = captured{text: h.Draft(), queued: queue}
+		sc.tick.Set(sc.tick.Peek() + 1)
+		return
+	}
+	if strings.TrimSpace(h.Draft()) == "" && len(h.Attachments()) == 0 {
+		return
+	}
+	sc.learnSent(session, h.Draft())
+	if queue || turnRunning(sc.app) {
+		sc.refreshQueueSoon(h.TaskID())
+	}
+	h.Send(queue)
+}
+
 func sendHook(app *state.App, h feature.ComposerHandle, k feature.ComposerKey) bool {
 	if k.Key == 0 {
 		return false
@@ -196,41 +217,33 @@ func sendHook(app *state.App, h feature.ComposerHandle, k feature.ComposerKey) b
 	}
 	sc := stateOf(app)
 	sc.handle = h
-	taskID := h.TaskID()
-	if taskID == "" {
+	if h.TaskID() == "" {
 		return false
 	}
-	if k.Key == ui.KeyEnter && k.Mods == ui.Cmd {
-		if len(sc.pending[taskID]) > 0 {
-			sc.afterUpload[taskID] = "queue"
-			return true
-		}
-		if strings.TrimSpace(h.Draft()) == "" && len(h.Attachments()) == 0 {
-			return true
-		}
-		queued := turnRunning(app)
-		if queued {
-			sc.refreshQueueSoon(taskID)
-		}
-		h.Send(queued)
+	if k.Key == ui.KeyEnter && k.Mods == ui.Shift {
+		shiftEnter(h)
+		return true
+	}
+	if k.Key == ui.KeyEnter && (k.Mods == ui.Cmd || k.Mods == ui.Ctrl) {
+		sc.submit(h, true)
 		return true
 	}
 	if k.Key == ui.KeyEnter && k.Mods == 0 {
-		if len(sc.pending[taskID]) > 0 {
-			sc.afterUpload[taskID] = "send"
+		if h.Caret != nil && insideFence(h.Draft(), h.Caret()) {
+			h.Insert("\n")
 			return true
 		}
-		if strings.TrimSpace(h.Draft()) == "" && len(h.Attachments()) == 0 {
-			return true
-		}
-		h.Send(false)
+		sc.submit(h, false)
 		return true
 	}
 	if k.Key == ui.KeyEscape && k.Mods == 0 {
-		if sc.anyMenuOpen() {
+		if sc.anyMenuOpen() || strings.TrimSpace(h.Draft()) != "" || len(h.Attachments()) > 0 {
 			return false
 		}
-		if strings.TrimSpace(h.Draft()) == "" && len(h.Attachments()) == 0 && turnRunning(app) {
+		if h.SkipAsk != nil && h.SkipAsk() {
+			return true
+		}
+		if turnRunning(app) {
 			sc.stop(h)
 			return true
 		}
@@ -243,10 +256,9 @@ func (sc *composerState) refreshQueueSoon(taskID string) {
 		return
 	}
 	for _, delay := range []time.Duration{120 * time.Millisecond, 400 * time.Millisecond, 900 * time.Millisecond} {
-		d := delay
-		time.AfterFunc(d, func() {
+		time.AfterFunc(delay, func() {
 			sc.dispatch(func() {
-				if sc.app.Selected.Peek() == taskID {
+				if sc.taskID == taskID {
 					sc.fetchQueue(taskID)
 				}
 			})

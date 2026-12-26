@@ -1,16 +1,20 @@
 package chat
 
 import (
+	"fmt"
 	"strings"
+	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/i18n"
+	"rove-native/internal/icons"
 	"rove-native/internal/state"
 )
 
 func thread(app *state.App, m *Model) {
+	m.watchTabRow()
 	ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
 		ui.Show(func() bool { return m.SubErr.Get() != "" }, func() {
 			ui.Row().Key("chat-sub-error").Style(
@@ -46,33 +50,46 @@ func thread(app *state.App, m *Model) {
 				})
 			})
 		}, func() {})
+		// A bot never shows its terminal; a blank one still lists what was sent.
+		listed := func() bool {
+			n := len(m.Entries.Get())
+			switch m.Status.Get() {
+			case StatusReady, StatusEmpty:
+				return n > 0
+			case StatusTerminal:
+				return n > 0 && selectedChatsAsBot(app)
+			}
+			return false
+		}
+		blank := func() bool {
+			st := m.Status.Get()
+			return !listed() && (st == StatusReady || st == StatusEmpty || (st == StatusTerminal && selectedChatsAsBot(app)))
+		}
 		ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
-			ui.Show(func() bool { return m.Status.Get() == StatusReady && len(m.Entries.Get()) > 0 }, func() {
+			ui.Show(listed, func() {
 				threadList(app, m)
 			}, func() {})
-			ui.Show(func() bool { return m.Status.Get() == StatusReady && len(m.Entries.Get()) == 0 }, func() {
-				noteView(app, func() string { return i18n.T("chat.noTranscript") })
+			ui.Show(blank, func() {
+				rewoundRows(app, m, nil, false)
+				noteView(app, func() string { return m.blankNote(app) })
 			}, func() {})
 			ui.Show(func() bool { return m.Status.Get() == StatusLoading }, func() {
+				shown := ui.NewSignal(false)
+				ui.OnCleanup(m.after(300*time.Millisecond, func() { shown.Set(true) }))
 				ui.Column().Style(s.Grow(1), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
-					ui.Spinner()
+					ui.Show(shown.Get, func() {
+						dotsView(app, "chat-loading", func() string { return i18n.T("chat.loadingOlder") })
+					}, func() {})
 				})
 			}, func() {})
-			ui.Show(func() bool { return m.Status.Get() == StatusEmpty }, func() {
-				noteView(app, func() string { return i18n.T("chat.noTranscript") })
-			}, func() {})
-			ui.Show(func() bool { return m.Status.Get() == StatusTerminal }, func() {
+			ui.Show(func() bool { return m.Status.Get() == StatusTerminal && !selectedChatsAsBot(app) }, func() {
 				terminalView(app, m)
 			}, func() {})
 			ui.Show(func() bool { return m.Status.Get() == StatusError }, func() {
 				ui.Row().Style(s.Grow(1), s.Width(s.Fill), s.Justify(s.Center)).Children(func() {
 					ui.Column().Style(s.Width(s.Fill), s.MaxWidth(768), s.Padding(0, 12)).Children(func() {
 						ui.Text(func() string {
-							msg := i18n.T("chat.loadFailed")
-							if e := m.ErrMsg.Get(); e != "" {
-								msg += e
-							}
-							return msg
+							return m.ErrMsg.Get()
 						}).Style(s.FontSize(metaSize(app)), s.Padding(8, 0), s.TextColor(func() s.Color { return app.Palette.Get().Error }))
 						ui.Row().Style(s.Padding(8, 0)).Children(func() {
 							ui.Button(func() string { return i18n.T("chat.retry") }).Key("chat-retry").OnClick(m.Retry).
@@ -82,7 +99,50 @@ func thread(app *state.App, m *Model) {
 				})
 			}, func() {})
 		})
+		ui.Show(m.liveStatusVisible, func() {
+			ui.Row().Style(s.Width(s.Fill), s.Justify(s.Center)).Children(func() {
+				ui.Column().Style(s.Width(s.Fill), s.MaxWidth(768), s.Padding(2, 12, 4, 12)).Children(func() {
+					liveStatusRow(app, m)
+				})
+			})
+		}, func() {})
+		waitingTray(app, m)
 	})
+}
+
+func (m *Model) blankNote(app *state.App) string {
+	lv := m.Live.Get()
+	s := m.current()
+	if s != nil && s.startedOver && selectedChatsAsBot(app) {
+		return fmt.Sprintf(i18n.T("chat.greeting"), m.sessionTitle(s.id))
+	}
+	if lv.Live != nil && lv.Live.Working {
+		return i18n.T("chat.started")
+	}
+	return i18n.T("chat.noTranscript")
+}
+
+func (m *Model) quoteText(text string) {
+	quote := replyQuote(text)
+	if quote == "" {
+		return
+	}
+	if typed := strings.TrimRight(m.Draft.Peek(), "\n "); typed != "" {
+		quote = typed + "\n\n" + quote
+	}
+	m.SetDraft(quote)
+	m.focusInput()
+}
+
+func selectedText(el ui.Element) string {
+	var parts []string
+	for _, p := range el.SelectedTexts() {
+		r := []rune(p.Text)
+		if p.Start >= 0 && p.End <= len(r) && p.Start < p.End {
+			parts = append(parts, string(r[p.Start:p.End]))
+		}
+	}
+	return strings.Join(parts, "\n")
 }
 
 func noteView(app *state.App, label func() string) {
@@ -131,7 +191,33 @@ func threadList(app *state.App, m *Model) {
 			return session
 		}
 		probe := false
-		holder := ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill))
+		holder := ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Position(s.Relative)).Selectable()
+		// ponytail: "away" is counted in rows, the list gives no pixel offset.
+		away, fresh := ui.NewSignal(false), ui.NewSignal(false)
+		checking := false
+		checkEnd := func() {
+			if checking {
+				return
+			}
+			checking = true
+			frames := 0
+			ui.OnFrame(func(ui.Frame) bool {
+				frames++
+				if frames < 2 {
+					return true
+				}
+				checking = false
+				if list != nil && list.Valid() {
+					_, l := list.Visible()
+					far := !list.AtEnd() && l < len(m.Entries.Peek())-1
+					away.Set(far)
+					if !far {
+						fresh.Set(false)
+					}
+				}
+				return false
+			})
+		}
 		holder.OnScroll(func(ev ui.ScrollEvent) bool {
 			if list != nil {
 				f, _ := list.Visible()
@@ -140,6 +226,7 @@ func threadList(app *state.App, m *Model) {
 					m.OlderTop.Set(atTop)
 				}
 			}
+			checkEnd()
 			_, dy := ev.Distance()
 			if dy >= 0 || probe || canOlder() == nil {
 				return false
@@ -163,6 +250,11 @@ func threadList(app *state.App, m *Model) {
 		})
 		ss := searchFor(m)
 		holder.Children(func() {
+			ui.Watch(func() int { return len(m.Entries.Get()) }, func(n, prev int) {
+				if n > prev && away.Peek() {
+					fresh.Set(true)
+				}
+			})
 			list = ui.List(m.Entries, func(e *Entry) string { return e.Key }, func(e *Entry, _ ui.ListRow) {
 				ui.Column().Style(s.Width(s.Fill), s.Align(s.Center)).Children(func() {
 					ui.Column().Style(
@@ -174,7 +266,10 @@ func threadList(app *state.App, m *Model) {
 							return s.Transparent
 						}),
 					).Children(func() {
+						rewoundRows(app, m, e, true)
 						entryRow(app, m, e)
+						rewoundRows(app, m, e, false)
+						failedTurnRow(app, m, e)
 					})
 				})
 			}).RowStyle(s.Padding(2, 0)).Style(
@@ -190,6 +285,39 @@ func threadList(app *state.App, m *Model) {
 			if preserve {
 				list.ScrollTo(first, s.Start)
 			}
+			floating := func(key string, label func() string, iconName string, run func()) {
+				ui.Row().Style(s.Position(s.Absolute), s.Left(0), s.Right(0), s.Bottom(8), s.Justify(s.Center)).Children(func() {
+					ui.Button("").Key(key).Label(label).OnClick(run).Style(
+						s.Height(32), s.Padding(0, 12), s.Gap(6), s.Align(s.Center), s.Radius(8), s.BorderWidth(1),
+						s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
+						s.Background(func() s.Color { return app.Palette.Get().Menu }),
+					).Children(func() {
+						ui.Text(label).Style(s.FontSize(metaSize(app)), s.FontWeight(s.Medium),
+							s.TextColor(func() s.Color { return app.Palette.Get().Ink }))
+						if iconName != "" {
+							icons.Icon(iconName).Style(s.Width(14), s.Height(14),
+								s.TextColor(func() s.Color { return app.Palette.Get().Ink }))
+						}
+					})
+				})
+			}
+			ui.Show(func() bool { return len(holder.SelectedTexts()) > 0 && !holder.Selecting() }, func() {
+				picked := selectedText(holder)
+				floating("chat-quote-selection", func() string { return i18n.T("chat.quote") }, "reply", func() { m.quoteText(picked) })
+			}, func() {
+				ui.Show(away.Get, func() {
+					floating("chat-jump", func() string {
+						if fresh.Get() {
+							return i18n.T("chat.newMessages")
+						}
+						return i18n.T("chat.latest")
+					}, "chevron-down", func() {
+						list.ScrollToEnd()
+						away.Set(false)
+						fresh.Set(false)
+					})
+				}, func() {})
+			})
 			if idx := ss.scrollIndex.Peek(); idx >= 0 {
 				ui.AfterFrame(func() {
 					if list != nil && list.Valid() {

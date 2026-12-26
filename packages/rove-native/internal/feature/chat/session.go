@@ -34,8 +34,11 @@ type session struct {
 	entries        []*Entry
 	pending        []*Entry
 	liveEntries    []*Entry
+	screen         scrLive
 	liveTextEntry  *Entry
 	liveAskEntry   *Entry
+	liveToolEntry  *Entry
+	liveBusyEntry  *Entry
 	live           *bridge.LiveState
 	liveAt         int64
 	liveTabID      string
@@ -56,7 +59,10 @@ type session struct {
 	errMsg         string
 	older          string
 	loadingOlder   bool
-	sending        bool
+	movedAt        time.Time
+	stuckCancel    func()
+	startedOver    bool
+	loadFails      int
 	draft          string
 	attachments    []feature.Attachment
 	settle         *time.Timer
@@ -163,7 +169,6 @@ func (m *Model) show(s *session) {
 		m.LoadingOlder.Set(false)
 		m.OlderStalled.Set(false)
 		m.OlderTop.Set(false)
-		m.Sending.Set(false)
 		m.Draft.Set("")
 		m.Attachments.Set(nil)
 		m.Terminal.Set(nil)
@@ -203,7 +208,6 @@ func (m *Model) project(s *session, draft bool) {
 	m.Older.Set(s.older)
 	m.LoadingOlder.Set(s.loadingOlder)
 	m.OlderStalled.Set(s.olderStalled)
-	m.Sending.Set(s.sending)
 	if draft {
 		m.Draft.Set(s.draft)
 	}

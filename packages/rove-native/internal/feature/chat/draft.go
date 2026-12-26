@@ -2,6 +2,7 @@ package chat
 
 import (
 	"strconv"
+	"strings"
 	"sync/atomic"
 
 	"rove-native/internal/feature"
@@ -194,17 +195,72 @@ func (m *Model) DraftFor(taskID string) string {
 	return ""
 }
 
+func (m *Model) draftForTab(taskID, tabID string) string {
+	if taskID == m.taskID && tabID == m.tabID {
+		return m.Draft.Peek()
+	}
+	if s := m.sessionFor(taskID, tabID); s != nil {
+		return s.draft
+	}
+	return ""
+}
+
+func (m *Model) setDraftForTab(taskID, tabID, text string) {
+	s := m.sessionFor(taskID, tabID)
+	if s == nil {
+		return
+	}
+	s.draft = text
+	m.syncDraftAsk(s, text)
+	if m.isCurrent(s) {
+		m.Draft.Set(text)
+		m.syncDraftAskSignal(s)
+	}
+	m.persistChat()
+}
+
+func (m *Model) sendCaptured(taskID, tabID, text string, queued bool) bool {
+	if m.taskID != taskID || m.tabID != tabID {
+		return false
+	}
+	live, before := m.Draft.Peek(), m.nextCount
+	m.Draft.Set(text)
+	m.send(queued)
+	if m.nextCount == before {
+		m.SetDraft(live)
+		return false
+	}
+	if rest, ok := strings.CutPrefix(live, text); ok {
+		live = strings.TrimLeft(rest, "\n ")
+	}
+	m.SetDraft(live)
+	return true
+}
+
+func (m *Model) skipAsk() bool {
+	s := m.current()
+	if s == nil || s.live == nil || s.live.Ask == nil || s.answerPending || !validAskKey(s.live.Ask, "deny") {
+		return false
+	}
+	m.AnswerAsk(s.live.Ask.ID, "deny")
+	return true
+}
+
 func (m *Model) composerHandle() feature.ComposerHandle {
 	return feature.ComposerHandle{
-		TaskID:       func() string { return m.taskID },
-		TabID:        func() string { return m.tabID },
-		Draft:        func() string { return m.Draft.Get() },
-		DraftFor:     m.DraftFor,
-		SetDraft:     m.SetDraft,
-		SetDraftFor:  m.SetDraftFor,
-		Insert:       m.InsertText,
-		InsertFor:    m.InsertTextFor,
-		InsertForTab: m.InsertTextForTab,
+		TaskID:         func() string { return m.taskID },
+		TabID:          func() string { return m.tabID },
+		Draft:          func() string { return m.Draft.Get() },
+		DraftFor:       m.DraftFor,
+		SetDraft:       m.SetDraft,
+		SetDraftFor:    m.SetDraftFor,
+		DraftForTab:    m.draftForTab,
+		SetDraftForTab: m.setDraftForTab,
+		SendCaptured:   m.sendCaptured,
+		SkipAsk:        m.skipAsk,
+		Insert:         m.InsertText,
+		InsertFor:      m.InsertTextFor,
+		InsertForTab:   m.InsertTextForTab,
 		Caret: func() int {
 			if m.editor != nil && m.editor.Valid() {
 				start, _ := m.editor.TextSelection()

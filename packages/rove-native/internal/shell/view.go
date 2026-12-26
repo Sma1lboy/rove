@@ -415,10 +415,11 @@ func panelButtons(app *state.App, panels []feature.Panel) {
 func panelButtonsFor(app *state.App, panels []feature.Panel, bot bool) {
 	ui.Row().Style(s.Gap(2), s.Align(s.Center)).Children(func() {
 		if !bot {
-			iconButton(app, "panel:chat", "message-circle",
-				func() string { return i18n.T("shell.panelChat") },
-				func() bool { return true },
-				func() { app.RightPanel.Set("") })
+			shown, on, toggle := wksp.ChatToggle(app)
+			ui.Show(shown, func() {
+				iconButton(app, "panel:chat", "message-circle",
+					func() string { return i18n.T("shell.panelChat") }, on, toggle)
+			}, func() {})
 		}
 		if bot {
 			iconButton(app, "panel:new-conversation", "message-plus",

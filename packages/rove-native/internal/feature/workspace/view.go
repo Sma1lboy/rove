@@ -38,13 +38,33 @@ func HeaderActions(app *state.App, r *feature.Registry) {
 	m := managerFor(app, r)
 	ts := m.taskState(id)
 	m.enterTask(ts)
-	ui.Show(func() bool {
-		t, ok := m.selectedLive(ts)
-		return ok && m.canChat(t)
-	}, func() {
-		m.chatButton(app, ts)
-	}, func() {})
 	m.addButton(app, ts)
+}
+
+func ChatToggle(app *state.App) (shown, on func() bool, toggle func()) {
+	current := func() (*Model, *taskState, Tab, bool) {
+		m, id := managerIf(app), app.Selected.Get()
+		if m == nil || id == "" || m.tasks[id] == nil {
+			return nil, nil, Tab{}, false
+		}
+		ts := m.tasks[id]
+		t, ok := m.selectedLive(ts)
+		return m, ts, t, ok
+	}
+	shown = func() bool {
+		m, _, t, ok := current()
+		return ok && m.canChat(t)
+	}
+	on = func() bool {
+		m, ts, t, ok := current()
+		return ok && m.effectiveChat(ts, t)
+	}
+	toggle = func() {
+		if m, _, _, ok := current(); ok {
+			m.toggleChatActive()
+		}
+	}
+	return shown, on, toggle
 }
 
 func CurrentTab(app *state.App, taskID string) string {
@@ -194,12 +214,6 @@ func (m *Model) header(app *state.App, r *feature.Registry, ts *taskState) {
 				m.tabItem(app, ts, t.ID)
 			})
 		})
-		ui.Show(func() bool {
-			t, ok := m.selectedLive(ts)
-			return ok && m.canChat(t)
-		}, func() {
-			m.chatButton(app, ts)
-		}, func() {})
 		m.addButton(app, ts)
 		if m.hooks.PanelButtons != nil {
 			m.hooks.PanelButtons(app, r, m.isBotTask(ts.taskID))
@@ -341,49 +355,6 @@ func (m *Model) tabItem(app *state.App, ts *taskState, id string) {
 				s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 			)
 		})
-	})
-}
-
-func (m *Model) chatButton(app *state.App, ts *taskState) {
-	mode := func() bool {
-		t, ok := m.selectedLive(ts)
-		return ok && m.effectiveChat(ts, t)
-	}
-	ui.Box().Key("workspace-chat-toggle").
-		Label(func() string { return i18n.T("workspace.chat") }).
-		Tooltip(func() string { return i18n.T("workspace.chat") }).
-		OnClick(func() { m.toggleChatActive() }).
-		Style(
-			s.Width(24), s.Height(24), s.Radius(6), s.Align(s.Center), s.Justify(s.Center),
-			s.NoShrink(true), s.Cursor(s.CursorPointer),
-			s.Background(func() s.Color {
-				p := app.Palette.Get()
-				if mode() {
-					return p.Inset
-				}
-				if m.HoverTab.Get() == "chat" {
-					return p.Hover
-				}
-				return s.Transparent
-			}),
-			s.Hover(s.Background(s.Palette.SurfaceHover)),
-		).
-		OnHover(func(in bool) {
-			if in {
-				m.HoverTab.Set("chat")
-			} else if m.HoverTab.Peek() == "chat" {
-				m.HoverTab.Set("")
-			}
-		}).Children(func() {
-		icons.Icon("message-circle").Style(
-			s.Width(15), s.Height(15),
-			s.TextColor(func() s.Color {
-				if mode() {
-					return app.Palette.Get().Accent
-				}
-				return app.Palette.Get().Muted
-			}),
-		)
 	})
 }
 

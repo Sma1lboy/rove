@@ -35,7 +35,7 @@ func queueArea(app *state.App, h feature.ComposerHandle) {
 		}
 		c := ui.Current()
 		cancel := c.After(4*time.Second, func() {
-			if sc.taskID == id && app.Selected.Peek() == id {
+			if sc.taskID == id {
 				sc.fetchQueue(id)
 				sc.tick.Set(sc.tick.Peek() + 1)
 			}
@@ -86,158 +86,137 @@ func queueRow(app *state.App, sc *composerState, h feature.ComposerHandle, q que
 				}),
 			)
 		}
-		ui.Text(q.Text).Tooltip(q.Text).Style(
+		text := queueText(q)
+		ui.Text(text).Tooltip(text).Style(
 			s.FontSize(typeScale(app).Body), s.Grow(1), s.SingleLine(true),
 			s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 		)
 		ui.Row().Style(
-			s.Gap(2), s.Align(s.Center),
+			s.Gap(4), s.Align(s.Center),
 			s.Dynamic(func() s.Attr {
 				if hovered.Get() {
 					return s.Opacity(1)
 				}
-				return s.Opacity(0.55)
+				return s.Opacity(0.5)
 			}),
 		).Children(func() {
-			if q.Waits == "quiet" || q.Waits == "rest" {
-				boxButton(ui.Box().Key("composer-queue-send:"+q.ID).
-					Label(func() string { return i18n.T("composer.sendNow") }).
-					Tooltip(func() string { return i18n.T("composer.sendNow") }).
-					KeepFocus(), func() { sc.queueSendNow(h, q.ID) }).
-					Style(queueToolStyle(app)).Children(func() {
-					ui.Icon(arrowUpSVG).Style(
-						s.Width(16), s.Height(16),
-						s.TextColor(func() s.Color {
-							if hovered.Get() {
-								return app.Palette.Get().Ink
-							}
-							return app.Palette.Get().Subtle
-						}),
-					)
-				})
+			if q.Waits == "quiet" {
+				queueTool(app, "composer-queue-send:"+q.ID, "composer.sendNowQuiet",
+					func(c func() s.Color) { ui.Icon(arrowUpSVG).Style(s.Width(16), s.Height(16), s.TextColor(c)) },
+					func() { sc.queueSendNow(h, q.ID) })
 			}
-			boxButton(ui.Box().Key("composer-queue-edit:"+q.ID).
-				Label(func() string { return i18n.T("composer.queueEdit") }).
-				Tooltip(func() string { return i18n.T("composer.queueEdit") }).
-				KeepFocus(), func() { sc.queueEdit(h, q.ID, q.Text) }).
-				Style(queueToolStyle(app)).Children(func() {
-				ui.Icon(pencilSVG).Style(
-					s.Width(16), s.Height(16),
-					s.TextColor(func() s.Color {
-						if hovered.Get() {
-							return app.Palette.Get().Ink
-						}
-						return app.Palette.Get().Subtle
-					}),
-				)
-			})
-			boxButton(ui.Box().Key("composer-queue-remove:"+q.ID).
-				Label(func() string { return i18n.T("composer.remove") }).
-				Tooltip(func() string { return i18n.T("composer.remove") }).
-				KeepFocus(), func() { sc.queueCancel(h, q.ID) }).
-				Style(queueToolStyle(app)).Children(func() {
-				icons.Icon("close").Style(
-					s.Width(16), s.Height(16),
-					s.TextColor(func() s.Color {
-						if hovered.Get() {
-							return app.Palette.Get().Ink
-						}
-						return app.Palette.Get().Subtle
-					}),
-				)
-			})
+			relayed := q.By.Name != "" || strings.HasPrefix(q.Text, "[rove ")
+			if q.Restart.Model == "" && q.Restart.Effort == "" && (!relayed || q.Waits == "unsure") {
+				queueTool(app, "composer-queue-edit:"+q.ID, "composer.queueEdit",
+					func(c func() s.Color) { ui.Icon(pencilSVG).Style(s.Width(16), s.Height(16), s.TextColor(c)) },
+					func() { sc.queueEdit(h, q) })
+			}
+			if !relayed || q.Waits == "unsure" || q.Restart.Model != "" || q.Restart.Effort != "" {
+				queueTool(app, "composer-queue-remove:"+q.ID, "composer.remove",
+					func(c func() s.Color) { icons.Icon("close").Style(s.Width(16), s.Height(16), s.TextColor(c)) },
+					func() { sc.queueCancel(h, q.ID) })
+			}
 		})
 	})
 }
 
-func queueToolStyle(app *state.App) s.Attr {
-	return s.Of(
-		s.Width(24), s.Height(24), s.Radius(6), s.Align(s.Center), s.Justify(s.Center),
-		s.Cursor(s.CursorPointer), s.Background(s.Transparent),
-		s.Hover(s.Background(s.Palette.SurfaceHover)),
-	)
+func queueText(q queueItem) string {
+	if pick := strings.Trim(q.Restart.Model+" · "+q.Restart.Effort, " ·"); pick != "" {
+		return strings.ReplaceAll(i18n.T("composer.restartOn"), "{pick}", pick)
+	}
+	body, files := splitAttachments(q.Text)
+	if body != "" || len(files) == 0 {
+		return body
+	}
+	names := make([]string, len(files))
+	for i, a := range files {
+		names[i] = a.Name
+	}
+	return strings.Join(names, ", ")
+}
+
+func queueTool(app *state.App, key, label string, icon func(color func() s.Color), run func()) {
+	hovered := ui.NewSignal(false)
+	name := func() string { return i18n.T(label) }
+	boxButton(ui.Box().Key(key).Label(name).Tooltip(name).KeepFocus().OnHover(hovered.Set), run).
+		Style(
+			s.Width(24), s.Height(24), s.Radius(999), s.Align(s.Center), s.Justify(s.Center),
+			s.Cursor(s.CursorPointer), s.Background(s.Transparent),
+			s.Hover(s.Background(s.Palette.SurfaceHover)),
+		).Children(func() {
+		icon(func() s.Color {
+			if hovered.Get() {
+				return app.Palette.Get().Ink
+			}
+			return app.Palette.Get().Subtle
+		})
+	})
+}
+
+func (sc *composerState) queueDrop(taskID, id string, then func()) {
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		var reply struct {
+			Cancelled bool   `json:"cancelled"`
+			Reason    string `json:"reason"`
+		}
+		err := sc.do(ctx, "queue.cancel", map[string]any{"id": id, "taskId": taskID}, &reply)
+		sc.dispatch(func() {
+			switch {
+			case err != nil:
+				sc.toastError(requestError(err))
+			case !reply.Cancelled && reply.Reason == "pasting":
+				sc.toastError(i18n.T("composer.queuePasting"))
+			case !reply.Cancelled:
+				sc.toastError(i18n.T("composer.queueGone"))
+			case then != nil:
+				then()
+			}
+			if sc.taskID == taskID {
+				sc.fetchQueue(taskID)
+			}
+		})
+	}()
 }
 
 func (sc *composerState) queueCancel(h feature.ComposerHandle, id string) {
-	taskID := h.TaskID()
-	if taskID == "" {
-		return
+	if taskID := h.TaskID(); taskID != "" {
+		sc.queueDrop(taskID, id, nil)
 	}
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-		var reply struct {
-			Cancelled bool   `json:"cancelled"`
-			Reason    string `json:"reason"`
-		}
-		err := sc.do(ctx, "queue.cancel", map[string]any{"id": id, "taskId": taskID}, &reply)
-		sc.dispatch(func() {
-			if err != nil {
-				sc.toastError(i18n.T("composer.removeFailed") + ": " + requestError(err))
-			} else if !reply.Cancelled {
-				if reply.Reason == "pasting" {
-					sc.toastError(i18n.T("composer.queuePasting"))
-				} else {
-					sc.toastError(i18n.T("composer.queueGone"))
-				}
-			}
-			sc.fetchQueue(taskID)
-		})
-	}()
 }
 
-func (sc *composerState) queueEdit(h feature.ComposerHandle, id, text string) {
-	taskID := h.TaskID()
+func (sc *composerState) queueEdit(h feature.ComposerHandle, q queueItem) {
+	taskID, tab := h.TaskID(), h.TabID()
 	if taskID == "" {
 		return
 	}
-	restoredText, restoredAtts := splitAttachments(text)
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-		var reply struct {
-			Cancelled bool   `json:"cancelled"`
-			Reason    string `json:"reason"`
+	text, atts := splitAttachments(q.Text)
+	restore := func(above bool) {
+		draft := h.DraftForTab(taskID, tab)
+		switch {
+		case text == "":
+		case strings.TrimSpace(draft) == "":
+			draft = text
+		case above:
+			draft = text + "\n\n" + draft
+		default:
+			draft = strings.TrimRight(draft, "\n ") + "\n" + text
 		}
-		err := sc.do(ctx, "queue.cancel", map[string]any{"id": id, "taskId": taskID}, &reply)
-		sc.dispatch(func() {
-			if err != nil {
-				sc.toastError(i18n.T("composer.removeFailed") + ": " + requestError(err))
-				sc.fetchQueue(taskID)
-				return
-			}
-			if !reply.Cancelled {
-				if reply.Reason == "pasting" {
-					sc.toastError(i18n.T("composer.queuePasting"))
-				} else {
-					sc.toastError(i18n.T("composer.queueGone"))
-				}
-				sc.fetchQueue(taskID)
-				return
-			}
-			draft := ""
-			if h.DraftFor != nil {
-				draft = h.DraftFor(taskID)
-			} else if h.TaskID() == taskID && h.Draft != nil {
-				draft = h.Draft()
-			}
-			if restoredText != "" {
-				if strings.TrimSpace(draft) == "" {
-					draft = restoredText
-				} else {
-					draft = strings.TrimRight(draft, "\n ") + "\n" + restoredText
-				}
-			}
-			h.SetDraftFor(taskID, draft)
-			for _, a := range restoredAtts {
-				h.AddAttachmentFor(taskID, a)
-			}
-			if h.TaskID() == taskID && h.Focus != nil {
-				h.Focus()
-			}
-			sc.fetchQueue(taskID)
-		})
-	}()
+		h.SetDraftForTab(taskID, tab, draft)
+		for _, a := range atts {
+			h.AddAttachmentForTab(taskID, tab, a)
+		}
+		if h.TaskID() == taskID && h.TabID() == tab {
+			h.Focus()
+		}
+	}
+	if q.Waits == "aside" {
+		restore(true)
+		sc.queueDrop(taskID, q.ID, nil)
+		return
+	}
+	sc.queueDrop(taskID, q.ID, func() { restore(false) })
 }
 
 func (sc *composerState) queueSendNow(h feature.ComposerHandle, id string) {
@@ -255,7 +234,7 @@ func (sc *composerState) queueSendNow(h feature.ComposerHandle, id string) {
 		err := sc.do(ctx, "queue.send", map[string]any{"id": id, "taskId": taskID}, &reply)
 		sc.dispatch(func() {
 			if err != nil {
-				sc.toastError(i18n.T("composer.sendFailed") + ": " + requestError(err))
+				sc.toastError(requestError(err))
 			} else if !reply.Sending {
 				if reply.Reason == "not-found" {
 					sc.toastError(i18n.T("composer.queueGone"))

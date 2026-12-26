@@ -1,0 +1,431 @@
+package composer
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"time"
+
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+
+	"rove-native/internal/bridge"
+	"rove-native/internal/feature"
+	"rove-native/internal/i18n"
+	"rove-native/internal/state"
+)
+
+const searchFromModels = 8
+
+type engineChoiceState struct {
+	View   string
+	Engine string
+	Model  string
+	Effort string
+	Asking bool
+	Error  string
+}
+
+type pickRow struct {
+	Key      string
+	Label    string
+	Selected bool
+	Run      func()
+}
+
+func (sc *composerState) pinned() (model, effort string) {
+	raw := sc.modelRaw[sc.key()]
+	if raw.Pinned != nil {
+		model = *raw.Pinned
+	}
+	if raw.Effort != nil {
+		effort = *raw.Effort
+	}
+	return model, effort
+}
+
+func (sc *composerState) resetChoice() {
+	model, effort := sc.pinned()
+	sc.choice.Set(engineChoiceState{Engine: sc.modelSig.Peek().Engine, Model: model, Effort: effort})
+	sc.modelSearch.Set("")
+	sc.engineCursor.Set(0)
+}
+
+func (sc *composerState) closeChoice() {
+	sc.engineOpen.Set(false)
+	sc.choice.Set(engineChoiceState{})
+}
+
+func (sc *composerState) editChoice(edit func(*engineChoiceState)) {
+	c := sc.choice.Peek()
+	edit(&c)
+	sc.choice.Set(c)
+}
+
+func (sc *composerState) show(view string) {
+	sc.editChoice(func(c *engineChoiceState) { c.View = view })
+	sc.modelSearch.Set("")
+	sc.engineCursor.Set(0)
+}
+
+func (sc *composerState) pickedEngine(c engineChoiceState) (name string, models []modelOption, efforts []string) {
+	info := sc.modelSig.Peek()
+	if c.Engine == info.Engine {
+		return info.Name, info.Models, info.EffortLevels
+	}
+	if e := sc.engineFor(c.Engine); e != nil {
+		return e.Name, e.Models, e.EffortLevels
+	}
+	return c.Engine, nil, nil
+}
+
+func orDefault(v string) string {
+	if v == "" {
+		return i18n.T("composer.default")
+	}
+	return v
+}
+
+func (sc *composerState) pickRows(c engineChoiceState) []pickRow {
+	name, models, efforts := sc.pickedEngine(c)
+	info := sc.modelSig.Peek()
+	var rows []pickRow
+	switch c.View {
+	case "engine":
+		for _, e := range sc.engines {
+			id := e.ID
+			if e.Ready != nil && !*e.Ready && id != info.Engine {
+				continue
+			}
+			if id != info.Engine && sc.tab() != firstTab {
+				continue
+			}
+			rows = append(rows, pickRow{Key: "composer-engine-option:" + id, Label: e.Name, Selected: id == c.Engine, Run: func() {
+				sc.editChoice(func(c *engineChoiceState) {
+					if c.Engine != id {
+						c.Engine, c.Model, c.Effort = id, "", ""
+						if id == info.Engine {
+							c.Model, c.Effort = sc.pinned()
+						}
+					}
+					c.Asking, c.Error = false, ""
+				})
+				sc.show("")
+			}})
+		}
+	case "model":
+		query := strings.TrimSpace(sc.modelSearch.Get())
+		exact := false
+		set := func(id string) func() {
+			return func() {
+				sc.editChoice(func(c *engineChoiceState) { c.Model, c.Asking, c.Error = id, false, "" })
+				sc.show("")
+			}
+		}
+		for _, m := range modelOptions(sessionModelInfo{Engine: c.Engine, Model: c.Model, Models: models}) {
+			exact = exact || m.ID == query
+			if query == "" || fuzzyMatch(query, m.Label+" "+m.ID) {
+				rows = append(rows, pickRow{Key: "composer-model-option:" + m.ID, Label: m.Label, Selected: m.ID == c.Model, Run: set(m.ID)})
+			}
+		}
+		if query != "" && !exact {
+			label := strings.ReplaceAll(i18n.T("composer.useModel"), "{model}", query)
+			rows = append(rows, pickRow{Key: "composer-model-typed", Label: label, Run: set(query)})
+		}
+	case "effort":
+		for _, level := range effortOptions(sessionModelInfo{EffortLevels: efforts}) {
+			rows = append(rows, pickRow{Key: "composer-effort-option:" + level, Label: orDefault(level), Selected: level == c.Effort, Run: func() {
+				sc.editChoice(func(c *engineChoiceState) { c.Effort, c.Asking, c.Error = level, false, "" })
+				sc.show("")
+			}})
+		}
+	default:
+		open := func(view, key, value string) {
+			rows = append(rows, pickRow{Key: "composer-pick-" + view, Label: i18n.T(key) + " · " + value + "  ›", Run: func() { sc.show(view) }})
+		}
+		if len(sc.engines) > 0 {
+			open("engine", "composer.engine", name)
+		}
+		if info.AcceptsModel || c.Engine != info.Engine {
+			open("model", "composer.model", orDefault(formatModelLabel(c.Engine, c.Model, models)))
+		}
+		if len(efforts) > 0 {
+			open("effort", "composer.effort", orDefault(c.Effort))
+		}
+	}
+	return rows
+}
+
+func (sc *composerState) changed(c engineChoiceState) bool {
+	model, effort := sc.pinned()
+	return c.Engine != sc.modelSig.Peek().Engine || c.Model != model || c.Effort != effort
+}
+
+func (sc *composerState) working() bool {
+	t, ok := taskByID(sc.app, sc.taskID)
+	return turnRunning(sc.app) || ok && t.RowStatus != nil && t.RowStatus.Kind == "needs-input"
+}
+
+var engineFailures = map[string]string{
+	"ENGINE_DRAFT":     "composer.failDraft",
+	"COMMANDS_RUNNING": "composer.failCommands",
+	"CANNOT_RESUME":    "composer.failResume",
+	"RESTART_FAILED":   "composer.failRestart",
+	"TASK_BUSY":        "composer.failBusy",
+}
+
+// apply sends the choice: when is "after-turn", "now", or "next-start" for another engine.
+func (sc *composerState) apply(when string) {
+	c := sc.choice.Peek()
+	taskID, key := sc.taskID, sc.key()
+	if taskID == "" || sc.modelBusy.Peek() {
+		return
+	}
+	_, models, _ := sc.pickedEngine(c)
+	pick := engineSummary(sc.app, taskID, sessionModelInfo{Engine: c.Engine, Name: sc.engineName(c.Engine), Model: c.Model, Effort: c.Effort, Models: models})
+	op, args := "tab.setEngine", map[string]any{"taskId": taskID, "tabId": sc.tab(), "when": when}
+	model, effort := sc.pinned()
+	if c.Model != model {
+		args["model"] = c.Model
+	}
+	if c.Effort != effort {
+		args["effort"] = c.Effort
+	}
+	if when == "next-start" {
+		op, args = "task.setEngine", map[string]any{"taskId": taskID, "engine": c.Engine, "model": c.Model, "effort": c.Effort}
+	}
+	sc.modelBusy.Set(true)
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+		defer cancel()
+		var reply struct {
+			Applied string `json:"applied"`
+		}
+		err := sc.do(ctx, op, args, &reply)
+		sc.dispatch(func() {
+			sc.modelBusy.Set(false)
+			if err != nil {
+				msg := requestError(err)
+				var api *bridge.APIError
+				if errors.As(err, &api) && engineFailures[api.Code] != "" {
+					msg = i18n.T(engineFailures[api.Code])
+				}
+				if sc.key() == key && sc.engineOpen.Peek() {
+					sc.editChoice(func(c *engineChoiceState) { c.Error, c.Asking = msg, false })
+				} else {
+					sc.toastError(msg)
+				}
+				return
+			}
+			done := "composer.engineNow"
+			switch {
+			case when == "next-start" || reply.Applied == "next-start":
+				done = "composer.engineNext"
+			case reply.Applied == "after-turn":
+				done = "composer.engineQueued"
+			}
+			sc.toast(strings.ReplaceAll(i18n.T(done), "{pick}", pick))
+			if sc.key() == key {
+				sc.closeChoice()
+				sc.fetchModel(taskID)
+				sc.fetchQueue(taskID)
+			}
+		})
+	}()
+}
+
+func (sc *composerState) engineName(id string) string {
+	if e := sc.engineFor(id); e != nil {
+		return e.Name
+	}
+	return id
+}
+
+func engineChip(app *state.App, h feature.ComposerHandle) {
+	sc := stateOf(app)
+	sc.bind(h)
+	ui.Show(func() bool {
+		info := sc.modelSig.Get()
+		return info.Loaded && (info.Engine != "" || info.Model != "")
+	}, func() {
+		info := func() sessionModelInfo { return sc.modelSig.Get() }
+		title := func() string {
+			return i18n.T("composer.engineTitle") + ": " + engineSummary(app, h.TaskID(), info())
+		}
+		btn := ui.Button("").Key("composer-engine").
+			Label(title).
+			Tooltip(title).
+			KeepFocus().
+			OnClick(func() {
+				if sc.engineOpen.Peek() {
+					sc.closeChoice()
+					return
+				}
+				sc.closeMenus()
+				sc.resetChoice()
+				sc.engineOpen.Set(true)
+			}).
+			Style(iconToolStyle(app)).Children(func() {
+			engineChipFace(app, info)
+		})
+		ui.PopoverBase(btn, sc.engineOpen, func(panel ui.Element) {
+			engineMenu(app, sc, panel)
+		}, ui.Placement{Side: ui.SideTop, Align: s.End, Offset: 6})
+	}, func() {})
+}
+
+func engineMenu(app *state.App, sc *composerState, panel ui.Element) {
+	popoverPanel(app, panel)
+	ui.Text(func() string { return i18n.T("composer.engineTitle") }).Style(popoverHeadingStyle(app))
+	ui.DynamicOn(func() string { return sc.choice.Get().View }, func(view string) {
+		if view != "" {
+			ui.Button(i18n.T("composer.back")).Key("composer-pick-back").KeepFocus().
+				OnClick(func() { sc.show("") }).
+				Style(s.Height(28), s.Padding(0, 12), s.Radius(8), s.BorderWidth(0), s.Background(s.Transparent))
+		}
+		if _, models, _ := sc.pickedEngine(sc.choice.Peek()); view == "model" && (len(models) > searchFromModels || len(models) == 0) {
+			ui.TextInput(sc.modelSearch).Key("composer-model-search").
+				Placeholder(func() string { return i18n.T("composer.searchModel") }).
+				Style(s.Width(s.Fill), s.Height(30), s.Radius(8)).
+				Focus()
+		}
+	})
+	ui.ScrollView().Style(s.Width(s.Fill), s.MaxHeight(320)).Children(func() {
+		ui.DynamicOn(func() string {
+			c := sc.choice.Get()
+			return c.View + "\x00" + c.Engine + "\x00" + c.Model + "\x00" + c.Effort + "\x00" + sc.modelSearch.Get()
+		}, func(string) {
+			ui.Column().Style(s.Width(s.Fill), s.Gap(2)).Children(func() {
+				for i, row := range sc.pickRows(sc.choice.Peek()) {
+					menuRow(app,
+						func() bool { return row.Selected },
+						func() bool { return sc.engineCursor.Get() == i },
+						row.Label, row.Key, row.Run,
+						func() { sc.engineCursor.Set(i) },
+					)
+				}
+			})
+		})
+	})
+	engineFoot(app, sc)
+}
+
+func engineFoot(app *state.App, sc *composerState) {
+	ui.DynamicOn(func() engineChoiceState { return sc.choice.Get() }, func(c engineChoiceState) {
+		if c.View != "" || !sc.changed(c) {
+			return
+		}
+		other := c.Engine != sc.modelSig.Peek().Engine
+		working := sc.working()
+		name := sc.engineName(c.Engine)
+		note := i18n.T("composer.restartNote")
+		switch {
+		case other:
+			note = strings.ReplaceAll(i18n.T("composer.nextStartNote"), "{engine}", name)
+		case c.Asking:
+			note = i18n.T("composer.nowAsk")
+		case working:
+			note = i18n.T("composer.stillAnswering") + " " + note
+		}
+		ui.Text(note).Style(
+			s.Padding(8, 12, 0, 12), s.FontSize(typeScale(app).Meta), s.LineHeight(1.4),
+			s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+		)
+		if c.Error != "" {
+			ui.Text(c.Error).Style(
+				s.Padding(4, 12, 0, 12), s.FontSize(typeScale(app).Meta),
+				s.TextColor(func() s.Color { return app.Palette.Get().Error }),
+			)
+		}
+		button := func(key, label string, accent bool, run func()) {
+			ui.Button(func() string {
+				if sc.modelBusy.Get() {
+					return i18n.T("composer.restarting")
+				}
+				return label
+			}).Key(key).KeepFocus().Disabled(func() bool { return sc.modelBusy.Get() }).OnClick(run).Style(
+				s.Height(28), s.Padding(0, 12), s.Radius(8), s.FontSize(typeScale(app).Meta), s.BorderWidth(0),
+				s.Background(func() s.Color {
+					if accent {
+						return app.Palette.Get().Accent
+					}
+					return app.Palette.Get().Inset
+				}),
+				s.TextColor(func() s.Color {
+					if accent {
+						return app.Palette.Get().Paper
+					}
+					return app.Palette.Get().Ink
+				}),
+			)
+		}
+		ui.Row().Style(s.Width(s.Fill), s.Padding(8), s.Gap(8), s.Justify(s.End), s.Wrap(true)).Children(func() {
+			switch {
+			case other:
+				button("composer-engine-next", strings.ReplaceAll(i18n.T("composer.nextStart"), "{engine}", name), true, func() { sc.apply("next-start") })
+			case c.Asking && working:
+				button("composer-engine-cancel", i18n.T("composer.cancel"), false, func() {
+					sc.editChoice(func(c *engineChoiceState) { c.Asking = false })
+				})
+				button("composer-engine-now-confirm", i18n.T("composer.nowConfirm"), true, func() { sc.apply("now") })
+			case working:
+				button("composer-engine-now", i18n.T("composer.now"), false, func() {
+					sc.editChoice(func(c *engineChoiceState) { c.Asking = true })
+				})
+				button("composer-engine-after", i18n.T("composer.afterTurn"), true, func() { sc.apply("after-turn") })
+			default:
+				button("composer-engine-apply", i18n.T("composer.apply"), true, func() { sc.apply("after-turn") })
+			}
+		})
+	})
+}
+
+func menuHook(app *state.App, h feature.ComposerHandle, k feature.ComposerKey) bool {
+	if k.Key == 0 || h.Composing != nil && h.Composing() {
+		return false
+	}
+	sc := stateOf(app)
+	sc.handle = h
+	switch {
+	case sc.modeOpen.Peek():
+		options := sc.modeOptions()
+		return listKeys(k, sc.modeCursor, len(options), func() { sc.modeOpen.Set(false) }, func(at int) {
+			sc.modeOpen.Set(false)
+			sc.pickMode(h, options[at])
+		})
+	case sc.contextOpen.Peek():
+		if k.Key == ui.KeyEscape {
+			sc.contextOpen.Set(false)
+			return true
+		}
+	case sc.engineOpen.Peek():
+		rows := sc.pickRows(sc.choice.Peek())
+		return listKeys(k, sc.engineCursor, len(rows), sc.closeChoice, func(at int) { rows[at].Run() })
+	}
+	return false
+}
+
+func listKeys(k feature.ComposerKey, cursor *ui.Signal[int], n int, close func(), pick func(int)) bool {
+	switch k.Key {
+	case ui.KeyEscape:
+		close()
+		return true
+	case ui.KeyDown, ui.KeyUp:
+		if n == 0 {
+			return false
+		}
+		step := 1
+		if k.Key == ui.KeyUp {
+			step = -1
+		}
+		cursor.Set((clampIndex(cursor.Peek(), n) + step + n) % n)
+		return true
+	case ui.KeyEnter, ui.KeyTab:
+		if k.Mods != 0 || n == 0 {
+			return false
+		}
+		pick(clampIndex(cursor.Peek(), n))
+		return true
+	}
+	return false
+}

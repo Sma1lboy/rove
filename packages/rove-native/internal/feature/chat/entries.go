@@ -2,11 +2,15 @@ package chat
 
 import (
 	"strconv"
+	"strings"
 	"time"
 )
 
 func (m *Model) rebuild(s *session) {
 	raws := s.transcript.Entries()
+	if m.chatsAsBot(s.id) {
+		raws = quietFilter(raws)
+	}
 	next := make(map[int]*Entry, len(raws))
 	list := make([]*Entry, 0, len(raws)+len(s.pending))
 	var changed *Entry
@@ -57,15 +61,32 @@ func (m *Model) rebuild(s *session) {
 
 func (m *Model) syncEntries(s *session) {
 	list := make([]*Entry, 0, len(s.baseEntries)+len(s.pending)+len(s.liveEntries))
-	list = append(list, s.baseEntries...)
-	list = append(list, s.pending...)
+	view, screen := s.screenView()
+	from := -1
+	if screen && view.live() {
+		from, _ = scrTail(s.baseEntries, view.Blocks, view.Protocol == "codex")
+	}
+	for _, e := range s.baseEntries {
+		if from < 0 || e.Index < from {
+			list = append(list, e)
+		}
+	}
+	for _, p := range s.pending {
+		if p.Failed || p.sending || !p.waits {
+			list = append(list, p)
+		}
+	}
 	list = append(list, s.liveEntries...)
+	if screen {
+		list = append(list, s.screen.entry)
+	}
 	s.entries = list
 	updateDayLabels(list)
-	updateForkPoints(list)
+	updateForkPoints(list, s.live != nil && s.live.Working)
+	m.armStuck(s)
 }
 
-func updateForkPoints(list []*Entry) {
+func updateForkPoints(list []*Entry, live bool) {
 	if len(list) == 0 {
 		return
 	}
@@ -74,7 +95,7 @@ func updateForkPoints(list []*Entry) {
 	reply := -1
 	for i, e := range list {
 		if e.Ref != "" {
-			if reply >= 0 && turn != "" {
+			if reply >= 0 && turn != "" && !strings.HasPrefix(turn, "@") {
 				want[reply] = turn
 			}
 			turn = e.Ref
@@ -86,7 +107,8 @@ func updateForkPoints(list []*Entry) {
 			reply = i
 		}
 	}
-	if reply >= 0 && turn != "" {
+	// The last reply of a running turn has no fork point yet.
+	if !live && reply >= 0 && turn != "" && !strings.HasPrefix(turn, "@") {
 		want[reply] = turn
 	}
 	for i, e := range list {

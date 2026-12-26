@@ -58,10 +58,16 @@ func chatMarkdownTheme(p theme.Palettes, sz theme.TypeScale) *markdown.Theme {
 
 func (m *Model) setMarkdownTheme() {
 	p := m.app.Palettes.Peek()
+	m.setMarkdown(p)
+}
+
+func (m *Model) setMarkdown(p theme.Palettes) {
 	m.md.Theme = chatMarkdownTheme(p, typeScale(m.app))
+	m.userMD.Theme, m.userMD.CodeBlock, m.userMD.Block = m.md.Theme, m.md.CodeBlock, m.md.Block
+	m.userMD.PreserveLineBreaks = true
 }
 
 func (m *Model) applyPalettes(p theme.Palettes) {
-	m.md.Theme = chatMarkdownTheme(p, typeScale(m.app))
+	m.setMarkdown(p)
 	m.themeGen.Set(m.themeGen.Peek() + 1)
 }

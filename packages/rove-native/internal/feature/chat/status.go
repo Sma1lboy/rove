@@ -15,7 +15,7 @@ import (
 )
 
 func (m *Model) liveStatusVisible() bool {
-	if m.Status.Get() != StatusReady {
+	if st := m.Status.Get(); st == StatusLoading || st == StatusError {
 		return false
 	}
 	lv := m.Live.Get()
@@ -25,26 +25,10 @@ func (m *Model) liveStatusVisible() bool {
 		return false
 	}
 	if lv.Live != nil {
-		if lv.Live.Ask != nil {
-			return false
-		}
-		if lv.Live.Working || lv.Live.Compacting {
-			return true
-		}
+		// Compacting has its own row in the thread.
+		return lv.Live.Ask == nil && lv.Live.Working && !lv.Live.Compacting
 	}
-	for i := len(s.baseEntries) - 1; i >= 0; i-- {
-		e := s.baseEntries[i]
-		if e.Role != "assistant" {
-			continue
-		}
-		for _, t := range e.Tools.Get() {
-			if t.Running {
-				return true
-			}
-		}
-		break
-	}
-	return false
+	return m.runningToolLine(s) != ""
 }
 
 func (m *Model) nowTime() time.Time {
@@ -270,18 +254,6 @@ func (m *Model) statusPlan() string {
 	return fmt.Sprintf(i18n.T("chat.turnPlan"), plan.Done, plan.Total)
 }
 
-func (m *Model) statusTokens() string {
-	lv := m.Live.Get()
-	if lv.ContextUsed <= 0 {
-		return ""
-	}
-	amount := compactTokens(lv.ContextUsed)
-	if lv.ContextWindow > 0 {
-		amount += "/" + compactTokens(lv.ContextWindow)
-	}
-	return fmt.Sprintf(i18n.T("chat.tokenCount"), amount)
-}
-
 func (m *Model) statusStarted(s *session, now time.Time) time.Time {
 	lv := m.Live.Get()
 	if lv.Live != nil && lv.Live.Progress != nil && lv.Live.Progress.StartedAt > 0 {
@@ -332,12 +304,21 @@ func (m *Model) statusQuiet(now time.Time) string {
 func liveStatusRow(app *state.App, m *Model) {
 	now := ui.NewSignal(m.nowTime())
 	tick := startUITicker(time.Second, func() { now.Set(m.nowTime()) })
+	label := func() string {
+		_ = m.Live.Get()
+		_ = m.Entries.Get()
+		// The running step is already on screen right above.
+		if s := m.current(); s != nil && (s.liveToolEntry != nil || m.runningToolLine(s) != "") {
+			return i18n.T("chat.stepAbove")
+		}
+		return m.statusText()
+	}
 	ui.OnCleanup(tick.Close)
 	ui.Row().Key("chat-live-status").Style(
 		s.Width(s.Fill), s.MinHeight(28), s.Gap(8), s.Align(s.Center),
 	).Children(func() {
-		dotsView(app, "chat-live-dots", func() string { return m.statusText() })
-		ui.Text(func() string { return m.statusText() }).Style(
+		dotsView(app, "chat-live-dots", label)
+		ui.Text(label).Style(
 			s.Font("monospace"), s.FontSize(metaSize(app)), s.Grow(1), s.SingleLine(true),
 			s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 		)
@@ -353,14 +334,10 @@ func liveStatusRow(app *state.App, m *Model) {
 				s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 			)
 		}, func() {})
-		ui.Show(func() bool { return m.statusTokens() != "" }, func() {
-			ui.Text(func() string { return m.statusTokens() }).Style(
-				s.Font("monospace"), s.FontSize(metaSize(app)),
-				s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
-			)
-		}, func() {})
 		ui.Show(func() bool { return m.statusElapsed(now.Get()) != "" }, func() {
-			ui.Text(func() string { return m.statusElapsed(now.Get()) }).Style(
+			ui.Text(func() string { return m.statusElapsed(now.Get()) }).Tooltip(func() string {
+				return fmt.Sprintf(i18n.T("chat.turnRan"), m.statusElapsed(now.Get()))
+			}).Style(
 				s.Font("monospace"), s.FontSize(metaSize(app)),
 				s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 			)

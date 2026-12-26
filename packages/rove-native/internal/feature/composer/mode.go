@@ -109,7 +109,7 @@ func modeIconSVG(name string) *ui.SVG {
 }
 
 func (sc *composerState) applyLive(taskID, tab string, live *wireLive, at float64) {
-	if taskID == "" || tab != tabID || taskID != sc.taskID {
+	if taskID == "" || tab != sc.tab() || taskID != sc.taskID {
 		return
 	}
 	info := liveInfoOf(live)
@@ -133,15 +133,16 @@ func (sc *composerState) applyLive(taskID, tab string, live *wireLive, at float6
 func (sc *composerState) subscribeLive(taskID string) {
 	sc.liveSubSeq++
 	seq := sc.liveSubSeq
-	prev := sc.liveTask
-	sc.liveTask = taskID
-	if prev != "" && prev != taskID {
+	prev, prevTab := sc.liveTask, sc.liveTab
+	tab := sc.tab()
+	sc.liveTask, sc.liveTab = taskID, tab
+	if prev != "" && (prev != taskID || prevTab != tab) {
 		old := prev
 		go func() {
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
 			var out json.RawMessage
-			_ = sc.do(ctx, "live.unsubscribe", map[string]any{"taskId": old, "tabId": tabID}, &out)
+			_ = sc.do(ctx, "live.unsubscribe", map[string]any{"taskId": old, "tabId": prevTab}, &out)
 		}()
 	}
 	if taskID == "" || !sc.app.IsOpen() {
@@ -154,14 +155,14 @@ func (sc *composerState) subscribeLive(taskID string) {
 			Live *wireLive `json:"live"`
 			At   float64   `json:"at"`
 		}
-		if err := sc.do(ctx, "live.subscribe", map[string]any{"taskId": taskID, "tabId": tabID}, &reply); err != nil {
+		if err := sc.do(ctx, "live.subscribe", map[string]any{"taskId": taskID, "tabId": tab}, &reply); err != nil {
 			return
 		}
 		sc.dispatch(func() {
 			if seq != sc.liveSubSeq || sc.taskID != taskID {
 				return
 			}
-			sc.applyLive(taskID, tabID, reply.Live, reply.At)
+			sc.applyLive(taskID, tab, reply.Live, reply.At)
 		})
 	}()
 }
@@ -183,17 +184,6 @@ func (sc *composerState) modeDisplay() string {
 		return ""
 	}
 	if want := sc.modeWant.Get(); want != "" {
-		return modeName(want)
-	}
-	return modeName(info.Mode)
-}
-
-func (sc *composerState) modeDisplayPeek() string {
-	info := sc.liveSig.Peek()
-	if info.Mode == "" {
-		return ""
-	}
-	if want := sc.modeWant.Peek(); want != "" {
 		return modeName(want)
 	}
 	return modeName(info.Mode)
@@ -222,11 +212,12 @@ func (sc *composerState) pickMode(h feature.ComposerHandle, modeID string) {
 	sc.modeWantSeq++
 	seq := sc.modeWantSeq
 	sc.modeWant.Set(modeID)
+	tab := sc.tab()
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 		var out json.RawMessage
-		err := sc.do(ctx, "live.control", map[string]any{"taskId": taskID, "tabId": tabID, "op": "mode", "mode": modeID}, &out)
+		err := sc.do(ctx, "live.control", map[string]any{"taskId": taskID, "tabId": tab, "op": "mode", "mode": modeID}, &out)
 		if err == nil {
 			return
 		}
@@ -302,7 +293,7 @@ func modeChip(app *state.App, h feature.ComposerHandle) {
 				return s.Transparent
 			})).Children(func() {
 			ui.Show(func() bool { return sc.modeOpen.Get() }, func() {
-				ui.Icon(modeIconSVG(sc.modeDisplayPeek())).Style(
+				ui.Icon(modeIconSVG(sc.modeDisplay())).Style(
 					s.Width(16), s.Height(16),
 					s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 				)

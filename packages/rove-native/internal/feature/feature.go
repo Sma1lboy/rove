@@ -45,6 +45,9 @@ type ToolData struct {
 	Declined bool
 	Running  bool
 	At       string
+	Waiting  bool // running, but held on the user's answer
+	Plain    bool // a recent step of the running turn, worded plainly
+	Codex    bool // codex rows carry their edits and output
 }
 
 type ToolRenderer struct {
@@ -66,6 +69,10 @@ type ComposerHandle struct {
 	DraftFor             func(taskID string) string
 	SetDraft             func(string)
 	SetDraftFor          func(taskID, text string)
+	DraftForTab          func(taskID, tabID string) string
+	SetDraftForTab       func(taskID, tabID, text string)
+	SendCaptured         func(taskID, tabID, text string, queued bool) bool
+	SkipAsk              func() bool
 	Insert               func(string)
 	InsertFor            func(taskID, text string)
 	InsertForTab         func(taskID, tabID, text string)
@@ -93,7 +100,9 @@ type ComposerKey struct {
 type ComposerControl struct {
 	ID   string
 	View func(app *state.App, h ComposerHandle)
-	End  bool
+	// Attach, unless nil, hears the composer card's events.
+	Attach func(app *state.App, h ComposerHandle, card ui.Element)
+	End    bool
 }
 
 type ComposerArea struct {
@@ -262,6 +271,11 @@ func (r *Registry) Tool(name string) (ToolRenderer, bool) {
 	}
 	for _, tool := range r.tools {
 		if strings.HasSuffix(tool.Name, "__") && strings.HasPrefix(name, tool.Name) {
+			return tool, true
+		}
+	}
+	for _, tool := range r.tools {
+		if tool.Name == "*" {
 			return tool, true
 		}
 	}

@@ -3,6 +3,7 @@ package chat
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strconv"
 	"strings"
 	"time"
@@ -45,6 +46,8 @@ func (m *Model) clearLive(s *session) {
 	s.liveEntries = nil
 	s.liveTextEntry = nil
 	s.liveAskEntry = nil
+	s.liveToolEntry = nil
+	s.liveBusyEntry = nil
 }
 
 func (m *Model) stopLive(s *session, unsubscribe bool) {
@@ -133,6 +136,10 @@ func (m *Model) applyLiveState(s *session, live *bridge.LiveState, at int64) {
 		s.answerErr = ""
 		s.answerSeq++
 		s.questionMoved = false
+		// A new question means what is waiting must not be typed into its menu.
+		if newAsk != "" && s.liveTabID != "" && live != nil && (len(live.FollowUps) > 0 || len(s.stuck()) > 0) {
+			m.liveControl("live.control", map[string]any{"taskId": s.id, "tabId": s.liveTabID, "op": "yield", "id": newAsk}, nil)
+		}
 	}
 	s.live = live
 	s.liveAt = at
@@ -222,7 +229,8 @@ func (m *Model) liveTextFor(s *session) string {
 			combined = settled + "\n\n" + text
 		}
 	}
-	if combined == "" {
+	// A bot with nothing to say types [quiet]; do not show it arriving.
+	if combined == "" || strings.HasPrefix(combined, botQuiet) || strings.HasPrefix(botQuiet, combined) {
 		return ""
 	}
 	needle := squashText(combined)
@@ -254,6 +262,22 @@ func (m *Model) syncLiveEntries(s *session) {
 		} else {
 			s.liveTextEntry = nil
 		}
+		if s.live.Tool != "" && !(s.live.Ask != nil && s.live.Ask.Question) && !s.hasTool(s.live.ToolID) {
+			if s.liveToolEntry == nil {
+				s.liveToolEntry = newEntry("live:tool", "live-tool")
+			}
+			list = append(list, s.liveToolEntry)
+		} else {
+			s.liveToolEntry = nil
+		}
+		if s.live.Compacting {
+			if s.liveBusyEntry == nil {
+				s.liveBusyEntry = newEntry("live:compacting", "live-compacting")
+			}
+			list = append(list, s.liveBusyEntry)
+		} else {
+			s.liveBusyEntry = nil
+		}
 		if s.live.Ask != nil {
 			key := "live:ask:" + s.live.Ask.ID
 			if s.liveAskEntry == nil || s.liveAskEntry.Key != key {
@@ -265,6 +289,20 @@ func (m *Model) syncLiveEntries(s *session) {
 		}
 	}
 	s.liveEntries = list
+}
+
+func (s *session) hasTool(id string) bool {
+	if id == "" {
+		return false
+	}
+	for _, e := range s.baseEntries {
+		for _, t := range e.Tools.Peek() {
+			if t.CallID == id {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func validAskKey(ask *bridge.LiveAsk, key string) bool {
@@ -330,6 +368,7 @@ func (m *Model) AnswerAsk(askID, key string) {
 				} else {
 					s.answerErr = errorText(err)
 				}
+				m.toast(fmt.Sprintf(i18n.Peek("chat.askFailed"), s.answerErr))
 			}
 			m.publish(s)
 		})

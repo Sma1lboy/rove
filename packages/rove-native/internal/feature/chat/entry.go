@@ -57,6 +57,15 @@ type Entry struct {
 	NoticeOpen    *ui.Signal[bool]
 	afterIndex    int
 	once          string
+	at            int64
+	hasAsk        bool
+	// delivered: tab.send accepted it; the transcript may not show it yet.
+	delivered bool
+	// waits: sent mid-turn, listed above the composer until the agent takes it.
+	waits    bool
+	sending  bool
+	cleared  bool
+	followUp string
 }
 
 func toolsEqual(a, b []Tool) bool {

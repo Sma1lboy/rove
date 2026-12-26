@@ -45,6 +45,23 @@ func hasDenyOption(ask *bridge.LiveAsk) bool {
 	return false
 }
 
+func liveToolRow(app *state.App, m *Model) {
+	ui.DynamicOn(func() string {
+		lv := m.Live.Get()
+		if lv.Live == nil {
+			return ""
+		}
+		return fmt.Sprintf("%s\x00%s\x00%d", lv.Live.Tool, lv.Live.ToolID, len(lv.Live.Output))
+	}, func(string) {
+		lv := m.Live.Peek()
+		if lv.Live == nil || lv.Live.Tool == "" {
+			return
+		}
+		name, summary := parseLiveTool(lv.Live.Tool)
+		renderToolItem(app, m, Tool{CallID: lv.Live.ToolID, Name: name, Summary: summary}, false)
+	})
+}
+
 func liveAskRow(app *state.App, m *Model) {
 	lv := m.Live.Get()
 	if lv.Live == nil || lv.Live.Ask == nil {
@@ -56,48 +73,16 @@ func liveAskRow(app *state.App, m *Model) {
 		cur := m.Live.Get()
 		return cur.AnswerPending || cur.Live == nil || cur.Live.Ask == nil || cur.Live.Ask.ID != id
 	}
+	bot := selectedChatsAsBot(app)
+	pad, narrowest, widest := s.Padding(8), s.MinWidth(0), s.Width(s.Fill)
+	if bot {
+		pad, narrowest, widest = s.Padding(12), s.MinWidth(352), s.MaxWidth(560)
+	}
 	ui.Column().Key("chat-ask:"+id).Style(
-		s.Width(s.Fill), s.MarginTop(12), s.Gap(4), s.Padding(8), s.Radius(12),
+		widest, narrowest, s.MarginTop(12), s.Gap(4), pad, s.Radius(12),
 		s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
 		s.Background(func() s.Color { return app.Palette.Get().Inset }),
 	).Children(func() {
-		ui.Row().Style(s.Width(s.Fill), s.Gap(4), s.Align(s.Start)).Children(func() {
-			ui.Box().Style(s.Grow(1), s.Padding(4, 8, 2, 8)).Children(func() {
-				ui.Text(ask.Title).Style(
-					s.FontSize(bodySize(app)), s.FontWeight(s.Semibold), s.LineHeight(1.4),
-					s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
-				)
-			})
-			ui.Show(func() bool { return m.Live.Get().AnswerPending }, func() {
-				ui.Spinner().Label(func() string { return i18n.T("chat.askSending") })
-			}, func() {})
-			if !hasDenyOption(ask) {
-				skipHover := ui.NewSignal(false)
-				ui.Button("").Key("chat-ask-skip:"+id).Label(i18n.T("chat.askSkip")).
-					Tooltip(i18n.T("chat.askSkip")).
-					Disabled(pending).
-					OnHover(skipHover.Set).
-					OnClick(func() { m.AnswerAsk(id, "deny") }).
-					Style(s.Width(24), s.Height(24), s.Padding(0), s.Radius(999), s.BorderWidth(0),
-						s.Background(func() s.Color {
-							if skipHover.Get() {
-								return app.Palette.Get().Hover
-							}
-							return s.Transparent
-						}),
-					).Children(func() {
-					icons.Icon("close").Style(
-						s.Width(14), s.Height(14),
-						s.TextColor(func() s.Color {
-							if skipHover.Get() {
-								return app.Palette.Get().Ink
-							}
-							return app.Palette.Get().Muted
-						}),
-					)
-				})
-			}
-		})
 		if len(ask.Steps) > 0 {
 			ui.Row().Style(
 				s.Width(s.Fill), s.Gap(2), s.Padding(4), s.Radius(12), s.Align(s.Center),
@@ -132,6 +117,43 @@ func liveAskRow(app *state.App, m *Model) {
 				}
 			})
 		}
+		ui.Row().Style(s.Width(s.Fill), s.Gap(4), s.Align(s.Start)).Children(func() {
+			ui.Box().Style(s.Grow(1), s.Padding(4, 8, 2, 8)).Children(func() {
+				ui.Text(ask.Title).Style(
+					s.FontSize(bodySize(app)), s.FontWeight(s.Semibold), s.LineHeight(1.4),
+					s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+				)
+			})
+			ui.Show(func() bool { return m.Live.Get().AnswerPending }, func() {
+				ui.Spinner().Label(func() string { return i18n.T("chat.askSending") })
+			}, func() {})
+			if !hasDenyOption(ask) {
+				skipHover := ui.NewSignal(false)
+				ui.Button("").Key("chat-ask-skip:"+id).Label(i18n.T("chat.askSkip")).
+					Tooltip(i18n.T("chat.askSkip")).
+					Disabled(pending).
+					OnHover(skipHover.Set).
+					OnClick(func() { m.AnswerAsk(id, "deny") }).
+					Style(s.Width(28), s.Height(28), s.Padding(0), s.Radius(999), s.BorderWidth(0),
+						s.Background(func() s.Color {
+							if skipHover.Get() {
+								return app.Palette.Get().Hover
+							}
+							return s.Transparent
+						}),
+					).Children(func() {
+					icons.Icon("close").Style(
+						s.Width(14), s.Height(14),
+						s.TextColor(func() s.Color {
+							if skipHover.Get() {
+								return app.Palette.Get().Ink
+							}
+							return app.Palette.Get().Muted
+						}),
+					)
+				})
+			}
+		})
 		if len(ask.Body) > 0 {
 			ui.Text(strings.Join(ask.Body, "\n")).Selectable().Style(
 				s.Font("monospace"), s.FontSize(metaSize(app)), s.LineHeight(1.45), s.Padding(0, 8, 4, 8),
@@ -139,12 +161,6 @@ func liveAskRow(app *state.App, m *Model) {
 				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 			)
 		}
-		ui.Show(func() bool { return m.Live.Get().AnswerErr != "" }, func() {
-			ui.Text(func() string { return fmt.Sprintf(i18n.T("chat.askFailed"), m.Live.Get().AnswerErr) }).Style(
-				s.FontSize(metaSize(app)), s.Padding(0, 8, 4, 8),
-				s.TextColor(func() s.Color { return app.Palette.Get().Error }),
-			)
-		}, func() {})
 		for i, option := range ask.Options {
 			index := i
 			labelText, best := askOptionLabel(option.Label)
@@ -158,7 +174,7 @@ func liveAskRow(app *state.App, m *Model) {
 				Disabled(pending).
 				OnHover(hovered.Set).
 				OnClick(func() { m.AnswerAsk(id, opt.Key) }).
-				Style(s.Width(s.Fill), s.MinHeight(37), s.Padding(8, 12), s.Radius(8), s.Gap(8), s.Align(s.Start), s.BorderWidth(0),
+				Style(s.Width(s.Fill), s.MinHeight(37), s.Padding(8, 8), s.Radius(8), s.Gap(8), s.Align(s.Start), s.BorderWidth(0),
 					s.Background(func() s.Color {
 						if hovered.Get() {
 							return app.Palette.Get().Hover
@@ -166,6 +182,16 @@ func liveAskRow(app *state.App, m *Model) {
 						return s.Transparent
 					}),
 				).Children(func() {
+				if bot {
+					ui.Box().Style(s.Width(24), s.Height(24), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center), s.Radius(6),
+						s.Background(func() s.Color { return app.Palette.Get().AccentSoft }),
+					).Children(func() {
+						ui.Text(string(rune('A'+index%26))).Style(
+							s.FontSize(metaSize(app)), s.FontWeight(s.Medium),
+							s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+						)
+					})
+				}
 				ui.Column().Style(s.Grow(1), s.Gap(2), s.Align(s.Start)).Children(func() {
 					ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center)).Children(func() {
 						if best {

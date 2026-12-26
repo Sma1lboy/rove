@@ -3,63 +3,97 @@ package chat
 import (
 	"context"
 	"fmt"
-	"time"
-
-	"github.com/egoist/mygo/ui"
+	"slices"
+	"strings"
 
 	"rove-native/internal/i18n"
 )
 
-type forkTaskReply struct {
-	TaskID  string `json:"taskId"`
-	TabID   string `json:"tabId"`
-	Started bool   `json:"started"`
-	Reason  string `json:"reason"`
+type forkReply struct {
+	TaskID       string       `json:"taskId"`
+	TabID        string       `json:"tabId"`
+	Files        string       `json:"files"`
+	Large        *rewindLarge `json:"large"`
+	Conversation rewindPart   `json:"conversation"`
+	Started      bool         `json:"started"`
+	Reason       string       `json:"reason"`
+}
+
+func forkErrorText(err error) string {
+	switch apiCode(err) {
+	case "NOT_CONNECTED", "MACHINE_NO_ANSWER":
+		return i18n.Peek("rewind.forkUnsure")
+	case "TASK_BUSY":
+		return i18n.Peek("rewind.forkBusy")
+	case "ENGINE_UNSUPPORTED", "EARLIER_ENGINE":
+		return i18n.Peek("rewind.forkCannot")
+	}
+	return rewindErrorText(err)
+}
+
+func forkNote(reply forkReply) string {
+	notes := []string{i18n.Peek("rewind.forked")}
+	if !reply.Conversation.Available {
+		notes = append(notes, i18n.Peek("rewind.forkEmpty"))
+	}
+	switch reply.Files {
+	case "now":
+		notes = append(notes, i18n.Peek("rewind.forkNow"))
+	case "shared":
+		notes = append(notes, i18n.Peek("rewind.forkShared"))
+	}
+	if reply.Large != nil {
+		notes = append(notes, fmt.Sprintf(i18n.Peek("rewind.forkLarge"), largeNames(reply.Large)))
+	}
+	return strings.Join(notes, " ")
 }
 
 func (m *Model) ForkEntry(e *Entry) {
-	if e == nil || e.ForkRef == nil || m.Forking.Peek() {
-		return
-	}
-	ref := e.ForkRef.Peek()
-	if ref == "" {
-		return
-	}
 	s := m.current()
-	if s == nil {
+	if s == nil || e == nil || e.ForkRef == nil || e.ForkRef.Peek() == "" {
 		return
 	}
-	args := map[string]any{"taskId": m.taskID, "tabId": s.tabID, "message": ref}
-	if e.Role == "assistant" {
+	tabID, ok := m.ownTab(s)
+	if !ok {
+		return
+	}
+	ref, own := e.ForkRef.Peek(), e.Role == "user"
+	said := saidMessage{text: e.Text.Peek(), files: slices.Clone(e.Attachments)}
+	which := fmt.Sprintf("%s %s %s %t", s.id, tabID, ref, own)
+	st := m.Rewind
+	if st.forking[which] {
+		return
+	}
+	st.forking[which] = true
+	args := map[string]any{"taskId": s.id, "tabId": tabID, "message": ref}
+	if !own {
 		args["through"] = true
 	}
-	m.Forking.Set(true)
-	m.chatToast(i18n.Peek("chat.forking"), "")
+	m.note("chat-fork", i18n.Peek("rewind.forking"), "", 0)
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-		defer cancel()
-		var reply forkTaskReply
-		err := m.do(ctx, "chat.fork", args, &reply)
-		m.app.Post(func() {
-			m.Forking.Set(false)
+		// No deadline: a fork that lands after we gave up would be made twice on retry.
+		var reply forkReply
+		err := m.do(context.Background(), "chat.fork", args, &reply)
+		m.dispatch(func() {
+			delete(st.forking, which)
 			if err != nil {
-				m.chatToast(fmt.Sprintf(i18n.Peek("chat.forkFailed"), err.Error()), "error")
+				m.note("chat-fork", forkErrorText(err), "error", 0)
 				return
 			}
-			if !reply.Started {
-				m.chatToast(fmt.Sprintf(i18n.Peek("chat.forkNotStarted"), reply.Reason), "error")
+			if reply.TaskID == "" {
+				return
+			}
+			if own {
+				m.backInComposer(m.sessionFor(reply.TaskID, reply.TabID), nil, &said)
 			}
 			m.app.RefreshTasks()
-			if reply.TaskID != "" {
-				m.app.Select(reply.TaskID)
+			m.app.Select(reply.TaskID)
+			m.app.SetBootTab(reply.TaskID, reply.TabID)
+			if reply.Started {
+				m.note("chat-fork", forkNote(reply), "info", 0)
+			} else {
+				m.note("chat-fork", fmt.Sprintf(i18n.Peek("rewind.forkNotStarted"), reply.Reason), "error", 0)
 			}
 		})
 	}()
-}
-
-func (m *Model) chatToast(title, typ string) {
-	if m.ctx == nil {
-		return
-	}
-	m.ctx.AddToast(ui.Toast{ID: "chat-fork", Type: typ, Title: title})
 }

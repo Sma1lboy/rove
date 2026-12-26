@@ -2,6 +2,7 @@ package chat
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 
@@ -69,6 +70,15 @@ func entrySearchText(e *Entry) string {
 
 func chatSearchBar(app *state.App, m *Model) {
 	ss := searchFor(m)
+	// A query belongs to the session it was typed in.
+	ui.Watch(func() string {
+		m.Entries.Get()
+		return m.current().key()
+	}, func(key, prev string) {
+		if prev != "" && key != prev {
+			closeSearch(ss)
+		}
+	})
 	ui.Show(ss.open.Get, func() {
 		ui.Row().Style(
 			s.Width(s.Fill), s.Padding(8, 12, 4, 12), s.Gap(8), s.Align(s.Center), s.Justify(s.Center),
@@ -301,7 +311,7 @@ func jumpSearchMatch(m *Model, ss *chatSearchState, matches []*Entry, index int)
 	ss.position.Set(index)
 	ss.focus.Set(matches[index].Key)
 	ss.results.Set(false)
-	ss.scrollIndex.Set(index)
+	ss.scrollIndex.Set(slices.Index(m.Entries.Peek(), matches[index]))
 }
 
 func nextSearchMatch(m *Model, ss *chatSearchState, step int) {

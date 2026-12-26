@@ -53,7 +53,7 @@ type Model struct {
 	post       func(func())
 	request    func(ctx context.Context, op string, args any, out any) error
 	md         markdown.Options
-	sendOnce   func(taskID, text, once string) (bridge.SendReply, error)
+	userMD     markdown.Options
 	subBackoff []time.Duration
 }
 

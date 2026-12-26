@@ -79,23 +79,6 @@ func panel(app *state.App, m *Model) {
 		s.Background(s.Palette.Background),
 	).Children(func() {
 		thread(app, m)
-		ui.Show(func() bool { return m.Live.Get().LiveErr != "" }, func() {
-			ui.Row().Style(s.Width(s.Fill), s.Justify(s.Center)).Children(func() {
-				ui.Column().Style(s.Width(s.Fill), s.MaxWidth(768)).Children(func() {
-					ui.Text(func() string { return i18n.T("chat.liveUnavailable") + m.Live.Get().LiveErr }).Style(
-						s.FontSize(metaSize(app)), s.Padding(4, 12),
-						s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
-					)
-				})
-			})
-		}, func() {})
-		ui.Show(func() bool { return m.liveStatusVisible() }, func() {
-			ui.Row().Style(s.Width(s.Fill), s.Justify(s.Center)).Children(func() {
-				ui.Column().Style(s.Width(s.Fill), s.MaxWidth(768), s.Padding(2, 12, 4, 12)).Children(func() {
-					liveStatusRow(app, m)
-				})
-			})
-		}, func() {})
 		ui.Show(func() bool { return composerVisible(app) }, func() {
 			composer(app, m)
 		}, func() {})

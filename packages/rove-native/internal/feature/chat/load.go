@@ -2,6 +2,8 @@ package chat
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"time"
 
 	"rove-native/internal/bridge"
@@ -35,6 +37,7 @@ func (m *Model) Retry() {
 	m.stopLive(s, true)
 	s.loaded = false
 	s.loading = false
+	s.loadFails = 0
 	s.subErr = ""
 	s.terminal = nil
 	s.status = StatusLoading
@@ -58,8 +61,10 @@ func (m *Model) startLoad(s *session) {
 	s.loading = true
 	s.gen++
 	gen := s.gen
-	s.status = StatusLoading
-	s.errMsg = ""
+	if s.loadFails == 0 {
+		s.status = StatusLoading
+		s.errMsg = ""
+	}
 	m.publish(s)
 	id := s.id
 	tab := s.tabID
@@ -82,12 +87,47 @@ func (m *Model) finishLoad(s *session, gen int, read bridge.TranscriptRead, err 
 	}
 	s.loading = false
 	if err != nil {
-		s.status = StatusError
-		s.errMsg = errorText(err)
+		m.loadFailed(s, gen, err)
+		return
+	}
+	s.loadFails = 0
+	m.applyReadTo(s, read)
+}
+
+func (m *Model) loadFailed(s *session, gen int, err error) {
+	var api *bridge.APIError
+	if errors.As(err, &api) && api.Code == "NOT_CONNECTED" {
+		// reconnect loads it again.
+		s.status = StatusLoading
 		m.publish(s)
 		return
 	}
-	m.applyReadTo(s, read)
+	if permanentSubscribeError(err) {
+		s.status = StatusError
+		s.errMsg = i18n.Peek("chat.loadFailed") + errorText(err)
+		m.publish(s)
+		return
+	}
+	delay := 15 * time.Second
+	if s.loadFails < len(m.subBackoff) {
+		delay = m.subBackoff[s.loadFails]
+	}
+	s.loadFails++
+	if s.loadFails >= 5 {
+		s.status = StatusError
+		s.errMsg = fmt.Sprintf(i18n.Peek("chat.loadRetrying"), errorText(err))
+	}
+	s.loading = true
+	m.publish(s)
+	m.after(delay, func() {
+		if gen != s.gen {
+			return
+		}
+		s.loading = false
+		if !s.detached && m.isCurrent(s) {
+			m.startLoad(s)
+		}
+	})
 }
 
 func (m *Model) applyRead(read bridge.TranscriptRead) {
@@ -107,6 +147,7 @@ func (m *Model) applyReadTo(s *session, read bridge.TranscriptRead) {
 	s.loading = false
 	s.loaded = true
 	s.errMsg = ""
+	s.startedOver = read.StartedOver
 	if read.Source == "terminal" {
 		s.cursor = ""
 		s.older = ""
@@ -118,6 +159,7 @@ func (m *Model) applyReadTo(s *session, read bridge.TranscriptRead) {
 		m.publish(s)
 		if !s.detached {
 			m.subscribe(s)
+			m.startLive(s)
 		}
 		return
 	}
@@ -129,6 +171,10 @@ func (m *Model) applyReadTo(s *session, read bridge.TranscriptRead) {
 		m.clearLive(s)
 		m.rebuild(s)
 		m.publish(s)
+		if !s.detached {
+			m.subscribe(s)
+			m.startLive(s)
+		}
 		return
 	}
 	m.clearLive(s)
@@ -141,12 +187,6 @@ func (m *Model) applyReadTo(s *session, read bridge.TranscriptRead) {
 		s.older = ""
 	}
 	s.status = StatusReady
-	maxIndex := s.transcript.MaxIndex()
-	for _, p := range s.pending {
-		if p.afterIndex < 0 {
-			p.afterIndex = maxIndex
-		}
-	}
 	if m.reconcilePending(s) {
 		m.persistChat()
 	}
@@ -188,6 +228,7 @@ func (m *Model) applyUpdate(ev bridge.TranscriptUpdate) {
 		return
 	}
 	if ev.Reset {
+		s.startedOver = ev.StartedOver
 		m.stopSettle(s)
 		s.transcript = NewTranscript()
 		s.byIndex = map[int]*Entry{}
