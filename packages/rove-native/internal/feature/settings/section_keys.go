@@ -8,7 +8,9 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/i18n"
+	keymap "rove-native/internal/keys"
 	"rove-native/internal/state"
+	"rove-native/internal/theme"
 )
 
 func init() {
@@ -32,27 +34,44 @@ func keysSearch() []searchRow {
 }
 
 func keysSearchModel(m *model) []searchRow {
-	k := keysFor(m)
-	k.ensure()
-	data := k.data.Get()
-	rows := make([]searchRow, 0, len(data.Rows))
-	for _, r := range data.Rows {
-		row := r
-		hint := strings.Join(row.Keys, " / ")
-		if len(row.PrefixKeys) > 0 {
-			if hint != "" {
-				hint += " · "
-			}
-			hint += i18n.T("settings.keys.prefix") + ": " + strings.Join(row.PrefixKeys, " / ")
+	rows := make([]searchRow, 0, len(keymap.DefaultBindings))
+	for _, binding := range keymap.DefaultBindings {
+		if binding.ID == "app.quit" || binding.ID == "view.redraw" {
+			continue
 		}
+		if len(binding.Keys) == 0 && len(binding.PrefixKeys) == 0 {
+			continue
+		}
+		b := binding
 		rows = append(rows, searchRow{
-			id:       "keys.binding:" + row.ID,
-			label:    func() string { return row.ID },
-			hint:     func() string { return hint },
-			keywords: "keybinding shortcut hotkey chord " + row.ID + " " + strings.Join(row.Keys, " ") + " " + strings.Join(row.PrefixKeys, " "),
+			id:       "keys.binding:" + b.ID,
+			label:    func() string { return keymapText(b.DescEN, b.DescZH) },
+			hint:     func() string { return bindingKeysText(b.Keys, b.PrefixKeys) },
+			keywords: "keybinding shortcut hotkey chord " + b.ID + " " + strings.Join(b.Keys, " ") + " " + strings.Join(b.PrefixKeys, " ") + " " + b.DescEN + " " + b.DescZH,
 		})
 	}
 	return rows
+}
+
+func keymapText(en, zh string) string {
+	if i18n.LocalePeek() == "zh" && zh != "" {
+		return zh
+	}
+	if en != "" {
+		return en
+	}
+	return zh
+}
+
+func bindingKeysText(keys, prefixKeys []string) string {
+	parts := make([]string, 0, 2)
+	if len(keys) > 0 {
+		parts = append(parts, strings.Join(keys, " / "))
+	}
+	if len(prefixKeys) > 0 {
+		parts = append(parts, i18n.T("settings.keys.prefix")+": "+strings.Join(prefixKeys, " / "))
+	}
+	return strings.Join(parts, " · ")
 }
 
 func keysView(app *state.App, m *model) {
@@ -69,15 +88,16 @@ func keysView(app *state.App, m *model) {
 }
 
 func keysStatus(app *state.App, k *keysState) {
+	sz := typeScale(app)
 	ui.Column().Style(s.Width(s.Fill), s.Gap(10)).Children(func() {
 		ui.Show(func() bool { return k.loaded.Get() == 0 }, func() {
 			ui.Text(tr("settings.loading")).Style(
-				s.FontSize(13),
+				s.FontSize(sz.Body),
 				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 			)
 		}, func() {
 			ui.Text(func() string { return tf("settings.keys.loadFailed", "error", k.err.Get()) }).Style(
-				s.FontSize(13), s.Wrap(true),
+				s.FontSize(sz.Body), s.Wrap(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Error }),
 			)
 			settingButton(app, "keys-retry", tr("settings.retry"), false, nil, func() {
@@ -90,6 +110,7 @@ func keysStatus(app *state.App, k *keysState) {
 }
 
 func keysBody(app *state.App, m *model, k *keysState) {
+	sz := typeScale(app)
 	keysRecordDialog(app, k)
 	data := func() kbData { return k.data.Get() }
 	prefixName := func() string {
@@ -151,7 +172,7 @@ func keysBody(app *state.App, m *model, k *keysState) {
 						s.TextColor(func() s.Color { return app.Palette.Get().Warning }),
 					)
 					ui.Text(func() string { return warning }).Style(
-						s.FontSize(12), s.Grow(1), s.Wrap(true),
+						s.FontSize(sz.Meta), s.Grow(1), s.Wrap(true),
 						s.TextColor(func() s.Color { return app.Palette.Get().Warning }),
 					)
 				})
@@ -160,25 +181,34 @@ func keysBody(app *state.App, m *model, k *keysState) {
 		settingGroup(app, "settings.keys.warnings", rows...)
 	})
 
-	overridesGroup := settingGroup(app, "settings.keys.overrides", func() {
-		rows := func() []kbRow { return k.data.Get().Rows }
-		ui.Show(func() bool { return len(rows()) == 0 }, func() {
-			ui.Row().Style(s.Width(s.Fill), s.Padding(10, 14)).Children(func() {
-				ui.Text(tr("settings.keys.noOverrides")).Style(
-					s.FontSize(12), s.Wrap(true),
-					s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
-				)
-			})
+	var categoryOrder []string
+	byCategory := map[string][]keymap.Binding{}
+	for _, binding := range keymap.DefaultBindings {
+		if binding.ID == "app.quit" || binding.ID == "view.redraw" {
+			continue
+		}
+		if len(binding.Keys) == 0 && len(binding.PrefixKeys) == 0 {
+			continue
+		}
+		if _, ok := byCategory[binding.Category]; !ok {
+			categoryOrder = append(categoryOrder, binding.Category)
+		}
+		byCategory[binding.Category] = append(byCategory[binding.Category], binding)
+	}
+	for _, category := range categoryOrder {
+		cat := category
+		rows := byCategory[cat]
+		settingGroupTitle(app, func() string {
+			names := keymap.CategoryNames[cat]
+			return keymapText(names[0], names[1])
 		}, func() {
-			ui.For(rows, func(r kbRow) string { return r.ID }, func(r kbRow) {
-				withDivider(app, func() bool {
-					list := k.data.Get().Rows
-					return len(list) == 0 || list[0].ID == r.ID
-				}, func() { keysOverrideRow(app, k, r) })
-			})
+			for i, binding := range rows {
+				b := binding
+				isFirst := i == 0
+				withDivider(app, func() bool { return isFirst }, func() { keysBindingRow(app, k, b) })
+			}
 		})
-	})
-	registerRowRef(app, "keys.overrides", &overridesGroup)
+	}
 
 	ui.DynamicOn(func() string {
 		var parts []string
@@ -197,11 +227,11 @@ func keysBody(app *state.App, m *model, k *keysState) {
 			rows = append(rows, func() {
 				ui.Row().Style(s.Width(s.Fill), s.Padding(10, 14), s.Gap(12), s.Align(s.Center)).Children(func() {
 					ui.Text(func() string { return item.Chord }).Style(
-						s.Font("monospace"), s.FontSize(12),
+						s.Font(theme.MonoFont), s.FontSize(sz.Mono),
 						s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 					)
 					ui.Text(func() string { return item.Kind + ":" + item.Target }).Style(
-						s.Font("monospace"), s.FontSize(12), s.Grow(1), s.SingleLine(true),
+						s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.Grow(1), s.SingleLine(true),
 						s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 					)
 				})
@@ -223,7 +253,88 @@ func keysBody(app *state.App, m *model, k *keysState) {
 	})
 }
 
-func keysOverrideRow(app *state.App, k *keysState, row kbRow) {
+func keysBindingRow(app *state.App, k *keysState, binding keymap.Binding) {
+	findOverride := func() (kbRow, bool) {
+		for _, row := range k.data.Peek().Rows {
+			if row.ID == binding.ID {
+				return row, true
+			}
+		}
+		return kbRow{}, false
+	}
+	prefixName := func() string {
+		if key := k.data.Get().Prefix.keyText(); key != "" {
+			return key
+		}
+		return i18n.T("settings.keys.prefixDisabled")
+	}
+	settingRow(app, "keys.binding:"+binding.ID, func() string {
+		return keymapText(binding.DescEN, binding.DescZH)
+	}, func() string {
+		return tf("settings.keys.defaultKeys", "keys", bindingKeysText(binding.Keys, binding.PrefixKeys))
+	}, func() {
+		ui.Dynamic(func() {
+			override, changed := findOverride()
+			direct := binding.Keys
+			prefixKeys := binding.PrefixKeys
+			if changed {
+				direct = override.Keys
+				prefixKeys = override.PrefixKeys
+			}
+			ui.Row().Style(s.Align(s.Center), s.Gap(6)).Children(func() {
+				ui.Row().Style(s.Width(150), s.Align(s.Center), s.Justify(s.End), s.Gap(2)).Children(func() {
+					if len(direct) > 0 {
+						keys := direct
+						chordChip(app, "keys-record:"+binding.ID+":direct", func() string { return i18n.T("settings.keys.direct") },
+							func() string { return strings.Join(keys, " / ") }, false, func() {
+								k.startRecord(binding.ID, "direct")
+							})
+						if changed {
+							keyClearButton(app, "keys-clear:"+binding.ID+":direct",
+								func() string { return i18n.T("settings.keys.removeBinding") },
+								func() { k.save(binding.ID, "direct", []string{}) })
+						}
+					} else {
+						chordChip(app, "keys-record:"+binding.ID+":direct", tr("settings.keys.unbound"), nil, false, func() {
+							k.startRecord(binding.ID, "direct")
+						})
+					}
+				})
+				ui.Row().Style(s.Width(150), s.Align(s.Center), s.Justify(s.End), s.Gap(2)).Children(func() {
+					if len(prefixKeys) > 0 {
+						keys := prefixKeys
+						chordChip(app, "keys-record:"+binding.ID+":prefix", func() string { return i18n.T("settings.keys.prefix") },
+							func() string {
+								named := make([]string, 0, len(keys))
+								for _, stroke := range keys {
+									named = append(named, prefixName()+" "+stroke)
+								}
+								return strings.Join(named, " / ")
+							}, false, func() {
+								k.startRecord(binding.ID, "prefix")
+							})
+						if changed {
+							keyClearButton(app, "keys-clear:"+binding.ID+":prefix",
+								func() string { return i18n.T("settings.keys.removeBinding") },
+								func() { k.save(binding.ID, "prefix", []string{}) })
+						}
+					} else {
+						chordChip(app, "keys-record:"+binding.ID+":prefix", tr("settings.keys.prefix"), nil, false, func() {
+							k.startRecord(binding.ID, "prefix")
+						})
+					}
+				})
+				if changed {
+					settingButton(app, "keys-reset:"+binding.ID, tr("settings.keys.resetBinding"), false, nil, func() {
+						k.saveReset(binding.ID)
+					})
+				}
+			})
+		})
+	})
+}
+
+func keysOverrideRowLegacy(app *state.App, k *keysState, row kbRow) {
 	prefixName := func() string {
 		if key := k.data.Get().Prefix.keyText(); key != "" {
 			return key
@@ -296,6 +407,7 @@ func keysOverrideRow(app *state.App, k *keysState, row kbRow) {
 }
 
 func chordChip(app *state.App, key string, lead func() string, chord func() string, active bool, onClick func()) {
+	sz := typeScale(app)
 	hovered := ui.NewSignal(false)
 	label := func() string {
 		if lead != nil && chord != nil {
@@ -332,7 +444,7 @@ func chordChip(app *state.App, key string, lead func() string, chord func() stri
 	).OnHover(hovered.Set).OnClick(onClick).Key(key).Role(ui.RoleButton).Label(label).Children(func() {
 		if lead != nil {
 			ui.Text(lead).Style(
-				s.FontSize(11), s.Shrink(0),
+				s.FontSize(sz.Meta), s.Shrink(0),
 				s.TextColor(func() s.Color {
 					if chord == nil {
 						return app.Palette.Get().Ink
@@ -343,7 +455,7 @@ func chordChip(app *state.App, key string, lead func() string, chord func() stri
 		}
 		if chord != nil {
 			ui.Text(chord).Style(
-				s.Font("monospace"), s.FontSize(11.5), s.SingleLine(true), s.Grow(1),
+				s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.SingleLine(true), s.Grow(1),
 				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 			)
 		}
@@ -377,6 +489,7 @@ func keyClearButton(app *state.App, key string, label func() string, onClick fun
 }
 
 func keysRecordDialog(app *state.App, k *keysState) {
+	sz := typeScale(app)
 	ui.Dialog(k.recordOpen, func(panel ui.Element) {
 		panel.Style(
 			s.Width(400), s.MaxWidth(s.Percent(100)), s.Padding(20), s.Gap(12), s.Radius(12),
@@ -402,7 +515,7 @@ func keysRecordDialog(app *state.App, k *keysState) {
 			return true
 		})
 		ui.Text(tr("settings.keys.recordTitle")).Style(
-			s.FontSize(15), s.FontWeight(s.Semibold), s.SingleLine(true),
+			s.FontSize(sz.Title), s.FontWeight(s.Semibold), s.SingleLine(true),
 			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 		)
 		ui.Text(func() string {
@@ -413,16 +526,16 @@ func keysRecordDialog(app *state.App, k *keysState) {
 			}
 			return k.recordID.Get() + " · " + label
 		}).Style(
-			s.Font("monospace"), s.FontSize(12),
+			s.Font(theme.MonoFont), s.FontSize(sz.Mono),
 			s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 		)
 		ui.Text(tr("settings.keys.recordWaiting")).Style(
-			s.FontSize(13), s.Wrap(true),
+			s.FontSize(sz.Body), s.Wrap(true),
 			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 		)
 		ui.Show(func() bool { return k.recordErr.Get() != "" }, func() {
 			ui.Text(func() string { return k.recordErr.Get() }).Style(
-				s.FontSize(12), s.Wrap(true),
+				s.FontSize(sz.Meta), s.Wrap(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Error }),
 			)
 		}, func() {})

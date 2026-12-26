@@ -11,6 +11,7 @@ import (
 	"rove-native/internal/bridge"
 	"rove-native/internal/i18n"
 	"rove-native/internal/state"
+	"rove-native/internal/theme"
 )
 
 func init() {
@@ -178,6 +179,7 @@ func (st *aboutState) checkUpdates(m *model) {
 }
 
 func aboutView(app *state.App, m *model) {
+	sz := typeScale(app)
 	st := aboutFor(m)
 	if c := ui.Current(); c != nil {
 		st.ctx = c
@@ -227,7 +229,7 @@ func aboutView(app *state.App, m *model) {
 					}
 					return "—"
 				}).Style(
-					s.Font("monospace"), s.FontSize(12),
+					s.Font(theme.MonoFont), s.FontSize(sz.Mono),
 					s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 				)
 			})
@@ -236,8 +238,11 @@ func aboutView(app *state.App, m *model) {
 			ui.Show(func() bool { return st.daemon.loaded.Get() == 1 }, func() {
 				settingRow(app, "about.daemon", tr("settings.about.daemon"), func() string {
 					d := st.daemon.data.Get()
-					if d.Stale && d.DaemonVersion != nil && *d.DaemonVersion != "" {
-						return tf("settings.about.daemonStale", "version", *d.DaemonVersion)
+					if d.DaemonVersion != nil && *d.DaemonVersion != "" {
+						if d.Stale {
+							return tf("settings.about.daemonStale", "version", *d.DaemonVersion)
+						}
+						return tf("settings.about.daemonCurrent", "version", *d.DaemonVersion)
 					}
 					return ""
 				}, func() {
@@ -248,7 +253,7 @@ func aboutView(app *state.App, m *model) {
 						}
 						return *d.DaemonVersion
 					}).Style(
-						s.Font("monospace"), s.FontSize(12),
+						s.Font(theme.MonoFont), s.FontSize(sz.Mono),
 						s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 					)
 				})
@@ -266,7 +271,7 @@ func aboutView(app *state.App, m *model) {
 					}
 					return "—"
 				}).Style(
-					s.Font("monospace"), s.FontSize(12),
+					s.Font(theme.MonoFont), s.FontSize(sz.Mono),
 					s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 				)
 			})
@@ -276,15 +281,15 @@ func aboutView(app *state.App, m *model) {
 	ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
 		settingGroup(app, "settings.about.updates",
 			func() {
-				m.selectRow(app, "about.updateChannel", "settings.about.updateChannel", "", "updateChannel", "latest",
+				m.selectRow(app, "about.updateChannel", "settings.about.updateChannel", "settings.about.updateChannelHint", "updateChannel", "latest",
 					func() []string { return []string{"latest", "next", "nightly"} },
 					labelOfT("settings.about.updateChannel_"), nil)
 			},
 			func() {
-				m.toggleRow(app, "about.updateNotify", "settings.about.updateNotify", "", "updateNotify", true)
+				m.toggleRow(app, "about.updateNotify", "settings.about.updateNotify", "settings.about.updateNotifyHint", "updateNotify", true)
 			},
 			func() {
-				settingRow(app, "about.updateCheck", tr("settings.about.check"), nil, func() {
+				settingRow(app, "about.updateCheck", tr("settings.about.check"), tr("settings.about.checkHint"), func() {
 					settingButton(app, "about-check", func() string {
 						if st.checking.Get() {
 							return i18n.T("settings.about.checking")
@@ -298,7 +303,7 @@ func aboutView(app *state.App, m *model) {
 		)
 		ui.Show(func() bool { return st.checkMsg.Get() != "" }, func() {
 			ui.Text(func() string { return st.checkMsg.Get() }).Style(
-				s.FontSize(11.5), s.Padding(0, 14), s.Wrap(true),
+				s.FontSize(sz.Meta), s.Padding(0, 14), s.Wrap(true),
 				s.TextColor(func() s.Color {
 					p := app.Palette.Get()
 					switch st.checkTone.Get() {
@@ -324,15 +329,49 @@ func aboutView(app *state.App, m *model) {
 				}
 				return i18n.T("settings.about.signInHint_" + mode)
 			}, func() {
-				sel := ui.SelectNamed(st.mode, func() []string {
+				ui.Dynamic(func() {
 					modes := st.auth.data.Get().Modes
 					if len(modes) == 0 {
 						modes = []string{"open", "password", "token"}
 					}
-					return modes
-				}, labelOfT("settings.about.signIn_")).Key("about-signin-mode").
-					Label(tr("settings.about.signIn")).Style(selectStyle(app))
-				sel.Disabled(st.busy)
+					ui.Row().Style(
+						s.Background(func() s.Color { return app.Palette.Get().Inset }),
+						s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
+						s.Radius(8), s.Padding(2), s.Gap(2), s.Align(s.Center),
+					).Children(func() {
+						for _, value := range modes {
+							mode := value
+							active := func() bool { return st.mode.Get() == mode }
+							ui.Row().Style(
+								s.Height(24), s.Padding(0, 10), s.Radius(6), s.Align(s.Center), s.Justify(s.Center),
+								s.Cursor(s.CursorPointer),
+								s.Background(func() s.Color {
+									p := app.Palette.Get()
+									if active() {
+										return p.Paper
+									}
+									return s.Transparent
+								}),
+							).OnClick(func() {
+								if !st.busy.Peek() {
+									st.mode.Set(mode)
+								}
+							}).Key("about-signin-mode:" + mode).Role(ui.RoleButton).
+								Label(tr("settings.about.signIn_" + mode)).Children(func() {
+								ui.Text(tr("settings.about.signIn_"+mode)).Style(
+									s.FontSize(sz.Meta), s.SingleLine(true),
+									s.TextColor(func() s.Color {
+										p := app.Palette.Get()
+										if active() {
+											return p.Ink
+										}
+										return p.Muted
+									}),
+								)
+							})
+						}
+					})
+				})
 			})
 			ui.Show(func() bool { return st.mode.Get() == "password" }, func() {
 				cur := func() authStatus { return st.auth.data.Get() }
