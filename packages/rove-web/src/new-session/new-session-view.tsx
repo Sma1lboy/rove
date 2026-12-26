@@ -112,7 +112,7 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
     retry: retryAttachment,
     ready,
     clear,
-  } = useAttachments(model, setError, seed.retryOf ? undefined : ATTACHMENTS_KEY)
+  } = useAttachments(model, seed.retryOf ? undefined : ATTACHMENTS_KEY)
   const early = useLeaveOnOpen(model, seed, clear)
   const area = useRef<HTMLTextAreaElement>(null)
   const grow = useReturnField(useGrow(prompt, area))

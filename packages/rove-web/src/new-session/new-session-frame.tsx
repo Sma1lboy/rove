@@ -80,7 +80,7 @@ export function HandoffComposer({
   const submitting = useRef(false)
   const [error, setError] = useState<string | null>(null)
   const [status, setStatus] = useState<"loading" | "ready" | "failed" | "missing">("loading")
-  const uploads = useAttachments(model, setError, undefined, taskId)
+  const uploads = useAttachments(model, undefined, taskId)
   const { attachments, attach, ready } = uploads
   const scroller = useKeyboardScroll(`${prompt.length}:${attachments.length}`)
   const engine = engines.find((e) => e.id === target && e.ready !== false)

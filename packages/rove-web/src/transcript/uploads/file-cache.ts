@@ -1,3 +1,4 @@
+export const ATTACH = "rove.web.attach."
 const DB_NAME = "rove-attachments"
 const STORE = "pending-files"
 const CHUNK_BYTES = 1024 * 1024
@@ -146,6 +147,35 @@ export async function dropFile(id: string): Promise<void> {
   if (!db) return
   try {
     await dropRows(db, id)
+  } catch {
+  } finally {
+    db.close()
+  }
+}
+
+export async function clearCachedAttachments(): Promise<void> {
+  try {
+    const storage = typeof sessionStorage === "undefined" ? null : sessionStorage
+    if (storage) {
+      const keys: string[] = []
+      if (typeof storage.length === "number" && typeof storage.key === "function") {
+        for (let i = 0; i < storage.length; i++) {
+          const key = storage.key(i)
+          if (key?.startsWith(ATTACH)) keys.push(key)
+        }
+      } else {
+        for (const key of Object.keys(storage)) if (key.startsWith(ATTACH)) keys.push(key)
+      }
+      for (const key of keys) storage.removeItem(key)
+    }
+  } catch {}
+  const db = await openDb()
+  if (!db) return
+  try {
+    const tx = db.transaction(STORE, "readwrite")
+    const done = settled(tx)
+    tx.objectStore(STORE).clear()
+    await done
   } catch {
   } finally {
     db.close()

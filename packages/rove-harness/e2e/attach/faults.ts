@@ -23,7 +23,7 @@ export function attachFaults(): void {
     slowReplyMs: 0,
     dropDoneReply: false,
     corruptDone: "never" as "never" | "once" | "always",
-    failPart: null as { code: string; message: string; fromOffset?: number } | null,
+    failPart: null as { code: string; message: string; fromOffset?: number; name?: string } | null,
     stats: {
       parts: [] as Array<{ id: number; offset: number; done: boolean; upload: string | null; at: number }>,
       corrupted: 0,
@@ -52,7 +52,11 @@ export function attachFaults(): void {
       const args = { ...(frame.args ?? {}) }
       const id = frame.id
       partIds.add(id)
-      if (state.failPart && Number(args.offset ?? 0) >= (state.failPart.fromOffset ?? 0)) {
+      if (
+        state.failPart &&
+        Number(args.offset ?? 0) >= (state.failPart.fromOffset ?? 0) &&
+        (state.failPart.name === undefined || args.name === state.failPart.name)
+      ) {
         const socket = this
         const handler = assigned.get(socket)
         const error = { code: state.failPart.code, message: state.failPart.message }

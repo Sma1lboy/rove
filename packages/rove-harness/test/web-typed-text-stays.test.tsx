@@ -320,7 +320,10 @@ for (const works of [true, false])
     expect(sent).toEqual([])
     await act(async () => settle())
     if (works) await vi.waitFor(() => expect(sent).toHaveLength(1))
-    else await vi.waitFor(() => expect(toasts.get().some((one) => one.text.includes("out of disk space"))).toBe(true))
+    else {
+      await vi.waitFor(() => expect(document.body.textContent).toContain("out of disk space"))
+      expect(toasts.get().some((one) => one.text.includes("out of disk space"))).toBe(false)
+    }
     expect(sent.map((args) => args.prompt)).toEqual(works ? ["match this\n\nfiles[0]: /h/a/shot.txt"] : [])
     await vi.waitFor(() => expect(getDraft(draftKey("T1", tab))).toBe(works ? "" : "match this"))
   })

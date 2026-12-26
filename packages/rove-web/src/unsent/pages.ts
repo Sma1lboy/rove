@@ -1,4 +1,5 @@
 import { currentComputer } from "../machines/computers.ts"
+import { clearCachedAttachments } from "../transcript/uploads/file-cache.ts"
 
 const PREFIX = "rove.unsent."
 export const KEEP_MS = 7 * 24 * 60 * 60_000
@@ -67,6 +68,9 @@ export function forgetPages(of: Machine = currentComputer()): void {
     try {
       sessionStorage.removeItem(OUTBOX)
     } catch {}
+    void clearCachedAttachments()
+    if (typeof window !== "undefined" && typeof window.dispatchEvent === "function")
+      window.dispatchEvent(new Event("rove:attachments-cleared"))
   }
   for (const key of pages()) if ((read(key)?.computer ?? name) === name) disk()?.removeItem(key)
 }

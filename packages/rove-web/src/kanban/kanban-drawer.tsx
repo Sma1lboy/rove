@@ -19,6 +19,7 @@ import { useFormDraft } from "../terminal/composer/form-draft.ts"
 import { composing } from "../terminal/composer/ime.ts"
 import { getDraft } from "../terminal/composer/term-drafts.ts"
 import { type Attachment, AttachmentThumbs, useAttachments } from "../transcript/attachments.tsx"
+import { UploadFailure } from "../transcript/uploads/errors.ts"
 import { closeDialog, toast } from "../ui.ts"
 import { ChipRow } from "../ui/controls/chip-row.tsx"
 import { DialogShell, useSubmit } from "../ui/controls/dialogs.tsx"
@@ -134,7 +135,7 @@ export function IssueDrawer(props: {
   const [placement, setPlacement] = useState<Placement>(PLACEMENTS[0] as Placement)
   const [jump, setJump] = useState(false)
   const { busy, error, submit } = useSubmit()
-  const files = useAttachments(props.model, (message) => toast(message, "error"), `rove.web.attach.${key}`)
+  const files = useAttachments(props.model, `rove.web.attach.${key}`)
   const {
     attachments,
     attach: attachFiles,
@@ -175,7 +176,7 @@ export function IssueDrawer(props: {
       showDone(await readyFiles())
       return readForm(getDraft(key), from).body
     } catch (err) {
-      toast(errorText(err), "error")
+      if (!(err instanceof UploadFailure)) toast(errorText(err), "error")
       return null
     } finally {
       settling.current = false
