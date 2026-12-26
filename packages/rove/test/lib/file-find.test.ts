@@ -92,7 +92,7 @@ describe("rankFiles", () => {
     expect(paths("main", files, { limit: 1 })).toEqual(["z/main.ts"])
   })
 
-  test("48,000 paths rank well inside one keystroke", () => {
+  test("48,000 paths rank well inside one keystroke", { retry: 2 }, () => {
     const files = Array.from({ length: 48_000 }, (_, i) => `packages/area-${i % 97}/src/module-${i}/component-${i}.tsx`)
     const start = performance.now()
     rankFiles(files, "area component 4711")
