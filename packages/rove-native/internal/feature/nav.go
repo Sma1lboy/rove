@@ -11,3 +11,8 @@ func OpenMods(app *state.App, plugin string) {
 	app.ModFocus.Set(plugin)
 	app.Page.Set("mods")
 }
+
+func OpenNewSession(app *state.App, seed state.NewSessionSeed) {
+	app.NewSessionSeed.Set(seed)
+	app.Page.Set("new-session")
+}

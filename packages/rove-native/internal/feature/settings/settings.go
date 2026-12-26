@@ -33,6 +33,15 @@ func View(app *state.App, r *feature.Registry) {
 		topInset = func() float32 { return max(float32(44), bar.Get().Height) }
 	}
 	m.start()
+	ui.Watch(app.PageArg.Get, func(arg, _ string) {
+		if arg == "" || app.Page.Peek() != "settings" {
+			return
+		}
+		if registered[arg] != nil {
+			m.section.Set(arg)
+		}
+		app.PageArg.Set("")
+	})
 	prevSidebar := app.SidebarOpen.Peek()
 	windowed := func() bool {
 		return m.current().str("settingsStyle", "window") != "page"
