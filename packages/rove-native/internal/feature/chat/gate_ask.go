@@ -278,13 +278,14 @@ func gateGroupCard(app *state.App, m *Model, st *gateUI, grp gateGroup) {
 				for i, g := range grp.gates {
 					idx := i
 					gate := g
+					tabLabel := func() string {
+						if _, done := st.answered.Get()[gate.ID]; done {
+							return fmt.Sprintf("✓ %d", idx+1)
+						}
+						return fmt.Sprintf("%d", idx+1)
+					}
 					ui.Button("").Key(fmt.Sprintf("chat-gate-step:%s:%d", grp.key, idx)).
-						Label(func() string {
-							if _, done := st.answered.Get()[gate.ID]; done {
-								return fmt.Sprintf("✓ %d", idx+1)
-							}
-							return fmt.Sprintf("%d", idx+1)
-						}).
+						Label(tabLabel).
 						Disabled(func() bool { return st.pending.Get() != "" }).
 						OnClick(func() { st.view.Set(gate.ID) }).
 						Style(s.MinWidth(28), s.Height(24), s.Padding(0, 8), s.Radius(6),
@@ -301,6 +302,9 @@ func gateGroupCard(app *state.App, m *Model, st *gateUI, grp gateGroup) {
 								}
 								return s.Transparent
 							}),
+						).Children(func() {
+						ui.Text(tabLabel).Style(
+							s.FontSize(12), s.FontWeight(s.Medium),
 							s.TextColor(func() s.Color {
 								if _, done := st.answered.Get()[gate.ID]; done {
 									return app.Palette.Get().Success
@@ -308,6 +312,7 @@ func gateGroupCard(app *state.App, m *Model, st *gateUI, grp gateGroup) {
 								return app.Palette.Get().Muted
 							}),
 						)
+					})
 				}
 			})
 		}
@@ -602,13 +607,16 @@ func owedAnswerCard(app *state.App, m *Model, st *gateUI, gate bridge.GateRow) {
 						}
 						return s.Transparent
 					}),
-					s.TextColor(func() s.Color {
+				).Children(func() {
+				ui.Text(func() string { return i18n.T("chat.gateResend") }).Style(
+					s.FontSize(12), s.TextColor(func() s.Color {
 						if resending() {
 							return app.Palette.Get().Subtle
 						}
 						return app.Palette.Get().Ink
 					}),
 				)
+			})
 		})
 		if gate.Unsure {
 			ui.Text(func() string { return i18n.T("chat.gateMayRepeat") }).Style(
