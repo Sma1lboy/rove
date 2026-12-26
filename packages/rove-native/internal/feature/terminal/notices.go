@@ -9,6 +9,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"rove-native/internal/feature/terminal/tabdata"
 	"rove-native/internal/i18n"
 	"rove-native/internal/state"
 )
@@ -84,68 +85,6 @@ func (p *pane) quoteOverlay(app *state.App) {
 	}, func() {})
 }
 
-func failureLine(f *StartFailure) string {
-	if f == nil {
-		return ""
-	}
-	engine := f.Engine
-	if engine == "" {
-		engine = i18n.Peek("terminal.tabEngine")
-	}
-	key := "terminal.engineFailure." + f.Cause
-	switch f.Cause {
-	case "notInstalled", "signIn", "outdated", "usageLimit", "badCommand", "stopped":
-		return fmt.Sprintf(i18n.T(key), engine)
-	case "unknown":
-		if f.Output != "" {
-			return fmt.Sprintf(i18n.T("terminal.engineFailure.unknown"), engine)
-		}
-		return fmt.Sprintf(i18n.T("terminal.engineFailure.silent"), engine)
-	default:
-		return fmt.Sprintf(i18n.T("terminal.engineFailure.unknown"), engine)
-	}
-}
-
-func (p *pane) noticeColumn(app *state.App) ui.Element {
-	return ui.Column().Style(
-		s.Padding(8, 12), s.Radius(12), s.BorderWidth(1),
-		s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
-		s.Background(func() s.Color { return app.Palette.Get().Menu }),
-		s.Gap(6), s.MaxWidth(s.Percent(100)),
-	)
-}
-
-func (p *pane) failureBar(app *state.App) {
-	ui.DynamicOn(p.Failure.Get, func(f *StartFailure) {
-		if f == nil {
-			return
-		}
-		bar := p.noticeColumn(app)
-		bar.Children(func() {
-			ui.Text(func() string { return failureLine(f) }).Style(
-				s.FontSize(typeScale(app).Meta), s.TextColor(func() s.Color { return app.Palette.Get().Error }),
-			)
-			if f.Output != "" {
-				ui.Text(func() string { return f.Output }).Style(
-					s.Font("monospace"), s.FontSize(typeScale(app).Meta), s.LineHeight(1.35),
-					s.TextColor(func() s.Color { return app.Palette.Get().Muted }), s.MaxWidth(420),
-				)
-			}
-			if p.leaf == "" {
-				row := ui.Row().Style(s.Gap(8), s.Align(s.Center))
-				row.Children(func() {
-					linkButton(app, func() string {
-						if p.Reopening.Get() {
-							return i18n.T("terminal.reopening")
-						}
-						return i18n.T("terminal.retry")
-					}, "terminal-failure-retry", p.Reopen)
-				})
-			}
-		})
-	})
-}
-
 func (p *pane) failNotice(msg string) {
 	if p.closed || p.parked {
 		return
@@ -154,14 +93,19 @@ func (p *pane) failNotice(msg string) {
 }
 
 func (p *pane) resumeQuota() {
+	if p.Resuming.Peek() {
+		return
+	}
+	p.Resuming.Set(true)
 	taskID := p.taskID
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
 		err := p.m.do(ctx, "task.resumeQuota", map[string]any{"taskId": taskID}, nil)
 		p.m.dispatch(func() {
+			p.Resuming.Set(false)
 			if err != nil {
-				p.failNotice(errorText(err))
+				p.failNotice(tabdata.ErrorText(err))
 				return
 			}
 			if p.s != nil {
@@ -231,7 +175,7 @@ func (p *pane) resumeInterrupted(row state.Attention) {
 		err := p.m.do(ctx, "task.resumeInterrupted", args, &reply)
 		p.m.dispatch(func() {
 			if err != nil {
-				p.failNotice(errorText(err))
+				p.failNotice(tabdata.ErrorText(err))
 				return
 			}
 			for _, res := range reply.Results {
@@ -266,10 +210,14 @@ func (p *pane) dismissInterrupted(row state.Attention) {
 		err := p.m.do(ctx, "attention.dismiss", args, nil)
 		p.m.dispatch(func() {
 			if err != nil {
-				p.failNotice(errorText(err))
+				p.failNotice(tabdata.ErrorText(err))
 			}
 		})
 	}()
+}
+
+func (p *pane) interrupted(app *state.App) {
+	ui.Show(func() bool { _, ok := p.interruptedRow(); return ok }, func() { p.interruptedBar(app) }, func() {})
 }
 
 func (p *pane) interruptedBar(app *state.App) {
@@ -293,7 +241,8 @@ func (p *pane) interruptedBar(app *state.App) {
 		}
 		in := row.Interrupted
 		resuming := in.ResumingAt > 0 && float64(time.Now().UnixMilli())-in.ResumingAt < 3*60_000
-		bar := p.noticeColumn(app)
+		bar := noticeColumn(app)
+		bar.Style(s.Margin(4), s.NoShrink(true))
 		bar.Children(func() {
 			ui.Text(func() string { return interruptedText(row) }).Style(
 				s.FontSize(typeScale(app).Meta), s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
@@ -317,6 +266,9 @@ func (p *pane) interruptedBar(app *state.App) {
 					})
 				}
 			})
+			if p.EngineExited.Get() && p.Failure.Get() != nil {
+				p.failureCard(app, p.Failure.Get())
+			}
 		})
 	})
 }

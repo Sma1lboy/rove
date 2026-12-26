@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/transfer"
+
+	"rove-native/internal/feature/terminal/tabdata"
 )
 
 const (
@@ -99,7 +101,7 @@ func (p *pane) uploadFailed(a *active, err error) {
 		if p.closed || p.parked || p.currentActive() != a {
 			return
 		}
-		p.Notice.Set(Notice{Kind: NoticeUploadFailed, Message: errorText(err), Error: true})
+		p.Notice.Set(Notice{Kind: NoticeUploadFailed, Message: tabdata.ErrorText(err), Error: true})
 	})
 }
 

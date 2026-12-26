@@ -14,8 +14,12 @@ type Status struct {
 }
 
 type TabStatus struct {
-	Kind string `json:"kind"`
-	Pane string `json:"pane"`
+	Kind        string  `json:"kind"`
+	Pane        string  `json:"pane"`
+	State       string  `json:"state"`
+	Reason      string  `json:"reason"`
+	Since       float64 `json:"since"`
+	AutoResumes bool    `json:"autoResumes"`
 }
 
 type Engine struct {
@@ -154,6 +158,7 @@ type Attention struct {
 	State        string       `json:"state"`
 	Unread       bool         `json:"unread"`
 	At           float64      `json:"at"`
+	ResumeAt     float64      `json:"resumeAt"`
 	Label        string       `json:"label"`
 	DeliveryID   string       `json:"deliveryId"`
 	AutomationID string       `json:"automationId"`

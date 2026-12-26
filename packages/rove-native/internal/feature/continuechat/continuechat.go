@@ -383,6 +383,7 @@ func (d *dialogState) submitRunAgain(app *state.App, task bridge.TaskRow) {
 }
 
 func Dialogs(app *state.App) {
+	handoffDialog(app)
 	d := stateFor(app)
 	ui.Dialog(d.open, func(panel ui.Element) {
 		mode := d.mode.Get()
