@@ -354,7 +354,7 @@ func routineRow(app *state.App, m *Model, rep RoutinesReply, a Automation, now t
 				s.FontSize(11), s.SingleLine(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 			)
-			dot(app, RoutineLook(last, a.Enabled))
+			routineDots(app, RoutineLook(last, a.Enabled))
 		})
 		sub := []string{repoLabel(m, a.Repo), m.triggerSub(a)}
 		if _, short, ok := routineEngineText(a, m.engineName, i18n.T("routines.engineDefault")); ok && short != "" {
@@ -446,11 +446,19 @@ func routineDetail(app *state.App, m *Model, a Automation) {
 		)
 		toggleKey, toggleLabel := "routines-pause", "routines.pause"
 		if !a.Enabled {
-			toggleLabel = "routines.enable"
+			toggleKey, toggleLabel = "routines-enable", "routines.enable"
 		}
-		pill(app, toggleKey, func() string { return i18n.T(toggleLabel) }, false, func() bool { return busy }, func() {
-			m.ToggleEnabled(a.ID)
+		on := ui.NewSignal(a.Enabled)
+		ui.Watch(on.Get, func(v, prev bool) {
+			if v != prev && v != a.Enabled && !m.BusyKey("toggle:"+a.ID) {
+				m.ToggleEnabled(a.ID)
+			}
 		})
+		sw := ui.Switch(on, "").Key(toggleKey).Label(func() string { return i18n.T(toggleLabel) })
+		if busy {
+			sw = sw.Disabled(true)
+		}
+		sw.Style(s.Disabled(s.Opacity(0.5)))
 		pill(app, "routines-run-now", func() string { return i18n.T("routines.runNow") }, true, func() bool { return busy }, func() {
 			m.RunNow(a.ID)
 		})
@@ -491,7 +499,11 @@ func routineDetail(app *state.App, m *Model, a Automation) {
 			desc := describeSchedule(a.Schedule)
 			ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Wrap(true), s.Align(s.Center)).Children(func() {
 				if desc != "" {
-					ui.Text(desc).Style(s.FontSize(13), s.TextColor(app.Palette.Get().Ink))
+					if a.Script == nil {
+						linkButton(app, "routines-edit-schedule", desc, func() { m.OpenEdit(a) }, app.Palette.Get().Ink)
+					} else {
+						ui.Text(desc).Style(s.FontSize(13), s.TextColor(app.Palette.Get().Ink))
+					}
 				}
 				ui.Text(a.Schedule).Style(s.FontSize(12), s.Font("monospace"), s.TextColor(app.Palette.Get().Muted))
 			})
@@ -637,7 +649,7 @@ func routineDetail(app *state.App, m *Model, a Automation) {
 				oldest := g.Runs[len(g.Runs)-1]
 				ui.Column().Style(s.Width(s.Fill), s.Gap(4), s.Padding(6, 0)).Children(func() {
 					ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center), s.Wrap(true)).Children(func() {
-						dot(app, RoutineLook(run.Status, true))
+						routineDots(app, RoutineLook(run.Status, true))
 						ui.Text(i18n.T("routines.status."+run.Status)).Style(
 							s.FontSize(12), s.FontWeight(s.Medium), s.TextColor(app.Palette.Get().Ink),
 						)
@@ -677,7 +689,7 @@ func (m *Model) previewFor(schedule string) PreviewReply {
 func runRow(app *state.App, m *Model, run Run, now time.Time) {
 	ui.Column().Style(s.Width(s.Fill), s.Gap(2), s.Padding(4, 0)).Children(func() {
 		ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center), s.Wrap(true)).Children(func() {
-			dot(app, RoutineLook(run.Status, true))
+			routineDots(app, RoutineLook(run.Status, true))
 			ui.Text(i18n.T("routines.status."+run.Status)).Style(
 				s.FontSize(12), s.FontWeight(s.Medium), s.TextColor(app.Palette.Get().Ink),
 			)
@@ -773,22 +785,49 @@ func sectionTitle(app *state.App, text string) {
 	)
 }
 
-func dot(app *state.App, look string) {
+func routineDots(app *state.App, look string) {
 	ui.Box().Style(
-		s.Width(6), s.Height(6), s.Radius(999), s.NoShrink(true),
-		s.Background(func() s.Color {
-			p := app.Palette.Get()
-			switch look {
-			case "error":
-				return p.Error
-			case "waiting":
-				return p.Warning
-			case "done":
-				return p.Success
+		s.Width(11), s.Height(11), s.NoShrink(true),
+	).Draw(func(p *ui.Painter, r ui.Rect) {
+		pal := app.Palette.Get()
+		color := pal.Muted
+		switch look {
+		case "error":
+			color = pal.Error
+		case "waiting":
+			color = pal.Warning
+		case "done":
+			color = pal.Success
+		}
+		var lv [9]float32
+		switch look {
+		case "error":
+			for _, i := range []int{0, 4, 8, 2, 6} {
+				lv[i] = 1
 			}
-			return p.Subtle
-		}),
-	)
+		case "waiting":
+			for i := range lv {
+				lv[i] = 1
+			}
+		case "done":
+			for _, i := range []int{3, 7, 5, 2} {
+				lv[i] = 1
+			}
+		default:
+			for _, i := range []int{1, 2, 5, 8, 7, 6, 3, 0} {
+				lv[i] = 0.6
+			}
+		}
+		ox := r.X + (r.W-11)/2
+		oy := r.Y + (r.H-11)/2
+		for i, level := range lv {
+			if level <= 0 {
+				continue
+			}
+			col, row := float32(i%3), float32(i/3)
+			p.Fill(ui.Rect{X: ox + col*4, Y: oy + row*4, W: 3, H: 3}, color.Alpha(level), 1.5)
+		}
+	})
 }
 
 func pill(app *state.App, key string, label func() string, primary bool, disabled func() bool, onClick func()) ui.Element {
