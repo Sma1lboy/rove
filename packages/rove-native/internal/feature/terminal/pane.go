@@ -151,6 +151,7 @@ func ViewLeaf(app *state.App, taskID, tabID, leafID string, focus ...func() bool
 	p := acquirePane(managerFor(app), app, taskID, tabID, leafID, f)
 	ui.OnCleanup(p.park)
 	ui.Watch(app.Palette.Get, func(pal, _ theme.Palette) { p.setPalette(pal) })
+	ui.Watch(app.Prefs.Get, func(prefs, _ state.Prefs) { p.setFont(prefs) })
 	if p.s != nil && tabID != "" {
 		ui.WatchFunc(func() paneSnap { return p.snapshot() }, func(snap, _ paneSnap) { p.apply(snap) }, snapEqual)
 		p.s.refresh(false)
@@ -448,12 +449,8 @@ func (p *pane) openTabLive(tab Tab) {
 		NoExitMessage: true,
 		CopyOnSelect:  myterm.CopyOnSelectClipboard,
 		Theme:         terminalTheme(p.palette),
-		Font: myterm.Font{
-			Family:     "JetBrains Mono, JetBrainsMonoNL Nerd Font, Menlo, monospace",
-			Size:       15,
-			LineHeight: 1.15,
-		},
-		Padding: myterm.Padding{X: -1, Y: -1},
+		Font:          terminalFont(p.app.Prefs.Peek()),
+		Padding:       myterm.Padding{X: -1, Y: -1},
 		OnSearch: func(st myterm.SearchStatus) {
 			if p.closed || p.parked {
 				return
