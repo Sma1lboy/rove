@@ -231,7 +231,10 @@ func TestStripFollowsTabPush(t *testing.T) {
 		}
 		return nil
 	}
-	tt := ui.NewTester(func() { TabStrip(app, "t1", "", nil) }, 360, 120)
+	calls := make(chan string, 4)
+	tt := ui.NewTester(func() {
+		TabStrip(app, "t1", "", func(id string) { calls <- id })
+	}, 360, 120)
 	t.Cleanup(tt.Close)
 	sess := m.session("t1")
 	waitTester(t, tt, func() bool { return sess.Rev.Peek() == 1 }, "initial empty tab fetch")
@@ -242,4 +245,10 @@ func TestStripFollowsTabPush(t *testing.T) {
 	mu.Unlock()
 	m.dispatch(func() { sess.refresh(true) })
 	waitTester(t, tt, func() bool { return tt.HasText("new") }, "fetched tab label")
+	if err := tt.Click("new"); err != nil {
+		t.Fatal(err)
+	}
+	if id := recv(t, calls, "first tab selected"); id != "tab-1" {
+		t.Fatalf("onSelect = %q", id)
+	}
 }
