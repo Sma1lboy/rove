@@ -67,7 +67,14 @@ function ProgressBar({ item }: { item: Thumb }) {
   if (item.state !== "uploading" && item.state !== "waiting" && item.state !== "restoring") return null
   const part = Math.min(1, Math.max(0, item.progress ?? 0))
   return (
-    <span aria-hidden="true" className="absolute right-0 bottom-0 left-0 h-1.5 overflow-hidden bg-control">
+    <span
+      role="progressbar"
+      aria-label={item.detail ? `${item.name} · ${item.detail}` : item.name}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={item.state === "restoring" ? undefined : Math.round(part * 100)}
+      className="absolute right-0 bottom-0 left-0 h-1.5 overflow-hidden bg-control"
+    >
       <span
         style={{ width: `${Math.round(part * 100)}%` }}
         className="block h-full bg-primary transition-[width] duration-200 ease-snap motion-reduce:transition-none"
@@ -79,8 +86,6 @@ function ProgressBar({ item }: { item: Thumb }) {
 function Item(props: { item: Thumb; removeLabel: (name: string) => string; onRemove?: (id: string) => void }) {
   const { item, onRemove } = props
   const [added] = useState(item.pending)
-  const progress = Math.min(1, Math.max(0, item.progress ?? 0))
-  const active = item.state === "uploading" || item.state === "waiting" || item.state === "restoring"
   return (
     <li
       className={`group relative size-14 shrink-0 ${added ? "motion-safe:animate-rise-in" : ""}`}
@@ -90,11 +95,6 @@ function Item(props: { item: Thumb; removeLabel: (name: string) => string; onRem
       <div className="relative">
         <Face {...item} />
         <ProgressBar item={item} />
-        {active && (
-          <span className="pointer-events-none absolute inset-0 grid place-items-center rounded-item bg-control/65 font-mono text-meta font-semibold text-foreground">
-            {item.state === "restoring" ? "…" : `${Math.round(progress * 100)}%`}
-          </span>
-        )}
         {item.state === "failed" && (
           <span className="pointer-events-none absolute inset-0 grid place-items-center rounded-item bg-control/80 text-destructive">
             <Mark is="alert" />

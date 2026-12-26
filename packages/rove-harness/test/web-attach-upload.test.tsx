@@ -261,7 +261,11 @@ test("an uploading thumbnail shows its progress without opening it", async () =>
   await vi.waitFor(() => expect(replies).toHaveLength(1))
   await act(async () => replies[0]?.())
   await vi.waitFor(() => expect(document.body.textContent).toContain("Uploading 33%"))
-  expect(document.querySelector('[data-field="attachments"] li')?.textContent).toContain("33%")
+  const thumb = document.querySelector('[data-field="attachments"] li')
+  expect(thumb?.textContent).not.toContain("%")
+  const bar = thumb?.querySelector('[role="progressbar"]')
+  expect(bar?.getAttribute("aria-valuenow")).toBe("33")
+  expect(bar?.getAttribute("aria-label")).toBe("big.png · Uploading 33%")
   await act(async () => buttonByText("Remove big.png")?.click())
 })
 
