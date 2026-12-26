@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test"
+import { expect, test } from "vitest"
 import { daemonAnswersLately } from "@sma1lboy/rove-core/machines/stdio-forward.ts"
 
 function machine(path: string) {
