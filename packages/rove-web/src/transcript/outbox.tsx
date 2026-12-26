@@ -8,7 +8,7 @@ import { useStore } from "../store.ts"
 import { toast } from "../ui.ts"
 import * as s from "../ui/chat/transcript.ts"
 import { LeftActions, editLeft, removeLeft } from "../unsent/left-notice.tsx"
-import { liveKey } from "./headless-live.ts"
+import { headlessLive, liveKey } from "./headless-live.ts"
 import { MarkdownView } from "./markdown-view.tsx"
 import {
   type Unsent,
@@ -24,6 +24,7 @@ import {
   tip,
   unanswered,
 } from "./outbox-store.ts"
+import { cancelFollowUp, followUpKey, sendFollowUpNow } from "./queue/follow-ups.ts"
 import { type Entry, splitImageRefs } from "./transcript-data.ts"
 import { attachmentRead } from "./transcript-image-store.ts"
 import { ImageRef } from "./transcript-image.tsx"
@@ -173,20 +174,118 @@ export function Outbox({
   ))
 }
 
-export function OutboxWaiting({ model, taskId, tabId }: { model: AppModel; taskId: string; tabId: string }) {
-  const all = useStore(outbox)[liveKey(taskId, tabId)] ?? []
-  const items = all
-    .filter((item) => item.waits && !item.hold && !item.sending && item.failed === undefined)
-    .map((item) => ({ id: String(item.id), ...splitImageRefs(item.text) }))
+interface WaitingRow {
+  readonly id: string
+  readonly text: string
+  readonly images: readonly string[]
+  readonly said: string
+  readonly shared: boolean
+  readonly sending?: boolean
+  readonly localId?: number
+  readonly followUp?: string
+}
+
+export function OutboxWaiting({
+  model,
+  taskId,
+  tabId,
+  onEdit,
+}: {
+  model: AppModel
+  taskId: string
+  tabId: string
+  onEdit?: (item: { id: string; text: string; ask?: string; followUp: string }) => void
+}) {
+  const key = liveKey(taskId, tabId)
+  const all = useStore(outbox)[key] ?? []
+  const live = useStore(headlessLive)[key]
+  const shared = live?.followUpsWaiting
+  const sharedIds = new Set((shared ?? []).map((item) => item.id))
+  const takenIds = new Set((live?.took ?? []).filter((one) => !one.refused).map((one) => one.id))
+  const dropped = all
+    .filter((item) => {
+      const id = followUpKey(item)
+      return (
+        shared !== undefined &&
+        id !== undefined &&
+        (sharedIds.has(id) || takenIds.has(id)) &&
+        !pending.has(item.id) &&
+        !(item.sending === true && item.failed === undefined)
+      )
+    })
+    .map((item) => item.id)
+  const forgot = dropped.join(",")
+  useEffect(() => {
+    if (forgot === "") return
+    const ids = new Set(forgot.split(",").map(Number))
+    edit(key, (items) => items.filter((item) => !ids.has(item.id)))
+  }, [key, forgot])
+  const sendingIds = new Set(
+    all.filter((item) => item.sending === true && item.failed === undefined).map((item) => followUpKey(item)),
+  )
+  const sharedRows: WaitingRow[] = (shared ?? [])
+    .filter((item) => !sendingIds.has(item.id))
+    .map((item) => {
+      const said = splitImageRefs(item.text)
+      return {
+        id: item.id,
+        text: said.text,
+        images: said.images,
+        said: item.text,
+        shared: true,
+        ...(item.sending ? { sending: true } : {}),
+        followUp: item.id,
+      }
+    })
+  const localRows: WaitingRow[] = all
+    .filter(
+      (item) =>
+        item.waits &&
+        !item.hold &&
+        !item.sending &&
+        item.failed === undefined &&
+        (shared === undefined || (!sharedIds.has(followUpKey(item) ?? "") && !takenIds.has(followUpKey(item) ?? ""))),
+    )
+    .map((item) => {
+      const said = splitImageRefs(item.text)
+      return {
+        id: String(item.id),
+        text: said.text,
+        images: said.images,
+        said: item.text,
+        shared: false,
+        localId: item.id,
+      }
+    })
+  const items = [...sharedRows, ...localRows]
   return (
     <QueueRows
       items={items}
       name={t("chatbar.waits")}
-      tag={() => ({ label: t("chatbar.waits"), plain: true })}
+      tag={(item) => ({
+        label: t(item.sending ? "chatbar.queuedSending" : "chatbar.waits"),
+        plain: true,
+      })}
       nowLabel={t("chatbar.sendNow")}
+      editLabel={t("chatbar.queueEdit")}
+      removeLabel={t("chatbar.queueRemove")}
+      canEdit={(item) => item.shared}
+      canRemove={(item) => item.shared}
       onNow={(item) =>
-        void sendNow(model, taskId, tabId, Number(item.id)).catch((err) => toast(sendError(err), "error"))
+        void (
+          item.followUp
+            ? sendFollowUpNow(model, taskId, tabId, item.followUp)
+            : sendNow(model, taskId, tabId, item.localId ?? Number(item.id))
+        ).catch((err) => toast(sendError(err), "error"))
       }
+      onEdit={(item) => {
+        if (!item.followUp) return
+        const match = all.find((one) => followUpKey(one) === item.followUp)
+        onEdit?.({ id: item.followUp, text: item.said, ask: match?.ask, followUp: item.followUp })
+      }}
+      onRemove={(item) => {
+        if (item.followUp) void cancelFollowUp(model, taskId, tabId, item.followUp)
+      }}
       before={(item) =>
         item.images
           .slice(0, 3)

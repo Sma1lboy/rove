@@ -34,6 +34,7 @@ import {
 } from "../../transcript/headless-live.ts"
 import { OutboxWaiting, type SendReply, deliver, sendError } from "../../transcript/outbox.tsx"
 import { usePromptField } from "../../transcript/prompt-field.ts"
+import { cancelFollowUp, putBack } from "../../transcript/queue/follow-ups.ts"
 import { QueueList, reclaimQueued, useQueue } from "../../transcript/queue/queue-list.tsx"
 import { backInComposer } from "../../transcript/rewind/set-aside.ts"
 import { toast } from "../../ui.ts"
@@ -285,13 +286,12 @@ export function TermComposer({
     }
   }
   if (!local || !task) return null
-  const editHeld = async (item: { id: string; text: string; waits?: string }) => {
+  const editHeld = async (item: { id: string; text: string; waits?: string; ask?: string; followUp?: string }) => {
     const aside = item.waits === "aside"
     if (aside) backInComposer(model, taskId, tabId, [item])
-    else if (await queue.cancel(item.id)) {
-      const typed = getDraft(key)
-      setDraft(key, typed.trim() ? `${typed.trimEnd()}\n${item.text}` : item.text)
-    } else return
+    else if (item.followUp ? await cancelFollowUp(model, taskId, tabId, item.followUp) : await queue.cancel(item.id))
+      putBack(taskId, tabId, item.text, item.ask)
+    else return
     flushSync(() => setRescued(true))
     field.current?.focus()
     if (aside) void queue.refresh()
@@ -375,7 +375,7 @@ export function TermComposer({
       menu={picker.menu}
       queue={
         <>
-          {chat && <OutboxWaiting model={model} taskId={taskId} tabId={tabId} />}
+          {chat && <OutboxWaiting model={model} taskId={taskId} tabId={tabId} onEdit={(item) => void editHeld(item)} />}
           <QueueList
             model={model}
             taskId={taskId}

@@ -219,6 +219,7 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
     engine,
     cwd,
     followUpsPath: keptPath,
+    ...(group ? {} : { onFollowUps: (waiting) => live.set({ followUpsWaiting: waiting }) }),
     io,
     live,
     reporter,

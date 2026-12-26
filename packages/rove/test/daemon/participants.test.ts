@@ -185,6 +185,7 @@ describe("participant lifecycle, queueing and revocation", () => {
 
     const bot = setup({ connector: "bot" })
     expect(await list({ taskId: "t1" }, bot.ctx)).toMatchObject({ offered: false })
+    expect(() => invite({ taskId: "t1", name: "Alice", code: "c0", sha256: "s0" }, bot.ctx)).toThrow(ParticipantError)
   })
 
   it("queues busy sends idempotently, isolates takeBack and owner edits, and drops unsent items on revoke", async () => {
@@ -227,6 +228,11 @@ describe("participant lifecycle, queueing and revocation", () => {
       ["owner", ""],
       ["me", "Alice"],
       ["participant", "Bob"],
+    ])
+    expect(queue.rows("t1").map((r) => [r.text, r.by?.name ?? ""])).toEqual([
+      ["Owner first", ""],
+      ["Alice hello", "Alice"],
+      ["Bob note", "Bob"],
     ])
 
     expect(takeBack({ id: bob.id, queueId: bobMsg.id }, ctx)).toEqual({ cancelled: true })

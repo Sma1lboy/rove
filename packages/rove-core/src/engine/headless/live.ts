@@ -31,6 +31,18 @@ export interface HeadlessModeError {
   readonly at: number
 }
 
+export interface HeadlessFollowUp {
+  readonly id: string
+  readonly text: string
+  readonly sending?: true
+}
+
+export interface HeadlessFollowUpAck {
+  readonly token: string
+  readonly ok: boolean
+  readonly reason?: string
+}
+
 export interface HeadlessTaken {
   readonly id: string
   readonly refused?: true
@@ -50,6 +62,8 @@ export interface HeadlessLive {
   readonly sessionId?: string
   readonly followUps?: boolean
   readonly followUpsKept?: boolean
+  readonly followUpsWaiting?: readonly HeadlessFollowUp[]
+  readonly followUpAcks?: readonly HeadlessFollowUpAck[]
   readonly defersCards?: boolean
   readonly took?: readonly HeadlessTaken[]
   readonly compacting?: boolean
@@ -74,7 +88,8 @@ export interface HeadlessLive {
 
 export type HeadlessControl =
   | { readonly op: "follow-up"; readonly id: string; readonly text: string }
-  | { readonly op: "send-now"; readonly id: string }
+  | { readonly op: "send-now"; readonly id: string; readonly token?: string }
+  | { readonly op: "cancel-follow-up"; readonly id: string; readonly token: string }
   | { readonly op: "answer"; readonly id: string; readonly key: string }
   | { readonly op: "reply"; readonly text: string; readonly own?: true; readonly ask?: string }
   | {
