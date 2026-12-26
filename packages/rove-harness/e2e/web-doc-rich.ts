@@ -2,6 +2,7 @@ import { chmod, stat, unlink, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import type { BrowserContext, Locator, Page } from "@playwright/test"
 import { PHONE, WIDE, browser, check, dir, docMenu, editor, mode, onDisk, open, pick, rich, shoot, text, toFiles, toggleMarkdown, until, visit, walk } from "./docs/stand.ts"
+import { toLineEnd } from "./line-end.ts"
 
 const TEXT = "---\nowner: web\n---\n\nPlan\n====\n\nFirst words.\n\n*   one\n*   two\n\nSecond words.\n\n<!-- kept -->\n"
 const bar = (page: Page) => page.locator("[data-text-conflict]").filter({ visible: true })
@@ -16,7 +17,7 @@ async function start(context: BrowserContext, task: string, name: string, phone 
 }
 async function caret(page: Page, words: string): Promise<void> {
   await rich(page).getByText(words).click()
-  await page.keyboard.press("End")
+  await toLineEnd(page)
 }
 
 async function together(context: BrowserContext, A: string, B: string): Promise<void> {
@@ -34,10 +35,13 @@ async function together(context: BrowserContext, A: string, B: string): Promise<
   await rich(one).getByText("Second words. From B.").waitFor()
 
   await Promise.all([one.keyboard.type(" One more from A."), two.keyboard.type(" One more from B.")])
-  await Bun.sleep(4000)
-  const now = (await onDisk("both.md")) ?? ""
-  const merged = now.includes("One more from A.") && now.includes("One more from B.")
-  const asked = (await bar(one).count()) + (await bar(two).count())
+  let [now, merged, asked] = ["", false, 0]
+  await until(async () => {
+    now = (await onDisk("both.md")) ?? ""
+    merged = now.includes("One more from A.") && now.includes("One more from B.")
+    asked = (await bar(one).count()) + (await bar(two).count())
+    return merged || asked === 1
+  }, 20_000)
   check("typing at the same moment either keeps both or asks", merged || asked === 1, { now, asked })
   const shown = [await rich(one).innerText(), await rich(two).innerText()]
   check("and nobody loses words from their own screen", shown[0]?.includes("One more from A.") === true && shown[1]?.includes("One more from B.") === true, shown)

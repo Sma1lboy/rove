@@ -4,6 +4,7 @@ import type { BrowserContext, Page } from "@playwright/test"
 import { killedOnPurpose, pageProcesses } from "./crash/why-stuck.ts"
 import { ENGINE, conflict, end, hand, has, words } from "./cross/page.ts"
 import { PHONE, WIDE, check, dir, editor, home, mode, open, rich, shoot, until, visit, walk } from "./docs/stand.ts"
+import { toLineEnd } from "./line-end.ts"
 import { worktree } from "./tour/seed.ts"
 
 const TYPE_MS = 12_000
@@ -176,7 +177,7 @@ const formatted = (name: string, press: (page: Page) => Promise<(n: number) => P
   }
   const page = await edit()
   await rich(page).getByText("First words.").click()
-  await page.keyboard.press("End")
+  await toLineEnd(page)
   await page.keyboard.type(" ")
   const theirs = TEXT.replace("Plan", AGENT)
   let met = false
