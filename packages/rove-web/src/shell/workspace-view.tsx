@@ -404,7 +404,7 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
               {view === "chat" && selectedTab?.kind === "engine" && (
                 <>
                   <TermComposer
-                    key={selectedTab.id}
+                    key={`${task.id}::${selectedTab.id}`}
                     model={model}
                     taskId={task.id}
                     tabId={selectedTab.id}

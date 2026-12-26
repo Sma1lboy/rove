@@ -55,11 +55,12 @@ export function SendOrStop(props: {
   sendLabel: string
   stopLabel: string
   onStop: () => void
+  animateSwaps?: boolean
 }) {
   const face: SendFace = props.stops ? "stop" : props.ready && props.busy ? "dots" : "send"
-  const last = useRef({ face, swapped: false })
-  if (last.current.face !== face) last.current = { face, swapped: true }
-  const pop = last.current.swapped ? SEND_ICON : ""
+  const last = useRef({ face, animate: false })
+  if (last.current.face !== face) last.current = { face, animate: props.animateSwaps !== false }
+  const pop = last.current.animate ? SEND_ICON : ""
   if (props.stops)
     return (
       <button

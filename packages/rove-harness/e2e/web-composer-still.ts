@@ -19,8 +19,8 @@ type SeenSvg = { opacity: number; scale: string; animations: string[] }
 type Face = {
   id: number
   label: string | null
-  x: number
-  y: number
+  right: number
+  bottom: number
   sx: number
   sy: number
   w: number
@@ -62,8 +62,8 @@ function record(): void {
       faces.push({
         id: id(el),
         label: el.getAttribute("aria-label"),
-        x: Math.round((box.x - (form?.x ?? 0)) * 100) / 100,
-        y: Math.round((box.y - (form?.y ?? 0)) * 100) / 100,
+        right: Math.round(((form?.right ?? 0) - box.right) * 100) / 100,
+        bottom: Math.round(((form?.bottom ?? 0) - box.bottom) * 100) / 100,
         sx: Math.round(box.x * 100) / 100,
         sy: Math.round(box.y * 100) / 100,
         w: Math.round(box.width * 100) / 100,
@@ -96,8 +96,8 @@ const jumped = (frames: readonly Frame[], phone: boolean): string => {
   const at = new Map<number, string>()
   for (const frame of frames)
     for (const face of frame.faces) {
-      const left = phone ? face.x : face.sx
-      const top = phone ? face.y : face.sy
+      const left = phone ? face.right : face.sx
+      const top = phone ? face.bottom : face.sy
       const box = `${left},${top},${face.w},${face.h}`
       const known = at.get(face.id)
       if (known === undefined) at.set(face.id, box)
@@ -112,6 +112,64 @@ const mountIndex = (frames: readonly Frame[]): number => {
   const old = new Set(frames[0].faces.map((face) => face.id))
   return frames.findIndex((frame) => frame.faces.some((face) => !old.has(face.id)))
 }
+
+type RoveDemo = {
+  answer: (op: string) => Record<string, unknown>
+  put: (op: string, value: unknown) => void
+  push: (event: string, data: unknown) => void
+}
+
+const setTaskRunning = (page: Page, taskId: string, running: boolean): Promise<void> =>
+  page.evaluate(
+    ([id, on]) => {
+      const demo = Reflect.get(window, "__roveDemo") as RoveDemo
+      const payload = demo.answer("tasks.subscribe")
+      const tasks = payload.tasks as Record<string, unknown>[]
+      for (const task of tasks) {
+        if (task.id !== id) continue
+        task.tabStatus = {
+          "tab-1": {
+            kind: on ? "running" : "idle",
+            state: on ? "running" : "turn_complete",
+            since: Date.now(),
+            alive: true,
+            restored: false,
+            tracked: true,
+          },
+        }
+      }
+      demo.put("tasks.subscribe", payload)
+      demo.push("tasks", payload)
+    },
+    [taskId, running] as const,
+  )
+
+const setLiveWorking = (page: Page, taskId: string, working: boolean): Promise<void> =>
+  page.evaluate(
+    ([id, on]) => {
+      const demo = Reflect.get(window, "__roveDemo") as RoveDemo
+      demo.push("live.update", {
+        taskId: id,
+        tabId: "tab-1",
+        at: Date.now(),
+        live: on
+          ? {
+              tool: null,
+              ask: null,
+              error: null,
+              compacting: false,
+              mode: "default",
+              text: "",
+              settled: "",
+              working: true,
+            }
+          : null,
+      })
+    },
+    [taskId, working] as const,
+  )
+
+const stopped = (faces: readonly Face[]): boolean => faces.some((face) => face.label === "Stop")
 
 async function watchStill(page: Page, where: string, name: string, act: () => Promise<void>): Promise<void> {
   await page.evaluate(() => {
@@ -240,6 +298,67 @@ async function desktop(): Promise<void> {
     }
   }
   check(where, "send to busy and back still plays the swap pop", swapped)
+
+  await setTaskRunning(page, "B-ALFRED", false)
+  await watchSwitch(page, where, "group chat to an idle bot", go("Alfred"), true)
+  await page.evaluate(() => {
+    window.sendWatch.frames.length = 0
+  })
+  await setLiveWorking(page, "B-ALFRED", true)
+  const arrived = await page
+    .waitForFunction(
+      () => {
+        const seen = window.sendWatch.frames
+        return seen.length >= 12 && seen.at(-1)?.faces.some((face) => face.label === "Stop")
+      },
+      undefined,
+      { timeout: STEP_MS },
+    )
+    .then(
+      () => true,
+      () => false,
+    )
+  const liveFrames = await page.evaluate(() => window.sendWatch.frames)
+  const firstStop = liveFrames.findIndex((frame) => stopped(frame.faces))
+  check(where, "a live state that arrives after opening turns the button into stop", arrived && firstStop >= 0)
+  const late = liveFrames.slice(Math.max(0, firstStop))
+  const lateMove = late.flatMap((frame) => frame.faces.map(moving)).filter(Boolean)[0] ?? ""
+  const lateJump = jumped(late, false)
+  check(where, "the late running state swaps without a pop", lateMove === "", lateMove)
+  check(where, "the late running state does not move the button", lateJump === "", lateJump)
+
+  await setLiveWorking(page, "B-ALFRED", false)
+  await setLiveWorking(page, "B-ALFRED", false)
+  await setTaskRunning(page, "B-ALFRED", false)
+  const textbox = page.locator('[data-tp-part="transcript"] textarea').filter({ visible: true }).first()
+  await textbox.fill("a draft message")
+  await watchSwitch(page, where, "running bot back to an idle one", go("Yuzu"), true)
+  await watchSwitch(page, where, "idle bot with a draft opens", go("Alfred"), true)
+  await page.evaluate(() => {
+    window.sendWatch.frames.length = 0
+  })
+  await setLiveWorking(page, "B-ALFRED", true)
+  const drafted = await page
+    .waitForFunction(
+      () => {
+        const seen = window.sendWatch.frames
+        return seen.length >= 12 && seen.at(-1)?.faces.some((face) => face.label === "Stop")
+      },
+      undefined,
+      { timeout: STEP_MS },
+    )
+    .then(
+      () => true,
+      () => false,
+    )
+  const draftFrames = await page.evaluate(() => window.sendWatch.frames)
+  const draftStop = draftFrames.findIndex((frame) => stopped(frame.faces))
+  check(where, "a late live state adds the stop beside a draft", drafted && draftStop >= 0)
+  const draftLate = draftFrames.slice(Math.max(0, draftStop))
+  const draftMove = draftLate.flatMap((frame) => frame.faces.map(moving)).filter(Boolean)[0] ?? ""
+  const draftJump = jumped(draftLate, false)
+  check(where, "the late stop beside a draft does not pop", draftMove === "", draftMove)
+  check(where, "the late stop beside a draft leaves the send button in place", draftJump === "", draftJump)
   await context.close()
 }
 
@@ -252,6 +371,9 @@ async function phone(): Promise<void> {
   const page = await context.newPage()
   page.setDefaultTimeout(STEP_MS)
   await page.addInitScript(record)
+  await page.addInitScript(() => {
+    localStorage.setItem("rove.web.phoneView", JSON.stringify({ "B-W1::tab-1": "chat", "B-W2::tab-1": "chat" }))
+  })
   await page.goto(`${site.origin}/demo.html?bots`)
   await page.getByText("payments-api").first().waitFor()
   const where = "phone"
@@ -266,6 +388,12 @@ async function phone(): Promise<void> {
   await watchSwitch(page, where, "list to a group chat", press("Release planning"), true)
   await watchSwitch(page, where, "group chat back to the list", press("Back to the list"), false)
   await watchSwitch(page, where, "list to the bot chat again", press("Alfred"), true)
+  await watchSwitch(page, where, "bot chat back to the list for sessions", press("Sessions"), false)
+  await watchSwitch(page, where, "list to a running session chat", press("Fix flaky refund webhook test"), true)
+  await watchSwitch(page, where, "running session back to the list", press("Sessions"), false)
+  await watchSwitch(page, where, "list to an idle session chat", press("Bump stripe SDK to 19"), true)
+  await watchSwitch(page, where, "idle session back to the list", press("Sessions"), false)
+  await watchSwitch(page, where, "list to the running session chat again", press("Fix flaky refund webhook test"), true)
   await context.close()
 }
 
