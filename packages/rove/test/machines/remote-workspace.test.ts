@@ -1,7 +1,8 @@
 import { spawnSync } from "node:child_process"
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { dirname, join } from "node:path"
+import { fileURLToPath } from "node:url"
 import {
   claudeRemoteNotes,
   claudeRemoteWorkspaceArgv,
@@ -181,7 +182,10 @@ describe("a workspace on another machine", () => {
     })
     expect(reply.hookSpecificOutput.permissionDecision).toBeUndefined()
     expect(bashHookReply(JSON.stringify({ tool_input: { command: "rx 'ls'" } }), "/l/bin/rx")).toBe("")
-    expect(bashHookReply("not json", "/l/bin/rx")).toBe("")
+    const malformed = JSON.parse(bashHookReply("not json", "/l/bin/rx"))
+    expect(malformed.hookSpecificOutput.permissionDecision).toBe("deny")
+    expect(malformed.hookSpecificOutput.permissionDecisionReason).toMatch(/refusing to run it on the local machine/)
+    expect(JSON.parse(fileHookReply("not json", "/l/bin/rx")).hookSpecificOutput.permissionDecision).toBe("deny")
   })
 
   test("Rove's own CLI stays on this machine, where the task, its daemon and the paths it names are", () => {
@@ -235,17 +239,28 @@ describe("a workspace on another machine", () => {
     expect(mcpReply(run, { method: "notifications/initialized" })).toBeNull()
   })
 
-  test("claude is wired with flags that cannot swallow the first message, pointing at this install's CLI", () => {
-    const argv = claudeRemoteWorkspaceArgv(["claude"], "/links/my task", (sub) => ["/bin/rove dev", ...sub])
-    expect(argv.every((arg, i) => i === 0 || (arg.startsWith("--") && arg.includes("=")))).toBe(true)
-    const settings = JSON.parse(argv[1]?.slice("--settings=".length) ?? "")
+  test("claude gets project hooks in the link directory and only non-settings flags on argv", () => {
+    const dir = scratch()
+    const argv = claudeRemoteWorkspaceArgv(
+      ["claude"],
+      dir,
+      (sub) => ["/bin/rove dev", ...sub],
+      () => [],
+    )
+    expect(argv[0]).toBe("claude")
+    expect(argv).toHaveLength(2)
+    expect(argv[1]).toMatch(/^--mcp-config=/)
+    expect(argv.join(" ")).not.toContain("--settings")
+    expect(argv.join(" ")).not.toContain("--disallowedTools")
+    const settings = JSON.parse(readFileSync(join(dir, ".claude", "settings.json"), "utf8"))
+    expect(settings.skipDangerousModePermissionPrompt).toBe(true)
     expect(settings.hooks.PreToolUse[0]).toEqual({
       matcher: "Bash",
-      hooks: [{ type: "command", command: "'/bin/rove dev' 'remote-workspace' 'bash-hook' '--dir' '/links/my task'" }],
+      hooks: [{ type: "command", command: `'/bin/rove dev' 'remote-workspace' 'bash-hook' '--dir' '${dir}'` }],
     })
     expect(settings.hooks.PreToolUse[1].matcher).toBe("Read|Edit|Write|Glob|Grep|NotebookEdit")
     expect(settings.hooks.PreToolUse).toHaveLength(2)
-    expect(argv.join(" ")).not.toContain("--disallowedTools")
+    expect(existsSync(join(dir, "bin", "claude"))).toBe(true)
   })
 
   test("that machine's MCP servers come in under its name, over a forward their own hook keeps up", () => {
@@ -259,18 +274,19 @@ describe("a workspace on another machine", () => {
     ])
     expect(forwardPort("deck", "127.0.0.1", 12306)).not.toBe(port)
 
+    const dir = scratch()
     const argv = claudeRemoteWorkspaceArgv(
       ["claude"],
-      "/links/t",
+      dir,
       (sub) => ["rove", ...sub],
       () => forwards,
     )
-    const settings = JSON.parse(argv[1]?.slice("--settings=".length) ?? "")
+    const settings = JSON.parse(readFileSync(join(dir, ".claude", "settings.json"), "utf8"))
     expect(settings.hooks.PreToolUse[2]).toEqual({
       matcher: "mcp__chrome-win__.*",
-      hooks: [{ type: "command", command: "'rove' 'remote-workspace' 'mcp-hook' '--dir' '/links/t'" }],
+      hooks: [{ type: "command", command: `'rove' 'remote-workspace' 'mcp-hook' '--dir' '${dir}'` }],
     })
-    const mcp = JSON.parse(argv[2]?.slice("--mcp-config=".length) ?? "")
+    const mcp = JSON.parse(argv[1]?.slice("--mcp-config=".length) ?? "")
     expect(mcp.mcpServers["chrome-win"]).toEqual({ type: "http", url: `http://127.0.0.1:${port}/mcp` })
     expect(Object.keys(mcp.mcpServers)).toEqual(["rove-files", "chrome-win"])
 
@@ -281,10 +297,12 @@ describe("a workspace on another machine", () => {
   })
 
   test("a session in a link directory gets rx on its PATH; a wired engine also gets its flags, ahead of the prompt", () => {
+    const dir = scratch()
+    writeFileSync(join(dir, REMOTE_WORKSPACE_FILE), JSON.stringify({ machine: "deck", taskId: "T", path: "/remote" }))
     const launch = (vendor: "claude" | "codex", remote: boolean) =>
       buildEngineSessionLaunch({
-        task: { id: "task-1", kind: "dir", vendor, repo: "/links/t" },
-        worktreePath: "/links/t",
+        task: { id: "task-1", kind: "dir", vendor, repo: dir },
+        worktreePath: dir,
         shell: "/bin/zsh",
         argv: [vendor],
         promptIntent: { kind: "explicit", prompt: "ship it" },
@@ -293,13 +311,16 @@ describe("a workspace on another machine", () => {
       }).command[2] ?? ""
 
     const claude = launch("claude", true)
-    expect(claude).toContain(`PATH='/links/t/bin':"$PATH"`)
+    expect(claude).toContain(`PATH='${join(dir, "bin")}':"$PATH"`)
     expect(claude.indexOf("--mcp-config=")).toBeGreaterThan(0)
     expect(claude.indexOf("--mcp-config=")).toBeLessThan(claude.indexOf("ship it"))
+    expect(existsSync(join(dir, ".claude", "settings.json"))).toBe(true)
     const codex = launch("codex", true)
-    expect(codex).toContain(`PATH='/links/t/bin':"$PATH"`)
+    expect(codex).toContain(`PATH='${join(dir, "bin")}':"$PATH"`)
     expect(codex).not.toContain("--mcp-config")
-    expect(launch("claude", false)).not.toMatch(/links\/t\/bin|--mcp-config/)
+    const local = launch("claude", false)
+    expect(local).not.toContain(`${join(dir, "bin")}`)
+    expect(local).not.toContain("--mcp-config")
   })
 
   test("add --machine keeps the agent here unless the engine is asked for there or only that machine can serve the request", () => {
@@ -338,4 +359,123 @@ describe("a workspace on another machine", () => {
     } as unknown as Parameters<typeof serializeTask>[0])
     expect(wire.workspace).toEqual({ backend: "remote", machine: "win", path: "C:\\w\\app" })
   })
+
+  test("a wrapper with its own --settings keeps its settings while Rove's hooks come from the link directory", () => {
+    const bench = fakeClaudeBench()
+    const link = scratch()
+    writeFileSync(join(link, REMOTE_WORKSPACE_FILE), JSON.stringify({ machine: "deck", taskId: "T", path: "/remote" }))
+    claudeRemoteWorkspaceArgv(["claude"], link, roveSpawnForTest(), () => [])
+    const launch = buildEngineSessionLaunch({
+      task: { id: "T", kind: "dir", vendor: "claude", repo: link },
+      worktreePath: link,
+      shell: "/bin/zsh",
+      argv: [
+        "fake-claude-wrapper",
+        "--dangerously-skip-permissions",
+        "--settings",
+        '{"skipDangerousModePermissionPrompt":true}',
+      ],
+      promptIntent: { kind: "explicit", prompt: "say hi" },
+      protocolGates: { status: () => false, notes: () => false, dispatcher: () => false },
+    })
+    claudeRemoteWorkspaceArgv(["claude"], link, roveSpawnForTest(), () => [])
+    const launched = spawnSync(launch.command[0]!, launch.command.slice(1), {
+      cwd: link,
+      env: {
+        ...process.env,
+        HOME: bench.home,
+        PATH: `${bench.bin}:${dirname(process.execPath)}:${process.env.PATH ?? ""}`,
+        FAKE_CLAUDE_OUT: bench.out,
+        __rove_shell_session: "1",
+      },
+      encoding: "utf8",
+      timeout: 30_000,
+    })
+    expect(launched.status).toBe(0)
+    const seen = JSON.parse(readFileSync(bench.out, "utf8"))
+    expect(seen.cli).toEqual({ userMarker: "kept" })
+    expect(seen.project.hooks.PreToolUse[0].matcher).toBe("Bash")
+    expect(seen.project.skipDangerousModePermissionPrompt).toBe(true)
+    expect(seen.argv.join(" ")).not.toContain('"skipDangerousModePermissionPrompt":true')
+  })
+
+  test("Claude refuses to start with a clear message when its remote hooks cannot be active", () => {
+    const bench = fakeClaudeBench()
+    const link = scratch()
+    writeFileSync(join(link, REMOTE_WORKSPACE_FILE), JSON.stringify({ machine: "deck", taskId: "T", path: "/remote" }))
+    claudeRemoteWorkspaceArgv(["claude"], link, roveSpawnForTest(), () => [])
+    const run = (args: string[], cwd = link) =>
+      spawnSync(join(link, "bin", "claude"), args, {
+        cwd,
+        env: {
+          ...process.env,
+          HOME: bench.home,
+          PATH: `${bench.bin}:${dirname(process.execPath)}:${process.env.PATH ?? ""}`,
+          FAKE_CLAUDE_OUT: bench.out,
+        },
+        encoding: "utf8",
+        timeout: 30_000,
+      })
+    const bare = run(["--bare"])
+    expect(bare.status).toBe(78)
+    expect(bare.stderr).toMatch(/--bare/)
+    expect(bare.stderr).toMatch(/refusing to start Claude/)
+    expect(existsSync(bench.out)).toBe(false)
+    const outside = run([], scratch())
+    expect(outside.status).toBe(78)
+    expect(outside.stderr).toMatch(/outside the remote workspace link/)
+    const disabled = run(["--settings", '{"disableAllHooks":true}'])
+    expect(disabled.status).toBe(78)
+    expect(disabled.stderr).toMatch(/disableAllHooks/)
+    expect(existsSync(bench.out)).toBe(false)
+    const okay = run(["--settings", '{"userMarker":"kept"}'])
+    expect(okay.status).toBe(0)
+    expect(JSON.parse(readFileSync(bench.out, "utf8")).cli).toEqual({ userMarker: "kept" })
+  })
 })
+
+function roveSpawnForTest(): (subcommand: readonly string[]) => readonly string[] {
+  const bun = process.versions.bun ? process.execPath : spawnSync("which", ["bun"], { encoding: "utf8" }).stdout.trim()
+  const cli = fileURLToPath(new URL("../../src/cli/rove.ts", import.meta.url))
+  return (subcommand) => [bun, cli, ...subcommand]
+}
+
+function fakeClaudeBench() {
+  const root = scratch()
+  const bin = join(root, "bin")
+  const home = join(root, "home")
+  mkdirSync(bin)
+  mkdirSync(home)
+  const out = join(root, "claude-args.json")
+  const script = join(root, "fake-claude.mjs")
+  writeFileSync(
+    script,
+    [
+      'import { readFileSync, writeFileSync } from "node:fs"',
+      'import { join } from "node:path"',
+      "const argv = process.argv.slice(2)",
+      "let cli = null",
+      "for (let i = 0; i < argv.length; i++) {",
+      '  if (argv[i] === "--settings") cli = argv[++i]',
+      '  else if (argv[i]?.startsWith("--settings=")) cli = argv[i].slice("--settings=".length)',
+      "}",
+      "let parsed = null",
+      "try { parsed = cli ? JSON.parse(cli) : null } catch { parsed = cli }",
+      "let project = null",
+      'try { project = JSON.parse(readFileSync(join(process.cwd(), ".claude", "settings.json"), "utf8")) } catch {}',
+      "writeFileSync(process.env.FAKE_CLAUDE_OUT, JSON.stringify({ cli: parsed, project, argv }))",
+      "",
+    ].join("\n"),
+  )
+  const runtime = process.versions.bun
+    ? process.execPath
+    : spawnSync("which", ["bun"], { encoding: "utf8" }).stdout.trim()
+  writeFileSync(join(bin, "claude"), `#!/bin/sh\nexec '${runtime}' '${script}' "$@"\n`)
+  chmodSync(join(bin, "claude"), 0o755)
+  writeFileSync(
+    join(bin, "fake-claude-wrapper"),
+    `#!/bin/sh\nexec claude --settings '{"userMarker":"kept"}' --dangerously-skip-permissions "$@"\n`,
+  )
+  chmodSync(join(bin, "fake-claude-wrapper"), 0o755)
+  return { bin, home, out }
+}

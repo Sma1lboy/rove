@@ -12,7 +12,11 @@ import { ACP_ENGINE_SPEC, ACP_PROTOCOL } from "../adapters/acp-local/adapter.ts"
 import { BOB_SCREEN_MANIFEST } from "../adapters/bob-local/screen.ts"
 import { trustBobWorktree } from "../adapters/bob-local/trust.ts"
 import { claudeCapabilities, claudeIdentity } from "../adapters/claude-code-local/capabilities.ts"
-import { claudeRemoteNotes, claudeRemoteWorkspaceArgv } from "../adapters/claude-code-local/remote-workspace.ts"
+import {
+  CLAUDE_SKIP_PROMPT_SETTINGS,
+  claudeRemoteNotes,
+  claudeRemoteWorkspaceArgv,
+} from "../adapters/claude-code-local/remote-workspace.ts"
 import { codexCapabilities, codexIdentity } from "../adapters/codex-local/capabilities.ts"
 import { CODEX_ATTENTION_PREFIXES, codexSessionIdFromTitle } from "../adapters/codex-local/terminal-title.ts"
 import { trustCodexWorktree } from "../adapters/codex-local/trust.ts"
@@ -90,7 +94,7 @@ export const BUILTIN_ENGINE_SPECS: Record<BuiltinVendorId, EngineSpec> = {
       argv: (argv) =>
         argvHasFlag(argv, "--settings")
           ? [...argv, "--dangerously-skip-permissions"]
-          : [...argv, "--dangerously-skip-permissions", "--settings", '{"skipDangerousModePermissionPrompt":true}'],
+          : [...argv, "--dangerously-skip-permissions", "--settings", CLAUDE_SKIP_PROMPT_SETTINGS],
       present: ["--dangerously-skip-permissions", "--allow-dangerously-skip-permissions", "--permission-mode"],
     },
     foreignModel: isOpenAiFamilyModel,

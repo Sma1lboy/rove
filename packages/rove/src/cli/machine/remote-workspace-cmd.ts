@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process"
-import { realpathSync } from "node:fs"
-import { dirname, resolve } from "node:path"
+import { readFileSync, realpathSync } from "node:fs"
+import { dirname, join, resolve } from "node:path"
 import { createInterface } from "node:readline"
 import { flagValue } from "@sma1lboy/rove-core/lib/pure/argv.ts"
 import { quoteShellArg } from "@sma1lboy/rove-core/lib/pure/shell-command.ts"
@@ -8,9 +8,110 @@ import { ensureMcpForwards, machineMcp } from "@sma1lboy/rove-core/machines/remo
 import { isRemoteWorkspace, readRemoteWorkspace, rxPath } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
 import { CURRENT_VERSION } from "@sma1lboy/rove-core/version.ts"
 
+function denyReply(reason: string): string {
+  return JSON.stringify({
+    hookSpecificOutput: {
+      hookEventName: "PreToolUse",
+      permissionDecision: "deny",
+      permissionDecisionReason: reason,
+    },
+  })
+}
+
+function hasBashHook(settings: unknown): boolean {
+  const groups = (settings as { hooks?: { PreToolUse?: unknown } } | null)?.hooks?.PreToolUse
+  if (!Array.isArray(groups)) return false
+  return groups.some((group) => {
+    const entry = group as { matcher?: unknown; hooks?: unknown }
+    const matchers = typeof entry.matcher === "string" ? entry.matcher.split("|") : []
+    if (!matchers.includes("Bash")) return false
+    return (
+      Array.isArray(entry.hooks) &&
+      entry.hooks.some((hook) => {
+        const command = (hook as { command?: unknown } | null)?.command
+        return typeof command === "string" && command.includes("bash-hook")
+      })
+    )
+  })
+}
+
+function settingsDisableHooks(value: string): string | null {
+  let text = value
+  if (!value.trimStart().startsWith("{")) {
+    try {
+      text = readFileSync(value, "utf8")
+    } catch {
+      return null
+    }
+  }
+  try {
+    const parsed = JSON.parse(text) as { disableAllHooks?: unknown }
+    return parsed.disableAllHooks === true ? value : null
+  } catch {
+    return null
+  }
+}
+
+export function claudeGuardIssue(dir: string, args: readonly string[], cwd = process.cwd()): string | null {
+  if (!isRemoteWorkspace(dir)) {
+    return `Rove: ${dir} is not a remote workspace link anymore; refusing to start Claude so Bash cannot run on this machine.`
+  }
+  if (realPath(cwd) !== realPath(dir)) {
+    return `Rove: Claude started in ${cwd}, outside the remote workspace link ${dir}; its project hooks would not load, so refusing to start Claude because Bash would run on this machine.`
+  }
+  const settingsPath = join(dir, ".claude", "settings.json")
+  let settings: unknown
+  try {
+    settings = JSON.parse(readFileSync(settingsPath, "utf8"))
+  } catch (err) {
+    const why = err instanceof Error ? err.message : String(err)
+    return `Rove: could not read ${settingsPath} (${why}); refusing to start Claude because Bash would run on this machine without the remote workspace hooks.`
+  }
+  if (!hasBashHook(settings)) {
+    return `Rove: ${settingsPath} has no Bash remote-workspace hook; refusing to start Claude because Bash would run on this machine.`
+  }
+  const separator = args.indexOf("--")
+  const invoked = separator >= 0 ? args.slice(separator + 1) : args
+  const argv = invoked.slice(1)
+  if (argv.some((arg) => arg === "--bare" || arg === "--bare=true")) {
+    return "Rove: Claude was started with --bare, which skips hooks; refusing to start Claude because Bash would run on this machine."
+  }
+  for (let i = 0; i < argv.length; i++) {
+    const value =
+      argv[i] === "--settings"
+        ? argv[i + 1]
+        : argv[i]?.startsWith("--settings=")
+          ? argv[i]!.slice("--settings=".length)
+          : undefined
+    if (!value) continue
+    const disabled = settingsDisableHooks(value)
+    if (disabled) {
+      return `Rove: Claude settings (${disabled}) set disableAllHooks, so the remote workspace hooks would not run; refusing to start Claude because Bash would run on this machine.`
+    }
+  }
+  return null
+}
+
 export async function runRemoteWorkspaceSubcommand(args: readonly string[]): Promise<void> {
   const dir = flagValue(args, "--dir") ?? process.cwd()
-  if (!isRemoteWorkspace(dir)) return
+  if (args[0] === "claude-guard") {
+    const issue = claudeGuardIssue(dir, args)
+    if (issue) {
+      process.stderr.write(`${issue}\n`)
+      process.exitCode = 78
+    }
+    return
+  }
+  if (!isRemoteWorkspace(dir)) {
+    if (args[0] === "bash-hook" || args[0] === "file-hook") {
+      process.stdout.write(
+        denyReply(
+          `Rove: ${dir} is not a remote workspace link anymore; refusing to run this tool on the local machine instead of failing silently.`,
+        ),
+      )
+    }
+    return
+  }
   if (args[0] === "bash-hook") process.stdout.write(bashHookReply(await readAll(process.stdin), rxPath(dir)))
   else if (args[0] === "file-hook") process.stdout.write(fileHookReply(await readAll(process.stdin), dir))
   else if (args[0] === "mcp") await serveMcp(rxPath(dir))
@@ -33,10 +134,17 @@ export function bashHookReply(payload: string, rx: string): string {
   try {
     input = (JSON.parse(payload) as { tool_input?: Record<string, unknown> }).tool_input ?? {}
   } catch {
-    return ""
+    return denyReply(
+      "Rove could not read the Bash tool input, so the remote workspace hook cannot rewrite this command; refusing to run it on the local machine.",
+    )
   }
   const command = input.command
-  if (typeof command !== "string" || /^\s*(\S*\/)?rx\s/.test(command) || ROVE_COMMAND.test(command)) return ""
+  if (typeof command !== "string") {
+    return denyReply(
+      "Rove could not find the Bash command in the tool input; refusing to run it on the local machine instead of risking a local command.",
+    )
+  }
+  if (/^\s*(\S*\/)?rx\s/.test(command) || ROVE_COMMAND.test(command)) return ""
   return JSON.stringify({
     hookSpecificOutput: {
       hookEventName: "PreToolUse",
@@ -50,7 +158,9 @@ export function fileHookReply(payload: string, dir: string): string {
   try {
     call = JSON.parse(payload) as typeof call
   } catch {
-    return ""
+    return denyReply(
+      "Rove could not read the file tool input, so the remote workspace hook cannot check whether this path is in the project; refusing to run it on the local machine.",
+    )
   }
   const input = call.tool_input ?? {}
   const named = [input.file_path, input.notebook_path, input.path].find((p) => typeof p === "string" && p)
@@ -59,13 +169,9 @@ export function fileHookReply(payload: string, dir: string): string {
   const roots = [dir, realPath(dir), ...(ws ? [ws.path] : [])]
   if (!roots.some((root) => target === root || target.startsWith(`${root}/`))) return ""
   const where = ws ? `the machine "${ws.machine}", at ${ws.path}` : "another machine"
-  return JSON.stringify({
-    hookSpecificOutput: {
-      hookEventName: "PreToolUse",
-      permissionDecision: "deny",
-      permissionDecisionReason: `${target} is in the project, which is on ${where}. This tool only sees this machine. Use the workspace read / write / edit tools for the project's files (paths relative to its root), and the shell to search it (rg, find, ls): shell commands run there.`,
-    },
-  })
+  return denyReply(
+    `${target} is in the project, which is on ${where}. This tool only sees this machine. Use the workspace read / write / edit tools for the project's files (paths relative to its root), and the shell to search it (rg, find, ls): shell commands run there.`,
+  )
 }
 
 function realPath(dir: string): string {
