@@ -125,25 +125,32 @@ type trackedSurface struct {
 
 var (
 	trackMu sync.Mutex
-	tracked = map[*state.App][]trackedSurface{}
+	tracked = map[*state.App]map[*trackedSurface]struct{}{}
 )
 
 func TrackSurface(app *state.App, surface Surface, el ui.Element) {
+	entry := &trackedSurface{surface: surface, el: el}
 	trackMu.Lock()
-	tracked[app] = append(tracked[app], trackedSurface{surface: surface, el: el})
+	if tracked[app] == nil {
+		tracked[app] = map[*trackedSurface]struct{}{}
+	}
+	tracked[app][entry] = struct{}{}
 	trackMu.Unlock()
-	ui.Effect(func() {
+	ui.Watch(func() Surface {
 		trackMu.Lock()
-		entries := append([]trackedSurface{}, tracked[app]...)
+		entries := make([]*trackedSurface, 0, len(tracked[app]))
+		for e := range tracked[app] {
+			entries = append(entries, e)
+		}
 		trackMu.Unlock()
 		best := SurfaceNone
 		bestRank := -1
-		for _, entry := range entries {
-			if !entry.el.FocusWithin() {
+		for _, e := range entries {
+			if !e.el.FocusWithin() {
 				continue
 			}
 			rank := 0
-			switch entry.surface {
+			switch e.surface {
 			case SurfaceWorkspace:
 				rank = 1
 			case SurfaceSidebar:
@@ -155,17 +162,25 @@ func TrackSurface(app *state.App, surface Surface, el ui.Element) {
 			}
 			if rank > bestRank {
 				bestRank = rank
-				best = entry.surface
+				best = e.surface
 			}
-		}
-		store := For(app)
-		if store == nil {
-			return
 		}
 		if best == SurfaceNone {
 			best = SurfaceWorkspace
 		}
-		store.SetSurface(best)
+		return best
+	}, func(best, _ Surface) {
+		if store := For(app); store != nil {
+			store.SetSurface(best)
+		}
+	})
+	ui.OnCleanup(func() {
+		trackMu.Lock()
+		delete(tracked[app], entry)
+		if len(tracked[app]) == 0 {
+			delete(tracked, app)
+		}
+		trackMu.Unlock()
 	})
 }
 

@@ -11,6 +11,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/bridge"
+	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
 	"rove-native/internal/state"
 )
@@ -422,6 +423,31 @@ func TestViewStoreSnapshot(t *testing.T) {
 	e := newViewEnv(t, nil)
 	if p := e.ns.snapshotPersisted(); p.Worktree == nil || !*p.Worktree {
 		t.Fatal("worktree should default on")
+	}
+	e.clean()
+}
+
+func TestOpenNewSessionSeed(t *testing.T) {
+	e := newViewEnv(t, nil)
+	worktree := true
+	feature.OpenNewSession(e.app, state.NewSessionSeed{
+		Repo: "/w/other", BaseBranch: "feat/review", Prompt: "review this PR", Worktree: &worktree,
+	})
+	e.tt.Frame()
+	if e.app.Page.Peek() != "new-session" {
+		t.Fatalf("page = %q", e.app.Page.Peek())
+	}
+	if e.ns.prompt.Peek() != "review this PR" {
+		t.Fatalf("prompt = %q", e.ns.prompt.Peek())
+	}
+	if got := e.ns.repoPicked.Peek(); len(got) != 1 || got[0] != "/w/other" {
+		t.Fatalf("repos = %v", got)
+	}
+	if e.ns.bases.Peek()["/w/other"] != "feat/review" || !e.ns.worktree.Peek() {
+		t.Fatalf("bases=%v worktree=%v", e.ns.bases.Peek(), e.ns.worktree.Peek())
+	}
+	if seed := e.app.NewSessionSeed.Peek(); seed.Repo != "" || seed.BaseBranch != "" || seed.Prompt != "" {
+		t.Fatalf("seed not cleared: %+v", seed)
 	}
 	e.clean()
 }

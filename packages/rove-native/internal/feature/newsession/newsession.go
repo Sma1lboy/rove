@@ -1,6 +1,7 @@
 package newsession
 
 import (
+	"maps"
 	"os"
 	"strings"
 
@@ -35,6 +36,46 @@ func Register(r *feature.Registry) {
 	})
 }
 
+func (s *session) applySeed(seed state.NewSessionSeed) {
+	if seed.Repo == "" && seed.BaseBranch == "" && seed.Prompt == "" && seed.Machine == "" && seed.Engine == "" && seed.Worktree == nil && !seed.Ungrouped {
+		return
+	}
+	if seed.Prompt != "" {
+		s.prompt.Set(seed.Prompt)
+	}
+	if seed.Worktree != nil {
+		s.worktree.Set(*seed.Worktree)
+	}
+	s.ungrouped.Set(seed.Ungrouped)
+	if seed.Machine != "" {
+		s.machine.Set(seed.Machine)
+		s.sandbox.Set(false)
+	}
+	if seed.Engine != "" {
+		s.enginePicked.Set(seed.Engine)
+	}
+	if seed.Ungrouped {
+		s.repoPicked.Set(nil)
+		s.toClones.Set(nil)
+	} else if seed.Repo != "" {
+		s.repoPicked.Set([]string{seed.Repo})
+		s.toClones.Set(nil)
+		if seed.BaseBranch != "" {
+			next := maps.Clone(s.bases.Peek())
+			if next == nil {
+				next = map[string]string{}
+			}
+			next[seed.Repo] = seed.BaseBranch
+			s.bases.Set(next)
+		}
+		s.probeRepos([]string{seed.Repo})
+	}
+	s.save()
+	if s.app != nil {
+		s.app.NewSessionSeed.Set(state.NewSessionSeed{})
+	}
+}
+
 func View(app *state.App, _ *feature.Registry) {
 	ns := stateOf(app)
 	c := ui.Current()
@@ -50,6 +91,16 @@ func View(app *state.App, _ *feature.Registry) {
 		if id == "new-session" {
 			ns.onShown()
 		}
+	})
+	ui.Watch(app.NewSessionSeed.Get, func(seed state.NewSessionSeed, _ state.NewSessionSeed) {
+		if seed.Repo == "" && seed.BaseBranch == "" && seed.Prompt == "" && seed.Machine == "" && seed.Engine == "" && seed.Worktree == nil && !seed.Ungrouped {
+			return
+		}
+		ui.AfterFrame(func() {
+			if app.Page.Peek() == "new-session" {
+				ns.applySeed(seed)
+			}
+		})
 	})
 	ui.WatchFunc(app.Tasks.Get, func(rows []bridge.TaskRow, _ []bridge.TaskRow) {
 		if len(ns.pendingSelect) == 0 {

@@ -28,6 +28,7 @@ type Hooks struct {
 	ChatComposer      func(app *state.App, r *feature.Registry, taskID, tabID string, focused func() bool)
 	ChatView          func(app *state.App, r *feature.Registry, taskID, tabID string, focused func() bool, onEmpty func())
 	ChatFocus         func(app *state.App, taskID, tabID string)
+	WelcomeView       func(app *state.App)
 	InitialTab        func(app *state.App, taskID string) string
 	TabSelected       func(app *state.App, taskID, tabID string)
 }
