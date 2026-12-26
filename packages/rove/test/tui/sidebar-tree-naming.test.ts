@@ -59,6 +59,13 @@ describe("rowLiveBranchPath", () => {
 })
 
 describe("worktreeRowLabel", () => {
+  test("a bot is called by its name even when its folder or an automatic title looks the same", () => {
+    const bot = task("b", { kind: "dir", connector: "bot", branch: "", repo: "/Users/me/.rove/bots/scout" })
+    const seat = { ...bot, worktreePath: "/Users/me/.rove/bots/scout" }
+    expect(worktreeRowLabel({ ...seat, title: "scout" }, { home: "/Users/me" })).toBe("scout")
+    expect(worktreeRowLabel({ ...seat, title: "ops-desk" }, { home: "/Users/me" })).toBe("ops-desk")
+  })
+
   test("the task title names the row, over the branch", () => {
     expect(worktreeRowLabel(task("a", { branch: "feat/a", title: "some title" }))).toBe("some title")
   })
