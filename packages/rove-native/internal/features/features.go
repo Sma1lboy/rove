@@ -6,6 +6,7 @@ import (
 	"rove-native/internal/feature"
 	"rove-native/internal/feature/chat"
 	"rove-native/internal/feature/composer"
+	"rove-native/internal/feature/files"
 	"rove-native/internal/feature/sessions"
 	_ "rove-native/internal/feature/terminal"
 	"rove-native/internal/feature/toolcard"
@@ -18,6 +19,7 @@ func New() *feature.Registry {
 	chat.Register(r)
 	sessions.Register(r)
 	composer.Register(r)
+	files.Register(r)
 	toolcard.Register(r)
 	r.AddCommand(feature.Command{
 		ID:       "shell.command-palette",
