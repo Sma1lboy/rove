@@ -61,6 +61,12 @@ func View(app *state.App, r *feature.Registry) {
 			app.SidebarOpen.Set(prevSidebar)
 		}
 	})
+	field := &ui.Element{}
+	ui.Shortcut(0, ui.KeySlash, func() {
+		if app.Page.Peek() == "settings" {
+			field.Focus()
+		}
+	})
 	ui.Shortcut(0, ui.KeyEscape, func() {
 		if app.Page.Peek() == "settings" {
 			m.back(app)
@@ -73,154 +79,55 @@ func View(app *state.App, r *feature.Registry) {
 		return "page"
 	}, func(style string) {
 		if style == "window" {
-			settingsWindow(app, m, topInset)
+			settingsWindow(app, m, field)
 			return
 		}
 		ui.Row().Style(
 			s.Width(s.Fill), s.Height(s.Fill), s.MinHeight(0), s.Align(s.Start),
 			s.Background(func() s.Color { return app.Palette.Get().Paper }),
 		).Children(func() {
-			rail(app, m, topInset)
+			rail(app, m, field, topInset)
 			content(app, m)
 		})
 	})
 }
 
-func settingsWindow(app *state.App, m *model, topInset func() float32) {
+func settingsWindow(app *state.App, m *model, field *ui.Element) {
 	open := ui.NewSignal(true)
 	ui.Watch(open.Get, func(v, _ bool) {
 		if !v && app.Page.Peek() == "settings" {
 			m.back(app)
 		}
 	})
+	height := func() float32 {
+		if m.ctx == nil {
+			return 800
+		}
+		return m.ctx.Size().Get().Height
+	}
 	ui.DialogBase(open, func(backdrop, panel ui.Element) {
-		backdrop.Style(s.Background(s.RGBA(0, 0, 0, 0.4)))
+		backdrop.Style(
+			s.Background(s.RGBA(0, 0, 0, 0.4)),
+			s.Direction(s.Vertical), s.Justify(s.Start), s.Align(s.Center),
+			s.PaddingTop(func() float32 { return height() * 0.12 }),
+		)
 		panel.Style(
-			s.Width(880), s.MaxWidth(s.Percent(100)), s.Height(640), s.MaxHeight(s.Percent(96)),
-			s.MinHeight(0), s.Radius(12), s.Overflow(s.Clip),
-			s.Background(func() s.Color { return app.Palette.Get().Paper }),
+			s.Width(880), s.MaxWidth(s.Percent(100)), s.Padding(14), s.Gap(0),
+			s.Height(func() float32 { return min(float32(640), height()*0.8) }),
+			s.MinHeight(0), s.Radius(12), s.Overflow(s.Clip), s.Position(s.Relative),
+			s.Background(func() s.Color { return app.Palette.Get().Sidebar }),
 			s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
 			s.Shadow(s.BoxShadow{Y: 12, Blur: 40, Color: s.RGBA(0, 0, 0, 0.25)}),
-		).Children(func() {
+		).Focusable().AutoFocus().Label(tr("settings.title")).Children(func() {
 			ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.MinHeight(0), s.Align(s.Start)).Children(func() {
-				rail(app, m, func() float32 { return max(float32(16), topInset()-24) })
+				rail(app, m, field, nil)
 				content(app, m)
 			})
-		})
-	})
-}
-
-func rail(app *state.App, m *model, topInset func() float32) {
-	sz := typeScale(app)
-	ui.Column().Style(
-		s.Width(224), s.Height(s.Fill), s.MinHeight(0), s.PaddingTop(topInset),
-		s.Background(func() s.Color { return app.Palette.Get().Sidebar }),
-		s.BorderWidth(0, 1, 0, 0),
-		s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
-	).Children(func() {
-		ui.Row().Style(s.Width(s.Fill), s.Padding(0, 8)).Children(func() {
-			backRow(app, m)
-		})
-		ui.Row().Style(s.Width(s.Fill), s.Padding(0, 8, 10, 8)).Children(func() {
-			search := ui.TextInput(m.query)
-			search.Search()
-			search.Placeholder(tr("settings.search"))
-			search.Label(tr("settings.search"))
-			search.Key("settings-search")
-			search.OnKey(func(k ui.KeyEvent) bool {
-				if k.Key == ui.KeyEscape && k.Mods == 0 && m.query.Peek() != "" {
-					m.query.Set("")
-					return true
-				}
-				return false
+			ui.Box().Style(s.Position(s.Absolute), s.Top(12), s.Right(12)).Children(func() {
+				smallIconButton(app, "settings-close", "close", tr("settings.close"), func() { open.Set(false) }).
+					Style(s.Width(28), s.Height(28))
 			})
-			search.Style(s.Of(inputStyle(app), s.Width(s.Fill)))
 		})
-		ui.ScrollView().Style(
-			s.Grow(1), s.MinHeight(0), s.Width(s.Fill),
-			s.Padding(0, 8, 12, 8),
-		).Children(func() {
-			for _, g := range sectionGroups {
-				group := g
-				ui.Column().Style(s.Width(s.Fill), s.Gap(2), s.PaddingBottom(12)).Children(func() {
-					var secs []string
-					for _, id := range group.sections {
-						if registered[id] != nil {
-							secs = append(secs, id)
-						}
-					}
-					if len(secs) == 0 {
-						return
-					}
-					ui.Text(tr(group.labelKey)).Style(
-						s.FontSize(sz.Meta), s.FontWeight(s.Medium), s.Padding(0, 8, 4, 8),
-						s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
-					)
-					for _, id := range secs {
-						navRow(app, m, id)
-					}
-				})
-			}
-		})
-	})
-}
-
-func backRow(app *state.App, m *model) {
-	sz := typeScale(app)
-	hovered := ui.NewSignal(false)
-	ui.Row().Style(
-		s.Width(s.Fill), s.Height(42), s.Padding(0, 12), s.Gap(6), s.Align(s.Center),
-		s.Cursor(s.CursorPointer),
-		s.Background(func() s.Color {
-			if hovered.Get() {
-				return app.Palette.Get().Hover
-			}
-			return s.Transparent
-		}),
-	).OnHover(hovered.Set).OnClick(func() { m.back(app) }).
-		Key("settings-back").Role(ui.RoleButton).Label(tr("settings.back")).Children(func() {
-		navIcon("chevron-left").Style(
-			s.Width(16), s.Height(16),
-			s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
-		)
-		ui.Text(tr("settings.back")).Style(
-			s.FontSize(sz.Body), s.FontWeight(s.Medium), s.Grow(1), s.SingleLine(true),
-			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
-		)
-	})
-}
-
-func navRow(app *state.App, m *model, id string) {
-	sz := typeScale(app)
-	hovered := ui.NewSignal(false)
-	active := func() bool { return !m.searching() && m.section.Get() == id }
-	ui.Row().Style(
-		s.Height(30), s.Width(s.Fill), s.Radius(6), s.Padding(0, 8), s.Gap(8), s.Align(s.Center),
-		s.Cursor(s.CursorPointer),
-		s.Background(func() s.Color {
-			pal := app.Palette.Get()
-			if active() {
-				return pal.Menu
-			}
-			if hovered.Get() {
-				return pal.Hover
-			}
-			return s.Transparent
-		}),
-	).OnHover(hovered.Set).OnClick(func() {
-		m.query.Set("")
-		m.section.Set(id)
-	}).Key("settings-nav:" + id).Role(ui.RoleButton).Label(tr("settings.section." + id)).Children(func() {
-		ui.Text(tr("settings.section."+id)).Style(
-			s.FontSize(sz.Body), s.Grow(1), s.SingleLine(true),
-			s.TextColor(func() s.Color {
-				pal := app.Palette.Get()
-				if active() || hovered.Get() {
-					return pal.Ink
-				}
-				return pal.Muted
-			}),
-		)
 	})
 }
 
@@ -241,8 +148,21 @@ func content(app *state.App, m *model) {
 	})
 }
 
-func sectionPane(app *state.App, m *model) {
+func pageHeader(app *state.App, title, desc func() string) {
 	sz := typeScale(app)
+	ui.Column().Style(s.Width(s.Fill), s.Gap(4)).Children(func() {
+		ui.Text(title).Style(
+			s.FontSize(sz.Display), s.FontWeight(s.Semibold), s.SingleLine(true),
+			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+		)
+		ui.Text(desc).Style(
+			s.FontSize(sz.Body), s.Wrap(true),
+			s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+		)
+	})
+}
+
+func sectionPane(app *state.App, m *model) {
 	ui.DynamicOn(func() string { return m.section.Get() }, func(id string) {
 		def := registered[id]
 		if def == nil {
@@ -255,16 +175,7 @@ func sectionPane(app *state.App, m *model) {
 					s.Width(s.Fill), s.MaxWidth(760), s.Gap(28),
 					s.Padding(28, 40, 40, 40),
 				).Children(func() {
-					ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
-						ui.Text(tr("settings.section."+id)).Style(
-							s.FontSize(sz.Display), s.FontWeight(s.Semibold), s.SingleLine(true),
-							s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
-						)
-						ui.Text(tr("settings.desc."+id)).Style(
-							s.FontSize(sz.Body), s.Wrap(true),
-							s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
-						)
-					})
+					pageHeader(app, tr("settings.section."+id), tr("settings.desc."+id))
 					def.view(app, m)
 				})
 			})
@@ -294,74 +205,5 @@ func statusPane(app *state.App, m *model) {
 				go m.reload()
 			})
 		})
-	})
-}
-
-func searchResults(app *state.App, m *model) {
-	sz := typeScale(app)
-	ui.ScrollView().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
-		ui.Row().Style(s.Width(s.Fill), s.Align(s.Start)).Children(func() {
-			ui.Column().Style(
-				s.Width(s.Fill), s.MaxWidth(760), s.Gap(0), s.Padding(28, 40, 40, 40),
-			).Children(func() {
-				hits := func() []searchHit { return m.searchHits() }
-				ui.Show(func() bool { return len(hits()) == 0 }, func() {
-					ui.Text(tr("settings.searchEmpty")).Style(
-						s.FontSize(sz.Body), s.Padding(12, 10),
-						s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
-					)
-				}, func() {
-					ui.For(hits, func(h searchHit) string { return h.section + ":" + h.id }, func(h searchHit) {
-						searchResultRow(app, m, h)
-					})
-				})
-			})
-		})
-	})
-}
-
-func searchResultRow(app *state.App, m *model, h searchHit) {
-	sz := typeScale(app)
-	hovered := ui.NewSignal(false)
-	label := func() string {
-		if h.labelText != "" {
-			return h.labelText
-		}
-		return i18n.T(h.labelKey)
-	}
-	ui.Row().Style(
-		s.Width(s.Fill), s.Padding(8, 10), s.Radius(6), s.Gap(12), s.Align(s.Center),
-		s.Cursor(s.CursorPointer),
-		s.Background(func() s.Color {
-			if hovered.Get() {
-				return app.Palette.Get().Hover
-			}
-			return s.Transparent
-		}),
-	).OnHover(hovered.Set).OnClick(func() {
-		m.jump(h.section, h.id)
-	}).Key("settings-result:" + h.section + ":" + h.id).Role(ui.RoleButton).
-		Label(label).Children(func() {
-		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
-			ui.Text(label).Style(
-				s.FontSize(sz.Body), s.FontWeight(s.Medium), s.SingleLine(true),
-				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
-			)
-			if h.hasHint {
-				ui.Text(func() string {
-					if h.hintKey != "" {
-						return i18n.T(h.hintKey)
-					}
-					return h.hintText
-				}).Style(
-					s.FontSize(sz.Meta), s.SingleLine(true),
-					s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
-				)
-			}
-		})
-		ui.Text(tr("settings.section."+h.section)).Style(
-			s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.Shrink(0),
-			s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
-		)
 	})
 }

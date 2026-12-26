@@ -37,13 +37,15 @@ func botEndpointFor(m *model) *botEndpointState {
 			save:  ui.NewSignal(false),
 			err:   ui.NewSignal(""),
 		}
+		var last botEndpointData
 		ui.Watch(st.load.data.Get, func(v, _ botEndpointData) {
-			if st.url.Peek() != v.BaseURL {
+			if st.url.Peek() == last.BaseURL {
 				st.url.Set(v.BaseURL)
 			}
-			if st.model.Peek() != v.Model {
+			if st.model.Peek() == last.Model {
 				st.model.Set(v.Model)
 			}
+			last = v
 		})
 		return st
 	}).(*botEndpointState)
@@ -68,9 +70,15 @@ func (st *botEndpointState) set(app *state.App, args map[string]string) {
 			}
 			st.load.data.Set(out)
 			st.load.loaded.Set(1)
-			st.url.Set(out.BaseURL)
-			st.model.Set(out.Model)
-			st.key.Set("")
+			if v, ok := args["baseUrl"]; ok && strings.TrimSpace(st.url.Peek()) == v {
+				st.url.Set(out.BaseURL)
+			}
+			if v, ok := args["model"]; ok && strings.TrimSpace(st.model.Peek()) == v {
+				st.model.Set(out.Model)
+			}
+			if v, ok := args["token"]; ok && strings.TrimSpace(st.key.Peek()) == v {
+				st.key.Set("")
+			}
 		})
 	}()
 }
@@ -99,11 +107,19 @@ func botEndpointView(app *state.App, m *model) {
 						}
 					})
 					input.Key("setting-input:engines.botEndpoint.url").Label(tr("settings.engines.botEndpointUrl")).
-						Style(s.Of(inputStyle(app), s.Width(220)))
+						Style(s.Of(inputStyle(app), s.Width(224)))
 				})
 				settingRow(app, "engines.botEndpoint.key", tr("settings.engines.botEndpointKey"), tr("settings.engines.botEndpointKeyHint"), func() {
 					input := ui.TextInput(st.key)
 					input.Password(true)
+					input.Disabled(func() bool { return st.load.data.Get().BaseURL == "" })
+					input.OnKey(func(k ui.KeyEvent) bool {
+						if k.Key == ui.KeyEscape && k.Mods == 0 && st.key.Peek() != "" {
+							st.key.Set("")
+							return true
+						}
+						return false
+					})
 					if hint := st.load.data.Get().KeyHint; hint != "" {
 						input.Placeholder(tf("settings.engines.botEndpointKeySaved", "hint", hint))
 					}
@@ -121,7 +137,7 @@ func botEndpointView(app *state.App, m *model) {
 						}
 					})
 					input.Key("setting-input:engines.botEndpoint.key").Label(tr("settings.engines.botEndpointKey")).
-						Style(s.Of(inputStyle(app), s.Width(220)))
+						Style(s.Of(inputStyle(app), s.Width(224)))
 				})
 				settingRow(app, "engines.botEndpoint.model", tr("settings.engines.botEndpointModel"), tr("settings.engines.botEndpointModelHint"), func() {
 					input := ui.TextInput(st.model)
@@ -139,11 +155,11 @@ func botEndpointView(app *state.App, m *model) {
 						}
 					})
 					input.Key("setting-input:engines.botEndpoint.model").Label(tr("settings.engines.botEndpointModel")).
-						Style(s.Of(inputStyle(app), s.Width(220)))
+						Style(s.Of(inputStyle(app), s.Width(224)))
 				})
 				ui.Show(func() bool { return st.err.Get() != "" }, func() {
 					ui.Text(func() string { return st.err.Get() }).Style(
-						s.FontSize(sz.Meta), s.Padding(0, 14, 8, 14), s.Wrap(true),
+						s.FontSize(sz.Meta), s.Padding(0, 16, 12, 16), s.Wrap(true),
 						s.TextColor(func() s.Color { return app.Palette.Get().Error }),
 					)
 				}, func() {})

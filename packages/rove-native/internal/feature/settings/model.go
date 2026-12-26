@@ -186,6 +186,7 @@ type model struct {
 	section   *ui.Signal[string]
 	query     *ui.Signal[string]
 	highlight *ui.Signal[string]
+	picked    *ui.Signal[int]
 	rowRefs   map[string]*ui.Element
 	mu        sync.Mutex
 	seq       map[string]int
@@ -231,6 +232,7 @@ func modelFor(app *state.App, r *feature.Registry) *model {
 		section:   ui.NewSignal(firstSection()),
 		query:     ui.NewSignal(""),
 		highlight: ui.NewSignal(""),
+		picked:    ui.NewSignal(0),
 		rowRefs:   map[string]*ui.Element{},
 		seq:       map[string]int{},
 	}
