@@ -22,7 +22,7 @@ If a check-in fires while the bot is busy or waiting on a question card, Rove sk
 
 When a bot hands you something and you do not get back to it, the bot mentions it once in your chat. It keeps a short list in `memory/open.md`: what it is, where it stopped, and the link.
 
-- It brings it up when its chat has been still for about an hour **and you are using Rove**. If you are away, it waits.
+- It brings it up when its chat has been still for about an hour **and you are using Rove**. If you are away, it waits and brings it up when you are back, however short the absence.
 - When you come back after two hours or more, at any hour, one bot with something open may bring it up. An empty list starts no engine and uses no quota.
 - It is a sentence or two in the bot's own voice, not a question to fill in. Answer however you like ("go on", "in a few days", "never mind") or not at all. Nothing continues or goes out until you answer. Dropped things are not raised again, and nothing is raised more than twice.
 - If you named a time ("remind me on Friday at 10"), that time counts instead.

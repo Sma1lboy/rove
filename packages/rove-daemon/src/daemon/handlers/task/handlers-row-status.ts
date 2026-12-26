@@ -1,4 +1,10 @@
-import { chatMovedAt, dispatchOwnerBack, markOwnerActive, ownerActiveAt } from "../../automations/owner-activity.ts"
+import {
+  chatMovedAt,
+  dispatchOwnerBack,
+  markOwnerActive,
+  missedWhileAway,
+  ownerActiveAt,
+} from "../../automations/owner-activity.ts"
 import { logDaemonError } from "../../infra/crash-log.ts"
 import type { RowStatusStore } from "../../stores/row-status-store.ts"
 import { parseViewerInfo } from "../../stores/viewers.ts"
@@ -41,11 +47,12 @@ export const ROW_STATUS_HANDLERS: readonly DaemonRequestHandler[] = [
   {
     name: "owner.active",
     handle(_payload, ctx) {
-      const { back } = markOwnerActive(ctx.daemon.homeDir, Date.now())
-      if (back)
+      const seen = markOwnerActive(ctx.daemon.homeDir, Date.now())
+      const deps = runnerDepsOf(ctx)
+      if (seen.back || missedWhileAway(deps.store, seen.last).length > 0)
         void (async () => {
-          await ctx.runtime.settleReminders?.(ctx.daemon.socketPath)
-          await dispatchOwnerBack(runnerDepsOf(ctx), (taskId, tabId) => chatMovedAt(taskId, tabId, ctx.daemon.homeDir))
+          if (seen.back) await ctx.runtime.settleReminders?.(ctx.daemon.socketPath)
+          await dispatchOwnerBack(deps, (taskId, tabId) => chatMovedAt(taskId, tabId, ctx.daemon.homeDir), seen)
         })().catch((err) => logDaemonError("owner-back", err))
       return { ok: true }
     },
