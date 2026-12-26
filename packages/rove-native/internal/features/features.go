@@ -28,6 +28,7 @@ func New() *feature.Registry {
 	composer.Register(r)
 	files.Register(r)
 	newsession.Register(r)
+	r.SetInitialPage("new-session")
 	toolcard.Register(r)
 	r.AddCommand(feature.Command{
 		ID:       "shell.command-palette",

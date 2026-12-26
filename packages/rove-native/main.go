@@ -45,8 +45,8 @@ func main() {
 	}
 	defer boot.Stop()
 	log.Printf("[rove-native] bridge %s", boot.Config.URL)
-	app := state.New(boot.Config, os.Getenv("ROVE_NATIVE_LOCALE"))
 	reg := features.New()
+	app := state.New(boot.Config, os.Getenv("ROVE_NATIVE_LOCALE"), reg.InitialPage())
 	mygo.App.WhenReady(func() {
 		win := mygo.NewWindow(mygo.WindowOptions{
 			Title:         "Rove",

@@ -181,10 +181,10 @@ func replace2(template, a, b string) string {
 }
 
 func localizedPair(key, first, second string, zhSwap bool) string {
-	if zhSwap && i18n.Current() == "zh" {
+	if zhSwap && i18n.LocalePeek() == "zh" {
 		first, second = second, first
 	}
-	return replace2(i18n.T(key), first, second)
+	return replace2(i18n.Peek(key), first, second)
 }
 
 func cloneRowOnText(source, machine string) string {

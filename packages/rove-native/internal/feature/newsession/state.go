@@ -401,7 +401,7 @@ func startErrorText(err error) string {
 	var api *bridge.APIError
 	if errors.As(err, &api) {
 		if api.Code == "CLONE_FAILED" {
-			return strings.Replace(i18n.T("newsession.cloneFailed"), "%s", api.Message, 1)
+			return strings.Replace(i18n.Peek("newsession.cloneFailed"), "%s", api.Message, 1)
 		}
 		if api.Message != "" {
 			return api.Message
@@ -753,7 +753,7 @@ func (s *session) flushSave() {
 
 func (s *session) remoteProblem(machine string, st remoteRepoList) string {
 	failed := func(detail string) string {
-		return replace2(i18n.T("newsession.remoteFailed"), machine, detail)
+		return replace2(i18n.Peek("newsession.remoteFailed"), machine, detail)
 	}
 	if st.Failed != "" {
 		return failed(st.Failed)
@@ -773,5 +773,5 @@ func (s *session) remoteProblem(machine string, st remoteRepoList) string {
 		}
 		return failed(msg)
 	}
-	return strings.Replace(i18n.T(key), "%s", machine, 1)
+	return strings.Replace(i18n.Peek(key), "%s", machine, 1)
 }

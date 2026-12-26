@@ -119,11 +119,11 @@ func (s *session) attempt(p plan, at *time.Time) {
 
 func (s *session) submit(p plan, at *time.Time) (outcome, error) {
 	if p.pendingStartID != "" && at == nil {
-		s.setProgress(i18n.T("newsession.pendingStarting"))
+		s.setProgress(i18n.Peek("newsession.pendingStarting"))
 		if err := s.req("pendingStart.retry", map[string]any{"id": p.pendingStartID}, nil); err != nil {
 			return outcome{}, &pendingStartError{ID: p.pendingStartID, Err: err}
 		}
-		taskID, err := s.waitPending(p.pendingStartID, i18n.T("newsession.pendingStarting"))
+		taskID, err := s.waitPending(p.pendingStartID, i18n.Peek("newsession.pendingStarting"))
 		if err != nil {
 			return outcome{}, &pendingStartError{ID: p.pendingStartID, Err: err}
 		}
@@ -137,11 +137,11 @@ func (s *session) submit(p plan, at *time.Time) (outcome, error) {
 
 func (s *session) submitRemote(p plan, at *time.Time) (outcome, error) {
 	if !p.remotePick.Set {
-		return outcome{}, validationError(i18n.T("newsession.needRepo"))
+		return outcome{}, validationError(i18n.Peek("newsession.needRepo"))
 	}
 	first := withRefs(strings.TrimSpace(p.prompt), p.attachments)
 	if first == "" {
-		return outcome{}, validationError(i18n.T("newsession.needPrompt"))
+		return outcome{}, validationError(i18n.Peek("newsession.needPrompt"))
 	}
 	if p.remoteProblem != "" {
 		return outcome{}, validationError(p.remoteProblem)
@@ -149,7 +149,7 @@ func (s *session) submitRemote(p plan, at *time.Time) (outcome, error) {
 	if p.remoteMissing[p.engineID] && p.engineName != "" {
 		return outcome{}, validationError(engineMissingOnText(p.engineName, p.machineName))
 	}
-	progress := fmt.Sprintf(i18n.T("newsession.startingOn"), p.machineName)
+	progress := fmt.Sprintf(i18n.Peek("newsession.startingOn"), p.machineName)
 	if p.remotePick.Clone {
 		progress = cloningOnText(cloneLabel(p.remotePick.Ref), p.machineName)
 	}
@@ -172,7 +172,7 @@ func (s *session) submitRemote(p plan, at *time.Time) (outcome, error) {
 
 func (s *session) fromSpawn(res spawnReply, at *time.Time, fallback string) (outcome, error) {
 	if res.Machine != "" {
-		s.notify(fmt.Sprintf(i18n.T("newsession.startedOn"), res.Machine), false)
+		s.notify(fmt.Sprintf(i18n.Peek("newsession.startedOn"), res.Machine), false)
 	}
 	if len(res.TaskIDs) > 0 {
 		return outcome{created: res.TaskIDs, compared: res.GroupID}, nil
@@ -187,7 +187,7 @@ func (s *session) fromSpawn(res spawnReply, at *time.Time, fallback string) (out
 		}
 		return outcome{created: []string{taskID}}, nil
 	}
-	return outcome{}, &bridge.APIError{Code: "BAD_RESULT", Message: i18n.T("newsession.uncertain")}
+	return outcome{}, &bridge.APIError{Code: "BAD_RESULT", Message: i18n.Peek("newsession.uncertain")}
 }
 
 func (s *session) submitLocal(p plan, at *time.Time) (outcome, error) {
@@ -196,11 +196,11 @@ func (s *session) submitLocal(p plan, at *time.Time) (outcome, error) {
 		primary = p.repos[0]
 	}
 	if primary == "" && !p.ungrouped && len(p.toClones) == 0 {
-		return outcome{}, validationError(i18n.T("newsession.needRepo"))
+		return outcome{}, validationError(i18n.Peek("newsession.needRepo"))
 	}
 	first := withRefs(strings.TrimSpace(p.prompt), p.attachments)
 	if first == "" && !p.shellOn {
-		return outcome{}, validationError(i18n.T("newsession.needPrompt"))
+		return outcome{}, validationError(i18n.Peek("newsession.needPrompt"))
 	}
 	list := slicesClone(p.repos)
 	toClones := slicesClone(p.toClones)
@@ -208,7 +208,7 @@ func (s *session) submitLocal(p plan, at *time.Time) (outcome, error) {
 	if cloneFirst && !p.sandbox {
 		for len(toClones) > 0 {
 			url := toClones[0]
-			s.setProgress(fmt.Sprintf(i18n.T("newsession.cloning"), url))
+			s.setProgress(fmt.Sprintf(i18n.Peek("newsession.cloning"), url))
 			path, err := s.cloneRepo(url)
 			if err != nil {
 				return outcome{}, err
@@ -249,7 +249,7 @@ func (s *session) submitLocal(p plan, at *time.Time) (outcome, error) {
 		}
 	}
 	if plainNow && len(fresh)+len(clones) > 1 {
-		return outcome{}, validationError(i18n.T("newsession.plainMulti"))
+		return outcome{}, validationError(i18n.Peek("newsession.plainMulti"))
 	}
 	picked := make([]startRepo, len(list))
 	for i, path := range list {
@@ -269,12 +269,12 @@ func (s *session) submitLocal(p plan, at *time.Time) (outcome, error) {
 		}
 	}
 	if p.sandbox {
-		s.setProgress(i18n.T("newsession.startingSandbox"))
+		s.setProgress(i18n.Peek("newsession.startingSandbox"))
 		res, err := s.spawnInSandbox(p.sandboxRepo, p.remoteBase, p.engineID, first, p.pins)
 		if err != nil {
 			return outcome{}, err
 		}
-		return s.fromSpawn(res, at, i18n.T("newsession.startingSandbox"))
+		return s.fromSpawn(res, at, i18n.Peek("newsession.startingSandbox"))
 	}
 	if p.shellOn {
 		var place *shellPlace
@@ -304,8 +304,8 @@ func (s *session) submitLocal(p plan, at *time.Time) (outcome, error) {
 			return outcome{}, err
 		}
 		if pendingID != "" && at == nil {
-			s.setProgress(i18n.T("newsession.pendingStarting"))
-			taskID, err := s.waitPending(pendingID, i18n.T("newsession.pendingStarting"))
+			s.setProgress(i18n.Peek("newsession.pendingStarting"))
+			taskID, err := s.waitPending(pendingID, i18n.Peek("newsession.pendingStarting"))
 			if err != nil {
 				return outcome{}, &pendingStartError{ID: pendingID, Err: err}
 			}
@@ -328,7 +328,7 @@ func (s *session) submitLocal(p plan, at *time.Time) (outcome, error) {
 		Engines: enginesArg, Prompt: first, At: at, Pins: p.pins, PinsOf: p.pinsOf, Clones: clones,
 	})
 	if args == nil {
-		return outcome{}, validationError(i18n.T("newsession.needRepo"))
+		return outcome{}, validationError(i18n.Peek("newsession.needRepo"))
 	}
 	if placeAuto {
 		args["machine"] = "auto"
@@ -340,7 +340,7 @@ func (s *session) submitLocal(p plan, at *time.Time) (outcome, error) {
 	if err := s.resumable("task.spawn", args, &res); err != nil {
 		return outcome{}, err
 	}
-	return s.fromSpawn(res, at, i18n.T("newsession.pendingStarting"))
+	return s.fromSpawn(res, at, i18n.Peek("newsession.pendingStarting"))
 }
 
 func (s *session) cloneRepo(url string) (string, error) {
@@ -456,7 +456,7 @@ func (s *session) resumable(op string, args map[string]any, out any) error {
 			return err
 		}
 		if !sent.Delivered {
-			return &bridge.APIError{Code: "BAD_RESULT", Message: i18n.T("newsession.uncertain")}
+			return &bridge.APIError{Code: "BAD_RESULT", Message: i18n.Peek("newsession.uncertain")}
 		}
 		if op == "task.spawn" {
 			return assignOut(out, map[string]any{"taskIds": []string{taskID}})
@@ -509,7 +509,7 @@ func (s *session) startUngrouped(engine, message string, pins enginePins) (strin
 		return "", err
 	}
 	if opened.TaskID == "" {
-		return "", &bridge.APIError{Code: "BAD_RESULT", Message: i18n.T("newsession.uncertain")}
+		return "", &bridge.APIError{Code: "BAD_RESULT", Message: i18n.Peek("newsession.uncertain")}
 	}
 	tabArgs := map[string]any{"taskId": opened.TaskID, "kind": "engine"}
 	for k, v := range pick {
@@ -578,13 +578,13 @@ func (s *session) startInCheckout(repo, engine, prompt, message string, at *time
 func (s *session) startShell(place *shellPlace, command string) (string, error) {
 	line := strings.TrimSpace(command)
 	if strings.ContainsAny(line, "\r\n") {
-		return "", validationError(i18n.T("newsession.shellOneLine"))
+		return "", validationError(i18n.Peek("newsession.shellOneLine"))
 	}
 	run := map[string]any{}
 	if line != "" {
 		run["type"] = line
 	}
-	title := i18n.T("newsession.shell")
+	title := i18n.Peek("newsession.shell")
 	if line != "" {
 		if derived := deriveTitleFromPrompt(line); derived != "" {
 			title = derived
@@ -593,7 +593,7 @@ func (s *session) startShell(place *shellPlace, command string) (string, error) 
 	if place != nil && place.Checkout == "" {
 		args := spawnArgs(startInput{Repos: place.Repos, Branch: place.Branch, Engine: "", Prompt: ""})
 		if args == nil {
-			return "", validationError(i18n.T("newsession.needRepo"))
+			return "", validationError(i18n.Peek("newsession.needRepo"))
 		}
 		args["title"] = title
 		args["shell"] = true
@@ -605,7 +605,7 @@ func (s *session) startShell(place *shellPlace, command string) (string, error) 
 			return "", err
 		}
 		if len(res.TaskIDs) == 0 {
-			return "", &bridge.APIError{Code: "BAD_RESULT", Message: i18n.T("newsession.uncertain")}
+			return "", &bridge.APIError{Code: "BAD_RESULT", Message: i18n.Peek("newsession.uncertain")}
 		}
 		return res.TaskIDs[0], nil
 	}
@@ -620,7 +620,7 @@ func (s *session) startShell(place *shellPlace, command string) (string, error) 
 		}
 	}
 	if opened.TaskID == "" {
-		return "", &bridge.APIError{Code: "BAD_RESULT", Message: i18n.T("newsession.uncertain")}
+		return "", &bridge.APIError{Code: "BAD_RESULT", Message: i18n.Peek("newsession.uncertain")}
 	}
 	tabArgs := map[string]any{"taskId": opened.TaskID, "kind": "shell", "own": true}
 	for k, v := range run {
@@ -783,14 +783,14 @@ func (s *session) finish(p plan, at *time.Time, out outcome, err error) {
 			s.uncertain = true
 			s.blocked.Set(true)
 			s.retryable.Set(false)
-			s.errMsg.Set(i18n.T("newsession.uncertain"))
+			s.errMsg.Set(i18n.Peek("newsession.uncertain"))
 			return
 		}
 		if isNotConnected(err) {
 			if s.app.Conn.Peek().Status == appstate.SignedOut {
-				s.errMsg.Set(i18n.T("newsession.signedOut"))
+				s.errMsg.Set(i18n.Peek("newsession.signedOut"))
 			} else {
-				s.errMsg.Set(i18n.T("newsession.notConnected"))
+				s.errMsg.Set(i18n.Peek("newsession.notConnected"))
 			}
 		} else {
 			s.errMsg.Set(startErrorText(err))
@@ -812,7 +812,7 @@ func (s *session) finish(p plan, at *time.Time, out outcome, err error) {
 		}
 	}
 	if at != nil {
-		s.notify(fmt.Sprintf(i18n.T("newsession.laterSet"), formatStartsAt(*at, time.Now())), false)
+		s.notify(fmt.Sprintf(i18n.Peek("newsession.laterSet"), formatStartsAt(*at, time.Now())), false)
 	}
 	if len(out.created) > 0 || at != nil || out.scheduled {
 		s.prompt.Set("")

@@ -952,7 +952,7 @@ func formatStartsAt(at, now time.Time) string {
 	weekdaysZh := []string{"周日", "周一", "周二", "周三", "周四", "周五", "周六"}
 	weekdaysEn := []string{"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"}
 	day := weekdaysEn[int(at.Weekday())]
-	if i18n.Current() == "zh" {
+	if i18n.LocalePeek() == "zh" {
 		day = weekdaysZh[int(at.Weekday())]
 	}
 	return fmt.Sprintf("%s %02d:%02d", day, at.Hour(), at.Minute())
