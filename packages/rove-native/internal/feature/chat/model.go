@@ -14,12 +14,11 @@ import (
 	"sync/atomic"
 	"time"
 
-	st "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
-	"github.com/egoist/mygo/ui/markdown"
 
 	"rove-native/internal/bridge"
 	"rove-native/internal/feature"
+	"rove-native/internal/feature/chat/rich"
 	"rove-native/internal/i18n"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
@@ -200,7 +199,7 @@ type Model struct {
 	editor     *ui.TextAreaElement
 	post       func(func())
 	request    func(ctx context.Context, op string, args any, out any) error
-	md         markdown.Options
+	rich       *rich.View
 	sendOnce   func(taskID, text, once string) (bridge.SendReply, error)
 	subBackoff []time.Duration
 }
@@ -238,8 +237,7 @@ func New(app *state.App) *Model {
 	}
 	m.statePath = chatStatePath(app)
 	m.restored = loadPersistedChat(m.statePath)
-	m.md.CodeBlock = m.codeBlock
-	m.installMarkdownBlocks()
+	m.rich = m.newRich()
 	m.setMarkdownTheme()
 	app.Client.On("transcript.update", func(raw json.RawMessage) {
 		var ev bridge.TranscriptUpdate
@@ -284,62 +282,13 @@ func toolsEqual(a, b []Tool) bool {
 	return true
 }
 
-func chatMarkdownTheme(p theme.Palettes, sz theme.TypeScale) *markdown.Theme {
-	th := theme.MarkdownTheme(p.Light, p.Dark)
-	body := sz.Body()
-	meta := sz.Meta()
-	th.FontSize = body
-	th.LineHeight = 1.5
-	th.CodeLineHeight = 1.45
-	th.CodeSize = meta / body
-	th.InlineCodeSize = meta / body
-	th.InlineCodePadding = 4.0 / body
-	th.Text = st.LightDark(p.Light.Ink, p.Dark.Ink)
-	th.Strong = th.Text
-	th.Muted = th.Text
-	th.Link = st.LightDark(p.Light.Accent, p.Dark.Accent)
-	th.QuoteText = st.LightDark(p.Light.Muted, p.Dark.Muted)
-	th.QuoteBar = st.LightDark(p.Light.Line, p.Dark.Line)
-	th.QuoteBarWidth = 2
-	th.StrongWeight = st.Bold
-	th.LinkWeight = 0
-	th.LinkUnderline = true
-	th.BlockSpacing = 8.0 / body
-	th.ItemSpacing = 2.0 / body
-	th.ListIndent = 24.0 / body
-	th.TableBorder = st.LightDark(p.Light.Line, p.Dark.Line)
-	th.TableHeader = st.LightDark(p.Light.Inset, p.Dark.Inset)
-	th.TableCellPadding = [2]float32{8.0 / body, 2.0 / body}
-	th.CodeBackground = st.LightDark(p.Light.Inset, p.Dark.Inset)
-	th.CodeBlockBackground = th.CodeBackground
-	th.CodeBlockBorder = th.TableBorder
-	th.CodeBlockPadding = 8.0 / body
-	th.CodeBlockRadius = 6
-	sizes := [6]float32{1.17, 1.17, 1, 0.83, 0.67, 0.67}
-	for i := range th.Headings {
-		th.Headings[i].Size = sizes[i]
-		th.Headings[i].Weight = st.Semibold
-		th.Headings[i].Color = th.Text
-		th.Headings[i].Rule = false
-		th.Headings[i].Top = 12.0 / body
-		th.Headings[i].Bottom = 8.0 / body
-	}
-	ink := st.LightDark(p.Light.Ink, p.Dark.Ink)
-	cc := &markdown.CodeColors{Text: ink}
-	for i := range cc.Tokens {
-		cc.Tokens[i] = markdown.TokenStyle{Color: ink}
-	}
-	th.CodeColors = cc
-	return th
-}
-
 func (m *Model) setMarkdownTheme() {
 	p := m.app.Palettes.Peek()
-	m.md.Theme = chatMarkdownTheme(p, typeScale(m.app))
+	m.rich.Apply(p, typeScale(m.app))
 }
 
 func (m *Model) applyPalettes(p theme.Palettes) {
-	m.md.Theme = chatMarkdownTheme(p, typeScale(m.app))
+	m.rich.Apply(p, typeScale(m.app))
 	m.themeGen.Set(m.themeGen.Peek() + 1)
 }
 
@@ -1311,7 +1260,7 @@ func (m *Model) rebuild(s *session) {
 	var changed *Entry
 	for _, r := range raws {
 		e := s.byIndex[r.Index]
-		text, attachments := splitMediaRefs(r.Text)
+		text, attachments := rich.SplitRefs(r.Text)
 		if e == nil {
 			e = newEntry("t:"+strconv.Itoa(r.Index), r.Role)
 			e.Index = r.Index
