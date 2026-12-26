@@ -1,5 +1,39 @@
 # Changelog
 
+## 0.9.352
+
+### Patch Changes
+
+- [#4202](https://github.com/Sma1lboy/rove/pull/4202) [`b9775d9`](https://github.com/Sma1lboy/rove/commit/b9775d92ce3bae95e0b33665971b39eaa6826247) **cli · daemon** `rove bot list` shows a one-line description of what each bot does. A bot starts with the first sentence of its purpose and updates the line when its work changes; one you write yourself stays. The list also shows each bot's state and when it was last active. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4214](https://github.com/Sma1lboy/rove/pull/4214) [`799e363`](https://github.com/Sma1lboy/rove/commit/799e3631ed4c2928e8704675a20e17195837a2fe) **web · tui · ios · android · daemon** When a bot is woken to look at its unfinished things and says nothing, your Inbox no longer gets a "Routine needs you" row. The ones already there clear when Rove starts. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4209](https://github.com/Sma1lboy/rove/pull/4209) [`7824c3d`](https://github.com/Sma1lboy/rove/commit/7824c3d71dfe0d96f3ce69d3b2454033a6cc0346) **web · tui · cli · daemon** After an update your bots move to the new version by themselves, in the same conversation. Idle ones go one at a time; one that is working, asking you something or waiting on its own timer goes when it is done. A Codex bot whose engine is restarted no longer starts an empty conversation by accident. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4205](https://github.com/Sma1lboy/rove/pull/4205) [`3dfbaa6`](https://github.com/Sma1lboy/rove/commit/3dfbaa6d06ba4822f3f2ca910b781df8d40bf801) **daemon** When the daemon is slow to start, its log says which step it waits on. If a workspace folder does not answer, for example on a stuck disk, the log names it. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4207](https://github.com/Sma1lboy/rove/pull/4207) [`6eaa57c`](https://github.com/Sma1lboy/rove/commit/6eaa57cd8881f6ee9b755c134034c77db059260f) **daemon** Creating many sessions in the same project at once no longer fails now and then with a `git worktree list` or `commondir` error. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4203](https://github.com/Sma1lboy/rove/pull/4203) [`2763c29`](https://github.com/Sma1lboy/rove/commit/2763c2931e02708b59690e76c3c53a873b3b0910) **daemon** After `rove pty-host handoff` on Linux, a session is no longer closed when its program lets go of the terminal for a moment. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4208](https://github.com/Sma1lboy/rove/pull/4208) [`d0bc612`](https://github.com/Sma1lboy/rove/commit/d0bc6126babc3bb9f2226126f99ce41212cc29e2) **web · tui · cli · daemon** A bot that was already running when Rove was updated brings up what it left with you. Its notes were saved without a date and never came back; Rove now dates such lines, including ones you write by hand, and makes the missing reminder. Sessions that were open during an update also use the new version's `rove` commands. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4211](https://github.com/Sma1lboy/rove/pull/4211) [`8e6c242`](https://github.com/Sma1lboy/rove/commit/8e6c242ad8162ed1a24604ad7d464db83d678ce7) **web** Queued messages are one quiet group at the top of the message box, above the image and the text you are typing, with small pictures of what they carry; more than three scroll. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4212](https://github.com/Sma1lboy/rove/pull/4212) [`82be7c6`](https://github.com/Sma1lboy/rove/commit/82be7c627e15fb37c30ed2ea37cbb0a0bc6b8897) **web · daemon** A bot on Antigravity that runs out of quota now shows that as a usage limit instead of saying it as a chat message. A reminder or check-in that fails stays out of the chat, and a reminder that was never said is tried again once the limit is over. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4213](https://github.com/Sma1lboy/rove/pull/4213) [`ee4dc90`](https://github.com/Sma1lboy/rove/commit/ee4dc90dceb0d0b9ad261d5811265bd4d811a745) **daemon** A bot's reminder that came due while you were away is brought up when you return, even after less than two hours. Before, it was dropped until your next long absence. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4215](https://github.com/Sma1lboy/rove/pull/4215) [`3cc06a5`](https://github.com/Sma1lboy/rove/commit/3cc06a51a247bb6c7b1c3ce694585e1b90555ffc) **daemon** A routine you set up for a bot starts the bot when it is not running, instead of failing with "target tab has no live session". A paused bot stays paused. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4210](https://github.com/Sma1lboy/rove/pull/4210) [`75135ed`](https://github.com/Sma1lboy/rove/commit/75135ed447f543845667fa89249f8335241bfaa8) **web · tui · daemon** A question card can be skipped with its × or `esc` on the web, or the Skip row in the terminal, and the session is told no option was picked. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4214](https://github.com/Sma1lboy/rove/pull/4214) [`799e363`](https://github.com/Sma1lboy/rove/commit/799e3631ed4c2928e8704675a20e17195837a2fe) **daemon** A bot that was not running when Rove moved to another folder (a new Node version, an old release removed) can be woken by check-ins, reminders and messages again. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4206](https://github.com/Sma1lboy/rove/pull/4206) [`c630d6f`](https://github.com/Sma1lboy/rove/commit/c630d6fdb1907bcfbac0472379486918427bfdee) **web** The highlight of a terminal selection now covers its last letter. It used to stop one letter short of what was copied, and a single selected letter had no highlight. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4204](https://github.com/Sma1lboy/rove/pull/4204) [`4adc290`](https://github.com/Sma1lboy/rove/commit/4adc290944b75c6aaed396a9579acd0ef812f7d0) **web** In the terminal, dragging a selection now takes a letter from the middle of its cell, as xterm.js does. Before, you had to start more than halfway across the last letter of a word, or it was left out. — [@Sma1lboy](https://github.com/Sma1lboy)
+
 ## 0.9.351
 
 ### Patch Changes
