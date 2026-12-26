@@ -21,6 +21,8 @@ const field = (page: Page) => page.locator('[data-tp-part="composer-input"]').la
 const REPLY = "Nothing here talks to Redis"
 const DRAFT = "Add a test for the empty page, then run it.\n第二行：中英文混排 with `code`."
 
+const CARET_X = 79
+const CARET_DOWN = 6
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms))
 
 async function pressLike(app: Native, key: RegExp, label: string): Promise<void> {
@@ -164,7 +166,7 @@ export const SCENES: readonly Scene[] = [
     about: "A project's page, opened by its name",
     open: "Choose a session store",
     web: (page) => page.locator(".rail").getByText("acme-web", { exact: true }).first().click(),
-    native: async (app) => pressLike(app, /^group-name:/, "acme-web"),
+    native: async (app) => pressLike(app, /^group:/, "acme-web"),
   },
   {
     id: "group-folded",
@@ -180,7 +182,10 @@ export const SCENES: readonly Scene[] = [
     },
     native: async (app) => {
       const group = await app.find((n) => String(n.key).startsWith("group:") && n.label === "acme-api", "acme-api")
-      await app.press(String(group.key).replace("group:", "group-toggle:"))
+      const { x, y } = await app.at(String(group.key))
+      const caret = { x: x - group.bounds!.width / 2 + CARET_X, y: y + CARET_DOWN }
+      await app.input({ type: "pointerMove", ...caret })
+      await app.input({ type: "pointerDown", ...caret }, { type: "pointerUp", ...caret })
     },
   },
   {
@@ -220,6 +225,26 @@ export const SCENES: readonly Scene[] = [
         .first()
         .click(),
     native: (app) => app.press("panel:files"),
+  },
+  {
+    id: "file-open",
+    about: "src/math.ts opened from the Files panel",
+    open: "Page the audit log",
+    web: async (page) => {
+      await page
+        .getByRole("button", { name: /^(Files|文件)$/ })
+        .first()
+        .click()
+      await page.getByText("src", { exact: true }).last().click()
+      await page.getByText("math.ts", { exact: true }).last().click()
+      await page.waitForTimeout(1500)
+    },
+    native: async (app) => {
+      await app.press("panel:files")
+      await pressLike(app, /^file:/, "src")
+      await pressLike(app, /^file:.*math\.ts/, "math.ts")
+      await wait(1500)
+    },
   },
   {
     id: "changes",
