@@ -12,6 +12,7 @@ import (
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
 	"rove-native/internal/state"
+	"rove-native/internal/theme"
 )
 
 type paletteKind string
@@ -433,6 +434,7 @@ func commandPalette(app *state.App, reg *feature.Registry) {
 			listView.ScrollTo(idx, 0)
 		}
 	}
+	sz := typeScale(app)
 	size := ui.Current().Size()
 	ui.DialogBase(app.PaletteOpen, func(backdrop, panel ui.Element) {
 		backdrop.Style(
@@ -449,7 +451,7 @@ func commandPalette(app *state.App, reg *feature.Registry) {
 		)
 		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(8)).Children(func() {
 			ui.Text(func() string { return i18n.T("shell.paletteSearch") }).Style(
-				s.FontSize(16), s.FontWeight(s.Semibold), s.Grow(1), s.SingleLine(true),
+				s.FontSize(sz.Display), s.FontWeight(s.Semibold), s.LineHeight(theme.BodyLineHeight), s.Grow(1), s.SingleLine(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 			)
 			iconButton(app, "palette-close", "close",
@@ -468,7 +470,7 @@ func commandPalette(app *state.App, reg *feature.Registry) {
 						s.BorderWidth(0, 0, 1, 0),
 						s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
 						s.Focused(s.BorderColor(s.Palette.Border)),
-						s.FontSize(13),
+						s.FontSize(sz.Body), s.LineHeight(theme.BodyLineHeight),
 						s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 						s.PlaceholderColor(func() s.Color { return app.Palette.Get().Muted }),
 					)
@@ -498,7 +500,7 @@ func commandPalette(app *state.App, reg *feature.Registry) {
 				if it.kind == paletteSection {
 					row.Element().Label(it.title)
 					ui.Text(it.title).Style(
-						s.FontSize(11), s.FontWeight(s.Semibold), s.SingleLine(true),
+						s.FontSize(sz.Meta), s.FontWeight(s.Medium), s.SingleLine(true),
 						s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 					)
 					return
@@ -521,19 +523,19 @@ func commandPalette(app *state.App, reg *feature.Registry) {
 					}),
 				).OnHover(hovered.Set).Children(func() {
 					ui.Text(it.title).Style(
-						s.FontSize(13), s.SingleLine(true), s.Shrink(1), s.MinWidth(0),
+						s.FontSize(sz.Body), s.LineHeight(theme.BodyLineHeight), s.SingleLine(true), s.Shrink(1), s.MinWidth(0),
 						s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 					)
 					if it.subtitle != "" {
 						ui.Text(it.subtitle).Style(
-							s.FontSize(12), s.SingleLine(true), s.Shrink(1), s.MinWidth(0),
+							s.FontSize(sz.Meta), s.LineHeight(theme.BodyLineHeight), s.SingleLine(true), s.Shrink(1), s.MinWidth(0),
 							s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 						)
 					}
 					ui.Box().Style(s.Grow(1))
 					if it.shortcut != "" {
 						ui.Text(it.shortcut).Style(
-							s.Font("monospace"), s.FontSize(12), s.NoShrink(true),
+							s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.NoShrink(true),
 							s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 						)
 					}
@@ -545,7 +547,7 @@ func commandPalette(app *state.App, reg *feature.Registry) {
 				Style(s.MaxHeight(444), s.MinHeight(0), s.Width(s.Fill), s.Padding(0))
 			listView.Children(func() {
 				ui.Text(func() string { return i18n.T("shell.paletteEmpty") }).Role(ui.RoleStatus).Style(
-					s.FontSize(13), s.Padding(4, 0),
+					s.FontSize(sz.Body), s.LineHeight(theme.BodyLineHeight), s.Padding(4, 0),
 					s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 				)
 			})
@@ -557,7 +559,7 @@ func commandPalette(app *state.App, reg *feature.Registry) {
 				}
 			})
 			ui.Text(func() string { return i18n.T("shell.paletteHint") }).Style(
-				s.FontSize(11), s.SingleLine(true),
+				s.FontSize(sz.Body), s.LineHeight(theme.BodyLineHeight), s.SingleLine(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 			)
 		})
