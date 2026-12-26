@@ -134,16 +134,32 @@ type ButtonProps struct {
 	Key      string
 	Label    func() string
 	Tone     Tone
+	Icon     string  // before the label
+	Height   float32 // 28 when zero
 	Disabled func() bool
 	OnClick  func()
 }
 
 func Button(app *state.App, p ButtonProps) ui.Element {
 	sz := Type(app)
+	if p.Height == 0 {
+		p.Height = 28
+	}
+	ink := func() s.Color {
+		pal := app.Palette.Get()
+		switch p.Tone {
+		case Neutral:
+			return pal.Ink
+		case DangerQuiet:
+			return pal.Error
+		}
+		return pal.Paper
+	}
 	off := func() bool { return p.Disabled != nil && p.Disabled() }
 	hovered := ui.NewSignal(false)
 	el := ui.Box().Style(
-		s.Height(28), s.Padding(0, 12), s.Radius(8), s.NoShrink(true),
+		s.Height(p.Height), s.Padding(0, 12+(p.Height-28)/2), s.Radius(8), s.NoShrink(true),
+		s.Gap(4), s.Direction(s.Horizontal),
 		s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer), s.BorderWidth(1),
 		s.Opacity(func() float32 {
 			if off() {
@@ -193,19 +209,10 @@ func Button(app *state.App, p ButtonProps) ui.Element {
 		el.Disabled(p.Disabled)
 	}
 	el.Children(func() {
-		ui.Text(p.Label).Style(
-			s.FontSize(sz.Meta), s.FontWeight(s.Medium), s.SingleLine(true),
-			s.TextColor(func() s.Color {
-				pal := app.Palette.Get()
-				if p.Tone == Neutral {
-					return pal.Ink
-				}
-				if p.Tone == DangerQuiet {
-					return pal.Error
-				}
-				return pal.Paper
-			}),
-		)
+		if p.Icon != "" {
+			icons.Icon(p.Icon).Style(s.Width(14), s.Height(14), s.TextColor(ink))
+		}
+		ui.Text(p.Label).Style(s.FontSize(sz.Meta), s.FontWeight(s.Medium), s.SingleLine(true), s.TextColor(ink))
 	})
 	return el
 }

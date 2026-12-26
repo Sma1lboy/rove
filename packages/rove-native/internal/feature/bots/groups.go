@@ -283,6 +283,18 @@ func (m *Model) OpenGroup(id string) {
 	m.SideTab.Set("members")
 	m.History.Set(nil)
 	m.Thread.Set(GroupThread{})
+	m.Turns.Set(nil)
+	m.ThreadRoot.Set("")
+	m.ThreadTurns.Set(nil)
+	m.ThreadLoaded.Set(false)
+	m.ThreadErr.Set("")
+	m.ThreadList.Set(nil)
+	m.ThreadListLoaded.Set(false)
+	m.GroupQuote.Set(nil)
+	m.GroupFiles.Set(nil)
+	m.GroupUploading.Set(0)
+	m.syncTurns()
+	m.loadThreads(id)
 	m.Board.Set(GroupBoard{})
 	m.Around.Set(GroupAround{})
 	m.SearchResult.Set(GroupFound{})
@@ -299,6 +311,7 @@ func setThreadIfChanged(m *Model, th GroupThread) {
 		return
 	}
 	m.Thread.Set(th)
+	m.syncTurns()
 }
 
 func (m *Model) CloseGroup() {
@@ -307,6 +320,10 @@ func (m *Model) CloseGroup() {
 	m.groupPollID = ""
 	m.mu.Unlock()
 	m.GroupID.Set("")
+	m.ThreadRoot.Set("")
+	m.GroupQuote.Set(nil)
+	m.GroupFiles.Set(nil)
+	m.GroupUploading.Set(0)
 }
 
 func (m *Model) loadGroup(id string, withHistory bool) {
@@ -359,6 +376,7 @@ func (m *Model) loadHistory(id string, before int) {
 				return
 			}
 			m.History.Set(reply.Turns)
+			m.syncTurns()
 		})
 	}()
 }
@@ -428,6 +446,9 @@ func (m *Model) pollGroup(id string, gen int, delay time.Duration) {
 		}
 		old := m.Thread.Peek()
 		setThreadIfChanged(m, th)
+		if root := m.ThreadRoot.Peek(); root != "" {
+			m.loadThread(id, root)
+		}
 		if old.Turn != nil && th.Turn != nil && old.Turn.Seq != th.Turn.Seq && th.Turn.Seq > 0 {
 			m.loadBoard(id)
 		}
@@ -461,9 +482,18 @@ func (m *Model) loadBoard(id string) {
 	}()
 }
 
-func groupDraftKey(id string) string { return "group/" + id }
+func groupDraftKey(id string, thread ...string) string {
+	if len(thread) > 0 && thread[0] != "" {
+		return "group/" + id + "#" + thread[0]
+	}
+	return "group/" + id
+}
 
 func (m *Model) SendGroup(id, text string, updated int64, replyTo string) {
+	m.sendGroup(id, text, updated, replyTo, "", nil)
+}
+
+func (m *Model) sendGroup(id, text string, updated int64, replyTo, thread string, files []GroupFile) {
 	text = strings.TrimSpace(text)
 	if text == "" || id == "" {
 		return
@@ -482,6 +512,16 @@ func (m *Model) SendGroup(id, text string, updated int64, replyTo string) {
 		if replyTo != "" {
 			args["replyTo"] = replyTo
 		}
+		if thread != "" {
+			args["thread"] = thread
+		}
+		if len(files) > 0 {
+			list := make([]map[string]any, 0, len(files))
+			for _, f := range files {
+				list = append(list, map[string]any{"path": f.Path, "name": f.Name})
+			}
+			args["files"] = list
+		}
 		var out json.RawMessage
 		err := m.do(ctx, "bots.groupSend", args, &out)
 		m.post(func() {
@@ -497,7 +537,15 @@ func (m *Model) SendGroup(id, text string, updated int64, replyTo string) {
 			if strings.TrimSpace(sig.Peek()) == text {
 				sig.Set("")
 			}
+			if m.GroupID.Peek() == id {
+				m.GroupQuote.Set(nil)
+				m.GroupFiles.Set(nil)
+			}
 			m.loadGroup(id, false)
+			if thread != "" {
+				m.loadThread(id, thread)
+			}
+			m.loadThreads(id)
 			m.setBusy(key, false)
 			m.release(key)
 		})

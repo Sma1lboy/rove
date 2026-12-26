@@ -270,9 +270,12 @@ type Model struct {
 	PreviewErr      *ui.Signal[string]
 
 	ShowAllPrompt *ui.Signal[bool]
+	RunFilter     *ui.Signal[string]
+	repoTouched   bool
 
 	EnginePickOpen *ui.Signal[bool]
 	PickEngine     *ui.Signal[string]
+	PickIndex      *ui.Signal[int]
 	PickModel      *ui.Signal[string]
 	PickEffort     *ui.Signal[string]
 	PickErr        *ui.Signal[string]
@@ -333,8 +336,10 @@ func newModel(app *state.App) *Model {
 		Preview:         ui.NewSignalFunc(PreviewReply{}, previewEqual),
 		PreviewErr:      ui.NewSignal(""),
 		ShowAllPrompt:   ui.NewSignal(false),
+		RunFilter:       ui.NewSignal(""),
 		EnginePickOpen:  ui.NewSignal(false),
 		PickEngine:      ui.NewSignal(""),
+		PickIndex:       ui.NewSignal(0),
 		PickModel:       ui.NewSignal(""),
 		PickEffort:      ui.NewSignal(""),
 		PickErr:         ui.NewSignal(""),
@@ -463,6 +468,7 @@ func (m *Model) Select(id string) {
 	m.Selected.Set(id)
 	m.Notice.Set("")
 	m.ShowAllPrompt.Set(false)
+	m.RunFilter.Set("")
 	m.RefreshRuns(id)
 }
 
@@ -575,7 +581,11 @@ func (m *Model) FetchRepos() {
 			if err != nil {
 				return
 			}
-			m.Repos.Set(mergeRepos(reply.Repos, m.taskRepos()))
+			repos := mergeRepos(reply.Repos, m.taskRepos())
+			m.Repos.Set(repos)
+			if m.ComposerOpen.Peek() && m.ComposerEdit.Peek() == "" && m.FormRepo.Peek() == "" && !m.repoTouched && len(repos) > 0 {
+				m.FormRepo.Set(repos[0])
+			}
 		})
 	}()
 }
@@ -706,6 +716,72 @@ func VisibleRows(reply RoutinesReply, filter int) []Automation {
 		out = append(out, s.Rows...)
 	}
 	return out
+}
+
+type engineChoice struct {
+	vendor string
+	model  string
+}
+
+func (m *Model) choicesFor(a Automation) []engineChoice {
+	var backups []engineChoice
+	for _, item := range strings.Split(a.EngineFallback, ",") {
+		item = strings.TrimSpace(item)
+		if item == "" {
+			continue
+		}
+		parts := strings.SplitN(item, ":", 2)
+		vendor := strings.TrimSpace(parts[0])
+		model := ""
+		if len(parts) > 1 {
+			model = strings.TrimSpace(parts[1])
+		}
+		if vendor == "" {
+			continue
+		}
+		backups = append(backups, engineChoice{vendor: vendor, model: model})
+	}
+	primaryVendor := a.Vendor
+	primaryModel := a.Model
+	if primaryVendor == "" && len(backups) > 0 {
+		primaryVendor = backups[0].vendor
+		primaryModel = backups[0].model
+		backups = backups[1:]
+	}
+	if primaryVendor == "" {
+		primaryVendor = m.defaultVendorFor(a)
+	}
+	if primaryVendor == "" {
+		if es := m.Engines.Peek(); len(es) > 0 {
+			primaryVendor = es[0].ID
+		}
+	}
+	if primaryVendor == "" {
+		return backups
+	}
+	out := []engineChoice{{vendor: primaryVendor, model: primaryModel}}
+	for _, b := range backups {
+		if b.vendor == primaryVendor {
+			continue
+		}
+		out = append(out, b)
+	}
+	return out
+}
+
+func encodeEngineFallback(choices []engineChoice) string {
+	if len(choices) <= 1 {
+		return ""
+	}
+	parts := make([]string, 0, len(choices)-1)
+	for _, c := range choices[1:] {
+		if c.model != "" {
+			parts = append(parts, c.vendor+":"+c.model)
+		} else {
+			parts = append(parts, c.vendor)
+		}
+	}
+	return strings.Join(parts, ",")
 }
 
 func OutcomeOf(run Run) string {
@@ -853,13 +929,12 @@ func localizedDay(t time.Time, year bool) string {
 func weekdayDayClock(t time.Time, year bool) string {
 	clock := t.Format("15:04")
 	if localeEn() {
-		day := t.Format("Jan 2")
 		if year {
-			day = t.Format("Jan 2, 2006")
+			return fmt.Sprintf("%s, %s, %s", t.Format("Mon"), t.Format("Jan 2, 2006"), clock)
 		}
-		return fmt.Sprintf("%s, %s at %s", t.Format("Mon"), day, clock)
+		return fmt.Sprintf("%s, %s, %s", t.Format("Mon"), t.Format("Jan 2"), clock)
 	}
-	return fmt.Sprintf("%s %s %s", localizedDay(t, year), weekdayShort(t), clock)
+	return fmt.Sprintf("%s%s %s", localizedDay(t, year), weekdayShort(t), clock)
 }
 
 func needsYear(at, now time.Time) bool {
