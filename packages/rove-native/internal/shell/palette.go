@@ -12,6 +12,7 @@ import (
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
 	"rove-native/internal/keys"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -589,9 +590,8 @@ func commandPalette(app *state.App, reg *feature.Registry) {
 				s.FontSize(sz.Display), s.FontWeight(s.Semibold), s.LineHeight(theme.BodyLineHeight), s.Grow(1), s.SingleLine(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 			)
-			iconButton(app, "palette-close", "close",
-				func() string { return i18n.T("shell.close") }, nil,
-				func() { app.PaletteOpen.Set(false) })
+			kit.IconButton(app, kit.IconButtonProps{Key: "palette-close", Icon: "close", Label: func() string { return i18n.T("shell.close") },
+				OnClick: func() { app.PaletteOpen.Set(false) }})
 		})
 		ui.Column().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
 			var input *ui.TextInputElement

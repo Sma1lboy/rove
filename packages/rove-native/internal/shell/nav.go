@@ -13,6 +13,7 @@ import (
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
 	"rove-native/internal/keys"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -165,9 +166,8 @@ func brandHead(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar
 		ui.Show(func() bool { return bar.Get().Height == 0 }, func() {
 			historyButton(app, "nav-back", "chevron-left", "shell.navBack", -1)
 			historyButton(app, "nav-forward", "chevron-right", "shell.navForward", 1)
-			iconButton(app, "sidebar-collapse", "layout-sidebar",
-				func() string { return i18n.T("shell.sidebarCollapse") }, nil,
-				func() { app.SidebarOpen.Set(false) })
+			kit.IconButton(app, kit.IconButtonProps{Key: "sidebar-collapse", Icon: "layout-sidebar", Label: func() string { return i18n.T("shell.sidebarCollapse") },
+				OnClick: func() { app.SidebarOpen.Set(false) }})
 		}, func() {})
 	})
 }

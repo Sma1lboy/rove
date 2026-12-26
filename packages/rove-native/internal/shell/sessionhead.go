@@ -18,6 +18,7 @@ import (
 	wksp "rove-native/internal/feature/workspace"
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -379,7 +380,7 @@ func landTask(app *state.App, task state.Task) {
 		}
 		if err := app.Client.Request(ctx, "task.land", map[string]any{"taskId": task.ID}, &reply); err != nil {
 			log.Printf("[rove-native] task.land %s: %v", task.ID, desktop.Redact(err.Error()))
-			mygo.Dialog.Error(i18n.T("shell.landFailed"), desktop.Redact(err.Error()))
+			mygo.Dialog.Error(i18n.T("shell.landFailed"), desktop.Redact(kit.ErrorText(err)))
 			return
 		}
 		log.Printf("[rove-native] landed %s", task.ID)

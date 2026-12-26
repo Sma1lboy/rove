@@ -1,0 +1,210 @@
+package kit
+
+import (
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+
+	"rove-native/internal/i18n"
+	"rove-native/internal/icons"
+	"rove-native/internal/state"
+)
+
+// IconButtonProps describes a round, clear icon button. Key, Label and OnClick
+// are required, and Icon unless IconName or SVG is set.
+type IconButtonProps struct {
+	Key      string
+	Icon     string
+	IconName func() string // an icon that changes
+	SVG      *ui.SVG       // an icon outside internal/icons
+	Label    func() string // accessible name and tooltip
+	OnClick  func()
+	Active   func() bool
+	Disabled func() bool
+	Dot      func() bool // unread dot in the corner
+	Size     float32     // 28 when zero
+	IconSize float32     // 16 when zero
+}
+
+func IconButton(app *state.App, p IconButtonProps) ui.Element {
+	if p.Size == 0 {
+		p.Size = 28
+	}
+	if p.IconSize == 0 {
+		p.IconSize = 16
+	}
+	hovered := ui.NewSignal(false)
+	active := func() bool { return p.Active != nil && p.Active() }
+	off := func() bool { return p.Disabled != nil && p.Disabled() }
+	el := ui.Box().Style(
+		s.Width(p.Size), s.Height(p.Size), s.Radius(999), s.NoShrink(true),
+		s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
+		s.Opacity(func() float32 {
+			if off() {
+				return 0.35
+			}
+			return 1
+		}),
+		s.Background(func() s.Color {
+			pal := app.Palette.Get()
+			if active() {
+				return pal.AccentSoft
+			}
+			if hovered.Get() && !off() {
+				return pal.Hover
+			}
+			return s.Transparent
+		}),
+	).Key(p.Key).Role(ui.RoleButton).Label(p.Label).Tooltip(p.Label).Focusable().OnHover(hovered.Set).
+		OnClick(func() {
+			if !off() {
+				p.OnClick()
+			}
+		}).
+		OnKey(func(ev ui.KeyEvent) bool {
+			if ev.Mods != 0 || ev.Key != ui.KeyEnter && ev.Key != ui.KeySpace {
+				return false
+			}
+			if !off() {
+				p.OnClick()
+			}
+			return true
+		})
+	if p.Disabled != nil {
+		el.Disabled(p.Disabled)
+	}
+	color := func() s.Color {
+		pal := app.Palette.Get()
+		if active() {
+			return pal.Accent.Mix(pal.Ink, 0.15)
+		}
+		if hovered.Get() && !off() {
+			return pal.Ink
+		}
+		return pal.Subtle
+	}
+	el.Children(func() {
+		size := []s.Attr{s.Width(p.IconSize), s.Height(p.IconSize), s.TextColor(color)}
+		switch {
+		case p.SVG != nil:
+			ui.Icon(p.SVG).Style(size...)
+		case p.IconName != nil:
+			ui.Dynamic(func() { icons.Icon(p.IconName()).Style(size...) })
+		default:
+			icons.Icon(p.Icon).Style(size...)
+		}
+		if p.Dot != nil {
+			ui.Show(p.Dot, func() {
+				ui.Box().Style(
+					s.Position(s.Absolute), s.Top(3), s.Right(3),
+					s.Width(6), s.Height(6), s.Radius(3), s.NoShrink(true),
+					s.Background(func() s.Color { return app.Palette.Get().Accent }),
+				)
+			}, func() {})
+		}
+	})
+	return el
+}
+
+// CloseButton is the IconButton that dismisses a dialog or panel.
+func CloseButton(app *state.App, key string, onClick func()) ui.Element {
+	return IconButton(app, IconButtonProps{Key: key, Icon: "close", Label: func() string { return i18n.T("kit.close") }, OnClick: onClick})
+}
+
+// Tone is a Button's colour role.
+type Tone int
+
+const (
+	Neutral Tone = iota
+	Primary
+	Danger
+)
+
+// ButtonProps describes a text button. Key, Label and OnClick are required.
+type ButtonProps struct {
+	Key      string
+	Label    func() string
+	Tone     Tone
+	Disabled func() bool
+	OnClick  func()
+}
+
+func Button(app *state.App, p ButtonProps) ui.Element {
+	sz := Type(app)
+	off := func() bool { return p.Disabled != nil && p.Disabled() }
+	hovered := ui.NewSignal(false)
+	el := ui.Box().Style(
+		s.Height(28), s.Padding(0, 12), s.Radius(8), s.NoShrink(true),
+		s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer), s.BorderWidth(1),
+		s.Opacity(func() float32 {
+			if off() {
+				return 0.5
+			}
+			return 1
+		}),
+		s.Background(func() s.Color {
+			pal := app.Palette.Get()
+			hot := hovered.Get() && !off()
+			switch {
+			case p.Tone == Primary && hot:
+				return pal.Accent.Mix(pal.Ink, 0.12)
+			case p.Tone == Primary:
+				return pal.Accent
+			case p.Tone == Danger && hot:
+				return pal.Error.Mix(pal.Ink, 0.12)
+			case p.Tone == Danger:
+				return pal.Error
+			case hot:
+				return pal.Hover
+			}
+			return pal.Inset
+		}),
+		s.BorderColor(func() s.Color {
+			if p.Tone == Neutral {
+				return app.Palette.Get().Line
+			}
+			return s.Transparent
+		}),
+	).Key(p.Key).Role(ui.RoleButton).Label(p.Label).Focusable().OnHover(hovered.Set).
+		OnClick(func() {
+			if !off() {
+				p.OnClick()
+			}
+		}).
+		OnKey(func(ev ui.KeyEvent) bool {
+			if ev.Mods != 0 || ev.Key != ui.KeyEnter && ev.Key != ui.KeySpace {
+				return false
+			}
+			if !off() {
+				p.OnClick()
+			}
+			return true
+		})
+	if p.Disabled != nil {
+		el.Disabled(p.Disabled)
+	}
+	el.Children(func() {
+		ui.Text(p.Label).Style(
+			s.FontSize(sz.Meta), s.FontWeight(s.Medium), s.SingleLine(true),
+			s.TextColor(func() s.Color {
+				pal := app.Palette.Get()
+				if p.Tone == Neutral {
+					return pal.Ink
+				}
+				return pal.Paper
+			}),
+		)
+	})
+	return el
+}
+
+// Link is an inline text action.
+func Link(app *state.App, key string, label func() string, onClick func()) ui.Element {
+	sz := Type(app)
+	el := ui.Button(label).Key(key).Label(label).OnClick(onClick)
+	el.Style(
+		s.Padding(0), s.NoShrink(true), s.BorderWidth(0), s.Cursor(s.CursorPointer),
+		s.FontSize(sz.Meta), s.FontWeight(s.Medium), s.Background(s.Transparent),
+		s.TextColor(func() s.Color { return app.Palette.Get().Accent }),
+	)
+	return el
+}
