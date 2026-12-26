@@ -427,13 +427,14 @@ func previewRunsText(runs []string, zone string) string {
 			loc = z
 		}
 	}
+	now := time.Now()
 	parts := make([]string, 0, len(runs))
 	for _, iso := range runs {
 		t := parseISO(iso)
 		if t.IsZero() {
 			continue
 		}
-		parts = append(parts, t.In(loc).Format("Mon 15:04"))
+		parts = append(parts, weekdayDayClock(t.In(loc), needsYear(t, now)))
 	}
 	return strings.Join(parts, " · ")
 }
