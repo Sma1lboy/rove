@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto"
 import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs"
-import { mkdir, rename, rm, writeFile } from "node:fs/promises"
+import { mkdir, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { StringDecoder } from "node:string_decoder"
 import type { PtySessionExit } from "../contracts/protocol.ts"
@@ -269,12 +269,15 @@ export function fileFreezeSink(dir = defaultPtyFreezeDir()): PtyFreezeSink {
           const staging = `${target}.${process.pid}.${gen}.tmp`
           const payload = JSON.stringify(next)
           if (state.gen !== gen) continue
-          await writeFile(staging, payload, { encoding: "utf8", mode: OWNER_ONLY_FILE_MODE })
-          if (state.gen !== gen) {
-            await rm(staging, { force: true }).catch(() => {})
-            continue
+          let staged = true
+          try {
+            await writeFile(staging, payload, { encoding: "utf8", mode: OWNER_ONLY_FILE_MODE })
+            if (state.gen !== gen) continue
+            renameSync(staging, target)
+            staged = false
+          } finally {
+            if (staged) rmSync(staging, { force: true })
           }
-          await rename(staging, target)
         }
       } catch {
         dirEnsured = false
@@ -300,8 +303,14 @@ export function fileFreezeSink(dir = defaultPtyFreezeDir()): PtyFreezeSink {
         }
         const target = recordFile(dir, record.key)
         const staging = `${target}.${process.pid}.tmp`
-        writeFileSync(staging, JSON.stringify(record), { encoding: "utf8", mode: OWNER_ONLY_FILE_MODE })
-        renameSync(staging, target)
+        let staged = true
+        try {
+          writeFileSync(staging, JSON.stringify(record), { encoding: "utf8", mode: OWNER_ONLY_FILE_MODE })
+          renameSync(staging, target)
+          staged = false
+        } finally {
+          if (staged) rmSync(staging, { force: true })
+        }
       } catch {
         dirEnsured = false
       }
