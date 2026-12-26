@@ -1,6 +1,6 @@
 import { mkdirSync, renameSync, writeFileSync } from "node:fs"
 import { dirname } from "node:path"
-import { saysQuiet, withoutQuietLine } from "../../bots/quiet.ts"
+import { saysQuiet, withoutEngineNotes, withoutQuietLine } from "../../bots/quiet.ts"
 import { cardTextStream } from "../../cards/cards.ts"
 import { withoutSentFrom } from "../../connectors/bot-entry.ts"
 import { failureDetailFromPayload } from "../core/failure-text.ts"
@@ -227,8 +227,9 @@ export function createHeadlessHostBridge(ctx: HeadlessHostContext): {
     if (key === ASK_REPLIED) keep(card)
   }
   const reply = (text: string, own = false) => {
+    const shown = withoutEngineNotes(text)
     io.fresh()
-    io.say(`> ${withoutSentFrom(text)}\n`)
+    if (shown) io.say(`> ${withoutSentFrom(shown)}\n`)
     defer(own)
     turn.submit(text.trim())
   }

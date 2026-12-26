@@ -1,3 +1,4 @@
+import { withoutEngineNotes } from "@sma1lboy/rove-core/bots/quiet.ts"
 import type { Message } from "@sma1lboy/rove-core/types/engine.ts"
 
 export interface HandoffTurn {
@@ -41,7 +42,7 @@ export function handoffContext(messages: readonly Message[]): {
   const turns: HandoffTurn[] = []
   for (const m of messages) {
     if (m.role === "system") continue
-    const text = textOf(m)
+    const text = m.role === "user" ? withoutEngineNotes(textOf(m)) : textOf(m)
     if (text) turns.push({ role: m.role, text })
   }
   const lastUser = turns.findLast((t) => t.role === "user")

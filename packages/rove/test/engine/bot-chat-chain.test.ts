@@ -14,13 +14,8 @@ import {
   threadKey,
   updateThread,
 } from "@sma1lboy/rove-core/bots/chat-chain.ts"
-import {
-  buildChainHandoff,
-  handoffTurns,
-  takeHandoff,
-  withoutHandoff,
-  wrapHandoff,
-} from "@sma1lboy/rove-core/bots/chat-handoff.ts"
+import { buildChainHandoff, handoffTurns, takeHandoff, wrapHandoff } from "@sma1lboy/rove-core/bots/chat-handoff.ts"
+import { withoutHandoff } from "@sma1lboy/rove-core/bots/quiet.ts"
 import { botHome } from "@sma1lboy/rove-core/bots/store.ts"
 import { claudeHistoryReader, encodeCwd } from "@sma1lboy/rove-core/engine/adapters/claude-code-local/history.ts"
 import type { EngineHistoryReader } from "@sma1lboy/rove-core/engine/core/registry.ts"
