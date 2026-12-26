@@ -8,6 +8,7 @@ import (
 	"time"
 
 	myterm "github.com/egoist/mygo/plugins/terminal"
+	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/state"
@@ -24,6 +25,8 @@ type pane struct {
 	app    *state.App
 	taskID string
 	tabID  string
+	leaf   string
+	key    paneKey
 	s      *tabSession
 	focus  func() bool
 
@@ -33,16 +36,27 @@ type pane struct {
 	Held         *ui.Signal[Held]
 	Term         *ui.Signal[*myterm.Terminal]
 	EngineExited *ui.Signal[bool]
+	SearchOpen   *ui.Signal[bool]
+	SearchQuery  *ui.Signal[string]
+	SearchStatus *ui.Signal[myterm.SearchStatus]
+	Scrolled     *ui.Signal[int]
+	Focused      *ui.Signal[bool]
 
-	palette   theme.Palette
-	ready     bool
-	needRev   int
-	focusNext bool
-	shown     string
-	gen       int
-	seqTail   int
-	closed    bool
-	termEl    ui.Element
+	palette     theme.Palette
+	ready       bool
+	needRev     int
+	focusNext   bool
+	shown       string
+	exited      bool
+	gen         int
+	seqTail     int
+	closed      bool
+	parked      bool
+	parkedAt    time.Time
+	parkTimer   *time.Timer
+	scrollTimer *time.Timer
+	termEl      ui.Element
+	searchEl    ui.Element
 
 	mu     sync.Mutex
 	active *active
@@ -66,7 +80,7 @@ func snapEqual(a, b paneSnap) bool {
 	return sameTab(a.tab, b.tab)
 }
 
-func newPane(app *state.App, taskID, tabID string, focus func() bool) *pane {
+func newPane(app *state.App, taskID, tabID, leafID string, focus func() bool) *pane {
 	m := managerFor(app)
 	phase := PhaseLoading
 	if taskID == "" {
@@ -74,11 +88,14 @@ func newPane(app *state.App, taskID, tabID string, focus func() bool) *pane {
 	} else if tabID == "" {
 		phase = PhaseEmpty
 	}
+	leaf := normLeaf(leafID)
 	p := &pane{
 		m:            m,
 		app:          app,
 		taskID:       taskID,
 		tabID:        tabID,
+		leaf:         leaf,
+		key:          paneKey{taskID, tabID, leaf},
 		focus:        focus,
 		Phase:        ui.NewSignal(phase),
 		Notice:       ui.NewSignal(Notice{}),
@@ -86,6 +103,11 @@ func newPane(app *state.App, taskID, tabID string, focus func() bool) *pane {
 		Held:         ui.NewSignal(Held{}),
 		Term:         ui.NewSignal[*myterm.Terminal](nil),
 		EngineExited: ui.NewSignal(false),
+		SearchOpen:   ui.NewSignal(false),
+		SearchQuery:  ui.NewSignal(""),
+		SearchStatus: ui.NewSignal(myterm.SearchStatus{}),
+		Scrolled:     ui.NewSignal(0),
+		Focused:      ui.NewSignal(false),
 		palette:      app.Palette.Peek(),
 	}
 	if taskID != "" {
@@ -101,7 +123,24 @@ func newPane(app *state.App, taskID, tabID string, focus func() bool) *pane {
 	return p
 }
 
+func acquirePane(m *manager, app *state.App, taskID, tabID, leafID string, focus func() bool) *pane {
+	key := paneKey{taskID, tabID, normLeaf(leafID)}
+	if p := m.takeParked(key); p != nil {
+		p.focus = focus
+		p.termEl = ui.Element{}
+		p.searchEl = ui.Element{}
+		p.focusNext = focus == nil || focus()
+		m.addPane(p)
+		return p
+	}
+	return newPane(app, taskID, tabID, leafID, focus)
+}
+
 func View(app *state.App, taskID, tabID string, focus ...func() bool) {
+	ViewLeaf(app, taskID, tabID, "", focus...)
+}
+
+func ViewLeaf(app *state.App, taskID, tabID, leafID string, focus ...func() bool) {
 	if c := ui.Current(); c != nil {
 		app.Attach(c)
 	}
@@ -109,22 +148,31 @@ func View(app *state.App, taskID, tabID string, focus ...func() bool) {
 	if len(focus) > 0 {
 		f = focus[0]
 	}
-	p := newPane(app, taskID, tabID, f)
-	ui.OnCleanup(p.close)
+	p := acquirePane(managerFor(app), app, taskID, tabID, leafID, f)
+	ui.OnCleanup(p.park)
 	ui.Watch(app.Palette.Get, func(pal, _ theme.Palette) { p.setPalette(pal) })
 	if p.s != nil && tabID != "" {
 		ui.WatchFunc(func() paneSnap { return p.snapshot() }, func(snap, _ paneSnap) { p.apply(snap) }, snapEqual)
 		p.s.refresh(false)
 	}
+	ui.Watch(p.Focused.Get, func(focused, _ bool) {
+		if focused && !p.closed && !p.parked {
+			p.m.focusEvent(p)
+		}
+	})
 	p.build(app)
 }
 
 func Focus(app *state.App, taskID, tabID string) bool {
+	return FocusLeaf(app, taskID, tabID, "")
+}
+
+func FocusLeaf(app *state.App, taskID, tabID, leafID string) bool {
 	m := managerIf(app)
 	if m == nil {
 		return false
 	}
-	p := m.pane(taskID, tabID)
+	p := m.activePane(taskID, tabID, leafID)
 	if p == nil || p.currentActive() == nil {
 		return false
 	}
@@ -133,6 +181,54 @@ func Focus(app *state.App, taskID, tabID string) bool {
 	}
 	app.Post(func() { p.focusTerm() })
 	return true
+}
+
+func OpenSearch(app *state.App, taskID, tabID, leafID string) bool {
+	m := managerIf(app)
+	if m == nil {
+		return false
+	}
+	p := m.activePane(taskID, tabID, leafID)
+	if p == nil || p.currentActive() == nil {
+		return false
+	}
+	if p.SearchOpen.Peek() {
+		p.closeSearch()
+		return true
+	}
+	p.SearchOpen.Set(true)
+	if p.SearchQuery.Peek() != "" {
+		if term := p.Term.Peek(); term != nil {
+			term.Search(p.SearchQuery.Peek())
+		}
+	}
+	if p.searchEl.Valid() {
+		p.searchEl.Focus()
+	} else {
+		app.Post(func() { p.focusSearch() })
+	}
+	return true
+}
+
+func (p *pane) focusSearch() {
+	if !p.closed && !p.parked && p.SearchOpen.Peek() && p.searchEl.Valid() {
+		p.searchEl.Focus()
+	}
+}
+
+func (p *pane) closeSearch() {
+	if term := p.Term.Peek(); term != nil {
+		term.EndSearch()
+	}
+	p.SearchOpen.Set(false)
+	p.SearchStatus.Set(myterm.SearchStatus{})
+	if p.parked || p.closed {
+		return
+	}
+	if p.focusTerm() {
+		return
+	}
+	p.app.Post(func() { p.focusTerm() })
 }
 
 func (p *pane) focusTerm() bool {
@@ -158,7 +254,7 @@ func (p *pane) snapshot() paneSnap {
 }
 
 func (p *pane) apply(snap paneSnap) {
-	if p.closed || p.s == nil {
+	if p.closed || p.s == nil || p.parked {
 		return
 	}
 	if !p.ready {
@@ -193,8 +289,29 @@ func (p *pane) showTabsFailed(msg string) {
 }
 
 func (p *pane) applyTab(tab Tab) {
-	p.EngineExited.Set(tab.EngineAlive != nil && !*tab.EngineAlive)
+	mainLeaf := p.leaf == ""
+	if mainLeaf {
+		p.EngineExited.Set(tab.EngineAlive != nil && !*tab.EngineAlive)
+	}
+	if !mainLeaf && !tab.HasLeaf(p.leaf) {
+		p.teardownTerm()
+		p.shown = ""
+		p.Tail.Set(nil)
+		p.Held.Set(Held{})
+		p.Notice.Set(Notice{Kind: NoticeNotLive})
+		p.Phase.Set(PhaseNotLive)
+		return
+	}
 	if a := p.currentActive(); a != nil {
+		if !mainLeaf {
+			if a.dock.isAttachedAlive() || a.dock.isAttaching() {
+				return
+			}
+			p.Notice.Set(Notice{})
+			p.Phase.Set(PhaseConnecting)
+			a.dock.startAttach()
+			return
+		}
 		switch {
 		case tab.Alive != nil && *tab.Alive:
 			if a.dock.isAttachedAlive() {
@@ -228,14 +345,21 @@ func (p *pane) applyTab(tab Tab) {
 		return
 	}
 	if tab.ID == p.shown {
-		if tab.Alive != nil && !*tab.Alive && p.Phase.Peek() == PhaseEnded {
+		if mainLeaf && tab.Alive != nil && !*tab.Alive && p.Phase.Peek() == PhaseEnded {
 			return
 		}
-		if tab.Alive == nil && p.Phase.Peek() == PhaseNotLive {
+		if mainLeaf && tab.Alive == nil && p.Phase.Peek() == PhaseNotLive {
+			return
+		}
+		if !mainLeaf && p.Phase.Peek() == PhaseNotLive {
 			return
 		}
 	}
 	p.teardownTerm()
+	if !mainLeaf {
+		p.openTabLive(tab)
+		return
+	}
 	switch {
 	case tab.Alive != nil && *tab.Alive:
 		p.openTabLive(tab)
@@ -265,10 +389,12 @@ func (p *pane) showNotLive(tab Tab) {
 }
 
 func (p *pane) showNotLiveByID() {
-	if p.s != nil {
-		if tab, ok := p.s.find(p.tabID); ok {
-			p.showNotLive(tab)
-			return
+	if p.leaf == "" {
+		if p.s != nil {
+			if tab, ok := p.s.find(p.tabID); ok {
+				p.showNotLive(tab)
+				return
+			}
 		}
 	}
 	p.shown = ""
@@ -278,7 +404,7 @@ func (p *pane) showNotLiveByID() {
 }
 
 func (p *pane) fetchTail(seq int) {
-	if !p.app.IsOpen() || p.taskID == "" || p.tabID == "" {
+	if !p.app.IsOpen() || p.taskID == "" || p.tabID == "" || p.leaf != "" {
 		return
 	}
 	taskID, tabID := p.taskID, p.tabID
@@ -293,7 +419,7 @@ func (p *pane) fetchTail(seq int) {
 			"limit":  200,
 		}, &read)
 		p.m.dispatch(func() {
-			if p.closed || seq != p.seqTail || tabID != p.tabID {
+			if p.closed || p.parked || seq != p.seqTail || tabID != p.tabID {
 				return
 			}
 			if err != nil || read.Terminal == nil {
@@ -314,11 +440,13 @@ func (p *pane) fetchTail(seq int) {
 func (p *pane) openTabLive(tab Tab) {
 	p.gen++
 	gen := p.gen
-	d := newDock(p.m, p, gen, p.taskID, tab.ID, colorHex(p.palette.Ink), colorHex(p.palette.Paper))
+	d := newDock(p.m, p, gen, p.taskID, tab.ID, p.leaf, colorHex(p.palette.Ink), colorHex(p.palette.Paper))
+	a := &active{dock: d}
 	opts := myterm.Options{
 		Conn:          d,
 		ResizeByConn:  true,
 		NoExitMessage: true,
+		CopyOnSelect:  myterm.CopyOnSelectClipboard,
 		Theme:         terminalTheme(p.palette),
 		Font: myterm.Font{
 			Family:     "JetBrains Mono, JetBrainsMonoNL Nerd Font, Menlo, monospace",
@@ -326,6 +454,32 @@ func (p *pane) openTabLive(tab Tab) {
 			LineHeight: 1.15,
 		},
 		Padding: myterm.Padding{X: -1, Y: -1},
+		OnSearch: func(st myterm.SearchStatus) {
+			if p.closed || p.parked {
+				return
+			}
+			p.SearchStatus.Set(st)
+			p.refreshScrolled(a)
+		},
+		OnScroll: func(int) bool {
+			p.scheduleScrollRefresh(a)
+			return false
+		},
+		OnPaste: func(data transfer.Data) bool {
+			took := p.onPaste(data)
+			if !took {
+				p.app.Post(func() { p.refreshScrolled(a) })
+			}
+			return took
+		},
+		OnDrop: p.onDrop,
+		OnKey: func(mods ui.Modifiers, key ui.Key) bool {
+			if h := p.m.keyHandler(); h != nil && h(mods, key) {
+				return true
+			}
+			p.app.Post(func() { p.refreshScrolled(a) })
+			return false
+		},
 	}
 	if runtime.GOOS == "darwin" {
 		opts.Keybinds = []myterm.Keybind{{Mods: ui.Super, Key: ui.KeyK, Action: myterm.ActionNone}}
@@ -339,8 +493,8 @@ func (p *pane) openTabLive(tab Tab) {
 		return
 	}
 	d.term = term
+	a.term = term
 	p.m.addDock(d)
-	a := &active{term: term, dock: d}
 	p.mu.Lock()
 	p.active = a
 	p.mu.Unlock()
@@ -350,6 +504,38 @@ func (p *pane) openTabLive(tab Tab) {
 	p.Phase.Set(PhaseConnecting)
 	p.focusNext = p.focus == nil || p.focus()
 	p.Term.Set(term)
+}
+
+func (p *pane) scheduleScrollRefresh(a *active) {
+	p.m.dispatch(func() {
+		p.refreshScrolled(a)
+		if p.closed || p.parked {
+			return
+		}
+		if p.scrollTimer != nil {
+			p.scrollTimer.Stop()
+		}
+		p.scrollTimer = time.AfterFunc(180*time.Millisecond, func() {
+			p.m.dispatch(func() {
+				p.scrollTimer = nil
+				p.refreshScrolled(a)
+			})
+		})
+	})
+}
+
+func (p *pane) refreshScrolled(a *active) {
+	if p.closed || p.parked || a == nil || a.term == nil || p.currentActive() != a {
+		return
+	}
+	vp := a.term.Viewport()
+	lines := 0
+	if !vp.Alt && !vp.AtBottom && vp.Total > vp.Rows {
+		lines = max(vp.Total-vp.Rows-vp.Top, 0)
+	}
+	if p.Scrolled.Peek() != lines {
+		p.Scrolled.Set(lines)
+	}
 }
 
 func (p *pane) currentActive() *active {
@@ -364,6 +550,7 @@ func (p *pane) teardownTerm() {
 	p.active = nil
 	p.mu.Unlock()
 	p.termEl = ui.Element{}
+	p.searchEl = ui.Element{}
 	if a == nil {
 		return
 	}
@@ -375,6 +562,9 @@ func (p *pane) teardownTerm() {
 	if !p.closed {
 		p.Term.Set(nil)
 		p.Held.Set(Held{})
+		p.SearchOpen.Set(false)
+		p.SearchStatus.Set(myterm.SearchStatus{})
+		p.Scrolled.Set(0)
 	}
 	_ = a.term.Close()
 	p.shown = ""
@@ -384,13 +574,52 @@ func (p *pane) close() {
 	if p.closed {
 		return
 	}
+	if p.scrollTimer != nil {
+		p.scrollTimer.Stop()
+		p.scrollTimer = nil
+	}
 	p.closed = true
+	if p.parkTimer != nil {
+		p.parkTimer.Stop()
+		p.parkTimer = nil
+	}
+	if p.parked {
+		p.parked = false
+		p.m.unpark(p)
+	}
 	p.m.removePane(p)
 	p.teardownTerm()
 	if p.s != nil {
 		p.s.release()
 		p.s = nil
 	}
+}
+
+func (p *pane) park() {
+	if p.closed || p.parked {
+		return
+	}
+	if p.m.hasActivePane(p.key, p) {
+		p.close()
+		return
+	}
+	p.parked = true
+	p.parkedAt = time.Now()
+	p.termEl = ui.Element{}
+	p.searchEl = ui.Element{}
+	if a := p.currentActive(); a != nil {
+		if stream := a.dock.park(); stream != "" {
+			p.m.detach(stream)
+		}
+	}
+	if p.Held.Peek().Text != "" {
+		p.Held.Set(Held{})
+	}
+	if p.SearchOpen.Peek() {
+		p.SearchOpen.Set(false)
+		p.SearchStatus.Set(myterm.SearchStatus{})
+	}
+	p.m.parkPane(p)
 }
 
 func (p *pane) setAlive(alive bool) {
@@ -400,7 +629,7 @@ func (p *pane) setAlive(alive bool) {
 }
 
 func (p *pane) finishAttach(d *dock, epoch int, res attachReply, err error, applied attachApplied) {
-	if p.closed {
+	if p.closed || p.parked {
 		if err == nil && res.Alive && res.Stream != "" {
 			p.m.detach(res.Stream)
 		}
@@ -439,25 +668,46 @@ func (p *pane) finishAttach(d *dock, epoch int, res attachReply, err error, appl
 		}
 		return
 	}
+	if applied.retry {
+		if res.Stream != "" {
+			p.m.detach(res.Stream)
+		}
+		d.onDisconnected()
+		p.Phase.Set(PhaseConnecting)
+		d.startAttach()
+		return
+	}
 	if applied.ended {
-		p.setAlive(false)
+		if p.leaf == "" {
+			p.setAlive(false)
+		} else {
+			p.exited = true
+			p.closeExitedLeaf()
+		}
 		p.Held.Set(Held{})
 		p.Phase.Set(PhaseEnded)
 		p.noticeExited(applied.code)
 		return
 	}
 	if !res.Alive {
-		p.setAlive(false)
-		if res.Restored {
-			p.Phase.Set(PhaseRestored)
-			p.Notice.Set(Notice{Kind: NoticeRestored})
+		if p.leaf != "" {
+			p.Phase.Set(PhaseNotLive)
+			p.Notice.Set(Notice{Kind: NoticeNotLive, Retry: true})
 		} else {
-			p.Phase.Set(PhaseEnded)
-			p.Notice.Set(Notice{Kind: NoticeExitedNoCode})
+			p.setAlive(false)
+			if res.Restored {
+				p.Phase.Set(PhaseRestored)
+				p.Notice.Set(Notice{Kind: NoticeRestored})
+			} else {
+				p.Phase.Set(PhaseEnded)
+				p.Notice.Set(Notice{Kind: NoticeExitedNoCode})
+			}
 		}
 		return
 	}
-	p.setAlive(true)
+	if p.leaf == "" {
+		p.setAlive(true)
+	}
 	p.Phase.Set(PhaseLive)
 	p.Notice.Set(Notice{})
 	d.syncColors()
@@ -472,21 +722,48 @@ func (p *pane) noticeExited(code *int) {
 }
 
 func (p *pane) finishExit(d *dock, code *int) {
-	if p.closed {
+	if p.closed || p.parked {
 		return
 	}
 	a := p.currentActive()
 	if a == nil || a.dock != d {
 		return
 	}
-	p.setAlive(false)
+	if p.leaf == "" {
+		p.setAlive(false)
+	} else {
+		p.exited = true
+		p.closeExitedLeaf()
+	}
 	p.Held.Set(Held{})
 	p.Phase.Set(PhaseEnded)
 	p.noticeExited(code)
 }
 
+func (p *pane) closeExitedLeaf() {
+	if p.leaf == "" || p.taskID == "" || p.tabID == "" {
+		return
+	}
+	taskID, tabID, leaf := p.taskID, p.tabID, p.leaf
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		err := p.m.do(ctx, "tab.split", map[string]any{
+			"taskId": taskID, "tabId": tabID, "action": "close", "leafId": leaf,
+		}, nil)
+		if err != nil {
+			p.m.dispatch(func() {
+				if p.closed {
+					return
+				}
+				p.Notice.Set(Notice{Kind: NoticeCloseFailed, Message: errorText(err), Error: true})
+			})
+		}
+	}()
+}
+
 func (p *pane) parkHeld(d *dock, text string) {
-	if p.closed || text == "" {
+	if p.closed || p.parked || text == "" {
 		return
 	}
 	a := p.currentActive()
@@ -522,7 +799,7 @@ func (p *pane) Retry() {
 }
 
 func (p *pane) reattachDock(d *dock) {
-	if p.closed {
+	if p.closed || p.parked {
 		return
 	}
 	a := p.currentActive()
@@ -535,7 +812,7 @@ func (p *pane) reattachDock(d *dock) {
 }
 
 func (p *pane) prepareReconnect() {
-	if p.closed || p.s == nil {
+	if p.closed || p.parked || p.s == nil {
 		return
 	}
 	p.needRev = p.s.Rev.Peek()
@@ -547,7 +824,7 @@ func (p *pane) prepareReconnect() {
 }
 
 func (p *pane) disconnected() {
-	if p.closed {
+	if p.closed || p.parked {
 		return
 	}
 	if a := p.currentActive(); a != nil {

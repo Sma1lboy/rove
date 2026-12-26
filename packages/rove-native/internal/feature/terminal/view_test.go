@@ -11,7 +11,6 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"rove-native/internal/bridge"
 	"rove-native/internal/theme"
 )
 
@@ -36,7 +35,7 @@ func TestEmbeddedStripShowsEndedTabTailAndSwitchesTabs(t *testing.T) {
 		am, _ := args.(map[string]any)
 		switch op {
 		case "task.tabs":
-			out.(*bridge.TabsReply).Tabs = []bridge.TabRow{
+			out.(*tabsReply).Tabs = []TabRow{
 				{ID: "tab-1", Kind: "engine", Title: "主标签", Alive: new(false)},
 				{ID: "tab-2", Kind: "shell", Title: "Shell", Alive: new(false)},
 			}
@@ -102,7 +101,7 @@ func TestEmbeddedAliveTerminalInputAndIME(t *testing.T) {
 		am, _ := args.(map[string]any)
 		switch op {
 		case "task.tabs":
-			out.(*bridge.TabsReply).Tabs = []bridge.TabRow{
+			out.(*tabsReply).Tabs = []TabRow{
 				{ID: "tab-1", Kind: "engine", Title: "main", EngineName: "codex", Alive: new(true), EngineAlive: new(true)},
 			}
 		case "term.attach":
@@ -135,11 +134,11 @@ func TestEmbeddedAliveTerminalInputAndIME(t *testing.T) {
 	tt := ui.NewTester(func() { View(app, "t1", "tab-1") }, 420, 640)
 	t.Cleanup(tt.Close)
 	waitTester(t, tt, func() bool {
-		p := m.pane("t1", "tab-1")
+		p := m.pane("t1", "tab-1", "")
 		return p != nil && p.Phase.Peek() == PhaseLive
 	}, "live terminal")
 	waitTester(t, tt, func() bool {
-		p := m.pane("t1", "tab-1")
+		p := m.pane("t1", "tab-1", "")
 		return p != nil && p.termEl.Valid()
 	}, "terminal element built")
 	if !Focus(app, "t1", "tab-1") {
@@ -203,7 +202,7 @@ func TestEmbeddedAliveTerminalInputAndIME(t *testing.T) {
 			return false
 		}
 	}, "colors after theme change")
-	if p := m.pane("t1", "tab-1"); p == nil || p.Term.Peek() == nil {
+	if p := m.pane("t1", "tab-1", ""); p == nil || p.Term.Peek() == nil {
 		t.Fatal("terminal dropped before cleanup")
 	}
 	if u := tt.Untracked(); len(u) > 0 {
@@ -221,13 +220,13 @@ func TestStripFollowsTabPush(t *testing.T) {
 	app := testApp(t)
 	m := managerFor(app)
 	var mu sync.Mutex
-	var rows []bridge.TabRow
+	var rows []TabRow
 	m.request = func(_ context.Context, op string, args any, out any) error {
 		if op == "task.tabs" {
 			mu.Lock()
-			reply := append([]bridge.TabRow(nil), rows...)
+			reply := append([]TabRow(nil), rows...)
 			mu.Unlock()
-			out.(*bridge.TabsReply).Tabs = reply
+			out.(*tabsReply).Tabs = reply
 		}
 		return nil
 	}
@@ -239,7 +238,7 @@ func TestStripFollowsTabPush(t *testing.T) {
 	sess := m.session("t1")
 	waitTester(t, tt, func() bool { return sess.Rev.Peek() == 1 }, "initial empty tab fetch")
 	mu.Lock()
-	rows = []bridge.TabRow{
+	rows = []TabRow{
 		{ID: "tab-1", Kind: "engine", Title: "new", Alive: new(true)},
 	}
 	mu.Unlock()
@@ -251,4 +250,53 @@ func TestStripFollowsTabPush(t *testing.T) {
 	if id := recv(t, calls, "first tab selected"); id != "tab-1" {
 		t.Fatalf("onSelect = %q", id)
 	}
+}
+
+func TestMouseSelectionCopyAndSearchBar(t *testing.T) {
+	requireTerm(t)
+	app := testApp(t)
+	m := managerFor(app)
+	m.request = func(_ context.Context, op string, args any, out any) error {
+		switch op {
+		case "task.tabs":
+			out.(*tabsReply).Tabs = []TabRow{{ID: "tab-1", Kind: "shell", Alive: new(true)}}
+		case "term.attach":
+			*out.(*attachReply) = attachReply{
+				Stream: "t1::tab-1", Alive: true,
+				Replay: b64("alpha beta gamma\r\nsecond needle line\r\n$ "),
+				Cols:   80, Rows: 24,
+			}
+		}
+		return nil
+	}
+	tt := ui.NewTester(func() { View(app, "t1", "tab-1") }, 420, 240)
+	t.Cleanup(tt.Close)
+	var p *pane
+	waitTester(t, tt, func() bool {
+		p = m.pane("t1", "tab-1", "")
+		return p != nil && p.Phase.Peek() == PhaseLive && p.termEl.Valid()
+	}, "live terminal")
+	box, ok := tt.Find("终端")
+	if !ok {
+		t.Fatal("no terminal box")
+	}
+	tt.Drag(ui.Point{X: box.X + 4, Y: box.Y + 8}, ui.Point{X: box.X + 150, Y: box.Y + 8})
+	tt.Frame()
+	if got := tt.Clipboard(); !strings.Contains(strings.ToLower(got), "alpha") {
+		t.Fatalf("mouse selection clipboard = %q", got)
+	}
+	if !OpenSearch(app, "t1", "tab-1", "") {
+		t.Fatal("OpenSearch returned false")
+	}
+	waitTester(t, tt, func() bool { return p.SearchOpen.Peek() && p.searchEl.Valid() }, "search bar")
+	tt.Focus("搜索终端")
+	tt.Type("needle")
+	waitTester(t, tt, func() bool {
+		st := p.SearchStatus.Peek()
+		return st.Text == "needle" && st.Total >= 1
+	}, "search matches")
+	if !OpenSearch(app, "t1", "tab-1", "") {
+		t.Fatal("OpenSearch close returned false")
+	}
+	waitTester(t, tt, func() bool { return !p.SearchOpen.Peek() }, "search closed")
 }

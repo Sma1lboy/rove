@@ -69,6 +69,7 @@ type dock struct {
 	gen      int
 	task     string
 	tab      string
+	leaf     string
 	term     *myterm.Terminal
 	from     string
 	closedCh chan struct{}
@@ -86,6 +87,7 @@ type dock struct {
 	sentCols    int
 	sentRows    int
 	pending     []frame
+	overflow    bool
 	resizeTimer *time.Timer
 
 	replaying int
@@ -105,13 +107,14 @@ type dock struct {
 	bg string
 }
 
-func newDock(mgr *manager, p *pane, gen int, taskID, tabID, fg, bg string) *dock {
+func newDock(mgr *manager, p *pane, gen int, taskID, tabID, leaf, fg, bg string) *dock {
 	return &dock{
 		mgr:      mgr,
 		p:        p,
 		gen:      gen,
 		task:     taskID,
 		tab:      tabID,
+		leaf:     leaf,
 		from:     newID(),
 		closedCh: make(chan struct{}),
 		fg:       fg,
@@ -285,13 +288,17 @@ func (d *dock) runAttach(cols, rows int) {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	var res attachReply
-	err := d.mgr.do(ctx, "term.attach", map[string]any{
+	args := map[string]any{
 		"taskId": d.task,
 		"tabId":  d.tab,
 		"cols":   cols,
 		"rows":   rows,
 		"acks":   true,
-	}, &res)
+	}
+	if d.leaf != "" && d.leaf != "leaf-1" {
+		args["leafId"] = d.leaf
+	}
+	err := d.mgr.do(ctx, "term.attach", args, &res)
 	applied := attachApplied{}
 	if err == nil {
 		applied = d.applyAttach(res, epoch)
@@ -302,6 +309,7 @@ func (d *dock) runAttach(cols, rows int) {
 type attachApplied struct {
 	applied bool
 	ended   bool
+	retry   bool
 	code    *int
 }
 
@@ -342,6 +350,11 @@ func (d *dock) applyAttach(res attachReply, epoch int) attachApplied {
 			}
 			d.handleFrameLocked(&pending[i])
 		}
+	}
+	if d.overflow {
+		d.overflow = false
+		out.retry = true
+		return out
 	}
 	if d.attached && d.alive && d.term != nil {
 		if cc, rr := clampCols(d.gridCols), clampRows(d.gridRows); d.gridCols > 0 && d.gridRows > 0 && (cc != d.sentCols || rr != d.sentRows) {
@@ -406,9 +419,18 @@ func (d *dock) onFrame(f frame) {
 		return
 	}
 	if !d.attached {
-		if len(d.pending) < pendingMax {
-			d.pending = append(d.pending, f)
+		if !d.attaching {
+			return
 		}
+		if d.overflow {
+			return
+		}
+		if len(d.pending) >= pendingMax {
+			d.pending = nil
+			d.overflow = true
+			return
+		}
+		d.pending = append(d.pending, f)
 		return
 	}
 	if f.stream != d.stream {
@@ -424,7 +446,17 @@ func (d *dock) onExit(stream string, code *int) {
 		return
 	}
 	if !d.attached {
-		if len(d.pending) < pendingMax {
+		if d.attaching {
+			if d.overflow {
+				d.mu.Unlock()
+				return
+			}
+			if len(d.pending) >= pendingMax {
+				d.pending = nil
+				d.overflow = true
+				d.mu.Unlock()
+				return
+			}
 			d.pending = append(d.pending, frame{kind: frameExit, stream: stream, code: code})
 		}
 		d.mu.Unlock()
@@ -453,19 +485,33 @@ func (d *dock) onSize(stream string, cols, rows int) {
 
 func (d *dock) onDisconnected() {
 	d.mu.Lock()
+	d.detachLocked()
+	d.mu.Unlock()
+}
+
+func (d *dock) park() string {
+	d.mu.Lock()
+	stream := d.detachLocked()
+	d.mu.Unlock()
+	return stream
+}
+
+func (d *dock) detachLocked() string {
+	stream := d.stream
 	d.epoch++
 	d.attached = false
 	d.alive = false
 	d.stream = ""
 	d.attaching = false
 	d.pending = nil
+	d.overflow = false
 	d.sentCols, d.sentRows = 0, 0
 	d.stopAckLocked()
 	if d.resizeTimer != nil {
 		d.resizeTimer.Stop()
 		d.resizeTimer = nil
 	}
-	d.mu.Unlock()
+	return stream
 }
 
 func (d *dock) attachFailed() {
