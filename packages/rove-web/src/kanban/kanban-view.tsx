@@ -45,6 +45,7 @@ export function KanbanView({ model }: { model: AppModel }) {
   const selectedRepo = useSelectedRepo(model)
   const [activeRepo, setActiveRepo] = useState<string | null>(null)
   const [selectedId, setSelectedId] = useState<number | null>(null)
+  const [lanePick, setLanePick] = useState<{ repo: string; lane: IssueBoardColumn["key"] } | null>(null)
   const root = usePageFocus()
   const phone = useNarrow()
   const [narrow, setNarrow] = useState(false)
@@ -150,10 +151,9 @@ export function KanbanView({ model }: { model: AppModel }) {
     scroller.current?.querySelector(`[data-issue="${selectedId}"]`)?.scrollIntoView({ block: "nearest" })
   }, [selectedId])
 
-  const activeLane =
-    columns.find((col) => col.issues.some((issue) => issue.id === selectedId)) ??
-    columns.find((col) => col.issues.length > 0) ??
-    columns[0]
+  const issueLane = columns.find((col) => col.issues.some((issue) => issue.id === selectedId))
+  const pickedLane = lanePick?.repo === board?.repoRoot ? columns.find((col) => col.key === lanePick.lane) : undefined
+  const activeLane = issueLane ?? pickedLane ?? columns.find((col) => col.issues.length > 0) ?? columns[0]
   const lane = (col: IssueBoardColumn, header: boolean) => (
     <section key={col.key} className={kbLaneClass(!header)}>
       {header && (
@@ -214,8 +214,8 @@ export function KanbanView({ model }: { model: AppModel }) {
                   key={col.key}
                   className={kbStripTabClass(col.key === activeLane.key)}
                   onClick={() => {
-                    const first = col.issues[0]
-                    if (first) setSelectedId(first.id)
+                    setLanePick({ repo: board.repoRoot, lane: col.key })
+                    setSelectedId(col.issues[0]?.id ?? null)
                   }}
                 >
                   <span className={kbLaneDotClass(col.key)} />
