@@ -12,6 +12,7 @@ import (
 	"rove-native/internal/desktop"
 	"rove-native/internal/feature"
 	"rove-native/internal/feature/bots"
+	"rove-native/internal/feature/promptdialog"
 	wksp "rove-native/internal/feature/workspace"
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
@@ -105,6 +106,7 @@ func View(app *state.App, reg *feature.Registry) func() {
 			ui.Show(func() bool { return lost.Get() }, func() {
 				desktop.BridgeLostView(app)
 			}, func() {})
+			promptdialog.Dialog(app)
 		})
 		ui.DynamicOnFunc(func() string {
 			snap := keyStore.SnapSignal().Get()
