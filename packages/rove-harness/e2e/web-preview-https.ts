@@ -192,7 +192,7 @@ async function shared(name: string, on: Browser, token: string, task: string): P
 async function named(name: string, on: Browser, token: string, task: string): Promise<void> {
   const app = vite as NonNullable<typeof vite>
   await app.write("src/word.js", 'export const word = "first"\n')
-  const { context, page, framed, tab, shoot } = await open(on, token, task, false)
+  const { context, page, framed, tab, shoot, traffic } = await open(on, token, task, false)
   await framed("#secret:text('SECRET-B')")
   await tab(1)
   const frame = await framed("#secret:text('SECRET-A')")
@@ -210,6 +210,7 @@ async function named(name: string, on: Browser, token: string, task: string): Pr
   })
   const reload = async (fresh: boolean, secret: string) => {
     if (fresh) await context.clearCookies({ name: "__Host-rove_preview" })
+    traffic.push(`--- reload fresh=${fresh} cookies=${(await context.cookies()).filter((c) => c.name === "__Host-rove_preview").map((c) => c.domain).join(",")}`)
     await page.reload()
     await page.locator(`[data-row='${task}']`).filter({ visible: true }).first().click()
     await tab(1)
@@ -220,6 +221,7 @@ async function named(name: string, on: Browser, token: string, task: string): Pr
   check(`${name}, preview names: the worker is still there after a reload`, used === "by the worker", used)
   const fresh = await reload(true, "SECRET-A")
   const [gone, held] = [await fresh.evaluate(askWorker), await holds(fresh)]
+  if (!(gone === "no worker")) console.log(`  DBG ${JSON.stringify(traffic.slice(traffic.map((t) => t.startsWith("--- reload fresh=true")).lastIndexOf(true) - 6).map((t) => t.slice(0, 130)))}`)
   check(`${name}, preview names: a preview opened afresh has no old worker, and keeps storage and login`, gone === "no worker" && held === "yes owner", [gone, held])
   await fresh.evaluate(installWorker, "/offline.js")
   const offline = await (await reload(false, "SECRET-A")).evaluate(askWorker)
@@ -227,6 +229,7 @@ async function named(name: string, on: Browser, token: string, task: string): Pr
   a.become("SECRET-C")
   const next = await reload(true, "SECRET-C")
   const [left, still] = [await next.evaluate(askWorker), await holds(next)]
+  if (!(left === "no worker")) console.log(`  DBG ${JSON.stringify(traffic.slice(traffic.map((t) => t.startsWith("--- reload fresh=true")).lastIndexOf(true) - 6).map((t) => t.slice(0, 130)))}`)
   check(`${name}, preview names: the next project on that port opens at once, with storage and login kept`, left === "no worker" && still === "yes owner", [left, still])
   a.become("SECRET-A")
   await next.evaluate(() => fetch("/logout"))
