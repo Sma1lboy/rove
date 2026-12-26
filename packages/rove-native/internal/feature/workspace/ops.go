@@ -426,7 +426,7 @@ func (m *Model) searchActive() {
 	if ts == nil || m.hooks.TerminalSearch == nil {
 		return
 	}
-	if tab, ok := m.selected(ts); ok && !m.effectiveChat(ts, tab) {
+	if tab, ok := m.selected(ts); ok && !m.effectiveChatPeek(ts, tab) {
 		m.hooks.TerminalSearch(m.app, ts.taskID, tab.ID, m.selectedLeaf(ts, tab))
 	}
 }
@@ -477,7 +477,7 @@ func (m *Model) handleKey(mods ui.Modifiers, key ui.Key) bool {
 			return true
 		}
 	case mods == ui.Cmd && key == ui.KeyF:
-		if hasTab && !m.effectiveChat(ts, tab) && m.searchActiveHandled(ts, tab) {
+		if hasTab && !m.effectiveChatPeek(ts, tab) && m.searchActiveHandled(ts, tab) {
 			return true
 		}
 	}

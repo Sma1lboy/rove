@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"slices"
+	"strings"
 	"sync"
 
 	s "github.com/egoist/mygo/style"
@@ -16,30 +17,88 @@ import (
 
 type embedEntry struct {
 	model   *Model
+	taskID  string
+	tabID   string
 	mu      sync.Mutex
 	mounted bool
 }
 
+type embedApp struct {
+	mu      sync.Mutex
+	entries map[string]*embedEntry
+}
+
 var (
-	embedMu     sync.Mutex
-	embedModels = map[*state.App]map[string]*embedEntry{}
+	embedMu   sync.Mutex
+	embedApps = map[*state.App]*embedApp{}
 )
 
-func embeddedModel(app *state.App, r *feature.Registry, taskID, tabID string) *embedEntry {
+func embeddedApp(app *state.App) *embedApp {
 	embedMu.Lock()
 	defer embedMu.Unlock()
-	byKey := embedModels[app]
-	if byKey == nil {
-		byKey = map[string]*embedEntry{}
-		embedModels[app] = byKey
+	if a := embedApps[app]; a != nil {
+		return a
 	}
+	a := &embedApp{entries: map[string]*embedEntry{}}
+	embedApps[app] = a
+	app.Client.On("transcript.update", func(raw json.RawMessage) {
+		var ev bridge.TranscriptUpdate
+		if json.Unmarshal(raw, &ev) != nil {
+			return
+		}
+		a.mu.Lock()
+		var targets []*embedEntry
+		if ev.Tab != "" {
+			if e := a.entries[ev.TaskID+"::"+ev.Tab]; e != nil {
+				targets = []*embedEntry{e}
+			}
+		} else {
+			prefix := ev.TaskID + "::"
+			for key, e := range a.entries {
+				if strings.HasPrefix(key, prefix) {
+					targets = append(targets, e)
+				}
+			}
+		}
+		a.mu.Unlock()
+		for _, e := range targets {
+			m, update := e.model, ev
+			m.dispatch(func() { m.applyUpdate(update) })
+		}
+	})
+	app.Client.OnOpen(func() {
+		a.mu.Lock()
+		targets := make([]*embedEntry, 0, len(a.entries))
+		for _, e := range a.entries {
+			targets = append(targets, e)
+		}
+		a.mu.Unlock()
+		for _, e := range targets {
+			e.mu.Lock()
+			mounted := e.mounted
+			e.mu.Unlock()
+			if !mounted {
+				continue
+			}
+			m := e.model
+			m.dispatch(func() { m.reconnect() })
+		}
+	})
+	return a
+}
+
+func embeddedModel(app *state.App, r *feature.Registry, taskID, tabID string) *embedEntry {
+	hub := embeddedApp(app)
+	hub.mu.Lock()
 	key := taskID + "::" + tabID
-	if e := byKey[key]; e != nil {
+	if e := hub.entries[key]; e != nil {
 		if r != nil {
 			e.model.registry = r
 		}
+		hub.mu.Unlock()
 		return e
 	}
+	hub.mu.Unlock()
 	m := &Model{
 		app:          app,
 		registry:     r,
@@ -54,7 +113,7 @@ func embeddedModel(app *state.App, r *feature.Registry, taskID, tabID string) *e
 		Attachments:  ui.NewSignalFunc([]feature.Attachment(nil), slices.Equal),
 	}
 	m.setMarkdownTheme()
-	entry := &embedEntry{model: m}
+	entry := &embedEntry{model: m, taskID: taskID, tabID: tabID}
 	m.request = func(ctx context.Context, op string, args any, out any) error {
 		if am, ok := args.(map[string]any); ok {
 			switch op {
@@ -85,26 +144,13 @@ func embeddedModel(app *state.App, r *feature.Registry, taskID, tabID string) *e
 		}
 		return app.Client.Request(ctx, op, args, out)
 	}
-	app.Client.On("transcript.update", func(raw json.RawMessage) {
-		var ev bridge.TranscriptUpdate
-		if json.Unmarshal(raw, &ev) != nil {
-			return
-		}
-		if ev.TaskID != taskID || (ev.Tab != "" && ev.Tab != tabID) {
-			return
-		}
-		m.dispatch(func() { m.applyUpdate(ev) })
-	})
-	app.Client.OnOpen(func() {
-		entry.mu.Lock()
-		mounted := entry.mounted
-		entry.mu.Unlock()
-		if !mounted {
-			return
-		}
-		m.dispatch(func() { m.reconnect() })
-	})
-	byKey[key] = entry
+	hub.mu.Lock()
+	if existing := hub.entries[key]; existing != nil {
+		hub.mu.Unlock()
+		return existing
+	}
+	hub.entries[key] = entry
+	hub.mu.Unlock()
 	return entry
 }
 
@@ -117,10 +163,18 @@ func Embedded(app *state.App, r *feature.Registry, taskID string, tabID string, 
 		entry.mu.Unlock()
 		m.ctx = c
 		app.Attach(c)
-		m.Select(taskID)
-		if sess := m.session(taskID); sess != nil && sess.status == StatusEmpty && len(sess.pending) == 0 {
-			m.Retry()
-		}
+		app.Post(func() {
+			entry.mu.Lock()
+			mounted := entry.mounted
+			entry.mu.Unlock()
+			if !mounted {
+				return
+			}
+			m.Select(taskID)
+			if sess := m.session(taskID); sess != nil && sess.status == StatusEmpty && len(sess.pending) == 0 {
+				m.Retry()
+			}
+		})
 		ui.OnCleanup(func() {
 			entry.mu.Lock()
 			entry.mounted = false

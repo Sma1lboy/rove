@@ -554,6 +554,14 @@ func TestSplitLeafParksAndWakes(t *testing.T) {
 	if !p.parked {
 		t.Fatal("pane not parked")
 	}
+	p.currentActive().dock.onData("t1::tab-1::leaf-2", b64("stray while parked\r\n"))
+	d := p.currentActive().dock
+	d.mu.Lock()
+	if len(d.pending) != 0 || d.overflow {
+		d.mu.Unlock()
+		t.Fatalf("parked dock buffered frames: pending=%d overflow=%v", len(d.pending), d.overflow)
+	}
+	d.mu.Unlock()
 	p2 := acquirePane(m, app, "t1", "tab-1", "leaf-2", nil)
 	if p2 != p || p2.parked {
 		t.Fatal("parked pane not reused")
@@ -782,4 +790,64 @@ func TestParkedLimitDisposesOldest(t *testing.T) {
 	}
 	m.disposeParked(panes[1])
 	m.disposeParked(panes[2])
+}
+
+func TestSplitLeafExitClosesLeafOnly(t *testing.T) {
+	requireTerm(t)
+	app := testApp(t)
+	var mu sync.Mutex
+	attachCalls := 0
+	closeOps := make(chan map[string]any, 2)
+	split := &SplitView{
+		ActiveLeafID: "leaf-2",
+		Root: SplitNode{Kind: "group", Orientation: "row", Children: []SplitNode{
+			{Kind: "leaf", ID: "leaf-1", Own: true},
+			{Kind: "leaf", ID: "leaf-2"},
+		}},
+	}
+	handler := func(_ context.Context, op string, args any, out any) error {
+		mu.Lock()
+		defer mu.Unlock()
+		switch op {
+		case "task.tabs":
+			out.(*tabsReply).Tabs = []TabRow{
+				{ID: "tab-1", Kind: "engine", Alive: new(true), EngineAlive: new(true), Split: split},
+			}
+		case "term.attach":
+			attachCalls++
+			*out.(*attachReply) = attachReply{Stream: "t1::tab-1::leaf-2", Alive: true, Replay: b64("leaf2\r\n"), Cols: 80, Rows: 24}
+		case "tab.split":
+			if am, ok := args.(map[string]any); ok {
+				closeOps <- am
+			}
+		}
+		return nil
+	}
+	_, done := testModel(t, app, handler)
+	p := newPane(app, "t1", "tab-1", "leaf-2", nil)
+	p.s.refresh(false)
+	waitCond(t, done, applyCond(p, func() bool { return p.currentActive() != nil }), "leaf-2 created")
+	p.currentActive().dock.Resize(80, 24)
+	waitCond(t, done, applyCond(p, func() bool { return p.Phase.Peek() == PhaseLive }), "leaf-2 live")
+	p.currentActive().dock.onExit("t1::tab-1::leaf-2", new(int))
+	waitCond(t, done, applyCond(p, func() bool { return p.exited && p.Phase.Peek() == PhaseEnded }), "leaf-2 ended")
+	got := recv(t, closeOps, "close leaf op")
+	if got["action"] != "close" || got["leafId"] != "leaf-2" || got["tabId"] != "tab-1" {
+		t.Fatalf("close op = %v", got)
+	}
+	if tab, ok := p.s.find("tab-1"); !ok || !tabAliveState(tab) {
+		t.Fatalf("tab marked dead after leaf exit: %+v", tab)
+	}
+	p.apply(p.snapshot())
+	mu.Lock()
+	n := attachCalls
+	mu.Unlock()
+	if n != 1 {
+		t.Fatalf("exited leaf reattached: attach calls %d", n)
+	}
+	p.close()
+}
+
+func tabAliveState(tab Tab) bool {
+	return tab.Alive == nil || *tab.Alive
 }

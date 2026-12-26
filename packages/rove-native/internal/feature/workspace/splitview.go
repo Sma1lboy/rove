@@ -68,12 +68,10 @@ func (m *Model) splitNodeEl(app *state.App, ts *taskState, tabID string, node Sp
 	}
 	parent.Style(
 		s.Grow(1), s.Width(s.Fill), s.Height(s.Fill), s.MinWidth(0), s.MinHeight(0),
+		s.Position(s.Relative),
 	)
 	parent.Children(func() {
 		for i, child := range node.Children {
-			if i > 0 {
-				m.dividerEl(app, ts, tabID, path, row, i, weights, parent)
-			}
 			idx := i
 			sub := child
 			wrapper := ui.Column()
@@ -104,6 +102,9 @@ func (m *Model) splitNodeEl(app *state.App, ts *taskState, tabID string, node Sp
 				el := m.splitNodeEl(app, ts, tabID, sub, path+"."+strconv.Itoa(i), childLeft, childTop)
 				el.Style(s.Grow(1), s.Width(s.Fill), s.Height(s.Fill), s.MinWidth(0), s.MinHeight(0))
 			})
+		}
+		for i := 1; i < len(node.Children); i++ {
+			m.dividerEl(app, ts, tabID, path, row, i, weights, parent)
 		}
 	})
 	return parent
@@ -174,18 +175,43 @@ func (m *Model) dividerEl(app *state.App, ts *taskState, tabID, path string, row
 			}
 		})
 	attrs := []s.Attr{
-		s.NoShrink(true),
-		s.Cursor(s.CursorResizeColumn),
-		s.Background(func() s.Color { return app.Palette.Get().LineFaint }),
+		s.Position(s.Absolute),
+		s.Background(s.Transparent),
 		s.Hover(s.Background(s.Palette.BorderStrong)),
 	}
 	if row {
-		attrs = append(attrs, s.Width(3), s.Height(s.Fill))
+		attrs = append(attrs,
+			s.Left(dividerFraction(weights, i)), s.Top(0), s.Bottom(0),
+			s.Width(1), s.HitSlopX(3), s.Cursor(s.CursorResizeColumn),
+		)
 	} else {
-		attrs = append(attrs, s.Height(3), s.Width(s.Fill), s.Cursor(s.CursorResizeRow))
+		attrs = append(attrs,
+			s.Top(dividerFraction(weights, i)), s.Left(0), s.Right(0),
+			s.Height(1), s.HitSlopY(3), s.Cursor(s.CursorResizeRow),
+		)
 	}
 	el.Style(attrs...)
 	return el
+}
+
+func dividerFraction(weights *ui.Signal[[]float32], i int) func() s.Length {
+	return func() s.Length {
+		vals := weights.Get()
+		if i <= 0 || i >= len(vals) {
+			return s.Percent(0)
+		}
+		total, before := float32(0), float32(0)
+		for j, w := range vals {
+			total += w
+			if j < i {
+				before += w
+			}
+		}
+		if total <= 0 {
+			return s.Percent(0)
+		}
+		return s.Percent(before / total * 100)
+	}
 }
 
 func (m *Model) leafEl(app *state.App, ts *taskState, tabID, leaf string, left, top bool) ui.Element {
@@ -218,6 +244,7 @@ func (m *Model) leafEl(app *state.App, ts *taskState, tabID, leaf string, left, 
 		}).
 		Style(
 			s.Grow(1), s.Width(s.Fill), s.Height(s.Fill), s.MinWidth(0), s.MinHeight(0),
+			s.PaddingTop(20),
 			s.BorderWidth(btop, 0, 0, bleft),
 			s.BorderColor(func() s.Color {
 				p := app.Palette.Get()

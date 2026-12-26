@@ -3,6 +3,7 @@ package workspace
 import (
 	"fmt"
 	"strconv"
+	"strings"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -186,7 +187,7 @@ func (m *Model) tabItem(app *state.App, ts *taskState, id string) {
 			}
 			return strconv.Itoa(t.Index + 1)
 		}).Style(
-			s.FontSize(12), s.FontWeight(s.Medium), s.NoShrink(true),
+			s.FontSize(12), s.NoShrink(true),
 			s.TextColor(func() s.Color {
 				if active() {
 					return app.Palette.Get().Accent
@@ -332,28 +333,25 @@ func (m *Model) body(app *state.App, r *feature.Registry, ts *taskState) {
 				return ""
 			}
 			if m.effectiveChat(ts, t) {
-				return "chat"
+				return "chat:" + t.ID
 			}
 			return "term"
 		}, func(mode string) {
-			switch mode {
-			case "chat":
+			if tabID, ok := strings.CutPrefix(mode, "chat:"); ok {
 				if m.hooks.ChatView != nil {
-					t, ok := m.selected(ts)
-					if !ok {
-						return
-					}
-					m.hooks.ChatView(app, r, ts.taskID, t.ID, func() bool {
-						if app.Selected.Get() != ts.taskID {
+					m.hooks.ChatView(app, r, ts.taskID, tabID, func() bool {
+						if app.Selected.Peek() != ts.taskID {
 							return false
 						}
-						t, ok := m.selectedLive(ts)
-						return ok && m.effectiveChat(ts, t)
+						t, ok := m.tabPlain(ts, tabID)
+						return ok && m.effectiveChatPeek(ts, t)
 					}, func() {
-						m.chatEmpty(ts, ts.SelTab.Peek())
+						m.chatEmpty(ts, tabID)
 					})
 				}
-			case "term":
+				return
+			}
+			if mode == "term" {
 				m.terminalBody(app, ts)
 			}
 		})
@@ -439,17 +437,20 @@ func (m *Model) dialogs() {
 				Style(s.FontSize(12))
 		})
 	})
-	ui.DynamicOn(m.ConfirmOpen.Get, func(open bool) {
-		if !open {
-			return
-		}
-		ui.AlertDialog(
-			m.ConfirmOpen,
-			m.ConfirmTitle.Peek(),
-			m.ConfirmBody.Peek(),
-			ui.AlertButton{Label: i18n.Peek("workspace.cancel")},
-			ui.AlertButton{Label: m.ConfirmLabel.Peek(), Destructive: true, OnClick: m.confirm},
-		)
+	ui.Dialog(m.ConfirmOpen, func(panel ui.Element) {
+		title := m.ConfirmTitle.Peek()
+		panel.Role(ui.RoleAlertDialog).Label(title)
+		ui.Text(title).Style(s.FontSize(14), s.FontWeight(s.Bold), s.TextColor(s.Palette.Text))
+		ui.Text(m.ConfirmBody.Peek()).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+		ui.Row().Style(s.Gap(8), s.Justify(s.End)).Children(func() {
+			ui.Button(i18n.Peek("workspace.cancel")).Key("workspace-confirm-cancel").OnClick(func() {
+				m.ConfirmOpen.Set(false)
+			}).Style(s.FontSize(12))
+			ui.PrimaryButton(m.ConfirmLabel.Peek()).Key("workspace-confirm-ok").OnClick(func() {
+				m.ConfirmOpen.Set(false)
+				m.confirm()
+			}).Style(s.FontSize(12)).Focus()
+		})
 	})
 }
 

@@ -42,19 +42,21 @@ type pane struct {
 	Scrolled     *ui.Signal[int]
 	Focused      *ui.Signal[bool]
 
-	palette   theme.Palette
-	ready     bool
-	needRev   int
-	focusNext bool
-	shown     string
-	gen       int
-	seqTail   int
-	closed    bool
-	parked    bool
-	parkedAt  time.Time
-	parkTimer *time.Timer
-	termEl    ui.Element
-	searchEl  ui.Element
+	palette     theme.Palette
+	ready       bool
+	needRev     int
+	focusNext   bool
+	shown       string
+	exited      bool
+	gen         int
+	seqTail     int
+	closed      bool
+	parked      bool
+	parkedAt    time.Time
+	parkTimer   *time.Timer
+	scrollTimer *time.Timer
+	termEl      ui.Element
+	searchEl    ui.Element
 
 	mu     sync.Mutex
 	active *active
@@ -460,7 +462,7 @@ func (p *pane) openTabLive(tab Tab) {
 			p.refreshScrolled(a)
 		},
 		OnScroll: func(int) bool {
-			p.app.Post(func() { p.refreshScrolled(a) })
+			p.scheduleScrollRefresh(a)
 			return false
 		},
 		OnPaste: func(data transfer.Data) bool {
@@ -504,8 +506,26 @@ func (p *pane) openTabLive(tab Tab) {
 	p.Term.Set(term)
 }
 
+func (p *pane) scheduleScrollRefresh(a *active) {
+	p.m.dispatch(func() {
+		p.refreshScrolled(a)
+		if p.closed || p.parked {
+			return
+		}
+		if p.scrollTimer != nil {
+			p.scrollTimer.Stop()
+		}
+		p.scrollTimer = time.AfterFunc(180*time.Millisecond, func() {
+			p.m.dispatch(func() {
+				p.scrollTimer = nil
+				p.refreshScrolled(a)
+			})
+		})
+	})
+}
+
 func (p *pane) refreshScrolled(a *active) {
-	if p.closed || p.parked || a == nil || a.term == nil {
+	if p.closed || p.parked || a == nil || a.term == nil || p.currentActive() != a {
 		return
 	}
 	vp := a.term.Viewport()
@@ -553,6 +573,10 @@ func (p *pane) teardownTerm() {
 func (p *pane) close() {
 	if p.closed {
 		return
+	}
+	if p.scrollTimer != nil {
+		p.scrollTimer.Stop()
+		p.scrollTimer = nil
 	}
 	p.closed = true
 	if p.parkTimer != nil {
@@ -654,27 +678,36 @@ func (p *pane) finishAttach(d *dock, epoch int, res attachReply, err error, appl
 		return
 	}
 	if applied.ended {
-		p.setAlive(false)
+		if p.leaf == "" {
+			p.setAlive(false)
+		} else {
+			p.exited = true
+			p.closeExitedLeaf()
+		}
 		p.Held.Set(Held{})
 		p.Phase.Set(PhaseEnded)
 		p.noticeExited(applied.code)
 		return
 	}
 	if !res.Alive {
-		p.setAlive(false)
 		if p.leaf != "" {
 			p.Phase.Set(PhaseNotLive)
 			p.Notice.Set(Notice{Kind: NoticeNotLive, Retry: true})
-		} else if res.Restored {
-			p.Phase.Set(PhaseRestored)
-			p.Notice.Set(Notice{Kind: NoticeRestored})
 		} else {
-			p.Phase.Set(PhaseEnded)
-			p.Notice.Set(Notice{Kind: NoticeExitedNoCode})
+			p.setAlive(false)
+			if res.Restored {
+				p.Phase.Set(PhaseRestored)
+				p.Notice.Set(Notice{Kind: NoticeRestored})
+			} else {
+				p.Phase.Set(PhaseEnded)
+				p.Notice.Set(Notice{Kind: NoticeExitedNoCode})
+			}
 		}
 		return
 	}
-	p.setAlive(true)
+	if p.leaf == "" {
+		p.setAlive(true)
+	}
 	p.Phase.Set(PhaseLive)
 	p.Notice.Set(Notice{})
 	d.syncColors()
@@ -696,10 +729,37 @@ func (p *pane) finishExit(d *dock, code *int) {
 	if a == nil || a.dock != d {
 		return
 	}
-	p.setAlive(false)
+	if p.leaf == "" {
+		p.setAlive(false)
+	} else {
+		p.exited = true
+		p.closeExitedLeaf()
+	}
 	p.Held.Set(Held{})
 	p.Phase.Set(PhaseEnded)
 	p.noticeExited(code)
+}
+
+func (p *pane) closeExitedLeaf() {
+	if p.leaf == "" || p.taskID == "" || p.tabID == "" {
+		return
+	}
+	taskID, tabID, leaf := p.taskID, p.tabID, p.leaf
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		err := p.m.do(ctx, "tab.split", map[string]any{
+			"taskId": taskID, "tabId": tabID, "action": "close", "leafId": leaf,
+		}, nil)
+		if err != nil {
+			p.m.dispatch(func() {
+				if p.closed {
+					return
+				}
+				p.Notice.Set(Notice{Kind: NoticeCloseFailed, Message: errorText(err), Error: true})
+			})
+		}
+	}()
 }
 
 func (p *pane) parkHeld(d *dock, text string) {

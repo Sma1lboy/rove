@@ -419,6 +419,9 @@ func (d *dock) onFrame(f frame) {
 		return
 	}
 	if !d.attached {
+		if !d.attaching {
+			return
+		}
 		if d.overflow {
 			return
 		}
@@ -443,7 +446,17 @@ func (d *dock) onExit(stream string, code *int) {
 		return
 	}
 	if !d.attached {
-		if len(d.pending) < pendingMax {
+		if d.attaching {
+			if d.overflow {
+				d.mu.Unlock()
+				return
+			}
+			if len(d.pending) >= pendingMax {
+				d.pending = nil
+				d.overflow = true
+				d.mu.Unlock()
+				return
+			}
 			d.pending = append(d.pending, frame{kind: frameExit, stream: stream, code: code})
 		}
 		d.mu.Unlock()

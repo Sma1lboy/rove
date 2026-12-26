@@ -39,6 +39,7 @@ const (
 	NoticeExited
 	NoticeExitedNoCode
 	NoticeAttachFailed
+	NoticeCloseFailed
 	NoticeTabsFailed
 	NoticeNotLive
 	NoticeUploadFailed

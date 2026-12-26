@@ -438,7 +438,10 @@ func TestWorkspaceDragReorderAndLeafRename(t *testing.T) {
 	tt.Drag(ui.Point{X: from.X + from.W/2, Y: from.Y + from.H/2}, ui.Point{X: to.X + to.W/2, Y: to.Y + to.H/2})
 	waitTester(t, tt, func() bool {
 		ts := m.taskState("t1")
-		return len(ts.tabs) == 2 && ts.tabs[0].ID == "tab-2" && moves > 0
+		mu.Lock()
+		moved := moves > 0
+		mu.Unlock()
+		return len(ts.tabs) == 2 && ts.tabs[0].ID == "tab-2" && moved
 	}, "tab reordered")
 	ts := m.taskState("t1")
 	m.selectTab(ts, "tab-1")
@@ -509,4 +512,41 @@ func TestNewTabSelectsAfterRefresh(t *testing.T) {
 		}
 		return false
 	}, "new tab selected and mounted")
+}
+
+func TestChatFollowsSelectedEngineTab(t *testing.T) {
+	app := testApp(t)
+	r := &feature.Registry{}
+	h := &testHooks{}
+	Register(r, h.hooks())
+	m := managerFor(app, r)
+	tabs := []Tab{
+		aliveTab("tab-1", "engine", "Alpha", true),
+		aliveTab("tab-2", "engine", "Beta", true),
+	}
+	m.request = func(_ context.Context, op string, args any, out any) error {
+		if op == "task.tabs" {
+			out.(*tabsReply).Tabs = cloneTabs(tabs)
+		}
+		return nil
+	}
+	app.Selected.Set("t1")
+	tt := ui.NewTester(func() { View(app, r) }, 700, 320)
+	t.Cleanup(tt.Close)
+	waitTester(t, tt, func() bool { return tt.HasText("Alpha") && tt.HasText("Beta") }, "two engine tabs")
+	ts := m.taskState("t1")
+	m.toggleChat(ts, tabs[0])
+	waitTester(t, tt, func() bool { return tt.HasText("chat:t1::tab-1") }, "chat bound to tab-1")
+	m.selectTab(ts, "tab-2")
+	waitTester(t, tt, func() bool { return tt.HasText("chat:t1::tab-2") && !tt.HasText("chat:t1::tab-1") }, "chat rebound to tab-2")
+	h.mu.Lock()
+	empty := h.chatOnEmpty
+	h.mu.Unlock()
+	if empty == nil {
+		t.Fatal("no onEmpty callback")
+	}
+	empty()
+	waitTester(t, tt, func() bool { return tt.HasText("term:") && !tt.HasText("chat:t1::tab-2") }, "empty tab-2 falls back")
+	m.selectTab(ts, "tab-1")
+	waitTester(t, tt, func() bool { return tt.HasText("chat:t1::tab-1") }, "tab-1 chat unaffected by empty tab-2")
 }

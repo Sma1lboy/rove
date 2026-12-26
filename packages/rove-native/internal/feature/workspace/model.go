@@ -376,10 +376,19 @@ func (m *Model) findTab(ts *taskState, id string) (Tab, bool) {
 }
 
 func (m *Model) syncTabs(ts *taskState, tabs []Tab) {
+	oldByID := make(map[string]Tab, len(ts.tabs))
+	for _, t := range ts.tabs {
+		oldByID[t.ID] = t
+	}
 	ts.tabs = tabs
 	present := map[string]bool{}
+	chatChanged := false
 	for _, t := range tabs {
 		present[t.ID] = true
+		if old, ok := oldByID[t.ID]; ok && tabDead(old) && tabAlive(t) && ts.chatEmpty[t.ID] {
+			delete(ts.chatEmpty, t.ID)
+			chatChanged = true
+		}
 		key := ts.taskID + "::" + t.ID
 		sig := splitKey(t.Split)
 		if old, ok := ts.splits[key]; !ok || old != sig {
@@ -419,17 +428,33 @@ func (m *Model) syncTabs(ts *taskState, tabs []Tab) {
 		}
 	}
 	if len(ts.chatEmpty) > 0 {
-		changed := false
 		for id := range ts.chatEmpty {
 			if !present[id] {
 				delete(ts.chatEmpty, id)
-				changed = true
+				chatChanged = true
 			}
 		}
-		if changed {
-			ts.ChatEmptyRev.Set(ts.ChatEmptyRev.Peek() + 1)
-		}
 	}
+	if chatChanged {
+		ts.ChatEmptyRev.Set(ts.ChatEmptyRev.Peek() + 1)
+	}
+}
+
+func tabAlive(t Tab) bool {
+	if t.EngineAlive != nil {
+		return *t.EngineAlive
+	}
+	if t.Alive != nil {
+		return *t.Alive
+	}
+	return true
+}
+
+func tabDead(t Tab) bool {
+	if t.EngineAlive != nil {
+		return !*t.EngineAlive
+	}
+	return t.Alive != nil && !*t.Alive
 }
 
 func (m *Model) reportViewing(taskID, tabID string) {

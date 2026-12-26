@@ -224,7 +224,7 @@ func (p *pane) overlay(app *state.App) {
 		s.Align(s.End), s.MaxWidth(s.Percent(100)),
 	).Children(func() {
 		ui.Show(func() bool { return p.Term.Get() != nil && p.Scrolled.Get() > 0 }, func() {
-			bar(app).Children(func() {
+			scrollPill(app).Children(func() {
 				ui.Text(func() string { return fmt.Sprintf(i18n.T("terminal.scrolledBack"), p.Scrolled.Get()) }).Style(
 					s.FontSize(12), s.TextColor(func() s.Color { return app.Palette.Get().Warning }),
 				)
@@ -275,6 +275,15 @@ func bar(app *state.App) ui.Element {
 		s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
 		s.Background(func() s.Color { return app.Palette.Get().Surface }),
 		s.Gap(4), s.Wrap(true), s.Align(s.Center), s.MaxWidth(s.Percent(100)),
+	)
+}
+
+func scrollPill(app *state.App) ui.Element {
+	return ui.Row().Style(
+		s.Padding(4, 12), s.Radius(8), s.BorderWidth(1),
+		s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
+		s.Background(func() s.Color { return app.Palette.Get().Surface }),
+		s.Gap(12), s.Align(s.Center), s.Font("monospace"),
 	)
 }
 
@@ -418,6 +427,8 @@ func noticeText(n Notice) string {
 		return i18n.T("terminal.exitedNoCode")
 	case NoticeAttachFailed:
 		return i18n.T("terminal.attachFailed") + n.Message
+	case NoticeCloseFailed:
+		return i18n.T("terminal.closeFailed") + n.Message
 	case NoticeTabsFailed:
 		return i18n.T("terminal.tabsFailed") + n.Message
 	case NoticeNotLive:
