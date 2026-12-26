@@ -36,12 +36,15 @@ async function together(context: BrowserContext, A: string, B: string): Promise<
 
   await Promise.all([one.keyboard.type(" One more from A."), two.keyboard.type(" One more from B.")])
   let [now, merged, asked] = ["", false, 0]
-  await until(async () => {
+  const settled = async () => {
     now = (await onDisk("both.md")) ?? ""
     merged = now.includes("One more from A.") && now.includes("One more from B.")
     asked = (await bar(one).count()) + (await bar(two).count())
     return merged || asked === 1
-  }, 20_000)
+  }
+  await until(settled, 20_000)
+  await Bun.sleep(1000)
+  await settled()
   check("typing at the same moment either keeps both or asks", merged || asked === 1, { now, asked })
   const shown = [await rich(one).innerText(), await rich(two).innerText()]
   check("and nobody loses words from their own screen", shown[0]?.includes("One more from A.") === true && shown[1]?.includes("One more from B.") === true, shown)
