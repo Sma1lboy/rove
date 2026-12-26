@@ -26,13 +26,29 @@ Register what the feature owns (one line of real code each):
 - page (main pane; `app.Page` holds the ID, `""` means the first page): `r.AddPage(feature.Page{ID: "settings", Title: func() string { return i18n.T("settings.title") }, Icon: "settings", View: settings.View})`
 - right panel (`app.RightPanel` is its ID or `""` when closed; shell owns the draggable width): `r.AddPanel(feature.Panel{ID: "session-info", Title: func() string { return i18n.T("sessions.panelTitle") }, Icon: "layout-sidebar-right", View: sessions.PanelView})`
 - tool card by tool name (`feature.ToolData` carries full `Input`, `Output`, `Failed`, `Declined`, `Running`; unregistered names use chat's one-line row): `r.AddTool(feature.ToolRenderer{Name: "Bash", View: toolcard.BashView})`
-- composer control: `r.AddComposerControl(feature.ComposerControl{ID: "composer.commands", View: commandsButton})`
+- composer control: `r.AddComposerControl(feature.ComposerControl{ID: "composer.engine", View: engineChip, End: true})`
 - area above the composer: `r.AddComposerArea(feature.ComposerArea{ID: "composer.attachments", View: attachmentsArea})`
 - composer key hook (`ComposerKey.Key`/`Mods` or `Typed` for a just-typed string): `r.AddComposerKeyHook(feature.ComposerKeyHook{ID: "composer.slash", Handle: slashHook})`
 - command (MyGo palette Cmd+K, shortcut bound by shell): `r.AddCommand(feature.Command{ID: "session.next", Title: func() string { return i18n.T("sessions.cmdNext") }, Shortcut: ui.KeyShortcut{Mods: ui.Cmd, Key: ui.KeyBracketRight}, Run: func(app *state.App) { sessions.Step(app, 1) }})`
 - sidebar slot: `r.AddSidebar("sessions", sessions.View)`
 
-The composer handle passed to composer seams: `TaskID()`, `Draft()`, `SetDraft(s)` (current session), `Insert(s)` (at the caret), `AddAttachment(feature.Attachment)` and `Attachments() []feature.Attachment`. Attachments are per session; Send appends `files[i]: path` lines and clears them on success.
+The composer handle passed to composer seams: `TaskID()`, `Draft()`,
+`DraftFor(taskID)`, `SetDraft(s)` (current session), `SetDraftFor(taskID, s)`,
+`Insert(s)` (at the caret), `Caret()`, `Select(start, end)`, `Focus()`,
+`Composing()`, `Send(queued bool)` (true forces the hold/queue path),
+`Sending()`, `AddAttachment(feature.Attachment)`,
+`AddAttachmentFor(taskID, a)`, `Attachments() []feature.Attachment`,
+`RemoveAttachment(id)`, `RemoveAttachmentsFor(taskID, ids)` and
+`ClearAttachments()`. Attachments and drafts are per session; the chat model's
+unified `Send(queued bool)` appends `files[i]: path` lines and clears the
+composer as the turn launches; failed and uncertain sends stay in the
+transcript's failure bubble, not back in the composer. The composer kicks
+`queue.list` shortly after a queued send (`refreshQueueSoon`) so the queue tray
+does not wait for its 4-second poll.
+Queue edit restores text and refs (`images|pdf|files[i]: path`) to the origin
+session through `DraftFor`/`SetDraftFor` and `AddAttachmentFor`. The composer
+installs its own toast viewport (`ui.ToastViewportBase`) while mounted so toasts
+sit bottom-right above the measured composer card.
 Give interactive elements stable `.Key("...")` values for automation. Add strings to the feature's own map in `internal/feature/<name>/i18n.go` (zh and en); render with `i18n.T` inside a binding, or `i18n.Peek` for strings set once at view creation.
 
 ## Requests and pushes

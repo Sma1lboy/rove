@@ -2,8 +2,7 @@ package composer
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"runtime"
@@ -33,6 +32,8 @@ type modelOption struct {
 type sessionModelInfo struct {
 	Loaded       bool
 	Engine       string
+	Name         string
+	Icon         *ui.SVG
 	Model        string
 	Effort       string
 	Protocol     string
@@ -51,12 +52,14 @@ type sessionModelReply struct {
 }
 
 type engineInfo struct {
-	ID           string        `json:"id"`
-	Name         string        `json:"name"`
-	Protocol     string        `json:"protocol"`
-	Models       []modelOption `json:"models"`
-	EffortLevels []string      `json:"effortLevels"`
-	AcceptsModel *bool         `json:"acceptsModel"`
+	ID           string         `json:"id"`
+	Name         string         `json:"name"`
+	Protocol     string         `json:"protocol"`
+	Icon         *rawEngineIcon `json:"icon"`
+	Models       []modelOption  `json:"models"`
+	EffortLevels []string       `json:"effortLevels"`
+	AcceptsModel *bool          `json:"acceptsModel"`
+	iconSVG      *ui.SVG
 }
 
 type queueItem struct {
@@ -106,10 +109,8 @@ type composerState struct {
 
 	modelSig     *ui.Signal[sessionModelInfo]
 	modelBusy    *ui.Signal[bool]
-	modelOpen    *ui.Signal[bool]
-	modelCursor  *ui.Signal[int]
-	effortOpen   *ui.Signal[bool]
-	effortCursor *ui.Signal[int]
+	engineOpen   *ui.Signal[bool]
+	engineCursor *ui.Signal[int]
 	modelRaw     map[string]sessionModelReply
 	engines      []engineInfo
 	enginesBusy  bool
@@ -129,6 +130,32 @@ type composerState struct {
 	seq         atomic.Uint64
 
 	stopping *ui.Signal[bool]
+	stopWait time.Duration
+	stopSeq  int
+
+	contextSig  *ui.Signal[*contextMeter]
+	contextOpen *ui.Signal[bool]
+	contextRun  atomic.Uint64
+
+	modeOpen      *ui.Signal[bool]
+	modeCursor    *ui.Signal[int]
+	liveSig       *ui.Signal[liveInfo]
+	liveSubSeq    int
+	liveTask      string
+	modeWant      *ui.Signal[string]
+	modeWantSince float64
+	modeWantSeq   int
+	modeWait      time.Duration
+
+	voiceSig    *ui.Signal[voiceInfo]
+	voiceStart  func() (voiceRecorder, error)
+	voiceTake   voiceRecorder
+	voiceTaskID string
+	voiceRun    atomic.Uint64
+
+	cardH          func() float32
+	toastInstalled bool
+	onToast        func(msg, kind string)
 }
 
 var (
@@ -172,10 +199,8 @@ func newState(app *state.App) *composerState {
 		commandsTaken: map[string]bool{},
 		modelSig:      ui.NewSignalFunc(sessionModelInfo{}, modelInfoEqual),
 		modelBusy:     ui.NewSignal(false),
-		modelOpen:     ui.NewSignal(false),
-		modelCursor:   ui.NewSignal(0),
-		effortOpen:    ui.NewSignal(false),
-		effortCursor:  ui.NewSignal(0),
+		engineOpen:    ui.NewSignal(false),
+		engineCursor:  ui.NewSignal(0),
 		modelRaw:      map[string]sessionModelReply{},
 		queueSig:      ui.NewSignalFunc([]queueItem(nil), slices.Equal),
 		queueErr:      ui.NewSignal(""),
@@ -187,15 +212,38 @@ func newState(app *state.App) *composerState {
 		thumbReq:      map[string]bool{},
 		afterUpload:   map[string]string{},
 		stopping:      ui.NewSignal(false),
+		stopWait:      5 * time.Second,
+		contextSig:    ui.NewSignal[*contextMeter](nil),
+		contextOpen:   ui.NewSignal(false),
+		modeOpen:      ui.NewSignal(false),
+		modeCursor:    ui.NewSignal(0),
+		modeWant:      ui.NewSignal(""),
+		modeWait:      6 * time.Second,
+		liveSig:       ui.NewSignalFunc(liveInfo{}, liveInfoEqual),
+		voiceSig:      ui.NewSignalFunc(voiceInfo{}, voiceInfoEqual),
+		voiceStart:    startNativeVoice,
 	}
 	app.Client.OnOpen(func() {
 		app.Post(func() { s.onOpen() })
+	})
+	app.Client.On("live.update", func(raw json.RawMessage) {
+		var ev struct {
+			TaskID string    `json:"taskId"`
+			TabID  string    `json:"tabId"`
+			Live   *wireLive `json:"live"`
+			At     float64   `json:"at"`
+		}
+		if json.Unmarshal(raw, &ev) != nil {
+			return
+		}
+		s.dispatch(func() { s.applyLive(ev.TaskID, ev.TabID, ev.Live, ev.At) })
 	})
 	return s
 }
 
 func modelInfoEqual(a, b sessionModelInfo) bool {
-	return a.Loaded == b.Loaded && a.Engine == b.Engine && a.Model == b.Model &&
+	return a.Loaded == b.Loaded && a.Engine == b.Engine && a.Name == b.Name && a.Icon == b.Icon &&
+		a.Model == b.Model &&
 		a.Effort == b.Effort && a.Protocol == b.Protocol && a.AcceptsModel == b.AcceptsModel &&
 		slices.Equal(a.Models, b.Models) && slices.Equal(a.EffortLevels, b.EffortLevels)
 }
@@ -244,9 +292,26 @@ func (s *composerState) dispatch(fn func()) {
 }
 
 func (s *composerState) toast(msg string) {
-	if s.ctx != nil {
-		s.ctx.Toast(msg)
+	s.showToast(msg, "")
+}
+
+func (s *composerState) toastError(msg string) {
+	s.showToast(msg, "error")
+}
+
+func (s *composerState) showToast(msg, kind string) {
+	if s.onToast != nil {
+		s.onToast(msg, kind)
+		return
 	}
+	if s.ctx == nil {
+		return
+	}
+	if kind == "" {
+		s.ctx.Toast(msg)
+		return
+	}
+	s.ctx.AddToast(ui.Toast{Title: msg, Type: kind})
 }
 
 func (s *composerState) nextKey(prefix string) string {
@@ -260,7 +325,12 @@ func (s *composerState) bind(h feature.ComposerHandle) {
 		return
 	}
 	s.bound = true
-	ui.OnCleanup(func() { s.bound = false })
+	ui.OnCleanup(func() {
+		s.bound = false
+		s.cardH = nil
+		s.toastInstalled = false
+		s.cancelVoice()
+	})
 	ui.Watch(func() string { return s.app.Selected.Get() }, func(id, _ string) {
 		s.selectTask(id)
 	})
@@ -274,8 +344,9 @@ func (s *composerState) bind(h feature.ComposerHandle) {
 		if prev == (statusKey{}) || v == prev {
 			return
 		}
-		if s.app.Selected.Peek() != "" {
-			s.fetchQueue(s.app.Selected.Peek())
+		if id := s.app.Selected.Peek(); id != "" {
+			s.fetchQueue(id)
+			s.fetchContext(id)
 		}
 	}, nil)
 }
@@ -313,13 +384,21 @@ func (s *composerState) selectTask(id string) {
 	s.queueSig.Set(nil)
 	s.queueErr.Set("")
 	s.queueSeq++
-	s.modelOpen.Set(false)
-	s.modelCursor.Set(0)
-	s.effortOpen.Set(false)
-	s.effortCursor.Set(0)
+	s.engineOpen.Set(false)
+	s.engineCursor.Set(0)
+	s.contextOpen.Set(false)
+	s.modeOpen.Set(false)
+	s.modeCursor.Set(0)
+	s.contextRun.Add(1)
+	s.contextSig.Set(nil)
+	s.modeWant.Set("")
+	s.modeWantSeq++
+	s.liveSig.Set(liveInfo{})
+	s.cancelVoice()
 	s.pendingSig.Set(slices.Clone(s.pending[id]))
 	if id == "" {
 		s.modelSig.Set(sessionModelInfo{})
+		s.subscribeLive("")
 		return
 	}
 	s.modelSig.Set(s.buildModelInfo(id))
@@ -328,6 +407,8 @@ func (s *composerState) selectTask(id string) {
 	}
 	s.fetchModel(id)
 	s.fetchQueue(id)
+	s.fetchContext(id)
+	s.subscribeLive(id)
 	s.refresh()
 	s.lastDraft = s.draftPeek()
 }
@@ -342,6 +423,7 @@ func (s *composerState) draftPeek() string {
 func (s *composerState) onOpen() {
 	s.filesFailed = map[string]bool{}
 	s.commandsTaken = map[string]bool{}
+	s.fetchVoiceStatus()
 	id := s.app.Selected.Peek()
 	if id == "" {
 		return
@@ -349,6 +431,8 @@ func (s *composerState) onOpen() {
 	s.fetchEngines()
 	s.fetchModel(id)
 	s.fetchQueue(id)
+	s.fetchContext(id)
+	s.subscribeLive(id)
 	s.refresh()
 }
 
@@ -370,6 +454,9 @@ func (s *composerState) fetchEngines() {
 				return
 			}
 			s.engines = reply.Engines
+			for i := range s.engines {
+				s.engines[i].iconSVG = parseEngineIcon(s.engines[i].Icon)
+			}
 			if id := s.taskID; id != "" && id == s.app.Selected.Peek() {
 				s.modelSig.Set(s.buildModelInfo(id))
 			}
@@ -444,18 +531,27 @@ func taskProtocol(app *state.App, id string) string {
 	if !ok || t.Engine == nil {
 		return ""
 	}
+	if t.Engine.Protocol != "" {
+		return t.Engine.Protocol
+	}
 	return t.Engine.ID
 }
 
-func turnRunning(app *state.App) bool {
-	t, ok := app.SelectedTask()
-	if !ok {
-		return false
-	}
+func taskRunning(t bridge.TaskRow) bool {
 	if t.RowStatus != nil {
 		return t.RowStatus.Kind == "running"
 	}
 	return t.Activity != nil && t.Activity.State == "running"
+}
+
+func turnRunning(app *state.App) bool {
+	t, ok := app.SelectedTask()
+	return ok && taskRunning(t)
+}
+
+func taskRunningByID(app *state.App, id string) bool {
+	t, ok := taskByID(app, id)
+	return ok && taskRunning(t)
 }
 
 func requestError(err error) string {
@@ -484,12 +580,4 @@ func modKey() string {
 
 func sendQueueLabel() string {
 	return strings.ReplaceAll(i18n.T("composer.sendQueue"), "{key}", modKey())
-}
-
-func newOnce() string {
-	var b [12]byte
-	if _, err := rand.Read(b[:]); err == nil {
-		return hex.EncodeToString(b[:])
-	}
-	return fmt.Sprintf("once-%d", time.Now().UnixNano())
 }
