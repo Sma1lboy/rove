@@ -225,18 +225,34 @@ export async function loadPrefs(client: BridgeClient): Promise<void> {
   accept(await client.request<PrefsReply>("prefs.get"))
 }
 
-export async function setPref<K extends PrefKey>(client: BridgeClient, key: K, value: Prefs[K]): Promise<void> {
+export interface SetPrefOptions {
+  readonly optimistic?: boolean
+  readonly onError?: (err: unknown) => void
+}
+
+export async function setPref<K extends PrefKey>(
+  client: BridgeClient,
+  key: K,
+  value: Prefs[K],
+  options?: SetPrefOptions,
+): Promise<void> {
   const before = prefsStore.get()
-  prefsStore.set({ ...before, prefs: { ...before.prefs, [key]: value } })
-  syncLocale(prefsStore.get().prefs)
+  const optimistic = options?.optimistic !== false
+  if (optimistic) {
+    prefsStore.set({ ...before, prefs: { ...before.prefs, [key]: value } })
+    syncLocale(prefsStore.get().prefs)
+  }
   try {
     const reply = await client.request<{ prefs: Prefs }>("prefs.set", { key, value })
     const now = prefsStore.get()
     accept({ ...now, prefs: reply.prefs })
   } catch (err) {
-    prefsStore.set(before)
-    syncLocale(before.prefs)
-    toast(err instanceof Error ? err.message : String(err), "error")
+    if (optimistic) {
+      prefsStore.set(before)
+      syncLocale(before.prefs)
+    }
+    if (options?.onError) options.onError(err)
+    else toast(err instanceof Error ? err.message : String(err), "error")
   }
 }
 
