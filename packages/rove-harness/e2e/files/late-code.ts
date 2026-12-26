@@ -120,6 +120,40 @@ export const LATE: readonly Scene[] = [
     await page.reload()
     check("and opens after a reload once the code is back", await until(() => row.isVisible()), (await page.locator("body").innerText()).slice(0, 200))
   }],
+  ["late code: colours that arrive while lines are being selected", async ({ browser, at, check }, file) => {
+    await file("late-colour.ts", Array.from({ length: 40 }, (_, i) => `export const value${i + 1} = ${i + 1}`).join("\n"))
+    const page = await (await browser.newContext(WIDE)).newPage()
+    page.setDefaultTimeout(15_000)
+    const release = await hold(page, /\/assets\/diff-syntax-prism-[\w-]+\.js/)
+    await page.addInitScript(
+      ([task, column]) => {
+        if (window !== window.top) return
+        localStorage.setItem("rove.web.panels", JSON.stringify({ [task as string]: { columns: [JSON.parse(column as string)], weights: {} } }))
+        localStorage.setItem("rove.web.panelOpen", "1")
+      },
+      [at.task, JSON.stringify({ kind: "browser", tabs: [{ id: "t1", urls: ["file:late-colour.ts"], at: 0 }], active: "t1", recent: ["t1"], next: 2 })],
+    )
+    await page.goto(at.url)
+    const view = page.locator("section[data-kind='browser']").filter({ visible: true })
+    const line = (n: number) => view.locator(`[data-row="${n - 1}"]`)
+    await openSession(page, at.task, line(3))
+    await page.locator("[data-quote-selection]").waitFor({ state: "attached" })
+    const [from, to] = [await line(3).boundingBox(), await line(5).boundingBox()]
+    if (!from || !to) throw new Error("the lines are not drawn")
+    const coloured = () => line(3).evaluate((el) => new Set([...el.querySelectorAll("*")].map((one) => getComputedStyle(one).color)).size)
+    const plain = await coloured()
+    await page.mouse.move(from.x + 90, from.y + from.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(to.x + 200, to.y + to.height / 2, { steps: 8 })
+    const selected = () => page.evaluate(() => String(getSelection()))
+    const was = await selected()
+    release()
+    await page.waitForTimeout(1_000)
+    await page.mouse.up()
+    check("the colours come once the mouse is let go", await until(async () => (await coloured()) > plain), { plain, now: await coloured() })
+    await page.waitForTimeout(300)
+    check("and the same text is still selected", was.includes("value5") && (await selected()) === was, { was, now: await selected() })
+  }],
   ["late code: unsaved text and a second reload before the editor is in", async ({ browser, at, check }, file) => {
     const path = await file("late-text.txt", "one")
     const { page, type, cut, shows, reload } = await openEditor(await browser.newContext(WIDE), at, path)

@@ -114,6 +114,34 @@ export function syntaxJobs(rows: readonly DiffRow[]): SyntaxJob[] {
 }
 
 const pause = () => new Promise((done) => setTimeout(done, 0))
+const RELEASED_MS = 50
+
+function mouseHeld() {
+  let held = false
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const off = new AbortController()
+  const at = { capture: true, signal: off.signal }
+  const up = () => {
+    timer = setTimeout(() => {
+      held = false
+    }, RELEASED_MS)
+  }
+  const down = (e: PointerEvent) => {
+    if (e.pointerType !== "mouse" || e.button !== 0 || e.ctrlKey) return
+    clearTimeout(timer)
+    held = true
+  }
+  window.addEventListener("pointerdown", down, at)
+  window.addEventListener("pointerup", up, at)
+  window.addEventListener("pointercancel", up, at)
+  return {
+    released: async () => {
+      while (held) await new Promise((done) => setTimeout(done, RELEASED_MS))
+    },
+    stop: () => off.abort(),
+  }
+}
+
 const syntaxCache = new WeakMap<readonly DiffRow[], ReadonlyMap<number, readonly Span[]>>()
 
 export function useSyntax(rows: readonly DiffRow[]): ReadonlyMap<number, readonly Span[]> {
@@ -124,6 +152,7 @@ export function useSyntax(rows: readonly DiffRow[]): ReadonlyMap<number, readonl
     const jobs = syntaxJobs(rows)
     if (jobs.length === 0) return
     let live = true
+    const mouse = mouseHeld()
     const spans = new Map<number, readonly Span[]>()
     void requireChunk(import("./diff-syntax-prism.ts")).then(async ({ highlightLines }) => {
       let since = performance.now()
@@ -135,11 +164,15 @@ export function useSyntax(rows: readonly DiffRow[]): ReadonlyMap<number, readonl
           if (row >= 0 && line) spans.set(row, line)
         })
         if (performance.now() - since > 48) {
+          await mouse.released()
+          if (!live) return
           setDone({ rows, spans: new Map(spans) })
           await pause()
           since = performance.now()
         }
       }
+      await mouse.released()
+      mouse.stop()
       if (live) {
         syntaxCache.set(rows, spans)
         setDone({ rows, spans })
@@ -147,6 +180,7 @@ export function useSyntax(rows: readonly DiffRow[]): ReadonlyMap<number, readonl
     })
     return () => {
       live = false
+      mouse.stop()
     }
   }, [rows])
   if (cached) return cached
