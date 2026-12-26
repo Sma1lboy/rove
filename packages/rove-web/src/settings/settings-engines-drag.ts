@@ -39,8 +39,8 @@ export function useEngineDrag(ids: readonly string[], onStart: () => void, onMov
       if (drag && to !== null && to !== drag.to) setDrag({ id: drag.id, to })
     },
     onDragEnd: (e) => {
-      const to = slotUnder(releaseOf(e))
-      if (drag && to !== null && to !== ids.indexOf(drag.id)) onMove(moveTo(ids, drag.id, to))
+      const to = slotUnder(releaseOf(e)) ?? drag?.to
+      if (drag && to !== undefined && to !== ids.indexOf(drag.id)) onMove(moveTo(ids, drag.id, to))
       setDrag(null)
     },
     onDragCancel: () => setDrag(null),
