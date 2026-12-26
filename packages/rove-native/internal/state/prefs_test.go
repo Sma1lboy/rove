@@ -29,6 +29,41 @@ func TestUIFontSizeFallsBackToDefault(t *testing.T) {
 	}
 }
 
+func TestTermPrefsFallBackToDefaults(t *testing.T) {
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(`{"termFontSize":20,"termFontWeight":600,"termLineHeight":130,"termLetterSpacing":2,"monoFont":"Maple Mono"}`), &raw); err != nil {
+		t.Fatal(err)
+	}
+	if got := termFontSizeFrom(raw); got != 20 {
+		t.Errorf("termFontSize = %v, want 20", got)
+	}
+	if got := termFontWeightFrom(raw); got != 600 {
+		t.Errorf("termFontWeight = %v, want 600", got)
+	}
+	if got := prefFloat(raw, "termLineHeight", defaultTermLineHeight); got != 130 {
+		t.Errorf("termLineHeight = %v, want 130", got)
+	}
+	if got := prefFloat(raw, "termLetterSpacing", defaultTermLetterSpacing); got != 2 {
+		t.Errorf("termLetterSpacing = %v, want 2", got)
+	}
+	if got := prefString(raw, "monoFont"); got != "Maple Mono" {
+		t.Errorf("monoFont = %q, want Maple Mono", got)
+	}
+	raw = nil
+	if got := termFontSizeFrom(raw); got != defaultTermFontSize {
+		t.Errorf("missing termFontSize = %v, want %v", got, defaultTermFontSize)
+	}
+	if got := termFontWeightFrom(raw); got != defaultTermFontWeight {
+		t.Errorf("missing termFontWeight = %v, want %v", got, defaultTermFontWeight)
+	}
+	if got := prefFloat(raw, "termLineHeight", defaultTermLineHeight); got != defaultTermLineHeight {
+		t.Errorf("missing termLineHeight = %v, want %v", got, defaultTermLineHeight)
+	}
+	if got := prefString(raw, "monoFont"); got != "" {
+		t.Errorf("missing monoFont = %q, want empty", got)
+	}
+}
+
 func TestAppPrefsStartAtDefaultFontSize(t *testing.T) {
 	cfg, err := bridge.ParseConfig("http://127.0.0.1:1", "")
 	if err != nil {
@@ -36,7 +71,11 @@ func TestAppPrefsStartAtDefaultFontSize(t *testing.T) {
 	}
 	app := New(cfg, "")
 	defer app.Close()
-	if got := app.Prefs.Peek().UIFontSize; got != 14 {
-		t.Fatalf("initial uiFontSize = %v, want 14", got)
+	prefs := app.Prefs.Peek()
+	if prefs.UIFontSize != 14 {
+		t.Fatalf("initial uiFontSize = %v, want 14", prefs.UIFontSize)
+	}
+	if prefs.TermFontSize != 15 || prefs.TermFontWeight != 400 || prefs.TermLineHeight != 115 || prefs.TermLetterSpacing != 0 || prefs.MonoFont != "" {
+		t.Fatalf("initial terminal prefs = %+v", prefs)
 	}
 }

@@ -6,6 +6,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"sort"
 	"strings"
@@ -36,12 +37,17 @@ type Conn struct {
 }
 
 type Prefs struct {
-	Locale      string
-	ThemeMode   string
-	ThemeLight  string
-	ThemeDark   string
-	FocusAccent string
-	UIFontSize  float64
+	Locale            string
+	ThemeMode         string
+	ThemeLight        string
+	ThemeDark         string
+	FocusAccent       string
+	UIFontSize        float64
+	MonoFont          string
+	TermFontSize      float64
+	TermFontWeight    int
+	TermLineHeight    float64
+	TermLetterSpacing float64
 }
 
 type App struct {
@@ -54,7 +60,7 @@ type App struct {
 	Tasks       *ui.Signal[[]bridge.TaskRow]
 	Payload     *ui.Signal[Payload]
 	Attention   *ui.Signal[[]Attention]
-	Gates       *ui.Signal[[]Gate]
+	Gates       *ui.Signal[[]bridge.GateRow]
 	Tabs        *ui.Signal[map[string][]Tab]
 	Selected    *ui.Signal[string]
 	Prefs       *ui.Signal[Prefs]
@@ -88,17 +94,25 @@ func New(cfg bridge.Config, localeOverride string, initialPage ...string) *App {
 		page = initialPage[0]
 	}
 	a := &App{
-		Client:       bridge.NewClient(cfg),
-		BridgeURL:    cfg.URL,
-		Locale:       localeOverride,
-		Conn:         ui.NewSignal(Conn{Status: Connecting}),
-		Tasks:        ui.NewSignalFunc([]bridge.TaskRow(nil), slices.Equal),
-		Payload:      ui.NewSignalFunc(Payload{}, nil),
-		Attention:    ui.NewSignalFunc([]Attention(nil), nil),
-		Gates:        ui.NewSignalFunc([]Gate(nil), nil),
-		Tabs:         ui.NewSignalFunc(map[string][]Tab{}, nil),
-		Selected:     ui.NewSignal(""),
-		Prefs:        ui.NewSignal(Prefs{Locale: "zh", ThemeMode: "auto", UIFontSize: defaultUIFontSize}),
+		Client:    bridge.NewClient(cfg),
+		BridgeURL: cfg.URL,
+		Locale:    localeOverride,
+		Conn:      ui.NewSignal(Conn{Status: Connecting}),
+		Tasks:     ui.NewSignalFunc([]bridge.TaskRow(nil), slices.Equal),
+		Payload:   ui.NewSignalFunc(Payload{}, nil),
+		Attention: ui.NewSignalFunc([]Attention(nil), nil),
+		Gates:     ui.NewSignalFunc([]bridge.GateRow(nil), func(a, b []bridge.GateRow) bool { return reflect.DeepEqual(a, b) }),
+		Tabs:      ui.NewSignalFunc(map[string][]Tab{}, nil),
+		Selected:  ui.NewSignal(""),
+		Prefs: ui.NewSignal(Prefs{
+			Locale:            "zh",
+			ThemeMode:         "auto",
+			UIFontSize:        defaultUIFontSize,
+			TermFontSize:      defaultTermFontSize,
+			TermFontWeight:    defaultTermFontWeight,
+			TermLineHeight:    defaultTermLineHeight,
+			TermLetterSpacing: defaultTermLetterSpacing,
+		}),
 		Palettes:     ui.NewSignal(pals),
 		Palette:      ui.NewSignal(pals.Dark),
 		Page:         ui.NewSignal(page),
@@ -361,6 +375,32 @@ func (a *App) RefreshTasks() {
 	}()
 }
 
+func gateRows(gates []Gate) []bridge.GateRow {
+	if len(gates) == 0 {
+		return nil
+	}
+	out := make([]bridge.GateRow, len(gates))
+	for i, g := range gates {
+		row := bridge.GateRow{
+			ID: g.ID, TaskID: g.TaskID, TabID: g.TabID, Question: g.Question,
+			Recommended: g.Recommended, Context: g.Context, Group: g.Group,
+			Status: g.Status, Held: g.Held, Unsure: g.Unsure,
+			CreatedAt: g.CreatedAt, Label: g.Label,
+		}
+		if len(g.Options) > 0 {
+			row.Options = make([]bridge.GateOption, len(g.Options))
+			for j, option := range g.Options {
+				row.Options[j] = bridge.GateOption{Key: option.Key, Label: option.Label, Detail: option.Detail}
+			}
+		}
+		if g.Answer != nil {
+			row.Answer = &bridge.GateAnswer{Option: g.Answer.Option, Text: g.Answer.Text}
+		}
+		out[i] = row
+	}
+	return out
+}
+
 func (a *App) applyPayload(payload Payload) {
 	rows := make([]bridge.TaskRow, len(payload.Tasks))
 	for i := range payload.Tasks {
@@ -369,7 +409,7 @@ func (a *App) applyPayload(payload Payload) {
 	a.Tasks.Set(rows)
 	a.Payload.Set(payload)
 	a.Attention.Set(payload.Attention)
-	a.Gates.Set(payload.Gates)
+	a.Gates.Set(gateRows(payload.Gates))
 	a.ensureSelected()
 	a.hooksMu.Lock()
 	hooks := append([]func(Payload){}, a.payloadHooks...)
@@ -465,18 +505,60 @@ func (a *App) fetchTabs(payload Payload) {
 	})
 }
 
-const defaultUIFontSize = 14.0
+const (
+	defaultUIFontSize        = 14.0
+	defaultTermFontSize      = 15.0
+	defaultTermFontWeight    = 400
+	defaultTermLineHeight    = 115.0
+	defaultTermLetterSpacing = 0.0
+)
+
+func prefFloat(raw map[string]json.RawMessage, key string, fallback float64) float64 {
+	data, ok := raw[key]
+	if !ok || len(data) == 0 {
+		return fallback
+	}
+	var value float64
+	if json.Unmarshal(data, &value) != nil || value < 0 {
+		return fallback
+	}
+	return value
+}
 
 func uiFontSizeFrom(raw map[string]json.RawMessage) float64 {
-	data, ok := raw["uiFontSize"]
-	if !ok || len(data) == 0 {
-		return defaultUIFontSize
-	}
-	var size float64
-	if json.Unmarshal(data, &size) != nil || size <= 0 {
+	size := prefFloat(raw, "uiFontSize", defaultUIFontSize)
+	if size <= 0 {
 		return defaultUIFontSize
 	}
 	return size
+}
+
+func termFontSizeFrom(raw map[string]json.RawMessage) float64 {
+	size := prefFloat(raw, "termFontSize", defaultTermFontSize)
+	if size <= 0 {
+		return defaultTermFontSize
+	}
+	return size
+}
+
+func termFontWeightFrom(raw map[string]json.RawMessage) int {
+	weight := int(prefFloat(raw, "termFontWeight", defaultTermFontWeight))
+	if weight != 400 && weight != 500 && weight != 600 {
+		return defaultTermFontWeight
+	}
+	return weight
+}
+
+func prefString(raw map[string]json.RawMessage, key string) string {
+	data, ok := raw[key]
+	if !ok || len(data) == 0 {
+		return ""
+	}
+	var value string
+	if json.Unmarshal(data, &value) != nil {
+		return ""
+	}
+	return value
 }
 
 func (a *App) fetchPrefs() error {
@@ -488,12 +570,17 @@ func (a *App) fetchPrefs() error {
 	}
 	pals := theme.PalettesFrom(reply, reply.String("focusAccent"))
 	prefs := Prefs{
-		Locale:      reply.String("locale"),
-		ThemeMode:   reply.String("themeMode"),
-		ThemeLight:  reply.String("themeLight"),
-		ThemeDark:   reply.String("themeDark"),
-		FocusAccent: reply.String("focusAccent"),
-		UIFontSize:  uiFontSizeFrom(reply.Prefs),
+		Locale:            reply.String("locale"),
+		ThemeMode:         reply.String("themeMode"),
+		ThemeLight:        reply.String("themeLight"),
+		ThemeDark:         reply.String("themeDark"),
+		FocusAccent:       reply.String("focusAccent"),
+		UIFontSize:        uiFontSizeFrom(reply.Prefs),
+		MonoFont:          prefString(reply.Prefs, "monoFont"),
+		TermFontSize:      termFontSizeFrom(reply.Prefs),
+		TermFontWeight:    termFontWeightFrom(reply.Prefs),
+		TermLineHeight:    prefFloat(reply.Prefs, "termLineHeight", defaultTermLineHeight),
+		TermLetterSpacing: prefFloat(reply.Prefs, "termLetterSpacing", defaultTermLetterSpacing),
 	}
 	if prefs.ThemeMode == "" {
 		prefs.ThemeMode = "auto"

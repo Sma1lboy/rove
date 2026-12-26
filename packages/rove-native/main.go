@@ -32,6 +32,9 @@ var mainWindow *mygo.Window
 
 func main() {
 	theme.DisableFontSmoothing()
+	if err := theme.RegisterFonts(); err != nil {
+		log.Printf("[rove-native] fonts: %v", err)
+	}
 	mygo.App.SetLanguages("zh", "en")
 	mygo.App.SetName(desktop.AppName)
 	desktop.InitLog()
