@@ -1122,7 +1122,7 @@
       "type": "registry:ui",
       "categories": ["controls"],
       "title": "ResizeGrip",
-      "description": "The strip on a panel's edge that you drag to change its width. It shows a line and a small knob on hover, and takes your pointer handlers.",
+      "description": "The strip on a panel's edge that you drag to change its width. It shows a line on hover, and takes your pointer handlers.",
       "registryDependencies": ["@rove/theme", "@rove/cn"],
       "dependencies": ["@ui-sdk/core@0.1.0-beta.25"],
       "files": [
