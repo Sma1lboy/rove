@@ -1,12 +1,15 @@
+import { openBotChat } from "@sma1lboy/rove-core/bots/home/chat-open.ts"
 import { botOfTask as coreBotOfTask } from "@sma1lboy/rove-core/bots/home/chats.ts"
 import { botEngine, setBotEffort } from "@sma1lboy/rove-core/bots/session.ts"
-import { botHome } from "@sma1lboy/rove-core/bots/store.ts"
+import { botHome, getBot } from "@sma1lboy/rove-core/bots/store.ts"
 import { MAGPIE_ENGINE, magpieStatus } from "@sma1lboy/rove-core/engine/core/magpie-bot.ts"
 import { protocolEntry } from "@sma1lboy/rove-core/engine/core/registry.ts"
+import { headlessEngineIds } from "@sma1lboy/rove-core/engine/core/registry.ts"
 import { headlessLivePath, readHeadlessLive } from "@sma1lboy/rove-core/engine/headless/live.ts"
+import { PLACEHOLDER_TASK_TITLE, sanitizeTaskTitle } from "@sma1lboy/rove-core/orchestrator/title.ts"
 import { invalidateBotsCache } from "../../feeds/bot-cache.ts"
 import { BridgeError } from "../../transport/protocol.ts"
-import { tabId, taskId, text } from "../args.ts"
+import { oneOf, tabId, taskId, text } from "../args.ts"
 import { optEffort } from "../tasks/tasks-shared.ts"
 import type { Args, OpTable } from "../types.ts"
 import { checkBotEffort, restartKeepingConversation } from "./bot-engine-restart.ts"
@@ -44,6 +47,29 @@ function magpieModelOf(home: string): MagpieModelOf {
 }
 
 export const sessionOps: OpTable = {
+  "bots.chatNew": {
+    kind: "write",
+    destructive: false,
+    wraps:
+      "openBotChat: another conversation of the bot whose session is the task, listed under its main chat: same home, memory, connectors and permission mode, its own messages, engine and model. `title` is the topic; `bring` hands it the main points of the main chat with its first message. It opens empty: send to the taskId it returns",
+    async run(args, { api }) {
+      const bot = getBot(botOfTask(args).id)
+      if (!bot) throw new BridgeError("NOT_FOUND", "this bot is gone")
+      if (bot.paused) throw new BridgeError("BAD_ARGS", `${bot.name} is paused`)
+      const engine = args.engine === undefined ? undefined : oneOf(args, "engine", headlessEngineIds())
+      const effort = optEffort(args)
+      checkBotEffort(engine ?? botEngine(bot), effort)
+      const model = typeof args.model === "string" ? args.model.trim().slice(0, 200) : undefined
+      const id = await openBotChat({ request: api.rpc.bind(api) }, bot, {
+        title: sanitizeTaskTitle(typeof args.title === "string" ? args.title : "") || PLACEHOLDER_TASK_TITLE,
+        pins: { engine, model, effort },
+        bring: args.bring === true,
+      })
+      invalidateBotsCache()
+      return { taskId: id }
+    },
+  },
+
   "bots.setEffort": {
     kind: "write",
     destructive: false,

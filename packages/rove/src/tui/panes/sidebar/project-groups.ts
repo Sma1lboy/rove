@@ -12,6 +12,7 @@ import {
 import { mergedProjectLabel } from "@sma1lboy/rove-core/lib/pure/repo-label.ts"
 import { isUnlistedCheckout } from "@sma1lboy/rove-core/lib/pure/worktree-only.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
+import { runsBot } from "@sma1lboy/rove-daemon/daemon/contracts/bot-rows.ts"
 import { workspaceBackendId } from "@sma1lboy/rove-daemon/workspace.ts"
 import { compareTaskGroup } from "./task-group-view"
 import { SCRATCH_SECTION_ID } from "./tree-ids"
@@ -82,7 +83,7 @@ export function buildSidebarGroups(input: SidebarGroupInput): SidebarGroup[] {
   const byProject = new Map<string, ProjectEntry>()
   for (const task of tasks) {
     if (isNoProjectTask(task)) continue
-    const key = task.connector === "bot" ? BOTS_SECTION_ID : keyOf(task)
+    const key = runsBot(task.connector) ? BOTS_SECTION_ID : keyOf(task)
     const entry = byProject.get(key) ?? {
       repo: task.repo,
       machineId: task.origin?.machineId ?? "local",

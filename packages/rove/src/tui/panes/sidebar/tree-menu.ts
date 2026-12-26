@@ -1,7 +1,7 @@
-import { BOT_CONNECTOR } from "@sma1lboy/rove-core/bots/store.ts"
 import { rollupPr } from "@sma1lboy/rove-core/orchestrator/task-tree.ts"
 import { isRemoteRepoKey } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
+import { BOT_CHAT_CONNECTOR, runsBot } from "@sma1lboy/rove-daemon/daemon/contracts/bot-rows.ts"
 import { workspaceCapabilities } from "@sma1lboy/rove-daemon/workspace.ts"
 import type { TreeRow } from "./tree-core"
 
@@ -136,6 +136,8 @@ function canMoveToProject(task: Task): boolean {
 }
 
 function botVerbs(task: Task): TreeMenuItem[] {
+  const chat = task.connector === BOT_CHAT_CONNECTOR
+  const [hide, show, drop] = chat ? ["archive", "unarchive", "delete"] : ["hideBot", "showBot", "deleteBot"]
   return [
     { action: "rename", labelKey: "tasks.menu.rename", bindingId: "sidebar.rename" },
     {
@@ -144,8 +146,8 @@ function botVerbs(task: Task): TreeMenuItem[] {
       bindingId: "sidebar.pin",
     },
     { action: "copyId", labelKey: "tasks.menu.copyId" },
-    { action: "archive", labelKey: task.archived === true ? "tasks.menu.showBot" : "tasks.menu.hideBot" },
-    { action: "delete", labelKey: "tasks.menu.deleteBot", danger: true, bindingId: "sidebar.delete" },
+    { action: "archive", labelKey: `tasks.menu.${task.archived === true ? show : hide}` },
+    { action: "delete", labelKey: `tasks.menu.${drop}`, danger: true, bindingId: "sidebar.delete" },
   ]
 }
 
@@ -222,7 +224,7 @@ export function treeMenuItems(row: TreeRow, ctx: TreeMenuContext = {}): TreeMenu
     )
     return items
   }
-  if (row.kind === "worktree" && row.task.connector === BOT_CONNECTOR) return botVerbs(row.task)
+  if (row.kind === "worktree" && runsBot(row.task.connector)) return botVerbs(row.task)
   if (row.kind === "worktree") {
     const items: TreeMenuItem[] = []
     if (row.fold) {

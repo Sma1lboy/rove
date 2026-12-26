@@ -129,17 +129,17 @@ export function refreshBotFiles(bot: BotRecord): void {
 export async function refreshBots(client: Pick<DaemonRpc, "request">): Promise<void> {
   const bots = listBots()
   if (bots.length === 0) return
+  const seated = bots.map((bot) => ({ bot, chats: botChats(bot) }))
   const tasks: TaskRow[] = await taskRows(client, ["id", "vendor", "command", "deletion"])
-  for (const bot of bots) {
+  for (const { bot, chats } of seated) {
     refreshBotFiles(bot)
     const engine = botEngine(bot)
     const task = tasks.find((row) => row.id === bot.taskId && !row.deletion)
     if (task?.vendor === sessionProtocol(engine) && task.command !== botCommand(engine))
       await ensureBotSession(client, bot).catch((err) => logDaemonError(`bot-command ${bot.id}`, err))
     else if (bot.taskId && bot.wake) await ensureBotWake(client, bot, bot.taskId)
-    const chats = botChats(bot)
-    if (chats.some((chat) => !tasks.some((row) => row.id === chat.taskId)))
-      editChats(bot.id, (rows) => rows.filter((chat) => tasks.some((row) => row.id === chat.taskId)))
+    const gone = chats.map((chat) => chat.taskId).filter((id) => !tasks.some((row) => row.id === id))
+    if (gone.length > 0) editChats(bot.id, (rows) => rows.filter((chat) => !gone.includes(chat.taskId)))
     for (const chat of chats) {
       const row = tasks.find((task) => task.id === chat.taskId && !task.deletion)
       const own = botEngine(chat)
