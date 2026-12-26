@@ -675,6 +675,58 @@ func TestEngineChipIsIconOnlyWithStableWidth(t *testing.T) {
 	}
 }
 
+func TestEngineChipUpdatesWhenIconArrivesLater(t *testing.T) {
+	release := make(chan struct{})
+	started := make(chan struct{})
+	var once sync.Once
+	fb := &fakeBridge{handler: func(op string, args map[string]any) (any, error) {
+		switch op {
+		case "engines.list":
+			once.Do(func() { close(started) })
+			<-release
+			return map[string]any{"engines": []map[string]any{{
+				"id": "claude", "name": "Claude Code", "protocol": "claude", "acceptsModel": true,
+				"models": []map[string]any{{"id": "claude-sonnet-4-5", "label": "Sonnet 4.5"}},
+				"icon":   map[string]any{"viewBox": "0 0 24 24", "paths": []map[string]any{{"d": "M4 4h16v16H4z", "fill": "#d97757"}}},
+			}}}, nil
+		case "session.model":
+			return map[string]any{"engine": "claude", "model": "claude-sonnet-4-5"}, nil
+		}
+		return map[string]any{}, nil
+	}}
+	h := newHarness(t, fb)
+	h.app.Conn.Set(state.Conn{Status: state.Open})
+	h.app.Tasks.Set([]bridge.TaskRow{{ID: "t1", Title: "One", Engine: &bridge.Engine{ID: "claude", Name: "Claude Code"}}})
+	h.app.Selected.Set("t1")
+	h.tt.Frame()
+	select {
+	case <-started:
+	case <-time.After(2 * time.Second):
+		t.Fatal("engines.list did not start")
+	}
+	h.waitFor(func() bool {
+		info := h.sc.modelSig.Peek()
+		return info.Loaded && info.Engine == "claude" && info.Icon.svg == nil
+	})
+	h.tt.Frame()
+	chip := i18n.T("composer.engineTitle") + ": Claude Code · Sonnet 4.5"
+	rect, ok := h.tt.Find(chip)
+	if !ok {
+		t.Fatalf("engine chip missing: %v", h.tt.Texts())
+	}
+	before := h.tt.Image().RGBAAt(int(rect.X+rect.W/2), int(rect.Y+rect.H/2))
+	close(release)
+	h.waitFor(func() bool { return h.sc.modelSig.Peek().Icon.svg != nil })
+	h.tt.Frame()
+	after := h.tt.Image().RGBAAt(int(rect.X+rect.W/2), int(rect.Y+rect.H/2))
+	if before == after {
+		t.Fatalf("engine chip did not repaint after icon arrived; pixel=%v", after)
+	}
+	if after.R < 180 || after.G < 90 || after.G > 150 || after.B > 110 {
+		t.Fatalf("engine chip icon pixel = %v, want icon fill", after)
+	}
+}
+
 func TestParseEngineIconSupportsImageAndColorFills(t *testing.T) {
 	dataURL := "data:image/png;base64," + base64.StdEncoding.EncodeToString(tinyPNG(t))
 	if ic := parseEngineIcon(&rawEngineIcon{Image: dataURL}); ic.img == nil {
