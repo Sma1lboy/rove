@@ -41,6 +41,7 @@ import {
   publishCliTabSnapshot,
   readDaemonTabs,
 } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
+import { tabForResume } from "@sma1lboy/rove-core/tabs/terminal-tab-argv.ts"
 import { DEFAULT_TASK_VENDOR, type VendorId } from "@sma1lboy/rove-core/types/task.ts"
 import type { DaemonRpcClient } from "@sma1lboy/rove-daemon/client/rpc.ts"
 import type { AutomationEnvPolicy } from "@sma1lboy/rove-daemon/daemon/automations/automation-env.ts"
@@ -131,8 +132,11 @@ export async function startTaskSessionWithPromptAdapter(
       { op: "patch", id: "tab-1", unset: ["sessionId", "vendor", "engineCommand", "liveVendor", "forkFrom"] },
     ])
   }
-  const held = row?.kind === "engine" && row.spawned && row.sessionId ? row.sessionId : null
-  const resumeArgv = held && !options.newConversation ? engineResumeArgv(base, task.vendor, held) : null
+  const held =
+    row?.kind === "engine" && row.spawned && !options.newConversation
+      ? (await tabForResume(row, task.vendor, worktreePath)).sessionId
+      : null
+  const resumeArgv = held ? engineResumeArgv(base, task.vendor, held) : null
   const gateway = await fetchHeadlessGatewayEnv(link)
   const envPolicy = options.envPolicy ?? (task.routine ? {} : undefined)
   const host = await ensureHostedSessionHost()
@@ -179,7 +183,11 @@ export async function startTaskSessionWithPromptAdapter(
     }
     if (resumeArgv) {
       const resumed = await start(resumeArgv, options.resumedPrompt ?? prompt)
-      if (resumed.started) return { started: true, resumed: true }
+      if (resumed.started) {
+        if (held && row?.kind === "engine" && row.sessionId !== held)
+          await markCliTabSession(link, taskId, row.id, held)
+        return { started: true, resumed: true }
+      }
       if (resumed.atMenu) return { started: false, error: resumed.error, atMenu: true }
       await killHostedSessions(host.rpc, [resumed.key], { wait: true })
     }

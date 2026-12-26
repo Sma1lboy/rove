@@ -50,8 +50,8 @@ function payloadOf(call: ExecCall): Record<string, unknown> {
   return JSON.parse(call.args[flag + 1] as string) as Record<string, unknown>
 }
 
-function loadFactory(source: string): (pi: unknown) => void {
-  return new Function(`${source.replace("export default ", "return ")}`)() as (pi: unknown) => void
+function loadFactory(source: string, env: NodeJS.ProcessEnv = {}, pid = 1): (pi: unknown) => void {
+  return new Function("process", source.replace("export default ", "return "))({ env, pid }) as (pi: unknown) => void
 }
 
 describe("the generated pi-family extension", () => {
@@ -92,6 +92,58 @@ describe("the generated pi-family extension", () => {
     const pi = load("omp")
     await pi.fire("agent_end", { type: "agent_end", willContinue: true }, CONTEXT)
     expect(pi.execs).toEqual([])
+  })
+
+  it("only the main agent reports activity even when each omp agent loads its own extension", async () => {
+    const lead = load("omp", true)
+    const child = load("omp", true)
+    const sub = { agent: { kind: "sub" }, sessionManager: { getSessionId: () => "sub" } }
+    await lead.fire("turn_start", {}, CONTEXT)
+    await child.fire("session_start", {}, sub)
+    await child.fire("turn_start", {}, sub)
+    await child.fire("tool_call", { toolName: "ask" }, sub)
+    await child.fire("message_end", { message: { role: "assistant", stopReason: "error" } }, sub)
+    await child.fire("agent_end", {}, sub)
+    await child.fire("session_shutdown", {}, sub)
+    expect(child.execs).toEqual([])
+    await lead.fire("agent_end", {}, CONTEXT)
+    expect(lead.execs.map((call) => [call.args[1], payloadOf(call).session_id])).toEqual([
+      ["turn-start", "sess-1"],
+      ["turn-complete", "sess-1"],
+    ])
+  })
+
+  it.each(["pi", "omp"] as const)(
+    "keeps a user's %s fork and ignores a task fork without agent metadata",
+    async (vendor) => {
+      const pi = load(vendor)
+      const fork = (forkTrigger?: string) => ({
+        sessionManager: {
+          getSessionId: () => "fork",
+          getHeader: () => ({ parentSession: "/original.jsonl", forkTrigger }),
+        },
+      })
+      await pi.fire("session_start", { reason: "fork" }, fork(vendor === "omp" ? "fork" : undefined))
+      await pi.fire("agent_end", {}, fork("task"))
+      expect(pi.execs.map((call) => [call.args[1], payloadOf(call).session_id])).toEqual([["session-start", "fork"]])
+    },
+  )
+
+  it("ignores a nested pi process in the same tab but accepts a reload or a separately managed tab", async () => {
+    const env = { ROVE_TASK_ID: "task", ROVE_TAB_ID: "tab-1" }
+    const source = renderPiExtensionSource({ vendor: "pi", invocation: ["rove"] })
+    const start = async (pid: number, vars: NodeJS.ProcessEnv) => {
+      const pi = fakePi()
+      loadFactory(source, vars, pid)(pi.api)
+      await pi.fire("session_start", {}, CONTEXT)
+      await pi.fire("agent_end", {}, CONTEXT)
+      return pi.execs.map((call) => call.args[1])
+    }
+    const events = ["session-start", "turn-complete"]
+    expect(await start(1, env)).toEqual(events)
+    expect(await start(2, { ...env })).toEqual([])
+    expect(await start(1, env)).toEqual(events)
+    expect(await start(3, { ...env, ROVE_TAB_ID: "tab-2" })).toEqual(events)
   })
 
   it("reads a failed and an aborted assistant message as turn edges", async () => {

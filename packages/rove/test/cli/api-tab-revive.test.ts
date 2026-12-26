@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, realpathSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
@@ -38,8 +38,13 @@ vi.mock("@sma1lboy/rove-core/engine/core/trust-worktree.ts", () => ({ trustEngin
 import { ApiError, invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
 import { runVerb } from "@sma1lboy/rove-api/cli/api/runtime/invoke.ts"
 import { defaultApiRuntime } from "@sma1lboy/rove-api/cli/api/runtime/runtime.ts"
+import { hookReport } from "@sma1lboy/rove-core/engine/hooks/hook-report.ts"
+import { DaemonActivityRegistry } from "@sma1lboy/rove-daemon/daemon/activity/activity-registry.ts"
+import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/runtime/event-bus.ts"
+import { dispatch, fakeCtx } from "../daemon/handler-test-context.ts"
 import { SAID, SAID_AT, linkedWorktree, recordConversation } from "../engine/history-fixtures.ts"
 import { INPUT_SCREEN } from "../engine/input-screen.ts"
+import { stubUserHome } from "../user-home.ts"
 import { FakeClient, stubRuntime } from "./api-handler-fixtures.ts"
 import { tabsDaemon } from "./tabs-daemon-fake.ts"
 
@@ -115,6 +120,107 @@ it("an engine tab whose key the host lost resumes its persisted conversation, ne
   expect(opened()?.payload).toMatchObject({ key: "t::tab-1", cwd: home })
   expect(launchLine()).toContain("--resume abc-123")
   expect(daemon.tabs("t")?.tabs[0]).toMatchObject({ sessionId: "abc-123", spawned: true })
+})
+
+const MAIN = "aaaaaaaa-1234-4123-bbbb-000000000001"
+const CHILD = "bbbbbbbb-1234-7123-bbbb-000000000002"
+
+function ompSession(saved: string) {
+  stubUserHome(home)
+  vi.stubEnv("PI_CODING_AGENT_DIR", undefined)
+  const worktree = join(home, "repo")
+  mkdirSync(worktree)
+  const dir = join(home, ".omp", "agent", "sessions", "-repo")
+  const stem = join(dir, `2026-12-26T10-00-00-000Z_${MAIN}`)
+  const parent = `${stem}.jsonl`
+  const child = join(stem, "Critique.jsonl")
+  const header = (id: string, extra = {}) =>
+    `{"type":"title","title":"sample"}\n${JSON.stringify({ type: "session", id, cwd: worktree, ...extra })}\n`
+  mkdirSync(stem, { recursive: true })
+  writeFileSync(parent, header(MAIN))
+  writeFileSync(child, header(CHILD, { forkTrigger: "task", parentSession: parent }))
+  writeFileSync(join(dir, "2026-12-26T11-00-00-000Z_newer.jsonl"), header("newer"))
+  const daemon = tabsDaemon({ seed: { t: state(engineRow({ sessionId: saved, spawned: true })) } })
+  const task = { ...target(), worktreePath: worktree, vendor: "omp" as const }
+  const revive = () => defaultApiRuntime.reviveTab(daemon.client, task, "tab-1", worktree, { replaceExited: true })
+  return { task, parent, child, header, daemon, revive }
+}
+
+it("a running omp turn survives a child's start and finish from an older extension, then resumes after exit", async () => {
+  const { task, parent, child, daemon, revive } = ompSession(MAIN)
+  const { ctx } = fakeCtx({ getTask: () => task, listTasks: () => [task] })
+  const activity = new DaemonActivityRegistry(new DaemonEventBus())
+  const report = async (verb: string, session_id: string, transcript_path: string) => {
+    const payload = hookReport({
+      args: [verb, "--engine", "omp", "--payload", JSON.stringify({ session_id, transcript_path })],
+      env: { ROVE_TASK_ID: task.id, ROVE_TAB_ID: "tab-1" },
+      cwd: task.worktreePath,
+      stdin: "",
+    })
+    if (payload) await dispatch("engine.reportEvent", payload, { ...ctx, activity, tabs: daemon.store })
+  }
+  try {
+    await report("turn-start", MAIN, parent)
+    for (const verb of ["session-start", "turn-start", "turn-complete", "session-end"]) {
+      await report(verb, CHILD, child)
+      expect.soft(daemon.tabs(task.id)?.tabs[0], verb).toMatchObject({ sessionId: MAIN })
+      expect.soft(activity.stateOf(task.id, "tab-1"), verb).toBe("running")
+    }
+    activity.recordEngineDeath(task.id, "tab-1", { code: 1 }, Date.now())
+    host.sessions = [{ key: "t::tab-1", alive: true, command: ["omp"] }]
+    host.afterOpen = [{ key: "t::tab-1", alive: true, pid: 123, command: ["omp"] }]
+    host.engine = "engine"
+    expect(await revive()).toMatchObject({ resumed: true, sessionId: MAIN })
+    expect(launchLine()).toContain(`omp -r ${MAIN}`)
+  } finally {
+    activity.close()
+  }
+})
+
+it("repairs a saved omp child id through path aliases even with a newer conversation in the directory", async () => {
+  const { task, child, parent, header, daemon, revive } = ompSession(CHILD)
+  const alias = join(home, "agent-link")
+  symlinkSync(join(home, ".omp", "agent"), alias, "junction")
+  vi.stubEnv("PI_CODING_AGENT_DIR", alias)
+  const cwd = join(home, "repo-link")
+  symlinkSync(task.worktreePath, cwd, "junction")
+  writeFileSync(parent, header(MAIN, { cwd }))
+  writeFileSync(child, header(CHILD, { forkTrigger: "task", parentSession: realpathSync(parent) }))
+  expect(await revive()).toMatchObject({ resumed: true, sessionId: MAIN })
+  expect(launchLine()).toContain(`omp -r ${MAIN}`)
+  expect(daemon.tabs("t")?.tabs[0]).toMatchObject({ sessionId: MAIN, spawned: true })
+})
+
+it("follows nested omp task agents back to the user's fork and stops there", async () => {
+  const { child, parent, header, revive } = ompSession("nested")
+  writeFileSync(parent, header(MAIN, { parentSession: "/previous.jsonl", forkTrigger: "fork" }))
+  const folder = child.slice(0, -".jsonl".length)
+  mkdirSync(folder)
+  writeFileSync(join(folder, "Nested.jsonl"), header("nested", { parentSession: child }))
+  expect(await revive()).toMatchObject({ resumed: true, sessionId: MAIN })
+  expect(launchLine()).toContain(`omp -r ${MAIN}`)
+})
+
+it("keeps the saved id when two omp conversations both claim the child", async () => {
+  const { child, parent, header, revive } = ompSession(CHILD)
+  const other = parent.replace(MAIN, "other")
+  writeFileSync(other, header("other"))
+  mkdirSync(other.slice(0, -".jsonl".length))
+  writeFileSync(child.replace(MAIN, "other"), header(CHILD, { forkTrigger: "task", parentSession: other }))
+  expect(await revive()).toMatchObject({ sessionId: CHILD })
+})
+
+it("does not follow an unrelated parent named by an omp transcript", async () => {
+  const { child, header, revive } = ompSession(CHILD)
+  writeFileSync(child, header(CHILD, { forkTrigger: "task", parentSession: "/another/project.jsonl" }))
+  expect(await revive()).toMatchObject({ sessionId: CHILD })
+  expect(launchLine()).toContain(`omp -r ${CHILD}`)
+})
+
+it("does not adopt an omp conversation whose recorded folder differs from the tab's", async () => {
+  const { parent, header, revive } = ompSession(CHILD)
+  writeFileSync(parent, header(MAIN, { cwd: join(home, "another-repo") }))
+  expect(await revive()).toMatchObject({ sessionId: CHILD })
 })
 
 const NO_CONVERSATION =

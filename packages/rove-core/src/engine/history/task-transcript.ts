@@ -31,11 +31,11 @@ export async function matchFirstInput(
   return match
 }
 
-export async function transcriptPrefix(path: string): Promise<string> {
+export async function transcriptPrefix(path: string, maxBytes = 512 * 1024): Promise<string> {
   const file = await open(path, constants.O_RDONLY | constants.O_NONBLOCK)
   try {
     if (!(await file.stat()).isFile()) return ""
-    const buffer = Buffer.allocUnsafe(512 * 1024)
+    const buffer = Buffer.allocUnsafe(maxBytes)
     const { bytesRead } = await file.read(buffer)
     return buffer.toString("utf8", 0, bytesRead)
   } finally {

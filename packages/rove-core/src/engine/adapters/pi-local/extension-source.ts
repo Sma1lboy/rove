@@ -44,8 +44,12 @@ function field(value, key) {
 
 /** Session identity + cwd, read off the hook context (absent fields omitted). */
 function context(ctx) {
+  if (ctx?.agent?.kind === "sub") return
   const out = {}
   const sm = field(ctx, "sessionManager")
+  try {
+    if (sm?.getHeader?.()?.forkTrigger === "task") return
+  } catch {}
   try {
     const id = text(field(sm, "getSessionId") && sm.getSessionId())
     if (id) out.session_id = id
@@ -61,7 +65,9 @@ function context(ctx) {
 
 function emit(pi, verb, ctx, extra, wait) {
   try {
-    const payload = Object.assign(context(ctx), extra)
+    const session = context(ctx)
+    if (!session) return
+    const payload = Object.assign(session, extra)
     const args = INVOCATION.slice(1).concat([
       "hook",
       verb,
@@ -85,6 +91,13 @@ function emit(pi, verb, ctx, extra, wait) {
 }
 
 export default function (pi) {
+  const { ROVE_TASK_ID, ROVE_TAB_ID, ROVE_PI_OWNER } = process.env
+  if (ROVE_TASK_ID && ROVE_TAB_ID) {
+    const tab = ROVE_TASK_ID + "/" + ROVE_TAB_ID + "/"
+    const owner = tab + process.pid
+    if (ROVE_PI_OWNER?.startsWith(tab) && ROVE_PI_OWNER !== owner) return
+    process.env.ROVE_PI_OWNER = owner
+  }
   pi.on("session_start", (_event, ctx) => emit(pi, "session-start", ctx))
   pi.on("turn_start", (_event, ctx) => emit(pi, "turn-start", ctx))
   pi.on("agent_end", (event, ctx) => {

@@ -5,7 +5,7 @@ import {
 } from "@sma1lboy/rove-core/engine/session/session-launch.ts"
 import type { GatewayEndpointEnv } from "@sma1lboy/rove-core/state/integrations/provider-gateway.ts"
 import { readTabsSnapshot } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
-import { engineTabArgv, pinnedTabSpec } from "@sma1lboy/rove-core/tabs/terminal-tab-argv.ts"
+import { engineTabArgv, pinnedTabSpec, tabForResume } from "@sma1lboy/rove-core/tabs/terminal-tab-argv.ts"
 import type { EngineTab } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { PtySessionInfo } from "@sma1lboy/rove-daemon/daemon/pty/pty-host.ts"
@@ -65,15 +65,16 @@ const savedEngineTab = (taskId: string, tabId: string): EngineTab | undefined =>
 export const savedTabEngine = (task: RespawnTaskContext, tabId: string): readonly string[] =>
   tabEngineBase(task, savedEngineTab(task.id, tabId) ?? ({ id: tabId, kind: "engine" } as EngineTab))
 
-export function restoredTabLaunch(
+export async function restoredTabLaunch(
   task: RespawnTaskContext,
   tabId: string,
   worktreePath: string,
   shell: string,
   gateway?: GatewayEndpointEnv,
-): EngineSessionLaunch | null {
-  const tab = savedEngineTab(task.id, tabId)
-  if (!tab) return null
+): Promise<EngineSessionLaunch | null> {
+  const saved = savedEngineTab(task.id, tabId)
+  if (!saved) return null
+  const tab = await tabForResume(saved, task.vendor, worktreePath)
   return buildEngineSessionLaunch({
     task: {
       id: task.id,
