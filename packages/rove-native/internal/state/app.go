@@ -43,6 +43,8 @@ type Prefs struct {
 	ThemeDark         string
 	FocusAccent       string
 	UIFontSize        float64
+	WorkingBorder     string
+	KeyHints          bool
 	MonoFont          string
 	TermFontSize      float64
 	TermFontWeight    int
@@ -108,6 +110,8 @@ func New(cfg bridge.Config, localeOverride string, initialPage ...string) *App {
 			Locale:            "zh",
 			ThemeMode:         "auto",
 			UIFontSize:        defaultUIFontSize,
+			WorkingBorder:     defaultWorkingBorder,
+			KeyHints:          defaultKeyHints,
 			TermFontSize:      defaultTermFontSize,
 			TermFontWeight:    defaultTermFontWeight,
 			TermLineHeight:    defaultTermLineHeight,
@@ -507,6 +511,8 @@ func (a *App) fetchTabs(payload Payload) {
 
 const (
 	defaultUIFontSize        = 14.0
+	defaultWorkingBorder     = "flow"
+	defaultKeyHints          = true
 	defaultTermFontSize      = 15.0
 	defaultTermFontWeight    = 400
 	defaultTermLineHeight    = 115.0
@@ -561,6 +567,26 @@ func prefString(raw map[string]json.RawMessage, key string) string {
 	return value
 }
 
+func prefBool(raw map[string]json.RawMessage, key string, fallback bool) bool {
+	data, ok := raw[key]
+	if !ok || len(data) == 0 {
+		return fallback
+	}
+	var value bool
+	if json.Unmarshal(data, &value) != nil {
+		return fallback
+	}
+	return value
+}
+
+func workingBorderFrom(raw map[string]json.RawMessage) string {
+	value := prefString(raw, "workingBorder")
+	if value == "flow" || value == "still" {
+		return value
+	}
+	return defaultWorkingBorder
+}
+
 func (a *App) fetchPrefs() error {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
@@ -576,6 +602,8 @@ func (a *App) fetchPrefs() error {
 		ThemeDark:         reply.String("themeDark"),
 		FocusAccent:       reply.String("focusAccent"),
 		UIFontSize:        uiFontSizeFrom(reply.Prefs),
+		WorkingBorder:     workingBorderFrom(reply.Prefs),
+		KeyHints:          prefBool(reply.Prefs, "keyHints", defaultKeyHints),
 		MonoFont:          prefString(reply.Prefs, "monoFont"),
 		TermFontSize:      termFontSizeFrom(reply.Prefs),
 		TermFontWeight:    termFontWeightFrom(reply.Prefs),

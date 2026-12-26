@@ -78,4 +78,32 @@ func TestAppPrefsStartAtDefaultFontSize(t *testing.T) {
 	if prefs.TermFontSize != 15 || prefs.TermFontWeight != 400 || prefs.TermLineHeight != 115 || prefs.TermLetterSpacing != 0 || prefs.MonoFont != "" {
 		t.Fatalf("initial terminal prefs = %+v", prefs)
 	}
+	if prefs.WorkingBorder != "flow" || !prefs.KeyHints {
+		t.Fatalf("initial shell prefs = %+v", prefs)
+	}
+}
+
+func TestWorkingBorderAndKeyHintsPrefs(t *testing.T) {
+	cases := []struct {
+		raw      string
+		border   string
+		keyHints bool
+	}{
+		{`{"workingBorder":"still","keyHints":false}`, "still", false},
+		{`{"workingBorder":"flow","keyHints":true}`, "flow", true},
+		{`{"workingBorder":"sparkle","keyHints":"yes"}`, "flow", true},
+		{`{}`, "flow", true},
+	}
+	for _, tc := range cases {
+		var raw map[string]json.RawMessage
+		if err := json.Unmarshal([]byte(tc.raw), &raw); err != nil {
+			t.Fatal(err)
+		}
+		if got := workingBorderFrom(raw); got != tc.border {
+			t.Errorf("%s: workingBorder = %q, want %q", tc.raw, got, tc.border)
+		}
+		if got := prefBool(raw, "keyHints", defaultKeyHints); got != tc.keyHints {
+			t.Errorf("%s: keyHints = %v, want %v", tc.raw, got, tc.keyHints)
+		}
+	}
 }

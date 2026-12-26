@@ -6,6 +6,8 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui"
+
+	"rove-native/internal/state"
 )
 
 func TestSearchJumpHighlightsAndScrollsToRow(t *testing.T) {
@@ -56,6 +58,50 @@ func TestApplySideEffectsPreservesUIFontSize(t *testing.T) {
 	}})
 	if got := app.Prefs.Peek().UIFontSize; got != 16 {
 		t.Fatalf("uiFontSize lost on snapshot without uiFontSize = %v, want 16", got)
+	}
+}
+
+func TestApplySideEffectsPreservesShellAndTerminalPrefs(t *testing.T) {
+	app, m := testModel(t)
+	app.Prefs.Set(state.Prefs{
+		UIFontSize:        14,
+		WorkingBorder:     "still",
+		KeyHints:          false,
+		MonoFont:          "Maple Mono",
+		TermFontSize:      17,
+		TermFontWeight:    600,
+		TermLineHeight:    130,
+		TermLetterSpacing: 2,
+	})
+	m.applySideEffects(snap{values: map[string]json.RawMessage{
+		"locale":            json.RawMessage(`"zh"`),
+		"themeMode":         json.RawMessage(`"dark"`),
+		"uiFontSize":        json.RawMessage(`15`),
+		"workingBorder":     json.RawMessage(`"flow"`),
+		"keyHints":          json.RawMessage(`true`),
+		"monoFont":          json.RawMessage(`"JetBrains Mono"`),
+		"termFontSize":      json.RawMessage(`18`),
+		"termFontWeight":    json.RawMessage(`500`),
+		"termLineHeight":    json.RawMessage(`125`),
+		"termLetterSpacing": json.RawMessage(`1.5`),
+	}})
+	got := app.Prefs.Peek()
+	if got.WorkingBorder != "flow" || !got.KeyHints {
+		t.Fatalf("shell prefs after applySideEffects = %+v", got)
+	}
+	if got.MonoFont != "JetBrains Mono" || got.TermFontSize != 18 || got.TermFontWeight != 500 || got.TermLineHeight != 125 || got.TermLetterSpacing != 1.5 {
+		t.Fatalf("terminal prefs after applySideEffects = %+v", got)
+	}
+	m.applySideEffects(snap{values: map[string]json.RawMessage{
+		"locale":    json.RawMessage(`"zh"`),
+		"themeMode": json.RawMessage(`"dark"`),
+	}})
+	got = app.Prefs.Peek()
+	if got.WorkingBorder != "flow" || !got.KeyHints {
+		t.Fatalf("shell prefs lost on snapshot without shell keys = %+v", got)
+	}
+	if got.MonoFont != "JetBrains Mono" || got.TermFontSize != 18 || got.TermFontWeight != 500 || got.TermLineHeight != 125 || got.TermLetterSpacing != 1.5 {
+		t.Fatalf("terminal prefs lost on snapshot without terminal keys = %+v", got)
 	}
 }
 

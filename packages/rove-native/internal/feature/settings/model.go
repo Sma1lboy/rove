@@ -314,20 +314,68 @@ func (m *model) applySideEffects(s snap) {
 	m.app.Palettes.Set(pals)
 	mode := s.str("themeMode", "auto")
 	loc := s.str("locale", "")
-	uiSize := m.app.Prefs.Peek().UIFontSize
+	prev := m.app.Prefs.Peek()
+	uiSize := prev.UIFontSize
 	if v := s.num("uiFontSize", 0); v > 0 {
 		uiSize = v
 	}
 	if uiSize <= 0 {
 		uiSize = 14
 	}
+	workingBorder := prev.WorkingBorder
+	if v := s.str("workingBorder", ""); v == "flow" || v == "still" {
+		workingBorder = v
+	}
+	if workingBorder == "" {
+		workingBorder = "flow"
+	}
+	keyHints := prev.KeyHints
+	if _, ok := s.values["keyHints"]; ok {
+		keyHints = s.boolv("keyHints", keyHints)
+	}
+	monoFont := prev.MonoFont
+	if v := s.str("monoFont", ""); v != "" {
+		monoFont = v
+	}
+	termFontSize := prev.TermFontSize
+	if v := s.num("termFontSize", 0); v > 0 {
+		termFontSize = v
+	}
+	if termFontSize <= 0 {
+		termFontSize = 15
+	}
+	termFontWeight := prev.TermFontWeight
+	if v := s.intv("termFontWeight", 0); v > 0 {
+		termFontWeight = v
+	}
+	if termFontWeight <= 0 {
+		termFontWeight = 400
+	}
+	termLineHeight := prev.TermLineHeight
+	if v := s.num("termLineHeight", 0); v > 0 {
+		termLineHeight = v
+	}
+	if termLineHeight <= 0 {
+		termLineHeight = 115
+	}
+	termLetterSpacing := prev.TermLetterSpacing
+	if _, ok := s.values["termLetterSpacing"]; ok {
+		termLetterSpacing = s.num("termLetterSpacing", termLetterSpacing)
+	}
 	m.app.Prefs.Set(state.Prefs{
-		Locale:      loc,
-		ThemeMode:   mode,
-		ThemeLight:  s.str("themeLight", ""),
-		ThemeDark:   s.str("themeDark", ""),
-		FocusAccent: accent,
-		UIFontSize:  uiSize,
+		Locale:            loc,
+		ThemeMode:         mode,
+		ThemeLight:        s.str("themeLight", ""),
+		ThemeDark:         s.str("themeDark", ""),
+		FocusAccent:       accent,
+		UIFontSize:        uiSize,
+		WorkingBorder:     workingBorder,
+		KeyHints:          keyHints,
+		MonoFont:          monoFont,
+		TermFontSize:      termFontSize,
+		TermFontWeight:    termFontWeight,
+		TermLineHeight:    termLineHeight,
+		TermLetterSpacing: termLetterSpacing,
 	})
 	if loc != "" {
 		norm := i18n.Normalize(loc)

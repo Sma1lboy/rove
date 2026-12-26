@@ -4,6 +4,7 @@ import (
 	"context"
 	"log"
 	"maps"
+	"strings"
 	"time"
 
 	s "github.com/egoist/mygo/style"
@@ -12,6 +13,7 @@ import (
 	"rove-native/internal/bridge"
 	"rove-native/internal/icons"
 	"rove-native/internal/state"
+	"rove-native/internal/theme"
 )
 
 type engineIcon = icons.EngineIcon
@@ -74,6 +76,7 @@ func engineBadge(app *state.App, icons engineIcons, engine *bridge.Engine, blank
 }
 
 func engineSeedBadge(app *state.App, name, id string) ui.Element {
+	sz := theme.Type(func() float64 { return app.Prefs.Get().UIFontSize })
 	seed := strings.TrimSpace(name)
 	if seed == "" {
 		seed = strings.TrimSpace(id)
@@ -93,7 +96,7 @@ func engineSeedBadge(app *state.App, name, id string) ui.Element {
 			s.Align(s.Center), s.Justify(s.Center),
 		).Children(func() {
 			ui.Text(letter).Style(
-				s.Font("monospace"), s.FontSize(9), s.FontWeight(s.Bold), s.SingleLine(true),
+				s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.FontWeight(s.Bold), s.SingleLine(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 			)
 		})
