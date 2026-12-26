@@ -181,10 +181,10 @@ async function dispatchExistingTab(
     }
   }
   if (deps.canDeliver?.() === false) return { status: "skipped_cancelled", taskId: task.id, tabId: target.tabId }
-  let woke = false
+  let started: [SkipReason[]] | [] = []
   if (task.connector === "bot" && deps.runtime.wakeBot) {
     try {
-      woke = await deps.runtime.wakeBot(task.id, target.tabId)
+      if (await deps.runtime.wakeBot(task.id, target.tabId)) started = [["engine-dead"]]
     } catch (error) {
       const why = error instanceof Error ? error.message : String(error)
       return { status: "dispatch_failed", taskId: task.id, tabId: target.tabId, error: `the bot did not start: ${why}` }
@@ -195,7 +195,7 @@ async function dispatchExistingTab(
   if (!currentTask || currentTask.deletion || !currentTask.worktreePath) {
     return { status: "skipped_unavailable", taskId: task.id, tabId: target.tabId, error: "target task unavailable" }
   }
-  const blocked = blockedOutcome(deps.runnability?.check(task.id, target.tabId, woke ? ["engine-dead"] : []), {
+  const blocked = blockedOutcome(deps.runnability?.check(task.id, target.tabId, ...started), {
     taskId: task.id,
     tabId: target.tabId,
   })
