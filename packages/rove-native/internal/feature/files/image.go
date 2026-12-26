@@ -20,6 +20,7 @@ const (
 	kindMarkdown
 	kindImage
 	kindSVG
+	kindVideo
 )
 
 func extOf(p string) string {
@@ -41,6 +42,8 @@ func kindOf(p string) fileKind {
 		return kindSVG
 	case "png", "jpg", "jpeg", "gif", "webp", "bmp", "ico", "tif", "tiff", "avif", "heic", "heif":
 		return kindImage
+	case "mp4", "mov", "m4v":
+		return kindVideo
 	default:
 		return kindText
 	}

@@ -620,6 +620,7 @@ func (m *Model) editorView(sess *session, c *fileContent) ui.Element {
 }
 
 func contentDynamic(app *state.App, m *Model, sess *session, c *fileContent) {
+	sz := typeScale(app)
 	ui.DynamicOn(func() string {
 		sess.rev.Get()
 		switch c.kind {
@@ -661,6 +662,43 @@ func contentDynamic(app *state.App, m *Model, sess *session, c *fileContent) {
 						}
 						return ""
 					}, opts).HighlightText(found)
+				})
+			})
+		case c.kind == contentVideo && c.video != nil:
+			ui.ScrollView().Style(
+				s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Padding(12),
+			).Children(func() {
+				ui.Column().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
+					ui.Video(c.video).Fit(ui.Contain).Style(
+						s.Width(s.Fill), s.Height(300), s.Radius(8),
+						s.Background(func() s.Color { return app.Palette.Get().Inset }),
+					)
+					ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(8)).Children(func() {
+						neutralButton(app, func() string {
+							if c.video != nil && c.video.IsPlaying() {
+								return i18n.T("files.videoPause")
+							}
+							return i18n.T("files.videoPlay")
+						}, "video-toggle", func() {
+							if c.video == nil {
+								return
+							}
+							if c.video.Playing() {
+								c.video.Pause()
+							} else {
+								c.video.Play()
+							}
+						}, false)
+						ui.Text(func() string {
+							if c.video == nil {
+								return ""
+							}
+							return fmt.Sprintf("%s / %s", formatDuration(c.video.Position().Milliseconds()), formatDuration(c.video.Duration().Milliseconds()))
+						}).Style(
+							s.Font(theme.MonoFont), s.FontSize(sz.Mono),
+							s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+						)
+					})
 				})
 			})
 		case c.kind == contentImage:

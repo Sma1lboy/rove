@@ -76,3 +76,14 @@ func TestTreeKeyboardNavigationAndLocate(t *testing.T) {
 		}
 	}
 }
+
+func TestMediaKinds(t *testing.T) {
+	for _, p := range []string{"a.mp4", "clip.MOV", "x.m4v"} {
+		if kindOf(p) != kindVideo {
+			t.Errorf("%s kind = %v, want video", p, kindOf(p))
+		}
+	}
+	if kindOf("song.mp3") != kindText {
+		t.Errorf("mp3 should not be treated as MyGo video")
+	}
+}

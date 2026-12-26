@@ -56,17 +56,18 @@ func (m *Model) drawGutter(p *ui.Painter, r ui.Rect, st *editor.DiffState, b *do
 			heights[i] = lineH
 		}
 		for i := range b.gutter {
+			best := float32(0)
 			for j := range b.gutter {
-				if i == j {
+				if i == j || b.gutter[j].hunk != b.gutter[i].hunk || tops[j] <= tops[i] {
 					continue
 				}
-				if tops[j] > tops[i] && tops[j]-tops[i] < heights[i]+0.01 {
-					if b.gutter[j].hunk == b.gutter[i].hunk {
-						heights[i] = tops[j] - tops[i]
-					} else if h := tops[j] - tops[i]; h < lineH*1.5 {
-						heights[i] = h
-					}
+				d := tops[j] - tops[i]
+				if d > 0.01 && (best == 0 || d < best) {
+					best = d
 				}
+			}
+			if best > 0 {
+				heights[i] = best
 			}
 		}
 		cache.height = total
@@ -104,16 +105,15 @@ func (m *Model) drawGutter(p *ui.Painter, r ui.Rect, st *editor.DiffState, b *do
 			p.Fill(ui.Rect{X: r.X, Y: y, W: r.W, H: h}, deletedLine, 0)
 		}
 		col := numColor(g.kind)
-		ty := y + (lineH-m.monoSize())/2
 		if g.oldLine > 0 {
 			d := strconv.Itoa(g.oldLine)
 			l := p.ShapeText(d, numStyle, 0)
-			p.Text(l, oldRight-l.Width, ty, col)
+			p.Text(l, oldRight-l.Width, y+(lineH-l.Height)/2, col)
 		}
 		if g.newLine > 0 {
 			d := strconv.Itoa(g.newLine)
 			l := p.ShapeText(d, numStyle, 0)
-			p.Text(l, newRight-l.Width, ty, col)
+			p.Text(l, newRight-l.Width, y+(lineH-l.Height)/2, col)
 		}
 	}
 }

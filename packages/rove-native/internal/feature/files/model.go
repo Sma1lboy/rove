@@ -49,6 +49,7 @@ const (
 	contentImage
 	contentHint
 	contentError
+	contentVideo
 )
 
 type contentResult struct {
@@ -62,6 +63,7 @@ type contentResult struct {
 	img       ui.ImageSource
 	imgW      int
 	imgH      int
+	videoPath string
 	errMsg    string
 	decodeErr bool
 }
@@ -98,6 +100,7 @@ type fileContent struct {
 	imgW       int
 	imgH       int
 	revealLine int
+	video      *ui.VideoPlayer
 }
 
 type session struct {

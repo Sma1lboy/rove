@@ -2,9 +2,12 @@ package files
 
 import (
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/egoist/mygo/ui/editor"
+	"github.com/egoist/mygo/ui/video"
 )
 
 func (m *Model) reloadContent(s *session, c *fileContent, useKnown bool) {
@@ -24,7 +27,17 @@ func (m *Model) reloadContent(s *session, c *fileContent, useKnown bool) {
 	}
 	kind := kindOf(p)
 	var res contentResult
+	root := s.root
 	m.async(func() error {
+		if kind == kindVideo && root != "" && !strings.HasPrefix(p, "/") {
+			local := filepath.Join(root, p)
+			if st, err := os.Stat(local); err == nil && !st.IsDir() {
+				res.kind = contentVideo
+				res.videoPath = local
+				res.size = st.Size()
+				return nil
+			}
+		}
 		if kind == kindImage || kind == kindSVG {
 			img, decodeFailed, err := m.loadImage(id, p)
 			if err != nil {
@@ -171,6 +184,19 @@ func (m *Model) finishContent(s *session, c *fileContent, seq int, res contentRe
 		c.imgW = res.imgW
 		c.imgH = res.imgH
 		c.editable = false
+	case contentVideo:
+		c.editable = false
+		player, verr := video.Open(res.videoPath)
+		if verr != nil {
+			c.kind = contentHint
+			c.hint = hintBinary
+			c.video = nil
+			break
+		}
+		if c.video != nil {
+			c.video.Close()
+		}
+		c.video = player
 	case contentHint, contentError:
 		c.editable = false
 	}

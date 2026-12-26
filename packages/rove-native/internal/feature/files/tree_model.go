@@ -123,6 +123,10 @@ func (m *Model) closeFile(s *session) {
 	if s.content != nil {
 		m.keepFileDraft(s, s.content)
 		m.stopSaveTimer(s.content)
+		if s.content.video != nil {
+			s.content.video.Close()
+			s.content.video = nil
+		}
 	}
 	s.opened = ""
 	s.content = nil
