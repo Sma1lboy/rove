@@ -109,9 +109,12 @@ const shoot = async (page: Page, name: string) => {
 async function phone(where: string, url: string, task: string, opens: boolean): Promise<void> {
   const { context, page, left } = await enter(PHONE, url, task)
   const typed = join(root, `typed-${where}`)
+  await shoot(page, `enter-${where}-before`)
   await terminal(page).click()
   await page.keyboard.type(`echo yes > '${typed}'`)
   await page.locator(".term-keys").filter({ visible: true }).getByRole("button", { name: "Enter", exact: true }).tap()
+  for (let i = 0; i < 8; i++) { await page.waitForTimeout(1000); console.log(i, "ACTIVE", await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 60)), "FILE", await readFile(typed, "utf8").catch(() => "none")) 
+  if (i % 3 === 0) await shoot(page, `enter-${where}-${i}`) }
   check(`${where}: a tap on Enter in the key row reaches the terminal`, await until(async () => (await readFile(typed, "utf8")).trim() === "yes", 5_000))
   await print(page)
   await shoot(page, `${where}-390-terminal`)
