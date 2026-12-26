@@ -41,8 +41,8 @@ async function harness(opts: { routineTask?: boolean; routine?: { persistentSess
   ctx.inbox.recordReportMissing = async (_t, _tab, delivery) => {
     missingRows.push(delivery.id)
   }
-  const turn = async (kind: "turn-start" | "turn-complete") =>
-    await dispatch("engine.reportEvent", { taskId: TASK, tabId: TAB, kind }, ctx)
+  const turn = async (kind: "turn-start" | "turn-complete", silent?: true) =>
+    await dispatch("engine.reportEvent", { taskId: TASK, tabId: TAB, kind, silent }, ctx)
   const turnCompleteRows = () => rec.inboxRecords.filter((r) => r.kind === "turn-complete").length
   const verdict = () =>
     evaluateRunnability(
@@ -63,7 +63,18 @@ async function harness(opts: { routineTask?: boolean; routine?: { persistentSess
       promptHead: "tick",
       ...(source === "routine" ? { automationRunId: "r1" } : {}),
     })
-  return { deliveries, turn, turnCompleteRows, missingRows, verdict, arm, stopped, settled, deleted: rec.deletions }
+  return {
+    deliveries,
+    turn,
+    turnCompleteRows,
+    missingRows,
+    verdict,
+    arm,
+    stopped,
+    settled,
+    deleted: rec.deletions,
+    reported: rec.reported,
+  }
 }
 
 describe("a routine turn that ends without a report", () => {
@@ -89,6 +100,17 @@ describe("a routine turn that ends without a report", () => {
     expect(h.missingRows).toEqual([d.id])
     expect(h.turnCompleteRows()).toBe(1)
     expect(h.verdict()).toMatchObject({ run: false, reason: "report-missing" })
+  })
+})
+
+describe("a reminder the bot kept to itself", () => {
+  it("settles its run without marking the chat", async () => {
+    const h = await harness()
+    const d = await h.arm("routine")
+    await h.turn("turn-complete", true)
+    expect(h.deliveries.get(d.id)?.status).toBe("quiet")
+    expect(h.turnCompleteRows()).toBe(0)
+    expect(h.reported).toEqual([])
   })
 })
 

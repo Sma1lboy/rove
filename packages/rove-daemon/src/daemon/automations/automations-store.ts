@@ -11,6 +11,7 @@ import {
 import type { Delivery } from "../contracts/delivery-contracts.ts"
 import { logDaemonError } from "../infra/crash-log.ts"
 import { serialized } from "../infra/json-file.ts"
+import { cronAt } from "./automation-event-contracts.ts"
 import { assertAutomationTargetOptions, mergeAutomationTargetOptions } from "./automation-target.ts"
 import {
   MAX_RUNS_PER_AUTOMATION,
@@ -344,6 +345,29 @@ export class AutomationsStore {
         holds: { ...a.engineRoute.holds, [run.engine]: { until, reason: "quota" as const } },
       }
       this.automations = this.automations.map((item) => (item === a ? { ...item, engineRoute } : item))
+      await this.commit()
+    })
+  }
+
+  async retryReminder(run: AutomationRun, reason: string, until: number | null): Promise<void> {
+    await this.enqueue(async () => {
+      const current = this.get(run.automationId)
+      const previous = current?.failureStreak
+      if (!current || (previous && previous.runNumber >= run.runNumber)) return
+      const schedule = cronAt(until === null ? this.now() + 3600000 : until + 60000)
+      const again = new Date(nextCronAfter(schedule, this.now())).toISOString()
+      const next: Automation = {
+        ...current,
+        failureStreak: {
+          count: (previous?.count ?? 0) + 1,
+          repeats: previous?.reason === reason ? previous.repeats + 1 : 1,
+          reason,
+          runNumber: run.runNumber,
+          retryAt: again,
+        },
+        ...(until !== null || !previous ? { schedule, nextRunAt: again } : {}),
+      }
+      this.automations = this.automations.map((a) => (a === current ? next : a))
       await this.commit()
     })
   }

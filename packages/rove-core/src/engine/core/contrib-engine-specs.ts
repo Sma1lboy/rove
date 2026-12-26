@@ -35,6 +35,7 @@ export const CONTRIB_ENGINE_SPECS: Record<string, ContribEngineSpec> = {
     displayName: "Antigravity",
     defaultCommand: ["agy"],
     processNames: ["antigravity", "antigravity-cli"],
+    startFailures: { usageLimit: /^(⚠\uFE0F?\s*)?Individual quota reached\b/ },
     screenManifest: ANTIGRAVITY,
     firstMessageArgv: (argv, text) => [...argv, "-i", text],
     trustWorktree: trustAntigravityWorktree,

@@ -1,4 +1,12 @@
-import { dateOpen, dueNow, noteOpen, parseAt, remind, stillOpen } from "@sma1lboy/rove-core/bots/home/unfinished.ts"
+import {
+  dateOpen,
+  dueNow,
+  noteOpen,
+  parseAt,
+  remind,
+  stillOpen,
+  unask,
+} from "@sma1lboy/rove-core/bots/home/unfinished.ts"
 import { describe, expect, it } from "vitest"
 
 const MIN = 60_000
@@ -31,8 +39,16 @@ describe("a bot's list of unfinished things", () => {
     expect(dueNow(dated, T + 59 * MIN)).toBe(false)
     expect(dueNow(dated, T + 60 * MIN)).toBe(true)
     expect(noteOpen("Essay", "Essay", T, { asked: true })).toBe(
-      "- Essay (since 2026-12-25 14:30; asked 1 on 2026-12-25)\n",
+      "- Essay (since 2026-12-25 14:30; asked 1 on 2026-12-25 14:30)\n",
     )
+  })
+
+  it("does not count a line whose reminder never got said, and keeps one that was said before", () => {
+    const said = noteOpen(noteOpen("", "Essay", T), "Essay", T + 60 * MIN, { asked: true })
+    const both = noteOpen(noteOpen(said, "Poster", T), "Poster", T + 3 * 60 * MIN, { asked: true })
+    const back = unask(both, T + 3 * 60 * MIN + 20_000)
+    expect(back).toBe(`${said}- Poster (since 2026-12-25 14:30; asked 0)\n`)
+    expect(dueNow(back, T + 4 * 60 * MIN)).toBe(true)
   })
 
   it("waits for the time the owner named and starts counting again", () => {

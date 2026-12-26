@@ -58,6 +58,8 @@ function questionsOf(update: AcpSessionUpdate): readonly Question[] {
   return Array.isArray(input?.questions) ? (input.questions as Question[]) : []
 }
 
+const ENGINE_NOTICE = /(?:^|\n)\s*⚠\uFE0F?\s*((?:Individual quota reached|Error)\b[^\n]*)\s*$/
+
 const optionLabel = (option: unknown): string =>
   typeof option === "string" ? option : String((option as { label?: unknown } | null)?.label ?? "")
 
@@ -81,7 +83,7 @@ function createAcpHeadlessClient(child: ChildProcess, state: AcpHeadlessState, h
       if (kind === "agent_message_chunk") {
         const text = extractAcpText(update.content)
         state.reply += text
-        host.stream(text)
+        if (!ENGINE_NOTICE.test(state.reply)) host.stream(text)
       } else if (kind === "agent_thought_chunk") host.moved("thinking")
       else if (kind === "plan") {
         const steps = Array.isArray(update.entries) ? (update.entries as { status?: unknown }[]) : []
@@ -261,7 +263,13 @@ async function runAcpHeadless(
           ? Promise.reject(new Error(state.blocked))
           : client.prompt(state.session, text).then((result) => {
               if (state.blocked) throw new Error(state.blocked)
-              host.settle(state.reply)
+              const failed = ENGINE_NOTICE.exec(state.reply)
+              if (!failed) host.settle(state.reply)
+              else {
+                const said = state.reply.slice(0, failed.index)
+                if (said.trim()) host.settle(said)
+                throw new Error(failed[1])
+              }
               return result
             })
     turn.then(

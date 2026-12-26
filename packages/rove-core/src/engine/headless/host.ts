@@ -2,7 +2,9 @@ import { closeSync, mkdirSync, openSync, readSync, statSync, writeFileSync } fro
 import { dirname } from "node:path"
 import { setRoveEnv } from "@sma1lboy/rove-daemon/compat-env.ts"
 import { startFileWatchTrigger } from "@sma1lboy/rove-daemon/daemon/automations/file-watch-trigger.ts"
+import { editMemory } from "../../bots/bot-files.ts"
 import { consumeHandoff, takeHandoff } from "../../bots/chat-handoff.ts"
+import { OPEN_TOPIC, unask } from "../../bots/home/unfinished.ts"
 import { botHome } from "../../bots/store.ts"
 import { taskBot } from "../core/magpie-sessions.ts"
 import { engineEntry } from "../core/registry.ts"
@@ -120,6 +122,7 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
     sessionId: "",
     interrupted: false,
     checkin: false,
+    since: 0,
     compactingIdle: false,
     handoff: null,
     stops: 0,
@@ -128,10 +131,24 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
     submit: () => {},
     interrupt: () => {},
   }
-  const report = (kind: EngineActivityKind, detail?: EngineActivityDetail): void =>
-    void reporter.report(kind, turn.sessionId, "", detail)
+  const report = (kind: EngineActivityKind, detail?: EngineActivityDetail, silent?: true): void =>
+    void reporter.report(kind, turn.sessionId, "", detail, silent)
+  const unsaid = (since: number): void => {
+    const bot = taskBot()
+    if (bot) editMemory(bot.id, OPEN_TOPIC, (text) => unask(text, since))
+  }
 
-  const bridge = createHeadlessHostBridge({ engine, cwd, followUpsPath: keptPath, io, live, reporter, turn, report })
+  const bridge = createHeadlessHostBridge({
+    engine,
+    cwd,
+    followUpsPath: keptPath,
+    io,
+    live,
+    reporter,
+    turn,
+    report,
+    unsaid,
+  })
 
   let session: HeadlessSession
   try {

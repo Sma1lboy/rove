@@ -3,6 +3,7 @@ import { dirname } from "node:path"
 import { saysQuiet, withoutQuietLine } from "../../bots/quiet.ts"
 import { cardTextStream } from "../../cards/cards.ts"
 import { withoutSentFrom } from "../../connectors/bot-entry.ts"
+import { failureDetailFromPayload } from "../core/failure-text.ts"
 import type { createDaemonReporter } from "../hooks/daemon-reporter.ts"
 import type { EngineActivityDetail, EngineActivityKind } from "../hooks/hook-events.ts"
 import { knownFailure } from "../session/start-failure.ts"
@@ -128,6 +129,7 @@ export interface HostTurnState {
   sessionId: string
   interrupted: boolean
   checkin: boolean
+  since: number
   compactingIdle: boolean
   handoff: string | null
   stops: number
@@ -145,7 +147,8 @@ export interface HeadlessHostContext {
   readonly live: LiveStateStore
   readonly reporter: ReturnType<typeof createDaemonReporter>
   readonly turn: HostTurnState
-  readonly report: (kind: EngineActivityKind, detail?: EngineActivityDetail) => void
+  readonly report: (kind: EngineActivityKind, detail?: EngineActivityDetail, silent?: true) => void
+  readonly unsaid?: (since: number) => void
 }
 
 export function createHeadlessHostBridge(ctx: HeadlessHostContext): {
@@ -236,6 +239,13 @@ export function createHeadlessHostBridge(ctx: HeadlessHostContext): {
   const pending = followUps(busy, reply, stop, ctx.followUpsPath)
   const host = buildHostCallbacks(ctx, { turnStart, setCompacting, compacted, keep, pending })
   return { host, turnStart, defer, reply, busy, pending }
+}
+
+function failureDetail(engine: string, error: string): EngineActivityDetail {
+  const detail = failureDetailFromPayload({ error_message: error })
+  return detail.failure !== "billing" && knownFailure(engine, error)?.cause === "usageLimit"
+    ? { ...detail, failure: "rate_limit" }
+    : detail
 }
 
 function buildHostCallbacks(
@@ -343,7 +353,9 @@ function buildHostCallbacks(
       io.fresh()
       if (turn.interrupted) io.note("Interrupted.")
       else if (error) io.say(`\x1b[31m${error}\x1b[0m\n`)
-      const said = turn.interrupted ? undefined : error
+      const failed = turn.interrupted ? undefined : error
+      const said = turn.checkin ? undefined : failed
+      const detail = failed ? failureDetail(engine, failed) : undefined
       live.set({
         ...idleTurn,
         movedAt: Date.now(),
@@ -352,8 +364,11 @@ function buildHostCallbacks(
         failure: said ? knownFailure(engine, said) : null,
       })
       io.title(false)
-      if (!asking && !turn.checkin)
-        report(turn.interrupted ? "turn-interrupted" : error ? "turn-failed" : "turn-complete")
+      const ended = turn.interrupted ? "turn-interrupted" : error ? "turn-failed" : "turn-complete"
+      if (turn.checkin && live.get().nudge) {
+        if (failed) ctx.unsaid?.(turn.since)
+        report(ended, detail, true)
+      } else if (!asking && !turn.checkin) report(ended, detail)
       if (!turn.interrupted && !error) turn.accept()
       turn.checkin = false
       turn.handoff = null

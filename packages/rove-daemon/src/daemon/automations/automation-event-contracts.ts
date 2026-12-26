@@ -1,6 +1,20 @@
 export const AUTOMATION_EVENT_KINDS = ["ci_failed", "pr_review_requested", "issue_opened", "webhook", "local"] as const
 
 export const OWNER_BACK = "owner-back"
+
+const DATED = /^\d+ \d+ \d+ \d+ \*$/
+
+export function cronAt(at: number): string {
+  const d = new Date(Math.ceil(at / 60_000) * 60_000)
+  return `${d.getMinutes()} ${d.getHours()} ${d.getDate()} ${d.getMonth() + 1} *`
+}
+
+export const isReminder = (row: {
+  readonly target?: unknown
+  readonly schedule?: string
+  readonly eventTriggers?: readonly { readonly filter?: { readonly event?: string } }[]
+}): boolean =>
+  !!row.target && DATED.test(row.schedule ?? "") && !!row.eventTriggers?.some((t) => t.filter?.event === OWNER_BACK)
 export type AutomationEventKind = (typeof AUTOMATION_EVENT_KINDS)[number]
 
 export type AutomationTriggerMode = "schedule" | "event" | "hybrid"

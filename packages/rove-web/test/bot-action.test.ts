@@ -42,6 +42,13 @@ test("check-ins and a reply that is only the quiet mark stay out of the chat", (
       .filter((e) => !botHidden(e))
       .map((e) => e.role),
   ).toEqual(["user"])
+  const failed = (asked: string) =>
+    dropQuietTurns([
+      { index: 0, role: "user", at: "t", text: asked, tools: [] },
+      { index: 1, role: "system", at: "t", text: "You've hit your limit", tools: [] },
+    ] as Entry[]).length
+  expect(failed(routine)).toBe(0)
+  expect(failed("what is new?")).toBe(2)
 })
 
 const makeRow = (id: string, patch: Partial<TaskRow> = {}): TaskRow =>

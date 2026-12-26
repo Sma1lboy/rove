@@ -1,5 +1,5 @@
 import { statSync } from "node:fs"
-import { OWNER_BACK } from "@sma1lboy/rove-daemon/daemon/automations/automation-event-contracts.ts"
+import { OWNER_BACK, cronAt } from "@sma1lboy/rove-daemon/daemon/automations/automation-event-contracts.ts"
 import { canonicalEngineTab } from "@sma1lboy/rove-daemon/daemon/stores/engine-tabs.ts"
 import type { DaemonRpc } from "../../client/daemon-session.ts"
 import { headlessLivePath, readHeadlessLive } from "../../engine/headless/live.ts"
@@ -55,7 +55,7 @@ function readLine(line: string): OpenLine {
   return {
     since: at(/since ([\d-]+ [\d:]+)/),
     asked: Number(/asked (\d+)/.exec(stamp)?.[1] ?? 0),
-    askedOn: /asked \d+ on ([\d-]+)/.exec(stamp)?.[1] ?? null,
+    askedOn: /asked \d+ on (\d{4}-\d\d-\d\d)/.exec(stamp)?.[1] ?? null,
     from: at(/not before ([\d-]+ [\d:]+)/),
   }
 }
@@ -115,13 +115,24 @@ export function noteOpen(
   if (opts.asked && !old) throw new Error("no line in memory/open.md has that text; read it with `memory --topic open`")
   const stamp =
     opts.asked && old
-      ? `since ${minute(old.since ?? now)}; asked ${old.askedOn === day(now) ? old.asked : old.asked + 1} on ${day(now)}`
+      ? `since ${minute(old.since ?? now)}; asked ${old.askedOn === day(now) ? old.asked : old.asked + 1} on ${minute(now)}`
       : `since ${minute(now)}${opts.at !== undefined ? `; not before ${minute(opts.at)}` : ""}; asked 0`
   const next = `- ${name} (${stamp})`
   if (at < 0) lines.push(next)
   else lines[at] = next
   return `${lines.join("\n")}\n`
 }
+
+export const unask = (text: string, since: number): string =>
+  text
+    .split("\n")
+    .map((line) => {
+      const stamp = STAMP.exec(line)?.[0] ?? ""
+      const [, count, at = ""] = /asked (\d+) on ([\d-]+ [\d:]+)/.exec(stamp) ?? []
+      if (!Number(count) || (parseAt(at) ?? 0) < Math.floor(since / 60_000) * 60_000) return line
+      return line.slice(0, -stamp.length) + stamp.replace(/asked \d+ on [^);]+/, `asked ${Number(count) - 1}`)
+    })
+    .join("\n")
 
 interface Reminder {
   readonly id: string
@@ -137,18 +148,13 @@ export const botTab = (taskId: string): string =>
 export const nudging = (taskId: string): boolean =>
   readHeadlessLive(headlessLivePath(taskId, botTab(taskId)))?.nudge === true
 
+const isReminder = (row: Reminder): boolean => !!row.eventTriggers?.some((t) => t.filter?.event === OWNER_BACK)
+
 type Rpc = Pick<DaemonRpc, "request">
 interface BotLike {
   readonly id: string
   readonly name: string
   readonly taskId?: string
-}
-
-const isReminder = (row: Reminder): boolean => !!row.eventTriggers?.some((t) => t.filter?.event === OWNER_BACK)
-
-function cronAt(at: number): string {
-  const d = new Date(at)
-  return `${d.getMinutes()} ${d.getHours()} ${d.getDate()} ${d.getMonth() + 1} *`
 }
 
 const reminderRun = (bot: BotLike) => ({
