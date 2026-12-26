@@ -1,7 +1,14 @@
 import { randomUUID } from "node:crypto"
 import WebSocket from "ws"
 import { quoteShellArg } from "../../lib/pure/shell-command.ts"
-import { DAYTONA_SDK_VERSION, errorText, toBytes, toolbox, wsUrl } from "./daytona-http.ts"
+import {
+  DAYTONA_SDK_VERSION,
+  DaytonaApiError,
+  SANDBOX_TMP_SETUP,
+  toBytes,
+  toolbox,
+  wsUrl,
+} from "./daytona-http.ts"
 
 async function postInput(apiKey: string, base: string, sessionId: string, commandId: string, data: string) {
   await toolbox(
@@ -54,6 +61,8 @@ export async function runPiped(apiKey: string, base: string, affinity: string, c
     body: JSON.stringify({ sessionId }),
   })
   const script = [
+    'mkdir -p "$HOME/.rove/tmp"',
+    'export TMPDIR="$HOME/.rove/tmp"',
     `mkfifo ${quoteShellArg(fifo)} 2>/dev/null || true`,
     `(while IFS= read -r l; do if [ "$l" = ${quoteShellArg(eof)} ]; then break; fi; printf '%s' "$l" | base64 -d; done > ${quoteShellArg(fifo)} 2>/dev/null) &`,
     "feed=$!",
@@ -72,17 +81,16 @@ export async function runPiped(apiKey: string, base: string, affinity: string, c
     },
   )
   const commandId = started.cmdId
-  const markerAt = new RegExp(`${marker}(\\d+)\\n`)
-  const holdMarkerPrefix = (text: string): number => {
-    for (let n = Math.min(marker.length - 1, text.length); n > 0; n--) {
-      if (text.endsWith(marker.slice(0, n))) return n
+  const markerBytes = Buffer.from(marker, "ascii")
+  const holdMarkerPrefix = (bytes: Buffer): number => {
+    for (let n = Math.min(markerBytes.length - 1, bytes.length); n > 0; n--) {
+      if (bytes.subarray(bytes.length - n).equals(markerBytes.subarray(0, n))) return n
     }
     return 0
   }
-  const errDecoder = new TextDecoder("utf-8", { fatal: false })
-  const stdoutDecoder = new TextDecoder("utf-8", { fatal: false })
-  let pending = ""
+  let pending: Buffer = Buffer.alloc(0)
   let settled = false
+  let inputFailed = false
   let sending = Promise.resolve()
   let raw: Buffer = Buffer.alloc(0)
   let current: 0 | 1 | 2 = 0
@@ -133,30 +141,46 @@ export async function runPiped(apiKey: string, base: string, affinity: string, c
       cleanup()
       void deleteSession().finally(() => process.exit(143))
     }
-    const emit = (text: string) => {
-      if (text) process.stdout.write(text)
+    const emit = (bytes: Buffer) => {
+      if (bytes.length > 0) process.stdout.write(bytes)
     }
-    const consume = (text: string): boolean => {
+    const consume = (bytes: Buffer): boolean => {
       if (settled) return true
-      pending += text
-      const match = markerAt.exec(pending)
-      if (match) {
-        emit(pending.slice(0, match.index))
-        void finish(Number(match[1]))
-        return true
+      pending = pending.length > 0 ? Buffer.concat([pending, bytes]) : bytes
+      let searchFrom = 0
+      for (;;) {
+        const at = pending.indexOf(markerBytes, searchFrom)
+        if (at < 0) {
+          const cut = pending.length - holdMarkerPrefix(pending)
+          if (cut > 0) {
+            emit(pending.subarray(0, cut))
+            pending = pending.subarray(cut)
+          }
+          return false
+        }
+        const lineEnd = pending.indexOf(0x0a, at + markerBytes.length)
+        if (lineEnd < 0) {
+          if (at > 0) {
+            emit(pending.subarray(0, at))
+            pending = pending.subarray(at)
+          }
+          return false
+        }
+        const digits = pending.subarray(at + markerBytes.length, lineEnd)
+        if (digits.length > 0 && digits.every((byte) => byte >= 0x30 && byte <= 0x39)) {
+          emit(pending.subarray(0, at))
+          const code = Number(digits.toString("ascii"))
+          pending = Buffer.alloc(0)
+          void finish(code)
+          return true
+        }
+        searchFrom = at + 1
       }
-      const cut = pending.length - holdMarkerPrefix(pending)
-      if (cut > 0) {
-        emit(pending.slice(0, cut))
-        pending = pending.slice(cut)
-      }
-      return false
     }
     const feed = (stream: 1 | 2, bytes: Buffer): boolean => {
       if (settled) return true
-      if (stream === 1) return consume(stdoutDecoder.decode(bytes, { stream: true }))
-      const text = errDecoder.decode(bytes, { stream: true })
-      if (text) process.stderr.write(text)
+      if (stream === 1) return consume(bytes)
+      if (bytes.length > 0) process.stderr.write(bytes)
       return false
     }
     const take = (chunk: Buffer): boolean => {
@@ -186,12 +210,26 @@ export async function runPiped(apiKey: string, base: string, affinity: string, c
         pos = found.index + 3
       }
     }
+    const sendLine = async (line: string) => {
+      if (inputFailed || settled) return
+      try {
+        await postInput(apiKey, base, sessionId, commandId, line)
+      } catch (err) {
+        if (settled) return
+        if (err instanceof DaytonaApiError && (err.status === 404 || err.status === 410)) return
+        inputFailed = true
+        void fail(new Error(`sending input to the sandbox failed: ${errorText(err)}`))
+      }
+    }
+    const queue = (line: string) => {
+      sending = sending.then(() => sendLine(line))
+    }
     const onData = (chunk: Buffer | string) => {
       const data = Buffer.from(chunk).toString("base64")
-      sending = sending.then(() => postInput(apiKey, base, sessionId, commandId, `${data}\n`)).catch(() => undefined)
+      queue(`${data}\n`)
     }
     const onEnd = () => {
-      sending = sending.then(() => postInput(apiKey, base, sessionId, commandId, `${eof}\n`)).catch(() => undefined)
+      queue(`${eof}\n`)
     }
     ws.on("message", (data) => {
       if (settled) return
@@ -204,20 +242,11 @@ export async function runPiped(apiKey: string, base: string, affinity: string, c
         raw = Buffer.alloc(0)
       }
       if (settled) return
-      const outTail = stdoutDecoder.decode()
-      if (outTail) consume(outTail)
-      if (settled) return
-      const errTail = errDecoder.decode()
-      if (errTail) process.stderr.write(errTail)
       void logsSnapshot(apiKey, base, sessionId, commandId)
         .then((snapshot) => {
           if (settled) return
-          if (snapshot.stderr) process.stderr.write(snapshot.stderr)
-          const found = markerAt.exec(snapshot.stdout)
-          if (found) {
-            emit(snapshot.stdout.slice(0, found.index))
-            return finish(Number(found[1]))
-          }
+          if (snapshot.stderr) process.stderr.write(Buffer.from(snapshot.stderr))
+          if (consume(Buffer.from(snapshot.stdout))) return
           return fail(new Error("the command in the sandbox ended without reporting its exit code"))
         })
         .catch(() => fail(new Error("the command in the sandbox ended without reporting its exit code")))
@@ -317,7 +346,7 @@ export async function runTty(apiKey: string, base: string, affinity: string, com
               }
               process.stdout.on("resize", onResize)
               disposers.push(() => process.stdout.off("resize", onResize))
-              const start = `stty -echo; exec taskset -c ${quoteShellArg(affinity)} sh -c ${quoteShellArg(`stty echo; printf '\\033[H\\033[2J'; ${command}`)}\n`
+              const start = `${SANDBOX_TMP_SETUP}stty -echo; exec taskset -c ${quoteShellArg(affinity)} sh -c ${quoteShellArg(`stty echo; printf '\\033[H\\033[2J'; ${command}`)}\n`
               ws.send(start)
               ready = true
               for (const chunk of buffered.splice(0)) ws.send(chunk)

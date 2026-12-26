@@ -1,6 +1,7 @@
 export const DAYTONA_API = "https://app.daytona.io/api"
 export const DAYTONA_TOOLBOX = "https://proxy.app.daytona.io/toolbox"
 export const DAYTONA_SDK_VERSION = "0.244.0"
+export const SANDBOX_TMP_SETUP = 'mkdir -p "$HOME/.rove/tmp"; export TMPDIR="$HOME/.rove/tmp"; '
 
 export interface DaytonaSandbox {
   readonly id: string
