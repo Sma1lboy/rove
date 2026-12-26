@@ -113,7 +113,7 @@ func pageNav(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar])
 	if def := reg.DefaultPage(); def != "" {
 		exclude[def] = true
 	}
-	for _, id := range []string{"settings", "usage", "inbox", "sessions"} {
+	for _, id := range []string{"settings", "usage", "inbox", "sessions", "new-session"} {
 		exclude[id] = true
 	}
 	known := []struct {
@@ -161,7 +161,7 @@ func pageNav(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar])
 		items = append(items, navPage{id: id, label: label, icon: icon})
 	}
 	if _, ok := reg.Page("mods"); ok {
-		items = append(items, navPage{id: "mods", label: i18n.T("shell.navMods"), icon: "apps"})
+		items = append(items, navPage{id: "mods", label: i18n.Peek("shell.navMods"), icon: "apps"})
 	}
 	def := reg.DefaultPage()
 	isActive := func(id string) bool {
@@ -173,9 +173,10 @@ func pageNav(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar])
 	}
 	ui.Column().Style(s.Width(s.Fill), s.Padding(0, 8, 8, 8)).Children(func() {
 		if _, ok := reg.Page("new-session"); ok {
-			navRow(app, "page:new", func() string { return i18n.T("shell.newTask") }, "edit-box", nil, func() {
-				app.Page.Set("new-session")
-			}, "", true)
+			navRow(app, "page:new", func() string { return i18n.T("shell.newTask") }, "edit-box",
+				func() bool { return app.Page.Get() == "new-session" }, func() {
+					app.Page.Set("new-session")
+				}, "", true)
 		}
 		for _, item := range items {
 			it := item

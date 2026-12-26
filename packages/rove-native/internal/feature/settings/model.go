@@ -187,6 +187,7 @@ type model struct {
 	mu       sync.Mutex
 	seq      map[string]int
 	loading  bool
+	pending  bool
 	ext      map[string]any
 }
 
@@ -247,45 +248,51 @@ func (m *model) start() {
 func (m *model) reload() {
 	m.mu.Lock()
 	if m.loading {
+		m.pending = true
 		m.mu.Unlock()
 		return
 	}
 	m.loading = true
 	m.mu.Unlock()
-	defer func() {
-		m.mu.Lock()
-		m.loading = false
-		m.mu.Unlock()
-	}()
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-	defer cancel()
-	var raw struct {
-		Prefs   map[string]json.RawMessage `json:"prefs"`
-		Options map[string]json.RawMessage `json:"options"`
-		Info    infoData                   `json:"info"`
-		Themes  []bridge.ThemeEntry        `json:"themes"`
-	}
-	err := m.app.Client.Request(ctx, "prefs.get", nil, &raw)
-	m.app.Post(func() {
-		if err != nil {
-			if m.loaded.Peek() == 0 {
-				m.err.Set(errorText(err))
-				m.loaded.Set(2)
+	for {
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		var raw struct {
+			Prefs   map[string]json.RawMessage `json:"prefs"`
+			Options map[string]json.RawMessage `json:"options"`
+			Info    infoData                   `json:"info"`
+			Themes  []bridge.ThemeEntry        `json:"themes"`
+		}
+		err := m.app.Client.Request(ctx, "prefs.get", nil, &raw)
+		cancel()
+		m.app.Post(func() {
+			if err != nil {
+				if m.loaded.Peek() == 0 {
+					m.err.Set(errorText(err))
+					m.loaded.Set(2)
+				}
+				return
 			}
+			next := snap{values: raw.Prefs, options: raw.Options, info: raw.Info, themes: raw.Themes}
+			if next.values == nil {
+				next.values = map[string]json.RawMessage{}
+			}
+			if next.options == nil {
+				next.options = map[string]json.RawMessage{}
+			}
+			m.snap.Set(next)
+			m.err.Set("")
+			m.loaded.Set(1)
+			m.applySideEffects(next)
+		})
+		m.mu.Lock()
+		if !m.pending {
+			m.loading = false
+			m.mu.Unlock()
 			return
 		}
-		next := snap{values: raw.Prefs, options: raw.Options, info: raw.Info, themes: raw.Themes}
-		if next.values == nil {
-			next.values = map[string]json.RawMessage{}
-		}
-		if next.options == nil {
-			next.options = map[string]json.RawMessage{}
-		}
-		m.snap.Set(next)
-		m.err.Set("")
-		m.loaded.Set(1)
-		m.applySideEffects(next)
-	})
+		m.pending = false
+		m.mu.Unlock()
+	}
 }
 
 func (m *model) current() snap {
@@ -323,10 +330,16 @@ func errorText(err error) string {
 	}
 	var api *bridge.APIError
 	if errors.As(err, &api) {
+		if api.Code == "NOT_CONNECTED" {
+			return i18n.Peek("settings.error.notConnected")
+		}
 		if api.Message != "" {
 			return api.Message
 		}
 		return api.Code
+	}
+	if strings.Contains(strings.ToLower(err.Error()), "bridge is not connected") {
+		return i18n.Peek("settings.error.notConnected")
 	}
 	return err.Error()
 }
