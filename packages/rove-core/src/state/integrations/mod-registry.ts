@@ -3,7 +3,7 @@ import { modConfigDir, modRegistryPath, modStateDir } from "@sma1lboy/rove-daemo
 import {
   type ModRegistry,
   type ModRegistryEntry,
-  loadModRegistry,
+  readModRegistry,
   saveModRegistry,
   upsertModEntry,
 } from "@sma1lboy/rove-daemon/mods/registry.ts"
@@ -11,7 +11,7 @@ import { withLockSync } from "../../orchestrator/index/lockfile.ts"
 
 export function updateModRegistry(mutate: (registry: ModRegistry) => ModRegistry, homeDir?: string): ModRegistry {
   return withLockSync(`${modRegistryPath(homeDir)}.lock`, () => {
-    const next = mutate(loadModRegistry(homeDir))
+    const next = mutate(readModRegistry(homeDir))
     saveModRegistry(next, homeDir)
     return next
   })

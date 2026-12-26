@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto"
 import { readFileSync, renameSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { botOfTask } from "../../bots/home/chats.ts"
-import { type BotRecord, botHome } from "../../bots/store.ts"
+import { type BotRecord, botHome, lockedBot } from "../../bots/store.ts"
 import { flagValue } from "../../lib/pure/argv.ts"
 
 export const MAGPIE_APP_KEY = "magpie-rove"
@@ -58,12 +58,14 @@ export function magpieSessions(bot: Pick<BotRecord, "id">): MagpieSessions {
 }
 
 export function rememberMagpieSession(bot: Pick<BotRecord, "id">, id: string): void {
-  const now = magpieSessions(bot)
-  if (!now.known) throw new Error(`${SESSIONS_FILE} of this bot can't be read; not starting a conversation`)
-  if (now.ids.has(id)) return
-  const path = join(botHome(bot.id), SESSIONS_FILE)
-  writeFileSync(`${path}.tmp`, JSON.stringify([...now.ids, id]))
-  renameSync(`${path}.tmp`, path)
+  lockedBot(bot.id, undefined, () => {
+    const now = magpieSessions(bot)
+    if (!now.known) throw new Error(`${SESSIONS_FILE} of this bot can't be read; not starting a conversation`)
+    if (now.ids.has(id)) return
+    const path = join(botHome(bot.id), SESSIONS_FILE)
+    writeFileSync(`${path}.tmp`, JSON.stringify([...now.ids, id]))
+    renameSync(`${path}.tmp`, path)
+  })
 }
 
 export function resumedSession(argv: readonly string[]): string | undefined {

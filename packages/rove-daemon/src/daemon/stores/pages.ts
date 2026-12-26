@@ -6,6 +6,7 @@ import { ROVE_STATE_DIR_BASENAME, readRoveHomeDirEnv } from "../../compat-env.ts
 import { GATE_FORWARD_SEND, GATE_REVIEW_MAX } from "../contracts/gate-contracts.ts"
 import { serialized, writeJsonAtomic } from "../infra/json-file.ts"
 import type { RaiseGateInput } from "./gates-store.ts"
+import { salvageUnreadable } from "./store-salvage.ts"
 
 export const PAGE_MAX_BYTES = 4_000_000
 export const PAGES_SERVER_KEY = "pages.server"
@@ -92,9 +93,10 @@ export class PagesStore {
   async init(): Promise<void> {
     try {
       const raw: unknown = JSON.parse(await readFile(this.path, "utf8"))
-      if (Array.isArray(raw)) this.pages = raw.filter((p) => p && typeof p.slug === "string" && Array.isArray(p.seen))
+      if (!Array.isArray(raw)) throw new Error("not a list of pages")
+      this.pages = raw.filter((p) => p && typeof p.slug === "string" && Array.isArray(p.seen))
     } catch (err) {
-      if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err
+      if ((err as NodeJS.ErrnoException).code !== "ENOENT") salvageUnreadable(this.path, "pages-load", err)
     }
   }
 

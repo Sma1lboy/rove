@@ -19,18 +19,24 @@ export interface ModRegistry {
 const EMPTY: ModRegistry = { mods: [] }
 
 export function loadModRegistry(homeDir?: string): ModRegistry {
-  let text: string
   try {
-    text = readFileSync(modRegistryPath(homeDir), "utf8")
+    return readModRegistry(homeDir)
   } catch {
     return EMPTY
   }
+}
+
+export function readModRegistry(homeDir?: string): ModRegistry {
+  const path = modRegistryPath(homeDir)
   try {
-    const raw = JSON.parse(text) as { mods?: unknown }
-    if (!Array.isArray(raw.mods)) return EMPTY
+    const raw = JSON.parse(readFileSync(path, "utf8")) as { mods?: unknown } | null
+    if (!Array.isArray(raw?.mods)) throw new Error("no list of mods in it")
     return { mods: raw.mods.filter(isEntry) }
-  } catch {
-    return EMPTY
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") return EMPTY
+    throw new Error(
+      `${path} can't be read, so nothing was changed: ${(err as Error).message}. Fix the file or move it away.`,
+    )
   }
 }
 

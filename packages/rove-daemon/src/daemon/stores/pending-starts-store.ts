@@ -6,6 +6,7 @@ import type { ApiParams } from "@sma1lboy/rove-mod-sdk/contract"
 import { ROVE_STATE_DIR_BASENAME, readRoveHomeDirEnv } from "../../compat-env.ts"
 import { serialized, writeJsonAtomic } from "../infra/json-file.ts"
 import { OWNER_ONLY_FILE_MODE } from "../infra/owner-only.ts"
+import { salvageUnreadable } from "./store-salvage.ts"
 
 export type PendingStartCreate =
   | { readonly via: "add"; readonly params: ApiParams }
@@ -78,12 +79,12 @@ export class PendingStartsStore {
   constructor(private readonly path: string) {}
 
   async init(): Promise<void> {
-    const raw = await readFile(this.path, "utf8").catch(() => "")
     try {
-      const parsed = JSON.parse(raw) as Partial<PendingStartsFile>
-      this.starts = Array.isArray(parsed.starts) ? parsed.starts.filter(isStart) : []
-    } catch {
-      this.starts = []
+      const parsed = JSON.parse(await readFile(this.path, "utf8")) as Partial<PendingStartsFile> | null
+      if (!Array.isArray(parsed?.starts)) throw new Error("not a list of pending starts")
+      this.starts = parsed.starts.filter(isStart)
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== "ENOENT") salvageUnreadable(this.path, "pending-starts-load", err)
     }
   }
 
