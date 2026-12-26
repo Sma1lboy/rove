@@ -149,6 +149,7 @@ export function tabRows(
         : null,
     alive: t.alive,
     engineAlive: t.engineAlive,
+    ...(t.updating && { updating: t.updating }),
     ...(t.exit ? { exit: { code: t.exit.code, signal: t.exit.signal, ...exitFailure(t, taskVendor) } } : {}),
     ...(t.split ? { split: { activeLeafId: t.split.activeLeafId, root: splitView(t.split.root, nameOf) } } : {}),
     ...(t.viewOf ? { viewOf: t.viewOf } : {}),

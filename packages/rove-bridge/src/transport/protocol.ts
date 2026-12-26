@@ -296,6 +296,7 @@ export interface TabRow {
   readonly conversation: string | null
   readonly alive: boolean | null
   readonly engineAlive: boolean | null
+  readonly updating?: true
   readonly exit?: {
     readonly code: number | null
     readonly signal: string | null

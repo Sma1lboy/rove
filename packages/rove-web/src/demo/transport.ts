@@ -13,7 +13,7 @@ import { demoFollowUps, demoLiveHooks } from "./follow-ups.ts"
 import { demoKanban } from "./group-archive.ts"
 import { demoGroups } from "./groups.ts"
 import { LONG_CHAT, longChatAdd, longChatRead, longChatSay, quietEnd, quietStart } from "./long-chat.ts"
-import { demoNewChat } from "./new-chat.ts"
+import { demoNewChat, demoUpdating } from "./new-chat.ts"
 import { createDemoPose } from "./poses.ts"
 import { demoSpaces, spaceNews } from "./spaces.ts"
 import { demoOutcomes, demoReceipt, demoUsageSessions, demoUsageStats } from "./usage-stats.ts"
@@ -117,6 +117,7 @@ if (query.has("bots")) {
   if (isObj(ops["diff.files"]))
     ops["diff.files"] = { ...ops["diff.files"], "T-OPENING": { files: [] }, "T-MERGED": { files: [] } }
   Object.assign(ops, extra.ops)
+  if (query.has("updating")) demoUpdating(ops)
   if (unreadDemo && isObj(ops["task.tabs"])) {
     const yuzu = extra.tasks.find((task) => isObj(task) && task.id === "B-MOMO")
     const first = bots.tabs["B-MOMO"].tabs[0]
