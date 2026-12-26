@@ -15,6 +15,7 @@ import (
 
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -135,7 +136,7 @@ func viewWhatsNew(app *state.App, _ *feature.Registry) {
 				s.BorderWidth(1, 0, 0, 0), s.BorderColor(func() s.Color { return app.Palette.Get().LineFaint }),
 			).Children(func() {
 				ui.Box().Style(s.Grow(1))
-				pill(app, sz, "whatsnew-release", func() string { return i18n.T("whatsnew.openRelease") }, false, nil, func() {
+				kit.Button(app, kit.ButtonProps{Key: "whatsnew-release", Label: func() string { return i18n.T("whatsnew.openRelease") }, OnClick: func() {
 					url := ""
 					cur := m.state.Get()
 					if cur.Note != nil && cur.Note.URL != "" {
@@ -146,10 +147,10 @@ func viewWhatsNew(app *state.App, _ *feature.Registry) {
 					if url != "" {
 						_ = mygo.Shell.OpenExternal(url)
 					}
-				})
-				pill(app, sz, "whatsnew-continue", func() string { return i18n.T("whatsnew.continue") }, true, nil, func() {
+				}})
+				kit.Button(app, kit.ButtonProps{Key: "whatsnew-continue", Label: func() string { return i18n.T("whatsnew.continue") }, Tone: kit.Primary, OnClick: func() {
 					dismissWhatsNew(app)
-				})
+				}})
 			})
 		})
 	})

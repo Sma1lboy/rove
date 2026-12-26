@@ -8,6 +8,7 @@ import (
 
 	"rove-native/internal/avatar"
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 )
 
 func (m *Model) SelectBot(id string) {
@@ -137,7 +138,7 @@ func (m *Model) CreateBot() {
 			m.release(key)
 			m.setBusy(key, false)
 			if err != nil {
-				m.NewErr.Set(errorText(err))
+				m.NewErr.Set(kit.ErrorText(err))
 				return
 			}
 			m.NewForm.Set(false)
@@ -178,7 +179,7 @@ func (m *Model) RenameBot(taskID string) {
 			m.release(key)
 			m.setBusy(key, false)
 			if err != nil {
-				m.RenameErr.Set(errorText(err))
+				m.RenameErr.Set(kit.ErrorText(err))
 				return
 			}
 			m.RenameOpen.Set(false)
@@ -213,7 +214,7 @@ func (m *Model) SetLook(taskID string, look avatar.Look) {
 				}
 				m.mu.Unlock()
 				m.LookRev.Update(func(v int) int { return v + 1 })
-				m.toastNow("error", errorText(err))
+				kit.Toast(m.ctx, "error", kit.ErrorText(err))
 			}
 		})
 	}()
@@ -236,10 +237,10 @@ func (m *Model) SetEngine(taskID, engine string) {
 			m.release(key)
 			m.setBusy(key, false)
 			if err != nil {
-				m.toastNow("error", errorText(err))
+				kit.Toast(m.ctx, "error", kit.ErrorText(err))
 				return
 			}
-			m.toastNow("success", i18n.Peek("bots.engineDone"))
+			kit.Toast(m.ctx, "success", i18n.Peek("bots.engineDone"))
 		})
 	}()
 }
@@ -258,7 +259,7 @@ func (m *Model) UnarchiveBot(taskID string) {
 			m.release(key)
 			m.setBusy(key, false)
 			if err != nil {
-				m.toastNow("error", errorText(err))
+				kit.Toast(m.ctx, "error", kit.ErrorText(err))
 			}
 		})
 	}()
@@ -278,7 +279,7 @@ func (m *Model) DeleteBot(taskID string) {
 			m.release(key)
 			m.setBusy(key, false)
 			if err != nil {
-				m.toastNow("error", errorText(err))
+				kit.Toast(m.ctx, "error", kit.ErrorText(err))
 				return
 			}
 			m.DeleteOpen.Set(false)
@@ -393,7 +394,7 @@ func (m *Model) SaveFile(taskID, name string) {
 			m.release(key)
 			m.setBusy(key, false)
 			if err != nil {
-				m.FileErr.Set(errorText(err))
+				m.FileErr.Set(kit.ErrorText(err))
 				return
 			}
 			fk := fileKey(taskID, name)
@@ -464,7 +465,7 @@ func (m *Model) LoadSessions(taskID string) {
 		m.post(func() {
 			if err != nil {
 				if m.Selected.Peek() == taskID {
-					m.toastNow("error", errorText(err))
+					kit.Toast(m.ctx, "error", kit.ErrorText(err))
 				}
 				return
 			}
@@ -490,10 +491,10 @@ func (m *Model) ResumeSession(taskID, sessionID string) {
 			m.release(key)
 			m.setBusy(key, false)
 			if err != nil {
-				m.toastNow("error", errorText(err))
+				kit.Toast(m.ctx, "error", kit.ErrorText(err))
 				return
 			}
-			m.toastNow("success", i18n.Peek("bots.resumed"))
+			kit.Toast(m.ctx, "success", i18n.Peek("bots.resumed"))
 			m.LoadSessions(taskID)
 		})
 	}()
@@ -594,11 +595,11 @@ func (m *Model) CreateChat(botTaskID string) {
 			m.release(key)
 			m.setBusy(key, false)
 			if id == "" {
-				m.NewConvErr.Set(errorText(err))
+				m.NewConvErr.Set(kit.ErrorText(err))
 				return
 			}
 			if err != nil {
-				m.NewConvErr.Set(i18n.Peek("bots.conversationSendFailed") + errorText(err))
+				m.NewConvErr.Set(i18n.Peek("bots.conversationSendFailed") + kit.ErrorText(err))
 				return
 			}
 			m.NewConvText.Set("")
