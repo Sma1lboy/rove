@@ -411,4 +411,3 @@ func chip(app *state.App, label, tone string) ui.Element {
 		}),
 	)
 }
-

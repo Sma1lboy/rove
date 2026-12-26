@@ -34,6 +34,7 @@ type diffCache struct {
 
 type cardState struct {
 	open  *ui.Signal[bool]
+	font  float32
 	texts map[string]*textCache
 	diffs map[string]*diffCache
 }
@@ -48,7 +49,7 @@ func cardFor(app *state.App, call string) *cardState {
 	cardsMu.Lock()
 	cs := cards[key]
 	if cs == nil {
-		cs = &cardState{open: ui.NewSignal(false)}
+		cs = &cardState{open: ui.NewSignal(false), font: typeScale(app).Mono()}
 		cards[key] = cs
 	}
 	cardsMu.Unlock()
@@ -100,7 +101,7 @@ func textFor(cs *cardState, slot string, p theme.Palette, o textOpts) *editor.St
 	}
 	st := &editor.State{
 		Buffer:         editor.NewBuffer(o.Text),
-		Font:           editor.Font{Size: 12},
+		Font:           editor.Font{Size: cs.font},
 		LineHeight:     1.45,
 		ReadOnly:       true,
 		FitContent:     true,
@@ -139,7 +140,7 @@ func diffFor(cs *cardState, slot string, p theme.Palette, spec diffSpec) *editor
 		}
 		return c.state
 	}
-	d := buildDiffState(spec, p, detailBg(p))
+	d := buildDiffState(spec, p, detailBg(p), cs.font)
 	cs.diffs[slot] = &diffCache{sig: sig, state: d, pal: p}
 	return d
 }

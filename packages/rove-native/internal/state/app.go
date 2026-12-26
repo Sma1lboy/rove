@@ -48,6 +48,7 @@ type Prefs struct {
 	TermFontWeight    int
 	TermLineHeight    float64
 	TermLetterSpacing float64
+	KeyHints          bool
 	TabStrip          string
 	SplitStyle        string
 	ScrollbackRows    int
@@ -150,6 +151,7 @@ type App struct {
 	RightPanel     *ui.Signal[string]
 	SidebarOpen    *ui.Signal[bool]
 	PaletteOpen    *ui.Signal[bool]
+	HelpOpen       *ui.Signal[bool]
 	HoldPlace      func()
 
 	mu            sync.Mutex
@@ -207,6 +209,7 @@ func New(cfg bridge.Config, localeOverride string, initialPage ...string) *App {
 			TermFontWeight:    defaultTermFontWeight,
 			TermLineHeight:    defaultTermLineHeight,
 			TermLetterSpacing: defaultTermLetterSpacing,
+			KeyHints:          true,
 			TabStrip:          defaultTabStrip,
 			SplitStyle:        defaultSplitStyle,
 			ScrollbackRows:    defaultScrollbackRows,
@@ -224,6 +227,7 @@ func New(cfg bridge.Config, localeOverride string, initialPage ...string) *App {
 		RightPanel:     ui.NewSignal(""),
 		SidebarOpen:    ui.NewSignal(true),
 		PaletteOpen:    ui.NewSignal(false),
+		HelpOpen:       ui.NewSignal(false),
 		done:           make(chan struct{}),
 		retryBackoff:   []time.Duration{500 * time.Millisecond, time.Second, 2 * time.Second, 4 * time.Second, 8 * time.Second},
 		StateDir:       stateDir,
@@ -874,6 +878,7 @@ func PrefsFrom(reply bridge.PrefsReply) Prefs {
 		TermFontWeight:    termFontWeightFrom(reply.Prefs),
 		TermLineHeight:    prefFloat(reply.Prefs, "termLineHeight", defaultTermLineHeight),
 		TermLetterSpacing: prefFloat(reply.Prefs, "termLetterSpacing", defaultTermLetterSpacing),
+		KeyHints:          prefBool(reply.Prefs, "keyHints", true),
 		TabStrip:          prefChoice(reply.Prefs, "tabStrip", defaultTabStrip, "never", "multipleOnly", "always"),
 		SplitStyle:        prefChoice(reply.Prefs, "splitStyle", defaultSplitStyle, "box", "line", "rail", "rule"),
 		ScrollbackRows:    prefInt(reply.Prefs, "scrollbackRows", defaultScrollbackRows),

@@ -863,13 +863,60 @@ func whenText(now time.Time, iso string) string {
 	return dayLabel(t, now)
 }
 
+func localeEn() bool {
+	return i18n.Peek("routines.locale") == "en"
+}
+
+func weekdayShort(t time.Time) string {
+	if localeEn() {
+		return t.Format("Mon")
+	}
+	return [...]string{"周日", "周一", "周二", "周三", "周四", "周五", "周六"}[t.Weekday()]
+}
+
+func localizedDay(t time.Time, year bool) string {
+	if localeEn() {
+		if year {
+			return t.Format("Jan 2, 2006")
+		}
+		return t.Format("Jan 2")
+	}
+	if year {
+		return fmt.Sprintf("%d年%d月%d日", t.Year(), int(t.Month()), t.Day())
+	}
+	return fmt.Sprintf("%d月%d日", int(t.Month()), t.Day())
+}
+
+func weekdayDayClock(t time.Time, year bool) string {
+	clock := t.Format("15:04")
+	if localeEn() {
+		day := t.Format("Jan 2")
+		if year {
+			day = t.Format("Jan 2, 2006")
+		}
+		return fmt.Sprintf("%s, %s at %s", t.Format("Mon"), day, clock)
+	}
+	return fmt.Sprintf("%s %s %s", localizedDay(t, year), weekdayShort(t), clock)
+}
+
+func needsYear(at, now time.Time) bool {
+	return at.Sub(now) >= 180*24*time.Hour
+}
+
+func capitalize(text string) string {
+	r := []rune(text)
+	if len(r) == 0 {
+		return text
+	}
+	if r[0] >= 'a' && r[0] <= 'z' {
+		r[0] = r[0] - 'a' + 'A'
+	}
+	return string(r)
+}
+
 func dayLabel(t, now time.Time) string {
 	lt, ln := t.In(time.Local), now.In(time.Local)
-	layout := "01-02 15:04"
-	if lt.Year() != ln.Year() {
-		layout = "2006-01-02 15:04"
-	}
-	return lt.Format(layout)
+	return localizedDay(lt, lt.Year() != ln.Year())
 }
 
 func nextRunText(iso string, now time.Time, zone PreviewReply) string {
@@ -877,12 +924,18 @@ func nextRunText(iso string, now time.Time, zone PreviewReply) string {
 	if t.IsZero() {
 		return "—"
 	}
+	loc := time.Local
+	if zone.TimeZone != "" {
+		if z, err := time.LoadLocation(zone.TimeZone); err == nil {
+			loc = z
+		}
+	}
 	parts := []string{}
 	if t.Sub(now) < 24*time.Hour {
-		parts = append(parts, whenText(now, iso))
+		parts = append(parts, capitalize(whenText(now, iso)))
 	}
-	lt := t.In(time.Local)
-	parts = append(parts, lt.Format("Mon 15:04"))
+	lt := t.In(loc)
+	parts = append(parts, weekdayDayClock(lt, needsYear(t, now)))
 	if zone.TimeZone != "" && zone.TimeZone != time.Local.String() {
 		parts = append(parts, fill("routines.zone", "computer", zone.Computer, "zone", zone.TimeZone))
 	}

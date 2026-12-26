@@ -15,6 +15,7 @@ import (
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
+	"rove-native/internal/keys"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -159,6 +160,50 @@ func selectedEnginePeek(app *state.App) string {
 	return ""
 }
 
+func footerHints(app *state.App, sz theme.TypeScale) {
+	store := keys.For(app)
+	if store == nil {
+		return
+	}
+	hints := []struct{ id, label string }{
+		{"palette.open", i18n.Peek("shell.hintPalette")},
+		{"help.open", i18n.Peek("shell.hintHelp")},
+		{"chat.tab.new", i18n.Peek("shell.hintNew")},
+	}
+	ui.Row().Style(
+		s.Width(s.Fill), s.Padding(4, 8, 2, 8), s.Gap(8), s.Align(s.Center),
+	).Key("rail-hints").Children(func() {
+		ui.Dynamic(func() {
+			first := true
+			for _, hint := range hints {
+				text := store.ShortcutText(hint.id)
+				if text == "" {
+					continue
+				}
+				if !first {
+					ui.Text("·").Style(
+						s.FontSize(sz.Meta), s.LineHeight(theme.BodyLineHeight),
+						s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+					)
+				}
+				first = false
+				h := hint
+				capText := text
+				ui.Row().Style(s.Gap(4), s.Align(s.Center), s.NoShrink(true)).Children(func() {
+					ui.Text(func() string { return capText }).Style(
+						s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.LineHeight(theme.BodyLineHeight), s.SingleLine(true),
+						s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+					)
+					ui.Text(func() string { return h.label }).Style(
+						s.FontSize(sz.Meta), s.LineHeight(theme.BodyLineHeight), s.SingleLine(true),
+						s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+					)
+				})
+			}
+		})
+	})
+}
+
 func barTone(p theme.Palette, tone string) s.Color {
 	switch tone {
 	case "crit":
@@ -200,12 +245,15 @@ func footer(app *state.App, reg *feature.Registry, usage *ui.Signal[[]usageRow])
 		_, ok := slot()
 		return ok
 	}
-	ui.Show(func() bool { return hasSettings || hasSlot() }, func() {
+	ui.Show(func() bool { return hasSettings || hasSlot() || app.Prefs.Get().KeyHints }, func() {
 		ui.Column().Style(
 			s.Width(s.Fill), s.Padding(8, 8, 8, 8), s.Gap(0),
 			s.BorderWidth(1, 0, 0, 0),
 			s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
 		).Children(func() {
+			ui.Show(func() bool { return app.Prefs.Get().KeyHints }, func() {
+				footerHints(app, sz)
+			}, func() {})
 			ui.Show(hasSlot, func() {
 				ui.Row().Style(
 					s.Width(s.Fill), s.Padding(8, 8, 4, 8), s.Gap(8), s.Align(s.Center),

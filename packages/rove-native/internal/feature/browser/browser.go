@@ -38,6 +38,7 @@ func startReceiver() {
 }
 
 func Register(r *feature.Registry) {
+	registerComposerBridge(r)
 	r.AddPanel(feature.Panel{
 		ID:    "browser",
 		Title: func() string { return i18n.T("browser.panelTitle") },

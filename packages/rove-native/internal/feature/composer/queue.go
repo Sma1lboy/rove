@@ -51,7 +51,7 @@ func queueArea(app *state.App, h feature.ComposerHandle) {
 		).Children(func() {
 			ui.Show(func() bool { return sc.queueErr.Get() != "" }, func() {
 				ui.Text(func() string { return i18n.T("composer.queueUnread") }).Style(
-					s.FontSize(12), s.Padding(2, 6),
+					s.FontSize(typeScale(app).Meta), s.Padding(2, 6),
 					s.TextColor(func() s.Color { return app.Palette.Get().Warning }),
 				)
 			}, func() {})
@@ -77,7 +77,7 @@ func queueRow(app *state.App, sc *composerState, h feature.ComposerHandle, q que
 		)
 		if key, ok := namedWaits[q.Waits]; ok {
 			ui.Text(func() string { return i18n.T(key) }).Style(
-				s.FontSize(12), s.Shrink(0),
+				s.FontSize(typeScale(app).Meta), s.Shrink(0),
 				s.TextColor(func() s.Color {
 					if q.Waits == "unsure" {
 						return app.Palette.Get().Warning
@@ -87,7 +87,7 @@ func queueRow(app *state.App, sc *composerState, h feature.ComposerHandle, q que
 			)
 		}
 		ui.Text(q.Text).Tooltip(q.Text).Style(
-			s.FontSize(13), s.Grow(1), s.SingleLine(true),
+			s.FontSize(typeScale(app).Body), s.Grow(1), s.SingleLine(true),
 			s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 		)
 		ui.Row().Style(

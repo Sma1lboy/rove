@@ -21,6 +21,7 @@ import (
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
 	"rove-native/internal/state"
+	"rove-native/internal/theme"
 )
 
 func attachmentsArea(app *state.App, h feature.ComposerHandle) {
@@ -402,7 +403,7 @@ func fileFace(app *state.App, name string) {
 			s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 		)
 		ui.Text(strings.ToUpper(ext)).Style(
-			s.Font("monospace"), s.FontSize(12), s.SingleLine(true),
+			s.Font(theme.MonoFont), s.FontSize(typeScale(app).Mono), s.SingleLine(true),
 			s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 		)
 	})

@@ -30,7 +30,7 @@ type Row struct {
 
 type Project struct {
 	Repo      string `json:"repo"`
-	Worktrees []Row `json:"worktrees"`
+	Worktrees []Row  `json:"worktrees"`
 }
 
 type residue struct {
@@ -75,8 +75,8 @@ type Model struct {
 	loaded       bool
 	legacyLoaded bool
 	ctx          *ui.Context
-	request func(context.Context, string, any, any) error
-	post    func(func())
+	request      func(context.Context, string, any, any) error
+	post         func(func())
 }
 
 var (
@@ -390,7 +390,6 @@ func (m *Model) remove(app *state.App, row Row, force bool) {
 	}()
 }
 
-
 func (m *Model) confirmAction(app *state.App) {
 	c := m.confirm.Get()
 	if !c.Active || c.Busy || m.busy.Peek() {
@@ -425,4 +424,3 @@ func ago(ms int64) string {
 		return strconv.Itoa(int(d/time.Second)) + "s"
 	}
 }
-
