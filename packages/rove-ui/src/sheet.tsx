@@ -1,9 +1,9 @@
 import { bindLayer } from "@ui-sdk/core"
 import { type ComponentProps, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
+import { layerClosing, layerInstantBack, useOverlayLayer } from "./dialog-parts/layer"
 import { haptic } from "./haptic"
 import { Icon } from "./icon"
-import { layerClosing, layerInstantBack, useOverlayLayer } from "./layer"
 import { reducedMotion, rowsIn, turnRound } from "./motion"
 import { usePullDown } from "./pull-down"
 

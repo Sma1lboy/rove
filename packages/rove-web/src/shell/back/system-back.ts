@@ -1,4 +1,4 @@
-import { setLayerHooks } from "@sma1lboy/rove-ui/layer.ts"
+import { setLayerHooks } from "@sma1lboy/rove-ui/dialog-parts/layer.ts"
 import { EDGE_PX } from "@sma1lboy/rove-ui/swipe-row.tsx"
 import { viewDepth } from "../../panels/panel-layout.ts"
 import { botGroupFocus, newSession, page } from "../../ui.ts"
