@@ -15,6 +15,7 @@ import (
 	"rove-native/internal/bridge"
 	"rove-native/internal/desktop"
 	"rove-native/internal/feature"
+	wksp "rove-native/internal/feature/workspace"
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
 	"rove-native/internal/state"
