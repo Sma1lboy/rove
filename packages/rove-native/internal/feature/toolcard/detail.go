@@ -202,7 +202,7 @@ func rowBody(app *state.App, hovered, open *ui.Signal[bool], t feature.ToolData,
 		})
 	})
 	nameAttrs := []s.Attr{
-		s.Font("monospace"), s.FontSize(12), s.SingleLine(true),
+		s.Font("monospace"), s.FontSize(metaSize(app)), s.SingleLine(true),
 		s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 	}
 	if info.summary == "" {
@@ -213,7 +213,7 @@ func rowBody(app *state.App, hovered, open *ui.Signal[bool], t feature.ToolData,
 	ui.Text(info.label).Style(nameAttrs...)
 	if info.summary != "" {
 		ui.Text(info.summary).Style(
-			s.Font("monospace"), s.FontSize(12), s.Grow(1), s.MinWidth(0), s.SingleLine(true),
+			s.Font("monospace"), s.FontSize(metaSize(app)), s.Grow(1), s.MinWidth(0), s.SingleLine(true),
 			s.TextColor(func() s.Color {
 				p := app.Palette.Get()
 				return hoverColor(hovered, p.Subtle, p.Ink)
@@ -226,14 +226,14 @@ func rowBody(app *state.App, hovered, open *ui.Signal[bool], t feature.ToolData,
 			stop := repeatAfter(app, time.Second, func() { now.Set(time.Now()) })
 			ui.OnCleanup(stop)
 			ui.Text(func() string { return toolRunFor(now.Get().Sub(started)) }).Style(
-				s.Font("monospace"), s.FontSize(12), s.SingleLine(true), s.NoShrink(true),
+				s.Font("monospace"), s.FontSize(metaSize(app)), s.SingleLine(true), s.NoShrink(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 			)
 		}
 	}
 	if st.text != "" && st.state != rowRunning {
 		ui.Text(st.text).Style(
-			s.Font("monospace"), s.FontSize(12), s.SingleLine(true), s.NoShrink(true),
+			s.Font("monospace"), s.FontSize(metaSize(app)), s.SingleLine(true), s.NoShrink(true),
 			s.TextColor(func() s.Color { return roleColor(app.Palette.Get(), st.role) }),
 		)
 	}
@@ -372,14 +372,14 @@ func diffBox(app *state.App, cs *cardState, slot string, spec diffSpec) {
 
 func sectionLabel(app *state.App, text string) {
 	ui.Text(text).Style(
-		s.PaddingTop(4), s.FontSize(12), s.FontWeight(s.Medium),
+		s.PaddingTop(4), s.FontSize(metaSize(app)), s.FontWeight(s.Medium),
 		s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 	)
 }
 
 func caption(app *state.App, text string) {
 	ui.Text(text).Style(
-		s.Font("monospace"), s.FontSize(12), s.SingleLine(true),
+		s.Font("monospace"), s.FontSize(metaSize(app)), s.SingleLine(true),
 		s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 	)
 }
@@ -389,7 +389,39 @@ func outputBox(app *state.App, cs *cardState, t feature.ToolData, info toolInfo)
 	if strings.TrimSpace(out) == "" {
 		return
 	}
-	codeBox(app, cs, "out", out, i18n.Peek("toolcard.outputLabel"))
+	lines := strings.Split(strings.TrimRight(out, "\n"), "\n")
+	if len(lines) <= 8 {
+		codeBox(app, cs, "out", out, i18n.Peek("toolcard.outputLabel"))
+		return
+	}
+	expanded := ui.NewSignal(false)
+	more := len(lines) - 8
+	ui.Column().Style(s.Width(s.Fill), s.Gap(4)).Children(func() {
+		ui.Show(func() bool { return !expanded.Get() }, func() {
+			ui.Text(fmt.Sprintf(i18n.Peek("toolcard.moreLines"), more)).Style(
+				s.Font("monospace"), s.FontSize(metaSize(app)),
+				s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+			)
+			codeBox(app, cs, "out-tail", strings.Join(lines[more:], "\n"), i18n.Peek("toolcard.outputLabel"))
+		}, func() {
+			codeBox(app, cs, "out", out, i18n.Peek("toolcard.outputLabel"))
+		})
+		label := func() string {
+			if expanded.Get() {
+				return i18n.Peek("toolcard.collapseLines")
+			}
+			return fmt.Sprintf(i18n.Peek("toolcard.showAllLines"), len(lines))
+		}
+		ui.Button("").Key("toolcard-output-toggle:"+t.CallID).Label(label).
+			OnClick(func() { expanded.Set(!expanded.Get()) }).
+			Style(s.Height(24), s.Padding(0, 8), s.Radius(6), s.Align(s.Center)).
+			Children(func() {
+				ui.Text(label).Style(
+					s.FontSize(metaSize(app)),
+					s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+				)
+			})
+	})
 }
 
 func bashDetail(app *state.App, cs *cardState, t feature.ToolData, info toolInfo) {
@@ -434,11 +466,11 @@ func editDetail(app *state.App, cs *cardState, t feature.ToolData, info toolInfo
 		if spec.CutRange != "" {
 			ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center)).Children(func() {
 				ui.Text("−").Style(
-					s.Font("monospace"), s.FontSize(12),
+					s.Font("monospace"), s.FontSize(metaSize(app)),
 					s.TextColor(func() s.Color { return app.Palette.Get().DiffRemoved }),
 				)
 				ui.Text(fmt.Sprintf(i18n.Peek("toolcard.cutLines"), spec.CutRange)).Style(
-					s.Font("monospace"), s.FontSize(12),
+					s.Font("monospace"), s.FontSize(metaSize(app)),
 					s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 				)
 			})
@@ -496,7 +528,7 @@ func renderTodoItem(app *state.App, item todoItem) {
 			}
 		})
 		ui.Text(item.Text).Style(
-			s.FontSize(12), s.Grow(1), s.MinWidth(0),
+			s.FontSize(metaSize(app)), s.Grow(1), s.MinWidth(0),
 			s.Strikethrough(item.Status == "done"),
 			s.TextColor(func() s.Color {
 				p := app.Palette.Get()
@@ -525,12 +557,12 @@ func agentDetail(app *state.App, cs *cardState, t feature.ToolData, info toolInf
 			ui.Row().Style(s.Width(s.Fill), s.Gap(6), s.Align(s.Center)).Children(func() {
 				markSlot(func() {
 					ui.Text("•").Style(
-						s.Font("monospace"), s.FontSize(12),
+						s.Font("monospace"), s.FontSize(metaSize(app)),
 						s.TextColor(func() s.Color { return app.Palette.Get().Accent }),
 					)
 				})
 				ui.Text(text).Style(
-					s.FontSize(12), s.Grow(1), s.MinWidth(0),
+					s.FontSize(metaSize(app)), s.Grow(1), s.MinWidth(0),
 					s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 				)
 			})

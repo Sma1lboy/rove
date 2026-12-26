@@ -460,3 +460,46 @@ func TestManyCardsScrollSmoothly(t *testing.T) {
 		t.Fatalf("last card not reachable: %q", tt.Texts())
 	}
 }
+
+func TestLongToolOutputExpands(t *testing.T) {
+	i18n.Set("zh")
+	app := testApp(t)
+	lines := make([]string, 12)
+	for i := range lines {
+		lines[i] = fmt.Sprintf("line %d", i+1)
+	}
+	data := feature.ToolData{
+		CallID: "long-out",
+		Name:   "Bash",
+		Input:  raw(t, map[string]any{"command": "seq 12"}),
+		Output: strings.Join(lines, "\n"),
+	}
+	tt := ui.NewTester(func() { view(app, data) }, 760, 500)
+	if err := tt.Click("Bash seq 12"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !tt.HasText("… 还有 4 行") {
+		t.Fatalf("long output hint missing: %q", tt.Texts())
+	}
+	if err := tt.Click("展开全部 12 行"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if tt.HasText("… 还有 4 行") {
+		t.Fatalf("long output hint stayed after expand: %q", tt.Texts())
+	}
+	if !tt.HasText("收起") {
+		t.Fatalf("collapse action missing: %q", tt.Texts())
+	}
+	if cs := cardFor(app, "long-out"); cs.texts["out"] == nil || cs.texts["out-tail"] == nil {
+		t.Fatalf("expanded output buffer missing: %+v", cs.texts)
+	}
+	if err := tt.Click("收起"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !tt.HasText("… 还有 4 行") {
+		t.Fatalf("collapsed output hint missing: %q", tt.Texts())
+	}
+}
