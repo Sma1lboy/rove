@@ -35,6 +35,8 @@ Antigravity, Cursor, OpenCode, Gemini CLI, Devin and 15 more appear as soon as t
 
 Sessions show working, done and needs input for most engines ([Activity badges](ENGINES-ACTIVITY.md)).
 
+OMP's own composer opens a large-paste menu at 100 pasted lines and takes the next Enter to choose an option instead of submitting. Messages of 100 or more lines sent to an OMP session are therefore saved under `~/.rove/attachments/` and the engine is handed a short reference to read; the transcript still shows the full message.
+
 ## In this section
 
 - [Pick an engine](ENGINES-PICKING.md): model, effort and permissions

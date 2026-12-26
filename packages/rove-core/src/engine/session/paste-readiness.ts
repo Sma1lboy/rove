@@ -11,3 +11,7 @@ export function bracketedPasteActive(output: string): boolean {
 export function encodePaste(prompt: string, bracketed: boolean): string {
   return bracketed ? `\x1b[200~${prompt}\x1b[201~` : prompt
 }
+
+export function pastedLineCount(text: string): number {
+  return text.replace(/\r\n?/g, "\n").split("\n").length
+}

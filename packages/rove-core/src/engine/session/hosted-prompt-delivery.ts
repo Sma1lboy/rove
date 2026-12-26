@@ -6,6 +6,7 @@ import {
   type PtyPeekResult,
   TYPED_NOT_SENT,
 } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import { spillPromptText } from "../../lib/node/attachments.ts"
 import { ApiError } from "../../lib/pure/api-error.ts"
 import { sessionProtocol } from "../core/engine-presets.ts"
 import { engineSpec } from "../core/engine-spec.ts"
@@ -15,7 +16,13 @@ import { pasteImages } from "./first-prompt.ts"
 import type { PsSnapshot } from "./foreground.ts"
 import { awaitEngineInput, inputBoxShown, refuseUnclearInput } from "./hosted-screen-readiness.ts"
 import { type HostedSessionRpc, listHostedSessionsOrNull, writeHosted } from "./hosted-session-host.ts"
-import { PASTE_READY_POLL_MS, PASTE_READY_TIMEOUT_MS, bracketedPasteActive, encodePaste } from "./paste-readiness.ts"
+import {
+  PASTE_READY_POLL_MS,
+  PASTE_READY_TIMEOUT_MS,
+  bracketedPasteActive,
+  encodePaste,
+  pastedLineCount,
+} from "./paste-readiness.ts"
 import { type EnginePresence, enginePresence, noEngineMessage } from "./session-engine-presence.ts"
 import { squash, untilTypedTextSeen } from "./typed-text-seen.ts"
 
@@ -66,7 +73,7 @@ async function writeAndConfirm(
   const ready = await awaitPasteReady(rpc, key, { timeoutMs: opts?.pasteReadyTimeoutMs })
   const sent = await writeHostedPrompt(rpc, key, prompt, { ...opts, ready })
   if (!sent) return null
-  const confirmed = await confirmPromptLanded(rpc, key, prompt, sinceOffset)
+  const confirmed = await confirmPromptLanded(rpc, key, sent.sent, sinceOffset)
   return { bytes: sent.bytes, ready, confirmed }
 }
 
@@ -162,19 +169,24 @@ export async function writeHostedPrompt(
   key: string,
   prompt: string,
   opts?: HostedPromptDeliveryOpts & { readonly ready?: boolean },
-): Promise<{ readonly bytes: number } | null> {
+): Promise<{ readonly bytes: number; readonly sent: string } | null> {
   const bracketed = opts?.ready ?? (await awaitPasteReady(rpc, key))
   const engine = engineWatch(rpc, key, opts ?? {})
   const vendor = await engine.learnVendor()
   const capabilities = vendor ? engineSpec(vendor).capabilities : undefined
-  const prepared = capabilities?.preparePromptSubmission?.(prompt)
-  const data = encodePaste(prepared ?? prompt, bracketed)
-  let bytes = prompt ? Buffer.byteLength(data) : 0
+  const prepared = capabilities?.preparePromptSubmission?.(prompt) ?? prompt
   await awaitEngineInput(rpc, key, vendor, { engineUp: engine.up })
   return withDeliveryLock(key, async () => {
     await awaitEngineInput(rpc, key, vendor, { engineUp: engine.up, timeoutMs: 0 })
     await engine.requireUp(false)
     if (opts?.guarded) await refuseUnclearInput(rpc, key, vendor, bracketed)
+    const menuLines = capabilities?.pasteMenuLines
+    const sent =
+      prepared && menuLines !== undefined && pastedLineCount(prepared) >= menuLines
+        ? spillPromptText(prepared)
+        : prepared
+    const data = encodePaste(sent, bracketed)
+    let bytes = sent ? Buffer.byteLength(data) : 0
     if (opts?.images?.length) {
       if (!bracketed || capabilities?.firstPromptImages?.kind !== "paste")
         throw new Error("Engine not ready for image paste")
@@ -183,13 +195,13 @@ export async function writeHostedPrompt(
     }
     const plain = bracketed && !opts?.images?.length
     const before = plain ? (await listHostedSessionsOrNull(rpc))?.find((row) => row.key === key)?.totalBytes : undefined
-    const typed = prompt ? await typeInto(rpc, key, data, Boolean(opts?.images?.length)) : undefined
+    const typed = sent ? await typeInto(rpc, key, data, Boolean(opts?.images?.length)) : undefined
     if (typed === false) return null
-    await untilTypedTextSeen(rpc, key, prompt, before)
+    await untilTypedTextSeen(rpc, key, sent, before)
     if (typed === undefined && (await rpc.request<PtyPeekResult>("pty.peek", { key })).alive === false) return null
     await engine.requireUp(true)
-    const sent = await typeInto(rpc, key, `${capabilities?.beforePromptSubmit ?? ""}\r`, true)
-    return sent === false ? null : { bytes }
+    const entered = await typeInto(rpc, key, `${capabilities?.beforePromptSubmit ?? ""}\r`, true)
+    return entered === false ? null : { bytes, sent }
   })
 }
 

@@ -1,5 +1,6 @@
 import type { ContentBlock } from "@sma1lboy/rove-core/types/content.ts"
 import type { EngineHistory, EngineUsageSnapshot, Message } from "@sma1lboy/rove-core/types/engine.ts"
+import { expandSpilledPrompt } from "../../../lib/node/attachments.ts"
 import { isJsonlLineWithinBound } from "../../history/file-bounds"
 import { createAppendParseCache, sortByTimestamp } from "../../history/history-cache"
 import type { JsonlFold } from "../../history/history-window.ts"
@@ -73,13 +74,17 @@ function foldChunk(chunk: string, prev: PiParseState, sessionId: string): PiPars
           ]
         : normalizePiContent(m.content)
     if (blocks.length === 0) continue
+    const content =
+      role === "user"
+        ? blocks.map((block) => (block.type === "text" ? { ...block, text: expandSpilledPrompt(block.text) } : block))
+        : blocks
 
     const usageSnapshot = role === "assistant" ? usageFromMessage(m) : undefined
     if (usageSnapshot) usage = usageSnapshot
     if (!messages) messages = [...prev.messages]
     messages.push({
       role,
-      blocks,
+      blocks: content,
       timestamp: timestampOf(entry, m),
       sessionId,
       ...(usageSnapshot ? { usage: usageSnapshot } : {}),
