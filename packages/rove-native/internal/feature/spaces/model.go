@@ -61,7 +61,7 @@ func Register(r *feature.Registry) {
 	})
 	r.AddCommand(feature.Command{
 		ID:       "spaces.open",
-		Title:    func() string { return i18n.T("spaces.name") },
+		Title:    func() string { return i18n.Peek("spaces.name") },
 		Keywords: "space spaces 空间",
 		Run: func(app *state.App) {
 			m := modelFor(app)

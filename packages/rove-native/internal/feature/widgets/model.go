@@ -59,13 +59,13 @@ func modelFor(app *state.App) *Model {
 func Register(r *feature.Registry) {
 	r.AddPage(feature.Page{
 		ID:    "widgets",
-		Title: func() string { return i18n.T("widgets.pageTitle") },
+		Title: func() string { return i18n.Peek("widgets.pageTitle") },
 		Icon:  "apps",
 		View:  func(app *state.App, _ *feature.Registry) { pageView(app, modelFor(app)) },
 	})
 	r.AddCommand(feature.Command{
 		ID:       "widgets.open",
-		Title:    func() string { return i18n.T("widgets.pageTitle") },
+		Title:    func() string { return i18n.Peek("widgets.pageTitle") },
 		Keywords: "widgets iphone 小组件",
 		Run:      func(app *state.App) { app.Page.Set("widgets") },
 	})
