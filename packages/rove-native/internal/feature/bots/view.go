@@ -18,7 +18,7 @@ import (
 func Register(r *feature.Registry) {
 	r.AddPage(feature.Page{
 		ID:    "bots",
-		Title: func() string { return i18n.T("bots.pageTitle") },
+		Title: func() string { return i18n.Peek("bots.pageTitle") },
 		Icon:  "robot",
 		View:  View,
 	})
@@ -312,7 +312,7 @@ func botDetailView(app *state.App, m *Model, id string) {
 		return
 	}
 	ui.Row().Style(
-		s.Width(s.Fill), s.MinHeight(54), s.Padding(10, 16), s.Gap(8), s.Align(s.Center),
+		s.Width(s.Fill), s.MinHeight(54), s.Padding(10, 24), s.Gap(8), s.Align(s.Center),
 		s.BorderWidth(0, 0, 1, 0), s.BorderColor(app.Palette.Get().LineFaint),
 	).Children(func() {
 		iconButton(app, "bots-back", "chevron-left", i18n.T("bots.back"), nil, func() { m.SelectBot("") })
@@ -409,19 +409,22 @@ func detailHero(app *state.App, m *Model, bot Task, asks int) {
 	ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Wrap(true), s.Align(s.Center)).Children(func() {
 		pill(app, "bots-conv-new", i18n.T("bots.newConversation"), false, nil, func() { m.OpenNewConv(bot) })
 		pill(app, "bots-rename", i18n.T("bots.rename"), false, nil, func() { m.StartRename(bot) })
-		pill(app, "bots-look", i18n.T("bots.faceEdit"), false, func() bool { return m.LookOpen.Peek() }, func() {
-			m.LookOpen.Set(!m.LookOpen.Peek())
+		lookOpen := m.LookOpen.Peek()
+		pill(app, "bots-look", i18n.T("bots.faceEdit"), lookOpen, nil, func() {
+			m.LookOpen.Set(!lookOpen)
 		})
-		pill(app, "bots-files", i18n.T("bots.files"), false, func() bool { return m.FilesOpen.Peek() }, func() {
-			open := !m.FilesOpen.Peek()
+		filesOpen := m.FilesOpen.Peek()
+		pill(app, "bots-files", i18n.T("bots.files"), filesOpen, nil, func() {
+			open := !filesOpen
 			m.FilesOpen.Set(open)
 			if open {
 				m.FileEdit.Set("")
 				m.LoadFiles(bot.ID)
 			}
 		})
-		pill(app, "bots-sessions", i18n.T("bots.sessions"), false, func() bool { return m.SessionsOpen.Peek() }, func() {
-			open := !m.SessionsOpen.Peek()
+		sessionsOpen := m.SessionsOpen.Peek()
+		pill(app, "bots-sessions", i18n.T("bots.sessions"), sessionsOpen, nil, func() {
+			open := !sessionsOpen
 			m.SessionsOpen.Set(open)
 			if open {
 				m.LoadSessions(bot.ID)
@@ -607,8 +610,13 @@ func engineSection(app *state.App, m *Model, bot Task) {
 			e := eng
 			active := cur == e
 			pill(app, "bots-engine:"+e, engineLabel(e), active, func() bool {
-				return active || m.BusyPeek("engine:"+bot.ID)
-			}, func() { m.SetEngine(bot.ID, e) })
+				return m.BusyPeek("engine:" + bot.ID)
+			}, func() {
+				if active {
+					return
+				}
+				m.SetEngine(bot.ID, e)
+			})
 		}
 		if len(engineChoices(m, bot)) == 0 {
 			ui.Text(func() string { return i18n.T("bots.noEngines") }).Style(
@@ -784,7 +792,7 @@ func sessionsSection(app *state.App, m *Model, bot Task) {
 
 func newBotView(app *state.App, m *Model) {
 	ui.Row().Style(
-		s.Width(s.Fill), s.MinHeight(54), s.Padding(10, 16), s.Gap(8), s.Align(s.Center),
+		s.Width(s.Fill), s.MinHeight(54), s.Padding(10, 24), s.Gap(8), s.Align(s.Center),
 		s.BorderWidth(0, 0, 1, 0), s.BorderColor(app.Palette.Get().LineFaint),
 	).Children(func() {
 		iconButton(app, "bots-new-back", "chevron-left", i18n.T("bots.back"), nil, func() { m.CloseNewForm() })

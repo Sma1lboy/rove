@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -224,6 +225,7 @@ type Model struct {
 	mu           sync.Mutex
 	inFlight     map[string]bool
 	onceFor      map[string]string
+	onceSeq      uint64
 	lastFP       string
 	drafts       map[string]*ui.Signal[string]
 	ctx          *ui.Context
@@ -367,6 +369,25 @@ func newTestModel(app *state.App, request func(context.Context, string, any, any
 	m.noFetch = true
 	m.inline = true
 	return m
+}
+
+func (m *Model) onceToken(key, text string) string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	k := key + "\x00" + text
+	if v, ok := m.onceFor[k]; ok {
+		return v
+	}
+	m.onceSeq++
+	v := "bots-" + strconv.FormatUint(m.onceSeq, 10)
+	m.onceFor[k] = v
+	return v
+}
+
+func (m *Model) clearOnce(key, text string) {
+	m.mu.Lock()
+	delete(m.onceFor, key+"\x00"+text)
+	m.mu.Unlock()
 }
 
 func (m *Model) do(ctx context.Context, op string, args any, out any) error {

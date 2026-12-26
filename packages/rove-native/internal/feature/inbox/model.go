@@ -304,6 +304,27 @@ func newModel(app *state.App) *Model {
 	app.Client.On("tasks.patch", func(json.RawMessage) {
 		go m.refresh()
 	})
+	app.Client.On("tabs", func(raw json.RawMessage) {
+		var ev struct {
+			TaskIDs []string `json:"taskIds"`
+		}
+		if json.Unmarshal(raw, &ev) != nil {
+			return
+		}
+		app.Post(func() {
+			next := maps.Clone(m.Tabs.Peek())
+			if next == nil {
+				next = map[string][]Tab{}
+			}
+			for _, id := range ev.TaskIDs {
+				delete(next, id)
+			}
+			m.Tabs.Set(next)
+			if !m.noFetch {
+				go m.fetchTabs(m.Payload.Peek())
+			}
+		})
+	})
 	app.Client.OnOpen(func() { go m.refresh() })
 	return m
 }
@@ -335,15 +356,15 @@ func (m *Model) toast(kind, msg string) {
 	m.post(func() { m.toastNow(kind, msg) })
 }
 
-func (m *Model) toastActionNow(kind, msg, action string, run func(), id string) {
+func (m *Model) toastActionNow(kind, msg, action string, run func(), id string, timeout time.Duration) {
 	if m.ctx == nil {
 		return
 	}
-	m.ctx.AddToast(ui.Toast{ID: id, Type: kind, Title: msg, Action: action, OnAction: run, Timeout: 8 * time.Second})
+	m.ctx.AddToast(ui.Toast{ID: id, Type: kind, Title: msg, Action: action, OnAction: run, Timeout: timeout})
 }
 
 func (m *Model) toastAction(kind, msg, action string, run func(), id string) {
-	m.post(func() { m.toastActionNow(kind, msg, action, run, id) })
+	m.post(func() { m.toastActionNow(kind, msg, action, run, id, 8*time.Second) })
 }
 
 func (m *Model) refresh() {
@@ -827,7 +848,7 @@ func (m *Model) skipAsync(ids []string) {
 					})
 				}()
 			}
-			m.toastActionNow("info", i18n.Peek("inbox.skipped"), i18n.Peek("inbox.undo"), undo, "inbox-skip-"+strings.Join(ids, ","))
+			m.toastActionNow("info", i18n.Peek("inbox.skipped"), i18n.Peek("inbox.undo"), undo, "inbox-skip-"+strings.Join(ids, ","), 8*time.Second)
 		})
 	}()
 }
@@ -887,7 +908,7 @@ func (m *Model) HandleAll(cards []Card) {
 		m.setFlag(m.Handled, episodeID(c), true)
 	}
 	msg := fmt.Sprintf(i18n.Peek("inbox.ackedAll"), len(clearable))
-	m.toastActionNow("success", msg, i18n.Peek("inbox.undo"), func() { m.UndoHandleAll(token) }, "inbox-handle-all")
+	m.toastActionNow("success", msg, i18n.Peek("inbox.undo"), func() { m.UndoHandleAll(token) }, "inbox-handle-all", handleAllDelay)
 	m.heldCancel = m.clock.after(handleAllDelay, func() {
 		m.post(func() {
 			if m.heldToken != token {
@@ -916,6 +937,9 @@ func (m *Model) UndoHandleAll(token int) {
 }
 
 func (m *Model) settleHeld() {
+	if m.ctx != nil {
+		m.ctx.CloseToast("inbox-handle-all")
+	}
 	cards := m.heldCards
 	m.heldCards = nil
 	if m.heldCancel != nil {

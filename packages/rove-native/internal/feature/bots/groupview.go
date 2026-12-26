@@ -9,12 +9,40 @@ import (
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/markdown"
 
 	"rove-native/internal/avatar"
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
 	"rove-native/internal/state"
+	"rove-native/internal/theme"
 )
+
+func groupMD(app *state.App) *markdown.Options {
+	pal := app.Palettes.Peek()
+	th := theme.MarkdownTheme(pal.Light, pal.Dark)
+	th.FontSize = 13
+	th.LineHeight = 1.5
+	th.Text = s.LightDark(pal.Light.Ink, pal.Dark.Ink)
+	th.Strong = th.Text
+	th.Muted = s.LightDark(pal.Light.LineActive, pal.Dark.LineActive)
+	th.Link = s.LightDark(pal.Light.Accent, pal.Dark.Accent)
+	th.QuoteText = s.LightDark(pal.Light.Muted, pal.Dark.Muted)
+	th.StrongWeight = s.Bold
+	th.LinkWeight = 0
+	th.LinkUnderline = true
+	th.BlockSpacing = 8.0 / 13.0
+	th.ItemSpacing = 2.0 / 13.0
+	th.ListIndent = 24.0 / 13.0
+	th.TableBorder = s.LightDark(pal.Light.Line, pal.Dark.Line)
+	th.TableHeader = s.LightDark(pal.Light.Inset, pal.Dark.Inset)
+	th.CodeBackground = s.LightDark(pal.Light.Inset, pal.Dark.Inset)
+	th.CodeBlockBackground = th.CodeBackground
+	th.CodeBlockBorder = th.TableBorder
+	th.CodeBlockPadding = 8.0 / 13.0
+	th.CodeBlockRadius = 6
+	return &markdown.Options{Theme: th}
+}
 
 func groupsTab(app *state.App, m *Model, p Payload, now float64) {
 	_ = m.GroupsLoaded.Get()
@@ -191,7 +219,7 @@ func groupFormView(app *state.App, m *Model) {
 		title = i18n.T("bots.editGroup")
 	}
 	ui.Row().Style(
-		s.Width(s.Fill), s.MinHeight(54), s.Padding(10, 16), s.Gap(8), s.Align(s.Center),
+		s.Width(s.Fill), s.MinHeight(54), s.Padding(10, 24), s.Gap(8), s.Align(s.Center),
 		s.BorderWidth(0, 0, 1, 0), s.BorderColor(app.Palette.Get().LineFaint),
 	).Children(func() {
 		iconButton(app, "group-form-back", "chevron-left", i18n.T("bots.back"), nil, func() { m.CloseGroupForm() })
@@ -305,7 +333,7 @@ func groupFormView(app *state.App, m *Model) {
 func groupChatView(app *state.App, m *Model, id string) {
 	groupHeader(app, m, id)
 	ui.Row().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
-		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.MinHeight(0)).Children(func() {
+		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.MinHeight(0), s.Height(s.Fill)).Children(func() {
 			groupThreadList(app, m, id)
 			groupQueue(app, m, id)
 			groupComposer(app, m, id)
@@ -318,7 +346,7 @@ func groupChatView(app *state.App, m *Model, id string) {
 
 func groupHeader(app *state.App, m *Model, id string) {
 	ui.Row().Style(
-		s.Width(s.Fill), s.MinHeight(54), s.Padding(10, 16), s.Gap(8), s.Align(s.Center),
+		s.Width(s.Fill), s.MinHeight(54), s.Padding(10, 24), s.Gap(8), s.Align(s.Center),
 		s.BorderWidth(0, 0, 1, 0), s.BorderColor(app.Palette.Get().LineFaint),
 	).Children(func() {
 		iconButton(app, "group-back", "chevron-left", i18n.T("bots.backToList"), nil, func() { m.CloseGroup() })
@@ -343,23 +371,16 @@ func groupHeader(app *state.App, m *Model, id string) {
 				}
 				return sub
 			}).Style(s.FontSize(12), s.SingleLine(true), s.TextColor(app.Palette.Get().Muted))
-			ui.Row().Style(s.Gap(4), s.Align(s.Center)).Children(func() {
-				ui.Dynamic(func() {
-					_ = m.Thread.Get()
-					_ = m.LookRev.Get()
-					th := m.Thread.Peek()
+			ui.Dynamic(func() {
+				_ = m.Thread.Get()
+				_ = m.LookRev.Get()
+				th := m.Thread.Peek()
+				ui.Row().Style(s.Gap(2), s.Align(s.Center)).Children(func() {
 					for _, mem := range th.Group.Members {
 						ui.Box().Style(s.Width(18), s.Height(18)).Children(func() {
 							memberAvatar(app, m, mem, 18, false)
 						})
 					}
-					line := fmt.Sprintf(i18n.T("bots.groupSub"), len(th.Group.Members))
-					if th.Group.Writing {
-						line += " · " + i18n.T("bots.groupTyping")
-					} else if threadBusy(th) {
-						line += " · " + i18n.T("bots.groupWorking")
-					}
-					ui.Text(line).Style(s.FontSize(12), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }))
 				})
 			})
 		})
@@ -468,10 +489,7 @@ func turnRow(app *state.App, m *Model, groupID string, group BotGroup, turn Grou
 					s.Padding(8, 14), s.Radius(12),
 					s.Background(func() s.Color { return app.Palette.Get().Inset }),
 				).Children(func() {
-					ui.Text(turn.Text).Style(
-						s.FontSize(13), s.LineHeight(1.5), s.Wrap(true),
-						s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
-					)
+					markdown.View(func() string { return turn.Text }, groupMD(app))
 				})
 				if len(turn.Files) > 0 {
 					names := make([]string, 0, len(turn.Files))
@@ -511,10 +529,7 @@ func turnRow(app *state.App, m *Model, groupID string, group BotGroup, turn Grou
 						s.Width(s.Fill), s.Padding(8, 14), s.Radius(12),
 						s.Background(func() s.Color { return app.Palette.Get().Inset }),
 					).Children(func() {
-						ui.Text(turn.Text).Selectable().Style(
-							s.FontSize(13), s.LineHeight(1.5), s.Wrap(true),
-							s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
-						)
+						markdown.View(func() string { return turn.Text }, groupMD(app))
 					})
 				}
 			})
@@ -561,10 +576,7 @@ func replyBody(app *state.App, m *Model, groupID string, turn GroupTurn, reply G
 	switch reply.State {
 	case "done":
 		if reply.Text != "" {
-			ui.Text(reply.Text).Selectable().Style(
-				s.FontSize(13), s.LineHeight(1.5), s.Wrap(true),
-				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
-			)
+			markdown.View(func() string { return reply.Text }, groupMD(app))
 			ui.Row().Style(s.Gap(4), s.Align(s.Center)).Children(func() {
 				linkButton(app, "group-handoff:"+ref, i18n.T("bots.handoff"), func() {
 					m.OpenHandoff(HandoffSource{From: ref, Text: reply.Text})
@@ -573,10 +585,9 @@ func replyBody(app *state.App, m *Model, groupID string, turn GroupTurn, reply G
 		}
 	case "pending":
 		if reply.Partial != "" {
-			ui.Text(reply.Partial).Style(
-				s.FontSize(13), s.LineHeight(1.5), s.Wrap(true),
-				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
-			)
+			ui.Column().Style(s.Width(s.Fill), s.Opacity(0.75)).Children(func() {
+				markdown.View(func() string { return reply.Partial }, groupMD(app))
+			})
 		}
 	case "silent":
 		text := i18n.T("bots.replySilent")
@@ -880,14 +891,16 @@ func groupComposer(app *state.App, m *Model, id string) {
 				ui.Show(func() bool {
 					return groupBusy(m.Thread.Get().Turn)
 				}, func() {
-					th := m.Thread.Peek()
-					seq := 0
-					if th.Turn != nil {
-						seq = th.Turn.Seq
-					}
 					pill(app, "group-stop", i18n.T("bots.stop"), false, func() bool {
 						return m.BusyPeek("group-stop:" + id)
-					}, func() { m.StopGroup(id, seq) })
+					}, func() {
+						th := m.Thread.Peek()
+						seq := 0
+						if th.Turn != nil {
+							seq = th.Turn.Seq
+						}
+						m.StopGroup(id, seq)
+					})
 				}, func() {})
 				pill(app, "group-send", i18n.T("bots.send"), true, func() bool {
 					return m.BusyPeek("group-send:"+id) || strings.TrimSpace(sig.Get()) == ""
@@ -1058,7 +1071,7 @@ func boardPane(app *state.App, m *Model, id string) {
 		textInput(app, m.BoardAddURL, "board-add-url", i18n.T("bots.boardUrl"), "https://…", nil)
 	}
 	pill(app, "board-add", i18n.T("bots.boardAdd"), true, func() bool {
-		return m.BusyPeek("board-add:"+id) || strings.TrimSpace(m.BoardAddText.Peek()) == ""
+		return m.BusyPeek("board-add:"+id) || strings.TrimSpace(m.BoardAddText.Get()) == ""
 	}, func() { m.BoardAdd(id) })
 	errorLine(app, m.BoardErr.Peek())
 	groups := boardGroups(board)
@@ -1143,7 +1156,7 @@ func searchPane(app *state.App, m *Model, id string) {
 		func() { m.SearchGroup(id) })
 	ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
 		pill(app, "group-search-run", i18n.T("bots.sideSearch"), true, func() bool {
-			return m.BusyPeek("search:"+id) || strings.TrimSpace(m.SearchQuery.Peek()) == ""
+			return m.BusyPeek("search:"+id) || strings.TrimSpace(m.SearchQuery.Get()) == ""
 		}, func() { m.SearchGroup(id) })
 		ui.Text(func() string { return i18n.T("bots.searchNote") }).Style(
 			s.FontSize(11), s.Grow(1), s.Wrap(true), s.TextColor(app.Palette.Get().Subtle),
@@ -1284,7 +1297,7 @@ func handoffPane(app *state.App, m *Model, id string) {
 		}, func() { m.HandoffSend(id) })
 	} else if m.HandoffDone.Peek() == "" {
 		pill(app, "handoff-preview", i18n.T("bots.handoffPreview"), true, func() bool {
-			return m.BusyPeek("handoff:"+id) || strings.TrimSpace(m.HandoffTarget.Peek()) == ""
+			return m.BusyPeek("handoff:"+id) || strings.TrimSpace(m.HandoffTarget.Get()) == ""
 		}, func() { m.HandoffDry(id) })
 	}
 	errorLine(app, m.HandoffErr.Peek())

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
+	"reflect"
 	"sort"
 	"strings"
 	"time"
@@ -244,24 +245,26 @@ func (m *Model) refreshGroups() {
 	if !m.app.IsOpen() {
 		return
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-	defer cancel()
-	var reply struct {
-		Groups []BotGroup `json:"groups"`
-	}
-	err := m.do(ctx, "bots.groups", map[string]any{}, &reply)
-	m.post(func() {
-		if err != nil {
-			m.GroupsErr.Set(errorText(err))
-			if !m.GroupsLoaded.Peek() {
-				m.GroupsLoaded.Set(true)
-			}
-			return
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+		var reply struct {
+			Groups []BotGroup `json:"groups"`
 		}
-		m.GroupsErr.Set("")
-		m.GroupsLoaded.Set(true)
-		m.GroupList.Set(reply.Groups)
-	})
+		err := m.do(ctx, "bots.groups", map[string]any{}, &reply)
+		m.post(func() {
+			if err != nil {
+				m.GroupsErr.Set(errorText(err))
+				if !m.GroupsLoaded.Peek() {
+					m.GroupsLoaded.Set(true)
+				}
+				return
+			}
+			m.GroupsErr.Set("")
+			m.GroupsLoaded.Set(true)
+			m.GroupList.Set(reply.Groups)
+		})
+	}()
 }
 
 func (m *Model) findGroup(id string) (BotGroup, bool) {
@@ -279,6 +282,7 @@ func (m *Model) OpenGroup(id string) {
 	m.SideTab.Set("members")
 	m.History.Set(nil)
 	m.Thread.Set(GroupThread{})
+	m.Board.Set(GroupBoard{})
 	m.Around.Set(GroupAround{})
 	m.SearchResult.Set(GroupFound{})
 	m.SearchErr.Set("")
@@ -287,6 +291,13 @@ func (m *Model) OpenGroup(id string) {
 	m.setHandoffSource(HandoffSource{})
 	m.loadGroup(id, true)
 	m.StartGroupPoll(id)
+}
+
+func setThreadIfChanged(m *Model, th GroupThread) {
+	if reflect.DeepEqual(m.Thread.Peek(), th) {
+		return
+	}
+	m.Thread.Set(th)
 }
 
 func (m *Model) CloseGroup() {
@@ -316,7 +327,7 @@ func (m *Model) loadGroup(id string, withHistory bool) {
 				return
 			}
 			m.GroupsErr.Set("")
-			m.Thread.Set(th)
+			setThreadIfChanged(m, th)
 		})
 		if withHistory && th.Group.Seq > 1 {
 			before := th.Group.Seq
@@ -415,7 +426,7 @@ func (m *Model) pollGroup(id string, gen int, delay time.Duration) {
 			return
 		}
 		old := m.Thread.Peek()
-		m.Thread.Set(th)
+		setThreadIfChanged(m, th)
 		if old.Turn != nil && th.Turn != nil && old.Turn.Seq != th.Turn.Seq && th.Turn.Seq > 0 {
 			m.loadBoard(id)
 		}
@@ -462,10 +473,11 @@ func (m *Model) SendGroup(id, text string, updated int64, replyTo string) {
 	}
 	m.setBusy(key, true)
 	draftKey := groupDraftKey(id)
+	once := m.onceToken(draftKey, text)
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 		defer cancel()
-		args := map[string]any{"id": id, "updated": updated, "text": text, "queue": true}
+		args := map[string]any{"id": id, "updated": updated, "text": text, "queue": true, "once": once}
 		if replyTo != "" {
 			args["replyTo"] = replyTo
 		}
@@ -479,6 +491,7 @@ func (m *Model) SendGroup(id, text string, updated int64, replyTo string) {
 				return
 			}
 			m.GroupErr.Set("")
+			m.clearOnce(draftKey, text)
 			sig := m.draft(draftKey)
 			if strings.TrimSpace(sig.Peek()) == text {
 				sig.Set("")

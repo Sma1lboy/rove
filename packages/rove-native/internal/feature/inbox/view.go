@@ -19,7 +19,7 @@ import (
 func Register(r *feature.Registry) {
 	r.AddPage(feature.Page{
 		ID:    "inbox",
-		Title: func() string { return i18n.T("inbox.title") },
+		Title: func() string { return i18n.Peek("inbox.title") },
 		Icon:  "inbox",
 		View:  View,
 	})
@@ -183,7 +183,6 @@ func body(app *state.App, m *Model) {
 	_ = m.Cursor.Get()
 	_ = m.Chosen.Get()
 	_ = m.GatePick.Get()
-	_ = m.GateLookOpen.Get()
 	_ = m.LookRev.Get()
 	confirmBar(app, m)
 	cards := m.VisibleCards()
@@ -798,8 +797,6 @@ func optionLabel(gate Gate, key string) string {
 }
 
 func gateCard(app *state.App, m *Model, gate Gate) {
-	p := app.Palette.Get()
-	openLook := m.GateLookOpen.Get() == gate.ID
 	chosen := m.Chosen.Get()[gate.ID]
 	answer := m.Answered.Get()[gate.ID]
 	var skips []string
@@ -826,31 +823,6 @@ func gateCard(app *state.App, m *Model, gate Gate) {
 				s.FontSize(12), s.LineHeight(1.45), s.Padding(0, 0, 0, 8), s.Grow(1), s.Wrap(true),
 				s.TextColor(app.Palette.Get().Muted),
 			)
-		})
-	}
-	look, hasLook := m.CurrentLook(gate)
-	if hasLook {
-		ui.Column().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
-			ui.Row().Style(s.Width(s.Fill), s.Gap(10), s.Align(s.Center)).Children(func() {
-				ui.Box().Style(s.Width(44), s.Height(44)).Children(func() {
-					avatar.View(avatar.Props{Repo: "", Look: look, Pose: avatar.Idle, Size: 44, Still: true})
-				})
-				if !answer {
-					label := i18n.T("inbox.faceEdit")
-					linkButton(app, "inbox-gate-face:"+gate.ID, label, func() {
-						if openLook {
-							m.GateLookOpen.Set("")
-						} else {
-							m.GateLookOpen.Set(gate.ID)
-						}
-					}, p.Muted)
-				}
-			})
-			if openLook {
-				avatar.LookPicker(p, "", look, func(next avatar.Look) {
-					m.SetPickedLook(gate.ID, next)
-				})
-			}
 		})
 	}
 	if answer {

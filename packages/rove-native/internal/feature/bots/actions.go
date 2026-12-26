@@ -348,12 +348,19 @@ func (m *Model) CloseFileEdit() {
 	}
 }
 
-func (m *Model) SaveFileSync(ctx context.Context, taskID, name, text string) (*string, error) {
+func (m *Model) fileExpected(taskID, name string) string {
 	key := fileKey(taskID, name)
-	expected := m.fileBase[key]
 	if c, ok := m.fileConflict[key]; ok {
-		expected = c
+		return c
 	}
+	return m.fileBase[key]
+}
+
+func (m *Model) SaveFileSync(ctx context.Context, taskID, name, text string) (*string, error) {
+	return m.saveFileSync(ctx, taskID, name, text, m.fileExpected(taskID, name))
+}
+
+func (m *Model) saveFileSync(ctx context.Context, taskID, name, text, expected string) (*string, error) {
 	var reply struct {
 		Conflict *string `json:"conflict"`
 	}
@@ -375,12 +382,13 @@ func (m *Model) SaveFile(taskID, name string) {
 	}
 	draftKey := "file/" + fileKey(taskID, name)
 	text := m.draft(draftKey).Peek()
+	expected := m.fileExpected(taskID, name)
 	m.setBusy(key, true)
 	m.FileErr.Set("")
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()
-		conflict, err := m.SaveFileSync(ctx, taskID, name, text)
+		conflict, err := m.saveFileSync(ctx, taskID, name, text, expected)
 		m.post(func() {
 			m.release(key)
 			m.setBusy(key, false)
@@ -555,12 +563,14 @@ func (m *Model) CreateChatSync(ctx context.Context, botTaskID string) (string, e
 		m.newConvID = newID
 		m.mu.Unlock()
 	}
+	once := m.onceToken("newconv/"+botTaskID, first)
 	ctx2, cancel := context.WithTimeout(context.Background(), 60*time.Second)
-	err := m.do(ctx2, "tab.send", map[string]any{"taskId": newID, "tabId": "tab-1", "prompt": first}, nil)
+	err := m.do(ctx2, "tab.send", map[string]any{"taskId": newID, "tabId": "tab-1", "prompt": first, "once": once}, nil)
 	cancel()
 	if err != nil {
 		return newID, err
 	}
+	m.clearOnce("newconv/"+botTaskID, first)
 	m.mu.Lock()
 	if m.newConvID == newID {
 		m.newConvID = ""
@@ -592,6 +602,7 @@ func (m *Model) CreateChat(botTaskID string) {
 				return
 			}
 			m.NewConvText.Set("")
+			m.draft("newconv/" + botTaskID).Set("")
 			m.NewConvOpen.Set(false)
 			m.app.Select(id)
 		})

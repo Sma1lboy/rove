@@ -164,10 +164,10 @@ func pageNav(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar])
 		}
 		knownIDs[k.id] = true
 		_ = p
-		label := i18n.T(k.key)
+		label := i18n.Peek(k.key)
 		badge := ""
 		if k.badge {
-			badge = strings.ToUpper(i18n.T("shell.navBeta"))
+			badge = strings.ToUpper(i18n.Peek("shell.navBeta"))
 		}
 		items = append(items, navPage{id: k.id, label: label, icon: k.icon, badge: badge})
 	}
