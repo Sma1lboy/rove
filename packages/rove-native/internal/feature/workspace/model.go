@@ -24,6 +24,7 @@ type Hooks struct {
 	TerminalKeys      func(app *state.App, fn func(mods ui.Modifiers, key ui.Key) bool)
 	TerminalFocusHook func(app *state.App, fn func(taskID, tabID, leafID string))
 	ChatView          func(app *state.App, r *feature.Registry, taskID, tabID string, focused func() bool, onEmpty func())
+	ChatFocus         func(app *state.App, taskID, tabID string)
 }
 
 var (

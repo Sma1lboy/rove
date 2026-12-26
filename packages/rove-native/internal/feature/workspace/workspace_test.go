@@ -267,7 +267,7 @@ func TestWorkspaceTabsSplitChatAndDialogs(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitTester(t, tt, func() bool { return tt.HasText("term:") }, "back to terminal before split")
-	if !m.handleKey(ui.Ctrl, ui.KeyBackslash) {
+	if !m.handleKey(ui.Super, ui.KeyBackslash) {
 		t.Fatal("split shortcut not handled")
 	}
 	waitTester(t, tt, func() bool {
@@ -446,7 +446,7 @@ func TestWorkspaceDragReorderAndLeafRename(t *testing.T) {
 	ts := m.taskState("t1")
 	m.selectTab(ts, "tab-1")
 	waitTester(t, tt, func() bool { return ts.SelTab.Peek() == "tab-1" }, "select Alpha")
-	if !m.handleKey(ui.Ctrl, ui.KeyBackslash) {
+	if !m.handleKey(ui.Super, ui.KeyBackslash) {
 		t.Fatal("split not handled")
 	}
 	waitTester(t, tt, func() bool { return tt.HasText("term:leaf-1") && tt.HasText("term:leaf-2") }, "split panes")

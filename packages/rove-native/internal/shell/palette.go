@@ -11,6 +11,7 @@ import (
 	"rove-native/internal/bridge"
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
+	"rove-native/internal/keys"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -39,24 +40,129 @@ type paletteItem struct {
 }
 
 type paletteRow struct {
-	cmd   feature.Command
-	title string
+	cmd          feature.Command
+	title        string
+	shortcut     string
+	rank         int
+	searchChords []string
 }
 
-func paletteRows(reg *feature.Registry) []paletteRow {
+func commandShortcut(app *state.App, cmd feature.Command) string {
+	store := keys.For(app)
+	if store == nil || len(cmd.Bindings) == 0 {
+		if !cmd.Shortcut.IsZero() {
+			return shortcutLabel(cmd.Shortcut)
+		}
+		return ""
+	}
+	var prefixText string
+	for _, id := range cmd.Bindings {
+		row, ok := store.Row(id)
+		if !ok {
+			continue
+		}
+		if len(row.Keys) > 0 {
+			return keys.FormatChord(row.Keys[0])
+		}
+		if prefixText == "" && len(row.PrefixKeys) > 0 && len(store.Snapshot().Prefix.FirstStrokes) > 0 {
+			prefixText = keys.FormatPrefixChord(store.Snapshot().Prefix.FirstStrokes[0], row.PrefixKeys[0])
+		}
+	}
+	return prefixText
+}
+
+func commandScope(reg *feature.Registry, cmd feature.Command) string {
+	_ = reg
+	for _, id := range cmd.Bindings {
+		for _, binding := range keys.DefaultBindings {
+			if binding.ID == id {
+				return string(binding.Scope)
+			}
+		}
+	}
+	return ""
+}
+
+func paletteRows(app *state.App, reg *feature.Registry) []paletteRow {
 	cmds := reg.Commands()
+	surface := string(keys.CurrentSurface(app, reg))
 	out := make([]paletteRow, 0, len(cmds))
 	for _, cmd := range cmds {
 		if cmd.ID == "shell.command-palette" {
+			continue
+		}
+		if cmd.Live != nil && !cmd.Live(app) {
 			continue
 		}
 		title := cmd.ID
 		if cmd.Title != nil {
 			title = cmd.Title()
 		}
-		out = append(out, paletteRow{cmd: cmd, title: title})
+		scope := commandScope(reg, cmd)
+		rank := 2
+		if scope != "" && scope == surface {
+			rank = 0
+		} else if scope != "" && scope != "global" {
+			rank = 1
+		}
+		var chords []string
+		if store := keys.For(app); store != nil {
+			for _, id := range cmd.Bindings {
+				if row, ok := store.Row(id); ok {
+					for _, chord := range row.Keys {
+						chords = append(chords, chord, keys.FormatChord(chord))
+					}
+					for _, chord := range row.PrefixKeys {
+						chords = append(chords, chord)
+					}
+				}
+			}
+		}
+		out = append(out, paletteRow{cmd: cmd, title: title, shortcut: commandShortcut(app, cmd), rank: rank, searchChords: chords})
 	}
+	slices.SortStableFunc(out, func(a, b paletteRow) int { return cmp.Compare(a.rank, b.rank) })
 	return out
+}
+
+func wordBoundary(text string, at int) bool {
+	if at <= 0 {
+		return true
+	}
+	switch text[at-1] {
+	case ' ', '/', '-', '_', ':', '.':
+		return true
+	}
+	return false
+}
+
+func scoreText(text, term string) (int, bool) {
+	if term == "" {
+		return 0, true
+	}
+	t := strings.ToLower(text)
+	if t == term {
+		return 1000, true
+	}
+	if strings.HasPrefix(t, term) {
+		return 800 - min(len(t)-len(term), 100), true
+	}
+	if at := strings.Index(t, term); at >= 0 {
+		if wordBoundary(t, at) {
+			return 650 - min(at, 100), true
+		}
+		return 450 - min(at, 100), true
+	}
+	query := []rune(term)
+	j := 0
+	for _, r := range t {
+		if r == query[j] {
+			j++
+			if j == len(query) {
+				return 100, true
+			}
+		}
+	}
+	return 0, false
 }
 
 func commandScore(row paletteRow, query string) int {
@@ -66,23 +172,33 @@ func commandScore(row paletteRow, query string) int {
 	}
 	total := 0
 	for _, term := range terms {
-		a, okA := scoreText(row.title, term)
-		b, okB := scoreText(row.cmd.Keywords, term)
-		if !okA && !okB {
+		best := -1
+		try := func(text string) {
+			if text == "" {
+				return
+			}
+			if sc, ok := scoreText(text, term); ok {
+				if sc > best {
+					best = sc
+				}
+			}
+		}
+		try(row.title)
+		try(row.cmd.Keywords)
+		try(row.shortcut)
+		for _, chord := range row.searchChords {
+			try(chord)
+		}
+		if best < 0 {
 			return -1
 		}
-		if !okA {
-			a = b
-		} else if okB && b > a {
-			a = b
-		}
-		total += a
+		total += best
 	}
 	return total
 }
 
-func matchCommandRows(reg *feature.Registry, query string) (rows []paletteRow, best int) {
-	items := paletteRows(reg)
+func matchCommandRows(app *state.App, reg *feature.Registry, query string) (rows []paletteRow, best int) {
+	items := paletteRows(app, reg)
 	if strings.TrimSpace(query) == "" {
 		return items, 0
 	}
@@ -212,11 +328,11 @@ func paletteScore(query, text string) int {
 	return sc
 }
 
-func palettePageItems(reg *feature.Registry, query string) (items []paletteItem, best int) {
+func palettePageItems(app *state.App, reg *feature.Registry, query string) (items []paletteItem, best int) {
 	q := strings.TrimSpace(strings.ToLower(query))
 	def := reg.DefaultPage()
 	for _, p := range reg.Pages() {
-		if p.ID == def || p.ID == "settings" {
+		if p.ID == def || p.ID == "settings" || !p.VisibleFor(app) {
 			continue
 		}
 		title := p.ID
@@ -237,10 +353,10 @@ func palettePageItems(reg *feature.Registry, query string) (items []paletteItem,
 	return items, best
 }
 
-func paletteEntries(reg *feature.Registry, tasks []bridge.TaskRow, selectedID string, query string) []paletteItem {
-	taskItems, bestTask := paletteTaskEntries(tasks, selectedID, query)
-	rows, bestCmd := matchCommandRows(reg, query)
-	pageItems, bestPage := palettePageItems(reg, query)
+func paletteEntries(app *state.App, reg *feature.Registry, query string) []paletteItem {
+	taskItems, bestTask := paletteTaskEntries(app.Tasks.Get(), app.Selected.Get(), query)
+	rows, bestCmd := matchCommandRows(app, reg, query)
+	pageItems, bestPage := palettePageItems(app, reg, query)
 	bestAction := bestCmd
 	if bestPage > bestAction {
 		bestAction = bestPage
@@ -248,7 +364,7 @@ func paletteEntries(reg *feature.Registry, tasks []bridge.TaskRow, selectedID st
 	actions := make([]paletteItem, 0, len(rows)+len(pageItems))
 	for _, r := range rows {
 		actions = append(actions, paletteItem{
-			key: "cmd:" + r.cmd.ID, kind: paletteCommand, title: r.title, shortcut: shortcutLabel(r.cmd.Shortcut), cmd: r.cmd,
+			key: "cmd:" + r.cmd.ID, kind: paletteCommand, title: r.title, shortcut: r.shortcut, cmd: r.cmd,
 		})
 	}
 	actions = append(actions, pageItems...)
@@ -321,33 +437,6 @@ func keyGlyph(key ui.Key) string {
 	return ""
 }
 
-func scoreText(text, term string) (int, bool) {
-	if term == "" {
-		return 0, true
-	}
-	t := strings.ToLower(text)
-	if t == term {
-		return 1000, true
-	}
-	if strings.HasPrefix(t, term) {
-		return 800, true
-	}
-	if at := strings.Index(t, term); at > 0 {
-		return 600 - min(at, 100), true
-	}
-	query := []rune(term)
-	j := 0
-	for _, r := range t {
-		if r == query[j] {
-			j++
-			if j == len(query) {
-				return 100, true
-			}
-		}
-	}
-	return 0, false
-}
-
 func paletteStatusDots(app *state.App, kind string) {
 	ui.Box().Style(s.Width(11), s.Height(11), s.NoShrink(true)).Draw(func(p *ui.Painter, r ui.Rect) {
 		pal := app.Palette.Peek()
@@ -374,7 +463,7 @@ func commandPalette(app *state.App, reg *feature.Registry) {
 	query := ui.NewSignal("")
 	chosen := ui.NewSignal("")
 	var listView *ui.ListElement[paletteItem, string]
-	matches := func() []paletteItem { return paletteEntries(reg, app.Tasks.Get(), app.Selected.Get(), query.Get()) }
+	matches := func() []paletteItem { return paletteEntries(app, reg, query.Get()) }
 	selectable := func(items []paletteItem) []paletteItem {
 		out := make([]paletteItem, 0, len(items))
 		for _, it := range items {
@@ -387,7 +476,7 @@ func commandPalette(app *state.App, reg *feature.Registry) {
 	ui.Watch(app.PaletteOpen.Get, func(open, _ bool) {
 		if open {
 			query.Set("")
-			chosen.Set(firstSelectable(paletteEntries(reg, app.Tasks.Peek(), app.Selected.Peek(), "")))
+			chosen.Set(firstSelectable(paletteEntries(app, reg, "")))
 		} else {
 			query.Set("")
 		}
@@ -396,7 +485,7 @@ func commandPalette(app *state.App, reg *feature.Registry) {
 		if !app.PaletteOpen.Peek() {
 			return
 		}
-		list := paletteEntries(reg, app.Tasks.Peek(), app.Selected.Peek(), q)
+		list := paletteEntries(app, reg, q)
 		chosen.Set(firstSelectable(list))
 		if listView != nil {
 			listView.ScrollTo(0, 0)
@@ -409,7 +498,7 @@ func commandPalette(app *state.App, reg *feature.Registry) {
 		if !app.PaletteOpen.Peek() {
 			return
 		}
-		list := selectable(paletteEntries(reg, app.Tasks.Peek(), app.Selected.Peek(), query.Peek()))
+		list := selectable(paletteEntries(app, reg, query.Peek()))
 		valid := false
 		for _, it := range list {
 			if it.key == chosen.Peek() {
@@ -444,7 +533,7 @@ func commandPalette(app *state.App, reg *feature.Registry) {
 		if key == "" {
 			return
 		}
-		for _, it := range paletteEntries(reg, app.Tasks.Peek(), app.Selected.Peek(), query.Peek()) {
+		for _, it := range paletteEntries(app, reg, query.Peek()) {
 			if it.key == key {
 				pickItem(it)
 				return
@@ -452,7 +541,7 @@ func commandPalette(app *state.App, reg *feature.Registry) {
 		}
 	}
 	step := func(delta int) {
-		items := selectable(paletteEntries(reg, app.Tasks.Peek(), app.Selected.Peek(), query.Peek()))
+		items := selectable(paletteEntries(app, reg, query.Peek()))
 		if len(items) == 0 {
 			return
 		}
@@ -470,7 +559,10 @@ func commandPalette(app *state.App, reg *feature.Registry) {
 				idx = len(items) - 1
 			}
 		} else {
-			idx = min(max(idx+delta, 0), len(items)-1)
+			idx = (idx + delta) % len(items)
+			if idx < 0 {
+				idx += len(items)
+			}
 		}
 		chosen.Set(items[idx].key)
 		if listView != nil {
@@ -522,6 +614,9 @@ func commandPalette(app *state.App, reg *feature.Registry) {
 				input.AutoComplete(ui.AutoCompleteList).HasPopup(ui.PopupListBox).Expanded(true)
 			})
 			inputBox.OnKey(func(k ui.KeyEvent) bool {
+				if input != nil && input.Composing() {
+					return false
+				}
 				if k.Mods != 0 {
 					return false
 				}

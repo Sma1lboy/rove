@@ -10,6 +10,7 @@ import (
 
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
+	"rove-native/internal/keys"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -31,6 +32,7 @@ func Register(r *feature.Registry) {
 		ID:       "panel.files",
 		Title:    func() string { return i18n.T("files.cmdFiles") },
 		Keywords: "files tree panel",
+		Bindings: []string{"workspace.filesToggle"},
 		Run:      togglePanel("files"),
 	})
 	r.AddCommand(feature.Command{
@@ -143,6 +145,7 @@ func filesBody(app *state.App, m *Model, sess *session) {
 					input.Focus()
 				}
 			}
+			keys.SetFocusTarget(app, keys.SurfaceFiles, focusSearch)
 			ui.Show(func() bool { sess.rev.Get(); return sess.fileNotice != "" }, func() {
 				m.fileNoticeRow(app, sess)
 			}, func() {})

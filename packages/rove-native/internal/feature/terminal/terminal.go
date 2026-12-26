@@ -10,6 +10,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/i18n"
+	"rove-native/internal/keys"
 	"rove-native/internal/state"
 )
 
@@ -191,6 +192,7 @@ func (p *pane) body(app *state.App) {
 					s.Grow(1), s.Width(s.Fill), s.Height(s.Fill), s.MinHeight(0),
 				)
 				el.FocusBind(p.Focused, true)
+				keys.TrackSurface(app, keys.SurfaceTerminal, el)
 				p.termEl = el
 				if p.takeFocus() {
 					el.Focus()
