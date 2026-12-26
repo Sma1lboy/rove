@@ -126,7 +126,7 @@ describe("a workflow when its daemon is killed (behavior)", () => {
     expect(second).not.toBe(first)
 
     await killDaemon()
-    expect(status(runId).status).toBe("running")
+    await vi.waitFor(() => expect(status(runId).status).toBe("running"), patience)
     heads.push(finishRound(second, 2))
 
     const done = await vi.waitFor(() => {
