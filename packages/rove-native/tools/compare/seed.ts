@@ -271,5 +271,5 @@ const BOTS = [
 
 export function processesUnder(root: string): string[] {
   const rows = execFileSync("ps", ["-Axww", "-o", "pid=,command="], { encoding: "utf8" }).split("\n")
-  return rows.filter((row) => row.includes(root) && !row.includes("ps -Axww"))
+  return rows.filter((row) => row.includes(`${root}/`) && !row.includes("ps -Axww"))
 }
