@@ -141,16 +141,20 @@ try {
     await page.emulateMedia({ reducedMotion: "no-preference" })
     await page.getByText("payments-api").first().waitFor()
 
+    page.on("console", (m) => m.text().startsWith("PILL") && console.log(m.text()))
     const slide = await page.evaluate(async () => {
       const pill = document.querySelector("[data-tab-pill]") as HTMLElement
       const lit = () => document.querySelector('[data-phone-tabs] [aria-current="page"]')?.getAttribute("data-tab")
       const from = pill.style.transform
       ;(document.querySelector('[data-phone-tabs] [data-tab="inbox"]') as HTMLElement).click()
+      const pressedAt = performance.now()
       await new Promise((r) => requestAnimationFrame(r))
+      const frame = performance.now() - pressedAt
       const first = { to: pill.style.transform, lit: lit() }
       const t0 = performance.now()
       while (!pill.getAnimations().length && performance.now() - t0 < 400) await new Promise((r) => requestAnimationFrame(r))
       const [move] = pill.getAnimations()
+      console.log("PILL", Math.round(frame), Math.round(performance.now() - pressedAt), pill.getAnimations().length)
       const lasts = Number(move?.effect?.getComputedTiming().duration ?? 0)
       const seen = new Set<number>()
       for (const part of [0, 0.1, 0.2, 0.4, 0.6]) {
