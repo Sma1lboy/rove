@@ -6,7 +6,7 @@ import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotHello } from "../bots/bot-hello.tsx"
-import { chatsAsBot, isConversation, quietTurns } from "../bots/bots.ts"
+import { botTab, chatsAsBot, isConversation, quietTurns } from "../bots/bots.ts"
 import { mainChatOf } from "../bots/conversations/conversations.ts"
 import { CardHostFor, CardOpen } from "../cards/card-host.tsx"
 import { byHand } from "../files/cut-short.ts"
@@ -92,7 +92,8 @@ export function TranscriptView({
   const wentBack = useSelector(model.tabs, (tabs) =>
     tabs[task.id]?.some((row) => row.id === (tab ?? engineTab) && row.rewinds?.length),
   )
-  const sending = useSelector(outbox, (all) => firstSent(all[liveKey(task.id, tab ?? engineTab ?? "")]))
+  const sendTab = tab ?? engineTab ?? (chatsAsBot(task) ? botTab([]) : "")
+  const sending = useSelector(outbox, (all) => firstSent(all[liveKey(task.id, sendTab)]))
   const opened = useSelector(openingWords, (all) => all[task.id])
   const engineGone = useSelector(model.tabs, (tabs) =>
     tabs[task.id]?.some((row) => row.id === (tab ?? engineTab) && row.engineAlive === false),
