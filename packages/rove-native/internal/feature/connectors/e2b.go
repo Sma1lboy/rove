@@ -10,10 +10,41 @@ import (
 	"rove-native/internal/state"
 )
 
-func e2bCard(app *state.App, m *model, flash bool) ui.Element {
+func e2bCard(app *state.App, m *model, flash bool, example ui.Element) ui.Element {
 	v := m.E2B.Peek()
+	status := v.Status
+	hasKey := status.Key != nil && *status.Key != ""
 	return card(app, flash, func() {
-		cardHead(app, "cloud-computing", i18n.T("connectors.e2bTitle"), i18n.T("connectors.e2bHint"))
+		cardHead(app, "cloud-computing", i18n.T("connectors.e2bTitle"), i18n.T("connectors.e2bHint"), func() {
+			if !hasKey {
+				return
+			}
+			moreMenu(app, "e2b-more", func() string {
+				return fill("connectors.moreFor", "name", i18n.T("connectors.e2bTitle"))
+			}, func() []menuAction {
+				cur := m.E2B.Peek()
+				actions := make([]menuAction, 0, 2)
+				if cur.Status.Key != nil && *cur.Status.Key != "" && cur.Status.Github != nil {
+					on := *cur.Status.Github
+					label := i18n.T("connectors.e2bGithubAllow")
+					if on {
+						label = i18n.T("connectors.e2bGithubStop")
+					}
+					actions = append(actions, menuAction{Label: label, Disabled: cur.Busy, Run: func() {
+						m.e2bGithub(!on)
+					}})
+				}
+				if cur.Status.Key != nil && *cur.Status.Key == "saved" {
+					actions = append(actions, menuAction{Label: i18n.T("connectors.disconnect"), Danger: true, Disabled: cur.Busy, Run: func() {
+						m.updateE2B(func(e *e2bView) { e.Confirming = true; e.Error = "" })
+					}})
+				}
+				return actions
+			})
+		})
+		if !hasKey {
+			example
+		}
 		if v.Err != "" {
 			ui.Column().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
 				errorLine(app, v.Err)
@@ -24,8 +55,6 @@ func e2bCard(app *state.App, m *model, flash bool) ui.Element {
 			noteText(app, i18n.T("connectors.loading"))
 		}
 		if v.Loaded && v.Err == "" {
-			status := v.Status
-			hasKey := status.Key != nil && *status.Key != ""
 			if hasKey {
 				ui.Row().Style(s.Width(s.Fill), s.Align(s.Start)).Children(func() {
 					statePill(app, fill("connectors.e2bFrom."+*status.Key), "success")
@@ -72,24 +101,6 @@ func e2bCard(app *state.App, m *model, flash bool) ui.Element {
 						text = i18n.T("connectors.e2bGithubOn")
 					}
 					noteText(app, text)
-					ui.Row().Style(s.Wrap(true), s.Gap(8), s.Align(s.Center)).Children(func() {
-						disabled := func() bool { return v.Busy }
-						if on {
-							secondaryButton(app, "e2b-github-off", func() string { return i18n.T("connectors.e2bGithubStop") },
-								disabled, func() { m.e2bGithub(false) })
-						} else {
-							secondaryButton(app, "e2b-github-on", func() string { return i18n.T("connectors.e2bGithubAllow") },
-								disabled, func() { m.e2bGithub(true) })
-						}
-					})
-				}
-				if *status.Key == "saved" {
-					disabled := func() bool { return v.Busy }
-					ui.Row().Style(s.Width(s.Fill), s.Align(s.Start)).Children(func() {
-						dangerButton(app, "e2b-disconnect", func() string { return i18n.T("connectors.disconnect") }, disabled, func() {
-							m.updateE2B(func(e *e2bView) { e.Confirming = true; e.Error = "" })
-						})
-					})
 				}
 			}
 		}

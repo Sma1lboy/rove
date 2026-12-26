@@ -79,7 +79,7 @@ func machineDeviceFlow(app *state.App, m *model, alias string, status *githubSta
 	}
 }
 
-func machinesCard(app *state.App, m *model, flash bool) ui.Element {
+func machinesCard(app *state.App, m *model, flash bool, example ui.Element) ui.Element {
 	v := m.Machines.Peek()
 	gh := m.Github.Peek()
 	rove := ""
@@ -89,6 +89,8 @@ func machinesCard(app *state.App, m *model, flash bool) ui.Element {
 	return card(app, flash, func() {
 		cardHead(app, "device-desktop", i18n.T("connectors.machines"), i18n.T("connectors.machinesHint"))
 		ui.Row().Style(s.Wrap(true), s.Gap(10), s.Align(s.Center)).Children(func() {
+			secondaryButton(app, "machines-add", func() string { return i18n.T("connectors.machinesAdd") },
+				nil, m.machineAddOpen)
 			secondaryButton(app, "machines-refresh", func() string { return i18n.T("connectors.machinesRefresh") },
 				func() bool { return v.Refreshing }, m.loadMachines)
 			if v.Refreshing {
@@ -128,9 +130,21 @@ func machinesCard(app *state.App, m *model, flash bool) ui.Element {
 		})
 		if v.Loaded && v.Err == "" && len(v.Rows) == 0 {
 			noteText(app, i18n.T("connectors.machinesEmpty"))
+			example
 		}
-		noteText(app, i18n.T("connectors.machinesManageHint"))
 	})
+}
+
+func machineAddress(rows []machineRow, alias string, local bool) string {
+	if local {
+		return ""
+	}
+	for _, row := range rows {
+		if row.Alias == alias {
+			return row.Address
+		}
+	}
+	return ""
 }
 
 func machineRowView(app *state.App, m *model, v machinesView, gh ghView, alias, name string, local bool, rove string, index int) {
@@ -182,7 +196,26 @@ func machineRowView(app *state.App, m *model, v machinesView, gh ghView, alias, 
 			if v.Busy == "sync:"+alias || v.Busy == "login:"+alias || v.Busy == "cancel:"+alias {
 				noteText(app, i18n.T("connectors.refreshing"))
 			}
+			if !local {
+				moreMenu(app, "machine-more:"+alias, func() string {
+					return fill("connectors.machinesMore", "machine", name)
+				}, func() []menuAction {
+					cur := m.Machines.Peek()
+					disabled := cur.Busy != ""
+					return []menuAction{
+						{Label: i18n.T("connectors.machinesRename"), Disabled: disabled, Run: func() {
+							m.machineRenameOpen(alias, name)
+						}},
+						{Label: i18n.T("connectors.machinesRemove"), Danger: true, Disabled: disabled, Run: func() {
+							m.machineRemoveOpen(alias, name)
+						}},
+					}
+				})
+			}
 		})
+		if rowAddress := machineAddress(v.Rows, alias, local); rowAddress != "" && rowAddress != name {
+			subtleText(app, rowAddress)
+		}
 		if detail := githubDetailLine(status); detail != "" {
 			noteText(app, detail)
 		}

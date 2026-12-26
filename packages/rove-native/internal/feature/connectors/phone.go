@@ -4,6 +4,7 @@ import (
 	"image"
 	"image/color"
 	"net/url"
+	"regexp"
 	"strings"
 	"time"
 
@@ -73,26 +74,153 @@ func hostOf(server string) string {
 	return u.Host
 }
 
+var iphoneModels = map[string]string{
+	"iPhone14,4": "iPhone 13 mini",
+	"iPhone14,5": "iPhone 13",
+	"iPhone14,2": "iPhone 13 Pro",
+	"iPhone14,3": "iPhone 13 Pro Max",
+	"iPhone14,6": "iPhone SE",
+	"iPhone14,7": "iPhone 14",
+	"iPhone14,8": "iPhone 14 Plus",
+	"iPhone15,2": "iPhone 14 Pro",
+	"iPhone15,3": "iPhone 14 Pro Max",
+	"iPhone15,4": "iPhone 15",
+	"iPhone15,5": "iPhone 15 Plus",
+	"iPhone16,1": "iPhone 15 Pro",
+	"iPhone16,2": "iPhone 15 Pro Max",
+	"iPhone17,3": "iPhone 16",
+	"iPhone17,4": "iPhone 16 Plus",
+	"iPhone17,1": "iPhone 16 Pro",
+	"iPhone17,2": "iPhone 16 Pro Max",
+	"iPhone17,5": "iPhone 16e",
+	"iPhone18,3": "iPhone 17",
+	"iPhone18,1": "iPhone 17 Pro",
+	"iPhone18,2": "iPhone 17 Pro Max",
+	"iPhone18,4": "iPhone Air",
+}
+
+var (
+	roveAppRe = regexp.MustCompile(`\bRoveApp/(\S+) \(([\w,]+); ([0-9a-f]{8,})(?:; ([\d.]+))?\)`)
+	iosRe     = regexp.MustCompile(`\b(iPhone|iPad)\b.*? OS (\d+)_(\d+)`)
+	androidRe = regexp.MustCompile(`Android (\d+(?:\.\d+)?)`)
+	macRe     = regexp.MustCompile(`Mac OS X ([\d_.]+)`)
+	windowsRe = regexp.MustCompile(`Windows NT ([\d.]+)`)
+	linuxRe   = regexp.MustCompile(`(Linux)`)
+	iosOsRe   = regexp.MustCompile(`(?:iPhone|CPU) OS ([\d_]+)`)
+)
+
+type roveAppAgent struct {
+	Build    string
+	Model    string
+	DeviceID string
+	OS       string
+}
+
+func roveAppOf(userAgent string) *roveAppAgent {
+	m := roveAppRe.FindStringSubmatch(userAgent)
+	if m == nil {
+		return nil
+	}
+	return &roveAppAgent{Build: m[1], Model: m[2], DeviceID: m[3], OS: m[4]}
+}
+
+func phoneLabel(userAgent string) string {
+	if userAgent == "" {
+		return ""
+	}
+	app := roveAppOf(userAgent)
+	if m := iosRe.FindStringSubmatch(userAgent); m != nil {
+		model := m[1]
+		if app != nil && app.Model != "" {
+			model = app.Model
+			if named, ok := iphoneModels[app.Model]; ok {
+				model = named
+			}
+		}
+		osName := "iOS"
+		if m[1] == "iPad" {
+			osName = "iPadOS"
+		}
+		version := m[2] + "." + m[3]
+		if app != nil && app.OS != "" {
+			version = app.OS
+		}
+		label := model + " · " + osName + " " + version
+		if app != nil {
+			label += " · Rove app"
+		}
+		return label
+	}
+	if m := androidRe.FindStringSubmatch(userAgent); m != nil {
+		return "Android " + m[1]
+	}
+	return ""
+}
+
+func describeAgentLabel(userAgent string) string {
+	if app := roveAppOf(userAgent); app != nil {
+		return app.Model + " · Rove " + app.Build
+	}
+	device := "Unknown device"
+	system := ""
+	if m := iosOsRe.FindStringSubmatch(userAgent); m != nil {
+		device = "iPhone"
+		if strings.Contains(userAgent, "iPad") {
+			device = "iPad"
+		}
+		system = "iOS " + strings.ReplaceAll(m[1], "_", ".")
+	} else if m := androidRe.FindStringSubmatch(userAgent); m != nil {
+		device = "Android"
+		system = "Android " + m[1]
+	} else if m := macRe.FindStringSubmatch(userAgent); m != nil {
+		device = "Mac"
+		system = "macOS " + strings.ReplaceAll(m[1], "_", ".")
+	} else if m := windowsRe.FindStringSubmatch(userAgent); m != nil {
+		device = "Windows PC"
+		system = "Windows " + m[1]
+	} else if linuxRe.MatchString(userAgent) {
+		device = "Linux"
+		system = "Linux"
+	}
+	appName := "Unknown"
+	browsers := []struct {
+		re   string
+		name string
+	}{
+		{`RoveDesktop/([\d.]+)`, "Rove Desktop"},
+		{`Electron/([\d.]+)`, "Rove Desktop"},
+		{`Edg/([\d.]+)`, "Edge"},
+		{`Firefox/([\d.]+)`, "Firefox"},
+		{`Chrome/([\d.]+)`, "Chrome"},
+		{`Version/([\d.]+).*Safari`, "Safari"},
+	}
+	for _, browser := range browsers {
+		re := regexp.MustCompile(browser.re)
+		if m := re.FindStringSubmatch(userAgent); m != nil {
+			version := strings.Split(m[1], ".")[0]
+			appName = strings.TrimSpace(browser.name + " " + version)
+			break
+		}
+	}
+	_ = system
+	return device + " · " + appName
+}
+
 func phoneDeviceName(phone pairedPhone) string {
-	ua := strings.ToLower(phone.UserAgent)
-	switch {
-	case strings.Contains(ua, "ipad"):
-		return "iPad"
-	case strings.Contains(ua, "iphone"):
-		return "iPhone"
-	case strings.Contains(ua, "android"):
-		return "Android"
-	case strings.Contains(ua, "macintosh") || strings.Contains(ua, "mac os"):
-		return "Mac"
-	case strings.Contains(ua, "windows"):
-		return "Windows PC"
-	case strings.Contains(ua, "linux"):
-		return "Linux"
+	if label := phoneLabel(phone.UserAgent); label != "" {
+		return label
 	}
-	if phone.Device != "" {
-		return phone.Device
+	if strings.TrimSpace(phone.UserAgent) == "" {
+		return i18n.T("connectors.phoneUnknown")
 	}
-	return i18n.T("connectors.phoneUnknown")
+	return describeAgentLabel(phone.UserAgent)
+}
+
+func phoneDeviceID(phone pairedPhone) string {
+	if app := roveAppOf(phone.UserAgent); app != nil && app.DeviceID != "" {
+		return app.DeviceID
+	}
+	return phone.Device
 }
 
 func shortWhen(raw string) string {
@@ -134,7 +262,7 @@ func phoneRow(app *state.App, m *model, v phoneView, phone pairedPhone) {
 				ui.Row().Style(s.Wrap(true), s.Gap(6), s.Align(s.Center)).Children(func() {
 					statePill(app, seen, seenTone)
 					noteText(app, fill("connectors.phonePairedOn", "date", pairedDate))
-					subtleText(app, phone.Device)
+					subtleText(app, phoneDeviceID(phone))
 				})
 			})
 			disabled := func() bool { return v.Busy }
@@ -153,11 +281,14 @@ func phoneRow(app *state.App, m *model, v phoneView, phone pairedPhone) {
 	})
 }
 
-func phoneCard(app *state.App, m *model, flash bool) ui.Element {
+func phoneCard(app *state.App, m *model, flash bool, example ui.Element) ui.Element {
 	v := m.Phones.Peek()
 	sz := typeScale(app)
 	return card(app, flash, func() {
 		cardHead(app, "device-mobile", i18n.T("connectors.phone"), i18n.T("connectors.phoneNote"))
+		if !v.Open && len(v.Phones) == 0 {
+			example
+		}
 		if v.Err != "" {
 			ui.Column().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
 				errorLine(app, v.Err)

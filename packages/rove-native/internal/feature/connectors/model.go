@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"path"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -22,33 +24,83 @@ func modelFor(app *state.App) *model {
 		return m
 	}
 	m := &model{
-		app:            app,
-		request:        app.Client.Request,
-		post:           app.Post,
-		loading:        map[string]bool{},
-		pending:        map[string]bool{},
-		Selected:       ui.NewSignal(""),
-		Flash:          ui.NewSignal(""),
-		Late:           ui.NewSignal(false),
-		Placed:         ui.NewSignal(false),
-		Github:         ui.NewSignalFunc(ghView{}, nil),
-		Phones:         ui.NewSignalFunc(phoneView{}, nil),
-		Chats:          ui.NewSignalFunc(chatView{}, nil),
-		E2B:            ui.NewSignalFunc(e2bView{}, nil),
-		Machines:       ui.NewSignalFunc(machinesView{Probes: map[string]githubProbe{}}, nil),
-		Inbox:          ui.NewSignalFunc(inboxView{}, nil),
-		MCP:            ui.NewSignalFunc(mcpView{}, nil),
-		E2BKey:         ui.NewSignal(""),
-		ChatAllowDraft: ui.NewSignal(""),
-		ChatToneDraft:  ui.NewSignal(""),
-		ChatEditing:    ui.NewSignal(""),
-		BotConfirm:     ui.NewSignalFunc[*chatBotConfirm](nil, nil),
-		InboxNewName:   ui.NewSignal(""),
-		InboxNewAgent:  ui.NewSignal(false),
-		InboxNewOpen:   ui.NewSignal(false),
-		InboxSecret:    ui.NewSignalFunc[*inboxCreated](nil, nil),
-		InboxHookMade:  ui.NewSignalFunc[*webhookMade](nil, nil),
-		InboxHookMode:  ui.NewSignal("github"),
+		app:              app,
+		request:          app.Client.Request,
+		post:             app.Post,
+		loading:          map[string]bool{},
+		pending:          map[string]bool{},
+		Selected:         ui.NewSignal(""),
+		Flash:            ui.NewSignal(""),
+		Late:             ui.NewSignal(false),
+		Placed:           ui.NewSignal(false),
+		Github:           ui.NewSignalFunc(ghView{}, nil),
+		Phones:           ui.NewSignalFunc(phoneView{}, nil),
+		Chats:            ui.NewSignalFunc(chatView{}, nil),
+		E2B:              ui.NewSignalFunc(e2bView{}, nil),
+		Machines:         ui.NewSignalFunc(machinesView{Probes: map[string]githubProbe{}}, nil),
+		Inbox:            ui.NewSignalFunc(inboxView{}, nil),
+		MCP:              ui.NewSignalFunc(mcpView{}, nil),
+		E2BKey:           ui.NewSignal(""),
+		ChatAllowDraft:   ui.NewSignal(""),
+		ChatToneDraft:    ui.NewSignal(""),
+		ChatEditing:      ui.NewSignal(""),
+		BotConfirm:       ui.NewSignalFunc[*chatBotConfirm](nil, nil),
+		InboxNewName:     ui.NewSignal(""),
+		InboxNewAgent:    ui.NewSignal(false),
+		InboxNewOpen:     ui.NewSignal(false),
+		InboxNewIcon:     ui.NewSignal("inbox"),
+		InboxNewHook:     ui.NewSignal(""),
+		InboxNewDest:     ui.NewSignal(""),
+		InboxNewRate:     ui.NewSignal("2/s"),
+		InboxNewBurst:    ui.NewSignal("5"),
+		InboxNewExpiry:   ui.NewSignal(""),
+		InboxNewBusy:     ui.NewSignal(false),
+		InboxNewError:    ui.NewSignal(""),
+		InboxNewRoutines: ui.NewSignalFunc([]routineOption(nil), nil),
+		InboxSecret:      ui.NewSignalFunc[*inboxCreated](nil, nil),
+		InboxHookMade:    ui.NewSignalFunc[*webhookMade](nil, nil),
+		InboxHookMode:    ui.NewSignal("github"),
+		ChatBotPick:      ui.NewSignal(""),
+		MCPEnabled:       ui.NewSignal(false),
+		MCPMode:          ui.NewSignal("standard"),
+
+		MachineAddOpen:     ui.NewSignal(false),
+		MachineAddTarget:   ui.NewSignal(""),
+		MachineAddBusy:     ui.NewSignal(false),
+		MachineAddError:    ui.NewSignal(""),
+		MachineHostKeyOpen: ui.NewSignal(false),
+		MachineHostKey:     ui.NewSignalFunc[*machineAddStep](nil, nil),
+		MachineRenameOpen:  ui.NewSignal(false),
+		MachineRenameID:    ui.NewSignal(""),
+		MachineRenameName:  ui.NewSignal(""),
+		MachineRenameBusy:  ui.NewSignal(false),
+		MachineRenameError: ui.NewSignal(""),
+		MachineRemoveOpen:  ui.NewSignal(false),
+		MachineRemoveID:    ui.NewSignal(""),
+		MachineRemoveName:  ui.NewSignal(""),
+		MachineRemoveBusy:  ui.NewSignal(false),
+		MachineRemoveError: ui.NewSignal(""),
+
+		InboxBindOpen:      ui.NewSignal(false),
+		InboxBindID:        ui.NewSignal(""),
+		InboxBindName:      ui.NewSignal(""),
+		InboxBindPick:      ui.NewSignal(""),
+		InboxBindBusy:      ui.NewSignal(false),
+		InboxBindError:     ui.NewSignal(""),
+		InboxEditOpen:      ui.NewSignal(false),
+		InboxEditID:        ui.NewSignal(""),
+		InboxEditName:      ui.NewSignal(""),
+		InboxEditIcon:      ui.NewSignal("inbox"),
+		InboxEditBusy:      ui.NewSignal(false),
+		InboxEditError:     ui.NewSignal(""),
+		InboxHookOpen:      ui.NewSignal(false),
+		InboxHookID:        ui.NewSignal(""),
+		InboxHookName:      ui.NewSignal(""),
+		InboxHookBusy:      ui.NewSignal(false),
+		InboxHookError:     ui.NewSignal(""),
+		InboxHookAgentOnly: ui.NewSignal(false),
+		InboxSecretOpen:    ui.NewSignal(false),
+		InboxHookMadeOpen:  ui.NewSignal(false),
 	}
 	models[app] = m
 	m.watchBridge()
@@ -56,6 +108,12 @@ func modelFor(app *state.App) *model {
 }
 
 type botChoice struct {
+	ID     string
+	Name   string
+	TaskID string
+}
+
+type routineOption struct {
 	ID   string
 	Name string
 }
@@ -99,17 +157,67 @@ type model struct {
 	Inbox    *ui.Signal[inboxView]
 	MCP      *ui.Signal[mcpView]
 
-	E2BKey         *ui.Signal[string]
-	ChatAllowDraft *ui.Signal[string]
-	ChatToneDraft  *ui.Signal[string]
-	ChatEditing    *ui.Signal[string]
-	BotConfirm     *ui.Signal[*chatBotConfirm]
-	InboxNewName   *ui.Signal[string]
-	InboxNewAgent  *ui.Signal[bool]
-	InboxNewOpen   *ui.Signal[bool]
-	InboxSecret    *ui.Signal[*inboxCreated]
-	InboxHookMade  *ui.Signal[*webhookMade]
-	InboxHookMode  *ui.Signal[string]
+	E2BKey           *ui.Signal[string]
+	ChatAllowDraft   *ui.Signal[string]
+	ChatToneDraft    *ui.Signal[string]
+	ChatEditing      *ui.Signal[string]
+	BotConfirm       *ui.Signal[*chatBotConfirm]
+	InboxNewName     *ui.Signal[string]
+	InboxNewAgent    *ui.Signal[bool]
+	InboxNewOpen     *ui.Signal[bool]
+	InboxNewIcon     *ui.Signal[string]
+	InboxNewHook     *ui.Signal[string]
+	InboxNewDest     *ui.Signal[string]
+	InboxNewRate     *ui.Signal[string]
+	InboxNewBurst    *ui.Signal[string]
+	InboxNewExpiry   *ui.Signal[string]
+	InboxNewBusy     *ui.Signal[bool]
+	InboxNewError    *ui.Signal[string]
+	InboxNewRoutines *ui.Signal[[]routineOption]
+	InboxSecret      *ui.Signal[*inboxCreated]
+	InboxHookMade    *ui.Signal[*webhookMade]
+	InboxHookMode    *ui.Signal[string]
+	ChatBotPick      *ui.Signal[string]
+	MCPEnabled       *ui.Signal[bool]
+	MCPMode          *ui.Signal[string]
+
+	MachineAddOpen     *ui.Signal[bool]
+	MachineAddTarget   *ui.Signal[string]
+	MachineAddBusy     *ui.Signal[bool]
+	MachineAddError    *ui.Signal[string]
+	MachineHostKeyOpen *ui.Signal[bool]
+	MachineHostKey     *ui.Signal[*machineAddStep]
+	MachineRenameOpen  *ui.Signal[bool]
+	MachineRenameID    *ui.Signal[string]
+	MachineRenameName  *ui.Signal[string]
+	MachineRenameBusy  *ui.Signal[bool]
+	MachineRenameError *ui.Signal[string]
+	MachineRemoveOpen  *ui.Signal[bool]
+	MachineRemoveID    *ui.Signal[string]
+	MachineRemoveName  *ui.Signal[string]
+	MachineRemoveBusy  *ui.Signal[bool]
+	MachineRemoveError *ui.Signal[string]
+
+	InboxBindOpen      *ui.Signal[bool]
+	InboxBindID        *ui.Signal[string]
+	InboxBindName      *ui.Signal[string]
+	InboxBindPick      *ui.Signal[string]
+	InboxBindBusy      *ui.Signal[bool]
+	InboxBindError     *ui.Signal[string]
+	InboxEditOpen      *ui.Signal[bool]
+	InboxEditID        *ui.Signal[string]
+	InboxEditName      *ui.Signal[string]
+	InboxEditIcon      *ui.Signal[string]
+	InboxEditBusy      *ui.Signal[bool]
+	InboxEditError     *ui.Signal[string]
+	InboxHookOpen      *ui.Signal[bool]
+	InboxHookID        *ui.Signal[string]
+	InboxHookName      *ui.Signal[string]
+	InboxHookBusy      *ui.Signal[bool]
+	InboxHookError     *ui.Signal[string]
+	InboxHookAgentOnly *ui.Signal[bool]
+	InboxSecretOpen    *ui.Signal[bool]
+	InboxHookMadeOpen  *ui.Signal[bool]
 }
 
 func (m *model) ui(fn func()) {
@@ -292,6 +400,7 @@ func (m *model) loadChats() {
 					v.Rows = list.Connectors
 				}
 			})
+			m.syncChatPick()
 			m.afterStatus()
 		})
 	})
@@ -388,6 +497,7 @@ func (m *model) loadMCP() {
 					v.Status = status
 				}
 			})
+			m.syncMCPControls()
 		})
 	})
 }
@@ -555,6 +665,7 @@ func (m *model) selectConnector(id string) {
 		return
 	}
 	m.Selected.Set(id)
+	m.ChatBotPick.Set("")
 	if id != "lark" && id != "weixin" {
 		m.updateChats(func(v *chatView) { v.DisconnectID = "" })
 	}
@@ -575,6 +686,7 @@ func (m *model) takeFocus(focus string) {
 		return
 	}
 	m.Selected.Set(target)
+	m.ChatBotPick.Set("")
 	m.ChatEditing.Set("")
 	m.BotConfirm.Set(nil)
 	m.refreshDetail(target)
@@ -1201,34 +1313,139 @@ func (m *model) inboxRotate() {
 	}()
 }
 
+func (m *model) inboxNewOpen() {
+	m.InboxNewName.Set("")
+	m.InboxNewIcon.Set("inbox")
+	m.InboxNewHook.Set("")
+	m.InboxNewDest.Set("")
+	m.InboxNewRate.Set("2/s")
+	m.InboxNewBurst.Set("5")
+	m.InboxNewExpiry.Set("")
+	m.InboxNewError.Set("")
+	m.InboxNewBusy.Set(false)
+	m.InboxNewOpen.Set(true)
+	m.inboxLoadRoutines()
+}
+
+func (m *model) inboxNewClose() {
+	if m.InboxNewBusy.Peek() {
+		return
+	}
+	m.InboxNewOpen.Set(false)
+	m.InboxNewError.Set("")
+}
+
+func (m *model) inboxLoadRoutines() {
+	go func() {
+		var reply struct {
+			Automations []struct {
+				ID     string          `json:"id"`
+				Name   string          `json:"name"`
+				Script json.RawMessage `json:"script"`
+			} `json:"automations"`
+		}
+		if err := m.call("routine.list", map[string]any{}, &reply, 10*time.Second); err != nil {
+			return
+		}
+		options := make([]routineOption, 0, len(reply.Automations))
+		for _, auto := range reply.Automations {
+			if auto.ID == "" || (len(auto.Script) > 0 && string(auto.Script) != "null") {
+				continue
+			}
+			name := auto.Name
+			if name == "" {
+				name = auto.ID
+			}
+			options = append(options, routineOption{ID: auto.ID, Name: name})
+		}
+		m.ui(func() { m.InboxNewRoutines.Set(options) })
+	}()
+}
+
 func (m *model) inboxCreate() {
 	name := strings.TrimSpace(m.InboxNewName.Peek())
-	if name == "" || m.Inbox.Peek().Busy {
+	if name == "" || m.InboxNewBusy.Peek() {
 		return
 	}
 	args := map[string]any{"name": name}
-	if m.InboxNewAgent.Peek() {
+	if icon := m.InboxNewIcon.Peek(); icon != "" && icon != "inbox" {
+		args["icon"] = icon
+	}
+	hook := m.InboxNewHook.Peek()
+	if hook == "json" || hook == "github" {
+		if len(m.Inbox.Peek().Status.Features) > 0 && !m.hasInboxFeature("webhook") {
+			m.InboxNewError.Set(i18n.Peek("connectors.hookUnsupported"))
+			return
+		}
+		args["webhook"] = hook
+	}
+	dest := m.InboxNewDest.Peek()
+	switch {
+	case strings.HasPrefix(dest, "bot:"):
+		if !m.hasInboxFeature("bot") {
+			m.InboxNewError.Set(i18n.Peek("connectors.inboxBotUnsupported"))
+			return
+		}
+		id := strings.TrimPrefix(dest, "bot:")
+		var chosen *botChoice
+		for _, bot := range m.inboxBots() {
+			b := bot
+			if b.ID == id {
+				chosen = &b
+				break
+			}
+		}
+		if chosen == nil {
+			m.InboxNewError.Set(i18n.Peek("connectors.unknownError"))
+			return
+		}
+		args["bot"] = chosen.ID
+		args["botTask"] = chosen.TaskID
+	case strings.HasPrefix(dest, "routine:"):
+		args["to"] = dest
+	case dest == "agent" && hook == "":
 		args["agent"] = true
 	}
-	m.updateInbox(func(v *inboxView) { v.Busy = true; v.Error = "" })
+	if rate := strings.TrimSpace(m.InboxNewRate.Peek()); rate != "" {
+		args["rate"] = rate
+	}
+	burst := 5
+	if n, err := strconv.Atoi(strings.TrimSpace(m.InboxNewBurst.Peek())); err == nil && n > 0 {
+		burst = n
+	}
+	args["burst"] = burst
+	if expiry := m.InboxNewExpiry.Peek(); expiry != "" {
+		args["expires"] = expiry
+	}
+	m.InboxNewBusy.Set(true)
+	m.InboxNewError.Set("")
+	m.updateInbox(func(v *inboxView) { v.Busy = true })
 	go func() {
 		var created inboxCreated
 		err := m.call("inbox.tokenAdd", args, &created, 30*time.Second)
 		m.ui(func() {
-			m.updateInbox(func(v *inboxView) {
-				v.Busy = false
-				if err != nil {
-					v.Error = errorText(err)
-					return
-				}
-				v.Error = ""
-			})
-			if err == nil {
-				m.InboxSecret.Set(&created)
-				m.InboxNewName.Set("")
-				m.InboxNewOpen.Set(false)
-				m.loadInbox()
+			m.InboxNewBusy.Set(false)
+			m.updateInbox(func(v *inboxView) { v.Busy = false })
+			if err != nil {
+				m.InboxNewError.Set(inboxChannelError(err))
+				return
 			}
+			m.InboxNewOpen.Set(false)
+			m.InboxNewError.Set("")
+			m.InboxNewName.Set("")
+			if created.Webhook != nil || created.WebhookURL != "" {
+				made := webhookMade{
+					ID: created.ID, Name: created.Name, Webhook: created.Webhook,
+					WebhookURL: created.WebhookURL, WebhookSecret: created.WebhookSecret,
+					Bot: created.Bot,
+				}
+				m.InboxHookMade.Set(&made)
+				m.InboxHookMadeOpen.Set(true)
+			} else {
+				m.InboxSecret.Set(&created)
+				m.InboxSecretOpen.Set(true)
+			}
+			m.loadInbox()
 		})
 	}()
 }
@@ -1238,10 +1455,10 @@ func (m *model) inboxIssue(id string) {
 		return
 	}
 	args := map[string]any{"id": id}
-	for _, row := range m.Inbox.Peek().Status.Tokens {
-		if row.ID == id && row.Pending {
+	if token, ok := m.inboxToken(id); ok {
+		args["expect"] = inboxSeenAs(token)
+		if token.Pending {
 			args["pending"] = true
-			break
 		}
 	}
 	m.updateInbox(func(v *inboxView) { v.Busy = true; v.Error = ""; v.Confirm = "" })
@@ -1259,6 +1476,7 @@ func (m *model) inboxIssue(id string) {
 			})
 			if err == nil {
 				m.InboxSecret.Set(&created)
+				m.InboxSecretOpen.Set(true)
 			}
 			m.loadInbox()
 		})
@@ -1295,11 +1513,33 @@ func (m *model) inboxHook(id, op, mode string) {
 	if mode != "" {
 		args["mode"] = mode
 	}
+	if token, ok := m.inboxToken(id); ok {
+		var since any
+		if token.Webhook != nil {
+			since = token.Webhook.Since
+		}
+		args["expect"] = map[string]any{"createdAt": token.CreatedAt, "since": since}
+	}
+	fromDialog := op == "on" && m.InboxHookOpen.Peek()
+	if fromDialog {
+		m.InboxHookBusy.Set(true)
+		m.InboxHookError.Set("")
+	}
 	m.updateInbox(func(v *inboxView) { v.Busy = true; v.Error = ""; v.Confirm = "" })
 	go func() {
 		var made webhookMade
 		err := m.call("inbox.tokenWebhook", args, &made, 30*time.Second)
 		m.ui(func() {
+			if fromDialog {
+				m.InboxHookBusy.Set(false)
+				if err != nil {
+					m.InboxHookError.Set(inboxChannelError(err))
+					m.updateInbox(func(v *inboxView) { v.Busy = false })
+					return
+				}
+				m.InboxHookOpen.Set(false)
+				m.InboxHookError.Set("")
+			}
 			m.updateInbox(func(v *inboxView) {
 				v.Busy = false
 				if err != nil {
@@ -1310,6 +1550,11 @@ func (m *model) inboxHook(id, op, mode string) {
 			})
 			if err == nil && op != "off" {
 				m.InboxHookMade.Set(&made)
+				m.InboxHookMadeOpen.Set(true)
+			}
+			if err == nil && op == "off" {
+				m.InboxHookMadeOpen.Set(false)
+				m.InboxHookMade.Set(nil)
 			}
 			m.loadInbox()
 		})
@@ -1337,6 +1582,7 @@ func (m *model) mcpConfigure(patch map[string]any) {
 					v.Token = ""
 				}
 			})
+			m.syncMCPControls()
 		})
 	}()
 }
@@ -1388,6 +1634,489 @@ func (m *model) mcpRotateToken() {
 			})
 		})
 	}()
+}
+
+func (m *model) syncChatPick() {
+	id := m.Selected.Peek()
+	pick := ""
+	if id == "lark" || id == "weixin" {
+		if row := chatRow(m.Chats.Peek().Rows, id); row != nil {
+			pick = row.BotTaskID
+		}
+	}
+	if m.ChatBotPick.Peek() != pick {
+		m.ChatBotPick.Set(pick)
+	}
+}
+
+func (m *model) syncMCPControls() {
+	status := m.MCP.Peek().Status
+	if m.MCPEnabled.Peek() != status.Enabled {
+		m.MCPEnabled.Set(status.Enabled)
+	}
+	mode := status.Mode
+	if mode == "" {
+		mode = "standard"
+	}
+	if m.MCPMode.Peek() != mode {
+		m.MCPMode.Set(mode)
+	}
+}
+
+func (m *model) machineAddOpen() {
+	m.MachineAddTarget.Set("")
+	m.MachineAddError.Set("")
+	m.MachineAddBusy.Set(false)
+	m.MachineAddOpen.Set(true)
+}
+
+func (m *model) machineAddClose() {
+	if m.MachineAddBusy.Peek() {
+		return
+	}
+	m.MachineAddOpen.Set(false)
+	m.MachineAddError.Set("")
+}
+
+func (m *model) machineHostKeyClose() {
+	if m.MachineAddBusy.Peek() {
+		return
+	}
+	m.MachineHostKeyOpen.Set(false)
+	m.MachineHostKey.Set(nil)
+	m.MachineAddError.Set("")
+}
+
+func (m *model) machineAdd() {
+	target := strings.TrimSpace(m.MachineAddTarget.Peek())
+	if target == "" || m.MachineAddBusy.Peek() {
+		return
+	}
+	m.machineAddRequest(target, nil)
+}
+
+func (m *model) machineTrust() {
+	step := m.MachineHostKey.Peek()
+	if step == nil || m.MachineAddBusy.Peek() {
+		return
+	}
+	target := step.Target
+	if target == "" {
+		target = strings.TrimSpace(m.MachineAddTarget.Peek())
+	}
+	m.MachineHostKeyOpen.Set(false)
+	m.machineAddRequest(target, step.Fingerprints)
+}
+
+func (m *model) machineAddRequest(target string, trust []string) {
+	if target == "" || m.MachineAddBusy.Peek() {
+		return
+	}
+	args := map[string]any{"target": target}
+	if len(trust) > 0 {
+		args["trust"] = trust
+	}
+	m.MachineAddBusy.Set(true)
+	m.MachineAddError.Set("")
+	go func() {
+		var step machineAddStep
+		err := m.call("machines.add", args, &step, 90*time.Second)
+		m.ui(func() {
+			m.MachineAddBusy.Set(false)
+			if err != nil {
+				m.MachineAddError.Set(fillT("connectors.machinesAddFailed", "reason", errorText(err)))
+				return
+			}
+			switch step.Step {
+			case "added":
+				m.MachineAddOpen.Set(false)
+				m.MachineAddError.Set("")
+				m.MachineAddTarget.Set("")
+				label := step.Alias
+				if label == "" {
+					label = target
+				}
+				m.updateMachines(func(v *machinesView) {
+					v.Notice = fillT("connectors.machinesAdded", "machine", label)
+					v.Error = ""
+				})
+				m.loadMachines()
+			case "host-key":
+				if len(trust) > 0 && strings.Join(trust, "\x00") == strings.Join(step.Fingerprints, "\x00") {
+					m.MachineAddError.Set(fillT("connectors.machinesAddFailed", "reason", i18n.Peek("connectors.machinesHostKey")))
+					return
+				}
+				if step.Target == "" {
+					step.Target = target
+				}
+				m.MachineHostKey.Set(&step)
+				m.MachineHostKeyOpen.Set(true)
+			default:
+				reason := step.Reason
+				if reason == "" {
+					reason = step.Detail
+				}
+				if reason == "" {
+					reason = i18n.Peek("connectors.unknownError")
+				}
+				m.MachineAddError.Set(fillT("connectors.machinesAddFailed", "reason", reason))
+			}
+		})
+	}()
+}
+
+func (m *model) machineRenameOpen(alias, name string) {
+	m.MachineRenameID.Set(alias)
+	m.MachineRenameName.Set(name)
+	m.MachineRenameError.Set("")
+	m.MachineRenameBusy.Set(false)
+	m.MachineRenameOpen.Set(true)
+}
+
+func (m *model) machineRenameClose() {
+	if m.MachineRenameBusy.Peek() {
+		return
+	}
+	m.MachineRenameOpen.Set(false)
+	m.MachineRenameError.Set("")
+}
+
+func (m *model) machineRenameSave() {
+	alias := m.MachineRenameID.Peek()
+	name := strings.TrimSpace(m.MachineRenameName.Peek())
+	if alias == "" || name == "" || m.MachineRenameBusy.Peek() {
+		return
+	}
+	m.MachineRenameBusy.Set(true)
+	m.MachineRenameError.Set("")
+	go func() {
+		err := m.outcome("machines.rename", map[string]any{"machine": alias, "name": name}, 20*time.Second)
+		m.ui(func() {
+			m.MachineRenameBusy.Set(false)
+			if err != nil {
+				m.MachineRenameError.Set(fillT("connectors.machinesRenameFailed", "error", errorText(err)))
+				return
+			}
+			m.MachineRenameOpen.Set(false)
+			m.MachineRenameError.Set("")
+			m.updateMachines(func(v *machinesView) { v.Error = ""; v.Notice = "" })
+			m.loadMachines()
+		})
+	}()
+}
+
+func (m *model) machineRemoveOpen(alias, name string) {
+	m.MachineRemoveID.Set(alias)
+	m.MachineRemoveName.Set(name)
+	m.MachineRemoveError.Set("")
+	m.MachineRemoveBusy.Set(false)
+	m.MachineRemoveOpen.Set(true)
+}
+
+func (m *model) machineRemoveClose() {
+	if m.MachineRemoveBusy.Peek() {
+		return
+	}
+	m.MachineRemoveOpen.Set(false)
+	m.MachineRemoveError.Set("")
+}
+
+func (m *model) machineRemoveSave() {
+	alias := m.MachineRemoveID.Peek()
+	name := m.MachineRemoveName.Peek()
+	if alias == "" || m.MachineRemoveBusy.Peek() {
+		return
+	}
+	m.MachineRemoveBusy.Set(true)
+	m.MachineRemoveError.Set("")
+	go func() {
+		var reply struct {
+			ToldHost *bool `json:"toldHost"`
+		}
+		err := m.call("machines.remove", map[string]any{"machine": alias}, &reply, 30*time.Second)
+		m.ui(func() {
+			m.MachineRemoveBusy.Set(false)
+			if err != nil {
+				m.MachineRemoveError.Set(fillT("connectors.machinesRemoveFailed", "error", errorText(err)))
+				return
+			}
+			m.MachineRemoveOpen.Set(false)
+			m.MachineRemoveError.Set("")
+			noticeKey := "connectors.machinesRemoved"
+			if reply.ToldHost != nil && !*reply.ToldHost {
+				noticeKey = "connectors.machinesRemovedUntold"
+			}
+			m.updateMachines(func(v *machinesView) {
+				v.Error = ""
+				v.Notice = fillT(noticeKey, "machine", name)
+			})
+			m.loadMachines()
+		})
+	}()
+}
+
+func (m *model) inboxToken(id string) (inboxToken, bool) {
+	for _, token := range m.Inbox.Peek().Status.Tokens {
+		if token.ID == id {
+			return token, true
+		}
+	}
+	return inboxToken{}, false
+}
+
+func inboxSeenAs(token inboxToken) map[string]any {
+	var bot any
+	if token.Bot != nil {
+		bot = map[string]any{"id": token.Bot.ID, "createdAt": token.Bot.CreatedAt}
+	}
+	var issued any
+	if token.IssuedAt != nil {
+		issued = *token.IssuedAt
+	}
+	return map[string]any{
+		"createdAt": token.CreatedAt,
+		"bot":       bot,
+		"issuedAt":  issued,
+	}
+}
+
+func inboxChannelError(err error) string {
+	var api *bridge.APIError
+	if errors.As(err, &api) {
+		switch api.Code {
+		case "STALE":
+			return i18n.Peek("connectors.inboxStale")
+		case "NAME_TAKEN":
+			return i18n.Peek("connectors.inboxNameTaken")
+		case "BOT_UNSUPPORTED":
+			return i18n.Peek("connectors.inboxBotUnsupported")
+		}
+	}
+	return errorText(err)
+}
+
+func (m *model) hasInboxFeature(feature string) bool {
+	for _, f := range m.Inbox.Peek().Status.Features {
+		if f == feature {
+			return true
+		}
+	}
+	return false
+}
+
+func (m *model) inboxBots() []botChoice {
+	out := make([]botChoice, 0, 8)
+	for _, task := range m.app.Tasks.Peek() {
+		if task.Connector != "bot" || task.Archived {
+			continue
+		}
+		id := task.ID
+		if repo := strings.TrimSpace(strings.ReplaceAll(task.Repo, "\\", "/")); repo != "" {
+			if base := path.Base(repo); base != "" && base != "." && base != "/" {
+				id = base
+			}
+		}
+		name := task.Name()
+		if name == "" {
+			name = id
+		}
+		out = append(out, botChoice{ID: id, Name: name, TaskID: task.ID})
+	}
+	return out
+}
+
+func (m *model) inboxBindOpen(token inboxToken) {
+	pick := ""
+	if token.Bot != nil {
+		pick = token.Bot.ID
+	}
+	name := token.Name
+	if name == "" {
+		name = token.ID
+	}
+	m.InboxBindID.Set(token.ID)
+	m.InboxBindName.Set(name)
+	m.InboxBindPick.Set(pick)
+	m.InboxBindError.Set("")
+	m.InboxBindBusy.Set(false)
+	m.InboxBindOpen.Set(true)
+}
+
+func (m *model) inboxBindClose() {
+	if m.InboxBindBusy.Peek() {
+		return
+	}
+	m.InboxBindOpen.Set(false)
+	m.InboxBindError.Set("")
+}
+
+func (m *model) inboxBindSave() {
+	if m.InboxBindBusy.Peek() {
+		return
+	}
+	id := m.InboxBindID.Peek()
+	token, ok := m.inboxToken(id)
+	if !ok {
+		m.InboxBindOpen.Set(false)
+		return
+	}
+	pick := m.InboxBindPick.Peek()
+	args := map[string]any{"id": id, "expect": inboxSeenAs(token)}
+	if pick == "" {
+		args["bot"] = nil
+	} else {
+		if !m.hasInboxFeature("bot") {
+			m.InboxBindError.Set(i18n.Peek("connectors.inboxBotUnsupported"))
+			return
+		}
+		var chosen *botChoice
+		for _, bot := range m.inboxBots() {
+			b := bot
+			if b.ID == pick {
+				chosen = &b
+				break
+			}
+		}
+		if chosen == nil {
+			m.InboxBindError.Set(i18n.Peek("connectors.unknownError"))
+			return
+		}
+		args["bot"] = chosen.ID
+		args["botTask"] = chosen.TaskID
+	}
+	m.InboxBindBusy.Set(true)
+	m.InboxBindError.Set("")
+	go func() {
+		err := m.outcome("inbox.tokenBind", args, 20*time.Second)
+		m.ui(func() {
+			m.InboxBindBusy.Set(false)
+			if err != nil {
+				m.InboxBindError.Set(inboxChannelError(err))
+				return
+			}
+			m.InboxBindOpen.Set(false)
+			m.InboxBindError.Set("")
+			m.loadInbox()
+		})
+	}()
+}
+
+func (m *model) inboxEditOpen(token inboxToken) {
+	name := token.Name
+	if name == "" {
+		name = token.ID
+	}
+	icon := "inbox"
+	if token.Icon != nil && *token.Icon != "" {
+		icon = *token.Icon
+	}
+	m.InboxEditID.Set(token.ID)
+	m.InboxEditName.Set(name)
+	m.InboxEditIcon.Set(icon)
+	m.InboxEditError.Set("")
+	m.InboxEditBusy.Set(false)
+	m.InboxEditOpen.Set(true)
+}
+
+func (m *model) inboxEditClose() {
+	if m.InboxEditBusy.Peek() {
+		return
+	}
+	m.InboxEditOpen.Set(false)
+	m.InboxEditError.Set("")
+}
+
+func (m *model) inboxEditSave() {
+	if m.InboxEditBusy.Peek() {
+		return
+	}
+	id := m.InboxEditID.Peek()
+	token, ok := m.inboxToken(id)
+	if !ok {
+		m.InboxEditOpen.Set(false)
+		return
+	}
+	name := strings.TrimSpace(m.InboxEditName.Peek())
+	if name == "" {
+		return
+	}
+	icon := m.InboxEditIcon.Peek()
+	curIcon := "inbox"
+	if token.Icon != nil && *token.Icon != "" {
+		curIcon = *token.Icon
+	}
+	args := map[string]any{
+		"id": id,
+		"expect": map[string]any{
+			"createdAt": token.CreatedAt,
+			"name":      token.Name,
+			"icon":      token.Icon,
+		},
+	}
+	changed := false
+	if name != token.Name {
+		args["name"] = name
+		changed = true
+	}
+	if icon != curIcon {
+		if icon == "inbox" {
+			args["icon"] = nil
+		} else {
+			args["icon"] = icon
+		}
+		changed = true
+	}
+	if !changed {
+		m.InboxEditOpen.Set(false)
+		return
+	}
+	m.InboxEditBusy.Set(true)
+	m.InboxEditError.Set("")
+	go func() {
+		err := m.outcome("inbox.tokenEdit", args, 20*time.Second)
+		m.ui(func() {
+			m.InboxEditBusy.Set(false)
+			if err != nil {
+				m.InboxEditError.Set(inboxChannelError(err))
+				return
+			}
+			m.InboxEditOpen.Set(false)
+			m.InboxEditError.Set("")
+			m.loadInbox()
+		})
+	}()
+}
+
+func (m *model) inboxHookOpen(token inboxToken) {
+	name := token.Name
+	if name == "" {
+		name = token.ID
+	}
+	m.InboxHookID.Set(token.ID)
+	m.InboxHookName.Set(name)
+	m.InboxHookMode.Set("github")
+	m.InboxHookAgentOnly.Set(token.Agent && token.RoutineID == nil && token.Bot == nil)
+	m.InboxHookError.Set("")
+	m.InboxHookBusy.Set(false)
+	m.InboxHookOpen.Set(true)
+}
+
+func (m *model) inboxHookClose() {
+	if m.InboxHookBusy.Peek() {
+		return
+	}
+	m.InboxHookOpen.Set(false)
+	m.InboxHookError.Set("")
+}
+
+func (m *model) inboxSecretClose() {
+	m.InboxSecretOpen.Set(false)
+	m.InboxSecret.Set(nil)
+}
+
+func (m *model) inboxHookMadeClose() {
+	m.InboxHookMadeOpen.Set(false)
+	m.InboxHookMade.Set(nil)
 }
 
 func (m *model) copyText(text string) {
