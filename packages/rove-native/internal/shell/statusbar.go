@@ -10,9 +10,11 @@ import (
 
 	"rove-native/internal/i18n"
 	"rove-native/internal/state"
+	"rove-native/internal/theme"
 )
 
 func statusBar(app *state.App, c *ui.Context) {
+	sz := typeScale(app)
 	late := ui.NewSignal(false)
 	var cancel func()
 	last := state.ConnStatus(-1)
@@ -74,7 +76,7 @@ func statusBar(app *state.App, c *ui.Context) {
 					return i18n.T("shell.statusConnecting")
 				}
 			}).Style(
-				s.FontSize(12), s.SingleLine(true),
+				s.FontSize(sz.Meta), s.LineHeight(theme.BodyLineHeight), s.SingleLine(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 			)
 			ui.Show(retrying, func() {
@@ -84,7 +86,7 @@ func statusBar(app *state.App, c *ui.Context) {
 					Key("conn-retry").Role(ui.RoleButton).
 					Label(func() string { return i18n.T("shell.statusRetry") }).Children(func() {
 					ui.Text(func() string { return i18n.T("shell.statusRetry") }).Style(
-						s.FontSize(12), s.FontWeight(s.Medium), s.SingleLine(true),
+						s.FontSize(sz.Meta), s.FontWeight(s.Medium), s.LineHeight(theme.BodyLineHeight), s.SingleLine(true),
 						s.Underline(func() bool { return hovered.Get() }),
 						s.TextColor(func() s.Color {
 							p := app.Palette.Get()

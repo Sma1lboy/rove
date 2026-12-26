@@ -15,6 +15,7 @@ import (
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
 	"rove-native/internal/state"
+	"rove-native/internal/theme"
 )
 
 func richTask(app *state.App, id string) (state.Task, bool) {
@@ -57,6 +58,7 @@ func statusColor(app *state.App, task state.Task) s.Color {
 }
 
 func sessionPill(app *state.App, key string, task state.Task, current bool, onClick func()) {
+	sz := typeScale(app)
 	hovered := ui.NewSignal(false)
 	ui.Row().Style(
 		s.Height(24), s.Padding(0, 8), s.Radius(999), s.Gap(6), s.Align(s.Center),
@@ -76,7 +78,7 @@ func sessionPill(app *state.App, key string, task state.Task, current bool, onCl
 		ui.Box().Style(s.Width(6), s.Height(6), s.Radius(3), s.NoShrink(true),
 			s.Background(statusColor(app, task)))
 		ui.Text(func() string { return task.Name() }).Style(
-			s.FontSize(12), s.SingleLine(true), s.Shrink(1), s.MinWidth(0),
+			s.FontSize(sz.Meta), s.LineHeight(theme.BodyLineHeight), s.SingleLine(true), s.Shrink(1), s.MinWidth(0),
 			s.TextColor(func() s.Color {
 				pal := app.Palette.Get()
 				if current {
@@ -117,6 +119,7 @@ func landTask(app *state.App, task state.Task) {
 }
 
 func sessionHeader(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar], panels []feature.Panel) {
+	sz := typeScale(app)
 	ui.Dynamic(func() {
 		id := app.Selected.Get()
 		payload := app.Payload.Get()
@@ -177,11 +180,11 @@ func sessionHeader(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.Titl
 				sessionPill(app, "session-parent:"+parent.ID, parent, false, func() {
 					app.Post(func() { app.Select(parent.ID) })
 				})
-				ui.Text("/").Style(s.FontSize(13), s.NoShrink(true),
+				ui.Text("/").Style(s.FontSize(sz.Body), s.LineHeight(theme.BodyLineHeight), s.NoShrink(true),
 					s.TextColor(func() s.Color { return app.Palette.Get().Subtle }))
 			}
 			ui.Text(func() string { return task.Name() }).Style(
-				s.FontSize(14), s.FontWeight(s.Semibold), s.SingleLine(true), s.Shrink(1), s.MinWidth(0),
+				s.FontSize(sz.Title), s.FontWeight(s.Semibold), s.LineHeight(theme.BodyLineHeight), s.SingleLine(true), s.Shrink(1), s.MinWidth(0),
 				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 			)
 			switchPills := children
@@ -244,7 +247,7 @@ func sessionHeader(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.Titl
 							return pal.Accent
 						}))
 					ui.Text(label).Style(
-						s.Font("monospace"), s.FontSize(12), s.NoShrink(true),
+						s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.LineHeight(theme.BodyLineHeight), s.NoShrink(true),
 						s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 					)
 				})
@@ -253,7 +256,7 @@ func sessionHeader(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.Titl
 						Tooltip(func() string { return i18n.T("shell.landTooltip") }).
 						OnClick(func() { landTask(app, task) }).
 						Style(
-							s.Height(24), s.Padding(0, 10), s.Radius(6), s.FontSize(12), s.FontWeight(s.Medium),
+							s.Height(24), s.Padding(0, 10), s.Radius(6), s.FontSize(sz.Meta), s.LineHeight(theme.BodyLineHeight), s.FontWeight(s.Medium),
 							s.Background(func() s.Color { return app.Palette.Get().Accent }),
 							s.TextColor(func() s.Color { return app.Palette.Get().Paper }),
 							s.BorderWidth(0),

@@ -13,6 +13,7 @@ import (
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
 	"rove-native/internal/state"
+	"rove-native/internal/theme"
 )
 
 func relayLink(c desktop.Computer) string {
@@ -60,12 +61,27 @@ func computerName(app *state.App) string {
 }
 
 func brandHead(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar]) {
+	sz := typeScale(app)
+	wordmark := func(color func() s.Color) s.Attr {
+		return s.Of(
+			s.Font(theme.MonoFont),
+			s.FontSize(sz.Title),
+			s.FontWeight(s.Bold),
+			s.LetterSpacing(func() float32 { return sz.Title() * 0.02 }),
+			s.LineHeight(theme.BodyLineHeight),
+			s.TextColor(color),
+		)
+	}
+	accent := func() s.Color { return app.Palette.Get().Accent }
+	ink := func() s.Color { return app.Palette.Get().Ink }
 	ui.Row().Style(
 		s.Width(s.Fill), s.Height(32), s.Padding(4, 16, 8, 16), s.Gap(8), s.Align(s.Center),
 	).DragWindow().Children(func() {
-		ui.Text("[").Style(s.Font("monospace"), s.FontSize(14), s.FontWeight(s.Bold), s.TextColor(func() s.Color { return app.Palette.Get().Accent }))
-		ui.Text("rove").Style(s.Font("monospace"), s.FontSize(14), s.FontWeight(s.Bold), s.TextColor(func() s.Color { return app.Palette.Get().Ink }))
-		ui.Text("]").Style(s.Font("monospace"), s.FontSize(14), s.FontWeight(s.Bold), s.TextColor(func() s.Color { return app.Palette.Get().Accent }))
+		ui.Row().Style(s.Gap(func() float32 { return sz.Title() * 0.6 }), s.Align(s.Center)).Children(func() {
+			ui.Text("[").Style(wordmark(accent))
+			ui.Text("rove").Style(wordmark(ink))
+			ui.Text("]").Style(wordmark(accent))
+		})
 		ui.Show(func() bool { return computerName(app) != "" }, func() {
 			hovered := ui.NewSignal(false)
 			ui.Row().Style(
@@ -90,7 +106,8 @@ func brandHead(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar
 				Label(func() string { return i18n.T("shell.switchComputer") }).
 				Tooltip(func() string { return i18n.T("shell.switchComputer") }).Children(func() {
 				ui.Text(func() string { return computerName(app) }).Style(
-					s.Font("monospace"), s.FontSize(12), s.SingleLine(true), s.Shrink(1), s.MinWidth(0),
+					s.Font(theme.MonoFont), s.FontSize(sz.Meta), s.LineHeight(theme.BodyLineHeight),
+					s.SingleLine(true), s.Shrink(1), s.MinWidth(0),
 					s.TextColor(func() s.Color {
 						p := app.Palette.Get()
 						if hovered.Get() {
@@ -122,7 +139,7 @@ func brandHead(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar
 			).OnHover(hovered.Set).OnClick(func() { app.Page.Set("inbox") }).
 				Key("rail-inbox").Role(ui.RoleButton).Label(label).Children(func() {
 				ui.Text(label).Style(
-					s.FontSize(12), s.FontWeight(s.Medium), s.SingleLine(true),
+					s.FontSize(sz.Meta), s.FontWeight(s.Medium), s.LineHeight(theme.BodyLineHeight), s.SingleLine(true),
 					s.TextColor(func() s.Color {
 						p := app.Palette.Get()
 						if hovered.Get() || count() > 0 {
@@ -134,7 +151,7 @@ func brandHead(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar
 			})
 		} else {
 			ui.Text(label).Style(
-				s.FontSize(12), s.FontWeight(s.Medium), s.SingleLine(true),
+				s.FontSize(sz.Meta), s.FontWeight(s.Medium), s.LineHeight(theme.BodyLineHeight), s.SingleLine(true),
 				s.TextColor(func() s.Color {
 					p := app.Palette.Get()
 					if count() > 0 {
@@ -237,6 +254,7 @@ func pageNav(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar])
 }
 
 func navRow(app *state.App, key string, label func() string, iconName string, active func() bool, onClick func(), badge string, plus bool) {
+	sz := typeScale(app)
 	hovered := ui.NewSignal(false)
 	isActive := func() bool { return active != nil && active() }
 	ui.Row().Style(
@@ -264,7 +282,7 @@ func navRow(app *state.App, key string, label func() string, iconName string, ac
 			}),
 		)
 		ui.Text(label).Style(
-			s.FontSize(13), s.SingleLine(true), s.Shrink(1), s.MinWidth(0),
+			s.FontSize(sz.Body), s.LineHeight(theme.BodyLineHeight), s.SingleLine(true), s.Shrink(1), s.MinWidth(0),
 			s.TextColor(func() s.Color {
 				p := app.Palette.Get()
 				if isActive() || hovered.Get() {
@@ -275,11 +293,11 @@ func navRow(app *state.App, key string, label func() string, iconName string, ac
 		)
 		if badge != "" {
 			ui.Box().Style(
-				s.Padding(1, 8), s.Radius(999), s.NoShrink(true),
+				s.Padding(2, 8), s.Radius(999), s.NoShrink(true),
 				s.Background(func() s.Color { return app.Palette.Get().AccentSoft }),
 			).Children(func() {
 				ui.Text(badge).Style(
-					s.FontSize(11), s.FontWeight(s.Semibold), s.SingleLine(true),
+					s.FontSize(sz.Meta), s.LineHeight(1), s.SingleLine(true),
 					s.TextColor(func() s.Color {
 						p := app.Palette.Get()
 						return p.Accent.Mix(p.Ink, 0.15)

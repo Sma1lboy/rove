@@ -17,6 +17,7 @@ import (
 	"rove-native/internal/i18n"
 	"rove-native/internal/shell"
 	"rove-native/internal/state"
+	"rove-native/internal/theme"
 )
 
 var windowMu sync.Mutex
@@ -30,6 +31,7 @@ func currentWindow() *mygo.Window {
 var mainWindow *mygo.Window
 
 func main() {
+	theme.DisableFontSmoothing()
 	mygo.App.SetLanguages("zh", "en")
 	mygo.App.SetName(desktop.AppName)
 	desktop.InitLog()

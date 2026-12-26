@@ -41,6 +41,7 @@ type Prefs struct {
 	ThemeLight  string
 	ThemeDark   string
 	FocusAccent string
+	UIFontSize  float64
 }
 
 type App struct {
@@ -97,7 +98,7 @@ func New(cfg bridge.Config, localeOverride string, initialPage ...string) *App {
 		Gates:        ui.NewSignalFunc([]Gate(nil), nil),
 		Tabs:         ui.NewSignalFunc(map[string][]Tab{}, nil),
 		Selected:     ui.NewSignal(""),
-		Prefs:        ui.NewSignal(Prefs{Locale: "zh", ThemeMode: "auto"}),
+		Prefs:        ui.NewSignal(Prefs{Locale: "zh", ThemeMode: "auto", UIFontSize: defaultUIFontSize}),
 		Palettes:     ui.NewSignal(pals),
 		Palette:      ui.NewSignal(pals.Dark),
 		Page:         ui.NewSignal(page),
@@ -460,6 +461,20 @@ func (a *App) fetchTabs(payload Payload) {
 	})
 }
 
+const defaultUIFontSize = 14.0
+
+func uiFontSizeFrom(raw map[string]json.RawMessage) float64 {
+	data, ok := raw["uiFontSize"]
+	if !ok || len(data) == 0 {
+		return defaultUIFontSize
+	}
+	var size float64
+	if json.Unmarshal(data, &size) != nil || size <= 0 {
+		return defaultUIFontSize
+	}
+	return size
+}
+
 func (a *App) fetchPrefs() error {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
@@ -474,6 +489,7 @@ func (a *App) fetchPrefs() error {
 		ThemeLight:  reply.String("themeLight"),
 		ThemeDark:   reply.String("themeDark"),
 		FocusAccent: reply.String("focusAccent"),
+		UIFontSize:  uiFontSizeFrom(reply.Prefs),
 	}
 	if prefs.ThemeMode == "" {
 		prefs.ThemeMode = "auto"

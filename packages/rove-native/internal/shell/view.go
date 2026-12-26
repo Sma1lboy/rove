@@ -182,6 +182,10 @@ func watchTheme(app *state.App, c *ui.Context) {
 	}, func(struct{}, struct{}) { apply() }, nil)
 }
 
+func typeScale(app *state.App) theme.TypeScale {
+	return theme.Type(func() float64 { return app.Prefs.Get().UIFontSize })
+}
+
 func headerHeight(bar ui.TitleBar) float32 { return max(float32(44), bar.Height) }
 
 func sidebarStripLeft(bar ui.TitleBar) float32 { return railBarLeft(bar) }
@@ -419,6 +423,7 @@ func mainPane(app *state.App, reg *feature.Registry, panels []feature.Panel, bar
 }
 
 func panelPane(app *state.App, reg *feature.Registry, panels []feature.Panel, panelWidth *ui.Signal[float32]) {
+	sz := typeScale(app)
 	expanded := ui.NewSignal(false)
 	restore := ui.NewSignal(float32(0))
 	toggleExpand := func() {
@@ -452,7 +457,7 @@ func panelPane(app *state.App, reg *feature.Registry, panels []feature.Panel, pa
 					s.Height(40), s.Width(s.Fill), s.Padding(8, 4, 4, 8), s.Gap(2), s.Align(s.Center),
 				).Children(func() {
 					ui.Text(title).Style(
-						s.FontSize(12), s.Grow(1), s.SingleLine(true),
+						s.FontSize(sz.Meta), s.LineHeight(theme.BodyLineHeight), s.Grow(1), s.SingleLine(true),
 						s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 					)
 					iconButtonDynamicSize(app, "panel-expand:"+p.ID, func() string {
@@ -479,19 +484,20 @@ func panelPane(app *state.App, reg *feature.Registry, panels []feature.Panel, pa
 }
 
 func Fatal(message string) func() {
+	sz := theme.Type(func() float64 { return 14 })
 	return func() {
 		ui.Column().Style(
 			s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Gap(10), s.Padding(32),
 		).Children(func() {
 			ui.Text(func() string { return i18n.T("shell.launchTitle") }).Style(
-				s.FontSize(18), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Text),
+				s.FontSize(sz.Display), s.FontWeight(s.Semibold), s.LineHeight(theme.BodyLineHeight), s.TextColor(s.Palette.Text),
 			)
 			ui.Text(message).Style(
-				s.Font("monospace"), s.FontSize(13), s.MaxWidth(640), s.TextAlign(s.Center),
+				s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.LineHeight(theme.BodyLineHeight), s.MaxWidth(640), s.TextAlign(s.Center),
 				s.TextColor(s.Palette.TextMuted),
 			)
 			ui.Text(func() string { return i18n.T("shell.launchHint") }).Style(
-				s.FontSize(13), s.MaxWidth(560), s.TextAlign(s.Center),
+				s.FontSize(sz.Body), s.LineHeight(theme.BodyLineHeight), s.MaxWidth(560), s.TextAlign(s.Center),
 				s.TextColor(s.Palette.TextMuted),
 			)
 		})
