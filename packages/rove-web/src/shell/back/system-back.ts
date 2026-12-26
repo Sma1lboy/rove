@@ -265,6 +265,7 @@ export function followSystemBack(): () => void {
     backQueue--
     withoutLayerPush(() => {
       const back = wayBack()
+      window.dispatchEvent(new Event("systemback"))
       if (back) back()
     })
     if (backQueue > 0) {
