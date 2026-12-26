@@ -6,6 +6,7 @@ import { parseArgs } from "node:util"
 import { type Locator, type Page, chromium, webkit } from "@playwright/test"
 import { claim, release, within } from "./away/cleanup.ts"
 import { localRelay } from "./away/relay.ts"
+import { readable } from "./readable.ts"
 import { type Home, api, seedHome, stopHome } from "./tour/seed.ts"
 import { startBridge, stopBridge } from "./tour/shoot.ts"
 
@@ -131,7 +132,8 @@ async function walk(page: Page, home: Home, url: string, made: Made): Promise<vo
   writeFileSync(made.page, sample.replace("await rove.ready", "await rove.nothing.here"))
   const said = page.getByText("The newest version did not load")
   await said.waitFor()
-  check(/here/.test(await said.innerText()), "the space's page says why its newest version failed", await said.innerText())
+  const why = await readable(said)
+  check(/here/.test(why), "the space's page says why its newest version failed", why)
   await press(page.getByRole("button", { name: "Versions", exact: true }))
   await page.locator(`[data-version="${listed().version}"]`).waitFor()
   await page.waitForTimeout(600)

@@ -2,6 +2,7 @@ import { rename, unlink, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import type { BrowserContext, BrowserContextOptions, Page } from "@playwright/test"
 import { PHONE, WIDE, browser, check, dir, editor, home, list, mode, noteButton, offline, onDisk, open, pick, select, shoot, text, until, visit, walk } from "./docs/stand.ts"
+import { readable } from "./readable.ts"
 import { worktree } from "./tour/seed.ts"
 
 const PLAN = "# Release plan\n\nShip the login fix first.\n\nNobody owns this yet.\n"
@@ -28,7 +29,7 @@ async function restore(page: Page, words: string): Promise<void> {
     const toggle = await row.$("button[aria-expanded]")
     await toggle?.click()
     const button = await row.waitForSelector("button:has-text('Restore this version')")
-    await row.waitForSelector("[data-align-skip^='diff text'], p")
+    await readable(await row.waitForSelector("[data-align-skip^='diff text'], p"))
     if ((await row.innerText()).includes(words)) return button.click()
     await toggle?.click()
   }

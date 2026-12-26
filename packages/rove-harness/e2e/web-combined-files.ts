@@ -4,6 +4,7 @@ import type { BrowserContext, Page } from "@playwright/test"
 import { attempt, besideDiff, files, hit, look, panel, quick, ready, said, search } from "./combined/open.ts"
 import { BIG_LINE, SAMPLES, type Sample, WORD, lineOf, put, putAll } from "./combined/samples.ts"
 import { PHONE, WIDE, check, home, offline, pick, shoot, until, visit, walk } from "./docs/stand.ts"
+import { readable } from "./readable.ts"
 import { api, worktree } from "./tour/seed.ts"
 
 let work = ""
@@ -289,11 +290,8 @@ const leftOut = (phone: boolean) => async (context: BrowserContext, A: string) =
   const page = await visit(context, A, phone)
   await search(page)
   const status = page.getByText(/^\d+ matching lines/).filter({ visible: true })
-  let words = ""
-  await until(async () => {
-    words = await status.innerText({ timeout: 40_000 })
-    return words !== ""
-  })
+  await status.waitFor({ timeout: 40_000 })
+  const words = await readable(status)
   check(`${on}: a search says which files it left out`, words.includes("1 file over 128 MB was not searched"), words)
   await shoot(page, `left-out-${on}`)
 }
