@@ -97,6 +97,18 @@ export async function settleChat(model: AppModel, key: string): Promise<void> {
 }
 
 const spent = new Set<string>()
+const resent = new Set<string>()
+
+async function sendAgain(model: AppModel, send: Send): Promise<void> {
+  const { left: _left, ...going } = send
+  recordSend(going)
+  model.client.sentBefore(send.once, send.at)
+  try {
+    await model.client.request("bots.groupSend", { ...send.args, once: send.once })
+  } catch {
+    recordSend(send)
+  }
+}
 
 async function settleGroup(model: AppModel, send: Send): Promise<void> {
   if (send.failed || send.files) return
@@ -111,7 +123,13 @@ async function settleGroup(model: AppModel, send: Send): Promise<void> {
     const said = turns.find(
       (turn) => !turn.author && turn.at && !spent.has(`${id} ${turn.seq}`) && saidSince(turn.text, turn.at, ask),
     )
-    if (!said) return
+    if (!said) {
+      if (!resent.has(send.once)) {
+        resent.add(send.once)
+        void sendAgain(model, send)
+      }
+      return
+    }
     spent.add(`${id} ${said.seq}`)
     dropSend(send.once)
   } catch (err) {

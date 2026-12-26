@@ -212,6 +212,10 @@ export class BridgeClient {
     return () => set.delete(handler)
   }
 
+  sentBefore(once: string, at: number): void {
+    this.tried.set(once, at)
+  }
+
   request<T>(op: string, args: Record<string, unknown> = {}, onProgress?: (line: string) => void): Promise<T> {
     if (!onProgress && COALESCED_OPS.has(op)) {
       const key = `${op}:${JSON.stringify(args)}`

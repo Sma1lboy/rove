@@ -165,6 +165,7 @@ away-phone-discarded.both	both	web webkit			bun e2e/web-away.ts --only '^phone-d
 away-phone-group-open-on-dead-connection.both	both	web webkit			bun e2e/web-away.ts --only '^phone-group-open-on-dead-connection$' --out /tmp/shots/away-phone-group-open-on-dead-connection
 away-phone-group-return.both	both	web webkit			bun e2e/web-away.ts --only '^phone-group-return$' --out /tmp/shots/away-phone-group-return
 away-phone-group-send-reconnecting.both	both	web webkit			bun e2e/web-away.ts --only '^phone-group-send-reconnecting$' --out /tmp/shots/away-phone-group-send-reconnecting
+away-phone-group-send-then-reload.both	both	web webkit			bun e2e/web-away.ts --only '^phone-group-send-then-reload$' --out /tmp/shots/away-phone-group-send-then-reload
 away-phone-long-background.both	both	web webkit			bun e2e/web-away.ts --only '^phone-long-background$' --out /tmp/shots/away-phone-long-background
 away-phone-network-change.both	both	web webkit			bun e2e/web-away.ts --only '^phone-network-change$' --out /tmp/shots/away-phone-network-change
 away-phone-plain-folder.both	both	web webkit			bun e2e/web-away.ts --only '^phone-plain-folder$' --out /tmp/shots/away-phone-plain-folder

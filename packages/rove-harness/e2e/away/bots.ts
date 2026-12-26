@@ -25,6 +25,45 @@ async function post(w: World, text: string): Promise<void> {
   await bridgeCall(w, "bots.groupSend", { id: w.group.id, updated: thread.group.updated, text })
 }
 
+async function onComputer(w: World, text: string): Promise<number> {
+  type Turns = { seq: number; author?: unknown; text: string }[]
+  const now = await bridgeCall<{ turn?: Turns[number] | null }>(w, "bots.groupRead", { id: w.group.id })
+  const past = await bridgeCall<{ turns: Turns }>(w, "bots.groupHistory", {
+    id: w.group.id,
+    before: Number.MAX_SAFE_INTEGER,
+  })
+  const mine = [...past.turns, ...(now.turn ? [now.turn] : [])].filter((turn) => !turn.author && turn.text === text)
+  return new Set(mine.map((turn) => turn.seq)).size
+}
+
+async function onceEverywhere(run: Run, text: string): Promise<void> {
+  const { page, w } = run
+  await page.reload()
+  await groupShows(page, text, 25_000)
+  await Bun.sleep(1000)
+  const n = await page.locator(GROUP_MSG).filter({ hasText: text }).count()
+  must(n === 1, `the group has it ${n} times`)
+  const kept = await onComputer(w, text)
+  must(kept === 1, `the computer has it ${kept} times`)
+}
+
+async function sendWhileOffline(run: Run, text: string): Promise<void> {
+  const { page, w } = run
+  await openGroup(run)
+  await run.step("hidden; the network drops", async () => {
+    await leave(page, false)
+    w.hop.cut()
+    w.hop.offline(true)
+  })
+  await run.step("back before the network is", () => comeBack(page, false))
+  await run.step("send to the group while still offline", async () => {
+    await page.locator(GROUP_FIELD).first().fill(text)
+    await page.locator(GROUP_FIELD).first().press("Enter")
+  })
+  await Bun.sleep(3000)
+  w.hop.offline(false)
+}
+
 async function openGroup(run: Run): Promise<void> {
   await run.step(`open the group ${run.w.group.name}`, async () => {
     await row(run.page, run.w.group.name).click()
@@ -137,29 +176,23 @@ export const BOT_SCENARIOS: readonly Scenario[] = [
     engine: "webkit",
     ci: true,
     async body(run) {
-      const { page, w } = run
       const text = "group: sent while reconnecting"
-      await openGroup(run)
-      await run.step("hidden; the network drops", async () => {
-        await leave(page, false)
-        w.hop.cut()
-        w.hop.offline(true)
-      })
-      await run.step("back before the network is", () => comeBack(page, false))
-      await run.step("send to the group while still offline", async () => {
-        await page.locator(GROUP_FIELD).first().fill(text)
-        await page.locator(GROUP_FIELD).first().press("Enter")
-      })
-      await Bun.sleep(3000)
-      w.hop.offline(false)
-      await run.step("the message lands in the group", () => groupShows(page, text, 25_000), 25_000)
-      await run.step("exactly once, read fresh after a reload", async () => {
-        await page.reload()
-        await page.locator(GROUP_MSG).first().waitFor()
-        await Bun.sleep(1000)
-        const n = await page.locator(GROUP_MSG).filter({ hasText: text }).count()
-        must(n === 1, `the group has it ${n} times`)
-      })
+      await sendWhileOffline(run, text)
+      await run.step("the message lands in the group", () => groupShows(run.page, text, 25_000), 25_000)
+      await run.step("exactly once, read fresh after a reload", () => onceEverywhere(run, text), 40_000)
+    },
+  },
+  {
+    id: "phone-group-send-then-reload",
+    viewport: "phone",
+    engine: "webkit",
+    ci: true,
+    async body(run) {
+      const text = "group: sent, then the page reloads"
+      await sendWhileOffline(run, text)
+      await run.page.reload()
+      await run.step("the message lands in the group", () => groupShows(run.page, text, 25_000), 25_000)
+      await run.step("exactly once, read fresh after a reload", () => onceEverywhere(run, text), 40_000)
     },
   },
   {
