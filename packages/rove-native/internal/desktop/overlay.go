@@ -7,11 +7,12 @@ import (
 
 	"rove-native/internal/i18n"
 	"rove-native/internal/state"
+	"rove-native/internal/theme"
 )
 
 func BridgeLostView(app *state.App) {
 	exportAll := func() {
-		go ExportDiagnostics(app, "", mygo.CurrentWindow())
+		go ExportDiagnostics(app, mygo.CurrentWindow())
 	}
 	ui.Column().Style(
 		s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0), s.ZIndex(100),
@@ -63,7 +64,7 @@ func BridgeLostView(app *state.App) {
 				)
 		})
 		ui.Text(func() string { return LogPath() }).Style(
-			s.Font("monospace"), s.FontSize(11), s.MaxWidth(480), s.TextAlign(s.Center), s.Wrap(true),
+			s.Font(theme.MonoFont), s.FontSize(11), s.MaxWidth(480), s.TextAlign(s.Center), s.Wrap(true),
 			s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 		)
 	})

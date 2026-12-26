@@ -428,6 +428,34 @@ func modsLive(app *state.App) bool {
 	return page != "worktrees" && page != "update"
 }
 
+func RunBinding(app *state.App, reg *feature.Registry, bindingID string) bool {
+	store := For(app)
+	if store == nil {
+		return false
+	}
+	surface := effectiveSurface(app, reg)
+	page := app.Page.Peek()
+	offChat := page != "" && page != reg.DefaultPage()
+	if offChat {
+		page = ""
+	}
+	row := store.Snapshot().ByID[bindingID]
+	if len(row.Keys) > 0 {
+		if id, chord, ok := matchDirect(app, reg, surface, page, row.Keys[:1]); ok {
+			if cmd, found := commandFor(reg, id, app); found {
+				return runCommand(cmd, app, chord)
+			}
+		}
+	}
+	if offChat && row.Scope == ScopeWorkspace {
+		return false
+	}
+	if cmd, ok := commandFor(reg, bindingID, app); ok {
+		return runCommand(cmd, app, "")
+	}
+	return false
+}
+
 func HandleKey(app *state.App, reg *feature.Registry, surface Surface, ev ui.KeyEvent) bool {
 	store := For(app)
 	if store == nil {

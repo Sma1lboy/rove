@@ -1,6 +1,7 @@
 package features
 
 import (
+	"rove-native/internal/desktop"
 	"rove-native/internal/feature"
 	"rove-native/internal/feature/bots"
 	"rove-native/internal/feature/browser"
@@ -76,6 +77,7 @@ func New() *feature.Registry {
 	files.Register(r)
 	newsession.Register(r)
 	update.Register(r)
+	desktop.Register(r)
 	r.SetInitialPage("new-session")
 	toolcard.Register(r)
 	r.AddCommand(feature.Command{

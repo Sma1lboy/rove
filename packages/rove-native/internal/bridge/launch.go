@@ -32,6 +32,17 @@ var tokenRe = regexp.MustCompile(`token=[^\s&"']+`)
 type Boot struct {
 	Config Config
 	Stop   func()
+	GaveUp <-chan error
+	PID    func() int
+}
+
+var Wrapper string
+
+func Command(ctx context.Context, name string, args ...string) *exec.Cmd {
+	if Wrapper != "" {
+		name, args = Wrapper, append([]string{name}, args...)
+	}
+	return exec.CommandContext(ctx, name, args...)
 }
 
 func Bootstrap(getenv func(string) string) (Boot, error) {
@@ -40,7 +51,7 @@ func Bootstrap(getenv func(string) string) (Boot, error) {
 		if err != nil {
 			return Boot{}, err
 		}
-		return Boot{Config: cfg, Stop: func() {}}, nil
+		return Boot{Config: cfg, Stop: func() {}, PID: func() int { return 0 }}, nil
 	}
 	bin, err := FindRove(getenv)
 	if err != nil {
@@ -66,9 +77,10 @@ func Bootstrap(getenv func(string) string) (Boot, error) {
 		current: launched,
 		stopCh:  make(chan struct{}),
 		doneCh:  make(chan struct{}),
+		gaveUp:  make(chan error, 1),
 	}
 	go sup.run()
-	return Boot{Config: cfg, Stop: sup.stop}, nil
+	return Boot{Config: cfg, Stop: sup.stop, GaveUp: sup.gaveUp, PID: sup.pid}, nil
 }
 
 func urlPort(raw string) int {
@@ -91,6 +103,16 @@ type supervisor struct {
 	stopped bool
 	stopCh  chan struct{}
 	doneCh  chan struct{}
+	gaveUp  chan error
+}
+
+func (s *supervisor) pid() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.current == nil {
+		return 0
+	}
+	return s.current.PID
 }
 
 var errSupervisorStopped = errors.New("bridge supervisor stopped")
@@ -123,6 +145,7 @@ func (s *supervisor) run() {
 				return
 			}
 			log.Printf("[rove-native] bridge did not come back: %s", redact(err.Error()))
+			s.gaveUp <- errors.New(redact(err.Error()))
 			return
 		}
 		s.mu.Lock()
@@ -252,7 +275,7 @@ func searchDirs(getenv func(string) string) []string {
 func fromLoginShell(shell string) string {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	out, err := exec.CommandContext(ctx, shell, "-lc", "command -v rove").Output()
+	out, err := Command(ctx, shell, "-lc", "command -v rove").Output()
 	if err != nil {
 		return ""
 	}
@@ -341,7 +364,7 @@ func launchOnce(bin string, port int) (*Launched, error) {
 }
 
 func launch(bin string, port int, stop <-chan struct{}) (*Launched, error) {
-	cmd := exec.Command(bin, "--web", "--no-qr", "--port", strconv.Itoa(port))
+	cmd := Command(context.Background(), bin, "--web", "--no-qr", "--port", strconv.Itoa(port))
 	cmd.Env = launchEnv(bin, port)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	stdin, err := cmd.StdinPipe()
@@ -430,10 +453,7 @@ func launch(bin string, port int, stop <-chan struct{}) (*Launched, error) {
 
 func launchEnv(bin string, port int) []string {
 	base := os.Environ()
-	pathValue := filepath.Dir(bin)
-	if existing := os.Getenv("PATH"); existing != "" {
-		pathValue += string(os.PathListSeparator) + existing
-	}
+	pathValue := strings.Join(append([]string{filepath.Dir(bin)}, searchDirs(os.Getenv)...), string(os.PathListSeparator))
 	return mergeEnv(base, map[string]string{
 		"PATH":                 pathValue,
 		"FORCE_COLOR":          "0",
