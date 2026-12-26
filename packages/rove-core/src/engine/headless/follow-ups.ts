@@ -22,6 +22,7 @@ export interface FollowUpQueue {
   now(id: string): FollowUpNow
   cancel(id: string): FollowUpCancel
   unlock(): void
+  stop(): void
 }
 
 export const followUpsPath = (taskId: string, tabId: string, homeDir?: string): string =>
@@ -61,6 +62,7 @@ export function followUps(
   const waiting: FollowUp[] = path ? readKept(path) : []
   const known = new Set<string>(waiting.map((item) => item.id))
   const sending = new Set<string>()
+  let stopped = false
   const view = (): readonly WaitingFollowUp[] =>
     waiting.map((item) => ({ ...item, ...(sending.has(item.id) ? { sending: true as const } : {}) }))
   const tell = (): void => changed?.(view())
@@ -73,7 +75,7 @@ export function followUps(
     }
   }
   const drain = () => {
-    if (busy()) return
+    if (stopped || busy()) return
     const next = waiting.shift()
     if (!next) return
     sending.delete(next.id)
@@ -127,6 +129,9 @@ export function followUps(
       if (sending.size === 0) return
       sending.clear()
       tell()
+    },
+    stop(): void {
+      stopped = true
     },
   }
 }
