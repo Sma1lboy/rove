@@ -1,6 +1,7 @@
 import { Segmented } from "@sma1lboy/rove-ui/segmented.tsx"
 import { Group, IntRow, Toggle } from "@sma1lboy/rove-ui/settings-rows.tsx"
 import { type ReactNode, useState } from "react"
+import { BridgeRequestError } from "../bridge.ts"
 import { t } from "../i18n/index.ts"
 import { BUNDLED_MONO_FONTS } from "../lib/bundled-fonts.ts"
 import type { AppModel } from "../model.ts"
@@ -12,7 +13,7 @@ import { STATUS_MARKS, type StatusMarkStyle, setStatusMarkStyle, useStatusMarkSt
 import { useStore } from "../store.ts"
 import { ThemePackageNotes } from "../theme-package/settings-errors.tsx"
 import { chatSidebar, setChatSidebar } from "../transcript/chat-mode.ts"
-import { closeDialog, settingsAt } from "../ui.ts"
+import { closeDialog, settingsAt, toast } from "../ui.ts"
 import { Choice, TextRow } from "../ui/controls/settings-rows.tsx"
 import { type Mode, fontFamilyFor, resolveFontFamily, themeFor, themesFor } from "./prefs-theme.ts"
 import { type PrefKey, type Prefs, choicesOf, setPref, usePrefs } from "./prefs.ts"
@@ -66,6 +67,26 @@ function FontRow(props: {
   themeFont: string | null
 }) {
   const saved = usePrefs().prefs[props.prefKey]
+  const commitFont = (next: string) => {
+    const setting = t(`settings.appearance.${props.prefKey}`)
+    const example = props.kind === "mono" ? "JetBrains Mono" : "Inter"
+    void setPref(props.client, props.prefKey, next, {
+      optimistic: false,
+      onError: (err) => {
+        if (err instanceof BridgeRequestError && err.code !== "BAD_ARGS") {
+          toast(err.message, "error")
+          return
+        }
+        const why = err instanceof BridgeRequestError ? err.message : ""
+        const key = /at most \d+ characters/.test(why)
+          ? "settings.appearance.fontTooLong"
+          : /control characters/.test(why)
+            ? "settings.appearance.fontBadChars"
+            : "settings.appearance.fontInvalid"
+        toast(t(key, { setting, example }), "error")
+      },
+    })
+  }
   return (
     <TextRow
       settingId={props.settingId}
@@ -76,7 +97,7 @@ function FontRow(props: {
       value={saved}
       suggest={props.kind === "mono" ? BUNDLED_MONO_FONTS : undefined}
       sample={(draft) => <FontSample kind={props.kind} family={resolveFontFamily(draft, props.themeFont)} />}
-      onCommit={(next) => void setPref(props.client, props.prefKey, next)}
+      onCommit={commitFont}
     />
   )
 }

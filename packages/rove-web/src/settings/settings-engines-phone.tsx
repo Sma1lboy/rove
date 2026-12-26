@@ -90,10 +90,7 @@ function EngineSheet(props: { engine: EngineSetting; run: Run; onClose: () => vo
               <EngineRename
                 name={e.name}
                 onCancel={() => setRenaming(false)}
-                onSave={(name) => {
-                  run("engine.rename", { id: e.id, name })
-                  setRenaming(false)
-                }}
+                onSave={(name) => run("engine.rename", { id: e.id, name }, () => setRenaming(false))}
               />
             </div>
           ) : (
