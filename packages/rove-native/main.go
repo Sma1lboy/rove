@@ -18,6 +18,7 @@ import (
 	"rove-native/internal/i18n"
 	"rove-native/internal/shell"
 	"rove-native/internal/state"
+	"rove-native/internal/feature/update"
 	"rove-native/internal/theme"
 )
 
@@ -92,6 +93,7 @@ func main() {
 	}
 	reg := features.New()
 	app := state.New(boot.Config, os.Getenv("ROVE_NATIVE_LOCALE"), reg.InitialPage())
+	update.Watch(app)
 	desktop.RegisterNotifications(app, reg)
 	mygo.App.OnOpenFiles(func(paths []string) {
 		desktop.HandleDroppedPaths(app, reg, paths)

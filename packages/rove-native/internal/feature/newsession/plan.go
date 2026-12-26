@@ -41,6 +41,10 @@ type plan struct {
 	sandboxRepo       string
 	pendingStartID    string
 	pendingStartKey   string
+	forkOf            string
+	runAgain          string
+	count             int
+	rerun             rerunBrief
 }
 
 func planKeyOf(machine, engine, prompt string, atts []attachment, repos, clones []string, branch string, ungrouped, shellOn, engineThere, sandbox bool) string {
@@ -157,6 +161,10 @@ func (s *session) snapshotPlan() plan {
 		sandboxRepo = toClones[0]
 	}
 	p := plan{
+		forkOf:            s.forkOf.Peek(),
+		runAgain:          s.runAgain.Peek(),
+		count:             s.runCount.Peek(),
+		rerun:             s.rerun.Peek(),
 		prompt:            s.prompt.Peek(),
 		attachments:       slicesClone(s.attachments.Peek()),
 		repos:             repos,
@@ -191,6 +199,9 @@ func (s *session) snapshotPlan() plan {
 		sandboxRepo:       sandboxRepo,
 	}
 	p.planKey = planKeyOf(machine, engineID, p.prompt, p.attachments, repos, toClones, p.branchName, ungrouped, shellOn, engineThere, sandbox)
+	if p.forkOf != "" || p.runAgain != "" {
+		p.planKey += "\x00" + p.forkOf + "\x00" + p.runAgain + "\x00" + itoa(p.count)
+	}
 	if s.pendingStartID != "" && s.pendingStartKey == p.planKey {
 		p.pendingStartID = s.pendingStartID
 		p.pendingStartKey = s.pendingStartKey

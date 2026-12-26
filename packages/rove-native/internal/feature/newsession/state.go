@@ -149,6 +149,10 @@ type session struct {
 	enginePicked *ui.Signal[string]
 	compareOn    *ui.Signal[bool]
 	compareIDs   *ui.Signal[[]string]
+	forkOf       *ui.Signal[string]
+	runAgain     *ui.Signal[string]
+	runCount     *ui.Signal[int]
+	rerun        *ui.Signal[rerunBrief]
 	setsPicked   *ui.Signal[map[string]enginePins]
 	shellOn      *ui.Signal[bool]
 	machine      *ui.Signal[string]
@@ -252,13 +256,17 @@ func newState(app *appstate.App) *session {
 		repoPicked:     ui.NewSignalFunc([]string(nil), equalStrings),
 		toClones:       ui.NewSignalFunc([]string(nil), equalStrings),
 		bases:          ui.NewSignalFunc(map[string]string{}, equalBases),
-		ungrouped:      ui.NewSignal(false),
+		ungrouped:      ui.NewSignal(true),
 		repoQuery:      ui.NewSignal(""),
 		branchName:     ui.NewSignal(""),
 		worktree:       ui.NewSignal(wt),
 		enginePicked:   ui.NewSignal(""),
 		compareOn:      ui.NewSignal(false),
 		compareIDs:     ui.NewSignalFunc([]string(nil), equalStrings),
+		forkOf:         ui.NewSignal(""),
+		runAgain:       ui.NewSignal(""),
+		runCount:       ui.NewSignal(1),
+		rerun:          ui.NewSignal(rerunBrief{}),
 		setsPicked:     ui.NewSignalFunc(map[string]enginePins{}, equalSets),
 		shellOn:        ui.NewSignal(false),
 		machine:        ui.NewSignal(""),
@@ -460,7 +468,7 @@ func (s *session) loadEngines() {
 			e.Name = e.ID
 		}
 		if e.Icon != nil {
-			e.SVG = parseEngineIcon(e.Icon)
+			e.SVG, e.Img = parseEngineIcon(e.Icon)
 		}
 	}
 	s.dispatch(func() {
@@ -470,6 +478,21 @@ func (s *session) loadEngines() {
 			s.preferred.Set(reply.Preferred)
 		}
 	})
+}
+
+func (s *session) cancelAction(app *appstate.App) {
+	if s.busyFlag {
+		return
+	}
+	s.forkOf.Set("")
+	s.runAgain.Set("")
+	s.runCount.Set(1)
+	s.rerun.Set(rerunBrief{})
+	s.prompt.Set("")
+	s.attachments.Set(nil)
+	s.clearError()
+	s.save()
+	app.Page.Set("")
 }
 
 func (s *session) loadRepos() {
@@ -485,23 +508,8 @@ func (s *session) loadRepos() {
 	s.dispatch(func() {
 		s.reposSaved.Set(reply.Repos)
 		s.loadedRepos.Set(true)
-		if !s.repoTouched && len(s.repoPicked.Peek()) == 0 && !s.ungrouped.Peek() {
-			if start := s.defaultStartRepo(reply.Repos); start != "" {
-				s.repoPicked.Set([]string{start})
-			}
-		}
 		s.probeRepos(s.repoPicked.Peek())
 	})
-}
-
-func (s *session) defaultStartRepo(saved []string) string {
-	if t, ok := s.app.SelectedTask(); ok && !t.NoProject && t.Repo != "" {
-		return t.Repo
-	}
-	if len(saved) > 0 {
-		return saved[0]
-	}
-	return ""
 }
 
 func (s *session) loadHome() {

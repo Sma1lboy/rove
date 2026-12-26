@@ -181,7 +181,7 @@ func pageNav(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar])
 	if def := reg.DefaultPage(); def != "" {
 		exclude[def] = true
 	}
-	for _, id := range []string{"settings", "usage", "inbox", "sessions", "new-session"} {
+	for _, id := range []string{"settings", "usage", "inbox", "sessions", "new-session", "worktrees", "update", "whats-new"} {
 		exclude[id] = true
 	}
 	known := []struct {
@@ -242,7 +242,7 @@ func pageNav(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar])
 	ui.Column().Style(s.Width(s.Fill), s.Padding(4, 8, 8, 8)).Children(func() {
 		if _, ok := reg.Page("new-session"); ok {
 			navRow(app, "page:new", func() string { return i18n.T("shell.newTask") }, "edit-box",
-				func() bool { return app.Page.Get() == "new-session" }, func() {
+				nil, func() {
 					app.Page.Set("new-session")
 				}, "", true)
 		}

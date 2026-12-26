@@ -191,6 +191,12 @@ func (s *session) fromSpawn(res spawnReply, at *time.Time, fallback string) (out
 }
 
 func (s *session) submitLocal(p plan, at *time.Time) (outcome, error) {
+	if p.forkOf != "" {
+		return s.submitFork(p, at)
+	}
+	if p.runAgain != "" {
+		return s.submitRunAgain(p, at)
+	}
 	primary := ""
 	if len(p.repos) > 0 {
 		primary = p.repos[0]
@@ -343,6 +349,135 @@ func (s *session) submitLocal(p plan, at *time.Time) (outcome, error) {
 	return s.fromSpawn(res, at, i18n.Peek("newsession.pendingStarting"))
 }
 
+func (s *session) submitFork(p plan, at *time.Time) (outcome, error) {
+	first := withRefs(strings.TrimSpace(p.prompt), p.attachments)
+	if first == "" {
+		return outcome{}, validationError(i18n.Peek("newsession.forkNeedsMessage"))
+	}
+	repo := ""
+	if len(p.repos) > 0 {
+		repo = p.repos[0]
+	}
+	base := ""
+	if repo != "" {
+		base = p.bases[repo]
+	}
+	sourceBranch := ""
+	if row, ok := taskByID(s.app, p.forkOf); ok {
+		if repo == "" {
+			repo = row.Repo
+			base = p.bases[repo]
+		}
+		sourceBranch = row.Branch
+	}
+	if base == "" {
+		base = sourceBranch
+	}
+	if base == "" {
+		base = "main"
+	}
+	if repo == "" {
+		return outcome{}, validationError(i18n.Peek("newsession.needRepo"))
+	}
+	args := map[string]any{
+		"repo": repo, "source": p.forkOf, "baseBranch": base, "prompt": first,
+	}
+	if p.engineID != "" {
+		args["engine"] = p.engineID
+		if p.pins.Model != "" {
+			args["model"] = p.pins.Model
+		}
+		if p.pins.Effort != "" {
+			args["effort"] = p.pins.Effort
+		}
+	}
+	if p.count > 1 {
+		args["count"] = p.count
+	}
+	if sourceBranch != "" && base == sourceBranch {
+		args["forkFrom"] = p.forkOf
+	}
+	if at != nil {
+		args["scheduleAt"] = at.UTC().Format("2006-01-02T15:04:05.000Z")
+		args["schedulePrompt"] = first
+	}
+	var res spawnReply
+	if err := s.resumable("tab.forkTask", args, &res); err != nil {
+		return outcome{}, err
+	}
+	return s.fromSpawn(res, at, i18n.Peek("newsession.starting"))
+}
+
+func (s *session) submitRunAgain(p plan, at *time.Time) (outcome, error) {
+	brief := p.rerun
+	if brief.Prompt == "" || brief.Repo == "" {
+		var reply struct {
+			Task rerunBrief `json:"task"`
+		}
+		if err := s.req("task.get", map[string]any{"taskId": p.runAgain, "rerun": true}, &reply); err != nil {
+			return outcome{}, err
+		}
+		brief = reply.Task
+	}
+	first := withRefs(strings.TrimSpace(p.prompt), p.attachments)
+	if first == "" {
+		first = brief.Prompt
+	}
+	if first == "" {
+		return outcome{}, validationError(i18n.Peek("newsession.needPrompt"))
+	}
+	repo := ""
+	if len(p.repos) > 0 {
+		repo = p.repos[0]
+	}
+	if repo == "" {
+		repo = brief.Repo
+	}
+	if repo == "" {
+		return outcome{}, validationError(i18n.Peek("newsession.needRepo"))
+	}
+	base := p.bases[repo]
+	if base == "" {
+		base = brief.BaseRef
+	}
+	args := map[string]any{"repo": repo, "prompt": first}
+	if base != "" {
+		args["baseBranch"] = base
+	}
+	engineID := p.engineID
+	if engineID == "" {
+		engineID = brief.Engine
+	}
+	if engineID != "" {
+		args["engine"] = engineID
+		if p.pins.Model != "" {
+			args["model"] = p.pins.Model
+		}
+		if p.pins.Effort != "" {
+			args["effort"] = p.pins.Effort
+		}
+	}
+	if brief.CodeOn != nil {
+		args["machine"] = brief.CodeOn.Machine
+		if brief.CodeOn.InPlace {
+			args["noWorktree"] = true
+		}
+	} else if brief.Machine != nil && brief.Machine.ID != "" {
+		args["machine"] = brief.Machine.ID
+		args["engineThere"] = true
+		args["sentBefore"] = true
+	}
+	if at != nil {
+		args["scheduleAt"] = at.UTC().Format("2006-01-02T15:04:05.000Z")
+		args["schedulePrompt"] = first
+	}
+	var res spawnReply
+	if err := s.resumable("task.spawn", args, &res); err != nil {
+		return outcome{}, err
+	}
+	return s.fromSpawn(res, at, i18n.Peek("newsession.starting"))
+}
+
 func (s *session) cloneRepo(url string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Minute)
 	defer cancel()
@@ -383,7 +518,7 @@ func (s *session) probeAll(paths []string) ([]probeResult, error) {
 func (s *session) req(op string, args map[string]any, out any) error {
 	timeout := 2 * time.Minute
 	switch op {
-	case "task.spawn", "task.openCheckout":
+	case "task.spawn", "task.openCheckout", "tab.forkTask":
 		timeout = 5 * time.Minute
 	case "tab.new":
 		timeout = 3 * time.Minute
@@ -857,10 +992,14 @@ func (s *session) onShown() {
 	s.pendingStartKey = ""
 	s.compareOn.Set(false)
 	s.compareIDs.Set(nil)
+	s.forkOf.Set("")
+	s.runAgain.Set("")
+	s.runCount.Set(1)
+	s.rerun.Set(rerunBrief{})
 	s.shellOn.Set(false)
 	s.enginePicked.Set("")
 	s.setsPicked.Set(map[string]enginePins{})
-	s.ungrouped.Set(false)
+	s.ungrouped.Set(len(s.repoPicked.Peek()) == 0)
 	s.machine.Set("")
 	s.sandbox.Set(false)
 	s.engineThere.Set(false)

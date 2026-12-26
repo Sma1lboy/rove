@@ -11,7 +11,7 @@ import (
 )
 
 var localIconPaths = map[string][]string{
-	"git-branch":      {"M6 3a2 2 0 1 0 0 4a2 2 0 0 0 0 -4", "M6 7v3a5 5 0 0 0 5 5h3", "M18 15a2 2 0 1 1 0 4a2 2 0 0 1 0 -4", "M18 15v-3a5 5 0 0 0 -5 -5h-2"},
+	"git-branch":      {"M5 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0", "M5 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0", "M15 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0", "M7 8l0 8", "M9 18h6a2 2 0 0 0 2 -2v-5", "M14 14l3 -3l3 3"},
 	"device-desktop":  {"M3 5a1 1 0 0 1 1 -1h16a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-16a1 1 0 0 1 -1 -1v-10", "M7 20h10", "M9 16v4", "M15 16v4"},
 	"device-laptop":   {"M3 19l18 0", "M5 6m0 1a1 1 0 0 1 1 -1h12a1 1 0 0 1 1 1v8a1 1 0 0 1 -1 1h-12a1 1 0 0 1 -1 -1l0 -8"},
 	"cloud-computing": {"M6.657 18c-2.572 0 -4.657 -2.007 -4.657 -4.483c0 -2.475 2.085 -4.482 4.657 -4.482c.393 -1.762 1.794 -3.2 3.675 -3.773c1.88 -.572 3.952 -.126 5.091 1.229c1.139 1.354 1.131 3.305 .017 4.648", "M12 16l0 6", "M9 19l3 3l3 -3"},
@@ -64,17 +64,26 @@ func icon(name string) ui.Element {
 	return ui.Box()
 }
 
-func parseEngineIcon(icon *rawEngineIcon) *ui.SVG {
-	if icon == nil || len(icon.Paths) == 0 {
-		return nil
+func parseEngineIcon(icon *rawEngineIcon) (*ui.SVG, ui.ImageSource) {
+	if icon == nil {
+		return nil, nil
+	}
+	if icon.Image != "" {
+		if img, err := icons.DecodeDataURL(icon.Image); err == nil {
+			return nil, img
+		}
+	}
+	if len(icon.Paths) == 0 {
+		return nil, nil
 	}
 	viewBox := icon.ViewBox
 	if viewBox == "" {
 		viewBox = "0 0 24 24"
 	}
 	var b strings.Builder
+	var defs strings.Builder
 	fmt.Fprintf(&b, `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="%s">`, viewBox)
-	for _, p := range icon.Paths {
+	for i, p := range icon.Paths {
 		if p.D == "" {
 			continue
 		}
@@ -86,12 +95,23 @@ func parseEngineIcon(icon *rawEngineIcon) *ui.SVG {
 		if p.EvenOdd {
 			rule = ` fill-rule="evenodd"`
 		}
+		if len(p.Fade) == 4 {
+			id := fmt.Sprintf("fade%d", i)
+			fmt.Fprintf(&defs, `<linearGradient id="%s" gradientUnits="userSpaceOnUse" x1="%g" y1="%g" x2="%g" y2="%g">`, id, p.Fade[0], p.Fade[1], p.Fade[2], p.Fade[3])
+			fmt.Fprintf(&defs, `<stop offset="0" stop-color="%s"/><stop offset="1" stop-color="%s" stop-opacity="0"/>`, fill, fill)
+			fmt.Fprintf(&b, `<path d="%s" fill="url(#%s)"%s/>`, p.D, id, rule)
+			continue
+		}
 		fmt.Fprintf(&b, `<path d="%s" fill="%s"%s/>`, p.D, fill, rule)
 	}
 	b.WriteString(`</svg>`)
-	svg, err := ui.ParseSVG([]byte(b.String()))
-	if err != nil {
-		return nil
+	text := b.String()
+	if defs.Len() > 0 {
+		text = strings.Replace(text, ">", "><defs>"+defs.String()+`</defs>`, 1)
 	}
-	return svg
+	svg, err := ui.ParseSVG([]byte(text))
+	if err != nil {
+		return nil, nil
+	}
+	return svg, nil
 }
