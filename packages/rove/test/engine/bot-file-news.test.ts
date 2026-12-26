@@ -5,7 +5,8 @@ import { appendMemory, editMemory, writeBotFile } from "@sma1lboy/rove-core/bots
 import { withFileNews, withoutHandoffs, wrapHandoff } from "@sma1lboy/rove-core/bots/chat-handoff.ts"
 import { asOwnWrite, knowFilesFromHere, takeFileNews } from "@sma1lboy/rove-core/bots/home/file-news.ts"
 import { createBot, updateBot } from "@sma1lboy/rove-core/bots/store.ts"
-import { headlessLivePath } from "@sma1lboy/rove-core/engine/headless/live.ts"
+import { watchOwnWrites } from "@sma1lboy/rove-core/engine/headless/host.ts"
+import { type HeadlessHost, headlessLivePath } from "@sma1lboy/rove-core/engine/headless/live.ts"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
 const A = { botId: "clio", taskId: "T-A", tabId: "tab-1" }
@@ -69,5 +70,17 @@ it("a change taken back says nothing, a long one asks to read again, and a hand-
   expect(shown(both)).toMatchObject({
     blocks: [{ type: "text", text: "go on" }],
     fileNews: { files: [{ name: "MEMORY.md", reread: true, lines: [] }] },
+  })
+})
+
+it("an engine that edits its file before Rove hears of the tool is not told of its own edit, only of the owner's", () => {
+  const host = watchOwnWrites({ tool() {}, turnEnd() {} } as unknown as HeadlessHost, A, "claude")
+  writeBotFile("clio", "SOUL.md", "# Who I am\n- I explain every step.\n- I say QUACK.\n")
+  host.tool("Edit /bots/clio/SOUL.md")
+  host.tool(null)
+  writeBotFile("clio", "MEMORY.md", "- by the owner\n")
+  host.turnEnd()
+  expect(shown(wrapHandoff(ID, takeFileNews(A, "claude")?.text ?? "", "hi"))?.fileNews).toEqual({
+    files: [{ name: "MEMORY.md", lines: ["+ - by the owner"] }],
   })
 })

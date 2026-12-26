@@ -44,7 +44,7 @@ rove api routine-update --id <wake-id> --enabled false
 
 ## Bot home directory
 
-Every bot lives at `~/.rove/bots/<id>/`. All files are plain text. Edit `SOUL.md` or `MEMORY.md` in any editor, and the bot reads the new version on its next conversation; save it from the Bot panel and a running bot rereads it at once.
+Every bot lives at `~/.rove/bots/<id>/`. All files are plain text. Edit `SOUL.md` or `MEMORY.md` in any editor, and every open conversation of the bot learns what changed with its next message.
 
 | File | Purpose | Who edits it |
 | --- | --- | --- |

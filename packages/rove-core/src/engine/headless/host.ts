@@ -69,21 +69,45 @@ function watchControl(path: string, control: (line: string) => void): () => void
   return startFileWatchTrigger({ filePath: path, debounceMs: CONTROL_MS, onTrigger: drain, onError: () => {} })
 }
 
+const LOOK_MS = 1000
 const OWN_FILE = /\b(?:SOUL|MEMORY)\.md\b|\bmemory\//
 
-function watchOwnWrites(host: HeadlessHost, seat: Seat, engine: string): HeadlessHost {
-  let before: ReturnType<typeof botFilesNow> = null
+export function watchOwnWrites(host: HeadlessHost, seat: Seat, engine: string): HeadlessHost {
+  let last = botFilesNow(seat.botId)
+  let readAt = Date.now()
+  let writing = false
+  const look = (): void => {
+    last = botFilesNow(seat.botId)
+    readAt = Date.now()
+  }
   const settle = (): void => {
     try {
-      if (before) wroteFiles(seat, engine, before)
+      if (writing) wroteFiles(seat, engine, last)
+      look()
     } catch {}
-    before = null
+    writing = false
+  }
+  const pass = (): void => {
+    if (!writing && Date.now() - readAt >= LOOK_MS) settle()
   }
   return {
     ...host,
+    turnStart: () => {
+      pass()
+      host.turnStart()
+    },
+    stream: (delta) => {
+      pass()
+      host.stream(delta)
+    },
+    moved: (phase) => {
+      pass()
+      host.moved?.(phase)
+    },
     tool: (label, id) => {
-      settle()
-      if (label && OWN_FILE.test(label)) before = botFilesNow(seat.botId)
+      const mine = !!label && OWN_FILE.test(label)
+      if (writing || !mine) settle()
+      writing = mine
       host.tool(label, id)
     },
     turnEnd: (error) => {

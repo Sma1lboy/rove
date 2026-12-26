@@ -64,7 +64,7 @@ The switch on a card means one thing per connector.
 
 ## Edit SOUL.md and MEMORY.md
 
-- Click the **pencil** icon on `SOUL.md` or `MEMORY.md` to edit the file in place and **Save** it to disk. A running bot is told right away to read the file again, so its next reply follows it.
+- Click the **pencil** icon on `SOUL.md` or `MEMORY.md` to edit the file in place and **Save** it to disk. Every open conversation of the bot learns what changed with its next message, so its next reply follows it.
 - Click the **sparkle** icon next to it and describe the change in one line. Rove sends that line to the bot so the bot updates the file itself.
 
 ## See also
