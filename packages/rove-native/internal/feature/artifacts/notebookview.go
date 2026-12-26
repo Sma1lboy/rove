@@ -13,6 +13,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/markdown"
 
+	"rove-native/internal/pagebundle"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )

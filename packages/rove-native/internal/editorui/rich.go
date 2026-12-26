@@ -69,7 +69,7 @@ func (v *RichView) changed() {
 }
 
 func (v *RichView) Element(readOnly bool) ui.Element {
-	v.sync()
+	ui.AfterFrame(v.sync)
 	ui.Watch(v.Doc.State.Get, func(_, _ textdoc.State) { v.sync() })
 	opts := richtext.EditorOptions{
 		Label:       v.Name,
@@ -216,7 +216,7 @@ func (v *RichView) InsertBlock(kind string) {
 	})
 }
 
-func (v *RichView) Toolbar(onSave func()) ui.Element {
+func (v *RichView) Toolbar(onSave func()) {
 	sz := typeScale(v.App)
 	fmtNow := func() richtext.Formatting { return v.RT.Formatting() }
 	tool := func(label func() string, tip func() string, key string, on func() bool, run func()) ui.Element {

@@ -475,7 +475,7 @@ func versionsDialog(app *state.App, m *Model) {
 				editorui.ErrorRow(app, func() string { return m.versionsErr.Get() }, func() { m.loadVersions() },
 					"space-versions-retry", 0, 0, 0, 0)
 			}, func() {
-				ui.Show(func() bool { len(m.versionsList.Get()) == 0 }, func() {
+				ui.Show(func() bool { return len(m.versionsList.Get()) == 0 }, func() {
 					editorui.PlaceholderLine(app, func() string { return tr("spaces.versions.none") })
 				}, func() {
 					ui.ScrollView().Style(s.Width(s.Fill), s.MaxHeight(380)).Children(func() {

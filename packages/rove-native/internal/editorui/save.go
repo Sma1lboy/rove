@@ -119,7 +119,7 @@ func (sh *Shell) SaveNote() ui.Element {
 
 func (sh *Shell) ConflictBar() {
 	sz := typeScale(sh.App)
-	cur := func() *textdoc.State { return sh.Doc.State.Get() }
+	cur := func() textdoc.State { return sh.Doc.State.Get() }
 	ui.Show(func() bool { return cur().Conflict != nil }, func() {
 		ui.Column().Style(
 			s.Width(s.Fill), s.Padding(8, 12), s.Gap(6),

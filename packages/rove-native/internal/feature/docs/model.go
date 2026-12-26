@@ -177,6 +177,7 @@ func (s *listState) menuFor(name string) *ui.Signal[bool] {
 
 type Model struct {
 	app      *state.App
+	ctx      *ui.Context
 	registry *feature.Registry
 	drafts   *textdoc.Drafts
 	notes    *noteStore

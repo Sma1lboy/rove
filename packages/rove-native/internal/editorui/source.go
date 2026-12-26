@@ -75,7 +75,7 @@ func (sv *SourceView) sync() {
 }
 
 func (sv *SourceView) Element(readOnly bool, onSave func()) ui.Element {
-	sv.sync()
+	ui.AfterFrame(sv.sync)
 	if sv.St.ReadOnly != readOnly {
 		sv.St.ReadOnly = readOnly
 		sv.St.Refresh()
@@ -102,7 +102,7 @@ func (sv *SourceView) Element(readOnly bool, onSave func()) ui.Element {
 }
 
 func (sv *SourceView) Focus() {
-	if sv.el != nil {
+	if sv.el.Valid() {
 		sv.el.Focus()
 		return
 	}

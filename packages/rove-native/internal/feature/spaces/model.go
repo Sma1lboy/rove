@@ -119,7 +119,6 @@ type liveSpace struct {
 	sessions  []SpaceSession
 	runs      []SpaceRun
 	jobs      []SpaceJobView
-	me        SpaceBy
 	opened    bool
 	loading   bool
 	failed    string
@@ -306,7 +305,7 @@ func (m *Model) ensureLive(space string) *liveSpace {
 	info, _ := m.spaceInfo(space)
 	l = &liveSpace{
 		m: m, space: space, info: info, rows: map[string]SpaceRow{},
-		me: SpaceBy{Kind: "owner", Name: "Owner"}, revSig: ui.NewSignal(0),
+		revSig: ui.NewSignal(0),
 	}
 	host := &spaceHost{
 		app: m.app, live: l,
@@ -347,8 +346,9 @@ func (l *liveSpace) open() {
 				return
 			}
 			l.failed = ""
+			first := !l.opened
 			l.applyOpen(raw)
-			if !l.opened {
+			if first {
 				l.version = l.info.Version
 				if l.version == 0 {
 					l.version = l.info.Good
@@ -543,7 +543,7 @@ func colorHex(c s.Color) string {
 
 func (l *liveSpace) startEvent() map[string]any {
 	return map[string]any{
-		"type": "start", "me": l.me, "rev": l.rev, "rows": l.rowList(),
+		"type": "start", "me": map[string]string{"id": "", "name": "", "role": "owner"}, "rev": l.rev, "rows": l.rowList(),
 		"sessions": l.sessions, "runs": l.runs, "jobs": l.jobs, "theme": l.theme(),
 	}
 }

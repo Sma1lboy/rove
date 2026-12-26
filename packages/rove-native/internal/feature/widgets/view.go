@@ -558,43 +558,6 @@ func previewWidget(app *state.App, row WidgetRow, size string, now int64) ui.Ele
 	})
 }
 
-func sidebarRow(app *state.App, m *Model) {
-	sz := editorui.TypeScale(app)
-	ui.Show(func() bool { return app.Page.Get() == "widgets" || m.rev.Get() >= 0 }, func() {
-		hover := ui.NewSignal(false)
-		ui.Column().Style(s.Width(s.Fill), s.Padding(2, 8, 4, 8)).Children(func() {
-			active := func() bool { return app.Page.Get() == "widgets" }
-			row := ui.ButtonBase().Key("widgets-open").Role(ui.RoleButton).
-				Label(func() string { return tr("widgets.dialog") }).
-				OnHover(hover.Set).
-				OnClick(func() { app.Page.Set("widgets") }).
-				Style(
-					s.Width(s.Fill), s.Height(28), s.Padding(0, 8), s.Gap(6), s.Align(s.Center), s.Justify(s.Start),
-					s.Radius(8), s.Cursor(s.CursorPointer),
-					s.Background(func() s.Color {
-						if active() {
-							return app.Palette.Get().AccentSoft
-						}
-						if hover.Get() {
-							return app.Palette.Get().Hover
-						}
-						return s.Transparent
-					}),
-				)
-			row.Children(func() {
-				ui.Text("▦").Style(
-					s.FontSize(sz.Meta),
-					s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
-				)
-				ui.Text(func() string { return tr("widgets.dialog") }).Style(
-					s.FontSize(sz.Meta), s.Grow(1), s.SingleLine(true), s.Justify(s.Start),
-					s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
-				)
-			})
-		})
-	}, func() {})
-}
-
 func pageView(app *state.App, m *Model) {
 	if c := ui.Current(); c != nil {
 		m.ctx = c
@@ -605,6 +568,7 @@ func pageView(app *state.App, m *Model) {
 		}
 	})
 	ui.OnCleanup(func() { m.unsubscribe() })
+	ui.Watch(app.Palette.Get, func(_, _ theme.Palette) { m.bump() })
 	sz := editorui.TypeScale(app)
 	ui.ScrollView().Style(
 		s.Grow(1), s.MinHeight(0), s.Width(s.Fill),
@@ -701,7 +665,7 @@ func widgetGroup(app *state.App, m *Model, row WidgetRow, sz theme.TypeScale) {
 							Style(append(editorui.ButtonStyle(app, 24),
 								s.Dynamic(func() s.Attr {
 									if chosen() == size {
-										return s.Background(s.Palette.AccentSoft)
+										return s.Background(s.Palette.Accent.Alpha(0.18))
 									}
 									return s.Attr{}
 								}))...)

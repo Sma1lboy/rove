@@ -63,9 +63,6 @@ func Register(r *feature.Registry) {
 		Icon:  "apps",
 		View:  func(app *state.App, _ *feature.Registry) { pageView(app, modelFor(app)) },
 	})
-	r.AddSidebar("widgets", func(app *state.App, _ *feature.Registry) {
-		sidebarRow(app, modelFor(app))
-	})
 	r.AddCommand(feature.Command{
 		ID:       "widgets.open",
 		Title:    func() string { return i18n.T("widgets.pageTitle") },

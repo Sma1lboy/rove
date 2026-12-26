@@ -43,7 +43,7 @@ var zhEditor = map[string]string{
 	"editor.keepHint":      "下次编辑会替换磁盘上的版本",
 	"editor.source":        "Markdown 源码",
 	"editor.rich":          "带格式编辑",
-	"editor.quote":         "引用到消息",
+	"editor.quote":         "引用",
 	"editor.note":          "批注",
 	"editor.save":          "保存",
 	"editor.undoShort":     "撤销",

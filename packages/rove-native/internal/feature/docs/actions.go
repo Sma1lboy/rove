@@ -114,7 +114,7 @@ func (m *Model) followRename(taskID, from, to string) {
 	}
 	oldKey := m.docKey(taskID, from)
 	e := m.docs[oldKey]
-	m.drafts.move("doc:"+oldKey, "doc:"+m.docKey(taskID, to))
+	m.drafts.Move("doc:"+oldKey, "doc:"+m.docKey(taskID, to))
 	m.notes.move(oldKey, m.docKey(taskID, to))
 	if e != nil {
 		e.td.SetVisible(false)

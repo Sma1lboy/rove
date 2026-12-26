@@ -69,7 +69,7 @@ func (d *Drafts) clear(slot string) {
 	}
 }
 
-func (d *Drafts) move(from, to string) {
+func (d *Drafts) Move(from, to string) {
 	if from == to {
 		return
 	}

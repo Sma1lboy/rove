@@ -162,7 +162,7 @@ func docsRows(app *state.App, m *Model, taskID string, list *listState) {
 		for _, doc := range list.docs {
 			d := doc
 			hover := ui.NewSignal(false)
-			row := ui.Row().Style(
+			ui.Row().Style(
 				s.Width(s.Fill), s.Height(26), s.Padding(0, 2, 0, 4), s.Gap(2), s.Align(s.Center),
 				s.Radius(6),
 				s.Background(func() s.Color {
@@ -174,43 +174,44 @@ func docsRows(app *state.App, m *Model, taskID string, list *listState) {
 					}
 					return s.Transparent
 				}),
-			)
-			main := ui.ButtonBase().Key("doc-row:"+d.Name).Role(ui.RoleButton).
-				Label(func() string { return d.Name }).
-				Tooltip(func() string { return d.Path }).
-				OnHover(hover.Set).
-				OnClick(func() { m.openDoc(taskID, d.Name, false) }).
-				Style(
-					s.Grow(1), s.MinWidth(0), s.Height(26), s.Padding(0, 4, 0, 6), s.Gap(6),
-					s.Align(s.Center), s.Justify(s.Start), s.Cursor(s.CursorPointer),
-					s.Background(s.Transparent), s.BorderWidth(0),
-				)
-			main.Children(func() {
-				ui.Text(d.Name).Style(
-					s.FontSize(sz.Meta), s.Grow(1), s.MinWidth(0), s.SingleLine(true), s.Justify(s.Start),
-					s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
-				)
-				ui.Text(func() string { return ageOf(d.ModifiedAt) }).Style(
-					s.FontSize(sz.Meta), s.NoShrink(true),
-					s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
-				)
-			})
-			menuSig := list.menuFor(d.Name)
-			menuBtn := ui.Box().Style(
-				s.Width(22), s.Height(22), s.Radius(6), s.NoShrink(true),
-				s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
-			).Role(ui.RoleButton).
-				Label(func() string { return tr("docs.moreActions") }).
-				Tooltip(func() string { return tr("docs.moreActions") }).
-				OnClick(func() { menuSig.Set(!menuSig.Peek()) }).Children(func() {
-				icons.Icon("dots").Style(
-					s.Width(14), s.Height(14),
-					s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
-				)
-			})
-			ui.Popover(menuBtn, menuSig, func(panel ui.Element) {
-				panel.Style(s.Width(190), s.Padding(4))
-				docMenuItems(app, m, taskID, d.Name, d.Path, list, menuSig)
+			).Children(func() {
+				main := ui.ButtonBase().Key("doc-row:"+d.Name).Role(ui.RoleButton).
+					Label(func() string { return d.Name }).
+					Tooltip(func() string { return d.Path }).
+					OnHover(hover.Set).
+					OnClick(func() { m.openDoc(taskID, d.Name, false) }).
+					Style(
+						s.Grow(1), s.MinWidth(0), s.Height(26), s.Padding(0, 4, 0, 6), s.Gap(6),
+						s.Align(s.Center), s.Justify(s.Start), s.Cursor(s.CursorPointer),
+						s.Background(s.Transparent), s.BorderWidth(0),
+					)
+				main.Children(func() {
+					ui.Text(d.Name).Style(
+						s.FontSize(sz.Meta), s.Grow(1), s.MinWidth(0), s.SingleLine(true), s.Justify(s.Start),
+						s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+					)
+					ui.Text(func() string { return ageOf(d.ModifiedAt) }).Style(
+						s.FontSize(sz.Meta), s.NoShrink(true),
+						s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+					)
+				})
+				menuSig := list.menuFor(d.Name)
+				menuBtn := ui.Box().Style(
+					s.Width(22), s.Height(22), s.Radius(6), s.NoShrink(true),
+					s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
+				).Role(ui.RoleButton).
+					Label(func() string { return tr("docs.moreActions") }).
+					Tooltip(func() string { return tr("docs.moreActions") }).
+					OnClick(func() { menuSig.Set(!menuSig.Peek()) }).Children(func() {
+					icons.Icon("dots").Style(
+						s.Width(14), s.Height(14),
+						s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+					)
+				})
+				ui.Popover(menuBtn, menuSig, func(panel ui.Element) {
+					panel.Style(s.Width(190), s.Padding(4))
+					docMenuItems(app, m, taskID, d.Name, d.Path, list, menuSig)
+				})
 			})
 		}
 	})

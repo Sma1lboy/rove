@@ -126,7 +126,7 @@ func docTopBar(app *state.App, m *Model, taskID string, e *docEntry, sz theme.Ty
 					s.Dynamic(func() s.Attr {
 						e.rev.Get()
 						if e.mode == target {
-							return s.Background(s.Palette.AccentSoft)
+							return s.Background(s.Palette.Accent.Alpha(0.18))
 						}
 						return s.Attr{}
 					}))...)
@@ -270,9 +270,12 @@ func readBody(app *state.App, m *Model, e *docEntry) {
 							}, func() {
 								editorui.PlaceholderLine(app, func() string { return tr("docs.blank") })
 							}, func() {
-								markdown.View(func() string {
-									return e.td.State.Get().Text
-								}, docMarkdownOptions(app)).Style(s.Width(s.Fill))
+								ui.Dynamic(func() {
+									app.Palette.Get()
+									markdown.View(func() string {
+										return e.td.State.Get().Text
+									}, docMarkdownOptions(app)).Style(s.Width(s.Fill))
+								})
 							})
 						})
 					})
