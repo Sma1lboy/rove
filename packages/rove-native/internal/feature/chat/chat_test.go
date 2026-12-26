@@ -37,6 +37,29 @@ func testApp() *state.App {
 	return app
 }
 
+func TestInsertTextForTargetsOriginalSessionDraft(t *testing.T) {
+	app := testApp()
+	m := New(app)
+	m.taskID = "t2"
+	m.SetDraftFor("t2", "keep current")
+	m.InsertTextFor("t1", "Picked element on http://localhost:47998\n")
+	if got := m.DraftFor("t1"); got != "Picked element on http://localhost:47998\n" {
+		t.Fatalf("background draft = %q", got)
+	}
+	if got := m.DraftFor("t2"); got != "keep current" {
+		t.Fatalf("current session draft changed: %q", got)
+	}
+	if got := m.Draft.Peek(); got != "keep current" {
+		t.Fatalf("visible draft changed: %q", got)
+	}
+	m.taskID = "t1"
+	m.Draft.Set(m.DraftFor("t1"))
+	m.InsertTextFor("t1", "more")
+	if got := m.DraftFor("t1"); got != "Picked element on http://localhost:47998\nmore" {
+		t.Fatalf("current session insert = %q", got)
+	}
+}
+
 func TestComposerHiddenForEngineLessShellSession(t *testing.T) {
 	app := testApp()
 	app.Conn.Set(state.Conn{Status: state.Open})

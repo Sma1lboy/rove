@@ -6,11 +6,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"net/url"
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
+	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
@@ -455,16 +458,43 @@ func (m *manager) finishAnnotate(app *state.App, t *tabState) {
 				tv.AnnotateCount = 0
 			})
 			h := currentComposer()
-			if h.AddAttachmentFor == nil {
+			if !deliverAnnotateToComposer(h, t.taskID, name, path, kind) {
 				m.toast(i18n.Peek("browser.noEngine"), true)
-				return
-			}
-			h.AddAttachmentFor(t.taskID, feature.Attachment{Name: name, Path: path, Kind: kind})
-			if h.Focus != nil {
-				h.Focus()
 			}
 		})
 	}()
+}
+
+func deliverAnnotateToComposer(h feature.ComposerHandle, taskID, name, path, kind string) bool {
+	if h.AddAttachmentFor == nil {
+		return false
+	}
+	h.AddAttachmentFor(taskID, feature.Attachment{Name: name, Path: path, Kind: kind})
+	if h.Focus != nil && h.TaskID != nil && h.TaskID() == taskID {
+		h.Focus()
+	}
+	return true
+}
+
+func deliverPickToComposer(h feature.ComposerHandle, taskID, text, name, path, kind string) bool {
+	if h.InsertFor == nil && h.Insert == nil && h.SetDraftFor == nil && h.AddAttachmentFor == nil {
+		return false
+	}
+	switch {
+	case h.InsertFor != nil:
+		h.InsertFor(taskID, text)
+	case h.TaskID != nil && h.TaskID() == taskID && h.Insert != nil:
+		h.Insert(text)
+	case h.SetDraftFor != nil && h.DraftFor != nil:
+		h.SetDraftFor(taskID, h.DraftFor(taskID)+text)
+	}
+	if h.AddAttachmentFor != nil {
+		h.AddAttachmentFor(taskID, feature.Attachment{Name: name, Path: path, Kind: kind})
+	}
+	if h.Focus != nil && h.TaskID != nil && h.TaskID() == taskID {
+		h.Focus()
+	}
+	return true
 }
 
 func fileHost(raw string) string {
@@ -565,6 +595,120 @@ type pickedElement struct {
 	Text     string            `json:"text"`
 	Rect     pickRect          `json:"rect"`
 	Viewport pickViewport      `json:"viewport"`
+}
+
+const (
+	pickMaxSelector = 1000
+	pickMaxTag      = 60
+	pickMaxAttr     = 120
+	pickMaxClass    = 80
+	pickMaxText     = 200
+	pickMaxURL      = 2000
+	pickMaxViewport = 32768
+)
+
+var pickAttrOrder = []string{"id", "role", "aria-label", "name", "type", "href", "class"}
+
+func stripPickControl(s string) string {
+	var b strings.Builder
+	for _, r := range s {
+		switch {
+		case r == '\n' || r == '\r' || r == '\t':
+			b.WriteRune(' ')
+		case unicode.IsControl(r):
+		default:
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+
+func truncPick(s string, maxChars int, ellipsis bool) string {
+	runes := []rune(s)
+	if len(runes) <= maxChars {
+		return s
+	}
+	if ellipsis {
+		return string(runes[:maxChars]) + "…"
+	}
+	return string(runes[:maxChars])
+}
+
+func clampPick(v, lo, hi float64) float64 {
+	if math.IsNaN(v) || math.IsInf(v, 0) {
+		return lo
+	}
+	if v < lo {
+		return lo
+	}
+	if v > hi {
+		return hi
+	}
+	return v
+}
+
+func clampViewport(v, def float64) float64 {
+	if math.IsNaN(v) || math.IsInf(v, 0) || v <= 0 {
+		return def
+	}
+	if v > pickMaxViewport {
+		return pickMaxViewport
+	}
+	return v
+}
+
+func pickViewportFor(ctx context.Context, view *mygo.WebView, fallback pickViewport) (float64, float64) {
+	vw := clampViewport(fallback.Width, 1024)
+	vh := clampViewport(fallback.Height, 768)
+	val, err := evalViewExpr(ctx, view, "(() => ({ w: window.innerWidth, h: window.innerHeight }))()")
+	if err == nil {
+		if m, ok := val.(map[string]any); ok {
+			if w, ok := m["w"].(float64); ok && w > 0 && w <= pickMaxViewport {
+				vw = w
+			}
+			if h, ok := m["h"].(float64); ok && h > 0 && h <= pickMaxViewport {
+				vh = h
+			}
+		}
+	}
+	return vw, vh
+}
+
+func sanitizePick(p pickedElement, liveURL string, vw, vh float64) pickedElement {
+	vw = clampViewport(vw, 1024)
+	vh = clampViewport(vh, 768)
+	out := pickedElement{
+		URL:      truncPick(strings.TrimSpace(stripPickControl(liveURL)), pickMaxURL, false),
+		Selector: truncPick(strings.TrimSpace(stripPickControl(p.Selector)), pickMaxSelector, false),
+		Tag:      truncPick(strings.TrimSpace(stripPickControl(p.Tag)), pickMaxTag, false),
+		Attrs:    map[string]string{},
+		Text:     truncPick(strings.Join(strings.Fields(stripPickControl(p.Text)), " "), pickMaxText, true),
+	}
+	if out.Tag == "" {
+		out.Tag = "element"
+	}
+	for _, k := range pickAttrOrder {
+		v, ok := p.Attrs[k]
+		if !ok {
+			continue
+		}
+		v = strings.TrimSpace(stripPickControl(v))
+		if v == "" {
+			continue
+		}
+		if k == "class" {
+			out.Attrs[k] = truncPick(v, pickMaxClass, true)
+		} else {
+			out.Attrs[k] = truncPick(v, pickMaxAttr, false)
+		}
+	}
+	x := clampPick(p.Rect.X, 0, vw)
+	y := clampPick(p.Rect.Y, 0, vh)
+	w := clampPick(p.Rect.Width, 0, vw-x)
+	h := clampPick(p.Rect.Height, 0, vh-y)
+	out.Rect = pickRect{X: x, Y: y, Width: w, Height: h}
+	out.Viewport = pickViewport{Width: vw, Height: vh}
+	return out
 }
 
 func formatPickText(p pickedElement) string {
@@ -822,6 +966,8 @@ func (m *manager) finishPick(app *state.App, t *tabState, picked pickedElement) 
 			return
 		}
 		prep := prepAny.(evalPrep)
+		vw, vh := pickViewportFor(ctx, prep.view, picked.Viewport)
+		picked = sanitizePick(picked, prep.info.URL, vw, vh)
 		_, _ = evalViewExpr(ctx, prep.view, destroyPickExpr)
 		data, err := captureViewPNG(ctx, prep.view)
 		if err != nil {
@@ -834,18 +980,14 @@ func (m *manager) finishPick(app *state.App, t *tabState, picked pickedElement) 
 			"width":  picked.Rect.Width + 24,
 			"height": picked.Rect.Height + 24,
 		}
-		if picked.Viewport.Width > 0 {
-			rect["width"] = max(1, min(picked.Viewport.Width, picked.Rect.X+picked.Rect.Width+12)-rect["x"])
-			rect["height"] = max(1, min(picked.Viewport.Height, picked.Rect.Y+picked.Rect.Height+12)-rect["y"])
+		rect["width"] = max(1, min(picked.Viewport.Width, picked.Rect.X+picked.Rect.Width+12)-rect["x"])
+		rect["height"] = max(1, min(picked.Viewport.Height, picked.Rect.Y+picked.Rect.Height+12)-rect["y"])
+		cropped, cerr := cropPNG(data, rect, picked.Viewport.Width)
+		if cerr != nil {
+			m.failPick(t, cerr)
+			return
 		}
-		if viewport := picked.Viewport.Width; viewport > 0 {
-			cropped, cerr := cropPNG(data, rect, viewport)
-			if cerr != nil {
-				m.failPick(t, cerr)
-				return
-			}
-			data = cropped
-		}
+		data = cropped
 		name := "element-" + fileHost(prep.info.URL) + ".png"
 		path, kind, err := m.putAttachmentBytes(ctx, app, t.taskID, name, "image/png", data)
 		if err != nil {
@@ -856,18 +998,8 @@ func (m *manager) finishPick(app *state.App, t *tabState, picked pickedElement) 
 		m.postUI(func() {
 			m.updateTab(t, func(tv *tabView) { tv.Picking = false; tv.PickBusy = false })
 			h := currentComposer()
-			if h.Insert == nil && h.AddAttachmentFor == nil {
+			if !deliverPickToComposer(h, t.taskID, text, name, path, kind) {
 				m.toast(i18n.Peek("browser.noEngine"), true)
-				return
-			}
-			if h.Insert != nil {
-				h.Insert(text)
-			}
-			if h.AddAttachmentFor != nil {
-				h.AddAttachmentFor(t.taskID, feature.Attachment{Name: name, Path: path, Kind: kind})
-			}
-			if h.Focus != nil {
-				h.Focus()
 			}
 		})
 	}()

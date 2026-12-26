@@ -395,7 +395,7 @@ func modeOptionRow(app *state.App, sc *composerState, selected, cursor func() bo
 				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 			)
 			ui.Text(modeLabel(name)).Style(
-				s.FontSize(13), s.FontWeight(s.Medium), s.Grow(1), s.SingleLine(true),
+				s.FontSize(typeScale(app).Body), s.FontWeight(s.Medium), s.Grow(1), s.SingleLine(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 			)
 			ui.Show(selected, func() {
@@ -410,7 +410,7 @@ func modeOptionRow(app *state.App, sc *composerState, selected, cursor func() bo
 			detail = i18n.T("composer.modeLocked")
 		}
 		ui.Text(detail).Style(
-			s.FontSize(12), s.PaddingLeft(24), s.LineHeight(1.35),
+			s.FontSize(typeScale(app).Meta), s.PaddingLeft(24), s.LineHeight(1.35),
 			s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 		)
 	})

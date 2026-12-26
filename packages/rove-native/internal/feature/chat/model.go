@@ -1706,6 +1706,22 @@ func (m *Model) InsertText(text string) {
 	m.SetDraft(m.Draft.Peek() + text)
 }
 
+func (m *Model) InsertTextFor(taskID, text string) {
+	if taskID == "" {
+		return
+	}
+	if m.taskID == taskID {
+		m.InsertText(text)
+		return
+	}
+	s := m.session(taskID)
+	if s == nil {
+		return
+	}
+	s.draft += text
+	m.persistChat()
+}
+
 func (m *Model) AddAttachment(a feature.Attachment) {
 	s := m.current()
 	if s == nil {
@@ -1806,6 +1822,7 @@ func (m *Model) composerHandle() feature.ComposerHandle {
 		SetDraft:    m.SetDraft,
 		SetDraftFor: m.SetDraftFor,
 		Insert:      m.InsertText,
+		InsertFor:   m.InsertTextFor,
 		Caret: func() int {
 			if m.editor != nil && m.editor.Valid() {
 				start, _ := m.editor.TextSelection()

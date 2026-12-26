@@ -46,7 +46,7 @@ Register what the feature owns (one line of real code each):
 
 The composer handle passed to composer seams: `TaskID()`, `Draft()`,
 `DraftFor(taskID)`, `SetDraft(s)` (current session), `SetDraftFor(taskID, s)`,
-`Insert(s)` (at the caret), `Caret()`, `Select(start, end)`, `Focus()`,
+`Insert(s)` (at the caret), `InsertFor(taskID, s)` (appends to that session's draft even when another is shown), `Caret()`, `Select(start, end)`, `Focus()`,
 `Composing()`, `Send(queued bool)` (true forces the hold/queue path),
 `Sending()`, `AddAttachment(feature.Attachment)`,
 `AddAttachmentFor(taskID, a)`, `Attachments() []feature.Attachment`,

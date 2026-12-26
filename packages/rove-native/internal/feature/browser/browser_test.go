@@ -1,6 +1,7 @@
 package browser
 
 import (
+	"math"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -10,6 +11,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/bridge"
+	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
 	"rove-native/internal/state"
 )
@@ -407,6 +409,109 @@ func TestFormatPickTextAndAnnotateConfig(t *testing.T) {
 	defer forgetManager(app)
 	if expr := buildAnnotateExpr(app); strings.Contains(expr, "__CONFIG__") || !strings.Contains(expr, i18n.T("browser.addToChat")) {
 		t.Fatalf("annotate script did not receive localized config")
+	}
+}
+
+func TestSanitizePickRejectsHostilePageData(t *testing.T) {
+	long := strings.Repeat("x", 2500)
+	hostile := pickedElement{
+		URL:      "https://evil.example/steal",
+		Selector: "div\n\x00" + long,
+		Tag:      "button\r\n\x00" + strings.Repeat("T", 200),
+		Attrs: map[string]string{
+			"id":         "id\n\x00" + strings.Repeat("a", 300),
+			"role":       "button\r\n",
+			"aria-label": "\x00\n" + strings.Repeat("b", 300),
+			"class":      strings.Repeat("c", 120) + "\n\x07",
+			"onclick":    "alert(1)",
+		},
+		Text:     "hello\nworld\t\x00" + strings.Repeat("z", 400),
+		Rect:     pickRect{X: math.NaN(), Y: -50, Width: math.Inf(1), Height: 99999},
+		Viewport: pickViewport{Width: 1e9, Height: math.NaN()},
+	}
+	got := sanitizePick(hostile, "http://localhost:47998/page/home", 345, 702)
+	if got.URL != "http://localhost:47998/page/home" {
+		t.Fatalf("url = %q, want WebView URL", got.URL)
+	}
+	if len([]rune(got.Selector)) > 1000 || strings.ContainsAny(got.Selector, "\n\r\x00") {
+		t.Fatalf("selector not bounded/clean: len=%d", len([]rune(got.Selector)))
+	}
+	if len([]rune(got.Tag)) > 60 || strings.ContainsAny(got.Tag, "\n\r\x00") {
+		t.Fatalf("tag not bounded/clean: %q", got.Tag)
+	}
+	if _, ok := got.Attrs["onclick"]; ok {
+		t.Fatalf("unknown attr kept: %v", got.Attrs)
+	}
+	for k, v := range got.Attrs {
+		if strings.ContainsAny(v, "\n\r\t\x00\x07") {
+			t.Fatalf("attr %q contains control chars: %q", k, v)
+		}
+		if k == "class" {
+			if len([]rune(v)) > 81 || !strings.HasSuffix(v, "…") {
+				t.Fatalf("class not truncated like original: len=%d", len([]rune(v)))
+			}
+		} else if len([]rune(v)) > 120 {
+			t.Fatalf("attr %q too long: %d", k, len([]rune(v)))
+		}
+	}
+	if got.Attrs["role"] != "button" {
+		t.Fatalf("role = %q", got.Attrs["role"])
+	}
+	if len([]rune(got.Text)) > 201 || !strings.HasSuffix(got.Text, "…") || strings.ContainsAny(got.Text, "\n\r\t\x00") {
+		t.Fatalf("text not bounded/clean: len=%d", len([]rune(got.Text)))
+	}
+	if got.Rect.X < 0 || got.Rect.Y < 0 || got.Rect.X+got.Rect.Width > 345 || got.Rect.Y+got.Rect.Height > 702 {
+		t.Fatalf("rect outside viewport: %+v", got.Rect)
+	}
+	if got.Rect.X != 0 || got.Rect.Y != 0 || got.Rect.Width != 0 || got.Rect.Height != 702 {
+		t.Fatalf("clamped rect = %+v, want 0,0 0x702", got.Rect)
+	}
+	if got.Viewport.Width != 345 || got.Viewport.Height != 702 {
+		t.Fatalf("viewport = %+v", got.Viewport)
+	}
+	formatted := formatPickText(got)
+	if strings.Contains(formatted, "evil.example") || strings.ContainsAny(formatted, "\x00\r\t") {
+		t.Fatalf("formatted pick leaked hostile data: %q", formatted)
+	}
+}
+
+func TestDeliveryKeepsOriginalSessionWhenSwitchedMidUpload(t *testing.T) {
+	current := "t2"
+	drafts := map[string]string{"t2": "unsent"}
+	atts := map[string][]feature.Attachment{}
+	focus := 0
+	h := feature.ComposerHandle{
+		TaskID:      func() string { return current },
+		DraftFor:    func(id string) string { return drafts[id] },
+		SetDraftFor: func(id, text string) { drafts[id] = text },
+		InsertFor:   func(id, text string) { drafts[id] += text },
+		Insert:      func(text string) { drafts[current] += text },
+		AddAttachmentFor: func(id string, a feature.Attachment) {
+			atts[id] = append(atts[id], a)
+		},
+		Focus: func() { focus++ },
+	}
+	if !deliverPickToComposer(h, "t1", "Picked element\n", "element-127.0.0.1.png", "/tmp/e.png", "image") {
+		t.Fatal("pick delivery reported no composer")
+	}
+	if drafts["t1"] != "Picked element\n" || drafts["t2"] != "unsent" {
+		t.Fatalf("drafts after pick delivery: %v", drafts)
+	}
+	if len(atts["t1"]) != 1 || len(atts["t2"]) != 0 || focus != 0 {
+		t.Fatalf("pick delivery atts=%v focus=%d", atts, focus)
+	}
+	if !deliverAnnotateToComposer(h, "t1", "browser-127.0.0.1.png", "/tmp/a.png", "image") {
+		t.Fatal("annotate delivery reported no composer")
+	}
+	if len(atts["t1"]) != 2 || len(atts["t2"]) != 0 || focus != 0 {
+		t.Fatalf("annotate delivery atts=%v focus=%d", atts, focus)
+	}
+	current = "t1"
+	if !deliverPickToComposer(h, "t1", "second\n", "element-127.0.0.1.png", "/tmp/e2.png", "image") {
+		t.Fatal("pick delivery on current session failed")
+	}
+	if focus != 1 || drafts["t1"] != "Picked element\nsecond\n" || len(atts["t1"]) != 3 {
+		t.Fatalf("current delivery focus=%d drafts=%v atts=%v", focus, drafts, atts)
 	}
 }
 

@@ -60,6 +60,7 @@ type ComposerHandle struct {
 	SetDraft             func(string)
 	SetDraftFor          func(taskID, text string)
 	Insert               func(string)
+	InsertFor            func(taskID, text string)
 	Caret                func() int
 	Select               func(start, end int)
 	Focus                func()

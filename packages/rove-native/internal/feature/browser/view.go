@@ -16,6 +16,10 @@ import (
 	"rove-native/internal/theme"
 )
 
+func typeScale(app *state.App) theme.TypeScale {
+	return theme.Type(func() float64 { return app.Prefs.Get().UIFontSize })
+}
+
 type dragState struct {
 	id    *ui.Signal[string]
 	moved *ui.Signal[bool]
@@ -46,7 +50,7 @@ func viewBrowser(app *state.App, _ *feature.Registry) {
 			if taskID == "" {
 				ui.Column().Style(s.Grow(1), s.Width(s.Fill), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
 					ui.Text(func() string { return i18n.T("browser.noSession") }).Style(
-						s.FontSize(13), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+						s.FontSize(typeScale(app).Body), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 					)
 				})
 				return
@@ -180,7 +184,7 @@ func tabItem(app *state.App, m *manager, sess *sessionState, t *tabState, drag *
 			s.Cursor(s.CursorPointer),
 		).Children(func() {
 			ui.Text(label).Style(
-				s.FontSize(12), s.Grow(1), s.MinWidth(0), s.SingleLine(true),
+				s.FontSize(typeScale(app).Meta), s.Grow(1), s.MinWidth(0), s.SingleLine(true),
 				s.Dynamic(func() s.Attr {
 					if active() {
 						return s.FontWeight(s.Medium)
@@ -352,7 +356,7 @@ func activityPill(app *state.App, t *tabState) {
 			s.Background(func() s.Color { return app.Palette.Get().Accent }),
 		)
 		ui.Text(func() string { return actionLabel(t.state.Get().Action) }).Style(
-			s.FontSize(11), s.SingleLine(true),
+			s.FontSize(typeScale(app).Meta), s.SingleLine(true),
 			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 		)
 	})
@@ -463,7 +467,7 @@ func addressInput(app *state.App, m *manager, t *tabState, focused *ui.Signal[bo
 	})
 	el.Style(
 		s.Height(28), s.Grow(1), s.MinWidth(0), s.Padding(5, 9, 5, 9), s.Radius(8),
-		s.Font("monospace"), s.FontSize(12), s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+		s.Font(theme.MonoFont), s.FontSize(typeScale(app).Mono), s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 		s.Background(func() s.Color { return app.Palette.Get().Inset }),
 		s.BorderWidth(1),
 		s.BorderColor(func() s.Color {
@@ -502,10 +506,10 @@ func permissionBanner(app *state.App, m *manager, t *tabState) {
 			s.Background(func() s.Color { return app.Palette.Get().Inset }),
 		).Children(func() {
 			ui.Text(func() string { return i18n.T("browser.permissionTitle") }).Style(
-				s.FontSize(12), s.FontWeight(s.Medium), s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+				s.FontSize(typeScale(app).Meta), s.FontWeight(s.Medium), s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 			)
 			ui.Text(askText).Style(
-				s.FontSize(12), s.LineHeight(1.45), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+				s.FontSize(typeScale(app).Meta), s.LineHeight(1.45), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 			)
 			ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
 				primaryButton(app, "browser-perm-allow", func() string { return i18n.T("browser.permissionAllow") }, func() {
@@ -532,7 +536,7 @@ func handoffBanner(app *state.App, m *manager, t *tabState) {
 			ui.Text(func() string {
 				return i18n.T("browser.handoffBanner") + " · " + t.state.Get().HandoffReason
 			}).Style(
-				s.FontSize(12), s.Grow(1), s.MinWidth(0), s.SingleLine(true),
+				s.FontSize(typeScale(app).Meta), s.Grow(1), s.MinWidth(0), s.SingleLine(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 			)
 			primaryButton(app, "browser-handoff-back", func() string { return i18n.T("browser.handBackToAgent") }, func() {
@@ -582,7 +586,7 @@ func pageStage(app *state.App, m *manager, win *mygo.Window, t *tabState) {
 						return i18n.T("browser.loading")
 					}
 					return ""
-				}).Style(s.FontSize(12), s.TextColor(func() s.Color { return app.Palette.Get().Muted }))
+				}).Style(s.FontSize(typeScale(app).Meta), s.TextColor(func() s.Color { return app.Palette.Get().Muted }))
 			})
 		})
 		ui.Effect(func() {
@@ -632,7 +636,7 @@ func blankPage(app *state.App, m *manager, sess *sessionState, t *tabState) {
 			}
 			return i18n.T("browser.emptyPorts")
 		}).Style(
-			s.FontSize(13), s.LineHeight(1.5), s.MaxWidth(320), s.TextAlign(s.Center),
+			s.FontSize(typeScale(app).Body), s.LineHeight(1.5), s.MaxWidth(320), s.TextAlign(s.Center),
 			s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 		)
 	})
@@ -646,7 +650,7 @@ func errorCard(app *state.App, message string, currentURL func() string, retry f
 			s.Background(func() s.Color { return app.Palette.Get().Surface }),
 		).Children(func() {
 			ui.Text(message).Style(
-				s.FontSize(13), s.LineHeight(1.5), s.TextAlign(s.Center),
+				s.FontSize(typeScale(app).Body), s.LineHeight(1.5), s.TextAlign(s.Center),
 				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 			)
 			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
@@ -749,7 +753,7 @@ func primaryButton(app *state.App, key string, label func() string, onClick func
 		}).
 		Style(
 			s.Height(28), s.Padding(0, 12), s.Radius(8), s.Align(s.Center), s.Justify(s.Center),
-			s.FontSize(12), s.FontWeight(s.Medium), s.Cursor(s.CursorPointer),
+			s.FontSize(typeScale(app).Meta), s.FontWeight(s.Medium), s.Cursor(s.CursorPointer),
 			s.Background(func() s.Color {
 				p := app.Palette.Get()
 				if hovered.Get() {
@@ -776,7 +780,7 @@ func secondaryButton(app *state.App, key string, label func() string, onClick fu
 		}).
 		Style(
 			s.Height(28), s.Padding(0, 10), s.Radius(8), s.Align(s.Center), s.Justify(s.Center),
-			s.FontSize(12), s.Cursor(s.CursorPointer),
+			s.FontSize(typeScale(app).Meta), s.Cursor(s.CursorPointer),
 			s.Background(func() s.Color {
 				p := app.Palette.Get()
 				if hovered.Get() {
