@@ -99,7 +99,7 @@ function makeSession(apiKey: string, box: DaytonaSandbox): SandboxSession {
         `${base}/process/execute`,
         {
           method: "POST",
-          body: JSON.stringify({ command: withAffinity(command, affinity), timeout }),
+          body: JSON.stringify({ command: `${SANDBOX_TMP_SETUP}${withAffinity(command, affinity)}`, timeout }),
           timeoutMs: timeout > 0 ? timeout * 1000 + 30_000 : 0,
         },
       )
