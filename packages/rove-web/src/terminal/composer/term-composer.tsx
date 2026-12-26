@@ -364,6 +364,8 @@ export function TermComposer({
         <>
           {chat && <OutboxWaiting model={model} taskId={taskId} tabId={tabId} />}
           <QueueList
+            model={model}
+            taskId={taskId}
             items={queue.items}
             unread={queue.unread}
             onEdit={(item) => void editHeld(item)}

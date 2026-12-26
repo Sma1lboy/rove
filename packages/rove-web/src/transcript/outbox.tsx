@@ -1,6 +1,5 @@
 import { QueueRows } from "@sma1lboy/rove-ui/chat-composer.tsx"
 import { Dots } from "@sma1lboy/rove-ui/dots.tsx"
-import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { useEffect, useMemo } from "react"
 import { flyFromComposer } from "../bots/bot-hello.tsx"
 import { t } from "../i18n/index.ts"
@@ -182,19 +181,16 @@ export function OutboxWaiting({ model, taskId, tabId }: { model: AppModel; taskI
   return (
     <QueueRows
       items={items}
-      tag={
-        <span className="flex" role="img" aria-label={t("chatbar.waits")} title={t("chatbar.waits")}>
-          <Icon name="clock" />
-        </span>
-      }
+      name={t("chatbar.waits")}
+      tag={() => ({ label: t("chatbar.waits"), plain: true })}
       nowLabel={t("chatbar.sendNow")}
       onNow={(item) =>
         void sendNow(model, taskId, tabId, Number(item.id)).catch((err) => toast(sendError(err), "error"))
       }
       before={(item) =>
-        item.images.map((path) => (
-          <ImageRef key={path} model={model} path={path} read={attachmentRead(path, taskId)} tiny />
-        ))
+        item.images
+          .slice(0, 3)
+          .map((path) => <ImageRef key={path} model={model} path={path} read={attachmentRead(path, taskId)} tiny />)
       }
     />
   )

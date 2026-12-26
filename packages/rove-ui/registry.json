@@ -1059,8 +1059,8 @@
       "type": "registry:ui",
       "categories": ["chat-and-agents"],
       "title": "Chat composer",
-      "description": "The pieces of a chat input: CHAT_PANEL is the rounded panel they sit in, ChatBar lays out the buttons, SendOrStop is the round send button that turns into stop and shows three dots while a message is on its way, ContextRing shows how full the context is, PickerMenu is the list for @ and / completions, QueueRows are messages waiting their turn, JumpToLatest scrolls back down.",
-      "registryDependencies": ["@rove/theme", "@rove/dots", "@rove/icons"],
+      "description": "The pieces of a chat input: CHAT_PANEL is the rounded panel they sit in, ChatBar lays out the buttons, SendOrStop is the round send button that turns into stop and shows three dots while a message is on its way, ContextRing shows how full the context is, PickerMenu is the list for @ and / completions, QueueTray holds QueueRows, the messages waiting their turn, and scrolls after a few, JumpToLatest scrolls back down.",
+      "registryDependencies": ["@rove/theme", "@rove/dots", "@rove/icons", "@rove/motion"],
       "files": [
         {
           "path": "src/chat-composer.tsx",

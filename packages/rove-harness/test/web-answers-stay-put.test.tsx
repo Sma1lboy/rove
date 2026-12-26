@@ -286,13 +286,14 @@ test("each queued message says what it waits for, and one that may have arrived 
   const rows = () => [...container.querySelectorAll('[data-tp-part="composer-queue"] li')]
   await show(false)
   await vi.waitFor(() => expect(rows()).toHaveLength(4))
-  expect(rows().map((row) => row.querySelector("span")?.textContent)).toEqual([
+  expect(rows().map((row) => row.querySelector("[data-queue-tag]")?.textContent ?? row.querySelector("[role=img]")?.getAttribute("aria-label"))).toEqual([
     "Check if it arrived",
     expect.stringMatching(/· Check if it arrived$/),
     "Needs your answer",
     "Queued",
   ])
   await act(async () => (rows()[1]?.querySelector('[aria-label="Remove"]') as HTMLElement).click())
+  expect(document.activeElement?.closest("li")?.textContent).toContain("two")
   await vi.waitFor(() => expect(rows()).toHaveLength(3))
 
   await show(true)
@@ -326,7 +327,6 @@ test("the terminal view shows what waits, puts an edited message in its box, and
   expect(reads()).toBe(0)
   await status("a")
   await vi.waitFor(() => expect(container.querySelector('[data-tp-part="composer-queue"]')?.textContent).toContain("also the footer"))
-  expect(container.querySelector("form")?.textContent).not.toContain("also the footer")
   expect(container.querySelector("form")?.className).toMatch(/\bhidden\b/)
 
   await act(async () => (container.querySelector('[aria-label="Edit"]') as HTMLElement).click())

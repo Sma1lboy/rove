@@ -336,7 +336,8 @@ export function GroupComposer({
           <>
             <QueueRows
               items={here}
-              tag={(item) => (item.state ? t("bots.queueStale") : t("chatbar.queued"))}
+              name={t("chatbar.queued")}
+              tag={(item) => ({ label: t(item.state ? "bots.queueStale" : "chatbar.queued"), plain: !item.state })}
               fixed={(item) => !!item.quote && !quoteBack}
               editLabel={t("chatbar.queueEdit")}
               removeLabel={t("chatbar.queueRemove")}
@@ -344,12 +345,12 @@ export function GroupComposer({
               onRemove={(item) => void cancel(item)}
             />
             {here.some((q) => q.state) && (
-              <p className={`m-0 basis-full px-3 pt-1 ${HINT}`} data-group-queue-stale="">
+              <p className={`m-0 px-3 py-1 ${HINT}`} data-group-queue-stale="">
                 {t("bots.queueStaleWhy")}
               </p>
             )}
             {elsewhere > 0 && (
-              <p className={`m-0 basis-full px-3 pt-1 ${HINT}`} data-group-queue-elsewhere={elsewhere}>
+              <p className={`m-0 px-3 py-1 ${HINT}`} data-group-queue-elsewhere={elsewhere}>
                 {t(inThread ? "bots.queueOutside" : "bots.queueInThreads", { count: elsewhere })}
               </p>
             )}

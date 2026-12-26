@@ -7,7 +7,14 @@ const site = await openWebSite(process.env.ROVE_QUEUE_ROWS_URL)
 const browser = await engine.launch()
 const failures: string[] = []
 
-const WAITS = { unsure: "Check if it arrived", answer: "Needs your answer", limit: "Usage limit", engine: "Session stopped", line: "Queued", quiet: "Session is quiet" }
+const WAITS = {
+  unsure: "Check if it arrived",
+  answer: "Needs your answer",
+  limit: "Usage limit",
+  engine: "Session stopped",
+  line: "Queued",
+  quiet: "Session is quiet",
+}
 
 async function run(name: string, session: string, width: number, height: number, touch: boolean) {
   const context = await browser.newContext({ viewport: { width, height }, hasTouch: touch })
@@ -35,21 +42,41 @@ async function run(name: string, session: string, width: number, height: number,
     await page.waitForFunction(() =>
       document
         .getAnimations()
-        .every((a) => a.playState !== "running" || a.effect?.getComputedTiming().iterations === Number.POSITIVE_INFINITY),
+        .every(
+          (a) => a.playState !== "running" || a.effect?.getComputedTiming().iterations === Number.POSITIVE_INFINITY,
+        ),
     )
     for (const [i, [waits, label]] of Object.entries(WAITS).entries()) {
       step()
       const row = rows.nth(i)
-      const said = await row.locator("span").first().textContent()
+      const said = await row.evaluate((li) => {
+        const said = li.querySelector("[data-queue-tag]")
+        return said ? said.textContent : li.querySelector("[role=img]")?.getAttribute("aria-label")
+      })
       if (!said?.includes(label)) failures.push(`${name}: row ${i + 1} reads "${said}", want "${label}"`)
       const box = await row.boundingBox()
       if (!box || box.x < 0 || box.x + box.width > width) failures.push(`${name}: row ${i + 1} runs past the screen`)
-      const words = await row.locator("span").nth(1).boundingBox()
+      const words = await row.locator("[data-tip-cut]").boundingBox()
       if (!words || words.width < 48) failures.push(`${name}: row ${i + 1} leaves ${words?.width ?? 0}px for its words`)
       const buttons = await row.getByRole("button").count()
       const want = waits === "quiet" ? 3 : 2
       if (buttons !== want) failures.push(`${name}: row ${i + 1} has ${buttons} buttons, want ${want}`)
     }
+    const card = await rows.first().evaluate((row) => {
+      const list = row.closest("ul")
+      return {
+        first: !!list && !!list.closest('[data-tp-part="composer-row"] > :first-child'),
+        height: list?.parentElement?.clientHeight ?? 0,
+        over: Math.round(
+          (list?.closest("form")?.getBoundingClientRect().top ?? 0) -
+            (list?.closest('[data-tp-part="composer-row"]')?.getBoundingClientRect().top ?? 0),
+        ),
+      }
+    })
+    step()
+    if (!card.first) failures.push(`${name}: the queue is not at the top of the message box`)
+    if (card.over > 0) failures.push(`${name}: the message box covers ${card.over}px of what is above it`)
+    if (card.height > 170) failures.push(`${name}: six queued messages take ${card.height}px instead of scrolling`)
     if (shots) await page.screenshot({ path: `${shots}/queue-${name}.png` })
   } catch (err) {
     failures.push(`${name}: ${err instanceof Error ? err.message.split("\n")[0] : String(err)}`)
