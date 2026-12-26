@@ -64,7 +64,8 @@ describe("child sessions never move with activity", () => {
   test("by state and as one latest list", () => {
     for (const build of [railStateRows, railLatestRows]) {
       for (const sort of ["activity", "attention"] as const) {
-        const order = (a: number, b: number) => ids(build(input([bot, ...kids("/r/app", "/r/two", a, b, "bot")], sort)).rows)
+        const order = (a: number, b: number) =>
+          ids(build(input([bot, ...kids("/r/app", "/r/two", a, b, "bot")], sort)).rows)
         expect(order(100, 50)).toEqual(["bot", "kidA", "kidB"])
         expect(order(50, 100)).toEqual(["bot", "kidA", "kidB"])
       }
