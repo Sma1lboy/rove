@@ -9,6 +9,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -266,7 +267,7 @@ func (v *tableView) shownCount(tb *table) int {
 
 func (v *tableView) render() {
 	app := v.app
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.MinWidth(0)).Children(func() {
 		ui.Row().Style(s.Width(s.Fill), s.Height(38), s.Padding(0, 12), s.Gap(8), s.Align(s.Center)).Children(func() {
 			searchField(app, v.settings.query, "table-search", "dataView.search", "dataView.search", nil).
@@ -339,7 +340,7 @@ func iconBtnContent(app *state.App, name string) {
 
 func (v *tableView) filtersRow() {
 	app := v.app
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	ui.Show(func() bool { v.rev.Get(); return len(v.settings.filters.Get()) > 0 }, func() {
 		ui.Column().Style(s.Width(s.Fill), s.Gap(4), s.Padding(0, 12, 4, 12)).Children(func() {
 			for i := range v.settings.filters.Get() {
@@ -419,13 +420,13 @@ func (v *tableView) filtersRow() {
 						} else {
 							ui.Box().Style(s.Grow(1))
 						}
-						iconButton(app, "close", "dataView.removeFilter", "table-filter-remove:"+strconv.Itoa(idx), func() {
+						kit.IconButton(app, kit.IconButtonProps{Key: "table-filter-remove:" + strconv.Itoa(idx), Icon: "close", IconSize: 14, Label: func() string { return tr("dataView.removeFilter") }, OnClick: func() {
 							fs := append([]tableFilter(nil), v.settings.filters.Peek()...)
 							if idx < len(fs) {
 								fs = append(fs[:idx], fs[idx+1:]...)
 								v.settings.filters.Set(fs)
 							}
-						})
+						}})
 					})
 				})
 			}
@@ -455,7 +456,7 @@ func (v *tableView) columnNames() []string {
 
 func (v *tableView) optionsPanel(panel ui.Element) {
 	app := v.app
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	panel.Style(s.Padding(6), s.Radius(10), s.MinWidth(220), s.MaxWidth(300)).Children(func() {
 		ui.Column().Style(s.Width(s.Fill), s.Gap(2)).Children(func() {
 			header := v.settings.header.Peek()
@@ -524,7 +525,7 @@ func (v *tableView) optionsPanel(panel ui.Element) {
 
 func menuButtonStyle(app *state.App) []s.Attr {
 	_ = app
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	return []s.Attr{
 		s.Width(s.Fill), s.Height(26), s.Padding(0, 8), s.Radius(6), s.NoShrink(true),
 		s.FontSize(sz.Meta), s.Direction(s.Horizontal), s.Align(s.Center), s.Justify(s.Start),
@@ -536,7 +537,7 @@ func menuButtonStyle(app *state.App) []s.Attr {
 
 func (v *tableView) renderBody() {
 	app := v.app
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	ui.Show(func() bool { v.rev.Get(); return v.loader.stale }, func() {
 		noteLine(app, func() string { return tr("artifact.stale") })
 	}, func() {})
@@ -632,7 +633,7 @@ func (v *tableView) columnsFor(tb *table) *tableColumns {
 
 func (v *tableView) renderTable(tb *table) {
 	app := v.app
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	cols := v.columnsFor(tb)
 	header := v.settings.header.Peek()
 	first := 0

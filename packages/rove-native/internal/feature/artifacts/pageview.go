@@ -12,6 +12,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"rove-native/internal/kit"
 	"rove-native/internal/pagebundle"
 	"rove-native/internal/state"
 )
@@ -349,7 +350,7 @@ func (st *pageState) retry() {
 
 func (st *pageState) render() {
 	app := st.app
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
 		ui.Show(func() bool { st.rev.Get(); return st.stale }, func() {
 			noteLine(app, func() string { return tr("artifact.stale") })

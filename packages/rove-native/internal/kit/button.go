@@ -24,6 +24,8 @@ type IconButtonProps struct {
 	Dot      func() bool // unread dot in the corner
 	Size     float32     // 28 when zero
 	IconSize float32     // 16 when zero
+	// KeepFocus leaves the focus where it was on a press, as beside a page or editor.
+	KeepFocus bool
 }
 
 func IconButton(app *state.App, p IconButtonProps) ui.Element {
@@ -72,6 +74,9 @@ func IconButton(app *state.App, p IconButtonProps) ui.Element {
 		})
 	if p.Disabled != nil {
 		el.Disabled(p.Disabled)
+	}
+	if p.KeepFocus {
+		el.KeepFocus()
 	}
 	color := func() s.Color {
 		pal := app.Palette.Get()
@@ -138,6 +143,8 @@ type ButtonProps struct {
 	Height   float32 // 28 when zero
 	Disabled func() bool
 	OnClick  func()
+	// KeepFocus is IconButtonProps.KeepFocus.
+	KeepFocus bool
 }
 
 func Button(app *state.App, p ButtonProps) ui.Element {
@@ -207,6 +214,9 @@ func Button(app *state.App, p ButtonProps) ui.Element {
 		})
 	if p.Disabled != nil {
 		el.Disabled(p.Disabled)
+	}
+	if p.KeepFocus {
+		el.KeepFocus()
 	}
 	el.Children(func() {
 		if p.Icon != "" {

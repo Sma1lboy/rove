@@ -8,15 +8,12 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/bridge"
+	"rove-native/internal/kit"
 
 	"rove-native/internal/icons"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
-
-func typeScale(app *state.App) theme.TypeScale {
-	return theme.Type(func() float64 { return app.Prefs.Get().UIFontSize })
-}
 
 func monoPx(app *state.App) float32 {
 	return float32(theme.Type(func() float64 { return app.Prefs.Get().UIFontSize }).Mono()) * 0.6
@@ -32,7 +29,7 @@ func errorInk(app *state.App) s.Color {
 }
 
 func buttonStyle(app *state.App, height float32) []s.Attr {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	return []s.Attr{
 		s.Height(height), s.Padding(0, 10), s.Radius(8), s.NoShrink(true),
 		s.FontSize(sz.Meta), s.FontWeight(s.Medium), s.LineHeight(1.2),
@@ -72,34 +69,6 @@ func inputStyle(app *state.App, sz theme.TypeScale) []s.Attr {
 	}
 }
 
-func iconButton(app *state.App, name, labelKey, key string, onclick func()) ui.Element {
-	sz := typeScale(app)
-	hovered := ui.NewSignal(false)
-	label := func() string { return tr(labelKey) }
-	btn := ui.ButtonBase().Key(key).Role(ui.RoleButton).Label(label).Tooltip(label).
-		OnHover(hovered.Set).OnClick(onclick).
-		Style(
-			s.Width(28), s.Height(28), s.Radius(8), s.NoShrink(true),
-			s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
-			s.Background(func() s.Color {
-				if hovered.Get() {
-					return app.Palette.Get().Hover
-				}
-				return s.Transparent
-			}),
-		)
-	_ = sz
-	btn.Children(func() {
-		icons.Icon(name).Style(s.Width(14), s.Height(14), s.TextColor(func() s.Color {
-			if hovered.Get() {
-				return app.Palette.Get().Ink
-			}
-			return app.Palette.Get().Muted
-		}))
-	})
-	return btn
-}
-
 func pendingRows(app *state.App, rows int, top, right, bottom, left float32) ui.Element {
 	widths := [3]float32{60, 40, 50}
 	return ui.Column().
@@ -118,7 +87,7 @@ func pendingRows(app *state.App, rows int, top, right, bottom, left float32) ui.
 }
 
 func placeholderLine(app *state.App, msg func() string) ui.Element {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	return ui.Text(msg).Selectable().Style(
 		s.Width(s.Fill), s.Padding(12, 8), s.FontSize(sz.Meta), s.LineHeight(1.5),
 		s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
@@ -126,7 +95,7 @@ func placeholderLine(app *state.App, msg func() string) ui.Element {
 }
 
 func noteLine(app *state.App, msg func() string) ui.Element {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	return ui.Text(msg).Selectable().Style(
 		s.Width(s.Fill), s.Padding(4, 12), s.FontSize(sz.Meta), s.LineHeight(1.5),
 		s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
@@ -134,7 +103,7 @@ func noteLine(app *state.App, msg func() string) ui.Element {
 }
 
 func errorRow(app *state.App, msg func() string, retry func(), key string, top, right, bottom, left float32) ui.Element {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	return ui.Row().Style(
 		s.Width(s.Fill), s.Padding(top, right, bottom, left), s.Gap(8), s.Align(s.Center), s.Wrap(true),
 	).Children(func() {
@@ -150,7 +119,7 @@ func errorRow(app *state.App, msg func() string, retry func(), key string, top, 
 }
 
 func searchField(app *state.App, sig *ui.Signal[string], key, labelKey, placeholderKey string, onEnter func(shift bool) bool) ui.Element {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	el := ui.TextInput(sig).
 		Placeholder(func() string { return tr(placeholderKey) }).
 		OnTextKey(func(k ui.TextKey) bool {
