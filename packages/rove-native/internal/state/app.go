@@ -56,6 +56,16 @@ type Prefs struct {
 	TermCursorBlink   bool
 }
 
+type NewSessionSeed struct {
+	Repo       string `json:"repo,omitempty"`
+	BaseBranch string `json:"baseBranch,omitempty"`
+	Prompt     string `json:"prompt,omitempty"`
+	Worktree   *bool  `json:"worktree,omitempty"`
+	Machine    string `json:"machine,omitempty"`
+	Engine     string `json:"engine,omitempty"`
+	Ungrouped  bool   `json:"ungrouped,omitempty"`
+}
+
 type bootState struct {
 	Selected string `json:"selected,omitempty"`
 	Page     string `json:"page,omitempty"`
@@ -127,6 +137,7 @@ type App struct {
 	Palette        *ui.Signal[theme.Palette]
 	Page           *ui.Signal[string]
 	PageArg        *ui.Signal[string]
+	NewSessionSeed *ui.Signal[NewSessionSeed]
 	ConnectorFocus *ui.Signal[string]
 	ModFocus       *ui.Signal[string]
 	RightPanel     *ui.Signal[string]
@@ -200,6 +211,7 @@ func New(cfg bridge.Config, localeOverride string, initialPage ...string) *App {
 		Palette:        ui.NewSignal(pals.Dark),
 		Page:           ui.NewSignal(saved.Page),
 		PageArg:        ui.NewSignal(""),
+		NewSessionSeed: ui.NewSignal(NewSessionSeed{}),
 		ConnectorFocus: ui.NewSignal(""),
 		ModFocus:       ui.NewSignal(""),
 		RightPanel:     ui.NewSignal(""),
