@@ -815,15 +815,17 @@ func toolsFold(app *state.App, m *Model, e *Entry, tools []Tool, earlier bool) {
 				return s.Attr{}
 			}),
 		)
-		ui.Text(summary).Style(
-			s.Font("monospace"), s.FontSize(12),
-			s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
-		)
-		if bad > 0 {
-			ui.Text(fmt.Sprintf(i18n.T("chat.toolsFailed"), bad)).Style(
-				s.Font("monospace"), s.FontSize(12), s.TextColor(func() s.Color { return app.Palette.Get().Error }),
+		ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
+			ui.Text(summary).Style(
+				s.Font("monospace"), s.FontSize(12),
+				s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 			)
-		}
+			if bad > 0 {
+				ui.Text(fmt.Sprintf(i18n.T("chat.toolsFailed"), bad)).Style(
+					s.Font("monospace"), s.FontSize(12), s.TextColor(func() s.Color { return app.Palette.Get().Error }),
+				)
+			}
+		})
 	})
 	co.Panel(func(panel ui.Element) {
 		panel.Style(s.Width(s.Fill), s.Padding(4, 0, 4, 24), s.Gap(2))
