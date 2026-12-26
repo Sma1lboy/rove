@@ -11,6 +11,13 @@ export interface Hello {
   readonly relayPreviews?: boolean
   readonly relay?: string
   readonly guest?: { readonly taskId: string; readonly title: string; readonly expiresAt: string }
+  readonly participant?: {
+    readonly id: string
+    readonly taskId: string
+    readonly title: string
+    readonly name: string
+    readonly expiresAt: string
+  }
 }
 
 export interface ConnView {

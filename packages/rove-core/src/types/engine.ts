@@ -32,6 +32,12 @@ export type MessageVia = (
   | { readonly connector: "weixin" | "lark"; readonly owner: boolean; readonly sender?: string }
   | { readonly connector: "mod"; readonly modId: string; readonly owner: false; readonly sender: string }
   | {
+      readonly connector: "participant"
+      readonly participantId: string
+      readonly owner: false
+      readonly sender: string
+    }
+  | {
       readonly connector: "inbox"
       readonly tokenId: string
       readonly channelCreatedAt?: string

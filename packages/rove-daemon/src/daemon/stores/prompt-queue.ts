@@ -2,6 +2,7 @@ import { createHash } from "node:crypto"
 import { setTimeout as sleep } from "node:timers/promises"
 import type { LookedTab } from "../activity/activity-observer.ts"
 import type { TaskActivityState } from "../contracts/attention-contracts.ts"
+import type { QueueAuthor } from "../contracts/participant-contracts.ts"
 import { logDaemonError } from "../infra/crash-log.ts"
 import type { DaemonEventBus } from "../runtime/event-bus.ts"
 import { loadQueue, saveQueue } from "./prompt-queue-file.ts"
@@ -11,6 +12,7 @@ export const UNSURE = "unsure"
 export const ASIDE = "aside"
 export const DRAFT = "draft"
 export const COMMANDS = "commands"
+export const DROPPED = "dropped"
 export type QueueWait =
   | "turn"
   | "answer"
@@ -42,6 +44,7 @@ export interface QueuedPrompt {
   readonly unsure?: true
   readonly aside?: true
   readonly restart?: EngineRestart
+  readonly by?: QueueAuthor
 }
 
 export type QueueRow = QueuedPrompt & { readonly waits: QueueWait }
@@ -52,7 +55,7 @@ export type QueueAddResult =
 
 export type QueueEditResult =
   | { readonly edited: true; readonly item: QueuedPrompt }
-  | { readonly edited: false; readonly reason: "not-found" | "pasting" | typeof UNSURE }
+  | { readonly edited: false; readonly reason: "not-found" | "pasting" | "not-yours" | typeof UNSURE }
 
 export type QueueCancelResult =
   | { readonly cancelled: true }
@@ -127,12 +130,14 @@ export class PromptQueue {
     notice?: boolean
     atMenu?: boolean
     restart?: EngineRestart
+    by?: QueueAuthor
   }): QueueAddResult {
     const waiting = this.forTab(input.taskId, input.tabId)
-    const ahead = waiting.length
+    const ahead = waiting.filter((item) => input.by || !item.by || !item.lastError).length
     const state = this.stateOf(input.taskId, input.tabId)
     const open = this.unfinished(input.taskId, input.tabId)
-    if (ahead === 0 && !input.atMenu && !open && (state === undefined || !BUSY.has(state))) return { queued: false }
+    const free = ahead === 0 && !input.atMenu && !open && (state === undefined || !BUSY.has(state))
+    if (free && !input.by) return { queued: false }
     const tail = waiting.at(-1)
     if (input.notice && tail?.notice && !this.pasting.has(tail.id)) {
       const item: QueuedPrompt = { ...tail, text: `${tail.text}\n${input.text}` }
@@ -148,6 +153,7 @@ export class PromptQueue {
       expectReport: input.expectReport === true,
       ...(input.notice ? { notice: true as const } : {}),
       ...(input.restart ? { restart: { ...old?.restart, ...input.restart } } : {}),
+      ...(input.by ? { by: input.by } : {}),
       at: this.now(),
     }
     const rest = this.items.filter((i) => i !== old)
@@ -159,7 +165,13 @@ export class PromptQueue {
       const key = keyOf(input.taskId, input.tabId)
       if (this.last.get(key)?.state !== state) this.last.set(key, { state, at: this.now(), unconfirmed: false })
     }
+    if (free) this.start(input.taskId, input.tabId, true)
     return { queued: true, item, position: this.forTab(input.taskId, input.tabId).indexOf(item) + 1 }
+  }
+
+  dropFrom(authors: ReadonlySet<string>): void {
+    const left = this.items.filter((item) => !item.by || !authors.has(item.by.id) || this.pasting.has(item.id))
+    if (left.length !== this.items.length) this.settled(left)
   }
 
   list(taskId?: string): readonly QueuedPrompt[] {
@@ -188,7 +200,8 @@ export class PromptQueue {
 
   setAside(taskId: string, tabId: string): readonly QueuedPrompt[] {
     const own = this.forTab(taskId, tabId).filter(
-      (item) => !item.notice && !item.restart && !this.pasting.has(item.id) && !item.text.startsWith("[ROVE"),
+      (item) =>
+        !item.notice && !item.restart && !item.by && !this.pasting.has(item.id) && !item.text.startsWith("[ROVE"),
     )
     if (own.length > 0) this.keep(this.items.map((item) => (own.includes(item) ? { ...item, aside: true } : item)))
     return own
@@ -245,6 +258,7 @@ export class PromptQueue {
     if (this.pasting.has(id)) return { edited: false, reason: "pasting" }
     const found = this.items.find((i) => i.id === id)
     if (!found || found.restart) return { edited: false, reason: "not-found" }
+    if (found.by) return { edited: false, reason: "not-yours" }
     if (found.unsure) return { edited: false, reason: UNSURE }
     const item: QueuedPrompt = { ...found, text }
     this.keep(this.items.map((i) => (i.id === id ? item : i)))
@@ -257,9 +271,9 @@ export class PromptQueue {
 
   stamps(): ReadonlyMap<string, string> {
     const byTab = new Map<string, string[]>()
-    for (const { taskId, tabId, id, text, waits } of this.rows()) {
+    for (const { taskId, tabId, id, text, waits, by } of this.rows()) {
       const key = keyOf(taskId, tabId)
-      byTab.set(key, [...(byTab.get(key) ?? []), JSON.stringify([id, text, waits])])
+      byTab.set(key, [...(byTab.get(key) ?? []), JSON.stringify([id, text, waits, by?.id ?? ""])])
     }
     return new Map(
       [...byTab].map(([key, rows]) => [key, createHash("sha1").update(rows.join()).digest("hex").slice(0, 12)]),
@@ -423,8 +437,8 @@ export class PromptQueue {
       const error = await this.deliver(head)
         .catch((err: unknown) => (err instanceof Error ? err.message : String(err)))
         .finally(() => this.pasting.delete(head.id))
-      if (error === null) {
-        if (head.restart) this.endedMeanwhile.add(key)
+      if (error === null || error === DROPPED) {
+        if (head.restart || error === DROPPED) this.endedMeanwhile.add(key)
         return this.settled(this.items.filter((i) => i.id !== head.id))
       }
       if (error === UNSURE) this.endedMeanwhile.add(key)

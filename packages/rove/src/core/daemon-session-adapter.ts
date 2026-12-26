@@ -5,10 +5,12 @@ import {
   withPinnedSessionId,
 } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
 import { launchReposOf, trustExtraRepos } from "@sma1lboy/rove-core/engine/core/multi-repo-launch.ts"
+import { supportsStructuredHistory } from "@sma1lboy/rove-core/engine/core/registry.ts"
 import { trustEngineWorktree } from "@sma1lboy/rove-core/engine/core/trust-worktree.ts"
 import { handOver } from "@sma1lboy/rove-core/engine/headless/hand-over.ts"
 import { headlessLivePath, readHeadlessLive } from "@sma1lboy/rove-core/engine/headless/live.ts"
 import { hearsFromItsHook } from "@sma1lboy/rove-core/engine/hooks/doc-note.ts"
+import { hasEngineInput } from "@sma1lboy/rove-core/engine/screen/screen-input.ts"
 import {
   awaitEngineProcess,
   deliverToHostedKey,
@@ -44,6 +46,7 @@ import {
   type SerializedTask,
   engineGone,
   mayHaveLanded,
+  refusedAtDraft,
   refusedAtMenu,
 } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { resolveSessionShell } from "@sma1lboy/rove-daemon/daemon/infra/platform-shell.js"
@@ -334,6 +337,9 @@ export async function deliverPromptToLiveEngineDetailedAdapter(
   }
 }
 
+export const takesParticipantsAdapter = (vendor: VendorId | undefined): boolean =>
+  hasEngineInput(sessionProtocol(vendor)) && supportsStructuredHistory(sessionProtocol(vendor) as VendorId)
+
 export const wantsDocNoteAdapter = (target: { taskId: string; tabId: string; engine?: string }): boolean =>
   !hearsFromItsHook({
     engine: target.engine,
@@ -349,11 +355,12 @@ export async function deliverPromptToLiveEngineTabDetailedAdapter(
     readonly worktreePath: string
     readonly scope?: PtyScope
     readonly once?: string
+    readonly guarded?: boolean
   },
   prompt: string,
 ): Promise<
   | { outcome: "delivered"; tabId: string }
-  | { outcome: "no-session" | "busy" }
+  | { outcome: "no-session" | "busy" | "draft" }
   | { outcome: "awaiting-permission"; error?: string }
   | { outcome: "no-engine"; tabId: string }
 > {
@@ -389,9 +396,11 @@ export async function deliverPromptToLiveEngineTabDetailedAdapter(
     const delivered = await deliverToHostedKey(host.rpc, key, prompt, {
       vendor: presence.vendor ?? target.vendor,
       engineBin: engineArgv,
+      guarded: target.guarded,
     })
     return delivered === null ? { outcome: "no-session" } : { outcome: "delivered", tabId: target.tabId }
   } catch (err) {
+    if (refusedAtDraft(err)) return { outcome: "draft" }
     if (refusedAtMenu(err)) return { outcome: "awaiting-permission", error: (err as Error).message }
     if (engineGone(err)) return { outcome: "no-engine", tabId: target.tabId }
     throw err

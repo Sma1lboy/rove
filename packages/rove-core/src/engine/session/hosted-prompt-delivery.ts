@@ -13,7 +13,7 @@ import { hasEngineInput } from "../screen/screen-input.ts"
 import { withDeliveryLock } from "./delivery-lock.ts"
 import { pasteImages } from "./first-prompt.ts"
 import type { PsSnapshot } from "./foreground.ts"
-import { awaitEngineInput, inputBoxShown } from "./hosted-screen-readiness.ts"
+import { awaitEngineInput, inputBoxShown, refuseUnclearInput } from "./hosted-screen-readiness.ts"
 import { type HostedSessionRpc, listHostedSessionsOrNull, writeHosted } from "./hosted-session-host.ts"
 import { PASTE_READY_POLL_MS, PASTE_READY_TIMEOUT_MS, bracketedPasteActive, encodePaste } from "./paste-readiness.ts"
 import { type EnginePresence, enginePresence, noEngineMessage } from "./session-engine-presence.ts"
@@ -25,6 +25,7 @@ export interface HostedPromptDeliveryOpts {
   readonly engineBin?: string | readonly string[]
   readonly snapshot?: PsSnapshot
   readonly pasteReadyTimeoutMs?: number
+  readonly guarded?: boolean
 }
 
 export interface PromptWriteOutcome {
@@ -173,6 +174,7 @@ export async function writeHostedPrompt(
   return withDeliveryLock(key, async () => {
     await awaitEngineInput(rpc, key, vendor, { engineUp: engine.up, timeoutMs: 0 })
     await engine.requireUp(false)
+    if (opts?.guarded) await refuseUnclearInput(rpc, key, vendor, bracketed)
     if (opts?.images?.length) {
       if (!bracketed || capabilities?.firstPromptImages?.kind !== "paste")
         throw new Error("Engine not ready for image paste")

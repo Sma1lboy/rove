@@ -70,7 +70,7 @@ const textOf = (m: Message): string =>
     .join("\n")
     .trim()
 
-const RELAYED = /^\s*\[(ROVE (?:PEER|ROUTINE|REPORT|WORKER|GUEST|DOCS|VERIFY)|Rove (?:inbox|mod))\b/
+const RELAYED = /^\s*\[(ROVE (?:PEER|ROUTINE|REPORT|WORKER|GUEST|PARTICIPANT|DOCS|VERIFY)|Rove (?:inbox|mod))\b/
 
 const AUTHORIZED = new RegExp(`^\\s*\\[ROVE PEER\\] from task \\S+ \\(${PEER_AUTHORIZED};`)
 
@@ -80,6 +80,7 @@ const RELAYED_FROM: Record<string, string> = {
   "ROVE REPORT": "a worker session's report",
   "ROVE WORKER": "Rove, about a worker session",
   "ROVE GUEST": "a guest",
+  "ROVE PARTICIPANT": "a participant",
   "ROVE DOCS": "Rove",
   "ROVE VERIFY": "a verifier",
   "Rove inbox": "the inbox",

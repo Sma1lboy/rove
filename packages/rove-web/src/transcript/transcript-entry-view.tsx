@@ -18,7 +18,7 @@ import { type EntryActs, entryUnchanged } from "./transcript-entry.ts"
 import { attachmentRead } from "./transcript-image-store.ts"
 import { ImageRef } from "./transcript-image.tsx"
 import { CompactionRow, NoticeRow, Thinking, ToolRow, ToolsFold, type TranscriptShow } from "./transcript-parts.tsx"
-import { FileThumbs, SentReplies, ViaLabel } from "./transcript-via.tsx"
+import { FileThumbs, OwnerLabel, SentReplies, type TranscriptPerspective, ViaLabel } from "./transcript-via.tsx"
 
 const timeOf = (at: string): string => (Number.isNaN(Date.parse(at)) ? "" : clock(at))
 
@@ -61,8 +61,9 @@ export const EntryView = memo(function EntryView(props: {
   locale: string
   acts: EntryActs
   forkAt?: string
+  perspective?: TranscriptPerspective
 }) {
-  const { entry, acts, forkAt } = props
+  const { entry, acts, forkAt, perspective } = props
   const said = useMemo(() => splitImageRefs(entry.text), [entry.text])
   const fresh = useRef(flies(entry)).current
   const typing = useRef(
@@ -110,7 +111,22 @@ export const EntryView = memo(function EntryView(props: {
   const bad = (folded > 0 ? steps.slice(0, folded) : steps).filter(
     (tool) => props.failed.has(tool.callId) && !props.declined.has(tool.callId),
   ).length
-  const side = entry.via?.connector === "inbox" ? "assistant" : entry.via && !entry.via.owner ? "other" : entry.role
+  const isMineAsParticipant =
+    perspective?.role === "participant" &&
+    entry.via?.connector === "participant" &&
+    entry.via.participantId === perspective.id
+  const isOwnerInSharedView =
+    (perspective?.role === "participant" || perspective?.role === "guest") && entry.role === "user" && !entry.via
+  const side =
+    entry.via?.connector === "inbox"
+      ? "assistant"
+      : isMineAsParticipant
+        ? "user"
+        : isOwnerInSharedView
+          ? "other"
+          : entry.via && !entry.via.owner
+            ? "other"
+            : entry.role
   if (entry.compaction) return <CompactionRow entry={entry} flash={props.flash} when={timeOf(entry.at)} />
   if (entry.notice) return <NoticeRow entry={entry} flash={props.flash} when={timeOf(entry.at)} />
   const rewinds = acts.rewind !== undefined && entry.ref !== undefined
@@ -137,9 +153,10 @@ export const EntryView = memo(function EntryView(props: {
           {t("transcript.system")}
         </span>
       )}
-      {entry.via && <ViaLabel model={props.model} via={entry.via} at={entry.at} />}
+      {entry.via && <ViaLabel model={props.model} via={entry.via} at={entry.at} perspective={perspective} />}
+      {isOwnerInSharedView && <OwnerLabel hostName={perspective?.hostName} />}
       {hasSaid && (
-        <div ref={fresh && side !== "assistant" ? flyFromComposer : undefined} className={s.chatSaidClass(side, fresh)}>
+        <div ref={fresh && side === "user" ? flyFromComposer : undefined} className={s.chatSaidClass(side, fresh)}>
           {said.text !== "" && (
             <div data-tp-part="entry-text">
               <ReplyMarkdown typing={typing} cards={entry.role === "assistant"} source={said.text} />

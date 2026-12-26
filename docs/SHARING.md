@@ -33,19 +33,37 @@ Rove does not host pages. Deploy an [artifact-share](https://github.com/Sma1lboy
 
 `ROVE_PAGES_TOKEN` in the daemon environment overrides `pages.token`. Without `pages.server`, `page-publish` fails with `PAGES_NOT_CONFIGURED`.
 
-## Guest links
+## Guest links (view & ask)
 
 Let someone watch one session's conversation live without seeing anything else on your computer.
 
 1. Make sure `rove --web` is running on your computer.
-2. In the web or desktop client, right-click a session → **More** → **Share with a guest** → **Create link**.
+2. In the web or desktop client, right-click a session → **More** → **Share session** → **View & ask** → **Create link**.
 3. Copy the link right away. Rove shows it only once.
 
 - **What a guest sees:** the session title, computer name, and live conversation (or terminal tail when Rove cannot read the engine's history). No files, diffs, other sessions, settings, or attached images.
 - **What a guest can send:** a question up to 400 characters (at most 5 pending at a time). It arrives in your Inbox across TUI, web, iOS, and Android; **Send to the session** pastes it marked as from a guest, **Dismiss** drops it.
 - **Ending access:** links expire after 24 hours, when you click **Stop sharing** (in any web or desktop client on that computer), when you create a new link, or when the session is archived or deleted.
 
-Guest links travel through the [encrypted relay](WEB-SECURITY.md#through-an-encrypted-relay) in an isolated room and survive a `rove --web` restart. The TUI has no menu item to create guest links yet.
+## Trusted participant links (collaborate)
+
+Invite up to 8 trusted colleagues into one live session so you can read, scroll, draft, and send follow-up prompts together while keeping distinct identities.
+
+1. Make sure `rove --web` is running and the session has started with an engine that supports structured history and input detection.
+2. Right-click the session → **More** → **Share session** → **Collaborate**.
+3. Read the host access notice, enter the colleague's display name, click **Create invite link**, and copy the one-time link.
+
+- **Three distinct roles, checked on every server request:**
+  - **Owner:** full control of the session, permission/tool approvals, sharing, and revocation.
+  - **Trusted participant:** enters only the one shared session with independent scroll position and draft, sees the same live replies, sees who sent every message and queued prompt, and can send messages directly (or queue them while the agent is busy) and edit/cancel their own unsent queued items.
+  - **Guest (view & ask):** unchanged; cannot call participant send or queue operations.
+- **Hard boundaries & host risk:**
+  - Participant messages are wrapped with a `[ROVE PARTICIPANT …]` attribution block and never impersonate the owner or carry owner authorization.
+  - Participants cannot approve permission prompts/gates, switch sessions, read other workspaces, edit settings, or access a raw PTY/terminal. When the session is waiting for an approval prompt, delivery pauses and shows that only the owner can confirm.
+  - Sending prompts to an agent that can run shell commands and edit files can still indirectly affect your computer. **Chat roles are not an OS sandbox.** Sessions on engines where Rove cannot reliably distinguish approval menus from the message box refuse direct participation and stay on the ordinary guest confirmation path.
+- **Revocation:** clicking **Revoke** for a participant immediately closes their active sockets, rejects reconnects with their old link/token, and drops any of their unsent queued messages before delivery (messages already mid-paste cannot be recalled and the toast says so).
+
+Both guest and participant links travel through the [encrypted relay](WEB-SECURITY.md#through-an-encrypted-relay) in isolated rooms and survive a `rove --web` restart. The TUI has no menu item to create share links yet.
 
 ## See also
 

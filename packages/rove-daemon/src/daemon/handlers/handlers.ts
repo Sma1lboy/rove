@@ -49,6 +49,7 @@ import { DISPATCH_HANDLERS } from "./session/handlers-dispatch.ts"
 import { ENGINE_REPORT_HANDLER } from "./session/handlers-engine-report.ts"
 import { GRAPHICS_HANDLERS } from "./session/handlers-graphics.ts"
 import { PANEL_HANDLERS } from "./session/handlers-panel.ts"
+import { PARTICIPANT_HANDLERS } from "./session/handlers-participants.ts"
 import { QUEUE_HANDLERS } from "./session/handlers-queue.ts"
 import { QUOTA_RESUME_HANDLERS } from "./session/handlers-quota-resume.ts"
 import { RUNNABILITY_HANDLERS } from "./session/handlers-runnability.ts"
@@ -100,6 +101,7 @@ export interface DaemonHandlerContext {
   readonly rowStatus?: import("../stores/row-status-store.ts").RowStatusStore
   readonly dispatches?: import("../stores/dispatch-ledger.ts").DispatchLedger
   readonly promptQueue?: PromptQueue
+  readonly participants?: import("../stores/participants/participants.ts").Participants
   readonly deletions: TaskDeletionScheduler
   readonly checkpoints: CheckpointQueue
   readonly issues: IssuesStore
@@ -394,6 +396,7 @@ export function createDaemonHandlerRegistry(): ReadonlyMap<DaemonRequestName, Da
     ...DELIVERY_HANDLERS,
     ...DISPATCH_HANDLERS,
     ...QUEUE_HANDLERS,
+    ...PARTICIPANT_HANDLERS,
     ...RUNNABILITY_HANDLERS,
     ...WORK_ITEM_HANDLERS,
     ...AGENT_TURN_HANDLERS,

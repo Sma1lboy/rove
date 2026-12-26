@@ -1,11 +1,11 @@
-import { AT_MENU, type PtyPeekResult } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import { AT_MENU, ENGINE_DRAFT, type PtyPeekResult } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import type { Terminal } from "@xterm/headless"
 import { ApiError } from "../../lib/pure/api-error.ts"
 import type { ScreenRow } from "../../types/screen-chat.ts"
 import type { VendorId } from "../../types/vendor.ts"
 import { textOf } from "../adapters/claude-code-local/screen-chat-menu.ts"
 import { protocolSpec, sessionProtocol } from "../core/engine-presets.ts"
-import { type EngineWaits, engineWaits, hasEngineInput } from "../screen/screen-input.ts"
+import { type EngineWaits, engineInputTyped, engineWaits, hasEngineInput } from "../screen/screen-input.ts"
 import { screenRows } from "../screen/screen-rows.ts"
 import { classifyScreen } from "../screen/screen-state.ts"
 import type { HostedSessionRpc } from "./hosted-session.ts"
@@ -99,6 +99,25 @@ export async function inputBoxShown(
   const protocol = sessionProtocol(vendor ?? undefined)
   if (!vendor || !hasEngineInput(protocol)) return true
   return engineWaits(protocol, (await hostedScreenRows(rpc, key)) ?? [])?.for === "input"
+}
+
+export async function refuseUnclearInput(
+  rpc: HostedSessionRpc,
+  key: string,
+  vendor: VendorId | null | undefined,
+  bracketed: boolean,
+): Promise<void> {
+  const protocol = sessionProtocol(vendor ?? undefined)
+  const rows = (await hostedScreenRows(rpc, key)) ?? []
+  const waits = engineWaits(protocol, rows)
+  if (!bracketed || waits?.for !== "input") throw notSent(key, waits)
+  if (!engineInputTyped(protocol, rows)) return
+  const [taskId, tabId] = key.split("::")
+  throw new ApiError(
+    `not sent: the message box in ${tabId} of task ${taskId} holds text that was not sent, and this message would join it`,
+    ENGINE_DRAFT,
+    { taskId, tabId, hint: "send or clear that text in the terminal" },
+  )
 }
 
 export async function highlightedOption(

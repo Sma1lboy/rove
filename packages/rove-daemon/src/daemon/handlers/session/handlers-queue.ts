@@ -1,12 +1,14 @@
 import { ROVE_API_VERSION } from "@sma1lboy/rove-mod-sdk/contract"
 import { deliveryFooter } from "../../contracts/delivery-contracts.ts"
 import type { DocNotice } from "../../contracts/doc-contracts.ts"
+import { participantPrompt } from "../../contracts/participant-contracts.ts"
 import { logDaemonError } from "../../infra/crash-log.ts"
 import { noteSend } from "../../infra/sent-once.ts"
 import { ptyScopeFor } from "../../pty/pty-alias.ts"
 import {
   COMMANDS,
   DRAFT,
+  DROPPED,
   type EngineRestart,
   type PromptQueue,
   type QueuedPrompt,
@@ -95,6 +97,8 @@ export async function pasteQueued(ctx: DaemonHandlerContext, item: QueuedPrompt)
   const blocked = heldBack(ctx, item)
   if (blocked) return blocked
   if (item.restart) return restartQueued(ctx, item, item.restart)
+  const { by } = item
+  if (by && ctx.participants?.get(by.id)?.taskId !== item.taskId) return DROPPED
   let deliveryId: string | null = null
   let writing = false
   let news: DocNotice | null = null
@@ -102,7 +106,7 @@ export async function pasteQueued(ctx: DaemonHandlerContext, item: QueuedPrompt)
     if (news?.text) docNotice({ taskId: item.taskId, tabId: item.tabId, giveBack: news.taken }, ctx)
   }
   try {
-    if (item.expectReport || (task.requireReport === true && !item.notice)) {
+    if (item.expectReport || (task.requireReport === true && !item.notice && !by)) {
       const delivery = await ctx.deliveries.arm({
         taskId: task.id,
         tabId: item.tabId,
@@ -111,8 +115,9 @@ export async function pasteQueued(ctx: DaemonHandlerContext, item: QueuedPrompt)
       })
       deliveryId = delivery.id
     }
-    news = docNoteFor(ctx, item, task.vendor)
-    const said = news?.text ? `${news.text}\n\n${item.text}` : item.text
+    news = by ? null : docNoteFor(ctx, item, task.vendor)
+    const own = by ? participantPrompt(by, item.text) : item.text
+    const said = news?.text ? `${news.text}\n\n${own}` : own
     const text = deliveryId ? `${said}\n\n${deliveryFooter(deliveryId, ctx.runtime.roveApiInvocation())}` : said
     writing = true
     const result = await ctx.runtime.deliverPromptToLiveEngineTabDetailed(
@@ -124,6 +129,7 @@ export async function pasteQueued(ctx: DaemonHandlerContext, item: QueuedPrompt)
         scope: ptyScopeFor(ctx.orch.listTasks(), task.id),
         tabId: item.tabId,
         once: `queue-${item.id}-${item.at}`,
+        ...(by ? { guarded: true } : {}),
       },
       text,
     )

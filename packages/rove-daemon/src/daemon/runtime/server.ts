@@ -307,6 +307,7 @@ async function startOwnedServer(
   tellSkippedLater(handlerContext(0))
   resources.defer("prompt queue", () => promptQueue.close())
   rowStatus.followQueue(promptQueue)
+  stores.participants.followedBy((ids) => promptQueue.dropFrom(ids))
   const workerStops = new WorkerStops(bus, () => handlerContext(0))
   resources.defer("worker stops", () => workerStops.close())
 

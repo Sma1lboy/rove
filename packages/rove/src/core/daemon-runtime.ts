@@ -85,6 +85,7 @@ import {
   ensureTaskSessionAdapter,
   startTaskSessionWithPromptAdapter,
   stopTaskEngineTabAdapter,
+  takesParticipantsAdapter,
   tearDownTaskSessionAdapter,
   wantsDocNoteAdapter,
 } from "./daemon-session-adapter.ts"
@@ -422,6 +423,7 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
   deliverPromptToLiveEngineDetailed: deliverPromptToLiveEngineDetailedAdapter,
   deliverPromptToLiveEngineTabDetailed: deliverPromptToLiveEngineTabDetailedAdapter,
   wantsDocNote: wantsDocNoteAdapter,
+  takesParticipants: takesParticipantsAdapter,
   getPersistedString,
   buildCIPrompt: (worktree, state) => buildCIPromptForWorktree(worktree, state as never),
   setPersistedString,

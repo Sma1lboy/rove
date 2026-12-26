@@ -21,7 +21,7 @@ import { computerOfLink } from "./machines/linked-computer.ts"
 import { AppModel } from "./model.ts"
 import { watchPanel } from "./panels/panel-report.ts"
 import { openWithoutToken, passwordLoginOn } from "./relay/login.ts"
-import { GUEST_TOKEN_PREFIX, SPACE_TOKEN_PREFIX } from "./relay/open/relay-failure.ts"
+import { GUEST_TOKEN_PREFIX, PARTICIPANT_TOKEN_PREFIX, SPACE_TOKEN_PREFIX } from "./relay/open/relay-failure.ts"
 import { relayed } from "./relay/relay-transport.ts"
 import { watchLeaving } from "./sessions/leave.ts"
 import { applyCachedTheme } from "./settings/prefs-apply.ts"
@@ -85,6 +85,15 @@ function startGuest(token: string): void {
   )
 }
 
+function startParticipant(token: string): void {
+  const client = new BridgeClient(bridgeUrl(), token)
+  const model = new AppModel(client, { cacheBoot: false })
+  client.start()
+  void Promise.all([localeReady, requireChunk(import("./relay/participant/participant-view.tsx"))]).then(
+    ([, { ParticipantApp }]) => show(<ParticipantApp model={model} />),
+  )
+}
+
 function startGuestSpace(token: string): void {
   void Promise.all([
     localeReady,
@@ -100,6 +109,7 @@ function startGuestSpace(token: string): void {
 function begin(): void {
   const token = storedToken()
   if (token?.startsWith(GUEST_TOKEN_PREFIX)) startGuest(token)
+  else if (token?.startsWith(PARTICIPANT_TOKEN_PREFIX)) startParticipant(token)
   else if (token?.startsWith(SPACE_TOKEN_PREFIX)) startGuestSpace(token)
   else if (token) start(token)
   else if (!relayed && rememberedOpenAuth()) start("")

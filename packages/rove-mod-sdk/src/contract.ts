@@ -119,6 +119,7 @@ export const DAEMON_CHANNELS = [
   "engine-state",
   "attention.inbox",
   "gates",
+  "participants",
   "ui-prefs",
   "keybindings",
   "state",

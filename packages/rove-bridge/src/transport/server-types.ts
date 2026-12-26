@@ -41,6 +41,7 @@ export interface BridgeDeps {
   }
   readonly sockets?: CredentialSockets
   readonly guests?: Pick<import("../auth/guest.ts").GuestLinks, "share" | "stop" | "list">
+  readonly participants?: Pick<import("../auth/participants.ts").ParticipantLinks, "invite" | "end" | "list">
   readonly ops: RoveOps
   readonly feed: Pick<TaskFeed, "current" | "refresh" | "subscribe">
   readonly notices?: Pick<NoticeFeed, "subscribe">

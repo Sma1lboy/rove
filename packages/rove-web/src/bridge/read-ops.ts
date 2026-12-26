@@ -29,6 +29,8 @@ export const READ_OPS: ReadonlySet<string> = new Set([
   "commands.list",
   "workitem.list",
   "guest.list",
+  "participant.list",
+  "participant.view",
   "phone.list",
   "computers.list",
   "space.list",

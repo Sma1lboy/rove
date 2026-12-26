@@ -7,6 +7,7 @@ import type { ServerWebSocket } from "bun"
 import { DESTRUCTIVE_CORE, DESTRUCTIVE_VERBS, logDestructive, logDestructiveVerb } from "../auth/audit.ts"
 import { guestOp } from "../auth/guest.ts"
 import { pairingOp } from "../auth/pair-code.ts"
+import { participantOp } from "../auth/participants.ts"
 import { authOp } from "../auth/sign-in.ts"
 import { warmComputerName } from "../computer-name.ts"
 import { batchTabs } from "../feeds/batch-tabs.ts"
@@ -442,6 +443,10 @@ export async function handleRequest(
     case "guest.stop":
     case "guest.list":
       return guestOp(deps.guests, req.op, a)
+    case "participant.invite":
+    case "participant.end":
+    case "participant.list":
+      return participantOp(deps.participants, req.op, a)
     case "transcript.subscribe":
     case "transcript.unsubscribe":
     case "live.subscribe":
