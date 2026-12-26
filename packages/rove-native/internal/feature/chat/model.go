@@ -1759,10 +1759,18 @@ func (m *Model) SetDraftFor(taskID, text string) {
 	}
 }
 
+func (m *Model) DraftFor(taskID string) string {
+	if s := m.sessions[taskID]; s != nil {
+		return s.draft
+	}
+	return ""
+}
+
 func (m *Model) composerHandle() feature.ComposerHandle {
 	return feature.ComposerHandle{
 		TaskID:      func() string { return m.taskID },
 		Draft:       func() string { return m.Draft.Get() },
+		DraftFor:    m.DraftFor,
 		SetDraft:    m.SetDraft,
 		SetDraftFor: m.SetDraftFor,
 		Insert:      m.InsertText,

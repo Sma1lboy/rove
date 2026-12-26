@@ -3,6 +3,7 @@ package composer
 import (
 	"context"
 	"encoding/json"
+	"math"
 	"strings"
 	"time"
 
@@ -49,6 +50,9 @@ func sendButton(app *state.App, sc *composerState, h feature.ComposerHandle) {
 				sc.afterUpload[taskID] = "send"
 				return
 			}
+			if turnRunning(app) {
+				sc.refreshQueueSoon(taskID)
+			}
 			h.Send(false)
 		}).
 		Style(
@@ -67,11 +71,14 @@ func sendButton(app *state.App, sc *composerState, h feature.ComposerHandle) {
 			s.Disabled(s.Cursor(s.CursorDefault)),
 		).Children(func() {
 		ui.Show(func() bool { return ready() && busy() }, func() {
+			loop := ui.Loop(time.Second, ui.Linear)
 			ui.Row().Style(s.Gap(3), s.Align(s.Center)).Children(func() {
-				for range 3 {
+				for i := range 3 {
+					delay := float32(i) * 0.16
 					ui.Box().Style(
 						s.Width(4), s.Height(4), s.Radius(999),
 						s.Background(func() s.Color { return app.Palette.Get().Paper }),
+						s.Opacity(func() float32 { return dotAlpha(loop.Get(), delay) }),
 					)
 				}
 			})
@@ -119,9 +126,11 @@ func stopButton(app *state.App, sc *composerState, h feature.ComposerHandle) {
 
 func (sc *composerState) stop(h feature.ComposerHandle) {
 	taskID := h.TaskID()
-	if taskID == "" || sc.stopping.Peek() {
+	if taskID == "" {
 		return
 	}
+	sc.stopSeq++
+	seq := sc.stopSeq
 	sc.stopping.Set(true)
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -129,12 +138,33 @@ func (sc *composerState) stop(h feature.ComposerHandle) {
 		var out json.RawMessage
 		err := sc.do(ctx, "tab.interrupt", map[string]any{"taskId": taskID, "tabId": tabID}, &out)
 		sc.dispatch(func() {
+			if seq != sc.stopSeq {
+				return
+			}
 			sc.stopping.Set(false)
 			if err != nil {
-				sc.toast(i18n.T("composer.stopFailed") + ": " + requestError(err))
+				sc.toastError(i18n.T("composer.stopFailed") + ": " + requestError(err))
 			}
 		})
 	}()
+	wait := sc.stopWait
+	if wait <= 0 {
+		wait = 5 * time.Second
+	}
+	time.AfterFunc(wait, func() {
+		sc.dispatch(func() {
+			if seq != sc.stopSeq {
+				return
+			}
+			if sc.stopping.Peek() {
+				sc.stopping.Set(false)
+			}
+			if taskRunningByID(sc.app, taskID) {
+				sc.toastError(i18n.T("composer.stillWorking"))
+			}
+			sc.stopSeq++
+		})
+	})
 }
 
 func sendHook(app *state.App, h feature.ComposerHandle, k feature.ComposerKey) bool {
@@ -158,7 +188,11 @@ func sendHook(app *state.App, h feature.ComposerHandle, k feature.ComposerKey) b
 		if strings.TrimSpace(h.Draft()) == "" && len(h.Attachments()) == 0 {
 			return true
 		}
-		h.Send(turnRunning(app))
+		queued := turnRunning(app)
+		if queued {
+			sc.refreshQueueSoon(taskID)
+		}
+		h.Send(queued)
 		return true
 	}
 	if k.Key == ui.KeyEnter && k.Mods == 0 {
@@ -173,7 +207,7 @@ func sendHook(app *state.App, h feature.ComposerHandle, k feature.ComposerKey) b
 		return true
 	}
 	if k.Key == ui.KeyEscape && k.Mods == 0 {
-		if sc.modelOpen.Peek() || sc.effortOpen.Peek() {
+		if sc.anyMenuOpen() {
 			return false
 		}
 		if strings.TrimSpace(h.Draft()) == "" && len(h.Attachments()) == 0 && turnRunning(app) {
@@ -184,9 +218,18 @@ func sendHook(app *state.App, h feature.ComposerHandle, k feature.ComposerKey) b
 	return false
 }
 
-func (sc *composerState) queueSend(h feature.ComposerHandle, taskID string) {
+func (sc *composerState) refreshQueueSoon(taskID string) {
 	if taskID == "" {
 		return
 	}
-	h.Send(true)
+	for _, delay := range []time.Duration{120 * time.Millisecond, 400 * time.Millisecond, 900 * time.Millisecond} {
+		d := delay
+		time.AfterFunc(d, func() {
+			sc.dispatch(func() {
+				if sc.app.Selected.Peek() == taskID {
+					sc.fetchQueue(taskID)
+				}
+			})
+		})
+	}
 }

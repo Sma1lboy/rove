@@ -53,8 +53,9 @@ type RowStatus struct {
 }
 
 type Engine struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Protocol string `json:"protocol"`
 }
 
 type TaskRow struct {

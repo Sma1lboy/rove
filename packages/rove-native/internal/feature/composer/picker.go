@@ -230,8 +230,7 @@ func pickerHook(app *state.App, h feature.ComposerHandle, k feature.ComposerKey)
 	sc := stateOf(app)
 	sc.handle = h
 	if k.Key == 0 {
-		sc.modelOpen.Set(false)
-		sc.effortOpen.Set(false)
+		sc.closeOtherMenus()
 		if h.Caret != nil {
 			sc.caret.Set(h.Caret())
 		}
@@ -423,8 +422,7 @@ func (sc *composerState) refresh() {
 	}
 	sc.trigger = tr
 	sc.kind.Set(tr.Kind)
-	sc.modelOpen.Set(false)
-	sc.effortOpen.Set(false)
+	sc.closeOtherMenus()
 	if sc.dismissed == tok {
 		sc.open.Set(false)
 		return
@@ -443,6 +441,12 @@ func (sc *composerState) refresh() {
 func pickerView(app *state.App, h feature.ComposerHandle, anchor ui.Element) {
 	sc := stateOf(app)
 	sc.bind(h)
+	size := anchor.Size()
+	sc.cardH = func() float32 { return size.Get().Height }
+	if !sc.toastInstalled {
+		sc.toastInstalled = true
+		sc.installToastViewport()
+	}
 	ui.AfterFrame(func() {
 		if h.Draft == nil || h.Caret == nil {
 			return

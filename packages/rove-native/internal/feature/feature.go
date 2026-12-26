@@ -56,6 +56,7 @@ type Attachment struct {
 type ComposerHandle struct {
 	TaskID               func() string
 	Draft                func() string
+	DraftFor             func(taskID string) string
 	SetDraft             func(string)
 	SetDraftFor          func(taskID, text string)
 	Insert               func(string)

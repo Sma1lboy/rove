@@ -122,8 +122,9 @@ func newHarnessWith(t *testing.T, fb *fakeBridge, view func(*harness) func()) *h
 	h.reg = &feature.Registry{}
 	Register(h.reg)
 	h.handle = feature.ComposerHandle{
-		TaskID: func() string { return h.app.Selected.Peek() },
-		Draft:  func() string { return h.draft.Get() },
+		TaskID:   func() string { return h.app.Selected.Peek() },
+		Draft:    func() string { return h.draft.Get() },
+		DraftFor: func(taskID string) string { return h.drafts[taskID] },
 		SetDraft: func(text string) {
 			h.drafts[h.app.Selected.Peek()] = text
 			h.draft.Set(text)
@@ -251,6 +252,7 @@ func (h *harness) view() {
 		h.publishAtts()
 	})
 	ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+		ui.Box().Style(s.Grow(1))
 		card := ui.Column().Style(s.Width(s.Fill), s.MaxWidth(784), s.Padding(2))
 		card.Children(func() {
 			for _, area := range h.reg.ComposerAreas() {
@@ -658,17 +660,18 @@ func TestModelMenuEscapeClosesMenuBeforeStopping(t *testing.T) {
 	}})
 	h.app.Selected.Set("t1")
 	h.tt.Frame()
-	h.waitFor(func() bool { return h.sc.modelSig.Peek().Loaded })
+	h.waitFor(func() bool { return h.sc.modelSig.Peek().Loaded && h.sc.modelSig.Peek().Name == "Claude Code" })
 	h.focus()
-	if err := h.tt.Click("模型: Sonnet 4.5"); err != nil {
+	chip := i18n.T("composer.engineTitle") + ": Claude Code · Sonnet 4.5"
+	if err := h.tt.Click(chip); err != nil {
 		t.Fatal(err)
 	}
-	if !h.sc.modelOpen.Peek() {
-		t.Fatal("model menu did not open")
+	if !h.sc.engineOpen.Peek() {
+		t.Fatal("engine menu did not open")
 	}
 	h.tt.Key(0, ui.KeyEscape)
-	if h.sc.modelOpen.Peek() {
-		t.Fatal("Escape did not close the model menu")
+	if h.sc.engineOpen.Peek() {
+		t.Fatal("Escape did not close the engine menu")
 	}
 	if len(fb.calls("tab.interrupt")) != 0 {
 		t.Fatal("Escape closed the menu and stopped the turn")
@@ -811,12 +814,12 @@ func TestModelChipSetsEnginePins(t *testing.T) {
 	app.Selected.Set("t1")
 	h.tt.Frame()
 
-	h.waitFor(func() bool { return h.sc.modelSig.Peek().Loaded })
+	h.waitFor(func() bool { return h.sc.modelSig.Peek().Loaded && h.sc.modelSig.Peek().Name == "Claude Code" })
 	h.tt.Frame()
-	if !h.tt.HasText("模型: Sonnet 4.5") || !h.tt.HasText("思考强度: 默认") {
-		t.Fatalf("chips missing: %q", h.tt.Texts())
+	if !h.tt.HasText(i18n.T("composer.engineTitle") + ": Claude Code · Sonnet 4.5") {
+		t.Fatalf("engine chip missing: %q", h.tt.Texts())
 	}
-	if err := h.tt.Click("模型: Sonnet 4.5"); err != nil {
+	if err := h.tt.Click(i18n.T("composer.engineTitle") + ": Claude Code · Sonnet 4.5"); err != nil {
 		t.Fatal(err)
 	}
 	h.tt.Frame()
@@ -831,10 +834,10 @@ func TestModelChipSetsEnginePins(t *testing.T) {
 		t.Fatalf("tab.setEngine args = %+v", args)
 	}
 	h.tt.Frame()
-	if !h.tt.HasText("模型: Opus 4.1") {
-		t.Fatalf("model chip did not update: %q", h.tt.Texts())
+	if !h.tt.HasText(i18n.T("composer.engineTitle") + ": Claude Code · Opus 4.1") {
+		t.Fatalf("engine chip did not update: %q", h.tt.Texts())
 	}
-	if err := h.tt.Click("思考强度: 默认"); err != nil {
+	if err := h.tt.Click(i18n.T("composer.engineTitle") + ": Claude Code · Opus 4.1"); err != nil {
 		t.Fatal(err)
 	}
 	h.tt.Frame()

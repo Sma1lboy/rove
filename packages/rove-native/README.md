@@ -93,13 +93,23 @@ cd packages/rove && bun run scripts/dev-sandbox.ts --name native-mygo reset
   areas / key hooks with a small handle, commands through MyGo's command
   palette, shared icons matching rove-web's names. See `AGENTS.md`.
 - Wired examples: session info panel (`panel.session-info`), Bash tool card,
-  `/` at an empty composer opens the command palette, a Commands button in
-  the toolbar, file drops on the composer become attachment chips sent as
-  `files[i]: path` lines, commands previous/next session (Cmd+[ / Cmd+]),
-  toggle sidebar (Cmd+B), command palette (Cmd+K).
+  composer `/` command picker and `@` file picker, attachments from picker,
+  drop or clipboard with image thumbs and remove, one engine chip combining
+  engine icon, model and effort (`tab.setEngine` pins), context usage ring
+  with breakdown popover (`context.usage`, background probe), permission mode
+  chip for headless sessions (`live.subscribe`/`live.control`), tap-to-dictate
+  microphone when `voice.status` is available (`audiocapture` → WAV →
+  `voice.transcribe` into the draft), queue row edit/send-now/remove restoring
+  text and attachment refs to the origin session's draft, sending dots and a
+  5-second stop hint, bottom-right toasts placed above the composer, commands
+  previous/next session (Cmd+[ / Cmd+]), toggle sidebar (Cmd+B), command
+  palette (Cmd+K).
 - MyGo automation plugin and stable element keys (`session:<id>`,
-  `group:<key>`, `composer-input`, `composer-send`, `composer-commands`,
-  `chat-load-older`, `chat-retry`, `tool:<callId>`).
+  `group:<key>`, `composer-input`, `composer-attach`, `composer-mode`,
+  `composer-engine`, `composer-model-option:<id>`,
+  `composer-effort-option:<level>`, `composer-context`, `composer-voice`,
+  `composer-send`, `composer-stop`, `chat-load-older`, `chat-retry`,
+  `tool:<callId>`).
 
 ## Known gaps
 
@@ -113,8 +123,39 @@ cd packages/rove && bun run scripts/dev-sandbox.ts --name native-mygo reset
 - No send-on-reconnect queue: a send while disconnected shows a toast.
 - Tool outputs in the Bash card are clipped to 12 lines (full output stays in
   the transcript); only Bash has a custom card; no tool images.
-- Attachments are local path chips (drag files onto the composer); no image
-  upload, preview or remove; no composer @ mention.
+- System drag-in from Finder, the native open panel (`mygo.Dialog.Open`) and
+  system clipboard image/URI-list paste are implemented but cannot be driven
+  from automation; they need a person at a real window. WebP thumbnails may
+  fall back to file cards if the decoder rejects them.
+- Voice uses `plugins/audiocapture` (macOS CoreAudio, no cgo) with tap to
+  start/stop, a 60-second cap, 0.3 s minimum and a silence check before
+  `voice.transcribe`; the result is inserted into the draft at the caret. It
+  does not implement hold-to-talk, streaming partials (`voice.stream`),
+  `voice.send`/auto-send or resend of unsent takes. The button only appears
+  when `voice.status` reports `available`/`ready`. The bare `go build`
+  executable has no app bundle or `Info.plist`, so a packaged app must add
+  `NSMicrophoneUsageDescription`; on macOS first use can prompt or be denied by
+  TCC depending on how the binary is launched.
+- The permission mode chip only appears when `live.subscribe` returns a
+  headless session with a non-null `mode`; ordinary terminal-backed sessions
+  have no screen-facts mode in native, so the chip (and Shift-Tab fallback) is
+  absent. The engine chip changes model/effort pins only; switching engines
+  needs a new-session handoff that native does not have yet.
+- The context popover lists the meter and breakdown read-only: no quota panel
+  ("Full breakdown"), no `context.openFile` links and no row-item fold. The
+  probe loop follows `context.usage` `{probe:true, background:true}` up to 20
+  times every 2 s, cancelling on session switch.
+- Toasts use a composer-installed viewport styled like rove-web's pill
+  (bottom-right, 16 px from the edge, shifted above the measured composer
+  card). Pages that mount without the chat composer fall back to MyGo's
+  default bottom-center toast; the shell has no global viewport seam yet.
+- The composer calls the unified `ComposerHandle.Send(queued bool)` (chat-2):
+  composer drafts and attachments clear as the turn launches; ordinary and
+  uncertain send failures stay in the transcript's failure bubble and are not
+  put back into the composer. On queued sends the composer kicks `queue.list`
+  after 120/400/900 ms so the queue tray updates before the 4-second poll.
+- The engine-icon SVG parser is duplicated between `sessions` and `composer`
+  because `sessions` was out of scope for this change.
 - Settings, bots, new session and inbox are not implemented yet; the page,
   panel, tool, composer and command seams are in place for them.
 - No delete/branch management UI; sidebar/panel widths are not persisted;
@@ -122,10 +163,11 @@ cd packages/rove && bun run scripts/dev-sandbox.ts --name native-mygo reset
 
 ## Bridge gaps found
 
-- None required for this skeleton. Everything used (`hello`,
-  `tasks.subscribe` + `tasks` push, `prefs.get` + `prefs` push, `prefs.set`,
-  `output.read`, `transcript.subscribe`/`unsubscribe` + `transcript.update`
-  push, `tab.send`, `ui.viewing`) already exists in the bridge.
+- `TaskRow.engine` now decodes `protocol` (bridge protocol has it); the
+  composer prefers it for `commands.list` and falls back to the engine ID.
+  Everything else used (`context.usage`, `live.subscribe`/`live.update`/
+  `live.control`, `voice.status`/`voice.transcribe`, `tab.interrupt`,
+  `queue.*`, `attachment.*`) already exists in the bridge.
 - `prefs.get` always returns the bridge's default locale (`en`) for an unset
   preference, so a client cannot tell "unset" from "explicitly en". The
   native app therefore defaults to zh and uses `ROVE_NATIVE_LOCALE` to

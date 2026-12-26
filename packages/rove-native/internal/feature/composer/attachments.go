@@ -59,7 +59,7 @@ func attachButton(app *state.App, h feature.ComposerHandle) {
 			go func() {
 				paths, err := sc.pickFiles()
 				if err != nil {
-					sc.dispatch(func() { sc.toast(i18n.T("composer.pickFilesFailed") + ": " + requestError(err)) })
+					sc.dispatch(func() { sc.toastError(i18n.T("composer.pickFilesFailed") + ": " + requestError(err)) })
 					return
 				}
 				if len(paths) > 0 {
@@ -308,7 +308,7 @@ func (sc *composerState) failUpload(taskID, key string, err error) {
 	if name != "" {
 		msg += " · " + name
 	}
-	sc.toast(msg + ": " + requestError(err))
+	sc.toastError(msg + ": " + requestError(err))
 }
 
 func (sc *composerState) sendAfterUpload(h feature.ComposerHandle, taskID string) {
@@ -323,7 +323,11 @@ func (sc *composerState) sendAfterUpload(h feature.ComposerHandle, taskID string
 	if sc.app.Selected.Peek() != taskID || h.TaskID() != taskID {
 		return
 	}
-	h.Send(mode == "queue")
+	queued := mode == "queue"
+	if queued || turnRunning(sc.app) {
+		sc.refreshQueueSoon(taskID)
+	}
+	h.Send(queued)
 }
 
 func (sc *composerState) setThumb(path string, bm ui.ImageSource) {
