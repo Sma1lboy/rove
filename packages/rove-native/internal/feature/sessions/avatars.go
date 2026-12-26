@@ -2,25 +2,35 @@ package sessions
 
 import (
 	"context"
+	"encoding/json"
 	"log"
 	"maps"
+	"slices"
 	"sync"
 	"time"
 
 	"github.com/egoist/mygo/ui"
 
+	"rove-native/internal/avatar"
 	"rove-native/internal/icons"
 	"rove-native/internal/state"
 )
 
 type botFace struct {
 	images map[string]ui.ImageSource
+	look   avatar.Look
 }
 
 type botFaces map[string]botFace
 
 type rawBotFace struct {
 	Images map[string]string `json:"images"`
+	Look   json.RawMessage   `json:"look"`
+}
+
+func sameLook(a, b avatar.Look) bool {
+	return a.Shape == b.Shape && a.Color == b.Color && a.Face == b.Face &&
+		a.Character == b.Character && a.Hair == b.Hair && slices.Equal(a.Acc, b.Acc)
 }
 
 func watchBotAvatars(app *state.App) *ui.Signal[botFaces] {
@@ -30,7 +40,7 @@ func watchBotAvatars(app *state.App) *ui.Signal[botFaces] {
 		}
 		for id, fa := range a {
 			fb, ok := b[id]
-			if !ok || len(fa.images) != len(fb.images) {
+			if !ok || len(fa.images) != len(fb.images) || !sameLook(fa.look, fb.look) {
 				return false
 			}
 			for k, va := range fa.images {
@@ -64,6 +74,9 @@ func watchBotAvatars(app *state.App) *ui.Signal[botFaces] {
 				if img, err := icons.DecodeDataURL(data); err == nil {
 					face.images[action] = img
 				}
+			}
+			if len(reply.Look) > 0 && string(reply.Look) != "null" {
+				_ = json.Unmarshal(reply.Look, &face.look)
 			}
 			app.Post(func() {
 				sig.Update(func(m botFaces) botFaces {

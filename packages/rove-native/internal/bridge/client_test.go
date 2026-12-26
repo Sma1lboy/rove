@@ -221,3 +221,70 @@ func TestClientReconnectsAndSendsBearerSubprotocol(t *testing.T) {
 		}
 	}
 }
+
+func TestRetryNowSkipsBackoff(t *testing.T) {
+	up := websocket.Upgrader{Subprotocols: []string{"rove.v1"}}
+	var mu sync.Mutex
+	handshake := 0
+	release := make(chan struct{})
+	served := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		conn, err := up.Upgrade(w, r, nil)
+		if err != nil {
+			return
+		}
+		defer conn.Close()
+		mu.Lock()
+		handshake++
+		n := handshake
+		mu.Unlock()
+		for {
+			_, data, err := conn.ReadMessage()
+			if err != nil {
+				return
+			}
+			var req struct {
+				ID int64  `json:"id"`
+				Op string `json:"op"`
+			}
+			if json.Unmarshal(data, &req) != nil || req.Op != "hello" {
+				continue
+			}
+			conn.WriteJSON(map[string]any{"id": req.ID, "ok": true, "result": map[string]any{"protocol": 1}})
+			if n == 1 {
+				conn.WriteControl(websocket.CloseMessage, websocket.FormatCloseMessage(websocket.CloseNormalClosure, ""), time.Now().Add(time.Second))
+				return
+			}
+			if n == 2 {
+				close(served)
+			}
+			<-release
+			return
+		}
+	}))
+	defer srv.Close()
+	defer close(release)
+
+	cfg, err := ParseConfig(srv.URL, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := NewClient(cfg)
+	c.backoff = []time.Duration{5 * time.Second}
+	statuses := make(chan Status, 16)
+	c.OnStatus(func(s Status) { statuses <- s })
+	c.Start()
+	defer c.Close()
+	waitFor(t, statuses, StateOpen)
+	waitFor(t, statuses, StateRetrying)
+	started := time.Now()
+	c.RetryNow()
+	select {
+	case <-served:
+		if elapsed := time.Since(started); elapsed > time.Second {
+			t.Fatalf("RetryNow took %v, backoff was not skipped", elapsed)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("RetryNow did not reconnect")
+	}
+}
