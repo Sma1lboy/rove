@@ -116,7 +116,7 @@ jobs:
           key: ${{ runner.os }}-playwright-${{ hashFiles('bun.lock') }}
 
       - name: Install browsers, fonts and ffmpeg
-        timeout-minutes: 10
+        timeout-minutes: 20
         working-directory: packages/rove-harness
         env:
           WEBKIT: ${{ contains(matrix.shard.needs, ' webkit ') && 'webkit' || '' }}
