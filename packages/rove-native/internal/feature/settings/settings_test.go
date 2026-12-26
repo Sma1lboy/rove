@@ -149,6 +149,19 @@ func TestSettingsRendersSectionsAndSearch(t *testing.T) {
 	}
 }
 
+func TestPageArgSelectsSection(t *testing.T) {
+	app, m := testModel(t)
+	app.PageArg.Set("connectors")
+	tt := ui.NewTester(testerView(app), 1280, 900)
+	tt.Frame()
+	if m.section.Peek() != "connectors" {
+		t.Fatalf("section = %q, want connectors", m.section.Peek())
+	}
+	if app.PageArg.Peek() != "" {
+		t.Fatalf("PageArg not cleared: %q", app.PageArg.Peek())
+	}
+}
+
 func TestSidebarRestoredOnLeave(t *testing.T) {
 	app, _ := testModel(t)
 	view := func() {
