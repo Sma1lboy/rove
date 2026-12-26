@@ -13,6 +13,7 @@ import (
 	"github.com/egoist/mygo/ui/markdown"
 
 	"rove-native/internal/bridge"
+	"rove-native/internal/feature"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -98,6 +99,7 @@ type fileContent struct {
 	imgW       int
 	imgH       int
 	revealLine int
+	preview    *feature.Preview
 }
 
 type session struct {
@@ -214,6 +216,7 @@ type session struct {
 type Model struct {
 	app *state.App
 	ctx *ui.Context
+	reg *feature.Registry
 
 	sessions   map[string]*session
 	noteDrafts map[string]*noteDraft

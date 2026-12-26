@@ -151,7 +151,7 @@ func (m *Model) finishContent(s *session, c *fileContent, seq int, res contentRe
 	c.rev = res.rev
 	switch res.kind {
 	case contentText:
-		if c.mode < 0 || c.mode == modePreview {
+		if c.mode < 0 || (c.mode == modePreview && c.preview == nil) {
 			c.mode = modeSource
 		}
 		m.adoptText(s, c, res.text, res.rev, !prevReady, oldText, oldRev)

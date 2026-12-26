@@ -372,6 +372,16 @@ func contentModeOptions(c *fileContent) []int {
 	if c == nil || !c.ready {
 		return nil
 	}
+	if c.preview != nil && c.kind != contentMarkdown {
+		out := []int{modePreview}
+		if c.kind == contentText {
+			out = append(out, modeSource)
+			if c.editable {
+				out = append(out, modeEdit)
+			}
+		}
+		return out
+	}
 	switch c.kind {
 	case contentMarkdown:
 		out := []int{modePreview, modeSource}
@@ -397,7 +407,12 @@ func contentModeKey(c *fileContent, mode int) string {
 		case modeSource:
 			return "files.modeSource"
 		}
+	} else if mode == modePreview {
+		return "files.modePreview"
 	} else if mode == modeSource {
+		if c.preview != nil {
+			return "files.modeSource"
+		}
 		return "files.modeRead"
 	}
 	return "files.modeEdit"

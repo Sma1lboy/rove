@@ -4,18 +4,22 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/feature"
+	"rove-native/internal/feature/artifacts"
 	"rove-native/internal/feature/bots"
 	"rove-native/internal/feature/browser"
 	"rove-native/internal/feature/chat"
 	"rove-native/internal/feature/composer"
+	"rove-native/internal/feature/docs"
 	"rove-native/internal/feature/files"
 	"rove-native/internal/feature/inbox"
 	"rove-native/internal/feature/newsession"
 	"rove-native/internal/feature/routines"
 	"rove-native/internal/feature/sessions"
 	"rove-native/internal/feature/settings"
+	"rove-native/internal/feature/spaces"
 	"rove-native/internal/feature/terminal"
 	"rove-native/internal/feature/toolcard"
+	"rove-native/internal/feature/widgets"
 	"rove-native/internal/feature/workspace"
 	"rove-native/internal/i18n"
 	"rove-native/internal/state"
@@ -30,6 +34,10 @@ func New() *feature.Registry {
 	bots.Register(r)
 	routines.Register(r)
 	browser.Register(r)
+	artifacts.Register(r)
+	docs.Register(r)
+	spaces.Register(r)
+	widgets.Register(r)
 	composer.Register(r)
 	files.Register(r)
 	newsession.Register(r)
