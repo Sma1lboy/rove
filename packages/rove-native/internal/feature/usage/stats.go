@@ -11,6 +11,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/chart"
 
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 
 	s "github.com/egoist/mygo/style"
@@ -149,30 +150,11 @@ func heatLevel(tokens, peak float64) int {
 	return v
 }
 
-func formatDuration(ms float64) string {
-	if ms < 1000 {
-		return fmt.Sprintf("%dms", int(math.Round(math.Max(0, ms))))
-	}
-	seconds := int(math.Round(ms / 1000))
-	if seconds < 60 {
-		return fmt.Sprintf("%ds", seconds)
-	}
-	minutes := seconds / 60
-	if minutes < 60 {
-		return fmt.Sprintf("%dm", minutes)
-	}
-	hours := minutes / 60
-	if minutes%60 == 0 {
-		return fmt.Sprintf("%dh", hours)
-	}
-	return fmt.Sprintf("%dh %dm", hours, minutes%60)
-}
-
 const dayMS = 86400000.0
 
 func spanText(ms float64) string {
 	if ms < dayMS {
-		return formatDuration(ms)
+		return kit.Duration(ms)
 	}
 	d := int(math.Floor(ms / dayMS))
 	h := int(math.Floor(math.Mod(ms, dayMS) / 3600000))
@@ -192,7 +174,7 @@ func enginePartText(part string, sum TokenSum) string {
 	case "usage.stats.cacheWrite":
 		v = sum.CacheWrite
 	}
-	return label + " " + compactTokens(v)
+	return label + " " + kit.Tokens(v)
 }
 
 func mixParts(sum TokenSum) []string {
@@ -207,7 +189,7 @@ func mixParts(sum TokenSum) []string {
 func moneyText(sum TokenSum) string {
 	unpriced := ""
 	if sum.UnpricedTokens > 0 {
-		unpriced = fill("usage.stats.unpriced", "tokens", compactTokens(sum.UnpricedTokens))
+		unpriced = fill("usage.stats.unpriced", "tokens", kit.Tokens(sum.UnpricedTokens))
 	}
 	if sum.Cost <= 0 {
 		if unpriced != "" {
@@ -276,7 +258,7 @@ func statsSection(app *state.App, m *Model) {
 			sectionHeading(app, fill("usage.stats.tokens", "days", strconv.Itoa(data.WindowDays)))
 			ui.Box().Style(s.Grow(1))
 			ui.Text(func() string { return status }).Style(
-				s.FontSize(typeScale(app).Meta), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+				s.FontSize(kit.Type(app).Meta), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 			)
 		})
 		if data.Tokens == nil {
@@ -290,23 +272,23 @@ func statsSection(app *state.App, m *Model) {
 		}
 		if data.Error != nil && *data.Error != "" && data.Tokens != nil {
 			ui.Text(func() string { return fillT("usage.stats.failed", "error", *data.Error) }).Style(
-				s.FontSize(typeScale(app).Meta), s.Wrap(true), s.TextColor(func() s.Color { return app.Palette.Get().Error }),
+				s.FontSize(kit.Type(app).Meta), s.Wrap(true), s.TextColor(func() s.Color { return app.Palette.Get().Error }),
 			)
 		}
 		ruleLine(app)
 		ui.Column().Style(s.Width(s.Fill), s.Gap(3)).Children(func() {
 			ui.Text(func() string { return i18nT("usage.stats.scopeTokens") }).Style(
-				s.FontSize(typeScale(app).Meta), s.Wrap(true), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+				s.FontSize(kit.Type(app).Meta), s.Wrap(true), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 			)
 			ui.Row().Style(s.Width(s.Fill), s.Gap(4), s.Wrap(true), s.Align(s.Center)).Children(func() {
 				ui.Text(func() string { return fill("usage.stats.scopeCost", "date", data.Prices.AsOf) }).Style(
-					s.FontSize(typeScale(app).Meta), s.Wrap(true), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+					s.FontSize(kit.Type(app).Meta), s.Wrap(true), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 				)
 				for _, src := range data.Prices.Sources {
 					source := src
 					if source.URL == "" {
 						ui.Text(func() string { return source.Name }).Style(
-							s.FontSize(typeScale(app).Meta), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+							s.FontSize(kit.Type(app).Meta), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 						)
 						continue
 					}
@@ -319,7 +301,7 @@ func statsSection(app *state.App, m *Model) {
 					}).Key("usage-price:" + source.Name).Role(ui.RoleButton).
 						Label(func() string { return source.Name }).Children(func() {
 						ui.Text(func() string { return source.Name }).Style(
-							s.FontSize(typeScale(app).Meta), s.Underline(true),
+							s.FontSize(kit.Type(app).Meta), s.Underline(true),
 							s.TextColor(func() s.Color { return app.Palette.Get().Accent }),
 						)
 					})
@@ -327,7 +309,7 @@ func statsSection(app *state.App, m *Model) {
 			})
 			limit := formatCount(float64(data.TurnLimit))
 			ui.Text(func() string { return fillT("usage.stats.scopeRove", "limit", limit) }).Style(
-				s.FontSize(typeScale(app).Meta), s.Wrap(true), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+				s.FontSize(kit.Type(app).Meta), s.Wrap(true), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 			)
 		})
 	})
@@ -373,13 +355,13 @@ func statsTokens(app *state.App, m *Model, data *StatsReply) {
 		costText = usdText(stats.Total.Cost)
 	}
 	figures(app, []figureSpec{
-		{Value: compactTokens(stats.Total.Tokens), Label: i18nP("usage.stats.total")},
+		{Value: kit.Tokens(stats.Total.Tokens), Label: i18nP("usage.stats.total")},
 		{Value: costText, Label: i18nP("usage.stats.cost")},
 		{Value: strconv.Itoa(stats.ActiveDays), Label: i18nP("usage.stats.activeDays")},
 		{Value: shareText, Label: i18nP("usage.stats.cacheShare")},
 	})
 	if stats.Total.UnpricedTokens > 0 {
-		note(app, fill("usage.stats.unpriced", "tokens", compactTokens(stats.Total.UnpricedTokens)))
+		note(app, fill("usage.stats.unpriced", "tokens", kit.Tokens(stats.Total.UnpricedTokens)))
 	}
 	ui.Row().Style(s.Width(s.Fill), s.Gap(24), s.Wrap(true), s.Align(s.Start)).Children(func() {
 		ui.Column().Style(s.Grow(1), s.MinWidth(260), s.Gap(8)).Children(func() {
@@ -388,7 +370,7 @@ func statsTokens(app *state.App, m *Model, data *StatsReply) {
 				if stats.Busiest != nil {
 					ui.Text(func() string {
 						return fillT("usage.stats.busiest", "day", shortDay(stats.Busiest.Day))
-					}).Style(s.FontSize(typeScale(app).Meta), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }))
+					}).Style(s.FontSize(kit.Type(app).Meta), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }))
 				}
 			})
 			heatGrid(app, stats.Days)
@@ -409,8 +391,8 @@ func statsTokens(app *state.App, m *Model, data *StatsReply) {
 					}
 					ui.Row().Style(s.Gap(5), s.Align(s.Center)).Children(func() {
 						ui.Box().Style(s.Width(8), s.Height(8), s.Radius(3), s.Background(engineTone(app, i)))
-						ui.Text(fmt.Sprintf("%s %s · %s", i18nT(key), compactTokens(values[i]), tail)).Style(
-							s.FontSize(typeScale(app).Meta), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+						ui.Text(fmt.Sprintf("%s %s · %s", i18nT(key), kit.Tokens(values[i]), tail)).Style(
+							s.FontSize(kit.Type(app).Meta), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 						)
 					})
 				}
@@ -449,16 +431,16 @@ func shortDay(day string) string {
 func engineSummary(app *state.App, name string, sum TokenSum) {
 	ui.Column().Style(s.Width(s.Fill), s.Gap(1), s.Padding(5, 0)).Children(func() {
 		ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center)).Children(func() {
-			ui.Text(name).Style(s.FontSize(typeScale(app).Meta), s.SingleLine(true), s.Grow(1), s.TextColor(func() s.Color { return app.Palette.Get().Ink }))
-			ui.Text(compactTokens(sum.Tokens)).Style(
-				s.FontSize(typeScale(app).Meta), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+			ui.Text(name).Style(s.FontSize(kit.Type(app).Meta), s.SingleLine(true), s.Grow(1), s.TextColor(func() s.Color { return app.Palette.Get().Ink }))
+			ui.Text(kit.Tokens(sum.Tokens)).Style(
+				s.FontSize(kit.Type(app).Meta), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 			)
 		})
 		ui.Text(strings.Join(mixParts(sum), " · ")).Style(
-			s.FontSize(typeScale(app).Meta), s.Wrap(true), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+			s.FontSize(kit.Type(app).Meta), s.Wrap(true), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 		)
 		ui.Text(func() string { return moneyText(sum) }).Style(
-			s.FontSize(typeScale(app).Meta), s.Wrap(true), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+			s.FontSize(kit.Type(app).Meta), s.Wrap(true), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 		)
 	})
 }
@@ -473,17 +455,17 @@ func statsDay(app *state.App, m *Model, day DayStats) {
 			Key("usage-day:" + day.Day).Role(ui.RoleButton).Label(shortDay(day.Day)).Children(func() {
 			chevron(app, open)
 			ui.Text(shortDay(day.Day)).Style(
-				s.FontSize(typeScale(app).Meta), s.Grow(1), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+				s.FontSize(kit.Type(app).Meta), s.Grow(1), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 			)
-			ui.Text(compactTokens(day.Sum.Tokens)).Style(
-				s.FontSize(typeScale(app).Meta), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+			ui.Text(kit.Tokens(day.Sum.Tokens)).Style(
+				s.FontSize(kit.Type(app).Meta), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 			)
 			cost := "—"
 			if day.Sum.Cost > 0 {
 				cost = usdText(day.Sum.Cost)
 			}
 			ui.Text(cost).Style(
-				s.FontSize(typeScale(app).Meta), s.Width(72), s.SingleLine(true), s.Align(s.End),
+				s.FontSize(kit.Type(app).Meta), s.Width(72), s.SingleLine(true), s.Align(s.End),
 				s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 			)
 		})
@@ -530,7 +512,7 @@ func mixChart(app *state.App, sum TokenSum) {
 					}
 					return 0
 				}()), s.Cursor(s.CursorDefault)).
-				Tooltip(fmt.Sprintf("%s: %s", fill(labels[i]), compactTokens(v)))
+				Tooltip(fmt.Sprintf("%s: %s", fill(labels[i]), kit.Tokens(v)))
 		}
 	}).Style(s.Width(s.Fill), s.Height(14)).Label(i18nP("usage.stats.mix"))
 }
@@ -556,7 +538,7 @@ func heatGrid(app *state.App, days []DayStats) {
 					a := []float32{0, 0.25, 0.5, 0.75, 1}[level]
 					return pal.Accent.Alpha(a)
 				}),
-			).Tooltip(fmt.Sprintf("%s · %s", shortDay(day.Day), compactTokens(day.Sum.Tokens)))
+			).Tooltip(fmt.Sprintf("%s · %s", shortDay(day.Day), kit.Tokens(day.Sum.Tokens)))
 		}
 	})
 	ui.Row().Style(s.Width(s.Fill), s.Gap(6), s.Align(s.Center)).Children(func() {
@@ -565,11 +547,11 @@ func heatGrid(app *state.App, days []DayStats) {
 			first = shortDay(days[0].Day)
 			last = shortDay(days[len(days)-1].Day)
 		}
-		ui.Text(first).Style(s.FontSize(typeScale(app).Meta), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }))
+		ui.Text(first).Style(s.FontSize(kit.Type(app).Meta), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }))
 		ui.Box().Style(s.Grow(1))
 		ui.Row().Style(s.Gap(4), s.Align(s.Center)).Children(func() {
 			ui.Text(func() string { return i18nT("usage.stats.less") }).Style(
-				s.FontSize(typeScale(app).Meta), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+				s.FontSize(kit.Type(app).Meta), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 			)
 			for level := range 5 {
 				lv := level
@@ -586,10 +568,10 @@ func heatGrid(app *state.App, days []DayStats) {
 				)
 			}
 			ui.Text(func() string { return i18nT("usage.stats.more") }).Style(
-				s.FontSize(typeScale(app).Meta), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+				s.FontSize(kit.Type(app).Meta), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 			)
 		})
 		ui.Box().Style(s.Grow(1))
-		ui.Text(last).Style(s.FontSize(typeScale(app).Meta), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }))
+		ui.Text(last).Style(s.FontSize(kit.Type(app).Meta), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }))
 	})
 }

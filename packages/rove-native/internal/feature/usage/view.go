@@ -10,15 +10,11 @@ import (
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
-	"rove-native/internal/theme"
 
 	s "github.com/egoist/mygo/style"
 )
-
-func typeScale(app *state.App) theme.TypeScale {
-	return theme.Type(func() float64 { return app.Prefs.Get().UIFontSize })
-}
 
 func i18nP(key string) string { return i18n.Peek(key) }
 
@@ -72,53 +68,21 @@ func usageHeader(app *state.App, m *Model) {
 		s.BorderWidth(0, 0, 1, 0), s.BorderColor(func() s.Color { return app.Palette.Get().LineFaint }),
 	).Children(func() {
 		ui.Text(func() string { return i18nT("usage.title") }).Style(
-			s.FontSize(typeScale(app).Display), s.FontWeight(s.Bold), s.Grow(1), s.SingleLine(true),
+			s.FontSize(kit.Type(app).Display), s.FontWeight(s.Bold), s.Grow(1), s.SingleLine(true),
 			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 		)
-		ui.Row().Style(
-			s.Radius(8), s.Padding(2), s.Gap(2),
-			s.Background(func() s.Color { return app.Palette.Get().Inset }),
-		).Label(func() string { return i18nT("usage.view") }).Children(func() {
-			for _, id := range []string{"receipt", "stats"} {
-				key := "usage-tab:" + id
-				active := tab == id
-				pick := id
-				labelKey := "usage.tabReceipt"
-				if id == "stats" {
-					labelKey = "usage.tabStats"
-				}
-				segButton(app, key, labelKey, active, func() { m.SetTab(pick) })
-			}
+		ui.Row().Label(func() string { return i18nT("usage.view") }).Children(func() {
+			kit.Segmented(app, "usage-tab", tab, []kit.Pick{
+				{Value: "receipt", Label: func() string { return i18nT("usage.tabReceipt") }},
+				{Value: "stats", Label: func() string { return i18nT("usage.tabStats") }},
+			}, m.SetTab)
 		})
-	})
-}
-
-func segButton(app *state.App, key, labelKey string, active bool, onClick func()) {
-	ui.Box().Style(
-		s.Padding(5, 12), s.Radius(6), s.Cursor(s.CursorPointer),
-		s.Background(func() s.Color {
-			if active {
-				return app.Palette.Get().Accent
-			}
-			return s.Transparent
-		}),
-	).OnClick(onClick).Key(key).Role(ui.RoleButton).
-		Label(func() string { return i18nT(labelKey) }).Children(func() {
-		ui.Text(func() string { return i18nT(labelKey) }).Style(
-			s.FontSize(typeScale(app).Meta), s.FontWeight(s.Medium), s.SingleLine(true),
-			s.TextColor(func() s.Color {
-				if active {
-					return app.Palette.Get().Paper
-				}
-				return app.Palette.Get().Muted
-			}),
-		)
 	})
 }
 
 func sectionHeading(app *state.App, text string) {
 	ui.Text(func() string { return text }).Style(
-		s.FontSize(typeScale(app).Meta), s.FontWeight(s.Semibold), s.SingleLine(true), s.Padding(4, 0, 2, 0),
+		s.FontSize(kit.Type(app).Meta), s.FontWeight(s.Semibold), s.SingleLine(true), s.Padding(4, 0, 2, 0),
 		s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 	)
 }
@@ -140,7 +104,7 @@ func chevronIcon(app *state.App, open bool, size float32) ui.Element {
 
 func note(app *state.App, text string) {
 	ui.Text(text).Style(
-		s.FontSize(typeScale(app).Meta), s.Wrap(true), s.LineHeight(1.45),
+		s.FontSize(kit.Type(app).Meta), s.Wrap(true), s.LineHeight(1.45),
 		s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 	)
 }
@@ -178,28 +142,10 @@ func sectionError(app *state.App, m *Model, text, key string, retry func()) {
 		s.Background(func() s.Color { return app.Palette.Get().Inset }),
 	).Children(func() {
 		ui.Text(func() string { return text }).Style(
-			s.FontSize(typeScale(app).Meta), s.Grow(1), s.Wrap(true),
+			s.FontSize(kit.Type(app).Meta), s.Grow(1), s.Wrap(true),
 			s.TextColor(func() s.Color { return app.Palette.Get().Error }),
 		)
-		linkButton(app, key, func() string { return i18nT("usage.retry") }, retry, app.Palette.Get().Accent)
-	})
-}
-
-func linkButton(app *state.App, key string, label func() string, onClick func(), color s.Color) ui.Element {
-	hovered := ui.NewSignal(false)
-	return ui.Box().Style(
-		s.Padding(2, 4), s.Radius(4), s.Cursor(s.CursorPointer),
-		s.Background(func() s.Color {
-			if hovered.Get() {
-				return app.Palette.Get().Hover
-			}
-			return s.Transparent
-		}),
-	).OnHover(hovered.Set).OnClick(onClick).Key(key).Role(ui.RoleButton).Label(label).Children(func() {
-		ui.Text(label).Style(
-			s.FontSize(typeScale(app).Meta), s.SingleLine(true),
-			s.TextColor(func() s.Color { return color }),
-		)
+		kit.Link(app, key, func() string { return i18nT("usage.retry") }, retry)
 	})
 }
 
@@ -214,47 +160,16 @@ func figures(app *state.App, items []figureSpec) {
 			it := item
 			ui.Column().Style(s.Gap(1)).Children(func() {
 				ui.Text(it.Value).Style(
-					s.FontSize(func() float32 { return typeScale(app).Display() * 1.3 }), s.FontWeight(s.Bold), s.SingleLine(true),
+					s.FontSize(func() float32 { return kit.Type(app).Display() * 1.3 }), s.FontWeight(s.Bold), s.SingleLine(true),
 					s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 				)
 				ui.Text(it.Label).Style(
-					s.FontSize(typeScale(app).Meta), s.SingleLine(true),
+					s.FontSize(kit.Type(app).Meta), s.SingleLine(true),
 					s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 				)
 			})
 		}
 	})
-}
-
-func compactTokens(n float64) string {
-	if n < 1000 {
-		return fmt.Sprintf("%.0f", n)
-	}
-	if n < 1_000_000 {
-		dec := 0
-		if n < 10_000 {
-			dec = 1
-		}
-		s := fmt.Sprintf("%.*f", dec, n/1000)
-		s = strings.TrimSuffix(s, ".0")
-		return s + "k"
-	}
-	if n < 1_000_000_000 {
-		dec := 0
-		if n < 10_000_000 {
-			dec = 1
-		}
-		s := fmt.Sprintf("%.*f", dec, n/1_000_000)
-		s = strings.TrimSuffix(s, ".0")
-		return s + "M"
-	}
-	dec := 1
-	if n < 10_000_000_000 {
-		dec = 2
-	}
-	s := fmt.Sprintf("%.*f", dec, n/1_000_000_000)
-	s = strings.TrimRight(strings.TrimRight(s, "0"), ".")
-	return s + "B"
 }
 
 func usdText(n float64) string {

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 )
 
 type GroupMember struct {
@@ -254,7 +255,7 @@ func (m *Model) refreshGroups() {
 		err := m.do(ctx, "bots.groups", map[string]any{}, &reply)
 		m.post(func() {
 			if err != nil {
-				m.GroupsErr.Set(errorText(err))
+				m.GroupsErr.Set(kit.ErrorText(err))
 				if !m.GroupsLoaded.Peek() {
 					m.GroupsLoaded.Set(true)
 				}
@@ -334,7 +335,7 @@ func (m *Model) loadGroup(id string, withHistory bool) {
 		if err != nil {
 			m.post(func() {
 				if m.GroupID.Peek() == id {
-					m.GroupsErr.Set(errorText(err))
+					m.GroupsErr.Set(kit.ErrorText(err))
 				}
 			})
 			return
@@ -473,7 +474,7 @@ func (m *Model) loadBoard(id string) {
 				return
 			}
 			if err != nil {
-				m.BoardErr.Set(errorText(err))
+				m.BoardErr.Set(kit.ErrorText(err))
 				return
 			}
 			m.Board.Set(b)
@@ -552,7 +553,7 @@ func (m *Model) sendGroup(id, text string, updated int64, replyTo, thread string
 }
 
 func groupSendError(err error) string {
-	msg := errorText(err)
+	msg := kit.ErrorText(err)
 	low := strings.ToLower(msg)
 	switch {
 	case strings.Contains(low, "group changed") || strings.Contains(low, "busy"):
@@ -580,7 +581,7 @@ func (m *Model) StopGroup(id string, seq int) {
 			m.release(key)
 			m.setBusy(key, false)
 			if err != nil {
-				m.toastNow("error", errorText(err))
+				kit.Toast(m.ctx, "error", kit.ErrorText(err))
 			}
 			m.loadGroup(id, false)
 		})
@@ -595,7 +596,7 @@ func (m *Model) CancelQueued(id, queued string) {
 		m.post(func() {
 			if err != nil {
 				msg := newSendError(err)
-				m.toastNow("error", msg)
+				kit.Toast(m.ctx, "error", msg)
 			}
 			m.loadGroup(id, false)
 		})
@@ -623,7 +624,7 @@ func (m *Model) AnswerGroupAsk(id string, seq int, member, askID, key string) {
 			m.release(lock)
 			m.setBusy(lock, false)
 			if err != nil {
-				m.toastNow("error", errorText(err))
+				kit.Toast(m.ctx, "error", kit.ErrorText(err))
 				return
 			}
 			m.loadGroup(id, false)
@@ -645,7 +646,7 @@ func (m *Model) OfferTake(id, ref string) {
 			m.release(key)
 			m.setBusy(key, false)
 			if err != nil {
-				m.toastNow("error", errorText(err))
+				kit.Toast(m.ctx, "error", kit.ErrorText(err))
 				return
 			}
 			m.loadBoard(id)
@@ -661,7 +662,7 @@ func (m *Model) OfferDecline(id, ref string) {
 		err := m.do(ctx, "bots.offerDecline", map[string]any{"id": id, "ref": ref}, nil)
 		m.post(func() {
 			if err != nil {
-				m.toastNow("error", errorText(err))
+				kit.Toast(m.ctx, "error", kit.ErrorText(err))
 			}
 			m.loadGroup(id, false)
 		})
@@ -782,7 +783,7 @@ func (m *Model) SaveGroup() {
 			m.release(key)
 			m.setBusy(key, false)
 			if err != nil {
-				m.GroupErr.Set(errorText(err))
+				m.GroupErr.Set(kit.ErrorText(err))
 				return
 			}
 			m.CloseGroupForm()
@@ -806,7 +807,7 @@ func (m *Model) DeleteGroup(g BotGroup) {
 			m.release(key)
 			m.setBusy(key, false)
 			if err != nil {
-				m.toastNow("error", errorText(err))
+				kit.Toast(m.ctx, "error", kit.ErrorText(err))
 				return
 			}
 			if m.GroupID.Peek() == g.ID {
@@ -853,7 +854,7 @@ func (m *Model) BoardAdd(id string) {
 			}
 			m.BoardErr.Set("")
 			if reply.Same {
-				m.toastNow("info", i18n.Peek("bots.boardSame"))
+				kit.Toast(m.ctx, "info", i18n.Peek("bots.boardSame"))
 			}
 			m.BoardAddText.Set("")
 			m.BoardAddURL.Set("")
@@ -869,7 +870,7 @@ func (m *Model) BoardDone(id, item string, done bool) {
 		err := m.do(ctx, "bots.boardDone", map[string]any{"id": id, "item": item, "done": done}, nil)
 		m.post(func() {
 			if err != nil {
-				m.toastNow("error", errorText(err))
+				kit.Toast(m.ctx, "error", kit.ErrorText(err))
 				return
 			}
 			m.loadBoard(id)
@@ -884,7 +885,7 @@ func (m *Model) BoardRemove(id, item string) {
 		err := m.do(ctx, "bots.boardRemove", map[string]any{"id": id, "item": item}, nil)
 		m.post(func() {
 			if err != nil {
-				m.toastNow("error", errorText(err))
+				kit.Toast(m.ctx, "error", kit.ErrorText(err))
 				return
 			}
 			m.loadBoard(id)
@@ -913,7 +914,7 @@ func (m *Model) SearchGroup(id string) {
 			m.release(key)
 			m.setBusy(key, false)
 			if err != nil {
-				m.SearchErr.Set(errorText(err))
+				m.SearchErr.Set(kit.ErrorText(err))
 				return
 			}
 			m.SearchErr.Set("")
@@ -931,7 +932,7 @@ func (m *Model) GroupAround(id, ref string) {
 		err := m.do(ctx, "bots.groupAround", map[string]any{"id": id, "ref": ref}, &around)
 		m.post(func() {
 			if err != nil {
-				m.AroundErr.Set(errorText(err))
+				m.AroundErr.Set(kit.ErrorText(err))
 				return
 			}
 			m.AroundErr.Set("")
@@ -1012,7 +1013,7 @@ func (m *Model) HandoffDry(id string) {
 			m.release(key)
 			m.setBusy(key, false)
 			if err != nil {
-				m.HandoffErr.Set(errorText(err))
+				m.HandoffErr.Set(kit.ErrorText(err))
 				return
 			}
 			m.HandoffErr.Set("")
@@ -1049,7 +1050,7 @@ func (m *Model) HandoffSend(id string) {
 			m.release(key)
 			m.setBusy(key, false)
 			if err != nil {
-				m.HandoffErr.Set(errorText(err))
+				m.HandoffErr.Set(kit.ErrorText(err))
 				return
 			}
 			m.HandoffErr.Set("")

@@ -10,6 +10,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/chart"
 
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 
@@ -40,18 +41,18 @@ func receiptSection(app *state.App, m *Model) {
 	ui.Column().Style(s.Width(s.Fill), s.Gap(12)).Children(func() {
 		ui.Row().Style(s.Width(s.Fill), s.Gap(12), s.Align(s.Center)).Children(func() {
 			ui.Text("rove").Style(
-				s.Font(theme.MonoFont), s.FontSize(typeScale(app).Display), s.FontWeight(s.Bold),
+				s.Font(theme.MonoFont), s.FontSize(kit.Type(app).Display), s.FontWeight(s.Bold),
 				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 			)
 			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
 				ui.Text(func() string { return i18nT("usage.receipt") }).Style(
-					s.FontSize(typeScale(app).Meta), s.FontWeight(s.Semibold), s.SingleLine(true),
+					s.FontSize(kit.Type(app).Meta), s.FontWeight(s.Semibold), s.SingleLine(true),
 					s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 				)
 				if len(data.Days) > 0 {
 					span := shortDay(data.Days[0].Day) + " → " + shortDay(data.Days[len(data.Days)-1].Day)
 					ui.Text(span).Style(
-						s.FontSize(typeScale(app).Meta), s.SingleLine(true),
+						s.FontSize(kit.Type(app).Meta), s.SingleLine(true),
 						s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 					)
 				}
@@ -73,8 +74,8 @@ func receiptSection(app *state.App, m *Model) {
 			ui.Row().Style(s.Width(s.Fill), s.Gap(24), s.Wrap(true), s.Align(s.Start)).Children(func() {
 				ui.Column().Style(s.Width(220), s.Gap(4)).Children(func() {
 					sectionHeading(app, i18nP("usage.total"))
-					ui.Text(compactTokens(summary.Total.Tokens)).Style(
-						s.FontSize(func() float32 { return typeScale(app).Display() * 2 }), s.FontWeight(s.Bold), s.SingleLine(true),
+					ui.Text(kit.Tokens(summary.Total.Tokens)).Style(
+						s.FontSize(func() float32 { return kit.Type(app).Display() * 2 }), s.FontWeight(s.Bold), s.SingleLine(true),
 						s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 					)
 					turnKey := "usage.turns"
@@ -82,9 +83,9 @@ func receiptSection(app *state.App, m *Model) {
 						turnKey = "usage.turnsOne"
 					}
 					meta := fill(turnKey, "count", strconv.Itoa(summary.Total.Turns)) + " · " +
-						formatDuration(summary.Total.Ms) + " · " + sumUsd(summary.Total.Usd, float64(summary.Total.Unpriced))
+						kit.Duration(summary.Total.Ms) + " · " + sumUsd(summary.Total.Usd, float64(summary.Total.Unpriced))
 					ui.Text(meta).Style(
-						s.FontSize(typeScale(app).Meta), s.SingleLine(true),
+						s.FontSize(kit.Type(app).Meta), s.SingleLine(true),
 						s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 					)
 				})
@@ -190,7 +191,7 @@ func perDayChart(app *state.App, m *Model, data ReceiptData, summary receiptTota
 					ui.Row().Style(s.Gap(4), s.Align(s.Center)).Children(func() {
 						ui.Box().Style(s.Width(8), s.Height(8), s.Radius(3), s.Background(engineTone(app, i)))
 						ui.Text(func() string { return m.EngineName(engine) }).Style(
-							s.FontSize(typeScale(app).Meta), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+							s.FontSize(kit.Type(app).Meta), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 						)
 					})
 				}
@@ -214,7 +215,7 @@ func perDayChart(app *state.App, m *Model, data ReceiptData, summary receiptTota
 		left = append(left, chart.Tick{At: center, Value: float64(i), Label: label})
 		rightText := ""
 		if day.Turns > 0 {
-			rightText = compactTokens(day.Tokens) + " · " + strconv.Itoa(day.Turns) + "t · " + formatDuration(day.Ms)
+			rightText = kit.Tokens(day.Tokens) + " · " + strconv.Itoa(day.Turns) + "t · " + kit.Duration(day.Ms)
 		}
 		right = append(right, chart.Tick{At: center, Value: float64(i), Label: rightText})
 	}
@@ -222,7 +223,7 @@ func perDayChart(app *state.App, m *Model, data ReceiptData, summary receiptTota
 		Left: left, Right: right, Gap: 8,
 		Label: func(side chart.Side, tick chart.Tick) {
 			ui.Text(func() string { return tick.Label }).Style(
-				s.NoWrap(true), s.FontSize(typeScale(app).Meta),
+				s.NoWrap(true), s.FontSize(kit.Type(app).Meta),
 				s.TextColor(func() s.Color {
 					p := app.Palette.Get()
 					if side == chart.Right {
@@ -249,7 +250,7 @@ func perDayChart(app *state.App, m *Model, data ReceiptData, summary receiptTota
 				val := v
 				chart.Rect(x.Span(start, cum), chart.Span{Lo: center - half, Hi: center + half}).
 					Style(s.Background(engineTone(app, idx)), s.Radius(2), s.Cursor(s.CursorDefault)).
-					Tooltip(fmt.Sprintf("%s · %s · %s", shortDay(day.Day), name, compactTokens(val)))
+					Tooltip(fmt.Sprintf("%s · %s · %s", shortDay(day.Day), name, kit.Tokens(val)))
 			}
 		}
 	}).Style(s.Width(s.Fill), s.Height(float32(n)*25+4)).Label(i18nP("usage.perDay"))
@@ -262,10 +263,10 @@ func byModelSection(app *state.App, m *Model, data ReceiptData, summary receiptT
 			ui.Box().Style(s.Grow(1))
 			ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
 				ui.Text(func() string { return i18nT("usage.tokensHead") }).Style(
-					s.FontSize(typeScale(app).Meta), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+					s.FontSize(kit.Type(app).Meta), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 				)
 				ui.Text(func() string { return i18nT("usage.usdHead") }).Style(
-					s.FontSize(typeScale(app).Meta), s.TextColor(func() s.Color { return app.Palette.Get().Accent }),
+					s.FontSize(kit.Type(app).Meta), s.TextColor(func() s.Color { return app.Palette.Get().Accent }),
 				)
 			})
 		})
@@ -275,23 +276,23 @@ func byModelSection(app *state.App, m *Model, data ReceiptData, summary receiptT
 				ui.Column().Style(s.Grow(1), s.MinWidth(260), s.Gap(1), s.Padding(4, 0)).Children(func() {
 					ui.Row().Style(s.Width(s.Fill), s.Gap(10), s.Align(s.Center)).Children(func() {
 						ui.Text(func() string { return item.Model }).Style(
-							s.FontSize(typeScale(app).Meta), s.Grow(1), s.SingleLine(true),
+							s.FontSize(kit.Type(app).Meta), s.Grow(1), s.SingleLine(true),
 							s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 						)
-						ui.Text(compactTokens(item.Tokens)).Style(
-							s.FontSize(typeScale(app).Meta), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+						ui.Text(kit.Tokens(item.Tokens)).Style(
+							s.FontSize(kit.Type(app).Meta), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 						)
 						ui.Text(func() string { return sumUsd(item.Usd, float64(item.Unpriced)) }).Style(
-							s.FontSize(typeScale(app).Meta), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Accent }),
+							s.FontSize(kit.Type(app).Meta), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Accent }),
 						)
 					})
 					sub := []string{}
 					if item.Engine != "" {
 						sub = append(sub, m.EngineName(item.Engine))
 					}
-					sub = append(sub, strconv.Itoa(item.Turns)+"t", formatDuration(item.Ms))
+					sub = append(sub, strconv.Itoa(item.Turns)+"t", kit.Duration(item.Ms))
 					ui.Text(strings.Join(sub, " · ")).Style(
-						s.FontSize(typeScale(app).Meta), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+						s.FontSize(kit.Type(app).Meta), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 					)
 				})
 			}
@@ -340,7 +341,7 @@ func outcomesSection(app *state.App, m *Model) {
 	}
 	tauValue := "—"
 	if out.CostPerMerged.Tau != nil {
-		tauValue = compactTokens(*out.CostPerMerged.Tau)
+		tauValue = kit.Tokens(*out.CostPerMerged.Tau)
 	}
 	figures(app, []figureSpec{
 		{Value: usdValue, Label: i18nP("usage.outcomes.usd")},
@@ -397,7 +398,7 @@ func receiptFoot(app *state.App, m *Model, data ReceiptData, summary receiptTota
 		ui.Row().Style(s.Width(s.Fill)).Children(func() {
 			ui.Box().Style(s.Grow(1))
 			ui.Text(func() string { return strings.ToUpper(i18nT("usage.thanks")) }).Style(
-				s.FontSize(typeScale(app).Meta), s.FontWeight(s.Semibold), s.SingleLine(true),
+				s.FontSize(kit.Type(app).Meta), s.FontWeight(s.Semibold), s.SingleLine(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 			)
 		})

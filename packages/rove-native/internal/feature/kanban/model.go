@@ -3,7 +3,6 @@ package kanban
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"maps"
 	"reflect"
 	"slices"
@@ -17,6 +16,7 @@ import (
 	"rove-native/internal/bridge"
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/mods"
 	"rove-native/internal/state"
 )
@@ -238,25 +238,6 @@ func (m *Model) StartPoll() {
 	}()
 }
 
-func errorText(err error) string {
-	if err == nil {
-		return ""
-	}
-	var apiErr *bridge.APIError
-	if errors.As(err, &apiErr) {
-		if apiErr.Message != "" {
-			if apiErr.Code != "" {
-				return apiErr.Code + ": " + apiErr.Message
-			}
-			return apiErr.Message
-		}
-		if apiErr.Code != "" {
-			return apiErr.Code
-		}
-	}
-	return err.Error()
-}
-
 func (m *Model) do(ctx context.Context, op string, args any, out any) error {
 	if m.request != nil {
 		return m.request(ctx, op, args, out)
@@ -359,7 +340,7 @@ func (m *Model) loadBoards() {
 		for range repos {
 			r := <-results
 			if r.err != nil {
-				boards[r.idx] = Board{RepoRoot: repos[r.idx], NextID: 1, ReadError: errorText(r.err)}
+				boards[r.idx] = Board{RepoRoot: repos[r.idx], NextID: 1, ReadError: kit.ErrorText(r.err)}
 			} else {
 				boards[r.idx] = r.board
 			}
@@ -402,7 +383,7 @@ func (m *Model) loadBoards() {
 			if key != "" && key != m.lastErr {
 				for _, b := range boards {
 					if b.ReadError != "" {
-						m.toast("error", fill("kanban.readFailedToast", "repo", baseName(b.RepoRoot), "error", b.ReadError))
+						kit.Toast(m.ctx, "error", fill("kanban.readFailedToast", "repo", baseName(b.RepoRoot), "error", b.ReadError))
 					}
 				}
 			}
@@ -648,12 +629,6 @@ func (m *Model) StatusForColumn(key string) string {
 		return "done"
 	}
 	return "open"
-}
-
-func (m *Model) toast(kind, text string) {
-	if m.ctx != nil {
-		m.ctx.AddToast(ui.Toast{Type: kind, Title: text, Timeout: 6 * time.Second})
-	}
 }
 
 func fill(key string, kv ...string) string {

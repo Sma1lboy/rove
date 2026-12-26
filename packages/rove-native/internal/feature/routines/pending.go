@@ -8,6 +8,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 
@@ -79,7 +80,7 @@ func (m *Model) cancelStart(l *laterStarts, id string) {
 		m.post(func() {
 			m.release(key)
 			if err != nil {
-				m.toastNow("error", fill("routines.laterCancelFailed", "error", errorText(err)))
+				kit.Toast(m.ctx, "error", fill("routines.laterCancelFailed", "error", kit.ErrorText(err)))
 				return
 			}
 			l.starts.Set(slices.DeleteFunc(slices.Clone(l.starts.Peek()), func(p PendingStart) bool { return p.ID == id }))
@@ -111,7 +112,7 @@ func pendingSection(app *state.App, m *Model) {
 		m.pollLater(l)
 	}
 	muted := s.TextColor(func() s.Color { return app.Palette.Get().Muted })
-	meta := s.FontSize(typeScale(app).Meta)
+	meta := s.FontSize(kit.Type(app).Meta)
 	ui.Dynamic(func() {
 		starts := l.starts.Get()
 		if len(starts) == 0 {
@@ -125,14 +126,16 @@ func pendingSection(app *state.App, m *Model) {
 				ui.Column().Style(s.Width(s.Fill), s.Gap(2), s.Padding(8, 8)).Key("later:" + p.ID).Children(func() {
 					ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center)).Children(func() {
 						ui.Text(p.Title).Style(
-							s.Grow(1), s.MinWidth(0), s.SingleLine(true), s.FontSize(typeScale(app).Body),
+							s.Grow(1), s.MinWidth(0), s.SingleLine(true), s.FontSize(kit.Type(app).Body),
 							s.FontWeight(s.Medium), s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 						)
 						ui.Text(startsAt(p.At, time.Now())).Style(meta, s.Font(theme.MonoFont), muted)
-						iconButton(app, "later-cancel:"+p.ID, "close",
-							func() string { return i18n.T("routines.laterCancel") },
-							func() bool { return m.BusyKey("cancel:" + p.ID) },
-							func() { m.cancelStart(l, p.ID) })
+						kit.IconButton(app, kit.IconButtonProps{
+							Key: "later-cancel:" + p.ID, Icon: "close",
+							Label:    func() string { return i18n.T("routines.laterCancel") },
+							Disabled: func() bool { return m.BusyKey("cancel:" + p.ID) },
+							OnClick:  func() { m.cancelStart(l, p.ID) },
+						})
 					})
 					ui.Text(repoLabel(m, p.Repo)).Style(meta, s.Font(theme.MonoFont), muted, s.SingleLine(true))
 					if p.Error != "" {

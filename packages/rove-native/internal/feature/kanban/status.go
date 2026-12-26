@@ -2,6 +2,7 @@ package kanban
 
 import (
 	"context"
+	"rove-native/internal/kit"
 	"strconv"
 	"strings"
 	"time"
@@ -20,7 +21,7 @@ func (m *Model) SetStatus(id int, status string) {
 		err := m.do(ctx, "issue.setStatus", map[string]any{"repo": repo, "id": id, "status": status}, &Board{})
 		if err != nil {
 			m.post(func() {
-				m.toast("error", fill("kanban.statusFailed", "id", strconv.Itoa(id), "error", errorText(err)))
+				kit.Toast(m.ctx, "error", fill("kanban.statusFailed", "id", strconv.Itoa(id), "error", kit.ErrorText(err)))
 			})
 		}
 		m.loadBoards()

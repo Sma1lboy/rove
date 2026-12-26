@@ -13,6 +13,7 @@ import (
 
 	"rove-native/internal/bridge"
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -256,7 +257,7 @@ func (m *Model) Update() {
 				m.spawn(func() { m.pollStatus(gen) })
 				return
 			}
-			m.Notice.Set(fill("update.startFailed", "error", err.Error()))
+			m.Notice.Set(fill("update.startFailed", "error", kit.ErrorText(err)))
 		})
 	})
 }

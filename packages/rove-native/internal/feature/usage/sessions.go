@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/icons"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 
 	s "github.com/egoist/mygo/style"
@@ -30,10 +31,10 @@ func sessionsSection(app *state.App, m *Model) {
 			ui.Box().Style(s.Grow(1))
 			ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
 				ui.Text(func() string { return i18nT("usage.bySession.shareHead") }).Style(
-					s.FontSize(typeScale(app).Meta), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+					s.FontSize(kit.Type(app).Meta), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 				)
 				ui.Text(func() string { return i18nT("usage.usdHead") }).Style(
-					s.FontSize(typeScale(app).Meta), s.TextColor(func() s.Color { return app.Palette.Get().Accent }),
+					s.FontSize(kit.Type(app).Meta), s.TextColor(func() s.Color { return app.Palette.Get().Accent }),
 				)
 			})
 		})
@@ -42,18 +43,10 @@ func sessionsSection(app *state.App, m *Model) {
 			return
 		}
 		ui.Row().Style(s.Width(s.Fill), s.Align(s.Start)).Children(func() {
-			ui.Row().Style(s.Radius(8), s.Padding(2), s.Gap(2), s.Background(func() s.Color { return app.Palette.Get().Inset })).Children(func() {
-				for _, p := range []string{"today", "week"} {
-					key := "usage-period:" + p
-					active := period == p
-					pp := p
-					labelKey := "usage.bySession.today"
-					if p == "week" {
-						labelKey = "usage.bySession.week"
-					}
-					segButton(app, key, labelKey, active, func() { m.SetPeriod(pp) })
-				}
-			})
+			kit.Segmented(app, "usage-period", period, []kit.Pick{
+				{Value: "today", Label: func() string { return i18nT("usage.bySession.today") }},
+				{Value: "week", Label: func() string { return i18nT("usage.bySession.week") }},
+			}, m.SetPeriod)
 		})
 		if errText != "" {
 			sectionError(app, m, errText, "usage-retry-sessions", m.loadSessions)
@@ -81,9 +74,9 @@ func sessionsSection(app *state.App, m *Model) {
 		if data.Failed {
 			ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center)).Children(func() {
 				ui.Text(func() string { return i18nT("usage.bySession.failed") }).Style(
-					s.FontSize(typeScale(app).Meta), s.TextColor(func() s.Color { return app.Palette.Get().Error }),
+					s.FontSize(kit.Type(app).Meta), s.TextColor(func() s.Color { return app.Palette.Get().Error }),
 				)
-				linkButton(app, "usage-retry-sessions", func() string { return i18nT("usage.retry") }, m.loadSessions, app.Palette.Get().Accent)
+				kit.Link(app, "usage-retry-sessions", func() string { return i18nT("usage.retry") }, m.loadSessions)
 			})
 		}
 		if stale {
@@ -137,15 +130,15 @@ func engineBlock(app *state.App, m *Model, eng EngineUse) {
 	ui.Column().Style(s.Width(s.Fill), s.Gap(4)).Children(func() {
 		ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center), s.Padding(6, 0)).Children(func() {
 			ui.Text(func() string { return m.EngineName(eng.Engine) }).Style(
-				s.FontSize(typeScale(app).Body), s.FontWeight(s.Semibold), s.SingleLine(true),
+				s.FontSize(kit.Type(app).Body), s.FontWeight(s.Semibold), s.SingleLine(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 			)
 			ui.Box().Style(s.Grow(1))
-			ui.Text(compactTokens(eng.Total.Tokens)).Style(
-				s.FontSize(typeScale(app).Meta), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+			ui.Text(kit.Tokens(eng.Total.Tokens)).Style(
+				s.FontSize(kit.Type(app).Meta), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 			)
 			ui.Text(func() string { return sumUsd(eng.Total.Cost, eng.Total.UnpricedTokens) }).Style(
-				s.FontSize(typeScale(app).Meta), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Accent }),
+				s.FontSize(kit.Type(app).Meta), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Accent }),
 			)
 		})
 		n := limit
@@ -200,7 +193,7 @@ func sessionFamily(app *state.App, m *Model, sess SessionUse, of Use) {
 			s.Cursor(s.CursorPointer),
 		).OnClick(func() { m.ToggleFold("sess:fam:" + sess.TaskID) }).Key(childKey).Role(ui.RoleButton).Label(childLabel).Children(func() {
 			chevron(app, open)
-			ui.Text(childLabel).Style(s.FontSize(typeScale(app).Meta), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Muted }))
+			ui.Text(childLabel).Style(s.FontSize(kit.Type(app).Meta), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Muted }))
 		})
 		if open {
 			ui.Column().Style(s.Width(s.Fill), s.Gap(2), s.Padding(2, 0, 4, 18)).Children(func() {
@@ -232,7 +225,7 @@ func useLine(app *state.App, m *Model, name, taskID string, use, of Use, _ strin
 	).Children(func() {
 		ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center)).Children(func() {
 			ui.Text(name).Style(
-				s.FontSize(typeScale(app).Meta), s.Grow(1), s.SingleLine(true),
+				s.FontSize(kit.Type(app).Meta), s.Grow(1), s.SingleLine(true),
 				s.TextColor(func() s.Color {
 					p := app.Palette.Get()
 					if taskID == "" && name == i18nP("usage.removedTask") {
@@ -242,14 +235,14 @@ func useLine(app *state.App, m *Model, name, taskID string, use, of Use, _ strin
 				}),
 			)
 			ui.Text(percentText(share)).Style(
-				s.FontSize(typeScale(app).Meta), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+				s.FontSize(kit.Type(app).Meta), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 			)
 			ui.Text(func() string { return sumUsd(use.Cost, use.UnpricedTokens) }).Style(
-				s.FontSize(typeScale(app).Meta), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Accent }),
+				s.FontSize(kit.Type(app).Meta), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Accent }),
 			)
 		})
-		ui.Text(fill("usage.bySession.tokens", "tokens", compactTokens(use.Tokens), "output", compactTokens(use.Output))).Style(
-			s.FontSize(typeScale(app).Meta), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+		ui.Text(fill("usage.bySession.tokens", "tokens", kit.Tokens(use.Tokens), "output", kit.Tokens(use.Output))).Style(
+			s.FontSize(kit.Type(app).Meta), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 		)
 	})
 	if taskID != "" {
@@ -266,7 +259,7 @@ func foldButton(app *state.App, m *Model, key, label string, open bool, foldKey 
 		s.Cursor(s.CursorPointer),
 	).OnClick(func() { m.ToggleFold(foldKey) }).Key(key).Role(ui.RoleButton).Label(label).Children(func() {
 		chevron(app, open)
-		ui.Text(label).Style(s.FontSize(typeScale(app).Meta), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Muted }))
+		ui.Text(label).Style(s.FontSize(kit.Type(app).Meta), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Muted }))
 	})
 }
 
