@@ -1,0 +1,27 @@
+name: Native client tests
+on:
+  push:
+    branches: ["native/**", "trial/native-mygo"]
+    paths: ["packages/rove-native/**", ".github/workflows/native-race.yml"]
+permissions:
+  contents: read
+concurrency:
+  group: native-race-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  race:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: packages/rove-native
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: packages/rove-native/go.mod
+          cache-dependency-path: packages/rove-native/go.sum
+      - run: test -z "$(gofmt -l .)"
+      - run: go vet ./...
+      - run: GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 go vet ./...
+      - run: go test -race -count=1 ./...
