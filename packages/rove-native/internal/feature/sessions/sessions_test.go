@@ -189,7 +189,7 @@ func TestChildOrderStaysFixed(t *testing.T) {
 
 	tasks[0].UpdatedAt = at(900)
 	tasks[0].RowStatus = &bridge.RowStatus{Kind: "running"}
-	meta["c3"] = Meta{Parent: "p", ActivitySince: 99999999}
+	meta["c3"] = Meta{Parent: "p", ActivitySince: base.Add(1000 * time.Hour).UnixMilli()}
 	got = ids(Build(tasks, meta, nil))
 	if fmt.Sprint(got) != want {
 		t.Fatalf("child order moved with activity/status: %v", got)
