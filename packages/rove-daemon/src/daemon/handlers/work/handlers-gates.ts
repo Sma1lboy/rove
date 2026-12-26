@@ -1,3 +1,4 @@
+import { runsBot } from "../../contracts/bot-rows.ts"
 import {
   GATE_LOOK_MAX,
   GATE_PRESS_RUN,
@@ -106,7 +107,7 @@ async function tellSkipped(ctx: DaemonHandlerContext, gates: readonly Gate[]): P
 
 export function tellSkippedLater(ctx: DaemonHandlerContext, gates: readonly Gate[] = ctx.gates.toldLater()): void {
   const asking = gates.filter(
-    (gate) => gate.handoff === "undelivered" && ctx.orch.getTask(gate.taskId)?.connector !== "bot",
+    (gate) => gate.handoff === "undelivered" && !runsBot(ctx.orch.getTask(gate.taskId)?.connector),
   )
   if (asking.length === 0) return
   const last = Math.max(...asking.map((gate) => Date.parse(gate.skipped ?? "")))

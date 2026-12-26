@@ -1,3 +1,4 @@
+import { runsBot } from "../contracts/bot-rows.ts"
 import { type AttentionInboxItem, type TaskActivityState, itemTab } from "../contracts/contracts.ts"
 import type { SerializedTask } from "../contracts/protocol.ts"
 import { logDaemonError } from "../infra/crash-log.ts"
@@ -213,7 +214,7 @@ export class RowStatusStore {
       this.tasks = (payload as { tasks?: SerializedTask[] }).tasks ?? []
       const bots = new Set<string>()
       for (const task of this.tasks) {
-        if (task.connector === "bot") bots.add(task.id)
+        if (runsBot(task.connector)) bots.add(task.id)
       }
       this.botTaskIds = bots
       this.readViewedEpisodes()

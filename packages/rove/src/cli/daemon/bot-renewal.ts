@@ -1,5 +1,6 @@
 import { defaultApiRuntime } from "@sma1lboy/rove-api/cli/api-cmd.ts"
 import { type BotRestart, botRestartDue, restartBot } from "@sma1lboy/rove-api/cli/api/runtime/bot-restart.ts"
+import { botChats, botOfTask } from "@sma1lboy/rove-core/bots/home/chats.ts"
 import { botTab } from "@sma1lboy/rove-core/bots/home/unfinished.ts"
 import { type BotRecord, getBot, listBots } from "@sma1lboy/rove-core/bots/store.ts"
 import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
@@ -13,7 +14,7 @@ type Hosted = BotRecord & { readonly taskId: string }
 
 const hosted = (id: string): Hosted | null => {
   const bot = getBot(id)
-  return bot?.taskId ? (bot as Hosted) : null
+  return bot?.taskId ? (bot as Hosted) : (botOfTask(id) ?? null)
 }
 
 export async function renewBots(
@@ -44,7 +45,9 @@ export async function renewBots(
 }
 
 export function keepBotsCurrent(socketPath: string): () => void {
-  const waiting = new Map(listBots().map((bot) => [bot.id, 0]))
+  const waiting = new Map(
+    listBots().flatMap((bot) => [bot.id, ...botChats(bot).map((chat) => chat.taskId)].map((id) => [id, 0] as const)),
+  )
   let stopped = false
   let timer: ReturnType<typeof setTimeout> | undefined
   const round = async (): Promise<void> => {

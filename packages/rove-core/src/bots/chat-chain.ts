@@ -24,6 +24,7 @@ export interface PendingHandoff {
   readonly from: string
   readonly covers: readonly number[]
   readonly resumed: boolean
+  readonly source?: readonly ChainSegment[]
   readonly sentAt?: number
 }
 

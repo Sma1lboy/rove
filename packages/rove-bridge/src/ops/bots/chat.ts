@@ -1,6 +1,7 @@
 import type { Automation } from "@sma1lboy/rove-core/automations/automation-run-core.ts"
 import { readBotFile, writeBotFile } from "@sma1lboy/rove-core/bots/bot-files.ts"
 import { botEndpoint, setBotEndpoint } from "@sma1lboy/rove-core/bots/endpoint.ts"
+import { botOfTask } from "@sma1lboy/rove-core/bots/home/chats.ts"
 import { alignBot } from "@sma1lboy/rove-core/bots/home/running-engine.ts"
 import { type BotLook, newLook } from "@sma1lboy/rove-core/bots/look.ts"
 import {
@@ -24,7 +25,6 @@ import {
   createBot,
   getBot,
   isCompactWindow,
-  listBots,
   readBotAvatar,
   refreshBotRules,
   roveBotPrompt,
@@ -91,12 +91,14 @@ export function lookOf(args: Args): BotLook {
   }
 }
 
-function botOf(args: Args): string {
+function seatOf(args: Args): BotRecord {
   const id = taskId(args)
-  const bot = listBots().find((row) => row.taskId === id)
+  const bot = botOfTask(id)
   if (!bot) throw new BridgeError("NOT_FOUND", `task ${id} is not a bot's session`)
-  return bot.id
+  return bot
 }
+
+const botOf = (args: Args): string => seatOf(args).id
 
 const dropBot = (bot: BotRecord, api: BridgeApi): Promise<string> =>
   removeBot(bot, {
@@ -243,7 +245,7 @@ export const chatOps: OpTable = {
         engine === MAGPIE_ENGINE ? await magpieModel(args, await chatDeps.magpie()) : (optModel(args) ?? null)
       const effort = optEffort(args)
       checkBotEffort(engine, effort)
-      const bot = await alignBot({ request: api.rpc.bind(api) }, getBot(botOf(args)))
+      const bot = await alignBot({ request: api.rpc.bind(api) }, seatOf(args))
       if (!bot || (botEngine(bot) === engine && engine !== MAGPIE_ENGINE)) return {}
       if (botEngine(bot) === engine) {
         await setBotModel({ request: api.rpc.bind(api) }, bot, model as string, tab)
@@ -266,8 +268,7 @@ export const chatOps: OpTable = {
     async run(args, { api }) {
       const tab = typeof args.tabId === "string" ? tabId(args) : "tab-1"
       const model = text(args, "model", 200)
-      const bot = getBot(botOf(args))
-      if (!bot) return {}
+      const bot = seatOf(args)
       if (botEngine(bot) === MAGPIE_ENGINE) {
         await magpieModel(args, await chatDeps.magpie())
         await setBotModel({ request: api.rpc.bind(api) }, bot, model, tab)

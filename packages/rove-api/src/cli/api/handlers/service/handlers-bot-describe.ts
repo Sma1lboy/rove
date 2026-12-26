@@ -1,6 +1,7 @@
+import { botOfTask } from "@sma1lboy/rove-core/bots/home/chats.ts"
 import { describeBot } from "@sma1lboy/rove-core/bots/home/describe.ts"
 import { DESCRIPTION_MAX, descriptionLength, oneLine } from "@sma1lboy/rove-core/bots/home/description.ts"
-import { getBot, listBots, updateBot } from "@sma1lboy/rove-core/bots/store.ts"
+import { getBot, updateBot } from "@sma1lboy/rove-core/bots/store.ts"
 import { ApiError, type VerbContext, type VerbSpec, helpStep } from "../../verbs/types.ts"
 import { botDeps } from "./handlers-bots.ts"
 
@@ -8,7 +9,7 @@ const HELP = helpStep("bot-describe")
 
 async function botDescribe(ctx: VerbContext): Promise<unknown> {
   const self = await botDeps.self(ctx)
-  const mine = self ? listBots().find((bot) => bot.taskId === self.taskId) : undefined
+  const mine = botOfTask(self?.taskId)
   const id = ctx.args.str("id") ?? mine?.id
   if (!id) throw new ApiError("pass --id BOT (`bots` lists them)", "MISSING_FLAG", HELP)
   if (mine && mine.id !== id)

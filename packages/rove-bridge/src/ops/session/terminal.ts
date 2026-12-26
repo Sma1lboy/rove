@@ -4,8 +4,8 @@ import { join } from "node:path"
 import { savedTabEngine } from "@sma1lboy/rove-api/cli/api/tabs/tab-respawn.ts"
 import { sendFileToMachine } from "@sma1lboy/rove-client/machines/send-file.ts"
 import { terminalTabsKey } from "@sma1lboy/rove-client/tabs/terminal-tabs-persist.ts"
+import { botOfTask } from "@sma1lboy/rove-core/bots/home/chats.ts"
 import { refreshBotFiles } from "@sma1lboy/rove-core/bots/session.ts"
-import { listBots } from "@sma1lboy/rove-core/bots/store.ts"
 import { followUpsPath, keepsFollowUp, takeFollowUp } from "@sma1lboy/rove-core/engine/headless/follow-ups.ts"
 import { handOver } from "@sma1lboy/rove-core/engine/headless/hand-over.ts"
 import {
@@ -345,7 +345,7 @@ export async function runTabSend(a: Args, ctx: OpContext) {
   const note = (what: SentNote | null) => once !== undefined && noteSend("bridge", once, what)
   let step = taken ? "verb" : before?.step
   try {
-    const bot = listBots().find((row) => row.taskId === id)
+    const bot = botOfTask(id)
     if (bot) refreshBotFiles(bot)
     const machine = ctx.api.machineOf?.(id)
     const prompt = machine === undefined ? typed : await promptOn(machine, typed, (path) => !taskOpDeps.isHere(path))

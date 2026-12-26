@@ -1,5 +1,6 @@
+import { botOfTask as coreBotOfTask } from "@sma1lboy/rove-core/bots/home/chats.ts"
 import { botEngine, setBotEffort } from "@sma1lboy/rove-core/bots/session.ts"
-import { botHome, listBots } from "@sma1lboy/rove-core/bots/store.ts"
+import { botHome } from "@sma1lboy/rove-core/bots/store.ts"
 import { MAGPIE_ENGINE, magpieStatus } from "@sma1lboy/rove-core/engine/core/magpie-bot.ts"
 import { protocolEntry } from "@sma1lboy/rove-core/engine/core/registry.ts"
 import { headlessLivePath, readHeadlessLive } from "@sma1lboy/rove-core/engine/headless/live.ts"
@@ -9,16 +10,16 @@ import { tabId, taskId, text } from "../args.ts"
 import { optEffort } from "../tasks/tasks-shared.ts"
 import type { Args, OpTable } from "../types.ts"
 import { checkBotEffort, restartKeepingConversation } from "./bot-engine-restart.ts"
-import { freshBot, isBusy, moveBotEngine } from "./bot-engine-switch.ts"
+import { isBusy, moveBotEngine } from "./bot-engine-switch.ts"
 import { type MagpieModelOf, pastSessions, resumePlan } from "./bot-sessions.ts"
 
 export const sessionDeps = { magpie: magpieStatus }
 
 function botOfTask(args: Args) {
   const id = taskId(args)
-  const bot = listBots().find((row) => row.taskId === id)
+  const bot = coreBotOfTask(id)
   if (!bot) throw new BridgeError("NOT_FOUND", `task ${id} is not a bot's session`)
-  return freshBot(bot.id)
+  return bot
 }
 
 const WHY = {

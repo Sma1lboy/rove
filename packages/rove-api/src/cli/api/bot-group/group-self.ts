@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs"
 import { readThread } from "@sma1lboy/rove-core/bots/group-store.ts"
 import type { BotGroup, GroupMember } from "@sma1lboy/rove-core/bots/group.ts"
-import { type BotRecord, listBots } from "@sma1lboy/rove-core/bots/store.ts"
+import { botOfTask } from "@sma1lboy/rove-core/bots/home/chats.ts"
+import type { BotRecord } from "@sma1lboy/rove-core/bots/store.ts"
 import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { daemonOf } from "../handlers/handler-helpers.ts"
 import { type Dispatcher, ownSession } from "../runtime/dispatcher.ts"
@@ -44,7 +45,7 @@ export async function groupSelf(ctx: VerbContext): Promise<GroupSelf> {
 export async function selfBot(ctx: VerbContext): Promise<BotRecord> {
   const self = await selfDeps.self(ctx)
   if (self?.group) liveGroup({ ...self, group: self.group })
-  const bot = self && listBots().find((b) => b.taskId === self.taskId)
+  const bot = self && botOfTask(self.taskId)
   if (!bot || (self.group && bot.id !== self.group.botId))
     throw new ApiError(
       "memory tools work only from a bot's own session (its chat or one of its groups); Rove checks the session this command runs in",

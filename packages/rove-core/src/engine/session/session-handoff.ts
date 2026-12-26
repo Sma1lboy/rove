@@ -15,7 +15,7 @@ export interface SessionHandoff {
   readonly omitted?: boolean
   readonly terminalTail?: string
   readonly mode?: "focused" | "full"
-  readonly bot?: { readonly toEngine: string; readonly resumed: boolean }
+  readonly bot?: { readonly toEngine: string; readonly resumed: boolean; readonly branched?: true }
 }
 
 export const HANDOFF_EXCERPT_CHARS = 8_000
@@ -62,6 +62,13 @@ export function handoffContext(messages: readonly Message[]): {
 }
 
 function botIntro(handoff: SessionHandoff, bot: NonNullable<SessionHandoff["bot"]>): string[] {
+  if (bot.branched)
+    return [
+      "This is a new conversation of yours, beside your main chat. The owner asked for the main points of the main chat to come along; they are below.",
+      "The main chat goes on by itself. Its session is read-only context: do not resume, modify, or delete it, and do not take over what it is doing.",
+      "",
+      `Home: ${handoff.worktree}`,
+    ]
   return [
     bot.resumed
       ? `This chat came back to ${bot.toEngine}, and your own earlier ${bot.toEngine} session was resumed. While you were away the owner talked with you on ${handoff.fromEngine}; that part is handed over below.`

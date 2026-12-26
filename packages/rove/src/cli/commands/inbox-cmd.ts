@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto"
 import { readFileSync, statSync } from "node:fs"
 import { parseArgs } from "node:util"
 import { SUBCOMMAND_VERBS } from "@sma1lboy/rove-api/cli/subcommands.ts"
-import { listBots } from "@sma1lboy/rove-core/bots/store.ts"
+import { botOfTask } from "@sma1lboy/rove-core/bots/home/chats.ts"
 import { openDaemonSession } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import { hasHelpFlag, parseStrictInt } from "@sma1lboy/rove-core/lib/pure/argv.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
@@ -100,7 +100,7 @@ async function rpc<T>(name: string, payload: Record<string, unknown> = {}): Prom
 
 const selfBot = () => {
   const task = process.env.ROVE_TASK_ID
-  return task ? (listBots().find((bot) => bot.taskId === task) ?? null) : null
+  return botOfTask(task) ?? null
 }
 
 function ownerOnly(what: string): void {

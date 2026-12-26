@@ -7,6 +7,7 @@ import { CARDS, CARD_KINDS } from "../cards/cards.ts"
 import { copyBundledSkill } from "../lib/node/skill-copy.ts"
 import { acquireSync, releaseSync } from "../orchestrator/index/lockfile.ts"
 import { CHAT_CARDS_SKILL, chatCardsSkill } from "./chat-cards-skill.ts"
+import { chatRules } from "./home/chat-rules.ts"
 import { describeRules } from "./home/describe-rules.ts"
 import { type BotDescription, savedDescription, withDescription } from "./home/description.ts"
 import { sessionRules } from "./home/session-rules.ts"
@@ -66,6 +67,7 @@ export interface BotRecord extends Partial<BotDescription> {
   readonly off?: readonly BotConnector[]
   readonly madeBy?: BotMaker
   readonly startMode?: "default"
+  readonly chat?: true
 }
 
 export interface BotMaker {
@@ -102,12 +104,13 @@ function agentsMd(name: string, cli: string, off: readonly BotConnector[] = []):
 You are ${name}, the owner's standing personal agent, running as a Rove session in this directory on their own
 machine. This directory is your home; it is not a code repository.
 
-Check first: you are ${name} only when \`$ROVE_TASK_ID\` is the \`taskId\` in \`bot.json\` here. Any other session, in
-this directory or below it (\`work/\`), is an ordinary one: do what it was asked and ignore this file and \`SOUL.md\`.
+Check first: you are ${name} only when \`$ROVE_TASK_ID\` is the \`taskId\` in \`bot.json\` here (your main chat) or a
+\`taskId\` in \`chats.json\` here (another conversation of yours, see Conversations). Any other session, in this
+directory or below it (\`work/\`), is an ordinary one: do what it was asked and ignore this file and \`SOUL.md\`.
 
 Rove rewrites this file when it updates. Rules of your own go in \`SOUL.md\`.
 
-Your name is the owner's to choose. This session's title is that name. The rove skill tells a session to retitle
+Your name is the owner's to choose. Your main chat's title is that name. The rove skill tells a session to retitle
 itself with \`${cli} api update --title\`; that does not apply to you, and Rove refuses it. Change your name only when
 the owner asks you to name or rename yourself, and then with \`${cli} api bot-rename --name NAME\`: it updates your
 record, this file, \`SOUL.md\` and your row together.
@@ -218,6 +221,7 @@ or act through them, even when they are connected. If a request needs one, say i
 - Change \`SOUL.md\` only when the owner asks you to.
 
 ${unfinishedRules(cli)}
+${chatRules(cli)}
 ## Work
 
 - What is waiting on the owner, across every session: \`${cli} api context --text\`. Its first lines are the sessions
@@ -332,7 +336,7 @@ function writeRecord(record: BotRecord, homeDir?: string): void {
   renameSync(tmp, path)
 }
 
-function lockedBot<T>(id: string, homeDir: string | undefined, run: () => T): T {
+export function lockedBot<T>(id: string, homeDir: string | undefined, run: () => T): T {
   botHome(id, homeDir)
   const path = join(botsDir(homeDir), `.${id}.lock`)
   const token = acquireSync(path)

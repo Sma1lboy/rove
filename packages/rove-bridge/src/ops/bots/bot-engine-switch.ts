@@ -10,9 +10,10 @@ import {
   threadKey,
   updateThread,
 } from "@sma1lboy/rove-core/bots/chat-chain.ts"
+import { setBotPins } from "@sma1lboy/rove-core/bots/home/chats.ts"
 import { segmentEnd } from "@sma1lboy/rove-core/bots/home/running-engine.ts"
 import { botEngine, ensureBotSession } from "@sma1lboy/rove-core/bots/session.ts"
-import { type BotRecord, botHome, getBot, updateBot } from "@sma1lboy/rove-core/bots/store.ts"
+import { type BotRecord, botHome, getBot } from "@sma1lboy/rove-core/bots/store.ts"
 import { engineResumeArgv, sessionProtocol } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
 import { MAGPIE_ENGINE } from "@sma1lboy/rove-core/engine/core/magpie-bot.ts"
 import { magpieSessions } from "@sma1lboy/rove-core/engine/core/magpie-sessions.ts"
@@ -113,7 +114,7 @@ async function applyEngine(
   bot: BotRecord,
   pick: { readonly engine: string; readonly model: string | null; readonly effort?: string | null },
 ): Promise<void> {
-  await ensureBotSession({ request: api.rpc.bind(api) }, updateBot(bot.id, pick))
+  await ensureBotSession({ request: api.rpc.bind(api) }, setBotPins(bot, pick))
   invalidateBotsCache()
 }
 

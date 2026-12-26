@@ -1,5 +1,5 @@
+import { botOfTask } from "@sma1lboy/rove-core/bots/home/chats.ts"
 import { botEngine } from "@sma1lboy/rove-core/bots/session.ts"
-import { listBots } from "@sma1lboy/rove-core/bots/store.ts"
 import { engineSpec } from "@sma1lboy/rove-core/engine/core/engine-spec.ts"
 import { MAGPIE_ENGINE } from "@sma1lboy/rove-core/engine/core/magpie-bot.ts"
 import { headlessLivePath, readHeadlessLive } from "@sma1lboy/rove-core/engine/headless/live.ts"
@@ -39,7 +39,7 @@ export const sessionModelOps = (deps: ModelDeps): OpTable => ({
         null
       const tabs = readTabsSnapshot(id)?.tabs ?? []
       const tabRow = tabs.find((t) => t.id === tab) ?? canonicalEngineTab(tabs)
-      const bot = listBots().find((row) => row.taskId === id)
+      const bot = botOfTask(id)
       const engine =
         live?.engine ||
         (bot && botEngine(bot) === MAGPIE_ENGINE ? MAGPIE_ENGINE : undefined) ||

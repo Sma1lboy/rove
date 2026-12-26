@@ -6,6 +6,7 @@ import {
 } from "@sma1lboy/rove-core/automations/automation-composer-core.ts"
 import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { getSavedRepos } from "@sma1lboy/rove-core/state/repos/repos.ts"
+import { runsBot } from "@sma1lboy/rove-daemon/daemon/contracts/bot-rows.ts"
 import type {
   Automation,
   AutomationRun,
@@ -154,7 +155,7 @@ export function useAutomationActions(args: {
         ...getSavedRepos(),
         ...orch
           .listTasks()
-          .filter((task) => !isNoProjectTask(task) && task.connector !== "bot")
+          .filter((task) => !isNoProjectTask(task) && !runsBot(task.connector))
           .map((task) => task.repo),
       ]),
     ].filter(Boolean)

@@ -1,5 +1,4 @@
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
-import { BOT_CONNECTOR } from "@sma1lboy/rove-core/bots/store.ts"
 import { engineDisplayName } from "@sma1lboy/rove-core/engine/session/interactive-command.ts"
 import { errorWithHint } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { TOAST_DURATION_MS, type ToastOptions } from "@sma1lboy/rove-core/lib/pure/notify-state.ts"
@@ -7,6 +6,7 @@ import { getCustomEngineIds } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import { pinnedTabSpec } from "@sma1lboy/rove-core/tabs/terminal-tab-argv.ts"
 import type { EngineTab } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
 import { DEFAULT_TASK_VENDOR, type Task } from "@sma1lboy/rove-core/types/task.ts"
+import { runsBot } from "@sma1lboy/rove-daemon/daemon/contracts/bot-rows.ts"
 import type { EnginePick, RunningEngine } from "../../../tui/lib/task-actions"
 import type { DialogContext } from "../../ui/dialog"
 import { DialogChoice } from "../../ui/dialog-choice"
@@ -64,7 +64,7 @@ export function runningEngineOf(
 ): RunningEngine | undefined {
   const id = String(task.id)
   const state = tabsByTask.get(id)
-  if (!state || task.connector === BOT_CONNECTOR || remoteTaskOf(id)) return undefined
+  if (!state || runsBot(task.connector) || remoteTaskOf(id)) return undefined
   const engines = state.tabs.filter((tab): tab is EngineTab => tab.kind === "engine")
   const tab = engines.find((row) => row.id === state.activeId) ?? engines[0]
   if (!tab) return undefined

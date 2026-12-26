@@ -1,5 +1,6 @@
 import { hostname } from "node:os"
-import { getBot, listBots } from "@sma1lboy/rove-core/bots/store.ts"
+import { botOfTask } from "@sma1lboy/rove-core/bots/home/chats.ts"
+import { getBot } from "@sma1lboy/rove-core/bots/store.ts"
 import {
   engineProtocolKey,
   engineResumeArgv,
@@ -131,7 +132,7 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
     await settleReminders(client).finally(() => client.close())
   },
   async wakeBot(taskId, tabId) {
-    if (listBots().some((bot) => bot.taskId === taskId && bot.paused)) return false
+    if (botOfTask(taskId)?.paused) return false
     const [{ defaultApiRuntime }, { wakeExitedBot }] = await Promise.all([
       import("@sma1lboy/rove-api/cli/api-cmd.ts"),
       import("@sma1lboy/rove-api/cli/api/runtime/bot-wake.ts"),
@@ -408,11 +409,7 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
     }
   },
   probeEngineContext: async (vendor, sessionId, taskId) => {
-    if (
-      vendor === MAGPIE_ENGINE ||
-      (taskId && listBots().some((b) => b.taskId === taskId && b.engine === MAGPIE_ENGINE))
-    )
-      return
+    if (vendor === MAGPIE_ENGINE || botOfTask(taskId)?.engine === MAGPIE_ENGINE) return
     await protocolEntry(vendor).history.probeContext?.(sessionId)
   },
   quotaEnabled,

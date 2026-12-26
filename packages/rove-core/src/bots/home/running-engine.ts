@@ -7,7 +7,8 @@ import { patchSeededTab, readTabsSnapshot } from "../../tabs/tab-snapshot.ts"
 import type { VendorId } from "../../types/vendor.ts"
 import { type ChainPos, type ChainSegment, switchedThread, syncThread, threadKey, updateThread } from "../chat-chain.ts"
 import { botEngine, ensureBotSession } from "../session.ts"
-import { type BotRecord, botHome, listBots, updateBot } from "../store.ts"
+import { type BotRecord, botHome, listBots } from "../store.ts"
+import { botChats, setBotPins } from "./chats.ts"
 
 const TAB = "tab-1"
 
@@ -41,7 +42,7 @@ export async function alignBot(client: Pick<DaemonRpc, "request">, bot: BotRecor
     () => false,
   ).thread
   const chain = next.chain.map((segment, i) => (i === next.chain.length - 1 ? { ...segment, sessionId } : segment))
-  const moved = updateBot(bot.id, { engine, model: null })
+  const moved = setBotPins(bot, { engine, model: null })
   await ensureBotSession(client, moved)
   updateThread(bot.id, key, () => ({ ...next, chain }))
   await patchSeededTab(client, bot.taskId, TAB, { sessionId, spawned: true }, ["vendor", "engineCommand"])
@@ -49,5 +50,5 @@ export async function alignBot(client: Pick<DaemonRpc, "request">, bot: BotRecor
 }
 
 export async function alignBots(client: Pick<DaemonRpc, "request">): Promise<void> {
-  for (const bot of listBots()) await alignBot(client, bot)
+  for (const bot of listBots()) for (const seat of [bot, ...botChats(bot)]) await alignBot(client, seat)
 }

@@ -1,9 +1,10 @@
 import { readFileSync, renameSync, writeFileSync } from "node:fs"
 import { saysQuiet, withoutQuietLine, withoutSkipNotes } from "@sma1lboy/rove-core/bots/quiet.ts"
-import { BOT_CHECKIN, BOT_CONNECTOR, BOT_WAKE } from "@sma1lboy/rove-core/bots/store.ts"
+import { BOT_CHECKIN, BOT_WAKE } from "@sma1lboy/rove-core/bots/store.ts"
 import { cardsAsText } from "@sma1lboy/rove-core/cards/cards.ts"
 import { clippedMarkdownAsPlain, markdownAsPlain } from "@sma1lboy/rove-core/lib/pure/display/markdown-plain.ts"
 import { readTabsSnapshot } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
+import { runsBot } from "@sma1lboy/rove-daemon/daemon/contracts/bot-rows.ts"
 import { canonicalEngineTab } from "@sma1lboy/rove-daemon/daemon/stores/engine-tabs.ts"
 import { readBridgeOutput } from "../ops/session/insight.ts"
 import type { BridgeApi } from "../ops/types.ts"
@@ -91,7 +92,7 @@ export function botSaidOf(messages: readonly TailMessage[]): BotSaid {
   }
 }
 
-const isLocalBot = (row: TaskRow): boolean => row.connector === BOT_CONNECTOR && !row.machine && !row.archived
+const isLocalBot = (row: TaskRow): boolean => runsBot(row.connector) && !row.machine && !row.archived
 
 type Line = { readonly engine: string; readonly session: string; readonly said: BotSaid; readonly plain?: true }
 type Known = Line & { key: string }
