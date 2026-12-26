@@ -88,6 +88,7 @@ func workspacePane(app *state.App, r *feature.Registry, m *Model, taskID string)
 func (m *Model) header(app *state.App, ts *taskState) {
 	ui.Row().Style(
 		s.Height(32), s.Width(s.Fill), s.NoShrink(true), s.Gap(4), s.Align(s.Center),
+		s.PaddingRight(func() float32 { return m.headerReserve() }),
 	).Children(func() {
 		ui.Row().Style(
 			s.Grow(1), s.MinWidth(0), s.Height(s.Fill), s.Gap(2), s.Align(s.Center),
@@ -105,6 +106,23 @@ func (m *Model) header(app *state.App, ts *taskState) {
 		}, func() {})
 		m.addButton(app, ts)
 	})
+}
+
+func (m *Model) headerReserve() float32 {
+	n := 0
+	if m.reg != nil {
+		n = len(m.reg.Panels())
+	}
+	if n == 0 {
+		return 0
+	}
+	right := float32(0)
+	if c := ui.Current(); c != nil {
+		if bar := c.TitleBar().Peek(); bar.Right > 0 {
+			right = bar.Right
+		}
+	}
+	return right + float32(n*30+2)
 }
 
 func (m *Model) tabItem(app *state.App, ts *taskState, id string) {

@@ -550,3 +550,35 @@ func TestChatFollowsSelectedEngineTab(t *testing.T) {
 	m.selectTab(ts, "tab-1")
 	waitTester(t, tt, func() bool { return tt.HasText("chat:t1::tab-1") }, "tab-1 chat unaffected by empty tab-2")
 }
+
+func TestBotTaskDefaultsToChat(t *testing.T) {
+	app := testApp(t)
+	app.Tasks.Set([]bridge.TaskRow{{ID: "bot", Title: "Bot", Label: "Bot", Connector: "bot"}})
+	app.Selected.Set("bot")
+	r := &feature.Registry{}
+	h := &testHooks{}
+	Register(r, h.hooks())
+	m := managerFor(app, r)
+	m.request = func(_ context.Context, op string, args any, out any) error {
+		if op == "task.tabs" {
+			out.(*tabsReply).Tabs = []Tab{aliveTab("tab-1", "engine", "Engine", true)}
+		}
+		return nil
+	}
+	tt := ui.NewTester(func() { View(app, r) }, 760, 360)
+	t.Cleanup(tt.Close)
+	waitTester(t, tt, func() bool { return tt.HasText("chat:bot::tab-1") }, "bot chat default")
+	h.mu.Lock()
+	empty := h.chatOnEmpty
+	h.mu.Unlock()
+	if empty == nil {
+		t.Fatal("bot chat did not pass onEmpty")
+	}
+	empty()
+	waitTester(t, tt, func() bool { return tt.HasText("chat:bot::tab-1") }, "bot chat stays after empty history")
+	tsBot := m.taskState("bot")
+	m.toggleChat(tsBot, aliveTab("tab-1", "engine", "Engine", true))
+	waitTester(t, tt, func() bool { return tt.HasText("term:") && !tt.HasText("chat:bot::tab-1") }, "bot chat toggle off")
+	m.toggleChat(m.taskState("bot"), aliveTab("tab-1", "engine", "Engine", true))
+	waitTester(t, tt, func() bool { return tt.HasText("chat:bot::tab-1") }, "bot chat toggle on")
+}
