@@ -19,6 +19,9 @@ import (
 
 func main() {
 	theme.DisableFontSmoothing()
+	if err := theme.RegisterFonts(); err != nil {
+		log.Printf("[rove-native] fonts: %v", err)
+	}
 	mygo.App.SetLanguages("zh", "en")
 	noFocus := os.Getenv("ROVE_NATIVE_NO_FOCUS") == "1"
 	boot, err := bridge.Bootstrap(os.Getenv)

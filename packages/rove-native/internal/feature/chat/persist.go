@@ -82,17 +82,18 @@ func loadPersistedChat(path string) persistedChat {
 }
 
 func (m *Model) restoreSessionState(s *session) {
-	if draft, ok := m.restored.Drafts[s.id]; ok {
+	key := s.key()
+	if draft, ok := m.restored.Drafts[key]; ok {
 		s.draft = draft
 	}
-	if list, ok := m.restored.Attachments[s.id]; ok {
+	if list, ok := m.restored.Attachments[key]; ok {
 		for _, a := range list {
 			if a.Path != "" {
 				s.attachments = append(s.attachments, a)
 			}
 		}
 	}
-	for _, saved := range m.restored.Outbox[s.id] {
+	for _, saved := range m.restored.Outbox[key] {
 		key := m.restoredKey(s, saved.Key)
 		e := newEntry(key, "user")
 		e.Text.Set(saved.Text)
@@ -170,18 +171,25 @@ func (m *Model) snapshotChat() persistedChat {
 			snap.Outbox[id] = append([]persistedUnsent(nil), list...)
 		}
 	}
-	for id, s := range m.sessions {
+	for _, s := range m.sessions {
+		key := s.key()
 		draft := s.draft
 		attachments := s.attachments
-		if s.id == m.taskID {
+		if m.isCurrent(s) {
 			draft = m.Draft.Peek()
 			attachments = m.Attachments.Peek()
 		}
-		delete(snap.Drafts, id)
-		if draft != "" {
-			snap.Drafts[id] = draft
+		delete(snap.Drafts, key)
+		if key != s.id {
+			delete(snap.Drafts, s.id)
 		}
-		delete(snap.Attachments, id)
+		if draft != "" {
+			snap.Drafts[key] = draft
+		}
+		delete(snap.Attachments, key)
+		if key != s.id {
+			delete(snap.Attachments, s.id)
+		}
 		keptAttachments := make([]feature.Attachment, 0, len(attachments))
 		for _, a := range attachments {
 			if a.Path != "" {
@@ -189,9 +197,12 @@ func (m *Model) snapshotChat() persistedChat {
 			}
 		}
 		if len(keptAttachments) > 0 {
-			snap.Attachments[id] = keptAttachments
+			snap.Attachments[key] = keptAttachments
 		}
-		delete(snap.Outbox, id)
+		delete(snap.Outbox, key)
+		if key != s.id {
+			delete(snap.Outbox, s.id)
+		}
 		if len(s.pending) > 0 {
 			list := make([]persistedUnsent, 0, len(s.pending))
 			for _, p := range s.pending {
@@ -210,7 +221,7 @@ func (m *Model) snapshotChat() persistedChat {
 					AfterIndex:  p.afterIndex,
 				})
 			}
-			snap.Outbox[id] = list
+			snap.Outbox[key] = list
 		}
 	}
 	return snap

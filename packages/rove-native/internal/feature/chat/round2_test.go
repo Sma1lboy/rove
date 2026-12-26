@@ -605,20 +605,16 @@ func TestLiveTurnStatusThinkingToolsAndLiveText(t *testing.T) {
 	m.applyRead(bridge.TranscriptRead{Source: "history", History: &bridge.History{Messages: msgs, FirstIndex: 0}})
 	tt := ui.NewTester(func() { view(app, m, false) }, 900, 700)
 	tt.Frame()
-	for _, want := range []string{"思考", "First look around", "5 次工具调用", "1 次失败"} {
+	for _, want := range []string{"5 次工具调用", "1 次失败"} {
 		if !tt.HasText(want) {
 			t.Fatalf("missing %q in %q", want, tt.Texts())
 		}
 	}
+	if tt.HasText("思考") || tt.HasText("First look around") {
+		t.Fatalf("finished thinking was shown: %q", tt.Texts())
+	}
 	if tt.HasText("git status") {
 		t.Fatalf("folded tools were exposed: %q", tt.Texts())
-	}
-	if err := tt.Click("思考"); err != nil {
-		t.Fatalf("thinking not clickable: %v", err)
-	}
-	tt.Advance(300 * time.Millisecond)
-	if !tt.HasText("Then check tests") {
-		t.Fatalf("expanded thinking missing: %q", tt.Texts())
 	}
 	if err := tt.Click("5 次工具调用 1 次失败"); err != nil {
 		t.Fatalf("tools fold not clickable: %v", err)
@@ -660,6 +656,88 @@ func TestLiveTurnStatusThinkingToolsAndLiveText(t *testing.T) {
 	}
 	if !tt.HasText("5 次工具调用") {
 		t.Fatalf("turn-end tool summary missing: %q", tt.Texts())
+	}
+}
+
+func TestThinkingShowsOnlyWhileStreaming(t *testing.T) {
+	i18n.Set("zh")
+	app := testApp()
+	app.Selected.Set("t1")
+	m := New(app)
+	m.Select("t1")
+	blockSubscribe(t, m, nil)
+	msgs := []bridge.RawMessage{
+		blockMsg("user", 0, "", bridge.RawBlock{Type: "text", Text: "go"}),
+		blockMsg("assistant", 1, "2026-12-26T00:00:00Z",
+			bridge.RawBlock{Type: "thinking", Text: "Drafting"},
+			bridge.RawBlock{Type: "text", Text: "Hel"},
+		),
+	}
+	m.applyRead(bridge.TranscriptRead{Source: "history", History: &bridge.History{Messages: msgs, FirstIndex: 0}})
+	tt := ui.NewTester(func() { view(app, m, false) }, 900, 700)
+	tt.Frame()
+	if tt.HasText("思考") || tt.HasText("Drafting") {
+		t.Fatalf("finished thinking shown: %q", tt.Texts())
+	}
+	m.applyUpdate(bridge.TranscriptUpdate{
+		TaskID: "t1",
+		Source: "history",
+		History: &bridge.History{Messages: []bridge.RawMessage{
+			blockMsg("assistant", 1, "2026-12-26T00:00:00Z",
+				bridge.RawBlock{Type: "thinking", Text: "Drafting"},
+				bridge.RawBlock{Type: "text", Text: "Hello"},
+			),
+		}, FirstIndex: 1},
+	})
+	tt.Frame()
+	if !tt.HasText("思考") || !tt.HasText("Drafting") {
+		t.Fatalf("streaming thinking missing: %q", tt.Texts())
+	}
+	tt.Advance(600 * time.Millisecond)
+	if tt.HasText("思考") {
+		t.Fatalf("settled thinking stayed: %q", tt.Texts())
+	}
+}
+
+func TestEntryActionsCopyAndQuote(t *testing.T) {
+	i18n.Set("zh")
+	app := testApp()
+	app.Selected.Set("t1")
+	m := New(app)
+	m.Select("t1")
+	blockSubscribe(t, m, nil)
+	m.applyRead(historyOf(
+		textMessage("user", 0, "hello"),
+		textMessage("assistant", 1, "reply"),
+	))
+	tt := ui.NewTester(func() { view(app, m, false) }, 900, 700)
+	tt.Frame()
+	if err := tt.Hover("hello"); err != nil {
+		t.Fatalf("hover entry: %v", err)
+	}
+	tt.Frame()
+	if err := tt.Click(i18n.T("chat.copy")); err != nil {
+		t.Fatalf("copy not clickable: %v", err)
+	}
+	tt.Frame()
+	if got := tt.Clipboard(); got != "hello" {
+		t.Fatalf("clipboard = %q", got)
+	}
+	if err := tt.Click(i18n.T("chat.quote")); err != nil {
+		t.Fatalf("quote not clickable: %v", err)
+	}
+	if got := m.Draft.Peek(); got != "> hello\n\n" {
+		t.Fatalf("quoted draft = %q", got)
+	}
+	m.SetDraft("")
+	m.QuoteEntry("t:1")
+	if got := m.Draft.Peek(); got != "> reply\n\n" {
+		t.Fatalf("assistant quoted draft = %q", got)
+	}
+	m.SetDraft("typed")
+	m.QuoteEntry("t:0")
+	if got := m.Draft.Peek(); got != "typed\n\n> hello\n\n" {
+		t.Fatalf("appended quote = %q", got)
 	}
 }
 

@@ -15,16 +15,17 @@ import (
 	"rove-native/internal/feature/routines"
 	"rove-native/internal/feature/sessions"
 	"rove-native/internal/feature/settings"
-	_ "rove-native/internal/feature/terminal"
+	"rove-native/internal/feature/terminal"
 	"rove-native/internal/feature/toolcard"
 	"rove-native/internal/feature/usage"
+	"rove-native/internal/feature/workspace"
 	"rove-native/internal/i18n"
 	"rove-native/internal/state"
 )
 
 func New() *feature.Registry {
 	r := &feature.Registry{}
-	chat.Register(r)
+	workspace.Register(r, workspace.Hooks{TerminalView: terminal.ViewLeaf, TerminalFocus: terminal.FocusLeaf, TerminalSearch: terminal.OpenSearch, TerminalSize: terminal.PaneSize, TerminalKeys: terminal.SetKeyHandler, TerminalFocusHook: terminal.SetFocusHandler, ChatView: chat.Embedded})
 	sessions.Register(r)
 	settings.Register(r)
 	inbox.Register(r)
