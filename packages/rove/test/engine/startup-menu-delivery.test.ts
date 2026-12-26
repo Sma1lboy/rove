@@ -1,4 +1,7 @@
+import { mkdirSync, rmSync, writeFileSync } from "node:fs"
+import { dirname } from "node:path"
 import { protocolSpec } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
+import { headlessLivePath } from "@sma1lboy/rove-core/engine/headless/live.ts"
 import { classifyScreen } from "@sma1lboy/rove-core/engine/screen/screen-state.ts"
 import { awaitEngineInput } from "@sma1lboy/rove-core/engine/session/hosted-screen-readiness.ts"
 import {
@@ -7,7 +10,7 @@ import {
   writeHostedPrompt,
 } from "@sma1lboy/rove-core/engine/session/hosted-session.ts"
 import type { HostedSessionRpc } from "@sma1lboy/rove-core/engine/session/hosted-session.ts"
-import { describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 
 const KEY = "task::tab-1"
 const RULE = "─".repeat(80)
@@ -435,5 +438,28 @@ describe("a message is never typed into an engine's menu", () => {
     const sleep = vi.fn(next)
     await awaitEngineInput(rpc, KEY, "codex", { starting: true, sleep })
     expect(sleep).toHaveBeenCalledOnce()
+  })
+})
+
+describe("the first message to a bot's background engine", () => {
+  const live = headlessLivePath("task", "tab-1")
+  afterEach(() => rmSync(live, { force: true }))
+
+  it("goes in as soon as the engine is up: it draws no input box to wait for", async () => {
+    mkdirSync(dirname(live), { recursive: true })
+    const state = { pid: process.pid, engine: "claude", working: false }
+    writeFileSync(live, JSON.stringify({ ...state, starting: true }))
+    const { rpc } = host([["Claude (headless). Type a message and press Enter."]])
+    let waited = 0
+    await awaitEngineInput(rpc, KEY, "claude", {
+      starting: true,
+      timeoutMs: 200,
+      sleep: async () => {
+        waited += 1
+        if (waited === 2) writeFileSync(live, JSON.stringify(state))
+        await new Promise((resolve) => setTimeout(resolve, 1))
+      },
+    })
+    expect(waited).toBe(2)
   })
 })
