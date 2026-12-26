@@ -1,0 +1,101 @@
+package sessions
+
+import (
+	"path/filepath"
+	"strings"
+)
+
+func projectLabels(groups []*bucket) {
+	byBase := map[string][]*bucket{}
+	for _, g := range groups {
+		if g.ungrouped || g.bots {
+			continue
+		}
+		base := repoLabel(g.repo)
+		byBase[base] = append(byBase[base], g)
+	}
+	for base, same := range byBase {
+		if len(same) == 1 {
+			same[0].label = base
+			continue
+		}
+		for _, g := range same {
+			g.label = mergedLabel(g, same)
+		}
+	}
+}
+
+func mergedLabel(g *bucket, same []*bucket) string {
+	if g.repoID != "" {
+		if name := ownerAndName(g.repoID); name != "" {
+			dup := false
+			for _, other := range same {
+				if other == g {
+					continue
+				}
+				if other.repoID != g.repoID && ownerAndName(other.repoID) == name {
+					dup = true
+					break
+				}
+			}
+			if dup {
+				return g.repoID
+			}
+			return name
+		}
+	}
+	parts := pathParts(g.repo)
+	if len(parts) == 0 {
+		return g.repo
+	}
+	for depth := 2; depth <= len(parts); depth++ {
+		tail := strings.Join(parts[len(parts)-depth:], "/")
+		dup := false
+		for _, other := range same {
+			if other == g {
+				continue
+			}
+			op := pathParts(other.repo)
+			if len(op) >= depth && strings.Join(op[len(op)-depth:], "/") == tail {
+				dup = true
+				break
+			}
+		}
+		if !dup {
+			return tail
+		}
+	}
+	return g.repo
+}
+
+func ownerAndName(id string) string {
+	if id == "" || strings.HasPrefix(id, "root:") {
+		return ""
+	}
+	parts := strings.Split(id, "/")
+	if len(parts) < 2 {
+		return ""
+	}
+	return parts[len(parts)-2] + "/" + parts[len(parts)-1]
+}
+
+func pathParts(path string) []string {
+	path = strings.ReplaceAll(path, "\\", "/")
+	parts := strings.Split(path, "/")
+	out := parts[:0]
+	for _, part := range parts {
+		if part != "" {
+			out = append(out, part)
+		}
+	}
+	return out
+}
+
+func repoLabel(repo string) string {
+	trimmed := strings.TrimRight(repo, "/\\")
+	base := filepath.Base(trimmed)
+	if base == "." || base == "/" || base == "" {
+		return repo
+	}
+	return base
+}

@@ -1,11 +1,20 @@
 package sessions
 
 import (
+	"encoding/json"
 	"fmt"
+	"maps"
+	"net/http"
+	"net/http/httptest"
+	"runtime"
+	"strings"
+	"sync"
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"github.com/gorilla/websocket"
 
 	"rove-native/internal/bridge"
 	"rove-native/internal/i18n"
@@ -36,7 +45,7 @@ func TestBuildGroupsByProjectAndSorts(t *testing.T) {
 	tasks[4].Routine = true
 	tasks[5].Archived = true
 
-	items := Build(tasks, nil)
+	items := Build(tasks, nil, nil)
 	want := []struct {
 		kind  string
 		key   string
@@ -61,7 +70,7 @@ func TestBuildGroupsByProjectAndSorts(t *testing.T) {
 		}
 	}
 
-	collapsed := Build(tasks, map[string]bool{"~ungrouped": true, "/work/alpha": true})
+	collapsed := Build(tasks, nil, map[string]bool{"~ungrouped": true, "/work/alpha": true})
 	var keys []string
 	for _, it := range collapsed {
 		keys = append(keys, it.Key)
@@ -144,5 +153,481 @@ func TestSidebarVirtualizesClicksAndCollapses(t *testing.T) {
 	}
 	if w := tt.OwnedWrites(); len(w) > 0 {
 		t.Errorf("writes in view or effect: %v", w)
+	}
+}
+
+func TestChildOrderStaysFixed(t *testing.T) {
+	i18n.Set("zh")
+	base := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	at := func(h int) string { return base.Add(time.Duration(h) * time.Hour).Format(time.RFC3339) }
+	parent := bridge.TaskRow{ID: "p", Label: "Parent", Repo: "/work/alpha", CreatedAt: at(0), UpdatedAt: at(0)}
+	c1 := bridge.TaskRow{ID: "c1", Label: "One", Repo: "/work/alpha", CreatedAt: at(5), UpdatedAt: at(5)}
+	c2 := bridge.TaskRow{ID: "c2", Label: "Two", Repo: "/work/alpha", CreatedAt: at(6), UpdatedAt: at(6)}
+	c3 := bridge.TaskRow{ID: "c3", Label: "Three", Repo: "/work/alpha", CreatedAt: at(7), UpdatedAt: at(7)}
+	topA := bridge.TaskRow{ID: "a", Label: "A", Repo: "/work/gamma", CreatedAt: at(2), UpdatedAt: at(2)}
+	topB := bridge.TaskRow{ID: "b", Label: "B", Repo: "/work/gamma", CreatedAt: at(1), UpdatedAt: at(1)}
+	meta := map[string]Meta{
+		"c1": {Parent: "p"},
+		"c2": {Parent: "p"},
+		"c3": {Parent: "p"},
+	}
+	tasks := []bridge.TaskRow{c3, c2, c1, parent, topA, topB}
+
+	ids := func(items []Item) []string {
+		var out []string
+		for _, it := range items {
+			if it.Kind == KindTask {
+				out = append(out, it.ID)
+			}
+		}
+		return out
+	}
+	got := ids(Build(tasks, meta, nil))
+	want := "[p c1 c2 c3 a b]"
+	if fmt.Sprint(got) != want {
+		t.Fatalf("tasks = %v, want %s", got, want)
+	}
+
+	tasks[0].UpdatedAt = at(900)
+	tasks[0].RowStatus = &bridge.RowStatus{Kind: "running"}
+	meta["c3"] = Meta{Parent: "p", ActivitySince: 99999999}
+	got = ids(Build(tasks, meta, nil))
+	if fmt.Sprint(got) != want {
+		t.Fatalf("child order moved with activity/status: %v", got)
+	}
+
+	tasks[5].UpdatedAt = at(500)
+	got = ids(Build(tasks, meta, nil))
+	want = "[p c1 c2 c3 b a]"
+	if fmt.Sprint(got) != want {
+		t.Fatalf("top level did not follow recent update: %v, want %s", got, want)
+	}
+}
+
+func TestFoldChildrenAndDepthCap(t *testing.T) {
+	i18n.Set("zh")
+	at := func(h int) string {
+		return time.Date(2026, 1, 1, h, 0, 0, 0, time.UTC).Format(time.RFC3339)
+	}
+	tasks := []bridge.TaskRow{
+		{ID: "p", Label: "P", Repo: "/r/a", CreatedAt: at(0)},
+		{ID: "c1", Label: "C1", Repo: "/r/a", CreatedAt: at(1)},
+		{ID: "c2", Label: "C2", Repo: "/r/a", CreatedAt: at(2)},
+		{ID: "g1", Label: "G1", Repo: "/r/a", CreatedAt: at(3)},
+		{ID: "g2", Label: "G2", Repo: "/r/a", CreatedAt: at(4)},
+	}
+	meta := map[string]Meta{
+		"c1": {Parent: "p"},
+		"c2": {Parent: "p"},
+		"g1": {Parent: "c2"},
+		"g2": {Parent: "g1"},
+	}
+	items := Build(tasks, meta, nil)
+	var seen []Item
+	for _, it := range items {
+		if it.Kind == KindTask {
+			seen = append(seen, it)
+		}
+	}
+	if len(seen) != 5 {
+		t.Fatalf("task rows = %d, want 5", len(seen))
+	}
+	if seen[0].ChildCount != 4 || seen[0].Depth != 1 {
+		t.Fatalf("parent = %+v", seen[0])
+	}
+	wantDepth := []int{1, 2, 2, 3, 3}
+	wantLevel := []int{1, 2, 2, 3, 4}
+	for i, it := range seen {
+		if it.Depth != wantDepth[i] || it.Level != wantLevel[i] {
+			t.Errorf("row %s depth/level = %d/%d, want %d/%d", it.ID, it.Depth, it.Level, wantDepth[i], wantLevel[i])
+		}
+	}
+	folded := Build(tasks, meta, map[string]bool{FoldKey("p"): true})
+	var ids []string
+	for _, it := range folded {
+		if it.Kind == KindTask {
+			ids = append(ids, it.ID)
+			if it.ID == "p" && !it.Collapsed {
+				t.Error("p not marked collapsed")
+			}
+		}
+	}
+	if fmt.Sprint(ids) != "[p]" {
+		t.Fatalf("folded rows = %v, want [p]", ids)
+	}
+	nested := Build(tasks, meta, map[string]bool{FoldKey("c2"): true})
+	ids = nil
+	for _, it := range nested {
+		if it.Kind == KindTask {
+			ids = append(ids, it.ID)
+		}
+	}
+	if fmt.Sprint(ids) != "[p c1 c2]" {
+		t.Fatalf("folded child rows = %v", ids)
+	}
+}
+
+func TestRowMenuFoldAndRenameFailureKeepsText(t *testing.T) {
+	i18n.Set("zh")
+	app := state.New(bridge.Config{URL: "ws://127.0.0.1:1/ws"}, "")
+	defer app.Close()
+	at := "2026-01-01T00:00:00Z"
+	app.Tasks.Set([]bridge.TaskRow{
+		{ID: "p", Label: "Parent", Title: "Parent", Repo: "/r/a", CreatedAt: at},
+		{ID: "c1", Label: "Child", Title: "Child", Repo: "/r/a", CreatedAt: "2026-01-01T01:00:00Z"},
+	})
+	appMetas.Store(app, map[string]Meta{"c1": {Parent: "p"}, "p": {Unread: true}})
+
+	tt := ui.NewTester(func() { View(app, nil) }, 320, 600)
+	if !tt.HasText("Child") {
+		t.Fatalf("child missing: %q", tt.Texts())
+	}
+	if err := tt.Click("折叠子会话"); err != nil {
+		t.Fatal(err)
+	}
+	if app.Selected.Peek() != "" {
+		t.Errorf("fold toggle selected the row: %q", app.Selected.Peek())
+	}
+	if tt.HasText("Child") {
+		t.Fatal("child still shown after fold")
+	}
+	if err := tt.Click("展开子会话"); err != nil {
+		t.Fatal(err)
+	}
+	if !tt.HasText("Child") {
+		t.Fatal("child did not come back")
+	}
+
+	if err := tt.RightClick("Parent"); err != nil {
+		t.Fatal(err)
+	}
+	menu := tt.Menu()
+	for _, want := range []string{"折叠子会话", "重命名", "置顶", "归档"} {
+		found := false
+		for _, m := range menu {
+			if m == want {
+				found = true
+			}
+		}
+		if !found {
+			t.Fatalf("menu %v missing %q", menu, want)
+		}
+	}
+	if err := tt.ChooseMenuItem("折叠子会话"); err != nil {
+		t.Fatal(err)
+	}
+	if tt.HasText("Child") {
+		t.Fatal("menu fold did not hide children")
+	}
+	if u := tt.Untracked(); len(u) > 0 {
+		t.Errorf("untracked reads: %v", u)
+	}
+}
+
+func TestRenameDialogFailureKeepsTypedText(t *testing.T) {
+	i18n.Set("zh")
+	app := state.New(bridge.Config{URL: "ws://127.0.0.1:1/ws"}, "")
+	defer app.Close()
+	app.Tasks.Set([]bridge.TaskRow{{ID: "t1", Label: "Original", Title: "Original", Repo: "/r/a"}})
+	appMetas.Delete(app)
+
+	var a *actions
+	tt := ui.NewTester(func() {
+		app.Attach(ui.Current())
+		collapsed := ui.NewSignalFunc(map[string]bool{}, maps.Equal)
+		a = newActions(app, ui.Current(), collapsed)
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+			renameDialog(a)
+		})
+	}, 500, 400)
+	if a == nil {
+		t.Fatal("actions not made")
+	}
+	a.openRename("t1", "Original")
+	tt.Frame()
+	if !tt.HasText("重命名") {
+		t.Fatalf("rename dialog missing: %q", tt.Texts())
+	}
+	a.renameText.Set("")
+	a.submitRename()
+	tt.Frame()
+	if !a.renameOpen.Peek() || a.renameErr.Peek() != "" || a.renameBusy.Peek() {
+		t.Fatal("empty name should not submit or error")
+	}
+	a.renameText.Set("Keep me")
+	a.submitRename()
+	deadline := 0
+	for a.renameBusy.Peek() || a.renameErr.Peek() == "" {
+		tt.Frame()
+		deadline++
+		if deadline > 5000 {
+			t.Fatal("rename request did not fail")
+		}
+		runtime.Gosched()
+	}
+	if !a.renameOpen.Peek() {
+		t.Fatal("dialog closed on failed rename")
+	}
+	if a.renameText.Peek() != "Keep me" {
+		t.Fatalf("typed text lost: %q", a.renameText.Peek())
+	}
+	shown := false
+	for _, text := range tt.Texts() {
+		if strings.Contains(text, a.renameErr.Peek()) {
+			shown = true
+		}
+	}
+	if !shown {
+		t.Fatalf("error %q not shown: %q", a.renameErr.Peek(), tt.Texts())
+	}
+}
+
+func TestBotsGroupFirstWithChildren(t *testing.T) {
+	i18n.Set("zh")
+	tasks := []bridge.TaskRow{
+		{ID: "p", Label: "Bot", Repo: "/work/x/bots/b1", RepoID: "acme/b1", CreatedAt: "2026-01-01T00:00:00Z"},
+		{ID: "c", Label: "Child", Repo: "/work/x/bots/b1", RepoID: "acme/b1", CreatedAt: "2026-01-01T01:00:00Z"},
+		{ID: "t", Label: "Task", Repo: "/work/app", RepoID: "acme/app", CreatedAt: "2026-02-01T00:00:00Z"},
+		{ID: "u", Label: "Scratch", Repo: "", NoProject: true, CreatedAt: "2026-03-01T00:00:00Z"},
+	}
+	meta := map[string]Meta{"p": {Connector: "bot"}, "c": {Parent: "p"}}
+	items := Build(tasks, meta, nil)
+	var keys []string
+	for _, it := range items {
+		keys = append(keys, it.Key+":"+it.Label)
+	}
+	want := "[g:~bots:Bot t:p: t:c: g:~ungrouped:未分组 t:u: g:acme/app:app t:t:]"
+	if fmt.Sprint(keys) != want {
+		t.Fatalf("items = %v, want %s", keys, want)
+	}
+}
+
+func TestProjectLabelsDisambiguateDuplicateFolderNames(t *testing.T) {
+	i18n.Set("zh")
+	tasks := []bridge.TaskRow{
+		{ID: "a", Label: "A", Repo: "/x/work/app", RepoID: "acme/app", CreatedAt: "2026-01-02T00:00:00Z"},
+		{ID: "b", Label: "B", Repo: "/y/app", RepoID: "other/app", CreatedAt: "2026-01-01T00:00:00Z"},
+	}
+	items := Build(tasks, nil, nil)
+	var labels []string
+	for _, it := range items {
+		if it.Kind == KindGroup {
+			labels = append(labels, it.Label)
+		}
+	}
+	if fmt.Sprint(labels) != "[acme/app other/app]" {
+		t.Fatalf("group labels = %v, want disambiguated names", labels)
+	}
+}
+
+func TestActionsSendBridgeOps(t *testing.T) {
+	up := websocket.Upgrader{Subprotocols: []string{"rove.v1"}}
+	type call struct {
+		op   string
+		args map[string]any
+	}
+	calls := make(chan call, 16)
+	opened := make(chan struct{}, 1)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		conn, err := up.Upgrade(w, r, nil)
+		if err != nil {
+			return
+		}
+		defer conn.Close()
+		for {
+			_, data, err := conn.ReadMessage()
+			if err != nil {
+				return
+			}
+			var req struct {
+				ID   int64          `json:"id"`
+				Op   string         `json:"op"`
+				Args map[string]any `json:"args"`
+			}
+			if json.Unmarshal(data, &req) != nil {
+				return
+			}
+			if req.Op == "hello" {
+				select {
+				case opened <- struct{}{}:
+				default:
+				}
+			}
+			if req.Op == "task.pin" || req.Op == "task.archive" || req.Op == "task.rename" {
+				calls <- call{op: req.Op, args: req.Args}
+			}
+			conn.WriteJSON(map[string]any{"id": req.ID, "ok": true, "result": map[string]any{}})
+		}
+	}))
+	defer srv.Close()
+	cfg, err := bridge.ParseConfig(srv.URL, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	app := state.New(cfg, "")
+	defer app.Close()
+	a := newActions(app, nil, ui.NewSignalFunc(map[string]bool{}, maps.Equal))
+	app.Start()
+	select {
+	case <-opened:
+	case <-time.After(3 * time.Second):
+		t.Fatal("bridge not connected")
+	}
+	wait := func(what string) call {
+		t.Helper()
+		select {
+		case c := <-calls:
+			return c
+		case <-time.After(3 * time.Second):
+			t.Fatalf("timed out waiting for %s", what)
+			return call{}
+		}
+	}
+	a.togglePin("t1", true)
+	if c := wait("pin"); c.op != "task.pin" || c.args["taskId"] != "t1" || c.args["pinned"] != true {
+		t.Fatalf("pin = %+v", c)
+	}
+	a.archive("t1")
+	if c := wait("archive"); c.op != "task.archive" || c.args["taskId"] != "t1" || c.args["archived"] != true {
+		t.Fatalf("archive = %+v", c)
+	}
+	a.openRename("t1", "New name")
+	a.submitRename()
+	if c := wait("rename"); c.op != "task.rename" || c.args["taskId"] != "t1" || c.args["title"] != "New name" {
+		t.Fatalf("rename = %+v", c)
+	}
+}
+
+func TestActionFailureShowsToast(t *testing.T) {
+	i18n.Set("zh")
+	app := state.New(bridge.Config{URL: "ws://127.0.0.1:1/ws"}, "")
+	defer app.Close()
+	var a *actions
+	tt := ui.NewTester(func() {
+		app.Attach(ui.Current())
+		a = newActions(app, ui.Current(), ui.NewSignalFunc(map[string]bool{}, maps.Equal))
+		ui.Box().Style(s.Width(s.Fill), s.Height(s.Fill))
+	}, 500, 400)
+	notConnected := i18n.T("sessions.notConnected")
+	a.togglePin("t1", true)
+	deadline := 0
+	for !tt.HasText(notConnected) {
+		tt.Frame()
+		deadline++
+		if deadline > 5000 {
+			t.Fatalf("failure toast missing: %q", tt.Texts())
+		}
+		runtime.Gosched()
+	}
+}
+
+func TestMetaSubscriptionDecodesParentsAndUnread(t *testing.T) {
+	i18n.Set("zh")
+	up := websocket.Upgrader{Subprotocols: []string{"rove.v1"}}
+	push := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ws, err := up.Upgrade(w, r, nil)
+		if err != nil {
+			return
+		}
+		defer ws.Close()
+		var writeMu sync.Mutex
+		write := func(v any) {
+			writeMu.Lock()
+			defer writeMu.Unlock()
+			_ = ws.WriteJSON(v)
+		}
+		for {
+			_, data, err := ws.ReadMessage()
+			if err != nil {
+				return
+			}
+			var req struct {
+				ID int64  `json:"id"`
+				Op string `json:"op"`
+			}
+			if json.Unmarshal(data, &req) != nil {
+				return
+			}
+			switch req.Op {
+			case "hello":
+				write(map[string]any{"id": req.ID, "ok": true, "result": map[string]any{"protocol": 1}})
+			case "tasks.subscribe":
+				write(map[string]any{"id": req.ID, "ok": true, "result": map[string]any{
+					"rev": 1,
+					"tasks": []map[string]any{
+						{"id": "c", "parentTaskId": "p", "connector": "bot", "botSaid": map[string]any{"fresh": true}, "activity": map[string]any{"since": 12345}},
+					},
+				}})
+				go func() {
+					<-push
+					write(map[string]any{"event": "tasks", "data": map[string]any{
+						"rev": 2,
+						"tasks": []map[string]any{
+							{"id": "c", "parentTaskId": "", "connector": "bot", "botSaid": map[string]any{"fresh": false}},
+							{"id": "p", "parentTaskId": "", "connector": "task"},
+						},
+					}})
+				}()
+			default:
+				write(map[string]any{"id": req.ID, "ok": true, "result": map[string]any{}})
+			}
+		}
+	}))
+	defer srv.Close()
+	cfg, err := bridge.ParseConfig(srv.URL, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	app := state.New(cfg, "")
+	defer app.Close()
+	var sig *ui.Signal[map[string]Meta]
+	tt := ui.NewTester(func() {
+		app.Attach(ui.Current())
+		sig = watchMeta(app)
+		ui.Box()
+	}, 300, 200)
+	app.Start()
+	first := time.After(3 * time.Second)
+	for sig == nil || sig.Peek()["c"].Parent != "p" {
+		tt.Frame()
+		select {
+		case <-first:
+			t.Fatalf("tasks.subscribe did not arrive: %+v", sig.Peek())
+		default:
+		}
+		runtime.Gosched()
+	}
+	m := sig.Peek()["c"]
+	if !m.Unread || m.Connector != "bot" || m.ActivitySince != 12345 {
+		t.Fatalf("meta = %+v", m)
+	}
+	close(push)
+	deadline := time.After(3 * time.Second)
+	for {
+		tt.Frame()
+		if !sig.Peek()["c"].Unread && sig.Peek()["c"].Parent == "" && sig.Peek()["p"].Connector == "task" {
+			break
+		}
+		select {
+		case <-deadline:
+			t.Fatalf("event update missing: %+v", sig.Peek())
+		default:
+		}
+		runtime.Gosched()
+	}
+}
+
+func TestEmptySidebarShowsEmptyText(t *testing.T) {
+	i18n.Set("zh")
+	app := state.New(bridge.Config{URL: "ws://127.0.0.1:1/ws"}, "")
+	defer app.Close()
+	appMetas.Delete(app)
+	tt := ui.NewTester(func() { View(app, nil) }, 320, 600)
+	if !tt.HasText("还没有会话") {
+		t.Fatalf("empty text missing: %q", tt.Texts())
+	}
+	if u := tt.Untracked(); len(u) > 0 {
+		t.Errorf("untracked reads: %v", u)
 	}
 }
