@@ -77,7 +77,7 @@ export function EnginesSection({ model }: { model: AppModel }) {
   const listed = value?.engines.filter(isListed)
   const engines = listed && (order ? order.flatMap((id) => listed.find((e) => e.id === id) ?? []) : listed)
   const ids = engines?.map((e) => e.id) ?? []
-  const run: Run = (op, args = {}, onDone) =>
+  const run: Run = (op, args, onDone) =>
     void client
       .request(op, args)
       .then(() => {
