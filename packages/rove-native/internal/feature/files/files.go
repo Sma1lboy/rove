@@ -5,7 +5,6 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo"
-	"strings"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
