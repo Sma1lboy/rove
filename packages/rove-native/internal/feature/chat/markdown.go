@@ -38,7 +38,7 @@ func (m *Model) codeBlock(b *markdown.CodeBlockView) {
 				s.Width(s.Fill), s.Overflow(s.ScrollX),
 			).Children(func() {
 				ui.Column().Style(
-					s.Padding(8, 8, 0, 8), s.NoShrink(true), s.Align(s.Start),
+					s.Padding(6, 8, 2, 8), s.NoShrink(true), s.Align(s.Start),
 				).Children(func() {
 					ui.Text(code).Selectable().Style(
 						s.Font("monospace"), s.FontSize(metaSize(app)), s.LineHeight(1.45), s.NoWrap(true),

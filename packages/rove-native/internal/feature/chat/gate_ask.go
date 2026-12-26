@@ -324,7 +324,7 @@ func gateCard(app *state.App, m *Model, st *gateUI, gate bridge.GateRow, grp gat
 	).Children(func() {
 		ui.Row().Style(s.Width(s.Fill), s.Gap(4), s.Align(s.Start)).Children(func() {
 			ui.Text(gate.Question).Style(
-				s.FontSize(bodySize(app)), s.FontWeight(s.Semibold), s.LineHeight(1.4),
+				s.FontSize(bodySize(app)), s.FontWeight(s.Regular), s.LineHeight(1.4),
 				s.Grow(1), s.MinWidth(0),
 				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 			)
@@ -336,7 +336,7 @@ func gateCard(app *state.App, m *Model, st *gateUI, gate bridge.GateRow, grp gat
 					Disabled(pending).
 					OnHover(hovered.Set).
 					OnClick(func() { m.SkipGateGroup(gate.TaskID, gate.ID, grp.key) }).
-					Style(s.Width(28), s.Height(28), s.Padding(0), s.Radius(999), s.NoShrink(true),
+					Style(s.Width(24), s.Height(24), s.Padding(0), s.Radius(999), s.NoShrink(true), s.BorderWidth(0),
 						s.Background(func() s.Color {
 							if hovered.Get() {
 								return app.Palette.Get().Hover
@@ -396,8 +396,8 @@ func gateCard(app *state.App, m *Model, st *gateUI, gate bridge.GateRow, grp gat
 						OnHover(hovered.Set).
 						OnClick(func() { m.AnswerGate(gate.TaskID, gate.ID, opt.Key) }).
 						Style(
-							s.Width(s.Fill), s.MinHeight(36), s.Padding(10, 12), s.Radius(8), s.Gap(8),
-							s.Align(s.Start),
+							s.Width(s.Fill), s.MinHeight(37), s.Padding(8, 12), s.Radius(8), s.Gap(8),
+							s.Align(s.Start), s.BorderWidth(0),
 							s.Background(func() s.Color {
 								p := app.Palette.Get()
 								if chosen() {
@@ -419,7 +419,7 @@ func gateCard(app *state.App, m *Model, st *gateUI, gate bridge.GateRow, grp gat
 								)
 							}, func() {
 								if best {
-									icons.Icon("star").Style(
+									icons.Icon("star-filled").Style(
 										s.Width(14), s.Height(14),
 										s.TextColor(func() s.Color { return app.Palette.Get().Accent }),
 									)
@@ -433,7 +433,7 @@ func gateCard(app *state.App, m *Model, st *gateUI, gate bridge.GateRow, grp gat
 						})
 						ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2), s.Align(s.Start)).Children(func() {
 							ui.Text(text).Style(
-								s.FontSize(bodySize(app)), s.FontWeight(weight), s.LineHeight(1.4),
+								s.FontSize(bodySize(app)), s.FontWeight(weight), s.LineHeight(1.2),
 								s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 							)
 							if opt.Detail != "" {
