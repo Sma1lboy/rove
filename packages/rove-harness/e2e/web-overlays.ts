@@ -28,7 +28,7 @@ async function desktop(page: Page) {
   const menus = page.locator(".menu[role=menu]")
 
   const opener = page.getByRole("button", { name: "Session actions" })
-  await opener.click()
+  await opener.press("Enter")
   await page.keyboard.press("ArrowDown")
   expect(await focusedText(page)).toContain("Rename")
   await page.keyboard.press("d")
@@ -88,7 +88,7 @@ async function desktop(page: Page) {
 
   const text = page.getByRole("button", { name: "Text", exact: true })
   const dialog = page.locator("dialog[open]")
-  await text.click()
+  await text.press("Enter")
   await expect(dialog.locator("input")).toBeFocused()
   await page.evaluate(() =>
     document.activeElement?.dispatchEvent(
