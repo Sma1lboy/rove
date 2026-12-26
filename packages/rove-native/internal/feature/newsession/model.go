@@ -40,6 +40,7 @@ type engineRow struct {
 	EffortLevels []string       `json:"effortLevels"`
 	Icon         *rawEngineIcon `json:"icon"`
 	SVG          *ui.SVG        `json:"-"`
+	Img          ui.ImageSource `json:"-"`
 }
 
 type remoteEngine struct {
@@ -48,14 +49,22 @@ type remoteEngine struct {
 	Installed *bool  `json:"installed"`
 }
 
+type adoptableWorktree struct {
+	Path        string `json:"path"`
+	Branch      string `json:"branch"`
+	Dirty       *bool  `json:"dirty"`
+	RoveManaged bool   `json:"roveManaged"`
+}
+
 type probeResult struct {
-	OK       bool     `json:"ok"`
-	Repo     string   `json:"repo"`
-	Reason   string   `json:"reason"`
-	Git      *bool    `json:"git"`
-	Denied   bool     `json:"denied"`
-	Branches []string `json:"branches"`
-	Current  *string  `json:"current"`
+	OK        bool                `json:"ok"`
+	Repo      string              `json:"repo"`
+	Reason    string              `json:"reason"`
+	Git       *bool               `json:"git"`
+	Denied    bool                `json:"denied"`
+	Branches  []string            `json:"branches"`
+	Current   *string             `json:"current"`
+	Worktrees []adoptableWorktree `json:"worktrees"`
 }
 
 type machineRow struct {

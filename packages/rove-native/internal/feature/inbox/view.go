@@ -77,7 +77,7 @@ func (m *Model) dialog() {
 			s.FontSize(sz.Display), s.FontWeight(s.Semibold), s.LineHeight(theme.BodyLineHeight), s.Grow(1), s.SingleLine(true),
 			s.TextColor(func() s.Color { return m.pal().Ink }),
 		)
-		m.iconButton("inbox-close", "close", i18n.T("inbox.close"), 28, false, func() { m.hide() })
+		m.iconButton("inbox-close", "close", i18n.Peek("inbox.close"), 28, false, func() { m.hide() })
 	})
 	ui.ScrollView().Style(s.Width(s.Fill), s.MinHeight(0), s.Shrink(1)).Children(func() {
 		ui.Column().Key("inbox-body").Style(s.Width(s.Fill), s.Gap(12), s.Padding(2)).Focusable().AutoFocus().Children(func() {

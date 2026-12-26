@@ -12,13 +12,16 @@ import (
 )
 
 type repoOption struct {
-	Key     string
-	Text    string
-	Detail  string
-	Dim     string
-	Checked bool
-	Kind    string
-	Source  string
+	Key         string
+	Text        string
+	Detail      string
+	Dim         string
+	Checked     bool
+	Kind        string
+	Source      string
+	AdoptRepo   string
+	AdoptPath   string
+	AdoptBranch string
 }
 
 type repoMenuInput struct {
@@ -35,6 +38,7 @@ type repoMenuInput struct {
 	ungroupedOn bool
 	ungroupedOK bool
 	github      githubRepos
+	adopt       []repoOption
 }
 
 func buildRepoMenu(in repoMenuInput) (rows []repoOption, more []repoOption, extra *repoOption, empty string, listedCount int) {
@@ -100,6 +104,7 @@ func buildRepoMenu(in repoMenuInput) (rows []repoOption, more []repoOption, extr
 			Key: path, Text: base, Dim: dim, Checked: slicesContains(in.picked, path), Kind: "repo",
 		})
 	}
+	rows = append(rows, in.adopt...)
 	source := cloneSource(typed)
 	clone := ""
 	if source != "" && (strings.Contains(source, ":") || len(local) == 0) {
@@ -245,7 +250,7 @@ func repoChip(app *state.App, ns *session) {
 		ui.Text(label).Style(chipTextStyle(app, active), s.MaxWidth(280))
 	})
 	ui.PopoverBase(anchor, open, func(panel ui.Element) {
-		panel.Style(popoverStyle(app, 416))
+		panel.Style(popoverStyle(app, 276))
 		browsing := ui.NewSignal(false)
 		close := func() { open.Set(false) }
 		startForFolder := func() string {
@@ -367,6 +372,7 @@ func repoMenu(app *state.App, ns *session, close func(), openFolder func(add boo
 			saved: saved, picked: picked, primary: primary, home: home, cloning: cloning,
 			ungroupedOn: ungroupedOn, ungroupedOK: ungroupedOK, github: githubState,
 		}
+		in.adopt = adoptOptions(ns, query)
 		rows, more, extra, empty, _ := buildRepoMenu(in)
 		return in, rows, more, extra, empty, remote
 	}
@@ -386,6 +392,8 @@ func repoMenu(app *state.App, ns *session, close func(), openFolder func(add boo
 		switch opt.Kind {
 		case "ungrouped":
 			ns.pickUngrouped(close)
+		case "adopt":
+			ns.adoptWorktree(opt.AdoptRepo, opt.AdoptPath, opt.AdoptBranch, close)
 		case "clone":
 			ns.handleClonePick(opt.Source, add, close)
 		default:
@@ -436,14 +444,15 @@ func repoMenu(app *state.App, ns *session, close func(), openFolder func(add boo
 		list := flat(rows, more, extra)
 		if len(list) == 0 {
 			ui.Text(empty).Style(
-				s.Padding(12, 10), s.FontSize(12),
+				s.Padding(12, 10), s.FontSize(typeScale(app).Meta),
 				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 			)
 		} else {
 			at := clampInt(cursor.Get(), len(list))
-			ui.ScrollView().Style(s.Width(s.Fill), s.MaxHeight(360)).Children(func() {
+			ui.ScrollView().Style(s.Width(s.Fill), s.MaxHeight(420)).Children(func() {
 				ui.Column().Style(s.Width(s.Fill), s.Gap(1)).Children(func() {
 					index := 0
+					adoptHeading := false
 					renderOpt := func(opt repoOption) {
 						idx := index
 						o := opt
@@ -461,11 +470,16 @@ func repoMenu(app *state.App, ns *session, close func(), openFolder func(add boo
 						if i == 1 && len(rows) > 0 && rows[0].Kind == "ungrouped" {
 							menuRule(app)
 						}
+						if opt.Kind == "adopt" && !adoptHeading {
+							adoptHeading = true
+							menuRule(app)
+							menuHeading(app, i18n.T("newsession.adoptGroup"))
+						}
 						renderOpt(opt)
 					}
 					if len(more) > 0 {
 						ui.Text(i18n.T("newsession.githubGroup")).Style(
-							s.Padding(6, 12, 2, 12), s.FontSize(12), s.FontWeight(s.Medium),
+							s.Padding(6, 12, 2, 12), s.FontSize(typeScale(app).Meta), s.FontWeight(s.Medium),
 							s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 						)
 						for _, opt := range more {
@@ -496,7 +510,7 @@ func repoMenu(app *state.App, ns *session, close func(), openFolder func(add boo
 				}),
 			).Children(func() {
 				ui.Text(func() string { return i18n.T("newsession.openFolder") }).Style(
-					s.FontSize(13), s.FontWeight(s.Medium),
+					s.FontSize(typeScale(app).Body), s.FontWeight(s.Medium),
 					s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 				)
 			})
@@ -544,19 +558,19 @@ func repoOptionRow(app *state.App, key string, opt repoOption, highlighted bool,
 		ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center)).Children(func() {
 			ui.Column().Style(s.Grow(1), s.Gap(1), s.MinWidth(0)).Children(func() {
 				ui.Text(opt.Text).Style(
-					s.FontSize(13), s.FontWeight(s.Medium), s.SingleLine(true),
+					s.FontSize(typeScale(app).Body), s.FontWeight(s.Medium), s.SingleLine(true),
 					s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 				)
 				if opt.Detail != "" {
 					ui.Text(opt.Detail).Style(
-						s.FontSize(12),
+						s.FontSize(typeScale(app).Meta),
 						s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 					)
 				}
 			})
 			if opt.Dim != "" {
 				ui.Text(opt.Dim).Style(
-					s.FontSize(12), s.SingleLine(true), s.MaxWidth(s.Percent(45)),
+					s.FontSize(typeScale(app).Meta), s.SingleLine(true), s.MaxWidth(s.Percent(45)),
 					s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 				)
 			}
@@ -580,6 +594,58 @@ func itoa(n int) string {
 		n /= 10
 	}
 	return string(digits)
+}
+
+func adoptOptions(ns *session, query string) []repoOption {
+	repos := ns.repoPicked.Peek()
+	probes := ns.probes.Peek()
+	q := strings.ToLower(strings.TrimSpace(query))
+	var out []repoOption
+	for _, repo := range repos {
+		for _, wt := range probes[repo].Worktrees {
+			name := wt.Branch
+			if name == "" {
+				name = repoFolder(wt.Path)
+			}
+			if q != "" && !strings.Contains(strings.ToLower(name+"\n"+wt.Path+"\n"+repo), q) {
+				continue
+			}
+			out = append(out, repoOption{
+				Key:         "\x00adopt:" + repo + ":" + wt.Path,
+				Text:        name,
+				Dim:         repoFolder(repo) + " · " + wt.Path,
+				Kind:        "adopt",
+				AdoptRepo:   repo,
+				AdoptPath:   wt.Path,
+				AdoptBranch: wt.Branch,
+			})
+		}
+	}
+	return out
+}
+
+func (ns *session) adoptWorktree(repo, path, branch string, close func()) {
+	ns.clearError()
+	go func() {
+		args := map[string]any{"repo": repo, "worktreePath": path, "ifExists": "return"}
+		if branch != "" {
+			args["branch"] = branch
+		}
+		var reply struct {
+			TaskID string `json:"taskId"`
+		}
+		err := ns.req("worktree.adopt", args, &reply)
+		ns.dispatch(func() {
+			if err != nil {
+				ns.errMsg.Set(i18n.Peek("newsession.adoptFailed") + " " + startErrorText(err))
+				return
+			}
+			close()
+			if reply.TaskID != "" {
+				ns.beginSelect([]string{reply.TaskID})
+			}
+		})
+	}()
 }
 
 func (ns *session) pickUngrouped(close func()) {

@@ -3,6 +3,7 @@ package chat
 import (
 	"context"
 	"encoding/base64"
+	"fmt"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -13,6 +14,8 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/feature"
+	"rove-native/internal/i18n"
+	"rove-native/internal/icons"
 	"rove-native/internal/state"
 )
 
@@ -64,6 +67,7 @@ type mediaView struct {
 type mediaKey struct {
 	m    *Model
 	path string
+	size int
 }
 
 var (
@@ -72,7 +76,11 @@ var (
 )
 
 func mediaSignal(m *Model, taskID, path string) *ui.Signal[*mediaView] {
-	key := mediaKey{m: m, path: path}
+	return mediaSignalSized(m, taskID, path, 320)
+}
+
+func mediaSignalSized(m *Model, taskID, path string, size int) *ui.Signal[*mediaView] {
+	key := mediaKey{m: m, path: path, size: size}
 	mediaMu.Lock()
 	sig := mediaCache[key]
 	if sig == nil {
@@ -81,12 +89,25 @@ func mediaSignal(m *Model, taskID, path string) *ui.Signal[*mediaView] {
 	}
 	mediaMu.Unlock()
 	if sig.Peek() == nil {
-		go m.loadMedia(taskID, path, sig)
+		go m.loadMedia(taskID, path, size, sig)
 	}
 	return sig
 }
 
-func (m *Model) loadMedia(taskID, path string, sig *ui.Signal[*mediaView]) {
+func (m *Model) retryMedia(taskID, path string, size int) {
+	key := mediaKey{m: m, path: path, size: size}
+	mediaMu.Lock()
+	sig := mediaCache[key]
+	if sig == nil {
+		sig = ui.NewSignalFunc[*mediaView](nil, func(a, b *mediaView) bool { return a == b })
+		mediaCache[key] = sig
+	}
+	mediaMu.Unlock()
+	sig.Set(nil)
+	go m.loadMedia(taskID, path, size, sig)
+}
+
+func (m *Model) loadMedia(taskID, path string, size int, sig *ui.Signal[*mediaView]) {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	var reply mediaReply
@@ -105,7 +126,7 @@ func (m *Model) loadMedia(taskID, path string, sig *ui.Signal[*mediaView]) {
 		m.setMedia(sig, &mediaView{failed: true})
 		return
 	}
-	bmp, berr := ui.DecodeBitmapScaled(data, 320)
+	bmp, berr := ui.DecodeBitmapScaled(data, size)
 	if berr != nil {
 		m.setMedia(sig, &mediaView{failed: true})
 		return
@@ -152,11 +173,21 @@ func attachmentPreview(app *state.App, m *Model, taskID string, a feature.Attach
 				v := sig.Get()
 				return v != nil && v.src != nil && !v.failed
 			}, func() {
-				ui.Box().Style(
-					s.MaxWidth(260), s.Radius(8), s.Overflow(s.Clip),
-					s.Background(func() s.Color { return app.Palette.Get().Inset }),
-					s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
-				).Children(func() {
+				hovered := ui.NewSignal(false)
+				ui.Box().Role(ui.RoleButton).Focusable().
+					Label(func() string { return i18n.T("chat.viewImage") + ": " + a.Name }).
+					Tooltip(func() string { return i18n.T("chat.viewImage") }).
+					OnHover(hovered.Set).OnClick(func() { openGallery(m, a.Path) }).
+					Style(
+						s.MaxWidth(260), s.Radius(8), s.Overflow(s.Clip), s.Cursor(s.CursorPointer),
+						s.Background(func() s.Color { return app.Palette.Get().Inset }),
+						s.BorderWidth(1), s.BorderColor(func() s.Color {
+							if hovered.Get() {
+								return app.Palette.Get().Accent
+							}
+							return app.Palette.Get().Line
+						}),
+					).Children(func() {
 					ui.Image(func() ui.ImageSource {
 						if v := sig.Get(); v != nil {
 							return v.src
@@ -172,7 +203,26 @@ func attachmentPreview(app *state.App, m *Model, taskID string, a feature.Attach
 					}))
 				})
 			}, func() {
-				fileChip(app, a)
+				ui.Show(func() bool {
+					v := sig.Get()
+					return v != nil && v.failed
+				}, func() {
+					ui.Row().Style(
+						s.MaxWidth(260), s.Height(34), s.Padding(0, 10), s.Gap(8), s.Radius(8), s.Align(s.Center),
+						s.Background(func() s.Color { return app.Palette.Get().Inset }),
+						s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
+					).Children(func() {
+						ui.Text(i18n.T("chat.imageFailed")).Style(
+							s.FontSize(metaSize(app)), s.Shrink(1),
+							s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+						)
+						ui.Button(i18n.T("chat.retry")).Key("chat-image-retry:"+a.ID).
+							Label(i18n.T("chat.retry")).OnClick(func() { m.retryMedia(taskID, a.Path, 320) }).
+							Style(s.FontSize(metaSize(app)), s.Height(24), s.Padding(0, 8), s.Radius(6))
+					})
+				}, func() {
+					fileChip(app, a)
+				})
 			})
 			return
 		}
@@ -206,4 +256,201 @@ func fileGlyph(name string) string {
 		ext = ext[:4]
 	}
 	return strings.ToUpper(ext)
+}
+
+type gallerySlide struct {
+	path   string
+	name   string
+	taskID string
+}
+
+type galleryState struct {
+	open   *ui.Signal[bool]
+	slides *ui.Signal[[]gallerySlide]
+	index  *ui.Signal[int]
+	zoomed *ui.Signal[bool]
+}
+
+var galleryMu sync.Mutex
+var galleries = map[*Model]*galleryState{}
+
+func galleryFor(m *Model) *galleryState {
+	galleryMu.Lock()
+	defer galleryMu.Unlock()
+	g := galleries[m]
+	if g == nil {
+		g = &galleryState{
+			open:   ui.NewSignal(false),
+			slides: ui.NewSignalFunc([]gallerySlide(nil), nil),
+			index:  ui.NewSignal(0),
+			zoomed: ui.NewSignal(false),
+		}
+		galleries[m] = g
+	}
+	return g
+}
+
+func openGallery(m *Model, path string) {
+	s := m.current()
+	if s == nil {
+		return
+	}
+	var slides []gallerySlide
+	at := 0
+	for _, e := range s.entries {
+		for _, a := range e.Attachments {
+			if a.Kind != "image" {
+				continue
+			}
+			if a.Path == path {
+				at = len(slides)
+			}
+			slides = append(slides, gallerySlide{path: a.Path, name: a.Name, taskID: s.id})
+		}
+	}
+	if len(slides) == 0 {
+		return
+	}
+	g := galleryFor(m)
+	g.slides.Set(slides)
+	g.index.Set(at)
+	g.zoomed.Set(false)
+	g.open.Set(true)
+}
+
+func mediaGallery(app *state.App, m *Model) {
+	g := galleryFor(m)
+	ui.Dialog(g.open, func(panel ui.Element) {
+		panel.Key("chat-gallery").Label(func() string { return i18n.T("chat.gallery") }).Style(
+			s.Width(s.Percent(92)), s.MaxWidth(1100), s.Height(s.Percent(88)), s.MaxHeight(820),
+			s.Radius(14), s.Overflow(s.Clip),
+			s.Background(func() s.Color { return app.Palette.Get().Paper }),
+			s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
+		)
+		panel.OverlayShortcut(0, ui.KeyEscape, func() { g.open.Set(false) })
+		panel.Children(func() {
+			slides := g.slides.Get()
+			index := g.index.Get()
+			if len(slides) == 0 {
+				return
+			}
+			if index < 0 || index >= len(slides) {
+				index = 0
+			}
+			cur := slides[index]
+			ui.Row().Style(
+				s.Width(s.Fill), s.Height(46), s.Padding(0, 12), s.Gap(8), s.Align(s.Center),
+				s.BorderWidth(0, 0, 1, 0), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
+			).Children(func() {
+				ui.Text(cur.name).Style(
+					s.FontSize(bodySize(app)), s.FontWeight(s.Medium), s.Grow(1), s.SingleLine(true),
+					s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+				)
+				if len(slides) > 1 {
+					ui.Text(fmt.Sprintf(i18n.T("chat.galleryAt"), index+1, len(slides))).Style(
+						s.FontSize(metaSize(app)), s.NoShrink(true),
+						s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+					)
+				}
+				galleryButton(app, "chat-gallery-zoom", "zoom", i18n.T("chat.galleryZoom"), func() { g.zoomed.Set(!g.zoomed.Get()) })
+				galleryButton(app, "chat-gallery-close", "close", i18n.T("chat.galleryClose"), func() { g.open.Set(false) })
+			})
+			ui.Row().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Align(s.Center)).Children(func() {
+				if len(slides) > 1 {
+					galleryButton(app, "chat-gallery-prev", "chevron-left", i18n.T("chat.galleryPrev"), func() {
+						g.index.Set((index - 1 + len(slides)) % len(slides))
+					})
+				}
+				ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Overflow(s.Scroll)).Children(func() {
+					galleryImage(app, m, cur, g.zoomed.Get())
+				})
+				if len(slides) > 1 {
+					galleryButton(app, "chat-gallery-next", "chevron-right", i18n.T("chat.galleryNext"), func() {
+						g.index.Set((index + 1) % len(slides))
+					})
+				}
+			})
+		})
+	})
+}
+
+func galleryButton(app *state.App, key, iconName, label string, onClick func()) {
+	hovered := ui.NewSignal(false)
+	ui.Button("").Key(key).Label(label).Tooltip(label).OnHover(hovered.Set).OnClick(onClick).Style(
+		s.Width(32), s.Height(32), s.Padding(0), s.Radius(999), s.NoShrink(true), s.BorderWidth(0),
+		s.Align(s.Center), s.Justify(s.Center),
+		s.Background(func() s.Color {
+			if hovered.Get() {
+				return app.Palette.Get().Hover
+			}
+			return s.Transparent
+		}),
+	).Children(func() {
+		icons.Icon(iconName).Style(
+			s.Width(16), s.Height(16),
+			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+		)
+	})
+}
+
+func galleryImage(app *state.App, m *Model, slide gallerySlide, zoomed bool) {
+	sig := mediaSignalSized(m, slide.taskID, slide.path, 1600)
+	ui.Show(func() bool {
+		v := sig.Get()
+		return v != nil && v.src != nil && !v.failed
+	}, func() {
+		ui.Column().Style(
+			s.Padding(16), s.Align(s.Center), s.Justify(s.Center), s.Grow(1),
+		).Children(func() {
+			ui.Image(func() ui.ImageSource {
+				if v := sig.Get(); v != nil {
+					return v.src
+				}
+				return nil
+			}).Fit(ui.Contain).Style(s.Dynamic(func() s.Attr {
+				v := sig.Get()
+				if v == nil || v.width <= 0 || v.height <= 0 {
+					return s.Attr{}
+				}
+				w := min(float32(960), v.width)
+				if zoomed {
+					w *= 2
+				} else {
+					w = min(w, 760)
+				}
+				h := w * v.height / v.width
+				if !zoomed && h > 620 {
+					h = 620
+					w = h * v.width / v.height
+				}
+				return s.Of(s.Width(w), s.Height(h))
+			}))
+		})
+	}, func() {
+		ui.Show(func() bool {
+			v := sig.Get()
+			return v != nil && v.failed
+		}, func() {
+			ui.Column().Style(s.Gap(8), s.Align(s.Center), s.Justify(s.Center), s.Grow(1)).Children(func() {
+				ui.Text(i18n.T("chat.imageFailed")).Style(
+					s.FontSize(bodySize(app)), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+				)
+				ui.Button(i18n.T("chat.retry")).Key("chat-gallery-retry").
+					OnClick(func() { m.retryMedia(slide.taskID, slide.path, 1600) }).
+					Style(s.Height(28), s.Padding(0, 12), s.Radius(8))
+			})
+		}, func() {
+			ui.Column().Style(s.Gap(8), s.Align(s.Center), s.Justify(s.Center), s.Grow(1)).Children(func() {
+				ui.Spinner()
+				ui.Text(i18n.T("chat.loadingImage")).Style(
+					s.FontSize(metaSize(app)), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+				)
+			})
+		})
+	})
+}
+
+func chatDialogs(app *state.App, m *Model) {
+	mediaGallery(app, m)
+	m.rewindDialog(app)
 }

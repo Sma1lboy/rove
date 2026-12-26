@@ -140,6 +140,10 @@ func subtreeState(n *node) string {
 }
 
 func build(tasks []bridge.TaskRow, meta map[string]Meta, collapsed map[string]bool, mode SortMode, group GroupMode) []Item {
+	return buildFold(tasks, meta, collapsed, mode, group, false, "")
+}
+
+func buildFold(tasks []bridge.TaskRow, meta map[string]Meta, collapsed map[string]bool, mode SortMode, group GroupMode, peekFolded bool, openID string) []Item {
 	kept := make([]bridge.TaskRow, 0, len(tasks))
 	for _, t := range tasks {
 		if t.Archived || t.Routine || t.Deleting {
@@ -191,6 +195,10 @@ func build(tasks []bridge.TaskRow, meta map[string]Meta, collapsed map[string]bo
 			Top: top, Height: height,
 		})
 		if collapsed[key] {
+			if !peekFolded || group != GroupProject || key == BotsKey {
+				return
+			}
+			buildRows()
 			return
 		}
 		buildRows()
@@ -323,9 +331,31 @@ func build(tasks []bridge.TaskRow, meta map[string]Meta, collapsed map[string]bo
 		for _, b := range live {
 			bucket := b
 			canAdd := !bucket.bots
-			emitGroup(bucket.key, bucket.label, bucket.repo, bucket.bots, bucket.ungrouped, canAdd, func() {
-				for _, n := range bucket.roots {
-					emit(n, 1, bucket.key, collapsed, &out)
+			pk := bucket
+			emitGroup(pk.key, pk.label, pk.repo, pk.bots, pk.ungrouped, canAdd, func() {
+				if collapsed[pk.key] {
+					var keep func(*node) bool
+					keep = func(n *node) bool {
+						if n.task.ID == openID {
+							return true
+						}
+						if LookOf(n.task) != LookIdle {
+							return true
+						}
+						for _, kid := range n.kids {
+							if keep(kid) {
+								return true
+							}
+						}
+						return false
+					}
+					for _, n := range pk.roots {
+						emitPeek(n, 1, pk.key, collapsed, &out, keep)
+					}
+					return
+				}
+				for _, n := range pk.roots {
+					emit(n, 1, pk.key, collapsed, &out)
 				}
 			})
 		}
@@ -355,6 +385,29 @@ func emit(n *node, level int, group string, collapsed map[string]bool, out *[]It
 	}
 }
 
+func emitPeek(n *node, level int, group string, collapsed map[string]bool, out *[]Item, keep func(*node) bool) {
+	if !keep(n) {
+		return
+	}
+	count := descendants(n)
+	folded := count > 0 && collapsed[FoldKey(n.task.ID)]
+	height := 32
+	if isBotRow(n.task) {
+		height = 46
+	}
+	*out = append(*out, Item{
+		Key: "t:" + n.task.ID, Kind: KindTask, Group: group, ID: n.task.ID,
+		Depth: min(level, MaxRowDepth), Level: level, ChildCount: count, Collapsed: folded,
+		Height: height,
+	})
+	if folded {
+		return
+	}
+	for _, kid := range n.kids {
+		emitPeek(kid, level+1, group, collapsed, out, keep)
+	}
+}
+
 func assignGuides(items []Item) {
 	depthAt := func(i int) int {
 		if items[i].Kind == KindGroup {
@@ -363,7 +416,7 @@ func assignGuides(items []Item) {
 		return items[i].Depth
 	}
 	for i := range items {
-		if items[i].Kind != KindTask || items[i].Depth < 2 {
+		if (items[i].Kind != KindTask && items[i].Kind != KindPane) || items[i].Depth < 2 {
 			continue
 		}
 		var b []byte
