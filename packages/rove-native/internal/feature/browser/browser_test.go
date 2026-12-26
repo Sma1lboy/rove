@@ -85,10 +85,20 @@ func TestBridgeOriginConfiguredAndAliases(t *testing.T) {
 	if _, problem := normalizeURL("http://localhost:51235/a"); problem != "" {
 		t.Fatalf("other port marked %q", problem)
 	}
+	t.Setenv("ROVE_NATIVE_BROWSER_STATE", filepath.Join(t.TempDir(), "browser-tabs.json"))
 	app := state.New(bridge.Config{URL: "ws://127.0.0.1:54321/ws"}, "")
 	if app.BridgeURL != "ws://127.0.0.1:54321/ws" {
 		t.Fatalf("app.BridgeURL = %q", app.BridgeURL)
 	}
+	m := managerFor(app)
+	defer forgetManager(app)
+	if got := bridgeOrigin(); got != "http://localhost:54321" {
+		t.Fatalf("bridgeOrigin from app config = %q", got)
+	}
+	if _, problem := normalizeURL("http://127.0.0.1:54321/x"); problem != "self" {
+		t.Fatalf("configured bridge origin not rejected: %q", problem)
+	}
+	_ = m
 }
 
 func TestTabsPerSessionPersistAndReorder(t *testing.T) {
