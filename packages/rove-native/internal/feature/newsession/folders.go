@@ -2,6 +2,7 @@ package newsession
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"time"
 
@@ -44,7 +45,7 @@ func folderBrowser(app *state.App, ns *session, start string, picked func() []st
 	cursor := ui.NewSignal(0)
 	listing := ui.NewSignalFunc(fsListing{}, func(a, b fsListing) bool {
 		return a.Base == b.Base && a.Home == b.Home &&
-			slicesEqual(a.Names, b.Names) && slicesEqual(a.Git, b.Git) && strPtrEqual(a.Dir, b.Dir)
+			slices.Equal(a.Names, b.Names) && slices.Equal(a.Git, b.Git) && strPtrEqual(a.Dir, b.Dir)
 	})
 	failed := ui.NewSignal(false)
 	seq := 0
@@ -109,7 +110,7 @@ func folderBrowser(app *state.App, ns *session, start string, picked func() []st
 		}
 		for _, name := range l.Names {
 			dim := ""
-			if slicesContains(l.Git, name) {
+			if slices.Contains(l.Git, name) {
 				dim = i18n.T("newsession.folderGit")
 			}
 			rows = append(rows, folderRow{Key: name, Text: name + "/", Dim: dim})
@@ -297,7 +298,7 @@ func folderBrowser(app *state.App, ns *session, start string, picked func() []st
 							menuRule(app)
 						}
 						target, hasTarget := rowPath(row.Key, baseVal)
-						checked := hasTarget && slicesContains(picked(), target)
+						checked := hasTarget && slices.Contains(picked(), target)
 						menuRow(app, "newsession-folder:"+row.Key, func() bool { return checked },
 							row.Text, row.Dim, nil, func() {
 								mods := ui.Current().Modifiers()

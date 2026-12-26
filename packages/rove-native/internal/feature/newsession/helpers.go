@@ -166,6 +166,19 @@ func menuRow(app *state.App, key string, selected func() bool, label, detail str
 	return row
 }
 
+func cursorRow(row ui.Element, cursor *ui.Signal[int], idx, at int) {
+	row.OnPointer(func(ev ui.PointerEvent) {
+		if ev.Kind == ui.PointerMove {
+			cursor.Set(idx)
+		}
+	}).Style(s.Dynamic(func() s.Attr {
+		if at == idx {
+			return s.Background(s.Palette.SurfaceHover)
+		}
+		return s.Attr{}
+	}))
+}
+
 func valueRow(app *state.App, key, label, detail string, onPick func()) ui.Element {
 	hovered := ui.NewSignal(false)
 	row := ui.Row().Key(key).Label(func() string {
@@ -204,6 +217,20 @@ func menuHeading(app *state.App, text string) ui.Element {
 		s.Padding(8, 12, 4, 12), s.FontSize(typeScale(app).Meta), s.FontWeight(s.Medium),
 		s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 	)
+}
+
+func menuBack(app *state.App, key string, label func() string, onClick func()) {
+	back := ui.Row().Key(key).Label(label).KeepFocus()
+	boxButton(back, onClick)
+	back.Style(s.Width(s.Fill), s.Padding(6, 10), s.Radius(8), s.Gap(6), s.Align(s.Center),
+		s.Cursor(s.CursorPointer), s.Hover(s.Background(s.Palette.SurfaceHover))).Children(func() {
+		icon("chevron-left").Style(s.Width(14), s.Height(14),
+			s.TextColor(func() s.Color { return app.Palette.Get().Muted }))
+		ui.Text(label).Style(
+			s.FontSize(typeScale(app).Body), s.FontWeight(s.Medium),
+			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+		)
+	})
 }
 
 func menuRule(app *state.App) ui.Element {

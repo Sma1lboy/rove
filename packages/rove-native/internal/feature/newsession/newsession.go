@@ -1,9 +1,9 @@
 package newsession
 
 import (
-	"maps"
 	"os"
 	"strings"
+	"unicode"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -47,8 +47,11 @@ func (s *session) applySeed(seed state.NewSessionSeed) {
 	if seed.Empty() {
 		return
 	}
-	if seed.Prompt != "" {
-		s.prompt.Set(seed.Prompt)
+	if typed := strings.TrimRightFunc(s.prompt.Peek(), unicode.IsSpace); seed.Prompt != "" && !strings.Contains(typed, seed.Prompt) {
+		if typed != "" {
+			typed += "\n\n"
+		}
+		s.prompt.Set(typed + seed.Prompt)
 	}
 	if seed.Worktree != nil {
 		s.worktree.Set(*seed.Worktree)
@@ -57,6 +60,9 @@ func (s *session) applySeed(seed state.NewSessionSeed) {
 	if seed.Machine != "" {
 		s.machine.Set(seed.Machine)
 		s.sandbox.Set(false)
+		s.seedMachine, s.seedRepo = seed.Machine, seed.Repo
+		s.remotePick.Set(remotePickState{})
+		s.applySeedPick()
 	}
 	if seed.Engine != "" {
 		s.enginePicked.Set(seed.Engine)
@@ -64,23 +70,37 @@ func (s *session) applySeed(seed state.NewSessionSeed) {
 	if seed.Ungrouped {
 		s.repoPicked.Set(nil)
 		s.toClones.Set(nil)
-	} else if seed.Repo != "" {
-		s.repoPicked.Set([]string{seed.Repo})
+	} else if repo := s.seedStartRepo(seed); repo != "" {
+		s.repoPicked.Set([]string{repo})
 		s.toClones.Set(nil)
 		if seed.BaseBranch != "" {
-			next := maps.Clone(s.bases.Peek())
-			if next == nil {
-				next = map[string]string{}
-			}
-			next[seed.Repo] = seed.BaseBranch
-			s.bases.Set(next)
+			s.setBase(repo, seed.BaseBranch)
 		}
-		s.probeRepos([]string{seed.Repo})
+		s.probeRepos([]string{repo})
 	}
 	s.save()
 	if s.app != nil {
 		s.app.NewSessionSeed.Set(state.NewSessionSeed{})
 	}
+}
+
+func (s *session) seedStartRepo(seed state.NewSessionSeed) string {
+	if seed.Machine != "" {
+		return ""
+	}
+	if seed.Repo != "" || s.app == nil {
+		return seed.Repo
+	}
+	selected := s.app.Selected.Peek()
+	for _, row := range s.app.Tasks.Peek() {
+		if row.ID == selected && !row.InboxBot {
+			return row.Repo
+		}
+	}
+	if saved := s.reposSaved.Peek(); len(saved) > 0 {
+		return saved[0]
+	}
+	return ""
 }
 
 func View(app *state.App, _ *feature.Registry) {

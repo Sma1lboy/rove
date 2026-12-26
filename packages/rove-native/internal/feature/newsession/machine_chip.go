@@ -2,6 +2,7 @@ package newsession
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	s "github.com/egoist/mygo/style"
@@ -186,7 +187,7 @@ func machineChip(app *state.App, ns *session) {
 					menuRow(app, "newsession-machine-option:"+m.Alias, func() bool { return picked == m.Alias },
 						label, "", func() bool { return offline }, func() { pick(m.Alias) })
 				}
-				if slicesContains(sandboxes, "e2b") {
+				if slices.Contains(sandboxes, "e2b") {
 					menuRow(app, "newsession-machine-option:e2b", func() bool { return picked == machineSandbox },
 						i18n.T("newsession.machineE2b"), "", nil, func() { pick(machineSandbox) })
 				} else {
