@@ -59,9 +59,12 @@ async function desktop(context: BrowserContext, A: string): Promise<void> {
   await unfold(page, 0)
 
   await unfold(page, 1)
-  await version(page, 1).getByText("Ship the rate limiter first").waitFor()
-  const shown = await version(page, 1).innerText()
-  check("opening a version shows the lines it changed", shown.includes("Ship the login fix first."), shown)
+  const shown = () => version(page, 1).innerText()
+  const changed = await until(async () => {
+    const text = await shown()
+    return text.includes("Ship the rate limiter first") && text.includes("Ship the login fix first.")
+  })
+  check("opening a version shows the lines it changed", changed, await shown())
   await page.waitForTimeout(400)
   await shoot(page, "history-desktop")
 
