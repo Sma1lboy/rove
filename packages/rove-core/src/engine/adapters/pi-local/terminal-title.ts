@@ -1,4 +1,4 @@
-const OMP_SPINNER_FRAMES: readonly string[] = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"]
+const OMP_SPINNER_FRAMES: readonly string[] = [...new Set("⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏⢰⣠⣄⡆○◔◑◕●⠁⠂⠄⠠⠐⠈\\|/")]
 
 const BRAND = "π"
 
