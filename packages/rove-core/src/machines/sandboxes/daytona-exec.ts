@@ -217,7 +217,11 @@ export async function runPiped(apiKey: string, base: string, affinity: string, c
         await postInput(apiKey, base, sessionId, commandId, line)
       } catch (err) {
         if (settled) return
-        if (err instanceof DaytonaApiError && (err.status === 404 || err.status === 410)) return
+        if (
+          err instanceof DaytonaApiError &&
+          (err.status === 404 || err.status === 410 || /failed to open input pipe/i.test(err.message))
+        )
+          return
         inputFailed = true
         void fail(new Error(`sending input to the sandbox failed: ${errorText(err)}`))
       }

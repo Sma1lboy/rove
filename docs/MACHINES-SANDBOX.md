@@ -42,6 +42,8 @@ E2B sandboxes install Rove `next` through the E2B image and ambient tooling. Day
 
 Daytona's default egress reaches `registry.npmjs.org`, `github.com`, `api.github.com`, `bun.sh`, `api.anthropic.com`, `api.openai.com`, `openrouter.ai` and `api.deepseek.com`; it does not reach `rove.run`, `example.com` or `www.google.com`, and some optional downloads (for example browser binaries) may fail. Errors name the failing step instead of hiding it.
 
+Daytona mounts `/tmp` as noexec, so Rove creates `$HOME/.rove/tmp` and runs session commands, piped commands and PTY shells with `TMPDIR` pointing there. Piped stdin, stdout and stderr are passed through as raw bytes, and a piped command's exit code is preserved.
+
 In the web composer, pick **New E2B sandbox** or **New Daytona sandbox** from the machine chip, or close a sandbox from the Machines dialog. Start session there returns at once: the session waits under **Starting** at the top of the session list, its page shows each step (opening the sandbox, installing Rove, cloning), and the composer is free for the next session. When it is ready the row becomes the session and the first message goes in. A start that fails stays there with the reason, **Retry** and **Remove**; **Remove** closes a sandbox it opened.
 
 ## Provider differences

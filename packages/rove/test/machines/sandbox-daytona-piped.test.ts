@@ -2,7 +2,7 @@ import { spawn } from "node:child_process"
 import { type IncomingMessage, type ServerResponse, createServer } from "node:http"
 import { fileURLToPath } from "node:url"
 import { describe, expect, test } from "vitest"
-import { WebSocketServer } from "ws"
+import { type WebSocket, WebSocketServer } from "ws"
 
 const ROVE_DIR = fileURLToPath(new URL("../..", import.meta.url))
 const EXIT_MARKER = /__ROVE_EXIT_[0-9a-f]+__/
@@ -24,11 +24,38 @@ function respond(res: ServerResponse, status: number, body: unknown = {}) {
   res.end(JSON.stringify(body))
 }
 
-async function startFakeToolbox(mode: "binary" | "inputFailure") {
+async function startFakeToolbox(mode: "binary" | "inputFailure" | "inputGone") {
   const requests: RecordedRequest[] = []
   const markers = new Map<string, string>()
   const inputs: string[] = []
   let expectedStdout = Buffer.alloc(0)
+  let sendAfterInput: (() => void) | null = null
+  let inputGoneRejected = false
+  const sendBinary = (ws: WebSocket, marker: string) => {
+    const markerBytes = Buffer.from(marker, "ascii")
+    const high = Buffer.from(Array.from({ length: 256 }, (_, index) => index))
+    const fakeMarker = Buffer.from(`${marker}not-digits\n`, "ascii")
+    expectedStdout = Buffer.concat([high, fakeMarker])
+    const stderrBytes = Buffer.from([0x00, 0x01, 0x02, 0x02, 0x80, 0xff, 0x0a])
+    const frames = [
+      Buffer.from([0x01]),
+      Buffer.from([0x01, 0x01]),
+      high.subarray(0, 87),
+      Buffer.from([0x02, 0x02]),
+      Buffer.from([0x02]),
+      stderrBytes.subarray(0, 3),
+      stderrBytes.subarray(3),
+      Buffer.from([0x01]),
+      Buffer.from([0x01, 0x01]),
+      high.subarray(87),
+      fakeMarker.subarray(0, 23),
+      fakeMarker.subarray(23),
+      markerBytes.subarray(0, 9),
+      markerBytes.subarray(9),
+      Buffer.from("7\n", "ascii"),
+    ]
+    for (const frame of frames) ws.send(frame)
+  }
   const server = createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://127.0.0.1")
     const method = req.method ?? "GET"
@@ -53,6 +80,16 @@ async function startFakeToolbox(mode: "binary" | "inputFailure") {
       inputs.push(Buffer.from(data.trim(), "base64").toString("utf8"))
       if (mode === "inputFailure") {
         respond(res, 500, { message: "injected input failure" })
+        return
+      }
+      if (mode === "inputGone") {
+        inputGoneRejected = true
+        respond(res, 500, {
+          message:
+            "internal server error: failed to open input pipe: open /home/daytona/.daytona/sessions/s/input.pipe: no such file or directory",
+        })
+        sendAfterInput?.()
+        sendAfterInput = null
         return
       }
       respond(res, 200)
@@ -84,29 +121,12 @@ async function startFakeToolbox(mode: "binary" | "inputFailure") {
       return
     }
     if (mode === "inputFailure") return
-    const markerBytes = Buffer.from(marker, "ascii")
-    const high = Buffer.from(Array.from({ length: 256 }, (_, index) => index))
-    const fakeMarker = Buffer.from(`${marker}not-digits\n`, "ascii")
-    expectedStdout = Buffer.concat([high, fakeMarker])
-    const stderrBytes = Buffer.from([0x00, 0x01, 0x02, 0x02, 0x80, 0xff, 0x0a])
-    const frames = [
-      Buffer.from([0x01]),
-      Buffer.from([0x01, 0x01]),
-      high.subarray(0, 87),
-      Buffer.from([0x02, 0x02]),
-      Buffer.from([0x02]),
-      stderrBytes.subarray(0, 3),
-      stderrBytes.subarray(3),
-      Buffer.from([0x01]),
-      Buffer.from([0x01, 0x01]),
-      high.subarray(87),
-      fakeMarker.subarray(0, 23),
-      fakeMarker.subarray(23),
-      markerBytes.subarray(0, 9),
-      markerBytes.subarray(9),
-      Buffer.from("7\n", "ascii"),
-    ]
-    for (const frame of frames) ws.send(frame)
+    if (mode === "inputGone") {
+      if (inputGoneRejected) sendBinary(ws, marker)
+      else sendAfterInput = () => sendBinary(ws, marker)
+      return
+    }
+    sendBinary(ws, marker)
   })
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
   const address = server.address()
@@ -189,6 +209,21 @@ describe("Daytona piped execution", () => {
         (request) => request.method === "POST" && request.url.endsWith("/input"),
       )
       expect(inputRequests.length).toBe(1)
+      expect(toolbox.requests.some((request) => request.method === "DELETE")).toBe(true)
+    } finally {
+      await toolbox.close()
+    }
+  })
+
+  test("keeps the exit code when the input pipe is gone because the command already finished", async () => {
+    const toolbox = await startFakeToolbox("inputGone")
+    try {
+      const { result } = runChild(toolbox.base, "open")
+      const { code, stdout, stderr } = await result
+      expect(code).toBe(7)
+      expect(stdout.equals(toolbox.expectedStdout)).toBe(true)
+      expect(stderr.equals(toolbox.expectedStderr)).toBe(true)
+      expect(toolbox.requests.some((request) => request.method === "POST" && request.url.endsWith("/input"))).toBe(true)
       expect(toolbox.requests.some((request) => request.method === "DELETE")).toBe(true)
     } finally {
       await toolbox.close()
