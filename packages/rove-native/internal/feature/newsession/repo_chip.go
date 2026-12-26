@@ -627,8 +627,6 @@ func adoptOptions(ns *session, query string) []repoOption {
 func (ns *session) adoptWorktree(repo, path, branch string, close func()) {
 	ns.clearError()
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
-		defer cancel()
 		args := map[string]any{"repo": repo, "worktreePath": path, "ifExists": "return"}
 		if branch != "" {
 			args["branch"] = branch
