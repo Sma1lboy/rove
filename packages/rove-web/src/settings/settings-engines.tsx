@@ -77,12 +77,13 @@ export function EnginesSection({ model }: { model: AppModel }) {
   const listed = value?.engines.filter(isListed)
   const engines = listed && (order ? order.flatMap((id) => listed.find((e) => e.id === id) ?? []) : listed)
   const ids = engines?.map((e) => e.id) ?? []
-  const run: Run = (op, args = {}) =>
+  const run: Run = (op, args = {}, onDone) =>
     void client
       .request(op, args)
       .then(() => {
         load()
         engineIconsChanged()
+        onDone?.()
       })
       .catch((e) => toast(errorText(e), "error"))
   const { settle } = useDropSettle(value, () => setOrder(null))
@@ -257,10 +258,7 @@ function EngineDetail(props: { id: string; engine: EngineSetting; icon: EngineIc
               label={ts("engines.launchCommandTitle", { name: e.name })}
               placeholder={ts("engines.commandPlaceholder")}
               onCancel={() => setEditing(false)}
-              onSave={(command) => {
-                run("engine.setCommand", { id: e.id, command })
-                setEditing(false)
-              }}
+              onSave={(command) => run("engine.setCommand", { id: e.id, command }, () => setEditing(false))}
             />
           ) : (
             <>
@@ -303,10 +301,7 @@ function EngineDetail(props: { id: string; engine: EngineSetting; icon: EngineIc
                   label={t("settings.engines.profileName")}
                   placeholder={t("settings.engines.profileNamePlaceholder")}
                   onCancel={() => setAdding(false)}
-                  onSave={(name) => {
-                    run("engine.profile.save", { id: e.id, name })
-                    setAdding(false)
-                  }}
+                  onSave={(name) => run("engine.profile.save", { id: e.id, name }, () => setAdding(false))}
                 />
               ) : (
                 <Button variant="link" onClick={() => setAdding(true)}>
@@ -321,10 +316,7 @@ function EngineDetail(props: { id: string; engine: EngineSetting; icon: EngineIc
         <EngineRename
           name={e.name}
           onCancel={() => setRenaming(false)}
-          onSave={(name) => {
-            run("engine.rename", { id: e.id, name })
-            setRenaming(false)
-          }}
+          onSave={(name) => run("engine.rename", { id: e.id, name }, () => setRenaming(false))}
         />
       ) : e.custom || e.customized ? (
         <div className={ENG_ACTIONS}>

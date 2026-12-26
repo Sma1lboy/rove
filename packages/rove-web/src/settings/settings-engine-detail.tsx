@@ -40,7 +40,7 @@ export interface EngineSetting {
   readonly profiles?: readonly { readonly name: string; readonly description: string }[]
 }
 
-export type Run = (op: string, args?: Record<string, unknown>) => void
+export type Run = (op: string, args?: Record<string, unknown>, onDone?: () => void) => void
 
 export function health(e: EngineSetting) {
   return engineHealth({
