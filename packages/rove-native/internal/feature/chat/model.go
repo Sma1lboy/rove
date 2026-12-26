@@ -198,6 +198,7 @@ func New(app *state.App) *Model {
 		themeGen:     ui.NewSignal(0),
 		subBackoff:   []time.Duration{500 * time.Millisecond, time.Second, 2 * time.Second, 4 * time.Second, 8 * time.Second},
 	}
+	m.md.CodeBlock = m.codeBlock
 	m.setMarkdownTheme()
 	app.Client.On("transcript.update", func(raw json.RawMessage) {
 		var ev bridge.TranscriptUpdate
@@ -244,17 +245,46 @@ func toolsEqual(a, b []Tool) bool {
 
 func chatMarkdownTheme(p theme.Palettes) *markdown.Theme {
 	th := theme.MarkdownTheme(p.Light, p.Dark)
-	th.FontSize = 13
+	th.FontSize = 14
 	th.LineHeight = 1.5
-	th.CodeSize = 12.0 / 13.0
-	th.InlineCodeSize = 12.0 / 13.0
+	th.CodeLineHeight = 1.45
+	th.CodeSize = 13.0 / 14.0
+	th.InlineCodeSize = 13.0 / 14.0
+	th.InlineCodePadding = 4.0 / 14.0
+	th.Text = st.LightDark(p.Light.Ink, p.Dark.Ink)
+	th.Strong = th.Text
+	th.Muted = st.LightDark(p.Light.LineActive, p.Dark.LineActive)
+	th.Link = st.LightDark(p.Light.Accent, p.Dark.Accent)
+	th.QuoteText = st.LightDark(p.Light.Muted, p.Dark.Muted)
+	th.StrongWeight = st.Bold
+	th.LinkWeight = 0
+	th.LinkUnderline = true
+	th.BlockSpacing = 8.0 / 14.0
+	th.ItemSpacing = 2.0 / 14.0
+	th.ListIndent = 24.0 / 14.0
+	th.TableBorder = st.LightDark(p.Light.Line, p.Dark.Line)
+	th.TableHeader = st.LightDark(p.Light.Inset, p.Dark.Inset)
+	th.TableCellPadding = [2]float32{8.0 / 14.0, 2.0 / 14.0}
+	th.CodeBackground = st.LightDark(p.Light.Inset, p.Dark.Inset)
+	th.CodeBlockBackground = th.CodeBackground
+	th.CodeBlockBorder = th.TableBorder
+	th.CodeBlockPadding = 8.0 / 14.0
+	th.CodeBlockRadius = 6
+	sizes := [6]float32{1.17, 1.17, 1, 0.83, 0.67, 0.67}
 	for i := range th.Headings {
-		th.Headings[i].Size = 1
+		th.Headings[i].Size = sizes[i]
 		th.Headings[i].Weight = st.Semibold
+		th.Headings[i].Color = th.Text
 		th.Headings[i].Rule = false
-		th.Headings[i].Top = 0.9
-		th.Headings[i].Bottom = 0.55
+		th.Headings[i].Top = 12.0 / 14.0
+		th.Headings[i].Bottom = 8.0 / 14.0
 	}
+	ink := st.LightDark(p.Light.Ink, p.Dark.Ink)
+	cc := &markdown.CodeColors{Text: ink}
+	for i := range cc.Tokens {
+		cc.Tokens[i] = markdown.TokenStyle{Color: ink}
+	}
+	th.CodeColors = cc
 	return th
 }
 
@@ -1549,7 +1579,6 @@ func (m *Model) finishSend(s *session, p *Entry, text, prompt, once string, atta
 	p.Reason = reason
 	p.once = nextOnce
 	p.Unsent.Set(UnsentState{Failed: true, Uncertain: uncertain, Reason: reason})
-	m.restoreFailedDraft(s, text, attachments)
 	m.rebuild(s)
 	m.publish(s)
 }

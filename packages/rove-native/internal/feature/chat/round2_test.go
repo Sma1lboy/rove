@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -54,8 +55,8 @@ func TestFailedSendStaysInTranscriptWithRetryEditRemove(t *testing.T) {
 		t.Fatalf("failed entry not kept: len=%d %+v", len(entries), entries)
 	}
 	failedKey := entries[0].Key
-	if got := m.Draft.Peek(); got != "hello" {
-		t.Fatalf("draft after failure = %q, want hello", got)
+	if got := m.Draft.Peek(); got != "" {
+		t.Fatalf("draft after failure = %q, want empty", got)
 	}
 	tt := ui.NewTester(func() { view(app, m, false) }, 900, 700)
 	tt.Frame()
@@ -141,6 +142,7 @@ func TestUnsentEditAndRemove(t *testing.T) {
 	})
 	t.Run("remove clears entry and keeps draft", func(t *testing.T) {
 		app, m, _ := newFailed(t)
+		m.Draft.Set("typed later")
 		tt := ui.NewTester(func() { view(app, m, false) }, 900, 700)
 		tt.Frame()
 		if err := tt.Click(i18n.T("chat.remove")); err != nil {
@@ -149,10 +151,56 @@ func TestUnsentEditAndRemove(t *testing.T) {
 		if len(m.Entries.Peek()) != 0 {
 			t.Fatalf("failed entry stayed after remove: %+v", m.Entries.Peek())
 		}
-		if got := m.Draft.Peek(); got != "hello" {
-			t.Fatalf("draft after remove = %q, want hello", got)
+		if got := m.Draft.Peek(); got != "typed later" {
+			t.Fatalf("draft after remove = %q, want typed later", got)
 		}
 	})
+}
+
+func TestUnsentResendLeavesComposerDraftAlone(t *testing.T) {
+	i18n.Set("zh")
+	app := testApp()
+	app.Selected.Set("t1")
+	m := New(app)
+	m.Select("t1")
+	blockSubscribe(t, m, nil)
+	m.applyRead(historyOf())
+	app.Conn.Set(state.Conn{Status: state.Open})
+	posts := make(chan func(), 8)
+	m.post = func(fn func()) { posts <- fn }
+	calls := 0
+	m.sendOnce = func(id, text, once string) (bridge.SendReply, error) {
+		calls++
+		if calls == 1 {
+			return bridge.SendReply{}, &bridge.APIError{Code: "UNCONFIRMED", Message: "may have arrived"}
+		}
+		return bridge.SendReply{Delivered: true}, nil
+	}
+	m.Draft.Set("hello")
+	m.Send()
+	fn := waitCh(t, posts, "send result")
+	fn()
+	if got := m.Draft.Peek(); got != "" {
+		t.Fatalf("draft after failure = %q, want empty", got)
+	}
+	entries := m.Entries.Peek()
+	if len(entries) != 1 || !entries[0].Failed {
+		t.Fatalf("failed entry not kept: %+v", entries)
+	}
+	m.Draft.Set("typed while failed")
+	tt := ui.NewTester(func() { view(app, m, false) }, 900, 700)
+	tt.Frame()
+	if err := tt.Click(i18n.T("chat.resend")); err != nil {
+		t.Fatalf("resend not clickable: %v", err)
+	}
+	if got := m.Draft.Peek(); got != "typed while failed" {
+		t.Fatalf("draft changed during resend = %q", got)
+	}
+	fn = waitCh(t, posts, "retry result")
+	fn()
+	if got := m.Draft.Peek(); got != "typed while failed" {
+		t.Fatalf("draft after resend = %q, want typed while failed", got)
+	}
 }
 
 func TestUncertainUnsentClearsWhenUserMessageArrives(t *testing.T) {
@@ -422,6 +470,98 @@ func TestQuestionChangedSendReturnsToDraft(t *testing.T) {
 	}
 	if got := m.Draft.Peek(); got != "hello" {
 		t.Fatalf("draft after changed question = %q", got)
+	}
+}
+
+func TestConsecutiveToolCallsFoldAndStayTight(t *testing.T) {
+	i18n.Set("zh")
+	app := testApp()
+	app.Selected.Set("t1")
+	m := New(app)
+	m.Select("t1")
+	blockSubscribe(t, m, nil)
+	msgs := []bridge.RawMessage{
+		blockMsg("user", 0, "", bridge.RawBlock{Type: "text", Text: "go"}),
+		blockMsg("assistant", 1, "",
+			bridge.RawBlock{Type: "tool_call", CallID: "c1", Name: "Bash", Input: json.RawMessage(`{"command":"git status"}`)},
+		),
+		blockMsg("assistant", 2, "",
+			bridge.RawBlock{Type: "tool_call", CallID: "c2", Name: "Bash", Input: json.RawMessage(`{"command":"ls -la"}`)},
+		),
+		blockMsg("assistant", 3, "",
+			bridge.RawBlock{Type: "tool_call", CallID: "c3", Name: "Read", Input: json.RawMessage(`{"file_path":"/repo/a.go"}`)},
+		),
+		blockMsg("assistant", 4, "",
+			bridge.RawBlock{Type: "tool_call", CallID: "c4", Name: "Grep", Input: json.RawMessage(`{"pattern":"needle"}`)},
+		),
+		blockMsg("assistant", 5, "",
+			bridge.RawBlock{Type: "tool_call", CallID: "c5", Name: "Read", Input: json.RawMessage(`{"file_path":"/repo/b.go"}`)},
+		),
+		blockMsg("user", 6, "",
+			bridge.RawBlock{Type: "tool_result", CallID: "c1", Output: json.RawMessage(`"clean"`)},
+			bridge.RawBlock{Type: "tool_result", CallID: "c2", Output: json.RawMessage(`"boom"`), IsError: true},
+			bridge.RawBlock{Type: "tool_result", CallID: "c3", Output: json.RawMessage(`"ok"`)},
+			bridge.RawBlock{Type: "tool_result", CallID: "c4", Output: json.RawMessage(`"ok"`)},
+			bridge.RawBlock{Type: "tool_result", CallID: "c5", Output: json.RawMessage(`"ok"`)},
+		),
+	}
+	m.applyRead(bridge.TranscriptRead{
+		Source:  "history",
+		History: &bridge.History{Messages: msgs, FirstIndex: 0},
+	})
+	tt := ui.NewTester(func() { view(app, m, false) }, 900, 700)
+	tt.Frame()
+	texts := strings.Join(tt.Texts(), " | ")
+	if !strings.Contains(texts, "5 次工具调用") || !strings.Contains(texts, "1 次失败") {
+		t.Fatalf("tool run not folded with failure count: %q", texts)
+	}
+	if strings.Contains(texts, "git status") {
+		t.Fatalf("folded tool rows visible before opening: %q", texts)
+	}
+	if err := tt.Click("5 次工具调用"); err != nil {
+		t.Fatalf("fold not clickable: %v", err)
+	}
+	tt.Frame()
+	first, ok := tt.Find("git status")
+	if !ok {
+		t.Fatalf("first tool row missing after open: %q", tt.Texts())
+	}
+	second, ok := tt.Find("ls -la")
+	if !ok {
+		t.Fatalf("second tool row missing after open: %q", tt.Texts())
+	}
+	if gap := second.Y - first.Y; gap < 24 || gap > 32 {
+		t.Fatalf("consecutive tool row stride = %.1f, want tight 28-30", gap)
+	}
+}
+
+func TestCodeBlockHasNoLanguageHeaderAndCopies(t *testing.T) {
+	i18n.Set("zh")
+	app := testApp()
+	app.Selected.Set("t1")
+	m := New(app)
+	m.Select("t1")
+	blockSubscribe(t, m, nil)
+	m.applyRead(historyOf(textMessage("assistant", 0, "```ts\nexport const x = 1\n```")))
+	tt := ui.NewTester(func() { view(app, m, false) }, 800, 500)
+	tt.Frame()
+	for _, tx := range tt.Texts() {
+		if strings.TrimSpace(tx) == "ts" {
+			t.Fatalf("code block language header shown: %q", tt.Texts())
+		}
+	}
+	rect, ok := tt.Find("export const x = 1")
+	if !ok {
+		t.Fatalf("code text missing: %q", tt.Texts())
+	}
+	tt.MoveTo(ui.Point{X: rect.X + rect.W/2, Y: rect.Y + rect.H/2})
+	tt.Frame()
+	if err := tt.Click(i18n.T("chat.copyCode")); err != nil {
+		t.Fatalf("copy button not clickable: %v", err)
+	}
+	tt.Frame()
+	if got := tt.Clipboard(); !strings.Contains(got, "export const x = 1") {
+		t.Fatalf("clipboard = %q", got)
 	}
 }
 

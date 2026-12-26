@@ -314,6 +314,11 @@ func threadList(app *state.App, m *Model) {
 				s.Padding(12, 12, 16, 12), s.Gap(16),
 			).FollowEnd().FollowAnimation(ui.Smooth)
 			previous = list
+			app.HoldPlace = func() {
+				if list != nil && list.Valid() {
+					list.HoldPlace()
+				}
+			}
 			if preserve {
 				list.ScrollTo(first, s.Start)
 			}
@@ -357,7 +362,7 @@ func entryRow(app *state.App, m *Model, e *Entry) {
 				s.Background(func() s.Color { return app.Palette.Get().Inset }),
 			).Children(func() {
 				ui.Text(e.Text).Selectable().Style(
-					s.FontSize(13), s.LineHeight(1.5),
+					s.FontSize(14), s.LineHeight(1.5),
 					s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 				)
 			})
@@ -380,7 +385,7 @@ func entryRow(app *state.App, m *Model, e *Entry) {
 			)
 		})
 	default:
-		ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Gap(4)).Children(func() {
 			ui.Show(func() bool { return e.Thought.Get() != "" }, func() {
 				thinkingRow(app, e)
 			}, func() {})
@@ -431,6 +436,11 @@ func firstLine(text string) string {
 
 func thinkingRow(app *state.App, e *Entry) {
 	open := ui.NewSignal(false)
+	ui.Watch(open.Get, func(v, prev bool) {
+		if v != prev && app.HoldPlace != nil {
+			app.HoldPlace()
+		}
+	})
 	co := ui.CollapsibleBase(open)
 	co.Trigger.Key("chat-thinking:"+e.Key).Label(func() string { return i18n.T("chat.thinking") }).Style(
 		s.Width(s.Fill), s.MinHeight(24), s.Gap(6), s.Align(s.Center), s.Padding(0),
@@ -530,17 +540,24 @@ func toolsSection(app *state.App, m *Model, e *Entry) {
 			return
 		}
 		folded := foldedSteps(len(tools), toolTail(m, e))
-		if folded > 0 {
-			toolsFold(app, m, e, tools[:folded], folded < len(tools))
-		}
-		for _, t := range tools[folded:] {
-			renderToolItem(app, m, t)
-		}
+		ui.Column().Style(s.Width(s.Fill), s.Gap(2)).Children(func() {
+			if folded > 0 {
+				toolsFold(app, m, e, tools[:folded], folded < len(tools))
+			}
+			for _, t := range tools[folded:] {
+				renderToolItem(app, m, t)
+			}
+		})
 	})
 }
 
 func toolsFold(app *state.App, m *Model, e *Entry, tools []Tool, earlier bool) {
 	open := ui.NewSignal(false)
+	ui.Watch(open.Get, func(v, prev bool) {
+		if v != prev && app.HoldPlace != nil {
+			app.HoldPlace()
+		}
+	})
 	bad := 0
 	for _, t := range tools {
 		if t.Failed && !t.Declined {

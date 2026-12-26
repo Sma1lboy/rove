@@ -78,6 +78,8 @@ var zh = map[string]string{
 	"chat.askFailed":         "没发出去：%s",
 	"chat.askNotOpen":        "这个问题已经关了",
 	"chat.liveUnavailable":   "实时状态不可用：%s",
+	"chat.copyCode":          "复制代码",
+	"chat.copyDone":          "已复制",
 }
 
 var en = map[string]string{
@@ -152,4 +154,6 @@ var en = map[string]string{
 	"chat.askFailed":         "Couldn't send: %s",
 	"chat.askNotOpen":        "That question is no longer open",
 	"chat.liveUnavailable":   "Live status unavailable: %s",
+	"chat.copyCode":          "Copy code",
+	"chat.copyDone":          "Copied",
 }
