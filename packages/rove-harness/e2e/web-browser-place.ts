@@ -426,7 +426,15 @@ async function run(viewport: Viewport, lacks: Lacks, url: string, A: string, B: 
         window.dispatchEvent(new Event("wheel"))
         ;(s ? document.querySelector(s) : document.scrollingElement)?.scrollTo({ top: 2500, behavior: "instant" })
       }, sel)
-      await page.waitForTimeout(300)
+      const appHasThePlace = () =>
+        page.waitForFunction(
+          (file) =>
+            Object.entries(JSON.parse(localStorage.getItem("rove.web.filePlaces") ?? "{}") as Record<string, object>).some(
+              ([key, place]) => key.endsWith(file) && Object.values(place).some(([top]) => top === 2500),
+            ),
+          `\0${path}`,
+        )
+      await appHasThePlace()
       const before = await read()
       await reload(B)
       for (let i = 0; i < 60 && (await read()) !== before; i++) await page.waitForTimeout(50)
