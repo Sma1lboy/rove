@@ -2,8 +2,9 @@ package files
 
 import (
 	"fmt"
-	"github.com/egoist/mygo"
 	"strings"
+
+	"github.com/egoist/mygo"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -82,14 +83,18 @@ func togglePanel(id string) func(*state.App) {
 	}
 }
 
-func viewFiles(app *state.App, _ *feature.Registry) {
+func viewFiles(app *state.App, r *feature.Registry) {
 	lastApp = app
-	view(app, modelFor(app), panelFiles)
+	m := modelFor(app)
+	m.reg = r
+	view(app, m, panelFiles)
 }
 
-func viewChanges(app *state.App, _ *feature.Registry) {
+func viewChanges(app *state.App, r *feature.Registry) {
 	lastApp = app
-	view(app, modelFor(app), panelChanges)
+	m := modelFor(app)
+	m.reg = r
+	view(app, m, panelChanges)
 }
 
 func view(app *state.App, m *Model, kind panelKind) {
@@ -216,6 +221,17 @@ func filesTreeColumn(app *state.App, m *Model, sess *session) {
 			}, func() {
 				searchList(app, m, sess)
 			}, func() {
+				if m.reg != nil {
+					for _, sec := range m.reg.FilesSections() {
+						section := sec
+						ui.Show(func() bool {
+							sess.rev.Get()
+							return sess.query.Peek() == "" && !(sess.searchOpen && len(sess.recent) > 0)
+						}, func() {
+							section.View(app, sess.id)
+						}, func() {})
+					}
+				}
 				filesChangesStrip(app, m, sess)
 				filesHead(app, m, sess, focusSearch)
 				ui.Show(func() bool { sess.rev.Get(); return sess.treeOpen }, func() {
@@ -670,30 +686,37 @@ func contentView(app *state.App, m *Model, sess *session) {
 		}, func() {})
 		ui.Show(func() bool {
 			sess.rev.Get()
-			return c == nil || (c.loading && !c.ready)
+			return c != nil && c.preview != nil && (c.mode == modePreview || c.mode < 0)
 		}, func() {
-			pendingRows(app, 6, 28, 8, 12, 8, 12)
+			contentDynamic(app, m, sess, c)
 		}, func() {
-			ui.Show(func() bool { sess.rev.Get(); return !c.ready && c.errMsg != "" }, func() {
-				errorRow(app, func() string { sess.rev.Get(); return couldNotRead(app, c.errMsg) },
-					func() { m.reloadContentNow(sess) }, "files-content-retry", 12, 8, 12, 8, true)
+			ui.Show(func() bool {
+				sess.rev.Get()
+				return c == nil || (c.loading && !c.ready)
 			}, func() {
-				ui.Show(func() bool { sess.rev.Get(); return c.ready && c.kind == contentError }, func() {
-					errorRow(app, func() string {
-						sess.rev.Get()
-						if c.decodeErr {
-							return i18n.T("files.imageDecode")
-						}
-						return couldNotRead(app, c.errMsg)
-					}, func() { m.reloadContentNow(sess) }, "files-content-retry", 12, 8, 12, 8, true)
+				pendingRows(app, 6, 28, 8, 12, 8, 12)
+			}, func() {
+				ui.Show(func() bool { sess.rev.Get(); return !c.ready && c.errMsg != "" }, func() {
+					errorRow(app, func() string { sess.rev.Get(); return couldNotRead(app, c.errMsg) },
+						func() { m.reloadContentNow(sess) }, "files-content-retry", 12, 8, 12, 8, true)
 				}, func() {
-					ui.Show(func() bool { sess.rev.Get(); return c.ready && c.kind == contentHint }, func() {
-						placeholderLine(app, func() string {
+					ui.Show(func() bool { sess.rev.Get(); return c.ready && c.kind == contentError }, func() {
+						errorRow(app, func() string {
 							sess.rev.Get()
-							return hintText(c.hint)
-						})
+							if c.decodeErr {
+								return i18n.T("files.imageDecode")
+							}
+							return couldNotRead(app, c.errMsg)
+						}, func() { m.reloadContentNow(sess) }, "files-content-retry", 12, 8, 12, 8, true)
 					}, func() {
-						contentDynamic(app, m, sess, c)
+						ui.Show(func() bool { sess.rev.Get(); return c.ready && c.kind == contentHint }, func() {
+							placeholderLine(app, func() string {
+								sess.rev.Get()
+								return hintText(c.hint)
+							})
+						}, func() {
+							contentDynamic(app, m, sess, c)
+						})
 					})
 				})
 			})
@@ -720,6 +743,9 @@ func contentDynamic(app *state.App, m *Model, sess *session, c *fileContent) {
 	sz := typeScale(app)
 	ui.DynamicOn(func() string {
 		sess.rev.Get()
+		if c.preview != nil && (c.mode == modePreview || c.mode < 0) {
+			return "artifact|" + c.path
+		}
 		switch c.kind {
 		case contentText:
 			return "text|" + c.path
@@ -737,6 +763,12 @@ func contentDynamic(app *state.App, m *Model, sess *session, c *fileContent) {
 			return "none"
 		}
 	}, func(key string) {
+		if strings.HasPrefix(key, "artifact|") {
+			if c.preview != nil {
+				c.preview.View(app, sess.id, c.path)
+			}
+			return
+		}
 		switch {
 		case c.kind == contentText || key == "md-src|"+c.path || key == "md-edit|"+c.path:
 			m.editorView(sess, c)

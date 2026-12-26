@@ -7,6 +7,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -56,7 +57,7 @@ func mcpCard(app *state.App, m *model, flash bool, example func()) ui.Element {
 		if v.Err != "" {
 			ui.Column().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
 				errorLine(app, v.Err)
-				secondaryButton(app, "mcp-retry", func() string { return i18n.T("connectors.retry") }, nil, m.loadMCP)
+				kit.Button(app, kit.ButtonProps{Key: "mcp-retry", Label: func() string { return i18n.T("connectors.retry") }, OnClick: m.loadMCP})
 			})
 		}
 		if !v.Loaded && v.Err == "" {
@@ -74,7 +75,7 @@ func mcpCard(app *state.App, m *model, flash bool, example func()) ui.Element {
 			disabled := func() bool { return v.Busy }
 			ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
 				ui.Text(i18n.T("connectors.mcpMode")).Style(
-					s.FontSize(typeScale(app).Meta), s.FontWeight(s.Medium),
+					s.FontSize(kit.Type(app).Meta), s.FontWeight(s.Medium),
 					s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 				)
 				sel := ui.SelectNamed(m.MCPMode, func() []string {
@@ -95,7 +96,7 @@ func mcpCard(app *state.App, m *model, flash bool, example func()) ui.Element {
 				endpoint := mcpEndpoint(status)
 				ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Gap(8), s.Align(s.Center)).Children(func() {
 					ui.Text(i18n.T("connectors.mcpEndpoint")).Style(
-						s.Width(132), s.NoShrink(true), s.FontSize(typeScale(app).Meta),
+						s.Width(132), s.NoShrink(true), s.FontSize(kit.Type(app).Meta),
 						s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 					)
 					monoText(app, endpoint)
@@ -108,18 +109,18 @@ func mcpCard(app *state.App, m *model, flash bool, example func()) ui.Element {
 				}
 				ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Gap(8), s.Align(s.Center)).Children(func() {
 					ui.Text(i18n.T("connectors.mcpToken")).Style(
-						s.Width(132), s.NoShrink(true), s.FontSize(typeScale(app).Meta),
+						s.Width(132), s.NoShrink(true), s.FontSize(kit.Type(app).Meta),
 						s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 					)
 					monoText(app, shown)
 					if token != "" {
-						secondaryButton(app, "mcp-hide-token", func() string { return i18n.T("connectors.mcpHideToken") }, disabled, m.mcpHideToken)
+						kit.Button(app, kit.ButtonProps{Key: "mcp-hide-token", Label: func() string { return i18n.T("connectors.mcpHideToken") }, Disabled: disabled, OnClick: m.mcpHideToken})
 					} else {
-						secondaryButton(app, "mcp-show-token", func() string { return i18n.T("connectors.mcpShowToken") }, disabled, m.mcpFetchToken)
+						kit.Button(app, kit.ButtonProps{Key: "mcp-show-token", Label: func() string { return i18n.T("connectors.mcpShowToken") }, Disabled: disabled, OnClick: m.mcpFetchToken})
 					}
-					dangerButton(app, "mcp-rotate", func() string { return i18n.T("connectors.mcpRotate") }, disabled, func() {
+					kit.Button(app, kit.ButtonProps{Key: "mcp-rotate", Label: func() string { return i18n.T("connectors.mcpRotate") }, Tone: kit.DangerQuiet, Disabled: disabled, OnClick: func() {
 						m.updateMCP(func(s *mcpView) { s.ConfirmRotate = true; s.Error = "" })
-					})
+					}})
 				})
 				if v.ConfirmRotate {
 					confirmBlock(app, "mcp-rotate-confirm", i18n.T("connectors.mcpRotateBody"),
@@ -130,7 +131,7 @@ func mcpCard(app *state.App, m *model, flash bool, example func()) ui.Element {
 			cmd := stdioCommand(status)
 			ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Gap(8), s.Align(s.Center)).Children(func() {
 				ui.Text(i18n.T("connectors.mcpStdio")).Style(
-					s.Width(132), s.NoShrink(true), s.FontSize(typeScale(app).Meta),
+					s.Width(132), s.NoShrink(true), s.FontSize(kit.Type(app).Meta),
 					s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 				)
 				monoText(app, cmd)
@@ -138,10 +139,10 @@ func mcpCard(app *state.App, m *model, flash bool, example func()) ui.Element {
 			})
 			ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Gap(8), s.Align(s.Center)).Children(func() {
 				ui.Text(i18n.T("connectors.mcpSnippet")).Style(
-					s.Width(132), s.NoShrink(true), s.FontSize(typeScale(app).Meta),
+					s.Width(132), s.NoShrink(true), s.FontSize(kit.Type(app).Meta),
 					s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 				)
-				secondaryButton(app, "mcp-copy-config", func() string { return i18n.T("connectors.mcpCopyConfig") }, disabled, m.mcpCopyConfig)
+				kit.Button(app, kit.ButtonProps{Key: "mcp-copy-config", Label: func() string { return i18n.T("connectors.mcpCopyConfig") }, Disabled: disabled, OnClick: m.mcpCopyConfig})
 			})
 			if status.LastError != nil && *status.LastError != "" {
 				errorLine(app, *status.LastError)

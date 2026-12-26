@@ -12,6 +12,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/icons"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 
@@ -276,7 +277,7 @@ func quotaSection(app *state.App, m *Model) {
 						).OnClick(func() { m.SetShow(p) }).Key(key).Role(ui.RoleButton).
 							Label(func() string { return i18nT(labelKey) }).Children(func() {
 							ui.Text(func() string { return i18nT(labelKey) }).Style(
-								s.FontSize(typeScale(app).Meta), s.SingleLine(true),
+								s.FontSize(kit.Type(app).Meta), s.SingleLine(true),
 								s.TextColor(func() s.Color {
 									if active {
 										return app.Palette.Get().Paper
@@ -423,7 +424,7 @@ func quotaCard(app *state.App, m *Model, g GroupView, show string, masked bool) 
 	).Children(func() {
 		ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center)).Children(func() {
 			ui.Text(strings.ToUpper(g.Vendor)).Style(
-				s.FontSize(typeScale(app).Meta), s.FontWeight(s.Semibold), s.Grow(1), s.SingleLine(true),
+				s.FontSize(kit.Type(app).Meta), s.FontWeight(s.Semibold), s.Grow(1), s.SingleLine(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 			)
 			tags := []string{}
@@ -435,14 +436,14 @@ func quotaCard(app *state.App, m *Model, g GroupView, show string, masked bool) 
 			}
 			if len(tags) > 0 {
 				ui.Text(strings.Join(tags, " · ")).Style(
-					s.FontSize(typeScale(app).Meta), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+					s.FontSize(kit.Type(app).Meta), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 				)
 			}
 		})
 		if read > 1 && len(labels) > 0 {
 			ui.Row().Style(s.Width(s.Fill), s.Gap(10), s.Align(s.Center)).Children(func() {
 				ui.Text(fill("usage.allAccounts", "count", strconv.Itoa(read))).Style(
-					s.FontSize(typeScale(app).Meta), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+					s.FontSize(kit.Type(app).Meta), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 				)
 				ui.Row().Style(s.Grow(1), s.Justify(s.End), s.Gap(8)).Children(func() {
 					for _, label := range labels {
@@ -483,7 +484,7 @@ func quotaCard(app *state.App, m *Model, g GroupView, show string, masked bool) 
 						chevronIcon(app, open, 12)
 						ui.Row().Style(s.Grow(1), s.MinWidth(0), s.Gap(6), s.Align(s.Center), s.Wrap(true)).Children(func() {
 							ui.Text(func() string { return accountName(r, masked) }).Style(
-								s.FontSize(typeScale(app).Meta), s.SingleLine(true),
+								s.FontSize(kit.Type(app).Meta), s.SingleLine(true),
 								s.TextColor(func() s.Color {
 									if r.Active {
 										return app.Palette.Get().Ink
@@ -493,12 +494,12 @@ func quotaCard(app *state.App, m *Model, g GroupView, show string, masked bool) 
 							)
 							if r.Active {
 								ui.Text(func() string { return i18nT("usage.inUse") }).Style(
-									s.FontSize(typeScale(app).Meta), s.TextColor(func() s.Color { return app.Palette.Get().Success }),
+									s.FontSize(kit.Type(app).Meta), s.TextColor(func() s.Color { return app.Palette.Get().Success }),
 								)
 							}
 							if tags := accountTags(r, g.Via == "magpie"); tags != "" {
 								ui.Text(tags).Style(
-									s.FontSize(typeScale(app).Meta), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+									s.FontSize(kit.Type(app).Meta), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 								)
 							}
 						})
@@ -507,7 +508,7 @@ func quotaCard(app *state.App, m *Model, g GroupView, show string, masked bool) 
 							ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
 								if tight != nil {
 									ui.Text(tight.Label+" "+tight.PercentText).Style(
-										s.FontSize(typeScale(app).Meta), s.SingleLine(true),
+										s.FontSize(kit.Type(app).Meta), s.SingleLine(true),
 										s.TextColor(func() s.Color { return quotaToneColor(app.Palette.Get(), tight.Tone, true) }),
 									)
 								}
@@ -528,16 +529,16 @@ func quotaCard(app *state.App, m *Model, g GroupView, show string, masked bool) 
 			if moreOpen {
 				label = i18nT("usage.accountsFewer")
 			}
-			linkButton(app, "usage-more-accounts:"+g.Vendor, func() string { return label }, func() { m.ToggleFold("quota:more:" + g.Vendor) }, app.Palette.Get().Accent)
+			kit.Link(app, "usage-more-accounts:"+g.Vendor, func() string { return label }, func() { m.ToggleFold("quota:more:" + g.Vendor) })
 		}
 		if len(spent) > 0 && len(rows) > 1 {
 			key := "usage.atFull"
 			if spentOpen {
 				key = "usage.atFullHide"
 			}
-			linkButton(app, "usage-spent:"+g.Vendor, func() string { return fill(key, "count", strconv.Itoa(len(spent))) }, func() {
+			kit.Link(app, "usage-spent:"+g.Vendor, func() string { return fill(key, "count", strconv.Itoa(len(spent))) }, func() {
 				m.ToggleFold("quota:spent:" + g.Vendor)
-			}, app.Palette.Get().Accent)
+			})
 		}
 	})
 }
@@ -666,7 +667,7 @@ func quotaCell(app *state.App, label string, view *WindowView) {
 	width := float32(78)
 	ui.Row().Style(s.Width(width), s.Gap(4), s.Align(s.Center)).Children(func() {
 		ui.Text(label).Style(
-			s.FontSize(typeScale(app).Meta), s.SingleLine(true), s.Grow(1),
+			s.FontSize(kit.Type(app).Meta), s.SingleLine(true), s.Grow(1),
 			s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 		)
 		ui.Box().Style(s.Width(28), s.Height(3)).Children(func() {
@@ -678,7 +679,7 @@ func quotaCell(app *state.App, label string, view *WindowView) {
 			})
 		})
 		ui.Text(view.PercentText).Style(
-			s.FontSize(typeScale(app).Meta), s.SingleLine(true),
+			s.FontSize(kit.Type(app).Meta), s.SingleLine(true),
 			s.TextColor(func() s.Color { return quotaToneColor(app.Palette.Get(), view.Tone, true) }),
 		)
 	})
@@ -698,7 +699,7 @@ func quotaWindows(app *state.App, r AccountView, inset bool) {
 	).Children(func() {
 		if r.Error != "" {
 			ui.Text(func() string { return i18nT("usage.readFailedHint") }).Style(
-				s.FontSize(typeScale(app).Meta), s.Wrap(true), s.TextColor(func() s.Color { return app.Palette.Get().Error }),
+				s.FontSize(kit.Type(app).Meta), s.Wrap(true), s.TextColor(func() s.Color { return app.Palette.Get().Error }),
 			)
 		}
 		for _, w := range r.Windows {
@@ -706,12 +707,12 @@ func quotaWindows(app *state.App, r AccountView, inset bool) {
 			ui.Column().Style(s.Width(s.Fill), s.Gap(2)).Children(func() {
 				ui.Row().Style(s.Width(s.Fill), s.Gap(10), s.Align(s.Center)).Children(func() {
 					ui.Text(win.Label).Style(
-						s.FontSize(typeScale(app).Meta), s.Width(110), s.SingleLine(true),
+						s.FontSize(kit.Type(app).Meta), s.Width(110), s.SingleLine(true),
 						s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 					)
 					usageTrack(app, win, 3)
 					ui.Text(win.PercentText).Style(
-						s.FontSize(typeScale(app).Meta), s.Width(44), s.SingleLine(true),
+						s.FontSize(kit.Type(app).Meta), s.Width(44), s.SingleLine(true),
 						s.TextColor(func() s.Color { return quotaToneColor(app.Palette.Get(), win.Tone, true) }),
 					)
 				})
@@ -721,13 +722,13 @@ func quotaWindows(app *state.App, r AccountView, inset bool) {
 					})
 					ui.Text(func() string {
 						return fillT("usage.resets", "time", txt, "until", untilText(*win.ResetsAt-now))
-					}).Style(s.FontSize(typeScale(app).Meta), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }))
+					}).Style(s.FontSize(kit.Type(app).Meta), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }))
 				}
 				if win.Percent < 100 {
 					if at, ok := runwayFull(win.Raw, now); ok {
 						ui.Text(func() string {
 							return fillT("usage.full", "time", paceText(at, now))
-						}).Style(s.FontSize(typeScale(app).Meta), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }))
+						}).Style(s.FontSize(kit.Type(app).Meta), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }))
 					}
 				}
 			})
