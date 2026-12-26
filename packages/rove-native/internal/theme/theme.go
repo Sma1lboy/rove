@@ -319,6 +319,7 @@ func MyGoTheme(p Palette) *ui.Theme {
 		InverseText:        p.Ink,
 		Radius:             8,
 		FontSize:           13,
+		Font:               SansFont,
 		Spacing:            4,
 	}
 }

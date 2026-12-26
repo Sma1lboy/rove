@@ -104,6 +104,9 @@ func TestFullShellBuilds(t *testing.T) {
 	if !tt.HasText("One") {
 		t.Fatalf("session title missing from full shell: %q", tt.Texts())
 	}
+	if _, ok := tt.Find(i18n.Peek("files.panelTitle")); !ok {
+		t.Error("session page has no panel buttons")
+	}
 	if u := tt.Untracked(); len(u) > 0 {
 		t.Errorf("untracked reads: %v", u)
 	}

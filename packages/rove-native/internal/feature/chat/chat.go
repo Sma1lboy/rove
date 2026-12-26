@@ -21,15 +21,6 @@ import (
 	"rove-native/internal/theme"
 )
 
-func Register(r *feature.Registry) {
-	r.AddPage(feature.Page{
-		ID:    "chat",
-		Title: func() string { return i18n.T("chat.pageTitle") },
-		Icon:  "message",
-		View:  View,
-	})
-}
-
 var (
 	modelsMu sync.Mutex
 	models   = map[*state.App]*Model{}
