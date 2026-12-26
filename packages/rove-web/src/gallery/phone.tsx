@@ -288,7 +288,10 @@ function PhonePieces() {
                   initial={name}
                   saveLabel="Save"
                   cancelLabel="Cancel"
-                  onCommit={setName}
+                  onCommit={(next) => {
+                    setName(next)
+                    return true
+                  }}
                   onDone={() => setEditing(false)}
                 />
               ) : (
