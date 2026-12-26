@@ -136,7 +136,17 @@ export function addWebWalks({ touched, job, bun, harness, site, add }) {
   )
     walks.push(walk("web chat open", "e2e/web-chat-open.ts"))
   if (
-    touched.some((f) => /rove-web\/src\/(editor\/|gallery\/documents|ui\/controls\/rich-text)|e2e\/(web-)?rich/.test(f))
+    touched.some((f) =>
+      /rove-ui\/src\/chat-composer\.|rove-web\/src\/(ui\/chat\/term-composer|terminal\/composer\/term-composer|bots\/bot-group-composer)|e2e\/web-composer-still/.test(
+        f,
+      ),
+    )
+  )
+    walks.push(walk("web composer still", "e2e/web-composer-still.ts"))
+  if (
+    touched.some((f) =>
+      /rove-web\/src\/(editor\/|gallery\/documents|ui\/controls\/rich-text)|e2e\/(web-)?rich/.test(f),
+    )
   )
     walks.push(
       walk("web rich editor", "e2e/web-rich-editor.ts"),

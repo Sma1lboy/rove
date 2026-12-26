@@ -46,6 +46,7 @@ const SEND_TONE = {
   stop: "bg-accent text-foreground hover:bg-selected disabled:opacity-60",
 } as const
 const SEND_ICON = "motion-safe:animate-pop-in"
+type SendFace = "send" | "stop" | "dots"
 
 export function SendOrStop(props: {
   stops: boolean
@@ -55,6 +56,10 @@ export function SendOrStop(props: {
   stopLabel: string
   onStop: () => void
 }) {
+  const face: SendFace = props.stops ? "stop" : props.ready && props.busy ? "dots" : "send"
+  const last = useRef({ face, swapped: false })
+  if (last.current.face !== face) last.current = { face, swapped: true }
+  const pop = last.current.swapped ? SEND_ICON : ""
   if (props.stops)
     return (
       <button
@@ -65,7 +70,7 @@ export function SendOrStop(props: {
         disabled={props.busy}
         onClick={props.onStop}
       >
-        <Icon key="stop" name="stop" size="md" className={SEND_ICON} />
+        <Icon key="stop" name="stop" size="md" className={pop} />
       </button>
     )
   return (
@@ -76,7 +81,7 @@ export function SendOrStop(props: {
       aria-label={props.sendLabel}
       disabled={!props.ready || props.busy}
     >
-      {props.ready && props.busy ? <Dots /> : <Icon key="send" name="arrow-up" size="md" className={SEND_ICON} />}
+      {face === "dots" ? <Dots /> : <Icon key="send" name="arrow-up" size="md" className={pop} />}
     </button>
   )
 }
