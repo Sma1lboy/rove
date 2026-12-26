@@ -364,29 +364,24 @@ describe("a workspace on another machine", () => {
     const bench = fakeClaudeBench()
     const link = scratch()
     writeFileSync(join(link, REMOTE_WORKSPACE_FILE), JSON.stringify({ machine: "deck", taskId: "T", path: "/remote" }))
-    claudeRemoteWorkspaceArgv(["claude"], link, roveSpawnForTest(), () => [])
-    const launch = buildEngineSessionLaunch({
-      task: { id: "T", kind: "dir", vendor: "claude", repo: link },
-      worktreePath: link,
-      shell: "/bin/zsh",
-      argv: [
+    const wired = claudeRemoteWorkspaceArgv(
+      [
         "fake-claude-wrapper",
         "--dangerously-skip-permissions",
         "--settings",
         '{"skipDangerousModePermissionPrompt":true}',
       ],
-      promptIntent: { kind: "explicit", prompt: "say hi" },
-      protocolGates: { status: () => false, notes: () => false, dispatcher: () => false },
-    })
-    claudeRemoteWorkspaceArgv(["claude"], link, roveSpawnForTest(), () => [])
-    const launched = spawnSync(launch.command[0]!, launch.command.slice(1), {
+      link,
+      roveSpawnForTest(),
+      () => [],
+    )
+    const launched = spawnSync(wired[0]!, [...wired.slice(1), "say hi"], {
       cwd: link,
       env: {
         ...process.env,
         HOME: bench.home,
-        PATH: `${bench.bin}:${dirname(process.execPath)}:${process.env.PATH ?? ""}`,
+        PATH: `${join(link, "bin")}:${bench.bin}:${dirname(process.execPath)}:${process.env.PATH ?? ""}`,
         FAKE_CLAUDE_OUT: bench.out,
-        __rove_shell_session: "1",
       },
       encoding: "utf8",
       timeout: 30_000,
