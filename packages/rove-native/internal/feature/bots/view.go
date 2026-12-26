@@ -12,6 +12,7 @@ import (
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -58,7 +59,7 @@ func View(app *state.App, _ *feature.Registry) {
 				loaded := m.Loaded.Get()
 				errText := m.LoadErr.Get()
 				if !loaded {
-					emptyState(app, i18n.T("bots.loading"), errText, func() { go m.refresh() })
+					kit.Empty(app, kit.EmptyProps{Message: i18n.T("bots.loading"), Error: errText, Retry: func() { go m.refresh() }, Key: "bots-retry"})
 					return
 				}
 				if m.NewForm.Get() {
@@ -80,23 +81,6 @@ func View(app *state.App, _ *feature.Registry) {
 				directoryView(app, m)
 			})
 		})
-	})
-}
-
-func emptyState(app *state.App, message, errText string, retry func()) {
-	ui.Column().Style(
-		s.Grow(1), s.Width(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Gap(10), s.Padding(40),
-	).Children(func() {
-		ui.Text(message).Style(s.FontSize(13), s.TextColor(func() s.Color { return app.Palette.Get().Muted }))
-		if errText != "" {
-			ui.Text(errText).Style(
-				s.FontSize(12), s.MaxWidth(480), s.TextAlign(s.Center),
-				s.TextColor(func() s.Color { return app.Palette.Get().Warning }),
-			)
-		}
-		if retry != nil {
-			ui.Button(func() string { return i18n.T("bots.retry") }).Key("bots-retry").OnClick(retry)
-		}
 	})
 }
 
@@ -127,12 +111,12 @@ func directoryView(app *state.App, m *Model) {
 			tab := m.Tab.Get()
 			if tab == "groups" {
 				can := countCanGroup(m.Payload.Peek()) >= 2
-				pill(app, "bots-new-group", i18n.T("bots.newGroup"), true, func() bool { return !can }, func() {
+				kit.Button(app, kit.ButtonProps{Key: "bots-new-group", Label: kit.Fixed(i18n.T("bots.newGroup")), Tone: kit.Primary, Disabled: func() bool { return !can }, OnClick: func() {
 					m.OpenGroupForm("")
-				})
+				}})
 				return
 			}
-			pill(app, "bots-new", i18n.T("bots.fresh"), true, nil, func() { m.OpenNewForm() })
+			kit.Button(app, kit.ButtonProps{Key: "bots-new", Label: kit.Fixed(i18n.T("bots.fresh")), Tone: kit.Primary, OnClick: func() { m.OpenNewForm() }})
 		})
 	})
 	ui.Dynamic(func() {
@@ -183,7 +167,7 @@ func directoryView(app *state.App, m *Model) {
 						if dir.Term != "" {
 							msg = i18n.T("bots.noMatch")
 						}
-						emptyState(app, msg, "", nil)
+						kit.Empty(app, kit.EmptyProps{Message: msg})
 						return
 					}
 					now := float64(time.Now().UnixMilli())
@@ -297,9 +281,9 @@ func botRow(app *state.App, m *Model, task Task, archived bool, now float64) {
 			)
 		})
 		if archived {
-			pill(app, "bots-unarchive:"+task.ID, i18n.T("bots.show"), false, func() bool {
+			kit.Button(app, kit.ButtonProps{Key: "bots-unarchive:" + task.ID, Label: kit.Fixed(i18n.T("bots.show")), Disabled: func() bool {
 				return m.BusyPeek("unarchive:" + task.ID)
-			}, func() { m.UnarchiveBot(task.ID) })
+			}, OnClick: func() { m.UnarchiveBot(task.ID) }})
 		} else {
 			icons.Icon("chevron-right").Style(s.Width(15), s.Height(15), s.TextColor(app.Palette.Get().Subtle))
 		}
@@ -308,14 +292,14 @@ func botRow(app *state.App, m *Model, task Task, archived bool, now float64) {
 
 func botDetailView(app *state.App, m *Model, id string) {
 	if _, ok := m.botByID(id); !ok {
-		emptyState(app, i18n.T("bots.gone"), "", func() { m.SelectBot("") })
+		kit.Empty(app, kit.EmptyProps{Message: i18n.T("bots.gone"), Retry: func() { m.SelectBot("") }, Key: "bots-retry"})
 		return
 	}
 	ui.Row().Style(
 		s.Width(s.Fill), s.MinHeight(54), s.Padding(10, 24), s.Gap(8), s.Align(s.Center),
 		s.BorderWidth(0, 0, 1, 0), s.BorderColor(app.Palette.Get().LineFaint),
 	).Children(func() {
-		iconButton(app, "bots-back", "chevron-left", i18n.T("bots.back"), nil, func() { m.SelectBot("") })
+		kit.IconButton(app, kit.IconButtonProps{Key: "bots-back", Icon: "chevron-left", Label: kit.Fixed(i18n.T("bots.back")), OnClick: func() { m.SelectBot("") }})
 		ui.Text(func() string {
 			_ = m.Payload.Get()
 			if bot, ok := m.botByID(id); ok {
@@ -326,7 +310,7 @@ func botDetailView(app *state.App, m *Model, id string) {
 			s.FontSize(14), s.FontWeight(s.Medium), s.Grow(1), s.SingleLine(true),
 			s.TextColor(app.Palette.Get().Ink),
 		)
-		pill(app, "bots-chat-open", i18n.T("bots.openChat"), true, nil, func() { m.app.Select(id) })
+		kit.Button(app, kit.ButtonProps{Key: "bots-chat-open", Label: kit.Fixed(i18n.T("bots.openChat")), Tone: kit.Primary, OnClick: func() { m.app.Select(id) }})
 	})
 	ui.ScrollView().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
 		ui.Row().Style(s.Width(s.Fill), s.Justify(s.Center)).Children(func() {
@@ -364,7 +348,7 @@ func botDetailView(app *state.App, m *Model, id string) {
 							ui.Text(fmt.Sprintf(i18n.T("bots.needsYouCount"), curAsks)).Style(
 								s.FontSize(13), s.Grow(1), s.TextColor(app.Palette.Get().Ink),
 							)
-							linkButton(app, "bots-go-inbox", i18n.T("bots.openInbox"), func() {
+							kit.Link(app, "bots-go-inbox", kit.Fixed(i18n.T("bots.openInbox")), func() {
 								m.app.InboxBot.Set(cur.ID)
 								m.app.Page.Set("inbox")
 							})
@@ -408,32 +392,32 @@ func detailHero(app *state.App, m *Model, bot Task, asks int) {
 		})
 	})
 	ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Wrap(true), s.Align(s.Center)).Children(func() {
-		pill(app, "bots-conv-new", i18n.T("bots.newConversation"), false, nil, func() { m.OpenNewConv(bot) })
-		pill(app, "bots-rename", i18n.T("bots.rename"), false, nil, func() { m.StartRename(bot) })
+		kit.Button(app, kit.ButtonProps{Key: "bots-conv-new", Label: kit.Fixed(i18n.T("bots.newConversation")), OnClick: func() { m.OpenNewConv(bot) }})
+		kit.Button(app, kit.ButtonProps{Key: "bots-rename", Label: kit.Fixed(i18n.T("bots.rename")), OnClick: func() { m.StartRename(bot) }})
 		lookOpen := m.LookOpen.Peek()
-		pill(app, "bots-look", i18n.T("bots.faceEdit"), lookOpen, nil, func() {
+		kit.Button(app, kit.ButtonProps{Key: "bots-look", Label: kit.Fixed(i18n.T("bots.faceEdit")), Tone: kit.PrimaryIf(lookOpen), OnClick: func() {
 			m.LookOpen.Set(!lookOpen)
-		})
+		}})
 		filesOpen := m.FilesOpen.Peek()
-		pill(app, "bots-files", i18n.T("bots.files"), filesOpen, nil, func() {
+		kit.Button(app, kit.ButtonProps{Key: "bots-files", Label: kit.Fixed(i18n.T("bots.files")), Tone: kit.PrimaryIf(filesOpen), OnClick: func() {
 			open := !filesOpen
 			m.FilesOpen.Set(open)
 			if open {
 				m.FileEdit.Set("")
 				m.LoadFiles(bot.ID)
 			}
-		})
+		}})
 		sessionsOpen := m.SessionsOpen.Peek()
-		pill(app, "bots-sessions", i18n.T("bots.sessions"), sessionsOpen, nil, func() {
+		kit.Button(app, kit.ButtonProps{Key: "bots-sessions", Label: kit.Fixed(i18n.T("bots.sessions")), Tone: kit.PrimaryIf(sessionsOpen), OnClick: func() {
 			open := !sessionsOpen
 			m.SessionsOpen.Set(open)
 			if open {
 				m.LoadSessions(bot.ID)
 			}
-		})
-		pill(app, "bots-delete", i18n.T("bots.delete"), false, nil, func() {
+		}})
+		kit.Button(app, kit.ButtonProps{Key: "bots-delete", Label: kit.Fixed(i18n.T("bots.delete")), OnClick: func() {
 			m.DeleteOpen.Set(!m.DeleteOpen.Peek())
-		})
+		}})
 	})
 }
 
@@ -449,10 +433,10 @@ func renameCard(app *state.App, m *Model, bot Task) {
 			func() { m.RenameBot(bot.ID) })
 		errorLine(app, m.RenameErr.Peek())
 		ui.Row().Style(s.Gap(8)).Children(func() {
-			pill(app, "bots-rename-save", i18n.T("bots.save"), true, func() bool {
+			kit.Button(app, kit.ButtonProps{Key: "bots-rename-save", Label: kit.Fixed(i18n.T("bots.save")), Tone: kit.Primary, Disabled: func() bool {
 				return strings.TrimSpace(m.RenameText.Peek()) == "" || m.BusyPeek("rename:"+bot.ID)
-			}, func() { m.RenameBot(bot.ID) })
-			linkButton(app, "bots-rename-cancel", i18n.T("bots.cancel"), func() { m.RenameOpen.Set(false) })
+			}, OnClick: func() { m.RenameBot(bot.ID) }})
+			kit.Link(app, "bots-rename-cancel", kit.Fixed(i18n.T("bots.cancel")), func() { m.RenameOpen.Set(false) })
 		})
 	})
 }
@@ -488,10 +472,10 @@ func deleteCard(app *state.App, m *Model, bot Task) {
 			s.FontSize(12), s.Wrap(true), s.TextColor(app.Palette.Get().Muted),
 		)
 		ui.Row().Style(s.Gap(8)).Children(func() {
-			pill(app, "bots-delete-confirm", i18n.T("bots.delete"), true, func() bool {
+			kit.Button(app, kit.ButtonProps{Key: "bots-delete-confirm", Label: kit.Fixed(i18n.T("bots.delete")), Tone: kit.Primary, Disabled: func() bool {
 				return m.BusyPeek("delete-bot:" + bot.ID)
-			}, func() { m.DeleteBot(bot.ID) })
-			linkButton(app, "bots-delete-cancel", i18n.T("bots.cancel"), func() { m.DeleteOpen.Set(false) })
+			}, OnClick: func() { m.DeleteBot(bot.ID) }})
+			kit.Link(app, "bots-delete-cancel", kit.Fixed(i18n.T("bots.cancel")), func() { m.DeleteOpen.Set(false) })
 		})
 	})
 }
@@ -565,19 +549,19 @@ func newConversationCard(app *state.App, m *Model, bot Task) {
 			for _, eng := range engineChoices(m, bot) {
 				e := eng
 				active := m.NewConvEngine.Peek() == e
-				pill(app, "bots-conv-engine:"+e, engineLabel(e), active, nil, func() { m.NewConvEngine.Set(e) })
+				kit.Button(app, kit.ButtonProps{Key: "bots-conv-engine:" + e, Label: kit.Fixed(engineLabel(e)), Tone: kit.PrimaryIf(active), OnClick: func() { m.NewConvEngine.Set(e) }})
 			}
 		})
 		switchRow(app, "bots-conv-bring", i18n.T("bots.conversationBring"), i18n.T("bots.conversationBringHint"), m.NewConvBring)
 		errorLine(app, m.NewConvErr.Peek())
 		ui.Row().Style(s.Gap(8)).Children(func() {
-			pill(app, "bots-conv-start", i18n.T("bots.conversationStart"), true, func() bool {
+			kit.Button(app, kit.ButtonProps{Key: "bots-conv-start", Label: kit.Fixed(i18n.T("bots.conversationStart")), Tone: kit.Primary, Disabled: func() bool {
 				return m.BusyPeek("newconv:"+bot.ID) || strings.TrimSpace(first.Get()) == ""
-			}, func() {
+			}, OnClick: func() {
 				m.NewConvText.Set(strings.TrimSpace(first.Peek()))
 				m.CreateChat(bot.ID)
-			})
-			linkButton(app, "bots-conv-cancel", i18n.T("bots.cancel"), func() { m.NewConvOpen.Set(false) })
+			}})
+			kit.Link(app, "bots-conv-cancel", kit.Fixed(i18n.T("bots.cancel")), func() { m.NewConvOpen.Set(false) })
 		})
 	})
 }
@@ -610,14 +594,14 @@ func engineSection(app *state.App, m *Model, bot Task) {
 		for _, eng := range engineChoices(m, bot) {
 			e := eng
 			active := cur == e
-			pill(app, "bots-engine:"+e, engineLabel(e), active, func() bool {
+			kit.Button(app, kit.ButtonProps{Key: "bots-engine:" + e, Label: kit.Fixed(engineLabel(e)), Tone: kit.PrimaryIf(active), Disabled: func() bool {
 				return m.BusyPeek("engine:" + bot.ID)
-			}, func() {
+			}, OnClick: func() {
 				if active {
 					return
 				}
 				m.SetEngine(bot.ID, e)
-			})
+			}})
 		}
 		if len(engineChoices(m, bot)) == 0 {
 			ui.Text(func() string { return i18n.T("bots.noEngines") }).Style(
@@ -648,7 +632,7 @@ func filesSection(app *state.App, m *Model, bot Task) {
 					s.TextColor(app.Palette.Get().Ink),
 				)
 				if !editing {
-					linkButton(app, "bots-file-edit:"+file, i18n.T("bots.edit"), func() { m.StartFileEdit(bot.ID, file) })
+					kit.Link(app, "bots-file-edit:"+file, kit.Fixed(i18n.T("bots.edit")), func() { m.StartFileEdit(bot.ID, file) })
 				}
 			})
 			if !editing {
@@ -699,21 +683,21 @@ func filesSection(app *state.App, m *Model, bot Task) {
 					})
 					ui.Row().Style(s.Gap(8), s.Wrap(true)).Children(func() {
 						if strings.HasPrefix(conflict, base) {
-							linkButton(app, "bots-file-add:"+file, i18n.T("bots.fileAddAdded"), func() {
+							kit.Link(app, "bots-file-add:"+file, kit.Fixed(i18n.T("bots.fileAddAdded")), func() {
 								m.MergeFileAdded(bot.ID, file)
 							})
 						}
-						linkButton(app, "bots-file-rebase:"+file, i18n.T("bots.fileUseLatest"), func() {
+						kit.Link(app, "bots-file-rebase:"+file, kit.Fixed(i18n.T("bots.fileUseLatest")), func() {
 							m.ReloadFileLatest(bot.ID, file)
 						})
 					})
 				})
 			}
 			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
-				pill(app, "bots-file-save:"+file, i18n.T("bots.save"), true, func() bool {
+				kit.Button(app, kit.ButtonProps{Key: "bots-file-save:" + file, Label: kit.Fixed(i18n.T("bots.save")), Tone: kit.Primary, Disabled: func() bool {
 					return m.BusyPeek("file:" + fileKey(bot.ID, file))
-				}, func() { m.SaveFile(bot.ID, file) })
-				linkButton(app, "bots-file-cancel:"+file, i18n.T("bots.cancel"), func() { m.CloseFileEdit() })
+				}, OnClick: func() { m.SaveFile(bot.ID, file) }})
+				kit.Link(app, "bots-file-cancel:"+file, kit.Fixed(i18n.T("bots.cancel")), func() { m.CloseFileEdit() })
 				if strings.TrimSpace(draftSig.Peek()) == strings.TrimSpace(base) && !hasConflict {
 					ui.Text(func() string { return i18n.T("bots.noChanges") }).Style(
 						s.FontSize(12), s.TextColor(app.Palette.Get().Subtle),
@@ -796,7 +780,7 @@ func newBotView(app *state.App, m *Model) {
 		s.Width(s.Fill), s.MinHeight(54), s.Padding(10, 24), s.Gap(8), s.Align(s.Center),
 		s.BorderWidth(0, 0, 1, 0), s.BorderColor(app.Palette.Get().LineFaint),
 	).Children(func() {
-		iconButton(app, "bots-new-back", "chevron-left", i18n.T("bots.back"), nil, func() { m.CloseNewForm() })
+		kit.IconButton(app, kit.IconButtonProps{Key: "bots-new-back", Icon: "chevron-left", Label: kit.Fixed(i18n.T("bots.back")), OnClick: func() { m.CloseNewForm() }})
 		ui.Text(func() string { return i18n.T("bots.fresh") }).Style(
 			s.FontSize(14), s.FontWeight(s.Medium), s.TextColor(app.Palette.Get().Ink),
 		)
@@ -832,7 +816,7 @@ func newBotView(app *state.App, m *Model) {
 						ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(6)).Children(func() {
 							textInput(app, m.NewName, "bots-new-name", i18n.T("bots.name"), i18n.T("bots.name"), func() {})
 							ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
-								linkButton(app, "bots-new-look", i18n.T("bots.faceEdit"), func() {
+								kit.Link(app, "bots-new-look", kit.Fixed(i18n.T("bots.faceEdit")), func() {
 									m.NewLookOpen.Set(!m.NewLookOpen.Peek())
 								})
 								ui.Text(func() string { return i18n.T("bots.ownHint") }).Style(
@@ -875,16 +859,16 @@ func newBotView(app *state.App, m *Model) {
 							for _, eng := range choices {
 								e := eng
 								active := m.NewEngine.Peek() == e
-								pill(app, "bots-new-engine:"+e, engineLabel(e), active, nil, func() { m.NewEngine.Set(e) })
+								kit.Button(app, kit.ButtonProps{Key: "bots-new-engine:" + e, Label: kit.Fixed(engineLabel(e)), Tone: kit.PrimaryIf(active), OnClick: func() { m.NewEngine.Set(e) }})
 							}
 						})
 					})
 					errorLine(app, m.NewErr.Get())
 					ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
-						pill(app, "bots-new-create", i18n.T("bots.create"), true, func() bool {
+						kit.Button(app, kit.ButtonProps{Key: "bots-new-create", Label: kit.Fixed(i18n.T("bots.create")), Tone: kit.Primary, Disabled: func() bool {
 							return m.BusyPeek("create-bot") || strings.TrimSpace(m.NewName.Get()) == ""
-						}, func() { m.CreateBot() })
-						linkButton(app, "bots-new-cancel", i18n.T("bots.cancel"), func() { m.CloseNewForm() })
+						}, OnClick: func() { m.CreateBot() }})
+						kit.Link(app, "bots-new-cancel", kit.Fixed(i18n.T("bots.cancel")), func() { m.CloseNewForm() })
 					})
 				})
 			})

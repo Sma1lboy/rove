@@ -3,7 +3,6 @@ package kanban
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"maps"
 	"sort"
 	"strings"
@@ -15,6 +14,8 @@ import (
 	"rove-native/internal/bridge"
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
+	"rove-native/internal/mods"
 	"rove-native/internal/state"
 )
 
@@ -93,9 +94,6 @@ type Model struct {
 	editing map[int]bool
 	lastErr string
 
-	ModsKnown *ui.Signal[bool]
-	ModsOn    *ui.Signal[bool]
-
 	Boards       *ui.Signal[[]Board]
 	BoardsLoaded *ui.Signal[bool]
 	Stale        *ui.Signal[bool]
@@ -112,6 +110,7 @@ type Model struct {
 	DrawerIssue   *ui.Signal[*Issue]
 	DrawerErr     *ui.Signal[string]
 	DrawerBusy    *ui.Signal[bool]
+	Uploading     *ui.Signal[int]
 	FormTitle     *ui.Signal[string]
 	FormBody      *ui.Signal[string]
 	FormStatus    *ui.Signal[string]
@@ -134,7 +133,10 @@ var (
 )
 
 func Register(r *feature.Registry) {
-	r.AddPage(feature.Page{ID: "kanban", Title: func() string { return i18n.Peek("kanban.title") }, Icon: "layout-kanban", View: View})
+	r.AddPage(feature.Page{
+		ID: "kanban", Title: func() string { return i18n.Peek("kanban.title") }, Icon: "layout-kanban", View: View,
+		Visible: func(app *state.App) bool { return mods.Installed(app, "kanban") },
+	})
 	RegisterIssues(r)
 }
 
@@ -156,8 +158,6 @@ func newModel(app *state.App) *Model {
 		post:          app.Post,
 		loading:       map[string]bool{},
 		editing:       map[int]bool{},
-		ModsKnown:     ui.NewSignal(false),
-		ModsOn:        ui.NewSignal(true),
 		Boards:        ui.NewSignalFunc([]Board(nil), nil),
 		BoardsLoaded:  ui.NewSignal(false),
 		Stale:         ui.NewSignal(false),
@@ -171,6 +171,7 @@ func newModel(app *state.App) *Model {
 		DrawerIssue:   ui.NewSignal[*Issue](nil),
 		DrawerErr:     ui.NewSignal(""),
 		DrawerBusy:    ui.NewSignal(false),
+		Uploading:     ui.NewSignal(0),
 		FormTitle:     ui.NewSignal(""),
 		FormBody:      ui.NewSignal(""),
 		FormStatus:    ui.NewSignal("open"),
@@ -195,7 +196,6 @@ func newModel(app *state.App) *Model {
 }
 
 func (m *Model) Enter() {
-	m.loadMods()
 	m.loadEngines()
 	m.loadBoards()
 	m.StartPoll()
@@ -222,25 +222,6 @@ func (m *Model) StartPoll() {
 			m.loadBoards()
 		}
 	}()
-}
-
-func errorText(err error) string {
-	if err == nil {
-		return ""
-	}
-	var apiErr *bridge.APIError
-	if errors.As(err, &apiErr) {
-		if apiErr.Message != "" {
-			if apiErr.Code != "" {
-				return apiErr.Code + ": " + apiErr.Message
-			}
-			return apiErr.Message
-		}
-		if apiErr.Code != "" {
-			return apiErr.Code
-		}
-	}
-	return err.Error()
 }
 
 func (m *Model) do(ctx context.Context, op string, args any, out any) error {
@@ -280,33 +261,6 @@ func (m *Model) releaseIssue(id int) {
 	m.mu.Lock()
 	delete(m.editing, id)
 	m.mu.Unlock()
-}
-
-func (m *Model) loadMods() {
-	if !m.begin("mods") {
-		return
-	}
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-		defer cancel()
-		var reply BuiltinModsReply
-		err := m.do(ctx, "builtinMods.list", map[string]any{}, &reply)
-		m.end("mods")
-		if err != nil {
-			return
-		}
-		on := true
-		for _, mod := range reply.Mods {
-			if mod.ID == "kanban" {
-				on = mod.Installed
-				break
-			}
-		}
-		m.post(func() {
-			m.ModsOn.Set(on)
-			m.ModsKnown.Set(true)
-		})
-	}()
 }
 
 func (m *Model) loadEngines() {
@@ -369,7 +323,7 @@ func (m *Model) loadBoards() {
 		for range repos {
 			r := <-results
 			if r.err != nil {
-				boards[r.idx] = Board{RepoRoot: repos[r.idx], NextID: 1, ReadError: errorText(r.err)}
+				boards[r.idx] = Board{RepoRoot: repos[r.idx], NextID: 1, ReadError: kit.ErrorText(r.err)}
 			} else {
 				boards[r.idx] = r.board
 			}
@@ -412,7 +366,7 @@ func (m *Model) loadBoards() {
 			if key != "" && key != m.lastErr {
 				for _, b := range boards {
 					if b.ReadError != "" {
-						m.toast("error", fill("kanban.readFailedToast", "repo", baseName(b.RepoRoot), "error", b.ReadError))
+						kit.Toast(m.ctx, "error", fill("kanban.readFailedToast", "repo", baseName(b.RepoRoot), "error", b.ReadError))
 					}
 				}
 			}
@@ -656,12 +610,6 @@ func (m *Model) StatusForColumn(key string) string {
 		return "done"
 	}
 	return "open"
-}
-
-func (m *Model) toast(kind, text string) {
-	if m.ctx != nil {
-		m.ctx.AddToast(ui.Toast{Type: kind, Title: text, Timeout: 6 * time.Second})
-	}
 }
 
 func fill(key string, kv ...string) string {

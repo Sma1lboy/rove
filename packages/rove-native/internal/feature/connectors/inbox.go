@@ -8,6 +8,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -21,10 +22,10 @@ func inboxCard(app *state.App, m *model, flash bool, example func()) ui.Element 
 		}
 		ui.Row().Style(s.Wrap(true), s.Gap(8), s.Align(s.Center)).Children(func() {
 			disabled := func() bool { return v.Busy }
-			primaryButton(app, "inbox-new", func() string { return i18n.T("connectors.inboxNew") }, disabled, m.inboxNewOpen)
-			secondaryButton(app, "inbox-rotate", func() string { return i18n.T("connectors.inboxRotate") }, disabled, func() {
+			kit.Button(app, kit.ButtonProps{Key: "inbox-new", Label: func() string { return i18n.T("connectors.inboxNew") }, Tone: kit.Primary, Disabled: disabled, OnClick: m.inboxNewOpen})
+			kit.Button(app, kit.ButtonProps{Key: "inbox-rotate", Label: func() string { return i18n.T("connectors.inboxRotate") }, Disabled: disabled, OnClick: func() {
 				m.updateInbox(func(in *inboxView) { in.Confirm = "rotate"; in.Error = "" })
-			})
+			}})
 			if v.Busy {
 				noteText(app, i18n.T("connectors.refreshing"))
 			}
@@ -32,7 +33,7 @@ func inboxCard(app *state.App, m *model, flash bool, example func()) ui.Element 
 		if v.Err != "" {
 			ui.Column().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
 				errorLine(app, v.Err)
-				secondaryButton(app, "inbox-retry", func() string { return i18n.T("connectors.retry") }, nil, m.loadInbox)
+				kit.Button(app, kit.ButtonProps{Key: "inbox-retry", Label: func() string { return i18n.T("connectors.retry") }, OnClick: m.loadInbox})
 			})
 		}
 		if !v.Loaded && v.Err == "" {
@@ -51,7 +52,7 @@ func inboxCard(app *state.App, m *model, flash bool, example func()) ui.Element 
 }
 
 func inboxSecretRow(app *state.App, m *model, labelKey, key, value string) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	ui.Row().Style(s.Width(s.Fill), s.Gap(10), s.Align(s.Start)).Children(func() {
 		ui.Text(i18n.T(labelKey)).Style(
 			s.Width(100), s.NoShrink(true), s.FontSize(sz.Meta), s.LineHeight(theme.BodyLineHeight),
@@ -76,7 +77,7 @@ func inboxSecretPanel(app *state.App, m *model, created *inboxCreated) {
 		inboxSecretRow(app, m, "connectors.inboxKey", "recipient", created.Recipient)
 		inboxSecretRow(app, m, "connectors.inboxToken", "token", created.Token)
 		ui.Row().Style(s.Wrap(true), s.Gap(8), s.Align(s.Center)).Children(func() {
-			secondaryButton(app, "inbox-secret-done", func() string { return i18n.T("connectors.inboxDone") }, nil, m.inboxSecretClose)
+			kit.Button(app, kit.ButtonProps{Key: "inbox-secret-done", Label: func() string { return i18n.T("connectors.inboxDone") }, OnClick: m.inboxSecretClose})
 		})
 	})
 }
@@ -105,7 +106,7 @@ func inboxHookPanel(app *state.App, m *model, made *webhookMade) {
 		}
 		noteText(app, i18n.T(howKey))
 		noteText(app, i18n.T("connectors.hookLimits"))
-		secondaryButton(app, "inbox-hook-secret-done", func() string { return i18n.T("connectors.inboxDone") }, nil, m.inboxHookMadeClose)
+		kit.Button(app, kit.ButtonProps{Key: "inbox-hook-secret-done", Label: func() string { return i18n.T("connectors.inboxDone") }, OnClick: m.inboxHookMadeClose})
 	})
 }
 
@@ -141,7 +142,7 @@ func inboxStatusBody(app *state.App, m *model, v inboxView) {
 }
 
 func inboxTokenBlock(app *state.App, m *model, v inboxView, token inboxToken) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	name := token.Name
 	if name == "" {
 		name = token.ID
@@ -160,21 +161,21 @@ func inboxTokenBlock(app *state.App, m *model, v inboxView, token inboxToken) {
 			}
 			linkButton(app, "inbox-edit:"+token.ID, func() string { return i18n.T("connectors.edit") },
 				func() bool { return v.Busy }, func() { m.inboxEditOpen(token) })
-			moreMenu(app, "inbox-more:"+token.ID, func() string {
+			kit.MoreMenu(app, "inbox-more:"+token.ID, func() string {
 				return fill("connectors.moreFor", "name", name)
-			}, func() []menuAction {
+			}, func() []kit.MenuAction {
 				cur, ok := m.inboxToken(token.ID)
 				if !ok {
 					return nil
 				}
 				busy := m.Inbox.Peek().Busy
-				actions := make([]menuAction, 0, 2)
+				actions := make([]kit.MenuAction, 0, 2)
 				if !cur.Agent && cur.RoutineID == nil {
-					actions = append(actions, menuAction{Label: i18n.T("connectors.inboxChange"), Disabled: busy, Run: func() {
+					actions = append(actions, kit.MenuAction{Label: i18n.T("connectors.inboxChange"), Disabled: busy, Run: func() {
 						m.inboxBindOpen(cur)
 					}})
 				}
-				actions = append(actions, menuAction{Label: i18n.T("connectors.inboxRevoke"), Danger: true, Disabled: busy, Run: func() {
+				actions = append(actions, kit.MenuAction{Label: i18n.T("connectors.inboxRevoke"), Danger: true, Disabled: busy, Run: func() {
 					m.updateInbox(func(in *inboxView) { in.Confirm = "revoke:" + cur.ID; in.Error = "" })
 				}})
 				return actions
@@ -251,7 +252,7 @@ func inboxTokenBlock(app *state.App, m *model, v inboxView, token inboxToken) {
 }
 
 func inboxWebhookBlock(app *state.App, m *model, v inboxView, token inboxToken) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	busy := v.Busy
 	ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
 		if token.Webhook != nil {
@@ -288,10 +289,9 @@ func inboxWebhookBlock(app *state.App, m *model, v inboxView, token inboxToken) 
 				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 			)
 			statePill(app, i18n.T("connectors.hookState.off"), "muted")
-			primaryButton(app, "inbox-hook-on:"+token.ID, func() string { return i18n.T("connectors.hookOn") },
-				func() bool { return busy }, func() {
-					m.inboxHookOpen(token)
-				})
+			kit.Button(app, kit.ButtonProps{Key: "inbox-hook-on:" + token.ID, Label: func() string { return i18n.T("connectors.hookOn") }, Tone: kit.Primary, Disabled: func() bool { return busy }, OnClick: func() {
+				m.inboxHookOpen(token)
+			}})
 		})
 	})
 }
