@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process"
 import { readFileSync, realpathSync } from "node:fs"
 import { dirname, join, resolve } from "node:path"
 import { createInterface } from "node:readline"
-import { flagValue } from "@sma1lboy/rove-core/lib/pure/argv.ts"
+import { flagValue, switchFlag } from "@sma1lboy/rove-core/lib/pure/argv.ts"
 import { quoteShellArg } from "@sma1lboy/rove-core/lib/pure/shell-command.ts"
 import { ensureMcpForwards, machineMcp } from "@sma1lboy/rove-core/machines/remote-mcp.ts"
 import { isRemoteWorkspace, readRemoteWorkspace, rxPath } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
@@ -70,10 +70,10 @@ export function claudeGuardIssue(dir: string, args: readonly string[], cwd = pro
   if (!hasBashHook(settings)) {
     return `Rove: ${settingsPath} has no Bash remote-workspace hook; refusing to start Claude because Bash would run on this machine.`
   }
-  const separator = args.indexOf("--")
+  const separator = args.findIndex((arg) => arg === "--")
   const invoked = separator >= 0 ? args.slice(separator + 1) : args
   const argv = invoked.slice(1)
-  if (argv.some((arg) => arg === "--bare" || arg === "--bare=true")) {
+  if (switchFlag(argv, "--bare") === true) {
     return "Rove: Claude was started with --bare, which skips hooks; refusing to start Claude because Bash would run on this machine."
   }
   for (let i = 0; i < argv.length; i++) {
