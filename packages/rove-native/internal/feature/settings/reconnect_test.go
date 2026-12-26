@@ -21,12 +21,15 @@ import (
 )
 
 type testBridge struct {
-	srv   *httptest.Server
-	mu    sync.Mutex
-	prefs map[string]json.RawMessage
-	keys  []kbRow
-	conns map[*websocket.Conn]struct{}
-	opens int
+	srv     *httptest.Server
+	mu      sync.Mutex
+	prefs   map[string]json.RawMessage
+	keys    []kbRow
+	engines []engineInfo
+	ops     []string
+	tabArgs map[string]any
+	conns   map[*websocket.Conn]struct{}
+	opens   int
 }
 
 func rawPrefs(values map[string]any) map[string]json.RawMessage {
@@ -69,12 +72,19 @@ func newTestBridge(t *testing.T, prefs map[string]any) *testBridge {
 				return
 			}
 			var req struct {
-				ID int64  `json:"id"`
-				Op string `json:"op"`
+				ID   int64          `json:"id"`
+				Op   string         `json:"op"`
+				Args map[string]any `json:"args"`
 			}
 			if json.Unmarshal(data, &req) != nil {
 				return
 			}
+			b.mu.Lock()
+			b.ops = append(b.ops, req.Op)
+			if req.Op == "tab.new" {
+				b.tabArgs = req.Args
+			}
+			b.mu.Unlock()
 			var result any = map[string]any{}
 			switch req.Op {
 			case "hello":
@@ -102,6 +112,31 @@ func newTestBridge(t *testing.T, prefs map[string]any) *testBridge {
 				result = kbData{Path: "/tmp/keybindings.yaml", Exists: true, Rows: rows}
 			case "tasks.subscribe":
 				result = map[string]any{"rev": 1, "tasks": []any{}}
+			case "engines.settings":
+				b.mu.Lock()
+				engines := append([]engineInfo(nil), b.engines...)
+				b.mu.Unlock()
+				result = enginesData{Engines: engines}
+			case "engines.hooks.install":
+				b.mu.Lock()
+				for i := range b.engines {
+					if b.engines[i].Hooks != "unsupported" {
+						b.engines[i].Hooks = "installed"
+					}
+				}
+				b.mu.Unlock()
+			case "engines.hooks.uninstall":
+				b.mu.Lock()
+				for i := range b.engines {
+					if b.engines[i].Hooks != "unsupported" {
+						b.engines[i].Hooks = "not-installed"
+					}
+				}
+				b.mu.Unlock()
+			case "task.openScratch":
+				result = map[string]any{"taskId": "scratch-1"}
+			case "tab.new":
+				result = map[string]any{"tabId": "tab-1"}
 			}
 			if err := conn.WriteJSON(map[string]any{"id": req.ID, "ok": true, "result": result}); err != nil {
 				return
@@ -136,6 +171,35 @@ func (b *testBridge) drop() {
 	for _, conn := range conns {
 		conn.Close()
 	}
+}
+
+func (b *testBridge) setEngines(engines []engineInfo) {
+	b.mu.Lock()
+	b.engines = append([]engineInfo(nil), engines...)
+	b.mu.Unlock()
+}
+
+func (b *testBridge) hasOp(op string) bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	for _, got := range b.ops {
+		if got == op {
+			return true
+		}
+	}
+	return false
+}
+
+func (b *testBridge) tabType() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.tabArgs == nil {
+		return ""
+	}
+	if v, ok := b.tabArgs["type"].(string); ok {
+		return v
+	}
+	return ""
 }
 
 func (b *testBridge) openCount() int {
@@ -255,6 +319,49 @@ func TestErrorTextLocalizesNotConnected(t *testing.T) {
 	}
 	if got := errorText(fmt.Errorf("prefs.get: %w", bridge.ErrNotConnected)); got != en {
 		t.Fatalf("wrapped disconnected text = %q, want %q", got, en)
+	}
+}
+
+func TestEngineIntegrationsAndAbsentInstall(t *testing.T) {
+	b, app, m, tt := startLiveSettings(t, map[string]any{
+		"locale": "zh", "themeMode": "dark", "shell": "", "tabStrip": "never",
+	})
+	b.setEngines([]engineInfo{
+		{ID: "claude", Name: "Claude Code", Enabled: true, Binary: "claude", BinaryFound: new(true), Hooks: "not-installed", Skill: "unsupported"},
+		{ID: "gemini", Name: "Gemini CLI", Binary: "gemini", BinaryFound: new(false), Install: new("npm install -g @google/gemini-cli"), Hooks: "unsupported", Skill: "unsupported"},
+	})
+	m.section.Set("engines")
+	tt.Frame()
+	es := enginesFor(m)
+	waitSettings(t, tt, "engines load", func() bool {
+		return es.loaded.Peek() == 1 && len(es.data.Peek().Engines) == 2 && tt.HasText("安装缺失的（1）")
+	})
+
+	if err := tt.Click("安装缺失的（1）"); err != nil {
+		t.Fatalf("click hooks install: %v", err)
+	}
+	waitSettings(t, tt, "hooks install request", func() bool {
+		return b.hasOp("engines.hooks.install")
+	})
+	waitSettings(t, tt, "hooks installed data", func() bool {
+		return es.data.Peek().Engines[0].Hooks == "installed"
+	})
+	waitSettings(t, tt, "hooks up to date label", func() bool {
+		return tt.HasText("全部已是最新")
+	})
+	if err := tt.Click("全部移除（1）"); err != nil {
+		t.Fatalf("click hooks uninstall: %v", err)
+	}
+	waitSettings(t, tt, "hooks uninstall", func() bool {
+		return b.hasOp("engines.hooks.uninstall") && es.data.Peek().Engines[0].Hooks == "not-installed"
+	})
+
+	es.installCommand("npm install -g @google/gemini-cli")
+	waitSettings(t, tt, "engine install shell", func() bool {
+		return b.hasOp("task.openScratch") && b.hasOp("tab.new") && b.tabType() == "npm install -g @google/gemini-cli"
+	})
+	if got := app.Selected.Peek(); got != "scratch-1" {
+		t.Fatalf("selected task after install = %q, want scratch-1", got)
 	}
 }
 
