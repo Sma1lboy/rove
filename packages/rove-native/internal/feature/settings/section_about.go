@@ -182,9 +182,12 @@ func aboutView(app *state.App, m *model) {
 	}
 	st.daemon.ensure()
 	st.auth.ensure()
-	ui.Watch(func() authStatus { return st.auth.data.Get() }, func(a, _ authStatus) {
-		if st.mode.Peek() == "" || a.Mode != "" {
-			st.mode.Set(a.Mode)
+	ui.Watch(func() string {
+		a := st.auth.data.Get()
+		return a.Mode + "|" + strconv.FormatBool(a.HasPassword) + "|" + strconv.Itoa(a.MinPassword)
+	}, func(_, _ string) {
+		if st.mode.Peek() == "" || st.auth.data.Peek().Mode != "" {
+			st.mode.Set(st.auth.data.Peek().Mode)
 		}
 	})
 	if st.mode.Peek() == "" {
