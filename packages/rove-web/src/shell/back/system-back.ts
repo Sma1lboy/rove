@@ -24,6 +24,7 @@ const FRAMES_KEY = "roveFrames"
 const PREVIEW = '[data-kind="browser"] iframe'
 const LOOK_MS = 120
 const LOST_MS = 1000
+const LATE_MS = 3000
 const PUSH_GRACE_MS = 400
 const UA_EDGE_MS = 1000
 const UA_SETTLE_MS = 150
@@ -187,6 +188,7 @@ export function followSystemBack(): () => void {
   let wentBack = false
   let looking: ReturnType<typeof setTimeout> | undefined
   let lost: ReturnType<typeof setTimeout> | undefined
+  let lostAt = Number.NEGATIVE_INFINITY
   let lastPushAt = Number.NEGATIVE_INFINITY
   let edgeAt = Number.NEGATIVE_INFINITY
   let backBusy = false
@@ -228,6 +230,7 @@ export function followSystemBack(): () => void {
   const armLost = () => {
     clearTimeout(lost)
     lost = setTimeout(() => {
+      lostAt = performance.now()
       going = null
       settle()
     }, LOST_MS)
@@ -326,8 +329,11 @@ export function followSystemBack(): () => void {
     const raw = Reflect.get(event, "hasUAVisualTransition")
     const field = typeof raw === "boolean" ? raw : undefined
     const edgeAge = performance.now() - edgeAt
-    const own = going !== null
-    const ua = !own && (field === true || (isIOS() && edgeAge <= UA_EDGE_MS))
+    const bySystem = field === true || (isIOS() && edgeAge <= UA_EDGE_MS)
+    const late =
+      going === null && !bySystem && isNarrow() && marked() && at <= from && performance.now() - lostAt < LATE_MS
+    const own = going !== null || late
+    const ua = !own && bySystem
     console.debug("[rove] system back", {
       hasUAVisualTransition: field ?? "missing",
       derived: ua,
@@ -337,6 +343,12 @@ export function followSystemBack(): () => void {
       to: at,
     })
     wentBack = true
+    if (late) {
+      lostAt = Number.NEGATIVE_INFINITY
+      step = stepHere()
+      depth = at
+      return later()
+    }
     if (going !== null) {
       clearTimeout(lost)
       step = stepHere()

@@ -253,6 +253,42 @@ async function lateFrames(context: BrowserContext, A: string): Promise<void> {
   await leaves(page, "after a slow Back")
 }
 
+async function lateOwn(context: BrowserContext, A: string): Promise<void> {
+  for (const ms of [1500, 2600]) {
+    const page = await visit(context, A, true)
+    await toList(page)
+    await rest(page)
+    await pick(page, A, true)
+    await page.waitForTimeout(800)
+    await page.evaluate((ms) => {
+      const go = history.go
+      history.go = (by) => {
+        history.go = go
+        setTimeout(() => {
+          Reflect.set(window, "__arrived", true)
+          go.call(history, by)
+        }, ms)
+      }
+    }, ms)
+    await page.locator('[data-nav="back"]').filter({ visible: true }).last().click()
+    await until(() => onList(page))
+    await pick(page, A, true)
+    const menu = ms > 2000
+    if (menu) {
+      await page.waitForTimeout(1200)
+      await page.locator('[data-nav="view"]').filter({ visible: true }).first().click()
+      await sheet(page).first().waitFor()
+    }
+    await page.waitForFunction(() => Reflect.get(window, "__arrived"))
+    await rest(page)
+    say(`Rove's own step back, ${ms} ms late, closes nothing`, !(await onList(page)) && (await sheet(page).count()) === (menu ? 1 : 0), await place(page))
+    await back(page)
+    if (menu) say("and a press of Back right after closes the menu only", (await sheet(page).count()) === 0 && !(await onList(page)), await place(page))
+    else await staysOnList(page, "and a press of Back right after")
+    await page.close()
+  }
+}
+
 async function reload(context: BrowserContext, A: string): Promise<void> {
   const page = await visit(context, A, true)
   await page.reload()
@@ -546,6 +582,7 @@ const steps: Step[] = [
   ["fast", PHONE, fast],
   ["closing", PHONE, closing],
   ["late-frames", PHONE, lateFrames],
+  ["late-own", PHONE, lateOwn],
   ["reload", PHONE, reload],
   ["link", PHONE, link],
   ["anchors", PHONE, anchors],
