@@ -76,6 +76,28 @@ Give interactive elements stable `.Key("...")` values for automation. Add string
 - Read `app.Palette.Get()` inside the page's outer `ui.Dynamic` (or a binding) so a theme switch repaints static colours; never cache it in a package variable.
 - Page `Title` closures are called by the sidebar outside a binding: use `i18n.Peek`, not `i18n.T`, in `feature.Page.Title`. Other view-creation strings are `i18n.Peek` too, unless read inside a `ui.Text(func() string { ... })` or other binding.
 
+## Type sizes
+
+Do not write `s.FontSize(12)`, `13`, `14`, `16` (or any other size literal) in a feature. Use the shared scale from `theme.Type`, which mirrors rove-web's `--fs-shift` (`prefs.uiFontSize - 13`; default 14 gives a +1 shift):
+
+| field | rove-web token | default (uiFontSize 14) |
+|---|---|---|
+| `Meta` | `--fs-meta` (12 + shift) | 13 |
+| `Body` | `--fs-body` (13 + shift) | 14 |
+| `Title` | `--fs-title` (14 + shift) | 15 |
+| `Display` | `--fs-display` (16 + shift) | 17 |
+| `Mono` | same as `Meta` (`.mono`, `MD_CODE`, `MD_PRE` all use `--fs-meta`) | 13 |
+
+Build one per view and pass its fields to `style.FontSize`; the fields are reactive (`func() float32`), reading `app.Prefs.Get().UIFontSize` inside the binding so a settings change repaints immediately:
+
+```go
+sz := theme.Type(func() float64 { return app.Prefs.Get().UIFontSize })
+ui.Text(label).Style(s.FontSize(sz.Body), s.TextColor(func() s.Color { return app.Palette.Get().Ink }))
+ui.Text(code).Style(s.Font("monospace"), s.FontSize(sz.Mono))
+```
+
+`theme.MyGoTheme` sets the UI font cascade to `system-ui, PingFang SC`: Latin keeps the system UI font while Chinese falls back to PingFang SC, matching rove-web's CJK advances (14.28px per char at 14px). `main()` calls `theme.DisableFontSmoothing()` before anything is drawn so MyGo renders text without Core Text's font smoothing, matching rove-web's `-webkit-font-smoothing: antialiased`; do not try to re-enable smoothing per feature. `theme.MyGoTheme` keeps `FontSize: 13` because the shell owns the theme and is out of this scale's scope.
+
 ## Checks
 
 `gofmt -l .`, `go vet -p 4 ./...`, `go test -race -count=1 -p 4 ./...`, `CGO_ENABLED=0 go build -p 4 ./...`.

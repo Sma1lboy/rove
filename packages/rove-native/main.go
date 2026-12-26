@@ -14,9 +14,11 @@ import (
 	"rove-native/internal/i18n"
 	"rove-native/internal/shell"
 	"rove-native/internal/state"
+	"rove-native/internal/theme"
 )
 
 func main() {
+	theme.DisableFontSmoothing()
 	mygo.App.SetLanguages("zh", "en")
 	noFocus := os.Getenv("ROVE_NATIVE_NO_FOCUS") == "1"
 	boot, err := bridge.Bootstrap(os.Getenv)
