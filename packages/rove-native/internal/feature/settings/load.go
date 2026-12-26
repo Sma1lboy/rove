@@ -25,6 +25,9 @@ type loader[T any] struct {
 }
 
 func newLoader[T any](app *state.App, op string, args map[string]any) *loader[T] {
+	if args == nil {
+		args = map[string]any{}
+	}
 	var zero T
 	return &loader[T]{
 		app:    app,
