@@ -23,10 +23,35 @@ func testApp() *state.App {
 	}
 }
 
-func testBoardModel(app *state.App, boards []Board, request func(context.Context, string, any, any) error) *Model {
+type testPost struct {
+	mu sync.Mutex
+	q  []func()
+}
+
+func (p *testPost) post(f func()) {
+	p.mu.Lock()
+	p.q = append(p.q, f)
+	p.mu.Unlock()
+}
+
+func (p *testPost) drain() {
+	for {
+		p.mu.Lock()
+		if len(p.q) == 0 {
+			p.mu.Unlock()
+			return
+		}
+		f := p.q[0]
+		p.q = p.q[1:]
+		p.mu.Unlock()
+		f()
+	}
+}
+
+func testBoardModel(app *state.App, boards []Board, request func(context.Context, string, any, any) error, post func(func())) *Model {
 	m := &Model{
 		app:           app,
-		post:          func(f func()) { f() },
+		post:          post,
 		request:       request,
 		loading:       map[string]bool{},
 		editing:       map[int]bool{},
@@ -127,6 +152,7 @@ func TestDropIssueRollsBackAndDedupes(t *testing.T) {
 	release := make(chan struct{})
 	started := make(chan struct{}, 1)
 	var calls atomic.Int32
+	var tp testPost
 	m := testBoardModel(app, []Board{board}, func(ctx context.Context, op string, args any, out any) error {
 		if op == "issue.setStatus" {
 			calls.Add(1)
@@ -135,7 +161,7 @@ func TestDropIssueRollsBackAndDedupes(t *testing.T) {
 			return errors.New("boom")
 		}
 		return nil
-	})
+	}, tp.post)
 	m.Selected.Set(1)
 	m.DropIssue(1, "parked")
 	<-started
@@ -149,10 +175,12 @@ func TestDropIssueRollsBackAndDedupes(t *testing.T) {
 	}
 	close(release)
 	waitFor(t, func() bool {
+		tp.drain()
 		m.mu.Lock()
 		defer m.mu.Unlock()
 		return !m.editing[1]
 	})
+	tp.drain()
 	cur, _ = m.ActiveBoard()
 	if cur.Issues[0].Status != "open" || cur.Issues[0].TaskID != "" {
 		t.Fatalf("rollback = %+v", cur.Issues[0])
@@ -166,6 +194,7 @@ func TestDropLinkedToBacklogUnlinks(t *testing.T) {
 		{ID: 1, Title: "one", Status: "open", TaskID: "t1", Created: "2026-12-01"},
 	}}
 	done := make(chan string, 4)
+	var tp testPost
 	m := testBoardModel(app, []Board{board}, func(ctx context.Context, op string, args any, out any) error {
 		done <- op
 		if op == "issue.list" {
@@ -174,7 +203,7 @@ func TestDropLinkedToBacklogUnlinks(t *testing.T) {
 			}
 		}
 		return nil
-	})
+	}, tp.post)
 	m.Selected.Set(1)
 	m.DropIssue(1, "backlog")
 	first := <-done
@@ -182,10 +211,13 @@ func TestDropLinkedToBacklogUnlinks(t *testing.T) {
 		t.Fatalf("first op = %s, want issue.update", first)
 	}
 	waitFor(t, func() bool {
+		tp.drain()
 		m.mu.Lock()
-		defer m.mu.Unlock()
-		return !m.editing[1]
+		busy := m.loading["boards"] || m.editing[1]
+		m.mu.Unlock()
+		return !busy
 	})
+	tp.drain()
 }
 
 func TestDrawerCreateDedupesAndKeepsFieldsOnError(t *testing.T) {
@@ -194,6 +226,7 @@ func TestDrawerCreateDedupesAndKeepsFieldsOnError(t *testing.T) {
 	release := make(chan struct{})
 	started := make(chan struct{}, 1)
 	var calls atomic.Int32
+	var tp testPost
 	m := testBoardModel(app, []Board{board}, func(ctx context.Context, op string, args any, out any) error {
 		if op == "issue.create" {
 			calls.Add(1)
@@ -202,7 +235,7 @@ func TestDrawerCreateDedupesAndKeepsFieldsOnError(t *testing.T) {
 			return errors.New("bad")
 		}
 		return nil
-	})
+	}, tp.post)
 	m.OpenCreate()
 	m.FormTitle.Set("Fix login")
 	m.FormBody.Set("Details stay")
@@ -215,9 +248,11 @@ func TestDrawerCreateDedupesAndKeepsFieldsOnError(t *testing.T) {
 	close(release)
 	waitFor(t, func() bool {
 		m.mu.Lock()
-		defer m.mu.Unlock()
-		return !m.loading["drawer"]
+		busy := m.loading["drawer"]
+		m.mu.Unlock()
+		return !busy
 	})
+	tp.drain()
 	if !m.DrawerOpen.Peek() || m.FormTitle.Peek() != "Fix login" || m.FormBody.Peek() != "Details stay" {
 		t.Fatalf("draft lost: open=%v title=%q body=%q", m.DrawerOpen.Peek(), m.FormTitle.Peek(), m.FormBody.Peek())
 	}
@@ -294,10 +329,17 @@ func TestIssuesStartDedupesAndOpensTask(t *testing.T) {
 	}
 	close(release)
 	deadline := time.Now().Add(2 * time.Second)
-	for app.Selected.Peek() != "new-task" && time.Now().Before(deadline) {
+	for time.Now().Before(deadline) {
 		drain()
+		m.mu.Lock()
+		busy := len(m.loading) > 0
+		m.mu.Unlock()
+		if app.Selected.Peek() == "new-task" && !busy {
+			break
+		}
 		time.Sleep(time.Millisecond)
 	}
+	drain()
 	if app.Selected.Peek() != "new-task" {
 		t.Fatal("new task was not opened")
 	}

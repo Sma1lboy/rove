@@ -230,7 +230,7 @@ func composerDialog(app *state.App, m *Model) {
 			})
 		})
 		ui.Row().Style(s.Width(s.Fill), s.Justify(s.End), s.Gap(10), s.Align(s.Center)).Children(func() {
-			linkButton(app, "routines-form-cancel", i18n.T("routines.cancel"), m.CloseComposer, app.Palette.Get().Muted)
+			linkButton(app, "routines-form-cancel", i18n.Peek("routines.cancel"), m.CloseComposer, app.Palette.Get().Muted)
 			pill(app, "routines-form-submit", func() string {
 				if m.ComposerEdit.Get() != "" {
 					return i18n.T("routines.save")
@@ -669,7 +669,7 @@ func engineDialog(app *state.App, m *Model) {
 			}
 		})
 		ui.Row().Style(s.Width(s.Fill), s.Justify(s.End), s.Gap(10), s.Align(s.Center)).Children(func() {
-			linkButton(app, "routines-pick-cancel", i18n.T("routines.cancel"), func() { m.EnginePickOpen.Set(false) }, app.Palette.Get().Muted)
+			linkButton(app, "routines-pick-cancel", i18n.Peek("routines.cancel"), func() { m.EnginePickOpen.Set(false) }, app.Palette.Get().Muted)
 			pill(app, "routines-pick-save", func() string { return i18n.T("routines.save") }, true, func() bool {
 				return m.BusyKey("engine:"+m.Selected.Get()) || m.PickEngine.Get() == ""
 			}, m.SaveEngineFromPicker)
