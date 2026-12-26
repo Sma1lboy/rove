@@ -15,7 +15,6 @@ import (
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
-	"rove-native/internal/shell"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -75,14 +74,24 @@ func LookColor(p theme.Palette, look Look) s.Color {
 	}
 }
 
-func View(app *state.App, _ *feature.Registry) {
+func View(app *state.App, reg *feature.Registry) {
 	ctx := ui.Current()
-	collapsed := ui.NewSignalFunc(map[string]bool{}, maps.Equal)
+	collapsed := ui.NewSignalFunc(decodeCollapsed(loadRailFile()), maps.Equal)
 	engines := watchEngines(app)
 	faces := watchBotAvatars(app)
-	modes := modesFor(app)
+	modes := initialModes(app)
 	sortSig := ui.NewSignal(modes.sort)
 	groupSig := ui.NewSignal(modes.group)
+	userChanged := false
+	ui.OnCleanup(watchRailPrefs(app, sortSig, groupSig, &userChanged))
+	watchCollapsed(collapsed)
+	canNewSession := false
+	if reg != nil {
+		_, canNewSession = reg.Page("new-session")
+	}
+	change := func(sort SortMode, group GroupMode) {
+		changeModes(app, ctx, sortSig, groupSig, sort, group, &userChanged)
+	}
 	a := newActions(app, ctx, collapsed)
 	items := func() []Item {
 		tasks := app.Tasks.Get()
@@ -92,7 +101,7 @@ func View(app *state.App, _ *feature.Registry) {
 		ui.Box().Style(s.Height(4))
 		ui.List(items, func(it Item) string { return it.Key }, func(it Item, _ ui.ListRow) {
 			if it.Kind == KindGroup {
-				groupRow(app, it, collapsed, sortSig, groupSig)
+				groupRow(app, it, collapsed, canNewSession, change)
 				return
 			}
 			taskRow(app, ctx, it, collapsed, engines, faces, a)
@@ -134,7 +143,7 @@ func sortLabel(mode SortMode) string {
 	}
 }
 
-func groupRow(app *state.App, it Item, collapsed *ui.Signal[map[string]bool], sortSig *ui.Signal[SortMode], groupSig *ui.Signal[GroupMode]) {
+func groupRow(app *state.App, it Item, collapsed *ui.Signal[map[string]bool], canNewSession bool, change func(SortMode, GroupMode)) {
 	group := it.Group
 	hovered := ui.NewSignal(false)
 	menuOpen := ui.NewSignal(false)
@@ -211,18 +220,16 @@ func groupRow(app *state.App, it Item, collapsed *ui.Signal[map[string]bool], so
 					m.Submenu(groupLabel(GroupProject), func(m *ui.Menu) {
 						for _, mode := range groupOrder {
 							md := mode
-							m.Item(groupLabel(md)).Checked(groupSig.Get() == md).OnClick(func() {
-								groupSig.Set(md)
-								setModes(app, sortSig.Peek(), md)
+							m.Item(groupLabel(md)).Checked(modesFor(app).group == md).OnClick(func() {
+								change("", md)
 							})
 						}
 					})
 					m.Submenu(i18n.T("sessions.sortBy"), func(m *ui.Menu) {
 						for _, mode := range sortOrder {
 							md := mode
-							m.Item(sortLabel(md)).Checked(sortSig.Get() == md).OnClick(func() {
-								sortSig.Set(md)
-								setModes(app, md, groupSig.Peek())
+							m.Item(sortLabel(md)).Checked(modesFor(app).sort == md).OnClick(func() {
+								change(md, "")
 							})
 						}
 					})
@@ -231,12 +238,12 @@ func groupRow(app *state.App, it Item, collapsed *ui.Signal[map[string]bool], so
 					Tooltip(func() string { return i18n.T("sessions.viewTitle") }).Children(func() {
 					icons.Icon("filter").Style(s.Width(16), s.Height(16), s.TextColor(iconColor))
 				})
-				if it.CanAdd {
+				if it.CanAdd && canNewSession {
 					ui.Box().Style(
 						s.Width(20), s.Height(20), s.Radius(999), s.Align(s.Center), s.Justify(s.Center),
 						s.Cursor(s.CursorPointer), s.Background(hoverBg),
 						s.Opacity(visible),
-					).OnClick(func() { shell.OpenNewSession(app, it.Repo) }).
+					).OnClick(func() { app.Page.Set("new-session") }).
 						Key("group-add:" + group).Role(ui.RoleButton).
 						Label(func() string { return i18n.T("sessions.newTask") }).
 						Tooltip(func() string { return i18n.T("sessions.newTask") }).Children(func() {
@@ -475,7 +482,10 @@ func rowTitle(app *state.App, ctx *ui.Context, name func() string, namePeek func
 				mix := float32(1 - d/0.12)
 				return ink.Mix(accent, mix), true
 			})
-			next := 45 - (nowMs % 45)
+			next := 80 - (nowMs % 80)
+			if next <= 0 {
+				next = 80
+			}
 			p.RepaintAfter(time.Duration(next) * time.Millisecond)
 		})
 	}, func() {

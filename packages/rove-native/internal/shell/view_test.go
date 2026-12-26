@@ -64,10 +64,16 @@ func TestPagesPanelsCommandsAndSidebar(t *testing.T) {
 	if !tt.HasText("page-settings") || tt.HasText("page-default") {
 		t.Fatalf("page switch wrong: %q", tt.Texts())
 	}
+	if _, ok := tt.Find("Info"); ok {
+		t.Fatal("panel toggle shown outside the chat page")
+	}
 	app.Page.Set("")
 	tt.Frame()
 	if !tt.HasText("page-default") {
 		t.Fatal("empty page did not fall back to default")
+	}
+	if _, ok := tt.Find("Info"); !ok {
+		t.Fatal("panel toggle missing on the chat page")
 	}
 
 	if tt.HasText("panel-info") || tt.HasText("panel-other") {
@@ -167,6 +173,11 @@ func TestShellPagesPanelsSidebarAndLayout(t *testing.T) {
 	if err := tt.Click("page-default"); err == nil {
 		t.Fatal("inactive page is clickable")
 	}
+	if _, ok := tt.Find("Info"); ok {
+		t.Fatal("panel toggle shown outside chat page")
+	}
+	app.Page.Set("")
+	tt.Frame()
 
 	if tt.HasText("panel-info") {
 		t.Fatal("panel rendered while closed")

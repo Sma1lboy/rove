@@ -131,8 +131,9 @@ cd packages/rove && bun run scripts/dev-sandbox.ts --name native-mygo reset
   start/stop, a 60-second cap, 0.3 s minimum and a silence check before
   `voice.transcribe`; the result is inserted into the draft at the caret. It
   does not implement hold-to-talk, streaming partials (`voice.stream`),
-  `voice.send`/auto-send or resend of unsent takes. The button only appears
-  when `voice.status` reports `available`/`ready`. The bare `go build`
+  `voice.send`/auto-send or resend of unsent takes, so its tooltip says
+  "tap to start and stop" instead of rove-web's hold copy. The button only
+  appears when `voice.status` reports `available`/`ready`. The bare `go build`
   executable has no app bundle or `Info.plist`, so a packaged app must add
   `NSMicrophoneUsageDescription`; on macOS first use can prompt or be denied by
   TCC depending on how the binary is launched.

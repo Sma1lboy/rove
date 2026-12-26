@@ -293,6 +293,14 @@ func build(tasks []bridge.TaskRow, meta map[string]Meta, collapsed map[string]bo
 			b.tasks = append(b.tasks, nodes[t.ID])
 		}
 		projectLabels(order)
+		for _, b := range order {
+			if b.bots || b.ungrouped {
+				continue
+			}
+			if label := connectorGroupLabel(b); label != "" {
+				b.label = label
+			}
+		}
 		live := make([]*bucket, 0, len(order))
 		for _, b := range order {
 			for _, n := range b.tasks {

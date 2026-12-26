@@ -319,14 +319,17 @@ func (sc *composerState) stopVoice(h feature.ComposerHandle) {
 			text := strings.TrimSpace(reply.Text)
 			if text == "" {
 				switch reply.Reason {
-				case "short":
+				case "short", "too_short":
 					return
 				case "silent":
 					sc.toastError(i18n.T("composer.voiceSilent"))
 					return
+				case "too_long":
+					msg := strings.ReplaceAll(i18n.T("composer.voiceNothing"), "{reason}", i18n.T("composer.voiceReason.tooLong"))
+					sc.toastError(strings.TrimSpace(msg))
+					return
 				}
-				reason := reply.Reason
-				msg := strings.ReplaceAll(i18n.T("composer.voiceNothing"), "{reason}", reason)
+				msg := strings.ReplaceAll(i18n.T("composer.voiceNothing"), "{reason}", reply.Reason)
 				sc.toastError(strings.TrimSpace(msg))
 				return
 			}
@@ -343,6 +346,14 @@ func (sc *composerState) finishVoice() {
 	v.Phase = ""
 	v.Seconds = 0
 	sc.voiceSig.Set(v)
+}
+
+func (sc *composerState) cancelVoiceRecording() {
+	v := sc.voiceSig.Peek()
+	if v.Phase != "recording" {
+		return
+	}
+	sc.cancelVoice()
 }
 
 func (sc *composerState) cancelVoice() {
@@ -389,6 +400,7 @@ func voiceButton(app *state.App, h feature.ComposerHandle) {
 			return i18n.T("composer.voiceSay")
 		}
 		ui.Show(recording, func() {
+			loop := ui.Loop(1200*time.Millisecond, ui.Linear)
 			label := func() string {
 				return strings.ReplaceAll(i18n.T("composer.voiceStop"), "{time}", voiceClock(sc.voiceSig.Get().Seconds))
 			}
@@ -405,6 +417,17 @@ func voiceButton(app *state.App, h feature.ComposerHandle) {
 					}),
 					s.Hover(s.Background(s.Palette.SurfaceHover)),
 				).Children(func() {
+				ui.Box().Style(
+					s.Width(6), s.Height(6), s.Radius(999), s.Shrink(0),
+					s.Background(func() s.Color {
+						p := app.Palette.Get()
+						return p.Accent.Mix(p.Ink, 0.15)
+					}),
+					s.Opacity(func() float32 {
+						t := float64(loop.Get())
+						return float32(0.35 + 0.65*(1-math.Cos(2*math.Pi*t))/2)
+					}),
+				)
 				ui.Text(func() string { return voiceClock(sc.voiceSig.Get().Seconds) }).Style(
 					s.Font("monospace"), s.FontSize(12), s.FontWeight(s.Medium),
 					s.TextColor(func() s.Color {

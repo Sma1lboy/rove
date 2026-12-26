@@ -846,8 +846,11 @@ func TestAskAnswerDeduplicatesAndChecksTarget(t *testing.T) {
 	m.applyLiveUpdate(bridge.LiveUpdate{TaskID: "t1", TabID: "tab1", Live: &bridge.LiveState{Working: true, Ask: ask1}})
 	tt := ui.NewTester(func() { view(app, m, false) }, 900, 700)
 	tt.Frame()
-	if !tt.HasText("Allow Bash?") || !tt.HasText("Allow") || tt.HasText(i18n.T("chat.askSkip")) {
+	if !tt.HasText("Allow Bash?") || !tt.HasText("Allow") {
 		t.Fatalf("ask card wrong: %q", tt.Texts())
+	}
+	if _, ok := tt.Find(i18n.T("chat.askSkip")); ok {
+		t.Fatalf("deny card showed skip: %q", tt.Texts())
 	}
 	if err := tt.Click("Allow"); err != nil {
 		t.Fatalf("allow not clickable: %v", err)
@@ -885,8 +888,11 @@ func TestAskAnswerDeduplicatesAndChecksTarget(t *testing.T) {
 	}
 	m.applyLiveUpdate(bridge.LiveUpdate{TaskID: "t1", TabID: "tab1", Live: &bridge.LiveState{Working: true, Ask: ask2}})
 	tt.Frame()
-	if m.Live.Peek().AnswerPending || !tt.HasText("New question") || !tt.HasText(i18n.T("chat.askSkip")) {
+	if m.Live.Peek().AnswerPending || !tt.HasText("New question") {
 		t.Fatalf("ask-2 not reset: live=%+v texts=%q", m.Live.Peek(), tt.Texts())
+	}
+	if _, ok := tt.Find(i18n.T("chat.askSkip")); !ok {
+		t.Fatalf("ask-2 skip missing: %q", tt.Texts())
 	}
 	mu.Lock()
 	controlErr = &bridge.APIError{Code: "NOT_FOUND", Message: "gone"}

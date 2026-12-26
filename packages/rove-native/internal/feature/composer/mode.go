@@ -127,6 +127,7 @@ func (sc *composerState) applyLive(taskID, tab string, live *wireLive, at float6
 		}
 	}
 	sc.liveSig.Set(info)
+	sc.reconcileStopping()
 }
 
 func (sc *composerState) subscribeLive(taskID string) {
