@@ -43,9 +43,10 @@ type Prefs struct {
 }
 
 type App struct {
-	Client   *bridge.Client
-	Locale   string
-	StateDir string
+	Client    *bridge.Client
+	BridgeURL string
+	Locale    string
+	StateDir  string
 
 	Conn        *ui.Signal[Conn]
 	Tasks       *ui.Signal[[]bridge.TaskRow]
@@ -74,6 +75,7 @@ func New(cfg bridge.Config, localeOverride string) *App {
 	pals := theme.DefaultPalettes()
 	a := &App{
 		Client:       bridge.NewClient(cfg),
+		BridgeURL:    cfg.URL,
 		Locale:       localeOverride,
 		Conn:         ui.NewSignal(Conn{Status: Connecting}),
 		Tasks:        ui.NewSignalFunc([]bridge.TaskRow(nil), slices.Equal),
