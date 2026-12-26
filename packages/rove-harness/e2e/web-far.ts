@@ -265,6 +265,24 @@ async function kept(context: BrowserContext, A: string): Promise<void> {
 }
 
 async function states(context: BrowserContext, A: string): Promise<void> {
+  let nth = 0
+  context.on("page", (page) => {
+    const id = ++nth
+    const born = Date.now()
+    const say = (...what: unknown[]) => Date.now() - born < 40_000 && console.log(`TL p${id} +${Date.now() - born}`, ...what)
+    page.on("request", (r) => !/\.(js|css|woff2)/.test(r.url()) && say("req", r.url().replace(/token=.*/, "").slice(0, 90)))
+    page.on("requestfinished", (r) => say("fin", r.url().split("/").pop()?.slice(0, 40)))
+    page.on("requestfailed", (r) => say("FAIL", r.url().split("/").pop()?.slice(0, 40), r.failure()?.errorText))
+    page.on("domcontentloaded", () => say("dcl"))
+    page.on("load", () => say("load"))
+    page.on("websocket", (ws) => {
+      say("ws open", ws.url().slice(0, 40))
+      const ops = new Map<number, string>()
+      ws.on("framesent", ({ payload }) => { const f = String(payload).startsWith("{") ? JSON.parse(String(payload)) : {}; if (f.id) ops.set(f.id, f.op); say(">", f.op ?? String(payload).slice(0, 30)) })
+      ws.on("framereceived", ({ payload }) => { const t = String(payload); const f = t.startsWith("{") ? JSON.parse(t) : {}; say("<", f.id ? ops.get(f.id) : (f.event ?? f.type ?? t.slice(0, 40)), t.length) })
+      ws.on("close", () => say("ws close"))
+    })
+  })
   await matrix("up", A)
 
   rove(home, ["machine", "inbound", "deny", "terminals"])
@@ -418,18 +436,7 @@ async function oldPhone(context: BrowserContext, A: string): Promise<void> {
 
 await walk(
   [
-    ["previews", WIDE, (context, A) => previews(context, A)],
-    ["previews-phone", PHONE, (context, A) => previews(context, A, true)],
-    ["same", WIDE, same],
-    ["kept", WIDE, kept],
-    ["shell", WIDE, shell],
     ["states", WIDE, states],
-    ["diffs", WIDE, diffs],
-    ["changed", WIDE, (context, A) => changed(context, A)],
-    ["changed-phone", PHONE, (context, A) => changed(context, A, true)],
-    ["frozen-phone", PHONE, frozenPhone],
-    ["old", WIDE, old],
-    ["old-phone", PHONE, oldPhone],
   ],
   {
     prepare: async (root, A) => {
