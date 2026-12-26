@@ -8,6 +8,24 @@ import (
 )
 
 var paths = map[string][]string{
+	"apps":                   {"M4 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4", "M4 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4", "M14 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4", "M14 7l6 0", "M17 4l0 6"},
+	"archive":                {"M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2", "M5 8v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-10", "M10 12l4 0"},
+	"chevron-left":           {"M15 6l-6 6l6 6"},
+	"chevron-up":             {"M6 15l6 -6l6 6"},
+	"circle-dot":             {"M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0", "M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0"},
+	"copy":                   {"M7 9.667a2.667 2.667 0 0 1 2.667 -2.667h8.666a2.667 2.667 0 0 1 2.667 2.667v8.666a2.667 2.667 0 0 1 -2.667 2.667h-8.666a2.667 2.667 0 0 1 -2.667 -2.667l0 -8.666", "M4.012 16.737a2.005 2.005 0 0 1 -1.012 -1.737v-10c0 -1.1 .9 -2 2 -2h10c.75 0 1.158 .385 1.5 1"},
+	"dots":                   {"M4 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0", "M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0", "M18 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0"},
+	"external-link":          {"M12 6h-6a2 2 0 0 0 -2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2 -2v-6", "M11 13l9 -9", "M15 4h5v5"},
+	"file-diff":              {"M14 3v4a1 1 0 0 0 1 1h4", "M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2", "M12 10l0 4", "M10 12l4 0", "M10 17l4 0"},
+	"folder-open":            {"M5 19l2.757 -7.351a1 1 0 0 1 .936 -.649h12.307a1 1 0 0 1 .986 1.164l-.996 5.211a2 2 0 0 1 -1.964 1.625h-14.026a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2h4l3 3h7a2 2 0 0 1 2 2v2"},
+	"gauge":                  {"M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0", "M11 12a1 1 0 1 0 2 0a1 1 0 1 0 -2 0", "M13.41 10.59l2.59 -2.59", "M7 12a5 5 0 0 1 5 -5"},
+	"layout-kanban":          {"M4 4l6 0", "M14 4l6 0", "M4 10a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-2a2 2 0 0 1 -2 -2l0 -8", "M14 10a2 2 0 0 1 2 -2h2a2 2 0 0 1 2 2v2a2 2 0 0 1 -2 2h-2a2 2 0 0 1 -2 -2l0 -2"},
+	"message-circle":         {"M3 20l1.3 -3.9c-2.324 -3.437 -1.426 -7.872 2.1 -10.374c3.526 -2.501 8.59 -2.296 11.845 .48c3.255 2.777 3.695 7.266 1.029 10.501c-2.666 3.235 -7.615 4.215 -11.574 2.293l-4.7 1"},
+	"pencil":                 {"M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4", "M13.5 6.5l4 4"},
+	"planet":                 {"M18.816 13.58c2.292 2.138 3.546 4 3.092 4.9c-.745 1.46 -5.783 -.259 -11.255 -3.838c-5.47 -3.579 -9.304 -7.664 -8.56 -9.123c.464 -.91 2.926 -.444 5.803 .805", "M5 12a7 7 0 1 0 14 0a7 7 0 1 0 -14 0"},
+	"plug-connected":         {"M7 12l5 5l-1.5 1.5a3.536 3.536 0 1 1 -5 -5l1.5 -1.5", "M17 12l-5 -5l1.5 -1.5a3.536 3.536 0 1 1 5 5l-1.5 1.5", "M3 21l2.5 -2.5", "M18.5 5.5l2.5 -2.5", "M10 11l-2 2", "M13 14l-2 2"},
+	"repeat":                 {"M4 12v-3a3 3 0 0 1 3 -3h13m-3 -3l3 3l-3 3", "M20 12v3a3 3 0 0 1 -3 3h-13m3 3l-3 -3l3 -3"},
+	"world":                  {"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0", "M3.6 9h16.8", "M3.6 15h16.8", "M11.5 3a17 17 0 0 0 0 18", "M12.5 3a17 17 0 0 1 0 18"},
 	"add":                    {"M12 5l0 14", "M5 12l14 0"},
 	"adjustments-horizontal": {"M12 6a2 2 0 1 0 4 0a2 2 0 1 0 -4 0", "M4 6l8 0", "M16 6l4 0", "M6 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0", "M4 12l2 0", "M10 12l10 0", "M15 18a2 2 0 1 0 4 0a2 2 0 1 0 -4 0", "M4 18l11 0", "M19 18l1 0"},
 	"alert-triangle":         {"M12 9v4", "M10.363 3.591l-8.106 13.534a1.914 1.914 0 0 0 1.636 2.871h16.214a1.914 1.914 0 0 0 1.636 -2.87l-8.106 -13.536a1.914 1.914 0 0 0 -3.274 0", "M12 16h.01"},
@@ -36,6 +54,10 @@ var paths = map[string][]string{
 	"terminal":               {"M8 9l3 3l-3 3", "M13 15l3 0", "M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2l0 -12"},
 }
 
+var filled = map[string][]string{
+	"pin": {"M15.113 3.21l.094 .083l5.5 5.5a1 1 0 0 1 -1.175 1.59l-3.172 3.171l-1.424 3.797a1 1 0 0 1 -.158 .277l-.07 .08l-1.5 1.5a1 1 0 0 1 -1.32 .082l-.095 -.083l-2.793 -2.792l-3.793 3.792a1 1 0 0 1 -1.497 -1.32l.083 -.094l3.792 -3.793l-2.792 -2.793a1 1 0 0 1 -.083 -1.32l.083 -.094l1.5 -1.5a1 1 0 0 1 .258 -.187l.098 -.042l3.796 -1.425l3.171 -3.17a1 1 0 0 1 1.497 -1.26z"},
+}
+
 var (
 	once   sync.Once
 	parsed map[string]*ui.SVG
@@ -43,19 +65,30 @@ var (
 
 func load() {
 	once.Do(func() {
-		parsed = make(map[string]*ui.SVG, len(paths))
+		parsed = make(map[string]*ui.SVG, len(paths)+len(filled))
 		for name, ds := range paths {
-			var b strings.Builder
-			b.WriteString(`<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">`)
-			for _, d := range ds {
-				b.WriteString(`<path d="`)
-				b.WriteString(d)
-				b.WriteString(`"/>`)
-			}
-			b.WriteString(`</svg>`)
-			parsed[name] = ui.MustParseSVG([]byte(b.String()))
+			parsed[name] = ui.MustParseSVG(iconSVG("none", "currentColor", ds))
+		}
+		for name, ds := range filled {
+			parsed[name] = ui.MustParseSVG(iconSVG("currentColor", "none", ds))
 		}
 	})
+}
+
+func iconSVG(fill, stroke string, ds []string) []byte {
+	var b strings.Builder
+	b.WriteString(`<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="`)
+	b.WriteString(fill)
+	b.WriteString(`" stroke="`)
+	b.WriteString(stroke)
+	b.WriteString(`" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">`)
+	for _, d := range ds {
+		b.WriteString(`<path d="`)
+		b.WriteString(d)
+		b.WriteString(`"/>`)
+	}
+	b.WriteString(`</svg>`)
+	return []byte(b.String())
 }
 
 func Lookup(name string) (*ui.SVG, bool) {
@@ -73,8 +106,11 @@ func Icon(name string) ui.Element {
 }
 
 func Names() []string {
-	out := make([]string, 0, len(paths))
+	out := make([]string, 0, len(paths)+len(filled))
 	for name := range paths {
+		out = append(out, name)
+	}
+	for name := range filled {
 		out = append(out, name)
 	}
 	return out

@@ -27,6 +27,10 @@ var connEn = map[string]string{
 
 var zh = map[string]string{
 	"shell.cmdPalette":         "命令面板",
+	"shell.sidebarCollapse":    "收起侧栏",
+	"shell.sidebarExpand":      "展开侧栏",
+	"shell.panelClose":         "关闭面板",
+	"shell.close":              "关闭",
 	"shell.cmdToggleSidebar":   "收起/展开侧栏",
 	"shell.paletteLabel":       "命令",
 	"shell.palettePlaceholder": "搜索命令…",
@@ -37,6 +41,10 @@ var zh = map[string]string{
 
 var en = map[string]string{
 	"shell.cmdPalette":         "Command palette",
+	"shell.sidebarCollapse":    "Collapse sidebar",
+	"shell.sidebarExpand":      "Expand sidebar",
+	"shell.panelClose":         "Close panel",
+	"shell.close":              "Close",
 	"shell.cmdToggleSidebar":   "Toggle sidebar",
 	"shell.paletteLabel":       "Commands",
 	"shell.palettePlaceholder": "Search commands…",
