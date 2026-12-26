@@ -612,6 +612,12 @@ func (d *dock) setColors(fg, bg string) {
 	}
 }
 
+func (d *dock) needsRecolor() bool {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.rewriter.used && !d.closed && d.attached && d.alive && d.stream != ""
+}
+
 func (d *dock) syncColors() {
 	d.mu.Lock()
 	stream := d.stream
