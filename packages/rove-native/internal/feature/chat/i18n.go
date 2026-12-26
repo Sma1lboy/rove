@@ -81,6 +81,8 @@ var zh = map[string]string{
 	"chat.liveUnavailable":   "实时状态不可用：%s",
 	"chat.copyCode":          "复制代码",
 	"chat.copyDone":          "已复制",
+	"chat.copy":              "复制",
+	"chat.quote":             "引用回复",
 }
 
 var en = map[string]string{
@@ -158,4 +160,6 @@ var en = map[string]string{
 	"chat.liveUnavailable":   "Live status unavailable: %s",
 	"chat.copyCode":          "Copy code",
 	"chat.copyDone":          "Copied",
+	"chat.copy":              "Copy",
+	"chat.quote":             "Quote in reply",
 }

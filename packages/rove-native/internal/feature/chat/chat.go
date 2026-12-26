@@ -410,31 +410,36 @@ func entryRow(app *state.App, m *Model, e *Entry) {
 	case "live-ask":
 		liveAskRow(app, m)
 	case "user":
-		ui.Column().Style(s.Width(s.Fill), s.Align(s.End), s.Gap(4)).Children(func() {
-			ui.Box().Style(
-				s.MaxWidth(s.Percent(88)),
-				s.Padding(8, 16),
-				s.Radius(12),
-				s.Opacity(func() float32 {
-					st := e.Unsent.Get()
-					if st.Pending || st.Failed {
-						return 0.6
-					}
-					return 1
-				}),
-				s.Background(func() s.Color { return app.Palette.Get().Inset }),
-			).Children(func() {
-				ui.Text(e.Text).Selectable().Style(
-					s.FontSize(14), s.LineHeight(1.5),
-					s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
-				)
+		hovered := ui.NewSignal(false)
+		focused := ui.NewSignal(false)
+		ui.Column().Style(s.Width(s.Fill), s.Position(s.Relative)).OnHover(hovered.Set).Children(func() {
+			ui.Column().Style(s.Width(s.Fill), s.Align(s.End), s.Gap(4)).Children(func() {
+				ui.Box().Style(
+					s.MaxWidth(s.Percent(88)),
+					s.Padding(8, 16),
+					s.Radius(12),
+					s.Opacity(func() float32 {
+						st := e.Unsent.Get()
+						if st.Pending || st.Failed {
+							return 0.6
+						}
+						return 1
+					}),
+					s.Background(func() s.Color { return app.Palette.Get().Inset }),
+				).Children(func() {
+					ui.Text(e.Text).Selectable().Style(
+						s.FontSize(14), s.LineHeight(1.5),
+						s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+					)
+				})
+				ui.Show(func() bool { return e.Unsent.Get().Pending }, func() {
+					dotsView(app, "chat-sending:"+e.Key, func() string { return i18n.T("chat.sendingDots") })
+				}, func() {})
+				ui.Show(func() bool { return e.Unsent.Get().Failed }, func() {
+					unsentActions(app, m, e)
+				}, func() {})
 			})
-			ui.Show(func() bool { return e.Unsent.Get().Pending }, func() {
-				dotsView(app, "chat-sending:"+e.Key, func() string { return i18n.T("chat.sendingDots") })
-			}, func() {})
-			ui.Show(func() bool { return e.Unsent.Get().Failed }, func() {
-				unsentActions(app, m, e)
-			}, func() {})
+			entryActions(app, m, e, hovered, focused)
 		})
 	case "system":
 		ui.Column().Style(s.Width(s.Fill), s.Gap(2)).Children(func() {
@@ -448,14 +453,71 @@ func entryRow(app *state.App, m *Model, e *Entry) {
 			)
 		})
 	default:
-		ui.Column().Style(s.Width(s.Fill), s.Gap(4)).Children(func() {
-			ui.Show(func() bool { return e.Thought.Get() != "" }, func() {
-				thinkingRow(app, e)
-			}, func() {})
-			markdown.Stream(e.Text, e.Done, &m.md)
-			toolsSection(app, m, e)
+		hovered := ui.NewSignal(false)
+		focused := ui.NewSignal(false)
+		ui.Column().Style(s.Width(s.Fill), s.Position(s.Relative)).OnHover(hovered.Set).Children(func() {
+			ui.Column().Style(s.Width(s.Fill), s.Gap(4)).Children(func() {
+				ui.Show(func() bool { return e.Thought.Get() != "" && !e.Done.Get() }, func() {
+					thinkingRow(app, e)
+				}, func() {})
+				markdown.Stream(e.Text, e.Done, &m.md)
+				toolsSection(app, m, e)
+			})
+			entryActions(app, m, e, hovered, focused)
 		})
 	}
+}
+
+func entryActions(app *state.App, m *Model, e *Entry, hovered, focused *ui.Signal[bool]) {
+	ui.Show(func() bool { return e.Text.Get() != "" && e.Role != "system" }, func() {
+		action := func(iconName, labelKey, key string, run func()) {
+			buttonHover := ui.NewSignal(false)
+			label := func() string { return i18n.T(labelKey) }
+			ui.Button("").Key("chat-action-"+key+":"+e.Key).Label(label).Tooltip(label).
+				OnHover(buttonHover.Set).
+				OnFocus(func(on bool) {
+					if on {
+						focused.Set(true)
+					}
+				}).
+				OnClick(run).
+				Style(
+					s.Width(24), s.Height(24), s.Radius(999), s.Padding(0), s.BorderWidth(0),
+					s.Background(func() s.Color {
+						if buttonHover.Get() {
+							return app.Palette.Get().Hover
+						}
+						return s.Transparent
+					}),
+				).Children(func() {
+				icons.Icon(iconName).Style(
+					s.Width(14), s.Height(14),
+					s.TextColor(func() s.Color {
+						if buttonHover.Get() {
+							return app.Palette.Get().Ink
+						}
+						return app.Palette.Get().Subtle
+					}),
+				)
+			})
+		}
+		ui.Row().Key("chat-actions:"+e.Key).Style(
+			s.Position(s.Absolute), s.Right(0), s.Bottom(-22), s.Gap(2), s.Align(s.Center),
+			s.Opacity(func() float32 {
+				if hovered.Get() || focused.Get() {
+					return 1
+				}
+				return 0
+			}),
+		).Children(func() {
+			action("copy", "chat.copy", "copy", func() {
+				if c := ui.Current(); c != nil {
+					c.WriteClipboard(e.Text.Peek())
+				}
+			})
+			action("reply", "chat.quote", "quote", func() { m.QuoteEntry(e.Key) })
+		})
+	}, func() {})
 }
 
 func unsentActions(app *state.App, m *Model, e *Entry) {
@@ -495,6 +557,64 @@ func unsentActions(app *state.App, m *Model, e *Entry) {
 		link(i18n.T("chat.edit"), "chat-unsent-edit:"+e.Key, func() { m.EditUnsent(e.Key) })
 		link(i18n.T("chat.remove"), "chat-unsent-remove:"+e.Key, func() { m.RemoveUnsent(e.Key) })
 	})
+}
+
+func (m *Model) QuoteEntry(key string) {
+	e := m.entryByKey(key)
+	if e == nil {
+		return
+	}
+	quote := replyQuote(e.Text.Peek())
+	if quote == "" {
+		return
+	}
+	s := m.current()
+	if s == nil {
+		return
+	}
+	live := m.Draft.Peek()
+	if s.id != m.taskID {
+		live = s.draft
+	}
+	typed := strings.TrimRight(live, "\n ")
+	if typed == "" {
+		m.SetDraft(quote)
+	} else {
+		m.SetDraft(typed + "\n\n" + quote)
+	}
+	m.focusInput()
+}
+
+func (m *Model) entryByKey(key string) *Entry {
+	for _, e := range m.Entries.Peek() {
+		if e.Key == key {
+			return e
+		}
+	}
+	return nil
+}
+
+func replyQuote(text string) string {
+	lines := strings.Split(text, "\n")
+	for len(lines) > 0 && strings.TrimRight(lines[0], " \t\r") == "" {
+		lines = lines[1:]
+	}
+	for len(lines) > 0 && strings.TrimRight(lines[len(lines)-1], " \t\r") == "" {
+		lines = lines[:len(lines)-1]
+	}
+	if len(lines) == 0 {
+		return ""
+	}
+	quoted := make([]string, len(lines))
+	for i, line := range lines {
+		line = strings.TrimRight(line, " \t\r")
+		if line == "" {
+			quoted[i] = ">"
+		} else {
+			quoted[i] = "> " + line
+		}
+	}
+	return strings.Join(quoted, "\n") + "\n\n"
 }
 
 func firstLine(text string) string {
