@@ -18,6 +18,7 @@ func generalSearch() []searchRow {
 	return []searchRow{
 		{id: "general.language", labelKey: "settings.general.language", keywords: "language locale english chinese 中文 语言"},
 		{id: "general.tabStrip", labelKey: "settings.general.tabStrip", keywords: "tab tabs strip 标签栏 标签"},
+		{id: "general.keyHints", labelKey: "settings.general.keyHints", hintKey: "settings.general.keyHintsHint", keywords: "keyboard hints footer shortcut 提示 键盘"},
 		{id: "general.worktree", labelKey: "settings.general.worktree", hintKey: "settings.general.worktreeHint", keywords: "worktree git directory folder location path 工作树 路径"},
 		{id: "general.worktreeCustom", labelKey: "settings.general.worktreeCustom", hintKey: "settings.general.worktreeCustomNote", keywords: "worktree path folder directory custom 路径 文件夹 工作树"},
 		{id: "general.shell", labelKey: "settings.general.shell", hintKey: "settings.general.shellNote", keywords: "shell zsh bash fish terminal program path 终端 默认 shell"},
@@ -40,6 +41,9 @@ func generalView(app *state.App, m *model) {
 		func() {
 			m.selectRow(app, "general.tabStrip", "settings.general.tabStrip", "", "tabStrip", "never",
 				func() []string { return []string{"never", "multipleOnly", "always"} }, labelOfT("settings.general.tabStrip_"), nil)
+		},
+		func() {
+			m.toggleRow(app, "general.keyHints", "settings.general.keyHints", "settings.general.keyHintsHint", "keyHints", true)
 		},
 	)
 	settingGroup(app, "settings.general.groupFiles",

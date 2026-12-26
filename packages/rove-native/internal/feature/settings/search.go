@@ -10,16 +10,18 @@ import (
 type searchRow struct {
 	id       string
 	labelKey string
+	label    func() string
 	hintKey  string
 	hint     func() string
 	keywords string
 }
 
 type sectionDef struct {
-	id     string
-	icon   string
-	view   func(app *state.App, m *model)
-	search func() []searchRow
+	id          string
+	icon        string
+	view        func(app *state.App, m *model)
+	search      func() []searchRow
+	searchModel func(m *model) []searchRow
 }
 
 type groupDef struct {
@@ -52,12 +54,13 @@ func firstSection() string {
 }
 
 type searchHit struct {
-	id       string
-	section  string
-	labelKey string
-	hintKey  string
-	hintText string
-	hasHint  bool
+	id        string
+	section   string
+	labelKey  string
+	labelText string
+	hintKey   string
+	hintText  string
+	hasHint   bool
 }
 
 func (m *model) searchHits() []searchHit {
@@ -69,13 +72,25 @@ func (m *model) searchHits() []searchHit {
 	for _, g := range sectionGroups {
 		for _, id := range g.sections {
 			def := registered[id]
-			if def == nil || def.search == nil {
+			if def == nil || (def.search == nil && def.searchModel == nil) {
 				continue
 			}
 			secLabel := strings.ToLower(i18n.T("settings.section." + id))
 			secDesc := strings.ToLower(i18n.T("settings.desc." + id))
-			for _, row := range def.search() {
-				label := i18n.T(row.labelKey)
+			var rows []searchRow
+			if def.search != nil {
+				rows = append(rows, def.search()...)
+			}
+			if def.searchModel != nil {
+				rows = append(rows, def.searchModel(m)...)
+			}
+			for _, row := range rows {
+				label := ""
+				if row.label != nil {
+					label = row.label()
+				} else {
+					label = i18n.T(row.labelKey)
+				}
 				hint := ""
 				if row.hint != nil {
 					hint = row.hint()
@@ -87,12 +102,13 @@ func (m *model) searchHits() []searchHit {
 					continue
 				}
 				out = append(out, searchHit{
-					id:       row.id,
-					section:  id,
-					labelKey: row.labelKey,
-					hintKey:  row.hintKey,
-					hintText: hint,
-					hasHint:  hint != "",
+					id:        row.id,
+					section:   id,
+					labelKey:  row.labelKey,
+					labelText: label,
+					hintKey:   row.hintKey,
+					hintText:  hint,
+					hasHint:   hint != "",
 				})
 			}
 		}

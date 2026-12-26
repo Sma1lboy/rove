@@ -6,6 +6,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -35,11 +36,17 @@ type Conn struct {
 }
 
 type Prefs struct {
-	Locale      string
-	ThemeMode   string
-	ThemeLight  string
-	ThemeDark   string
-	FocusAccent string
+	Locale            string
+	ThemeMode         string
+	ThemeLight        string
+	ThemeDark         string
+	FocusAccent       string
+	UIFontSize        float64
+	MonoFont          string
+	TermFontSize      float64
+	TermFontWeight    int
+	TermLineHeight    float64
+	TermLetterSpacing float64
 }
 
 type bootState struct {
@@ -99,6 +106,7 @@ type App struct {
 
 	Conn        *ui.Signal[Conn]
 	Tasks       *ui.Signal[[]bridge.TaskRow]
+	Gates       *ui.Signal[[]bridge.GateRow]
 	Selected    *ui.Signal[string]
 	Prefs       *ui.Signal[Prefs]
 	Palettes    *ui.Signal[theme.Palettes]
@@ -133,13 +141,22 @@ func New(cfg bridge.Config, localeOverride string, initialPage ...string) *App {
 	stateDir := strings.TrimSpace(os.Getenv("ROVE_NATIVE_STATE_DIR"))
 	saved := loadBootState(stateDir)
 	a := &App{
-		Client:       bridge.NewClient(cfg),
-		BridgeURL:    cfg.URL,
-		Locale:       localeOverride,
-		Conn:         ui.NewSignal(Conn{Status: Connecting}),
-		Tasks:        ui.NewSignalFunc([]bridge.TaskRow(nil), slices.Equal),
-		Selected:     ui.NewSignal(saved.Selected),
-		Prefs:        ui.NewSignal(Prefs{Locale: "zh", ThemeMode: "auto"}),
+		Client:    bridge.NewClient(cfg),
+		BridgeURL: cfg.URL,
+		Locale:    localeOverride,
+		Conn:      ui.NewSignal(Conn{Status: Connecting}),
+		Tasks:     ui.NewSignalFunc([]bridge.TaskRow(nil), slices.Equal),
+		Gates:     ui.NewSignalFunc([]bridge.GateRow(nil), func(a, b []bridge.GateRow) bool { return reflect.DeepEqual(a, b) }),
+		Selected:  ui.NewSignal(saved.Selected),
+		Prefs: ui.NewSignal(Prefs{
+			Locale:            "zh",
+			ThemeMode:         "auto",
+			UIFontSize:        defaultUIFontSize,
+			TermFontSize:      defaultTermFontSize,
+			TermFontWeight:    defaultTermFontWeight,
+			TermLineHeight:    defaultTermLineHeight,
+			TermLetterSpacing: defaultTermLetterSpacing,
+		}),
 		Palettes:     ui.NewSignal(pals),
 		Palette:      ui.NewSignal(pals.Dark),
 		Page:         ui.NewSignal(saved.Page),
@@ -181,6 +198,7 @@ func New(cfg bridge.Config, localeOverride string, initialPage ...string) *App {
 		}
 		a.Post(func() {
 			a.ApplyTasks(payload.Tasks)
+			a.Gates.Set(payload.Gates)
 		})
 	})
 	a.Client.On("prefs", func(json.RawMessage) {
@@ -405,6 +423,7 @@ func (a *App) resyncTasks(gen int) {
 		if err == nil {
 			a.Post(func() {
 				a.ApplyTasks(payload.Tasks)
+				a.Gates.Set(payload.Gates)
 			})
 			return
 		}
@@ -413,6 +432,62 @@ func (a *App) resyncTasks(gen int) {
 			return
 		}
 	}
+}
+
+const (
+	defaultUIFontSize        = 14.0
+	defaultTermFontSize      = 15.0
+	defaultTermFontWeight    = 400
+	defaultTermLineHeight    = 115.0
+	defaultTermLetterSpacing = 0.0
+)
+
+func prefFloat(raw map[string]json.RawMessage, key string, fallback float64) float64 {
+	data, ok := raw[key]
+	if !ok || len(data) == 0 {
+		return fallback
+	}
+	var value float64
+	if json.Unmarshal(data, &value) != nil || value < 0 {
+		return fallback
+	}
+	return value
+}
+
+func uiFontSizeFrom(raw map[string]json.RawMessage) float64 {
+	size := prefFloat(raw, "uiFontSize", defaultUIFontSize)
+	if size <= 0 {
+		return defaultUIFontSize
+	}
+	return size
+}
+
+func termFontSizeFrom(raw map[string]json.RawMessage) float64 {
+	size := prefFloat(raw, "termFontSize", defaultTermFontSize)
+	if size <= 0 {
+		return defaultTermFontSize
+	}
+	return size
+}
+
+func termFontWeightFrom(raw map[string]json.RawMessage) int {
+	weight := int(prefFloat(raw, "termFontWeight", defaultTermFontWeight))
+	if weight != 400 && weight != 500 && weight != 600 {
+		return defaultTermFontWeight
+	}
+	return weight
+}
+
+func prefString(raw map[string]json.RawMessage, key string) string {
+	data, ok := raw[key]
+	if !ok || len(data) == 0 {
+		return ""
+	}
+	var value string
+	if json.Unmarshal(data, &value) != nil {
+		return ""
+	}
+	return value
 }
 
 func (a *App) fetchPrefs() error {
@@ -424,11 +499,17 @@ func (a *App) fetchPrefs() error {
 	}
 	pals := theme.PalettesFrom(reply, reply.String("focusAccent"))
 	prefs := Prefs{
-		Locale:      reply.String("locale"),
-		ThemeMode:   reply.String("themeMode"),
-		ThemeLight:  reply.String("themeLight"),
-		ThemeDark:   reply.String("themeDark"),
-		FocusAccent: reply.String("focusAccent"),
+		Locale:            reply.String("locale"),
+		ThemeMode:         reply.String("themeMode"),
+		ThemeLight:        reply.String("themeLight"),
+		ThemeDark:         reply.String("themeDark"),
+		FocusAccent:       reply.String("focusAccent"),
+		UIFontSize:        uiFontSizeFrom(reply.Prefs),
+		MonoFont:          prefString(reply.Prefs, "monoFont"),
+		TermFontSize:      termFontSizeFrom(reply.Prefs),
+		TermFontWeight:    termFontWeightFrom(reply.Prefs),
+		TermLineHeight:    prefFloat(reply.Prefs, "termLineHeight", defaultTermLineHeight),
+		TermLetterSpacing: prefFloat(reply.Prefs, "termLetterSpacing", defaultTermLetterSpacing),
 	}
 	if prefs.ThemeMode == "" {
 		prefs.ThemeMode = "auto"

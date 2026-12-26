@@ -207,6 +207,7 @@ func sectionPane(app *state.App, m *model) {
 		if def == nil {
 			return
 		}
+		m.rowRefs = map[string]*ui.Element{}
 		ui.ScrollView().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
 			ui.Row().Style(s.Width(s.Fill), s.Align(s.Start)).Children(func() {
 				ui.Column().Style(
@@ -278,6 +279,12 @@ func searchResults(app *state.App, m *model) {
 
 func searchResultRow(app *state.App, m *model, h searchHit) {
 	hovered := ui.NewSignal(false)
+	label := func() string {
+		if h.labelText != "" {
+			return h.labelText
+		}
+		return i18n.T(h.labelKey)
+	}
 	ui.Row().Style(
 		s.Width(s.Fill), s.Padding(8, 10), s.Radius(6), s.Gap(12), s.Align(s.Center),
 		s.Cursor(s.CursorPointer),
@@ -288,12 +295,11 @@ func searchResultRow(app *state.App, m *model, h searchHit) {
 			return s.Transparent
 		}),
 	).OnHover(hovered.Set).OnClick(func() {
-		m.section.Set(h.section)
-		m.query.Set("")
+		m.jump(h.section, h.id)
 	}).Key("settings-result:" + h.section + ":" + h.id).Role(ui.RoleButton).
-		Label(tr(h.labelKey)).Children(func() {
+		Label(label).Children(func() {
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
-			ui.Text(tr(h.labelKey)).Style(
+			ui.Text(label).Style(
 				s.FontSize(13), s.FontWeight(s.Medium), s.SingleLine(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 			)

@@ -3,6 +3,7 @@ package settings
 import (
 	"context"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -26,6 +27,7 @@ func modsSearch() []searchRow {
 	return []searchRow{
 		{id: "mods.installed", labelKey: "settings.mods.installed", keywords: "mods plugins installed 模组 插件"},
 		{id: "mods.builtin", labelKey: "settings.mods.builtin", keywords: "builtin mods kanban issues 内置 模组"},
+		{id: "mods.market", labelKey: "settings.mods.market", keywords: "market marketplace mods plugins github 模组 市场 安装"},
 		{id: "mods.install", labelKey: "settings.mods.install", keywords: "install mod github 安装 模组"},
 	}
 }
@@ -57,10 +59,24 @@ type builtinsReply struct {
 	Mods []builtinMod `json:"mods"`
 }
 
+type marketEntry struct {
+	Ref        string `json:"ref"`
+	Desc       string `json:"desc"`
+	Stars      *int   `json:"stars"`
+	FirstParty bool   `json:"firstParty"`
+	Installed  bool   `json:"installed"`
+}
+
+type marketReply struct {
+	Offline bool          `json:"offline"`
+	Entries []marketEntry `json:"entries"`
+}
+
 type modsState struct {
 	ctx          *ui.Context
 	plugins      *loader[pluginsReply]
 	builtins     *loader[builtinsReply]
+	market       *loader[marketReply]
 	installSpec  *ui.Signal[string]
 	busy         *ui.Signal[bool]
 	err          *ui.Signal[string]
@@ -79,6 +95,7 @@ func modsFor(m *model) *modsState {
 		return &modsState{
 			plugins:      newLoader[pluginsReply](app, "plugins.list", nil),
 			builtins:     newLoader[builtinsReply](app, "builtinMods.list", nil),
+			market:       newLoader[marketReply](app, "plugins.market", nil),
 			installSpec:  ui.NewSignal(""),
 			busy:         ui.NewSignal(false),
 			err:          ui.NewSignal(""),
@@ -94,6 +111,7 @@ func modsFor(m *model) *modsState {
 func (ms *modsState) reload() {
 	ms.plugins.reload()
 	ms.builtins.reload()
+	ms.market.reload()
 }
 
 func (ms *modsState) toast(msg string) {
@@ -137,6 +155,7 @@ func modsView(app *state.App, m *model) {
 	}
 	ms.plugins.ensure()
 	ms.builtins.ensure()
+	ms.market.ensure()
 
 	confirmDialog(app, "mods-remove", ms.removeOpen,
 		func() string { return i18n.T("settings.mods.remove") },
@@ -167,7 +186,7 @@ func modsView(app *state.App, m *model) {
 			}
 		})
 
-	settingGroup(app, "settings.mods.installed", func() {
+	installedGroup := settingGroup(app, "settings.mods.installed", func() {
 		ui.Show(func() bool { return ms.plugins.loaded.Get() == 1 }, func() {
 			rows := func() []modRow { return ms.plugins.data.Get().Plugins }
 			ui.Show(func() bool { return len(rows()) == 0 }, func() {
@@ -191,8 +210,9 @@ func modsView(app *state.App, m *model) {
 			})
 		})
 	})
+	registerRowRef(app, "mods.installed", &installedGroup)
 
-	settingGroup(app, "settings.mods.builtin", func() {
+	builtinGroup := settingGroup(app, "settings.mods.builtin", func() {
 		ui.Show(func() bool { return ms.builtins.loaded.Get() == 1 }, func() {
 			rows := func() []builtinMod { return ms.builtins.data.Get().Mods }
 			ui.For(rows, func(p builtinMod) string { return p.ID }, func(p builtinMod) {
@@ -207,6 +227,38 @@ func modsView(app *state.App, m *model) {
 			})
 		})
 	})
+	registerRowRef(app, "mods.builtin", &builtinGroup)
+
+	marketGroup := settingGroupFoot(app, "settings.mods.market", func() string {
+		if ms.market.loaded.Get() == 1 && ms.market.data.Get().Offline {
+			return i18n.T("settings.mods.marketOffline")
+		}
+		return ""
+	}, func() {
+		ui.Show(func() bool { return ms.market.loaded.Get() == 1 }, func() {
+			entries := func() []marketEntry { return ms.market.data.Get().Entries }
+			ui.Show(func() bool { return len(entries()) == 0 }, func() {
+				ui.Row().Style(s.Width(s.Fill), s.Padding(10, 14)).Children(func() {
+					ui.Text(tr("settings.mods.marketEmpty")).Style(
+						s.FontSize(12),
+						s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+					)
+				})
+			}, func() {
+				ui.For(entries, func(e marketEntry) string { return e.Ref }, func(e marketEntry) {
+					withDivider(app, func() bool {
+						list := ms.market.data.Get().Entries
+						return len(list) == 0 || list[0].Ref == e.Ref
+					}, func() { modsMarketRow(app, ms, e) })
+				})
+			})
+		}, func() {
+			ui.Column().Style(s.Padding(10, 14)).Children(func() {
+				loaderStatus(app, ms.market, "mods-market", "settings.about.loadFailed", func() { ms.market.reset() })
+			})
+		})
+	})
+	registerRowRef(app, "mods.market", &marketGroup)
 
 	settingGroup(app, "", func() {
 		settingRow(app, "mods.install", tr("settings.mods.install"), nil, func() {
@@ -216,7 +268,7 @@ func modsView(app *state.App, m *model) {
 			input.OnSubmit(func() {
 				spec := strings.TrimSpace(ms.installSpec.Peek())
 				if !modSpecRe.MatchString(spec) {
-					ms.err.Set(i18n.T("settings.mods.specInvalid"))
+					ms.err.Set(i18n.Peek("settings.mods.specInvalid"))
 					return
 				}
 				ms.installOpen.Set(true)
@@ -296,6 +348,48 @@ func modsInstalledRow(app *state.App, ms *modsState, p modRow) {
 				})
 			ui.Switch(enabledSig, "").Key("mods-toggle:" + p.ID).
 				Label(func() string { return tf("settings.mods.enableLabel", "name", name) })
+		})
+	})
+}
+
+func modsMarketRow(app *state.App, ms *modsState, e marketEntry) {
+	name := e.Ref
+	if parts := strings.Split(e.Ref, "/"); len(parts) > 0 && parts[len(parts)-1] != "" {
+		name = parts[len(parts)-1]
+	}
+	hint := func() string {
+		bits := make([]string, 0, 3)
+		if e.Desc != "" {
+			bits = append(bits, e.Desc)
+		}
+		if e.FirstParty {
+			bits = append(bits, i18n.T("settings.mods.byRove"))
+		} else if e.Stars != nil {
+			bits = append(bits, tf("settings.mods.stars", "stars", strconv.Itoa(*e.Stars)))
+		}
+		return strings.Join(bits, " · ")
+	}
+	installedNow := func() bool {
+		for _, cur := range ms.market.data.Get().Entries {
+			if cur.Ref == e.Ref {
+				return cur.Installed
+			}
+		}
+		return e.Installed
+	}
+	settingRow(app, "mods.market:"+e.Ref, func() string { return name }, hint, func() {
+		ui.Show(installedNow, func() {
+			ui.Text(tr("settings.mods.installedTag")).Style(
+				s.FontSize(12),
+				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+			)
+		}, func() {
+			settingButton(app, "mods-market-install:"+e.Ref, tr("settings.mods.review"), false, func() bool {
+				return ms.busy.Get()
+			}, func() {
+				ms.installSpec.Set(e.Ref)
+				ms.installOpen.Set(true)
+			})
 		})
 	})
 }

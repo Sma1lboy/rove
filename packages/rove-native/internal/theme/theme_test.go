@@ -96,6 +96,9 @@ func TestFromSlotsDerivesRovePalette(t *testing.T) {
 	if mt.Background != dark.Paper || mt.Surface != dark.Inset || mt.Accent != dark.Accent || !mt.Dark {
 		t.Errorf("mygo theme mismatch: %+v", mt)
 	}
+	if mt.Font != SansFont {
+		t.Errorf("mygo font = %q, want the system-ui/PingFang SC cascade", mt.Font)
+	}
 	md := MarkdownTheme(light, dark)
 	if md.CodeColors == nil || md.CodeBlockBackground != style.Palette.Surface {
 		t.Errorf("markdown theme = %+v", md)
