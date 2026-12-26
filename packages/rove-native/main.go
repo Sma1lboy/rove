@@ -43,7 +43,7 @@ func main() {
 		i18n.Set(locale)
 	}
 	noFocus := os.Getenv("ROVE_NATIVE_NO_FOCUS") == "1"
-	if !mygo.App.RequestSingleInstanceLock() {
+	if !noFocus && !mygo.App.RequestSingleInstanceLock() {
 		return
 	}
 	mygo.App.OnSecondInstance(func([]string, string) {
