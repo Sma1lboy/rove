@@ -5,6 +5,7 @@ import type { ScreenRow } from "../../types/screen-chat.ts"
 import type { VendorId } from "../../types/vendor.ts"
 import { textOf } from "../adapters/claude-code-local/screen-chat-menu.ts"
 import { protocolSpec, sessionProtocol } from "../core/engine-presets.ts"
+import { headlessLivePath, readHeadlessLive } from "../headless/live.ts"
 import { type EngineWaits, engineInputTyped, engineWaits, hasEngineInput } from "../screen/screen-input.ts"
 import { screenRows } from "../screen/screen-rows.ts"
 import { classifyScreen } from "../screen/screen-state.ts"
@@ -64,7 +65,9 @@ export async function awaitEngineInput(
   let shown = ""
   let stillSince = began
   const limit = opts.timeoutMs ?? (opts.starting ? START_WAIT_MS : INPUT_WAIT_MS)
+  const [taskId = "", tabId = ""] = key.split("::")
   for (;;) {
+    if (readHeadlessLive(headlessLivePath(taskId, tabId))) return
     const rows = await hostedScreenRows(rpc, key, opts.launchedAt)
     if (rows === null) return
     const screen = rows.map((row) => textOf(row).trimEnd()).join("\n")
