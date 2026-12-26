@@ -18,6 +18,8 @@ export interface TasksPatch {
   readonly inboxStamp?: TasksPayload["inboxStamp"]
 }
 
+type PatchField = Exclude<keyof TasksPatch, "from" | "rev">
+
 const keyOf = (value: unknown): string => JSON.stringify(value, (k, v) => (k === "forMs" ? undefined : v))
 
 interface Section {
@@ -76,17 +78,20 @@ export function diffPayload(
   const gates = before.gates !== after.gates
   const inboxChannels = before.inboxChannels !== after.inboxChannels
   const inboxStamp = before.inboxStamp !== after.inboxStamp
-  if (!tasks && !archived && !attention && !gates && !inboxChannels && !inboxStamp) return null
-  return {
-    from,
-    rev: from + 1,
-    ...(tasks ? { tasks } : {}),
-    ...(archived ? { archived, archivedKey: archivedKeyOf(after) } : {}),
-    ...(attention ? { attention: payload.attention } : {}),
-    ...(gates ? { gates: payload.gates ?? [] } : {}),
-    ...(inboxChannels ? { inboxChannels: payload.inboxChannels ?? [] } : {}),
-    ...(inboxStamp ? { inboxStamp: payload.inboxStamp ?? 0 } : {}),
+  const fields: { readonly [K in PatchField]-?: TasksPatch[K] | undefined } = {
+    tasks,
+    archived,
+    archivedKey: archived ? archivedKeyOf(after) : undefined,
+    attention: attention ? payload.attention : undefined,
+    gates: gates ? payload.gates ?? [] : undefined,
+    inboxChannels: inboxChannels ? payload.inboxChannels ?? [] : undefined,
+    inboxStamp: inboxStamp ? payload.inboxStamp ?? 0 : undefined,
   }
+  const present = Object.fromEntries(
+    Object.entries(fields).filter(([, value]) => value !== undefined),
+  ) as Partial<Pick<TasksPatch, PatchField>>
+  if (Object.keys(present).length === 0) return null
+  return { from, rev: from + 1, ...present }
 }
 
 function applyRows(rows: readonly TaskRow[], patch: RowsPatch | undefined): readonly TaskRow[] {
@@ -100,27 +105,27 @@ function applyRows(rows: readonly TaskRow[], patch: RowsPatch | undefined): read
 
 export function applyTasksPatch(base: TasksPayload, patch: TasksPatch): TasksPayload {
   const awaitingArchived = !!base.archivedKey && !base.archived
-  return {
-    ...base,
-    rev: patch.rev,
+  const fields: { readonly [K in PatchField]-?: unknown } = {
     tasks: applyRows(base.tasks, patch.tasks),
-    ...(patch.archived && !awaitingArchived ? { archived: applyRows(base.archived ?? [], patch.archived) } : {}),
-    ...(patch.archivedKey !== undefined ? { archivedKey: patch.archivedKey } : {}),
-    ...(patch.attention ? { attention: patch.attention } : {}),
-    ...(patch.gates ? { gates: patch.gates } : {}),
-    ...(patch.inboxChannels ? { inboxChannels: patch.inboxChannels } : {}),
-    ...(patch.inboxStamp !== undefined ? { inboxStamp: patch.inboxStamp } : {}),
+    archived: patch.archived && !awaitingArchived ? applyRows(base.archived ?? [], patch.archived) : undefined,
+    archivedKey: patch.archivedKey,
+    attention: patch.attention,
+    gates: patch.gates,
+    inboxChannels: patch.inboxChannels,
+    inboxStamp: patch.inboxStamp,
   }
+  const present = Object.fromEntries(
+    Object.entries(fields).filter(([, value]) => value !== undefined),
+  ) as Partial<TasksPayload>
+  return { ...base, rev: patch.rev, ...present }
 }
 
 export function isTasksPatch(value: unknown): value is TasksPatch {
   return !!value && typeof value === "object" && typeof (value as TasksPatch).from === "number"
 }
 
+const STAMP_KEYS: Record<string, true> = { from: true, rev: true, inboxStamp: true }
+
 export const isStampPatch = (patch: TasksPatch): boolean =>
   patch.inboxStamp !== undefined &&
-  !patch.tasks &&
-  !patch.archived &&
-  !patch.attention &&
-  !patch.gates &&
-  !patch.inboxChannels
+  Object.entries(patch).every(([key, value]) => value === undefined || STAMP_KEYS[key] === true)
