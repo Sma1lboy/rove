@@ -26,6 +26,7 @@ export interface SidebarGroup {
   readonly machineId: string
   readonly tasks: readonly Task[]
   readonly connector?: string
+  readonly childrenByCreated?: true
 }
 
 export interface SidebarGroupInput {
@@ -103,6 +104,7 @@ export function buildSidebarGroups(input: SidebarGroupInput): SidebarGroup[] {
   }
 
   const visible = [...byProject.entries()].filter(([, entry]) => !isClosedDownProject(entry.tasks, tabsByTask))
+  const fixed = sortMode === "attention" ? ({ childrenByCreated: true } as const) : {}
   const connectorOf = (entry: ProjectEntry) => entry.tasks.find((task) => task.connector)?.connector
   const projects = visible.map(([, entry]) => entry).filter((entry) => !connectorOf(entry))
   if (sortMode === "recent") visible.sort(([, a], [, b]) => b.newest - a.newest)
@@ -115,6 +117,7 @@ export function buildSidebarGroups(input: SidebarGroupInput): SidebarGroup[] {
       machineId: entry.machineId,
       tasks: entry.tasks.sort(pinnedFirst),
       ...(connector ? { connector } : {}),
+      ...fixed,
     }
   })
   if (sortMode === "name") groups.sort((a, b) => nameCollator.compare(a.label, b.label))
@@ -127,6 +130,7 @@ export function buildSidebarGroups(input: SidebarGroupInput): SidebarGroup[] {
       label: UNGROUPED_SECTION_LABEL,
       machineId: "local",
       tasks: scratchTasks,
+      ...fixed,
     })
   }
   return groups

@@ -7,7 +7,6 @@ import {
   type NavRow,
   type ProjectGroup,
   type RailInput,
-  childrenFixed,
   indexChildren,
   isNoProject,
   navRows,
@@ -76,7 +75,7 @@ function stateGroups(tasks: readonly TaskRow[], input: RailInput): ProjectGroup[
     const rows = ordered.filter((task) => bucketOf.get(task.id) === state)
     return rows.length === 0
       ? []
-      : [{ repo: "", label: t(`rail.state.${state}`), key: `${KEY_PREFIX}${state}`, tasks: rows }]
+      : [{ repo: "", label: t(`rail.state.${state}`), key: `${KEY_PREFIX}${state}`, tasks: rows, sort: input.sort }]
   })
 }
 
@@ -109,7 +108,7 @@ function latestGroup(tasks: readonly TaskRow[], pins: readonly string[]): Projec
       (a.pinned ? pinned(a) - pinned(b) : rank(b) - rank(a)) ||
       a.id.localeCompare(b.id),
   )
-  return { repo: "", label: "", key: `${KEY_PREFIX}latest`, tasks: childrenFixed(ordered) }
+  return { repo: "", label: "", key: `${KEY_PREFIX}latest`, tasks: ordered, sort: "activity" }
 }
 
 export function railLatestRows(input: RailInput): { rows: NavRow[]; groups: ProjectGroup[] } {
