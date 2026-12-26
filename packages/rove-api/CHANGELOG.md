@@ -1,5 +1,13 @@
 # @sma1lboy/rove-api
 
+## 0.0.44
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @sma1lboy/rove-core@0.0.44
+  - @sma1lboy/rove-client@0.0.44
+
 ## 0.0.43
 
 ### Patch Changes

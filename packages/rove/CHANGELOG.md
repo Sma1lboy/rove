@@ -1,5 +1,73 @@
 # Changelog
 
+## 0.9.353
+
+### Patch Changes
+
+- [#4235](https://github.com/Sma1lboy/rove/pull/4235) [`eff4f3b`](https://github.com/Sma1lboy/rove/commit/eff4f3b79d286e68a0d124f79adb2ffbbbc1baea) **daemon · cli** A shell alias that already passes an engine's skip-permission-prompts flag no longer launches the engine with that flag repeated and exits; the alias's other arguments still apply. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4216](https://github.com/Sma1lboy/rove/pull/4216) [`b31462e`](https://github.com/Sma1lboy/rove/commit/b31462e60c715f59714d093835006caf5cc211d0) **web** On a phone, the step tabs of a question card with six questions stay on one row. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4231](https://github.com/Sma1lboy/rove/pull/4231) [`07e52ab`](https://github.com/Sma1lboy/rove/commit/07e52ab2037cd7bb462305f563bf1d4d74463a39) **web · cli** One bot can hold several conversations at once. Start one from the bot's menu or the top of its chat; it shares the bot's memory and keeps its own messages. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4234](https://github.com/Sma1lboy/rove/pull/4234) [`6bd0d89`](https://github.com/Sma1lboy/rove/commit/6bd0d893298d672dcafc8d2a3868d0fefb7e2794) **web · cli** When a bot's memory, personality or name changes in one conversation, its other open conversations know with their next message, and a small line shows what changed. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4229](https://github.com/Sma1lboy/rove/pull/4229) [`ce8a3db`](https://github.com/Sma1lboy/rove/commit/ce8a3dbe9323e3a31dbe9f24678b7d00dfc157be) **web · cli** The first message to a bot that has just started reaches it at once instead of after 20 seconds. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4232](https://github.com/Sma1lboy/rove/pull/4232) [`519a107`](https://github.com/Sma1lboy/rove/commit/519a10779b1a3c2cc973ba2b7110c1ee78c66f70) **web · tui** A bot whose name matches its folder, like "scout", shows its name in the sidebar instead of a path. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4251](https://github.com/Sma1lboy/rove/pull/4251) [`996dc7d`](https://github.com/Sma1lboy/rove/commit/996dc7d1a3ca0fb410b53af62cb2b9659ccccf5b) **web** Messages sent while a bot is answering now wait in one shared queue: every device open on that bot shows the same waiting messages, in order, with their attachments, and taking one back to edit or sending it now affects every device. A draft you have not sent stays on the device you typed it on. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4249](https://github.com/Sma1lboy/rove/pull/4249) [`0a8cef1`](https://github.com/Sma1lboy/rove/commit/0a8cef1cc2c5f50d6a8a7e0fab8bbb2bf5ea3446) **web · tui** Child sessions no longer change places when one of them has activity, including under a bot or across checkouts of one workspace. Top-level rows still move with the activity and attention sorts. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4241](https://github.com/Sma1lboy/rove/pull/4241) [`2e519af`](https://github.com/Sma1lboy/rove/commit/2e519afb194722ae63e2d4940a515edfd9784798) **tui** The Files pane and the Inbox keep the cursor on the same file or item when the list changes, so the next key no longer acts on another one. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4242](https://github.com/Sma1lboy/rove/pull/4242) [`0bd0f34`](https://github.com/Sma1lboy/rove/commit/0bd0f34438e8d2659dc6da46f3779fefaca6da02) **tui** Field notes come back after a declined or failed delete, with the reason, and a taken engine id or profile name is given back to correct instead of being dropped. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4246](https://github.com/Sma1lboy/rove/pull/4246) [`fcfce86`](https://github.com/Sma1lboy/rove/commit/fcfce86ce4245cfd4455e534c4efd3cdf857bec9) **web** Rove opened on your own domain connects straight to the computer when both are on the same network or VPN, and goes back to the domain by itself when that ends. Settings → About shows which way is in use and can turn it off. It starts off on Windows, and on a Mac where the system would ask for permission. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4238](https://github.com/Sma1lboy/rove/pull/4238) [`1f093a8`](https://github.com/Sma1lboy/rove/commit/1f093a8e7b4f2d7931f01d432ae44395a257c373) **web · tui** Notes Rove adds for the engine no longer show in search results, session names, a bot's last line, the Inbox preview or the text a rewind puts back. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4223](https://github.com/Sma1lboy/rove/pull/4223) [`192a872`](https://github.com/Sma1lboy/rove/commit/192a8727f26d31718ce5ceec0580f40e9460883e) **web · tui** Sessions run by omp no longer show an empty box in front of their name. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4222](https://github.com/Sma1lboy/rove/pull/4222) [`f42a2c6`](https://github.com/Sma1lboy/rove/commit/f42a2c6e545dd72c61c1977feed7989dc309eb07) **daemon** A session that ended no longer leaves its saved terminal behind on disk. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4240](https://github.com/Sma1lboy/rove/pull/4240) [`54514bd`](https://github.com/Sma1lboy/rove/commit/54514bd9477acadfe0e106186ebd2b6d9670d7eb) **daemon · cli** A damaged file of scheduled starts, delivery records, published pages or installed mods is kept instead of being overwritten, and two conversations of one bot starting at once both keep their Magpie session. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4219](https://github.com/Sma1lboy/rove/pull/4219) [`612f498`](https://github.com/Sma1lboy/rove/commit/612f4988ad9a286639c382e23994420717f490b0) **web · cli** When a mod cannot be installed, the dialog says why instead of "Run rove mod --help for usage." — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4226](https://github.com/Sma1lboy/rove/pull/4226) [`407029e`](https://github.com/Sma1lboy/rove/commit/407029e1a33ba9ab901b8402406dd53a50b79863) **web · daemon** Invite trusted colleagues into one live session as attributed participants while keeping view-and-ask guest links unchanged. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4221](https://github.com/Sma1lboy/rove/pull/4221) [`7f0174a`](https://github.com/Sma1lboy/rove/commit/7f0174ad8f4104f0531151538377eebd1ead0f4e) **web** A routine whose next run is half a year or more away shows the year. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4243](https://github.com/Sma1lboy/rove/pull/4243) [`09fccd1`](https://github.com/Sma1lboy/rove/commit/09fccd18826ac355ac1c0c926befe3b33833c0a8) **web · tui** Dates more than half a year old show their year, durations no longer read "1m 60s", and the Routines header says "1 of 3 needs you". — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4233](https://github.com/Sma1lboy/rove/pull/4233) [`68e850f`](https://github.com/Sma1lboy/rove/commit/68e850f97ec319ab19076f385070a0bd39b207c3) **web · tui · daemon** An OMP session's name no longer keeps the spinner of newer OMP versions, and the session shows as working while it works. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4230](https://github.com/Sma1lboy/rove/pull/4230) [`94b29c2`](https://github.com/Sma1lboy/rove/commit/94b29c23a91f0cc008bf22652687979b782e0d0e) **web** Inviting a participant now says plainly that their messages can make the agent run commands on your computer, and whether the session was started with permission prompts off. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4228](https://github.com/Sma1lboy/rove/pull/4228) [`99d4116`](https://github.com/Sma1lboy/rove/commit/99d41167dc281229d2db58fb565a91b222635a7b) **daemon · web** After going back to an older Rove, a participant's queued message still says it is from them, not from you. On a phone, the send button on shared session pages is round again. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4245](https://github.com/Sma1lboy/rove/pull/4245) [`0ad3a3f`](https://github.com/Sma1lboy/rove/commit/0ad3a3f8fc596c9139eb1849221059ccdfe4250f) **web** On a phone, the search field on the Sessions page no longer hides behind the tab bar, an empty Kanban lane opens when tapped, and Undo, close and the face colours are easier to hit. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4239](https://github.com/Sma1lboy/rove/pull/4239) [`c9fa0c0`](https://github.com/Sma1lboy/rove/commit/c9fa0c02f6964a27a7dd0d413315f2572aa1d4fa) **web** A font that Rove refuses stays in its field, with the reason in your language; an engine name, command or profile name that is refused stays in its field too. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4244](https://github.com/Sma1lboy/rove/pull/4244) [`2b629b6`](https://github.com/Sma1lboy/rove/commit/2b629b6e7470edc7f9d8c482d6b1d11ce1e27ae6) **web** What you typed stays when a save is refused: a connector's allowed people and tone, and text for a mod. A refused bot face goes back to the saved one, and an issue that could not start no longer says it is starting. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4225](https://github.com/Sma1lboy/rove/pull/4225) [`f2d0d7a`](https://github.com/Sma1lboy/rove/commit/f2d0d7a63a37b58fee8c5e4c41a11cc476037227) **web** A shell or worktree folder that Rove refuses stays in its field, with the reason in your language. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4227](https://github.com/Sma1lboy/rove/pull/4227) [`319abeb`](https://github.com/Sma1lboy/rove/commit/319abebc09d962198744b43b6920363dd080dda3) **web** On a phone, switching between sessions no longer makes the send button pop in, and a chat that finds out it is running after it opens swaps the send button to stop without animating. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4220](https://github.com/Sma1lboy/rove/pull/4220) [`248e220`](https://github.com/Sma1lboy/rove/commit/248e220a8b3cd46b8c44651628295e2867d1b1eb) **web** The chat send button is already in place when you open another chat or page, instead of popping in each time. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4237](https://github.com/Sma1lboy/rove/pull/4237) [`7251923`](https://github.com/Sma1lboy/rove/commit/7251923dbeed217d312726b8516f9ad72484ec33) **web** A session list update is never mistaken for an Inbox-only one when it also carries the archived list's version. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4218](https://github.com/Sma1lboy/rove/pull/4218) [`003767b`](https://github.com/Sma1lboy/rove/commit/003767b62e370063115b9a283afe2e3ce8a96f79) **web** While a session's terminal is still loading, keys you press after Tab go to the button or list you moved to, not to the agent. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4236](https://github.com/Sma1lboy/rove/pull/4236) [`c89f24f`](https://github.com/Sma1lboy/rove/commit/c89f24f6a61bfa360740fe692322d72ff996f458) **web** A link that ends at the right edge of the terminal no longer takes the first word of the line below it. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4224](https://github.com/Sma1lboy/rove/pull/4224) [`8d1c637`](https://github.com/Sma1lboy/rove/commit/8d1c63743ca692c1bffca685c8293c6b3b3042e2) **web** An open Webhooks page counts new deliveries as they arrive. — [@Sma1lboy](https://github.com/Sma1lboy)
+
 ## 0.9.352
 
 ### Patch Changes
