@@ -139,8 +139,9 @@ type docEntry struct {
 	noteRev      *ui.Signal[int]
 	noteMenuOpen *ui.Signal[bool]
 	followsOpen  *ui.Signal[bool]
-	menuOpen     *ui.Signal[bool]
 	needFocus    bool
+	sourceShown  bool
+	readView     ui.Element
 	rev          *ui.Signal[int]
 }
 
@@ -162,19 +163,9 @@ type listState struct {
 	timer       *time.Timer
 	notice      string
 	rev         *ui.Signal[int]
-	rowMenu     map[string]*ui.Signal[bool]
 }
 
 func (s *listState) bump() { s.rev.Update(func(v int) int { return v + 1 }) }
-
-func (s *listState) menuFor(name string) *ui.Signal[bool] {
-	sig := s.rowMenu[name]
-	if sig == nil {
-		sig = ui.NewSignal(false)
-		s.rowMenu[name] = sig
-	}
-	return sig
-}
 
 type Model struct {
 	app      *state.App
@@ -275,7 +266,7 @@ func (m *Model) docKey(taskID, name string) string { return taskID + "\x00" + na
 func (m *Model) listFor(taskID string) *listState {
 	s := m.lists[taskID]
 	if s == nil {
-		s = &listState{taskID: taskID, open: true, rev: ui.NewSignal(0), rowMenu: map[string]*ui.Signal[bool]{}}
+		s = &listState{taskID: taskID, open: true, rev: ui.NewSignal(0)}
 		m.lists[taskID] = s
 	}
 	return s
@@ -294,7 +285,7 @@ func (m *Model) entryFor(taskID, name string) *docEntry {
 		shell:     editorui.NewShell(m.app, td, name),
 		mode:      "read",
 		noteWhere: ui.NewSignal(""), noteBody: ui.NewSignal(""),
-		noteRev: ui.NewSignal(0), noteMenuOpen: ui.NewSignal(false), followsOpen: ui.NewSignal(false), menuOpen: ui.NewSignal(false), rev: ui.NewSignal(0),
+		noteRev: ui.NewSignal(0), noteMenuOpen: ui.NewSignal(false), followsOpen: ui.NewSignal(false), rev: ui.NewSignal(0),
 		history: &historyState{changes: map[int]*changeState{}},
 		follows: &followsState{},
 	}
@@ -311,7 +302,19 @@ func (m *Model) sourceView(e *docEntry) *editorui.SourceView {
 
 func (m *Model) richView(e *docEntry) *editorui.RichView {
 	if e.rich == nil {
-		e.rich = editorui.NewRichView(m.app, e.td, e.name)
+		rv := editorui.NewRichView(m.app, e.td, e.name)
+		rv.OnSave = func() { e.td.SaveNow() }
+		rv.OnNote = func() { openNoteForm(m.app, m, e) }
+		rv.OnQuote = func() { m.quoteSelection(e) }
+		rv.OnCopied = m.notify
+		rv.Noted = func() []string {
+			var out []string
+			for _, note := range m.notes.get(e.key) {
+				out = append(out, note.Place.Text)
+			}
+			return out
+		}
+		e.rich = rv
 	}
 	return e.rich
 }

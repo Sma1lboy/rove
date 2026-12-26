@@ -218,3 +218,6 @@ func (sh *Shell) CompareDialog() {
 		})
 	})
 }
+
+// Note is the save state's words and its tone: "error", "held" or none.
+func (sh *Shell) Note() (string, string) { return sh.noteText(sh.Doc.State.Get()) }

@@ -120,10 +120,10 @@ func sectionBody(app *state.App, m *Model, taskID string, list *listState) {
 					s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 				)
 			})
-			editorui.IconButton(app, "file", "docs.importTitle", "docs-import-open", func() {
+			editorui.IconButton(app, "file-upload", "docs.importTitle", "docs-import-open", func() {
 				m.openImportDialog(taskID)
 			})
-			editorui.IconButton(app, "plus", "docs.new", "docs-new-open", func() {
+			editorui.IconButton(app, "add", "docs.new", "docs-new-open", func() {
 				m.openNewDialog(taskID)
 			})
 		})
@@ -195,66 +195,8 @@ func docsRows(app *state.App, m *Model, taskID string, list *listState) {
 						s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 					)
 				})
-				menuSig := list.menuFor(d.Name)
-				menuBtn := ui.Box().Style(
-					s.Width(22), s.Height(22), s.Radius(6), s.NoShrink(true),
-					s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
-				).Role(ui.RoleButton).
-					Label(func() string { return tr("docs.moreActions") }).
-					Tooltip(func() string { return tr("docs.moreActions") }).
-					OnClick(func() { menuSig.Set(!menuSig.Peek()) }).Children(func() {
-					icons.Icon("dots").Style(
-						s.Width(14), s.Height(14),
-						s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
-					)
-				})
-				ui.Popover(menuBtn, menuSig, func(panel ui.Element) {
-					panel.Style(s.Width(190), s.Padding(4))
-					docMenuItems(app, m, taskID, d.Name, d.Path, list, menuSig)
-				})
-			})
+			}).ContextMenu(func(menu *ui.Menu) { m.docMenu(menu, taskID, d.Name, d.Path) })
 		}
-	})
-}
-
-func docMenuItems(app *state.App, m *Model, taskID, name, path string, list *listState, menuSig *ui.Signal[bool]) {
-	sz := editorui.TypeScale(app)
-	item := func(label func() string, key string, danger bool, run func()) {
-		ui.Button(label).Key(key).
-			OnClick(func() {
-				menuSig.Set(false)
-				run()
-			}).Style(
-			s.Width(s.Fill), s.Height(28), s.Padding(0, 8), s.Justify(s.Start), s.FontSize(sz.Meta),
-			s.Background(s.Transparent), s.BorderWidth(0), s.Cursor(s.CursorPointer),
-			s.TextColor(func() s.Color {
-				if danger {
-					return editorui.ErrorInk(app)
-				}
-				return app.Palette.Get().Ink
-			}),
-		)
-	}
-	item(func() string { return tr("docs.mention") }, "doc-menu-mention:"+name, false, func() {
-		m.addToMessage(taskID, path+" ", true)
-	})
-	item(func() string { return tr("docs.copyPath") }, "doc-menu-copy:"+name, false, func() {
-		m.copyText(path, name)
-	})
-	item(func() string { return tr("docs.share") }, "doc-menu-share:"+name, false, func() {
-		m.openShareDialog(taskID, name)
-	})
-	item(func() string { return tr("docs.export") }, "doc-menu-export:"+name, false, func() {
-		m.openExportDialog(taskID, name)
-	})
-	item(func() string { return tr("docs.download") }, "doc-menu-download:"+name, false, func() {
-		m.downloadDoc(taskID, name)
-	})
-	item(func() string { return tr("docs.rename") }, "doc-menu-rename:"+name, false, func() {
-		m.openRenameDialog(taskID, name)
-	})
-	item(func() string { return tr("docs.delete") }, "doc-menu-delete:"+name, true, func() {
-		m.removeDoc(taskID, name)
 	})
 }
 

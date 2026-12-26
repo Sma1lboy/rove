@@ -70,7 +70,7 @@ func (m *Model) docPanel(app *state.App, taskID string, e *docEntry) {
 		}
 	})
 	ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
-		docTopBar(app, m, taskID, e, editorui.TypeScale(app))
+		docTopBar(app, m, e)
 		e.shell.ConflictBar()
 		ui.DynamicOn(func() string {
 			e.rev.Get()
@@ -93,134 +93,6 @@ func (m *Model) docPanel(app *state.App, taskID string, e *docEntry) {
 	shareDocDialog(app, m)
 	e.shell.CompareDialog()
 }
-
-func docTopBar(app *state.App, m *Model, taskID string, e *docEntry, sz theme.TypeScale) {
-	ui.Column().Style(
-		s.Width(s.Fill), s.Padding(4, 8), s.Gap(4),
-		s.BorderWidth(0, 0, 1, 0),
-		s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
-	).Children(func() {
-		ui.Row().Style(s.Width(s.Fill), s.Gap(2), s.Align(s.Center), s.Wrap(true)).Children(func() {
-			modeButton := func(target, key string) {
-				ui.Button(func() string { return tr(key) }).Key("doc-mode-" + target).
-					OnClick(func() {
-						if target == "edit" {
-							st := e.td.State.Peek()
-							if st.Disk != nil && st.Disk.ReadOnly != "" {
-								return
-							}
-						}
-						if e.mode == "edit" && target != "edit" {
-							e.td.SaveNow()
-						}
-						e.mode = target
-						if target == "edit" {
-							e.needFocus = true
-						}
-						e.bump()
-						if target == "history" {
-							m.loadHistory(e, true)
-							m.scheduleHistory(e)
-						}
-					}).Style(append(editorui.ButtonStyle(app, 26),
-					s.Dynamic(func() s.Attr {
-						e.rev.Get()
-						if e.mode == target {
-							return s.Background(s.Palette.Accent.Alpha(0.18))
-						}
-						return s.Attr{}
-					}))...)
-			}
-			modeButton("read", "docs.modeRead")
-			modeButton("edit", "docs.modeEdit")
-			modeButton("history", "docs.modeHistory")
-			ui.Show(func() bool { e.rev.Get(); return e.mode == "edit" }, func() {
-				ui.Button(func() string {
-					if m.markdownSource {
-						return tr("editor.rich")
-					}
-					return tr("rich.asMarkdown")
-				}).Key("doc-mode-markdown").
-					OnClick(func() {
-						m.markdownSource = !m.markdownSource
-						e.td.SaveNow()
-						e.needFocus = true
-						e.bump()
-					}).Style(editorui.ButtonStyle(app, 26)...)
-				ui.Button(func() string { return tr("editor.save") }).Key("doc-save-now").
-					OnClick(func() { e.td.SaveNow() }).Style(editorui.ButtonStyle(app, 26)...)
-			}, func() {})
-			ui.Box().Style(s.Grow(1))
-			e.shell.SaveNote()
-			ui.Show(func() bool { return hasFollowers(e) }, func() {
-				ui.Button(func() string {
-					return fill(tr("docFollow.count"), "count", fmt.Sprint(followingOn(e)))
-				}).Key("doc-followers").
-					OnClick(func() {
-						e.followsOpen.Set(true)
-						m.loadFollows(e, true)
-					}).Style(editorui.ButtonStyle(app, 26)...)
-			}, func() {})
-			ui.Button(func() string { return tr("docNotes.action") }).Key("doc-note").
-				Tooltip(func() string { return tr("docNotes.actionTitle") }).
-				OnClick(func() {
-					if _, _, _, ok := selectedPassage(e); !ok {
-						m.notify(trPeek("docNotes.selectFirst"))
-						return
-					}
-					openNoteForm(app, m, e)
-				}).Style(editorui.ButtonStyle(app, 26)...)
-			ui.Button(func() string { return tr("editor.quote") }).Key("doc-quote").
-				OnClick(func() {
-					text, from, to, ok := selectedPassage(e)
-					if !ok {
-						m.addToMessage(taskID, e.sourceName()+" ", true)
-						return
-					}
-					quote := passageQuote(e.name, text, from, to)
-					m.addToMessage(taskID, quote, false)
-				}).Style(editorui.ButtonStyle(app, 26)...)
-			ui.Button(func() string { return tr("docs.shareShort") }).Key("doc-share").
-				OnClick(func() { m.openShareDialog(taskID, e.name) }).Style(editorui.ButtonStyle(app, 26)...)
-			moreBtn := ui.Button(func() string { return "···" }).Key("doc-more").
-				Tooltip(func() string { return tr("docs.moreActions") }).
-				OnClick(func() { e.menuOpen.Set(!e.menuOpen.Peek()) }).
-				Style(editorui.ButtonStyle(app, 26)...)
-			ui.Popover(moreBtn, e.menuOpen, func(panel ui.Element) {
-				panel.Style(s.Width(190), s.Padding(4))
-				item := func(label func() string, key string, danger bool, run func()) {
-					ui.Button(label).Key(key).OnClick(func() {
-						e.menuOpen.Set(false)
-						run()
-					}).Style(
-						s.Width(s.Fill), s.Height(28), s.Padding(0, 8), s.Justify(s.Start), s.FontSize(sz.Meta),
-						s.Background(s.Transparent), s.BorderWidth(0), s.Cursor(s.CursorPointer),
-						s.TextColor(func() s.Color {
-							if danger {
-								return editorui.ErrorInk(app)
-							}
-							return app.Palette.Get().Ink
-						}),
-					)
-				}
-				item(func() string { return tr("docs.rename") }, "doc-more-rename", false, func() {
-					m.openRenameDialog(taskID, e.name)
-				})
-				item(func() string { return tr("docs.copyPath") }, "doc-more-copy", false, func() {
-					m.copyText(e.name, e.name)
-				})
-				item(func() string { return tr("docs.export") }, "doc-more-export", false, func() {
-					m.openExportDialog(taskID, e.name)
-				})
-				item(func() string { return tr("docs.delete") }, "doc-more-delete", true, func() {
-					m.removeDoc(taskID, e.name)
-				})
-			})
-		})
-	})
-}
-
-func (e *docEntry) sourceName() string { return e.name }
 
 func docMarkdownOptions(app *state.App) *markdown.Options {
 	pals := app.Palettes.Peek()
@@ -261,24 +133,34 @@ func readBody(app *state.App, m *Model, e *docEntry) {
 						return tr("docs.notText")
 					})
 				}, func() {
-					ui.ScrollView().Style(
-						s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Padding(10, 14),
-					).Children(func() {
-						ui.Column().Style(s.Width(s.Fill)).Children(func() {
-							ui.Show(func() bool {
-								return strings.TrimSpace(e.td.State.Get().Text) == ""
-							}, func() {
-								editorui.PlaceholderLine(app, func() string { return tr("docs.blank") })
-							}, func() {
-								ui.Dynamic(func() {
-									app.Palette.Get()
-									markdown.View(func() string {
-										return e.td.State.Get().Text
-									}, docMarkdownOptions(app)).Style(s.Width(s.Fill))
-								})
-							})
-						})
-					})
+					readText(app, e)
+				})
+			})
+		})
+	})
+}
+
+// readText is the rendered document in the editor's column.
+func readText(app *state.App, e *docEntry) {
+	scroll := ui.ScrollView().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Background(editorui.DocPaper))
+	scroll.Children(func() {
+		size := scroll.Size()
+		column := ui.Column().Selectable().Style(s.Width(s.Fill), s.Dynamic(func() s.Attr {
+			pad := editorui.Gutter(size.Get().W)
+			return s.Padding(14, pad, 96, pad)
+		}))
+		e.readView = column
+		column.Children(func() {
+			ui.Show(func() bool {
+				return strings.TrimSpace(e.td.State.Get().Text) == ""
+			}, func() {
+				editorui.PlaceholderLine(app, func() string { return tr("docs.blank") })
+			}, func() {
+				ui.Dynamic(func() {
+					app.Palette.Get()
+					markdown.View(func() string {
+						return strings.TrimPrefix(e.td.State.Get().Text, "\ufeff")
+					}, docMarkdownOptions(app)).Style(s.Width(s.Fill))
 				})
 			})
 		})
@@ -325,22 +207,7 @@ func editBody(app *state.App, m *Model, e *docEntry) {
 			}, func() {
 				goneDocView(app, m, e)
 			}, func() {
-				srcOnly := func() string {
-					text := e.td.State.Get().Text
-					if len(text) > renderedMaxChars {
-						return "size"
-					}
-					crlf := strings.Contains(text, "\r\n")
-					cr := strings.Contains(strings.ReplaceAll(text, "\r\n", ""), "\r")
-					lf := strings.Contains(strings.ReplaceAll(text, "\r\n", ""), "\n")
-					if (crlf && lf) || (crlf && cr) || (lf && cr) {
-						return "lineEndings"
-					}
-					return ""
-				}
-				useSource := func() bool {
-					return m.markdownSource || srcOnly() != ""
-				}
+				srcOnly := func() string { return sourceReason(e.td.State.Get().Text) }
 				ui.Show(func() bool { return srcOnly() != "" }, func() {
 					ui.Text(func() string {
 						why := srcOnly()
@@ -353,8 +220,10 @@ func editBody(app *state.App, m *Model, e *docEntry) {
 						s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 					)
 				}, func() {})
-				ui.Show(useSource, func() {
-					sourceToolbar(app, m, e)
+				ui.Show(func() bool {
+					e.sourceShown = m.markdownSource || srcOnly() != ""
+					return e.sourceShown
+				}, func() {
 					sv := m.sourceView(e)
 					ui.AfterFrame(func() {
 						if e.needFocus {
@@ -366,94 +235,55 @@ func editBody(app *state.App, m *Model, e *docEntry) {
 						sv.Element(false, func() { e.td.SaveNow() }).Style(s.Grow(1), s.Width(s.Fill), s.MinHeight(0))
 					})
 				}, func() {
-					rv := m.richView(e)
-					rv.Toolbar(func() { e.td.SaveNow() })
-					rv.FindBar()
-					rv.Element(false).Style(s.Grow(1), s.Width(s.Fill), s.MinHeight(0))
+					m.richView(e).Element(false)
 				})
 			})
 		})
 	})
 }
 
-func sourceToolbar(app *state.App, m *Model, e *docEntry) {
-	tool := func(label func() string, tip func() string, key string, run func()) {
-		ui.Button(label).Key(key).Tooltip(tip).OnClick(func() {
-			run()
-			e.bump()
-		}).Style(editorui.ButtonStyle(app, 26)...)
-	}
-	ui.Row().Style(
-		s.Width(s.Fill), s.Padding(4, 8), s.Gap(4), s.Align(s.Center), s.Wrap(true),
-		s.BorderWidth(0, 0, 1, 0), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
-	).Children(func() {
-		tool(func() string { return tr("editor.findReplace") }, func() string { return tr("editor.findReplace") }, "doc-src-find", func() {
-			m.sourceView(e).Find()
-		})
-		tool(func() string { return "#" }, func() string { return tr("rich.blocks.h1") }, "doc-src-h1", func() {
-			m.sourceView(e).LinePrefix("# ")
-		})
-		tool(func() string { return "B" }, func() string { return tr("rich.bold") }, "doc-src-bold", func() {
-			m.sourceView(e).Wrap("**", "**")
-		})
-		tool(func() string { return "I" }, func() string { return tr("rich.italic") }, "doc-src-italic", func() {
-			m.sourceView(e).Wrap("*", "*")
-		})
-		tool(func() string { return "</>" }, func() string { return tr("rich.inlineCode") }, "doc-src-code", func() {
-			m.sourceView(e).Wrap("`", "`")
-		})
-		tool(func() string { return "•" }, func() string { return tr("rich.blocks.bullets") }, "doc-src-bullet", func() {
-			m.sourceView(e).LinePrefix("- ")
-		})
-		tool(func() string { return "❝" }, func() string { return tr("rich.blocks.quote") }, "doc-src-quote", func() {
-			m.sourceView(e).LinePrefix("> ")
-		})
-		tool(func() string { return "↶" }, func() string { return tr("rich.undo") }, "doc-src-undo", func() {
-			m.sourceView(e).Undo()
-		})
-		tool(func() string { return "↷" }, func() string { return tr("rich.redo") }, "doc-src-redo", func() {
-			m.sourceView(e).Redo()
-		})
-	})
-}
-
 func selectedPassage(e *docEntry) (text string, fromLine, toLine int, ok bool) {
-	if e.src != nil {
-		if t, from, to, yes := e.src.Selection(); yes {
-			return t, from, to, true
+	switch {
+	case e.mode == "edit" && e.src != nil && (e.rich == nil || e.sourceShown):
+		return e.src.Selection()
+	case e.mode == "edit" && e.rich != nil:
+		return e.rich.Selected()
+	case e.mode != "history" && e.readView.Valid():
+		var parts []string
+		for _, t := range e.readView.SelectedTexts() {
+			rs := []rune(t.Text)
+			parts = append(parts, string(rs[min(t.Start, len(rs)):min(t.End, len(rs))]))
 		}
-	}
-	if e.rich != nil {
-		a, c := e.rich.RT.Selection()
-		if a == c {
-			return "", 0, 0, false
-		}
-		lo, hi := min(a, c), max(a, c)
-		rs := []rune(e.rich.RT.Text().String())
-		if hi > len(rs) {
-			hi = len(rs)
-		}
-		if lo >= hi {
-			return "", 0, 0, false
-		}
-		text := strings.TrimRight(string(rs[lo:hi]), "\n")
+		text = strings.TrimSpace(strings.Join(parts, "\n"))
 		if text == "" {
 			return "", 0, 0, false
 		}
-		countLines := func(to int) int {
-			n := 1
-			for i := 0; i < to && i < len(rs); i++ {
-				if rs[i] == '\n' {
-					n++
-				}
-			}
-			return n
-		}
-		fromLine = countLines(lo)
-		toLine = countLines(hi - 1)
+		fromLine, toLine = linesAt(e.td.State.Peek().Text, parts)
 		return text, fromLine, toLine, true
 	}
 	return "", 0, 0, false
+}
+
+// linesAt finds the source lines rendered parts came from, by their words; a
+// part whose words the Markdown interrupts is matched on its first word.
+func linesAt(doc string, parts []string) (from, to int) {
+	lines := strings.Split(doc, "\n")
+	find := func(part string, after int) int {
+		words := strings.Fields(part)
+		if len(words) == 0 {
+			return after
+		}
+		for _, needle := range []string{strings.TrimSpace(part), words[0]} {
+			for i := after; i < len(lines); i++ {
+				if strings.Contains(lines[i], needle) {
+					return i
+				}
+			}
+		}
+		return after
+	}
+	first := find(parts[0], 0)
+	return first + 1, find(parts[len(parts)-1], first) + 1
 }
 
 func passageQuote(name, text string, from, to int) string {

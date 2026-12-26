@@ -284,7 +284,16 @@ func (d *mdDoc) save(t richtext.Text) string {
 			marker = chunks[i+1].marker
 		}
 		if !c.changed {
-			b.WriteString(d.pieces[c.first].raw)
+			raw := d.pieces[c.first].raw
+			// A moved ordered item takes the number of its new place.
+			if i > 0 && chunks[i-1].last+1 != c.first && c.paras[0].Style.List == richtext.Numbers &&
+				chunks[i-1].paras[0].Style.List == richtext.Numbers && orderedNext(marker) != "" {
+				raw = strings.TrimRight(marker, " \t") + raw[len(strings.TrimRight(c.marker, " \t")):]
+			}
+			if c.marker != "" && raw != d.pieces[c.first].raw {
+				marker = listMarker.FindString(raw)
+			}
+			b.WriteString(raw)
 		} else {
 			out := needlessBang.ReplaceAllString(writeParas(c.paras, marker), "!$1")
 			b.WriteString(out)
