@@ -1,8 +1,19 @@
 import type { Sum } from "@sma1lboy/rove-core/usage-stats/receipt.ts"
+import { locale } from "../i18n/index.ts"
 
-const USD_CENTS = new Intl.NumberFormat(undefined, { style: "currency", currency: "USD", maximumFractionDigits: 2 })
-const USD_WHOLE = new Intl.NumberFormat(undefined, { style: "currency", currency: "USD", maximumFractionDigits: 0 })
-export const usd = (n: number): string => (n < 100 ? USD_CENTS : USD_WHOLE).format(n)
+const USD_FORMATS = new Map<string, { cents: Intl.NumberFormat; whole: Intl.NumberFormat }>()
+export const usd = (n: number): string => {
+  const tag = locale.get() === "zh" ? "zh-CN" : "en-US"
+  let formats = USD_FORMATS.get(tag)
+  if (!formats) {
+    formats = {
+      cents: new Intl.NumberFormat(tag, { style: "currency", currency: "USD", maximumFractionDigits: 2 }),
+      whole: new Intl.NumberFormat(tag, { style: "currency", currency: "USD", maximumFractionDigits: 0 }),
+    }
+    USD_FORMATS.set(tag, formats)
+  }
+  return (n < 100 ? formats.cents : formats.whole).format(n)
+}
 export function sumUsd(sum: Pick<Sum, "usd" | "unpriced">): string {
   if (sum.unpriced === 0) return usd(sum.usd)
   return sum.usd > 0 ? `≥${usd(sum.usd)}` : "—"
