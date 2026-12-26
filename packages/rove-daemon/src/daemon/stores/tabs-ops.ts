@@ -39,8 +39,10 @@ export interface ApplyResult {
 
 const REOPEN_MS = 60_000
 
-export const rowReopening = (row: TabRow | { readonly reopening?: unknown }): boolean =>
-  typeof row.reopening === "number" && Date.now() - row.reopening < REOPEN_MS
+export const reopeningLeftMs = (row: TabRow | { readonly reopening?: unknown }): number =>
+  typeof row.reopening === "number" ? Math.max(0, row.reopening + REOPEN_MS - Date.now()) : 0
+
+export const rowReopening = (row: TabRow | { readonly reopening?: unknown }): boolean => reopeningLeftMs(row) > 0
 
 export const rowUpdating = (row: TabRow | { readonly reopening?: unknown; readonly updating?: unknown }): boolean =>
   row.updating === true && rowReopening(row)

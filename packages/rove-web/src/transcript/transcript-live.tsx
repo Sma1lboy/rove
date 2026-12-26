@@ -199,7 +199,7 @@ export function useLiveChat(o: {
   const engineTab = o.tab ?? shown
   const sendTab = engineTab ?? (chatsAsBot(task) ? botTab([]) : null)
   const tab = useSelector(model.tabs, (all) => all[task.id]?.find((row) => row.id === sendTab))
-  const updating = tab?.updating === true
+  const updating = tab?.updating
   const headless = useHeadlessLive(model, task.id, engineTab, o.active)
   const screen = useScreenChat(
     model,

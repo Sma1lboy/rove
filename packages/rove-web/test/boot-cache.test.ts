@@ -96,6 +96,13 @@ describe("SWR localStorage boot snapshot", () => {
     expect(loadBootSnapshot().tasks).toBeNull()
   })
 
+  test("opening a cached tab cannot start an old bot update countdown again", () => {
+    const pending = { ...tab("tab-1"), updating: { remainingMs: 30_000 } }
+    const boot = { tasks: tasksPayload([task("t1")]), remote: [], tabs: { t1: [pending] } }
+    expect(saveBootSnapshot(boot, "t1")).toBe(true)
+    expect(loadBootSnapshot().tabs.t1).toEqual([tab("tab-1")])
+  })
+
   test("a bot preview cached before Markdown was stripped shows as words; a current one is left alone", () => {
     const said = (id: string, text: string): TaskRow => ({ ...task(id), botSaid: { text } })
     const old = tasksPayload([said("b1", "改完了。 - **PR:** [#101](h…")])
