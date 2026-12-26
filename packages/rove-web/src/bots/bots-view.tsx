@@ -12,6 +12,7 @@ import type { AppModel } from "../model.ts"
 import { usePageFocus, usePageKeys } from "../mods/pages-kit.ts"
 import { botManagementItems } from "../rail/row-actions.tsx"
 import { archiveFlow } from "../sessions/archive/archive-flow.tsx"
+import { beforeLayer, layerDepth } from "../shell/back/layers.ts"
 import { useNarrow } from "../shell/layout.ts"
 import { openInbox } from "../shell/open-actions.ts"
 import { tc } from "../shell/tui-copy.ts"
@@ -199,6 +200,7 @@ export function BotsView({ model }: { model: AppModel }) {
   const narrow = useNarrow()
   const { visible, hidden, empty, term, rows } = botDirectory(payload, tab === "hidden" ? tab : "visible", query)
   const openGroup = (id: string) => {
+    if (layerDepth() >= 1) beforeLayer()
     setTab("groups")
     botGroupFrom.set("list")
     setGroup(id)

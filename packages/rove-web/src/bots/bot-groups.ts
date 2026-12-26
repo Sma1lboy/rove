@@ -4,6 +4,7 @@ import type { TaskRow } from "rove-bridge/protocol"
 import { everyVisible } from "../lib/every-visible.ts"
 import { useRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
+import { beforeLayer, layerDepth } from "../shell/back/layers.ts"
 import { openPage } from "../shell/layout.ts"
 import { createStore, useStore } from "../store.ts"
 import { botGroupFocus, botGroupFrom } from "../ui.ts"
@@ -41,6 +42,7 @@ export function followGroup(busy: { waiting: boolean; writing: boolean }, read: 
 
 export function openGroup(id: string, from: "rail" | "list" = "rail") {
   openPage("bots")
+  if (layerDepth() >= 1) beforeLayer()
   botGroupFrom.set(from)
   botGroupFocus.set(id)
 }

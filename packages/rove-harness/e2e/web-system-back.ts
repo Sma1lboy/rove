@@ -104,7 +104,26 @@ async function fast(context: BrowserContext, A: string): Promise<void> {
     history.back()
   })
   await rest(page)
-  await staysOnList(page, "a second Back before the first is settled")
+  say(
+    "two Backs before the first is settled go back twice and leave Rove from a session",
+    await until(async () => !inRove(page), 3000),
+    await place(page),
+  )
+  await page.goForward().catch(() => {})
+  say("Forward comes back to Rove", await until(async () => inRove(page), 3000), await place(page))
+  await tab(page, "new").tap()
+  await page.locator("form textarea").waitFor()
+  await page.locator("form textarea").fill("kept draft")
+  await back(page, 2)
+  say("Back twice from a new session leaves Rove", await until(async () => !inRove(page), 3000), await place(page))
+  await page.goForward().catch(() => {})
+  await tab(page, "new").tap()
+  say(
+    "coming back keeps the new-session draft",
+    await until(async () => (await page.locator("form textarea").inputValue().catch(() => "")) === "kept draft", 3000),
+  )
+  await tab(page, "sessions").tap()
+  await rows(page).first().waitFor()
   await pick(page, A, true)
   await rest(page)
   await page.locator('[data-nav="view"]').filter({ visible: true }).first().click()
@@ -209,7 +228,7 @@ async function dialogs(context: BrowserContext, A: string): Promise<void> {
   const appearance = settings.locator('dialog [data-section="appearance"]').filter({ visible: true })
   await toList(settings)
   await tab(settings, "more").click()
-  await button(settings, "Settings").click()
+  await settings.locator('[data-more-row="settings"]').click()
   await appearance.click()
   await rest(settings)
   const depth = async () => settings.locator("dialog[open]").filter({ visible: true }).count()
@@ -310,17 +329,17 @@ async function widths(context: BrowserContext, A: string): Promise<void> {
   const lengths: number[] = []
   for (let i = 0; i < 6; i++) {
     await resize(PHONE)
-    await until(async () => (await level(page)) === 2, 5000)
+    await until(async () => (await level(page)) === 3, 5000)
     const narrow = await level(page)
     await resize(WIDE)
     await until(async () => (await level(page)) === 0, 5000)
     levels.push(`${narrow} to ${await level(page)}`)
     lengths.push(await page.evaluate(() => history.length))
   }
-  say("a window made wide with a dialog open drops both its Back entries, six times", levels.every((at) => at === "2 to 0"), levels)
-  say("and they do not pile up", new Set(lengths).size === 1, lengths)
+  say("a window made wide with a dialog open drops all its Back entries, six times", levels.every((at) => at === "3 to 0"), levels)
+  say("and they do not pile up", new Set(lengths.slice(1)).size === 1 && lengths[1] <= lengths[0], lengths)
   await resize(PHONE)
-  await until(async () => (await level(page)) === 2, 5000)
+  await until(async () => (await level(page)) === 3, 5000)
   await page.setViewportSize(WIDE.viewport as { width: number; height: number })
   void page.goBack().catch(() => {})
   say("one Back pressed as the window becomes wide leaves Rove", await until(async () => !inRove(page), 5000), await place(page))

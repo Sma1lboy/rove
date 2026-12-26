@@ -1,9 +1,10 @@
 import { turnRound } from "@sma1lboy/rove-ui/motion.tsx"
 import { hud } from "../keys/prefix-state.ts"
+import { uaBackActive } from "../shell/back/layers.ts"
 import { LEAVE_MS, dialog, menu, reducedMotion } from "../ui.ts"
 
 function leaveCopies(selector: string): void {
-  if (reducedMotion()) return
+  if (reducedMotion() || uaBackActive()) return
   for (const el of document.querySelectorAll<HTMLElement>(`${selector}:not(.is-leaving)`)) {
     const ghost = el.cloneNode(true) as HTMLElement
     ghost.classList.add("is-leaving")

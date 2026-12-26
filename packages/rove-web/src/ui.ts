@@ -6,6 +6,7 @@ import type { FileJump } from "./browser/file-jump.ts"
 import { type SkyScene, nextSky } from "./celestial/visits.ts"
 import type { DiffScope } from "./panels/panel-model.ts"
 import { SECTION_GROUPS, type SettingsSection } from "./settings/settings-sections.ts"
+import { beforeLayer, layerDepth, takePrePushed, watchOverlayStore } from "./shell/back/layers.ts"
 import { createStore } from "./store.ts"
 import { getDraft, setDraft } from "./terminal/composer/term-drafts.ts"
 
@@ -78,7 +79,7 @@ export interface ToastAction {
   readonly notice?: true
 }
 
-export const menu = createStore<MenuState | null>(null)
+export const menu = watchOverlayStore(createStore<MenuState | null>(null))
 let lastMenu: MenuState | null = null
 menu.subscribe(() => {
   lastMenu = menu.get() ?? lastMenu
@@ -96,7 +97,7 @@ export function openMenu(e: MouseEvent, items: readonly MenuItem[]): void {
   const atRight = box.left + box.width / 2 > window.innerWidth / 2
   menu.set({ x: box.left, y: box.bottom + 2, ...(atRight ? { right: box.right } : {}), items, target, fromKeyboard })
 }
-export const dialog = createStore<ReactNode | null>(null)
+export const dialog = watchOverlayStore(createStore<ReactNode | null>(null))
 
 let dialogOrigin: HTMLElement | null = null
 dialog.subscribe(() => {
@@ -334,6 +335,10 @@ export function startNewUngrouped(): void {
 }
 
 export function openNewSessionFrom(seed: NewSessionStart): void {
+  if (!takePrePushed()) {
+    const depth = layerDepth()
+    if (depth === 0 || (depth === 1 && (page.get() === "inbox" || page.get() === "more"))) beforeLayer()
+  }
   settingsAt.set(null)
   page.set(null)
   launchFocus.set(null)
