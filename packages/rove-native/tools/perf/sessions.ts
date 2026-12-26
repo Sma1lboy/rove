@@ -154,16 +154,20 @@ class NativeSession implements SideSession {
     while (performance.now() < deadline) {
       last = await this.app.tree()
       if (last.some((n) => nodeText(n).includes(marker))) return performance.now() - t0
-      if (!toggled) {
-        const toggle = last.find((n) => n.key === "workspace-chat-toggle")
-        const label = toggle?.label ?? ""
-        if (label.includes("Switch to chat view")) {
-          await this.app.pressKeyNoSettle("workspace-chat-toggle")
-          toggled = true
-          chatOn = true
-        } else if (label.includes("Switch to terminal view")) {
-          chatOn = true
-        }
+      const toggle = last.find((n) => n.key === "workspace-chat-toggle")
+      const hasTerminal = last.some((n) => {
+        const key = String(n.key ?? "")
+        return key.startsWith("terminal-view") || key.startsWith("terminal-tail") || key.startsWith("terminal-tab")
+      })
+      const hasChat = last.some((n) => {
+        const key = String(n.key ?? "")
+        return key.startsWith("chat-action-") || /\[M[-A-Z0-9]+\]/.test(nodeText(n))
+      })
+      if (hasChat) chatOn = true
+      if (!toggled && toggle && (hasTerminal || (!hasChat && !chatOn && performance.now() - t0 > 500))) {
+        await this.app.pressKeyNoSettle("workspace-chat-toggle")
+        toggled = true
+        chatOn = true
       }
       if (chatOn && performance.now() - lastWheel > 150) {
         lastWheel = performance.now()
@@ -191,7 +195,8 @@ class NativeSession implements SideSession {
       }
       if (!toggled) {
         const toggle = nodes.find((n) => n.key === "workspace-chat-toggle")
-        if (toggle && (toggle.label ?? "").includes("Switch to terminal view")) {
+        const hasComposer = nodes.some((n) => n.key === "composer-input")
+        if (toggle && hasComposer) {
           await this.app.pressKeyNoSettle("workspace-chat-toggle")
           toggled = true
         }
