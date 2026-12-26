@@ -41,6 +41,7 @@ const (
 	NoticeAttachFailed
 	NoticeTabsFailed
 	NoticeNotLive
+	NoticeUploadFailed
 )
 
 type Notice struct {
@@ -55,9 +56,120 @@ type Held struct {
 	Text string
 }
 
+type TabExit struct {
+	Code   *int   `json:"code"`
+	Signal string `json:"signal"`
+}
+
+type TabStatus struct {
+	Kind        string  `json:"kind"`
+	Reason      string  `json:"reason"`
+	State       string  `json:"state"`
+	Since       float64 `json:"since"`
+	Alive       bool    `json:"alive"`
+	Restored    bool    `json:"restored"`
+	Tracked     bool    `json:"tracked"`
+	Engine      string  `json:"engine"`
+	Queue       string  `json:"queue"`
+	Pane        string  `json:"pane"`
+	AutoResumes bool    `json:"autoResumes"`
+}
+
+type SplitNode struct {
+	Kind        string      `json:"kind"`
+	ID          string      `json:"id"`
+	Title       string      `json:"title"`
+	Own         bool        `json:"own"`
+	EngineName  string      `json:"engineName"`
+	Orientation string      `json:"orientation"`
+	Children    []SplitNode `json:"children"`
+}
+
+type SplitView struct {
+	Root         SplitNode `json:"root"`
+	ActiveLeafID string    `json:"activeLeafId"`
+}
+
+type TabRow struct {
+	ID             string     `json:"id"`
+	Kind           string     `json:"kind"`
+	Title          string     `json:"title"`
+	EngineName     string     `json:"engineName"`
+	EngineProtocol string     `json:"engineProtocol"`
+	Alive          *bool      `json:"alive"`
+	EngineAlive    *bool      `json:"engineAlive"`
+	Split          *SplitView `json:"split"`
+	Exit           *TabExit   `json:"exit"`
+	Status         *TabStatus `json:"status"`
+	ViewOf         string     `json:"viewOf"`
+	Conversation   string     `json:"conversation"`
+}
+
+type tabsReply struct {
+	Tabs []TabRow `json:"tabs"`
+}
+
 type Tab struct {
 	Index int
-	bridge.TabRow
+	TabRow
+}
+
+func (t Tab) Leaves() []SplitNode {
+	if t.Split == nil {
+		return nil
+	}
+	var out []SplitNode
+	var walk func(n SplitNode)
+	walk = func(n SplitNode) {
+		if n.Kind == "leaf" {
+			out = append(out, n)
+			return
+		}
+		for _, c := range n.Children {
+			walk(c)
+		}
+	}
+	walk(t.Split.Root)
+	return out
+}
+
+func (t Tab) IsSplit() bool {
+	return t.Split != nil && len(t.Leaves()) > 1
+}
+
+func (t Tab) HasLeaf(id string) bool {
+	if id == "" || id == "leaf-1" {
+		if t.Split == nil {
+			return true
+		}
+		for _, l := range t.Leaves() {
+			if l.ID == "leaf-1" {
+				return true
+			}
+		}
+		return false
+	}
+	for _, l := range t.Leaves() {
+		if l.ID == id {
+			return true
+		}
+	}
+	return false
+}
+
+func (t Tab) HasLivePane() bool {
+	if t.Alive == nil || *t.Alive {
+		return true
+	}
+	if t.Split == nil {
+		return false
+	}
+	for _, l := range t.Leaves() {
+		if !l.Own {
+			return true
+		}
+	}
+	return false
 }
 
 type termData struct {
@@ -102,10 +214,29 @@ type manager struct {
 
 	sessions map[string]*tabSession
 
-	mu    sync.Mutex
-	panes map[*pane]struct{}
-	docks map[*dock]struct{}
+	mu      sync.Mutex
+	keys    func(ui.Modifiers, ui.Key) bool
+	focusFn func(taskID, tabID, leafID string)
+	panes   map[*pane]struct{}
+	parked  map[paneKey]*pane
+	docks   map[*dock]struct{}
 }
+
+type paneKey struct {
+	task, tab, leaf string
+}
+
+func normLeaf(leaf string) string {
+	if leaf == "leaf-1" {
+		return ""
+	}
+	return leaf
+}
+
+var (
+	parkedMax  = 6
+	parkedIdle = 10 * time.Minute
+)
 
 var (
 	managersMu sync.Mutex
@@ -135,6 +266,7 @@ func newManager(app *state.App) *manager {
 		connected: app.Conn.Peek().Status == state.Open,
 		sessions:  map[string]*tabSession{},
 		panes:     map[*pane]struct{}{},
+		parked:    map[paneKey]*pane{},
 		docks:     map[*dock]struct{}{},
 	}
 	app.Client.On("term.data", func(raw json.RawMessage) {
@@ -182,7 +314,7 @@ func newManager(app *state.App) *manager {
 		}
 		m.dispatch(func() {
 			for _, id := range p.TaskIDs {
-				if s := m.sessions[id]; s != nil && s.refs > 0 {
+				if s := m.sessions[id]; s != nil && (s.refs > 0 || s.requested) {
 					s.refresh(true)
 				}
 			}
@@ -269,6 +401,126 @@ func (m *manager) removePane(p *pane) {
 	m.mu.Unlock()
 }
 
+func (m *manager) keyHandler() func(ui.Modifiers, ui.Key) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.keys
+}
+
+func (m *manager) hasActivePane(key paneKey, except *pane) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for p := range m.panes {
+		if p != except && p.key == key {
+			return true
+		}
+	}
+	return false
+}
+
+func (m *manager) activePane(taskID, tabID, leafID string) *pane {
+	key := paneKey{taskID, tabID, normLeaf(leafID)}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for p := range m.panes {
+		if p.key == key {
+			return p
+		}
+	}
+	return nil
+}
+
+func (m *manager) takeParked(key paneKey) *pane {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	p := m.parked[key]
+	if p == nil {
+		return nil
+	}
+	delete(m.parked, key)
+	p.parked = false
+	p.parkedAt = time.Time{}
+	if p.parkTimer != nil {
+		p.parkTimer.Stop()
+		p.parkTimer = nil
+	}
+	return p
+}
+
+func (m *manager) unpark(p *pane) {
+	m.mu.Lock()
+	if m.parked[p.key] == p {
+		delete(m.parked, p.key)
+	}
+	m.mu.Unlock()
+}
+
+func (m *manager) parkPane(p *pane) {
+	m.mu.Lock()
+	delete(m.panes, p)
+	var evict []*pane
+	if old := m.parked[p.key]; old != nil && old != p {
+		delete(m.parked, p.key)
+		evict = append(evict, old)
+	}
+	m.parked[p.key] = p
+	for len(m.parked) > parkedMax {
+		var oldest *pane
+		for _, q := range m.parked {
+			if q == p {
+				continue
+			}
+			if oldest == nil || q.parkedAt.Before(oldest.parkedAt) {
+				oldest = q
+			}
+		}
+		if oldest == nil {
+			break
+		}
+		delete(m.parked, oldest.key)
+		evict = append(evict, oldest)
+	}
+	m.mu.Unlock()
+	for _, e := range evict {
+		e.discardParked()
+	}
+	if p.parkTimer != nil {
+		p.parkTimer.Stop()
+	}
+	p.parkTimer = time.AfterFunc(parkedIdle, func() {
+		m.dispatch(func() { m.disposeParked(p) })
+	})
+}
+
+func (m *manager) disposeParked(p *pane) {
+	m.mu.Lock()
+	if p.closed || m.parked[p.key] != p {
+		m.mu.Unlock()
+		return
+	}
+	delete(m.parked, p.key)
+	m.mu.Unlock()
+	p.discardParked()
+}
+
+func (p *pane) discardParked() {
+	if p.closed {
+		return
+	}
+	p.parked = false
+	p.parkedAt = time.Time{}
+	if p.parkTimer != nil {
+		p.parkTimer.Stop()
+		p.parkTimer = nil
+	}
+	p.closed = true
+	p.teardownTerm()
+	if p.s != nil {
+		p.s.release()
+		p.s = nil
+	}
+}
+
 func (m *manager) paneList() []*pane {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -279,11 +531,15 @@ func (m *manager) paneList() []*pane {
 	return out
 }
 
-func (m *manager) pane(taskID, tabID string) *pane {
+func (m *manager) pane(taskID, tabID, leafID string) *pane {
+	key := paneKey{taskID, tabID, normLeaf(leafID)}
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if p := m.parked[key]; p != nil && !p.closed {
+		return p
+	}
 	for p := range m.panes {
-		if p.taskID == taskID && p.tabID == tabID {
+		if p.key == key {
 			return p
 		}
 	}
@@ -312,7 +568,7 @@ func (m *manager) onOpen() {
 		p.prepareReconnect()
 	}
 	for _, s := range m.sessions {
-		if s.refs > 0 {
+		if s.refs > 0 || s.requested {
 			s.refresh(true)
 		}
 	}
@@ -373,13 +629,13 @@ func (s *tabSession) refresh(force bool) {
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		var reply bridge.TabsReply
+		var reply tabsReply
 		err := s.m.do(ctx, "task.tabs", map[string]any{"taskId": taskID}, &reply)
 		s.m.dispatch(func() { s.finish(seq, reply, err) })
 	}()
 }
 
-func (s *tabSession) finish(seq int, reply bridge.TabsReply, err error) {
+func (s *tabSession) finish(seq int, reply tabsReply, err error) {
 	if seq != s.seq {
 		return
 	}
@@ -450,7 +706,50 @@ func (s *tabSession) find(id string) (Tab, bool) {
 func sameTab(a, b Tab) bool {
 	return a.Index == b.Index && a.ID == b.ID && a.Kind == b.Kind && a.Title == b.Title &&
 		a.EngineName == b.EngineName && a.EngineProtocol == b.EngineProtocol &&
-		boolEqual(a.Alive, b.Alive) && boolEqual(a.EngineAlive, b.EngineAlive)
+		boolEqual(a.Alive, b.Alive) && boolEqual(a.EngineAlive, b.EngineAlive) &&
+		a.ViewOf == b.ViewOf && a.Conversation == b.Conversation &&
+		sameSplit(a.Split, b.Split) && sameExit(a.Exit, b.Exit) && sameStatus(a.Status, b.Status)
+}
+
+func sameSplit(a, b *SplitView) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return a.ActiveLeafID == b.ActiveLeafID && sameSplitNode(a.Root, b.Root)
+}
+
+func sameSplitNode(a, b SplitNode) bool {
+	if a.Kind != b.Kind || a.ID != b.ID || a.Title != b.Title || a.Own != b.Own ||
+		a.EngineName != b.EngineName || a.Orientation != b.Orientation || len(a.Children) != len(b.Children) {
+		return false
+	}
+	for i := range a.Children {
+		if !sameSplitNode(a.Children[i], b.Children[i]) {
+			return false
+		}
+	}
+	return true
+}
+
+func sameExit(a, b *TabExit) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return a.Signal == b.Signal && intEqual(a.Code, b.Code)
+}
+
+func sameStatus(a, b *TabStatus) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return *a == *b
+}
+
+func intEqual(a, b *int) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return *a == *b
 }
 
 func tabsEqual(a, b []Tab) bool {
@@ -470,6 +769,80 @@ func boolEqual(a, b *bool) bool {
 		return a == b
 	}
 	return *a == *b
+}
+
+func TabCache(app *state.App, taskID string) (tabs []Tab, loaded bool, errMsg string) {
+	if taskID == "" {
+		return nil, true, ""
+	}
+	s := managerFor(app).session(taskID)
+	s.refresh(false)
+	tabs = s.Tabs.Get()
+	rev := s.Rev.Get()
+	errMsg = s.Err.Get()
+	return tabs, rev > 0 || errMsg != "", errMsg
+}
+
+func HoldTabs(app *state.App, taskID string) func() {
+	if taskID == "" {
+		return func() {}
+	}
+	s := managerFor(app).session(taskID)
+	s.retain()
+	s.refresh(false)
+	return s.release
+}
+
+func SetFocusHandler(app *state.App, fn func(taskID, tabID, leafID string)) {
+	m := managerFor(app)
+	m.mu.Lock()
+	m.focusFn = fn
+	m.mu.Unlock()
+}
+
+func (m *manager) focusEvent(p *pane) {
+	m.mu.Lock()
+	fn := m.focusFn
+	m.mu.Unlock()
+	if fn == nil {
+		return
+	}
+	leaf := p.leaf
+	if leaf == "" {
+		leaf = "leaf-1"
+	}
+	fn(p.taskID, p.tabID, leaf)
+}
+
+func SetKeyHandler(app *state.App, fn func(mods ui.Modifiers, key ui.Key) bool) {
+	m := managerFor(app)
+	m.mu.Lock()
+	m.keys = fn
+	m.mu.Unlock()
+}
+
+func PaneSize(app *state.App, taskID, tabID, leafID string) (cols, rows int, ok bool) {
+	m := managerIf(app)
+	if m == nil {
+		return 0, 0, false
+	}
+	p := m.activePane(taskID, tabID, leafID)
+	if p == nil {
+		p = m.pane(taskID, tabID, leafID)
+	}
+	if p == nil {
+		return 0, 0, false
+	}
+	a := p.currentActive()
+	if a != nil && a.term != nil {
+		cols, rows = a.term.Size()
+		return cols, rows, cols > 0 && rows > 0
+	}
+	if t := p.Term.Peek(); t != nil {
+		cols, rows = t.Size()
+		return cols, rows, cols > 0 && rows > 0
+	}
+	return 0, 0, false
 }
 
 func terminalTheme(p theme.Palette) *myterm.Theme {
