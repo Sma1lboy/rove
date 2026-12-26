@@ -6,7 +6,6 @@ import (
 
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
-	"rove-native/internal/icons"
 	"rove-native/internal/state"
 )
 
@@ -17,51 +16,6 @@ func Register(r *feature.Registry) {
 		Icon:  "settings",
 		View:  View,
 	})
-	r.AddSidebar("settings", sidebarEntry)
-}
-
-func sidebarEntry(app *state.App, r *feature.Registry) {
-	m := modelFor(app, r)
-	hovered := ui.NewSignal(false)
-	active := func() bool { return app.Page.Get() == "settings" }
-	ui.Column().Style(s.Width(s.Fill), s.Padding(0, 8, 8, 8)).Children(func() {
-		ui.Row().Style(
-			s.Height(34), s.Width(s.Fill), s.Radius(8), s.Padding(0, 8), s.Gap(8), s.Align(s.Center),
-			s.Cursor(s.CursorPointer),
-			s.Background(func() s.Color {
-				p := app.Palette.Get()
-				if active() {
-					return p.Menu
-				}
-				if hovered.Get() {
-					return p.Hover
-				}
-				return s.Transparent
-			}),
-		).OnHover(hovered.Set).OnClick(func() { m.openSettings(app) }).
-			Key("nav-settings").Role(ui.RoleButton).Label(tr("settings.title")).Children(func() {
-			icons.Icon("settings").Style(
-				s.Width(16), s.Height(16),
-				s.TextColor(func() s.Color {
-					p := app.Palette.Get()
-					if active() || hovered.Get() {
-						return p.Ink
-					}
-					return p.Muted
-				}),
-			)
-			ui.Text(tr("settings.title")).Style(
-				s.FontSize(13), s.Grow(1), s.SingleLine(true),
-				s.TextColor(func() s.Color {
-					p := app.Palette.Get()
-					if active() || hovered.Get() {
-						return p.Ink
-					}
-					return p.Muted
-				}),
-			)
-		})
-	})
 }
 
 func View(app *state.App, r *feature.Registry) {
@@ -71,9 +25,15 @@ func View(app *state.App, r *feature.Registry) {
 		app.Attach(c)
 	}
 	m.start()
-	ui.Watch(func() string { return app.Page.Get() }, func(page, prev string) {
-		if prev == "settings" && page != "settings" {
-			m.restoreSidebar(app)
+	prevSidebar := app.SidebarOpen.Peek()
+	ui.Watch(func() string { return app.Page.Get() }, func(page, _ string) {
+		if page == "settings" {
+			app.SidebarOpen.Set(false)
+		}
+	})
+	ui.OnCleanup(func() {
+		if !app.SidebarOpen.Peek() {
+			app.SidebarOpen.Set(prevSidebar)
 		}
 	})
 	ui.Shortcut(0, ui.KeyEscape, func() {

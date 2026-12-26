@@ -109,6 +109,7 @@ func testModel(t *testing.T) (*state.App, *model) {
 		},
 	})
 	m.loaded.Set(1)
+	app.Page.Set("settings")
 	return app, m
 }
 
@@ -116,6 +117,9 @@ func TestSettingsRendersSectionsAndSearch(t *testing.T) {
 	app, m := testModel(t)
 	tt := ui.NewTester(View(app, &feature.Registry{}), 1280, 900)
 	tt.Frame()
+	if app.SidebarOpen.Get() {
+		t.Fatal("opening settings should collapse the shell sidebar")
+	}
 	if !tt.HasText("通用") || !tt.HasText("语言") || !tt.HasText("标签栏") {
 		t.Fatalf("general section missing: %q", tt.Texts())
 	}

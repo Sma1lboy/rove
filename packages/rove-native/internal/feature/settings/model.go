@@ -176,20 +176,18 @@ func (s snap) optionRange(key string, defLo, defHi float64) (float64, float64) {
 }
 
 type model struct {
-	app        *state.App
-	registry   *feature.Registry
-	ctx        *ui.Context
-	snap       *ui.Signal[snap]
-	loaded     *ui.Signal[int]
-	err        *ui.Signal[string]
-	section    *ui.Signal[string]
-	query      *ui.Signal[string]
-	mu         sync.Mutex
-	seq        map[string]int
-	loading    bool
-	prevSide   bool
-	prevSideOK bool
-	ext        map[string]any
+	app      *state.App
+	registry *feature.Registry
+	ctx      *ui.Context
+	snap     *ui.Signal[snap]
+	loaded   *ui.Signal[int]
+	err      *ui.Signal[string]
+	section  *ui.Signal[string]
+	query    *ui.Signal[string]
+	mu       sync.Mutex
+	seq      map[string]int
+	loading  bool
+	ext      map[string]any
 }
 
 func (m *model) stateOf(key string, make func() any) any {
@@ -229,7 +227,6 @@ func modelFor(app *state.App, r *feature.Registry) *model {
 		section:  ui.NewSignal(firstSection()),
 		query:    ui.NewSignal(""),
 		seq:      map[string]int{},
-		prevSide: true,
 	}
 	models[app] = m
 	app.Client.On("prefs", func(json.RawMessage) {
@@ -423,35 +420,12 @@ func (m *model) setPrefDone(key string, value any, done func(ok bool)) {
 	}()
 }
 
-func (m *model) openSettings(app *state.App) {
-	if app.Page.Peek() == "settings" {
-		return
-	}
-	m.prevSide = app.SidebarOpen.Peek()
-	m.prevSideOK = true
-	app.Page.Set("settings")
-	app.SidebarOpen.Set(false)
-}
-
-func (m *model) closeSettings(app *state.App) {
-	app.Page.Set("")
-	m.restoreSidebar(app)
-}
-
-func (m *model) restoreSidebar(app *state.App) {
-	if !m.prevSideOK {
-		return
-	}
-	m.prevSideOK = false
-	app.SidebarOpen.Set(m.prevSide)
-}
-
 func (m *model) back(app *state.App) {
 	if strings.TrimSpace(m.query.Peek()) != "" {
 		m.query.Set("")
 		return
 	}
-	m.closeSettings(app)
+	app.Page.Set("")
 }
 
 func (m *model) searching() bool {
