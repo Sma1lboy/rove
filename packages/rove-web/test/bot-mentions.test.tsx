@@ -67,6 +67,19 @@ test("a title that starts with what was typed comes before one that only contain
   expect(keys(rows, ada, "login")).toEqual(["session:START", "session:IN"])
 })
 
+test("a title with the letters only scattered through it is listed when nothing in its group contains the word", () => {
+  const scattered = row("LOOSE", "Fix layout shift on the pricing page")
+  const inTitle = row("TITLE", "Bump stripe SDK")
+  const inProject = row("PROJECT", "Fix the tripe", { repo: "/work/stripe-web" })
+  const talk = chat("CHAT", "Stripe fees", "BO")
+  expect(keys([ada, bo, scattered, inTitle, inProject, talk], ada, "stripe")).toEqual([
+    "chat:CHAT",
+    "session:TITLE",
+    "session:PROJECT",
+  ])
+  expect(keys([ada, bo, scattered, talk], ada, "stripe")).toEqual(["chat:CHAT", "session:LOOSE"])
+})
+
 test("two sessions with the same name in one project show their branches", () => {
   const rows = [ada, row("S1", "Fix", { branch: "fix-a" }), row("S2", "Fix", { branch: "fix-b" })]
   const notes = mentionPicks(rows, ada, "").map((pick) => pick.note)

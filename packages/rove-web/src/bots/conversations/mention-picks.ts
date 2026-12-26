@@ -10,6 +10,8 @@ import { mainChatOf } from "./conversations.ts"
 const GROUPS = ["bot", "chat", "session"] as const
 const SHOWN = 4
 const FOUND = 6
+const BY_NOTE = 3
+const SCATTERED = 4
 
 export interface MentionPick {
   readonly group: (typeof GROUPS)[number]
@@ -44,7 +46,14 @@ export function mentionPicks(rows: readonly TaskRow[], self: TaskRow, query: str
     const title = refTitle(row)
     const note = noteOf(row)
     const named = query === "" ? 0 : matchRank(query, title)
-    const score = named >= 0 ? named : note.toLowerCase().includes(query.toLowerCase()) ? 4 : -1
+    const whole = named >= 0 && named < BY_NOTE
+    const score = whole
+      ? named
+      : note.toLowerCase().includes(query.toLowerCase())
+        ? BY_NOTE
+        : named < 0
+          ? -1
+          : SCATTERED
     const group = isBot(row) ? ("bot" as const) : isConversation(row) ? ("chat" as const) : ("session" as const)
     return score < 0 ? [] : [{ group, row, title, note, score }]
   })
@@ -59,9 +68,11 @@ export function mentionPicks(rows: readonly TaskRow[], self: TaskRow, query: str
   const seen = new Map<string, number>()
   const nameOf = (pick: MentionPick) => `${pick.group}\0${pick.title}\0${pick.note}`
   for (const pick of found) seen.set(nameOf(pick), (seen.get(nameOf(pick)) ?? 0) + 1)
-  return GROUPS.flatMap((group) =>
-    found.filter((pick) => pick.group === group).slice(0, query === "" ? SHOWN : FOUND),
-  ).map(({ score: _, ...pick }) =>
+  return GROUPS.flatMap((group) => {
+    const all = found.filter((pick) => pick.group === group)
+    const whole = all.filter((pick) => pick.score < SCATTERED)
+    return (whole.length > 0 ? whole : all).slice(0, query === "" ? SHOWN : FOUND)
+  }).map(({ score: _, ...pick }) =>
     (seen.get(nameOf(pick)) ?? 0) > 1 && pick.row.branch
       ? { ...pick, note: [pick.note, pick.row.branch].filter(Boolean).join(" · ") }
       : pick,
