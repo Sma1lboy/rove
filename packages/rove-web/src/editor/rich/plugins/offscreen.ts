@@ -491,3 +491,12 @@ export function scrollToPos(view: EditorView, pos: number, block: "start" | "cen
   else if (at.top < head || at.bottom > foot) box.scrollTop += (at.top + at.bottom - head - foot) / 2
   sideways(view, pos)
 }
+
+for (const k of ['prepare', 'cover', 'draw', 'hideEarly', 'update', 'measure', 'findAnchor', 'fit', 'selected']) {
+  const P = Offscreen.prototype as any
+  const f = P[k]
+  P[k] = function (...a: any[]) {
+    const t = performance.now()
+    try { return f.apply(this, a) } finally { ;(globalThis as any).__note?.("Offscreen." + k, t) }
+  }
+}
