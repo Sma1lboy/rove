@@ -11,6 +11,7 @@ import (
 	"rove-native/internal/feature/files"
 	"rove-native/internal/feature/inbox"
 	"rove-native/internal/feature/newsession"
+	"rove-native/internal/feature/routines"
 	"rove-native/internal/feature/sessions"
 	"rove-native/internal/feature/settings"
 	_ "rove-native/internal/feature/terminal"
@@ -26,6 +27,7 @@ func New() *feature.Registry {
 	settings.Register(r)
 	inbox.Register(r)
 	bots.Register(r)
+	routines.Register(r)
 	browser.Register(r)
 	composer.Register(r)
 	files.Register(r)
