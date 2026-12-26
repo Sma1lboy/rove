@@ -96,9 +96,11 @@ function Item(props: { item: Thumb; removeLabel: (name: string) => string; onRem
         <Face {...item} />
         <ProgressBar item={item} />
         {item.state === "failed" && (
-          <span className="pointer-events-none absolute inset-0 grid place-items-center rounded-item bg-control/80 text-destructive">
-            <Mark is="alert" />
-          </span>
+          <span
+            role="img"
+            aria-label={item.detail ? `${item.name} · ${item.detail}` : item.name}
+            className="absolute right-0 bottom-0 left-0 h-1.5 bg-destructive"
+          />
         )}
       </div>
       {onRemove && (
