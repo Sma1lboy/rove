@@ -12,6 +12,7 @@ Electron app); it never touches the daemon socket or another repo package.
 - `internal/theme/`: rove palettes -> `ui.Theme` and `markdown.Theme`.
 - `internal/i18n/`: `T("ns.key")` / `Peek`; each feature registers its own zh/en catalog with `i18n.Register("ns", zh, en)` in its own `i18n.go`. Keys must start with `ns.`. `shell` owns `app.*` and `conn.*`.
 - `internal/icons/`: shared Tabler SVG icons named like rove-web's `ICONS` (`icons.Icon("settings")`).
+- `internal/meter/`: context-window reading (`context.usage` types, number formats, percent ring), shared by the composer chip, the context panel and its header button.
 - `internal/avatar/`: shared bot plush avatar (bloub geometry/faces, MyGo `Draw` + `Painter`, `LICENSE.bloub`). Use it for bot faces in lists, detail pages and the sidebar. Minimal use:
   ```go
   avatar.View(avatar.Props{
@@ -37,6 +38,7 @@ Register what the feature owns (one line of real code each):
 
 - page (main pane; `app.Page` holds the ID, `""` means the first page): `r.AddPage(feature.Page{ID: "settings", Title: func() string { return i18n.T("settings.title") }, Icon: "settings", View: settings.View})`
 - right panel (`app.RightPanel` is its ID or `""` when closed; shell owns the draggable width): `r.AddPanel(feature.Panel{ID: "session-info", Title: func() string { return i18n.T("sessions.panelTitle") }, Icon: "layout-sidebar-right", View: sessions.PanelView})`
+- a panel may set `Meter` to turn its header button into a percent ring (`contextview`)
 - tool card by tool name (`feature.ToolData` carries full `Input`, `Output`, `Failed`, `Declined`, `Running`; unregistered names use chat's one-line row): `r.AddTool(feature.ToolRenderer{Name: "Bash", View: toolcard.BashView})`
 - composer control: `r.AddComposerControl(feature.ComposerControl{ID: "composer.engine", View: engineChip, End: true})`
 - area above the composer: `r.AddComposerArea(feature.ComposerArea{ID: "composer.attachments", View: attachmentsArea})`

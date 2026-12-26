@@ -15,6 +15,7 @@ import (
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
 	"rove-native/internal/keys"
+	"rove-native/internal/meter"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -252,6 +253,15 @@ func iconButtonDotSize(app *state.App, key, iconName string, label func() string
 }
 
 func iconButtonDynamicSize(app *state.App, key string, iconName func() string, label func() string, active func() bool, onClick func(), size float32, dot func() bool) ui.Element {
+	return roundButton(app, key, label, active, onClick, dot, func(color func() s.Color) {
+		ui.Dynamic(func() {
+			icons.Icon(iconName()).Style(s.Width(size), s.Height(size), s.TextColor(color))
+		})
+	})
+}
+
+// roundButton is the header's round button around content drawn in color.
+func roundButton(app *state.App, key string, label func() string, active func() bool, onClick func(), dot func() bool, content func(color func() s.Color)) ui.Element {
 	hovered := ui.NewSignal(false)
 	isActive := func() bool { return active != nil && active() }
 	return ui.Box().Style(
@@ -270,20 +280,15 @@ func iconButtonDynamicSize(app *state.App, key string, iconName func() string, l
 		}),
 	).OnHover(hovered.Set).OnClick(onClick).
 		Key(key).Role(ui.RoleButton).Label(label).Tooltip(label).Children(func() {
-		ui.Dynamic(func() {
-			icons.Icon(iconName()).Style(
-				s.Width(size), s.Height(size),
-				s.TextColor(func() s.Color {
-					p := app.Palette.Get()
-					if isActive() {
-						return p.Accent.Mix(p.Ink, 0.15)
-					}
-					if hovered.Get() {
-						return p.Ink
-					}
-					return p.Subtle
-				}),
-			)
+		content(func() s.Color {
+			p := app.Palette.Get()
+			if isActive() {
+				return p.Accent.Mix(p.Ink, 0.15)
+			}
+			if hovered.Get() {
+				return p.Ink
+			}
+			return p.Subtle
 		})
 		if dot != nil {
 			ui.Show(dot, func() {
@@ -405,11 +410,11 @@ func collapsedHeader(app *state.App, reg *feature.Registry, panels []feature.Pan
 	})
 }
 
-func panelButtons(app *state.App, panels []feature.Panel) {
-	panelButtonsFor(app, panels, false)
+func panelButtons(app *state.App, reg *feature.Registry, panels []feature.Panel) {
+	panelButtonsFor(app, reg, panels, false)
 }
 
-func panelButtonsFor(app *state.App, panels []feature.Panel, bot bool) {
+func panelButtonsFor(app *state.App, reg *feature.Registry, panels []feature.Panel, bot bool) {
 	if !bot {
 		iconButton(app, "panel:chat", "message-circle",
 			func() string { return i18n.T("shell.panelChat") },
@@ -431,7 +436,7 @@ func panelButtonsFor(app *state.App, panels []feature.Panel, bot bool) {
 				}
 			})
 	}
-	order := []string{"files", "changes", "browser"}
+	order := []string{"context", "files", "changes", "browser"}
 	if bot {
 		order = []string{"files", "browser"}
 	}
@@ -456,13 +461,18 @@ func panelButtonsFor(app *state.App, panels []feature.Panel, bot bool) {
 			iconName = "layout-sidebar-right"
 		}
 		active := func() bool { return app.RightPanel.Get() == p.ID }
-		iconButton(app, "panel:"+p.ID, iconName, label, active, func() {
+		toggle := func() {
 			if app.RightPanel.Peek() == p.ID {
 				app.RightPanel.Set("")
 			} else {
 				app.RightPanel.Set(p.ID)
 			}
-		})
+		}
+		if p.Meter != nil {
+			meterButton(app, p, reg, iconName, label, active, toggle)
+			return
+		}
+		iconButton(app, "panel:"+p.ID, iconName, label, active, toggle)
 	}
 	for _, id := range order {
 		for _, panel := range panels {
@@ -476,7 +486,7 @@ func panelButtonsFor(app *state.App, panels []feature.Panel, bot bool) {
 		if panel.ID == "session-info" || seen[panel.ID] {
 			continue
 		}
-		if bot && panel.ID == "changes" {
+		if bot && (panel.ID == "changes" || panel.ID == "context") {
 			continue
 		}
 		render(panel)
@@ -486,6 +496,42 @@ func panelButtonsFor(app *state.App, panels []feature.Panel, bot bool) {
 			func() string { return i18n.T("bots.addToGroup") }, nil,
 			func() { bots.OpenNewGroup(app) })
 	}
+}
+
+// meterButton shows the panel's icon until it has a reading, then the ring.
+func meterButton(app *state.App, p feature.Panel, reg *feature.Registry, iconName string, title func() string, active func() bool, onClick func()) {
+	read := p.Meter(app, reg)
+	label := func() string {
+		if _, text, ok := read(); ok {
+			return text
+		}
+		return title()
+	}
+	roundButton(app, "panel:"+p.ID, label, active, onClick, nil, func(color func() s.Color) {
+		ui.DynamicOn(func() float64 {
+			if percent, _, ok := read(); ok {
+				return percent
+			}
+			return -1
+		}, func(percent float64) {
+			if percent < 0 {
+				icons.Icon(iconName).Style(s.Width(16), s.Height(16), s.TextColor(color))
+				return
+			}
+			tone := func() s.Color {
+				switch pal := app.Palette.Get(); {
+				case percent >= 90:
+					return pal.Error
+				case percent >= 70:
+					return pal.Warning
+				}
+				return color()
+			}
+			ui.Box().Style(s.Width(16), s.Height(16), s.TextColor(tone)).Draw(func(painter *ui.Painter, r ui.Rect) {
+				meter.DrawRing(painter, r, percent, tone())
+			})
+		})
+	})
 }
 
 func historyButton(app *state.App, key, iconName, labelKey string, dir int) ui.Element {

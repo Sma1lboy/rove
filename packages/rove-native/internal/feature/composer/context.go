@@ -12,47 +12,9 @@ import (
 
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
+	"rove-native/internal/meter"
 	"rove-native/internal/state"
 )
-
-type contextRow struct {
-	Key      string   `json:"key"`
-	Tokens   float64  `json:"tokens"`
-	Share    *float64 `json:"share"`
-	Label    string   `json:"label"`
-	Deferred bool     `json:"deferred"`
-}
-
-type contextMeter struct {
-	Percent     *float64     `json:"percent"`
-	Used        float64      `json:"used"`
-	Window      *float64     `json:"window"`
-	Rows        []contextRow `json:"rows"`
-	Approximate bool         `json:"approximate"`
-	Estimated   bool         `json:"estimated"`
-}
-
-type contextReply struct {
-	Meter   *contextMeter `json:"meter"`
-	Probing bool          `json:"probing"`
-}
-
-func contextDetailed(m *contextMeter) bool {
-	if m == nil {
-		return false
-	}
-	n := 0
-	for _, r := range m.Rows {
-		if r.Share != nil {
-			n++
-		}
-	}
-	return n > 1
-}
-
-func contextLosesBreakdown(next, kept *contextMeter) bool {
-	return !contextDetailed(next) && contextDetailed(kept) && !(next != nil && next.Estimated)
-}
 
 func (sc *composerState) fetchContext(taskID string) {
 	if taskID == "" || !sc.app.IsOpen() {
@@ -62,7 +24,7 @@ func (sc *composerState) fetchContext(taskID string) {
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
-		var first contextReply
+		var first meter.Reply
 		err := sc.do(ctx, "context.usage", map[string]any{"taskId": taskID, "tabId": tabID, "probe": false}, &first)
 		if err != nil {
 			return
@@ -81,7 +43,7 @@ func (sc *composerState) fetchContext(taskID string) {
 				return
 			}
 			ctx2, cancel2 := context.WithTimeout(context.Background(), 15*time.Second)
-			var reply contextReply
+			var reply meter.Reply
 			err := sc.do(ctx2, "context.usage", map[string]any{"taskId": taskID, "tabId": tabID, "probe": true, "background": true}, &reply)
 			cancel2()
 			if err != nil {
@@ -94,7 +56,7 @@ func (sc *composerState) fetchContext(taskID string) {
 				if reply.Meter == nil {
 					return
 				}
-				if contextLosesBreakdown(reply.Meter, sc.contextSig.Peek()) {
+				if meter.LosesBreakdown(reply.Meter, sc.contextSig.Peek()) {
 					return
 				}
 				sc.contextSig.Set(reply.Meter)
@@ -104,13 +66,6 @@ func (sc *composerState) fetchContext(taskID string) {
 			}
 		}
 	}()
-}
-
-func contextPercent(m *contextMeter) float64 {
-	if m == nil || m.Percent == nil {
-		return 0
-	}
-	return math.Max(0, math.Min(100, *m.Percent))
 }
 
 func contextTone(app *state.App, percent float64) s.Color {
@@ -124,23 +79,6 @@ func contextTone(app *state.App, percent float64) s.Color {
 	return p.Ink
 }
 
-func tokensText(n float64) string {
-	short := func(v float64, unit string) string {
-		x := math.Round(v*10) / 10
-		if x == math.Trunc(x) {
-			return fmt.Sprintf("%.0f%s", x, unit)
-		}
-		return fmt.Sprintf("%.1f%s", x, unit)
-	}
-	if n >= 1_000_000 {
-		return short(n/1_000_000, "M")
-	}
-	if n >= 1000 {
-		return short(n/1000, "k")
-	}
-	return fmt.Sprintf("%.0f", n)
-}
-
 func percentText(n float64) string {
 	if n > 0 && n < 0.1 {
 		return "<0.1%"
@@ -151,7 +89,7 @@ func percentText(n float64) string {
 	return fmt.Sprintf("%.0f%%", n)
 }
 
-func contextLabel(row contextRow) string {
+func contextLabel(row meter.Row) string {
 	key := "composer.contextPart." + row.Key
 	if i18n.Has(i18n.Current(), key) {
 		return i18n.T(key)
@@ -162,11 +100,11 @@ func contextLabel(row contextRow) string {
 	return row.Key
 }
 
-func contextSummary(m *contextMeter) string {
+func contextSummary(m *meter.Meter) string {
 	if m == nil {
 		return ""
 	}
-	used := tokensText(m.Used)
+	used := meter.TokensText(m.Used)
 	if m.Approximate {
 		used = "~" + used
 	}
@@ -176,19 +114,19 @@ func contextSummary(m *contextMeter) string {
 	return strings.ReplaceAll(i18n.Peek("composer.contextUsed"), "{percent}", percentText(*m.Percent))
 }
 
-func contextCapacity(m *contextMeter) string {
+func contextCapacity(m *meter.Meter) string {
 	if m == nil || m.Window == nil {
 		return ""
 	}
-	used := tokensText(m.Used)
+	used := meter.TokensText(m.Used)
 	if m.Approximate {
 		used = "~" + used
 	}
-	return used + " / " + tokensText(*m.Window)
+	return used + " / " + meter.TokensText(*m.Window)
 }
 
-func contextNote(m *contextMeter, engine string) string {
-	if m == nil || !contextDetailed(m) {
+func contextNote(m *meter.Meter, engine string) string {
+	if m == nil || !meter.Detailed(m) {
 		return ""
 	}
 	if engine == "" {
@@ -201,42 +139,19 @@ func contextNote(m *contextMeter, engine string) string {
 	return strings.ReplaceAll(i18n.Peek(key), "{engine}", engine)
 }
 
-func strokeArc(p *ui.Painter, cx, cy, rad, width, from, sweep float32, color s.Color) {
-	n := int(math.Ceil(float64(math.Abs(float64(sweep))) / (math.Pi / 24)))
-	if n < 2 {
-		n = 2
-	}
-	pts := make([][2]float32, n+1)
-	for i := 0; i <= n; i++ {
-		a := float64(from + sweep*float32(i)/float32(n))
-		pts[i] = [2]float32{cx + rad*float32(math.Cos(a)), cy + rad*float32(math.Sin(a))}
-	}
-	p.StrokePolyline(pts, width, color)
-}
-
-func drawContextRing(p *ui.Painter, r ui.Rect, app *state.App, m *contextMeter) {
+func drawContextRing(p *ui.Painter, r ui.Rect, app *state.App, m *meter.Meter) {
 	if m == nil || m.Percent == nil {
 		return
 	}
-	share := float32(contextPercent(m))
-	pCol := app.Palette.Peek()
-	tone := pCol.Ink
-	if share >= 90 {
-		tone = pCol.Error
-	} else if share >= 70 {
-		tone = pCol.Warning
+	percent := meter.Share(m)
+	pal := app.Palette.Peek()
+	tone := pal.Ink
+	if percent >= 90 {
+		tone = pal.Error
+	} else if percent >= 70 {
+		tone = pal.Warning
 	}
-	cx, cy := r.X+r.W/2, r.Y+r.H/2
-	rad := min(r.W, r.H)/2 - 2.5
-	if rad <= 0 {
-		return
-	}
-	strokeArc(p, cx, cy, rad, 2.5, -math.Pi/2, 2*math.Pi, tone.Alpha(0.25))
-	if share > 0 {
-		length := max(0.01, share/100*2*math.Pi*rad-2.5)
-		sweep := length / rad
-		strokeArc(p, cx, cy, rad, 2.5, -math.Pi/2, sweep, tone)
-	}
+	meter.DrawRing(p, r, percent, tone)
 }
 
 func contextChip(app *state.App, h feature.ComposerHandle) {
@@ -248,7 +163,7 @@ func contextChip(app *state.App, h feature.ComposerHandle) {
 	}, func() {
 		active := func() bool { return sc.contextOpen.Get() }
 		label := func() string {
-			pct := int(math.Round(contextPercent(sc.contextSig.Peek())))
+			pct := int(math.Round(meter.Share(sc.contextSig.Peek())))
 			return strings.ReplaceAll(i18n.T("composer.contextOpen"), "{percent}", fmt.Sprintf("%d", pct))
 		}
 		var ring ui.Element
@@ -301,22 +216,22 @@ func contextChip(app *state.App, h feature.ComposerHandle) {
 					ui.Box().Style(
 						s.Height(6), s.Radius(999),
 						s.Width(func() s.Length {
-							return s.Percent(float32(contextPercent(sc.contextSig.Get())))
+							return s.Percent(float32(meter.Share(sc.contextSig.Get())))
 						}),
 						s.Background(func() s.Color {
-							return contextTone(app, contextPercent(sc.contextSig.Get()))
+							return contextTone(app, meter.Share(sc.contextSig.Get()))
 						}),
 					)
 				})
 				ui.ScrollView().Style(s.Width(s.Fill), s.MaxHeight(280)).Children(func() {
 					ui.Column().Style(s.Width(s.Fill), s.Gap(2)).Children(func() {
-						ui.For(func() []contextRow {
+						ui.For(func() []meter.Row {
 							m := sc.contextSig.Get()
 							if m == nil {
 								return nil
 							}
 							return m.Rows
-						}, func(r contextRow) string { return r.Key }, func(r contextRow) {
+						}, func(r meter.Row) string { return r.Key }, func(r meter.Row) {
 							row := r
 							ui.Row().Style(s.Width(s.Fill), s.Height(26), s.Gap(8), s.Align(s.Center)).Children(func() {
 								ui.Text(func() string { return contextLabel(row) }).Style(
@@ -329,7 +244,7 @@ func contextChip(app *state.App, h feature.ComposerHandle) {
 									if m != nil && m.Estimated && row.Key != "free" {
 										about = "~"
 									}
-									return about + tokensText(row.Tokens)
+									return about + meter.TokensText(row.Tokens)
 								}).Style(
 									s.FontSize(typeScale(app).Meta), s.Shrink(0),
 									s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
@@ -360,7 +275,7 @@ func contextChip(app *state.App, h feature.ComposerHandle) {
 				})
 				ui.Show(func() bool {
 					m := sc.contextSig.Get()
-					return !contextDetailed(m)
+					return !meter.Detailed(m)
 				}, func() {
 					ui.Text(func() string { return i18n.T("composer.contextProbing") }).Style(
 						s.FontSize(typeScale(app).Meta),

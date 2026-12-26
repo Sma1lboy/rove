@@ -33,6 +33,10 @@ type Panel struct {
 	Title func() string
 	Icon  string
 	View  View
+	// Meter, when set, turns the panel's header button into a percent ring
+	// while it has a reading. It is called as the button is made (to watch
+	// what the reading depends on) and returns a tracked read.
+	Meter func(app *state.App, r *Registry) func() (percent float64, label string, ok bool)
 }
 
 type ToolData struct {
