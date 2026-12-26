@@ -19,7 +19,14 @@ type gateCall struct {
 	args map[string]any
 }
 
+type gateCallHandler func(calls chan gateCall, op string, args any, out any) error
+
 func gateTestModel(t *testing.T) (*state.App, *Model, chan func(), chan gateCall) {
+	t.Helper()
+	return gateTestModelWith(t, nil)
+}
+
+func gateTestModelWith(t *testing.T, custom gateCallHandler) (*state.App, *Model, chan func(), chan gateCall) {
 	t.Helper()
 	i18n.Set("zh")
 	app := testApp()
@@ -27,20 +34,28 @@ func gateTestModel(t *testing.T) (*state.App, *Model, chan func(), chan gateCall
 	m := New(app)
 	m.Select("t1")
 	calls := make(chan gateCall, 8)
-	blockSubscribe(t, m, func(op string, args any, out any) bool {
+	block := make(chan struct{})
+	m.request = func(ctx context.Context, op string, args any, out any) error {
+		if op == "transcript.subscribe" || op == "output.read" {
+			<-block
+			return nil
+		}
 		if op != "gate.answer" && op != "gate.skip" && op != "gate.resend" {
-			return false
+			return nil
 		}
 		call := gateCall{op: op}
 		if a, ok := args.(map[string]any); ok {
 			call.args = a
 		}
+		if custom != nil {
+			return custom(calls, op, args, out)
+		}
+		calls <- call
 		if reply, ok := out.(*gateAnswerReply); ok {
 			*reply = gateAnswerReply{Delivered: true}
 		}
-		calls <- call
-		return true
-	})
+		return nil
+	}
 	posts := make(chan func(), 16)
 	m.post = func(fn func()) { posts <- fn }
 	m.applyRead(historyOf())
@@ -210,7 +225,13 @@ func TestOwedAnswerCardResends(t *testing.T) {
 }
 
 func TestGateCardHeldHidesSkipAndShowsKept(t *testing.T) {
-	app, m, posts, calls := gateTestModel(t)
+	app, m, posts, calls := gateTestModelWith(t, func(calls chan gateCall, op string, args any, out any) error {
+		calls <- gateCall{op: op}
+		if reply, ok := out.(*gateAnswerReply); ok {
+			*reply = gateAnswerReply{Delivered: false}
+		}
+		return nil
+	})
 	app.Gates.Set([]bridge.GateRow{{
 		ID: "g-1", TaskID: "t1", Held: true, Question: "Held question", Status: "open",
 		Options: []bridge.GateOption{{Key: "a", Label: "Option A"}},
@@ -220,16 +241,6 @@ func TestGateCardHeldHidesSkipAndShowsKept(t *testing.T) {
 	if tt.HasText(i18n.T("chat.gateSkip")) {
 		t.Fatalf("held gate should not show skip: %q", tt.Texts())
 	}
-	blockSubscribe(t, m, func(op string, args any, out any) bool {
-		if op != "gate.answer" {
-			return false
-		}
-		calls <- gateCall{op: op}
-		if reply, ok := out.(*gateAnswerReply); ok {
-			*reply = gateAnswerReply{Delivered: false}
-		}
-		return true
-	})
 	if err := tt.Click("Option A"); err != nil {
 		t.Fatalf("option not clickable: %v", err)
 	}
@@ -255,19 +266,23 @@ func drainGatePosts(t *testing.T, posts chan func(), st *gateUI) {
 }
 
 func TestGateErrorStaysOnItsTaskWhenSwitching(t *testing.T) {
-	app, m, posts, _ := gateTestModel(t)
+	app, m, posts, _ := gateTestModelWith(t, func(calls chan gateCall, op string, args any, out any) error {
+		a, _ := args.(map[string]any)
+		if op == "gate.answer" && a["gateId"] == "g-a" {
+			return errors.New("boom A")
+		}
+		calls <- gateCall{op: op}
+		if reply, ok := out.(*gateAnswerReply); ok {
+			*reply = gateAnswerReply{Delivered: true}
+		}
+		return nil
+	})
 	app.Gates.Set([]bridge.GateRow{
 		{ID: "g-a", TaskID: "t1", Question: "Question A", Status: "open",
 			Options: []bridge.GateOption{{Key: "a", Label: "Alpha"}}},
 		{ID: "g-b", TaskID: "t2", Question: "Question B", Status: "open",
 			Options: []bridge.GateOption{{Key: "b", Label: "Beta"}}},
 	})
-	m.request = func(ctx context.Context, op string, args any, out any) error {
-		if op == "gate.answer" {
-			return errors.New("boom A")
-		}
-		return nil
-	}
 	tt := ui.NewTester(func() { view(app, m, false) }, 900, 700)
 	tt.Frame()
 	if err := tt.Click("Alpha"); err != nil {
@@ -294,16 +309,8 @@ func TestGateErrorStaysOnItsTaskWhenSwitching(t *testing.T) {
 }
 
 func TestGatePendingOnOneTaskDoesNotBlockAnother(t *testing.T) {
-	app, m, posts, _ := gateTestModel(t)
-	app.Gates.Set([]bridge.GateRow{
-		{ID: "g-a", TaskID: "t1", Question: "Question A", Status: "open",
-			Options: []bridge.GateOption{{Key: "a", Label: "Alpha"}}},
-		{ID: "g-b", TaskID: "t2", Question: "Question B", Status: "open",
-			Options: []bridge.GateOption{{Key: "b", Label: "Beta"}}},
-	})
 	releaseA := make(chan struct{})
-	calls := make(chan gateCall, 4)
-	m.request = func(ctx context.Context, op string, args any, out any) error {
+	app, m, posts, calls := gateTestModelWith(t, func(calls chan gateCall, op string, args any, out any) error {
 		if op != "gate.answer" {
 			return nil
 		}
@@ -317,7 +324,13 @@ func TestGatePendingOnOneTaskDoesNotBlockAnother(t *testing.T) {
 			*reply = gateAnswerReply{Delivered: true}
 		}
 		return nil
-	}
+	})
+	app.Gates.Set([]bridge.GateRow{
+		{ID: "g-a", TaskID: "t1", Question: "Question A", Status: "open",
+			Options: []bridge.GateOption{{Key: "a", Label: "Alpha"}}},
+		{ID: "g-b", TaskID: "t2", Question: "Question B", Status: "open",
+			Options: []bridge.GateOption{{Key: "b", Label: "Beta"}}},
+	})
 	tt := ui.NewTester(func() { view(app, m, false) }, 900, 700)
 	tt.Frame()
 	if err := tt.Click("Alpha"); err != nil {
