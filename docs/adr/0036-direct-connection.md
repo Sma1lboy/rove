@@ -1,8 +1,6 @@
-# A direct connection between the page and the computer
+# 0036: A direct connection between the page and the computer
 
-## Status
-
-Accepted
+Status: accepted (2026-12-26)
 
 ## Context
 

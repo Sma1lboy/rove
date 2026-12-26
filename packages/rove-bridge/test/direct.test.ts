@@ -5,6 +5,9 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { addDevice, deviceOf, revokeDevice } from "../src/auth/auth.ts"
 import { CredentialSockets } from "../src/auth/credential-sockets.ts"
+import { GUEST_TOKEN_PREFIX } from "../src/auth/guest.ts"
+import { PARTICIPANT_TOKEN_PREFIX } from "../src/auth/participants.ts"
+import { newRoomKey, openRoom } from "../src/auth/room.ts"
 import { createSignIn } from "../src/auth/sign-in.ts"
 import { DirectHub, type DirectLimits, directIngressDeps } from "../src/transport/direct/hub.ts"
 import { LocalPortProxy } from "../src/transport/local-proxy.ts"
@@ -75,12 +78,34 @@ describe("who gets a direct connection", () => {
     await refused(await postOffer(b.url, (await offerOf()).sdp), 401)
   })
 
-  test("the relay's own entrance, where guests' and phones' traffic comes in, has no such door", async () => {
+  test("the entrance the relay's traffic comes in at has no such door", async () => {
     const b = bridge()
     const { url } = start(relayIngressDeps(b.deps as BridgeDeps))
     const res = await postOffer(url, (await offerOf()).sdp, AUTH)
     await refused(res, 426)
   })
+})
+
+describe("a link given to someone else", () => {
+  for (const prefix of [GUEST_TOKEN_PREFIX, PARTICIPANT_TOKEN_PREFIX])
+    test(`${prefix}… gets no direct connection, in its own room or at the bridge`, async () => {
+      const b = bridge()
+      const { key, token } = newRoomKey(prefix)
+      let port = 0
+      const tunnel = (_code: string, at: number) => {
+        port = at
+        return { stop: () => {} }
+      }
+      const web = { root: mkdtempSync(join(tmpdir(), "rove-direct-")) }
+      const host = { web, server: () => "https://relay.example", tunnel }
+      const room = openRoom(host, key, { ops: new Set(["hello"]), answer: async () => null })
+      const headers = { Authorization: `Bearer ${token}` }
+      const { sdp } = await offerOf()
+      await refused(await postOffer(`ws://127.0.0.1:${port}/`, sdp, headers), 404)
+      room.stop()
+      await refused(await postOffer(b.url, sdp, headers), 401)
+      expect(b.hub.size).toBe(0)
+    })
 })
 
 describe("a direct connection", () => {
