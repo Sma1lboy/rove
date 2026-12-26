@@ -3,7 +3,7 @@ import { join } from "node:path"
 import { ROVE_STATE_DIR_BASENAME } from "../../compat-env.ts"
 import { writeTextAtomicSync } from "../infra/json-file.ts"
 import { headlessLiveDir, resolveDaemonHomeDir } from "../infra/paths.ts"
-import { OWNER_BACK } from "./automation-event-contracts.ts"
+import { OWNER_BACK, isReminder } from "./automation-event-contracts.ts"
 import { dispatchAutomationEvent } from "./automation-events.ts"
 import type { RunnerDeps } from "./automation-runner.ts"
 
@@ -31,29 +31,42 @@ export function ownerActiveAt(homeDir?: string): number | null {
   }
 }
 
-export function markOwnerActive(homeDir: string | undefined, now: number): { back: boolean } {
+export function markOwnerActive(homeDir: string | undefined, now: number): { back: boolean; last: number | null } {
   const last = ownerActiveAt(homeDir)
   if (last === null || now > last) writeTextAtomicSync(pathOf(homeDir), `${new Date(now).toISOString()}\n`, 0o600)
-  return { back: last !== null && now - last >= OWNER_AWAY_MS }
+  return { back: last !== null && now - last >= OWNER_AWAY_MS, last }
 }
+
+export const missedWhileAway = (store: Pick<RunnerDeps["store"], "list" | "runsFor">, last: number | null) =>
+  store.list().filter((a) => {
+    const run = a.enabled && isReminder(a) ? store.runsFor(a.id, 1)[0] : undefined
+    return (
+      last !== null &&
+      run?.trigger === "scheduled" &&
+      (run.status === "skipped_precheck" || run.status === "skipped_missed") &&
+      Date.parse(run.at) > last
+    )
+  })
 
 export async function dispatchOwnerBack(
   deps: RunnerDeps,
   movedAt: (taskId: string, tabId: string) => number | undefined,
+  { back, last }: { readonly back: boolean; readonly last: number | null },
 ): Promise<string | null> {
   const now = (deps.now ?? Date.now)()
   const ranAt = (a: { target?: { taskId: string; tabId: string } }) =>
     (a.target && movedAt(a.target.taskId, a.target.tabId)) ?? 0
+  const missed = new Set(missedWhileAway(deps.store, last).map((a) => a.id))
   const ready = deps.store
     .list()
-    .filter((a) => now - ranAt(a) >= OWNER_AWAY_MS)
+    .filter((a) => missed.has(a.id) || (back && now - ranAt(a) >= OWNER_AWAY_MS))
     .sort((a, b) => ranAt(b) - ranAt(a))
   let spoke: string | null = null
   for (const automation of ready) {
     if (automation.target && spoke) continue
     const [run] = await dispatchAutomationEvent(
       deps,
-      { kind: "local", name: OWNER_BACK, summary: "the owner is back in Rove after two hours or more" },
+      { kind: "local", name: OWNER_BACK, summary: "the owner is back in Rove" },
       { automationId: automation.id },
     )
     if (automation.target && run?.status === "dispatched") spoke = automation.id
