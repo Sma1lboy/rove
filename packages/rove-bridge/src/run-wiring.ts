@@ -36,18 +36,18 @@ import { createWebLogin, loginDeviceName } from "./auth/web-login.ts"
 import { type BridgeArgs, DEFAULT_RELAY_SERVER } from "./cli-args.ts"
 import { computerName } from "./computer-name.ts"
 import { botTails, fileLineStore, withBotSaid } from "./feeds/bot-lines.ts"
-import { DispatchFeed } from "./feeds/dispatch-feed.ts"
-import { EngineEventFeed } from "./feeds/engine-events.ts"
+import type { DispatchFeed } from "./feeds/dispatch-feed.ts"
+import type { EngineEventFeed } from "./feeds/engine-events.ts"
 import { codeHome } from "./feeds/far/code.ts"
 import { farStatus } from "./feeds/far/status.ts"
 import { TaskFeed } from "./feeds/feed.ts"
 import { NoticeFeed } from "./feeds/notices.ts"
-import { PanelFeed } from "./feeds/panels.ts"
+import type { PanelFeed } from "./feeds/panels.ts"
 import { PromptFeed } from "./feeds/prompts.ts"
-import { type FarStatus, RowStatusFeed } from "./feeds/row-status.ts"
+import type { RowStatusFeed } from "./feeds/row-status.ts"
 import type { SpacePresence } from "./feeds/spaces/space-presence.ts"
-import { SPACE_CHANNELS, wireSpaces } from "./feeds/spaces/space-wiring.ts"
 import { createStateReader } from "./feeds/state-reader.ts"
+import { connectStatusClient } from "./feeds/status/status-client.ts"
 import { TabFeed } from "./feeds/tab-feed.ts"
 import { createBridgeTranscriptFeed } from "./feeds/transcript-feed.ts"
 import { usageStore } from "./feeds/usage-store.ts"
@@ -80,8 +80,6 @@ import { WidgetHub } from "./widgets/hub.ts"
 
 const TICK_MS = 15_000
 const TABS_DEBOUNCE_MS = 200
-const STATUS_RECONNECT_MS = 1_000
-const STATUS_RECONNECT_MAX_MS = 30_000
 
 export interface BridgeRuntime {
   readonly verbClient: RoveDaemonClient
@@ -104,65 +102,6 @@ export interface BridgeRuntime {
   readonly spaceFeed: SpaceFeed
   readonly statePath: string
   readonly readState: () => Record<string, unknown>
-}
-
-async function connectStatusClient(daemonSocket: string, far: FarStatus) {
-  const statusClient = new RoveDaemonClient(daemonSocket)
-  const rowStatus = new RowStatusFeed(statusClient, far)
-  const dispatches = new DispatchFeed(statusClient)
-  const panels = new PanelFeed()
-  statusClient.onChannel("panel.show", (panel) => panels.push(panel))
-  const engineEvents = new EngineEventFeed()
-  statusClient.onChannel("engine.event", (event) => engineEvents.push(event))
-  const participantListeners = new Set<() => void>()
-  const fireParticipants = () => {
-    for (const listener of participantListeners) listener()
-  }
-  statusClient.onChannel("participants", fireParticipants)
-  const onParticipants = (listener: () => void) => {
-    participantListeners.add(listener)
-    return () => participantListeners.delete(listener)
-  }
-  const engineStateListeners = new Set<(taskId: string) => void>()
-  statusClient.onChannel("engine-state", (ev) => {
-    for (const listener of engineStateListeners) listener(ev.taskId)
-  })
-  const onEngineState = (listener: (taskId: string) => void) => {
-    engineStateListeners.add(listener)
-    return () => engineStateListeners.delete(listener)
-  }
-  const { spaces, spaceFeed, resync: resyncSpaces } = wireSpaces(statusClient)
-  let statusRetryMs = STATUS_RECONNECT_MS
-  const syncStatus = async (): Promise<void> => {
-    try {
-      await statusClient.subscribe({
-        channels: [
-          "row.status",
-          "dispatch.snapshot",
-          "panel.show",
-          "tabs.changed",
-          "engine-state",
-          "engine.lifecycle",
-          "engine.event",
-          "participants",
-          ...SPACE_CHANNELS,
-        ],
-        role: "pane",
-      })
-      await Promise.all([rowStatus.resync(), dispatches.resync(), resyncSpaces()])
-      fireParticipants()
-      statusRetryMs = STATUS_RECONNECT_MS
-    } catch {
-      statusClient.forceDisconnect()
-      setTimeout(() => void syncStatus(), statusRetryMs)
-      statusRetryMs = Math.min(statusRetryMs * 2, STATUS_RECONNECT_MAX_MS)
-    }
-  }
-  statusClient.onLifecycle("close", () => {
-    setTimeout(() => void syncStatus(), STATUS_RECONNECT_MS)
-  })
-  await syncStatus()
-  return { statusClient, rowStatus, dispatches, panels, engineEvents, onParticipants, onEngineState, spaces, spaceFeed }
 }
 
 function wireOrchestratorFeeds(
