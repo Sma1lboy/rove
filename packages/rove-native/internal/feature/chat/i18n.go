@@ -80,6 +80,11 @@ var zh = map[string]string{
 	"chat.liveUnavailable":   "实时状态不可用：%s",
 	"chat.copyCode":          "复制代码",
 	"chat.copyDone":          "已复制",
+	"chat.copy":              "复制",
+	"chat.quote":             "引用回复",
+	"chat.gateSkip":          "跳过",
+	"chat.gateFailed":        "没发出去：%s",
+	"chat.gateKept":          "已记下；引擎没在运行，下次发消息时一并送达。",
 }
 
 var en = map[string]string{
@@ -156,4 +161,9 @@ var en = map[string]string{
 	"chat.liveUnavailable":   "Live status unavailable: %s",
 	"chat.copyCode":          "Copy code",
 	"chat.copyDone":          "Copied",
+	"chat.copy":              "Copy",
+	"chat.quote":             "Quote in reply",
+	"chat.gateSkip":          "Skip",
+	"chat.gateFailed":        "Couldn't send: %s",
+	"chat.gateKept":          "Saved; the engine isn't running and will get it with its next message.",
 }

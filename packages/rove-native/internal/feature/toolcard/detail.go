@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	s "github.com/egoist/mygo/style"
@@ -99,7 +100,7 @@ func accessibleLabel(info toolInfo, st status) string {
 	if info.summary != "" {
 		parts = append(parts, info.summary)
 	}
-	if st.text != "" {
+	if st.text != "" && st.state != rowRunning {
 		parts = append(parts, st.text)
 	}
 	return strings.Join(parts, " ")
@@ -160,25 +161,15 @@ func rowBody(app *state.App, hovered, open *ui.Signal[bool], t feature.ToolData,
 	ui.Row().Style(
 		s.Width(16), s.Height(16), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center),
 	).Children(func() {
-		if info.detail && st.state == rowRunning {
-			ui.Spinner().Style(
-				s.Width(12), s.Height(12),
-				s.TextColor(func() s.Color { return app.Palette.Get().Accent }),
-			)
-			return
-		}
-		if info.detail {
+		ui.Show(func() bool { return info.detail && hovered != nil && hovered.Get() }, func() {
 			icons.Icon("chevron-right").Style(
-				s.Width(14), s.Height(14),
+				s.Width(13), s.Height(13),
 				s.TextColor(func() s.Color {
 					p := app.Palette.Get()
-					switch st.state {
-					case rowFailed:
+					if st.state == rowFailed {
 						return p.Error
-					case rowDeclined:
-						return hoverColor(hovered, p.LineActive, p.Ink)
 					}
-					return hoverColor(hovered, p.Subtle, p.Ink)
+					return p.Ink
 				}),
 				s.Dynamic(func() s.Attr {
 					if open != nil && open.Get() {
@@ -187,25 +178,28 @@ func rowBody(app *state.App, hovered, open *ui.Signal[bool], t feature.ToolData,
 					return s.Attr{}
 				}),
 			)
-			return
-		}
-		switch st.state {
-		case rowRunning, rowWaiting:
-			ui.Spinner().Style(
-				s.Width(12), s.Height(12),
-				s.TextColor(func() s.Color { return roleColor(app.Palette.Get(), st.role) }),
-			)
-		case rowFailed:
-			ui.Box().Style(
-				s.Width(6), s.Height(6), s.Radius(3),
-				s.Background(func() s.Color { return app.Palette.Get().Error }),
-			)
-		default:
-			ui.Box().Style(
-				s.Width(6), s.Height(6), s.Radius(3),
-				s.Background(func() s.Color { return app.Palette.Get().LineActive }),
-			)
-		}
+		}, func() {
+			switch st.state {
+			case rowRunning:
+				runningDots(app)
+			case rowWaiting:
+				ui.Spinner().Style(
+					s.Width(12), s.Height(12),
+					s.TextColor(func() s.Color { return roleColor(app.Palette.Get(), st.role) }),
+				)
+			default:
+				ui.Box().Style(
+					s.Width(6), s.Height(6), s.Radius(3),
+					s.Background(func() s.Color {
+						p := app.Palette.Get()
+						if st.state == rowFailed {
+							return p.Error
+						}
+						return p.LineActive
+					}),
+				)
+			}
+		})
 	})
 	nameAttrs := []s.Attr{
 		s.Font("monospace"), s.FontSize(12), s.SingleLine(true),
@@ -226,12 +220,89 @@ func rowBody(app *state.App, hovered, open *ui.Signal[bool], t feature.ToolData,
 			}),
 		)
 	}
-	if st.text != "" {
+	if st.state == rowRunning {
+		if started, ok := parseToolTime(t.At); ok {
+			now := ui.NewSignal(time.Now())
+			last := time.Time{}
+			ui.OnFrame(func(f ui.Frame) bool {
+				if last.IsZero() {
+					last = f.Now
+					return true
+				}
+				if f.Now.Sub(last) >= time.Second {
+					last = f.Now
+					now.Set(time.Now())
+				}
+				return true
+			})
+			ui.Text(func() string { return toolRunFor(now.Get().Sub(started)) }).Style(
+				s.Font("monospace"), s.FontSize(12), s.SingleLine(true), s.NoShrink(true),
+				s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+			)
+		}
+	}
+	if st.text != "" && st.state != rowRunning {
 		ui.Text(st.text).Style(
 			s.Font("monospace"), s.FontSize(12), s.SingleLine(true), s.NoShrink(true),
 			s.TextColor(func() s.Color { return roleColor(app.Palette.Get(), st.role) }),
 		)
 	}
+}
+
+func parseToolTime(raw string) (time.Time, bool) {
+	if raw == "" {
+		return time.Time{}, false
+	}
+	ts, err := time.Parse(time.RFC3339Nano, raw)
+	if err != nil {
+		ts, err = time.Parse(time.RFC3339, raw)
+	}
+	if err != nil {
+		return time.Time{}, false
+	}
+	return ts, true
+}
+
+func toolRunFor(d time.Duration) string {
+	secs := int(d / time.Second)
+	if secs < 1 {
+		secs = 1
+	}
+	if secs < 60 {
+		return fmt.Sprintf("%ds", secs)
+	}
+	return fmt.Sprintf("%dm %02ds", secs/60, secs%60)
+}
+
+func runningDots(app *state.App) {
+	phase := ui.NewSignal(0)
+	var last time.Time
+	ui.OnFrame(func(f ui.Frame) bool {
+		if last.IsZero() {
+			last = f.Now
+			return true
+		}
+		if f.Now.Sub(last) >= 120*time.Millisecond {
+			last = f.Now
+			phase.Set((phase.Peek() + 1) % 3)
+		}
+		return true
+	})
+	ui.Row().Style(s.Width(14), s.Height(12), s.Gap(2), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+		for i := range 3 {
+			idx := i
+			ui.Box().Style(
+				s.Width(3), s.Height(3), s.Radius(999),
+				s.Background(func() s.Color { return app.Palette.Get().Accent }),
+				s.Opacity(func() float32 {
+					if phase.Get() == idx {
+						return 1
+					}
+					return 0.3
+				}),
+			)
+		}
+	})
 }
 
 func detailBody(panel ui.Element, app *state.App, cs *cardState, t feature.ToolData, info toolInfo) {
