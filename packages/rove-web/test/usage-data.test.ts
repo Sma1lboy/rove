@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test"
 import { localDay } from "@sma1lboy/rove-core/lib/pure/local-day.ts"
 import { byEngineModel, lastDays, normalizeModel, receiptOf } from "@sma1lboy/rove-core/usage-stats/receipt.ts"
-import { maskName, runway } from "../src/usage/usage-data.ts"
+import { locale } from "../src/i18n/index.ts"
+import { maskName, runway, usd } from "../src/usage/usage-data.ts"
 
 const HOUR = 3_600_000
 const NOW = new Date(2026, 10, 6, 15, 0, 0).getTime()
@@ -116,6 +117,19 @@ describe("quota runway", () => {
     expect(runway(window(50, 2, "opus"), NOW)).toBeNull()
     expect(runway({ kind: "session", label: "5h", percent: 50, resetsAt: null }, NOW)).toBeNull()
   })
+})
+
+test("cost is formatted for the UI language's locale, not the computer's region", () => {
+  const before = locale.get()
+  try {
+    locale.set("en")
+    expect(usd(3.21)).toBe("$3.21")
+    locale.set("zh")
+    expect(usd(3.21)).toBe("US$3.21")
+    expect(usd(120)).toBe("US$120")
+  } finally {
+    locale.set(before)
+  }
 })
 
 test("a masked account name keeps two letters and the mail domain", () => {

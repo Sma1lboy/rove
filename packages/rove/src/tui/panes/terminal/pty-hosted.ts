@@ -73,7 +73,10 @@ export class HostedTaskPty extends XtermTaskPty {
     try {
       this.machine = opts.machine
       const client = opts.machine ? await getMachinePtyClient(opts.machine) : await getSharedPtyClient()
-      if (this.killed) return
+      if (this.killed) {
+        if (this.killRequested) void client.request("pty.kill", { key: this.taskId }).catch(() => {})
+        return
+      }
       this.client = client
       if (opts.machine) {
         const { sessions } = await client.request<{ sessions: ReadonlyArray<{ key: string }> }>("pty.list")
@@ -96,7 +99,10 @@ export class HostedTaskPty extends XtermTaskPty {
         sincePid: opts.restore?.pid ?? undefined,
         answersQueries: true,
       })
-      if (this.killed) return
+      if (this.killed) {
+        if (this.killRequested) void client.request("pty.kill", { key: this.taskId }).catch(() => {})
+        return
+      }
       this.recovery = sessionRecovery(res)
       for (const listener of this.recoveryListeners) listener(this.recovery)
       this.sessionPid = res.pid ?? null
@@ -235,9 +241,9 @@ export class HostedTaskPty extends XtermTaskPty {
   }
 
   protected transportKill(): void {
+    this.killRequested = true
     const client = this.client
     if (client) void client.request("pty.kill", { key: this.taskId }).catch(() => {})
-    else if (this.held) this.killRequested = true
     this.cleanup()
   }
 

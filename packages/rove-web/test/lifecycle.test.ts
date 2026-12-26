@@ -1,4 +1,8 @@
 import { afterAll, afterEach, expect, mock, spyOn, test } from "bun:test"
+import * as addonFit from "@xterm/addon-fit"
+import * as addonUnicode11 from "@xterm/addon-unicode11"
+import * as addonWebgl from "@xterm/addon-webgl"
+import * as xterm from "@xterm/xterm"
 import { BridgeClient, BridgeRequestError } from "../src/bridge.ts"
 import * as i18n from "../src/i18n/index.ts"
 import { AppModel } from "../src/model.ts"
@@ -50,6 +54,10 @@ class Addon {
   onContextLoss() {}
   dispose() {}
 }
+const realXterm = { ...xterm }
+const realAddonFit = { ...addonFit }
+const realAddonUnicode11 = { ...addonUnicode11 }
+const realAddonWebgl = { ...addonWebgl }
 mock.module("@xterm/xterm", () => ({ Terminal: Renderer }))
 mock.module("@xterm/addon-fit", () => ({ FitAddon: Addon }))
 mock.module("@xterm/addon-unicode11", () => ({ Unicode11Addon: Addon }))
@@ -80,6 +88,10 @@ afterEach(() => {
 })
 afterAll(() => {
   mock.module("../src/i18n/index.ts", () => realI18n)
+  mock.module("@xterm/xterm", () => realXterm)
+  mock.module("@xterm/addon-fit", () => realAddonFit)
+  mock.module("@xterm/addon-unicode11", () => realAddonUnicode11)
+  mock.module("@xterm/addon-webgl", () => realAddonWebgl)
 })
 function install(key: string, value: unknown) {
   Object.defineProperty(globalThis, key, { configurable: true, writable: true, value })

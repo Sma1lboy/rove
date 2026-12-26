@@ -214,17 +214,24 @@ const reg = new PtyRegistry()
   record("park-heap-reclaim-pct-min", ((heapHot - heapParked) / grown) * 100, "%")
 }
 
-for (const key of [
-  "perf::warmup",
-  "perf::spawn",
-  "perf::wake",
-  ...Array.from({ length: 10 }, (_, i) => `perf::mem-${i}`),
-]) {
+const keys = ["perf::warmup", "perf::spawn", "perf::wake", ...Array.from({ length: 10 }, (_, i) => `perf::mem-${i}`)]
+const { getSharedPtyClient } = await import("../src/tui/panes/terminal/pty-hosted-client.ts")
+const { defaultPtyHostPidPath } = await import("@sma1lboy/rove-daemon/daemon/infra/paths.ts")
+const { readPidFile } = await import("@sma1lboy/rove-daemon/daemon/runtime/socket-guard.ts")
+const { isProcessAlive } = await import("@sma1lboy/rove-daemon/daemon/runtime/lifecycle.ts")
+const client = await getSharedPtyClient().catch(() => null)
+if (client) {
+  await Promise.all(keys.map((key) => client.request("pty.kill", { key }).catch(() => {})))
+  client.close()
+}
+for (const key of keys) reg.release(key)
+const hostPid = await readPidFile(defaultPtyHostPidPath()).catch(() => null)
+for (let i = 0; i < 100 && hostPid !== null && hostPid !== process.pid && isProcessAlive(hostPid); i++) await sleep(100)
+if (hostPid !== null && hostPid !== process.pid && isProcessAlive(hostPid)) {
   try {
-    reg.acquire(key, "/tmp", { command: ["/bin/bash"] }).kill()
+    process.kill(hostPid, "SIGTERM")
   } catch {}
 }
-await sleep(300)
 
 if (!FAST) {
   const t0 = performance.now()

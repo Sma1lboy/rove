@@ -110,6 +110,16 @@ describe("HostedTaskPty over a real pty-host socket", () => {
     }
   })
 
+  test("killing a terminal before its host opens ends the parked session it was replacing", async () => {
+    const a = new HostedTaskPty({ taskId: "smoke::early-kill", ...OPTS })
+    a.write("parked-line\n")
+    await until(() => settledOn(a, "parked-line"), "session to park")
+    a.detach()
+    const b = new HostedTaskPty({ taskId: "smoke::early-kill", ...OPTS })
+    b.kill()
+    await sessionGone("smoke::early-kill")
+  })
+
   test("detach survives, reattach replays, kill ends the child", async () => {
     const a = new HostedTaskPty({ taskId: "smoke::t1", ...OPTS })
     a.write("\x1b[0mpersist-me\n")
