@@ -13,9 +13,10 @@ It needs macOS, Go, and `bun run setup`. It builds both clients, starts a throwa
 |---|---|
 | `--only <regex>` | Scenes to take, by id |
 | `--variants light-zh,dark-en` | Any of `light-zh`, `dark-zh`, `light-en`, `dark-en`. Default: all four |
-| `--out <dir>` | Default `/tmp/native-compare`. Its picture folders are replaced on every run |
+| `--out <dir>` | Default `/tmp/native-compare`. A run replaces only the scenes it takes, so a long comparison can go in batches; the report says which commit each pair is from |
 | `--no-build` | Skip both builds; takes the last `dist` of rove-web and needs `--bin` |
 | `--bin <path>` | A native app you built yourself |
+| `--root /tmp/rove-native-cmp-<name>` | Keep the made-up home there between runs, so each run is short. `--seed` only makes it, `--end` removes it and its processes |
 | `--hold` | Keep the bridge up afterwards, until Ctrl-C |
 
 ## What comes out

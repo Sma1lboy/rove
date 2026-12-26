@@ -1,4 +1,4 @@
-import { writeFile } from "node:fs/promises"
+import { readFile, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { type Text, matched } from "./measure.ts"
 import type { Browser } from "./scenes.ts"
@@ -7,6 +7,7 @@ export interface Result {
   readonly name: string
   readonly scene: string
   readonly about: string
+  readonly commit: string
   readonly variant: string
   readonly errors: readonly string[]
   readonly share?: number
@@ -84,14 +85,25 @@ export async function compose(
 const esc = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;")
 const box = ({ box: b }: Text) => [b.x, b.y, b.width, b.height].map((n) => Math.round(n * 10) / 10).join(", ")
 
-export async function writeReport(out: string, commit: string, results: readonly Result[]): Promise<void> {
+async function earlier(out: string): Promise<Result[]> {
+  try {
+    return JSON.parse(await readFile(join(out, "measure.json"), "utf8"))
+  } catch {
+    return []
+  }
+}
+
+export async function writeReport(out: string, taken: readonly Result[], order: readonly string[]): Promise<void> {
+  const names = new Set(taken.map((one) => one.name))
+  const kept = (await earlier(out)).filter((one) => !names.has(one.name) && order.includes(one.name))
+  const results = [...kept, ...taken].sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name))
   await writeFile(join(out, "measure.json"), JSON.stringify(results, null, 1))
   const sections = results.map((one) => {
     const rows = matched(one.web, one.native).map(
       ({ web, native }) =>
         `<tr><td>${esc(web.text.slice(0, 60))}<td>${esc(web.key ?? "")}<td>${box(web)}<td>${box(native)}<td>${esc(web.font ?? "")}<td>${esc(web.color ?? "")}`,
     )
-    return `<section id="${one.name}"><h2>${one.name}</h2><p>${esc(one.about)}${one.share === undefined ? "" : ` · ${(one.share * 100).toFixed(1)}% of pixels differ`}${one.errors.map((err) => `<br><b>${esc(err)}</b>`).join("")}</p>
+    return `<section id="${one.name}"><h2>${one.name}</h2><p>${esc(one.about)} · ${one.commit}${one.share === undefined ? "" : ` · ${(one.share * 100).toFixed(1)}% of pixels differ`}${one.errors.map((err) => `<br><b>${esc(err)}</b>`).join("")}</p>
 <a href="pairs/${one.name}.png"><img loading="lazy" src="pairs/${one.name}.png" alt="${one.name}, web left, native right"></a>
 <details><summary>Difference and measured text (${rows.length} strings on both sides)</summary><img loading="lazy" src="diffs/${one.name}.png" alt="differing pixels in red">
 <table><tr><th>Text<th>Web part<th>Web x, y, w, h<th>Native x, y, w, h<th>Web font<th>Web color</tr>${rows.join("\n")}</table></details></section>`
@@ -99,9 +111,9 @@ export async function writeReport(out: string, commit: string, results: readonly
   const links = results.map((one) => `<a href="#${one.name}">${one.name}</a>`).join(" ")
   await writeFile(
     join(out, "index.html"),
-    `<!doctype html><html lang="en"><meta charset="utf-8"><title>rove-web and rove-native, ${commit}</title><style>
+    `<!doctype html><html lang="en"><meta charset="utf-8"><title>rove-web and rove-native</title><style>
 body{margin:0;padding:24px;font:14px/1.5 system-ui,sans-serif;color:#1c1b19;background:#fff}nav{columns:4;margin:16px 0 32px}nav a{display:block}
 img{width:100%;display:block}section{margin:0 0 48px}h1{font-size:20px}h2{font-size:16px;margin:0}table{border-collapse:collapse;font-size:12px;margin-top:12px}td,th{padding:3px 10px 3px 0;text-align:left;border-bottom:1px solid #ddd;font-variant-numeric:tabular-nums}
-</style><h1>rove-web (left) and rove-native (right), ${commit}</h1><nav>${links}</nav>${sections.join("\n")}</html>\n`,
+</style><h1>rove-web (left) and rove-native (right)</h1><nav>${links}</nav>${sections.join("\n")}</html>\n`,
   )
 }

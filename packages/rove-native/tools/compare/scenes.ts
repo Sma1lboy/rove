@@ -39,7 +39,13 @@ export const SCENES: readonly Scene[] = [
     web: (page) => scrollWeb(page, -20_000),
     native: (app) => app.wheel(-20_000),
   },
-  { id: "tools-open", about: "The folded tool calls opened", open: "Page the audit log", web: openFolds },
+  {
+    id: "tools-open",
+    about: "The folded tool calls opened",
+    open: "Page the audit log",
+    web: openFolds,
+    native: openNativeFolds,
+  },
   { id: "running", about: "A turn in progress, a command running", open: "Move the write path" },
   { id: "waiting", about: "Waiting for an answer to its question", open: "Choose a session store" },
   { id: "failed", about: "A turn that failed", open: "Bump the lockfile" },
@@ -108,20 +114,14 @@ export const SCENES: readonly Scene[] = [
   },
   {
     id: "tool-detail",
-    about: "An edit and a failed command opened",
+    about: "An edit and a failed command opened in native; the web chat has nothing to open there",
     open: "Page the audit log",
     web: async (page) => {
       await openFolds(page)
-      for (const text of ["Edit src/audit.ts", "Bash bun test src/audit.test.ts"])
-        await page
-          .locator('details[data-tp-part="tool"] > summary')
-          .filter({ hasText: text.split(" ").at(-1) })
-          .filter({ hasText: text.split(" ")[0] })
-          .first()
-          .click()
       await scrollWeb(page, -20_000)
     },
     native: async (app) => {
+      await openNativeFolds(app)
       await app.wheel(-20_000)
       await app.press("tool:call_3")
       await app.press("tool:call_4")
@@ -174,4 +174,10 @@ async function openFolds(page: Page): Promise<void> {
     for (const fold of document.querySelectorAll<HTMLDetailsElement>('details[data-tp-part="tools-fold"]'))
       fold.open = true
   })
+}
+
+async function openNativeFolds(app: Native): Promise<void> {
+  const folds = (await app.tree()).filter((node) => String(node.key).startsWith("chat-tools:"))
+  if (!folds.length) throw new Error("native: no folded tool calls on screen")
+  for (const fold of folds) await app.press(String(fold.key))
 }

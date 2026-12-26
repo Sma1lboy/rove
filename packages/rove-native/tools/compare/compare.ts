@@ -1,16 +1,17 @@
 import { execFileSync } from "node:child_process"
+import { existsSync } from "node:fs"
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises"
 import { join, resolve } from "node:path"
 import { parseArgs } from "node:util"
 import { engine } from "../../../rove-harness/e2e/browser.ts"
 import { settle, trackWire } from "../../../rove-harness/e2e/tour/drive.ts"
-import { stopHome } from "../../../rove-harness/e2e/tour/seed.ts"
+import { homeEnv, stopHome } from "../../../rove-harness/e2e/tour/seed.ts"
 import { type Bridge, freePort, startBridge, stopBridge } from "../../../rove-harness/e2e/tour/shoot.ts"
 import { nativeTexts, webTexts } from "./measure.ts"
 import { Native } from "./native.ts"
 import { type Result, compose, writeReport } from "./report.ts"
 import { type Browser, type Page, SCENES, type Scene } from "./scenes.ts"
-import { type Seeded, chatIds, processesUnder, reportStates, seedEmpty, seedFull } from "./seed.ts"
+import { type Seeded, chatIds, keptHome, processesUnder, reportStates, seedEmpty, seedFull } from "./seed.ts"
 
 const REPO = resolve(import.meta.dirname, "../../../..")
 const ROVE_DIR = join(REPO, "packages/rove")
@@ -26,6 +27,9 @@ const { values: flags } = parseArgs({
     bin: { type: "string" },
     "no-build": { type: "boolean", default: false },
     hold: { type: "boolean", default: false },
+    root: { type: "string" },
+    seed: { type: "boolean", default: false },
+    end: { type: "boolean", default: false },
   },
 })
 const out = resolve(flags.out!)
@@ -37,13 +41,18 @@ if (!scenes.length) throw new Error(`--only matched none of: ${SCENES.map((scene
 
 if (flags["no-build"] && !flags.bin) throw new Error("--no-build needs --bin <path to a built rove-native>")
 
-const root = await realpath(await mkdtemp("/tmp/rove-native-cmp-"))
+if (flags.root && !/^(\/private)?\/tmp\/rove-native-cmp-[\w-]+$/.test(flags.root))
+  throw new Error("--root must look like /tmp/rove-native-cmp-<name>")
+if (flags.root) await mkdir(flags.root, { recursive: true })
+const root = await realpath(flags.root ?? (await mkdtemp("/tmp/rove-native-cmp-")))
 const bin = flags.bin ? resolve(flags.bin) : join(root, "bin", "rove-native")
 const log = (line: string) => console.log(line)
 const seeds = new Map<string, Seeded>()
 const bridges = new Map<string, Bridge>()
 const ports = new Map<string, number>()
 const results: Result[] = []
+const commit = execFileSync("git", ["rev-parse", "--short", "HEAD"], { cwd: REPO, encoding: "utf8" }).trim()
+const order = VARIANTS.flatMap((variant) => SCENES.map((scene) => `${scene.id}-${variant}`))
 let browser: Browser | undefined
 let running: Native | undefined
 
@@ -122,7 +131,7 @@ async function nativeShot(
   await app.settle()
   await app.input({ type: "pointerMove", x: SIZE.width - 2, y: SIZE.height - 2 })
   if (scene.open) await app.press(`session:${id(scene.open)}`)
-  await new Promise((done) => setTimeout(done, 900))
+  await new Promise((done) => setTimeout(done, 1800))
   await scene.native?.(app, id)
   await app.settle()
   await new Promise((done) => setTimeout(done, 300))
@@ -193,6 +202,7 @@ async function shoot(variant: string): Promise<void> {
         name,
         scene: scene.id,
         about: scene.about,
+        commit,
         variant,
         errors,
         share: joined?.share,
@@ -216,7 +226,11 @@ function cleanUp(): Promise<boolean> {
     await running?.stop()
     await browser?.close().catch(() => {})
     for (const bridge of bridges.values()) await stopBridge(bridge)
-    for (const { home } of seeds.values()) stopHome(home)
+    if (flags.root && !flags.end) return true
+    for (const kind of ["empty", "full"] as const) {
+      const at = join(root, kind)
+      if (existsSync(at)) stopHome({ env: homeEnv(at), roveDir: ROVE_DIR })
+    }
     const left = processesUnder(root)
     if (left.length) log(`still running under ${root}:\n${left.join("\n")}`)
     else await rm(root, { recursive: true, force: true })
@@ -233,8 +247,7 @@ for (const signal of ["SIGINT", "SIGTERM", "SIGHUP"] as const)
 
 let failed = false
 try {
-  for (const dir of ["web", "native", "pairs", "diffs"])
-    await rm(join(out, dir), { recursive: true, force: true }).then(() => mkdir(join(out, dir), { recursive: true }))
+  for (const dir of ["web", "native", "pairs", "diffs"]) await mkdir(join(out, dir), { recursive: true })
   if (!flags["no-build"]) {
     log("building the native app and rove-web")
     if (!flags.bin)
@@ -246,15 +259,19 @@ try {
       })
     execFileSync("bun", ["run", "build"], { cwd: join(REPO, "packages/rove-web"), stdio: "ignore", timeout: 600_000 })
   }
-  for (const kind of new Set(scenes.map(homeOf))) {
-    seeds.set(kind, await (kind === "empty" ? seedEmpty : seedFull)(join(root, kind), ROVE_DIR))
-    log(`${kind} home: ${(await serve(kind)).url.replace(/#.*/, "")}`)
+  for (const kind of flags.end ? ["empty", "full"] : new Set(scenes.map(homeOf))) {
+    const at = join(root, kind)
+    const kept = flags.root ? keptHome(kind as "empty" | "full", at, ROVE_DIR) : undefined
+    if (kept) seeds.set(kind, kept)
+    else if (!flags.end) seeds.set(kind, await (kind === "empty" ? seedEmpty : seedFull)(at, ROVE_DIR))
   }
+  if (flags.end) process.exit((await cleanUp()) ? 0 : 1)
+  if (flags.seed) process.exit((await cleanUp()) ? 0 : 1)
+  for (const kind of new Set(scenes.map(homeOf))) log(`${kind} home: ${(await serve(kind)).url.replace(/#.*/, "")}`)
   browser = await engine.launch({ handleSIGINT: false, handleSIGTERM: false, handleSIGHUP: false })
-  const commit = execFileSync("git", ["rev-parse", "--short", "HEAD"], { cwd: REPO, encoding: "utf8" }).trim()
   for (const variant of variants) {
     await shoot(variant)
-    await writeReport(out, commit, results)
+    await writeReport(out, results, order)
   }
   failed = results.some((result) => result.errors.length > 0)
   log(`${results.length} pairs → ${join(out, "index.html")}`)

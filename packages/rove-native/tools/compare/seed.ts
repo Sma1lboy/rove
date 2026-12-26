@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process"
+import { existsSync, readFileSync } from "node:fs"
 import { chmod, mkdir, readFile, realpath, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { type Home, api, homeEnv, sh, stopHome, worktree } from "../../../rove-harness/e2e/tour/seed.ts"
@@ -103,7 +104,21 @@ async function writeChat(
 }
 
 export async function seedEmpty(root: string, roveDir: string): Promise<Seeded> {
-  return { home: await baseHome("empty", root, roveDir), ids: new Map() }
+  return keep({ home: await baseHome("empty", root, roveDir), ids: new Map() })
+}
+
+async function keep(seeded: Seeded): Promise<Seeded> {
+  await writeFile(join(seeded.home.root, "ids.json"), JSON.stringify([...seeded.ids]))
+  return seeded
+}
+
+export function keptHome(name: "empty" | "full", root: string, roveDir: string): Seeded | undefined {
+  const path = join(root, "ids.json")
+  if (!existsSync(path)) return undefined
+  return {
+    home: { name, root, home: join(root, "home"), env: homeEnv(root), roveDir },
+    ids: new Map(JSON.parse(readFileSync(path, "utf8"))),
+  }
 }
 
 export async function seedFull(root: string, roveDir: string): Promise<Seeded> {
@@ -207,7 +222,7 @@ printf 'export const encode = (id: number) => id.toString(36)\\nexport const dec
       "postgres",
     ])
     reportStates({ home, ids })
-    return { home, ids }
+    return await keep({ home, ids })
   } catch (err) {
     stopHome(home)
     throw err
