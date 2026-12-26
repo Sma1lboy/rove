@@ -221,6 +221,13 @@ async function walk(name: string, open: Browser, url: string, task: string, port
   await openTask()
   const again = await framed("#who:text('owner')")
   check(`${name}: storage and login survive a reload of Rove`, (await again.evaluate(() => localStorage.getItem("kept"))) === "yes")
+  await stopBridge(bridge as Bridge)
+  await showTab(0)
+  await page.getByText(/Not connected to rove|connection dropped before Rove answered/).filter({ visible: true }).first().waitFor()
+  bridge = await startBridge(home as Home, port, undefined, "0.0.0.0")
+  await framed("#secret:text('SECRET-B')")
+  check(`${name}: a preview asked for while Rove is away opens once it is back`, true)
+  await showTab(2)
   await again.evaluate(() => fetch("/api/logout", { method: "POST" }))
   await again.evaluate(() => {
     for (const c of ["theme", "note"]) document.cookie = `${c}=; Max-Age=0; path=/`

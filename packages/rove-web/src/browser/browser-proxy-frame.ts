@@ -53,7 +53,7 @@ export function useLocalProxyFrame(
   reloads: number,
   hostKey: string | undefined,
 ): ProxyFrameState {
-  useStore(proxyGrantEpoch)
+  const epoch = useStore(proxyGrantEpoch)
   const port = enabled ? loopbackPort(url) : null
   const host = enabled ? new URL(url).host : ""
   const approved = port !== null && isProxyPortApproved(port, hostKey)
@@ -64,6 +64,7 @@ export function useLocalProxyFrame(
     watchProxyReconnect(client)
   }, [client])
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a reconnect asks again, also for a grant that failed
   useEffect(() => {
     if (!enabled || port === null) {
       setState({ status: "idle" })
@@ -99,7 +100,7 @@ export function useLocalProxyFrame(
     return () => {
       live = false
     }
-  }, [client, enabled, port, host, approved, reloads, cached])
+  }, [client, enabled, port, host, approved, reloads, cached, epoch])
 
   if (state.status !== "ready") return state
   if (state.port !== port) return port === null ? { status: "idle" } : { status: "loading", port, host }
