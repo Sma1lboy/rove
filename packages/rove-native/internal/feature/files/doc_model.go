@@ -273,6 +273,7 @@ func (m *Model) blockDiffState(s *session, b *docBlock, layout editor.DiffLayout
 	st.SetPatch(b.patch)
 	st.Layout = layout
 	st.Indicators = editor.DiffClassic
+	st.Inline = editor.DiffInlineWordAlt
 	st.Font = editor.Font{Size: 12}
 	st.LineHeight = 1.4
 	st.FitContent = true

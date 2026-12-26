@@ -140,48 +140,52 @@ type reqCall struct {
 }
 
 type fakeBridge struct {
-	files      []string
-	key        string
-	texts      map[string]string
-	readOnly   map[string]string
-	revs       map[string]string
-	images     map[string][]byte
-	versions   map[string]string
-	rows       []diffFileRow
-	base       string
-	patches    map[string]string
-	code       map[string]string
-	notes      map[string]*diffNote
-	comments   []diffComment
-	commentN   int
-	sendOver   *reviewSendReply
-	saveN      int
-	saveLocked bool
-	checks     prChecksReply
-	logReply   prCheckLogReply
-	docFn      func(task, scope string, args map[string]any) previewReply
-	refs       diffRefsReply
-	diffFail   map[string]error
-	diffArg    map[string]string
-	forceWS    bool
-	fail       map[string]error
-	calls      []reqCall
+	files       []string
+	key         string
+	texts       map[string]string
+	readOnly    map[string]string
+	revs        map[string]string
+	images      map[string][]byte
+	versions    map[string]string
+	rows        []diffFileRow
+	rowsByTask  map[string][]diffFileRow
+	base        string
+	patches     map[string]string
+	code        map[string]string
+	notes       map[string]*diffNote
+	comments    []diffComment
+	commentN    int
+	sendOver    *reviewSendReply
+	saveN       int
+	saveLocked  bool
+	checks      prChecksReply
+	logReply    prCheckLogReply
+	docFn       func(task, scope string, args map[string]any) previewReply
+	refs        diffRefsReply
+	searchFiles []searchFile
+	searchEnd   *searchEnd
+	diffFail    map[string]error
+	diffArg     map[string]string
+	forceWS     bool
+	fail        map[string]error
+	calls       []reqCall
 }
 
 func newFake() *fakeBridge {
 	return &fakeBridge{
-		key:      "k1",
-		texts:    map[string]string{},
-		readOnly: map[string]string{},
-		revs:     map[string]string{},
-		images:   map[string][]byte{},
-		versions: map[string]string{},
-		patches:  map[string]string{},
-		code:     map[string]string{},
-		notes:    map[string]*diffNote{},
-		diffFail: map[string]error{},
-		diffArg:  map[string]string{},
-		fail:     map[string]error{},
+		key:        "k1",
+		texts:      map[string]string{},
+		readOnly:   map[string]string{},
+		revs:       map[string]string{},
+		images:     map[string][]byte{},
+		versions:   map[string]string{},
+		patches:    map[string]string{},
+		code:       map[string]string{},
+		notes:      map[string]*diffNote{},
+		diffFail:   map[string]error{},
+		diffArg:    map[string]string{},
+		rowsByTask: map[string][]diffFileRow{},
+		fail:       map[string]error{},
 	}
 }
 
@@ -249,6 +253,16 @@ func (b *fakeBridge) request(_ context.Context, op string, args any, out any) er
 		r.Files = append([]string(nil), b.files...)
 		r.ReplyKey = b.key
 		r.Root = "/tmp/wt"
+	case "files.search":
+		r := out.(*searchEnd)
+		if b.searchEnd != nil {
+			*r = *b.searchEnd
+			return nil
+		}
+		for _, f := range b.searchFiles {
+			r.Files++
+			r.Matches += len(f.Hits) + f.More
+		}
 	case "files.find":
 		r := out.(*findReply)
 		q := strings.ToLower(argStr(args, "query"))
@@ -340,6 +354,10 @@ func (b *fakeBridge) request(_ context.Context, op string, args any, out any) er
 	case "diff.files":
 		r := out.(*diffFilesReply)
 		r.Base = b.base
+		if rows, ok := b.rowsByTask[task]; ok {
+			r.Files = append([]diffFileRow(nil), rows...)
+			return nil
+		}
 		r.Files = append([]diffFileRow(nil), b.rows...)
 	case "diff.refs":
 		r := out.(*diffRefsReply)
@@ -553,17 +571,25 @@ func TestFilesPanelTreeSearchAndContent(t *testing.T) {
 		t.Fatalf("tree did not return with folder open: %q", tt.Texts())
 	}
 
-	// Search falls back to the tree when cleared, and opens markdown.
-	if err := tt.Focus("搜索文件"); err != nil {
+	// Content search shows file and hit rows, and opens the file at the hit.
+	fb.searchFiles = []searchFile{{
+		Path: "README.md",
+		Hits: []searchHit{{Line: 1, Text: "# README", Ranges: [][2]int{{2, 8}}}},
+	}}
+	if err := tt.Focus("搜索文件内容"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Type("README")
+	m.onOpProgress(json.RawMessage(`{"line":"[{\"path\":\"README.md\",\"hits\":[{\"line\":1,\"text\":\"README\",\"ranges\":[[0,6]]}]}]"}`))
 	tt.Advance(200 * time.Millisecond)
-	if !tt.HasText("README.md") {
+	if !tt.HasText("README.md") || !tt.HasText("1 行匹配 在 1 个文件中") {
 		t.Fatalf("search result missing: %q", tt.Texts())
 	}
-	if err := tt.Click("README.md"); err != nil {
+	if err := tt.Click("README.md:1"); err != nil {
 		t.Fatal(err)
+	}
+	if s.revealLine != 0 {
+		t.Fatalf("hit line not applied: %d", s.revealLine)
 	}
 	if s.query.Peek() != "" {
 		t.Fatalf("query not cleared on open: %q", s.query.Peek())
@@ -631,8 +657,8 @@ func TestFilesPanelErrorsAndRetry(t *testing.T) {
 		t.Fatalf("retry did not load tree: %q", tt.Texts())
 	}
 
-	fb.fail["files.find"] = errors.New("find failed")
-	if err := tt.Focus("搜索文件"); err != nil {
+	fb.fail["files.search"] = errors.New("find failed")
+	if err := tt.Focus("搜索文件内容"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Type("go")
@@ -640,14 +666,18 @@ func TestFilesPanelErrorsAndRetry(t *testing.T) {
 	if !tt.HasText("没能读取：find failed") {
 		t.Fatalf("search error not visible: %q", tt.Texts())
 	}
-	delete(fb.fail, "files.find")
+	delete(fb.fail, "files.search")
 	if err := tt.Click("重试"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Advance(200 * time.Millisecond)
-	if !tt.HasText("a.go") {
-		t.Fatalf("search retry did not show hits: %q", tt.Texts())
+	if tt.HasText("没能读取：find failed") || !tt.HasText("没有匹配的内容。") {
+		t.Fatalf("search retry did not settle: %q", tt.Texts())
 	}
+	if err := tt.Click("清空搜索"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
 
 	// Content failure keeps a visible message and retries.
 	fb.fail["files.text"] = errors.New("read failed")

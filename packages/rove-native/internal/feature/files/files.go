@@ -43,6 +43,7 @@ func Register(r *feature.Registry) {
 }
 
 func changesPanelTitle() string {
+	titleTick.Get()
 	modelsMu.Lock()
 	app := lastApp
 	var m *Model
@@ -51,11 +52,11 @@ func changesPanelTitle() string {
 	}
 	modelsMu.Unlock()
 	if m == nil || m.taskID == "" {
-		return i18n.T("files.changesTitle")
+		return i18n.T("files.scopeWorking")
 	}
 	s := m.sessions[m.taskID]
 	if s == nil {
-		return i18n.T("files.changesTitle")
+		return i18n.T("files.scopeWorking")
 	}
 	return scopeName(s)
 }
@@ -150,6 +151,7 @@ func filesBody(app *state.App, m *Model, sess *session) {
 			}, func() {
 				searchList(app, m, sess)
 			}, func() {
+				filesChangesStrip(app, m, sess)
 				filesHead(app, m, sess, focusSearch)
 				ui.Show(func() bool { sess.rev.Get(); return sess.treeOpen }, func() {
 					treeView(app, m, sess)
@@ -314,49 +316,6 @@ func treeRowView(app *state.App, m *Model, sess *session, r treeRow) {
 	})
 }
 
-func searchList(app *state.App, m *Model, sess *session) {
-	ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
-		ui.Show(func() bool {
-			sess.rev.Get()
-			return sess.query.Get() == ""
-		}, func() {
-			ui.List(func() []string {
-				sess.rev.Get()
-				return sess.recent
-			}, func(p string) string { return p }, func(p string, _ ui.ListRow) {
-				recentRowView(app, m, sess, p)
-			}).RowHeight(28).Overscan(6).
-				Label(func() string { return i18n.T("files.recentLabel") }).
-				Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill))
-		}, func() {
-			ui.Show(func() bool { sess.rev.Get(); return sess.searchErr != "" }, func() {
-				errorRow(app, func() string { sess.rev.Get(); return couldNotRead(app, sess.searchErr) },
-					func() { m.queryChanged(sess, sess.query.Peek()) }, "files-search-retry", 12, 7, 12, 30, true)
-			}, func() {
-				ui.Show(func() bool {
-					sess.rev.Get()
-					return len(sess.searchHits) == 0 && sess.searchLoading
-				}, func() {
-					pendingRows(app, 6, 24, 0, 7, 0, 30)
-				}, func() {
-					ui.Show(func() bool { sess.rev.Get(); return len(sess.searchHits) == 0 }, func() {
-						hintRow(app, func() string { return i18n.T("files.noMatches") })
-					}, func() {
-						ui.List(func() []findHit {
-							sess.rev.Get()
-							return sess.searchHits
-						}, func(h findHit) string { return h.Path }, func(h findHit, _ ui.ListRow) {
-							searchRowView(app, m, sess, h)
-						}).RowHeight(28).Overscan(6).
-							Label(func() string { return i18n.T("files.searchListLabel") }).
-							Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill))
-					})
-				})
-			})
-		})
-	})
-}
-
 func recentRowView(app *state.App, m *Model, sess *session, p string) {
 	hovered := ui.NewSignal(false)
 	name, dir := splitPath(p)
@@ -429,40 +388,6 @@ func (m *Model) fileNoticeRow(app *state.App, sess *session) ui.Element {
 			})
 	})
 	return row
-}
-
-func searchRowView(app *state.App, m *Model, sess *session, h findHit) {
-	hovered := ui.NewSignal(false)
-	name, dir := splitPath(h.Path)
-	ui.Row().Style(
-		s.Height(28), s.Width(s.Fill), s.Align(s.Center), s.Gap(8), s.Radius(8),
-		s.Padding(0, 7, 0, 30), s.Cursor(s.CursorPointer),
-		s.Background(func() s.Color {
-			if hovered.Get() {
-				return app.Palette.Get().Hover
-			}
-			return s.Transparent
-		}),
-	).OnHover(hovered.Set).
-		Key("search:" + h.Path).
-		Role(ui.RoleButton).
-		Label(h.Path).
-		Tooltip(h.Path).
-		OnClick(func() { m.openFile(sess, h.Path) }).
-		Children(func() {
-			ui.Text(name).Style(
-				s.Font("monospace"), s.FontSize(12), s.SingleLine(true),
-				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
-			)
-			if dir != "" {
-				ui.Text(dir).Style(
-					s.Font("monospace"), s.FontSize(12), s.Grow(1), s.SingleLine(true),
-					s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
-				)
-			} else {
-				ui.Box().Style(s.Grow(1))
-			}
-		})
 }
 
 func splitPath(p string) (name, dir string) {

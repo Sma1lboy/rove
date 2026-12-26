@@ -55,6 +55,7 @@ func changesToolbar(app *state.App, m *Model, sess *session) {
 			changesFacts(app, m, sess)
 		})
 	})
+	overlapStrip(app, m, sess)
 }
 
 func changesFacts(app *state.App, m *Model, sess *session) {
@@ -75,9 +76,6 @@ func changesFacts(app *state.App, m *Model, sess *session) {
 				sess.rev.Get()
 				return fmt.Sprintf(i18n.T("files.viewedCount"), m.viewedCount(sess), files)
 			})
-			ui.Show(func() bool { return len(sess.doc.blocks) >= 2 }, func() {
-				factLine(app, false, func() string { sess.rev.Get(); return shapeText(sess.doc.blocks) })
-			}, func() {})
 		})
 		if files > 1 {
 			iconButton(app, "file-next", "files.nextFile", "changes-next", func() { m.nextFile(sess) })
@@ -88,6 +86,11 @@ func changesFacts(app *state.App, m *Model, sess *session) {
 			})
 		}
 	})
+	ui.Show(func() bool { return len(sess.doc.blocks) >= 2 }, func() {
+		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(8)).Children(func() {
+			factLine(app, true, func() string { sess.rev.Get(); return shapeText(sess.doc.blocks) })
+		})
+	}, func() {})
 }
 
 func scopeMenu(app *state.App, m *Model, sess *session) ui.Element {

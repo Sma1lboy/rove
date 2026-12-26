@@ -27,7 +27,7 @@ func TestRecentFilesAndSearchFocus(t *testing.T) {
 		t.Fatalf("recent = %q", s.recent)
 	}
 	// Focusing the empty search shows recent files instead of the tree.
-	if err := tt.Focus("搜索文件"); err != nil {
+	if err := tt.Focus("搜索文件内容"); err != nil {
 		t.Fatalf("focus search: %v", err)
 	}
 	tt.Frame()

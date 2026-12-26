@@ -28,6 +28,7 @@ var tablerIcons = map[string]tablerIcon{
 	"x":            {2, []string{"M6 6l12 12", "M18 6l-12 12"}},
 	"minus":        {2, []string{"M5 12l14 0"}},
 	"refresh":      {2, []string{"M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4", "M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"}},
+	"file-diff":    {2, []string{"M14 3v4a1 1 0 0 0 1 1h4", "M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2", "M12 10v4", "M9 13h6"}},
 }
 
 var (

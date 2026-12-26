@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"sync"
 	"time"
 
@@ -66,36 +67,37 @@ type contentResult struct {
 }
 
 type fileContent struct {
-	path      string
-	seq       int
-	mode      int
-	editable  bool
-	dirty     bool
-	saving    bool
-	saveErr   string
-	locked    bool
-	conflict  *saveConflict
-	held      bool
-	wired     bool
-	applying  bool
-	editOff   func()
-	editTimer func()
-	busy      bool
-	loading   bool
-	ready     bool
-	kind      contentKind
-	hint      hintKind
-	fromImg   bool
-	size      int64
-	text      string
-	rev       string
-	errMsg    string
-	decodeErr bool
-	refErr    string
-	editor    *editor.State
-	img       ui.ImageSource
-	imgW      int
-	imgH      int
+	path       string
+	seq        int
+	mode       int
+	editable   bool
+	dirty      bool
+	saving     bool
+	saveErr    string
+	locked     bool
+	conflict   *saveConflict
+	held       bool
+	wired      bool
+	applying   bool
+	editOff    func()
+	editTimer  func()
+	busy       bool
+	loading    bool
+	ready      bool
+	kind       contentKind
+	hint       hintKind
+	fromImg    bool
+	size       int64
+	text       string
+	rev        string
+	errMsg     string
+	decodeErr  bool
+	refErr     string
+	editor     *editor.State
+	img        ui.ImageSource
+	imgW       int
+	imgH       int
+	revealLine int
 }
 
 type session struct {
@@ -119,6 +121,28 @@ type session struct {
 	searchHits    []findHit
 	searchErr     string
 	searchLoading bool
+
+	contentHits    []searchFile
+	contentEnd     *searchEnd
+	contentRunning bool
+	contentErr     string
+	contentSeq     int
+	contentCase    bool
+	contentWord    bool
+	contentRegex   bool
+	contentClosed  map[string]bool
+	revealLine     int
+
+	overlapOffset  int
+	overlapBusy    bool
+	overlapLoaded  bool
+	overlapErr     bool
+	overlapFailed  int
+	overlapMatches []overlapMatch
+	overlapCount   int
+	overlapPeers   int
+	overlapStale   bool
+	overlapSig     string
 
 	opened  string
 	content *fileContent
@@ -205,11 +229,15 @@ type Model struct {
 	request  func(ctx context.Context, op string, args any, out any) error
 	runAsync func(work func() error, done func(error))
 
+	overlapCache map[string]overlapCacheRow
+
 	edTheme *editor.Theme
 	mdOpts  markdown.Options
 }
 
 var lastApp *state.App
+
+var titleTick = ui.NewSignal(0)
 
 var (
 	modelsMu sync.Mutex
@@ -228,9 +256,10 @@ func modelFor(app *state.App) *Model {
 }
 
 func New(app *state.App) *Model {
-	m := &Model{app: app, sessions: map[string]*session{}, noteDrafts: map[string]*noteDraft{}, fileDrafts: map[string]*fileDraft{}}
+	m := &Model{app: app, sessions: map[string]*session{}, noteDrafts: map[string]*noteDraft{}, fileDrafts: map[string]*fileDraft{}, overlapCache: map[string]overlapCacheRow{}}
 	m.setPalettes(app.Palettes.Peek())
 	app.Client.OnOpen(func() { m.dispatch(func() { m.reconnected() }) })
+	app.Client.On("op.progress", func(raw json.RawMessage) { m.dispatch(func() { m.onOpProgress(raw) }) })
 	return m
 }
 
@@ -295,6 +324,7 @@ func (m *Model) session(id string) *session {
 }
 
 func (m *Model) bump(s *session) {
+	titleTick.Set(titleTick.Peek() + 1)
 	if s != nil {
 		s.rev.Update(func(v int) int { return v + 1 })
 	}
