@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto"
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises"
 import { dirname } from "node:path"
+import { withoutEngineNotes } from "../../bots/quiet.ts"
 import { isObject } from "../../lib/pure/is-object.ts"
 import type { Message } from "../../types/engine.ts"
 
@@ -54,7 +55,7 @@ export function* recordsWith(raw: Buffer, text: string, from = 0): Generator<Jso
 export function pointAt(messages: readonly Message[], ref: string, keep: Buffer | null): CutPoint | null {
   const message = messages.find((m) => m.ref === ref)
   if (!message) return null
-  const prompt = message.blocks.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("\n")
+  const prompt = withoutEngineNotes(message.blocks.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("\n"))
   return { at: Date.parse(message.timestamp), prompt, keep }
 }
 

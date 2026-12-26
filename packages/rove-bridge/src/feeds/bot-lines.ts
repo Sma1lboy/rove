@@ -1,5 +1,5 @@
 import { readFileSync, renameSync, writeFileSync } from "node:fs"
-import { saysQuiet, withoutQuietLine, withoutSkipNotes } from "@sma1lboy/rove-core/bots/quiet.ts"
+import { saysQuiet, withoutEngineNotes, withoutQuietLine } from "@sma1lboy/rove-core/bots/quiet.ts"
 import { BOT_CHECKIN, BOT_WAKE } from "@sma1lboy/rove-core/bots/store.ts"
 import { cardsAsText } from "@sma1lboy/rove-core/cards/cards.ts"
 import { clippedMarkdownAsPlain, markdownAsPlain } from "@sma1lboy/rove-core/lib/pure/display/markdown-plain.ts"
@@ -58,7 +58,7 @@ function shown(message: TailMessage): Seen | null {
   if (!text) return null
   if (message.role === "assistant") return saysQuiet(text) ? null : { text: withoutQuietLine(text) }
   if (message.role !== "user") return null
-  const own = withoutSkipNotes(text)
+  const own = withoutEngineNotes(text)
   return !own || hidden(own) || ROVE_NOTICE.test(own) || ROVE_MARKER.test(own) || TAG_BLOCK.test(own)
     ? null
     : { text: own, you: true }
@@ -74,10 +74,13 @@ function clip(text: string): string {
 }
 
 export function botSaidOf(messages: readonly TailMessage[]): BotSaid {
-  const lastAsk = messages.findLastIndex((m) => m.role === "user" && (m.via !== undefined || textOf(m) !== ""))
+  const lastAsk = messages.findLastIndex(
+    (m) => m.role === "user" && (m.via !== undefined || withoutEngineNotes(textOf(m)) !== ""),
+  )
   const last = messages.findLastIndex((m) => shown(m) !== null)
   const asked = messages[lastAsk]
-  const quiet = asked && asked.via === undefined && hidden(textOf(asked)) ? { quiet: true as const } : {}
+  const quiet =
+    asked && asked.via === undefined && hidden(withoutEngineNotes(textOf(asked))) ? { quiet: true as const } : {}
   const said = messages[last]
   const seen = said ? shown(said) : null
   if (!said || seen === null) return quiet

@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process"
 import { open, stat } from "node:fs/promises"
 import { StringDecoder } from "node:string_decoder"
-import { saysQuiet } from "@sma1lboy/rove-core/bots/quiet.ts"
+import { saysQuiet, withoutEngineNotes } from "@sma1lboy/rove-core/bots/quiet.ts"
 import { BOT_CHECKIN, BOT_WAKE } from "@sma1lboy/rove-core/bots/store.ts"
 import { snippetOf } from "@sma1lboy/rove-core/lib/pure/display/search-words.ts"
 import type { Message } from "@sma1lboy/rove-core/types/engine.ts"
@@ -70,7 +70,9 @@ export function matchMessages(messages: readonly Message[], query: string, max: 
   for (const m of messages) {
     if (m.role !== "user" && m.role !== "assistant") continue
     const said = m.blocks.flatMap((b) => {
-      const found = b.type === "text" && !botHidden(m.role, b.text) ? snippetOf(b.text, query) : null
+      if (b.type !== "text") return []
+      const text = m.role === "user" ? withoutEngineNotes(b.text) : b.text
+      const found = botHidden(m.role, text) ? null : snippetOf(text, query)
       return found ? [found] : []
     })
     const best = said.find((s) => s.exact) ?? said[0]

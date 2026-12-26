@@ -19,10 +19,9 @@ import {
   updateThread,
 } from "./chat-chain.ts"
 import { type Seat, readFileNews, takeFileNews } from "./home/file-news.ts"
-import { saysQuiet } from "./quiet.ts"
+import { saysQuiet, withoutEngineNotes, withoutHandoff } from "./quiet.ts"
 import { BOT_CHECKIN, BOT_WAKE } from "./store.ts"
 
-const BLOCK = /^\s*<rove-handoff id="([0-9a-f-]{36})">[\s\S]*?<\/rove-handoff id="\1">\s*/
 const SEGMENT_MESSAGES = 40
 const HANDOFF_READ = 4 * 1024 * 1024
 const MARK_READ = 4 * 1024 * 1024
@@ -38,15 +37,14 @@ export function sendWithFileNews(seat: Seat, engine: string, text: string, send:
   news?.seen()
 }
 
-export const withoutHandoff = (text: string): string => text.replace(BLOCK, "")
-
 export function withoutHandoffs(messages: readonly Message[]): readonly Message[] {
   return messages.map((message) => {
     if (message.role !== "user") return message
     const at = message.blocks.findIndex((b) => b.type === "text")
     const block = message.blocks[at]
-    if (!block || block.type !== "text" || !BLOCK.test(block.text)) return message
+    if (!block || block.type !== "text") return message
     const text = withoutHandoff(block.text)
+    if (text === block.text) return message
     const fileNews = readFileNews(block.text.slice(0, block.text.length - text.length))
     const blocks = message.blocks.flatMap((b, i) => (i !== at ? [b] : text ? [{ ...block, text }] : []))
     return { ...message, blocks, ...(fileNews ? { fileNews } : {}) }
@@ -103,7 +101,7 @@ export function handoffTurns(messages: readonly Message[]): { turns: Message[]; 
   let owner: Message | undefined
   let checkin = false
   for (const m of messages) {
-    const text = textOf(m)
+    const text = m.role === "user" ? withoutEngineNotes(textOf(m)) : textOf(m)
     if (m.role === "user") {
       if (!text) continue
       checkin = text.startsWith(BOT_WAKE) || text.includes(BOT_CHECKIN.trim())
