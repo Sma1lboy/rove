@@ -41,4 +41,4 @@ export const ROW_TITLE_RUNNING =
 
 export const GLYPH = "flex w-[1ch] flex-none items-center justify-center font-mono"
 
-export const CHIPS = "flex flex-none gap-1 font-sans tabular-nums text-meta"
+export const CHIPS = "flex flex-none gap-1 font-sans tabular-nums text-meta [&>[data-dots]]:translate-y-[0.5px]"
