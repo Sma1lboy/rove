@@ -174,7 +174,7 @@ func (v *RichView) Element(readOnly bool) ui.Element {
 		ed := richtext.Editor(v.RT, v.options(readOnly)).FocusRing(false)
 		ed.Style(s.Width(s.Fill), s.Height(s.Fill), s.BorderWidth(0), s.Radius(0), s.Background(DocPaper),
 			s.Dynamic(func() s.Attr {
-				pad := Gutter(size.Get().W)
+				pad := Gutter(size.Get().Width)
 				return s.Padding(richTop, pad, richBottom, pad)
 			}))
 		ed.OnPointer(func(e ui.PointerEvent) {

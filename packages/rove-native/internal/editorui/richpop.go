@@ -41,7 +41,7 @@ func (v *RichView) place(ed ui.Element, size ui.Size, readOnly bool) {
 		if y < 4 {
 			y = rect.Y + rect.H + 6
 		}
-		next = anchor{on: true, x: max(4, min(rect.X-bubbleWidth/2, size.W-bubbleWidth-4)), y: y}
+		next = anchor{on: true, x: max(4, min(rect.X-bubbleWidth/2, size.Width-bubbleWidth-4)), y: y}
 	}
 	v.bubble.Set(next)
 
@@ -54,10 +54,10 @@ func (v *RichView) place(ed ui.Element, size ui.Size, readOnly bool) {
 			v.slash.from = -1
 		case seen:
 			y := rect.Y + rect.H + 6
-			if tall := min(slashHeight, float32(len(v.slashItemsFor(query)))*slashRow+8); y+tall > size.H {
+			if tall := min(slashHeight, float32(len(v.slashItemsFor(query)))*slashRow+8); y+tall > size.Height {
 				y = max(4, rect.Y-tall-6)
 			}
-			next = anchor{on: true, x: max(4, min(rect.X, size.W-slashWidth-4)), y: y, query: query}
+			next = anchor{on: true, x: max(4, min(rect.X, size.Width-slashWidth-4)), y: y, query: query}
 		}
 	}
 	if next.query != v.slash.at.Peek().query {
@@ -114,7 +114,7 @@ func floating(at func() (float32, float32)) []s.Attr {
 	return []s.Attr{
 		s.Position(s.Absolute), s.Radius(8), s.Background(DocControl),
 		s.BorderWidth(1), s.BorderColor(DocEdge),
-		s.Shadow(0, 4, 14, 0, s.RGBA(0, 0, 0, 0.16)),
+		s.Shadow(s.BoxShadow{Y: 4, Blur: 14, Color: s.RGBA(0, 0, 0, 0.16)}),
 		s.Dynamic(func() s.Attr {
 			x, y := at()
 			return s.Of(s.Left(x), s.Top(y))
@@ -183,7 +183,7 @@ func (v *RichView) slashView() {
 		list.Children(func() {
 			ui.DynamicOn(func() string { return v.slash.at.Get().query }, func(query string) {
 				for i, block := range v.slashItemsFor(query) {
-					row := ui.ButtonBase().Key("slash-" + block).Role(ui.RoleListBoxOption).
+					row := ui.ButtonBase().Key("slash-" + block).Role(ui.RoleOption).
 						OnClick(func() { v.pickSlash(block) }).
 						OnHover(func(in bool) {
 							if in {

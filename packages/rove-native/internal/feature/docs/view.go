@@ -146,7 +146,7 @@ func readText(app *state.App, e *docEntry) {
 	scroll.Children(func() {
 		size := scroll.Size()
 		column := ui.Column().Selectable().Style(s.Width(s.Fill), s.Dynamic(func() s.Attr {
-			pad := editorui.Gutter(size.Get().W)
+			pad := editorui.Gutter(size.Get().Width)
 			return s.Padding(14, pad, 96, pad)
 		}))
 		e.readView = column

@@ -310,7 +310,7 @@ func (m *Model) richView(e *docEntry) *editorui.RichView {
 		rv.Noted = func() []string {
 			var out []string
 			for _, note := range m.notes.get(e.key) {
-				out = append(out, note.Place.Text)
+				out = append(out, note.Text)
 			}
 			return out
 		}

@@ -137,9 +137,9 @@ func docTopBar(app *state.App, m *Model, e *docEntry) {
 			_, tone := e.shell.Note()
 			table := m.formatted(e) && m.richView(e).InTable()
 			return fmt.Sprint(e.mode, m.markdownSource, st.Phase, readOnlyDoc(st), sourceReason(st.Text), tone,
-				size.Get().W >= editorui.DocRoomy, size.Get().W >= editorui.DocFits, table, followingOn(e), hasFollowers(e))
+				size.Get().Width >= editorui.DocRoomy, size.Get().Width >= editorui.DocFits, table, followingOn(e), hasFollowers(e))
 		}, func(string) {
-			docPills(app, m, e, size.Peek().W)
+			docPills(app, m, e, size.Peek().Width)
 		})
 	})
 }
@@ -205,7 +205,7 @@ func docPills(app *state.App, m *Model, e *docEntry, width float32) {
 	editorui.DocTop(lead, trail)
 	if tone != "" {
 		ui.Row().Style(s.Width(s.Fill), s.Padding(2, 12, 4, 12), s.Gap(6), s.Align(s.Center)).Children(func() {
-			icons.Icon("alert").Style(s.Width(13), s.Height(13), s.TextColor(func() s.Color { return editorui.ErrorInk(app) }))
+			icons.Icon("alert-triangle").Style(s.Width(13), s.Height(13), s.TextColor(func() s.Color { return editorui.ErrorInk(app) }))
 			e.shell.SaveNote()
 		})
 	}
@@ -220,4 +220,12 @@ func (m *Model) quoteSelection(e *docEntry) {
 		return
 	}
 	m.addToMessage(e.taskID, passageQuote(e.path(), text, from, to), false)
+}
+
+// path is where the document is on disk, once it was read.
+func (e *docEntry) path() string {
+	if disk := e.td.State.Peek().Disk; disk != nil && disk.Path != "" {
+		return disk.Path
+	}
+	return e.name
 }

@@ -183,7 +183,7 @@ func (v *RichView) handleView(size ui.Reader[ui.Size]) {
 			s.Hover(s.Background(s.Palette.SurfaceHover)),
 			s.Dynamic(func() s.Attr {
 				h := v.handle.Get()
-				x := Gutter(size.Get().W) - 26
+				x := Gutter(size.Get().Width) - 26
 				if h.item {
 					x -= 21
 				}
@@ -199,8 +199,8 @@ func (v *RichView) handleView(size ui.Reader[ui.Size]) {
 	ui.Show(func() bool { return v.drop.Get() >= 0 }, func() {
 		ui.Box().Style(s.Position(s.Absolute), s.Height(2), s.Background(s.Palette.Accent),
 			s.Dynamic(func() s.Attr {
-				pad := Gutter(size.Get().W)
-				return s.Of(s.Left(pad), s.Top(v.drop.Get()-1), s.Width(size.Get().W-2*pad))
+				pad := Gutter(size.Get().Width)
+				return s.Of(s.Left(pad), s.Top(v.drop.Get()-1), s.Width(size.Get().Width-2*pad))
 			}))
 	})
 }
