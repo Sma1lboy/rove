@@ -131,7 +131,7 @@ Override any engine's command in Settings → Engines or `state.json`:
 { "engineCommand.claude": "claude --model opus" }
 ```
 
-Commands run inside your login shell, so shell aliases and functions work. Quotes are preserved. On macOS and Linux (zsh, bash, sh, dash, ksh), `ctrl+z` suspends the engine and `fg` resumes it.
+Commands run inside your login shell, so shell aliases and functions work. Quotes are preserved. A shell alias that already supplies a permission flag counts the same way: Rove does not repeat its own flag, and the alias's other arguments still apply. On macOS and Linux (zsh, bash, sh, dash, ksh), `ctrl+z` suspends the engine and `fg` resumes it.
 
 - **Clean exit (`0`, e.g. `/exit`):** drops to a shell in the same folder with no error badge or Inbox alert. Press `F5` in the TUI to relaunch.
 - **Crash or non-zero exit:** shows a failure banner with **Retry**, **Settings → Engines**, and **Continue in another engine**.

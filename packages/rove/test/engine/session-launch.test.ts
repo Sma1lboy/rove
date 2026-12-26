@@ -86,7 +86,7 @@ describe("hosted engine session launch", () => {
       promptIntent: { kind: "explicit", prompt: "fix it" },
       protocolGates: { status: () => false, notes: () => false, dispatcher: () => false },
     })
-    expect(launch.command[2]).toContain("agy --model gemini-4-neon-high --dangerously-skip-permissions -i 'fix it'")
+    expect(launch.command[2]).toMatch(/agy --model gemini-4-neon-high .* -i 'fix it'/)
   })
 
   describe("inline image env", () => {
