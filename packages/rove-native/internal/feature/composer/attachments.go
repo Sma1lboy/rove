@@ -354,6 +354,9 @@ func (sc *composerState) ensureThumb(taskID, path string) {
 		return
 	}
 	sc.thumbReq[path] = true
+	fail := func() {
+		sc.dispatch(func() { delete(sc.thumbReq, path) })
+	}
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
@@ -361,14 +364,17 @@ func (sc *composerState) ensureThumb(taskID, path string) {
 			Base64 string `json:"base64"`
 		}
 		if err := sc.do(ctx, "attachment.get", map[string]any{"path": path, "taskId": taskID}, &reply); err != nil {
+			fail()
 			return
 		}
 		data, err := base64.StdEncoding.DecodeString(reply.Base64)
 		if err != nil {
+			fail()
 			return
 		}
 		bm, err := ui.DecodeBitmapScaled(data, 128)
 		if err != nil {
+			fail()
 			return
 		}
 		sc.dispatch(func() { sc.setThumb(path, bm) })
