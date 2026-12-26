@@ -140,7 +140,7 @@ const ALL: readonly Scene[] = [
   { name: "bot-group-new", steps: ["Bots", "New group"], phone: ["Bots", "Groups", "New group"] },
   { name: "bot-group-chat", steps: ["Bots", "Groups", "Release planning"] },
   { name: "bot-group-mention", steps: ["Bots", "Groups", "Release planning", "Mention a bot"] },
-  { name: "bot-group-invite", steps: ["Alfred", "Add to group"] },
+  { name: "bot-group-invite", steps: ["Alfred", "Add to group"], phone: ["menu:Alfred", "Add to group"] },
   { name: "bot-group-rail", steps: ["Release planning"] },
   { name: "bot-group-rail-new", steps: ["Collapse Bots", "New group", "Alfred", "Yuzu", "Start chat"] },
   { name: "bot-group-details", steps: ["Release planning", "Group actions", "Group info"] },

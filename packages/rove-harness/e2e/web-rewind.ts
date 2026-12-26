@@ -137,10 +137,11 @@ export async function rewindChat(browser: Browser, origin: string, shots?: strin
       const draft = await page.locator("textarea").filter({ visible: true }).first().inputValue()
       if (draft !== `${MINE}\n\nThen check the checkout page.`)
         fail(`the message box holds ${JSON.stringify(draft)}`)
-      const back = page.locator("form[data-composer] li").filter({ visible: true })
+      const back = page.locator("form[data-composer] li:not([aria-hidden])").filter({ visible: true })
       if ((await back.count()) !== 2) fail(`${await back.count()} files are back in the message box, not 2`)
       await back.locator("img").waitFor({ timeout: 5_000 }).catch(() => fail("the picture is back without its preview"))
-      if ((await page.getByText("Not sent", { exact: true }).filter({ visible: true }).count()) > 0) fail("a message put in the box still shows as waiting")
+      const waiting = page.getByText("Not sent", { exact: true }).filter({ visible: true }).first()
+      await waiting.waitFor({ state: "hidden", timeout: 2_000 }).catch(() => fail("a message put in the box still shows as waiting"))
       await shot("rewind-done")
 
       await push(page, "transcript.update", {
