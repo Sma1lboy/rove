@@ -1,7 +1,9 @@
-import { appendFileSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs"
+import { appendFileSync, mkdirSync, readFileSync, statSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { readParticipantPrompt } from "@sma1lboy/rove-daemon/daemon/contracts/participant-contracts.ts"
+import { writeTextAtomicSync } from "@sma1lboy/rove-daemon/daemon/infra/json-file.ts"
 import { roveStateDir } from "../env.ts"
+import { withLockSync } from "../orchestrator/index/lockfile.ts"
 import type { Message, MessageVia } from "../types/engine.ts"
 
 const KEEP = 2000
@@ -14,9 +16,11 @@ const key = (text: string): string => (text.match(PASTED)?.[2] ?? text).replace(
 
 export function recordInbound(prompt: string, via: MessageVia, file = inboundLogPath()): void {
   mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
-  appendFileSync(file, `${JSON.stringify({ prompt: key(prompt), via })}\n`, { mode: 0o600 })
-  const lines = readFileSync(file, "utf8").split("\n").filter(Boolean)
-  if (lines.length > TRIM_AT) writeFileSync(file, `${lines.slice(-KEEP).join("\n")}\n`, { mode: 0o600 })
+  withLockSync(`${file}.lock`, () => {
+    appendFileSync(file, `${JSON.stringify({ prompt: key(prompt), via })}\n`, { mode: 0o600 })
+    const lines = readFileSync(file, "utf8").split("\n").filter(Boolean)
+    if (lines.length > TRIM_AT) writeTextAtomicSync(file, `${lines.slice(-KEEP).join("\n")}\n`, 0o600)
+  })
 }
 
 export const NOT_OWNER = "someone the owner allowed, not the owner"
