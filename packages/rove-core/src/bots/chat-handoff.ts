@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto"
 import { constants } from "node:fs"
 import { access } from "node:fs/promises"
 import { PEER_AUTHORIZED } from "../client/peer-authorized.ts"
@@ -17,7 +18,7 @@ import {
   threadKey,
   updateThread,
 } from "./chat-chain.ts"
-import { readFileNews } from "./home/file-news.ts"
+import { type Seat, readFileNews, takeFileNews } from "./home/file-news.ts"
 import { saysQuiet } from "./quiet.ts"
 import { BOT_CHECKIN, BOT_WAKE } from "./store.ts"
 
@@ -30,6 +31,12 @@ export const wrapHandoff = (id: string, handoff: string, text: string): string =
   `<rove-handoff id="${id}">\n${handoff}\n</rove-handoff id="${id}">\n\n${text}`
 
 export const withFileNews = (wrapped: string, news: string): string => wrapped.replace("\n", () => `\n${news}\n\n`)
+
+export function sendWithFileNews(seat: Seat, engine: string, text: string, send: (text: string) => void): void {
+  const news = takeFileNews(seat, engine)
+  send(news ? wrapHandoff(randomUUID(), news.text, text) : text)
+  news?.seen()
+}
 
 export const withoutHandoff = (text: string): string => text.replace(BLOCK, "")
 

@@ -76,6 +76,7 @@ it("a change taken back says nothing, a long one asks to read again, and a hand-
 it("an engine that edits its file before Rove hears of the tool is not told of its own edit, only of the owner's", () => {
   const host = watchOwnWrites({ tool() {}, turnEnd() {} } as unknown as HeadlessHost, A, "claude")
   writeBotFile("clio", "SOUL.md", "# Who I am\n- I explain every step.\n- I say QUACK.\n")
+  host.moved?.("tool")
   host.tool("Edit /bots/clio/SOUL.md")
   host.tool(null)
   writeBotFile("clio", "MEMORY.md", "- by the owner\n")

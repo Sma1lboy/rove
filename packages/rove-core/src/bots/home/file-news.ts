@@ -1,5 +1,5 @@
 import { readFileSync, readdirSync, rmSync } from "node:fs"
-import { join } from "node:path"
+import { basename, join } from "node:path"
 import { writeTextAtomicSync } from "@sma1lboy/rove-daemon/daemon/infra/json-file.ts"
 import { OWNER_ONLY_FILE_MODE } from "@sma1lboy/rove-daemon/daemon/infra/owner-only.ts"
 import { headlessLivePath, readHeadlessLive } from "../../engine/headless/live.ts"
@@ -83,18 +83,20 @@ function beyond(lines: readonly string[], others: readonly string[]): string[] {
 }
 
 function changed(was: Known, now: Known): FileNews | null {
-  const files = [...new Set([...Object.keys(now.files), ...Object.keys(was.files)])].flatMap((name): FileNews["files"] => {
-    const before = linesOf(was.files[name] ?? "")
-    if (now.files[name] === undefined) return before.length > 0 ? [{ name, deleted: true, lines: [] }] : []
-    const after = linesOf(now.files[name])
-    const lines = [
-      ...beyond(before, after).map((line) => `- ${line}`),
-      ...beyond(after, before).map((line) => `+ ${line}`),
-    ]
-    if (lines.length === 0) return []
-    const long = lines.reduce((sum, line) => sum + line.length + 1, 0) > NEWS_CHARS
-    return [long ? { name, reread: true, lines: [] } : { name, lines }]
-  })
+  const files = [...new Set([...Object.keys(now.files), ...Object.keys(was.files)])].flatMap(
+    (name): FileNews["files"] => {
+      const before = linesOf(was.files[name] ?? "")
+      if (now.files[name] === undefined) return before.length > 0 ? [{ name, deleted: true, lines: [] }] : []
+      const after = linesOf(now.files[name])
+      const lines = [
+        ...beyond(before, after).map((line) => `- ${line}`),
+        ...beyond(after, before).map((line) => `+ ${line}`),
+      ]
+      if (lines.length === 0) return []
+      const long = lines.reduce((sum, line) => sum + line.length + 1, 0) > NEWS_CHARS
+      return [long ? { name, reread: true, lines: [] } : { name, lines }]
+    },
+  )
   const name = now.name === was.name ? {} : { name: now.name }
   return files.length > 0 || "name" in name ? { ...name, files } : null
 }
@@ -155,13 +157,14 @@ export function knowFilesFromHere(seat: Seat, engine: string): void {
 
 export const knowsFiles = (seat: Seat, engine: string): boolean => readKnown(seatPath(seat, engine)) !== null
 
-export function wroteFiles(seat: Seat, engine: string, before: Known | null, after = botFilesNow(seat.botId)): void {
+export function wroteFiles(seat: Seat, engine: string, before: Known | null, named?: string): void {
+  const after = botFilesNow(seat.botId)
   const known = readKnown(seatPath(seat, engine))
   if (!before || !after || !known) return
   const files = { ...known.files }
   for (const name of new Set([...Object.keys(before.files), ...Object.keys(after.files)])) {
     const next = after.files[name]
-    if (before.files[name] === next) continue
+    if (before.files[name] === next || (named !== undefined && !named.includes(basename(name)))) continue
     const was = tally(linesOf(before.files[name] ?? ""))
     const now = tally(linesOf(next ?? ""))
     const mine = tally(linesOf(files[name] ?? ""))

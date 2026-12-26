@@ -74,18 +74,20 @@ const OWN_FILE = /\b(?:SOUL|MEMORY)\.md\b|\bmemory\//
 
 export function watchOwnWrites(host: HeadlessHost, seat: Seat, engine: string): HeadlessHost {
   let last = botFilesNow(seat.botId)
-  let readAt = Date.now()
-  let writing = false
-  const look = (): void => {
-    last = botFilesNow(seat.botId)
-    readAt = Date.now()
-  }
+  let earlier = last
+  let readAt = 0
+  let writing = ""
   const settle = (): void => {
     try {
-      if (writing) wroteFiles(seat, engine, last)
-      look()
+      if (writing) wroteFiles(seat, engine, earlier, writing)
+      const now = botFilesNow(seat.botId)
+      if (writing || Date.now() - readAt >= LOOK_MS) {
+        earlier = writing ? now : last
+        readAt = Date.now()
+      }
+      last = now
     } catch {}
-    writing = false
+    writing = ""
   }
   const pass = (): void => {
     if (!writing && Date.now() - readAt >= LOOK_MS) settle()
@@ -105,7 +107,7 @@ export function watchOwnWrites(host: HeadlessHost, seat: Seat, engine: string): 
       host.moved?.(phase)
     },
     tool: (label, id) => {
-      const mine = !!label && OWN_FILE.test(label)
+      const mine = label && OWN_FILE.test(label) ? label : ""
       if (writing || !mine) settle()
       writing = mine
       host.tool(label, id)
@@ -117,14 +119,7 @@ export function watchOwnWrites(host: HeadlessHost, seat: Seat, engine: string): 
   }
 }
 
-function hostHandoff(
-  engine: string,
-  home: string,
-  turn: HostTurnState,
-  seat: Seat | null,
-  group: boolean,
-): HostHandoff | null {
-  if (!seat) return null
+function hostHandoff(engine: string, home: string, turn: HostTurnState, seat: Seat): HostHandoff {
   const { botId, taskId, tabId } = seat
   let news: { readonly id: string; readonly seen: () => void } | null = null
   const quietly = (step: () => void): void => {
@@ -132,21 +127,16 @@ function hostHandoff(
       step()
     } catch {}
   }
-  quietly(() => {
-    if (!knowsFiles(seat, engine)) knowFilesFromHere(seat, engine)
-  })
   turn.accept = () => {
     const id = turn.handoff
     if (!id) return
     turn.handoff = null
     if (news?.id === id) quietly(news.seen)
-    if (!group) quietly(() => consumeHandoff(botId, taskId, tabId, id))
+    quietly(() => consumeHandoff(botId, taskId, tabId, id))
   }
   return {
     take: async (text) => {
-      const ticket = group
-        ? null
-        : await takeHandoff({ botId, taskId, tabId, engine, home, sessionId: turn.sessionId, text })
+      const ticket = await takeHandoff({ botId, taskId, tabId, engine, home, sessionId: turn.sessionId, text })
       if (text.startsWith("/") || text.includes(BOT_CHECKIN)) return ticket
       const found = takeFileNews(seat, engine)
       if (!found) return ticket
@@ -157,7 +147,7 @@ function hostHandoff(
     drop: () => {
       turn.handoff = null
       quietly(() => knowFilesFromHere(seat, engine))
-      if (!group) quietly(() => consumeHandoff(botId, taskId, tabId))
+      quietly(() => consumeHandoff(botId, taskId, tabId))
     },
   }
 }
@@ -224,6 +214,7 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
   }
 
   const seat = hostSeat()
+  if (seat && !knowsFiles(seat, engine)) knowFilesFromHere(seat, engine)
   const bridge = createHeadlessHostBridge({
     engine,
     cwd,
@@ -279,7 +270,7 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
     }
     if (hard) shutdown(0)
   }
-  const handoff = hostHandoff(engine, cwd, turn, seat, group)
+  const handoff = seat && !group ? hostHandoff(engine, cwd, turn, seat) : null
   turn.submit = createSubmitter({
     cwd,
     live,

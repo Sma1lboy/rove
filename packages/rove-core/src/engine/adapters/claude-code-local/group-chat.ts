@@ -3,6 +3,7 @@ import { statSync } from "node:fs"
 import { isAbsolute, relative, resolve } from "node:path"
 import { type HookCallback, type Options, createSdkMcpServer, tool } from "@anthropic-ai/claude-agent-sdk"
 import { z } from "zod"
+import { sendWithFileNews } from "../../../bots/chat-handoff.ts"
 import { shareFiles } from "../../../bots/group-files.ts"
 import { runMember } from "../../../bots/group-member.ts"
 import { JUDGE_PART, historyText, judgePrompt, readVerdict } from "../../../bots/group-prompt.ts"
@@ -28,9 +29,11 @@ import {
   groupMentions,
   groupNamed,
 } from "../../../bots/group.ts"
+import { botEngine } from "../../../bots/session.ts"
 import { type BotRecord, botHome, getBot } from "../../../bots/store.ts"
 import { chosenMode, headlessModePath } from "../../headless/kept-mode.ts"
 import type { HeadlessHost, HeadlessMode } from "../../headless/live.ts"
+import { groupTab } from "../../session/group-tab.ts"
 
 export const CHAT_TOOL = "mcp__rove__chat"
 const QUOTA = /rate.?limit|usage limit|quota|429|overloaded|credit balance/i
@@ -262,13 +265,18 @@ export function groupSessionHooks(groupId: string, host: HeadlessHost) {
       },
     )
   }
+  const deliver = (s: Session, text: string): void => {
+    if (!bot) return void s.send(text)
+    const seat = { botId: bot.id, taskId: me.taskId, tabId: groupTab(groupId) }
+    sendWithFileNews(seat, botEngine(bot), text, (said) => s.send(said))
+  }
   let pulling = false
   const pull = () => {
     const s = session
     if (!s || pulling) return
     pulling = true
     void followPrivateMode(s)
-      .then((ok) => ok && takeWants(groupId, me, (text) => s.send(text)))
+      .then((ok) => ok && takeWants(groupId, me, (text) => deliver(s, text)))
       .catch((err) => host.note(`group messages not delivered yet, retrying: ${err}`))
       .finally(() => {
         pulling = false
