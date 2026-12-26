@@ -140,52 +140,54 @@ type reqCall struct {
 }
 
 type fakeBridge struct {
-	files       []string
-	key         string
-	texts       map[string]string
-	readOnly    map[string]string
-	revs        map[string]string
-	images      map[string][]byte
-	versions    map[string]string
-	rows        []diffFileRow
-	rowsByTask  map[string][]diffFileRow
-	base        string
-	patches     map[string]string
-	code        map[string]string
-	notes       map[string]*diffNote
-	comments    []diffComment
-	commentN    int
-	sendOver    *reviewSendReply
-	saveN       int
-	saveLocked  bool
-	checks      prChecksReply
-	logReply    prCheckLogReply
-	docFn       func(task, scope string, args map[string]any) previewReply
-	refs        diffRefsReply
-	searchFiles []searchFile
-	searchEnd   *searchEnd
-	diffFail    map[string]error
-	diffArg     map[string]string
-	forceWS     bool
-	fail        map[string]error
-	calls       []reqCall
+	files          []string
+	key            string
+	texts          map[string]string
+	readOnly       map[string]string
+	revs           map[string]string
+	images         map[string][]byte
+	versions       map[string]string
+	rows           []diffFileRow
+	rowsByTask     map[string][]diffFileRow
+	base           string
+	patches        map[string]string
+	code           map[string]string
+	notes          map[string]*diffNote
+	comments       []diffComment
+	commentN       int
+	sendOver       *reviewSendReply
+	saveN          int
+	saveLocked     bool
+	checks         prChecksReply
+	logReply       prCheckLogReply
+	docFn          func(task, scope string, args map[string]any) previewReply
+	refs           diffRefsReply
+	searchFiles    []searchFile
+	searchEnd      *searchEnd
+	searchProgress map[string]func(json.RawMessage)
+	diffFail       map[string]error
+	diffArg        map[string]string
+	forceWS        bool
+	fail           map[string]error
+	calls          []reqCall
 }
 
 func newFake() *fakeBridge {
 	return &fakeBridge{
-		key:        "k1",
-		texts:      map[string]string{},
-		readOnly:   map[string]string{},
-		revs:       map[string]string{},
-		images:     map[string][]byte{},
-		versions:   map[string]string{},
-		patches:    map[string]string{},
-		code:       map[string]string{},
-		notes:      map[string]*diffNote{},
-		diffFail:   map[string]error{},
-		diffArg:    map[string]string{},
-		rowsByTask: map[string][]diffFileRow{},
-		fail:       map[string]error{},
+		key:            "k1",
+		texts:          map[string]string{},
+		readOnly:       map[string]string{},
+		revs:           map[string]string{},
+		images:         map[string][]byte{},
+		versions:       map[string]string{},
+		patches:        map[string]string{},
+		code:           map[string]string{},
+		notes:          map[string]*diffNote{},
+		diffFail:       map[string]error{},
+		diffArg:        map[string]string{},
+		rowsByTask:     map[string][]diffFileRow{},
+		searchProgress: map[string]func(json.RawMessage){},
+		fail:           map[string]error{},
 	}
 }
 
@@ -368,6 +370,17 @@ func (b *fakeBridge) request(_ context.Context, op string, args any, out any) er
 	case "pr.checkLog":
 		r := out.(*prCheckLogReply)
 		*r = b.logReply
+	case "task.prompt":
+		r := out.(*struct {
+			Prompt string `json:"prompt"`
+		})
+		r.Prompt = "PROMPT:" + argStr(args, "kind")
+	case "task.fixChecks":
+		r := out.(*struct {
+			Outcome string `json:"outcome"`
+			Detail  string `json:"detail"`
+		})
+		r.Outcome = "sent"
 	case "file.openExternal", "file.reveal":
 		r := out.(*map[string]any)
 		if r != nil {
@@ -502,6 +515,13 @@ func testModel(t *testing.T, fb *fakeBridge) (*state.App, *Model) {
 	app.Selected.Set("t1")
 	m := New(app)
 	m.request = fb.request
+	m.post = func(fn func()) { fn() }
+	m.requestProgress = func(ctx context.Context, op string, args any, out any, progress func(json.RawMessage)) error {
+		if op == "files.search" {
+			fb.searchProgress[argStr(args, "query")] = progress
+		}
+		return fb.request(ctx, op, args, out)
+	}
 	m.runAsync = func(work func() error, done func(error)) {
 		err := work()
 		done(err)
@@ -580,8 +600,11 @@ func TestFilesPanelTreeSearchAndContent(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Type("README")
-	m.onOpProgress(json.RawMessage(`{"line":"[{\"path\":\"README.md\",\"hits\":[{\"line\":1,\"text\":\"README\",\"ranges\":[[0,6]]}]}]"}`))
 	tt.Advance(200 * time.Millisecond)
+	if fn := fb.searchProgress["README"]; fn != nil {
+		fn(json.RawMessage(`"[{\"path\":\"README.md\",\"hits\":[{\"line\":1,\"text\":\"README\",\"ranges\":[[0,6]]}]}]"`))
+	}
+	tt.Frame()
 	if !tt.HasText("README.md") || !tt.HasText("1 行匹配 在 1 个文件中") {
 		t.Fatalf("search result missing: %q", tt.Texts())
 	}
@@ -769,5 +792,41 @@ func TestFilesPanelVirtualizesLargeRepositories(t *testing.T) {
 	tt.Frame()
 	if !tt.HasText("file0000.go") {
 		t.Fatalf("expanded folder children missing: %q", tt.Texts())
+	}
+}
+
+func TestContentSearchProgressIsolatesRequestsAndStaleResults(t *testing.T) {
+	fb := newFake()
+	fb.searchEnd = &searchEnd{Matches: 1, Files: 1}
+	_, m := testModel(t, fb)
+	s1 := m.session("t1")
+	s2 := m.session("t2")
+	s1.query.Set("one")
+	s2.query.Set("two")
+	m.queryChanged(s1, "one")
+	m.queryChanged(s2, "two")
+	batch := func(path string) json.RawMessage {
+		return json.RawMessage(`"[{\"path\":\"` + path + `\",\"hits\":[{\"line\":1,\"text\":\"x\",\"ranges\":[[0,1]]}]}]"`)
+	}
+	fb.searchProgress["one"](batch("one.go"))
+	if len(s1.contentHits) != 1 || s1.contentHits[0].Path != "one.go" || len(s2.contentHits) != 0 {
+		t.Fatalf("one batch crossed: s1=%+v s2=%+v", s1.contentHits, s2.contentHits)
+	}
+	fb.searchProgress["two"](batch("two.go"))
+	if len(s2.contentHits) != 1 || s2.contentHits[0].Path != "two.go" || len(s1.contentHits) != 1 {
+		t.Fatalf("two batch crossed: s1=%+v s2=%+v", s1.contentHits, s2.contentHits)
+	}
+	oldOne := fb.searchProgress["one"]
+	m.queryChanged(s1, "three")
+	oldOne(batch("stale.go"))
+	if len(s1.contentHits) != 0 {
+		t.Fatalf("stale batch arrived: %+v", s1.contentHits)
+	}
+	fb.searchProgress["three"](batch("three.go"))
+	if len(s1.contentHits) != 1 || s1.contentHits[0].Path != "three.go" {
+		t.Fatalf("fresh batch missing: %+v", s1.contentHits)
+	}
+	if len(s2.contentHits) != 1 || s2.contentHits[0].Path != "two.go" {
+		t.Fatalf("other session changed: %+v", s2.contentHits)
 	}
 }

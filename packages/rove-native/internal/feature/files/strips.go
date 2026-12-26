@@ -2,6 +2,7 @@ package files
 
 import (
 	"fmt"
+	"rove-native/internal/theme"
 	"strings"
 
 	s "github.com/egoist/mygo/style"
@@ -25,18 +26,19 @@ func stripTotals(s *session) (int, int, int) {
 }
 
 func filesChangesStrip(app *state.App, m *Model, sess *session) {
+	sz := typeScale(app)
 	hover := ui.NewSignal(false)
 	ui.Show(func() bool {
 		sess.rev.Get()
 		return sess.diffLoaded && !sess.diffNotRepo
 	}, func() {
-		ui.Row().Style(s.Width(s.Fill), s.Padding(4, 8, 4, 8)).Children(func() {
+		ui.Row().Style(s.Width(s.Fill), s.Padding(4, 8, 4, 8), s.Gap(4), s.Align(s.Center)).Children(func() {
 			ui.ButtonBase().
 				Key("files-changes-strip").
 				Role(ui.RoleButton).
 				Label(func() string {
 					sess.rev.Get()
-					return i18n.T("files.changedOpen")
+					return i18n.Peek("files.changedOpen")
 				}).
 				OnHover(hover.Set).
 				OnClick(func() {
@@ -45,7 +47,7 @@ func filesChangesStrip(app *state.App, m *Model, sess *session) {
 					}
 				}).
 				Style(
-					s.Height(30), s.Width(s.Fill), s.Radius(6), s.Padding(0, 4), s.Gap(8),
+					s.Height(30), s.Grow(1), s.MinWidth(0), s.Radius(6), s.Padding(0, 4), s.Gap(8),
 					s.Align(s.Center), s.Justify(s.Start), s.Cursor(s.CursorPointer),
 					s.Background(func() s.Color {
 						if hover.Get() {
@@ -66,24 +68,24 @@ func filesChangesStrip(app *state.App, m *Model, sess *session) {
 					if files == 0 || added+deleted == 0 {
 						ui.Text(func() string {
 							if files == 0 {
-								return i18n.T("files.noChanges")
+								return i18n.Peek("files.noChanges")
 							}
-							return i18n.T("files.changed")
+							return i18n.Peek("files.changed")
 						}).Style(
-							s.FontSize(12), s.SingleLine(true),
+							s.FontSize(sz.Meta), s.SingleLine(true),
 							s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 						)
 						return
 					}
-					ui.Text(func() string { return i18n.T("files.changed") }).Style(
-						s.FontSize(12), s.SingleLine(true),
+					ui.Text(func() string { return i18n.Peek("files.changed") }).Style(
+						s.FontSize(sz.Meta), s.SingleLine(true),
 						s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 					)
 					ui.Text(func() string {
 						sess.rev.Get()
 						return fmt.Sprintf("+%d", added)
 					}).Style(
-						s.Font("monospace"), s.FontSize(12), s.SingleLine(true),
+						s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.SingleLine(true),
 						s.TextColor(func() s.Color { return app.Palette.Get().Success }),
 					)
 					ui.Show(func() bool { sess.rev.Get(); return deleted > 0 }, func() {
@@ -91,16 +93,50 @@ func filesChangesStrip(app *state.App, m *Model, sess *session) {
 							sess.rev.Get()
 							return fmt.Sprintf("−%d", deleted)
 						}).Style(
-							s.Font("monospace"), s.FontSize(12), s.SingleLine(true),
+							s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.SingleLine(true),
 							s.TextColor(func() s.Color { return app.Palette.Get().Warning }),
 						)
 					}, func() {})
 				})
+			prActionButtons(app, m, sess)
 		})
 	}, func() {})
 }
 
+func prActionButtons(app *state.App, m *Model, sess *session) {
+	sz := typeScale(app)
+	ui.DynamicOn(func() string {
+		ts := app.Tasks.Get()
+		n := 0
+		if t, ok := m.currentTask(sess.id); ok {
+			n = len(prActionsFor(t))
+		}
+		return fmt.Sprintf("%d|%d|%d", sess.rev.Get(), n, len(ts))
+	}, func(_ string) {
+		task, ok := m.currentTask(sess.id)
+		if !ok {
+			return
+		}
+		for _, act := range prActionsFor(task) {
+			act := act
+			ui.ButtonBase().
+				Key("pr-action:" + act.kind).
+				Role(ui.RoleButton).
+				Label(act.label).
+				OnClick(func() { m.runPrAction(sess, task, act.kind) }).
+				Style(append(controlButtonAttrs(app, 8), s.Height(24), s.NoShrink(true))...).
+				Children(func() {
+					ui.Text(act.label).Style(
+						s.FontSize(sz.Meta), s.SingleLine(true),
+						s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+					)
+				})
+		}
+	})
+}
+
 func overlapStrip(app *state.App, m *Model, sess *session) {
+	sz := typeScale(app)
 	ui.DynamicOn(func() string {
 		return fmt.Sprintf("%d|%d|%d|%d|%d|%v", sess.rev.Get(), sess.overlapPeers, sess.overlapOffset, sess.overlapCount, len(sess.overlapMatches), sess.overlapBusy)
 	}, func(_ string) {
@@ -118,7 +154,7 @@ func overlapStrip(app *state.App, m *Model, sess *session) {
 					title = "files.overlapSame"
 				}
 				ui.Text(func() string { return i18n.T(title) }).Tooltip(func() string { return i18n.T("files.overlapHint") }).Style(
-					s.FontSize(12), s.FontWeight(s.Medium), s.Grow(1), s.SingleLine(true),
+					s.FontSize(sz.Meta), s.FontWeight(s.Medium), s.Grow(1), s.SingleLine(true),
 					s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 				)
 				if sess.overlapPeers > overlapPage {
@@ -147,7 +183,7 @@ func overlapStrip(app *state.App, m *Model, sess *session) {
 						).
 						Children(func() {
 							ui.Text(next).Style(
-								s.Font("monospace"), s.FontSize(12), s.SingleLine(true),
+								s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.SingleLine(true),
 								s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 							)
 							fileIcon("chevron-down").Style(
@@ -160,7 +196,7 @@ func overlapStrip(app *state.App, m *Model, sess *session) {
 			})
 			if sess.overlapFailed > 0 {
 				ui.Text(func() string { return fmt.Sprintf(i18n.T("files.overlapUnavailable"), sess.overlapFailed) }).Style(
-					s.Padding(0, 4, 2, 4), s.FontSize(12),
+					s.Padding(0, 4, 2, 4), s.FontSize(sz.Meta),
 					s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 				)
 			}
@@ -174,7 +210,7 @@ func overlapStrip(app *state.App, m *Model, sess *session) {
 					label = mt.Task.ID
 				}
 				ui.Text(label).Tooltip(label).Style(
-					s.Padding(2, 4), s.FontSize(12), s.SingleLine(true),
+					s.Padding(2, 4), s.FontSize(sz.Meta), s.SingleLine(true),
 					s.TextColor(func() s.Color { return app.Palette.Get().Accent }),
 				)
 				overlapMatchRow(app, m, sess, mt, label)
@@ -183,7 +219,7 @@ func overlapStrip(app *state.App, m *Model, sess *session) {
 				ui.Text(func() string {
 					return fmt.Sprintf(i18n.T("files.overlapMore"), sess.overlapCount-len(sess.overlapMatches))
 				}).Style(
-					s.Padding(0, 4), s.FontSize(12),
+					s.Padding(0, 4), s.FontSize(sz.Meta),
 					s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 				)
 			}
@@ -192,6 +228,7 @@ func overlapStrip(app *state.App, m *Model, sess *session) {
 }
 
 func overlapMatchRow(app *state.App, m *Model, sess *session, mt overlapMatch, label string) {
+	sz := typeScale(app)
 	hover := ui.NewSignal(false)
 	idx := strings.LastIndexByte(mt.Here.Path, '/') + 1
 	dir, name := mt.Here.Path[:idx], mt.Here.Path[idx:]
@@ -221,17 +258,17 @@ func overlapMatchRow(app *state.App, m *Model, sess *session, mt overlapMatch, l
 			ui.Row().Style(s.Grow(1), s.MinWidth(0), s.Align(s.Center)).Children(func() {
 				if dir != "" {
 					ui.Text(dir).Style(
-						s.Font("monospace"), s.FontSize(12), s.SingleLine(true),
+						s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.SingleLine(true),
 						s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 					)
 				}
 				ui.Text(name).Style(
-					s.Font("monospace"), s.FontSize(12), s.SingleLine(true),
+					s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.SingleLine(true),
 					s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 				)
 			})
 			ui.Text(stateText).Style(
-				s.FontSize(12), s.NoShrink(true), s.SingleLine(true),
+				s.FontSize(sz.Meta), s.NoShrink(true), s.SingleLine(true),
 				s.TextColor(func() s.Color {
 					if mt.Here.Status == "U" || mt.There.Status == "U" {
 						return app.Palette.Get().Error

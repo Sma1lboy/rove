@@ -37,7 +37,11 @@ func (m *Model) runContentSearch(s *session, q string, seq int) {
 		args["regex"] = true
 	}
 	var reply searchEnd
-	m.async(func() error { return m.do("files.search", args, &reply) }, func(err error) {
+	m.async(func() error {
+		return m.doProgress("files.search", args, &reply, func(line json.RawMessage) {
+			m.dispatch(func() { m.applyContentProgress(s, seq, line) })
+		})
+	}, func(err error) {
 		if s.searchSeq != seq {
 			return
 		}
@@ -53,24 +57,20 @@ func (m *Model) runContentSearch(s *session, q string, seq int) {
 	})
 }
 
-func (m *Model) onOpProgress(raw json.RawMessage) {
-	var ev struct {
-		Line string `json:"line"`
+func (m *Model) applyContentProgress(s *session, seq int, raw json.RawMessage) {
+	if s.searchSeq != seq {
+		return
 	}
-	if json.Unmarshal(raw, &ev) != nil || ev.Line == "" {
+	var line string
+	if json.Unmarshal(raw, &line) != nil || line == "" {
 		return
 	}
 	var files []searchFile
-	if json.Unmarshal([]byte(ev.Line), &files) != nil || len(files) == 0 {
+	if json.Unmarshal([]byte(line), &files) != nil || len(files) == 0 {
 		return
 	}
-	for _, s := range m.sessions {
-		if !s.contentRunning {
-			continue
-		}
-		mergeContentHits(s, files)
-		m.bump(s)
-	}
+	mergeContentHits(s, files)
+	m.bump(s)
 }
 
 func mergeContentHits(s *session, batch []searchFile) {

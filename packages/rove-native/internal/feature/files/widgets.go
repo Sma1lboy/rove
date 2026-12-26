@@ -18,6 +18,7 @@ func errorInk(app *state.App) s.Color {
 // searchField is rove-web's ToolbarSearch: 32px high, 12px sans, 16px
 // magnifier at 12px, 12px clear mark at the end.
 func searchField(app *state.App, sig *ui.Signal[string], key, labelKey, placeholderKey string, onFocus func(bool), onEscapeEmpty func() bool) ui.Element {
+	sz := typeScale(app)
 	el := ui.TextInput(sig).
 		Placeholder(func() string { return i18n.T(placeholderKey) }).
 		OnTextKey(func(k ui.TextKey) bool {
@@ -39,7 +40,7 @@ func searchField(app *state.App, sig *ui.Signal[string], key, labelKey, placehol
 			s.BorderWidth(1),
 			s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
 			s.Background(s.Transparent),
-			s.FontSize(12), s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+			s.FontSize(sz.Meta), s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 			s.PlaceholderColor(func() s.Color { return app.Palette.Get().Subtle }),
 			s.FocusWithin(s.BorderColor(s.Palette.Accent)),
 			s.Hover(s.BorderColor(s.Palette.BorderStrong)),
@@ -108,9 +109,10 @@ func iconButton(app *state.App, iconName, labelKey, key string, onclick func()) 
 }
 
 func controlAttrs(app *state.App, height, padX float32) []s.Attr {
+	sz := typeScale(app)
 	return []s.Attr{
 		s.Height(height), s.Padding(4, padX), s.Radius(8), s.NoShrink(true),
-		s.FontSize(12), s.FontWeight(s.Medium), s.LineHeight(1.2),
+		s.FontSize(sz.Meta), s.FontWeight(s.Medium), s.LineHeight(1.2),
 		s.Background(func() s.Color { return app.Palette.Get().Inset }),
 		s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 		s.BorderWidth(1),
@@ -167,8 +169,9 @@ func pendingRows(app *state.App, rows int, rowH, top, right, bottom, left float3
 // placeholderLine is rove-web's PLACEHOLDER_LINE: 12px sans subtle with
 // 12px vertical and 8px horizontal room.
 func placeholderLine(app *state.App, msg func() string) ui.Element {
+	sz := typeScale(app)
 	return ui.Text(msg).Selectable().Style(
-		s.Width(s.Fill), s.Padding(12, 8), s.FontSize(12), s.LineHeight(1.5),
+		s.Width(s.Fill), s.Padding(12, 8), s.FontSize(sz.Meta), s.LineHeight(1.5),
 		s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 	)
 }
@@ -176,8 +179,9 @@ func placeholderLine(app *state.App, msg func() string) ui.Element {
 // hintRow is rove-web's PANE_HINT: a 12px subtle sans line inset under
 // a pane's lead.
 func hintRow(app *state.App, msg func() string) ui.Element {
+	sz := typeScale(app)
 	return ui.Text(msg).Style(
-		s.Width(s.Fill), s.Padding(4, 7, 4, 30), s.FontSize(12),
+		s.Width(s.Fill), s.Padding(4, 7, 4, 30), s.FontSize(sz.Meta),
 		s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 	)
 }
@@ -185,11 +189,12 @@ func hintRow(app *state.App, msg func() string) ui.Element {
 // errorRow is rove-web's ErrorLine (85% destructive, 15% ink), with the
 // neutral Retry button SectionPending puts beside it.
 func errorRow(app *state.App, msg func() string, retry func(), key string, top, right, bottom, left float32, showRetry bool) ui.Element {
+	sz := typeScale(app)
 	return ui.Row().Style(
 		s.Width(s.Fill), s.Padding(top, right, bottom, left), s.Gap(12), s.Align(s.Center),
 	).Children(func() {
 		ui.Text(msg).Selectable().Style(
-			s.FontSize(12), s.LineHeight(1.5), s.Grow(1),
+			s.FontSize(sz.Meta), s.LineHeight(1.5), s.Grow(1),
 			s.TextColor(func() s.Color { return errorInk(app) }),
 		)
 		if showRetry {
@@ -202,14 +207,15 @@ func errorRow(app *state.App, msg func() string, retry func(), key string, top, 
 // followed by 12px muted text. The first fact drops the column, as the
 // toolbar's -ml-4.5 does.
 func factLine(app *state.App, first bool, text func() string) ui.Element {
+	sz := typeScale(app)
 	return ui.Row().Style(s.Align(s.Center)).Children(func() {
 		if !first {
 			ui.Box().Style(s.Width(18), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
-				ui.Text("·").Style(s.FontSize(12), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }))
+				ui.Text("·").Style(s.FontSize(sz.Meta), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }))
 			})
 		}
 		ui.Text(text).Style(
-			s.FontSize(12), s.Wrap(true),
+			s.FontSize(sz.Meta), s.Wrap(true),
 			s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 		)
 	})

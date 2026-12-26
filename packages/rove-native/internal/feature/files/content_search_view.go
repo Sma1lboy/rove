@@ -2,6 +2,7 @@ package files
 
 import (
 	"fmt"
+	"rove-native/internal/theme"
 	"strconv"
 	"unicode/utf16"
 
@@ -71,6 +72,7 @@ func searchList(app *state.App, m *Model, sess *session) {
 }
 
 func searchOptionsRow(app *state.App, m *Model, sess *session) {
+	sz := typeScale(app)
 	ui.Row().Style(
 		s.Width(s.Fill), s.Padding(4, 7, 4, 30), s.Gap(6), s.Align(s.Center), s.Wrap(true),
 	).Children(func() {
@@ -93,7 +95,7 @@ func searchOptionsRow(app *state.App, m *Model, sess *session) {
 				OnClick(func() { m.toggleContentOption(sess, opt.key) }).
 				Style(
 					s.Height(22), s.Padding(0, 8), s.Radius(6), s.NoShrink(true),
-					s.FontSize(12), s.LineHeight(1.2), s.Cursor(s.CursorPointer),
+					s.FontSize(sz.Meta), s.LineHeight(1.2), s.Cursor(s.CursorPointer),
 					s.Background(func() s.Color {
 						p := app.Palette.Get()
 						if opt.on() {
@@ -113,7 +115,7 @@ func searchOptionsRow(app *state.App, m *Model, sess *session) {
 				).
 				Children(func() {
 					ui.Text(func() string { return i18n.T(opt.label) }).Style(
-						s.FontSize(12), s.SingleLine(true),
+						s.FontSize(sz.Meta), s.SingleLine(true),
 						s.TextColor(func() s.Color {
 							if opt.on() {
 								return app.Palette.Get().Ink
@@ -127,6 +129,7 @@ func searchOptionsRow(app *state.App, m *Model, sess *session) {
 }
 
 func contentFileRow(app *state.App, m *Model, sess *session, r contentRow) {
+	sz := typeScale(app)
 	hover := ui.NewSignal(false)
 	ui.Row().Style(
 		s.Height(28), s.Width(s.Fill), s.Align(s.Center), s.Gap(6), s.Radius(8),
@@ -152,17 +155,18 @@ func contentFileRow(app *state.App, m *Model, sess *session, r contentRow) {
 		Children(func() {
 			disclosure(app, func() bool { sess.rev.Get(); return !sess.contentClosed[r.path] })
 			ui.Text(r.path).Style(
-				s.Font("monospace"), s.FontSize(12), s.Grow(1), s.SingleLine(true),
+				s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.Grow(1), s.SingleLine(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 			)
 			ui.Text(strconv.Itoa(r.count)).Style(
-				s.FontSize(11), s.NoShrink(true),
+				s.FontSize(sz.Meta), s.NoShrink(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 			)
 		})
 }
 
 func contentHitRow(app *state.App, m *Model, sess *session, r contentRow) {
+	sz := typeScale(app)
 	hover := ui.NewSignal(false)
 	ui.Row().Style(
 		s.Height(28), s.Width(s.Fill), s.Align(s.Center), s.Gap(8), s.Radius(8),
@@ -180,7 +184,7 @@ func contentHitRow(app *state.App, m *Model, sess *session, r contentRow) {
 		OnClick(func() { m.openFileAtLine(sess, r.path, r.hit.Line) }).
 		Children(func() {
 			ui.Text(strconv.Itoa(r.hit.Line)).Style(
-				s.Width(34), s.NoShrink(true), s.Font("monospace"), s.FontSize(11),
+				s.Width(34), s.NoShrink(true), s.Font(theme.MonoFont), s.FontSize(sz.Mono),
 				s.TextAlign(s.End),
 				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 			)
@@ -220,11 +224,12 @@ func contentHitText(app *state.App, hit searchHit) ui.Element {
 }
 
 func appendHitSegment(app *state.App, text string, marked bool) {
+	sz := typeScale(app)
 	if text == "" {
 		return
 	}
 	ui.Text(text).Style(
-		s.Font("monospace"), s.FontSize(12), s.SingleLine(true), s.NoShrink(true),
+		s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.SingleLine(true), s.NoShrink(true),
 		s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 		s.Background(func() s.Color {
 			if marked {

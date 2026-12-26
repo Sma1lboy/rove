@@ -35,6 +35,11 @@ type Status struct {
 	Hello    *Hello
 }
 
+type pendingCall struct {
+	ch       chan envelope
+	progress func(json.RawMessage)
+}
+
 type Client struct {
 	url       string
 	token     string
@@ -45,7 +50,7 @@ type Client struct {
 	conn        *websocket.Conn
 	writeMu     sync.Mutex
 	nextID      int64
-	pending     map[int64]chan envelope
+	pending     map[int64]*pendingCall
 	events      map[string]map[int]func(json.RawMessage)
 	nextHook    int
 	openHooks   []func()
@@ -64,7 +69,7 @@ func NewClient(cfg Config) *Client {
 			500 * time.Millisecond, time.Second, 2 * time.Second,
 			4 * time.Second, 8 * time.Second, 15 * time.Second,
 		},
-		pending: map[int64]chan envelope{},
+		pending: map[int64]*pendingCall{},
 		events:  map[string]map[int]func(json.RawMessage){},
 		status:  Status{State: StateConnecting},
 		done:    make(chan struct{}),
@@ -85,14 +90,14 @@ func (c *Client) Close() {
 	conn := c.conn
 	c.conn = nil
 	pending := c.pending
-	c.pending = map[int64]chan envelope{}
+	c.pending = map[int64]*pendingCall{}
 	close(c.done)
 	c.mu.Unlock()
 	if conn != nil {
 		conn.Close()
 	}
-	for _, ch := range pending {
-		ch <- envelope{Error: ErrLostMidway}
+	for _, p := range pending {
+		p.ch <- envelope{Error: ErrLostMidway}
 	}
 }
 
@@ -133,6 +138,13 @@ func (c *Client) OnStatus(fn func(Status)) {
 }
 
 func (c *Client) Request(ctx context.Context, op string, args any, out any) error {
+	return c.RequestProgress(ctx, op, args, out, nil)
+}
+
+// RequestProgress is Request with the op.progress events of this request
+// delivered to progress as they arrive on the read goroutine. Events of
+// other requests are not passed here.
+func (c *Client) RequestProgress(ctx context.Context, op string, args any, out any, progress func(json.RawMessage)) error {
 	c.mu.Lock()
 	if c.conn == nil || c.closed {
 		c.mu.Unlock()
@@ -141,7 +153,7 @@ func (c *Client) Request(ctx context.Context, op string, args any, out any) erro
 	id := c.nextID
 	c.nextID++
 	ch := make(chan envelope, 1)
-	c.pending[id] = ch
+	c.pending[id] = &pendingCall{ch: ch, progress: progress}
 	c.mu.Unlock()
 
 	msg, err := json.Marshal(request{ID: id, Op: op, Args: args})
@@ -301,6 +313,21 @@ func (c *Client) handleFrame(raw []byte) {
 		return
 	}
 	if env.Event != "" {
+		if env.Event == "op.progress" {
+			var ev struct {
+				ID   int64           `json:"id"`
+				Line json.RawMessage `json:"line"`
+			}
+			if json.Unmarshal(env.Data, &ev) == nil && ev.ID != 0 {
+				c.mu.Lock()
+				p := c.pending[ev.ID]
+				c.mu.Unlock()
+				if p != nil && p.progress != nil {
+					p.progress(ev.Line)
+					return
+				}
+			}
+		}
 		c.mu.Lock()
 		handlers := make([]func(json.RawMessage), 0, len(c.events[env.Event]))
 		for _, fn := range c.events[env.Event] {
@@ -316,11 +343,11 @@ func (c *Client) handleFrame(raw []byte) {
 		return
 	}
 	c.mu.Lock()
-	ch := c.pending[*env.ID]
+	p := c.pending[*env.ID]
 	delete(c.pending, *env.ID)
 	c.mu.Unlock()
-	if ch != nil {
-		ch <- env
+	if p != nil {
+		p.ch <- env
 	}
 }
 
@@ -330,11 +357,11 @@ func (c *Client) dropConn(conn *websocket.Conn) {
 		c.conn = nil
 	}
 	pending := c.pending
-	c.pending = map[int64]chan envelope{}
+	c.pending = map[int64]*pendingCall{}
 	c.mu.Unlock()
 	conn.Close()
-	for _, ch := range pending {
-		ch <- envelope{Error: ErrLostMidway}
+	for _, p := range pending {
+		p.ch <- envelope{Error: ErrLostMidway}
 	}
 }
 

@@ -66,32 +66,64 @@ type Engine struct {
 	Protocol string `json:"protocol"`
 }
 
+type TaskPR struct {
+	Number         *int   `json:"number"`
+	URL            string `json:"url"`
+	Title          string `json:"title"`
+	Additions      *int   `json:"additions"`
+	Deletions      *int   `json:"deletions"`
+	Lifecycle      string `json:"lifecycle"`
+	CheckState     string `json:"checkState"`
+	ReviewDecision string `json:"reviewDecision"`
+	Mergeable      string `json:"mergeable"`
+	MergeState     string `json:"mergeState"`
+	BaseRef        string `json:"baseRef"`
+	HeadSha        string `json:"headSha"`
+}
+
+type RowChanges struct {
+	Added      *int   `json:"added"`
+	Deleted    *int   `json:"deleted"`
+	Ahead      *int   `json:"ahead"`
+	Behind     *int   `json:"behind"`
+	Head       string `json:"head"`
+	Unreadable bool   `json:"unreadable"`
+	NoRepo     bool   `json:"noRepo"`
+}
+
 type TaskRow struct {
-	ID           string     `json:"id"`
-	Title        string     `json:"title"`
-	Label        string     `json:"label"`
-	Branch       string     `json:"branch"`
-	Repo         string     `json:"repo"`
-	RepoID       string     `json:"repoId"`
-	Kind         string     `json:"kind"`
-	Status       string     `json:"status"`
-	Group        string     `json:"group"`
-	Rank         float64    `json:"rank"`
-	Order        *float64   `json:"order"`
-	Pinned       bool       `json:"pinned"`
-	InboxBot     bool       `json:"inboxBot"`
-	Routine      bool       `json:"routine"`
-	Archived     bool       `json:"archived"`
-	NoProject    bool       `json:"noProject"`
-	Activity     *Activity  `json:"activity"`
-	RowStatus    *RowStatus `json:"rowStatus"`
-	Engine       *Engine    `json:"engine"`
-	ParentTaskID string     `json:"parentTaskId"`
-	Connector    string     `json:"connector"`
-	BotSaid      *BotSaid   `json:"botSaid"`
-	Deleting     bool       `json:"deleting"`
-	CreatedAt    string     `json:"createdAt"`
-	UpdatedAt    string     `json:"updatedAt"`
+	ID           string      `json:"id"`
+	PR           *TaskPR     `json:"pr"`
+	SessionPRs   *[]TaskPR   `json:"sessionPrs"`
+	Changes      *RowChanges `json:"changes"`
+	PrChip       string      `json:"prChip"`
+	PrChipStale  bool        `json:"prChipStale"`
+	BaseRef      string      `json:"baseRef"`
+	NoWorktree   bool        `json:"noWorktree"`
+	Title        string      `json:"title"`
+	Label        string      `json:"label"`
+	Branch       string      `json:"branch"`
+	Repo         string      `json:"repo"`
+	RepoID       string      `json:"repoId"`
+	Kind         string      `json:"kind"`
+	Status       string      `json:"status"`
+	Group        string      `json:"group"`
+	Rank         float64     `json:"rank"`
+	Order        *float64    `json:"order"`
+	Pinned       bool        `json:"pinned"`
+	InboxBot     bool        `json:"inboxBot"`
+	Routine      bool        `json:"routine"`
+	Archived     bool        `json:"archived"`
+	NoProject    bool        `json:"noProject"`
+	Activity     *Activity   `json:"activity"`
+	RowStatus    *RowStatus  `json:"rowStatus"`
+	Engine       *Engine     `json:"engine"`
+	ParentTaskID string      `json:"parentTaskId"`
+	Connector    string      `json:"connector"`
+	BotSaid      *BotSaid    `json:"botSaid"`
+	Deleting     bool        `json:"deleting"`
+	CreatedAt    string      `json:"createdAt"`
+	UpdatedAt    string      `json:"updatedAt"`
 }
 
 func (t TaskRow) Name() string {

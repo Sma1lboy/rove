@@ -3,6 +3,7 @@ package files
 import (
 	"errors"
 	"fmt"
+	"rove-native/internal/theme"
 	"strings"
 
 	"github.com/egoist/mygo/style"
@@ -33,6 +34,7 @@ type blockState struct {
 	hash   string
 	layout editor.DiffLayout
 	st     *editor.DiffState
+	gutter gutterCache
 }
 
 type docItem struct {
@@ -274,7 +276,8 @@ func (m *Model) blockDiffState(s *session, b *docBlock, layout editor.DiffLayout
 	st.Layout = layout
 	st.Indicators = editor.DiffClassic
 	st.Inline = editor.DiffInlineWordAlt
-	st.Font = editor.Font{Size: 12}
+	st.NoLineNumbers = layout == editor.DiffUnified
+	st.Font = editor.Font{Family: theme.MonoFont, Size: m.monoSize()}
 	st.LineHeight = 1.4
 	st.FitContent = true
 	st.NoScrollbars = true
@@ -432,7 +435,7 @@ func docSeparator(sep ui.Element, info *editor.DiffSeparator) {
 	sep.Style(style.Padding(0)).Children(func() {
 		ui.Row().Style(style.Width(style.Fill), style.Height(style.Fill), style.Align(style.Center), style.Padding(0, 12)).Children(func() {
 			ui.Text(info.Header).Style(
-				style.Font("monospace"), style.FontSize(12), style.SingleLine(true),
+				style.Font(theme.MonoFont), style.FontSize(info.Font().Size), style.SingleLine(true),
 				style.TextColor(style.Palette.TextMuted),
 			)
 		})
