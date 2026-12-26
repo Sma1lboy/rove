@@ -59,6 +59,10 @@ func TestBotChatDayLabelsFollowThirtyMinuteGap(t *testing.T) {
 	}
 	tt := ui.NewTester(func() { view(app, m, false) }, 900, 700)
 	tt.Frame()
+	tt.Frame()
+	if tt.FrameRequested() {
+		t.Fatalf("idle bot chat requested another frame")
+	}
 	if !tt.HasText("今天 05:20") || !tt.HasText("今天 06:30") {
 		t.Fatalf("day labels missing from view: %q", tt.Texts())
 	}
