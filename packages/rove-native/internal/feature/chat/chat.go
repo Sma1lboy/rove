@@ -1531,14 +1531,18 @@ func composerBox(app *state.App, m *Model, h feature.ComposerHandle) {
 }
 
 func emptyState(app *state.App) {
-	ui.Column().Style(
-		s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Gap(6),
-	).Children(func() {
-		ui.Text(func() string { return i18n.T("sessions.selectOne") }).Style(
-			s.FontSize(displaySize(app)), s.FontWeight(s.Medium), s.TextColor(s.Palette.Text),
-		)
-		ui.Text(func() string { return i18n.T("sessions.selectHint") }).Style(
-			s.FontSize(metaSize(app)), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
-		)
+	ui.Show(func() bool { return len(app.Tasks.Get()) == 0 }, func() {
+		welcomeView(app)
+	}, func() {
+		ui.Column().Style(
+			s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Gap(6),
+		).Children(func() {
+			ui.Text(func() string { return i18n.T("sessions.selectOne") }).Style(
+				s.FontSize(displaySize(app)), s.FontWeight(s.Medium), s.TextColor(s.Palette.Text),
+			)
+			ui.Text(func() string { return i18n.T("sessions.selectHint") }).Style(
+				s.FontSize(metaSize(app)), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+			)
+		})
 	})
 }

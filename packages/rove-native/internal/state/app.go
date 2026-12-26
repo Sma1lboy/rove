@@ -48,12 +48,75 @@ type Prefs struct {
 	TermFontWeight    int
 	TermLineHeight    float64
 	TermLetterSpacing float64
+	KeyHints          bool
 	TabStrip          string
 	SplitStyle        string
 	ScrollbackRows    int
 	FontLigatures     bool
 	TermCursorStyle   string
 	TermCursorBlink   bool
+}
+
+type NewSessionSeed struct {
+	Repo       string `json:"repo,omitempty"`
+	BaseBranch string `json:"baseBranch,omitempty"`
+	Prompt     string `json:"prompt,omitempty"`
+	Worktree   *bool  `json:"worktree,omitempty"`
+	Machine    string `json:"machine,omitempty"`
+	Engine     string `json:"engine,omitempty"`
+	Ungrouped  bool   `json:"ungrouped,omitempty"`
+}
+
+type bootState struct {
+	Selected string `json:"selected,omitempty"`
+	Page     string `json:"page,omitempty"`
+	Tab      string `json:"tab,omitempty"`
+}
+
+var bootFileMu sync.Mutex
+
+var writeBootState = saveBootState
+
+func bootFilePath(dir string) string {
+	return filepath.Join(dir, "boot.json")
+}
+
+func loadBootState(dir string) bootState {
+	if dir == "" {
+		return bootState{}
+	}
+	bootFileMu.Lock()
+	defer bootFileMu.Unlock()
+	data, err := os.ReadFile(bootFilePath(dir))
+	if err != nil {
+		return bootState{}
+	}
+	var st bootState
+	if json.Unmarshal(data, &st) != nil {
+		return bootState{}
+	}
+	return st
+}
+
+func saveBootState(dir string, st bootState) {
+	if dir == "" {
+		return
+	}
+	data, err := json.Marshal(st)
+	if err != nil {
+		return
+	}
+	bootFileMu.Lock()
+	defer bootFileMu.Unlock()
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return
+	}
+	path := bootFilePath(dir)
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, data, 0o600); err != nil {
+		return
+	}
+	_ = os.Rename(tmp, path)
 }
 
 type App struct {
@@ -69,38 +132,56 @@ type App struct {
 	Gates          *ui.Signal[[]bridge.GateRow]
 	Tabs           *ui.Signal[map[string][]Tab]
 	Selected       *ui.Signal[string]
+	Loaded         *ui.Signal[bool]
 	Prefs          *ui.Signal[Prefs]
 	Palettes       *ui.Signal[theme.Palettes]
 	Palette        *ui.Signal[theme.Palette]
 	Page           *ui.Signal[string]
+	PageArg        *ui.Signal[string]
+	NewSessionSeed *ui.Signal[NewSessionSeed]
 	ConnectorFocus *ui.Signal[string]
 	ModFocus       *ui.Signal[string]
 	RightPanel     *ui.Signal[string]
 	SidebarOpen    *ui.Signal[bool]
 	PaletteOpen    *ui.Signal[bool]
+	HelpOpen       *ui.Signal[bool]
 	HoldPlace      func()
 
-	mu           sync.Mutex
-	post         func(func())
-	queue        []func()
-	once         sync.Once
-	closed       bool
-	done         chan struct{}
-	resyncGen    int
-	retryBackoff []time.Duration
-	request      func(ctx context.Context, op string, args any, out any) error
-	hooksMu      sync.Mutex
-	payloadHooks []func(Payload)
-	inboxHooks   []func(Payload, map[string][]Tab)
-	tabsBusy     bool
+	mu            sync.Mutex
+	post          func(func())
+	queue         []func()
+	once          sync.Once
+	closed        bool
+	done          chan struct{}
+	resyncGen     int
+	retryBackoff  []time.Duration
+	request       func(ctx context.Context, op string, args any, out any) error
+	blankPage     string
+	watching      bool
+	hooksMu       sync.Mutex
+	payloadHooks  []func(Payload)
+	inboxHooks    []func(Payload, map[string][]Tab)
+	tabsBusy      bool
+	awaitingFirst bool
+	knownLive     bool
+	autoBlank     bool
+	bootTab       string
+	bootMu        sync.Mutex
+	bootLast      bootState
+	bootPending   *bootState
+	bootWake      chan struct{}
+	bootStop      chan struct{}
+	bootDone      chan struct{}
 }
 
 func New(cfg bridge.Config, localeOverride string, initialPage ...string) *App {
 	pals := theme.DefaultPalettes()
-	page := ""
+	blankPage := ""
 	if len(initialPage) > 0 {
-		page = initialPage[0]
+		blankPage = initialPage[0]
 	}
+	stateDir := strings.TrimSpace(os.Getenv("ROVE_NATIVE_STATE_DIR"))
+	saved := loadBootState(stateDir)
 	a := &App{
 		Client:    bridge.NewClient(cfg),
 		BridgeURL: cfg.URL,
@@ -111,7 +192,8 @@ func New(cfg bridge.Config, localeOverride string, initialPage ...string) *App {
 		Attention: ui.NewSignalFunc([]Attention(nil), nil),
 		Gates:     ui.NewSignalFunc([]bridge.GateRow(nil), func(a, b []bridge.GateRow) bool { return reflect.DeepEqual(a, b) }),
 		Tabs:      ui.NewSignalFunc(map[string][]Tab{}, nil),
-		Selected:  ui.NewSignal(""),
+		Selected:  ui.NewSignal(saved.Selected),
+		Loaded:    ui.NewSignal(false),
 		Prefs: ui.NewSignal(Prefs{
 			Locale:            "zh",
 			ThemeMode:         "auto",
@@ -120,6 +202,7 @@ func New(cfg bridge.Config, localeOverride string, initialPage ...string) *App {
 			TermFontWeight:    defaultTermFontWeight,
 			TermLineHeight:    defaultTermLineHeight,
 			TermLetterSpacing: defaultTermLetterSpacing,
+			KeyHints:          true,
 			TabStrip:          defaultTabStrip,
 			SplitStyle:        defaultSplitStyle,
 			ScrollbackRows:    defaultScrollbackRows,
@@ -129,19 +212,28 @@ func New(cfg bridge.Config, localeOverride string, initialPage ...string) *App {
 		}),
 		Palettes:       ui.NewSignal(pals),
 		Palette:        ui.NewSignal(pals.Dark),
-		Page:           ui.NewSignal(page),
+		Page:           ui.NewSignal(saved.Page),
+		PageArg:        ui.NewSignal(""),
+		NewSessionSeed: ui.NewSignal(NewSessionSeed{}),
 		ConnectorFocus: ui.NewSignal(""),
 		ModFocus:       ui.NewSignal(""),
 		RightPanel:     ui.NewSignal(""),
 		SidebarOpen:    ui.NewSignal(true),
 		PaletteOpen:    ui.NewSignal(false),
+		HelpOpen:       ui.NewSignal(false),
 		done:           make(chan struct{}),
 		retryBackoff:   []time.Duration{500 * time.Millisecond, time.Second, 2 * time.Second, 4 * time.Second, 8 * time.Second},
+		StateDir:       stateDir,
+		blankPage:      blankPage,
+		awaitingFirst:  true,
+		bootTab:        saved.Tab,
+		bootLast:       saved,
+		bootWake:       make(chan struct{}, 1),
 	}
-	if dir := strings.TrimSpace(os.Getenv("ROVE_NATIVE_STATE_DIR")); dir != "" {
-		a.StateDir = dir
-	} else if dir, err := os.UserConfigDir(); err == nil {
-		a.StateDir = filepath.Join(dir, "rove-native")
+	if stateDir != "" {
+		a.bootStop = make(chan struct{})
+		a.bootDone = make(chan struct{})
+		go a.runBootWriter()
 	}
 	a.request = a.Client.Request
 	loc := "zh"
@@ -163,6 +255,7 @@ func New(cfg bridge.Config, localeOverride string, initialPage ...string) *App {
 		})
 	})
 	a.Client.OnOpen(func() {
+		a.beginSync()
 		go a.resync()
 	})
 	a.Client.On("tasks", func(raw json.RawMessage) {
@@ -211,9 +304,21 @@ func (a *App) Attach(c *ui.Context) {
 		queued = a.queue
 		a.queue = nil
 	}
+	watch := !a.watching
+	if watch {
+		a.watching = true
+	}
 	a.mu.Unlock()
 	for _, fn := range queued {
 		c.Post(fn)
+	}
+	if watch {
+		ui.Watch(func() string { return a.Page.Get() }, func(_, _ string) {
+			a.saveBoot()
+		})
+		ui.Watch(func() string { return a.Selected.Get() }, func(_, _ string) {
+			a.saveBoot()
+		})
 	}
 }
 
@@ -232,6 +337,11 @@ func (a *App) Close() {
 	a.queue = nil
 	a.mu.Unlock()
 	a.Client.Close()
+	if a.bootStop != nil {
+		close(a.bootStop)
+		<-a.bootDone
+		a.bootStop = nil
+	}
 }
 
 func (a *App) Post(fn func()) {
@@ -260,6 +370,9 @@ func (a *App) Select(id string) {
 	prev := a.Selected.Peek()
 	changed := prev != id
 	if changed {
+		a.bootTab = ""
+		a.autoBlank = false
+		a.knownLive = liveTask(a.Tasks.Peek(), id)
 		a.Selected.Set(id)
 	}
 	if id != "" {
@@ -268,9 +381,93 @@ func (a *App) Select(id string) {
 	if !changed {
 		return
 	}
+	a.saveBoot()
 	if a.IsOpen() {
 		go a.reportViewing(id)
 	}
+}
+
+func (a *App) BootTab(taskID string) string {
+	if taskID == "" || taskID != a.Selected.Peek() {
+		return ""
+	}
+	return a.bootTab
+}
+
+func (a *App) SetBootTab(taskID, tabID string) {
+	if taskID == "" || tabID == "" || taskID != a.Selected.Peek() {
+		return
+	}
+	if a.bootTab == tabID {
+		return
+	}
+	a.bootTab = tabID
+	a.saveBoot()
+}
+
+func (a *App) beginSync() {
+	a.mu.Lock()
+	a.awaitingFirst = true
+	a.mu.Unlock()
+}
+
+func (a *App) takeFirst() bool {
+	a.mu.Lock()
+	first := a.awaitingFirst
+	a.awaitingFirst = false
+	a.mu.Unlock()
+	return first
+}
+
+func (a *App) saveBoot() {
+	st := bootState{Selected: a.Selected.Peek(), Page: a.Page.Peek(), Tab: a.bootTab}
+	a.bootMu.Lock()
+	if st == a.bootLast {
+		a.bootMu.Unlock()
+		return
+	}
+	a.bootLast = st
+	if a.StateDir == "" || a.bootWake == nil {
+		a.bootMu.Unlock()
+		return
+	}
+	cp := st
+	a.bootPending = &cp
+	select {
+	case a.bootWake <- struct{}{}:
+	default:
+	}
+	a.bootMu.Unlock()
+}
+
+func (a *App) runBootWriter() {
+	defer close(a.bootDone)
+	for {
+		select {
+		case <-a.bootWake:
+		case <-a.bootStop:
+			a.drainBoot()
+			return
+		}
+		a.drainBoot()
+	}
+}
+
+func (a *App) drainBoot() {
+	for {
+		a.bootMu.Lock()
+		st := a.bootPending
+		a.bootPending = nil
+		a.bootMu.Unlock()
+		if st == nil {
+			return
+		}
+		writeBootState(a.StateDir, *st)
+	}
+}
+
+func (a *App) TasksLoaded() bool {
+	return a.Loaded.Peek()
 }
 
 func (a *App) reportViewing(id string) {
@@ -293,23 +490,63 @@ func (a *App) SelectedTask() (bridge.TaskRow, bool) {
 	return bridge.TaskRow{}, false
 }
 
-func (a *App) ensureSelected() {
-	rows := a.Tasks.Peek()
+func liveTask(rows []bridge.TaskRow, id string) bool {
+	if id == "" {
+		return false
+	}
+	for i := range rows {
+		if rows[i].ID == id && !rows[i].Deleting {
+			return true
+		}
+	}
+	return false
+}
+
+func (a *App) reconcileTasks(prev, rows []bridge.TaskRow) {
+	first := a.takeFirst()
 	sel := a.Selected.Peek()
+	wasLive := liveTask(prev, sel)
+	nowLive := liveTask(rows, sel)
+	deleted := false
 	if sel != "" {
-		for i := range rows {
-			if rows[i].ID == sel {
-				return
-			}
-		}
-	}
-	if len(rows) == 0 {
-		if sel != "" {
+		if nowLive {
+			a.knownLive = true
+		} else if (wasLive || a.knownLive) && !first {
 			a.Selected.Set("")
+			sel = ""
+			a.knownLive = false
+			deleted = true
 		}
-		return
+	} else {
+		a.knownLive = false
 	}
-	a.Selected.Set(rows[0].ID)
+	if a.Page.Peek() == "" {
+		if sel != "" && !nowLive {
+			if len(rows) > 0 && a.blankPage != "" {
+				a.Page.Set(a.blankPage)
+				a.autoBlank = true
+			}
+		} else if sel == "" && len(rows) > 0 && a.blankPage != "" {
+			a.Page.Set(a.blankPage)
+			if deleted {
+				a.autoBlank = false
+			} else {
+				a.autoBlank = true
+			}
+		} else if sel != "" && nowLive {
+			a.autoBlank = false
+		}
+	} else if a.autoBlank && sel != "" && nowLive && a.Page.Peek() == a.blankPage {
+		a.Page.Set("")
+		a.autoBlank = false
+	}
+	if deleted {
+		a.autoBlank = false
+		if a.Page.Peek() == "" && a.blankPage != "" {
+			a.Page.Set(a.blankPage)
+		}
+	}
+	a.saveBoot()
 }
 
 func (a *App) resync() {
@@ -422,11 +659,13 @@ func (a *App) applyPayload(payload Payload) {
 	for i := range payload.Tasks {
 		rows[i] = payload.Tasks[i].Row()
 	}
+	prev := a.Tasks.Peek()
 	a.Tasks.Set(rows)
 	a.Payload.Set(payload)
 	a.Attention.Set(payload.Attention)
 	a.Gates.Set(gateRows(payload.Gates))
-	a.ensureSelected()
+	a.Loaded.Set(true)
+	a.reconcileTasks(prev, rows)
 	a.hooksMu.Lock()
 	hooks := append([]func(Payload){}, a.payloadHooks...)
 	a.hooksMu.Unlock()
@@ -632,6 +871,7 @@ func PrefsFrom(reply bridge.PrefsReply) Prefs {
 		TermFontWeight:    termFontWeightFrom(reply.Prefs),
 		TermLineHeight:    prefFloat(reply.Prefs, "termLineHeight", defaultTermLineHeight),
 		TermLetterSpacing: prefFloat(reply.Prefs, "termLetterSpacing", defaultTermLetterSpacing),
+		KeyHints:          prefBool(reply.Prefs, "keyHints", true),
 		TabStrip:          prefChoice(reply.Prefs, "tabStrip", defaultTabStrip, "never", "multipleOnly", "always"),
 		SplitStyle:        prefChoice(reply.Prefs, "splitStyle", defaultSplitStyle, "box", "line", "rail", "rule"),
 		ScrollbackRows:    prefInt(reply.Prefs, "scrollbackRows", defaultScrollbackRows),
