@@ -99,7 +99,7 @@ func View(app *state.App, reg *feature.Registry) {
 	items := func() []Item {
 		tasks := app.Tasks.Get()
 		base := build(tasks, nil, collapsed.Get(), sortSig.Get(), groupSig.Get())
-		return withWorkspaceTabs(base, app, reg)
+		return withSplitPanes(base, app, reg)
 	}
 	ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
 		ui.Box().Style(s.Height(4))
@@ -108,8 +108,8 @@ func View(app *state.App, reg *feature.Registry) {
 				groupRow(app, reg, it, collapsed, canNewSession, change)
 				return
 			}
-			if it.Kind == KindTab {
-				tabRow(app, it, reg, theme.Type(func() float64 { return app.Prefs.Get().UIFontSize }))
+			if it.Kind == KindPane {
+				paneRow(app, it, reg, theme.Type(func() float64 { return app.Prefs.Get().UIFontSize }))
 				return
 			}
 			taskRow(app, ctx, it, collapsed, engines, faces, a)
