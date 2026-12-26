@@ -64,7 +64,7 @@ func (m *Model) ToggleEnabled(id string) {
 				if auto.Enabled {
 					msgKey = "routines.disableFailed"
 				}
-				msg := fillT(msgKey, "name", auto.Name, "error", errorText(err))
+				msg := fill(msgKey, "name", auto.Name, "error", errorText(err))
 				m.Notice.Set(msg)
 				m.toastNow("error", msg)
 			} else {
@@ -90,7 +90,7 @@ func (m *Model) RunNow(id string) {
 		m.release(key)
 		return
 	}
-	m.Notice.Set(fillT("routines.running", "name", auto.Name))
+	m.Notice.Set(fill("routines.running", "name", auto.Name))
 	m.setBusy(key, true)
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
@@ -102,13 +102,13 @@ func (m *Model) RunNow(id string) {
 		m.post(func() {
 			if err != nil {
 				m.Notice.Set("")
-				m.toastNow("error", fillT("routines.runFailed", "name", auto.Name, "error", errorText(err)))
+				m.toastNow("error", fill("routines.runFailed", "name", auto.Name, "error", errorText(err)))
 			} else {
 				status := reply.Status
 				if status == "" {
 					status = "dispatched"
 				}
-				m.Notice.Set(fillT("routines.ranWith", "name", auto.Name, "status", statusLabel(status)))
+				m.Notice.Set(fill("routines.ranWith", "name", auto.Name, "status", statusLabel(status)))
 				m.Refresh()
 				if m.Selected.Peek() == id {
 					m.RefreshRuns(id)
@@ -154,7 +154,7 @@ func (m *Model) DeleteCurrent() {
 		m.post(func() {
 			m.DeleteOpen.Set(false)
 			if err != nil {
-				m.toastNow("error", fillT("routines.deleteFailed", "name", auto.Name, "error", errorText(err)))
+				m.toastNow("error", fill("routines.deleteFailed", "name", auto.Name, "error", errorText(err)))
 			} else {
 				m.Selected.Set("")
 				m.Notice.Set("")
@@ -337,7 +337,7 @@ func (m *Model) SubmitComposer() {
 			err := m.do(ctx, "routine.create", args, &reply)
 			m.post(func() {
 				if err != nil {
-					m.FormErr.Set(fillT("routines.createFailed", "error", errorText(err)))
+					m.FormErr.Set(fill("routines.createFailed", "error", errorText(err)))
 				} else {
 					m.ComposerOpen.Set(false)
 					m.FormErr.Set("")
@@ -379,7 +379,7 @@ func (m *Model) SubmitComposer() {
 		}
 		m.post(func() {
 			if err != nil {
-				m.FormErr.Set(fillT("routines.updateFailed", "name", auto.Name, "error", errorText(err)))
+				m.FormErr.Set(fill("routines.updateFailed", "name", auto.Name, "error", errorText(err)))
 			} else {
 				m.ComposerOpen.Set(false)
 				m.FormErr.Set("")
@@ -454,11 +454,11 @@ func (m *Model) SaveEngineFromPicker() {
 		}, nil)
 		m.post(func() {
 			if err != nil {
-				m.PickErr.Set(fillT("routines.engineFailed", "error", errorText(err)))
+				m.PickErr.Set(fill("routines.engineFailed", "error", errorText(err)))
 			} else {
 				m.EnginePickOpen.Set(false)
 				m.PickErr.Set("")
-				m.Notice.Set(fillT("routines.engineChanged", "name", auto.Name, "engine", m.engineName(engine)))
+				m.Notice.Set(fill("routines.engineChanged", "name", auto.Name, "engine", m.engineName(engine)))
 				m.Refresh()
 			}
 			m.setBusy(key, false)

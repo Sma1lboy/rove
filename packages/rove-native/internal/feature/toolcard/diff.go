@@ -325,12 +325,12 @@ func padLines(text string) string {
 	return strings.Join(lines, "\n")
 }
 
-func buildDiffState(spec diffSpec, p theme.Palette, bg s.Color) *editor.DiffState {
+func buildDiffState(spec diffSpec, p theme.Palette, bg s.Color, font float32) *editor.DiffState {
 	d := &editor.DiffState{
 		Layout:         editor.DiffUnified,
 		FitContent:     true,
 		Wrap:           true,
-		Font:           editor.Font{Size: 12},
+		Font:           editor.Font{Size: font},
 		LineHeight:     1.45,
 		Inline:         editor.DiffInlineNone,
 		Indicators:     editor.DiffClassic,

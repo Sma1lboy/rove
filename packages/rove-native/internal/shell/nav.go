@@ -77,7 +77,7 @@ func brandHead(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar
 	ui.Row().Style(
 		s.Width(s.Fill), s.Height(32), s.Padding(4, 16, 8, 16), s.Gap(8), s.Align(s.Center),
 	).DragWindow().Children(func() {
-		ui.Row().Style(s.Gap(func() float32 { return sz.Title() * 0.6 }), s.Align(s.Center)).Children(func() {
+		ui.Row().Style(s.Gap(func() float32 { return sz.Title() * 0.62 }), s.Align(s.Center)).Children(func() {
 			ui.Text("[").Style(wordmark(accent))
 			ui.Text("rove").Style(wordmark(ink))
 			ui.Text("]").Style(wordmark(accent))
