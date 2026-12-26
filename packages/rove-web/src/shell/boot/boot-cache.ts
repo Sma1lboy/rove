@@ -51,7 +51,10 @@ function validBoot(value: unknown): BootSnapshot | null {
   if (!isTasksPayload(boot.tasks) || !Array.isArray(boot.remote) || !boot.tabs || typeof boot.tabs !== "object") {
     return null
   }
-  return { tasks: boot.tasks, remote: boot.remote, tabs: boot.tabs }
+  const tabs = Object.fromEntries(
+    Object.entries(boot.tabs).map(([id, rows]) => [id, rows.map(({ updating: _, ...tab }) => tab)]),
+  )
+  return { tasks: boot.tasks, remote: boot.remote, tabs }
 }
 
 const plainSaid = (rows: readonly TaskRow[] | undefined): TaskRow[] | undefined =>

@@ -33,6 +33,7 @@ test("a conversation is created by its first message; a refusal keeps the words,
   const client = new BridgeClient("ws://test", "test")
   let refuse = true
   const request = vi.spyOn(client, "request").mockImplementation((async (op: string) => {
+    if (op === "task.tabs") return { tabs: [] }
     if (op !== "bots.chatNew") return { engines: [] }
     if (refuse) throw new Error("offline")
     return { taskId: "C1" }
