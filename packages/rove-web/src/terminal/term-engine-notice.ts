@@ -1,6 +1,6 @@
 import { createElement, useEffect, useRef } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
-import { isBot } from "../bots/bots.ts"
+import { chatsAsBot } from "../bots/bots.ts"
 import { usedBefore } from "../desktop/seen-version.ts"
 import type { AppModel } from "../model.ts"
 import { usePrefs } from "../settings/prefs.ts"
@@ -11,7 +11,7 @@ import { type TermEngine, useTermEngine } from "./term-engine.ts"
 const GHOSTTY_SINCE = "0.9.322"
 
 export const terminalSessionCount = (tasks: readonly Pick<TaskRow, "connector">[] | undefined): number | undefined =>
-  tasks?.filter((task) => !isBot(task)).length
+  tasks?.filter((task) => !chatsAsBot(task)).length
 
 export function shouldOpenTermEngineModal(
   owed: boolean,

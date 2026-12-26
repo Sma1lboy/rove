@@ -4,13 +4,27 @@ Right-click a bot in the sidebar (long-press on a phone) to rename it, put it aw
 
 ![A table of what Rename, Hide from sidebar and Delete bot each do to the sidebar row, the conversation, the check-ins and the home folder: rename keeps everything under a new name, hide keeps everything but stops the bot, delete ends the session and moves the home folder to the trash](assets/automation/bots-manage.svg)
 
-**Delete bot… ends the bot's session, its check-in, and every routine that delivers into its chat.** Its home folder is moved to a trash folder, not erased, so you can bring the bot back.
+**Delete bot… ends the bot's session, its other conversations, its check-in, and every routine that delivers into its chat.** Its home folder is moved to a trash folder, not erased, so you can bring the bot back.
 
 ## The row menu
 
-The menu has **Change look** (not on Rove), **Add to group**, **Save as role…** (keeps the bot's purpose text for [starting other bots](BOTS.md#reuse-a-purpose-as-your-own-role); not on Rove), **Rename**, **Pin**, **Copy session ID**, **Hide from sidebar**, and **Delete bot…**. In the terminal UI the menu is the same without **Change look**, **Add to group**, and **Save as role…**, and `d` on a bot's row asks to delete it.
+The menu has **New conversation**, **Change look** (not on Rove), **Add to group**, **Save as role…** (keeps the bot's purpose text for [starting other bots](BOTS.md#reuse-a-purpose-as-your-own-role); not on Rove), **Rename**, **Pin**, **Copy session ID**, **Hide from sidebar**, and **Delete bot…**. In the terminal UI the menu is the same without **Change look**, **Add to group**, and **Save as role…**, and `d` on a bot's row asks to delete it.
 
 A bot has no session actions: no new session or shell in its home, no engine hand-off, no editor. Change its engine and model from the **Engine and model** chip in Chat ([Headless engines and endpoints](BOTS-ENGINES.md#switch-engine-model-or-reset-chat)).
+
+## Several conversations with one bot
+
+**New conversation** in the row menu, or the button at the top of the bot's chat, opens another chat with the same bot. Nothing is created until you send the first message. It lists under the bot with the bot's face, and it has its own title, status and unread mark.
+
+- **Shared:** `SOUL.md`, `MEMORY.md`, the face, connectors, and the default engine and model. What the bot saves to memory in one conversation, it can read in the others.
+- **Separate:** the messages and the context. Conversations run at the same time, and one can use another engine or model.
+- **Main chat only:** check-ins, reminders of unfinished things, messages from connectors and routines.
+
+Turn on **Bring the main points of the main chat** to hand them over with your first message. Rename, pin, archive or remove a conversation from its own row. A bot opens one itself when a topic is long, unrelated or should go on beside the chat.
+
+```bash
+rove api bot-chat --id scout --title "Release plan" --prompt "Let's plan the next release here."
+```
 
 ## Rename
 
@@ -55,7 +69,7 @@ When Rove is updated, your bots move to the new version by themselves and keep t
 
 ## Hide
 
-**Hide from sidebar** archives the bot's session. The row goes, the bot stops, and its check-ins switch off. Nothing is deleted.
+**Hide from sidebar** archives the bot's session and its conversations. The row goes, the bot stops, and its check-ins switch off. Nothing is deleted.
 
 To bring it back, search for the bot's name and pick it. It continues the same conversation, and its check-ins come back on if they were on when you hid it.
 

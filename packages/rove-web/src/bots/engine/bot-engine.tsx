@@ -31,7 +31,10 @@ function magpieWhy(offer: MagpieOffer | undefined): string | undefined {
   return t(offer?.reason === "refused" ? "bots.magpieRefused" : "bots.magpieDown")
 }
 
-function botRows(offer: ReturnType<typeof useBotEngines>, runtime: ReturnType<typeof useBotRuntime>): PanelEngine[] {
+export function botRows(
+  offer: ReturnType<typeof useBotEngines>,
+  runtime: ReturnType<typeof useBotRuntime>,
+): PanelEngine[] {
   const { engines, magpie, effortLevels } = offer
   const current = runtime.engineId
   return runtime.engines.flatMap((e): PanelEngine[] => {

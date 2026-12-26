@@ -21,6 +21,11 @@ sidebar and greets the owner with no `send` from you. Returns `bot.id`, `home`, 
   `soul` is its whole SOUL.md, `routines` deliver into its chat, and `requires` stops the
   install with `BOT_REQUIREMENTS_MISSING` when a connector, mod or CLI is missing.
 
+One bot can hold several conversations at once, with the same purpose and memory and separate messages:
+`rove api bot-chat --id BOT --title "<topic>" --prompt-file -` opens one under the bot and sends its first
+message (`--bring` adds the main points of its main chat). Use it when the owner asks, or, as a bot, for a
+long, unrelated or parallel topic; never for what one reply settles.
+
 Are you a bot yourself? Follow the make-bot skill in your home: the owner approves the draft
 first and you pass `--gate g-N` (`BOT_NEEDS_OWNER_OK` without it).
 

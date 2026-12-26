@@ -39,7 +39,9 @@ const depthOf = (row: NavRow | undefined): number =>
     ? 0.5
     : row === undefined || row.kind === "project" || row.kind === "state"
       ? 0
-      : row.depth
+      : row.kind === "task" || row.kind === "pane" || row.kind === "round"
+        ? row.depth
+        : 1
 
 export function blockEnd(rows: readonly NavRow[], i: number): number {
   const depth = depthOf(rows[i])

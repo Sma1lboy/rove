@@ -1,8 +1,8 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { SendOrStop, chatMic, chatTool } from "@sma1lboy/rove-ui/chat-composer.tsx"
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react"
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react"
 import { flushSync } from "react-dom"
-import { isBot } from "../../bots/bots.ts"
+import { chatsAsBot } from "../../bots/bots.ts"
 import { BridgeRequestError } from "../../bridge.ts"
 import { t } from "../../i18n/index.ts"
 import { AskStack } from "../../inbox/gate-asks.tsx"
@@ -76,6 +76,7 @@ export function TermComposer({
   lead = false,
   terminal,
   stranded = false,
+  first,
 }: {
   model: AppModel
   taskId: string
@@ -86,16 +87,10 @@ export function TermComposer({
   lead?: boolean
   terminal?: TermHandle | null
   stranded?: boolean
+  first?: (prompt: string) => Promise<void>
 }) {
   const payload = useStore(model.tasks)
   const task = useRow(model, taskId)
-  const gates = useMemo(
-    () =>
-      (payload?.gates ?? []).filter(
-        (gate) => !isBot(task) || !gate.tabId || gate.tabId === tabId || gate.taskId !== taskId,
-      ),
-    [payload?.gates, task, taskId, tabId],
-  )
   const local = task !== undefined
   const key = draftKey(taskId, tabId)
   const readDraft = () => getDraft(key)
@@ -109,7 +104,7 @@ export function TermComposer({
     void stopTurn(model, taskId, tabId, sent.current)
   }
   const turn = task?.tabStatus?.[tabId]?.kind
-  const bot = isBot(task)
+  const bot = chatsAsBot(task)
   useHeadlessLive(model, taskId, tabId, !chat && bot)
   const live = useStore(headlessLive)[liveKey(taskId, tabId)]
   const queue = useQueue(model, taskId, tabId, task?.tabStatus?.[tabId], live?.ask != null)
@@ -226,12 +221,14 @@ export function TermComposer({
     let released = false
     submitting.current = true
     setBusy(true)
-    const uploaded = holdUploads(
-      key,
-      "tab.send",
-      { taskId, tabId, prompt: withRefs(badges.expand(draft).trim(), attachments).trim() },
-      uploading(),
-    )
+    const uploaded = first
+      ? () => {}
+      : holdUploads(
+          key,
+          "tab.send",
+          { taskId, tabId, prompt: withRefs(badges.expand(draft).trim(), attachments).trim() },
+          uploading(),
+        )
     try {
       const prompt = withRefs(badges.expand(draft).trim(), await ready()).trim()
       if (!prompt) return false
@@ -247,6 +244,11 @@ export function TermComposer({
         turn !== "needs-input" &&
         !payload?.gates?.some((gate) => gate.taskId === taskId && gate.status === "open")
       const terminalEngine = direct ? (tab.engineProtocol ?? task?.engine?.protocol ?? task?.engine?.id) : undefined
+      if (first) {
+        await first(prompt)
+        wipe()
+        return true
+      }
       const going = chat
         ? deliver(model, taskId, tabId, prompt, running && !live?.ask, { hold, ask: question })
         : sendFromBox<SendReply>(model.client, key, "tab.send", {
@@ -394,7 +396,7 @@ export function TermComposer({
       bar={
         chat
           ? {
-              start: <ModeChip model={model} task={task} tabId={tabId} />,
+              start: first ? undefined : <ModeChip model={model} task={task} tabId={tabId} />,
               end: (
                 <>
                   {!task.archived && <EngineChips model={model} task={task} tabId={tabId} />}
@@ -491,7 +493,7 @@ export function TermComposer({
         key={taskId}
         model={model}
         taskId={taskId}
-        gates={gates}
+        gates={first ? [] : (payload?.gates ?? [])}
         chat={chat === true}
         together={bot}
         stack={stack}

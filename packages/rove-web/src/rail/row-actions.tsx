@@ -6,7 +6,7 @@ import { inviteBot } from "../bots/bot-group-dialog.tsx"
 import { canGroup } from "../bots/bot-groups.ts"
 import { openBotLook } from "../bots/bot-look.tsx"
 import { openSaveRole } from "../bots/bot-roles.tsx"
-import { isBot, isRoveBot } from "../bots/bots.ts"
+import { isBot, isConversation, isRoveBot } from "../bots/bots.ts"
 import { startConversation } from "../bots/conversations/conversations.ts"
 import { openChangeEngine } from "../engine-pick/session-engine.tsx"
 import { t } from "../i18n/index.ts"
@@ -44,6 +44,7 @@ import {
   tuckRare,
 } from "../ui.ts"
 import { ChoiceDialog, ConfirmDialog, TextDialog } from "../ui/controls/dialogs.tsx"
+import { copy } from "../ui/copy-text.ts"
 import { toggleMoveMode } from "./move-mode.ts"
 import { isNoProject } from "./rail.ts"
 
@@ -51,19 +52,6 @@ const bound = (binding: string): Pick<MenuItem, "binding" | "key"> => ({
   binding,
   key: legendCap(binding) ?? undefined,
 })
-
-export async function copy(text: string | null | undefined, what: string): Promise<void> {
-  if (!text) {
-    toast(t("menu.nothingToCopy", { what }), "error")
-    return
-  }
-  try {
-    await navigator.clipboard.writeText(text)
-    toast(t("menu.copied", { text }))
-  } catch {
-    toast(t("menu.copyFailed"), "error")
-  }
-}
 
 export interface ProjectInfo {
   readonly label: string
@@ -193,24 +181,28 @@ const copyPath = (model: AppModel, task: TaskRow, what: string): void =>
     .then((res) => copy(res.task.worktreePath, what))
     .catch((e) => toast(requestErrorText(e), "error"))
 
+const copyIdItem = (task: TaskRow): MenuItem => ({
+  label: tc("tasks", "menu.copyId"),
+  section: "copy",
+  run: () => void copy(task.id, t("menu.what.id")),
+})
+const newConversationItem = (model: AppModel, task: TaskRow): MenuItem => ({
+  label: t("bots.newConversation"),
+  section: "open",
+  run: () => startConversation(model, task),
+})
+
 export function botManagementItems(model: AppModel, task: TaskRow): MenuItem[] {
-  const items: MenuItem[] = []
-  if (!task.machine)
-    items.push({ label: t("bots.newConversation"), section: "open", run: () => startConversation(model, task) })
+  const items: MenuItem[] = task.machine ? [] : [newConversationItem(model, task)]
   if (!isRoveBot(task)) items.push({ label: t("bots.faceEdit"), section: "edit", run: () => openBotLook(model, task) })
   if (canGroup(task)) items.push({ label: t("bots.addToGroup"), section: "edit", run: () => inviteBot(model, task) })
   if (!isRoveBot(task) && !task.machine)
     items.push({ label: t("bots.roleSave"), section: "edit", run: () => openSaveRole(model, task) })
-  items.push(
-    renameItem(model, task),
-    pinItem(model, task),
-    { label: tc("tasks", "menu.copyId"), section: "copy", run: () => void copy(task.id, t("menu.what.id")) },
-    {
-      label: tc("tasks", task.archived ? "menu.showBot" : "menu.hideBot"),
-      section: "danger",
-      run: () => void archiveFlow(model, task, "archive.botHidden"),
-    },
-  )
+  items.push(renameItem(model, task), pinItem(model, task), copyIdItem(task), {
+    label: tc("tasks", task.archived ? "menu.showBot" : "menu.hideBot"),
+    section: "danger",
+    run: () => void archiveFlow(model, task, "archive.botHidden"),
+  })
   return items
 }
 
@@ -238,15 +230,6 @@ function botMenu(model: AppModel, task: TaskRow): MenuItem[] {
         ),
     })
   return items
-}
-
-export function conversationMenu(model: AppModel, task: TaskRow, tab: TabRow): MenuItem[] {
-  const soon = () => toast(t("bots.newConversation"))
-  return [
-    { label: t("bots.newConversation"), section: "open", run: () => startConversation(model, task) },
-    { label: tc("tasks", "menu.rename"), section: "edit", run: soon },
-    { label: t("bots.conversationArchive"), section: "danger", run: () => void model.closeTab(task.id, tab.id) },
-  ]
 }
 
 function tabMenuItems(model: AppModel, task: TaskRow, tab: TabRow): MenuItem[] {
@@ -493,6 +476,17 @@ export function sessionTabMenu(model: AppModel, task: TaskRow, tab: TabRow, phon
 export function taskMenu(model: AppModel, task: TaskRow, tab: TabRow | null): MenuItem[] {
   const items = tab ? tabMenuItems(model, task, tab) : []
   if (isBot(task)) return [...items, ...botMenu(model, task)]
+  if (isConversation(task)) {
+    const ends = gitAndTailMenuItems(model, task).filter((item) => item.section === "danger")
+    return [
+      ...items,
+      newConversationItem(model, task),
+      renameItem(model, task),
+      pinItem(model, task),
+      copyIdItem(task),
+      ...ends,
+    ]
+  }
   const local = !task.machine
   return [
     ...items,

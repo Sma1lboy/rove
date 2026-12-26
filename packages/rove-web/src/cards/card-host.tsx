@@ -1,7 +1,7 @@
 import type { DraftVia } from "@sma1lboy/rove-core/cards/cards.ts"
 import { type ReactNode, createContext, useContext, useEffect, useMemo, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
-import { botTab, isBot } from "../bots/bots.ts"
+import { botTab, chatsAsBot } from "../bots/bots.ts"
 import { botFaces } from "../bots/face/face-cache.ts"
 import type { Probe } from "../connectors/connectors-github.ts"
 import { requestRemembered } from "../lib/remembered.ts"
@@ -27,7 +27,7 @@ export function CardHostFor({
   tabId,
   children,
 }: { model: AppModel; task: TaskRow; tabId: string | undefined; children: ReactNode }) {
-  const bot = isBot(task)
+  const bot = chatsAsBot(task)
   const off = useStore(botFaces)[task.id]?.off
   const [on, setOn] = useState<readonly string[]>([])
   useEffect(() => {

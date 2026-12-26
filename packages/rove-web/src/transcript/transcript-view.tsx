@@ -6,7 +6,7 @@ import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotHello } from "../bots/bot-hello.tsx"
-import { isBot, quietTurns } from "../bots/bots.ts"
+import { chatsAsBot, quietTurns } from "../bots/bots.ts"
 import { CardHostFor, CardOpen } from "../cards/card-host.tsx"
 import { byHand } from "../files/cut-short.ts"
 import { t, useLocale } from "../i18n/index.ts"
@@ -81,7 +81,7 @@ export function TranscriptView({
   const locale = useLocale()
   const past = useStore(earlierChat)
   const session = !tab && past?.taskId === task.id ? past.sessionId : undefined
-  const loader = useTranscript(model, task.id, active, isBot(task), tab, session)
+  const loader = useTranscript(model, task.id, active, chatsAsBot(task), tab, session)
   useChatPending(task.id, loader.state.kind === "loading")
   const loadedHere = useRef(loader.state.kind === "loading")
   if (loader.state.kind === "loading") loadedHere.current = true
@@ -97,7 +97,7 @@ export function TranscriptView({
     tabs[task.id]?.some((row) => row.id === (tab ?? engineTab) && row.engineAlive === false),
   )
   const opening = task.rowStatus?.kind === "needs-input" || engineGone ? undefined : opened
-  const fresh = isBot(task) || wentBack
+  const fresh = chatsAsBot(task) || wentBack
   const first =
     loader.state.kind === "terminal" &&
     !fresh &&
@@ -241,7 +241,7 @@ export function TranscriptView({
     return () => clearTimeout(timer)
   }, [flash])
 
-  const day = isBot(task)
+  const day = chatsAsBot(task)
   const ownTab = session ? undefined : (tab ?? engineTab)
   const { rewind, rows: rewound } = useRewinds({
     model,
@@ -352,7 +352,7 @@ export function TranscriptView({
           className={s.CHAT}
           data-tp-part="transcript"
           data-live={live || undefined}
-          data-bot={isBot(task) || undefined}
+          data-bot={chatsAsBot(task) || undefined}
           aria-busy={state.kind === "loading" || undefined}
         >
           {early ?? (

@@ -14,13 +14,12 @@ export const en = {
   resumeConfirm: "Resume",
   resumed: "Resumed on {engine}",
   newConversation: "New conversation",
-  conversationKind: "Conversation",
   conversationBack: "Back to the main chat with {name}",
   conversationHello: "New conversation with {name}",
   conversationNote: "Same personality and memory as the main chat, with its own context.",
   conversationBring: "Bring the main points of the main chat",
   conversationFirst: "What do you want to talk about?",
-  conversationArchive: "Archive conversation",
+  conversationEngine: "Use for this conversation",
 }
 
 export const zh: typeof en = {
@@ -38,11 +37,10 @@ export const zh: typeof en = {
   resumeConfirm: "恢复",
   resumed: "已在 {engine} 上恢复",
   newConversation: "新对话",
-  conversationKind: "对话",
   conversationBack: "回到和 {name} 的主聊天",
   conversationHello: "和 {name} 开一个新对话",
   conversationNote: "性格和记忆跟主聊天一样，上下文分开。",
   conversationBring: "带上主聊天的要点",
   conversationFirst: "想聊什么？",
-  conversationArchive: "归档对话",
+  conversationEngine: "用于这个对话",
 }

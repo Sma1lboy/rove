@@ -25,12 +25,14 @@ import {
 import { BotPanel } from "./bot-panel.tsx"
 import { nextBotReply } from "./bot-replies.ts"
 import { botMood, botNeedsCount, botStateLabel, poseOf } from "./bots.ts"
-import { startConversation } from "./conversations/conversations.ts"
+import { mainChatOf, startConversation } from "./conversations/conversations.ts"
 
-export function PhoneBotHead({ model, task, title }: { model: AppModel; task: TaskRow; title?: string | undefined }) {
+export function PhoneBotHead(props: { model: AppModel; task: TaskRow; title?: string | undefined }) {
+  const { model, title } = props
   const [open, setOpen] = useState(false)
   const dialogOpen = useStore(dialog) !== null
   const payload = useStore(model.tasks)
+  const task = mainChatOf(payload?.tasks ?? [], props.task) ?? props.task
   const asks = title ? 0 : botNeedsCount(task, payload?.tasks ?? [], payload?.gates)
   const mood = title ? "idle" : botMood(task, asks)
   const state = botStateLabel(task, asks)

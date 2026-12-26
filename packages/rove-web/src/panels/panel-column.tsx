@@ -2,7 +2,8 @@ import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { iconButton } from "@sma1lboy/rove-ui/recipes.ts"
 import { type ComponentProps, type PointerEvent, type RefObject, Suspense, useRef } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
-import { botTab, isBot } from "../bots/bots.ts"
+import { botTab, chatsAsBot } from "../bots/bots.ts"
+import { mainChatOf } from "../bots/conversations/conversations.ts"
 import {
   type BrowserColumn,
   browserUrl,
@@ -96,7 +97,7 @@ function WindowButtons({ taskId, kind, expand }: { taskId: string; kind: PanelKi
 
 function ChatComposer({ model, taskId }: { model: AppModel; taskId: string }) {
   const engineTab = useEngineTab(model, taskId)
-  const bot = isBot(useStore(model.tasks)?.tasks.find((row) => row.id === taskId))
+  const bot = chatsAsBot(useStore(model.tasks)?.tasks.find((row) => row.id === taskId))
   const tabId = engineTab ?? (bot ? botTab([]) : undefined)
   return tabId ? (
     <TermComposer key={`${taskId}/${tabId}`} model={model} taskId={taskId} tabId={tabId} inPackage={{}} chat />
@@ -235,6 +236,7 @@ export function ColumnView({
   hidden?: boolean
 }) {
   const pack = useActiveThemePackage()
+  const payload = useStore(model.tasks)
   const mode = useMode()
   const withStrip = column.kind === "diff" && (narrow || !filesOpen)
   const defaultBody =
@@ -249,7 +251,7 @@ export function ColumnView({
           {column.kind === "chat" && <TranscriptView model={model} task={task} active />}
           {column.kind === "chat" && !narrow && <ChatComposer model={model} taskId={task.id} />}
           {column.kind === "quota" && <ContextView model={model} task={task} active />}
-          {column.kind === "bot" && <BotPanel model={model} task={task} />}
+          {column.kind === "bot" && <BotPanel model={model} task={mainChatOf(payload?.tasks ?? [], task) ?? task} />}
           {withStrip && !narrow && <PrStrip model={model} task={task} why />}
           {column.kind === "diff" && hasNoRepo(task) && <p className={PLACEHOLDER_LINE}>{t("panel.noRepo")}</p>}
           {column.kind === "diff" && !hasNoRepo(task) && (

@@ -1,6 +1,6 @@
 import { prMatches } from "@sma1lboy/rove-core/lib/pure/pr/pr-query.ts"
 import type { TaskRow, TasksPayload } from "rove-bridge/protocol"
-import { isBot } from "../bots/bots.ts"
+import { chatsAsBot } from "../bots/bots.ts"
 import type { Hit, Reply } from "../lib/search-hits.ts"
 import { repoKey } from "../mods/pages-kit.ts"
 import { isNoProject } from "../rail/rail.ts"
@@ -54,7 +54,7 @@ export function sessionRepos(payload: TasksPayload | null | undefined): string[]
   const seen = new Set<string>()
   const out: string[] = []
   for (const task of [...(payload?.tasks ?? []), ...(payload?.archived ?? [])]) {
-    if (task.routine || isNoProject(task) || isBot(task) || task.repo.startsWith("ssh://")) continue
+    if (task.routine || isNoProject(task) || chatsAsBot(task) || task.repo.startsWith("ssh://")) continue
     const key = repoKey(task.repo)
     if (seen.has(key)) continue
     seen.add(key)

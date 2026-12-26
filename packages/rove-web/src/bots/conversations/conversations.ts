@@ -1,68 +1,53 @@
-import type { TabRow, TaskRow } from "rove-bridge/protocol"
+import type { TaskRow } from "rove-bridge/protocol"
 import type { AppModel } from "../../model.ts"
-import { type NavRow, tabLabel } from "../../rail/rail.ts"
 import { enterWorkspace } from "../../shell/layout.ts"
 import { createStore } from "../../store.ts"
-import { botTab, isBot } from "../bots.ts"
+import { deliver } from "../../transcript/outbox-store.ts"
+import { isBot, isConversation } from "../bots.ts"
 
-export type ConversationRow = Extract<NavRow, { kind: "conversation" }>
-
-export const newConversation = createStore<string | null>(null)
-export const DRAFT_TAB = "new-conversation"
-
-export function conversationTabs(task: TaskRow, tabs: readonly TabRow[] = []): readonly TabRow[] {
-  if (!isBot(task)) return []
-  const main = botTab(tabs)
-  return tabs.filter((tab) => tab.kind === "engine" && tab.id !== main)
+export interface ConversationPins {
+  readonly engine: string
+  readonly model?: string
+  readonly effort?: string
 }
 
-export function openConversation(model: AppModel, taskId: string, tabId: string): void {
-  newConversation.set(null)
-  model.select(taskId, tabId)
-  enterWorkspace()
+export const DRAFT_TAB = "new-conversation"
+export const newConversation = createStore<string | null>(null)
+export const draftPins = createStore<ConversationPins | null>(null)
+
+export function mainChatOf(tasks: readonly TaskRow[], task: TaskRow): TaskRow | undefined {
+  return isConversation(task) ? tasks.find((row) => row.id === task.parentTaskId && isBot(row)) : undefined
 }
 
 export function openMainChat(model: AppModel, task: TaskRow): void {
-  openConversation(model, task.id, botTab(model.tabs.get()[task.id] ?? []))
+  newConversation.set(null)
+  model.select(task.id)
+  enterWorkspace()
 }
 
 export function startConversation(model: AppModel, task: TaskRow): void {
-  openMainChat(model, task)
-  newConversation.set(task.id)
+  const main = mainChatOf(model.tasks.get()?.tasks ?? [], task) ?? task
+  openMainChat(model, main)
+  draftPins.set(null)
+  newConversation.set(main.id)
 }
 
-const lastMoved = (task: TaskRow): number => task.rowStatus?.since ?? 0
+const TITLE_MAX = 48
+export function conversationTitle(prompt: string): string {
+  const chars = [...(prompt.split("\n").find((line) => line.trim()) ?? "").trim()]
+  return chars.length > TITLE_MAX ? `${chars.slice(0, TITLE_MAX).join("").trimEnd()}…` : chars.join("")
+}
 
-export function withConversations(
-  rows: readonly NavRow[],
-  tabs: Readonly<Record<string, readonly TabRow[]>>,
-): readonly NavRow[] {
-  const out: NavRow[] = []
-  for (let i = 0; i < rows.length; i++) {
-    const row = rows[i] as NavRow
-    out.push(row)
-    if (row.kind !== "task" || !isBot(row.task) || row.fold?.collapsed) continue
-    const depth = row.depth + 1
-    const waiting = conversationTabs(row.task, tabs[row.task.id]).map(
-      (tab): ConversationRow => ({
-        id: `~conversation:${row.task.id}:${tab.id}`,
-        kind: "conversation",
-        task: row.task,
-        tab,
-        label: tabLabel(tab),
-        depth,
-        ...(row.machine === undefined ? {} : { machine: row.machine }),
-      }),
-    )
-    waiting.sort((a, b) => (b.tab.status?.since ?? 0) - (a.tab.status?.since ?? 0))
-    for (let next = rows[i + 1]; next && "depth" in next && next.depth > row.depth; next = rows[i + 1]) {
-      if (next.kind === "task" && next.depth === depth && !next.task.pinned)
-        while (waiting[0] && (waiting[0].tab.status?.since ?? 0) >= lastMoved(next.task))
-          out.push(waiting.shift() as ConversationRow)
-      out.push(next)
-      i++
-    }
-    out.push(...waiting)
+export async function sendFirst(model: AppModel, bot: TaskRow, prompt: string, bring: boolean): Promise<void> {
+  const { taskId } = await model.client.request<{ taskId: string }>("bots.chatNew" as never, {
+    taskId: bot.id,
+    title: conversationTitle(prompt),
+    ...(bring ? { bring } : {}),
+    ...draftPins.get(),
+  })
+  if (newConversation.get() === bot.id) {
+    model.select(taskId)
+    newConversation.set(null)
   }
-  return out
+  void deliver(model, taskId, "tab-1", prompt, false).catch(() => {})
 }

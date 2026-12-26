@@ -3,7 +3,7 @@ import { FORM_HEIGHT } from "@sma1lboy/rove-ui/recipes.ts"
 import { type ReactNode, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { pickBotModel, useBotRuntime } from "../bots/bot-model.ts"
-import { isBot } from "../bots/bots.ts"
+import { chatsAsBot } from "../bots/bots.ts"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { EngineFailure, type StartFailure } from "../terminal/failure/engine-failure.tsx"
@@ -86,7 +86,7 @@ export function FailedTurn(props: {
           : t(lost ? "transcript.turnFailedPick" : "transcript.turnFailedNext")}
       </p>
       <div className={b.BOT_FAILED_ACTS}>
-        {isBot(task) && picks.length > 0 && (
+        {chatsAsBot(task) && picks.length > 0 && (
           <Select
             label={t("chatbar.model")}
             value={runtime.selectedModelId}

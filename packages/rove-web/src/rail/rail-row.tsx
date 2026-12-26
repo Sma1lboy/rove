@@ -11,7 +11,8 @@ import type { MouseEvent, ReactNode } from "react"
 import { memo } from "react"
 import type { RowStatus, TabRow, TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "../bot-avatar.tsx"
-import { type BotLine, botLine, botPose, freshBots, isBot } from "../bots/bots.ts"
+import { type BotLine, botLine, botPose, freshBots, isBot, isConversation } from "../bots/bots.ts"
+import { ConversationFace } from "../bots/conversations/conversation-head.tsx"
 import { t, useLocale } from "../i18n/index.ts"
 import { BotAsks } from "../inbox/bot-asks.tsx"
 import { todoCount } from "../kanban/task-todos.ts"
@@ -50,7 +51,7 @@ import { useRowTip } from "./row-tip.tsx"
 import { RowTokens } from "./row-tokens.tsx"
 
 export interface RailRowProps {
-  row: Exclude<NavRow, { kind: "pane" | "round" | "conversation" }>
+  row: Exclude<NavRow, { kind: "pane" | "round" }>
   guides?: readonly TreeGuide[]
   repo?: string
   cloud: string | null
@@ -265,7 +266,8 @@ function RailRowInner(props: RailRowProps) {
           className={fresh ? `${BOT_AVATAR_ROW} ${BOT_AVATAR_LAND}` : BOT_AVATAR_ROW}
         />
       )}
-      {!bot && markStyle !== "dots" && (
+      {isConversation(task) && <ConversationFace task={task} />}
+      {!bot && !isConversation(task) && markStyle !== "dots" && (
         <EngineIcon
           icon={props.engineIcon}
           name={task.engine?.name}

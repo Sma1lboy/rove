@@ -4,7 +4,7 @@ import { prMatches } from "@sma1lboy/rove-core/lib/pure/pr/pr-query.ts"
 import { mergedProjectLabel, repoFolder } from "@sma1lboy/rove-core/lib/pure/repo-label.ts"
 import { isUngrouped } from "@sma1lboy/rove-core/types/task-scratch.ts"
 import type { TabRow, TaskRow } from "rove-bridge/protocol"
-import { isBot } from "../bots/bots.ts"
+import { chatsAsBot, isBot, isConversation } from "../bots/bots.ts"
 import { t } from "../i18n/index.ts"
 import { attemptLabels, roundKey, roundTitle, roundsAmong } from "./rail-rounds.ts"
 import type { RailState } from "./rail-states.ts"
@@ -67,14 +67,6 @@ export type NavRow =
     })
   | (Remote & {
       readonly id: string
-      readonly kind: "conversation"
-      readonly task: TaskRow
-      readonly tab: TabRow
-      readonly label: string
-      readonly depth: number
-    })
-  | (Remote & {
-      readonly id: string
       readonly kind: "pane"
       readonly task: TaskRow
       readonly tab: TabRow
@@ -132,7 +124,7 @@ export const BOTS_KEY = "~bots"
 export const isNoProject = (task: TaskRow): boolean => isUngrouped(task)
 
 export const projectName = (task: Pick<TaskRow, "repo" | "connector">): string =>
-  isBot(task) ? t("bots.group") : repoFolder(task.repo)
+  chatsAsBot(task) ? t("bots.group") : repoFolder(task.repo)
 
 export function childrenFixed(sorted: readonly TaskRow[]): TaskRow[] {
   const ids = new Set(sorted.map((task) => task.id))
@@ -198,6 +190,13 @@ export function indexChildren(groups: readonly ProjectGroup[]): {
     if (siblings) siblings.push(task)
     else children.set(parent, [task])
   }
+  for (const [parent, kids] of children) {
+    if (kids.some(isConversation))
+      children.set(
+        parent,
+        [...kids].sort((a, b) => tier(a) - tier(b)),
+      )
+  }
   return { children, nested }
 }
 
@@ -247,7 +246,10 @@ export function navRows(
       const remote: Remote = task.machine ? { machine: task.machine.id } : {}
       const kids = children.get(task.id)
       const ids = kids ? descendantIds(children, task.id) : []
-      const folded = kids !== undefined && q === "" && isFolded(task.id, kids.length, ids, fold)
+      const folded =
+        kids !== undefined &&
+        q === "" &&
+        isFolded(task.id, kids.filter((kid) => !isConversation(kid)).length, ids, fold)
       out.push({
         id: task.id,
         kind: "task",
@@ -439,14 +441,15 @@ export function tabLabel(tab: TabRow): string {
 
 export type TaskNavRow = Extract<NavRow, { kind: "task" }>
 
-const bodyDepth = (row: NavRow): number => (row.kind === "project" || row.kind === "state" ? 0 : row.depth)
+const bodyDepth = (row: NavRow): number =>
+  row.kind === "task" || row.kind === "pane" || row.kind === "round" ? row.depth : 0
 
 function peekRows(body: readonly NavRow[], keep: (row: TaskNavRow) => boolean): NavRow[] {
   const kept = new Set<NavRow>()
   let taskKept = false
   for (const row of body) {
     if (row.kind === "task") taskKept = keep(row)
-    if ((row.kind === "task" || row.kind === "pane" || row.kind === "conversation") && taskKept) kept.add(row)
+    if ((row.kind === "task" || row.kind === "pane") && taskKept) kept.add(row)
   }
   body.forEach((row, i) => {
     if (row.kind !== "round") return

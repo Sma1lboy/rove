@@ -1,6 +1,6 @@
 import { CTRL_HOLD_THRESHOLD_MS } from "@sma1lboy/rove-client/keys/ctrl-hold.ts"
 import { useEffect } from "react"
-import { isBot } from "../bots/bots.ts"
+import { chatsAsBot } from "../bots/bots.ts"
 import { MAC_DESKTOP } from "../browser/desktop-browser.ts"
 import { searchAsked } from "../files/search-asked.ts"
 import { t } from "../i18n/index.ts"
@@ -44,7 +44,7 @@ const selectedTask = (model: AppModel) => {
 
 const forkable = (model: AppModel) => {
   const task = selectedTask(model)
-  return task && !task.machine && !isBot(task) ? task : null
+  return task && !task.machine && !chatsAsBot(task) ? task : null
 }
 
 const unsplit = (model: AppModel): boolean => {
@@ -81,7 +81,7 @@ export const ACTIONS: readonly PrefixAction[] = [
     id: "chat.fork.new",
     live: (m) => {
       const task = selectedTask(m)
-      return !!task && !isBot(task) && canFork(task)
+      return !!task && !chatsAsBot(task) && canFork(task)
     },
     run: (model) => {
       const task = selectedTask(model)
@@ -174,10 +174,10 @@ export const ACTIONS: readonly PrefixAction[] = [
   },
   {
     id: "task.openEditor",
-    live: (m) => !!aimedTask(m) && !isBot(aimedTask(m)),
+    live: (m) => !!aimedTask(m) && !chatsAsBot(aimedTask(m)),
     run: (model) => {
       const task = aimedTask(model)
-      if (task && !isBot(task)) void openEditorFlow(model, task)
+      if (task && !chatsAsBot(task)) void openEditorFlow(model, task)
     },
   },
 ]

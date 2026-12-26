@@ -12,7 +12,7 @@ import {
 import { useEffect, useRef } from "react"
 import type { TabRow, TaskRow } from "rove-bridge/protocol"
 import { botNoticeTab, newBotReplies, openNotice } from "../bots/bot-notice.ts"
-import { isBot } from "../bots/bots.ts"
+import { chatsAsBot } from "../bots/bots.ts"
 import { t } from "../i18n/index.ts"
 import { everyRow } from "../lib/every-row.ts"
 import type { AppModel } from "../model.ts"
@@ -121,7 +121,7 @@ export function useCrossTaskNotices(model: AppModel): void {
             task,
             kind,
             state,
-            ask?.tabId ?? (isBot(task) ? botNoticeTab(task, model.tabs.get()[key]) : undefined),
+            ask?.tabId ?? (chatsAsBot(task) ? botNoticeTab(task, model.tabs.get()[key]) : undefined),
           )
         }
         const silent = silentAlert(alert, task.dispatcherTaskId !== undefined)

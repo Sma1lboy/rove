@@ -4,8 +4,7 @@ import { useCallback, useMemo, useRef } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { newGroup } from "../bots/bot-group-dialog.tsx"
 import { openNewBot } from "../bots/bots-dialog.tsx"
-import { isBot } from "../bots/bots.ts"
-import { openMainChat, withConversations } from "../bots/conversations/conversations.ts"
+import { chatsAsBot, isBot } from "../bots/bots.ts"
 import { t } from "../i18n/index.ts"
 import { isInboxGroup } from "../inbox/inbox-helpers.ts"
 import type { useMachines } from "../machines/machines-view.tsx"
@@ -77,7 +76,7 @@ export function buildRailModel(args: {
   const rows = filters.search.active
     ? built.rows
     : foldProjects(
-        withPanes(withConversations(built.rows, tabs), tabs),
+        withPanes(built.rows, tabs),
         filters.collapsed,
         args.peekFolded ? keepsUnderFold(byId, args.openId) : undefined,
       )
@@ -161,18 +160,17 @@ export function useRailRowHandlers(latest: {
         if (row.kind === "task" && e && pickClick(e, row.id, cur.rows, cur.activeTaskId)) return
         cur.keys.setCursor(row.id)
         if (row.kind === "project" || row.kind === "state") cur.filters.toggleProject(row.id)
-        if (row.kind === "task" && isBot(row.task)) openMainChat(cur.model, row.task)
-        else if (row.kind === "task") openTaskRow(cur.model, row.task.id)
+        if (row.kind === "task") openTaskRow(cur.model, row.task.id)
       },
       onWarm: () => {
         const cur = latestRef.current
         const row = cur.rowsById.get(rowId)
-        if (row?.kind === "task") warmTranscript(cur.model, row.task.id, { bot: isBot(row.task) })
+        if (row?.kind === "task") warmTranscript(cur.model, row.task.id, { bot: chatsAsBot(row.task) })
       },
       onWarmNow: () => {
         const cur = latestRef.current
         const row = cur.rowsById.get(rowId)
-        if (row?.kind === "task") warmTranscript(cur.model, row.task.id, { immediate: true, bot: isBot(row.task) })
+        if (row?.kind === "task") warmTranscript(cur.model, row.task.id, { immediate: true, bot: chatsAsBot(row.task) })
       },
       onWarmCancel: () => {
         const cur = latestRef.current

@@ -2,7 +2,7 @@ import type { ScreenBlock } from "@sma1lboy/rove-core/types/screen-chat.ts"
 import type { ReactNode } from "react"
 import { useCallback, useEffect, useMemo } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
-import { botTab, isBot } from "../bots/bots.ts"
+import { botTab, chatsAsBot } from "../bots/bots.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import { requestErrorText } from "../lib/request-error.ts"
 import type { AppModel } from "../model.ts"
@@ -267,7 +267,7 @@ export function useLiveChat(o: {
   }, [said, step, task.id])
   const lastEntry = entries.at(-1)
   const savedError = lastEntry?.role === "system" ? lastEntry.text : undefined
-  const sendTab = engineTab ?? (isBot(task) ? botTab([]) : null)
+  const sendTab = engineTab ?? (chatsAsBot(task) ? botTab([]) : null)
   const dead = useStore(model.tabs)[task.id]?.find((row) => row.id === sendTab)?.engineAlive === false
   if (headless && engineTab) {
     return buildHeadlessResult({

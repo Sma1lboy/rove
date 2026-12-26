@@ -52,19 +52,53 @@
           "alive": true,
           "restored": false,
           "tracked": true
-        },
-        "tab-2": {
-          "kind": "idle",
-          "state": "turn_complete",
-          "since": {
-            "$ago_min": 1440,
-            "$as": "ms"
-          },
-          "alive": true,
-          "restored": false,
-          "tracked": true
-        },
-        "tab-3": {
+        }
+      },
+      "prChip": null,
+      "prChipStale": false,
+      "connector": "bot",
+      "botSaid": {
+        "text": "The refund webhook test is flaky because two retries share one idempotency key."
+      }
+    },
+    {
+      "kind": "task",
+      "status": "in_progress",
+      "repo": "/Users/demo/.rove/bots/alfred",
+      "deleting": false,
+      "pr": null,
+      "report": null,
+      "branch": "",
+      "rank": 0,
+      "order": 0,
+      "engine": {
+        "id": "claude",
+        "name": "Claude",
+        "protocol": "claude"
+      },
+      "prChip": null,
+      "id": "C-WORKSPACES",
+      "title": "Shared workspaces",
+      "label": "Shared workspaces",
+      "pinned": false,
+      "connector": "bot-chat",
+      "parentTaskId": "B-ALFRED",
+      "createdAt": {
+        "$ago_min": 90
+      },
+      "updatedAt": {
+        "$ago_min": 2
+      },
+      "rowStatus": {
+        "kind": "running",
+        "state": "running",
+        "since": {
+          "$ago_min": 2,
+          "$as": "ms"
+        }
+      },
+      "tabStatus": {
+        "tab-1": {
           "kind": "running",
           "state": "running",
           "since": {
@@ -74,8 +108,48 @@
           "alive": true,
           "restored": false,
           "tracked": true
-        },
-        "tab-4": {
+        }
+      },
+      "activity": null
+    },
+    {
+      "kind": "task",
+      "status": "in_progress",
+      "repo": "/Users/demo/.rove/bots/alfred",
+      "deleting": false,
+      "pr": null,
+      "report": null,
+      "branch": "",
+      "rank": 0,
+      "order": 0,
+      "engine": {
+        "id": "claude",
+        "name": "Claude",
+        "protocol": "claude"
+      },
+      "prChip": null,
+      "id": "C-STRIPE",
+      "title": "Stripe or Adyen fees",
+      "label": "Stripe or Adyen fees",
+      "pinned": false,
+      "connector": "bot-chat",
+      "parentTaskId": "B-ALFRED",
+      "createdAt": {
+        "$ago_min": 90
+      },
+      "updatedAt": {
+        "$ago_min": 20
+      },
+      "rowStatus": {
+        "kind": "unseen",
+        "state": "turn_complete",
+        "since": {
+          "$ago_min": 20,
+          "$as": "ms"
+        }
+      },
+      "tabStatus": {
+        "tab-1": {
           "kind": "unseen",
           "state": "turn_complete",
           "since": {
@@ -87,12 +161,7 @@
           "tracked": true
         }
       },
-      "prChip": null,
-      "prChipStale": false,
-      "connector": "bot",
-      "botSaid": {
-        "text": "The refund webhook test is flaky because two retries share one idempotency key."
-      }
+      "activity": null
     },
     {
       "id": "B-MOMO",
@@ -606,60 +675,7 @@
           "engineProtocol": "claude",
           "alive": true,
           "engineAlive": true,
-          "conversation": null,
-          "status": {
-            "kind": "idle",
-            "state": "turn_complete",
-            "since": {
-              "$ago_min": 1440,
-              "$as": "ms"
-            },
-            "alive": true,
-            "restored": false,
-            "tracked": true
-          }
-        },
-        {
-          "id": "tab-3",
-          "kind": "engine",
-          "title": "Shared workspaces",
-          "engineName": "Claude",
-          "engineProtocol": "claude",
-          "alive": true,
-          "engineAlive": true,
-          "conversation": null,
-          "status": {
-            "kind": "running",
-            "state": "running",
-            "since": {
-              "$ago_min": 2,
-              "$as": "ms"
-            },
-            "alive": true,
-            "restored": false,
-            "tracked": true
-          }
-        },
-        {
-          "id": "tab-4",
-          "kind": "engine",
-          "title": "Stripe or Adyen fees",
-          "engineName": "Claude",
-          "engineProtocol": "claude",
-          "alive": true,
-          "engineAlive": true,
-          "conversation": null,
-          "status": {
-            "kind": "unseen",
-            "state": "turn_complete",
-            "since": {
-              "$ago_min": 20,
-              "$as": "ms"
-            },
-            "alive": true,
-            "restored": false,
-            "tracked": true
-          }
+          "conversation": null
         }
       ]
     },
@@ -760,6 +776,79 @@
             "restored": false,
             "tracked": true
           }
+        }
+      ]
+    },
+    "C-WORKSPACES": {
+      "tabs": [
+        {
+          "id": "tab-1",
+          "kind": "engine",
+          "title": null,
+          "engineName": "Claude",
+          "engineProtocol": "claude",
+          "alive": true,
+          "engineAlive": true,
+          "conversation": null,
+          "status": {
+            "kind": "running",
+            "state": "running",
+            "since": {
+              "$ago_min": 2,
+              "$as": "ms"
+            },
+            "alive": true,
+            "restored": false,
+            "tracked": true
+          }
+        }
+      ]
+    },
+    "C-STRIPE": {
+      "tabs": [
+        {
+          "id": "tab-1",
+          "kind": "engine",
+          "title": null,
+          "engineName": "Claude",
+          "engineProtocol": "claude",
+          "alive": true,
+          "engineAlive": true,
+          "conversation": null,
+          "status": {
+            "kind": "unseen",
+            "state": "turn_complete",
+            "since": {
+              "$ago_min": 20,
+              "$as": "ms"
+            },
+            "alive": true,
+            "restored": false,
+            "tracked": true
+          }
+        }
+      ]
+    }
+  },
+  "weeklyConversation": {
+    "source": "history",
+    "vendor": "claude",
+    "running": false,
+    "history": {
+      "totalMessages": 1,
+      "limited": false,
+      "messages": [
+        {
+          "role": "assistant",
+          "timestamp": {
+            "$ago_min": 1440
+          },
+          "blocks": [
+            {
+              "type": "text",
+              "text": "Weekly review: all three release checks passed."
+            }
+          ]
         }
       ]
     }
@@ -2178,30 +2267,7 @@
     }
   },
   "conversations": {
-    "tab-2": {
-      "source": "history",
-      "vendor": "claude",
-      "running": false,
-      "history": {
-        "totalMessages": 1,
-        "limited": false,
-        "messages": [
-          {
-            "role": "assistant",
-            "timestamp": {
-              "$ago_min": 1440
-            },
-            "blocks": [
-              {
-                "type": "text",
-                "text": "Weekly review: all three release checks passed."
-              }
-            ]
-          }
-        ]
-      }
-    },
-    "tab-3": {
+    "C-WORKSPACES": {
       "source": "history",
       "vendor": "claude",
       "running": true,
@@ -2248,7 +2314,7 @@
         ]
       }
     },
-    "tab-4": {
+    "C-STRIPE": {
       "source": "history",
       "vendor": "claude",
       "running": false,

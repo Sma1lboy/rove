@@ -1,4 +1,4 @@
-import { botTab, isBot } from "../bots/bots.ts"
+import { botTab, chatsAsBot } from "../bots/bots.ts"
 import { type BridgeClient, BridgeRequestError } from "../bridge.ts"
 import { t } from "../i18n/index.ts"
 import { worktreeGone } from "../lib/optimistic.ts"
@@ -317,7 +317,7 @@ function wakeSession(model: AppModel, taskId: string, tabId: string): Promise<vo
     if (row && (archived || gone)) {
       const open = model.selection.get()
       if (open.taskId === taskId && open.tabId !== tabId) model.select(taskId, tabId)
-      if (!isBot(row)) showChat(taskId)
+      if (!chatsAsBot(row)) showChat(taskId)
       if (archived) await model.act("task.archive", { taskId, archived: false })
       if (gone) await model.client.request("task.ensureWorktree", { taskId })
     }
@@ -394,7 +394,7 @@ export async function deliver(
     else if (!toBox) toast(failed, "error")
   }
   try {
-    const bot = isBot(model.tasks.get()?.tasks.find((row) => row.id === taskId))
+    const bot = chatsAsBot(model.tasks.get()?.tasks.find((row) => row.id === taskId))
     const ask = (tab: boolean) =>
       model.client.request<SendReply>("tab.send", {
         taskId,
