@@ -79,8 +79,8 @@ func main() {
 	defer boot.Stop()
 	bridgeURL := desktop.BridgeHTTPURL(boot.Config.URL)
 	log.Printf("[rove-native] bridge %s", boot.Config.URL)
-	app := state.New(boot.Config, os.Getenv("ROVE_NATIVE_LOCALE"))
 	reg := features.New()
+	app := state.New(boot.Config, os.Getenv("ROVE_NATIVE_LOCALE"), reg.InitialPage())
 	desktop.RegisterNotifications(app, reg)
 	mygo.App.OnOpenFiles(func(paths []string) {
 		desktop.HandleDroppedPaths(app, reg, paths)
