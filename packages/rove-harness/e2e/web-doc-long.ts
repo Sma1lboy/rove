@@ -1,7 +1,7 @@
 import { writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import type { BrowserContext, Page } from "@playwright/test"
-import { DRAWN_MS, FIRST_ROWS_MS, NO_GPU, frames, hold, holdable, pressRows, texts } from "./docs/long.ts"
+import { checkFirst, frames, hold, holdable, ms, pressRows, texts } from "./docs/long.ts"
 import { PHONE, WIDE, check, dir, list, mode, onDisk, rich, shoot, toFiles, until, visit, walk } from "./docs/stand.ts"
 
 const USUAL_SCROLL_MS = 150
@@ -52,13 +52,11 @@ const long = (kind: keyof typeof texts, phone: boolean) => async (context: Brows
   const file = list(page).getByRole("button", { name })
   await file.waitFor()
   const viewed = await pressRows(file, VIEW)
-  check(`${at}: the document shows its first rows within a second`, viewed.first < FIRST_ROWS_MS, viewed)
-  if (NO_GPU) check(`${at}: and draws them within five`, viewed.drawn < DRAWN_MS, viewed)
+  checkFirst(`${at}: the document shows its first rows within a second`, viewed)
   const edit = page.locator("[data-doc]").getByRole("button", { name: "Edit", exact: true }).filter({ visible: true })
   const opened = await pressRows(edit, TEXT)
   await shoot(page, `long-${at.replace(" ", "-")}`)
-  check(`${at}: the editor shows the first rows within a second`, opened.first < FIRST_ROWS_MS, opened)
-  if (NO_GPU) check(`${at}: and draws them within five`, opened.drawn < DRAWN_MS, opened)
+  checkFirst(`${at}: the editor shows the first rows within a second`, opened)
 
   const holes = await noHoles(page)
   check(`${at}: no row is missing where the beginning ended`, holes.length === 0, holes.slice(0, 4))
@@ -91,9 +89,6 @@ const long = (kind: keyof typeof texts, phone: boolean) => async (context: Brows
   check(`${at}: only the typed letters change in the file`, kept, (await saved()).length - text.length)
   console.log(`  ${at}: view ${ms(viewed)} ms, edit ${ms(opened)} ms, scroll ${scroll} ms, key ${key} ms`)
 }
-
-const ms = ({ first, drawn, whole }: Awaited<ReturnType<typeof pressRows>>) =>
-  NO_GPU ? `${first} (drawn ${drawn}, no GPU) / ${whole}` : `${first} / ${whole}`
 
 const early = async (page: Page, context: string) => {
   await rich(page).getByText("row 5 with").waitFor()
