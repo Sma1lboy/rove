@@ -100,6 +100,35 @@ export async function chatTaps(browser: Browser, origin: string, shots?: string)
       wrong.push(...(await tight(page.locator(BAR), 3, `group bar at ${width}`)))
     })
   }
+  await visit("attempts", 390, "bots", async (page) => {
+    await page.getByText("payments-api").first().waitFor()
+    await page.evaluate(() => {
+      const demo = Reflect.get(window, "__roveDemo")
+      const sub = structuredClone(demo.answer("tasks.subscribe"))
+      const list = sub.tasks as { id: string; groupId?: string; groupTitle?: string }[]
+      for (const id of ["T-WAIT", "T-LAND"]) {
+        const row = list.find((task) => task.id === id)
+        if (row) {
+          row.groupId = "round-demo"
+          row.groupTitle = "Retry the refund path"
+        }
+      }
+      demo.put("tasks.subscribe", sub)
+      demo.push("tasks", sub)
+    })
+    await page.locator('[data-phone-tabs] [data-tab="sessions"]').click()
+    const round = page.locator('[data-row^="round:"]').first()
+    await round.click()
+    await page.getByText("Verify refund webhook signatures").first().click()
+    const strip = page.locator('nav[aria-label="Compare attempts"]')
+    await strip.waitFor()
+    await page.waitForFunction(() =>
+      document
+        .getAnimations()
+        .every((a) => a.playState !== "running" || a.effect?.getComputedTiming().endTime === Infinity),
+    )
+    wrong.push(...(await tight(strip.locator("button"), 3, "attempts at 390")))
+  })
   await visit("send", 390, "bots", async (page) => {
     await page.locator('[data-phone-tabs] [data-tab="bots"]').click()
     await page.locator("main").getByText("Alfred", { exact: true }).filter({ visible: true }).first().click()

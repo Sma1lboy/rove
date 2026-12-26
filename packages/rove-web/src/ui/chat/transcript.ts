@@ -8,7 +8,7 @@ export const CHAT_EARLIER =
   "flex flex-none flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 font-sans text-body text-muted-foreground motion-safe:animate-fade-in"
 export const CHAT_THREAD = "min-h-0 flex-1 select-text overflow-x-hidden overflow-y-auto px-3 pb-3"
 export const CHAT_THREAD_WIDE =
-  "min-h-0 flex-1 select-text overflow-x-hidden overflow-y-auto px-[max(--spacing(3),calc((100%-var(--container-3xl))/2))] pt-[var(--chat-top,--spacing(11))] pb-36"
+  "min-h-0 flex-1 select-text overflow-x-hidden overflow-y-auto px-[max(--spacing(3),calc((100%-var(--container-3xl))/2))] scroll-pt-[var(--chat-top,--spacing(11))] pt-[var(--chat-top,--spacing(11))] pb-36"
 export const CHAT_THREAD_END = "grid grid-cols-1"
 export const CHAT_FOLD_STILL = "[&::details-content]:transition-none!"
 export const CHAT_THREAD_ROWS = "mt-auto min-w-0"
