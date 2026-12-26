@@ -236,15 +236,17 @@ func TestQuestionMovedHoldsFirstSendAndApprovalStaysPlain(t *testing.T) {
 	app.Selected.Set("t1")
 	app.Conn.Set(state.Conn{Status: state.Open})
 	m := New(app)
-	m.Select("t1")
 	posts := make(chan func(), 64)
 	m.post = func(fn func()) { posts <- fn }
-	blockSubscribe(t, m, nil)
-	m.applyRead(historyOf())
 	mu := &sync.Mutex{}
 	var sent []map[string]any
 	m.request = func(_ context.Context, op string, args any, out any) error {
-		if op == "tab.send" {
+		switch op {
+		case "output.read":
+			if r, ok := out.(*bridge.TranscriptRead); ok {
+				*r = historyOf(textMessage("assistant", 0, "hi"))
+			}
+		case "tab.send":
 			am, _ := args.(map[string]any)
 			cp := map[string]any{}
 			for k, v := range am {
@@ -256,6 +258,7 @@ func TestQuestionMovedHoldsFirstSendAndApprovalStaysPlain(t *testing.T) {
 			if r, ok := out.(*bridge.SendReply); ok {
 				*r = bridge.SendReply{Delivered: true}
 			}
+		case "task.tabs", "transcript.subscribe", "transcript.unsubscribe", "live.subscribe", "context.usage", "live.control":
 		}
 		return nil
 	}
@@ -264,6 +267,8 @@ func TestQuestionMovedHoldsFirstSendAndApprovalStaysPlain(t *testing.T) {
 		defer mu.Unlock()
 		return append([]map[string]any(nil), sent...)
 	}
+	m.Select("t1")
+	runPosts(t, posts, func() bool { return m.Status.Peek() == StatusReady }, "session ready")
 	ask := func(id string, question bool) *bridge.LiveState {
 		return &bridge.LiveState{Ask: &bridge.LiveAsk{
 			ID: id, Question: question,
