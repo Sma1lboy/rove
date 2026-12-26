@@ -26,13 +26,15 @@ func View(app *state.App, reg *feature.Registry) func() {
 			bar.Set(v)
 		}, func(a, b ui.TitleBar) bool { return a == b })
 		usage := watchUsage(app, c)
+		attention, unsubInbox := watchInbox(app)
+		ui.OnCleanup(unsubInbox)
 		ui.Column().Style(
 			s.Width(s.Fill), s.Height(s.Fill),
 			s.Background(s.Palette.Background),
 		).Children(func() {
 			ui.Row().Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0)).Children(func() {
 				ui.Split(sidebarWidth, func() {
-					sidebar(app, reg, bar, usage)
+					sidebar(app, reg, bar, usage, attention)
 				}, func() {
 					workspace(app, reg, panelWidth, bar)
 				}).Gap(0).
@@ -43,7 +45,6 @@ func View(app *state.App, reg *feature.Registry) func() {
 			})
 			statusBar(app, c)
 			commandPalette(app, reg)
-			newSessionDialog(app, c)
 		})
 		app.Start()
 	}
@@ -138,7 +139,7 @@ func iconButtonSize(app *state.App, key, iconName string, label func() string, a
 	})
 }
 
-func sidebar(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar], usage *ui.Signal[[]usageRow]) {
+func sidebar(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar], usage *ui.Signal[[]usageRow], attention *ui.Signal[[]attentionRow]) {
 	ui.Column().Style(
 		s.Width(s.Fill), s.Height(s.Fill),
 		s.Background(func() s.Color { return app.Palette.Get().Sidebar }),
@@ -156,7 +157,7 @@ func sidebar(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar],
 					func() { app.SidebarOpen.Set(false) })
 			})
 		}, func() {})
-		brandHead(app, reg, bar)
+		brandHead(app, reg, bar, attention)
 		pageNav(app, reg, bar)
 		ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
 			for _, slot := range reg.Sidebar() {
@@ -172,6 +173,10 @@ func activePage(app *state.App, reg *feature.Registry) string {
 		return id
 	}
 	return reg.DefaultPage()
+}
+
+func chatPageActive(app *state.App, reg *feature.Registry) bool {
+	return activePage(app, reg) == "chat"
 }
 
 func workspace(app *state.App, reg *feature.Registry, panelWidth *ui.Signal[float32], bar *ui.Signal[ui.TitleBar]) {
@@ -192,19 +197,19 @@ func workspace(app *state.App, reg *feature.Registry, panelWidth *ui.Signal[floa
 			}).Second().
 				Collapsed(func() bool {
 					_, ok := reg.Panel(app.RightPanel.Get())
-					return !ok
+					return !ok || !chatPageActive(app, reg)
 				}).
 				Reset(panelDefaultWidth).
 				Limits(ui.SplitLimits{SecondMin: panelMinWidth, SecondMax: panelMaxWidth}).
 				Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill))
 		})
 		ui.Show(func() bool { return !app.SidebarOpen.Get() }, func() {
-			collapsedHeader(app, panels, bar)
+			collapsedHeader(app, reg, panels, bar)
 		}, func() {})
 	})
 }
 
-func collapsedHeader(app *state.App, panels []feature.Panel, bar *ui.Signal[ui.TitleBar]) {
+func collapsedHeader(app *state.App, reg *feature.Registry, panels []feature.Panel, bar *ui.Signal[ui.TitleBar]) {
 	ui.Row().Style(
 		s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.ZIndex(10),
 		s.Height(func() float32 { return headerHeight(bar.Get()) }),
@@ -216,7 +221,9 @@ func collapsedHeader(app *state.App, panels []feature.Panel, bar *ui.Signal[ui.T
 			func() string { return i18n.T("shell.sidebarExpand") }, nil,
 			func() { app.SidebarOpen.Set(true) })
 		ui.Box().Style(s.Grow(1))
-		panelButtons(app, panels)
+		ui.Show(func() bool { return chatPageActive(app, reg) }, func() {
+			panelButtons(app, panels)
+		}, func() {})
 	})
 }
 
@@ -255,7 +262,7 @@ func mainPane(app *state.App, reg *feature.Registry, panels []feature.Panel, bar
 				p.View(app, reg)
 			}, func() {})
 		}
-		ui.Show(func() bool { return app.SidebarOpen.Get() && len(panels) > 0 }, func() {
+		ui.Show(func() bool { return app.SidebarOpen.Get() && len(panels) > 0 && chatPageActive(app, reg) }, func() {
 			ui.Row().Style(
 				s.Position(s.Absolute), s.Top(8), s.Left(0), s.Right(0), s.ZIndex(10),
 				s.Justify(s.End), s.Gap(2),
