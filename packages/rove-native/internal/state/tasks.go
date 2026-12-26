@@ -14,8 +14,10 @@ type Status struct {
 }
 
 type TabStatus struct {
-	Kind string `json:"kind"`
-	Pane string `json:"pane"`
+	Kind  string  `json:"kind"`
+	Pane  string  `json:"pane"`
+	State string  `json:"state"`
+	Since float64 `json:"since"`
 }
 
 type Engine struct {
@@ -33,6 +35,7 @@ type Changes struct {
 	Added      int  `json:"added"`
 	Deleted    int  `json:"deleted"`
 	Unreadable bool `json:"unreadable"`
+	Ahead      int  `json:"ahead"`
 }
 
 type BotSaid struct {
@@ -90,6 +93,7 @@ type Task struct {
 	Changes          *Changes             `json:"changes"`
 	BotSaid          *BotSaid             `json:"botSaid"`
 	Deleting         bool                 `json:"deleting"`
+	Muted            bool                 `json:"muted"`
 	ParentTaskID     string               `json:"parentTaskId"`
 	DispatcherTaskID string               `json:"dispatcherTaskId"`
 	Machine          *Machine             `json:"machine"`
@@ -216,55 +220,6 @@ type Payload struct {
 	Gates         []Gate      `json:"gates"`
 	Archived      []Task      `json:"archived"`
 	InboxChannels []Channel   `json:"inboxChannels"`
-}
-
-func isRoutineState(s string) bool { return s == "routine_failed" }
-
-func AvailableAttention(p Payload, tabs map[string][]Tab) []Attention {
-	live := make(map[string]bool, len(p.Tasks))
-	for _, t := range p.Tasks {
-		if !t.Deleting {
-			live[t.ID] = true
-		}
-	}
-	out := make([]Attention, 0, len(p.Attention))
-	for _, row := range p.Attention {
-		if row.GateID != "" || row.State == "decision_needed" || isRoutineState(row.State) {
-			out = append(out, row)
-			continue
-		}
-		if row.TaskID == "" || !live[row.TaskID] {
-			continue
-		}
-		if row.State == "report_missing" || row.TabID == "" {
-			out = append(out, row)
-			continue
-		}
-		if list, ok := tabs[row.TaskID]; ok {
-			found := false
-			for _, tb := range list {
-				if tb.ID == row.TabID {
-					found = true
-					break
-				}
-			}
-			if !found {
-				continue
-			}
-		}
-		out = append(out, row)
-	}
-	return out
-}
-
-func PendingCount(p Payload, tabs map[string][]Tab) int {
-	n := 0
-	for _, row := range AvailableAttention(p, tabs) {
-		if !row.Later {
-			n++
-		}
-	}
-	return n
 }
 
 func TabStripVisible(mode string, tabCount int) bool {

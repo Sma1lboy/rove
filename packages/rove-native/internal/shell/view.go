@@ -12,6 +12,7 @@ import (
 	"rove-native/internal/desktop"
 	"rove-native/internal/feature"
 	"rove-native/internal/feature/bots"
+	"rove-native/internal/feature/inbox"
 	wksp "rove-native/internal/feature/workspace"
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
@@ -100,6 +101,7 @@ func View(app *state.App, reg *feature.Registry) func() {
 			})
 			statusBar(app, c)
 			commandPalette(app, reg)
+			inbox.Overlay(app, reg)
 			helpOverlay(app, reg, keyStore)
 			keyGuideOverlay(app, reg, keyStore)
 			ui.Show(func() bool { return lost.Get() }, func() {

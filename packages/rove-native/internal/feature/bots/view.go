@@ -365,6 +365,7 @@ func botDetailView(app *state.App, m *Model, id string) {
 								s.FontSize(13), s.Grow(1), s.TextColor(app.Palette.Get().Ink),
 							)
 							linkButton(app, "bots-go-inbox", i18n.T("bots.openInbox"), func() {
+								m.app.InboxBot.Set(cur.ID)
 								m.app.Page.Set("inbox")
 							})
 						})

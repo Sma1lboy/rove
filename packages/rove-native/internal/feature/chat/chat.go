@@ -15,6 +15,7 @@ import (
 
 	"rove-native/internal/bridge"
 	"rove-native/internal/feature"
+	"rove-native/internal/gateask"
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
 	"rove-native/internal/state"
@@ -878,17 +879,6 @@ func liveTextRow(app *state.App, m *Model) {
 	})
 }
 
-var askBestSuffix = regexp.MustCompile(`\s*[(（](?:recommended|推荐)[)）]\s*$`)
-
-func askOptionLabel(label string) (string, bool) {
-	if loc := askBestSuffix.FindStringIndex(label); loc != nil {
-		if text := strings.TrimSpace(label[:loc[0]]); text != "" {
-			return text, true
-		}
-	}
-	return label, false
-}
-
 func hasDenyOption(ask *bridge.LiveAsk) bool {
 	for _, option := range ask.Options {
 		if option.Key == "deny" {
@@ -1000,7 +990,7 @@ func liveAskRow(app *state.App, m *Model) {
 		}, func() {})
 		for i, option := range ask.Options {
 			index := i
-			labelText, best := askOptionLabel(option.Label)
+			labelText, best := gateask.Label(option.Label, false)
 			weight := s.Regular
 			if best {
 				weight = s.Semibold
