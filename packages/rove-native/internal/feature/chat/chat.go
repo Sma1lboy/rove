@@ -46,6 +46,12 @@ func view(app *state.App, m *Model, watchSelection bool) {
 	if c := ui.Current(); c != nil {
 		m.ctx = c
 		app.Attach(c)
+		active := c.WindowActive()
+		ui.Watch(func() bool { return active.Get() }, func(on, prev bool) {
+			if on && !prev {
+				checkDayClock(app)
+			}
+		})
 	}
 	ui.WatchFunc(func() theme.Palettes { return app.Palettes.Get() }, func(pals, _ theme.Palettes) {
 		m.applyPalettes(pals)
@@ -820,18 +826,8 @@ func toolsFold(app *state.App, m *Model, e *Entry, tools []Tool, earlier bool) {
 
 func dotsView(app *state.App, key string, label func() string) {
 	phase := ui.NewSignal(0)
-	var last time.Time
-	ui.OnFrame(func(f ui.Frame) bool {
-		if last.IsZero() {
-			last = f.Now
-			return true
-		}
-		if f.Now.Sub(last) >= 120*time.Millisecond {
-			last = f.Now
-			phase.Set((phase.Peek() + 1) % 4)
-		}
-		return true
-	})
+	tick := startUITicker(120*time.Millisecond, func() { phase.Set((phase.Peek() + 1) % 4) })
+	ui.OnCleanup(tick.Close)
 	ui.Row().Key(key).Label(label).Style(s.Width(18), s.Height(12), s.Gap(2), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
 		for i := range 3 {
 			idx := i
@@ -1387,19 +1383,8 @@ func (m *Model) statusQuiet(now time.Time) string {
 
 func liveStatusRow(app *state.App, m *Model) {
 	now := ui.NewSignal(m.nowTime())
-	last := time.Time{}
-	ui.OnFrame(func(f ui.Frame) bool {
-		if last.IsZero() {
-			last = f.Now
-			now.Set(f.Now)
-			return true
-		}
-		if f.Now.Sub(last) >= time.Second {
-			last = f.Now
-			now.Set(f.Now)
-		}
-		return true
-	})
+	tick := startUITicker(time.Second, func() { now.Set(m.nowTime()) })
+	ui.OnCleanup(tick.Close)
 	ui.Row().Key("chat-live-status").Style(
 		s.Width(s.Fill), s.MinHeight(28), s.Gap(8), s.Align(s.Center),
 	).Children(func() {

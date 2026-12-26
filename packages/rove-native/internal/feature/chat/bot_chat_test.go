@@ -10,12 +10,26 @@ import (
 	"rove-native/internal/i18n"
 )
 
+type dayTimerCall struct {
+	delay time.Duration
+	fn    func()
+}
+
 func TestBotChatDayLabelsFollowThirtyMinuteGap(t *testing.T) {
 	i18n.Set("zh")
 	fixed := time.Date(2026, 12, 26, 12, 0, 0, 0, time.Local)
 	oldNow := dayNow
+	oldTimer := daySetTimer
 	dayNow = func() time.Time { return fixed }
-	defer func() { dayNow = oldNow }()
+	var calls []dayTimerCall
+	daySetTimer = func(d time.Duration, fn func()) *time.Timer {
+		calls = append(calls, dayTimerCall{delay: d, fn: fn})
+		return time.NewTimer(time.Hour)
+	}
+	defer func() {
+		dayNow = oldNow
+		daySetTimer = oldTimer
+	}()
 	at := func(h, min int) string {
 		return time.Date(fixed.Year(), fixed.Month(), fixed.Day(), h, min, 0, 0, fixed.Location()).Format(time.RFC3339)
 	}
@@ -48,21 +62,55 @@ func TestBotChatDayLabelsFollowThirtyMinuteGap(t *testing.T) {
 	if !tt.HasText("今天 05:20") || !tt.HasText("今天 06:30") {
 		t.Fatalf("day labels missing from view: %q", tt.Texts())
 	}
+	if len(calls) != 1 {
+		t.Fatalf("want one app-wide day timer, got %d", len(calls))
+	}
+	if calls[0].delay != 12*time.Hour {
+		t.Fatalf("next midnight delay = %v, want 12h", calls[0].delay)
+	}
 	i18n.Set("en")
 	tt.Frame()
 	if !tt.HasText("Today 05:20") || !tt.HasText("Today 06:30") {
 		t.Fatalf("english day labels missing after locale switch: %q", tt.Texts())
 	}
 	dayNow = func() time.Time { return fixed.AddDate(0, 0, 1) }
+	calls[0].fn()
 	tt.Frame()
 	if !tt.HasText("Yesterday 05:20") || !tt.HasText("Yesterday 06:30") {
-		t.Fatalf("day labels did not update across midnight: %q", tt.Texts())
+		t.Fatalf("day labels did not update after midnight timer: %q", tt.Texts())
+	}
+	if len(calls) != 2 || calls[1].delay != 12*time.Hour {
+		t.Fatalf("timer was not rescheduled: %+v", calls)
 	}
 	i18n.Set("zh")
 	dayNow = func() time.Time { return fixed.AddDate(0, 0, 2) }
+	tt.SetWindowActive(false)
+	tt.SetWindowActive(true)
 	tt.Frame()
 	if !tt.HasText("12月26日 05:20") {
-		t.Fatalf("older day label missing: %q", tt.Texts())
+		t.Fatalf("older day label missing after window activation: %q", tt.Texts())
+	}
+	if len(calls) != 3 {
+		t.Fatalf("activation did not reschedule timer: %d", len(calls))
+	}
+}
+
+func TestNextLocalMidnight(t *testing.T) {
+	loc := time.FixedZone("X", 8*3600)
+	now := time.Date(2026, 12, 26, 23, 30, 0, 0, loc)
+	if got := nextLocalMidnight(now); got != 30*time.Minute {
+		t.Fatalf("23:30 delay = %v, want 30m", got)
+	}
+	midnight := time.Date(2026, 12, 27, 0, 0, 0, 0, loc)
+	if got := nextLocalMidnight(midnight); got != 24*time.Hour {
+		t.Fatalf("midnight delay = %v, want 24h", got)
+	}
+	ny, err := time.LoadLocation("America/New_York")
+	if err == nil {
+		dst := time.Date(2026, 3, 8, 0, 0, 0, 0, ny)
+		if got := nextLocalMidnight(dst); got != 23*time.Hour {
+			t.Fatalf("DST day delay = %v, want 23h", got)
+		}
 	}
 }
 

@@ -223,18 +223,8 @@ func rowBody(app *state.App, hovered, open *ui.Signal[bool], t feature.ToolData,
 	if st.state == rowRunning {
 		if started, ok := parseToolTime(t.At); ok {
 			now := ui.NewSignal(time.Now())
-			last := time.Time{}
-			ui.OnFrame(func(f ui.Frame) bool {
-				if last.IsZero() {
-					last = f.Now
-					return true
-				}
-				if f.Now.Sub(last) >= time.Second {
-					last = f.Now
-					now.Set(time.Now())
-				}
-				return true
-			})
+			stop := repeatAfter(app, time.Second, func() { now.Set(time.Now()) })
+			ui.OnCleanup(stop)
 			ui.Text(func() string { return toolRunFor(now.Get().Sub(started)) }).Style(
 				s.Font("monospace"), s.FontSize(12), s.SingleLine(true), s.NoShrink(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
@@ -246,6 +236,27 @@ func rowBody(app *state.App, hovered, open *ui.Signal[bool], t feature.ToolData,
 			s.Font("monospace"), s.FontSize(12), s.SingleLine(true), s.NoShrink(true),
 			s.TextColor(func() s.Color { return roleColor(app.Palette.Get(), st.role) }),
 		)
+	}
+}
+
+func repeatAfter(app *state.App, delay time.Duration, fn func()) func() {
+	c := ui.Current()
+	if c == nil {
+		return func() {}
+	}
+	var cancel func()
+	var arm func()
+	arm = func() {
+		cancel = c.After(delay, func() {
+			fn()
+			arm()
+		})
+	}
+	arm()
+	return func() {
+		if cancel != nil {
+			cancel()
+		}
 	}
 }
 
@@ -276,18 +287,8 @@ func toolRunFor(d time.Duration) string {
 
 func runningDots(app *state.App) {
 	phase := ui.NewSignal(0)
-	var last time.Time
-	ui.OnFrame(func(f ui.Frame) bool {
-		if last.IsZero() {
-			last = f.Now
-			return true
-		}
-		if f.Now.Sub(last) >= 120*time.Millisecond {
-			last = f.Now
-			phase.Set((phase.Peek() + 1) % 3)
-		}
-		return true
-	})
+	stop := repeatAfter(app, 120*time.Millisecond, func() { phase.Set((phase.Peek() + 1) % 3) })
+	ui.OnCleanup(stop)
 	ui.Row().Style(s.Width(14), s.Height(12), s.Gap(2), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
 		for i := range 3 {
 			idx := i

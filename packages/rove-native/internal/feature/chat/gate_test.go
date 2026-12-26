@@ -101,29 +101,19 @@ func TestGateCardShowsAboveComposerAndAnswers(t *testing.T) {
 	}
 }
 
-func TestGateCardFreeTextAnswers(t *testing.T) {
-	app, m, posts, calls := gateTestModel(t)
+func TestGateCardHasNoInlineAnswerInput(t *testing.T) {
+	app, m, _, _ := gateTestModel(t)
 	app.Gates.Set([]bridge.GateRow{{
-		ID: "g-text", TaskID: "t1", Question: "How should this look?",
-		Options: []bridge.GateOption{{Key: "plain", Label: "Plain"}},
-		Status:  "open",
+		ID: "g-no-input", TaskID: "t1", Question: "Pick one", Status: "open",
+		Options: []bridge.GateOption{{Key: "a", Label: "Alpha"}},
 	}})
 	tt := ui.NewTester(func() { view(app, m, false) }, 900, 700)
 	tt.Frame()
-	if err := tt.Focus(i18n.T("chat.gateAnswerHint")); err != nil {
-		t.Fatalf("gate answer field not focusable: %v", err)
+	if tt.HasText("写下你的回答…") || tt.HasText("Write your answer…") {
+		t.Fatalf("gate card must not render an inline answer field: %q", tt.Texts())
 	}
-	tt.Type("Use a warm tone")
-	tt.Key(0, ui.KeyEnter)
-	call := waitCh(t, calls, "gate text answer request")
-	if call.op != "gate.answer" || call.args["text"] != "Use a warm tone" || call.args["option"] != nil {
-		t.Fatalf("gate text call = %+v", call)
-	}
-	fn := waitCh(t, posts, "gate text answer result")
-	fn()
-	tt.Frame()
-	if tt.HasText("How should this look?") {
-		t.Fatalf("gate card still shown after text answer: %q", tt.Texts())
+	if err := tt.Click("Alpha"); err != nil {
+		t.Fatalf("option click no longer works: %v", err)
 	}
 }
 
