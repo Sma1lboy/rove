@@ -1,9 +1,13 @@
 package shell
 
 import (
+	"sync"
+	"time"
+
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"rove-native/internal/desktop"
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
@@ -11,12 +15,55 @@ import (
 	"rove-native/internal/theme"
 )
 
+var (
+	zoomMu    sync.Mutex
+	zoomState = map[*state.App]struct {
+		ctx   *ui.Context
+		value float32
+	}{}
+)
+
+func Zoom(app *state.App, step int) {
+	zoomMu.Lock()
+	cur, ok := zoomState[app]
+	if !ok || cur.ctx == nil {
+		zoomMu.Unlock()
+		return
+	}
+	z := cur.value
+	if z == 0 {
+		z = 1
+	}
+	switch step {
+	case 0:
+		z = 1
+	case 1:
+		z = min(z*1.1, 2.5)
+	default:
+		z = max(z/1.1, 0.5)
+	}
+	cur.value = z
+	zoomState[app] = cur
+	ctx := cur.ctx
+	zoomMu.Unlock()
+	app.Post(func() { ctx.SetZoom(z) })
+}
+
 func View(app *state.App, reg *feature.Registry) func() {
 	return func() {
 		c := ui.Current()
 		app.Attach(c)
+		zoomMu.Lock()
+		cur, ok := zoomState[app]
+		if !ok {
+			cur.value = 1
+		}
+		cur.ctx = c
+		zoomState[app] = cur
+		zoomMu.Unlock()
 		watchTheme(app, c)
 		hookShortcuts(app, reg)
+		lost := watchBridgeLost(app, c)
 		st := loadLayout()
 		sidebarWidth := ui.NewSignal(st.SidebarWidth)
 		panelWidth := ui.NewSignal(st.PanelWidth)
@@ -45,9 +92,50 @@ func View(app *state.App, reg *feature.Registry) func() {
 			})
 			statusBar(app, c)
 			commandPalette(app, reg)
+			ui.Show(func() bool { return lost.Get() }, func() {
+				desktop.BridgeLostView(app)
+			}, func() {})
 		})
 		app.Start()
 	}
+}
+
+func watchBridgeLost(app *state.App, c *ui.Context) *ui.Signal[bool] {
+	lost := ui.NewSignal(false)
+	var cancel func()
+	last := state.ConnStatus(-1)
+	arm := func(status state.ConnStatus) {
+		if cancel != nil {
+			cancel()
+			cancel = nil
+		}
+		if status == state.Open {
+			lost.Set(false)
+			return
+		}
+		grace := 20 * time.Second
+		if status == state.SignedOut {
+			grace = 8 * time.Second
+		}
+		cancel = c.After(grace, func() {
+			if app.Conn.Peek().Status == status && status != state.Open {
+				lost.Set(true)
+			}
+		})
+	}
+	ui.WatchFunc(func() state.ConnStatus { return app.Conn.Get().Status }, func(status, _ state.ConnStatus) {
+		if status == last {
+			return
+		}
+		last = status
+		arm(status)
+	}, nil)
+	ui.OnCleanup(func() {
+		if cancel != nil {
+			cancel()
+		}
+	})
+	return lost
 }
 
 func hookShortcuts(app *state.App, reg *feature.Registry) {

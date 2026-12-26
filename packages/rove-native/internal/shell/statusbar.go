@@ -15,7 +15,12 @@ import (
 func statusBar(app *state.App, c *ui.Context) {
 	late := ui.NewSignal(false)
 	var cancel func()
+	last := state.ConnStatus(-1)
 	ui.WatchFunc(func() state.ConnStatus { return app.Conn.Get().Status }, func(status, _ state.ConnStatus) {
+		if status == last {
+			return
+		}
+		last = status
 		if cancel != nil {
 			cancel()
 			cancel = nil
