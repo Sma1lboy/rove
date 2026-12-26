@@ -235,17 +235,11 @@ func (m *manager) runBatchStep(ctx context.Context, t *tabState, action string, 
 		}
 		opCtx, cancel := context.WithTimeout(ctx, evalOpTimeout)
 		defer cancel()
-		val, err := m.uiDo(opCtx, func() (any, error) {
-			if err := m.ensureViewMain(t); err != nil {
-				return nil, err
-			}
-			res, eerr := m.evalTab(opCtx, t, expr)
-			if eerr != nil {
-				return nil, eerr
-			}
-			return res["value"], nil
-		})
-		return val, err
+		res, err := m.evalInTab(opCtx, t, expr)
+		if err != nil {
+			return nil, err
+		}
+		return res["value"], nil
 	case "snap":
 		opCtx, cancel := context.WithTimeout(ctx, evalOpTimeout)
 		defer cancel()
@@ -255,12 +249,11 @@ func (m *manager) runBatchStep(ctx context.Context, t *tabState, action string, 
 		if n, ok := pNum(step, "maxNodes"); ok {
 			maxNodes = int(math.Round(n))
 		}
-		return m.uiDo(opCtx, func() (any, error) {
-			if err := m.ensureViewMain(t); err != nil {
-				return nil, err
-			}
-			return m.snapshot(opCtx, t, interactive, root, maxNodes)
-		})
+		snap, err := m.snapshot(opCtx, t, interactive, root, maxNodes)
+		if err != nil {
+			return nil, err
+		}
+		return snap, nil
 	case "screenshot":
 		stepCopy := step
 		out := stepStrings(stepCopy, "out")
@@ -288,7 +281,9 @@ func (m *manager) runBatchStep(ctx context.Context, t *tabState, action string, 
 		if view == nil {
 			return nil, browserErrorf("BROWSER_UNAVAILABLE", "the tab has no live web view")
 		}
-		return m.screenshotView(ctx, pr["id"].(string), pr["info"].(tabView), view, rect, out)
+		shotCtx, shotCancel := context.WithTimeout(ctx, evalOpTimeout)
+		defer shotCancel()
+		return m.screenshotView(shotCtx, pr["id"].(string), pr["info"].(tabView), view, rect, out)
 	}
 	return nil, browserErrorf("BAD_FLAG", "unknown batch action %q", action)
 }
@@ -323,12 +318,22 @@ func (m *manager) runBatchAction(ctx context.Context, t *tabState, action string
 			extra["y"] = y
 		}
 	}
-	_, err := m.uiDo(ctx, func() (any, error) {
+	prepAny, err := m.uiDo(ctx, func() (any, error) {
 		if err := m.ensureViewMain(t); err != nil {
 			return nil, err
 		}
-		return m.runAction(ctx, t, action, ref, sel, extra)
+		expr, berr := buildActionExpr(t, action, ref, sel, extra)
+		if berr != nil {
+			return nil, berr
+		}
+		return map[string]any{"view": t.view, "expr": expr}, nil
 	})
+	if err != nil {
+		return nil, err
+	}
+	prep := prepAny.(map[string]any)
+	view, _ := prep["view"].(*mygo.WebView)
+	_, err = evalViewExpr(ctx, view, prep["expr"].(string))
 	return nil, err
 }
 

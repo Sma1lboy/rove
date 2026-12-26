@@ -67,6 +67,21 @@ func (m *manager) startIPC() {
 		return
 	}
 	m.ipcTried = true
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		log.Printf("[rove-native] browser IPC: cannot create socket directory: %v", err)
+		return
+	}
+	lockFile, err := os.OpenFile(path+".lock", os.O_CREATE|os.O_RDWR, 0o600)
+	if err != nil {
+		log.Printf("[rove-native] browser IPC: cannot open lock file: %v", err)
+		return
+	}
+	defer lockFile.Close()
+	if err := syscall.Flock(int(lockFile.Fd()), syscall.LOCK_EX); err != nil {
+		log.Printf("[rove-native] browser IPC: cannot lock %s: %v", path, err)
+		return
+	}
+	defer syscall.Flock(int(lockFile.Fd()), syscall.LOCK_UN)
 	if fi, err := os.Lstat(path); err == nil {
 		if fi.Mode()&os.ModeSocket == 0 {
 			log.Printf("[rove-native] browser IPC: %s exists and is not a socket; not listening", path)
@@ -82,7 +97,7 @@ func (m *manager) startIPC() {
 			log.Printf("[rove-native] browser IPC: cannot probe %s: %v; not listening", path, derr)
 			return
 		}
-		if rerr := os.Remove(path); rerr != nil {
+		if rerr := os.Remove(path); rerr != nil && !os.IsNotExist(rerr) {
 			log.Printf("[rove-native] browser IPC: cannot remove stale socket %s: %v", path, rerr)
 			return
 		}
@@ -90,16 +105,17 @@ func (m *manager) startIPC() {
 		log.Printf("[rove-native] browser IPC: cannot inspect %s: %v", path, err)
 		return
 	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		log.Printf("[rove-native] browser IPC: cannot create socket directory: %v", err)
-		return
-	}
 	ln, err := net.Listen("unix", path)
 	if err != nil {
 		log.Printf("[rove-native] browser IPC: cannot listen on %s: %v", path, err)
 		return
 	}
-	_ = os.Chmod(path, 0o600)
+	if ul, ok := ln.(*net.UnixListener); ok {
+		ul.SetUnlinkOnClose(false)
+	}
+	if err := os.Chmod(path, 0o600); err != nil {
+		log.Printf("[rove-native] browser IPC: cannot chmod %s: %v", path, err)
+	}
 	fi, _ := os.Lstat(path)
 	ctx, cancel := context.WithCancel(context.Background())
 	s := &ipcServer{
@@ -125,6 +141,7 @@ func (s *ipcServer) acceptLoop() {
 			if s.ctx.Err() != nil {
 				return
 			}
+			log.Printf("[rove-native] browser IPC accept: %v", err)
 			return
 		}
 		s.connMu.Lock()
@@ -334,7 +351,7 @@ func (m *manager) ipcResolveTab(taskID, id string) (*tabState, error) {
 		return nil, browserErrorf("TAB_NOT_FOUND", "browser tab %q not found", id)
 	}
 	if taskID != "" {
-		if sess := m.sessions[taskID]; sess != nil {
+		if sess := m.sessionFor(taskID); sess != nil {
 			if t := sess.activeTab(); t != nil {
 				return t, nil
 			}

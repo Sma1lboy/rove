@@ -6,8 +6,10 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/egoist/mygo"
 )
@@ -72,7 +74,44 @@ func applySessionCookies(req *http.Request, cookieFn func(string) ([]*http.Cooki
 	return nil
 }
 
-func fetchFromTab(ctx context.Context, id, tabURL, rawURL, method string, headers map[string]string, body *string, cookieFn func(string) ([]*http.Cookie, error)) (FetchResult, error) {
+func (m *manager) cookieStoreFunc() func(rawURL string, cookies []*http.Cookie) {
+	sess := m.webSession
+	if m.cookieSrc != nil || sess == nil {
+		return nil
+	}
+	return func(rawURL string, cookies []*http.Cookie) {
+		u, err := url.Parse(rawURL)
+		if err != nil {
+			return
+		}
+		host := strings.ToLower(u.Hostname())
+		for _, c := range cookies {
+			if c == nil || c.Name == "" {
+				continue
+			}
+			domain := c.Domain
+			if domain == "" {
+				domain = host
+			}
+			path := c.Path
+			if path == "" {
+				path = "/"
+			}
+			var expires time.Time
+			if !c.Expires.IsZero() {
+				expires = c.Expires
+			} else if c.MaxAge > 0 {
+				expires = time.Now().Add(time.Duration(c.MaxAge) * time.Second)
+			}
+			_ = sess.Cookies.Set(mygo.Cookie{
+				Name: c.Name, Value: c.Value, Domain: domain, Path: path,
+				Expires: expires, Secure: c.Secure, HTTPOnly: c.HttpOnly,
+			})
+		}
+	}
+}
+
+func fetchFromTab(ctx context.Context, id, tabURL, rawURL, method string, headers map[string]string, body *string, cookieFn func(string) ([]*http.Cookie, error), cookieStore func(string, []*http.Cookie)) (FetchResult, error) {
 	target, err := resolveURLForFetch(rawURL, tabURL)
 	if err != nil {
 		return FetchResult{}, err
@@ -95,6 +134,9 @@ func fetchFromTab(ctx context.Context, id, tabURL, rawURL, method string, header
 			}
 			if _, err := resolveURLForFetch(req.URL.String(), ""); err != nil {
 				return err
+			}
+			if req.Response != nil && cookieStore != nil && len(via) > 0 {
+				cookieStore(via[len(via)-1].URL.String(), req.Response.Cookies())
 			}
 			if req.Header.Get("Cookie") != "" || len(req.Header.Values("Cookie")) > 0 {
 				req.Header.Del("Cookie")
@@ -125,6 +167,9 @@ func fetchFromTab(ctx context.Context, id, tabURL, rawURL, method string, header
 		return FetchResult{}, browserErrorf("BROWSER_ERROR", "fetch %s: %v", target, err)
 	}
 	defer resp.Body.Close()
+	if cookieStore != nil {
+		cookieStore(resp.Request.URL.String(), resp.Cookies())
+	}
 	data, err := io.ReadAll(io.LimitReader(resp.Body, maxFetchBytes+1))
 	if err != nil {
 		return FetchResult{}, browserErrorf("BROWSER_ERROR", "read response: %v", err)

@@ -43,7 +43,7 @@ func canonicalOrigin(raw string) string {
 		return ""
 	}
 	switch host {
-	case "localhost", "127.0.0.1", "::1", "0:0:0:0:0:0:0:1":
+	case "localhost", "127.0.0.1", "0.0.0.0", "::1", "0:0:0:0:0:0:0:1":
 		host = "localhost"
 	}
 	port := u.Port()

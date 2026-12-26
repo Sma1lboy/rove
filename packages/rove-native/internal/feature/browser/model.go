@@ -436,6 +436,7 @@ func (m *manager) updateTab(t *tabState, fn func(*tabView)) {
 }
 
 func (m *manager) destroyTab(sess *sessionState, t *tabState) {
+	m.notifyWaiters(t, "load", errors.New("tab is closed"))
 	if t.view != nil {
 		t.view.Close()
 		t.view = nil
@@ -455,6 +456,7 @@ func (m *manager) closeTab(sess *sessionState, id string) {
 	if t == nil {
 		return
 	}
+	m.notifyWaiters(t, "load", errors.New("tab is closed"))
 	wasActive := sess.active.Peek() == id
 	// Drop the native view first so signals are not set during a later render.
 	if t.view != nil {
@@ -766,6 +768,25 @@ func (m *manager) ensureLoaded(win *mygo.Window, t *tabState) {
 		return
 	}
 	target := cur.URL
+	normalized, problem := normalizeURL(target)
+	if problem != "" || normalized == "" {
+		t.loaded = target
+		if problem != "" {
+			msg := normalizeProblem(problem)
+			m.updateTab(t, func(tv *tabView) {
+				tv.Loading = false
+				tv.Error = ""
+				tv.ErrorCode = 0
+				tv.Problem = msg
+			})
+		}
+		return
+	}
+	if normalized != target {
+		target = normalized
+		t.committed = target
+		m.updateTab(t, func(tv *tabView) { tv.URL = target })
+	}
 	t.loaded = target
 	m.updateTab(t, func(tv *tabView) { tv.Loading = true; tv.Error = ""; tv.ErrorCode = 0 })
 	if err := v.Page().LoadURL(target); err != nil {
@@ -1045,6 +1066,14 @@ func tabLabelFrom(v tabView) string {
 		return i18n.T("browser.newTab")
 	}
 	return urlLabel(v.URL)
+}
+
+func (m *manager) tabAlive(t *tabState) bool {
+	if t == nil {
+		return false
+	}
+	sess := m.sessions[t.taskID]
+	return sess != nil && sess.find(t.id) == t
 }
 
 func (m *manager) findTab(taskID, id string) *tabState {

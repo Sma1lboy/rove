@@ -57,6 +57,9 @@ func (m *manager) ensureViewMain(t *tabState) error {
 	if t == nil {
 		return browserErrorf("NOT_FOUND", "no such tab")
 	}
+	if !m.tabAlive(t) {
+		return browserErrorf("BROWSER_ERROR", "tab is closed")
+	}
 	if m.window == nil {
 		return browserErrorf("BROWSER_UNAVAILABLE", "the browser panel has not been opened in this window yet")
 	}
@@ -72,6 +75,9 @@ func (m *manager) ensureViewMain(t *tabState) error {
 	cur := t.cur()
 	if cur.URL != "" && t.loaded != cur.URL {
 		m.ensureLoaded(m.window, t)
+	}
+	if tv := t.cur(); tv.Problem != "" {
+		return browserErrorf("BROWSER_ERROR", "%s", tv.Problem)
 	}
 	return nil
 }
@@ -246,22 +252,41 @@ if (a.kind === 'press') {
   }
   const active = el || document.activeElement;
   if (isFile(active)) fail('UNSUPPORTED', 'file inputs need the native file picker; press is not supported on input[type=file]');
-  const key = String(a.key);
-  const fire = (target, type) => target.dispatchEvent(new KeyboardEvent(type, { key: key, bubbles: true, cancelable: true }));
+  if (!active) fail('NOT_FOCUSABLE', 'no element is focused for key press');
+  const rawKey = String(a.key);
+  const key = rawKey === 'Space' || rawKey === 'Spacebar' ? ' ' : rawKey;
+  const code = key === ' ' ? 'Space' : (key.length === 1 && /[a-zA-Z]/.test(key) ? 'Key' + key.toUpperCase() : (key.length === 1 ? '' : key));
+  const keyInit = { key: key, code: code, bubbles: true, cancelable: true };
+  const fire = (target, type) => target.dispatchEvent(new KeyboardEvent(type, keyInit));
+  const textValue = (el) => (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') ? String(el.value || '') : String(el.textContent || '');
+  const writeText = (el, next) => {
+    if (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') { setInputValue(el, next); return; }
+    el.textContent = next;
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+  const isButtonish = (el) => el && (el.tagName === 'BUTTON' || el.tagName === 'A' || el.getAttribute('role') === 'button' || el.getAttribute('role') === 'checkbox' || el.type === 'checkbox' || el.type === 'radio');
   if (key === 'Enter') {
-    if (active && active.tagName === 'INPUT' && active.form) {
-      fire(active, 'keydown');
-      if (active.form.requestSubmit) active.form.requestSubmit(); else active.form.submit();
+    const allowed = fire(active, 'keydown');
+    if (allowed) {
+      if (active.tagName === 'INPUT' && active.form) {
+        if (active.form.requestSubmit) active.form.requestSubmit(); else active.form.submit();
+      } else if (isButtonish(active)) {
+        active.click();
+      }
+    }
+    fire(active, 'keyup');
+    return true;
+  }
+  if (key === ' ') {
+    if (isButtonish(active)) {
+      if (fire(active, 'keydown')) active.click();
       fire(active, 'keyup');
       return true;
     }
-    if (active && (active.tagName === 'BUTTON' || active.tagName === 'A' || active.getAttribute('role') === 'button')) {
-      fire(active, 'keydown'); active.click(); fire(active, 'keyup'); return true;
-    }
-  }
-  if (key === ' ' || key === 'Spacebar') {
-    if (active && (active.tagName === 'BUTTON' || active.tagName === 'A' || active.getAttribute('role') === 'button' || active.getAttribute('role') === 'checkbox' || active.type === 'checkbox' || active.type === 'radio')) {
-      fire(active, 'keydown'); active.click(); fire(active, 'keyup'); return true;
+    if (editable(active)) {
+      if (fire(active, 'keydown')) writeText(active, textValue(active) + ' ');
+      fire(active, 'keyup');
+      return true;
     }
   }
   if (key === 'Tab') {
@@ -274,30 +299,29 @@ if (a.kind === 'press') {
     return true;
   }
   if ((key === 'Backspace' || key === 'Delete') && editable(active)) {
-    const val = String(active.value || '');
-    setInputValue(active, key === 'Backspace' ? val.slice(0, -1) : val.slice(1));
+    const val = textValue(active);
+    writeText(active, key === 'Backspace' ? val.slice(0, -1) : val.slice(1));
     return true;
   }
-  if ((key.length === 1 || key === ' ') && editable(active) && !(active.tagName === 'INPUT' && active.type === 'checkbox')) {
-    fire(active, 'keydown');
-    setInputValue(active, String(active.value || '') + (key === ' ' ? ' ' : key));
+  if (key.length === 1 && editable(active) && !(active.tagName === 'INPUT' && active.type === 'checkbox')) {
+    if (fire(active, 'keydown')) writeText(active, textValue(active) + key);
     fire(active, 'keyup');
     return true;
   }
-  if (active) { fire(active, 'keydown'); fire(active, 'keyup'); }
-  else fail('NOT_FOCUSABLE', 'no element is focused for key press');
+  fire(active, 'keydown');
+  fire(active, 'keyup');
   return true;
 }
 fail('BAD_FLAG', 'unknown action: ' + a.kind);
 })()`
 
-func (m *manager) runAction(ctx context.Context, t *tabState, kind string, ref, selector string, extra map[string]any) (any, error) {
+func buildActionExpr(t *tabState, kind, ref, selector string, extra map[string]any) (string, error) {
 	args, err := resolveActionArgs(t, ref, selector)
 	if err != nil {
 		if ref == "" && selector == "" && (kind == "type" || kind == "press" || kind == "scroll") {
 			args = map[string]any{}
 		} else {
-			return nil, err
+			return "", err
 		}
 	}
 	args["kind"] = kind
@@ -305,21 +329,46 @@ func (m *manager) runAction(ctx context.Context, t *tabState, kind string, ref, 
 		args[k] = v
 	}
 	data, _ := json.Marshal(args)
-	expr := strings.Replace(actionJS, "__ARGS__", string(data), 1)
-	return m.evalRaw(ctx, t, expr)
+	return strings.Replace(actionJS, "__ARGS__", string(data), 1), nil
 }
 
-func (m *manager) evalTab(ctx context.Context, t *tabState, expr string) (map[string]any, error) {
-	info := t.cur()
-	val, err := m.evalRaw(ctx, t, expr)
+func evalViewExpr(ctx context.Context, view *mygo.WebView, expr string) (any, error) {
+	if view == nil || view.IsDestroyed() {
+		return nil, browserErrorf("BROWSER_UNAVAILABLE", "the tab has no live web view; open the browser panel and load the tab first")
+	}
+	val, err := view.Page().EvalContext(ctx, expr)
+	if err != nil {
+		return nil, mapEvalError(err)
+	}
+	return val, nil
+}
+
+type evalPrep struct {
+	id   string
+	info tabView
+	view *mygo.WebView
+}
+
+func (m *manager) evalInTab(ctx context.Context, t *tabState, expr string) (map[string]any, error) {
+	prepAny, err := m.uiDo(ctx, func() (any, error) {
+		if err := m.ensureViewMain(t); err != nil {
+			return nil, err
+		}
+		return evalPrep{id: t.id, info: t.cur(), view: t.view}, nil
+	})
 	if err != nil {
 		return nil, err
 	}
-	out := map[string]any{"id": t.id, "url": info.URL, "value": val}
-	if val == nil {
-		out["value"] = nil
+	prep := prepAny.(evalPrep)
+	if prep.view == nil || prep.view.IsDestroyed() {
+		return nil, browserErrorf("BROWSER_UNAVAILABLE", "the tab has no live web view; open the browser panel and load the tab first")
 	}
-	return out, nil
+	val, err := prep.view.Page().EvalContext(ctx, expr)
+	if err != nil {
+		msg := strings.TrimPrefix(err.Error(), "mygo: javascript error: ")
+		return nil, browserErrorf("EVAL_ERROR", "%s", msg)
+	}
+	return map[string]any{"id": prep.id, "url": prep.info.URL, "value": val}, nil
 }
 
 func (m *manager) screenshotView(ctx context.Context, id string, info tabView, view *mygo.WebView, rect map[string]float64, out string) (map[string]any, error) {
@@ -350,12 +399,15 @@ func (m *manager) screenshotView(ctx context.Context, id string, info tabView, v
 		if err != nil {
 			return nil, browserErrorf("BROWSER_ERROR", "could not decode screenshot: %v", err)
 		}
-		scale := float64(img.Bounds().Dx()) / 800.0
-		if val, err := view.Page().EvalContext(ctx, "window.innerWidth"); err == nil {
-			if w, ok := val.(float64); ok && w > 0 {
-				scale = float64(img.Bounds().Dx()) / w
-			}
+		val, err := view.Page().EvalContext(ctx, "window.innerWidth")
+		if err != nil {
+			return nil, browserErrorf("BROWSER_ERROR", "could not read viewport width for crop: %v", err)
 		}
+		w, ok := val.(float64)
+		if !ok || w <= 0 {
+			return nil, browserErrorf("BROWSER_ERROR", "could not read viewport width for crop")
+		}
+		scale := float64(img.Bounds().Dx()) / w
 		x0 := int(rect["x"] * scale)
 		y0 := int(rect["y"] * scale)
 		x1 := int((rect["x"] + rect["width"]) * scale)

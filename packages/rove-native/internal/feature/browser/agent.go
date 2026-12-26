@@ -4,7 +4,10 @@ import (
 	"context"
 	"math"
 	"net/http"
+	"net/url"
 	"sort"
+	"strings"
+	"time"
 
 	"github.com/egoist/mygo"
 )
@@ -14,7 +17,8 @@ func (m *manager) ipcListTabs(ctx context.Context, taskID string) (any, error) {
 		tabs := make([]map[string]any, 0)
 		var activeID any
 		if taskID != "" {
-			if sess := m.sessions[taskID]; sess != nil {
+			sess := m.sessionFor(taskID)
+			if sess != nil {
 				for _, t := range sess.list() {
 					tabs = append(tabs, m.tabInfo(t))
 				}
@@ -23,6 +27,12 @@ func (m *manager) ipcListTabs(ctx context.Context, taskID string) (any, error) {
 				}
 			}
 		} else {
+			for id := range m.persisted.Sessions {
+				m.sessionFor(id)
+			}
+			if app := m.appPtr(); app != nil && app.Selected.Peek() != "" {
+				m.sessionFor(app.Selected.Peek())
+			}
 			ids := make([]string, 0, len(m.sessions))
 			for id := range m.sessions {
 				ids = append(ids, id)
@@ -78,6 +88,9 @@ func (m *manager) ipcNewTab(ctx context.Context, p map[string]any) (any, error) 
 			if normalized, problem := normalizeURL(raw); problem != "" || normalized == "" {
 				return nil, urlProblemError(raw, problem)
 			}
+			if m.window == nil {
+				return nil, browserErrorf("BROWSER_UNAVAILABLE", "the browser panel has not been opened in this window yet")
+			}
 		}
 		sess := m.sessionFor(tid)
 		t, err := m.newTab(sess, raw, owner, true)
@@ -87,9 +100,6 @@ func (m *manager) ipcNewTab(ctx context.Context, p map[string]any) (any, error) 
 		pl := &loadPlan{tab: t, timeoutMs: timeoutMs}
 		if raw != "" {
 			m.emitAction(t, "nav", raw)
-			if m.window == nil {
-				return nil, browserErrorf("BROWSER_UNAVAILABLE", "the browser panel has not been opened in this window yet")
-			}
 			if waitUntil != "none" {
 				kind := "load"
 				if waitUntil == "domcontentloaded" {
@@ -99,6 +109,7 @@ func (m *manager) ipcNewTab(ctx context.Context, p map[string]any) (any, error) 
 			}
 			pl.waiting = true
 			if err := m.ensureViewMain(t); err != nil {
+				m.notifyWaiters(t, "load", err)
 				return nil, err
 			}
 		}
@@ -228,7 +239,7 @@ func (m *manager) ipcNav(ctx context.Context, p map[string]any) (any, error) {
 			return nil, err
 		}
 		m.setActive(m.sessionFor(t.taskID), t.id)
-		if goDir != "" && raw == "" {
+		if goDir != "" {
 			m.emitAction(t, "nav", goDir)
 			if m.window == nil {
 				return nil, browserErrorf("BROWSER_UNAVAILABLE", "the browser panel has not been opened in this window yet")
@@ -277,10 +288,10 @@ func (m *manager) ipcSnap(ctx context.Context, p map[string]any) (any, error) {
 	if n, ok := pNum(p, "maxNodes"); ok {
 		maxNodes = int(math.Round(n))
 	}
-	return m.uiDo(opCtx, func() (any, error) {
-		t, err := m.ipcResolveTab(pStr(p, "taskId"), pStr(p, "id"))
-		if err != nil {
-			return nil, err
+	prepAny, err := m.uiDo(opCtx, func() (any, error) {
+		t, rerr := m.ipcResolveTab(pStr(p, "taskId"), pStr(p, "id"))
+		if rerr != nil {
+			return nil, rerr
 		}
 		if err := m.ensureViewMain(t); err != nil {
 			return nil, err
@@ -294,8 +305,12 @@ func (m *manager) ipcSnap(ctx context.Context, p map[string]any) (any, error) {
 			}
 		}
 		m.emitAction(t, "snap", detail)
-		return m.snapshot(opCtx, t, interactive, root, maxNodes)
+		return t, nil
 	})
+	if err != nil {
+		return nil, err
+	}
+	return m.snapshot(opCtx, prepAny.(*tabState), interactive, root, maxNodes)
 }
 
 func (m *manager) ipcEval(ctx context.Context, p map[string]any) (any, error) {
@@ -306,10 +321,10 @@ func (m *manager) ipcEval(ctx context.Context, p map[string]any) (any, error) {
 	force := pBool(p, "force")
 	opCtx, cancel := context.WithTimeout(ctx, evalOpTimeout)
 	defer cancel()
-	return m.uiDo(opCtx, func() (any, error) {
-		t, err := m.ipcResolveTab(pStr(p, "taskId"), pStr(p, "id"))
-		if err != nil {
-			return nil, err
+	prepAny, err := m.uiDo(opCtx, func() (any, error) {
+		t, rerr := m.ipcResolveTab(pStr(p, "taskId"), pStr(p, "id"))
+		if rerr != nil {
+			return nil, rerr
 		}
 		if err := m.checkOwner(t, force); err != nil {
 			return nil, err
@@ -318,8 +333,12 @@ func (m *manager) ipcEval(ctx context.Context, p map[string]any) (any, error) {
 			return nil, err
 		}
 		m.emitAction(t, "eval", clipText(expr, 60))
-		return m.evalTab(opCtx, t, expr)
+		return t, nil
 	})
+	if err != nil {
+		return nil, err
+	}
+	return m.evalInTab(opCtx, prepAny.(*tabState), expr)
 }
 
 func (m *manager) ipcFetch(ctx context.Context, p map[string]any) (any, error) {
@@ -352,7 +371,18 @@ func (m *manager) ipcFetch(ctx context.Context, p map[string]any) (any, error) {
 		if err := m.ensureViewMain(t); err != nil {
 			return nil, err
 		}
-		return map[string]any{"id": t.id, "url": info.URL, "cookies": m.cookieFunc()}, nil
+		ua := ""
+		if t.view != nil && !t.view.IsDestroyed() {
+			uaCtx, uaCancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
+			if val, uerr := t.view.Page().EvalContext(uaCtx, "navigator.userAgent"); uerr == nil {
+				ua, _ = val.(string)
+			}
+			uaCancel()
+		}
+		return map[string]any{
+			"id": t.id, "url": info.URL,
+			"cookies": m.cookieFunc(), "store": m.cookieStoreFunc(), "ua": ua,
+		}, nil
 	})
 	if err != nil {
 		return nil, err
@@ -361,10 +391,30 @@ func (m *manager) ipcFetch(ctx context.Context, p map[string]any) (any, error) {
 	opCtx, cancel := context.WithTimeout(ctx, evalOpTimeout)
 	defer cancel()
 	cf := pr["cookies"].(func(string) ([]*http.Cookie, error))
-	return fetchFromTab(opCtx, pr["id"].(string), pr["url"].(string), raw, method, headers, body, cf)
+	store, _ := pr["store"].(func(string, []*http.Cookie))
+	if ua, _ := pr["ua"].(string); ua != "" {
+		if _, ok := headers["User-Agent"]; !ok {
+			headers["User-Agent"] = ua
+		}
+	}
+	effMethod := strings.ToUpper(method)
+	if effMethod == "" {
+		effMethod = "GET"
+	}
+	if u, uerr := url.Parse(pr["url"].(string)); uerr == nil && u.Scheme != "" && u.Host != "" && effMethod != "GET" && effMethod != "HEAD" {
+		if _, ok := headers["Origin"]; !ok {
+			headers["Origin"] = u.Scheme + "://" + u.Host
+		}
+		if _, ok := headers["Referer"]; !ok {
+			headers["Referer"] = pr["url"].(string)
+		}
+	}
+	return fetchFromTab(opCtx, pr["id"].(string), pr["url"].(string), raw, method, headers, body, cf, store)
 }
 
 func (m *manager) ipcScreenshot(ctx context.Context, p map[string]any) (any, error) {
+	opCtx, cancel := context.WithTimeout(ctx, evalOpTimeout)
+	defer cancel()
 	out := pStr(p, "out")
 	if out == "" {
 		out = pStr(p, "path")
@@ -384,7 +434,7 @@ func (m *manager) ipcScreenshot(ctx context.Context, p map[string]any) (any, err
 			}
 		}
 	}
-	prep, err := m.uiDo(ctx, func() (any, error) {
+	prep, err := m.uiDo(opCtx, func() (any, error) {
 		t, rerr := m.ipcResolveTab(pStr(p, "taskId"), pStr(p, "id"))
 		if rerr != nil {
 			return nil, rerr
@@ -407,5 +457,5 @@ func (m *manager) ipcScreenshot(ctx context.Context, p map[string]any) (any, err
 	if view == nil {
 		return nil, browserErrorf("BROWSER_UNAVAILABLE", "the tab has no live web view")
 	}
-	return m.screenshotView(ctx, pr["id"].(string), pr["info"].(tabView), view, rect, out)
+	return m.screenshotView(opCtx, pr["id"].(string), pr["info"].(tabView), view, rect, out)
 }

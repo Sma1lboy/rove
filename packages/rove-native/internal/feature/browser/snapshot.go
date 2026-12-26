@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+
+	"github.com/egoist/mygo"
 )
 
 const snapshotJS = `(() => {
@@ -86,8 +88,10 @@ const nameOf = (el, role) => {
   }
   if (tag === 'img') return clip(el.getAttribute('alt') || '');
   if (tag === 'iframe') return clip(el.getAttribute('title') || el.getAttribute('src') || '');
-  const text = el.textContent || '';
-  if (text.trim()) return clip(text);
+  if (TEXT_OWNED.has(role) || role === 'cell' || role === 'columnheader' || role === 'rowheader') {
+    const text = el.textContent || '';
+    if (text.trim()) return clip(text);
+  }
   return clip(el.getAttribute('title') || el.getAttribute('alt') || '');
 };
 const valueOf = (el, role) => {
@@ -327,6 +331,16 @@ func buildSnapshot(id string, interactive bool, root string, raw []rawSnapNode, 
 	return res, refs
 }
 
+type snapPrep struct {
+	id          string
+	info        tabView
+	view        *mygo.WebView
+	rootID      int
+	interactive bool
+	root        string
+	maxNodes    int
+}
+
 func (m *manager) snapshot(ctx context.Context, t *tabState, interactive bool, root string, maxNodes int) (SnapshotResult, error) {
 	if maxNodes <= 0 {
 		maxNodes = 250
@@ -334,21 +348,31 @@ func (m *manager) snapshot(ctx context.Context, t *tabState, interactive bool, r
 	if maxNodes > 1000 {
 		maxNodes = 1000
 	}
-	rootID := -1
-	if root != "" {
-		id, ok := t.refs[root]
-		if !ok {
-			return SnapshotResult{}, browserErrorf("STALE_REF", "unknown snapshot ref %q — run snap first to obtain current @eN refs", root)
+	prepAny, err := m.uiDo(ctx, func() (any, error) {
+		if err := m.ensureViewMain(t); err != nil {
+			return nil, err
 		}
-		rootID = id
+		rootID := -1
+		if root != "" {
+			id, ok := t.refs[root]
+			if !ok {
+				return nil, browserErrorf("STALE_REF", "unknown snapshot ref %q — run snap first to obtain current @eN refs", root)
+			}
+			rootID = id
+		}
+		return snapPrep{id: t.id, info: t.cur(), view: t.view, rootID: rootID, interactive: interactive, root: root, maxNodes: maxNodes}, nil
+	})
+	if err != nil {
+		return SnapshotResult{}, err
 	}
-	opts := map[string]any{"interactive": interactive, "maxNodes": maxNodes, "rootId": nil}
-	if rootID >= 0 {
-		opts["rootId"] = rootID
+	prep := prepAny.(snapPrep)
+	opts := map[string]any{"interactive": prep.interactive, "maxNodes": prep.maxNodes, "rootId": nil}
+	if prep.rootID >= 0 {
+		opts["rootId"] = prep.rootID
 	}
 	optsJSON, _ := json.Marshal(opts)
 	expr := strings.Replace(snapshotJS, "__ROVE_OPTS__", string(optsJSON), 1)
-	val, err := m.evalRaw(ctx, t, expr)
+	val, err := evalViewExpr(ctx, prep.view, expr)
 	if err != nil {
 		return SnapshotResult{}, err
 	}
@@ -364,10 +388,16 @@ func (m *manager) snapshot(ctx context.Context, t *tabState, interactive bool, r
 	if err := json.Unmarshal(data, &raw); err != nil {
 		return SnapshotResult{}, browserErrorf("BROWSER_ERROR", "bad snapshot result: %v", err)
 	}
-	info := t.cur()
-	res, refs := buildSnapshot(t.id, interactive, root, raw.Nodes, raw.TotalNodes, raw.Truncated)
-	res.URL = info.URL
-	res.Title = info.Title
-	t.refs = refs
+	res, refs := buildSnapshot(prep.id, prep.interactive, prep.root, raw.Nodes, raw.TotalNodes, raw.Truncated)
+	res.URL = prep.info.URL
+	res.Title = prep.info.Title
+	if err := m.uiRun(ctx, func() error {
+		if m.tabAlive(t) {
+			t.refs = refs
+		}
+		return nil
+	}); err != nil {
+		return SnapshotResult{}, err
+	}
 	return res, nil
 }

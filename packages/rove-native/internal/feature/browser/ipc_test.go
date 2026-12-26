@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -142,8 +143,10 @@ func TestFetchRedirectCookieIsolation(t *testing.T) {
 		_, port, _ := strings.Cut(r.Host, ":")
 		switch r.URL.Path {
 		case "/start":
+			w.Header().Set("Set-Cookie", "from_a=1; Path=/")
 			http.Redirect(w, r, "http://localhost:"+port+"/end", http.StatusFound)
 		case "/end":
+			w.Header().Set("Set-Cookie", "from_b=2; Path=/")
 			w.Header().Set("Content-Type", "application/json")
 			_, _ = w.Write([]byte(`{"ok":true,"n":2}`))
 		default:
@@ -166,8 +169,15 @@ func TestFetchRedirectCookieIsolation(t *testing.T) {
 		return nil, nil
 	}
 	body := "ignored"
+	stored := map[string][]string{}
+	store := func(raw string, cookies []*http.Cookie) {
+		host, _ := url.Parse(raw)
+		for _, c := range cookies {
+			stored[host.Hostname()] = append(stored[host.Hostname()], c.Name+"="+c.Value)
+		}
+	}
 	res, err := fetchFromTab(context.Background(), "t1", "http://127.0.0.1:"+u.Port()+"/home", "/start", "POST",
-		map[string]string{"Cookie": "evil=1", "X-Test": "yes"}, &body, cookieFn)
+		map[string]string{"Cookie": "evil=1", "X-Test": "yes"}, &body, cookieFn, store)
 	if err != nil {
 		t.Fatalf("fetchFromTab: %v", err)
 	}
@@ -187,10 +197,36 @@ func TestFetchRedirectCookieIsolation(t *testing.T) {
 	if parsed["ok"] != true || parsed["n"] != float64(2) {
 		t.Fatalf("fetch json = %v", res.JSON)
 	}
+	if !slices.Equal(stored["127.0.0.1"], []string{"from_a=1"}) || !slices.Equal(stored["localhost"], []string{"from_b=2"}) {
+		t.Fatalf("stored cookies = %v, want redirect and final Set-Cookie per hop", stored)
+	}
 	t.Setenv("ROVE_NATIVE_URL", "http://localhost:"+u.Port())
-	_, err = fetchFromTab(context.Background(), "t1", "http://127.0.0.1:"+u.Port()+"/home", "/start", "GET", nil, nil, cookieFn)
+	_, err = fetchFromTab(context.Background(), "t1", "http://127.0.0.1:"+u.Port()+"/home", "/start", "GET", nil, nil, cookieFn, nil)
 	if err == nil || !strings.Contains(err.Error(), "bridge origin") {
 		t.Fatalf("redirect to bridge origin err = %v", err)
+	}
+}
+
+func TestClosedTabDoesNotReviveOrStrandWaiters(t *testing.T) {
+	app, m := testApp(t)
+	defer forgetManager(app)
+	sess := m.sessionFor("t1")
+	tb, err := m.newTab(sess, "", ownerAgent, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ch := m.addWaiter(tb, "load")
+	m.closeTab(sess, tb.id)
+	select {
+	case werr := <-ch:
+		if werr == nil || !strings.Contains(werr.Error(), "closed") {
+			t.Fatalf("waiter err = %v, want tab closed", werr)
+		}
+	default:
+		t.Fatal("closing a tab did not wake its load waiter")
+	}
+	if err := m.ensureViewMain(tb); err == nil || !strings.Contains(err.Error(), "tab is closed") {
+		t.Fatalf("ensureViewMain after close = %v, want tab is closed", err)
 	}
 }
 
