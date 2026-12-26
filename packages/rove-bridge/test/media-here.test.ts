@@ -1,5 +1,16 @@
 import { afterAll, beforeAll, expect, test } from "bun:test"
-import { closeSync, fstatSync, mkdtempSync, openSync, readdirSync, renameSync, rmSync, writeSync } from "node:fs"
+import {
+  type BigIntStats,
+  closeSync,
+  fstatSync,
+  mkdtempSync,
+  openSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeSync,
+} from "node:fs"
 import { open } from "node:fs/promises"
 import { type Socket, connect as dial } from "node:net"
 import { tmpdir } from "node:os"
@@ -17,14 +28,15 @@ let path = ""
 let viaVerb = 0
 
 const valueAt = (byte: number) => (Math.floor(byte / MB) % 250) + 1
-const isOpen = (fd: number) => {
+const isOpen = (fd: number, file?: BigIntStats) => {
   try {
-    return fstatSync(fd).isFile()
-  } catch {
-    return false
+    const stat = fstatSync(fd, { bigint: true })
+    return stat.isFile() && (!file || (stat.dev === file.dev && stat.ino === file.ino))
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === "EBADF") return false
+    throw err
   }
 }
-const openFds = () => readdirSync("/dev/fd").length
 const rss = () => {
   Bun.gc(true)
   return process.memoryUsage().rss / MB
@@ -97,15 +109,24 @@ for (const [what, range, size] of [
   ["playing from the middle of", RANGE, LAST + 1 - MIDDLE],
 ] as const) {
   test(`someone who stops reading while ${what} a large recording costs no memory`, async () => {
-    const fds = openFds()
+    const recording = statSync(join(dir, "talk.wav"), { bigint: true })
+    const recordingFds = () =>
+      readdirSync("/dev/fd")
+        .map(Number)
+        .filter((fd) => isOpen(fd, recording))
     const [memory, read] = [rss(), viaVerb]
     const stopped = await stopReading(range && `Range: ${range}\r\n`)
+    expect(recordingFds().length).toBeGreaterThan(0)
     expect(await downloadElsewhere(range)).toBe(size)
     expect(rss() - memory).toBeLessThan(SIZE / 2)
     expect(viaVerb - read).toBeLessThan(4 * MB)
     stopped.destroy()
-    for (const end = Date.now() + 15_000; openFds() > fds && Date.now() < end; ) await Bun.sleep(50)
-    expect(openFds()).toBeLessThanOrEqual(fds)
+    let remaining = recordingFds()
+    for (const end = Date.now() + 15_000; remaining.length && Date.now() < end; ) {
+      await Bun.sleep(50)
+      remaining = recordingFds()
+    }
+    expect(remaining).toEqual([])
   }, 40_000)
 }
 
