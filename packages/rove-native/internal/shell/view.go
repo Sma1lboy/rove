@@ -100,6 +100,9 @@ func View(app *state.App, reg *feature.Registry) func() {
 			})
 			statusBar(app, c)
 			commandPalette(app, reg)
+			for _, overlay := range reg.Overlays() {
+				overlay(app, reg)
+			}
 			helpOverlay(app, reg, keyStore)
 			keyGuideOverlay(app, reg, keyStore)
 			ui.Show(func() bool { return lost.Get() }, func() {

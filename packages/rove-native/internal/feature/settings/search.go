@@ -37,7 +37,7 @@ func registerSection(def sectionDef) {
 }
 
 var sectionGroups = []groupDef{
-	{id: "preferences", labelKey: "settings.groupPrefs", sections: []string{"general", "appearance", "notifications", "keys"}},
+	{id: "preferences", labelKey: "settings.groupPrefs", sections: []string{"general", "appearance", "browser", "notifications", "keys"}},
 	{id: "agents", labelKey: "settings.groupAgents", sections: []string{"engines", "voice"}},
 	{id: "more", labelKey: "settings.groupMore", sections: []string{"about", "feedback", "dev"}},
 }

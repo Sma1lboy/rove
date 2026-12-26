@@ -139,6 +139,7 @@ type Registry struct {
 	drops       []ComposerDrop
 	keyHooks    []ComposerKeyHook
 	commands    []Command
+	overlays    []View
 }
 
 func (r *Registry) reserve(kind, id string, seen *map[string]bool) {
@@ -371,4 +372,12 @@ func (r *Registry) Command(id string) (Command, bool) {
 		}
 	}
 	return Command{}, false
+}
+
+func (r *Registry) AddOverlay(v View) {
+	r.overlays = append(r.overlays, v)
+}
+
+func (r *Registry) Overlays() []View {
+	return r.overlays
 }

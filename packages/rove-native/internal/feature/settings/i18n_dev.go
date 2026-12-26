@@ -1,0 +1,71 @@
+package settings
+
+import "rove-native/internal/i18n"
+
+func init() {
+	i18n.Register("settings.dev", zhDev, enDev)
+}
+
+var zhDev = map[string]string{
+	"settings.dev.resetDone":        "已重置，正在重启…",
+	"settings.dev.takesBackend":     "后端 {backend}",
+	"settings.dev.experimental":     "实验性",
+	"settings.dev.doctorHint":       "Daemon 卡住了？在这里重启或运行 `rove daemon restart`，会话不会中断。",
+	"settings.dev.groupMaintenance": "维护",
+	"settings.dev.remote":           "远程工作区",
+	"settings.dev.remoteHint":       "远程工作区（SSH）：还没做完，启用 `rove add --remote`。",
+	"settings.dev.dispatcher":       "现场笔记调度器",
+	"settings.dev.dispatcherHint":   "现场笔记调度器：用 `rove api note` 记的笔记会发给这个仓库之后的每个会话。",
+	"settings.dev.restart":          "重启后端",
+	"settings.dev.restartAction":    "重启",
+	"settings.dev.restartHint":      "重启 daemon 和当前窗口，运行中的会话不会中断。",
+	"settings.dev.restartBody":      "要重启后端吗？页面会在几秒内自动重连。",
+	"settings.dev.restartDone":      "正在重启后端…",
+	"settings.dev.reset":            "重置 UI 状态",
+	"settings.dev.resetHint":        "清空设置和会话列表并退出 Rove，worktree 会保留。",
+	"settings.dev.resetBody":        "清空 ~/.config/rove/state.json 和 ~/.rove/tasks.json，然后重启守护进程。磁盘上的 worktree 和引擎历史不受影响。",
+	"settings.dev.resetAction":      "重置",
+	"settings.dev.takes":            "语音记录",
+	"settings.dev.takesHint":        "这台电脑最近 30 次口述，最新的在前。",
+	"settings.dev.takesLoad":        "加载",
+	"settings.dev.takesLoadRow":     "口述记录",
+	"settings.dev.takesRefresh":     "刷新",
+	"settings.dev.takesEmpty":       "还没有语音记录。",
+	"settings.dev.takesFailed":      "失败：{error}",
+	"settings.dev.takesNone":        "（没有文本）",
+	"settings.dev.takesUnavailable": "语音服务没有运行，无法读取记录。",
+	"settings.dev.voiceTakesFailed": "读取语音记录失败：{error}",
+	"settings.dev.voiceTakesCount":  "{count} 条记录",
+}
+
+var enDev = map[string]string{
+	"settings.dev.resetDone":        "Reset; restarting…",
+	"settings.dev.takesBackend":     "backend {backend}",
+	"settings.dev.experimental":     "Experimental",
+	"settings.dev.doctorHint":       "Daemon stuck? Restart it here or run `rove daemon restart`; sessions stay alive.",
+	"settings.dev.groupMaintenance": "Maintenance",
+	"settings.dev.remote":           "Remote workspaces",
+	"settings.dev.remoteHint":       "Remote workspaces (SSH): unfinished; enables `rove add --remote`.",
+	"settings.dev.dispatcher":       "Field-notes dispatcher",
+	"settings.dev.dispatcherHint":   "Field-notes dispatcher: notes saved with `rove api note` go to every later session in that repo.",
+	"settings.dev.restart":          "Restart backend",
+	"settings.dev.restartAction":    "Restart",
+	"settings.dev.restartHint":      "Restarts the daemon and this window; running sessions keep going.",
+	"settings.dev.restartBody":      "Restart the backend? The page reconnects in a few seconds.",
+	"settings.dev.restartDone":      "Restarting the backend…",
+	"settings.dev.reset":            "Reset UI state",
+	"settings.dev.resetHint":        "Clears saved settings and the session list, then quits Rove; worktrees stay.",
+	"settings.dev.resetBody":        "Wipes ~/.config/rove/state.json and ~/.rove/tasks.json and restarts the daemon. Worktrees on disk and engine history are NOT touched.",
+	"settings.dev.resetAction":      "Reset",
+	"settings.dev.takes":            "Voice takes",
+	"settings.dev.takesHint":        "The last 30 dictations on this computer, newest first.",
+	"settings.dev.takesLoad":        "Load",
+	"settings.dev.takesLoadRow":     "Dictation takes",
+	"settings.dev.takesRefresh":     "Refresh",
+	"settings.dev.takesEmpty":       "No takes yet.",
+	"settings.dev.takesFailed":      "Failed: {error}",
+	"settings.dev.takesNone":        "(no text)",
+	"settings.dev.takesUnavailable": "The voice service isn't running, so takes can't be read.",
+	"settings.dev.voiceTakesFailed": "Couldn't read voice takes: {error}",
+	"settings.dev.voiceTakesCount":  "{count} takes",
+}
