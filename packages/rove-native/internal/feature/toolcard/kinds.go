@@ -97,10 +97,8 @@ func displayName(raw string, k Kind) string {
 	switch k {
 	case kindAsk:
 		return i18n.Peek("toolcard.name.ask")
-	case kindTodo:
-		return i18n.Peek("toolcard.name.todo")
-	case kindAgent:
-		return i18n.Peek("toolcard.name.agent")
+	case kindTodo, kindAgent:
+		return raw
 	case kindMcp:
 		return mcpName(raw)
 	case kindBash:
@@ -321,11 +319,11 @@ func agentSummary(obj map[string]any, raw string, t feature.ToolData) string {
 }
 
 func searchSummary(obj map[string]any, raw string, t feature.ToolData) (string, bool, string) {
-	pattern := str(obj, "pattern", "query", "q", "regex", "regexp", "glob", "include")
 	path := str(obj, "path", "dir", "directory", "root", "cwd")
-	if pattern == "" && path != "" {
+	if path != "" {
 		return clipPath(path, 72), true, path
 	}
+	pattern := str(obj, "pattern", "query", "q", "regex", "regexp", "glob", "include")
 	if pattern == "" {
 		pattern = t.Summary
 	}
@@ -333,23 +331,21 @@ func searchSummary(obj map[string]any, raw string, t feature.ToolData) (string, 
 		pattern = firstLine(raw)
 	}
 	summary := clip(pattern, 96)
-	if pattern != "" && path != "" && path != "." && path != "/" {
-		summary = clip(pattern, 56) + " · " + clipPath(path, 36)
-	}
 	return summary, false, summary
 }
 
 func webSummary(obj map[string]any, raw string, t feature.ToolData) (string, string) {
-	if q := str(obj, "query", "q", "search", "prompt"); q != "" {
+	if q := str(obj, "query", "q", "search"); q != "" {
 		s := `"` + clip(q, 80) + `"`
 		return s, s
 	}
 	if rawURL := str(obj, "url", "uri", "href"); rawURL != "" {
-		if host := urlHost(rawURL); host != "" {
-			return host, rawURL
-		}
 		s := clip(rawURL, 96)
 		return s, rawURL
+	}
+	if p := str(obj, "prompt"); p != "" {
+		s := clip(p, 96)
+		return s, p
 	}
 	if s := clip(t.Summary, 96); s != "" {
 		return s, s

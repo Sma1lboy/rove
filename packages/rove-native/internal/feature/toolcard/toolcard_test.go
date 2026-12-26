@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -76,9 +77,11 @@ func TestDescribeSummaries(t *testing.T) {
 	}{
 		{feature.ToolData{Name: "bash", Input: raw(t, map[string]any{"command": "ls -la\nfoo"})}, "ls -la"},
 		{feature.ToolData{Name: "read", Input: raw(t, map[string]any{"path": "/work/app/very/long/dir/retry.ts"})}, "/work/app/very/long/dir/retry.ts"},
-		{feature.ToolData{Name: "Grep", Input: raw(t, map[string]any{"pattern": "retry", "path": "src"})}, "retry · src"},
+		{feature.ToolData{Name: "Grep", Input: raw(t, map[string]any{"pattern": "retry", "path": "src"})}, "src"},
+		{feature.ToolData{Name: "Grep", Input: raw(t, map[string]any{"pattern": "retry"})}, "retry"},
 		{feature.ToolData{Name: "WebSearch", Input: raw(t, map[string]any{"query": "mygo diff viewer"})}, `"mygo diff viewer"`},
-		{feature.ToolData{Name: "WebFetch", Input: raw(t, map[string]any{"url": "https://www.example.com/a/b"})}, "example.com"},
+		{feature.ToolData{Name: "WebFetch", Input: raw(t, map[string]any{"url": "https://www.example.com/a/b"})}, "https://www.example.com/a/b"},
+		{feature.ToolData{Name: "WebFetch", Input: raw(t, map[string]any{"url": "https://example.com/cursor-paging", "prompt": "How do cursors handle deletes?"})}, "https://example.com/cursor-paging"},
 		{feature.ToolData{Name: "TodoWrite", Input: raw(t, map[string]any{"todos": []any{
 			map[string]any{"content": "Read files", "status": "completed"},
 			map[string]any{"content": "Fix the bug", "status": "in_progress"},
@@ -285,7 +288,6 @@ func TestStatusesAreDistinct(t *testing.T) {
 		tool feature.ToolData
 		want string
 	}{
-		{feature.ToolData{CallID: "run", Name: "Bash", Input: raw(t, map[string]any{"command": "sleep 1"}), Running: true}, "运行中…"},
 		{feature.ToolData{CallID: "fail", Name: "Bash", Input: raw(t, map[string]any{"command": "exit 1"}), Output: "boom", Failed: true}, "失败"},
 		{feature.ToolData{CallID: "decl", Name: "Bash", Input: raw(t, map[string]any{"command": "rm -rf /"}), Failed: true, Declined: true}, "已拒绝"},
 		{feature.ToolData{CallID: "ask", Name: "AskUserQuestion", Input: raw(t, map[string]any{"questions": []any{map[string]any{"question": "Continue?"}}}), Running: true}, "等你回答"},
@@ -300,6 +302,24 @@ func TestStatusesAreDistinct(t *testing.T) {
 		if !strings.Contains(texts, c.want) {
 			t.Errorf("status %q missing from %q", c.want, texts)
 		}
+	}
+	run := feature.ToolData{
+		CallID: "run", Name: "Bash", Input: raw(t, map[string]any{"command": "sleep 1"}),
+		Running: true, At: time.Now().Add(-3 * time.Second).Format(time.RFC3339),
+	}
+	rt := ui.NewTester(func() { view(app, run) }, 760, 200)
+	rt.Frame()
+	runTexts := strings.Join(rt.Texts(), " | ")
+	if strings.Contains(runTexts, "运行中…") {
+		t.Fatalf("running row shows status text: %q", runTexts)
+	}
+	if !strings.Contains(runTexts, "3s") && !strings.Contains(runTexts, "4s") {
+		t.Fatalf("running row elapsed missing: %q", runTexts)
+	}
+	todoLabel := describe(feature.ToolData{Name: "TodoWrite"}).label
+	agentLabel := describe(feature.ToolData{Name: "Task"}).label
+	if todoLabel != "TodoWrite" || agentLabel != "Task" {
+		t.Fatalf("raw tool labels changed: %q %q", todoLabel, agentLabel)
 	}
 }
 
@@ -369,7 +389,7 @@ func TestAskAndTodoDetails(t *testing.T) {
 	if err := tt.Click("你的回答 Test my projects"); err != nil {
 		t.Fatal(err)
 	}
-	if err := tt.Click("待办 Fix the bug"); err != nil {
+	if err := tt.Click("TodoWrite Fix the bug"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
@@ -418,7 +438,7 @@ func TestManyCardsScrollSmoothly(t *testing.T) {
 			tools = append(tools, feature.ToolData{
 				CallID: fmt.Sprintf("c%d", i),
 				Name:   "Grep",
-				Input:  raw(t, map[string]any{"pattern": fmt.Sprintf("pat%d", i), "path": "src"}),
+				Input:  raw(t, map[string]any{"pattern": fmt.Sprintf("pat%d", i), "path": fmt.Sprintf("src/%d", i)}),
 				Output: fmt.Sprintf("src/a.go:%d:match", i),
 			})
 		}
@@ -436,7 +456,7 @@ func TestManyCardsScrollSmoothly(t *testing.T) {
 	}
 	tt.Scroll(ui.Point{X: 450, Y: 350}, 0, 50000)
 	tt.Frame()
-	if !tt.HasText("pat399") {
+	if !tt.HasText("src/399") {
 		t.Fatalf("last card not reachable: %q", tt.Texts())
 	}
 }

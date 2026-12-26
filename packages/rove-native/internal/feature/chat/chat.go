@@ -130,6 +130,11 @@ func selectedTask(app *state.App) (bridge.TaskRow, bool) {
 	return app.SelectedTask()
 }
 
+func selectedChatsAsBot(app *state.App) bool {
+	t, ok := selectedTask(app)
+	return ok && (t.Connector == "bot" || t.Connector == "bot-chat")
+}
+
 func header(app *state.App) {
 	isConversation := func() bool {
 		t, ok := selectedTask(app)
@@ -404,6 +409,16 @@ func threadList(app *state.App, m *Model) {
 }
 
 func entryRow(app *state.App, m *Model, e *Entry) {
+	ui.Show(func() bool { return selectedChatsAsBot(app) && e.DayLabel.Get() != "" }, func() {
+		ui.Row().Style(
+			s.Width(s.Fill), s.Justify(s.Center), s.PaddingTop(8), s.PaddingBottom(4),
+		).Children(func() {
+			ui.Text(func() string { return e.DayLabel.Get() }).Style(
+				s.FontSize(12), s.TextAlign(s.Center),
+				s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+			)
+		})
+	}, func() {})
 	switch e.Role {
 	case "live-text":
 		liveTextRow(app, m)
@@ -412,26 +427,45 @@ func entryRow(app *state.App, m *Model, e *Entry) {
 	case "user":
 		hovered := ui.NewSignal(false)
 		focused := ui.NewSignal(false)
+		bubble := func(bot bool) {
+			maxWidth := s.Percent(88)
+			padding := s.Padding(8, 16)
+			if bot {
+				maxWidth = s.Percent(80)
+				padding = s.Padding(8, 20)
+			}
+			ui.Box().Style(
+				s.MaxWidth(maxWidth),
+				padding,
+				s.Radius(12),
+				s.Opacity(func() float32 {
+					st := e.Unsent.Get()
+					if st.Pending || st.Failed {
+						return 0.6
+					}
+					return 1
+				}),
+				s.Background(func() s.Color {
+					if bot {
+						return app.Palette.Get().Accent
+					}
+					return app.Palette.Get().Inset
+				}),
+			).Children(func() {
+				ui.Text(e.Text).Selectable().Style(
+					s.FontSize(14), s.LineHeight(1.5),
+					s.TextColor(func() s.Color {
+						if bot {
+							return app.Palette.Get().Paper
+						}
+						return app.Palette.Get().Ink
+					}),
+				)
+			})
+		}
 		ui.Column().Style(s.Width(s.Fill), s.Position(s.Relative)).OnHover(hovered.Set).Children(func() {
 			ui.Column().Style(s.Width(s.Fill), s.Align(s.End), s.Gap(4)).Children(func() {
-				ui.Box().Style(
-					s.MaxWidth(s.Percent(88)),
-					s.Padding(8, 16),
-					s.Radius(12),
-					s.Opacity(func() float32 {
-						st := e.Unsent.Get()
-						if st.Pending || st.Failed {
-							return 0.6
-						}
-						return 1
-					}),
-					s.Background(func() s.Color { return app.Palette.Get().Inset }),
-				).Children(func() {
-					ui.Text(e.Text).Selectable().Style(
-						s.FontSize(14), s.LineHeight(1.5),
-						s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
-					)
-				})
+				ui.Show(func() bool { return selectedChatsAsBot(app) }, func() { bubble(true) }, func() { bubble(false) })
 				ui.Show(func() bool { return e.Unsent.Get().Pending }, func() {
 					dotsView(app, "chat-sending:"+e.Key, func() string { return i18n.T("chat.sendingDots") })
 				}, func() {})
@@ -713,6 +747,7 @@ func renderToolItem(app *state.App, m *Model, t Tool) {
 		Failed:   t.Failed,
 		Declined: t.Declined,
 		Running:  t.Running,
+		At:       t.At,
 	}
 	if m.registry != nil {
 		if renderer, ok := m.registry.Tool(t.Name); ok {
@@ -771,25 +806,30 @@ func toolsFold(app *state.App, m *Model, e *Entry, tools []Tool, earlier bool) {
 	co := ui.CollapsibleBase(open)
 	co.Trigger.Key("chat-tools:"+e.Key).Label(label).Style(
 		s.Width(s.Fill), s.MinHeight(28), s.Gap(8), s.Align(s.Center), s.Padding(0),
+		s.MarginTop(4),
 	).Children(func() {
-		ui.Text(func() string {
-			if open.Get() {
-				return "▾"
-			}
-			return "▸"
-		}).Style(s.FontSize(12), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }))
+		icons.Icon("chevron-right").Style(
+			s.Width(13), s.Height(13),
+			s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+			s.Dynamic(func() s.Attr {
+				if open.Get() {
+					return s.Rotate(90)
+				}
+				return s.Attr{}
+			}),
+		)
 		ui.Text(summary).Style(
 			s.Font("monospace"), s.FontSize(12),
 			s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 		)
 		if bad > 0 {
 			ui.Text(fmt.Sprintf(i18n.T("chat.toolsFailed"), bad)).Style(
-				s.FontSize(12), s.TextColor(func() s.Color { return app.Palette.Get().Error }),
+				s.Font("monospace"), s.FontSize(12), s.TextColor(func() s.Color { return app.Palette.Get().Error }),
 			)
 		}
 	})
 	co.Panel(func(panel ui.Element) {
-		panel.Style(s.Width(s.Fill), s.Padding(4, 0, 4, 0), s.Gap(2))
+		panel.Style(s.Width(s.Fill), s.Padding(4, 0, 4, 24), s.Gap(2))
 		for _, t := range tools {
 			renderToolItem(app, m, t)
 		}
@@ -1418,6 +1458,7 @@ func composer(app *state.App, m *Model) {
 	ui.Column().Style(
 		s.Width(s.Fill), s.Padding(8, 6, 21, 6), s.Align(s.Center),
 	).Children(func() {
+		gateAsks(app, m)
 		composerBox(app, m, h)
 	})
 }

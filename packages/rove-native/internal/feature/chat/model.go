@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"slices"
 	"strconv"
 	"strings"
@@ -55,6 +56,7 @@ type Entry struct {
 	Index     int
 	Role      string
 	Timestamp string
+	DayLabel  *ui.Signal[string]
 	Text      *ui.Signal[string]
 	Done      *ui.Signal[bool]
 	Tools     *ui.Signal[[]Tool]
@@ -161,6 +163,10 @@ type Model struct {
 	SubErr       *ui.Signal[string]
 	SubRetrying  *ui.Signal[bool]
 	Live         *ui.Signal[LiveView]
+	GatePending  *ui.Signal[string]
+	GatePicked   *ui.Signal[string]
+	GateErr      *ui.Signal[string]
+	GateNotice   *ui.Signal[string]
 	themeGen     *ui.Signal[int]
 
 	input      ui.Element
@@ -197,6 +203,10 @@ func New(app *state.App) *Model {
 		SubErr:       ui.NewSignal(""),
 		SubRetrying:  ui.NewSignal(false),
 		Live:         ui.NewSignal(LiveView{}),
+		GatePending:  ui.NewSignal(""),
+		GatePicked:   ui.NewSignal(""),
+		GateErr:      ui.NewSignal(""),
+		GateNotice:   ui.NewSignal(""),
 		themeGen:     ui.NewSignal(0),
 		subBackoff:   []time.Duration{500 * time.Millisecond, time.Second, 2 * time.Second, 4 * time.Second, 8 * time.Second},
 	}
@@ -257,9 +267,11 @@ func chatMarkdownTheme(p theme.Palettes) *markdown.Theme {
 	th.InlineCodePadding = 4.0 / 14.0
 	th.Text = st.LightDark(p.Light.Ink, p.Dark.Ink)
 	th.Strong = th.Text
-	th.Muted = st.LightDark(p.Light.LineActive, p.Dark.LineActive)
+	th.Muted = th.Text
 	th.Link = st.LightDark(p.Light.Accent, p.Dark.Accent)
 	th.QuoteText = st.LightDark(p.Light.Muted, p.Dark.Muted)
+	th.QuoteBar = st.LightDark(p.Light.Line, p.Dark.Line)
+	th.QuoteBarWidth = 2
 	th.StrongWeight = st.Bold
 	th.LinkWeight = 0
 	th.LinkUnderline = true
@@ -1107,13 +1119,14 @@ func (m *Model) applyUpdate(ev bridge.TranscriptUpdate) {
 
 func newEntry(key, role string) *Entry {
 	return &Entry{
-		Key:     key,
-		Role:    role,
-		Text:    ui.NewSignal(""),
-		Done:    ui.NewSignal(true),
-		Tools:   ui.NewSignalFunc([]Tool(nil), toolsEqual),
-		Thought: ui.NewSignal(""),
-		Unsent:  ui.NewSignal(UnsentState{}),
+		Key:      key,
+		Role:     role,
+		DayLabel: ui.NewSignal(""),
+		Text:     ui.NewSignal(""),
+		Done:     ui.NewSignal(true),
+		Tools:    ui.NewSignalFunc([]Tool(nil), toolsEqual),
+		Thought:  ui.NewSignal(""),
+		Unsent:   ui.NewSignal(UnsentState{}),
 	}
 }
 
@@ -1166,6 +1179,67 @@ func (m *Model) syncEntries(s *session) {
 	list = append(list, s.pending...)
 	list = append(list, s.liveEntries...)
 	s.entries = list
+	updateDayLabels(list)
+}
+
+func parseEntryTime(raw string) (time.Time, bool) {
+	if raw == "" {
+		return time.Time{}, false
+	}
+	ts, err := time.Parse(time.RFC3339Nano, raw)
+	if err != nil {
+		ts, err = time.Parse(time.RFC3339, raw)
+	}
+	if err != nil {
+		return time.Time{}, false
+	}
+	return ts, true
+}
+
+func dayLabelAt(at, now time.Time, locale string) string {
+	at = at.In(now.Location())
+	y, m, d := now.Date()
+	nowStart := time.Date(y, m, d, 0, 0, 0, 0, now.Location())
+	y, m, d = at.Date()
+	atStart := time.Date(y, m, d, 0, 0, 0, 0, at.Location())
+	days := int(math.Round(nowStart.Sub(atStart).Hours() / 24))
+	clock := fmt.Sprintf("%02d:%02d", at.Hour(), at.Minute())
+	if locale == "en" {
+		switch days {
+		case 0:
+			return "Today " + clock
+		case 1:
+			return "Yesterday " + clock
+		}
+		return at.Format("Jan 2") + " " + clock
+	}
+	switch days {
+	case 0:
+		return "今天 " + clock
+	case 1:
+		return "昨天 " + clock
+	}
+	return fmt.Sprintf("%d月%d日 %s", int(at.Month()), at.Day(), clock)
+}
+
+func updateDayLabels(list []*Entry) {
+	now := time.Now()
+	locale := i18n.Current()
+	var prev time.Time
+	prevOK := false
+	for i, e := range list {
+		label := ""
+		at, ok := parseEntryTime(e.Timestamp)
+		if ok && e.Role != "system" {
+			if i == 0 || (prevOK && at.Sub(prev) > 30*time.Minute) {
+				label = dayLabelAt(at, now, locale)
+			}
+		}
+		if e.DayLabel != nil && e.DayLabel.Peek() != label {
+			e.DayLabel.Set(label)
+		}
+		prev, prevOK = at, ok
+	}
 }
 
 func (m *Model) armSettle(s *session, e *Entry) {
