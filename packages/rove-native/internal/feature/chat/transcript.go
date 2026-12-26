@@ -2,6 +2,7 @@ package chat
 
 import (
 	"encoding/json"
+	"fmt"
 	"sort"
 	"strconv"
 	"strings"
@@ -181,11 +182,17 @@ func convertMessage(msg bridge.RawMessage, index int) (RawEntry, bool) {
 	}
 	var texts []string
 	var tools []Tool
+	images := 0
 	for _, b := range msg.Blocks {
 		switch b.Type {
 		case "text":
 			if s := strings.TrimSpace(b.Text); s != "" {
 				texts = append(texts, s)
+			}
+		case "image":
+			if strings.TrimSpace(b.Path) != "" {
+				texts = append(texts, fmt.Sprintf("images[%d]: %s", images, strings.TrimSpace(b.Path)))
+				images++
 			}
 		case "tool_call":
 			name := b.Name

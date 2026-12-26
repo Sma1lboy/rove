@@ -8,6 +8,7 @@ func init() {
 
 var zh = map[string]string{
 	"routines.title":                          "例行任务",
+	"routines.locale":                         "zh",
 	"routines.loading":                        "正在读取例行任务…",
 	"routines.newRoutine":                     "新建例行任务",
 	"routines.newTitle":                       "新建例行任务",
@@ -206,6 +207,7 @@ var zh = map[string]string{
 
 var en = map[string]string{
 	"routines.title":                          "Routines",
+	"routines.locale":                         "en",
 	"routines.loading":                        "Loading routines…",
 	"routines.newRoutine":                     "New routine",
 	"routines.newTitle":                       "New routine",

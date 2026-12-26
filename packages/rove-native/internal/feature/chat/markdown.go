@@ -41,7 +41,7 @@ func (m *Model) codeBlock(b *markdown.CodeBlockView) {
 					s.Padding(8, 8, 0, 8), s.NoShrink(true), s.Align(s.Start),
 				).Children(func() {
 					ui.Text(code).Selectable().Style(
-						s.Font("monospace"), s.FontSize(13), s.LineHeight(1.45), s.NoWrap(true),
+						s.Font("monospace"), s.FontSize(metaSize(app)), s.LineHeight(1.45), s.NoWrap(true),
 						s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 					)
 				})

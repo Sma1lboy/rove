@@ -49,6 +49,12 @@ type Prefs struct {
 	TermLineHeight    float64
 	TermLetterSpacing float64
 	KeyHints          bool
+	TabStrip          string
+	SplitStyle        string
+	ScrollbackRows    int
+	FontLigatures     bool
+	TermCursorStyle   string
+	TermCursorBlink   bool
 }
 
 type App struct {
@@ -57,22 +63,24 @@ type App struct {
 	Locale    string
 	StateDir  string
 
-	Conn        *ui.Signal[Conn]
-	Tasks       *ui.Signal[[]bridge.TaskRow]
-	Payload     *ui.Signal[Payload]
-	Attention   *ui.Signal[[]Attention]
-	Gates       *ui.Signal[[]bridge.GateRow]
-	Tabs        *ui.Signal[map[string][]Tab]
-	Selected    *ui.Signal[string]
-	Prefs       *ui.Signal[Prefs]
-	Palettes    *ui.Signal[theme.Palettes]
-	Palette     *ui.Signal[theme.Palette]
-	Page        *ui.Signal[string]
-	RightPanel  *ui.Signal[string]
-	SidebarOpen *ui.Signal[bool]
-	PaletteOpen *ui.Signal[bool]
-	HelpOpen    *ui.Signal[bool]
-	HoldPlace   func()
+	Conn           *ui.Signal[Conn]
+	Tasks          *ui.Signal[[]bridge.TaskRow]
+	Payload        *ui.Signal[Payload]
+	Attention      *ui.Signal[[]Attention]
+	Gates          *ui.Signal[[]bridge.GateRow]
+	Tabs           *ui.Signal[map[string][]Tab]
+	Selected       *ui.Signal[string]
+	Prefs          *ui.Signal[Prefs]
+	Palettes       *ui.Signal[theme.Palettes]
+	Palette        *ui.Signal[theme.Palette]
+	Page           *ui.Signal[string]
+	ConnectorFocus *ui.Signal[string]
+	ModFocus       *ui.Signal[string]
+	RightPanel     *ui.Signal[string]
+	SidebarOpen    *ui.Signal[bool]
+	PaletteOpen    *ui.Signal[bool]
+	HelpOpen       *ui.Signal[bool]
+	HoldPlace      func()
 
 	mu           sync.Mutex
 	post         func(func())
@@ -115,16 +123,24 @@ func New(cfg bridge.Config, localeOverride string, initialPage ...string) *App {
 			TermLineHeight:    defaultTermLineHeight,
 			TermLetterSpacing: defaultTermLetterSpacing,
 			KeyHints:          true,
+			TabStrip:          defaultTabStrip,
+			SplitStyle:        defaultSplitStyle,
+			ScrollbackRows:    defaultScrollbackRows,
+			FontLigatures:     true,
+			TermCursorStyle:   defaultTermCursorStyle,
+			TermCursorBlink:   true,
 		}),
-		Palettes:     ui.NewSignal(pals),
-		Palette:      ui.NewSignal(pals.Dark),
-		Page:         ui.NewSignal(page),
-		RightPanel:   ui.NewSignal(""),
-		SidebarOpen:  ui.NewSignal(true),
-		PaletteOpen:  ui.NewSignal(false),
-		HelpOpen:     ui.NewSignal(false),
-		done:         make(chan struct{}),
-		retryBackoff: []time.Duration{500 * time.Millisecond, time.Second, 2 * time.Second, 4 * time.Second, 8 * time.Second},
+		Palettes:       ui.NewSignal(pals),
+		Palette:        ui.NewSignal(pals.Dark),
+		Page:           ui.NewSignal(page),
+		ConnectorFocus: ui.NewSignal(""),
+		ModFocus:       ui.NewSignal(""),
+		RightPanel:     ui.NewSignal(""),
+		SidebarOpen:    ui.NewSignal(true),
+		PaletteOpen:    ui.NewSignal(false),
+		HelpOpen:       ui.NewSignal(false),
+		done:           make(chan struct{}),
+		retryBackoff:   []time.Duration{500 * time.Millisecond, time.Second, 2 * time.Second, 4 * time.Second, 8 * time.Second},
 	}
 	if dir := strings.TrimSpace(os.Getenv("ROVE_NATIVE_STATE_DIR")); dir != "" {
 		a.StateDir = dir
@@ -515,6 +531,10 @@ const (
 	defaultTermFontWeight    = 400
 	defaultTermLineHeight    = 115.0
 	defaultTermLetterSpacing = 0.0
+	defaultTabStrip          = "never"
+	defaultSplitStyle        = "line"
+	defaultScrollbackRows    = 1000
+	defaultTermCursorStyle   = "block"
 )
 
 func prefFloat(raw map[string]json.RawMessage, key string, fallback float64) float64 {
@@ -565,39 +585,6 @@ func prefString(raw map[string]json.RawMessage, key string) string {
 	return value
 }
 
-func (a *App) fetchPrefs() error {
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-	defer cancel()
-	var reply bridge.PrefsReply
-	if err := a.request(ctx, "prefs.get", nil, &reply); err != nil {
-		return err
-	}
-	pals := theme.PalettesFrom(reply, reply.String("focusAccent"))
-	prefs := Prefs{
-		Locale:            reply.String("locale"),
-		ThemeMode:         reply.String("themeMode"),
-		ThemeLight:        reply.String("themeLight"),
-		ThemeDark:         reply.String("themeDark"),
-		FocusAccent:       reply.String("focusAccent"),
-		UIFontSize:        uiFontSizeFrom(reply.Prefs),
-		MonoFont:          prefString(reply.Prefs, "monoFont"),
-		TermFontSize:      termFontSizeFrom(reply.Prefs),
-		TermFontWeight:    termFontWeightFrom(reply.Prefs),
-		TermLineHeight:    prefFloat(reply.Prefs, "termLineHeight", defaultTermLineHeight),
-		TermLetterSpacing: prefFloat(reply.Prefs, "termLetterSpacing", defaultTermLetterSpacing),
-		KeyHints:          prefBool(reply.Prefs, "keyHints", true),
-	}
-	if prefs.ThemeMode == "" {
-		prefs.ThemeMode = "auto"
-	}
-	a.Post(func() {
-		a.Palettes.Set(pals)
-		a.Prefs.Set(prefs)
-		a.applyLocale()
-	})
-	return nil
-}
-
 func prefBool(raw map[string]json.RawMessage, key string, fallback bool) bool {
 	data, ok := raw[key]
 	if !ok || len(data) == 0 {
@@ -608,6 +595,75 @@ func prefBool(raw map[string]json.RawMessage, key string, fallback bool) bool {
 		return fallback
 	}
 	return value
+}
+
+func prefInt(raw map[string]json.RawMessage, key string, fallback int) int {
+	data, ok := raw[key]
+	if !ok || len(data) == 0 {
+		return fallback
+	}
+	var value int
+	if json.Unmarshal(data, &value) != nil || value <= 0 {
+		return fallback
+	}
+	return value
+}
+
+func prefChoice(raw map[string]json.RawMessage, key, fallback string, choices ...string) string {
+	value := prefString(raw, key)
+	for _, choice := range choices {
+		if value == choice {
+			return value
+		}
+	}
+	return fallback
+}
+
+func PrefsFrom(reply bridge.PrefsReply) Prefs {
+	mode := reply.String("themeMode")
+	if mode == "" {
+		mode = "auto"
+	}
+	return Prefs{
+		Locale:            reply.String("locale"),
+		ThemeMode:         mode,
+		ThemeLight:        reply.String("themeLight"),
+		ThemeDark:         reply.String("themeDark"),
+		FocusAccent:       reply.String("focusAccent"),
+		UIFontSize:        uiFontSizeFrom(reply.Prefs),
+		MonoFont:          prefString(reply.Prefs, "monoFont"),
+		TermFontSize:      termFontSizeFrom(reply.Prefs),
+		TermFontWeight:    termFontWeightFrom(reply.Prefs),
+		TermLineHeight:    prefFloat(reply.Prefs, "termLineHeight", defaultTermLineHeight),
+		TermLetterSpacing: prefFloat(reply.Prefs, "termLetterSpacing", defaultTermLetterSpacing),
+		KeyHints:          prefBool(reply.Prefs, "keyHints", true),
+		TabStrip:          prefChoice(reply.Prefs, "tabStrip", defaultTabStrip, "never", "multipleOnly", "always"),
+		SplitStyle:        prefChoice(reply.Prefs, "splitStyle", defaultSplitStyle, "box", "line", "rail", "rule"),
+		ScrollbackRows:    prefInt(reply.Prefs, "scrollbackRows", defaultScrollbackRows),
+		FontLigatures:     prefBool(reply.Prefs, "fontLigatures", true),
+		TermCursorStyle:   prefChoice(reply.Prefs, "termCursorStyle", defaultTermCursorStyle, "block", "bar", "underline"),
+		TermCursorBlink:   prefBool(reply.Prefs, "termCursorBlink", true),
+	}
+}
+
+func (a *App) fetchPrefs() error {
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	var reply bridge.PrefsReply
+	if err := a.request(ctx, "prefs.get", nil, &reply); err != nil {
+		return err
+	}
+	pals := theme.PalettesFrom(reply, reply.String("focusAccent"))
+	prefs := PrefsFrom(reply)
+	if prefs.ThemeMode == "" {
+		prefs.ThemeMode = "auto"
+	}
+	a.Post(func() {
+		a.Palettes.Set(pals)
+		a.Prefs.Set(prefs)
+		a.applyLocale()
+	})
+	return nil
 }
 
 func (a *App) applyLocale() {

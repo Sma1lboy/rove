@@ -23,8 +23,13 @@ type Hooks struct {
 	TerminalSize      func(app *state.App, taskID, tabID, leafID string) (cols, rows int, ok bool)
 	TerminalKeys      func(app *state.App, fn func(mods ui.Modifiers, key ui.Key) bool)
 	TerminalFocusHook func(app *state.App, fn func(taskID, tabID, leafID string))
+	TerminalReattach  func(app *state.App, taskID, tabID, leafID string)
+	PanelButtons      func(app *state.App, r *feature.Registry, bot bool)
+	ChatComposer      func(app *state.App, r *feature.Registry, taskID, tabID string, focused func() bool)
 	ChatView          func(app *state.App, r *feature.Registry, taskID, tabID string, focused func() bool, onEmpty func())
 	ChatFocus         func(app *state.App, taskID, tabID string)
+	InitialTab        func(app *state.App, taskID string) string
+	TabSelected       func(app *state.App, taskID, tabID string)
 }
 
 var (
@@ -102,6 +107,7 @@ type Model struct {
 	ratios   map[string]*ui.Signal[[]float32]
 	leafMem  map[string]leafMem
 	keysOnce bool
+	notified string
 
 	HoverTab *ui.Signal[string]
 	Toast    *ui.Signal[string]
@@ -410,10 +416,19 @@ func (m *Model) syncTabs(ts *taskState, tabs []Tab) {
 	sel := ts.SelTab.Peek()
 	if !present[sel] {
 		next := ""
-		if ts.lastTab != "" && present[ts.lastTab] {
+		if ts.pendingSelect != "" && present[ts.pendingSelect] {
+			next = ts.pendingSelect
+		} else if ts.lastTab != "" && present[ts.lastTab] {
 			next = ts.lastTab
-		} else if t, ok := preferredTab(tabs); ok {
-			next = t.ID
+		} else if m.hooks.InitialTab != nil {
+			if initial := m.hooks.InitialTab(m.app, ts.taskID); initial != "" && present[initial] {
+				next = initial
+			}
+		}
+		if next == "" {
+			if t, ok := preferredTab(tabs); ok {
+				next = t.ID
+			}
 		}
 		if sel != next {
 			ts.SelTab.Set(next)
@@ -422,8 +437,10 @@ func (m *Model) syncTabs(ts *taskState, tabs []Tab) {
 		if sel != "" {
 			ts.lastTab = sel
 			m.reportViewing(ts.taskID, sel)
+			m.notifySelected(ts)
 		}
 	}
+	m.notifySelected(ts)
 	if t, ok := m.findTab(ts, sel); ok {
 		leaf := m.activeLeaf(ts, t)
 		if ts.SelLeaf.Peek() != leaf {
@@ -508,7 +525,24 @@ func (m *Model) selectTab(ts *taskState, tabID string) {
 		ts.SelLeaf.Set(leaf)
 	}
 	m.reportViewing(ts.taskID, tabID)
+	m.notifySelected(ts)
 	m.app.Post(func() { m.focusTerminal(ts, t) })
+}
+
+func (m *Model) notifySelected(ts *taskState) {
+	if m.hooks.TabSelected == nil || m.app.Selected.Peek() != ts.taskID {
+		return
+	}
+	id := ts.SelTab.Peek()
+	if id == "" {
+		return
+	}
+	key := ts.taskID + "::" + id
+	if m.notified == key {
+		return
+	}
+	m.notified = key
+	m.hooks.TabSelected(m.app, ts.taskID, id)
 }
 
 func (m *Model) setLeaf(ts *taskState, tab Tab, leaf string) {

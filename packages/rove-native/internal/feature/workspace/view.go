@@ -16,6 +16,114 @@ import (
 	"rove-native/internal/theme"
 )
 
+func typeScale(app *state.App) theme.TypeScale {
+	return theme.Type(func() float64 { return app.Prefs.Get().UIFontSize })
+}
+
+func TabStripVisible(app *state.App, r *feature.Registry) bool {
+	id := app.Selected.Get()
+	if id == "" {
+		return false
+	}
+	m := managerFor(app, r)
+	ts := m.taskState(id)
+	return state.TabStripVisible(app.Prefs.Get().TabStrip, len(ts.Tabs.Get()))
+}
+
+func HeaderActions(app *state.App, r *feature.Registry) {
+	id := app.Selected.Get()
+	if id == "" {
+		return
+	}
+	m := managerFor(app, r)
+	ts := m.taskState(id)
+	m.enterTask(ts)
+	ui.Show(func() bool {
+		t, ok := m.selectedLive(ts)
+		return ok && m.canChat(t)
+	}, func() {
+		m.chatButton(app, ts)
+	}, func() {})
+	m.addButton(app, ts)
+}
+
+func CurrentTab(app *state.App, taskID string) string {
+	m := managerIf(app)
+	if m == nil || taskID == "" {
+		return ""
+	}
+	ts := m.tasks[taskID]
+	if ts == nil {
+		return ""
+	}
+	return ts.SelTab.Peek()
+}
+
+func SelectTab(app *state.App, r *feature.Registry, taskID, tabID string) bool {
+	if taskID == "" || tabID == "" {
+		return false
+	}
+	m := managerFor(app, r)
+	ts := m.taskState(taskID)
+	if _, ok := m.findTab(ts, tabID); ok {
+		m.selectTab(ts, tabID)
+		return true
+	}
+	ts.pendingSelect = tabID
+	m.refreshTask(ts, false)
+	return false
+}
+
+type SidebarTab struct {
+	ID     string
+	Label  string
+	Active bool
+}
+
+func SidebarTabs(app *state.App, r *feature.Registry, taskID string) []SidebarTab {
+	if taskID == "" {
+		return nil
+	}
+	m := managerFor(app, r)
+	var ts *taskState
+	if app.Selected.Get() == taskID {
+		ts = m.taskState(taskID)
+		m.enterTask(ts)
+	} else {
+		ts = m.tasks[taskID]
+		if ts == nil {
+			return nil
+		}
+	}
+	tabs := ts.Tabs.Get()
+	if len(tabs) == 0 {
+		return nil
+	}
+	out := make([]SidebarTab, 0, len(tabs))
+	sel := ts.SelTab.Get()
+	for _, t := range tabs {
+		out = append(out, SidebarTab{ID: t.ID, Label: tabLabel(t), Active: app.Selected.Get() == taskID && t.ID == sel})
+	}
+	return out
+}
+
+func SidebarTabSelect(app *state.App, r *feature.Registry, taskID, tabID string) {
+	m := managerFor(app, r)
+	ts := m.taskState(taskID)
+	m.enterTask(ts)
+	app.Select(taskID)
+	m.selectTab(ts, tabID)
+	m.notifySelected(ts)
+}
+
+func SidebarTabClose(app *state.App, r *feature.Registry, taskID, tabID string) {
+	m := managerFor(app, r)
+	ts := m.taskState(taskID)
+	if t, ok := m.findTab(ts, tabID); ok {
+		m.closeTabRequest(ts, t)
+	}
+}
+
 func View(app *state.App, r *feature.Registry) {
 	if c := ui.Current(); c != nil {
 		app.Attach(c)
@@ -51,7 +159,7 @@ func View(app *state.App, r *feature.Registry) {
 			}
 			workspacePane(app, r, m, taskID)
 		})
-		m.dialogs()
+		m.dialogs(app)
 		m.toastOverlay(app)
 	})
 }
@@ -61,10 +169,10 @@ func selectEmpty(app *state.App) {
 		s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Gap(6),
 	).Children(func() {
 		ui.Text(func() string { return i18n.T("workspace.selectOne") }).Style(
-			s.FontSize(16), s.FontWeight(s.Medium), s.TextColor(s.Palette.Text),
+			s.FontSize(typeScale(app).Display), s.FontWeight(s.Medium), s.TextColor(s.Palette.Text),
 		)
 		ui.Text(func() string { return i18n.T("workspace.selectHint") }).Style(
-			s.FontSize(13), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+			s.FontSize(typeScale(app).Body), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 		)
 	})
 }
@@ -72,6 +180,7 @@ func selectEmpty(app *state.App) {
 func workspacePane(app *state.App, r *feature.Registry, m *Model, taskID string) {
 	ts := m.taskState(taskID)
 	m.enterTask(ts)
+	m.notifySelected(ts)
 	ui.OnCleanup(func() {
 		if m.HoverTab.Peek() != "" {
 			m.HoverTab.Set("")
@@ -83,7 +192,9 @@ func workspacePane(app *state.App, r *feature.Registry, m *Model, taskID string)
 		s.Background(func() s.Color { return app.Palette.Get().Paper }),
 		s.Padding(8, 4, 4, 4), s.Gap(8),
 	).Children(func() {
-		m.header(app, ts)
+		ui.Show(func() bool { return TabStripVisible(app, r) }, func() {
+			m.header(app, r, ts)
+		}, func() {})
 		ui.Column().Style(
 			s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.MinWidth(0),
 			s.Background(func() s.Color { return app.Palette.Get().Paper }),
@@ -93,10 +204,9 @@ func workspacePane(app *state.App, r *feature.Registry, m *Model, taskID string)
 	})
 }
 
-func (m *Model) header(app *state.App, ts *taskState) {
+func (m *Model) header(app *state.App, r *feature.Registry, ts *taskState) {
 	ui.Row().Style(
 		s.Height(32), s.Width(s.Fill), s.NoShrink(true), s.Gap(4), s.Align(s.Center),
-		s.PaddingRight(func() float32 { return m.headerReserve() }),
 	).Children(func() {
 		ui.Row().Style(
 			s.Grow(1), s.MinWidth(0), s.Height(s.Fill), s.Gap(2), s.Align(s.Center),
@@ -113,24 +223,10 @@ func (m *Model) header(app *state.App, ts *taskState) {
 			m.chatButton(app, ts)
 		}, func() {})
 		m.addButton(app, ts)
-	})
-}
-
-func (m *Model) headerReserve() float32 {
-	n := 0
-	if m.reg != nil {
-		n = len(m.reg.Panels())
-	}
-	if n == 0 {
-		return 0
-	}
-	right := float32(0)
-	if c := ui.Current(); c != nil {
-		if bar := c.TitleBar().Peek(); bar.Right > 0 {
-			right = bar.Right
+		if m.hooks.PanelButtons != nil {
+			m.hooks.PanelButtons(app, r, m.isBotTask(ts.taskID))
 		}
-	}
-	return right + float32(n*30+2)
+	})
 }
 
 func (m *Model) tabItem(app *state.App, ts *taskState, id string) {
@@ -213,7 +309,7 @@ func (m *Model) tabItem(app *state.App, ts *taskState, id string) {
 			}
 			return strconv.Itoa(t.Index + 1)
 		}).Style(
-			s.FontSize(12), s.NoShrink(true),
+			s.FontSize(typeScale(app).Meta), s.NoShrink(true),
 			s.TextColor(func() s.Color {
 				if active() {
 					return app.Palette.Get().Accent
@@ -227,7 +323,7 @@ func (m *Model) tabItem(app *state.App, ts *taskState, id string) {
 				return ""
 			}
 			return tabLabel(t)
-		}).Style(s.FontSize(12), s.SingleLine(true))
+		}).Style(s.FontSize(typeScale(app).Meta), s.SingleLine(true))
 		ui.Show(func() bool {
 			t, ok := m.tabNow(ts, id)
 			return ok && statusOf(t) != statusNone
@@ -389,12 +485,12 @@ func (m *Model) tabsError(app *state.App, ts *taskState) {
 		s.Grow(1), s.Width(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Padding(24), s.Gap(10),
 	).Children(func() {
 		ui.Text(func() string { return i18n.T("workspace.tabsFailed") + ts.Err.Get() }).Style(
-			s.FontSize(12), s.TextAlign(s.Center), s.MaxWidth(420),
+			s.FontSize(typeScale(app).Meta), s.TextAlign(s.Center), s.MaxWidth(420),
 			s.TextColor(func() s.Color { return app.Palette.Get().Error }),
 		)
 		ui.Button(func() string { return i18n.T("workspace.retry") }).Key("workspace-retry").OnClick(func() {
 			m.refreshTask(ts, true)
-		}).Style(s.FontSize(12), s.Padding(4, 12), s.Radius(999))
+		}).Style(s.FontSize(typeScale(app).Meta), s.Padding(4, 12), s.Radius(999))
 	})
 }
 
@@ -404,12 +500,12 @@ func (m *Model) tabsErrorBar(app *state.App, ts *taskState) {
 		s.BorderWidth(0, 0, 1, 0), s.BorderColor(func() s.Color { return app.Palette.Get().LineFaint }),
 	).Children(func() {
 		ui.Text(func() string { return i18n.T("workspace.tabsFailed") + ts.Err.Get() }).Style(
-			s.FontSize(12), s.Grow(1), s.SingleLine(true),
+			s.FontSize(typeScale(app).Meta), s.Grow(1), s.SingleLine(true),
 			s.TextColor(func() s.Color { return app.Palette.Get().Error }),
 		)
 		ui.Button(func() string { return i18n.T("workspace.retry") }).Key("workspace-retry").OnClick(func() {
 			m.refreshTask(ts, true)
-		}).Style(s.FontSize(12), s.Padding(2, 8), s.Radius(999))
+		}).Style(s.FontSize(typeScale(app).Meta), s.Padding(2, 8), s.Radius(999))
 	})
 }
 
@@ -419,24 +515,24 @@ func (m *Model) noTabs(app *state.App, ts *taskState) {
 		s.Padding(24), s.Gap(12),
 	).Children(func() {
 		ui.Text(func() string { return i18n.T("workspace.noTabs") }).Style(
-			s.FontSize(12), s.TextAlign(s.Center), s.MaxWidth(360),
+			s.FontSize(typeScale(app).Meta), s.TextAlign(s.Center), s.MaxWidth(360),
 			s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 		)
 		ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Wrap(true), s.Justify(s.Center)).Children(func() {
 			ui.PrimaryButton(func() string { return i18n.T("workspace.newEngine") }).Key("workspace-start-engine").OnClick(func() {
 				m.newTab(ts, "engine")
-			}).Style(s.FontSize(12), s.Height(28), s.Radius(999), s.Padding(0, 12))
+			}).Style(s.FontSize(typeScale(app).Meta), s.Height(28), s.Radius(999), s.Padding(0, 12))
 			ui.Button(func() string { return i18n.T("workspace.newShell") }).Key("workspace-start-shell").OnClick(func() {
 				m.newTab(ts, "shell")
-			}).Style(s.FontSize(12), s.Height(28), s.Radius(999), s.Padding(0, 12))
+			}).Style(s.FontSize(typeScale(app).Meta), s.Height(28), s.Radius(999), s.Padding(0, 12))
 		})
 	})
 }
 
-func (m *Model) dialogs() {
+func (m *Model) dialogs(app *state.App) {
 	ui.Dialog(m.RenameOpen, func(panel ui.Element) {
 		ui.Text(func() string { return m.RenameTitle.Get() }).Style(
-			s.FontSize(14), s.FontWeight(s.Medium), s.TextColor(s.Palette.Text),
+			s.FontSize(typeScale(app).Title), s.FontWeight(s.Medium), s.TextColor(s.Palette.Text),
 		)
 		inp := ui.TextInput(m.RenameText).
 			Placeholder(func() string { return i18n.T("workspace.renamePlaceholder") }).
@@ -444,38 +540,38 @@ func (m *Model) dialogs() {
 		inp.Key("workspace-rename-input").
 			Label(func() string { return m.RenameTitle.Get() }).
 			Style(
-				s.Width(300), s.FontSize(13), s.Padding(6, 8), s.Radius(8),
+				s.Width(300), s.FontSize(typeScale(app).Body), s.Padding(6, 8), s.Radius(8),
 				s.BorderWidth(1), s.BorderColor(s.Palette.Border),
 				s.Background(s.Palette.Background), s.TextColor(s.Palette.Text),
 			)
 		inp.Focus()
 		ui.Show(func() bool { return m.RenameErr.Get() != "" }, func() {
 			ui.Text(func() string { return m.RenameErr.Get() }).Style(
-				s.FontSize(12), s.TextColor(s.Palette.Danger),
+				s.FontSize(typeScale(app).Meta), s.TextColor(s.Palette.Danger),
 			)
 		}, func() {})
 		ui.Row().Style(s.Gap(8), s.Justify(s.End)).Children(func() {
 			ui.Button(func() string { return i18n.T("workspace.cancel") }).Key("workspace-rename-cancel").OnClick(func() {
 				m.RenameOpen.Set(false)
 				m.RenameErr.Set("")
-			}).Style(s.FontSize(12))
+			}).Style(s.FontSize(typeScale(app).Meta))
 			ui.PrimaryButton(func() string { return i18n.T("workspace.save") }).Key("workspace-rename-save").OnClick(m.submitRename).
-				Style(s.FontSize(12))
+				Style(s.FontSize(typeScale(app).Meta))
 		})
 	})
 	ui.Dialog(m.ConfirmOpen, func(panel ui.Element) {
 		title := m.ConfirmTitle.Peek()
 		panel.Role(ui.RoleAlertDialog).Label(title)
-		ui.Text(title).Style(s.FontSize(14), s.FontWeight(s.Bold), s.TextColor(s.Palette.Text))
-		ui.Text(m.ConfirmBody.Peek()).Style(s.FontSize(12), s.TextColor(s.Palette.TextMuted))
+		ui.Text(title).Style(s.FontSize(typeScale(app).Title), s.FontWeight(s.Bold), s.TextColor(s.Palette.Text))
+		ui.Text(m.ConfirmBody.Peek()).Style(s.FontSize(typeScale(app).Meta), s.TextColor(s.Palette.TextMuted))
 		ui.Row().Style(s.Gap(8), s.Justify(s.End)).Children(func() {
 			ui.Button(i18n.Peek("workspace.cancel")).Key("workspace-confirm-cancel").OnClick(func() {
 				m.ConfirmOpen.Set(false)
-			}).Style(s.FontSize(12))
+			}).Style(s.FontSize(typeScale(app).Meta))
 			ui.PrimaryButton(m.ConfirmLabel.Peek()).Key("workspace-confirm-ok").OnClick(func() {
 				m.ConfirmOpen.Set(false)
 				m.confirm()
-			}).Style(s.FontSize(12)).Focus()
+			}).Style(s.FontSize(typeScale(app).Meta)).Focus()
 		})
 	})
 }
@@ -492,7 +588,7 @@ func (m *Model) toastOverlay(app *state.App) {
 				s.Background(func() s.Color { return app.Palette.Get().Menu }),
 			).Children(func() {
 				ui.Text(func() string { return m.Toast.Get() }).Style(
-					s.FontSize(12), s.Grow(1),
+					s.FontSize(typeScale(app).Meta), s.Grow(1),
 					s.TextColor(func() s.Color { return app.Palette.Get().Error }),
 				)
 				ui.Box().Key("workspace-toast-close").

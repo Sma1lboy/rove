@@ -48,10 +48,11 @@ func registerCommands(r *feature.Registry) {
 	})
 	cmd("workspace.splitRight", func() string { return i18n.T("workspace.splitRight") }, "split right pane 向右 分屏", []string{"workspace.split.right"}, nil, func(m *Model) { m.splitActive("right") })
 	cmd("workspace.splitDown", func() string { return i18n.T("workspace.splitDown") }, "split down pane 向下 分屏", []string{"workspace.split.down"}, nil, func(m *Model) { m.splitActive("down") })
-	cmd("workspace.paneNext", func() string { return i18n.T("workspace.paneNext") }, "focus next pane 下一格 分屏", []string{"workspace.split.focus-next"}, nil, func(m *Model) { m.cycleActiveLeaf() })
+	cmd("workspace.paneNext", func() string { return i18n.T("workspace.paneNext") }, "focus next pane 下一格 分屏", []string{"workspace.split.focus-next"}, func(m *Model) bool { return m.activeIsSplit() }, func(m *Model) { m.cycleActiveLeaf() })
 	cmd("workspace.paneClose", func() string { return i18n.T("workspace.closePane") }, "close pane 关闭 分屏", []string{"workspace.split.close"}, func(m *Model) bool { return m.activeIsSplit() }, func(m *Model) { m.closeActiveLeaf() })
 	cmd("workspace.find", func() string { return i18n.T("workspace.searchTerminal") }, "search terminal find 搜索", nil, nil, func(m *Model) { m.searchActive() })
 	cmd("workspace.chat", func() string { return i18n.T("workspace.chat") }, "chat transcript view 对话", nil, nil, func(m *Model) { m.toggleChatActive() })
+	cmd("workspace.reset", func() string { return i18n.T("workspace.reset") }, "reset terminal f5 重置 终端", []string{"terminal.reset"}, nil, func(m *Model) { m.resetActive() })
 	r.AddCommand(feature.Command{
 		ID:       "workspace.tabGoto",
 		Title:    func() string { return i18n.T("workspace.tabGoto") },

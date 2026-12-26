@@ -6,8 +6,10 @@ import (
 	"rove-native/internal/feature/browser"
 	"rove-native/internal/feature/chat"
 	"rove-native/internal/feature/composer"
+	"rove-native/internal/feature/connectors"
 	"rove-native/internal/feature/files"
 	"rove-native/internal/feature/inbox"
+	"rove-native/internal/feature/kanban"
 	"rove-native/internal/feature/newsession"
 	"rove-native/internal/feature/routines"
 	"rove-native/internal/feature/sessions"
@@ -15,20 +17,49 @@ import (
 	"rove-native/internal/feature/terminal"
 	"rove-native/internal/feature/toolcard"
 	"rove-native/internal/feature/update"
+	"rove-native/internal/feature/usage"
 	"rove-native/internal/feature/workspace"
 	"rove-native/internal/i18n"
 	"rove-native/internal/keys"
+	"rove-native/internal/shell"
 	"rove-native/internal/state"
 )
 
 func New() *feature.Registry {
 	r := &feature.Registry{}
-	workspace.Register(r, workspace.Hooks{TerminalView: terminal.ViewLeaf, TerminalFocus: terminal.FocusLeaf, TerminalSearch: terminal.OpenSearch, TerminalSize: terminal.PaneSize, TerminalKeys: terminal.SetKeyHandler, TerminalFocusHook: terminal.SetFocusHandler, ChatView: chat.Embedded, ChatFocus: func(app *state.App, taskID, tabID string) { chat.Focus(app, r, taskID, tabID) }})
+	workspace.Register(r, workspace.Hooks{
+		TerminalView:      terminal.ViewLeaf,
+		TerminalFocus:     terminal.FocusLeaf,
+		TerminalSearch:    terminal.OpenSearch,
+		TerminalSize:      terminal.PaneSize,
+		TerminalKeys:      terminal.SetKeyHandler,
+		TerminalFocusHook: terminal.SetFocusHandler,
+		TerminalReattach:  terminal.ReattachLeaf,
+		PanelButtons:      shell.PanelButtons,
+		ChatView:          chat.Embedded,
+		ChatComposer:      chat.Composer,
+		ChatFocus:         func(app *state.App, taskID, tabID string) { chat.Focus(app, r, taskID, tabID) },
+	})
+	sessions.SetTabHooks(
+		func(app *state.App, r *feature.Registry, taskID string) []sessions.TabInfo {
+			tabs := workspace.SidebarTabs(app, r, taskID)
+			out := make([]sessions.TabInfo, 0, len(tabs))
+			for _, t := range tabs {
+				out = append(out, sessions.TabInfo{ID: t.ID, Label: t.Label, Active: t.Active})
+			}
+			return out
+		},
+		workspace.SidebarTabSelect,
+		workspace.SidebarTabClose,
+	)
 	sessions.Register(r)
 	settings.Register(r)
 	inbox.Register(r)
 	bots.Register(r)
 	routines.Register(r)
+	kanban.Register(r)
+	usage.Register(r)
+	connectors.Register(r)
 	browser.Register(r)
 	composer.Register(r)
 	files.Register(r)

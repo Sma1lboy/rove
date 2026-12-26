@@ -11,6 +11,7 @@ import (
 	"rove-native/internal/desktop"
 	"rove-native/internal/feature"
 	"rove-native/internal/feature/bots"
+	wksp "rove-native/internal/feature/workspace"
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
 	"rove-native/internal/keys"
@@ -536,8 +537,8 @@ func mainPane(app *state.App, reg *feature.Registry, panels []feature.Panel, bar
 		s.Grow(1), s.MinHeight(0), s.Width(s.Fill),
 		s.Background(func() s.Color { return app.Palette.Get().Paper }),
 	).Children(func() {
-		ui.Show(func() bool { return chatPageActive(app, reg) }, func() {
-			sessionHeader(app, reg, bar, panels)
+		ui.Show(func() bool { return chatPageActive(app, reg) && !wksp.TabStripVisible(app, reg) }, func() {
+			SessionHeaderRow(app, reg, bar)
 		}, func() {})
 		for _, page := range reg.Pages() {
 			p := page
