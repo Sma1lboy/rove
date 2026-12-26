@@ -1,0 +1,350 @@
+package bridge
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"sync"
+	"time"
+
+	"github.com/gorilla/websocket"
+)
+
+var ErrNotConnected = &APIError{Code: "NOT_CONNECTED", Message: "bridge is not connected"}
+
+const (
+	writeTimeout  = 10 * time.Second
+	connectTimout = 10 * time.Second
+)
+
+type State int
+
+const (
+	StateConnecting State = iota
+	StateOpen
+	StateRetrying
+	StateSignedOut
+)
+
+type Status struct {
+	State    State
+	Failures int
+	Hello    *Hello
+}
+
+type Client struct {
+	url       string
+	token     string
+	userAgent string
+	backoff   []time.Duration
+
+	mu          sync.Mutex
+	conn        *websocket.Conn
+	writeMu     sync.Mutex
+	nextID      int64
+	pending     map[int64]chan envelope
+	events      map[string]map[int]func(json.RawMessage)
+	nextHook    int
+	openHooks   []func()
+	statusHooks []func(Status)
+	status      Status
+	closed      bool
+	done        chan struct{}
+}
+
+func NewClient(cfg Config) *Client {
+	return &Client{
+		url:       cfg.URL,
+		token:     cfg.Token,
+		userAgent: "RoveNative/0.1",
+		backoff: []time.Duration{
+			500 * time.Millisecond, time.Second, 2 * time.Second,
+			4 * time.Second, 8 * time.Second, 15 * time.Second,
+		},
+		pending: map[int64]chan envelope{},
+		events:  map[string]map[int]func(json.RawMessage){},
+		status:  Status{State: StateConnecting},
+		done:    make(chan struct{}),
+	}
+}
+
+func (c *Client) Start() {
+	go c.run()
+}
+
+func (c *Client) Close() {
+	c.mu.Lock()
+	if c.closed {
+		c.mu.Unlock()
+		return
+	}
+	c.closed = true
+	conn := c.conn
+	c.conn = nil
+	pending := c.pending
+	c.pending = map[int64]chan envelope{}
+	close(c.done)
+	c.mu.Unlock()
+	if conn != nil {
+		conn.Close()
+	}
+	for _, ch := range pending {
+		ch <- envelope{Error: ErrNotConnected}
+	}
+}
+
+func (c *Client) On(event string, fn func(json.RawMessage)) func() {
+	c.mu.Lock()
+	c.nextHook++
+	id := c.nextHook
+	set := c.events[event]
+	if set == nil {
+		set = map[int]func(json.RawMessage){}
+		c.events[event] = set
+	}
+	set[id] = fn
+	c.mu.Unlock()
+	return func() {
+		c.mu.Lock()
+		delete(set, id)
+		c.mu.Unlock()
+	}
+}
+
+func (c *Client) OnOpen(fn func()) {
+	c.mu.Lock()
+	c.openHooks = append(c.openHooks, fn)
+	open := c.status.State == StateOpen
+	c.mu.Unlock()
+	if open {
+		fn()
+	}
+}
+
+func (c *Client) OnStatus(fn func(Status)) {
+	c.mu.Lock()
+	c.statusHooks = append(c.statusHooks, fn)
+	cur := c.status
+	c.mu.Unlock()
+	fn(cur)
+}
+
+func (c *Client) Request(ctx context.Context, op string, args any, out any) error {
+	c.mu.Lock()
+	if c.conn == nil || c.closed {
+		c.mu.Unlock()
+		return ErrNotConnected
+	}
+	id := c.nextID
+	c.nextID++
+	ch := make(chan envelope, 1)
+	c.pending[id] = ch
+	c.mu.Unlock()
+
+	msg, err := json.Marshal(request{ID: id, Op: op, Args: args})
+	if err != nil {
+		c.forget(id)
+		return err
+	}
+	if err := c.write(msg); err != nil {
+		c.forget(id)
+		return ErrNotConnected
+	}
+	select {
+	case env := <-ch:
+		if env.Error != nil {
+			return env.Error
+		}
+		if env.OK == nil || !*env.OK {
+			return &APIError{Code: "BAD_FRAME", Message: "reply has no result"}
+		}
+		if out != nil && len(env.Result) > 0 {
+			return json.Unmarshal(env.Result, out)
+		}
+		return nil
+	case <-ctx.Done():
+		c.forget(id)
+		return ctx.Err()
+	case <-c.done:
+		return ErrNotConnected
+	}
+}
+
+func (c *Client) forget(id int64) {
+	c.mu.Lock()
+	delete(c.pending, id)
+	c.mu.Unlock()
+}
+
+func (c *Client) write(msg []byte) error {
+	c.mu.Lock()
+	conn := c.conn
+	c.mu.Unlock()
+	if conn == nil {
+		return ErrNotConnected
+	}
+	c.writeMu.Lock()
+	defer c.writeMu.Unlock()
+	_ = conn.SetWriteDeadline(time.Now().Add(writeTimeout))
+	return conn.WriteMessage(websocket.TextMessage, msg)
+}
+
+func (c *Client) run() {
+	failures := 0
+	var lastHello *Hello
+	for {
+		if c.isClosed() {
+			return
+		}
+		if failures > 0 {
+			c.setStatus(Status{State: StateRetrying, Failures: failures, Hello: lastHello})
+			delay := c.backoff[min(failures-1, len(c.backoff)-1)]
+			timer := time.NewTimer(delay)
+			select {
+			case <-timer.C:
+			case <-c.done:
+				timer.Stop()
+				return
+			}
+		}
+		conn, resp, err := c.dial()
+		if err != nil {
+			failures++
+			if resp != nil && (resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden) {
+				c.setStatus(Status{State: StateSignedOut, Failures: failures})
+				return
+			}
+			continue
+		}
+		c.mu.Lock()
+		if c.closed {
+			c.mu.Unlock()
+			conn.Close()
+			return
+		}
+		c.conn = conn
+		c.mu.Unlock()
+
+		readDone := make(chan int, 1)
+		go func() { readDone <- c.readLoop(conn) }()
+
+		ctx, cancel := context.WithTimeout(context.Background(), connectTimout)
+		var hello Hello
+		err = c.Request(ctx, "hello", map[string]any{"userAgent": c.userAgent}, &hello)
+		cancel()
+		if err != nil {
+			c.dropConn(conn)
+			<-readDone
+			failures++
+			continue
+		}
+		lastHello = &hello
+		failures = 0
+		c.setStatus(Status{State: StateOpen, Hello: lastHello})
+		for _, hook := range c.openHooksSnapshot() {
+			hook()
+		}
+		code := <-readDone
+		c.dropConn(conn)
+		if code == 4401 {
+			c.setStatus(Status{State: StateSignedOut})
+			return
+		}
+		failures++
+	}
+}
+
+func (c *Client) isClosed() bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.closed
+}
+
+func (c *Client) dial() (*websocket.Conn, *http.Response, error) {
+	d := *websocket.DefaultDialer
+	d.HandshakeTimeout = connectTimout
+	d.Subprotocols = []string{"rove.v1"}
+	if c.token != "" {
+		d.Subprotocols = append(d.Subprotocols, "rove.bearer."+c.token)
+	}
+	conn, resp, err := d.Dial(c.url, nil)
+	if err != nil && resp != nil && resp.Body != nil {
+		resp.Body.Close()
+	}
+	return conn, resp, err
+}
+
+func (c *Client) readLoop(conn *websocket.Conn) int {
+	conn.SetReadLimit(8 << 20)
+	for {
+		_, data, err := conn.ReadMessage()
+		if err != nil {
+			var closeErr *websocket.CloseError
+			if errors.As(err, &closeErr) {
+				return closeErr.Code
+			}
+			return 0
+		}
+		c.handleFrame(data)
+	}
+}
+
+func (c *Client) handleFrame(raw []byte) {
+	var env envelope
+	if json.Unmarshal(raw, &env) != nil {
+		return
+	}
+	if env.Event != "" {
+		c.mu.Lock()
+		handlers := make([]func(json.RawMessage), 0, len(c.events[env.Event]))
+		for _, fn := range c.events[env.Event] {
+			handlers = append(handlers, fn)
+		}
+		c.mu.Unlock()
+		for _, fn := range handlers {
+			fn(env.Data)
+		}
+		return
+	}
+	if env.ID == nil {
+		return
+	}
+	c.mu.Lock()
+	ch := c.pending[*env.ID]
+	delete(c.pending, *env.ID)
+	c.mu.Unlock()
+	if ch != nil {
+		ch <- env
+	}
+}
+
+func (c *Client) dropConn(conn *websocket.Conn) {
+	c.mu.Lock()
+	if c.conn == conn {
+		c.conn = nil
+	}
+	pending := c.pending
+	c.pending = map[int64]chan envelope{}
+	c.mu.Unlock()
+	conn.Close()
+	for _, ch := range pending {
+		ch <- envelope{Error: ErrNotConnected}
+	}
+}
+
+func (c *Client) setStatus(s Status) {
+	c.mu.Lock()
+	c.status = s
+	hooks := append([]func(Status){}, c.statusHooks...)
+	c.mu.Unlock()
+	for _, fn := range hooks {
+		fn(s)
+	}
+}
+
+func (c *Client) openHooksSnapshot() []func() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return append([]func(){}, c.openHooks...)
+}
