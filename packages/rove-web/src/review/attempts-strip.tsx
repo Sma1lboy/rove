@@ -18,7 +18,8 @@ export function AttemptsStrip({ model, taskId, groupId }: { model: AppModel; tas
         <Button
           key={row.id}
           variant="pill"
-          hit="tight"
+          hit="none"
+          className="touch:min-h-11"
           aria-current={row.id === taskId}
           onClick={() => model.select(row.id)}
         >
@@ -27,7 +28,12 @@ export function AttemptsStrip({ model, taskId, groupId }: { model: AppModel; tas
           {row.kept && <Mark is="check" className="text-primary" />}
         </Button>
       ))}
-      <Button variant="link" className="ml-auto flex-none whitespace-nowrap" onClick={() => openCompare(groupId)}>
+      <Button
+        variant="link"
+        hit="none"
+        className="ml-auto inline-flex flex-none touch:min-h-11 touch:items-center whitespace-nowrap"
+        onClick={() => openCompare(groupId)}
+      >
         {t("compare.strip")}
       </Button>
     </nav>

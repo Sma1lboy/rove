@@ -55,9 +55,8 @@ export const BOT_COUNT = "text-warning tabular-nums"
 export const BOT_ASK =
   "flex flex-col gap-2 rounded-panel border-hairline border-[color-mix(in_srgb,var(--warning)_40%,var(--line))] bg-panel px-4 py-4 [&+&]:mt-1"
 export const BOT_ASK_CONTEXT = "m-0 text-meta text-muted-foreground wrap-anywhere"
-export const BOT_ASK_HEAD = "flex items-start gap-1"
-export const BOT_ASK_SKIP = "ml-auto -my-1 flex-none touch:-my-2"
-export const BOT_ASK_TABS = "flex-wrap touch:gap-0! touch:[&_[role=tab]]:px-1"
+export const BOT_ASK_HEAD = "flex min-w-0 items-start gap-1"
+export const BOT_ASK_SKIP = "ml-auto -my-1 flex-none pr-3 touch:-my-2 [&_svg]:[justify-self:end]"
 export const BOT_ASK_TITLE = "flex min-w-0 flex-1 flex-col gap-2"
 export const BOT_ASK_FACE = "flex items-center gap-3"
 export const BOT_ASK_LOOK = BOT_LOOK_BOX
@@ -174,7 +173,7 @@ export const BOT_FAILED_HEAD = "m-0 text-foreground"
 export const BOT_FAILED_LINE = "m-0 wrap-anywhere"
 export const BOT_FAILED_ACTS = "mt-1 flex flex-wrap items-center gap-2"
 export const BOT_CONN_NOTE = "m-0 mt-2 text-meta text-subtle-foreground"
-export const BOT_AVATAR_CHILD = `${BOT_AVATAR} size-4.5 -mx-px narrow:size-7 narrow:mx-0`
+export const BOT_AVATAR_CHILD = `${BOT_AVATAR} size-4 narrow:size-7`
 export const CONVERSATION_HEAD =
   "absolute top-1.75 left-2 rail-folded:left-[calc(100px+--spacing(3))] z-20 flex min-h-7 max-w-[min(36rem,calc(100%-16rem))] rail-folded:max-w-[min(36rem,calc(100%-22rem))] items-center gap-1 rounded-item bg-background pr-2 font-sans text-body"
 export const CONVERSATION_BOT = `flex h-7 flex-none items-center gap-2 rounded-control px-1.5 text-muted-foreground ${EASE_COLORS} hover:bg-accent hover:text-foreground focus-visible:outline-1 focus-visible:outline-ring`

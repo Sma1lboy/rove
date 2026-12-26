@@ -31,7 +31,6 @@ import {
   BOT_ASK_HEAD,
   BOT_ASK_LOOK,
   BOT_ASK_SKIP,
-  BOT_ASK_TABS,
   BOT_ASK_TITLE,
   BOT_AVATAR_START,
   askOptionClass,
@@ -143,7 +142,7 @@ function GateStepTabs({ steps }: { steps: GateSteps }) {
   return (
     <Tabs
       boxed
-      className={BOT_ASK_TABS}
+      className="flex-wrap"
       tabs={steps.steps.map((gate, i) => ({
         id: gate.id,
         label: steps.answered.has(gate.id) ? `✓ ${i + 1}` : String(i + 1),
@@ -157,23 +156,23 @@ function GateStepTabs({ steps }: { steps: GateSteps }) {
 export function GateHead({ steps, className }: { steps: GateSteps; className: string }) {
   if (!steps.current) return null
   return (
-    <div className={BOT_ASK_HEAD}>
-      <div className={BOT_ASK_TITLE}>
-        <GateStepTabs steps={steps} />
-        <p className={className}>{steps.current.question}</p>
+    <div className={BOT_ASK_TITLE}>
+      <GateStepTabs steps={steps} />
+      <div className={BOT_ASK_HEAD}>
+        <p className={`${className} min-w-0 flex-1`}>{steps.current.question}</p>
+        {steps.skip && (
+          <Button
+            variant="icon"
+            className={BOT_ASK_SKIP}
+            title={t("transcript.skipQuestion")}
+            aria-label={t("transcript.skipQuestion")}
+            data-ask-skip=""
+            onClick={steps.skip}
+          >
+            <Mark is="x" />
+          </Button>
+        )}
       </div>
-      {steps.skip && (
-        <Button
-          variant="icon"
-          className={BOT_ASK_SKIP}
-          title={t("transcript.skipQuestion")}
-          aria-label={t("transcript.skipQuestion")}
-          data-ask-skip=""
-          onClick={steps.skip}
-        >
-          <Mark is="x" />
-        </Button>
-      )}
     </div>
   )
 }
