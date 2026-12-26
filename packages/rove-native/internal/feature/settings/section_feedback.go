@@ -135,7 +135,7 @@ func feedbackView(app *state.App, m *model) {
 	settingGroup(app, "", func() {
 		settingStackRow(app, "feedback.form", tr("settings.feedback.prompt"), tr("settings.feedback.hint"), func() {
 			area := ui.TextArea(st.text)
-			area.Placeholder(tr("settings.feedback.prompt"))
+			area.Placeholder(tr("settings.feedback.placeholder"))
 			area.Label(tr("settings.feedback.prompt"))
 			area.Lines(3, 10)
 			area.Key("feedback-text")

@@ -16,7 +16,7 @@ import (
 func init() {
 	registerSection(sectionDef{
 		id:     "about",
-		icon:   "circle-dot",
+		icon:   "info-circle",
 		view:   aboutView,
 		search: aboutSearch,
 	})
@@ -234,14 +234,22 @@ func aboutView(app *state.App, m *model) {
 			ui.Show(func() bool { return st.daemon.loaded.Get() == 1 }, func() {
 				settingRow(app, "about.daemon", tr("settings.about.daemon"), func() string {
 					d := st.daemon.data.Get()
-					if d.DaemonVersion == nil || *d.DaemonVersion == "" {
-						return i18n.T("settings.about.daemonUnknown")
-					}
-					if d.Stale {
+					if d.Stale && d.DaemonVersion != nil && *d.DaemonVersion != "" {
 						return tf("settings.about.daemonStale", "version", *d.DaemonVersion)
 					}
-					return tf("settings.about.daemonCurrent", "version", *d.DaemonVersion)
-				}, nil)
+					return ""
+				}, func() {
+					ui.Text(func() string {
+						d := st.daemon.data.Get()
+						if d.DaemonVersion == nil || *d.DaemonVersion == "" {
+							return i18n.T("settings.about.daemonUnknown")
+						}
+						return *d.DaemonVersion
+					}).Style(
+						s.Font("monospace"), s.FontSize(12),
+						s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+					)
+				})
 			}, func() {
 				ui.Column().Style(s.Padding(10, 14)).Children(func() {
 					loaderStatus(app, st.daemon, "about-daemon", "settings.about.loadFailed", func() { st.daemon.reset() })
@@ -263,45 +271,47 @@ func aboutView(app *state.App, m *model) {
 		},
 	)
 
-	settingGroup(app, "settings.about.updates",
-		func() {
-			m.selectRow(app, "about.updateChannel", "settings.about.updateChannel", "", "updateChannel", "latest",
-				func() []string { return []string{"latest", "next", "nightly"} },
-				labelOfT("settings.about.updateChannel_"), nil)
-		},
-		func() {
-			m.toggleRow(app, "about.updateNotify", "settings.about.updateNotify", "", "updateNotify", true)
-		},
-		func() {
-			settingRow(app, "about.updateCheck", tr("settings.about.updates"), nil, func() {
-				settingButton(app, "about-check", func() string {
-					if st.checking.Get() {
-						return i18n.T("settings.about.checking")
-					}
-					return i18n.T("settings.about.check")
-				}, false, func() bool { return st.checking.Get() }, func() {
-					st.checkUpdates(m)
+	ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
+		settingGroup(app, "settings.about.updates",
+			func() {
+				m.selectRow(app, "about.updateChannel", "settings.about.updateChannel", "", "updateChannel", "latest",
+					func() []string { return []string{"latest", "next", "nightly"} },
+					labelOfT("settings.about.updateChannel_"), nil)
+			},
+			func() {
+				m.toggleRow(app, "about.updateNotify", "settings.about.updateNotify", "", "updateNotify", true)
+			},
+			func() {
+				settingRow(app, "about.updateCheck", tr("settings.about.check"), nil, func() {
+					settingButton(app, "about-check", func() string {
+						if st.checking.Get() {
+							return i18n.T("settings.about.checking")
+						}
+						return i18n.T("settings.about.checkAction")
+					}, false, func() bool { return st.checking.Get() }, func() {
+						st.checkUpdates(m)
+					})
 				})
-			})
-		},
-	)
-	ui.Show(func() bool { return st.checkMsg.Get() != "" }, func() {
-		ui.Text(func() string { return st.checkMsg.Get() }).Style(
-			s.FontSize(12), s.PaddingLeft(14), s.Wrap(true),
-			s.TextColor(func() s.Color {
-				p := app.Palette.Get()
-				switch st.checkTone.Get() {
-				case "ok":
-					return p.Success
-				case "warn":
-					return p.Warning
-				case "error":
-					return p.Error
-				}
-				return p.Muted
-			}),
+			},
 		)
-	}, func() {})
+		ui.Show(func() bool { return st.checkMsg.Get() != "" }, func() {
+			ui.Text(func() string { return st.checkMsg.Get() }).Style(
+				s.FontSize(11.5), s.Padding(0, 14), s.Wrap(true),
+				s.TextColor(func() s.Color {
+					p := app.Palette.Get()
+					switch st.checkTone.Get() {
+					case "ok":
+						return p.Success
+					case "warn":
+						return p.Warning
+					case "error":
+						return p.Error
+					}
+					return p.Muted
+				}),
+			)
+		}, func() {})
+	})
 
 	settingGroup(app, "settings.about.access", func() {
 		ui.Show(func() bool { return st.auth.loaded.Get() == 1 }, func() {

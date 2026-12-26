@@ -15,7 +15,7 @@ import (
 func init() {
 	registerSection(sectionDef{
 		id:     "voice",
-		icon:   "at",
+		icon:   "microphone",
 		view:   voiceView,
 		search: voiceSearch,
 	})
@@ -149,7 +149,20 @@ func syncVoice(st *voiceState) {
 func voiceView(app *state.App, m *model) {
 	st := voiceFor(m)
 	st.load.ensure()
-	syncVoice(st)
+	ui.Watch(func() string {
+		cur := st.load.data.Get()
+		sp := cur.Setup
+		if sp == nil {
+			return ""
+		}
+		cloud := ""
+		if sp.Cloud != nil {
+			cloud = sp.Cloud.BaseURL + "|" + sp.Cloud.Model
+		}
+		return sp.Backend + "|" + cloud + "|" + sp.LocalModel
+	}, func(_, _ string) {
+		syncVoice(st)
+	})
 	ui.Show(func() bool { return st.load.loaded.Get() == 1 }, func() {
 		voiceBody(app, st)
 	}, func() {
@@ -158,13 +171,12 @@ func voiceView(app *state.App, m *model) {
 }
 
 func voiceBody(app *state.App, st *voiceState) {
-	syncVoice(st)
 	status := func() voiceStatus { return st.load.data.Get() }
 	setup := func() *voiceSetup { return status().Setup }
-	if setup() == nil {
+	if st.load.data.Peek().Setup == nil {
 		model := ""
-		if st := status().Model; st != nil {
-			model = *st
+		if cur := st.load.data.Peek().Model; cur != nil {
+			model = *cur
 		}
 		if model == "" {
 			model = i18n.T("settings.voice.unavailable")
@@ -183,6 +195,17 @@ func voiceBody(app *state.App, st *voiceState) {
 			return sp.Backend
 		}
 		return "off"
+	}
+	size := func() float64 {
+		id := st.localModel.Get()
+		if sp := setup(); sp != nil {
+			for _, m := range sp.LocalModels {
+				if m.ID == id && m.DownloadGb > 0 {
+					return m.DownloadGb
+				}
+			}
+		}
+		return 4.0
 	}
 	stateHint := func() string {
 		s0 := status()
@@ -245,7 +268,7 @@ func voiceBody(app *state.App, st *voiceState) {
 				if v == "" {
 					return
 				}
-				sp := setup()
+				sp := st.load.data.Peek().Setup
 				if sp == nil || sp.Backend == v {
 					return
 				}
@@ -253,22 +276,29 @@ func voiceBody(app *state.App, st *voiceState) {
 					return
 				}
 				st.act("voice.configure", map[string]any{"backend": v}, nil, func() {
-					if cur := setup(); cur != nil {
+					if cur := st.load.data.Peek().Setup; cur != nil {
 						st.backend.Set(cur.Backend)
 					}
 				})
 			})
 			settingRow(app, "voice.dictation", tr("settings.voice.dictation"), stateHint, func() {
 				choice := ui.SelectNamed(st.backend, func() []string {
-					sp := setup()
+					sp := st.load.data.Peek().Setup
 					opts := []string{"off"}
-					if sp == nil || sp.LocalSupported || shown() == "local" {
+					local := false
+					if sp != nil {
+						local = sp.LocalSupported || sp.Backend == "local"
+					}
+					if local {
 						opts = append(opts, "local")
 					}
 					return append(opts, "cloud")
 				}, labelOfT("settings.voice.backend_")).Key("voice-backend").
 					Label(tr("settings.voice.dictation")).Style(selectStyle(app))
 				choice.Disabled(st.busy)
+				squareIconButton(app, "voice-refresh", "repeat", tr("settings.voice.refresh"), func() {
+					st.load.reload()
+				})
 			})
 		},
 	)
@@ -289,14 +319,18 @@ func voiceBody(app *state.App, st *voiceState) {
 					settingRow(app, "voice-local-model", tr("settings.voice.localModel"), tr("settings.voice.localModelHint"), func() {
 						ui.SelectNamed(st.localModel, func() []string {
 							var out []string
-							for _, m := range models() {
-								out = append(out, m.ID)
+							if s2 := st.load.data.Peek().Setup; s2 != nil {
+								for _, m := range s2.LocalModels {
+									out = append(out, m.ID)
+								}
 							}
 							return out
 						}, func(id string) string {
-							for _, m := range models() {
-								if m.ID == id {
-									return m.Title
+							if s2 := st.load.data.Peek().Setup; s2 != nil {
+								for _, m := range s2.LocalModels {
+									if m.ID == id {
+										return m.Title
+									}
 								}
 							}
 							return id
@@ -338,7 +372,7 @@ func voiceBody(app *state.App, st *voiceState) {
 						return tf("settings.voice.failed", "line", line)
 					}
 					if current {
-						return tf("settings.voice.installed", "size", strconv.FormatFloat(4, 'f', 1, 64))
+						return tf("settings.voice.installed", "size", strconv.FormatFloat(size(), 'f', 1, 64))
 					}
 					if !sp.LocalSupported {
 						return i18nS("settings.voice.localUnsupported")
@@ -347,39 +381,49 @@ func voiceBody(app *state.App, st *voiceState) {
 						return *sp.Blocked
 					}
 					if sp.LocalInstalled {
-						return tf("settings.voice.localHint", "size", strconv.FormatFloat(4, 'f', 1, 64))
+						return tf("settings.voice.localHint", "size", strconv.FormatFloat(size(), 'f', 1, 64))
 					}
-					return tf("settings.voice.localHint", "size", strconv.FormatFloat(4, 'f', 1, 64))
+					return tf("settings.voice.localHint", "size", strconv.FormatFloat(size(), 'f', 1, 64))
 				}, func() {
-					sp := setup()
-					if sp == nil {
-						return
-					}
-					current := sp.LocalInstalled && (sp.LocalModel == "" || sp.LocalModel == st.localModel.Get())
-					if sp.Install.Phase == "running" {
-						ui.Text(tr("settings.voice.installing")).Style(
-							s.FontSize(12),
-							s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
-						)
-					} else if current {
-						settingButton(app, "voice-uninstall", tr("settings.voice.uninstall"), false,
-							func() bool { return st.busy.Get() }, func() {
-								st.askLocal.Set(true)
-							})
-					} else if sp.Blocked == nil || *sp.Blocked == "" {
-						settingButton(app, "voice-install", tr("settings.voice.install"), true,
-							func() bool { return st.busy.Get() }, func() {
-								id := st.localModel.Peek()
-								if id == "" {
-									id = sp.LocalModel
-								}
-								args := map[string]any{}
-								if id != "" {
-									args["model"] = id
-								}
-								st.act("voice.install", args, nil, nil)
-							})
-					}
+					ui.DynamicOn(func() string {
+						sp := setup()
+						if sp == nil {
+							return ""
+						}
+						current := sp.LocalInstalled && (sp.LocalModel == "" || sp.LocalModel == st.localModel.Get())
+						blocked := sp.Blocked != nil && *sp.Blocked != ""
+						return strconv.FormatBool(current) + "|" + sp.Install.Phase + "|" + strconv.FormatBool(blocked)
+					}, func(string) {
+						sp := st.load.data.Peek().Setup
+						if sp == nil {
+							return
+						}
+						current := sp.LocalInstalled && (sp.LocalModel == "" || sp.LocalModel == st.localModel.Peek())
+						if sp.Install.Phase == "running" {
+							ui.Text(tr("settings.voice.installing")).Style(
+								s.FontSize(12),
+								s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+							)
+						} else if current {
+							settingButton(app, "voice-uninstall", tr("settings.voice.uninstall"), false,
+								func() bool { return st.busy.Get() }, func() {
+									st.askLocal.Set(true)
+								})
+						} else if sp.Blocked == nil || *sp.Blocked == "" {
+							settingButton(app, "voice-install", tr("settings.voice.install"), true,
+								func() bool { return st.busy.Get() }, func() {
+									id := st.localModel.Peek()
+									if id == "" {
+										id = sp.LocalModel
+									}
+									args := map[string]any{}
+									if id != "" {
+										args["model"] = id
+									}
+									st.act("voice.install", args, nil, nil)
+								})
+						}
+					})
 				})
 			},
 		)
@@ -464,12 +508,6 @@ func voiceBody(app *state.App, st *voiceState) {
 			s.TextColor(func() s.Color { return app.Palette.Get().Error }),
 		)
 	}, func() {})
-	ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Justify(s.End)).Children(func() {
-		settingButton(app, "voice-refresh", tr("settings.voice.refresh"), false,
-			func() bool { return st.busy.Get() }, func() {
-				st.load.reload()
-			})
-	})
 }
 
 func i18nS(key string) string {

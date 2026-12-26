@@ -289,6 +289,10 @@ func (m *model) reload() {
 }
 
 func (m *model) current() snap {
+	return m.snap.Get()
+}
+
+func (m *model) peek() snap {
 	return m.snap.Peek()
 }
 
@@ -429,5 +433,5 @@ func (m *model) back(app *state.App) {
 }
 
 func (m *model) searching() bool {
-	return strings.TrimSpace(m.query.Peek()) != ""
+	return strings.TrimSpace(m.query.Get()) != ""
 }

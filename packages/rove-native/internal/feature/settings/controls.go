@@ -8,12 +8,11 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/i18n"
-	"rove-native/internal/icons"
 	"rove-native/internal/state"
 )
 
 func bindBool(m *model, prefKey string, fallback bool) *ui.Signal[bool] {
-	sig := ui.NewSignal(m.current().boolv(prefKey, fallback))
+	sig := ui.NewSignal(m.peek().boolv(prefKey, fallback))
 	ui.Watch(sig.Get, func(v, _ bool) {
 		if m.current().boolv(prefKey, fallback) != v {
 			m.setPref(prefKey, v)
@@ -37,7 +36,7 @@ func hintOrNil(hintKey string) func() string {
 func settingRow(app *state.App, id string, label func() string, hint func() string, control func()) {
 	ui.Row().Style(
 		s.Width(s.Fill), s.MinHeight(52), s.Padding(10, 14), s.Gap(16),
-		s.Align(s.Center), s.Wrap(true), s.Justify(s.SpaceBetween),
+		s.Align(s.Center), s.Justify(s.SpaceBetween),
 	).Key("setting:" + id).Children(func() {
 		ui.Column().Style(s.Grow(1), s.MinWidth(140), s.Gap(2)).Children(func() {
 			ui.Text(label).Style(
@@ -60,6 +59,10 @@ func settingRow(app *state.App, id string, label func() string, hint func() stri
 }
 
 func settingGroup(app *state.App, titleKey string, rows ...func()) {
+	settingGroupFoot(app, titleKey, nil, rows...)
+}
+
+func settingGroupFoot(app *state.App, titleKey string, foot func() string, rows ...func()) {
 	ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
 		if titleKey != "" {
 			ui.Text(tr(titleKey)).Style(
@@ -74,12 +77,36 @@ func settingGroup(app *state.App, titleKey string, rows ...func()) {
 		).Children(func() {
 			for i, build := range rows {
 				if i > 0 {
-					ui.Row().Style(s.Width(s.Fill), s.Padding(0, 14)).Children(func() {
-						ui.Box().Style(
-							s.Width(s.Fill), s.Height(1),
-							s.Background(func() s.Color { return app.Palette.Get().LineFaint }),
-						)
-					})
+					rowDivider(app)
+				}
+				build()
+			}
+		})
+		if foot != nil {
+			ui.Show(func() bool { return foot() != "" }, func() {
+				ui.Text(foot).Style(
+					s.FontSize(11.5), s.Padding(0, 14), s.LineHeight(1.35), s.Wrap(true),
+					s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+				)
+			}, func() {})
+		}
+	})
+}
+
+func settingGroupTitle(app *state.App, title func() string, rows ...func()) {
+	ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
+		ui.Text(title).Style(
+			s.FontSize(12), s.FontWeight(s.Medium), s.PaddingLeft(14), s.PaddingBottom(2),
+			s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+		)
+		ui.Column().Style(
+			s.Width(s.Fill), s.Radius(10), s.Overflow(s.Clip),
+			s.Background(func() s.Color { return app.Palette.Get().Surface }),
+			s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
+		).Children(func() {
+			for i, build := range rows {
+				if i > 0 {
+					rowDivider(app)
 				}
 				build()
 			}
@@ -87,31 +114,63 @@ func settingGroup(app *state.App, titleKey string, rows ...func()) {
 	})
 }
 
+func rowDivider(app *state.App) {
+	ui.Row().Style(s.Width(s.Fill), s.Padding(0, 14)).Children(func() {
+		ui.Box().Style(
+			s.Width(s.Fill), s.Height(1),
+			s.Background(func() s.Color { return app.Palette.Get().LineFaint }),
+		)
+	})
+}
+
+func withDivider(app *state.App, isFirst func() bool, build func()) {
+	ui.Show(func() bool { return !isFirst() }, func() {
+		rowDivider(app)
+	}, func() {})
+	build()
+}
+
 func settingButton(app *state.App, key string, label func() string, primary bool, disabled func() bool, onClick func()) ui.Element {
 	el := ui.Button(label).Key(key).Label(label).OnClick(onClick)
 	if disabled != nil {
 		el.Disabled(disabled)
 	}
+	off := func() bool { return disabled != nil && disabled() }
+	st := s.Of(
+		s.Height(28), s.Padding(0, 10), s.Radius(6), s.FontSize(12), s.FontWeight(s.Medium),
+		s.BorderWidth(1), s.NoShrink(true),
+		s.Background(func() s.Color {
+			p := app.Palette.Get()
+			if off() || !primary {
+				return p.Inset
+			}
+			return p.Accent
+		}),
+		s.TextColor(func() s.Color {
+			p := app.Palette.Get()
+			if off() {
+				return p.Muted
+			}
+			if primary {
+				return p.Paper
+			}
+			return p.Ink
+		}),
+		s.BorderColor(func() s.Color {
+			p := app.Palette.Get()
+			if primary && !off() {
+				return p.Accent
+			}
+			return p.Line
+		}),
+		s.Disabled(s.Opacity(0.5)),
+	)
 	if primary {
-		el.Style(
-			s.Height(28), s.Padding(0, 10), s.Radius(6), s.FontSize(12), s.FontWeight(s.Medium),
-			s.BorderWidth(0), s.NoShrink(true),
-			s.Background(func() s.Color { return app.Palette.Get().Accent }),
-			s.TextColor(func() s.Color { return app.Palette.Get().Paper }),
-			s.Hover(s.Background(s.Palette.AccentHover)),
-			s.Disabled(s.Opacity(0.45)),
-		)
+		st = s.Of(st, s.Hover(s.Background(s.Palette.AccentHover)))
 	} else {
-		el.Style(
-			s.Height(28), s.Padding(0, 10), s.Radius(6), s.FontSize(12), s.FontWeight(s.Medium),
-			s.BorderWidth(1), s.NoShrink(true),
-			s.Background(func() s.Color { return app.Palette.Get().Inset }),
-			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
-			s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
-			s.Hover(s.Background(s.Palette.SurfaceHover)),
-			s.Disabled(s.Opacity(0.45)),
-		)
+		st = s.Of(st, s.Hover(s.Background(s.Palette.SurfaceHover)))
 	}
+	el.Style(st)
 	return el
 }
 
@@ -123,13 +182,40 @@ func dangerButton(app *state.App, key string, label func() string, disabled func
 	el.Style(
 		s.Height(28), s.Padding(0, 10), s.Radius(6), s.FontSize(12), s.FontWeight(s.Medium),
 		s.BorderWidth(1), s.NoShrink(true),
-		s.Background(func() s.Color { return app.Palette.Get().Inset }),
-		s.TextColor(func() s.Color { return app.Palette.Get().Error }),
+		s.Background(func() s.Color { return app.Palette.Get().Surface }),
+		s.TextColor(func() s.Color {
+			p := app.Palette.Get()
+			if disabled != nil && disabled() {
+				return p.Muted
+			}
+			return p.Error
+		}),
 		s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
 		s.Hover(s.Background(s.Palette.SurfaceHover)),
-		s.Disabled(s.Opacity(0.45)),
+		s.Disabled(s.Opacity(0.5)),
 	)
 	return el
+}
+
+func squareIconButton(app *state.App, key string, iconName string, label func() string, onClick func()) ui.Element {
+	hovered := ui.NewSignal(false)
+	return ui.Box().Style(
+		s.Width(28), s.Height(28), s.Radius(6), s.BorderWidth(1),
+		s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
+		s.Background(func() s.Color { return app.Palette.Get().Inset }),
+		s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
+		s.Hover(s.Background(s.Palette.SurfaceHover), s.BorderColor(s.Palette.BorderStrong)),
+	).OnHover(hovered.Set).OnClick(onClick).Key(key).Role(ui.RoleButton).Label(label).Tooltip(label).Children(func() {
+		navIcon(iconName).Style(
+			s.Width(14), s.Height(14),
+			s.TextColor(func() s.Color {
+				if hovered.Get() {
+					return app.Palette.Get().Ink
+				}
+				return app.Palette.Get().Muted
+			}),
+		)
+	})
 }
 
 func smallIconButton(app *state.App, key string, iconName string, label func() string, onClick func()) ui.Element {
@@ -144,7 +230,7 @@ func smallIconButton(app *state.App, key string, iconName string, label func() s
 			return s.Transparent
 		}),
 	).OnHover(hovered.Set).OnClick(onClick).Key(key).Role(ui.RoleButton).Label(label).Tooltip(label).Children(func() {
-		icons.Icon(iconName).Style(
+		navIcon(iconName).Style(
 			s.Width(14), s.Height(14),
 			s.TextColor(func() s.Color {
 				if hovered.Get() {
@@ -162,7 +248,7 @@ func inputStyle(app *state.App) s.Attr {
 		s.FontSize(12),
 		s.Background(func() s.Color { return app.Palette.Get().Inset }),
 		s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
-		s.PlaceholderColor(func() s.Color { return app.Palette.Get().Muted }),
+		s.PlaceholderColor(func() s.Color { return app.Palette.Get().Subtle }),
 		s.BorderWidth(1),
 		s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
 		s.Hover(s.BorderColor(s.Palette.BorderStrong)),
@@ -190,7 +276,7 @@ func (m *model) toggleRow(app *state.App, id, labelKey, hintKey, prefKey string,
 
 func (m *model) selectRow(app *state.App, id, labelKey, hintKey, prefKey, fallback string, options func() []string, labelOf func(string) string, parse func(string) any) {
 	get := func() string { return m.current().scalarStr(prefKey, fallback) }
-	sel := ui.NewSignal(get())
+	sel := ui.NewSignal(m.peek().scalarStr(prefKey, fallback))
 	ui.Watch(sel.Get, func(v, _ string) {
 		if get() != v {
 			var val any = v
@@ -222,8 +308,8 @@ func (m *model) selectChoicesRow(app *state.App, id, labelKey, hintKey, prefKey,
 
 func (m *model) numberRow(app *state.App, id, labelKey, hintKey, prefKey string, fallback int, defLo, defHi, step float64) {
 	get := func() float64 { return float64(m.current().intv(prefKey, fallback)) }
-	lo, hi := m.current().optionRange(prefKey, defLo, defHi)
-	sig := ui.NewSignal(get())
+	lo, hi := m.peek().optionRange(prefKey, defLo, defHi)
+	sig := ui.NewSignal(float64(m.peek().intv(prefKey, fallback)))
 	ui.Watch(sig.Get, func(v, _ float64) {
 		want := int(math.Round(v))
 		if want != m.current().intv(prefKey, fallback) {
@@ -252,10 +338,10 @@ func (m *model) numberRow(app *state.App, id, labelKey, hintKey, prefKey string,
 }
 
 func (m *model) textRow(app *state.App, id, labelKey, hintKey, prefKey string, placeholder func() string, reset bool) {
-	draft := ui.NewSignal(m.current().str(prefKey, ""))
+	draft := ui.NewSignal(m.peek().str(prefKey, ""))
 	commit := func() {
 		next := strings.TrimSpace(draft.Peek())
-		if next == m.current().str(prefKey, "") {
+		if next == m.peek().str(prefKey, "") {
 			return
 		}
 		m.setPrefDone(prefKey, next, func(ok bool) {
@@ -309,7 +395,7 @@ func settingStackRow(app *state.App, id string, label func() string, hint func()
 
 func (m *model) enumToggleRow(app *state.App, id, labelKey, hintKey, prefKey, onValue, offValue, fallback string) {
 	get := func() bool { return m.current().scalarStr(prefKey, fallback) == onValue }
-	sig := ui.NewSignal(get())
+	sig := ui.NewSignal(m.peek().scalarStr(prefKey, fallback) == onValue)
 	ui.Watch(sig.Get, func(v, _ bool) {
 		if v != get() {
 			if v {
@@ -334,7 +420,7 @@ func readOnlyRow(app *state.App, id string, label, hint, value func() string) {
 	if value != nil {
 		control = func() {
 			ui.Text(value).Style(
-				s.FontSize(12), s.MaxWidth(320), s.Wrap(true),
+				s.Font("monospace"), s.FontSize(11.5), s.MaxWidth(320), s.Wrap(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 			)
 		}

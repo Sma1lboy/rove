@@ -149,6 +149,29 @@ func TestSettingsRendersSectionsAndSearch(t *testing.T) {
 	}
 }
 
+func TestSidebarRestoredOnLeave(t *testing.T) {
+	app, _ := testModel(t)
+	view := func() {
+		ui.Show(func() bool { return app.Page.Get() == "settings" }, func() {
+			ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+				View(app, &feature.Registry{})
+			})
+		}, func() {
+			ui.Text("other page")
+		})
+	}
+	tt := ui.NewTester(view, 1280, 900)
+	tt.Frame()
+	if app.SidebarOpen.Get() {
+		t.Fatal("sidebar should collapse while settings is open")
+	}
+	app.Page.Set("")
+	tt.Frame()
+	if !app.SidebarOpen.Get() {
+		t.Fatal("sidebar should be restored after leaving settings")
+	}
+}
+
 func TestSetPrefRollsBackOnFailure(t *testing.T) {
 	app, m := testModel(t)
 	tt := ui.NewTester(testerView(app), 900, 700)

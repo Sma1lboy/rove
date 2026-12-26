@@ -179,7 +179,10 @@ func modsView(app *state.App, m *model) {
 				})
 			}, func() {
 				ui.For(rows, func(p modRow) string { return p.ID }, func(p modRow) {
-					modsInstalledRow(app, ms, p)
+					withDivider(app, func() bool {
+						list := ms.plugins.data.Get().Plugins
+						return len(list) == 0 || list[0].ID == p.ID
+					}, func() { modsInstalledRow(app, ms, p) })
 				})
 			})
 		}, func() {
@@ -193,7 +196,10 @@ func modsView(app *state.App, m *model) {
 		ui.Show(func() bool { return ms.builtins.loaded.Get() == 1 }, func() {
 			rows := func() []builtinMod { return ms.builtins.data.Get().Mods }
 			ui.For(rows, func(p builtinMod) string { return p.ID }, func(p builtinMod) {
-				modsBuiltinRow(app, ms, p)
+				withDivider(app, func() bool {
+					list := ms.builtins.data.Get().Mods
+					return len(list) == 0 || list[0].ID == p.ID
+				}, func() { modsBuiltinRow(app, ms, p) })
 			})
 		}, func() {
 			ui.Column().Style(s.Padding(10, 14)).Children(func() {
@@ -202,8 +208,8 @@ func modsView(app *state.App, m *model) {
 		})
 	})
 
-	settingStackRow(app, "mods.install", tr("settings.mods.install"), nil, func() {
-		ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center)).Children(func() {
+	settingGroup(app, "", func() {
+		settingRow(app, "mods.install", tr("settings.mods.install"), nil, func() {
 			input := ui.TextInput(ms.installSpec)
 			input.Placeholder(tr("settings.mods.installPlaceholder"))
 			input.Label(tr("settings.mods.install"))
@@ -215,7 +221,7 @@ func modsView(app *state.App, m *model) {
 				}
 				ms.installOpen.Set(true)
 			})
-			input.Key("mods-install-spec").Style(s.Of(inputStyle(app), s.Width(260)))
+			input.Key("mods-install-spec").Style(s.Of(inputStyle(app), s.Width(220)))
 			settingButton(app, "mods-install-button", tr("settings.mods.installAction"), true,
 				func() bool {
 					if ms.busy.Get() {
@@ -280,15 +286,17 @@ func modsInstalledRow(app *state.App, ms *modsState, p modRow) {
 		return strings.Join(bits, " · ")
 	}
 	settingRow(app, "mods.item:"+p.ID, func() string { return name }, hint, func() {
-		ui.Switch(enabledSig, "").Key("mods-toggle:" + p.ID).
-			Label(func() string { return tf("settings.mods.enableLabel", "name", name) })
-		settingButton(app, "mods-remove:"+p.ID, tr("settings.mods.remove"), false,
-			func() bool { return ms.busy.Get() }, func() {
-				ms.removeID.Set(p.ID)
-				ms.removeName.Set(name)
-				ms.removeLinked.Set(p.Linked)
-				ms.removeOpen.Set(true)
-			})
+		ui.Row().Style(s.Align(s.Center), s.Gap(12)).Children(func() {
+			dangerButton(app, "mods-remove:"+p.ID, tr("settings.mods.remove"),
+				func() bool { return ms.busy.Get() }, func() {
+					ms.removeID.Set(p.ID)
+					ms.removeName.Set(name)
+					ms.removeLinked.Set(p.Linked)
+					ms.removeOpen.Set(true)
+				})
+			ui.Switch(enabledSig, "").Key("mods-toggle:" + p.ID).
+				Label(func() string { return tf("settings.mods.enableLabel", "name", name) })
+		})
 	})
 }
 

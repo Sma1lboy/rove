@@ -15,7 +15,7 @@ import (
 func init() {
 	registerSection(sectionDef{
 		id:     "dev",
-		icon:   "gauge",
+		icon:   "code",
 		view:   devView,
 		search: devSearch,
 	})
@@ -126,7 +126,7 @@ func devView(app *state.App, m *model) {
 		},
 	)
 
-	settingGroup(app, "",
+	settingGroup(app, "settings.dev.groupMaintenance",
 		func() {
 			settingRow(app, "dev.restart", tr("settings.dev.restart"), tr("settings.dev.restartHint"), func() {
 				settingButton(app, "dev-restart-button", tr("settings.dev.restartAction"), false, func() bool { return ds.busy.Get() }, func() {
@@ -143,20 +143,9 @@ func devView(app *state.App, m *model) {
 		},
 	)
 
-	settingStackRow(app, "dev.takes", tr("settings.dev.takes"), tr("settings.dev.takesHint"), func() {
-		ui.Column().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
-			ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center)).Children(func() {
-				ui.Show(func() bool { return !ds.asked.Get() }, func() {
-					settingButton(app, "dev-takes-load", tr("settings.dev.takesLoad"), true, nil, func() {
-						ds.asked.Set(true)
-						ds.takes.ensure()
-					})
-				}, func() {
-					settingButton(app, "dev-takes-refresh", tr("settings.dev.takesRefresh"), false,
-						func() bool { return ds.takes.loaded.Get() == 0 }, func() {
-							ds.takes.reset()
-						})
-				})
+	settingGroupFoot(app, "settings.dev.takes", tr("settings.dev.takesHint"), func() {
+		ui.Column().Style(s.Width(s.Fill)).Children(func() {
+			settingRow(app, "dev.takes.load", tr("settings.dev.takesLoadRow"), nil, func() {
 				ui.Text(func() string {
 					if ds.takes.loaded.Get() == 1 {
 						return tf("settings.dev.voiceTakesCount", "count", strconv.Itoa(len(ds.takes.data.Get().Takes)))
@@ -166,8 +155,20 @@ func devView(app *state.App, m *model) {
 					s.FontSize(11.5),
 					s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 				)
+				ui.Show(func() bool { return !ds.asked.Get() }, func() {
+					settingButton(app, "dev-takes-load", tr("settings.dev.takesLoad"), false, nil, func() {
+						ds.asked.Set(true)
+						ds.takes.ensure()
+					})
+				}, func() {
+					settingButton(app, "dev-takes-refresh", tr("settings.dev.takesRefresh"), false,
+						func() bool { return ds.takes.loaded.Get() == 0 }, func() {
+							ds.takes.reset()
+						})
+				})
 			})
 			ui.Show(func() bool { return ds.asked.Get() }, func() {
+				rowDivider(app)
 				ui.Show(func() bool { return ds.takes.loaded.Get() == 1 }, func() {
 					rows := func() []indexedTake {
 						takes := ds.takes.data.Get().Takes
@@ -178,20 +179,26 @@ func devView(app *state.App, m *model) {
 						return out
 					}
 					ui.Show(func() bool { return len(rows()) == 0 }, func() {
-						ui.Text(tr("settings.dev.takesEmpty")).Style(
-							s.FontSize(12),
-							s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
-						)
+						ui.Row().Style(s.Width(s.Fill), s.Padding(10, 14)).Children(func() {
+							ui.Text(tr("settings.dev.takesEmpty")).Style(
+								s.FontSize(12),
+								s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+							)
+						})
 					}, func() {
 						ui.Column().Style(s.Width(s.Fill), s.Gap(0)).Children(func() {
 							ui.For(rows, func(it indexedTake) int { return it.Index }, func(it indexedTake) {
-								takeRow(app, it.Take)
+								withDivider(app, func() bool { return it.Index == 0 }, func() {
+									takeRow(app, it.Take)
+								})
 							})
 						})
 					})
 				}, func() {
-					loaderStatus(app, ds.takes, "dev-takes", "settings.dev.voiceTakesFailed", func() {
-						ds.takes.reset()
+					ui.Column().Style(s.Padding(10, 14)).Children(func() {
+						loaderStatus(app, ds.takes, "dev-takes", "settings.dev.voiceTakesFailed", func() {
+							ds.takes.reset()
+						})
 					})
 				})
 			}, func() {})
@@ -234,7 +241,7 @@ func takeRow(app *state.App, t voiceTake) {
 		}
 		return out
 	}
-	ui.Row().Style(s.Width(s.Fill), s.Padding(8, 0), s.Gap(10), s.Align(s.Center)).Children(func() {
+	ui.Row().Style(s.Width(s.Fill), s.Padding(8, 14), s.Gap(10), s.Align(s.Center)).Children(func() {
 		ui.Text(summary).Style(
 			s.FontSize(12), s.Grow(1), s.MinWidth(0), s.SingleLine(true),
 			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),

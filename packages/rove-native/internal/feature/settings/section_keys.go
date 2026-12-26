@@ -14,7 +14,7 @@ import (
 func init() {
 	registerSection(sectionDef{
 		id:     "keys",
-		icon:   "slash",
+		icon:   "keyboard",
 		view:   keysView,
 		search: keysSearch,
 	})
@@ -88,15 +88,15 @@ func keysBody(app *state.App, m *model, k *keysState) {
 					d := data()
 					return d.Prefix.keyText() + "|" + strings.Join(d.Prefix.FirstStrokes, "|")
 				}, func(string) {
-					strokes := data().Prefix.FirstStrokes
+					strokes := k.data.Peek().Prefix.FirstStrokes
 					if len(strokes) == 0 {
-						keycap(app, "keys-prefix-record", tr("settings.keys.unbound"), false, func() {
+						chordChip(app, "keys-prefix-record", tr("settings.keys.unbound"), nil, false, func() {
 							k.startRecord("prefix.key", "direct")
 						})
 					}
 					for _, stroke := range strokes {
 						st := stroke
-						keycap(app, "keys-prefix:"+st, func() string { return st }, false, func() {
+						chordChip(app, "keys-prefix:"+st, nil, func() string { return st }, false, func() {
 							k.startRecord("prefix.key", "direct")
 						})
 					}
@@ -114,14 +114,18 @@ func keysBody(app *state.App, m *model, k *keysState) {
 		if key == "" {
 			return
 		}
-		warnings := data().Warnings
+		warnings := k.data.Peek().Warnings
 		rows := make([]func(), 0, len(warnings))
 		for _, w := range warnings {
 			warning := w
 			rows = append(rows, func() {
-				ui.Row().Style(s.Width(s.Fill), s.Padding(10, 14)).Children(func() {
+				ui.Row().Style(s.Width(s.Fill), s.Padding(10, 14), s.Gap(8), s.Align(s.Start)).Children(func() {
+					navIcon("alert-triangle").Style(
+						s.Width(14), s.Height(14), s.Shrink(0),
+						s.TextColor(func() s.Color { return app.Palette.Get().Warning }),
+					)
 					ui.Text(func() string { return warning }).Style(
-						s.FontSize(12), s.Wrap(true),
+						s.FontSize(12), s.Grow(1), s.Wrap(true),
 						s.TextColor(func() s.Color { return app.Palette.Get().Warning }),
 					)
 				})
@@ -141,7 +145,10 @@ func keysBody(app *state.App, m *model, k *keysState) {
 			})
 		}, func() {
 			ui.For(rows, func(r kbRow) string { return r.ID }, func(r kbRow) {
-				keysOverrideRow(app, k, r)
+				withDivider(app, func() bool {
+					list := k.data.Get().Rows
+					return len(list) == 0 || list[0].ID == r.ID
+				}, func() { keysOverrideRow(app, k, r) })
 			})
 		})
 	})
@@ -156,7 +163,7 @@ func keysBody(app *state.App, m *model, k *keysState) {
 		if key == "" {
 			return
 		}
-		mods := data().Mods
+		mods := k.data.Peek().Mods
 		rows := make([]func(), 0, len(mods))
 		for _, mod := range mods {
 			item := mod
@@ -176,28 +183,15 @@ func keysBody(app *state.App, m *model, k *keysState) {
 		settingGroup(app, "settings.keys.modChords", rows...)
 	})
 
-	settingGroup(app, "settings.keys.configFile",
-		func() {
-			readOnlyRow(app, "keys.configPath", tr("settings.keys.exists"), nil,
-				func() string { return k.data.Get().Path })
-		},
-		func() {
-			settingRow(app, "keys.configCreate", func() string { return i18n.T("settings.keys.configFile") },
-				func() string {
-					if k.data.Get().Exists {
-						return ""
-					}
-					return i18n.T("settings.keys.notCreated")
-				}, func() {
+	settingGroupFoot(app, "settings.keys.configFile", tr("settings.keys.note"), func() {
+		settingRow(app, "keys.configPath", tr("settings.keys.file"),
+			func() string { return k.data.Get().Path }, func() {
+				ui.Show(func() bool { return !k.data.Get().Exists }, func() {
 					settingButton(app, "keys-create-file", tr("settings.keys.createFile"), true,
 						func() bool { return k.data.Get().Exists }, func() { k.createFile() })
-				})
-		},
-	)
-	ui.Text(tr("settings.keys.note")).Style(
-		s.FontSize(11.5), s.PaddingLeft(14), s.Wrap(true),
-		s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
-	)
+				}, func() {})
+			})
+	})
 }
 
 func keysOverrideRow(app *state.App, k *keysState, row kbRow) {
@@ -232,44 +226,62 @@ func keysOverrideRow(app *state.App, k *keysState, row kbRow) {
 		}
 		return strings.Join(bits, " · ")
 	}, func() {
-		if len(row.Keys) > 0 {
-			keycap(app, "keys-record:"+row.ID+":direct", func() string {
-				return i18n.T("settings.keys.direct") + ": " + strings.Join(row.Keys, " / ")
-			}, false, func() {
-				k.startRecord(row.ID, "direct")
+		ui.Row().Style(s.Align(s.Center), s.Gap(6)).Children(func() {
+			ui.Row().Style(s.Width(150), s.Align(s.Center), s.Justify(s.End), s.Gap(2)).Children(func() {
+				if len(row.Keys) > 0 {
+					keys := row.Keys
+					chordChip(app, "keys-record:"+row.ID+":direct", func() string { return i18n.T("settings.keys.direct") },
+						func() string { return strings.Join(keys, " / ") }, false, func() {
+							k.startRecord(row.ID, "direct")
+						})
+					keyClearButton(app, "keys-clear:"+row.ID+":direct",
+						func() string { return i18n.T("settings.keys.removeBinding") },
+						func() { k.save(row.ID, "direct", []string{}) })
+				} else {
+					chordChip(app, "keys-record:"+row.ID+":direct", tr("settings.keys.unbound"), nil, false, func() {
+						k.startRecord(row.ID, "direct")
+					})
+				}
 			})
-			smallIconButton(app, "keys-clear:"+row.ID+":direct", "close",
-				func() string { return i18n.T("settings.keys.removeBinding") },
-				func() { k.save(row.ID, "direct", []string{}) })
-		} else {
-			keycap(app, "keys-record:"+row.ID+":direct", tr("settings.keys.unbound"), false, func() {
-				k.startRecord(row.ID, "direct")
+			ui.Row().Style(s.Width(150), s.Align(s.Center), s.Justify(s.End), s.Gap(2)).Children(func() {
+				if len(row.PrefixKeys) > 0 {
+					keys := row.PrefixKeys
+					chordChip(app, "keys-record:"+row.ID+":prefix", func() string { return i18n.T("settings.keys.prefix") },
+						func() string { return strings.Join(keys, " / ") }, false, func() {
+							k.startRecord(row.ID, "prefix")
+						})
+					keyClearButton(app, "keys-clear:"+row.ID+":prefix",
+						func() string { return i18n.T("settings.keys.removeBinding") },
+						func() { k.save(row.ID, "prefix", []string{}) })
+				} else {
+					chordChip(app, "keys-record:"+row.ID+":prefix", tr("settings.keys.prefix"), nil, false, func() {
+						k.startRecord(row.ID, "prefix")
+					})
+				}
 			})
-		}
-		if len(row.PrefixKeys) > 0 {
-			keycap(app, "keys-record:"+row.ID+":prefix", func() string {
-				return i18n.T("settings.keys.prefix") + ": " + strings.Join(row.PrefixKeys, " / ")
-			}, false, func() {
-				k.startRecord(row.ID, "prefix")
+			settingButton(app, "keys-reset:"+row.ID, tr("settings.keys.resetBinding"), false, nil, func() {
+				k.saveReset(row.ID)
 			})
-			smallIconButton(app, "keys-clear:"+row.ID+":prefix", "close",
-				func() string { return i18n.T("settings.keys.removeBinding") },
-				func() { k.save(row.ID, "prefix", []string{}) })
-		} else {
-			keycap(app, "keys-record:"+row.ID+":prefix", tr("settings.keys.recordPrefix"), false, func() {
-				k.startRecord(row.ID, "prefix")
-			})
-		}
-		settingButton(app, "keys-reset:"+row.ID, tr("settings.keys.resetBinding"), false, nil, func() {
-			k.saveReset(row.ID)
 		})
 	})
 }
 
-func keycap(app *state.App, key string, label func() string, active bool, onClick func()) {
+func chordChip(app *state.App, key string, lead func() string, chord func() string, active bool, onClick func()) {
 	hovered := ui.NewSignal(false)
+	label := func() string {
+		if lead != nil && chord != nil {
+			return lead() + " " + chord()
+		}
+		if chord != nil {
+			return chord()
+		}
+		if lead != nil {
+			return lead()
+		}
+		return ""
+	}
 	ui.Row().Style(
-		s.Height(26), s.Padding(0, 8), s.Radius(5), s.Gap(4), s.Align(s.Center),
+		s.Height(26), s.MinWidth(0), s.MaxWidth(150), s.Padding(0, 8), s.Radius(5), s.Gap(4), s.Align(s.Center),
 		s.Cursor(s.CursorPointer), s.BorderWidth(1),
 		s.BorderColor(func() s.Color {
 			p := app.Palette.Get()
@@ -289,9 +301,48 @@ func keycap(app *state.App, key string, label func() string, active bool, onClic
 			return p.Inset
 		}),
 	).OnHover(hovered.Set).OnClick(onClick).Key(key).Role(ui.RoleButton).Label(label).Children(func() {
-		ui.Text(label).Style(
-			s.Font("monospace"), s.FontSize(11.5), s.SingleLine(true),
-			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+		if lead != nil {
+			ui.Text(lead).Style(
+				s.FontSize(11), s.Shrink(0),
+				s.TextColor(func() s.Color {
+					if chord == nil {
+						return app.Palette.Get().Ink
+					}
+					return app.Palette.Get().Muted
+				}),
+			)
+		}
+		if chord != nil {
+			ui.Text(chord).Style(
+				s.Font("monospace"), s.FontSize(11.5), s.SingleLine(true), s.Grow(1),
+				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+			)
+		}
+	})
+}
+
+func keyClearButton(app *state.App, key string, label func() string, onClick func()) {
+	hovered := ui.NewSignal(false)
+	ui.Box().Style(
+		s.Width(26), s.Height(26), s.Radius(5), s.BorderWidth(1), s.Shrink(0),
+		s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
+		s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
+		s.Background(func() s.Color {
+			p := app.Palette.Get()
+			if hovered.Get() {
+				return p.Hover
+			}
+			return p.Inset
+		}),
+	).OnHover(hovered.Set).OnClick(onClick).Key(key).Role(ui.RoleButton).Label(label).Tooltip(label).Children(func() {
+		navIcon("close").Style(
+			s.Width(12), s.Height(12),
+			s.TextColor(func() s.Color {
+				if hovered.Get() {
+					return app.Palette.Get().Ink
+				}
+				return app.Palette.Get().Muted
+			}),
 		)
 	})
 }

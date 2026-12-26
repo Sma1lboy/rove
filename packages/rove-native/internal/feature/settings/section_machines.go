@@ -15,7 +15,7 @@ import (
 func init() {
 	registerSection(sectionDef{
 		id:     "machines",
-		icon:   "planet",
+		icon:   "monitor",
 		view:   machinesView,
 		search: machinesSearch,
 	})
@@ -266,7 +266,10 @@ func machinesView(app *state.App, m *model) {
 				})
 			}, func() {
 				ui.For(rows, func(r machineRow) string { return r.Alias }, func(r machineRow) {
-					machinesRow(app, ms, r)
+					withDivider(app, func() bool {
+						list := ms.load.data.Get().Machines
+						return len(list) == 0 || list[0].Alias == r.Alias
+					}, func() { machinesRow(app, ms, r) })
 				})
 			})
 		}, func() {
@@ -276,8 +279,8 @@ func machinesView(app *state.App, m *model) {
 		})
 	})
 
-	settingStackRow(app, "machines.add", tr("settings.machines.add"), nil, func() {
-		ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center)).Children(func() {
+	settingGroup(app, "", func() {
+		settingRow(app, "machines.add", tr("settings.machines.add"), nil, func() {
 			input := ui.TextInput(ms.addTarget)
 			input.Placeholder(tr("settings.machines.addPlaceholder"))
 			input.Label(tr("settings.machines.add"))
@@ -286,7 +289,7 @@ func machinesView(app *state.App, m *model) {
 					ms.addAsk.Set(true)
 				}
 			})
-			input.Key("machines-add-target").Style(s.Of(inputStyle(app), s.Width(320)))
+			input.Key("machines-add-target").Style(s.Of(inputStyle(app), s.Width(260)))
 			settingButton(app, "machines-add-button", tr("settings.machines.addAction"), true,
 				func() bool {
 					if ms.busy.Get() {
@@ -294,8 +297,8 @@ func machinesView(app *state.App, m *model) {
 					}
 					return strings.TrimSpace(ms.addTarget.Get()) == ""
 				}, func() { ms.addAsk.Set(true) })
-			settingButton(app, "machines-refresh", tr("settings.machines.refresh"), false,
-				func() bool { return ms.busy.Get() }, func() { ms.load.reload() })
+			squareIconButton(app, "machines-refresh", "repeat", tr("settings.machines.refresh"),
+				func() { ms.load.reload() })
 		})
 	})
 	ui.Show(func() bool { return ms.err.Get() != "" }, func() {
@@ -338,31 +341,63 @@ func machinesRow(app *state.App, ms *machinesState, r machineRow) {
 		}
 		return strings.Join(bits, " · ")
 	}
-	settingRow(app, "machines.item:"+r.Alias, func() string { return name }, hint, func() {
-		ui.Show(func() bool { return r.State == "online" }, func() {
-			linkButton(app, "machines-update:"+r.Alias, tr("settings.machines.update"), func() {
-				ms.confirmKind.Set("update")
+	ui.Row().Style(
+		s.Width(s.Fill), s.MinHeight(52), s.Padding(10, 14), s.Gap(16),
+		s.Align(s.Center), s.Wrap(true), s.Justify(s.SpaceBetween),
+	).Key("machines.item:" + r.Alias).Children(func() {
+		ui.Column().Style(s.Grow(1), s.MinWidth(140), s.Gap(2)).Children(func() {
+			ui.Text(func() string { return name }).Style(
+				s.FontSize(13), s.FontWeight(s.Medium), s.SingleLine(true),
+				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+			)
+			ui.Row().Style(s.Align(s.Start), s.Gap(5)).Children(func() {
+				ui.Box().Style(
+					s.Width(6), s.Height(6), s.Radius(3), s.Shrink(0),
+					s.Background(func() s.Color {
+						p := app.Palette.Get()
+						switch r.State {
+						case "online":
+							return p.Success
+						case "connecting":
+							return p.Warning
+						case "mismatch", "unsupported":
+							return p.Error
+						}
+						return p.Subtle
+					}),
+				)
+				ui.Text(hint).Style(
+					s.FontSize(11.5), s.Grow(1), s.MinWidth(0), s.LineHeight(1.35), s.Wrap(true),
+					s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+				)
+			})
+		})
+		ui.Row().Style(s.Align(s.Center), s.Gap(6), s.Shrink(0), s.Justify(s.End)).Children(func() {
+			ui.Show(func() bool { return r.State == "online" }, func() {
+				mutedLinkButton(app, "machines-update:"+r.Alias, tr("settings.machines.update"), func() {
+					ms.confirmKind.Set("update")
+					ms.confirmID.Set(r.Alias)
+					ms.confirmName.Set(name)
+					ms.confirmOpen.Set(true)
+				})
+			}, func() {})
+			mutedLinkButton(app, "machines-rename:"+r.Alias, tr("settings.machines.rename"), func() {
+				ms.renameID.Set(r.Alias)
+				ms.renameName.Set(name)
+				ms.renameOpen.Set(true)
+			})
+			labelKey := "settings.machines.remove"
+			kind := "remove"
+			if r.Sandbox {
+				labelKey = "settings.machines.sandboxClose"
+				kind = "close"
+			}
+			dangerLinkButton(app, "machines-remove:"+r.Alias, tr(labelKey), func() {
+				ms.confirmKind.Set(kind)
 				ms.confirmID.Set(r.Alias)
 				ms.confirmName.Set(name)
 				ms.confirmOpen.Set(true)
 			})
-		}, func() {})
-		linkButton(app, "machines-rename:"+r.Alias, tr("settings.machines.rename"), func() {
-			ms.renameID.Set(r.Alias)
-			ms.renameName.Set(name)
-			ms.renameOpen.Set(true)
-		})
-		labelKey := "settings.machines.remove"
-		kind := "remove"
-		if r.Sandbox {
-			labelKey = "settings.machines.sandboxClose"
-			kind = "close"
-		}
-		linkButton(app, "machines-remove:"+r.Alias, tr(labelKey), func() {
-			ms.confirmKind.Set(kind)
-			ms.confirmID.Set(r.Alias)
-			ms.confirmName.Set(name)
-			ms.confirmOpen.Set(true)
 		})
 	})
 }

@@ -3,6 +3,7 @@ package settings
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"time"
 
 	s "github.com/egoist/mygo/style"
@@ -185,7 +186,7 @@ func connectorsView(app *state.App, m *model) {
 			}
 		})
 
-	settingGroup(app, "settings.connectors.github",
+	settingGroup(app, "",
 		func() {
 			ui.Show(func() bool { return cs.gh.loaded.Get() == 1 }, func() {
 				connectorsGithubRow(app, cs)
@@ -197,7 +198,9 @@ func connectorsView(app *state.App, m *model) {
 		},
 	)
 
-	settingGroup(app, "settings.connectors.chat", func() {
+	settingGroupFoot(app, "settings.connectors.chat", func() string {
+		return i18n.T("settings.connectors.chatHint") + "\n" + i18n.T("settings.connectors.note")
+	}, func() {
 		ui.Show(func() bool { return cs.chats.loaded.Get() == 1 }, func() {
 			rows := func() []chatConnector { return cs.chats.data.Get().Connectors }
 			ui.Show(func() bool { return len(rows()) == 0 }, func() {
@@ -209,7 +212,10 @@ func connectorsView(app *state.App, m *model) {
 				})
 			}, func() {
 				ui.For(rows, func(c chatConnector) string { return c.ID }, func(c chatConnector) {
-					connectorsChatRow(app, cs, c)
+					withDivider(app, func() bool {
+						list := cs.chats.data.Get().Connectors
+						return len(list) == 0 || list[0].ID == c.ID
+					}, func() { connectorsChatRow(app, cs, c) })
 				})
 			})
 		}, func() {
@@ -218,15 +224,6 @@ func connectorsView(app *state.App, m *model) {
 			})
 		})
 	})
-
-	ui.Text(tr("settings.connectors.chatHint")).Style(
-		s.FontSize(11.5), s.PaddingLeft(14), s.Wrap(true),
-		s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
-	)
-	ui.Text(tr("settings.connectors.note")).Style(
-		s.FontSize(11.5), s.PaddingLeft(14), s.Wrap(true),
-		s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
-	)
 }
 
 func connectorsGithubRow(app *state.App, cs *connectorsState) {
@@ -271,6 +268,9 @@ func connectorsGithubRow(app *state.App, cs *connectorsState) {
 		if detail == "" {
 			return ""
 		}
+		if strings.EqualFold(protocol, detail) {
+			return detail
+		}
 		return tf("settings.connectors.githubDetail", "protocol", protocol, "detail", detail)
 	}
 	settingRow(app, "connectors.github", tr("settings.connectors.github"),
@@ -281,52 +281,98 @@ func connectorsGithubRow(app *state.App, cs *connectorsState) {
 			}
 			return text
 		}, func() {
-			st := probe().Status
-			if st == nil {
-				settingButton(app, "github-refresh", tr("settings.connectors.refresh"), false,
-					func() bool { return cs.busy.Get() }, func() { gh.reload() })
-				return
-			}
-			if login := st.Login; login != nil && (login.State == "pending" || login.State == "syncing") {
-				if login.State == "syncing" {
-					ui.Text(tr("settings.connectors.githubSyncing")).Style(
-						s.FontSize(12),
-						s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
-					)
+			ui.DynamicOn(func() string {
+				p := gh.data.Get()
+				if p.Status == nil {
+					return "none"
 				}
-				settingButton(app, "github-cancel", tr("settings.cancel"), false,
+				acct := ""
+				if p.Status.Account != nil {
+					acct = *p.Status.Account
+				}
+				ghBin := ""
+				if p.Status.Gh != nil {
+					ghBin = *p.Status.Gh
+				}
+				login := ""
+				if p.Status.Login != nil {
+					login = p.Status.Login.State
+				}
+				return ghBin + "|" + acct + "|" + login
+			}, func(string) {
+				st := gh.data.Peek().Status
+				if st == nil {
+					settingButton(app, "github-refresh", tr("settings.connectors.refresh"), false,
+						func() bool { return cs.busy.Get() }, func() { gh.reload() })
+					return
+				}
+				if login := st.Login; login != nil && (login.State == "pending" || login.State == "syncing") {
+					if login.State == "syncing" {
+						ui.Text(tr("settings.connectors.githubSyncing")).Style(
+							s.FontSize(12),
+							s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+						)
+					}
+					settingButton(app, "github-cancel", tr("settings.cancel"), false,
+						func() bool { return cs.busy.Get() }, func() {
+							cs.act("github.login", map[string]any{"cancel": true}, nil)
+						})
+					return
+				}
+				if st.Account != nil && *st.Account != "" {
+					settingButton(app, "github-logout", tr("settings.connectors.githubLogout"), false,
+						func() bool { return cs.busy.Get() }, func() {
+							cs.confirmKind.Set("github")
+							cs.confirmID.Set("")
+							cs.confirmName.Set("GitHub")
+							cs.confirmOpen.Set(true)
+						})
+					return
+				}
+				settingButton(app, "github-login", tr("settings.connectors.githubLogin"), true,
 					func() bool { return cs.busy.Get() }, func() {
-						cs.act("github.login", map[string]any{"cancel": true}, nil)
+						cs.act("github.login", map[string]any{}, nil)
 					})
-				return
-			}
-			if st.Account != nil && *st.Account != "" {
-				settingButton(app, "github-logout", tr("settings.connectors.githubLogout"), false,
-					func() bool { return cs.busy.Get() }, func() {
-						cs.confirmKind.Set("github")
-						cs.confirmID.Set("")
-						cs.confirmName.Set("GitHub")
-						cs.confirmOpen.Set(true)
-					})
-				return
-			}
-			settingButton(app, "github-login", tr("settings.connectors.githubLogin"), true,
-				func() bool { return cs.busy.Get() }, func() {
-					cs.act("github.login", map[string]any{}, nil)
-				})
+			})
 		})
 	ui.Show(func() bool {
 		st := probe().Status
 		return st != nil && st.Login != nil && st.Login.Code != "" && st.Login.State != "failed"
 	}, func() {
-		ui.Row().Style(s.Width(s.Fill), s.Padding(10, 14)).Children(func() {
+		rowDivider(app)
+		ui.Column().Style(s.Width(s.Fill), s.Padding(10, 14), s.Gap(6)).Children(func() {
 			ui.Text(func() string {
-				login := probe().Status.Login
-				return tf("settings.connectors.githubLoginCode", "url", login.URL, "code", login.Code)
+				st := probe().Status
+				if st == nil || st.Login == nil {
+					return ""
+				}
+				return tf("settings.connectors.githubOpenUrl", "url", st.Login.URL)
 			}).Style(
-				s.Font("monospace"), s.FontSize(12), s.Wrap(true),
-				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+				s.FontSize(12), s.Wrap(true),
+				s.TextColor(func() s.Color { return app.Palette.Get().Accent }),
 			)
+			ui.Row().Style(s.Align(s.Center), s.Gap(6)).Children(func() {
+				ui.Text(tr("settings.connectors.githubCode")).Style(
+					s.FontSize(11.5),
+					s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+				)
+				ui.Box().Style(
+					s.Padding(2, 8), s.Radius(5),
+					s.Background(func() s.Color { return app.Palette.Get().Inset }),
+					s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
+				).Children(func() {
+					ui.Text(func() string {
+						st := probe().Status
+						if st == nil || st.Login == nil {
+							return ""
+						}
+						return st.Login.Code
+					}).Style(
+						s.Font("monospace"), s.FontSize(12), s.FontWeight(s.Medium),
+						s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+					)
+				})
+			})
 		})
 	}, func() {})
 	ui.Show(func() bool {
@@ -335,7 +381,11 @@ func connectorsGithubRow(app *state.App, cs *connectorsState) {
 	}, func() {
 		ui.Row().Style(s.Width(s.Fill), s.Padding(10, 14)).Children(func() {
 			ui.Text(func() string {
-				login := probe().Status.Login
+				st := probe().Status
+				if st == nil || st.Login == nil {
+					return ""
+				}
+				login := st.Login
 				return tf("settings.connectors.chatConnectFailed", "message", login.Error)
 			}).Style(
 				s.FontSize(12), s.Wrap(true),
@@ -388,7 +438,7 @@ func connectorsChatRow(app *state.App, cs *connectorsState, c chatConnector) {
 					cs.confirmOpen.Set(true)
 				})
 		}, func() {
-			settingButton(app, "connector-connect:"+c.ID, tr("settings.connectors.connect"), true,
+			settingButton(app, "connector-connect:"+c.ID, tr("settings.connectors.connect"), false,
 				func() bool { return cs.busy.Get() }, func() {
 					cs.act("connectors.chatConnect", map[string]any{"id": c.ID}, nil)
 				})

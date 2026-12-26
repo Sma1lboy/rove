@@ -60,7 +60,7 @@ func generalView(app *state.App, m *model) {
 		},
 		func() {
 			m.textRow(app, "general.worktreeCustom", "settings.general.worktreeCustom", "settings.general.worktreeCustomNote",
-				"worktreeCustom", nil, true)
+				"worktreeCustom", tr("settings.general.worktreeCustomPlaceholder"), true)
 		},
 	)
 	settingGroup(app, "settings.general.groupTerminal",

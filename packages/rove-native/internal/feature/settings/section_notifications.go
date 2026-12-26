@@ -11,7 +11,7 @@ import (
 func init() {
 	registerSection(sectionDef{
 		id:     "notifications",
-		icon:   "inbox",
+		icon:   "bell",
 		view:   notificationsView,
 		search: notificationsSearch,
 	})
@@ -24,7 +24,6 @@ func notificationsSearch() []searchRow {
 		{id: "notifications.soundVolume", labelKey: "settings.notifications.volume", keywords: "volume chime sound 音量"},
 		{id: "notifications.crossTask", labelKey: "settings.notifications.crossTask", hintKey: "settings.notifications.crossTaskHint", keywords: "cross session notifications 跨会话 通知"},
 		{id: "notifications.finishedAlerts", labelKey: "settings.notifications.finishedAlerts", hintKey: "settings.notifications.finishedAlertsHint", keywords: "finished turns alerts 回合 完成 提醒"},
-		{id: "notifications.push", labelKey: "settings.notifications.push", hintKey: "settings.notifications.unsupported", keywords: "push web notifications 推送"},
 	}
 }
 
@@ -64,9 +63,6 @@ func notificationsView(app *state.App, m *model) {
 		func() {
 			m.toggleRow(app, "notifications.finishedAlerts", "settings.notifications.finishedAlerts", "settings.notifications.finishedAlertsHint",
 				"finishedAlerts", true)
-		},
-		func() {
-			readOnlyRow(app, "notifications.push", tr("settings.notifications.push"), tr("settings.notifications.unsupported"), nil)
 		},
 	)
 }
