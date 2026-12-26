@@ -43,18 +43,10 @@ func sessionsSection(app *state.App, m *Model) {
 			return
 		}
 		ui.Row().Style(s.Width(s.Fill), s.Align(s.Start)).Children(func() {
-			ui.Row().Style(s.Radius(8), s.Padding(2), s.Gap(2), s.Background(func() s.Color { return app.Palette.Get().Inset })).Children(func() {
-				for _, p := range []string{"today", "week"} {
-					key := "usage-period:" + p
-					active := period == p
-					pp := p
-					labelKey := "usage.bySession.today"
-					if p == "week" {
-						labelKey = "usage.bySession.week"
-					}
-					segButton(app, key, labelKey, active, func() { m.SetPeriod(pp) })
-				}
-			})
+			kit.Segmented(app, "usage-period", period, []kit.Pick{
+				{Value: "today", Label: func() string { return i18nT("usage.bySession.today") }},
+				{Value: "week", Label: func() string { return i18nT("usage.bySession.week") }},
+			}, m.SetPeriod)
 		})
 		if errText != "" {
 			sectionError(app, m, errText, "usage-retry-sessions", m.loadSessions)

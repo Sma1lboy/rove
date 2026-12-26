@@ -66,44 +66,12 @@ func usageHeader(app *state.App, m *Model) {
 			s.FontSize(kit.Type(app).Display), s.FontWeight(s.Bold), s.Grow(1), s.SingleLine(true),
 			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 		)
-		ui.Row().Style(
-			s.Radius(8), s.Padding(2), s.Gap(2),
-			s.Background(func() s.Color { return app.Palette.Get().Inset }),
-		).Label(func() string { return i18nT("usage.view") }).Children(func() {
-			for _, id := range []string{"receipt", "stats"} {
-				key := "usage-tab:" + id
-				active := tab == id
-				pick := id
-				labelKey := "usage.tabReceipt"
-				if id == "stats" {
-					labelKey = "usage.tabStats"
-				}
-				segButton(app, key, labelKey, active, func() { m.SetTab(pick) })
-			}
+		ui.Row().Label(func() string { return i18nT("usage.view") }).Children(func() {
+			kit.Segmented(app, "usage-tab", tab, []kit.Pick{
+				{Value: "receipt", Label: func() string { return i18nT("usage.tabReceipt") }},
+				{Value: "stats", Label: func() string { return i18nT("usage.tabStats") }},
+			}, m.SetTab)
 		})
-	})
-}
-
-func segButton(app *state.App, key, labelKey string, active bool, onClick func()) {
-	ui.Box().Style(
-		s.Padding(5, 12), s.Radius(6), s.Cursor(s.CursorPointer),
-		s.Background(func() s.Color {
-			if active {
-				return app.Palette.Get().Accent
-			}
-			return s.Transparent
-		}),
-	).OnClick(onClick).Key(key).Role(ui.RoleButton).
-		Label(func() string { return i18nT(labelKey) }).Children(func() {
-		ui.Text(func() string { return i18nT(labelKey) }).Style(
-			s.FontSize(kit.Type(app).Meta), s.FontWeight(s.Medium), s.SingleLine(true),
-			s.TextColor(func() s.Color {
-				if active {
-					return app.Palette.Get().Paper
-				}
-				return app.Palette.Get().Muted
-			}),
-		)
 	})
 }
 
