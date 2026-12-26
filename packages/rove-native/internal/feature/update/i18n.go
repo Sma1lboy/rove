@@ -1,0 +1,73 @@
+package update
+
+import "rove-native/internal/i18n"
+
+func init() {
+	i18n.Register("update", zh, en)
+}
+
+var zh = map[string]string{
+	"update.title":            "更新",
+	"update.close":            "关闭",
+	"update.closeHint":        "q / esc 关闭",
+	"update.keyHints":         "u 立即更新 · r 打开发布页 · q / esc 关闭",
+	"update.current":          "当前",
+	"update.latest":           "最新",
+	"update.latestUnknown":    "未知 —— 无法连接到 registry",
+	"update.registryRetry":    "请检查网络，然后重试。",
+	"update.retry":            "重试",
+	"update.checking":         "正在检查更新……",
+	"update.upToDate":         "没有更新的版本 —— 无需安装。",
+	"update.sourceBuild":      "源码构建",
+	"update.sourceNote":       "当前从源码目录运行，更新走 git，不走 npm。",
+	"update.releaseUrlNone":   "发布链接不可用；请访问 github.com/Sma1lboy/rove/releases",
+	"update.releaseOpened":    "已在浏览器中打开发布说明页面。",
+	"update.releaseError":     "无法打开发布链接。请在浏览器访问 github.com/Sma1lboy/rove/releases。",
+	"update.notesUnavailable": "发布说明不可用。请使用「打开发布页」查看 GitHub 发布页面。",
+	"update.changesHeader":    "── v{from} 至 v{to} 的变更 ──",
+	"update.running":          "正在运行 {command} …",
+	"update.step":             "第 {n} 步，共 3 步 · {label}",
+	"update.step1":            "正在获取安装脚本",
+	"update.step2":            "正在安装软件包",
+	"update.step3":            "正在检查新版本",
+	"update.installed":        "已安装。重启 Rove 后运行 v{latest}。",
+	"update.failed":           "Rove 更新失败，退出码为 {code}。请检查下方输出，再运行 `rove update` 重试。",
+	"update.restart":          "重启 Rove",
+	"update.restarting":       "正在重启 Rove… 恢复后会自动重新连接。",
+	"update.startFailed":      "无法启动更新程序：{error}",
+	"update.updateNow":        "立即更新",
+	"update.openRelease":      "打开发布页",
+}
+
+var en = map[string]string{
+	"update.title":            "Update",
+	"update.close":            "Close",
+	"update.closeHint":        "q / esc close",
+	"update.keyHints":         "u update now · r open release · q / esc close",
+	"update.current":          "current",
+	"update.latest":           "latest",
+	"update.latestUnknown":    "unknown — could not reach the registry",
+	"update.registryRetry":    "Check your connection, then retry.",
+	"update.retry":            "Retry",
+	"update.checking":         "Checking for updates...",
+	"update.upToDate":         "No newer release — nothing to install.",
+	"update.sourceBuild":      "source build",
+	"update.sourceNote":       "Running from a source checkout, so updates come from git, not npm.",
+	"update.releaseUrlNone":   "release URL unavailable; visit github.com/Sma1lboy/rove/releases",
+	"update.releaseOpened":    "Opened release page in your browser.",
+	"update.releaseError":     "Could not open release URL. Visit github.com/Sma1lboy/rove/releases in your browser.",
+	"update.notesUnavailable": "Release notes are unavailable. Use Open release to view the GitHub release page.",
+	"update.changesHeader":    "── changes from v{from} to v{to} ──",
+	"update.running":          "Running {command} …",
+	"update.step":             "Step {n} of 3 · {label}",
+	"update.step1":            "Fetching the installer",
+	"update.step2":            "Installing the package",
+	"update.step3":            "Checking the new version",
+	"update.installed":        "Installed. Restart Rove to run v{latest}.",
+	"update.failed":           "Rove update failed with exit code {code}. Check the output below, then run `rove update` to retry.",
+	"update.restart":          "Restart Rove",
+	"update.restarting":       "Restarting Rove… it reconnects when it is back.",
+	"update.startFailed":      "Could not start the updater: {error}",
+	"update.updateNow":        "Update now",
+	"update.openRelease":      "Open release",
+}

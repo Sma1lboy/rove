@@ -1,6 +1,7 @@
 package shell
 
 import (
+	"fmt"
 	"math"
 	"sync"
 	"time"
@@ -14,6 +15,7 @@ import (
 	wksp "rove-native/internal/feature/workspace"
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
+	"rove-native/internal/keys"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -65,7 +67,8 @@ func View(app *state.App, reg *feature.Registry) func() {
 		zoomState[app] = cur
 		zoomMu.Unlock()
 		watchTheme(app, c)
-		hookShortcuts(app, reg)
+		keyStore := keys.Init(app)
+		keyStore.Attach(c)
 		initHistory(app)
 		lost := watchBridgeLost(app, c)
 		st := loadLayout()
@@ -77,7 +80,8 @@ func View(app *state.App, reg *feature.Registry) func() {
 			bar.Set(v)
 		}, func(a, b ui.TitleBar) bool { return a == b })
 		usage := watchUsage(app, c)
-		ui.Column().Style(
+		ui.OnCleanup(func() { keys.Drop(app) })
+		root := ui.Column().Style(
 			s.Width(s.Fill), s.Height(s.Fill),
 			s.Background(s.Palette.Background),
 		).Children(func() {
@@ -89,14 +93,62 @@ func View(app *state.App, reg *feature.Registry) func() {
 				}).Gap(0).
 					Collapsed(func() bool { return !app.SidebarOpen.Get() }).
 					Reset(sidebarDefaultWidth).
-					Limits(ui.SplitLimits{FirstMin: sidebarMinWidth, FirstMax: sidebarMaxWidth}).
+					LimitsFunc(func(room float32) ui.SplitLimits {
+						return ui.SplitLimits{FirstMin: sidebarMinWidth, FirstMax: max(sidebarMinWidth, room-320)}
+					}).
 					Style(s.Width(s.Fill), s.Height(s.Fill))
 			})
 			statusBar(app, c)
 			commandPalette(app, reg)
+			helpOverlay(app, reg, keyStore)
+			keyGuideOverlay(app, reg, keyStore)
 			ui.Show(func() bool { return lost.Get() }, func() {
 				desktop.BridgeLostView(app)
 			}, func() {})
+		})
+		ui.DynamicOnFunc(func() string {
+			snap := keyStore.SnapSignal().Get()
+			if snap == nil {
+				return ""
+			}
+			return fmt.Sprintf("%d:%s:%s", snap.Rev, keyStore.SurfaceSignal().Get(), app.Page.Get())
+		}, func(string) {
+			surface := keys.CurrentSurface(app, reg)
+			page := app.Page.Peek()
+			if reg != nil && page != "" && page != reg.DefaultPage() {
+				page = ""
+			}
+			keys.RegisterGlobalShortcuts(app, reg, keyStore, surface, page)
+			if reg != nil && app.Page.Peek() != "" && app.Page.Peek() != reg.DefaultPage() && app.Page.Peek() != "new-session" {
+				closePage := func() {
+					if app.PaletteOpen.Peek() || app.HelpOpen.Peek() {
+						return
+					}
+					app.Page.Set("")
+				}
+				ui.Shortcut(0, ui.KeyQ, closePage)
+				ui.Shortcut(ui.Ctrl, ui.KeyC, closePage)
+			}
+		}, nil)
+		root.ObserveInput(func(ev ui.InputEvent) {
+			switch ev.Kind {
+			case ui.InputCompose:
+				keyStore.SetComposing(ev.Text != "")
+			case ui.InputText, ui.InputCommand:
+				keyStore.SetComposing(false)
+			}
+		})
+		root.OnKey(func(ev ui.KeyEvent) bool {
+			if ev.Key == ui.KeyUnknown {
+				keys.HandleModifierKey(app, ev)
+				return true
+			}
+			return keys.HandleKey(app, reg, keys.SurfaceWorkspace, ev)
+		}).OnKeyUp(func(ev ui.KeyEvent) bool {
+			if ev.Key == ui.KeyUnknown {
+				return keys.HandleModifierUp(app, ev)
+			}
+			return false
 		})
 		app.Start()
 	}
@@ -138,16 +190,6 @@ func watchBridgeLost(app *state.App, c *ui.Context) *ui.Signal[bool] {
 		}
 	})
 	return lost
-}
-
-func hookShortcuts(app *state.App, reg *feature.Registry) {
-	for _, cmd := range reg.Commands() {
-		if cmd.Shortcut.IsZero() {
-			continue
-		}
-		c := cmd
-		ui.Shortcut(c.Shortcut.Mods, c.Shortcut.Key, func() { c.Run(app) })
-	}
 }
 
 func watchTheme(app *state.App, c *ui.Context) {
@@ -257,7 +299,7 @@ func iconButtonDynamicSize(app *state.App, key string, iconName func() string, l
 }
 
 func sidebar(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar], usage *ui.Signal[[]usageRow]) {
-	ui.Column().Style(
+	root := ui.Column().Style(
 		s.Width(s.Fill), s.Height(s.Fill),
 		s.Background(func() s.Color { return app.Palette.Get().Sidebar }),
 		s.BorderWidth(0, 1, 0, 0),
@@ -285,6 +327,7 @@ func sidebar(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar],
 		})
 		footer(app, reg, usage)
 	})
+	keys.TrackSurface(app, keys.SurfaceSidebar, root)
 }
 
 func activePage(app *state.App, reg *feature.Registry) string {
@@ -300,7 +343,7 @@ func chatPageActive(app *state.App, reg *feature.Registry) bool {
 
 func workspace(app *state.App, reg *feature.Registry, panelWidth *ui.Signal[float32], bar *ui.Signal[ui.TitleBar]) {
 	panels := reg.Panels()
-	ui.Column().Style(
+	root := ui.Column().Style(
 		s.Grow(1), s.MinHeight(0), s.Width(s.Fill),
 		s.Background(func() s.Color { return app.Palette.Get().Paper }),
 	).Children(func() {
@@ -326,6 +369,7 @@ func workspace(app *state.App, reg *feature.Registry, panelWidth *ui.Signal[floa
 			collapsedHeader(app, reg, panels, bar)
 		}, func() {})
 	})
+	keys.TrackSurface(app, keys.SurfaceWorkspace, root)
 }
 
 func waitingForPerson(app *state.App) bool {
@@ -605,7 +649,7 @@ func mainPane(app *state.App, reg *feature.Registry, panels []feature.Panel, bar
 		}, func() {})
 		for _, page := range reg.Pages() {
 			p := page
-			ui.Show(func() bool { return activePage(app, reg) == p.ID }, func() {
+			ui.Show(func() bool { return activePage(app, reg) == p.ID && p.VisibleFor(app) }, func() {
 				p.View(app, reg)
 			}, func() {})
 		}
@@ -631,7 +675,7 @@ func panelPane(app *state.App, reg *feature.Registry, panels []feature.Panel, pa
 			}
 		}
 	}
-	ui.Column().Style(
+	root := ui.Column().Style(
 		s.Grow(1), s.MinHeight(0), s.Width(s.Fill),
 		s.Background(func() s.Color { return app.Palette.Get().Paper }),
 		s.BorderWidth(0, 0, 0, 1),
@@ -674,6 +718,7 @@ func panelPane(app *state.App, reg *feature.Registry, panels []feature.Panel, pa
 			}, func() {})
 		}
 	})
+	keys.TrackSurface(app, keys.SurfaceFiles, root)
 }
 
 func Fatal(message string) func() {

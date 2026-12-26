@@ -12,6 +12,7 @@ import (
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
+	"rove-native/internal/keys"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -172,7 +173,7 @@ func brandHead(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar
 }
 
 type navPage struct {
-	id, label, icon, badge string
+	id, label, icon, badge, binding string
 }
 
 func pageNav(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar]) {
@@ -185,14 +186,14 @@ func pageNav(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar])
 		exclude[id] = true
 	}
 	known := []struct {
-		id, key, icon string
-		badge         bool
+		id, key, icon, binding string
+		badge                  bool
 	}{
-		{"bots", "shell.navBots", "ghost", true},
-		{"kanban", "shell.navKanban", "layout-kanban", false},
-		{"routines", "shell.navRoutines", "repeat", false},
-		{"connectors", "shell.navConnectors", "plug-connected", false},
-		{"issues", "shell.navIssues", "circle-dot", false},
+		{"bots", "shell.navBots", "ghost", "", true},
+		{"kanban", "shell.navKanban", "layout-kanban", "kanban.open", false},
+		{"routines", "shell.navRoutines", "repeat", "automations.open", false},
+		{"connectors", "shell.navConnectors", "plug-connected", "", false},
+		{"issues", "shell.navIssues", "circle-dot", "workItems.open", false},
 	}
 	knownIDs := map[string]bool{"mods": true}
 	for _, k := range known {
@@ -211,7 +212,7 @@ func pageNav(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar])
 		if k.badge {
 			badge = strings.ToUpper(i18n.Peek("shell.navBeta"))
 		}
-		items = append(items, navPage{id: k.id, label: label, icon: k.icon, badge: badge})
+		items = append(items, navPage{id: k.id, label: label, icon: k.icon, badge: badge, binding: k.binding})
 	}
 	for _, p := range reg.Pages() {
 		id := p.ID
@@ -226,7 +227,12 @@ func pageNav(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar])
 		if icon == "" {
 			icon = "file"
 		}
-		items = append(items, navPage{id: id, label: label, icon: icon})
+		binding := ""
+		switch id {
+		case "update":
+			binding = "tasks.update"
+		}
+		items = append(items, navPage{id: id, label: label, icon: icon, binding: binding})
 	}
 	if _, ok := reg.Page("mods"); ok {
 		items = append(items, navPage{id: "mods", label: i18n.Peek("shell.navMods"), icon: "apps"})
@@ -240,22 +246,27 @@ func pageNav(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar])
 		return cur == id
 	}
 	ui.Column().Style(s.Width(s.Fill), s.Padding(4, 8, 8, 8)).Children(func() {
-		if _, ok := reg.Page("new-session"); ok {
-			navRow(app, "page:new", func() string { return i18n.T("shell.newTask") }, "edit-box",
-				func() bool { return app.Page.Get() == "new-session" }, func() {
-					app.Page.Set("new-session")
-				}, "", true)
-		}
-		for _, item := range items {
-			it := item
-			navRow(app, "page:"+it.id, func() string { return it.label }, it.icon, func() bool { return isActive(it.id) }, func() {
-				app.Page.Set(it.id)
-			}, it.badge, false)
-		}
+		ui.Dynamic(func() {
+			if p, ok := reg.Page("new-session"); ok && p.VisibleFor(app) {
+				navRow(app, "page:new", func() string { return i18n.T("shell.newTask") }, "edit-box",
+					func() bool { return app.Page.Get() == "new-session" }, func() {
+						app.Page.Set("new-session")
+					}, "", "task.new.global", true)
+			}
+			for _, item := range items {
+				it := item
+				if p, ok := reg.Page(it.id); ok && !p.VisibleFor(app) {
+					continue
+				}
+				navRow(app, "page:"+it.id, func() string { return it.label }, it.icon, func() bool { return isActive(it.id) }, func() {
+					app.Page.Set(it.id)
+				}, it.badge, it.binding, false)
+			}
+		})
 	})
 }
 
-func navRow(app *state.App, key string, label func() string, iconName string, active func() bool, onClick func(), badge string, plus bool) {
+func navRow(app *state.App, key string, label func() string, iconName string, active func() bool, onClick func(), badge string, bindingID string, plus bool) {
 	sz := typeScale(app)
 	hovered := ui.NewSignal(false)
 	isActive := func() bool { return active != nil && active() }
@@ -307,8 +318,19 @@ func navRow(app *state.App, key string, label func() string, iconName string, ac
 				)
 			})
 		}
-		if plus {
+		if bindingID != "" {
 			ui.Box().Style(s.Grow(1))
+			ui.Show(func() bool { return keys.BadgeText(app, bindingID) != "" }, func() {
+				ui.Text(func() string { return keys.BadgeText(app, bindingID) }).Style(
+					s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.NoShrink(true),
+					s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+				)
+			}, func() {})
+		}
+		if plus {
+			if bindingID == "" {
+				ui.Box().Style(s.Grow(1))
+			}
 			ui.Box().Style(s.MarginRight(-4), s.NoShrink(true)).Children(func() {
 				icons.Icon("add").Style(
 					s.Width(16), s.Height(16),

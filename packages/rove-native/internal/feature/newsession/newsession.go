@@ -30,7 +30,7 @@ func Register(r *feature.Registry) {
 		ID:       "newsession.open",
 		Title:    func() string { return i18n.T("newsession.pageTitle") },
 		Keywords: "new session compose",
-		Shortcut: ui.KeyShortcut{Mods: ui.Cmd, Key: ui.KeyT},
+		Bindings: []string{"chat.tab.new", "task.new.global", "task.new"},
 		Run:      func(app *state.App) { app.Page.Set("new-session") },
 	})
 }

@@ -11,6 +11,7 @@ import (
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
+	"rove-native/internal/keys"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -128,16 +129,23 @@ func View(app *state.App, r *feature.Registry) {
 		app.Attach(c)
 	}
 	m := managerFor(app, r)
-	keys := []ui.Key{ui.Key1, ui.Key2, ui.Key3, ui.Key4, ui.Key5, ui.Key6, ui.Key7, ui.Key8, ui.Key9}
-	for i, key := range keys {
-		idx := i
-		ui.Shortcut(ui.Ctrl, key, func() {
-			ts := m.currentTask()
-			if ts != nil && idx < len(ts.tabs) {
-				m.selectTab(ts, ts.tabs[idx].ID)
+	keys.SetFocusTarget(app, keys.SurfaceWorkspace, func() {
+		ts := m.currentTask()
+		if ts == nil {
+			return
+		}
+		tab, ok := m.selected(ts)
+		if !ok {
+			return
+		}
+		if m.effectiveChatPeek(ts, tab) {
+			if m.hooks.ChatFocus != nil {
+				m.hooks.ChatFocus(app, ts.taskID, tab.ID)
 			}
-		})
-	}
+			return
+		}
+		m.focusTerminal(ts, tab)
+	})
 	ui.Column().Style(
 		s.Width(s.Fill), s.Height(s.Fill),
 		s.Background(func() s.Color { return app.Palette.Get().Paper }),

@@ -84,3 +84,13 @@ func Composer(app *state.App, r *feature.Registry, taskID string, tabID string, 
 		composer(app, m)
 	})
 }
+
+func Focus(app *state.App, r *feature.Registry, taskID, tabID string) bool {
+	m := modelFor(app, r)
+	m.SelectTab(taskID, tabID)
+	if m.input.Valid() {
+		m.input.Focus()
+		return true
+	}
+	return false
+}
