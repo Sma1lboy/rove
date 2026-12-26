@@ -14,6 +14,8 @@ import { quoteOf, splitRefs } from "../attachments.tsx"
 import { liveKey } from "../headless-live.ts"
 import { useNoticeLabel } from "../notice-label.ts"
 import { type Unsent, outbox, queueRead } from "../outbox.tsx"
+import { RefText } from "../refs/ref-text.tsx"
+import { refsAsText } from "../refs/session-refs.ts"
 import { clearAside, isPlaced } from "../rewind/set-aside.ts"
 import { parseNotice } from "../transcript-data.ts"
 import { attachmentRead } from "../transcript-image-store.ts"
@@ -185,7 +187,7 @@ export function QueueList(props: {
       <QueueRows
         items={props.items.map((item) => ({
           ...item,
-          text: item.restart ? restartText(item.restart) : (from(item)?.summary ?? quoteOf(item)),
+          text: item.restart ? restartText(item.restart) : (from(item)?.summary ?? refsAsText(quoteOf(item))),
         }))}
         name={t("chatbar.queued")}
         tag={(item) => {
@@ -209,6 +211,10 @@ export function QueueList(props: {
         before={({ id }) => (
           <QueuedImages model={props.model} taskId={props.taskId} item={props.items.find((one) => one.id === id)} />
         )}
+        show={({ id }) => {
+          const item = props.items.find((one) => one.id === id)
+          return !item || item.restart || from(item) ? undefined : <RefText model={props.model} text={quoteOf(item)} />
+        }}
         fixed={(item) => item.pending || (item.waits !== "unsure" && from(item) !== null)}
         canEdit={(item) => {
           const full = props.items.find((one) => one.id === item.id)

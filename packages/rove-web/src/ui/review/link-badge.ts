@@ -7,4 +7,5 @@ export const LOADING = `${PILL} text-muted-foreground bg-[linear-gradient(90deg,
 export const BROKEN = "text-muted-foreground"
 const ICON = "absolute top-1/2 left-1/2 size-[1em] max-w-none -translate-x-1/2 -translate-y-1/2"
 export const FAVICON = `${ICON} rounded-xs bg-[#fff] p-px`
+export const STATUS = "absolute top-1/2 left-1/2 flex scale-75 -translate-x-1/2 -translate-y-1/2"
 export const GLYPH = `${ICON} text-muted-foreground`

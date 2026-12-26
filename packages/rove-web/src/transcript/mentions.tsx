@@ -14,9 +14,9 @@ import { prEntries, prRepo } from "../review/pr-chip.tsx"
 import { followLinkTo } from "../shell/nav-history.ts"
 import { openClaimDialog } from "../shell/open-actions.ts"
 import { toast } from "../ui.ts"
-import { SessionPill } from "../ui/chat/session-pill.tsx"
 import { writeClipboard } from "../ui/controls/copy-button.tsx"
 import { PR_LIST_GLYPH } from "../ui/rail/rail.ts"
+import { LivePill } from "./refs/ref-text.tsx"
 
 export interface MentionScope {
   readonly rows: TasksPayload | null
@@ -53,7 +53,7 @@ function Badge(props: { kind: string; title: string; onClick: () => void; lead: 
 }
 
 const sessionPill = (task: TaskRow | undefined, model: AppModel): ReactNode =>
-  task ? <SessionPill task={task} onOpen={(id) => model.select(id)} variant="mention" /> : null
+  task ? <LivePill model={model} task={task} /> : null
 
 const seenGates = new Map<string, GateRow>()
 

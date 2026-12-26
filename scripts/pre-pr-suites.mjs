@@ -198,6 +198,14 @@ export function addWebWalks({ touched, job, bun, harness, site, add }) {
     walks.push(walk("web bot queue", "e2e/web-bot-queue.ts"))
   if (
     touched.some((f) =>
+      /rove-web\/src\/(bots\/conversations\/mention-|review\/link-badges|transcript\/(chat-picker|chat-tools|refs\/))|e2e\/web-bot-mentions/.test(
+        f,
+      ),
+    )
+  )
+    walks.push(walk("web bot mentions", "e2e/web-bot-mentions.ts"))
+  if (
+    touched.some((f) =>
       /rove-ui\/src\/(dialog|pull-down|sheet|menu|select|popover|confirm-inline)|rove-web\/src\/(ui\/(dialogs|overlay|controls\/(dialogs|confirm-inline))|bots-dialog|bots\/(bot-engine-picker|bot-look|new\/)|inbox\/gate-asks|ui\/phone\/(bot-new|phone)|kanban\/|rail\/rail-chrome|new-session\/new-session-menus)|e2e\/web-overlays/.test(
         f,
       ),

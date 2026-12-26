@@ -2,6 +2,7 @@ import { expect, test } from "bun:test"
 import { renderToStaticMarkup } from "react-dom/server"
 import type { GateRow, TaskRow, TasksPayload } from "rove-bridge/protocol"
 import type { AppModel } from "../src/model.ts"
+import { createStore } from "../src/store.ts"
 import { MarkdownView, MentionsContext } from "../src/transcript/markdown-view.tsx"
 import { renderMention } from "../src/transcript/mentions.tsx"
 
@@ -38,9 +39,11 @@ const gate = {
 } as unknown as GateRow
 const rows = { tasks: [task, bot], gates: [gate], attention: [] } as unknown as TasksPayload
 
+const model = { tasks: createStore(rows), remote: createStore([]) } as unknown as AppModel
+
 const render = (source: string) =>
   renderToStaticMarkup(
-    <MentionsContext.Provider value={(href) => renderMention(href, { rows, model: {} as AppModel, taskId: ID })}>
+    <MentionsContext.Provider value={(href) => renderMention(href, { rows, model, taskId: ID })}>
       <MarkdownView source={source} />
     </MentionsContext.Provider>,
   )

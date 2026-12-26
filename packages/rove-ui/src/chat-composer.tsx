@@ -130,7 +130,9 @@ export function ContextRing(props: { percent: number; label: string; onClick: ()
 const PICKER_BOX =
   "absolute z-20 flex flex-col overflow-y-auto scrollbar-thin overscroll-contain rounded-overlay border-hairline border-border bg-popover p-edge-1 font-sans text-body shadow-popover motion-safe:animate-rise-in"
 const PICKER = `${PICKER_BOX} inset-x-0 bottom-[calc(100%+8px)] max-h-72`
-const PICKER_AT = `${PICKER_BOX} max-h-60 w-72 max-w-full`
+const PICKER_AT = `${PICKER_BOX} max-w-full`
+const PICKER_TALL = 320
+const PICKER_SHORT = 240
 const PICKER_HEAD = "px-3 pt-2 pb-1 font-sans text-meta font-medium text-subtle-foreground"
 const PICKER_LEAD = "grid min-w-5 flex-none place-items-center"
 const pickerRow = (on: boolean): string =>
@@ -157,16 +159,18 @@ export function PickerMenu(props: {
   onHover: (index: number) => void
   onPick: (index: number) => void
   anchor?: () => { x: number; y: number }
+  wide?: boolean
 }) {
   const own = useId()
   const id = props.id ?? own
   const list = useRef<HTMLDivElement>(null)
   const hovered = useRef(-1)
-  const [spot, setSpot] = useState({ left: 0, bottom: 0 })
+  const [spot, setSpot] = useState({ left: 0, bottom: 0, maxHeight: "" })
   const [, relayout] = useState(0)
   const anchor = useRef(props.anchor)
   anchor.current = props.anchor
   const anchored = props.anchor !== undefined
+  const tall = props.wide ? PICKER_TALL : PICKER_SHORT
   useLayoutEffect(() => {
     const el = list.current
     const box = (el?.offsetParent as HTMLElement | null)?.getBoundingClientRect()
@@ -174,7 +178,10 @@ export function PickerMenu(props: {
     const { x, y } = anchor.current()
     const left = Math.round(Math.max(0, Math.min(x - box.left - 12, box.width - el.offsetWidth)))
     const bottom = Math.round(box.bottom - y + 4)
-    if (left !== spot.left || bottom !== spot.bottom) setSpot({ left, bottom })
+    const room = Math.floor(y - (window.visualViewport?.offsetTop ?? 0) - 12)
+    const maxHeight = `max(88px, min(${tall}px, calc(${room}px - var(--chat-top, 0px))))`
+    if (left !== spot.left || bottom !== spot.bottom || maxHeight !== spot.maxHeight)
+      setSpot({ left, bottom, maxHeight })
   })
   useEffect(() => {
     if (!anchored) return
@@ -198,7 +205,7 @@ export function PickerMenu(props: {
     <div
       ref={list}
       id={id}
-      className={props.anchor === undefined ? PICKER : PICKER_AT}
+      className={props.anchor === undefined ? PICKER : `${PICKER_AT} ${props.wide ? "w-96" : "w-72"}`}
       style={props.anchor === undefined ? undefined : spot}
       data-tp-part="composer-picker"
     >
@@ -341,6 +348,7 @@ export function QueueRows<T extends { readonly id: string; readonly text: string
   onNow?: (item: T) => void
   canNow?: (item: T) => boolean
   before?: (item: T) => ReactNode
+  show?: (item: T) => ReactNode
 }) {
   const { onEdit, onRemove, onNow } = props
   const own = useId()
@@ -386,7 +394,7 @@ export function QueueRows<T extends { readonly id: string; readonly text: string
                   {tag.label}
                 </span>
               )}
-              {item.text}
+              {props.show?.(item) ?? item.text}
             </span>
             <span className={QUEUE_TOOLS}>
               {onNow && (props.canNow ? props.canNow(item) : !props.fixed?.(item)) && (

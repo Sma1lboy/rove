@@ -74,6 +74,8 @@ export const en = {
       command: "Commands",
       file: "Files",
       session: "Sessions",
+      bot: "Bots",
+      chat: "Bot conversations",
       none: "No match",
     },
     command: {
@@ -164,6 +166,8 @@ export const zh: typeof en = {
       command: "命令",
       file: "文件",
       session: "会话",
+      bot: "Bot",
+      chat: "Bot 的对话",
       none: "没有匹配项",
     },
     command: {

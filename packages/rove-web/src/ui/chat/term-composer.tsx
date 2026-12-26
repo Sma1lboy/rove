@@ -30,7 +30,7 @@ const WITH_QUEUE = "has-[[data-queue]_:is(li,p,output)]:h-auto!"
 const QUEUE_ONLY =
   "has-[[data-queue]_:is(li,p,output)]:flex [@media(hover:hover),(pointer:fine)]:[&>div>:not([data-queue])]:hidden [@media(hover:hover),(pointer:fine)]:[&_[data-queue]]:-mb-0.5 [@media(hover:hover),(pointer:fine)]:[&_[data-queue]]:rounded-b-[inherit] [@media(hover:hover),(pointer:fine)]:[&_[data-queue]]:border-b-0"
 const QUEUE =
-  "-mx-0.5 -mt-0.5 hidden min-w-0 basis-[calc(100%+var(--spacing))] overflow-hidden rounded-t-[inherit] border-b-hairline border-border/70 bg-control py-1.5 has-[li,p,output]:block touch:py-1"
+  "-mx-0.5 -mt-0.5 hidden min-w-0 basis-[calc(100%+var(--spacing))] overflow-hidden rounded-t-[inherit] border-b-hairline border-border/70 bg-control py-1.5 has-[li,p,output]:block touch:py-1 [&_[data-session]]:bg-accent touch:[&_[data-session]>span:last-child]:max-w-28"
 const CHIPS = "min-w-0 basis-full px-2 pt-2 pb-1"
 const row = (faint: boolean): string =>
   `relative flex min-w-0 flex-1 flex-wrap items-end gap-0.5 rounded-[max(var(--radius-overlay),min(var(--radius-control),1.5rem))] p-0.5 ${glassSurface(faint ? "faint" : "neutral")} focus-within:border-border-strong transition-colors duration-120 has-[[data-recording]]:border-primary has-[[data-recording=on]]:bg-primary-soft has-[[data-recording=on]]:text-primary has-[[data-recording]]:*:text-inherit`

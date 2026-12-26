@@ -23,7 +23,9 @@ Attached files stay in the box while they upload, with progress on the thumbnail
 | `Shift Enter` | Start a new line |
 | `⌘ Enter` or `Ctrl Enter` | Hold the message until this turn ends |
 | `/` first | Pick one of the engine's commands |
-| `@` | Mention a file or another session |
+| `@` | Mention a file or another session. In a bot's chat, also a bot or a bot conversation |
+
+In a bot's chat, a picked bot or session becomes a badge with its live status, and the bot gets its exact id. **A mention only points the bot at it: nothing is sent to that session.** Archived sessions and sessions on a computer that is offline are not listed.
 
 To reply to part of a message, select the words (hold them on a phone) and click **Quote** beside them. They go into the box as a quote, after anything you typed. `Esc` hides the button.
 
