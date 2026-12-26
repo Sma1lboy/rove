@@ -107,6 +107,15 @@ test("an answer that never came is not reported as a failure", async () => {
   far.mockRejectedValue(lost)
   const { ctx, errors } = open()
   await deleteTaskFlow(ctx as never, "a")
-  await renameTaskFlow(ctx as never, "a")
-  expect(errors).toEqual(Array(2).fill("may or may not have happened — look there"))
+  const prompts: Array<{ error?: string } | undefined> = []
+  const renamed = {
+    ...ctx,
+    promptText: async (_initial: string, opts?: { error?: string }) => {
+      prompts.push(opts)
+      return prompts.length === 1 ? "new" : undefined
+    },
+  }
+  await renameTaskFlow(renamed as never, "a")
+  expect(errors).toEqual(["may or may not have happened — look there"])
+  expect(prompts).toEqual([undefined, { error: "may or may not have happened — look there" }])
 })

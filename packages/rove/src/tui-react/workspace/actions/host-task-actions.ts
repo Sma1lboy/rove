@@ -346,20 +346,26 @@ export function useWorkspaceTaskActions(deps: WorkspaceTaskActionDeps): Workspac
     renameBranch: async (id) => {
       const task = tasks().find((candidate) => candidate.id === id)
       if (!task || !workspaceCapabilities(task).ownsBranch) return
-      const next = await BranchPickerDialog.show(dialog, {
-        currentBranch: task.branch,
-        repo: task.repo,
-        host: remoteTaskOf(id) && task.origin?.hostLabel,
-      })
-      if (!next) return
-      await orchestrator.setBranch(id, next).catch((err) => {
-        const fail = failuresOf(deps, id, "tasks.menu.renameBranch")
-        fail(
-          failedText(err, errorWithHint(err), (error) =>
+      let draft = task.branch
+      let error: string | undefined
+      for (;;) {
+        const next = await BranchPickerDialog.show(dialog, {
+          currentBranch: draft,
+          repo: task.repo,
+          host: remoteTaskOf(id) && task.origin?.hostLabel,
+          ...(error ? { error } : {}),
+        })
+        if (!next) return
+        try {
+          await orchestrator.setBranch(id, next)
+          return
+        } catch (err) {
+          draft = next
+          error = failedText(err, errorWithHint(err), (error) =>
             t("tasks.toast.renameBranchFailed", { branch: task.branch, error }),
-          ),
-        )
-      })
+          )
+        }
+      }
     },
     cycleVendor: (id) =>
       cycleVendorFlow({ ...taskActions, notifyError: failuresOf(deps, id, "tasks.menu.changeEngine") }, id),

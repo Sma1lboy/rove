@@ -20,6 +20,23 @@ test("the branch field wears the shared dialog label and well", async () => {
   expect(await frame()).toContain("╭")
 })
 
+test("a failed rename keeps the typed branch and shows the reason in the dialog", async () => {
+  const { frame } = await renderComponent(
+    <BranchPickerDialogView
+      currentBranch="bad name"
+      repo={process.cwd()}
+      host="studio"
+      error="Couldn't rename the branch: bad branch name"
+      onSubmit={() => {}}
+      onCancel={() => {}}
+    />,
+    { width: 90, height: 36, providers: { dialog: true } },
+  )
+  const text = await frame()
+  expect(text).toContain("※ Couldn't rename the branch: bad branch name")
+  expect(text).toContain("bad name")
+})
+
 test("a session on another computer is renamed without offering this computer's branches", async () => {
   const { frame } = await renderComponent(
     <BranchPickerDialogView

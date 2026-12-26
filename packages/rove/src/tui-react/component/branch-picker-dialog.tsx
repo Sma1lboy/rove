@@ -24,6 +24,7 @@ export function BranchPickerDialogView(props: {
   currentBranch: string
   repo: string
   host?: string
+  error?: string
   onSubmit: (value: string) => void
   onCancel: () => void
 }) {
@@ -89,6 +90,11 @@ export function BranchPickerDialogView(props: {
           />
         </DialogField>
       </DialogSection>
+      {props.error ? (
+        <text fg={theme.error} wrapMode="word">
+          ※ {props.error}
+        </text>
+      ) : null}
       {filtered.length === 0 ? (
         <box gap={0} paddingBottom={1}>
           <text fg={theme.textMuted} wrapMode="none">
@@ -115,13 +121,14 @@ export function BranchPickerDialogView(props: {
 
 function show(
   dialog: DialogContext,
-  opts: { currentBranch: string; repo: string; host?: string },
+  opts: { currentBranch: string; repo: string; host?: string; error?: string },
 ): Promise<string | undefined> {
   return showDialog<string>(dialog, (resolve) => (
     <BranchPickerDialogView
       currentBranch={opts.currentBranch}
       repo={opts.repo}
       host={opts.host}
+      error={opts.error}
       onSubmit={(v) => resolve(v)}
       onCancel={() => resolve(undefined)}
     />
