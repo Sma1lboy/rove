@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"rove-native/internal/theme"
 	"strconv"
+	"strings"
 	"unicode/utf16"
 
 	s "github.com/egoist/mygo/style"
@@ -311,11 +312,11 @@ func (m *Model) nameQueryChanged(s *session, q string) {
 	}, func(error) {})
 }
 
-func nameSearchList(app *state.App, m *Model, s *session) {
+func nameSearchList(app *state.App, m *Model, sess *session) {
 	sz := typeScale(app)
 	ui.List(func() []findHit {
-		s.rev.Get()
-		return s.nameHits
+		sess.rev.Get()
+		return sess.nameHits
 	}, func(h findHit) string { return "searchname:" + h.Path }, func(h findHit, _ ui.ListRow) {
 		hover := ui.NewSignal(false)
 		ui.Row().Style(
@@ -331,7 +332,7 @@ func nameSearchList(app *state.App, m *Model, s *session) {
 			Key("searchname:" + h.Path).
 			Role(ui.RoleButton).
 			Label(h.Path).
-			OnClick(func() { m.openFile(s, h.Path) }).
+			OnClick(func() { m.openFile(sess, h.Path) }).
 			Children(func() {
 				name, dir := splitPathName(h.Path)
 				ui.Text(name).Style(s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.TextColor(func() s.Color { return app.Palette.Get().Ink }))

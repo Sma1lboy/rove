@@ -762,7 +762,7 @@ func contentDynamic(app *state.App, m *Model, sess *session, c *fileContent) {
 			})
 		case (c.kind == contentPDF || c.kind == contentAudio) && c.web != nil:
 			ui.Column().Style(
-				s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Height(s.Fill), s.Padding(12),
+				s.Width(s.Fill), s.Height(480), s.Padding(12),
 			).Children(func() {
 				if c.kind == contentAudio {
 					ui.Box().Style(s.Width(s.Fill), s.Height(96), s.Radius(8), s.Overflow(s.Clip)).Children(func() {
@@ -770,8 +770,8 @@ func contentDynamic(app *state.App, m *Model, sess *session, c *fileContent) {
 					})
 					return
 				}
-				ui.Box().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Radius(8), s.Overflow(s.Clip)).Children(func() {
-					ui.WebView(c.web).Style(s.Width(s.Fill), s.Height(s.Fill))
+				ui.Box().Style(s.Width(s.Fill), s.Height(456), s.Radius(8), s.Overflow(s.Clip)).Children(func() {
+					ui.WebView(c.web).Style(s.Width(s.Fill), s.Height(456))
 				})
 			})
 		case c.kind == contentVideo && c.video != nil:
