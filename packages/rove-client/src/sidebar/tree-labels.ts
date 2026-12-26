@@ -15,6 +15,7 @@ const AUTO_DIR_TITLE = /^\S+-[0-9a-z]{4}$/
 
 export function isNamedDir(task: Task): boolean {
   const title = task.title.trim()
+  if (task.connector === "bot") return title !== ""
   return task.kind === "dir" && title !== repoBasename(task.repo) && !AUTO_DIR_TITLE.test(title)
 }
 
