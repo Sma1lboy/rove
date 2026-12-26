@@ -1,10 +1,41 @@
 package browser
 
 import (
+	"os"
+	"strings"
+
+	"github.com/egoist/mygo"
+
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
 	"rove-native/internal/state"
 )
+
+func startReceiver() {
+	if strings.TrimSpace(os.Getenv("ROVE_DESKTOP_BROWSER_SOCKET_PATH")) == "" {
+		return
+	}
+	mygo.App.OnWindowCreated(func(win *mygo.Window) {
+		if win == nil {
+			return
+		}
+		managersMu.Lock()
+		m := pending
+		if m == nil {
+			m = newManager(nil)
+			m.hasLoop = true
+			pending = m
+		} else if m.window != nil {
+			managersMu.Unlock()
+			return
+		}
+		m.window = win
+		m.winHooked = true
+		managersMu.Unlock()
+		win.OnClosed(func() { m.shutdown() })
+		m.startIPC()
+	})
+}
 
 func Register(r *feature.Registry) {
 	r.AddPanel(feature.Panel{
@@ -25,4 +56,5 @@ func Register(r *feature.Registry) {
 			}
 		},
 	})
+	startReceiver()
 }

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"net/http"
 	"os"
 	"path/filepath"
 	"slices"
@@ -17,6 +18,7 @@ import (
 
 	"rove-native/internal/i18n"
 	"rove-native/internal/state"
+	"rove-native/internal/theme"
 )
 
 const (
@@ -67,6 +69,13 @@ type tabState struct {
 	committed string
 	editing   bool
 	dismissA  float64
+	waiters   []navWaiter
+	refs      map[string]int
+}
+
+type navWaiter struct {
+	kind string
+	ch   chan error
 }
 
 func (t *tabState) cur() tabView { return t.state.Peek() }
@@ -126,13 +135,32 @@ type manager struct {
 	toastFn     func(msg string, isErr bool)
 	permissions map[string]map[string]bool
 	ipc         *ipcServer
+	ipcTried    bool
+	hasLoop     bool
 	onMain      func(func())
+	cookieSrc   func(rawURL string) ([]*http.Cookie, error)
 }
 
 var (
 	managersMu sync.Mutex
 	managers   = map[*state.App]*manager{}
+	pending    *manager
 )
+
+func newManager(app *state.App) *manager {
+	path, err := browserStatePath()
+	if err != nil {
+		path = ""
+		log.Printf("[rove-native] browser state path: %v", err)
+	}
+	return &manager{
+		app:         app,
+		sessions:    map[string]*sessionState{},
+		persisted:   loadPersisted(path),
+		path:        path,
+		permissions: map[string]map[string]bool{},
+	}
+}
 
 func managerFor(app *state.App) *manager {
 	managersMu.Lock()
@@ -140,20 +168,26 @@ func managerFor(app *state.App) *manager {
 	if m := managers[app]; m != nil {
 		return m
 	}
-	path, err := browserStatePath()
-	if err != nil {
-		path = ""
-		log.Printf("[rove-native] browser state path: %v", err)
+	if pending != nil && pending.app == nil {
+		m := pending
+		pending = nil
+		m.mu.Lock()
+		m.app = app
+		m.mu.Unlock()
+		setBridgeOriginURL(app.BridgeURL)
+		managers[app] = m
+		return m
 	}
-	m := &manager{
-		app:         app,
-		sessions:    map[string]*sessionState{},
-		persisted:   loadPersisted(path),
-		path:        path,
-		permissions: map[string]map[string]bool{},
-	}
+	m := newManager(app)
+	setBridgeOriginURL(app.BridgeURL)
 	managers[app] = m
 	return m
+}
+
+func (m *manager) appPtr() *state.App {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.app
 }
 
 func browserStatePath() (string, error) {
@@ -402,6 +436,7 @@ func (m *manager) updateTab(t *tabState, fn func(*tabView)) {
 }
 
 func (m *manager) destroyTab(sess *sessionState, t *tabState) {
+	m.notifyWaiters(t, "load", errors.New("tab is closed"))
 	if t.view != nil {
 		t.view.Close()
 		t.view = nil
@@ -421,6 +456,7 @@ func (m *manager) closeTab(sess *sessionState, id string) {
 	if t == nil {
 		return
 	}
+	m.notifyWaiters(t, "load", errors.New("tab is closed"))
 	wasActive := sess.active.Peek() == id
 	// Drop the native view first so signals are not set during a later render.
 	if t.view != nil {
@@ -540,7 +576,13 @@ func viewerFor(m *manager, win *mygo.Window, t *tabState) *mygo.WebView {
 }
 
 func (m *manager) backgrounds() (string, string) {
-	pals := m.app.Palettes.Peek()
+	if app := m.appPtr(); app != nil {
+		pals := app.Palettes.Peek()
+		light := pals.Light.Paper
+		dark := pals.Dark.Paper
+		return fmt.Sprintf("#%02x%02x%02x", light.R, light.G, light.B), fmt.Sprintf("#%02x%02x%02x", dark.R, dark.G, dark.B)
+	}
+	pals := theme.DefaultPalettes()
 	light := pals.Light.Paper
 	dark := pals.Dark.Paper
 	return fmt.Sprintf("#%02x%02x%02x", light.R, light.G, light.B), fmt.Sprintf("#%02x%02x%02x", dark.R, dark.G, dark.B)
@@ -555,11 +597,19 @@ func (m *manager) applyTheme(v *mygo.WebView) {
 }
 
 func (m *manager) postUI(fn func()) {
-	if m.ctx == nil {
+	m.mu.Lock()
+	app := m.app
+	ctx := m.ctx
+	m.mu.Unlock()
+	if app != nil && ctx != nil {
+		app.Post(fn)
+		return
+	}
+	if app != nil {
 		fn()
 		return
 	}
-	m.app.Post(fn)
+	mygo.RunOnMain(fn)
 }
 
 func (m *manager) setupPage(t *tabState, v *mygo.WebView) {
@@ -599,6 +649,7 @@ func (m *manager) setupPage(t *tabState, v *mygo.WebView) {
 		m.postUI(func() {
 			t.committed = url
 			t.loaded = url
+			t.refs = nil
 			m.updateTab(t, func(tv *tabView) {
 				tv.URL = url
 				tv.Loading = true
@@ -614,6 +665,7 @@ func (m *manager) setupPage(t *tabState, v *mygo.WebView) {
 		back, fwd := p.CanGoBack(), p.CanGoForward()
 		m.postUI(func() {
 			m.updateTab(t, func(tv *tabView) { tv.CanBack = back; tv.CanForward = fwd })
+			m.notifyWaiters(t, "dom", nil)
 		})
 	})
 	p.OnDidFinishLoad(func() {
@@ -626,6 +678,7 @@ func (m *manager) setupPage(t *tabState, v *mygo.WebView) {
 				tv.CanBack = back
 				tv.CanForward = fwd
 			})
+			m.notifyWaiters(t, "load", nil)
 		})
 	})
 	p.OnDidFailLoad(func(err *mygo.LoadError) {
@@ -643,6 +696,7 @@ func (m *manager) setupPage(t *tabState, v *mygo.WebView) {
 				tv.Error = desc
 				tv.ErrorCode = code
 			})
+			m.notifyWaiters(t, "load", fmt.Errorf("navigation failed (%d): %s", code, desc))
 		})
 	})
 	p.OnRenderProcessGone(func(reason string) {
@@ -652,6 +706,7 @@ func (m *manager) setupPage(t *tabState, v *mygo.WebView) {
 				tv.Error = reason
 				tv.ErrorCode = -1
 			})
+			m.notifyWaiters(t, "load", fmt.Errorf("render process gone: %s", reason))
 		})
 	})
 	p.OnWillDownload(func(e *mygo.DownloadEvent) {
@@ -713,6 +768,25 @@ func (m *manager) ensureLoaded(win *mygo.Window, t *tabState) {
 		return
 	}
 	target := cur.URL
+	normalized, problem := normalizeURL(target)
+	if problem != "" || normalized == "" {
+		t.loaded = target
+		if problem != "" {
+			msg := normalizeProblem(problem)
+			m.updateTab(t, func(tv *tabView) {
+				tv.Loading = false
+				tv.Error = ""
+				tv.ErrorCode = 0
+				tv.Problem = msg
+			})
+		}
+		return
+	}
+	if normalized != target {
+		target = normalized
+		t.committed = target
+		m.updateTab(t, func(tv *tabView) { tv.URL = target })
+	}
 	t.loaded = target
 	m.updateTab(t, func(tv *tabView) { tv.Loading = true; tv.Error = ""; tv.ErrorCode = 0 })
 	if err := v.Page().LoadURL(target); err != nil {
@@ -722,6 +796,7 @@ func (m *manager) ensureLoaded(win *mygo.Window, t *tabState) {
 			tv.Error = err.Error()
 			tv.ErrorCode = -1
 		})
+		m.notifyWaiters(t, "load", err)
 	}
 }
 
@@ -762,6 +837,7 @@ func (m *manager) loadURL(t *tabState, raw string) {
 			tv.Error = err.Error()
 			tv.ErrorCode = -1
 		})
+		m.notifyWaiters(t, "load", err)
 	}
 }
 
@@ -902,15 +978,9 @@ func (m *manager) handoff(t *tabState, owner, reason string) map[string]any {
 		}
 	}
 	at := float64(time.Now().UnixMilli())
-	clearedReason := ""
-	if owner == ownerAgent {
-		clearedReason = ""
-	} else {
-		clearedReason = reason
-	}
 	m.updateTab(t, func(tv *tabView) {
 		tv.Owner = owner
-		tv.HandoffReason = clearedReason
+		tv.HandoffReason = reason
 		tv.HandoffAt = at
 		tv.HandoffDismissed = false
 	})
@@ -924,8 +994,8 @@ func (m *manager) handoff(t *tabState, owner, reason string) map[string]any {
 		"previousOwner": prev,
 		"at":            at,
 	}
-	if clearedReason != "" {
-		ev["reason"] = clearedReason
+	if reason != "" {
+		ev["reason"] = reason
 	}
 	if m.toastFn != nil || m.ctx != nil {
 		target := tabLabel(t)
@@ -939,9 +1009,15 @@ func (m *manager) handoff(t *tabState, owner, reason string) map[string]any {
 }
 
 func (m *manager) setContext(c *ui.Context) {
-	if c != nil {
-		m.ctx = c
-		m.app.Attach(c)
+	if c == nil {
+		return
+	}
+	m.mu.Lock()
+	m.ctx = c
+	app := m.app
+	m.mu.Unlock()
+	if app != nil {
+		app.Attach(c)
 	}
 }
 
@@ -961,6 +1037,11 @@ func (m *manager) shutdown() {
 	if ipc != nil {
 		ipc.close()
 	}
+	managersMu.Lock()
+	if pending == m {
+		pending = nil
+	}
+	managersMu.Unlock()
 }
 
 func tabLabel(t *tabState) string {
@@ -985,6 +1066,14 @@ func tabLabelFrom(v tabView) string {
 		return i18n.T("browser.newTab")
 	}
 	return urlLabel(v.URL)
+}
+
+func (m *manager) tabAlive(t *tabState) bool {
+	if t == nil {
+		return false
+	}
+	sess := m.sessions[t.taskID]
+	return sess != nil && sess.find(t.id) == t
 }
 
 func (m *manager) findTab(taskID, id string) *tabState {
@@ -1021,8 +1110,37 @@ func (m *manager) findTab(taskID, id string) *tabState {
 	return nil
 }
 
+func (m *manager) addWaiter(t *tabState, kind string) chan error {
+	ch := make(chan error, 1)
+	t.waiters = append(t.waiters, navWaiter{kind: kind, ch: ch})
+	return ch
+}
+
+func (m *manager) notifyWaiters(t *tabState, kind string, err error) {
+	if t == nil || len(t.waiters) == 0 {
+		return
+	}
+	kept := t.waiters[:0]
+	for _, w := range t.waiters {
+		match := err != nil || w.kind == kind || kind == "load"
+		if !match {
+			kept = append(kept, w)
+			continue
+		}
+		select {
+		case w.ch <- err:
+		default:
+		}
+	}
+	t.waiters = kept
+}
+
 func (m *manager) managerActiveSession() *sessionState {
-	id := m.app.Selected.Peek()
+	app := m.appPtr()
+	if app == nil {
+		return nil
+	}
+	id := app.Selected.Peek()
 	if id == "" {
 		return nil
 	}

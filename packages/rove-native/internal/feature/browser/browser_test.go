@@ -3,6 +3,7 @@ package browser
 import (
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/egoist/mygo"
@@ -45,6 +46,10 @@ func TestNormalizeURL(t *testing.T) {
 		{"file:///tmp/x", "", "invalid"},
 		{"http://127.0.0.1:47999", "", "self"},
 		{"http://127.0.0.1:47999/path", "", "self"},
+		{"http://localhost:47999/path", "", "self"},
+		{"http://[::1]:47999/path", "", "self"},
+		{"localhost:47999", "", "self"},
+		{"http://127.0.0.1:48000/path", "http://127.0.0.1:48000/path", ""},
 	}
 	for _, tc := range tests {
 		got, problem := normalizeURL(tc.in)
@@ -52,6 +57,48 @@ func TestNormalizeURL(t *testing.T) {
 			t.Errorf("normalizeURL(%q) = %q, %q; want %q, %q", tc.in, got, problem, tc.want, tc.problem)
 		}
 	}
+}
+
+func TestBridgeOriginConfiguredAndAliases(t *testing.T) {
+	bridgeOriginMu.Lock()
+	prev := activeBridgeOrigin
+	bridgeOriginMu.Unlock()
+	defer func() {
+		bridgeOriginMu.Lock()
+		activeBridgeOrigin = prev
+		bridgeOriginMu.Unlock()
+	}()
+	t.Setenv("ROVE_NATIVE_URL", "")
+	setBridgeOriginURL("ws://127.0.0.1:51234/ws")
+	for _, in := range []string{
+		"http://127.0.0.1:51234/a",
+		"http://localhost:51234/a",
+		"http://[::1]:51234/a",
+	} {
+		if _, problem := normalizeURL(in); problem != "self" {
+			t.Errorf("normalizeURL(%q) problem = %q, want self", in, problem)
+		}
+		if _, err := resolveURLForFetch(in, ""); err == nil || !strings.Contains(err.Error(), "bridge origin") {
+			t.Errorf("resolveURLForFetch(%q) err = %v, want bridge origin", in, err)
+		}
+	}
+	if _, problem := normalizeURL("http://localhost:51235/a"); problem != "" {
+		t.Fatalf("other port marked %q", problem)
+	}
+	t.Setenv("ROVE_NATIVE_BROWSER_STATE", filepath.Join(t.TempDir(), "browser-tabs.json"))
+	app := state.New(bridge.Config{URL: "ws://127.0.0.1:54321/ws"}, "")
+	if app.BridgeURL != "ws://127.0.0.1:54321/ws" {
+		t.Fatalf("app.BridgeURL = %q", app.BridgeURL)
+	}
+	m := managerFor(app)
+	defer forgetManager(app)
+	if got := bridgeOrigin(); got != "http://localhost:54321" {
+		t.Fatalf("bridgeOrigin from app config = %q", got)
+	}
+	if _, problem := normalizeURL("http://127.0.0.1:54321/x"); problem != "self" {
+		t.Fatalf("configured bridge origin not rejected: %q", problem)
+	}
+	_ = m
 }
 
 func TestTabsPerSessionPersistAndReorder(t *testing.T) {
@@ -290,6 +337,34 @@ func TestBrowserPanelUI(t *testing.T) {
 	tt.Frame()
 	if ids := tabIDs(s); !slices.Equal(ids, []string{"t2"}) {
 		t.Fatalf("t1 tabs after switch: %v", ids)
+	}
+}
+
+func TestNarrowToolbarAndMoreMenu(t *testing.T) {
+	app, m := testApp(t)
+	defer forgetManager(app)
+	tt := ui.NewTester(func() { viewBrowser(app, nil) }, 900, 720)
+	tt.Frame()
+	s := m.sessionFor("t1")
+	tb := s.activeTab()
+	m.loadURL(tb, "example.com")
+	tt.Frame()
+	addr, ok := tt.Find(i18n.T("browser.address"))
+	if !ok || addr.W < 180 {
+		t.Fatalf("address bar too narrow: ok=%v rect=%+v", ok, addr)
+	}
+	if _, ok := tt.Find(i18n.T("browser.more")); !ok {
+		t.Fatal("More button missing")
+	}
+	if tt.HasText(i18n.T("browser.openExternal")) {
+		t.Fatalf("secondary action should be inside More, not in the bar: %q", tt.Texts())
+	}
+	if err := tt.Click(i18n.T("browser.more")); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !tt.HasText(i18n.T("browser.openExternal")) || !tt.HasText(i18n.T("browser.handToAgent")) {
+		t.Fatalf("More menu items missing: %q", tt.Texts())
 	}
 }
 
