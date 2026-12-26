@@ -2,7 +2,7 @@ import { GROW } from "./grow"
 import { FIELD_FRAME, FORM_HEIGHT } from "./recipes"
 
 export const OVERLAY_BASE =
-  "overlay fixed inset-0 z-20 grid justify-items-center overflow-clip [align-items:start] bg-(--scrim) pt-[12vh] motion-safe:animate-fade-in [&.is-leaving]:pointer-events-none [&.is-leaving]:animate-fade-out short:pt-3"
+  "overlay fixed inset-0 z-20 grid justify-items-center [align-items:start] bg-(--scrim) pt-[12vh] motion-safe:animate-fade-in [&.is-leaving]:pointer-events-none [&.is-leaving]:animate-fade-out short:pt-3"
 export const OVERLAY = `${OVERLAY_BASE} w-narrow:top-(--vvt,0px) w-narrow:bottom-auto w-narrow:h-(--vvh,100%) w-narrow:grid-cols-[minmax(0,1fr)] w-narrow:[align-items:end] w-narrow:pt-0`
 export const dialogClass = (wide = false): string =>
   `dialog static m-0 flex max-h-[76vh] ${wide ? "w-[min(620px,calc(100vw-32px))]" : "w-[min(440px,calc(100vw-32px))]"} flex-col gap-4 rounded-overlay border-hairline border-border bg-popover p-edge-6 text-inherit shadow-dialog focus:outline-none motion-safe:animate-rise-in [.is-leaving_&]:animate-sink-out w-narrow:motion-safe:animate-sheet-in w-narrow:[.is-leaving_&]:animate-sheet-out short:max-h-[calc(100dvh-24px)] short:gap-3 short:px-5 short:py-4 w-narrow:relative w-narrow:max-h-[calc(var(--vvh,100dvh)-env(safe-area-inset-top)-12px)] w-narrow:w-full w-narrow:max-w-none w-narrow:rounded-b-none w-narrow:rounded-t-overlay w-narrow:border-x-0 w-narrow:border-b-0 w-narrow:px-5 w-narrow:pt-6 w-narrow:pb-[calc(env(safe-area-inset-bottom)+12px)] keyboard:w-narrow:pb-3`

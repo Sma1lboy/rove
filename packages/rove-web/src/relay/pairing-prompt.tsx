@@ -9,6 +9,7 @@ import {
 } from "@sma1lboy/rove-ui/dialog-recipes.ts"
 import { errorText } from "@sma1lboy/rove-ui/dialog.tsx"
 import { FACTS, Fact } from "@sma1lboy/rove-ui/facts.tsx"
+import { useOverlayLayer } from "@sma1lboy/rove-ui/layer.ts"
 import { PairDigits } from "@sma1lboy/rove-ui/pair-digits.tsx"
 import { type KeyboardEvent, useEffect, useRef, useState } from "react"
 import { type PairingRequest, describeAgent } from "rove-bridge/protocol"
@@ -56,8 +57,10 @@ export function PairingPrompt({ model }: { model: AppModel }) {
   const hello = useStore(model.client.conn).hello
   const [answered, setAnswered] = useState<readonly string[]>([])
   const card = useRef<HTMLDialogElement>(null)
+  const wrap = useRef<HTMLDivElement>(null)
   const waiting = pending.filter((p) => !answered.includes(p.id))
   const request = waiting[0]
+  useOverlayLayer(wrap, request !== undefined)
   const id = request?.id
   useEffect(() => {
     if (id) card.current?.focus()
@@ -91,7 +94,7 @@ export function PairingPrompt({ model }: { model: AppModel }) {
   const more = waiting.length > 1 && <p className={PAIR_MORE}>{t("pairing.more", { count: waiting.length - 1 })}</p>
   const onKeyDown = (e: KeyboardEvent) => e.key === "Escape" && done()
   return (
-    <div className={OVERLAY}>
+    <div ref={wrap} className={OVERLAY}>
       <dialog ref={card} open tabIndex={-1} className={dialogClass()} aria-label={title} onKeyDown={onKeyDown}>
         <div className={DIALOG_HEAD}>
           <h1 className={DIALOG_TITLE}>{title}</h1>

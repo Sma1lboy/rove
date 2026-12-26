@@ -372,7 +372,15 @@ export interface PhoneTab {
 const TAB_BAR = `relative z-3 -mb-[env(safe-area-inset-bottom)] flex h-[calc(--spacing(14)+env(safe-area-inset-bottom))] flex-none items-center justify-around border-t-hairline border-border px-1 pb-[env(safe-area-inset-bottom)] keyboard:hidden ${BAR_GLASS}`
 const afterPillPainted = (go: () => void) => requestAnimationFrame(() => requestAnimationFrame(go))
 
-export function PhoneTabBar({ label, tabs }: { label: string; tabs: readonly PhoneTab[] }) {
+export function PhoneTabBar({
+  label,
+  tabs,
+  beforePress,
+}: {
+  label: string
+  tabs: readonly PhoneTab[]
+  beforePress?: (tab: PhoneTab) => void
+}) {
   const [pressed, setPressed] = useState<number | null>(null)
   const at = pressed ?? tabs.findIndex((tab) => tab.active)
   return (
@@ -397,6 +405,7 @@ export function PhoneTabBar({ label, tabs }: { label: string; tabs: readonly Pho
           className={`relative flex h-full min-w-0 flex-1 cursor-pointer flex-col items-center border-none bg-transparent p-0 pt-2 font-sans ${EASE_COLORS} active:scale-94 motion-reduce:active:scale-none ${tab.active ? "text-foreground" : tab.lead ? "text-primary" : "text-muted-foreground"}`}
           data-tab={tab.id}
           onClick={(event) => {
+            beforePress?.(tab)
             haptic()
             if (event.nativeEvent.isTrusted) playTabIcon(event.currentTarget.querySelector("svg"), tab.icon)
             setPressed(i)

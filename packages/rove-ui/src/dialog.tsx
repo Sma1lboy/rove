@@ -25,6 +25,7 @@ import {
 import { ErrorLine } from "./error-line"
 import { Mark } from "./glyph"
 import { useGrow } from "./grow"
+import { useOverlayLayer } from "./layer"
 import { reducedMotion } from "./motion"
 import { usePhoneWide } from "./phone-wide"
 import { usePullDown } from "./pull-down"
@@ -165,6 +166,7 @@ export function DialogShell(
 ) {
   const ref = useRef<HTMLDialogElement>(null)
   const overlay = useRef<HTMLDivElement>(null)
+  useOverlayLayer(overlay)
   const close = props.onClose
   const onClose = useRef(close)
   onClose.current = close

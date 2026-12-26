@@ -426,83 +426,204 @@ async function confirmInView(page: Page) {
 }
 
 async function phoneSlides(page: Page) {
+  const quiet = () =>
+    page.waitForFunction(() =>
+      document.getAnimations().every(
+        (a) => a.playState !== "running" || a.effect?.getTiming().iterations === Number.POSITIVE_INFINITY,
+      ),
+    )
+  const depth = () =>
+    page.evaluate(() => {
+      const state: unknown = history.state
+      if (!state || typeof state !== "object" || !("roveBack" in state)) return 0
+      return typeof state.roveBack === "number" ? state.roveBack : 0
+    })
+  const pushes = () =>
+    page.evaluate(
+      () =>
+        Reflect.get(window, "__pushes") as {
+          depth: number
+          running: string[]
+          tab: string | null
+          dialogs: number
+          heading: string
+          dialogHeading: string
+        }[],
+    )
+  const watchGhosts = () =>
+    page.evaluate(() => {
+      const seen: boolean[] = []
+      Reflect.set(window, "__ghostFrames", seen)
+      const started = performance.now()
+      const tick = () => {
+        seen.push(document.querySelector(".overlay.is-leaving, .menu.is-leaving") !== null)
+        if (performance.now() - started < 500) requestAnimationFrame(tick)
+      }
+      requestAnimationFrame(tick)
+    })
+  const ghosts = () => page.evaluate(() => (Reflect.get(window, "__ghostFrames") as boolean[]).some(Boolean))
+  const uaBack = async () => {
+    await page.evaluate(() => {
+      const proto = PopStateEvent.prototype as PopStateEvent & { hasUAVisualTransition?: boolean }
+      const had = Object.getOwnPropertyDescriptor(proto, "hasUAVisualTransition")
+      Reflect.set(window, "__restoreUA", () => {
+        if (had) Object.defineProperty(proto, "hasUAVisualTransition", had)
+        else delete proto.hasUAVisualTransition
+      })
+      Object.defineProperty(proto, "hasUAVisualTransition", { configurable: true, get: () => true })
+      history.back()
+    })
+  }
+  const restoreUA = () =>
+    page.evaluate(() => {
+      ;(Reflect.get(window, "__restoreUA") as (() => void) | undefined)?.()
+      Reflect.deleteProperty(window, "__restoreUA")
+    })
   await page.goto(`${origin}/demo.html?bots`)
   await page.getByText("payments-api").first().waitFor()
+  await quiet()
+  await page.evaluate(() => {
+    const pushes: unknown[] = []
+    Reflect.set(window, "__pushes", pushes)
+    const original = history.pushState.bind(history)
+    history.pushState = ((state: unknown, unused: string, url?: string | URL | null) => {
+      const rove = new Set(["push-in", "push-out", "sheet-in", "sheet-out", "rise-in", "sink-out", "fade-in", "fade-out", "menu-in", "pop-in", "pop-out"])
+      const target = (a: Animation): Element | null => {
+        const t = a.effect?.target
+        return t instanceof Element ? t : null
+      }
+      const running = document
+        .getAnimations()
+        .filter((a) => {
+          if (a.playState !== "running" || a.effect?.getTiming().iterations === Number.POSITIVE_INFINITY) return false
+          const el = target(a)
+          if (!el) return false
+          if (typeof CSSAnimation !== "undefined" && a instanceof CSSAnimation) return rove.has(a.animationName)
+          return typeof CSSTransition !== "undefined" && a instanceof CSSTransition && el.matches("[data-tab-pill],[data-tab-pill] *,[data-phone-head],[data-bottom-bar],[data-bottom-bar] *")
+        })
+        .map((a) => (typeof CSSAnimation !== "undefined" && a instanceof CSSAnimation ? a.animationName : "transition"))
+      const back = state && typeof state === "object" && "roveBack" in state && typeof state.roveBack === "number" ? state.roveBack : -1
+      pushes.push({
+        depth: back,
+        running,
+        tab: document.querySelector('[data-phone-tabs] [aria-current="page"]')?.getAttribute("data-tab") ?? null,
+        dialogs: document.querySelectorAll("dialog[open]").length,
+        heading: document.querySelector("main h1")?.textContent?.trim() ?? "",
+        dialogHeading: document.querySelector("dialog[open] h1")?.textContent?.trim() ?? "",
+      })
+      return original(state, unused, url ?? undefined)
+    }) as typeof history.pushState
+  })
+  expect(await depth()).toBe(0)
   await page.locator('[data-phone-tabs] [data-tab="more"]').tap()
   await page.locator("main h1", { hasText: /^More$/ }).filter({ visible: true }).waitFor()
   await page.getByRole("button", { name: "Release board" }).filter({ visible: true }).first().waitFor()
-  await page.locator('[data-more-row="kanban"]').filter({ visible: true }).waitFor()
-  await page.locator('[data-more-row="issues"]').filter({ visible: true }).waitFor()
   await page.locator('[data-more-row="mods"]').filter({ visible: true }).waitFor()
-  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running" || a.effect?.getTiming().iterations === Number.POSITIVE_INFINITY))
-  const place = () =>
-    page.evaluate(() => {
-      const main = [...document.querySelectorAll(".app > main")].find((m) => m.clientHeight > 0) as HTMLElement
-      const box = (el: Element | null) => {
-        if (!el) return null
-        const r = el.getBoundingClientRect()
-        return [r.left, r.top, r.width, r.height].map(Math.round)
-      }
-      const list = main.querySelector<HTMLElement>("[data-phone-list]")
-      return {
-        title: box(main.querySelector("h1")),
-        settings: box(main.querySelector('[data-more-row="settings"]')),
-        tabs: box(document.querySelector("[data-phone-tabs]")),
-        scroll: list?.scrollTop ?? null,
-      }
-    })
-  const before = await place()
-  const watch = (leaving: boolean) =>
-    page.evaluate((leaving) => {
-      const state = { frames: [] as { left: number; right: number; clipped: boolean }[], done: false, seen: false }
-      Reflect.set(window, "__slide", state)
-      const tick = () => {
-        const dialog = [...document.querySelectorAll("dialog")].find((d) => {
-          const ghost = d.closest(".overlay.is-leaving") !== null
-          return d.getClientRects().length > 0 && ghost === leaving
-        })
-        if (dialog) {
-          state.seen = true
-          const r = dialog.getBoundingClientRect()
-          const overlay = dialog.closest(".overlay")
-          const overflow = overlay ? getComputedStyle(overlay).overflowX : ""
-          state.frames.push({ left: Math.round(r.left), right: Math.round(r.right), clipped: overflow !== "visible" })
-        }
-        const running = document.getAnimations().some(
-          (a) => a.playState === "running" && a.effect?.getTiming().iterations !== Number.POSITIVE_INFINITY,
-        )
-        if (state.seen && !running) {
-          state.done = true
-          return
-        }
-        requestAnimationFrame(tick)
-      }
-      requestAnimationFrame(tick)
-    }, leaving)
-  const frames = async () => {
-    await page.waitForFunction(() => Reflect.get(window, "__slide")?.done === true)
-    return page.evaluate(() => Reflect.get(window, "__slide") as { frames: { left: number; right: number; clipped: boolean }[] })
-  }
-  const offscreen = (label: string, list: { left: number; right: number; clipped: boolean }[]) => {
-    const wide = list.filter((f) => f.right > 390 + 1)
-    expect(wide.length, `${label}: the dialog never slid past the right edge`).toBeGreaterThan(0)
-    expect(wide.filter((f) => !f.clipped).length, `${label}: part of the dialog sat off screen with no clipping overlay`).toBe(0)
-  }
-  await watch(false)
+  await quiet()
+  let made = await pushes()
+  expect(made.length, "opening More pushed one history layer").toBe(1)
+  expect(made[0].depth).toBe(1)
+  expect(made[0].running, `Rove animations were running at the push: ${made[0].running.join(", ")}`).toEqual([])
+  expect(made[0].tab, "the push happened before More replaced the sessions tab").toBe("sessions")
+  expect(made[0].dialogs).toBe(0)
   await page.locator('[data-more-row="settings"]').tap()
-  offscreen("Settings opening", (await frames()).frames)
+  await page.locator("dialog h1", { hasText: "Settings" }).waitFor()
+  await quiet()
+  made = await pushes()
+  expect(made.length, "opening Settings pushed one history layer").toBe(2)
+  expect(made[1].depth).toBe(2)
+  expect(made[1].running).toEqual([])
+  expect(made[1].dialogs, "Settings pushed before its dialog was on screen").toBe(0)
+  expect(made[1].heading).toBe("More")
   await page.locator('[data-section="about"]').tap()
   await page.locator("dialog h1", { hasText: "About" }).waitFor()
-  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running" || a.effect?.getTiming().iterations === Number.POSITIVE_INFINITY))
-  await page.locator("dialog [data-nav=back]").filter({ visible: true }).last().tap()
+  await quiet()
+  made = await pushes()
+  expect(made.length, "opening About pushed one history layer").toBe(3)
+  expect(made[2].depth).toBe(3)
+  expect(made[2].running).toEqual([])
+  expect(made[2].dialogs).toBe(1)
+  expect(made[2].dialogHeading, "About pushed while the Settings list was on screen").toBe("Settings")
+  expect(await depth()).toBe(3)
+  await watchGhosts()
+  await uaBack()
   await page.locator("dialog h1", { hasText: "Settings" }).waitFor()
-  await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running" || a.effect?.getTiming().iterations === Number.POSITIVE_INFINITY))
-  await watch(true)
+  await quiet()
+  await restoreUA()
+  await page.waitForTimeout(550)
+  expect(await ghosts(), "a system back played the app's leaving ghost").toBe(false)
+  expect(await depth(), "one system back went back one layer").toBe(2)
+  await watchGhosts()
+  await uaBack()
+  await page.waitForFunction(() => document.querySelectorAll("dialog[open]").length === 0)
+  await page.locator("main h1", { hasText: /^More$/ }).filter({ visible: true }).waitFor()
+  await quiet()
+  await restoreUA()
+  await page.waitForTimeout(550)
+  expect(await ghosts(), "closing Settings by system back left a ghost").toBe(false)
+  expect(await page.locator(".overlay").count(), "the scrim stayed behind after a system back").toBe(0)
+  expect(await depth(), "closing Settings went back one layer").toBe(1)
+  await uaBack()
+  await page.getByText("payments-api").first().waitFor()
+  await quiet()
+  await restoreUA()
+  expect(await depth(), "Back from More returns to Sessions and the history is at 0").toBe(0)
+  expect(await page.evaluate(() => document.querySelector('[data-phone-tabs] [aria-current="page"]')?.getAttribute("data-tab"))).toBe("sessions")
+  await page.evaluate(() => {
+    const seen = { ghost: false }
+    Reflect.set(window, "__buttonBack", seen)
+    const tick = () => {
+      if (document.querySelector(".overlay.is-leaving")) seen.ghost = true
+      if (seen.ghost) return
+      requestAnimationFrame(tick)
+    }
+    requestAnimationFrame(tick)
+  })
+  await page.locator('[data-phone-tabs] [data-tab="more"]').tap()
+  await page.locator("main h1", { hasText: /^More$/ }).filter({ visible: true }).waitFor()
+  await quiet()
+  await page.locator('[data-more-row="settings"]').tap()
+  await page.locator("dialog h1", { hasText: "Settings" }).waitFor()
+  await quiet()
   await page.locator("dialog [data-nav=back]").filter({ visible: true }).last().tap()
-  offscreen("Settings closing", (await frames()).frames)
-  await page.waitForFunction(() => document.querySelector(".overlay.is-leaving") === null)
-  expect(await place()).toEqual(before)
-  step("phone: Settings slides past the screen edge inside a clipped overlay and leaves More where it was")
+  await page.waitForFunction(() => document.querySelectorAll("dialog[open]").length === 0)
+  await page.waitForTimeout(250)
+  expect(await page.evaluate(() => (Reflect.get(window, "__buttonBack") as { ghost: boolean }).ghost), "button back still plays the leaving ghost").toBe(true)
+  await page.waitForFunction(() => {
+    const state: unknown = history.state
+    return Boolean(state && typeof state === "object" && "roveBack" in state && state.roveBack === 1)
+  })
+  await page.locator('[data-more-row="settings"]').tap()
+  await page.locator("dialog h1", { hasText: "Settings" }).waitFor()
+  await quiet()
+  await watchGhosts()
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "userAgent", {
+      configurable: true,
+      get: () => "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15",
+    })
+    const proto = PopStateEvent.prototype as PopStateEvent & { hasUAVisualTransition?: boolean }
+    const had = Object.getOwnPropertyDescriptor(proto, "hasUAVisualTransition")
+    Reflect.set(window, "__restoreUA", () => {
+      if (had) Object.defineProperty(proto, "hasUAVisualTransition", had)
+      else delete proto.hasUAVisualTransition
+    })
+    Object.defineProperty(proto, "hasUAVisualTransition", { configurable: true, get: () => false })
+    const touch = new Event("touchstart", { bubbles: true })
+    Object.defineProperty(touch, "touches", { value: [{ clientX: 2 }] })
+    document.body.dispatchEvent(touch)
+  })
+  await page.evaluate(() => history.back())
+  await page.waitForFunction(() => document.querySelectorAll("dialog[open]").length === 0)
+  await page.locator("main h1", { hasText: /^More$/ }).filter({ visible: true }).waitFor()
+  await quiet()
+  await restoreUA()
+  await page.evaluate(() => Reflect.deleteProperty(navigator, "userAgent"))
+  await page.waitForTimeout(550)
+  expect(await ghosts(), "a missing UA flag still suppresses the ghost at an iOS edge").toBe(false)
+  expect(await page.locator(".overlay").count(), "the iOS edge fallback left no scrim").toBe(0)
+  expect(await depth(), "the iOS edge fallback went back one layer").toBe(1)
+  step("phone: each layer pushes once before it shows, a system back lands one layer without its own ghost, and button back keeps its animation")
 }
 
 async function confirmLast(page: Page) {

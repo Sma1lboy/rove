@@ -1,5 +1,6 @@
 import type { TaskRow } from "rove-bridge/protocol"
 import { keepOwnTab, ownTab } from "../lib/kept/own-tab.ts"
+import { beforeLayer } from "../shell/back/layers.ts"
 import { CELL_PX, MIN_WORKSPACE_WIDTH, returnedPlace } from "../shell/layout.ts"
 import { tabAtMenu } from "../split/tab-at-menu.ts"
 import { createStore } from "../store.ts"
@@ -24,6 +25,15 @@ narrowView.subscribe(() => {
   straight = false
   lastView = view
 })
+
+const setView = narrowView.set.bind(narrowView)
+narrowView.set = (next) => {
+  if (next !== narrowView.get() && !isMain(next)) {
+    const future = Math.max(1, [...trail.filter((past) => past !== next && past !== lastView), lastView].length)
+    for (let i = viewDepth(); i < future; i++) if (!beforeLayer()) break
+  }
+  setView(next)
+}
 
 export function forgetTrail(): void {
   trail = []
@@ -70,8 +80,8 @@ export function openNarrowView(taskId: string | null, tabId: string | null, chat
   onScreen = { taskId, tabId }
   const view = viewOf(taskId, tabId, chatFirst)
   reopened.set(view === "browser")
-  narrowView.set(view)
   forgetTrail()
+  narrowView.set(view)
 }
 
 const tabShown = (taskId: string): string | null => (onScreen?.taskId === taskId ? onScreen.tabId : null)
@@ -84,6 +94,10 @@ function mainView(taskId: string, bot: boolean): NarrowView {
 export function viewBehind(taskId: string, bot: boolean): NarrowView | null {
   if (isMain(narrowView.get())) return null
   return trail.at(-1) ?? mainView(taskId, bot)
+}
+
+export function viewDepth(): number {
+  return isMain(narrowView.get()) ? 0 : Math.max(1, trail.length)
 }
 
 export function narrowTo(taskId: string, view: NarrowView): void {

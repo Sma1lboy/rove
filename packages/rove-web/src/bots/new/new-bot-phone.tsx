@@ -2,6 +2,7 @@ import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { useGrow } from "@sma1lboy/rove-ui/grow.ts"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
+import { useOverlayLayer } from "@sma1lboy/rove-ui/layer.ts"
 import { PhoneActions, PhoneBar, PhoneGroup, PhoneListRow } from "@sma1lboy/rove-ui/phone.tsx"
 import { bindLayer } from "@ui-sdk/core"
 import { type ReactNode, useEffect, useRef, useState } from "react"
@@ -41,6 +42,7 @@ export function NewBotScreen(props: {
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   const overlay = useRef<HTMLDivElement>(null)
+  useOverlayLayer(overlay)
   const onClose = useRef(props.onClose)
   onClose.current = props.onClose
   const [first] = useState(props.step)
