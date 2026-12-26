@@ -20,9 +20,12 @@ func Register(r *feature.Registry) {
 
 func View(app *state.App, r *feature.Registry) {
 	m := modelFor(app, r)
+	topInset := func() float32 { return 44 }
 	if c := ui.Current(); c != nil {
 		m.ctx = c
 		app.Attach(c)
+		bar := c.TitleBar()
+		topInset = func() float32 { return max(float32(44), bar.Get().Height) }
 	}
 	m.start()
 	prevSidebar := app.SidebarOpen.Peek()
@@ -45,14 +48,14 @@ func View(app *state.App, r *feature.Registry) {
 		s.Width(s.Fill), s.Height(s.Fill), s.MinHeight(0), s.Align(s.Start),
 		s.Background(func() s.Color { return app.Palette.Get().Paper }),
 	).Children(func() {
-		rail(app, m)
+		rail(app, m, topInset)
 		content(app, m)
 	})
 }
 
-func rail(app *state.App, m *model) {
+func rail(app *state.App, m *model, topInset func() float32) {
 	ui.Column().Style(
-		s.Width(280), s.Height(s.Fill), s.MinHeight(0),
+		s.Width(280), s.Height(s.Fill), s.MinHeight(0), s.PaddingTop(topInset),
 		s.Background(func() s.Color { return app.Palette.Get().Sidebar }),
 		s.BorderWidth(0, 1, 0, 0),
 		s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
