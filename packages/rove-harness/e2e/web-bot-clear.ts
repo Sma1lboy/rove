@@ -63,7 +63,11 @@ export async function botClear(browser: Browser, origin: string): Promise<string
       await page.evaluate(watchField, FIELD)
       await field.fill("/clear")
       await field.press("Enter")
-      if (await field.inputValue()) await field.press("Enter")
+      await page.waitForFunction(
+        (box) => box instanceof HTMLTextAreaElement && (box.value === "" || box.value === "/clear "),
+        await field.elementHandle(),
+      )
+      if ((await field.inputValue()) === "/clear ") await field.press("Enter")
       await page.locator('[data-tp-part="hello"]').waitFor()
       await page.waitForTimeout(1500)
       const cleared = await frames(page)

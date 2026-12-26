@@ -47,7 +47,13 @@ export function RowText({
           {start}
         </span>
       )}
-      {end}
+      {file ? (
+        <span className={`${s.CHAT_FILE_FOLDER} max-w-full overflow-clip`}>
+          <bdi dir="ltr">{end}</bdi>
+        </span>
+      ) : (
+        end
+      )}
     </span>
   )
 }
