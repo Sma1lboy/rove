@@ -1,4 +1,5 @@
 import type { RenderColor } from "@gespenst/core/headless"
+import { CANVAS_2D, isWebKit } from "./canvas-2d.ts"
 import type { RendererBackend } from "./protocol.ts"
 import { type BackgroundPainter, type BgRect, alpha, buildVertices, colorCss } from "./renderer-bg.ts"
 
@@ -376,7 +377,7 @@ class Canvas2DPainter implements BackgroundPainter {
   private readonly ctx: OffscreenCanvasRenderingContext2D
 
   constructor(private readonly canvas: OffscreenCanvas) {
-    const ctx = canvas.getContext("2d", { alpha: false })
+    const ctx = canvas.getContext("2d", { ...CANVAS_2D, alpha: false })
     if (!ctx) throw new Error("No 2D context")
     this.ctx = ctx
   }
@@ -430,8 +431,8 @@ async function createPainterAt(surface: OffscreenCanvas, backend: RendererBacken
   return new WebGl2Painter(surface, gl)
 }
 
-function firstBackground(ua = globalThis.navigator?.userAgent ?? ""): number {
-  const webkitGpuGoesBlackSilently = /AppleWebKit\//.test(ua) && !/Chrome\/|Chromium\//.test(ua)
+function firstBackground(): number {
+  const webkitGpuGoesBlackSilently = isWebKit()
   return webkitGpuGoesBlackSilently ? BACKGROUND_ORDER.indexOf("canvas2d") : 0
 }
 

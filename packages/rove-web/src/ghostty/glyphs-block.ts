@@ -1,3 +1,5 @@
+import { CANVAS_2D } from "./canvas-2d.ts"
+
 export type GlyphContext = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D
 
 type Rect8 = readonly [x0: number, y0: number, x1: number, y1: number]
@@ -69,7 +71,7 @@ function getShadePattern(ctx: GlyphContext, code: number, color: string, dot: nu
   const tileW = dot * 2
   const tileH = code === 0x2592 ? dot * 2 : dot * 4
   const tile = new OffscreenCanvas(tileW, tileH)
-  const tctx = tile.getContext("2d")
+  const tctx = tile.getContext("2d", CANVAS_2D)
   if (!tctx) return null
   tctx.fillStyle = color
   for (let iy = 0; iy < tileH / dot; iy++) {
