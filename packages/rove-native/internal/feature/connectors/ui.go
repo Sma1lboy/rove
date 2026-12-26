@@ -183,32 +183,6 @@ func iconButton(app *state.App, key string, iconName string, label func() string
 	return el
 }
 
-func selectStyle(app *state.App) s.Attr {
-	return s.Of(
-		s.Height(30), s.Padding(0, 10), s.Radius(8), s.FontSize(kit.Type(app).Body), s.MinWidth(120),
-		s.Background(func() s.Color { return app.Palette.Get().Inset }),
-		s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
-		s.BorderWidth(1),
-		s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
-		s.Hover(s.Background(s.Palette.SurfaceHover)),
-	)
-}
-
-func textInputStyle(app *state.App) s.Attr {
-	sz := kit.Type(app)
-	return s.Of(
-		s.Height(32), s.Padding(0, 10), s.Radius(8), s.MinWidth(120),
-		s.FontSize(sz.Body), s.LineHeight(theme.BodyLineHeight),
-		s.Background(func() s.Color { return app.Palette.Get().Inset }),
-		s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
-		s.PlaceholderColor(func() s.Color { return app.Palette.Get().Subtle }),
-		s.BorderWidth(1),
-		s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
-		s.Hover(s.BorderColor(s.Palette.BorderStrong)),
-		s.Focused(s.BorderColor(s.Palette.Focus)),
-	)
-}
-
 func divider(app *state.App) ui.Element {
 	return ui.Row().Style(s.Width(s.Fill), s.Padding(0, 2)).Children(func() {
 		ui.Box().Style(
