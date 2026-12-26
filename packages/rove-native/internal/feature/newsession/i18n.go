@@ -8,10 +8,6 @@ func init() {
 
 var zh = map[string]string{
 	"newsession.pageTitle":              "新会话",
-	"newsession.cancel":                 "取消",
-	"newsession.forkTitle":              "在新 worktree 中分叉",
-	"newsession.runAgainTitle":          "重新运行",
-	"newsession.forkNeedsMessage":       "fork 会话需要填写消息",
 	"newsession.tagline":                "描述任务。要动代码就选一个文件夹。",
 	"newsession.placeholder":            "描述一个任务，或提个问题",
 	"newsession.start":                  "开始会话",
@@ -134,10 +130,6 @@ var zh = map[string]string{
 
 var en = map[string]string{
 	"newsession.pageTitle":              "New session",
-	"newsession.cancel":                 "Cancel",
-	"newsession.forkTitle":              "Fork into a new worktree",
-	"newsession.runAgainTitle":          "Run again",
-	"newsession.forkNeedsMessage":       "A message is required to fork a session",
 	"newsession.tagline":                "Describe the task. Pick a folder if it works on code.",
 	"newsession.placeholder":            "Describe a task or ask a question",
 	"newsession.start":                  "Start session",

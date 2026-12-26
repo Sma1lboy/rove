@@ -47,30 +47,6 @@ func isEngineStartFail(code string) bool {
 	return false
 }
 
-func isNotConnected(err error) bool {
-	var api *bridge.APIError
-	if errors.As(err, &api) {
-		return api.Code == "NOT_CONNECTED"
-	}
-	return errors.Is(err, bridge.ErrNotConnected) || errors.Is(err, bridge.ErrLostMidway)
-}
-
-func uncertainOf(err error) bool {
-	if errors.Is(err, bridge.ErrLostMidway) {
-		return true
-	}
-	var api *bridge.APIError
-	if errors.As(err, &api) {
-		switch api.Code {
-		case "BAD_RESULT", "PARTIAL_FANOUT":
-			return true
-		case "NOT_CONNECTED":
-			return api.Sent
-		}
-	}
-	return false
-}
-
 func (s *session) start(at *time.Time) {
 	if s.busyFlag || s.uncertain {
 		return
@@ -191,12 +167,6 @@ func (s *session) fromSpawn(res spawnReply, at *time.Time, fallback string) (out
 }
 
 func (s *session) submitLocal(p plan, at *time.Time) (outcome, error) {
-	if p.forkOf != "" {
-		return s.submitFork(p, at)
-	}
-	if p.runAgain != "" {
-		return s.submitRunAgain(p, at)
-	}
 	primary := ""
 	if len(p.repos) > 0 {
 		primary = p.repos[0]
@@ -349,135 +319,6 @@ func (s *session) submitLocal(p plan, at *time.Time) (outcome, error) {
 	return s.fromSpawn(res, at, i18n.Peek("newsession.pendingStarting"))
 }
 
-func (s *session) submitFork(p plan, at *time.Time) (outcome, error) {
-	first := withRefs(strings.TrimSpace(p.prompt), p.attachments)
-	if first == "" {
-		return outcome{}, validationError(i18n.Peek("newsession.forkNeedsMessage"))
-	}
-	repo := ""
-	if len(p.repos) > 0 {
-		repo = p.repos[0]
-	}
-	base := ""
-	if repo != "" {
-		base = p.bases[repo]
-	}
-	sourceBranch := ""
-	if row, ok := taskByID(s.app, p.forkOf); ok {
-		if repo == "" {
-			repo = row.Repo
-			base = p.bases[repo]
-		}
-		sourceBranch = row.Branch
-	}
-	if base == "" {
-		base = sourceBranch
-	}
-	if base == "" {
-		base = "main"
-	}
-	if repo == "" {
-		return outcome{}, validationError(i18n.Peek("newsession.needRepo"))
-	}
-	args := map[string]any{
-		"repo": repo, "source": p.forkOf, "baseBranch": base, "prompt": first,
-	}
-	if p.engineID != "" {
-		args["engine"] = p.engineID
-		if p.pins.Model != "" {
-			args["model"] = p.pins.Model
-		}
-		if p.pins.Effort != "" {
-			args["effort"] = p.pins.Effort
-		}
-	}
-	if p.count > 1 {
-		args["count"] = p.count
-	}
-	if sourceBranch != "" && base == sourceBranch {
-		args["forkFrom"] = p.forkOf
-	}
-	if at != nil {
-		args["scheduleAt"] = at.UTC().Format("2006-01-02T15:04:05.000Z")
-		args["schedulePrompt"] = first
-	}
-	var res spawnReply
-	if err := s.resumable("tab.forkTask", args, &res); err != nil {
-		return outcome{}, err
-	}
-	return s.fromSpawn(res, at, i18n.Peek("newsession.starting"))
-}
-
-func (s *session) submitRunAgain(p plan, at *time.Time) (outcome, error) {
-	brief := p.rerun
-	if brief.Prompt == "" || brief.Repo == "" {
-		var reply struct {
-			Task rerunBrief `json:"task"`
-		}
-		if err := s.req("task.get", map[string]any{"taskId": p.runAgain, "rerun": true}, &reply); err != nil {
-			return outcome{}, err
-		}
-		brief = reply.Task
-	}
-	first := withRefs(strings.TrimSpace(p.prompt), p.attachments)
-	if first == "" {
-		first = brief.Prompt
-	}
-	if first == "" {
-		return outcome{}, validationError(i18n.Peek("newsession.needPrompt"))
-	}
-	repo := ""
-	if len(p.repos) > 0 {
-		repo = p.repos[0]
-	}
-	if repo == "" {
-		repo = brief.Repo
-	}
-	if repo == "" {
-		return outcome{}, validationError(i18n.Peek("newsession.needRepo"))
-	}
-	base := p.bases[repo]
-	if base == "" {
-		base = brief.BaseRef
-	}
-	args := map[string]any{"repo": repo, "prompt": first}
-	if base != "" {
-		args["baseBranch"] = base
-	}
-	engineID := p.engineID
-	if engineID == "" {
-		engineID = brief.Engine
-	}
-	if engineID != "" {
-		args["engine"] = engineID
-		if p.pins.Model != "" {
-			args["model"] = p.pins.Model
-		}
-		if p.pins.Effort != "" {
-			args["effort"] = p.pins.Effort
-		}
-	}
-	if brief.CodeOn != nil {
-		args["machine"] = brief.CodeOn.Machine
-		if brief.CodeOn.InPlace {
-			args["noWorktree"] = true
-		}
-	} else if brief.Machine != nil && brief.Machine.ID != "" {
-		args["machine"] = brief.Machine.ID
-		args["engineThere"] = true
-		args["sentBefore"] = true
-	}
-	if at != nil {
-		args["scheduleAt"] = at.UTC().Format("2006-01-02T15:04:05.000Z")
-		args["schedulePrompt"] = first
-	}
-	var res spawnReply
-	if err := s.resumable("task.spawn", args, &res); err != nil {
-		return outcome{}, err
-	}
-	return s.fromSpawn(res, at, i18n.Peek("newsession.starting"))
-}
-
 func (s *session) cloneRepo(url string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Minute)
 	defer cancel()
@@ -578,7 +419,7 @@ func (s *session) resumable(op string, args map[string]any, out any) error {
 			err := s.req("term.revive", map[string]any{
 				"taskId": taskID, "tabId": tabID, "restartExited": true,
 			}, nil)
-			if err != nil && isNotConnected(err) {
+			if err != nil && bridge.NotConnected(err) {
 				return err
 			}
 		}
@@ -914,14 +755,14 @@ func (s *session) finish(p plan, at *time.Time, out outcome, err error) {
 			s.errMsg.Set(string(val))
 			return
 		}
-		if uncertainOf(err) {
+		if bridge.Uncertain(err) {
 			s.uncertain = true
 			s.blocked.Set(true)
 			s.retryable.Set(false)
 			s.errMsg.Set(i18n.Peek("newsession.uncertain"))
 			return
 		}
-		if isNotConnected(err) {
+		if bridge.NotConnected(err) {
 			if s.app.Conn.Peek().Status == appstate.SignedOut {
 				s.errMsg.Set(i18n.Peek("newsession.signedOut"))
 			} else {
@@ -992,10 +833,6 @@ func (s *session) onShown() {
 	s.pendingStartKey = ""
 	s.compareOn.Set(false)
 	s.compareIDs.Set(nil)
-	s.forkOf.Set("")
-	s.runAgain.Set("")
-	s.runCount.Set(1)
-	s.rerun.Set(rerunBrief{})
 	s.shellOn.Set(false)
 	s.enginePicked.Set("")
 	s.setsPicked.Set(map[string]enginePins{})

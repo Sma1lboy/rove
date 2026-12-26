@@ -149,10 +149,6 @@ type session struct {
 	enginePicked *ui.Signal[string]
 	compareOn    *ui.Signal[bool]
 	compareIDs   *ui.Signal[[]string]
-	forkOf       *ui.Signal[string]
-	runAgain     *ui.Signal[string]
-	runCount     *ui.Signal[int]
-	rerun        *ui.Signal[rerunBrief]
 	setsPicked   *ui.Signal[map[string]enginePins]
 	shellOn      *ui.Signal[bool]
 	machine      *ui.Signal[string]
@@ -263,10 +259,6 @@ func newState(app *appstate.App) *session {
 		enginePicked:   ui.NewSignal(""),
 		compareOn:      ui.NewSignal(false),
 		compareIDs:     ui.NewSignalFunc([]string(nil), equalStrings),
-		forkOf:         ui.NewSignal(""),
-		runAgain:       ui.NewSignal(""),
-		runCount:       ui.NewSignal(1),
-		rerun:          ui.NewSignal(rerunBrief{}),
 		setsPicked:     ui.NewSignalFunc(map[string]enginePins{}, equalSets),
 		shellOn:        ui.NewSignal(false),
 		machine:        ui.NewSignal(""),
@@ -478,21 +470,6 @@ func (s *session) loadEngines() {
 			s.preferred.Set(reply.Preferred)
 		}
 	})
-}
-
-func (s *session) cancelAction(app *appstate.App) {
-	if s.busyFlag {
-		return
-	}
-	s.forkOf.Set("")
-	s.runAgain.Set("")
-	s.runCount.Set(1)
-	s.rerun.Set(rerunBrief{})
-	s.prompt.Set("")
-	s.attachments.Set(nil)
-	s.clearError()
-	s.save()
-	app.Page.Set("")
 }
 
 func (s *session) loadRepos() {

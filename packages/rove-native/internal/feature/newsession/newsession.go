@@ -40,38 +40,6 @@ func (s *session) applySeed(seed state.NewSessionSeed) {
 	if seed.Empty() {
 		return
 	}
-	if seed.ForkOf != "" {
-		s.forkOf.Set(seed.ForkOf)
-		s.runAgain.Set("")
-		if row, ok := taskByID(s.app, seed.ForkOf); ok {
-			if seed.Repo == "" {
-				seed.Repo = row.Repo
-			}
-			if seed.BaseBranch == "" && row.Branch != "" {
-				seed.BaseBranch = row.Branch
-			}
-		}
-		if seed.Worktree == nil {
-			worktree := true
-			seed.Worktree = &worktree
-		}
-	}
-	if seed.RunAgain != "" {
-		s.runAgain.Set(seed.RunAgain)
-		s.forkOf.Set("")
-	}
-	if seed.ForkOf != "" || seed.RunAgain != "" {
-		count := seed.Count
-		if count < 1 {
-			count = 1
-		}
-		s.runCount.Set(count)
-	} else {
-		s.forkOf.Set("")
-		s.runAgain.Set("")
-		s.runCount.Set(1)
-		s.rerun.Set(rerunBrief{})
-	}
 	if seed.Prompt != "" {
 		s.prompt.Set(seed.Prompt)
 	}
@@ -102,61 +70,10 @@ func (s *session) applySeed(seed state.NewSessionSeed) {
 		}
 		s.probeRepos([]string{seed.Repo})
 	}
-	if seed.RunAgain != "" && (seed.Prompt == "" || seed.Repo == "") {
-		s.loadRerun(seed.RunAgain)
-	}
 	s.save()
 	if s.app != nil {
 		s.app.NewSessionSeed.Set(state.NewSessionSeed{})
 	}
-}
-
-func taskByID(app *state.App, id string) (bridge.TaskRow, bool) {
-	for _, row := range app.Tasks.Peek() {
-		if row.ID == id {
-			return row, true
-		}
-	}
-	return bridge.TaskRow{}, false
-}
-
-func (s *session) loadRerun(id string) {
-	go func() {
-		var reply struct {
-			Task rerunBrief `json:"task"`
-		}
-		err := s.req("task.get", map[string]any{"taskId": id, "rerun": true}, &reply)
-		s.dispatch(func() {
-			if s.runAgain.Peek() != id {
-				return
-			}
-			if err != nil {
-				s.errMsg.Set(startErrorText(err))
-				return
-			}
-			s.rerun.Set(reply.Task)
-			if reply.Task.Prompt != "" && s.prompt.Peek() == "" {
-				s.prompt.Set(reply.Task.Prompt)
-			}
-			if reply.Task.Repo != "" && len(s.repoPicked.Peek()) == 0 {
-				s.repoPicked.Set([]string{reply.Task.Repo})
-				s.ungrouped.Set(false)
-				if reply.Task.BaseRef != "" {
-					next := maps.Clone(s.bases.Peek())
-					if next == nil {
-						next = map[string]string{}
-					}
-					next[reply.Task.Repo] = reply.Task.BaseRef
-					s.bases.Set(next)
-				}
-				s.probeRepos([]string{reply.Task.Repo})
-			}
-			if reply.Task.Engine != "" && s.enginePicked.Peek() == "" {
-				s.enginePicked.Set(reply.Task.Engine)
-			}
-			s.save()
-		})
-	}()
 }
 
 func View(app *state.App, _ *feature.Registry) {
@@ -251,22 +168,12 @@ func formView(app *state.App, ns *session) {
 		ui.Column().Style(
 			s.Width(s.Fill), s.MinHeight(s.Fill), s.Padding(16, 16, 16, 16), s.Align(s.Center),
 		).Children(func() {
-			hero(app, ns)
+			hero(app)
 			ui.Column().Style(
 				s.Width(s.Fill), s.MaxWidth(formWidth), s.Gap(8),
 			).Busy(func() bool { return ns.busy.Get() }).
 				IgnoreInput(func() bool { return ns.busy.Get() }).
 				Children(func() {
-					ui.Show(func() bool { return ns.forkOf.Get() != "" || ns.runAgain.Get() != "" }, func() {
-						ui.Row().Style(s.Width(s.Fill)).Children(func() {
-							ui.Box().Style(s.Grow(1))
-							cancel := ui.Button(func() string { return i18n.T("newsession.cancel") }).
-								Key("newsession-cancel-action").OnClick(func() { ns.cancelAction(app) })
-							cancel.Style(
-								s.FontSize(typeScale(app).Meta), s.Height(30), s.Padding(0, 12), s.Radius(8),
-							)
-						})
-					}, func() {})
 					ui.Show(func() bool { return composerNoteVisible(app, ns) }, func() {
 						composerNote(app, ns)
 					}, func() {})
@@ -286,21 +193,12 @@ func formView(app *state.App, ns *session) {
 	})
 }
 
-func hero(app *state.App, ns *session) {
+func hero(app *state.App) {
 	ui.Column().Style(
 		s.Width(s.Fill), s.Grow(1), s.Align(s.Center), s.Justify(s.Center), s.Gap(8),
 	).Children(func() {
 		heroPlate(app)
-		title := func() string {
-			if ns.forkOf.Get() != "" {
-				return i18n.T("newsession.forkTitle")
-			}
-			if ns.runAgain.Get() != "" {
-				return i18n.T("newsession.runAgainTitle")
-			}
-			return i18n.T("newsession.pageTitle")
-		}
-		ui.Text(title).
+		ui.Text(func() string { return i18n.T("newsession.pageTitle") }).
 			Role(ui.RoleHeading).Level(1).
 			Style(
 				s.FontSize(typeScale(app).Title), s.FontWeight(s.Semibold), s.TextAlign(s.Center),

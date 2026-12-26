@@ -8,6 +8,7 @@ import (
 
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
+	"rove-native/internal/landflow"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -43,13 +44,13 @@ func View(app *state.App, _ *feature.Registry) {
 	})
 	ui.Shortcut(0, ui.KeyL, func() {
 		if row, ok := m.cursorRow(); ok {
-			m.requestLandPreflight(app, row)
+			requestLand(app, m, row)
 		}
 	})
 	ui.Shortcut(0, ui.KeyR, func() { m.reload(app) })
 	ui.Shortcut(0, ui.KeyQ, func() { app.Page.Set("") })
 	ui.Shortcut(0, ui.KeyEscape, func() {
-		if m.confirm.Get().Active {
+		if m.confirmOn.Peek() {
 			m.cancelConfirm()
 			return
 		}
@@ -62,10 +63,22 @@ func View(app *state.App, _ *feature.Registry) {
 			s.Background(app.Palette.Get().Paper),
 		).Children(func() {
 			header(app, m)
-			confirmPanel(app, m)
 			legacyPanel(app, m)
 			body(app, m)
 		})
+	})
+	deleteDialog(app, m)
+}
+
+func requestLand(app *state.App, m *Model, row Row) {
+	if row.TaskID == "" {
+		m.toast(i18n.Peek("worktrees.land.noTask"), true)
+		return
+	}
+	landflow.Open(app, landflow.Target{
+		TaskID:   row.TaskID,
+		Branch:   row.Branch,
+		OnLanded: func() { m.reload(app) },
 	})
 }
 
@@ -121,56 +134,48 @@ func header(app *state.App, m *Model) {
 	})
 }
 
-func confirmPanel(app *state.App, m *Model) {
+func deleteDialog(app *state.App, m *Model) {
 	sz := typeScale(app)
-	ui.Show(func() bool { return m.confirm.Get().Active }, func() {
-		ui.Dynamic(func() {
-			c := m.confirm.Get()
-			if !c.Active {
-				return
-			}
-			ui.Column().Style(
-				s.Width(s.Fill), s.Padding(12, 24, 12, 24), s.Gap(8),
-				s.BorderWidth(0, 0, 1, 0), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
-				s.Background(func() s.Color { return app.Palette.Get().Inset }),
-			).Children(func() {
-				ui.Text(c.Title).Style(
-					s.FontSize(sz.Title), s.FontWeight(s.Semibold),
+	ui.Dialog(m.confirmOn, func(panel ui.Element) {
+		panel.Key("worktrees-delete-dialog").Label(func() string { return m.confirm.Get().Title }).Style(
+			s.Width(460), s.MaxWidth(s.Percent(100)), s.Padding(20), s.Gap(14), s.Radius(12),
+			s.Background(func() s.Color { return app.Palette.Get().Sidebar }),
+			s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
+		)
+		panel.OverlayShortcut(0, ui.KeyEscape, func() { m.cancelConfirm() })
+		panel.Children(func() {
+			ui.Text(func() string { return m.confirm.Get().Title }).Style(
+				s.FontSize(sz.Title), s.FontWeight(s.Semibold), s.SingleLine(true),
+				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+			)
+			ui.Text(func() string { return m.confirm.Get().Body }).Style(
+				s.FontSize(sz.Meta), s.Wrap(true), s.LineHeight(1.5),
+				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+			)
+			ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center), s.Justify(s.End)).Children(func() {
+				cancel := ui.Button(func() string { return i18n.T("worktrees.cancel") }).
+					Key("worktrees-confirm-cancel").OnClick(func() { m.cancelConfirm() })
+				cancel.Disabled(func() bool { return m.confirm.Get().Busy })
+				cancel.Style(
+					s.Height(30), s.Padding(0, 12), s.Radius(8),
+					s.FontSize(sz.Meta), s.FontWeight(s.Medium),
 					s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+					s.Background(func() s.Color { return app.Palette.Get().Paper }),
+					s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
 				)
-				ui.Text(c.Body).Style(
-					s.FontSize(sz.Meta), s.LineHeight(1.5), s.Wrap(true), s.MaxWidth(760),
-					s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+				confirm := ui.Button(func() string { return m.confirm.Get().Action }).
+					Key("worktrees-confirm").Label(func() string { return i18n.Peek("worktrees.delete.confirmLabel") }).
+					OnClick(func() { m.confirmAction(app) })
+				confirm.Disabled(func() bool { return m.confirm.Get().Busy || m.busy.Get() })
+				confirm.Style(
+					s.Height(30), s.Padding(0, 14), s.Radius(8),
+					s.FontSize(sz.Meta), s.FontWeight(s.Medium),
+					s.TextColor(func() s.Color { return app.Palette.Get().Paper }),
+					s.Background(func() s.Color { return app.Palette.Get().Error }),
 				)
-				ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
-					cancel := ui.Button(func() string { return i18n.T("worktrees.cancel") }).
-						Key("worktrees-confirm-cancel").OnClick(func() { m.cancelConfirm() })
-					cancel.Disabled(func() bool { return c.Busy })
-					cancel.Style(s.FontSize(sz.Meta), s.Height(30), s.Padding(0, 12), s.Radius(8))
-					confirm := ui.Button(func() string { return c.Action }).
-						Key("worktrees-confirm").Label(func() string {
-						if c.Kind == "land" {
-							return i18n.Peek("worktrees.land.confirmLabel")
-						}
-						return i18n.Peek("worktrees.delete.confirmLabel")
-					}).OnClick(func() { m.confirmAction(app) })
-					confirm.Disabled(func() bool { return c.Busy || m.busy.Get() })
-					confirm.Style(
-						s.FontSize(sz.Meta), s.FontWeight(s.Medium), s.Height(30), s.Padding(0, 14), s.Radius(8),
-						s.BorderWidth(0),
-						s.Background(func() s.Color {
-							p := app.Palette.Get()
-							if c.Danger {
-								return p.Error
-							}
-							return p.Accent
-						}),
-						s.TextColor(func() s.Color { return app.Palette.Get().Paper }),
-					)
-				})
 			})
 		})
-	}, func() {})
+	})
 }
 
 func legacyPanel(app *state.App, m *Model) {
@@ -271,7 +276,7 @@ func body(app *state.App, m *Model) {
 						r := row
 						idx := index
 						index++
-						rowView(app, m, r, idx == cursor)
+						rowView(app, m, r, p.Repo, idx == cursor)
 					}
 				}
 			})
@@ -286,7 +291,7 @@ func rowName(row Row) string {
 	return row.Path
 }
 
-func rowView(app *state.App, m *Model, row Row, selected bool) {
+func rowView(app *state.App, m *Model, row Row, repo string, selected bool) {
 	sz := typeScale(app)
 	ui.Dynamic(func() {
 		name := row.Branch
@@ -354,16 +359,18 @@ func rowView(app *state.App, m *Model, row Row, selected bool) {
 					land := ui.Button(func() string { return i18n.T("worktrees.land.button") }).
 						Key("worktrees-land:" + row.Path).Label(func() string {
 						return i18n.T("worktrees.land.button") + " " + rowName(row)
-					}).OnClick(func() { m.requestLandPreflight(app, row) })
+					}).OnClick(func() { requestLand(app, m, row) })
 					land.Disabled(func() bool { return m.busy.Get() })
 					land.Style(s.FontSize(sz.Meta), s.FontWeight(s.Medium), s.Height(26), s.Padding(0, 10), s.Radius(7))
 				}
-				del := ui.Button(func() string { return i18n.T("worktrees.delete.button") }).
-					Key("worktrees-delete:" + row.Path).Label(func() string {
-					return i18n.T("worktrees.delete.button") + " " + rowName(row)
-				}).OnClick(func() { m.requestDelete(row) })
-				del.Disabled(func() bool { return m.busy.Get() })
-				del.Style(s.FontSize(sz.Meta), s.Height(26), s.Padding(0, 10), s.Radius(7))
+				if row.Path != repo {
+					del := ui.Button(func() string { return i18n.T("worktrees.delete.button") }).
+						Key("worktrees-delete:" + row.Path).Label(func() string {
+						return i18n.T("worktrees.delete.button") + " " + rowName(row)
+					}).OnClick(func() { m.requestDelete(row) })
+					del.Disabled(func() bool { return m.busy.Get() })
+					del.Style(s.FontSize(sz.Meta), s.Height(26), s.Padding(0, 10), s.Radius(7))
+				}
 			})
 			ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center)).Children(func() {
 				ui.Text(row.Path).Style(
@@ -371,7 +378,7 @@ func rowView(app *state.App, m *Model, row Row, selected bool) {
 					s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 				)
 				if row.CreatedAtMs > 0 {
-					ui.Text(fill(i18n.T("worktrees.row.created"), "ago", ago(row.CreatedAtMs))).Style(
+					ui.Text(fill(i18n.T("worktrees.row.created"), "ago", i18n.Ago(row.CreatedAtMs))).Style(
 						s.FontSize(sz.Meta), s.NoShrink(true),
 						s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 					)

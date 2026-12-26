@@ -12,6 +12,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/i18n"
+	"rove-native/internal/icons"
 )
 
 const repoCap = 8
@@ -23,19 +24,9 @@ type modelOption struct {
 	Label string `json:"label"`
 }
 
-type rawEnginePath struct {
-	D       string    `json:"d"`
-	Fill    string    `json:"fill"`
-	EvenOdd bool      `json:"evenodd"`
-	Plate   bool      `json:"plate"`
-	Fade    []float64 `json:"fade"`
-}
+type rawEnginePath = icons.RawEnginePath
 
-type rawEngineIcon struct {
-	ViewBox string          `json:"viewBox"`
-	Image   string          `json:"image"`
-	Paths   []rawEnginePath `json:"paths"`
-}
+type rawEngineIcon = icons.RawEngineIcon
 
 type engineRow struct {
 	ID           string         `json:"id"`
@@ -50,24 +41,6 @@ type engineRow struct {
 	Icon         *rawEngineIcon `json:"icon"`
 	SVG          *ui.SVG        `json:"-"`
 	Img          ui.ImageSource `json:"-"`
-}
-
-type rerunCodeOn struct {
-	Machine string `json:"machine"`
-	InPlace bool   `json:"inPlace"`
-}
-
-type rerunMachine struct {
-	ID string `json:"id"`
-}
-
-type rerunBrief struct {
-	Prompt  string        `json:"prompt"`
-	Repo    string        `json:"repo"`
-	Engine  string        `json:"engine"`
-	BaseRef string        `json:"baseRef"`
-	CodeOn  *rerunCodeOn  `json:"codeOn"`
-	Machine *rerunMachine `json:"machine"`
 }
 
 type remoteEngine struct {

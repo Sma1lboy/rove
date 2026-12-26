@@ -19,6 +19,7 @@ import (
 	"rove-native/internal/bridge"
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
+	"rove-native/internal/icons"
 	"rove-native/internal/state"
 )
 
@@ -52,13 +53,13 @@ type sessionModelReply struct {
 }
 
 type engineInfo struct {
-	ID           string         `json:"id"`
-	Name         string         `json:"name"`
-	Protocol     string         `json:"protocol"`
-	Icon         *rawEngineIcon `json:"icon"`
-	Models       []modelOption  `json:"models"`
-	EffortLevels []string       `json:"effortLevels"`
-	AcceptsModel *bool          `json:"acceptsModel"`
+	ID           string               `json:"id"`
+	Name         string               `json:"name"`
+	Protocol     string               `json:"protocol"`
+	Icon         *icons.RawEngineIcon `json:"icon"`
+	Models       []modelOption        `json:"models"`
+	EffortLevels []string             `json:"effortLevels"`
+	AcceptsModel *bool                `json:"acceptsModel"`
 	icon         engineIcon
 }
 

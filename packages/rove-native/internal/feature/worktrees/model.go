@@ -51,8 +51,6 @@ type legacyTask struct {
 }
 
 type confirmState struct {
-	Active bool
-	Kind   string
 	Row    Row
 	Force  bool
 	Title  string
@@ -60,17 +58,17 @@ type confirmState struct {
 	Action string
 	Danger bool
 	Busy   bool
-	Probe  landProbe
 }
 
 type Model struct {
-	projects *ui.Signal[[]Project]
-	loading  *ui.Signal[bool]
-	loadErr  *ui.Signal[string]
-	cursor   *ui.Signal[int]
-	confirm  *ui.Signal[confirmState]
-	legacy   *ui.Signal[[]legacyTask]
-	busy     *ui.Signal[bool]
+	projects  *ui.Signal[[]Project]
+	loading   *ui.Signal[bool]
+	loadErr   *ui.Signal[string]
+	cursor    *ui.Signal[int]
+	confirm   *ui.Signal[confirmState]
+	confirmOn *ui.Signal[bool]
+	legacy    *ui.Signal[[]legacyTask]
+	busy      *ui.Signal[bool]
 
 	loaded       bool
 	legacyLoaded bool
@@ -92,15 +90,16 @@ func modelFor(app *state.App) *Model {
 		return m
 	}
 	m := &Model{
-		projects: ui.NewSignalFunc([]Project(nil), func(a, b []Project) bool { return reflect.DeepEqual(a, b) }),
-		loading:  ui.NewSignal(false),
-		loadErr:  ui.NewSignal(""),
-		cursor:   ui.NewSignal(0),
-		confirm:  ui.NewSignalFunc(confirmState{}, func(a, b confirmState) bool { return reflect.DeepEqual(a, b) }),
-		legacy:   ui.NewSignalFunc([]legacyTask(nil), func(a, b []legacyTask) bool { return reflect.DeepEqual(a, b) }),
-		busy:     ui.NewSignal(false),
-		request:  app.Client.Request,
-		post:     app.Post,
+		projects:  ui.NewSignalFunc([]Project(nil), func(a, b []Project) bool { return reflect.DeepEqual(a, b) }),
+		loading:   ui.NewSignal(false),
+		loadErr:   ui.NewSignal(""),
+		cursor:    ui.NewSignal(0),
+		confirm:   ui.NewSignalFunc(confirmState{}, func(a, b confirmState) bool { return reflect.DeepEqual(a, b) }),
+		confirmOn: ui.NewSignal(false),
+		legacy:    ui.NewSignalFunc([]legacyTask(nil), func(a, b []legacyTask) bool { return reflect.DeepEqual(a, b) }),
+		busy:      ui.NewSignal(false),
+		request:   app.Client.Request,
+		post:      app.Post,
 	}
 	models[app] = m
 	return m
@@ -319,22 +318,25 @@ func (m *Model) cancelConfirm() {
 		return
 	}
 	m.confirm.Set(confirmState{})
+	m.confirmOn.Set(false)
 }
 
 func (m *Model) requestDelete(row Row) {
+	if m.busy.Peek() {
+		return
+	}
 	branch := row.Branch
 	if branch == "" {
 		branch = row.Path
 	}
 	m.confirm.Set(confirmState{
-		Active: true,
-		Kind:   "delete",
 		Row:    row,
 		Title:  i18n.Peek("worktrees.delete.confirmTitle"),
 		Body:   fill(i18n.Peek("worktrees.delete.confirmBody"), "branch", branch),
 		Action: i18n.Peek("worktrees.delete.button"),
 		Danger: true,
 	})
+	m.confirmOn.Set(true)
 }
 
 func dirtyReason(err error) string {
@@ -370,8 +372,6 @@ func (m *Model) remove(app *state.App, row Row, force bool) {
 						body := fill(i18n.Peek("worktrees.delete.forceBody"), "branch", branch) + "\n\n" +
 							fill(i18n.Peek("worktrees.delete.forceReason"), "reason", reason)
 						m.confirm.Set(confirmState{
-							Active: true,
-							Kind:   "delete",
 							Row:    row,
 							Force:  true,
 							Title:  i18n.Peek("worktrees.delete.forceTitle"),
@@ -379,14 +379,17 @@ func (m *Model) remove(app *state.App, row Row, force bool) {
 							Action: i18n.Peek("worktrees.delete.button"),
 							Danger: true,
 						})
+						m.confirmOn.Set(true)
 						return
 					}
 				}
 				m.confirm.Set(confirmState{})
+				m.confirmOn.Set(false)
 				m.toast(fill(i18n.Peek("worktrees.delete.failed"), "error", errorText(err)), true)
 				return
 			}
 			m.confirm.Set(confirmState{})
+			m.confirmOn.Set(false)
 			if reply.Residue != nil {
 				m.toast(fill(i18n.Peek("worktrees.delete.residue"), "path", reply.Residue.Path, "reason", reply.Residue.Reason), true)
 			}
@@ -397,35 +400,8 @@ func (m *Model) remove(app *state.App, row Row, force bool) {
 
 func (m *Model) confirmAction(app *state.App) {
 	c := m.confirm.Get()
-	if !c.Active || c.Busy || m.busy.Peek() {
+	if c.Busy || m.busy.Peek() {
 		return
 	}
-	switch c.Kind {
-	case "delete":
-		m.remove(app, c.Row, c.Force)
-	case "land":
-		m.land(app, c.Row, c.Probe)
-	}
-}
-
-func ago(ms int64) string {
-	if ms <= 0 {
-		return ""
-	}
-	d := time.Since(time.UnixMilli(ms))
-	if d < 0 {
-		d = 0
-	}
-	switch {
-	case d >= 365*24*time.Hour:
-		return strconv.Itoa(int(d/(365*24*time.Hour))) + "y"
-	case d >= 24*time.Hour:
-		return strconv.Itoa(int(d/(24*time.Hour))) + "d"
-	case d >= time.Hour:
-		return strconv.Itoa(int(d/time.Hour)) + "h"
-	case d >= time.Minute:
-		return strconv.Itoa(int(d/time.Minute)) + "m"
-	default:
-		return strconv.Itoa(int(d/time.Second)) + "s"
-	}
+	m.remove(app, c.Row, c.Force)
 }

@@ -65,13 +65,11 @@ type NewSessionSeed struct {
 	Machine    string `json:"machine,omitempty"`
 	Engine     string `json:"engine,omitempty"`
 	Ungrouped  bool   `json:"ungrouped,omitempty"`
-	ForkOf     string `json:"forkOf,omitempty"`
-	RunAgain   string `json:"runAgain,omitempty"`
 	Count      int    `json:"count,omitempty"`
 }
 
 func (s NewSessionSeed) Empty() bool {
-	return s.Repo == "" && s.BaseBranch == "" && s.Prompt == "" && s.Machine == "" && s.Engine == "" && s.Worktree == nil && !s.Ungrouped && s.ForkOf == "" && s.RunAgain == "" && s.Count == 0
+	return s.Repo == "" && s.BaseBranch == "" && s.Prompt == "" && s.Machine == "" && s.Engine == "" && s.Worktree == nil && !s.Ungrouped && s.Count == 0
 }
 
 type bootState struct {
