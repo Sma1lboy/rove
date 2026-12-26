@@ -20,6 +20,7 @@ import (
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
 	"rove-native/internal/state"
+	"rove-native/internal/theme"
 )
 
 var (
@@ -61,10 +62,18 @@ type annotateConfig struct {
 	Ink        string            `json:"ink"`
 	Muted      string            `json:"muted"`
 	Line       string            `json:"line"`
+	Meta       float64           `json:"meta"`
+	Body       float64           `json:"body"`
+}
+
+func overlayTypeSizes(app *state.App) (float64, float64) {
+	shift := app.Prefs.Peek().UIFontSize - theme.UI_FONT_SIZE
+	return 12 + shift, 13 + shift
 }
 
 func annotateConfigFor(app *state.App) annotateConfig {
 	p := app.Palette.Peek()
+	meta, body := overlayTypeSizes(app)
 	return annotateConfig{
 		Labels: map[string]string{
 			"pen":          i18n.Peek("browser.pen"),
@@ -80,6 +89,8 @@ func annotateConfigFor(app *state.App) annotateConfig {
 		Ink:        cssHex(p.Ink),
 		Muted:      cssHex(p.Muted),
 		Line:       cssHex(p.Line),
+		Meta:       meta,
+		Body:       body,
 	}
 }
 
@@ -101,7 +112,7 @@ const annotateJS = `(() => {
   svg.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;';
   root.appendChild(svg);
   const bar = doc.createElement('div');
-  bar.style.cssText = 'position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:flex;align-items:center;gap:4px;padding:5px 6px;border-radius:12px;background:' + C.surface + ';border:1px solid ' + C.line + ';box-shadow:0 8px 28px rgba(0,0,0,0.28);font:13px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;white-space:nowrap;';
+  bar.style.cssText = 'position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:flex;align-items:center;gap:4px;padding:5px 6px;border-radius:12px;background:' + C.surface + ';border:1px solid ' + C.line + ';box-shadow:0 8px 28px rgba(0,0,0,0.28);font:' + C.meta + 'px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;white-space:nowrap;';
   root.appendChild(bar);
   doc.documentElement.appendChild(root);
   let tool = 'pen';
@@ -116,7 +127,7 @@ const annotateJS = `(() => {
     b.textContent = glyph;
     b.title = label;
     b.setAttribute('aria-label', label);
-    b.style.cssText = 'border:0;border-radius:7px;height:28px;min-width:28px;padding:0 6px;font:13px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;cursor:pointer;white-space:nowrap;background:transparent;color:' + C.ink + ';';
+    b.style.cssText = 'border:0;border-radius:7px;height:28px;min-width:28px;padding:0 6px;font:' + C.meta + 'px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;cursor:pointer;white-space:nowrap;background:transparent;color:' + C.ink + ';';
     b.addEventListener('pointerdown', e => e.stopPropagation());
     b.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); fn(); });
     return b;
@@ -180,7 +191,7 @@ const annotateJS = `(() => {
         t.setAttribute('x', String(m.x));
         t.setAttribute('y', String(m.y));
         t.setAttribute('fill', C.accent);
-        t.setAttribute('font-size', '15');
+        t.setAttribute('font-size', String(C.body));
         t.setAttribute('font-weight', '600');
         t.setAttribute('font-family', 'ui-monospace,SFMono-Regular,monospace');
         t.textContent = m.text;
@@ -208,10 +219,11 @@ const annotateJS = `(() => {
     const input = doc.createElement('input');
     input.type = 'text';
     input.setAttribute('aria-label', L.text);
-    input.style.cssText = 'position:absolute;left:' + p.x + 'px;top:' + (p.y - 18) + 'px;min-width:90px;padding:2px 5px;border:1px solid ' + C.accent + ';border-radius:4px;font:600 14px ui-monospace,SFMono-Regular,monospace;background:' + C.surface + ';color:' + C.ink + ';z-index:2;outline:none;pointer-events:auto;';
+    input.style.cssText = 'position:absolute;left:' + p.x + 'px;top:' + (p.y - 18) + 'px;min-width:90px;padding:2px 5px;border:1px solid ' + C.accent + ';border-radius:4px;font:600 ' + C.body + 'px ui-monospace,SFMono-Regular,monospace;background:' + C.surface + ';color:' + C.ink + ';z-index:2;outline:none;pointer-events:auto;';
     typing = { x: p.x, y: p.y, el: input };
     input.addEventListener('keydown', (ev) => {
       ev.stopPropagation();
+      if (ev.isComposing || ev.keyCode === 229) return;
       if (ev.key === 'Enter') { ev.preventDefault(); commitText(); }
       else if (ev.key === 'Escape') { ev.preventDefault(); cancelText(); }
     });
@@ -588,23 +600,27 @@ type pickViewport struct {
 }
 
 type pickedElement struct {
-	URL      string            `json:"url"`
-	Selector string            `json:"selector"`
-	Tag      string            `json:"tag"`
-	Attrs    map[string]string `json:"attrs"`
-	Text     string            `json:"text"`
-	Rect     pickRect          `json:"rect"`
-	Viewport pickViewport      `json:"viewport"`
+	URL       string            `json:"url"`
+	Selector  string            `json:"selector"`
+	Tag       string            `json:"tag"`
+	Attrs     map[string]string `json:"attrs"`
+	Text      string            `json:"text"`
+	Component string            `json:"component"`
+	Source    string            `json:"source"`
+	Rect      pickRect          `json:"rect"`
+	Viewport  pickViewport      `json:"viewport"`
 }
 
 const (
-	pickMaxSelector = 1000
-	pickMaxTag      = 60
-	pickMaxAttr     = 120
-	pickMaxClass    = 80
-	pickMaxText     = 200
-	pickMaxURL      = 2000
-	pickMaxViewport = 32768
+	pickMaxSelector  = 1000
+	pickMaxTag       = 60
+	pickMaxAttr      = 120
+	pickMaxClass     = 80
+	pickMaxText      = 200
+	pickMaxURL       = 2000
+	pickMaxViewport  = 32768
+	pickMaxComponent = 200
+	pickMaxSource    = 400
 )
 
 var pickAttrOrder = []string{"id", "role", "aria-label", "name", "type", "href", "class"}
@@ -678,11 +694,13 @@ func sanitizePick(p pickedElement, liveURL string, vw, vh float64) pickedElement
 	vw = clampViewport(vw, 1024)
 	vh = clampViewport(vh, 768)
 	out := pickedElement{
-		URL:      truncPick(strings.TrimSpace(stripPickControl(liveURL)), pickMaxURL, false),
-		Selector: truncPick(strings.TrimSpace(stripPickControl(p.Selector)), pickMaxSelector, false),
-		Tag:      truncPick(strings.TrimSpace(stripPickControl(p.Tag)), pickMaxTag, false),
-		Attrs:    map[string]string{},
-		Text:     truncPick(strings.Join(strings.Fields(stripPickControl(p.Text)), " "), pickMaxText, true),
+		URL:       truncPick(strings.TrimSpace(stripPickControl(liveURL)), pickMaxURL, false),
+		Selector:  truncPick(strings.TrimSpace(stripPickControl(p.Selector)), pickMaxSelector, false),
+		Tag:       truncPick(strings.TrimSpace(stripPickControl(p.Tag)), pickMaxTag, false),
+		Attrs:     map[string]string{},
+		Text:      truncPick(strings.Join(strings.Fields(stripPickControl(p.Text)), " "), pickMaxText, true),
+		Component: truncPick(strings.Join(strings.Fields(stripPickControl(p.Component)), " "), pickMaxComponent, false),
+		Source:    truncPick(strings.Join(strings.Fields(stripPickControl(p.Source)), " "), pickMaxSource, false),
 	}
 	if out.Tag == "" {
 		out.Tag = "element"
@@ -724,6 +742,16 @@ func formatPickText(p pickedElement) string {
 		"selector: " + p.Selector,
 		"element: <" + p.Tag + attrs + ">",
 	}
+	if p.Component != "" || p.Source != "" {
+		parts := make([]string, 0, 2)
+		if p.Component != "" {
+			parts = append(parts, p.Component)
+		}
+		if p.Source != "" {
+			parts = append(parts, "("+p.Source+")")
+		}
+		lines = append(lines, "component: "+strings.Join(parts, " "))
+	}
 	if p.Text != "" {
 		lines = append(lines, `text: "`+p.Text+`"`)
 	}
@@ -738,6 +766,7 @@ const pickPollExpr = `(() => { const p = window.__rovePick; if (!p) return {gone
 const destroyPickExpr = `(() => { const p = window.__rovePick; if (p) { try { if (p.cancel) p.cancel(); } catch (_) {} } window.__rovePick = null; return true; })()`
 
 const pickJS = `(() => {
+  const C = __CONFIG__;
   const old = window.__rovePick;
   if (old && old.cancel) { try { old.cancel(); } catch (_) {} }
   const doc = document;
@@ -746,7 +775,7 @@ const pickJS = `(() => {
   const box = doc.createElement('div');
   box.style.cssText = 'position:fixed;z-index:2147483647;pointer-events:none;border:2px solid #e5734a;background:rgba(229,115,74,.12);border-radius:2px;box-sizing:border-box;display:none;';
   const label = doc.createElement('div');
-  label.style.cssText = 'position:absolute;left:-2px;bottom:100%;margin-bottom:2px;padding:1px 5px;font:11px/16px ui-monospace,monospace;white-space:nowrap;color:#fff;background:#e5734a;border-radius:2px;';
+  label.style.cssText = 'position:absolute;left:-2px;bottom:100%;margin-bottom:2px;padding:1px 5px;font:' + C.meta + 'px/16px ui-monospace,monospace;white-space:nowrap;color:#fff;background:#e5734a;border-radius:2px;';
   box.appendChild(label);
   doc.documentElement.append(style, box);
   const api = { result: null, cancel: null };
@@ -772,6 +801,31 @@ const pickJS = `(() => {
   const at = (e) => {
     const el = doc.elementFromPoint(e.clientX, e.clientY);
     return el && el !== box && el !== label && !box.contains(el) ? el : null;
+  };
+  const reactOf = (el) => {
+    let fiber;
+    try {
+      const key = Object.keys(el).find((k) => k.startsWith('__reactFiber$'));
+      fiber = key ? el[key] : undefined;
+    } catch (_) { return {}; }
+    let component;
+    let source;
+    for (let hops = 0; fiber && hops < 50 && !(component && source); hops++) {
+      try {
+        const s = fiber._debugSource;
+        if (!source && s && s.fileName) source = s.lineNumber ? s.fileName + ':' + s.lineNumber : s.fileName;
+        const type = fiber.type;
+        let named;
+        if (typeof type === 'function') named = type;
+        else if (type && typeof type === 'object') named = type.render || type.type;
+        if (!component && named) component = (type && type.displayName) || named.displayName || named.name || undefined;
+      } catch (_) {}
+      fiber = fiber.return || undefined;
+    }
+    const out = {};
+    if (component) out.component = String(component);
+    if (source) out.source = String(source);
+    return out;
   };
   const cleanup = (result) => {
     if (done) return;
@@ -812,6 +866,7 @@ const pickJS = `(() => {
     const cls = el.getAttribute('class');
     if (cls) attrs.class = cls.length > 80 ? cls.slice(0, 80) + '…' : cls;
     const text = ((el.innerText !== undefined ? el.innerText : el.textContent) || '').replace(/\s+/g, ' ').trim();
+    const meta = reactOf(el);
     cleanup({
       picked: {
         url: window.location.href,
@@ -819,6 +874,8 @@ const pickJS = `(() => {
         tag: el.tagName.toLowerCase(),
         attrs: attrs,
         text: text.length > 200 ? text.slice(0, 200) + '…' : text,
+        ...(meta.component ? { component: meta.component } : {}),
+        ...(meta.source ? { source: meta.source } : {}),
         rect: { x: Math.round(r.left), y: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height) },
         viewport: { width: window.innerWidth, height: window.innerHeight }
       }
@@ -837,6 +894,12 @@ const pickJS = `(() => {
   return true;
 })()`
 
+func buildPickExpr(app *state.App) string {
+	meta, _ := overlayTypeSizes(app)
+	data, _ := json.Marshal(map[string]any{"meta": meta})
+	return strings.Replace(pickJS, "__CONFIG__", string(data), 1)
+}
+
 func (m *manager) startPick(app *state.App, t *tabState) {
 	if t == nil || app == nil || t.cur().URL == "" {
 		return
@@ -854,10 +917,11 @@ func (m *manager) startPick(app *state.App, t *tabState) {
 		tv.Annotating = false
 		tv.AnnotateBusy = false
 	})
+	expr := buildPickExpr(app)
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		if _, err := m.evalInTab(ctx, t, pickJS); err != nil {
+		if _, err := m.evalInTab(ctx, t, expr); err != nil {
 			m.postUI(func() {
 				m.updateTab(t, func(tv *tabView) { tv.Picking = false; tv.PickBusy = false })
 				m.toast(strings.ReplaceAll(i18n.Peek("browser.captureFailed"), "{error}", err.Error()), true)

@@ -410,6 +410,9 @@ func TestFormatPickTextAndAnnotateConfig(t *testing.T) {
 	if expr := buildAnnotateExpr(app); strings.Contains(expr, "__CONFIG__") || !strings.Contains(expr, i18n.T("browser.addToChat")) {
 		t.Fatalf("annotate script did not receive localized config")
 	}
+	if expr := buildPickExpr(app); strings.Contains(expr, "__CONFIG__") || !strings.Contains(expr, `"meta"`) {
+		t.Fatalf("pick script did not receive overlay type config")
+	}
 }
 
 func TestSanitizePickRejectsHostilePageData(t *testing.T) {
@@ -425,9 +428,11 @@ func TestSanitizePickRejectsHostilePageData(t *testing.T) {
 			"class":      strings.Repeat("c", 120) + "\n\x07",
 			"onclick":    "alert(1)",
 		},
-		Text:     "hello\nworld\t\x00" + strings.Repeat("z", 400),
-		Rect:     pickRect{X: math.NaN(), Y: -50, Width: math.Inf(1), Height: 99999},
-		Viewport: pickViewport{Width: 1e9, Height: math.NaN()},
+		Text:      "hello\nworld\t\x00" + strings.Repeat("z", 400),
+		Component: "Widget\n\x00" + strings.Repeat("C", 300),
+		Source:    "https://evil.example/x.js:1\r\n" + strings.Repeat("s", 500),
+		Rect:      pickRect{X: math.NaN(), Y: -50, Width: math.Inf(1), Height: 99999},
+		Viewport:  pickViewport{Width: 1e9, Height: math.NaN()},
 	}
 	got := sanitizePick(hostile, "http://localhost:47998/page/home", 345, 702)
 	if got.URL != "http://localhost:47998/page/home" {
@@ -460,6 +465,9 @@ func TestSanitizePickRejectsHostilePageData(t *testing.T) {
 	if len([]rune(got.Text)) > 201 || !strings.HasSuffix(got.Text, "…") || strings.ContainsAny(got.Text, "\n\r\t\x00") {
 		t.Fatalf("text not bounded/clean: len=%d", len([]rune(got.Text)))
 	}
+	if len([]rune(got.Component)) > 200 || len([]rune(got.Source)) > 400 || strings.ContainsAny(got.Component+got.Source, "\n\r\t\x00") {
+		t.Fatalf("component/source not bounded/clean: %q %q", got.Component, got.Source)
+	}
 	if got.Rect.X < 0 || got.Rect.Y < 0 || got.Rect.X+got.Rect.Width > 345 || got.Rect.Y+got.Rect.Height > 702 {
 		t.Fatalf("rect outside viewport: %+v", got.Rect)
 	}
@@ -470,8 +478,11 @@ func TestSanitizePickRejectsHostilePageData(t *testing.T) {
 		t.Fatalf("viewport = %+v", got.Viewport)
 	}
 	formatted := formatPickText(got)
-	if strings.Contains(formatted, "evil.example") || strings.ContainsAny(formatted, "\x00\r\t") {
+	if strings.Contains(formatted, "Picked element on https://evil.example") || strings.ContainsAny(formatted, "\x00\r\t") {
 		t.Fatalf("formatted pick leaked hostile data: %q", formatted)
+	}
+	if !strings.Contains(formatted, "Picked element on http://localhost:47998/page/home") {
+		t.Fatalf("formatted pick missing WebView URL: %q", formatted)
 	}
 }
 
