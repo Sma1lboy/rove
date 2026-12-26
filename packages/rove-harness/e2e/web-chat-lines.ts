@@ -11,9 +11,9 @@ const COMMAND =
 
 export async function chatLines(browser: Browser, origin: string, shots?: string): Promise<string[]> {
   const failures: string[] = []
-  for (const width of [390, 1440]) {
+  for (const width of [390, 360, 320, 1440]) {
     const fail = (text: string) => failures.push(`chat rows at ${width}: ${text}`)
-    const phone = width === 390
+    const phone = width < 560
     const context = await browser.newContext(
       phone
         ? { viewport: { width, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }
@@ -120,6 +120,10 @@ export async function chatLines(browser: Browser, origin: string, shots?: string
         }
       }
       await page.waitForTimeout(400)
+      if (phone) {
+        await chat.locator('[data-tp-part="transcript-thread"]').evaluate((el) => el.scrollTo({ top: 0 }))
+        await status.getByText(/final-draft\.md/).waitFor()
+      }
       await check("closed")
       for (const short of [BARE, CHINESE]) {
         const row = rows.filter({ hasText: short })
@@ -127,7 +131,7 @@ export async function chatLines(browser: Browser, origin: string, shots?: string
         if (await row.count()) await row.click()
       }
       await page.waitForTimeout(400)
-      if (shots) await page.screenshot({ path: `${shots}/${phone ? "phone" : "desktop"}.png` })
+      if (shots) await page.screenshot({ path: `${shots}/${width === 390 ? "phone" : phone ? width : "desktop"}.png` })
       const plan = await status.locator('[data-tp-part="turn-plan"]').isVisible()
       if (plan === phone) fail(plan ? "the plan count takes room from the status while it is quiet" : "the plan count is gone")
       for (const row of await rows.filter({ hasNotText: /callback\.ts$|退款/ }).all()) await row.click()
