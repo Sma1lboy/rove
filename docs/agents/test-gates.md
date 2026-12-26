@@ -69,6 +69,8 @@ A browser crash does not fail a walk by itself. When a step of the walks that sh
 
 One crash is WebKit's own and not ours to fix: a thread that puts the picture together calls itself without end in Playwright's `webkit-2311` (`webkit-ubuntu-26.04.zip`, WebKit 26.5), seen as `2ec0c90`, `2ec2c8f`, `2ec3afc` in a row in `libWPEWebKit-2.0.so.1`. `KNOWN_CRASH` in `scripts/walk-crashes.mjs` holds the version and the three offsets. A walk that is red because of it runs once more, and the summary says which walk, how many such crashes, and how the second run went. Everything else stays red without a second run: a failed step that is neither a timeout nor a page that went away, another or an unreadable crash behind a failed step, another WebKit version. A second run that fails, or crashes the same way, is red. When Playwright's WebKit is updated the offsets no longer match, so nothing is run again: take `KNOWN_CRASH` out, and put new offsets in only if the crash is still there.
 
+GitHub's machines have no GPU. There WebKit draws with llvmpipe, which compiles its shaders the moment they are first needed, on the thread that puts the picture together. Rows that are in the page after 0.2 to 0.6 s can then take another 2 s to be drawn: of 56 stacks of that thread, 50 were inside this compiling. So on Linux WebKit `web-doc-long.ts` holds its one-second limit against the moment the first rows are in the page and laid out. It logs the moment they are drawn too, and is red when that takes over five seconds. Chromium, and WebKit on a Mac, are measured until the rows are drawn.
+
 ## What stays off PRs
 
 | Suite | Cost | Why |
