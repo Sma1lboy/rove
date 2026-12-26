@@ -6,7 +6,7 @@ import { Icon } from "./icon"
 import { reducedMotion, rowsIn, turnRound } from "./motion"
 import { usePullDown } from "./pull-down"
 
-const SCRIM = "fixed inset-x-0 top-(--vvt,0px) z-50 flex h-(--vvh,100dvh) items-end bg-[var(--scrim)]"
+const SCRIM = "fixed inset-x-0 top-(--vvt,0px) z-50 flex h-(--vvh,100dvh) items-end overflow-clip bg-[var(--scrim)]"
 const PANEL =
   "static m-0 flex w-full max-w-none flex-col rounded-t-overlay border-0 p-0 text-inherit bg-card pb-[calc(env(safe-area-inset-bottom)+12px)] shadow-dialog focus:outline-none keyboard:max-h-[calc(var(--vvh,100dvh)-24px)] keyboard:pb-3"
 const TALL = "max-h-[calc(100dvh-env(safe-area-inset-top)-24px)]"
