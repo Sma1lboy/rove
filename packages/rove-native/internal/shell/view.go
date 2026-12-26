@@ -16,6 +16,7 @@ import (
 	"rove-native/internal/feature/update"
 	"rove-native/internal/i18n"
 	"rove-native/internal/keys"
+	"rove-native/internal/landflow"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -102,6 +103,7 @@ func View(app *state.App, reg *feature.Registry) func() {
 			})
 			statusBar(app, c)
 			commandPalette(app, reg)
+			landflow.Dialogs(app)
 			helpOverlay(app, reg, keyStore)
 			keyGuideOverlay(app, reg, keyStore)
 			ui.Show(func() bool { return lost.Get() }, func() {

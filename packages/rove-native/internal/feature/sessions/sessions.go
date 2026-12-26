@@ -119,6 +119,13 @@ func View(app *state.App, reg *feature.Registry) {
 		recapSection(app)
 		ui.Show(r.searching.Get, r.searchChip, func() {})
 		ui.Show(r.moving.Get, r.moveChip, func() {})
+		ui.Show(func() bool { return app.Loaded.Get() && !r.searching.Get() && len(items()) == 0 }, func() {
+			ui.Text(func() string { return i18n.T("sessions.empty") }).Style(
+				s.FontSize(sessionType(app).Meta()),
+				s.Width(s.Fill), s.Padding(12, 8), s.SingleLine(true),
+				s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+			)
+		}, func() {})
 		var list *ui.ListElement[Item, string]
 		ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
 			list = ui.List(items, func(it Item) string { return it.Key }, func(it Item, _ ui.ListRow) {
@@ -133,14 +140,7 @@ func View(app *state.App, reg *feature.Registry) {
 			}).EstimatedRowHeight(32).Overscan(4).MoveAnimation(ui.Animation{Duration: 150 * time.Millisecond}).
 				Label(func() string { return i18n.T("sessions.listLabel") }).
 				Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill))
-			list.Scrollbars(false).Children(func() {
-				ui.Show(func() bool { return app.Loaded.Get() && !r.searching.Get() }, func() {
-					ui.Text(func() string { return i18n.T("sessions.empty") }).Style(
-						s.FontSize(sessionType(app).Meta()), s.Padding(12, 8),
-						s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
-					)
-				}, func() {})
-			})
+			list.Scrollbars(false)
 			r.list = list
 			list.OnKey(r.onKey)
 			r.pickBar()
