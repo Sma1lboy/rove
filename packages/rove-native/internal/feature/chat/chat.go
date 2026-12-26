@@ -1427,6 +1427,18 @@ func composer(app *state.App, m *Model) {
 	ui.Column().Style(
 		s.Width(s.Fill), s.Padding(8, 6, 21, 6), s.Align(s.Center),
 	).Children(func() {
+		ui.Show(func() bool { return m.QuestionMoved != nil && m.QuestionMoved.Get() }, func() {
+			ui.Row().Key("chat-question-moved").Style(
+				s.Width(s.Fill), s.MaxWidth(784), s.Padding(8, 7), s.Radius(8),
+				s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
+				s.Background(func() s.Color { return app.Palette.Get().Surface }),
+			).Children(func() {
+				ui.Text(func() string { return i18n.T("chat.questionChanged") }).Style(
+					s.FontSize(12), s.LineHeight(1.4), s.Grow(1), s.MinWidth(0),
+					s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+				)
+			})
+		}, func() {})
 		gateAsks(app, m)
 		composerBox(app, m, h)
 	})
@@ -1492,8 +1504,9 @@ func composerBox(app *state.App, m *Model, h feature.ComposerHandle) {
 						return true
 					}
 					if k.Key == ui.KeyEnter && k.Mods == 0 {
+						before := m.Draft.Peek()
 						m.Send()
-						if k.Text() != "" {
+						if before != "" && m.Draft.Peek() == "" {
 							k.SetText("")
 						}
 						return true
