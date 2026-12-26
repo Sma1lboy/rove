@@ -77,6 +77,22 @@ func statusBar(app *state.App, c *ui.Context) {
 				s.FontSize(12), s.SingleLine(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 			)
+			ui.Show(retrying, func() {
+				hovered := ui.NewSignal(false)
+				ui.Box().Style(s.Padding(2, 4), s.Radius(6), s.Cursor(s.CursorPointer)).
+					OnHover(hovered.Set).OnClick(func() { app.Client.RetryNow() }).
+					Key("conn-retry").Role(ui.RoleButton).
+					Label(func() string { return i18n.T("shell.statusRetry") }).Children(func() {
+					ui.Text(func() string { return i18n.T("shell.statusRetry") }).Style(
+						s.FontSize(12), s.FontWeight(s.Medium), s.SingleLine(true),
+						s.Underline(func() bool { return hovered.Get() }),
+						s.TextColor(func() s.Color {
+							p := app.Palette.Get()
+							return p.Accent.Mix(p.Ink, 0.15)
+						}),
+					)
+				})
+			}, func() {})
 		})
 	}, func() {})
 }

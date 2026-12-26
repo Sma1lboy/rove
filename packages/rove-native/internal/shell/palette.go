@@ -544,7 +544,7 @@ func commandPalette(app *state.App, reg *feature.Registry) {
 					if it.first {
 						top = 0
 					}
-					ui.Box().Style(s.Width(s.Fill), s.PaddingTop(top), s.PaddingLeft(4)).Children(func() {
+					ui.Box().Style(s.Width(s.Fill), s.PaddingTop(top), s.PaddingBottom(2), s.PaddingLeft(8)).Children(func() {
 						ui.Text(it.title).Style(
 							s.FontSize(12), s.FontWeight(s.Medium), s.SingleLine(true),
 							s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
@@ -597,7 +597,7 @@ func commandPalette(app *state.App, reg *feature.Registry) {
 					}
 				})
 			}).Select(chosen).RowLabel(func(it paletteItem) string { return it.title }).
-				RowHeight(33).
+				EstimatedRowHeight(33).
 				RowStyle(s.Of(s.Padding(0), s.Background(s.Transparent))).
 				Label(func() string { return i18n.T("shell.paletteLabel") }).
 				Style(s.MaxHeight(444), s.MinHeight(0), s.Width(s.Fill), s.Padding(0))

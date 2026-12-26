@@ -191,6 +191,18 @@ func iconButton(app *state.App, key, iconName string, label func() string, activ
 }
 
 func iconButtonSize(app *state.App, key, iconName string, label func() string, active func() bool, onClick func(), size float32) ui.Element {
+	return iconButtonDotSize(app, key, iconName, label, active, onClick, size, nil)
+}
+
+func iconButtonDot(app *state.App, key, iconName string, label func() string, active func() bool, onClick func(), dot func() bool) ui.Element {
+	return iconButtonDotSize(app, key, iconName, label, active, onClick, 16, dot)
+}
+
+func iconButtonDotSize(app *state.App, key, iconName string, label func() string, active func() bool, onClick func(), size float32, dot func() bool) ui.Element {
+	return iconButtonDynamicSize(app, key, func() string { return iconName }, label, active, onClick, size, dot)
+}
+
+func iconButtonDynamicSize(app *state.App, key string, iconName func() string, label func() string, active func() bool, onClick func(), size float32, dot func() bool) ui.Element {
 	hovered := ui.NewSignal(false)
 	isActive := func() bool { return active != nil && active() }
 	return ui.Box().Style(
@@ -209,19 +221,30 @@ func iconButtonSize(app *state.App, key, iconName string, label func() string, a
 		}),
 	).OnHover(hovered.Set).OnClick(onClick).
 		Key(key).Role(ui.RoleButton).Label(label).Tooltip(label).Children(func() {
-		icons.Icon(iconName).Style(
-			s.Width(size), s.Height(size),
-			s.TextColor(func() s.Color {
-				p := app.Palette.Get()
-				if isActive() {
-					return p.Accent.Mix(p.Ink, 0.15)
-				}
-				if hovered.Get() {
-					return p.Ink
-				}
-				return p.Subtle
-			}),
-		)
+		ui.Dynamic(func() {
+			icons.Icon(iconName()).Style(
+				s.Width(size), s.Height(size),
+				s.TextColor(func() s.Color {
+					p := app.Palette.Get()
+					if isActive() {
+						return p.Accent.Mix(p.Ink, 0.15)
+					}
+					if hovered.Get() {
+						return p.Ink
+					}
+					return p.Subtle
+				}),
+			)
+		})
+		if dot != nil {
+			ui.Show(dot, func() {
+				ui.Box().Style(
+					s.Position(s.Absolute), s.Top(3), s.Right(3),
+					s.Width(6), s.Height(6), s.Radius(3), s.NoShrink(true),
+					s.Background(func() s.Color { return app.Palette.Get().Accent }),
+				)
+			}, func() {})
+		}
 	})
 }
 
@@ -295,6 +318,22 @@ func workspace(app *state.App, reg *feature.Registry, panelWidth *ui.Signal[floa
 	})
 }
 
+func waitingForPerson(app *state.App) bool {
+	for _, task := range app.Tasks.Get() {
+		status := task.RowStatus
+		if status == nil {
+			continue
+		}
+		if status.Kind == "needs-input" {
+			return true
+		}
+		if status.Kind == "attention" && !(status.Reason == "rate_limited" && status.AutoResumes) {
+			return true
+		}
+	}
+	return false
+}
+
 func collapsedHeader(app *state.App, reg *feature.Registry, panels []feature.Panel, bar *ui.Signal[ui.TitleBar]) {
 	ui.Row().Style(
 		s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.ZIndex(10),
@@ -303,9 +342,10 @@ func collapsedHeader(app *state.App, reg *feature.Registry, panels []feature.Pan
 		s.PaddingLeft(func() float32 { return workspaceHeaderLeft(bar.Get()) }),
 		s.PaddingRight(func() float32 { return workspaceHeaderRight(bar.Get()) }),
 	).DragWindow().Children(func() {
-		iconButton(app, "sidebar-expand", "layout-sidebar",
+		iconButtonDot(app, "sidebar-expand", "layout-sidebar",
 			func() string { return i18n.T("shell.sidebarExpand") }, nil,
-			func() { app.SidebarOpen.Set(true) })
+			func() { app.SidebarOpen.Set(true) },
+			func() bool { return waitingForPerson(app) })
 		ui.Box().Style(s.Grow(1))
 	})
 }
@@ -415,12 +455,17 @@ func panelPane(app *state.App, reg *feature.Registry, panels []feature.Panel, pa
 						s.FontSize(12), s.Grow(1), s.SingleLine(true),
 						s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 					)
-					iconButtonSize(app, "panel-expand:"+p.ID, "maximize", func() string {
+					iconButtonDynamicSize(app, "panel-expand:"+p.ID, func() string {
+						if expanded.Get() {
+							return "collapse"
+						}
+						return "expand"
+					}, func() string {
 						if expanded.Get() {
 							return i18n.T("shell.panelCollapse")
 						}
 						return i18n.T("shell.panelExpand")
-					}, expanded.Get, toggleExpand, 14)
+					}, expanded.Get, toggleExpand, 14, nil)
 					iconButtonSize(app, "panel-close:"+p.ID, "close",
 						func() string { return i18n.T("shell.panelClose") }, nil,
 						func() { app.RightPanel.Set("") }, 14)

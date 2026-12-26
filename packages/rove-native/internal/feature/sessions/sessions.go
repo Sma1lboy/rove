@@ -189,7 +189,9 @@ func groupRow(app *state.App, reg *feature.Registry, it Item, collapsed *ui.Sign
 	ui.Box().Style(
 		s.Height(float32(it.Height)), s.Padding(0),
 		s.PaddingTop(float32(it.Top)), s.PaddingBottom(4), s.PaddingLeft(8), s.PaddingRight(8),
-	).OnHover(hovered.Set).Key("group:" + group).Children(func() {
+		s.Cursor(s.CursorPointer),
+	).OnHover(hovered.Set).OnClick(openLabel).Key("group:" + group).Role(ui.RoleButton).
+		Label(it.Label).Expanded(func() bool { return !collapsed.Get()[group] }).Children(func() {
 		ui.Row().Style(s.Height(20), s.Width(s.Fill), s.Padding(0, 8), s.Gap(0), s.Align(s.Center)).Children(func() {
 			ui.Box().Style(s.Shrink(1), s.MinWidth(0), s.Cursor(s.CursorPointer)).
 				OnClick(openLabel).Key("group-name:" + group).Role(ui.RoleButton).Label(it.Label).Children(func() {
@@ -439,7 +441,7 @@ func taskRow(app *state.App, ctx *ui.Context, it Item, collapsed *ui.Signal[map[
 					t, ok := find()
 					return ok && t.Pinned && !isBotRow(t)
 				}, func() {
-					icons.Icon("pin").Style(s.Width(16), s.Height(16), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }))
+					icons.Icon("pin").Style(s.Width(17), s.Height(17), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }))
 				}, func() {})
 				ui.Show(isBot, func() {
 					ui.Show(func() bool {

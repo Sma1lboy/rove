@@ -41,6 +41,40 @@ func TestNewSessionEntryOnlyWhenPageRegistered(t *testing.T) {
 	}
 }
 
+func TestStatusBarGraceSurvivesRetriesAndOffersRetry(t *testing.T) {
+	i18n.Set("zh")
+	tempLayout(t)
+	t.Setenv("ROVE_NATIVE_UI_STATE", filepath.Join(t.TempDir(), "layout.json"))
+	app := state.New(bridge.Config{URL: "ws://127.0.0.1:1/ws"}, "")
+	defer app.Close()
+	reg := &feature.Registry{}
+	reg.AddPage(feature.Page{ID: "chat", Title: func() string { return "Chat" }, View: func(app *state.App, r *feature.Registry) {
+		ui.Text("chat-page")
+	}})
+	tt := ui.NewTester(View(app, reg), 1000, 700)
+	app.Conn.Set(state.Conn{Status: state.Retrying, Failures: 1})
+	tt.Frame()
+	tt.Advance(4 * time.Second)
+	app.Conn.Set(state.Conn{Status: state.Retrying, Failures: 2})
+	tt.Frame()
+	tt.Advance(4500 * time.Millisecond)
+	tt.Frame()
+	if !tt.HasText("重连中，第 2 次") {
+		t.Fatalf("status bar missing after grace despite retries: %q", tt.Texts())
+	}
+	if _, ok := tt.Find("立即重试"); !ok {
+		t.Fatalf("retry button missing: %q", tt.Texts())
+	}
+	if err := tt.Click("立即重试"); err != nil {
+		t.Fatal(err)
+	}
+	app.Conn.Set(state.Conn{Status: state.Open})
+	tt.Frame()
+	if tt.HasText("重连中，第 2 次") || tt.HasText("立即重试") {
+		t.Fatalf("status bar stayed after reconnect: %q", tt.Texts())
+	}
+}
+
 func TestBridgeLostOverlayAfterGrace(t *testing.T) {
 	i18n.Set("zh")
 	tempLayout(t)

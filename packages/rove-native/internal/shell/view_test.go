@@ -229,6 +229,59 @@ func TestShellPagesPanelsSidebarAndLayout(t *testing.T) {
 	}
 }
 
+func TestCollapsedSidebarWaitingDot(t *testing.T) {
+	i18n.Set("zh")
+	tempLayout(t)
+	app := state.New(bridge.Config{URL: "ws://127.0.0.1:1/ws"}, "")
+	defer app.Close()
+	app.Tasks.Set([]bridge.TaskRow{{ID: "t1", Label: "One"}})
+	app.Selected.Set("t1")
+	reg := &feature.Registry{}
+	reg.AddPage(feature.Page{ID: "chat", Title: func() string { return "Chat" }, View: func(app *state.App, r *feature.Registry) {
+		ui.Text("page-default")
+	}})
+	reg.AddSidebar("test", func(app *state.App, r *feature.Registry) { ui.Text("sidebar-slot") })
+	app.SidebarOpen.Set(false)
+	tt := ui.NewTester(View(app, reg), 1200, 800)
+	rect, ok := tt.Find("展开侧栏")
+	if !ok {
+		t.Fatal("expand button missing")
+	}
+	sample := func() (uint8, uint8, uint8) {
+		img := tt.Image()
+		x := int(rect.X + 28 - 3 - 3)
+		y := int(rect.Y + 3 + 3)
+		if x < 0 || y < 0 || x >= img.Bounds().Dx() || y >= img.Bounds().Dy() {
+			t.Fatalf("sample point %d,%d out of image %v", x, y, img.Bounds())
+		}
+		r, g, b, _ := img.At(x, y).RGBA()
+		return uint8(r >> 8), uint8(g >> 8), uint8(b >> 8)
+	}
+	accent := app.Palette.Peek().Accent
+	isAccent := func(r, g, b uint8) bool {
+		d := func(v, want uint8) int {
+			x := int(v) - int(want)
+			return x
+		}
+		return d(r, accent.R) >= -12 && d(r, accent.R) <= 12 &&
+			d(g, accent.G) >= -12 && d(g, accent.G) <= 12 &&
+			d(b, accent.B) >= -12 && d(b, accent.B) <= 12
+	}
+	if r, g, b := sample(); isAccent(r, g, b) {
+		t.Fatalf("dot endpoint visible without a waiting session: #%02x%02x%02x", r, g, b)
+	}
+	app.Tasks.Set([]bridge.TaskRow{{ID: "t1", Label: "One", RowStatus: &bridge.RowStatus{Kind: "attention", Reason: "rate_limited", AutoResumes: true}}})
+	tt.Frame()
+	if r, g, b := sample(); isAccent(r, g, b) {
+		t.Fatalf("dot shown for a paused rate-limit session: #%02x%02x%02x", r, g, b)
+	}
+	app.Tasks.Set([]bridge.TaskRow{{ID: "t1", Label: "One", RowStatus: &bridge.RowStatus{Kind: "needs-input"}}})
+	tt.Frame()
+	if r, g, b := sample(); !isAccent(r, g, b) {
+		t.Fatalf("dot missing for a session waiting on a person: #%02x%02x%02x, want #%02x%02x%02x", r, g, b, accent.R, accent.G, accent.B)
+	}
+}
+
 func saveLayoutTo(path string, st layoutState) error {
 	old := layoutFile
 	layoutFile = func() (string, error) { return path, nil }

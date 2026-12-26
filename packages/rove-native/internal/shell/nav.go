@@ -69,13 +69,7 @@ func brandHead(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar
 		ui.Show(func() bool { return computerName(app) != "" }, func() {
 			hovered := ui.NewSignal(false)
 			ui.Row().Style(
-				s.Height(24), s.Gap(2), s.Align(s.Center), s.Shrink(1), s.MinWidth(0), s.Cursor(s.CursorPointer),
-				s.Background(func() s.Color {
-					if hovered.Get() {
-						return app.Palette.Get().Hover
-					}
-					return s.Transparent
-				}),
+				s.Height(24), s.Gap(4), s.Align(s.Center), s.Shrink(1), s.MinWidth(0), s.Cursor(s.CursorPointer),
 			).OnHover(hovered.Set).PopoverMenuButton(func(m *ui.Menu) {
 				m.Item(i18n.T("shell.thisComputer")).Checked(true)
 				for _, c := range desktop.SavedComputers() {
@@ -97,11 +91,23 @@ func brandHead(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar
 				Tooltip(func() string { return i18n.T("shell.switchComputer") }).Children(func() {
 				ui.Text(func() string { return computerName(app) }).Style(
 					s.Font("monospace"), s.FontSize(12), s.SingleLine(true), s.Shrink(1), s.MinWidth(0),
-					s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+					s.TextColor(func() s.Color {
+						p := app.Palette.Get()
+						if hovered.Get() {
+							return p.Ink
+						}
+						return p.Muted
+					}),
 				)
 				icons.Icon("chevron-down").Style(
-					s.Width(12), s.Height(12), s.NoShrink(true),
-					s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+					s.Width(10), s.Height(10), s.NoShrink(true),
+					s.TextColor(func() s.Color {
+						p := app.Palette.Get()
+						if hovered.Get() {
+							return p.Ink
+						}
+						return p.Muted
+					}),
 				)
 			})
 		}, func() {})
