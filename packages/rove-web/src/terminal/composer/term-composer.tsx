@@ -96,18 +96,26 @@ export function TermComposer({
   const [busy, setBusy] = useState(false)
   const stopping = useStopping(taskId, tabId)
   const sent = useRef("")
-  const stop = () => void stopTurn(model, taskId, tabId, sent.current)
+  const acted = useRef(false)
+  const stop = () => {
+    acted.current = true
+    void stopTurn(model, taskId, tabId, sent.current)
+  }
   const turn = task?.tabStatus?.[tabId]?.kind
   const bot = isBot(task)
   useHeadlessLive(model, taskId, tabId, !chat && bot)
   const live = useStore(headlessLive)[liveKey(taskId, tabId)]
   const queue = useQueue(model, taskId, tabId, task?.tabStatus?.[tabId], live?.ask != null)
-  const { attachments, attach, remove, ready, uploading, clear } = useAttachments(
-    model,
-    (message) => toast(message, "error"),
-    `rove.web.attach.${key}`,
-    taskId,
-  )
+  const files = useAttachments(model, (message) => toast(message, "error"), `rove.web.attach.${key}`, taskId)
+  const { attachments, ready, uploading, clear } = files
+  const attach = (picked: Iterable<File>) => {
+    acted.current = true
+    files.attach(picked)
+  }
+  const remove = (id: string) => {
+    acted.current = true
+    files.remove(id)
+  }
   useEffect(() => {
     if (stranded) void reclaimQueued(model, taskId, tabId).then(queue.refresh, () => {})
   }, [stranded, model, taskId, tabId, queue.refresh])
@@ -184,6 +192,7 @@ export function TermComposer({
     spokenUnder.current = questionNow(taskId, tabId)
   }
   const insertDictated = (spoken: string, focus = true): void => {
+    acted.current = true
     const el = field.current
     const under = spokenUnder.current
     if (under !== undefined && (empty || wholeSelected(el))) wroteUnder(key, under)
@@ -202,6 +211,7 @@ export function TermComposer({
   const send = async (draft = text, hold = false): Promise<boolean> => {
     if (submitting.current || (draft.trim() === "" && attachments.length === 0)) return false
     if (questionHold.holds()) return false
+    acted.current = true
     const wipe = (): void => {
       setDraft(key, chat ? leftAfterSend(getDraft(key), draft) : "")
       clear()
@@ -392,6 +402,7 @@ export function TermComposer({
                       sendLabel=""
                       stopLabel={t("chatbar.stop")}
                       onStop={stop}
+                      animateSwaps={acted.current}
                     />
                   )}
                   <SendOrStop
@@ -401,6 +412,7 @@ export function TermComposer({
                     sendLabel={running ? t("chatbar.sendOrQueue", { key: MOD_KEY }) : t("chatbar.send")}
                     stopLabel={t("chatbar.stop")}
                     onStop={stop}
+                    animateSwaps={acted.current}
                   />
                 </>
               ),
@@ -431,6 +443,7 @@ export function TermComposer({
         }
       }}
       onChange={(e) => {
+        acted.current = true
         prompt.onChange(e)
         picker.track(e.currentTarget)
       }}
