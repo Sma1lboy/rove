@@ -53,6 +53,17 @@ cloudflared tunnel --url http://127.0.0.1:7878
 rove --web --public-host rove.example.com
 ```
 
+## Direct connection
+
+When you open Rove on your own domain, the page connects straight to the computer if both are on the same network or VPN (such as Tailscale) and that is clearly faster. Otherwise, or when that connection ends, it uses the domain. **Settings → About** shows which way is in use.
+
+- It needs a signed-in browser. Guest and participant links, the relay, Rove's phone apps and pages opened at a local address do not use it.
+- Signing out or revoking a device ends its direct connection at once.
+- The computer opens a UDP port only while a signed-in page is connecting or connected.
+- Pictures and previews still go through the domain.
+
+Turn it off with **Settings → About → Connect directly when possible**. It starts off where the system would ask for permission: on Windows, and on a Mac when Rove runs as a login service or from Rove Desktop, or when the firewall is on and has not allowed Rove.
+
 ## Through an encrypted relay
 
 ![A phone scans or enters the 8-character code through the end-to-end encrypted relay, then waits until the host approves the 6-digit match code or rejects it](assets/clients/relay-pairing.svg)

@@ -20,6 +20,7 @@ import { followVisualViewport } from "./lib/viewport.ts"
 import { computerOfLink } from "./machines/linked-computer.ts"
 import { AppModel } from "./model.ts"
 import { watchPanel } from "./panels/panel-report.ts"
+import { followDirect } from "./relay/direct/follow.ts"
 import { openWithoutToken, passwordLoginOn } from "./relay/login.ts"
 import { GUEST_TOKEN_PREFIX, PARTICIPANT_TOKEN_PREFIX, SPACE_TOKEN_PREFIX } from "./relay/open/relay-failure.ts"
 import { relayed } from "./relay/relay-transport.ts"
@@ -69,6 +70,7 @@ function start(token: string): void {
     browserDeps((run) => toast(t("newBuild.title"), "info", { label: t("newBuild.reload"), run })),
   )
   if (model.selection.get().taskId) preloadTerminal()
+  followDirect(client, token, bridgeUrl())
   client.start()
   void localeReady.then(() => {
     watchUnsent(model)

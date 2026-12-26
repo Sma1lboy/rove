@@ -68,7 +68,7 @@ function StatusBarBody({ model, late }: { model: AppModel; late: boolean }) {
     </footer>
   ) : (
     <footer className={TP_STATUS_BAR}>
-      <span>{conn.state}</span>
+      <span>{conn.direct ? `${conn.state} · ${t("status.direct")}` : conn.state}</span>
       {task?.label && <span className="truncate text-ink">{task.label}</span>}
       {task?.branch && <span className="truncate">{task.branch}</span>}
       {task?.engine?.name && <span>{task.engine.name}</span>}

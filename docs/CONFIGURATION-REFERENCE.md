@@ -35,6 +35,7 @@ Every key supported in `~/.config/rove/state.json`, with its valid values, defau
 | `appearance.termCursorStyle` | `block` \| `bar` \| `underline` | `"block"` | Web/Desktop terminal cursor shape |
 | `appearance.termCursorBlink` | boolean | `true` | Web/Desktop: the terminal cursor blinks |
 | `web.rail.rowHeight` | integer `24`–`44` | `32` | Web/Desktop sidebar row height (px); touch screens keep their larger rows |
+| `web.directLink` | boolean | on, unless the system would ask | [Connect directly](WEB-SECURITY.md#direct-connection) to this computer when a page on your domain is on the same network |
 | `layout.narrowBelow` | columns `0`–`1000` | `70` | TUI single-pane width (`0` disables) |
 | `locale` | `en` \| `zh` | `"en"` | Interface language |
 | `hints.statusMark.seen` | boolean | `false` | Web: hides one-time engine-icon notice |

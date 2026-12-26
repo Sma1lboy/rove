@@ -8,6 +8,7 @@ import { computerName } from "../computer-name.ts"
 import { EVERY_INTERFACE } from "../feeds/spaces/space-presence.ts"
 import { AREA_OPS } from "../ops/index.ts"
 import { serveThemeBundle } from "../theme/theme-bundle.ts"
+import { directOffer } from "./direct/hub.ts"
 import { inboxHook } from "./inbox-hook.ts"
 import { LocalPortProxy, type ProxyWsConn } from "./local-proxy.ts"
 import { OWNER_WAITING_MAX, sendAnswer } from "./outgoing.ts"
@@ -129,6 +130,9 @@ async function handleNonUpgradeHttp(
   if (req.method === "POST" && new URL(req.url).pathname === "/send") {
     return sendPost(req, { local, from, log }, deps)
   }
+  if (deps.direct && req.method === "POST" && new URL(req.url).pathname === "/rtc") {
+    return directOffer(req, { local, from, log }, deps)
+  }
   return null
 }
 
@@ -140,6 +144,9 @@ async function handleFetch(
 ): Promise<Response | undefined> {
   const log = deps.log ?? ((line: string) => console.error(line))
   const from = req.headers.get("cf-connecting-ip") ?? server.requestIP(req)?.address ?? "?"
+  if (deps.directIngress && !(req.headers.get("upgrade") && new URL(req.url).pathname === "/ws")) {
+    return new Response("not found\n", { status: 404 })
+  }
   if (deps.access) {
     try {
       await deps.access.verify(req.headers.get("cf-access-jwt-assertion"))
@@ -262,7 +269,7 @@ export function startBridgeServer(deps: BridgeDeps, listen: { hostname: string; 
       },
       maxPayloadLength: 8 * 1024 * 1024,
       backpressureLimit: OWNER_WAITING_MAX,
-      perMessageDeflate: deps.tokenInQuery !== true,
+      perMessageDeflate: deps.tokenInQuery !== true && !deps.directIngress,
       message(ws, message) {
         if (isProxyWs(ws)) {
           localProxy.messageProxySocket(ws, message)
@@ -285,7 +292,7 @@ export function startBridgeServer(deps: BridgeDeps, listen: { hostname: string; 
     },
   })
   localProxy.blockPort(srv.port)
-  if (deps.tokenInQuery !== true) {
+  if (deps.tokenInQuery !== true && !deps.directIngress) {
     localProxy.previews.serveOn(listen.hostname)
     if (isLoopbackHost(listen.hostname) || EVERY_INTERFACE.includes(listen.hostname))
       localProxy.localhostPort = srv.port

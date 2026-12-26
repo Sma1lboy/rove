@@ -59,6 +59,7 @@ import type { SpaceFeed } from "./ops/spaces/space-feed.ts"
 import type { BridgeApi } from "./ops/types.ts"
 import { type RoveOps, createRoveOps } from "./rove-ops.ts"
 import { watchThemePick } from "./theme/theme-watch.ts"
+import { startDirect } from "./transport/direct/start.ts"
 import { LocalPortProxy, proxyFiles } from "./transport/local-proxy.ts"
 import { BridgeError, pushEvent } from "./transport/protocol.ts"
 import { PushHub } from "./transport/push.ts"
@@ -468,6 +469,9 @@ export function buildBridgeDeps(input: BuildBridgeDepsInput) {
     ...(web ? { login: createBridgeLogin(input, signIn, localProxy, sockets) } : {}),
     publicHost: args.publicHost,
     ...(push ? { push } : {}),
+    ...(web
+      ? { direct: startDirect({ statePath: runtime.statePath, readState: runtime.readState, deps: () => deps }) }
+      : {}),
     widgets: new WidgetHub(new WidgetGrants(join(bridgeDir, "widgets.json"), () => listDevices(devicesPath)), {
       socketPath: defaultDaemonSocketPath(),
       binPath: input.modBinPath,
