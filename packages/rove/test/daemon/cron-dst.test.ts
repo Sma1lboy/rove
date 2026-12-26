@@ -42,6 +42,13 @@ describe("DST fall-back", () => {
     )
     expect(found).toBe(new Date("2025-11-02T05:50:00Z").getTime())
   })
+
+  it("a one-time reminder set in the hour the clock repeats stays on that day", () => {
+    const now = new Date("2025-11-02T06:20:00Z").getTime()
+    const when = new Date("2025-11-02T06:30:00Z").getTime()
+    expect(nextCronAfter("30 1 2 11 *", now)).toBe(when)
+    expect(latestCronAtOrBefore("30 1 2 11 *", when + 5_000, now)).toBe(when)
+  })
 })
 
 describe("DST spring-forward", () => {

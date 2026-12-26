@@ -7,7 +7,8 @@ import {
   stillOpen,
   unask,
 } from "@sma1lboy/rove-core/bots/home/unfinished.ts"
-import { describe, expect, it } from "vitest"
+import { nextCronAfter } from "@sma1lboy/rove-daemon/daemon/automations/cron.ts"
+import { describe, expect, it, vi } from "vitest"
 
 const MIN = 60_000
 const T = parseAt("2026-12-25 14:30") as number
@@ -90,5 +91,38 @@ describe("a bot's list of unfinished things", () => {
     expect(rows.map((row) => row.schedule)).toEqual(["30 15 25 12 *", "35 15 25 12 *"])
     await remind(client, one, "")
     expect(rows.map((row) => row.name)).toEqual(["two: unfinished things"])
+  })
+
+  it("after asking once, the reminder moves to the next day instead of next year", async () => {
+    vi.useFakeTimers()
+    try {
+      const created = new Date(2026, 11, 25, 15, 30).getTime()
+      const askedAt = new Date(2026, 11, 25, 16, 30).getTime()
+      vi.setSystemTime(askedAt)
+      const rows: Record<string, unknown>[] = []
+      const client = {
+        request: async (name: string, p: Record<string, unknown> = {}) => {
+          const at = rows.findIndex((row) => row.id === p.id)
+          if (name === "automation.list") return { automations: rows }
+          const now = Date.now()
+          const schedule = String(p.schedule ?? rows[at]?.schedule ?? "0 0 1 1 *")
+          const nextRunAt = new Date(nextCronAfter(schedule, now)).toISOString()
+          if (name === "automation.create") rows.push({ ...p, id: `A${rows.length}`, enabled: true, nextRunAt })
+          if (name === "automation.update") rows[at] = { ...rows[at], ...p, nextRunAt }
+          if (name === "automation.delete") rows.splice(at, 1)
+          return { automations: rows }
+        },
+      } as unknown as Parameters<typeof remind>[0]
+      const bot = { id: "one", name: "one", taskId: "T-one" }
+      const open = noteOpen("", "Essay", created)
+      await remind(client, bot, open, new Date(created + 60 * MIN).getTime())
+      rows[0] = { ...rows[0], nextRunAt: new Date(nextCronAfter(String(rows[0]?.schedule), askedAt)).toISOString() }
+      const asked = noteOpen(open, "Essay", askedAt, { asked: true })
+      await remind(client, bot, asked)
+      expect(rows.map((row) => row.schedule)).toEqual(["0 0 26 12 *"])
+      expect(rows[0]?.nextRunAt).toBe(new Date(2026, 11, 26, 0, 0, 0, 0).toISOString())
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
