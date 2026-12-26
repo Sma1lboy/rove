@@ -50,7 +50,8 @@ export const en = {
       termEngine_ghostty: "Ghostty (Worker)",
       shell: "Default shell",
       shellNote: "A full path such as /bin/bash. Blank uses your login shell.",
-      shellInvalid: "{setting}: use the full path to a program on this computer, such as /bin/bash. Blank uses your login shell.",
+      shellInvalid:
+        "{setting}: use the full path to a program on this computer, such as /bin/bash. Blank uses your login shell.",
       shellPlaceholder: "Login shell ({shell})",
       worktreeCustom: "Custom worktree folder",
       worktreeCustomNote: "A full path, or one starting with ~ or $project_dir.",

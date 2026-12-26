@@ -1,5 +1,5 @@
 import { Group, IntRow, Toggle } from "@sma1lboy/rove-ui/settings-rows.tsx"
-import { BridgeRequestError, type BridgeClient } from "../bridge.ts"
+import { type BridgeClient, BridgeRequestError } from "../bridge.ts"
 import { SnapshotGroup } from "../desktop/desktop-snapshot.tsx"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
