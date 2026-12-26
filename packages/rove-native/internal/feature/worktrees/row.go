@@ -12,18 +12,16 @@ import (
 func rowView(app *state.App, m *Model, row Row, index int) ui.Element {
 	sz := typeScale(app)
 	selected := func() bool { return m.at() == index }
-	el := ui.Column().Key("worktrees-row:" + row.Path).OnClick(func() { m.cursor.Set(index) }).Group()
+	hovered := ui.NewSignal(false)
+	el := ui.Column().Key("worktrees-row:" + row.Path).OnClick(func() { m.cursor.Set(index) }).Group().OnHover(hovered.Set)
 	el.Style(
 		s.Width(s.Fill), s.Padding(8), s.Gap(2), s.Radius(8), s.Cursor(s.CursorPointer),
-		s.Hover(s.Background(func() s.Color {
-			if selected() {
-				return app.Palette.Get().Menu
-			}
-			return app.Palette.Get().Hover
-		})),
 		s.Background(func() s.Color {
 			if selected() {
 				return app.Palette.Get().Menu
+			}
+			if hovered.Get() {
+				return app.Palette.Get().Hover
 			}
 			return s.Color{}
 		}),
