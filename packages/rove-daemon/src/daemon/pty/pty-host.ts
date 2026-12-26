@@ -22,6 +22,7 @@ import { shouldFreeze } from "./pty-freeze-policy.ts"
 import { type FrozenPtySession, freezeSession, thawSession } from "./pty-freeze-store.ts"
 import type { PtyAttachResult, PtyHostOptions, PtySessionState, PtySink, PtySpawnSpec } from "./pty-host-types.ts"
 import {
+  type PtyCloseReason,
   type PtyHostStats,
   type PtySessionInfo,
   describeExit,
@@ -102,13 +103,14 @@ export class PtyHost {
         }
         this.opts.log?.("pty", `session ${session.key} exited${describeExit(exit)}`)
         this.maybeFreeze(session, true)
-        if (!session.closedByRequest && !this.shuttingDown) {
+        if (!this.shuttingDown) {
           try {
             this.opts.onSessionExit?.({
               key: session.key,
               pid: session.proc?.pid ?? null,
               exit,
-              tail: ringTail(session.chunks, session.bytes, EXIT_TAIL_BYTES),
+              ...(session.closeReason && { reason: session.closeReason }),
+              tail: session.closedByRequest ? "" : ringTail(session.chunks, session.bytes, EXIT_TAIL_BYTES),
               cols: session.cols,
             })
           } catch {}
@@ -256,11 +258,12 @@ export class PtyHost {
     return { accepted: true }
   }
 
-  kill(key: string): Promise<void> {
+  kill(key: string, reason: PtyCloseReason = "owner-stop"): Promise<void> {
     const session = this.sessions.get(key)
     if (!session) return Promise.resolve()
     this.sessions.delete(key)
     session.closedByRequest = true
+    session.closeReason = reason
     this.opts.onSessionClosed?.(key)
     this.opts.freeze?.drop(key)
     return this.childController.endChild(session)

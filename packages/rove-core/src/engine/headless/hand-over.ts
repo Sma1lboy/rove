@@ -1,3 +1,4 @@
+import { withHostDelivery } from "../session/delivery-lock.ts"
 import {
   type HeadlessControl,
   type HeadlessFollowUpAck,
@@ -36,6 +37,15 @@ export async function handOver(
   tabId: string,
   message: Omit<Extract<HeadlessControl, { op: "message" }>, "op"> & { readonly op?: "follow-up" },
   waitMs = ANSWER_MS,
+): Promise<HandOver> {
+  return withHostDelivery(`${taskId}::${tabId}`, () => deliver(taskId, tabId, message, waitMs))
+}
+
+async function deliver(
+  taskId: string,
+  tabId: string,
+  message: Parameters<typeof handOver>[2],
+  waitMs: number,
 ): Promise<HandOver> {
   const path = headlessLivePath(taskId, tabId)
   const answer = (): HandOver | undefined => {

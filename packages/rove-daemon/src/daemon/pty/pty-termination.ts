@@ -41,6 +41,7 @@ export async function terminatePtyChild(
   proc: PtyChild,
   onSettled: () => void,
   onSignal?: (line: string) => void,
+  afterUpdate = false,
 ): Promise<void> {
   if (proc.endTree) {
     onSignal?.(await proc.endTree())
@@ -49,8 +50,9 @@ export async function terminatePtyChild(
     onSettled()
     return
   }
-  signalProcessGroup(proc.pid, "SIGTERM", () => proc.kill("SIGTERM"), process.platform, onSignal)
-  if (!(await settledWithin(proc.exited, TERMINATION_GRACE_MS))) {
+  const signal = afterUpdate ? "SIGHUP" : "SIGTERM"
+  signalProcessGroup(proc.pid, signal, () => proc.kill(signal), process.platform, onSignal)
+  if (!(await settledWithin(proc.exited, afterUpdate ? 5_000 : TERMINATION_GRACE_MS))) {
     signalProcessGroup(proc.pid, "SIGKILL", () => proc.kill("SIGKILL"), process.platform, onSignal)
     await settledWithin(proc.exited, TERMINATION_GRACE_MS)
   }

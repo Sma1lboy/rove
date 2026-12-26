@@ -37,7 +37,7 @@ import { type QuotaUsageCache, startQuotaUsagePoller } from "../quota/quota-usag
 import { DEFAULT_SCHEDULED_START_TICK_MS, startScheduledStartRunner } from "../quota/scheduled-start.ts"
 import { failureReporter } from "../quota/turn-failure-report.ts"
 import { type DeliveryDeps, sweepStalledDeliveries } from "../stores/delivery-ops.ts"
-import type { SharedTabs } from "../stores/tabs-ops.ts"
+import { type SharedTabs, rowUpdating } from "../stores/tabs-ops.ts"
 import { resolvePtyOwner } from "../worktree/cwd-task.ts"
 import { DEFAULT_LOW_DISK_TICK_MS, readDisk, startLowDiskWatch } from "../worktree/low-disk-watch.ts"
 import { startRemountWatch } from "../worktree/remount-watch.ts"
@@ -218,6 +218,7 @@ function startActivityCollectors(
             },
             ownerOf,
             options.turns,
+            (taskId, tabId) => tabsOf?.(taskId)?.tabs.some((t) => t.id === tabId && rowUpdating(t)) ?? false,
           ),
           onEngineEvidence: (taskId, tabId, evidence) => {
             options.onLiveEngine?.(taskId, tabId, evidence.walkVendor)

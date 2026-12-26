@@ -17,6 +17,7 @@ import {
   type HeadlessSession,
   type HeadlessTaken,
   LOCKED_MODE_MESSAGE,
+  canRenewHost,
 } from "./live.ts"
 import { openQuestion } from "./question.ts"
 import { typedInput } from "./typed-input.ts"
@@ -71,7 +72,7 @@ export function createModeSetter(opts: {
 }
 
 const TOOK_KEPT = 50
-const ENGINE_EXIT_MS = 3000
+const ENGINE_EXIT_MS = 8_000
 
 const tookNow = (live: LiveStateStore, one: HeadlessTaken): void =>
   live.set({ took: [...(live.get().took ?? []).slice(1 - TOOK_KEPT), one] })
@@ -95,6 +96,7 @@ export function createControlDispatch(opts: {
   readonly live: LiveStateStore
   readonly turn: HostTurnState
   readonly pending: ReturnType<typeof followUps>
+  readonly renew?: () => void
   readonly defer: (own?: boolean) => void
   readonly reply: (text: string, own?: boolean) => void
   readonly setMode: (mode: HeadlessMode) => void
@@ -110,7 +112,10 @@ export function createControlDispatch(opts: {
       return
     }
     const state = live.get()
-    if (got.op === "follow-up") {
+    if (got.op === "renew") {
+      if (got.pid === process.pid && got.until > Date.now() && got.movedAt === state.movedAt && canRenewHost(state))
+        opts.renew?.()
+    } else if (got.op === "follow-up") {
       if (pending.add(got.id, got.text)) tookNow(live, { id: got.id })
     } else if (got.op === "send-now") {
       const outcome = pending.now(got.id)
@@ -282,6 +287,7 @@ export function wireHostStdin(opts: {
 }): void {
   const { io, live, turn, modes, locked, setMode, defer, shutdown } = opts
   const feed = typedInput({
+    draft: (draft) => live.set({ draft }),
     echo: (text) => {
       io.out(withoutSentFrom(text))
       io.markMidLine()
@@ -321,6 +327,7 @@ export function createHostShutdown(opts: {
     closing = true
     opts.beforeClose?.()
     stopControl()
+    process.stdin.pause()
     session.close()
     live.clearTimer()
     for (const path of [livePath, controlPath]) if (path) rmSync(path, { force: true })

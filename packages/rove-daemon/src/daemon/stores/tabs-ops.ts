@@ -42,6 +42,9 @@ const REOPEN_MS = 60_000
 export const rowReopening = (row: TabRow | { readonly reopening?: unknown }): boolean =>
   typeof row.reopening === "number" && Date.now() - row.reopening < REOPEN_MS
 
+export const rowUpdating = (row: TabRow | { readonly reopening?: unknown; readonly updating?: unknown }): boolean =>
+  row.updating === true && rowReopening(row)
+
 const ID_RE = /^tab-(\d+)$/
 
 export function tabOrdinalOf(id: string): number | null {

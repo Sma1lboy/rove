@@ -30,4 +30,4 @@ Rove saves each session's tab list, split tree, and custom tab names across rest
 
 - **Reattach replay:** the PTY host keeps ~512 KiB of recent output per session in memory and freezes snapshots periodically (at most 60 seconds behind on a sudden crash).
 - **Scrollback depth:** configure `terminal.scrollbackRows` in **Settings → General → Terminal** (default `1000` rows; applies to new terminals).
-- **Crash diagnostics:** the newest 50 abnormal PTY or engine exits (last 40 plain-text lines each) are saved in `~/.rove/pty-exits.json`.
+- **Exit diagnostics** in `~/.rove/pty-exits.json` retain up to 50 records. Requested stops and bot updates include a reason and no terminal output. Unexpected exits keep up to 40 plain-text lines.

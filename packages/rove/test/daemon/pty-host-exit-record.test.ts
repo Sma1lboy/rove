@@ -63,12 +63,18 @@ describe("PtyHost death records", () => {
     expect(spawned).toEqual(["t1::tab-1"])
   })
 
-  it("records NOTHING for a session that was killed on request", async () => {
+  it("records who closed a session without copying private output", async () => {
     const h = harness()
     h.host.open("t1::tab-1", SPEC, {}, () => {})
+    h.children[0].write("private")
     await h.host.kill("t1::tab-1")
+    h.host.open("t1::tab-1", SPEC, {}, () => {})
+    await h.host.kill("t1::tab-1", "rove-update")
     await settle()
 
-    expect(h.records).toEqual([])
+    expect(h.records).toMatchObject([
+      { reason: "owner-stop", tail: "" },
+      { reason: "rove-update", tail: "" },
+    ])
   })
 })

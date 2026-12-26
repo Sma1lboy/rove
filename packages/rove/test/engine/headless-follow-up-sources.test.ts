@@ -5,7 +5,8 @@ import {
   createHeadlessHostBridge,
 } from "@sma1lboy/rove-core/engine/headless/host-runtime.ts"
 import type { HeadlessSession } from "@sma1lboy/rove-core/engine/headless/live.ts"
-import { expect, it } from "vitest"
+import { typedInput } from "@sma1lboy/rove-core/engine/headless/typed-input.ts"
+import { expect, it, vi } from "vitest"
 
 function host() {
   const sent: string[] = []
@@ -52,7 +53,9 @@ function host() {
     onFollowUps: (waiting) => live.set({ followUpsWaiting: waiting }),
   })
   turn.submit = (text) => void sent.push(text)
+  const renew = vi.fn()
   const control = createControlDispatch({
+    renew,
     live,
     turn,
     pending: bridge.pending,
@@ -62,8 +65,35 @@ function host() {
     session: {} as HeadlessSession,
     io: noop as never,
   })
-  return { bridge, control, live, sent, turn }
+  return { bridge, control, live, sent, turn, renew }
 }
+
+it("only accepts an update while idle with no draft, pending paste, queued message or newer turn", () => {
+  const { live, control, renew, bridge } = host()
+  const update = () => control(JSON.stringify({ op: "renew", pid: process.pid, until: Date.now() + 1000 }))
+  const feed = typedInput({
+    line: () => {},
+    interrupt: () => {},
+    cycle: () => {},
+    echo: () => {},
+    draft: (draft) => live.set({ draft }),
+  })
+  update()
+  bridge.pending.add("next", "waiting")
+  live.set({ working: false })
+  update()
+  bridge.pending.cancel("next")
+  feed("\x1b[200~")
+  update()
+  feed("a\x1b[201~")
+  update()
+  feed("\x7f")
+  expect(renew).not.toHaveBeenCalled()
+  update()
+  live.set({ movedAt: Date.now() })
+  update()
+  expect(renew).toHaveBeenCalledTimes(1)
+})
 
 const relayed = [
   "[ROVE PEER] from task 01M9 (skill)\n\nsucceeded: done",

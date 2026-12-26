@@ -6,6 +6,10 @@ import { markdownAsPlain } from "../../lib/pure/display/markdown-plain.ts"
 import { withoutMemoryCitations } from "../adapters/codex-local/citation.ts"
 import type { TurnPhase, TurnPlan, TurnProgress } from "./turn-progress.ts"
 
+declare global {
+  const ROVE_HEADLESS_TARGET: string | undefined
+}
+
 export const HEADLESS_SUBCOMMAND = "_headless"
 
 export const HEADLESS_MODES = ["default", "acceptEdits", "plan", "auto", "bypassPermissions"] as const
@@ -51,6 +55,8 @@ export interface HeadlessTaken {
 export interface HeadlessLive {
   readonly pid: number
   readonly build?: string
+  readonly canRenew?: true
+  readonly draft?: boolean
   readonly movedAt?: number
   readonly engine: string
   readonly starting?: true
@@ -87,6 +93,7 @@ export interface HeadlessLive {
 }
 
 export type HeadlessControl =
+  | { readonly op: "renew"; readonly pid: number; readonly until: number; readonly movedAt?: number }
   | { readonly op: "follow-up"; readonly id: string; readonly text: string }
   | { readonly op: "send-now"; readonly id: string; readonly token?: string }
   | { readonly op: "cancel-follow-up"; readonly id: string; readonly token: string }
@@ -163,6 +170,19 @@ export function lastHeadless(path: string): Pick<HeadlessLive, "pid" | "error"> 
 }
 
 export const defersOpenCard = (live: HeadlessLive | null): boolean => live?.ask != null && live.defersCards === true
+
+export function canRenewHost(live: Omit<HeadlessLive, "pid">): boolean {
+  return !(
+    live.starting ||
+    live.working ||
+    live.checkin ||
+    live.typing ||
+    live.draft ||
+    live.ask ||
+    live.compacting ||
+    live.followUpsWaiting?.length
+  )
+}
 
 export function sendHeadlessControl(path: string, control: HeadlessControl): void {
   mkdirSync(dirname(path), { recursive: true })

@@ -47,6 +47,9 @@ describe("startPtyExitWatch", () => {
       mods: () => ({ handleUiReport: (r) => reports.push(r) }),
     })
     try {
+      recordPtyExit({ ...exitInfo("task-9::tab-3", "2026-01-01T12:00:00.000Z"), reason: "rove-update" }, path)
+      settle()
+      expect(reports).toEqual([])
       recordPtyExit(exitInfo("task-9::tab-3", "2026-01-02T00:00:00.000Z"), path)
       settle()
       expect(reports).toEqual([

@@ -6,6 +6,7 @@ export interface TypedInput {
   interrupt(hard: boolean): void
   cycle(): void
   echo(text: string): void
+  draft?(active: boolean): void
 }
 
 export function typedInput(on: TypedInput): (chunk: string) => void {
@@ -13,7 +14,7 @@ export function typedInput(on: TypedInput): (chunk: string) => void {
   let pasting = false
   let pasted = ""
   let held = ""
-  return (chunk) => {
+  const feed = (chunk: string) => {
     let data = held + chunk
     held = ""
     while (data.length > 0) {
@@ -75,5 +76,13 @@ export function typedInput(on: TypedInput): (chunk: string) => void {
         on.echo(ch)
       }
     }
+  }
+  let draft = false
+  return (chunk) => {
+    feed(chunk)
+    const active = typed.length > 0 || pasting || held.length > 0
+    if (active === draft) return
+    draft = active
+    on.draft?.(active)
   }
 }

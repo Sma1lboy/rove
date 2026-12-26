@@ -65,7 +65,9 @@ The new look replaces the old one whole. See [Faces and custom avatars](BOTS-PAN
 
 ## After an update
 
-When Rove is updated, your bots move to the new version by themselves and keep their conversation. Idle ones go one at a time. A bot that is working, waiting for your answer, or has its own command or timer running goes when that is done. Messages you send meanwhile arrive once, after the switch. If a switch fails, the conversation is kept and your next message starts the bot again; `~/.rove/daemon.log` says why.
+Rove compares the code that runs the bot with the code in the update. Moving the installation or changing only the version number leaves the bot running. The first update from a version that did not record a code fingerprint replaces that older host once. The `rove` command available to a running bot follows the current installation.
+
+Bots that need an update close one at a time, then resume the same conversation. Rove waits while a bot is working, waiting for an answer, holding a terminal draft or queued follow-up, or running its own command or timer. A message sent during the switch waits for the new engine. If the conversation cannot reopen, it stays saved for the next attempt. Look in `~/.rove/daemon.log` for the error and in `rove api inspect` under `sessionExits` for the reason the old process ended.
 
 ## Hide
 

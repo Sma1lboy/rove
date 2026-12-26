@@ -8,7 +8,6 @@ import type { createDaemonReporter } from "../hooks/daemon-reporter.ts"
 import type { EngineActivityDetail, EngineActivityKind } from "../hooks/hook-events.ts"
 import { knownFailure } from "../session/start-failure.ts"
 import { askQueue } from "./ask-queue.ts"
-import { thisBuild } from "./build.ts"
 import { type WaitingFollowUp, followUps } from "./follow-ups.ts"
 import {
   ASK_REPLIED,
@@ -92,7 +91,7 @@ export function createLiveState(
 ): LiveStateStore {
   let state: Omit<HeadlessLive, "pid"> = {
     engine,
-    build: thisBuild(),
+    canRenew: true,
     followUps: true,
     followUpsKept: true,
     defersCards: true,
@@ -103,9 +102,11 @@ export function createLiveState(
     model: null,
   }
   let timer: ReturnType<typeof setTimeout> | null = null
+  let closed = false
   const writeNow = (): void => {
+    if (timer) clearTimeout(timer)
     timer = null
-    if (!livePath) return
+    if (!livePath || closed) return
     try {
       mkdirSync(dirname(livePath), { recursive: true })
       writeFileSync(`${livePath}.tmp`, JSON.stringify({ pid: process.pid, ...state } satisfies HeadlessLive))
@@ -115,11 +116,13 @@ export function createLiveState(
   return {
     get: () => state,
     set: (patch) => {
+      if (closed) return
       state = { ...state, ...patch }
       timer ??= setTimeout(writeNow, FLUSH_MS)
     },
     writeNow,
     clearTimer: () => {
+      closed = true
       if (timer) clearTimeout(timer)
     },
   }

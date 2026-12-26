@@ -1,3 +1,4 @@
+import { type ChildProcessWithoutNullStreams, spawn } from "node:child_process"
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
@@ -11,13 +12,19 @@ const host = vi.hoisted(() => ({
   launches: [] as string[],
   marked: [] as boolean[],
   onOpen: () => {},
+  pid: 0,
+  close: vi.fn(),
 }))
+vi.mock("@sma1lboy/rove-core/engine/headless/build.ts", () => ({ thisBuild: async () => "new" }))
 vi.mock("@sma1lboy/rove-core/engine/session/hosted-session.ts", async (original) => {
   const rpc = {
     request: async (name: string, payload: Record<string, unknown> = {}) => {
       if (name === "pty.list")
         return { sessions: [{ key: "t1::tab-1", alive: host.alive, pid: 7, command: ["rove"] }], admissionToken: "x" }
-      if (name === "pty.kill") host.alive = false
+      if (name === "pty.kill") {
+        host.close(payload)
+        host.alive = false
+      }
       if (name.startsWith("pty.open")) {
         host.launches.push(String((payload.command as string[])[2]))
         host.alive = true
@@ -37,7 +44,7 @@ vi.mock("@sma1lboy/rove-core/engine/session/session-engine-presence.ts", async (
 vi.mock("@sma1lboy/rove-core/engine/session/background-running.ts", () => ({
   commandsRunning: async () => host.commands,
 }))
-vi.mock("@sma1lboy/rove-core/engine/session/process-tree.ts", () => ({ treeOf: async () => [7], signal() {} }))
+vi.mock("@sma1lboy/rove-core/engine/session/process-tree.ts", () => ({ treeOf: async () => [7, host.pid] }))
 vi.mock("@sma1lboy/rove-core/engine/core/trust-worktree.ts", () => ({ trustEngineWorktree() {} }))
 vi.mock("@sma1lboy/rove-core/engine/session/hosted-screen-readiness.ts", async (original) => ({
   ...(await original<object>()),
@@ -48,12 +55,20 @@ import { restartBot } from "@sma1lboy/rove-api/cli/api/runtime/bot-restart.ts"
 import { defaultApiRuntime } from "@sma1lboy/rove-api/cli/api/runtime/runtime.ts"
 import { botCommand } from "@sma1lboy/rove-core/bots/session.ts"
 import { botHome, createBot, updateBot } from "@sma1lboy/rove-core/bots/store.ts"
+import { handOver } from "@sma1lboy/rove-core/engine/headless/hand-over.ts"
 import { headlessControlPath, headlessLivePath } from "@sma1lboy/rove-core/engine/headless/live.ts"
+import { readPtyExitRecords } from "@sma1lboy/rove-daemon/daemon/pty/pty-exit-store.ts"
 import { taskFixture } from "./api-handler-fixtures.ts"
 import { type TabsDaemon, tabsDaemon } from "./tabs-daemon-fake.ts"
 
 let home: string
 let daemon: TabsDaemon
+let child: ChildProcessWithoutNullStreams
+const controls = () =>
+  readFileSync(headlessControlPath("t1", "tab-1"), "utf8")
+    .trim()
+    .split("\n")
+    .map((s) => JSON.parse(s))
 const path = () => headlessLivePath("t1", "tab-1")
 const live = (state: object) => {
   mkdirSync(dirname(path()), { recursive: true })
@@ -96,11 +111,17 @@ beforeEach(() => {
     },
     extra: { "task.get": () => ({ task }), "task.list": () => ({ tasks: [task] }) },
   })
-  Object.assign(host, { alive: true, commands: false, launches: [] })
-  host.onOpen = () => live({ sessionId: "T-1", build: "new" })
-  live({ sessionId: "T-1" })
+  child = spawn(process.execPath, ["-e", "process.stdin.resume()"])
+  host.close.mockReset()
+  Object.assign(host, { alive: true, commands: false, launches: [], pid: child.pid })
+  host.onOpen = () => {
+    writeFileSync(headlessControlPath("t1", "tab-1"), "")
+    live({ sessionId: "T-1", build: "new", took: [] })
+  }
+  live({ pid: child.pid, sessionId: "T-1", build: "old" })
 })
 afterEach(() => {
+  child.stdin.end()
   vi.unstubAllEnvs()
   rmSync(home, { recursive: true, force: true })
 })
@@ -112,17 +133,44 @@ it("reopens the same conversation, sends nothing, and keeps the time the chat la
   expect(readFileSync(headlessControlPath("t1", "tab-1"), "utf8")).toBe('{"op":"moved","at":1000}\n')
   expect(await row()).toMatchObject({ sessionId: "T-1", spawned: true })
   expect((await row())?.reopening).toBeUndefined()
+  expect(host.close).toHaveBeenCalledWith(expect.objectContaining({ reason: "rove-update", wait: true }))
+  expect(readPtyExitRecords()["t1::tab-1#closed"]?.reason).toBe("rove-update")
+  expect(await restart()).toBe("current")
+  expect(host.launches).toHaveLength(1)
 })
 
 it("leaves a bot alone that got a message just now or still runs a command", async () => {
   host.commands = true
   expect(await restart()).toBe("holding")
   host.commands = false
-  setTimeout(() => live({ sessionId: "T-1", working: true }), 300)
+  live({ pid: child.pid, sessionId: "T-1", canRenew: true })
+  const updating = restart()
+  await vi.waitFor(() => expect(controls()[0].op).toBe("renew"))
+  live({ pid: child.pid, sessionId: "T-1", working: true })
+  expect(await updating).toBe("busy")
+  live({ pid: child.pid, sessionId: "T-1", draft: true })
   expect(await restart()).toBe("busy")
   expect(host.launches).toEqual([])
   expect(host.alive).toBe(true)
   expect((await row())?.reopening).toBeUndefined()
+})
+
+it("waits for the old host to finish and delivers a racing follow-up only to the replacement, once", async () => {
+  live({ pid: child.pid, sessionId: "T-1", canRenew: true, took: [] })
+  const updating = restart()
+  await vi.waitFor(() => expect(controls()[0]).toMatchObject({ op: "renew", pid: child.pid }))
+  expect((await row())?.updating).toBe(true)
+  const message = { op: "follow-up" as const, id: "once", text: "while updating" }
+  const sent = handOver("t1", "tab-1", message)
+  expect(host.close).not.toHaveBeenCalled()
+  child.stdin.end()
+  await expect(updating).resolves.toBe("restarted")
+  await vi.waitFor(() => expect(controls().at(-1)).toEqual(message))
+  live({ sessionId: "T-1", build: "new", took: [{ id: "once" }] })
+  await expect(sent).resolves.toBe("taken")
+  await expect(handOver("t1", "tab-1", message)).resolves.toBe("taken")
+  expect(controls().filter((c) => c.op === message.op)).toEqual([message])
+  expect((await row())?.updating).toBeUndefined()
 })
 
 it("says so when the conversation could not be reopened, and keeps its id", async () => {

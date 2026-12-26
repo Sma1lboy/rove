@@ -39,6 +39,19 @@ const writeFromAnotherProcess = (name: string) =>
   )
 
 describe("pty exit store", () => {
+  it("keeps requested closes across a respawn, distinct from signals and crashes", () => {
+    recordPtyExit(endInfo({ reason: "rove-update", exit: { code: 0, signal: null, at: "2026-12-26T10:00:00Z" } }), path)
+    forgetPtyExit("t1::tab-1", path)
+    recordPtyExit(endInfo({ key: "t2", reason: "owner-stop" }), path)
+    recordPtyExit(endInfo({ key: "t3", exit: { code: null, signal: "SIGTERM", at: "2026-12-26T10:00:01Z" } }), path)
+    recordPtyExit(endInfo({ key: "t4" }), path)
+    expect(readPtyExitRecords(path)).toMatchObject({
+      "t1::tab-1#closed": { reason: "rove-update", tail: [] },
+      "t2#closed": { reason: "owner-stop", tail: [] },
+      t3: { reason: "external-signal" },
+      t4: { reason: "engine-crash" },
+    })
+  })
   it("keeps every death when two processes record at the same time", async () => {
     expect(await Promise.all([writeFromAnotherProcess("host"), writeFromAnotherProcess("daemon")])).toEqual([0, 0])
     expect(Object.keys(readPtyExitRecords(path))).toHaveLength(40)

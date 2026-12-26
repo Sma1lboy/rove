@@ -18,7 +18,7 @@ const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout
 export async function withDeliveryLock<T>(
   key: string,
   fn: () => Promise<T>,
-  opts: { readonly lockDir?: string; readonly timeoutMs?: number } = {},
+  opts: { readonly lockDir?: string; readonly timeoutMs?: number; readonly required?: boolean } = {},
 ): Promise<T> {
   const lockPath = deliveryLockPath(key, opts.lockDir ?? defaultDeliveryLockDir())
   const deadline = Date.now() + (opts.timeoutMs ?? DELIVERY_LOCK_TIMEOUT_MS)
@@ -28,8 +28,10 @@ export async function withDeliveryLock<T>(
       token = await acquire(lockPath)
       break
     } catch (err) {
-      if (!(err instanceof LockfileError)) break
-      if (Date.now() >= deadline) break
+      if (!(err instanceof LockfileError) || Date.now() >= deadline) {
+        if (opts.required) throw err
+        break
+      }
       await sleep(DELIVERY_LOCK_RETRY_MS)
     }
   }
@@ -39,3 +41,6 @@ export async function withDeliveryLock<T>(
     if (token !== null) await release(lockPath, token).catch(() => {})
   }
 }
+
+export const withHostDelivery = <T>(key: string, work: () => Promise<T>): Promise<T> =>
+  withDeliveryLock(key, work, { timeoutMs: 90_000, required: true })

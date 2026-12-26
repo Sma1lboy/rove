@@ -4,9 +4,11 @@ import { LockfileError, acquireSync, releaseSync } from "../infra/lockfile.ts"
 import { OWNER_ONLY_FILE_MODE } from "../infra/owner-only.ts"
 import { defaultPtyExitsPath } from "../infra/paths.ts"
 import { stripTerminalControls, terminalRows } from "../tasks/terminal-rows.ts"
-import type { PtySessionEndInfo } from "./pty-observability.ts"
+import type { PtyCloseReason, PtySessionEndInfo } from "./pty-observability.ts"
 
 export type PtyExitLayer = "pty" | "engine"
+
+export type PtyExitReason = PtyCloseReason | "external-signal" | "engine-crash" | "engine-exit" | "unknown"
 
 export interface PtyExitRecord {
   readonly key: string
@@ -16,6 +18,7 @@ export interface PtyExitRecord {
   readonly at: string
   readonly tail: readonly string[]
   readonly layer?: PtyExitLayer
+  readonly reason?: PtyExitReason
   readonly vendor?: string
   readonly parentAlive?: boolean
   readonly atApproximate?: true
@@ -51,6 +54,16 @@ export function wrapperBannerCodeFromTail(tail: readonly string[]): number | nul
 }
 
 export const ENGINE_STOP_CODES: readonly number[] = [129, 130, 137, 143]
+
+function exitReason(code: number | null, signal: string | null): PtyExitReason {
+  if (signal || (code !== null && ENGINE_STOP_CODES.includes(code))) return "external-signal"
+  if (code === null) return "unknown"
+  return code === 0 ? "engine-exit" : "engine-crash"
+}
+
+export function requestedExit(record: PtyExitRecord): boolean {
+  return record.reason === "rove-update" || record.reason === "owner-stop" || record.reason === "rove-replace"
+}
 
 export const ENGINE_EXIT_BANNER = /Engine exited \(code (\d+)\)/
 
@@ -130,14 +143,16 @@ export function readPtyExitRecords(path = defaultPtyExitsPath()): Record<string,
 
 export function recordPtyExit(info: PtySessionEndInfo, path = defaultPtyExitsPath()): void {
   if (info.key.startsWith("::")) return
-  if (info.exit.code === 0 && info.exit.signal === null) return
-  const tail = plainTail(info.tail, info.cols)
+  if (!info.reason && info.exit.code === 0 && info.exit.signal === null) return
+  const tail = info.reason ? [] : plainTail(info.tail, info.cols)
+  const code = info.exit.code ?? engineExitCodeFromTail(tail)
   writeRecord(
-    info.key,
+    info.reason ? `${info.key}#closed` : info.key,
     {
       key: info.key,
       pid: info.pid,
-      code: info.exit.code ?? engineExitCodeFromTail(tail),
+      reason: info.reason ?? exitReason(code, info.exit.signal),
+      code,
       signal: info.exit.signal,
       at: info.exit.at,
       tail,
@@ -161,12 +176,14 @@ export interface EngineExitInfo {
 export function recordEngineExit(info: EngineExitInfo, path = defaultPtyExitsPath()): void {
   if (info.key.startsWith("::")) return
   const tail = plainTail(info.tail, info.cols)
+  const code = engineExitCodeFromTail(tail)
   writeRecord(
     `${info.key}#engine`,
     {
       key: info.key,
       pid: info.pid,
-      code: engineExitCodeFromTail(tail),
+      code,
+      reason: exitReason(code, null),
       signal: null,
       at: info.at,
       tail,

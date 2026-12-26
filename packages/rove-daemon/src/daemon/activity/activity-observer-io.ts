@@ -154,9 +154,11 @@ export function createActivityObserverIo(
   activity?: Pick<DaemonActivityRegistry, "recordEngineDeath">,
   ownerOf: PtyOwnerResolver = (taskId) => taskId,
   turns?: OpenTurns,
+  updating?: (taskId: string, tabId: string) => boolean,
 ): ActivityObserverIo {
   return {
-    onEngineExit({ key, vendor, pid }) {
+    onEngineExit({ key, vendor, pid, taskId, tabId }) {
+      if (updating?.(taskId, tabId)) return
       const pending = peekPtyTail(homeDir, key)
         .then((peeked) =>
           recordEngineExit({ key, vendor, pid, at: new Date().toISOString(), ...peeked }, defaultPtyExitsPath(homeDir)),
