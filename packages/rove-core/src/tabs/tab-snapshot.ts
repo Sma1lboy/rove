@@ -4,7 +4,7 @@ import { loadStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import { terminalTabsKey } from "@sma1lboy/rove-core/state/tabs-persistence.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { PtySessionExit } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
-import { type SharedTabs, type TabOp, diffTabs } from "@sma1lboy/rove-daemon/daemon/stores/tabs-ops.ts"
+import { type SharedTabs, type TabOp, diffTabs, rowUpdating } from "@sma1lboy/rove-daemon/daemon/stores/tabs-ops.ts"
 import { splitLeafPtyKey } from "./split-core.ts"
 import { type WireSplit, wireSplit } from "./split-wire.ts"
 import { type RewindRow, flippableRewinds, isReopening } from "./terminal-tab-shapes.ts"
@@ -39,6 +39,7 @@ export interface TaskTabRow {
   readonly autoTitle: string | null
   readonly alive: boolean | null
   readonly engineAlive: boolean | null
+  readonly updating?: true
   readonly exit: TabExit | null
   readonly unregistered?: true
   readonly sessionId?: string
@@ -243,6 +244,7 @@ export function joinTaskTabs(
       autoTitle: t.autoTitle ?? null,
       alive: isAlive,
       engineAlive: engineIsAlive,
+      ...(t.kind === "engine" && rowUpdating(t) && { updating: true as const }),
       exit: isAlive === false ? deadExit(key) : engineIsAlive === false ? engineExit(key) : null,
       ...(t.splitTree
         ? {

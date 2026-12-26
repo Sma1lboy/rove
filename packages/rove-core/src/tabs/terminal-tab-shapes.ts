@@ -52,6 +52,7 @@ export interface EngineTab extends TabBase {
   readonly initialPrompt?: string | null
   readonly rewinds?: readonly Rewind[]
   readonly reopening?: number
+  readonly updating?: boolean
   readonly ptyTask?: { readonly id: string; readonly worktree: string; readonly tabId?: string }
 }
 
