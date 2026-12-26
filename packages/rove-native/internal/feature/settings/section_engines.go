@@ -9,6 +9,7 @@ import (
 
 	"rove-native/internal/i18n"
 	"rove-native/internal/state"
+	"rove-native/internal/theme"
 )
 
 func init() {
@@ -27,6 +28,7 @@ func enginesSearch() []searchRow {
 		{id: "engines.integrations", labelKey: "settings.engines.integrationsTitle", hintKey: "settings.engines.integrationsHint", keywords: "hooks integrations install uninstall activity 钩子 接入 引擎"},
 		{id: "engines.skill", labelKey: "settings.engines.skillTitle", hintKey: "settings.engines.skillHint", keywords: "skill engines rove 技能 引擎"},
 		{id: "engines.permissionBypass", labelKey: "settings.engines.permissionBypass", hintKey: "settings.engines.permissionBypassHint", keywords: "permission bypass skip prompts 权限 跳过 确认"},
+		{id: "engines.absent", labelKey: "settings.engines.notInstalled", keywords: "missing install unavailable 未安装 不可用 安装 引擎"},
 		{id: "engines.profiles", labelKey: "settings.engines.profiles", hintKey: "settings.engines.profilesNone", keywords: "profiles engine account 配置档 登录"},
 	}
 }
@@ -62,15 +64,16 @@ func enginesView(app *state.App, m *model) {
 }
 
 func enginesStatus(app *state.App, es *engineState) {
+	sz := typeScale(app)
 	ui.Column().Style(s.Width(s.Fill), s.Gap(10)).Children(func() {
 		ui.Show(func() bool { return es.loaded.Get() == 0 }, func() {
 			ui.Text(tr("settings.loading")).Style(
-				s.FontSize(13),
+				s.FontSize(sz.Body),
 				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 			)
 		}, func() {
 			ui.Text(func() string { return tf("settings.engines.loadFailed", "error", es.err.Get()) }).Style(
-				s.FontSize(13), s.Wrap(true),
+				s.FontSize(sz.Body), s.Wrap(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Error }),
 			)
 			settingButton(app, "engines-retry", tr("settings.retry"), false, nil, func() {
@@ -83,6 +86,7 @@ func enginesStatus(app *state.App, es *engineState) {
 }
 
 func enginesBody(app *state.App, m *model, es *engineState) {
+	sz := typeScale(app)
 	engineEditDialog(app, es)
 	listed := func() []engineInfo {
 		var out []engineInfo
@@ -112,7 +116,7 @@ func enginesBody(app *state.App, m *model, es *engineState) {
 			ui.Show(func() bool { return len(listed()) == 0 }, func() {
 				ui.Row().Style(s.Width(s.Fill), s.Padding(12, 14)).Children(func() {
 					ui.Text(tr("settings.engines.empty")).Style(
-						s.FontSize(12),
+						s.FontSize(sz.Meta),
 						s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 					)
 				})
@@ -125,21 +129,75 @@ func enginesBody(app *state.App, m *model, es *engineState) {
 		ui.Text(func() string {
 			return i18n.T("settings.engines.hint") + i18n.T("settings.engines.orderHint")
 		}).Style(
-			s.FontSize(11.5), s.PaddingLeft(14), s.Wrap(true),
+			s.FontSize(sz.Meta), s.PaddingLeft(14), s.Wrap(true),
 			s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 		)
 	})
 	registerRowRef(app, "engines.list", &listCol)
 
+	checkHighlight := func(v string) {
+		id, ok := strings.CutPrefix(v, "engines.item:")
+		if !ok {
+			return
+		}
+		for _, e := range es.data.Peek().Engines {
+			if e.ID == id && !e.listed() {
+				es.absentOpen.Set(true)
+				return
+			}
+		}
+	}
+	checkHighlight(m.highlight.Peek())
+	ui.Watch(func() string { return m.highlight.Get() }, func(v, _ string) { checkHighlight(v) })
+
 	ui.Show(func() bool { return len(absent()) > 0 }, func() {
-		settingGroupTitle(app, func() string {
-			return tf("settings.engines.notInstalledCount", "count", strconv.Itoa(len(absent())))
-		}, func() {
-			ui.For(absent, func(e engineInfo) string { return e.ID }, func(e engineInfo) {
-				withDivider(app, func() bool { return absent()[0].ID == e.ID }, func() {
-					engineAbsentRow(app, es, e)
+		ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
+			headHovered := ui.NewSignal(false)
+			head := ui.Row().Style(
+				s.Width(s.Fill), s.MinHeight(28), s.Padding(0, 14), s.Gap(6), s.Align(s.Center),
+				s.Cursor(s.CursorPointer), s.Radius(6),
+				s.Background(func() s.Color {
+					if headHovered.Get() {
+						return app.Palette.Get().Hover
+					}
+					return s.Transparent
+				}),
+			).OnHover(headHovered.Set).OnClick(func() {
+				es.absentOpen.Set(!es.absentOpen.Peek())
+			}).Key("engines-absent-toggle").Role(ui.RoleButton).
+				Label(func() string {
+					return tf("settings.engines.notInstalledCount", "count", strconv.Itoa(len(absent())))
+				}).Expanded(func() bool { return es.absentOpen.Get() }).Children(func() {
+				ui.Dynamic(func() {
+					iconName := "chevron-right"
+					if es.absentOpen.Get() {
+						iconName = "chevron-down"
+					}
+					navIcon(iconName).Style(
+						s.Width(14), s.Height(14), s.Shrink(0),
+						s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+					)
 				})
+				ui.Text(func() string {
+					return tf("settings.engines.notInstalledCount", "count", strconv.Itoa(len(absent())))
+				}).Style(
+					s.FontSize(sz.Meta), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+				)
 			})
+			registerRowRef(app, "engines.absent", &head)
+			ui.Show(func() bool { return es.absentOpen.Get() }, func() {
+				ui.Column().Style(
+					s.Width(s.Fill), s.Radius(10), s.Overflow(s.Clip),
+					s.Background(func() s.Color { return app.Palette.Get().Surface }),
+					s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
+				).Children(func() {
+					ui.For(absent, func(e engineInfo) string { return e.ID }, func(e engineInfo) {
+						withDivider(app, func() bool { return absent()[0].ID == e.ID }, func() {
+							engineAbsentRow(app, es, e)
+						})
+					})
+				})
+			}, func() {})
 		})
 	}, func() {})
 
@@ -178,7 +236,7 @@ func enginesBody(app *state.App, m *model, es *engineState) {
 			}, func() {
 				ui.Show(func() bool { return len(skillable()) > 0 }, func() {
 					ui.Text(tr("settings.engines.upToDate")).Style(
-						s.FontSize(12),
+						s.FontSize(sz.Meta),
 						s.TextColor(func() s.Color { return app.Palette.Get().Success }),
 					)
 				}, func() {})
@@ -205,7 +263,7 @@ func enginesBody(app *state.App, m *model, es *engineState) {
 						})
 					}, func() {
 						ui.Text(tr("settings.engines.integrationsUpToDate")).Style(
-							s.FontSize(12),
+							s.FontSize(sz.Meta),
 							s.TextColor(func() s.Color { return app.Palette.Get().Success }),
 						)
 					})
@@ -262,6 +320,7 @@ func onDiskHooks(es *engineState) int {
 }
 
 func engineRow(app *state.App, es *engineState, e engineInfo, listed func() []engineInfo) {
+	sz := typeScale(app)
 	pos := func() int {
 		for i, it := range listed() {
 			if it.ID == e.ID {
@@ -323,57 +382,60 @@ func engineRow(app *state.App, es *engineState, e engineInfo, listed func() []en
 			}).Key("engine-open:" + e.ID).Role(ui.RoleButton).Label(func() string { return e.Name }).
 				Expanded(expanded)
 			btn.Children(func() {
-				ui.Column().Style(s.Width(s.Fill), s.MinWidth(0), s.Gap(2)).Children(func() {
-					ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(6)).Children(func() {
-						ui.Text(e.Name).Style(
-							s.FontSize(13), s.FontWeight(s.Medium), s.SingleLine(true),
-							s.TextColor(func() s.Color {
-								p := app.Palette.Get()
-								if e.Enabled {
-									return p.Ink
-								}
-								return p.Muted
-							}),
-						)
-						if e.RenamedFrom != nil && *e.RenamedFrom != "" {
-							old := *e.RenamedFrom
-							ui.Text(func() string { return tf("settings.engines.renamedFrom", "name", old) }).Style(
-								s.FontSize(11), s.SingleLine(true),
-								s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+				ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(10)).Children(func() {
+					engineIconView(app, es, e, 28)
+					ui.Column().Style(s.Width(s.Fill), s.MinWidth(0), s.Gap(2)).Children(func() {
+						ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(6)).Children(func() {
+							ui.Text(e.Name).Style(
+								s.FontSize(sz.Body), s.FontWeight(s.Medium), s.SingleLine(true),
+								s.TextColor(func() s.Color {
+									p := app.Palette.Get()
+									if e.Enabled {
+										return p.Ink
+									}
+									return p.Muted
+								}),
 							)
-						} else if e.Custom {
-							ui.Text(tr("settings.engines.customTag")).Style(
-								s.FontSize(11), s.SingleLine(true),
-								s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
-							)
-						}
-						ui.Show(func() bool { return e.IsDefault }, func() {
-							ui.Box().Style(
-								s.Padding(1, 6), s.Radius(8),
-								s.Background(func() s.Color { return app.Palette.Get().Accent }),
-							).Children(func() {
-								ui.Text(tr("settings.engines.defaultMark")).Style(
-									s.FontSize(10.5), s.FontWeight(s.Medium),
-									s.TextColor(func() s.Color { return app.Palette.Get().Paper }),
+							if e.RenamedFrom != nil && *e.RenamedFrom != "" {
+								old := *e.RenamedFrom
+								ui.Text(func() string { return tf("settings.engines.renamedFrom", "name", old) }).Style(
+									s.FontSize(sz.Meta), s.SingleLine(true),
+									s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 								)
-							})
-						}, func() {})
-					})
-					key, tone := engineHealthOf(e)
-					ui.Row().Style(s.Align(s.Center), s.Gap(5)).Children(func() {
-						ui.Box().Style(
-							s.Width(6), s.Height(6), s.Radius(3),
-							s.Background(func() s.Color { return toneColor(app, tone) }),
-						)
-						ui.Text(func() string { return i18n.T(key) }).Style(
-							s.FontSize(11.5), s.SingleLine(true),
-							s.TextColor(func() s.Color {
-								if tone == toneError {
-									return app.Palette.Get().Error
-								}
-								return app.Palette.Get().Muted
-							}),
-						)
+							} else if e.Custom {
+								ui.Text(tr("settings.engines.customTag")).Style(
+									s.FontSize(sz.Meta), s.SingleLine(true),
+									s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+								)
+							}
+							ui.Show(func() bool { return e.IsDefault }, func() {
+								ui.Box().Style(
+									s.Padding(1, 6), s.Radius(8),
+									s.Background(func() s.Color { return app.Palette.Get().Accent }),
+								).Children(func() {
+									ui.Text(tr("settings.engines.defaultMark")).Style(
+										s.FontSize(sz.Meta), s.FontWeight(s.Medium),
+										s.TextColor(func() s.Color { return app.Palette.Get().Paper }),
+									)
+								})
+							}, func() {})
+						})
+						key, tone := engineHealthOf(e)
+						ui.Row().Style(s.Align(s.Center), s.Gap(5)).Children(func() {
+							ui.Box().Style(
+								s.Width(6), s.Height(6), s.Radius(3),
+								s.Background(func() s.Color { return toneColor(app, tone) }),
+							)
+							ui.Text(func() string { return i18n.T(key) }).Style(
+								s.FontSize(sz.Meta), s.SingleLine(true),
+								s.TextColor(func() s.Color {
+									if tone == toneError {
+										return app.Palette.Get().Error
+									}
+									return app.Palette.Get().Muted
+								}),
+							)
+						})
 					})
 				})
 			})
@@ -419,6 +481,7 @@ func toneColor(app *state.App, tone engineTone) s.Color {
 }
 
 func engineDetail(app *state.App, es *engineState, e engineInfo) {
+	sz := typeScale(app)
 	ui.Column().Style(s.Width(s.Fill), s.Padding(0, 0, 14, 0), s.Gap(0)).Children(func() {
 		rowDivider(app)
 		ui.Column().Style(s.Width(s.Fill), s.Padding(8, 64, 0, 14), s.Gap(0)).Children(func() {
@@ -502,7 +565,7 @@ func engineDetail(app *state.App, es *engineState, e engineInfo) {
 					prof := p
 					ui.Row().Style(s.Width(s.Fill), s.Padding(0, 0, 4, 96), s.Align(s.Center), s.Gap(6)).Children(func() {
 						ui.Text(func() string { return prof.Name }).Style(
-							s.Font("monospace"), s.FontSize(11.5),
+							s.Font(theme.MonoFont), s.FontSize(sz.Mono),
 							s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 						)
 						smallIconButton(app, "engine-profile-remove:"+e.ID+":"+prof.Name, "close",
@@ -534,13 +597,14 @@ func engineDetail(app *state.App, es *engineState, e engineInfo) {
 }
 
 func factRow(app *state.App, labelKey string, value func() string, extra func()) {
+	sz := typeScale(app)
 	ui.Row().Style(s.Width(s.Fill), s.MinHeight(30), s.Align(s.Center), s.Gap(12), s.PaddingY(4)).Children(func() {
 		ui.Text(tr(labelKey)).Style(
-			s.FontSize(11.5), s.Width(84), s.Shrink(0),
+			s.FontSize(sz.Meta), s.Width(84), s.Shrink(0),
 			s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 		)
 		ui.Text(value).Style(
-			s.FontSize(12), s.Grow(1), s.MinWidth(0), s.Wrap(true),
+			s.FontSize(sz.Meta), s.Grow(1), s.MinWidth(0), s.Wrap(true),
 			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 		)
 		if extra != nil {
@@ -562,6 +626,7 @@ func mutedLinkButton(app *state.App, key string, label func() string, onClick fu
 }
 
 func linkButtonColor(app *state.App, key string, label func() string, fg func() s.Color, onClick func()) ui.Element {
+	sz := typeScale(app)
 	hovered := ui.NewSignal(false)
 	return ui.Row().Style(
 		s.Height(22), s.Padding(0), s.Radius(5), s.Align(s.Center), s.Cursor(s.CursorPointer),
@@ -573,23 +638,25 @@ func linkButtonColor(app *state.App, key string, label func() string, fg func() 
 		}),
 	).OnHover(hovered.Set).OnClick(onClick).Key(key).Role(ui.RoleButton).Label(label).Children(func() {
 		ui.Text(label).Style(
-			s.FontSize(11.5), s.FontWeight(s.Medium), s.SingleLine(true),
+			s.FontSize(sz.Meta), s.FontWeight(s.Medium), s.SingleLine(true),
 			s.TextColor(fg),
 		)
 	})
 }
 
 func engineAbsentRow(app *state.App, es *engineState, e engineInfo) {
+	sz := typeScale(app)
 	row := ui.Row().Style(s.Width(s.Fill), s.Padding(10, 14), s.Gap(12), s.Align(s.Center)).Children(func() {
+		engineIconView(app, es, e, 28)
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
 			ui.Text(e.Name).Style(
-				s.FontSize(13), s.FontWeight(s.Medium), s.SingleLine(true),
+				s.FontSize(sz.Body), s.FontWeight(s.Medium), s.SingleLine(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 			)
 			if e.Install != nil && *e.Install != "" {
 				cmd := *e.Install
 				ui.Text(func() string { return cmd }).Style(
-					s.Font("monospace"), s.FontSize(11.5), s.SingleLine(true),
+					s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.SingleLine(true),
 					s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 				)
 			}
@@ -604,7 +671,54 @@ func engineAbsentRow(app *state.App, es *engineState, e engineInfo) {
 	registerRowRef(app, "engines.item:"+e.ID, &row)
 }
 
+func engineIconView(app *state.App, es *engineState, e engineInfo, size float32) {
+	sz := typeScale(app)
+	ui.Dynamic(func() {
+		icon, ok := es.iconSet.Get()[e.ID]
+		if ok && icon.Img != nil {
+			img := icon.Img
+			ui.Image(func() ui.ImageSource { return img }).Fit(ui.Contain).Style(
+				s.Width(size), s.Height(size), s.NoShrink(true),
+				s.Opacity(iconOpacity(e.Enabled)),
+			)
+			return
+		}
+		if ok && icon.SVG != nil {
+			ui.Image(icon.SVG).Fit(ui.Contain).Style(
+				s.Width(size), s.Height(size), s.NoShrink(true),
+				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+				s.Opacity(iconOpacity(e.Enabled)),
+			)
+			return
+		}
+		seed := strings.TrimSpace(e.Name)
+		letter := "?"
+		if seed != "" {
+			letter = strings.ToUpper(string([]rune(seed)[0]))
+		}
+		ui.Box().Style(
+			s.Width(size), s.Height(size), s.Radius(size*0.22), s.BorderWidth(1.6),
+			s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true),
+			s.BorderColor(func() s.Color { return app.Palette.Get().Muted }),
+			s.Opacity(iconOpacity(e.Enabled)),
+		).Children(func() {
+			ui.Text(letter).Style(
+				s.Font(theme.MonoFont), s.FontSize(sz.Meta), s.FontWeight(s.Bold),
+				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+			)
+		})
+	})
+}
+
+func iconOpacity(enabled bool) float32 {
+	if enabled {
+		return 1
+	}
+	return 0.55
+}
+
 func engineEditDialog(app *state.App, es *engineState) {
+	sz := typeScale(app)
 	ui.Dialog(es.editOpen, func(panel ui.Element) {
 		panel.Style(
 			s.Width(420), s.MaxWidth(s.Percent(100)), s.Padding(20), s.Gap(12), s.Radius(12),
@@ -634,7 +748,7 @@ func engineEditDialog(app *state.App, es *engineState) {
 			return ""
 		}
 		ui.Text(title).Style(
-			s.FontSize(15), s.FontWeight(s.Semibold), s.SingleLine(true),
+			s.FontSize(sz.Title), s.FontWeight(s.Semibold), s.SingleLine(true),
 			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 		)
 		input := ui.TextInput(es.editText)
@@ -645,7 +759,7 @@ func engineEditDialog(app *state.App, es *engineState) {
 		input.Focus()
 		ui.Show(func() bool { return es.editErr.Get() != "" }, func() {
 			ui.Text(func() string { return es.editErr.Get() }).Style(
-				s.FontSize(12), s.Wrap(true),
+				s.FontSize(sz.Meta), s.Wrap(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Error }),
 			)
 		}, func() {})

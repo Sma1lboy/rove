@@ -22,6 +22,17 @@ func TestResyncTasksAndPrefsDoNotBlockEachOther(t *testing.T) {
 			return
 		}
 		defer conn.Close()
+		var pendingTasks []int64
+		prefsAttempted := false
+		replyTasks := func() {
+			for _, id := range pendingTasks {
+				conn.WriteJSON(map[string]any{"id": id, "ok": true, "result": map[string]any{
+					"rev":   1,
+					"tasks": []map[string]any{{"id": "t1", "title": "One", "label": "One"}},
+				}})
+			}
+			pendingTasks = nil
+		}
 		for {
 			_, data, err := conn.ReadMessage()
 			if err != nil {
@@ -43,6 +54,8 @@ func TestResyncTasksAndPrefsDoNotBlockEachOther(t *testing.T) {
 			case "prefs.get":
 				if prefsCalls.Add(1) == 1 {
 					conn.WriteJSON(map[string]any{"id": req.ID, "ok": false, "error": map[string]any{"code": "BOOM", "message": "prefs failed"}})
+					prefsAttempted = true
+					replyTasks()
 					continue
 				}
 				conn.WriteJSON(map[string]any{"id": req.ID, "ok": true, "result": map[string]any{
@@ -50,6 +63,11 @@ func TestResyncTasksAndPrefsDoNotBlockEachOther(t *testing.T) {
 					"themes": []any{},
 				}})
 			case "tasks.subscribe":
+				if !prefsAttempted {
+					pendingTasks = append(pendingTasks, req.ID)
+					continue
+				}
+				replyTasks()
 				conn.WriteJSON(map[string]any{"id": req.ID, "ok": true, "result": map[string]any{
 					"rev":   1,
 					"tasks": []map[string]any{{"id": "t1", "title": "One", "label": "One"}},

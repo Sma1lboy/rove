@@ -1,6 +1,7 @@
 package settings
 
 import (
+	"encoding/json"
 	"runtime"
 	"testing"
 
@@ -38,6 +39,26 @@ func TestSearchJumpHighlightsAndScrollsToRow(t *testing.T) {
 	}
 }
 
+func TestApplySideEffectsPreservesUIFontSize(t *testing.T) {
+	app, m := testModel(t)
+	withSize := snap{values: map[string]json.RawMessage{
+		"locale":     json.RawMessage(`"zh"`),
+		"themeMode":  json.RawMessage(`"dark"`),
+		"uiFontSize": json.RawMessage(`16`),
+	}}
+	m.applySideEffects(withSize)
+	if got := app.Prefs.Peek().UIFontSize; got != 16 {
+		t.Fatalf("uiFontSize after applySideEffects = %v, want 16", got)
+	}
+	m.applySideEffects(snap{values: map[string]json.RawMessage{
+		"locale":    json.RawMessage(`"zh"`),
+		"themeMode": json.RawMessage(`"dark"`),
+	}})
+	if got := app.Prefs.Peek().UIFontSize; got != 16 {
+		t.Fatalf("uiFontSize lost on snapshot without uiFontSize = %v, want 16", got)
+	}
+}
+
 func TestAppearanceAndGeneralExposeParityControls(t *testing.T) {
 	app, m := testModel(t)
 	tt := ui.NewTester(testerView(app), 1000, 900)
@@ -72,10 +93,29 @@ func TestEnginesIntegrationsInstallAndAbsentRow(t *testing.T) {
 	m.section.Set("engines")
 	tt := ui.NewTester(testerView(app), 1000, 900)
 	tt.Frame()
-	for _, want := range []string{"引擎接入", "已安装 1/2", "安装缺失的（1）", "全部移除（1）", "Gemini CLI", "安装", "跳过权限确认"} {
+	for _, want := range []string{"引擎接入", "已安装 1/2", "安装缺失的（1）", "全部移除（1）", "不可用的引擎（1）", "跳过权限确认"} {
 		if !tt.HasText(want) {
 			t.Fatalf("engines page missing %q: %q", want, tt.Texts())
 		}
+	}
+	if tt.HasText("Gemini CLI") {
+		t.Fatalf("unavailable engines should be collapsed by default: %q", tt.Texts())
+	}
+	if err := tt.Click("不可用的引擎（1）"); err != nil {
+		t.Fatalf("expand unavailable engines: %v", err)
+	}
+	tt.Frame()
+	for _, want := range []string{"Gemini CLI", "安装"} {
+		if !tt.HasText(want) {
+			t.Fatalf("expanded unavailable engines missing %q: %q", want, tt.Texts())
+		}
+	}
+	if err := tt.Click("不可用的引擎（1）"); err != nil {
+		t.Fatalf("collapse unavailable engines: %v", err)
+	}
+	tt.Frame()
+	if tt.HasText("Gemini CLI") {
+		t.Fatalf("unavailable engines should collapse on toggle: %q", tt.Texts())
 	}
 	es.expanded.Set("custom")
 	tt.Frame()
@@ -86,6 +126,16 @@ func TestEnginesIntegrationsInstallAndAbsentRow(t *testing.T) {
 	tt.Frame()
 	if !tt.HasText("Gemini") {
 		t.Fatalf("engine search result missing: %q", tt.Texts())
+	}
+	if err := tt.Click("Gemini CLI"); err != nil {
+		t.Fatalf("jump to absent engine: %v", err)
+	}
+	for i := 0; i < 3; i++ {
+		tt.Frame()
+		runtime.Gosched()
+	}
+	if !tt.HasText("Gemini CLI") {
+		t.Fatalf("absent engine target should auto-expand: %q", tt.Texts())
 	}
 }
 

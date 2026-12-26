@@ -7,12 +7,17 @@ import (
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
 	"rove-native/internal/state"
+	"rove-native/internal/theme"
 )
+
+func typeScale(app *state.App) theme.TypeScale {
+	return theme.Type(func() float64 { return app.Prefs.Get().UIFontSize })
+}
 
 func Register(r *feature.Registry) {
 	r.AddPage(feature.Page{
 		ID:    "settings",
-		Title: tr("settings.title"),
+		Title: func() string { return i18n.Peek("settings.title") },
 		Icon:  "settings",
 		View:  View,
 	})
@@ -54,6 +59,7 @@ func View(app *state.App, r *feature.Registry) {
 }
 
 func rail(app *state.App, m *model, topInset func() float32) {
+	sz := typeScale(app)
 	ui.Column().Style(
 		s.Width(280), s.Height(s.Fill), s.MinHeight(0), s.PaddingTop(topInset),
 		s.Background(func() s.Color { return app.Palette.Get().Sidebar }),
@@ -95,7 +101,7 @@ func rail(app *state.App, m *model, topInset func() float32) {
 						return
 					}
 					ui.Text(tr(group.labelKey)).Style(
-						s.FontSize(11), s.FontWeight(s.Medium), s.Padding(0, 8, 4, 8),
+						s.FontSize(sz.Meta), s.FontWeight(s.Medium), s.Padding(0, 8, 4, 8),
 						s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 					)
 					for _, id := range secs {
@@ -108,6 +114,7 @@ func rail(app *state.App, m *model, topInset func() float32) {
 }
 
 func backRow(app *state.App, m *model) {
+	sz := typeScale(app)
 	hovered := ui.NewSignal(false)
 	ui.Row().Style(
 		s.Width(s.Fill), s.Height(42), s.Padding(0, 12), s.Gap(6), s.Align(s.Center),
@@ -125,13 +132,14 @@ func backRow(app *state.App, m *model) {
 			s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 		)
 		ui.Text(tr("settings.back")).Style(
-			s.FontSize(13), s.FontWeight(s.Medium), s.Grow(1), s.SingleLine(true),
+			s.FontSize(sz.Body), s.FontWeight(s.Medium), s.Grow(1), s.SingleLine(true),
 			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 		)
 	})
 }
 
 func navRow(app *state.App, m *model, id string) {
+	sz := typeScale(app)
 	hovered := ui.NewSignal(false)
 	active := func() bool { return !m.searching() && m.section.Get() == id }
 	iconName := registered[id].icon
@@ -163,7 +171,7 @@ func navRow(app *state.App, m *model, id string) {
 			}),
 		)
 		ui.Text(tr("settings.section."+id)).Style(
-			s.FontSize(13), s.Grow(1), s.SingleLine(true),
+			s.FontSize(sz.Body), s.Grow(1), s.SingleLine(true),
 			s.TextColor(func() s.Color {
 				pal := app.Palette.Get()
 				if active() || hovered.Get() {
@@ -193,6 +201,7 @@ func content(app *state.App, m *model) {
 }
 
 func sectionPane(app *state.App, m *model) {
+	sz := typeScale(app)
 	ui.DynamicOn(func() string { return m.section.Get() }, func(id string) {
 		def := registered[id]
 		if def == nil {
@@ -207,11 +216,11 @@ func sectionPane(app *state.App, m *model) {
 				).Children(func() {
 					ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
 						ui.Text(tr("settings.section."+id)).Style(
-							s.FontSize(24), s.FontWeight(s.Semibold), s.SingleLine(true),
+							s.FontSize(sz.Display), s.FontWeight(s.Semibold), s.SingleLine(true),
 							s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 						)
 						ui.Text(tr("settings.desc."+id)).Style(
-							s.FontSize(13), s.Wrap(true),
+							s.FontSize(sz.Body), s.Wrap(true),
 							s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 						)
 					})
@@ -223,18 +232,19 @@ func sectionPane(app *state.App, m *model) {
 }
 
 func statusPane(app *state.App, m *model) {
+	sz := typeScale(app)
 	ui.Column().Style(
 		s.Grow(1), s.Width(s.Fill), s.Align(s.Center), s.Justify(s.Center),
 		s.Gap(12), s.Padding(32),
 	).Children(func() {
 		ui.Show(func() bool { return m.loaded.Get() == 0 }, func() {
 			ui.Text(tr("settings.loading")).Style(
-				s.FontSize(13),
+				s.FontSize(sz.Body),
 				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 			)
 		}, func() {
 			ui.Text(func() string { return tf("settings.loadFailed", "error", m.err.Get()) }).Style(
-				s.FontSize(13), s.Wrap(true), s.TextAlign(s.Center),
+				s.FontSize(sz.Body), s.Wrap(true), s.TextAlign(s.Center),
 				s.TextColor(func() s.Color { return app.Palette.Get().Error }),
 			)
 			settingButton(app, "settings-retry", tr("settings.retry"), false, nil, func() {
@@ -247,6 +257,7 @@ func statusPane(app *state.App, m *model) {
 }
 
 func searchResults(app *state.App, m *model) {
+	sz := typeScale(app)
 	ui.ScrollView().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
 		ui.Row().Style(s.Width(s.Fill), s.Align(s.Start)).Children(func() {
 			ui.Column().Style(
@@ -255,7 +266,7 @@ func searchResults(app *state.App, m *model) {
 				hits := func() []searchHit { return m.searchHits() }
 				ui.Show(func() bool { return len(hits()) == 0 }, func() {
 					ui.Text(tr("settings.searchEmpty")).Style(
-						s.FontSize(13), s.Padding(12, 10),
+						s.FontSize(sz.Body), s.Padding(12, 10),
 						s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 					)
 				}, func() {
@@ -269,6 +280,7 @@ func searchResults(app *state.App, m *model) {
 }
 
 func searchResultRow(app *state.App, m *model, h searchHit) {
+	sz := typeScale(app)
 	hovered := ui.NewSignal(false)
 	label := func() string {
 		if h.labelText != "" {
@@ -291,7 +303,7 @@ func searchResultRow(app *state.App, m *model, h searchHit) {
 		Label(label).Children(func() {
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
 			ui.Text(label).Style(
-				s.FontSize(13), s.FontWeight(s.Medium), s.SingleLine(true),
+				s.FontSize(sz.Body), s.FontWeight(s.Medium), s.SingleLine(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 			)
 			if h.hasHint {
@@ -301,13 +313,13 @@ func searchResultRow(app *state.App, m *model, h searchHit) {
 					}
 					return h.hintText
 				}).Style(
-					s.FontSize(11.5), s.SingleLine(true),
+					s.FontSize(sz.Meta), s.SingleLine(true),
 					s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 				)
 			}
 		})
 		ui.Text(tr("settings.section."+h.section)).Style(
-			s.Font("monospace"), s.FontSize(11), s.Shrink(0),
+			s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.Shrink(0),
 			s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 		)
 	})

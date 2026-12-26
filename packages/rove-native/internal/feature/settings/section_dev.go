@@ -101,6 +101,7 @@ func (ds *devState) run(op, okMsg string) {
 }
 
 func devView(app *state.App, m *model) {
+	sz := typeScale(app)
 	ds := devFor(m)
 	if c := ui.Current(); c != nil {
 		ds.ctx = c
@@ -153,7 +154,7 @@ func devView(app *state.App, m *model) {
 					}
 					return ""
 				}).Style(
-					s.FontSize(11.5),
+					s.FontSize(sz.Meta),
 					s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 				)
 				ui.Show(func() bool { return !ds.asked.Get() }, func() {
@@ -182,7 +183,7 @@ func devView(app *state.App, m *model) {
 					ui.Show(func() bool { return len(rows()) == 0 }, func() {
 						ui.Row().Style(s.Width(s.Fill), s.Padding(10, 14)).Children(func() {
 							ui.Text(tr("settings.dev.takesEmpty")).Style(
-								s.FontSize(12),
+								s.FontSize(sz.Meta),
 								s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 							)
 						})
@@ -208,7 +209,7 @@ func devView(app *state.App, m *model) {
 
 	ui.Show(func() bool { return ds.err.Get() != "" }, func() {
 		ui.Text(func() string { return ds.err.Get() }).Style(
-			s.FontSize(12), s.Wrap(true),
+			s.FontSize(sz.Meta), s.Wrap(true),
 			s.TextColor(func() s.Color { return app.Palette.Get().Error }),
 		)
 	}, func() {})
@@ -220,6 +221,7 @@ type indexedTake struct {
 }
 
 func takeRow(app *state.App, t voiceTake) {
+	sz := typeScale(app)
 	summary := func() string {
 		if t.Error != "" {
 			return tf("settings.dev.takesFailed", "error", t.Error)
@@ -244,11 +246,11 @@ func takeRow(app *state.App, t voiceTake) {
 	}
 	ui.Row().Style(s.Width(s.Fill), s.Padding(8, 14), s.Gap(10), s.Align(s.Center)).Children(func() {
 		ui.Text(summary).Style(
-			s.FontSize(12), s.Grow(1), s.MinWidth(0), s.SingleLine(true),
+			s.FontSize(sz.Meta), s.Grow(1), s.MinWidth(0), s.SingleLine(true),
 			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 		)
 		ui.Text(meta).Style(
-			s.FontSize(11), s.Shrink(0),
+			s.FontSize(sz.Meta), s.Shrink(0),
 			s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 		)
 	})

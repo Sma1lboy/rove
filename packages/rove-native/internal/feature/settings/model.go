@@ -314,12 +314,20 @@ func (m *model) applySideEffects(s snap) {
 	m.app.Palettes.Set(pals)
 	mode := s.str("themeMode", "auto")
 	loc := s.str("locale", "")
+	uiSize := m.app.Prefs.Peek().UIFontSize
+	if v := s.num("uiFontSize", 0); v > 0 {
+		uiSize = v
+	}
+	if uiSize <= 0 {
+		uiSize = 14
+	}
 	m.app.Prefs.Set(state.Prefs{
 		Locale:      loc,
 		ThemeMode:   mode,
 		ThemeLight:  s.str("themeLight", ""),
 		ThemeDark:   s.str("themeDark", ""),
 		FocusAccent: accent,
+		UIFontSize:  uiSize,
 	})
 	if loc != "" {
 		norm := i18n.Normalize(loc)

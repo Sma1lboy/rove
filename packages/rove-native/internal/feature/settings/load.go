@@ -111,15 +111,16 @@ func loadStateFor[T any](m *model, key, op string, args map[string]any) *loader[
 }
 
 func loaderStatus[T any](app *state.App, l *loader[T], key, errKey string, retry func()) {
+	sz := typeScale(app)
 	ui.Column().Style(s.Width(s.Fill), s.Gap(10)).Children(func() {
 		ui.Show(func() bool { return l.loaded.Get() == 0 }, func() {
 			ui.Text(tr("settings.loading")).Style(
-				s.FontSize(13),
+				s.FontSize(sz.Body),
 				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 			)
 		}, func() {
 			ui.Text(func() string { return tf(errKey, "error", l.err.Get()) }).Style(
-				s.FontSize(13), s.Wrap(true),
+				s.FontSize(sz.Body), s.Wrap(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Error }),
 			)
 			settingButton(app, key+":retry", tr("settings.retry"), false, nil, retry)

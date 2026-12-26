@@ -11,6 +11,7 @@ import (
 
 	"rove-native/internal/i18n"
 	"rove-native/internal/state"
+	"rove-native/internal/theme"
 )
 
 func init() {
@@ -128,6 +129,7 @@ func (st *feedbackState) submit() {
 }
 
 func feedbackView(app *state.App, m *model) {
+	sz := typeScale(app)
 	st := feedbackFor(m)
 	if c := ui.Current(); c != nil {
 		st.ctx = c
@@ -170,7 +172,7 @@ func feedbackView(app *state.App, m *model) {
 						}
 						return tf("settings.feedback.notFiled", "hint", r.Hint)
 					}).Style(
-						s.FontSize(12), s.Wrap(true),
+						s.FontSize(sz.Meta), s.Wrap(true),
 						s.TextColor(func() s.Color {
 							p := app.Palette.Get()
 							if st.result.Get().Filed {
@@ -181,7 +183,7 @@ func feedbackView(app *state.App, m *model) {
 					)
 					ui.Show(func() bool { return st.result.Get().URL != "" }, func() {
 						ui.Text(func() string { return st.result.Get().URL }).Style(
-							s.Font("monospace"), s.FontSize(11.5), s.Wrap(true),
+							s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.Wrap(true),
 							s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 						)
 					}, func() {})
@@ -189,16 +191,16 @@ func feedbackView(app *state.App, m *model) {
 			}, func() {})
 			ui.Show(func() bool { return st.err.Get() != "" }, func() {
 				ui.Text(func() string { return st.err.Get() }).Style(
-					s.FontSize(12), s.Wrap(true),
+					s.FontSize(sz.Meta), s.Wrap(true),
 					s.TextColor(func() s.Color { return app.Palette.Get().Error }),
 				)
 			}, func() {})
 			ui.Text(tr("settings.feedback.note")).Style(
-				s.FontSize(11.5), s.Wrap(true),
+				s.FontSize(sz.Meta), s.Wrap(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 			)
 			ui.Text(tr("settings.feedback.draftNote")).Style(
-				s.FontSize(11.5), s.Wrap(true),
+				s.FontSize(sz.Meta), s.Wrap(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 			)
 		})

@@ -11,6 +11,7 @@ import (
 	"rove-native/internal/bridge"
 	"rove-native/internal/i18n"
 	"rove-native/internal/state"
+	"rove-native/internal/theme"
 )
 
 func init() {
@@ -178,6 +179,7 @@ func (st *aboutState) checkUpdates(m *model) {
 }
 
 func aboutView(app *state.App, m *model) {
+	sz := typeScale(app)
 	st := aboutFor(m)
 	if c := ui.Current(); c != nil {
 		st.ctx = c
@@ -227,7 +229,7 @@ func aboutView(app *state.App, m *model) {
 					}
 					return "—"
 				}).Style(
-					s.Font("monospace"), s.FontSize(12),
+					s.Font(theme.MonoFont), s.FontSize(sz.Mono),
 					s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 				)
 			})
@@ -248,7 +250,7 @@ func aboutView(app *state.App, m *model) {
 						}
 						return *d.DaemonVersion
 					}).Style(
-						s.Font("monospace"), s.FontSize(12),
+						s.Font(theme.MonoFont), s.FontSize(sz.Mono),
 						s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 					)
 				})
@@ -266,7 +268,7 @@ func aboutView(app *state.App, m *model) {
 					}
 					return "—"
 				}).Style(
-					s.Font("monospace"), s.FontSize(12),
+					s.Font(theme.MonoFont), s.FontSize(sz.Mono),
 					s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 				)
 			})
@@ -298,7 +300,7 @@ func aboutView(app *state.App, m *model) {
 		)
 		ui.Show(func() bool { return st.checkMsg.Get() != "" }, func() {
 			ui.Text(func() string { return st.checkMsg.Get() }).Style(
-				s.FontSize(11.5), s.Padding(0, 14), s.Wrap(true),
+				s.FontSize(sz.Meta), s.Padding(0, 14), s.Wrap(true),
 				s.TextColor(func() s.Color {
 					p := app.Palette.Get()
 					switch st.checkTone.Get() {

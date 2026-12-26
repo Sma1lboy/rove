@@ -9,6 +9,7 @@ import (
 
 	"rove-native/internal/i18n"
 	"rove-native/internal/state"
+	"rove-native/internal/theme"
 )
 
 func init() {
@@ -69,15 +70,16 @@ func keysView(app *state.App, m *model) {
 }
 
 func keysStatus(app *state.App, k *keysState) {
+	sz := typeScale(app)
 	ui.Column().Style(s.Width(s.Fill), s.Gap(10)).Children(func() {
 		ui.Show(func() bool { return k.loaded.Get() == 0 }, func() {
 			ui.Text(tr("settings.loading")).Style(
-				s.FontSize(13),
+				s.FontSize(sz.Body),
 				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 			)
 		}, func() {
 			ui.Text(func() string { return tf("settings.keys.loadFailed", "error", k.err.Get()) }).Style(
-				s.FontSize(13), s.Wrap(true),
+				s.FontSize(sz.Body), s.Wrap(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Error }),
 			)
 			settingButton(app, "keys-retry", tr("settings.retry"), false, nil, func() {
@@ -90,6 +92,7 @@ func keysStatus(app *state.App, k *keysState) {
 }
 
 func keysBody(app *state.App, m *model, k *keysState) {
+	sz := typeScale(app)
 	keysRecordDialog(app, k)
 	data := func() kbData { return k.data.Get() }
 	prefixName := func() string {
@@ -151,7 +154,7 @@ func keysBody(app *state.App, m *model, k *keysState) {
 						s.TextColor(func() s.Color { return app.Palette.Get().Warning }),
 					)
 					ui.Text(func() string { return warning }).Style(
-						s.FontSize(12), s.Grow(1), s.Wrap(true),
+						s.FontSize(sz.Meta), s.Grow(1), s.Wrap(true),
 						s.TextColor(func() s.Color { return app.Palette.Get().Warning }),
 					)
 				})
@@ -165,7 +168,7 @@ func keysBody(app *state.App, m *model, k *keysState) {
 		ui.Show(func() bool { return len(rows()) == 0 }, func() {
 			ui.Row().Style(s.Width(s.Fill), s.Padding(10, 14)).Children(func() {
 				ui.Text(tr("settings.keys.noOverrides")).Style(
-					s.FontSize(12), s.Wrap(true),
+					s.FontSize(sz.Meta), s.Wrap(true),
 					s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 				)
 			})
@@ -197,11 +200,11 @@ func keysBody(app *state.App, m *model, k *keysState) {
 			rows = append(rows, func() {
 				ui.Row().Style(s.Width(s.Fill), s.Padding(10, 14), s.Gap(12), s.Align(s.Center)).Children(func() {
 					ui.Text(func() string { return item.Chord }).Style(
-						s.Font("monospace"), s.FontSize(12),
+						s.Font(theme.MonoFont), s.FontSize(sz.Mono),
 						s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 					)
 					ui.Text(func() string { return item.Kind + ":" + item.Target }).Style(
-						s.Font("monospace"), s.FontSize(12), s.Grow(1), s.SingleLine(true),
+						s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.Grow(1), s.SingleLine(true),
 						s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 					)
 				})
@@ -296,6 +299,7 @@ func keysOverrideRow(app *state.App, k *keysState, row kbRow) {
 }
 
 func chordChip(app *state.App, key string, lead func() string, chord func() string, active bool, onClick func()) {
+	sz := typeScale(app)
 	hovered := ui.NewSignal(false)
 	label := func() string {
 		if lead != nil && chord != nil {
@@ -332,7 +336,7 @@ func chordChip(app *state.App, key string, lead func() string, chord func() stri
 	).OnHover(hovered.Set).OnClick(onClick).Key(key).Role(ui.RoleButton).Label(label).Children(func() {
 		if lead != nil {
 			ui.Text(lead).Style(
-				s.FontSize(11), s.Shrink(0),
+				s.FontSize(sz.Meta), s.Shrink(0),
 				s.TextColor(func() s.Color {
 					if chord == nil {
 						return app.Palette.Get().Ink
@@ -343,7 +347,7 @@ func chordChip(app *state.App, key string, lead func() string, chord func() stri
 		}
 		if chord != nil {
 			ui.Text(chord).Style(
-				s.Font("monospace"), s.FontSize(11.5), s.SingleLine(true), s.Grow(1),
+				s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.SingleLine(true), s.Grow(1),
 				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 			)
 		}
@@ -377,6 +381,7 @@ func keyClearButton(app *state.App, key string, label func() string, onClick fun
 }
 
 func keysRecordDialog(app *state.App, k *keysState) {
+	sz := typeScale(app)
 	ui.Dialog(k.recordOpen, func(panel ui.Element) {
 		panel.Style(
 			s.Width(400), s.MaxWidth(s.Percent(100)), s.Padding(20), s.Gap(12), s.Radius(12),
@@ -402,7 +407,7 @@ func keysRecordDialog(app *state.App, k *keysState) {
 			return true
 		})
 		ui.Text(tr("settings.keys.recordTitle")).Style(
-			s.FontSize(15), s.FontWeight(s.Semibold), s.SingleLine(true),
+			s.FontSize(sz.Title), s.FontWeight(s.Semibold), s.SingleLine(true),
 			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 		)
 		ui.Text(func() string {
@@ -413,16 +418,16 @@ func keysRecordDialog(app *state.App, k *keysState) {
 			}
 			return k.recordID.Get() + " · " + label
 		}).Style(
-			s.Font("monospace"), s.FontSize(12),
+			s.Font(theme.MonoFont), s.FontSize(sz.Mono),
 			s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 		)
 		ui.Text(tr("settings.keys.recordWaiting")).Style(
-			s.FontSize(13), s.Wrap(true),
+			s.FontSize(sz.Body), s.Wrap(true),
 			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 		)
 		ui.Show(func() bool { return k.recordErr.Get() != "" }, func() {
 			ui.Text(func() string { return k.recordErr.Get() }).Style(
-				s.FontSize(12), s.Wrap(true),
+				s.FontSize(sz.Meta), s.Wrap(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Error }),
 			)
 		}, func() {})

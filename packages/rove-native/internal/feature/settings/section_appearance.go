@@ -52,6 +52,7 @@ func appearanceSearch() []searchRow {
 }
 
 func appearanceView(app *state.App, m *model) {
+	sz := typeScale(app)
 	editing := ui.NewSignal("")
 	slotOf := func() string {
 		mode := m.current().str("themeMode", "auto")
@@ -100,7 +101,7 @@ func appearanceView(app *state.App, m *model) {
 						}
 						ui.Show(func() bool { return len(themes()) == 0 }, func() {
 							ui.Text(tr("settings.appearance.themeEmpty")).Style(
-								s.FontSize(12),
+								s.FontSize(sz.Meta),
 								s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 							)
 						}, func() {
@@ -230,6 +231,7 @@ func appearanceView(app *state.App, m *model) {
 }
 
 func slotButton(app *state.App, key, slot string, editing *ui.Signal[string], slotOf func() string) {
+	sz := typeScale(app)
 	hovered := ui.NewSignal(false)
 	active := func() bool { return slotOf() == slot }
 	labelKey := "settings.appearance.themeSlotLight"
@@ -260,7 +262,7 @@ func slotButton(app *state.App, key, slot string, editing *ui.Signal[string], sl
 	).OnHover(hovered.Set).OnClick(func() { editing.Set(slot) }).Key(key).
 		Role(ui.RoleButton).Label(tr(labelKey)).Children(func() {
 		ui.Text(tr(labelKey)).Style(
-			s.FontSize(12), s.FontWeight(s.Medium),
+			s.FontSize(sz.Meta), s.FontWeight(s.Medium),
 			s.TextColor(func() s.Color {
 				p := app.Palette.Get()
 				if active() {
@@ -272,28 +274,29 @@ func slotButton(app *state.App, key, slot string, editing *ui.Signal[string], sl
 	})
 }
 
-func slotColor(slots map[string]string, key, fallback string) s.Color {
+func slotColor(slots map[string]string, key string, fallback s.Color) s.Color {
 	if raw := slots[key]; raw != "" {
 		if c, err := s.ParseHex(raw); err == nil {
 			return c
 		}
 	}
-	c, _ := s.ParseHex(fallback)
-	return c
+	return fallback
 }
 
 func themeCard(app *state.App, m *model, slot, prefKey string, t bridge.ThemeEntry) {
+	sz := typeScale(app)
 	hovered := ui.NewSignal(false)
 	active := func() bool { return m.current().str(prefKey, "claude") == t.Name }
 	slots := t.Dark
 	if slot == "light" {
 		slots = t.Light
 	}
-	panelC := slotColor(slots, "backgroundPanel", "#262521")
-	inkC := slotColor(slots, "text", "#f5f2ec")
-	primaryC := slotColor(slots, "primary", "#d97757")
-	paperC := slotColor(slots, "background", "#1f1e1d")
-	borderC := slotColor(slots, "border", "#3d3a35")
+	pal := app.Palette.Peek()
+	panelC := slotColor(slots, "backgroundPanel", pal.Surface)
+	inkC := slotColor(slots, "text", pal.Ink)
+	primaryC := slotColor(slots, "primary", pal.Accent)
+	paperC := slotColor(slots, "background", pal.Paper)
+	borderC := slotColor(slots, "border", pal.Line)
 	ui.Column().Style(
 		s.Width(168), s.Padding(8), s.Gap(6), s.Radius(8),
 		s.Cursor(s.CursorPointer),
@@ -330,7 +333,7 @@ func themeCard(app *state.App, m *model, slot, prefKey string, t bridge.ThemeEnt
 		})
 		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(4)).Children(func() {
 			ui.Text(t.Name).Style(
-				s.FontSize(12), s.Grow(1), s.SingleLine(true),
+				s.FontSize(sz.Meta), s.Grow(1), s.SingleLine(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 			)
 			ui.Show(active, func() {
