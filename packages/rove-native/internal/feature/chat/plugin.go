@@ -1,6 +1,8 @@
 package chat
 
 import (
+	"strings"
+
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
@@ -52,6 +54,7 @@ func Embedded(app *state.App, r *feature.Registry, taskID string, tabID string, 
 			thread(app, m)
 		})
 		composer(app, m)
+		chatDialogs(app, m)
 	})
 }
 
@@ -82,7 +85,28 @@ func Composer(app *state.App, r *feature.Registry, taskID string, tabID string, 
 		s.Background(s.Palette.Background),
 	).Children(func() {
 		composer(app, m)
+		chatDialogs(app, m)
 	})
+}
+
+func AppendTerminalQuote(app *state.App, taskID, tabID, quote string) {
+	modelsMu.Lock()
+	m := models[app]
+	modelsMu.Unlock()
+	if m == nil || taskID == "" || quote == "" {
+		return
+	}
+	if m.taskID != taskID || m.tabID != tabID {
+		return
+	}
+	live := m.Draft.Peek()
+	typed := strings.TrimRight(live, "\n ")
+	if typed == "" {
+		m.SetDraft(quote)
+	} else {
+		m.SetDraft(typed + "\n\n" + quote)
+	}
+	m.focusInput()
 }
 
 func Focus(app *state.App, r *feature.Registry, taskID, tabID string) bool {

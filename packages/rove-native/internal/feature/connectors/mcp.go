@@ -42,10 +42,17 @@ func stdioCommand(status mcpStatus) string {
 	return "rove mcp serve --mode " + status.Mode
 }
 
-func mcpCard(app *state.App, m *model, flash bool) ui.Element {
+func mcpCard(app *state.App, m *model, flash bool, example func()) ui.Element {
 	v := m.MCP.Peek()
 	return card(app, flash, func() {
-		cardHead(app, "plug-connected", i18n.T("connectors.mcpTitle"), i18n.T("connectors.mcpNote"))
+		cardHead(app, "plug-connected", i18n.T("connectors.mcpTitle"), i18n.T("connectors.mcpNote"), func() {
+			ui.Switch(m.MCPEnabled, "").Key("mcp-toggle").
+				Label(func() string { return i18n.T("connectors.mcpToggle") }).
+				Disabled(func() bool { return !m.MCP.Peek().Loaded || m.MCP.Peek().Busy })
+		})
+		if !v.Status.Enabled {
+			example()
+		}
 		if v.Err != "" {
 			ui.Column().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
 				errorLine(app, v.Err)
@@ -65,38 +72,24 @@ func mcpCard(app *state.App, m *model, flash bool) ui.Element {
 				}
 			})
 			disabled := func() bool { return v.Busy }
-			ui.Row().Style(s.Wrap(true), s.Gap(8), s.Align(s.Center)).Children(func() {
-				if status.Enabled {
-					secondaryButton(app, "mcp-toggle", func() string { return i18n.T("connectors.mcpDisable") }, disabled, func() {
-						m.mcpConfigure(map[string]any{"enabled": false})
-					})
-				} else {
-					primaryButton(app, "mcp-toggle", func() string { return i18n.T("connectors.mcpToggle") }, disabled, func() {
-						m.mcpConfigure(map[string]any{"enabled": true})
-					})
-				}
-			})
 			ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
 				ui.Text(i18n.T("connectors.mcpMode")).Style(
 					s.FontSize(typeScale(app).Meta), s.FontWeight(s.Medium),
 					s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 				)
-				ui.Row().Style(s.Wrap(true), s.Gap(6), s.Align(s.Center)).Children(func() {
-					modes := []struct {
-						id  string
-						key string
-					}{
-						{"readonly", "connectors.mcpModeReadonly"},
-						{"standard", "connectors.mcpModeStandard"},
-						{"full", "connectors.mcpModeFull"},
+				sel := ui.SelectNamed(m.MCPMode, func() []string {
+					return []string{"full", "standard", "readonly"}
+				}, func(value string) string {
+					switch value {
+					case "full":
+						return i18n.T("connectors.mcpModeFull")
+					case "readonly":
+						return i18n.T("connectors.mcpModeReadonly")
 					}
-					for _, mode := range modes {
-						item := mode
-						choiceButton(app, "mcp-mode:"+item.id, i18n.T(item.key), status.Mode == item.id, v.Busy, func() {
-							m.mcpConfigure(map[string]any{"mode": item.id})
-						})
-					}
+					return i18n.T("connectors.mcpModeStandard")
 				})
+				sel.Key("mcp-mode").Label(func() string { return i18n.T("connectors.mcpMode") }).Style(selectStyle(app))
+				sel.Disabled(disabled)
 			})
 			if status.Enabled {
 				endpoint := mcpEndpoint(status)

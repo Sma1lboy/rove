@@ -175,6 +175,7 @@ func (m *Model) finishContent(s *session, c *fileContent, seq int, res contentRe
 			c.mode = modeSource
 		}
 		m.adoptText(s, c, res.text, res.rev, !prevReady, oldText, oldRev)
+		m.loadDiffBase(s, c)
 		if c.mode == modeEdit && c.editor != nil && c.editor.Buffer.Modified() && c.conflict == nil {
 			m.scheduleSave(s, c)
 		}

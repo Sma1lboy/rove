@@ -18,6 +18,7 @@ import (
 	"rove-native/internal/attach"
 	"rove-native/internal/bridge"
 	"rove-native/internal/i18n"
+	"rove-native/internal/icons"
 	appstate "rove-native/internal/state"
 )
 
@@ -252,7 +253,7 @@ func newState(app *appstate.App) *session {
 		repoPicked:     ui.NewSignalFunc([]string(nil), equalStrings),
 		toClones:       ui.NewSignalFunc([]string(nil), equalStrings),
 		bases:          ui.NewSignalFunc(map[string]string{}, equalBases),
-		ungrouped:      ui.NewSignal(false),
+		ungrouped:      ui.NewSignal(true),
 		repoQuery:      ui.NewSignal(""),
 		branchName:     ui.NewSignal(""),
 		worktree:       ui.NewSignal(wt),
@@ -436,7 +437,8 @@ func (s *session) loadEngines() {
 			e.Name = e.ID
 		}
 		if e.Icon != nil {
-			e.SVG = parseEngineIcon(e.Icon)
+			icon := icons.ParseEngineIcon(e.Icon)
+			e.SVG, e.Img = icon.SVG, icon.Img
 		}
 	}
 	s.dispatch(func() {
@@ -461,23 +463,8 @@ func (s *session) loadRepos() {
 	s.dispatch(func() {
 		s.reposSaved.Set(reply.Repos)
 		s.loadedRepos.Set(true)
-		if !s.repoTouched && len(s.repoPicked.Peek()) == 0 && !s.ungrouped.Peek() {
-			if start := s.defaultStartRepo(reply.Repos); start != "" {
-				s.repoPicked.Set([]string{start})
-			}
-		}
 		s.probeRepos(s.repoPicked.Peek())
 	})
-}
-
-func (s *session) defaultStartRepo(saved []string) string {
-	if t, ok := s.app.SelectedTask(); ok && !t.NoProject && t.Repo != "" {
-		return t.Repo
-	}
-	if len(saved) > 0 {
-		return saved[0]
-	}
-	return ""
 }
 
 func (s *session) loadHome() {

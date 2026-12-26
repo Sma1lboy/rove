@@ -73,40 +73,41 @@ type contentResult struct {
 }
 
 type fileContent struct {
-	path       string
-	seq        int
-	mode       int
-	editable   bool
-	dirty      bool
-	saving     bool
-	saveErr    string
-	locked     bool
-	conflict   *saveConflict
-	held       bool
-	wired      bool
-	applying   bool
-	editOff    func()
-	editTimer  func()
-	busy       bool
-	loading    bool
-	ready      bool
-	kind       contentKind
-	hint       hintKind
-	fromImg    bool
-	size       int64
-	text       string
-	rev        string
-	errMsg     string
-	decodeErr  bool
-	refErr     string
-	editor     *editor.State
-	img        ui.ImageSource
-	imgW       int
-	imgH       int
-	revealLine int
-	video      *ui.VideoPlayer
-	web        *mygo.WebView
-	webDir     string
+	path           string
+	seq            int
+	mode           int
+	editable       bool
+	dirty          bool
+	saving         bool
+	saveErr        string
+	locked         bool
+	conflict       *saveConflict
+	held           bool
+	wired          bool
+	applying       bool
+	editOff        func()
+	editTimer      func()
+	busy           bool
+	loading        bool
+	ready          bool
+	kind           contentKind
+	hint           hintKind
+	fromImg        bool
+	size           int64
+	text           string
+	rev            string
+	errMsg         string
+	decodeErr      bool
+	refErr         string
+	editor         *editor.State
+	img            ui.ImageSource
+	imgW           int
+	imgH           int
+	revealLine     int
+	video          *ui.VideoPlayer
+	diffBaseLoaded bool
+	web            *mygo.WebView
+	webDir         string
 }
 
 type session struct {
@@ -125,6 +126,10 @@ type session struct {
 	treeSel    string
 
 	query         *ui.Signal[string]
+	nameMode      bool
+	nameQuery     *ui.Signal[string]
+	nameHits      []findHit
+	nameSeq       int
 	searchSeq     int
 	searchCancel  func()
 	searchHits    []findHit
@@ -243,6 +248,14 @@ type Model struct {
 	overlapCache map[string]overlapCacheRow
 	views        webview.Host
 
+	compareRev      *ui.Signal[int]
+	compareSig      string
+	compareAttempts []compareAttempt
+	compareGroup    string
+	compareBusy     bool
+	compareErr      string
+	compareNotice   string
+
 	edTheme *editor.Theme
 	mdOpts  markdown.Options
 }
@@ -268,7 +281,7 @@ func modelFor(app *state.App) *Model {
 }
 
 func New(app *state.App) *Model {
-	m := &Model{app: app, sessions: map[string]*session{}, noteDrafts: map[string]*noteDraft{}, fileDrafts: map[string]*fileDraft{}, overlapCache: map[string]overlapCacheRow{}}
+	m := &Model{app: app, sessions: map[string]*session{}, noteDrafts: map[string]*noteDraft{}, fileDrafts: map[string]*fileDraft{}, overlapCache: map[string]overlapCacheRow{}, compareRev: ui.NewSignal(0)}
 	m.setPalettes(app.Palettes.Peek())
 	app.Client.OnOpen(func() { m.dispatch(func() { m.reconnected() }) })
 	return m
@@ -318,6 +331,7 @@ func (m *Model) session(id string) *session {
 			id:          id,
 			rev:         ui.NewSignal(0),
 			query:       ui.NewSignal(""),
+			nameQuery:   ui.NewSignal(""),
 			scope:       ui.NewSignal(scopeWorking),
 			ws:          ui.NewSignal(false),
 			layout:      ui.NewSignal(int(editor.DiffUnified)),
@@ -377,6 +391,7 @@ func (m *Model) newCodeState(path, text, label string) *editor.State {
 	return &editor.State{
 		Buffer:        buf,
 		ReadOnly:      true,
+		SoftWrap:      true,
 		LineNumbers:   editor.LineNumbersOn,
 		Font:          editor.Font{Family: theme.MonoFont, Size: m.monoSize()},
 		LineHeight:    1.6,

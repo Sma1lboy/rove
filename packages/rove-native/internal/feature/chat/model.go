@@ -66,12 +66,21 @@ type Entry struct {
 	Uncertain bool
 	Reason    string
 
-	Prompt      string
-	AskID       string
-	Queued      bool
-	Attachments []feature.Attachment
-	afterIndex  int
-	once        string
+	Prompt        string
+	AskID         string
+	Queued        bool
+	Attachments   []feature.Attachment
+	Ref           string
+	ForkRef       *ui.Signal[string]
+	Marker        string
+	TokensBefore  *int
+	NoticeKind    string
+	NoticeStatus  string
+	NoticeSummary string
+	NoticeDetails string
+	NoticeOpen    *ui.Signal[bool]
+	afterIndex    int
+	once          string
 }
 
 type LiveView struct {
@@ -183,6 +192,8 @@ type Model struct {
 	SubRetrying   *ui.Signal[bool]
 	Live          *ui.Signal[LiveView]
 	QuestionMoved *ui.Signal[bool]
+	Forking       *ui.Signal[bool]
+	Rewind        *rewindState
 	themeGen      *ui.Signal[int]
 
 	input      ui.Element
@@ -220,12 +231,15 @@ func New(app *state.App) *Model {
 		SubRetrying:   ui.NewSignal(false),
 		Live:          ui.NewSignal(LiveView{}),
 		QuestionMoved: ui.NewSignal(false),
+		Forking:       ui.NewSignal(false),
+		Rewind:        newRewindState(),
 		themeGen:      ui.NewSignal(0),
 		subBackoff:    []time.Duration{500 * time.Millisecond, time.Second, 2 * time.Second, 4 * time.Second, 8 * time.Second},
 	}
 	m.statePath = chatStatePath(app)
 	m.restored = loadPersistedChat(m.statePath)
 	m.md.CodeBlock = m.codeBlock
+	m.installMarkdownBlocks()
 	m.setMarkdownTheme()
 	app.Client.On("transcript.update", func(raw json.RawMessage) {
 		var ev bridge.TranscriptUpdate
@@ -1277,14 +1291,16 @@ func (m *Model) applyUpdate(ev bridge.TranscriptUpdate) {
 
 func newEntry(key, role string) *Entry {
 	return &Entry{
-		Key:      key,
-		Role:     role,
-		DayLabel: ui.NewSignal(""),
-		Text:     ui.NewSignal(""),
-		Done:     ui.NewSignal(true),
-		Tools:    ui.NewSignalFunc([]Tool(nil), toolsEqual),
-		Thought:  ui.NewSignal(""),
-		Unsent:   ui.NewSignal(UnsentState{}),
+		Key:        key,
+		Role:       role,
+		DayLabel:   ui.NewSignal(""),
+		Text:       ui.NewSignal(""),
+		Done:       ui.NewSignal(true),
+		Tools:      ui.NewSignalFunc([]Tool(nil), toolsEqual),
+		Thought:    ui.NewSignal(""),
+		Unsent:     ui.NewSignal(UnsentState{}),
+		ForkRef:    ui.NewSignal(""),
+		NoticeOpen: ui.NewSignal(false),
 	}
 }
 
@@ -1300,6 +1316,8 @@ func (m *Model) rebuild(s *session) {
 			e = newEntry("t:"+strconv.Itoa(r.Index), r.Role)
 			e.Index = r.Index
 			e.Timestamp = r.Timestamp
+			e.Ref = r.Ref
+			e.copyMeta(r)
 			e.Text.Set(text)
 			e.Attachments = attachments
 			e.Tools.Set(r.Tools)
@@ -1309,6 +1327,8 @@ func (m *Model) rebuild(s *session) {
 				e.Role = r.Role
 			}
 			e.Timestamp = r.Timestamp
+			e.Ref = r.Ref
+			e.copyMeta(r)
 			e.Attachments = attachments
 			if e.Text.Peek() != text {
 				e.Text.Set(text)
@@ -1341,6 +1361,38 @@ func (m *Model) syncEntries(s *session) {
 	list = append(list, s.liveEntries...)
 	s.entries = list
 	updateDayLabels(list)
+	updateForkPoints(list)
+}
+
+func updateForkPoints(list []*Entry) {
+	if len(list) == 0 {
+		return
+	}
+	want := make([]string, len(list))
+	turn := ""
+	reply := -1
+	for i, e := range list {
+		if e.Ref != "" {
+			if reply >= 0 && turn != "" {
+				want[reply] = turn
+			}
+			turn = e.Ref
+			want[i] = e.Ref
+			reply = -1
+			continue
+		}
+		if e.Role == "assistant" && e.Text.Peek() != "" {
+			reply = i
+		}
+	}
+	if reply >= 0 && turn != "" {
+		want[reply] = turn
+	}
+	for i, e := range list {
+		if e.ForkRef != nil && e.ForkRef.Peek() != want[i] {
+			e.ForkRef.Set(want[i])
+		}
+	}
 }
 
 func (m *Model) armSettle(s *session, e *Entry) {
@@ -1781,9 +1833,9 @@ func (m *Model) finishSend(s *session, p *Entry, text, prompt, once string, atta
 	} else {
 		reason = reply.Reason
 		if reason == "" {
-			reason = i18n.T("chat.notArrived")
+			reason = i18n.Peek("chat.notArrived")
 		} else {
-			reason = fmt.Sprintf(i18n.T("chat.notSent"), reason)
+			reason = fmt.Sprintf(i18n.Peek("chat.notSent"), reason)
 		}
 	}
 	nextOnce := ""
@@ -1812,18 +1864,18 @@ func sendErrorReason(err error) string {
 	if errors.As(err, &api) {
 		switch api.Code {
 		case "UNKNOWN_OP":
-			return i18n.T("chat.oldBridge")
+			return i18n.Peek("chat.oldBridge")
 		case "AWAITING_PERMISSION":
-			return i18n.T("chat.atMenu")
+			return i18n.Peek("chat.atMenu")
 		case "TAB_NOT_FOUND", "ENGINE_NOT_RUNNING", "NO_ENGINE_TAB":
-			return i18n.T("chat.composerNoEngine")
+			return i18n.Peek("chat.composerNoEngine")
 		case "TYPED_NOT_SENT":
-			return i18n.T("chat.composerTyped")
+			return i18n.Peek("chat.composerTyped")
 		case "QUESTION_CHANGED":
-			return i18n.T("chat.questionChanged")
+			return i18n.Peek("chat.questionChanged")
 		}
 	}
-	return i18n.T("chat.notArrived")
+	return i18n.Peek("chat.notArrived")
 }
 
 func (m *Model) sessionTitle(id string) string {
@@ -1867,7 +1919,7 @@ func (m *Model) LoadOlder() {
 			if err != nil {
 				s.olderStalled = true
 				m.publish(s)
-				m.toast(i18n.T("chat.loadOlderFailed") + errorText(err))
+				m.toast(i18n.Peek("chat.loadOlderFailed") + errorText(err))
 				return
 			}
 			if read.History != nil {
@@ -2111,4 +2163,67 @@ func newOnce() string {
 		return hex.EncodeToString(b[:])
 	}
 	return "once-" + strconv.FormatUint(onceSeq.Add(1), 36)
+}
+
+type forkTaskReply struct {
+	TaskID  string `json:"taskId"`
+	TabID   string `json:"tabId"`
+	Started bool   `json:"started"`
+	Reason  string `json:"reason"`
+}
+
+func (m *Model) ForkEntry(e *Entry) {
+	if e == nil || e.ForkRef == nil || m.Forking.Peek() {
+		return
+	}
+	ref := e.ForkRef.Peek()
+	if ref == "" {
+		return
+	}
+	s := m.current()
+	if s == nil {
+		return
+	}
+	args := map[string]any{"taskId": m.taskID, "tabId": s.tabID, "message": ref}
+	if e.Role == "assistant" {
+		args["through"] = true
+	}
+	m.Forking.Set(true)
+	m.chatToast(i18n.Peek("chat.forking"), "")
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		var reply forkTaskReply
+		err := m.do(ctx, "chat.fork", args, &reply)
+		m.app.Post(func() {
+			m.Forking.Set(false)
+			if err != nil {
+				m.chatToast(fmt.Sprintf(i18n.Peek("chat.forkFailed"), err.Error()), "error")
+				return
+			}
+			if !reply.Started {
+				m.chatToast(fmt.Sprintf(i18n.Peek("chat.forkNotStarted"), reply.Reason), "error")
+			}
+			m.app.RefreshTasks()
+			if reply.TaskID != "" {
+				m.app.Select(reply.TaskID)
+			}
+		})
+	}()
+}
+
+func (m *Model) chatToast(title, typ string) {
+	if m.ctx == nil {
+		return
+	}
+	m.ctx.AddToast(ui.Toast{ID: "chat-fork", Type: typ, Title: title})
+}
+
+func (e *Entry) copyMeta(r RawEntry) {
+	e.Marker = r.Marker
+	e.TokensBefore = r.TokensBefore
+	e.NoticeKind = r.NoticeKind
+	e.NoticeStatus = r.NoticeStatus
+	e.NoticeSummary = r.NoticeSummary
+	e.NoticeDetails = r.NoticeDetails
 }

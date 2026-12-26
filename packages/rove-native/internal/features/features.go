@@ -19,6 +19,7 @@ import (
 	"rove-native/internal/feature/update"
 	"rove-native/internal/feature/usage"
 	"rove-native/internal/feature/workspace"
+	"rove-native/internal/feature/worktrees"
 	"rove-native/internal/i18n"
 	"rove-native/internal/keys"
 	"rove-native/internal/shell"
@@ -34,26 +35,34 @@ func New() *feature.Registry {
 		TerminalSize:      terminal.PaneSize,
 		TerminalKeys:      terminal.SetKeyHandler,
 		TerminalFocusHook: terminal.SetFocusHandler,
-		TerminalReattach:  terminal.ReattachLeaf,
-		PanelButtons:      shell.PanelButtons,
-		ChatView:          chat.Embedded,
-		ChatComposer:      chat.Composer,
-		ChatFocus:         func(app *state.App, taskID, tabID string) { chat.Focus(app, r, taskID, tabID) },
-		WelcomeView:       chat.Welcome,
-		InitialTab:        func(app *state.App, taskID string) string { return app.BootTab(taskID) },
-		TabSelected:       func(app *state.App, taskID, tabID string) { app.SetBootTab(taskID, tabID) },
+		TerminalQuote: func(app *state.App) {
+			terminal.SetQuoteHandler(app, func(taskID, tabID, text string) { chat.AppendTerminalQuote(app, taskID, tabID, text) })
+		},
+		TerminalReattach: terminal.ReattachLeaf,
+		PanelButtons:     shell.PanelButtons,
+		ChatView:         chat.Embedded,
+		ChatComposer:     chat.Composer,
+		ChatFocus:        func(app *state.App, taskID, tabID string) { chat.Focus(app, r, taskID, tabID) },
+		WelcomeView:      chat.Welcome,
+		InitialTab:       func(app *state.App, taskID string) string { return app.BootTab(taskID) },
+		TabSelected:      func(app *state.App, taskID, tabID string) { app.SetBootTab(taskID, tabID) },
 	})
-	sessions.SetTabHooks(
-		func(app *state.App, r *feature.Registry, taskID string) []sessions.TabInfo {
-			tabs := workspace.SidebarTabs(app, r, taskID)
-			out := make([]sessions.TabInfo, 0, len(tabs))
-			for _, t := range tabs {
-				out = append(out, sessions.TabInfo{ID: t.ID, Label: t.Label, Active: t.Active})
+	sessions.SetPaneHooks(
+		func(app *state.App, r *feature.Registry, taskIDs []string) map[string][]sessions.PaneInfo {
+			panes := workspace.SidebarPanes(app, r, taskIDs)
+			out := make(map[string][]sessions.PaneInfo, len(panes))
+			for taskID, list := range panes {
+				items := make([]sessions.PaneInfo, 0, len(list))
+				for _, p := range list {
+					items = append(items, sessions.PaneInfo{TaskID: p.TaskID, TabID: p.TabID, LeafID: p.LeafID, Label: p.Label, Active: p.Active})
+				}
+				out[taskID] = items
 			}
 			return out
 		},
-		workspace.SidebarTabSelect,
-		workspace.SidebarTabClose,
+		workspace.SidebarPaneSelect,
+		workspace.SidebarPaneRename,
+		workspace.SidebarPaneClose,
 	)
 	sessions.Register(r)
 	settings.Register(r)
@@ -67,15 +76,30 @@ func New() *feature.Registry {
 	composer.Register(r)
 	files.Register(r)
 	newsession.Register(r)
+	worktrees.Register(r)
 	update.Register(r)
+	update.RegisterWhatsNew(r)
 	r.SetInitialPage("new-session")
 	toolcard.Register(r)
+	r.AddCommand(feature.Command{
+		ID:       "worktrees.open",
+		Title:    func() string { return i18n.T("worktrees.title") },
+		Keywords: "worktrees audit remove land 工作树 合入 删除",
+		Run:      func(app *state.App) { app.Page.Set("worktrees") },
+	})
 	r.AddCommand(feature.Command{
 		ID:       "shell.command-palette",
 		Title:    func() string { return i18n.T("shell.cmdPalette") },
 		Keywords: "commands palette",
 		Bindings: []string{"palette.open"},
-		Run:      func(app *state.App) { app.PaletteOpen.Set(true) },
+		Run: func(app *state.App) {
+			surface := keys.CurrentSurface(app, r)
+			if surface == keys.SurfaceTerminal {
+				surface = keys.SurfaceSidebar
+			}
+			app.PaletteSurface.Set(string(surface))
+			app.PaletteOpen.Set(true)
+		},
 	})
 	r.AddCommand(feature.Command{
 		ID:       "shell.help",
@@ -144,10 +168,10 @@ func New() *feature.Registry {
 		Run:      func(app *state.App) { jumpNextAttention(app) },
 	})
 	if _, ok := r.Page("kanban"); ok {
-		r.AddCommand(feature.Command{ID: "shell.kanban", Title: func() string { return i18n.T("shell.cmdKanban") }, Keywords: "kanban issues", Bindings: []string{"kanban.open"}, Run: func(app *state.App) { app.Page.Set("kanban") }})
+		r.AddCommand(feature.Command{ID: "shell.kanban", Title: func() string { return i18n.T("shell.cmdKanban") }, Keywords: "kanban issues", Bindings: []string{"kanban.open"}, Live: func(app *state.App) bool { return app.Mods.Get()["kanban"] }, Run: func(app *state.App) { app.Page.Set("kanban") }})
 	}
 	if _, ok := r.Page("issues"); ok {
-		r.AddCommand(feature.Command{ID: "shell.issues", Title: func() string { return i18n.T("shell.cmdIssues") }, Keywords: "github issues", Bindings: []string{"workItems.open"}, Run: func(app *state.App) { app.Page.Set("issues") }})
+		r.AddCommand(feature.Command{ID: "shell.issues", Title: func() string { return i18n.T("shell.cmdIssues") }, Keywords: "github issues", Bindings: []string{"workItems.open"}, Live: func(app *state.App) bool { return app.Mods.Get()["issues"] }, Run: func(app *state.App) { app.Page.Set("issues") }})
 	}
 	return r
 }

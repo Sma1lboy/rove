@@ -34,8 +34,22 @@ func registerCommands(r *feature.Registry) {
 			m.newTab(ts, "shell")
 		}
 	})
-	cmd("workspace.tabRename", func() string { return i18n.T("workspace.renameTab") }, "rename tab pane f2 重命名", []string{"chat.tab.rename", "workspace.split.rename"}, nil, func(m *Model) { m.renameActive() })
-	cmd("workspace.tabClose", func() string { return i18n.T("workspace.closeTab") }, "close tab 关闭 标签", []string{"chat.tab.close"}, func(m *Model) bool { return !m.activeIsSplit() }, func(m *Model) { m.closeActiveTab() })
+	cmd("workspace.tabRename", func() string { return i18n.T("workspace.renameTab") }, "rename tab pane f2 重命名", []string{"chat.tab.rename", "workspace.split.rename"}, func(m *Model) bool {
+		ts := m.currentTask()
+		if ts == nil {
+			return false
+		}
+		tab, ok := m.selected(ts)
+		return ok && !tab.IsSplit()
+	}, func(m *Model) { m.renameActive() })
+	cmd("workspace.tabClose", func() string { return i18n.T("workspace.closeTab") }, "close tab 关闭 标签", []string{"chat.tab.close"}, func(m *Model) bool {
+		ts := m.currentTask()
+		if ts == nil {
+			return false
+		}
+		tab, ok := m.selected(ts)
+		return ok && !tab.IsSplit()
+	}, func(m *Model) { m.closeActiveTab() })
 	cmd("workspace.tabNext", func() string { return i18n.T("workspace.tabNext") }, "next tab 下一个 标签", []string{"chat.tab.cycle-next"}, func(m *Model) bool { return m.hasTabs() }, func(m *Model) {
 		if ts := m.currentTask(); ts != nil {
 			m.stepTab(ts, 1)
@@ -46,8 +60,22 @@ func registerCommands(r *feature.Registry) {
 			m.stepTab(ts, -1)
 		}
 	})
-	cmd("workspace.splitRight", func() string { return i18n.T("workspace.splitRight") }, "split right pane 向右 分屏", []string{"workspace.split.right"}, nil, func(m *Model) { m.splitActive("right") })
-	cmd("workspace.splitDown", func() string { return i18n.T("workspace.splitDown") }, "split down pane 向下 分屏", []string{"workspace.split.down"}, nil, func(m *Model) { m.splitActive("down") })
+	cmd("workspace.splitRight", func() string { return i18n.T("workspace.splitRight") }, "split right pane 向右 分屏", []string{"workspace.split.right"}, func(m *Model) bool {
+		ts := m.currentTask()
+		if ts == nil {
+			return false
+		}
+		_, ok := m.selected(ts)
+		return ok
+	}, func(m *Model) { m.splitActive("right") })
+	cmd("workspace.splitDown", func() string { return i18n.T("workspace.splitDown") }, "split down pane 向下 分屏", []string{"workspace.split.down"}, func(m *Model) bool {
+		ts := m.currentTask()
+		if ts == nil {
+			return false
+		}
+		_, ok := m.selected(ts)
+		return ok
+	}, func(m *Model) { m.splitActive("down") })
 	cmd("workspace.paneNext", func() string { return i18n.T("workspace.paneNext") }, "focus next pane 下一格 分屏", []string{"workspace.split.focus-next"}, func(m *Model) bool { return m.activeIsSplit() }, func(m *Model) { m.cycleActiveLeaf() })
 	cmd("workspace.paneClose", func() string { return i18n.T("workspace.closePane") }, "close pane 关闭 分屏", []string{"workspace.split.close"}, func(m *Model) bool { return m.activeIsSplit() }, func(m *Model) { m.closeActiveLeaf() })
 	cmd("workspace.find", func() string { return i18n.T("workspace.searchTerminal") }, "search terminal find 搜索", nil, nil, func(m *Model) { m.searchActive() })

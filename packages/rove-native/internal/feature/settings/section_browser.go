@@ -5,6 +5,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/state"
+	"rove-native/internal/theme"
 )
 
 func init() {
@@ -23,9 +24,10 @@ func browserSearch() []searchRow {
 }
 
 func browserView(app *state.App, _ *model) {
+	sz := typeScale(app)
 	ui.Column().Style(s.Width(s.Fill)).Children(func() {
 		ui.Text(tr("settings.browser.note")).Style(
-			s.FontSize(13), s.Wrap(true), s.LineHeight(1.45),
+			s.FontSize(sz.Body), s.Wrap(true), s.LineHeight(theme.BodyLineHeight),
 			s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 		)
 	})

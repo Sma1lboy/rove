@@ -3,6 +3,7 @@ package toolcard
 import (
 	"encoding/json"
 	"net/url"
+	"regexp"
 	"strings"
 	"unicode/utf8"
 )
@@ -172,4 +173,27 @@ func lineCount(text string) int {
 		n--
 	}
 	return n
+}
+
+var (
+	sectionRE = regexp.MustCompile(`^\[(.+)\]$`)
+	hashEndRE = regexp.MustCompile(`#[0-9A-Fa-f]{4,}$`)
+)
+
+func sectionPath(line string) string {
+	line = strings.TrimSpace(strings.TrimSuffix(line, "\r"))
+	m := sectionRE.FindStringSubmatch(line)
+	if m == nil {
+		return ""
+	}
+	return hashEndRE.ReplaceAllString(m[1], "")
+}
+
+func hashlinePath(text string) string {
+	for _, line := range strings.Split(text, "\n") {
+		if p := sectionPath(line); p != "" {
+			return p
+		}
+	}
+	return ""
 }

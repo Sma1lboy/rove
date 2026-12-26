@@ -1,8 +1,6 @@
 package sessions
 
 import (
-	"strconv"
-
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
@@ -12,53 +10,66 @@ import (
 	"rove-native/internal/theme"
 )
 
-type TabInfo struct {
-	ID     string
+type PaneInfo struct {
+	TaskID string
+	TabID  string
+	LeafID string
 	Label  string
 	Active bool
 }
 
 var (
-	tabSource func(app *state.App, r *feature.Registry, taskID string) []TabInfo
-	tabSelect func(app *state.App, r *feature.Registry, taskID, tabID string)
-	tabClose  func(app *state.App, r *feature.Registry, taskID, tabID string)
+	paneSource func(app *state.App, r *feature.Registry, taskIDs []string) map[string][]PaneInfo
+	paneSelect func(app *state.App, r *feature.Registry, taskID, tabID, leafID string)
+	paneRename func(app *state.App, r *feature.Registry, taskID, tabID, leafID string)
+	paneClose  func(app *state.App, r *feature.Registry, taskID, tabID, leafID string)
 )
 
-func SetTabHooks(
-	source func(app *state.App, r *feature.Registry, taskID string) []TabInfo,
-	selectTab func(app *state.App, r *feature.Registry, taskID, tabID string),
-	closeTab func(app *state.App, r *feature.Registry, taskID, tabID string),
+func SetPaneHooks(
+	source func(app *state.App, r *feature.Registry, taskIDs []string) map[string][]PaneInfo,
+	selectPane func(app *state.App, r *feature.Registry, taskID, tabID, leafID string),
+	renamePane func(app *state.App, r *feature.Registry, taskID, tabID, leafID string),
+	closePane func(app *state.App, r *feature.Registry, taskID, tabID, leafID string),
 ) {
-	tabSource, tabSelect, tabClose = source, selectTab, closeTab
+	paneSource, paneSelect, paneRename, paneClose = source, selectPane, renamePane, closePane
 }
 
-func withWorkspaceTabs(items []Item, app *state.App, reg *feature.Registry) []Item {
-	if tabSource == nil {
+func withSplitPanes(items []Item, app *state.App, reg *feature.Registry) []Item {
+	if paneSource == nil {
 		return items
 	}
-	out := make([]Item, 0, len(items))
+	taskIDs := make([]string, 0, len(items))
+	for _, it := range items {
+		if it.Kind == KindTask {
+			taskIDs = append(taskIDs, it.ID)
+		}
+	}
+	if len(taskIDs) == 0 {
+		return items
+	}
+	panes := paneSource(app, reg, taskIDs)
+	if len(panes) == 0 {
+		return items
+	}
+	out := make([]Item, 0, len(items)+8)
 	for _, it := range items {
 		out = append(out, it)
 		if it.Kind != KindTask {
 			continue
 		}
-		tabs := tabSource(app, reg, it.ID)
-		if state.TabStripVisible(app.Prefs.Get().TabStrip, len(tabs)) {
-			continue
-		}
-		for i, tab := range tabs {
+		for _, p := range panes[it.ID] {
 			out = append(out, Item{
-				Key:       "tab:" + it.ID + ":" + tab.ID,
-				Kind:      KindTab,
-				Label:     tab.Label,
-				Group:     it.Group,
-				ID:        tab.ID,
-				TaskID:    it.ID,
-				TabID:     tab.ID,
-				TabIndex:  i,
-				TabActive: tab.Active,
-				Depth:     min(it.Depth+1, MaxRowDepth),
-				Height:    26,
+				Key:    "pane:" + p.TaskID + ":" + p.TabID + ":" + p.LeafID,
+				Kind:   KindPane,
+				Label:  p.Label,
+				Group:  it.Group,
+				ID:     p.TabID,
+				TaskID: p.TaskID,
+				TabID:  p.TabID,
+				LeafID: p.LeafID,
+				Active: p.Active,
+				Depth:  min(it.Depth+1, MaxRowDepth),
+				Height: 28,
 			})
 		}
 	}
@@ -66,77 +77,52 @@ func withWorkspaceTabs(items []Item, app *state.App, reg *feature.Registry) []It
 	return out
 }
 
-func tabRow(app *state.App, it Item, reg *feature.Registry, sz theme.TypeScale) {
+func paneRow(app *state.App, it Item, reg *feature.Registry, sz theme.TypeScale) {
 	hovered := ui.NewSignal(false)
-	active := it.TabActive
+	active := it.Active
 	rowH := float32(it.Height)
 	left := float32(8 + it.Depth*14)
 	ui.Box().Style(s.Height(rowH), s.Padding(0, 8)).Children(func() {
-		ui.Row().Style(
-			s.Height(rowH), s.Radius(6), s.Padding(0, 4, 0, left), s.Gap(4), s.Align(s.Center),
+		row := ui.Row().Style(
+			s.Height(rowH), s.Radius(6), s.Padding(0, 6, 0, left), s.Gap(4), s.Align(s.Center),
 			s.Cursor(s.CursorPointer),
 			s.Background(func() s.Color {
-				p := app.Palette.Get()
-				if active {
-					return p.Menu
-				}
 				if hovered.Get() {
-					return p.Hover
+					return app.Palette.Get().Hover
 				}
 				return s.Transparent
 			}),
 		).OnHover(hovered.Set).
 			OnClick(func() {
-				func() {
-					if tabSelect != nil {
-						tabSelect(app, reg, it.TaskID, it.TabID)
-					}
-				}()
+				if paneSelect != nil {
+					paneSelect(app, reg, it.TaskID, it.TabID, it.LeafID)
+				}
 			}).
-			Key("session-tab:" + it.TaskID + ":" + it.TabID).
+			Key("session-pane:" + it.TaskID + ":" + it.TabID + ":" + it.LeafID).
 			Role(ui.RoleButton).
-			Label(it.Label).
-			Children(func() {
-				ui.Text(strconv.Itoa(it.TabIndex+1)).Style(
-					s.FontSize(sz.Meta), s.NoShrink(true),
-					s.TextColor(func() s.Color {
-						if active {
-							return app.Palette.Get().Accent
-						}
-						return app.Palette.Get().Subtle
-					}),
-				)
-				ui.Text(it.Label).Style(
-					s.FontSize(sz.Meta), s.SingleLine(true), s.Grow(1), s.MinWidth(0), s.Shrink(1),
-					s.TextColor(func() s.Color {
-						if active {
-							return app.Palette.Get().Ink
-						}
-						return app.Palette.Get().Muted
-					}),
-				)
-				ui.Box().Key("session-tab-close:"+it.TaskID+":"+it.TabID).
-					Role(ui.RoleButton).
-					Label(func() string { return i18n.T("sessions.tabClose") }).
-					Tooltip(func() string { return i18n.T("sessions.tabClose") }).
-					OnClick(func() {
-						func() {
-							if tabClose != nil {
-								tabClose(app, reg, it.TaskID, it.TabID)
-							}
-						}()
-					}).
-					Style(
-						s.Width(16), s.Height(16), s.Radius(4), s.NoShrink(true),
-						s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
-						s.Background(s.Transparent),
-						s.Hover(s.Background(s.Palette.SurfaceHover)),
-					).Children(func() {
-					ui.Text("×").Style(
-						s.FontSize(sz.Meta), s.LineHeight(1),
-						s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
-					)
-				})
+			Label(it.Label)
+		row.PopoverMenu(func(mu *ui.Menu) {
+			mu.Item(i18n.Peek("workspace.renamePane")).OnClick(func() {
+				if paneRename != nil {
+					paneRename(app, reg, it.TaskID, it.TabID, it.LeafID)
+				}
 			})
+			mu.Item(i18n.Peek("workspace.closePane")).OnClick(func() {
+				if paneClose != nil {
+					paneClose(app, reg, it.TaskID, it.TabID, it.LeafID)
+				}
+			})
+		})
+		row.Children(func() {
+			ui.Text(it.Label).Style(
+				s.FontSize(sz.Meta), s.SingleLine(true), s.Grow(1), s.MinWidth(0), s.Shrink(1),
+				s.TextColor(func() s.Color {
+					if active {
+						return app.Palette.Get().Ink
+					}
+					return app.Palette.Get().Muted
+				}),
+			)
+		})
 	})
 }
