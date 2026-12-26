@@ -1,0 +1,583 @@
+package chat
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/egoist/mygo/ui"
+
+	"rove-native/internal/bridge"
+	"rove-native/internal/i18n"
+	"rove-native/internal/state"
+)
+
+func blockMsg(role string, index int, ts string, blocks ...bridge.RawBlock) bridge.RawMessage {
+	return bridge.RawMessage{Role: role, Index: new(index), Timestamp: ts, Blocks: blocks}
+}
+
+func TestFailedSendStaysInTranscriptWithRetryEditRemove(t *testing.T) {
+	i18n.Set("zh")
+	app := testApp()
+	app.Selected.Set("t1")
+	m := New(app)
+	m.Select("t1")
+	blockSubscribe(t, m, nil)
+	m.applyRead(historyOf())
+	app.Conn.Set(state.Conn{Status: state.Open})
+	posts := make(chan func(), 8)
+	m.post = func(fn func()) { posts <- fn }
+	var mu sync.Mutex
+	var onces []string
+	calls := 0
+	m.sendOnce = func(id, text, once string) (bridge.SendReply, error) {
+		mu.Lock()
+		onces = append(onces, once)
+		calls++
+		n := calls
+		mu.Unlock()
+		if n == 1 {
+			return bridge.SendReply{}, &bridge.APIError{Code: "UNCONFIRMED", Message: "may have arrived"}
+		}
+		return bridge.SendReply{Delivered: true}, nil
+	}
+	m.Draft.Set("hello")
+	m.Send()
+	fn := waitCh(t, posts, "send result")
+	fn()
+	entries := m.Entries.Peek()
+	if len(entries) != 1 || !entries[0].Failed || !entries[0].Uncertain || entries[0].Pending {
+		t.Fatalf("failed entry not kept: len=%d %+v", len(entries), entries)
+	}
+	failedKey := entries[0].Key
+	if got := m.Draft.Peek(); got != "hello" {
+		t.Fatalf("draft after failure = %q, want hello", got)
+	}
+	tt := ui.NewTester(func() { view(app, m, false) }, 900, 700)
+	tt.Frame()
+	for _, want := range []string{i18n.T("chat.unsure"), i18n.T("chat.resend"), i18n.T("chat.edit"), i18n.T("chat.remove")} {
+		if !tt.HasText(want) {
+			t.Fatalf("missing %q in %q", want, tt.Texts())
+		}
+	}
+	if err := tt.Click(i18n.T("chat.resend")); err != nil {
+		t.Fatalf("resend not clickable: %v", err)
+	}
+	fn = waitCh(t, posts, "retry result")
+	fn()
+	mu.Lock()
+	if len(onces) != 2 || onces[0] != onces[1] {
+		t.Fatalf("retry onces = %q", onces)
+	}
+	mu.Unlock()
+	entries = m.Entries.Peek()
+	if len(entries) != 1 || entries[0].Key != failedKey || !entries[0].Pending || entries[0].Failed {
+		t.Fatalf("retry did not move entry back to pending: %+v", entries)
+	}
+	m.applyUpdate(bridge.TranscriptUpdate{
+		TaskID:  "t1",
+		Source:  "history",
+		History: &bridge.History{Messages: []bridge.RawMessage{textMessage("user", 0, "hello")}, FirstIndex: 0},
+	})
+	for _, e := range m.Entries.Peek() {
+		if e.Key == failedKey {
+			t.Fatal("pending entry stayed after transcript confirmed it")
+		}
+	}
+}
+
+func TestUnsentEditAndRemove(t *testing.T) {
+	i18n.Set("zh")
+	newFailed := func(t *testing.T) (*state.App, *Model, chan func()) {
+		t.Helper()
+		app := testApp()
+		app.Selected.Set("t1")
+		m := New(app)
+		m.Select("t1")
+		blockSubscribe(t, m, nil)
+		m.applyRead(historyOf())
+		app.Conn.Set(state.Conn{Status: state.Open})
+		posts := make(chan func(), 8)
+		m.post = func(fn func()) { posts <- fn }
+		m.sendOnce = func(id, text, once string) (bridge.SendReply, error) {
+			return bridge.SendReply{Delivered: false, Reason: "engine is gone"}, nil
+		}
+		m.Draft.Set("hello")
+		m.Send()
+		fn := waitCh(t, posts, "send result")
+		fn()
+		return app, m, posts
+	}
+	t.Run("edit returns text to draft", func(t *testing.T) {
+		app, m, _ := newFailed(t)
+		m.Draft.Set("")
+		tt := ui.NewTester(func() { view(app, m, false) }, 900, 700)
+		tt.Frame()
+		if err := tt.Click(i18n.T("chat.edit")); err != nil {
+			t.Fatalf("edit not clickable: %v", err)
+		}
+		if got := m.Draft.Peek(); got != "hello" {
+			t.Fatalf("draft after edit = %q, want hello", got)
+		}
+		if len(m.Entries.Peek()) != 0 {
+			t.Fatalf("failed entry stayed after edit: %+v", m.Entries.Peek())
+		}
+	})
+	t.Run("edit does not duplicate draft text", func(t *testing.T) {
+		app, m, _ := newFailed(t)
+		m.Draft.Set("new\nhello")
+		tt := ui.NewTester(func() { view(app, m, false) }, 900, 700)
+		tt.Frame()
+		if err := tt.Click(i18n.T("chat.edit")); err != nil {
+			t.Fatalf("edit not clickable: %v", err)
+		}
+		if got := m.Draft.Peek(); got != "new\nhello" {
+			t.Fatalf("draft after edit = %q, want new\\nhello", got)
+		}
+	})
+	t.Run("remove clears entry and keeps draft", func(t *testing.T) {
+		app, m, _ := newFailed(t)
+		tt := ui.NewTester(func() { view(app, m, false) }, 900, 700)
+		tt.Frame()
+		if err := tt.Click(i18n.T("chat.remove")); err != nil {
+			t.Fatalf("remove not clickable: %v", err)
+		}
+		if len(m.Entries.Peek()) != 0 {
+			t.Fatalf("failed entry stayed after remove: %+v", m.Entries.Peek())
+		}
+		if got := m.Draft.Peek(); got != "hello" {
+			t.Fatalf("draft after remove = %q, want hello", got)
+		}
+	})
+}
+
+func TestUncertainUnsentClearsWhenUserMessageArrives(t *testing.T) {
+	app := testApp()
+	app.Selected.Set("t1")
+	m := New(app)
+	m.Select("t1")
+	blockSubscribe(t, m, nil)
+	m.applyRead(historyOf())
+	app.Conn.Set(state.Conn{Status: state.Open})
+	posts := make(chan func(), 8)
+	m.post = func(fn func()) { posts <- fn }
+	m.sendOnce = func(id, text, once string) (bridge.SendReply, error) {
+		return bridge.SendReply{}, &bridge.APIError{Code: "UNCONFIRMED", Message: "maybe"}
+	}
+	m.Draft.Set("hello")
+	m.Send()
+	fn := waitCh(t, posts, "send result")
+	fn()
+	m.applyUpdate(bridge.TranscriptUpdate{
+		TaskID:  "t1",
+		Source:  "history",
+		History: &bridge.History{Messages: []bridge.RawMessage{textMessage("user", 0, "hello")}, FirstIndex: 0},
+	})
+	for _, e := range m.Entries.Peek() {
+		if e.Failed {
+			t.Fatalf("uncertain unsent stayed after transcript confirmed: %+v", e)
+		}
+	}
+	if m.current().unsent != nil {
+		t.Fatalf("unsent once was not cleared: %+v", m.current().unsent)
+	}
+}
+
+func TestQuestionChangedSendReturnsToDraft(t *testing.T) {
+	app := testApp()
+	app.Selected.Set("t1")
+	m := New(app)
+	m.Select("t1")
+	blockSubscribe(t, m, nil)
+	m.applyRead(historyOf())
+	app.Conn.Set(state.Conn{Status: state.Open})
+	posts := make(chan func(), 8)
+	m.post = func(fn func()) { posts <- fn }
+	m.sendOnce = func(id, text, once string) (bridge.SendReply, error) {
+		return bridge.SendReply{}, &bridge.APIError{Code: "QUESTION_CHANGED", Message: "changed"}
+	}
+	m.Draft.Set("hello")
+	m.Send()
+	fn := waitCh(t, posts, "send result")
+	fn()
+	if len(m.Entries.Peek()) != 0 {
+		t.Fatalf("changed question left a failed bubble: %+v", m.Entries.Peek())
+	}
+	if got := m.Draft.Peek(); got != "hello" {
+		t.Fatalf("draft after changed question = %q", got)
+	}
+}
+
+func TestLiveTurnStatusThinkingToolsAndLiveText(t *testing.T) {
+	i18n.Set("zh")
+	app := testApp()
+	app.Selected.Set("t1")
+	m := New(app)
+	m.Select("t1")
+	blockSubscribe(t, m, nil)
+	msgs := []bridge.RawMessage{
+		blockMsg("user", 0, "", bridge.RawBlock{Type: "text", Text: "go"}),
+		blockMsg("assistant", 1, "2026-12-26T00:00:00Z",
+			bridge.RawBlock{Type: "thinking", Text: "First look around\nThen check tests"},
+			bridge.RawBlock{Type: "text", Text: "Looking"},
+			bridge.RawBlock{Type: "tool_call", CallID: "c1", Name: "Bash", Input: json.RawMessage(`{"command":"git status"}`)},
+		),
+		blockMsg("assistant", 2, "",
+			bridge.RawBlock{Type: "tool_call", CallID: "c2", Name: "Read", Input: json.RawMessage(`{"file_path":"/repo/main.go"}`)},
+		),
+		blockMsg("assistant", 3, "",
+			bridge.RawBlock{Type: "tool_call", CallID: "c3", Name: "Grep", Input: json.RawMessage(`{"pattern":"needle"}`)},
+		),
+		blockMsg("assistant", 4, "",
+			bridge.RawBlock{Type: "tool_call", CallID: "c4", Name: "Edit", Input: json.RawMessage(`{"file_path":"/repo/a.go","old_string":"a","new_string":"b"}`)},
+		),
+		blockMsg("assistant", 5, "",
+			bridge.RawBlock{Type: "tool_call", CallID: "c5", Name: "Read", Input: json.RawMessage(`{"file_path":"/repo/b.go"}`)},
+		),
+		blockMsg("user", 6, "",
+			bridge.RawBlock{Type: "tool_result", CallID: "c1", Output: json.RawMessage(`"clean"`)},
+			bridge.RawBlock{Type: "tool_result", CallID: "c2", Output: json.RawMessage(`"boom"`), IsError: true},
+			bridge.RawBlock{Type: "tool_result", CallID: "c3", Output: json.RawMessage(`"ok"`)},
+			bridge.RawBlock{Type: "tool_result", CallID: "c4", Output: json.RawMessage(`"done"`)},
+			bridge.RawBlock{Type: "tool_result", CallID: "c5", Output: json.RawMessage(`"ok"`)},
+		),
+	}
+	m.applyRead(bridge.TranscriptRead{Source: "history", History: &bridge.History{Messages: msgs, FirstIndex: 0}})
+	tt := ui.NewTester(func() { view(app, m, false) }, 900, 700)
+	tt.Frame()
+	for _, want := range []string{"思考", "First look around", "5 次工具调用", "1 次失败"} {
+		if !tt.HasText(want) {
+			t.Fatalf("missing %q in %q", want, tt.Texts())
+		}
+	}
+	if tt.HasText("git status") {
+		t.Fatalf("folded tools were exposed: %q", tt.Texts())
+	}
+	if err := tt.Click("思考"); err != nil {
+		t.Fatalf("thinking not clickable: %v", err)
+	}
+	tt.Advance(300 * time.Millisecond)
+	if !tt.HasText("Then check tests") {
+		t.Fatalf("expanded thinking missing: %q", tt.Texts())
+	}
+	if err := tt.Click("5 次工具调用"); err != nil {
+		t.Fatalf("tools fold not clickable: %v", err)
+	}
+	tt.Advance(300 * time.Millisecond)
+	for _, want := range []string{"git status", "needle", "/repo/a.go"} {
+		if !tt.HasText(want) {
+			t.Fatalf("expanded tool %q missing: %q", want, tt.Texts())
+		}
+	}
+
+	base := tt.Now().UnixMilli()
+	live := &bridge.LiveState{
+		Working: true,
+		Text:    "Checking now",
+		Tool:    "Bash git status",
+		Progress: &bridge.LiveProgress{
+			StartedAt: base - 5000,
+			MovedAt:   base,
+			Phase:     "tool",
+			Plan:      &bridge.LivePlan{Done: 1, Total: 3},
+		},
+	}
+	m.applyLiveUpdate(bridge.LiveUpdate{TaskID: "t1", TabID: "tab1", Live: live, At: base})
+	tt.Frame()
+	for _, want := range []string{"运行 git status", "计划 1/3", "5s", "Checking now", "前面还有 2 步"} {
+		if !tt.HasText(want) {
+			t.Fatalf("missing live status %q in %q", want, tt.Texts())
+		}
+	}
+	tt.Advance(2 * time.Second)
+	if !tt.HasText("7s") {
+		t.Fatalf("elapsed did not tick: %q", tt.Texts())
+	}
+	m.applyLiveUpdate(bridge.LiveUpdate{TaskID: "t1", TabID: "tab1", Live: nil})
+	tt.Frame()
+	if tt.HasText("运行 git status") || tt.HasText("Checking now") {
+		t.Fatalf("live status stayed after turn end: %q", tt.Texts())
+	}
+	if !tt.HasText("5 次工具调用") {
+		t.Fatalf("turn-end tool summary missing: %q", tt.Texts())
+	}
+}
+
+func TestLiveSubscribeRequestsTabsLiveAndContext(t *testing.T) {
+	i18n.Set("zh")
+	app := testApp()
+	app.Selected.Set("t1")
+	m := New(app)
+	m.Select("t1")
+	app.Conn.Set(state.Conn{Status: state.Open})
+	var mu sync.Mutex
+	ops := []string{}
+	var liveTab, ctxTab string
+	m.request = func(ctx context.Context, op string, args any, out any) error {
+		mu.Lock()
+		ops = append(ops, op)
+		if a, ok := args.(map[string]any); ok {
+			if v, ok := a["tabId"].(string); ok {
+				if op == "live.subscribe" {
+					liveTab = v
+				}
+				if op == "context.usage" {
+					ctxTab = v
+				}
+			}
+		}
+		mu.Unlock()
+		switch op {
+		case "task.tabs":
+			if r, ok := out.(*bridge.TabsReply); ok {
+				*r = bridge.TabsReply{Tabs: []bridge.TabRow{{ID: "term", Kind: "terminal"}, {ID: "tab1", Kind: "engine"}}}
+			}
+		case "live.subscribe":
+			if r, ok := out.(*bridge.LiveSubscribeReply); ok {
+				r.Live = &bridge.LiveState{
+					Working: true,
+					Tool:    "Bash git status",
+					Progress: &bridge.LiveProgress{
+						Phase: "tool",
+						Plan:  &bridge.LivePlan{Done: 1, Total: 3},
+					},
+				}
+			}
+		case "context.usage":
+			used, window := 8500, 200000
+			if r, ok := out.(*bridge.ContextUsageReply); ok {
+				*r = bridge.ContextUsageReply{Meter: &bridge.ContextMeter{Used: used, Window: &window}}
+			}
+		}
+		return nil
+	}
+	posts := make(chan func(), 16)
+	m.post = func(fn func()) { posts <- fn }
+	m.applyRead(historyOf(textMessage("user", 0, "go")))
+	deadline := time.After(2 * time.Second)
+	for {
+		if m.current().liveSubscribed && m.Live.Peek().ContextUsed == 8500 {
+			break
+		}
+		select {
+		case fn := <-posts:
+			fn()
+		case <-deadline:
+			t.Fatalf("live subscription did not settle: ops=%v live=%+v", ops, m.Live.Peek())
+		}
+	}
+	mu.Lock()
+	if liveTab != "tab1" || ctxTab != "tab1" {
+		t.Fatalf("tab ids: live=%q ctx=%q", liveTab, ctxTab)
+	}
+	found := map[string]bool{}
+	for _, op := range ops {
+		found[op] = true
+	}
+	for _, want := range []string{"task.tabs", "live.subscribe", "context.usage"} {
+		if !found[want] {
+			t.Fatalf("missing request %q in %v", want, ops)
+		}
+	}
+	mu.Unlock()
+	tt := ui.NewTester(func() { view(app, m, false) }, 900, 700)
+	tt.Frame()
+	for _, want := range []string{"运行 git status", "计划 1/3", "8.5k/200k tokens"} {
+		if !tt.HasText(want) {
+			t.Fatalf("missing %q in %q", want, tt.Texts())
+		}
+	}
+}
+
+func TestSendWhileQuestionOpenPassesAskIdentity(t *testing.T) {
+	i18n.Set("zh")
+	app := testApp()
+	app.Selected.Set("t1")
+	m := New(app)
+	m.Select("t1")
+	sent := make(chan map[string]any, 4)
+	m.request = func(ctx context.Context, op string, args any, out any) error {
+		if op == "tab.send" {
+			if a, ok := args.(map[string]any); ok {
+				sent <- a
+			}
+			if r, ok := out.(*bridge.SendReply); ok {
+				*r = bridge.SendReply{Delivered: true}
+			}
+		}
+		return nil
+	}
+	posts := make(chan func(), 16)
+	m.post = func(fn func()) { posts <- fn }
+	m.applyRead(historyOf())
+	fn := waitCh(t, posts, "subscribe result")
+	fn()
+	app.Conn.Set(state.Conn{Status: state.Open})
+	m.applyLiveUpdate(bridge.LiveUpdate{TaskID: "t1", TabID: "tab1", Live: &bridge.LiveState{
+		Working: true,
+		Ask:     &bridge.LiveAsk{ID: "q1", Title: "Pick one", Question: true, Options: []bridge.LiveOption{{Key: "a", Label: "A"}}},
+	}})
+	m.Draft.Set("my answer")
+	m.Send()
+	args := waitCh(t, sent, "question answer send")
+	fn = waitCh(t, posts, "question answer result")
+	fn()
+	if args["ask"] != "q1" {
+		t.Fatalf("tab.send args = %v, want ask=q1", args)
+	}
+	m.applyLiveUpdate(bridge.LiveUpdate{TaskID: "t1", TabID: "tab1", Live: &bridge.LiveState{
+		Working: true,
+		Ask:     &bridge.LiveAsk{ID: "q2", Title: "Allow Bash?", Options: []bridge.LiveOption{{Key: "allow", Label: "Allow"}}},
+	}})
+	m.Draft.Set("note")
+	m.Send()
+	args = waitCh(t, sent, "approval send")
+	fn = waitCh(t, posts, "approval result")
+	fn()
+	if _, ok := args["ask"]; ok {
+		t.Fatalf("approval send carried ask identity: %v", args)
+	}
+}
+
+func TestAskAnswerDeduplicatesAndChecksTarget(t *testing.T) {
+	i18n.Set("zh")
+	app := testApp()
+	app.Selected.Set("t1")
+	m := New(app)
+	m.Select("t1")
+	m.request = func(ctx context.Context, op string, args any, out any) error { return nil }
+	posts := make(chan func(), 16)
+	m.post = func(fn func()) { posts <- fn }
+	m.applyRead(historyOf())
+	app.Conn.Set(state.Conn{Status: state.Open})
+	fn := waitCh(t, posts, "subscribe result")
+	fn()
+
+	var mu sync.Mutex
+	var calls []map[string]any
+	var controlErr error
+	entered := make(chan struct{}, 8)
+	release := make(chan struct{})
+	m.request = func(ctx context.Context, op string, args any, out any) error {
+		if op != "live.control" {
+			return nil
+		}
+		if a, ok := args.(map[string]any); ok {
+			mu.Lock()
+			calls = append(calls, a)
+			mu.Unlock()
+		}
+		entered <- struct{}{}
+		<-release
+		mu.Lock()
+		err := controlErr
+		mu.Unlock()
+		return err
+	}
+	ask1 := &bridge.LiveAsk{
+		ID:    "ask-1",
+		Title: "Allow Bash?",
+		Body:  []string{"git push"},
+		Options: []bridge.LiveOption{
+			{Key: "allow", Label: "Allow"},
+			{Key: "deny", Label: "Deny"},
+		},
+	}
+	m.applyLiveUpdate(bridge.LiveUpdate{TaskID: "t1", TabID: "tab1", Live: &bridge.LiveState{Working: true, Ask: ask1}})
+	tt := ui.NewTester(func() { view(app, m, false) }, 900, 700)
+	tt.Frame()
+	if !tt.HasText("Allow Bash?") || !tt.HasText("Allow") || tt.HasText(i18n.T("chat.askSkip")) {
+		t.Fatalf("ask card wrong: %q", tt.Texts())
+	}
+	if err := tt.Click("Allow"); err != nil {
+		t.Fatalf("allow not clickable: %v", err)
+	}
+	waitCh(t, entered, "answer request")
+	m.AnswerAsk("ask-1", "allow")
+	m.AnswerAsk("ask-1", "deny")
+	m.AnswerAsk("ask-old", "allow")
+	m.AnswerAsk("ask-1", "not-an-option")
+	mu.Lock()
+	if len(calls) != 1 {
+		t.Fatalf("duplicate or wrong-target answers sent: %v", calls)
+	}
+	mu.Unlock()
+	if !m.Live.Peek().AnswerPending {
+		t.Fatal("answer pending state not set")
+	}
+	release <- struct{}{}
+	fn = waitCh(t, posts, "answer result")
+	fn()
+	if !m.Live.Peek().AnswerPending {
+		t.Fatal("answer lock dropped before the card changed")
+	}
+	m.AnswerAsk("ask-1", "allow")
+	mu.Lock()
+	if len(calls) != 1 {
+		t.Fatalf("answered card accepted a second submission: %v", calls)
+	}
+	mu.Unlock()
+
+	ask2 := &bridge.LiveAsk{
+		ID:      "ask-2",
+		Title:   "New question",
+		Options: []bridge.LiveOption{{Key: "yes", Label: "Yes"}},
+	}
+	m.applyLiveUpdate(bridge.LiveUpdate{TaskID: "t1", TabID: "tab1", Live: &bridge.LiveState{Working: true, Ask: ask2}})
+	tt.Frame()
+	if m.Live.Peek().AnswerPending || !tt.HasText("New question") || !tt.HasText(i18n.T("chat.askSkip")) {
+		t.Fatalf("ask-2 not reset: live=%+v texts=%q", m.Live.Peek(), tt.Texts())
+	}
+	mu.Lock()
+	controlErr = &bridge.APIError{Code: "NOT_FOUND", Message: "gone"}
+	mu.Unlock()
+	if err := tt.Click(i18n.T("chat.askSkip")); err != nil {
+		t.Fatalf("skip not clickable: %v", err)
+	}
+	waitCh(t, entered, "skip request")
+	release <- struct{}{}
+	fn = waitCh(t, posts, "skip result")
+	fn()
+	wantErr := i18n.T("chat.askNotOpen")
+	if m.Live.Peek().AnswerErr != wantErr || m.Live.Peek().AnswerPending {
+		t.Fatalf("skip error state = %+v", m.Live.Peek())
+	}
+	tt.Frame()
+	if !tt.HasText(fmt.Sprintf(i18n.T("chat.askFailed"), wantErr)) {
+		t.Fatalf("skip error not shown: %q", tt.Texts())
+	}
+	mu.Lock()
+	controlErr = nil
+	mu.Unlock()
+	if err := tt.Click("Yes"); err != nil {
+		t.Fatalf("yes not clickable: %v", err)
+	}
+	waitCh(t, entered, "yes request")
+	release <- struct{}{}
+	fn = waitCh(t, posts, "yes result")
+	fn()
+	mu.Lock()
+	if len(calls) != 3 {
+		t.Fatalf("control calls = %v", calls)
+	}
+	last := calls[2]
+	if last["op"] != "answer" || last["id"] != "ask-2" || last["key"] != "yes" || last["taskId"] != "t1" || last["tabId"] != "tab1" {
+		t.Fatalf("control args = %v", last)
+	}
+	first := calls[0]
+	if first["op"] != "answer" || first["id"] != "ask-1" || first["key"] != "allow" || first["taskId"] != "t1" || first["tabId"] != "tab1" {
+		t.Fatalf("first control args = %v", first)
+	}
+	if calls[1]["id"] != "ask-2" || calls[1]["key"] != "deny" {
+		t.Fatalf("skip control args = %v", calls[1])
+	}
+	mu.Unlock()
+	m.applyLiveUpdate(bridge.LiveUpdate{TaskID: "t1", TabID: "tab1", Live: nil})
+	tt.Frame()
+	if tt.HasText("New question") || m.Live.Peek().AnswerPending {
+		t.Fatalf("ask card stayed after close: %+v", m.Live.Peek())
+	}
+}

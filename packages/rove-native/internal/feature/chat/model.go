@@ -43,49 +43,96 @@ type unsentSend struct {
 	once   string
 }
 
-type Entry struct {
-	Key     string
-	Index   int
-	Role    string
-	Text    *ui.Signal[string]
-	Done    *ui.Signal[bool]
-	Tools   *ui.Signal[[]Tool]
-	Pending bool
+type UnsentState struct {
+	Pending   bool
+	Failed    bool
+	Uncertain bool
+	Reason    string
+}
 
-	afterIndex int
-	once       string
+type Entry struct {
+	Key       string
+	Index     int
+	Role      string
+	Timestamp string
+	Text      *ui.Signal[string]
+	Done      *ui.Signal[bool]
+	Tools     *ui.Signal[[]Tool]
+	Thought   *ui.Signal[string]
+	Unsent    *ui.Signal[UnsentState]
+	Pending   bool
+	Failed    bool
+	Uncertain bool
+	Reason    string
+
+	Prompt      string
+	AskID       string
+	Attachments []feature.Attachment
+	afterIndex  int
+	once        string
+}
+
+type LiveView struct {
+	Live          *bridge.LiveState
+	TabID         string
+	LiveErr       string
+	AnswerPending bool
+	AnswerKey     string
+	AnswerErr     string
+	ContextUsed   int
+	ContextWindow int
 }
 
 type session struct {
-	id           string
-	gen          int
-	loaded       bool
-	loading      bool
-	subscribed   bool
-	subscribing  bool
-	subRetrying  bool
-	subErr       string
-	subSeq       int
-	subAttempts  int
-	cancelSub    func()
-	terminal     []string
-	unsent       *unsentSend
-	olderStalled bool
-	cursor       string
-	transcript   *Transcript
-	byIndex      map[int]*Entry
-	entries      []*Entry
-	pending      []*Entry
-	status       Status
-	errMsg       string
-	older        string
-	loadingOlder bool
-	sending      bool
-	draft        string
-	attachments  []feature.Attachment
-	settle       *time.Timer
-	cancelSettle func()
-	settleSeq    int
+	id             string
+	gen            int
+	loaded         bool
+	loading        bool
+	subscribed     bool
+	subscribing    bool
+	subRetrying    bool
+	subErr         string
+	subSeq         int
+	subAttempts    int
+	cancelSub      func()
+	terminal       []string
+	unsent         *unsentSend
+	olderStalled   bool
+	cursor         string
+	transcript     *Transcript
+	byIndex        map[int]*Entry
+	baseEntries    []*Entry
+	entries        []*Entry
+	pending        []*Entry
+	liveEntries    []*Entry
+	liveTextEntry  *Entry
+	liveAskEntry   *Entry
+	live           *bridge.LiveState
+	liveAt         int64
+	liveTabID      string
+	liveSubscribed bool
+	liveTried      bool
+	liveSeq        int
+	liveErr        string
+	askID          string
+	answerPending  bool
+	answerKey      string
+	answerAskID    string
+	answerErr      string
+	answerSeq      int
+	contextUsed    int
+	contextWindow  int
+	contextSeq     int
+	status         Status
+	errMsg         string
+	older          string
+	loadingOlder   bool
+	sending        bool
+	draft          string
+	attachments    []feature.Attachment
+	settle         *time.Timer
+	cancelSettle   func()
+	settleSeq      int
 }
 
 type Model struct {
@@ -110,6 +157,7 @@ type Model struct {
 	Terminal     *ui.Signal[[]string]
 	SubErr       *ui.Signal[string]
 	SubRetrying  *ui.Signal[bool]
+	Live         *ui.Signal[LiveView]
 	themeGen     *ui.Signal[int]
 
 	input      ui.Element
@@ -145,6 +193,7 @@ func New(app *state.App) *Model {
 		Terminal:     ui.NewSignalFunc([]string(nil), slices.Equal),
 		SubErr:       ui.NewSignal(""),
 		SubRetrying:  ui.NewSignal(false),
+		Live:         ui.NewSignal(LiveView{}),
 		themeGen:     ui.NewSignal(0),
 		subBackoff:   []time.Duration{500 * time.Millisecond, time.Second, 2 * time.Second, 4 * time.Second, 8 * time.Second},
 	}
@@ -155,6 +204,13 @@ func New(app *state.App) *Model {
 			return
 		}
 		m.dispatch(func() { m.applyUpdate(ev) })
+	})
+	app.Client.On("live.update", func(raw json.RawMessage) {
+		var ev bridge.LiveUpdate
+		if json.Unmarshal(raw, &ev) != nil {
+			return
+		}
+		m.dispatch(func() { m.applyLiveUpdate(ev) })
 	})
 	app.Client.OnOpen(func() {
 		m.dispatch(func() { m.reconnect() })
@@ -256,10 +312,24 @@ func (m *Model) show(s *session) {
 		m.Terminal.Set(nil)
 		m.SubErr.Set("")
 		m.SubRetrying.Set(false)
+		m.Live.Set(LiveView{})
 		m.Entries.Set(nil)
 		return
 	}
 	m.project(s, true)
+}
+
+func (m *Model) liveView(s *session) LiveView {
+	return LiveView{
+		Live:          s.live,
+		TabID:         s.liveTabID,
+		LiveErr:       s.liveErr,
+		AnswerPending: s.answerPending,
+		AnswerKey:     s.answerKey,
+		AnswerErr:     s.answerErr,
+		ContextUsed:   s.contextUsed,
+		ContextWindow: s.contextWindow,
+	}
 }
 
 func (m *Model) publish(s *session) {
@@ -283,6 +353,7 @@ func (m *Model) project(s *session, draft bool) {
 	m.Terminal.Set(s.terminal)
 	m.SubErr.Set(s.subErr)
 	m.SubRetrying.Set(s.subRetrying)
+	m.Live.Set(m.liveView(s))
 	m.Entries.Set(s.entries)
 }
 
@@ -294,6 +365,7 @@ func (m *Model) ensureLoaded(s *session) {
 		if !s.subscribed && !s.subscribing {
 			m.subscribe(s)
 		}
+		m.startLive(s)
 		return
 	}
 	if !s.loading {
@@ -331,6 +403,7 @@ func (m *Model) Select(id string) {
 			if hadSub && m.app.IsOpen() {
 				go m.unsubscribe(old)
 			}
+			m.stopLive(s, true)
 		}
 	}
 	m.taskID = id
@@ -362,6 +435,7 @@ func (m *Model) Retry() {
 	s.gen++
 	m.stopSettle(s)
 	m.resetSubscribe(s)
+	m.stopLive(s, true)
 	s.loaded = false
 	s.loading = false
 	s.subErr = ""
@@ -372,6 +446,8 @@ func (m *Model) Retry() {
 	s.older = ""
 	s.olderStalled = false
 	s.byIndex = map[int]*Entry{}
+	s.baseEntries = nil
+	s.liveEntries = nil
 	s.entries = nil
 	s.transcript = NewTranscript()
 	m.publish(s)
@@ -441,6 +517,7 @@ func (m *Model) applyReadTo(s *session, read bridge.TranscriptRead) {
 		s.olderStalled = false
 		s.terminal = tailOf(read.Terminal)
 		s.status = StatusTerminal
+		m.clearLive(s)
 		m.rebuild(s)
 		m.publish(s)
 		m.subscribe(s)
@@ -451,10 +528,12 @@ func (m *Model) applyReadTo(s *session, read bridge.TranscriptRead) {
 		s.older = ""
 		s.terminal = nil
 		s.status = StatusEmpty
+		m.clearLive(s)
 		m.rebuild(s)
 		m.publish(s)
 		return
 	}
+	m.clearLive(s)
 	s.terminal = nil
 	s.transcript.Merge(read.History.Messages, read.History.FirstIndex)
 	s.cursor = deref(read.Cursor)
@@ -474,6 +553,7 @@ func (m *Model) applyReadTo(s *session, read bridge.TranscriptRead) {
 	m.rebuild(s)
 	m.publish(s)
 	m.subscribe(s)
+	m.startLive(s)
 }
 
 func tailOf(t *bridge.TerminalTail) []string {
@@ -591,9 +671,11 @@ func (m *Model) reconnect() {
 	}
 	m.resetSubscribe(s)
 	s.subErr = ""
+	s.liveTried = false
 	if s.loaded {
 		m.publish(s)
 		m.subscribe(s)
+		m.startLive(s)
 		return
 	}
 	if !s.loading {
@@ -601,6 +683,305 @@ func (m *Model) reconnect() {
 		m.publish(s)
 		m.startLoad(s)
 	}
+}
+
+func (m *Model) clearLive(s *session) {
+	if s == nil {
+		return
+	}
+	s.liveSeq++
+	s.contextSeq++
+	s.liveSubscribed = false
+	s.liveTried = false
+	s.live = nil
+	s.liveAt = 0
+	s.liveTabID = ""
+	s.liveErr = ""
+	s.askID = ""
+	s.answerPending = false
+	s.answerKey = ""
+	s.answerAskID = ""
+	s.answerErr = ""
+	s.answerSeq++
+	s.contextUsed = 0
+	s.contextWindow = 0
+	s.liveEntries = nil
+	s.liveTextEntry = nil
+	s.liveAskEntry = nil
+}
+
+func (m *Model) stopLive(s *session, unsubscribe bool) {
+	if s == nil {
+		return
+	}
+	oldTab := s.liveTabID
+	id := s.id
+	m.clearLive(s)
+	if unsubscribe && oldTab != "" && m.app.IsOpen() {
+		go func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			_ = m.do(ctx, "live.unsubscribe", map[string]any{"taskId": id, "tabId": oldTab}, nil)
+		}()
+	}
+}
+
+func (m *Model) startLive(s *session) {
+	if s == nil || s.id == "" || s.liveSubscribed || s.liveTried || !m.app.IsOpen() {
+		return
+	}
+	s.liveTried = true
+	s.liveSeq++
+	seq := s.liveSeq
+	id := s.id
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		var tabs bridge.TabsReply
+		if err := m.do(ctx, "task.tabs", map[string]any{"taskId": id}, &tabs); err != nil {
+			return
+		}
+		tab := ""
+		for _, t := range tabs.Tabs {
+			if t.Kind == "engine" {
+				tab = t.ID
+				break
+			}
+		}
+		if tab == "" {
+			return
+		}
+		var reply bridge.LiveSubscribeReply
+		err := m.do(ctx, "live.subscribe", map[string]any{"taskId": id, "tabId": tab}, &reply)
+		m.dispatch(func() { m.finishLiveStart(s, seq, tab, reply, err) })
+	}()
+}
+
+func (m *Model) finishLiveStart(s *session, seq int, tab string, reply bridge.LiveSubscribeReply, err error) {
+	if s == nil || seq != s.liveSeq {
+		return
+	}
+	if err != nil {
+		s.liveErr = errorText(err)
+		s.liveSubscribed = false
+		m.publish(s)
+		return
+	}
+	s.liveTabID = tab
+	s.liveSubscribed = true
+	s.liveErr = ""
+	m.applyLiveState(s, reply.Live, reply.At)
+	m.syncLiveEntries(s)
+	m.syncEntries(s)
+	m.publish(s)
+	m.fetchContext(s)
+}
+
+func (m *Model) applyLiveState(s *session, live *bridge.LiveState, at int64) {
+	s.live = live
+	s.liveAt = at
+	newAsk := ""
+	if live != nil && live.Ask != nil {
+		newAsk = live.Ask.ID
+	}
+	if newAsk != s.askID {
+		s.askID = newAsk
+		s.answerPending = false
+		s.answerKey = ""
+		s.answerAskID = ""
+		s.answerErr = ""
+		s.answerSeq++
+	}
+}
+
+func (m *Model) applyLiveUpdate(ev bridge.LiveUpdate) {
+	if ev.TaskID == "" || ev.TaskID != m.taskID {
+		return
+	}
+	s := m.sessions[ev.TaskID]
+	if s == nil {
+		return
+	}
+	if s.liveTabID != "" && ev.TabID != "" && ev.TabID != s.liveTabID {
+		return
+	}
+	if s.liveTabID == "" && ev.TabID != "" {
+		s.liveTabID = ev.TabID
+	}
+	prevWorking := s.live != nil && (s.live.Working || s.live.Compacting)
+	m.applyLiveState(s, ev.Live, ev.At)
+	m.syncLiveEntries(s)
+	m.syncEntries(s)
+	m.publish(s)
+	nowWorking := ev.Live != nil && (ev.Live.Working || ev.Live.Compacting)
+	if s.liveTabID != "" && nowWorking != prevWorking {
+		m.fetchContext(s)
+	}
+}
+
+func (m *Model) fetchContext(s *session) {
+	if s == nil || s.liveTabID == "" || s.id == "" {
+		return
+	}
+	s.contextSeq++
+	seq := s.contextSeq
+	id := s.id
+	tab := s.liveTabID
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		var reply bridge.ContextUsageReply
+		if err := m.do(ctx, "context.usage", map[string]any{"taskId": id, "tabId": tab}, &reply); err != nil {
+			return
+		}
+		if reply.Meter == nil {
+			return
+		}
+		m.dispatch(func() {
+			if seq != s.contextSeq || s.liveTabID != tab {
+				return
+			}
+			s.contextUsed = reply.Meter.Used
+			if reply.Meter.Window != nil {
+				s.contextWindow = *reply.Meter.Window
+			} else {
+				s.contextWindow = 0
+			}
+			m.publish(s)
+		})
+	}()
+}
+
+func squashText(text string) string {
+	return strings.Join(strings.Fields(text), "")
+}
+
+func (m *Model) liveTextFor(s *session) string {
+	if s == nil || s.live == nil {
+		return ""
+	}
+	settled := strings.TrimSpace(s.live.Settled)
+	text := strings.TrimSpace(s.live.Text)
+	combined := text
+	if settled != "" {
+		switch {
+		case text == "":
+			combined = settled
+		case strings.HasPrefix(text, settled):
+			combined = text
+		default:
+			combined = settled + "\n\n" + text
+		}
+	}
+	if combined == "" {
+		return ""
+	}
+	needle := squashText(combined)
+	for i := len(s.baseEntries) - 1; i >= 0; i-- {
+		e := s.baseEntries[i]
+		if e.Role != "assistant" {
+			continue
+		}
+		last := squashText(e.Text.Peek())
+		if last != "" && strings.Contains(last, needle) {
+			return ""
+		}
+		break
+	}
+	return combined
+}
+
+func (m *Model) syncLiveEntries(s *session) {
+	if s == nil {
+		return
+	}
+	var list []*Entry
+	if s.live != nil {
+		if m.liveTextFor(s) != "" {
+			if s.liveTextEntry == nil {
+				s.liveTextEntry = newEntry("live:text", "live-text")
+			}
+			list = append(list, s.liveTextEntry)
+		} else {
+			s.liveTextEntry = nil
+		}
+		if s.live.Ask != nil {
+			key := "live:ask:" + s.live.Ask.ID
+			if s.liveAskEntry == nil || s.liveAskEntry.Key != key {
+				s.liveAskEntry = newEntry(key, "live-ask")
+			}
+			list = append(list, s.liveAskEntry)
+		} else {
+			s.liveAskEntry = nil
+		}
+	}
+	s.liveEntries = list
+}
+
+func validAskKey(ask *bridge.LiveAsk, key string) bool {
+	if ask == nil || key == "" {
+		return false
+	}
+	if strings.HasPrefix(key, "step:") {
+		i, err := strconv.Atoi(strings.TrimPrefix(key, "step:"))
+		return err == nil && i >= 0 && i < len(ask.Steps)
+	}
+	for _, option := range ask.Options {
+		if option.Key == key {
+			return true
+		}
+	}
+	if key == "deny" {
+		for _, option := range ask.Options {
+			if option.Key == "deny" {
+				return false
+			}
+		}
+		return true
+	}
+	return false
+}
+
+func (m *Model) AnswerAsk(askID, key string) {
+	s := m.current()
+	if s == nil || askID == "" || s.answerPending || s.live == nil || s.live.Ask == nil || s.live.Ask.ID != askID {
+		return
+	}
+	if s.liveTabID == "" || !validAskKey(s.live.Ask, key) {
+		return
+	}
+	s.answerPending = true
+	s.answerKey = key
+	s.answerAskID = askID
+	s.answerErr = ""
+	s.answerSeq++
+	seq := s.answerSeq
+	m.publish(s)
+	id := s.id
+	tab := s.liveTabID
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		err := m.do(ctx, "live.control", map[string]any{
+			"taskId": id, "tabId": tab, "op": "answer", "id": askID, "key": key,
+		}, nil)
+		m.dispatch(func() {
+			if seq != s.answerSeq {
+				return
+			}
+			if err != nil {
+				s.answerPending = false
+				s.answerKey = ""
+				var api *bridge.APIError
+				if errors.As(err, &api) && (api.Code == "NOT_FOUND" || api.Code == "QUESTION_CHANGED") {
+					s.answerErr = i18n.T("chat.askNotOpen")
+				} else {
+					s.answerErr = errorText(err)
+				}
+			}
+			m.publish(s)
+		})
+	}()
 }
 
 func (m *Model) applyUpdate(ev bridge.TranscriptUpdate) {
@@ -678,6 +1059,18 @@ func (m *Model) applyUpdate(ev bridge.TranscriptUpdate) {
 	}
 }
 
+func newEntry(key, role string) *Entry {
+	return &Entry{
+		Key:     key,
+		Role:    role,
+		Text:    ui.NewSignal(""),
+		Done:    ui.NewSignal(true),
+		Tools:   ui.NewSignalFunc([]Tool(nil), toolsEqual),
+		Thought: ui.NewSignal(""),
+		Unsent:  ui.NewSignal(UnsentState{}),
+	}
+}
+
 func (m *Model) rebuild(s *session) {
 	raws := s.transcript.Entries()
 	next := make(map[int]*Entry, len(raws))
@@ -686,18 +1079,17 @@ func (m *Model) rebuild(s *session) {
 	for _, r := range raws {
 		e := s.byIndex[r.Index]
 		if e == nil {
-			e = &Entry{
-				Key:   "t:" + strconv.Itoa(r.Index),
-				Index: r.Index,
-				Role:  r.Role,
-				Text:  ui.NewSignal(r.Text),
-				Done:  ui.NewSignal(true),
-				Tools: ui.NewSignalFunc(r.Tools, toolsEqual),
-			}
+			e = newEntry("t:"+strconv.Itoa(r.Index), r.Role)
+			e.Index = r.Index
+			e.Timestamp = r.Timestamp
+			e.Text.Set(r.Text)
+			e.Tools.Set(r.Tools)
+			e.Thought.Set(r.Thought)
 		} else {
 			if e.Role != r.Role {
 				e.Role = r.Role
 			}
+			e.Timestamp = r.Timestamp
 			if e.Text.Peek() != r.Text {
 				e.Text.Set(r.Text)
 				changed = e
@@ -705,16 +1097,28 @@ func (m *Model) rebuild(s *session) {
 			if !toolsEqual(e.Tools.Peek(), r.Tools) {
 				e.Tools.Set(r.Tools)
 			}
+			if e.Thought.Peek() != r.Thought {
+				e.Thought.Set(r.Thought)
+			}
 		}
 		next[r.Index] = e
 		list = append(list, e)
 	}
 	s.byIndex = next
+	s.baseEntries = list
 	if changed != nil && len(list) > 0 && changed == list[len(list)-1] && changed.Role == "assistant" {
 		changed.Done.Set(false)
 		m.armSettle(s, changed)
 	}
+	m.syncLiveEntries(s)
+	m.syncEntries(s)
+}
+
+func (m *Model) syncEntries(s *session) {
+	list := make([]*Entry, 0, len(s.baseEntries)+len(s.pending)+len(s.liveEntries))
+	list = append(list, s.baseEntries...)
 	list = append(list, s.pending...)
+	list = append(list, s.liveEntries...)
 	s.entries = list
 }
 
@@ -760,6 +1164,10 @@ func (m *Model) reconcilePending(s *session) {
 	used := map[int]bool{}
 	keep := s.pending[:0]
 	for _, p := range s.pending {
+		if p.Failed && !p.Uncertain {
+			keep = append(keep, p)
+			continue
+		}
 		key := normalizeText(p.Text.Peek())
 		matched := false
 		for _, msg := range msgs {
@@ -783,6 +1191,38 @@ func (m *Model) reconcilePending(s *session) {
 	s.pending = keep
 }
 
+func (m *Model) promptFor(s *session, text string) (prompt string, attachments []feature.Attachment) {
+	attachments = append([]feature.Attachment(nil), s.attachments...)
+	prompt = text
+	if len(attachments) > 0 {
+		var b strings.Builder
+		b.WriteString(text)
+		for i, a := range attachments {
+			b.WriteString(fmt.Sprintf("\nfiles[%d]: %s", i, a.Path))
+		}
+		prompt = b.String()
+	}
+	return prompt, attachments
+}
+
+func (m *Model) currentAskID(s *session) string {
+	if s == nil || s.live == nil || s.live.Ask == nil || !s.live.Ask.Question {
+		return ""
+	}
+	return s.live.Ask.ID
+}
+
+func (m *Model) dropFailedForPrompt(s *session, prompt string) {
+	keep := s.pending[:0]
+	for _, q := range s.pending {
+		if q.Failed && !q.Pending && q.Prompt == prompt {
+			continue
+		}
+		keep = append(keep, q)
+	}
+	s.pending = keep
+}
+
 func (m *Model) Send() {
 	s := m.current()
 	if s == nil {
@@ -792,26 +1232,15 @@ func (m *Model) Send() {
 	if text == "" || s.sending {
 		return
 	}
-	if !m.app.IsOpen() {
-		m.toast(i18n.T("chat.offline"))
-		return
-	}
-	attachments := append([]feature.Attachment(nil), s.attachments...)
-	prompt := text
-	if len(attachments) > 0 {
-		var b strings.Builder
-		b.WriteString(text)
-		for i, a := range attachments {
-			b.WriteString(fmt.Sprintf("\nfiles[%d]: %s", i, a.Path))
-		}
-		prompt = b.String()
-	}
+	prompt, attachments := m.promptFor(s, text)
 	once := newOnce()
 	if s.unsent != nil && s.unsent.prompt == prompt {
 		once = s.unsent.once
 	} else {
 		s.unsent = nil
 	}
+	m.dropFailedForPrompt(s, prompt)
+	askID := m.currentAskID(s)
 	s.draft = ""
 	s.sending = true
 	s.attachments = nil
@@ -819,20 +1248,28 @@ func (m *Model) Send() {
 		m.Draft.Set("")
 	}
 	m.nextCount++
-	p := &Entry{
-		Key:        "p:" + strconv.Itoa(m.nextCount),
-		Role:       "user",
-		Text:       ui.NewSignal(text),
-		Done:       ui.NewSignal(true),
-		Tools:      ui.NewSignalFunc([]Tool(nil), toolsEqual),
-		Pending:    true,
-		afterIndex: s.transcript.MaxIndex(),
-		once:       once,
-	}
+	p := newEntry("p:"+strconv.Itoa(m.nextCount), "user")
+	p.Text.Set(text)
+	p.Pending = true
+	p.afterIndex = s.transcript.MaxIndex()
+	p.once = once
+	p.Prompt = prompt
+	p.AskID = askID
+	p.Attachments = attachments
+	p.Unsent.Set(UnsentState{Pending: true})
 	s.pending = append(s.pending, p)
 	m.rebuild(s)
 	m.publish(s)
+	if !m.app.IsOpen() {
+		m.finishSend(s, p, text, prompt, once, attachments, bridge.SendReply{}, &bridge.APIError{Code: "NOT_CONNECTED", Message: i18n.T("chat.offline")})
+		return
+	}
+	m.launchSend(s, p, text, prompt, once, attachments)
+}
+
+func (m *Model) launchSend(s *session, p *Entry, text, prompt, once string, attachments []feature.Attachment) {
 	id := s.id
+	askID := p.AskID
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
 		defer cancel()
@@ -841,10 +1278,125 @@ func (m *Model) Send() {
 		if m.sendOnce != nil {
 			reply, err = m.sendOnce(id, prompt, once)
 		} else {
-			err = m.do(ctx, "tab.send", map[string]any{"taskId": id, "prompt": prompt, "once": once}, &reply)
+			args := map[string]any{"taskId": id, "prompt": prompt, "once": once}
+			if askID != "" {
+				args["ask"] = askID
+			}
+			err = m.do(ctx, "tab.send", args, &reply)
 		}
 		m.dispatch(func() { m.finishSend(s, p, text, prompt, once, attachments, reply, err) })
 	}()
+}
+
+func (m *Model) RetryUnsent(key string) {
+	s := m.current()
+	if s == nil || s.sending {
+		return
+	}
+	var p *Entry
+	for _, q := range s.pending {
+		if q.Key == key && q.Failed && !q.Pending {
+			p = q
+			break
+		}
+	}
+	if p == nil {
+		return
+	}
+	if !m.app.IsOpen() {
+		p.Reason = i18n.T("chat.offline")
+		p.Unsent.Set(UnsentState{Failed: true, Uncertain: p.Uncertain, Reason: p.Reason})
+		m.publish(s)
+		return
+	}
+	text := p.Text.Peek()
+	prompt := p.Prompt
+	if prompt == "" {
+		prompt = text
+	}
+	attachments := append([]feature.Attachment(nil), p.Attachments...)
+	once := p.once
+	if once == "" {
+		once = newOnce()
+	}
+	if s.unsent != nil && s.unsent.prompt == prompt && p.once == "" {
+		once = newOnce()
+	}
+	p.Pending = true
+	p.Failed = false
+	p.Uncertain = false
+	p.Reason = ""
+	p.once = once
+	p.Unsent.Set(UnsentState{Pending: true})
+	s.sending = true
+	m.rebuild(s)
+	m.publish(s)
+	m.launchSend(s, p, text, prompt, once, attachments)
+}
+
+func (m *Model) EditUnsent(key string) {
+	s := m.current()
+	if s == nil {
+		return
+	}
+	idx := -1
+	for i, q := range s.pending {
+		if q.Key == key && q.Failed {
+			idx = i
+			break
+		}
+	}
+	if idx < 0 {
+		return
+	}
+	p := s.pending[idx]
+	s.pending = append(s.pending[:idx], s.pending[idx+1:]...)
+	if p.once != "" && s.unsent != nil && s.unsent.once == p.once {
+		s.unsent = nil
+	}
+	live := s.draft
+	if s.id == m.taskID {
+		live = m.Draft.Peek()
+	}
+	text := p.Text.Peek()
+	restored := live
+	switch {
+	case strings.TrimSpace(live) == "":
+		restored = text
+	case !strings.Contains(live, text):
+		restored = text + "\n" + live
+	}
+	s.draft = restored
+	if s.id == m.taskID {
+		m.Draft.Set(restored)
+	}
+	m.mergeAttachments(s, p.Attachments)
+	m.rebuild(s)
+	m.publish(s)
+}
+
+func (m *Model) RemoveUnsent(key string) {
+	s := m.current()
+	if s == nil {
+		return
+	}
+	idx := -1
+	for i, q := range s.pending {
+		if q.Key == key && q.Failed {
+			idx = i
+			break
+		}
+	}
+	if idx < 0 {
+		return
+	}
+	p := s.pending[idx]
+	s.pending = append(s.pending[:idx], s.pending[idx+1:]...)
+	if p.once != "" && s.unsent != nil && s.unsent.once == p.once {
+		s.unsent = nil
+	}
+	m.rebuild(s)
+	m.publish(s)
 }
 
 func restoreDraft(live, text string) string {
@@ -871,43 +1423,27 @@ func uncertainSendError(err error) bool {
 	return errors.Is(err, context.DeadlineExceeded)
 }
 
-func (m *Model) finishSend(s *session, p *Entry, text, prompt, once string, attachments []feature.Attachment, reply bridge.SendReply, err error) {
-	s.sending = false
-	if err == nil && (reply.Delivered || reply.Queued) {
-		s.unsent = nil
-		m.publish(s)
+func (m *Model) mergeAttachments(s *session, attachments []feature.Attachment) {
+	if len(attachments) == 0 {
 		return
 	}
-	found := false
-	for i, q := range s.pending {
-		if q == p {
-			s.pending = append(s.pending[:i], s.pending[i+1:]...)
-			found = true
-			break
-		}
-	}
-	if !found {
-		if s.unsent != nil && s.unsent.once == once {
-			s.unsent = nil
-		}
-		m.publish(s)
-		return
-	}
-	m.rebuild(s)
-	if err != nil {
-		if uncertainSendError(err) {
-			nextOnce := once
-			var api *bridge.APIError
-			if errors.As(err, &api) && api.Spent {
-				nextOnce = newOnce()
+	merged := append([]feature.Attachment(nil), s.attachments...)
+	for _, a := range attachments {
+		seen := false
+		for _, b := range merged {
+			if b.Path == a.Path {
+				seen = true
+				break
 			}
-			s.unsent = &unsentSend{prompt: prompt, once: nextOnce}
-		} else {
-			s.unsent = nil
 		}
-	} else {
-		s.unsent = nil
+		if !seen {
+			merged = append(merged, a)
+		}
 	}
+	s.attachments = merged
+}
+
+func (m *Model) restoreFailedDraft(s *session, text string, attachments []feature.Attachment) {
 	live := s.draft
 	if s.id == m.taskID {
 		live = m.Draft.Peek()
@@ -917,39 +1453,87 @@ func (m *Model) finishSend(s *session, p *Entry, text, prompt, once string, atta
 	if s.id == m.taskID {
 		m.Draft.Set(restored)
 	}
-	if len(attachments) > 0 {
-		merged := append([]feature.Attachment(nil), attachments...)
-		for _, a := range s.attachments {
-			seen := false
-			for _, b := range merged {
-				if b.Path == a.Path {
-					seen = true
-					break
-				}
-			}
-			if !seen {
-				merged = append(merged, a)
-			}
-		}
-		s.attachments = merged
+	m.mergeAttachments(s, attachments)
+}
+
+func (m *Model) finishSend(s *session, p *Entry, text, prompt, once string, attachments []feature.Attachment, reply bridge.SendReply, err error) {
+	s.sending = false
+	if err == nil && (reply.Delivered || reply.Queued) {
+		s.unsent = nil
+		m.publish(s)
+		return
 	}
-	m.publish(s)
+	idx := -1
+	for i, q := range s.pending {
+		if q == p {
+			idx = i
+			break
+		}
+	}
+	if idx < 0 {
+		if s.unsent != nil && s.unsent.once == once {
+			s.unsent = nil
+		}
+		m.publish(s)
+		return
+	}
+	var api *bridge.APIError
+	if err != nil && errors.As(err, &api) && api.Code == "QUESTION_CHANGED" {
+		s.pending = append(s.pending[:idx], s.pending[idx+1:]...)
+		s.unsent = nil
+		m.restoreFailedDraft(s, text, attachments)
+		m.rebuild(s)
+		m.publish(s)
+		return
+	}
+	uncertain := err != nil && uncertainSendError(err)
 	reason := ""
 	if err != nil {
-		reason = errorText(err)
+		reason = sendErrorReason(err)
 	} else {
 		reason = reply.Reason
-	}
-	msg := i18n.T("chat.sendFailed")
-	if reason != "" {
-		msg += reason
-	}
-	if s.id != m.taskID {
-		if title := m.sessionTitle(s.id); title != "" {
-			msg = title + " · " + msg
+		if reason == "" {
+			reason = i18n.T("chat.notArrived")
 		}
 	}
-	m.toast(msg)
+	nextOnce := ""
+	if uncertain {
+		nextOnce = once
+		if errors.As(err, &api) && api.Spent {
+			nextOnce = newOnce()
+		}
+		s.unsent = &unsentSend{prompt: prompt, once: nextOnce}
+	} else {
+		s.unsent = nil
+	}
+	p.Pending = false
+	p.Failed = true
+	p.Uncertain = uncertain
+	p.Reason = reason
+	p.once = nextOnce
+	p.Unsent.Set(UnsentState{Failed: true, Uncertain: uncertain, Reason: reason})
+	m.restoreFailedDraft(s, text, attachments)
+	m.rebuild(s)
+	m.publish(s)
+}
+
+func sendErrorReason(err error) string {
+	var api *bridge.APIError
+	if errors.As(err, &api) {
+		switch api.Code {
+		case "UNKNOWN_OP":
+			return i18n.T("chat.oldBridge")
+		case "AWAITING_PERMISSION":
+			return i18n.T("chat.atMenu")
+		case "TAB_NOT_FOUND", "ENGINE_NOT_RUNNING", "NO_ENGINE_TAB":
+			return i18n.T("chat.composerNoEngine")
+		case "TYPED_NOT_SENT":
+			return i18n.T("chat.composerTyped")
+		case "QUESTION_CHANGED":
+			return i18n.T("chat.questionChanged")
+		}
+	}
+	return errorText(err)
 }
 
 func (m *Model) sessionTitle(id string) string {

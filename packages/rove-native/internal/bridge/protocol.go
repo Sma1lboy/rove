@@ -188,3 +188,77 @@ type ThemeEntry struct {
 	Dark    map[string]string `json:"dark"`
 	Light   map[string]string `json:"light"`
 }
+
+type LivePlan struct {
+	Done  int `json:"done"`
+	Total int `json:"total"`
+}
+
+type LiveProgress struct {
+	StartedAt int64     `json:"startedAt"`
+	MovedAt   int64     `json:"movedAt"`
+	Phase     string    `json:"phase"`
+	Plan      *LivePlan `json:"plan"`
+}
+
+type LiveOption struct {
+	Key    string `json:"key"`
+	Label  string `json:"label"`
+	Detail string `json:"detail"`
+}
+
+type LiveStep struct {
+	Label   string `json:"label"`
+	Current bool   `json:"current"`
+	Done    bool   `json:"done"`
+}
+
+type LiveAsk struct {
+	ID       string       `json:"id"`
+	Title    string       `json:"title"`
+	Body     []string     `json:"body"`
+	Options  []LiveOption `json:"options"`
+	Steps    []LiveStep   `json:"steps"`
+	Question bool         `json:"question"`
+}
+
+type LiveState struct {
+	Working    bool            `json:"working"`
+	Progress   *LiveProgress   `json:"progress"`
+	Compacting bool            `json:"compacting"`
+	Mode       string          `json:"mode"`
+	Text       string          `json:"text"`
+	Settled    string          `json:"settled"`
+	Tool       string          `json:"tool"`
+	ToolID     string          `json:"toolId"`
+	Output     string          `json:"output"`
+	Typing     bool            `json:"typing"`
+	Ask        *LiveAsk        `json:"ask"`
+	Error      string          `json:"error"`
+	Failure    json.RawMessage `json:"failure"`
+}
+
+type LiveUpdate struct {
+	TaskID string     `json:"taskId"`
+	TabID  string     `json:"tabId"`
+	Live   *LiveState `json:"live"`
+	At     int64      `json:"at"`
+}
+
+type LiveSubscribeReply struct {
+	Live *LiveState `json:"live"`
+	At   int64      `json:"at"`
+}
+
+type ContextMeter struct {
+	Percent     *float64 `json:"percent"`
+	Used        int      `json:"used"`
+	Window      *int     `json:"window"`
+	Approximate bool     `json:"approximate"`
+	Estimated   bool     `json:"estimated"`
+}
+
+type ContextUsageReply struct {
+	Meter   *ContextMeter `json:"meter"`
+	Probing bool          `json:"probing"`
+}
