@@ -93,6 +93,33 @@ async function layers(context: BrowserContext, A: string): Promise<void> {
   await leaves(page, "on the list")
 }
 
+const UNSENT = "typed and not sent"
+const composer = (page: Page) => page.locator("form[data-composer] textarea").filter({ visible: true }).first()
+
+async function keepsUnsent(page: Page, leave: () => Promise<void>, how: string): Promise<void> {
+  const row = page.locator("[data-row]").filter({ hasText: WRITER, visible: true }).first()
+  const holds = async () => {
+    await until(async () => (await row.isVisible()) || (await composer(page).isVisible()))
+    if (!(await composer(page).isVisible())) await row.click()
+    return until(async () => (await composer(page).inputValue().catch(() => "")) === UNSENT, 5000)
+  }
+  await until(async () => (await row.isVisible()) || (await composer(page).isVisible()))
+  if (!(await composer(page).isVisible())) await row.click()
+  await composer(page).waitFor()
+  await rest(page)
+  await composer(page).click()
+  await page.keyboard.type(UNSENT)
+  await leave()
+  say(`${how} right after typing in a session leave Rove`, await until(async () => !inRove(page), 3000), await place(page).catch(() => ""))
+  await page.goForward().catch(() => {})
+  await until(async () => inRove(page), 3000)
+  say("Forward brings back the words not sent", await holds(), await place(page))
+  const { origin, hash } = new URL(address())
+  await page.goto(`${origin}/build.json`)
+  await page.goto(`${origin}/${hash}`)
+  say("and so does opening Rove again", await holds(), await place(page))
+}
+
 async function fast(context: BrowserContext, A: string): Promise<void> {
   const page = await visit(context, A, true)
   await back(page, 2)
@@ -133,6 +160,9 @@ async function fast(context: BrowserContext, A: string): Promise<void> {
   say("two quick Backs with a sheet open: the sheet is closed, still in Rove", inRove(page) && (await sheet(page).count()) === 0, await place(page))
   await toList(page)
   await leaves(page, "after fast Backs")
+  const typed = await visit(context, A, true)
+  await toList(typed)
+  await keepsUnsent(typed, () => back(typed, 2), "two quick Backs")
 }
 
 async function closing(context: BrowserContext, A: string): Promise<void> {
@@ -441,13 +471,22 @@ async function real(context: BrowserContext, A: string): Promise<void> {
   const page = await enter()
   await page.mouse.click(260, 300)
   await press(page, "alt+Left", "alt+Left")
-  say("two real Back presses at once stay in Rove, on the list", inRove(page) && (await list(page)) === true)
-  await press(page, "alt+Right")
-  say("a real Forward opens the session", (await list(page)) === false)
-  await press(page, "alt+Left")
-  say("a real Back returns to the list", inRove(page) && (await list(page)) === true)
-  await press(page, "alt+Left")
-  say("and the next one leaves", !inRove(page))
+  say("two real Back presses at once go to the list and then leave Rove", !inRove(page))
+  await page.close()
+  const again = await enter()
+  await again.mouse.click(260, 300)
+  await press(again, "alt+Left")
+  say("one real Back goes to the list", inRove(again) && (await list(again)) === true)
+  await press(again, "alt+Right")
+  say("a real Forward opens the session", (await list(again)) === false)
+  await press(again, "alt+Left")
+  say("a real Back returns to the list", inRove(again) && (await list(again)) === true)
+  await press(again, "alt+Left")
+  say("and the next one leaves", !inRove(again))
+  await again.close()
+  const typed = await enter()
+  await press(typed, "alt+Left")
+  await keepsUnsent(typed, () => press(typed, "alt+Left", "alt+Left"), "two real Back presses")
 }
 
 const steps: Step[] = [
