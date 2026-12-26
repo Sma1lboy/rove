@@ -39,6 +39,7 @@ type ToolData struct {
 	Failed   bool
 	Declined bool
 	Running  bool
+	At       string
 }
 
 type ToolRenderer struct {

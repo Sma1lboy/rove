@@ -1,11 +1,13 @@
 package theme
 
-const UI_FONT_SIZE = 13.0
+const UIFontSize = 13.0
 
 const (
-	SansFont       = ".SF NS, system-ui, .PingFang SC"
-	MonoFont       = "Menlo, monospace"
-	BodyLineHeight = 1.4
+	SansFont            = ".SF NS, system-ui, .PingFang SC"
+	JetBrainsMonoFamily = "JetBrains Mono"
+	MapleMonoFamily     = "Maple Mono"
+	MonoFont            = JetBrainsMonoFamily + ", " + MapleMonoFamily + ", Menlo, monospace"
+	BodyLineHeight      = 1.4
 )
 
 type TypeScale struct {
@@ -17,7 +19,7 @@ type TypeScale struct {
 }
 
 func Type(uiFontSize func() float64) TypeScale {
-	shift := func() float32 { return float32(uiFontSize() - UI_FONT_SIZE) }
+	shift := func() float32 { return float32(uiFontSize() - UIFontSize) }
 	size := func(base float32) func() float32 {
 		return func() float32 { return base + shift() }
 	}
