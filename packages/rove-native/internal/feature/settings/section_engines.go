@@ -109,7 +109,7 @@ func enginesBody(app *state.App, es *engineState) {
 		)
 	})
 
-	if len(absent()) > 0 {
+	ui.Show(func() bool { return len(absent()) > 0 }, func() {
 		settingGroup(app, "", func() {
 			ui.Row().Style(s.Width(s.Fill), s.Padding(10, 14), s.Gap(10), s.Align(s.Center)).Children(func() {
 				ui.Text(func() string {
@@ -123,7 +123,7 @@ func enginesBody(app *state.App, es *engineState) {
 				engineAbsentRow(app, e)
 			})
 		})
-	}
+	}, func() {})
 
 	skillable := func() []engineInfo {
 		var out []engineInfo

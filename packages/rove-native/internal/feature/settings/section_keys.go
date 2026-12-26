@@ -84,29 +84,37 @@ func keysBody(app *state.App, m *model, k *keysState) {
 			}, func() string {
 				return tf("settings.keys.prefixHint", "prefix", prefixName(), "timeout", strconv.Itoa(int(data().Prefix.TimeoutMs)))
 			}, func() {
-				d := data()
-				strokes := d.Prefix.FirstStrokes
-				if len(strokes) == 0 {
-					keycap(app, "keys-prefix-record", tr("settings.keys.unbound"), false, func() {
-						k.startRecord("prefix.key", "direct")
-					})
-				}
-				for _, stroke := range strokes {
-					st := stroke
-					keycap(app, "keys-prefix:"+st, func() string { return st }, false, func() {
-						k.startRecord("prefix.key", "direct")
-					})
-				}
-				if changed := len(strokes) != 1 || strokes[0] != "ctrl+a"; changed {
-					settingButton(app, "keys-prefix-reset", tr("settings.keys.resetBinding"), false, nil, func() {
-						k.saveReset("prefix.key")
-					})
-				}
+				ui.DynamicOn(func() string {
+					d := data()
+					return d.Prefix.keyText() + "|" + strings.Join(d.Prefix.FirstStrokes, "|")
+				}, func(string) {
+					strokes := data().Prefix.FirstStrokes
+					if len(strokes) == 0 {
+						keycap(app, "keys-prefix-record", tr("settings.keys.unbound"), false, func() {
+							k.startRecord("prefix.key", "direct")
+						})
+					}
+					for _, stroke := range strokes {
+						st := stroke
+						keycap(app, "keys-prefix:"+st, func() string { return st }, false, func() {
+							k.startRecord("prefix.key", "direct")
+						})
+					}
+					if changed := len(strokes) != 1 || strokes[0] != "ctrl+a"; changed {
+						settingButton(app, "keys-prefix-reset", tr("settings.keys.resetBinding"), false, nil, func() {
+							k.saveReset("prefix.key")
+						})
+					}
+				})
 			})
 		},
 	)
 
-	if warnings := data().Warnings; len(warnings) > 0 {
+	ui.DynamicOn(func() string { return strings.Join(data().Warnings, "\x00") }, func(key string) {
+		if key == "" {
+			return
+		}
+		warnings := data().Warnings
 		rows := make([]func(), 0, len(warnings))
 		for _, w := range warnings {
 			warning := w
@@ -120,7 +128,7 @@ func keysBody(app *state.App, m *model, k *keysState) {
 			})
 		}
 		settingGroup(app, "settings.keys.warnings", rows...)
-	}
+	})
 
 	settingGroup(app, "settings.keys.overrides", func() {
 		rows := func() []kbRow { return k.data.Get().Rows }
@@ -138,7 +146,17 @@ func keysBody(app *state.App, m *model, k *keysState) {
 		})
 	})
 
-	if mods := data().Mods; len(mods) > 0 {
+	ui.DynamicOn(func() string {
+		var parts []string
+		for _, mod := range data().Mods {
+			parts = append(parts, mod.Chord+" "+mod.Kind+":"+mod.Target)
+		}
+		return strings.Join(parts, "\x00")
+	}, func(key string) {
+		if key == "" {
+			return
+		}
+		mods := data().Mods
 		rows := make([]func(), 0, len(mods))
 		for _, mod := range mods {
 			item := mod
@@ -156,7 +174,7 @@ func keysBody(app *state.App, m *model, k *keysState) {
 			})
 		}
 		settingGroup(app, "settings.keys.modChords", rows...)
-	}
+	})
 
 	settingGroup(app, "settings.keys.configFile",
 		func() {
