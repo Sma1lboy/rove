@@ -1,11 +1,14 @@
 import { BridgeRequestError, type ConnState, type ConnView, type Hello } from "./bridge/contract.ts"
+import type { Pending, Unsent } from "./bridge/pending.ts"
 import { plainError } from "./bridge/plain-error.ts"
 import { COALESCED_OPS, READ_OPS } from "./bridge/read-ops.ts"
-import { type Asks, CutShort, asksFor } from "./files/cut-short.ts"
+import { CutShort, asksFor } from "./files/cut-short.ts"
 import { t } from "./i18n/index.ts"
 import { markPerf, perfNow, recordPerf } from "./lib/perf-marks.ts"
 import { machineErrorText } from "./machines/machine-error.ts"
 import { forgetToken } from "./relay/auth.ts"
+import type { ReadyLine } from "./relay/direct/ready-line.ts"
+import { helloArgs } from "./relay/direct/ready-line.ts"
 import { openBridgeSocket, relayed } from "./relay/relay-transport.ts"
 import { dropSilentTunnel, watchTunnel } from "./relay/silent-tunnel.ts"
 import { type Store, createStore } from "./store.ts"
@@ -19,28 +22,6 @@ const ANSWER_TEXT: Readonly<Record<string, string>> = {
   ANSWER_TOO_LARGE: "connect.answerTooLarge",
   ANSWER_WAITS: "connect.answerWaits",
   WORKTREE_GONE: "connect.folderGone",
-}
-
-interface Pending {
-  readonly op: string
-  readonly asks: Asks
-  readonly startedAt: number
-  readonly resolve: (value: unknown) => void
-  readonly reject: (err: Error) => void
-  readonly progress?: (line: string) => void
-  readonly bytes: number
-  readonly pieces: string[]
-  arrived: number
-  big: boolean
-  readonly again?: () => void
-  readonly late?: number
-}
-
-interface Unsent {
-  readonly args: Record<string, unknown>
-  readonly resolve: (value: unknown) => void
-  readonly reject: (err: Error) => void
-  posted: boolean
 }
 
 const DEDUPED_MS = 10 * 60_000
@@ -345,28 +326,47 @@ export class BridgeClient {
     const ws = openBridgeSocket(this.url, this.token ? ["rove.v1", `rove.bearer.${this.token}`] : ["rove.v1"])
     this.ws = ws
     this.armDeadline(ws, CONNECT_DEADLINE_MS)
-    ws.onmessage = (ev) => this.receive(String(ev.data))
+    this.hear(ws)
     ws.onopen = () => {
-      this.request<Hello>("hello", { userAgent: navigator.userAgent, spaces: true, pieces: true }).then(
-        (hello) => {
-          this.clearDeadline()
-          this.replaced.set(false)
-          this.conn.set({ state: "open", hello, failures: 0 })
-          if (!this.firstOpenMarked) {
-            this.firstOpenMarked = true
-            markPerf("boot:ws-open")
-          }
-          this.heardAt = Date.now()
-          this.listen()
-          for (const hook of this.openHooks) hook()
-          const queued = this.queued
-          this.queued = []
-          for (const q of queued) q.send()
-        },
+      this.request<Hello>("hello", helloArgs()).then(
+        (hello) => this.opened({ state: "open", hello, failures: 0 }),
         () => this.lost(ws),
       )
     }
+  }
+
+  private hear(ws: WebSocket): void {
+    ws.onmessage = (ev) => this.receive(String(ev.data))
     ws.onclose = (ev) => this.lost(ws, ev?.code)
+  }
+
+  private opened(conn: ConnView): void {
+    this.clearDeadline()
+    this.replaced.set(false)
+    this.conn.set(conn)
+    if (!this.firstOpenMarked) {
+      this.firstOpenMarked = true
+      markPerf("boot:ws-open")
+    }
+    this.heardAt = Date.now()
+    this.listen()
+    for (const hook of this.openHooks) hook()
+    const queued = this.queued
+    this.queued = []
+    for (const q of queued) q.send()
+  }
+
+  moveTo(line: ReadyLine): boolean {
+    const old = this.ws
+    const busy = this.pending.size + this.queued.length + this.unsent.size > 0
+    if (!old || busy || this.conn.get().state !== "open" || line.ws.readyState !== WebSocket.OPEN) return false
+    old.onopen = old.onclose = old.onmessage = null
+    this.ws = line.ws
+    this.hear(line.ws)
+    old.close()
+    for (const raw of line.early) this.receive(raw)
+    this.opened({ state: "open", hello: line.hello, failures: 0, ...(line.direct ? { direct: true } : {}) })
+    return true
   }
 
   protected answered(_op: string, _id: number): void {}
@@ -401,9 +401,10 @@ export class BridgeClient {
       if (!q.keep) q.reject(new BridgeRequestError("NOT_CONNECTED", t("connect.notConnected")))
     this.queued = this.queued.filter((q) => q.keep)
     for (const p of cut) p.again?.()
-    const failures = this.conn.get().failures + 1
+    const { failures: before, direct } = this.conn.get()
+    const failures = before + 1
     this.conn.set({ state: "retrying", hello: this.conn.get().hello, failures })
-    const delay = BACKOFF_MS[Math.min(failures - 1, BACKOFF_MS.length - 1)]
+    const delay = direct ? 0 : BACKOFF_MS[Math.min(failures - 1, BACKOFF_MS.length - 1)]
     this.retryTimer = window.setTimeout(() => this.connect(), delay)
   }
 

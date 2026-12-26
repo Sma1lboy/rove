@@ -92,6 +92,7 @@ export const en = {
   },
   status: {
     connecting: "Connecting",
+    direct: "direct",
     retrying: "Reconnecting, attempt {count}",
     retry: "Retry now",
     backlog: "Backlog",
@@ -304,6 +305,7 @@ export const zh: typeof en = {
   },
   status: {
     connecting: "连接中",
+    direct: "直连",
     retrying: "重连中，第 {count} 次",
     retry: "立即重试",
     backlog: "待办",

@@ -386,6 +386,11 @@ function aboutAndDevSettings(): WebSettingHit[] {
       groupLabel: gAboutAccess,
       keywords: ["sign in", "login", "password", "token", "auth", "access", "security", "登录", "密码"],
     }),
+    item("about", "about.direct", t("settings.about.direct"), {
+      groupLabel: gAboutAccess,
+      hint: t("settings.about.directHint"),
+      keywords: ["direct", "lan", "local network", "tailscale", "vpn", "fast", "webrtc", "直连", "内网", "局域网"],
+    }),
     item("about", "about.build", t("settings.about.build"), {
       groupLabel: gAboutBrowser,
       keywords: ["build", "version", "bundle", "reload", "refresh", "版本", "刷新"],

@@ -19,6 +19,7 @@ import type { SpaceFeed, SpaceSeat } from "../ops/spaces/space-feed.ts"
 import type { BridgeApi, OpTable } from "../ops/types.ts"
 import type { RoveOps } from "../rove-ops.ts"
 import type { WidgetHub } from "../widgets/hub.ts"
+import type { DirectHub } from "./direct/hub.ts"
 import type { LocalPortProxy, ProxyWsConn } from "./local-proxy.ts"
 import type { MediaBudget } from "./media-budget.ts"
 import type { Peer } from "./peer.ts"
@@ -73,6 +74,8 @@ export interface BridgeDeps {
   readonly push?: Pick<PushHub, "publicKey" | "subscribe" | "unsubscribe" | "subscribed" | "setVisible">
   readonly widgets?: Pick<WidgetHub, "subscribe" | "allow" | "stop" | "refresh">
   readonly tokenInQuery?: boolean
+  readonly direct?: DirectHub
+  readonly directIngress?: boolean
   readonly mediaBudget?: MediaBudget
   readonly localProxy?: LocalPortProxy
 }

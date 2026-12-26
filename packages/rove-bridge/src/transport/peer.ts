@@ -16,11 +16,16 @@ export function isDesktopUserAgent(userAgent: string | null | undefined): boolea
 export function peerOf(
   req: Request,
   address: string | undefined,
-  deps: { readonly access?: unknown; readonly publicHost?: string | null; readonly tokenInQuery?: boolean },
+  deps: {
+    readonly access?: unknown
+    readonly publicHost?: string | null
+    readonly tokenInQuery?: boolean
+    readonly directIngress?: boolean
+  },
 ): Peer {
   const surface = offersWebSubprotocol(req) ? "web" : "phone"
   const origin = req.headers.get("origin")
-  let viaTunnel = deps.access !== undefined || deps.tokenInQuery === true
+  let viaTunnel = deps.access !== undefined || deps.tokenInQuery === true || deps.directIngress === true
   if (origin !== null && deps.publicHost) {
     try {
       viaTunnel ||= new URL(origin).hostname === deps.publicHost.toLowerCase()

@@ -13,8 +13,9 @@ import { t } from "../i18n/index.ts"
 import { useRemembered } from "../lib/remembered.ts"
 import { capital } from "../mods/pages-kit.ts"
 import { saveToken } from "../relay/auth.ts"
+import { alreadyNear } from "../relay/direct/find-direct.ts"
 import { signOut } from "../relay/login.ts"
-import { bridgeFetch } from "../relay/relay-transport.ts"
+import { bridgeFetch, relayed } from "../relay/relay-transport.ts"
 import { openPage } from "../shell/layout.ts"
 import { useStore } from "../store.ts"
 import { closeDialog } from "../ui.ts"
@@ -116,6 +117,20 @@ interface SignInStatus {
   readonly minPassword: number
 }
 
+function DirectRow({ client }: { client: BridgeClient }) {
+  const { prefs, info } = usePrefs()
+  const asks = info.directAsks ? ` ${t("settings.about.directAsks")}` : ""
+  return (
+    <Toggle
+      settingId="about.direct"
+      label={t("settings.about.direct")}
+      hint={t("settings.about.directHint") + asks}
+      checked={prefs.directLink}
+      onChange={(next) => void setPref(client, "directLink", next)}
+    />
+  )
+}
+
 function SignInRows({ client }: { client: BridgeClient }) {
   const [status, setStatus] = useState<SignInStatus | undefined>(undefined)
   const [failed, setFailed] = useState<string | null>(null)
@@ -191,6 +206,7 @@ function SignInRows({ client }: { client: BridgeClient }) {
             </Button>
           </Row>
         )}
+        <DirectRow client={client} />
       </Group>
     </Stale>
   )
@@ -216,7 +232,9 @@ function BuildRow() {
 }
 
 export function AboutSection({ client }: { client: BridgeClient }) {
-  const host = useStore(client.conn).hello?.host
+  const { hello, direct } = useStore(client.conn)
+  const host = hello?.host
+  const far = !relayed && !alreadyNear(window.location.hostname)
   const u = useCatalog()
   const check = useStore(updateState)
   const read = useRemembered<DaemonInfo>(client, "daemon.info", undefined)
@@ -224,7 +242,12 @@ export function AboutSection({ client }: { client: BridgeClient }) {
   return (
     <>
       <Group title={t("settings.about.groupRove")}>
-        {host && <Row label={t("settings.about.computer")} hint={host} />}
+        {host && (
+          <Row
+            label={t("settings.about.computer")}
+            hint={far ? t(direct ? "settings.about.viaDirect" : "settings.about.viaAddress", { host }) : host}
+          />
+        )}
         {daemon === undefined && (
           <SectionPending failed={read.failed} error={read.error} rows={1} row="h-16" onRetry={read.reload} />
         )}

@@ -63,6 +63,7 @@ export interface Prefs {
   readonly updateChannel: "latest" | "next" | "nightly"
   readonly updateNotify: boolean
   readonly permissionBypass: boolean
+  readonly directLink: boolean
 }
 
 export type PrefKey = keyof Prefs
@@ -104,6 +105,7 @@ export interface PrefsState {
     readonly worktreeCustomPath: string
     readonly shells?: readonly string[]
     readonly shellDefault?: string
+    readonly directAsks?: boolean
   }
   readonly themes: readonly ThemeEntry[]
   readonly glyphSets: Readonly<Record<string, GlyphSet>>
@@ -177,6 +179,7 @@ const DEFAULTS: Prefs = {
   updateChannel: "latest",
   updateNotify: true,
   permissionBypass: true,
+  directLink: false,
 }
 
 function cached(): PrefsState {

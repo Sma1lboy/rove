@@ -98,6 +98,7 @@ import {
 } from "@sma1lboy/rove-core/theme/theme-data.ts"
 import { channelOf } from "@sma1lboy/rove-core/version.ts"
 import { SESSION_SHELL_KEY, resolveSessionShell } from "@sma1lboy/rove-daemon/daemon/infra/platform-shell.js"
+import { DIRECT_LINK_KEY, directAsksHere, directLinkOn } from "../../transport/direct/prompts-here.ts"
 import { BridgeError } from "../../transport/protocol.ts"
 import {
   MAX_PINS,
@@ -421,6 +422,11 @@ export const PREF_DEFS: Readonly<Record<string, PrefDef>> = {
   updateChannel: choice(UPDATE_CHANNEL_KEY, RELEASE_CHANNELS, (raw) => normalizeReleaseChannel(raw) ?? channelOf()),
   updateNotify: bool(UPDATE_NOTIFY_KEY, true),
   permissionBypass: bool(PERMISSION_BYPASS_KEY, true),
+  directLink: {
+    kind: "bool",
+    read: (s) => directLinkOn(s),
+    write: ((v: boolean) => ({ [DIRECT_LINK_KEY]: v })) as Shared["write"],
+  },
 }
 
 export function prefInfo(state: StateSnapshot): {
@@ -428,12 +434,14 @@ export function prefInfo(state: StateSnapshot): {
   worktreeCustomPath: string
   shells: string[]
   shellDefault: string
+  directAsks: boolean
 } {
   return {
     editorCustomSet: text(state[EDITOR_CUSTOM_KEY]).length > 0,
     worktreeCustomPath: worktreeCustomPath(state),
     shells: installedShells(),
     shellDefault: resolveSessionShell({ configured: "" }),
+    directAsks: directAsksHere(),
   }
 }
 
