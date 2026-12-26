@@ -107,6 +107,7 @@ type engineState struct {
 	mu       sync.Mutex
 	started  bool
 	loading  bool
+	pending  bool
 }
 
 func enginesFor(m *model) *engineState {
@@ -157,32 +158,38 @@ func (es *engineState) onOpen() {
 func (es *engineState) load() {
 	es.mu.Lock()
 	if es.loading {
+		es.pending = true
 		es.mu.Unlock()
 		return
 	}
 	es.loading = true
 	es.mu.Unlock()
-	defer func() {
-		es.mu.Lock()
-		es.loading = false
-		es.mu.Unlock()
-	}()
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-	defer cancel()
-	var data enginesData
-	err := es.app.Client.Request(ctx, "engines.settings", nil, &data)
-	es.app.Post(func() {
-		if err != nil {
-			if es.loaded.Peek() == 0 {
-				es.err.Set(errorText(err))
-				es.loaded.Set(2)
+	for {
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		var data enginesData
+		err := es.app.Client.Request(ctx, "engines.settings", nil, &data)
+		cancel()
+		es.app.Post(func() {
+			if err != nil {
+				if es.loaded.Peek() == 0 {
+					es.err.Set(errorText(err))
+					es.loaded.Set(2)
+				}
+				return
 			}
+			es.data.Set(data)
+			es.err.Set("")
+			es.loaded.Set(1)
+		})
+		es.mu.Lock()
+		if !es.pending {
+			es.loading = false
+			es.mu.Unlock()
 			return
 		}
-		es.data.Set(data)
-		es.err.Set("")
-		es.loaded.Set(1)
-	})
+		es.pending = false
+		es.mu.Unlock()
+	}
 }
 
 func (es *engineState) toast(message string) {

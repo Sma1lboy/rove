@@ -21,6 +21,7 @@ type loader[T any] struct {
 	mu      sync.Mutex
 	started bool
 	loading bool
+	pending bool
 }
 
 func newLoader[T any](app *state.App, op string, args map[string]any) *loader[T] {
@@ -63,32 +64,38 @@ func (l *loader[T]) reload() {
 func (l *loader[T]) load() {
 	l.mu.Lock()
 	if l.loading {
+		l.pending = true
 		l.mu.Unlock()
 		return
 	}
 	l.loading = true
 	l.mu.Unlock()
-	defer func() {
-		l.mu.Lock()
-		l.loading = false
-		l.mu.Unlock()
-	}()
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-	defer cancel()
-	var out T
-	err := l.app.Client.Request(ctx, l.op, l.args, &out)
-	l.app.Post(func() {
-		if err != nil {
-			if l.loaded.Peek() == 0 {
-				l.err.Set(errorText(err))
-				l.loaded.Set(2)
+	for {
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		var out T
+		err := l.app.Client.Request(ctx, l.op, l.args, &out)
+		cancel()
+		l.app.Post(func() {
+			if err != nil {
+				if l.loaded.Peek() == 0 {
+					l.err.Set(errorText(err))
+					l.loaded.Set(2)
+				}
+				return
 			}
+			l.data.Set(out)
+			l.err.Set("")
+			l.loaded.Set(1)
+		})
+		l.mu.Lock()
+		if !l.pending {
+			l.loading = false
+			l.mu.Unlock()
 			return
 		}
-		l.data.Set(out)
-		l.err.Set("")
-		l.loaded.Set(1)
-	})
+		l.pending = false
+		l.mu.Unlock()
+	}
 }
 
 func (l *loader[T]) reset() {
