@@ -12,15 +12,15 @@ import (
 )
 
 type repoOption struct {
-	Key        string
-	Text       string
-	Detail     string
-	Dim        string
-	Checked    bool
-	Kind       string
-	Source     string
-	AdoptRepo  string
-	AdoptPath  string
+	Key         string
+	Text        string
+	Detail      string
+	Dim         string
+	Checked     bool
+	Kind        string
+	Source      string
+	AdoptRepo   string
+	AdoptPath   string
 	AdoptBranch string
 }
 
