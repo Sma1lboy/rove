@@ -231,6 +231,7 @@ func TestQuotaLoadDedupe(t *testing.T) {
 }
 
 func TestQuotaLoadKeepsDataOnError(t *testing.T) {
+	var fail atomic.Bool
 	m := &Model{
 		post:        func(f func()) { f() },
 		loading:     map[string]bool{},
@@ -239,9 +240,11 @@ func TestQuotaLoadKeepsDataOnError(t *testing.T) {
 		QuotaStale:  ui.NewSignal(false),
 		QuotaLoaded: ui.NewSignal(false),
 		request: func(ctx context.Context, op string, args any, out any) error {
+			if fail.Load() {
+				return errors.New("boom")
+			}
 			if rows, ok := out.(*UsageReply); ok {
 				rows.Usage = []QuotaUsage{{Vendor: "claude", Name: "Claude"}}
-				return nil
 			}
 			return nil
 		},
@@ -250,9 +253,7 @@ func TestQuotaLoadKeepsDataOnError(t *testing.T) {
 	for !m.QuotaLoaded.Peek() {
 		time.Sleep(time.Millisecond)
 	}
-	m.request = func(ctx context.Context, op string, args any, out any) error {
-		return errors.New("boom")
-	}
+	fail.Store(true)
 	m.loadQuota()
 	for !m.QuotaStale.Peek() {
 		time.Sleep(time.Millisecond)

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -231,9 +232,29 @@ func TestIssuesStartDedupesAndOpensTask(t *testing.T) {
 	release := make(chan struct{})
 	started := make(chan struct{}, 1)
 	var calls atomic.Int32
+	var qmu sync.Mutex
+	var queue []func()
+	post := func(f func()) {
+		qmu.Lock()
+		queue = append(queue, f)
+		qmu.Unlock()
+	}
+	drain := func() {
+		for {
+			qmu.Lock()
+			if len(queue) == 0 {
+				qmu.Unlock()
+				return
+			}
+			f := queue[0]
+			queue = queue[1:]
+			qmu.Unlock()
+			f()
+		}
+	}
 	m := &IssuesModel{
 		app:           app,
-		post:          func(f func()) { f() },
+		post:          post,
 		loading:       map[string]bool{},
 		Source:        ui.NewSignal("issues"),
 		Repos:         ui.NewSignalFunc([]string{"/r"}, nil),
@@ -272,7 +293,14 @@ func TestIssuesStartDedupesAndOpensTask(t *testing.T) {
 		t.Fatalf("workitem.start calls = %d, want 1", calls.Load())
 	}
 	close(release)
-	waitFor(t, func() bool { return app.Selected.Peek() == "new-task" })
+	deadline := time.Now().Add(2 * time.Second)
+	for app.Selected.Peek() != "new-task" && time.Now().Before(deadline) {
+		drain()
+		time.Sleep(time.Millisecond)
+	}
+	if app.Selected.Peek() != "new-task" {
+		t.Fatal("new task was not opened")
+	}
 	if app.Page.Peek() != "" {
 		t.Fatalf("page should close on jump, got %q", app.Page.Peek())
 	}
