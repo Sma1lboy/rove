@@ -43,6 +43,14 @@ type Hello struct {
 type Activity struct {
 	State string  `json:"state"`
 	ForMs float64 `json:"forMs"`
+	Since float64 `json:"since"`
+}
+
+type BotSaid struct {
+	Text  string `json:"text"`
+	From  string `json:"from"`
+	Fresh bool   `json:"fresh"`
+	Quiet bool   `json:"quiet"`
 }
 
 type RowStatus struct {
@@ -58,27 +66,31 @@ type Engine struct {
 }
 
 type TaskRow struct {
-	ID        string     `json:"id"`
-	Title     string     `json:"title"`
-	Label     string     `json:"label"`
-	Branch    string     `json:"branch"`
-	Repo      string     `json:"repo"`
-	RepoID    string     `json:"repoId"`
-	Kind      string     `json:"kind"`
-	Status    string     `json:"status"`
-	Group     string     `json:"group"`
-	Rank      float64    `json:"rank"`
-	Order     *float64   `json:"order"`
-	Pinned    bool       `json:"pinned"`
-	InboxBot  bool       `json:"inboxBot"`
-	Routine   bool       `json:"routine"`
-	Archived  bool       `json:"archived"`
-	NoProject bool       `json:"noProject"`
-	Activity  *Activity  `json:"activity"`
-	RowStatus *RowStatus `json:"rowStatus"`
-	Engine    *Engine    `json:"engine"`
-	CreatedAt string     `json:"createdAt"`
-	UpdatedAt string     `json:"updatedAt"`
+	ID           string     `json:"id"`
+	Title        string     `json:"title"`
+	Label        string     `json:"label"`
+	Branch       string     `json:"branch"`
+	Repo         string     `json:"repo"`
+	RepoID       string     `json:"repoId"`
+	Kind         string     `json:"kind"`
+	Status       string     `json:"status"`
+	Group        string     `json:"group"`
+	Rank         float64    `json:"rank"`
+	Order        *float64   `json:"order"`
+	Pinned       bool       `json:"pinned"`
+	InboxBot     bool       `json:"inboxBot"`
+	Routine      bool       `json:"routine"`
+	Archived     bool       `json:"archived"`
+	NoProject    bool       `json:"noProject"`
+	Activity     *Activity  `json:"activity"`
+	RowStatus    *RowStatus `json:"rowStatus"`
+	Engine       *Engine    `json:"engine"`
+	ParentTaskID string     `json:"parentTaskId"`
+	Connector    string     `json:"connector"`
+	BotSaid      *BotSaid   `json:"botSaid"`
+	Deleting     bool       `json:"deleting"`
+	CreatedAt    string     `json:"createdAt"`
+	UpdatedAt    string     `json:"updatedAt"`
 }
 
 func (t TaskRow) Name() string {

@@ -324,6 +324,16 @@ func TestPaletteLayoutShortcutsAndSelection(t *testing.T) {
 	if !tt.HasText(leftShortcut) || !tt.HasText(rightShortcut) {
 		t.Fatalf("shortcuts missing (%q, %q): %q", leftShortcut, rightShortcut, tt.Texts())
 	}
+	if !tt.HasText("会话") || !tt.HasText("命令") {
+		t.Fatalf("palette sections missing: %q", tt.Texts())
+	}
+	if !tt.HasText("One") || !tt.HasText("Two") {
+		t.Fatalf("palette sessions missing: %q", tt.Texts())
+	}
+	tt.Key(0, ui.KeyDown)
+	tt.Frame()
+	tt.Key(0, ui.KeyDown)
+	tt.Frame()
 	row, ok := tt.Find("Previous session")
 	if !ok {
 		t.Fatal("row not found")
@@ -348,16 +358,13 @@ func TestPaletteLayoutShortcutsAndSelection(t *testing.T) {
 	if !closeTo(sr, expected.R) || !closeTo(sg, expected.G) || !closeTo(sb, expected.B) {
 		t.Fatalf("selected row background = #%02x%02x%02x, want hover wash #%02x%02x%02x (accent #%02x%02x%02x)", sr, sg, sb, expected.R, expected.G, expected.B, pal.Accent.R, pal.Accent.G, pal.Accent.B)
 	}
-	// Down moves the choice, Enter runs it.
-	tt.Key(0, ui.KeyDown)
-	tt.Frame()
 	tt.Key(0, ui.KeyEnter)
 	tt.Frame()
 	if app.PaletteOpen.Peek() {
 		t.Fatal("palette stayed open after Enter")
 	}
-	if app.Selected.Peek() != "t2" {
-		t.Fatalf("selected = %q, want t2", app.Selected.Peek())
+	if app.Selected.Peek() != "t1" {
+		t.Fatalf("selected = %q, want t1", app.Selected.Peek())
 	}
 }
 
@@ -390,8 +397,8 @@ func TestPaletteMovesAndRunsDeepChoice(t *testing.T) {
 	if app.PaletteOpen.Peek() {
 		t.Fatal("palette stayed open")
 	}
-	if got := app.Selected.Peek(); got != "cmd-k" {
-		t.Fatalf("selected = %q, want cmd-k", got)
+	if got := app.Selected.Peek(); got != "cmd-j" {
+		t.Fatalf("selected = %q, want cmd-j", got)
 	}
 }
 
@@ -420,7 +427,7 @@ func TestPaletteFiltersAndClearsOnReopen(t *testing.T) {
 	}
 	tt.Type("zzz")
 	tt.Frame()
-	if !tt.HasText("没有匹配的命令") {
+	if !tt.HasText("没有匹配的操作。请换个名称或清空筛选。") {
 		t.Fatalf("empty palette text missing: %q", tt.Texts())
 	}
 	app.PaletteOpen.Set(false)

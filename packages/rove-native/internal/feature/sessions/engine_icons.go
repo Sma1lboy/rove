@@ -13,10 +13,16 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/bridge"
+	"rove-native/internal/icons"
 	"rove-native/internal/state"
 )
 
-type engineIcons map[string]*ui.SVG
+type engineIcon struct {
+	svg *ui.SVG
+	img ui.ImageSource
+}
+
+type engineIcons map[string]engineIcon
 
 type rawEnginePath struct {
 	D       string    `json:"d"`
@@ -35,21 +41,31 @@ type rawEngineIcon struct {
 type rawEnginesReply struct {
 	Engines []struct {
 		ID   string         `json:"id"`
+		Name string         `json:"name"`
 		Icon *rawEngineIcon `json:"icon"`
 	} `json:"engines"`
 }
 
-func parseEngineIcon(icon *rawEngineIcon) *ui.SVG {
-	if icon == nil || len(icon.Paths) == 0 {
-		return nil
+func parseEngineIcon(icon *rawEngineIcon) engineIcon {
+	if icon == nil {
+		return engineIcon{}
+	}
+	if icon.Image != "" {
+		if img, err := icons.DecodeDataURL(icon.Image); err == nil {
+			return engineIcon{img: img}
+		}
+	}
+	if len(icon.Paths) == 0 {
+		return engineIcon{}
 	}
 	viewBox := icon.ViewBox
 	if viewBox == "" {
 		viewBox = "0 0 24 24"
 	}
 	var b strings.Builder
+	var defs strings.Builder
 	fmt.Fprintf(&b, `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="%s">`, viewBox)
-	for _, p := range icon.Paths {
+	for i, p := range icon.Paths {
 		if p.D == "" {
 			continue
 		}
@@ -61,19 +77,29 @@ func parseEngineIcon(icon *rawEngineIcon) *ui.SVG {
 		if p.EvenOdd {
 			rule = ` fill-rule="evenodd"`
 		}
+		if len(p.Fade) == 4 {
+			id := fmt.Sprintf("fade%d", i)
+			fmt.Fprintf(&defs, `<linearGradient id="%s" gradientUnits="userSpaceOnUse" x1="%g" y1="%g" x2="%g" y2="%g">`, id, p.Fade[0], p.Fade[1], p.Fade[2], p.Fade[3])
+			fmt.Fprintf(&defs, `<stop offset="0" stop-color="%s"/><stop offset="1" stop-color="%s" stop-opacity="0"/></linearGradient>`, fill, fill)
+			fmt.Fprintf(&b, `<path d="%s" fill="url(#%s)"%s/>`, p.D, id, rule)
+			continue
+		}
 		fmt.Fprintf(&b, `<path d="%s" fill="%s"%s/>`, p.D, fill, rule)
 	}
 	b.WriteString(`</svg>`)
-	svg, err := ui.ParseSVG([]byte(b.String()))
-	if err != nil {
-		return nil
+	text := b.String()
+	if defs.Len() > 0 {
+		text = strings.Replace(text, ">", "><defs>"+defs.String()+`</defs>`, 1)
 	}
-	return svg
+	if svg, err := ui.ParseSVG([]byte(text)); err == nil {
+		return engineIcon{svg: svg}
+	}
+	return engineIcon{}
 }
 
 func watchEngines(app *state.App) *ui.Signal[engineIcons] {
 	sig := ui.NewSignalFunc(engineIcons{}, func(a, b engineIcons) bool {
-		return maps.EqualFunc(a, b, func(x, y *ui.SVG) bool { return x == y })
+		return maps.EqualFunc(a, b, func(x, y engineIcon) bool { return x.svg == y.svg && x.img == y.img })
 	})
 	app.Client.OnOpen(func() {
 		go func() {
@@ -84,28 +110,36 @@ func watchEngines(app *state.App) *ui.Signal[engineIcons] {
 				log.Printf("[rove-native] engines.list: %v", err)
 				return
 			}
-			icons := make(engineIcons, len(reply.Engines))
+			all := make(engineIcons, len(reply.Engines))
 			for _, engine := range reply.Engines {
-				if svg := parseEngineIcon(engine.Icon); svg != nil && engine.ID != "" {
-					icons[engine.ID] = svg
+				icon := parseEngineIcon(engine.Icon)
+				if engine.ID != "" && (icon.svg != nil || icon.img != nil) {
+					all[engine.ID] = icon
 				}
 			}
-			app.Post(func() { sig.Set(icons) })
+			app.Post(func() { sig.Set(all) })
 		}()
 	})
 	return sig
 }
 
-func engineBadge(app *state.App, icons engineIcons, engine *bridge.Engine) ui.Element {
-	if engine == nil || (engine.ID == "" && engine.Name == "") {
+func engineBadge(app *state.App, icons engineIcons, engine *bridge.Engine, blank bool) ui.Element {
+	if blank {
 		return ui.Box().Style(s.Width(16), s.Height(16))
 	}
-	var svg *ui.SVG
-	if engine.ID != "" {
-		svg = icons[engine.ID]
+	var icon engineIcon
+	if engine != nil && engine.ID != "" {
+		icon = icons[engine.ID]
 	}
-	if svg != nil {
-		return ui.Icon(svg).Style(s.Width(16), s.Height(16))
+	if icon.img != nil {
+		src := icon.img
+		return ui.Image(func() ui.ImageSource { return src }).Fit(ui.Contain).Style(s.Width(16), s.Height(16))
+	}
+	if icon.svg != nil {
+		return ui.Icon(icon.svg).Style(s.Width(16), s.Height(16))
+	}
+	if engine == nil || (engine.ID == "" && engine.Name == "") {
+		return ui.Box().Style(s.Width(16), s.Height(16))
 	}
 	name := strings.TrimSpace(engine.Name)
 	if name == "" {

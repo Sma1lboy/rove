@@ -8,7 +8,6 @@ import (
 	"net/http/httptest"
 	"runtime"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
@@ -274,9 +273,8 @@ func TestRowMenuFoldAndRenameFailureKeepsText(t *testing.T) {
 	at := "2026-01-01T00:00:00Z"
 	app.Tasks.Set([]bridge.TaskRow{
 		{ID: "p", Label: "Parent", Title: "Parent", Repo: "/r/a", CreatedAt: at},
-		{ID: "c1", Label: "Child", Title: "Child", Repo: "/r/a", CreatedAt: "2026-01-01T01:00:00Z"},
+		{ID: "c1", Label: "Child", Title: "Child", Repo: "/r/a", ParentTaskID: "p", CreatedAt: "2026-01-01T01:00:00Z"},
 	})
-	appMetas.Store(app, map[string]Meta{"c1": {Parent: "p"}, "p": {Unread: true}})
 
 	tt := ui.NewTester(func() { View(app, nil) }, 320, 600)
 	if !tt.HasText("Child") {
@@ -329,7 +327,6 @@ func TestRenameDialogFailureKeepsTypedText(t *testing.T) {
 	app := state.New(bridge.Config{URL: "ws://127.0.0.1:1/ws"}, "")
 	defer app.Close()
 	app.Tasks.Set([]bridge.TaskRow{{ID: "t1", Label: "Original", Title: "Original", Repo: "/r/a"}})
-	appMetas.Delete(app)
 
 	var a *actions
 	tt := ui.NewTester(func() {
@@ -521,100 +518,23 @@ func TestActionFailureShowsToast(t *testing.T) {
 	}
 }
 
-func TestMetaSubscriptionDecodesParentsAndUnread(t *testing.T) {
-	i18n.Set("zh")
-	up := websocket.Upgrader{Subprotocols: []string{"rove.v1"}}
-	push := make(chan struct{})
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		ws, err := up.Upgrade(w, r, nil)
-		if err != nil {
-			return
-		}
-		defer ws.Close()
-		var writeMu sync.Mutex
-		write := func(v any) {
-			writeMu.Lock()
-			defer writeMu.Unlock()
-			_ = ws.WriteJSON(v)
-		}
-		for {
-			_, data, err := ws.ReadMessage()
-			if err != nil {
-				return
-			}
-			var req struct {
-				ID int64  `json:"id"`
-				Op string `json:"op"`
-			}
-			if json.Unmarshal(data, &req) != nil {
-				return
-			}
-			switch req.Op {
-			case "hello":
-				write(map[string]any{"id": req.ID, "ok": true, "result": map[string]any{"protocol": 1}})
-			case "tasks.subscribe":
-				write(map[string]any{"id": req.ID, "ok": true, "result": map[string]any{
-					"rev": 1,
-					"tasks": []map[string]any{
-						{"id": "c", "parentTaskId": "p", "connector": "bot", "botSaid": map[string]any{"fresh": true}, "activity": map[string]any{"since": 12345}},
-					},
-				}})
-				go func() {
-					<-push
-					write(map[string]any{"event": "tasks", "data": map[string]any{
-						"rev": 2,
-						"tasks": []map[string]any{
-							{"id": "c", "parentTaskId": "", "connector": "bot", "botSaid": map[string]any{"fresh": false}},
-							{"id": "p", "parentTaskId": "", "connector": "task"},
-						},
-					}})
-				}()
-			default:
-				write(map[string]any{"id": req.ID, "ok": true, "result": map[string]any{}})
-			}
-		}
-	}))
-	defer srv.Close()
-	cfg, err := bridge.ParseConfig(srv.URL, "")
-	if err != nil {
+func TestMetaFromDecodedTasks(t *testing.T) {
+	var payload bridge.TasksPayload
+	raw := `{"rev":2,"tasks":[
+		{"id":"c","parentTaskId":"p","connector":"bot","botSaid":{"text":"hi","from":"you","fresh":true},"activity":{"since":12345},"rowStatus":{"kind":"unseen"}},
+		{"id":"p","connector":"task","botSaid":{"fresh":true},"rowStatus":{"kind":"running"}}
+	]}`
+	if err := json.Unmarshal([]byte(raw), &payload); err != nil {
 		t.Fatal(err)
 	}
-	app := state.New(cfg, "")
-	defer app.Close()
-	var sig *ui.Signal[map[string]Meta]
-	tt := ui.NewTester(func() {
-		app.Attach(ui.Current())
-		sig = watchMeta(app)
-		ui.Box()
-	}, 300, 200)
-	app.Start()
-	first := time.After(3 * time.Second)
-	for sig == nil || sig.Peek()["c"].Parent != "p" {
-		tt.Frame()
-		select {
-		case <-first:
-			t.Fatalf("tasks.subscribe did not arrive: %+v", sig.Peek())
-		default:
-		}
-		runtime.Gosched()
+	meta := metaFromTasks(payload.Tasks)
+	child := meta["c"]
+	if child.Parent != "p" || child.Connector != "bot" || child.ActivitySince != 12345 || !child.Unread {
+		t.Fatalf("child meta = %+v", child)
 	}
-	m := sig.Peek()["c"]
-	if !m.Unread || m.Connector != "bot" || m.ActivitySince != 12345 {
-		t.Fatalf("meta = %+v", m)
-	}
-	close(push)
-	deadline := time.After(3 * time.Second)
-	for {
-		tt.Frame()
-		if !sig.Peek()["c"].Unread && sig.Peek()["c"].Parent == "" && sig.Peek()["p"].Connector == "task" {
-			break
-		}
-		select {
-		case <-deadline:
-			t.Fatalf("event update missing: %+v", sig.Peek())
-		default:
-		}
-		runtime.Gosched()
+	parent := meta["p"]
+	if parent.Parent != "" || parent.Connector != "task" || parent.Unread {
+		t.Fatalf("parent meta = %+v", parent)
 	}
 }
 
@@ -622,7 +542,6 @@ func TestEmptySidebarShowsEmptyText(t *testing.T) {
 	i18n.Set("zh")
 	app := state.New(bridge.Config{URL: "ws://127.0.0.1:1/ws"}, "")
 	defer app.Close()
-	appMetas.Delete(app)
 	tt := ui.NewTester(func() { View(app, nil) }, 320, 600)
 	if !tt.HasText("还没有会话") {
 		t.Fatalf("empty text missing: %q", tt.Texts())
