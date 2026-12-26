@@ -17,13 +17,18 @@ func errorInk(app *state.App) s.Color {
 
 // searchField is rove-web's ToolbarSearch: 32px high, 12px sans, 16px
 // magnifier at 12px, 12px clear mark at the end.
-func searchField(app *state.App, sig *ui.Signal[string], key, labelKey, placeholderKey string) ui.Element {
+func searchField(app *state.App, sig *ui.Signal[string], key, labelKey, placeholderKey string, onFocus func(bool), onEscapeEmpty func() bool) ui.Element {
 	el := ui.TextInput(sig).
 		Placeholder(func() string { return i18n.T(placeholderKey) }).
 		OnTextKey(func(k ui.TextKey) bool {
-			if k.Key == ui.KeyEscape && k.Mods == 0 && sig.Peek() != "" {
-				sig.Set("")
-				return true
+			if k.Key == ui.KeyEscape && k.Mods == 0 {
+				if sig.Peek() != "" {
+					sig.Set("")
+					return true
+				}
+				if onEscapeEmpty != nil && onEscapeEmpty() {
+					return true
+				}
 			}
 			return false
 		}).
@@ -65,6 +70,9 @@ func searchField(app *state.App, sig *ui.Signal[string], key, labelKey, placehol
 				})
 		})
 	})
+	if onFocus != nil {
+		el.OnFocus(onFocus)
+	}
 	return el
 }
 
