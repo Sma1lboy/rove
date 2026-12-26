@@ -4,6 +4,7 @@ import type { TabRow } from "rove-bridge/protocol"
 import { BotPanel } from "../bots/bot-panel.tsx"
 import { BotsView } from "../bots/bots-view.tsx"
 import { BridgeClient, bridgeUrl } from "../bridge.ts"
+import { DaytonaConnector } from "../connectors/daytona-connector.tsx"
 import { UpdateChip, UpdateView, updateState } from "../desktop/update-view.tsx"
 import { IssuesView } from "../kanban/issues-view.tsx"
 import { KanbanView } from "../kanban/kanban-view.tsx"
@@ -79,6 +80,7 @@ const SECTIONS: Record<string, () => ReactNode> = {
 const CONNECTORS: Record<string, () => ReactNode> = {
   GitHub: () => <GithubCard model={model} />,
   E2B: () => <E2bConnector model={model} />,
+  Daytona: () => <DaytonaConnector model={model} />,
   Lark: () => <ChatConnector model={model} id="lark" />,
   WeChat: () => <ChatConnector model={model} id="weixin" />,
   Phone: () => <PhoneConnector model={model} />,

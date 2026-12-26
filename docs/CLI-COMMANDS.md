@@ -158,16 +158,16 @@ rove machine tunnel <alias> [--print|--install|--uninstall] [--remote-port 2222]
 rove machine inbound [allow|deny <class>]
 rove machine primary [<path>] [--clear]
 rove machine mcp <alias> [<name> <url> | <name> --clear]
-rove machine sandbox login e2b
+rove machine sandbox login <e2b|daytona>
 rove machine sandbox github <allow|deny>
-rove machine sandbox new e2b
+rove machine sandbox new <e2b|daytona> [--size small|medium|large]
 rove machine sandbox list
 rove machine sandbox close <alias>
-rove machine sandbox-exec [-t] <id> <command>
+rove machine sandbox-exec [-t] [--provider e2b|daytona] <id> <command>
 rove machine exec [-t] [--cwd <dir>] [--timeout <seconds>] <alias> <command>
 ```
 
-Manage remote SSH machines, machines paired through the relay ([Pair through the relay](MACHINES-RELAY.md)) and shared E2B cloud sandboxes ([Machines](MACHINES.md)).
+Manage remote SSH machines, machines paired through the relay ([Pair through the relay](MACHINES-RELAY.md)) and shared E2B or Daytona cloud sandboxes ([Machines](MACHINES.md)).
 
 ## weixin
 

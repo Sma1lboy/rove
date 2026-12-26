@@ -162,7 +162,11 @@ export const en = {
     machineE2b: "New E2B sandbox",
     machineE2bOff: "E2B sandbox · connect E2B",
     machineE2bNote:
-      "Opens a new E2B sandbox and clones this workspace into it. The agent runs on this machine. The sandbox belongs to this session: deleting or archiving it closes the sandbox. Other sessions can work in it too.",
+      "Opens a new E2B sandbox and clones this workspace into it. The agent runs on this machine. The sandbox belongs to this session: deleting or archiving it closes the sandbox. Other sessions can work in it too. E2B bills you while the sandbox is running.",
+    machineDaytona: "New Daytona sandbox",
+    machineDaytonaOff: "Daytona sandbox · connect Daytona",
+    machineDaytonaNote:
+      "Opens a new Daytona sandbox (2 cores, 4 GB RAM by default; change the size in Connectors → Daytona) and clones this workspace into it. The agent runs on this machine. The sandbox belongs to this session: deleting or archiving it closes the sandbox. Other sessions can work in it too. Daytona bills you while the sandbox is running.",
     sandboxSilent: "{machine} · stuck",
     startedOn: "Started on {machine}",
     advanced: "Advanced",
@@ -409,7 +413,11 @@ export const zh: typeof en = {
     machineE2b: "新开 E2B 沙箱",
     machineE2bOff: "E2B 沙箱 · 先连接 E2B",
     machineE2bNote:
-      "新开一个 E2B 沙箱，把这个工作区克隆进去。agent 在本机运行。沙箱属于这个会话：删除或归档这个会话，沙箱就一起关掉。别的会话也可以进这个沙箱干活。",
+      "新开一个 E2B 沙箱，把这个工作区克隆进去。agent 在本机运行。沙箱属于这个会话：删除或归档这个会话，沙箱就一起关掉。别的会话也可以进这个沙箱干活。沙箱开着的时候，E2B 会向你收费。",
+    machineDaytona: "新开 Daytona 沙箱",
+    machineDaytonaOff: "Daytona 沙箱 · 先连接 Daytona",
+    machineDaytonaNote:
+      "新开一个 Daytona 沙箱（默认 2 核、4 GB 内存；大小可以在「连接 → Daytona」里改），把这个工作区克隆进去。agent 在本机运行。沙箱属于这个会话：删除或归档这个会话，沙箱就一起关掉。别的会话也可以进这个沙箱干活。沙箱开着的时候，Daytona 会向你收费。",
     sandboxSilent: "{machine} · 卡住了",
     startedOn: "已在 {machine} 上启动",
     advanced: "高级选项",

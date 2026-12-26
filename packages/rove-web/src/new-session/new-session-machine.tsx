@@ -8,12 +8,12 @@ import { type BridgeClient, BridgeRequestError } from "../bridge.ts"
 import type { EnginePins } from "../engine-pick/engine-set.ts"
 import { t, tuiCopy, useLocale } from "../i18n/index.ts"
 import { lastReply, requestRemembered } from "../lib/remembered.ts"
-import { type MachineRow, e2bReady, machineLabel, useMachines } from "../machines/machines-view.tsx"
+import { type MachineRow, machineLabel, sandboxReady, useMachines } from "../machines/machines-view.tsx"
 import type { AppModel } from "../model.ts"
 import type { EngineChoice } from "../sessions/task-dialogs.tsx"
 import { openConnectors } from "../shell/layout.ts"
 import { tc } from "../shell/tui-copy.ts"
-import type { NewSessionStart } from "../ui.ts"
+import { type NewSessionStart, toast } from "../ui.ts"
 import { CHIP_WORD, NOTE } from "../ui/chat/composer.ts"
 import { ROW_TITLE_RUNNING } from "../ui/rail/row.ts"
 import { BusyDots } from "../ui/status/status-dots.tsx"
@@ -41,9 +41,20 @@ const REASON_COPY: Readonly<Record<string, string>> = {
 export const LOCAL = "local"
 
 export const AUTO = "auto"
+export type SandboxProvider = "e2b" | "daytona"
 export const SANDBOX = "sandbox:e2b"
-const CONNECT_E2B = "sandbox:connect"
+const SANDBOXES: readonly SandboxProvider[] = ["e2b", "daytona"]
 const MANAGE = "manage"
+const sandboxId = (provider: SandboxProvider): string => `sandbox:${provider}`
+const connectId = (provider: SandboxProvider): string => `sandbox:connect:${provider}`
+const sandboxOf = (picked: string): SandboxProvider | null => SANDBOXES.find((one) => picked === sandboxId(one)) ?? null
+const connectOf = (picked: string): SandboxProvider | null => SANDBOXES.find((one) => picked === connectId(one)) ?? null
+const sandboxNote = (provider: SandboxProvider): string =>
+  provider === "e2b" ? "newSession.machineE2bNote" : "newSession.machineDaytonaNote"
+const sandboxLabel = (provider: SandboxProvider): string =>
+  provider === "e2b" ? "newSession.machineE2b" : "newSession.machineDaytona"
+const sandboxOff = (provider: SandboxProvider): string =>
+  provider === "e2b" ? "newSession.machineE2bOff" : "newSession.machineDaytonaOff"
 const SILENT = "sandbox:silent:"
 const AUTO_KEY = "rove.newSession.autoMachine"
 
@@ -138,8 +149,9 @@ export function useRemoteTarget<E extends { readonly id: string; readonly name: 
   const machines = useMachines(model)
   const [machine, setMachine] = useState(seed.machine ?? "")
   const [auto, setAuto] = useState(() => !seed.machine && storedAuto())
-  const [sandbox, setSandbox] = useState(false)
-  const e2b = e2bReady(model)
+  const [sandbox, setSandbox] = useState<SandboxProvider | null>(null)
+  const e2b = sandboxReady(model, "e2b")
+  const daytona = sandboxReady(model, "daytona")
   const remoteList = useRemoteRepos(model, machine)
   const [engineThere, setEngineThere] = useState(seed.engineThere === true)
   const shown = useEnginesOn(model, engineThere ? machine : "", choice)
@@ -165,8 +177,9 @@ export function useRemoteTarget<E extends { readonly id: string; readonly name: 
     machine,
     auto,
     sandbox,
-    picked: auto ? AUTO : sandbox ? SANDBOX : machine,
+    picked: auto ? AUTO : sandbox ? sandboxId(sandbox) : machine,
     e2b,
+    daytona,
     remote: machine !== "",
     machineName: machines.find((m) => m.alias === machine)?.hostLabel || machine,
     remoteList,
@@ -181,9 +194,10 @@ export function useRemoteTarget<E extends { readonly id: string; readonly name: 
     base,
     setBase,
     switchTo(picked: string, localPick: string): void {
-      const alias = picked === AUTO || picked === SANDBOX ? "" : picked
+      const box = sandboxOf(picked)
+      const alias = picked === AUTO || box ? "" : picked
       setAuto(picked === AUTO)
-      setSandbox(picked === SANDBOX)
+      setSandbox(box)
       try {
         localStorage.setItem(AUTO_KEY, picked === AUTO ? "1" : "0")
       } catch {}
@@ -256,18 +270,24 @@ export function MachineChip({
   onPick,
   onManage,
 }: {
-  at: { readonly machines: readonly MachineRow[]; readonly e2b: boolean; readonly picked: string }
+  at: {
+    readonly machines: readonly MachineRow[]
+    readonly e2b: boolean
+    readonly daytona: boolean
+    readonly picked: string
+  }
   onPick: (alias: string) => void
   onManage: () => void
 }) {
   useLocale()
   const words = tuiCopy("tasks").machine
   const row = at.machines.find((m) => m.alias === at.picked)
+  const chosenBox = sandboxOf(at.picked)
   const name =
     at.picked === AUTO
       ? t("newSession.machineAuto")
-      : at.picked === SANDBOX
-        ? t("newSession.machineE2b")
+      : chosenBox
+        ? t(sandboxLabel(chosenBox))
         : at.picked
           ? row?.hostLabel || at.picked
           : t("newSession.thisMachine")
@@ -286,7 +306,7 @@ export function MachineChip({
         <ChoiceMenu
           heading={t("newSession.machine")}
           options={[
-            ...(at.machines.length > 0 || at.e2b || at.picked === AUTO
+            ...(at.machines.length > 0 || at.e2b || at.daytona || at.picked === AUTO
               ? [{ id: AUTO, label: t("newSession.machineAuto") }]
               : []),
             { id: "", label: t("newSession.thisMachine") },
@@ -300,22 +320,26 @@ export function MachineChip({
                   ? { id: m.alias, label: m.hostLabel || m.alias }
                   : { id: SILENT + m.alias, label: t("newSession.sandboxSilent", { machine: m.alias }) },
               ),
-            at.e2b
-              ? { id: SANDBOX, label: t("newSession.machineE2b") }
-              : { id: CONNECT_E2B, label: t("newSession.machineE2bOff") },
+            ...SANDBOXES.map((provider) => {
+              const ready = provider === "e2b" ? at.e2b : at.daytona
+              return ready
+                ? { id: sandboxId(provider), label: t(sandboxLabel(provider)) }
+                : { id: connectId(provider), label: t(sandboxOff(provider)) }
+            }),
             { id: MANAGE, label: t("machines.manage") },
           ]}
           footer={
-            at.picked === AUTO || at.picked === SANDBOX ? (
+            at.picked === AUTO || chosenBox ? (
               <p className={`${EMPTY_NOTE} text-muted-foreground`}>
-                {t(at.picked === AUTO ? "newSession.machineAutoNote" : "newSession.machineE2bNote")}
+                {at.picked === AUTO ? t("newSession.machineAutoNote") : chosenBox ? t(sandboxNote(chosenBox)) : null}
               </p>
             ) : null
           }
           value={at.picked}
           digits
           onPick={(id) => {
-            if (id === CONNECT_E2B) openConnectors("e2b")
+            const connect = connectOf(id)
+            if (connect) openConnectors(connect)
             else if (id === MANAGE || id.startsWith(SILENT)) onManage()
             else onPick(id)
             close()
@@ -393,6 +417,7 @@ export function RemoteBranchChip(props: { value: string; onPick: (ref: string) =
 interface Spawned {
   readonly taskIds: readonly string[]
   readonly pendingStartId?: string
+  readonly sandboxNotice?: string
 }
 
 function taskOrLaunch(model: AppModel, res: Spawned): string | undefined {
@@ -417,6 +442,7 @@ export async function spawnOnMachine(
 export async function spawnInSandbox(
   model: AppModel,
   request: BridgeClient["request"],
+  provider: SandboxProvider,
   repo: string,
   baseRef: string,
   engine: string,
@@ -425,13 +451,14 @@ export async function spawnInSandbox(
 ): Promise<string | undefined> {
   const res = await request<Spawned>("task.spawn", {
     repo,
-    sandbox: "e2b",
+    sandbox: provider,
     background: true,
     prompt,
     ...(baseRef ? { baseBranch: baseRef } : {}),
     ...(engine ? { engine } : {}),
     ...pins,
   })
+  if (res.sandboxNotice) toast(res.sandboxNotice)
   return taskOrLaunch(model, res)
 }
 

@@ -63,11 +63,14 @@ export function useMachineWork(model: AppModel, row: MachineRow) {
   }
 }
 
-export function useSandbox(model: AppModel) {
+export function useSandbox(model: AppModel, provider: "e2b" | "daytona" = "e2b") {
   const [state, setState] = useState<{ busy: boolean; note?: string }>({ busy: false })
   const open = () => {
-    setState({ busy: true, note: t("machines.openingSandbox") })
-    model.client.request("machines.sandboxNew", { provider: "e2b" }).then(
+    setState({
+      busy: true,
+      note: t(provider === "daytona" ? "machines.openingSandboxDaytona" : "machines.openingSandbox"),
+    })
+    model.client.request("machines.sandboxNew", { provider }).then(
       () => {
         setState({ busy: false })
         void reload(model)

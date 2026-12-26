@@ -14,6 +14,7 @@ import type { useLeaveOnOpen, useSessionAttempt } from "./new-session-attempt.ts
 import { keepDraft } from "./new-session-draft.ts"
 import {
   AUTO,
+  type SandboxProvider,
   cloneForSession,
   remoteProgress,
   spawnInSandbox,
@@ -46,7 +47,7 @@ export interface SessionSubmitInput {
   readonly remoteInPlace: boolean
   readonly remoteCheckoutPath: string | null
   readonly engineThere: boolean
-  readonly sandbox: boolean
+  readonly sandbox: SandboxProvider | null
   readonly auto: boolean
   readonly primary: string
   readonly sandboxRepo: string
@@ -194,7 +195,8 @@ export function useSessionSubmit(input: SessionSubmitInput) {
       const picked = list.map((path, i) => ({ repo: fresh[i]?.repo ?? path, baseRef: bases[path] ?? "" }))
       const only = (list.length + clones.length === 1 && !worktree) || plainNow
       const checkout = only ? (picked[0]?.repo ?? clones[0] ?? "") : null
-      if (sandbox) created = await spawnInSandbox(model, request, sandboxRepo, remoteBase, engineId, first, pins)
+      if (sandbox)
+        created = await spawnInSandbox(model, request, sandbox, sandboxRepo, remoteBase, engineId, first, pins)
       else if (shellOn) {
         const place = ungrouped ? null : (checkout ?? { repos: picked, branch: branchName.trim() })
         created = await startShell(request, place, text)

@@ -90,7 +90,7 @@ export interface DaemonRuntimeAdapter {
       readonly images: readonly string[]
     },
   ): Promise<{ readonly taskId: string }>
-  openSandbox?(onProgress: (line: string) => void): Promise<string>
+  openSandbox?(provider: string, onProgress: (line: string) => void, size?: string): Promise<string>
   ownSandbox?(alias: string, added: unknown): Promise<void>
   closeSandbox?(alias: string): Promise<void>
   cloneRepo?(

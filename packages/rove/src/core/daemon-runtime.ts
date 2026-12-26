@@ -261,9 +261,16 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
     const { refuseUnknownProject } = await import("@sma1lboy/rove-api/cli/api/runtime/project-limit.ts")
     await refuseUnknownProject(`inbound:${hostname()}`, tasks, path, use).catch(asInboundDenied)
   },
-  async openSandbox(onProgress) {
-    const { createSandboxMachine } = await import("@sma1lboy/rove-core/machines/sandbox.ts")
-    return (await createSandboxMachine({ onProgress })).alias
+  async openSandbox(provider, onProgress, size) {
+    const sandbox = await import("@sma1lboy/rove-core/machines/sandbox.ts")
+    if (!sandbox.isSandboxProvider(provider)) throw new Error(`unknown sandbox provider "${provider}"`)
+    return (
+      await sandbox.createSandboxMachine({
+        provider,
+        ...(sandbox.isSandboxSize(size) ? { size } : {}),
+        onProgress,
+      })
+    ).alias
   },
   async ownSandbox(alias, added) {
     const { ownSandbox } = await import("@sma1lboy/rove-core/machines/sandbox.ts")

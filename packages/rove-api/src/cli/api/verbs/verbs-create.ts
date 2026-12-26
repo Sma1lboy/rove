@@ -48,9 +48,16 @@ export const CREATE_VERBS: readonly VerbSpec[] = [
       {
         name: "sandbox",
         type: "enum",
-        values: ["e2b"],
+        values: ["e2b", "daytona"],
         description:
-          "Open a new E2B cloud sandbox and run this task there, as --workspace-on does on a machine: Rove is installed in it (about 20 s), it is registered as machine `e2b-<id>`, the repo is cloned there (--clone: --repo is the repo id or a checkout here), and the agent runs here. A shortcut for `rove machine sandbox new e2b` then --workspace-on: other tasks can use the same sandbox with --workspace-on e2b-<id>, and it closes when the last task on it is deleted, or after 1 hour without an `rx` call. A private repo clones only if you allowed passing this machine's `gh` token into sandboxes (`rove machine sandbox github allow`). Needs an E2B key (`rove machine sandbox login e2b`, or E2B_API_KEY): E2B_UNAVAILABLE otherwise. Conflicts with --workspace-on, --machine and what --workspace-on conflicts with (CONFLICTING_FLAGS).",
+          "Open a new E2B or Daytona cloud sandbox and run this task there, as --workspace-on does on a machine: Rove is installed in it, it is registered as machine `e2b-<id>` or `daytona-<id>`, the repo is cloned there (--clone: --repo is the repo id or a checkout here), and the agent runs here. A shortcut for `rove machine sandbox new <provider>` then --workspace-on: other tasks can use the same sandbox with --workspace-on <alias>, and it closes when the last task on it is deleted, or after 1 hour idle. Daytona defaults to a medium sandbox (2 cores, 4 GB RAM, 8 GB disk); --sandbox-size small|medium|large changes it. A private repo clones and pushes only if you allowed passing this machine's `gh` token into sandboxes (`rove machine sandbox github allow`); the result's sandboxNotice says so when it is off. Needs the provider's key (`rove machine sandbox login e2b|daytona`, or E2B_API_KEY / DAYTONA_API_KEY): E2B_UNAVAILABLE or DAYTONA_UNAVAILABLE otherwise. Conflicts with --workspace-on, --machine and what --workspace-on conflicts with (CONFLICTING_FLAGS).",
+      },
+      {
+        name: "sandbox-size",
+        type: "enum",
+        values: ["small", "medium", "large"],
+        description:
+          "With --sandbox daytona: sandbox size. small is 1 core / 1 GB RAM / 3 GB disk, medium (default) is 2 cores / 4 GB RAM / 8 GB disk, large is 4 cores / 8 GB RAM / 10 GB disk. Each machine is scheduled on the matching Daytona snapshot and Daytona bills for it until it closes.",
       },
       {
         name: "engine-there",
