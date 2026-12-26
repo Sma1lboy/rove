@@ -25,6 +25,7 @@ import { engineEntry, headlessEngineIds } from "@sma1lboy/rove-core/engine/core/
 import { expandTilde } from "@sma1lboy/rove-core/lib/node/path-home.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
 import type { Gate } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
+import { ownWrite } from "../../bot-group/group-self.ts"
 import {
   type PackageRequires,
   type PackageRoutine,
@@ -33,7 +34,6 @@ import {
   packageRoutines,
   requirementChecks,
 } from "../../runtime/bot-package.ts"
-import { ownWrite } from "../../bot-group/group-self.ts"
 import { botListRows } from "../../runtime/bot-rows.ts"
 import { ownSession } from "../../runtime/dispatcher.ts"
 import { WEB_URL } from "../../verbs/flags.ts"

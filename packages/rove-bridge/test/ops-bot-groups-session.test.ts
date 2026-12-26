@@ -18,8 +18,8 @@ import {
   wakeMember,
 } from "@sma1lboy/rove-core/bots/group-session.ts"
 import { dissolveGroup, postBotMessage, readThread } from "@sma1lboy/rove-core/bots/group-store.ts"
-import { knowFilesFromHere } from "@sma1lboy/rove-core/bots/home/file-news.ts"
 import { type GroupThread, groupBusy, groupNamed } from "@sma1lboy/rove-core/bots/group.ts"
+import { knowFilesFromHere } from "@sma1lboy/rove-core/bots/home/file-news.ts"
 import { createBot, updateBot } from "@sma1lboy/rove-core/bots/store.ts"
 import {
   chatDeps,
