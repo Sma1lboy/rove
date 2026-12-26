@@ -34,6 +34,7 @@ func modelFor(app *state.App, r *feature.Registry) *Model {
 		models[app] = m
 	}
 	m.registry = r
+	r.SetComposerInserter(m.insertFromFeature)
 	return m
 }
 
