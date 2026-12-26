@@ -191,7 +191,7 @@ func threadList(app *state.App, m *Model) {
 			return session
 		}
 		probe := false
-		holder := ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Position(s.Relative)).Selectable()
+		holder := ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Position(s.Relative))
 		// ponytail: "away" is counted in rows, the list gives no pixel offset.
 		away, fresh := ui.NewSignal(false), ui.NewSignal(false)
 		checking := false

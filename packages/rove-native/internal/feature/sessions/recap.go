@@ -267,7 +267,7 @@ func recapSection(app *state.App) {
 	})
 	expanded := ui.NewSignal(true)
 	scope := ui.NewSignalFunc([]recapChange(nil), func(a, b []recapChange) bool { return reflect.DeepEqual(a, b) })
-	ui.DynamicOnFunc(func() string { return fmt.Sprintf("%s:%d", recapKey(app), seen.Get()) }, func(string) {
+	ui.Watch(func() string { return fmt.Sprintf("%s:%d", recapKey(app), seen.Get()) }, func(string, string) {
 		changes, baseline := recapCompute(app, st.previous)
 		if !reflect.DeepEqual(changes, scope.Peek()) {
 			scope.Set(changes)
@@ -275,7 +275,7 @@ func recapSection(app *state.App) {
 		if !hidden() {
 			st.save(app, baseline)
 		}
-	}, func(a, b string) bool { return a == b })
+	})
 	ui.Show(func() bool { return len(scope.Get()) > 0 }, func() {
 		changes := scope.Get()
 		ui.Column().Style(s.Width(s.Fill), s.Padding(0, 8, 4, 8)).Children(func() {
