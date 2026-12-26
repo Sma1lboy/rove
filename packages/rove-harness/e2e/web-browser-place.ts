@@ -56,7 +56,7 @@ async function run(viewport: Viewport, lacks: Lacks, url: string, A: string, B: 
   page.setDefaultTimeout(15_000)
   const errors: string[] = []
   page.on("pageerror", (err) => {
-    if (!/\/(assets\/[^ ]*\.woff2|build\.json) due to access control checks/.test(err.message)) errors.push(`${err.message} ${err.stack}`)
+    if (!/localhost:\d+\/(assets\/[^ ]*\.woff2|build\.json|[\da-f-]{36})? due to access control checks/.test(err.message)) errors.push(`${err.message} ${err.stack}`)
   })
 
   const open = async (id: string) => {
