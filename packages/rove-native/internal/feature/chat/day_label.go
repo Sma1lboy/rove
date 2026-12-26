@@ -151,7 +151,7 @@ func dayDivider(app *state.App, e *Entry) {
 				}
 				return dayLabelAt(at, dayNow())
 			}).Style(
-				s.FontSize(12), s.TextAlign(s.Center),
+				s.FontSize(metaSize(app)), s.TextAlign(s.Center),
 				s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 			)
 		})
