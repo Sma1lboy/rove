@@ -25,6 +25,7 @@ import { useT } from "../../i18n"
 import { useBindings } from "../../lib/keymap"
 import { useAccessor } from "../../lib/use-accessor"
 import { useGlyphs } from "../../lib/use-glyphs"
+import { useRowCursor } from "../../lib/use-row-cursor"
 import { useSpinnerFrame } from "../../lib/use-spinner-frame"
 import { useTerminalSize } from "../../lib/use-terminal-size"
 import { type DialogContext, useDialog } from "../../ui/dialog"
@@ -194,7 +195,6 @@ export function AttentionInboxPane(props: {
   const { theme } = useTheme()
   const t = useT()
   const dimensions = useTerminalSize()
-  const [cursor, setCursor] = useState(0)
   const [now, setNow] = useState(() => Date.now())
   const tabsRev = useAccessor(tabsRevision)
   const { availableItems } = useMemo(() => {
@@ -214,23 +214,23 @@ export function AttentionInboxPane(props: {
       tabExists: (taskId, tabId) => taskTabExists(props.kv, taskId, tabId),
     })
   }, [availableItems, props.tasks, props.selectedId, selectedTabId, visits, props.kv, tabsRev])
+  const [safeCursor, setCursor] = useRowCursor(
+    rows,
+    (row) => (row.kind === "header" ? null : row.id),
+    clampSelectableRow,
+  )
   const attentionCount = rows.filter((row) => row.kind === "attention").length
   const anyRunning = rows.some(
     (row) => row.kind === "recent" && props.engineStates?.get(row.task.id)?.state === "running",
   )
   const spinnerFrame = useSpinnerFrame(anyRunning)
   const glyphs = useGlyphs()
-  const safeCursor = clampSelectableRow(rows, cursor)
   const { visible, hiddenAbove, hiddenBelow } = fitInboxRows(rows, safeCursor, dimensions.height - DIALOG_CHROME_ROWS)
   const handoff = (task: Task | undefined) => {
     const changes = task && props.worktreeChanges?.get(task.worktreePath)
     return task ? handoffOf(task.report, task.prStatus, changes === "no-repo" ? null : changes) : null
   }
   const repos = [...new Set(props.tasks.map((task) => task.repo))]
-
-  useEffect(() => {
-    if (cursor !== safeCursor) setCursor(safeCursor)
-  }, [cursor, safeCursor])
 
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), AGE_REFRESH_MS)

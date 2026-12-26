@@ -28,6 +28,7 @@ import { type Row, flattenTree, reconcileRows, sameFileList, sameStatusEntries }
 import { type TreeNode, buildTree, withoutDotEntries } from "../../../tui/panes/filetree/tree"
 import { useBindings } from "../../lib/keymap"
 import { useLatest } from "../../lib/use-latest"
+import { useRowCursor } from "../../lib/use-row-cursor"
 import { useTerminalSize } from "../../lib/use-terminal-size"
 import { FileTreeBodyView } from "./body-view"
 import { FileTreeHeaderView } from "./header-view"
@@ -53,7 +54,6 @@ export function FileTree(props: FileTreeProps) {
   const [scope, setScope] = useState<GitScope>("working")
   const [scopeManual, setScopeManual] = useState(false)
   const [base, setBase] = useState<string | null>(null)
-  const [cursorIndex, setCursorIndex] = useState(0)
   const [refreshTick, setRefreshTick] = useState(0)
   const [allFiles, setAllFiles] = useState<string[] | null>(null)
   const [changes, setChanges] = useState<StatusEntry[] | null>(null)
@@ -82,6 +82,31 @@ export function FileTree(props: FileTreeProps) {
   })
   const searchExitRef = useLatest(search.exit)
   const pausedOperation = usePausedOperation(props.worktreePath, props.remote != null, `${refreshTick}:${tab}`)
+
+  const tree = useMemo<TreeNode | null>(
+    () => (allFiles == null ? null : buildTree(showDot ? allFiles : withoutDotEntries(allFiles))),
+    [allFiles, showDot],
+  )
+
+  const prevRows = useRef<readonly Row[]>([])
+  const rows = useMemo<readonly Row[]>(() => {
+    const next: Row[] = []
+    if (search.filtering) {
+      next.push(...search.rows)
+    } else if (tab === "all") {
+      if (tree != null) flattenTree(tree, expandedDirs, 0, next)
+    } else if (tab === "changes") {
+      if (changes != null) next.push(...changesRows(changesTree, changesFolded, changes, expandedDirs))
+    }
+    const reconciled = reconcileRows(prevRows.current, next)
+    prevRows.current = reconciled
+    return reconciled
+  }, [tab, tree, expandedDirs, changes, changesTree, changesFolded, search.filtering, search.rows])
+  const [cursorIndex, setCursorIndex] = useRowCursor(
+    rows,
+    (row) => row.path,
+    (list, index) => Math.min(Math.max(index, 0), list.length - 1),
+  )
 
   const refetch = useCallback(
     async (currentTab: FileTreeTab, path: string | null, signal?: AbortSignal): Promise<void> => {
@@ -128,7 +153,7 @@ export function FileTree(props: FileTreeProps) {
     setAllFiles(path != null && tabRef.current === "all" ? cachedFileList(cacheKey(path, remoteRef.current)) : null)
     setChanges(null)
     setError(null)
-    setCursorIndex(0)
+    setCursorIndex(0, null)
     setExpandedDirs(new Set<string>())
     setScope("working")
     setScopeManual(false)
@@ -136,7 +161,7 @@ export function FileTree(props: FileTreeProps) {
     const controller = new AbortController()
     void refetch(tabRef.current, props.worktreePath, controller.signal)
     return () => controller.abort()
-  }, [props.worktreePath, refetch])
+  }, [props.worktreePath, refetch, setCursorIndex])
 
   useEffect(() => {
     const path = props.worktreePath
@@ -193,7 +218,7 @@ export function FileTree(props: FileTreeProps) {
       if (changesRef.current == null) void refetch("changes", path, controller.signal)
     }
     return () => controller.abort()
-  }, [tab, refetch])
+  }, [tab, refetch, setCursorIndex])
 
   useEffect(() => {
     if (refreshTick === 0) return
@@ -204,31 +229,11 @@ export function FileTree(props: FileTreeProps) {
     return () => controller.abort()
   }, [refreshTick, refetch])
 
-  const tree = useMemo<TreeNode | null>(
-    () => (allFiles == null ? null : buildTree(showDot ? allFiles : withoutDotEntries(allFiles))),
-    [allFiles, showDot],
-  )
-
-  const prevRows = useRef<readonly Row[]>([])
-  const rows = useMemo<readonly Row[]>(() => {
-    const next: Row[] = []
-    if (search.filtering) {
-      next.push(...search.rows)
-    } else if (tab === "all") {
-      if (tree != null) flattenTree(tree, expandedDirs, 0, next)
-    } else if (tab === "changes") {
-      if (changes != null) next.push(...changesRows(changesTree, changesFolded, changes, expandedDirs))
-    }
-    const reconciled = reconcileRows(prevRows.current, next)
-    prevRows.current = reconciled
-    return reconciled
-  }, [tab, tree, expandedDirs, changes, changesTree, changesFolded, search.filtering, search.rows])
-
   useEffect(() => {
     void search.query
     void search.active
     setCursorIndex(0)
-  }, [search.query, search.active])
+  }, [search.query, search.active, setCursorIndex])
 
   useEffect(() => {
     void showDot
@@ -238,12 +243,7 @@ export function FileTree(props: FileTreeProps) {
     keepCursorPath.current = null
     const index = rows.findIndex((r) => r.path === keep)
     setCursorIndex(index < 0 ? 0 : index)
-  }, [showDot, changesTree, rows])
-
-  useEffect(() => {
-    if (rows.length === 0) return
-    setCursorIndex((i) => (i > rows.length - 1 ? rows.length - 1 : i))
-  }, [rows])
+  }, [showDot, changesTree, rows, setCursorIndex])
 
   const paneWidth = props.paneWidth ?? dims.width
   const { stats: statWidths, path: pathBudget } = useMemo(
@@ -280,7 +280,7 @@ export function FileTree(props: FileTreeProps) {
       setCursorIndex(index)
       activateRow(row)
     },
-    [activateRow],
+    [activateRow, setCursorIndex],
   )
 
   useBindings(() => ({
@@ -288,11 +288,11 @@ export function FileTree(props: FileTreeProps) {
     bindings: fileTreeBindings({
       moveDown: () => {
         if (rows.length === 0) return
-        setCursorIndex((i) => Math.min(i + 1, rows.length - 1))
+        setCursorIndex(Math.min(cursorIndex + 1, rows.length - 1))
       },
       moveUp: () => {
         if (rows.length === 0) return
-        setCursorIndex((i) => Math.max(i - 1, 0))
+        setCursorIndex(Math.max(cursorIndex - 1, 0))
       },
       setTab,
       currentTab: () => tab,
@@ -359,9 +359,9 @@ export function FileTree(props: FileTreeProps) {
     bindings: fileSearchBindings({
       moveDown: () => {
         if (rows.length === 0) return
-        setCursorIndex((i) => Math.min(i + 1, rows.length - 1))
+        setCursorIndex(Math.min(cursorIndex + 1, rows.length - 1))
       },
-      moveUp: () => setCursorIndex((i) => Math.max(i - 1, 0)),
+      moveUp: () => setCursorIndex(Math.max(cursorIndex - 1, 0)),
       openCurrent: () => {
         const row = rows[cursorIndex]
         search.exit()
