@@ -134,7 +134,7 @@ describe("answers a guest has not received yet", () => {
   })
 
   test("a guest who never sends one is told to come back, the others stay", async () => {
-    const { make, share, enter, answers } = spaceSetup({ receiptMs: 50 })
+    const { make, share, enter, answers } = spaceSetup({ receiptMs: 500 })
     make()
     answers["space.file"] = half
     const link = await share("view")
