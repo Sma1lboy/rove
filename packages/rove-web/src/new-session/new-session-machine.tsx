@@ -145,12 +145,14 @@ export function useRemoteTarget<E extends { readonly id: string; readonly name: 
   const shown = useEnginesOn(model, engineThere ? machine : "", choice)
   usePrefetchRemoteRepos(model, machines)
   const [pick, setPick] = useState<RemotePick | null>(null)
+  const [seeded, setSeeded] = useState(false)
   const [base, setBase] = useState((seed.machine && seed.baseBranch) || "")
   const carry = useCarriedPick(model, remoteList, (carried) => setPick((now) => now ?? carried))
   // biome-ignore lint/correctness/useExhaustiveDependencies: seeded once per list load; a later pick or machine switch stands
   useEffect(() => {
     if (!machine || !remoteList.loaded || machine !== seed.machine) return
     setPick((now) => now ?? seedRemotePick(seed.repo, remoteList.repos))
+    setSeeded(true)
   }, [remoteList.loaded])
   const listed = lastReply(model, "machines.list") !== undefined
   const gone = machine !== "" && listed && !machines.some((m) => m.alias === machine)
@@ -160,6 +162,7 @@ export function useRemoteTarget<E extends { readonly id: string; readonly name: 
     setPick(null)
     setBase("")
   }, [gone])
+  const seeding = machine !== "" && machine === seed.machine && !(seeded && remoteList.loaded)
   return {
     machines,
     machine,
@@ -173,7 +176,7 @@ export function useRemoteTarget<E extends { readonly id: string; readonly name: 
     engineThere,
     setEngineThere,
     shown,
-    pick: pick ?? (machine && machine === seed.machine && !remoteList.loaded ? seedRemotePick(seed.repo, []) : null),
+    pick: pick ?? (seeding ? seedRemotePick(seed.repo, remoteList.repos) : null),
     setPick(next: RemotePick): void {
       if (next.ref !== pick?.ref) setBase("")
       setPick(next)
