@@ -1,0 +1,252 @@
+package shell
+
+import (
+	"fmt"
+	"strings"
+
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+
+	"rove-native/internal/feature"
+	"rove-native/internal/i18n"
+	"rove-native/internal/icons"
+	"rove-native/internal/state"
+)
+
+func railBarLeft(bar ui.TitleBar) float32 {
+	if bar.Height > 0 {
+		return max(float32(72), bar.Left) + 8
+	}
+	return 8
+}
+
+func sidebarStripHeight(bar ui.TitleBar) float32 {
+	if bar.Height == 0 {
+		return 36
+	}
+	return max(float32(36), bar.Bottom)
+}
+
+func workspaceHeaderLeft(bar ui.TitleBar) float32 {
+	return railBarLeft(bar)
+}
+
+func workspaceHeaderRight(bar ui.TitleBar) float32 {
+	if bar.Right > 0 {
+		return bar.Right + 4
+	}
+	return 4
+}
+
+func computerName(app *state.App) string {
+	conn := app.Conn.Get()
+	if conn.Hello == nil {
+		return ""
+	}
+	if conn.Hello.Name != "" {
+		return conn.Hello.Name
+	}
+	return trimHost(conn.Hello.Host)
+}
+
+func brandHead(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar], attention *ui.Signal[[]attentionRow]) {
+	ui.Row().Style(
+		s.Width(s.Fill), s.Height(32), s.Padding(4, 16, 8, 16), s.Gap(8), s.Align(s.Center),
+	).DragWindow().Children(func() {
+		ui.Text("[").Style(s.Font("monospace"), s.FontSize(14), s.FontWeight(s.Bold), s.TextColor(func() s.Color { return app.Palette.Get().Accent }))
+		ui.Text("rove").Style(s.Font("monospace"), s.FontSize(14), s.FontWeight(s.Bold), s.TextColor(func() s.Color { return app.Palette.Get().Ink }))
+		ui.Text("]").Style(s.Font("monospace"), s.FontSize(14), s.FontWeight(s.Bold), s.TextColor(func() s.Color { return app.Palette.Get().Accent }))
+		ui.Show(func() bool { return computerName(app) != "" }, func() {
+			ui.Text(func() string { return computerName(app) }).Style(
+				s.FontSize(12), s.SingleLine(true), s.Shrink(1), s.MinWidth(0),
+				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+			)
+		}, func() {})
+		ui.Box().Style(s.Grow(1))
+		count := func() int { return pendingCount(attention.Get(), app.Tasks.Get()) }
+		label := func() string { return fmt.Sprintf(i18n.T("shell.inbox"), count()) }
+		_, inboxPage := reg.Page("inbox")
+		if inboxPage {
+			hovered := ui.NewSignal(false)
+			ui.Box().Style(
+				s.Height(24), s.Padding(0, 4), s.Align(s.Center), s.Cursor(s.CursorPointer),
+			).OnHover(hovered.Set).OnClick(func() { app.Page.Set("inbox") }).
+				Key("rail-inbox").Role(ui.RoleButton).Label(label).Children(func() {
+				ui.Text(label).Style(
+					s.FontSize(12), s.FontWeight(s.Medium), s.SingleLine(true),
+					s.TextColor(func() s.Color {
+						p := app.Palette.Get()
+						if hovered.Get() || count() > 0 {
+							return p.Accent
+						}
+						return p.Muted
+					}),
+				)
+			})
+		} else {
+			ui.Text(label).Style(
+				s.FontSize(12), s.FontWeight(s.Medium), s.SingleLine(true),
+				s.TextColor(func() s.Color {
+					p := app.Palette.Get()
+					if count() > 0 {
+						return p.Accent
+					}
+					return p.Muted
+				}),
+			)
+		}
+		ui.Show(func() bool { return bar.Get().Height == 0 }, func() {
+			iconButton(app, "sidebar-collapse", "layout-sidebar",
+				func() string { return i18n.T("shell.sidebarCollapse") }, nil,
+				func() { app.SidebarOpen.Set(false) })
+		}, func() {})
+	})
+}
+
+type navPage struct {
+	id, label, icon, badge string
+}
+
+func pageNav(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar]) {
+	_ = bar
+	exclude := map[string]bool{}
+	if def := reg.DefaultPage(); def != "" {
+		exclude[def] = true
+	}
+	for _, id := range []string{"settings", "usage", "inbox", "sessions"} {
+		exclude[id] = true
+	}
+	known := []struct {
+		id, key, icon string
+		badge         bool
+	}{
+		{"bots", "shell.navBots", "ghost", true},
+		{"kanban", "shell.navKanban", "layout-kanban", false},
+		{"routines", "shell.navRoutines", "repeat", false},
+		{"connectors", "shell.navConnectors", "plug-connected", false},
+		{"issues", "shell.navIssues", "circle-dot", false},
+	}
+	knownIDs := map[string]bool{"mods": true}
+	for _, k := range known {
+		knownIDs[k.id] = true
+	}
+	var items []navPage
+	for _, k := range known {
+		p, ok := reg.Page(k.id)
+		if !ok {
+			continue
+		}
+		knownIDs[k.id] = true
+		_ = p
+		label := i18n.Peek(k.key)
+		badge := ""
+		if k.badge {
+			badge = strings.ToUpper(i18n.Peek("shell.navBeta"))
+		}
+		items = append(items, navPage{id: k.id, label: label, icon: k.icon, badge: badge})
+	}
+	for _, p := range reg.Pages() {
+		id := p.ID
+		if exclude[id] || knownIDs[id] || id == "mods" {
+			continue
+		}
+		label := id
+		if p.Title != nil && p.Title() != "" {
+			label = p.Title()
+		}
+		icon := p.Icon
+		if icon == "" {
+			icon = "file"
+		}
+		items = append(items, navPage{id: id, label: label, icon: icon})
+	}
+	if _, ok := reg.Page("mods"); ok {
+		items = append(items, navPage{id: "mods", label: i18n.T("shell.navMods"), icon: "apps"})
+	}
+	def := reg.DefaultPage()
+	isActive := func(id string) bool {
+		cur := app.Page.Get()
+		if cur == "" {
+			cur = def
+		}
+		return cur == id
+	}
+	ui.Column().Style(s.Width(s.Fill), s.Padding(0, 8, 8, 8)).Children(func() {
+		if _, ok := reg.Page("new-session"); ok {
+			navRow(app, "page:new", func() string { return i18n.T("shell.newTask") }, "edit-box", nil, func() {
+				app.Page.Set("new-session")
+			}, "", true)
+		}
+		for _, item := range items {
+			it := item
+			navRow(app, "page:"+it.id, func() string { return it.label }, it.icon, func() bool { return isActive(it.id) }, func() {
+				app.Page.Set(it.id)
+			}, it.badge, false)
+		}
+	})
+}
+
+func navRow(app *state.App, key string, label func() string, iconName string, active func() bool, onClick func(), badge string, plus bool) {
+	hovered := ui.NewSignal(false)
+	isActive := func() bool { return active != nil && active() }
+	ui.Row().Style(
+		s.Height(32), s.Width(s.Fill), s.Radius(8), s.Padding(0, 8), s.Gap(8), s.Align(s.Center),
+		s.Cursor(s.CursorPointer),
+		s.Background(func() s.Color {
+			p := app.Palette.Get()
+			if isActive() {
+				return p.Menu
+			}
+			if hovered.Get() {
+				return p.Hover
+			}
+			return s.Transparent
+		}),
+	).OnHover(hovered.Set).OnClick(onClick).Key(key).Role(ui.RoleButton).Label(label).Children(func() {
+		icons.Icon(iconName).Style(
+			s.Width(16), s.Height(16), s.NoShrink(true),
+			s.TextColor(func() s.Color {
+				p := app.Palette.Get()
+				if isActive() || hovered.Get() {
+					return p.Ink
+				}
+				return p.Muted
+			}),
+		)
+		ui.Text(label).Style(
+			s.FontSize(13), s.SingleLine(true), s.Shrink(1), s.MinWidth(0),
+			s.TextColor(func() s.Color {
+				p := app.Palette.Get()
+				if isActive() || hovered.Get() {
+					return p.Ink
+				}
+				return p.Muted
+			}),
+		)
+		if badge != "" {
+			ui.Box().Style(
+				s.Padding(1, 8), s.Radius(999), s.NoShrink(true),
+				s.Background(func() s.Color { return app.Palette.Get().AccentSoft }),
+			).Children(func() {
+				ui.Text(badge).Style(
+					s.FontSize(11), s.FontWeight(s.Semibold), s.SingleLine(true),
+					s.TextColor(func() s.Color {
+						p := app.Palette.Get()
+						return p.Accent.Mix(p.Ink, 0.15)
+					}),
+				)
+			})
+		}
+		if plus {
+			ui.Box().Style(s.Grow(1))
+			ui.Box().Style(s.MarginRight(-4), s.NoShrink(true)).Children(func() {
+				icons.Icon("add").Style(
+					s.Width(16), s.Height(16),
+					s.TextColor(func() s.Color { return app.Palette.Get().Accent }),
+				)
+			})
+		}
+	})
+}
+
+var _ = icons.Icon

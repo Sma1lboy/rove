@@ -54,7 +54,6 @@ func errorText(err error) string {
 }
 
 func (a *actions) toast(err error) {
-	text := errorText(err)
 	a.app.Post(func() {
 		if a.ctx == nil {
 			return
@@ -62,7 +61,7 @@ func (a *actions) toast(err error) {
 		a.ctx.AddToast(ui.Toast{
 			ID:    "sessions-error",
 			Type:  "error",
-			Title: text,
+			Title: errorText(err),
 		})
 	})
 }

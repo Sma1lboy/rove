@@ -59,7 +59,7 @@ func attachButton(app *state.App, h feature.ComposerHandle) {
 			go func() {
 				paths, err := sc.pickFiles()
 				if err != nil {
-					sc.dispatch(func() { sc.toast(i18n.T("composer.pickFilesFailed") + ": " + requestError(err)) })
+					sc.dispatch(func() { sc.toastError(i18n.T("composer.pickFilesFailed") + ": " + requestError(err)) })
 					return
 				}
 				if len(paths) > 0 {
@@ -308,7 +308,7 @@ func (sc *composerState) failUpload(taskID, key string, err error) {
 	if name != "" {
 		msg += " · " + name
 	}
-	sc.toast(msg + ": " + requestError(err))
+	sc.toastError(msg + ": " + requestError(err))
 }
 
 func (sc *composerState) sendAfterUpload(h feature.ComposerHandle, taskID string) {
@@ -323,17 +323,11 @@ func (sc *composerState) sendAfterUpload(h feature.ComposerHandle, taskID string
 	if sc.app.Selected.Peek() != taskID || h.TaskID() != taskID {
 		return
 	}
-	if strings.TrimSpace(h.Draft()) == "" {
-		if len(h.Attachments()) > 0 {
-			sc.sendDirect(h, taskID, mode == "queue")
-		}
-		return
+	queued := mode == "queue"
+	if queued || turnRunning(sc.app) {
+		sc.refreshQueueSoon(taskID)
 	}
-	if mode == "queue" {
-		sc.queueSend(h, taskID)
-		return
-	}
-	h.Send()
+	h.Send(queued)
 }
 
 func (sc *composerState) setThumb(path string, bm ui.ImageSource) {
@@ -360,6 +354,9 @@ func (sc *composerState) ensureThumb(taskID, path string) {
 		return
 	}
 	sc.thumbReq[path] = true
+	fail := func() {
+		sc.dispatch(func() { delete(sc.thumbReq, path) })
+	}
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
@@ -367,14 +364,17 @@ func (sc *composerState) ensureThumb(taskID, path string) {
 			Base64 string `json:"base64"`
 		}
 		if err := sc.do(ctx, "attachment.get", map[string]any{"path": path, "taskId": taskID}, &reply); err != nil {
+			fail()
 			return
 		}
 		data, err := base64.StdEncoding.DecodeString(reply.Base64)
 		if err != nil {
+			fail()
 			return
 		}
 		bm, err := ui.DecodeBitmapScaled(data, 128)
 		if err != nil {
+			fail()
 			return
 		}
 		sc.dispatch(func() { sc.setThumb(path, bm) })

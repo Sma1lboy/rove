@@ -4,7 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"log"
+	"os"
+	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -40,8 +43,9 @@ type Prefs struct {
 }
 
 type App struct {
-	Client *bridge.Client
-	Locale string
+	Client   *bridge.Client
+	Locale   string
+	StateDir string
 
 	Conn        *ui.Signal[Conn]
 	Tasks       *ui.Signal[[]bridge.TaskRow]
@@ -53,6 +57,7 @@ type App struct {
 	RightPanel  *ui.Signal[string]
 	SidebarOpen *ui.Signal[bool]
 	PaletteOpen *ui.Signal[bool]
+	HoldPlace   func()
 
 	mu           sync.Mutex
 	post         func(func())
@@ -82,6 +87,11 @@ func New(cfg bridge.Config, localeOverride string) *App {
 		PaletteOpen:  ui.NewSignal(false),
 		done:         make(chan struct{}),
 		retryBackoff: []time.Duration{500 * time.Millisecond, time.Second, 2 * time.Second, 4 * time.Second, 8 * time.Second},
+	}
+	if dir := strings.TrimSpace(os.Getenv("ROVE_NATIVE_STATE_DIR")); dir != "" {
+		a.StateDir = dir
+	} else if dir, err := os.UserConfigDir(); err == nil {
+		a.StateDir = filepath.Join(dir, "rove-native")
 	}
 	a.request = a.Client.Request
 	loc := "zh"

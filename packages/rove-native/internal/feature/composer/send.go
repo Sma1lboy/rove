@@ -3,13 +3,13 @@ package composer
 import (
 	"context"
 	"encoding/json"
+	"math"
 	"strings"
 	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"rove-native/internal/bridge"
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
 	"rove-native/internal/state"
@@ -50,11 +50,10 @@ func sendButton(app *state.App, sc *composerState, h feature.ComposerHandle) {
 				sc.afterUpload[taskID] = "send"
 				return
 			}
-			if strings.TrimSpace(h.Draft()) == "" {
-				sc.sendDirect(h, taskID, false)
-				return
+			if turnRunning(app) {
+				sc.refreshQueueSoon(taskID)
 			}
-			h.Send()
+			h.Send(false)
 		}).
 		Style(
 			s.Width(32), s.Height(32), s.Radius(999), s.Padding(0), s.Align(s.Center), s.Justify(s.Center),
@@ -72,11 +71,14 @@ func sendButton(app *state.App, sc *composerState, h feature.ComposerHandle) {
 			s.Disabled(s.Cursor(s.CursorDefault)),
 		).Children(func() {
 		ui.Show(func() bool { return ready() && busy() }, func() {
+			loop := ui.Loop(time.Second, ui.Linear)
 			ui.Row().Style(s.Gap(3), s.Align(s.Center)).Children(func() {
-				for range 3 {
+				for i := range 3 {
+					delay := float32(i) * 0.16
 					ui.Box().Style(
 						s.Width(4), s.Height(4), s.Radius(999),
 						s.Background(func() s.Color { return app.Palette.Get().Paper }),
+						s.Opacity(func() float32 { return dotAlpha(loop.Get(), delay) }),
 					)
 				}
 			})
@@ -127,6 +129,9 @@ func (sc *composerState) stop(h feature.ComposerHandle) {
 	if taskID == "" || sc.stopping.Peek() {
 		return
 	}
+	sc.stopSeq++
+	seq := sc.stopSeq
+	sc.stoppingTask = taskID
 	sc.stopping.Set(true)
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -134,12 +139,52 @@ func (sc *composerState) stop(h feature.ComposerHandle) {
 		var out json.RawMessage
 		err := sc.do(ctx, "tab.interrupt", map[string]any{"taskId": taskID, "tabId": tabID}, &out)
 		sc.dispatch(func() {
-			sc.stopping.Set(false)
+			if seq != sc.stopSeq {
+				return
+			}
 			if err != nil {
-				sc.toast(i18n.T("composer.stopFailed") + ": " + requestError(err))
+				sc.stoppingTask = ""
+				sc.stopping.Set(false)
+				sc.stopSeq++
+				sc.toastError(i18n.T("composer.stopFailed") + ": " + requestError(err))
 			}
 		})
 	}()
+	wait := sc.stopWait
+	if wait <= 0 {
+		wait = 5 * time.Second
+	}
+	time.AfterFunc(wait, func() {
+		sc.dispatch(func() {
+			if seq != sc.stopSeq {
+				return
+			}
+			if sc.taskID == taskID && sc.taskLiveRunning(taskID) {
+				sc.toastError(i18n.T("composer.stillWorking"))
+			}
+			sc.stoppingTask = ""
+			sc.stopping.Set(false)
+			sc.stopSeq++
+		})
+	})
+}
+
+func dotAlpha(t, delay float32) float32 {
+	if t >= 1 {
+		return 1
+	}
+	phase := math.Mod(float64(t-delay)+1, 1)
+	var p float32
+	if phase < 0.4 {
+		p = 0.25 + 0.75*smoothStep(float32(phase)/0.4)
+	} else {
+		p = 0.25 + 0.75*(1-smoothStep((float32(phase)-0.4)/0.6))
+	}
+	return p
+}
+
+func smoothStep(x float32) float32 {
+	return x * x * (3 - 2*x)
 }
 
 func sendHook(app *state.App, h feature.ComposerHandle, k feature.ComposerKey) bool {
@@ -163,11 +208,11 @@ func sendHook(app *state.App, h feature.ComposerHandle, k feature.ComposerKey) b
 		if strings.TrimSpace(h.Draft()) == "" && len(h.Attachments()) == 0 {
 			return true
 		}
-		if turnRunning(app) {
-			sc.queueSend(h, taskID)
-		} else {
-			h.Send()
+		queued := turnRunning(app)
+		if queued {
+			sc.refreshQueueSoon(taskID)
 		}
+		h.Send(queued)
 		return true
 	}
 	if k.Key == ui.KeyEnter && k.Mods == 0 {
@@ -175,14 +220,14 @@ func sendHook(app *state.App, h feature.ComposerHandle, k feature.ComposerKey) b
 			sc.afterUpload[taskID] = "send"
 			return true
 		}
-		if strings.TrimSpace(h.Draft()) == "" && len(h.Attachments()) > 0 {
-			sc.sendDirect(h, taskID, false)
+		if strings.TrimSpace(h.Draft()) == "" && len(h.Attachments()) == 0 {
 			return true
 		}
-		return false
+		h.Send(false)
+		return true
 	}
 	if k.Key == ui.KeyEscape && k.Mods == 0 {
-		if sc.modelOpen.Peek() || sc.effortOpen.Peek() {
+		if sc.anyMenuOpen() {
 			return false
 		}
 		if strings.TrimSpace(h.Draft()) == "" && len(h.Attachments()) == 0 && turnRunning(app) {
@@ -193,62 +238,18 @@ func sendHook(app *state.App, h feature.ComposerHandle, k feature.ComposerKey) b
 	return false
 }
 
-func (sc *composerState) queueSend(h feature.ComposerHandle, taskID string) {
-	sc.sendDirect(h, taskID, true)
-}
-
-func (sc *composerState) sendDirect(h feature.ComposerHandle, taskID string, queued bool) {
-	if taskID == "" || sc.queuing[taskID] {
+func (sc *composerState) refreshQueueSoon(taskID string) {
+	if taskID == "" {
 		return
 	}
-	text := strings.TrimSpace(h.Draft())
-	attachments := append([]feature.Attachment(nil), h.Attachments()...)
-	prompt := withFiles(text, attachments)
-	if strings.TrimSpace(prompt) == "" {
-		return
-	}
-	ids := make([]string, 0, len(attachments))
-	for _, a := range attachments {
-		if a.ID != "" {
-			ids = append(ids, a.ID)
-		}
-	}
-	sc.queuing[taskID] = true
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
-		defer cancel()
-		args := map[string]any{"taskId": taskID, "tabId": tabID, "prompt": prompt, "once": newOnce()}
-		if queued {
-			args["queue"] = true
-		}
-		var reply bridge.SendReply
-		err := sc.do(ctx, "tab.send", args, &reply)
-		sc.dispatch(func() {
-			delete(sc.queuing, taskID)
-			if err != nil {
-				sc.toast(i18n.T("composer.sendFailed") + ": " + requestError(err))
-				return
-			}
-			if !reply.Delivered && !reply.Queued {
-				msg := i18n.T("composer.sendFailed")
-				if reply.Reason != "" {
-					msg += ": " + reply.Reason
+	for _, delay := range []time.Duration{120 * time.Millisecond, 400 * time.Millisecond, 900 * time.Millisecond} {
+		d := delay
+		time.AfterFunc(d, func() {
+			sc.dispatch(func() {
+				if sc.app.Selected.Peek() == taskID {
+					sc.fetchQueue(taskID)
 				}
-				sc.toast(msg)
-				return
-			}
-			if reply.Queued {
-				sc.toast(i18n.T("composer.queuedToast"))
-			}
-			if h.TaskID() == taskID && strings.TrimSpace(h.Draft()) == text {
-				h.SetDraftFor(taskID, "")
-			}
-			if len(ids) > 0 {
-				h.RemoveAttachmentsFor(taskID, ids)
-			}
-			if queued || reply.Queued {
-				sc.fetchQueue(taskID)
-			}
+			})
 		})
-	}()
+	}
 }

@@ -173,12 +173,12 @@ func (sc *composerState) queueCancel(h feature.ComposerHandle, id string) {
 		err := sc.do(ctx, "queue.cancel", map[string]any{"id": id, "taskId": taskID}, &reply)
 		sc.dispatch(func() {
 			if err != nil {
-				sc.toast(i18n.T("composer.removeFailed") + ": " + requestError(err))
+				sc.toastError(i18n.T("composer.removeFailed") + ": " + requestError(err))
 			} else if !reply.Cancelled {
 				if reply.Reason == "pasting" {
-					sc.toast(i18n.T("composer.queuePasting"))
+					sc.toastError(i18n.T("composer.queuePasting"))
 				} else {
-					sc.toast(i18n.T("composer.queueGone"))
+					sc.toastError(i18n.T("composer.queueGone"))
 				}
 			}
 			sc.fetchQueue(taskID)
@@ -191,6 +191,7 @@ func (sc *composerState) queueEdit(h feature.ComposerHandle, id, text string) {
 	if taskID == "" {
 		return
 	}
+	restoredText, restoredAtts := splitAttachments(text)
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
@@ -201,29 +202,38 @@ func (sc *composerState) queueEdit(h feature.ComposerHandle, id, text string) {
 		err := sc.do(ctx, "queue.cancel", map[string]any{"id": id, "taskId": taskID}, &reply)
 		sc.dispatch(func() {
 			if err != nil {
-				sc.toast(i18n.T("composer.removeFailed") + ": " + requestError(err))
+				sc.toastError(i18n.T("composer.removeFailed") + ": " + requestError(err))
 				sc.fetchQueue(taskID)
 				return
 			}
 			if !reply.Cancelled {
 				if reply.Reason == "pasting" {
-					sc.toast(i18n.T("composer.queuePasting"))
+					sc.toastError(i18n.T("composer.queuePasting"))
 				} else {
-					sc.toast(i18n.T("composer.queueGone"))
+					sc.toastError(i18n.T("composer.queueGone"))
 				}
 				sc.fetchQueue(taskID)
 				return
 			}
-			if h.TaskID() == taskID {
-				draft := h.Draft()
+			draft := ""
+			if h.DraftFor != nil {
+				draft = h.DraftFor(taskID)
+			} else if h.TaskID() == taskID && h.Draft != nil {
+				draft = h.Draft()
+			}
+			if restoredText != "" {
 				if strings.TrimSpace(draft) == "" {
-					h.SetDraftFor(taskID, text)
+					draft = restoredText
 				} else {
-					h.SetDraftFor(taskID, strings.TrimRight(draft, "\n ")+"\n"+text)
+					draft = strings.TrimRight(draft, "\n ") + "\n" + restoredText
 				}
-				if h.Focus != nil {
-					h.Focus()
-				}
+			}
+			h.SetDraftFor(taskID, draft)
+			for _, a := range restoredAtts {
+				h.AddAttachmentFor(taskID, a)
+			}
+			if h.TaskID() == taskID && h.Focus != nil {
+				h.Focus()
 			}
 			sc.fetchQueue(taskID)
 		})
@@ -245,12 +255,12 @@ func (sc *composerState) queueSendNow(h feature.ComposerHandle, id string) {
 		err := sc.do(ctx, "queue.send", map[string]any{"id": id, "taskId": taskID}, &reply)
 		sc.dispatch(func() {
 			if err != nil {
-				sc.toast(i18n.T("composer.sendFailed") + ": " + requestError(err))
+				sc.toastError(i18n.T("composer.sendFailed") + ": " + requestError(err))
 			} else if !reply.Sending {
 				if reply.Reason == "not-found" {
-					sc.toast(i18n.T("composer.queueGone"))
+					sc.toastError(i18n.T("composer.queueGone"))
 				} else {
-					sc.toast(i18n.T("composer.queueStillWaits"))
+					sc.toastError(i18n.T("composer.queueStillWaits"))
 				}
 			}
 			sc.fetchQueue(taskID)

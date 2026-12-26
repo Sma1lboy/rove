@@ -78,6 +78,9 @@ func TestRegistryWiresFeatures(t *testing.T) {
 	if _, ok := r.Tool("Bash"); !ok {
 		t.Fatal("no Bash tool card registered")
 	}
+	if _, ok := r.Tool("mcp__some-server__some_tool"); !ok {
+		t.Fatal("MCP prefix tool card not registered")
+	}
 	if len(r.ComposerControls()) == 0 || len(r.ComposerAreas()) == 0 || len(r.ComposerKeyHooks()) == 0 {
 		t.Fatal("composer seams are not wired")
 	}

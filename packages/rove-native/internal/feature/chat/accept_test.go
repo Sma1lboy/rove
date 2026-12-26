@@ -22,7 +22,7 @@ func waitCh[T any](t *testing.T, ch <-chan T, what string) T {
 	}
 }
 
-func TestSendFailureRestoresOriginatingSessionDraft(t *testing.T) {
+func TestSendFailureStaysInOriginatingSessionBubble(t *testing.T) {
 	app := testApp()
 	m := New(app)
 	m.Select("a")
@@ -68,16 +68,15 @@ func TestSendFailureRestoresOriginatingSessionDraft(t *testing.T) {
 		t.Fatalf("b draft changed to %q after a's send failed", got)
 	}
 	m.Select("a")
-	if got := m.Draft.Peek(); got != "hello a" {
-		t.Fatalf("a draft = %q after failed send, want restored", got)
+	if got := m.Draft.Peek(); got != "" {
+		t.Fatalf("a draft = %q after failed send, want empty", got)
 	}
 	if m.Sending.Peek() {
 		t.Fatal("a is still marked sending after failure")
 	}
-	for _, e := range m.Entries.Peek() {
-		if e.Pending {
-			t.Fatal("failed pending bubble still in a")
-		}
+	entries := m.Entries.Peek()
+	if len(entries) != 1 || !entries[0].Failed || entries[0].Pending || entries[0].Text.Peek() != "hello a" {
+		t.Fatalf("a failed bubble = %+v", entries)
 	}
 }
 

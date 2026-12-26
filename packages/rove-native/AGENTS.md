@@ -12,6 +12,18 @@ Electron app); it never touches the daemon socket or another repo package.
 - `internal/theme/`: rove palettes -> `ui.Theme` and `markdown.Theme`.
 - `internal/i18n/`: `T("ns.key")` / `Peek`; each feature registers its own zh/en catalog with `i18n.Register("ns", zh, en)` in its own `i18n.go`. Keys must start with `ns.`. `shell` owns `app.*` and `conn.*`.
 - `internal/icons/`: shared Tabler SVG icons named like rove-web's `ICONS` (`icons.Icon("settings")`).
+- `internal/avatar/`: shared bot plush avatar (bloub geometry/faces, MyGo `Draw` + `Painter`, `LICENSE.bloub`). Use it for bot faces in lists, detail pages and the sidebar. Minimal use:
+  ```go
+  avatar.View(avatar.Props{
+      Repo: task.Repo,        // seeds the shape/colour when Look is empty
+      Look: m.Look(task.ID),  // from bots.avatar / bots.lookSet; zero uses Repo seed
+      Pose: avatar.Working,   // Idle | Working | Waiting | Done | Failed | Asleep
+      Size: 32,
+      Ring: app.Palette.Peek().Paper,
+      Still: true,            // lists: paint once, no frames
+  })
+  ```
+  Idle/asleep/reduced-motion avatars schedule no frames; Working/Done/Failed/Waiting only repaint while animating and stop when out of view. Set `Lively: true` (and `Follow: true` for pointer gaze) only on a single detail-page hero, not in lists. `avatar.FreeLook(worn)` picks an unused shape/colour for a new bot; `avatar.LookPicker(pal, repo, look, onChange)` edits shape and colour.
 - `internal/feature/`: the registry (pages, sidebar, panels, tools, composer seams, commands); it imports no feature.
 - `internal/feature/<name>/`: one directory per feature; imports shared packages only, never another feature (`features_test.go`). `chat`, `sessions`, `toolcard`, `composer` today.
 - `internal/features/features.go`: the one registration point; each feature exports `Register(r *feature.Registry)`.
@@ -26,13 +38,29 @@ Register what the feature owns (one line of real code each):
 - page (main pane; `app.Page` holds the ID, `""` means the first page): `r.AddPage(feature.Page{ID: "settings", Title: func() string { return i18n.T("settings.title") }, Icon: "settings", View: settings.View})`
 - right panel (`app.RightPanel` is its ID or `""` when closed; shell owns the draggable width): `r.AddPanel(feature.Panel{ID: "session-info", Title: func() string { return i18n.T("sessions.panelTitle") }, Icon: "layout-sidebar-right", View: sessions.PanelView})`
 - tool card by tool name (`feature.ToolData` carries full `Input`, `Output`, `Failed`, `Declined`, `Running`; unregistered names use chat's one-line row): `r.AddTool(feature.ToolRenderer{Name: "Bash", View: toolcard.BashView})`
-- composer control: `r.AddComposerControl(feature.ComposerControl{ID: "composer.commands", View: commandsButton})`
+- composer control: `r.AddComposerControl(feature.ComposerControl{ID: "composer.engine", View: engineChip, End: true})`
 - area above the composer: `r.AddComposerArea(feature.ComposerArea{ID: "composer.attachments", View: attachmentsArea})`
 - composer key hook (`ComposerKey.Key`/`Mods` or `Typed` for a just-typed string): `r.AddComposerKeyHook(feature.ComposerKeyHook{ID: "composer.slash", Handle: slashHook})`
 - command (MyGo palette Cmd+K, shortcut bound by shell): `r.AddCommand(feature.Command{ID: "session.next", Title: func() string { return i18n.T("sessions.cmdNext") }, Shortcut: ui.KeyShortcut{Mods: ui.Cmd, Key: ui.KeyBracketRight}, Run: func(app *state.App) { sessions.Step(app, 1) }})`
 - sidebar slot: `r.AddSidebar("sessions", sessions.View)`
 
-The composer handle passed to composer seams: `TaskID()`, `Draft()`, `SetDraft(s)` (current session), `Insert(s)` (at the caret), `AddAttachment(feature.Attachment)` and `Attachments() []feature.Attachment`. Attachments are per session; Send appends `files[i]: path` lines and clears them on success.
+The composer handle passed to composer seams: `TaskID()`, `Draft()`,
+`DraftFor(taskID)`, `SetDraft(s)` (current session), `SetDraftFor(taskID, s)`,
+`Insert(s)` (at the caret), `Caret()`, `Select(start, end)`, `Focus()`,
+`Composing()`, `Send(queued bool)` (true forces the hold/queue path),
+`Sending()`, `AddAttachment(feature.Attachment)`,
+`AddAttachmentFor(taskID, a)`, `Attachments() []feature.Attachment`,
+`RemoveAttachment(id)`, `RemoveAttachmentsFor(taskID, ids)` and
+`ClearAttachments()`. Attachments and drafts are per session; the chat model's
+unified `Send(queued bool)` appends `files[i]: path` lines and clears the
+composer as the turn launches; failed and uncertain sends stay in the
+transcript's failure bubble, not back in the composer. The composer kicks
+`queue.list` shortly after a queued send (`refreshQueueSoon`) so the queue tray
+does not wait for its 4-second poll.
+Queue edit restores text and refs (`images|pdf|files[i]: path`) to the origin
+session through `DraftFor`/`SetDraftFor` and `AddAttachmentFor`. The composer
+installs its own toast viewport (`ui.ToastViewportBase`) while mounted so toasts
+sit bottom-right above the measured composer card.
 Give interactive elements stable `.Key("...")` values for automation. Add strings to the feature's own map in `internal/feature/<name>/i18n.go` (zh and en); render with `i18n.T` inside a binding, or `i18n.Peek` for strings set once at view creation.
 
 ## Requests and pushes
@@ -45,6 +73,8 @@ Give interactive elements stable `.Key("...")` values for automation. Add string
 ## Colors and text
 
 - MyGo controls and Markdown use `s.Palette.*`; rove slots use `app.Palette.Get().*` in a binding. Never write a hex value in a feature.
+- Read `app.Palette.Get()` inside the page's outer `ui.Dynamic` (or a binding) so a theme switch repaints static colours; never cache it in a package variable.
+- Page `Title` closures are called by the sidebar outside a binding: use `i18n.Peek`, not `i18n.T`, in `feature.Page.Title`. Other view-creation strings are `i18n.Peek` too, unless read inside a `ui.Text(func() string { ... })` or other binding.
 
 ## Checks
 

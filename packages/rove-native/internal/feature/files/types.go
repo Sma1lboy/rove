@@ -1,0 +1,109 @@
+package files
+
+import "encoding/json"
+
+type filesListReply struct {
+	Files     []string `json:"files"`
+	Truncated bool     `json:"truncated"`
+	ReplyKey  string   `json:"replyKey"`
+	Root      string   `json:"root"`
+	Unchanged bool     `json:"unchanged"`
+}
+
+type fileTextFile struct {
+	Text     string `json:"text"`
+	Rev      string `json:"rev"`
+	Encoding string `json:"encoding"`
+	ReadOnly string `json:"readOnly"`
+}
+
+type fileTextReply struct {
+	Path string          `json:"path"`
+	File json.RawMessage `json:"file"`
+}
+
+type filePartReply struct {
+	Path    string `json:"path"`
+	Mime    string `json:"mime"`
+	Size    int64  `json:"size"`
+	Offset  int64  `json:"offset"`
+	Version string `json:"version"`
+	Base64  string `json:"base64"`
+}
+
+type findHit struct {
+	Path    string `json:"path"`
+	Recent  bool   `json:"recent"`
+	Changed bool   `json:"changed"`
+}
+
+type findReply struct {
+	Hits  []findHit `json:"hits"`
+	Total int       `json:"total"`
+	More  bool      `json:"more"`
+}
+
+type diffFileChange struct {
+	Status  string `json:"status"`
+	Added   *int   `json:"added"`
+	Deleted *int   `json:"deleted"`
+}
+
+type diffFileRow struct {
+	Path      string          `json:"path"`
+	Status    string          `json:"status"`
+	Added     *int            `json:"added"`
+	Deleted   *int            `json:"deleted"`
+	Scope     string          `json:"scope"`
+	Committed *diffFileChange `json:"committed"`
+}
+
+type diffFilesReply struct {
+	Base  string        `json:"base"`
+	Files []diffFileRow `json:"files"`
+}
+
+type diffNote struct {
+	Kind    string `json:"kind"`
+	From    string `json:"from"`
+	To      string `json:"to"`
+	Change  string `json:"change"`
+	Added   int    `json:"added"`
+	Deleted int    `json:"deleted"`
+}
+
+type turnInfo struct {
+	N    int  `json:"n"`
+	Live bool `json:"live"`
+}
+
+type previewReply struct {
+	Kind      string    `json:"kind"`
+	Text      string    `json:"text"`
+	OrigPath  string    `json:"origPath"`
+	Image     bool      `json:"image"`
+	SizeBytes *int64    `json:"sizeBytes"`
+	Note      *diffNote `json:"note"`
+	Message   string    `json:"message"`
+	Version   string    `json:"version"`
+	Turn      *turnInfo `json:"turn"`
+}
+
+type diffCommit struct {
+	SHA     string `json:"sha"`
+	Subject string `json:"subject"`
+	At      *int64 `json:"at"`
+}
+
+type diffTurn struct {
+	N  int    `json:"n"`
+	At string `json:"at"`
+}
+
+type diffRefsReply struct {
+	Branches []string     `json:"branches"`
+	Remotes  []string     `json:"remotes"`
+	Tags     []string     `json:"tags"`
+	Commits  []diffCommit `json:"commits"`
+	Turns    []diffTurn   `json:"turns"`
+}

@@ -80,8 +80,19 @@ func compareFor(mode SortMode, a, b *node) int {
 	case SortDefault:
 		return 0
 	default:
-		return compareRecent(a.task, b.task)
+		return compareNewestTask(a.task, b.task)
 	}
+}
+
+func compareNewestTask(a, b bridge.TaskRow) int {
+	at, bt := createdStamp(a), createdStamp(b)
+	if at != bt {
+		if at > bt {
+			return -1
+		}
+		return 1
+	}
+	return strings.Compare(b.ID, a.ID)
 }
 
 func compareFloat(a, b float64) int {
@@ -120,44 +131,41 @@ func updatedStamp(t bridge.TaskRow) int64 {
 	return stamp(t.CreatedAt)
 }
 
+func createdStamp(t bridge.TaskRow) int64 {
+	return stamp(t.CreatedAt)
+}
+
 func sortGroups(groups []*bucket, mode SortMode) {
-	rank := func(g *bucket) int {
+	connectorRank := func(g *bucket) int {
 		if g.bots {
-			return 0
+			return -1
 		}
-		if g.ungrouped {
+		if g.hasConnector {
 			return 1
 		}
-		return 2
+		return 0
 	}
 	sort.SliceStable(groups, func(i, j int) bool {
 		a, b := groups[i], groups[j]
-		if ra, rb := rank(a), rank(b); ra != rb {
+		if a.bots != b.bots {
+			return a.bots
+		}
+		if a.ungrouped != b.ungrouped {
+			return a.ungrouped
+		}
+		if ra, rb := connectorRank(a), connectorRank(b); ra != rb {
 			return ra < rb
 		}
 		switch mode {
 		case SortName:
-			if c := strings.Compare(strings.ToLower(a.label), strings.ToLower(b.label)); c != 0 {
-				return c < 0
-			}
+			return strings.Compare(strings.ToLower(a.label), strings.ToLower(b.label)) < 0
 		case SortRecent:
-			aNew, bNew := groupNewest(a), groupNewest(b)
-			if aNew != bNew {
-				return aNew > bNew
-			}
+			return groupNewest(a) > groupNewest(b)
 		case SortActivity:
-			aNew, bNew := groupActive(a), groupActive(b)
-			if aNew != bNew {
-				return aNew > bNew
-			}
-		}
-		if a.ungrouped || a.bots {
+			return groupActive(a) > groupActive(b)
+		default:
 			return false
 		}
-		if a.order != b.order {
-			return a.order < b.order
-		}
-		return strings.Compare(a.label, b.label) < 0
 	})
 }
 
@@ -173,7 +181,7 @@ func groupNewest(b *bucket) int64 {
 
 func groupActive(b *bucket) int64 {
 	var best int64
-	for _, n := range b.roots {
+	for _, n := range b.tasks {
 		if v := activityStamp(n); v > best {
 			best = v
 		}
