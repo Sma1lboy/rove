@@ -26,7 +26,7 @@ export async function renewBots(
     if (from > now) continue
     const bot = hosted(id)
     const tabId = bot ? botTab(bot.taskId) : ""
-    const due = bot ? botRestartDue(bot.taskId, tabId) : "current"
+    const due = bot ? await botRestartDue(bot.taskId, tabId) : "current"
     if (due === "busy") continue
     if (!bot || due === "current") {
       waiting.delete(id)

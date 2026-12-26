@@ -1,4 +1,5 @@
 import { mkdirSync } from "node:fs"
+import { headlessBuilds } from "@sma1lboy/rove-core/engine/headless/build.ts"
 
 const OUT_DIR = "./release-bin"
 mkdirSync(OUT_DIR, { recursive: true })
@@ -9,7 +10,10 @@ const result = await Bun.build({
   conditions: ["browser"],
   external: ["node-pty"],
   minify: { syntax: true, whitespace: true, identifiers: false },
-  define: { "process.env.NODE_ENV": JSON.stringify("production") },
+  define: {
+    "process.env.NODE_ENV": JSON.stringify("production"),
+    ROVE_HEADLESS_BUILD: JSON.stringify(await headlessBuilds()),
+  },
   compile: { outfile },
 })
 if (!result.success) {

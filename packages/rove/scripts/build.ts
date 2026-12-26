@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs"
 import { chmod, cp, mkdir, rm } from "node:fs/promises"
 import { API_VERBS } from "@sma1lboy/rove-api/cli/api/verbs/verbs.ts"
+import { headlessBuilds } from "@sma1lboy/rove-core/engine/headless/build.ts"
 import { SHELLS, generateCompletions, mergeSubVerbs } from "../src/cli/completion-scripts.ts"
 import { relayPatchProblem } from "./check-relay-patch.ts"
 
@@ -125,7 +126,10 @@ const result = await Bun.build({
   naming: { chunk: "cli/chunk-[hash].[ext]", asset: "cli/assets/[name]-[hash].[ext]" },
   external: ["node-pty", "@opentui/core-*", "@sma1lboy/opentui-rove-*"],
   minify: { syntax: true, whitespace: true, identifiers: true, keepNames: true },
-  define: { "process.env.NODE_ENV": JSON.stringify("production") },
+  define: {
+    "process.env.NODE_ENV": JSON.stringify("production"),
+    ROVE_HEADLESS_BUILD: JSON.stringify(await headlessBuilds()),
+  },
 })
 
 if (!result.success) {

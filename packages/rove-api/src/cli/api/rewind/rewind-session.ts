@@ -121,7 +121,11 @@ async function closeEngine(daemon: DaemonRpc, tab: TabPlace): Promise<void> {
           tab,
           "a session cannot restart or take itself back while it runs; do it from the chat or another session",
         )
-      const { ended } = await host.rpc.request<{ ended?: boolean }>("pty.kill", { key: tab.key, wait: true })
+      const { ended } = await host.rpc.request<{ ended?: boolean }>("pty.kill", {
+        key: tab.key,
+        wait: true,
+        reason: "rove-replace",
+      })
       signal(started, "SIGKILL")
       if (ended === false) throw stillRunning(tab)
     }
@@ -145,19 +149,31 @@ export async function moveSession(ctx: VerbContext, client: DaemonRpc, tab: Rewi
 }
 
 export async function whileClosed<T>(daemon: DaemonRpc, tab: TabPlace, work: () => Promise<T>): Promise<T> {
-  const mark = async () => void (await patchTab(daemon, tab, { reopening: Date.now() }, []))
+  return whileReopening(daemon, tab, async () => {
+    await closeEngine(daemon, tab)
+    return work()
+  })
+}
+
+export async function whileReopening<T>(
+  daemon: DaemonRpc,
+  tab: TabPlace,
+  work: () => Promise<T>,
+  updating = false,
+): Promise<T> {
+  const mark = async () =>
+    void (await patchTab(daemon, tab, { reopening: Date.now(), ...(updating && { updating }) }, []))
   await mark()
   let marked = Promise.resolve()
   const again = setInterval(() => {
     marked = marked.then(mark).catch(() => {})
   }, MARK_EVERY_MS)
   try {
-    await closeEngine(daemon, tab)
     return await work()
   } finally {
     clearInterval(again)
     await marked
-    await patchTab(daemon, tab, {}, ["reopening"]).catch(() => {})
+    await patchTab(daemon, tab, {}, ["reopening", "updating"]).catch(() => {})
   }
 }
 

@@ -49,10 +49,13 @@ export const CONTRIB_ENGINE_SPECS: Record<string, ContribEngineSpec> = {
       sessionControlFlags: ["--conversation", "-r", "--resume", "--continue", "-c"],
       resumeArgv: (base, id) => [...base, "--conversation", id],
     },
-    headless: {
-      modes: ["default", "acceptEdits", "auto", "plan", "bypassPermissions"],
-      load: () => import("../adapters/acp-local/headless.ts").then((m) => m.acpHeadless(["agy", "acp"])),
-    },
+    headless:
+      typeof ROVE_HEADLESS_TARGET === "undefined" || ROVE_HEADLESS_TARGET === "antigravity"
+        ? {
+            modes: ["default", "acceptEdits", "auto", "plan", "bypassPermissions"],
+            load: () => import("../adapters/acp-local/headless.ts").then((m) => m.acpHeadless(["agy", "acp"])),
+          }
+        : undefined,
   },
   opencode: {
     displayName: "OpenCode",

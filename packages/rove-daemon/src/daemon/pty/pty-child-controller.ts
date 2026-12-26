@@ -118,6 +118,7 @@ export class PtyChildController {
       proc,
       () => this.markExited(session),
       (line) => this.deps.log?.("pty-signal", `${session.key}: ${line}`),
+      session.closeReason === "rove-update",
     )
   }
 

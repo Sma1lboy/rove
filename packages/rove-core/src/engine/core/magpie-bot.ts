@@ -253,8 +253,8 @@ export async function runMagpieWith(
     setCompactWindow: async (window) => state.real?.session.setCompactWindow?.(window),
     close: () => {
       state.closed = true
-      state.real?.session.close()
-      ended.resolve()
+      if (state.real) state.real.session.close()
+      else ended.resolve()
     },
   }
 }

@@ -172,11 +172,14 @@ const magpieEntry = (): EngineRegistryEntry => ({
   builtin: false,
   displayName: "Magpie",
   icon: MAGPIE_ICON,
-  headless: {
-    modes: HEADLESS_MODES,
-    effort: "restart",
-    load: () => import("./magpie-bot.ts").then((m) => m.runMagpieHeadless),
-  },
+  headless:
+    typeof ROVE_HEADLESS_TARGET === "undefined" || ROVE_HEADLESS_TARGET === "rove.magpie"
+      ? {
+          modes: HEADLESS_MODES,
+          effort: "restart",
+          load: () => import("./magpie-bot.ts").then((m) => m.runMagpieHeadless),
+        }
+      : undefined,
 })
 
 export function engineEntry(vendor: VendorId): EngineRegistryEntry {

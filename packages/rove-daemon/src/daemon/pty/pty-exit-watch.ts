@@ -6,7 +6,7 @@ import { logDaemonError } from "../infra/crash-log.ts"
 import { defaultPtyExitsPath } from "../infra/paths.ts"
 import type { AttentionInboxStore } from "../stores/attention-inbox.ts"
 import { type DeliveryDeps, markDeliveryMissing } from "../stores/delivery-ops.ts"
-import { ENGINE_EXIT_BANNER, type PtyExitRecord, readPtyExitStore } from "./pty-exit-store.ts"
+import { ENGINE_EXIT_BANNER, type PtyExitRecord, readPtyExitStore, requestedExit } from "./pty-exit-store.ts"
 
 const DEBOUNCE_MS = 250
 export type PtyOwnerResolver = (taskId: string, tabId: string, at?: number) => string
@@ -45,7 +45,7 @@ export function startPtyExitWatch(opts: PtyExitWatchOptions): () => void {
     for (const [storeKey, record] of Object.entries(records)) {
       if (seen.get(storeKey) === record.at) continue
       seen.set(storeKey, record.at)
-      if (!baselined) continue
+      if (!baselined || requestedExit(record)) continue
       host?.handleUiReport({ kind: "session.exited", ...exitReport(record, ownerOf) })
       publishDeath(record)
     }
@@ -133,7 +133,7 @@ export function engineDeathOf(record: PtyExitRecord): {
   exit: { code: number | null; signal: string | null; lastLine?: string }
   at: number
 } | null {
-  if (isEngineQuit(record)) return null
+  if (requestedExit(record) || isEngineQuit(record)) return null
   const match = KEY_RE.exec(record.key)
   const taskId = match?.[1]
   const tabId = match?.[2]

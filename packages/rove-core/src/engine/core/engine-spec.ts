@@ -109,11 +109,14 @@ export const BUILTIN_ENGINE_SPECS: Record<BuiltinVendorId, EngineSpec> = {
     versionArgs: ["--version"],
     capabilities: claudeCapabilities,
     identity: claudeIdentity,
-    headless: {
-      modes: HEADLESS_MODES,
-      effort: "restart",
-      load: () => import("../adapters/claude-code-local/headless.ts").then((m) => m.runClaudeHeadless),
-    },
+    headless:
+      typeof ROVE_HEADLESS_TARGET === "undefined" || ROVE_HEADLESS_TARGET === "claude"
+        ? {
+            modes: HEADLESS_MODES,
+            effort: "restart",
+            load: () => import("../adapters/claude-code-local/headless.ts").then((m) => m.runClaudeHeadless),
+          }
+        : undefined,
     trustWorktreeArgv: (paths, opts) => [
       ...roveCliInvocation({ sameInstall: true }),
       "_trust-claude-worktree",
@@ -207,11 +210,14 @@ export const BUILTIN_ENGINE_SPECS: Record<BuiltinVendorId, EngineSpec> = {
       resumeArgv: (base, id) => (base.length > 0 ? codexVerbArgv(base, "resume", id) : base),
       forkArgv: (base, sourceId) => (base.length > 0 ? codexVerbArgv(base, "fork", sourceId) : null),
     },
-    headless: {
-      modes: ["default", "auto", "bypassPermissions"],
-      effort: "live",
-      load: () => import("../adapters/codex-local/headless.ts").then((m) => m.runCodexHeadless),
-    },
+    headless:
+      typeof ROVE_HEADLESS_TARGET === "undefined" || ROVE_HEADLESS_TARGET === "codex"
+        ? {
+            modes: ["default", "auto", "bypassPermissions"],
+            effort: "live",
+            load: () => import("../adapters/codex-local/headless.ts").then((m) => m.runCodexHeadless),
+          }
+        : undefined,
   },
   bob: {
     vendor: "bob",

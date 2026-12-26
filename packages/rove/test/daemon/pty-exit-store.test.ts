@@ -39,6 +39,19 @@ const writeFromAnotherProcess = (name: string) =>
   )
 
 describe("pty exit store", () => {
+  it("keeps requested closes across a respawn, distinct from signals and crashes", () => {
+    recordPtyExit(endInfo({ reason: "rove-update", exit: { code: 0, signal: null, at: "2026-12-26T10:00:00Z" } }), path)
+    forgetPtyExit("t1::tab-1", path)
+    recordPtyExit(endInfo({ key: "t2", reason: "owner-stop" }), path)
+    recordPtyExit(endInfo({ key: "t3", exit: { code: null, signal: "SIGTERM", at: "2026-12-26T10:00:01Z" } }), path)
+    recordPtyExit(endInfo({ key: "t4" }), path)
+    expect(readPtyExitRecords(path)).toMatchObject({
+      "t1::tab-1#closed": { reason: "rove-update", tail: [] },
+      "t2#closed": { reason: "owner-stop", tail: [] },
+      t3: { reason: "external-signal" },
+      t4: { reason: "engine-crash" },
+    })
+  })
   it("keeps every death when two processes record at the same time", async () => {
     expect(await Promise.all([writeFromAnotherProcess("host"), writeFromAnotherProcess("daemon")])).toEqual([0, 0])
     expect(Object.keys(readPtyExitRecords(path))).toHaveLength(40)
@@ -137,6 +150,24 @@ describe("pty exit store", () => {
     expect(records["old::tab-1"]).toBeUndefined()
     expect(records["burst::tab-0"]).toBeDefined()
     expect(records["burst::tab-49"]).toBeDefined()
+  })
+
+  it("keeps 50 diagnostics even after more than 50 requested closes", () => {
+    const reasons = ["owner-stop", "rove-replace", "rove-update"] as const
+    for (let i = 0; i < 50; i++) {
+      const exit = { code: i ? 1 : null, signal: i ? null : "SIGTERM", at: new Date(i).toISOString() }
+      recordPtyExit(endInfo({ key: `failed::tab-${i}`, exit }), path)
+    }
+    for (let i = 0; i < 51; i++) {
+      const exit = { code: 0, signal: null, at: new Date(100 + i).toISOString() }
+      recordPtyExit(endInfo({ key: `closed::tab-${i}`, exit, reason: reasons[i % reasons.length] }), path)
+    }
+    const records = readPtyExitRecords(path)
+    expect(records["failed::tab-0"]?.reason).toBe("external-signal")
+    expect(records["failed::tab-1"]?.reason).toBe("engine-crash")
+    expect(records["closed::tab-0#closed"]).toBeUndefined()
+    expect(records["closed::tab-50#closed"]?.reason).toBe("rove-update")
+    expect(Object.keys(records)).toHaveLength(100)
   })
 
   it("a corrupt or missing file reads as empty and recovers on next write", () => {

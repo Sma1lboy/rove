@@ -20,6 +20,7 @@ import { engineEntry } from "../core/registry.ts"
 import { createDaemonReporter } from "../hooks/daemon-reporter.ts"
 import type { EngineActivityDetail, EngineActivityKind } from "../hooks/hook-events.ts"
 import { isGroupTab } from "../session/group-tab.ts"
+import { thisBuild } from "./build.ts"
 import { followUpsPath } from "./follow-ups.ts"
 import {
   type HostHandoff,
@@ -191,7 +192,7 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
   const io = createHostIO(name)
   const reporter = createDaemonReporter(cwd, engine, group)
   const live = createLiveState(engine, modes, livePath)
-  live.set({ starting: true })
+  live.set({ starting: true, build: await thisBuild(engine) })
   live.writeNow()
   const turn: HostTurnState = {
     sessionId: "",
@@ -284,6 +285,7 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
     end: (error) => host.turnEnd(error),
   })
   const control = createControlDispatch({
+    renew: () => shutdown(0),
     live,
     turn,
     pending: bridge.pending,

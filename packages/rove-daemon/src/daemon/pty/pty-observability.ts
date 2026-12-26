@@ -62,8 +62,11 @@ export function sessionInfo(s: {
   }
 }
 
+export type PtyCloseReason = "owner-stop" | "rove-update" | "rove-replace"
+
 export interface PtySessionEndInfo {
   readonly key: string
+  readonly reason?: PtyCloseReason
   readonly pid: number | null
   readonly exit: PtySessionExit
   readonly tail: string

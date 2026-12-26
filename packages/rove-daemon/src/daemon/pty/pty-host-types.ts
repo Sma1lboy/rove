@@ -11,7 +11,7 @@ import { type TerminalModeTrack, freshModeTrack } from "../tasks/terminal-modes.
 import { KittyTransmits } from "./kitty-transmits.ts"
 import type { PtyChild, PtyDriver } from "./pty-driver.ts"
 import type { PtyFreezeSink } from "./pty-freeze-store.ts"
-import type { PtySessionEndInfo } from "./pty-observability.ts"
+import type { PtyCloseReason, PtySessionEndInfo } from "./pty-observability.ts"
 
 export const LAUNCH_PREFIX_FILE = ".rove-launch.json"
 
@@ -72,6 +72,7 @@ export interface PtySessionState {
   launchedAt?: number
   exit: PtySessionExit | null
   closedByRequest?: boolean
+  closeReason?: PtyCloseReason
   interruptedAt?: number
   restored: boolean
   evicted?: boolean

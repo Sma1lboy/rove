@@ -60,19 +60,24 @@ function handlePtyOpenRequest(req: PtyRequest, client: PtyClientState, deps: Pty
 function handlePtyKill(req: PtyRequest, _client: PtyClientState, deps: PtyVerbDeps): unknown {
   const payload = objectPayload(req.payload)
   const key = requireString(payload, "key")
+  const reason = payload.reason === "rove-update" || payload.reason === "rove-replace" ? payload.reason : "owner-stop"
   if ("expectedGeneration" in payload) {
-    return deps.ptys.killIfGeneration(key, requireString(payload, "expectedGeneration"))
+    const expected = requireString(payload, "expectedGeneration")
+    if (payload.wait !== true) return deps.ptys.killIfGeneration(key, expected)
+    const session = deps.ptys.get(key)
+    if (!session || session.generation !== expected)
+      return { accepted: false, reason: session ? "generation-mismatch" : "missing-session" }
   }
   if (optionalBoolean(payload, "wait") === true) {
-    return deps.ptys.kill(key).then(
-      () => ({ accepted: true, ended: true }),
+    return deps.ptys.kill(key, reason).then(
+      () => ({ accepted: true, ended: true, ...(payload.reason !== undefined && { reason }) }),
       (err) => {
         logDaemonError("pty-kill", err)
         return { accepted: true, ended: false }
       },
     )
   }
-  void deps.ptys.kill(key).catch((err) => logDaemonError("pty-kill", err))
+  void deps.ptys.kill(key, reason).catch((err) => logDaemonError("pty-kill", err))
   return { accepted: true }
 }
 
