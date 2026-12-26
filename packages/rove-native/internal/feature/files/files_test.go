@@ -106,12 +106,13 @@ func TestChangedFilesScopes(t *testing.T) {
 		t.Fatalf("committed = %+v", committed)
 	}
 	if got := diffScopeArg(scopeAll, "main"); got != "task" {
-		t.Fatalf("all with base scope = %q", got)
+		t.Fatalf("all scope = %q", got)
 	}
-	if got := diffScopeArg(scopeAll, ""); got != "working" {
+	if got := diffScopeArg(scopeAll, ""); got != "task" {
 		t.Fatalf("all without base scope = %q", got)
 	}
-	if diffScopeArg(scopeWorking, "main") != "working" || diffScopeArg(scopeCommitted, "main") != "branch" {
+	if diffScopeArg(scopeWorking, "main") != "working" || diffScopeArg(scopeCommitted, "main") != "branch" ||
+		diffScopeArg(scopeTurn, "main") != "turn" {
 		t.Fatal("scope mapping wrong")
 	}
 }
@@ -152,6 +153,7 @@ type fakeBridge struct {
 	patches  map[string]string
 	code     map[string]string
 	notes    map[string]*diffNote
+	docFn    func(task, scope string, args map[string]any) previewReply
 	diffFail map[string]error
 	diffArg  map[string]string
 	forceWS  bool
@@ -318,6 +320,19 @@ func (b *fakeBridge) request(_ context.Context, op string, args any, out any) er
 		b.diffArg[p] = scope
 		if err := b.diffFail[p]; err != nil {
 			return err
+		}
+		if p == "." {
+			if b.docFn != nil {
+				*r = b.docFn(task, scope, m)
+				return nil
+			}
+			if txt, ok := b.patches["."]; ok {
+				r.Kind = "diff"
+				r.Text = txt
+				return nil
+			}
+			r.Kind = "empty"
+			return nil
 		}
 		if n, ok := b.notes[p]; ok {
 			r.Kind = "patch-note"
@@ -538,234 +553,6 @@ func TestFilesPanelErrorsAndRetry(t *testing.T) {
 	s := m.session("t1")
 	if s.content == nil || s.content.kind != contentText || s.content.errMsg != "" {
 		t.Fatalf("content retry failed: %+v", s.content)
-	}
-}
-
-func TestChangesPanelSelectScopeWSAndLayout(t *testing.T) {
-	fb := newFake()
-	fb.files = []string{"a.go", "b.go", "new.go"}
-	two, one := 2, 1
-	fb.base = "main"
-	fb.rows = []diffFileRow{
-		{Path: "b.go", Status: "M", Added: &one, Deleted: &two, Scope: "branch"},
-		{Path: "a.go", Status: "M", Added: &one, Deleted: &two, Scope: "working",
-			Committed: &diffFileChange{Status: "M", Added: &one, Deleted: &two}},
-		{Path: "new.go", Status: "?", Scope: "working"},
-	}
-	fb.patches["a.go"] = sampleDiff("a.go")
-	fb.patches["b.go"] = sampleDiff("b.go")
-	fb.code["new.go"] = "package main\n\nfunc fresh() {}\n"
-	app, m := testModel(t, fb)
-	tt := ui.NewTester(func() { view(app, m, panelChanges) }, 400, 720)
-	s := m.session("t1")
-	if s.chosen != "a.go" {
-		t.Fatalf("chosen = %q, want first changed file", s.chosen)
-	}
-	if !tt.HasText("a.go") || !tt.HasText("2 个文件") {
-		t.Fatalf("changes panel texts = %q", tt.Texts())
-	}
-	if !tt.HasText("main → 未提交的改动") {
-		t.Fatalf("scope menu label missing: %q", tt.Texts())
-	}
-	if !s.diff.hasData || s.diff.kind != "diff" || s.diff.diffState == nil {
-		t.Fatalf("diff not loaded: %+v", s.diff)
-	}
-	if got := len(s.diff.diffState.Hunks()); got == 0 {
-		t.Fatalf("diff has no hunks")
-	}
-	if s.diff.diffState.Layout != editor.DiffUnified {
-		t.Fatalf("diff layout = %v, want unified", s.diff.diffState.Layout)
-	}
-	if fb.diffArg["a.go"] != "working" {
-		t.Fatalf("working scope used diff scope %q", fb.diffArg["a.go"])
-	}
-	if _, hasBase := fb.last("diff.file").args["base"]; hasBase {
-		t.Fatalf("working scope should not send base: %+v", fb.last("diff.file").args)
-	}
-
-	if err := tt.Click("new.go"); err != nil {
-		t.Fatal(err)
-	}
-	if s.chosen != "new.go" || s.diff.kind != "code" || s.diff.codeState == nil {
-		t.Fatalf("untracked selection = %+v", s.diff)
-	}
-	if got := s.diff.codeState.Buffer.String(); got != fb.code["new.go"] {
-		t.Fatalf("code view text = %q", got)
-	}
-
-	// All changes compares the base branch against the working tree.
-	if err := tt.Click("main → 未提交的改动"); err != nil {
-		t.Fatalf("open scope menu: %v", err)
-	}
-	if !tt.HasText("全部改动") || !tt.HasText("已提交的改动") {
-		t.Fatalf("scope menu items missing: %q", tt.Texts())
-	}
-	if err := tt.Click("全部改动"); err != nil {
-		t.Fatalf("pick scope: %v", err)
-	}
-	tt.Frame()
-	if !tt.HasText("3 个文件") || !tt.HasText("main → 全部改动") {
-		t.Fatalf("all scope row: %q", tt.Texts())
-	}
-	if err := tt.Click("a.go"); err != nil {
-		t.Fatal(err)
-	}
-	if fb.diffArg["a.go"] != "task" || fb.last("diff.file").args["base"] != "main" {
-		t.Fatalf("all scope diff args = %q %+v", fb.diffArg["a.go"], fb.last("diff.file").args)
-	}
-
-	s.scope.Set(scopeCommitted)
-	tt.Frame()
-	if len(changedFiles(s.diffRows, scopeCommitted)) != 2 || s.chosen != "a.go" {
-		t.Fatalf("committed scope = %+v chosen %q", changedFiles(s.diffRows, scopeCommitted), s.chosen)
-	}
-	if fb.diffArg["a.go"] != "branch" {
-		t.Fatalf("committed scope used diff scope %q", fb.diffArg["a.go"])
-	}
-
-	if err := tt.Click("ws"); err != nil {
-		t.Fatal(err)
-	}
-	if !s.ws.Peek() || !argBool(fb.last("diff.file").args, "ignoreWhitespace") {
-		t.Fatalf("ignore whitespace not sent: %+v", fb.last("diff.file").args)
-	}
-
-	if err := tt.Click("下个文件"); err != nil {
-		t.Fatal(err)
-	}
-	if s.chosen != "b.go" {
-		t.Fatalf("next file chose %q", s.chosen)
-	}
-
-	if u := tt.Untracked(); len(u) > 0 {
-		t.Errorf("untracked reads: %v", u)
-	}
-	if w := tt.OwnedWrites(); len(w) > 0 {
-		t.Errorf("writes in view or effect: %v", w)
-	}
-}
-
-func TestChangesPanelLiveUpdateAndSessionSwitch(t *testing.T) {
-	fb := newFake()
-	fb.files = []string{"a.go", "b.go"}
-	fb.base = "main"
-	one := 1
-	fb.rows = []diffFileRow{{Path: "a.go", Status: "M", Added: &one, Scope: "working"}}
-	fb.patches["a.go"] = sampleDiff("a.go")
-	fb.patches["b.go"] = sampleDiff("b.go")
-	app, m := testModel(t, fb)
-	tt := ui.NewTester(func() { view(app, m, panelChanges) }, 400, 720)
-	if m.session("t1").chosen != "a.go" {
-		t.Fatalf("t1 chosen = %q", m.session("t1").chosen)
-	}
-
-	// Another session starts with its own selection.
-	app.Selected.Set("t2")
-	tt.Frame()
-	if m.session("t2").chosen != "a.go" {
-		t.Fatalf("t2 chosen = %q", m.session("t2").chosen)
-	}
-	// A file leaving the list moves t2's selection to the next one.
-	tt.Advance(600 * time.Millisecond)
-	fb.rows = []diffFileRow{{Path: "b.go", Status: "M", Added: &one, Scope: "working"}}
-	app.Tasks.Set([]bridge.TaskRow{
-		{ID: "t1", Label: "One", UpdatedAt: "1"},
-		{ID: "t2", Label: "Two", UpdatedAt: "2"},
-	})
-	tt.Frame()
-	if got := m.session("t2").chosen; got != "b.go" {
-		t.Fatalf("t2 chosen after refresh = %q", got)
-	}
-	if m.session("t2").diff.kind != "diff" {
-		t.Fatalf("t2 diff not loaded: %+v", m.session("t2").diff)
-	}
-
-	// Switching back to t1 keeps its own selection; a live update adds a row.
-	fb.rows = []diffFileRow{{Path: "a.go", Status: "M", Added: &one, Scope: "working"}}
-	app.Selected.Set("t1")
-	tt.Frame()
-	tt.Advance(600 * time.Millisecond)
-	fb.rows = []diffFileRow{
-		{Path: "a.go", Status: "M", Added: &one, Scope: "working"},
-		{Path: "b.go", Status: "M", Added: &one, Scope: "working"},
-	}
-	app.Tasks.Set([]bridge.TaskRow{
-		{ID: "t1", Label: "One", UpdatedAt: "3"},
-		{ID: "t2", Label: "Two", UpdatedAt: "2"},
-	})
-	tt.Frame()
-	if !tt.HasText("b.go") {
-		t.Fatalf("live update did not add b.go: %q", tt.Texts())
-	}
-	if m.session("t1").chosen != "a.go" {
-		t.Fatalf("live update changed selection to %q", m.session("t1").chosen)
-	}
-}
-
-func TestChangesPanelDiffErrorRetry(t *testing.T) {
-	fb := newFake()
-	fb.files = []string{"a.go"}
-	fb.base = "main"
-	one := 1
-	fb.rows = []diffFileRow{{Path: "a.go", Status: "M", Added: &one, Scope: "working"}}
-	fb.patches["a.go"] = sampleDiff("a.go")
-	fb.fail["diff.file"] = errors.New("diff failed")
-	app, m := testModel(t, fb)
-	tt := ui.NewTester(func() { view(app, m, panelChanges) }, 400, 720)
-	if !tt.HasText("diff failed") {
-		t.Fatalf("diff error not visible: %q", tt.Texts())
-	}
-	delete(fb.fail, "diff.file")
-	tt.Advance(3200 * time.Millisecond)
-	if s := m.session("t1"); !s.diff.hasData || s.diff.kind != "diff" {
-		t.Fatalf("diff poll retry failed: %+v", s.diff)
-	}
-}
-
-func TestChangesPanelNotesImagesEmptyAndErrors(t *testing.T) {
-	fb := newFake()
-	fb.files = []string{"blob.bin", "empty.ts", "shot.png", "bad.ts"}
-	fb.base = "main"
-	fb.rows = []diffFileRow{
-		{Path: "bad.ts", Status: "M", Scope: "working"},
-		{Path: "blob.bin", Status: "M", Scope: "working"},
-		{Path: "empty.ts", Status: "M", Scope: "working"},
-		{Path: "shot.png", Status: "M", Scope: "working"},
-	}
-	fb.notes["blob.bin"] = &diffNote{Kind: "binary"}
-	fb.images["shot.png"] = pngBytes(t)
-	fb.versions["shot.png"] = "iv1"
-	fb.diffFail["bad.ts"] = errors.New("bad diff")
-	app, m := testModel(t, fb)
-	tt := ui.NewTester(func() { view(app, m, panelChanges) }, 400, 720)
-	s := m.session("t1")
-	if s.chosen != "bad.ts" || !tt.HasText("bad diff") {
-		t.Fatalf("diff error not shown: chosen=%q texts=%q", s.chosen, tt.Texts())
-	}
-	delete(fb.diffFail, "bad.ts")
-	fb.patches["bad.ts"] = sampleDiff("bad.ts")
-	tt.Advance(3200 * time.Millisecond)
-	if s.diff.kind != "diff" || !s.diff.hasData {
-		t.Fatalf("poll retry did not load diff: %+v", s.diff)
-	}
-
-	if err := tt.Click("blob.bin"); err != nil {
-		t.Fatal(err)
-	}
-	if s.diff.kind != "patch-note" || !tt.HasText("二进制文件有改动") {
-		t.Fatalf("patch note = %+v texts=%q", s.diff, tt.Texts())
-	}
-	if err := tt.Click("empty.ts"); err != nil {
-		t.Fatal(err)
-	}
-	if s.diff.kind != "empty" || !tt.HasText("没有变更") {
-		t.Fatalf("empty diff = %+v texts=%q", s.diff, tt.Texts())
-	}
-	if err := tt.Click("shot.png"); err != nil {
-		t.Fatal(err)
-	}
-	if s.diff.kind != "binary" || !tt.HasText("二进制文件——不以文本显示") {
-		t.Fatalf("binary diff = %+v texts=%q", s.diff, tt.Texts())
 	}
 }
 

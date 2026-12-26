@@ -233,6 +233,7 @@ const (
 	scopeAll = iota
 	scopeWorking
 	scopeCommitted
+	scopeTurn
 )
 
 type changedFile struct {
@@ -305,17 +306,16 @@ func changedFiles(rows []diffFileRow, scope int) []changedFile {
 	return out
 }
 
-func diffScopeArg(scope int, base string) string {
+func diffScopeArg(scope int, _ string) string {
 	switch scope {
 	case scopeWorking:
 		return "working"
 	case scopeCommitted:
 		return "branch"
+	case scopeTurn:
+		return "turn"
 	default:
-		if base != "" {
-			return "task"
-		}
-		return "working"
+		return "task"
 	}
 }
 
