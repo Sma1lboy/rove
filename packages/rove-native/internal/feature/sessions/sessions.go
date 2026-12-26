@@ -7,7 +7,9 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/bridge"
+	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
+	"rove-native/internal/icons"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -67,7 +69,7 @@ func LookColor(p theme.Palette, look Look) s.Color {
 	}
 }
 
-func View(app *state.App) {
+func View(app *state.App, _ *feature.Registry) {
 	collapsed := ui.NewSignalFunc(map[string]bool{}, maps.Equal)
 	items := func() []Item { return Build(app.Tasks.Get(), collapsed.Get()) }
 	ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
@@ -114,21 +116,17 @@ func groupRow(app *state.App, it Item, collapsed *ui.Signal[map[string]bool]) {
 				s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 			)
 			ui.Show(func() bool { return collapsed.Get()[group] }, func() {
-				chevron([][2]float32{{4.5, 3}, {8, 6}, {4.5, 9}})
+				icons.Icon("chevron-right").Style(
+					s.Width(12), s.Height(12),
+					s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+				)
 			}, func() {
-				chevron([][2]float32{{3, 4.5}, {6, 8}, {9, 4.5}})
+				icons.Icon("chevron-down").Style(
+					s.Width(12), s.Height(12),
+					s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+				)
 			})
 		})
-	})
-}
-
-func chevron(pts [][2]float32) {
-	ui.Box().Style(s.Width(12), s.Height(12)).Draw(func(p *ui.Painter, r ui.Rect) {
-		scaled := make([][2]float32, len(pts))
-		for i, pt := range pts {
-			scaled[i] = [2]float32{r.X + pt[0], r.Y + pt[1]}
-		}
-		p.StrokePolyline(scaled, 1.4, s.Palette.TextMuted)
 	})
 }
 

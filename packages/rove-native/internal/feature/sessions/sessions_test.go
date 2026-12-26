@@ -110,7 +110,7 @@ func TestSidebarVirtualizesClicksAndCollapses(t *testing.T) {
 	}
 	app.Tasks.Set(tasks)
 
-	tt := ui.NewTester(func() { View(app) }, 300, 600)
+	tt := ui.NewTester(func() { View(app, nil) }, 300, 600)
 	if made := tt.Stats().Made; made > 400 {
 		t.Errorf("first frame made %d nodes for %d sessions, want virtualized", made, total)
 	}

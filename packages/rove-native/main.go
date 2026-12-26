@@ -11,20 +11,41 @@ import (
 
 	"rove-native/internal/bridge"
 	"rove-native/internal/features"
+	"rove-native/internal/i18n"
 	"rove-native/internal/shell"
 	"rove-native/internal/state"
 )
 
 func main() {
-	cfg, err := bridge.ConfigFromEnv(os.Getenv)
-	if err != nil {
-		log.Fatal(err)
-	}
-	log.Printf("[rove-native] bridge %s", cfg.URL)
-	app := state.New(cfg, os.Getenv("ROVE_NATIVE_LOCALE"))
-	reg := features.New()
-	noFocus := os.Getenv("ROVE_NATIVE_NO_FOCUS") == "1"
 	mygo.App.SetLanguages("zh", "en")
+	noFocus := os.Getenv("ROVE_NATIVE_NO_FOCUS") == "1"
+	boot, err := bridge.Bootstrap(os.Getenv)
+	if err != nil {
+		log.Printf("[rove-native] %v", err)
+		if locale := os.Getenv("ROVE_NATIVE_LOCALE"); locale != "" {
+			i18n.Set(locale)
+		}
+		mygo.App.WhenReady(func() {
+			win := mygo.NewWindow(mygo.WindowOptions{
+				Title:        "Rove",
+				Width:        720,
+				Height:       420,
+				MinWidth:     480,
+				MinHeight:    260,
+				DisableFocus: noFocus,
+				Content:      ui.View(shell.Fatal(err.Error())),
+			})
+			_ = win
+		})
+		if err := mygo.App.Run(); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
+	defer boot.Stop()
+	log.Printf("[rove-native] bridge %s", boot.Config.URL)
+	app := state.New(boot.Config, os.Getenv("ROVE_NATIVE_LOCALE"))
+	reg := features.New()
 	mygo.App.WhenReady(func() {
 		win := mygo.NewWindow(mygo.WindowOptions{
 			Title:        "Rove",
@@ -36,7 +57,10 @@ func main() {
 			DisableFocus: noFocus,
 			Content:      ui.View(shell.View(app, reg)),
 		})
-		win.OnClosed(func() { app.Close() })
+		win.OnClosed(func() {
+			app.Close()
+			boot.Stop()
+		})
 	})
 	if err := mygo.App.Run(); err != nil {
 		log.Fatal(err)

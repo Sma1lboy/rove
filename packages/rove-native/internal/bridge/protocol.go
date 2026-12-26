@@ -118,6 +118,7 @@ type RawBlock struct {
 	CallID       string          `json:"callId"`
 	Name         string          `json:"name"`
 	Input        json.RawMessage `json:"input"`
+	Output       json.RawMessage `json:"output"`
 	IsError      bool            `json:"isError"`
 	Declined     bool            `json:"declined"`
 	TokensBefore *int            `json:"tokensBefore"`

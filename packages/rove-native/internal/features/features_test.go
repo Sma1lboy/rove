@@ -7,6 +7,13 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/egoist/mygo/ui"
+
+	"rove-native/internal/bridge"
+	"rove-native/internal/i18n"
+	"rove-native/internal/shell"
+	"rove-native/internal/state"
 )
 
 func TestFeaturesDoNotImportEachOther(t *testing.T) {
@@ -62,7 +69,39 @@ func TestRegistryWiresFeatures(t *testing.T) {
 	if len(r.Sidebar()) == 0 {
 		t.Fatal("no sidebar views registered")
 	}
-	if len(r.Main()) == 0 {
-		t.Fatal("no main views registered")
+	if len(r.Pages()) == 0 || r.DefaultPage() == "" {
+		t.Fatal("no pages registered")
+	}
+	if len(r.Panels()) == 0 {
+		t.Fatal("no panels registered")
+	}
+	if _, ok := r.Tool("Bash"); !ok {
+		t.Fatal("no Bash tool card registered")
+	}
+	if len(r.ComposerControls()) == 0 || len(r.ComposerAreas()) == 0 || len(r.ComposerKeyHooks()) == 0 {
+		t.Fatal("composer seams are not wired")
+	}
+	if len(r.Commands()) < 4 {
+		t.Fatalf("commands = %d, want palette, sidebar, prev/next session, panel", len(r.Commands()))
+	}
+	for _, id := range []string{"shell.command-palette", "shell.toggle-sidebar", "session.previous", "session.next", "panel.session-info"} {
+		if _, ok := r.Command(id); !ok {
+			t.Errorf("command %q missing", id)
+		}
+	}
+}
+
+func TestFullShellBuilds(t *testing.T) {
+	i18n.Set("zh")
+	app := state.New(bridge.Config{URL: "ws://127.0.0.1:1/ws"}, "")
+	defer app.Close()
+	app.Tasks.Set([]bridge.TaskRow{{ID: "t1", Label: "One"}})
+	app.Selected.Set("t1")
+	tt := ui.NewTester(shell.View(app, New()), 1280, 820)
+	if !tt.HasText("One") {
+		t.Fatalf("session title missing from full shell: %q", tt.Texts())
+	}
+	if u := tt.Untracked(); len(u) > 0 {
+		t.Errorf("untracked reads: %v", u)
 	}
 }

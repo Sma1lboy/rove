@@ -10,10 +10,14 @@ import (
 )
 
 type Tool struct {
-	CallID  string
-	Name    string
-	Summary string
-	Failed  bool
+	CallID   string
+	Name     string
+	Summary  string
+	Input    json.RawMessage
+	Output   string
+	Failed   bool
+	Declined bool
+	Running  bool
 }
 
 type RawEntry struct {
@@ -23,13 +27,21 @@ type RawEntry struct {
 	Tools []Tool
 }
 
+type toolResult struct {
+	Output   string
+	Failed   bool
+	Declined bool
+}
+
 type Transcript struct {
-	msgs   map[int]RawEntry
-	failed map[string]bool
+	msgs      map[int]RawEntry
+	results   map[string]toolResult
+	lastIndex int
+	hasLast   bool
 }
 
 func NewTranscript() *Transcript {
-	return &Transcript{msgs: map[int]RawEntry{}, failed: map[string]bool{}}
+	return &Transcript{msgs: map[int]RawEntry{}, results: map[string]toolResult{}}
 }
 
 func (t *Transcript) Merge(messages []bridge.RawMessage, firstIndex int) {
@@ -38,12 +50,20 @@ func (t *Transcript) Merge(messages []bridge.RawMessage, firstIndex int) {
 		if msg.Index != nil {
 			index = *msg.Index
 		}
+		if !t.hasLast || index > t.lastIndex {
+			t.lastIndex = index
+			t.hasLast = true
+		}
 		for _, b := range msg.Blocks {
-			if b.Type == "tool_result" && b.CallID != "" && (b.IsError || b.Declined) {
-				t.failed[b.CallID] = true
-			} else if b.Type == "tool_result" && b.CallID != "" && !b.IsError && !b.Declined {
-				delete(t.failed, b.CallID)
+			if b.Type != "tool_result" || b.CallID == "" {
+				continue
 			}
+			result := toolResult{
+				Output:   outputText(b.Output, b.Text),
+				Failed:   b.IsError,
+				Declined: b.Declined,
+			}
+			t.results[b.CallID] = result
 		}
 		entry, ok := convertMessage(msg, index)
 		if !ok {
@@ -68,7 +88,15 @@ func (t *Transcript) Entries() []RawEntry {
 			tools := make([]Tool, len(e.Tools))
 			copy(tools, e.Tools)
 			for j := range tools {
-				tools[j].Failed = t.failed[tools[j].CallID]
+				result, ok := t.results[tools[j].CallID]
+				if ok {
+					tools[j].Output = result.Output
+					tools[j].Failed = result.Failed
+					tools[j].Declined = result.Declined
+					tools[j].Running = false
+				} else {
+					tools[j].Running = t.hasLast && i == t.lastIndex
+				}
 			}
 			e.Tools = tools
 		}
@@ -77,14 +105,27 @@ func (t *Transcript) Entries() []RawEntry {
 	return out
 }
 
-func (t *Transcript) UserTexts() map[string]int {
-	out := map[string]int{}
-	for _, e := range t.msgs {
-		if e.Role == "user" {
-			out[normalizeText(e.Text)]++
+type userMessage struct {
+	Index int
+	Text  string
+}
+
+func (t *Transcript) UserMessagesAfter(after int) []userMessage {
+	var out []userMessage
+	for index, entry := range t.msgs {
+		if entry.Role == "user" && index > after {
+			out = append(out, userMessage{Index: index, Text: entry.Text})
 		}
 	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Index < out[j].Index })
 	return out
+}
+
+func (t *Transcript) MaxIndex() int {
+	if !t.hasLast {
+		return -1
+	}
+	return t.lastIndex
 }
 
 func convertMessage(msg bridge.RawMessage, index int) (RawEntry, bool) {
@@ -110,13 +151,49 @@ func convertMessage(msg bridge.RawMessage, index int) (RawEntry, bool) {
 			if id == "" {
 				id = "call-" + strconv.Itoa(index) + "-" + strconv.Itoa(len(tools))
 			}
-			tools = append(tools, Tool{CallID: id, Name: name, Summary: toolSummary(b.Input)})
+			input := json.RawMessage(nil)
+			if len(b.Input) > 0 {
+				input = append(json.RawMessage(nil), b.Input...)
+			}
+			tools = append(tools, Tool{CallID: id, Name: name, Summary: toolSummary(b.Input), Input: input})
 		}
 	}
 	if len(texts) == 0 && len(tools) == 0 {
 		return RawEntry{}, false
 	}
 	return RawEntry{Index: index, Role: msg.Role, Text: strings.Join(texts, "\n\n"), Tools: tools}, true
+}
+
+func outputText(raw json.RawMessage, fallback string) string {
+	if len(raw) == 0 {
+		return fallback
+	}
+	var v any
+	if err := json.Unmarshal(raw, &v); err != nil {
+		return string(raw)
+	}
+	switch x := v.(type) {
+	case string:
+		return x
+	case nil:
+		return fallback
+	case []any:
+		parts := make([]string, 0, len(x))
+		for _, part := range x {
+			if obj, ok := part.(map[string]any); ok {
+				if text, ok := obj["text"].(string); ok {
+					parts = append(parts, text)
+				}
+			}
+		}
+		return strings.Join(parts, "\n")
+	default:
+		encoded, err := json.Marshal(x)
+		if err != nil {
+			return ""
+		}
+		return string(encoded)
+	}
 }
 
 var summaryKeys = []string{"command", "cmd", "file_path", "path", "pattern", "query", "url", "description", "prompt"}

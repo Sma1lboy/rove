@@ -1,0 +1,43 @@
+package chat
+
+import "rove-native/internal/i18n"
+
+func init() {
+	i18n.Register("chat", zh, en)
+}
+
+var zh = map[string]string{
+	"chat.pageTitle":    "聊天",
+	"chat.noTranscript": "这个会话没有聊天记录",
+	"chat.loadFailed":   "加载会话失败",
+	"chat.retry":        "重试",
+	"chat.loadOlder":    "加载更早的消息",
+	"chat.loadingOlder": "加载中…",
+	"chat.placeholder":  "给会话发消息…",
+	"chat.send":         "发送",
+	"chat.sending":      "发送中…",
+	"chat.sendFailed":   "发送失败",
+	"chat.offline":      "连接恢复后可发送",
+	"chat.enterHint":    "Enter 发送",
+	"chat.systemLabel":  "系统",
+	"chat.tool":         "工具",
+	"chat.pending":      "发送中",
+}
+
+var en = map[string]string{
+	"chat.pageTitle":    "Chat",
+	"chat.noTranscript": "This session has no conversation",
+	"chat.loadFailed":   "Could not load the conversation",
+	"chat.retry":        "Retry",
+	"chat.loadOlder":    "Load earlier messages",
+	"chat.loadingOlder": "Loading…",
+	"chat.placeholder":  "Message the session…",
+	"chat.send":         "Send",
+	"chat.sending":      "Sending…",
+	"chat.sendFailed":   "Send failed",
+	"chat.offline":      "Reconnect to send",
+	"chat.enterHint":    "Enter to send",
+	"chat.systemLabel":  "System",
+	"chat.tool":         "tool",
+	"chat.pending":      "Sending",
+}

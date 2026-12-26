@@ -1,14 +1,36 @@
 package features
 
 import (
+	"github.com/egoist/mygo/ui"
+
 	"rove-native/internal/feature"
 	"rove-native/internal/feature/chat"
+	"rove-native/internal/feature/composer"
 	"rove-native/internal/feature/sessions"
+	"rove-native/internal/feature/toolcard"
+	"rove-native/internal/i18n"
+	"rove-native/internal/state"
 )
 
 func New() *feature.Registry {
 	r := &feature.Registry{}
-	r.AddSidebar("sessions", sessions.View)
-	r.AddMain(feature.MainView{ID: "chat", Match: chat.Match, View: chat.View})
+	chat.Register(r)
+	sessions.Register(r)
+	composer.Register(r)
+	toolcard.Register(r)
+	r.AddCommand(feature.Command{
+		ID:       "shell.command-palette",
+		Title:    func() string { return i18n.T("shell.cmdPalette") },
+		Keywords: "commands palette",
+		Shortcut: ui.KeyShortcut{Mods: ui.Cmd, Key: ui.KeyK},
+		Run:      func(app *state.App) { app.PaletteOpen.Set(true) },
+	})
+	r.AddCommand(feature.Command{
+		ID:       "shell.toggle-sidebar",
+		Title:    func() string { return i18n.T("shell.cmdToggleSidebar") },
+		Keywords: "sidebar hide show",
+		Shortcut: ui.KeyShortcut{Mods: ui.Cmd, Key: ui.KeyB},
+		Run:      func(app *state.App) { app.SidebarOpen.Set(!app.SidebarOpen.Peek()) },
+	})
 	return r
 }

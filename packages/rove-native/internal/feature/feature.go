@@ -1,26 +1,123 @@
 package feature
 
-import "rove-native/internal/state"
+import (
+	"encoding/json"
 
-type View func(app *state.App)
+	"github.com/egoist/mygo/ui"
+
+	"rove-native/internal/state"
+)
+
+type View func(app *state.App, r *Registry)
 
 type SidebarSlot struct {
 	ID   string
 	View View
 }
 
-type MainView struct {
+type Page struct {
 	ID    string
-	Match func(app *state.App) bool
+	Title func() string
+	Icon  string
 	View  View
 }
 
+type Panel struct {
+	ID    string
+	Title func() string
+	Icon  string
+	View  View
+}
+
+type ToolData struct {
+	CallID   string
+	Name     string
+	Summary  string
+	Input    json.RawMessage
+	Output   string
+	Failed   bool
+	Declined bool
+	Running  bool
+}
+
+type ToolRenderer struct {
+	Name string
+	View func(app *state.App, t ToolData)
+}
+
+type Attachment struct {
+	Name string
+	Path string
+}
+
+type ComposerHandle struct {
+	TaskID        func() string
+	Draft         func() string
+	SetDraft      func(string)
+	Insert        func(string)
+	AddAttachment func(Attachment)
+	Attachments   func() []Attachment
+}
+
+type ComposerKey struct {
+	Key   ui.Key
+	Mods  ui.Modifiers
+	Typed string
+}
+
+type ComposerControl struct {
+	ID   string
+	View func(app *state.App, h ComposerHandle)
+}
+
+type ComposerArea struct {
+	ID   string
+	View func(app *state.App, h ComposerHandle)
+}
+
+type ComposerKeyHook struct {
+	ID     string
+	Handle func(app *state.App, h ComposerHandle, k ComposerKey) bool
+}
+
+type Command struct {
+	ID       string
+	Title    func() string
+	Keywords string
+	Shortcut ui.KeyShortcut
+	Run      func(app *state.App)
+}
+
 type Registry struct {
-	sidebar []SidebarSlot
-	main    []MainView
+	sidebar  []SidebarSlot
+	pages    []Page
+	panels   []Panel
+	tools    []ToolRenderer
+	controls []ComposerControl
+	areas    []ComposerArea
+	keyHooks []ComposerKeyHook
+	commands []Command
+}
+
+func (r *Registry) reserve(kind, id string, seen *map[string]bool) {
+	if id == "" {
+		panic("feature: empty " + kind + " id")
+	}
+	if *seen == nil {
+		*seen = map[string]bool{}
+	}
+	if (*seen)[id] {
+		panic("feature: duplicate " + kind + " id " + id)
+	}
+	(*seen)[id] = true
 }
 
 func (r *Registry) AddSidebar(id string, view View) {
+	seen := map[string]bool{}
+	for _, slot := range r.sidebar {
+		seen[slot.ID] = true
+	}
+	r.reserve("sidebar", id, &seen)
 	r.sidebar = append(r.sidebar, SidebarSlot{ID: id, View: view})
 }
 
@@ -28,19 +125,157 @@ func (r *Registry) Sidebar() []SidebarSlot {
 	return r.sidebar
 }
 
-func (r *Registry) AddMain(v MainView) {
-	r.main = append(r.main, v)
+func (r *Registry) AddPage(p Page) {
+	seen := map[string]bool{}
+	for _, page := range r.pages {
+		seen[page.ID] = true
+	}
+	r.reserve("page", p.ID, &seen)
+	if p.View == nil {
+		panic("feature: page " + p.ID + " has no view")
+	}
+	r.pages = append(r.pages, p)
 }
 
-func (r *Registry) Main() []MainView {
-	return r.main
+func (r *Registry) Pages() []Page {
+	return r.pages
 }
 
-func (r *Registry) ActiveMain(app *state.App) string {
-	for _, m := range r.main {
-		if m.Match(app) {
-			return m.ID
+func (r *Registry) DefaultPage() string {
+	if len(r.pages) == 0 {
+		return ""
+	}
+	return r.pages[0].ID
+}
+
+func (r *Registry) Page(id string) (Page, bool) {
+	for _, page := range r.pages {
+		if page.ID == id {
+			return page, true
 		}
 	}
-	return ""
+	return Page{}, false
+}
+
+func (r *Registry) AddPanel(p Panel) {
+	seen := map[string]bool{}
+	for _, panel := range r.panels {
+		seen[panel.ID] = true
+	}
+	r.reserve("panel", p.ID, &seen)
+	if p.View == nil {
+		panic("feature: panel " + p.ID + " has no view")
+	}
+	r.panels = append(r.panels, p)
+}
+
+func (r *Registry) Panels() []Panel {
+	return r.panels
+}
+
+func (r *Registry) Panel(id string) (Panel, bool) {
+	for _, panel := range r.panels {
+		if panel.ID == id {
+			return panel, true
+		}
+	}
+	return Panel{}, false
+}
+
+func (r *Registry) AddTool(t ToolRenderer) {
+	seen := map[string]bool{}
+	for _, tool := range r.tools {
+		seen[tool.Name] = true
+	}
+	r.reserve("tool", t.Name, &seen)
+	if t.View == nil {
+		panic("feature: tool " + t.Name + " has no view")
+	}
+	r.tools = append(r.tools, t)
+}
+
+func (r *Registry) Tools() []ToolRenderer {
+	return r.tools
+}
+
+func (r *Registry) Tool(name string) (ToolRenderer, bool) {
+	for _, tool := range r.tools {
+		if tool.Name == name {
+			return tool, true
+		}
+	}
+	return ToolRenderer{}, false
+}
+
+func (r *Registry) AddComposerControl(c ComposerControl) {
+	seen := map[string]bool{}
+	for _, control := range r.controls {
+		seen[control.ID] = true
+	}
+	r.reserve("composer control", c.ID, &seen)
+	if c.View == nil {
+		panic("feature: composer control " + c.ID + " has no view")
+	}
+	r.controls = append(r.controls, c)
+}
+
+func (r *Registry) ComposerControls() []ComposerControl {
+	return r.controls
+}
+
+func (r *Registry) AddComposerArea(a ComposerArea) {
+	seen := map[string]bool{}
+	for _, area := range r.areas {
+		seen[area.ID] = true
+	}
+	r.reserve("composer area", a.ID, &seen)
+	if a.View == nil {
+		panic("feature: composer area " + a.ID + " has no view")
+	}
+	r.areas = append(r.areas, a)
+}
+
+func (r *Registry) ComposerAreas() []ComposerArea {
+	return r.areas
+}
+
+func (r *Registry) AddComposerKeyHook(h ComposerKeyHook) {
+	seen := map[string]bool{}
+	for _, hook := range r.keyHooks {
+		seen[hook.ID] = true
+	}
+	r.reserve("composer key hook", h.ID, &seen)
+	if h.Handle == nil {
+		panic("feature: composer key hook " + h.ID + " has no handler")
+	}
+	r.keyHooks = append(r.keyHooks, h)
+}
+
+func (r *Registry) ComposerKeyHooks() []ComposerKeyHook {
+	return r.keyHooks
+}
+
+func (r *Registry) AddCommand(c Command) {
+	seen := map[string]bool{}
+	for _, command := range r.commands {
+		seen[command.ID] = true
+	}
+	r.reserve("command", c.ID, &seen)
+	if c.Run == nil {
+		panic("feature: command " + c.ID + " has no run function")
+	}
+	r.commands = append(r.commands, c)
+}
+
+func (r *Registry) Commands() []Command {
+	return r.commands
+}
+
+func (r *Registry) Command(id string) (Command, bool) {
+	for _, command := range r.commands {
+		if command.ID == id {
+			return command, true
+		}
+	}
+	return Command{}, false
 }

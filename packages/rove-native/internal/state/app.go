@@ -43,38 +43,61 @@ type App struct {
 	Client *bridge.Client
 	Locale string
 
-	Conn     *ui.Signal[Conn]
-	Tasks    *ui.Signal[[]bridge.TaskRow]
-	Selected *ui.Signal[string]
-	Prefs    *ui.Signal[Prefs]
-	Palettes *ui.Signal[theme.Palettes]
-	Palette  *ui.Signal[theme.Palette]
+	Conn        *ui.Signal[Conn]
+	Tasks       *ui.Signal[[]bridge.TaskRow]
+	Selected    *ui.Signal[string]
+	Prefs       *ui.Signal[Prefs]
+	Palettes    *ui.Signal[theme.Palettes]
+	Palette     *ui.Signal[theme.Palette]
+	Page        *ui.Signal[string]
+	RightPanel  *ui.Signal[string]
+	SidebarOpen *ui.Signal[bool]
+	PaletteOpen *ui.Signal[bool]
 
-	mu     sync.Mutex
-	post   func(func())
-	once   sync.Once
-	closed bool
+	mu           sync.Mutex
+	post         func(func())
+	queue        []func()
+	once         sync.Once
+	closed       bool
+	done         chan struct{}
+	resyncGen    int
+	retryBackoff []time.Duration
+	request      func(ctx context.Context, op string, args any, out any) error
 }
 
 func New(cfg bridge.Config, localeOverride string) *App {
 	pals := theme.DefaultPalettes()
 	a := &App{
-		Client:   bridge.NewClient(cfg),
-		Locale:   localeOverride,
-		Conn:     ui.NewSignal(Conn{Status: Connecting}),
-		Tasks:    ui.NewSignalFunc([]bridge.TaskRow(nil), slices.Equal),
-		Selected: ui.NewSignal(""),
-		Prefs:    ui.NewSignal(Prefs{Locale: "zh", ThemeMode: "auto"}),
-		Palettes: ui.NewSignal(pals),
-		Palette:  ui.NewSignal(pals.Dark),
+		Client:       bridge.NewClient(cfg),
+		Locale:       localeOverride,
+		Conn:         ui.NewSignal(Conn{Status: Connecting}),
+		Tasks:        ui.NewSignalFunc([]bridge.TaskRow(nil), slices.Equal),
+		Selected:     ui.NewSignal(""),
+		Prefs:        ui.NewSignal(Prefs{Locale: "zh", ThemeMode: "auto"}),
+		Palettes:     ui.NewSignal(pals),
+		Palette:      ui.NewSignal(pals.Dark),
+		Page:         ui.NewSignal(""),
+		RightPanel:   ui.NewSignal(""),
+		SidebarOpen:  ui.NewSignal(true),
+		PaletteOpen:  ui.NewSignal(false),
+		done:         make(chan struct{}),
+		retryBackoff: []time.Duration{500 * time.Millisecond, time.Second, 2 * time.Second, 4 * time.Second, 8 * time.Second},
 	}
+	a.request = a.Client.Request
 	loc := "zh"
 	if localeOverride != "" {
 		loc = i18n.Normalize(localeOverride)
 		a.Locale = loc
 	}
 	i18n.Set(loc)
+	firstStatus := true
 	a.Client.OnStatus(func(s bridge.Status) {
+		if firstStatus {
+			firstStatus = false
+			if s.State == bridge.StateConnecting && s.Failures == 0 && s.Hello == nil {
+				return
+			}
+		}
 		a.Post(func() {
 			a.Conn.Set(Conn{Status: ConnStatus(s.State), Failures: s.Failures, Hello: s.Hello})
 		})
@@ -93,15 +116,28 @@ func New(cfg bridge.Config, localeOverride string) *App {
 		})
 	})
 	a.Client.On("prefs", func(json.RawMessage) {
-		go a.fetchPrefs()
+		go func() {
+			if err := a.fetchPrefs(); err != nil {
+				log.Printf("[rove-native] prefs.get: %v", err)
+			}
+		}()
 	})
 	return a
 }
 
 func (a *App) Attach(c *ui.Context) {
 	a.mu.Lock()
+	first := a.post == nil
 	a.post = c.Post
+	var queued []func()
+	if first {
+		queued = a.queue
+		a.queue = nil
+	}
 	a.mu.Unlock()
+	for _, fn := range queued {
+		c.Post(fn)
+	}
 }
 
 func (a *App) Start() {
@@ -110,7 +146,13 @@ func (a *App) Start() {
 
 func (a *App) Close() {
 	a.mu.Lock()
+	if a.closed {
+		a.mu.Unlock()
+		return
+	}
 	a.closed = true
+	close(a.done)
+	a.queue = nil
 	a.mu.Unlock()
 	a.Client.Close()
 }
@@ -118,9 +160,16 @@ func (a *App) Close() {
 func (a *App) Post(fn func()) {
 	a.mu.Lock()
 	post := a.post
-	a.mu.Unlock()
 	if post == nil {
-		fn()
+		if !a.closed {
+			a.queue = append(a.queue, fn)
+		}
+		a.mu.Unlock()
+		return
+	}
+	closed := a.closed
+	a.mu.Unlock()
+	if closed {
 		return
 	}
 	post(fn)
@@ -131,6 +180,9 @@ func (a *App) IsOpen() bool {
 }
 
 func (a *App) Select(id string) {
+	if id != "" {
+		a.Page.Set("")
+	}
 	if a.Selected.Peek() == id {
 		return
 	}
@@ -147,7 +199,17 @@ func (a *App) reportViewing(id string) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	_ = a.Client.Request(ctx, "ui.viewing", map[string]any{"taskId": taskID, "attended": id != ""}, nil)
+	_ = a.request(ctx, "ui.viewing", map[string]any{"taskId": taskID, "attended": id != ""}, nil)
+}
+
+func (a *App) SelectedTask() (bridge.TaskRow, bool) {
+	id := a.Selected.Get()
+	for _, t := range a.Tasks.Get() {
+		if t.ID == id {
+			return t, true
+		}
+	}
+	return bridge.TaskRow{}, false
 }
 
 func (a *App) ensureSelected() {
@@ -170,28 +232,79 @@ func (a *App) ensureSelected() {
 }
 
 func (a *App) resync() {
-	if err := a.fetchPrefs(); err != nil {
+	a.mu.Lock()
+	a.resyncGen++
+	gen := a.resyncGen
+	a.mu.Unlock()
+	go a.resyncPrefs(gen)
+	go a.resyncTasks(gen)
+}
+
+func (a *App) alive(gen int) bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return !a.closed && a.resyncGen == gen
+}
+
+func (a *App) retryDelay(attempt int) time.Duration {
+	if len(a.retryBackoff) == 0 {
+		return 0
+	}
+	return a.retryBackoff[min(attempt, len(a.retryBackoff)-1)]
+}
+
+func (a *App) sleepAlive(gen int, d time.Duration) bool {
+	if d <= 0 {
+		return a.alive(gen)
+	}
+	timer := time.NewTimer(d)
+	defer timer.Stop()
+	select {
+	case <-timer.C:
+		return a.alive(gen)
+	case <-a.done:
+		return false
+	}
+}
+
+func (a *App) resyncPrefs(gen int) {
+	for attempt := 0; a.alive(gen); attempt++ {
+		err := a.fetchPrefs()
+		if err == nil {
+			return
+		}
 		log.Printf("[rove-native] prefs.get: %v", err)
-		return
+		if !a.sleepAlive(gen, a.retryDelay(attempt)) {
+			return
+		}
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-	defer cancel()
-	var payload bridge.TasksPayload
-	if err := a.Client.Request(ctx, "tasks.subscribe", map[string]any{"archived": "later"}, &payload); err != nil {
+}
+
+func (a *App) resyncTasks(gen int) {
+	for attempt := 0; a.alive(gen); attempt++ {
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		var payload bridge.TasksPayload
+		err := a.request(ctx, "tasks.subscribe", map[string]any{"archived": "later"}, &payload)
+		cancel()
+		if err == nil {
+			a.Post(func() {
+				a.Tasks.Set(payload.Tasks)
+				a.ensureSelected()
+			})
+			return
+		}
 		log.Printf("[rove-native] tasks.subscribe: %v", err)
-		return
+		if !a.sleepAlive(gen, a.retryDelay(attempt)) {
+			return
+		}
 	}
-	a.Post(func() {
-		a.Tasks.Set(payload.Tasks)
-		a.ensureSelected()
-	})
 }
 
 func (a *App) fetchPrefs() error {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	var reply bridge.PrefsReply
-	if err := a.Client.Request(ctx, "prefs.get", nil, &reply); err != nil {
+	if err := a.request(ctx, "prefs.get", nil, &reply); err != nil {
 		return err
 	}
 	pals := theme.PalettesFrom(reply, reply.String("focusAccent"))

@@ -8,39 +8,44 @@ WebView or React) on the `rove --web` bridge protocol.
 ```sh
 cd packages/rove-native
 gofmt -l .
-go vet ./...
-go test -p 4 ./...
-CGO_ENABLED=0 go build -o /tmp/rove-native .
+go vet -p 4 ./...
+go test -race -count=1 -p 4 ./...
+CGO_ENABLED=0 go build -p 4 -o /tmp/rove-native .
 ```
 
 Go 1.27+, MyGo v1.0.0-beta.16, no cgo.
 
-## Connect to a sandbox bridge
+## Running it
 
-Start a throwaway sandbox bridge from the repo (never `~/.rove` or port 7890):
+With no `ROVE_NATIVE_URL`, the app finds the `rove` CLI and starts its own
+`rove --web --no-qr --port <free>` bridge (as the desktop app does), then
+stops it when the window closes. If `rove` is not found or fails to start,
+the window shows what failed and how to point at an existing bridge.
+
+`rove` is searched in `ROVE_NATIVE_BIN`, `ROVE_DESKTOP_BIN`, `PATH`,
+`~/.bun/bin`, `~/.local/bin`, `~/.npm-global/bin`, `/opt/homebrew/bin`,
+`/usr/local/bin`, `~/.volta/bin`, `~/.asdf/shims`, nvm dirs, then the login
+shell.
+
+To use an existing sandbox bridge instead (never `~/.rove` or port 7890):
 
 ```sh
 cd packages/rove
 bun run setup                                   # once, from the repo root
 bun run scripts/dev-sandbox.ts --name native-mygo run --web --no-qr --port 47812
-```
-
-Run the native app against it:
-
-```sh
 ROVE_NATIVE_URL=http://127.0.0.1:47812 /tmp/rove-native
 ```
 
 Environment variables:
 
-- `ROVE_NATIVE_URL` — bridge base URL (`http://host:port`, `ws://...`).
-  A `?token=` or `#token=` in the URL is accepted and stripped; default
-  `http://127.0.0.1:7878`.
+- `ROVE_NATIVE_URL` — bridge base URL (`http://host:port`, `ws://...`); a
+  `?token=` or `#token=` is accepted and stripped. When set, no bridge is
+  launched.
 - `ROVE_NATIVE_TOKEN` — bearer token; wins over a token in the URL.
+- `ROVE_NATIVE_BIN` / `ROVE_DESKTOP_BIN` — explicit `rove` executable for auto-launch.
 - `ROVE_NATIVE_LOCALE` — `zh` (default) or `en`.
 - `ROVE_NATIVE_NO_FOCUS=1` — open without taking window focus.
-- `MYGO_AUTOMATION=/tmp/rove-native.sock` — enables the MyGo automation
-  plugin for driving and inspecting the window (`mygo-automation` CLI).
+- `MYGO_AUTOMATION=/tmp/rove-native.sock` — enables the MyGo automation plugin.
 
 Reset the sandbox when done:
 
@@ -52,39 +57,68 @@ cd packages/rove && bun run scripts/dev-sandbox.ts --name native-mygo reset
 
 - Bridge WebSocket at `/ws`, auth by `rove.bearer.<token>` subprotocol (or
   loopback open mode), `hello`, request/reply, push events, reconnect with
-  backoff (500 ms to 15 s), `4401` stops reconnecting.
-- Shared state on the UI thread: sessions (`tasks.subscribe`), selected
-  session, connection status, prefs (`prefs.get`) and theme palettes.
-- Rove theme colors for light and dark (`claude`, etc.) in MyGo controls,
-  Markdown and rove-only slots; switching `themeMode` in the bridge updates
-  the open window.
-- i18n: `T("ns.key")`, Chinese default, English via `ROVE_NATIVE_LOCALE=en`.
-- Sidebar: sessions grouped by project, status dot, collapsed groups,
-  virtualized list (1500 sessions mount a few dozen rows).
-- Chat: Markdown replies via `ui/markdown.Stream`, code blocks, one-line
-  tool call placeholders, user bubbles, streaming tail updates in place,
-  optimistic send reconciled with transcript pushes, older pages on demand,
-  virtualized thread that follows the end only while the reader is at the
-  bottom, Chinese input methods (Enter commits composition, does not send).
+  backoff, `4401` stops reconnecting. `prefs.get` and `tasks.subscribe`
+  resync independently, each retrying on failure.
+- Auto-launched bridge: finds `rove`, spawns `rove --web --no-qr --port N`
+  in its own process group, reads the `open: http://...` line, stops the
+  child on exit; fatal window with the reason and hint when it cannot start.
+- Shared state on the UI thread: sessions, selected session, connection,
+  prefs, palettes, current page (`app.Page`), right panel (`app.RightPanel`),
+  sidebar open, command palette open. Callbacks posted before the view
+  attaches queue and run on the UI thread (race-clean).
+- Rove theme colors for light and dark in MyGo controls, Markdown and
+  rove-only slots; `themeMode` changes apply live.
+- i18n split per feature (`i18n.Register("chat", zh, en)` in each feature
+  directory); Chinese default, English via `ROVE_NATIVE_LOCALE=en`.
+- Sidebar: sessions grouped by project, status dot, collapsible groups
+  (shared Tabler icons), virtualized list, draggable width, toggle via
+  command.
+- Chat: Markdown streaming, code blocks, tool cards (Bash renders the
+  command plus output; other tools keep the one-line row), user bubbles,
+  streaming tail updates in place, optimistic send reconciled only with
+  user messages newer than the send, older pages, virtualized thread that
+  follows the end only while the reader is at the bottom, Chinese input
+  methods (Enter commits composition; Shift+Enter inserts a newline, Enter
+  sends).
+- Per-session chat state: drafts, pending bubbles, sending flag, transcript,
+  cursor, older cursor and attachments are keyed by task ID; switching away
+  keeps them, and a send that fails or disconnects while another session is
+  shown restores that session's draft and toasts with its title.
+- Reconnect keeps the loaded transcript, older pages and scroll position:
+  the chat re-subscribes with its cursor on every open; only a bridge
+  `reset` update replaces the transcript.
+- Shell seams for parallel features: pages (explicit current page, first
+  page is default), right panels (registry + draggable split, hidden when
+  closed), tool cards by tool name, composer toolbar controls / above-input
+  areas / key hooks with a small handle, commands through MyGo's command
+  palette, shared icons matching rove-web's names. See `AGENTS.md`.
+- Wired examples: session info panel (`panel.session-info`), Bash tool card,
+  `/` at an empty composer opens the command palette, a Commands button in
+  the toolbar, file drops on the composer become attachment chips sent as
+  `files[i]: path` lines, commands previous/next session (Cmd+[ / Cmd+]),
+  toggle sidebar (Cmd+B), command palette (Cmd+K).
 - MyGo automation plugin and stable element keys (`session:<id>`,
-  `group:<key>`, `composer-input`, `composer-send`, `chat-load-older`,
-  `chat-retry`).
+  `group:<key>`, `composer-input`, `composer-send`, `composer-commands`,
+  `chat-load-older`, `chat-retry`, `tool:<callId>`).
 
 ## Known gaps
 
-- No composer extras (attachments, @, slash commands, model picker), no
-  terminal/diff/files/browser/settings/bots/new-session/inbox/command
-  palette yet; the registry has sidebar and main-pane slots for them.
 - Older transcript pages load from a button at the top, not automatically
   on overscroll.
-- Tool calls are one-line placeholders; no expandable output or images.
 - Terminal-only sessions (no structured history) show a notice instead of
   the screen tail.
 - Switching the *theme name* in the bridge while the window is open keeps
   Markdown code colors from the previous palette until the next session
-  selection (mode switching is live; text and chrome colors are live).
+  selection (mode switching is live; chrome colors are live).
 - No send-on-reconnect queue: a send while disconnected shows a toast.
-- No delete/branch management UI or window state beyond `StateKey`.
+- Tool outputs in the Bash card are clipped to 12 lines (full output stays in
+  the transcript); only Bash has a custom card; no tool images.
+- Attachments are local path chips (drag files onto the composer); no image
+  upload, preview or remove; no composer @ mention.
+- Settings, bots, new session and inbox are not implemented yet; the page,
+  panel, tool, composer and command seams are in place for them.
+- No delete/branch management UI; sidebar/panel widths are not persisted;
+  window state is only `StateKey`.
 
 ## Bridge gaps found
 
@@ -97,3 +131,6 @@ cd packages/rove && bun run scripts/dev-sandbox.ts --name native-mygo reset
   native app therefore defaults to zh and uses `ROVE_NATIVE_LOCALE` to
   switch; `state.Prefs.Locale` still carries the bridge value for a future
   Settings screen.
+- `tab.send` has no attachment/image fields, so composer attachments are
+  encoded as `files[i]: path` lines in the prompt (the same convention
+  rove-web uses for prompt attachment refs).

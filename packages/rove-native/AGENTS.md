@@ -6,70 +6,47 @@ Electron app); it never touches the daemon socket or another repo package.
 
 ## Layout
 
-- `main.go`: env, window, MyGo automation plugin (`MYGO_AUTOMATION`).
-- `internal/bridge/`: WebSocket client (subprotocol auth, backoff reconnect,
-  request/reply, push events) and protocol structs. Only this package knows
-  frame shapes. Tokens stay out of URLs we print and out of logs.
-- `internal/state/`: shared UI-thread state. `App` owns the client and the
-  signals for connection, sessions, selection, prefs and palettes. Bridge
-  callbacks post through `app.Post`; only `Post` writes signals.
-- `internal/theme/`: rove theme palettes from `prefs.get` -> `ui.Theme` for
-  MyGo and `markdown.Theme`. Both light and dark are built; `Palette` is
-  the active one.
-- `internal/i18n/`: `T("ns.key")`, zh default, en added. `i18n_test.go`
-  checks key parity and that every `T()` key used in code exists.
-- `internal/feature/`: the registry (`Registry`, `MainView`, sidebar slots).
-  It imports no feature.
-- `internal/feature/<name>/`: one directory per feature. A feature imports
-  shared packages only, never another feature (`features_test.go`).
-- `internal/features/`: the one registration point.
-- `internal/shell/`: window frame, theme watch, sidebar + main pane, footer.
+- `main.go`: env, bridge bootstrap (fixed URL or finds and launches `rove --web`), window, MyGo automation plugin.
+- `internal/bridge/`: WebSocket client and protocol structs; `launch.go` is the only place that finds or starts `rove`. Tokens stay out of logs and printed URLs.
+- `internal/state/`: shared UI-thread state and signals: `Conn`, `Tasks`, `Selected`, `Prefs`, `Palettes`, `Palette`, `Page`, `RightPanel`, `SidebarOpen`, `PaletteOpen`. Bridge callbacks post through `app.Post`; only `Post` writes signals. `resync` runs prefs and tasks independently, each with retry.
+- `internal/theme/`: rove palettes -> `ui.Theme` and `markdown.Theme`.
+- `internal/i18n/`: `T("ns.key")` / `Peek`; each feature registers its own zh/en catalog with `i18n.Register("ns", zh, en)` in its own `i18n.go`. Keys must start with `ns.`. `shell` owns `app.*` and `conn.*`.
+- `internal/icons/`: shared Tabler SVG icons named like rove-web's `ICONS` (`icons.Icon("settings")`).
+- `internal/feature/`: the registry (pages, sidebar, panels, tools, composer seams, commands); it imports no feature.
+- `internal/feature/<name>/`: one directory per feature; imports shared packages only, never another feature (`features_test.go`). `chat`, `sessions`, `toolcard`, `composer` today.
+- `internal/features/features.go`: the one registration point; each feature exports `Register(r *feature.Registry)`.
+- `internal/shell/`: window frame, theme watch, sidebar + workspace splits, panel pane, command palette, footer, fatal view.
 
 ## Adding a feature
 
-1. Create `internal/feature/<name>/`; export `View(app *state.App)` and,
-   for a main-pane screen, `Match(app *state.App) bool`.
-2. Register it in `internal/features/features.go`:
-   `r.AddSidebar("<name>", pkg.View)` or
-   `r.AddMain(feature.MainView{ID: "<name>", Match: pkg.Match, View: pkg.View})`.
-   Main views are tried in order and the first `Match` wins; chat matches
-   always, so register screens ahead of it.
-3. Add strings to `internal/i18n/i18n.go` (zh and en) and render them in a
-   binding: `ui.Text(func() string { return i18n.T("ns.key") })`.
-4. Give interactive elements stable `.Key("...")` values for automation.
+Create `internal/feature/<name>/` with `Register(r *feature.Registry)` and
+one line in `internal/features/features.go`: `chat.Register(r)`.
+Register what the feature owns (one line of real code each):
 
-For a new surface (composer tools, side panel, commands) add one slot to
-`feature.Registry` and render it in `internal/shell`; never reach into
-another feature. Composer controls belong in chat or a feature wired
-through such a slot.
+- page (main pane; `app.Page` holds the ID, `""` means the first page): `r.AddPage(feature.Page{ID: "settings", Title: func() string { return i18n.T("settings.title") }, Icon: "settings", View: settings.View})`
+- right panel (`app.RightPanel` is its ID or `""` when closed; shell owns the draggable width): `r.AddPanel(feature.Panel{ID: "session-info", Title: func() string { return i18n.T("sessions.panelTitle") }, Icon: "layout-sidebar-right", View: sessions.PanelView})`
+- tool card by tool name (`feature.ToolData` carries full `Input`, `Output`, `Failed`, `Declined`, `Running`; unregistered names use chat's one-line row): `r.AddTool(feature.ToolRenderer{Name: "Bash", View: toolcard.BashView})`
+- composer control: `r.AddComposerControl(feature.ComposerControl{ID: "composer.commands", View: commandsButton})`
+- area above the composer: `r.AddComposerArea(feature.ComposerArea{ID: "composer.attachments", View: attachmentsArea})`
+- composer key hook (`ComposerKey.Key`/`Mods` or `Typed` for a just-typed string): `r.AddComposerKeyHook(feature.ComposerKeyHook{ID: "composer.slash", Handle: slashHook})`
+- command (MyGo palette Cmd+K, shortcut bound by shell): `r.AddCommand(feature.Command{ID: "session.next", Title: func() string { return i18n.T("sessions.cmdNext") }, Shortcut: ui.KeyShortcut{Mods: ui.Cmd, Key: ui.KeyBracketRight}, Run: func(app *state.App) { sessions.Step(app, 1) }})`
+- sidebar slot: `r.AddSidebar("sessions", sessions.View)`
+
+The composer handle passed to composer seams: `TaskID()`, `Draft()`, `SetDraft(s)` (current session), `Insert(s)` (at the caret), `AddAttachment(feature.Attachment)` and `Attachments() []feature.Attachment`. Attachments are per session; Send appends `files[i]: path` lines and clears them on success.
+Give interactive elements stable `.Key("...")` values for automation. Add strings to the feature's own map in `internal/feature/<name>/i18n.go` (zh and en); render with `i18n.T` inside a binding, or `i18n.Peek` for strings set once at view creation.
 
 ## Requests and pushes
 
-- `app.Client.Request(ctx, "op", args, &out)` sends an op
-  (`internal/state/app.go` has `hello`, `tasks.subscribe`, `prefs.get`,
-  `ui.viewing`; `internal/feature/chat/model.go` has `output.read`,
-  `transcript.subscribe`, `tab.send`). Run it on a goroutine and return to
-  the UI with `app.Post`.
-- `app.Client.On("event", func(raw json.RawMessage) { ... })` subscribes to
-  a push. The callback runs on the client read goroutine; never touch
-  signals there, call `app.Post(func() { ... })`.
-- `app.Client.OnOpen(func() { ... })` runs after every successful `hello`;
-  re-read and re-subscribe there (state and chat both do).
-- `Request` returns `NOT_CONNECTED` while offline; it never queues.
+- `app.Client.Request(ctx, "op", args, &out)`; run it on a goroutine and return to the UI with `app.Post`. `internal/state/app.go`: `hello`, `tasks.subscribe`, `prefs.get`, `ui.viewing`; `internal/feature/chat/model.go`: `output.read`, `transcript.subscribe`/`unsubscribe`, `tab.send`.
+- `app.Client.On("event", func(raw json.RawMessage))` runs on the read goroutine; never touch signals there.
+- `app.Client.OnOpen` runs after every `hello`: state resyncs; chat re-subscribes the selected session with its cursor and keeps loaded messages/scroll. Only a bridge `reset` update replaces the transcript.
+- Per-session chat state (transcript, cursor, older, pending bubbles, sending, draft, attachments) lives in `chat.session` keyed by task ID; `Model` only projects the selected one to `Entries`/`Draft`/`Sending`/... Send results resolve their own session, even after switching away.
 
 ## Colors and text
 
-- Built-in MyGo controls and Markdown use `s.Palette.*` (from the rove
-  palette via `internal/shell`'s theme watch).
-- Rove-only slots (sidebar, inset, menu, subtle, info, diff, tool colors)
-  come from `app.Palette.Get()` in a binding:
-  `s.Background(func() s.Color { return app.Palette.Get().Sidebar })`.
-  Never write a hex value in a feature.
-- `i18n.T("ns.key")` reads the locale signal; call it inside a binding so
-  a language change redraws.
+- MyGo controls and Markdown use `s.Palette.*`; rove slots use `app.Palette.Get().*` in a binding. Never write a hex value in a feature.
 
 ## Checks
 
-`gofmt -l .`, `go vet ./...`, `go test -p 4 ./...`, `CGO_ENABLED=0 go build`.
-Tests pin protocol decode, transcript merge, reconnect, scroll docking and
-i18n keys, without sleeps.
+`gofmt -l .`, `go vet -p 4 ./...`, `go test -race -count=1 -p 4 ./...`, `CGO_ENABLED=0 go build -p 4 ./...`.
+Tests pin protocol decode, launcher, transcript/tools, reconnect, per-session drafts/pending, scroll docking, panel/page/command/composer seams, scroll and i18n keys; no sleeps.

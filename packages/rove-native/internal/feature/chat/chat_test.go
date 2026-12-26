@@ -107,7 +107,7 @@ func TestChatStreamingTailUpdatesInPlace(t *testing.T) {
 	if d := tt.Stats().Made - before.Made; d > 2 {
 		t.Errorf("tail update made %d nodes, want the row updated in place", d)
 	}
-	e := m.byIndex[0]
+	e := m.current().byIndex[0]
 	if e == nil || e.Done.Peek() {
 		t.Fatal("streaming tail should be unfinished right after it grew")
 	}

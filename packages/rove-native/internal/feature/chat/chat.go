@@ -1,26 +1,54 @@
 package chat
 
 import (
+	"path/filepath"
 	"strings"
+	"sync"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/markdown"
 
 	"rove-native/internal/bridge"
+	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
 	"rove-native/internal/state"
 )
 
-func Match(app *state.App) bool { return true }
+func Register(r *feature.Registry) {
+	r.AddPage(feature.Page{
+		ID:    "chat",
+		Title: func() string { return i18n.T("chat.pageTitle") },
+		Icon:  "message",
+		View:  View,
+	})
+}
 
-func View(app *state.App) {
-	view(app, New(app), true)
+var (
+	modelsMu sync.Mutex
+	models   = map[*state.App]*Model{}
+)
+
+func modelFor(app *state.App, r *feature.Registry) *Model {
+	modelsMu.Lock()
+	defer modelsMu.Unlock()
+	m := models[app]
+	if m == nil {
+		m = New(app)
+		models[app] = m
+	}
+	m.registry = r
+	return m
+}
+
+func View(app *state.App, r *feature.Registry) {
+	view(app, modelFor(app, r), true)
 }
 
 func view(app *state.App, m *Model, watchSelection bool) {
-	if c := ui.Current(); m.ctx == nil {
+	if c := ui.Current(); c != nil {
 		m.ctx = c
+		app.Attach(c)
 	}
 	if watchSelection {
 		ui.Watch(app.Selected.Get, func(id, prev string) {
@@ -53,13 +81,7 @@ func panel(app *state.App, m *Model) {
 }
 
 func selectedTask(app *state.App) (bridge.TaskRow, bool) {
-	id := app.Selected.Get()
-	for _, t := range app.Tasks.Get() {
-		if t.ID == id {
-			return t, true
-		}
-	}
-	return bridge.TaskRow{}, false
+	return app.SelectedTask()
 }
 
 func header(app *state.App) {
@@ -197,12 +219,30 @@ func entryRow(app *state.App, m *Model, e *Entry) {
 	default:
 		ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
 			markdown.Stream(e.Text, e.Done, &m.md)
-			ui.For(e.Tools, func(t Tool) string { return t.CallID }, func(t Tool) { toolRow(app, t) })
+			ui.For(e.Tools, func(t Tool) string { return t.CallID }, func(t Tool) {
+				data := feature.ToolData{
+					CallID:   t.CallID,
+					Name:     t.Name,
+					Summary:  t.Summary,
+					Input:    t.Input,
+					Output:   t.Output,
+					Failed:   t.Failed,
+					Declined: t.Declined,
+					Running:  t.Running,
+				}
+				if m.registry != nil {
+					if renderer, ok := m.registry.Tool(t.Name); ok {
+						renderer.View(app, data)
+						return
+					}
+				}
+				toolRow(app, data)
+			})
 		})
 	}
 }
 
-func toolRow(app *state.App, t Tool) {
+func toolRow(app *state.App, t feature.ToolData) {
 	lead := "·"
 	if t.Failed {
 		lead = "✕"
@@ -231,7 +271,28 @@ func toolRow(app *state.App, t Tool) {
 }
 
 func composer(app *state.App, m *Model) {
-	ui.Row().Style(s.Width(s.Fill), s.Justify(s.Center), s.Padding(4, 12, 20, 12)).Children(func() {
+	h := m.composerHandle()
+	ui.Column().Style(
+		s.Width(s.Fill), s.Padding(4, 12, 20, 12), s.Gap(6), s.Align(s.Center),
+	).Children(func() {
+		if m.registry != nil {
+			for _, area := range m.registry.ComposerAreas() {
+				a := area
+				ui.Column().Style(s.Width(s.Fill), s.MaxWidth(784)).Children(func() {
+					a.View(app, h)
+				})
+			}
+		}
+		composerBox(app, m, h)
+	})
+}
+
+func composerBox(app *state.App, m *Model, h feature.ComposerHandle) {
+	ui.Row().Style(s.Width(s.Fill), s.Justify(s.Center)).OnFileDrop(func(files []string) {
+		for _, path := range files {
+			m.AddAttachment(feature.Attachment{Name: filepath.Base(path), Path: path})
+		}
+	}).Children(func() {
 		ui.Column().Style(
 			s.Width(s.Fill), s.MaxWidth(784), s.Padding(2), s.Radius(12),
 			s.BorderWidth(1), s.BorderColor(s.Palette.Border),
@@ -241,10 +302,30 @@ func composer(app *state.App, m *Model) {
 				return p.Inset.Mix(p.Paper, 0.4)
 			}),
 		).Children(func() {
-			ui.TextAreaBase(m.Draft).
-				Lines(1, 8).
+			last := m.Draft.Peek()
+			ta := ui.TextAreaBase(m.Draft)
+			m.editor = ta
+			ta.Lines(1, 8).
 				Placeholder(func() string { return i18n.T("chat.placeholder") }).
 				OnTextKey(func(k ui.TextKey) bool {
+					if m.registry != nil {
+						ck := feature.ComposerKey{Key: k.Key, Mods: k.Mods}
+						for _, hook := range m.registry.ComposerKeyHooks() {
+							if hook.Handle(app, h, ck) {
+								return true
+							}
+						}
+					}
+					if k.Key == ui.KeyEnter && k.Mods == ui.Shift {
+						if m.editor != nil && m.editor.Valid() {
+							start, end := m.editor.TextSelection()
+							m.editor.ReplaceText(start, end, "\n")
+						} else {
+							k.SetText(k.Text() + "\n")
+						}
+						m.saveDraft()
+						return true
+					}
 					if k.Key == ui.KeyEnter && k.Mods == 0 {
 						m.Send()
 						if k.Text() != "" {
@@ -253,6 +334,28 @@ func composer(app *state.App, m *Model) {
 						return true
 					}
 					return false
+				}).
+				OnChange(func() {
+					now := m.Draft.Peek()
+					typed := ""
+					if len(now) > len(last) && strings.HasPrefix(now, last) {
+						typed = now[len(last):]
+					}
+					prev := last
+					last = now
+					if typed == "" || m.registry == nil {
+						return
+					}
+					ck := feature.ComposerKey{Typed: typed}
+					for _, hook := range m.registry.ComposerKeyHooks() {
+						if hook.Handle(app, h, ck) {
+							if m.Draft.Peek() == now {
+								m.SetDraft(prev)
+							}
+							last = m.Draft.Peek()
+							break
+						}
+					}
 				}).
 				Style(
 					s.Width(s.Fill), s.MinHeight(0), s.Padding(11, 13, 11, 13),
@@ -270,6 +373,12 @@ func composer(app *state.App, m *Model) {
 					s.FontSize(12), s.Grow(1), s.SingleLine(true),
 					s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 				)
+				if m.registry != nil {
+					for _, control := range m.registry.ComposerControls() {
+						c := control
+						c.View(app, h)
+					}
+				}
 				ui.PrimaryButton(func() string { return i18n.T("chat.send") }).
 					Key("composer-send").
 					Disabled(func() bool {
