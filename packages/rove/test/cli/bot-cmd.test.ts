@@ -48,7 +48,7 @@ afterEach(() => {
   rmSync(home, { recursive: true, force: true })
 })
 
-function daemon(tasks: { id: string; title?: string; command?: string; vendor?: string }[]) {
+function daemon(tasks: { id: string; title?: string; command?: string; vendor?: string; deletion?: object }[]) {
   const calls: [string, unknown][] = []
   const client = {
     request: async (name: string, payload?: unknown) => {
@@ -87,8 +87,24 @@ describe("ensureBotSession", () => {
     createBot({ name: "Fresh" })
     const { client, calls } = daemon([])
     await refreshBots(client)
-    expect(calls).toEqual([["automation.update", { id: "A1", script: botCheckinScript("T-old"), tag: "bot" }]])
+    expect(calls.filter(([name]) => name !== "task.list")).toEqual([
+      ["automation.update", { id: "A1", script: botCheckinScript("T-old"), tag: "bot" }],
+    ])
     expect(botCheckinPrompt()).not.toContain("'")
+  })
+
+  it("starts a sleeping bot from this install once the folder it was saved with is gone", async () => {
+    for (const name of ["Moved", "Current", "Leaving"]) updateBot(createBot({ name }).id, { taskId: `T-${name}` })
+    const gone = "/gone/bun /gone/rove-run.js _headless claude"
+    const { client, calls } = daemon([
+      { id: "T-Moved", title: "Moved", command: gone, vendor: "claude" },
+      { id: "T-Current", title: "Current", command: botCommand("claude"), vendor: "claude" },
+      { id: "T-Leaving", title: "Leaving", command: gone, vendor: "claude", deletion: { phase: "running" } },
+    ])
+    await refreshBots(client)
+    expect(calls.filter(([name]) => name.startsWith("task.") && name !== "task.list")).toEqual([
+      ["task.setCommand", { taskId: "T-Moved", command: botCommand("claude"), vendor: "claude" }],
+    ])
   })
 
   it("dates what a bot noted through an older Rove and gives each such bot a reminder, five minutes apart", async () => {
@@ -109,7 +125,7 @@ describe("ensureBotSession", () => {
           const nextRunAt = new Date(new Date().getFullYear(), mo - 1, d, h, m).toISOString()
           rows.push({ ...p, id: `A${rows.length}`, nextRunAt } as never)
         }
-        return { automations: rows }
+        return { automations: rows, tasks: [] }
       },
     } as unknown as DaemonRpc
     await refreshBots(client)

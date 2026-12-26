@@ -126,9 +126,14 @@ export function refreshBotFiles(bot: BotRecord): void {
 }
 
 export async function refreshBots(client: Pick<DaemonRpc, "request">): Promise<void> {
+  const tasks: TaskRow[] = await taskRows(client, ["id", "vendor", "command", "deletion"])
   for (const bot of listBots()) {
     refreshBotFiles(bot)
-    if (bot.taskId && bot.wake) await ensureBotWake(client, bot, bot.taskId)
+    const engine = botEngine(bot)
+    const task = tasks.find((row) => row.id === bot.taskId && !row.deletion)
+    if (task?.vendor === sessionProtocol(engine) && task.command !== botCommand(engine))
+      await ensureBotSession(client, bot).catch((err) => logDaemonError(`bot-command ${bot.id}`, err))
+    else if (bot.taskId && bot.wake) await ensureBotWake(client, bot, bot.taskId)
   }
   await settleReminders(client)
 }
