@@ -23,6 +23,11 @@ var tablerIcons = map[string]tablerIcon{
 	"list-tree":    {2, []string{"M9 6h11", "M12 12h8", "M15 18h5", "M5 6v.01", "M8 12v.01", "M11 18v.01"}},
 	"chevron-up":   {2, []string{"M6 15l6 -6l6 6"}},
 	"check":        {2, []string{"M5 12l5 5l10 -10"}},
+	"pencil":       {2, []string{"M4 20h4l10.5 -10.5a1.58 1.58 0 0 0 -4 -4l-10.5 10.5v4", "M13.5 6.5l4 4"}},
+	"trash":        {2, []string{"M4 7l16 0", "M10 11l0 6", "M14 11l0 6", "M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2 -2l1 -12", "M9 7v-4a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4"}},
+	"x":            {2, []string{"M6 6l12 12", "M18 6l-12 12"}},
+	"minus":        {2, []string{"M5 12l14 0"}},
+	"refresh":      {2, []string{"M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4", "M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"}},
 }
 
 var (

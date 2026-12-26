@@ -66,7 +66,7 @@ func browserBody(app *state.App, m *manager, win *mygo.Window, sess *sessionStat
 	tabEls := map[string]ui.Element{}
 	ui.Column().Style(
 		s.Grow(1), s.MinHeight(0), s.Width(s.Fill),
-		s.Padding(6, 6, 6, 6), s.Gap(6),
+		s.Padding(0, 6, 6, 6), s.Gap(4),
 	).Children(func() {
 		tabStrip(app, m, sess, drag, tabEls)
 		ui.DynamicOn(sess.active.Get, func(id string) {
@@ -86,7 +86,7 @@ func browserBody(app *state.App, m *manager, win *mygo.Window, sess *sessionStat
 
 func tabStrip(app *state.App, m *manager, sess *sessionState, drag *dragState, tabEls map[string]ui.Element) {
 	ui.Row().Style(
-		s.Height(30), s.Width(s.Fill), s.Gap(2), s.Align(s.Center),
+		s.Height(28), s.Width(s.Fill), s.Gap(2), s.Align(s.Center),
 	).Children(func() {
 		ui.Row().Style(
 			s.Grow(1), s.MinWidth(0), s.Height(s.Fill), s.Gap(2), s.Align(s.Center),
@@ -317,67 +317,57 @@ func addressRow(app *state.App, m *manager, t *tabState) {
 		})
 		addressInput(app, m, t, focused)
 		ui.Show(func() bool { return st().URL != "" }, func() {
-			owner := func() string { return st().Owner }
-			pillLabel := func() string {
-				if owner() == ownerAgent {
-					return i18n.T("browser.takeControl")
-				}
-				return i18n.T("browser.handToAgent")
-			}
-			ui.Box().Key("browser-handoff").Label(pillLabel).Tooltip(pillLabel).
-				KeepFocus().Focusable().Role(ui.RoleButton).
-				OnClick(func() {
-					if owner() == ownerAgent {
-						m.handoff(t, ownerHuman, "")
-					} else {
-						m.handoff(t, ownerAgent, "")
-					}
-				}).
-				OnKey(func(ev ui.KeyEvent) bool {
-					if ev.Mods == 0 && (ev.Key == ui.KeyEnter || ev.Key == ui.KeySpace) {
-						if owner() == ownerAgent {
-							m.handoff(t, ownerHuman, "")
-						} else {
-							m.handoff(t, ownerAgent, "")
-						}
-						return true
-					}
-					return false
-				}).
-				Style(
-					s.Height(26), s.Padding(0, 8), s.Radius(8), s.NoShrink(true),
-					s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
-					s.Background(func() s.Color {
-						p := app.Palette.Get()
-						if owner() == ownerAgent {
-							return p.AccentSoft
-						}
-						return p.Inset
-					}),
-					s.Hover(s.Background(s.Palette.SurfaceHover)),
-				).Children(func() {
-				ui.Text(pillLabel).Style(
-					s.FontSize(12), s.SingleLine(true), s.NoWrap(true),
-					s.TextColor(func() s.Color {
-						p := app.Palette.Get()
-						if owner() == ownerAgent {
-							return p.Accent
-						}
-						return p.Muted
-					}),
-				)
-			})
-			ui.Show(func() bool { return t.viewSig.Get() != nil }, func() {
-				browserIconButton(app, "browser-devtools", devToolsSVG, func() string { return i18n.T("browser.devTools") },
-					nil, func() bool { return st().DevToolsOpen }, func() { m.toggleDevTools(t) })
-			}, func() {})
-			browserIconButton(app, "browser-open-external", sharedIcon("external-link"), func() string { return i18n.T("browser.openExternal") },
-				nil, nil, func() {
-					if u := st().URL; u != "" {
-						ui.Current().OpenURL(u)
-					}
-				})
+			moreMenuButton(app, m, t)
 		}, func() {})
+	})
+}
+
+func moreMenuButton(app *state.App, m *manager, t *tabState) {
+	st := func() tabView { return t.state.Get() }
+	hovered := ui.NewSignal(false)
+	label := func() string { return i18n.T("browser.more") }
+	btn := ui.Box().Key("browser-more").Label(label).Tooltip(label).KeepFocus().
+		Focusable().Role(ui.RoleButton).
+		OnHover(hovered.Set)
+	btn.PopoverMenuButton(func(menu *ui.Menu) {
+		cur := st()
+		handLabel := i18n.T("browser.handToAgent")
+		agentOwned := cur.Owner == ownerAgent
+		if agentOwned {
+			handLabel = i18n.T("browser.takeControl")
+		}
+		menu.Item(handLabel).Checked(agentOwned).OnClick(func() {
+			if agentOwned {
+				m.handoff(t, ownerHuman, "")
+			} else {
+				m.handoff(t, ownerAgent, "")
+			}
+		})
+		if t.view != nil {
+			menu.Item(i18n.T("browser.devTools")).Checked(cur.DevToolsOpen).OnClick(func() {
+				m.toggleDevTools(t)
+			})
+		}
+		if cur.URL != "" {
+			url := cur.URL
+			menu.Item(i18n.T("browser.openExternal")).OnClick(func() {
+				ui.Current().OpenURL(url)
+			})
+		}
+	})
+	btn.Style(
+		s.Width(26), s.Height(26), s.Radius(999), s.Padding(0), s.Shrink(0),
+		s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
+		s.Background(func() s.Color {
+			if hovered.Get() {
+				return app.Palette.Get().Hover
+			}
+			return s.Transparent
+		}),
+	).Children(func() {
+		ui.Icon(sharedIcon("dots")).Style(s.Width(15), s.Height(15), s.TextColor(func() s.Color {
+			return app.Palette.Get().Muted
+		}))
 	})
 }
 
