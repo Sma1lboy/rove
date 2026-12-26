@@ -405,6 +405,9 @@ func todoStatus(status string) string {
 }
 
 func todoSummary(items []todoItem, obj map[string]any, t feature.ToolData) string {
+	if desc := str(obj, "description"); desc != "" {
+		return clip(firstLine(desc), 96)
+	}
 	if len(items) > 0 {
 		for _, item := range items {
 			if item.Status == "active" {
