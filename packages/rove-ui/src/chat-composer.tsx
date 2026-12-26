@@ -322,8 +322,8 @@ function stepOff(button: HTMLElement): void {
 
 export function QueueRows<T extends { readonly id: string; readonly text: string; readonly pending?: boolean }>(props: {
   items: readonly T[]
-  name: string
-  tag: (item: T) => QueueTag
+  name?: string
+  tag: string | ((item: T) => string | QueueTag)
   fixed?: (item: T) => boolean
   editLabel?: string
   removeLabel?: string
@@ -341,7 +341,8 @@ export function QueueRows<T extends { readonly id: string; readonly text: string
   const rows = props.items.map((item) => {
     const nth = (count.get(item.text) ?? 0) + 1
     count.set(item.text, nth)
-    return { item, tag: props.tag(item), key: `${nth} ${item.text}` }
+    const tag = typeof props.tag === "function" ? props.tag(item) : props.tag
+    return { item, tag: typeof tag === "string" ? ({ label: tag } as QueueTag) : tag, key: `${nth} ${item.text}` }
   })
   const now = useRef<readonly string[]>([])
   const shown = useRef<ReadonlySet<string> | null>(null)
@@ -365,7 +366,7 @@ export function QueueRows<T extends { readonly id: string; readonly text: string
             </span>
             {props.before?.(item)}
             <span
-              className="line-clamp-1 min-w-0 flex-auto wrap-anywhere touch:line-clamp-2"
+              className={`line-clamp-1 min-w-0 flex-auto wrap-anywhere touch:line-clamp-2 ${item.pending ? "text-subtle-foreground" : ""}`}
               id={`${own}${item.id}`}
               data-tip={item.text}
               data-tip-cut=""

@@ -17,11 +17,11 @@
     "jump-to-latest": "`JumpToLatest` is only the button; this example shows it once the list is scrolled more than 24px from the bottom.",
     "composer": "All the parts in one form: type @ or / for the menu, and messages sent while the agent works join the queue.",
     "tool-buttons": "`chatTool(true)` gives the tinted on state, and `chatMic(true)` widens the mic button to show the recording time.",
-    "queue-pending": "An item with `pending` has dimmed text, `before` puts a node ahead of the text, and long text is cut to one line.",
+    "queue-pending": "An item with `pending` has dimmed text, `before` puts a node ahead of the text, and long text is cut to one line, or two on a phone.",
     "picker-rows": "`dim` fades a row that cannot be used right now, and `trail` puts a short reason or value at its right end."
   },
   "zh": {
-    "description": "聊天输入区的各个部件：CHAT_PANEL 是它们所在的圆角面板，ChatBar 负责排按钮，SendOrStop 是圆形的发送按钮、会变成停止按钮，发送途中显示三个点，ContextRing 显示上下文用了多少，PickerMenu 是 @ 和 / 补全的列表，QueueRows 是排队等着发送的消息，JumpToLatest 滚回最底部。",
+    "description": "聊天输入区的各个部件：CHAT_PANEL 是它们所在的圆角面板，ChatBar 负责排按钮，SendOrStop 是圆形的发送按钮、会变成停止按钮，发送途中显示三个点，ContextRing 显示上下文用了多少，PickerMenu 是 @ 和 / 补全的列表，QueueTray 装着 QueueRows，也就是排队等着发送的消息，几条之后就滚动，JumpToLatest 滚回最底部。",
     "use": "做和 agent 聊天的输入区时用。输入框你自己提供，再用这些部件搭在它周围。PickerMenu 自己不监听按键：由你的输入框用方向键移动选中项，按 Enter 时调用 onPick。",
     "avoid": "表单里的单行输入，用 TextField。从按钮打开的菜单，用 Menu。",
     "keys": ["按下焦点所在的按钮：发送、停止、标签、上下文环、队列里的按钮、跳到最新", "移到下一个按钮"],
@@ -50,7 +50,7 @@
       "jump-to-latest": "`JumpToLatest` 只是一个按钮；这个例子在列表离底部超过 24px 时才显示它。",
       "composer": "所有部件拼成一个表单：输入 @ 或 / 弹出补全列表，agent 还在干活时发出的消息会进队列。",
       "tool-buttons": "`chatTool(true)` 是带底色的开启状态；`chatMic(true)` 把麦克风按钮拉宽，用来显示录音时长。",
-      "queue-pending": "带 `pending` 的消息文字变淡，`before` 在文字前面放一个节点，太长的文字只显示一行。",
+      "queue-pending": "带 `pending` 的消息文字变淡，`before` 在文字前面放一个节点，太长的文字只显示一行，手机上两行。",
       "picker-rows": "`dim` 把暂时用不了的行变淡，`trail` 在行尾放一句原因或一个数值。"
     }
   }

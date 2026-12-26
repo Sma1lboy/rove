@@ -8,6 +8,7 @@ import {
   PickerMenu,
   type PickerRow,
   QueueRows,
+  QueueTray,
   SendOrStop,
 } from "@sma1lboy/rove-ui/chat-composer.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
@@ -72,17 +73,21 @@ export default function ChatComposerFull() {
         }}
       >
         {rows.length > 0 && <PickerMenu rows={rows} at={at} empty="Nothing matches" onHover={setAt} onPick={pick} />}
-        <QueueRows
-          items={queue}
-          tag="Next"
-          editLabel="Edit"
-          removeLabel="Remove"
-          onEdit={(item) => {
-            setText(item.text)
-            drop(item.id)
-          }}
-          onRemove={(item) => drop(item.id)}
-        />
+        <div className="rounded-t-[inherit] bg-control has-[li]:border-b-hairline has-[li]:border-border has-[li]:py-1.5">
+          <QueueTray>
+            <QueueRows
+              items={queue}
+              tag="Next"
+              editLabel="Edit"
+              removeLabel="Remove"
+              onEdit={(item) => {
+                setText(item.text)
+                drop(item.id)
+              }}
+              onRemove={(item) => drop(item.id)}
+            />
+          </QueueTray>
+        </div>
         {files.length > 0 && (
           <div className="px-edge-2 pt-edge-2">
             <AttachThumbs items={files} onRemove={(id) => setFiles(files.filter((file) => file.id !== id))} />
