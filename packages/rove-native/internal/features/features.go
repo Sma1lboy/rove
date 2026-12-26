@@ -28,13 +28,20 @@ import (
 func New() *feature.Registry {
 	r := &feature.Registry{}
 	workspace.Register(r, workspace.Hooks{
-		TerminalView: terminal.ViewLeaf, TerminalFocus: terminal.FocusLeaf, TerminalSearch: terminal.OpenSearch,
-		TerminalSize: terminal.PaneSize, TerminalKeys: terminal.SetKeyHandler, TerminalFocusHook: terminal.SetFocusHandler,
-		TerminalReattach: terminal.ReattachLeaf, PanelButtons: shell.PanelButtons,
-		ChatView: chat.Embedded, ChatComposer: chat.Composer, WelcomeView: chat.Welcome,
-		ChatFocus:   func(app *state.App, taskID, tabID string) { chat.Focus(app, r, taskID, tabID) },
-		InitialTab:  func(app *state.App, taskID string) string { return app.BootTab(taskID) },
-		TabSelected: func(app *state.App, taskID, tabID string) { app.SetBootTab(taskID, tabID) },
+		TerminalView:      terminal.ViewLeaf,
+		TerminalFocus:     terminal.FocusLeaf,
+		TerminalSearch:    terminal.OpenSearch,
+		TerminalSize:      terminal.PaneSize,
+		TerminalKeys:      terminal.SetKeyHandler,
+		TerminalFocusHook: terminal.SetFocusHandler,
+		TerminalReattach:  terminal.ReattachLeaf,
+		PanelButtons:      shell.PanelButtons,
+		ChatView:          chat.Embedded,
+		ChatComposer:      chat.Composer,
+		ChatFocus:         func(app *state.App, taskID, tabID string) { chat.Focus(app, r, taskID, tabID) },
+		WelcomeView:       chat.Welcome,
+		InitialTab:        func(app *state.App, taskID string) string { return app.BootTab(taskID) },
+		TabSelected:       func(app *state.App, taskID, tabID string) { app.SetBootTab(taskID, tabID) },
 	})
 	sessions.SetTabHooks(
 		func(app *state.App, r *feature.Registry, taskID string) []sessions.TabInfo {
