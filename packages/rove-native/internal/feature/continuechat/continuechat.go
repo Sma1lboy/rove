@@ -170,12 +170,12 @@ func (d *dialogState) loadBrief(taskID string) {
 		}
 		d.loading.Set(false)
 		if err != nil {
-			d.err.Set(fmt.Sprintf(i18n.T("continuechat.failed"), bridge.ErrorText(err)))
+			d.err.Set(fmt.Sprintf(i18n.Peek("continuechat.failed"), bridge.ErrorText(err)))
 			return
 		}
 		brief := reply.Task
 		if strings.TrimSpace(brief.Prompt) == "" {
-			d.err.Set(i18n.T("continuechat.runAgainNoPrompt"))
+			d.err.Set(i18n.Peek("continuechat.runAgainNoPrompt"))
 			return
 		}
 		d.brief.Set(&brief)
@@ -270,10 +270,10 @@ func (d *dialogState) submitFork(app *state.App, task bridge.TaskRow) {
 			if err != nil {
 				if bridge.Uncertain(err) {
 					d.uncertain.Set(true)
-					d.err.Set(i18n.T("newsession.uncertain"))
+					d.err.Set(i18n.Peek("newsession.uncertain"))
 					return
 				}
-				d.err.Set(fmt.Sprintf(i18n.T("continuechat.failed"), bridge.ErrorText(err)))
+				d.err.Set(fmt.Sprintf(i18n.Peek("continuechat.failed"), bridge.ErrorText(err)))
 				return
 			}
 			d.open.Set(false)
@@ -281,7 +281,7 @@ func (d *dialogState) submitFork(app *state.App, task bridge.TaskRow) {
 				if c := ui.Current(); c != nil {
 					c.AddToast(ui.Toast{
 						ID: "continuechat-fork-left", Type: "warning",
-						Title: fmt.Sprintf(i18n.T("continuechat.forkLeftBehind"), reply.ForkRefused),
+						Title: fmt.Sprintf(i18n.Peek("continuechat.forkLeftBehind"), reply.ForkRefused),
 					})
 				}
 			}
@@ -367,10 +367,10 @@ func (d *dialogState) submitRunAgain(app *state.App, task bridge.TaskRow) {
 			if err != nil {
 				if bridge.Uncertain(err) {
 					d.uncertain.Set(true)
-					d.err.Set(i18n.T("newsession.uncertain"))
+					d.err.Set(i18n.Peek("newsession.uncertain"))
 					return
 				}
-				d.err.Set(fmt.Sprintf(i18n.T("continuechat.failed"), bridge.ErrorText(err)))
+				d.err.Set(fmt.Sprintf(i18n.Peek("continuechat.failed"), bridge.ErrorText(err)))
 				return
 			}
 			d.open.Set(false)

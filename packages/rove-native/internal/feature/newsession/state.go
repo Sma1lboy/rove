@@ -18,6 +18,7 @@ import (
 
 	"rove-native/internal/bridge"
 	"rove-native/internal/i18n"
+	"rove-native/internal/icons"
 	appstate "rove-native/internal/state"
 )
 
@@ -460,7 +461,8 @@ func (s *session) loadEngines() {
 			e.Name = e.ID
 		}
 		if e.Icon != nil {
-			e.SVG, e.Img = parseEngineIcon(e.Icon)
+			icon := icons.ParseEngineIcon(e.Icon)
+			e.SVG, e.Img = icon.SVG, icon.Img
 		}
 	}
 	s.dispatch(func() {

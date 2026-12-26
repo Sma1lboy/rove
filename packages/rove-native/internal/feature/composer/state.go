@@ -463,7 +463,8 @@ func (s *composerState) fetchEngines() {
 			}
 			s.engines = reply.Engines
 			for i := range s.engines {
-				s.engines[i].icon = parseEngineIcon(s.engines[i].Icon)
+				icon := icons.ParseEngineIcon(s.engines[i].Icon)
+				s.engines[i].icon = engineIcon{svg: icon.SVG, img: icon.Img}
 			}
 			if id := s.taskID; id != "" && id == s.app.Selected.Peek() {
 				s.modelSig.Set(s.buildModelInfo(id))

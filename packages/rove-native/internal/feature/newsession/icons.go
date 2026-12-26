@@ -63,8 +63,3 @@ func icon(name string) ui.Element {
 	}
 	return ui.Box()
 }
-
-func parseEngineIcon(icon *rawEngineIcon) (*ui.SVG, ui.ImageSource) {
-	out := icons.ParseEngineIcon(icon)
-	return out.SVG, out.Img
-}
