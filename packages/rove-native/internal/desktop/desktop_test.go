@@ -56,21 +56,6 @@ func TestInstallCommandOverrideAndPlainOutput(t *testing.T) {
 	}
 }
 
-func TestPendingCountUsesAvailableAttention(t *testing.T) {
-	tasks := []bridge.TaskRow{{ID: "t1"}, {ID: "gone", Deleting: true}}
-	rows := []AttentionRow{
-		{TaskID: "t1", TabID: "tab-1", State: "permission_needed"},
-		{TaskID: "t1", State: "turn_complete", Later: true},
-		{TaskID: "gone", State: "turn_complete"},
-		{State: "decision_needed", GateID: "g1"},
-		{State: "routine_failed"},
-		{TaskID: "t1", State: "report_missing"},
-	}
-	if got := PendingCount(rows, tasks); got != 4 {
-		t.Fatalf("pending = %d, want 4", got)
-	}
-}
-
 func TestMenuAcceleratorConversion(t *testing.T) {
 	if runtime.GOOS == "darwin" {
 		cases := map[string]string{

@@ -30,6 +30,14 @@ func RemoteTarget(raw string) (*url.URL, error) {
 	return target, nil
 }
 
+func OpenURL(raw string) error {
+	target, err := RemoteTarget(raw)
+	if err != nil {
+		return err
+	}
+	return mygo.Shell.OpenExternal(target.String())
+}
+
 func OpenComputer(raw string) error {
 	target, err := RemoteTarget(raw)
 	if err != nil {

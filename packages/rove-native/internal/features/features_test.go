@@ -87,7 +87,7 @@ func TestRegistryWiresFeatures(t *testing.T) {
 	if len(r.Commands()) < 4 {
 		t.Fatalf("commands = %d, want palette, sidebar, prev/next session, panel", len(r.Commands()))
 	}
-	for _, id := range []string{"shell.command-palette", "shell.toggle-sidebar", "session.previous", "session.next", "panel.session-info"} {
+	for _, id := range []string{"shell.command-palette", "shell.toggle-sidebar", "session.previous", "session.next"} {
 		if _, ok := r.Command(id); !ok {
 			t.Errorf("command %q missing", id)
 		}

@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -49,6 +50,10 @@ type App struct {
 
 	Conn        *ui.Signal[Conn]
 	Tasks       *ui.Signal[[]bridge.TaskRow]
+	Payload     *ui.Signal[Payload]
+	Attention   *ui.Signal[[]Attention]
+	Gates       *ui.Signal[[]Gate]
+	Tabs        *ui.Signal[map[string][]Tab]
 	Selected    *ui.Signal[string]
 	Prefs       *ui.Signal[Prefs]
 	Palettes    *ui.Signal[theme.Palettes]
@@ -68,6 +73,10 @@ type App struct {
 	resyncGen    int
 	retryBackoff []time.Duration
 	request      func(ctx context.Context, op string, args any, out any) error
+	hooksMu      sync.Mutex
+	payloadHooks []func(Payload)
+	inboxHooks   []func(Payload, map[string][]Tab)
+	tabsBusy     bool
 }
 
 func New(cfg bridge.Config, localeOverride string) *App {
@@ -77,6 +86,10 @@ func New(cfg bridge.Config, localeOverride string) *App {
 		Locale:       localeOverride,
 		Conn:         ui.NewSignal(Conn{Status: Connecting}),
 		Tasks:        ui.NewSignalFunc([]bridge.TaskRow(nil), slices.Equal),
+		Payload:      ui.NewSignalFunc(Payload{}, nil),
+		Attention:    ui.NewSignalFunc([]Attention(nil), nil),
+		Gates:        ui.NewSignalFunc([]Gate(nil), nil),
+		Tabs:         ui.NewSignalFunc(map[string][]Tab{}, nil),
 		Selected:     ui.NewSignal(""),
 		Prefs:        ui.NewSignal(Prefs{Locale: "zh", ThemeMode: "auto"}),
 		Palettes:     ui.NewSignal(pals),
@@ -116,13 +129,30 @@ func New(cfg bridge.Config, localeOverride string) *App {
 		go a.resync()
 	})
 	a.Client.On("tasks", func(raw json.RawMessage) {
-		var payload bridge.TasksPayload
+		var payload Payload
 		if json.Unmarshal(raw, &payload) != nil {
 			return
 		}
+		a.Post(func() { a.applyPayload(payload) })
+	})
+	a.Client.On("tabs", func(raw json.RawMessage) {
+		var ev struct {
+			TaskIDs []string `json:"taskIds"`
+		}
+		if json.Unmarshal(raw, &ev) != nil {
+			return
+		}
 		a.Post(func() {
-			a.Tasks.Set(payload.Tasks)
-			a.ensureSelected()
+			next := make(map[string][]Tab, len(a.Tabs.Peek()))
+			for id, list := range a.Tabs.Peek() {
+				next[id] = list
+			}
+			for _, id := range ev.TaskIDs {
+				delete(next, id)
+			}
+			a.Tabs.Set(next)
+			a.notifyInboxHooks(a.Payload.Peek(), next)
+			go a.fetchTabs(a.Payload.Peek())
 		})
 	})
 	a.Client.On("prefs", func(json.RawMessage) {
@@ -293,14 +323,11 @@ func (a *App) resyncPrefs(gen int) {
 func (a *App) resyncTasks(gen int) {
 	for attempt := 0; a.alive(gen); attempt++ {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-		var payload bridge.TasksPayload
+		var payload Payload
 		err := a.request(ctx, "tasks.subscribe", map[string]any{"archived": "later"}, &payload)
 		cancel()
 		if err == nil {
-			a.Post(func() {
-				a.Tasks.Set(payload.Tasks)
-				a.ensureSelected()
-			})
+			a.Post(func() { a.applyPayload(payload) })
 			return
 		}
 		log.Printf("[rove-native] tasks.subscribe: %v", err)
@@ -308,6 +335,123 @@ func (a *App) resyncTasks(gen int) {
 			return
 		}
 	}
+}
+
+func (a *App) RefreshTasks() {
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+		var payload Payload
+		if err := a.request(ctx, "tasks.subscribe", map[string]any{"archived": "later"}, &payload); err != nil {
+			log.Printf("[rove-native] tasks.subscribe: %v", err)
+			return
+		}
+		a.Post(func() { a.applyPayload(payload) })
+	}()
+}
+
+func (a *App) applyPayload(payload Payload) {
+	rows := make([]bridge.TaskRow, len(payload.Tasks))
+	for i := range payload.Tasks {
+		rows[i] = payload.Tasks[i].Row()
+	}
+	a.Tasks.Set(rows)
+	a.Payload.Set(payload)
+	a.Attention.Set(payload.Attention)
+	a.Gates.Set(payload.Gates)
+	a.ensureSelected()
+	a.hooksMu.Lock()
+	hooks := append([]func(Payload){}, a.payloadHooks...)
+	a.hooksMu.Unlock()
+	for _, fn := range hooks {
+		fn(payload)
+	}
+	a.notifyInboxHooks(payload, a.Tabs.Peek())
+	go a.fetchTabs(payload)
+}
+
+func (a *App) OnPayload(fn func(Payload)) func() {
+	a.hooksMu.Lock()
+	a.payloadHooks = append(a.payloadHooks, fn)
+	a.hooksMu.Unlock()
+	return func() {}
+}
+
+func (a *App) OnInbox(fn func(Payload, map[string][]Tab)) func() {
+	a.hooksMu.Lock()
+	a.inboxHooks = append(a.inboxHooks, fn)
+	a.hooksMu.Unlock()
+	return func() {}
+}
+
+func (a *App) notifyInboxHooks(payload Payload, tabs map[string][]Tab) {
+	a.hooksMu.Lock()
+	hooks := append([]func(Payload, map[string][]Tab){}, a.inboxHooks...)
+	a.hooksMu.Unlock()
+	for _, fn := range hooks {
+		fn(payload, tabs)
+	}
+}
+
+func (a *App) fetchTabs(payload Payload) {
+	ids := map[string]bool{}
+	for _, row := range payload.Attention {
+		if row.TaskID != "" {
+			ids[row.TaskID] = true
+		}
+	}
+	for _, gate := range payload.Gates {
+		if gate.TaskID != "" {
+			ids[gate.TaskID] = true
+		}
+	}
+	if len(ids) == 0 {
+		return
+	}
+	have := a.Tabs.Peek()
+	var need []string
+	for id := range ids {
+		if _, ok := have[id]; !ok {
+			need = append(need, id)
+		}
+	}
+	if len(need) == 0 {
+		return
+	}
+	sort.Strings(need)
+	if len(need) > 200 {
+		need = need[:200]
+	}
+	a.mu.Lock()
+	if a.tabsBusy {
+		a.mu.Unlock()
+		return
+	}
+	a.tabsBusy = true
+	a.mu.Unlock()
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	var reply struct {
+		TabsByTask map[string][]Tab `json:"tabsByTask"`
+	}
+	err := a.request(ctx, "tasks.tabs", map[string]any{"taskIds": need}, &reply)
+	a.mu.Lock()
+	a.tabsBusy = false
+	a.mu.Unlock()
+	if err != nil || len(reply.TabsByTask) == 0 {
+		return
+	}
+	a.Post(func() {
+		next := make(map[string][]Tab, len(a.Tabs.Peek())+len(reply.TabsByTask))
+		for id, list := range a.Tabs.Peek() {
+			next[id] = list
+		}
+		for id, list := range reply.TabsByTask {
+			next[id] = list
+		}
+		a.Tabs.Set(next)
+		a.notifyInboxHooks(a.Payload.Peek(), next)
+	})
 }
 
 func (a *App) fetchPrefs() error {

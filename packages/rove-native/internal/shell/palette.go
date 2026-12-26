@@ -24,14 +24,17 @@ const (
 )
 
 type paletteItem struct {
-	key      string
-	kind     paletteKind
-	title    string
-	subtitle string
-	shortcut string
-	cmd      feature.Command
-	taskID   string
-	pageID   string
+	key        string
+	kind       paletteKind
+	title      string
+	subtitle   string
+	meta       string
+	shortcut   string
+	statusKind string
+	cmd        feature.Command
+	taskID     string
+	pageID     string
+	first      bool
 }
 
 type paletteRow struct {
@@ -110,11 +113,17 @@ func matchCommandRows(reg *feature.Registry, query string) (rows []paletteRow, b
 	return rows, best
 }
 
-func paletteTaskEntries(tasks []bridge.TaskRow, query string) (items []paletteItem, best int) {
+func paletteTaskEntries(tasks []bridge.TaskRow, selectedID string, query string) (items []paletteItem, best int) {
 	q := strings.ToLower(strings.TrimSpace(query))
 	if q == "" {
 		for _, t := range tasks {
-			if t.Routine || t.Deleting || t.Archived {
+			if t.ID == selectedID && !t.Routine && !t.Deleting && !t.Archived {
+				items = append(items, taskPaletteItem(t))
+				break
+			}
+		}
+		for _, t := range tasks {
+			if t.Routine || t.Deleting || t.Archived || t.ID == selectedID {
 				continue
 			}
 			items = append(items, taskPaletteItem(t))
@@ -174,12 +183,24 @@ func paletteTaskEntries(tasks []bridge.TaskRow, query string) (items []paletteIt
 	return items, best
 }
 
-func taskPaletteItem(t bridge.TaskRow) paletteItem {
-	sub := t.Repo
-	if sub == "" {
-		sub = t.Branch
+func projectNameOf(repo string) string {
+	repo = strings.TrimRight(repo, "/")
+	if i := strings.LastIndex(repo, "/"); i >= 0 && i+1 < len(repo) {
+		return repo[i+1:]
 	}
-	return paletteItem{key: "task:" + t.ID, kind: paletteTask, title: t.Name(), subtitle: sub, taskID: t.ID}
+	return repo
+}
+
+func taskPaletteItem(t bridge.TaskRow) paletteItem {
+	meta := projectNameOf(t.Repo)
+	if meta == "" {
+		meta = t.Branch
+	}
+	statusKind := ""
+	if t.RowStatus != nil {
+		statusKind = t.RowStatus.Kind
+	}
+	return paletteItem{key: "task:" + t.ID, kind: paletteTask, title: t.Name(), meta: meta, statusKind: statusKind, taskID: t.ID}
 }
 
 func paletteScore(query, text string) int {
@@ -215,8 +236,8 @@ func palettePageItems(reg *feature.Registry, query string) (items []paletteItem,
 	return items, best
 }
 
-func paletteEntries(reg *feature.Registry, tasks []bridge.TaskRow, query string) []paletteItem {
-	taskItems, bestTask := paletteTaskEntries(tasks, query)
+func paletteEntries(reg *feature.Registry, tasks []bridge.TaskRow, selectedID string, query string) []paletteItem {
+	taskItems, bestTask := paletteTaskEntries(tasks, selectedID, query)
 	rows, bestCmd := matchCommandRows(reg, query)
 	pageItems, bestPage := palettePageItems(reg, query)
 	bestAction := bestCmd
@@ -237,14 +258,14 @@ func paletteEntries(reg *feature.Registry, tasks []bridge.TaskRow, query string)
 		if len(taskItems) == 0 {
 			return
 		}
-		out = append(out, paletteItem{key: "section:task", kind: paletteSection, title: i18n.T("shell.paletteSessions")})
+		out = append(out, paletteItem{key: "section:task", kind: paletteSection, title: i18n.T("shell.paletteSessions"), first: len(out) == 0})
 		out = append(out, taskItems...)
 	}
 	addActions := func() {
 		if len(actions) == 0 {
 			return
 		}
-		out = append(out, paletteItem{key: "section:command", kind: paletteSection, title: i18n.T("shell.paletteCommands")})
+		out = append(out, paletteItem{key: "section:command", kind: paletteSection, title: i18n.T("shell.paletteCommands"), first: len(out) == 0})
 		out = append(out, actions...)
 	}
 	if tasksFirst {
@@ -326,11 +347,33 @@ func scoreText(text, term string) (int, bool) {
 	return 0, false
 }
 
+func paletteStatusDots(app *state.App, kind string) {
+	ui.Box().Style(s.Width(11), s.Height(11), s.NoShrink(true)).Draw(func(p *ui.Painter, r ui.Rect) {
+		pal := app.Palette.Peek()
+		color := pal.Muted
+		switch kind {
+		case "running", "busy":
+			color = pal.Info
+		case "needs-input":
+			color = pal.Warning
+		case "attention":
+			color = pal.Error
+		case "unseen":
+			color = pal.Success
+		}
+		for row := float32(0); row < 3; row++ {
+			for col := float32(0); col < 3; col++ {
+				p.Fill(ui.Rect{X: r.X + col*4, Y: r.Y + row*4, W: 2, H: 2}, color, 1)
+			}
+		}
+	})
+}
+
 func commandPalette(app *state.App, reg *feature.Registry) {
 	query := ui.NewSignal("")
 	chosen := ui.NewSignal("")
 	var listView *ui.ListElement[paletteItem, string]
-	matches := func() []paletteItem { return paletteEntries(reg, app.Tasks.Get(), query.Get()) }
+	matches := func() []paletteItem { return paletteEntries(reg, app.Tasks.Get(), app.Selected.Get(), query.Get()) }
 	selectable := func(items []paletteItem) []paletteItem {
 		out := make([]paletteItem, 0, len(items))
 		for _, it := range items {
@@ -343,7 +386,7 @@ func commandPalette(app *state.App, reg *feature.Registry) {
 	ui.Watch(app.PaletteOpen.Get, func(open, _ bool) {
 		if open {
 			query.Set("")
-			chosen.Set(firstSelectable(paletteEntries(reg, app.Tasks.Peek(), "")))
+			chosen.Set(firstSelectable(paletteEntries(reg, app.Tasks.Peek(), app.Selected.Peek(), "")))
 		} else {
 			query.Set("")
 		}
@@ -352,7 +395,7 @@ func commandPalette(app *state.App, reg *feature.Registry) {
 		if !app.PaletteOpen.Peek() {
 			return
 		}
-		list := paletteEntries(reg, app.Tasks.Peek(), q)
+		list := paletteEntries(reg, app.Tasks.Peek(), app.Selected.Peek(), q)
 		chosen.Set(firstSelectable(list))
 		if listView != nil {
 			listView.ScrollTo(0, 0)
@@ -365,7 +408,7 @@ func commandPalette(app *state.App, reg *feature.Registry) {
 		if !app.PaletteOpen.Peek() {
 			return
 		}
-		list := selectable(paletteEntries(reg, app.Tasks.Peek(), query.Peek()))
+		list := selectable(paletteEntries(reg, app.Tasks.Peek(), app.Selected.Peek(), query.Peek()))
 		valid := false
 		for _, it := range list {
 			if it.key == chosen.Peek() {
@@ -400,7 +443,7 @@ func commandPalette(app *state.App, reg *feature.Registry) {
 		if key == "" {
 			return
 		}
-		for _, it := range paletteEntries(reg, app.Tasks.Peek(), query.Peek()) {
+		for _, it := range paletteEntries(reg, app.Tasks.Peek(), app.Selected.Peek(), query.Peek()) {
 			if it.key == key {
 				pickItem(it)
 				return
@@ -408,7 +451,7 @@ func commandPalette(app *state.App, reg *feature.Registry) {
 		}
 	}
 	step := func(delta int) {
-		items := selectable(paletteEntries(reg, app.Tasks.Peek(), query.Peek()))
+		items := selectable(paletteEntries(reg, app.Tasks.Peek(), app.Selected.Peek(), query.Peek()))
 		if len(items) == 0 {
 			return
 		}
@@ -449,7 +492,7 @@ func commandPalette(app *state.App, reg *feature.Registry) {
 		)
 		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(8)).Children(func() {
 			ui.Text(func() string { return i18n.T("shell.paletteSearch") }).Style(
-				s.FontSize(16), s.FontWeight(s.Semibold), s.Grow(1), s.SingleLine(true),
+				s.FontSize(17), s.FontWeight(s.Semibold), s.Grow(1), s.SingleLine(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 			)
 			iconButton(app, "palette-close", "close",
@@ -497,10 +540,16 @@ func commandPalette(app *state.App, reg *feature.Registry) {
 			listView = ui.List(matches, func(it paletteItem) string { return it.key }, func(it paletteItem, row ui.ListRow) {
 				if it.kind == paletteSection {
 					row.Element().Label(it.title)
-					ui.Text(it.title).Style(
-						s.FontSize(11), s.FontWeight(s.Semibold), s.SingleLine(true),
-						s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
-					)
+					top := float32(8)
+					if it.first {
+						top = 0
+					}
+					ui.Box().Style(s.Width(s.Fill), s.PaddingTop(top), s.PaddingLeft(4)).Children(func() {
+						ui.Text(it.title).Style(
+							s.FontSize(12), s.FontWeight(s.Medium), s.SingleLine(true),
+							s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+						)
+					})
 					return
 				}
 				hovered := ui.NewSignal(false)
@@ -511,7 +560,7 @@ func commandPalette(app *state.App, reg *feature.Registry) {
 					}
 				})
 				ui.Row().Style(
-					s.Width(s.Fill), s.Height(32), s.Radius(8), s.Padding(0, 8), s.Gap(12), s.Align(s.Center),
+					s.Width(s.Fill), s.Height(33), s.Radius(8), s.Padding(0, 8), s.Gap(12), s.Align(s.Center),
 					s.Background(func() s.Color {
 						if !row.Selected() && !hovered.Get() {
 							return s.Transparent
@@ -531,6 +580,15 @@ func commandPalette(app *state.App, reg *feature.Registry) {
 						)
 					}
 					ui.Box().Style(s.Grow(1))
+					if it.meta != "" {
+						ui.Text(it.meta).Style(
+							s.FontSize(12), s.SingleLine(true), s.NoShrink(true),
+							s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+						)
+					}
+					if it.statusKind != "" {
+						paletteStatusDots(app, it.statusKind)
+					}
 					if it.shortcut != "" {
 						ui.Text(it.shortcut).Style(
 							s.Font("monospace"), s.FontSize(12), s.NoShrink(true),
@@ -539,7 +597,7 @@ func commandPalette(app *state.App, reg *feature.Registry) {
 					}
 				})
 			}).Select(chosen).RowLabel(func(it paletteItem) string { return it.title }).
-				RowHeight(32).
+				RowHeight(33).
 				RowStyle(s.Of(s.Padding(0), s.Background(s.Transparent))).
 				Label(func() string { return i18n.T("shell.paletteLabel") }).
 				Style(s.MaxHeight(444), s.MinHeight(0), s.Width(s.Fill), s.Padding(0))

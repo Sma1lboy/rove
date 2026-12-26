@@ -73,15 +73,13 @@ func View(app *state.App, reg *feature.Registry) func() {
 			bar.Set(v)
 		}, func(a, b ui.TitleBar) bool { return a == b })
 		usage := watchUsage(app, c)
-		attention, unsubInbox := watchInbox(app)
-		ui.OnCleanup(unsubInbox)
 		ui.Column().Style(
 			s.Width(s.Fill), s.Height(s.Fill),
 			s.Background(s.Palette.Background),
 		).Children(func() {
 			ui.Row().Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0)).Children(func() {
 				ui.Split(sidebarWidth, func() {
-					sidebar(app, reg, bar, usage, attention)
+					sidebar(app, reg, bar, usage)
 				}, func() {
 					workspace(app, reg, panelWidth, bar)
 				}).Gap(0).
@@ -227,7 +225,7 @@ func iconButtonSize(app *state.App, key, iconName string, label func() string, a
 	})
 }
 
-func sidebar(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar], usage *ui.Signal[[]usageRow], attention *ui.Signal[[]attentionRow]) {
+func sidebar(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar], usage *ui.Signal[[]usageRow]) {
 	ui.Column().Style(
 		s.Width(s.Fill), s.Height(s.Fill),
 		s.Background(func() s.Color { return app.Palette.Get().Sidebar }),
@@ -245,7 +243,7 @@ func sidebar(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar],
 					func() { app.SidebarOpen.Set(false) })
 			})
 		}, func() {})
-		brandHead(app, reg, bar, attention)
+		brandHead(app, reg, bar)
 		pageNav(app, reg, bar)
 		ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
 			for _, slot := range reg.Sidebar() {
@@ -281,7 +279,7 @@ func workspace(app *state.App, reg *feature.Registry, panelWidth *ui.Signal[floa
 			ui.Split(panelWidth, func() {
 				mainPane(app, reg, panels, bar)
 			}, func() {
-				panelPane(app, reg, panels)
+				panelPane(app, reg, panels, panelWidth)
 			}).Second().
 				Collapsed(func() bool {
 					_, ok := reg.Panel(app.RightPanel.Get())
@@ -309,15 +307,17 @@ func collapsedHeader(app *state.App, reg *feature.Registry, panels []feature.Pan
 			func() string { return i18n.T("shell.sidebarExpand") }, nil,
 			func() { app.SidebarOpen.Set(true) })
 		ui.Box().Style(s.Grow(1))
-		ui.Show(func() bool { return chatPageActive(app, reg) }, func() {
-			panelButtons(app, panels)
-		}, func() {})
 	})
 }
 
 func panelButtons(app *state.App, panels []feature.Panel) {
-	for _, panel := range panels {
-		p := panel
+	iconButton(app, "panel:chat", "message-circle",
+		func() string { return i18n.T("shell.panelChat") },
+		func() bool { return app.RightPanel.Get() == "" },
+		func() { app.RightPanel.Set("") })
+	order := []string{"files", "changes", "browser"}
+	seen := map[string]bool{}
+	render := func(p feature.Panel) {
 		label := func() string {
 			if p.Title != nil {
 				return p.Title()
@@ -325,6 +325,14 @@ func panelButtons(app *state.App, panels []feature.Panel) {
 			return p.ID
 		}
 		iconName := p.Icon
+		switch p.ID {
+		case "files":
+			iconName = "folder"
+		case "changes":
+			iconName = "file-diff"
+		case "browser":
+			iconName = "world"
+		}
 		if iconName == "" {
 			iconName = "layout-sidebar-right"
 		}
@@ -337,6 +345,20 @@ func panelButtons(app *state.App, panels []feature.Panel) {
 			}
 		})
 	}
+	for _, id := range order {
+		for _, panel := range panels {
+			if panel.ID == id {
+				seen[id] = true
+				render(panel)
+			}
+		}
+	}
+	for _, panel := range panels {
+		if panel.ID == "session-info" || seen[panel.ID] {
+			continue
+		}
+		render(panel)
+	}
 }
 
 func mainPane(app *state.App, reg *feature.Registry, panels []feature.Panel, bar *ui.Signal[ui.TitleBar]) {
@@ -344,25 +366,33 @@ func mainPane(app *state.App, reg *feature.Registry, panels []feature.Panel, bar
 		s.Grow(1), s.MinHeight(0), s.Width(s.Fill),
 		s.Background(func() s.Color { return app.Palette.Get().Paper }),
 	).Children(func() {
+		ui.Show(func() bool { return chatPageActive(app, reg) }, func() {
+			sessionHeader(app, reg, bar, panels)
+		}, func() {})
 		for _, page := range reg.Pages() {
 			p := page
 			ui.Show(func() bool { return activePage(app, reg) == p.ID }, func() {
 				p.View(app, reg)
 			}, func() {})
 		}
-		ui.Show(func() bool { return app.SidebarOpen.Get() && len(panels) > 0 && chatPageActive(app, reg) }, func() {
-			ui.Row().Style(
-				s.Position(s.Absolute), s.Top(8), s.Left(0), s.Right(0), s.ZIndex(10),
-				s.Justify(s.End), s.Gap(2),
-				s.PaddingRight(func() float32 { return workspaceHeaderRight(bar.Get()) }),
-			).Children(func() {
-				panelButtons(app, panels)
-			})
-		}, func() {})
 	})
 }
 
-func panelPane(app *state.App, reg *feature.Registry, panels []feature.Panel) {
+func panelPane(app *state.App, reg *feature.Registry, panels []feature.Panel, panelWidth *ui.Signal[float32]) {
+	expanded := ui.NewSignal(false)
+	restore := ui.NewSignal(float32(0))
+	toggleExpand := func() {
+		if !expanded.Peek() {
+			restore.Set(panelWidth.Peek())
+			expanded.Set(true)
+			panelWidth.Set(panelMaxWidth)
+		} else {
+			expanded.Set(false)
+			if restore.Peek() > 0 {
+				panelWidth.Set(restore.Peek())
+			}
+		}
+	}
 	ui.Column().Style(
 		s.Grow(1), s.MinHeight(0), s.Width(s.Fill),
 		s.Background(func() s.Color { return app.Palette.Get().Paper }),
@@ -379,12 +409,18 @@ func panelPane(app *state.App, reg *feature.Registry, panels []feature.Panel) {
 			}
 			ui.Show(func() bool { return app.RightPanel.Get() == p.ID }, func() {
 				ui.Row().Style(
-					s.Height(40), s.Width(s.Fill), s.Padding(0, 4, 8, 8), s.Gap(2), s.Align(s.Center),
+					s.Height(40), s.Width(s.Fill), s.Padding(8, 4, 4, 8), s.Gap(2), s.Align(s.Center),
 				).Children(func() {
 					ui.Text(title).Style(
 						s.FontSize(12), s.Grow(1), s.SingleLine(true),
 						s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 					)
+					iconButtonSize(app, "panel-expand:"+p.ID, "maximize", func() string {
+						if expanded.Get() {
+							return i18n.T("shell.panelCollapse")
+						}
+						return i18n.T("shell.panelExpand")
+					}, expanded.Get, toggleExpand, 14)
 					iconButtonSize(app, "panel-close:"+p.ID, "close",
 						func() string { return i18n.T("shell.panelClose") }, nil,
 						func() { app.RightPanel.Set("") }, 14)

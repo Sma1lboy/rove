@@ -72,7 +72,7 @@ func View(app *state.App, _ *feature.Registry) {
 				loaded := m.Loaded.Get()
 				errText := m.LoadErr.Get()
 				if !loaded {
-					emptyState(app, i18n.T("inbox.loading"), errText, func() { go m.refresh() })
+					emptyState(app, i18n.T("inbox.loading"), errText, func() { app.RefreshTasks() })
 					return
 				}
 				body(app, m)

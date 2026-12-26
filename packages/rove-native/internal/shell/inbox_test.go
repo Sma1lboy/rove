@@ -73,22 +73,3 @@ func TestBridgeLostOverlayAfterGrace(t *testing.T) {
 		t.Fatal("bridge lost overlay stayed after reconnect")
 	}
 }
-
-func TestPendingCountMatchesAvailableAttention(t *testing.T) {
-	tasks := []bridge.TaskRow{
-		{ID: "t1"},
-		{ID: "gone", Deleting: true},
-		{ID: "t2"},
-	}
-	rows := []attentionRow{
-		{TaskID: "t1", TabID: "tab-1", State: "permission_needed"},
-		{TaskID: "t1", TabID: "tab-1", State: "turn_complete", Later: true},
-		{TaskID: "gone", TabID: "tab-1", State: "turn_complete"},
-		{TaskID: "", State: "decision_needed", GateID: "g1"},
-		{TaskID: "", State: "routine_failed"},
-		{TaskID: "t2", State: "report_missing"},
-	}
-	if got := pendingCount(rows, tasks); got != 4 {
-		t.Fatalf("pendingCount = %d, want 4", got)
-	}
-}

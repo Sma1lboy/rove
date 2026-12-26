@@ -1,63 +1,16 @@
 package desktop
 
 import (
-	"context"
-	"encoding/json"
 	"log"
-	"slices"
 	"strings"
 	"sync"
-	"time"
 
 	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/ui"
 
-	"rove-native/internal/bridge"
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
 	"rove-native/internal/state"
 )
-
-type AttentionRow struct {
-	TaskID string `json:"taskId"`
-	TabID  string `json:"tabId"`
-	State  string `json:"state"`
-	GateID string `json:"gateId"`
-	Later  bool   `json:"later"`
-}
-
-type attentionPayload struct {
-	Tasks     []bridge.TaskRow `json:"tasks"`
-	Attention []AttentionRow   `json:"attention"`
-}
-
-func PendingCount(attention []AttentionRow, tasks []bridge.TaskRow) int {
-	return len(available(attention, tasks))
-}
-
-func available(attention []AttentionRow, tasks []bridge.TaskRow) []AttentionRow {
-	live := make(map[string]bool, len(tasks))
-	for _, task := range tasks {
-		if !task.Deleting {
-			live[task.ID] = true
-		}
-	}
-	out := make([]AttentionRow, 0, len(attention))
-	for _, row := range attention {
-		if row.Later {
-			continue
-		}
-		if row.GateID != "" || row.State == "decision_needed" || row.State == "routine_failed" {
-			out = append(out, row)
-			continue
-		}
-		if row.TaskID == "" || !live[row.TaskID] {
-			continue
-		}
-		out = append(out, row)
-	}
-	return out
-}
 
 var (
 	activeMu     sync.Mutex
@@ -66,9 +19,9 @@ var (
 	activeReg    *feature.Registry
 	pendingClick string
 
-	latestMu    sync.Mutex
-	latestRows  []AttentionRow
-	latestTasks []bridge.TaskRow
+	seenMu sync.Mutex
+	seen   = map[string]bool{}
+	primed bool
 )
 
 func RegisterNotifications(app *state.App, reg *feature.Registry) {
@@ -76,6 +29,9 @@ func RegisterNotifications(app *state.App, reg *feature.Registry) {
 	activeApp = app
 	activeReg = reg
 	activeMu.Unlock()
+	app.OnInbox(func(payload state.Payload, tabs map[string][]state.Tab) {
+		handleInbox(app, payload, tabs)
+	})
 	mygo.App.OnNotificationClick(handleNotificationID)
 	mygo.App.OnDidBecomeActive(func() { mygo.ClearNotifications() })
 }
@@ -87,14 +43,10 @@ func SetActiveWindow(win *mygo.Window) {
 	if click != "" && win != nil {
 		pendingClick = ""
 	}
+	app := activeApp
 	activeMu.Unlock()
-	latestMu.Lock()
-	rows := slices.Clone(latestRows)
-	tasks := slices.Clone(latestTasks)
-	latestMu.Unlock()
-	if win != nil {
-		badge := PendingCount(rows, tasks)
-		mygo.App.SetBadgeCount(badge)
+	if win != nil && app != nil {
+		mygo.App.SetBadgeCount(state.PendingCount(app.Payload.Peek(), app.Tabs.Peek()))
 	}
 	if click != "" {
 		handleNotificationID(click)
@@ -147,18 +99,18 @@ func handleNotificationID(id string) {
 	})
 }
 
-func rowKey(row AttentionRow) string {
+func attentionKey(row state.Attention) string {
 	return row.TaskID + "|" + row.TabID + "|" + row.State + "|" + row.GateID
 }
 
-func notificationID(row AttentionRow) string {
+func notificationID(row state.Attention) string {
 	if row.TaskID != "" {
 		return "task|" + row.TaskID
 	}
-	return "inbox|" + rowKey(row)
+	return "inbox|" + attentionKey(row)
 }
 
-func taskLabel(tasks []bridge.TaskRow, id string) string {
+func taskLabel(tasks []state.Task, id string) string {
 	for _, task := range tasks {
 		if task.ID == id {
 			return task.Name()
@@ -167,8 +119,8 @@ func taskLabel(tasks []bridge.TaskRow, id string) string {
 	return ""
 }
 
-func stateLabel(state string) string {
-	switch state {
+func stateLabel(stateName string) string {
+	switch stateName {
 	case "permission_needed":
 		return i18n.T("desktop.notifyNeedsInput")
 	case "turn_complete":
@@ -190,18 +142,16 @@ func stateLabel(state string) string {
 	}
 }
 
-func notifyRow(app *state.App, row AttentionRow, tasks []bridge.TaskRow) {
+func notifyRow(app *state.App, row state.Attention, tasks []state.Task) {
 	activeMu.Lock()
-	win, reg := activeWin, activeReg
+	win := activeWin
 	activeMu.Unlock()
 	if win == nil {
 		return
 	}
 	selected := app.Selected.Peek()
 	focused := win.IsFocused()
-	sameTask := row.TaskID != "" && selected == row.TaskID
-	gateWatching := row.TaskID == "" && focused && app.Page.Peek() == "inbox"
-	if focused && (sameTask || gateWatching) {
+	if focused && ((row.TaskID != "" && selected == row.TaskID) || (row.TaskID == "" && app.Page.Peek() == "inbox")) {
 		return
 	}
 	title := taskLabel(tasks, row.TaskID)
@@ -210,7 +160,6 @@ func notifyRow(app *state.App, row AttentionRow, tasks []bridge.TaskRow) {
 	}
 	id := notificationID(row)
 	body := stateLabel(row.State)
-	_ = reg
 	go func() {
 		if !mygo.NotificationsSupported() {
 			return
@@ -227,78 +176,30 @@ func notifyRow(app *state.App, row AttentionRow, tasks []bridge.TaskRow) {
 	}()
 }
 
-func WatchInbox(app *state.App) (*ui.Signal[[]AttentionRow], func()) {
-	sig := ui.NewSignalFunc([]AttentionRow(nil), slices.Equal)
-	seen := map[string]bool{}
-	primed := false
-	apply := func(payload attentionPayload) {
-		rows := payload.Attention
-		if rows == nil {
-			rows = []AttentionRow{}
-		}
-		tasks := payload.Tasks
-		app.Post(func() {
-			if len(tasks) == 0 {
-				tasks = app.Tasks.Peek()
-			}
-			nextSeen := make(map[string]bool, len(rows))
-			for _, row := range rows {
-				key := rowKey(row)
-				nextSeen[key] = true
-				if primed && !seen[key] && !row.Later {
-					notifyRow(app, row, tasks)
-				}
-			}
-			seen = nextSeen
-			primed = true
-			sig.Set(rows)
-			latestMu.Lock()
-			latestRows = slices.Clone(rows)
-			latestTasks = slices.Clone(tasks)
-			latestMu.Unlock()
-			if isActiveApp(app) {
-				mygo.App.SetBadgeCount(PendingCount(rows, tasks))
-			}
-		})
-	}
-	unsub := app.Client.On("tasks", func(raw json.RawMessage) {
-		var payload attentionPayload
-		if json.Unmarshal(raw, &payload) == nil {
-			apply(payload)
-		}
-	})
-	fetch := func() {
-		go func() {
-			ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-			defer cancel()
-			var payload attentionPayload
-			if err := app.Client.Request(ctx, "tasks.subscribe", map[string]any{"archived": "later"}, &payload); err != nil {
-				log.Printf("[rove-native] inbox subscribe: %v", err)
-				return
-			}
-			apply(payload)
-		}()
-	}
-	app.Client.OnOpen(fetch)
-	return sig, unsub
-}
-
-func isActiveApp(app *state.App) bool {
+func handleInbox(app *state.App, payload state.Payload, tabs map[string][]state.Tab) {
+	seenMu.Lock()
+	defer seenMu.Unlock()
 	activeMu.Lock()
-	defer activeMu.Unlock()
-	return activeWindowSetLocked() && activeApp == app
-}
-
-func activeWindowSetLocked() bool {
-	return activeWin != nil
+	win := activeWin
+	activeMu.Unlock()
+	nextSeen := make(map[string]bool, len(payload.Attention))
+	for _, row := range payload.Attention {
+		key := attentionKey(row)
+		nextSeen[key] = true
+		if primed && !seen[key] && !row.Later && win != nil {
+			notifyRow(app, row, payload.Tasks)
+		}
+	}
+	seen = nextSeen
+	primed = true
+	if win != nil {
+		mygo.App.SetBadgeCount(state.PendingCount(payload, tabs))
+	}
 }
 
 func NextAttention(app *state.App) bool {
-	latestMu.Lock()
-	rows := slices.Clone(latestRows)
-	tasks := slices.Clone(latestTasks)
-	latestMu.Unlock()
-	items := available(rows, tasks)
+	payload := app.Payload.Peek()
+	items := state.AvailableAttention(payload, app.Tabs.Peek())
 	if len(items) == 0 {
 		return false
 	}
