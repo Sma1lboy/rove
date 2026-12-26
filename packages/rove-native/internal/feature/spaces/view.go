@@ -132,7 +132,7 @@ func spaceView(app *state.App, m *Model, space string) {
 			editorui.IconButton(app, "history", "spaces.versions.name", "space-versions-open", func() {
 				m.openVersions(space)
 			})
-			editorui.IconButton(app, "send", "spaces.share.button", "space-share-open", func() {
+			editorui.IconButton(app, "share", "spaces.share.button", "space-share-open", func() {
 				m.openShare(space)
 			})
 		})
