@@ -11,7 +11,7 @@ export interface Rows {
 
 const URL_RE =
   /https?:\/\/[^\s"'!*(){}|\\^<>`\u3000-\u303f\uff00-\uffef]*[^\s"':,.!?{}|\\^~[\]`()<>\u3000-\u303f\uff00-\uffef]/gi
-const ADDRESS_TOKEN = /^[\w\-./?=&#%~+:@]+$/
+const ADDRESS_HEAD = /^[\w\-./?=&#%~+:@]+/
 const ADDRESSISH = /[\d/?=&#%~:@]|\w[._-]\w/
 const LIST_MARK = /^(?:[-+*]|\d+[.)])$/
 const FRAME = /[\u2500-\u257f|]/
@@ -66,12 +66,9 @@ function carriesOn(text: string, line: Glyph[], row: Glyph[], next: Glyph[], col
     .map((g) => g.ch)
     .join("")
     .trimEnd()
-  const gap = content.indexOf(" ")
-  const token = gap < 0 ? content : content.slice(0, gap)
-  const tail = gap < 0 ? "" : content.slice(gap).trim()
-  if (!ADDRESS_TOKEN.test(token) || LIST_MARK.test(token)) return false
-  if (tail && !ADDRESSISH.test(token)) return false
-  return true
+  const head = ADDRESS_HEAD.exec(content)?.[0]
+  if (!head || LIST_MARK.test(content.split(" ", 1)[0] ?? "")) return false
+  return ADDRESSISH.test(head) || !content.includes(" ")
 }
 
 export function linksAt(rows: Rows, cols: number, y: number): { text: string; range: IBufferRange }[] {
