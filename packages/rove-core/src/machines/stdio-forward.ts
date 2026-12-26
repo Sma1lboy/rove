@@ -114,6 +114,53 @@ export async function daemonAnswers(path: string, signal?: AbortSignal): Promise
   }
 }
 
+const PROBE_HOLDS_MS = 2_000
+
+interface Probe {
+  readonly answer: Promise<boolean>
+  readonly stop: AbortController
+  until: number
+  waiting: number
+}
+
+const probes = new Map<string, Probe>()
+
+function probeOf(path: string, ask: typeof daemonAnswers, now: () => number): Probe {
+  const held = probes.get(path)
+  if (held && now() < held.until) return held
+  const stop = new AbortController()
+  const probe: Probe = { answer: ask(path, stop.signal), stop, until: now() + PROBE_HOLDS_MS, waiting: 0 }
+  void probe.answer.then((yes) => {
+    if (!yes) probe.until = 0
+  })
+  probes.set(path, probe)
+  return probe
+}
+
+export function daemonAnswersLately(
+  path: string,
+  signal?: AbortSignal,
+  ask: typeof daemonAnswers = daemonAnswers,
+  now: () => number = Date.now,
+): Promise<boolean> {
+  if (signal?.aborted) return Promise.resolve(false)
+  const probe = probeOf(path, ask, now)
+  probe.waiting++
+  return new Promise((resolve) => {
+    const giveUp = () => {
+      resolve(false)
+      if (--probe.waiting > 0) return
+      probe.until = 0
+      probe.stop.abort()
+    }
+    signal?.addEventListener("abort", giveUp, { once: true })
+    void probe.answer.then((yes) => {
+      signal?.removeEventListener("abort", giveUp)
+      resolve(yes)
+    })
+  })
+}
+
 export async function ensureStdioForwards(args: {
   readonly alias: string
   readonly config: MachineConfig
@@ -139,5 +186,6 @@ export function stopStdioForwards(alias: string, config: MachineConfig, home?: s
     servers.get(path)?.server.close()
     rmSync(path, { force: true })
     servers.delete(path)
+    probes.delete(path)
   }
 }
