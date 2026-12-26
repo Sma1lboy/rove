@@ -6,6 +6,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -50,6 +51,7 @@ type App struct {
 
 	Conn        *ui.Signal[Conn]
 	Tasks       *ui.Signal[[]bridge.TaskRow]
+	Gates       *ui.Signal[[]bridge.GateRow]
 	Selected    *ui.Signal[string]
 	Prefs       *ui.Signal[Prefs]
 	Palettes    *ui.Signal[theme.Palettes]
@@ -79,6 +81,7 @@ func New(cfg bridge.Config, localeOverride string) *App {
 		Locale:       localeOverride,
 		Conn:         ui.NewSignal(Conn{Status: Connecting}),
 		Tasks:        ui.NewSignalFunc([]bridge.TaskRow(nil), slices.Equal),
+		Gates:        ui.NewSignalFunc([]bridge.GateRow(nil), func(a, b []bridge.GateRow) bool { return reflect.DeepEqual(a, b) }),
 		Selected:     ui.NewSignal(""),
 		Prefs:        ui.NewSignal(Prefs{Locale: "zh", ThemeMode: "auto"}),
 		Palettes:     ui.NewSignal(pals),
@@ -124,6 +127,7 @@ func New(cfg bridge.Config, localeOverride string) *App {
 		}
 		a.Post(func() {
 			a.Tasks.Set(payload.Tasks)
+			a.Gates.Set(payload.Gates)
 			a.ensureSelected()
 		})
 	})
@@ -301,6 +305,7 @@ func (a *App) resyncTasks(gen int) {
 		if err == nil {
 			a.Post(func() {
 				a.Tasks.Set(payload.Tasks)
+				a.Gates.Set(payload.Gates)
 				a.ensureSelected()
 			})
 			return
