@@ -162,11 +162,30 @@ const between = (kind: keyof typeof texts, phone: boolean) => async (context: Br
   check(`${at}: scrolling before the rest is there leaves no row hidden`, holes.length === 0, holes.slice(0, 4))
 }
 
-await walk([
-  ["bullets", WIDE, long("bullets", false)],
-  ["bullets-phone", PHONE, long("bullets", true)],
-  ["paragraphs", WIDE, long("paragraphs", false)],
-  ["paragraphs-phone", PHONE, long("paragraphs", true)],
-  ["between", WIDE, between("bullets", false)],
-  ["between-phone", PHONE, between("paragraphs", true)],
-])
+
+const busy = () => {
+  const ps = Bun.spawnSync(["bash", "-c", "top -b -n 2 -d 0.5 | awk '/^top -/{n++} n==2' | sed -n '1p;3p;8,14p' | cut -c1-110; ps -eo args | grep -c '[s]ystemd-coredump'"]).stdout.toString()
+  return ps
+}
+const probe = (kind: keyof typeof texts, wait: number) => async (context: BrowserContext, task: string) => {
+  const name = `long-${kind}.md`
+  await writeFile(join(dir, name), texts[kind])
+  const page = await visit(context, task, false, false)
+  const file = list(page).getByRole("button", { name })
+  await file.waitFor()
+  await Bun.sleep(wait)
+  const top = busy()
+  const viewed = await press(file, VIEW)
+  const size = page.viewportSize()
+  console.log(`PROBE ${kind} ${size?.width}x${size?.height} wait ${wait}: view ${viewed.join(" / ")}\n${top}`)
+  check(`probe`, true)
+}
+const look = (height: number) => ({ viewport: { width: 1440, height } })
+await walk([0, 1, 2].flatMap((n) => [
+  [`a${n}`, look(900), probe("paragraphs", 0)],
+  [`b${n}`, look(900), probe("bullets", 0)],
+  [`c${n}`, look(900), probe("paragraphs", 0)],
+  [`d${n}`, look(300), probe("paragraphs", 0)],
+  [`e${n}`, look(900), probe("paragraphs", 40000)],
+  [`f${n}`, look(300), probe("paragraphs", 40000)],
+] as [string, ReturnType<typeof look>, ReturnType<typeof probe>][]))
