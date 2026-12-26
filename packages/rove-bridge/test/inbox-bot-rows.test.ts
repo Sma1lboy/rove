@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
+import { applyTasksPatch, diffPayload, indexPayload, isStampPatch } from "../src/feeds/tasks-patch.ts"
 import { withInboxBotRows } from "../src/inbox-agent.ts"
 import type { TaskRow, TasksPayload } from "../src/transport/protocol.ts"
 
@@ -29,13 +30,24 @@ test("rows left to a bot are marked, read again only when inbox.json changes, an
     expect(await marked()).toEqual(["old"])
     expect(await marked()).toEqual(["old"])
     expect(reads).toBe(1)
-    rows = []
+    const before = await read()
     writeFileSync(join(dir, "inbox.json"), "{}")
     const start = Date.now()
     while (pushed === 0 && Date.now() - start < 3000) await Bun.sleep(20)
     expect(pushed).toBeGreaterThan(0)
-    expect(await marked()).toEqual([])
+    const after = await read()
+    const patch = diffPayload(indexPayload(before), indexPayload(after), after, 1)
+    if (!patch) throw new Error("a delivery that changes no row must still reach open pages")
+    expect(isStampPatch(patch)).toBe(true)
+    expect(applyTasksPatch({ ...before, rev: 1 }, patch)).toEqual({ ...after, rev: 2 })
     expect(reads).toBe(2)
+    rows = []
+    const seen = pushed
+    writeFileSync(join(dir, "inbox.json"), "{ }")
+    const again = Date.now()
+    while (pushed === seen && Date.now() - again < 3000) await Bun.sleep(20)
+    expect(await marked()).toEqual([])
+    expect(reads).toBe(3)
   } finally {
     process.env.ROVE_HOME_DIR = home
     rmSync(dir, { recursive: true, force: true })
