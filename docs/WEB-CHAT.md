@@ -16,6 +16,8 @@ To keep the terminal and the chat side by side, turn on **Settings → Appearanc
 | Ring | How full the context window is. Click to see [what fills it](#what-fills-the-context) |
 | Arrow | Send. Shows Stop while the engine works |
 
+Attached files stay in the box while they upload. If the connection drops, the box says it is waiting for the network and the upload picks up where it stopped; it also checks the file against its SHA-256 once it lands and tries once more if the bytes changed on the way. A file that cannot be saved stays in the box with the reason and **Retry** / **Remove**, so you do not have to pick it again. Sending waits for any file still uploading; removing it first lets the message go without it. Refreshing the page keeps the upload when the browser can hold the file; otherwise the box says the file has to be picked again. Large phone photos are sent as they are, without resizing.
+
 | Type | To |
 |---|---|
 | `Shift Enter` | Start a new line |

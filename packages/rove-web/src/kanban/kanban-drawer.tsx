@@ -18,6 +18,7 @@ import { capital, fill, useCopy } from "../mods/pages-kit.ts"
 import { useFormDraft } from "../terminal/composer/form-draft.ts"
 import { composing } from "../terminal/composer/ime.ts"
 import { getDraft } from "../terminal/composer/term-drafts.ts"
+import { type Attachment, AttachmentThumbs, useAttachments } from "../transcript/attachments.tsx"
 import { closeDialog, toast } from "../ui.ts"
 import { ChipRow } from "../ui/controls/chip-row.tsx"
 import { DialogShell, useSubmit } from "../ui/controls/dialogs.tsx"
@@ -33,7 +34,7 @@ import {
   KB_LEGEND,
   KB_SECTION,
 } from "../ui/pages/kanban.ts"
-import { MAX_ATTACHMENT_BYTES, putAttachment, withImagePlaceholders } from "./kanban-attach.ts"
+import { withImagePlaceholders } from "./kanban-attach.ts"
 import { PLACEMENTS, type Placement } from "./kanban-start.ts"
 
 export const ISSUE_STATUSES = ["open", "doing", "hold", "done"] as const
@@ -132,8 +133,18 @@ export function IssueDrawer(props: {
   const sets = useEngineSets(props.engines, engine)
   const [placement, setPlacement] = useState<Placement>(PLACEMENTS[0] as Placement)
   const [jump, setJump] = useState(false)
-  const [uploading, setUploading] = useState(false)
   const { busy, error, submit } = useSubmit()
+  const files = useAttachments(props.model, (message) => toast(message, "error"), `rove.web.attach.${key}`)
+  const {
+    attachments,
+    attach: attachFiles,
+    remove: removeAttachment,
+    retry: retryAttachment,
+    ready: readyFiles,
+    clear: clearFiles,
+  } = files
+  const uploaded = useRef(new Set<string>())
+  const settling = useRef(false)
   const refs = useRef<Partial<Record<Field, HTMLElement | null>>>({})
   const at = (field: Field) => (el: HTMLElement | null) => {
     refs.current[field] = el
@@ -141,6 +152,35 @@ export function IssueDrawer(props: {
   const grow = useGrow(body, at("description"))
   const first: Field = create ? "title" : startable ? "workspace" : linkedTaskId ? "open" : "title"
   useEffect(() => refs.current[first]?.focus({ preventScroll: isTouch() }), [first])
+
+  const showDone = (done: readonly Attachment[]) => {
+    const fresh = done.filter((a) => a.path !== undefined && !uploaded.current.has(a.id))
+    if (fresh.length === 0) return
+    for (const a of fresh) uploaded.current.add(a.id)
+    form.patch({
+      body: withImagePlaceholders(
+        readForm(getDraft(key), from).body,
+        fresh.map((a) => a.path as string),
+      ),
+    })
+    for (const a of fresh) removeAttachment(a.id)
+  }
+  // biome-ignore lint/correctness/useExhaustiveDependencies: attachments is the trigger, not read
+  useEffect(() => showDone(attachments), [attachments])
+
+  const settleFiles = async (): Promise<string | null> => {
+    if (settling.current) return null
+    settling.current = true
+    try {
+      showDone(await readyFiles())
+      return readForm(getDraft(key), from).body
+    } catch (err) {
+      toast(errorText(err), "error")
+      return null
+    } finally {
+      settling.current = false
+    }
+  }
 
   const draft = (): Draft => ({ title: title.trim() || issue.title, body, status })
   const choice = (): StartChoice => ({ engine, pins: setPins(sets.set), placement, jump })
@@ -151,6 +191,7 @@ export function IssueDrawer(props: {
         await props.onOutcome(outcome)
         if (outcome.kind === "start" || (outcome.kind === "create" && outcome.start)) sets.keep()
         form.clear()
+        clearFiles()
       })
     else closeDialog()
   }
@@ -161,14 +202,31 @@ export function IssueDrawer(props: {
   }
   const commit = () => {
     if (create) {
-      if (needTitle()) leave({ kind: "create", title: title.trim(), body, start: choice() })
-    } else if (startable) leave({ kind: "start", ...choice(), ...draft() })
-    else if (linkedTaskId) leave({ kind: "open", taskId: linkedTaskId, ...draft() })
+      if (!needTitle()) return
+      void settleFiles().then((bodyNow) => {
+        if (bodyNow !== null) leave({ kind: "create", title: title.trim(), body: bodyNow, start: choice() })
+      })
+    } else if (startable)
+      void settleFiles().then((bodyNow) => {
+        if (bodyNow !== null) leave({ kind: "start", ...choice(), ...draft(), body: bodyNow })
+      })
+    else if (linkedTaskId)
+      void settleFiles().then((bodyNow) => {
+        if (bodyNow !== null) leave({ kind: "open", taskId: linkedTaskId, ...draft(), body: bodyNow })
+      })
   }
   const saveOnly = () => {
-    if (create && needTitle()) leave({ kind: "create", title: title.trim(), body, start: null })
+    if (!create || !needTitle()) return
+    void settleFiles().then((bodyNow) => {
+      if (bodyNow !== null) leave({ kind: "create", title: title.trim(), body: bodyNow, start: null })
+    })
   }
-  const close = () => leave(create || error ? null : { kind: "close", ...draft() })
+  const close = () => {
+    if (create || error) return leave(null)
+    void settleFiles().then((bodyNow) => {
+      if (bodyNow !== null) leave({ kind: "close", ...draft(), body: bodyNow })
+    })
+  }
 
   const latest = useRef({ commit, saveOnly })
   latest.current = { commit, saveOnly }
@@ -189,32 +247,19 @@ export function IssueDrawer(props: {
     return () => window.removeEventListener("keydown", onKey, { capture: true })
   }, [])
 
-  const attach = async (files: File[]) => {
-    const big = files.find((file) => file.size > MAX_ATTACHMENT_BYTES)
-    if (big) {
-      toast(t("pages.attachTooLarge", { name: big.name || big.type }), "error")
-      return
-    }
-    setUploading(true)
-    try {
-      const paths = await Promise.all(files.map((file) => putAttachment(props.model.client, file)))
-      form.patch({ body: withImagePlaceholders(readForm(getDraft(key), from).body, paths) })
-    } catch (err) {
-      toast(errorText(err), "error")
-    } finally {
-      setUploading(false)
-    }
+  const attach = (picked: File[]) => {
+    attachFiles(picked)
   }
   const onPaste = (e: ClipboardEvent) => {
-    const files = Array.from(e.clipboardData.files)
-    if (files.length === 0) return
+    const picked = Array.from(e.clipboardData.files)
+    if (picked.length === 0) return
     e.preventDefault()
-    void attach(files)
+    attach(picked)
   }
   const onDrop = (e: DragEvent) => {
-    const files = Array.from(e.dataTransfer.files)
+    const picked = Array.from(e.dataTransfer.files)
     e.preventDefault()
-    if (files.length > 0) void attach(files)
+    if (picked.length > 0) attach(picked)
   }
 
   const failed = error && (
@@ -266,13 +311,16 @@ export function IssueDrawer(props: {
               }}
             />
           </label>
+          {attachments.length > 0 && (
+            <AttachmentThumbs attachments={attachments} onRemove={removeAttachment} onRetry={retryAttachment} />
+          )}
           <label className={FIELD}>
             <span className={`${FIELD_LABEL} ${KB_LABEL}`}>
               {kanban.detail.description}
               <span className={`text-muted-foreground ${KB_HINT}`}>
                 {isTouch() ? t("pages.attachHintTouch") : capital(kanban.detail.attachHint)}
               </span>
-              {uploading && <span className="text-primary">…</span>}
+              {attachments.some((a) => a.path === undefined) && <span className="text-primary">…</span>}
             </span>
             <textarea
               ref={grow}

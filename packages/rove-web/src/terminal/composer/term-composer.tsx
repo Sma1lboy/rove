@@ -356,7 +356,9 @@ export function TermComposer({
       }
       busy={busy && !chat}
       attached={
-        attachments.length > 0 && <AttachmentThumbs attachments={attachments} onRemove={remove} returnFocus={field} />
+        attachments.length > 0 && (
+          <AttachmentThumbs attachments={attachments} onRemove={remove} onRetry={files.retry} returnFocus={field} />
+        )
       }
       attach={
         <AttachPicker

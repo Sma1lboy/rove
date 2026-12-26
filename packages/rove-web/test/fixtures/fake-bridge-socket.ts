@@ -20,9 +20,9 @@ export class FakeSocket {
     this.readyState = FakeSocket.OPEN
     this.onopen?.()
   }
-  answerHello() {
+  answerHello(result: Record<string, unknown> = { protocol: 1 }) {
     const req = this.sent.filter((s) => s.op === "hello").at(-1)
-    if (req) this.onmessage?.({ data: JSON.stringify({ id: req.id, ok: true, result: { protocol: 1 } }) })
+    if (req) this.onmessage?.({ data: JSON.stringify({ id: req.id, ok: true, result }) })
   }
 }
 

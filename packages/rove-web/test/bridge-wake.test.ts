@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test"
+import { createHash } from "node:crypto"
 import { BridgeClient } from "../src/bridge.ts"
-import { PART_BYTES, storeAttachment } from "../src/kanban/kanban-attach.ts"
+import { PART_BYTES, storeAttachment } from "../src/transcript/uploads/engine.ts"
 import {
   FakeSocket,
   advance,
@@ -242,6 +243,108 @@ test("a picture whose upload was cut off by a dropped socket finishes after the 
   expect(again.args).toMatchObject({ upload: "u", offset: PART_BYTES })
   ws.onmessage?.({ data: JSON.stringify({ id: again.id, ok: true, result: { path: "/a/shot.png", kind: "image" } }) })
   expect(await stored).toEqual({ path: "/a/shot.png", kind: "image" })
+})
+
+describe("a resumable bridge", () => {
+  const hello = { protocol: 1, attachments: { resume: true, sha256: true } }
+  const tick = () => new Promise((r) => setTimeout(r, 0))
+  const sha = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex")
+
+  async function resumable() {
+    const client = new BridgeClient("ws://x/ws", "t")
+    client.start()
+    const ws = FakeSocket.all[0] as FakeSocket
+    ws.open()
+    ws.answerHello(hello)
+    await Promise.resolve()
+    expect(client.conn.get().state).toBe("open")
+    advance(5000)
+    return { client, ws }
+  }
+
+  async function partOn(ws: FakeSocket, count = 1) {
+    for (;;) {
+      const req = ws.sent.filter((s) => s.op === "attachment.part")[count - 1]
+      if (req) return req as { id: number; args: Record<string, unknown> }
+      await tick()
+    }
+  }
+
+  test("a small file goes as one part with its own upload id and checksum", async () => {
+    const { client, ws } = await resumable()
+    const bytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 1, 2, 3])
+    const stored = storeAttachment(client, new File([bytes], "shot.png", { type: "image/png" }), "T1")
+    const req = await partOn(ws)
+    expect(req.args.upload).toMatch(/^[0-9a-f]{16}$/)
+    expect(req.args).toMatchObject({ offset: 0, done: true, sha256: sha(bytes) })
+    expect(ws.sent.some((s) => s.op === "attachment.put")).toBe(false)
+    ws.onmessage?.({ data: JSON.stringify({ id: req.id, ok: true, result: { path: "/a/shot.png", kind: "image" } }) })
+    expect(await stored).toEqual({ path: "/a/shot.png", kind: "image" })
+  })
+
+  test("a last part whose answer was lost is sent again with the same id and checksum", async () => {
+    const { client, ws } = await resumable()
+    const bytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 9, 8])
+    const stored = storeAttachment(client, new File([bytes], "shot.png", { type: "image/png" }))
+    const first = await partOn(ws)
+    ws.onclose?.()
+    await tick()
+    advance(500)
+    const next = FakeSocket.all.at(-1) as FakeSocket
+    next.open()
+    next.answerHello(hello)
+    await Promise.resolve()
+    const again = await partOn(next)
+    expect(again.args).toMatchObject({ upload: first.args.upload, offset: 0, done: true, sha256: sha(bytes) })
+    next.onmessage?.({
+      data: JSON.stringify({ id: again.id, ok: true, result: { path: "/a/shot.png", kind: "image" } }),
+    })
+    expect(await stored).toEqual({ path: "/a/shot.png", kind: "image" })
+  })
+
+  test("a checksum mismatch is retried once from the start with a new upload id, and a second one is an error", async () => {
+    const { client, ws } = await resumable()
+    const bytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 4, 5])
+    const stored = storeAttachment(client, new File([bytes], "shot.png", { type: "image/png" }))
+    const first = await partOn(ws)
+    ws.onmessage?.({
+      data: JSON.stringify({ id: first.id, ok: false, error: { code: "SHA_MISMATCH", message: "different" } }),
+    })
+    await tick()
+    for (;;) {
+      const req = ws.sent.filter((s) => s.op === "attachment.part")[1] as
+        | { id: number; args: Record<string, unknown> }
+        | undefined
+      if (req) {
+        expect(req.args.upload).not.toBe(first.args.upload)
+        expect(req.args).toMatchObject({ offset: 0, done: true, sha256: sha(bytes) })
+        ws.onmessage?.({
+          data: JSON.stringify({ id: req.id, ok: false, error: { code: "SHA_MISMATCH", message: "different" } }),
+        })
+        break
+      }
+      await tick()
+    }
+    await expect(stored).rejects.toMatchObject({ code: "SHA_MISMATCH" })
+  })
+
+  test("a part that fails while connected waits before the next try", async () => {
+    const { client, ws } = await resumable()
+    const bytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 6])
+    const stored = storeAttachment(client, new File([bytes], "shot.png", { type: "image/png" }))
+    const first = await partOn(ws)
+    ws.onmessage?.({
+      data: JSON.stringify({ id: first.id, ok: false, error: { code: "NOT_CONNECTED", message: "offline" } }),
+    })
+    await tick()
+    advance(499)
+    await tick()
+    expect(ws.sent.filter((s) => s.op === "attachment.part")).toHaveLength(1)
+    advance(1)
+    const again = await partOn(ws, 2)
+    ws.onmessage?.({ data: JSON.stringify({ id: again.id, ok: true, result: { path: "/a/shot.png", kind: "image" } }) })
+    expect(await stored).toEqual({ path: "/a/shot.png", kind: "image" })
+  })
 })
 
 describe("a message sent right before the phone puts the page away", () => {

@@ -125,7 +125,7 @@ export function GroupComposer({
   const replyNow = useRef(reply)
   replyNow.current = reply
   const field = fieldRef ?? own
-  const { attachments, attach, remove, ready, uploading, restore, clear } = useAttachments(
+  const { attachments, attach, remove, retry, ready, uploading, restore, clear } = useAttachments(
     model,
     (message) => toast(message, "error"),
     `rove.web.attach.${key}`,
@@ -312,7 +312,9 @@ export function GroupComposer({
         busy={sending}
         drop={fileDrop.drop}
         attached={
-          attachments.length > 0 && <AttachmentThumbs attachments={attachments} onRemove={remove} returnFocus={field} />
+          attachments.length > 0 && (
+            <AttachmentThumbs attachments={attachments} onRemove={remove} onRetry={retry} returnFocus={field} />
+          )
         }
         attach={
           <>

@@ -364,6 +364,7 @@ export async function handleRequest(
         peer: conn.peer,
         localProxy: true,
         inputOnce: true,
+        attachments: { resume: true, sha256: true },
         relayPreviews: deps.tokenInQuery === true && localProxy.relayPreviews.offered(),
         ...(deps.relayOrigin ? { relay: deps.relayOrigin() } : {}),
       }
