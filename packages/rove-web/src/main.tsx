@@ -1,4 +1,4 @@
-import { requireChunk } from "./lib/chunk-load.ts"
+import { noteFailedPreloads, requireChunk } from "./lib/chunk-load.ts"
 import { rememberOpenAuth, rememberedOpenAuth, storedToken } from "./relay/auth.ts"
 import "@fontsource/jetbrains-mono/400.css"
 import "@fontsource/jetbrains-mono/500.css"
@@ -38,6 +38,7 @@ import { watchUnsent } from "./unsent/claim.ts"
 const localeReady = ensureLocale(locale.get()).catch(() => {})
 installPerfGlobal()
 captureErrors()
+noteFailedPreloads()
 reloadOnStaleChunk()
 applyCachedTheme()
 const root = createRoot(document.getElementById("root") as HTMLElement)

@@ -102,6 +102,24 @@ export const LATE: readonly Scene[] = [
     await more(page).click()
     check("and More works after it", await until(() => closeItem(page).isVisible()))
   }],
+  ["late code: the page opens after a reload when its first code failed", async ({ browser, at, check }) => {
+    const page = await (await browser.newContext(PHONE)).newPage()
+    page.setDefaultTimeout(15_000)
+    let gone = true
+    const failed: string[] = []
+    await page.route(/\/assets\/shared-[\w-]+\.js/, (route) => {
+      if (!gone) return route.continue()
+      failed.push(route.request().url())
+      return route.abort()
+    })
+    await page.goto(at.url)
+    await until(() => failed.length > 0)
+    const row = page.locator(`[data-row='${at.task}']`).filter({ visible: true }).first()
+    check("the page cannot open without its first code", failed.length > 0 && !(await row.isVisible()), failed)
+    gone = false
+    await page.reload()
+    check("and opens after a reload once the code is back", await until(() => row.isVisible()), (await page.locator("body").innerText()).slice(0, 200))
+  }],
   ["late code: unsaved text and a second reload before the editor is in", async ({ browser, at, check }, file) => {
     const path = await file("late-text.txt", "one")
     const { page, type, cut, shows, reload } = await openEditor(await browser.newContext(WIDE), at, path)

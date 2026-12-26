@@ -1,6 +1,7 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { Component, type ErrorInfo, type ReactNode } from "react"
 import { t } from "../i18n/index.ts"
+import { reloadPage } from "../lib/chunk-load.ts"
 import { noteCrash } from "../rail/phone-return.ts"
 import { CopyButton } from "../ui/controls/copy-button.tsx"
 import { crashLog } from "./crash-log.ts"
@@ -35,7 +36,7 @@ function CrashScreen({ report }: { report: string }) {
         <CopyButton tone="primary" label={t("crash.copy")} text={report}>
           {t("crash.copy")}
         </CopyButton>
-        <Button onClick={() => location.reload()}>{t("crash.reload")}</Button>
+        <Button onClick={() => void reloadPage()}>{t("crash.reload")}</Button>
       </div>
       <pre className="min-h-0 flex-1 select-text overflow-auto whitespace-pre-wrap break-all font-mono text-meta text-muted-foreground">
         {report}

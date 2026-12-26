@@ -2,6 +2,28 @@ export const CHUNK_RELOAD_AT = "rove-web.chunkReloadAt"
 const RELOADED_LATELY_MS = 300_000
 const pending = new Promise<never>(() => {})
 
+const FETCH_AGAIN_MS = 5_000
+const failedPreloads = new Set<string>()
+
+export function noteFailedPreloads(target: Pick<Window, "addEventListener"> = window): void {
+  target.addEventListener(
+    "error",
+    ({ target: el }) => {
+      if (el instanceof HTMLLinkElement && el.rel === "modulepreload") failedPreloads.add(el.href)
+    },
+    true,
+  )
+}
+
+export async function reloadPage(reload: () => void = () => window.location.reload()): Promise<void> {
+  const again = [...failedPreloads].map(async (href) => {
+    const res = await fetch(href, { cache: "reload", signal: AbortSignal.timeout(FETCH_AGAIN_MS) })
+    await res.arrayBuffer()
+  })
+  await Promise.allSettled(again)
+  reload()
+}
+
 let outsideBuild = 0
 
 export const loadingOutsideBuild = (): boolean => outsideBuild > 0
