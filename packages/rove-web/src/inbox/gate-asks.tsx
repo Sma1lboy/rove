@@ -31,6 +31,7 @@ import {
   BOT_ASK_HEAD,
   BOT_ASK_LOOK,
   BOT_ASK_SKIP,
+  BOT_ASK_TABS,
   BOT_ASK_TITLE,
   BOT_AVATAR_START,
   askOptionClass,
@@ -138,18 +139,29 @@ export function useGateSteps(model: AppModel, given: readonly GateRow[]) {
 export type GateSteps = ReturnType<typeof useGateSteps>
 
 function GateStepTabs({ steps }: { steps: GateSteps }) {
+  const row = useRef<HTMLDivElement>(null)
+  const current = steps.current?.id
+  useLayoutEffect(() => {
+    const list = row.current?.querySelector<HTMLElement>("[role=tablist]")
+    const tab = current ? list?.querySelector<HTMLElement>("[aria-selected=true]") : null
+    if (!list || !tab) return
+    const past = tab.offsetLeft + tab.offsetWidth - list.clientWidth
+    list.scrollLeft = Math.min(tab.offsetLeft, Math.max(list.scrollLeft, past))
+  }, [current])
   if (steps.steps.length < 2 || !steps.current) return null
   return (
-    <Tabs
-      boxed
-      className="flex-wrap"
-      tabs={steps.steps.map((gate, i) => ({
-        id: gate.id,
-        label: steps.answered.has(gate.id) ? `✓ ${i + 1}` : String(i + 1),
-      }))}
-      value={steps.current.id}
-      onChange={steps.go}
-    />
+    <div ref={row} className="min-w-0">
+      <Tabs
+        boxed
+        className={BOT_ASK_TABS}
+        tabs={steps.steps.map((gate, i) => ({
+          id: gate.id,
+          label: steps.answered.has(gate.id) ? `✓ ${i + 1}` : String(i + 1),
+        }))}
+        value={steps.current.id}
+        onChange={steps.go}
+      />
+    </div>
   )
 }
 
