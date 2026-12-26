@@ -45,5 +45,6 @@ func registerCommands(r *feature.Registry) {
 	cmd("workspace.paneNext", func() string { return i18n.T("workspace.paneNext") }, "focus next pane 下一格 分屏", ui.KeyShortcut{Key: ui.KeyF3}, func(m *Model) { m.cycleActiveLeaf() })
 	cmd("workspace.paneClose", func() string { return i18n.T("workspace.closePane") }, "close pane 关闭 分屏", ui.KeyShortcut{}, func(m *Model) { m.closeActiveLeaf() })
 	cmd("workspace.find", func() string { return i18n.T("workspace.searchTerminal") }, "search terminal find 搜索", ui.KeyShortcut{Mods: ui.Cmd, Key: ui.KeyF}, func(m *Model) { m.searchActive() })
+	cmd("workspace.reset", func() string { return i18n.T("workspace.reset") }, "reset terminal f5 重置 终端", ui.KeyShortcut{Key: ui.KeyF5}, func(m *Model) { m.resetActive() })
 	cmd("workspace.chat", func() string { return i18n.T("workspace.chat") }, "chat transcript view 对话", ui.KeyShortcut{}, func(m *Model) { m.toggleChatActive() })
 }

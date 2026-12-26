@@ -851,3 +851,58 @@ func TestSplitLeafExitClosesLeafOnly(t *testing.T) {
 func tabAliveState(tab Tab) bool {
 	return tab.Alive == nil || *tab.Alive
 }
+
+func TestReopenRevivesDeadTab(t *testing.T) {
+	requireTerm(t)
+	app := testApp(t)
+	var mu sync.Mutex
+	var ops []string
+	var alive atomic.Bool
+	handler := func(_ context.Context, op string, args any, out any) error {
+		mu.Lock()
+		ops = append(ops, op)
+		mu.Unlock()
+		switch op {
+		case "task.tabs":
+			a := alive.Load()
+			out.(*tabsReply).Tabs = []TabRow{
+				{ID: "tab-1", Kind: "engine", Title: "main", Alive: &a, EngineAlive: &a},
+			}
+		case "output.read":
+			*out.(*tailReply) = tailReply{Terminal: &tailTerminal{Tail: []string{"old tail"}}}
+		case "term.revive":
+			alive.Store(true)
+		case "term.attach":
+			*out.(*attachReply) = attachReply{Stream: "dead::tab-1", Alive: true, Replay: b64("revived\r\n"), Cols: 80, Rows: 24}
+		}
+		return nil
+	}
+	_, done := testModel(t, app, handler)
+	p := newPane(app, "dead", "tab-1", "", nil)
+	p.s.refresh(false)
+	waitCond(t, done, applyCond(p, func() bool { return p.Phase.Peek() == PhaseEnded }), "dead tab")
+	p.Reopen()
+	waitCond(t, done, applyCond(p, func() bool {
+		if a := p.currentActive(); a != nil && !a.dock.isAttachedAlive() && !a.dock.isAttaching() {
+			a.dock.Resize(80, 24)
+		}
+		return p.Phase.Peek() == PhaseLive && p.Term.Peek() != nil
+	}), "reopened tab live")
+	if !strings.Contains(p.Term.Peek().Text(), "revived") {
+		t.Fatalf("terminal text = %q", p.Term.Peek().Text())
+	}
+	if p.Reopening.Peek() {
+		t.Fatal("Reopening still set")
+	}
+	mu.Lock()
+	revived := false
+	for _, op := range ops {
+		if op == "term.revive" {
+			revived = true
+		}
+	}
+	mu.Unlock()
+	if !revived {
+		t.Fatalf("term.revive not requested: %v", ops)
+	}
+}

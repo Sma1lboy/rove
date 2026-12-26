@@ -48,6 +48,12 @@ type Prefs struct {
 	TermFontWeight    int
 	TermLineHeight    float64
 	TermLetterSpacing float64
+	TabStrip          string
+	SplitStyle        string
+	ScrollbackRows    int
+	FontLigatures     bool
+	TermCursorStyle   string
+	TermCursorBlink   bool
 }
 
 type bootState struct {
@@ -181,6 +187,12 @@ func New(cfg bridge.Config, localeOverride string, initialPage ...string) *App {
 			TermFontWeight:    defaultTermFontWeight,
 			TermLineHeight:    defaultTermLineHeight,
 			TermLetterSpacing: defaultTermLetterSpacing,
+			TabStrip:          defaultTabStrip,
+			SplitStyle:        defaultSplitStyle,
+			ScrollbackRows:    defaultScrollbackRows,
+			FontLigatures:     true,
+			TermCursorStyle:   defaultTermCursorStyle,
+			TermCursorBlink:   true,
 		}),
 		Palettes:      ui.NewSignal(pals),
 		Palette:       ui.NewSignal(pals.Dark),
@@ -734,6 +746,10 @@ const (
 	defaultTermFontWeight    = 400
 	defaultTermLineHeight    = 115.0
 	defaultTermLetterSpacing = 0.0
+	defaultTabStrip          = "never"
+	defaultSplitStyle        = "line"
+	defaultScrollbackRows    = 1000
+	defaultTermCursorStyle   = "block"
 )
 
 func prefFloat(raw map[string]json.RawMessage, key string, fallback float64) float64 {
@@ -784,17 +800,48 @@ func prefString(raw map[string]json.RawMessage, key string) string {
 	return value
 }
 
-func (a *App) fetchPrefs() error {
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-	defer cancel()
-	var reply bridge.PrefsReply
-	if err := a.request(ctx, "prefs.get", nil, &reply); err != nil {
-		return err
+func prefBool(raw map[string]json.RawMessage, key string, fallback bool) bool {
+	data, ok := raw[key]
+	if !ok || len(data) == 0 {
+		return fallback
 	}
-	pals := theme.PalettesFrom(reply, reply.String("focusAccent"))
-	prefs := Prefs{
+	var value bool
+	if json.Unmarshal(data, &value) != nil {
+		return fallback
+	}
+	return value
+}
+
+func prefInt(raw map[string]json.RawMessage, key string, fallback int) int {
+	data, ok := raw[key]
+	if !ok || len(data) == 0 {
+		return fallback
+	}
+	var value int
+	if json.Unmarshal(data, &value) != nil || value <= 0 {
+		return fallback
+	}
+	return value
+}
+
+func prefChoice(raw map[string]json.RawMessage, key, fallback string, choices ...string) string {
+	value := prefString(raw, key)
+	for _, choice := range choices {
+		if value == choice {
+			return value
+		}
+	}
+	return fallback
+}
+
+func PrefsFrom(reply bridge.PrefsReply) Prefs {
+	mode := reply.String("themeMode")
+	if mode == "" {
+		mode = "auto"
+	}
+	return Prefs{
 		Locale:            reply.String("locale"),
-		ThemeMode:         reply.String("themeMode"),
+		ThemeMode:         mode,
 		ThemeLight:        reply.String("themeLight"),
 		ThemeDark:         reply.String("themeDark"),
 		FocusAccent:       reply.String("focusAccent"),
@@ -804,7 +851,24 @@ func (a *App) fetchPrefs() error {
 		TermFontWeight:    termFontWeightFrom(reply.Prefs),
 		TermLineHeight:    prefFloat(reply.Prefs, "termLineHeight", defaultTermLineHeight),
 		TermLetterSpacing: prefFloat(reply.Prefs, "termLetterSpacing", defaultTermLetterSpacing),
+		TabStrip:          prefChoice(reply.Prefs, "tabStrip", defaultTabStrip, "never", "multipleOnly", "always"),
+		SplitStyle:        prefChoice(reply.Prefs, "splitStyle", defaultSplitStyle, "box", "line", "rail", "rule"),
+		ScrollbackRows:    prefInt(reply.Prefs, "scrollbackRows", defaultScrollbackRows),
+		FontLigatures:     prefBool(reply.Prefs, "fontLigatures", true),
+		TermCursorStyle:   prefChoice(reply.Prefs, "termCursorStyle", defaultTermCursorStyle, "block", "bar", "underline"),
+		TermCursorBlink:   prefBool(reply.Prefs, "termCursorBlink", true),
 	}
+}
+
+func (a *App) fetchPrefs() error {
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	var reply bridge.PrefsReply
+	if err := a.request(ctx, "prefs.get", nil, &reply); err != nil {
+		return err
+	}
+	pals := theme.PalettesFrom(reply, reply.String("focusAccent"))
+	prefs := PrefsFrom(reply)
 	if prefs.ThemeMode == "" {
 		prefs.ThemeMode = "auto"
 	}

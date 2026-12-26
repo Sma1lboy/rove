@@ -309,18 +309,11 @@ func (m *model) peek() snap {
 }
 
 func (m *model) applySideEffects(s snap) {
+	reply := bridge.PrefsReply{Prefs: s.values, Themes: s.themes}
 	accent := s.str("focusAccent", "primary")
-	pals := theme.PalettesFrom(bridge.PrefsReply{Prefs: s.values, Themes: s.themes}, accent)
-	m.app.Palettes.Set(pals)
-	mode := s.str("themeMode", "auto")
+	m.app.Palettes.Set(theme.PalettesFrom(reply, accent))
 	loc := s.str("locale", "")
-	m.app.Prefs.Set(state.Prefs{
-		Locale:      loc,
-		ThemeMode:   mode,
-		ThemeLight:  s.str("themeLight", ""),
-		ThemeDark:   s.str("themeDark", ""),
-		FocusAccent: accent,
-	})
+	m.app.Prefs.Set(state.PrefsFrom(reply))
 	if loc != "" {
 		norm := i18n.Normalize(loc)
 		m.app.Locale = norm

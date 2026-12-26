@@ -48,3 +48,33 @@ func Embedded(app *state.App, r *feature.Registry, taskID string, tabID string, 
 		composer(app, m)
 	})
 }
+
+func Composer(app *state.App, r *feature.Registry, taskID string, tabID string, focused func() bool) {
+	c := ui.Current()
+	if c == nil {
+		return
+	}
+	m := modelFor(app, r)
+	m.ctx = c
+	app.Attach(c)
+	alive := true
+	app.Post(func() {
+		if !alive {
+			return
+		}
+		m.SelectTab(taskID, tabID)
+		if focused != nil && focused() {
+			m.focusInput()
+		}
+	})
+	ui.OnCleanup(func() {
+		alive = false
+		m.ReleaseTab(taskID, tabID)
+	})
+	ui.Column().Style(
+		s.Width(s.Fill), s.NoShrink(true),
+		s.Background(s.Palette.Background),
+	).Children(func() {
+		composer(app, m)
+	})
+}
