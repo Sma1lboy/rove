@@ -314,7 +314,46 @@ func (m *model) selectRow(app *state.App, id, labelKey, hintKey, prefKey, fallba
 		labelOf = func(v string) string { return v }
 	}
 	settingRow(app, id, tr(labelKey), hintOrNil(hintKey), func() {
-		ui.SelectNamed(sel, options, labelOf).Key("setting-select:" + id).Label(tr(labelKey)).Style(selectStyle(app))
+		if len(options()) > 4 {
+			ui.SelectNamed(sel, options, labelOf).Key("setting-select:" + id).Label(tr(labelKey)).Style(selectStyle(app))
+			return
+		}
+		ui.Dynamic(func() {
+			choices := options()
+			ui.Row().Style(
+				s.Background(func() s.Color { return app.Palette.Get().Inset }),
+				s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
+				s.Radius(8), s.Padding(2), s.Gap(2), s.Align(s.Center),
+			).Children(func() {
+				for _, choice := range choices {
+					value := choice
+					active := func() bool { return sel.Get() == value }
+					ui.Row().Style(
+						s.Height(24), s.Padding(0, 10), s.Radius(6), s.Align(s.Center), s.Justify(s.Center),
+						s.Cursor(s.CursorPointer),
+						s.Background(func() s.Color {
+							p := app.Palette.Get()
+							if active() {
+								return p.Paper
+							}
+							return s.Transparent
+						}),
+					).OnClick(func() { sel.Set(value) }).
+						Key("setting-choice:" + id + ":" + value).Role(ui.RoleButton).Label(labelOf(value)).Children(func() {
+						ui.Text(func() string { return labelOf(value) }).Style(
+							s.FontSize(typeScale(app).Meta), s.SingleLine(true),
+							s.TextColor(func() s.Color {
+								p := app.Palette.Get()
+								if active() {
+									return p.Ink
+								}
+								return p.Muted
+							}),
+						)
+					})
+				}
+			})
+		})
 	})
 }
 
@@ -353,7 +392,7 @@ func (m *model) numberRow(app *state.App, id, labelKey, hintKey, prefKey string,
 	})
 }
 
-func (m *model) textRow(app *state.App, id, labelKey, hintKey, prefKey string, placeholder func() string, reset bool) {
+func (m *model) textRow(app *state.App, id, labelKey, hintKey, prefKey string, placeholder func() string, _ bool) {
 	draft := ui.NewSignal(m.peek().str(prefKey, ""))
 	commit := func() {
 		next := strings.TrimSpace(draft.Peek())
@@ -378,14 +417,6 @@ func (m *model) textRow(app *state.App, id, labelKey, hintKey, prefKey string, p
 				commit()
 			}
 		})
-		if reset {
-			settingButton(app, "setting-reset:"+id, tr("settings.general.clearField"), false,
-				func() bool { return m.current().str(prefKey, "") == "" },
-				func() {
-					draft.Set("")
-					commit()
-				})
-		}
 	})
 }
 

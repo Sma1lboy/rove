@@ -11,7 +11,7 @@ import (
 )
 
 func typeScale(app *state.App) theme.TypeScale {
-	return theme.Type(func() float64 { return app.Prefs.Get().UIFontSize })
+	return theme.Type(func() float64 { return app.Prefs.Get().UIFontSize + 1 })
 }
 
 func Register(r *feature.Registry) {
@@ -34,9 +34,16 @@ func View(app *state.App, r *feature.Registry) {
 	}
 	m.start()
 	prevSidebar := app.SidebarOpen.Peek()
-	ui.Watch(func() string { return app.Page.Get() }, func(page, _ string) {
-		if page == "settings" {
+	windowed := func() bool {
+		return m.current().str("settingsStyle", "window") != "page"
+	}
+	ui.Watch(func() bool {
+		return app.Page.Get() == "settings" && !windowed()
+	}, func(hide, _ bool) {
+		if hide {
 			app.SidebarOpen.Set(false)
+		} else if app.Page.Peek() == "settings" && windowed() {
+			app.SidebarOpen.Set(prevSidebar)
 		}
 	})
 	ui.OnCleanup(func() {
@@ -49,19 +56,53 @@ func View(app *state.App, r *feature.Registry) {
 			m.back(app)
 		}
 	})
-	ui.Row().Style(
-		s.Width(s.Fill), s.Height(s.Fill), s.MinHeight(0), s.Align(s.Start),
-		s.Background(func() s.Color { return app.Palette.Get().Paper }),
-	).Children(func() {
-		rail(app, m, topInset)
-		content(app, m)
+	ui.DynamicOn(func() string {
+		if windowed() {
+			return "window"
+		}
+		return "page"
+	}, func(style string) {
+		if style == "window" {
+			settingsWindow(app, m, topInset)
+			return
+		}
+		ui.Row().Style(
+			s.Width(s.Fill), s.Height(s.Fill), s.MinHeight(0), s.Align(s.Start),
+			s.Background(func() s.Color { return app.Palette.Get().Paper }),
+		).Children(func() {
+			rail(app, m, topInset)
+			content(app, m)
+		})
+	})
+}
+
+func settingsWindow(app *state.App, m *model, topInset func() float32) {
+	open := ui.NewSignal(true)
+	ui.Watch(open.Get, func(v, _ bool) {
+		if !v && app.Page.Peek() == "settings" {
+			m.back(app)
+		}
+	})
+	ui.DialogBase(open, func(backdrop, panel ui.Element) {
+		backdrop.Style(s.Background(s.RGBA(0, 0, 0, 0.4)))
+		panel.Style(
+			s.Width(880), s.MaxWidth(s.Percent(100)), s.Height(640), s.MaxHeight(s.Percent(96)),
+			s.MinHeight(0), s.Radius(12), s.Overflow(s.Clip),
+			s.Background(func() s.Color { return app.Palette.Get().Paper }),
+			s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
+			s.Shadow(s.BoxShadow{Y: 12, Blur: 40, Color: s.RGBA(0, 0, 0, 0.25)}),
+		)
+		ui.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.MinHeight(0), s.Align(s.Start)).Children(func() {
+			rail(app, m, func() float32 { return max(float32(16), topInset()-24) })
+			content(app, m)
+		})
 	})
 }
 
 func rail(app *state.App, m *model, topInset func() float32) {
 	sz := typeScale(app)
 	ui.Column().Style(
-		s.Width(280), s.Height(s.Fill), s.MinHeight(0), s.PaddingTop(topInset),
+		s.Width(224), s.Height(s.Fill), s.MinHeight(0), s.PaddingTop(topInset),
 		s.Background(func() s.Color { return app.Palette.Get().Sidebar }),
 		s.BorderWidth(0, 1, 0, 0),
 		s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
@@ -142,7 +183,6 @@ func navRow(app *state.App, m *model, id string) {
 	sz := typeScale(app)
 	hovered := ui.NewSignal(false)
 	active := func() bool { return !m.searching() && m.section.Get() == id }
-	iconName := registered[id].icon
 	ui.Row().Style(
 		s.Height(30), s.Width(s.Fill), s.Radius(6), s.Padding(0, 8), s.Gap(8), s.Align(s.Center),
 		s.Cursor(s.CursorPointer),
@@ -160,16 +200,6 @@ func navRow(app *state.App, m *model, id string) {
 		m.query.Set("")
 		m.section.Set(id)
 	}).Key("settings-nav:" + id).Role(ui.RoleButton).Label(tr("settings.section." + id)).Children(func() {
-		navIcon(iconName).Style(
-			s.Width(15), s.Height(15),
-			s.TextColor(func() s.Color {
-				pal := app.Palette.Get()
-				if active() || hovered.Get() {
-					return pal.Ink
-				}
-				return pal.Muted
-			}),
-		)
 		ui.Text(tr("settings.section."+id)).Style(
 			s.FontSize(sz.Body), s.Grow(1), s.SingleLine(true),
 			s.TextColor(func() s.Color {

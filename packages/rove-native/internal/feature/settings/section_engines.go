@@ -30,6 +30,7 @@ func enginesSearch() []searchRow {
 		{id: "engines.permissionBypass", labelKey: "settings.engines.permissionBypass", hintKey: "settings.engines.permissionBypassHint", keywords: "permission bypass skip prompts 权限 跳过 确认"},
 		{id: "engines.absent", labelKey: "settings.engines.notInstalled", keywords: "missing install unavailable 未安装 不可用 安装 引擎"},
 		{id: "engines.profiles", labelKey: "settings.engines.profiles", hintKey: "settings.engines.profilesNone", keywords: "profiles engine account 配置档 登录"},
+		{id: "engines.botEndpoint", labelKey: "settings.engines.botEndpoint", hintKey: "settings.engines.botEndpointHint", keywords: "claude bot endpoint key model gateway 端点 模型"},
 	}
 }
 
@@ -284,6 +285,7 @@ func enginesBody(app *state.App, m *model, es *engineState) {
 		m.toggleRow(app, "engines.permissionBypass", "settings.engines.permissionBypass", "settings.engines.permissionBypassHint",
 			"permissionBypass", true)
 	})
+	botEndpointView(app, m)
 }
 
 func hookedEngines(es *engineState) []engineInfo {
@@ -357,19 +359,7 @@ func engineRow(app *state.App, es *engineState, e engineInfo, listed func() []en
 				)
 			})
 		}, func() {})
-		ui.Row().Style(s.Width(s.Fill), s.MinHeight(54), s.Padding(8, 10), s.Gap(8), s.Align(s.Center)).Children(func() {
-			ui.Row().Style(s.Width(48), s.Gap(0), s.Align(s.Center)).Children(func() {
-				ui.Show(func() bool { return pos() > 0 }, func() {
-					smallIconButton(app, "engine-up:"+e.ID, "arrow-up",
-						func() string { return i18n.T("settings.engines.moveUp") },
-						func() { es.move(e.ID, -1) })
-				}, func() { ui.Box().Style(s.Width(24), s.Height(24)) })
-				ui.Show(func() bool { return pos() >= 0 && pos() < len(listed())-1 }, func() {
-					smallIconButton(app, "engine-down:"+e.ID, "arrow-down",
-						func() string { return i18n.T("settings.engines.moveDown") },
-						func() { es.move(e.ID, 1) })
-				}, func() { ui.Box().Style(s.Width(24), s.Height(24)) })
-			})
+		ui.Row().Style(s.Width(s.Fill), s.MinHeight(56), s.Padding(8, 12), s.Gap(10), s.Align(s.Center)).Children(func() {
 			btn := ui.Box().Style(
 				s.Grow(1), s.MinWidth(0), s.Padding(4, 4), s.Radius(6), s.Cursor(s.CursorPointer),
 				s.Background(s.Transparent),
@@ -439,13 +429,6 @@ func engineRow(app *state.App, es *engineState, e engineInfo, listed func() []en
 					})
 				})
 			})
-			ui.Show(func() bool { return e.CanBeDefault && !e.IsDefault && (e.BinaryFound == nil || *e.BinaryFound) }, func() {
-				mutedLinkButton(app, "engine-default:"+e.ID, func() string {
-					return tf("settings.engines.default", "name", e.Name)
-				}, func() {
-					es.run("engine.setDefault", map[string]any{"id": e.ID}, nil)
-				})
-			}, func() {})
 			ui.Show(func() bool { return e.listed() && (e.BinaryFound == nil || *e.BinaryFound) }, func() {
 				ui.Switch(enabledSig, "").Key("engine-toggle:" + e.ID).
 					Label(func() string { return tf("settings.engines.enabled", "name", e.Name) })
