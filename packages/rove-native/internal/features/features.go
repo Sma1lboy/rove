@@ -7,6 +7,7 @@ import (
 	"rove-native/internal/feature/chat"
 	"rove-native/internal/feature/composer"
 	"rove-native/internal/feature/sessions"
+	_ "rove-native/internal/feature/terminal"
 	"rove-native/internal/feature/toolcard"
 	"rove-native/internal/i18n"
 	"rove-native/internal/state"
