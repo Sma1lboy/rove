@@ -1,5 +1,7 @@
-import { resolve } from "node:path"
+import { tmpdir } from "node:os"
+import { join, resolve } from "node:path"
 import { defineConfig } from "@playwright/test"
+import { ensureWebToken } from "@sma1lboy/rove-daemon/daemon/runtime/web-token.ts"
 import {
   VISUAL_ENV,
   VISUAL_HOME,
@@ -20,7 +22,12 @@ const baseEnv = visual
       ROVE_WEB_PORT: String(webPort),
       ROVE_PTY_PORT: String(ptyPort),
     }
-  : process.env
+  : mockEnv()
+
+function mockEnv() {
+  const home = join(tmpdir(), "rove-harness-mock")
+  return { ...process.env, ROVE_HOME_DIR: home, VITE_ROVE_WEB_TOKEN: ensureWebToken(join(home, ".rove", "web-token")) }
+}
 
 export default defineConfig({
   testDir: "./e2e",
