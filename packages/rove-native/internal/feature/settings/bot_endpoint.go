@@ -44,7 +44,7 @@ func botEndpointFor(m *model) *botEndpointState {
 			if st.model.Peek() != v.Model {
 				st.model.Set(v.Model)
 			}
-		}, func(a, b botEndpointData) bool { return a == b })
+		})
 		return st
 	}).(*botEndpointState)
 }

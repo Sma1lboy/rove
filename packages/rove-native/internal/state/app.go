@@ -50,7 +50,6 @@ type Prefs struct {
 	TermFontWeight    int
 	TermLineHeight    float64
 	TermLetterSpacing float64
-	KeyHints          bool
 	TabStrip          string
 	SplitStyle        string
 	ScrollbackRows    int
@@ -126,7 +125,6 @@ func New(cfg bridge.Config, localeOverride string, initialPage ...string) *App {
 			TermFontWeight:    defaultTermFontWeight,
 			TermLineHeight:    defaultTermLineHeight,
 			TermLetterSpacing: defaultTermLetterSpacing,
-			KeyHints:          true,
 			TabStrip:          defaultTabStrip,
 			SplitStyle:        defaultSplitStyle,
 			ScrollbackRows:    defaultScrollbackRows,
@@ -652,7 +650,6 @@ func PrefsFrom(reply bridge.PrefsReply) Prefs {
 		TermFontWeight:    termFontWeightFrom(reply.Prefs),
 		TermLineHeight:    prefFloat(reply.Prefs, "termLineHeight", defaultTermLineHeight),
 		TermLetterSpacing: prefFloat(reply.Prefs, "termLetterSpacing", defaultTermLetterSpacing),
-		KeyHints:          prefBool(reply.Prefs, "keyHints", true),
 		TabStrip:          prefChoice(reply.Prefs, "tabStrip", defaultTabStrip, "never", "multipleOnly", "always"),
 		SplitStyle:        prefChoice(reply.Prefs, "splitStyle", defaultSplitStyle, "box", "line", "rail", "rule"),
 		ScrollbackRows:    prefInt(reply.Prefs, "scrollbackRows", defaultScrollbackRows),

@@ -105,12 +105,52 @@ func TestApplySideEffectsPreservesShellAndTerminalPrefs(t *testing.T) {
 	}
 }
 
+func TestRound2SettingsParityAdditions(t *testing.T) {
+	app, m := testModel(t)
+	tt := ui.NewTester(testerView(app), 1000, 1400)
+	tt.Frame()
+	for _, gone := range []string{"浏览器", "连接器", "模组", "电脑"} {
+		if tt.HasText(gone) {
+			t.Fatalf("native-only settings nav item %q still shown: %q", gone, tt.Texts())
+		}
+	}
+	m.section.Set("appearance")
+	tt.Frame()
+	for _, want := range []string{"浏览 rove.run 上的更多主题", "让 agent 做一个", `const rove = "0O 1lI -> !="`, "会话列表", "进行中"} {
+		if !tt.HasText(want) {
+			t.Fatalf("appearance parity addition %q missing: %q", want, tt.Texts())
+		}
+	}
+	m.section.Set("feedback")
+	tt.Frame()
+	if !tt.HasText("起草 issue") {
+		t.Fatalf("feedback draft issue action missing: %q", tt.Texts())
+	}
+	m.section.Set("keys")
+	ks := keysFor(m)
+	prefixKey := "ctrl+a"
+	ks.data.Set(kbData{
+		Path:     "/tmp/keybindings.yaml",
+		Exists:   true,
+		Prefix:   kbPrefix{Key: &prefixKey, TimeoutMs: 5000},
+		Mods:     nil,
+		Warnings: nil,
+	})
+	ks.loaded.Set(1)
+	tt.Frame()
+	for _, want := range []string{"全局", "搜索命令", "屏幕入口 + 完整指南（默认）"} {
+		if !tt.HasText(want) {
+			t.Fatalf("keys parity addition %q missing: %q", want, tt.Texts())
+		}
+	}
+}
+
 func TestAppearanceAndGeneralExposeParityControls(t *testing.T) {
 	app, m := testModel(t)
 	tt := ui.NewTester(testerView(app), 1000, 900)
 	tt.Frame()
-	if !tt.HasText("键盘提示") {
-		t.Fatalf("general key hints row missing: %q", tt.Texts())
+	if !tt.HasText("语言") || !tt.HasText("标签栏") {
+		t.Fatalf("general rows missing: %q", tt.Texts())
 	}
 	m.section.Set("appearance")
 	tt.Frame()

@@ -146,18 +146,65 @@ func feedbackView(app *state.App, m *model) {
 				s.Width(s.Fill), s.MinHeight(96), s.MaxHeight(260), s.Padding(8, 10),
 			))
 			ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center)).Children(func() {
-				kind := ui.SelectNamed(st.kind, []string{"bug", "idea", "question"},
-					labelOfT("settings.feedback.")).Key("feedback-kind").
-					Label(tr("settings.feedback.kind")).Style(selectStyle(app))
-				kind.Disabled(st.busy)
+				ui.Row().Style(
+					s.Background(func() s.Color { return app.Palette.Get().Inset }),
+					s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
+					s.Radius(8), s.Padding(2), s.Gap(2), s.Align(s.Center),
+				).Children(func() {
+					for _, value := range []string{"bug", "idea", "question"} {
+						v := value
+						active := func() bool { return st.kind.Get() == v }
+						ui.Row().Style(
+							s.Height(24), s.Padding(0, 10), s.Radius(6), s.Align(s.Center), s.Justify(s.Center),
+							s.Cursor(s.CursorPointer),
+							s.Background(func() s.Color {
+								p := app.Palette.Get()
+								if active() {
+									return p.Paper
+								}
+								return s.Transparent
+							}),
+						).OnClick(func() {
+							if !st.busy.Peek() {
+								st.kind.Set(v)
+							}
+						}).Key("feedback-kind:" + v).Role(ui.RoleButton).
+							Label(tr("settings.feedback." + v)).Children(func() {
+							ui.Text(tr("settings.feedback."+v)).Style(
+								s.FontSize(sz.Meta), s.SingleLine(true),
+								s.TextColor(func() s.Color {
+									p := app.Palette.Get()
+									if active() {
+										return p.Ink
+									}
+									return p.Muted
+								}),
+							)
+						})
+					}
+				})
 				ui.Box().Style(s.Grow(1))
-				settingButton(app, "feedback-submit", tr("settings.feedback.fileAsIs"), true,
+				settingButton(app, "feedback-submit", tr("settings.feedback.fileAsIs"), false,
 					func() bool {
 						if st.busy.Get() {
 							return true
 						}
 						return strings.TrimSpace(st.text.Get()) == ""
 					}, func() { st.submit() })
+				settingButton(app, "feedback-draft", tr("settings.feedback.draft"), true,
+					func() bool { return st.busy.Get() }, func() {
+						kind := st.kind.Peek()
+						if kind == "" {
+							kind = "bug"
+						}
+						prompt := i18n.Peek("settings.feedback.reportPrompt")
+						text := strings.TrimSpace(st.text.Peek())
+						if text != "" {
+							prompt += "\n\n" + tf("settings.feedback.reportGiven",
+								"kind", i18n.T("settings.feedback."+kind), "text", text)
+						}
+						openAgentSession(app, prompt)
+					})
 			})
 			ui.Show(func() bool { return st.result.Get().Has }, func() {
 				ui.Column().Style(s.Width(s.Fill), s.Gap(3)).Children(func() {
@@ -196,10 +243,6 @@ func feedbackView(app *state.App, m *model) {
 				)
 			}, func() {})
 			ui.Text(tr("settings.feedback.note")).Style(
-				s.FontSize(sz.Meta), s.Wrap(true),
-				s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
-			)
-			ui.Text(tr("settings.feedback.draftNote")).Style(
 				s.FontSize(sz.Meta), s.Wrap(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 			)

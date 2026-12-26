@@ -277,16 +277,16 @@ func TestReconnectKeepsUnsavedInput(t *testing.T) {
 	b, _, m, tt := startLiveSettings(t, map[string]any{
 		"locale": "zh", "themeMode": "dark", "shell": "", "monoFont": "", "tabStrip": "never",
 	})
-	label := i18n.T("settings.general.shell")
+	label := i18n.T("settings.general.worktreeCustom")
 	field, ok := tt.AccessByRole(ui.RoleTextField, label)
 	if !ok {
-		t.Fatalf("shell text field not found")
+		t.Fatalf("worktree custom text field not found")
 	}
 	tt.ClickAt(field.Bounds.Center())
 	tt.Frame()
-	tt.Type("/tmp/unsaved-zsh")
+	tt.Type("/tmp/unsaved-worktree")
 	field, ok = tt.AccessByRole(ui.RoleTextField, label)
-	if !ok || field.Value != "/tmp/unsaved-zsh" {
+	if !ok || field.Value != "/tmp/unsaved-worktree" {
 		t.Fatalf("typed value = %q, ok = %v", field.Value, ok)
 	}
 
@@ -300,7 +300,7 @@ func TestReconnectKeepsUnsavedInput(t *testing.T) {
 		t.Fatalf("reloaded shell pref = %q, want /bin/fish", got)
 	}
 	field, ok = tt.AccessByRole(ui.RoleTextField, label)
-	if !ok || field.Value != "/tmp/unsaved-zsh" {
+	if !ok || field.Value != "/tmp/unsaved-worktree" {
 		t.Fatalf("unsaved input after reconnect = %q, ok = %v", field.Value, ok)
 	}
 }

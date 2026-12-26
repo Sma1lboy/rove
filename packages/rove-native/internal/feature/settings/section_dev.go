@@ -128,7 +128,7 @@ func devView(app *state.App, m *model) {
 	)
 	registerRowRef(app, "dev.experimental", &experimentalGroup)
 
-	settingGroup(app, "settings.dev.groupMaintenance",
+	settingGroupFoot(app, "settings.dev.groupMaintenance", tr("settings.dev.doctorHint"),
 		func() {
 			settingRow(app, "dev.restart", tr("settings.dev.restart"), tr("settings.dev.restartHint"), func() {
 				settingButton(app, "dev-restart-button", tr("settings.dev.restartAction"), false, func() bool { return ds.busy.Get() }, func() {

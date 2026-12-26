@@ -126,8 +126,8 @@ func TestSettingsRendersSectionsAndSearch(t *testing.T) {
 	app, m := testModel(t)
 	tt := ui.NewTester(testerView(app), 1280, 900)
 	tt.Frame()
-	if app.SidebarOpen.Get() {
-		t.Fatal("opening settings should collapse the shell sidebar")
+	if !app.SidebarOpen.Get() {
+		t.Fatal("windowed settings should keep the shell sidebar open")
 	}
 	if !tt.HasText("通用") || !tt.HasText("语言") || !tt.HasText("标签栏") {
 		t.Fatalf("general section missing: %q", tt.Texts())
@@ -150,7 +150,10 @@ func TestSettingsRendersSectionsAndSearch(t *testing.T) {
 }
 
 func TestSidebarRestoredOnLeave(t *testing.T) {
-	app, _ := testModel(t)
+	app, m := testModel(t)
+	next := m.snap.Peek().clone()
+	next.values["settingsStyle"] = json.RawMessage(`"page"`)
+	m.snap.Set(next)
 	view := func() {
 		ui.Show(func() bool { return app.Page.Get() == "settings" }, func() {
 			ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
