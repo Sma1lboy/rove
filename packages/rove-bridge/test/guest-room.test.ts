@@ -70,8 +70,11 @@ describe("what a guest connection may ask for", () => {
     await guest.request("transcript.subscribe")
     expect([...open.keys()]).toEqual(["t1#2"])
     const said = new Promise<string>((resolve) => guest.ws.addEventListener("message", (ev) => resolve(ev.data)))
-    open.get("t1#2")?.({ taskId: "t1", source: "terminal", cursor: "c1" } as never)
-    expect(JSON.parse(await said)).toMatchObject({ event: "transcript.update", data: { taskId: "t1", cursor: "c1" } })
+    const bot = { role: "user", fileNews: { files: [{ name: "MEMORY.md", lines: ["+ from another chat"] }] } }
+    open.get("t1#2")?.({ taskId: "t1", source: "terminal", cursor: "c1", history: { messages: [bot] } } as never)
+    const told = await said
+    expect(JSON.parse(told)).toMatchObject({ event: "transcript.update", data: { taskId: "t1", cursor: "c1" } })
+    expect(told).not.toContain("another chat")
     guest.ws.close()
     await until(() => open.size === 0)
   })

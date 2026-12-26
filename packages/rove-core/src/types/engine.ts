@@ -51,6 +51,16 @@ export type MessageVia = (
   readonly files?: readonly string[]
 }
 
+export interface FileNews {
+  readonly name?: string
+  readonly files: readonly {
+    readonly name: string
+    readonly lines: readonly string[]
+    readonly deleted?: true
+    readonly reread?: true
+  }[]
+}
+
 export interface Message {
   readonly role: "user" | "assistant" | "system"
   readonly blocks: readonly ContentBlock[]
@@ -58,6 +68,7 @@ export interface Message {
   readonly sessionId: string
   readonly via?: MessageVia
   readonly scheduled?: true
+  readonly fileNews?: FileNews
   readonly ref?: string
   readonly usage?: {
     readonly input_tokens: number

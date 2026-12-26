@@ -35,10 +35,6 @@ export const botCheckinPrompt = (): string =>
 export const BOT_CONNECTORS = { github: "GitHub" } as const
 export type BotConnector = keyof typeof BOT_CONNECTORS
 const isBotConnector = (id: unknown): id is BotConnector => typeof id === "string" && id in BOT_CONNECTORS
-export const botRenameNote = (name: string): string =>
-  `${BOT_CHECKIN}Nobody wrote this and the owner does not see it. The owner just renamed you: your name is now ${name}. Reply with exactly ${BOT_QUIET} and nothing else.`
-export const botFileNote = (file: BotFile): string =>
-  `${BOT_CHECKIN}Nobody wrote this and the owner does not see it. The owner just edited \`${file}\` in your panel. Read it again now: from here on it is what it says, over anything you remember of it. Reply with exactly ${BOT_QUIET} and nothing else.`
 export const botConnectorNote = (id: BotConnector, on: boolean): string =>
   `${BOT_CHECKIN}Nobody wrote this and the owner does not see it. The owner just turned ${BOT_CONNECTORS[id]} ${on ? "back on for you: you may use it again" : "off for you: do not read from it, send through it or act through it until they turn it back on, and say so if they ask for something that needs it"}. Reply with exactly ${BOT_QUIET} and nothing else.`
 

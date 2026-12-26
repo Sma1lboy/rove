@@ -21,7 +21,6 @@ import {
   type BotRecord,
   ROVE_BOT,
   botConnectorNote,
-  botFileNote,
   createBot,
   getBot,
   isCompactWindow,
@@ -441,7 +440,7 @@ export const chatOps: OpTable = {
     kind: "write",
     destructive: false,
     wraps:
-      "writeBotFile + rove api send: replace SOUL.md or MEMORY.md of the bot whose pinned session is the task; a running bot is told at once, in a message the owner does not see, to read it again",
+      "writeBotFile: replace SOUL.md or MEMORY.md of the bot whose pinned session is the task; each open conversation of the bot learns what changed with its next message",
     async run(args, { api }) {
       const body = args.text
       if (typeof body !== "string" || body.length > FILE_MAX)
@@ -452,11 +451,6 @@ export const chatOps: OpTable = {
         throw new BridgeError("BAD_ARGS", "expected must be the text you started from")
       const saved = writeBotFile(bot, file, body, undefined, args.expected)
       if (saved.conflict !== undefined) return { conflict: saved.conflict }
-      const task = taskId(args)
-      if (readHeadlessLive(headlessLivePath(task, "tab-1")))
-        await api
-          .verb("send", [flag("task-id", task), flag("tab", "tab-1"), "--plain", flag("prompt", botFileNote(file))])
-          .catch(() => {})
       return {}
     },
   },

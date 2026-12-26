@@ -1,7 +1,7 @@
 import { withoutSkipNotes } from "@sma1lboy/rove-core/bots/quiet.ts"
 import { cardsAsText } from "@sma1lboy/rove-core/cards/cards.ts"
 import { readSentLine, sentLine } from "@sma1lboy/rove-core/lib/pure/connector-sent.ts"
-import type { MessageVia } from "@sma1lboy/rove-core/types/engine.ts"
+import type { FileNews, MessageVia } from "@sma1lboy/rove-core/types/engine.ts"
 import { botHidden, dropQuietTurns, saysQuiet, withoutQuietLine } from "../bots/bots.ts"
 import {
   type ConnectorCall,
@@ -55,6 +55,7 @@ export interface RawMessage {
   readonly via?: MessageVia
   readonly index?: number
   readonly scheduled?: true
+  readonly fileNews?: FileNews
   readonly ref?: string
 }
 
@@ -95,6 +96,7 @@ export interface Entry {
   readonly interrupted?: true
   readonly compaction?: { readonly tokensBefore?: number }
   readonly scheduled?: true
+  readonly fileNews?: FileNews
   readonly ref?: string
   readonly turn?: string
 }
@@ -344,8 +346,9 @@ function parsePage(
     }
     const via = role === "user" ? message.via : undefined
     const sent = role === "user" ? message.ref : undefined
-    const turn = sent ? { turn: sent } : {}
-    const ref = sent && (!via || via.owner) ? { ref: sent } : turn
+    const news = message.fileNews ? { fileNews: message.fileNews } : {}
+    const turn = { ...news, ...(sent ? { turn: sent } : {}) }
+    const ref = sent && (!via || via.owner) ? { ...news, ref: sent } : turn
     if (via) {
       entries.push({
         index,
@@ -406,15 +409,7 @@ export function addPage(base: Transcript, messages: readonly RawMessage[], first
       const tools = entry.tools.map(settle)
       return tools.some((tool, i) => tool !== entry.tools[i]) ? { ...entry, tools } : entry
     })
-  return {
-    entries,
-    failed,
-    declined,
-    outputs,
-    toolImages,
-    ended,
-    thoughts,
-  }
+  return { entries, failed, declined, outputs, toolImages, ended, thoughts }
 }
 
 export function splitImageRefs(text: string): { text: string; images: string[] } {

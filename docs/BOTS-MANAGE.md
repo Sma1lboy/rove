@@ -16,7 +16,7 @@ A bot has no session actions: no new session or shell in its home, no engine han
 
 **New conversation** in the row menu, or the button at the top of the bot's chat, opens another chat with the same bot. Nothing is created until you send the first message. It lists under the bot with the bot's face, and it has its own title, status and unread mark.
 
-- **Shared:** `SOUL.md`, `MEMORY.md`, the face, connectors, and the default engine and model. What the bot saves to memory in one conversation, it can read in the others.
+- **Shared:** `SOUL.md`, `MEMORY.md`, the face, connectors, and the default engine and model. When memory, personality or the name changes in one conversation, or you edit the files yourself, the other open ones learn exactly what changed with their next message. A small **Memory updated** or **Personality updated** line under that message opens to show it; the bot does not talk about it. `memory/open.md`, the list of unfinished things, is left out: only the main chat uses it.
 - **Separate:** the messages and the context. Conversations run at the same time, and one can use another engine or model.
 - **Main chat only:** check-ins, reminders of unfinished things, messages from connectors and routines.
 

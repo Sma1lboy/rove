@@ -2309,7 +2309,22 @@
                 "type": "text",
                 "text": "Good. Write down what has to change in the API."
               }
-            ]
+            ],
+            "fileNews": {
+              "files": [
+                {
+                  "name": "SOUL.md",
+                  "lines": [
+                    "- - I explain every step.",
+                    "+ - I keep answers short: the decision first, reasons only when asked."
+                  ]
+                },
+                {
+                  "name": "MEMORY.md",
+                  "lines": ["+ - Finance only reads refunds; Dana signs off on anything over $500."]
+                }
+              ]
+            }
           }
         ]
       }

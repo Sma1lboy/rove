@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { setTimeout as tick } from "node:timers/promises"
+import { writeBotFile } from "@sma1lboy/rove-core/bots/bot-files.ts"
 import { historyText } from "@sma1lboy/rove-core/bots/group-prompt.ts"
 import { searchGroup } from "@sma1lboy/rove-core/bots/group-search.ts"
 import {
@@ -18,6 +19,7 @@ import {
 } from "@sma1lboy/rove-core/bots/group-session.ts"
 import { dissolveGroup, postBotMessage, readThread } from "@sma1lboy/rove-core/bots/group-store.ts"
 import { type GroupThread, groupBusy, groupNamed } from "@sma1lboy/rove-core/bots/group.ts"
+import { knowFilesFromHere } from "@sma1lboy/rove-core/bots/home/file-news.ts"
 import { createBot, updateBot } from "@sma1lboy/rove-core/bots/store.ts"
 import {
   chatDeps,
@@ -231,6 +233,22 @@ test("catch-up never drops a waiting call beyond its window, and only what was d
   takeWants(group.id, scout(group.id), (text) => delivered.push(text))
   expect(delivered).toHaveLength(1)
   expect(delivered[0]).toContain("first ask")
+})
+
+test("a group message to a running member carries what changed in its memory since it last heard", async () => {
+  const group = await create()
+  const seat = { botId: "scout", taskId: "T-scout", tabId: `grp-${group.id}` }
+  knowFilesFromHere(seat, "claude")
+  writeBotFile("scout", "MEMORY.md", "- the boat is called Heron\n")
+  await send(group.id, "@Scout what is my boat called?")
+  const wants = [{ trigger: 1, seq: 1, called: true }]
+  changeMemberSession(group.id, "T-scout", (s) => ({ ...s, wants }))
+  const sent: string[] = []
+  const stop = scoutHooks(group.id).ready({ send: (text: string) => sent.push(text), started: null } as never)
+  for (let i = 0; i < 100 && sent.length === 0; i++) await tick(20)
+  stop()
+  expect(sent[0]).toContain("+ - the boat is called Heron")
+  expect(sent[0]).toContain("@Scout what is my boat called?")
 })
 
 function scoutHooks(groupId: string) {

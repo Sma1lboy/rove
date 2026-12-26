@@ -19,6 +19,9 @@ export const GUEST_ASK_MAX = GATE_REVIEW_MAX
 export const GUEST_PENDING_MAX = 5
 const GUEST_NAME_MAX = 40
 const FOLLOW_MS = 50
+const withoutFileNews = <T>(value: T): T =>
+  JSON.parse(JSON.stringify(value, (key, held) => (key === "fileNews" ? undefined : held)))
+
 const GUEST_OPS = new Set(["hello", "output.read", "transcript.subscribe", "transcript.unsubscribe", "guest.ask"])
 
 interface SavedLink extends RoomKey {
@@ -202,12 +205,12 @@ export class GuestLinks {
         const { tab: _tab, session: _session, ...rest } = a
         const spec = AREA_OPS["output.read"]
         if (!spec) throw new BridgeError("UNKNOWN_OP", "output.read")
-        return spec.run({ ...rest, taskId }, { api: this.deps.api })
+        return withoutFileNews(await spec.run({ ...rest, taskId }, { api: this.deps.api }))
       }
       case "transcript.subscribe": {
         visitor.release(taskId)
         const unsub = this.deps.transcripts.subscribe({ taskId, cursor: optStr(a, "cursor") ?? null }, (update) =>
-          visitor.push("transcript.update", update),
+          visitor.push("transcript.update", withoutFileNews(update)),
         )
         visitor.hold(taskId, unsub)
         return { streaming: true }

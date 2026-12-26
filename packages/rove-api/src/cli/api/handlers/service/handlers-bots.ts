@@ -25,6 +25,7 @@ import { engineEntry, headlessEngineIds } from "@sma1lboy/rove-core/engine/core/
 import { expandTilde } from "@sma1lboy/rove-core/lib/node/path-home.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
 import type { Gate } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
+import { ownWrite } from "../../bot-group/group-self.ts"
 import {
   type PackageRequires,
   type PackageRoutine,
@@ -326,9 +327,11 @@ async function botRename(ctx: VerbContext): Promise<unknown> {
   if (!bot.taskId)
     throw new ApiError(`bot "${id}" has no session yet`, "BAD_BOT", { hint: `run \`rove bot open ${id}\` first` })
   const daemon = daemonOf(ctx)
-  await daemon.request("task.rename", { taskId: bot.taskId, title: name })
-  const renamedItself = mine !== undefined
-  await botSessionRenamed(daemon, bot.taskId, name, renamedItself ? () => {} : undefined)
+  const { taskId } = bot
+  await ownWrite(ctx, id, async () => {
+    await daemon.request("task.rename", { taskId, title: name })
+    await botSessionRenamed(daemon, taskId, name)
+  })
   return { ok: true, bot: getBot(id), taskId: bot.taskId }
 }
 

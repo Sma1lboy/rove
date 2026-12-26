@@ -1,11 +1,20 @@
+import { randomUUID } from "node:crypto"
 import { closeSync, mkdirSync, openSync, readSync, statSync, writeFileSync } from "node:fs"
 import { dirname } from "node:path"
 import { setRoveEnv } from "@sma1lboy/rove-daemon/compat-env.ts"
 import { startFileWatchTrigger } from "@sma1lboy/rove-daemon/daemon/automations/file-watch-trigger.ts"
 import { editMemory } from "../../bots/bot-files.ts"
-import { consumeHandoff, takeHandoff } from "../../bots/chat-handoff.ts"
+import { consumeHandoff, takeHandoff, withFileNews, wrapHandoff } from "../../bots/chat-handoff.ts"
+import {
+  type Seat,
+  botFilesNow,
+  knowFilesFromHere,
+  knowsFiles,
+  takeFileNews,
+  wroteFiles,
+} from "../../bots/home/file-news.ts"
 import { OPEN_TOPIC, unask } from "../../bots/home/unfinished.ts"
-import { botHome } from "../../bots/store.ts"
+import { BOT_CHECKIN, botHome } from "../../bots/store.ts"
 import { taskBot } from "../core/magpie-sessions.ts"
 import { engineEntry } from "../core/registry.ts"
 import { createDaemonReporter } from "../hooks/daemon-reporter.ts"
@@ -29,7 +38,7 @@ import {
   errorText,
 } from "./host-runtime.ts"
 import { headlessModePath, isBotHome, restoreKeptMode } from "./kept-mode.ts"
-import { type HeadlessSession, headlessControlPath, headlessLivePath } from "./live.ts"
+import { type HeadlessHost, type HeadlessSession, headlessControlPath, headlessLivePath } from "./live.ts"
 
 const CONTROL_MS = 50
 
@@ -60,28 +69,94 @@ function watchControl(path: string, control: (line: string) => void): () => void
   return startFileWatchTrigger({ filePath: path, debounceMs: CONTROL_MS, onTrigger: drain, onError: () => {} })
 }
 
-function hostHandoff(engine: string, home: string, turn: HostTurnState): HostHandoff | null {
-  const bot = taskBot()
-  const taskId = process.env.ROVE_TASK_ID?.trim()
-  const tabId = process.env.ROVE_TAB_ID?.trim()
-  if (!bot || !taskId || !tabId) return null
+const LOOK_MS = 1000
+const OWN_FILE = /\b(?:SOUL|MEMORY)\.md\b|\bmemory\//
+
+export function watchOwnWrites(host: HeadlessHost, seat: Seat, engine: string): HeadlessHost {
+  let last = botFilesNow(seat.botId)
+  let earlier = last
+  let readAt = 0
+  let writing = ""
+  const settle = (): void => {
+    try {
+      if (writing) wroteFiles(seat, engine, earlier, writing)
+      const now = botFilesNow(seat.botId)
+      if (writing || Date.now() - readAt >= LOOK_MS) {
+        earlier = writing ? now : last
+        readAt = Date.now()
+      }
+      last = now
+    } catch {}
+    writing = ""
+  }
+  const pass = (): void => {
+    if (!writing && Date.now() - readAt >= LOOK_MS) settle()
+  }
+  return {
+    ...host,
+    turnStart: () => {
+      pass()
+      host.turnStart()
+    },
+    stream: (delta) => {
+      pass()
+      host.stream(delta)
+    },
+    moved: (phase) => {
+      pass()
+      host.moved?.(phase)
+    },
+    tool: (label, id) => {
+      const mine = label && OWN_FILE.test(label) ? label : ""
+      if (writing || !mine) settle()
+      writing = mine
+      host.tool(label, id)
+    },
+    turnEnd: (error) => {
+      settle()
+      host.turnEnd(error)
+    },
+  }
+}
+
+function hostHandoff(engine: string, home: string, turn: HostTurnState, seat: Seat): HostHandoff {
+  const { botId, taskId, tabId } = seat
+  let news: { readonly id: string; readonly seen: () => void } | null = null
+  const quietly = (step: () => void): void => {
+    try {
+      step()
+    } catch {}
+  }
   turn.accept = () => {
     const id = turn.handoff
     if (!id) return
     turn.handoff = null
-    try {
-      consumeHandoff(bot.id, taskId, tabId, id)
-    } catch {}
+    if (news?.id === id) quietly(news.seen)
+    quietly(() => consumeHandoff(botId, taskId, tabId, id))
   }
   return {
-    take: (text) => takeHandoff({ botId: bot.id, taskId, tabId, engine, home, sessionId: turn.sessionId, text }),
+    take: async (text) => {
+      const ticket = await takeHandoff({ botId, taskId, tabId, engine, home, sessionId: turn.sessionId, text })
+      if (text.startsWith("/") || text.includes(BOT_CHECKIN)) return ticket
+      const found = takeFileNews(seat, engine)
+      if (!found) return ticket
+      const id = ticket?.id ?? randomUUID()
+      news = { id, seen: found.seen }
+      return { id, text: ticket ? withFileNews(ticket.text, found.text) : wrapHandoff(id, found.text, text) }
+    },
     drop: () => {
       turn.handoff = null
-      try {
-        consumeHandoff(bot.id, taskId, tabId)
-      } catch {}
+      quietly(() => knowFilesFromHere(seat, engine))
+      quietly(() => consumeHandoff(botId, taskId, tabId))
     },
   }
+}
+
+function hostSeat(): Seat | null {
+  const bot = taskBot()
+  const taskId = process.env.ROVE_TASK_ID?.trim()
+  const tabId = process.env.ROVE_TAB_ID?.trim()
+  return bot && taskId && tabId ? { botId: bot.id, taskId, tabId } : null
 }
 
 function resolveHostPaths(cwd: string) {
@@ -138,6 +213,8 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
     if (bot) editMemory(bot.id, OPEN_TOPIC, (text) => unask(text, since))
   }
 
+  const seat = hostSeat()
+  if (seat && !knowsFiles(seat, engine)) knowFilesFromHere(seat, engine)
   const bridge = createHeadlessHostBridge({
     engine,
     cwd,
@@ -150,9 +227,10 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
     unsaid,
   })
 
+  const host = seat ? watchOwnWrites(bridge.host, seat, engine) : bridge.host
   let session: HeadlessSession
   try {
-    session = await entry.headless.load().then((run) => run(rest, bridge.host))
+    session = await entry.headless.load().then((run) => run(rest, host))
   } catch (err) {
     io.say(`\x1b[31m${errorText(err)}\x1b[0m\n`)
     live.set({ error: errorText(err) })
@@ -192,7 +270,7 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
     }
     if (hard) shutdown(0)
   }
-  const handoff = group ? null : hostHandoff(engine, cwd, turn)
+  const handoff = seat && !group ? hostHandoff(engine, cwd, turn, seat) : null
   turn.submit = createSubmitter({
     cwd,
     live,
@@ -201,7 +279,7 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
     session,
     handoff,
     note: io.note,
-    end: (error) => bridge.host.turnEnd(error),
+    end: (error) => host.turnEnd(error),
   })
   const control = createControlDispatch({
     live,

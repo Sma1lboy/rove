@@ -4,7 +4,7 @@ import { getBot } from "@sma1lboy/rove-core/bots/store.ts"
 import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { daemonOf } from "../handlers/handler-helpers.ts"
 import { ApiError, type FlagSpec, type VerbContext, type VerbSpec } from "../verbs/types.ts"
-import { TEXT_FLAGS, selfBot, textOf } from "./group-self.ts"
+import { TEXT_FLAGS, ownWrite, selfBot, textOf } from "./group-self.ts"
 
 const TOPIC: FlagSpec = {
   name: "topic",
@@ -47,14 +47,16 @@ async function add(ctx: VerbContext): Promise<unknown> {
     await remind(daemonOf(ctx), getBot(bot.id) ?? bot, noted.text, asked ? undefined : (at ?? now + 60 * 60_000))
     return { added: true, path: noted.path, version: noted.version }
   }
-  const res = guarded(() => appendMemory(bot.id, ctx.args.str("topic"), text))
+  const res = await ownWrite(ctx, bot.id, () => guarded(() => appendMemory(bot.id, ctx.args.str("topic"), text)))
   return { added: res.added, path: res.path, version: res.version }
 }
 
 async function save(ctx: VerbContext): Promise<unknown> {
   const bot = await selfBot(ctx)
   const text = textOf(ctx)
-  const res = guarded(() => replaceMemory(bot.id, ctx.args.str("topic"), text, ctx.args.require("expect")))
+  const res = await ownWrite(ctx, bot.id, () =>
+    guarded(() => replaceMemory(bot.id, ctx.args.str("topic"), text, ctx.args.require("expect"))),
+  )
   if (res.replaced && ctx.args.str("topic") === OPEN_TOPIC) await remind(daemonOf(ctx), getBot(bot.id) ?? bot, res.text)
   if (res.replaced) return { saved: true, path: res.path, version: res.version }
   throw new ApiError(

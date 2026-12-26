@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto"
 import { constants } from "node:fs"
 import { access } from "node:fs/promises"
 import { PEER_AUTHORIZED } from "../client/peer-authorized.ts"
@@ -17,6 +18,7 @@ import {
   threadKey,
   updateThread,
 } from "./chat-chain.ts"
+import { type Seat, readFileNews, takeFileNews } from "./home/file-news.ts"
 import { saysQuiet } from "./quiet.ts"
 import { BOT_CHECKIN, BOT_WAKE } from "./store.ts"
 
@@ -28,6 +30,14 @@ const MARK_READ = 4 * 1024 * 1024
 export const wrapHandoff = (id: string, handoff: string, text: string): string =>
   `<rove-handoff id="${id}">\n${handoff}\n</rove-handoff id="${id}">\n\n${text}`
 
+export const withFileNews = (wrapped: string, news: string): string => wrapped.replace("\n", () => `\n${news}\n\n`)
+
+export function sendWithFileNews(seat: Seat, engine: string, text: string, send: (text: string) => void): void {
+  const news = takeFileNews(seat, engine)
+  send(news ? wrapHandoff(randomUUID(), news.text, text) : text)
+  news?.seen()
+}
+
 export const withoutHandoff = (text: string): string => text.replace(BLOCK, "")
 
 export function withoutHandoffs(messages: readonly Message[]): readonly Message[] {
@@ -37,8 +47,9 @@ export function withoutHandoffs(messages: readonly Message[]): readonly Message[
     const block = message.blocks[at]
     if (!block || block.type !== "text" || !BLOCK.test(block.text)) return message
     const text = withoutHandoff(block.text)
+    const fileNews = readFileNews(block.text.slice(0, block.text.length - text.length))
     const blocks = message.blocks.flatMap((b, i) => (i !== at ? [b] : text ? [{ ...block, text }] : []))
-    return { ...message, blocks }
+    return { ...message, blocks, ...(fileNews ? { fileNews } : {}) }
   })
 }
 
