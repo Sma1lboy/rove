@@ -80,7 +80,6 @@ export function KanbanView({ model }: { model: AppModel }) {
       }
     }
   }, [errorKey])
-  useEffect(() => setLanePick(null), [board?.repoRoot])
 
   const tasks = payload?.tasks
   const groupByTask = useMemo(() => {
@@ -128,21 +127,12 @@ export function KanbanView({ model }: { model: AppModel }) {
     setSelectedId,
     reload,
   })
-  useCardFocus(
-    boards,
-    board?.repoRoot,
-    (repo) => {
-      setActiveRepo(repo)
-      setLanePick(null)
-    },
-    openDetail,
-  )
+  useCardFocus(boards, board?.repoRoot, setActiveRepo, openDetail)
 
   const cycleProject = (delta: number) => {
     if (list.length === 0) return
     setActiveRepo(list[(index + delta + list.length) % list.length]?.repoRoot ?? null)
     setSelectedId(null)
-    setLanePick(null)
   }
   useKanbanKeys({
     board,
@@ -265,7 +255,6 @@ export function KanbanView({ model }: { model: AppModel }) {
             onPick={(repo) => {
               setActiveRepo(repo)
               setSelectedId(null)
-              setLanePick(null)
             }}
           />
         )
