@@ -12,6 +12,7 @@ import {
   ASK_REPLIED,
   HEADLESS_MODES,
   type HeadlessControl,
+  type HeadlessFollowUpAck,
   type HeadlessMode,
   type HeadlessSession,
   type HeadlessTaken,
@@ -75,6 +76,9 @@ const ENGINE_EXIT_MS = 3000
 const tookNow = (live: LiveStateStore, one: HeadlessTaken): void =>
   live.set({ took: [...(live.get().took ?? []).slice(1 - TOOK_KEPT), one] })
 
+const ackNow = (live: LiveStateStore, ack: HeadlessFollowUpAck): void =>
+  live.set({ followUpAcks: [...(live.get().followUpAcks ?? []).slice(1 - TOOK_KEPT), ack] })
+
 function takeMessage(
   live: LiveStateStore,
   reply: (text: string, own?: boolean) => void,
@@ -108,8 +112,22 @@ export function createControlDispatch(opts: {
     const state = live.get()
     if (got.op === "follow-up") {
       if (pending.add(got.id, got.text)) tookNow(live, { id: got.id })
-    } else if (got.op === "send-now") pending.now(got.id)
-    else if (got.op === "answer" && state.ask?.id === got.id && got.key === ASK_REPLIED) defer()
+    } else if (got.op === "send-now") {
+      const outcome = pending.now(got.id)
+      if (got.token)
+        ackNow(live, {
+          token: got.token,
+          ok: outcome === "now",
+          ...(outcome === "now" ? {} : { reason: outcome === "sending" ? "sending" : "not-found" }),
+        })
+    } else if (got.op === "cancel-follow-up") {
+      const outcome = pending.cancel(got.id)
+      ackNow(live, {
+        token: got.token,
+        ok: outcome.ok,
+        ...(outcome.ok ? {} : { reason: outcome.reason }),
+      })
+    } else if (got.op === "answer" && state.ask?.id === got.id && got.key === ASK_REPLIED) defer()
     else if (got.op === "answer" && state.ask?.id === got.id) turn.answer?.(got.key)
     else if (got.op === "reply" && typeof got.text === "string" && got.text.trim())
       reply(got.text, got.own === true && (got.ask === undefined || got.ask === openQuestion(state.ask)))

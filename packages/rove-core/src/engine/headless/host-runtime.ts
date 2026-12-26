@@ -9,7 +9,7 @@ import type { EngineActivityDetail, EngineActivityKind } from "../hooks/hook-eve
 import { knownFailure } from "../session/start-failure.ts"
 import { askQueue } from "./ask-queue.ts"
 import { thisBuild } from "./build.ts"
-import { followUps } from "./follow-ups.ts"
+import { type WaitingFollowUp, followUps } from "./follow-ups.ts"
 import {
   ASK_REPLIED,
   type HeadlessAsk,
@@ -143,6 +143,7 @@ export interface HeadlessHostContext {
   readonly engine: string
   readonly cwd: string
   readonly followUpsPath?: string | null
+  readonly onFollowUps?: (waiting: readonly WaitingFollowUp[]) => void
   readonly io: HostIO
   readonly live: LiveStateStore
   readonly reporter: ReturnType<typeof createDaemonReporter>
@@ -237,7 +238,7 @@ export function createHeadlessHostBridge(ctx: HeadlessHostContext): {
   const stop = () => {
     if (!turn.interrupted) turn.interrupt(false)
   }
-  const pending = followUps(busy, reply, stop, ctx.followUpsPath)
+  const pending = followUps(busy, reply, stop, ctx.followUpsPath, ctx.onFollowUps)
   const host = buildHostCallbacks(ctx, { turnStart, setCompacting, compacted, keep, pending })
   return { host, turnStart, defer, reply, busy, pending }
 }
@@ -377,6 +378,7 @@ function buildHostCallbacks(
       turn.compactingIdle = false
       turn.interrupted = false
       if (!asking) actions.pending.drain()
+      else actions.pending.unlock()
     },
     ask: asks.ask,
     keep: actions.keep,

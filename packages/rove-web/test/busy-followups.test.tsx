@@ -1,11 +1,21 @@
 import { afterEach, expect, test } from "bun:test"
+import type { HeadlessLive } from "@sma1lboy/rove-core/engine/headless/live.ts"
 import { renderToStaticMarkup } from "react-dom/server"
 import type { AppModel } from "../src/model.ts"
 import { createStore } from "../src/store.ts"
 import { TermComposer } from "../src/terminal/composer/term-composer.tsx"
 import { draftKey, getDraft, setDraft } from "../src/terminal/composer/term-drafts.ts"
-import { liveKey } from "../src/transcript/headless-live.ts"
-import { Outbox, type SendReply, deliver, outbox, queueRead, sendNow } from "../src/transcript/outbox.tsx"
+import { headlessLive, liveKey } from "../src/transcript/headless-live.ts"
+import {
+  Outbox,
+  OutboxWaiting,
+  type SendReply,
+  deliver,
+  outbox,
+  queueRead,
+  sendNow,
+} from "../src/transcript/outbox.tsx"
+import { cancelFollowUp, sendFollowUpNow } from "../src/transcript/queue/follow-ups.ts"
 import { QueueList } from "../src/transcript/queue/queue-list.tsx"
 import { editLeft, removeLeft } from "../src/unsent/left-notice.tsx"
 
@@ -26,7 +36,10 @@ function fixture(request: (op: string, args: unknown) => Promise<unknown>, conne
     thread: () => renderToStaticMarkup(<Outbox {...props} entries={[]} />),
   }
 }
-afterEach(() => outbox.set({}))
+afterEach(() => {
+  outbox.set({})
+  headlessLive.set({})
+})
 
 test("Queue shows the text before tab.send returns and hands it off to the next queue read", async () => {
   const ack = Promise.withResolvers<SendReply>()
@@ -163,6 +176,101 @@ test("a message waiting in a bot that stopped is sent again under the key the bo
   outbox.set({ [key]: [{ ...item!, failed: { unconfirmed: true } }] })
   await deliver(ui.model, taskId, tabId, "redirect", true, { again: item!.id })
   expect(keys).toEqual([item!.followUp, item!.followUp])
+})
+
+const botLive = (more: Partial<HeadlessLive> = {}): HeadlessLive => ({
+  pid: 1,
+  engine: "claude",
+  working: true,
+  followUps: true,
+  followUpsKept: true,
+  defersCards: true,
+  compacting: false,
+  mode: "default",
+  modes: [],
+  text: "",
+  settled: "",
+  tool: null,
+  ask: null,
+  ...more,
+})
+
+const waitingMarkup = (model: AppModel) =>
+  renderToStaticMarkup(<OutboxWaiting model={model} taskId={taskId} tabId={tabId} onEdit={() => {}} />)
+
+test("another device shows the bot's waiting list from live, and the sender's row dedupes by once", () => {
+  const ui = fixture(async () => ({}), "bot")
+  headlessLive.set({
+    [key]: botLive({
+      followUpsWaiting: [
+        { id: "f-1", text: "first" },
+        { id: "f-2", text: "second" },
+      ],
+      took: [{ id: "f-1" }, { id: "f-2" }],
+    }),
+  })
+  const other = waitingMarkup(ui.model)
+  expect(other.split("<li")).toHaveLength(3)
+  expect(other.indexOf("first")).toBeLessThan(other.indexOf("second"))
+  expect(other).toContain('aria-label="Send now (stops this turn)"')
+  expect(other).toContain('aria-label="Edit"')
+  expect(other).toContain('aria-label="Remove"')
+
+  outbox.set({
+    [key]: [
+      { id: 1, text: "first", waits: true, followUp: "f-1", at: 1 },
+      { id: 2, text: "second", waits: true, once: "f-2", at: 2 },
+    ],
+  })
+  const sender = waitingMarkup(ui.model)
+  const rows = sender.split("<li").slice(1)
+  expect(rows).toHaveLength(2)
+  expect(rows.filter((row) => row.includes("first"))).toHaveLength(1)
+  expect(rows.filter((row) => row.includes("second"))).toHaveLength(1)
+})
+
+test("a bot running an older host without the waiting list keeps the sender's own row", () => {
+  const ui = fixture(async () => ({}), "bot")
+  outbox.set({ [key]: [{ id: 1, text: "local only", waits: true, followUp: "f-1", at: 1 }] })
+  headlessLive.set({ [key]: botLive() })
+  const markup = waitingMarkup(ui.model)
+  expect(markup.split("<li")).toHaveLength(2)
+  expect(markup).toContain("local only")
+  expect(markup).not.toContain('aria-label="Edit"')
+})
+
+test("taking back or sending now on a shared row calls the bot and drops the sender's row", async () => {
+  const calls: [string, unknown][] = []
+  const model = {
+    client: {
+      request: async (op: string, args: unknown) => {
+        calls.push([op, args])
+        return op === "queue.cancel" ? { cancelled: true } : { sending: false, reason: "sending" }
+      },
+    },
+  } as unknown as AppModel
+  outbox.set({ [key]: [{ id: 1, text: "first", waits: true, followUp: "f-1", at: 1 }] })
+  expect(await cancelFollowUp(model, taskId, tabId, "f-1")).toBe(true)
+  expect(outbox.get()[key]).toEqual([])
+  expect(calls).toEqual([["queue.cancel", { id: "f-1", taskId, tabId, followUp: true }]])
+  await expect(sendFollowUpNow(model, taskId, tabId, "f-1")).rejects.toThrow("Already going in")
+  expect(calls.at(-1)).toEqual(["tab.interrupt", { taskId, tabId, followUp: "f-1" }])
+})
+
+test("an owner's queue row names the participant who sent it", () => {
+  const markup = renderToStaticMarkup(
+    <QueueList
+      model={{ client: {} } as AppModel}
+      taskId={taskId}
+      items={[{ id: "q-1", tabId, text: "from Alice", waits: "line", by: { id: "p-1", name: "Alice" } }]}
+      unread={false}
+      onEdit={() => {}}
+      onRemove={() => {}}
+      onNow={() => {}}
+    />,
+  )
+  expect(markup).toContain("Alice")
+  expect(markup).toContain("from Alice")
 })
 
 test("removing or editing a message waiting in a bot takes it back from the bot too", () => {

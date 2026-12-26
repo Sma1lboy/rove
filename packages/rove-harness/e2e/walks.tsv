@@ -95,6 +95,8 @@ code-blocks.webkit	webkit	site webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-cod
 engine-pick.chromium	chromium	site			bun e2e/web-engine-pick.ts
 engine-pick.webkit	webkit	site webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-engine-pick.ts
 queue-rows.chromium	chromium	site	7		bun e2e/web-queue-rows.ts
+bot-queue.chromium	chromium	site	10		bun e2e/web-bot-queue.ts
+bot-queue.webkit	webkit	site webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-bot-queue.ts
 queue-rows.webkit	webkit	site webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-queue-rows.ts
 held-enter.chromium	chromium	site	53		bun e2e/web-held-enter.ts
 held-enter.webkit	webkit	site webkit	100		ROVE_WALK_BROWSER=webkit bun e2e/web-held-enter.ts

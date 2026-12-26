@@ -336,6 +336,7 @@ export function QueueRows<T extends { readonly id: string; readonly text: string
   onEdit?: (item: T) => void
   canEdit?: (item: T) => boolean
   onRemove?: (item: T) => void
+  canRemove?: (item: T) => boolean
   nowLabel?: string
   onNow?: (item: T) => void
   canNow?: (item: T) => boolean
@@ -401,7 +402,7 @@ export function QueueRows<T extends { readonly id: string; readonly text: string
                   <Icon name="arrow-up" size="md" />
                 </button>
               )}
-              {onRemove && !props.fixed?.(item) && (
+              {onRemove && !props.fixed?.(item) && props.canRemove?.(item) !== false && (
                 <>
                   {onEdit && props.canEdit?.(item) !== false && (
                     <button

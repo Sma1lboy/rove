@@ -9,6 +9,7 @@ import { demoImageReply } from "./demo-images.ts"
 import { demoMediaReply } from "./demo-media.ts"
 import { demoDocs } from "./docs.ts"
 import { demoBrowse, demoFile, demoFind, demoSearch, demoTextFile } from "./files.ts"
+import { demoFollowUps, demoLiveHooks } from "./follow-ups.ts"
 import { demoKanban } from "./group-archive.ts"
 import { demoGroups } from "./groups.ts"
 import { LONG_CHAT, longChatAdd, longChatRead, longChatSay, quietEnd, quietStart } from "./long-chat.ts"
@@ -18,12 +19,9 @@ import { demoSpaces, spaceNews } from "./spaces.ts"
 import { demoOutcomes, demoReceipt, demoUsageSessions, demoUsageStats } from "./usage-stats.ts"
 import extras from "./web-fixture.json"
 import { demoWidgets } from "./widgets.ts"
-
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json }
 type Obj = { [key: string]: Json }
-
 const ops: Obj = { ...(fixture as unknown as Obj), ...(extras as unknown as Obj) }
-
 const isObj = (v: Json | undefined): v is Obj => v !== null && typeof v === "object" && !Array.isArray(v)
 
 const also = (key: string, field: string, more: Json[]): void => {
@@ -193,6 +191,8 @@ const openedAt = firstOpened()
 const placed = new Set<string>()
 
 export function answer(op: string, args: Obj = {}, now = Date.now()): Json {
+  const follow = demoFollowUps(op, args)
+  if (follow !== undefined) return follow
   if (
     op.startsWith("bots.group") ||
     op.startsWith("bots.board") ||
@@ -387,6 +387,7 @@ class DemoSocket {
 
   constructor() {
     Reflect.set(globalThis, "__roveDemo", {
+      ...demoLiveHooks,
       answer,
       reads,
       load: demoLoad,

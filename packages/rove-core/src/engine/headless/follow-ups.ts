@@ -3,9 +3,25 @@ import { writeTextAtomicSync } from "@sma1lboy/rove-daemon/daemon/infra/json-fil
 import { OWNER_ONLY_FILE_MODE } from "@sma1lboy/rove-daemon/daemon/infra/owner-only.ts"
 import { headlessBase } from "./live.ts"
 
-interface FollowUp {
+export interface FollowUp {
   readonly id: string
   readonly text: string
+}
+
+export interface WaitingFollowUp extends FollowUp {
+  readonly sending?: true
+}
+
+export type FollowUpNow = "now" | "sending" | "missing"
+export type FollowUpCancel = { readonly ok: true } | { readonly ok: false; readonly reason: "not-found" | "sending" }
+
+export interface FollowUpQueue {
+  drain(): void
+  waiting(): readonly WaitingFollowUp[]
+  add(id: string, text: string): boolean
+  now(id: string): FollowUpNow
+  cancel(id: string): FollowUpCancel
+  unlock(): void
 }
 
 export const followUpsPath = (taskId: string, tabId: string, homeDir?: string): string =>
@@ -40,9 +56,14 @@ export function followUps(
   submit: (text: string) => void,
   interrupt: () => void,
   path: string | null = null,
-) {
+  changed?: (waiting: readonly WaitingFollowUp[]) => void,
+): FollowUpQueue {
   const waiting: FollowUp[] = path ? readKept(path) : []
   const known = new Set<string>(waiting.map((item) => item.id))
+  const sending = new Set<string>()
+  const view = (): readonly WaitingFollowUp[] =>
+    waiting.map((item) => ({ ...item, ...(sending.has(item.id) ? { sending: true as const } : {}) }))
+  const tell = (): void => changed?.(view())
   const save = (): boolean => {
     try {
       if (path) keep(path, waiting)
@@ -55,26 +76,57 @@ export function followUps(
     if (busy()) return
     const next = waiting.shift()
     if (!next) return
+    sending.delete(next.id)
     save()
+    tell()
     submit(next.text)
   }
+  const moveFront = (index: number): void => {
+    const [next] = waiting.splice(index, 1)
+    if (next) waiting.unshift(next)
+  }
+  tell()
   return {
     drain,
+    waiting: view,
     add(id: string, text: string): boolean {
       if (known.has(id)) return true
       known.add(id)
       waiting.push({ id, text })
       const saved = save()
       drain()
+      tell()
       return saved
     },
-    now(id: string) {
+    now(id: string): FollowUpNow {
       const index = waiting.findIndex((item) => item.id === id)
-      if (index < 0) return
-      const [next] = waiting.splice(index, 1)
-      if (next) waiting.unshift(next)
+      if (index < 0) return "missing"
+      if (sending.has(id)) return "sending"
+      if (!busy()) {
+        if (index > 0) moveFront(index)
+        drain()
+        return "now"
+      }
+      moveFront(index)
+      sending.add(id)
       save()
+      tell()
       interrupt()
+      return "now"
+    },
+    cancel(id: string): FollowUpCancel {
+      const index = waiting.findIndex((item) => item.id === id)
+      if (index < 0) return { ok: false, reason: "not-found" }
+      if (sending.has(id)) return { ok: false, reason: "sending" }
+      waiting.splice(index, 1)
+      save()
+      tell()
+      return { ok: true }
+    },
+    unlock(): void {
+      if (sending.size === 0) return
+      sending.clear()
+      tell()
     },
   }
 }

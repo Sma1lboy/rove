@@ -7,7 +7,7 @@ import { terminalTabsKey } from "@sma1lboy/rove-client/tabs/terminal-tabs-persis
 import { botOfTask } from "@sma1lboy/rove-core/bots/home/chats.ts"
 import { refreshBotFiles } from "@sma1lboy/rove-core/bots/session.ts"
 import { followUpsPath, keepsFollowUp, takeFollowUp } from "@sma1lboy/rove-core/engine/headless/follow-ups.ts"
-import { handOver } from "@sma1lboy/rove-core/engine/headless/hand-over.ts"
+import { followUpAck, handOver } from "@sma1lboy/rove-core/engine/headless/hand-over.ts"
 import {
   defersOpenCard,
   headlessControlPath,
@@ -395,10 +395,16 @@ async function runTabInterrupt(a: Args, api: BridgeApi) {
   if (a.followUp !== undefined) {
     const id = taskId(a)
     const tab = tabId(a)
-    if (!readHeadlessLive(headlessLivePath(id, tab))?.followUps)
-      throw new BridgeError("NOT_FOUND", "no headless session on this tab")
-    sendHeadlessControl(headlessControlPath(id, tab), { op: "send-now", id: text(a, "followUp", 200) })
-    return {}
+    const live = readHeadlessLive(headlessLivePath(id, tab))
+    if (!live?.followUps) throw new BridgeError("NOT_FOUND", "no headless session on this tab")
+    const followUp = text(a, "followUp", 200)
+    if (live.followUpsWaiting === undefined) {
+      sendHeadlessControl(headlessControlPath(id, tab), { op: "send-now", id: followUp })
+      return {}
+    }
+    const ack = await followUpAck(id, tab, { op: "send-now", id: followUp, token: randomUUID() })
+    if (!ack) throw new BridgeError("UNCONFIRMED", "the session did not say whether it is sending that message")
+    return ack.ok ? { sending: true } : { sending: false, reason: ack.reason ?? "not-found" }
   }
   const argv = [flag("task-id", taskId(a))]
   if (a.tabId !== undefined && a.tabId !== null) argv.push(flag("tab", tabId(a)))

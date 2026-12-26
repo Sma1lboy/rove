@@ -269,14 +269,19 @@ export async function sendNow(model: AppModel, taskId: string, tabId: string, id
   mark(true)
   try {
     const send = pending.get(id)
-    if (send && !(await send).delivered) return
-    const item = outbox.get()[key]?.find((item) => item.id === id && !item.failed)
-    if (item)
-      await model.client.request("tab.interrupt", {
+    const result = send ? await send : null
+    if (result && !result.delivered) return
+    const item = outbox.get()[key]?.find((one) => one.id === id && !one.failed)
+    const followUp = item?.followUp ?? result?.followUp
+    if (followUp) {
+      const reply = await model.client.request<{ sending?: boolean; reason?: string }>("tab.interrupt", {
         taskId,
         tabId,
-        ...(item.followUp ? { followUp: item.followUp } : {}),
+        followUp,
       })
+      if (reply?.sending === false)
+        throw new Error(t(reply.reason === "sending" ? "chatbar.queuePasting" : "chatbar.queueGone"))
+    } else if (item) await model.client.request("tab.interrupt", { taskId, tabId })
   } catch (err) {
     mark(false)
     throw err

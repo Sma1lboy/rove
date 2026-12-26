@@ -1,4 +1,6 @@
+import { randomUUID } from "node:crypto"
 import { followUpsPath, takeFollowUp } from "@sma1lboy/rove-core/engine/headless/follow-ups.ts"
+import { followUpAck } from "@sma1lboy/rove-core/engine/headless/hand-over.ts"
 import { headlessLivePath, readHeadlessLive } from "@sma1lboy/rove-core/engine/headless/live.ts"
 import { BridgeError, str } from "../../transport/protocol.ts"
 import { sessionHome } from "../api.ts"
@@ -40,7 +42,13 @@ export const QUEUE_OPS: OpTable = {
       if (a.followUp === true) {
         const [task, tab] = [taskId(a), tabId(a)]
         const live = readHeadlessLive(headlessLivePath(task, tab))
-        return { cancelled: !live && takeFollowUp(followUpsPath(task, tab), text(a, "id", 200)) }
+        const id = text(a, "id", 200)
+        if (live?.followUpsWaiting !== undefined) {
+          const ack = await followUpAck(task, tab, { op: "cancel-follow-up", id, token: randomUUID() })
+          if (!ack) throw new BridgeError("UNCONFIRMED", "the session did not say whether it took that message back")
+          return ack.ok ? { cancelled: true } : { cancelled: false, reason: ack.reason ?? "not-found" }
+        }
+        return { cancelled: !live && takeFollowUp(followUpsPath(task, tab), id) }
       }
       const id = str(a, "id")
       if (!/^q-\d+$/.test(id)) throw new BridgeError("BAD_ARGS", "id must look like q-N")

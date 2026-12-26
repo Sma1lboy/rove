@@ -144,9 +144,7 @@ export function addWebWalks({ touched, job, bun, harness, site, add }) {
   )
     walks.push(walk("web composer still", "e2e/web-composer-still.ts"))
   if (
-    touched.some((f) =>
-      /rove-web\/src\/(editor\/|gallery\/documents|ui\/controls\/rich-text)|e2e\/(web-)?rich/.test(f),
-    )
+    touched.some((f) => /rove-web\/src\/(editor\/|gallery\/documents|ui\/controls\/rich-text)|e2e\/(web-)?rich/.test(f))
   )
     walks.push(
       walk("web rich editor", "e2e/web-rich-editor.ts"),
@@ -190,6 +188,14 @@ export function addWebWalks({ touched, job, bun, harness, site, add }) {
     )
   )
     walks.push(walk("web ask delivery", "e2e/web-ask-delivery.ts"))
+  if (
+    touched.some((f) =>
+      /rove-web\/src\/transcript\/(outbox|headless-live|queue\/)|rove-web\/src\/terminal\/composer\/term-composer|demo\/|e2e\/web-bot-queue/.test(
+        f,
+      ),
+    )
+  )
+    walks.push(walk("web bot queue", "e2e/web-bot-queue.ts"))
   if (
     touched.some((f) =>
       /rove-ui\/src\/(dialog|pull-down|sheet|menu|select|popover|confirm-inline)|rove-web\/src\/(ui\/(dialogs|overlay|controls\/(dialogs|confirm-inline))|bots-dialog|bots\/(bot-engine-picker|bot-look|new\/)|inbox\/gate-asks|ui\/phone\/(bot-new|phone)|kanban\/|rail\/rail-chrome|new-session\/new-session-menus)|e2e\/web-overlays/.test(

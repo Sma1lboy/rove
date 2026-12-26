@@ -1,5 +1,6 @@
 import {
   type HeadlessControl,
+  type HeadlessFollowUpAck,
   headlessControlPath,
   headlessLivePath,
   readHeadlessLive,
@@ -10,6 +11,25 @@ const ANSWER_MS = 10_000
 const LOOK_MS = 25
 
 export type HandOver = "taken" | "refused" | "unknown"
+
+export async function followUpAck(
+  taskId: string,
+  tabId: string,
+  control: Extract<HeadlessControl, { op: "send-now" | "cancel-follow-up" }> & { readonly token: string },
+  waitMs = ANSWER_MS,
+): Promise<HeadlessFollowUpAck | null> {
+  const livePath = headlessLivePath(taskId, tabId)
+  sendHeadlessControl(headlessControlPath(taskId, tabId), control)
+  const until = Date.now() + waitMs
+  while (Date.now() < until) {
+    const live = readHeadlessLive(livePath)
+    if (!live) return null
+    const ack = live.followUpAcks?.find((one) => one.token === control.token)
+    if (ack) return ack
+    await new Promise((resolve) => setTimeout(resolve, LOOK_MS))
+  }
+  return null
+}
 
 export async function handOver(
   taskId: string,
