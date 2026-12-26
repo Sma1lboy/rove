@@ -8,6 +8,8 @@ func init() {
 
 var zh = map[string]string{
 	"sessions.menuRename":             "重命名",
+	"sessions.menuContinue":           "继续聊天",
+	"sessions.menuRunAgain":           "再跑一次",
 	"sessions.menuPin":                "置顶",
 	"sessions.menuUnpin":              "取消置顶",
 	"sessions.menuArchive":            "归档",
@@ -77,6 +79,8 @@ var zh = map[string]string{
 
 var en = map[string]string{
 	"sessions.menuRename":             "Rename",
+	"sessions.menuContinue":           "Continue chat",
+	"sessions.menuRunAgain":           "Run again",
 	"sessions.menuPin":                "Pin",
 	"sessions.menuUnpin":              "Unpin",
 	"sessions.menuArchive":            "Archive",

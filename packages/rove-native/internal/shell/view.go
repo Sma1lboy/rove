@@ -540,12 +540,16 @@ func mainPane(app *state.App, reg *feature.Registry, panels []feature.Panel, bar
 		ui.Show(func() bool { return chatPageActive(app, reg) && !wksp.TabStripVisible(app, reg) }, func() {
 			SessionHeaderRow(app, reg, bar)
 		}, func() {})
-		for _, page := range reg.Pages() {
-			p := page
-			ui.Show(func() bool { return activePage(app, reg) == p.ID && p.VisibleFor(app) }, func() {
-				p.View(app, reg)
-			}, func() {})
-		}
+		ui.Column().Style(
+			s.Grow(1), s.MinHeight(0), s.Width(s.Fill),
+		).Children(func() {
+			for _, page := range reg.Pages() {
+				p := page
+				ui.Show(func() bool { return activePage(app, reg) == p.ID && p.VisibleFor(app) }, func() {
+					p.View(app, reg)
+				}, func() {})
+			}
+		})
 	})
 }
 
