@@ -3,7 +3,6 @@ package bots
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"maps"
 	"strconv"
@@ -14,8 +13,8 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/avatar"
-	"rove-native/internal/bridge"
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -201,6 +200,17 @@ type Model struct {
 	GroupDeleteConfirm *ui.Signal[string]
 	Thread             *ui.Signal[GroupThread]
 	History            *ui.Signal[[]GroupTurn]
+	Turns              *ui.Signal[[]GroupTurn]
+	ThreadRoot         *ui.Signal[string]
+	ThreadTurns        *ui.Signal[[]GroupTurn]
+	ThreadLoaded       *ui.Signal[bool]
+	ThreadErr          *ui.Signal[string]
+	ThreadList         *ui.Signal[[]GroupThreadItem]
+	ThreadListLoaded   *ui.Signal[bool]
+	GroupQuote         *ui.Signal[*GroupQuote]
+	GroupFiles         *ui.Signal[[]GroupFile]
+	GroupUploading     *ui.Signal[int]
+	GroupMediaRev      *ui.Signal[int]
 	GroupInfo          *ui.Signal[map[string]string]
 	Board              *ui.Signal[GroupBoard]
 	BoardErr           *ui.Signal[string]
@@ -230,6 +240,9 @@ type Model struct {
 	drafts       map[string]*ui.Signal[string]
 	ctx          *ui.Context
 	looks        map[string]avatar.Look
+	images       map[string]map[string]ui.ImageSource
+	media        map[string]ui.ImageSource
+	mediaAsked   map[string]bool
 	lookAsked    map[string]bool
 	sessions     map[string][]PastSession
 	sessionsTask string
@@ -317,6 +330,17 @@ func newModel(app *state.App) *Model {
 		GroupDeleteConfirm: ui.NewSignal(""),
 		Thread:             ui.NewSignalFunc(GroupThread{}, nil),
 		History:            ui.NewSignalFunc([]GroupTurn(nil), nil),
+		Turns:              ui.NewSignalFunc([]GroupTurn(nil), nil),
+		ThreadRoot:         ui.NewSignal(""),
+		ThreadTurns:        ui.NewSignalFunc([]GroupTurn(nil), nil),
+		ThreadLoaded:       ui.NewSignal(false),
+		ThreadErr:          ui.NewSignal(""),
+		ThreadList:         ui.NewSignalFunc([]GroupThreadItem(nil), nil),
+		ThreadListLoaded:   ui.NewSignal(false),
+		GroupQuote:         ui.NewSignal[*GroupQuote](nil),
+		GroupFiles:         ui.NewSignalFunc([]GroupFile(nil), nil),
+		GroupUploading:     ui.NewSignal(0),
+		GroupMediaRev:      ui.NewSignal(0),
 		GroupInfo:          ui.NewSignalFunc(map[string]string{}, maps.Equal),
 		Board:              ui.NewSignalFunc(GroupBoard{}, nil),
 		BoardErr:           ui.NewSignal(""),
@@ -341,6 +365,9 @@ func newModel(app *state.App) *Model {
 		onceFor:            map[string]string{},
 		drafts:             map[string]*ui.Signal[string]{},
 		looks:              map[string]avatar.Look{},
+		images:             map[string]map[string]ui.ImageSource{},
+		media:              map[string]ui.ImageSource{},
+		mediaAsked:         map[string]bool{},
 		lookAsked:          map[string]bool{},
 		sessions:           map[string][]PastSession{},
 		files:              map[string]string{},
@@ -359,15 +386,6 @@ func newModel(app *state.App) *Model {
 		go m.refresh()
 	})
 	app.Client.OnOpen(func() { go m.refresh() })
-	return m
-}
-
-func newTestModel(app *state.App, request func(context.Context, string, any, any) error) *Model {
-	m := newModel(app)
-	m.request = request
-	m.post = func(fn func()) { fn() }
-	m.noFetch = true
-	m.inline = true
 	return m
 }
 
@@ -397,29 +415,8 @@ func (m *Model) do(ctx context.Context, op string, args any, out any) error {
 	return m.app.Client.Request(ctx, op, args, out)
 }
 
-func (m *Model) toastNow(kind, msg string) {
-	if m.ctx == nil {
-		return
-	}
-	m.ctx.AddToast(ui.Toast{ID: "bots-" + kind, Type: kind, Title: msg})
-}
-
 func (m *Model) toast(kind, msg string) {
-	m.post(func() { m.toastNow(kind, msg) })
-}
-
-func errorText(err error) string {
-	var api *bridge.APIError
-	if errors.As(err, &api) {
-		if api.Code == "NOT_CONNECTED" {
-			return i18n.Peek("bots.notConnected")
-		}
-		if api.Message != "" {
-			return api.Message
-		}
-		return api.Code
-	}
-	return err.Error()
+	m.post(func() { kit.Toast(m.ctx, kind, msg) })
 }
 
 func (m *Model) refresh() {
@@ -435,7 +432,7 @@ func (m *Model) refresh() {
 			if m.Loaded.Peek() {
 				return
 			}
-			m.LoadErr.Set(errorText(err))
+			m.LoadErr.Set(kit.ErrorText(err))
 		})
 		return
 	}
@@ -490,19 +487,32 @@ func (m *Model) fetchLooks(p Payload) {
 	for _, id := range need {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		var reply struct {
-			Look json.RawMessage `json:"look"`
+			Look   json.RawMessage   `json:"look"`
+			Images map[string]string `json:"images"`
 		}
 		err := m.do(ctx, "bots.avatar", map[string]any{"taskId": id}, &reply)
 		cancel()
-		if err != nil || len(reply.Look) == 0 || string(reply.Look) == "null" {
+		if err != nil {
 			continue
 		}
 		var look avatar.Look
-		if json.Unmarshal(reply.Look, &look) != nil {
+		hasLook := len(reply.Look) > 0 && string(reply.Look) != "null" && json.Unmarshal(reply.Look, &look) == nil
+		imgs := map[string]ui.ImageSource{}
+		for pose, raw := range reply.Images {
+			if src, ok := decodeDataURL(raw); ok {
+				imgs[pose] = src
+			}
+		}
+		if !hasLook && len(imgs) == 0 {
 			continue
 		}
 		m.mu.Lock()
-		m.looks[id] = look
+		if hasLook {
+			m.looks[id] = look
+		}
+		if len(imgs) > 0 {
+			m.images[id] = imgs
+		}
 		m.mu.Unlock()
 		m.post(func() { m.LookRev.Update(func(v int) int { return v + 1 }) })
 	}

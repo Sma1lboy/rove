@@ -8,121 +8,9 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/avatar"
-	"rove-native/internal/icons"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
-
-func iconButton(app *state.App, key, iconName, label string, active func() bool, onClick func()) ui.Element {
-	hovered := ui.NewSignal(false)
-	isActive := func() bool { return active != nil && active() }
-	return ui.Box().Style(
-		s.Width(28), s.Height(28), s.Radius(999), s.Align(s.Center), s.Justify(s.Center),
-		s.Cursor(s.CursorPointer),
-		s.Background(func() s.Color {
-			p := app.Palette.Get()
-			if isActive() {
-				return p.AccentSoft
-			}
-			if hovered.Get() {
-				return p.Hover
-			}
-			return s.Transparent
-		}),
-	).Key(key).Role(ui.RoleButton).Label(label).Tooltip(label).OnHover(hovered.Set).OnClick(onClick).Children(func() {
-		icons.Icon(iconName).Style(
-			s.Width(16), s.Height(16),
-			s.TextColor(func() s.Color {
-				p := app.Palette.Get()
-				if isActive() {
-					return p.Accent
-				}
-				if hovered.Get() {
-					return p.Ink
-				}
-				return p.Muted
-			}),
-		)
-	})
-}
-
-func pill(app *state.App, key, label string, primary bool, disabled func() bool, onClick func()) ui.Element {
-	hovered := ui.NewSignal(false)
-	isDisabled := func() bool { return disabled != nil && disabled() }
-	return ui.Box().Style(
-		s.Height(30), s.Padding(0, 12), s.Radius(999), s.Align(s.Center), s.Justify(s.Center),
-		s.Cursor(s.CursorPointer), s.BorderWidth(1),
-		s.BorderColor(func() s.Color {
-			p := app.Palette.Get()
-			if primary {
-				return s.Transparent
-			}
-			return p.Line
-		}),
-		s.Opacity(func() float32 {
-			if isDisabled() {
-				return 0.5
-			}
-			return 1
-		}),
-		s.Background(func() s.Color {
-			p := app.Palette.Get()
-			if primary {
-				if isDisabled() {
-					return p.Inset
-				}
-				if hovered.Get() {
-					return p.AccentHover
-				}
-				return p.Accent
-			}
-			if hovered.Get() && !isDisabled() {
-				return p.Hover
-			}
-			return p.Inset
-		}),
-	).Key(key).Role(ui.RoleButton).Label(label).Tooltip(label).OnHover(hovered.Set).OnClick(func() {
-		if isDisabled() {
-			return
-		}
-		onClick()
-	}).Children(func() {
-		ui.Text(label).Style(
-			s.FontSize(12), s.FontWeight(s.Medium),
-			s.TextColor(func() s.Color {
-				p := app.Palette.Get()
-				if primary {
-					if isDisabled() {
-						return p.Subtle
-					}
-					return p.Paper
-				}
-				return p.Ink
-			}),
-		)
-	})
-}
-
-func linkButton(app *state.App, key, label string, onClick func()) ui.Element {
-	hovered := ui.NewSignal(false)
-	return ui.Box().Style(
-		s.Padding(4, 6), s.Radius(6), s.Cursor(s.CursorPointer),
-		s.Background(func() s.Color {
-			if hovered.Get() {
-				return app.Palette.Get().Hover
-			}
-			return s.Transparent
-		}),
-	).Key(key).Role(ui.RoleButton).Label(label).OnHover(hovered.Set).OnClick(onClick).Children(func() {
-		ui.Text(label).Style(
-			s.FontSize(12), s.TextColor(func() s.Color {
-				if hovered.Get() {
-					return app.Palette.Get().Ink
-				}
-				return app.Palette.Get().Accent
-			}),
-		)
-	})
-}
 
 func inputStyle(app *state.App) s.Attr {
 	return s.Of(
@@ -200,6 +88,19 @@ func cardStyle(app *state.App) s.Attr {
 }
 
 func botAvatar(app *state.App, m *Model, task Task, size float32, lively bool) ui.Element {
+	pose := botPose(task, m.asksOf(task))
+	if src, ok := m.avatarImage(task.ID, poseKey(pose)); ok {
+		return ui.Box().Style(s.Width(size), s.Height(size)).Children(func() {
+			ui.Image(func() ui.ImageSource { return src }).Fit(ui.Cover).Style(s.Width(size), s.Height(size), s.Radius(size/2))
+		})
+	}
+	if task.ParentTaskID != "" {
+		if src, ok := m.avatarImage(task.ParentTaskID, poseKey(pose)); ok {
+			return ui.Box().Style(s.Width(size), s.Height(size)).Children(func() {
+				ui.Image(func() ui.ImageSource { return src }).Fit(ui.Cover).Style(s.Width(size), s.Height(size), s.Radius(size/2))
+			})
+		}
+	}
 	look := m.Look(task.ID)
 	if lookEmpty(look) && task.ParentTaskID != "" {
 		look = m.Look(task.ParentTaskID)
@@ -239,26 +140,7 @@ func tsLabel(ms float64, now float64) string {
 	if ms <= 0 {
 		return ""
 	}
-	return compactAge(now - ms)
-}
-
-func compactAge(ms float64) string {
-	sec := ms / 1000
-	if sec < 0 {
-		sec = 0
-	}
-	if sec < 60 {
-		return itoa(int(sec+0.5)) + "s"
-	}
-	m := sec / 60
-	if m < 60 {
-		return itoa(int(m+0.5)) + "m"
-	}
-	h := m / 60
-	if h < 48 {
-		return itoa(int(h+0.5)) + "h"
-	}
-	return itoa(int(h/24+0.5)) + "d"
+	return kit.Age(now - ms)
 }
 
 func itoa(n int) string {

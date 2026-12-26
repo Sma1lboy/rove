@@ -7,7 +7,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/i18n"
-	"rove-native/internal/icons"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 
 	s "github.com/egoist/mygo/style"
@@ -48,10 +48,10 @@ func composerDialog(app *state.App, m *Model) {
 				}
 				return i18n.T("routines.editRoutine")
 			}).Style(
-				s.FontSize(typeScale(app).Display), s.FontWeight(s.Semibold), s.Grow(1), s.SingleLine(true),
+				s.FontSize(kit.Type(app).Display), s.FontWeight(s.Semibold), s.Grow(1), s.SingleLine(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 			)
-			closeDialogButton(app, "routines-form-close", m.CloseComposer)
+			kit.CloseButton(app, "routines-form-close", m.CloseComposer)
 		})
 		ui.Watch(func() string { return m.FormRepo.Get() }, func(repo, _ string) {
 			if target := m.FormTargetTask.Peek(); target != "" && !m.targetMatchesRepo(target, repo) {
@@ -92,14 +92,26 @@ func composerDialog(app *state.App, m *Model) {
 					repos := m.Repos.Get()
 					opts := append([]string{""}, repos...)
 					fieldLabel(app, i18n.T("routines.fieldRepo"))
-					sel := ui.SelectNamed(m.FormRepo, opts, func(v string) string {
-						if v == "" {
-							return i18n.T("routines.noProject")
+					ui.Row().Style(s.Width(s.Fill), s.Gap(6), s.Wrap(true), s.Align(s.Center)).Children(func() {
+						for _, opt := range opts {
+							value := opt
+							active := repo == value
+							label := repoLabel(m, value)
+							if value == "" {
+								label = i18n.Peek("routines.noProject")
+							}
+							key := "routines-form-repo:" + value
+							if value == "" {
+								key = "routines-form-repo:none"
+							}
+							chipPill(app, key, func() string { return label }, active, func() {
+								m.repoTouched = true
+								m.FormRepo.Set(value)
+								m.FormTargetTask.Set("")
+								m.clearFormError()
+							})
 						}
-						return repoLabel(m, v)
 					})
-					sel.Style(s.Width(s.Fill), s.Height(34)).Key("routines-form-repo").
-						Label(func() string { return i18n.T("routines.fieldRepo") })
 					if repo == "" {
 						return
 					}
@@ -131,6 +143,26 @@ func composerDialog(app *state.App, m *Model) {
 						rTextInput(app, m.FormTargetTab, "routines-form-target-tab", i18n.T("routines.fieldTargetTab"), "tab-1", nil, nil)
 					}
 				})
+				ui.Dynamic(func() {
+					if m.ComposerEdit.Get() != "" || m.FormTargetTask.Get() != "" {
+						return
+					}
+					_ = m.Engines.Get()
+					_ = m.FormInitEngine.Get()
+					_ = m.FormEngine.Get()
+					_ = m.FormModel.Get()
+					_ = m.FormEffort.Get()
+					allowDefault := m.FormInitEngine.Get() == ""
+					fieldLabel(app, i18n.T("routines.engineField"))
+					if len(m.engines()) == 0 {
+						emptyNote(app, i18n.T("routines.noEngines"))
+						return
+					}
+					enginePickers(app, m, m.FormEngine, m.FormModel, m.FormEffort, "routines-form", allowDefault)
+				})
+				fieldLabel(app, i18n.T("routines.fieldPrompt"))
+				rTextArea(app, m.FormPrompt, "routines-form-prompt", i18n.T("routines.fieldPrompt"),
+					i18n.T("routines.promptPlaceholder"), 84, 240, func() { m.clearFormError() })
 				ui.Dynamic(func() {
 					if m.ComposerEdit.Get() != "" {
 						return
@@ -171,7 +203,7 @@ func composerDialog(app *state.App, m *Model) {
 							}).Key("routines-form-mode:" + id).Role(ui.RoleButton).
 								Label(func() string { return i18n.T(opt.key) }).Children(func() {
 								ui.Text(func() string { return i18n.T(opt.key) }).Style(
-									s.FontSize(typeScale(app).Meta), s.FontWeight(s.Medium), s.SingleLine(true),
+									s.FontSize(kit.Type(app).Meta), s.FontWeight(s.Medium), s.SingleLine(true),
 									s.TextColor(func() s.Color {
 										if active {
 											return app.Palette.Get().Paper
@@ -182,20 +214,6 @@ func composerDialog(app *state.App, m *Model) {
 							})
 						}
 					})
-				})
-				ui.Dynamic(func() {
-					_ = m.Engines.Get()
-					_ = m.FormInitEngine.Get()
-					_ = m.FormEngine.Get()
-					_ = m.FormModel.Get()
-					_ = m.FormEffort.Get()
-					allowDefault := m.FormInitEngine.Get() == ""
-					fieldLabel(app, i18n.T("routines.engineField"))
-					if len(m.engines()) == 0 {
-						emptyNote(app, i18n.T("routines.noEngines"))
-						return
-					}
-					enginePickers(app, m, m.FormEngine, m.FormModel, m.FormEffort, "routines-form", allowDefault)
 				})
 				ui.Dynamic(func() {
 					if m.FormMode.Get() != "schedule" {
@@ -219,9 +237,6 @@ func composerDialog(app *state.App, m *Model) {
 					rTextInput(app, m.FormEventFilter, "routines-form-event-filter", i18n.T("routines.fieldEventFilter"),
 						i18n.T("routines.eventPh."+kind), nil, func() { m.clearFormError() })
 				})
-				fieldLabel(app, i18n.T("routines.fieldPrompt"))
-				rTextArea(app, m.FormPrompt, "routines-form-prompt", i18n.T("routines.fieldPrompt"),
-					i18n.T("routines.promptPlaceholder"), 84, 240, func() { m.clearFormError() })
 				ui.Dynamic(func() {
 					if e := m.FormErr.Get(); e != "" {
 						errorLine(app, e)
@@ -230,39 +245,58 @@ func composerDialog(app *state.App, m *Model) {
 			})
 		})
 		ui.Row().Style(s.Width(s.Fill), s.Justify(s.End), s.Gap(10), s.Align(s.Center)).Children(func() {
-			linkButton(app, "routines-form-cancel", i18n.Peek("routines.cancel"), m.CloseComposer, app.Palette.Get().Muted)
-			pill(app, "routines-form-submit", func() string {
+			kit.Link(app, "routines-form-cancel", kit.Fixed(i18n.Peek("routines.cancel")), m.CloseComposer, kit.Muted)
+			kit.Button(app, kit.ButtonProps{Key: "routines-form-submit", Label: func() string {
 				if m.ComposerEdit.Get() != "" {
 					return i18n.T("routines.save")
 				}
 				return i18n.T("routines.create")
-			}, true, func() bool {
-				return m.BusyKey("composer") || m.formProblemTracked() != ""
-			}, m.SubmitComposer)
+			}, Tone: kit.Primary, Disabled: func() bool {
+				return m.BusyKey("composer")
+			}, OnClick: m.SubmitComposer})
 		})
 	})
 }
 
-func closeDialogButton(app *state.App, key string, onClick func()) ui.Element {
+func chipPill(app *state.App, key string, label func() string, active bool, onClick func()) ui.Element {
 	hovered := ui.NewSignal(false)
 	return ui.Box().Style(
-		s.Width(28), s.Height(28), s.Radius(8), s.Align(s.Center), s.Justify(s.Center),
-		s.Cursor(s.CursorPointer),
-		s.Background(func() s.Color {
-			if hovered.Get() {
-				return app.Palette.Get().Hover
+		s.Height(28), s.Padding(0, 10), s.Radius(8), s.Align(s.Center), s.Justify(s.Center),
+		s.Cursor(s.CursorPointer), s.BorderWidth(1),
+		s.BorderColor(func() s.Color {
+			p := app.Palette.Get()
+			if active {
+				return p.Accent
 			}
-			return s.Transparent
+			return p.Line
 		}),
-	).OnHover(hovered.Set).OnClick(onClick).Key(key).Role(ui.RoleButton).
-		Label(func() string { return i18n.T("routines.close") }).Children(func() {
-		icons.Icon("close").Style(s.Width(15), s.Height(15), s.TextColor(func() s.Color { return app.Palette.Get().Muted }))
+		s.Background(func() s.Color {
+			p := app.Palette.Get()
+			if active {
+				return p.AccentSoft
+			}
+			if hovered.Get() {
+				return p.Hover
+			}
+			return p.Inset
+		}),
+	).OnHover(hovered.Set).OnClick(onClick).Key(key).Role(ui.RoleButton).Label(label).Children(func() {
+		ui.Text(label).Style(
+			s.FontSize(kit.Type(app).Meta), s.FontWeight(s.Medium), s.SingleLine(true),
+			s.TextColor(func() s.Color {
+				p := app.Palette.Get()
+				if active {
+					return p.Accent
+				}
+				return p.Muted
+			}),
+		)
 	})
 }
 
 func fieldLabel(app *state.App, text string) {
 	ui.Text(text).Style(
-		s.FontSize(typeScale(app).Meta), s.FontWeight(s.Semibold), s.SingleLine(true),
+		s.FontSize(kit.Type(app).Meta), s.FontWeight(s.Semibold), s.SingleLine(true),
 		s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 	)
 }
@@ -281,7 +315,7 @@ func rTextInput(app *state.App, sig *ui.Signal[string], key, label, placeholder 
 		s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
 		s.Focused(s.BorderColor(s.Palette.Focus)),
 		s.Background(func() s.Color { return app.Palette.Get().Inset }),
-		s.FontSize(typeScale(app).Body), s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+		s.FontSize(kit.Type(app).Body), s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 		s.PlaceholderColor(func() s.Color { return app.Palette.Get().Muted }),
 	).Key(key).Label(func() string { return label })
 }
@@ -297,7 +331,7 @@ func rTextArea(app *state.App, sig *ui.Signal[string], key, label, placeholder s
 		s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
 		s.Focused(s.BorderColor(s.Palette.Focus)),
 		s.Background(func() s.Color { return app.Palette.Get().Inset }),
-		s.FontSize(typeScale(app).Body), s.LineHeight(1.45), s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+		s.FontSize(kit.Type(app).Body), s.LineHeight(1.45), s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 		s.PlaceholderColor(func() s.Color { return app.Palette.Get().Muted }),
 	).Key(key).Label(func() string { return label })
 }
@@ -491,7 +525,7 @@ func scheduleEditor(app *state.App, m *Model) {
 				}).Key("routines-form-kind:" + item.id).Role(ui.RoleButton).
 					Label(func() string { return i18n.T(item.key) }).Children(func() {
 					ui.Text(func() string { return i18n.T(item.key) }).Style(
-						s.FontSize(typeScale(app).Meta), s.FontWeight(s.Medium), s.SingleLine(true),
+						s.FontSize(kit.Type(app).Meta), s.FontWeight(s.Medium), s.SingleLine(true),
 						s.TextColor(func() s.Color {
 							if active {
 								return app.Palette.Get().Paper
@@ -564,7 +598,7 @@ func scheduleEditor(app *state.App, m *Model) {
 							}).Key(fmt.Sprintf("routines-form-day:%d", idx)).Role(ui.RoleButton).
 								Label(func() string { return i18n.T("routines.dow." + code) }).Children(func() {
 								ui.Text(func() string { return i18n.T("routines.dow." + code) }).Style(
-									s.FontSize(typeScale(app).Meta), s.FontWeight(s.Medium), s.SingleLine(true),
+									s.FontSize(kit.Type(app).Meta), s.FontWeight(s.Medium), s.SingleLine(true),
 									s.TextColor(func() s.Color {
 										if on {
 											return app.Palette.Get().Paper
@@ -618,12 +652,12 @@ func scheduleEditor(app *state.App, m *Model) {
 			}
 		}
 		ui.Text(fillT(key, "runs", runs)).Style(
-			s.FontSize(typeScale(app).Meta), s.Wrap(true),
+			s.FontSize(kit.Type(app).Meta), s.Wrap(true),
 			s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 		)
 		if p.TimeZone != "" {
 			ui.Text(fillT("routines.zone", "computer", p.Computer, "zone", p.TimeZone)).Style(
-				s.FontSize(typeScale(app).Meta), s.Wrap(true),
+				s.FontSize(kit.Type(app).Meta), s.Wrap(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 			)
 		}
@@ -651,10 +685,10 @@ func engineDialog(app *state.App, m *Model) {
 		)
 		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(8)).Children(func() {
 			ui.Text(func() string { return i18n.T("routines.changeEngineTitle") }).Style(
-				s.FontSize(typeScale(app).Display), s.FontWeight(s.Semibold), s.Grow(1), s.SingleLine(true),
+				s.FontSize(kit.Type(app).Display), s.FontWeight(s.Semibold), s.Grow(1), s.SingleLine(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 			)
-			closeDialogButton(app, "routines-pick-close", func() { m.EnginePickOpen.Set(false) })
+			kit.CloseButton(app, "routines-pick-close", func() { m.EnginePickOpen.Set(false) })
 		})
 		ui.Dynamic(func() {
 			_ = m.Engines.Get()
@@ -669,10 +703,10 @@ func engineDialog(app *state.App, m *Model) {
 			}
 		})
 		ui.Row().Style(s.Width(s.Fill), s.Justify(s.End), s.Gap(10), s.Align(s.Center)).Children(func() {
-			linkButton(app, "routines-pick-cancel", i18n.Peek("routines.cancel"), func() { m.EnginePickOpen.Set(false) }, app.Palette.Get().Muted)
-			pill(app, "routines-pick-save", func() string { return i18n.T("routines.save") }, true, func() bool {
+			kit.Link(app, "routines-pick-cancel", kit.Fixed(i18n.Peek("routines.cancel")), func() { m.EnginePickOpen.Set(false) }, kit.Muted)
+			kit.Button(app, kit.ButtonProps{Key: "routines-pick-save", Label: func() string { return i18n.T("routines.save") }, Tone: kit.Primary, Disabled: func() bool {
 				return m.BusyKey("engine:"+m.Selected.Get()) || m.PickEngine.Get() == ""
-			}, m.SaveEngineFromPicker)
+			}, OnClick: m.SaveEngineFromPicker})
 		})
 	})
 }
