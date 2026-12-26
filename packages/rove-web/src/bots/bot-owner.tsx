@@ -1,5 +1,6 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { ACTIONS } from "@sma1lboy/rove-ui/dialog-recipes.ts"
+import { useRef } from "react"
 import { BotAvatar } from "../bot-avatar.tsx"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
@@ -36,11 +37,26 @@ export function OwnerAvatar({ className, followEyes }: { className: string; foll
 
 function OwnerLookDialog({ model }: { model: AppModel }) {
   const look = useSelector(botFaces, (faces) => faces[OWNER]?.look)
+  const settled = useRef<BotLook | null>(look ?? null)
+  const choice = useRef(0)
+  const inFlight = useRef(0)
   const set = (next: BotLook | null): void => {
+    if (inFlight.current === 0) settled.current = botFaces.get()[OWNER]?.look ?? null
+    const mine = ++choice.current
+    inFlight.current++
     keep(next)
     model.client
       .request("bots.ownerLookSet" as never, { look: next })
-      .catch((err) => toast(err instanceof Error ? err.message : String(err), "error"))
+      .then(() => {
+        settled.current = next
+      })
+      .catch((err) => {
+        toast(err instanceof Error ? err.message : String(err), "error")
+        if (choice.current === mine) keep(settled.current)
+      })
+      .finally(() => {
+        inFlight.current--
+      })
   }
   return (
     <DialogShell title={t("bots.ownerFace")}>

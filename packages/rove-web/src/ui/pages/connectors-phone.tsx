@@ -2,7 +2,8 @@ import { cn } from "@sma1lboy/rove-ui/cn.ts"
 import { PhoneChevron } from "@sma1lboy/rove-ui/phone.tsx"
 import { FIELD_EDGE } from "@sma1lboy/rove-ui/recipes.ts"
 import { type ReactNode, useState } from "react"
-import { inlineEditKeyDown } from "../../terminal/composer/ime.ts"
+import { type InlineCommit, inlineEditKeyDown, settleInlineCommit } from "../../terminal/composer/ime.ts"
+import { useInlineSave } from "../controls/inline-save.ts"
 import { PAIR_SHORT_CODE } from "./pairing.ts"
 
 export function PhoneConnectorSection(props: {
@@ -179,10 +180,11 @@ export function PhoneConnectorInlineEdit(props: {
   placeholder?: string
   saveLabel: string
   cancelLabel: string
-  onCommit: (value: string) => void
+  onCommit: InlineCommit
   onDone: () => void
 }) {
   const [value, setValue] = useState(props.initial)
+  const { save } = useInlineSave(props.onCommit)
   return (
     <div className="flex flex-col gap-2 pt-1">
       <input
@@ -193,19 +195,13 @@ export function PhoneConnectorInlineEdit(props: {
         value={value}
         spellCheck={false}
         onChange={(e) => setValue(e.target.value)}
-        onKeyDown={(e) => inlineEditKeyDown(e, value, props.onCommit, props.onDone)}
+        onKeyDown={(e) => inlineEditKeyDown(e, value, save, props.onDone)}
       />
       <div className="flex items-center justify-end gap-3">
         <PhoneConnectorLink tone="muted" onClick={props.onDone}>
           {props.cancelLabel}
         </PhoneConnectorLink>
-        <PhoneConnectorLink
-          tone="accent"
-          onClick={() => {
-            props.onCommit(value)
-            props.onDone()
-          }}
-        >
+        <PhoneConnectorLink tone="accent" onClick={() => settleInlineCommit(save(value), props.onDone)}>
           {props.saveLabel}
         </PhoneConnectorLink>
       </div>

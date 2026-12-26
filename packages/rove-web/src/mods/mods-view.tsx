@@ -48,7 +48,7 @@ interface TreeProps {
   readonly cursor: ModControlRef | null
   readonly moved: boolean
   readonly onPress: (ref: ModControlRef) => void
-  readonly onSubmit: (ref: ModControlRef, value: string) => void
+  readonly onSubmit: (ref: ModControlRef, value: string) => Promise<boolean>
   readonly onFocus: (ref: ModControlRef) => void
 }
 
@@ -58,16 +58,26 @@ function ModField(props: {
   readonly placeholder?: string
   readonly value?: string
   readonly onFocus: () => void
-  readonly onSubmit: (value: string) => void
+  readonly onSubmit: (value: string) => Promise<boolean>
+  readonly onSaved?: () => void
 }) {
   const [draft, setDraft] = useState(props.value ?? "")
+  const latest = useRef(draft)
+  const update = (next: string): void => {
+    latest.current = next
+    setDraft(next)
+  }
   return (
     <form
       className={MOD_FIELD}
       onSubmit={(e) => {
         e.preventDefault()
-        props.onSubmit(draft)
-        setDraft(props.value ?? "")
+        const sent = latest.current
+        void props.onSubmit(sent).then((ok) => {
+          if (!ok || latest.current !== sent) return
+          update(props.value ?? "")
+          props.onSaved?.()
+        })
       }}
     >
       <input
@@ -78,7 +88,7 @@ function ModField(props: {
         value={draft}
         placeholder={props.placeholder}
         onFocus={props.onFocus}
-        onChange={(e) => setDraft(e.target.value)}
+        onChange={(e) => update(e.target.value)}
       />
     </form>
   )
@@ -121,10 +131,8 @@ function ModPicker({ node, ...props }: TreeProps & { node: Extract<ModNode, { ty
               id={controlId({ ...ref, kind: "input", key: other.key })}
               placeholder={other.placeholder ?? other.label}
               onFocus={() => props.onFocus(ref)}
-              onSubmit={(value) => {
-                close()
-                props.onSubmit({ ...ref, kind: "input", key: other.key }, value)
-              }}
+              onSubmit={(value) => props.onSubmit({ ...ref, kind: "input", key: other.key }, value)}
+              onSaved={close}
             />
           </div>
         ) : (
@@ -232,19 +240,29 @@ function ModPanes({ model, open, phone }: { model: AppModel; open: readonly ModP
   const root = usePageFocus()
   const pressing = useRef(false)
 
-  const send = (ref: ModControlRef, op: "mod.press" | "mod.submit", extra: Record<string, unknown> = {}): void => {
+  const send = (
+    ref: ModControlRef,
+    op: "mod.press" | "mod.submit",
+    extra: Record<string, unknown> = {},
+  ): Promise<boolean> => {
     if (controls.some((control) => sameModControl(control, ref))) setCursor(ref)
-    if (pressing.current) return
+    if (pressing.current) return Promise.resolve(false)
     pressing.current = true
-    model.client
+    return model.client
       .request(op, { plugin: ref.mod, pane: ref.pane, key: ref.key, ...extra })
-      .catch((err: unknown) => toast(err instanceof Error ? err.message : String(err), "error"))
+      .then(() => true)
+      .catch((err: unknown) => {
+        toast(err instanceof Error ? err.message : String(err), "error")
+        return false
+      })
       .finally(() => {
         pressing.current = false
       })
   }
-  const press = (ref: ModControlRef): void => send(ref, "mod.press")
-  const submit = (ref: ModControlRef, value: string): void => send(ref, "mod.submit", { value })
+  const press = (ref: ModControlRef): void => {
+    void send(ref, "mod.press")
+  }
+  const submit = (ref: ModControlRef, value: string): Promise<boolean> => send(ref, "mod.submit", { value })
 
   const move = (delta: -1 | 1): void => {
     const next = moveModCursor(controls, cursor, delta)

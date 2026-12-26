@@ -16,9 +16,10 @@ import { requestRemembered, useLastReply } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
 import { useNarrow } from "../shell/layout.ts"
 import { useStore } from "../store.ts"
-import { inlineEditKeyDown } from "../terminal/composer/ime.ts"
+import { type InlineCommit, inlineEditKeyDown } from "../terminal/composer/ime.ts"
 import { page, toast } from "../ui.ts"
 import { ConfirmInline } from "../ui/controls/confirm-inline.tsx"
+import { useInlineSave } from "../ui/controls/inline-save.ts"
 import { MoreButton } from "../ui/controls/more-button.tsx"
 import { Select } from "../ui/controls/select.tsx"
 import { SectionPending } from "../ui/controls/stale.tsx"
@@ -76,10 +77,11 @@ export function ChatMark({ id, className = "size-7" }: { id: string; className?:
 function InlineEdit(props: {
   initial: string
   placeholder?: string
-  onCommit: (value: string) => void
+  onCommit: InlineCommit
   onDone: () => void
 }) {
   const [value, setValue] = useState(props.initial)
+  const { save, pending, refused } = useInlineSave(props.onCommit)
   return (
     <input
       // biome-ignore lint/a11y/noAutofocus: opened by the click that asked for it
@@ -89,8 +91,10 @@ function InlineEdit(props: {
       value={value}
       spellCheck={false}
       onChange={(e) => setValue(e.target.value)}
-      onKeyDown={(e) => inlineEditKeyDown(e, value, props.onCommit, props.onDone)}
-      onBlur={props.onDone}
+      onKeyDown={(e) => inlineEditKeyDown(e, value, save, props.onDone)}
+      onBlur={() => {
+        if (!pending.current && !refused.current) props.onDone()
+      }}
     />
   )
 }
@@ -141,6 +145,15 @@ function ChatCard({
   }
   const allow = row.allow ?? []
   const setAllow = (ids: readonly string[]) => void run("connectors.chatUpdate", { allow: ids })
+  const commitAllow = (value: string): boolean | Promise<boolean> => {
+    const id = value.trim()
+    if (!id) return true
+    return run("connectors.chatUpdate", { allow: [...allow, id] }).then((out) => out !== null)
+  }
+  const commitTone = (value: string): boolean | Promise<boolean> => {
+    if (value.trim() === row.tone) return true
+    return run("connectors.chatUpdate", { tone: value }).then((out) => out !== null)
+  }
   const tasks = useStore(model.tasks)
   const party = (id: string | null | undefined) =>
     id ? { id, name: connectorBotName(tasks, id, id === row.botTaskId ? row.botName : undefined) } : null
@@ -246,7 +259,7 @@ function ChatCard({
                     placeholder={c("chatAllowAdd")}
                     saveLabel={t("dialog.save")}
                     cancelLabel={t("dialog.cancel")}
-                    onCommit={(id) => id.trim() && setAllow([...allow, id.trim()])}
+                    onCommit={commitAllow}
                     onDone={() => setEditing(null)}
                   />
                 )}
@@ -267,7 +280,7 @@ function ChatCard({
                       initial={row.tone}
                       saveLabel={t("dialog.save")}
                       cancelLabel={t("dialog.cancel")}
-                      onCommit={(tone) => tone.trim() !== row.tone && void run("connectors.chatUpdate", { tone })}
+                      onCommit={commitTone}
                       onDone={() => setEditing(null)}
                     />
                   ) : (
@@ -366,7 +379,7 @@ function ChatCard({
               <InlineEdit
                 initial=""
                 placeholder={c("chatAllowAdd")}
-                onCommit={(id) => id.trim() && setAllow([...allow, id.trim()])}
+                onCommit={commitAllow}
                 onDone={() => setEditing(null)}
               />
             ) : (
@@ -380,7 +393,7 @@ function ChatCard({
               {editing === "tone" ? (
                 <InlineEdit
                   initial={row.tone}
-                  onCommit={(tone) => tone.trim() !== row.tone && void run("connectors.chatUpdate", { tone })}
+                  onCommit={commitTone}
                   onDone={() => setEditing(null)}
                 />
               ) : (
