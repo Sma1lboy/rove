@@ -16,6 +16,7 @@ import { TranscriptView } from "../../transcript/transcript-view.tsx"
 import {
   GUEST_ASK_CARD,
   GUEST_ASK_FIELD,
+  GUEST_ASK_SEND,
   GUEST_DOT,
   GUEST_HEAD,
   GUEST_OWNER_WAIT,
@@ -256,7 +257,7 @@ function ParticipantComposer(props: {
             <Button
               tone="primary"
               type="submit"
-              className="grid size-8 min-h-0 flex-none place-items-center rounded-full! border-0 p-0!"
+              className={GUEST_ASK_SEND}
               disabled={busy || !live || !text.trim()}
               aria-label={t("guest.send")}
               title={t("guest.send")}

@@ -13,7 +13,15 @@ import { useFormDraft } from "../terminal/composer/form-draft.ts"
 import type { TranscriptPerspective } from "../transcript/transcript-via.tsx"
 import { TranscriptView } from "../transcript/transcript-view.tsx"
 
-import { GUEST_ASK_CARD, GUEST_ASK_FIELD, GUEST_DOT, GUEST_HEAD, GUEST_THREAD, GUEST_TITLE } from "../ui/pages/guest.ts"
+import {
+  GUEST_ASK_CARD,
+  GUEST_ASK_FIELD,
+  GUEST_ASK_SEND,
+  GUEST_DOT,
+  GUEST_HEAD,
+  GUEST_THREAD,
+  GUEST_TITLE,
+} from "../ui/pages/guest.ts"
 
 import { GUEST_NAME_KEY, GuestNotice } from "./guest-notice.tsx"
 
@@ -89,7 +97,7 @@ function AskBox({ model, taskId }: { model: AppModel; taskId: string }) {
           <Button
             tone="primary"
             type="submit"
-            className="grid size-8 min-h-0 flex-none place-items-center rounded-full! border-0 p-0!"
+            className={GUEST_ASK_SEND}
             disabled={busy || !text.trim()}
             aria-label={t("guest.send")}
             title={t("guest.send")}
