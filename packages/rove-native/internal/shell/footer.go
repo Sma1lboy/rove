@@ -170,6 +170,7 @@ func barTone(p theme.Palette, tone string) s.Color {
 }
 
 func footer(app *state.App, reg *feature.Registry, usage *ui.Signal[[]usageRow]) {
+	sz := typeScale(app)
 	settingsPage, hasSettings := reg.Page("settings")
 	settingsTitle := func() string {
 		if hasSettings && settingsPage.Title != nil {
@@ -205,7 +206,7 @@ func footer(app *state.App, reg *feature.Registry, usage *ui.Signal[[]usageRow])
 						sl, _ := slot()
 						return sl.Name
 					}).Style(
-						s.FontSize(12), s.SingleLine(true), s.Shrink(1), s.MinWidth(0),
+						s.FontSize(sz.Meta), s.LineHeight(theme.BodyLineHeight), s.SingleLine(true), s.Shrink(1), s.MinWidth(0),
 						s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 					)
 					ui.Box().Style(s.Grow(1), s.MinHeight(3), s.Height(3)).Draw(func(p *ui.Painter, r ui.Rect) {
@@ -224,14 +225,14 @@ func footer(app *state.App, reg *feature.Registry, usage *ui.Signal[[]usageRow])
 							sl, _ := slot()
 							return sl.Label
 						}).Style(
-							s.FontSize(12), s.SingleLine(true),
+							s.FontSize(sz.Meta), s.LineHeight(theme.BodyLineHeight), s.SingleLine(true),
 							s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 						)
 						ui.Text(func() string {
 							sl, _ := slot()
 							return sl.PercentTx
 						}).Style(
-							s.FontSize(12), s.SingleLine(true),
+							s.FontSize(sz.Meta), s.LineHeight(theme.BodyLineHeight), s.SingleLine(true),
 							s.TextColor(func() s.Color {
 								p := app.Palette.Get()
 								sl, ok := slot()
@@ -280,7 +281,7 @@ func footer(app *state.App, reg *feature.Registry, usage *ui.Signal[[]usageRow])
 						}),
 					)
 					ui.Text(settingsTitle).Style(
-						s.FontSize(13), s.SingleLine(true), s.Grow(1),
+						s.FontSize(sz.Body), s.LineHeight(theme.BodyLineHeight), s.SingleLine(true), s.Grow(1),
 						s.TextColor(func() s.Color {
 							p := app.Palette.Get()
 							if active() || hovered.Get() {
