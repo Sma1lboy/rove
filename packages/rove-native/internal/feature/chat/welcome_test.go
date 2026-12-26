@@ -99,8 +99,8 @@ func TestWelcomeEmptyHomeRendersEnvAndNavigation(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if app.Page.Peek() != "settings" || app.PageArg.Peek() != "connectors" {
-		t.Fatalf("connector navigation page=%q arg=%q", app.Page.Peek(), app.PageArg.Peek())
+	if app.Page.Peek() != "connectors" || app.ConnectorFocus.Peek() != "github" {
+		t.Fatalf("connector navigation page=%q focus=%q", app.Page.Peek(), app.ConnectorFocus.Peek())
 	}
 }
 

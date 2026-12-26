@@ -13,9 +13,11 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/bridge"
+	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
 	"rove-native/internal/state"
+	"rove-native/internal/theme"
 )
 
 type welcomeEngine struct {
@@ -137,9 +139,17 @@ func readWelcome(app *state.App, req welcomeRequestFunc) (welcomeEnv, welcomeCon
 	return env, conn, nil
 }
 
+func welcomeType(app *state.App) theme.TypeScale {
+	return theme.Type(func() float64 { return app.Prefs.Get().UIFontSize })
+}
+
 func welcomeOpenSettings(app *state.App, section string) {
 	app.PageArg.Set(section)
 	app.Page.Set("settings")
+}
+
+func welcomeOpenConnector(app *state.App, id string) {
+	feature.OpenConnectors(app, id)
 }
 
 func Welcome(app *state.App) {
@@ -191,11 +201,11 @@ func welcomeView(app *state.App) {
 				ui.Column().Style(s.Gap(4), s.Align(s.Center)).Children(func() {
 					ui.Text(func() string { return i18n.T("welcome.title") }).
 						Role(ui.RoleHeading).Level(1).Style(
-						s.FontSize(14), s.FontWeight(s.Semibold), s.TextAlign(s.Center),
+						s.FontSize(welcomeType(app).Title), s.FontWeight(s.Semibold), s.TextAlign(s.Center),
 						s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 					)
 					ui.Text(func() string { return i18n.T("welcome.body") }).Style(
-						s.FontSize(12), s.LineHeight(1.5), s.TextAlign(s.Center),
+						s.FontSize(welcomeType(app).Body), s.LineHeight(1.5), s.TextAlign(s.Center),
 						s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 					)
 				})
@@ -227,7 +237,7 @@ func welcomePending(app *state.App, failed *ui.Signal[string], attempt *ui.Signa
 		}
 		ui.Row().Style(s.Width(s.Fill), s.Height(36), s.Gap(8), s.Align(s.Center)).Children(func() {
 			ui.Text(func() string { return failed.Get() }).Style(
-				s.FontSize(12), s.Grow(1), s.SingleLine(true),
+				s.FontSize(welcomeType(app).Meta), s.Grow(1), s.SingleLine(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Warning }),
 			)
 			welcomeButton(app, "welcome-retry",
@@ -344,7 +354,7 @@ func welcomeChecks(app *state.App, env *ui.Signal[*welcomeEnv], conns *ui.Signal
 							}),
 						)
 						ui.Text(func() string { return ck.Label }).Style(
-							s.FontSize(12), s.Grow(1), s.SingleLine(true),
+							s.FontSize(welcomeType(app).Meta), s.Grow(1), s.SingleLine(true),
 							s.TextColor(func() s.Color {
 								if ck.OK {
 									return app.Palette.Get().Subtle
@@ -361,7 +371,7 @@ func welcomeChecks(app *state.App, env *ui.Signal[*welcomeEnv], conns *ui.Signal
 			if ready {
 				ui.Column().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Start)).Children(func() {
 					ui.Text(func() string { return i18n.T("welcome.optional") }).Style(
-						s.FontSize(12),
+						s.FontSize(welcomeType(app).Meta),
 						s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 					)
 					ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Wrap(true)).Children(func() {
@@ -388,11 +398,11 @@ func welcomeChecks(app *state.App, env *ui.Signal[*welcomeEnv], conns *ui.Signal
 			if !e.Git {
 				ui.Column().Style(s.Width(s.Fill), s.Gap(2), s.Align(s.Start)).Children(func() {
 					ui.Text(func() string { return i18n.T("welcome.gitMissing") }).Style(
-						s.FontSize(12),
+						s.FontSize(welcomeType(app).Meta),
 						s.TextColor(func() s.Color { return app.Palette.Get().Warning }),
 					)
 					ui.Text(func() string { return i18n.T("welcome.gitFix") }).Style(
-						s.Font("monospace"), s.FontSize(12),
+						s.Font("monospace"), s.FontSize(welcomeType(app).Meta),
 						s.TextColor(func() s.Color { return app.Palette.Get().Accent }),
 					)
 				})
@@ -404,7 +414,7 @@ func welcomeChecks(app *state.App, env *ui.Signal[*welcomeEnv], conns *ui.Signal
 func welcomeButton(app *state.App, key string, label func() string, onClick func(), primary bool) ui.Element {
 	btn := ui.Button(label).Key(key).OnClick(onClick)
 	btn.Style(
-		s.FontSize(12), s.FontWeight(s.Medium), s.Height(28), s.Padding(0, 12), s.Radius(8),
+		s.FontSize(welcomeType(app).Meta), s.FontWeight(s.Medium), s.Height(28), s.Padding(0, 12), s.Radius(8),
 		s.Cursor(s.CursorPointer), s.BorderWidth(1),
 	)
 	if primary {
@@ -426,10 +436,10 @@ func welcomeConnectorButton(app *state.App, id, label string, connected bool) ui
 	hovered := ui.NewSignal(false)
 	row := ui.Row().Key("welcome-connect:" + id).Label(func() string { return label }).OnHover(hovered.Set)
 	row.Focusable().Role(ui.RoleButton).OnClick(func() {
-		welcomeOpenSettings(app, "connectors")
+		welcomeOpenConnector(app, id)
 	}).OnKey(func(ev ui.KeyEvent) bool {
 		if ev.Mods == 0 && (ev.Key == ui.KeyEnter || ev.Key == ui.KeySpace) {
-			welcomeOpenSettings(app, "connectors")
+			welcomeOpenConnector(app, id)
 			return true
 		}
 		return false
@@ -450,7 +460,7 @@ func welcomeConnectorButton(app *state.App, id, label string, connected bool) ui
 			s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 		)
 		ui.Text(func() string { return label }).Style(
-			s.FontSize(12), s.Grow(1), s.SingleLine(true),
+			s.FontSize(welcomeType(app).Meta), s.Grow(1), s.SingleLine(true),
 			s.TextColor(func() s.Color {
 				if connected {
 					return app.Palette.Get().Subtle

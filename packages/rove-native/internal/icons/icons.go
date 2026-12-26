@@ -40,6 +40,10 @@ var paths = map[string][]string{
 	"pencil":                 {"M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4", "M13.5 6.5l4 4"},
 	"planet":                 {"M18.816 13.58c2.292 2.138 3.546 4 3.092 4.9c-.745 1.46 -5.783 -.259 -11.255 -3.838c-5.47 -3.579 -9.304 -7.664 -8.56 -9.123c.464 -.91 2.926 -.444 5.803 .805", "M5 12a7 7 0 1 0 14 0a7 7 0 1 0 -14 0"},
 	"plug-connected":         {"M7 12l5 5l-1.5 1.5a3.536 3.536 0 1 1 -5 -5l1.5 -1.5", "M17 12l-5 -5l1.5 -1.5a3.536 3.536 0 1 1 5 5l-1.5 1.5", "M3 21l2.5 -2.5", "M18.5 5.5l2.5 -2.5", "M10 11l-2 2", "M13 14l-2 2"},
+	"device-mobile":          {"M7 4a2 2 0 0 1 2 -2h6a2 2 0 0 1 2 2v16a2 2 0 0 1 -2 2h-6a2 2 0 0 1 -2 -2l0 -16", "M11 18l2 0"},
+	"cloud-computing":        {"M6.657 18c-2.572 0 -4.657 -2.007 -4.657 -4.483c0 -2.475 2.085 -4.482 4.657 -4.482c.393 -1.762 1.794 -3.2 3.675 -3.773c1.88 -.572 3.956 -.193 5.444 1c1.488 1.19 2.162 3.007 1.77 4.769h.99c1.913 0 3.464 1.56 3.464 3.486c0 1.927 -1.551 3.487 -3.464 3.487h-11.878"},
+	"device-desktop":         {"M3 5a1 1 0 0 1 1 -1h16a1 1 0 0 1 1 1v10a1 1 0 0 1 -1 1h-16a1 1 0 0 1 -1 -1l0 -10", "M7 20h10", "M9 16v4", "M15 16v4"},
+	"refresh":                {"M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4", "M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"},
 	"reply":                  {"M9 14l-4 -4l4 -4", "M5 10h11a4 4 0 0 1 0 8h-1"},
 	"repeat":                 {"M4 12v-3a3 3 0 0 1 3 -3h13m-3 -3l3 3l-3 3", "M20 12v3a3 3 0 0 1 -3 3h-13m3 3l-3 -3l3 -3"},
 	"world":                  {"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0", "M3.6 9h16.8", "M3.6 15h16.8", "M11.5 3a17 17 0 0 0 0 18", "M12.5 3a17 17 0 0 1 0 18"},
@@ -72,6 +76,12 @@ var paths = map[string][]string{
 	"terminal":               {"M8 9l3 3l-3 3", "M13 15l3 0", "M3 6a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2l0 -12"},
 }
 
+var brands = map[string][]string{
+	"brand-github": {"M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"},
+	"brand-lark":   {"M14.6 1.6 1.5 7.2c-.5.2-.5.9 0 1.1l3.4 1.3 1.3 3.9c.2.5.8.6 1.1.2l1.9-2.1 3.3 2.4c.4.3 1 .1 1.1-.4l2-11.2c.1-.5-.5-1-1-.8ZM6 9.3l6.2-5.1-4.8 6-.4 2.1L6 9.3Z"},
+	"brand-wechat": {"M6 2C3.2 2 1 3.9 1 6.2c0 1.3.7 2.5 1.8 3.2L2.3 11l1.9-1c.6.2 1.2.3 1.8.3h.3A3.6 3.6 0 0 1 6.2 9c0-2.2 2-3.9 4.5-3.9h.2C10.4 3.3 8.4 2 6 2Zm4.7 3.9c-2.1 0-3.7 1.4-3.7 3.1s1.6 3.1 3.7 3.1c.5 0 .9-.1 1.3-.2l1.5.8-.4-1.3c.8-.6 1.3-1.4 1.3-2.4 0-1.7-1.6-3.1-3.7-3.1Z"},
+}
+
 var filled = map[string][]string{
 	"pin": {"M15.113 3.21l.094 .083l5.5 5.5a1 1 0 0 1 -1.175 1.59l-3.172 3.171l-1.424 3.797a1 1 0 0 1 -.158 .277l-.07 .08l-1.5 1.5a1 1 0 0 1 -1.32 .082l-.095 -.083l-2.793 -2.792l-3.793 3.792a1 1 0 0 1 -1.497 -1.32l.083 -.094l3.792 -3.793l-2.792 -2.793a1 1 0 0 1 -.083 -1.32l.083 -.094l1.5 -1.5a1 1 0 0 1 .258 -.187l.098 -.042l3.796 -1.425l3.171 -3.17a1 1 0 0 1 1.497 -1.26z"},
 }
@@ -83,14 +93,29 @@ var (
 
 func load() {
 	once.Do(func() {
-		parsed = make(map[string]*ui.SVG, len(paths)+len(filled))
+		parsed = make(map[string]*ui.SVG, len(paths)+len(filled)+len(brands))
 		for name, ds := range paths {
 			parsed[name] = ui.MustParseSVG(iconSVG("none", "currentColor", ds))
 		}
 		for name, ds := range filled {
 			parsed[name] = ui.MustParseSVG(iconSVG("currentColor", "none", ds))
 		}
+		for name, ds := range brands {
+			parsed[name] = ui.MustParseSVG(brandSVG(ds))
+		}
 	})
+}
+
+func brandSVG(ds []string) []byte {
+	var b strings.Builder
+	b.WriteString(`<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" stroke="none"><g transform="scale(1.5)">`)
+	for _, d := range ds {
+		b.WriteString(`<path d="`)
+		b.WriteString(d)
+		b.WriteString(`"/>`)
+	}
+	b.WriteString(`</g></svg>`)
+	return []byte(b.String())
 }
 
 func iconSVG(fill, stroke string, ds []string) []byte {
@@ -124,11 +149,14 @@ func Icon(name string) ui.Element {
 }
 
 func Names() []string {
-	out := make([]string, 0, len(paths)+len(filled))
+	out := make([]string, 0, len(paths)+len(filled)+len(brands))
 	for name := range paths {
 		out = append(out, name)
 	}
 	for name := range filled {
+		out = append(out, name)
+	}
+	for name := range brands {
 		out = append(out, name)
 	}
 	return out
