@@ -3,6 +3,7 @@ package main
 import (
 	"log"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 
@@ -84,6 +85,11 @@ func main() {
 	defer boot.Stop()
 	bridgeURL := desktop.BridgeHTTPURL(boot.Config.URL)
 	log.Printf("[rove-native] bridge %s", boot.Config.URL)
+	if strings.TrimSpace(os.Getenv("ROVE_NATIVE_STATE_DIR")) == "" {
+		if dir, err := os.UserConfigDir(); err == nil {
+			_ = os.Setenv("ROVE_NATIVE_STATE_DIR", filepath.Join(dir, "rove-native"))
+		}
+	}
 	reg := features.New()
 	app := state.New(boot.Config, os.Getenv("ROVE_NATIVE_LOCALE"), reg.InitialPage())
 	desktop.RegisterNotifications(app, reg)

@@ -602,6 +602,12 @@ func TestEmptySidebarShowsEmptyText(t *testing.T) {
 	app := state.New(bridge.Config{URL: "ws://127.0.0.1:1/ws"}, "")
 	defer app.Close()
 	tt := ui.NewTester(func() { View(app, nil) }, 320, 600)
+	tt.Frame()
+	if tt.HasText("还没有会话") {
+		t.Fatalf("empty text shown before payload: %q", tt.Texts())
+	}
+	app.Loaded.Set(true)
+	tt.Frame()
 	if !tt.HasText("还没有会话") {
 		t.Fatalf("empty text missing: %q", tt.Texts())
 	}
