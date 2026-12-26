@@ -1,76 +1,71 @@
 package composer
 
 import (
-	"strings"
-
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/feature"
-	"rove-native/internal/i18n"
-	"rove-native/internal/icons"
 	"rove-native/internal/state"
 )
 
 func Register(r *feature.Registry) {
-	r.AddComposerControl(feature.ComposerControl{ID: "composer.commands", View: commandsButton})
+	r.AddComposerArea(feature.ComposerArea{ID: "composer.queue", View: queueArea})
 	r.AddComposerArea(feature.ComposerArea{ID: "composer.attachments", View: attachmentsArea})
-	r.AddComposerKeyHook(feature.ComposerKeyHook{ID: "composer.slash", Handle: slashHook})
+	r.AddComposerControl(feature.ComposerControl{ID: "composer.attach", View: attachButton})
+	r.AddComposerControl(feature.ComposerControl{ID: "composer.model", View: modelChip, End: true})
+	r.AddComposerControl(feature.ComposerControl{ID: "composer.effort", View: effortChip, End: true})
+	r.AddComposerControl(feature.ComposerControl{ID: "composer.send", View: sendControls, End: true})
+	r.AddComposerPopup(feature.ComposerPopup{ID: "composer.picker", View: pickerView})
+	r.AddComposerDrop(feature.ComposerDrop{ID: "composer.drop", Handle: dropHook})
+	r.AddComposerKeyHook(feature.ComposerKeyHook{ID: "composer.picker", Handle: pickerHook})
+	r.AddComposerKeyHook(feature.ComposerKeyHook{ID: "composer.paste", Handle: pasteHook})
+	r.AddComposerKeyHook(feature.ComposerKeyHook{ID: "composer.menu", Handle: menuHook})
+	r.AddComposerKeyHook(feature.ComposerKeyHook{ID: "composer.send", Handle: sendHook})
 }
 
-func commandsButton(app *state.App, _ feature.ComposerHandle) {
-	ui.Button("").Key("composer-commands").Label(func() string { return i18n.T("composer.commands") }).
-		OnClick(func() { app.PaletteOpen.Set(true) }).
-		Style(
-			s.Height(28), s.Padding(0, 8), s.Radius(8), s.Gap(4), s.Align(s.Center),
-			s.BorderWidth(0), s.Background(s.Transparent),
-			s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
-			s.Hover(s.Background(s.Palette.SurfaceHover)),
-		).Children(func() {
-		icons.Icon("slash").Style(
-			s.Width(14), s.Height(14),
-			s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
-		)
-		ui.Text(func() string { return i18n.T("composer.commands") }).Style(
-			s.FontSize(12), s.SingleLine(true),
-			s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
-		)
+func boxButton(el ui.Element, fn func()) ui.Element {
+	return el.Focusable().Role(ui.RoleButton).OnClick(fn).OnKey(func(ev ui.KeyEvent) bool {
+		if ev.Mods == 0 && (ev.Key == ui.KeyEnter || ev.Key == ui.KeySpace) {
+			fn()
+			return true
+		}
+		return false
 	})
 }
 
-func attachmentsArea(app *state.App, h feature.ComposerHandle) {
-	ui.Show(func() bool { return len(h.Attachments()) > 0 }, func() {
-		ui.Column().Style(s.Width(s.Fill), s.Padding(0, 2), s.Gap(4)).Children(func() {
-			ui.Text(func() string { return i18n.T("composer.attachments") }).Style(
-				s.FontSize(11), s.FontWeight(s.Medium),
-				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
-			)
-			ui.Row().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
-				ui.For(h.Attachments, func(a feature.Attachment) string { return a.Path }, func(a feature.Attachment) {
-					ui.Row().Style(
-						s.Padding(4, 8), s.Radius(8), s.Gap(4), s.Align(s.Center),
-						s.Background(func() s.Color { return app.Palette.Get().Inset }),
-					).Children(func() {
-						icons.Icon("paperclip").Style(
-							s.Width(12), s.Height(12),
-							s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
-						)
-						ui.Text(a.Name).Style(
-							s.FontSize(12), s.SingleLine(true),
-							s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
-						)
-					})
-				})
-			})
-		})
-	}, func() {})
+func chipStyle(app *state.App, active func() bool) s.Attr {
+	return s.Of(
+		s.Height(32), s.Padding(0, 12), s.Radius(8), s.Gap(4), s.Align(s.Center),
+		s.BorderWidth(0), s.Cursor(s.CursorPointer),
+		s.Background(func() s.Color {
+			if active() {
+				return app.Palette.Get().Hover
+			}
+			return s.Transparent
+		}),
+		s.TextColor(func() s.Color {
+			if active() {
+				return app.Palette.Get().Ink
+			}
+			return app.Palette.Get().Muted
+		}),
+		s.Hover(s.Background(s.Palette.SurfaceHover)),
+		s.Disabled(s.Opacity(0.5)),
+	)
 }
 
-func slashHook(app *state.App, h feature.ComposerHandle, k feature.ComposerKey) bool {
-	if k.Typed != "/" || strings.TrimSpace(h.Draft()) != "/" {
-		return false
+func iconToolStyle(app *state.App) s.Attr {
+	return s.Of(
+		s.Width(32), s.Height(32), s.Radius(999), s.Padding(0), s.Align(s.Center), s.Justify(s.Center),
+		s.BorderWidth(0), s.Background(s.Transparent), s.Cursor(s.CursorPointer),
+		s.Hover(s.Background(s.Palette.SurfaceHover)),
+	)
+}
+
+func shadowColor(app *state.App) s.Color {
+	p := app.Palette.Peek()
+	if p.Dark {
+		return s.RGBA(0, 0, 0, 0.45)
 	}
-	h.SetDraft("")
-	app.PaletteOpen.Set(true)
-	return true
+	return s.RGBA(0, 0, 0, 0.14)
 }

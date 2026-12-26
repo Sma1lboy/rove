@@ -46,17 +46,30 @@ type ToolRenderer struct {
 }
 
 type Attachment struct {
+	ID   string
 	Name string
 	Path string
+	Kind string
 }
 
 type ComposerHandle struct {
-	TaskID        func() string
-	Draft         func() string
-	SetDraft      func(string)
-	Insert        func(string)
-	AddAttachment func(Attachment)
-	Attachments   func() []Attachment
+	TaskID               func() string
+	Draft                func() string
+	SetDraft             func(string)
+	SetDraftFor          func(taskID, text string)
+	Insert               func(string)
+	Caret                func() int
+	Select               func(start, end int)
+	Focus                func()
+	Composing            func() bool
+	Send                 func()
+	Sending              func() bool
+	AddAttachment        func(Attachment)
+	AddAttachmentFor     func(taskID string, a Attachment)
+	Attachments          func() []Attachment
+	RemoveAttachment     func(id string)
+	RemoveAttachmentsFor func(taskID string, ids []string)
+	ClearAttachments     func()
 }
 
 type ComposerKey struct {
@@ -68,11 +81,22 @@ type ComposerKey struct {
 type ComposerControl struct {
 	ID   string
 	View func(app *state.App, h ComposerHandle)
+	End  bool
 }
 
 type ComposerArea struct {
 	ID   string
 	View func(app *state.App, h ComposerHandle)
+}
+
+type ComposerPopup struct {
+	ID   string
+	View func(app *state.App, h ComposerHandle, anchor ui.Element)
+}
+
+type ComposerDrop struct {
+	ID     string
+	Handle func(app *state.App, h ComposerHandle, paths []string)
 }
 
 type ComposerKeyHook struct {
@@ -95,6 +119,8 @@ type Registry struct {
 	tools    []ToolRenderer
 	controls []ComposerControl
 	areas    []ComposerArea
+	popups   []ComposerPopup
+	drops    []ComposerDrop
 	keyHooks []ComposerKeyHook
 	commands []Command
 }
@@ -237,6 +263,38 @@ func (r *Registry) AddComposerArea(a ComposerArea) {
 
 func (r *Registry) ComposerAreas() []ComposerArea {
 	return r.areas
+}
+
+func (r *Registry) AddComposerPopup(p ComposerPopup) {
+	seen := map[string]bool{}
+	for _, popup := range r.popups {
+		seen[popup.ID] = true
+	}
+	r.reserve("composer popup", p.ID, &seen)
+	if p.View == nil {
+		panic("feature: composer popup " + p.ID + " has no view")
+	}
+	r.popups = append(r.popups, p)
+}
+
+func (r *Registry) ComposerPopups() []ComposerPopup {
+	return r.popups
+}
+
+func (r *Registry) AddComposerDrop(d ComposerDrop) {
+	seen := map[string]bool{}
+	for _, drop := range r.drops {
+		seen[drop.ID] = true
+	}
+	r.reserve("composer drop", d.ID, &seen)
+	if d.Handle == nil {
+		panic("feature: composer drop " + d.ID + " has no handler")
+	}
+	r.drops = append(r.drops, d)
+}
+
+func (r *Registry) ComposerDrops() []ComposerDrop {
+	return r.drops
 }
 
 func (r *Registry) AddComposerKeyHook(h ComposerKeyHook) {
