@@ -38,6 +38,8 @@ function writesItsDump(pid: number): boolean {
 
 export const dumpingNow = (): number[] => (process.platform === "linux" ? pageProcesses().filter(writesItsDump) : [])
 
+const crashed = (): string => `${BROWSER_CRASHED} (seen at ${new Date().toISOString()})`
+
 async function askPage(page: Page): Promise<"alive" | "dead" | "silent"> {
   if (page.context().browser()?.isConnected() === false) return "dead"
   if (page.isClosed() || onPurpose.has(page)) return "alive"
@@ -53,9 +55,9 @@ export async function whyStuck(pages: readonly Page[], dumpingBefore: readonly n
   const fresh = dumpingNow().filter((pid) => !dumpingBefore.includes(pid))
   if (answers.includes("silent") && fresh.length)
     return `${BROWSER_CRASHED} (page process ${fresh.join(", ")}, still writing its dump; stack in crash-${fresh[0]}.txt on GitHub)`
-  if (answers.includes("dead")) return BROWSER_CRASHED
+  if (answers.includes("dead")) return crashed()
   if (!answers.includes("silent")) return null
   const again = await Promise.all(pages.map(askPage))
-  if (again.includes("dead")) return BROWSER_CRASHED
+  if (again.includes("dead")) return crashed()
   return again.includes("silent") ? PAGE_FROZEN : null
 }

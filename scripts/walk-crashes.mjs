@@ -11,6 +11,14 @@ const WATCHED = "WPEWebProcess"
 const LOW_DISK_GB = 5
 const DUMP_WAIT_SECONDS = 120
 
+export const KNOWN_CRASH = {
+  browser: "webkit-2311",
+  packaged: "webkit-ubuntu-26.04.zip, WebKit 26.5",
+  library: "libWPEWebKit-2.0.so.1",
+  frames: ["2ec0c90", "2ec2c8f", "2ec3afc"],
+}
+const PAGE_GONE = /THE BROWSER CRASHED|Timeout \d+ms exceeded|has been closed|(?:Target|Page) crashed/
+
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms))
 
 function ask(command, ...args) {
@@ -70,6 +78,43 @@ export function countText({ stacks, bare, off }) {
   return `${stacks.length + bare}${bareText}${off ? ", dumps were turned off: do not trust this count" : ""}`
 }
 
+export function isKnownCrash(text) {
+  const frames = text.split("\n").map((line) => /^#\d+ (\S+)/.exec(line)?.[1])
+  const known = KNOWN_CRASH.frames.map((offset) => `${KNOWN_CRASH.library}+0x${offset}`)
+  return frames.some((_, at) => known.every((frame, i) => frames[at + i] === frame))
+}
+
+const crashedAt = (text) => {
+  const [, day, time] = /^Timestamp: \w+ (\S+) (\S+) UTC/m.exec(text) ?? []
+  return day ? Date.parse(`${day}T${time}Z`) : Number.NaN
+}
+
+function causeOf(line, stacks) {
+  const pid = /page process (\d+), still/.exec(line)?.[1]
+  if (pid) return stacks.find((one) => one.pid === pid) ?? {}
+  const seen = Date.parse(/seen at (\S+)\)/.exec(line)?.[1] ?? "")
+  const before = stacks.filter((one) => crashedAt(one.text) <= seen)
+  return before.sort((a, b) => crashedAt(b.text) - crashedAt(a.text))[0]
+}
+
+export function onlyKnownCrash({ log, stacks, bare, off, browsers }) {
+  if (bare || off || !browsers.includes(KNOWN_CRASH.browser)) return false
+  const known = stacks.filter((one) => isKnownCrash(one.text))
+  const failed = log.split("\n").filter((line) => line.trimStart().startsWith("✗"))
+  if (!known.length || !failed.length || !failed.every((line) => PAGE_GONE.test(line))) return false
+  const causes = failed.filter((line) => line.includes("THE BROWSER CRASHED")).map((line) => causeOf(line, stacks))
+  if (causes.length && causes.every(Boolean)) return causes.every((one) => known.includes(one))
+  return known.length === stacks.length
+}
+
+export function afterRerun(first, again) {
+  const known = [...first.stacks, ...again.stacks].filter((one) => isKnownCrash(one.text)).length
+  const repeated = again.stacks.some((one) => isKnownCrash(one.text))
+  const red = again.state === "red" || repeated
+  const said = red ? `red, ${again.said}${repeated ? ", crashed the same way" : ""}` : again.said
+  return { red, text: `WebKit's own compositor crash, ${known} time${known === 1 ? "" : "s"}; run once more: ${said}` }
+}
+
 function rowsOf(pid) {
   try {
     return readFileSync(join(MAPS, `${pid}.txt`), "utf8").split("\n")
@@ -93,7 +138,7 @@ export async function collect(out, since) {
       const program = basename(/^\s*Executable: (.+)$/m.exec(info)?.[1] ?? "unknown")
       const text = `${program} ${pid}\n${crashText(info, rowsOf(pid))}\n`
       writeFileSync(join(out, `crash-${pid}.txt`), text)
-      stacks.push({ text, thread: /Stack trace of thread (\d+)/.exec(info)?.[1] })
+      stacks.push({ text, pid, thread: /Stack trace of thread (\d+)/.exec(info)?.[1] })
     }
     ask("sudo", "rm", "-f", core)
   }
