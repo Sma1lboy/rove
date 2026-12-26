@@ -3,6 +3,8 @@ package files
 import (
 	"encoding/json"
 	"strings"
+
+	"github.com/egoist/mygo/ui/editor"
 )
 
 func (m *Model) reloadContent(s *session, c *fileContent, useKnown bool) {
@@ -171,6 +173,14 @@ func (m *Model) finishContent(s *session, c *fileContent, seq int, res contentRe
 		c.editable = false
 	case contentHint, contentError:
 		c.editable = false
+	}
+	if c.revealLine > 0 && c.editor != nil {
+		line := c.revealLine - 1
+		if line < 0 {
+			line = 0
+		}
+		c.editor.GoTo(editor.Pos{Line: line})
+		c.revealLine = 0
 	}
 	m.bump(s)
 }
