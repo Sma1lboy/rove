@@ -338,3 +338,12 @@ export class RichSync {
     else this.hold()
   }
 }
+
+for (const k of ['show', 'put', 'finish', 'send', 'arrive']) {
+  const P = RichSync.prototype as any
+  const f = P[k]
+  P[k] = function (...a: any[]) {
+    const t = performance.now()
+    try { return f.apply(this, a) } finally { ;(globalThis as any).__note?.("RichSync." + k, t) }
+  }
+}

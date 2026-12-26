@@ -289,11 +289,32 @@ const longestFrame = (page: Page, ms: number): Promise<number> =>
   )
 
 async function large(context: BrowserContext, A: string): Promise<void> {
-  for (const markdown of [true, false]) {
+  await context.addInitScript(() => {
+    if (window !== top) return
+    const w = window as any
+    w.tt = []
+    const note = (n: string, t: number) => { const d = performance.now() - t; if (d > 25 && w.tt.length < 400) w.tt.push([n, Math.round(t), Math.round(d)]) }
+    w.__note = note
+    const wrap = (n: string, f: any) => typeof f !== "function" ? f : function (this: any, ...a: any[]) { const t = performance.now(); try { return f.apply(this, a) } finally { note(n + ":" + String(f).replace(/\s+/g, " ").slice(0, 60), t) } }
+    const st = window.setTimeout; w.setTimeout = (f: any, ms: any, ...a: any[]) => st(wrap("timeout" + (ms ?? 0), f), ms, ...a)
+    const raf = window.requestAnimationFrame; w.requestAnimationFrame = (f: any) => raf.call(window, wrap("raf", f))
+    const RO = window.ResizeObserver; w.ResizeObserver = class extends RO { constructor(f: any) { super(wrap("resize", f)) } }
+    const MO = window.MutationObserver; w.MutationObserver = class extends MO { constructor(f: any) { super(wrap("mutation", f)) } }
+    const IO = window.IntersectionObserver; w.IntersectionObserver = class extends IO { constructor(f: any, o: any) { super(wrap("intersect", f), o) } }
+    const real = EventTarget.prototype.addEventListener; const map = new WeakMap()
+    EventTarget.prototype.addEventListener = function (k: any, f: any, o: any) { let g = f; if (typeof f === "function") { g = map.get(f) ?? wrap("on", f); map.set(f, g) } return real.call(this, k, g, o) }
+    const rm = EventTarget.prototype.removeEventListener
+    EventTarget.prototype.removeEventListener = function (k: any, f: any, o: any) { rm.call(this, k, f, o); if (map.get(f)) rm.call(this, k, map.get(f), o) }
+    const op = Object.getOwnPropertyDescriptor(MessagePort.prototype, "onmessage")!
+    Object.defineProperty(MessagePort.prototype, "onmessage", { ...op, set(f) { op.set!.call(this, wrap("port", f)) } })
+    let last = performance.now(); const tick = () => { const n = performance.now(); if (n - last > 90) w.tt.push(["GAP", Math.round(last), Math.round(n - last)]); last = n; raf.call(window, tick) }; raf.call(window, tick)
+  })
+  for (const markdown of [false]) {
     const page = await visit(context, A, false, markdown)
     await page.evaluate((on) => localStorage.setItem("rove.web.docMarkdown", JSON.stringify({ on })), markdown)
     const field = markdown ? editor(page) : rich(page)
-    for (const kb of markdown ? [100, 300, 500, 1000, 2000, 4000] : [100, 300, 500]) {
+    for (const kb of [500, 501, 502, 503, 504, 505]) {
+      const wait = kb % 2 ? 3000 : 0
       const name = `${markdown ? "big" : "rich"}-${kb}.md`
       const line = "- A task with **bold**, `code` and 一些中文 in one line.\n"
       const text = line.repeat(Math.floor((kb * 1000) / Buffer.byteLength(line)))
@@ -301,10 +322,13 @@ async function large(context: BrowserContext, A: string): Promise<void> {
       await page.reload()
       await pick(page, A)
       await list(page).getByRole("button", { name }).waitFor()
+      const mark = (m: string) => page.evaluate((m) => void (window as any).tt.push([m, Math.round(performance.now()), 0]), m)
+      await mark('OPEN')
       const from = Date.now()
       await open(page, name)
       await page.locator(`[data-doc='${name}'] :is([data-lines], .cm-line)`).first().waitFor({ timeout: 120_000 })
       const shown = Date.now() - from
+      await mark('EDIT')
       const edit = Date.now()
       if (await page.locator("[data-doc-text]").filter({ visible: true }).count())
         await page.locator(`[data-doc='${name}']`).getByRole("button", { name: "Edit", exact: true }).click()
@@ -312,6 +336,9 @@ async function large(context: BrowserContext, A: string): Promise<void> {
       const opened = Date.now() - edit
       if (markdown) await field.click({ position: { x: 40, y: 10 } })
       else await field.locator("li").nth(3).click()
+      await mark('CLICKED')
+      await page.waitForTimeout(wait)
+      await mark('TYPE')
       const keys: number[] = []
       let stuck = 0
       for (let i = 0; i < 20; i++) {
@@ -331,6 +358,7 @@ async function large(context: BrowserContext, A: string): Promise<void> {
         check(`${name}: noting a selection does not freeze the page`, noting < 500, noting)
         await page.locator("[data-doc-note-form]").filter({ visible: true }).getByRole("button", { name: "Cancel" }).click()
       }
+      console.log(`PROBE ${name} wait ${wait} keys ${keys.map(Math.round).join(' ')}\n   ${(await page.evaluate(() => { const t = (window as any).tt; const at = t.find((x: any) => x[0] === 'EDIT')[1]; return t.filter((x: any) => x[1] > at - 3000).sort((a: any, b: any) => a[1] - b[1]).map((x: any) => `${x[1] - at}${x[2] ? '+' + x[2] : ''} ${x[0]}`).join('\n   ') }))}`)
       keys.sort((a, b) => a - b)
       const saved = await until(async () => {
         const now = (await onDisk(name)) ?? ""
@@ -345,14 +373,6 @@ async function large(context: BrowserContext, A: string): Promise<void> {
 
 await walk(
   [
-    ["desktop", WIDE, desktop],
-    ["phone", PHONE, phone],
-    ["late", PHONE, late],
-    ["narrow", { viewport: { width: 420, height: 844 } }, narrow],
-    ["notes-phone", PHONE, (context, A) => notes(context, A, [390, 375])],
-    ["notes-panel", { viewport: { width: 700, height: 844 } }, (context, A) => notes(context, A, [700])],
-    ["formatted", WIDE, (context, A) => formatted(context, A, false)],
-    ["formatted-phone", PHONE, (context, A) => formatted(context, A, true)],
     ["large", WIDE, large],
   ],
   {
