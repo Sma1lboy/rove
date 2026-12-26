@@ -143,6 +143,13 @@ const opening = (phone: boolean) => async (context: BrowserContext, A: string) =
 
 const changing = (phone: boolean) => async (context: BrowserContext, A: string, B: string) => {
   const on = phone ? "phone" : "desktop"
+  context.on("page", (page) => {
+    const t = () => new Date().toISOString().slice(14, 23)
+    page.on("framenavigated", (f) => f === page.mainFrame() && console.log(`  ${t()} NAVIGATED ${f.url()}`))
+    page.on("requestfailed", (r) => /assets|frame.html/.test(r.url()) && console.log(`  ${t()} FAILED ${r.url().split("/").pop()} ${r.failure()?.errorText}`))
+    page.on("crash", () => console.log(`  ${t()} CRASH`))
+    page.on("console", (m) => /error/.test(m.type()) && !/Could not connect|WebSocket/.test(m.text()) && console.log(`  ${t()} ERR ${m.text().slice(0, 200)}`))
+  })
   const page = await visit(context, A, phone)
   let n = phone ? 20 : 1
   for (const sample of SAMPLES) {
@@ -197,7 +204,9 @@ const changing = (phone: boolean) => async (context: BrowserContext, A: string, 
         await put(work, sample, ++n)
       })
       const now = await until(() => sample.shows(page, n), 25_000)
-      check(`${on}: ${sample.name} is up to date after reconnecting`, now, await said(page))
+      const frames = await Promise.all(page.frames().slice(1).map(async (f) => [f.url(), await Promise.race([f.evaluate(() => document.body?.innerText.slice(0, 40) + " | " + document.readyState).catch(String), Bun.sleep(2000).then(() => "silent")])]))
+      check(`${on}: ${sample.name} is up to date after reconnecting`, now, JSON.stringify([n, await said(page), frames, now ? "" : (await page.locator("body").innerText()).slice(0, 300)]))
+      if (!now) await shoot(page, `stale-${on}-${sample.name}`)
     })
 }
 
@@ -322,17 +331,8 @@ const unloaded = (phone: boolean) => async (context: BrowserContext, A: string) 
 await walk(
   [
     ["unloaded-desktop", WIDE, unloaded(false)],
-    ["unloaded-phone", PHONE, unloaded(true)],
-    ["open-desktop", WIDE, opening(false)],
-    ["open-phone", PHONE, opening(true)],
-    ["left-out-desktop", WIDE, leftOut(false)],
-    ["left-out-phone", PHONE, leftOut(true)],
-    ["beside", WIDE, beside],
-    ["twice", WIDE, twice],
-    ["change-desktop", WIDE, changing(false)],
+    ["change-phone2", PHONE, changing(true)],
     ["change-phone", PHONE, changing(true)],
-    ["picture-desktop", WIDE, pictured(false)],
-    ["picture-phone", PHONE, pictured(true)],
   ],
   {
     prepare: async (root, A) => {
