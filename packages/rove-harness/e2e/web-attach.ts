@@ -136,6 +136,41 @@ async function clearAttachments(page: Page): Promise<void> {
   }
 }
 
+async function idbPendingCount(page: Page): Promise<number> {
+  return page.evaluate(
+    () =>
+      new Promise<number>((resolve) => {
+        const open = indexedDB.open("rove-attachments")
+        open.onerror = () => resolve(0)
+        open.onsuccess = () => {
+          const db = open.result
+          if (!db.objectStoreNames.contains("pending-files")) {
+            db.close()
+            resolve(0)
+            return
+          }
+          const keys = db.transaction("pending-files", "readonly").objectStore("pending-files").getAllKeys()
+          keys.onsuccess = () => {
+            db.close()
+            resolve(keys.result.filter((key) => !String(key).includes("#")).length)
+          }
+          keys.onerror = () => {
+            db.close()
+            resolve(0)
+          }
+        }
+      }),
+  )
+}
+
+async function waitNoPending(page: Page, ms = 10_000): Promise<boolean> {
+  for (let t = 0; t < ms / 100; t++) {
+    if ((await idbPendingCount(page)) === 0) return true
+    await Bun.sleep(100)
+  }
+  return false
+}
+
 async function stored(home: AwayHome): Promise<readonly string[]> {
   try {
     return (await readdir(join(home.home.home, ".rove", "attachments"))).filter((name) => name.startsWith("attach-"))
@@ -191,6 +226,7 @@ async function walk(name: string, browser: Browser, w: AwayHome, h: Hop, url: st
       await page.locator("[data-attachment-status]").waitFor({ state: "detached", timeout: 20_000 })
       const elapsed = Date.now() - started
       check(`${prefix}: after background and back the upload finishes`, await confirmStored(w, before, sha(three.bytes), "slow/background"), `${elapsed} ms`)
+      check(`${prefix}: the finished upload drops its cached bytes`, await waitNoPending(page))
       await clearAttachments(page)
     }
 
@@ -221,6 +257,25 @@ async function walk(name: string, browser: Browser, w: AwayHome, h: Hop, url: st
       check(`${prefix}: the message goes out once the file is stored`, said.includes(marker))
       check(`${prefix}: the message carries the stored image path`, /images\[0\]: \/\S+attach-/.test(said))
       await confirmStored(w, before, sha(two.bytes), "send waits")
+      check(`${prefix}: the sent upload drops its cached bytes`, await waitNoPending(page))
+    }
+
+    {
+      await faults(page, { slowSendMs: 900 })
+      await attach(page, two.path)
+      await status(page, "uploading").waitFor()
+      let cached = false
+      for (let t = 0; t < 100; t++) {
+        if ((await idbPendingCount(page)) > 0) {
+          cached = true
+          break
+        }
+        await Bun.sleep(100)
+      }
+      check(`${prefix}: an upload keeps its bytes in IndexedDB while it waits`, cached)
+      const remove = page.locator('[data-field="attachments"] button[aria-label="Remove two.png"]')
+      await remove.click()
+      check(`${prefix}: removing an upload deletes its cached bytes right away`, await waitNoPending(page))
     }
 
     {
@@ -317,6 +372,7 @@ async function walk(name: string, browser: Browser, w: AwayHome, h: Hop, url: st
       await retry.click()
       await page.locator("[data-attachment-status]").waitFor({ state: "detached", timeout: 20_000 })
       check(`${prefix}: Retry finishes without picking the file again`, await confirmStored(w, before, sha(two.bytes), "failed retry"))
+      check(`${prefix}: a retried upload drops its cached bytes`, await waitNoPending(page))
       await clearAttachments(page)
     }
 

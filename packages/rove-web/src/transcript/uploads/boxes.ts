@@ -1,10 +1,12 @@
 import type { AppModel } from "../../model.ts"
 import { type Store, createStore } from "../../store.ts"
 import { draftHeld, onDraftHeld } from "../../terminal/composer/term-drafts.ts"
+import { signedOut } from "../../unsent/pages.ts"
 import { attachmentRead } from "../transcript-image-store.ts"
+import { ATTACH, dropFile } from "./file-cache.ts"
 import type { Attachment, Outcome, StoredFile } from "./types.ts"
 
-export const ATTACH = "rove.web.attach."
+export { ATTACH }
 const PENDING = ".pending"
 const THUMB_PX = 112
 
@@ -78,7 +80,7 @@ export function openBox(keepKey?: string): Box {
   const list = createStore<readonly Attachment[]>([...kept, ...pending])
   const waits = new Map<string, Gate>()
   const save = (): void => {
-    if (!keepKey) return
+    if (!keepKey || signedOut()) return
     const all = list.get()
     const held = draftHeld(box)
     const keptNow = held ? [] : all.filter((a) => a.path !== undefined)
@@ -130,11 +132,60 @@ export function openBox(keepKey?: string): Box {
 
 const boxes = new Map<string, Box>()
 
+function hasStoredAttachments(keepKey: string): boolean {
+  try {
+    for (const key of [keepKey, `${keepKey}${PENDING}`]) {
+      const raw: unknown = JSON.parse(sessionStorage.getItem(key) ?? "[]")
+      if (Array.isArray(raw) && raw.length > 0) return true
+    }
+  } catch {}
+  return false
+}
+
 export function boxAt(keepKey: string): Box {
-  const box = boxes.get(keepKey) ?? openBox(keepKey)
+  const held = boxes.get(keepKey)
+  if (held) {
+    if (
+      held.jobs.size === 0 &&
+      held.files.size === 0 &&
+      held.list.get().length === 0 &&
+      hasStoredAttachments(keepKey)
+    ) {
+      const fresh = openBox(keepKey)
+      boxes.set(keepKey, fresh)
+      return fresh
+    }
+    return held
+  }
+  const box = openBox(keepKey)
   boxes.set(keepKey, box)
   return box
 }
+
+export function clearAllBoxes(): void {
+  for (const box of boxes.values()) {
+    for (const [id, job] of box.jobs) {
+      job.controller.abort()
+      job.settle({ ok: false, removed: true })
+      const cached = box.cache.get(id)
+      box.cache.delete(id)
+      if (cached) void cached.finally(() => dropFile(id))
+      else void dropFile(id)
+    }
+    for (const id of box.files.keys()) if (!box.jobs.has(id)) void dropFile(id)
+    for (const gate of box.waits.values()) gate.resolve()
+    box.jobs.clear()
+    box.files.clear()
+    box.errors.clear()
+    box.waits.clear()
+    box.cache.clear()
+    box.list.set([])
+  }
+  boxes.clear()
+}
+
+if (typeof window !== "undefined" && typeof window.addEventListener === "function")
+  window.addEventListener("rove:attachments-cleared", clearAllBoxes)
 
 export function restoreInto(model: AppModel, { list, update }: Box, files: readonly StoredFile[], task?: string): void {
   const fresh = files

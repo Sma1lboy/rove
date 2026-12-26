@@ -13,7 +13,7 @@ import { AttachSheet, AttachTrigger } from "../ui/chat/attach-sheet.tsx"
 import { AttachThumbs } from "../ui/chat/attach-thumbs.tsx"
 import { ATTACH, type Job, boxAt, nextAttachmentId, openBox, restoreInto, thumbOf } from "./uploads/boxes.ts"
 import { storeAttachment } from "./uploads/engine.ts"
-import { UploadCanceled, uploadErrorText } from "./uploads/errors.ts"
+import { UploadCanceled, UploadFailure, canRetryUploadError, uploadErrorReason } from "./uploads/errors.ts"
 import { dropFile, keepFile, takeFile } from "./uploads/file-cache.ts"
 import type { Attachment, Outcome, StoredFile } from "./uploads/types.ts"
 
@@ -112,7 +112,12 @@ export function AttachPicker(props: {
   }
   return (
     <>
-      <AttachTrigger className={props.className} title={props.title} disabled={props.disabled} onClick={open}>
+      <AttachTrigger
+        className={props.className}
+        title={isTouch() ? undefined : props.title}
+        disabled={props.disabled}
+        onClick={open}
+      >
         {props.children}
       </AttachTrigger>
       {sheet && <AttachSheet onFiles={props.onFiles} onClose={() => setSheet(false)} />}
@@ -160,10 +165,9 @@ export function withRefs(prompt: string, attachments: readonly Attachment[]): st
 export const attachBack = (model: AppModel, taskId: string, tabId: string, files: readonly StoredFile[]): void =>
   restoreInto(model, boxAt(`${ATTACH}${draftKey(taskId, tabId)}`), files, taskId)
 
-export function useAttachments(model: AppModel, onError: (message: string) => void, keepKey?: string, task?: string) {
-  const shared = keepKey?.startsWith(ATTACH) ? boxAt(keepKey) : undefined
-  const [own] = useState(() => shared ?? openBox(keepKey))
-  const box = shared ?? own
+export function useAttachments(model: AppModel, keepKey?: string, task?: string) {
+  const [own] = useState(() => (keepKey ? boxAt(keepKey) : openBox()))
+  const box = keepKey ? boxAt(keepKey) : own
   const { list, files, jobs, errors, waits, cache, update, save } = box
   const attachments = useStore(list)
 
@@ -233,11 +237,11 @@ export function useAttachments(model: AppModel, onError: (message: string) => vo
           return
         }
         jobs.delete(id)
-        const reason = uploadErrorText(err, file.name)
-        const failure = new Error(reason)
+        const reason = uploadErrorReason(err)
+        const failure = new UploadFailure(reason)
         errors.set(id, failure)
-        patch(id, (a) => (a.path === undefined ? { ...a, status: "failed", error: reason, canRetry: true } : a))
-        onError(reason)
+        const canRetry = canRetryUploadError(err)
+        patch(id, (a) => (a.path === undefined ? { ...a, status: "failed", error: reason, canRetry } : a))
         settle({ ok: false, error: failure })
       }
     })()
@@ -271,7 +275,7 @@ export function useAttachments(model: AppModel, onError: (message: string) => vo
         try {
           const file = await takeFile(rec.id)
           if (!file) {
-            const reason = t("attach.needReselect", { name: rec.name })
+            const reason = t("attach.needReselect")
             patch(rec.id, (a) =>
               a.path === undefined ? { ...a, status: "failed", error: reason, canRetry: false } : a,
             )
@@ -284,8 +288,8 @@ export function useAttachments(model: AppModel, onError: (message: string) => vo
                 ? {
                     ...a,
                     status: "failed",
-                    error: rec.error ?? t("attach.needReselect", { name: rec.name }),
-                    canRetry: true,
+                    error: rec.error ?? t("attach.needReselect"),
+                    canRetry: rec.canRetry !== false,
                   }
                 : a,
             )
@@ -315,8 +319,7 @@ export function useAttachments(model: AppModel, onError: (message: string) => vo
     for (;;) {
       const now = list.get()
       const failed = now.find((a) => a.status === "failed")
-      if (failed)
-        throw errors.get(failed.id) ?? new Error(failed.error ?? t("attach.error", { name: failed.name, reason: "" }))
+      if (failed) throw errors.get(failed.id) ?? new UploadFailure(failed.error ?? t("attach.reason", { reason: "" }))
       const pending = now.filter((a) => a.path === undefined)
       if (pending.length === 0) return now.filter((a) => a.path !== undefined)
       await Promise.all(
@@ -358,6 +361,7 @@ export function useAttachments(model: AppModel, onError: (message: string) => vo
   const clear = (): void => {
     for (const id of jobs.keys()) finished(id)
     for (const id of files.keys()) forgetFile(id)
+    for (const id of cache.keys()) forgetFile(id)
     for (const gate of waits.values()) gate.resolve()
     jobs.clear()
     files.clear()

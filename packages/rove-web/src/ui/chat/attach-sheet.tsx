@@ -4,7 +4,7 @@ import { t } from "../../i18n/index.ts"
 
 export function AttachTrigger(props: {
   className: string
-  title: string
+  title?: string
   disabled?: boolean
   onClick: () => void
   children: ReactNode

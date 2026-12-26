@@ -345,6 +345,72 @@ describe("a resumable bridge", () => {
     ws.onmessage?.({ data: JSON.stringify({ id: again.id, ok: true, result: { path: "/a/shot.png", kind: "image" } }) })
     expect(await stored).toEqual({ path: "/a/shot.png", kind: "image" })
   })
+
+  for (const code of ["NOT_CONNECTED", "NO_ANSWER"] as const)
+    test(`a ${code} failure keeps waiting past three tries and finishes later`, async () => {
+      const { client, ws } = await resumable()
+      const waiting: boolean[] = []
+      const stored = storeAttachment(
+        client,
+        new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 7])], "shot.png"),
+        undefined,
+        {
+          hooks: { onWaiting: (value) => waiting.push(value) },
+        },
+      )
+      const delays = [500, 1000, 2000, 4000]
+      for (let attempt = 1; attempt <= delays.length; attempt++) {
+        const req = await partOn(ws, attempt)
+        ws.onmessage?.({
+          data: JSON.stringify({ id: req.id, ok: false, error: { code, message: "connection lost" } }),
+        })
+        await tick()
+        expect(ws.sent.filter((s) => s.op === "attachment.part")).toHaveLength(attempt)
+        advance(delays[attempt - 1] ?? 500)
+        await tick()
+      }
+      const final = await partOn(ws, delays.length + 1)
+      ws.onmessage?.({
+        data: JSON.stringify({ id: final.id, ok: true, result: { path: "/a/shot.png", kind: "image" } }),
+      })
+      expect(await stored).toEqual({ path: "/a/shot.png", kind: "image" })
+      expect(waiting).toContain(true)
+    })
+
+  for (const [code, message] of [
+    ["FORBIDDEN", "a guest cannot attachment.part"],
+    ["TASK_NOT_FOUND", "no session T1"],
+    ["INTERNAL", "the file could not be saved"],
+    ["MACHINE_UNREACHABLE", "could not copy the file to laptop: offline"],
+  ] as const)
+    test(`a ${code} failure stops after three tries instead of waiting forever`, async () => {
+      const { client, ws } = await resumable()
+      const waiting: boolean[] = []
+      const stored = storeAttachment(
+        client,
+        new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 8])], "shot.png"),
+        undefined,
+        {
+          hooks: { onWaiting: (value) => waiting.push(value) },
+        },
+      )
+      const outcome = stored.then(
+        () => null,
+        (err: unknown) => err,
+      )
+      for (let attempt = 1; attempt <= 3; attempt++) {
+        const req = await partOn(ws, attempt)
+        ws.onmessage?.({ data: JSON.stringify({ id: req.id, ok: false, error: { code, message } }) })
+        await tick()
+        if (attempt < 3) {
+          advance(attempt === 1 ? 500 : 1000)
+          await tick()
+        }
+      }
+      expect(await outcome).toMatchObject({ code })
+      expect(ws.sent.filter((s) => s.op === "attachment.part")).toHaveLength(3)
+      expect(waiting).not.toContain(true)
+    })
 })
 
 describe("a message sent right before the phone puts the page away", () => {

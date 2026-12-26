@@ -141,7 +141,7 @@ test("the new session form still reads the files a failed start left for it", ()
   const kept = new Map<string, string>()
   const getItem = (key: string) => kept.get(key) ?? null
   Object.assign(globalThis, { sessionStorage: { getItem, setItem: (key: string, v: string) => void kept.set(key, v) } })
-  const Form = () => useAttachments({} as AppModel, () => {}, "form").attachments.map((file) => file.name)
+  const Form = () => useAttachments({} as AppModel, "form").attachments.map((file) => file.name)
   try {
     expect(renderToStaticMarkup(<Form />)).toBe("")
     kept.set("form", JSON.stringify([{ id: "1", name: "shot.png", mime: "image/png", path: "/h/shot.png" }]))

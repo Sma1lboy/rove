@@ -2,10 +2,12 @@ import { sha256 } from "@noble/hashes/sha2.js"
 import { bytesToHex } from "@noble/hashes/utils.js"
 import { BridgeRequestError, type Hello } from "../../bridge.ts"
 import {
+  MAX_OTHER_RETRIES,
   UploadCanceled,
   UploadProblem,
   isChecksumMismatch,
   isLostSession,
+  isNetworkUploadError,
   isTerminalUploadError,
   uploadErrorText,
 } from "./errors.ts"
@@ -68,6 +70,22 @@ function newUploadId(): string {
 
 function throwIfCanceled(signal?: AbortSignal): void {
   if (signal?.aborted) throw new UploadCanceled()
+}
+
+function waitForTimer(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    if (signal?.aborted) return resolve()
+    let settled = false
+    const finish = () => {
+      if (settled) return
+      settled = true
+      cancelLater(timer)
+      signal?.removeEventListener("abort", finish)
+      resolve()
+    }
+    const timer = later(finish, ms)
+    signal?.addEventListener("abort", finish)
+  })
 }
 
 function waitBeforeRetry(client: UploadClient, ms: number, signal?: AbortSignal): Promise<void> {
@@ -141,7 +159,7 @@ async function sendRequest(
     readonly hooks?: UploadHooks
   },
 ): Promise<PartReply> {
-  for (let attempt = 0; ; ) {
+  for (let attempt = 0, otherTries = 0; ; ) {
     throwIfCanceled(session.signal)
     try {
       const res = await client.request<PartReply>(op, args)
@@ -165,10 +183,21 @@ async function sendRequest(
         session.hooks?.onWaiting?.(false)
         throw err
       }
-      const delay = RETRY_MS[Math.min(attempt, RETRY_MS.length - 1)] ?? RETRY_MS[RETRY_MS.length - 1]!
-      attempt++
-      session.hooks?.onWaiting?.(true)
-      await waitBeforeRetry(client, delay, session.signal)
+      if (isNetworkUploadError(err)) {
+        const delay = RETRY_MS[Math.min(attempt, RETRY_MS.length - 1)] ?? RETRY_MS[RETRY_MS.length - 1]!
+        attempt++
+        session.hooks?.onWaiting?.(true)
+        await waitBeforeRetry(client, delay, session.signal)
+        continue
+      }
+      if (otherTries >= MAX_OTHER_RETRIES) {
+        session.hooks?.onWaiting?.(false)
+        throw err
+      }
+      const delay = RETRY_MS[Math.min(otherTries, RETRY_MS.length - 1)] ?? RETRY_MS[RETRY_MS.length - 1]!
+      otherTries++
+      session.hooks?.onWaiting?.(false)
+      await waitForTimer(delay, session.signal)
     }
   }
 }

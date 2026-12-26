@@ -8,6 +8,8 @@ import { AppModel } from "rove-web/src/model.ts"
 import { useStore } from "rove-web/src/store.ts"
 import { TermComposer } from "rove-web/src/terminal/composer/term-composer.tsx"
 import { draftKey, getDraft, restoreDrafts, setDraft } from "rove-web/src/terminal/composer/term-drafts.ts"
+import { useAttachments } from "rove-web/src/transcript/attachments.tsx"
+import { PART_BYTES } from "rove-web/src/transcript/uploads/engine.ts"
 import { dialog, toasts } from "rove-web/src/ui.ts"
 
 vi.hoisted(() => {
@@ -74,17 +76,21 @@ async function mount(model: AppModel, tab: string) {
   await act(async () => root?.render(<TermComposer model={model} taskId="T1" tabId={tab} />))
 }
 
-async function drop(tab: string, file: File) {
+async function dropFiles(tab: string, files: File[]) {
   const form = document.querySelector("form[data-composer]")
   const row = form?.querySelector('[data-tp-part="composer-row"]')
   if (!row) throw new Error("missing composer row")
   await act(async () => {
     row.dispatchEvent(
       Object.assign(new Event("drop", { bubbles: true, cancelable: true }), {
-        dataTransfer: { types: ["Files"], files: [file] },
+        dataTransfer: { types: ["Files"], files },
       }),
     )
   })
+}
+
+async function drop(tab: string, file: File) {
+  await dropFiles(tab, [file])
 }
 
 const buttonByText = (text: string) =>
@@ -127,7 +133,7 @@ test("a file that cannot be saved stays with its reason and Retry works without 
   const tab = "tab-fail"
   await mount(model, tab)
   await drop(tab, new File(["hello"], "shot.txt"))
-  await vi.waitFor(() => expect(document.body.textContent).toContain("this computer is out of disk space"))
+  await vi.waitFor(() => expect(document.body.textContent).toContain("out of disk space"))
   expect(document.querySelectorAll('[data-field="attachments"] li')).toHaveLength(1)
   const retry = buttonByText("Retry")
   if (!retry) throw new Error("missing Retry button")
@@ -229,7 +235,7 @@ test("a kanban card keeps a failed file and inserts the path after Retry", async
       }),
     )
   })
-  await vi.waitFor(() => expect(document.body.textContent).toContain("this computer is out of disk space"))
+  await vi.waitFor(() => expect(document.body.textContent).toContain("out of disk space"))
   const retry = buttonByText("Retry")
   if (!retry) throw new Error("missing Retry button")
   await act(async () => retry.click())
@@ -238,6 +244,155 @@ test("a kanban card keeps a failed file and inserts the path after Retry", async
     const area = document.querySelector("textarea") as HTMLTextAreaElement | null
     expect(area?.value).toContain("files[0]: /h/a/shot.txt")
   })
+})
+
+test("an uploading thumbnail shows its progress without opening it", async () => {
+  const replies: (() => void)[] = []
+  const model = start((op, args) => {
+    if (op !== "attachment.part") return {}
+    return new Promise((resolve) => {
+      replies.push(() => resolve({ upload: args?.upload, bytes: PART_BYTES }))
+    })
+  })
+  model.client.conn.set({ state: "open", hello: { protocol: 1, attachments: { resume: true, sha256: true } } as never, failures: 0 })
+  const tab = "tab-progress"
+  await mount(model, tab)
+  await drop(tab, new File([new Uint8Array(3 * PART_BYTES)], "big.png"))
+  await vi.waitFor(() => expect(replies).toHaveLength(1))
+  await act(async () => replies[0]?.())
+  await vi.waitFor(() => expect(document.body.textContent).toContain("Uploading 33%"))
+  expect(document.querySelector('[data-field="attachments"] li')?.textContent).toContain("33%")
+  await act(async () => buttonByText("Remove big.png")?.click())
+})
+
+for (const [what, error, reason] of [
+  ["wrong type", new BridgeRequestError("BAD_ARGS", "data is not a png file"), "The file doesn't match its type."],
+  ["too large", new BridgeRequestError("TOO_LARGE", "attachment is larger than 500 MB"), "This file is too large."],
+] as const)
+  test(`a ${what} failure is a plain row without Retry and without a toast`, async () => {
+    const model = start((op) => (op === "attachment.put" ? Promise.reject(error) : {}))
+    const tab = `tab-${what.replaceAll(" ", "-")}`
+    await mount(model, tab)
+    await drop(tab, new File(["hello"], "holiday-photo.png"))
+    await vi.waitFor(() => expect(document.body.textContent).toContain(reason))
+    expect(toasts.get()).toEqual([])
+    expect(buttonByText("Retry")).toBeUndefined()
+    expect(buttonByText("Remove")).toBeDefined()
+    const row = document.querySelector('[data-attachment-status] li[data-attachment-state="failed"]')
+    expect(row?.textContent).toContain("holiday-photo.png")
+    expect(row?.textContent).toContain(reason)
+    expect(row?.textContent?.split(reason).length).toBe(2)
+    expect(row?.className).not.toContain("rounded-control")
+    expect(row?.className).not.toContain("border-hairline")
+  })
+
+test("one failed file among several keeps its own row and a long name", async () => {
+  const longName = "family-picnic-at-the-lake-summer-2026-final-version.png"
+  const model = start((op, args) => {
+    if (op !== "attachment.put") return {}
+    if (args?.name === longName) return Promise.reject(new BridgeRequestError("BAD_ARGS", "data is not a png file"))
+    return { path: "/h/a/ok.png", kind: "image" }
+  })
+  const tab = "tab-mixed"
+  await mount(model, tab)
+  await dropFiles(tab, [new File(["long"], longName), new File(["short"], "holiday-photo.png")])
+  await vi.waitFor(() => expect(document.querySelector('[data-attachment-state="failed"]')).not.toBeNull())
+  expect(document.querySelectorAll('[data-field="attachments"] li')).toHaveLength(2)
+  expect(document.querySelectorAll('[data-attachment-status] li')).toHaveLength(1)
+  const failed = document.querySelector('[data-attachment-status] li[data-attachment-state="failed"]')
+  expect(failed?.textContent).toContain(longName)
+  expect(failed?.textContent).toContain("The file doesn't match its type.")
+  expect(toasts.get()).toEqual([])
+})
+
+test("an upload keeps going in its own session when the composer switches or closes", async () => {
+  let started = false
+  let release = () => {}
+  const calls: Record<string, unknown>[] = []
+  const sent: string[] = []
+  const model = start((op, args) => {
+    if (op === "attachment.put") {
+      calls.push(args ?? {})
+      started = true
+      return new Promise((resolve) => {
+        release = () => resolve({ path: "/h/a/from-t1.txt", kind: "file" })
+      })
+    }
+    if (op === "tab.send") {
+      sent.push(String(args?.prompt))
+      return {}
+    }
+    return {}
+  })
+  model.tasks.set({
+    tasks: [
+      { id: "T1", label: "One", branch: "main", repo: "/w/a", kind: "task" },
+      { id: "T2", label: "Two", branch: "main", repo: "/w/a", kind: "task" },
+    ],
+  } as never)
+  root ??= createRoot(container)
+  const show = (taskId: string, tabId: string) =>
+    act(async () => root?.render(<TermComposer key={`${taskId}/${tabId}`} model={model} taskId={taskId} tabId={tabId} />))
+  await show("T1", "tab-1")
+  await drop("tab-1", new File(["hello"], "from-t1.txt"))
+  await vi.waitFor(() => expect(started).toBe(true))
+  await show("T2", "tab-2")
+  expect(document.querySelectorAll('[data-field="attachments"] li')).toHaveLength(0)
+  await act(async () => setDraft(draftKey("T2", "tab-2"), "to t2"))
+  const form2 = document.querySelector("form[data-composer]") as HTMLFormElement
+  await act(async () => form2.requestSubmit())
+  await vi.waitFor(() => expect(sent).toEqual(["to t2"]))
+  await act(async () => root?.render(<div />))
+  expect(calls[0]?.task).toBe("T1")
+  await act(async () => release())
+  await show("T1", "tab-1")
+  await vi.waitFor(() => expect(document.querySelector("[data-attachment-status]")).toBeNull())
+  expect(document.querySelectorAll('[data-field="attachments"] li')).toHaveLength(1)
+  await act(async () => setDraft(draftKey("T1", "tab-1"), "to t1"))
+  const form1 = document.querySelector("form[data-composer]") as HTMLFormElement
+  await act(async () => form1.requestSubmit())
+  await vi.waitFor(() => expect(sent.at(-1)).toBe("to t1\n\nfiles[0]: /h/a/from-t1.txt"))
+})
+
+test("closing and reopening the new-session box keeps its running upload", async () => {
+  let calls = 0
+  let release = () => {}
+  const model = start((op) => {
+    if (op !== "attachment.put") return {}
+    calls++
+    return new Promise((resolve) => {
+      release = () => resolve({ path: "/h/a/keep.txt", kind: "file" })
+    })
+  })
+  let attach: ((files: Iterable<File>) => void) | undefined
+  const Box = () => {
+    const files = useAttachments(model, "rove.web.newSession.attachments")
+    attach = files.attach
+    return (
+      <ul data-field="attachments">
+        {files.attachments.map((a) => (
+          <li key={a.id} data-state={a.status}>
+            {a.name}
+            {a.error ? ` ${a.error}` : ""}
+          </li>
+        ))}
+      </ul>
+    )
+  }
+  root ??= createRoot(container)
+  await act(async () => root?.render(<Box />))
+  await act(async () => attach?.([new File(["hello"], "keep.txt")]))
+  await vi.waitFor(() => expect(calls).toBe(1))
+  await act(async () => root?.render(<div />))
+  await act(async () => root?.render(<Box />))
+  expect(document.querySelector('[data-field="attachments"] li')?.getAttribute("data-state")).toBe("uploading")
+  expect(document.body.textContent).not.toContain("picked again")
+  await act(async () => release())
+  await vi.waitFor(() =>
+    expect(document.querySelector('[data-field="attachments"] li')?.getAttribute("data-state")).toBeNull(),
+  )
+  expect(calls).toBe(1)
+  expect(document.querySelector('[data-field="attachments"] li')?.textContent).toBe("keep.txt")
 })
 
 test("a pending file whose bytes were not kept after reload says it must be picked again", async () => {

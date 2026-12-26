@@ -11,6 +11,7 @@ export function AttachThumbs(props: {
       {...props}
       removeLabel={(name) => t("newSession.removeAttachment", { name })}
       retryLabel={() => t("attach.retry")}
+      removeActionLabel={t("attach.remove")}
     />
   )
 }
