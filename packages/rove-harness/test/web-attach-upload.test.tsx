@@ -288,6 +288,8 @@ for (const [what, error, reason] of [
     expect(row?.textContent?.split(reason).length).toBe(2)
     expect(row?.className).not.toContain("rounded-control")
     expect(row?.className).not.toContain("border-hairline")
+    const mark = document.querySelector('[data-field="attachments"] [role="img"]')
+    expect(mark?.getAttribute("aria-label")).toBe(`holiday-photo.png · ${reason}`)
   })
 
 test("one failed file among several keeps its own row and a long name", async () => {
