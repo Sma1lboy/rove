@@ -7,7 +7,6 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"rove-native/internal/bridge"
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
@@ -50,32 +49,7 @@ func computerName(app *state.App) string {
 	return trimHost(conn.Hello.Host)
 }
 
-func inboxCount(tasks []bridge.TaskRow) int {
-	n := 0
-	for _, t := range tasks {
-		if t.Archived || t.Routine || t.Deleting {
-			continue
-		}
-		if t.RowStatus != nil {
-			switch t.RowStatus.Kind {
-			case "needs-input":
-				n++
-				continue
-			case "attention":
-				if !(t.RowStatus.Reason == "rate_limited" && t.RowStatus.AutoResumes) {
-					n++
-					continue
-				}
-			}
-		}
-		if t.Connector == "bot" && t.BotSaid != nil && t.BotSaid.Fresh && t.RowStatus != nil && t.RowStatus.Kind == "unseen" {
-			n++
-		}
-	}
-	return n
-}
-
-func brandHead(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar]) {
+func brandHead(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar], attention *ui.Signal[[]attentionRow]) {
 	ui.Row().Style(
 		s.Width(s.Fill), s.Height(32), s.Padding(4, 16, 8, 16), s.Gap(8), s.Align(s.Center),
 	).DragWindow().Children(func() {
@@ -89,7 +63,7 @@ func brandHead(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar
 			)
 		}, func() {})
 		ui.Box().Style(s.Grow(1))
-		count := func() int { return inboxCount(app.Tasks.Get()) }
+		count := func() int { return pendingCount(attention.Get(), app.Tasks.Get()) }
 		label := func() string { return fmt.Sprintf(i18n.T("shell.inbox"), count()) }
 		_, inboxPage := reg.Page("inbox")
 		if inboxPage {
@@ -198,9 +172,11 @@ func pageNav(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar])
 		return cur == id
 	}
 	ui.Column().Style(s.Width(s.Fill), s.Padding(0, 8, 8, 8)).Children(func() {
-		navRow(app, "page:new", func() string { return i18n.T("shell.newTask") }, "edit-box", nil, func() {
-			OpenNewSession(app, "")
-		}, "", true)
+		if _, ok := reg.Page("new-session"); ok {
+			navRow(app, "page:new", func() string { return i18n.T("shell.newTask") }, "edit-box", nil, func() {
+				app.Page.Set("new-session")
+			}, "", true)
+		}
 		for _, item := range items {
 			it := item
 			navRow(app, "page:"+it.id, func() string { return it.label }, it.icon, func() bool { return isActive(it.id) }, func() {
