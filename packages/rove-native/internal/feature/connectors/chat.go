@@ -34,11 +34,26 @@ func chatCommand(id string) string {
 	return i18n.T("connectors.chatCommand." + id)
 }
 
-func chatCard(app *state.App, m *model, id string, flash bool) ui.Element {
+func chatCard(app *state.App, m *model, id string, flash bool, example func()) ui.Element {
 	v := m.Chats.Peek()
 	row := chatRow(v.Rows, id)
+	name := chatName(id)
 	return card(app, flash, func() {
-		cardHead(app, chatIcon(id), chatName(id), chatDescription(id))
+		cardHead(app, chatIcon(id), chatName(id), chatDescription(id), func() {
+			if row == nil || !row.Connected {
+				return
+			}
+			moreMenu(app, "chat-more:"+id, func() string {
+				return fill("connectors.moreFor", "name", name)
+			}, func() []menuAction {
+				cur := m.Chats.Peek()
+				return []menuAction{
+					{Label: i18n.T("connectors.disconnect"), Danger: true, Disabled: cur.BusyID != "", Run: func() {
+						m.updateChats(func(c *chatView) { c.DisconnectID = id; c.Error = "" })
+					}},
+				}
+			})
+		})
 		if v.Err != "" {
 			ui.Column().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
 				errorLine(app, v.Err)
@@ -55,9 +70,9 @@ func chatCard(app *state.App, m *model, id string, flash bool) ui.Element {
 		if row == nil {
 			return
 		}
-		name := chatName(id)
 		busy := v.BusyID != ""
 		if !row.Connected {
+			example()
 			command := v.Notice
 			if command == "" {
 				command = chatCommand(id)
@@ -128,12 +143,6 @@ func chatCard(app *state.App, m *model, id string, flash bool) ui.Element {
 		if v.Notice != "" {
 			successLine(app, v.Notice)
 		}
-		ui.Row().Style(s.Wrap(true), s.Gap(8), s.Align(s.Center)).Children(func() {
-			disabled := func() bool { return busy }
-			dangerButton(app, "chat-disconnect:"+id, func() string { return i18n.T("connectors.disconnect") }, disabled, func() {
-				m.updateChats(func(c *chatView) { c.DisconnectID = id; c.Error = "" })
-			})
-		})
 		if v.DisconnectID == id {
 			confirmBlock(app, "chat-disconnect-confirm:"+id,
 				fill("connectors.chatDisconnectBody", "name", name, "command", chatCommand(id)),
@@ -179,17 +188,24 @@ func chatBotsRow(app *state.App, m *model, v chatView, row *chatStatus, name str
 			}
 			bots = append(bots, botChoice{ID: row.BotTaskID, Name: name})
 		}
-		ui.Row().Style(s.Wrap(true), s.Gap(6), s.Align(s.Center)).Children(func() {
-			choiceButton(app, "chat-bot-none:"+row.ID, i18n.T("connectors.chatNoBot"), row.BotTaskID == "", busy, func() {
-				m.chatSetBot(row.ID, "")
-			})
-			for _, bot := range bots {
-				b := bot
-				choiceButton(app, "chat-bot:"+row.ID+":"+b.ID, b.Name, row.BotTaskID == b.ID, busy, func() {
-					m.chatSetBot(row.ID, b.ID)
-				})
+		ids := make([]string, 0, len(bots)+1)
+		ids = append(ids, "")
+		for _, bot := range bots {
+			ids = append(ids, bot.ID)
+		}
+		sel := ui.SelectNamed(m.ChatBotPick, ids, func(value string) string {
+			if value == "" {
+				return i18n.T("connectors.chatNoBot")
 			}
+			for _, bot := range bots {
+				if bot.ID == value {
+					return bot.Name
+				}
+			}
+			return value
 		})
+		sel.Key("chat-bot:" + row.ID).Label(func() string { return i18n.T("connectors.chatAnswers") }).Style(selectStyle(app))
+		sel.Disabled(func() bool { return busy })
 		if row.BotTaskID == "" {
 			warningLine(app, i18n.T("connectors.chatNoBotNote"))
 		}
@@ -217,7 +233,7 @@ func chatBotConfirmBlock(app *state.App, m *model, v chatView, c *chatBotConfirm
 		)
 		confirmBlock(app, "chat-bot-confirm:"+c.ChatID, body, action, busy,
 			func() { m.chatMove(c.ChatID, c.ToTask, c.ToName, c.ChatName, c.Release) },
-			func() { m.BotConfirm.Set(nil) })
+			func() { m.BotConfirm.Set(nil); m.syncChatPick() })
 	})
 }
 

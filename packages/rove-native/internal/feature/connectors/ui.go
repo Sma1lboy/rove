@@ -38,7 +38,47 @@ func card(app *state.App, flash bool, children func()) ui.Element {
 	return ui.Column().Style(cardStyle(app, flash)).Children(children)
 }
 
-func cardHead(app *state.App, iconName string, title, subtitle string) ui.Element {
+type menuAction struct {
+	Label    string
+	Danger   bool
+	Disabled bool
+	Run      func()
+}
+
+func moreMenu(app *state.App, key string, label func() string, items func() []menuAction) ui.Element {
+	hovered := ui.NewSignal(false)
+	el := ui.Box().Style(
+		s.Width(28), s.Height(28), s.Radius(8), s.Align(s.Center), s.Justify(s.Center),
+		s.NoShrink(true), s.Cursor(s.CursorPointer),
+		s.Background(func() s.Color {
+			if hovered.Get() {
+				return app.Palette.Get().Hover
+			}
+			return s.Transparent
+		}),
+	).OnHover(hovered.Set).PopoverMenuButton(func(mu *ui.Menu) {
+		for _, item := range items() {
+			mi := mu.Item(item.Label)
+			if item.Danger {
+				mi.Danger()
+			}
+			if item.Disabled {
+				mi.Disabled(true)
+			}
+			if item.Run != nil {
+				mi.OnClick(item.Run)
+			}
+		}
+	}).Key(key).Role(ui.RoleButton).Label(label).Tooltip(label).Children(func() {
+		icons.Icon("dots").Style(
+			s.Width(16), s.Height(16),
+			s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+		)
+	})
+	return el
+}
+
+func cardHead(app *state.App, iconName string, title, subtitle string, extra ...func()) ui.Element {
 	sz := typeScale(app)
 	return ui.Row().Style(s.Width(s.Fill), s.Gap(12), s.Align(s.Start)).Children(func() {
 		ui.Box().Style(
@@ -63,6 +103,9 @@ func cardHead(app *state.App, iconName string, title, subtitle string) ui.Elemen
 				)
 			}
 		})
+		for _, more := range extra {
+			more()
+		}
 	})
 }
 
@@ -252,6 +295,25 @@ func iconButton(app *state.App, key string, iconName string, label func() string
 		el.Disabled(disabled)
 	}
 	return el
+}
+
+func selectStyle(app *state.App) s.Attr {
+	return s.Of(
+		s.Height(30), s.Padding(0, 10), s.Radius(8), s.FontSize(typeScale(app).Body), s.MinWidth(120),
+		s.Background(func() s.Color { return app.Palette.Get().Inset }),
+		s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+		s.BorderWidth(1),
+		s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
+		s.Hover(s.Background(s.Palette.SurfaceHover)),
+	)
+}
+
+func dialogPanelStyle(app *state.App, width float32) s.Attr {
+	return s.Of(
+		s.Width(width), s.MaxWidth(s.Percent(94)), s.Padding(20), s.Gap(14), s.Radius(12),
+		s.Background(func() s.Color { return app.Palette.Get().Sidebar }),
+		s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
+	)
 }
 
 func textInputStyle(app *state.App) s.Attr {
