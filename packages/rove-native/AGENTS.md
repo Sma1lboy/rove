@@ -12,6 +12,18 @@ Electron app); it never touches the daemon socket or another repo package.
 - `internal/theme/`: rove palettes -> `ui.Theme` and `markdown.Theme`.
 - `internal/i18n/`: `T("ns.key")` / `Peek`; each feature registers its own zh/en catalog with `i18n.Register("ns", zh, en)` in its own `i18n.go`. Keys must start with `ns.`. `shell` owns `app.*` and `conn.*`.
 - `internal/icons/`: shared Tabler SVG icons named like rove-web's `ICONS` (`icons.Icon("settings")`).
+- `internal/avatar/`: shared bot plush avatar (bloub geometry/faces, MyGo `Draw` + `Painter`, `LICENSE.bloub`). Use it for bot faces in lists, detail pages and the sidebar. Minimal use:
+  ```go
+  avatar.View(avatar.Props{
+      Repo: task.Repo,        // seeds the shape/colour when Look is empty
+      Look: m.Look(task.ID),  // from bots.avatar / bots.lookSet; zero uses Repo seed
+      Pose: avatar.Working,   // Idle | Working | Waiting | Done | Failed | Asleep
+      Size: 32,
+      Ring: app.Palette.Peek().Paper,
+      Still: true,            // lists: paint once, no frames
+  })
+  ```
+  Idle/asleep/reduced-motion avatars schedule no frames; Working/Done/Failed/Waiting only repaint while animating and stop when out of view. Set `Lively: true` (and `Follow: true` for pointer gaze) only on a single detail-page hero, not in lists. `avatar.FreeLook(worn)` picks an unused shape/colour for a new bot; `avatar.LookPicker(pal, repo, look, onChange)` edits shape and colour.
 - `internal/feature/`: the registry (pages, sidebar, panels, tools, composer seams, commands); it imports no feature.
 - `internal/feature/<name>/`: one directory per feature; imports shared packages only, never another feature (`features_test.go`). `chat`, `sessions`, `toolcard`, `composer` today.
 - `internal/features/features.go`: the one registration point; each feature exports `Register(r *feature.Registry)`.
@@ -61,6 +73,8 @@ Give interactive elements stable `.Key("...")` values for automation. Add string
 ## Colors and text
 
 - MyGo controls and Markdown use `s.Palette.*`; rove slots use `app.Palette.Get().*` in a binding. Never write a hex value in a feature.
+- Read `app.Palette.Get()` inside the page's outer `ui.Dynamic` (or a binding) so a theme switch repaints static colours; never cache it in a package variable.
+- Page `Title` closures are called by the sidebar outside a binding: use `i18n.Peek`, not `i18n.T`, in `feature.Page.Title`. Other view-creation strings are `i18n.Peek` too, unless read inside a `ui.Text(func() string { ... })` or other binding.
 
 ## Checks
 

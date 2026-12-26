@@ -115,6 +115,15 @@ func controlAttrs(app *state.App, height, padX float32) []s.Attr {
 	}
 }
 
+// controlButtonAttrs is the toolbar's picker/toggle control: a neutral
+// control with an inline chevron.
+func controlButtonAttrs(app *state.App, padX float32) []s.Attr {
+	return append(controlAttrs(app, 32, padX),
+		s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(6),
+		s.Cursor(s.CursorPointer),
+	)
+}
+
 // neutralButton is rove-web's Button, neutral tone: control fill, line
 // border, 12px medium sans. large is size lg (32px high, 16px sides).
 func neutralButton(app *state.App, label func() string, key string, onclick func(), large bool) ui.Element {

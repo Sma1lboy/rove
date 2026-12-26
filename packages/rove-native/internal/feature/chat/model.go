@@ -144,6 +144,8 @@ type Model struct {
 	sessions  map[string]*session
 	taskID    string
 	nextCount int
+	statePath string
+	restored  persistedChat
 
 	Entries      *ui.Signal[[]*Entry]
 	Status       *ui.Signal[Status]
@@ -198,6 +200,8 @@ func New(app *state.App) *Model {
 		themeGen:     ui.NewSignal(0),
 		subBackoff:   []time.Duration{500 * time.Millisecond, time.Second, 2 * time.Second, 4 * time.Second, 8 * time.Second},
 	}
+	m.statePath = chatStatePath(app)
+	m.restored = loadPersistedChat(m.statePath)
 	m.md.CodeBlock = m.codeBlock
 	m.setMarkdownTheme()
 	app.Client.On("transcript.update", func(raw json.RawMessage) {
@@ -317,7 +321,11 @@ func (m *Model) session(id string) *session {
 			transcript: NewTranscript(),
 			byIndex:    map[int]*Entry{},
 		}
+		m.restoreSessionState(s)
 		m.sessions[id] = s
+		if len(s.pending) > 0 {
+			m.rebuild(s)
+		}
 	}
 	return s
 }
@@ -409,6 +417,7 @@ func (m *Model) saveDraft() {
 	if s != nil {
 		s.draft = m.Draft.Peek()
 	}
+	m.persistChat()
 }
 
 func (m *Model) Select(id string) {
@@ -580,7 +589,9 @@ func (m *Model) applyReadTo(s *session, read bridge.TranscriptRead) {
 			p.afterIndex = maxIndex
 		}
 	}
-	m.reconcilePending(s)
+	if m.reconcilePending(s) {
+		m.persistChat()
+	}
 	m.rebuild(s)
 	m.publish(s)
 	m.subscribe(s)
@@ -1062,7 +1073,9 @@ func (m *Model) applyUpdate(ev bridge.TranscriptUpdate) {
 			s.status = StatusEmpty
 			s.loaded = true
 		}
-		m.reconcilePending(s)
+		if m.reconcilePending(s) {
+			m.persistChat()
+		}
 		for _, e := range s.byIndex {
 			e.Done.Set(true)
 		}
@@ -1084,7 +1097,9 @@ func (m *Model) applyUpdate(ev bridge.TranscriptUpdate) {
 		}
 		s.loaded = true
 		s.errMsg = ""
-		m.reconcilePending(s)
+		if m.reconcilePending(s) {
+			m.persistChat()
+		}
 		m.rebuild(s)
 		m.publish(s)
 	}
@@ -1187,9 +1202,9 @@ func (m *Model) stopSettle(s *session) {
 	}
 }
 
-func (m *Model) reconcilePending(s *session) {
+func (m *Model) reconcilePending(s *session) bool {
 	if len(s.pending) == 0 {
-		return
+		return false
 	}
 	msgs := s.transcript.UserMessagesAfter(-1)
 	used := map[int]bool{}
@@ -1221,7 +1236,9 @@ func (m *Model) reconcilePending(s *session) {
 		}
 		keep = append(keep, p)
 	}
+	changed := len(keep) != len(s.pending)
 	s.pending = keep
+	return changed
 }
 
 func promptWithFiles(text string, attachments []feature.Attachment) string {
@@ -1309,6 +1326,7 @@ func (m *Model) send(queued bool) {
 	s.pending = append(s.pending, p)
 	m.rebuild(s)
 	m.publish(s)
+	m.persistChat()
 	if !m.app.IsOpen() {
 		m.finishSend(s, p, text, prompt, once, attachments, bridge.SendReply{}, &bridge.APIError{Code: "NOT_CONNECTED", Message: i18n.T("chat.offline")})
 		return
@@ -1364,6 +1382,7 @@ func (m *Model) RetryUnsent(key string) {
 		p.Reason = i18n.T("chat.offline")
 		p.Unsent.Set(UnsentState{Failed: true, Uncertain: p.Uncertain, Reason: p.Reason})
 		m.publish(s)
+		m.persistChat()
 		return
 	}
 	text := p.Text.Peek()
@@ -1388,6 +1407,7 @@ func (m *Model) RetryUnsent(key string) {
 	s.sending = true
 	m.rebuild(s)
 	m.publish(s)
+	m.persistChat()
 	m.launchSend(s, p, text, prompt, once, attachments)
 }
 
@@ -1430,6 +1450,7 @@ func (m *Model) EditUnsent(key string) {
 	m.mergeAttachments(s, p.Attachments)
 	m.rebuild(s)
 	m.publish(s)
+	m.persistChat()
 }
 
 func (m *Model) RemoveUnsent(key string) {
@@ -1454,6 +1475,7 @@ func (m *Model) RemoveUnsent(key string) {
 	}
 	m.rebuild(s)
 	m.publish(s)
+	m.persistChat()
 }
 
 func restoreDraft(live, text string) string {
@@ -1528,6 +1550,7 @@ func (m *Model) finishSend(s *session, p *Entry, text, prompt, once string, atta
 			m.rebuild(s)
 		}
 		m.publish(s)
+		m.persistChat()
 		return
 	}
 	idx := -1
@@ -1551,6 +1574,7 @@ func (m *Model) finishSend(s *session, p *Entry, text, prompt, once string, atta
 		m.restoreFailedDraft(s, text, attachments)
 		m.rebuild(s)
 		m.publish(s)
+		m.persistChat()
 		return
 	}
 	uncertain := err != nil && uncertainSendError(err)
@@ -1561,6 +1585,8 @@ func (m *Model) finishSend(s *session, p *Entry, text, prompt, once string, atta
 		reason = reply.Reason
 		if reason == "" {
 			reason = i18n.T("chat.notArrived")
+		} else {
+			reason = fmt.Sprintf(i18n.T("chat.notSent"), reason)
 		}
 	}
 	nextOnce := ""
@@ -1581,6 +1607,7 @@ func (m *Model) finishSend(s *session, p *Entry, text, prompt, once string, atta
 	p.Unsent.Set(UnsentState{Failed: true, Uncertain: uncertain, Reason: reason})
 	m.rebuild(s)
 	m.publish(s)
+	m.persistChat()
 }
 
 func sendErrorReason(err error) string {
@@ -1599,7 +1626,7 @@ func sendErrorReason(err error) string {
 			return i18n.T("chat.questionChanged")
 		}
 	}
-	return errorText(err)
+	return i18n.T("chat.notArrived")
 }
 
 func (m *Model) sessionTitle(id string) string {
@@ -1666,6 +1693,7 @@ func (m *Model) SetDraft(text string) {
 		s.draft = text
 	}
 	m.Draft.Set(text)
+	m.persistChat()
 }
 
 func (m *Model) InsertText(text string) {
@@ -1702,6 +1730,7 @@ func (m *Model) addAttachmentTo(s *session, a feature.Attachment) {
 	if m.taskID == s.id {
 		m.Attachments.Set(append([]feature.Attachment(nil), s.attachments...))
 	}
+	m.persistChat()
 }
 
 func (m *Model) RemoveAttachment(id string) {
@@ -1735,6 +1764,7 @@ func (m *Model) removeAttachmentsFrom(s *session, ids []string) {
 	if m.taskID == s.id {
 		m.Attachments.Set(append([]feature.Attachment(nil), s.attachments...))
 	}
+	m.persistChat()
 }
 
 func (m *Model) ClearAttachments() {
@@ -1746,6 +1776,7 @@ func (m *Model) ClearAttachments() {
 	if m.taskID == s.id {
 		m.Attachments.Set(nil)
 	}
+	m.persistChat()
 }
 
 func (m *Model) SetDraftFor(taskID, text string) {
@@ -1757,6 +1788,7 @@ func (m *Model) SetDraftFor(taskID, text string) {
 	if m.taskID == s.id {
 		m.Draft.Set(text)
 	}
+	m.persistChat()
 }
 
 func (m *Model) DraftFor(taskID string) string {

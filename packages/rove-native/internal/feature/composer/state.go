@@ -129,9 +129,10 @@ type composerState struct {
 	afterUpload map[string]string
 	seq         atomic.Uint64
 
-	stopping *ui.Signal[bool]
-	stopWait time.Duration
-	stopSeq  int
+	stopping     *ui.Signal[bool]
+	stoppingTask string
+	stopWait     time.Duration
+	stopSeq      int
 
 	contextSig  *ui.Signal[*contextMeter]
 	contextOpen *ui.Signal[bool]
@@ -344,6 +345,7 @@ func (s *composerState) bind(h feature.ComposerHandle) {
 		if prev == (statusKey{}) || v == prev {
 			return
 		}
+		s.reconcileStopping()
 		if id := s.app.Selected.Peek(); id != "" {
 			s.fetchQueue(id)
 			s.fetchContext(id)
@@ -394,7 +396,12 @@ func (s *composerState) selectTask(id string) {
 	s.modeWant.Set("")
 	s.modeWantSeq++
 	s.liveSig.Set(liveInfo{})
-	s.cancelVoice()
+	s.cancelVoiceRecording()
+	if s.stopping.Peek() && s.stoppingTask != "" && s.stoppingTask != id {
+		s.stoppingTask = ""
+		s.stopping.Set(false)
+		s.stopSeq++
+	}
 	s.pendingSig.Set(slices.Clone(s.pending[id]))
 	if id == "" {
 		s.modelSig.Set(sessionModelInfo{})
@@ -546,7 +553,34 @@ func taskRunning(t bridge.TaskRow) bool {
 
 func turnRunning(app *state.App) bool {
 	t, ok := app.SelectedTask()
-	return ok && taskRunning(t)
+	if !ok {
+		return false
+	}
+	if taskRunning(t) {
+		return true
+	}
+	s := stateOf(app)
+	return s.taskID == t.ID && s.liveSig.Get().Working
+}
+
+func (sc *composerState) liveWorkingFor(taskID string) bool {
+	return sc.taskID == taskID && sc.liveSig.Peek().Working
+}
+
+func (sc *composerState) taskLiveRunning(taskID string) bool {
+	return taskRunningByID(sc.app, taskID) || sc.liveWorkingFor(taskID)
+}
+
+func (sc *composerState) reconcileStopping() {
+	if !sc.stopping.Peek() {
+		return
+	}
+	id := sc.stoppingTask
+	if id == "" || !sc.taskLiveRunning(id) {
+		sc.stoppingTask = ""
+		sc.stopping.Set(false)
+		sc.stopSeq++
+	}
 }
 
 func taskRunningByID(app *state.App, id string) bool {

@@ -32,7 +32,9 @@ func historyOf(messages ...bridge.RawMessage) bridge.TranscriptRead {
 }
 
 func testApp() *state.App {
-	return state.New(bridge.Config{URL: "ws://127.0.0.1:1/ws"}, "")
+	app := state.New(bridge.Config{URL: "ws://127.0.0.1:1/ws"}, "")
+	app.StateDir = ""
+	return app
 }
 
 func TestTranscriptMergeStreamingAndTools(t *testing.T) {

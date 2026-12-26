@@ -541,3 +541,50 @@ func TestQueueEditKeepsCurrentDraftWhenSwitched(t *testing.T) {
 		t.Fatalf("current draft = %q", h.drafts["t2"])
 	}
 }
+
+func TestStopIgnoresRepeatWhileStopping(t *testing.T) {
+	fb := &fakeBridge{handler: func(op string, args map[string]any) (any, error) {
+		if reply, ok := baseOps(op, args, nil); ok {
+			return reply, nil
+		}
+		return map[string]any{}, nil
+	}}
+	h := newHarness(t, fb)
+	app := h.app
+	app.Conn.Set(state.Conn{Status: state.Open})
+	app.Tasks.Set([]bridge.TaskRow{{ID: "t1", Title: "One", RowStatus: &bridge.RowStatus{Kind: "running"}}})
+	app.Selected.Set("t1")
+	h.tt.Frame()
+	h.sc.onToast = func(string, string) {}
+	h.sc.stopWait = 40 * time.Millisecond
+	h.sc.stop(h.handle)
+	h.sc.stop(h.handle)
+	h.waitFor(func() bool { return len(fb.calls("tab.interrupt")) >= 1 })
+	if got := len(fb.calls("tab.interrupt")); got != 1 {
+		t.Fatalf("interrupt calls = %d want 1", got)
+	}
+	h.waitFor(func() bool { return !h.sc.stopping.Peek() })
+}
+
+func TestLiveWorkingCountsAsRunning(t *testing.T) {
+	fb := &fakeBridge{handler: func(op string, args map[string]any) (any, error) {
+		if reply, ok := baseOps(op, args, nil); ok {
+			return reply, nil
+		}
+		return map[string]any{}, nil
+	}}
+	h := newHarness(t, fb)
+	app := h.app
+	app.Conn.Set(state.Conn{Status: state.Open})
+	app.Tasks.Set([]bridge.TaskRow{{ID: "t1", Title: "One", Activity: &bridge.Activity{State: "idle"}}})
+	app.Selected.Set("t1")
+	h.tt.Frame()
+	h.sc.liveSig.Set(liveInfo{Loaded: true, Present: true, Mode: "default", Working: true})
+	if !turnRunning(app) {
+		t.Fatal("live.working did not count as running")
+	}
+	h.sc.liveSig.Set(liveInfo{Loaded: true, Present: true, Mode: "default"})
+	if turnRunning(app) {
+		t.Fatal("idle live session reported as running")
+	}
+}
