@@ -100,18 +100,23 @@ describe("renameTaskFlow", () => {
     expect(reload).not.toHaveBeenCalled()
   })
 
-  test("RPC failure surfaces a toast and skips reload", async () => {
-    const tasks = [makeTask({ id: "t1" })]
+  test("RPC failure keeps the typed title and shows the reason in the dialog", async () => {
+    const tasks = [makeTask({ id: "t1", title: "old title" })]
     const orch = makeOrch({
       setTitle: vi.fn(async () => {
         throw new Error("boom")
       }),
     })
-    const { ctx, notifyError, reload } = makeCtx({ tasks, orch, promptTextResult: "new title" })
+    const { ctx, promptText, notifyError, reload } = makeCtx({ tasks, orch, promptTextResult: "new title" })
+    promptText.mockResolvedValueOnce("new title").mockResolvedValueOnce(undefined)
 
     await renameTaskFlow(ctx, "t1")
 
-    expect(notifyError).toHaveBeenCalledWith("Couldn't rename the session: boom")
+    expect(promptText.mock.calls).toEqual([
+      ["old title"],
+      ["new title", { error: "Couldn't rename the session: boom" }],
+    ])
+    expect(notifyError).not.toHaveBeenCalled()
     expect(reload).not.toHaveBeenCalled()
   })
 
@@ -151,18 +156,30 @@ describe("renameBranchFlow", () => {
     expect(reload).not.toHaveBeenCalled()
   })
 
-  test("RPC failure surfaces a toast and skips reload", async () => {
-    const tasks = [makeTask({ id: "t1" })]
+  test("RPC failure keeps the typed branch and shows the reason in the dialog", async () => {
+    const tasks = [makeTask({ id: "t1", branch: "rove/t1" })]
     const orch = makeOrch({
       setBranch: vi.fn(async () => {
         throw new Error("bad branch name")
       }),
     })
-    const { ctx, notifyError, reload } = makeCtx({ tasks, orch, promptTextResult: "bad name" })
+    const { ctx, promptText, notifyError, reload } = makeCtx({ tasks, orch, promptTextResult: "bad name" })
+    promptText.mockResolvedValueOnce("bad name").mockResolvedValueOnce(undefined)
 
     await renameBranchFlow(ctx, "t1")
 
-    expect(notifyError).toHaveBeenCalledWith("Couldn't rename the branch: bad branch name")
+    expect(promptText.mock.calls).toEqual([
+      ["rove/t1", { dialogTitle: "Rename branch", fieldLabel: "branch" }],
+      [
+        "bad name",
+        {
+          dialogTitle: "Rename branch",
+          fieldLabel: "branch",
+          error: "Couldn't rename the branch: bad branch name",
+        },
+      ],
+    ])
+    expect(notifyError).not.toHaveBeenCalled()
     expect(reload).not.toHaveBeenCalled()
   })
 })

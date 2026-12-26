@@ -34,6 +34,7 @@ export interface ChildrenPrompt {
 export interface TextPromptOpts {
   readonly dialogTitle?: string
   readonly fieldLabel?: string
+  readonly error?: string
 }
 
 interface EnginePickOpts {
@@ -80,33 +81,44 @@ export { deleteTaskFlow, finishDeletedTaskFlow, forgetProjectFlow } from "./task
 
 export async function renameTaskFlow(ctx: TaskActionContext, taskId: string): Promise<void> {
   const task = ctx.tasks().find((t) => t.id === taskId)
-  if (!task) return
-  const next = await ctx.promptText(task.title)
-  if (!next || !ctx.orch) return
-  try {
-    await ctx.orch.setTitle(taskId, next)
-  } catch (err) {
-    ctx.logger.error(`${ctx.logPrefix} task.rename failed:`, err)
-    ctx.notifyError?.(failedText(err, errorWithHint(err), (error) => t("tasks.toast.renameFailed", { error })))
-    return
+  if (!task || !ctx.orch) return
+  let draft = task.title
+  let error: string | undefined
+  for (;;) {
+    const next = error ? await ctx.promptText(draft, { error }) : await ctx.promptText(draft)
+    if (!next) return
+    try {
+      await ctx.orch.setTitle(taskId, next)
+      break
+    } catch (err) {
+      ctx.logger.error(`${ctx.logPrefix} task.rename failed:`, err)
+      draft = next
+      error = failedText(err, errorWithHint(err), (error) => t("tasks.toast.renameFailed", { error }))
+    }
   }
   await ctx.reload?.()
 }
 
 export async function renameBranchFlow(ctx: TaskActionContext, taskId: string): Promise<void> {
   const task = ctx.tasks().find((t) => t.id === taskId)
-  if (!task) return
-  const next = await ctx.promptText(task.branch, {
-    dialogTitle: t("tasks.renameBranch.title"),
-    fieldLabel: t("tasks.renameBranch.fieldLabel"),
-  })
-  if (!next || !ctx.orch) return
-  try {
-    await ctx.orch.setBranch(taskId, next)
-  } catch (err) {
-    ctx.logger.error(`${ctx.logPrefix} task.setBranch failed:`, err)
-    ctx.notifyError?.(t("tasks.toast.renameBranchFailed", { branch: task.branch, error: errorMessage(err) }))
-    return
+  if (!task || !ctx.orch) return
+  let draft = task.branch
+  let error: string | undefined
+  for (;;) {
+    const next = await ctx.promptText(draft, {
+      dialogTitle: t("tasks.renameBranch.title"),
+      fieldLabel: t("tasks.renameBranch.fieldLabel"),
+      ...(error ? { error } : {}),
+    })
+    if (!next) return
+    try {
+      await ctx.orch.setBranch(taskId, next)
+      break
+    } catch (err) {
+      ctx.logger.error(`${ctx.logPrefix} task.setBranch failed:`, err)
+      draft = next
+      error = t("tasks.toast.renameBranchFailed", { branch: task.branch, error: errorMessage(err) })
+    }
   }
   await ctx.reload?.()
 }

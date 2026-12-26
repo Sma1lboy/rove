@@ -11,7 +11,7 @@ import { PickerList } from "./new-task-dialog/picker-list"
 
 export type EngineProfilesPick = { readonly add: true } | { readonly remove: string }
 
-function EngineProfilesDialogView(props: {
+export function EngineProfilesDialogView(props: {
   engineName: string
   profiles: readonly { readonly name: string; readonly description?: string }[]
   onSubmit: (pick: EngineProfilesPick) => void
@@ -62,7 +62,9 @@ function EngineProfilesDialogView(props: {
         onPick={(i) => (i === total - 1 ? commit({ add: true }) : setCursor(i))}
         paddingBottom={1}
       />
-      <DialogFooter>{t("settings.engines.profiles.footer")}</DialogFooter>
+      <DialogFooter>
+        {t(cursor === total - 1 ? "settings.engines.profiles.footerAdd" : "settings.engines.profiles.footerRemove")}
+      </DialogFooter>
     </box>
   )
 }
