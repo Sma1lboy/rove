@@ -33,10 +33,16 @@ func hintOrNil(hintKey string) func() string {
 	return tr(hintKey)
 }
 
-func settingRow(app *state.App, id string, label func() string, hint func() string, control func()) {
-	ui.Row().Style(
+func settingRow(app *state.App, id string, label func() string, hint func() string, control func()) ui.Element {
+	row := ui.Row().Style(
 		s.Width(s.Fill), s.MinHeight(52), s.Padding(10, 14), s.Gap(16),
 		s.Align(s.Center), s.Justify(s.SpaceBetween),
+		s.Background(func() s.Color {
+			if m := modelOf(app); m != nil && m.highlight.Get() == id {
+				return app.Palette.Get().AccentSoft
+			}
+			return s.Transparent
+		}),
 	).Key("setting:" + id).Children(func() {
 		ui.Column().Style(s.Grow(1), s.MinWidth(140), s.Gap(2)).Children(func() {
 			ui.Text(label).Style(
@@ -56,14 +62,16 @@ func settingRow(app *state.App, id string, label func() string, hint func() stri
 			ui.Row().Style(s.Align(s.Center), s.Gap(6), s.Shrink(0), s.Justify(s.End)).Children(control)
 		}
 	})
+	registerRowRef(app, id, &row)
+	return row
 }
 
-func settingGroup(app *state.App, titleKey string, rows ...func()) {
-	settingGroupFoot(app, titleKey, nil, rows...)
+func settingGroup(app *state.App, titleKey string, rows ...func()) ui.Element {
+	return settingGroupFoot(app, titleKey, nil, rows...)
 }
 
-func settingGroupFoot(app *state.App, titleKey string, foot func() string, rows ...func()) {
-	ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
+func settingGroupFoot(app *state.App, titleKey string, foot func() string, rows ...func()) ui.Element {
+	return ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
 		if titleKey != "" {
 			ui.Text(tr(titleKey)).Style(
 				s.FontSize(12), s.FontWeight(s.Medium), s.PaddingLeft(14), s.PaddingBottom(2),
@@ -374,7 +382,15 @@ func (m *model) textRow(app *state.App, id, labelKey, hintKey, prefKey string, p
 }
 
 func settingStackRow(app *state.App, id string, label func() string, hint func() string, body func()) {
-	ui.Column().Style(s.Width(s.Fill), s.Padding(12, 14), s.Gap(10)).Key("setting:" + id).Children(func() {
+	row := ui.Column().Style(
+		s.Width(s.Fill), s.Padding(12, 14), s.Gap(10),
+		s.Background(func() s.Color {
+			if m := modelOf(app); m != nil && m.highlight.Get() == id {
+				return app.Palette.Get().AccentSoft
+			}
+			return s.Transparent
+		}),
+	).Key("setting:" + id).Children(func() {
 		ui.Column().Style(s.Width(s.Fill), s.Gap(2)).Children(func() {
 			ui.Text(label).Style(
 				s.FontSize(13), s.FontWeight(s.Medium),
@@ -391,6 +407,7 @@ func settingStackRow(app *state.App, id string, label func() string, hint func()
 		})
 		body()
 	})
+	registerRowRef(app, id, &row)
 }
 
 func (m *model) enumToggleRow(app *state.App, id, labelKey, hintKey, prefKey, onValue, offValue, fallback string) {

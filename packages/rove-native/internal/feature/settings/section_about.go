@@ -25,7 +25,9 @@ func init() {
 func aboutSearch() []searchRow {
 	return []searchRow{
 		{id: "about.daemon", labelKey: "settings.about.daemon", keywords: "daemon version about 守护进程 版本 关于"},
-		{id: "about.updates", labelKey: "settings.about.updates", keywords: "updates channel release 更新 渠道"},
+		{id: "about.updateChannel", labelKey: "settings.about.updateChannel", hintKey: "settings.about.updates", keywords: "updates channel release 更新 渠道"},
+		{id: "about.updateNotify", labelKey: "settings.about.updateNotify", keywords: "updates notify 更新 通知"},
+		{id: "about.updateCheck", labelKey: "settings.about.check", keywords: "check updates 检查 更新"},
 		{id: "about.signIn", labelKey: "settings.about.signIn", keywords: "sign in password token access 登录 密码"},
 	}
 }
@@ -110,11 +112,11 @@ func (st *aboutState) setAuth(mode, password string) {
 			}
 			if reply.Token != nil && *reply.Token != "" {
 				if st.ctx != nil {
-					st.ctx.AddToast(ui.Toast{Title: i18n.T("settings.about.tokenReturned")})
+					st.ctx.AddToast(ui.Toast{Title: i18n.Peek("settings.about.tokenReturned")})
 				}
 			} else if password != "" {
 				if st.ctx != nil {
-					st.ctx.AddToast(ui.Toast{Title: i18n.T("settings.about.passwordSaved")})
+					st.ctx.AddToast(ui.Toast{Title: i18n.Peek("settings.about.passwordSaved")})
 				}
 			}
 			st.password.Set("")
@@ -147,12 +149,12 @@ func (st *aboutState) checkUpdates(m *model) {
 		st.daemon.app.Post(func() {
 			st.checking.Set(false)
 			if err != nil {
-				st.checkMsg.Set(tf("settings.about.checkFailed", "error", errorText(err)))
+				st.checkMsg.Set(tfp("settings.about.checkFailed", "error", errorText(err)))
 				st.checkTone.Set("error")
 				return
 			}
 			if reply.Info == nil {
-				st.checkMsg.Set(tf("settings.about.checkFailed", "error", i18n.T("settings.about.daemonUnknown")))
+				st.checkMsg.Set(tfp("settings.about.checkFailed", "error", i18n.Peek("settings.about.daemonUnknown")))
 				st.checkTone.Set("error")
 				return
 			}
@@ -161,7 +163,7 @@ func (st *aboutState) checkUpdates(m *model) {
 				if cur == "" {
 					cur = reply.Current
 				}
-				st.checkMsg.Set(tf("settings.about.updateAvailable", "current", cur, "latest", reply.Info.Latest))
+				st.checkMsg.Set(tfp("settings.about.updateAvailable", "current", cur, "latest", reply.Info.Latest))
 				st.checkTone.Set("warn")
 				return
 			}
@@ -169,7 +171,7 @@ func (st *aboutState) checkUpdates(m *model) {
 			if reply.Info.Current != "" {
 				cur = reply.Info.Current
 			}
-			st.checkMsg.Set(tf("settings.about.upToDate", "version", cur))
+			st.checkMsg.Set(tfp("settings.about.upToDate", "version", cur))
 			st.checkTone.Set("ok")
 		})
 	}()

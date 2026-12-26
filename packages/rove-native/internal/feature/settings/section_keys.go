@@ -13,10 +13,11 @@ import (
 
 func init() {
 	registerSection(sectionDef{
-		id:     "keys",
-		icon:   "keyboard",
-		view:   keysView,
-		search: keysSearch,
+		id:          "keys",
+		icon:        "keyboard",
+		view:        keysView,
+		search:      keysSearch,
+		searchModel: keysSearchModel,
 	})
 }
 
@@ -25,8 +26,33 @@ func keysSearch() []searchRow {
 		{id: "keys.tapPresentation", labelKey: "settings.keys.tapPresentation", hintKey: "settings.keys.tapPresentationHint", keywords: "prefix tap keybindings 前缀 快捷键"},
 		{id: "keys.prefix", labelKey: "settings.keys.prefixTitle", hintKey: "settings.keys.prefixHint", keywords: "prefix key chord keybindings 前缀键 快捷键"},
 		{id: "keys.overrides", labelKey: "settings.keys.overrides", keywords: "keybindings shortcuts chords rebind 快捷键 按键"},
+		{id: "keys.mods", labelKey: "settings.keys.modChords", keywords: "mods chords shortcuts 模组 快捷键"},
 		{id: "keys.configFile", labelKey: "settings.keys.configFile", hintKey: "settings.keys.note", keywords: "keybindings yaml file config 配置文件 快捷键"},
 	}
+}
+
+func keysSearchModel(m *model) []searchRow {
+	k := keysFor(m)
+	k.ensure()
+	data := k.data.Get()
+	rows := make([]searchRow, 0, len(data.Rows))
+	for _, r := range data.Rows {
+		row := r
+		hint := strings.Join(row.Keys, " / ")
+		if len(row.PrefixKeys) > 0 {
+			if hint != "" {
+				hint += " · "
+			}
+			hint += i18n.T("settings.keys.prefix") + ": " + strings.Join(row.PrefixKeys, " / ")
+		}
+		rows = append(rows, searchRow{
+			id:       "keys.binding:" + row.ID,
+			label:    func() string { return row.ID },
+			hint:     func() string { return hint },
+			keywords: "keybinding shortcut hotkey chord " + row.ID + " " + strings.Join(row.Keys, " ") + " " + strings.Join(row.PrefixKeys, " "),
+		})
+	}
+	return rows
 }
 
 func keysView(app *state.App, m *model) {
@@ -134,7 +160,7 @@ func keysBody(app *state.App, m *model, k *keysState) {
 		settingGroup(app, "settings.keys.warnings", rows...)
 	})
 
-	settingGroup(app, "settings.keys.overrides", func() {
+	overridesGroup := settingGroup(app, "settings.keys.overrides", func() {
 		rows := func() []kbRow { return k.data.Get().Rows }
 		ui.Show(func() bool { return len(rows()) == 0 }, func() {
 			ui.Row().Style(s.Width(s.Fill), s.Padding(10, 14)).Children(func() {
@@ -152,6 +178,7 @@ func keysBody(app *state.App, m *model, k *keysState) {
 			})
 		})
 	})
+	registerRowRef(app, "keys.overrides", &overridesGroup)
 
 	ui.DynamicOn(func() string {
 		var parts []string
@@ -180,17 +207,19 @@ func keysBody(app *state.App, m *model, k *keysState) {
 				})
 			})
 		}
-		settingGroup(app, "settings.keys.modChords", rows...)
+		modGroup := settingGroup(app, "settings.keys.modChords", rows...)
+		registerRowRef(app, "keys.mods", &modGroup)
 	})
 
 	settingGroupFoot(app, "settings.keys.configFile", tr("settings.keys.note"), func() {
-		settingRow(app, "keys.configPath", tr("settings.keys.file"),
+		configRow := settingRow(app, "keys.configPath", tr("settings.keys.file"),
 			func() string { return k.data.Get().Path }, func() {
 				ui.Show(func() bool { return !k.data.Get().Exists }, func() {
 					settingButton(app, "keys-create-file", tr("settings.keys.createFile"), true,
 						func() bool { return k.data.Get().Exists }, func() { k.createFile() })
 				}, func() {})
 			})
+		registerRowRef(app, "keys.configFile", &configRow)
 	})
 }
 
