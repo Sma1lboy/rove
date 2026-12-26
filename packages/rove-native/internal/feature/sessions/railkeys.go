@@ -15,7 +15,7 @@ import (
 // railIDs is rove-web's RAIL_IDS in order, less the ids the shell's own commands answer.
 var railIDs = []string{
 	"sidebar.nav", "sidebar.goto", "sidebar.select", "sidebar.tree.open", "sidebar.rename", "sidebar.pin",
-	"sidebar.localMerge", "sidebar.delete", "sidebar.sort", "sidebar.search.enter", "tasks.renameBranch",
+	"sidebar.localMerge", "sidebar.delete", "sidebar.sort", "worktrees.open.sidebar", "sidebar.search.enter", "tasks.renameBranch",
 	"tasks.cycleEngine", "tasks.openWorktree", "tasks.focusEngine", "task.new",
 }
 
@@ -94,6 +94,8 @@ func (r *rail) onKey(ev ui.KeyEvent) bool {
 		keys.FocusSurface(r.app, keys.SurfaceWorkspace)
 	case "sidebar.sort":
 		r.cycleSort()
+	case "worktrees.open.sidebar":
+		r.app.Page.Set("worktrees")
 	case "sidebar.search.enter":
 		r.openSearch()
 	case "task.new":
