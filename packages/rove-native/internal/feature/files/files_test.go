@@ -140,25 +140,32 @@ type reqCall struct {
 }
 
 type fakeBridge struct {
-	files    []string
-	key      string
-	texts    map[string]string
-	readOnly map[string]string
-	revs     map[string]string
-	images   map[string][]byte
-	versions map[string]string
-	rows     []diffFileRow
-	base     string
-	patches  map[string]string
-	code     map[string]string
-	notes    map[string]*diffNote
-	docFn    func(task, scope string, args map[string]any) previewReply
-	refs     diffRefsReply
-	diffFail map[string]error
-	diffArg  map[string]string
-	forceWS  bool
-	fail     map[string]error
-	calls    []reqCall
+	files      []string
+	key        string
+	texts      map[string]string
+	readOnly   map[string]string
+	revs       map[string]string
+	images     map[string][]byte
+	versions   map[string]string
+	rows       []diffFileRow
+	base       string
+	patches    map[string]string
+	code       map[string]string
+	notes      map[string]*diffNote
+	comments   []diffComment
+	commentN   int
+	sendOver   *reviewSendReply
+	saveN      int
+	saveLocked bool
+	checks     prChecksReply
+	logReply   prCheckLogReply
+	docFn      func(task, scope string, args map[string]any) previewReply
+	refs       diffRefsReply
+	diffFail   map[string]error
+	diffArg    map[string]string
+	forceWS    bool
+	fail       map[string]error
+	calls      []reqCall
 }
 
 func newFake() *fakeBridge {
@@ -251,6 +258,27 @@ func (b *fakeBridge) request(_ context.Context, op string, args any, out any) er
 			}
 		}
 		r.Total = len(b.files)
+	case "files.save":
+		r := out.(*textWriteReply)
+		p := argStr(args, "path")
+		text := argStr(args, "text")
+		rev := b.revs[p]
+		if rev == "" {
+			rev = "r1"
+		}
+		base := argStr(args, "base")
+		if base != "" && base != rev || base == "" && b.texts[p] != "" {
+			cf := fileTextFile{Text: b.texts[p], Rev: rev}
+			buf, _ := json.Marshal(cf)
+			r.Conflict = buf
+			return nil
+		}
+		b.saveN++
+		nrev := fmt.Sprintf("s%d", b.saveN)
+		b.texts[p] = text
+		b.revs[p] = nrev
+		r.Rev = nrev
+		r.Locked = b.saveLocked
 	case "files.text":
 		r := out.(*fileTextReply)
 		p := argStr(args, "path")
@@ -316,6 +344,87 @@ func (b *fakeBridge) request(_ context.Context, op string, args any, out any) er
 	case "diff.refs":
 		r := out.(*diffRefsReply)
 		*r = b.refs
+	case "pr.checks":
+		r := out.(*prChecksReply)
+		*r = b.checks
+	case "pr.checkLog":
+		r := out.(*prCheckLogReply)
+		*r = b.logReply
+	case "file.openExternal", "file.reveal":
+		r := out.(*map[string]any)
+		if r != nil {
+			*r = map[string]any{}
+		}
+	case "file.openTerminal":
+		r := out.(*map[string]any)
+		if r != nil {
+			*r = map[string]any{"tabId": "sh1"}
+		}
+	case "review.list":
+		r := out.(*reviewListReply)
+		r.Notes = append([]diffComment(nil), b.comments...)
+		for _, n := range r.Notes {
+			if n.SentAt == nil {
+				r.Unsent++
+			}
+		}
+	case "review.add":
+		r := out.(*reviewNoteReply)
+		b.commentN++
+		n := diffComment{
+			ID:        fmt.Sprintf("n%d", b.commentN),
+			FilePath:  argStr(args, "filePath"),
+			Line:      argInt(args, "line"),
+			Body:      argStr(args, "body"),
+			CreatedAt: 100 + int64(b.commentN),
+		}
+		if s := argInt(args, "startLine"); s > 0 {
+			n.StartLine = s
+		}
+		b.comments = append(b.comments, n)
+		r.Note = n
+	case "review.edit":
+		r := out.(*reviewNoteReply)
+		id := argStr(args, "id")
+		for i := range b.comments {
+			if b.comments[i].ID == id {
+				b.comments[i].Body = argStr(args, "body")
+				r.Note = b.comments[i]
+				return nil
+			}
+		}
+		return &bridge.APIError{Code: "NOT_FOUND", Message: "no such note"}
+	case "review.remove":
+		r := out.(*reviewRemoveReply)
+		id := argStr(args, "id")
+		kept := b.comments[:0]
+		for _, n := range b.comments {
+			if n.ID == id {
+				r.Removed = true
+			} else {
+				kept = append(kept, n)
+			}
+		}
+		b.comments = kept
+	case "review.send":
+		r := out.(*reviewSendReply)
+		if b.sendOver != nil {
+			*r = *b.sendOver
+			if !r.Delivered {
+				return nil
+			}
+		}
+		sent := 0
+		for i := range b.comments {
+			if b.comments[i].SentAt == nil {
+				at := int64(500 + i)
+				b.comments[i].SentAt = &at
+				sent++
+			}
+		}
+		if b.sendOver == nil {
+			r.Sent, r.Delivered = sent, true
+		}
 	case "diff.file":
 		r := out.(*previewReply)
 		p := argStr(args, "path")

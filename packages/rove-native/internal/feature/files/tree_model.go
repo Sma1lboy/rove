@@ -50,6 +50,9 @@ func (m *Model) loadTree(s *session, force bool) {
 		}
 		s.filesErr = ""
 		s.filesState = loadReady
+		if reply.Root != "" {
+			s.root = reply.Root
+		}
 		if !reply.Unchanged {
 			s.files = reply.Files
 			s.filesTrunc = reply.Truncated
@@ -100,18 +103,27 @@ func (m *Model) openFile(s *session, p string) {
 	if s.query.Peek() != "" {
 		s.query.Set("")
 	}
+	if s.content != nil {
+		m.keepFileDraft(s, s.content)
+		m.stopSaveTimer(s.content)
+	}
 	s.opened = p
 	s.treeSel = p
+	rememberFile(s, p)
 	for _, dir := range foldersAbove(p) {
 		s.expanded[dir] = true
 	}
-	c := &fileContent{path: p, loading: true}
+	c := &fileContent{path: p, loading: true, mode: -1}
 	s.content = c
 	m.bump(s)
 	m.reloadContent(s, c, false)
 }
 
 func (m *Model) closeFile(s *session) {
+	if s.content != nil {
+		m.keepFileDraft(s, s.content)
+		m.stopSaveTimer(s.content)
+	}
 	s.opened = ""
 	s.content = nil
 	m.bump(s)

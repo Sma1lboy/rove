@@ -68,6 +68,18 @@ type contentResult struct {
 type fileContent struct {
 	path      string
 	seq       int
+	mode      int
+	editable  bool
+	dirty     bool
+	saving    bool
+	saveErr   string
+	locked    bool
+	conflict  *saveConflict
+	held      bool
+	wired     bool
+	applying  bool
+	editOff   func()
+	editTimer func()
 	busy      bool
 	loading   bool
 	ready     bool
@@ -145,15 +157,45 @@ type session struct {
 	searchQuery *ui.Signal[string]
 	diffHits    []docHit
 	diffAt      int
+
+	notes       []diffComment
+	notesBusy   bool
+	notesLoaded bool
+	notesErr    string
+	sending     bool
+	notice      string
+	noticeErr   bool
+	trayOpen    *ui.Signal[bool]
+	pick        *notePick
+
+	root          string
+	recent        []string
+	searchOpen    bool
+	fileNotice    string
+	fileNoticeErr bool
+	mdFind        *ui.Signal[bool]
+	mdQuery       *ui.Signal[string]
+	mdMatch       *ui.Signal[int]
+
+	checksBusy    bool
+	checksLoaded  bool
+	checks        *prChecksReply
+	checksErr     string
+	checksOpen    *ui.Signal[bool]
+	checksTouched bool
+	logs          map[string]*checkLog
 }
 
 type Model struct {
 	app *state.App
 	ctx *ui.Context
 
-	sessions map[string]*session
-	taskID   string
-	panel    panelKind
+	sessions   map[string]*session
+	noteDrafts map[string]*noteDraft
+	draftSeq   int
+	fileDrafts map[string]*fileDraft
+	taskID     string
+	panel      panelKind
 
 	pollCancel func()
 	polling    bool
@@ -184,7 +226,7 @@ func modelFor(app *state.App) *Model {
 }
 
 func New(app *state.App) *Model {
-	m := &Model{app: app, sessions: map[string]*session{}}
+	m := &Model{app: app, sessions: map[string]*session{}, noteDrafts: map[string]*noteDraft{}, fileDrafts: map[string]*fileDraft{}}
 	m.setPalettes(app.Palettes.Peek())
 	app.Client.OnOpen(func() { m.dispatch(func() { m.reconnected() }) })
 	return m
@@ -232,6 +274,12 @@ func (m *Model) session(id string) *session {
 			menuPanel:   ui.NewSignal(panelScopes),
 			refQuery:    ui.NewSignal(""),
 			searchQuery: ui.NewSignal(""),
+			trayOpen:    ui.NewSignal(false),
+			mdFind:      ui.NewSignal(false),
+			mdQuery:     ui.NewSignal(""),
+			mdMatch:     ui.NewSignal(0),
+			checksOpen:  ui.NewSignal(false),
+			logs:        map[string]*checkLog{},
 			expanded:    map[string]bool{},
 			treeOpen:    true,
 			fileStates:  map[string]fileState{},
@@ -339,12 +387,14 @@ func (m *Model) focus(id string, kind panelKind) {
 	case panelFiles:
 		m.ensureTree(s)
 		m.ensureDiffFiles(s)
+		m.ensureChecks(s)
 		if s.opened != "" {
 			m.refreshContent(s)
 		}
 	case panelChanges:
 		m.ensureDiffFiles(s)
 		m.ensureDoc(s)
+		m.ensureNotes(s)
 	}
 	m.startPoll()
 }
@@ -427,6 +477,7 @@ func (m *Model) touched() {
 	case panelFiles:
 		m.loadTree(s, false)
 		m.loadDiffFiles(s, true)
+		m.loadChecks(s, true)
 		m.refreshContent(s)
 	case panelChanges:
 		m.loadDiffFiles(s, true)

@@ -34,6 +34,7 @@ func changesBody(app *state.App, m *Model, sess *session) {
 			placeholderLine(app, func() string { return i18n.T("files.noRepo") })
 		}, func() {
 			changesDoc(app, m, sess)
+			notesTray(app, m, sess)
 		})
 	})
 }

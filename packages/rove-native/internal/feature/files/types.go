@@ -107,3 +107,60 @@ type diffRefsReply struct {
 	Commits  []diffCommit `json:"commits"`
 	Turns    []diffTurn   `json:"turns"`
 }
+
+type diffComment struct {
+	ID        string `json:"id"`
+	FilePath  string `json:"filePath"`
+	StartLine int    `json:"startLine,omitempty"`
+	Line      int    `json:"line"`
+	Body      string `json:"body"`
+	Code      string `json:"code,omitempty"`
+	CreatedAt int64  `json:"createdAt"`
+	SentAt    *int64 `json:"sentAt,omitempty"`
+}
+
+type reviewListReply struct {
+	Notes  []diffComment `json:"notes"`
+	Unsent int           `json:"unsent"`
+}
+
+type reviewNoteReply struct {
+	Note diffComment `json:"note"`
+}
+
+type reviewRemoveReply struct {
+	Removed bool `json:"removed"`
+}
+
+type reviewSendReply struct {
+	Sent      int    `json:"sent"`
+	Delivered bool   `json:"delivered"`
+	Reason    string `json:"reason"`
+}
+
+type prCheck struct {
+	Name        string  `json:"name"`
+	State       string  `json:"state"`
+	DurationMs  *int64  `json:"durationMs"`
+	StartedAt   *int64  `json:"startedAt"`
+	CompletedAt *int64  `json:"completedAt"`
+	URL         string  `json:"url"`
+	RunID       *string `json:"runId"`
+}
+
+type prChecksReply struct {
+	Outcome    string    `json:"outcome"`
+	Detail     string    `json:"detail"`
+	Total      int       `json:"total"`
+	Checks     []prCheck `json:"checks"`
+	Mergeable  string    `json:"mergeable"`
+	MergeState string    `json:"mergeState"`
+	Review     string    `json:"review"`
+	Draft      bool      `json:"draft"`
+}
+
+type prCheckLogReply struct {
+	Outcome string `json:"outcome"`
+	Tail    string `json:"tail"`
+	Detail  string `json:"detail"`
+}

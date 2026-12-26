@@ -33,7 +33,7 @@ type sessionModelInfo struct {
 	Loaded       bool
 	Engine       string
 	Name         string
-	Icon         *ui.SVG
+	Icon         engineIcon
 	Model        string
 	Effort       string
 	Protocol     string
@@ -59,7 +59,7 @@ type engineInfo struct {
 	Models       []modelOption  `json:"models"`
 	EffortLevels []string       `json:"effortLevels"`
 	AcceptsModel *bool          `json:"acceptsModel"`
-	iconSVG      *ui.SVG
+	icon         engineIcon
 }
 
 type queueItem struct {
@@ -243,7 +243,7 @@ func newState(app *state.App) *composerState {
 }
 
 func modelInfoEqual(a, b sessionModelInfo) bool {
-	return a.Loaded == b.Loaded && a.Engine == b.Engine && a.Name == b.Name && a.Icon == b.Icon &&
+	return a.Loaded == b.Loaded && a.Engine == b.Engine && a.Name == b.Name && engineIconEqual(a.Icon, b.Icon) &&
 		a.Model == b.Model &&
 		a.Effort == b.Effort && a.Protocol == b.Protocol && a.AcceptsModel == b.AcceptsModel &&
 		slices.Equal(a.Models, b.Models) && slices.Equal(a.EffortLevels, b.EffortLevels)
@@ -462,7 +462,7 @@ func (s *composerState) fetchEngines() {
 			}
 			s.engines = reply.Engines
 			for i := range s.engines {
-				s.engines[i].iconSVG = parseEngineIcon(s.engines[i].Icon)
+				s.engines[i].icon = parseEngineIcon(s.engines[i].Icon)
 			}
 			if id := s.taskID; id != "" && id == s.app.Selected.Peek() {
 				s.modelSig.Set(s.buildModelInfo(id))
