@@ -246,7 +246,8 @@ func (m *Model) leafEl(app *state.App, ts *taskState, tabID, leaf string, left, 
 		style = "line"
 	}
 	var bt, br, bb, bl float32
-	var padTop, padLeft float32 = 20, 0
+	var padTop, marginTop, marginLeft float32
+	padTop = 20
 	radius := 0
 	switch style {
 	case "box":
@@ -254,12 +255,14 @@ func (m *Model) leafEl(app *state.App, ts *taskState, tabID, leaf string, left, 
 		radius = 7
 	case "rail":
 		bl = 1
-		padTop = 16
+		if top {
+			marginTop = 6
+		}
 	case "rule":
 		bt = 1
-		padTop = 4
+		padTop = 0
 		if left {
-			padLeft = 8
+			marginLeft = 8
 		}
 	default:
 		if top {
@@ -268,6 +271,10 @@ func (m *Model) leafEl(app *state.App, ts *taskState, tabID, leaf string, left, 
 		if left {
 			bl = 1
 		}
+	}
+	labelTop := float32(2)
+	if style == "rule" {
+		labelTop = -8
 	}
 	el := ui.Column().
 		Key("workspace-leaf:"+tabID+":"+leaf).
@@ -290,7 +297,7 @@ func (m *Model) leafEl(app *state.App, ts *taskState, tabID, leaf string, left, 
 		}).
 		Style(
 			s.Grow(1), s.Width(s.Fill), s.Height(s.Fill), s.MinWidth(0), s.MinHeight(0),
-			s.PaddingTop(padTop), s.PaddingLeft(padLeft), s.Radius(radius),
+			s.PaddingTop(padTop), s.MarginTop(marginTop), s.MarginLeft(marginLeft), s.Radius(radius),
 			s.BorderWidth(bt, br, bb, bl),
 			s.BorderColor(func() s.Color {
 				p := app.Palette.Get()
@@ -339,11 +346,20 @@ func (m *Model) leafEl(app *state.App, ts *taskState, tabID, leaf string, left, 
 				if !ok {
 					return
 				}
+				mu.Item(i18n.Peek("workspace.splitRight")).OnClick(func() {
+					m.setLeaf(ts, t, leaf)
+					m.splitOpen(ts, t, "right")
+				})
+				mu.Item(i18n.Peek("workspace.splitDown")).OnClick(func() {
+					m.setLeaf(ts, t, leaf)
+					m.splitOpen(ts, t, "down")
+				})
+				mu.Separator()
 				mu.Item(i18n.Peek("workspace.renamePane")).OnClick(func() { m.openRenameLeaf(ts, t, leaf) })
 				mu.Item(i18n.Peek("workspace.closePane")).OnClick(func() { m.closeLeafRequest(ts, t, leaf) })
 			}).
 			Style(
-				s.Position(s.Absolute), s.Right(6), s.Top(1),
+				s.Position(s.Absolute), s.Right(6), s.Top(labelTop),
 				s.Padding(0, 4), s.Radius(4), s.Cursor(s.CursorPointer),
 				s.Background(func() s.Color { return app.Palette.Get().Paper }),
 			).Children(func() {

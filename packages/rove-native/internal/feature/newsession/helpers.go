@@ -5,7 +5,12 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/state"
+	"rove-native/internal/theme"
 )
+
+func typeScale(app *state.App) theme.TypeScale {
+	return theme.Type(func() float64 { return app.Prefs.Get().UIFontSize })
+}
 
 func shadowColor(app *state.App) s.Color {
 	p := app.Palette.Peek()
@@ -43,7 +48,7 @@ func popoverStyle(app *state.App, width float32) s.Attr {
 
 func chipTextStyle(app *state.App, active func() bool) s.Attr {
 	return s.Of(
-		s.FontSize(12), s.SingleLine(true),
+		s.FontSize(typeScale(app).Meta), s.SingleLine(true),
 		s.TextColor(func() s.Color {
 			if active != nil && active() {
 				return app.Palette.Get().Ink
@@ -132,14 +137,14 @@ func menuRow(app *state.App, key string, selected func() bool, label, detail str
 	).Children(func() {
 		if label != "" {
 			ui.Text(label).Style(
-				s.FontSize(13), s.FontWeight(s.Medium), s.SingleLine(true),
+				s.FontSize(typeScale(app).Body), s.FontWeight(s.Medium), s.SingleLine(true),
 				s.NoShrink(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 			)
 		}
 		if detail != "" {
 			ui.Text(detail).Style(
-				s.FontSize(12), s.SingleLine(true),
+				s.FontSize(typeScale(app).Meta), s.SingleLine(true),
 				s.Grow(1), s.Shrink(1), s.TextAlign(s.End),
 				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 			)
@@ -181,12 +186,12 @@ func valueRow(app *state.App, key, label, detail string, onPick func()) ui.Eleme
 		}),
 	).Children(func() {
 		ui.Text(label).Style(
-			s.FontSize(13), s.FontWeight(s.Medium), s.SingleLine(true), s.NoShrink(true),
+			s.FontSize(typeScale(app).Body), s.FontWeight(s.Medium), s.SingleLine(true), s.NoShrink(true),
 			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 		)
 		if detail != "" {
 			ui.Text(detail).Style(
-				s.FontSize(12), s.SingleLine(true), s.Grow(1), s.Shrink(1), s.TextAlign(s.End),
+				s.FontSize(typeScale(app).Meta), s.SingleLine(true), s.Grow(1), s.Shrink(1), s.TextAlign(s.End),
 				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 			)
 		}
@@ -196,7 +201,7 @@ func valueRow(app *state.App, key, label, detail string, onPick func()) ui.Eleme
 
 func menuHeading(app *state.App, text string) ui.Element {
 	return ui.Text(text).Style(
-		s.Padding(8, 12, 4, 12), s.FontSize(12), s.FontWeight(s.Medium),
+		s.Padding(8, 12, 4, 12), s.FontSize(typeScale(app).Meta), s.FontWeight(s.Medium),
 		s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 	)
 }
@@ -214,7 +219,7 @@ func textField(app *state.App, sig *ui.Signal[string], key string, label, placeh
 	ti.Label(label)
 	ti.Key(key)
 	ti.Style(
-		s.Width(s.Fill), s.Height(32), s.Padding(0, 10), s.Radius(8), s.FontSize(13),
+		s.Width(s.Fill), s.Height(32), s.Padding(0, 10), s.Radius(8), s.FontSize(typeScale(app).Body),
 		s.Background(func() s.Color { return app.Palette.Get().Paper }),
 		s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
 		s.FocusWithin(s.BorderColor(s.Palette.Accent)),

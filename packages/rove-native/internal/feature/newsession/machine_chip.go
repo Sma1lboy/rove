@@ -7,6 +7,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
 	"rove-native/internal/state"
 )
@@ -147,7 +148,7 @@ func machineChip(app *state.App, ns *session) {
 			}
 			ui.Column().Style(s.Width(s.Fill), s.Gap(1)).Children(func() {
 				ui.Text(func() string { return i18n.T("newsession.machine") }).Style(
-					s.Padding(6, 12, 4, 12), s.FontSize(12), s.FontWeight(s.Medium),
+					s.Padding(8, 12, 4, 12), s.FontSize(typeScale(app).Meta), s.FontWeight(s.Medium),
 					s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 				)
 				pick := func(id string) {
@@ -188,14 +189,26 @@ func machineChip(app *state.App, ns *session) {
 				if slicesContains(sandboxes, "e2b") {
 					menuRow(app, "newsession-machine-option:e2b", func() bool { return picked == machineSandbox },
 						i18n.T("newsession.machineE2b"), "", nil, func() { pick(machineSandbox) })
+				} else {
+					menuRow(app, "newsession-machine-option:connect-e2b", nil,
+						i18n.T("newsession.machineE2bOff"), "", nil, func() {
+							open.Set(false)
+							feature.OpenConnectors(app, "e2b")
+						})
 				}
+				menuRow(app, "newsession-machine-option:manage", nil,
+					i18n.T("newsession.machineManage"), "", nil, func() {
+						open.Set(false)
+						app.PageArg.Set("machines")
+						app.Page.Set("settings")
+					})
 				if picked == machineAuto || picked == machineSandbox {
 					note := i18n.T("newsession.machineAutoNote")
 					if picked == machineSandbox {
 						note = i18n.T("newsession.machineE2bNote")
 					}
 					ui.Text(note).Style(
-						s.Padding(6, 10, 6, 10), s.FontSize(12), s.LineHeight(1.45),
+						s.Padding(6, 10, 6, 10), s.FontSize(typeScale(app).Meta), s.LineHeight(1.45),
 						s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 					)
 				}
@@ -234,7 +247,7 @@ func agentPlaceChip(app *state.App, ns *session) {
 			there := ns.engineThere.Get()
 			ui.Column().Style(s.Width(s.Fill), s.Gap(1)).Children(func() {
 				ui.Text(func() string { return i18n.T("newsession.agentPlace") }).Style(
-					s.Padding(6, 12, 4, 12), s.FontSize(12), s.FontWeight(s.Medium),
+					s.Padding(8, 12, 4, 12), s.FontSize(typeScale(app).Meta), s.FontWeight(s.Medium),
 					s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 				)
 				option := func(key, title, detail string, selected bool, onPick func()) {
@@ -258,7 +271,7 @@ func agentPlaceChip(app *state.App, ns *session) {
 					).Children(func() {
 						ui.Row().Style(s.Width(s.Fill), s.Gap(6), s.Align(s.Center)).Children(func() {
 							ui.Text(title).Style(
-								s.FontSize(13), s.FontWeight(s.Medium), s.Grow(1),
+								s.FontSize(typeScale(app).Body), s.FontWeight(s.Medium), s.Grow(1),
 								s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 							)
 							if selected {
@@ -267,7 +280,7 @@ func agentPlaceChip(app *state.App, ns *session) {
 							}
 						})
 						ui.Text(detail).Style(
-							s.FontSize(12), s.LineHeight(1.4),
+							s.FontSize(typeScale(app).Meta), s.LineHeight(1.4),
 							s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 						)
 					})
@@ -311,7 +324,7 @@ func moreChip(app *state.App, ns *session) {
 				icon("chevron-left").Style(s.Width(14), s.Height(14),
 					s.TextColor(func() s.Color { return app.Palette.Get().Muted }))
 				ui.Text(func() string { return i18n.T("newsession.later") }).Style(
-					s.FontSize(13), s.FontWeight(s.Medium),
+					s.FontSize(typeScale(app).Body), s.FontWeight(s.Medium),
 					s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 				)
 			})
@@ -360,7 +373,7 @@ func laterField(app *state.App, ns *session, open *ui.Signal[bool], onBack func(
 			Disabled(func() bool { return strings.TrimSpace(text.Get()) == "" }).
 			OnClick(submit)
 		btn.Style(
-			s.FontSize(12), s.FontWeight(s.Medium), s.Height(32), s.Padding(0, 12), s.Radius(8),
+			s.FontSize(typeScale(app).Meta), s.FontWeight(s.Medium), s.Height(32), s.Padding(0, 12), s.Radius(8),
 			s.BorderWidth(0), s.Background(s.Palette.Accent), s.TextColor(s.Palette.AccentText),
 			s.Hover(s.Background(s.Palette.AccentHover)),
 			s.Disabled(s.Opacity(0.5), s.Cursor(s.CursorDefault)),

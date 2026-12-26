@@ -19,6 +19,7 @@ import (
 	"rove-native/internal/feature/update"
 	"rove-native/internal/feature/usage"
 	"rove-native/internal/feature/workspace"
+	"rove-native/internal/feature/worktrees"
 	"rove-native/internal/i18n"
 	"rove-native/internal/keys"
 	"rove-native/internal/shell"
@@ -75,9 +76,17 @@ func New() *feature.Registry {
 	composer.Register(r)
 	files.Register(r)
 	newsession.Register(r)
+	worktrees.Register(r)
 	update.Register(r)
+	update.RegisterWhatsNew(r)
 	r.SetInitialPage("new-session")
 	toolcard.Register(r)
+	r.AddCommand(feature.Command{
+		ID:       "worktrees.open",
+		Title:    func() string { return i18n.T("worktrees.title") },
+		Keywords: "worktrees audit remove land 工作树 合入 删除",
+		Run:      func(app *state.App) { app.Page.Set("worktrees") },
+	})
 	r.AddCommand(feature.Command{
 		ID:       "shell.command-palette",
 		Title:    func() string { return i18n.T("shell.cmdPalette") },

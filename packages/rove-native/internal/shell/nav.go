@@ -184,7 +184,7 @@ func pageNav(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar])
 	if def := reg.DefaultPage(); def != "" {
 		exclude[def] = true
 	}
-	for _, id := range []string{"settings", "usage", "inbox", "sessions", "new-session", "update"} {
+	for _, id := range []string{"settings", "usage", "inbox", "sessions", "new-session", "update", "worktrees", "whats-new"} {
 		exclude[id] = true
 	}
 	known := []struct {
@@ -251,7 +251,7 @@ func pageNav(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar])
 		ui.Dynamic(func() {
 			if p, ok := reg.Page("new-session"); ok && p.VisibleFor(app) {
 				navRow(app, "page:new", func() string { return i18n.T("shell.newTask") }, "edit-box",
-					func() bool { return false }, func() {
+					nil, func() {
 						app.Page.Set("new-session")
 					}, "", "task.new.global", true)
 			}

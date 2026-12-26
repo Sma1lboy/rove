@@ -83,6 +83,7 @@ func sessionType(app *state.App) theme.TypeScale {
 
 func View(app *state.App, reg *feature.Registry) {
 	ctx := ui.Current()
+	sz := theme.Type(func() float64 { return app.Prefs.Get().UIFontSize })
 	collapsed := ui.NewSignalFunc(decodeCollapsed(loadRailFile()), maps.Equal)
 	engines := watchEngines(app)
 	faces := watchBotAvatars(app)
@@ -118,6 +119,13 @@ func View(app *state.App, reg *feature.Registry) {
 	ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
 		ui.Box().Style(s.Height(4))
 		recapSection(app)
+		ui.Show(func() bool { return app.Loaded.Get() && len(items()) == 0 }, func() {
+			ui.Text(func() string { return i18n.T("sessions.empty") }).Style(
+				s.FontSize(sz.Meta),
+				s.Width(s.Fill), s.Padding(12, 8), s.SingleLine(true),
+				s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+			)
+		}, func() {})
 		list := ui.List(items, func(it Item) string { return it.Key }, func(it Item, _ ui.ListRow) {
 			if it.Kind == KindGroup {
 				groupRow(app, reg, it, collapsed, canNewSession, change)
@@ -130,14 +138,7 @@ func View(app *state.App, reg *feature.Registry) {
 			taskRow(app, ctx, it, collapsed, engines, faces, a)
 		}).EstimatedRowHeight(32).Overscan(4).Label(func() string { return i18n.T("sessions.listLabel") }).Style(
 			s.Grow(1), s.MinHeight(0), s.Width(s.Fill),
-		).Scrollbars(false).Children(func() {
-			ui.Show(func() bool { return app.Loaded.Get() }, func() {
-				ui.Text(func() string { return i18n.T("sessions.empty") }).Style(
-					s.FontSize(sessionType(app).Meta()), s.Padding(12, 8),
-					s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
-				)
-			}, func() {})
-		})
+		).Scrollbars(false)
 		keys.SetFocusTarget(app, keys.SurfaceSidebar, func() {
 			list.Focus()
 		})
