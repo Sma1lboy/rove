@@ -135,6 +135,13 @@ type TaskRow struct {
 	Deleting     bool         `json:"deleting"`
 	CreatedAt    string       `json:"createdAt"`
 	UpdatedAt    string       `json:"updatedAt"`
+
+	Todos          *[]TaskTodo `json:"todos"`
+	ExtraRepoCount int         `json:"extraRepoCount"`
+}
+
+type TaskTodo struct {
+	Done bool `json:"done"`
 }
 
 func (t TaskRow) Name() string {
