@@ -108,6 +108,7 @@ type TaskRow struct {
 	Kind         string      `json:"kind"`
 	Status       string      `json:"status"`
 	Group        string      `json:"group"`
+	Kept         bool        `json:"kept"`
 	Rank         float64     `json:"rank"`
 	Order        *float64    `json:"order"`
 	Pinned       bool        `json:"pinned"`

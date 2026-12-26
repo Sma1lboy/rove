@@ -165,6 +165,8 @@ type fakeBridge struct {
 	searchFiles    []searchFile
 	searchEnd      *searchEnd
 	searchProgress map[string]func(json.RawMessage)
+	extra          map[string]any
+	argLog         map[string]map[string]any
 	diffFail       map[string]error
 	diffArg        map[string]string
 	forceWS        bool
@@ -187,6 +189,8 @@ func newFake() *fakeBridge {
 		diffArg:        map[string]string{},
 		rowsByTask:     map[string][]diffFileRow{},
 		searchProgress: map[string]func(json.RawMessage){},
+		extra:          map[string]any{},
+		argLog:         map[string]map[string]any{},
 		fail:           map[string]error{},
 	}
 }
@@ -233,6 +237,15 @@ func argBool(args any, name string) bool {
 	return v
 }
 
+func (b *fakeBridge) lastArgs(op string) map[string]any {
+	for i := len(b.calls) - 1; i >= 0; i-- {
+		if b.calls[i].op == op {
+			return b.calls[i].args
+		}
+	}
+	return nil
+}
+
 func (b *fakeBridge) request(_ context.Context, op string, args any, out any) error {
 	m, _ := args.(map[string]any)
 	if m == nil {
@@ -241,6 +254,10 @@ func (b *fakeBridge) request(_ context.Context, op string, args any, out any) er
 	b.calls = append(b.calls, reqCall{op: op, args: m})
 	if err := b.fail[op]; err != nil {
 		return err
+	}
+	if v, ok := b.extra[op]; ok {
+		raw, _ := json.Marshal(v)
+		return json.Unmarshal(raw, out)
 	}
 	task := argStr(args, "taskId")
 	_ = task
@@ -526,6 +543,9 @@ func testModel(t *testing.T, fb *fakeBridge) (*state.App, *Model) {
 		err := work()
 		done(err)
 	}
+	modelsMu.Lock()
+	models[app] = m
+	modelsMu.Unlock()
 	return app, m
 }
 

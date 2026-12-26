@@ -32,7 +32,7 @@ func filesChangesStrip(app *state.App, m *Model, sess *session) {
 		sess.rev.Get()
 		return sess.diffLoaded && !sess.diffNotRepo
 	}, func() {
-		ui.Row().Style(s.Width(s.Fill), s.Padding(4, 8, 4, 8), s.Gap(4), s.Align(s.Center)).Children(func() {
+		ui.Row().Style(s.Width(s.Fill), s.Padding(4, 2, 4, 4), s.Gap(4), s.Align(s.Center)).Children(func() {
 			ui.ButtonBase().
 				Key("files-changes-strip").
 				Role(ui.RoleButton).
@@ -61,17 +61,12 @@ func filesChangesStrip(app *state.App, m *Model, sess *session) {
 						s.Width(16), s.Height(16), s.NoShrink(true),
 						s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 					)
-					files, added, deleted := 0, 0, 0
+					files := 0
 					if sess.diffLoaded {
-						files, added, deleted = stripTotals(sess)
+						files, _, _ = stripTotals(sess)
 					}
-					if files == 0 || added+deleted == 0 {
-						ui.Text(func() string {
-							if files == 0 {
-								return i18n.Peek("files.noChanges")
-							}
-							return i18n.Peek("files.changed")
-						}).Style(
+					if files == 0 {
+						ui.Text(func() string { return i18n.Peek("files.noChanges") }).Style(
 							s.FontSize(sz.Meta), s.SingleLine(true),
 							s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 						)
@@ -83,20 +78,11 @@ func filesChangesStrip(app *state.App, m *Model, sess *session) {
 					)
 					ui.Text(func() string {
 						sess.rev.Get()
-						return fmt.Sprintf("+%d", added)
+						return fmt.Sprintf("+%d", files)
 					}).Style(
 						s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.SingleLine(true),
 						s.TextColor(func() s.Color { return app.Palette.Get().Success }),
 					)
-					ui.Show(func() bool { sess.rev.Get(); return deleted > 0 }, func() {
-						ui.Text(func() string {
-							sess.rev.Get()
-							return fmt.Sprintf("−%d", deleted)
-						}).Style(
-							s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.SingleLine(true),
-							s.TextColor(func() s.Color { return app.Palette.Get().Warning }),
-						)
-					}, func() {})
 				})
 			prActionButtons(app, m, sess)
 		})
@@ -119,6 +105,16 @@ func prActionButtons(app *state.App, m *Model, sess *session) {
 		}
 		for _, act := range prActionsFor(task) {
 			act := act
+			if act.kind == "commit" || act.kind == "createPR" {
+				iconName := "git-commit"
+				if act.kind == "createPR" {
+					iconName = "git-pull-request"
+				}
+				iconButton(app, iconName, "files.strip"+map[string]string{"commit": "Commit", "createPR": "Create"}[act.kind], "pr-action:"+act.kind, func() {
+					m.runPrAction(sess, task, act.kind)
+				})
+				continue
+			}
 			ui.ButtonBase().
 				Key("pr-action:" + act.kind).
 				Role(ui.RoleButton).

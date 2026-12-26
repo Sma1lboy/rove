@@ -243,6 +243,14 @@ type Model struct {
 	overlapCache map[string]overlapCacheRow
 	views        webview.Host
 
+	compareRev      *ui.Signal[int]
+	compareSig      string
+	compareAttempts []compareAttempt
+	compareGroup    string
+	compareBusy     bool
+	compareErr      string
+	compareNotice   string
+
 	edTheme *editor.Theme
 	mdOpts  markdown.Options
 }
@@ -268,7 +276,7 @@ func modelFor(app *state.App) *Model {
 }
 
 func New(app *state.App) *Model {
-	m := &Model{app: app, sessions: map[string]*session{}, noteDrafts: map[string]*noteDraft{}, fileDrafts: map[string]*fileDraft{}, overlapCache: map[string]overlapCacheRow{}}
+	m := &Model{app: app, sessions: map[string]*session{}, noteDrafts: map[string]*noteDraft{}, fileDrafts: map[string]*fileDraft{}, overlapCache: map[string]overlapCacheRow{}, compareRev: ui.NewSignal(0)}
 	m.setPalettes(app.Palettes.Peek())
 	app.Client.OnOpen(func() { m.dispatch(func() { m.reconnected() }) })
 	return m
@@ -377,6 +385,7 @@ func (m *Model) newCodeState(path, text, label string) *editor.State {
 	return &editor.State{
 		Buffer:        buf,
 		ReadOnly:      true,
+		SoftWrap:      true,
 		LineNumbers:   editor.LineNumbersOn,
 		Font:          editor.Font{Family: theme.MonoFont, Size: m.monoSize()},
 		LineHeight:    1.6,

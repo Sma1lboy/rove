@@ -171,30 +171,12 @@ func TestChangesPanelPickerSearchLayout(t *testing.T) {
 		t.Fatalf("escape did not clear search: q=%q hits=%d", s.searchQuery.Peek(), len(s.diffHits))
 	}
 
-	// Layout toggle: side by side, then stacked again.
-	if err := tt.Click("上下"); err != nil {
-		t.Fatalf("open layout: %v", err)
-	}
-	if !tt.HasText("左右排布") || !tt.HasText("上下排布") {
-		t.Fatalf("layout items missing: %q", tt.Texts())
-	}
-	if err := tt.Click("左右排布"); err != nil {
-		t.Fatal(err)
-	}
-	if editor.DiffLayout(s.layout.Peek()) != editor.DiffSplit {
-		t.Fatalf("layout = %v", s.layout.Peek())
+	// The toolbar no longer carries a layout dropdown; split state still builds.
+	if tt.HasText("上下") {
+		t.Fatalf("layout dropdown should not be in the toolbar")
 	}
 	if st := m.blockDiffState(s, s.doc.byPath["a.go"], editor.DiffSplit); st.Layout != editor.DiffSplit {
 		t.Fatalf("block layout = %v", st.Layout)
-	}
-	if err := tt.Click("左右"); err != nil {
-		t.Fatalf("reopen layout: %v", err)
-	}
-	if err := tt.Click("上下排布"); err != nil {
-		t.Fatal(err)
-	}
-	if editor.DiffLayout(s.layout.Peek()) != editor.DiffUnified {
-		t.Fatalf("layout back = %v", s.layout.Peek())
 	}
 
 	// Scope popover: scopes, compare item, base search, turn pick.

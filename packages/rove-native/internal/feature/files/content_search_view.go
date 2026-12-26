@@ -154,10 +154,19 @@ func contentFileRow(app *state.App, m *Model, sess *session, r contentRow) {
 		}).
 		Children(func() {
 			disclosure(app, func() bool { sess.rev.Get(); return !sess.contentClosed[r.path] })
-			ui.Text(r.path).Style(
-				s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.Grow(1), s.SingleLine(true),
-				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
-			)
+			name, dir := splitPathName(r.path)
+			ui.Row().Style(s.Grow(1), s.MinWidth(0), s.Gap(6), s.Align(s.Center)).Children(func() {
+				ui.Text(name).Style(
+					s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.SingleLine(true),
+					s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+				)
+				if dir != "" {
+					ui.Text(dir).Style(
+						s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.SingleLine(true),
+						s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+					)
+				}
+			})
 			ui.Text(strconv.Itoa(r.count)).Style(
 				s.FontSize(sz.Meta), s.NoShrink(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
