@@ -103,7 +103,6 @@ function watchOther(frame: HTMLIFrameElement, preview: PreviewWatch, page: Page)
   const { origin, own, admit } = preview
   let heard = false
   let over = false
-  let loading = false
   let entered = false
   let checked = false
   let port: MessagePort | null = null
@@ -115,8 +114,6 @@ function watchOther(frame: HTMLIFrameElement, preview: PreviewWatch, page: Page)
   }
   const checkPort = () => {
     clearTimeout(silent)
-    if (!loading) drop()
-    loading = false
     if (heard || over) return
     if (admit) preview.onTrouble("away")
     if (!own) return
@@ -128,7 +125,6 @@ function watchOther(frame: HTMLIFrameElement, preview: PreviewWatch, page: Page)
   const silent = setTimeout(checkPort, SILENT_MS)
   const connect = (to: MessagePort) => {
     drop()
-    loading = true
     port = to
     const send: Send = (said) => to.postMessage(said)
     to.onmessage = (e) => page.said(e.data, send)
@@ -215,6 +211,7 @@ export function linkFrame(
       send = null
     },
     said: (raw, to) => {
+      if (raw && typeof raw === "object" && "left" in raw) return page.left()
       if (raw && typeof raw === "object" && "picked" in raw)
         return settle(pickedOf(raw.picked, { width: frame.clientWidth, height: frame.clientHeight }))
       keeper.hear(raw, frame.clientHeight > 0, (hold: Place) => to({ hold }))
