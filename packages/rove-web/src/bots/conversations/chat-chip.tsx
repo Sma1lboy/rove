@@ -1,7 +1,7 @@
 import { CHAT_ENGINE_COMPACT, CHAT_ENGINE_FULL, CHAT_ENGINE_TEXT } from "@sma1lboy/rove-ui/chat-composer.tsx"
 import type { ReactNode } from "react"
-import { ChipPopover } from "../new-session/new-session-menus.tsx"
-import { EngineIcon, type EngineIconData } from "../ui/brand/engine-icon.tsx"
+import { ChipPopover } from "../../new-session/new-session-menus.tsx"
+import { EngineIcon, type EngineIconData } from "../../ui/brand/engine-icon.tsx"
 
 export function EngineChipLabel({
   text,

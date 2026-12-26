@@ -1,8 +1,7 @@
+/** @jsxImportSource @opentui/react */
 import { TextAttributes } from "@opentui/core"
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
-/** @jsxImportSource @opentui/react */
-import { runsBot } from "@sma1lboy/rove-daemon/daemon/contracts/bot-rows.ts"
 import type { WorkItem } from "@sma1lboy/rove-daemon/daemon/stores/work-items.ts"
 import { type ReactNode, useEffect, useState } from "react"
 import { hostFn } from "./host"
@@ -25,7 +24,13 @@ function reposOf(orch: RemoteOrchestrator | null): string[] {
   if (!orch) return []
   const seen: string[] = []
   for (const task of orch.listTasks()) {
-    if (task.repo && !runsBot(task.connector) && !seen.some((repo) => samePath(repo, task.repo))) seen.push(task.repo)
+    if (
+      task.repo &&
+      task.connector !== "bot" &&
+      task.connector !== "bot-chat" &&
+      !seen.some((repo) => samePath(repo, task.repo))
+    )
+      seen.push(task.repo)
   }
   return seen
 }

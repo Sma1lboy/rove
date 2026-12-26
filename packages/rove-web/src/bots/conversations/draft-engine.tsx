@@ -7,11 +7,11 @@ import { setLabel, setPins, useEngineSets } from "../../engine-pick/engine-set.t
 import { t } from "../../i18n/index.ts"
 import type { AppModel } from "../../model.ts"
 import { useStore } from "../../store.ts"
-import { ChatChip, EngineChipLabel } from "../../transcript/chat-chip.tsx"
 import { liveKey } from "../../transcript/headless-live.ts"
 import { loadSessionModel, sessionModels, useBotEngines, useBotRuntime } from "../bot-model.ts"
 import { botTab } from "../bots.ts"
 import { botRows } from "../engine/bot-engine.tsx"
+import { ChatChip, EngineChipLabel } from "./chat-chip.tsx"
 import { draftPins } from "./conversations.ts"
 
 export function DraftEngineChip({ model, task }: { model: AppModel; task: TaskRow }) {

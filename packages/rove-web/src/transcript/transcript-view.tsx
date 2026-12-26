@@ -384,7 +384,8 @@ export function TranscriptView({
                 {startedOver && !ready?.older && entries.find((e) => e.role !== "system")?.role !== "assistant" ? (
                   <BotHello name={task.label} typed={hello} />
                 ) : (
-                  blank && <p className={s.CHAT_NOTE}>{t(live ? "transcript.started" : "transcript.empty")}</p>
+                  blank &&
+                  !sending && <p className={s.CHAT_NOTE}>{t(live ? "transcript.started" : "transcript.empty")}</p>
                 )}
                 {rewound.get(BEFORE_ALL)}
                 {historyOutlivesScreenRepaints}

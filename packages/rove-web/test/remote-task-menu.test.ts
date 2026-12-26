@@ -111,7 +111,7 @@ describe("a bot's row", () => {
       "Pin",
       "Copy session ID",
       "Archive",
-      "Remove session…",
+      "Remove session",
     ])
   })
 

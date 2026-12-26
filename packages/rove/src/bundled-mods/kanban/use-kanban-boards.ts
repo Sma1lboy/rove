@@ -1,5 +1,4 @@
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
-import { runsBot } from "@sma1lboy/rove-daemon/daemon/contracts/bot-rows.ts"
 import type { RepoIssues } from "@sma1lboy/rove-daemon/daemon/stores/issues-store.ts"
 import { useEffect, useState } from "react"
 import { hostFn } from "./host"
@@ -47,7 +46,9 @@ export function useKanbanBoards(args: {
     }
     const local = [
       ...getSavedRepos(),
-      ...orchestrator.listTasks().flatMap((task) => (runsBot(task.connector) ? [] : [task.repo])),
+      ...orchestrator
+        .listTasks()
+        .flatMap((task) => (task.connector === "bot" || task.connector === "bot-chat" ? [] : [task.repo])),
     ]
     void orchestrator
       .listIssueRepos()

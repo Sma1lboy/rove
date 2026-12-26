@@ -24,6 +24,8 @@ export function demoNewChat(ops: Record<string, unknown>, args: Row): { taskId: 
   const tab = { ...bots.tabs["C-STRIPE"].tabs[0], status: row.tabStatus["tab-1"] }
   Object.assign(ops["task.tabs"] as Row, { [taskId]: { tabs: [tab] } })
   const empty = { totalMessages: 0, limited: false, messages: [] }
-  Object.assign(bots.conversations, { [taskId]: { source: "history", vendor: "claude", running: false, history: empty } })
+  Object.assign(bots.conversations, {
+    [taskId]: { source: "history", vendor: "claude", running: false, history: empty },
+  })
   return { taskId }
 }

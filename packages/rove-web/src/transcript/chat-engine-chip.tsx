@@ -8,6 +8,7 @@ import {
   useBotRuntime,
 } from "../bots/bot-model.ts"
 import { botTab, chatsAsBot } from "../bots/bots.ts"
+import { ChatChip, EngineChipLabel } from "../bots/conversations/chat-chip.tsx"
 import { BotSessionsMenu } from "../bots/engine/bot-engine-switch.tsx"
 import { BotEngine } from "../bots/engine/bot-engine.tsx"
 import { SessionEngine, useSessionPick } from "../engine-pick/session-engine.tsx"
@@ -15,7 +16,6 @@ import { t, useLocale } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { useStore } from "../store.ts"
 import { toast } from "../ui.ts"
-import { ChatChip, EngineChipLabel } from "./chat-chip.tsx"
 import { liveKey } from "./headless-live.ts"
 import { useEngineTab } from "./screen-chat.ts"
 
