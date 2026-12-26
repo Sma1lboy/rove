@@ -92,7 +92,6 @@ export default defineConfig({
   plugins: [woff2Only, lazyI18n, buildId, themedColours, react(), tailwindcss()],
   worker: { format: "es" },
   build: {
-    minify: false,
     outDir: "dist",
     emptyOutDir: true,
     assetsInlineLimit: 0,
