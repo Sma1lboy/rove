@@ -1,17 +1,23 @@
 import { haptic } from "@sma1lboy/rove-ui/haptic.ts"
 import { type ClipboardEvent, type DragEvent, type ReactNode, type RefObject, useEffect, useState } from "react"
 import { holdReload } from "../desktop/version-reload.ts"
-import { storeAttachment } from "../kanban/kanban-attach.ts"
+import { t } from "../i18n/index.ts"
 import { isTouch } from "../keys/key-hints.ts"
 import type { AppModel } from "../model.ts"
 import { useNarrow } from "../shell/layout.ts"
-import { type Store, createStore, useStore } from "../store.ts"
-import { draftHeld, draftKey, onDraftHeld } from "../terminal/composer/term-drafts.ts"
+import { useStore } from "../store.ts"
+import { draftKey } from "../terminal/composer/term-drafts.ts"
 import { hasNativeAttach, requestNativeAttach } from "../terminal/desktop/native-attach.ts"
 import { toast } from "../ui.ts"
 import { AttachSheet, AttachTrigger } from "../ui/chat/attach-sheet.tsx"
 import { AttachThumbs } from "../ui/chat/attach-thumbs.tsx"
-import { attachmentRead } from "./transcript-image-store.ts"
+import { ATTACH, type Job, boxAt, nextAttachmentId, openBox, restoreInto, thumbOf } from "./uploads/boxes.ts"
+import { storeAttachment } from "./uploads/engine.ts"
+import { UploadCanceled, UploadFailure, canRetryUploadError, uploadErrorReason } from "./uploads/errors.ts"
+import { dropFile, keepFile, takeFile } from "./uploads/file-cache.ts"
+import type { Attachment, Outcome, StoredFile } from "./uploads/types.ts"
+
+export type { Attachment, AttachmentStatus, StoredFile } from "./uploads/types.ts"
 
 export function fileTargets(attach: (files: File[]) => void, onOver?: (over: boolean) => void) {
   const files = (e: DragEvent) => e.dataTransfer.types.includes("Files")
@@ -106,7 +112,12 @@ export function AttachPicker(props: {
   }
   return (
     <>
-      <AttachTrigger className={props.className} title={props.title} disabled={props.disabled} onClick={open}>
+      <AttachTrigger
+        className={props.className}
+        title={isTouch() ? undefined : props.title}
+        disabled={props.disabled}
+        onClick={open}
+      >
         {props.children}
       </AttachTrigger>
       {sheet && <AttachSheet onFiles={props.onFiles} onClose={() => setSheet(false)} />}
@@ -114,23 +125,7 @@ export function AttachPicker(props: {
   )
 }
 
-export interface Attachment {
-  readonly id: string
-  readonly name: string
-  readonly size?: number
-  readonly mime: string
-  readonly thumb?: string
-  readonly path?: string
-  readonly kind?: string
-}
-
 const LABEL: Record<string, string> = { image: "images", pdf: "pdf" }
-
-export interface StoredFile {
-  readonly path: string
-  readonly name: string
-  readonly kind?: string
-}
 
 const storedFile = (path: string, kind?: string): StoredFile => ({
   path,
@@ -167,147 +162,259 @@ export function withRefs(prompt: string, attachments: readonly Attachment[]): st
   return prompt.trim() ? `${prompt}\n\n${refs}` : refs
 }
 
-const THUMB_PX = 112
-
-async function thumbOf(file: File): Promise<string | undefined> {
-  if (!file.type.startsWith("image/")) return undefined
-  try {
-    const bitmap = await createImageBitmap(file)
-    const scale = Math.min(1, THUMB_PX / Math.min(bitmap.width, bitmap.height))
-    const canvas = document.createElement("canvas")
-    canvas.width = Math.round(bitmap.width * scale)
-    canvas.height = Math.round(bitmap.height * scale)
-    canvas.getContext("2d")?.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
-    bitmap.close()
-    return canvas.toDataURL("image/webp", 0.8)
-  } catch {
-    return undefined
-  }
-}
-
-function loadKept(key: string | undefined): readonly Attachment[] {
-  if (!key) return []
-  try {
-    const raw: unknown = JSON.parse(sessionStorage.getItem(key) ?? "[]")
-    return Array.isArray(raw) ? (raw as Attachment[]) : []
-  } catch {
-    return []
-  }
-}
-
-let nextId = 0
-
-const ATTACH = "rove.web.attach."
-
-interface Box {
-  readonly list: Store<readonly Attachment[]>
-  readonly uploads: Set<Promise<unknown>>
-  readonly update: (change: (now: readonly Attachment[]) => readonly Attachment[]) => void
-}
-
-function openBox(keepKey?: string): Box {
-  const box = keepKey?.startsWith(ATTACH) ? keepKey.slice(ATTACH.length) : ""
-  const list = createStore(loadKept(keepKey))
-  const save = (): void => {
-    if (!keepKey) return
-    const kept = draftHeld(box) ? [] : list.get().filter((a) => a.path !== undefined)
-    try {
-      sessionStorage.setItem(keepKey, JSON.stringify(kept))
-    } catch {}
-  }
-  if (box) onDraftHeld(() => list.get().length > 0 && save())
-  const update: Box["update"] = (change) => {
-    list.set(change(list.get()))
-    save()
-  }
-  return { list, uploads: new Set(), update }
-}
-
-const boxes = new Map<string, Box>()
-
-function boxAt(keepKey: string): Box {
-  const box = boxes.get(keepKey) ?? openBox(keepKey)
-  boxes.set(keepKey, box)
-  return box
-}
-
-function restoreInto(model: AppModel, { list, update }: Box, files: readonly StoredFile[], task?: string): void {
-  const fresh = files
-    .filter((file) => !list.get().some((a) => a.path === file.path))
-    .map((file) => ({ id: `${Date.now()}-${nextId++}`, size: undefined, mime: "", ...file }))
-  if (fresh.length === 0) return
-  update((now) => [...now, ...fresh])
-  for (const { id, path, name, kind } of fresh) {
-    if (kind !== "image") continue
-    const read = attachmentRead(path, task)
-    void model.client
-      .request<{ base64: string }>(read.op, read.args)
-      .then(({ base64 }) =>
-        thumbOf(new File([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))], name, { type: "image/*" })),
-      )
-      .then((thumb) => thumb && update((now) => now.map((a) => (a.id === id ? { ...a, thumb } : a))))
-      .catch(() => {})
-  }
-}
-
 export const attachBack = (model: AppModel, taskId: string, tabId: string, files: readonly StoredFile[]): void =>
   restoreInto(model, boxAt(`${ATTACH}${draftKey(taskId, tabId)}`), files, taskId)
 
-export function useAttachments(model: AppModel, onError: (message: string) => void, keepKey?: string, task?: string) {
-  const shared = keepKey?.startsWith(ATTACH) ? boxAt(keepKey) : undefined
-  const [own] = useState(() => shared ?? openBox(keepKey))
-  const box = shared ?? own
-  const { list, uploads, update } = box
+export function useAttachments(model: AppModel, keepKey?: string, task?: string) {
+  const [own] = useState(() => (keepKey ? boxAt(keepKey) : openBox()))
+  const box = keepKey ? boxAt(keepKey) : own
+  const { list, files, jobs, errors, waits, cache, update, save } = box
   const attachments = useStore(list)
-  const upload = async (file: File): Promise<unknown> => {
-    const id = `${Date.now()}-${nextId++}`
-    update((now) => [...now, { id, name: file.name, size: file.size, mime: file.type }])
-    void thumbOf(file).then((thumb) => thumb && update((now) => now.map((a) => (a.id === id ? { ...a, thumb } : a))))
-    try {
-      const res = await storeAttachment(model.client, file, task)
-      update((now) => now.map((a) => (a.id === id ? { ...a, path: res.path, kind: res.kind } : a)))
-    } catch (err) {
-      update((now) => now.filter((a) => a.id !== id))
-      onError(err instanceof Error ? err.message : String(err))
-      return err
+
+  const patch = (id: string, change: (a: Attachment) => Attachment): void =>
+    update((now) => now.map((a) => (a.id === id ? change(a) : a)))
+
+  const forgetFile = (id: string): void => {
+    const cached = cache.get(id)
+    cache.delete(id)
+    if (cached) void cached.finally(() => dropFile(id))
+    else void dropFile(id)
+  }
+
+  const begin = (id: string, file: File, resume?: { uploadId?: string; offset?: number }): void => {
+    const controller = new AbortController()
+    let settle: (outcome: Outcome) => void = () => {}
+    const settled = new Promise<Outcome>((resolve) => {
+      settle = resolve
+    })
+    const job: Job = { controller, settled, settle }
+    jobs.set(id, job)
+    errors.delete(id)
+    void (async () => {
+      try {
+        const res = await storeAttachment(model.client, file, task, {
+          signal: controller.signal,
+          ...(resume && (resume.uploadId || resume.offset) ? { resume } : {}),
+          hooks: {
+            onProgress: (done, total) =>
+              patch(id, (a) =>
+                a.path === undefined
+                  ? { ...a, size: total, done, status: a.status === "waiting" ? "waiting" : "uploading" }
+                  : a,
+              ),
+            onWaiting: (waiting) =>
+              patch(id, (a) =>
+                a.path === undefined && a.status !== "failed" ? { ...a, status: waiting ? "waiting" : "uploading" } : a,
+              ),
+            onPart: (uploadId, offset) => {
+              patch(id, (a) => (a.path === undefined ? { ...a, uploadId, offset } : a))
+              save()
+            },
+          },
+        })
+        if (controller.signal.aborted) {
+          settle({ ok: false, removed: true })
+          return
+        }
+        jobs.delete(id)
+        files.delete(id)
+        forgetFile(id)
+        patch(id, (a) => ({
+          ...a,
+          path: res.path,
+          kind: res.kind,
+          status: undefined,
+          done: a.size ?? file.size,
+          error: undefined,
+          canRetry: undefined,
+          uploadId: undefined,
+          offset: undefined,
+        }))
+        settle({ ok: true, ...res })
+      } catch (err) {
+        if (controller.signal.aborted || err instanceof UploadCanceled) {
+          settle({ ok: false, removed: true })
+          return
+        }
+        jobs.delete(id)
+        const reason = uploadErrorReason(err)
+        const failure = new UploadFailure(reason)
+        errors.set(id, failure)
+        const canRetry = canRetryUploadError(err)
+        patch(id, (a) => (a.path === undefined ? { ...a, status: "failed", error: reason, canRetry } : a))
+        settle({ ok: false, error: failure })
+      }
+    })()
+    patch(id, (a) => ({
+      ...a,
+      status: "uploading",
+      done: resume?.offset ?? 0,
+      error: undefined,
+      canRetry: undefined,
+    }))
+  }
+
+  const finished = (id: string): void => {
+    const job = jobs.get(id)
+    job?.controller.abort()
+    job?.settle({ ok: false, removed: true })
+    jobs.delete(id)
+    files.delete(id)
+    errors.delete(id)
+    forgetFile(id)
+  }
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: one resume per box, reading the box's own stores
+  useEffect(() => {
+    if (box.resumeStarted) return
+    box.resumeStarted = true
+    const pending = list.get().filter((a) => a.path === undefined)
+    if (pending.length === 0) return
+    for (const rec of pending) {
+      void (async () => {
+        try {
+          const file = await takeFile(rec.id)
+          if (!file) {
+            const reason = t("attach.needReselect")
+            patch(rec.id, (a) =>
+              a.path === undefined ? { ...a, status: "failed", error: reason, canRetry: false } : a,
+            )
+            return
+          }
+          files.set(rec.id, file)
+          if (rec.status === "failed") {
+            patch(rec.id, (a) =>
+              a.path === undefined
+                ? {
+                    ...a,
+                    status: "failed",
+                    error: rec.error ?? t("attach.needReselect"),
+                    canRetry: rec.canRetry !== false,
+                  }
+                : a,
+            )
+            return
+          }
+          begin(rec.id, file, { uploadId: rec.uploadId, offset: rec.offset })
+        } finally {
+          waits.get(rec.id)?.resolve()
+          waits.delete(rec.id)
+        }
+      })()
+    }
+  }, [])
+
+  const attach = (picked: Iterable<File>): void => {
+    for (const file of picked) {
+      const id = nextAttachmentId()
+      update((now) => [...now, { id, name: file.name, size: file.size, mime: file.type, status: "uploading", done: 0 }])
+      files.set(id, file)
+      if (keepKey) cache.set(id, keepFile(id, file))
+      void thumbOf(file).then((thumb) => thumb && update((now) => now.map((a) => (a.id === id ? { ...a, thumb } : a))))
+      begin(id, file)
     }
   }
-  const attach = (files: Iterable<File>): void => {
-    for (const file of files) {
-      const job = upload(file)
-      uploads.add(job)
-      void job.finally(() => uploads.delete(job))
-    }
-  }
+
   const ready = async (): Promise<readonly Attachment[]> => {
-    const failed = (await Promise.all(uploads)).find((err) => err !== undefined)
-    if (failed !== undefined) throw failed
-    return list.get()
+    for (;;) {
+      const now = list.get()
+      const failed = now.find((a) => a.status === "failed")
+      if (failed) throw errors.get(failed.id) ?? new UploadFailure(failed.error ?? t("attach.reason", { reason: "" }))
+      const pending = now.filter((a) => a.path === undefined)
+      if (pending.length === 0) return now.filter((a) => a.path !== undefined)
+      await Promise.all(
+        pending.map(async (a) => {
+          const gate = waits.get(a.id)
+          if (gate) await gate.promise
+          const job = jobs.get(a.id)
+          if (job) await job.settled
+        }),
+      )
+    }
   }
-  const remove = (id: string) => update((now) => now.filter((a) => a.id !== id))
+
+  const remove = (id: string): void => {
+    finished(id)
+    update((now) => now.filter((a) => a.id !== id))
+  }
+
+  const retry = (id: string): void => {
+    const file = files.get(id)
+    if (!file) return
+    const job = jobs.get(id)
+    job?.controller.abort()
+    job?.settle({ ok: false, removed: true })
+    jobs.delete(id)
+    errors.delete(id)
+    patch(id, (a) => ({
+      ...a,
+      status: "uploading",
+      done: 0,
+      error: undefined,
+      canRetry: undefined,
+      uploadId: undefined,
+      offset: undefined,
+    }))
+    begin(id, file)
+  }
+
+  const clear = (): void => {
+    for (const id of jobs.keys()) finished(id)
+    for (const id of files.keys()) forgetFile(id)
+    for (const id of cache.keys()) forgetFile(id)
+    for (const gate of waits.values()) gate.resolve()
+    jobs.clear()
+    files.clear()
+    errors.clear()
+    waits.clear()
+    update(() => [])
+  }
+
   const unsaved = attachments.some((a) => !keepKey || a.path === undefined)
   useEffect(() => (unsaved ? holdReload() : undefined), [unsaved])
-  const restore = (files: readonly StoredFile[]) => restoreInto(model, box, files, task)
+  const restore = (listFiles: readonly StoredFile[]) => restoreInto(model, box, listFiles, task)
   const uploading = () =>
     list
       .get()
       .filter((a) => a.path === undefined)
       .map((a) => a.name)
-  return { attachments, attach, remove, ready, uploading, restore, clear: () => update(() => []) }
+  return { attachments, attach, remove, retry, ready, uploading, restore, clear: clear }
 }
 
 export function AttachmentThumbs(props: {
   attachments: readonly Attachment[]
   onRemove: (id: string) => void
+  onRetry?: (id: string) => void
   returnFocus?: RefObject<HTMLElement | null>
 }) {
   return (
     <AttachThumbs
-      items={props.attachments.map((a) => ({ ...a, pending: a.path === undefined }))}
+      items={props.attachments.map((a) => {
+        const percent = a.size ? Math.min(100, Math.round(((a.done ?? 0) / a.size) * 100)) : 0
+        const state = a.path === undefined ? (a.status ?? "uploading") : undefined
+        const detail =
+          state === "waiting"
+            ? t("attach.waiting", { percent })
+            : state === "uploading"
+              ? t("attach.uploading", { percent })
+              : state === "restoring"
+                ? t("attach.restoring")
+                : state === "failed"
+                  ? a.error
+                  : undefined
+        return {
+          ...a,
+          pending: state !== undefined && state !== "failed",
+          ...(state ? { state, progress: percent / 100 } : {}),
+          ...(detail ? { detail } : {}),
+          ...(state === "failed" ? { canRetry: a.canRetry === true } : {}),
+        }
+      })}
       onRemove={(id) => {
         props.onRemove(id)
         props.returnFocus?.current?.focus({ preventScroll: true })
       }}
+      onRetry={props.onRetry}
     />
   )
 }

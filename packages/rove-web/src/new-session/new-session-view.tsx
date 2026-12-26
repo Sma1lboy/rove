@@ -105,11 +105,14 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
     localStorage.setItem(WORKTREE_KEY, on ? "1" : "0")
     setWorktreeState(on)
   }
-  const { attachments, attach, remove, ready, clear } = useAttachments(
-    model,
-    setError,
-    seed.retryOf ? undefined : ATTACHMENTS_KEY,
-  )
+  const {
+    attachments,
+    attach,
+    remove,
+    retry: retryAttachment,
+    ready,
+    clear,
+  } = useAttachments(model, seed.retryOf ? undefined : ATTACHMENTS_KEY)
   const early = useLeaveOnOpen(model, seed, clear)
   const area = useRef<HTMLTextAreaElement>(null)
   const grow = useReturnField(useGrow(prompt, area))
@@ -268,7 +271,7 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
         </AdvancedOptions>
         <div className={C.CARD} {...targets?.drop}>
           {targets?.over && <DropHint label={t("layout.composerDrop")} />}
-          <AttachmentThumbs attachments={attachments} onRemove={remove} returnFocus={area} />
+          <AttachmentThumbs attachments={attachments} onRemove={remove} onRetry={retryAttachment} returnFocus={area} />
           <div className={C.PROMPT_BOX}>
             {badges.layer}
             <textarea

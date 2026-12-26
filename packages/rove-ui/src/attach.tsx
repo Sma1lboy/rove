@@ -1,9 +1,12 @@
 import { type ChangeEvent, useState } from "react"
+import { Button } from "./button"
 import { Mark } from "./glyph"
 import { haptic } from "./haptic"
 import { Icon } from "./icon"
 import { NavButton, PhoneGroup } from "./phone"
 import { Sheet } from "./sheet"
+
+export type ThumbState = "uploading" | "waiting" | "failed" | "restoring"
 
 export interface Thumb {
   readonly id: string
@@ -11,6 +14,10 @@ export interface Thumb {
   readonly size?: number
   readonly thumb?: string
   readonly pending?: boolean
+  readonly state?: ThumbState
+  readonly progress?: number
+  readonly detail?: string
+  readonly canRetry?: boolean
 }
 
 function bytes(n: number): string {
@@ -56,18 +63,45 @@ function Face({ name, thumb }: Thumb) {
   )
 }
 
+function ProgressBar({ item }: { item: Thumb }) {
+  if (item.state !== "uploading" && item.state !== "waiting" && item.state !== "restoring") return null
+  const part = Math.min(1, Math.max(0, item.progress ?? 0))
+  return (
+    <span
+      role="progressbar"
+      aria-label={item.detail ? `${item.name} · ${item.detail}` : item.name}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={item.state === "restoring" ? undefined : Math.round(part * 100)}
+      className="absolute right-0 bottom-0 left-0 h-1.5 overflow-hidden bg-control"
+    >
+      <span
+        style={{ width: `${Math.round(part * 100)}%` }}
+        className="block h-full bg-primary transition-[width] duration-200 ease-snap motion-reduce:transition-none"
+      />
+    </span>
+  )
+}
+
 function Item(props: { item: Thumb; removeLabel: (name: string) => string; onRemove?: (id: string) => void }) {
   const { item, onRemove } = props
   const [added] = useState(item.pending)
   return (
     <li
       className={`group relative size-14 shrink-0 ${added ? "motion-safe:animate-rise-in" : ""}`}
-      title={item.size === undefined ? item.name : `${item.name} · ${bytes(item.size)}`}
+      title={item.detail ?? (item.size === undefined ? item.name : `${item.name} · ${bytes(item.size)}`)}
+      data-attachment-state={item.state}
     >
-      <div
-        className={`transition-opacity duration-120 motion-reduce:transition-none ${item.pending ? "opacity-50 motion-safe:animate-mark-pulse" : ""}`}
-      >
+      <div className="relative">
         <Face {...item} />
+        <ProgressBar item={item} />
+        {item.state === "failed" && (
+          <span
+            role="img"
+            aria-label={item.detail ? `${item.name} · ${item.detail}` : item.name}
+            className="absolute right-0 bottom-0 left-0 h-1.5 bg-destructive"
+          />
+        )}
       </div>
       {onRemove && (
         <button
@@ -83,25 +117,95 @@ function Item(props: { item: Thumb; removeLabel: (name: string) => string; onRem
   )
 }
 
+function StatusRow(props: {
+  item: Thumb
+  retryLabel: (name: string) => string
+  removeActionLabel: string
+  onRemove?: (id: string) => void
+  onRetry?: (id: string) => void
+}) {
+  const { item } = props
+  if (item.state === "failed")
+    return (
+      <li className="flex w-full min-w-0 flex-col gap-1 font-sans text-meta" data-attachment-state="failed">
+        <div className="flex min-w-0 items-baseline gap-2">
+          <span className="min-w-0 max-w-[48%] truncate font-medium text-foreground">{item.name}</span>
+          {item.detail && <span className="min-w-0 flex-1 break-words text-muted-foreground">{item.detail}</span>}
+        </div>
+        {(props.onRetry || props.onRemove) && (
+          <div className="flex flex-wrap items-center gap-4">
+            {props.onRetry && item.canRetry !== false && (
+              <Button tone="clear" size="sm" onClick={() => props.onRetry?.(item.id)}>
+                {props.retryLabel(item.name)}
+              </Button>
+            )}
+            {props.onRemove && (
+              <Button
+                tone="clear"
+                size="sm"
+                className="text-destructive enabled:hover:text-destructive"
+                onClick={() => props.onRemove?.(item.id)}
+              >
+                {props.removeActionLabel}
+              </Button>
+            )}
+          </div>
+        )}
+      </li>
+    )
+  const waiting = item.state === "waiting"
+  return (
+    <li className="flex w-full min-w-0 items-baseline gap-2 font-sans text-meta" data-attachment-state={item.state}>
+      <span className="min-w-0 max-w-[42%] truncate font-medium text-foreground">{item.name}</span>
+      {item.detail && (
+        <span className={`min-w-0 flex-1 ${waiting ? "text-warning" : "text-muted-foreground"}`}>{item.detail}</span>
+      )}
+    </li>
+  )
+}
+
 export function AttachThumbs({
   items,
   removeLabel = (name) => `Remove ${name}`,
+  retryLabel = () => "Retry",
+  removeActionLabel = "Remove",
   onRemove,
+  onRetry,
 }: {
   items: readonly Thumb[]
   removeLabel?: (name: string) => string
+  retryLabel?: (name: string) => string
+  removeActionLabel?: string
   onRemove?: (id: string) => void
+  onRetry?: (id: string) => void
 }) {
   if (items.length === 0) return null
+  const noted = items.filter((item) => item.state !== undefined || item.detail !== undefined)
   return (
-    <ul
-      className="m-0 flex min-w-0 flex-none list-none flex-wrap gap-2 p-0 keyboard:flex-nowrap keyboard:overflow-x-auto keyboard:scrollbar-none"
-      data-field="attachments"
-    >
-      {items.map((item) => (
-        <Item key={item.id} item={item} removeLabel={removeLabel} onRemove={onRemove} />
-      ))}
-    </ul>
+    <div className="flex w-full min-w-0 max-w-full flex-col gap-1.5">
+      <ul
+        className="m-0 flex min-w-0 max-w-full flex-none list-none flex-wrap gap-2 p-0 keyboard:flex-nowrap keyboard:overflow-x-auto keyboard:scrollbar-none"
+        data-field="attachments"
+      >
+        {items.map((item) => (
+          <Item key={item.id} item={item} removeLabel={removeLabel} onRemove={onRemove} />
+        ))}
+      </ul>
+      {noted.length > 0 && (
+        <ul className="m-0 flex w-full min-w-0 list-none flex-col gap-1.5 p-0" data-attachment-status aria-live="polite">
+          {noted.map((item) => (
+            <StatusRow
+              key={item.id}
+              item={item}
+              retryLabel={retryLabel}
+              removeActionLabel={removeActionLabel}
+              onRemove={onRemove}
+              onRetry={onRetry}
+            />
+          ))}
+        </ul>
+      )}
+    </div>
   )
 }
 

@@ -1,7 +1,7 @@
 import type { KeyboardEvent } from "react"
 import type { BridgeClient } from "../../bridge.ts"
 import { t } from "../../i18n/index.ts"
-import { PART_BYTES, putAttachment } from "../../kanban/kanban-attach.ts"
+import { PART_BYTES, putAttachment } from "../../transcript/uploads/engine.ts"
 import { toast } from "../../ui.ts"
 import { appendQuote, draftKey } from "../composer/term-drafts.ts"
 import { type Pane, fenceQuote, pasteToAgent } from "../composer/term-quote.ts"
