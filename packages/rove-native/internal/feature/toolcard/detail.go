@@ -123,33 +123,10 @@ func rowAttrs(app *state.App, hovered *ui.Signal[bool]) s.Attr {
 func view(app *state.App, t feature.ToolData) {
 	info := describe(t)
 	st := statusOf(t, info)
-	if !info.detail {
-		ui.Row().Key("tool:" + t.CallID).Style(rowAttrs(app, nil)).
-			Label(accessibleLabel(info, st)).Tooltip(info.tip).
-			Children(func() { rowBody(app, nil, nil, t, info, st) })
-		return
-	}
-	cs := cardFor(app, t.CallID)
-	hovered := ui.NewSignal(false)
-	ui.Watch(cs.open.Get, func(open, prev bool) {
-		if open == prev {
-			return
-		}
-		if !open {
-			cs.clear()
-		}
-		if app.HoldPlace != nil {
-			app.HoldPlace()
-		}
-	})
-	co := ui.CollapsibleBase(cs.open)
-	co.Trigger.Key("tool:"+t.CallID).Label(accessibleLabel(info, st)).Tooltip(info.tip).
-		OnHover(hovered.Set).
-		Style(rowAttrs(app, hovered), s.Cursor(s.CursorPointer)).
-		Children(func() { rowBody(app, hovered, cs.open, t, info, st) })
-	co.Panel(func(panel ui.Element) { detailBody(panel, app, cs, t, info) })
+	ui.Row().Key("tool:" + t.CallID).Style(rowAttrs(app, nil)).
+		Label(accessibleLabel(info, st)).Tooltip(info.tip).
+		Children(func() { rowBody(app, t, info, st) })
 }
-
 func hoverColor(hovered *ui.Signal[bool], rest, hover s.Color) s.Color {
 	if hovered != nil && hovered.Get() {
 		return hover
@@ -157,49 +134,30 @@ func hoverColor(hovered *ui.Signal[bool], rest, hover s.Color) s.Color {
 	return rest
 }
 
-func rowBody(app *state.App, hovered, open *ui.Signal[bool], t feature.ToolData, info toolInfo, st status) {
+func rowBody(app *state.App, t feature.ToolData, info toolInfo, st status) {
 	ui.Row().Style(
 		s.Width(16), s.Height(16), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center),
 	).Children(func() {
-		ui.Show(func() bool { return info.detail && hovered != nil && hovered.Get() }, func() {
-			icons.Icon("chevron-right").Style(
-				s.Width(13), s.Height(13),
-				s.TextColor(func() s.Color {
+		switch st.state {
+		case rowRunning:
+			runningDots(app)
+		case rowWaiting:
+			ui.Spinner().Style(
+				s.Width(12), s.Height(12),
+				s.TextColor(func() s.Color { return roleColor(app.Palette.Get(), st.role) }),
+			)
+		default:
+			ui.Box().Style(
+				s.Width(6), s.Height(6), s.Radius(3),
+				s.Background(func() s.Color {
 					p := app.Palette.Get()
 					if st.state == rowFailed {
 						return p.Error
 					}
-					return p.Ink
-				}),
-				s.Dynamic(func() s.Attr {
-					if open != nil && open.Get() {
-						return s.Rotate(90)
-					}
-					return s.Attr{}
+					return p.LineActive
 				}),
 			)
-		}, func() {
-			switch st.state {
-			case rowRunning:
-				runningDots(app)
-			case rowWaiting:
-				ui.Spinner().Style(
-					s.Width(12), s.Height(12),
-					s.TextColor(func() s.Color { return roleColor(app.Palette.Get(), st.role) }),
-				)
-			default:
-				ui.Box().Style(
-					s.Width(6), s.Height(6), s.Radius(3),
-					s.Background(func() s.Color {
-						p := app.Palette.Get()
-						if st.state == rowFailed {
-							return p.Error
-						}
-						return p.LineActive
-					}),
-				)
-			}
-		})
+		}
 	})
 	nameAttrs := []s.Attr{
 		s.Font("monospace"), s.FontSize(metaSize(app)), s.SingleLine(true),
@@ -216,7 +174,7 @@ func rowBody(app *state.App, hovered, open *ui.Signal[bool], t feature.ToolData,
 			s.Font("monospace"), s.FontSize(metaSize(app)), s.Grow(1), s.MinWidth(0), s.SingleLine(true),
 			s.TextColor(func() s.Color {
 				p := app.Palette.Get()
-				return hoverColor(hovered, p.Subtle, p.Ink)
+				return p.Subtle
 			}),
 		)
 	}

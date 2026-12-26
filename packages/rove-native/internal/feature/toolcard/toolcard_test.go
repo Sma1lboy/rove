@@ -3,7 +3,6 @@ package toolcard
 import (
 	"encoding/json"
 	"fmt"
-	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -204,84 +203,6 @@ func testApp(t *testing.T) *state.App {
 	return app
 }
 
-func TestCardToggleHoldsTranscriptPlace(t *testing.T) {
-	app := testApp(t)
-	held := 0
-	app.HoldPlace = func() { held++ }
-	read := feature.ToolData{
-		CallID: "read-hold",
-		Name:   "Read",
-		Input:  raw(t, map[string]any{"file_path": "/work/app/src/retry.ts"}),
-		Output: "     1→export function retry() {}\n",
-	}
-	tt := ui.NewTester(func() { view(app, read) }, 760, 420)
-	tt.Frame()
-	if held != 0 {
-		t.Fatalf("initial render held place %d times", held)
-	}
-	if err := tt.Click("Read /work/app/src/retry.ts"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	if held != 1 {
-		t.Fatalf("open held place %d times, want 1", held)
-	}
-	if err := tt.Click("Read /work/app/src/retry.ts"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	if held != 2 {
-		t.Fatalf("close held place %d times, want 2", held)
-	}
-}
-
-func TestCardOpensAndKeepsStateAcrossRebuild(t *testing.T) {
-	app := testApp(t)
-	read := feature.ToolData{
-		CallID: "read-1",
-		Name:   "Read",
-		Input:  raw(t, map[string]any{"file_path": "/work/app/src/retry.ts"}),
-		Output: "     1→export function retry() {\n     2→  return 1\n     3→}\n",
-	}
-	sig := ui.NewSignalFunc(read, func(a, b feature.ToolData) bool { return reflect.DeepEqual(a, b) })
-	tt := ui.NewTester(func() { ui.Dynamic(func() { view(app, sig.Get()) }) }, 760, 520)
-	if !tt.HasText("Read") || !tt.HasText("/work/app/src/retry.ts") {
-		t.Fatalf("row missing: %q", tt.Texts())
-	}
-	if tt.HasText("输出") {
-		t.Fatalf("detail shown while collapsed: %q", tt.Texts())
-	}
-	if err := tt.Click("Read /work/app/src/retry.ts"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	if !tt.HasText("输出") {
-		t.Fatalf("detail missing after click: %q", tt.Texts())
-	}
-
-	done := read
-	done.Output = "     1→export function retry() {\n     2→  return 2\n     3→}\n"
-	sig.Set(done)
-	tt.Frame()
-	if !tt.HasText("输出") {
-		t.Fatalf("detail lost after rebuild: %q", tt.Texts())
-	}
-	cs := cardFor(app, "read-1")
-	if c := cs.texts["out"]; c == nil || !strings.Contains(c.state.Buffer.String(), "return 2") {
-		t.Fatalf("cached output not refreshed: %+v", cs.texts)
-	}
-	if u := tt.Untracked(); len(u) > 0 {
-		t.Errorf("untracked reads: %v", u)
-	}
-	if err := tt.Click("Read /work/app/src/retry.ts"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	if tt.HasText("输出") {
-		t.Fatalf("detail still shown after close: %q", tt.Texts())
-	}
-}
-
 func TestStatusesAreDistinct(t *testing.T) {
 	app := testApp(t)
 	cases := []struct {
@@ -320,91 +241,6 @@ func TestStatusesAreDistinct(t *testing.T) {
 	agentLabel := describe(feature.ToolData{Name: "Task"}).label
 	if todoLabel != "TodoWrite" || agentLabel != "Task" {
 		t.Fatalf("raw tool labels changed: %q %q", todoLabel, agentLabel)
-	}
-}
-
-func TestPaletteChangeRefreshesOpenCard(t *testing.T) {
-	app := testApp(t)
-	edit := feature.ToolData{
-		CallID: "edit-theme",
-		Name:   "Edit",
-		Input:  raw(t, map[string]any{"file_path": "a.go", "old_string": "old", "new_string": "new"}),
-	}
-	tt := ui.NewTester(func() { view(app, edit) }, 760, 420)
-	if err := tt.Click("Edit a.go"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	cs := cardFor(app, "edit-theme")
-	d := cs.diffs["diff0"]
-	if d == nil {
-		t.Fatal("no cached diff")
-	}
-	before := d.state.Theme.Background
-	pals := app.Palettes.Peek()
-	app.Palette.Set(pals.Light)
-	tt.Frame()
-	cs = cardFor(app, "edit-theme")
-	d = cs.diffs["diff0"]
-	if d == nil || d.state.Theme.Background == before {
-		t.Fatalf("diff theme not refreshed: %+v", d)
-	}
-	if u := tt.Untracked(); len(u) > 0 {
-		t.Errorf("untracked reads: %v", u)
-	}
-}
-
-func TestAskAndTodoDetails(t *testing.T) {
-	app := testApp(t)
-	ask := feature.ToolData{
-		CallID: "ask-1",
-		Name:   "AskUserQuestion",
-		Input: raw(t, map[string]any{"questions": []any{
-			map[string]any{
-				"question": "Which one?",
-				"header":   "Pick",
-				"options": []any{
-					map[string]any{"label": "Test my projects", "description": "Runs the suite"},
-					map[string]any{"label": "Quietly"},
-				},
-			},
-		}}),
-		Output: `Your questions have been answered: "Which one?"="Test my projects". You can now continue with these answers in mind.`,
-	}
-	todo := feature.ToolData{
-		CallID: "todo-1",
-		Name:   "TodoWrite",
-		Input: raw(t, map[string]any{"todos": []any{
-			map[string]any{"content": "Read files", "status": "completed"},
-			map[string]any{"content": "Fix the bug", "status": "in_progress"},
-		}}),
-	}
-	tt := ui.NewTester(func() {
-		view(app, ask)
-		view(app, todo)
-	}, 760, 620)
-	if !tt.HasText("Test my projects") {
-		t.Fatalf("answered summary missing: %q", tt.Texts())
-	}
-	if err := tt.Click("你的回答 Test my projects"); err != nil {
-		t.Fatal(err)
-	}
-	if err := tt.Click("TodoWrite Fix the bug"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	texts := strings.Join(tt.Texts(), " | ")
-	for _, want := range []string{"Read files", "Fix the bug"} {
-		if !strings.Contains(texts, want) {
-			t.Errorf("%q missing from %q", want, texts)
-		}
-	}
-	cs := cardFor(app, "ask-1")
-	if c := cs.texts["ask"]; c == nil || !strings.Contains(c.state.Buffer.String(), "Which one?\n→ Test my projects") {
-		t.Fatalf("ask detail text = %+v", cs.texts)
-	}
-	if strings.Contains(texts, "You can now continue") {
-		t.Errorf("raw ask instruction shown: %q", texts)
 	}
 }
 
@@ -461,7 +297,7 @@ func TestManyCardsScrollSmoothly(t *testing.T) {
 	}
 }
 
-func TestLongToolOutputExpands(t *testing.T) {
+func TestToolRowsArePlainAndNeverExpand(t *testing.T) {
 	i18n.Set("zh")
 	app := testApp(t)
 	lines := make([]string, 12)
@@ -475,31 +311,14 @@ func TestLongToolOutputExpands(t *testing.T) {
 		Output: strings.Join(lines, "\n"),
 	}
 	tt := ui.NewTester(func() { view(app, data) }, 760, 500)
-	if err := tt.Click("Bash seq 12"); err != nil {
-		t.Fatal(err)
-	}
 	tt.Frame()
-	if !tt.HasText("… 还有 4 行") {
-		t.Fatalf("long output hint missing: %q", tt.Texts())
+	if !tt.HasText("Bash") || !tt.HasText("seq 12") {
+		t.Fatalf("plain row missing: %q", tt.Texts())
 	}
-	if err := tt.Click("展开全部 12 行"); err != nil {
-		t.Fatal(err)
+	if tt.HasText("输出") || tt.HasText("line 1") || tt.HasText("展开全部 12 行") {
+		t.Fatalf("tool detail rendered in chat row: %q", tt.Texts())
 	}
-	tt.Frame()
-	if tt.HasText("… 还有 4 行") {
-		t.Fatalf("long output hint stayed after expand: %q", tt.Texts())
-	}
-	if !tt.HasText("收起") {
-		t.Fatalf("collapse action missing: %q", tt.Texts())
-	}
-	if cs := cardFor(app, "long-out"); cs.texts["out"] == nil || cs.texts["out-tail"] == nil {
-		t.Fatalf("expanded output buffer missing: %+v", cs.texts)
-	}
-	if err := tt.Click("收起"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	if !tt.HasText("… 还有 4 行") {
-		t.Fatalf("collapsed output hint missing: %q", tt.Texts())
+	if _, ok := tt.Find("Bash seq 12"); !ok {
+		t.Fatalf("row label not found: %q", tt.Texts())
 	}
 }
