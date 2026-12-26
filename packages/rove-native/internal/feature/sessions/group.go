@@ -12,6 +12,7 @@ import (
 const (
 	KindGroup = "group"
 	KindTask  = "task"
+	KindTab   = "tab"
 
 	UngroupedKey = "~ungrouped"
 	BotsKey      = "~bots"
@@ -52,6 +53,10 @@ type Item struct {
 	Bots       bool
 	Ungrouped  bool
 	CanAdd     bool
+	TaskID     string
+	TabID      string
+	TabIndex   int
+	TabActive  bool
 }
 
 func FoldKey(id string) string { return "t:" + id }

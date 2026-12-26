@@ -43,6 +43,27 @@ type findReply struct {
 	More  bool      `json:"more"`
 }
 
+type searchHit struct {
+	Line   int      `json:"line"`
+	Text   string   `json:"text"`
+	Ranges [][2]int `json:"ranges"`
+}
+
+type searchFile struct {
+	Path string      `json:"path"`
+	Hits []searchHit `json:"hits"`
+	More int         `json:"more"`
+}
+
+type searchEnd struct {
+	Matches   int  `json:"matches"`
+	Files     int  `json:"files"`
+	Truncated bool `json:"truncated"`
+	TimedOut  bool `json:"timedOut"`
+	Stopped   bool `json:"stopped"`
+	TooLarge  int  `json:"tooLarge"`
+}
+
 type diffFileChange struct {
 	Status  string `json:"status"`
 	Added   *int   `json:"added"`

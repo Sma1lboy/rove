@@ -68,11 +68,12 @@ func checksView(app *state.App, m *Model, sess *session) ui.Element {
 }
 
 func (m *Model) checksBody(app *state.App, sess *session) {
+	sz := typeScale(app)
 	ct := app.Palette.Peek()
 	if sess.checksErr != "" {
 		ui.Row().Style(s.Width(s.Fill), s.Padding(6, 12), s.Gap(8), s.Align(s.Center)).Children(func() {
 			ui.Text(fmt.Sprintf(i18n.Peek("files.checksUnavailable"), sess.checksErr)).Style(
-				s.FontSize(12), s.Grow(1), s.Wrap(true), s.TextColor(ct.Error.Mix(ct.Ink, 0.15)),
+				s.FontSize(sz.Meta), s.Grow(1), s.Wrap(true), s.TextColor(ct.Error.Mix(ct.Ink, 0.15)),
 			)
 			m.refreshChecksButton(app, sess)
 		})
@@ -86,7 +87,7 @@ func (m *Model) checksBody(app *state.App, sess *session) {
 	if c.Outcome == "unavailable" {
 		ui.Row().Style(s.Width(s.Fill), s.Padding(6, 12), s.Gap(8), s.Align(s.Center)).Children(func() {
 			ui.Text(fmt.Sprintf(i18n.Peek("files.checksUnavailable"), c.Detail)).Style(
-				s.FontSize(12), s.Grow(1), s.Wrap(true), s.TextColor(ct.Muted),
+				s.FontSize(sz.Meta), s.Grow(1), s.Wrap(true), s.TextColor(ct.Muted),
 			)
 			m.refreshChecksButton(app, sess)
 		})
@@ -96,7 +97,7 @@ func (m *Model) checksBody(app *state.App, sess *session) {
 	if c.Total == 0 {
 		ui.Row().Style(s.Width(s.Fill), s.Padding(6, 12), s.Gap(8), s.Align(s.Center)).Children(func() {
 			ui.Text(i18n.Peek("files.checksNone")).Style(
-				s.FontSize(12), s.Grow(1), s.Wrap(true), s.TextColor(ct.Muted),
+				s.FontSize(sz.Meta), s.Grow(1), s.Wrap(true), s.TextColor(ct.Muted),
 			)
 			m.refreshChecksButton(app, sess)
 		})
@@ -168,12 +169,12 @@ func (m *Model) checksBody(app *state.App, sess *session) {
 				)
 			})
 			ui.Text(summary).Style(
-				s.FontSize(12), s.FontWeight(s.Medium), s.SingleLine(true), s.NoShrink(true),
+				s.FontSize(sz.Meta), s.FontWeight(s.Medium), s.SingleLine(true), s.NoShrink(true),
 				s.TextColor(ct.Ink),
 			)
 			if top >= 0 {
 				ui.Text(states[top].text).Style(
-					s.FontSize(12), s.Grow(1), s.SingleLine(true),
+					s.FontSize(sz.Meta), s.Grow(1), s.SingleLine(true),
 					s.TextColor(toneColor(ct, states[top].tone)),
 				)
 			} else {
@@ -188,7 +189,7 @@ func (m *Model) checksBody(app *state.App, sess *session) {
 	if len(rest) > 0 {
 		ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Padding(0, 12, 4, 34), s.Gap(8)).Children(func() {
 			for _, st := range rest {
-				ui.Text(st.text).Style(s.FontSize(12), s.TextColor(toneColor(ct, st.tone)))
+				ui.Text(st.text).Style(s.FontSize(sz.Meta), s.TextColor(toneColor(ct, st.tone)))
 			}
 		})
 	}
@@ -198,7 +199,7 @@ func (m *Model) checksBody(app *state.App, sess *session) {
 	}
 	if c.Total > len(c.Checks) {
 		ui.Text(fmt.Sprintf(i18n.Peek("files.checksMore"), c.Total-len(c.Checks))).Style(
-			s.Width(s.Fill), s.Padding(2, 12, 8, 12), s.FontSize(12), s.TextColor(ct.Subtle),
+			s.Width(s.Fill), s.Padding(2, 12, 8, 12), s.FontSize(sz.Meta), s.TextColor(ct.Subtle),
 		)
 	}
 }
@@ -210,6 +211,7 @@ func (m *Model) refreshChecksButton(app *state.App, sess *session) ui.Element {
 }
 
 func (m *Model) checkRow(app *state.App, sess *session, ck prCheck, now int64) {
+	sz := typeScale(app)
 	ct := app.Palette.Peek()
 	readable := ck.State == "fail" && ck.RunID != nil && *ck.RunID != ""
 	key := checkLogKey(ck)
@@ -233,11 +235,11 @@ func (m *Model) checkRow(app *state.App, sess *session, ck prCheck, now int64) {
 			}
 		})
 		ui.Text(ck.Name).Style(
-			s.FontSize(12), s.Grow(1), s.SingleLine(true),
+			s.FontSize(sz.Meta), s.Grow(1), s.SingleLine(true),
 			s.TextColor(ct.Ink),
 		)
 		if timing := checkTiming(ck, now); timing != "" {
-			ui.Text(timing).Style(s.FontSize(12), s.NoShrink(true), s.SingleLine(true), s.TextColor(ct.Subtle))
+			ui.Text(timing).Style(s.FontSize(sz.Meta), s.NoShrink(true), s.SingleLine(true), s.TextColor(ct.Subtle))
 		}
 	}
 	ui.Column().Style(s.Width(s.Fill)).Children(func() {
@@ -272,7 +274,7 @@ func (m *Model) checkRow(app *state.App, sess *session, ck prCheck, now int64) {
 					pendingRows(app, 2, 16, 0, 0, 0, 0)
 				case entry.msg != "":
 					ui.Text(entry.msg).Style(
-						s.FontSize(12), s.Wrap(true), s.TextColor(ct.Subtle),
+						s.FontSize(sz.Meta), s.Wrap(true), s.TextColor(ct.Subtle),
 					)
 				default:
 					ui.ScrollView().Style(
@@ -280,7 +282,7 @@ func (m *Model) checkRow(app *state.App, sess *session, ck prCheck, now int64) {
 						s.BorderWidth(1), s.BorderColor(ct.Line), s.Background(ct.Inset),
 					).Children(func() {
 						ui.Text(entry.tail).Selectable().Style(
-							s.Font("monospace"), s.FontSize(12), s.LineHeight(1.4), s.Wrap(true),
+							s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.LineHeight(1.4), s.Wrap(true),
 							s.TextColor(ct.Ink),
 						)
 					})

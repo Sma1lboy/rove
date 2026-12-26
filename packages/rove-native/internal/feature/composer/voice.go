@@ -17,6 +17,7 @@ import (
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
 	"rove-native/internal/state"
+	"rove-native/internal/theme"
 )
 
 const (
@@ -429,7 +430,7 @@ func voiceButton(app *state.App, h feature.ComposerHandle) {
 					}),
 				)
 				ui.Text(func() string { return voiceClock(sc.voiceSig.Get().Seconds) }).Style(
-					s.Font("monospace"), s.FontSize(12), s.FontWeight(s.Medium),
+					s.Font(theme.MonoFont), s.FontSize(typeScale(app).Mono), s.FontWeight(s.Medium),
 					s.TextColor(func() s.Color {
 						p := app.Palette.Get()
 						return p.Accent.Mix(p.Ink, 0.15)
@@ -449,7 +450,7 @@ func voiceButton(app *state.App, h feature.ComposerHandle) {
 				Style(iconToolStyle(app), s.Disabled(s.Opacity(0.5))).Children(func() {
 				ui.Show(transcribing, func() {
 					ui.Text("…").Style(
-						s.Font("monospace"), s.FontSize(12),
+						s.Font(theme.MonoFont), s.FontSize(typeScale(app).Mono),
 						s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 					)
 				}, func() {

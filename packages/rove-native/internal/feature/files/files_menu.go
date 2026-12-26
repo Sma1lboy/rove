@@ -101,6 +101,14 @@ func (m *Model) treeRowMenu(menu *ui.Menu, sess *session, r treeRow) {
 		}
 		sub.Item(i18n.Peek("files.menuCopyName")).OnClick(func() { m.copyText(name) })
 	})
+	if !sess.diffNotRepo {
+		menu.Item(i18n.Peek("files.menuDiff")).OnClick(func() {
+			sess.scope.Set(scopeWorking)
+			sess.locatePath = r.path
+			m.bump(sess)
+			m.app.RightPanel.Set("changes")
+		})
+	}
 	if !r.dir {
 		rel := r.path
 		menu.Item(i18n.Peek("files.menuOpenExternal")).OnClick(func() {

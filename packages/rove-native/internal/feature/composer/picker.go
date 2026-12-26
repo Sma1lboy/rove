@@ -479,7 +479,7 @@ func pickerView(app *state.App, h feature.ComposerHandle, anchor ui.Element) {
 					}
 					return i18n.T("composer.pickNone")
 				}).Style(
-					s.Padding(8, 12), s.FontSize(12),
+					s.Padding(8, 12), s.FontSize(typeScale(app).Meta),
 					s.TextColor(func() s.Color {
 						if sc.pickErr.Get() != "" {
 							return app.Palette.Get().Warning
@@ -494,7 +494,7 @@ func pickerView(app *state.App, h feature.ComposerHandle, anchor ui.Element) {
 					}
 					return i18n.T("composer.pickFile")
 				}).Style(
-					s.Padding(8, 12, 4, 12), s.FontSize(12), s.FontWeight(s.Medium),
+					s.Padding(8, 12, 4, 12), s.FontSize(typeScale(app).Meta), s.FontWeight(s.Medium),
 					s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 				)
 				ui.ScrollView().Style(s.Width(s.Fill), s.MaxHeight(288)).Children(func() {
@@ -531,13 +531,13 @@ func pickerRow(app *state.App, sc *composerState, it pickerItem) {
 			}),
 		).Children(func() {
 		ui.Text(it.Name).Style(
-			s.FontSize(13), s.FontWeight(s.Medium), s.SingleLine(true),
+			s.FontSize(typeScale(app).Body), s.FontWeight(s.Medium), s.SingleLine(true),
 			s.MaxWidth(s.Percent(60)), s.Shrink(0),
 			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 		)
 		if it.Note != "" {
 			ui.Text(it.Note).Style(
-				s.FontSize(12), s.Grow(1), s.SingleLine(true),
+				s.FontSize(typeScale(app).Meta), s.Grow(1), s.SingleLine(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 			)
 		}

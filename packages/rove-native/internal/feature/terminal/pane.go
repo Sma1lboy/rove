@@ -41,6 +41,7 @@ type pane struct {
 	SearchStatus *ui.Signal[myterm.SearchStatus]
 	Scrolled     *ui.Signal[int]
 	Focused      *ui.Signal[bool]
+	Reopening    *ui.Signal[bool]
 
 	palette     theme.Palette
 	ready       bool
@@ -108,6 +109,7 @@ func newPane(app *state.App, taskID, tabID, leafID string, focus func() bool) *p
 		SearchStatus: ui.NewSignal(myterm.SearchStatus{}),
 		Scrolled:     ui.NewSignal(0),
 		Focused:      ui.NewSignal(false),
+		Reopening:    ui.NewSignal(false),
 		palette:      app.Palette.Peek(),
 	}
 	if taskID != "" {
@@ -451,6 +453,9 @@ func (p *pane) openTabLive(tab Tab) {
 		Theme:         terminalTheme(p.palette),
 		Font:          terminalFont(p.app.Prefs.Peek()),
 		Padding:       myterm.Padding{X: -1, Y: -1},
+		Scrollback:    terminalScrollback(p.app.Prefs.Peek()),
+		Cursor:        terminalCursor(p.app.Prefs.Peek()),
+		NoBlink:       !p.app.Prefs.Peek().TermCursorBlink,
 		OnSearch: func(st myterm.SearchStatus) {
 			if p.closed || p.parked {
 				return
@@ -793,6 +798,58 @@ func (p *pane) Retry() {
 		p.Phase.Set(PhaseLoading)
 	}
 	p.s.refresh(true)
+}
+
+func (p *pane) Reopen() {
+	if p.closed || p.parked || !p.app.IsOpen() || p.taskID == "" || p.tabID == "" || p.Reopening.Peek() {
+		return
+	}
+	p.Reopening.Set(true)
+	p.Notice.Set(Notice{})
+	restart := p.EngineExited.Peek()
+	taskID, tabID := p.taskID, p.tabID
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+		args := map[string]any{"taskId": taskID, "tabId": tabID}
+		if restart {
+			args["restartExited"] = true
+		}
+		err := p.m.do(ctx, "term.revive", args, nil)
+		p.m.dispatch(func() {
+			p.Reopening.Set(false)
+			if p.closed || p.parked {
+				return
+			}
+			if err != nil {
+				p.Notice.Set(Notice{Kind: NoticeReopenFailed, Message: errorText(err), Error: true})
+				return
+			}
+			p.exited = false
+			if p.Term.Peek() == nil {
+				p.Phase.Set(PhaseLoading)
+			}
+			if p.s != nil {
+				p.s.refresh(true)
+			}
+		})
+	}()
+}
+
+func ReattachLeaf(app *state.App, taskID, tabID, leafID string) {
+	m := managerIf(app)
+	if m == nil {
+		return
+	}
+	p := m.activePane(taskID, tabID, leafID)
+	if p == nil {
+		return
+	}
+	a := p.currentActive()
+	if a == nil || a.dock == nil {
+		return
+	}
+	app.Post(func() { p.reattachDock(a.dock) })
 }
 
 func (p *pane) reattachDock(d *dock) {

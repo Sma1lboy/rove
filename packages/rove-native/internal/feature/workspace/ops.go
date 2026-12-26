@@ -421,6 +421,66 @@ func (m *Model) toggleChatActive() {
 	}
 }
 
+func (m *Model) resetActive() {
+	ts := m.currentTask()
+	if ts == nil {
+		return
+	}
+	if tab, ok := m.selected(ts); ok {
+		m.resetLeafRequest(ts, tab)
+	}
+}
+
+func (m *Model) resetLeafRequest(ts *taskState, tab Tab) {
+	if tab.Kind == "engine" {
+		m.toast(i18n.Peek("workspace.resetEngine"))
+		return
+	}
+	m.askConfirm(
+		i18n.Peek("workspace.resetTitle"),
+		i18n.Peek("workspace.resetBody"),
+		i18n.Peek("workspace.reset"),
+		func() { m.resetLeaf(ts, tab, m.selectedLeaf(ts, tab)) },
+	)
+}
+
+func (m *Model) resetLeaf(ts *taskState, tab Tab, leaf string) {
+	if leaf == "" {
+		leaf = "leaf-1"
+	}
+	args := map[string]any{
+		"taskId": ts.taskID,
+		"tabId":  tab.ID,
+		"action": "reset",
+		"leafId": leaf,
+	}
+	if m.hooks.TerminalSize != nil {
+		if cols, rows, ok := m.hooks.TerminalSize(m.app, ts.taskID, tab.ID, leaf); ok && cols > 0 && rows > 0 {
+			args["cols"] = cols
+			args["rows"] = rows
+		}
+	}
+	taskID, tabID := ts.taskID, tab.ID
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+		var reply splitReply
+		err := m.do(ctx, "tab.split", args, &reply)
+		m.dispatch(func() {
+			if err != nil {
+				m.fail(err)
+				return
+			}
+			if cur := m.tasks[taskID]; cur != nil {
+				m.refreshTask(cur, true)
+			}
+			if m.hooks.TerminalReattach != nil {
+				m.hooks.TerminalReattach(m.app, taskID, tabID, leaf)
+			}
+		})
+	}()
+}
+
 func (m *Model) searchActive() {
 	ts := m.currentTask()
 	if ts == nil || m.hooks.TerminalSearch == nil {
@@ -451,6 +511,12 @@ func (m *Model) handleKey(mods ui.Modifiers, key ui.Key) bool {
 	case mods == 0 && (key == ui.KeyF3 || key == ui.KeyF4):
 		if hasTab && tab.IsSplit() {
 			m.cycleLeaf(ts, tab, 1)
+			return true
+		}
+		return false
+	case mods == 0 && key == ui.KeyF5:
+		if hasTab {
+			m.resetLeafRequest(ts, tab)
 			return true
 		}
 		return false
