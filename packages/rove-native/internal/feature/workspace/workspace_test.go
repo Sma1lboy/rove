@@ -585,3 +585,52 @@ func TestBotTaskDefaultsToChat(t *testing.T) {
 	m.toggleChat(m.taskState("bot"), aliveTab("tab-1", "engine", "Engine", true))
 	waitTester(t, tt, func() bool { return tt.HasText("chat:bot::tab-1") }, "bot chat toggle on")
 }
+
+func TestBootTabHookRestoresAndReportsEffectiveTab(t *testing.T) {
+	app := testApp(t)
+	app.Selected.Set("t1")
+	r := &feature.Registry{}
+	h := &testHooks{}
+	hooks := h.hooks()
+	var mu sync.Mutex
+	var reported []string
+	hooks.InitialTab = func(_ *state.App, taskID string) string {
+		if taskID == "t1" {
+			return "tab-2"
+		}
+		return ""
+	}
+	hooks.TabSelected = func(_ *state.App, taskID, tabID string) {
+		mu.Lock()
+		reported = append(reported, taskID+":"+tabID)
+		mu.Unlock()
+	}
+	Register(r, hooks)
+	m := managerFor(app, r)
+	tabs := []Tab{
+		aliveTab("tab-1", "engine", "One", true),
+		aliveTab("tab-2", "shell", "Two", true),
+	}
+	m.request = func(_ context.Context, op string, _ any, out any) error {
+		if op == "task.tabs" {
+			out.(*tabsReply).Tabs = cloneTabs(tabs)
+		}
+		return nil
+	}
+	tt := ui.NewTester(func() { View(app, r) }, 800, 500)
+	waitTester(t, tt, func() bool {
+		return CurrentTab(app, "t1") == "tab-2"
+	}, "boot tab selected")
+	waitTester(t, tt, func() bool {
+		mu.Lock()
+		defer mu.Unlock()
+		return len(reported) > 0 && reported[len(reported)-1] == "t1:tab-2"
+	}, "boot tab reported")
+	ts := m.taskState("t1")
+	m.selectTab(ts, "tab-1")
+	waitTester(t, tt, func() bool {
+		mu.Lock()
+		defer mu.Unlock()
+		return len(reported) > 1 && reported[len(reported)-1] == "t1:tab-1"
+	}, "manual tab reported")
+}
