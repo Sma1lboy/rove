@@ -19,6 +19,7 @@ import (
 	"rove-native/internal/feature/update"
 	"rove-native/internal/feature/usage"
 	"rove-native/internal/feature/workspace"
+	"rove-native/internal/feature/worktrees"
 	"rove-native/internal/i18n"
 	"rove-native/internal/keys"
 	"rove-native/internal/shell"
@@ -75,15 +76,30 @@ func New() *feature.Registry {
 	composer.Register(r)
 	files.Register(r)
 	newsession.Register(r)
+	worktrees.Register(r)
 	update.Register(r)
+	update.RegisterWhatsNew(r)
 	r.SetInitialPage("new-session")
 	toolcard.Register(r)
+	r.AddCommand(feature.Command{
+		ID:       "worktrees.open",
+		Title:    func() string { return i18n.T("worktrees.title") },
+		Keywords: "worktrees audit remove land 工作树 合入 删除",
+		Run:      func(app *state.App) { app.Page.Set("worktrees") },
+	})
 	r.AddCommand(feature.Command{
 		ID:       "shell.command-palette",
 		Title:    func() string { return i18n.T("shell.cmdPalette") },
 		Keywords: "commands palette",
 		Bindings: []string{"palette.open"},
-		Run:      func(app *state.App) { app.PaletteOpen.Set(true) },
+		Run: func(app *state.App) {
+			surface := keys.CurrentSurface(app, r)
+			if surface == keys.SurfaceTerminal {
+				surface = keys.SurfaceSidebar
+			}
+			app.PaletteSurface.Set(string(surface))
+			app.PaletteOpen.Set(true)
+		},
 	})
 	r.AddCommand(feature.Command{
 		ID:       "shell.help",
@@ -152,10 +168,10 @@ func New() *feature.Registry {
 		Run:      func(app *state.App) { jumpNextAttention(app) },
 	})
 	if _, ok := r.Page("kanban"); ok {
-		r.AddCommand(feature.Command{ID: "shell.kanban", Title: func() string { return i18n.T("shell.cmdKanban") }, Keywords: "kanban issues", Bindings: []string{"kanban.open"}, Run: func(app *state.App) { app.Page.Set("kanban") }})
+		r.AddCommand(feature.Command{ID: "shell.kanban", Title: func() string { return i18n.T("shell.cmdKanban") }, Keywords: "kanban issues", Bindings: []string{"kanban.open"}, Live: func(app *state.App) bool { return app.Mods.Get()["kanban"] }, Run: func(app *state.App) { app.Page.Set("kanban") }})
 	}
 	if _, ok := r.Page("issues"); ok {
-		r.AddCommand(feature.Command{ID: "shell.issues", Title: func() string { return i18n.T("shell.cmdIssues") }, Keywords: "github issues", Bindings: []string{"workItems.open"}, Run: func(app *state.App) { app.Page.Set("issues") }})
+		r.AddCommand(feature.Command{ID: "shell.issues", Title: func() string { return i18n.T("shell.cmdIssues") }, Keywords: "github issues", Bindings: []string{"workItems.open"}, Live: func(app *state.App) bool { return app.Mods.Get()["issues"] }, Run: func(app *state.App) { app.Page.Set("issues") }})
 	}
 	return r
 }
