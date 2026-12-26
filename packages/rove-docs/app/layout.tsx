@@ -1,17 +1,23 @@
 import type { Metadata } from 'next';
-import { IBM_Plex_Sans, JetBrains_Mono } from 'next/font/google';
+import localFont from 'next/font/local';
 import { Provider } from '@/components/provider';
 import './global.css';
 
-const ibmPlexSans = IBM_Plex_Sans({
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
+const ibmPlexSans = localFont({
+  src: [{ path: './fonts/ibm-plex-sans-latin.woff2', weight: '400 700', style: 'normal' }],
   variable: '--font-ibm-plex-sans',
+  display: 'swap',
+  adjustFontFallback: false,
+  fallback: ['RoveSansFallback'],
+  declarations: [{ prop: 'font-stretch', value: '100%' }],
 });
 
-const jetbrainsMono = JetBrains_Mono({
-  subsets: ['latin'],
+const jetbrainsMono = localFont({
+  src: [{ path: './fonts/jetbrains-mono-latin.woff2', weight: '100 800', style: 'normal' }],
   variable: '--font-jetbrains-mono',
+  display: 'swap',
+  adjustFontFallback: false,
+  fallback: ['RoveMonoFallback'],
 });
 
 export const metadata: Metadata = {
