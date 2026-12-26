@@ -148,8 +148,8 @@ export const SCENES: readonly Scene[] = [
     id: "row-hover",
     about: "The pointer on a sidebar row",
     open: "Choose a session store",
-    web: (page) => row(page, "Bump the lockfile").hover(),
-    native: (app, id) => app.hover(`session:${id("Bump the lockfile")}`),
+    web: (page) => row(page, "Page the audit log").hover(),
+    native: (app, id) => app.hover(`session:${id("Page the audit log")}`),
   },
   {
     id: "reply-hover",
@@ -224,7 +224,10 @@ export const SCENES: readonly Scene[] = [
         .getByRole("button", { name: /^(Files|文件)$/ })
         .first()
         .click(),
-    native: (app) => app.press("panel:files"),
+    native: async (app) => {
+      await app.press("panel:files")
+      await wait(2000)
+    },
   },
   {
     id: "file-open",
@@ -255,7 +258,10 @@ export const SCENES: readonly Scene[] = [
         .getByRole("button", { name: /^(Diff|差异)$/ })
         .first()
         .click(),
-    native: (app) => app.press("panel:changes"),
+    native: async (app) => {
+      await app.press("panel:changes")
+      await wait(2000)
+    },
   },
   {
     id: "search-content",

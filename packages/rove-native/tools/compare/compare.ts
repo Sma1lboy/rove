@@ -140,7 +140,7 @@ async function nativeShot(
   }
   await app.settle()
   await app.input({ type: "pointerMove", x: SIZE.width - 2, y: SIZE.height - 2 })
-  if (scene.open) {
+  if (scene.open && !scene.offline) {
     await app.press(`session:${id(scene.open)}`)
     if (!scene.terminal) await openNativeChat(app)
   }
@@ -196,8 +196,8 @@ async function shootScene(scene: Scene, variant: string, mode: "light" | "dark",
       bin,
       url,
       locale,
-      home: join(root, `native-home-${turn}`),
-      socket: join(root, `n${turn}.sock`),
+      home: join(root, `native-home-${process.pid}-${turn}`),
+      socket: join(root, `n${process.pid}-${turn}.sock`),
       size: SIZE,
       log: join(out, "native.log"),
     })
@@ -218,8 +218,11 @@ async function shootScene(scene: Scene, variant: string, mode: "light" | "dark",
       const shootWeb = (cut: () => Promise<void>) => take("web", () => webShot(page, scene, seeded, url, cut))
       let sides: [Awaited<ReturnType<typeof shootWeb>>, Awaited<ReturnType<typeof shootNative>>]
       if (scene.offline) {
-        await take("native", () => app.press(`session:${seeded.ids.get(scene.open!)}`))
-        await new Promise((done) => setTimeout(done, 1200))
+        await take("native", async () => {
+          await app.press(`session:${seeded.ids.get(scene.open!)}`)
+          await openNativeChat(app)
+        })
+        await new Promise((done) => setTimeout(done, 2500))
         const web = await shootWeb(() => stopBridge(bridges.get(kind)!))
         sides = [web, await shootNative()]
       } else sides = await Promise.all([shootWeb(async () => {}), shootNative()])

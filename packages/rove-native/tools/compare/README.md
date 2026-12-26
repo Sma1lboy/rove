@@ -19,6 +19,8 @@ It needs macOS, Go, and `bun run setup`. It builds both clients, starts a throwa
 | `--root /tmp/rove-native-cmp-<name>` | Keep the made-up home there between runs, so each run is short. `--seed` only makes it, `--end` removes it and its processes |
 | `--hold` | Keep the bridge up afterwards, until Ctrl-C |
 
+Three scenes are taken at a time, each with its own native window and home. A scene with `offline` or `prefs` runs alone, because it changes the bridge both clients share.
+
 ## What comes out
 
 - `pairs/<scene>-<variant>.png`: web left, native right.
@@ -39,8 +41,8 @@ Add an entry to `SCENES` in `scenes.ts`. `open` is the title of a session in `ch
   id: "row-hover",
   about: "The pointer on a sidebar row",
   open: "Choose a session store",
-  web: (page) => row(page, "Bump the lockfile").hover(),
-  native: (app, id) => app.hover(`session:${id("Bump the lockfile")}`),
+  web: (page) => row(page, "Page the audit log").hover(),
+  native: (app, id) => app.hover(`session:${id("Page the audit log")}`),
 },
 ```
 
