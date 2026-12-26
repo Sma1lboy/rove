@@ -179,3 +179,12 @@ test("a kept question answered later shows the answer given, and keeps the quest
   )
   expect(parseNotice("[ROVE GATE g-5 answered] Which day?")?.summary).toBe("Which day?")
 })
+
+test("what the owner says after skipping a question is their own message, and the note alone is named a skip", () => {
+  const note = "[ROVE GATE g-1 skipped] Which day?\n\nPick one.\nThe owner skipped this question and picked nothing."
+  const entries = [`${note}\n\nGood morning`, note].map(
+    (text) => addPage(EMPTY, [{ role: "user", blocks: [{ type: "text", text }] }], 0).entries[0],
+  )
+  expect(entries[0]).toMatchObject({ role: "user", text: "Good morning" })
+  expect(entries[1]).toMatchObject({ role: "system", notice: { rove: "skip", summary: "Which day?" } })
+})

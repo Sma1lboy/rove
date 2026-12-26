@@ -116,6 +116,8 @@ export const en = {
     gateAnswer: "Answer",
     gateAnswered: "Answered: {answer}",
     gateSelected: "Selected",
+    skipped: "Question skipped",
+    skipSettled: "Too late to undo: the session already knows you skipped it.",
     phone: {
       title: "Inbox",
       ackAll: "Handle all",
@@ -253,6 +255,8 @@ export const zh: typeof en = {
     gateAnswer: "回答",
     gateAnswered: "已回答：{answer}",
     gateSelected: "已选",
+    skipped: "已跳过这个问题",
+    skipSettled: "来不及撤销了：会话已经知道你跳过了这个问题。",
     phone: {
       title: "收件箱",
       ackAll: "全部处理",

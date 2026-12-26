@@ -8,6 +8,7 @@ const ROVE_LABEL = {
   report: "transcript.roveReport",
   worker: "transcript.roveWorker",
   gate: "transcript.roveGate",
+  skip: "inbox.skipped",
   routine: "transcript.roveRoutine",
 } as const
 

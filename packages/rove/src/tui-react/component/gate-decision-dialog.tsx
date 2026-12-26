@@ -12,13 +12,14 @@ import { type DialogContext, showDialog, useDialog, useDialogPaddingX } from "..
 import { DialogBody } from "../ui/dialog-body"
 import { DialogField, DialogFooter, DialogHeader, DialogSection } from "../ui/dialog-parts"
 import { INPUT_SCROLL } from "../ui/input-scroll"
-import { PickerList } from "./new-task-dialog/picker-list"
+import { PickerList, type PickerRow } from "./new-task-dialog/picker-list"
 
 const CONTEXT_MAX_CHARS = GATE_REVIEW_MAX
 
 export interface GateAnswerInput {
   readonly option?: string
   readonly text?: string
+  readonly skip?: true
 }
 
 export const gateDraftKey = (gateId: string): string => `gate/${gateId}`
@@ -37,6 +38,8 @@ export function GateDecisionDialogView(props: {
   const { theme } = useTheme()
   const { options, recommended, question, context } = props.gate
   const hasOptions = options.length > 0
+  const skips = !props.gate.held
+  const choices = options.length + (skips ? 1 : 0)
 
   const [cursor, setCursor] = useState(() =>
     Math.max(
@@ -51,17 +54,22 @@ export function GateDecisionDialogView(props: {
 
   function commit(): void {
     const text = note.trim()
-    if (!hasOptions && isBlankText(text)) {
+    if (field === "options" && cursor === options.length) {
+      props.onSubmit({ skip: true })
+      dialog.clear()
+      return
+    }
+    const option = options[cursor]?.key
+    if (option === undefined && isBlankText(text)) {
       setError(t("gates.decision.needsText"))
       return
     }
-    const option = hasOptions ? options[cursor]?.key : undefined
     props.onSubmit({ ...(option !== undefined ? { option } : {}), ...(isBlankText(text) ? {} : { text }) })
     dialog.clear()
   }
 
   function toggleField(): void {
-    if (hasOptions) setField((f) => (f === "options" ? "note" : "options"))
+    if (choices > 0) setField((f) => (f === "options" ? "note" : "options"))
   }
 
   useBindings(() => ({
@@ -70,21 +78,26 @@ export function GateDecisionDialogView(props: {
       { key: "shift+tab", cmd: toggleField },
       ...(field === "options"
         ? [
-            { key: "up", cmd: () => setCursor((c) => clampCursor(c - 1, options.length)) },
-            { key: "down", cmd: () => setCursor((c) => clampCursor(c + 1, options.length)) },
+            { key: "up", cmd: () => setCursor((c) => clampCursor(c - 1, choices)) },
+            { key: "down", cmd: () => setCursor((c) => clampCursor(c + 1, choices)) },
             { key: "return", cmd: () => commit() },
           ]
         : []),
     ],
   }))
 
-  const window: PickerWindow = { items: options.map((o) => o.key), start: 0, total: options.length }
-  const rows = options.map((option) => ({
+  const window: PickerWindow = {
+    items: [...options.map((o) => o.key), ...(skips ? [""] : [])],
+    start: 0,
+    total: choices,
+  }
+  const rows: PickerRow[] = options.map((option) => ({
     key: option.key,
     body: `${option.key}  ${option.label}`,
     accent: option.key === recommended,
     dim: option.key === recommended ? t("gates.decision.recommended") : option.detail,
   }))
+  if (skips) rows.push({ key: "", body: t("gates.decision.skip") })
   const clippedContext =
     context && context.length > CONTEXT_MAX_CHARS ? `${context.slice(0, CONTEXT_MAX_CHARS)}…` : context
 
@@ -102,7 +115,7 @@ export function GateDecisionDialogView(props: {
             {clippedContext}
           </text>
         ) : null}
-        {hasOptions ? (
+        {choices > 0 ? (
           <DialogSection label={t("gates.decision.optionsLabel")} focused={field === "options"}>
             <PickerList
               window={window}
@@ -143,7 +156,7 @@ export function GateDecisionDialogView(props: {
         </text>
       ) : null}
       <DialogFooter>
-        {hasOptions
+        {choices > 0
           ? field === "options"
             ? t("gates.decision.footerOptions")
             : t("gates.decision.footerNoteWithOptions")

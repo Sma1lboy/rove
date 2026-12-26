@@ -255,8 +255,9 @@ export function answer(op: string, args: Obj = {}, now = Date.now()): Json {
     }
   }
   const subscribed = ops["tasks.subscribe"]
-  if (op === "gate.answer" && isObj(subscribed)) {
-    const other = (row: Json) => !isObj(row) || (row.id !== args.gateId && row.gateId !== args.gateId)
+  if ((op === "gate.answer" || op === "gate.skip") && isObj(subscribed)) {
+    const ids = Array.isArray(args.gateIds) ? args.gateIds : [args.gateId]
+    const other = (row: Json) => !isObj(row) || !(ids.includes(row.id) || ids.includes(row.gateId))
     for (const field of ["gates", "attention"]) {
       const rows = subscribed[field]
       if (Array.isArray(rows)) subscribed[field] = rows.filter(other)
@@ -456,7 +457,7 @@ class DemoSocket {
         if (longDemo && op === "tab.send" && args?.taskId === LONG_CHAT.taskId)
           this.said("user", String(args.prompt ?? ""))
         for (const told of spaceNews()) this.onmessage?.({ data: JSON.stringify(told) })
-        if (op === "gate.answer" || op === "attention.update")
+        if (op === "gate.answer" || op === "gate.skip" || op === "attention.update")
           this.onmessage?.({ data: JSON.stringify({ event: "tasks", data: answer("tasks.subscribe") }) })
       },
       delay,

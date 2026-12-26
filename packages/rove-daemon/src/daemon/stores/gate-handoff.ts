@@ -3,6 +3,11 @@ import type { GatesStore } from "./gates-store.ts"
 
 export function formatGateAnswer(gate: Gate): string {
   if (gate.forward !== undefined) return gate.forward
+  if (gate.skipped)
+    return [
+      `[ROVE GATE ${gate.id} skipped] ${gate.question}`,
+      "The owner skipped this question and picked nothing. That is not a yes: go on by your own judgement without what needed one, and do not ask it again in other words.",
+    ].join("\n")
   const lines = [`[ROVE GATE ${gate.id} answered] ${gate.question}`]
   const optionKey = gate.answer?.option
   const label = gate.options.find((o) => o.key === optionKey)?.label

@@ -8,6 +8,7 @@ import type { DaemonStopReason } from "../activity/stop-reason.ts"
 import type { DaemonOrchestrator } from "../contracts/contracts.ts"
 import { type DaemonHandlerContext, createDaemonHandlerRegistry, dispatchDaemonRequest } from "../handlers/handlers.ts"
 import { pasteQueued } from "../handlers/session/handlers-queue.ts"
+import { tellSkippedLater } from "../handlers/work/handlers-gates.ts"
 import { logDaemonError } from "../infra/crash-log.ts"
 import { GraphicsImageIds } from "../infra/graphics-ids.ts"
 import { acquireHomeClaim } from "../infra/home-owner.ts"
@@ -303,6 +304,7 @@ async function startOwnedServer(
     defaultPromptQueuePath(options.homeDir),
     (taskId, tabId) => stores.openTurns.list().some((turn) => turn.taskId === taskId && turn.tabId === tabId),
   )
+  tellSkippedLater(handlerContext(0))
   resources.defer("prompt queue", () => promptQueue.close())
   rowStatus.followQueue(promptQueue)
   const workerStops = new WorkerStops(bus, () => handlerContext(0))

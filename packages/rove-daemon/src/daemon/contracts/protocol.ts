@@ -170,6 +170,8 @@ export type DaemonRequestName =
   | "gate.answer"
   | "gate.resend"
   | "gate.withdraw"
+  | "gate.skip"
+  | "gate.unskip"
   | "gate.list"
   | "gate.takeUndelivered"
   | "gate.markDelivered"

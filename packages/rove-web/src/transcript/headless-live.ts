@@ -4,8 +4,10 @@ import type { TurnProgress } from "@sma1lboy/rove-core/engine/headless/turn-prog
 import type { ScreenMode } from "@sma1lboy/rove-core/types/screen-chat.ts"
 import { useEffect } from "react"
 import { BOT_QUIET, saysQuiet } from "../bots/bots.ts"
+import { requestErrorText } from "../lib/request-error.ts"
 import type { AppModel } from "../model.ts"
 import { createStore, useStore } from "../store.ts"
+import { toast } from "../ui.ts"
 import type { Entry } from "./transcript-data.ts"
 
 export const headlessLive = createStore<Readonly<Record<string, HeadlessLive | null>>>({})
@@ -16,6 +18,14 @@ interface HeldProgress {
 export const turnProgress = createStore<Readonly<Record<string, HeldProgress>>>({})
 export const doing = createStore<Readonly<Record<string, string>>>({})
 export const liveKey = (taskId: string, tabId: string): string => `${taskId}/${tabId}`
+
+export const skipOf = (ask: HeadlessLive["ask"] | undefined): string | undefined =>
+  ask && !ask.options.some((option) => option.key === "deny") ? "deny" : undefined
+
+export const answerAsk = (model: AppModel, taskId: string, tabId: string, id: string | undefined, key: string): void =>
+  void model.client
+    .request("live.control", { taskId, tabId, op: "answer", id, key })
+    .catch((e) => toast(requestErrorText(e), "error"))
 
 interface LiveUpdate {
   readonly taskId: string

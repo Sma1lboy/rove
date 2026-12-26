@@ -15,6 +15,7 @@ import { selectPane } from "../split/split-actions.tsx"
 import { tabAtMenu } from "../split/tab-at-menu.ts"
 import { useStore } from "../store.ts"
 import { type MenuItem, closeDialogWithoutRestore, page, toast } from "../ui.ts"
+import { useSkippedGates } from "./gates/gate-skip.ts"
 import { openRoutineEpisode, updateEpisode } from "./inbox-open.ts"
 import type { PeekMode } from "./inbox-peek.tsx"
 import { availableAttention, isRoutineState, sortAttention } from "./inbox.ts"
@@ -193,7 +194,12 @@ function buildPeek(
 export function useInbox(model: AppModel, botId?: string, opts?: { readonly onNavigate?: () => void }) {
   const served = useStore(model.tasks)
   const rows = useEveryRow(model)
-  const payload = served && { ...served, tasks: rows }
+  const skipped = useSkippedGates()
+  const payload = served && {
+    ...served,
+    tasks: rows,
+    attention: served.attention.filter((row) => !row.gateId || !skipped.has(row.gateId)),
+  }
   const visits = useStore(model.visits)
   const tabs = useStore(model.tabs)
   const [now, setNow] = useState(Date.now())

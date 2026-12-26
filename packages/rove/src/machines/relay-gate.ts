@@ -68,6 +68,8 @@ const DAEMON: Readonly<Record<string, string>> = {
   "gate.answer": "drive",
   "gate.resend": "drive",
   "gate.withdraw": "drive",
+  "gate.skip": "drive",
+  "gate.unskip": "drive",
   "activity.answered": "drive",
   "attention.dismiss": "drive",
   "attention.dismissRoutine": "drive",

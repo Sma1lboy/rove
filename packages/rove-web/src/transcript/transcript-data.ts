@@ -1,3 +1,4 @@
+import { withoutSkipNotes } from "@sma1lboy/rove-core/bots/quiet.ts"
 import { cardsAsText } from "@sma1lboy/rove-core/cards/cards.ts"
 import { readSentLine, sentLine } from "@sma1lboy/rove-core/lib/pure/connector-sent.ts"
 import type { MessageVia } from "@sma1lboy/rove-core/types/engine.ts"
@@ -103,7 +104,7 @@ export interface Notice {
   readonly status?: string
   readonly summary: string
   readonly details: string
-  readonly rove?: "peer" | "report" | "worker" | "gate" | "routine"
+  readonly rove?: "peer" | "report" | "worker" | "gate" | "skip" | "routine"
   readonly from?: string
 }
 
@@ -178,7 +179,8 @@ export function briefCommand(command: string): string {
 function parseRove(text: string): Notice | null {
   const hit = text.match(/^\[ROVE (PEER|REPORT|WORKER|GATE|ROUTINE)\b[^\]]*\] ?([\s\S]*)$/)
   if (!hit) return null
-  const rove = (hit[1] as string).toLowerCase() as NonNullable<Notice["rove"]>
+  const skip = /^\[ROVE GATE \S+ skipped\]/.test(text)
+  const rove = skip ? "skip" : ((hit[1] as string).toLowerCase() as NonNullable<Notice["rove"]>)
   const from = rove === "peer" ? hit[2]?.match(/^from task (\S+)/)?.[1] : undefined
   const run = rove === "routine" ? hit[2]?.match(/^"(.*)" run #\d+/)?.[1] : undefined
   const body = (rove === "peer" || run ? (hit[2] as string).replace(/^[^\n]*\n*/, "") : (hit[2] as string)).trim()
@@ -360,7 +362,8 @@ function parsePage(
     }
     if (texts.length === 0 && tools.length === 0 && images.length === 0) return
     const raw = role === "assistant" ? withoutQuietLine(texts.join("\n\n")) : texts.join("\n\n")
-    const said = role === "assistant" && tools.length > 0 && saysQuiet(raw) ? "" : raw
+    const own = role === "user" ? withoutSkipNotes(raw) || raw : raw
+    const said = role === "assistant" && tools.length > 0 && saysQuiet(raw) ? "" : own
     const notice = tools.length === 0 && role !== "assistant" ? parseNotice(said) : null
     const scheduled = opens ? { scheduled: true as const } : {}
     opens = false

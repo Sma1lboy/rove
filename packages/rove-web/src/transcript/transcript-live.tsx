@@ -13,7 +13,16 @@ import { ChatRow } from "../ui/chat/transcript-row.tsx"
 import * as s from "../ui/chat/transcript.ts"
 import { TypedMarkdown } from "./decode-text.tsx"
 import { FailedTurn } from "./failed-turn.tsx"
-import { doing, liveKey, turnProgress, unsettled, unwritten, useHeadlessLive } from "./headless-live.ts"
+import {
+  answerAsk,
+  doing,
+  liveKey,
+  skipOf,
+  turnProgress,
+  unsettled,
+  unwritten,
+  useHeadlessLive,
+} from "./headless-live.ts"
 import { labelTool, stepBrief } from "./live/step-brief.ts"
 import { TurnStatus } from "./live/turn-status.tsx"
 import { listedPlan, planText, runningTool, runningTurn, screenSign } from "./live/turn.ts"
@@ -154,12 +163,8 @@ function buildHeadlessResult(o: {
               options: headless.ask.options.map((option) => ({ ...option, keys: option.key })),
             }
           }
-          skip={headless.ask?.options.some((option) => option.key === "deny") ? undefined : "deny"}
-          onAnswer={(key) =>
-            void model.client
-              .request("live.control", { taskId: task.id, tabId: engineTab, op: "answer", id: headless.ask?.id, key })
-              .catch((e) => toast(requestErrorText(e), "error"))
-          }
+          skip={skipOf(headless.ask)}
+          onAnswer={(key) => answerAsk(model, task.id, engineTab, headless.ask?.id, key)}
         />
       </>
     ),

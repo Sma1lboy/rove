@@ -58,7 +58,7 @@ Each session uses the permission settings you already have for its engine. A scr
 | `wait(handle)` | Waits for the report of the older form and returns `{ taskId, head, data }` |
 | `parallel(items, fn)` | Runs `fn(item, index)` over a list with limited concurrency and keeps the order of the results. An error ends the run |
 | `pipe(value, [fn, …])` | Passes a value through functions one after another |
-| `ask(question, options)` | Asks you in the Inbox and returns the option you picked, or your text |
+| `ask(question, options)` | Asks you in the Inbox and returns the option you picked, or your text; `null` if you skip the question |
 | `phase(title)`, `log(text)` | Label the steps that follow and add a line in `workflow-status`. In a branch, `phase` applies to that branch only |
 | `export const meta = { name, description, phases }` | Optional first statement; names the run in `workflow-status` |
 | `budget({ parallel, agents })` | Lowers the limits for this run |

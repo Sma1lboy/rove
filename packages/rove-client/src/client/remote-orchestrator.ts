@@ -344,7 +344,7 @@ export class RemoteOrchestrator {
   readonly updateAttention = this.bind(writes.updateAttentionOp)
   readonly markAttentionRead = this.bind(writes.markAttentionReadOp)
   readonly answerGate = this.bind(writes.answerGateOp)
-  readonly withdrawGate = this.bind(writes.withdrawGateOp)
+  readonly skipGate = this.bind(writes.skipGateOp)
   readonly landPreflight = this.bind(writes.landPreflightOp)
   readonly landTask = this.bind(writes.landTaskOp)
   readonly discoverAdoptableWorktrees = this.bind(writes.discoverAdoptableWorktreesOp)

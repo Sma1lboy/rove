@@ -1,3 +1,4 @@
+import { GATE_UNDO_MS } from "../contracts/gate-contracts.ts"
 import type { WorkflowStep } from "../contracts/workflow-contracts.ts"
 import { logDaemonError } from "../infra/crash-log.ts"
 import type { WorkflowContext, WorkflowHost } from "./host.ts"
@@ -7,7 +8,7 @@ export async function checkQuestion(
   { run, host }: WorkflowContext,
   step: WorkflowStep,
   log: (text: string) => void,
-): Promise<{ readonly value: string } | null> {
+): Promise<{ readonly value: string | null } | null> {
   if (step.call.kind !== "ask") return null
   const { question, options, answersWithLabel } = step.call.ask
   const mark = { run: run.id, step: `${step.id}:${step.turn}` }
@@ -26,6 +27,7 @@ export async function checkQuestion(
     return null
   }
   step.gateId = gate.id
+  if (gate.skipped) return Date.now() < Date.parse(gate.skipped) + GATE_UNDO_MS ? null : { value: null }
   if (gate.status === "withdrawn") block(step, "the question was withdrawn")
   if (gate.status !== "answered" || !gate.answer) return null
   const { option, text } = gate.answer
