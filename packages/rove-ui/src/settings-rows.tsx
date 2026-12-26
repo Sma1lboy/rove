@@ -193,15 +193,28 @@ export function TextRow(props: {
   const phone = usePhoneWide()
   const [draft, setDraft] = useState(props.value)
   const cancel = useRef(false)
-  useEffect(() => setDraft(props.value), [props.value])
+  const typing = useRef(false)
+  const lastSent = useRef<string | null>(null)
+  useEffect(() => {
+    if (typing.current) return
+    setDraft(props.value)
+    lastSent.current = null
+  }, [props.value])
   const commit = (raw: string) => {
+    typing.current = false
     if (cancel.current) {
       cancel.current = false
       return
     }
     const next = raw.trim()
-    if (next !== props.value) props.onCommit(next)
-    else setDraft(props.value)
+    if (next === props.value) {
+      lastSent.current = null
+      setDraft(props.value)
+      return
+    }
+    if (next === lastSent.current) return
+    lastSent.current = next
+    props.onCommit(next)
   }
   const pick = (value: string) => {
     setDraft(value)
@@ -221,7 +234,10 @@ export function TextRow(props: {
         value={draft}
         placeholder={props.placeholder}
         clearLabel={props.clearLabel}
-        onChange={setDraft}
+        onChange={(next) => {
+          typing.current = true
+          setDraft(next)
+        }}
         onBlur={() => commit(draft)}
         onClear={() => pick("")}
         onKeyDown={(e) => {
@@ -235,6 +251,8 @@ export function TextRow(props: {
             e.nativeEvent.stopImmediatePropagation()
             if (draft !== props.value) {
               cancel.current = true
+              typing.current = false
+              lastSent.current = null
               setDraft(props.value)
             }
             e.currentTarget.blur()
