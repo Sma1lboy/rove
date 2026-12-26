@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/bridge"
@@ -176,19 +177,21 @@ func (s snap) optionRange(key string, defLo, defHi float64) (float64, float64) {
 }
 
 type model struct {
-	app      *state.App
-	registry *feature.Registry
-	ctx      *ui.Context
-	snap     *ui.Signal[snap]
-	loaded   *ui.Signal[int]
-	err      *ui.Signal[string]
-	section  *ui.Signal[string]
-	query    *ui.Signal[string]
-	mu       sync.Mutex
-	seq      map[string]int
-	loading  bool
-	pending  bool
-	ext      map[string]any
+	app       *state.App
+	registry  *feature.Registry
+	ctx       *ui.Context
+	snap      *ui.Signal[snap]
+	loaded    *ui.Signal[int]
+	err       *ui.Signal[string]
+	section   *ui.Signal[string]
+	query     *ui.Signal[string]
+	highlight *ui.Signal[string]
+	rowRefs   map[string]*ui.Element
+	mu        sync.Mutex
+	seq       map[string]int
+	loading   bool
+	pending   bool
+	ext       map[string]any
 }
 
 func (m *model) stateOf(key string, make func() any) any {
@@ -220,14 +223,16 @@ func modelFor(app *state.App, r *feature.Registry) *model {
 		return m
 	}
 	m := &model{
-		app:      app,
-		registry: r,
-		snap:     ui.NewSignalFunc(snap{values: map[string]json.RawMessage{}, options: map[string]json.RawMessage{}}, nil),
-		loaded:   ui.NewSignal(0),
-		err:      ui.NewSignal(""),
-		section:  ui.NewSignal(firstSection()),
-		query:    ui.NewSignal(""),
-		seq:      map[string]int{},
+		app:       app,
+		registry:  r,
+		snap:      ui.NewSignalFunc(snap{values: map[string]json.RawMessage{}, options: map[string]json.RawMessage{}}, nil),
+		loaded:    ui.NewSignal(0),
+		err:       ui.NewSignal(""),
+		section:   ui.NewSignal(firstSection()),
+		query:     ui.NewSignal(""),
+		highlight: ui.NewSignal(""),
+		rowRefs:   map[string]*ui.Element{},
+		seq:       map[string]int{},
 	}
 	models[app] = m
 	app.Client.On("prefs", func(json.RawMessage) {
@@ -447,4 +452,39 @@ func (m *model) back(app *state.App) {
 
 func (m *model) searching() bool {
 	return strings.TrimSpace(m.query.Get()) != ""
+}
+
+func modelOf(app *state.App) *model {
+	modelsMu.Lock()
+	defer modelsMu.Unlock()
+	return models[app]
+}
+
+func registerRowRef(app *state.App, id string, el *ui.Element) {
+	m := modelOf(app)
+	if m == nil {
+		return
+	}
+	if m.rowRefs == nil {
+		m.rowRefs = map[string]*ui.Element{}
+	}
+	m.rowRefs[id] = el
+}
+
+func (m *model) jump(section, id string) {
+	m.query.Set("")
+	m.section.Set(section)
+	m.highlight.Set(id)
+	ui.AfterFrame(func() {
+		if el := m.rowRefs[id]; el != nil {
+			el.ScrollIntoView(ui.ScrollIntoViewOptions{Align: style.Center})
+		}
+	})
+	if m.ctx != nil {
+		m.ctx.After(1800*time.Millisecond, func() {
+			if m.highlight.Peek() == id {
+				m.highlight.Set("")
+			}
+		})
+	}
 }

@@ -40,6 +40,7 @@ func appearanceSearch() []searchRow {
 		{id: "appearance.colorblind", labelKey: "settings.appearance.colorblind", hintKey: "settings.appearance.colorblindNote", keywords: "colorblind diff colors 色盲"},
 		{id: "appearance.railRowHeight", labelKey: "settings.appearance.railRowHeight", hintKey: "settings.appearance.railRowHeightNote", keywords: "sidebar row height 侧栏 行高"},
 		{id: "appearance.runningTitle", labelKey: "settings.appearance.runningTitle", keywords: "running title shimmer still 运行中 标题 流光"},
+		{id: "appearance.workingBorder", labelKey: "settings.appearance.workingBorder", keywords: "working border flow still animation 运行中 边框 动画 流动"},
 		{id: "appearance.splitStyle", labelKey: "settings.appearance.splitStyle", keywords: "split panes box line rail rule 分屏 面板"},
 		{id: "appearance.railFold", labelKey: "settings.appearance.railFold", hintKey: "settings.appearance.railFoldHint", keywords: "rail fold collapse glyphs initials hairline 折叠 会话栏"},
 		{id: "appearance.settingsStyle", labelKey: "settings.appearance.settingsStyle", keywords: "settings window page 设置 打开方式 浮窗 整页"},
@@ -187,6 +188,11 @@ func appearanceView(app *state.App, m *model) {
 			m.selectRow(app, "appearance.runningTitle", "settings.appearance.runningTitle", "", "runningTitle", "shimmer",
 				func() []string { return []string{"shimmer", "still"} },
 				labelOfT("settings.appearance.runningTitle_"), nil)
+		},
+		func() {
+			m.selectRow(app, "appearance.workingBorder", "settings.appearance.workingBorder", "", "workingBorder", "flow",
+				func() []string { return []string{"flow", "still"} },
+				labelOfT("settings.appearance.workingBorder_"), nil)
 		},
 		func() {
 			m.selectRow(app, "appearance.splitStyle", "settings.appearance.splitStyle", "", "splitStyle", "line",
