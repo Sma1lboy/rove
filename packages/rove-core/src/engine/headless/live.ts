@@ -127,6 +127,9 @@ export function readHeadlessLive(path: string): HeadlessLive | null {
   }
 }
 
+export const headlessRunning = (taskId: string, tabId: string): boolean =>
+  SAFE.test(taskId) && SAFE.test(tabId) && readHeadlessLive(headlessLivePath(taskId, tabId)) !== null
+
 export function headlessPid(path: string): number | null {
   try {
     const { pid } = JSON.parse(readFileSync(path, "utf8")) as HeadlessLive
