@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/bridge"
@@ -92,6 +93,14 @@ func TestFeedbackTitle(t *testing.T) {
 	}
 }
 
+func testerView(app *state.App) func() {
+	return func() {
+		ui.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+			View(app, &feature.Registry{})
+		})
+	}
+}
+
 func testModel(t *testing.T) (*state.App, *model) {
 	t.Helper()
 	i18n.Set("zh")
@@ -115,7 +124,7 @@ func testModel(t *testing.T) (*state.App, *model) {
 
 func TestSettingsRendersSectionsAndSearch(t *testing.T) {
 	app, m := testModel(t)
-	tt := ui.NewTester(View(app, &feature.Registry{}), 1280, 900)
+	tt := ui.NewTester(testerView(app), 1280, 900)
 	tt.Frame()
 	if app.SidebarOpen.Get() {
 		t.Fatal("opening settings should collapse the shell sidebar")
@@ -142,7 +151,7 @@ func TestSettingsRendersSectionsAndSearch(t *testing.T) {
 
 func TestSetPrefRollsBackOnFailure(t *testing.T) {
 	app, m := testModel(t)
-	tt := ui.NewTester(View(app, &feature.Registry{}), 900, 700)
+	tt := ui.NewTester(testerView(app), 900, 700)
 	tt.Frame()
 	m.setPref("locale", "en")
 	tt.Frame()
