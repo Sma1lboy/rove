@@ -48,8 +48,12 @@ const level = (): number => {
   return typeof at === "number" ? at : 0
 }
 
+const LOAD_KEY = "roveLoad"
+const thisLoad = Math.random().toString(36).slice(2)
 const marked = (): boolean => typeof history.state?.[KEY] === "number"
-const mark = (at: number) => history.replaceState({ ...history.state, [KEY]: at }, "")
+const madeBeforeReload = (): boolean => history.state?.[LOAD_KEY] !== thisLoad
+const mark = (at: number) => history.replaceState({ ...history.state, [KEY]: at, [LOAD_KEY]: thisLoad }, "")
+const add = (at: number) => history.pushState({ [KEY]: at, [LOAD_KEY]: thisLoad }, "")
 
 const concernsBack = ({ type, addedNodes, removedNodes }: MutationRecord): boolean =>
   type === "attributes" ||
@@ -62,12 +66,14 @@ export function followSystemBack(): () => void {
   let seen = level()
   let hash = location.hash
   let going: number | null = null
+  let wentBack = false
   let looking: ReturnType<typeof setTimeout> | undefined
   let lost: ReturnType<typeof setTimeout> | undefined
 
   const goTo = (to: number) => {
     if (to === level()) return
     going = to
+    wentBack = true
     lost = setTimeout(() => {
       going = null
       settle()
@@ -81,9 +87,12 @@ export function followSystemBack(): () => void {
     if (isNarrow() && !marked()) mark(0)
     const wanted = isNarrow() && wayBack() !== null
     if (!wanted) return goTo(0)
-    if (level() >= TOP) return
+    if (level() >= TOP) {
+      if (wentBack && madeBeforeReload()) add(TOP)
+      return
+    }
     if (level() > 0) return goTo(TOP)
-    for (let at = 1; at <= TOP; at++) history.pushState({ [KEY]: at }, "")
+    for (let at = 1; at <= TOP; at++) add(at)
     seen = TOP
   }
   const later = () => {
