@@ -31,6 +31,9 @@ func View(app *state.App, _ *feature.Registry) {
 		m.ctx = c
 		app.Attach(c)
 	}
+	if m.Open.Peek() != "" {
+		m.ClosePeek()
+	}
 	ui.Shortcut(0, ui.KeyEscape, func() {
 		if m.ConfirmAll.Peek() {
 			m.ConfirmAll.Set(false)
@@ -59,18 +62,21 @@ func View(app *state.App, _ *feature.Registry) {
 			m.MarkCard(card, "laterOrRestore")
 		}
 	})
-	ui.Column().Style(
-		s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Height(s.Fill), s.Background(s.Palette.Background),
-	).Children(func() {
-		header(app, m)
-		ui.Dynamic(func() {
-			loaded := m.Loaded.Get()
-			errText := m.LoadErr.Get()
-			if !loaded {
-				emptyState(app, i18n.T("inbox.loading"), errText, func() { go m.refresh() })
-				return
-			}
-			body(app, m)
+	ui.Dynamic(func() {
+		_ = app.Palette.Get()
+		ui.Column().Style(
+			s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Height(s.Fill), s.Background(app.Palette.Get().Paper),
+		).Children(func() {
+			header(app, m)
+			ui.Dynamic(func() {
+				loaded := m.Loaded.Get()
+				errText := m.LoadErr.Get()
+				if !loaded {
+					emptyState(app, i18n.T("inbox.loading"), errText, func() { go m.refresh() })
+					return
+				}
+				body(app, m)
+			})
 		})
 	})
 }
@@ -78,14 +84,14 @@ func View(app *state.App, _ *feature.Registry) {
 func header(app *state.App, m *Model) {
 	ui.Row().Style(
 		s.Width(s.Fill), s.Height(54), s.Padding(0, 24), s.Gap(12), s.Align(s.Center),
-		s.BorderWidth(0, 0, 1, 0), s.BorderColor(s.Palette.LineFaint),
+		s.BorderWidth(0, 0, 1, 0), s.BorderColor(app.Palette.Get().LineFaint),
 	).Children(func() {
 		ui.Text(func() string { return i18n.T("inbox.title") }).Style(
-			s.FontSize(16), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Ink),
+			s.FontSize(16), s.FontWeight(s.Semibold), s.TextColor(app.Palette.Get().Ink),
 		)
 		ui.Text(func() string { return i18n.T("inbox.hints") }).Style(
 			s.FontSize(12), s.Grow(1), s.SingleLine(true),
-			s.TextColor(s.Palette.Subtle),
+			s.TextColor(app.Palette.Get().Subtle),
 		)
 		ui.Dynamic(func() {
 			_ = m.Payload.Get()
@@ -103,7 +109,7 @@ func header(app *state.App, m *Model) {
 			label := fmt.Sprintf("%s · %d", i18n.T("inbox.ackAll"), pending)
 			ui.Box().Style(
 				s.Height(30), s.Padding(0, 12), s.Radius(999), s.Align(s.Center), s.Justify(s.Center),
-				s.Cursor(s.CursorPointer), s.BorderWidth(1), s.BorderColor(s.Palette.Line),
+				s.Cursor(s.CursorPointer), s.BorderWidth(1), s.BorderColor(app.Palette.Get().Line),
 				s.Background(func() s.Color {
 					if hovered.Get() {
 						return app.Palette.Get().Hover
@@ -134,15 +140,15 @@ func confirmBar(app *state.App, m *Model) {
 		p := app.Palette.Get()
 		ui.Row().Style(
 			s.Width(s.Fill), s.Padding(8, 24, 8, 24), s.Gap(12), s.Align(s.Center),
-			s.BorderWidth(0, 0, 1, 0), s.BorderColor(s.Palette.LineFaint),
+			s.BorderWidth(0, 0, 1, 0), s.BorderColor(app.Palette.Get().LineFaint),
 			s.Background(func() s.Color { return app.Palette.Get().Inset }),
 		).Children(func() {
 			ui.Column().Style(s.Grow(1), s.Gap(2)).Children(func() {
 				ui.Text(fmt.Sprintf(i18n.T("inbox.ackAllTitle"), count)).Style(
-					s.FontSize(13), s.FontWeight(s.Medium), s.TextColor(s.Palette.Ink),
+					s.FontSize(13), s.FontWeight(s.Medium), s.TextColor(app.Palette.Get().Ink),
 				)
 				ui.Text(func() string { return i18n.T("inbox.ackAllBody") }).Style(
-					s.FontSize(12), s.TextColor(s.Palette.Muted),
+					s.FontSize(12), s.TextColor(app.Palette.Get().Muted),
 				)
 			})
 			linkButton(app, "inbox-confirm-cancel", i18n.T("inbox.close"), func() { m.ConfirmAll.Set(false) }, p.Muted)
@@ -252,11 +258,11 @@ func interruptedNotice(app *state.App, m *Model, cards []Card) {
 	}
 	ui.Row().Style(
 		s.Width(s.Fill), s.Padding(10, 12), s.Gap(10), s.Align(s.Center), s.Radius(10),
-		s.BorderWidth(1), s.BorderColor(s.Palette.Line),
+		s.BorderWidth(1), s.BorderColor(app.Palette.Get().Line),
 		s.Background(func() s.Color { return app.Palette.Get().Inset }),
 	).Children(func() {
-		icons.Icon("alert-triangle").Style(s.Width(16), s.Height(16), s.TextColor(s.Palette.Warning))
-		ui.Text(label).Style(s.FontSize(13), s.Grow(1), s.TextColor(s.Palette.Ink))
+		icons.Icon("alert-triangle").Style(s.Width(16), s.Height(16), s.TextColor(app.Palette.Get().Warning))
+		ui.Text(label).Style(s.FontSize(13), s.Grow(1), s.TextColor(app.Palette.Get().Ink))
 		linkButton(app, "inbox-interrupted-resume", text, func() {
 			if resuming {
 				return
@@ -328,6 +334,7 @@ func cardView(app *state.App, m *Model, card Card, now float64) {
 									Pose:  botPose(card.Bot, 0),
 									Size:  16,
 									Still: true,
+									Ring:  app.Palette.Get().Paper,
 								})
 							})
 						}
@@ -350,11 +357,19 @@ func cardView(app *state.App, m *Model, card Card, now float64) {
 					)
 				}
 				ui.Text(compactAge(now-card.At)).Style(
-					s.FontSize(11), s.MinWidth(34), s.TextAlign(s.Right),
+					s.FontSize(11), s.MinWidth(34), s.TextAlign(s.End),
 					s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 				)
 			})
-			ui.Row().Style(s.Gap(2), s.Padding(0, 8, 0, 4), s.Align(s.Center)).Children(func() {
+			ui.Row().Style(
+				s.Gap(2), s.Padding(0, 8, 0, 4), s.Align(s.Center),
+				s.Opacity(func() float32 {
+					if peekOpen || active || hovered.Get() {
+						return 1
+					}
+					return 0
+				}),
+			).Children(func() {
 				if coords != nil {
 					iconAction(app, "inbox-peek:"+card.Key, "message", peekLabel(coords.Mode), peekOpen, func() {
 						m.Cursor.Set(card.Key)
@@ -386,6 +401,8 @@ func peekLabel(mode string) string {
 	switch mode {
 	case PeekGate, PeekMenu:
 		return i18n.T("inbox.gateAnswer")
+	case PeekMessage:
+		return i18n.T("inbox.peekMessage")
 	case PeekOwed, PeekReadonly:
 		return i18n.T("inbox.showOutput")
 	default:
@@ -550,9 +567,9 @@ func messageView(app *state.App, m *Model, card Card) {
 		body = i18n.T("inbox.messageUnreadable")
 	}
 	ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center)).Children(func() {
-		icons.Icon("inbox").Style(s.Width(16), s.Height(16), s.TextColor(s.Palette.Subtle))
+		icons.Icon("inbox").Style(s.Width(16), s.Height(16), s.TextColor(app.Palette.Get().Subtle))
 		if from != "" {
-			ui.Text(from).Style(s.FontSize(13), s.FontWeight(s.Medium), s.Grow(1), s.TextColor(s.Palette.Ink))
+			ui.Text(from).Style(s.FontSize(13), s.FontWeight(s.Medium), s.Grow(1), s.TextColor(app.Palette.Get().Ink))
 		} else {
 			ui.Box().Style(s.Grow(1))
 		}
@@ -561,7 +578,7 @@ func messageView(app *state.App, m *Model, card Card) {
 		label := i18n.T("inbox.toAgent")
 		ui.Box().Style(
 			s.Height(28), s.Padding(0, 10), s.Radius(8), s.Align(s.Center), s.Justify(s.Center),
-			s.Cursor(s.CursorPointer), s.BorderWidth(1), s.BorderColor(s.Palette.Line),
+			s.Cursor(s.CursorPointer), s.BorderWidth(1), s.BorderColor(app.Palette.Get().Line),
 			s.Opacity(func() float32 {
 				if busy() {
 					return 0.6
@@ -586,7 +603,7 @@ func messageView(app *state.App, m *Model, card Card) {
 	})
 	ui.Text(func() string { return body }).Selectable().Style(
 		s.FontSize(13), s.LineHeight(1.5), s.Wrap(true),
-		s.TextColor(s.Palette.Ink),
+		s.TextColor(app.Palette.Get().Ink),
 	)
 }
 
@@ -618,21 +635,21 @@ func handoffRow(app *state.App, card Card) {
 		label = i18n.T("inbox.delivered")
 	}
 	ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center)).Children(func() {
-		ui.Text(label).Style(s.FontSize(12), s.TextColor(s.Palette.Subtle))
+		ui.Text(label).Style(s.FontSize(12), s.TextColor(app.Palette.Get().Subtle))
 		if summary != "" {
 			ui.Text(summary).Style(
 				s.FontSize(12), s.Grow(1), s.SingleLine(true),
-				s.TextColor(s.Palette.Ink),
+				s.TextColor(app.Palette.Get().Ink),
 			)
 		} else {
 			ui.Box().Style(s.Grow(1))
 		}
 		ui.Row().Style(s.Gap(4)).Children(func() {
 			if added > 0 {
-				ui.Text(fmt.Sprintf("+%d", added)).Style(s.FontSize(12), s.TextColor(s.Palette.DiffAdded))
+				ui.Text(fmt.Sprintf("+%d", added)).Style(s.FontSize(12), s.TextColor(app.Palette.Get().DiffAdded))
 			}
 			if deleted > 0 {
-				ui.Text(fmt.Sprintf("−%d", deleted)).Style(s.FontSize(12), s.TextColor(s.Palette.DiffRemoved))
+				ui.Text(fmt.Sprintf("−%d", deleted)).Style(s.FontSize(12), s.TextColor(app.Palette.Get().DiffRemoved))
 			}
 			if files > 0 {
 				text := i18n.T("inbox.files")
@@ -641,7 +658,7 @@ func handoffRow(app *state.App, card Card) {
 				} else {
 					text = fmt.Sprintf(text, files)
 				}
-				ui.Text(text).Style(s.FontSize(12), s.TextColor(s.Palette.Subtle))
+				ui.Text(text).Style(s.FontSize(12), s.TextColor(app.Palette.Get().Subtle))
 			}
 		})
 	})
@@ -669,7 +686,7 @@ func tailView(app *state.App, m *Model, key, tabID string) {
 		}
 		ui.ScrollView().Style(
 			s.MaxHeight(220), s.Width(s.Fill), s.Padding(8, 12), s.Radius(8),
-			s.Background(s.Palette.Inset),
+			s.Background(app.Palette.Get().Inset),
 		).Children(func() {
 			ui.Text(func() string { return text }).Style(
 				s.Font("monospace"), s.FontSize(12), s.LineHeight(1.4),
@@ -708,9 +725,9 @@ func gateSteps(app *state.App, m *Model, card Card, peek *Peek) {
 		}
 		if answeredLabel != "" {
 			ui.Row().Style(s.Width(s.Fill), s.Gap(6), s.Align(s.Center)).Children(func() {
-				icons.Icon("check").Style(s.Width(15), s.Height(15), s.TextColor(s.Palette.Success))
+				icons.Icon("check").Style(s.Width(15), s.Height(15), s.TextColor(app.Palette.Get().Success))
 				ui.Text(fmt.Sprintf(i18n.T("inbox.gateAnswered"), answeredLabel)).Style(
-					s.FontSize(13), s.TextColor(s.Palette.Ink),
+					s.FontSize(13), s.TextColor(app.Palette.Get().Ink),
 				)
 			})
 		}
@@ -794,7 +811,7 @@ func gateCard(app *state.App, m *Model, gate Gate) {
 	ui.Row().Style(s.Width(s.Fill), s.Gap(6), s.Align(s.Start)).Children(func() {
 		ui.Text(gate.Question).Style(
 			s.FontSize(14), s.LineHeight(1.45), s.Grow(1), s.Wrap(true),
-			s.TextColor(s.Palette.Ink),
+			s.TextColor(app.Palette.Get().Ink),
 		)
 		if len(skips) > 0 && !answer {
 			iconAction(app, "inbox-gate-skip:"+gate.ID, "close", i18n.T("inbox.skipQuestion"), false, func() {
@@ -804,10 +821,10 @@ func gateCard(app *state.App, m *Model, gate Gate) {
 	})
 	if gate.Context != "" {
 		ui.Row().Style(s.Width(s.Fill), s.Align(s.Stretch)).Children(func() {
-			ui.Box().Style(s.Width(2), s.Background(s.Palette.Line))
+			ui.Box().Style(s.Width(2), s.Background(app.Palette.Get().Line))
 			ui.Text(gate.Context).Style(
 				s.FontSize(12), s.LineHeight(1.45), s.Padding(0, 0, 0, 8), s.Grow(1), s.Wrap(true),
-				s.TextColor(s.Palette.Muted),
+				s.TextColor(app.Palette.Get().Muted),
 			)
 		})
 	}
@@ -842,9 +859,9 @@ func gateCard(app *state.App, m *Model, gate Gate) {
 	if chosen != "" {
 		label := optionLabel(gate, chosen)
 		ui.Row().Style(s.Width(s.Fill), s.Gap(6), s.Align(s.Center)).Children(func() {
-			icons.Icon("check").Style(s.Width(15), s.Height(15), s.TextColor(s.Palette.Success))
+			icons.Icon("check").Style(s.Width(15), s.Height(15), s.TextColor(app.Palette.Get().Success))
 			ui.Text(fmt.Sprintf(i18n.T("inbox.gateAnswered"), label)).Style(
-				s.FontSize(13), s.TextColor(s.Palette.Ink),
+				s.FontSize(13), s.TextColor(app.Palette.Get().Ink),
 			)
 		})
 		return
@@ -855,7 +872,7 @@ func gateCard(app *state.App, m *Model, gate Gate) {
 		selected := false
 		best := option.Key == gate.Recommended
 		hovered := ui.NewSignal(false)
-		ui.Box().Style(
+		ui.Row().Style(
 			s.Width(s.Fill), s.MinHeight(36), s.Padding(9, 12), s.Radius(8), s.Gap(8), s.Align(s.Start),
 			s.Cursor(s.CursorPointer),
 			s.Background(func() s.Color {
@@ -904,7 +921,7 @@ func gateCard(app *state.App, m *Model, gate Gate) {
 					)
 				}
 			})
-			icons.Icon("chevron-right").Style(s.Width(14), s.Height(14), s.TextColor(s.Palette.Subtle))
+			icons.Icon("chevron-right").Style(s.Width(14), s.Height(14), s.TextColor(app.Palette.Get().Subtle))
 		})
 	}
 	replyField(app, m, gateDraftKey(gate.ID), busyKey, i18n.T("inbox.gateAnswerHint"), func(text string) {
@@ -950,33 +967,33 @@ func owedView(app *state.App, m *Model, peek *Peek) {
 		}
 	}
 	ui.Text(gate.Question).Style(
-		s.FontSize(14), s.LineHeight(1.45), s.Wrap(true), s.TextColor(s.Palette.Ink),
+		s.FontSize(14), s.LineHeight(1.45), s.Wrap(true), s.TextColor(app.Palette.Get().Ink),
 	)
 	if gate.Context != "" {
 		ui.Text(gate.Context).Style(
-			s.FontSize(12), s.LineHeight(1.45), s.Wrap(true), s.TextColor(s.Palette.Muted),
+			s.FontSize(12), s.LineHeight(1.45), s.Wrap(true), s.TextColor(app.Palette.Get().Muted),
 		)
 	}
 	ui.Column().Style(
 		s.Width(s.Fill), s.Padding(10, 12), s.Gap(6), s.Radius(8),
-		s.BorderWidth(1), s.BorderColor(s.Palette.Line),
-		s.Background(s.Palette.Inset),
+		s.BorderWidth(1), s.BorderColor(app.Palette.Get().Line),
+		s.Background(app.Palette.Get().Inset),
 	).Children(func() {
-		ui.Text(answer).Style(s.FontSize(13), s.Wrap(true), s.TextColor(s.Palette.Ink))
+		ui.Text(answer).Style(s.FontSize(13), s.Wrap(true), s.TextColor(app.Palette.Get().Ink))
 		ui.Row().Style(s.Width(s.Fill), s.Gap(6), s.Align(s.Center)).Children(func() {
-			icons.Icon("alert-triangle").Style(s.Width(15), s.Height(15), s.TextColor(s.Palette.Warning))
+			icons.Icon("alert-triangle").Style(s.Width(15), s.Height(15), s.TextColor(app.Palette.Get().Warning))
 			msg := i18n.T("inbox.notArrived")
 			if gate.Unsure {
 				msg = i18n.T("inbox.unsure")
 			}
-			ui.Text(msg).Style(s.FontSize(12), s.Grow(1), s.TextColor(s.Palette.Warning))
+			ui.Text(msg).Style(s.FontSize(12), s.Grow(1), s.TextColor(app.Palette.Get().Warning))
 			linkButton(app, "inbox-resend:"+gate.ID, i18n.T("inbox.resend"), func() {
 				m.resendAsync(gate.ID)
 			}, nil)
 		})
 		if gate.Unsure {
 			ui.Text(func() string { return i18n.T("inbox.mayRepeat") }).Style(
-				s.FontSize(12), s.TextColor(s.Palette.Muted),
+				s.FontSize(12), s.TextColor(app.Palette.Get().Muted),
 			)
 		}
 	})
@@ -995,7 +1012,7 @@ func menuView(app *state.App, m *Model, card Card, peek *Peek) {
 			hovered := ui.NewSignal(false)
 			ui.Box().Style(
 				s.MinWidth(34), s.Height(30), s.Padding(0, 10), s.Radius(8), s.Align(s.Center), s.Justify(s.Center),
-				s.Cursor(s.CursorPointer), s.BorderWidth(1), s.BorderColor(s.Palette.Line),
+				s.Cursor(s.CursorPointer), s.BorderWidth(1), s.BorderColor(app.Palette.Get().Line),
 				s.Background(func() s.Color {
 					if hovered.Get() {
 						return app.Palette.Get().Hover
@@ -1015,38 +1032,36 @@ func menuView(app *state.App, m *Model, card Card, peek *Peek) {
 func replyField(app *state.App, m *Model, draftKey, busyKey, placeholder string, onSubmit func(string)) {
 	sig := m.draftSignal(draftKey)
 	var ta *ui.TextAreaElement
-	ta = ui.TextArea(sig)
-	ta.Lines(1, 6).
-		Placeholder(func() string { return placeholder }).
-		OnTextKey(func(k ui.TextKey) bool {
-			if ta != nil && ta.Valid() && ta.Composing() {
-				return false
-			}
-			if k.Key == ui.KeyEnter && k.Mods == ui.Shift {
-				if ta != nil && ta.Valid() {
-					start, end := ta.TextSelection()
-					ta.ReplaceText(start, end, "\n")
-				}
-				return true
-			}
-			if k.Key == ui.KeyEnter && k.Mods == 0 {
-				onSubmit(strings.TrimSpace(sig.Peek()))
-				return true
-			}
-			return false
-		}).
-		Style(
-			s.Grow(1), s.MinWidth(0), s.MinHeight(36), s.MaxHeight(140),
-			s.Padding(8, 12), s.Radius(10), s.FontSize(13), s.LineHeight(1.4),
-			s.TextColor(s.Palette.Ink), s.Background(s.Palette.Inset),
-			s.BorderWidth(1), s.BorderColor(s.Palette.Line),
-			s.PlaceholderColor(func() s.Color { return app.Palette.Get().Subtle }),
-		).
-		Key("inbox-reply:" + draftKey).
-		Label(func() string { return placeholder })
 	ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.End)).Children(func() {
 		ui.Box().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
-			ta
+			ta = ui.TextArea(sig)
+			ta.Lines(1, 6).
+				Placeholder(func() string { return placeholder }).
+				OnTextKey(func(k ui.TextKey) bool {
+					if ta != nil && ta.Valid() && ta.Composing() {
+						return false
+					}
+					if k.Key == ui.KeyEnter && k.Mods == ui.Shift {
+						if ta != nil && ta.Valid() {
+							start, end := ta.TextSelection()
+							ta.ReplaceText(start, end, "\n")
+						}
+						return true
+					}
+					if k.Key == ui.KeyEnter && k.Mods == 0 {
+						onSubmit(strings.TrimSpace(sig.Peek()))
+						return true
+					}
+					return false
+				}).
+				Style(
+					s.Grow(1), s.MinWidth(0), s.MinHeight(36), s.MaxHeight(140),
+					s.Padding(8, 12), s.Radius(10), s.FontSize(13), s.LineHeight(1.4),
+					s.TextColor(app.Palette.Get().Ink), s.Background(app.Palette.Get().Inset),
+					s.BorderWidth(1), s.BorderColor(app.Palette.Get().Line),
+					s.PlaceholderColor(func() s.Color { return app.Palette.Get().Subtle }),
+				).Key("inbox-reply:" + draftKey).
+				Label(func() string { return placeholder })
 		})
 		send := func() {
 			if m.Busy.Peek()[busyKey] {

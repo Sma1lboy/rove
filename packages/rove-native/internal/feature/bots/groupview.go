@@ -24,7 +24,7 @@ func groupsTab(app *state.App, m *Model, p Payload, now float64) {
 	_ = m.Busy.Get()
 	if !m.GroupsLoaded.Get() {
 		ui.Text(func() string { return i18n.T("bots.loadingGroups") }).Style(
-			s.FontSize(13), s.Padding(16, 4), s.TextColor(s.Palette.Subtle),
+			s.FontSize(13), s.Padding(16, 4), s.TextColor(app.Palette.Get().Subtle),
 		)
 		return
 	}
@@ -138,7 +138,7 @@ func groupRow(app *state.App, m *Model, g BotGroup, p Payload, now float64) {
 				ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
 					ui.Text(g.Name).Style(
 						s.FontSize(14), s.FontWeight(s.Semibold), s.SingleLine(true),
-						s.TextColor(s.Palette.Ink),
+						s.TextColor(app.Palette.Get().Ink),
 					)
 					if g.Writing {
 						ui.Text(func() string { return i18n.T("bots.groupTyping") }).Style(
@@ -158,13 +158,13 @@ func groupRow(app *state.App, m *Model, g BotGroup, p Payload, now float64) {
 						line += " · " + g.Last
 					}
 				}
-				ui.Text(line).Style(s.FontSize(12), s.SingleLine(true), s.TextColor(s.Palette.Subtle))
+				ui.Text(line).Style(s.FontSize(12), s.SingleLine(true), s.TextColor(app.Palette.Get().Subtle))
 			})
 		})
 		if confirming {
 			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
 				ui.Text(func() string { return i18n.T("bots.dissolveAsk") }).Style(
-					s.FontSize(12), s.TextColor(s.Palette.Warning),
+					s.FontSize(12), s.TextColor(app.Palette.Get().Warning),
 				)
 				pill(app, "group-delete-confirm:"+g.ID, i18n.T("bots.dissolve"), true,
 					func() bool { return m.BusyPeek("group-delete:" + g.ID) },
@@ -192,10 +192,10 @@ func groupFormView(app *state.App, m *Model) {
 	}
 	ui.Row().Style(
 		s.Width(s.Fill), s.MinHeight(54), s.Padding(10, 16), s.Gap(8), s.Align(s.Center),
-		s.BorderWidth(0, 0, 1, 0), s.BorderColor(s.Palette.LineFaint),
+		s.BorderWidth(0, 0, 1, 0), s.BorderColor(app.Palette.Get().LineFaint),
 	).Children(func() {
 		iconButton(app, "group-form-back", "chevron-left", i18n.T("bots.back"), nil, func() { m.CloseGroupForm() })
-		ui.Text(title).Style(s.FontSize(14), s.FontWeight(s.Medium), s.TextColor(s.Palette.Ink))
+		ui.Text(title).Style(s.FontSize(14), s.FontWeight(s.Medium), s.TextColor(app.Palette.Get().Ink))
 	})
 	ui.ScrollView().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
 		ui.Row().Style(s.Width(s.Fill), s.Justify(s.Center)).Children(func() {
@@ -212,10 +212,10 @@ func groupFormView(app *state.App, m *Model) {
 					count := m.PickCount()
 					textInput(app, m.GroupName, "group-name", i18n.T("bots.groupName"), i18n.T("bots.groupName"), nil)
 					ui.Text(func() string { return i18n.T("bots.ownerNote") }).Style(
-						s.FontSize(12), s.Wrap(true), s.TextColor(s.Palette.Muted),
+						s.FontSize(12), s.Wrap(true), s.TextColor(app.Palette.Get().Muted),
 					)
 					ui.Text(fmt.Sprintf(i18n.T("bots.pickMembers"), count)).Style(
-						s.FontSize(12), s.Wrap(true), s.TextColor(s.Palette.Muted),
+						s.FontSize(12), s.Wrap(true), s.TextColor(app.Palette.Get().Muted),
 					)
 					var bots []Task
 					for _, t := range p.Tasks {
@@ -225,7 +225,7 @@ func groupFormView(app *state.App, m *Model) {
 					}
 					if len(bots) < 2 {
 						ui.Text(func() string { return i18n.T("bots.needAnother") }).Style(
-							s.FontSize(13), s.Wrap(true), s.TextColor(s.Palette.Warning),
+							s.FontSize(13), s.Wrap(true), s.TextColor(app.Palette.Get().Warning),
 						)
 					}
 					for _, b := range bots {
@@ -319,7 +319,7 @@ func groupChatView(app *state.App, m *Model, id string) {
 func groupHeader(app *state.App, m *Model, id string) {
 	ui.Row().Style(
 		s.Width(s.Fill), s.MinHeight(54), s.Padding(10, 16), s.Gap(8), s.Align(s.Center),
-		s.BorderWidth(0, 0, 1, 0), s.BorderColor(s.Palette.LineFaint),
+		s.BorderWidth(0, 0, 1, 0), s.BorderColor(app.Palette.Get().LineFaint),
 	).Children(func() {
 		iconButton(app, "group-back", "chevron-left", i18n.T("bots.backToList"), nil, func() { m.CloseGroup() })
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
@@ -332,7 +332,7 @@ func groupHeader(app *state.App, m *Model, id string) {
 					return g.Name
 				}
 				return ""
-			}).Style(s.FontSize(14), s.FontWeight(s.Semibold), s.SingleLine(true), s.TextColor(s.Palette.Ink))
+			}).Style(s.FontSize(14), s.FontWeight(s.Semibold), s.SingleLine(true), s.TextColor(app.Palette.Get().Ink))
 			ui.Row().Style(s.Gap(4), s.Align(s.Center)).Children(func() {
 				ui.Dynamic(func() {
 					_ = m.Thread.Get()
@@ -359,7 +359,7 @@ func groupHeader(app *state.App, m *Model, id string) {
 		iconButton(app, "group-side-board", "layout-kanban", i18n.T("bots.sideBoard"), func() bool {
 			return m.SideOpen.Get() && m.SideTab.Get() == "board"
 		}, func() { openSide(m, "board") })
-		iconButton(app, "group-side-search", "search", i18n.T("bots.search"), func() bool {
+		iconButton(app, "group-side-search", "search", i18n.T("bots.sideSearch"), func() bool {
 			return m.SideOpen.Get() && m.SideTab.Get() == "search"
 		}, func() { openSide(m, "search") })
 		iconButton(app, "group-side-toggle", "layout-sidebar-right", i18n.T("bots.sidePanel"), func() bool {
@@ -479,7 +479,36 @@ func turnRow(app *state.App, m *Model, groupID string, group BotGroup, turn Grou
 				})
 			})
 		})
-		return
+	} else {
+		author := *turn.Author
+		ui.Row().Style(s.Width(s.Fill), s.Gap(10), s.Align(s.Start)).Children(func() {
+			ui.Box().Style(s.Width(30), s.Height(30)).Children(func() {
+				memberAvatar(app, m, author, 30, false)
+			})
+			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(4)).Children(func() {
+				ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
+					ui.Text(botNameOr(author, m.Payload.Peek().Tasks)).Style(
+						s.FontSize(13), s.FontWeight(s.Semibold),
+						s.TextColor(memberTone(app, group.Members, author.TaskID)),
+					)
+					ui.Text("@"+author.Handle).Style(
+						s.Font("monospace"), s.FontSize(11),
+						s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+					)
+				})
+				if turn.Text != "" {
+					ui.Column().Style(
+						s.Width(s.Fill), s.Padding(8, 14), s.Radius(12),
+						s.Background(func() s.Color { return app.Palette.Get().Inset }),
+					).Children(func() {
+						ui.Text(turn.Text).Selectable().Style(
+							s.FontSize(13), s.LineHeight(1.5), s.Wrap(true),
+							s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+						)
+					})
+				}
+			})
+		})
 	}
 	turnNoteRow(app, turn)
 	for i, r := range turn.Replies {
@@ -574,9 +603,9 @@ func askCard(app *state.App, m *Model, groupID string, seq int, reply GroupReply
 		s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
 		s.Background(func() s.Color { return app.Palette.Get().Inset }),
 	).Children(func() {
-		ui.Text(ask.Title).Style(s.FontSize(13), s.FontWeight(s.Medium), s.Wrap(true), s.TextColor(s.Palette.Ink))
+		ui.Text(ask.Title).Style(s.FontSize(13), s.FontWeight(s.Medium), s.Wrap(true), s.TextColor(app.Palette.Get().Ink))
 		for _, line := range ask.Body {
-			ui.Text(line).Style(s.FontSize(12), s.LineHeight(1.45), s.Wrap(true), s.TextColor(s.Palette.Muted))
+			ui.Text(line).Style(s.FontSize(12), s.LineHeight(1.45), s.Wrap(true), s.TextColor(app.Palette.Get().Muted))
 		}
 		ui.Row().Style(s.Gap(6), s.Wrap(true)).Children(func() {
 			for _, opt := range ask.Options {
@@ -598,18 +627,18 @@ func offerCard(app *state.App, m *Model, groupID, ref string, offer *GroupOffer)
 		s.Background(func() s.Color { return app.Palette.Get().Inset }),
 	).Children(func() {
 		ui.Text(func() string { return i18n.T("bots.offerTitle") }).Style(
-			s.FontSize(12), s.FontWeight(s.Medium), s.TextColor(s.Palette.Ink),
+			s.FontSize(12), s.FontWeight(s.Medium), s.TextColor(app.Palette.Get().Ink),
 		)
 		for _, item := range offer.Items {
 			text := item.Kind + ": " + item.Text
 			if item.URL != "" {
 				text += " " + item.URL
 			}
-			ui.Text(text).Style(s.FontSize(12), s.Wrap(true), s.TextColor(s.Palette.Muted))
+			ui.Text(text).Style(s.FontSize(12), s.Wrap(true), s.TextColor(app.Palette.Get().Muted))
 		}
 		if offer.Full {
 			ui.Text(func() string { return i18n.T("bots.offerFull") }).Style(
-				s.FontSize(11), s.TextColor(s.Palette.Warning),
+				s.FontSize(11), s.TextColor(app.Palette.Get().Warning),
 			)
 		}
 		ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
@@ -661,12 +690,12 @@ func groupQueue(app *state.App, m *Model, id string) {
 				item := q
 				ui.Row().Style(
 					s.Width(s.Fill), s.Padding(6, 10), s.Gap(8), s.Radius(8), s.Align(s.Center),
-					s.BorderWidth(1), s.BorderColor(s.Palette.Line),
-					s.Background(s.Palette.Inset),
+					s.BorderWidth(1), s.BorderColor(app.Palette.Get().Line),
+					s.Background(app.Palette.Get().Inset),
 				).Children(func() {
 					ui.Text(truncateRunes(item.Text, 120)).Style(
 						s.FontSize(12), s.Grow(1), s.SingleLine(true),
-						s.TextColor(s.Palette.Muted),
+						s.TextColor(app.Palette.Get().Muted),
 					)
 					if item.State == "stale" {
 						ui.Text(func() string { return i18n.T("bots.queueStale") }).Style(
@@ -737,7 +766,7 @@ func groupComposer(app *state.App, m *Model, id string) {
 	}
 	ui.Column().Style(
 		s.Width(s.Fill), s.Padding(10, 20, 14, 20), s.Gap(6),
-		s.BorderWidth(1, 0, 0, 0), s.BorderColor(s.Palette.LineFaint),
+		s.BorderWidth(1, 0, 0, 0), s.BorderColor(app.Palette.Get().LineFaint),
 	).Children(func() {
 		ui.DynamicOn(mentionKey, func(key string) {
 			if key == "\x00none" {
@@ -755,8 +784,8 @@ func groupComposer(app *state.App, m *Model, id string) {
 			}
 			ui.Row().Style(
 				s.Width(s.Fill), s.Padding(6, 8), s.Gap(6), s.Wrap(true), s.Radius(8), s.Align(s.Center),
-				s.BorderWidth(1), s.BorderColor(s.Palette.Line),
-				s.Background(s.Palette.Inset),
+				s.BorderWidth(1), s.BorderColor(app.Palette.Get().Line),
+				s.Background(app.Palette.Get().Inset),
 			).Children(func() {
 				for _, mem := range choices {
 					member := mem
@@ -802,7 +831,7 @@ func groupComposer(app *state.App, m *Model, id string) {
 			})
 		})
 		ui.Column().Style(
-			s.Width(s.Fill), s.Radius(12), s.BorderWidth(1), s.BorderColor(s.Palette.Border),
+			s.Width(s.Fill), s.Radius(12), s.BorderWidth(1), s.BorderColor(app.Palette.Get().Line),
 			s.Background(func() s.Color { return app.Palette.Get().Inset }),
 		).Children(func() {
 			ta = ui.TextArea(sig)
@@ -827,7 +856,7 @@ func groupComposer(app *state.App, m *Model, id string) {
 				}).
 				Style(
 					s.Width(s.Fill), s.MinHeight(36), s.MaxHeight(150), s.Padding(10, 14),
-					s.FontSize(14), s.LineHeight(1.4), s.TextColor(s.Palette.Ink),
+					s.FontSize(14), s.LineHeight(1.4), s.TextColor(app.Palette.Get().Ink),
 					s.PlaceholderColor(func() s.Color { return app.Palette.Get().Subtle }),
 					s.Background(s.Transparent), s.BorderWidth(0), s.Radius(0),
 				).
@@ -864,17 +893,16 @@ func groupComposer(app *state.App, m *Model, id string) {
 func groupSide(app *state.App, m *Model, id string) {
 	ui.Column().Style(
 		s.Width(330), s.MinHeight(0), s.Height(s.Fill),
-		s.BorderWidth(0, 0, 0, 1), s.BorderColor(s.Palette.LineFaint),
+		s.BorderWidth(0, 0, 0, 1), s.BorderColor(app.Palette.Get().LineFaint),
 		s.Background(func() s.Color { return app.Palette.Get().Sidebar }),
 	).Children(func() {
 		ui.Dynamic(func() {
-			_ = m.SideTab.Get()
 			_ = m.HandoffSource.Get()
 			tab := m.SideTab.Get()
 			ui.Row().Style(s.Width(s.Fill), s.Padding(8, 8), s.Gap(4), s.Align(s.Center), s.Wrap(true)).Children(func() {
 				sideTabButton(app, m, "members", i18n.T("bots.members"))
 				sideTabButton(app, m, "board", i18n.T("bots.sideBoard"))
-				sideTabButton(app, m, "search", i18n.T("bots.search"))
+				sideTabButton(app, m, "search", i18n.T("bots.sideSearch"))
 				if src := m.HandoffSource.Get(); src.From != "" || src.Item != "" {
 					sideTabButton(app, m, "handoff", i18n.T("bots.handoff"))
 				}
@@ -883,7 +911,7 @@ func groupSide(app *state.App, m *Model, id string) {
 			})
 			ui.ScrollView().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
 				ui.Column().Style(s.Width(s.Fill), s.Padding(10, 10, 20, 10), s.Gap(8)).Children(func() {
-					switch m.SideTab.Get() {
+					switch tab {
 					case "board":
 						boardPane(app, m, id)
 					case "search":
@@ -1101,14 +1129,14 @@ func searchPane(app *state.App, m *Model, id string) {
 	_ = m.Around.Get()
 	_ = m.AroundErr.Get()
 	_ = m.Busy.Get()
-	textInput(app, m.SearchQuery, "group-search-input", i18n.T("bots.search"), i18n.T("bots.searchPlaceholder"),
+	textInput(app, m.SearchQuery, "group-search-input", i18n.T("bots.searchPlaceholder"), i18n.T("bots.searchPlaceholder"),
 		func() { m.SearchGroup(id) })
 	ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
-		pill(app, "group-search-run", i18n.T("bots.search"), true, func() bool {
+		pill(app, "group-search-run", i18n.T("bots.sideSearch"), true, func() bool {
 			return m.BusyPeek("search:"+id) || strings.TrimSpace(m.SearchQuery.Peek()) == ""
 		}, func() { m.SearchGroup(id) })
 		ui.Text(func() string { return i18n.T("bots.searchNote") }).Style(
-			s.FontSize(11), s.Grow(1), s.Wrap(true), s.TextColor(s.Palette.Subtle),
+			s.FontSize(11), s.Grow(1), s.Wrap(true), s.TextColor(app.Palette.Get().Subtle),
 		)
 	})
 	errorLine(app, m.SearchErr.Peek())
@@ -1142,7 +1170,7 @@ func searchPane(app *state.App, m *Model, id string) {
 			t := turn
 			ui.Column().Style(
 				s.Width(s.Fill), s.Padding(6, 8), s.Gap(3), s.Radius(8),
-				s.BorderWidth(1), s.BorderColor(s.Palette.Line),
+				s.BorderWidth(1), s.BorderColor(app.Palette.Get().Line),
 			).Children(func() {
 				who := i18n.T("bots.you")
 				if t.Author != nil {
@@ -1171,9 +1199,9 @@ func handoffPane(app *state.App, m *Model, id string) {
 	_ = m.Busy.Get()
 	src := m.HandoffSource.Peek()
 	ui.Text(func() string { return i18n.T("bots.handoffSource") }).Style(
-		s.FontSize(11), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Subtle),
+		s.FontSize(11), s.FontWeight(s.Semibold), s.TextColor(app.Palette.Get().Subtle),
 	)
-	ui.Text(truncateRunes(src.Text, 220)).Style(s.FontSize(12), s.Wrap(true), s.TextColor(s.Palette.Muted))
+	ui.Text(truncateRunes(src.Text, 220)).Style(s.FontSize(12), s.Wrap(true), s.TextColor(app.Palette.Get().Muted))
 	ui.Row().Style(s.Width(s.Fill), s.Gap(6), s.Align(s.Center)).Children(func() {
 		for _, kind := range []string{"session", "issue"} {
 			k := kind
@@ -1197,7 +1225,7 @@ func handoffPane(app *state.App, m *Model, id string) {
 			return i18n.T("bots.handoffRepo")
 		}
 		return i18n.T("bots.handoffSession")
-	}).Style(s.FontSize(11), s.TextColor(s.Palette.Subtle))
+	}).Style(s.FontSize(11), s.TextColor(app.Palette.Get().Subtle))
 	textInput(app, m.HandoffTarget, "handoff-target", i18n.T("bots.handoffTarget"), i18n.T("bots.handoffTarget"), nil)
 	if m.HandoffPreview.Peek() == "" && m.HandoffDone.Peek() == "" {
 		ui.Row().Style(s.Width(s.Fill), s.Gap(6), s.Wrap(true), s.Align(s.Center)).Children(func() {
@@ -1233,11 +1261,11 @@ func handoffPane(app *state.App, m *Model, id string) {
 	if preview := m.HandoffPreview.Peek(); preview != "" {
 		ui.Column().Style(
 			s.Width(s.Fill), s.Padding(8, 10), s.Gap(6), s.Radius(8),
-			s.Background(s.Palette.Inset), s.BorderWidth(1), s.BorderColor(s.Palette.Line),
+			s.Background(app.Palette.Get().Inset), s.BorderWidth(1), s.BorderColor(app.Palette.Get().Line),
 		).Children(func() {
 			ui.ScrollView().Style(s.MaxHeight(200), s.Width(s.Fill)).Children(func() {
 				ui.Text(func() string { return preview }).Selectable().Style(
-					s.FontSize(12), s.LineHeight(1.45), s.Wrap(true), s.TextColor(s.Palette.Ink),
+					s.FontSize(12), s.LineHeight(1.45), s.Wrap(true), s.TextColor(app.Palette.Get().Ink),
 				)
 			})
 		})
@@ -1252,7 +1280,7 @@ func handoffPane(app *state.App, m *Model, id string) {
 	errorLine(app, m.HandoffErr.Peek())
 	if done := m.HandoffDone.Peek(); done != "" {
 		ui.Text(i18n.T("bots.handoffSent")+" "+done).Style(
-			s.FontSize(12), s.Wrap(true), s.TextColor(s.Palette.Success),
+			s.FontSize(12), s.Wrap(true), s.TextColor(app.Palette.Get().Success),
 		)
 		linkButton(app, "handoff-new", i18n.T("bots.handoffAnother"), func() { m.setHandoffSource(HandoffSource{}) })
 	}

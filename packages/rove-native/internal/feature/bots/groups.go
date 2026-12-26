@@ -451,18 +451,13 @@ func (m *Model) loadBoard(id string) {
 
 func groupDraftKey(id string) string { return "group/" + id }
 
-func (m *Model) SendGroup(id, text, updated, replyTo string) {
+func (m *Model) SendGroup(id, text string, updated int64, replyTo string) {
 	text = strings.TrimSpace(text)
 	if text == "" || id == "" {
 		return
 	}
 	key := "group-send:" + id
 	if !m.claim(key) {
-		return
-	}
-	if !m.app.IsOpen() {
-		m.release(key)
-		m.toast("error", i18n.Peek("bots.notConnected"))
 		return
 	}
 	m.setBusy(key, true)

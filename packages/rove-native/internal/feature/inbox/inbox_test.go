@@ -190,6 +190,18 @@ func TestBuildCardsGroupsGatesAndPeek(t *testing.T) {
 			t.Fatal("skipped gates should hide their group card")
 		}
 	}
+	ext := Payload{
+		Tasks:     []Task{{ID: "ext1", Connector: "inbox", Label: "CI"}},
+		Attention: []Attention{{TaskID: "ext1", State: "decision_needed", At: 1, EpisodeKey: "e-ext1", Label: "CI"}},
+	}
+	extCards := BuildCards(ext, nil, nil)
+	if len(extCards) != 1 {
+		t.Fatalf("external cards = %+v", extCards)
+	}
+	extPeek := BuildPeek(extCards[0], ext)
+	if extPeek == nil || extPeek.Mode != PeekMessage {
+		t.Fatalf("external peek = %+v", extPeek)
+	}
 }
 
 func TestGateAnswerDedupe(t *testing.T) {

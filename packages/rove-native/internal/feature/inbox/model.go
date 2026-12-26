@@ -265,7 +265,7 @@ func newModel(app *state.App) *Model {
 	m := &Model{
 		app:          app,
 		post:         app.Post,
-		Payload:      ui.NewSignal(Payload{}),
+		Payload:      ui.NewSignalFunc(Payload{}, nil),
 		Loaded:       ui.NewSignal(false),
 		LoadErr:      ui.NewSignal(""),
 		Tabs:         ui.NewSignalFunc(map[string][]Tab{}, nil),
@@ -452,6 +452,11 @@ func (m *Model) prune(p Payload) {
 		}
 		return next
 	})
+	if key := m.Open.Peek(); key != "" {
+		if card := m.cardByKey(key); card == nil || BuildPeek(*card, p) == nil {
+			m.ClosePeek()
+		}
+	}
 }
 
 func (m *Model) fetchTabs(p Payload) {
@@ -1180,7 +1185,7 @@ func (m *Model) OpenPeek(key string) {
 				})
 				m.clock.after(2*time.Second, func() {
 					m.post(func() {
-						if m.tailGen == gen && m.Open.Peek() == key {
+						if m.tailGen == gen && m.Open.Peek() == key && m.app.Page.Peek() == "inbox" {
 							poll()
 						}
 					})
@@ -1372,7 +1377,7 @@ func (m *Model) OpenCard(card Card) {
 		m.episodeAsync(*card.Attention, "read")
 	}
 	peek := BuildPeek(card, m.Payload.Peek())
-	if peek != nil && len(peek.Gates) > 0 {
+	if peek != nil && (len(peek.Gates) > 0 || peek.Mode == PeekMessage) {
 		m.OpenPeek(card.Key)
 		return
 	}

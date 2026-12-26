@@ -8,6 +8,7 @@ import (
 	"maps"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 
@@ -269,10 +270,10 @@ func newModel(app *state.App) *Model {
 	m := &Model{
 		app:                app,
 		post:               app.Post,
-		Payload:            ui.NewSignal(Payload{}),
+		Payload:            ui.NewSignalFunc(Payload{}, nil),
 		Loaded:             ui.NewSignal(false),
 		LoadErr:            ui.NewSignal(""),
-		Engines:            ui.NewSignal(EnginesInfo{}),
+		Engines:            ui.NewSignalFunc(EnginesInfo{}, nil),
 		LookRev:            ui.NewSignal(0),
 		Tab:                ui.NewSignal("visible"),
 		Query:              ui.NewSignal(""),
@@ -296,13 +297,13 @@ func newModel(app *state.App) *Model {
 		EditRev:            ui.NewSignal(0),
 		NewName:            ui.NewSignal(""),
 		NewPurpose:         ui.NewSignal(""),
-		NewLook:            ui.NewSignal(avatar.Look{Shape: "circle", Color: "#f08a24"}),
+		NewLook:            ui.NewSignalFunc(avatar.Look{Shape: "circle", Color: "#f08a24"}, nil),
 		NewEngine:          ui.NewSignal(""),
 		NewCheckins:        ui.NewSignal(true),
 		NewAsks:            ui.NewSignal(false),
 		NewErr:             ui.NewSignal(""),
 		NewLookOpen:        ui.NewSignal(false),
-		GroupList:          ui.NewSignal([]BotGroup(nil)),
+		GroupList:          ui.NewSignalFunc([]BotGroup(nil), nil),
 		GroupsLoaded:       ui.NewSignal(false),
 		GroupsErr:          ui.NewSignal(""),
 		GroupID:            ui.NewSignal(""),
@@ -312,17 +313,17 @@ func newModel(app *state.App) *Model {
 		GroupPickRev:       ui.NewSignal(0),
 		GroupErr:           ui.NewSignal(""),
 		GroupDeleteConfirm: ui.NewSignal(""),
-		Thread:             ui.NewSignal(GroupThread{}),
-		History:            ui.NewSignal([]GroupTurn(nil)),
+		Thread:             ui.NewSignalFunc(GroupThread{}, nil),
+		History:            ui.NewSignalFunc([]GroupTurn(nil), nil),
 		GroupInfo:          ui.NewSignalFunc(map[string]string{}, maps.Equal),
-		Board:              ui.NewSignal(GroupBoard{}),
+		Board:              ui.NewSignalFunc(GroupBoard{}, nil),
 		BoardErr:           ui.NewSignal(""),
 		SideOpen:           ui.NewSignal(false),
 		SideTab:            ui.NewSignal("members"),
 		SearchQuery:        ui.NewSignal(""),
-		SearchResult:       ui.NewSignal(GroupFound{}),
+		SearchResult:       ui.NewSignalFunc(GroupFound{}, nil),
 		SearchErr:          ui.NewSignal(""),
-		Around:             ui.NewSignal(GroupAround{}),
+		Around:             ui.NewSignalFunc(GroupAround{}, nil),
 		AroundErr:          ui.NewSignal(""),
 		BoardAddKind:       ui.NewSignal("todo"),
 		BoardAddText:       ui.NewSignal(""),
@@ -800,6 +801,24 @@ type Directory struct {
 	Term    string
 }
 
+func engineLabel(id string) string {
+	switch strings.ToLower(id) {
+	case "claude":
+		return "Claude"
+	case "codex":
+		return "Codex"
+	case "magpie":
+		return "Magpie"
+	case "opencode":
+		return "OpenCode"
+	case "":
+		return ""
+	}
+	r := []rune(id)
+	r[0] = []rune(strings.ToUpper(string(r[0])))[0]
+	return string(r)
+}
+
 func botDetails(task Task) string {
 	parts := []string{}
 	if task.Engine != nil && task.Engine.Name != "" {
@@ -817,7 +836,7 @@ func botDetails(task Task) string {
 func BotDirectory(p Payload, tab, query string) Directory {
 	var visible, hidden []Task
 	for _, t := range p.Tasks {
-		if isBot(t) {
+		if isBot(t) && !t.Archived {
 			visible = append(visible, t)
 		}
 	}

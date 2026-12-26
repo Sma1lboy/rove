@@ -49,33 +49,36 @@ func View(app *state.App, _ *feature.Registry) {
 			m.SelectBot("")
 		}
 	})
-	ui.Column().Style(
-		s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Height(s.Fill), s.Background(s.Palette.Background),
-	).Children(func() {
-		ui.Dynamic(func() {
-			loaded := m.Loaded.Get()
-			errText := m.LoadErr.Get()
-			if !loaded {
-				emptyState(app, i18n.T("bots.loading"), errText, func() { go m.refresh() })
-				return
-			}
-			if m.NewForm.Get() {
-				newBotView(app, m)
-				return
-			}
-			if m.GroupFormOpen.Get() {
-				groupFormView(app, m)
-				return
-			}
-			if m.GroupID.Get() != "" {
-				groupChatView(app, m, m.GroupID.Get())
-				return
-			}
-			if m.Selected.Get() != "" {
-				botDetailView(app, m, m.Selected.Get())
-				return
-			}
-			directoryView(app, m)
+	ui.Dynamic(func() {
+		_ = app.Palette.Get()
+		ui.Column().Style(
+			s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Height(s.Fill), s.Background(app.Palette.Get().Paper),
+		).Children(func() {
+			ui.Dynamic(func() {
+				loaded := m.Loaded.Get()
+				errText := m.LoadErr.Get()
+				if !loaded {
+					emptyState(app, i18n.T("bots.loading"), errText, func() { go m.refresh() })
+					return
+				}
+				if m.NewForm.Get() {
+					newBotView(app, m)
+					return
+				}
+				if m.GroupFormOpen.Get() {
+					groupFormView(app, m)
+					return
+				}
+				if m.GroupID.Get() != "" {
+					groupChatView(app, m, m.GroupID.Get())
+					return
+				}
+				if m.Selected.Get() != "" {
+					botDetailView(app, m, m.Selected.Get())
+					return
+				}
+				directoryView(app, m)
+			})
 		})
 	})
 }
@@ -100,13 +103,13 @@ func emptyState(app *state.App, message, errText string, retry func()) {
 func pageHeader(app *state.App, title, note string, actions func()) {
 	ui.Row().Style(
 		s.Width(s.Fill), s.MinHeight(54), s.Padding(10, 24), s.Gap(12), s.Align(s.Center),
-		s.BorderWidth(0, 0, 1, 0), s.BorderColor(s.Palette.LineFaint),
+		s.BorderWidth(0, 0, 1, 0), s.BorderColor(app.Palette.Get().LineFaint),
 	).Children(func() {
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
-			ui.Text(title).Style(s.FontSize(16), s.FontWeight(s.Semibold), s.TextColor(s.Palette.Ink))
+			ui.Text(title).Style(s.FontSize(16), s.FontWeight(s.Semibold), s.TextColor(app.Palette.Get().Ink))
 			if note != "" {
 				ui.Text(note).Style(
-					s.FontSize(12), s.SingleLine(true), s.TextColor(s.Palette.Subtle),
+					s.FontSize(12), s.SingleLine(true), s.TextColor(app.Palette.Get().Subtle),
 				)
 			}
 		})
@@ -117,7 +120,6 @@ func pageHeader(app *state.App, title, note string, actions func()) {
 }
 
 func directoryView(app *state.App, m *Model) {
-	p := m.Payload.Peek()
 	pageHeader(app, i18n.T("bots.manager"), "", func() {
 		ui.Dynamic(func() {
 			_ = m.Payload.Get()
@@ -268,7 +270,7 @@ func botRow(app *state.App, m *Model, task Task, archived bool, now float64) {
 			ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center)).Children(func() {
 				ui.Text(task.Name()).Style(
 					s.FontSize(14), s.FontWeight(s.Semibold), s.SingleLine(true),
-					s.TextColor(s.Palette.Ink),
+					s.TextColor(app.Palette.Get().Ink),
 				)
 				if !archived {
 					state := botStateLabel(task, asks)
@@ -291,7 +293,7 @@ func botRow(app *state.App, m *Model, task Task, archived bool, now float64) {
 			})
 			ui.Text(botDetails(task)).Style(
 				s.FontSize(12), s.SingleLine(true),
-				s.TextColor(s.Palette.Subtle),
+				s.TextColor(app.Palette.Get().Subtle),
 			)
 		})
 		if archived {
@@ -299,7 +301,7 @@ func botRow(app *state.App, m *Model, task Task, archived bool, now float64) {
 				return m.BusyPeek("unarchive:" + task.ID)
 			}, func() { m.UnarchiveBot(task.ID) })
 		} else {
-			icons.Icon("chevron-right").Style(s.Width(15), s.Height(15), s.TextColor(s.Palette.Subtle))
+			icons.Icon("chevron-right").Style(s.Width(15), s.Height(15), s.TextColor(app.Palette.Get().Subtle))
 		}
 	})
 }
@@ -311,17 +313,18 @@ func botDetailView(app *state.App, m *Model, id string) {
 	}
 	ui.Row().Style(
 		s.Width(s.Fill), s.MinHeight(54), s.Padding(10, 16), s.Gap(8), s.Align(s.Center),
-		s.BorderWidth(0, 0, 1, 0), s.BorderColor(s.Palette.LineFaint),
+		s.BorderWidth(0, 0, 1, 0), s.BorderColor(app.Palette.Get().LineFaint),
 	).Children(func() {
 		iconButton(app, "bots-back", "chevron-left", i18n.T("bots.back"), nil, func() { m.SelectBot("") })
 		ui.Text(func() string {
+			_ = m.Payload.Get()
 			if bot, ok := m.botByID(id); ok {
 				return bot.Name()
 			}
 			return ""
 		}).Style(
 			s.FontSize(14), s.FontWeight(s.Medium), s.Grow(1), s.SingleLine(true),
-			s.TextColor(s.Palette.Ink),
+			s.TextColor(app.Palette.Get().Ink),
 		)
 		pill(app, "bots-chat-open", i18n.T("bots.openChat"), true, nil, func() { m.app.Select(id) })
 	})
@@ -356,10 +359,10 @@ func botDetailView(app *state.App, m *Model, id string) {
 					if curAsks > 0 {
 						ui.Row().Style(
 							s.Width(s.Fill), s.Padding(8, 12), s.Gap(10), s.Align(s.Center), s.Radius(10),
-							s.Background(s.Palette.Inset), s.BorderWidth(1), s.BorderColor(s.Palette.Line),
+							s.Background(app.Palette.Get().Inset), s.BorderWidth(1), s.BorderColor(app.Palette.Get().Line),
 						).Children(func() {
 							ui.Text(fmt.Sprintf(i18n.T("bots.needsYouCount"), curAsks)).Style(
-								s.FontSize(13), s.Grow(1), s.TextColor(s.Palette.Ink),
+								s.FontSize(13), s.Grow(1), s.TextColor(app.Palette.Get().Ink),
 							)
 							linkButton(app, "bots-go-inbox", i18n.T("bots.openInbox"), func() {
 								m.app.Page.Set("inbox")
@@ -387,19 +390,19 @@ func detailHero(app *state.App, m *Model, bot Task, asks int) {
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
 			ui.Text(bot.Name()).Style(
 				s.FontSize(20), s.FontWeight(s.Semibold), s.SingleLine(true),
-				s.TextColor(s.Palette.Ink),
+				s.TextColor(app.Palette.Get().Ink),
 			)
 			line := botLine(bot, asks)
 			state := botStateLabel(bot, asks)
 			if state != "" {
-				ui.Text(state).Style(s.FontSize(13), s.SingleLine(true), s.TextColor(s.Palette.Muted))
+				ui.Text(state).Style(s.FontSize(13), s.SingleLine(true), s.TextColor(app.Palette.Get().Muted))
 			} else if line.Kind == "said" {
 				ui.Text(line.Text).Style(
-					s.FontSize(13), s.MaxLines(2), s.TextColor(s.Palette.Muted),
+					s.FontSize(13), s.MaxLines(2), s.TextColor(app.Palette.Get().Muted),
 				)
 			}
 			ui.Text(botDetails(bot)).Style(
-				s.FontSize(12), s.SingleLine(true), s.TextColor(s.Palette.Subtle),
+				s.FontSize(12), s.SingleLine(true), s.TextColor(app.Palette.Get().Subtle),
 			)
 		})
 	})
@@ -436,7 +439,7 @@ func renameCard(app *state.App, m *Model, bot Task) {
 	}
 	ui.Column().Style(cardStyle(app)).Children(func() {
 		ui.Text(func() string { return i18n.T("bots.rename") }).Style(
-			s.FontSize(12), s.FontWeight(s.Medium), s.TextColor(s.Palette.Ink),
+			s.FontSize(12), s.FontWeight(s.Medium), s.TextColor(app.Palette.Get().Ink),
 		)
 		textInput(app, m.RenameText, "bots-rename-input", i18n.T("bots.name"), i18n.T("bots.name"),
 			func() { m.RenameBot(bot.ID) })
@@ -457,13 +460,13 @@ func lookCard(app *state.App, m *Model, bot Task) {
 	pal := app.Palette.Peek()
 	ui.Column().Style(cardStyle(app)).Children(func() {
 		ui.Text(func() string { return i18n.T("bots.faceEdit") }).Style(
-			s.FontSize(12), s.FontWeight(s.Medium), s.TextColor(s.Palette.Ink),
+			s.FontSize(12), s.FontWeight(s.Medium), s.TextColor(app.Palette.Get().Ink),
 		)
 		avatar.LookPicker(pal, bot.Repo, m.Look(bot.ID), func(next avatar.Look) {
 			m.SetLook(bot.ID, next)
 		})
 		ui.Text(func() string { return i18n.T("bots.faceBring") }).Style(
-			s.FontSize(12), s.Wrap(true), s.TextColor(s.Palette.Subtle),
+			s.FontSize(12), s.Wrap(true), s.TextColor(app.Palette.Get().Subtle),
 		)
 	})
 }
@@ -478,7 +481,7 @@ func deleteCard(app *state.App, m *Model, bot Task) {
 			s.TextColor(func() s.Color { return app.Palette.Get().Error }),
 		)
 		ui.Text(func() string { return i18n.T("bots.deleteBody") }).Style(
-			s.FontSize(12), s.Wrap(true), s.TextColor(s.Palette.Muted),
+			s.FontSize(12), s.Wrap(true), s.TextColor(app.Palette.Get().Muted),
 		)
 		ui.Row().Style(s.Gap(8)).Children(func() {
 			pill(app, "bots-delete-confirm", i18n.T("bots.delete"), true, func() bool {
@@ -540,7 +543,7 @@ func conversationsSection(app *state.App, m *Model, bot Task) {
 func newConversationCard(app *state.App, m *Model, bot Task) {
 	ui.Column().Style(cardStyle(app)).Children(func() {
 		ui.Text(func() string { return i18n.T("bots.newConversation") }).Style(
-			s.FontSize(12), s.FontWeight(s.Medium), s.TextColor(s.Palette.Ink),
+			s.FontSize(12), s.FontWeight(s.Medium), s.TextColor(app.Palette.Get().Ink),
 		)
 		first := m.draft("newconv/" + bot.ID)
 		label := i18n.T("bots.conversationFirst")
@@ -554,11 +557,11 @@ func newConversationCard(app *state.App, m *Model, bot Task) {
 				return false
 			})
 		ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center), s.Wrap(true)).Children(func() {
-			ui.Text(func() string { return i18n.T("bots.engine") }).Style(s.FontSize(12), s.TextColor(s.Palette.Muted))
+			ui.Text(func() string { return i18n.T("bots.engine") }).Style(s.FontSize(12), s.TextColor(app.Palette.Get().Muted))
 			for _, eng := range engineChoices(m, bot) {
 				e := eng
 				active := m.NewConvEngine.Peek() == e
-				pill(app, "bots-conv-engine:"+e, e, active, nil, func() { m.NewConvEngine.Set(e) })
+				pill(app, "bots-conv-engine:"+e, engineLabel(e), active, nil, func() { m.NewConvEngine.Set(e) })
 			}
 		})
 		switchRow(app, "bots-conv-bring", i18n.T("bots.conversationBring"), i18n.T("bots.conversationBringHint"), m.NewConvBring)
@@ -603,18 +606,18 @@ func engineSection(app *state.App, m *Model, bot Task) {
 		for _, eng := range engineChoices(m, bot) {
 			e := eng
 			active := cur == e
-			pill(app, "bots-engine:"+e, e, active, func() bool {
+			pill(app, "bots-engine:"+e, engineLabel(e), active, func() bool {
 				return active || m.BusyPeek("engine:"+bot.ID)
 			}, func() { m.SetEngine(bot.ID, e) })
 		}
 		if len(engineChoices(m, bot)) == 0 {
 			ui.Text(func() string { return i18n.T("bots.noEngines") }).Style(
-				s.FontSize(12), s.TextColor(s.Palette.Subtle),
+				s.FontSize(12), s.TextColor(app.Palette.Get().Subtle),
 			)
 		}
 	})
 	ui.Text(func() string { return i18n.T("bots.engineNote") }).Style(
-		s.FontSize(12), s.Wrap(true), s.TextColor(s.Palette.Subtle),
+		s.FontSize(12), s.Wrap(true), s.TextColor(app.Palette.Get().Subtle),
 	)
 }
 
@@ -633,7 +636,7 @@ func filesSection(app *state.App, m *Model, bot Task) {
 			ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center)).Children(func() {
 				ui.Text(file).Style(
 					s.Font("monospace"), s.FontSize(12), s.FontWeight(s.Medium), s.Grow(1),
-					s.TextColor(s.Palette.Ink),
+					s.TextColor(app.Palette.Get().Ink),
 				)
 				if !editing {
 					linkButton(app, "bots-file-edit:"+file, i18n.T("bots.edit"), func() { m.StartFileEdit(bot.ID, file) })
@@ -677,12 +680,12 @@ func filesSection(app *state.App, m *Model, bot Task) {
 					s.Background(func() s.Color { return app.Palette.Get().Menu }),
 				).Children(func() {
 					ui.Text(func() string { return i18n.T("bots.fileConflict") }).Style(
-						s.FontSize(12), s.Wrap(true), s.TextColor(s.Palette.Warning),
+						s.FontSize(12), s.Wrap(true), s.TextColor(app.Palette.Get().Warning),
 					)
 					ui.ScrollView().Style(s.MaxHeight(120), s.Width(s.Fill)).Children(func() {
 						ui.Text(func() string { return conflict }).Selectable().Style(
 							s.Font("monospace"), s.FontSize(12), s.Wrap(true),
-							s.TextColor(s.Palette.Muted),
+							s.TextColor(app.Palette.Get().Muted),
 						)
 					})
 					ui.Row().Style(s.Gap(8), s.Wrap(true)).Children(func() {
@@ -704,7 +707,7 @@ func filesSection(app *state.App, m *Model, bot Task) {
 				linkButton(app, "bots-file-cancel:"+file, i18n.T("bots.cancel"), func() { m.CloseFileEdit() })
 				if strings.TrimSpace(draftSig.Peek()) == strings.TrimSpace(base) && !hasConflict {
 					ui.Text(func() string { return i18n.T("bots.noChanges") }).Style(
-						s.FontSize(12), s.TextColor(s.Palette.Subtle),
+						s.FontSize(12), s.TextColor(app.Palette.Get().Subtle),
 					)
 				}
 			})
@@ -720,13 +723,13 @@ func sessionsSection(app *state.App, m *Model, bot Task) {
 	list := m.SessionsOf(bot.ID)
 	if len(list) == 0 {
 		ui.Text(func() string { return i18n.T("bots.noSessions") }).Style(
-			s.FontSize(12), s.TextColor(s.Palette.Subtle),
+			s.FontSize(12), s.TextColor(app.Palette.Get().Subtle),
 		)
 		return
 	}
 	now := float64(time.Now().UnixMilli())
-	for _, s := range list {
-		sess := s
+	for _, item := range list {
+		sess := item
 		hovered := ui.NewSignal(false)
 		ui.Row().Style(
 			s.Width(s.Fill), s.MinHeight(44), s.Padding(6, 10), s.Gap(10), s.Radius(8), s.Align(s.Center),
@@ -745,16 +748,16 @@ func sessionsSection(app *state.App, m *Model, bot Task) {
 		}).Children(func() {
 			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
 				ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
-					ui.Text(sess.Engine).Style(
-						s.FontSize(12), s.FontWeight(s.Medium), s.TextColor(s.Palette.Ink),
+					ui.Text(engineLabel(sess.Engine)).Style(
+						s.FontSize(12), s.FontWeight(s.Medium), s.TextColor(app.Palette.Get().Ink),
 					)
 					if sess.Model != "" {
-						ui.Text(sess.Model).Style(s.FontSize(11), s.TextColor(s.Palette.Subtle))
+						ui.Text(sess.Model).Style(s.FontSize(11), s.TextColor(app.Palette.Get().Subtle))
 					}
-					ui.Text(tsLabel(sess.At, now)).Style(s.FontSize(11), s.TextColor(s.Palette.Subtle))
+					ui.Text(tsLabel(sess.At, now)).Style(s.FontSize(11), s.TextColor(app.Palette.Get().Subtle))
 					if sess.Current {
 						ui.Text(func() string { return i18n.T("bots.sessionCurrent") }).Style(
-							s.FontSize(11), s.TextColor(s.Palette.Success),
+							s.FontSize(11), s.TextColor(app.Palette.Get().Success),
 						)
 					}
 				})
@@ -762,17 +765,17 @@ func sessionsSection(app *state.App, m *Model, bot Task) {
 				if line == "" {
 					line = sess.SessionID
 				}
-				ui.Text(line).Style(s.FontSize(12), s.SingleLine(true), s.TextColor(s.Palette.Muted))
+				ui.Text(line).Style(s.FontSize(12), s.SingleLine(true), s.TextColor(app.Palette.Get().Muted))
 			})
 			if sess.Blocked != "" {
 				why := sess.Why
 				if why == "" {
 					why = i18n.T("bots.sessionBlocked")
 				}
-				ui.Text(why).Style(s.FontSize(11), s.MaxWidth(260), s.TextColor(s.Palette.Warning))
+				ui.Text(why).Style(s.FontSize(11), s.MaxWidth(260), s.TextColor(app.Palette.Get().Warning))
 			} else if !sess.Current && !m.BusyPeek("resume:"+bot.ID) {
 				ui.Text(func() string { return i18n.T("bots.sessionResume") }).Style(
-					s.FontSize(12), s.TextColor(s.Palette.Accent),
+					s.FontSize(12), s.TextColor(app.Palette.Get().Accent),
 				)
 			}
 		})
@@ -782,11 +785,11 @@ func sessionsSection(app *state.App, m *Model, bot Task) {
 func newBotView(app *state.App, m *Model) {
 	ui.Row().Style(
 		s.Width(s.Fill), s.MinHeight(54), s.Padding(10, 16), s.Gap(8), s.Align(s.Center),
-		s.BorderWidth(0, 0, 1, 0), s.BorderColor(s.Palette.LineFaint),
+		s.BorderWidth(0, 0, 1, 0), s.BorderColor(app.Palette.Get().LineFaint),
 	).Children(func() {
 		iconButton(app, "bots-new-back", "chevron-left", i18n.T("bots.back"), nil, func() { m.CloseNewForm() })
 		ui.Text(func() string { return i18n.T("bots.fresh") }).Style(
-			s.FontSize(14), s.FontWeight(s.Medium), s.TextColor(s.Palette.Ink),
+			s.FontSize(14), s.FontWeight(s.Medium), s.TextColor(app.Palette.Get().Ink),
 		)
 	})
 	ui.ScrollView().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
@@ -824,7 +827,7 @@ func newBotView(app *state.App, m *Model) {
 									m.NewLookOpen.Set(!m.NewLookOpen.Peek())
 								})
 								ui.Text(func() string { return i18n.T("bots.ownHint") }).Style(
-									s.FontSize(12), s.Grow(1), s.SingleLine(true), s.TextColor(s.Palette.Subtle),
+									s.FontSize(12), s.Grow(1), s.SingleLine(true), s.TextColor(app.Palette.Get().Subtle),
 								)
 							})
 						})
@@ -850,20 +853,20 @@ func newBotView(app *state.App, m *Model) {
 					})
 					ui.Column().Style(cardStyle(app)).Children(func() {
 						ui.Text(func() string { return i18n.T("bots.engine") }).Style(
-							s.FontSize(12), s.FontWeight(s.Medium), s.TextColor(s.Palette.Ink),
+							s.FontSize(12), s.FontWeight(s.Medium), s.TextColor(app.Palette.Get().Ink),
 						)
 						choices := m.Engines.Peek().Engines
 						row := ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Wrap(true), s.Align(s.Center))
 						row.Children(func() {
 							if len(choices) == 0 {
 								ui.Text(func() string { return i18n.T("bots.engineDefault") }).Style(
-									s.FontSize(12), s.TextColor(s.Palette.Subtle),
+									s.FontSize(12), s.TextColor(app.Palette.Get().Subtle),
 								)
 							}
 							for _, eng := range choices {
 								e := eng
 								active := m.NewEngine.Peek() == e
-								pill(app, "bots-new-engine:"+e, e, active, nil, func() { m.NewEngine.Set(e) })
+								pill(app, "bots-new-engine:"+e, engineLabel(e), active, nil, func() { m.NewEngine.Set(e) })
 							}
 						})
 					})

@@ -127,7 +127,7 @@ func linkButton(app *state.App, key, label string, onClick func()) ui.Element {
 func inputStyle(app *state.App) s.Attr {
 	return s.Of(
 		s.Height(34), s.Padding(0, 10), s.Radius(8), s.FontSize(13),
-		s.TextColor(s.Palette.Ink),
+		s.TextColor(app.Palette.Get().Ink),
 		s.Background(func() s.Color { return app.Palette.Get().Inset }),
 		s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
 		s.PlaceholderColor(func() s.Color { return app.Palette.Get().Subtle }),
@@ -138,7 +138,7 @@ func areaStyle(app *state.App, minH, maxH float32) s.Attr {
 	return s.Of(
 		s.MinHeight(minH), s.MaxHeight(maxH), s.Padding(8, 10), s.Radius(8),
 		s.FontSize(13), s.LineHeight(1.45),
-		s.TextColor(s.Palette.Ink),
+		s.TextColor(app.Palette.Get().Ink),
 		s.Background(func() s.Color { return app.Palette.Get().Inset }),
 		s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
 		s.PlaceholderColor(func() s.Color { return app.Palette.Get().Subtle }),
@@ -164,14 +164,14 @@ func textArea(app *state.App, sig *ui.Signal[string], key, label, placeholder st
 func switchRow(app *state.App, key, label, hint string, sig *ui.Signal[bool]) ui.Element {
 	return ui.Row().Style(
 		s.Width(s.Fill), s.Padding(8, 10), s.Gap(12), s.Align(s.Center),
-	).Key(key).Children(func() {
+	).Children(func() {
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
 			ui.Text(label).Style(s.FontSize(13), s.TextColor(func() s.Color { return app.Palette.Get().Ink }))
 			if hint != "" {
 				ui.Text(hint).Style(s.FontSize(12), s.Wrap(true), s.TextColor(func() s.Color { return app.Palette.Get().Muted }))
 			}
 		})
-		ui.Switch(sig, "")
+		ui.Switch(sig, "").Key(key + "-switch").Label(label)
 	})
 }
 
