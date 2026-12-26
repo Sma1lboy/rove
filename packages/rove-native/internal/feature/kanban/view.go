@@ -8,6 +8,7 @@ import (
 
 	"rove-native/internal/feature"
 	"rove-native/internal/icons"
+	"rove-native/internal/mods"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 

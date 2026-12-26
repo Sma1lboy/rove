@@ -182,8 +182,10 @@ func (m *IssuesModel) do(ctx context.Context, op string, args any, out any) erro
 }
 
 func (m *IssuesModel) Enter() {
-	m.loadRepos()
-	m.StartPoll()
+	m.post(func() {
+		m.loadRepos()
+		m.StartPoll()
+	})
 }
 
 func (m *IssuesModel) StartPoll() {

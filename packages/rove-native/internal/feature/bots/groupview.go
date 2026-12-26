@@ -1083,7 +1083,7 @@ func groupComposer(app *state.App, m *Model, id string) {
 							ui.Text(file.Name).Style(s.FontSize(11), s.SingleLine(true),
 								s.TextColor(func() s.Color { return app.Palette.Get().Ink }))
 							iconButton(app, "group-file-remove:"+file.Name, "close",
-								func() string { return groupFill("bots.fileRemove", "name", file.Name) }, nil,
+								groupFill("bots.fileRemove", "name", file.Name), nil,
 								func() { m.RemoveGroupFile(file.Path) })
 						})
 					}
