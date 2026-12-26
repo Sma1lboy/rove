@@ -236,6 +236,7 @@ export function followSystemBack(): () => void {
   const trimTo = (target: number) => {
     if (going !== null || target >= depth) return
     going = target
+    wentBack = true
     armLost()
     history.go(-1)
   }
