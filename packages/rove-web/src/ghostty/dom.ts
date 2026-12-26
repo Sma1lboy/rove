@@ -256,8 +256,8 @@ function bindPointerAndWheel(root: HTMLElement, cb: DomCallbacks, on: DomListene
     else cb.focus()
     root.setPointerCapture(e.pointerId)
     cb.onPointer(toPointerInput(e, "press", cb.getLayout()))
-    e.preventDefault()
   })
+  on(root, "mousedown", (e) => e.preventDefault())
   on(root, "pointermove", (e) => {
     cb.onPointer(toPointerInput(e, "motion", cb.getLayout()))
   })
