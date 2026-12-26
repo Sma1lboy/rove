@@ -11,7 +11,10 @@ export interface Rows {
 
 const URL_RE =
   /https?:\/\/[^\s"'!*(){}|\\^<>`\u3000-\u303f\uff00-\uffef]*[^\s"':,.!?{}|\\^~[\]`()<>\u3000-\u303f\uff00-\uffef]/gi
-const GOES_ON = /^[\w\-./?=&#%~+:@]/
+const ADDRESS_HEAD = /^[\w\-./?=&#%~+:@]+/
+const ADDRESSISH = /[\d/?=&#%~:@]|\w[._-]\w/
+const LIST_MARK = /^(?:[-+*]|\d+[.)])$/
+const FRAME = /[\u2500-\u257f|]/
 const SPAN = 8
 
 interface Glyph {
@@ -32,17 +35,40 @@ function glyphs(rows: Rows, y: number, cols: number): Glyph[] {
   return out
 }
 
+const isFrame = (ch: string): boolean => ch === " " || FRAME.test(ch)
+
 const trimEnd = (row: Glyph[]): Glyph[] => {
   let n = row.length
   while (n > 0 && row[n - 1]?.ch === " ") n--
   return row.slice(0, n)
 }
 
-function carriesOn(text: string, row: Glyph[], next: Glyph[], cols: number): boolean {
+function carriesOn(text: string, line: Glyph[], row: Glyph[], next: Glyph[], cols: number, y: number): boolean {
   const last = trimEnd(row).at(-1)
-  if (!last || last.x + last.w !== cols || !/https?:\/\/\S*$/i.test(text)) return false
-  const first = next.find((g) => g.ch !== " ")
-  return first !== undefined && first.x < cols / 2 && GOES_ON.test(first.ch)
+  const url = /https?:\/\/[^\s\u2500-\u257f|]*$/i.exec(text)
+  if (!last || last.x + last.w !== cols || !url) return false
+  let offset = 0
+  let linkY = y
+  for (const g of line) {
+    offset += g.ch.length
+    if (offset > url.index) {
+      linkY = g.y
+      break
+    }
+  }
+  const linkStart = line.find((g) => g.y === linkY && !isFrame(g.ch))
+  const indent = linkStart?.x ?? 0
+  const at = next.findIndex((g) => !isFrame(g.ch))
+  const first = next[at]
+  if (!first || first.x < indent || first.x >= cols / 2) return false
+  const content = next
+    .slice(at)
+    .map((g) => g.ch)
+    .join("")
+    .trimEnd()
+  const head = ADDRESS_HEAD.exec(content)?.[0]
+  if (!head || LIST_MARK.test(content.split(" ", 1)[0] ?? "")) return false
+  return ADDRESSISH.test(head) || !content.includes(" ")
 }
 
 export function linksAt(rows: Rows, cols: number, y: number): { text: string; range: IBufferRange }[] {
@@ -56,12 +82,14 @@ export function linksAt(rows: Rows, cols: number, y: number): { text: string; ra
     else if (
       carriesOn(
         text,
+        line,
         line.filter((g) => g.y === r),
         row,
         cols,
+        r,
       )
     )
-      line = trimEnd(line).concat(row.slice(row.findIndex((g) => g.ch !== " ")))
+      line = trimEnd(line).concat(row.slice(row.findIndex((g) => !isFrame(g.ch))))
     else if (r >= y) break
     else line = row
   }
