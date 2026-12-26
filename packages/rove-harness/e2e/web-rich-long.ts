@@ -210,6 +210,8 @@ async function walk(kind: string, phone: boolean): Promise<void> {
   if (shots) await page.screenshot({ path: join(shots, `long-${kind}-${phone ? "phone" : "desktop"}.png`) })
 
   if (kind === "numbers") {
+    const room = await page.evaluate((root) => getComputedStyle(document.querySelector(`${root} > ol`) as Element).paddingLeft, TEXT)
+    check(room === "40px", `numbers of four digits have ${room} of room`)
     const numbers = await page.evaluate((root) => {
       const items = [...(document.querySelector(root)?.querySelectorAll<HTMLElement>(":scope > ol > li") ?? [])]
       return items.flatMap((li, i) => {

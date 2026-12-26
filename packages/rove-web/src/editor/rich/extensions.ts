@@ -3,7 +3,7 @@ import { BubbleMenu } from "@tiptap/extension-bubble-menu"
 import { Placeholder } from "@tiptap/extension-placeholder"
 import { t } from "../../i18n/index.ts"
 import { deleteAcross, toggleTasks } from "./blocks.ts"
-import { codeView, itemView, sourceView } from "./node-views.ts"
+import { codeView, itemView, orderedView, sourceView } from "./node-views.ts"
 import { clipboardPlugin } from "./plugins/clipboard.ts"
 import { colourPlugin } from "./plugins/colour.ts"
 import { findPlugin } from "./plugins/find.ts"
@@ -21,7 +21,7 @@ export interface Hooks {
   bar: { element: HTMLElement; appendTo: HTMLElement; scroller: HTMLElement }
 }
 
-const VIEWS = { listItem: itemView, codeBlock: codeView, sourceBlock: sourceView }
+const VIEWS = { listItem: itemView, orderedList: orderedView, codeBlock: codeView, sourceBlock: sourceView }
 
 const behaviour = (hooks: Hooks) =>
   Extension.create({

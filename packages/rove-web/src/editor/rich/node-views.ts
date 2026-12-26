@@ -1,5 +1,5 @@
 import type { NodeViewRenderer } from "@tiptap/core"
-import type { Node as PmNode } from "@tiptap/pm/model"
+import { DOMSerializer, type Node as PmNode } from "@tiptap/pm/model"
 import { t } from "../../i18n/index.ts"
 import { menu } from "../../ui.ts"
 import { writeClipboard } from "../../ui/controls/copy-button.tsx"
@@ -68,6 +68,27 @@ export const itemView: NodeViewRenderer = ({ node, getPos, editor }) => {
     },
     ignoreMutation: (change) => change.type !== "selection" && !contentDOM.contains(change.target),
     stopEvent: (event) => box?.contains(event.target as Node) === true,
+  }
+}
+
+export const orderedView: NodeViewRenderer = ({ node }) => {
+  const dom = DOMSerializer.renderSpec(document, node.type.spec.toDOM?.(node) ?? ["ol", 0]).dom as HTMLElement
+  let now = node
+  const room = () => {
+    const digits = Math.min(4, String(now.childCount).length)
+    if (digits < 3) delete dom.dataset.digits
+    else dom.dataset.digits = String(digits)
+  }
+  room()
+  return {
+    dom,
+    contentDOM: dom,
+    update: (next) => {
+      if (!next.sameMarkup(now)) return false
+      now = next
+      room()
+      return true
+    },
   }
 }
 

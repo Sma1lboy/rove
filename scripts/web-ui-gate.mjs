@@ -30,6 +30,7 @@ const BANNED = [
 const OLD_COLOUR =
   /(?<![\w-])(?:text|border(?:-[trblxyse])?|outline|fill|stroke|decoration|caret)-(?:muted|accent)(?![\w-])/
 const STUCK_HIDDEN = /\bopacity-0\b[^"'`]*animate-\[fade-in|animate-\[fade-in[^"'`]*\bopacity-0\b/
+const BARE_PLACE_IN_HAS = /\bhas(?:-\[|\()(?:[^\s"'`\]]*[>_+~(,\s])?:(?:nth|first|last|only)-/
 const ARBITRARY = /(?:^|[\s"'`:])-?[a-z][\w-]*-\[[^\]\s]+\]/
 const TEXT_GLYPH = /^\s*[+×✕−✓✗◷⋯]\s*$|>[+×✕−✓✗◷⋯]<\/(?:button|Button|span)>/
 
@@ -167,6 +168,10 @@ export function check(diff, sheets = []) {
     if (sign > 0 && /\.tsx?$/.test(file) && STUCK_HIDDEN.test(text))
       errors.push(
         `${file}: opacity-0 with fade-in stays invisible (fade-in has no end frame); drop opacity-0 and fill "both": ${text.trim()}`,
+      )
+    if (sign > 0 && /\.(?:tsx?|css)$/.test(file) && BARE_PLACE_IN_HAS.test(text))
+      errors.push(
+        `${file}: :has() with a position and no tag name makes Safari re-check the whole page on every inserted element; name the tag or a data attribute: ${text.trim()}`,
       )
     if (!/\.tsx?$/.test(file) || file.startsWith(UI) || text.includes("ui-ok:")) continue
     controls += sign * (text.match(RAW_CONTROL)?.length ?? 0)
