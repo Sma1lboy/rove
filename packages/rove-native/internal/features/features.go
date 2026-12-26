@@ -23,7 +23,13 @@ import (
 
 func New() *feature.Registry {
 	r := &feature.Registry{}
-	workspace.Register(r, workspace.Hooks{TerminalView: terminal.ViewLeaf, TerminalFocus: terminal.FocusLeaf, TerminalSearch: terminal.OpenSearch, TerminalSize: terminal.PaneSize, TerminalKeys: terminal.SetKeyHandler, TerminalFocusHook: terminal.SetFocusHandler, ChatView: chat.Embedded, WelcomeView: chat.Welcome})
+	workspace.Register(r, workspace.Hooks{
+		TerminalView: terminal.ViewLeaf, TerminalFocus: terminal.FocusLeaf, TerminalSearch: terminal.OpenSearch,
+		TerminalSize: terminal.PaneSize, TerminalKeys: terminal.SetKeyHandler, TerminalFocusHook: terminal.SetFocusHandler,
+		ChatView: chat.Embedded, WelcomeView: chat.Welcome,
+		InitialTab:  func(app *state.App, taskID string) string { return app.BootTab(taskID) },
+		TabSelected: func(app *state.App, taskID, tabID string) { app.SetBootTab(taskID, tabID) },
+	})
 	sessions.Register(r)
 	settings.Register(r)
 	inbox.Register(r)

@@ -12,6 +12,7 @@ import (
 
 	"rove-native/internal/bridge"
 	"rove-native/internal/feature"
+	"rove-native/internal/i18n"
 	"rove-native/internal/state"
 )
 
@@ -110,6 +111,71 @@ func cloneTabs(in []Tab) []Tab {
 
 func aliveTab(id, kind, title string, alive bool) Tab {
 	return Tab{ID: id, Kind: kind, Title: title, EngineProtocol: "claude", Alive: new(alive), EngineAlive: new(alive)}
+}
+
+func TestEmptyWorkspaceWaitsForFirstPayload(t *testing.T) {
+	app := testApp(t)
+	r := &feature.Registry{}
+	Register(r, Hooks{WelcomeView: func(app *state.App) {
+		ui.Text("welcome-sentinel")
+	}})
+	tt := ui.NewTester(func() { View(app, r) }, 640, 420)
+	t.Cleanup(tt.Close)
+	tt.Frame()
+	if tt.HasText("welcome-sentinel") || tt.HasText(i18n.T("workspace.selectOne")) {
+		t.Fatalf("empty state shown before payload: %v", tt.Texts())
+	}
+	app.Selected.Set("stale")
+	app.Loaded.Set(true)
+	tt.Frame()
+	if !tt.HasText("welcome-sentinel") {
+		t.Fatalf("welcome missing for stale selection: %v", tt.Texts())
+	}
+}
+
+func TestInitialTabRestoresSavedTabAndFallsBack(t *testing.T) {
+	app := testApp(t)
+	r := &feature.Registry{}
+	saved := "tab-2"
+	var reported []string
+	Register(r, Hooks{
+		InitialTab: func(app *state.App, taskID string) string {
+			if taskID == "t1" || taskID == "t2" {
+				return saved
+			}
+			return ""
+		},
+		TabSelected: func(app *state.App, taskID, tabID string) {
+			reported = append(reported, taskID+":"+tabID)
+		},
+	})
+	m := managerFor(app, r)
+	m.request = func(context.Context, string, any, any) error { return nil }
+	tabs := []Tab{
+		aliveTab("tab-1", "engine", "One", true),
+		aliveTab("tab-2", "shell", "Two", true),
+	}
+	ts := m.taskState("t1")
+	m.syncTabs(ts, tabs)
+	if ts.SelTab.Peek() != "tab-2" {
+		t.Fatalf("initial tab = %q, want tab-2", ts.SelTab.Peek())
+	}
+	if len(reported) != 1 || reported[0] != "t1:tab-2" {
+		t.Fatalf("reported = %v", reported)
+	}
+	saved = "tab-9"
+	ts2 := m.taskState("t2")
+	m.syncTabs(ts2, tabs)
+	if ts2.SelTab.Peek() != "tab-1" {
+		t.Fatalf("fallback tab = %q, want tab-1", ts2.SelTab.Peek())
+	}
+	if len(reported) != 2 || reported[1] != "t2:tab-1" {
+		t.Fatalf("reported after fallback = %v", reported)
+	}
+	m.selectTab(ts, "tab-1")
+	if ts.SelTab.Peek() != "tab-1" || len(reported) != 3 || reported[2] != "t1:tab-1" {
+		t.Fatalf("selected/reported = %q %v", ts.SelTab.Peek(), reported)
+	}
 }
 
 func TestWorkspaceTabsSplitChatAndDialogs(t *testing.T) {

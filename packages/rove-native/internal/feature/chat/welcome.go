@@ -488,13 +488,9 @@ func welcomeStartLogin(app *state.App, login welcomeEngine) {
 		}, &struct{}{}); err != nil {
 			return
 		}
-		var list bridge.TasksPayload
-		_ = req(app, ctx, "tasks.subscribe", map[string]any{"archived": "later"}, &list)
 		app.Post(func() {
-			if len(list.Tasks) > 0 {
-				app.ApplyTasks(list.Tasks)
-			}
 			app.Select(opened.TaskID)
+			app.RefreshTasks()
 		})
 	}()
 }

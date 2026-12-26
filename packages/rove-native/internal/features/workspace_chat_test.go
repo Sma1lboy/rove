@@ -150,3 +150,60 @@ func TestFullShellChatSwitchDoesNotCrashAndClearsPanelIcons(t *testing.T) {
 		t.Errorf("owned writes: %v", w)
 	}
 }
+
+func TestFullShellRestoresSavedTabAndFallsBack(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		saved string
+		want  string
+		not   string
+	}{
+		{"restores existing tab", "tab-2", "hello from tab-2", "hello from tab-1"},
+		{"falls back when saved tab is gone", "tab-9", "hello from tab-1", "hello from tab-2"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			i18n.Set("zh")
+			t.Setenv("ROVE_NATIVE_STATE_DIR", t.TempDir())
+			url := testBridgeServer(t, bridge.TaskRow{
+				ID: "t1", Title: "One", Label: "One",
+				Engine: &bridge.Engine{ID: "claude", Name: "Claude Code"},
+			})
+			first := state.New(bridge.Config{URL: url}, "")
+			first.Select("t1")
+			first.SetBootTab("t1", tc.saved)
+			first.Close()
+
+			app := state.New(bridge.Config{URL: url}, "")
+			defer app.Close()
+			tt := ui.NewTester(shell.View(app, New()), 1280, 820)
+			t.Cleanup(tt.Close)
+			deadline := time.Now().Add(4 * time.Second)
+			for {
+				tt.Frame()
+				if tt.HasText("Engine One") && tt.HasText("Engine Two") {
+					break
+				}
+				if time.Now().After(deadline) {
+					t.Fatalf("timed out waiting for tabs; texts=%q", tt.Texts())
+				}
+				time.Sleep(15 * time.Millisecond)
+			}
+			if err := tt.Click(i18n.Peek("workspace.chatShow")); err != nil {
+				t.Fatalf("click chat toggle: %v", err)
+			}
+			for {
+				tt.Frame()
+				if tt.HasText(tc.want) && !tt.HasText(tc.not) {
+					break
+				}
+				if time.Now().After(deadline) {
+					t.Fatalf("timed out waiting for %s; texts=%q", tc.want, tt.Texts())
+				}
+				time.Sleep(15 * time.Millisecond)
+			}
+			if tc.saved == "tab-9" && app.BootTab("t1") != "tab-1" {
+				t.Fatalf("fallback tab not recorded: %q", app.BootTab("t1"))
+			}
+		})
+	}
+}

@@ -25,6 +25,8 @@ type Hooks struct {
 	TerminalFocusHook func(app *state.App, fn func(taskID, tabID, leafID string))
 	ChatView          func(app *state.App, r *feature.Registry, taskID, tabID string, focused func() bool, onEmpty func())
 	WelcomeView       func(app *state.App)
+	InitialTab        func(app *state.App, taskID string) string
+	TabSelected       func(app *state.App, taskID, tabID string)
 }
 
 var (
@@ -283,10 +285,21 @@ func (m *Model) enterTask(ts *taskState) {
 			m.hooks.TerminalFocusHook(m.app, m.onTerminalFocus)
 		}
 	}
+	oldSel := ts.SelTab.Peek()
 	if len(ts.tabs) > 0 {
 		m.syncTabs(ts, ts.tabs)
 	}
+	if sel := ts.SelTab.Peek(); sel != "" && sel == oldSel {
+		m.reportTab(ts, sel)
+	}
 	m.refreshTask(ts, false)
+}
+
+func (m *Model) reportTab(ts *taskState, tabID string) {
+	if tabID == "" || m.hooks.TabSelected == nil {
+		return
+	}
+	m.hooks.TabSelected(m.app, ts.taskID, tabID)
 }
 
 func (m *Model) refreshTask(ts *taskState, force bool) {
@@ -410,10 +423,20 @@ func (m *Model) syncTabs(ts *taskState, tabs []Tab) {
 	sel := ts.SelTab.Peek()
 	if !present[sel] {
 		next := ""
-		if ts.lastTab != "" && present[ts.lastTab] {
-			next = ts.lastTab
-		} else if t, ok := preferredTab(tabs); ok {
-			next = t.ID
+		lastUsable := ts.lastTab != "" && present[ts.lastTab]
+		if sel == "" && !lastUsable && ts.pendingSelect == "" && m.hooks.InitialTab != nil {
+			if want := m.hooks.InitialTab(m.app, ts.taskID); want != "" {
+				if _, ok := m.findTab(ts, want); ok {
+					next = want
+				}
+			}
+		}
+		if next == "" {
+			if ts.lastTab != "" && present[ts.lastTab] {
+				next = ts.lastTab
+			} else if t, ok := preferredTab(tabs); ok {
+				next = t.ID
+			}
 		}
 		if sel != next {
 			ts.SelTab.Set(next)
@@ -422,6 +445,7 @@ func (m *Model) syncTabs(ts *taskState, tabs []Tab) {
 		if sel != "" {
 			ts.lastTab = sel
 			m.reportViewing(ts.taskID, sel)
+			m.reportTab(ts, sel)
 		}
 	}
 	if t, ok := m.findTab(ts, sel); ok {
@@ -503,6 +527,7 @@ func (m *Model) selectTab(ts *taskState, tabID string) {
 	}
 	ts.SelTab.Set(tabID)
 	ts.lastTab = tabID
+	m.reportTab(ts, tabID)
 	leaf := m.activeLeaf(ts, t)
 	if ts.SelLeaf.Peek() != leaf {
 		ts.SelLeaf.Set(leaf)

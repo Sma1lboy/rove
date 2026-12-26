@@ -109,10 +109,12 @@ func View(app *state.App, reg *feature.Registry) {
 		}).EstimatedRowHeight(32).Overscan(4).Label(func() string { return i18n.T("sessions.listLabel") }).Style(
 			s.Grow(1), s.MinHeight(0), s.Width(s.Fill),
 		).Children(func() {
-			ui.Text(func() string { return i18n.T("sessions.empty") }).Style(
-				s.FontSize(12), s.Padding(12, 8),
-				s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
-			)
+			ui.Show(func() bool { return app.Loaded.Get() }, func() {
+				ui.Text(func() string { return i18n.T("sessions.empty") }).Style(
+					s.FontSize(12), s.Padding(12, 8),
+					s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+				)
+			}, func() {})
 		})
 	})
 	renameDialog(a)
