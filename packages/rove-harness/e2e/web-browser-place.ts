@@ -281,6 +281,50 @@ async function run(viewport: Viewport, lacks: Lacks, url: string, A: string, B: 
     await shows("/spa?step=2")
     same(`${name}: the page the app went back to, after a reload`, before, await rests(before))
   })
+  if (viewport === "phone")
+    await step("left as its preview comes back", async () => {
+      await go("/spa")
+      await shows("/spa")
+      await inFrame((win) => (win.document.querySelector("#go") as HTMLElement).click())
+      await shows("/spa?step=2")
+      await page.addInitScript(() => {
+        if (window !== window.top || !sessionStorage.getItem("__leaveAtOnce")) return
+        sessionStorage.removeItem("__leaveAtOnce")
+        const go = history.go.bind(history)
+        const seen = { left: false, asked: 0 }
+        Reflect.set(window, "__left", seen)
+        history.go = (by) => {
+          seen.asked++
+          go(by)
+        }
+        const watch = new MutationObserver(() => {
+          const back = [...document.querySelectorAll<HTMLElement>('[data-nav="back"]')].filter((el) => el.getClientRects().length > 0).at(-1)
+          if (!back || !document.querySelector("[data-kind='browser'] iframe")) return
+          watch.disconnect()
+          seen.left = true
+          back.click()
+        })
+        watch.observe(document, { subtree: true, childList: true })
+      })
+      await page.evaluate(() => sessionStorage.setItem("__leaveAtOnce", "1"))
+      await page.reload()
+      await page.waitForFunction(() => {
+        const seen = Reflect.get(window, "__left") as { left: boolean; asked: number } | undefined
+        return seen?.left && seen.asked > 0
+      })
+      await open(A)
+      await shows("/spa?step=2")
+      await page.waitForTimeout(1500)
+      const bar = page.locator("input.browser-url").filter({ visible: true })
+      const reads = async (path: string) => {
+        for (let i = 0; i < 60 && (await bar.inputValue()).replace(/#.*/, "") !== at(path); i++) await page.waitForTimeout(50)
+        return bar.inputValue()
+      }
+      await inFrame((win) => win.history.pushState(null, "", "/spa?step=3"))
+      await reads("/spa?step=3")
+      await inFrame((win) => win.history.back())
+      check(`${name}: the app goes back after a reload left as its preview came back`, (await reads("/spa?step=2")).startsWith(at("/spa?step=2")), await bar.inputValue())
+    })
   await step("inner container", async () => {
     if (viewport === "desktop") await page.locator("[data-kind='browser'] [role='tab']").nth(1).click()
     else await go("/box")
