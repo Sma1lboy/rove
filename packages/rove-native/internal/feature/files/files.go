@@ -734,21 +734,17 @@ func contentDynamic(app *state.App, m *Model, sess *session, c *fileContent) {
 			})
 		case (c.kind == contentPDF || c.kind == contentAudio) && c.web != nil:
 			ui.Column().Style(
-				s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Padding(12),
+				s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Height(s.Fill), s.Padding(12),
 			).Children(func() {
 				if c.kind == contentAudio {
-					ui.WebView(c.web).Style(
-						s.Width(s.Fill), s.Height(96), s.Radius(8),
-						s.BorderWidth(1),
-						s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
-					)
+					ui.Box().Style(s.Width(s.Fill), s.Height(96), s.Radius(8), s.Overflow(s.Clip)).Children(func() {
+						ui.WebView(c.web).Style(s.Width(s.Fill), s.Height(s.Fill))
+					})
 					return
 				}
-				ui.WebView(c.web).Style(
-					s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Radius(8),
-					s.BorderWidth(1),
-					s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
-				)
+				ui.Box().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Radius(8), s.Overflow(s.Clip)).Children(func() {
+					ui.WebView(c.web).Style(s.Width(s.Fill), s.Height(s.Fill))
+				})
 			})
 		case c.kind == contentVideo && c.video != nil:
 			ui.ScrollView().Style(

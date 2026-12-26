@@ -73,40 +73,41 @@ type contentResult struct {
 }
 
 type fileContent struct {
-	path       string
-	seq        int
-	mode       int
-	editable   bool
-	dirty      bool
-	saving     bool
-	saveErr    string
-	locked     bool
-	conflict   *saveConflict
-	held       bool
-	wired      bool
-	applying   bool
-	editOff    func()
-	editTimer  func()
-	busy       bool
-	loading    bool
-	ready      bool
-	kind       contentKind
-	hint       hintKind
-	fromImg    bool
-	size       int64
-	text       string
-	rev        string
-	errMsg     string
-	decodeErr  bool
-	refErr     string
-	editor     *editor.State
-	img        ui.ImageSource
-	imgW       int
-	imgH       int
-	revealLine int
-	video      *ui.VideoPlayer
-	web        *mygo.WebView
-	webDir     string
+	path           string
+	seq            int
+	mode           int
+	editable       bool
+	dirty          bool
+	saving         bool
+	saveErr        string
+	locked         bool
+	conflict       *saveConflict
+	held           bool
+	wired          bool
+	applying       bool
+	editOff        func()
+	editTimer      func()
+	busy           bool
+	loading        bool
+	ready          bool
+	kind           contentKind
+	hint           hintKind
+	fromImg        bool
+	size           int64
+	text           string
+	rev            string
+	errMsg         string
+	decodeErr      bool
+	refErr         string
+	editor         *editor.State
+	img            ui.ImageSource
+	imgW           int
+	imgH           int
+	revealLine     int
+	video          *ui.VideoPlayer
+	diffBaseLoaded bool
+	web            *mygo.WebView
+	webDir         string
 }
 
 type session struct {

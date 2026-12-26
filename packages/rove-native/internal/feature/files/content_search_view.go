@@ -201,12 +201,17 @@ func contentHitRow(app *state.App, m *Model, sess *session, r contentRow) {
 		})
 }
 
+const maxHitRunes = 44
+
 func contentHitText(app *state.App, hit searchHit) ui.Element {
 	row := ui.Row().Style(
 		s.Grow(1), s.MinWidth(0), s.Align(s.Center), s.Overflow(s.Clip),
 	)
 	row.Children(func() {
 		units := utf16.Encode([]rune(hit.Text))
+		if len(units) > maxHitRunes {
+			units = append(units[:maxHitRunes], '…')
+		}
 		at := 0
 		for _, rg := range hit.Ranges {
 			from, to := rg[0], rg[1]
@@ -242,7 +247,8 @@ func appendHitSegment(app *state.App, text string, marked bool) {
 		s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 		s.Background(func() s.Color {
 			if marked {
-				return app.Palette.Get().AccentSoft
+				p := app.Palette.Get()
+				return mixLab(p.AccentSoft, p.Accent, 0.22)
 			}
 			return s.Transparent
 		}),

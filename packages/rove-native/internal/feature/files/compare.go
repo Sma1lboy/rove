@@ -277,14 +277,20 @@ func compareBody(app *state.App, m *Model) {
 				ui.Show(func() bool { m.compareRev.Get(); return len(m.compareAttempts) == 0 }, func() {
 					hintRow(app, func() string { return i18n.T("files.compare.empty") })
 				}, func() {
-					ui.List(func() []compareAttempt {
-						m.compareRev.Get()
-						return m.compareAttempts
-					}, func(a compareAttempt) string { return a.Task.ID }, func(a compareAttempt, _ ui.ListRow) {
-						compareCard(app, m, a)
-					}).RowHeight(420).Overscan(2).
-						Label(func() string { return i18n.T("files.compare.title") }).
-						Style(s.Width(s.Fill), s.Height(460))
+					ui.Box().Style(
+						s.Width(s.Fill), s.Grow(1), s.MinHeight(0),
+						s.Overflow(s.ScrollX), s.Direction(s.Horizontal),
+					).Children(func() {
+						ui.Row().Style(s.Gap(12), s.Align(s.Start)).Children(func() {
+							m.compareRev.Get()
+							for _, a := range m.compareAttempts {
+								a := a
+								ui.Column().Style(s.Width(330), s.NoShrink(true)).Children(func() {
+									compareCard(app, m, a)
+								})
+							}
+						})
+					})
 				})
 			})
 		})
