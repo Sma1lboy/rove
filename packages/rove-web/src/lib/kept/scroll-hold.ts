@@ -87,6 +87,19 @@ export function useKeptScroll(
   const stop = useRef<(() => void) | null>(null)
   const memory = useRef(read)
   memory.current = read
+  const keep = useRef(save)
+  keep.current = save
+  const seen = useRef(0)
+  useLayoutEffect(() => {
+    const el = box.current
+    if (!ready || !el) return
+    seen.current = el.scrollTop
+    const unreported = () => {
+      if (!stop.current && el.clientHeight > 0 && el.scrollTop !== seen.current) keep.current(key, el.scrollTop)
+    }
+    addEventListener("pagehide", unreported, true)
+    return () => removeEventListener("pagehide", unreported, true)
+  }, [box, key, ready])
   useLayoutEffect(() => {
     const el = box.current
     const top = ready ? memory.current(key) : 0
@@ -97,11 +110,13 @@ export function useKeptScroll(
       find: () => box.current,
       onEnd: () => {
         stop.current = null
+        seen.current = el.scrollTop
       },
     })
     return () => stop.current?.()
   }, [box, key, ready])
   return (e) => {
+    seen.current = e.currentTarget.scrollTop
     if (ready && !stop.current && e.currentTarget.clientHeight > 0) save(key, e.currentTarget.scrollTop)
   }
 }

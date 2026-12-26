@@ -353,6 +353,17 @@ async function run(viewport: Viewport, lacks: Lacks, url: string, A: string, B: 
       check(`${name}: ${what} reached ${to}`, Math.abs(before - to) <= 1, before)
       same(`${name}: ${what} after a reload`, before, await read())
       await shoot(`${what.replace(/\W+/g, "-")}-after`)
+      const reloaded = page.waitForEvent("load")
+      await box.evaluate((el, y) => {
+        el.dispatchEvent(new Event("wheel"))
+        el.scrollTo(0, y)
+        location.reload()
+      }, to - 1000)
+      await reloaded
+      await open(B)
+      await box.waitFor()
+      for (let i = 0; i < 100 && Math.abs((await read()) - (to - 1000)) > 1; i++) await page.waitForTimeout(50)
+      same(`${name}: ${what}, reloaded before the scroll was reported`, to - 1000, await read())
     })
   const MD = "section[data-kind='browser'] .overflow-auto"
   const CODE = "section[data-kind='browser'] .overflow-y-auto"
