@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"maps"
 	"sort"
-	"strings"
 	"sync"
 	"time"
 
@@ -52,7 +51,6 @@ type gateUI struct {
 	answered      *ui.Signal[map[string]string]
 	skipped       *ui.Signal[map[string]bool]
 	resendPending *ui.Signal[map[string]bool]
-	drafts        sync.Map
 }
 
 type gateUIKey struct {
@@ -79,15 +77,6 @@ func gateUiFor(m *Model, taskID string) *gateUI {
 	}
 	actual, _ := gateUIs.LoadOrStore(key, st)
 	return actual.(*gateUI)
-}
-
-func gateDraftFor(st *gateUI, gateID string) *ui.Signal[string] {
-	if v, ok := st.drafts.Load(gateID); ok {
-		return v.(*ui.Signal[string])
-	}
-	sig := ui.NewSignal("")
-	actual, _ := st.drafts.LoadOrStore(gateID, sig)
-	return actual.(*ui.Signal[string])
 }
 
 func gateGroupKey(g bridge.GateRow) string {
@@ -468,97 +457,6 @@ func gateCard(app *state.App, m *Model, st *gateUI, gate bridge.GateRow, grp gat
 				}
 			})
 		}
-		gateReplyField(app, m, st, gate)
-	})
-}
-
-func gateReplyField(app *state.App, m *Model, st *gateUI, gate bridge.GateRow) {
-	sig := gateDraftFor(st, gate.ID)
-	placeholder := func() string { return i18n.T("chat.gateAnswerHint") }
-	var ta *ui.TextAreaElement
-	busy := func() bool { return st.pending.Get() != "" }
-	ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.End)).Children(func() {
-		ui.Box().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
-			ta = ui.TextArea(sig)
-			ta.Lines(1, 5).
-				Placeholder(placeholder).
-				OnTextKey(func(k ui.TextKey) bool {
-					if ta != nil && ta.Valid() && ta.Composing() {
-						return false
-					}
-					if k.Key == ui.KeyEnter && k.Mods == ui.Shift {
-						if ta != nil && ta.Valid() {
-							start, end := ta.TextSelection()
-							ta.ReplaceText(start, end, "\n")
-						}
-						return true
-					}
-					if k.Key == ui.KeyEnter && k.Mods == 0 {
-						if !busy() {
-							m.AnswerGateText(gate.TaskID, gate.ID, strings.TrimSpace(sig.Peek()))
-						}
-						return true
-					}
-					return false
-				}).
-				Style(
-					s.Grow(1), s.MinWidth(0), s.MinHeight(36), s.MaxHeight(120),
-					s.Padding(8, 12), s.Radius(10), s.FontSize(13), s.LineHeight(1.4),
-					s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
-					s.Background(func() s.Color { return app.Palette.Get().Inset }),
-					s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
-					s.PlaceholderColor(func() s.Color { return app.Palette.Get().Subtle }),
-				).Key("chat-gate-text:" + gate.ID).
-				Label(placeholder)
-		})
-		send := func() {
-			if busy() {
-				return
-			}
-			text := strings.TrimSpace(sig.Peek())
-			if text == "" {
-				return
-			}
-			m.AnswerGateText(gate.TaskID, gate.ID, text)
-		}
-		hovered := ui.NewSignal(false)
-		ui.Button("").Key("chat-gate-send:"+gate.ID).
-			Label(func() string { return i18n.T("chat.gateSend") }).
-			Tooltip(func() string { return i18n.T("chat.gateSend") }).
-			Disabled(func() bool { return busy() || strings.TrimSpace(sig.Get()) == "" }).
-			OnHover(hovered.Set).
-			OnClick(send).
-			Style(
-				s.Width(32), s.Height(32), s.Radius(999), s.Align(s.Center), s.Justify(s.Center),
-				s.NoShrink(true),
-				s.Background(func() s.Color {
-					p := app.Palette.Get()
-					if busy() || strings.TrimSpace(sig.Get()) == "" {
-						return p.Inset
-					}
-					if hovered.Get() {
-						return p.AccentHover
-					}
-					return p.Accent
-				}),
-				s.Opacity(func() float32 {
-					if busy() {
-						return 0.6
-					}
-					return 1
-				}),
-			).Children(func() {
-			icons.Icon("send").Style(
-				s.Width(15), s.Height(15),
-				s.TextColor(func() s.Color {
-					p := app.Palette.Get()
-					if busy() || strings.TrimSpace(sig.Get()) == "" {
-						return p.Subtle
-					}
-					return p.Paper
-				}),
-			)
-		})
 	})
 }
 
@@ -670,9 +568,6 @@ func (m *Model) gateFinish(st *gateUI, gateID, text, option string, reply gateAn
 	}
 	next[gateID] = label
 	st.answered.Set(next)
-	if sig := gateDraftFor(st, gateID); sig != nil {
-		sig.Set("")
-	}
 	if !reply.Delivered && !reply.Pending {
 		st.notice.Set(i18n.T("chat.gateKept"))
 	}
@@ -691,25 +586,6 @@ func (m *Model) AnswerGate(taskID, gateID, option string) {
 			"gateId": gateID, "option": option, "background": true,
 		}, &reply)
 		m.dispatch(func() { m.gateFinish(st, gateID, "", option, reply, err) })
-	}()
-}
-
-func (m *Model) AnswerGateText(taskID, gateID, text string) {
-	if strings.TrimSpace(text) == "" {
-		return
-	}
-	st := gateUiFor(m, taskID)
-	if !m.gateSetPending(st, gateID, "") {
-		return
-	}
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-		var reply gateAnswerReply
-		err := m.do(ctx, "gate.answer", map[string]any{
-			"gateId": gateID, "text": text, "background": true,
-		}, &reply)
-		m.dispatch(func() { m.gateFinish(st, gateID, text, "", reply, err) })
 	}()
 }
 
