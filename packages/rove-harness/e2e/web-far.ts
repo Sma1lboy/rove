@@ -311,6 +311,9 @@ async function states(context: BrowserContext, A: string): Promise<void> {
   }
   await until(async () => (await ask("files.list", { taskId: A })).ok, 60_000)
 
+  const busy = (when: string) => console.log(`BUSY ${when}\n${Bun.spawnSync(["bash", "-c", "top -b -c -n 2 -d 3 -w 220 | awk '/^top -/{n++} n==2' | sed -n '1p;3p;8,20p'"]).stdout}`)
+  busy("after down")
+  void (async () => { for (let i = 0; i < 4; i++) { const p = Bun.spawn(["bash", "-c", "top -b -c -n 2 -d 3 -w 220 | awk '/^top -/{n++} n==2' | sed -n '1p;3p;8,20p'"], { stdout: "pipe" }); console.log(`BUSY visit ${i}\n${await new Response(p.stdout).text()}`) } })()
   await openThen(
     context,
     A,
