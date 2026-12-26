@@ -70,6 +70,8 @@ async function open(on: Browser, token: string, task: string, phone: boolean) {
     if (!found) {
       const texts = await Promise.all(page.frames().slice(1).map(async (f) => `${f.url()} ${await f.evaluate(() => document.body?.innerText.slice(0, 80)).catch(() => "?")}`))
       console.log(`  frames: ${JSON.stringify(texts)}\n  traffic: ${JSON.stringify(traffic.slice(-30))}`)
+      const panel = await page.locator("[data-kind='browser']").first().evaluate((el) => `${(el as HTMLElement).innerText.slice(0, 400)} || ${el.innerHTML.replace(/<svg.*?<\/svg>/g, "").slice(0, 2500)}`).catch((e: Error) => `no panel: ${e.message}`)
+      console.log(`  DBG url ${page.url()} closed ${page.isClosed()}\n  DBG panel ${panel}\n  DBG body ${JSON.stringify(await page.evaluate(() => document.body.innerText.slice(0, 600)).catch(String))}`)
       throw new Error(`no frame shows ${has}`)
     }
     return found
