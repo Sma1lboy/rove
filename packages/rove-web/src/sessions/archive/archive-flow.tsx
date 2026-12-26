@@ -1,6 +1,7 @@
 import { failedText } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { errorText } from "@sma1lboy/rove-ui/dialog.tsx"
 import type { ArchivePreflightRow, TaskRow } from "rove-bridge/protocol"
+import { isConversation } from "../../bots/bots.ts"
 import { BridgeRequestError } from "../../bridge.ts"
 import { t } from "../../i18n/index.ts"
 import { everyRow } from "../../lib/every-row.ts"
@@ -217,7 +218,7 @@ export async function archiveFlow(
     const row = blocked && going.find((item) => item.id === taskId)
     return row ? [{ label: `${row.label} · ${WHY[blocked]()}` }] : []
   })
-  const children = rows.filter((row) => row.parentTaskId === task.id)
+  const children = rows.filter((row) => row.parentTaskId === task.id && !isConversation(row))
   if (children.length === 0) {
     const row = checked.find((item) => item.taskId === task.id)
     const unknown = row?.blocked === "unknown"
@@ -236,7 +237,7 @@ export async function archiveFlow(
   }
   const all = t("menu.archiveAll", { count: going.length })
   const own = stopNotes(
-    going.filter((row) => row.id === task.id),
+    going.filter((row) => row.id === task.id || (row.parentTaskId === task.id && isConversation(row))),
     checked,
   )
   dialog.set(

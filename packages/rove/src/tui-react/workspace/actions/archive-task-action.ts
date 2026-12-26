@@ -4,6 +4,7 @@ import { errorWithHint, failedText } from "@sma1lboy/rove-core/lib/pure/error-me
 import type { ToastOptions } from "@sma1lboy/rove-core/lib/pure/notify-state.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import type { ArchivePreflightRow } from "@sma1lboy/rove-daemon/daemon/contracts/archive-contracts.ts"
+import { BOT_CHAT_CONNECTOR } from "@sma1lboy/rove-daemon/daemon/contracts/bot-rows.ts"
 
 const BUSY_RE = /\bTASK_BUSY: /
 const REFUSAL_RE = /\bTASK_BUSY: ([\s\S]*)$/
@@ -17,7 +18,7 @@ export interface ArchiveTaskDeps {
   readonly confirmSandbox?: (title: string, machine: string) => Promise<boolean>
   readonly pickChildren?: (title: string, count: number) => Promise<"promote" | "cascade" | undefined>
   readonly tasks?: () => readonly (Pick<Task, "parentTaskId" | "archived" | "worktreeOnly"> &
-    Partial<Pick<Task, "id" | "title">>)[]
+    Partial<Pick<Task, "id" | "title" | "connector">>)[]
   readonly notifyInfo: (message: string, opts?: ToastOptions) => void
   readonly notifyError: (message: string) => void
   readonly onUnarchived?: (taskId: string) => void
@@ -40,11 +41,10 @@ export async function archiveTaskAction(
   const { t } = deps
   const archive = task.archived !== true
   const title = task.title
-  const children = archive
-    ? (deps.tasks?.() ?? []).filter(
-        (row) => row.parentTaskId === task.id && row.archived !== true && row.worktreeOnly !== true,
-      )
-    : []
+  const under = archive ? (deps.tasks?.() ?? []).filter((row) => row.parentTaskId === task.id) : []
+  const isChat = (row: (typeof under)[number]) => row.connector === BOT_CHAT_CONNECTOR
+  const children = under.filter((row) => row.archived !== true && row.worktreeOnly !== true && !isChat(row))
+  const staying = new Set([String(task.id), ...under.filter(isChat).map((row) => String(row.id))])
   const box = archive ? deps.ownedSandbox?.(String(task.id)) : undefined
   if (box !== undefined && deps.confirmSandbox && !(await deps.confirmSandbox(title, box))) return false
   let promote = false
@@ -54,7 +54,7 @@ export async function archiveTaskAction(
     promote = choice === "promote"
   }
   const checked = (archive ? await preflight(deps, String(task.id)) : []).filter(
-    (row) => !promote || row.taskId === String(task.id),
+    (row) => !promote || staying.has(row.taskId),
   )
   const nameOf = (id: string) => deps.tasks?.().find((row) => String(row.id) === id)?.title ?? title
   const lost = checked.filter((row) => row.lost).map((row) => nameOf(row.taskId))

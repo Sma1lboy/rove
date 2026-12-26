@@ -12,7 +12,7 @@ import { BridgeError } from "../../transport/protocol.ts"
 import { oneOf, tabId, taskId, text } from "../args.ts"
 import { optEffort } from "../tasks/tasks-shared.ts"
 import type { Args, OpTable } from "../types.ts"
-import { checkBotEffort, restartKeepingConversation } from "./bot-engine-restart.ts"
+import { checkBotEffort, magpieModel, restartKeepingConversation } from "./bot-engine-restart.ts"
 import { isBusy, moveBotEngine } from "./bot-engine-switch.ts"
 import { type MagpieModelOf, pastSessions, resumePlan } from "./bot-sessions.ts"
 
@@ -56,9 +56,12 @@ export const sessionOps: OpTable = {
       const bot = getBot(botOfTask(args).id)
       if (!bot) throw new BridgeError("NOT_FOUND", "this bot is gone")
       if (bot.paused) throw new BridgeError("BAD_ARGS", `${bot.name} is paused`)
-      const engine = args.engine === undefined ? undefined : oneOf(args, "engine", headlessEngineIds())
+      const engine =
+        args.engine === undefined ? undefined : oneOf(args, "engine", [...headlessEngineIds(), MAGPIE_ENGINE])
       const effort = optEffort(args)
       checkBotEffort(engine ?? botEngine(bot), effort)
+      if (engine === MAGPIE_ENGINE && (args.model !== undefined || botEngine(bot) !== MAGPIE_ENGINE))
+        magpieModel(args, await sessionDeps.magpie())
       const model = typeof args.model === "string" ? args.model.trim().slice(0, 200) : undefined
       const id = await openBotChat({ request: api.rpc.bind(api) }, bot, {
         title: sanitizeTaskTitle(typeof args.title === "string" ? args.title : "") || PLACEHOLDER_TASK_TITLE,

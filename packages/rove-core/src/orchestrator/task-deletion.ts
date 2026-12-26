@@ -2,6 +2,7 @@ import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { deletionTargets, gitRepoOf, taskRepos, taskWorktreePaths } from "@sma1lboy/rove-core/orchestrator/task-tree.ts"
 import { isUngrouped } from "@sma1lboy/rove-core/types/task-scratch.ts"
 import type { Task, TaskId } from "@sma1lboy/rove-core/types/task.ts"
+import { BOT_CHAT_CONNECTOR } from "@sma1lboy/rove-daemon/daemon/contracts/bot-rows.ts"
 import type { CheckpointsLeft } from "@sma1lboy/rove-daemon/daemon/contracts/child-contracts.ts"
 import { folderOf, savesCheckpoints } from "./checkpoints.ts"
 import { canonPath } from "./core-helpers.ts"
@@ -284,8 +285,9 @@ export class TaskDeletionCoordinator {
   async promoteChildrenOf(id: TaskId | string): Promise<void> {
     const task = this.store.get(id)
     if (!task) return
-    for (const child of this.store.list()) if (child.parentTaskId === task.id) this.promotedFrom.set(child.id, child)
-    await this.promoteChildren(task)
+    const moving = this.store.list().filter((t) => t.parentTaskId === task.id && t.connector !== BOT_CHAT_CONNECTOR)
+    for (const child of moving) this.promotedFrom.set(child.id, child)
+    await this.promoteChildren(task, moving)
   }
 
   async adoptChildren(id: TaskId | string, childIds: readonly string[]): Promise<void> {
@@ -301,9 +303,12 @@ export class TaskDeletionCoordinator {
     }
   }
 
-  private async promoteChildren(deleted: Task): Promise<void> {
+  private async promoteChildren(
+    deleted: Task,
+    children = this.store.list().filter((t) => t.parentTaskId === deleted.id),
+  ): Promise<void> {
     const ungrouped = isUngrouped(deleted)
-    for (const child of this.store.list().filter((t) => t.parentTaskId === deleted.id)) {
+    for (const child of children) {
       const keep = ungrouped && child.kind === "dir" ? { noProject: true } : {}
       await this.store.update(child.id, { parentTaskId: deleted.parentTaskId, ...keep })
     }

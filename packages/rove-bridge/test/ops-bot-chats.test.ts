@@ -5,7 +5,8 @@ import { join } from "node:path"
 import { botChats, botOfTask, editChats } from "@sma1lboy/rove-core/bots/home/chats.ts"
 import { refreshBots, removeBot } from "@sma1lboy/rove-core/bots/session.ts"
 import { botHome, createBot, getBot, updateBot } from "@sma1lboy/rove-core/bots/store.ts"
-import { sessionOps } from "../src/ops/bots/bot-session-ops.ts"
+import { MAGPIE_ENGINE } from "@sma1lboy/rove-core/engine/core/magpie-bot.ts"
+import { sessionDeps, sessionOps } from "../src/ops/bots/bot-session-ops.ts"
 import { fakeApi } from "./task-ops-harness.ts"
 
 const before = process.env.ROVE_HOME_DIR
@@ -64,6 +65,29 @@ test("a conversation that could not be set up leaves nothing behind, and a pause
   expect(botChats(getBot("cody") as never)).toEqual([])
   updateBot("cody", { paused: true })
   await expect(open(daemon().api)).rejects.toThrow("paused")
+})
+
+test("a hidden bot opens no conversation, and a Magpie pick is checked against what Magpie offers", async () => {
+  const hidden = fakeApi({ "task.list": () => ({ tasks: [{ id: "T-BOT", vendor: "codex", archived: true }] }) })
+  await expect(open(hidden.api)).rejects.toMatchObject({ code: "TASK_ARCHIVED" })
+  expect(hidden.calls.some((c) => "rpc" in c && c.rpc === "task.spawn")).toBe(false)
+  const real = sessionDeps.magpie
+  sessionDeps.magpie = async () => ({ ready: true, models: [{ id: "glm" }] }) as never
+  try {
+    const { api } = daemon()
+    await expect(open(api, { engine: MAGPIE_ENGINE, model: "gone" })).rejects.toThrow("doesn't offer gone")
+    await open(api, { engine: MAGPIE_ENGINE, model: "glm" })
+    expect(botOfTask("T-CHAT-1")).toMatchObject({ engine: MAGPIE_ENGINE, model: "glm" })
+  } finally {
+    sessionDeps.magpie = real
+  }
+})
+
+test("a conversation whose creation was cut short is marked as the bot's at the next refresh", async () => {
+  editChats("cody", () => [{ taskId: "T-CUT", engine: "codex" }])
+  const { api, calls } = fakeApi({ "task.list": () => ({ tasks: [{ id: "T-BOT" }, { id: "T-CUT" }] }) })
+  await refreshBots({ request: api.rpc.bind(api) } as never)
+  expect(calls).toContainEqual({ rpc: "task.connector", payload: { taskId: "T-CUT", connector: "bot-chat" } })
 })
 
 test("a refresh forgets conversations whose session is gone, but not one opened while it was reading", async () => {

@@ -193,12 +193,12 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
         page.set(null)
         newSession.set(null)
         launchFocus.set(null)
+        newConversation.set(null)
       }
       if (next.taskId !== last.taskId && themePackageStore.get().activePack?.manifest.slots?.["package.view"])
         packageView.set(null)
       followNarrowView(last, next, opensInChat(model, next.taskId, next.tabId))
       last = next
-      newConversation.set(null)
     })
   }, [model])
   useEffect(() => trackNav(model), [model])

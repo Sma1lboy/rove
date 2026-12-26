@@ -263,6 +263,7 @@ export function botPanelWorkers(
   const stopped: TaskRow[] = []
   const finished: TaskRow[] = []
   for (const row of family) {
+    if (isConversation(row)) continue
     if (isActiveWorker(row, live)) active.push(row)
     else if (isLivingWorker(row) && isWorkerError(row)) needs.push(row)
     else if (isLivingWorker(row) && isWorkerWaiting(row) && !gateTaskIds.has(row.id)) needs.push(row)

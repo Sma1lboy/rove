@@ -1,3 +1,4 @@
+import { runsBot } from "../../contracts/bot-rows.ts"
 import type { DaemonTask } from "../../contracts/contracts.ts"
 import {
   PARTICIPANT_PENDING_MAX,
@@ -36,7 +37,7 @@ const unsupported = (why: string): never => {
 }
 
 function speakingTab(ctx: DaemonHandlerContext, task: DaemonTask): string {
-  if (task.connector === "bot") return unsupported("a bot chat takes no participants")
+  if (runsBot(task.connector)) return unsupported("a bot chat takes no participants")
   const tab = canonicalEngineTab(ctx.tabs?.get(task.id).state?.tabs ?? [])
   if (!tab) return unsupported("start the session once before inviting someone to take part")
   const vendor = "vendor" in tab && typeof tab.vendor === "string" ? tab.vendor : task.vendor

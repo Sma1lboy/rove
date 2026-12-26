@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process"
 import { existsSync, readdirSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
+import { BOT_CHAT_CONNECTOR } from "@sma1lboy/rove-daemon/daemon/contracts/bot-rows.ts"
 import { logDaemonError } from "@sma1lboy/rove-daemon/daemon/infra/crash-log.ts"
 import { type DaemonRpc, taskRows } from "../client/daemon-session.ts"
 import { commandSetsPins, engineProtocolKey, sessionProtocol } from "../engine/core/engine-presets.ts"
@@ -84,6 +85,7 @@ interface TaskRow {
   readonly model?: string
   readonly modelEffort?: string
   readonly deletion?: { readonly phase?: string }
+  readonly connector?: string
 }
 
 export function botCheckinScript(taskId: string): { command: string; timeoutSeconds: number } {
@@ -130,7 +132,7 @@ export async function refreshBots(client: Pick<DaemonRpc, "request">): Promise<v
   const bots = listBots()
   if (bots.length === 0) return
   const seated = bots.map((bot) => ({ bot, chats: botChats(bot) }))
-  const tasks: TaskRow[] = await taskRows(client, ["id", "vendor", "command", "deletion"])
+  const tasks: TaskRow[] = await taskRows(client, ["id", "vendor", "command", "deletion", "connector"])
   for (const { bot, chats } of seated) {
     refreshBotFiles(bot)
     const engine = botEngine(bot)
@@ -142,6 +144,8 @@ export async function refreshBots(client: Pick<DaemonRpc, "request">): Promise<v
     if (gone.length > 0) editChats(bot.id, (rows) => rows.filter((chat) => !gone.includes(chat.taskId)))
     for (const chat of chats) {
       const row = tasks.find((task) => task.id === chat.taskId && !task.deletion)
+      if (row && row.connector !== BOT_CHAT_CONNECTOR)
+        await client.request("task.connector", { taskId: chat.taskId, connector: BOT_CHAT_CONNECTOR })
       const own = botEngine(chat)
       if (row?.vendor === sessionProtocol(own) && row.command !== botCommand(own))
         await ensureBotSession(client, chat).catch((err) => logDaemonError(`bot-command ${chat.taskId}`, err))

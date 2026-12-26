@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto"
 import { BOT_CHAT_CONNECTOR } from "@sma1lboy/rove-daemon/daemon/contracts/bot-rows.ts"
-import type { DaemonRpc } from "../../client/daemon-session.ts"
+import { type DaemonRpc, taskRows } from "../../client/daemon-session.ts"
 import { sessionProtocol } from "../../engine/core/engine-presets.ts"
 import { headlessModePath, keepMode, keptMode } from "../../engine/headless/kept-mode.ts"
+import { taskArchivedError } from "../../lib/pure/api-error.ts"
 import { readTabsSnapshot } from "../../tabs/tab-snapshot.ts"
 import type { VendorId } from "../../types/vendor.ts"
 import { type ChainSegment, syncThread, threadKey, updateThread } from "../chat-chain.ts"
@@ -33,6 +34,8 @@ export async function openBotChat(
   opts: { readonly title: string; readonly pins?: BotPins; readonly bring?: boolean },
 ): Promise<string> {
   const main = await ensureBotSession(client, bot)
+  if ((await taskRows(client, ["id", "archived"])).some((row) => row.id === main && row.archived))
+    throw taskArchivedError(main)
   const engine = opts.pins?.engine ?? botEngine(bot)
   const own = engine === botEngine(bot)
   const model = opts.pins?.model || (own ? bot.model : undefined)
