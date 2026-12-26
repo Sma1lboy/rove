@@ -82,6 +82,7 @@ export function openNarrowView(taskId: string | null, tabId: string | null, chat
   reopened.set(view === "browser")
   forgetTrail()
   narrowView.set(view)
+  forgetTrail()
 }
 
 const tabShown = (taskId: string): string | null => (onScreen?.taskId === taskId ? onScreen.tabId : null)
