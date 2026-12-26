@@ -42,6 +42,6 @@ export function whenText(copy: WhenCopy, now: number): (iso: string | undefined)
     if (minutes < 1) return ahead ? copy.now : copy.justNow
     if (minutes < 60) return fill(ahead ? copy.inMinutes : copy.minutesAgo, { n: minutes })
     if (hours < 24) return fill(ahead ? copy.inHours : copy.hoursAgo, { n: hours })
-    return day(time)
+    return day(time, now)
   }
 }
