@@ -21,6 +21,18 @@ type scopeChoice struct {
 	key   string
 }
 
+func scopeName(s *session) string {
+	switch s.scope.Peek() {
+	case scopeAll:
+		return i18n.T("files.scopeAll")
+	case scopeCommitted:
+		return i18n.T("files.scopeCommitted")
+	case scopeTurn:
+		return i18n.T("files.scopeTurn")
+	}
+	return i18n.T("files.scopeWorking")
+}
+
 func scopeChoices(s *session) []scopeChoice {
 	if s.base == "" {
 		return []scopeChoice{

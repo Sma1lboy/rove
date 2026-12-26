@@ -36,6 +36,7 @@ func (m *Model) loadDiffFiles(s *session, force bool) {
 				s.diffNotRepo = true
 				s.diffErr = ""
 				s.diffLoaded = true
+				m.ensureOverlap(s)
 				s.diffRows = nil
 				s.base = ""
 				s.diffSig = ""
@@ -54,6 +55,7 @@ func (m *Model) loadDiffFiles(s *session, force bool) {
 		s.diffNotRepo = false
 		s.diffErr = ""
 		s.diffLoaded = true
+		m.ensureOverlap(s)
 		sig := diffSignature(reply.Base, reply.Files)
 		changed := sig != s.diffSig
 		s.diffSig = sig

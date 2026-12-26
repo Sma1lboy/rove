@@ -2,6 +2,7 @@ package files
 
 import (
 	"fmt"
+	"rove-native/internal/theme"
 	"strconv"
 	"strings"
 
@@ -55,6 +56,7 @@ func changesToolbar(app *state.App, m *Model, sess *session) {
 			changesFacts(app, m, sess)
 		})
 	})
+	overlapStrip(app, m, sess)
 }
 
 func changesFacts(app *state.App, m *Model, sess *session) {
@@ -62,22 +64,20 @@ func changesFacts(app *state.App, m *Model, sess *session) {
 		return
 	}
 	files := len(sess.doc.blocks)
-	ui.Row().Style(s.Width(s.Fill), s.Height(24), s.Align(s.Center), s.Gap(4)).Children(func() {
-		factLine(app, true, func() string {
-			sess.rev.Get()
-			if files == 1 {
-				return fmt.Sprintf(i18n.T("files.totalsOne"), sess.doc.added, sess.doc.removed)
-			}
-			return fmt.Sprintf(i18n.T("files.totals"), files, sess.doc.added, sess.doc.removed)
+	ui.Row().Style(s.Width(s.Fill), s.MinHeight(24), s.Align(s.Center), s.Gap(8)).Children(func() {
+		ui.Row().Style(s.Grow(1), s.MinWidth(0), s.Wrap(true), s.Gap(4), s.Align(s.Center)).Children(func() {
+			factLine(app, true, func() string {
+				sess.rev.Get()
+				if files == 1 {
+					return fmt.Sprintf(i18n.T("files.totalsOne"), sess.doc.added, sess.doc.removed)
+				}
+				return fmt.Sprintf(i18n.T("files.totals"), files, sess.doc.added, sess.doc.removed)
+			})
+			factLine(app, false, func() string {
+				sess.rev.Get()
+				return fmt.Sprintf(i18n.T("files.viewedCount"), m.viewedCount(sess), files)
+			})
 		})
-		factLine(app, false, func() string {
-			sess.rev.Get()
-			return fmt.Sprintf(i18n.T("files.viewedCount"), m.viewedCount(sess), files)
-		})
-		ui.Show(func() bool { return len(sess.doc.blocks) >= 2 }, func() {
-			factLine(app, false, func() string { sess.rev.Get(); return shapeText(sess.doc.blocks) })
-		}, func() {})
-		ui.Box().Style(s.Grow(1))
 		if files > 1 {
 			iconButton(app, "file-next", "files.nextFile", "changes-next", func() { m.nextFile(sess) })
 			ui.Show(func() bool { sess.rev.Get(); return m.allFolded(sess) }, func() {
@@ -87,9 +87,15 @@ func changesFacts(app *state.App, m *Model, sess *session) {
 			})
 		}
 	})
+	ui.Show(func() bool { return len(sess.doc.blocks) >= 2 }, func() {
+		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(8)).Children(func() {
+			factLine(app, true, func() string { sess.rev.Get(); return shapeText(sess.doc.blocks) })
+		})
+	}, func() {})
 }
 
 func scopeMenu(app *state.App, m *Model, sess *session) ui.Element {
+	sz := typeScale(app)
 	anchor := ui.ButtonBase().
 		Key("changes-scope").
 		Role(ui.RoleButton).
@@ -100,7 +106,7 @@ func scopeMenu(app *state.App, m *Model, sess *session) ui.Element {
 		Style(append(controlButtonAttrs(app, 12), s.MaxWidth(248))...)
 	anchor.Children(func() {
 		ui.Text(func() string { return m.scopeLabel(sess) }).Style(
-			s.FontSize(12), s.FontWeight(s.Medium), s.SingleLine(true), s.Grow(1),
+			s.FontSize(sz.Meta), s.FontWeight(s.Medium), s.SingleLine(true), s.Grow(1),
 			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 		)
 		fileIcon("chevron-down").Style(s.Width(10), s.Height(10), s.NoShrink(true),
@@ -123,6 +129,7 @@ func scopeMenu(app *state.App, m *Model, sess *session) ui.Element {
 func menuItemStyle(app *state.App, hover *ui.Signal[bool]) []s.Attr {
 	return []s.Attr{
 		s.Height(28), s.Width(s.Fill), s.Padding(0, 8), s.Radius(6),
+		s.Direction(s.Horizontal), s.Justify(s.Start),
 		s.Align(s.Center), s.Gap(8), s.Cursor(s.CursorPointer),
 		s.Background(func() s.Color {
 			if hover.Get() {
@@ -134,6 +141,7 @@ func menuItemStyle(app *state.App, hover *ui.Signal[bool]) []s.Attr {
 }
 
 func scopePanel(app *state.App, m *Model, sess *session) {
+	sz := typeScale(app)
 	scopes := scopeChoices(sess)
 	cur := sess.scope.Peek()
 	turn := cur == scopeTurn
@@ -159,7 +167,7 @@ func scopePanel(app *state.App, m *Model, sess *session) {
 							fileIcon("check").Style(s.Width(12), s.Height(12), s.TextColor(func() s.Color { return app.Palette.Get().Ink }))
 						}
 					})
-					ui.Text(i18n.Peek(choice.key)).Style(s.FontSize(12), s.SingleLine(true),
+					ui.Text(i18n.Peek(choice.key)).Style(s.FontSize(sz.Meta), s.SingleLine(true),
 						s.TextColor(func() s.Color { return app.Palette.Get().Ink }))
 				})
 		}
@@ -189,13 +197,14 @@ func scopePanel(app *state.App, m *Model, sess *session) {
 			}).
 			Style(menuItemStyle(app, hover)...).
 			Children(func() {
-				ui.Text(text).Style(s.FontSize(12), s.SingleLine(true),
+				ui.Text(text).Style(s.FontSize(sz.Meta), s.SingleLine(true),
 					s.TextColor(func() s.Color { return app.Palette.Get().Ink }))
 			})
 	})
 }
 
 func refPanel(app *state.App, m *Model, sess *session) {
+	sz := typeScale(app)
 	turn := sess.menuPanel.Peek() == panelTurn
 	placeholder := "files.basePlaceholder"
 	if turn {
@@ -227,7 +236,7 @@ func refPanel(app *state.App, m *Model, sess *session) {
 				s.Width(s.Fill), s.Height(28), s.Padding(2, 8), s.Radius(6),
 				s.BorderWidth(1),
 				s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
-				s.Background(s.Transparent), s.FontSize(12),
+				s.Background(s.Transparent), s.FontSize(sz.Meta),
 				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 				s.PlaceholderColor(func() s.Color { return app.Palette.Get().Subtle }),
 				s.FocusWithin(s.BorderColor(s.Palette.Accent)),
@@ -237,7 +246,7 @@ func refPanel(app *state.App, m *Model, sess *session) {
 				sess.rev.Get()
 				return fmt.Sprintf(i18n.T("files.couldNotRead"), sess.refsErr)
 			}).Style(
-				s.FontSize(12), s.Wrap(true),
+				s.FontSize(sz.Meta), s.Wrap(true),
 				s.TextColor(func() s.Color { return errorInk(app) }),
 			)
 		}, func() {})
@@ -254,6 +263,7 @@ func refPanel(app *state.App, m *Model, sess *session) {
 }
 
 func baseList(app *state.App, m *Model, sess *session) {
+	sz := typeScale(app)
 	choices := baseChoices(sess, sess.refQuery.Peek())
 	ui.ScrollView().Style(s.Width(s.Fill), s.MaxHeight(264)).Children(func() {
 		ui.Column().Style(s.Width(s.Fill), s.Gap(1)).Children(func() {
@@ -269,7 +279,7 @@ func baseList(app *state.App, m *Model, sess *session) {
 					Style(menuItemStyle(app, hover)...)
 				row.Children(func() {
 					ui.Text(c.text).Style(
-						s.Font("monospace"), s.FontSize(12), s.Grow(1), s.SingleLine(true),
+						s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.Grow(1), s.SingleLine(true),
 						s.TextColor(func() s.Color {
 							if c.accent {
 								p := app.Palette.Get()
@@ -280,7 +290,7 @@ func baseList(app *state.App, m *Model, sess *session) {
 					)
 					if c.dim != "" {
 						ui.Text(c.dim).Style(
-							s.FontSize(12), s.NoShrink(true), s.SingleLine(true), s.MaxWidth(150),
+							s.FontSize(sz.Meta), s.NoShrink(true), s.SingleLine(true), s.MaxWidth(150),
 							s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 						)
 					}
@@ -291,6 +301,7 @@ func baseList(app *state.App, m *Model, sess *session) {
 }
 
 func turnList(app *state.App, m *Model, sess *session) {
+	sz := typeScale(app)
 	choices := turnChoices(sess, sess.refQuery.Peek())
 	ui.ScrollView().Style(s.Width(s.Fill), s.MaxHeight(264)).Children(func() {
 		ui.Column().Style(s.Width(s.Fill), s.Gap(1)).Children(func() {
@@ -306,7 +317,7 @@ func turnList(app *state.App, m *Model, sess *session) {
 					Style(menuItemStyle(app, hover)...)
 				row.Children(func() {
 					ui.Text(c.text).Style(
-						s.Font("monospace"), s.FontSize(12), s.Grow(1), s.SingleLine(true),
+						s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.Grow(1), s.SingleLine(true),
 						s.TextColor(func() s.Color {
 							if c.accent {
 								p := app.Palette.Get()
@@ -317,7 +328,7 @@ func turnList(app *state.App, m *Model, sess *session) {
 					)
 					if c.dim != "" {
 						ui.Text(c.dim).Style(
-							s.FontSize(12), s.NoShrink(true), s.SingleLine(true),
+							s.FontSize(sz.Meta), s.NoShrink(true), s.SingleLine(true),
 							s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 						)
 					}
@@ -328,9 +339,11 @@ func turnList(app *state.App, m *Model, sess *session) {
 }
 
 func layoutMenu(app *state.App, m *Model, sess *session) ui.Element {
+	sz := typeScale(app)
 	open := ui.NewSignal(false)
-	cur := func() int { return sess.layout.Get() }
+	cur := func() int { return sess.layout.Peek() }
 	label := func() string {
+		sess.layout.Get()
 		if editor.DiffLayout(cur()) == editor.DiffSplit {
 			return i18n.T("files.layoutSplitLabel")
 		}
@@ -346,7 +359,7 @@ func layoutMenu(app *state.App, m *Model, sess *session) ui.Element {
 		Style(controlButtonAttrs(app, 10)...)
 	anchor.Children(func() {
 		ui.Text(label).Style(
-			s.FontSize(12), s.FontWeight(s.Medium), s.SingleLine(true),
+			s.FontSize(sz.Meta), s.FontWeight(s.Medium), s.SingleLine(true),
 			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 		)
 		fileIcon("chevron-down").Style(s.Width(10), s.Height(10), s.NoShrink(true),
@@ -382,7 +395,7 @@ func layoutMenu(app *state.App, m *Model, sess *session) ui.Element {
 									s.TextColor(func() s.Color { return app.Palette.Get().Ink }))
 							}
 						})
-						ui.Text(i18n.Peek(o.key)).Style(s.FontSize(12), s.SingleLine(true),
+						ui.Text(i18n.Peek(o.key)).Style(s.FontSize(sz.Meta), s.SingleLine(true),
 							s.TextColor(func() s.Color { return app.Palette.Get().Ink }))
 					})
 			}
@@ -410,6 +423,7 @@ func wsButton(app *state.App, sess *session) ui.Element {
 }
 
 func diffSearchRow(app *state.App, m *Model, sess *session) ui.Element {
+	sz := typeScale(app)
 	return ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(2)).Children(func() {
 		ui.TextInput(sess.searchQuery).
 			Placeholder(func() string { return i18n.T("files.searchHint") }).
@@ -437,7 +451,7 @@ func diffSearchRow(app *state.App, m *Model, sess *session) ui.Element {
 				s.BorderWidth(1),
 				s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
 				s.Background(s.Transparent),
-				s.FontSize(12), s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+				s.FontSize(sz.Meta), s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 				s.PlaceholderColor(func() s.Color { return app.Palette.Get().Subtle }),
 				s.FocusWithin(s.BorderColor(s.Palette.Accent)),
 				s.Hover(s.BorderColor(s.Palette.BorderStrong)),
@@ -478,7 +492,7 @@ func diffSearchRow(app *state.App, m *Model, sess *session) ui.Element {
 				}
 				return fmt.Sprintf(i18n.T("files.searchCount"), sess.diffAt+1, len(sess.diffHits))
 			}).Style(
-				s.FontSize(12), s.NoShrink(true), s.Padding(0, 4),
+				s.FontSize(sz.Meta), s.NoShrink(true), s.Padding(0, 4),
 				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 			)
 			iconButton(app, "chevron-up", "files.searchPrev", "changes-search-prev", func() { m.stepHit(sess, -1) })
@@ -516,6 +530,7 @@ func changesDoc(app *state.App, m *Model, sess *session) {
 }
 
 func changesListedHint(app *state.App, sess *session) {
+	sz := typeScale(app)
 	ui.Show(func() bool { sess.rev.Get(); return sess.doc.listed > 0 }, func() {
 		ui.Text(func() string {
 			sess.rev.Get()
@@ -525,7 +540,7 @@ func changesListedHint(app *state.App, sess *session) {
 			}
 			return fmt.Sprintf(i18n.T("files.listedOnly"), n)
 		}).Style(
-			s.Width(s.Fill), s.Padding(0, 8, 4, 8), s.FontSize(12),
+			s.Width(s.Fill), s.Padding(0, 8, 4, 8), s.FontSize(sz.Meta),
 			s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 		)
 	}, func() {})
@@ -547,9 +562,19 @@ func docList(app *state.App, m *Model, sess *session) {
 		Label(func() string { return i18n.T("files.docLabel") }).
 		Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill))
 	sess.docList = list
+	if loc := sess.locatePath; loc != "" && len(sess.doc.blocks) > 0 {
+		for i, it := range m.docItems(sess) {
+			if it.header && it.path == loc {
+				list.ScrollTo(i, s.Start)
+				sess.locatePath = ""
+				break
+			}
+		}
+	}
 }
 
 func docHeaderView(app *state.App, m *Model, sess *session, path string) ui.Element {
+	sz := typeScale(app)
 	foldHover := ui.NewSignal(false)
 	viewHover := ui.NewSignal(false)
 	block := func() *docBlock { return sess.doc.byPath[path] }
@@ -621,7 +646,7 @@ func docHeaderView(app *state.App, m *Model, sess *session, path string) ui.Elem
 					)
 				})
 				ui.Text(path).Style(
-					s.Font("monospace"), s.FontSize(12), s.FontWeight(s.Semibold),
+					s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.FontWeight(s.Semibold),
 					s.Grow(1), s.SingleLine(true),
 					s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 				)
@@ -637,7 +662,7 @@ func docHeaderView(app *state.App, m *Model, sess *session, path string) ui.Elem
 						}
 						return ""
 					}).Style(
-						s.FontSize(12), s.FontWeight(s.Medium), s.NoShrink(true),
+						s.FontSize(sz.Meta), s.FontWeight(s.Medium), s.NoShrink(true),
 						s.TextColor(func() s.Color { return app.Palette.Get().DiffAdded }),
 					)
 				}, func() {})
@@ -653,7 +678,7 @@ func docHeaderView(app *state.App, m *Model, sess *session, path string) ui.Elem
 						}
 						return ""
 					}).Style(
-						s.FontSize(12), s.FontWeight(s.Medium), s.NoShrink(true),
+						s.FontSize(sz.Meta), s.FontWeight(s.Medium), s.NoShrink(true),
 						s.TextColor(func() s.Color { return app.Palette.Get().DiffRemoved }),
 					)
 				}, func() {})
@@ -661,7 +686,7 @@ func docHeaderView(app *state.App, m *Model, sess *session, path string) ui.Elem
 					ui.Text(func() string { return i18n.T("files.changedAgain") }).
 						Tooltip(func() string { return i18n.T("files.changedAgainHint") }).
 						Style(
-							s.FontSize(12), s.FontWeight(s.Medium), s.NoShrink(true),
+							s.FontSize(sz.Meta), s.FontWeight(s.Medium), s.NoShrink(true),
 							s.Padding(0, 8), s.Radius(6), s.LineHeight(1.6),
 							s.Background(func() s.Color { return app.Palette.Get().Warning.Alpha(0.14) }),
 							s.TextColor(func() s.Color { return app.Palette.Get().Warning.Mix(app.Palette.Get().Ink, 0.15) }),
@@ -695,7 +720,7 @@ func docHeaderView(app *state.App, m *Model, sess *session, path string) ui.Elem
 					}
 					return i18n.T("files.viewed")
 				}).Style(
-					s.Font("monospace"), s.FontSize(12),
+					s.Font(theme.MonoFont), s.FontSize(sz.Mono),
 					s.Underline(func() bool { return viewHover.Get() }),
 					s.TextColor(func() s.Color {
 						p := app.Palette.Get()
@@ -731,7 +756,24 @@ func docBlockView(app *state.App, m *Model, sess *session, path, hash string) ui
 				}
 				st := m.blockDiffState(sess, b, lay)
 				m.applyBlockSearch(sess, b, st)
-				editor.DiffView(st).Style(s.Width(s.Fill))
+				if lay != editor.DiffUnified {
+					editor.DiffView(st).Style(s.Width(s.Fill))
+					return
+				}
+				shift, colW := m.gutterShift(b)
+				bs := sess.blockStates[fmt.Sprintf("%s|%d", b.path, lay)]
+				ui.Box().Style(s.Width(s.Fill)).Children(func() {
+					ui.Row().Style(s.Width(s.Fill), s.Padding(0, 0, 0, shift)).Children(func() {
+						editor.DiffView(st).Style(s.Width(s.Fill))
+					})
+					ui.Box().Style(
+						s.Position(s.Absolute), s.Left(0), s.Top(0), s.Bottom(0), s.Width(shift),
+					).Draw(func(p *ui.Painter, r ui.Rect) {
+						if bs != nil {
+							m.drawGutter(p, r, st, b, &bs.gutter, shift, colW)
+						}
+					})
+				})
 			})
 		} else if b.parseErr != "" {
 			errorRow(app, func() string { return b.parseErr }, nil, "", 4, 12, 4, 12, false)
@@ -740,9 +782,10 @@ func docBlockView(app *state.App, m *Model, sess *session, path, hash string) ui
 }
 
 func docMetaLine(app *state.App, text string) {
+	sz := typeScale(app)
 	ui.Text(text).Selectable().Style(
 		s.Width(s.Fill), s.Padding(0, 12, 0, 108),
-		s.Font("monospace"), s.FontSize(12), s.LineHeight(1.4),
+		s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.LineHeight(1.4),
 		s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 	)
 }
