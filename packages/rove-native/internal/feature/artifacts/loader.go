@@ -28,7 +28,6 @@ type fileLoader struct {
 	parts    *fileParts
 	loading  bool
 	errTxt   string
-	stale    bool
 
 	progressRead  int64
 	progressTotal int64
@@ -142,11 +141,11 @@ func (l *fileLoader) fetch(force bool) {
 	l.busy = true
 	l.seq++
 	seq := l.seq
-	if l.parts == nil || force {
-		if l.parts == nil {
-			l.loading = true
-		}
+	if force {
 		l.errTxt = ""
+	}
+	if l.parts == nil && l.errTxt == "" {
+		l.loading = true
 	}
 	prev := l.parts
 	taskID, path, maxBytes := l.taskID, l.path, l.maxBytes
@@ -163,7 +162,7 @@ func (l *fileLoader) fetch(force bool) {
 				}
 				if err == nil && version == prev.version && size == prev.size {
 					l.busy = false
-					l.stale = false
+					l.errTxt = ""
 					l.bump()
 					return
 				}
@@ -172,7 +171,7 @@ func (l *fileLoader) fetch(force bool) {
 					l.fetch(true)
 					return
 				}
-				l.finish(seq, nil, err, true)
+				l.finish(seq, nil, err)
 			})
 			return
 		}
@@ -185,11 +184,12 @@ func (l *fileLoader) fetch(force bool) {
 				l.bump()
 			})
 		})
-		postToUI(l.app, func() { l.finish(seq, next, err, false) })
+		postToUI(l.app, func() { l.finish(seq, next, err) })
 	})
 }
 
-func (l *fileLoader) finish(seq int, next *fileParts, err error, probed bool) {
+// A failed re-read keeps what was read before and says why, as rove-web does.
+func (l *fileLoader) finish(seq int, next *fileParts, err error) {
 	if !l.alive || seq != l.seq {
 		return
 	}
@@ -197,25 +197,9 @@ func (l *fileLoader) finish(seq int, next *fileParts, err error, probed bool) {
 	l.loading = false
 	l.progressRead, l.progressTotal = 0, 0
 	if err != nil {
-		if errors.Is(err, context.Canceled) {
-			l.bump()
-			return
+		if !errors.Is(err, context.Canceled) {
+			l.errTxt = readFailure(err)
 		}
-		if probed && l.parts != nil && !isFileError(err) {
-			l.stale = true
-			l.bump()
-			return
-		}
-		if l.parts != nil && !probed && !isFileError(err) {
-			l.stale = true
-			l.bump()
-			return
-		}
-		if isFileError(err) {
-			l.parts = nil
-		}
-		l.errTxt = readFailure(err)
-		l.stale = false
 		l.bump()
 		return
 	}
@@ -225,7 +209,6 @@ func (l *fileLoader) finish(seq int, next *fileParts, err error, probed bool) {
 	}
 	l.parts = next
 	l.errTxt = ""
-	l.stale = false
 	if l.onParts != nil {
 		l.onParts(next)
 	}

@@ -184,7 +184,7 @@ func pageNav(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar])
 	if def := reg.DefaultPage(); def != "" {
 		exclude[def] = true
 	}
-	for _, id := range []string{"settings", "usage", "inbox", "sessions", "new-session", "update", "worktrees", "whats-new"} {
+	for _, id := range []string{"settings", "usage", "inbox", "sessions", "new-session", "spaces", "widgets", "update", "worktrees", "whats-new"} {
 		exclude[id] = true
 	}
 	known := []struct {
@@ -250,20 +250,31 @@ func pageNav(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar])
 	ui.Column().Style(s.Width(s.Fill), s.Padding(4, 8, 8, 8)).Children(func() {
 		ui.Dynamic(func() {
 			if p, ok := reg.Page("new-session"); ok && p.VisibleFor(app) {
-				navRow(app, "page:new", func() string { return i18n.T("shell.newTask") }, "edit-box",
+				navRow(app, "page:new", func() string { return i18n.T("shell.newTask") }, tabler("edit-box"),
 					nil, func() {
 						app.Page.Set("new-session")
 					}, "", "task.new.global", true)
 			}
+			spaces := func() {
+				for _, row := range reg.NavRows(app) {
+					navRow(app, row.Key, func() string { return row.Label }, row.Mark, row.Active, row.Click, "", "", false)
+				}
+			}
+			if len(items) == 0 || items[len(items)-1].id != "mods" {
+				defer spaces()
+			}
 			for _, item := range items {
 				it := item
+				if it.id == "mods" {
+					spaces()
+				}
 				if (it.id == "kanban" || it.id == "issues") && !app.Mods.Get()[it.id] {
 					continue
 				}
 				if p, ok := reg.Page(it.id); ok && !p.VisibleFor(app) {
 					continue
 				}
-				navRow(app, "page:"+it.id, func() string { return it.label }, it.icon, func() bool { return isActive(it.id) }, func() {
+				navRow(app, "page:"+it.id, func() string { return it.label }, tabler(it.icon), func() bool { return isActive(it.id) }, func() {
 					app.Page.Set(it.id)
 				}, it.badge, it.binding, false)
 			}
@@ -271,7 +282,9 @@ func pageNav(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar])
 	})
 }
 
-func navRow(app *state.App, key string, label func() string, iconName string, active func() bool, onClick func(), badge string, bindingID string, plus bool) {
+func tabler(name string) func() ui.Element { return func() ui.Element { return icons.Icon(name) } }
+
+func navRow(app *state.App, key string, label func() string, mark func() ui.Element, active func() bool, onClick func(), badge string, bindingID string, plus bool) {
 	sz := typeScale(app)
 	hovered := ui.NewSignal(false)
 	isActive := func() bool { return active != nil && active() }
@@ -289,7 +302,7 @@ func navRow(app *state.App, key string, label func() string, iconName string, ac
 			return s.Transparent
 		}),
 	).OnHover(hovered.Set).OnClick(onClick).Key(key).Role(ui.RoleButton).Label(label).Children(func() {
-		icons.Icon(iconName).Style(
+		mark().Style(
 			s.Width(16), s.Height(16), s.NoShrink(true),
 			s.TextColor(func() s.Color {
 				p := app.Palette.Get()

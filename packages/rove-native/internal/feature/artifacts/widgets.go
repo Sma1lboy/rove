@@ -2,7 +2,6 @@ package artifacts
 
 import (
 	"errors"
-	"strings"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -20,10 +19,6 @@ func typeScale(app *state.App) theme.TypeScale {
 
 func monoPx(app *state.App) float32 {
 	return float32(theme.Type(func() float64 { return app.Prefs.Get().UIFontSize }).Mono()) * 0.6
-}
-
-func iconsIcon(name string, size float32, color func() s.Color) {
-	icons.Icon(name).Style(s.Width(size), s.Height(size), s.TextColor(color))
 }
 
 func errorInk(app *state.App) s.Color {
@@ -73,11 +68,10 @@ func inputStyle(app *state.App, sz theme.TypeScale) []s.Attr {
 }
 
 func iconButton(app *state.App, name, labelKey, key string, onclick func()) ui.Element {
-	sz := typeScale(app)
 	hovered := ui.NewSignal(false)
 	label := func() string { return tr(labelKey) }
 	btn := ui.ButtonBase().Key(key).Role(ui.RoleButton).Label(label).Tooltip(label).
-		OnHover(hovered.Set).OnClick(onclick).
+		OnHover(hovered.Set).
 		Style(
 			s.Width(28), s.Height(28), s.Radius(8), s.NoShrink(true),
 			s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
@@ -88,7 +82,9 @@ func iconButton(app *state.App, name, labelKey, key string, onclick func()) ui.E
 				return s.Transparent
 			}),
 		)
-	_ = sz
+	if onclick != nil {
+		btn.OnClick(onclick)
+	}
 	btn.Children(func() {
 		icons.Icon(name).Style(s.Width(14), s.Height(14), s.TextColor(func() s.Color {
 			if hovered.Get() {
@@ -149,59 +145,35 @@ func errorRow(app *state.App, msg func() string, retry func(), key string, top, 
 	})
 }
 
-func searchField(app *state.App, sig *ui.Signal[string], key, labelKey, placeholderKey string, onEnter func(shift bool) bool) ui.Element {
+func searchField(app *state.App, sig *ui.Signal[string], key, labelKey string, onEnter func(shift bool) bool) {
 	sz := typeScale(app)
-	el := ui.TextInput(sig).
-		Placeholder(func() string { return tr(placeholderKey) }).
-		OnTextKey(func(k ui.TextKey) bool {
-			if k.Key == ui.KeyEnter && onEnter != nil {
-				return onEnter(k.Mods&ui.Shift != 0)
-			}
-			return false
-		}).
-		Label(func() string { return tr(labelKey) }).
-		Key(key).
-		Style(inputStyle(app, sz)...)
-	el.Children(func() {
-		ui.Box().Style(
-			s.Position(s.Absolute), s.Left(10), s.Top(0), s.Bottom(0), s.Width(14),
-			s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true),
-		).Children(func() {
+	ui.Row().Style(s.Grow(1), s.MinWidth(0), s.Align(s.Center)).Children(func() {
+		el := ui.TextInput(sig).
+			Placeholder(func() string { return tr(labelKey) }).
+			OnTextKey(func(k ui.TextKey) bool {
+				if k.Key == ui.KeyEnter && onEnter != nil {
+					return onEnter(k.Mods&ui.Shift != 0)
+				}
+				if k.Key == ui.KeyEscape && sig.Peek() != "" {
+					sig.Set("")
+					return true
+				}
+				return false
+			}).
+			Label(func() string { return tr(labelKey) }).
+			Key(key).
+			Style(inputStyle(app, sz)...)
+		el.Style(s.Padding(4, 30, 4, 30), s.Height(28))
+		ui.Box().Style(s.Position(s.Absolute), s.Left(10), s.Top(0), s.Bottom(0), s.Justify(s.Center)).Children(func() {
 			icons.Icon("search").Style(s.Width(14), s.Height(14),
 				s.TextColor(func() s.Color { return app.Palette.Get().Subtle }))
 		})
-	})
-	return el
-}
-
-func tint(text string, query string, base, mark s.Color) ui.Element {
-	return ui.RichText(func() {
-		wanted := strings.ToLower(strings.TrimSpace(query))
-		if wanted == "" {
-			ui.Text(text).Style(s.TextColor(base))
-			return
-		}
-		lower := strings.ToLower(text)
-		if len(lower) != len(text) {
-			ui.Text(text).Style(s.TextColor(base))
-			return
-		}
-		from := 0
-		for {
-			at := strings.Index(lower[from:], wanted)
-			if at < 0 {
-				break
-			}
-			at += from
-			if at > from {
-				ui.Spans([]ui.Span{{Text: text[from:at], Style: s.TextColor(base)}})
-			}
-			ui.Spans([]ui.Span{{Text: text[at : at+len(wanted)], Style: s.Of(s.TextColor(base), s.Background(mark), s.Radius(2))}})
-			from = at + len(wanted)
-		}
-		if from < len(text) {
-			ui.Spans([]ui.Span{{Text: text[from:], Style: s.TextColor(base)}})
-		}
+		ui.Show(func() bool { return sig.Get() != "" }, func() {
+			ui.Box().Style(s.Position(s.Absolute), s.Right(4), s.Top(0), s.Bottom(0), s.Justify(s.Center)).Children(func() {
+				iconButton(app, "close", "dataView.clearSearch", key+"-clear", func() { sig.Set("") }).
+					Style(s.Width(20), s.Height(20))
+			})
+		}, func() {})
 	})
 }
 

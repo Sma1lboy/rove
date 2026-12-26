@@ -103,6 +103,7 @@ var zhDataView = map[string]string{
 	"dataView.brokenLines":         "有 {count} 行不是有效的 JSON，按原文以红色显示。",
 	"dataView.brokenLinesOne":      "有 1 行不是有效的 JSON，按原文以红色显示。",
 	"dataView.notJson":             "这不是 JSON（第 {line} 行第 {column} 列）；可在源码视图查看文字。",
+	"dataView.clearSearch":         "清空搜索",
 }
 
 var enDataView = map[string]string{
@@ -165,30 +166,35 @@ var enDataView = map[string]string{
 	"dataView.brokenLines":         "{count} lines are not valid JSON; they are shown in red as written.",
 	"dataView.brokenLinesOne":      "1 line is not valid JSON; it is shown in red as written.",
 	"dataView.notJson":             "This is not JSON (line {line}, column {column}); Source shows the text.",
+	"dataView.clearSearch":         "Clear search",
 }
 
 var zhNotebook = map[string]string{
-	"notebook.partly":     "只显示前 {shown} 里的单元格，共 {size}。",
-	"notebook.fault":      "文件在第 {line} 行第 {column} 列损坏；只显示这之前的单元格。",
-	"notebook.broken":     "无法读取这个笔记本（第 {line} 行第 {column} 列）；可在源码视图查看文字。",
-	"notebook.shape":      "这个文件里没有笔记本单元格；可在源码视图查看文字。",
-	"notebook.empty":      "这个笔记本没有单元格。",
-	"notebook.output":     "单元格 {n} 的输出",
-	"notebook.unknown":    "未显示：这个输出需要专用的查看器（{type}）。",
-	"notebook.showAll":    "显示这个输出的全部内容（{size}）",
-	"notebook.htmlOutput": "HTML 输出（在原生窗口中显示）",
+	"notebook.partly":      "只显示前 {shown} 里的单元格，共 {size}。",
+	"notebook.fault":       "文件在第 {line} 行第 {column} 列损坏；只显示这之前的单元格。",
+	"notebook.broken":      "无法读取这个笔记本（第 {line} 行第 {column} 列）；可在源码视图查看文字。",
+	"notebook.shape":       "这个文件里没有笔记本单元格；可在源码视图查看文字。",
+	"notebook.empty":       "这个笔记本没有单元格。",
+	"notebook.output":      "单元格 {n} 的输出",
+	"notebook.unknown":     "未显示：这个输出需要专用的查看器（{type}）。",
+	"notebook.showAll":     "显示这个输出的全部内容（{size}）",
+	"notebook.htmlOutput":  "HTML 输出（在原生窗口中显示）",
+	"notebook.copyCode":    "复制代码",
+	"notebook.imageFailed": "图片加载失败",
 }
 
 var enNotebook = map[string]string{
-	"notebook.partly":     "Showing the cells in the first {shown} of {size}.",
-	"notebook.fault":      "The file breaks at line {line}, column {column}; the cells before that are shown.",
-	"notebook.broken":     "This notebook cannot be read (line {line}, column {column}); Source shows the text.",
-	"notebook.shape":      "This file has no notebook cells; Source shows the text.",
-	"notebook.empty":      "This notebook has no cells.",
-	"notebook.output":     "Output of cell {n}",
-	"notebook.unknown":    "Not shown: this output needs its own viewer ({type}).",
-	"notebook.showAll":    "Show all of this output ({size})",
-	"notebook.htmlOutput": "HTML output (shown in the native window)",
+	"notebook.partly":      "Showing the cells in the first {shown} of {size}.",
+	"notebook.fault":       "The file breaks at line {line}, column {column}; the cells before that are shown.",
+	"notebook.broken":      "This notebook cannot be read (line {line}, column {column}); Source shows the text.",
+	"notebook.shape":       "This file has no notebook cells; Source shows the text.",
+	"notebook.empty":       "This notebook has no cells.",
+	"notebook.output":      "Output of cell {n}",
+	"notebook.unknown":     "Not shown: this output needs its own viewer ({type}).",
+	"notebook.showAll":     "Show all of this output ({size})",
+	"notebook.htmlOutput":  "HTML output (shown in the native window)",
+	"notebook.copyCode":    "Copy code",
+	"notebook.imageFailed": "Image failed",
 }
 
 var zhArtifactNotes = map[string]string{
@@ -209,6 +215,11 @@ var zhArtifactNotes = map[string]string{
 	"artifactNotes.sentOne":   "已把 1 条批注发送到会话。",
 	"artifactNotes.noSession": "这个会话里没有运行中的 agent，批注已保留。",
 	"artifactNotes.message":   "对 {path} 的审阅意见（{count} 条）：",
+	"artifactNotes.notSent":   "没发出去：{reason}",
+	"artifactNotes.oldBridge": "这台 Mac 上的 rove --web 比页面旧，重启它之后才能从这里发送。",
+	"artifactNotes.atMenu":    "agent 正在等你选择。用下方的 1–4 和 ⏎ 键回答；你的消息已保留。",
+	"artifactNotes.dropped":   "已丢弃你写的内容",
+	"artifactNotes.restore":   "恢复",
 }
 
 var enArtifactNotes = map[string]string{
@@ -229,4 +240,9 @@ var enArtifactNotes = map[string]string{
 	"artifactNotes.sentOne":   "Sent 1 note to the session.",
 	"artifactNotes.noSession": "This session has no agent running. Your notes are kept.",
 	"artifactNotes.message":   "Review notes on {path} ({count}):",
+	"artifactNotes.notSent":   "Not sent: {reason}",
+	"artifactNotes.oldBridge": "This Mac's rove --web is older than this page; restart it to send from here.",
+	"artifactNotes.atMenu":    "The agent is waiting on a choice. Answer it with the 1–4 and ⏎ keys below; your message is kept.",
+	"artifactNotes.dropped":   "Discarded what you typed",
+	"artifactNotes.restore":   "Restore",
 }
