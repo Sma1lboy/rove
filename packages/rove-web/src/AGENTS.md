@@ -75,7 +75,7 @@ When adding or changing anything in the chat transcript or composer, pick from t
 | Status text tones | `TONE` (`text-success`, `text-warning`, `text-destructive`, `text-subtle-foreground`), `chatNoticeStatus` | `packages/rove-web/src/ui/status/tone.ts`, `packages/rove-web/src/ui/chat/transcript.ts` |
 | Turn-level spacing (messages, notices, compaction, interrupted) | `mt-4` (`chatTurnClass`, `chatNoticeClass`, `chatCompactionClass`, `CHAT_INTERRUPTED`) | `packages/rove-web/src/ui/chat/transcript.ts` |
 | Consecutive activity / in-turn row spacing (tools, folds, notices, thinking, unsent alert) | `CHAT_ROW_STEP` (`mt-0.5 first:mt-0`), `CHAT_ROW_AFTER_SAID` (`mt-2`), `CHAT_UNSENT`; body indent `CHAT_FOLD_BODY` (`pl-6`) | `packages/rove-web/src/ui/chat/transcript.ts` |
-| Buttons & composer controls | `Button`, `ChatBar`, `ChatChip`, `SendOrStop`, `ContextRing`, `PickerMenu`, `QueueRows`, `JumpToLatest`, `TermComposerBar` | `packages/rove-ui/src/button.tsx`, `packages/rove-ui/src/chat-composer.tsx`, `packages/rove-web/src/ui/chat/term-composer.tsx` |
+| Buttons & composer controls | `Button`, `ChatBar`, `ChatChip`, `SendOrStop`, `ContextRing`, `PickerMenu`, `QueueTray`, `QueueRows`, `JumpToLatest`, `TermComposerBar` | `packages/rove-ui/src/button.tsx`, `packages/rove-ui/src/chat-composer.tsx`, `packages/rove-web/src/ui/chat/term-composer.tsx` |
 
 ## Pages: one frame, one look per element
 
@@ -139,7 +139,8 @@ A region that shows something read from the bridge has three looks and no others
 | Page list row: title and when on the first line, details on the second (sessions, issues, PRs to review, routines) | `pgRowClass`, `PG_ROW_LINE`, `pgRowNameClass`, `PG_ROW_WHEN`, `PG_ROW_SUB` | `packages/rove-web/src/ui/shell/page.ts` |
 | First block under a page title (12px below it), and the tabs-and-search bar of a list page | `PG_LIST`, `PG_TOOLBAR` | `packages/rove-web/src/ui/shell/page.ts` |
 | Indent under a transcript row lead (fold bodies, markdown lists) | `CHAT_FOLD_BODY`, `MD_LIST` (on the `6` / 24px rail); reply prose and its actions (`CHAT_SAID`, `CHAT_FOOT`) start on the row lead's edge, so the column is inset the same on both sides | `packages/rove-web/src/ui/chat/transcript.ts` |
-| Composer queue strip and toolbar horizontal inset | `CHAT_BAR`, `QueueRows` (`BAR_INSET`, `px-1`) | `packages/rove-ui/src/chat-composer.tsx` |
+| Composer toolbar horizontal inset | `CHAT_BAR` (`BAR_INSET`) | `packages/rove-ui/src/chat-composer.tsx` |
+| Queued messages, first inside the message box | `QUEUE` band in `TermComposerBar`, holding `QueueTray` | `packages/rove-web/src/ui/chat/term-composer.tsx`, `packages/rove-ui/src/chat-composer.tsx` |
 
 ## Evidence for a UI change
 

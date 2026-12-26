@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react"
 import { Dots } from "./dots"
 import { Icon } from "./icon"
+import { Arrive } from "./motion"
 import { CLEAR_FILL } from "./recipes"
 
 const BAR_INSET = "px-edge-2"
@@ -238,13 +239,91 @@ export function PickerMenu(props: {
 
 export const GATE_STACK = "flex flex-col gap-2 px-0.5 py-2"
 
+const QUEUE_TRAY =
+  "hidden min-w-0 basis-full scroll-py-9 overflow-y-auto scrollbar-none overscroll-contain max-h-[104px] touch:max-h-[168px] has-[li,p,output]:block"
+const QUEUE_FADE = {
+  none: "",
+  top: "mask-[linear-gradient(to_bottom,transparent,black_1.75rem)]",
+  bottom: "mask-[linear-gradient(to_bottom,black_calc(100%-1.75rem),transparent)]",
+  both: "mask-[linear-gradient(to_bottom,transparent,black_1.75rem,black_calc(100%-1.75rem),transparent)]",
+} as const
 const QUEUE_ROW =
-  "flex min-h-8 min-w-0 items-center gap-1 rounded-control bg-control py-1 pl-3 font-sans text-meta text-foreground touch:min-h-10"
-const QUEUE_TOOL = `grid size-6 flex-none cursor-pointer place-items-center rounded-icon border-none bg-transparent p-0 text-subtle-foreground hover:bg-selected hover:text-foreground ${HIT} touch:size-8 ${PRESS_IN} ${FOCUS} [&_svg]:size-3.5`
+  "group/queued flex min-h-7 min-w-0 items-center gap-2 pr-3.5 pl-3 font-sans text-body leading-5 text-muted-foreground touch:min-h-11 touch:py-1 touch:pr-2.5"
+const QUEUE_CLOCK = "flex flex-none text-subtle-foreground [&_svg]:size-4"
+const QUEUE_TOOL = `grid size-6 flex-none cursor-pointer place-items-center rounded-icon border-none bg-transparent p-0 text-subtle-foreground hover:bg-accent hover:text-foreground ${HIT} touch:size-8 ${PRESS_IN} ${FOCUS} [&_svg]:size-4`
+const QUEUE_TOOLS =
+  "flex flex-none items-center gap-1 opacity-50 transition-opacity duration-120 group-focus-within/queued:opacity-100 group-hover/queued:opacity-100 touch:gap-3 touch:opacity-100 motion-reduce:transition-none"
+
+export function QueueTray({ children }: { children: ReactNode }) {
+  const box = useRef<HTMLDivElement>(null)
+  const [fade, setFade] = useState<keyof typeof QUEUE_FADE>("none")
+  useEffect(() => {
+    const el = box.current
+    if (!el) return
+    const look = () => {
+      const top = el.scrollTop > 1
+      const bottom = el.scrollHeight - el.scrollTop - el.clientHeight > 1
+      setFade(top ? (bottom ? "both" : "top") : bottom ? "bottom" : "none")
+    }
+    const count = () => el.querySelectorAll("li:not([inert])").length
+    let last = count()
+    let added = false
+    const settle = () => {
+      if (added) el.scrollTop = el.scrollHeight
+      look()
+    }
+    const sizes = new ResizeObserver(settle)
+    const rows = new MutationObserver(() => {
+      const now = count()
+      if (now !== last) added = now > last && last > 0
+      last = now
+      for (const list of el.children) sizes.observe(list)
+      settle()
+    })
+    const own = () => {
+      added = false
+    }
+    sizes.observe(el)
+    for (const list of el.children) sizes.observe(list)
+    rows.observe(el, { childList: true, subtree: true })
+    el.addEventListener("scroll", look, { passive: true })
+    el.addEventListener("wheel", own, { passive: true })
+    el.addEventListener("touchstart", own, { passive: true })
+    return () => {
+      sizes.disconnect()
+      rows.disconnect()
+      el.removeEventListener("scroll", look)
+      el.removeEventListener("wheel", own)
+      el.removeEventListener("touchstart", own)
+    }
+  }, [])
+  return (
+    <div ref={box} className={`${QUEUE_TRAY} ${QUEUE_FADE[fade]}`} data-tp-part="composer-queued">
+      {children}
+    </div>
+  )
+}
+
+export interface QueueTag {
+  readonly label: string
+  readonly plain?: boolean
+  readonly warn?: boolean
+}
+
+function stepOff(button: HTMLElement): void {
+  const rows = [...(button.closest("ul")?.querySelectorAll<HTMLElement>("li:not([inert])") ?? [])]
+  const at = rows.findIndex((row) => row.contains(button))
+  const next = [...rows.slice(at + 1), ...rows.slice(0, at).reverse()]
+    .map((row) => row.querySelector<HTMLElement>("button:last-child"))
+    .find(Boolean)
+  const target = next ?? button.closest("form")?.querySelector("textarea")
+  target?.focus()
+}
 
 export function QueueRows<T extends { readonly id: string; readonly text: string; readonly pending?: boolean }>(props: {
   items: readonly T[]
-  tag: ReactNode | ((item: T) => ReactNode)
+  name: string
+  tag: (item: T) => QueueTag
   fixed?: (item: T) => boolean
   editLabel?: string
   removeLabel?: string
@@ -257,65 +336,97 @@ export function QueueRows<T extends { readonly id: string; readonly text: string
   before?: (item: T) => ReactNode
 }) {
   const { onEdit, onRemove, onNow } = props
-  if (props.items.length === 0) return null
+  const own = useId()
+  const count = new Map<string, number>()
+  const rows = props.items.map((item) => {
+    const nth = (count.get(item.text) ?? 0) + 1
+    count.set(item.text, nth)
+    return { item, tag: props.tag(item), key: `${nth} ${item.text}` }
+  })
+  const now = useRef<readonly string[]>([])
+  const shown = useRef<ReadonlySet<string> | null>(null)
+  const fresh = useRef(new Set<string>())
+  now.current = rows.map((row) => row.key)
+  for (const { key } of rows) if (shown.current && !shown.current.has(key)) fresh.current.add(key)
+  useLayoutEffect(() => {
+    shown.current = new Set(now.current)
+    for (const key of fresh.current) if (!shown.current.has(key)) fresh.current.delete(key)
+  })
   return (
-    <ul
-      className={`m-0 flex min-w-0 max-w-full basis-full list-none flex-col gap-1 ${BAR_INSET} pt-edge-2 pb-0`}
-      data-tp-part="composer-queue"
-    >
-      {props.items.map((item) => (
-        <li
-          key={item.id}
-          className={`${QUEUE_ROW} ${onNow || item.pending ? "motion-safe:animate-rise-in" : ""} ${(onNow || onRemove) && !props.fixed?.(item) ? "pr-1" : "pr-3"}`}
-        >
-          <span className="mr-1 max-w-[40%] flex-none truncate font-medium text-subtle-foreground">
-            {typeof props.tag === "function" ? props.tag(item) : props.tag}
-          </span>
-          {props.before?.(item)}
-          <span
-            className={`min-w-0 flex-auto truncate ${item.pending ? "text-subtle-foreground" : ""}`}
-            data-tip={item.text}
-            data-tip-cut=""
-          >
-            {item.text}
-          </span>
-          {onNow && (props.canNow ? props.canNow(item) : !props.fixed?.(item)) && (
-            <button
-              type="button"
-              className={QUEUE_TOOL}
-              title={props.nowLabel}
-              aria-label={props.nowLabel}
-              data-tp-part="queue-send-now"
-              onClick={() => onNow(item)}
+    <ul className="m-0 flex min-w-0 list-none flex-col p-0" data-tp-part="composer-queue" aria-label={props.name}>
+      {rows.map(({ item, tag, key }) => (
+        <Arrive key={key} as="li" plain fresh={fresh.current.has(key)} leave={() => !now.current.includes(key)}>
+          <div className={QUEUE_ROW}>
+            <span
+              className={`${QUEUE_CLOCK} ${tag.warn ? "text-warning" : ""}`}
+              {...(tag.plain ? { role: "img", "aria-label": tag.label, title: tag.label } : { "aria-hidden": true })}
             >
-              <Icon name="arrow-up" size="md" />
-            </button>
-          )}
-          {onRemove && !props.fixed?.(item) && (
-            <>
-              {onEdit && props.canEdit?.(item) !== false && (
+              <Icon name="clock" />
+            </span>
+            {props.before?.(item)}
+            <span
+              className="line-clamp-1 min-w-0 flex-auto wrap-anywhere touch:line-clamp-2"
+              id={`${own}${item.id}`}
+              data-tip={item.text}
+              data-tip-cut=""
+            >
+              {!tag.plain && (
+                <span
+                  className={`mr-2 text-meta ${tag.warn ? "text-warning" : "text-subtle-foreground"}`}
+                  data-queue-tag=""
+                >
+                  {tag.label}
+                </span>
+              )}
+              {item.text}
+            </span>
+            <span className={QUEUE_TOOLS}>
+              {onNow && (props.canNow ? props.canNow(item) : !props.fixed?.(item)) && (
                 <button
                   type="button"
                   className={QUEUE_TOOL}
-                  title={props.editLabel}
-                  aria-label={props.editLabel}
-                  onClick={() => onEdit(item)}
+                  title={props.nowLabel}
+                  aria-label={props.nowLabel}
+                  aria-describedby={`${own}${item.id}`}
+                  data-tp-part="queue-send-now"
+                  onClick={() => onNow(item)}
                 >
-                  <Icon name="edit" size="md" />
+                  <Icon name="arrow-up" size="md" />
                 </button>
               )}
-              <button
-                type="button"
-                className={QUEUE_TOOL}
-                title={props.removeLabel}
-                aria-label={props.removeLabel}
-                onClick={() => onRemove(item)}
-              >
-                <Icon name="close" size="md" />
-              </button>
-            </>
-          )}
-        </li>
+              {onRemove && !props.fixed?.(item) && (
+                <>
+                  {onEdit && props.canEdit?.(item) !== false && (
+                    <button
+                      type="button"
+                      className={QUEUE_TOOL}
+                      title={props.editLabel}
+                      aria-label={props.editLabel}
+                      aria-describedby={`${own}${item.id}`}
+                      onClick={() => onEdit(item)}
+                    >
+                      <Icon name="edit" size="md" />
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className={QUEUE_TOOL}
+                    title={props.removeLabel}
+                    aria-label={props.removeLabel}
+                    aria-describedby={`${own}${item.id}`}
+                    onKeyDown={(event) => event.repeat && event.preventDefault()}
+                    onClick={(event) => {
+                      if (event.detail === 0) stepOff(event.currentTarget)
+                      onRemove(item)
+                    }}
+                  >
+                    <Icon name="close" size="md" />
+                  </button>
+                </>
+              )}
+            </span>
+          </div>
+        </Arrive>
       ))}
     </ul>
   )

@@ -1,5 +1,5 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
-import { PickerMenu, type PickerRow, QueueRows } from "@sma1lboy/rove-ui/chat-composer.tsx"
+import { PickerMenu, type PickerRow, QueueRows, QueueTray } from "@sma1lboy/rove-ui/chat-composer.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { type Option, OptionRow } from "@sma1lboy/rove-ui/option-list.tsx"
 import { PhoneGroup, PhoneListRow } from "@sma1lboy/rove-ui/phone.tsx"
@@ -265,16 +265,19 @@ function Menus() {
       </Tile>
       <Tile name="QueueRows" from="packages/rove-ui/src/chat-composer.tsx" wide>
         <div className="w-full">
-          <QueueRows
-            items={queue}
-            tag="queued"
-            editLabel="Edit"
-            removeLabel="Remove"
-            nowLabel="Send now"
-            onEdit={() => {}}
-            onNow={(item) => setQueue(queue.filter((row) => row.id !== item.id))}
-            onRemove={(item) => setQueue(queue.filter((row) => row.id !== item.id))}
-          />
+          <QueueTray>
+            <QueueRows
+              items={queue}
+              name="Queued"
+              tag={() => ({ label: "Queued", plain: true })}
+              editLabel="Edit"
+              removeLabel="Remove"
+              nowLabel="Send now"
+              onEdit={() => {}}
+              onNow={(item) => setQueue(queue.filter((row) => row.id !== item.id))}
+              onRemove={(item) => setQueue(queue.filter((row) => row.id !== item.id))}
+            />
+          </QueueTray>
           {queue.length === 0 && <span className="text-meta text-subtle">queue is empty</span>}
         </div>
       </Tile>

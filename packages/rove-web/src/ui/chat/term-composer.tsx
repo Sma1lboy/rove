@@ -1,4 +1,4 @@
-import { ChatBar } from "@sma1lboy/rove-ui/chat-composer.tsx"
+import { ChatBar, QueueTray } from "@sma1lboy/rove-ui/chat-composer.tsx"
 import { chipTint } from "@sma1lboy/rove-ui/chip.tsx"
 import { Dots } from "@sma1lboy/rove-ui/dots.tsx"
 import { PRESS, SQUARE, glassSurface } from "@sma1lboy/rove-ui/glass.ts"
@@ -26,7 +26,11 @@ const BAR = `relative z-5 hidden h-[calc(60px+2*var(--hairline))] items-end ${BA
 const BAR_JOINED =
   "narrow:has-[+.term-keys]:h-[calc(52px+2*var(--hairline))] narrow:has-[+.term-keys]:pb-0 narrow:has-[+.term-keys]:[&>div]:rounded-b-none"
 const BAR_ALWAYS = `relative z-5 flex min-h-[calc(60px+2*var(--hairline))] items-end ${BAR_SIDE} py-2`
-const QUEUE_ABOVE = "flex-none empty:hidden narrow:px-[calc(var(--spacing)+var(--hairline))]"
+const WITH_QUEUE = "has-[[data-queue]_:is(li,p,output)]:h-auto!"
+const QUEUE_ONLY =
+  "has-[[data-queue]_:is(li,p,output)]:flex [@media(hover:hover),(pointer:fine)]:[&>div>:not([data-queue])]:hidden [@media(hover:hover),(pointer:fine)]:[&_[data-queue]]:-mb-0.5 [@media(hover:hover),(pointer:fine)]:[&_[data-queue]]:rounded-b-[inherit] [@media(hover:hover),(pointer:fine)]:[&_[data-queue]]:border-b-0"
+const QUEUE =
+  "-mx-0.5 -mt-0.5 hidden min-w-0 basis-[calc(100%+var(--spacing))] overflow-hidden rounded-t-[inherit] border-b-hairline border-border/70 bg-control py-1.5 has-[li,p,output]:block touch:py-1"
 const CHIPS = "basis-full px-2 pt-2 pb-1"
 const row = (faint: boolean): string =>
   `relative flex min-w-0 flex-1 flex-wrap items-end gap-0.5 rounded-[max(var(--radius-overlay),min(var(--radius-control),1.5rem))] p-0.5 ${glassSurface(faint ? "faint" : "neutral")} focus-within:border-border-strong transition-colors duration-120 has-[[data-recording]]:border-primary has-[[data-recording=on]]:bg-primary-soft has-[[data-recording=on]]:text-primary has-[[data-recording]]:*:text-inherit`
@@ -284,9 +288,10 @@ export function TermComposerBar(props: {
   queue?: ReactNode
 }) {
   const grow = useReturnField(useGrow(props.value, props.fieldRef))
-  const form = (
+  const shown = props.inPackage !== undefined || props.always
+  return (
     <form
-      className={props.inPackage || props.always ? BAR_ALWAYS : props.voice ? BAR : `${BAR} ${BAR_JOINED}`}
+      className={`${shown ? BAR_ALWAYS : props.voice ? BAR : `${BAR} ${BAR_JOINED}`} ${WITH_QUEUE}${shown ? "" : ` ${QUEUE_ONLY}`}`}
       data-composer={props.composerKey}
       data-voice={props.voice ? "" : undefined}
       data-tp-part="composer"
@@ -298,14 +303,18 @@ export function TermComposerBar(props: {
       }}
     >
       <div className={row(props.faint === true)} data-tp-part="composer-row" {...props.drop}>
+        {props.queue && (
+          <div className={QUEUE} data-queue="">
+            <QueueTray>{props.queue}</QueueTray>
+          </div>
+        )}
         {props.attached && (
-          <div className={props.inPackage ? `${CHIPS} empty:hidden` : CHIPS} data-tp-part="composer-attachments">
+          <div className={`${CHIPS} pl-3 ${props.inPackage ? "empty:hidden" : ""}`} data-tp-part="composer-attachments">
             {props.attached}
           </div>
         )}
         {props.dropHint && <DropHint label={props.dropHint} />}
         {props.menu}
-        {props.bar && props.queue}
         {!props.bar && props.attach}
         {props.voice}
         {props.voice && !props.bar && <span className="size-11 shrink-0" aria-hidden="true" />}
@@ -340,11 +349,5 @@ export function TermComposerBar(props: {
         )}
       </div>
     </form>
-  )
-  return (
-    <>
-      {!props.bar && props.queue && <div className={QUEUE_ABOVE}>{props.queue}</div>}
-      {form}
-    </>
   )
 }

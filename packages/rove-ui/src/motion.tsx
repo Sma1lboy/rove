@@ -77,16 +77,18 @@ export function Arrive({
   fresh,
   leave,
   plain = false,
+  as: Tag = "div",
   ref,
   children,
 }: {
   fresh: boolean
   leave?: () => boolean
   plain?: boolean
-  ref?: Ref<HTMLDivElement>
+  as?: "div" | "li"
+  ref?: Ref<HTMLElement>
   children: ReactNode
 }) {
-  const own = useRef<HTMLDivElement>(null)
+  const own = useRef<HTMLElement>(null)
   const leaveRef = useRef(leave)
   leaveRef.current = leave
   useLayoutEffect(() => {
@@ -95,7 +97,7 @@ export function Arrive({
     el?.style.setProperty("--fold-gap", `${gap}px`)
     return () => {
       if (!el?.parentNode || reducedMotion() || !leaveRef.current?.()) return
-      const ghost = document.createElement("div")
+      const ghost = document.createElement(Tag)
       ghost.className = plain ? "grid animate-fold-out motion-reduce:hidden" : ARRIVE_OUT
       ghost.style.setProperty("--fold-gap", `${gap}px`)
       ghost.inert = true
@@ -106,10 +108,10 @@ export function Arrive({
       el.parentNode.insertBefore(ghost, el)
       window.setTimeout(() => ghost.remove(), ARRIVE_OUT_MS + 60)
     }
-  }, [plain])
+  }, [plain, Tag])
   return (
-    <div
-      ref={(node) => {
+    <Tag
+      ref={(node: HTMLElement | null) => {
         own.current = node
         if (typeof ref === "function") ref(node)
         else if (ref) ref.current = node
@@ -125,6 +127,6 @@ export function Arrive({
       >
         {children}
       </div>
-    </div>
+    </Tag>
   )
 }

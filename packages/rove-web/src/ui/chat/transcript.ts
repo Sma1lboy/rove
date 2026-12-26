@@ -241,4 +241,5 @@ export const CHAT_LOADING =
   "m-auto flex items-center text-subtle-foreground motion-safe:animate-[fade-in_200ms_ease-out_300ms_both]"
 export const CHAT_ARRIVED = "motion-safe:animate-fade-in"
 export const CHAT_UNSENT = "mt-1 flex max-w-full items-center gap-2 text-meta text-destructive"
-export const CHAT_IMAGE_TINY = "block size-5 flex-none rounded-xs bg-accent object-cover"
+export const CHAT_IMAGE_TINY =
+  "block size-5 flex-none rounded-xs bg-accent object-cover outline-hairline -outline-offset-1 outline-border"

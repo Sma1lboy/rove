@@ -10,12 +10,14 @@ import type { AppModel } from "../../model.ts"
 import { useSelector } from "../../store.ts"
 import { draftKey, getDraft, setDraft } from "../../terminal/composer/term-drafts.ts"
 import { toast } from "../../ui.ts"
-import { quoteOf } from "../attachments.tsx"
+import { quoteOf, splitRefs } from "../attachments.tsx"
 import { liveKey } from "../headless-live.ts"
 import { useNoticeLabel } from "../notice-label.ts"
 import { type Unsent, outbox, queueRead } from "../outbox.tsx"
 import { clearAside, isPlaced } from "../rewind/set-aside.ts"
 import { parseNotice } from "../transcript-data.ts"
+import { attachmentRead } from "../transcript-image-store.ts"
+import { ImageRef } from "../transcript-image.tsx"
 
 const QUEUE_POLL_MS = 4_000
 
@@ -154,7 +156,16 @@ export async function reclaimQueued(model: AppModel, taskId: string, tabId: stri
   }
 }
 
+function QueuedImages({ model, taskId, item }: { model: AppModel; taskId: string; item?: QueueItem }) {
+  const images = item && !item.restart ? splitRefs(item).files.filter((file) => file.kind === "image") : []
+  return images
+    .slice(0, 3)
+    .map(({ path }) => <ImageRef key={path} model={model} path={path} read={attachmentRead(path, taskId)} tiny />)
+}
+
 export function QueueList(props: {
+  model: AppModel
+  taskId: string
   items: readonly QueueItem[]
   unread: boolean
   onEdit: (item: QueueItem) => void
@@ -167,24 +178,27 @@ export function QueueList(props: {
   return (
     <>
       {props.unread && (
-        <output className="block basis-full px-3 py-1 font-sans text-meta text-warning">
-          {t("chatbar.queueUnread")}
-        </output>
+        <output className="block px-3 py-1 font-sans text-meta text-warning">{t("chatbar.queueUnread")}</output>
       )}
       <QueueRows
         items={props.items.map((item) => ({
           ...item,
           text: item.restart ? restartText(item.restart) : (from(item)?.summary ?? quoteOf(item)),
         }))}
+        name={t("chatbar.queued")}
         tag={(item) => {
           const notice = from(item)
-          if (item.waits !== "unsure" && item.waits !== "quiet") return notice ? label(notice) : waitText(item)
-          return (
-            <span className={item.waits === "unsure" ? "text-warning" : ""}>
-              {[notice && label(notice), waitText(item)].filter(Boolean).join(" · ")}
-            </span>
-          )
+          const unsure = item.waits === "unsure"
+          const said = unsure || item.waits === "quiet"
+          return {
+            label: notice ? [label(notice), said && waitText(item)].filter(Boolean).join(" · ") : waitText(item),
+            plain: !notice && !item.restart && !NAMED_WAITS.includes(item.waits ?? ""),
+            warn: unsure,
+          }
         }}
+        before={({ id }) => (
+          <QueuedImages model={props.model} taskId={props.taskId} item={props.items.find((one) => one.id === id)} />
+        )}
         fixed={(item) => item.pending || (item.waits !== "unsure" && from(item) !== null)}
         canEdit={(item) => !item.restart}
         onEdit={(item) => props.onEdit(props.items.find((one) => one.id === item.id) ?? item)}

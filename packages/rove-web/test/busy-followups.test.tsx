@@ -51,6 +51,8 @@ test("a message behind a quiet turn says so and can be sent now, also when anoth
   const rows = (waits: string, text: string) =>
     renderToStaticMarkup(
       <QueueList
+        model={{ client: {} } as AppModel}
+        taskId={taskId}
         items={[{ id: "q-1", tabId, text, waits }]}
         unread={false}
         onEdit={() => {}}
@@ -71,6 +73,8 @@ test("a waiting engine restart names what it changes and can only be taken back"
   const row = (waits: string) =>
     renderToStaticMarkup(
       <QueueList
+        model={{ client: {} } as AppModel}
+        taskId={taskId}
         items={[{ id: "q-1", tabId, text: "", waits, restart: { model: "", effort: "high" } }]}
         unread={false}
         onEdit={() => {}}
