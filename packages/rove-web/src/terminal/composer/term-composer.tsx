@@ -1,6 +1,6 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { SendOrStop, chatMic, chatTool } from "@sma1lboy/rove-ui/chat-composer.tsx"
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react"
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react"
 import { flushSync } from "react-dom"
 import { isBot } from "../../bots/bots.ts"
 import { BridgeRequestError } from "../../bridge.ts"
@@ -89,6 +89,13 @@ export function TermComposer({
 }) {
   const payload = useStore(model.tasks)
   const task = useRow(model, taskId)
+  const gates = useMemo(
+    () =>
+      (payload?.gates ?? []).filter(
+        (gate) => !isBot(task) || !gate.tabId || gate.tabId === tabId || gate.taskId !== taskId,
+      ),
+    [payload?.gates, task, taskId, tabId],
+  )
   const local = task !== undefined
   const key = draftKey(taskId, tabId)
   const readDraft = () => getDraft(key)
@@ -484,7 +491,7 @@ export function TermComposer({
         key={taskId}
         model={model}
         taskId={taskId}
-        gates={payload?.gates ?? []}
+        gates={gates}
         chat={chat === true}
         together={bot}
         stack={stack}

@@ -5,12 +5,15 @@ import type { TaskRow, TasksPayload } from "rove-bridge/protocol"
 import { groupMenu } from "../bots/bot-group-dialog.tsx"
 import { GroupRailRows, withGroupRows } from "../bots/bot-group-rows.tsx"
 import { botNeedsCount, isBot } from "../bots/bots.ts"
+import { ConversationRowView } from "../bots/conversations/conversation-row.tsx"
+import { conversationTabs, newConversation, openConversation } from "../bots/conversations/conversations.ts"
 import { t } from "../i18n/index.ts"
 import { rowCloud, type useMachines } from "../machines/machines-view.tsx"
 import type { AppModel } from "../model.ts"
 import type { useEngineIcons } from "../sessions/engine-icons.ts"
 import { enterWorkspace } from "../shell/layout.ts"
 import { paneEdits } from "../split/split-actions.tsx"
+import { useStore } from "../store.ts"
 import { openMenu, startNewUngrouped } from "../ui.ts"
 import { projectNamer } from "./project-namer.ts"
 import { BotArrival } from "./rail-arrive.tsx"
@@ -25,6 +28,7 @@ import type { RowHandlers } from "./rail-row-handlers.ts"
 import { RailRow } from "./rail-row.tsx"
 import { rowRepo } from "./rail-states.ts"
 import { BOTS_KEY, type NavRow } from "./rail.ts"
+import { conversationMenu } from "./row-actions.tsx"
 import { rowSwipe } from "./row-actions.tsx"
 
 export function RailRowList(props: {
@@ -85,6 +89,12 @@ export function RailRowList(props: {
     handlersFor,
     setCursor,
   } = props
+  const drafting = useStore(newConversation) === activeTaskId && activeTaskId !== null
+  const activeTask = activeTaskId === null ? undefined : byId.get(activeTaskId)
+  const openTabId = drafting ? null : selectedTabId
+  const conversationOpen =
+    drafting ||
+    (!!activeTask && conversationTabs(activeTask, tabs[activeTask.id]).some((tab) => tab.id === selectedTabId))
   const Row = narrow ? PhoneRailRow : RailRow
   const guidesByRow = useMemo(() => allTreeGuides(rows), [rows])
   const nameOf = useMemo(() => projectNamer([...byId.values()]), [byId])
@@ -95,7 +105,7 @@ export function RailRowList(props: {
     }
     return out
   }, [allTasks, gates])
-  const railRow = (row: Exclude<NavRow, { kind: "pane" | "round" }>, i: number) => {
+  const railRow = (row: Exclude<NavRow, { kind: "pane" | "round" | "conversation" }>, i: number) => {
     const handlers = handlersFor(row.id)
     const collapsedTasks =
       row.kind === "task" && row.fold?.collapsed
@@ -110,7 +120,7 @@ export function RailRowList(props: {
         repo={byState && row.kind === "task" && row.depth === 1 ? rowRepo(row.task, nameOf) : undefined}
         tabs={row.kind === "task" ? tabs[row.task.id] : undefined}
         engineIcon={row.kind === "task" ? engineIcons.get(row.task.engine?.id ?? "") : undefined}
-        selected={row.id === activeTaskId}
+        selected={row.id === activeTaskId && !conversationOpen}
         cursor={row.id === cursor && dragging === null}
         stale={row.machine !== undefined && offline.has(row.machine)}
         collapsed={(row.kind === "project" || row.kind === "state") && collapsed.has(row.id)}
@@ -158,6 +168,24 @@ export function RailRowList(props: {
               ? undefined
               : (e) => openMenu(e, ungroupItem(model, row.tasks, t("menu.ungroupAll")))
           }
+        />
+      ) : row.kind === "conversation" ? (
+        <ConversationRowView
+          key={row.id}
+          row={row}
+          narrow={narrow}
+          selected={row.task.id === activeTaskId && openTabId === row.tab.id}
+          cursor={row.id === cursor && dragging === null}
+          guides={guidesByRow[i]}
+          place={place(row)}
+          onClick={() => {
+            setCursor(row.id)
+            openConversation(model, row.task.id, row.tab.id)
+          }}
+          onMenu={(e) => {
+            setCursor(row.id)
+            openMenu(e, conversationMenu(model, row.task, row.tab))
+          }}
         />
       ) : row.kind === "pane" ? (
         <PaneRowView

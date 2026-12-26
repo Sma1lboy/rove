@@ -55,8 +55,7 @@ interface Drag {
   readonly landed?: true
 }
 
-const nested = (row: NavRow | undefined): boolean =>
-  (row?.kind === "task" || row?.kind === "pane" || row?.kind === "round") && row.depth > 1
+const nested = (row: NavRow | undefined): boolean => row !== undefined && "depth" in row && row.depth > 1
 
 function measureRowSlots(body: Element | null): Map<string, RowSlot> {
   const els = [...(body?.querySelectorAll<HTMLElement>("[data-row]") ?? [])]

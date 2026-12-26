@@ -50,7 +50,7 @@ import { useRowTip } from "./row-tip.tsx"
 import { RowTokens } from "./row-tokens.tsx"
 
 export interface RailRowProps {
-  row: Exclude<NavRow, { kind: "pane" | "round" }>
+  row: Exclude<NavRow, { kind: "pane" | "round" | "conversation" }>
   guides?: readonly TreeGuide[]
   repo?: string
   cloud: string | null

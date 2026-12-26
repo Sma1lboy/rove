@@ -22,18 +22,17 @@ import {
   BOT_TOP_NAME,
   BOT_TOP_PHOTO,
 } from "../ui/chat/bot.ts"
-import { inviteBot } from "./bot-group-dialog.tsx"
-import { canGroup } from "./bot-groups.ts"
 import { BotPanel } from "./bot-panel.tsx"
 import { nextBotReply } from "./bot-replies.ts"
 import { botMood, botNeedsCount, botStateLabel, poseOf } from "./bots.ts"
+import { startConversation } from "./conversations/conversations.ts"
 
-export function PhoneBotHead({ model, task }: { model: AppModel; task: TaskRow }) {
+export function PhoneBotHead({ model, task, title }: { model: AppModel; task: TaskRow; title?: string | undefined }) {
   const [open, setOpen] = useState(false)
   const dialogOpen = useStore(dialog) !== null
   const payload = useStore(model.tasks)
-  const asks = botNeedsCount(task, payload?.tasks ?? [], payload?.gates)
-  const mood = botMood(task, asks)
+  const asks = title ? 0 : botNeedsCount(task, payload?.tasks ?? [], payload?.gates)
+  const mood = title ? "idle" : botMood(task, asks)
   const state = botStateLabel(task, asks)
   return (
     <>
@@ -55,7 +54,7 @@ export function PhoneBotHead({ model, task }: { model: AppModel; task: TaskRow }
             followEyes
           />
         </span>
-        <span className={BOT_TOP_NAME}>{task.label}</span>
+        <span className={BOT_TOP_NAME}>{title ?? task.label}</span>
       </Button>
       {open && !dialogOpen && (
         <Sheet label={t("bots.panel")} onClose={() => setOpen(false)}>
@@ -81,9 +80,9 @@ export function PhoneBotButton({ model, task }: { model: AppModel; task: TaskRow
           <Icon name={ICONS.files} size="lg" />
         </GlassButton>
       )}
-      {canGroup(task) && (
-        <GlassButton kind="bot-group" label={t("bots.addToGroup")} onClick={() => inviteBot(model, task)}>
-          <Icon name="users-plus" size="lg" />
+      {!task.machine && (
+        <GlassButton kind="bot-new" label={t("bots.newConversation")} onClick={() => startConversation(model, task)}>
+          <Icon name="message-plus" size="lg" />
         </GlassButton>
       )}
     </>

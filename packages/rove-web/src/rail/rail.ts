@@ -67,6 +67,14 @@ export type NavRow =
     })
   | (Remote & {
       readonly id: string
+      readonly kind: "conversation"
+      readonly task: TaskRow
+      readonly tab: TabRow
+      readonly label: string
+      readonly depth: number
+    })
+  | (Remote & {
+      readonly id: string
       readonly kind: "pane"
       readonly task: TaskRow
       readonly tab: TabRow
@@ -431,15 +439,14 @@ export function tabLabel(tab: TabRow): string {
 
 export type TaskNavRow = Extract<NavRow, { kind: "task" }>
 
-const bodyDepth = (row: NavRow): number =>
-  row.kind === "task" || row.kind === "pane" || row.kind === "round" ? row.depth : 0
+const bodyDepth = (row: NavRow): number => (row.kind === "project" || row.kind === "state" ? 0 : row.depth)
 
 function peekRows(body: readonly NavRow[], keep: (row: TaskNavRow) => boolean): NavRow[] {
   const kept = new Set<NavRow>()
   let taskKept = false
   for (const row of body) {
     if (row.kind === "task") taskKept = keep(row)
-    if ((row.kind === "task" || row.kind === "pane") && taskKept) kept.add(row)
+    if ((row.kind === "task" || row.kind === "pane" || row.kind === "conversation") && taskKept) kept.add(row)
   }
   body.forEach((row, i) => {
     if (row.kind !== "round") return

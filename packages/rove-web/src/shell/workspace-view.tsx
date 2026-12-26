@@ -2,6 +2,9 @@ import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { Activity, type CSSProperties, type ReactNode, Suspense, useContext, useEffect } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { botTab, isBot } from "../bots/bots.ts"
+import { ConversationHead } from "../bots/conversations/conversation-head.tsx"
+import { conversationTabs, newConversation } from "../bots/conversations/conversations.ts"
+import { NewConversation } from "../bots/conversations/new-conversation.tsx"
 import { PhoneBrowserMore, tabName, useLeaveGoneFile, usePhoneBrowserTab } from "../browser/phone-browser-more.tsx"
 import { t } from "../i18n/index.ts"
 import { worktreeGone } from "../lib/optimistic.ts"
@@ -28,6 +31,7 @@ import { followPhonePlace } from "../panels/phone-place.ts"
 import { SidePanel } from "../panels/side-panel.tsx"
 import { NarrowBackBar, VIEWS, showNarrowView } from "../rail/rail-chrome.tsx"
 import { sessionRowMenu } from "../rail/rail-row-handlers.ts"
+import { tabLabel } from "../rail/rail.ts"
 import { AttemptsStrip } from "../review/attempts-strip.tsx"
 import { hasNoRepo } from "../review/code-home.ts"
 import { composerKey } from "../sessions/retry-seed.ts"
@@ -177,6 +181,9 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
   const browserTab = usePhoneBrowserTab(narrow && view === "browser" ? task?.id : undefined)
   useLeaveGoneFile(model, task?.id, browserTab?.tab)
   const composerTab = selectedTab?.kind === "engine" ? selectedTab.id : isBot(task) ? botTab(tabs) : undefined
+  const drafting = useStore(newConversation) === task?.id && bot && chatOn
+  const conversation = task ? conversationTabs(task, tabs).find((tab) => tab.id === selection.tabId) : undefined
+  const conversationTitle = drafting ? t("bots.newConversation") : conversation && tabLabel(conversation)
   useEffect(() => {
     let last = model.selection.get()
     openNarrowView(last.taskId, last.tabId, opensInChat(model, last.taskId, last.tabId))
@@ -192,6 +199,7 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
         packageView.set(null)
       followNarrowView(last, next, opensInChat(model, next.taskId, next.tabId))
       last = next
+      newConversation.set(null)
     })
   }, [model])
   useEffect(() => trackNav(model), [model])
@@ -360,7 +368,9 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
                   ) : undefined
                 }
                 center={
-                  task && phoneBot && !browserTab ? <PhoneBotHead key={task.id} model={model} task={task} /> : undefined
+                  task && phoneBot && !browserTab ? (
+                    <PhoneBotHead key={task.id} model={model} task={task} title={conversationTitle} />
+                  ) : undefined
                 }
               />
             }
@@ -368,6 +378,9 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
         </div>
       )}
       <div className={chatOn || !narrow ? HEAD_ROW : "contents"}>
+        {task && !narrow && chatOn && (drafting || conversation) && (
+          <ConversationHead model={model} task={task} tab={drafting ? undefined : conversation} />
+        )}
         {task && !phoneBot && (
           <div className={chatOn || !narrow ? HEAD_FLOAT : "contents"}>
             <TabStrip model={model} task={task} tabs={tabs} narrow={narrow} />
@@ -428,27 +441,31 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
           {task && chatOn && (
             <div key={task.id} className={CHAT_MAIN}>
               <Suspense fallback={null}>
-                <TranscriptView
-                  model={model}
-                  task={task}
-                  active
-                  footer={
-                    composerTab ? (
-                      <TermComposer
-                        key={composerTab}
-                        model={model}
-                        taskId={task.id}
-                        tabId={composerTab}
-                        inPackage={{}}
-                        faint
-                        chat
-                        lead
-                      />
-                    ) : (
-                      <span />
-                    )
-                  }
-                />
+                {drafting ? (
+                  <NewConversation model={model} task={task} />
+                ) : (
+                  <TranscriptView
+                    model={model}
+                    task={task}
+                    active
+                    footer={
+                      composerTab ? (
+                        <TermComposer
+                          key={composerTab}
+                          model={model}
+                          taskId={task.id}
+                          tabId={composerTab}
+                          inPackage={{}}
+                          faint
+                          chat
+                          lead
+                        />
+                      ) : (
+                        <span />
+                      )
+                    }
+                  />
+                )}
               </Suspense>
             </div>
           )}

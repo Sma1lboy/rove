@@ -7,6 +7,7 @@ import { canGroup } from "../bots/bot-groups.ts"
 import { openBotLook } from "../bots/bot-look.tsx"
 import { openSaveRole } from "../bots/bot-roles.tsx"
 import { isBot, isRoveBot } from "../bots/bots.ts"
+import { startConversation } from "../bots/conversations/conversations.ts"
 import { openChangeEngine } from "../engine-pick/session-engine.tsx"
 import { t } from "../i18n/index.ts"
 import { prefixHint } from "../keys/user-keys.ts"
@@ -194,6 +195,8 @@ const copyPath = (model: AppModel, task: TaskRow, what: string): void =>
 
 export function botManagementItems(model: AppModel, task: TaskRow): MenuItem[] {
   const items: MenuItem[] = []
+  if (!task.machine)
+    items.push({ label: t("bots.newConversation"), section: "open", run: () => startConversation(model, task) })
   if (!isRoveBot(task)) items.push({ label: t("bots.faceEdit"), section: "edit", run: () => openBotLook(model, task) })
   if (canGroup(task)) items.push({ label: t("bots.addToGroup"), section: "edit", run: () => inviteBot(model, task) })
   if (!isRoveBot(task) && !task.machine)
@@ -235,6 +238,15 @@ function botMenu(model: AppModel, task: TaskRow): MenuItem[] {
         ),
     })
   return items
+}
+
+export function conversationMenu(model: AppModel, task: TaskRow, tab: TabRow): MenuItem[] {
+  const soon = () => toast(t("bots.newConversation"))
+  return [
+    { label: t("bots.newConversation"), section: "open", run: () => startConversation(model, task) },
+    { label: tc("tasks", "menu.rename"), section: "edit", run: soon },
+    { label: t("bots.conversationArchive"), section: "danger", run: () => void model.closeTab(task.id, tab.id) },
+  ]
 }
 
 function tabMenuItems(model: AppModel, task: TaskRow, tab: TabRow): MenuItem[] {

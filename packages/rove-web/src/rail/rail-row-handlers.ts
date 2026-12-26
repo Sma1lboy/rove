@@ -5,6 +5,7 @@ import type { TaskRow } from "rove-bridge/protocol"
 import { newGroup } from "../bots/bot-group-dialog.tsx"
 import { openNewBot } from "../bots/bots-dialog.tsx"
 import { isBot } from "../bots/bots.ts"
+import { openMainChat, withConversations } from "../bots/conversations/conversations.ts"
 import { t } from "../i18n/index.ts"
 import { isInboxGroup } from "../inbox/inbox-helpers.ts"
 import type { useMachines } from "../machines/machines-view.tsx"
@@ -76,7 +77,7 @@ export function buildRailModel(args: {
   const rows = filters.search.active
     ? built.rows
     : foldProjects(
-        withPanes(built.rows, tabs),
+        withPanes(withConversations(built.rows, tabs), tabs),
         filters.collapsed,
         args.peekFolded ? keepsUnderFold(byId, args.openId) : undefined,
       )
@@ -160,7 +161,8 @@ export function useRailRowHandlers(latest: {
         if (row.kind === "task" && e && pickClick(e, row.id, cur.rows, cur.activeTaskId)) return
         cur.keys.setCursor(row.id)
         if (row.kind === "project" || row.kind === "state") cur.filters.toggleProject(row.id)
-        if (row.kind === "task") openTaskRow(cur.model, row.task.id)
+        if (row.kind === "task" && isBot(row.task)) openMainChat(cur.model, row.task)
+        else if (row.kind === "task") openTaskRow(cur.model, row.task.id)
       },
       onWarm: () => {
         const cur = latestRef.current

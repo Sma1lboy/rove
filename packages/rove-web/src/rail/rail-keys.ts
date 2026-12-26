@@ -2,6 +2,7 @@ import { announce } from "@ui-sdk/core"
 import type { KeyboardEvent, PointerEvent } from "react"
 import { useEffect, useRef, useState } from "react"
 import { isBot } from "../bots/bots.ts"
+import { openConversation } from "../bots/conversations/conversations.ts"
 import { t } from "../i18n/index.ts"
 import { chordCandidates } from "../keys/chord.ts"
 import { keysOf } from "../keys/user-keys.ts"
@@ -151,6 +152,7 @@ async function cycleTaskEngine(model: AppModel, row: Stop | undefined): Promise<
 }
 
 function openRailStop(model: AppModel, row: Stop | undefined): void {
+  if (row?.kind === "conversation") openConversation(model, row.task.id, row.tab.id)
   if (row?.kind === "task") model.select(row.task.id)
   if (row?.kind === "round" && !row.tasks[0]?.groupTitle) openCompare(row.groupId)
   if (row?.kind === "pane") openPane(model, row)

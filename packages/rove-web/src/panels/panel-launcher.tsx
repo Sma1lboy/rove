@@ -5,6 +5,7 @@ import { iconButton } from "@sma1lboy/rove-ui/recipes.ts"
 import { inviteBot } from "../bots/bot-group-dialog.tsx"
 import { canGroup } from "../bots/bot-groups.ts"
 import { isBot } from "../bots/bots.ts"
+import { startConversation } from "../bots/conversations/conversations.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import { useRow } from "../lib/every-row.ts"
 import type { AppModel } from "../model.ts"
@@ -37,6 +38,17 @@ export function PanelLauncher({ model, taskId }: { model: AppModel; taskId: stri
   const percent = useContextPercent(model, taskId, engineTab, engineTab && task?.tabStatus?.[engineTab]?.kind)
   return (
     <div className={PANEL_LAUNCH}>
+      {task && bot && !task.machine && (
+        <Button
+          variant="row"
+          className={iconButton({ on: false })}
+          title={t("bots.newConversation")}
+          aria-label={t("bots.newConversation")}
+          onClick={() => startConversation(model, task)}
+        >
+          <Icon name="message-plus" size="md" />
+        </Button>
+      )}
       {LAUNCHED_KINDS.filter(
         (kind) =>
           showsView(task, kind) &&

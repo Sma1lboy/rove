@@ -298,8 +298,9 @@ export function answer(op: string, args: Obj = {}, now = Date.now()): Json {
     return longChatRead(args.cursor) as unknown as Json
   let entry: Json = ops[op] ?? {}
   if (isObj(entry) && typeof entry.$same_as === "string") entry = ops[entry.$same_as] ?? {}
-  if (op === "output.read" && args.taskId === "B-ALFRED" && args.tab === "tab-2" && ops["bots.routines"])
-    entry = bots.weeklyConversation
+  if (op === "output.read" && args.taskId === "B-ALFRED" && ops["bots.routines"])
+    entry =
+      (bots.conversations as unknown as Obj)[String(args.tab)] ?? (isObj(entry) ? entry["B-ALFRED"] : undefined) ?? {}
   if (op === "routine.runs" && args.id === "r-b3" && ops["bots.routines"]) entry = { runs: bots.weeklyRuns }
   if (op === "routine.runs" && isObj(entry) && Array.isArray(entry.runs))
     entry = { runs: entry.runs.filter((run) => isObj(run) && run.automationId === args.id) }

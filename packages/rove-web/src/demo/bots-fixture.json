@@ -52,6 +52,39 @@
           "alive": true,
           "restored": false,
           "tracked": true
+        },
+        "tab-2": {
+          "kind": "idle",
+          "state": "turn_complete",
+          "since": {
+            "$ago_min": 1440,
+            "$as": "ms"
+          },
+          "alive": true,
+          "restored": false,
+          "tracked": true
+        },
+        "tab-3": {
+          "kind": "running",
+          "state": "running",
+          "since": {
+            "$ago_min": 2,
+            "$as": "ms"
+          },
+          "alive": true,
+          "restored": false,
+          "tracked": true
+        },
+        "tab-4": {
+          "kind": "unseen",
+          "state": "turn_complete",
+          "since": {
+            "$ago_min": 20,
+            "$as": "ms"
+          },
+          "alive": true,
+          "restored": false,
+          "tracked": true
         }
       },
       "prChip": null,
@@ -573,7 +606,60 @@
           "engineProtocol": "claude",
           "alive": true,
           "engineAlive": true,
-          "conversation": null
+          "conversation": null,
+          "status": {
+            "kind": "idle",
+            "state": "turn_complete",
+            "since": {
+              "$ago_min": 1440,
+              "$as": "ms"
+            },
+            "alive": true,
+            "restored": false,
+            "tracked": true
+          }
+        },
+        {
+          "id": "tab-3",
+          "kind": "engine",
+          "title": "Shared workspaces",
+          "engineName": "Claude",
+          "engineProtocol": "claude",
+          "alive": true,
+          "engineAlive": true,
+          "conversation": null,
+          "status": {
+            "kind": "running",
+            "state": "running",
+            "since": {
+              "$ago_min": 2,
+              "$as": "ms"
+            },
+            "alive": true,
+            "restored": false,
+            "tracked": true
+          }
+        },
+        {
+          "id": "tab-4",
+          "kind": "engine",
+          "title": "Stripe or Adyen fees",
+          "engineName": "Claude",
+          "engineProtocol": "claude",
+          "alive": true,
+          "engineAlive": true,
+          "conversation": null,
+          "status": {
+            "kind": "unseen",
+            "state": "turn_complete",
+            "since": {
+              "$ago_min": 20,
+              "$as": "ms"
+            },
+            "alive": true,
+            "restored": false,
+            "tracked": true
+          }
         }
       ]
     },
@@ -678,29 +764,6 @@
       ]
     }
   },
-  "weeklyConversation": {
-    "source": "history",
-    "vendor": "claude",
-    "running": false,
-    "history": {
-      "totalMessages": 1,
-      "limited": false,
-      "messages": [
-        {
-          "role": "assistant",
-          "timestamp": {
-            "$ago_min": 1440
-          },
-          "blocks": [
-            {
-              "type": "text",
-              "text": "Weekly review: all three release checks passed."
-            }
-          ]
-        }
-      ]
-    }
-  },
   "weeklyRuns": [
     {
       "id": "weekly-2",
@@ -773,7 +836,13 @@
   ],
   "ops": {
     "commands.list": {
-      "commands": [{ "name": "clear", "source": "builtin", "description": "Start a new conversation" }]
+      "commands": [
+        {
+          "name": "clear",
+          "source": "builtin",
+          "description": "Start a new conversation"
+        }
+      ]
     },
     "context.usage": {
       "$by": "taskId",
@@ -783,7 +852,6 @@
           "used": 70000,
           "window": 200000,
           "approximate": false,
-
           "costs": [
             {
               "kind": "mcp",
@@ -1000,12 +1068,21 @@
           "messages": [
             {
               "role": "user",
-              "timestamp": { "$ago_min": 4320 },
-              "blocks": [{ "type": "text", "text": "Try the ledger as an append-only table and tell me what breaks." }]
+              "timestamp": {
+                "$ago_min": 4320
+              },
+              "blocks": [
+                {
+                  "type": "text",
+                  "text": "Try the ledger as an append-only table and tell me what breaks."
+                }
+              ]
             },
             {
               "role": "assistant",
-              "timestamp": { "$ago_min": 4310 },
+              "timestamp": {
+                "$ago_min": 4310
+              },
               "blocks": [
                 {
                   "type": "text",
@@ -2097,6 +2174,113 @@
       "test/webhook.test.ts": {
         "kind": "code",
         "text": "import { expect, test } from \"bun:test\"\nimport { handleRefund } from \"../src/webhook\"\n\ntest(\"refund webhook is idempotent\", async () => {\n  const first = await handleRefund(event)\n  const second = await handleRefund(event)\n  expect(second).toEqual(first)\n})\n"
+      }
+    }
+  },
+  "conversations": {
+    "tab-2": {
+      "source": "history",
+      "vendor": "claude",
+      "running": false,
+      "history": {
+        "totalMessages": 1,
+        "limited": false,
+        "messages": [
+          {
+            "role": "assistant",
+            "timestamp": {
+              "$ago_min": 1440
+            },
+            "blocks": [
+              {
+                "type": "text",
+                "text": "Weekly review: all three release checks passed."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "tab-3": {
+      "source": "history",
+      "vendor": "claude",
+      "running": true,
+      "history": {
+        "totalMessages": 3,
+        "limited": false,
+        "messages": [
+          {
+            "role": "user",
+            "timestamp": {
+              "$ago_min": 26
+            },
+            "blocks": [
+              {
+                "type": "text",
+                "text": "Let's plan shared workspaces here. Who needs access first?"
+              }
+            ]
+          },
+          {
+            "role": "assistant",
+            "timestamp": {
+              "$ago_min": 25
+            },
+            "blocks": [
+              {
+                "type": "text",
+                "text": "Support and finance. You told me on Monday that finance only reads refunds, so I would start with two roles:\n\n- **Member**: everything you can do today\n- **Viewer**: refunds and reports, read only\n\nInvites go by email and expire after seven days."
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "timestamp": {
+              "$ago_min": 3
+            },
+            "blocks": [
+              {
+                "type": "text",
+                "text": "Good. Write down what has to change in the API."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "tab-4": {
+      "source": "history",
+      "vendor": "claude",
+      "running": false,
+      "history": {
+        "totalMessages": 2,
+        "limited": false,
+        "messages": [
+          {
+            "role": "user",
+            "timestamp": {
+              "$ago_min": 24
+            },
+            "blocks": [
+              {
+                "type": "text",
+                "text": "Compare Stripe and Adyen fees for our refund volume."
+              }
+            ]
+          },
+          {
+            "role": "assistant",
+            "timestamp": {
+              "$ago_min": 20
+            },
+            "blocks": [
+              {
+                "type": "text",
+                "text": "Stripe keeps the original fee on a refund, Adyen charges a new one. At 1,200 refunds a month Stripe costs about $360 more. I would stay on Stripe until refunds pass 2,000."
+              }
+            ]
+          }
+        ]
       }
     }
   }

@@ -3,6 +3,7 @@ import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { type KeyboardEvent, type RefObject, useEffect, useId, useMemo, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { isBot } from "../bots/bots.ts"
+import { DRAFT_TAB } from "../bots/conversations/conversations.ts"
 import { t } from "../i18n/index.ts"
 import { useHeldEnter } from "../keys/held-enter.ts"
 import { caretPoint } from "../lib/caret.ts"
@@ -133,7 +134,7 @@ export function EngineChips({ model, task, tabId }: { model: AppModel; task: Tas
   return (
     <>
       {(engine || isBot(task)) && <ChatEngineChip model={model} task={task} tabId={tabId} label={engine} />}
-      <ContextRingChip key={tabId} model={model} task={task} tabId={tabId} />
+      {tabId !== DRAFT_TAB && <ContextRingChip key={tabId} model={model} task={task} tabId={tabId} />}
     </>
   )
 }

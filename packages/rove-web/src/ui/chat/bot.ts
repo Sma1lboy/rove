@@ -174,3 +174,12 @@ export const BOT_FAILED_HEAD = "m-0 text-foreground"
 export const BOT_FAILED_LINE = "m-0 wrap-anywhere"
 export const BOT_FAILED_ACTS = "mt-1 flex flex-wrap items-center gap-2"
 export const BOT_CONN_NOTE = "m-0 mt-2 text-meta text-subtle-foreground"
+export const BOT_AVATAR_CHILD = `${BOT_AVATAR} size-4.5 -mx-px narrow:size-7 narrow:mx-0`
+export const CONVERSATION_HEAD =
+  "absolute top-1.75 left-2 rail-folded:left-[calc(100px+--spacing(3))] z-20 flex min-h-7 max-w-[min(28rem,45%)] items-center gap-1 rounded-item bg-background pr-2 font-sans text-body"
+export const CONVERSATION_BOT = `flex h-7 flex-none items-center gap-2 rounded-control px-1.5 text-muted-foreground ${EASE_COLORS} hover:bg-accent hover:text-foreground focus-visible:outline-1 focus-visible:outline-ring`
+export const CONVERSATION_TITLE = "m-0 min-w-0 truncate px-1 text-body font-semibold text-foreground"
+export const CONVERSATION_HERO =
+  "flex min-h-0 flex-1 flex-col items-center justify-center gap-2 px-6 pb-40 text-center narrow:pt-[var(--chat-top,0px)]"
+export const CONVERSATION_BRING =
+  "flex min-h-9 w-fit cursor-pointer items-center gap-2 px-3 text-meta text-muted-foreground touch:min-h-11"
