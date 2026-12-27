@@ -27,7 +27,7 @@ func (m *Model) ensureLoaded(s *session) {
 }
 
 func (m *Model) Retry() {
-	s := m.current()
+	s := m.shown()
 	if s == nil {
 		return
 	}
@@ -54,6 +54,14 @@ func (m *Model) Retry() {
 	m.startLoad(s)
 }
 
+func scopeRead(args map[string]any, tab, past string) {
+	if past != "" {
+		args["session"] = past
+	} else if tab != "" {
+		args["tab"] = tab
+	}
+}
+
 func (m *Model) startLoad(s *session) {
 	if s.loading {
 		return
@@ -67,14 +75,12 @@ func (m *Model) startLoad(s *session) {
 	}
 	m.publish(s)
 	id := s.id
-	tab := s.tabID
+	tab, past := s.tabID, s.past
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
 		args := map[string]any{"taskId": id, "limit": pageSize}
-		if tab != "" {
-			args["tab"] = tab
-		}
+		scopeRead(args, tab, past)
 		var read bridge.TranscriptRead
 		err := m.do(ctx, "output.read", args, &read)
 		m.dispatch(func() { m.finishLoad(s, gen, read, err) })
@@ -156,7 +162,7 @@ func (m *Model) applyReadTo(s *session, read bridge.TranscriptRead) {
 		m.clearLive(s)
 		m.rebuild(s)
 		m.publish(s)
-		if !s.detached {
+		if !s.detached && s.past == "" {
 			m.subscribe(s)
 			m.startLive(s)
 		}
@@ -170,7 +176,7 @@ func (m *Model) applyReadTo(s *session, read bridge.TranscriptRead) {
 		m.clearLive(s)
 		m.rebuild(s)
 		m.publish(s)
-		if !s.detached {
+		if !s.detached && s.past == "" {
 			m.subscribe(s)
 			m.startLive(s)
 		}
@@ -191,7 +197,7 @@ func (m *Model) applyReadTo(s *session, read bridge.TranscriptRead) {
 	}
 	m.rebuild(s)
 	m.publish(s)
-	if !s.detached {
+	if !s.detached && s.past == "" {
 		m.subscribe(s)
 		m.startLive(s)
 	}
@@ -282,7 +288,7 @@ func (m *Model) applyUpdate(ev bridge.TranscriptUpdate) {
 }
 
 func (m *Model) LoadOlder() {
-	s := m.current()
+	s := m.shown()
 	if s == nil || s.older == "" || s.loadingOlder {
 		return
 	}
@@ -292,7 +298,7 @@ func (m *Model) LoadOlder() {
 	m.publish(s)
 	older := s.older
 	id := s.id
-	tab := s.tabID
+	tab, past := s.tabID, s.past
 	gen := s.gen
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
@@ -300,9 +306,7 @@ func (m *Model) LoadOlder() {
 		args := map[string]any{
 			"taskId": id, "cursor": older, "source": "history", "limit": pageSize,
 		}
-		if tab != "" {
-			args["tab"] = tab
-		}
+		scopeRead(args, tab, past)
 		var read bridge.TranscriptRead
 		err := m.do(ctx, "output.read", args, &read)
 		m.dispatch(func() {
