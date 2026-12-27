@@ -269,6 +269,35 @@ test("an uploading thumbnail shows its progress without opening it", async () =>
   await act(async () => buttonByText("Remove big.png")?.click())
 })
 
+test("an uploading image shows a spinner with the real percentage, and none while it is unknown", async () => {
+  const replies: (() => void)[] = []
+  const model = start((op, args) => {
+    if (op === "attachment.put") return new Promise(() => {})
+    if (op !== "attachment.part") return {}
+    return new Promise((resolve) => {
+      replies.push(() => resolve({ upload: args?.upload, bytes: PART_BYTES }))
+    })
+  })
+  const tab = "tab-image-progress"
+  await mount(model, tab)
+  await drop(tab, new File(["hello"], "small.png", { type: "image/png" }))
+  const thumbs = () => [...document.querySelectorAll('[data-field="attachments"] li')]
+  const bar = (i: number) => thumbs()[i]?.querySelector('[role="progressbar"]')
+  await vi.waitFor(() => expect(bar(0)).toBeTruthy())
+  expect(thumbs()[0]?.textContent).not.toContain("%")
+  expect(bar(0)?.getAttribute("aria-valuenow")).toBeNull()
+
+  model.client.conn.set({ state: "open", hello: { protocol: 1, attachments: { resume: true, sha256: true } } as never, failures: 0 })
+  await drop(tab, new File([new Uint8Array(3 * PART_BYTES)], "big.png", { type: "image/png" }))
+  await vi.waitFor(() => expect(replies).toHaveLength(1))
+  await act(async () => replies[0]?.())
+  await vi.waitFor(() => expect(thumbs()[1]?.textContent).toContain("33%"))
+  expect(bar(1)?.getAttribute("aria-valuenow")).toBe("33")
+  expect(thumbs()[0]?.textContent).not.toContain("%")
+  expect(document.querySelector("[data-attachment-status]")).toBeNull()
+  for (const name of ["small.png", "big.png"]) await act(async () => buttonByText(`Remove ${name}`)?.click())
+})
+
 for (const [what, error, reason] of [
   ["wrong type", new BridgeRequestError("BAD_ARGS", "data is not a png file"), "The file doesn't match its type."],
   ["too large", new BridgeRequestError("TOO_LARGE", "attachment is larger than 500 MB"), "This file is too large."],
