@@ -1,6 +1,9 @@
 package sessions
 
 var menuZh = map[string]string{
+	"sessions.menuHandoff":              "换个引擎继续…",
+	"sessions.menuStartNow":             "立即启动",
+	"sessions.menuCancelStart":          "取消定时启动",
 	"sessions.deleteTitle":              "移除会话「{title}」？",
 	"sessions.deleteBodyDir":            "结束这个会话，关闭它的所有标签页。磁盘上什么都不动：文件夹和里面的文件都会保留。",
 	"sessions.deleteBodyTask":           "结束这个会话，关闭它的所有标签页，并删除它的 worktree 文件夹。git 分支会保留。",
@@ -108,6 +111,9 @@ var menuZh = map[string]string{
 }
 
 var menuEn = map[string]string{
+	"sessions.menuHandoff":              "Continue in another engine…",
+	"sessions.menuStartNow":             "Start now",
+	"sessions.menuCancelStart":          "Cancel scheduled start",
 	"sessions.deleteTitle":              "Remove session \"{title}\"?",
 	"sessions.deleteBodyDir":            "Ends this session and closes all its tabs. Nothing on disk changes: the folder and its files stay.",
 	"sessions.deleteBodyTask":           "Ends this session, closes all its tabs and removes its worktree folder. The git branch stays.",

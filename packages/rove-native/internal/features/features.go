@@ -48,6 +48,7 @@ func New() *feature.Registry {
 	handoff := func(app *state.App, taskID, tabID string) {
 		continuechat.OpenHandoff(app, taskID, tabID, func(id string) { workspace.SelectTab(app, r, taskID, id) })
 	}
+	sessions.Handoff = handoff
 	workspace.Register(r, workspace.Hooks{
 		TerminalView:      terminal.ViewLeaf,
 		TerminalFocus:     terminal.FocusLeaf,

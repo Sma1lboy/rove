@@ -278,6 +278,9 @@ func canRunAgain(t bridge.TaskRow) bool {
 	return !t.Archived && !t.Deleting && t.HasPrompt && !(t.Machine != nil && t.WorkspaceOn != "")
 }
 
+// Handoff continues a tab's conversation in another engine; the app wires it in.
+var Handoff func(app *state.App, taskID, tabID string)
+
 // taskMenu keeps rove-web's sections and order: open, edit, git, copy, then rare entries under More, then danger.
 func taskMenu(app *state.App, reg *feature.Registry, a *actions, it Item) func(m *ui.Menu) {
 	return func(m *ui.Menu) {
@@ -309,12 +312,22 @@ func taskMenu(app *state.App, reg *feature.Registry, a *actions, it Item) func(m
 		}
 
 		label(m, "newChat", func() { background(app, func() error { return openTab(app, task.ID, "engine") }) })
+		if Handoff != nil {
+			label(m, "menuHandoff", func() {
+				app.Select(task.ID)
+				Handoff(app, task.ID, "tab-1")
+			})
+		}
 		label(m, "newShell", func() { background(app, func() error { return openTab(app, task.ID, "shell") }) })
 		if task.Kind == "task" && ownsBranch && task.Branch != "" && task.SharesWorkspace == "" && local && task.ExtraRepoCount == 0 {
 			tuck(entry("newFromBranch", func() {
 				worktree := true
 				feature.OpenNewSession(app, state.NewSessionSeed{Repo: task.Repo, BaseBranch: task.Branch, Worktree: &worktree})
 			}))
+		}
+		if task.StartsAt != "" {
+			label(m, "menuStartNow", func() { send(app, "task.startScheduledNow", map[string]any{"taskId": task.ID}) })
+			label(m, "menuCancelStart", func() { send(app, "task.cancelScheduledStart", map[string]any{"taskId": task.ID}) })
 		}
 		if canContinueFork(task.Row()) {
 			label(m, "menuFork", func() { continuechat.OpenFork(app, task.ID) })
