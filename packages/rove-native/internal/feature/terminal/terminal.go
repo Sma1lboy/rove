@@ -196,7 +196,7 @@ func (p *pane) centerError(app *state.App) {
 func (p *pane) searchBar(app *state.App) {
 	ui.Show(p.SearchOpen.Get, func() {
 		ui.Row().Style(
-			s.Position(s.Absolute), s.Right(10), s.Top(10), s.Gap(4), s.Align(s.Center),
+			s.Position(s.Absolute), s.Right(10), s.Top(44), s.Gap(4), s.Align(s.Center),
 			s.Padding(4, 8), s.Radius(10), s.BorderWidth(1),
 			s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
 			s.Background(func() s.Color { return app.Palette.Get().Menu }),

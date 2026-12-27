@@ -97,7 +97,7 @@ type manager struct {
 	mu        sync.Mutex
 	keys      func(ui.Modifiers, ui.Key) bool
 	focusFn   func(taskID, tabID, leafID string)
-	quoteFn   func(taskID, tabID, text string)
+	quoteFn   func(taskID, tabID, text string) bool
 	handoffFn func(taskID, tabID string)
 	panes     map[*pane]struct{}
 	parked    map[paneKey]*pane

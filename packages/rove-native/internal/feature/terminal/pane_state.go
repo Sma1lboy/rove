@@ -73,6 +73,16 @@ func (p *pane) showTabsFailed(msg string) {
 	p.Notice.Set(Notice{Kind: NoticeTabsFailed, Message: msg, Retry: true, Error: true})
 }
 
+func engineExited(tab Tab) bool {
+	if tab.Alive != nil && !*tab.Alive {
+		return false
+	}
+	dead := tab.Kind == "engine" && tab.Status != nil && tab.Status.Reason == "dead"
+	known := tab.EngineAlive != nil && !*tab.EngineAlive &&
+		tab.Exit != nil && tab.Exit.Failure != nil && tab.Exit.Failure.Cause != "unknown"
+	return dead || known
+}
+
 func (p *pane) applyTab(tab Tab) {
 	mainLeaf := p.leaf == ""
 	p.TabKind.Set(tab.Kind)
@@ -95,7 +105,7 @@ func (p *pane) applyTab(tab Tab) {
 	}
 	p.RateLimited.Set(rate)
 	if mainLeaf {
-		p.EngineExited.Set(tab.Kind == "engine" && tab.EngineAlive != nil && !*tab.EngineAlive)
+		p.EngineExited.Set(engineExited(tab))
 	}
 	if !mainLeaf && !tab.HasLeaf(p.leaf) {
 		p.teardownTerm()
