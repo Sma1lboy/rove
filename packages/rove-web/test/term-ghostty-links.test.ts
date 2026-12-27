@@ -64,7 +64,7 @@ function onScreen(text: string) {
     () => false,
   )
   const mouse = (type: string) => Object.assign(new Event(type), { clientX: 105, clientY: 10, button: 0, buttons: 0 })
-  return { el, links, opened, mouse }
+  return { el, links, opened, mouse, element }
 }
 
 describe("term-ghostty-links", () => {
@@ -113,6 +113,40 @@ describe("term-ghostty-links", () => {
     await Bun.sleep(0)
     links.invalidate()
     el.dispatchEvent(mouse("click"))
+
+    expect(opened).toEqual(["https://example.com/pr"])
+    links.dispose()
+  })
+
+  test("a tapped link does not stay underlined, whether or not the terminal was read before the tap", async () => {
+    const { el, links, opened, mouse, element } = onScreen("see https://example.com/pr now")
+    const tap = async () => {
+      el.dispatchEvent(Object.assign(mouse("pointerdown"), { pointerType: "touch" }))
+      el.dispatchEvent(mouse("mousemove"))
+      el.dispatchEvent(mouse("click"))
+      await Bun.sleep(0)
+    }
+
+    await tap()
+    expect(opened).toHaveLength(1)
+    expect(element.style.cursor).toBe("")
+    await tap()
+    expect(opened).toHaveLength(2)
+    expect(element.style.cursor).toBe("")
+    links.invalidate()
+    await Bun.sleep(0)
+    expect(element.style.cursor).toBe("")
+    links.dispose()
+  })
+
+  test("a click that comes before the link was recognised opens the link that was clicked", async () => {
+    const { el, links, opened, mouse } = onScreen("see https://example.com/pr now")
+
+    el.dispatchEvent(mouse("mousemove"))
+    el.dispatchEvent(mouse("pointerdown"))
+    el.dispatchEvent(mouse("click"))
+    el.dispatchEvent(Object.assign(mouse("mousemove"), { clientX: 15 }))
+    await Bun.sleep(0)
 
     expect(opened).toEqual(["https://example.com/pr"])
     links.dispose()
