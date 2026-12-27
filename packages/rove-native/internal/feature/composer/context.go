@@ -273,13 +273,10 @@ func contextChip(app *state.App, h feature.ComposerHandle) {
 					drawContextRing(p, r, app, sc.contextSig.Peek())
 				})
 		})
-		ui.Effect(func() {
-			sc.contextSig.Get()
-			ui.AfterFrame(func() {
-				if ring.Valid() {
-					ring.Repaint()
-				}
-			})
+		ui.Watch(sc.contextSig.Get, func(_, _ *contextMeter) {
+			if ring.Valid() {
+				ring.Repaint()
+			}
 		})
 		ui.PopoverBase(btn, sc.contextOpen, func(panel ui.Element) {
 			popoverPanel(app, panel)
