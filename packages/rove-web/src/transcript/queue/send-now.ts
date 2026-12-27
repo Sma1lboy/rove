@@ -1,0 +1,79 @@
+import { chatsAsBot } from "../../bots/bots.ts"
+import { t } from "../../i18n/index.ts"
+import { rowOf } from "../../lib/every-row.ts"
+import type { AppModel } from "../../model.ts"
+import { toast } from "../../ui.ts"
+import { headlessLive, liveKey } from "../headless-live.ts"
+import { type SendReply, deliver, edit, nextUnsentId, outbox, pending, sendError, stops } from "../outbox-store.ts"
+
+const turnSince = (model: AppModel, taskId: string, tabId: string): number | undefined => {
+  const status = rowOf(model, taskId)?.tabStatus?.[tabId]
+  return status?.kind === "running" ? status.since : undefined
+}
+
+export async function sendNow(
+  model: AppModel,
+  taskId: string,
+  tabId: string,
+  id: number,
+  justSent = false,
+): Promise<void> {
+  const key = liveKey(taskId, tabId)
+  const turn = turnSince(model, taskId, tabId)
+  const mark = (sending: boolean) =>
+    edit(key, (items) => items.map((item) => (item.id === id ? { ...item, sending } : item)))
+  mark(true)
+  try {
+    const send = pending.get(id)
+    const result = send ? await send : null
+    if (result && !result.delivered) return
+    const item = outbox.get()[key]?.find((one) => one.id === id && !one.failed)
+    const followUp = item?.followUp ?? result?.followUp
+    if (followUp) {
+      const reply = await model.client.request<{ sending?: boolean; reason?: string }>("tab.interrupt", {
+        taskId,
+        tabId,
+        followUp,
+      })
+      if (reply?.sending === false && !justSent)
+        throw new Error(t(reply.reason === "sending" ? "chatbar.queuePasting" : "chatbar.queueGone"))
+    } else if (item && turnSince(model, taskId, tabId) === turn)
+      await model.client.request("tab.interrupt", { taskId, tabId })
+  } catch (err) {
+    mark(false)
+    throw err
+  }
+}
+
+const QUEUES_ITSELF = "claude"
+
+export function deliverNow(
+  model: AppModel,
+  taskId: string,
+  tabId: string,
+  prompt: string,
+  ask?: string,
+): Promise<SendReply> {
+  const key = liveKey(taskId, tabId)
+  const live = headlessLive.get()[key]
+  const turn = turnSince(model, taskId, tabId)
+  if ((!live?.working && turn === undefined) || live?.ask || stops.get()[key] !== undefined)
+    return deliver(model, taskId, tabId, prompt, false, { ask })
+  const row = rowOf(model, taskId)
+  const id = nextUnsentId()
+  const direct = chatsAsBot(row) || (row?.engine?.protocol ?? row?.engine?.id) === QUEUES_ITSELF
+  const sent = deliver(model, taskId, tabId, prompt, true, { again: id, ask, hold: !direct })
+  const now = direct
+    ? sendNow(model, taskId, tabId, id, true)
+    : sent.then(async ({ queued }) => {
+        if (queued && turnSince(model, taskId, tabId) === turn)
+          await model.client.request("tab.interrupt", { taskId, tabId })
+      })
+  now.catch((err) =>
+    sent.then(
+      () => toast(sendError(err), "error"),
+      () => {},
+    ),
+  )
+  return sent
+}

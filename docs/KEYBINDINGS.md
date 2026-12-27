@@ -59,6 +59,8 @@ Tap `ctrl+a`, then press the second key within 5 seconds. Press `esc` to cancel.
 
 When the **DAEMON OUT OF DATE** banner shows, `ctrl+a` `r` restarts the daemon and relaunches the TUI (live sessions survive).
 
+**PROPOSED** In the message box of a web chat, `alt+enter` (`⌥ Enter` on macOS) stops the running turn and sends the message now. The other keys of that box are in [Chat view](WEB-CHAT.md#the-message-box).
+
 ## Hold ctrl to reveal follow-up keys
 
 Hold Ctrl (Command on macOS Desktop) for 400 ms to display available direct shortcuts for the current focus. Release or press any key to close it. Requires a terminal supporting the kitty keyboard protocol ([Troubleshooting](./TROUBLESHOOTING-TERMINAL.md#holding-ctrl-does-not-open-the-direct-shortcut-guide)).

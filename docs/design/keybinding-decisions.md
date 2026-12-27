@@ -1260,3 +1260,9 @@ Use the same Return behavior as the message composer. Enter sends a ready draft 
 - Permission cards and space button cards are never skipped by `esc`. In the Inbox `esc` still folds the open row, and the card's × skips it there.
 - The TUI gets no key: its question dialog has a Skip row under the options.
 - Waiting on owner sign-off.
+
+## `alt+enter` stops the turn and sends in chat (2026-12-26, PROPOSED)
+
+- **`alt+enter` (`⌥ Enter` on macOS) in a chat's message box sends the message and stops the running turn, so it is read at once.** Asked for by the owner on 2026-12-26. It does what **Send now** on a waiting message does, without waiting for the row.
+- With nothing running it is a plain send. With a question or permission card open it sends as `enter` does and stops nothing. With the `@` or `/` menu open it picks, as `enter` does.
+- `enter` and `cmd+enter` / `ctrl+enter` keep their meaning. The box under a terminal view and group chats do not take it.

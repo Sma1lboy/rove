@@ -21,12 +21,12 @@ import {
   outbox,
   pending,
   sendError,
-  sendNow,
   since,
   tip,
   unanswered,
 } from "./outbox-store.ts"
 import { cancelFollowUp, followUpKey, sendFollowUpNow } from "./queue/follow-ups.ts"
+import { sendNow } from "./queue/send-now.ts"
 import { RefText } from "./refs/ref-text.tsx"
 import { refsAsText } from "./refs/session-refs.ts"
 import { type Entry, splitImageRefs } from "./transcript-data.ts"
@@ -43,7 +43,6 @@ export {
   outbox,
   queueRead,
   sendError,
-  sendNow,
   useWaking,
 } from "./outbox-store.ts"
 

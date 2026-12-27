@@ -22,6 +22,7 @@ Attached files stay in the box while they upload, with progress on the thumbnail
 |---|---|
 | `Shift Enter` | Start a new line |
 | `⌘ Enter` or `Ctrl Enter` | Hold the message until this turn ends |
+| `⌥ Enter` or `Alt Enter` | Stop this turn and send the message now. With nothing running, it is a plain send |
 | `/` first | Pick one of the engine's commands |
 | `@` | Mention a file or another session. In a bot's chat, also a bot or a bot conversation |
 
