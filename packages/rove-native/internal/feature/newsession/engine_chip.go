@@ -91,6 +91,9 @@ func engineChip(app *state.App, ns *session) {
 		}
 		engine := findEngine(rows, engineID)
 		if engine == nil && engineID == "" {
+			if !ns.loadedEngines.Get() {
+				return ""
+			}
 			return i18n.T("newsession.choose")
 		}
 		set := ns.engineSetOf(engineID)
@@ -103,7 +106,7 @@ func engineChip(app *state.App, ns *session) {
 	var anchor ui.Element
 	anchor = chipButton(app, "newsession-engine-chip", label, func() string {
 		return i18n.T("newsession.enginePickTitle") + ": " + label()
-	}, active, func() { open.Set(!open.Peek()) }, func() {
+	}, active, menuToggle(open), func() {
 		ui.Dynamic(func() {
 			rows, _, engineID, _, shellOn, _, _ := engineMenuContext(ns)
 			if !shellOn {
@@ -124,9 +127,9 @@ func engineChip(app *state.App, ns *session) {
 		)
 	})
 	ui.PopoverBase(anchor, open, func(panel ui.Element) {
-		panel.Style(popoverStyle(app, 344))
+		panel.Style(popoverStyle(app, 346))
 		engineMenu(app, ns, func() { open.Set(false) })
-	}, ui.Placement{Side: ui.SideTop, Align: s.End, Offset: 8})
+	}, ui.Placement{Side: ui.SideTop, Align: s.End, Offset: 4})
 }
 
 func (ns *session) pickEngineMenu(id string) {

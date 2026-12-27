@@ -13,6 +13,7 @@ import (
 )
 
 func (s *session) resync() {
+	go s.loadEngines()
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	var machinesReply struct {
 		Machines  []machineRow `json:"machines"`
@@ -35,7 +36,6 @@ func (s *session) resync() {
 		s.engProbed = map[string]bool{}
 		s.syncGen.Set(s.syncGen.Peek() + 1)
 	})
-	s.loadEngines()
 	s.loadRepos()
 	s.loadHome()
 	s.loadGithub()
@@ -52,8 +52,20 @@ func (s *session) loadEngines() {
 		log.Printf("[rove-native] engines.list: %v", err)
 		return
 	}
-	for i := range reply.Engines {
-		e := &reply.Engines[i]
+	prepareEngines(reply.Engines)
+	s.dispatch(func() {
+		s.engines.Set(reply.Engines)
+		s.loadedEngines.Set(true)
+		if s.preferred.Peek() == "" && reply.Preferred != "" {
+			s.preferred.Set(reply.Preferred)
+		}
+		s.markDirty()
+	})
+}
+
+func prepareEngines(rows []engineRow) {
+	for i := range rows {
+		e := &rows[i]
 		if e.Name == "" {
 			e.Name = e.ID
 		}
@@ -62,13 +74,6 @@ func (s *session) loadEngines() {
 			e.SVG, e.Img = icon.SVG, icon.Img
 		}
 	}
-	s.dispatch(func() {
-		s.engines.Set(reply.Engines)
-		s.loadedEngines.Set(true)
-		if s.preferred.Peek() == "" && reply.Preferred != "" {
-			s.preferred.Set(reply.Preferred)
-		}
-	})
 }
 
 func (s *session) loadRepos() {

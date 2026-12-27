@@ -129,7 +129,7 @@ func machineChip(app *state.App, ns *session) {
 	var anchor ui.Element
 	anchor = chipButton(app, "newsession-machine-chip", name, func() string {
 		return i18n.T("newsession.machine")
-	}, active, func() { open.Set(!open.Peek()) }, func() {
+	}, active, menuToggle(open), func() {
 		icon("device-desktop").Style(
 			s.Width(14), s.Height(14),
 			s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
@@ -232,7 +232,7 @@ func agentPlaceChip(app *state.App, ns *session) {
 	var anchor ui.Element
 	anchor = chipButton(app, "newsession-agent-place-chip", label, func() string {
 		return i18n.T("newsession.agentPlace")
-	}, active, func() { open.Set(!open.Peek()) }, func() {
+	}, active, menuToggle(open), func() {
 		iconName := "device-laptop"
 		if ns.engineThere.Get() {
 			iconName = "cloud-computing"
@@ -309,7 +309,7 @@ func moreChip(app *state.App, ns *session) {
 	var anchor ui.Element
 	anchor = chipButton(app, "newsession-more", func() string { return i18n.T("newsession.more") },
 		func() string { return i18n.T("newsession.more") },
-		active, func() { open.Set(!open.Peek()) }, func() {
+		active, menuToggle(open), func() {
 			icon("dots").Style(
 				s.Width(15), s.Height(15),
 				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
@@ -390,7 +390,7 @@ func advancedRow(app *state.App, ns *session) {
 		open := ns.advanced.Get()
 		canSchedule := ns.machine.Get() == "" && !ns.ungrouped.Get() && !ns.shellOn.Get() &&
 			!(ns.compareOn.Get() && ns.compareAvailable())
-		ui.Row().Style(s.Width(s.Fill), s.Gap(4), s.Align(s.Center), s.Wrap(true)).Children(func() {
+		ui.Row().Style(s.Width(s.Fill), s.MinHeight(32), s.Gap(4), s.Align(s.Start), s.Wrap(true)).Children(func() {
 			label := func() string { return i18n.T("newsession.advanced") }
 			btn := chipButton(app, "newsession-advanced", label, label, func() bool { return open },
 				func() { ns.advanced.Set(!ns.advanced.Peek()) }, func() {

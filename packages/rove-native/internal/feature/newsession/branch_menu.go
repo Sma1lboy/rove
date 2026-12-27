@@ -17,7 +17,7 @@ func branchPickerChip(app *state.App, ns *session, key, label string, branches [
 	var anchor ui.Element
 	anchor = chipButton(app, key, func() string { return label },
 		func() string { return i18n.T("newsession.branch") },
-		func() bool { return open.Get() }, func() { open.Set(!open.Peek()) }, func() {
+		func() bool { return open.Get() }, menuToggle(open), func() {
 			ui.Text(label).Style(chipTextStyle(app, func() bool { return open.Get() }), s.MaxWidth(220))
 		})
 	ui.PopoverBase(anchor, open, func(panel ui.Element) {
@@ -97,7 +97,7 @@ func branchesMenuChip(app *state.App, ns *session, repos []string) {
 	anchor = chipButton(app, "newsession-branch", func() string {
 		return i18n.T("newsession.branches")
 	}, func() string { return i18n.T("newsession.branches") },
-		func() bool { return open.Get() }, func() { open.Set(!open.Peek()) }, func() {
+		func() bool { return open.Get() }, menuToggle(open), func() {
 			ui.Text(func() string { return i18n.T("newsession.branches") }).Style(
 				s.FontSize(kit.Type(app).Meta),
 				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
@@ -269,7 +269,7 @@ func remoteBranchChips(app *state.App, ns *session, machine string, sandbox bool
 	var anchor ui.Element
 	anchor = chipButton(app, "newsession-branch", func() string { return label },
 		func() string { return i18n.T("newsession.branch") },
-		func() bool { return open.Get() }, func() { open.Set(!open.Peek()) }, func() {
+		func() bool { return open.Get() }, menuToggle(open), func() {
 			ui.Text(func() string {
 				if remoteBase == "" {
 					return i18n.T("newsession.branch")
