@@ -56,8 +56,6 @@ func (s *composerState) selectSession(id, tabRaw string) {
 	s.contextOpen.Set(false)
 	s.modeOpen.Set(false)
 	s.modeCursor.Set(0)
-	s.contextRun.Add(1)
-	s.contextSig.Set(nil)
 	s.modeWant.Set("")
 	s.modeWantSeq++
 	s.liveSig.Set(liveInfo{})
@@ -79,7 +77,6 @@ func (s *composerState) selectSession(id, tabRaw string) {
 	}
 	s.fetchModel(id)
 	s.fetchQueue(id)
-	s.fetchContext(id)
 	s.subscribeLive(id)
 	s.refresh()
 	s.lastDraft = s.draftPeek()
@@ -104,7 +101,6 @@ func (s *composerState) onOpen() {
 	s.fetchEngines()
 	s.fetchModel(id)
 	s.fetchQueue(id)
-	s.fetchContext(id)
 	s.subscribeLive(id)
 	s.refresh()
 }

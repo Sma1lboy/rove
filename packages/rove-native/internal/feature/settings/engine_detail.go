@@ -31,7 +31,7 @@ func inlineEdit(app *state.App, es *engineState, placeholderKey, labelKey string
 				return false
 			})
 			input.Key("engine-edit-input").AutoFocus()
-			input.Style(s.Of(inputStyle(app), s.Grow(1), s.MinWidth(0), s.Width(0)))
+			input.Style(s.Of(kit.Input(app), s.Grow(1), s.MinWidth(0), s.Width(0)))
 			if mono {
 				input.Style(s.Font(theme.MonoFont))
 			}

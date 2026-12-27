@@ -17,7 +17,6 @@ import (
 	"rove-native/internal/feature"
 	"rove-native/internal/icons"
 	"rove-native/internal/kit"
-	"rove-native/internal/meter"
 	"rove-native/internal/state"
 )
 
@@ -147,9 +146,7 @@ type composerState struct {
 	stopWait     time.Duration
 	stopSeq      int
 
-	contextSig  *ui.Signal[*meter.Meter]
 	contextOpen *ui.Signal[bool]
-	contextRun  atomic.Uint64
 
 	modeOpen      *ui.Signal[bool]
 	modeCursor    *ui.Signal[int]
@@ -235,7 +232,6 @@ func newState(app *state.App) *composerState {
 		uploads:       map[string]*upload{},
 		stopping:      ui.NewSignal(false),
 		stopWait:      5 * time.Second,
-		contextSig:    ui.NewSignal[*meter.Meter](nil),
 		contextOpen:   ui.NewSignal(false),
 		modeOpen:      ui.NewSignal(false),
 		modeCursor:    ui.NewSignal(0),
@@ -349,7 +345,6 @@ func (s *composerState) bind(h feature.ComposerHandle) {
 		s.reconcileStopping()
 		if id := s.app.Selected.Peek(); id != "" {
 			s.fetchQueue(id)
-			s.fetchContext(id)
 		}
 	}, nil)
 }

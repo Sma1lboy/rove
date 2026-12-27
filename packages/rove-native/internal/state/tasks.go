@@ -96,6 +96,7 @@ type Task struct {
 	Machine          *Machine             `json:"machine"`
 	BaseRef          string               `json:"baseRef"`
 	SharesWorkspace  string               `json:"sharesWorkspaceOf"`
+	Workspace        string               `json:"workspace"`
 	GroupID          string               `json:"groupId"`
 	GroupTitle       string               `json:"groupTitle"`
 	Kept             bool                 `json:"kept"`
@@ -129,7 +130,7 @@ func (t Task) Row() bridge.TaskRow {
 		eng = &bridge.Engine{ID: t.Engine.ID, Name: t.Engine.Name, Protocol: t.Engine.Protocol}
 	}
 	return bridge.TaskRow{
-		ID: t.ID, Title: t.Title, Label: t.Label, Branch: t.Branch, Repo: t.Repo, RepoID: t.RepoID,
+		ID: t.ID, Title: t.Title, Label: t.Label, Branch: t.Branch, Repo: t.Repo, RepoID: t.RepoID, Workspace: t.Workspace,
 		Kind: t.Kind, Status: t.Status, Group: t.Group, Rank: t.Rank, Order: t.Order,
 		Pinned: t.Pinned, InboxBot: t.InboxBot, Routine: t.Routine, Archived: t.Archived,
 		NoProject: t.NoProject, Activity: t.Activity, RowStatus: rs, Engine: eng,

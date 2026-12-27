@@ -133,6 +133,7 @@ type TaskRow struct {
 	Routine         bool         `json:"routine"`
 	Archived        bool         `json:"archived"`
 	WorktreeRemoved bool         `json:"worktreeRemoved"`
+	Workspace       string       `json:"workspace"`
 	NoProject       bool         `json:"noProject"`
 	Activity        *Activity    `json:"activity"`
 	RowStatus       *RowStatus   `json:"rowStatus"`
