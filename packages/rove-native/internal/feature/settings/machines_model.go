@@ -227,6 +227,9 @@ func (m *machinesModel) workFor(alias string) *machineWork {
 func (m *machinesModel) show() {
 	m.load.visit()
 	m.hosts.visit()
+	if m.add.view.Peek().added() {
+		m.address.Set("")
+	}
 	m.add.clear()
 	m.adding.Set(m.address.Peek() != "" || m.add.view.Peek().active())
 	if !m.sandboxBusy.Peek() {
@@ -387,7 +390,7 @@ func (m *machinesModel) remove(w *machineWork, name string) {
 		if out.ToldHost != nil && !*out.ToldHost {
 			key = "machines.removedUntold"
 		}
-		kit.Toast(m.ctx, "error", tfp(key, "machine", name))
+		kit.Toast(m.ctx, "", tfp(key, "machine", name))
 		w.stopManaging()
 		delete(m.work, w.alias)
 		m.load.reload()

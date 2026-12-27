@@ -94,7 +94,7 @@ func (st *signInState) set(mode, password string) {
 		st.asking.Set(false)
 		st.password.Set("")
 		if reply.Token != "" {
-			kit.ToastSticky(st.m.ctx, "about-reopen", i18n.Peek("settings.about.reopen"))
+			st.m.app.Client.SetToken(reply.Token)
 		}
 	})
 }

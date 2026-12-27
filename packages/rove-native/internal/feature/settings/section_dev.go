@@ -82,7 +82,7 @@ func devView(app *state.App, m *model) {
 			})
 			ui.Show(ds.askRestart.Get, func() {
 				ui.Column().Style(s.Width(s.Fill), s.Padding(0, 14, 12, 14)).Children(func() {
-					pageConfirm(app, "dev-restart", nil, tr("settings.dev.restartBody"), tr("settings.dev.restartAction"), false, ds.busy.Get, func() { ds.askRestart.Set(false) }, func() {
+					pageConfirm(app, "dev-restart", tr("settings.dev.restartTitle"), tr("settings.dev.restartBody"), tr("settings.dev.restartAction"), false, ds.busy.Get, func() { ds.askRestart.Set(false) }, func() {
 						ds.run(m, "daemon.restart", ds.askRestart, func() { kit.Toast(m.ctx, "", i18n.Peek("settings.dev.restartDone")) })
 					})
 				})
@@ -97,7 +97,7 @@ func devView(app *state.App, m *model) {
 			})
 			ui.Show(ds.askReset.Get, func() {
 				ui.Column().Style(s.Width(s.Fill), s.Padding(0, 14, 12, 14)).Children(func() {
-					pageConfirm(app, "dev-reset", nil, tr("settings.dev.resetBody"), tr("settings.dev.resetAction"), true, ds.busy.Get, func() { ds.askReset.Set(false) }, func() {
+					pageConfirm(app, "dev-reset", tr("settings.dev.resetTitle"), tr("settings.dev.resetBody"), tr("settings.dev.resetAction"), true, ds.busy.Get, func() { ds.askReset.Set(false) }, func() {
 						ds.run(m, "dev.reset", ds.askReset, func() {
 							kit.Toast(m.ctx, "", i18n.Peek("settings.dev.resetDone"))
 							go m.reload()

@@ -20,7 +20,7 @@ var pulse = sync.OnceValue(func() *audio.Sound {
 	return sound
 })
 
-func chime(volume float64) {
+func Chime(volume float64) {
 	if sound := pulse(); sound != nil {
 		sound.NewPlayer().SetVolume(min(1, max(0, volume))).Play()
 	}

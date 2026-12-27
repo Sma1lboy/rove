@@ -7,6 +7,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"rove-native/internal/desktop"
 	"rove-native/internal/state"
 )
 
@@ -55,6 +56,9 @@ func notificationsView(app *state.App, m *model) {
 					return fmt.Sprintf("%d%%", int(math.Round(n*100)))
 				}, func(v string) any {
 					n, _ := strconv.ParseFloat(v, 64)
+					if m.peek().boolv("sound", true) {
+						desktop.Chime(n)
+					}
 					return n
 				})
 		},
