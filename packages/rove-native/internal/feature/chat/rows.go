@@ -7,7 +7,6 @@ import (
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
-	"github.com/egoist/mygo/ui/markdown"
 
 	"rove-native/internal/i18n"
 	"rove-native/internal/kit"
@@ -73,7 +72,7 @@ func entryRow(app *state.App, m *Model, e *Entry) {
 				}),
 			).Children(func() {
 				if !bot {
-					markdown.Stream(e.Text, e.Done, &m.userMD)
+					m.rich.User(e.Text, e.Done)
 					return
 				}
 				ui.Text(e.Text).Selectable().Style(
@@ -87,7 +86,7 @@ func entryRow(app *state.App, m *Model, e *Entry) {
 				ui.Show(func() bool { return e.Text.Get() != "" }, func() {
 					ui.Show(func() bool { return selectedChatsAsBot(app) }, func() { bubble(true) }, func() { bubble(false) })
 				}, func() {})
-				attachmentPreviews(app, m, e, true)
+				m.rich.Attachments(m.turnFor(e).TaskID, e.Attachments, true)
 				ui.Show(func() bool { return e.Unsent.Get().Pending }, func() {
 					dotsView(app, "chat-sending:"+e.Key, func() string { return i18n.T("chat.sendingDots") })
 				}, func() {})
@@ -120,8 +119,8 @@ func entryRow(app *state.App, m *Model, e *Entry) {
 		focused := ui.NewSignal(false)
 		ui.Column().Style(s.Width(s.Fill), s.Position(s.Relative)).OnHover(hovered.Set).Children(func() {
 			ui.Column().Style(s.Width(s.Fill), s.Gap(4)).Children(func() {
-				markdown.Stream(e.Text, e.Done, &m.md)
-				attachmentPreviews(app, m, e, false)
+				m.rich.Reply(m.turnFor(e), e.Text, e.Done)
+				m.rich.Attachments(m.turnFor(e).TaskID, e.Attachments, false)
 				toolsSection(app, m, e)
 			})
 			entryActions(app, m, e, hovered, focused)

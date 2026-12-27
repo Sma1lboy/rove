@@ -38,20 +38,44 @@ func nameFromPath(path string) string {
 }
 
 func (m *Model) canActNow(taskID, name string) bool {
-	e := m.docs[m.docKey(taskID, name)]
-	if e == nil {
-		return true
-	}
-	st := e.td.State.Peek()
-	if st.Phase == textdoc.PhaseReady && st.Conflict != nil {
-		m.notify(trPeek("docs.settleFirst"))
-		return false
-	}
-	if e.td.Unsaved() {
-		m.notify(trPeek("docs.openFirst"))
-		return false
+	for _, id := range m.sameProject(taskID) {
+		key := m.docKey(id, name)
+		e := m.docs[key]
+		var st textdoc.State
+		if e != nil {
+			st = e.td.State.Peek()
+		}
+		why := ""
+		switch {
+		case st.Phase == textdoc.PhaseReady && st.Conflict != nil:
+			why = "docs.settleFirst"
+		case st.Phase == textdoc.PhaseReady && e.td.Unsaved():
+			why = "docs.openFirst"
+		case (e == nil || st.Phase != textdoc.PhaseReady) && m.drafts.Has("doc:"+key):
+			why = "docs.openFirst"
+		}
+		if why != "" {
+			m.notify(trPeek(why))
+			return false
+		}
 	}
 	return true
+}
+
+func (m *Model) sameProject(taskID string) []string {
+	ids := []string{taskID}
+	rows := m.app.Tasks.Peek()
+	for _, own := range rows {
+		if own.ID != taskID || own.RepoID == "" {
+			continue
+		}
+		for _, row := range rows {
+			if row.ID != taskID && row.RepoID == own.RepoID {
+				ids = append(ids, row.ID)
+			}
+		}
+	}
+	return ids
 }
 
 func (m *Model) openNewDialog(taskID string) {
@@ -111,12 +135,13 @@ func (m *Model) followRename(taskID, from, to string) {
 	}
 	oldKey := m.docKey(taskID, from)
 	e := m.docs[oldKey]
-	m.drafts.Move("doc:"+oldKey, "doc:"+m.docKey(taskID, to))
 	m.notes.move(oldKey, m.docKey(taskID, to))
 	if e != nil {
+		e.td.HandOver()
 		e.td.SetVisible(false)
 		delete(m.docs, oldKey)
 	}
+	m.drafts.Move("doc:"+oldKey, "doc:"+m.docKey(taskID, to))
 	if m.active[taskID] == from {
 		m.active[taskID] = to
 		m.activeTitle.Set(to)
@@ -222,43 +247,30 @@ func (m *Model) copyText(text string, name string) {
 	m.notify(fill(trPeek("docs.copied"), "name", name))
 }
 
-func (m *Model) addToMessage(taskID, text string, inline bool) {
-	if r := m.registry; r != nil && r.InsertComposerFor(taskID, text, inline) {
-		if inline {
-			m.notify(trPeek("docs.quoted"))
-		}
-		return
-	}
-	tabID := firstEngineTab(m.app, taskID)
-	go func() {
-		var reply struct {
-			Delivered bool `json:"delivered"`
-			Queued    bool `json:"queued"`
-		}
-		err := kit.Call(m.app, callTimeout, "tab.send", map[string]any{"taskId": taskID, "tabId": tabID, "prompt": text, "aside": true}, &reply)
-		m.app.Post(func() {
-			if err != nil {
-				m.fail(err)
-				return
-			}
-			if !reply.Delivered && !reply.Queued {
-				m.notify(trPeek("docs.noInput"))
-				return
-			}
-			m.notify(trPeek("docs.quoted"))
-		})
-	}()
+func (m *Model) restoreVersion(e *docEntry, version DocVersion, undoing bool) {
+	e.td.Settle(func() { m.putBack(e, version, undoing) })
 }
 
-func (m *Model) restoreVersion(e *docEntry, version DocVersion, undoing bool) {
+func (m *Model) putBack(e *docEntry, version DocVersion, undoing bool) {
 	st := e.td.State.Peek()
-	if st.Conflict != nil {
-		m.notify(trPeek("docs.settleFirst"))
+	why := ""
+	switch {
+	case st.Conflict != nil:
+		why = trPeek("docs.settleFirst")
+	case !e.td.Unsaved():
+	case st.Error != "":
+		why = fill(trPeek("editor.notSaved"), "error", st.Error)
+	case st.Held:
+		why = trPeek("editor.held")
+	default:
+		why = trPeek("docs.openFirst")
+	}
+	if why != "" {
+		m.notify(why)
 		return
 	}
-	if e.td.Unsaved() {
-		e.td.SaveNow()
-		m.notify(trPeek("docs.openFirst"))
+	done, ok := m.once("restore:" + e.key)
+	if !ok {
 		return
 	}
 	args := map[string]any{"taskId": e.taskID, "name": e.name, "version": version.ID}
@@ -269,6 +281,7 @@ func (m *Model) restoreVersion(e *docEntry, version DocVersion, undoing bool) {
 		var reply RestoredText
 		err := kit.Call(m.app, callTimeout, "doc.restoreVersion", args, &reply)
 		m.app.Post(func() {
+			done()
 			if err != nil {
 				m.fail(err)
 				return
@@ -310,11 +323,16 @@ func (m *Model) toggleFollow(e *docEntry, session DocSession) {
 	if session.Follow != nil {
 		on = !session.Follow.On
 	}
+	done, ok := m.once("follow:" + session.TaskID + "::" + session.TabID + "::" + e.name)
+	if !ok {
+		return
+	}
 	go func() {
 		err := kit.Call(m.app, callTimeout, "doc.follow", map[string]any{
 			"taskId": session.TaskID, "tabId": session.TabID, "name": e.name, "on": on,
 		}, nil)
 		m.app.Post(func() {
+			done()
 			if err != nil {
 				m.fail(err)
 				return
@@ -333,8 +351,21 @@ func (m *Model) followFor(e *docEntry, session DocSession, why string) {
 	}()
 }
 
+func (m *Model) once(key string) (done func(), ok bool) {
+	if m.inFlight[key] {
+		return nil, false
+	}
+	m.inFlight[key] = true
+	return func() { delete(m.inFlight, key) }, true
+}
+
 func (m *Model) tellFollower(e *docEntry, session DocSession) {
+	done, ok := m.once("tell:" + session.TaskID + "::" + session.TabID + "::" + e.name)
+	if !ok {
+		return
+	}
 	tellDoc(m.app, session.TaskID, session.TabID, e.name, func(reply ToldReply, err error) {
+		done()
 		if err != nil {
 			m.fail(err)
 			return

@@ -60,6 +60,11 @@ type Prefs struct {
 	TermCursorStyle     string
 	TermCursorBlink     bool
 	SessionWave         bool
+	Toast               bool
+	Sound               bool
+	SoundVolume         float64
+	CrossTask           bool
+	FinishedAlerts      bool
 }
 
 type PromptPush struct {
@@ -157,6 +162,7 @@ type App struct {
 	Page           *ui.Signal[string]
 	PageArg        *ui.Signal[string]
 	NewSessionSeed *ui.Signal[NewSessionSeed]
+	Continue       *ui.Signal[Continue]
 	Prompt         *ui.Signal[*PromptPush]
 	ConnectorFocus *ui.Signal[string]
 	ModFocus       *ui.Signal[string]
@@ -168,6 +174,9 @@ type App struct {
 	PaletteOpen    *ui.Signal[bool]
 	PaletteSurface *ui.Signal[string]
 	HelpOpen       *ui.Signal[bool]
+	InboxBot       *ui.Signal[string]
+	Visits         *ui.Signal[[]Visit]
+	visitsMu       sync.Mutex
 	Mods           *ui.Signal[map[string]bool]
 	HoldPlace      func()
 
@@ -237,12 +246,18 @@ func New(cfg bridge.Config, localeOverride string, initialPage ...string) *App {
 			TermCursorStyle:     defaultTermCursorStyle,
 			TermCursorBlink:     true,
 			SessionWave:         true,
+			Toast:               true,
+			Sound:               true,
+			SoundVolume:         defaultSoundVolume,
+			CrossTask:           true,
+			FinishedAlerts:      true,
 		}),
 		Palettes:       ui.NewSignal(pals),
 		Palette:        ui.NewSignal(pals.Dark),
 		Page:           ui.NewSignal(saved.Page),
 		PageArg:        ui.NewSignal(""),
 		NewSessionSeed: ui.NewSignal(NewSessionSeed{}),
+		Continue:       ui.NewSignal(Continue{}),
 		Prompt:         ui.NewSignal[*PromptPush](nil),
 		ConnectorFocus: ui.NewSignal(""),
 		ModFocus:       ui.NewSignal(""),
@@ -254,6 +269,8 @@ func New(cfg bridge.Config, localeOverride string, initialPage ...string) *App {
 		PaletteOpen:    ui.NewSignal(false),
 		PaletteSurface: ui.NewSignal(""),
 		HelpOpen:       ui.NewSignal(false),
+		InboxBot:       ui.NewSignal(""),
+		Visits:         ui.NewSignalFunc(loadVisits(stateDir), slices.Equal),
 		Mods:           ui.NewSignalFunc(map[string]bool{}, maps.Equal),
 		done:           make(chan struct{}),
 		retryBackoff:   []time.Duration{500 * time.Millisecond, time.Second, 2 * time.Second, 4 * time.Second, 8 * time.Second},
@@ -423,6 +440,7 @@ func (a *App) Select(id string) {
 		a.autoBlank = false
 		a.knownLive = liveTask(a.Tasks.Peek(), id)
 		a.Selected.Set(id)
+		a.recordVisit(id, "")
 	}
 	if id != "" {
 		a.Page.Set("")
@@ -452,6 +470,7 @@ func (a *App) SetBootTab(taskID, tabID string) {
 	}
 	a.bootTab = tabID
 	a.saveBoot()
+	a.recordVisit(taskID, tabID)
 }
 
 func (a *App) beginSync() {
@@ -778,6 +797,11 @@ func (a *App) fetchTabs(payload Payload) {
 			ids[gate.TaskID] = true
 		}
 	}
+	for _, task := range payload.Tasks {
+		if slices.ContainsFunc(a.Visits.Peek(), func(v Visit) bool { return v.TaskID == task.ID }) {
+			ids[task.ID] = true
+		}
+	}
 	if len(ids) == 0 {
 		return
 	}
@@ -839,6 +863,7 @@ const (
 	defaultSplitStyle        = "line"
 	defaultScrollbackRows    = 1000
 	defaultTermCursorStyle   = "block"
+	defaultSoundVolume       = 0.4
 )
 
 func prefFloat(raw map[string]json.RawMessage, key string, fallback float64) float64 {
@@ -958,6 +983,11 @@ func PrefsFrom(reply bridge.PrefsReply) Prefs {
 		TermCursorStyle:     prefChoice(reply.Prefs, "termCursorStyle", defaultTermCursorStyle, "block", "bar", "underline"),
 		TermCursorBlink:     prefBool(reply.Prefs, "termCursorBlink", true),
 		SessionWave:         prefBool(reply.Prefs, "sessionWave", true),
+		Toast:               prefBool(reply.Prefs, "toast", true),
+		Sound:               prefBool(reply.Prefs, "sound", true),
+		SoundVolume:         prefFloat(reply.Prefs, "soundVolume", defaultSoundVolume),
+		CrossTask:           prefBool(reply.Prefs, "crossTask", true),
+		FinishedAlerts:      prefBool(reply.Prefs, "finishedAlerts", true),
 	}
 }
 
@@ -976,16 +1006,18 @@ func (a *App) fetchPrefs() error {
 	a.Post(func() {
 		a.Palettes.Set(pals)
 		a.Prefs.Set(prefs)
-		a.applyLocale()
+		a.ApplyLocale()
 	})
 	return nil
 }
 
-func (a *App) applyLocale() {
-	loc := "zh"
-	if a.Locale != "" {
-		loc = a.Locale
+// ApplyLocale shows the language the settings name, unless one was forced at start.
+func (a *App) ApplyLocale() {
+	loc := a.Locale
+	if loc == "" {
+		loc = a.Prefs.Peek().Locale
 	}
+	loc = i18n.Normalize(loc)
 	i18n.Set(loc)
-	mygo.App.SetLocale(i18n.Normalize(loc))
+	mygo.App.SetLocale(loc)
 }

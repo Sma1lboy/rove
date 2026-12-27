@@ -8,6 +8,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/editorui"
+	"rove-native/internal/feature/workspace"
 	"rove-native/internal/icons"
 	"rove-native/internal/state"
 	"rove-native/internal/textdoc"
@@ -21,7 +22,7 @@ func sourceReason(text string) string {
 	bare := strings.ReplaceAll(text, "\r\n", "")
 	crlf := len(bare) != len(text)
 	cr, lf := strings.Contains(bare, "\r"), strings.Contains(bare, "\n")
-	if (crlf && lf) || (crlf && cr) || (lf && cr) {
+	if cr || (crlf && lf) {
 		return "lineEndings"
 	}
 	return ""
@@ -110,7 +111,7 @@ func (m *Model) modeMenu(app *state.App, e *docEntry) func(*ui.Menu) {
 
 // docMenu is a document's own actions, in the bar and on its row.
 func (m *Model) docMenu(menu *ui.Menu, taskID, name, path string) {
-	menu.Item(tr("docs.mention")).OnClick(func() { m.addToMessage(taskID, path+" ", true) })
+	menu.Item(tr("docs.mention")).OnClick(func() { m.addToMessage(taskID, path+" ", true, nil) })
 	menu.Item(tr("docs.copyPath")).OnClick(func() { m.copyText(path, name) })
 	menu.Separator()
 	menu.Item(tr("docs.share")).OnClick(func() { m.openShareDialog(taskID, name) })
@@ -219,10 +220,16 @@ func docPills(app *state.App, m *Model, e *docEntry, width float32) {
 func (m *Model) quoteSelection(e *docEntry) {
 	text, from, to, ok := selectedPassage(e)
 	if !ok {
-		m.addToMessage(e.taskID, e.path()+" ", true)
+		m.addToMessage(e.taskID, e.path()+" ", true, nil)
 		return
 	}
-	m.addToMessage(e.taskID, passageQuote(e.path(), text, from, to), false)
+	tab := workspace.CurrentTab(m.app, e.taskID)
+	engine, _ := workspace.EngineTab(m.app, m.registry, e.taskID)
+	m.addToMessage(e.taskID, passageQuote(e.path(), text, from, to), false, func() {
+		if tab != "" && tab == engine {
+			m.followFor(e, DocSession{TaskID: e.taskID, TabID: tab}, "quoted")
+		}
+	})
 }
 
 // path is where the document is on disk, once it was read.

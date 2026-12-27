@@ -1,8 +1,10 @@
 package files
 
-import "os"
-import "slices"
-import "strings"
+import (
+	"rove-native/internal/kit"
+	"slices"
+	"strings"
+)
 
 func (m *Model) ensureTree(s *session) {
 	if s.filesBusy || s.filesState == loadReady {
@@ -41,8 +43,9 @@ func (m *Model) loadTree(s *session, force bool) {
 		return nil
 	}, func(err error) {
 		s.filesBusy = false
+		s.filesGone = goneMessage(err)
 		if err != nil {
-			s.filesErr = errorText(err)
+			s.filesErr = kit.ErrorText(err)
 			if s.filesState != loadReady {
 				s.filesState = loadFailed
 			}
@@ -59,7 +62,7 @@ func (m *Model) loadTree(s *session, force bool) {
 			s.filesTrunc = reply.Truncated
 			s.filesKey = reply.ReplyKey
 			s.index = idx
-			if s.treeSel == "" || !slices.Contains(s.files, s.treeSel) {
+			if s.treeSel == "" || !treeHas(s, s.treeSel) {
 				s.treeSel = ""
 				if len(idx[""]) > 0 {
 					s.treeSel = idx[""][0].path
@@ -98,19 +101,16 @@ func (m *Model) clickTree(s *session, row treeRow) {
 }
 
 func (m *Model) openFile(s *session, p string) {
-	if s.opened == p && s.content != nil {
+	if c := s.content; s.opened == p && c != nil {
+		if c.errMsg != "" || c.refErr != "" || c.kind == contentError {
+			m.reloadContentNow(s)
+		}
 		return
 	}
-	if s.query.Peek() != "" {
-		s.query.Set("")
-	}
-	if s.content != nil {
-		m.keepFileDraft(s, s.content)
-		m.stopSaveTimer(s.content)
-	}
+	m.release(s, s.content)
 	s.opened = p
 	s.treeSel = p
-	rememberFile(s, p)
+	m.rememberFile(s, p)
 	for _, dir := range foldersAbove(p) {
 		s.expanded[dir] = true
 	}
@@ -127,25 +127,14 @@ func (m *Model) openFile(s *session, p string) {
 }
 
 func (m *Model) closeFile(s *session) {
-	if s.content != nil {
-		m.keepFileDraft(s, s.content)
-		m.stopSaveTimer(s.content)
-		if s.content.video != nil {
-			s.content.video.Close()
-			s.content.video = nil
-		}
-		if s.content.web != nil {
-			m.views.Destroy(s.content.web)
-			s.content.web = nil
-		}
-		if s.content.webDir != "" {
-			_ = os.RemoveAll(s.content.webDir)
-			s.content.webDir = ""
-		}
-	}
+	m.release(s, s.content)
 	s.opened = ""
 	s.content = nil
 	m.bump(s)
+}
+
+func treeHas(s *session, p string) bool {
+	return len(s.index[p]) > 0 || slices.Contains(s.files, p) || slices.Contains(s.files, p+"/")
 }
 
 func (m *Model) queryChanged(s *session, q string) {

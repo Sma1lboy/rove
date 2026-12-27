@@ -45,6 +45,7 @@ func (d *TextDoc) Edit(text string) {
 }
 
 func (d *TextDoc) saved(text, rev string) {
+	d.sent = nil
 	var enc string
 	s := d.peek()
 	if s.Conflict != nil && s.Conflict.Disk != nil {
@@ -71,8 +72,17 @@ func (d *TextDoc) saved(text, rev string) {
 
 func (d *TextDoc) SaveNow() { d.save() }
 
+func (d *TextDoc) Settle(fn func()) {
+	d.save()
+	if !d.writeBusy {
+		fn()
+		return
+	}
+	d.waiting = append(d.waiting, fn)
+}
+
 func (d *TextDoc) save() {
-	if d.writeBusy {
+	if d.writeBusy || d.handedOver {
 		return
 	}
 	s := d.peek()
@@ -82,42 +92,64 @@ func (d *TextDoc) save() {
 	d.stopTimer()
 	d.writeBusy = true
 	d.readSeq++
+	d.send(s.Text, revOf(s.Disk))
+}
+
+// send writes text over the file at revision base.
+func (d *TextDoc) send(text, base string) {
 	d.put(func(st *State) { st.Saving = true })
-	text := s.Text
-	sent := text
-	if d.markPrefix != "" && !strings.HasPrefix(sent, mark) {
-		sent = d.markPrefix + sent
-	}
-	base := ""
-	if s.Disk != nil {
-		base = s.Disk.Rev
+	before := d.sent
+	d.sent = &text
+	out := text
+	if d.markPrefix != "" && !strings.HasPrefix(out, mark) {
+		out = d.markPrefix + out
 	}
 	go func() {
-		reply, err := d.src.Write(sent, base)
-		d.post(func() {
-			d.applyWrite(reply, err, text, sent)
-		})
+		reply, err := d.src.Write(out, base)
+		d.post(func() { d.applyWrite(reply, err, text, before) })
 	}()
 }
 
-func (d *TextDoc) applyWrite(reply WriteReply, err error, text, sent string) {
+func (d *TextDoc) applyWrite(reply WriteReply, err error, text string, before *string) {
+	d.finishWrite(reply, err, text, before)
+	if undo := d.undoReload; undo != nil {
+		d.undoReload = nil
+		d.UndoReload(undo)
+	}
+	if !d.writeBusy {
+		waiting := d.waiting
+		d.waiting = nil
+		for _, fn := range waiting {
+			fn()
+		}
+	}
+}
+
+func (d *TextDoc) finishWrite(reply WriteReply, err error, text string, before *string) {
 	d.writeBusy = false
 	if err != nil {
+		if errors.Is(err, ErrRefused) {
+			d.sent = before
+		}
 		d.put(func(st *State) {
 			st.Saving = false
 			st.Error = err.Error()
 			st.Refused = errors.Is(err, ErrRefused)
 		})
 		d.keepDraft()
-		if !errors.Is(err, ErrRefused) || d.peek().Text == text {
+		if !errors.Is(err, ErrRefused) || d.peek().Text != text {
 			d.schedule(retryMs * time.Millisecond)
 		}
 		return
 	}
 	if reply.HasConflict {
+		d.sent = before
 		d.put(func(st *State) { st.Saving = false })
-		d.handleConflict(reply)
-		d.keepDraft()
+		kept := reply.Kept
+		if c := d.peek().Conflict; kept == "" && c != nil {
+			kept = c.Kept
+		}
+		d.meet(d.unmarked(reply.Conflict), before, kept)
 		return
 	}
 	wasText := d.peek().Text
@@ -133,23 +165,4 @@ func (d *TextDoc) applyWrite(reply WriteReply, err error, text, sent string) {
 	if changed {
 		d.schedule(0)
 	}
-	if d.undoReload != nil {
-		before := d.undoReload
-		d.undoReload = nil
-		d.undoReloadTo(before)
-	}
-}
-
-func (d *TextDoc) handleConflict(reply WriteReply) {
-	kept := reply.Kept
-	if kept == "" {
-		if cur := d.peek().Conflict; cur != nil {
-			kept = cur.Kept
-		}
-	}
-	d.put(func(st *State) {
-		st.Conflict = &Conflict{Disk: reply.Conflict, Kept: kept}
-		st.Error = ""
-		st.Refused = false
-	})
 }

@@ -3,468 +3,356 @@ package files
 import (
 	"encoding/json"
 	"fmt"
-	"sort"
+	"slices"
+	"strconv"
 	"strings"
-	"sync"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"rove-native/internal/bridge"
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
 
-type compareAttempt struct {
-	Task    bridge.TaskRow
-	Reply   string
-	Files   []diffFileRow
-	Diff    []string
-	More    int
-	Verdict string
-	Finding int
-	Current bool
-	Err     string
-}
-
-type compareVerdict struct {
-	Verdict  string `json:"verdict"`
-	Findings int    `json:"findings"`
-	Current  bool   `json:"current"`
-}
-
 func compareView(app *state.App, _ *feature.Registry) {
 	m := modelFor(app)
-	m.loadCompare(app)
-	ui.Watch(func() string {
-		return fmt.Sprintf("%s|%d", app.Selected.Get(), m.compareRev.Get())
-	}, func(_, _ string) { m.loadCompare(app) })
-	ui.DynamicOn(func() string {
-		return fmt.Sprintf("%s|%d", app.Selected.Get(), m.compareRev.Get())
-	}, func(_ string) {
-		compareBody(app, m)
+	app.Attach(ui.Current())
+	c := m.compareStore()
+	c.ctx, c.visible = ui.Current(), true
+	ui.OnCleanup(func() {
+		c.visible = false
+		if c.stopPoll != nil {
+			c.stopPoll()
+			c.stopPoll = nil
+		}
+		if c.ask != nil && !c.ask.busy {
+			c.ask = nil
+		}
+		c.askOpen.Set(false)
 	})
-}
-
-func (m *Model) loadCompare(app *state.App) {
-	cur, ok := app.SelectedTask()
-	if !ok {
-		return
+	signature := func() string {
+		tasks := app.Payload.Get().Tasks
+		group := compareGroupOf(tasks, app.PageArg.Get(), app.Selected.Get(), c.group)
+		rows, _ := json.Marshal(compareRound(tasks, group))
+		return group + string(rows)
 	}
-	tasks := app.Tasks.Peek()
-	group := cur.Group
-	var attempts []bridge.TaskRow
-	for _, t := range tasks {
-		if t.Archived || t.Deleting {
-			continue
-		}
-		if group != "" && t.Group == group {
-			attempts = append(attempts, t)
-		}
-	}
-	if group == "" || len(attempts) == 0 {
-		attempts = []bridge.TaskRow{cur}
-	}
-	sort.SliceStable(attempts, func(i, j int) bool {
-		a, b := attempts[i], attempts[j]
-		if a.Order != nil && b.Order != nil && *a.Order != *b.Order {
-			return *a.Order < *b.Order
-		}
-		if a.Rank != b.Rank {
-			return a.Rank > b.Rank
-		}
-		return a.CreatedAt < b.CreatedAt
+	m.compareSync()
+	m.compareSchedulePoll()
+	ui.Watch(signature, func(_, _ string) { m.compareSync() })
+	closePage := func() { app.Page.Set("") }
+	ui.Shortcut(0, ui.KeyEscape, closePage)
+	ui.Shortcut(0, ui.KeyQ, closePage)
+	ui.ScrollView().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Padding(16)).Children(func() {
+		ui.DynamicOn(func() string {
+			return fmt.Sprintf("%d|%s|%s", c.rev.Get(), i18n.T("files.compare.title"), signature())
+		}, func(string) {
+			compareBody(app, m)
+		})
 	})
-	sig := group
-	for _, t := range attempts {
-		sig += "|" + t.ID + ":" + t.UpdatedAt + ":" + t.Status
-	}
-	if sig == m.compareSig {
-		return
-	}
-	m.compareSig = sig
-	m.compareGroup = group
-	ids := make([]string, len(attempts))
-	for i, t := range attempts {
-		ids[i] = t.ID
-	}
-	out := make([]compareAttempt, len(attempts))
-	for i, t := range attempts {
-		out[i] = compareAttempt{Task: t}
-	}
-	m.dispatch(func() {
-		m.compareBusy = true
-		m.compareErr = ""
-		m.compareRev.Set(m.compareRev.Peek() + 1)
-	})
-	var verdicts map[string]compareVerdict
-	var unread []string
-	var vErr error
-	var wg sync.WaitGroup
-	verdictCh := make(chan error, 1)
-	go func() {
-		var vres struct {
-			Verdicts map[string]compareVerdict `json:"verdicts"`
-			Unread   []string                  `json:"unread"`
-		}
-		err := m.do("verify.verdicts", map[string]any{"taskIds": ids}, &vres)
-		if err == nil {
-			verdicts, unread = vres.Verdicts, vres.Unread
-		}
-		verdictCh <- err
-	}()
-	for i, t := range attempts {
-		i, t := i, t
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			var da diffFilesReply
-			if err := m.do("diff.files", map[string]any{"taskId": t.ID}, &da); err == nil {
-				out[i].Files = da.Files
-			}
-			var raw json.RawMessage
-			if err := m.do("output.read", map[string]any{"taskId": t.ID, "limit": 6}, &raw); err == nil {
-				out[i].Reply = outputExcerpt(raw)
-			}
-			var prev previewReply
-			if err := m.do("diff.file", map[string]any{"taskId": t.ID, "path": ".", "scope": "working"}, &prev); err == nil {
-				switch prev.Kind {
-				case "diff":
-					out[i].Diff, out[i].More = compareDiffLines(prev.Text, 120)
-				case "code":
-					out[i].Diff, out[i].More = compareDiffLines(prev.Text, 120)
-				}
-			}
-		}()
-	}
-	wg.Wait()
-	vErr = <-verdictCh
-	m.dispatch(func() {
-		if vErr != nil && len(verdicts) == 0 {
-			m.compareErr = errorText(vErr)
-		}
-		for i := range out {
-			if v, ok := verdicts[out[i].Task.ID]; ok {
-				out[i].Verdict = v.Verdict
-				out[i].Finding = v.Findings
-				out[i].Current = v.Current
-			}
-			for _, u := range unread {
-				if u == out[i].Task.ID {
-					out[i].Err = i18n.Peek("files.compare.empty")
-				}
-			}
-		}
-		m.compareAttempts = out
-		m.compareBusy = false
-		m.compareRev.Set(m.compareRev.Peek() + 1)
-	})
-}
-
-func outputExcerpt(raw json.RawMessage) string {
-	if len(raw) == 0 {
-		return ""
-	}
-	var v any
-	if json.Unmarshal(raw, &v) != nil {
-		return ""
-	}
-	var texts []string
-	var walk func(any, int)
-	walk = func(x any, depth int) {
-		if depth > 8 || x == nil {
-			return
-		}
-		switch t := x.(type) {
-		case map[string]any:
-			if b, ok := t["blocks"].([]any); ok {
-				for _, bl := range b {
-					if m, ok := bl.(map[string]any); ok {
-						if txt, ok := m["text"].(string); ok && strings.TrimSpace(txt) != "" {
-							texts = append(texts, txt)
-						}
-					}
-				}
-			}
-			for _, k := range []string{"reply", "tail", "text", "output", "assistant", "excerpt"} {
-				if s, ok := t[k].(string); ok && strings.TrimSpace(s) != "" {
-					texts = append(texts, s)
-				}
-			}
-			for _, k := range []string{"history", "messages", "terminal", "turn", "result", "data"} {
-				if sub, ok := t[k]; ok {
-					walk(sub, depth+1)
-				}
-			}
-		case []any:
-			for _, it := range t {
-				walk(it, depth+1)
-			}
-		}
-	}
-	walk(v, 0)
-	if len(texts) == 0 {
-		return ""
-	}
-	txt := strings.TrimSpace(texts[len(texts)-1])
-	lines := strings.Split(txt, "\n")
-	if len(lines) > 8 {
-		txt = strings.Join(lines[:8], "\n")
-	}
-	if len(txt) > 420 {
-		r := []rune(txt)
-		txt = string(r[:420]) + "…"
-	}
-	return txt
-}
-
-func compareDiffLines(text string, limit int) ([]string, int) {
-	all := strings.Split(strings.TrimRight(text, "\n"), "\n")
-	var out []string
-	for _, l := range all {
-		if strings.HasPrefix(l, "diff --git") || strings.HasPrefix(l, "index ") || strings.HasPrefix(l, "--- ") || strings.HasPrefix(l, "+++ ") {
-			continue
-		}
-		out = append(out, l)
-	}
-	if len(out) > limit {
-		return out[:limit], len(out) - limit
-	}
-	return out, 0
-}
-
-func compareStatusKey(t bridge.TaskRow) (string, string) {
-	kind := t.Status
-	if t.RowStatus != nil && t.RowStatus.Kind != "" {
-		kind = t.RowStatus.Kind
-	}
-	switch kind {
-	case "working", "waiting", "error", "done", "idle":
-		return "files.compare.status" + strings.ToUpper(kind[:1]) + kind[1:], kind
-	}
-	return "files.compare.statusIdle", "idle"
+	m.compareDialog(app)
 }
 
 func compareBody(app *state.App, m *Model) {
-	sz := typeScale(app)
-	ui.ScrollView().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Padding(16)).Children(func() {
-		ui.Column().Style(s.Width(s.Fill), s.Gap(12)).Children(func() {
-			ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(10)).Children(func() {
-				ui.Text(func() string { return i18n.T("files.compare.title") }).Style(
-					s.FontSize(sz.Title), s.FontWeight(s.Bold),
-					s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
-				)
-				ui.Text(func() string {
-					m.compareRev.Get()
-					return fmt.Sprintf(i18n.T("files.compare.attempts"), len(m.compareAttempts))
-				}).Style(s.FontSize(sz.Meta), s.TextColor(func() s.Color { return app.Palette.Get().Muted }))
-				ui.Show(func() bool { m.compareRev.Get(); return m.compareNotice != "" }, func() {
-					ui.Text(func() string { m.compareRev.Get(); return m.compareNotice }).Style(
-						s.FontSize(sz.Meta), s.TextColor(func() s.Color { return app.Palette.Get().Success }),
-					)
-				}, func() {})
-			})
-			ui.Show(func() bool { m.compareRev.Get(); return m.compareErr != "" }, func() {
-				ui.Text(func() string { m.compareRev.Get(); return m.compareErr }).Style(
-					s.FontSize(sz.Meta), s.TextColor(func() s.Color { return app.Palette.Get().Error }),
-				)
-			}, func() {})
-			ui.Show(func() bool { m.compareRev.Get(); return m.compareBusy && len(m.compareAttempts) == 0 }, func() {
-				pendingRows(app, 8, 80, 0, 0, 0, 0)
-			}, func() {
-				ui.Show(func() bool { m.compareRev.Get(); return len(m.compareAttempts) == 0 }, func() {
-					hintRow(app, func() string { return i18n.T("files.compare.empty") })
-				}, func() {
-					ui.Box().Style(
-						s.Width(s.Fill), s.Grow(1), s.MinHeight(0),
-						s.Overflow(s.ScrollX), s.Direction(s.Horizontal),
-					).Children(func() {
-						ui.Row().Style(s.Gap(12), s.Align(s.Start)).Children(func() {
-							m.compareRev.Get()
-							for _, a := range m.compareAttempts {
-								a := a
-								ui.Column().Style(s.Width(330), s.NoShrink(true)).Children(func() {
-									compareCard(app, m, a)
-								})
-							}
-						})
-					})
-				})
-			})
+	c := m.cmp
+	sz := kit.Type(app)
+	tasks := app.Payload.Peek().Tasks
+	round := compareRound(tasks, compareGroupOf(tasks, app.PageArg.Peek(), app.Selected.Peek(), c.group))
+	ui.Column().Style(s.Width(s.Fill), s.Gap(12)).Children(func() {
+		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(10)).Children(func() {
+			ui.Text(i18n.Peek("files.compare.title")).Style(s.FontSize(sz.Display), s.FontWeight(s.Semibold),
+				compareInk(app, func(p theme.Palette) s.Color { return p.Ink }))
+			if len(round) > 0 {
+				compareMeta(app, compareFill("files.compare.attempts", "count", len(round)))
+			}
+		})
+		if p := c.prompt.value; p != nil && len(round) > 0 {
+			if prompt := strings.TrimSpace(p.Task.Prompt); prompt != "" {
+				ui.Text(prompt).Selectable().Tooltip(prompt).Style(
+					s.Padding(8, 12), s.Radius(8), s.MaxWidth(720), s.MaxLines(4), s.Wrap(true),
+					s.FontSize(sz.Body), s.LineHeight(theme.BodyLineHeight),
+					s.Background(func() s.Color { return app.Palette.Get().Surface }),
+					compareInk(app, func(p theme.Palette) s.Color { return p.Ink }))
+			}
+		}
+		if len(round) == 0 {
+			compareEmpty(app, c)
+			return
+		}
+		ui.Row().Style(s.Width(s.Fill), s.Gap(12), s.Wrap(true), s.Align(s.Stretch)).Children(func() {
+			for _, row := range round {
+				compareCard(app, m, row, round)
+			}
 		})
 	})
 }
 
-func compareCard(app *state.App, m *Model, a compareAttempt) {
-	sz := typeScale(app)
-	pal := app.Palette.Get()
-	t := a.Task
-	title := t.Name()
-	if title == "" {
-		title = t.Branch
+func compareEmpty(app *state.App, c *compareState) {
+	var away []string
+	if c.machines.value != nil {
+		for _, r := range c.machines.value.Machines {
+			if r.State != "online" {
+				name := r.HostLabel
+				if name == "" {
+					name = r.Alias
+				}
+				away = append(away, name)
+			}
+		}
 	}
-	ui.Column().Style(
-		s.Width(s.Fill), s.Padding(10), s.Gap(6), s.Radius(10),
-		s.Background(pal.Paper), s.BorderWidth(1), s.BorderColor(pal.Line),
+	text := i18n.Peek("files.compare.empty")
+	if len(away) > 0 {
+		text = compareFill("files.compare.emptyAway", "machines", strings.Join(away, ", "))
+	}
+	kit.Empty(app, kit.EmptyProps{Message: text})
+}
+
+func compareInk(app *state.App, pick func(theme.Palette) s.Color) s.Attr {
+	return s.TextColor(func() s.Color { return pick(app.Palette.Get()) })
+}
+
+func compareMeta(app *state.App, text string) ui.Element {
+	return ui.Text(text).Style(s.FontSize(kit.Type(app).Meta), s.Wrap(true),
+		compareInk(app, func(p theme.Palette) s.Color { return p.Muted }))
+}
+
+func compareChip(app *state.App, text string, pick func(theme.Palette) s.Color) {
+	ui.Text(text).Style(
+		s.Padding(1, 6), s.Radius(6), s.FontSize(kit.Type(app).Meta), s.SingleLine(true),
+		s.Background(func() s.Color { return pick(app.Palette.Get()).Alpha(0.12) }),
+		compareInk(app, pick),
+	)
+}
+
+func compareRetry(app *state.App, m *Model, err, key string, reset func()) {
+	errorRow(app, func() string { return err }, func() {
+		reset()
+		m.compareSync()
+		m.compareBump()
+	}, key, 0, 0, 0, 0, true)
+}
+
+func compareLook(t state.Task) (string, func(theme.Palette) s.Color) {
+	kind := ""
+	if t.RowStatus != nil {
+		kind = t.RowStatus.Kind
+	}
+	switch kind {
+	case "busy", "running":
+		return "working", func(p theme.Palette) s.Color { return p.Info }
+	case "needs-input":
+		return "waiting", func(p theme.Palette) s.Color { return p.Warning }
+	case "attention":
+		if !(t.RowStatus.Reason == "rate_limited" && t.RowStatus.AutoResumes) {
+			return "error", func(p theme.Palette) s.Color { return p.Error }
+		}
+	case "unseen":
+		return "done", func(p theme.Palette) s.Color { return p.Success }
+	}
+	return "idle", func(p theme.Palette) s.Color { return p.Muted }
+}
+
+func compareCard(app *state.App, m *Model, row state.Task, round []state.Task) {
+	sz := kit.Type(app)
+	a := m.compareAttemptOf(row.ID)
+	offline := compareOffline(row)
+	look, tone := compareLook(row)
+	machine := ""
+	if row.Machine != nil {
+		machine = row.Machine.Label
+	}
+	pre := a.preflight.value
+	landed := (pre != nil && pre.Landed) || (row.Machine != nil && row.PR != nil && row.PR.Lifecycle == "merged")
+	refused := pre != nil && pre.Code == "MACHINE_INBOUND_DENIED"
+	ui.Column().Key("compare-card-"+row.ID).Style(
+		s.Basis(384), s.Grow(1), s.MinWidth(0), s.Gap(8), s.Padding(12, 16, 16, 16), s.Radius(12), s.BorderWidth(1),
+		s.BorderColor(func() s.Color {
+			if row.Kept {
+				return app.Palette.Get().Accent
+			}
+			return s.Transparent
+		}),
+		s.Background(func() s.Color { return app.Palette.Get().Surface }),
 	).Children(func() {
 		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(8)).Children(func() {
-			ui.Text(title).Style(
-				s.FontSize(sz.Title), s.FontWeight(s.Medium), s.Grow(1), s.SingleLine(true),
-				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
-			)
-			if t.Kept {
-				ui.Text(func() string { return i18n.T("files.compare.kept") }).Style(
-					s.FontSize(sz.Meta), s.TextColor(func() s.Color { return app.Palette.Get().Success }),
-				)
+			ui.Box().Style(s.Width(8), s.Height(8), s.Radius(999), s.NoShrink(true),
+				s.Background(func() s.Color { return tone(app.Palette.Get()) }))
+			name := row.Label
+			if row.Engine != nil && row.Engine.Name != "" {
+				name = row.Engine.Name
 			}
-		})
-		ui.Row().Style(s.Align(s.Center), s.Gap(8), s.Wrap(true)).Children(func() {
-			statusKey, _ := compareStatusKey(t)
-			ui.Text(func() string { return i18n.T(statusKey) }).Style(
-				s.FontSize(sz.Meta), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
-			)
-			if t.Engine != nil {
-				name := t.Engine.Name
-				if name == "" {
-					name = t.Engine.ID
+			ui.Text(name).Style(s.FontSize(sz.Body), s.FontWeight(s.Semibold), s.SingleLine(true), s.Shrink(1), s.MinWidth(0),
+				compareInk(app, func(p theme.Palette) s.Color { return p.Ink }))
+			status := i18n.Peek("files.compare.status." + look)
+			if offline {
+				status = i18n.Peek("files.compare.offline")
+			}
+			compareMeta(app, status).Style(s.NoShrink(true))
+			ui.Box().Style(s.Grow(1))
+			if landed || row.Kept {
+				key := "files.compare.kept"
+				if landed {
+					key = "files.compare.landed"
 				}
-				ui.Text(name).Style(
-					s.FontSize(sz.Meta), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
-				)
-			}
-			if t.Branch != "" {
-				ui.Text(t.Branch).Style(
-					s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.SingleLine(true),
-					s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
-				)
+				ui.Text(i18n.Peek(key)).Style(s.FontSize(sz.Meta), s.NoShrink(true),
+					compareInk(app, func(p theme.Palette) s.Color { return p.Accent }))
 			}
 		})
-		if a.Verdict != "" {
-			ui.Text(compareVerdictText(a)).Style(
-				s.FontSize(sz.Meta),
-				s.TextColor(func() s.Color {
-					switch a.Verdict {
-					case "PASS":
-						return app.Palette.Get().Success
-					case "WARN", "BLOCK":
-						return app.Palette.Get().Warning
-					}
-					return app.Palette.Get().Muted
-				}),
-			)
+		ui.Text(row.Branch).Tooltip(row.Branch).Style(s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.SingleLine(true),
+			compareInk(app, func(p theme.Palette) s.Color { return p.Muted }))
+		if !offline {
+			compareActions(app, m, row, round, landed || refused)
+		} else {
+			compareMeta(app, compareFill("files.compare.unread", "machine", machine))
 		}
-		if a.Err != "" {
-			ui.Text(a.Err).Style(s.FontSize(sz.Meta), s.TextColor(func() s.Color { return app.Palette.Get().Error }))
+		if refused {
+			compareMeta(app, compareFill("files.compare.pushRefused", "machine", machine))
 		}
-		reply := a.Reply
-		if reply == "" {
-			reply = i18n.T("files.compare.noReply")
-		}
-		ui.Text(reply).Style(
-			s.FontSize(sz.Body), s.MaxHeight(92), s.Overflow(s.Clip),
-			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
-		)
-		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(8)).Children(func() {
-			if len(a.Files) == 0 {
-				ui.Text(func() string { return i18n.T("files.compare.noChanges") }).Style(
-					s.FontSize(sz.Meta), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
-				)
-			} else {
-				added, deleted := 0, 0
-				for _, f := range a.Files {
-					if f.Added != nil {
-						added += *f.Added
-					}
-					if f.Deleted != nil {
-						deleted += *f.Deleted
-					}
-				}
-				ui.Text(fmt.Sprintf(i18n.T("files.compare.files"), len(a.Files))).Style(
-					s.FontSize(sz.Meta), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
-				)
-				ui.Text(fmt.Sprintf("+%d", added)).Style(s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.TextColor(func() s.Color { return app.Palette.Get().Success }))
-				ui.Show(func() bool { return deleted > 0 }, func() {
-					ui.Text(fmt.Sprintf("−%d", deleted)).Style(s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.TextColor(func() s.Color { return app.Palette.Get().Warning }))
-				}, func() {})
+		compareReply(app, m, row.ID, a, offline)
+		compareEvidence(app, m, row, a)
+		compareChangesView(app, m, row.ID, a, offline)
+	})
+}
+
+func compareActions(app *state.App, m *Model, row state.Task, round []state.Task, noLand bool) {
+	button := func(key, id string, run func()) {
+		kit.Button(app, kit.ButtonProps{Key: id + row.ID, Label: func() string { return i18n.T(key) }, OnClick: run})
+	}
+	ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(8), s.Wrap(true)).Children(func() {
+		if compareHasBranch(row) && !row.NoWorktree && !noLand {
+			key := "files.compare.land"
+			if row.Machine != nil {
+				key = "files.compare.publish"
 			}
-		})
-		for _, dl := range a.Diff {
-			ui.Text(dl).Style(
-				s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.SingleLine(true),
-				s.TextColor(func() s.Color {
-					switch {
-					case strings.HasPrefix(dl, "+++"), strings.HasPrefix(dl, "---"):
-						return app.Palette.Get().Muted
-					case strings.HasPrefix(dl, "+"):
-						return app.Palette.Get().Success
-					case strings.HasPrefix(dl, "-"):
-						return app.Palette.Get().DiffRemoved
-					case strings.HasPrefix(dl, "@@"):
-						return app.Palette.Get().Muted
-					}
-					return app.Palette.Get().Ink
-				}),
-			)
+			button(key, "compare-land-", func() { m.compareLand(row, slices.Clone(round)) })
 		}
-		if a.More > 0 {
-			ui.Text(fmt.Sprintf(i18n.T("files.compare.moreLines"), a.More)).Style(
-				s.FontSize(sz.Meta), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
-			)
+		if row.Kept {
+			button("files.compare.unkeep", "compare-unkeep-", func() { m.compareUnkeep(row) })
+		} else {
+			button("files.compare.keep", "compare-keep-", func() { m.compareKeep(row, slices.Clone(round)) })
 		}
-		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(8)).Children(func() {
-			label := i18n.T("files.compare.keep")
-			kept := t.Kept
-			if kept {
-				label = i18n.T("files.compare.unkeep")
+		button("files.compare.terminal", "compare-terminal-", func() { app.Select(row.ID) })
+		button("files.compare.diff", "compare-opendiff-", func() {
+			scope := "working"
+			if f := m.compareAttemptOf(row.ID).files.value; f != nil {
+				scope, _, _, _ = compareChanges(f.Files)
 			}
-			neutralButton(app, func() string { return label }, "compare-keep-"+t.ID, func() {
-				m.keepAttempt(t, !kept)
-			}, false)
-			neutralButton(app, func() string { return i18n.T("files.compare.open") }, "compare-open-"+t.ID, func() {
-				app.Selected.Set(t.ID)
-				app.Page.Set("")
-			}, false)
+			m.compareOpenDiff(row.ID, ".", scope)
 		})
 	})
 }
 
-func compareVerdictText(a compareAttempt) string {
-	var text string
-	switch a.Verdict {
-	case "PASS":
-		text = i18n.Peek("files.compare.verdictPass")
-	case "WARN":
-		text = fmt.Sprintf(i18n.Peek("files.compare.verdictWarn"), a.Finding)
-	case "BLOCK":
-		text = fmt.Sprintf(i18n.Peek("files.compare.verdictBlock"), a.Finding)
-	case "SKIPPED":
-		text = i18n.Peek("files.compare.verdictSkipped")
+func compareReply(app *state.App, m *Model, id string, a *compareAttempt, offline bool) {
+	r := &a.output
+	switch {
+	case r.value == nil && offline:
+	case r.value == nil && r.failed:
+		compareRetry(app, m, r.err, "compare-retry-reply-"+id, r.reset)
+	case r.value == nil:
+		pendingRows(app, 2, 20, 0, 0, 0, 0)
 	default:
-		text = a.Verdict
+		text := compareExcerpt(r.value)
+		if text == "" {
+			compareMeta(app, i18n.Peek("files.compare.noReply"))
+			return
+		}
+		ui.Text(text).Selectable().Style(s.Width(s.Fill), s.MaxLines(4), s.Wrap(true),
+			s.FontSize(kit.Type(app).Body), s.LineHeight(theme.BodyLineHeight),
+			compareInk(app, func(p theme.Palette) s.Color { return p.Ink }))
 	}
-	if !a.Current {
-		text = fmt.Sprintf(i18n.Peek("files.compare.outdated"), text)
-	}
-	return text
 }
 
-func (m *Model) keepAttempt(t bridge.TaskRow, keep bool) {
-	m.async(func() error {
-		return m.do("task.keep", map[string]any{"taskId": t.ID, "kept": keep}, nil)
-	}, func(err error) {
-		m.dispatch(func() {
-			if err != nil {
-				m.compareNotice = fmt.Sprintf(i18n.Peek("files.compare.keepFailed"), errorText(err))
-			} else if keep {
-				m.compareNotice = fmt.Sprintf(i18n.Peek("files.compare.keptToast"), t.Name())
-			} else {
-				m.compareNotice = fmt.Sprintf(i18n.Peek("files.compare.unkeptToast"), t.Name())
+func compareEvidence(app *state.App, m *Model, row state.Task, a *compareAttempt) {
+	checks := ""
+	if pr := row.PR; pr != nil && (pr.Lifecycle == "open" || pr.Lifecycle == "ready_to_merge" || pr.Lifecycle == "unknown") {
+		switch {
+		case row.PrChip == "conflict" || row.PrChip == "failing" || row.PrChip == "passing":
+			checks = row.PrChip
+		case pr.CheckState == "pending":
+			checks = "pending"
+		}
+	}
+	r := &m.cmp.verdicts
+	var verdict compareVerdict
+	said, unread := false, r.failed && r.value == nil
+	if r.value != nil {
+		verdict, said = r.value.Verdicts[row.ID]
+		unread = slices.Contains(r.value.Unread, row.ID)
+	}
+	unread = unread && row.Machine != nil
+	if checks == "" && !said && !unread {
+		return
+	}
+	ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(8), s.Wrap(true)).Children(func() {
+		if checks != "" {
+			compareChip(app, i18n.Peek("files.compare.checks."+checks), func(p theme.Palette) s.Color {
+				switch checks {
+				case "passing":
+					return p.Success
+				case "failing":
+					return p.Error
+				case "conflict":
+					return p.Warning
+				}
+				return p.Muted
+			})
+		}
+		if unread {
+			compareMeta(app, compareFill("files.compare.verdictsUnread", "machine", row.Machine.Label))
+		}
+		if !said {
+			return
+		}
+		text := compareFill("files.compare.verdict."+verdict.Verdict, "count", verdict.Findings)
+		if !verdict.Current {
+			text = compareFill("files.compare.outdated", "verdict", text)
+		}
+		compareChip(app, text, func(p theme.Palette) s.Color {
+			if verdict.Current {
+				switch verdict.Verdict {
+				case "PASS":
+					return p.Success
+				case "WARN":
+					return p.Warning
+				case "BLOCK":
+					return p.Error
+				}
 			}
-			m.compareSig = ""
-			m.compareRev.Set(m.compareRev.Peek() + 1)
-			m.loadCompare(m.app)
+			return p.Muted
 		})
 	})
+}
+
+func compareChangesView(app *state.App, m *Model, id string, a *compareAttempt, offline bool) {
+	r := &a.files
+	switch {
+	case r.value == nil && offline:
+		return
+	case r.value == nil && r.failed:
+		compareRetry(app, m, r.err, "compare-retry-files-"+id, r.reset)
+		return
+	case r.value == nil:
+		pendingRows(app, 1, 20, 0, 0, 0, 0)
+		return
+	}
+	scope, files, added, deleted := compareChanges(r.value.Files)
+	if len(files) == 0 {
+		compareMeta(app, i18n.Peek("files.compare.noChanges"))
+		return
+	}
+	ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(8), s.Wrap(true)).Children(func() {
+		compareMeta(app, compareFill("files.compare.files", "count", len(files)))
+		if added > 0 {
+			compareChip(app, "+"+strconv.Itoa(added), func(p theme.Palette) s.Color { return p.DiffAdded })
+		}
+		if deleted > 0 {
+			compareChip(app, "−"+strconv.Itoa(deleted), func(p theme.Palette) s.Color { return p.DiffRemoved })
+		}
+		if scope == "working" {
+			compareChip(app, i18n.Peek("files.compare.uncommitted"), func(p theme.Palette) s.Color { return p.Warning })
+		}
+	})
+	compareDiffView(app, m, id, a, offline)
 }

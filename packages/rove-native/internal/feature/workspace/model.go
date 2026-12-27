@@ -53,6 +53,10 @@ func Register(r *feature.Registry, hooks Hooks) {
 		addChatPanel(r, hooks.ChatView)
 	}
 	registerCommands(r)
+	r.SetTabs(feature.Tabs{
+		Current: CurrentTab,
+		Select:  func(app *state.App, taskID, tabID string) { SelectTab(app, r, taskID, tabID) },
+	})
 }
 
 func hooksFor(r *feature.Registry) Hooks {

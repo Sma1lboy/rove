@@ -4,6 +4,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"rove-native/internal/kit"
+	"time"
 
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
@@ -157,6 +158,8 @@ func listBody(app *state.App, m *Model, rowEls map[int]ui.Element) {
 }
 
 func pending(app *state.App) {
+	// The loop rests at full opacity when the system asks for less motion.
+	pulse := ui.Loop(time.Second*2, ui.Bounce(ui.EaseInOut))
 	ui.Column().Key("worktrees-pending").Label(func() string { return i18n.T("worktrees.loading") }).
 		Style(s.Width(s.Fill)).Children(func() {
 		for i := range 6 {
@@ -164,6 +167,7 @@ func pending(app *state.App) {
 				ui.Box().Style(
 					s.Width(s.Percent(pendingWidths[i%len(pendingWidths)])), s.Height(12), s.Radius(8),
 					s.Background(func() s.Color { return app.Palette.Get().Hover }),
+					s.Opacity(func() float32 { return 0.5 + 0.5*pulse.Get() }),
 				)
 			})
 		}

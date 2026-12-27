@@ -24,6 +24,7 @@ type IconButtonProps struct {
 	Disabled func() bool
 	Dot      func() bool    // unread dot in the corner
 	Menu     func(*ui.Menu) // a click opens this menu instead of OnClick
+	OnScrim  bool           // white on a dark disc, over a picture or a scrim
 	// KeepFocus leaves the focus where it was on a press, as beside a page or editor.
 	KeepFocus bool
 	// Content replaces the icon with a drawing in the button's colour.
@@ -53,6 +54,12 @@ func IconButton(app *state.App, p IconButtonProps) ui.Element {
 		}),
 		s.Background(func() s.Color {
 			pal := app.Palette.Get()
+			if p.OnScrim {
+				if hovered.Get() && !off() {
+					return s.RGBA(255, 255, 255, 0.22)
+				}
+				return s.RGBA(10, 10, 9, 0.45)
+			}
 			if active() {
 				return pal.AccentSoft
 			}
@@ -87,6 +94,9 @@ func IconButton(app *state.App, p IconButtonProps) ui.Element {
 	}
 	color := func() s.Color {
 		pal := app.Palette.Get()
+		if p.OnScrim {
+			return s.RGB(255, 255, 255)
+		}
 		if active() {
 			return pal.Accent.Mix(pal.Ink, 0.15)
 		}
@@ -149,9 +159,12 @@ type ButtonProps struct {
 	Key      string
 	Label    func() string
 	Tone     Tone
+	ToneFunc func() Tone // a tone that changes; wins over Tone
+	Tooltip  func() string
 	Icon     string        // before the label
 	IconName func() string // Icon, when it changes
-	Height   float32       // 28 when zero
+	Pill     bool
+	Height   float32 // 28 when zero
 	Disabled func() bool
 	Chosen   func() bool // drawn as Primary while true
 	OnClick  func()
@@ -165,6 +178,9 @@ func Button(app *state.App, p ButtonProps) ui.Element {
 		p.Height = 28
 	}
 	tone := func() Tone {
+		if p.ToneFunc != nil {
+			return p.ToneFunc()
+		}
 		if p.Chosen != nil && p.Chosen() {
 			return Primary
 		}
@@ -183,9 +199,13 @@ func Button(app *state.App, p ButtonProps) ui.Element {
 		return pal.Paper
 	}
 	off := func() bool { return p.Disabled != nil && p.Disabled() }
+	radius := float32(8)
+	if p.Pill {
+		radius = 999
+	}
 	hovered := ui.NewSignal(false)
 	el := ui.Box().Style(
-		s.Height(p.Height), s.Padding(0, 12+(p.Height-28)/2), s.Radius(8), s.NoShrink(true),
+		s.Height(p.Height), s.Padding(0, 12+(p.Height-28)/2), s.Radius(radius), s.NoShrink(true),
 		s.Gap(4), s.Direction(s.Horizontal),
 		s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer), s.BorderWidth(1),
 		s.Opacity(func() float32 {
@@ -227,6 +247,10 @@ func Button(app *state.App, p ButtonProps) ui.Element {
 			}
 		}).
 		OnKey(func(ev ui.KeyEvent) bool {
+			// An Enter still held from the step before must not press the button that takes its place.
+			if ev.Repeat && ev.Key == ui.KeyEnter {
+				return true
+			}
 			if ev.Mods != 0 || ev.Key != ui.KeyEnter && ev.Key != ui.KeySpace {
 				return false
 			}
@@ -238,6 +262,9 @@ func Button(app *state.App, p ButtonProps) ui.Element {
 	if p.Disabled != nil {
 		el.Disabled(p.Disabled)
 	}
+	if p.Tooltip != nil {
+		el.Tooltip(p.Tooltip)
+	}
 	if p.KeepFocus {
 		el.KeepFocus()
 	}
@@ -245,7 +272,11 @@ func Button(app *state.App, p ButtonProps) ui.Element {
 		icon := []s.Attr{s.Width(14), s.Height(14), s.TextColor(ink)}
 		switch {
 		case p.IconName != nil:
-			ui.Dynamic(func() { icons.Icon(p.IconName()).Style(icon...) })
+			ui.Dynamic(func() {
+				if name := p.IconName(); name != "" {
+					icons.Icon(name).Style(icon...)
+				}
+			})
 		case p.Icon != "":
 			icons.Icon(p.Icon).Style(icon...)
 		}
@@ -294,3 +325,55 @@ func Muted(p theme.Palette) s.Color { return p.Muted }
 
 // Fixed is a label that never changes.
 func Fixed(text string) func() string { return func() string { return text } }
+
+// LinkOff is a Link that can be disabled.
+func LinkOff(app *state.App, key string, label func() string, disabled func() bool, onClick func()) ui.Element {
+	off := func() bool { return disabled != nil && disabled() }
+	el := Link(app, key, label, func() {
+		if !off() {
+			onClick()
+		}
+	})
+	if disabled != nil {
+		el.Disabled(disabled).Style(s.Opacity(func() float32 {
+			if off() {
+				return 0.45
+			}
+			return 1
+		}))
+	}
+	return el
+}
+
+// CodeButton is a large monospace code that copies on click; dashed outlines it.
+func CodeButton(app *state.App, key string, title func() string, code string, dashed bool, onClick func()) ui.Element {
+	sz := Type(app)
+	hovered := ui.NewSignal(false)
+	el := ui.Box().Style(
+		s.Padding(2, 8), s.Radius(8), s.NoShrink(true), s.Cursor(s.CursorPointer),
+		s.Background(func() s.Color {
+			if hovered.Get() {
+				return app.Palette.Get().Hover
+			}
+			return s.Transparent
+		}),
+	).Key(key).Role(ui.RoleButton).Label(title).Tooltip(title).Focusable().OnHover(hovered.Set).OnClick(onClick).
+		OnKey(func(ev ui.KeyEvent) bool {
+			if ev.Mods != 0 || ev.Key != ui.KeyEnter && ev.Key != ui.KeySpace {
+				return false
+			}
+			onClick()
+			return true
+		})
+	if dashed {
+		el.Style(s.Padding(2, 12), s.BorderWidth(1), s.BorderStyle(s.Dashed), s.BorderColor(func() s.Color { return app.Palette.Get().Line }))
+	}
+	el.Children(func() {
+		ui.Text(code).Style(
+			s.Font(theme.MonoFont), s.FontSize(sz.Display), s.FontWeight(s.Semibold),
+			s.LetterSpacing(func() float32 { return sz.Display() * 0.1 }),
+			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+		)
+	})
+	return el
+}

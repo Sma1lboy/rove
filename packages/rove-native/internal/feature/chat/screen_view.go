@@ -8,7 +8,6 @@ import (
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
-	"github.com/egoist/mygo/ui/markdown"
 
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
@@ -311,12 +310,12 @@ func screenBlockView(app *state.App, m *Model, block scrBlock, detail scrDetail,
 					return 1
 				}),
 				s.Background(func() s.Color { return app.Palette.Get().Inset })).Children(func() {
-				markdown.View(func() string { return scrMarkdown(block.Parts) }, &m.md)
+				m.rich.Text(func() string { return scrMarkdown(block.Parts) })
 			})
 		})
 	default:
 		ui.Column().Style(s.Width(s.Fill)).Children(func() {
-			markdown.View(func() string { return scrMarkdown(block.Parts) }, &m.md)
+			m.rich.Text(func() string { return scrMarkdown(block.Parts) })
 		})
 	}
 }

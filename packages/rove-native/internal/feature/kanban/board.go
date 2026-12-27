@@ -25,6 +25,12 @@ func lanes(app *state.App, m *Model, board *Board) {
 			}
 			return 1
 		}),
+		s.Blur(func() float32 {
+			if m.Stale.Get() {
+				return 1.5
+			}
+			return 0
+		}),
 	).Children(func() {
 		for _, col := range cols {
 			columnView(app, m, col, group)

@@ -35,7 +35,7 @@ func exampleTone(app *state.App, tone string) s.Color {
 func exampleFrame(app *state.App, label, note string, children func()) ui.Element {
 	sz := kit.Type(app)
 	return ui.Column().Style(
-		s.Width(s.Fill), s.Padding(12), s.Gap(10), s.Radius(10),
+		s.Width(s.Fill), s.Padding(12), s.Gap(12), s.Radius(10),
 		s.Background(func() s.Color { return app.Palette.Get().Paper }),
 		s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
 	).Children(func() {
@@ -125,8 +125,10 @@ func connectorExample(app *state.App, id string) ui.Element {
 	switch id {
 	case "github":
 		return exampleFrame(app, label, note, func() {
-			exampleLine(app, "git-pull-request", "fix/coupon-limit", "storefront · main", "", "")
-			exampleLine(app, "git-pull-request", exampleText(app, "githubPr"), exampleText(app, "githubFrom"), exampleText(app, "githubOpen"), "success")
+			exampleLine(app, "git-branch", "fix/coupon-limit", "storefront · main", "", "")
+			ui.Column().Style(s.Width(s.Fill), s.Padding(12, 0, 0, 0), s.BorderWidth(1, 0, 0, 0), s.BorderColor(func() s.Color { return app.Palette.Get().Line })).Children(func() {
+				exampleLine(app, "git-pull-request", exampleText(app, "githubPr"), exampleText(app, "githubFrom"), exampleText(app, "githubOpen"), "success")
+			})
 		})
 	case "phone":
 		return exampleFrame(app, label, note, func() {
@@ -138,7 +140,9 @@ func connectorExample(app *state.App, id string) ui.Element {
 	case "e2b":
 		return exampleFrame(app, label, note, func() {
 			exampleLine(app, "cloud-computing", exampleText(app, "e2bPlace"), exampleText(app, "e2bWhere"), "", "")
-			exampleLine(app, "terminal", exampleText(app, "e2bTask"), "storefront", exampleText(app, "e2bRunning"), "accent")
+			ui.Column().Style(s.Width(s.Fill), s.Padding(12, 0, 0, 0), s.BorderWidth(1, 0, 0, 0), s.BorderColor(func() s.Color { return app.Palette.Get().Line })).Children(func() {
+				exampleLine(app, "terminal", exampleText(app, "e2bTask"), "storefront", exampleText(app, "e2bRunning"), "accent")
+			})
 		})
 	case "machines":
 		return exampleFrame(app, label, note, func() {
@@ -150,7 +154,7 @@ func connectorExample(app *state.App, id string) ui.Element {
 		})
 	case "mcp":
 		return exampleFrame(app, label, note, func() {
-			exampleLine(app, "plug-connected", exampleText(app, "mcpCall"), exampleText(app, "mcpFrom"), exampleText(app, "mcpMode"), "")
+			exampleLine(app, "plug", exampleText(app, "mcpCall"), exampleText(app, "mcpFrom"), exampleText(app, "mcpMode"), "")
 		})
 	}
 	return exampleFrame(app, label, note, func() {})
