@@ -162,6 +162,8 @@ import {
   IconUsersPlus,
   IconWorld,
   IconX,
+  IconZoomIn,
+  IconZoomOut,
   IconZzz,
 } from "@tabler/icons-react"
 import { createMorph } from "morphicons/dom"
@@ -332,6 +334,8 @@ const ICONS = {
   world: IconWorld,
   "layout-columns": IconLayoutColumns,
   "layout-rows": IconLayoutRows,
+  "zoom-in": IconZoomIn,
+  "zoom-out": IconZoomOut,
   zzz: IconZzz,
 } as const
 

@@ -1,7 +1,6 @@
 import { type ChangeEvent, useState } from "react"
 import { Button } from "./button"
 import { Spinner } from "./display/spinner"
-import { Mark } from "./glyph"
 import { haptic } from "./haptic"
 import { Icon } from "./icon"
 import { NavButton, PhoneGroup } from "./phone"
@@ -94,7 +93,7 @@ function Busy({ item }: { item: Thumb }) {
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={percent}
-      className={`absolute inset-0 flex flex-col items-center rounded-item bg-background/70 text-foreground justify-center gap-0.5 touch:justify-end touch:gap-0 ${percent === undefined ? "touch:pb-3" : "touch:pb-0.5"}`}
+      className="absolute inset-0 flex flex-col items-center justify-center gap-0.5 rounded-item bg-background/70 text-foreground"
     >
       <span aria-hidden="true" className="flex">
         <Spinner size={percent === undefined ? "md" : "sm"} />
@@ -134,10 +133,10 @@ function Item(props: { item: Thumb; removeLabel: (name: string) => string; onRem
         <button
           type="button"
           aria-label={props.removeLabel(item.name)}
-          className="absolute top-1 right-1 flex size-5 scale-75 cursor-pointer items-center justify-center rounded-icon border-none bg-raised p-0 text-meta leading-none text-foreground opacity-0 shadow-knob transition-[opacity,scale] duration-120 ease-snap group-focus-within:scale-100 group-focus-within:opacity-100 group-hover:scale-100 group-hover:opacity-100 focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-ring active:scale-92 motion-reduce:transition-none touch:size-6 touch:scale-100 touch:opacity-100 touch:after:absolute touch:after:-inset-2.5 touch:after:content-['']"
+          className="absolute -top-1.5 -right-1.5 z-10 flex size-5 scale-75 cursor-pointer items-center justify-center rounded-icon border-none bg-transparent p-0 text-foreground opacity-0 [&>svg]:[filter:drop-shadow(0_0_1px_var(--background))_drop-shadow(0_0_2px_var(--background))_drop-shadow(0_0_2px_var(--background))] transition-[opacity,scale] duration-120 ease-snap group-focus-within:scale-100 group-focus-within:opacity-100 group-hover:scale-100 group-hover:opacity-100 focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-ring active:scale-92 motion-reduce:transition-none touch:scale-100 touch:opacity-100 touch:after:absolute touch:after:-inset-3.25 touch:after:content-['']"
           onClick={() => onRemove(item.id)}
         >
-          <Mark is="close" />
+          <Icon name="close" size="sm" />
         </button>
       )}
     </li>
@@ -213,7 +212,7 @@ export function AttachThumbs({
   return (
     <div className="flex w-full min-w-0 max-w-full flex-col gap-1.5">
       <ul
-        className="m-0 flex min-w-0 max-w-full flex-none list-none flex-wrap gap-2 p-0 keyboard:flex-nowrap keyboard:overflow-x-auto keyboard:scrollbar-none"
+        className="-mt-3 -mr-3 mb-0 ml-0 flex min-w-0 flex-none list-none flex-wrap gap-2 p-0 pt-3 pr-3 keyboard:flex-nowrap keyboard:overflow-x-auto keyboard:scrollbar-none"
         data-field="attachments"
       >
         {items.map((item) => (
