@@ -9,6 +9,19 @@ import (
 	"rove-native/internal/state"
 )
 
+// menuToggle opens or closes a chip's menu. Opening takes focus off the prompt,
+// as rove-web's popover does, so its card drops the focus border.
+func menuToggle(open *ui.Signal[bool]) func() {
+	c := ui.Current()
+	return func() {
+		next := !open.Peek()
+		if next {
+			c.Blur()
+		}
+		open.Set(next)
+	}
+}
+
 func popoverStyle(app *state.App, width float32) s.Attr {
 	w := width
 	if w <= 0 {
@@ -19,7 +32,7 @@ func popoverStyle(app *state.App, width float32) s.Attr {
 		s.MaxWidth(s.Percent(92)),
 		s.Padding(4), s.Gap(2), s.Radius(12),
 		s.Background(func() s.Color { return app.Palette.Get().Sidebar }),
-		s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
+		s.BorderWidth(0.5), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
 		s.Shadow(s.BoxShadow{Y: 8, Blur: 28, Color: composer.ShadowColor(app)}),
 		s.Overflow(s.Clip),
 	)
@@ -211,7 +224,7 @@ func menuBack(app *state.App, key string, label func() string, onClick func()) {
 
 func menuRule(app *state.App) ui.Element {
 	return ui.Box().Style(
-		s.Height(1), s.Width(s.Fill), s.Margin(4, 8),
+		s.Height(0.5), s.Width(s.Fill), s.Margin(4, 8),
 		s.Background(func() s.Color { return app.Palette.Get().LineFaint }),
 	)
 }

@@ -80,15 +80,15 @@ func engineRootMenu(app *state.App, ns *session, close func(), openSettings func
 			selected = shellEngine
 		}
 		ui.ScrollView().Style(s.Width(s.Fill), s.MaxHeight(680)).Children(func() {
-			ui.Column().Style(s.Width(s.Fill), s.Gap(1)).Children(func() {
+			ui.Column().Style(s.Width(s.Fill), s.Gap(2)).Children(func() {
 				ui.Text(func() string { return i18n.T("newsession.engine") }).Style(
-					s.Padding(8, 12, 4, 12), s.FontSize(kit.Type(app).Meta), s.FontWeight(s.Medium),
+					s.Padding(8, 12, 3, 12), s.FontSize(kit.Type(app).Meta), s.FontWeight(s.Medium),
 					s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 				)
 				for _, row := range rows {
 					e := row
 					if e.ID == shellEngine {
-						menuRule(app)
+						menuRule(app).Style(s.Margin(2, 8))
 					}
 					checked := func() bool {
 						if compareOn {
@@ -150,7 +150,7 @@ func engineRootMenu(app *state.App, ns *session, close func(), openSettings func
 							engineMark(app, &e)
 						}
 						ui.Text(e.Name).Style(
-							s.FontSize(kit.Type(app).Body), s.FontWeight(s.Medium), s.Grow(1), s.SingleLine(true),
+							s.FontSize(kit.Type(app).Body), s.FontWeight(s.Medium), s.SingleLine(true),
 							s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 							s.Opacity(func() float32 {
 								if e.Ready != nil && !*e.Ready && !isMissing {
@@ -159,6 +159,9 @@ func engineRootMenu(app *state.App, ns *session, close func(), openSettings func
 								return 1
 							}),
 						)
+						// rove-web puts auto margins on the note and the check: the note sits
+						// midway on a checked row and at the end otherwise.
+						ui.Box().Style(s.Grow(1))
 						if note != "" {
 							ui.Text(note).Style(
 								s.FontSize(kit.Type(app).Meta), s.SingleLine(true),
@@ -166,6 +169,9 @@ func engineRootMenu(app *state.App, ns *session, close func(), openSettings func
 							)
 						}
 						if checked() {
+							if note != "" {
+								ui.Box().Style(s.Grow(1))
+							}
 							icon("check").Style(
 								s.Width(14), s.Height(14), s.NoShrink(true),
 								s.TextColor(func() s.Color { return app.Palette.Get().Accent }),
