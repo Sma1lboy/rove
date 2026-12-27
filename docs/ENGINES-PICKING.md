@@ -40,7 +40,7 @@ When several engines run the same prompt (`rove api add --agents claude:1,codex:
 
 Models pass verbatim in each engine's spelling (Claude alias or id, Codex slug, Pi/OMP pattern or `provider/id`). Run `rove api engine-list` to see suggested models per engine.
 
-Set a model with `rove api add --model MODEL`, **Change engine** / New session, or `rove api update --task-id ID --model MODEL`. Engines with no model flag reject `--model` up front (`BAD_MODEL`). Switching a session to a different engine clears its pinned model and effort.
+Set a model with `rove api add --model MODEL`, **Change engine** / New session, or `rove api update --task-id ID --model MODEL`. Engines with no model flag reject `--model` up front (`BAD_MODEL`). Name the engine too (`--command claude --model opus`): when you leave it out and the model belongs to another engine than the default one, `add` is refused with `BAD_MODEL` instead of starting the wrong engine. With the engine named, a model of another vendor only gets a warning, because your command may go through a gateway that serves it. Switching a session to a different engine clears its pinned model and effort.
 
 Every TUI screen that picks an engine remembers the model and effort you last started it with and opens on them, also when you switch engines there. Fork and Continue open on the current conversation's own. Clear the model and pick no effort to go back to the engine defaults.
 

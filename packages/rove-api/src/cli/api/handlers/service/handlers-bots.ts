@@ -39,6 +39,7 @@ import { ownSession } from "../../runtime/dispatcher.ts"
 import { WEB_URL } from "../../verbs/flags.ts"
 import { ApiError, type VerbContext, type VerbSpec, helpStep } from "../../verbs/types.ts"
 import { daemonOf, lookFlag } from "../handler-helpers.ts"
+import { assertDefaultEngineRunsModel } from "../session/handlers-engines.ts"
 
 export { BOT_WAKE }
 const WAKE =
@@ -263,6 +264,7 @@ async function botCreate(ctx: VerbContext): Promise<unknown> {
   if (!rove && !name)
     throw new ApiError("pass --name NAME, --from SRC or --template rove", "MISSING_FLAG", helpStep("bot-create"))
   const engine = args.str("engine") ?? DEFAULT_BOT_ENGINE
+  if (!args.str("engine")) assertDefaultEngineRunsModel(args, engine, "engine")
   await validateBotEngine(engine)
   const effort = args.str("effort")?.trim() || undefined
   if (effort) assertBotEffort(engine, effort)

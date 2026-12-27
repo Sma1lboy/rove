@@ -101,3 +101,53 @@ describe("update --model", () => {
     expect(client.requests.map((r) => r.name)).toEqual(["task.get"])
   })
 })
+
+const refusedRetry = (err: unknown): readonly string[] =>
+  (err as { data: { nextCommandArgs: readonly string[] } }).data.nextCommandArgs
+
+describe("a model with no engine named (#4319)", () => {
+  const codexDefault = () => stubRuntime({ openTab: openedTab, defaultVendor: async () => "codex" })
+
+  it.each([
+    ["one session", ["--repo", "/repo/x", "--prompt", "fix `it`"]],
+    ["parallel attempts", ["--repo", "/repo/x", "--count", "2", "--prompt", "fix it"]],
+  ])("refuses another engine's model for %s and hands back a call that runs", async (_name, args) => {
+    const client = createClient()
+    const refused = await invokeVerb("add", [...args, "--model", "opus"], { client, runtime: codexDefault() }).catch(
+      (err) => err,
+    )
+    expect(refused).toMatchObject({ code: "BAD_MODEL", data: { engine: "codex" } })
+    expect(client.requests).toEqual([])
+
+    const [api, verb, ...retry] = refusedRetry(refused)
+    expect([api, verb]).toEqual(["api", "add"])
+    const again = createClient()
+    const runtime = { ...codexDefault(), deliverPrompt: recordingDelivery().deliver }
+    await invokeVerb("add", retry, { client: again, runtime }).catch(() => undefined)
+    expect(again.requests.find((r) => r.name === "task.create")?.payload).toMatchObject({
+      command: "claude",
+      vendor: "claude",
+      model: "opus",
+    })
+  })
+
+  it("names codex when the built-in default is claude", async () => {
+    const client = createClient()
+    const refused = await invokeVerb("add", ["--repo", "/repo/x", "--start", "--model", "gpt-5.5"], {
+      client,
+      runtime: stubRuntime({ openTab: openedTab }),
+    }).catch((err) => err)
+    expect(refusedRetry(refused)).toContain("--command=codex")
+    expect(client.requests).toEqual([])
+  })
+
+  it.each([
+    ["the default engine's own model", ["--model", "gpt-5.5"]],
+    ["a model Rove cannot place", ["--model", "my-gateway-model"]],
+    ["another vendor's model on an engine the caller named", ["--command", "codex", "--model", "opus"]],
+  ])("starts %s", async (_name, args) => {
+    const client = createClient()
+    await invokeVerb("add", ["--repo", "/repo/x", "--start", ...args], { client, runtime: codexDefault() })
+    expect(client.requests[0]?.payload).toMatchObject({ command: "codex", model: args.at(-1) })
+  })
+})

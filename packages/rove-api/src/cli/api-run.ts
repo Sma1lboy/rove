@@ -6,7 +6,7 @@ import { type MachineEntry, listMachines } from "@sma1lboy/rove-core/machines/re
 import { type ApiEnvelope, type ApiParams, ROVE_API_VERSION } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { loadModRegistry } from "@sma1lboy/rove-daemon/mods/registry.ts"
 import { apiHelp, parseVerbFlags, splitLeadingGlobalFlags } from "./api-help.ts"
-import { forwardParams, takeMachineFlag } from "./api/runtime/forward-cli.ts"
+import { forwardParams, retryOnMachine, takeMachineFlag } from "./api/runtime/forward-cli.ts"
 import { callVerb, errorBody, errorEnvelope, successEnvelope, toApiError } from "./api/runtime/invoke-core.ts"
 import { validateAgainstSpec } from "./api/verbs/flags.ts"
 import { ApiError, type ParsedArgs, type VerbSpec } from "./api/verbs/types.ts"
@@ -250,8 +250,9 @@ async function runForwarded(
   resolve: () => Promise<MachineEntry>,
 ): Promise<void> {
   let envelope: ApiEnvelope
+  let entry: MachineEntry
   try {
-    const entry = await resolve()
+    entry = await resolve()
     envelope = await forwardVerb(entry, verb.name, forwardParams(verb, parsed.flags))
   } catch (err) {
     const apiErr = toApiError(err)
@@ -267,5 +268,5 @@ async function runForwarded(
     else emit(data, out)
     process.exit(3)
   }
-  fail(message, code, out, USAGE_ERROR_CODES.has(code) ? 2 : 1, data)
+  fail(message, code, out, USAGE_ERROR_CODES.has(code) ? 2 : 1, retryOnMachine(data, entry.alias))
 }

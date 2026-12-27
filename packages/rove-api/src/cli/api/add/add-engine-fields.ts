@@ -2,6 +2,7 @@ import { protocolSpec, resolveCommandProtocol } from "@sma1lboy/rove-core/engine
 import { nearestEffort } from "@sma1lboy/rove-core/engine/core/engine-spec.ts"
 import { DEFAULT_VENDOR, type VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import {
+  assertDefaultEngineRunsModel,
   assertEngineAcceptsEffort,
   assertEngineAcceptsModel,
   assertEngineAcceptsProfile,
@@ -17,6 +18,7 @@ export async function engineChoice(ctx: VerbContext): Promise<EngineChoice> {
   const command = ctx.args.str("command")
   if (command) return { command, vendor: resolveCommandProtocol(command) }
   const fallback = await ctx.runtime.defaultVendor()
+  if (!ctx.args.str("agents")) assertDefaultEngineRunsModel(ctx.args, fallback ?? DEFAULT_VENDOR, "command")
   return fallback ? { command: fallback, vendor: fallback } : {}
 }
 

@@ -117,7 +117,7 @@ Starts one session, waits, and returns its answer: the text, or the checked valu
 | `schema` | The shape of the answer, see below. |
 | `input` | Data for the agent, as JSON. Better than pasting data into the prompt. |
 | `engine` | An id from `rove api engine-list` (`agy` is `antigravity`). Default: the engine of the session that started the run, else the user's default. |
-| `model`, `effort`, `profile` | As in `rove api add`. Leave them out unless the user named one or the job needs it. Without `model` a new worktree uses the **engine's default model, not yours**. |
+| `model`, `effort`, `profile` | As in `rove api add`. Leave them out unless the user named one or the job needs it, and name `engine` together with `model`. Without `model` a new worktree uses the **engine's default model, not yours**. |
 | `mode` | `"read"` (default) tells the agent to change nothing. `"write"` requires committed work. |
 | `isolation: "worktree"` | A new worktree of its own, and `mode: "write"` unless you say otherwise. |
 | `tree` | `"name"`: a worktree that all steps with this name share, one writer at a time. `{ at: commit }`: a new worktree at that commit. Not together with `isolation`. |

@@ -8,6 +8,15 @@ function createArgs(...extra: string[]): string[] {
   return ["--repo", "/repo", "--name", "nightly", "--prompt", "audit", "--schedule", "0 9 * * *", ...extra]
 }
 
+const expected = (engine: string) => [
+  "--repo=/repo",
+  "--name=nightly",
+  "--prompt=audit",
+  "--schedule=0 9 * * *",
+  "--model=opus",
+  engine,
+]
+
 describe("routine engine pins", () => {
   it("sends the model and effort a routine's runs launch with", async () => {
     const client = new FakeClient({ "automation.create": created })
@@ -24,6 +33,18 @@ describe("routine engine pins", () => {
     await expect(invokeVerb("routine-create", createArgs("--effort", "high"), { client, runtime })).rejects.toThrow(
       /declares no reasoning effort/,
     )
+    expect(client.requests).toEqual([])
+  })
+
+  it("refuses another engine's model when --vendor is left out", async () => {
+    const client = new FakeClient({ "automation.create": created })
+    const runtime = stubRuntime({ defaultVendor: async () => "codex" })
+    await expect(
+      invokeVerb("routine-create", createArgs("--model", "opus"), { client, runtime }),
+    ).rejects.toMatchObject({
+      code: "BAD_MODEL",
+      data: { nextCommandArgs: ["api", "routine-create", ...expected("--vendor=claude")] },
+    })
     expect(client.requests).toEqual([])
   })
 

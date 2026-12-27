@@ -328,6 +328,18 @@ export class VerbArgs {
     return text
   }
 
+  retryWith(name: string, value: string): string[] {
+    const stdin = this.flags.get("prompt-file") === "-" ? this.promptText() : undefined
+    const kept = [...this.flags].filter(([key]) => key !== name && !(key === "prompt-file" && stdin !== undefined))
+    return [
+      "api",
+      this.verb.name,
+      ...kept.flatMap(([key, raw]) => raw.split(REPEAT_SEP).map((part) => `--${key}=${part}`)),
+      ...(stdin === undefined ? [] : [`--prompt=${stdin}`]),
+      `--${name}=${value}`,
+    ]
+  }
+
   require(name: string): string {
     const v = this.str(name)
     if (v === undefined) throw new ApiError(`--${name} is required`, "MISSING_FLAG")

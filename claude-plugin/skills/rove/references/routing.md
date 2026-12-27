@@ -108,18 +108,19 @@ characters) when you need it to be unique, and both when you need both:
 
 ```bash
 # Create one task and start its first engine turn.
-rove api add --repo "$PWD" --title "focused title" --command claude \
+rove api add --repo "$PWD" --title "focused title" --command claude --model opus \
   --prompt "<complete scoped instruction>"
 
 # Parallel attempts of the same prompt (hard cap 10; prefer 3-4).
-rove api add --repo "$PWD" --count 3 --prompt "<prompt>"
-rove api add --repo "$PWD" --agents claude:2,codex:1 --prompt "<prompt>"
+rove api add --repo "$PWD" --count 3 --command <engine> --model <model> --prompt "<prompt>"
+rove api add --repo "$PWD" --agents claude:2,codex:1 \
+  --agent-models "claude=<model>,codex=<model>" --prompt "<prompt>"
 # From inside a Rove session `add` nests the new task under yours (shown under your
 # top-level task) and cuts its worktree from YOUR current branch tip, not the repo
 # default. --no-parent makes an unrelated top-level task from the repo default instead.
-rove api add --repo "$PWD" --no-parent --prompt "<prompt>"
+rove api add --repo "$PWD" --no-parent --command <engine> --model <model> --prompt "<prompt>"
 # A child that SHARES this task's directory (same files; read-only parallel work):
-rove api add --no-worktree --command codex --prompt "<prompt>"
+rove api add --no-worktree --command codex --model <model> --prompt "<prompt>"
 
 # Follow up. Use an explicit id for unattended work; the active task can drift.
 # From inside a Rove task this auto-prefixes [ROVE PEER] provenance
@@ -154,9 +155,9 @@ rove api ports --task-id <id>
 rove api review-comments --task-id <id>
 rove api send --task-id <id> --tab tab-3 --prompt "<turn>"  # exact alive tab
 rove api send --repo <path> --prompt "<turn>"                # another project: a new session in its checkout
-rove api add --parent <id> --no-worktree --prompt "<turn>"  # shared child; reply taskId != <id> if a child was made
+rove api add --parent <id> --no-worktree --command <engine> --model <model> --prompt "<turn>"  # shared child; reply taskId != <id> if a child was made
 # Same directory, DIFFERENT agent (the TUI's ctrl+e pick); the parent's engine stays.
-rove api add --parent <id> --no-worktree --command codex --prompt "<turn>"
+rove api add --parent <id> --no-worktree --command codex --model <model> --prompt "<turn>"
 
 rove api get-task --task-id <id>
 # One read for the whole round — the groupId `add --count` returned. Never
@@ -195,7 +196,7 @@ tab-N` or start one with `add --no-worktree`; it never silently spawns a duplica
 engine. Its `hint` names `pty-list` — the live-PTY read (key, alive, pid,
 command); use it when `.tabs[]` and reality disagree.
 
-## Choosing the engine (`--command`)
+## Choosing the engine and model (`--command`, `--model`)
 
 Rove picks an engine by COMMAND, not by a vendor name. `--command` on `add`
 (and `send --replace`) takes either an engine id from `rove api engine-list`
@@ -204,7 +205,7 @@ line Rove runs verbatim:
 
 ```bash
 rove api engine-list --pretty                      # ids + the RAW command each runs
-rove api add --repo "$PWD" --command "codex --search" --prompt "…"
+rove api add --repo "$PWD" --command "codex --search" --model <model> --prompt "…"
 ```
 
 **Nothing validates an engine's flags — that is your job.** Before dispatching
@@ -212,25 +213,27 @@ an unfamiliar engine or an unfamiliar flag, probe it yourself (`<cmd> --help`,
 `<cmd> --version`) and only then compose the command. A bad command line
 starts a session that dies or ignores you; Rove will not catch it for you.
 
-**Model is a conscious either/or — default to WITHOUT.** Your own model
-knowledge is training-data stale; the user's engine default is fresher than
-your guess, and model ids you have never heard of are routinely valid.
+**Name the engine AND the model on every `add`.** Look both up in
+`engine-list` first: your own model knowledge is training-data stale, and ids
+you have never heard of are routinely valid.
 
-- **Without a model (the default):** compose the command with no model flag —
-  the session runs on the user's own default for that engine. Choose this
-  whenever the user did not name a model this turn.
-- **With a model (explicit request only):** the user named a model → pin it,
-  passing their string VERBATIM (`--help` first to confirm the flag exists;
-  never "correct" an unfamiliar model id to one you know).
+- **The user named a model:** find the engine that lists it and pass both. A
+  model alone goes to the default engine, which may be another one; `add` then
+  refuses with `BAD_MODEL`, and its `nextCommandArgs` names the right engine.
+  Pass their string VERBATIM; never "correct" an unfamiliar id to one you know.
+- **The user named only an engine, or nothing:** follow their standing rules
+  (AGENTS.md, CLAUDE.md, what they said earlier). With none, pick for the job
+  from `engine-list`, never from memory.
+- **The engine lists no models (`models: null`):** pass `--command` alone.
+- **Check the reply:** `.engine` is what really launched, `.warnings` says when
+  the model looks like another vendor's.
 
 ```bash
-rove api add --repo "$PWD" --command claude --prompt "…"                    # user's default model
-rove api add --repo "$PWD" --command claude --model "<id as the user wrote it>" \
-  --prompt "…"                                     # user named a model this turn
+rove api add --repo "$PWD" --command claude --model opus --prompt "…"   # "do it with opus"
 # `--model` is gated per engine (BAD_MODEL when the engine has no model flag);
 # `engine-list` prints each engine's `models` as suggestions, never a closed set.
 ```
 
-Omit `--command` to use the repo's default engine. `engine-list`'s `protocol`
-field says how much Rove understands about an entry — `generic` means it
-launches fine but Rove reads no history and pre-answers no trust dialog.
+`engine-list`'s `protocol` field says how much Rove understands about an entry —
+`generic` means it launches fine but Rove reads no history and pre-answers no
+trust dialog.

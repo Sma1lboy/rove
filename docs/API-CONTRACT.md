@@ -141,7 +141,7 @@ How `rove api` formats JSON responses, sets exit codes, and reports structured e
 | `ENGINE_ADMISSION_UNAVAILABLE` | PTY host predates atomic session admission |
 | `ENGINE_ADMISSION_BUSY` | Admission race; retry returned command |
 | `BAD_EFFORT` | Effort level unsupported by engine, or by that engine's bots (`bot-create`) |
-| `BAD_MODEL` | Engine declares no model flag |
+| `BAD_MODEL` | Engine declares no model flag. Also `add`, `routine-create`, `routine-update` and `bot-create` when no engine was named and `--model` belongs to another engine than the default: nothing is created, and `nextCommandArgs` repeats the call with the matching engine |
 | `PROFILE_NOT_FOUND` | `--profile` names no entry under `engineProfiles` in `state.json` |
 | `PROFILE_VENDOR_MISMATCH` | `--profile` belongs to a different engine than the resolved one |
 | `CONFLICTING_FLAGS` | Mutually exclusive flags passed together |
