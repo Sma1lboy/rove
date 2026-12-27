@@ -121,6 +121,16 @@ func composerBox(app *state.App, m *Model, h feature.ComposerHandle) {
 			last := m.Draft.Peek()
 			ta := ui.TextAreaBase(m.Draft)
 			m.editor = ta
+			seenKey, seenDraft := "", ""
+			ui.AfterFrame(func() {
+				key, now := chatKey(m.taskID, m.tabID), m.Draft.Peek()
+				if ta.Valid() && now != "" && (key != seenKey || seenDraft == "" && now != last) {
+					n := len([]rune(now))
+					ta.SetTextSelection(n, n)
+					last = now
+				}
+				seenKey, seenDraft = key, now
+			})
 			badges := linkbadge.New(app, m.Draft)
 			ta.OnPaste(func(text string) bool { return badges.Paste(ta, text) })
 			ta.TextRanges(func() []ui.TextRange { return badges.Ranges(m.Draft.Get()) })
