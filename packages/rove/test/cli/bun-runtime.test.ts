@@ -1,3 +1,4 @@
+import { delimiter } from "node:path"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import {
   BUN_OVERRIDE_ENV,
@@ -34,6 +35,25 @@ describe("bunCandidates", () => {
     expect(candidates).toContain("/lib/node_modules/@sma1lboy/rove/node_modules/bun/bin/bun")
     expect(candidates).toContain("/lib/node_modules/@sma1lboy/bun/bin/bun")
   })
+
+  it("probes the `bun` npm package installed globally beside a scoped Rove, under either name npm gives its binary", () => {
+    const candidates = bunCandidates({ ...posix, launcherDir: "/lib/node_modules/@sma1lboy/rove/dist/cli" })
+
+    expect(candidates).toContain("/lib/node_modules/bun/bin/bun")
+    expect(candidates).toContain("/lib/node_modules/bun/bin/bun.exe")
+  })
+
+  it.each(["linux", "darwin", "win32"] as const)(
+    "keeps every earlier place ahead of the npm package on %s",
+    (platform) => {
+      const lookup = { platform, home: "/home/dev", env: { PATH: ["/usr/bin", "/opt/bin"].join(delimiter) } }
+      const without = bunCandidates(lookup)
+      const withLauncher = bunCandidates({ ...lookup, launcherDir: "/lib/node_modules/@sma1lboy/rove/dist/cli" })
+
+      expect(withLauncher.slice(0, without.length)).toEqual(without)
+      expect(withLauncher.length).toBeGreaterThan(without.length)
+    },
+  )
 
   it("deduplicates identical paths across PATH, BUN_INSTALL, and ~/.bun", () => {
     const candidates = bunCandidates({
