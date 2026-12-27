@@ -34,6 +34,8 @@ type noticeState struct {
 	limited  bool
 	failure  StartFailure
 	exitCode int
+	// interrupted hides the notice: the composer's interrupted bar says it.
+	interrupted bool
 }
 
 func (p *pane) noticeState() noticeState {
@@ -44,6 +46,9 @@ func (p *pane) noticeState() noticeState {
 	st.limited = none && !st.lost && since > 0 && p.RateDismiss.Get() != since
 	if f := p.Failure.Get(); f != nil && (st.lost || st.reopenable() && f.Cause == "stopped") {
 		st.failure = *f
+	}
+	if p.hasComposer() && !st.notice.Error {
+		_, st.interrupted = p.interruptedRow()
 	}
 	return st
 }
@@ -68,7 +73,7 @@ func (p *pane) statusNotice(app *state.App) {
 		if p.Term.Peek() == nil && p.Phase.Peek() == PhaseError {
 			return
 		}
-		if _, interrupted := p.interruptedRow(); interrupted && p.hasComposer() && !st.notice.Error {
+		if st.interrupted {
 			return
 		}
 		if st.failure.Cause != "" {

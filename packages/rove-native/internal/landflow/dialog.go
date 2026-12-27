@@ -168,7 +168,7 @@ func Dialogs(app *state.App) {
 	m := modelFor(app)
 	m.ctx = ui.Current()
 	sz := theme.Type(func() float64 { return app.Prefs.Get().UIFontSize })
-	ui.Dialog(m.open, func(panel ui.Element) {
+	kit.Dialog(m.open, func(panel ui.Element) {
 		panel.Key("landflow-dialog").Label(func() string { return m.spec.Get().Title }).Style(kit.Panel(app, 460))
 		panel.OverlayShortcut(0, ui.KeyEscape, func() { m.close() })
 		panel.Children(func() {

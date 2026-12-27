@@ -10,6 +10,7 @@ import (
 
 	"rove-native/internal/bridge"
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -65,7 +66,7 @@ func Dialog(app *state.App) {
 		}
 		cancel(app, st, p)
 	})
-	ui.Dialog(st.open, func(panel ui.Element) {
+	kit.Dialog(st.open, func(panel ui.Element) {
 		p := app.Prompt.Peek()
 		if p == nil {
 			return

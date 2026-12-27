@@ -43,7 +43,7 @@ func followAbout(session DocSession) string {
 
 func followersDialog(app *state.App, m *Model, e *docEntry) {
 	sz := kit.Type(app)
-	ui.Dialog(e.followsOpen, func(panel ui.Element) {
+	kit.Dialog(e.followsOpen, func(panel ui.Element) {
 		panel.Style(kit.Panel(app, 560), s.MaxHeight(s.Percent(86)))
 		dialogHeading(app, e.followsOpen, func() string {
 			return fill(tr("docFollow.title"), "name", e.name)

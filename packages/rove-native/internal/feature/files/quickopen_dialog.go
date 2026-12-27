@@ -387,7 +387,7 @@ func quickDialog(app *state.App, m *Model, sess *session) {
 		backdrop.Style(
 			s.Align(s.Center), s.Justify(s.Start), s.Padding(24),
 			s.PaddingTop(func() float32 { return size.Peek().Height * 0.12 }),
-			s.Background(s.RGBA(0, 0, 0, 0.4)),
+			s.Background(kit.Scrim),
 		)
 		panel.Label(title).Style(
 			kit.Panel(app, 620), s.MaxWidth(s.Percent(100)), s.Padding(16), s.Gap(8),

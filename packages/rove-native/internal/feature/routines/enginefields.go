@@ -55,7 +55,7 @@ func enginePicker(app *state.App, m *Model, engine, model, effort *ui.Signal[str
 }
 
 func engineDialog(app *state.App, m *Model) {
-	ui.Dialog(m.EnginePickOpen, func(panel ui.Element) {
+	kit.Dialog(m.EnginePickOpen, func(panel ui.Element) {
 		panel.Label(func() string { return i18n.T("routines.changeEngineTitle") })
 		panel.Style(
 			s.Width(480), s.MaxWidth(s.Percent(94)), s.Padding(20), s.Gap(12), s.Radius(12),

@@ -56,7 +56,7 @@ func fieldLabel(app *state.App, text func() string) ui.Element {
 
 func newDocDialog(app *state.App, m *Model) {
 	sz := kit.Type(app)
-	ui.Dialog(m.newOpen, func(panel ui.Element) {
+	kit.Dialog(m.newOpen, func(panel ui.Element) {
 		panel.Style(kit.Panel(app, 420), s.MaxHeight(s.Percent(86)))
 		dialogHeading(app, m.newOpen, func() string { return tr("docs.newTitle") })
 		fieldLabel(app, func() string { return tr("docs.nameHint") })
@@ -79,7 +79,7 @@ func newDocDialog(app *state.App, m *Model) {
 
 func renameDocDialog(app *state.App, m *Model) {
 	sz := kit.Type(app)
-	ui.Dialog(m.renameOpen, func(panel ui.Element) {
+	kit.Dialog(m.renameOpen, func(panel ui.Element) {
 		panel.Style(kit.Panel(app, 420), s.MaxHeight(s.Percent(86)))
 		dialogHeading(app, m.renameOpen, func() string { return tr("docs.renameTitle") })
 		in := ui.TextInput(m.renameName)
@@ -101,7 +101,7 @@ func renameDocDialog(app *state.App, m *Model) {
 
 func importDocDialog(app *state.App, m *Model) {
 	sz := kit.Type(app)
-	ui.Dialog(m.importOpen, func(panel ui.Element) {
+	kit.Dialog(m.importOpen, func(panel ui.Element) {
 		panel.Style(kit.Panel(app, 560), s.MaxHeight(s.Percent(86)))
 		dialogHeading(app, m.importOpen, func() string { return tr("docs.importTitle") })
 		dialogHint(app, func() string { return tr("docs.importLead") })
@@ -206,7 +206,7 @@ func importDocDialog(app *state.App, m *Model) {
 
 func exportDocDialog(app *state.App, m *Model) {
 	sz := kit.Type(app)
-	ui.Dialog(m.exportOpen, func(panel ui.Element) {
+	kit.Dialog(m.exportOpen, func(panel ui.Element) {
 		panel.Style(kit.Panel(app, 620), s.MaxHeight(s.Percent(86)))
 		dialogHeading(app, m.exportOpen, func() string {
 			return fill(tr("docs.exportTitle"), "name", m.exportName)

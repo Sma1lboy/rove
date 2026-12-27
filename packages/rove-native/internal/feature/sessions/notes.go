@@ -79,7 +79,7 @@ func noteTime(at string) string {
 
 func notesDialog(app *state.App) {
 	d := notesFor(app)
-	ui.Dialog(d.open, func(panel ui.Element) {
+	kit.Dialog(d.open, func(panel ui.Element) {
 		title := func() string { return i18n.T("sessions.fieldNotes") }
 		dialogPanel(app, panel, title)
 		dialogHead(app, "notes-close", title, func() { d.open.Set(false) })

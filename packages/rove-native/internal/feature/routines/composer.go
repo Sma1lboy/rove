@@ -11,22 +11,25 @@ import (
 )
 
 func deleteDialog(app *state.App, m *Model) {
-	ui.AlertDialog(m.DeleteOpen,
-		func() string { return i18n.T("routines.deleteTitle") },
-		func() string {
+	kit.Confirm(app, kit.ConfirmProps{
+		Key:   "routines-delete",
+		Open:  m.DeleteOpen,
+		Title: func() string { return i18n.T("routines.deleteTitle") },
+		Body: func() string {
 			a, ok := m.SelectedRoutine()
 			if !ok {
 				return ""
 			}
 			return fillT("routines.deleteBody", "name", a.Name)
 		},
-		ui.AlertButton{Label: i18n.Peek("routines.cancel")},
-		ui.AlertButton{Label: i18n.Peek("routines.deleteButton"), Destructive: true, OnClick: m.DeleteCurrent},
-	)
+		Action:    func() string { return i18n.T("routines.deleteButton") },
+		Danger:    true,
+		OnConfirm: m.DeleteCurrent,
+	})
 }
 
 func composerDialog(app *state.App, m *Model) {
-	ui.Dialog(m.ComposerOpen, func(panel ui.Element) {
+	kit.Dialog(m.ComposerOpen, func(panel ui.Element) {
 		panel.Label(func() string {
 			if m.ComposerEdit.Get() == "" {
 				return i18n.T("routines.newTitle")

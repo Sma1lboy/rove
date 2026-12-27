@@ -108,7 +108,7 @@ func settingsWindow(app *state.App, m *model, field *ui.Element) {
 	}
 	ui.DialogBase(open, func(backdrop, panel ui.Element) {
 		backdrop.Style(
-			s.Background(s.RGBA(0, 0, 0, 0.4)),
+			s.Background(kit.Scrim),
 			s.Direction(s.Vertical), s.Justify(s.Start), s.Align(s.Center),
 			s.PaddingTop(func() float32 { return height() * 0.12 }),
 		)
