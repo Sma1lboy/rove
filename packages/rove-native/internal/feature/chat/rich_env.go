@@ -1,20 +1,16 @@
 package chat
 
 import (
-	"fmt"
 	"slices"
-	"time"
 
 	"rove-native/internal/feature"
 	"rove-native/internal/feature/chat/rich"
-	"rove-native/internal/i18n"
-	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
 func (m *Model) newRich() *rich.View {
 	return rich.New(rich.Env{
-		App: m.app, Post: m.dispatch, SendText: m.sendCardText,
+		App: m.app, Post: m.dispatch, SendText: m.SendText,
 		Slides: m.slides,
 	})
 }
@@ -57,27 +53,6 @@ func (m *Model) slides(string) []feature.Attachment {
 		out = append(out, e.Attachments...)
 	}
 	return out
-}
-
-// sendCardText says something for a card; done runs on the UI thread.
-func (m *Model) sendCardText(taskID, tabID, text string, done func(error)) {
-	args := map[string]any{"taskId": taskID, "prompt": text}
-	if tabID != "" {
-		args["tabId"] = tabID
-	}
-	type sent struct {
-		Delivered bool `json:"delivered"`
-		Queued    bool `json:"queued"`
-	}
-	kit.Go(m.app, 60*time.Second, "tab.send", args, func(reply sent, err error) {
-		if err == nil && !reply.Delivered && !reply.Queued {
-			err = fmt.Errorf("not delivered")
-		}
-		if err != nil {
-			kit.Toast(m.ctx, "error", i18n.Peek("chatrich.cardSendFailed"))
-		}
-		done(err)
-	})
 }
 
 func chatDialogs(app *state.App, m *Model) {

@@ -77,6 +77,14 @@ func (v *View) Live(turn Turn, src func() string) {
 	markdown.Stream(src, func() bool { return false }, v.options(&turn))
 }
 
+// User draws what the owner wrote: markdown without cards.
+func (v *View) User(text *ui.Signal[string], done *ui.Signal[bool]) {
+	markdown.Stream(text, done, v.options(nil))
+}
+
+// Text draws markdown outside a message.
+func (v *View) Text(src func() string) { markdown.View(src, v.options(nil)) }
+
 // options are per view so that a card knows the message it is in. A nil turn
 // draws markdown without cards, as inside a card.
 func (v *View) options(turn *Turn) *markdown.Options {

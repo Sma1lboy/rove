@@ -7,15 +7,15 @@ func init() {
 }
 
 var zh = map[string]string{
-	"prompt.submit":  "确定",
+	"prompt.submit":  "提交",
+	"prompt.input":   "输入",
 	"prompt.cancel":  "取消",
 	"prompt.sending": "正在提交…",
-	"prompt.failed":  "提交失败：%s",
 }
 
 var en = map[string]string{
-	"prompt.submit":  "OK",
+	"prompt.submit":  "submit",
+	"prompt.input":   "input",
 	"prompt.cancel":  "Cancel",
 	"prompt.sending": "Submitting…",
-	"prompt.failed":  "Could not submit: %s",
 }

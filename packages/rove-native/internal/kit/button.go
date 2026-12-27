@@ -22,8 +22,9 @@ type IconButtonProps struct {
 	OnClick  func()
 	Active   func() bool
 	Disabled func() bool
-	Dot      func() bool // unread dot in the corner
-	OnScrim  bool        // white on a dark disc, over a picture or a scrim
+	Dot      func() bool    // unread dot in the corner
+	Menu     func(*ui.Menu) // a click opens this menu instead of OnClick
+	OnScrim  bool           // white on a dark disc, over a picture or a scrim
 	// KeepFocus leaves the focus where it was on a press, as beside a page or editor.
 	KeepFocus bool
 	// Content replaces the icon with a drawing in the button's colour.
@@ -68,7 +69,9 @@ func IconButton(app *state.App, p IconButtonProps) ui.Element {
 			return s.Transparent
 		}),
 	).Key(p.Key).Role(ui.RoleButton).Label(p.Label).Tooltip(p.Label).Focusable().OnHover(hovered.Set)
-	if p.OnClick != nil { // nil for a menu trigger
+	if p.Menu != nil {
+		el.PopoverMenuButton(p.Menu, ui.PopoverMenuButtonOptions{Placement: ui.Placement{Align: s.End}})
+	} else if p.OnClick != nil {
 		el.OnClick(func() {
 			if !off() {
 				p.OnClick()
@@ -160,6 +163,7 @@ type ButtonProps struct {
 	IconName func() string // Icon, when it changes
 	Height   float32       // 28 when zero
 	Disabled func() bool
+	Chosen   func() bool // drawn as Primary while true
 	OnClick  func()
 	// KeepFocus is IconButtonProps.KeepFocus.
 	KeepFocus bool
@@ -170,9 +174,15 @@ func Button(app *state.App, p ButtonProps) ui.Element {
 	if p.Height == 0 {
 		p.Height = 28
 	}
+	tone := func() Tone {
+		if p.Chosen != nil && p.Chosen() {
+			return Primary
+		}
+		return p.Tone
+	}
 	ink := func() s.Color {
 		pal := app.Palette.Get()
-		switch p.Tone {
+		switch tone() {
 		case Neutral:
 			return pal.Ink
 		case DangerQuiet:
@@ -197,14 +207,15 @@ func Button(app *state.App, p ButtonProps) ui.Element {
 		s.Background(func() s.Color {
 			pal := app.Palette.Get()
 			hot := hovered.Get() && !off()
+			t := tone()
 			switch {
-			case p.Tone == Primary && hot:
+			case t == Primary && hot:
 				return pal.Accent.Mix(pal.Ink, 0.12)
-			case p.Tone == Primary:
+			case t == Primary:
 				return pal.Accent
-			case p.Tone == Danger && hot:
+			case t == Danger && hot:
 				return pal.Error.Mix(pal.Ink, 0.12)
-			case p.Tone == Danger:
+			case t == Danger:
 				return pal.Error
 			case hot:
 				return pal.Hover
@@ -214,7 +225,7 @@ func Button(app *state.App, p ButtonProps) ui.Element {
 			return pal.Inset
 		}),
 		s.BorderColor(func() s.Color {
-			if p.Tone == Neutral || p.Tone == DangerQuiet {
+			if t := tone(); t == Neutral || t == DangerQuiet {
 				return app.Palette.Get().Line
 			}
 			return s.Transparent
@@ -266,7 +277,8 @@ func Link(app *state.App, key string, label func() string, onClick func(), color
 			}
 			return s.Transparent
 		}),
-	).Key(key).Role(ui.RoleButton).Label(label).Focusable().OnHover(hovered.Set).OnClick(onClick).Children(func() {
+	).Key(key).Role(ui.RoleButton).Label(label).Focusable().OnHover(hovered.Set).OnClick(onClick).
+		OnKey(activate(onClick)).Children(func() {
 		ui.Text(label).Style(s.FontSize(sz.Meta), s.FontWeight(s.Medium), s.SingleLine(true), s.TextColor(func() s.Color {
 			if len(color) > 0 {
 				return color[0](app.Palette.Get())
@@ -274,6 +286,16 @@ func Link(app *state.App, key string, label func() string, onClick func(), color
 			return app.Palette.Get().Accent
 		}))
 	})
+}
+
+func activate(fn func()) func(ui.KeyEvent) bool {
+	return func(ev ui.KeyEvent) bool {
+		if ev.Mods != 0 || ev.Key != ui.KeyEnter && ev.Key != ui.KeySpace {
+			return false
+		}
+		fn()
+		return true
+	}
 }
 
 // Ink and Muted are Link colours.
