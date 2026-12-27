@@ -11,10 +11,6 @@ import (
 	"rove-native/internal/theme"
 )
 
-func ShapeLabel(id string) string {
-	return i18n.T("avatar.shape." + id)
-}
-
 func FreeLook(worn []Look) Look {
 	shapes := map[string]int{}
 	colors := map[string]int{}

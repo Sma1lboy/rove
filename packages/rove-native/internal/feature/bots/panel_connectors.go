@@ -252,7 +252,7 @@ func (p *panelState) move(h pnHandoff) (pnChat, string, bool) {
 	}
 	var before pnChat
 	if err := ask("connectors.chat", map[string]any{}, &before); err != nil {
-		return before, fmt.Sprintf(i18n.Peek("botpanel.handNotTried"), h.name) + " (" + errorText(err) + ")", false
+		return before, fmt.Sprintf(i18n.Peek("botpanel.handNotTried"), h.name) + " (" + kit.ErrorText(err) + ")", false
 	}
 	if !holds(before, h.fromID) {
 		return before, i18n.Peek("botpanel.handChanged") + " " + goes(before), true
@@ -265,15 +265,15 @@ func (p *panelState) move(h pnHandoff) (pnChat, string, bool) {
 		var api *bridge.APIError
 		if errors.As(err, &api) && api.Code != "NOT_CONNECTED" && !kit.Uncertain(err) {
 			if h.fromID == "" {
-				return before, fmt.Sprintf(i18n.Peek("botpanel.handStaysNone"), h.name) + " (" + errorText(err) + ")", false
+				return before, fmt.Sprintf(i18n.Peek("botpanel.handStaysNone"), h.name) + " (" + kit.ErrorText(err) + ")", false
 			}
-			return before, fmt.Sprintf(i18n.Peek("botpanel.handStays"), h.name, h.fromName) + " (" + errorText(err) + ")", false
+			return before, fmt.Sprintf(i18n.Peek("botpanel.handStays"), h.name, h.fromName) + " (" + kit.ErrorText(err) + ")", false
 		}
-		return before, fmt.Sprintf(i18n.Peek("botpanel.handUnknown"), h.name) + " (" + errorText(err) + ")", false
+		return before, fmt.Sprintf(i18n.Peek("botpanel.handUnknown"), h.name) + " (" + kit.ErrorText(err) + ")", false
 	}
 	var after pnChat
 	if err := ask("connectors.chat", map[string]any{}, &after); err != nil {
-		return after, fmt.Sprintf(i18n.Peek("botpanel.handUnknown"), h.name) + " (" + errorText(err) + ")", false
+		return after, fmt.Sprintf(i18n.Peek("botpanel.handUnknown"), h.name) + " (" + kit.ErrorText(err) + ")", false
 	}
 	if !holds(after, h.toID) {
 		return after, i18n.Peek("botpanel.handNotThere") + " " + goes(after), true

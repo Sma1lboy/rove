@@ -7,7 +7,6 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"rove-native/internal/avatar"
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
 	"rove-native/internal/kit"
@@ -42,8 +41,6 @@ func newConvTarget(m *Model) string {
 }
 
 func openNewConversation(app *state.App, m *Model, botID string) {
-	m.NewForm.Set(false)
-	m.GroupFormOpen.Set(false)
 	m.GroupID.Set("")
 	app.Select(botID)
 	m.Selected.Set(botID)
@@ -74,7 +71,7 @@ func newConversationView(app *state.App, m *Model, botID string) {
 				if !ok {
 					return
 				}
-				pnIdleAvatar(app, m, t.ID, t.Repo)
+				botAvatar(app, m, Task{ID: t.ID, Repo: t.Repo}, 64, true)
 			})
 			ui.Text(func() string {
 				m.Payload.Get()
@@ -271,13 +268,4 @@ func pnConvEngine(app *state.App, p *panelState, botID string) {
 		ui.Text(label).Style(s.FontSize(sz.Meta), s.SingleLine(true), s.MinWidth(0), s.TextColor(pnColor(app, pnMuted)))
 		icons.Icon("chevron-down").Style(s.Width(12), s.Height(12), s.NoShrink(true), s.TextColor(pnColor(app, pnSubtle)))
 	})
-}
-
-func pnIdleAvatar(app *state.App, m *Model, id, repo string) {
-	pose := botPose(Task{}, 0)
-	if src, ok := m.avatarImage(id, poseKey(pose)); ok {
-		ui.Image(func() ui.ImageSource { return src }).Fit(ui.Cover).Style(s.Width(64), s.Height(64), s.Radius(32), s.NoShrink(true))
-		return
-	}
-	avatar.View(avatar.Props{Repo: repo, Look: m.Look(id), Pose: pose, Size: 64, Ring: app.Palette.Peek().Paper, Lively: true, Follow: true})
 }

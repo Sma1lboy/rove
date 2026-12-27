@@ -59,7 +59,11 @@ func botsideThreadRoot(m *Model) string {
 }
 
 func botsidePaneKey(m *Model) string {
-	switch tab := m.SideTab.Get(); tab {
+	tab := m.SideTab.Get()
+	if strings.HasPrefix(tab, "process:") {
+		return tab
+	}
+	switch tab {
 	case "threads":
 		if root := botsideThreadRoot(m); root != "" {
 			return "thread:" + root
@@ -90,6 +94,8 @@ func groupSidePane(app *state.App, m *Model, groupID string) {
 				switch {
 				case strings.HasPrefix(key, "thread:"):
 					botsideThreadPane(app, m, groupID, strings.TrimPrefix(key, "thread:"))
+				case strings.HasPrefix(key, "process:"):
+					chatProcessPane(app, m, groupID, strings.TrimPrefix(key, "process:"))
 				case key == "search":
 					botsideSearchPane(app, m, groupID)
 				default:
@@ -123,7 +129,7 @@ func botsideSideHead(app *state.App, m *Model) {
 	).Children(func() {
 		ui.Show(func() bool { return botsidePaneKey(m) != "home" }, func() {
 			kit.IconButton(app, kit.IconButtonProps{Key: "botside-side-back", Icon: "chevron-left", Label: btf("botside.sideBack"), OnClick: func() {
-				if m.SideTab.Peek() == "search" {
+				if tab := m.SideTab.Peek(); tab == "search" || strings.HasPrefix(tab, "process:") {
 					m.SideTab.Set("members")
 				} else {
 					botsideCloseThread(m)
@@ -135,6 +141,8 @@ func botsideSideHead(app *state.App, m *Model) {
 			switch key := botsidePaneKey(m); {
 			case key == "search":
 				return i18n.T("botside.searchTitle")
+			case strings.HasPrefix(key, "process:"):
+				return i18n.T("botside.processTitle")
 			case key != "home":
 				return i18n.T("bots.threadTitle")
 			}

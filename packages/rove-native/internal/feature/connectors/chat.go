@@ -5,6 +5,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -43,11 +44,11 @@ func chatCard(app *state.App, m *model, id string, flash bool, example func()) u
 			if row == nil || !row.Connected {
 				return
 			}
-			moreMenu(app, "chat-more:"+id, func() string {
+			kit.MoreMenu(app, "chat-more:"+id, func() string {
 				return fill("connectors.moreFor", "name", name)
-			}, func() []menuAction {
+			}, func() []kit.MenuAction {
 				cur := m.Chats.Peek()
-				return []menuAction{
+				return []kit.MenuAction{
 					{Label: i18n.T("connectors.disconnect"), Danger: true, Disabled: cur.BusyID != "", Run: func() {
 						m.updateChats(func(c *chatView) { c.DisconnectID = id; c.Error = "" })
 					}},
@@ -57,7 +58,7 @@ func chatCard(app *state.App, m *model, id string, flash bool, example func()) u
 		if v.Err != "" {
 			ui.Column().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
 				errorLine(app, v.Err)
-				secondaryButton(app, "chat-retry:"+id, func() string { return i18n.T("connectors.retry") }, nil, m.loadChats)
+				kit.Button(app, kit.ButtonProps{Key: "chat-retry:" + id, Label: func() string { return i18n.T("connectors.retry") }, OnClick: m.loadChats})
 			})
 		}
 		if !v.Loaded && v.Err == "" {
@@ -89,7 +90,7 @@ func chatCard(app *state.App, m *model, id string, flash bool, example func()) u
 					return fill("connectors.chatSetUp", "name", name)
 				}
 				ui.Row().Style(s.Width(s.Fill), s.Align(s.Start)).Children(func() {
-					primaryButton(app, "chat-connect:"+id, label, disabled, func() { m.chatConnect(id) })
+					kit.Button(app, kit.ButtonProps{Key: "chat-connect:" + id, Label: label, Tone: kit.Primary, Disabled: disabled, OnClick: func() { m.chatConnect(id) }})
 				})
 				noteText(app, i18n.T("connectors.chatWho"))
 			}
@@ -160,7 +161,7 @@ func chatCard(app *state.App, m *model, id string, flash bool, example func()) u
 }
 
 func chatBotsRow(app *state.App, m *model, v chatView, row *chatStatus, name string, busy bool) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
 		ui.Row().Style(s.Wrap(true), s.Gap(8), s.Align(s.Center)).Children(func() {
 			ui.Text(i18n.T("connectors.chatAnswers")).Style(
@@ -228,7 +229,7 @@ func chatBotConfirmBlock(app *state.App, m *model, v chatView, c *chatBotConfirm
 		s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
 	).Children(func() {
 		ui.Text(title).Style(
-			s.FontSize(typeScale(app).Body), s.FontWeight(s.Semibold), s.Wrap(true),
+			s.FontSize(kit.Type(app).Body), s.FontWeight(s.Semibold), s.Wrap(true),
 			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 		)
 		confirmBlock(app, "chat-bot-confirm:"+c.ChatID, body, action, busy,
@@ -238,7 +239,7 @@ func chatBotConfirmBlock(app *state.App, m *model, v chatView, c *chatBotConfirm
 }
 
 func chatAllowRow(app *state.App, m *model, v chatView, row *chatStatus, busy bool) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	editing := m.ChatEditing.Get() == "allow:"+row.ID
 	ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
 		ui.Row().Style(s.Wrap(true), s.Gap(8), s.Align(s.Center)).Children(func() {
@@ -282,17 +283,15 @@ func chatAllowRow(app *state.App, m *model, v chatView, row *chatStatus, busy bo
 				input.Key("chat-allow-input:" + row.ID)
 				input.OnSubmit(func() { m.chatAddAllow(row.ID, m.ChatAllowDraft.Peek()) })
 				input.Style(s.Of(inputWidth(app), s.Grow(1)))
-				secondaryButton(app, "chat-allow-save:"+row.ID, func() string { return i18n.T("connectors.add") },
-					func() bool { return busy }, func() { m.chatAddAllow(row.ID, m.ChatAllowDraft.Peek()) })
-				secondaryButton(app, "chat-allow-cancel:"+row.ID, func() string { return i18n.T("connectors.cancel") },
-					nil, func() { m.ChatEditing.Set(""); m.ChatAllowDraft.Set("") })
+				kit.Button(app, kit.ButtonProps{Key: "chat-allow-save:" + row.ID, Label: func() string { return i18n.T("connectors.add") }, Disabled: func() bool { return busy }, OnClick: func() { m.chatAddAllow(row.ID, m.ChatAllowDraft.Peek()) }})
+				kit.Button(app, kit.ButtonProps{Key: "chat-allow-cancel:" + row.ID, Label: func() string { return i18n.T("connectors.cancel") }, OnClick: func() { m.ChatEditing.Set(""); m.ChatAllowDraft.Set("") }})
 			})
 		}
 	})
 }
 
 func chatToneRow(app *state.App, m *model, v chatView, row *chatStatus, id string, busy bool) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	editing := m.ChatEditing.Get() == "tone:"+id
 	ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Gap(8), s.Align(s.Center)).Children(func() {
 		ui.Text(i18n.T("connectors.chatTone")).Style(
@@ -305,10 +304,8 @@ func chatToneRow(app *state.App, m *model, v chatView, row *chatStatus, id strin
 			input.Key("chat-tone-input:" + id)
 			input.OnSubmit(func() { m.chatSetTone(id, m.ChatToneDraft.Peek()) })
 			input.Style(inputWidth(app))
-			secondaryButton(app, "chat-tone-save:"+id, func() string { return i18n.T("connectors.save") },
-				func() bool { return busy }, func() { m.chatSetTone(id, m.ChatToneDraft.Peek()) })
-			secondaryButton(app, "chat-tone-cancel:"+id, func() string { return i18n.T("connectors.cancel") },
-				nil, func() { m.ChatEditing.Set("") })
+			kit.Button(app, kit.ButtonProps{Key: "chat-tone-save:" + id, Label: func() string { return i18n.T("connectors.save") }, Disabled: func() bool { return busy }, OnClick: func() { m.chatSetTone(id, m.ChatToneDraft.Peek()) }})
+			kit.Button(app, kit.ButtonProps{Key: "chat-tone-cancel:" + id, Label: func() string { return i18n.T("connectors.cancel") }, OnClick: func() { m.ChatEditing.Set("") }})
 			return
 		}
 		tone := ""
@@ -325,5 +322,5 @@ func chatToneRow(app *state.App, m *model, v chatView, row *chatStatus, id strin
 }
 
 func inputWidth(app *state.App) s.Attr {
-	return s.Of(s.Width(220), s.FontSize(typeScale(app).Body), s.Font(theme.SansFont))
+	return s.Of(s.Width(220), s.FontSize(kit.Type(app).Body), s.Font(theme.SansFont))
 }

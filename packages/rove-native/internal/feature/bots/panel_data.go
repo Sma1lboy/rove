@@ -3,6 +3,7 @@ package bots
 import (
 	"context"
 	"encoding/json"
+	"rove-native/internal/kit"
 	"sync"
 	"time"
 
@@ -207,7 +208,7 @@ func pnLoad[T any](p *panelState, r *pnRead[T], op string, args any, done func()
 			r.inflight = false
 			r.stale = false
 			if err != nil {
-				r.failed, r.err = true, errorText(err)
+				r.failed, r.err = true, kit.ErrorText(err)
 			} else {
 				r.val, r.has, r.failed, r.err = out, true, false, ""
 			}

@@ -52,11 +52,6 @@ var expressions = map[string]expression{
 	"sleepy":      {"sleepy", gaze{6, -9, -3}, 16, pair(0.2, 0.42, 0, 0.42)},
 }
 
-var faceIDs = []string{
-	"neutral", "attentive", "surprised", "excited", "happy", "laughing", "angry", "sad",
-	"scared", "wary", "confused", "curious", "proud", "shy", "unimpressed", "sleepy",
-}
-
 const (
 	wideGazeYaw   = 6.92
 	wideGazePitch = -21.96
@@ -244,14 +239,6 @@ func easeOutQuint(t float64) float64 {
 func easeOutCubic(t float64) float64 {
 	t = clamp(t, 0, 1)
 	return 1 - math.Pow(1-t, 3)
-}
-
-func easeInOutCubic(t float64) float64 {
-	t = clamp(t, 0, 1)
-	if t < 0.5 {
-		return 4 * t * t * t
-	}
-	return 1 - math.Pow(-2*t+2, 3)/2
 }
 
 func validHex(s string) bool {

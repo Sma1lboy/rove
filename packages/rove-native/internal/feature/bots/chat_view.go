@@ -22,6 +22,8 @@ func groupChatView(app *state.App, m *Model, id string) {
 	}
 	m.StartGroupPoll(id)
 	v := newChatScreen(app, m, id)
+	st := botside(m)
+	st.jumpID, st.jump = id, v.reveal
 	ui.Row().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.MinHeight(0), s.Height(s.Fill)).Children(func() {
 			v.head()

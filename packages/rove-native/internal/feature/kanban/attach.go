@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"rove-native/internal/attach"
+	"rove-native/internal/kit"
 )
 
 func placeholderIndex(body string) int {
@@ -51,12 +52,12 @@ func (m *Model) AttachPaths(paths []string) {
 		}
 		info, err := os.Stat(path)
 		if err != nil {
-			m.toast("error", errorText(err))
+			kit.Toast(m.ctx, "error", kit.ErrorText(err))
 			continue
 		}
 		name := filepath.Base(path)
 		if info.Size() > attach.MaxBytes {
-			m.toast("error", fill("kanban.attachTooLarge", "name", name))
+			kit.Toast(m.ctx, "error", fill("kanban.attachTooLarge", "name", name))
 			continue
 		}
 		valid = append(valid, path)
@@ -115,9 +116,9 @@ func (m *Model) AttachPaths(paths []string) {
 					continue
 				}
 				if errors.Is(res.err, attach.ErrTooLarge) {
-					m.toast("error", fill("kanban.attachTooLarge", "name", res.name))
+					kit.Toast(m.ctx, "error", fill("kanban.attachTooLarge", "name", res.name))
 				} else {
-					m.toast("error", errorText(res.err))
+					kit.Toast(m.ctx, "error", kit.ErrorText(res.err))
 				}
 			}
 		})
@@ -126,7 +127,7 @@ func (m *Model) AttachPaths(paths []string) {
 
 func (m *Model) AttachBytes(name string, data []byte) {
 	if len(data) > attach.MaxBytes {
-		m.toast("error", fill("kanban.attachTooLarge", "name", name))
+		kit.Toast(m.ctx, "error", fill("kanban.attachTooLarge", "name", name))
 		return
 	}
 	createAt, issueAt := m.DrawerCreate.Peek(), m.DrawerIssue.Peek()
@@ -144,7 +145,7 @@ func (m *Model) AttachBytes(name string, data []byte) {
 		m.post(func() {
 			m.Uploading.Update(func(n int) int { return n - 1 })
 			if err != nil {
-				m.toast("error", errorText(err))
+				kit.Toast(m.ctx, "error", kit.ErrorText(err))
 				return
 			}
 			if sameDrawer() {

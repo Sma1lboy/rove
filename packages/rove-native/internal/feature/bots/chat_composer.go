@@ -121,7 +121,7 @@ func (v *chatScreen) submit() {
 			case changed:
 				c.failed[key] = i18n.Peek("botchat.groupMembersChanged")
 			case err != nil:
-				why := errorText(err)
+				why := kit.ErrorText(err)
 				switch {
 				case strings.Contains(why, "Unknown group"):
 					c.failed[key] = i18n.Peek("botchat.groupGone")

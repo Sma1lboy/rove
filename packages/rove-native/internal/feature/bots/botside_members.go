@@ -1,6 +1,7 @@
 package bots
 
 import (
+	"slices"
 	"strings"
 
 	s "github.com/egoist/mygo/style"
@@ -166,6 +167,8 @@ func botsideMembers(app *state.App, m *Model, id string) {
 							})
 						})
 						switch {
+						case slices.ContainsFunc(th.Runs, func(r GroupRun) bool { return r.Member.TaskID == member.TaskID }):
+							kit.Link(app, "botside-process:"+member.Handle, btf("botside.memberProcess"), func() { m.SideTab.Set("process:" + member.TaskID) })
 						case now && th.Turn != nil:
 							kit.Link(app, "botside-stop:"+member.Handle, btf("botside.stopReplies"), func() {
 								botsideStop(app, m, id, th.Turn.Seq, member)

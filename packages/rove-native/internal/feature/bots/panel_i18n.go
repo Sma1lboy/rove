@@ -7,7 +7,6 @@ func init() {
 }
 
 var panelEN = map[string]string{
-	"botpanel.pat":        "Pat its head",
 	"botpanel.autoResume": "Rate limited · auto-resume", "botpanel.rateLimited": "Rate limited", "botpanel.dead": "Engine exited",
 	"botpanel.restored": "Restored after restart", "botpanel.deleteFailed": "Deletion failed", "botpanel.stateError": "Error", "botpanel.faceEdit": "Change look",
 	"botpanel.needsYou": "Needs you", "botpanel.doing": "Working on", "botpanel.doingEmpty": "Nothing running.",
@@ -93,7 +92,6 @@ var panelEN = map[string]string{
 }
 
 var panelZH = map[string]string{
-	"botpanel.pat":        "摸摸头",
 	"botpanel.autoResume": "限流，稍后自动继续", "botpanel.rateLimited": "限流", "botpanel.dead": "引擎已退出",
 	"botpanel.restored": "重启后已恢复", "botpanel.deleteFailed": "删除失败", "botpanel.stateError": "出错", "botpanel.faceEdit": "修改外观",
 	"botpanel.needsYou": "等你确认", "botpanel.doing": "正在做", "botpanel.doingEmpty": "现在没有在跑的活。",

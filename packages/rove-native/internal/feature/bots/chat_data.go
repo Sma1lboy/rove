@@ -2,6 +2,7 @@ package bots
 
 import (
 	"context"
+	"rove-native/internal/kit"
 	"slices"
 	"strings"
 	"time"
@@ -157,7 +158,7 @@ func (m *Model) chatReadFailed(id string, err error) {
 	if m.GroupID.Peek() != id {
 		return
 	}
-	text := errorText(err)
+	text := kit.ErrorText(err)
 	if strings.Contains(text, "Unknown group") {
 		c.gone = id
 		delete(c.held, id)
@@ -342,7 +343,6 @@ func (m *Model) chatLoadThreads(id string, th GroupThread) {
 				c.threadCount[t.Root] = t.Count
 			}
 			m.ThreadList.Set(reply.Threads)
-			m.ThreadListLoaded.Set(true)
 			c.bump()
 		})
 	}()
@@ -372,7 +372,7 @@ func (m *Model) chatPeekOpen(id, ref string, done func(chatFound, string)) {
 			}
 			switch {
 			case err != nil:
-				if code := errorText(err); strings.Contains(code, "NOT_FOUND") || strings.Contains(code, "BAD_ARGS") || strings.Contains(strings.ToLower(code), "not found") {
+				if code := kit.ErrorText(err); strings.Contains(code, "NOT_FOUND") || strings.Contains(code, "BAD_ARGS") || strings.Contains(strings.ToLower(code), "not found") {
 					done(chatMissing, "")
 				} else {
 					done(chatFailedPeek, "")

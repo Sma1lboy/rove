@@ -30,26 +30,6 @@ func groupFace(app *state.App, m *Model, g BotGroup, size float32) {
 	})
 }
 
-func botsideStack(app *state.App, m *Model, members []GroupMember, size float32) {
-	sz := kit.Type(app)
-	ui.Row().Style(s.Align(s.Center), s.NoShrink(true)).Children(func() {
-		for i, mem := range members[:min(len(members), 3)] {
-			box := ui.Box().Style(s.Radius(size/2+2), s.BorderWidth(2), s.NoShrink(true),
-				s.BorderColor(func() s.Color { return app.Palette.Get().Paper }),
-				s.Background(func() s.Color { return app.Palette.Get().Paper }))
-			if i > 0 {
-				box.Style(s.MarginLeft(-8))
-			}
-			box.Children(func() {
-				botsideFace(app, m, mem.TaskID, mem.ID, size, botsideResting(m, mem.TaskID))
-			})
-		}
-		if more := len(members) - 3; more > 0 {
-			botsideText(app, kit.Fixed("+"+itoa(more)), sz.Meta, botsideMuted, s.MarginLeft(4))
-		}
-	})
-}
-
 func botsideLine(g BotGroup) string {
 	last := g.Last
 	if !g.LastPlain {

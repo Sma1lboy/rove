@@ -42,7 +42,7 @@ func (v *chatScreen) cancelQueued(item GroupQueued, then func()) {
 	v.sendInto("cancel:"+item.ID, "bots.groupCancel", map[string]any{"id": v.id, "queued": item.ID}, nil, func(err error) {
 		if err != nil {
 			key := "botchat.queueCancelFailed"
-			if strings.Contains(errorText(err), "Already sent") {
+			if strings.Contains(kit.ErrorText(err), "Already sent") {
 				key = "botchat.queueGone"
 			}
 			m.chatToast("error", i18n.Peek(key))

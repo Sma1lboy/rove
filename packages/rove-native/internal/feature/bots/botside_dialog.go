@@ -202,7 +202,6 @@ func botsideSave(app *state.App, m *Model) {
 }
 
 func botsideOpenGroup(app *state.App, m *Model, id string) {
-	m.NewForm.Set(false)
 	m.Selected.Set("")
 	app.Page.Set("bots")
 	m.OpenGroup(id)

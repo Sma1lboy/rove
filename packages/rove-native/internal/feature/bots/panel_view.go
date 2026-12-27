@@ -6,6 +6,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"rove-native/internal/avatar"
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
 	"rove-native/internal/kit"
@@ -163,58 +164,9 @@ func pnStateLabel(t Task, asks int, live liveSnapshot) (Action, string) {
 }
 
 func pnPat(app *state.App, m *Model, t Task) {
-	sq := ui.NewAnimated(1, ui.Snappy)
-	wide := ui.NewAnimated(1, ui.Snappy)
-	heart := ui.NewAnimated(1, ui.Snappy)
-	pats := ui.NewSignal(0)
-	hover := ui.NewSignal(false)
-	pat := func() {
-		pats.Set(pats.Peek() + 1)
-		sq.Play(pnSquash(0.84, 1.04, 0.92))
-		wide.Play(pnSquash(1.08, 0.97, 1.04))
-		heart.Play([]ui.Keyframe{{At: 0, Value: 0}, {At: 700 * time.Millisecond, Value: 1, Ease: ui.EaseOut}})
+	if _, ok := m.avatarImage(t.ID, poseKey(botPose(t, m.asksOf(t)))); ok {
+		botAvatar(app, m, t, 64, true)
+		return
 	}
-	el := ui.Box().Style(
-		s.Width(64), s.Height(64), s.NoShrink(true), s.Radius(32), s.Cursor(s.CursorPointer),
-		s.Scale(func() float32 {
-			if hover.Get() {
-				return 1.04
-			}
-			return 1
-		}),
-	).Key("botpanel-pat").Label(i18n.T("botpanel.pat")).OnHover(hover.Set)
-	pnActivate(el, pat)
-	el.Children(func() {
-		ui.Box().Style(
-			s.Width(64), s.Height(64), s.Origin(0.5, 1),
-			s.ScaleX(func() float32 { return wide.Get() }), s.ScaleY(func() float32 { return sq.Get() }),
-		).Children(func() { botAvatar(app, m, t, 64, true) })
-		ui.Show(func() bool { return pats.Get() > 0 }, func() {
-			ui.Icon(pnHeart).Style(
-				s.Position(s.Absolute), s.Left(24), s.Top(func() float32 { return -4 - 18*heart.Get() }),
-				s.Width(16), s.Height(16), s.TextColor(pnColor(app, pnError)),
-				s.Opacity(func() float32 {
-					t := heart.Get()
-					switch {
-					case t >= 1:
-						return 0
-					case t < 0.25:
-						return t * 4
-					}
-					return 1 - (t-0.25)/0.75
-				}),
-			)
-		}, func() {})
-	})
-}
-
-func pnSquash(a, b, c float32) []ui.Keyframe {
-	step := 130 * time.Millisecond
-	return []ui.Keyframe{
-		{At: 0, Value: 1},
-		{At: step, Value: a, Ease: ui.EaseOut},
-		{At: 2 * step, Value: b, Ease: ui.EaseOut},
-		{At: 3 * step, Value: c, Ease: ui.EaseOut},
-		{At: 4 * step, Value: 1, Ease: ui.EaseOut},
-	}
+	avatar.Pat(app.Palette.Peek(), botAvatarProps(app, m, t, 64, true))
 }

@@ -25,13 +25,14 @@ var (
 
 func tracker(app *state.App) *entry {
 	mu.Lock()
-	defer mu.Unlock()
 	e := byApp[app]
 	if e != nil {
+		mu.Unlock()
 		return e
 	}
 	e = &entry{sig: ui.NewSignalFunc(map[string]bool(nil), maps.Equal), app: app}
 	byApp[app] = e
+	mu.Unlock()
 	app.Client.OnOpen(func() { Reload(app) })
 	go fetch(e)
 	return e

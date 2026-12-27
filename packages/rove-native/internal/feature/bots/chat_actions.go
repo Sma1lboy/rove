@@ -11,6 +11,7 @@ import (
 	"github.com/egoist/mygo/ui/markdown"
 
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -73,7 +74,7 @@ func (v *chatScreen) toBoard(msg chatMsg) {
 	}
 	v.sendInto("board-add:"+msg.Ref, "bots.boardAdd", map[string]any{"id": v.id, "kind": "point", "text": text, "from": msg.Ref}, &reply, func(err error) {
 		switch {
-		case err != nil && strings.Contains(errorText(err), "Board full"):
+		case err != nil && strings.Contains(kit.ErrorText(err), "Board full"):
 			m.chatToast("error", chatFill(i18n.Peek("botchat.boardFull"), "max", strconv.Itoa(chatBoardItems)))
 		case err != nil:
 			m.chatToast("error", i18n.Peek("botchat.boardError"))

@@ -290,7 +290,7 @@ func chatHandPreview(m *Model, f *chatHandForm, target string) {
 				return
 			}
 			if err != nil {
-				f.previewErr.Set(errorText(err))
+				f.previewErr.Set(kit.ErrorText(err))
 				return
 			}
 			f.preview.Set(reply.Text)
@@ -308,7 +308,7 @@ func chatHandError(err error) (string, bool) {
 			return i18n.Peek("botchat.handGone"), false
 		}
 	}
-	return errorText(err), false
+	return kit.ErrorText(err), false
 }
 
 func chatHandSend(m *Model, f *chatHandForm, target string) {

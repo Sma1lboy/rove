@@ -60,7 +60,7 @@ func chatFollowLoad(m *Model, f *chatFollowUp) {
 		err := m.do(ctx, "issue.list", map[string]any{"repo": repo}, &reply)
 		m.post(func() {
 			if err != nil {
-				f.err.Set(errorText(err))
+				f.err.Set(kit.ErrorText(err))
 				return
 			}
 			f.cards.Set(reply.Issues)

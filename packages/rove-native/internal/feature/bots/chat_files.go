@@ -52,7 +52,7 @@ func (m *Model) chatAddFile(key, name, mime string, data []byte) {
 		m.post(func() {
 			if err != nil {
 				c.files[key] = slices.DeleteFunc(c.files[key], func(o *chatFile) bool { return o == f })
-				m.chatToast("error", errorText(err))
+				m.chatToast("error", kit.ErrorText(err))
 			} else {
 				f.Path, f.Kind = path, kind
 			}
@@ -69,7 +69,7 @@ func (m *Model) chatAttachPaths(key string, paths []string) {
 		}
 		info, err := os.Stat(path)
 		if err != nil {
-			m.chatToast("error", errorText(err))
+			m.chatToast("error", kit.ErrorText(err))
 			continue
 		}
 		name := filepath.Base(path)
@@ -81,7 +81,7 @@ func (m *Model) chatAttachPaths(key string, paths []string) {
 			data, err := attach.ReadFile(path)
 			m.post(func() {
 				if err != nil {
-					m.chatToast("error", errorText(err))
+					m.chatToast("error", kit.ErrorText(err))
 					return
 				}
 				m.chatAddFile(key, name, attach.Mime(name, data), data)
@@ -108,7 +108,7 @@ func (m *Model) chatPickFiles(key string) {
 		paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{Multiple: true})
 		m.post(func() {
 			if err != nil {
-				m.chatToast("error", errorText(err))
+				m.chatToast("error", kit.ErrorText(err))
 				return
 			}
 			m.chatAttachPaths(key, paths)

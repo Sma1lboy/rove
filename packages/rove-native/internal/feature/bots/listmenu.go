@@ -76,15 +76,6 @@ func listFillMenu(menu *ui.Menu, sections [][]listMenuItem) {
 	}
 }
 
-func botMenuItems(app *state.App, m *Model, task Task) []kit.MenuAction {
-	listBind(app, m)
-	var out []kit.MenuAction
-	for _, item := range slices.Concat(listMenuSections(app, m, task, true)...) {
-		out = append(out, kit.MenuAction{Label: item.label, Danger: item.danger, Run: item.run})
-	}
-	return out
-}
-
 func listCopyID(m *Model, id string) {
 	if m.ctx == nil {
 		return

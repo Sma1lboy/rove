@@ -39,7 +39,7 @@ func chatProcessPane(app *state.App, m *Model, groupID, taskID string) {
 				inflight = false
 				loaded.Set(true)
 				if err != nil {
-					failed.Set(errorText(err))
+					failed.Set(kit.ErrorText(err))
 				} else {
 					failed.Set("")
 					if read.History != nil {
