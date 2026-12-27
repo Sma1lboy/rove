@@ -120,7 +120,7 @@ jobs:
         working-directory: packages/rove-harness
         env:
           WEBKIT: ${{ contains(matrix.shard.needs, ' webkit ') && 'webkit' || '' }}
-          X: ${{ contains(matrix.shard.needs, ' x ') && 'xvfb xdotool' || '' }}
+          X: ${{ contains(matrix.shard.needs, ' x ') && 'xvfb xdotool' || '' }} ${{ contains(matrix.shard.needs, ' wayland ') && 'sway seatd fcitx5 fcitx5-chinese-addons python3-evdev' || '' }}
         run: bash ../../.walk-tools/scripts/walks-install.sh
 
       - name: Build what these walks open
