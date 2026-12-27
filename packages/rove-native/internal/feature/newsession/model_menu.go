@@ -69,6 +69,7 @@ func modelMenu(app *state.App, ns *session, id string, query *ui.Signal[string],
 		ui.Show(showSearch, func() {
 			var input *ui.TextInputElement
 			input = textField(app, query, "newsession-model-search", placeholder, placeholder)
+			input.AutoFocus()
 			input.OnTextKey(func(k ui.TextKey) bool {
 				if input != nil && input.Composing() {
 					return false
@@ -136,11 +137,6 @@ func modelMenu(app *state.App, ns *session, id string, query *ui.Signal[string],
 						}
 					})
 				})
-			})
-			ui.AfterFrame(func() {
-				if input != nil && input.Valid() {
-					input.Focus()
-				}
 			})
 		}, func() {
 			ui.ScrollView().Style(s.Width(s.Fill), s.MaxHeight(300)).Children(func() {

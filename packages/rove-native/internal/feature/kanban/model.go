@@ -1,7 +1,6 @@
 package kanban
 
 import (
-	"cmp"
 	"reflect"
 	"slices"
 	"strings"
@@ -245,9 +244,7 @@ func (m *Model) loadBoards() {
 			}()
 		}
 		wg.Wait()
-		slices.SortStableFunc(boards, func(a, b Board) int {
-			return cmp.Compare(strings.ToLower(a.RepoRoot), strings.ToLower(b.RepoRoot))
-		})
+		sortBoards(boards)
 		m.app.Post(func() { m.loaded(boards) })
 	}()
 }

@@ -9,6 +9,7 @@ import (
 	"rove-native/internal/i18n"
 	"rove-native/internal/kit"
 	"rove-native/internal/state"
+	"rove-native/internal/statusdots"
 	"rove-native/internal/theme"
 )
 
@@ -45,6 +46,7 @@ func appearanceSearch() []searchRow {
 		{id: "appearance.settingsStyle", labelKey: "settings.appearance.settingsStyle", keywords: "settings window page 设置 打开方式 浮窗 整页"},
 		{id: "appearance.railGroup", labelKey: "settings.appearance.railGroup", keywords: "session list group sort 会话列表 排序 分组"},
 		{id: "appearance.railFoldShowsActive", labelKey: "settings.appearance.railFoldShowsActive", hintKey: "settings.appearance.railFoldShowsActiveNote", keywords: "collapsed active sessions 折叠 活动会话"},
+		{id: "appearance.chatSidebar", labelKey: "settings.appearance.chatSidebar", hintKey: "settings.appearance.chatSidebarNote", keywords: "chat sidebar column 对话 聊天 侧栏"},
 		{id: "appearance.statusMark", labelKey: "settings.appearance.statusMark", keywords: "status mark engine dots 会话状态 点阵"},
 		{id: "appearance.statusGlyph", labelKey: "settings.appearance.statusGlyph", keywords: "status shape glyph dots moon 状态样式 月亮"},
 		{id: "appearance.sessionWave", labelKey: "settings.appearance.sessionWave", keywords: "new session wave 新会话 波纹"},
@@ -158,6 +160,7 @@ func appearanceView(app *state.App, m *model) {
 			m.toggleRow(app, "appearance.railFoldShowsActive", "settings.appearance.railFoldShowsActive",
 				"settings.appearance.railFoldShowsActiveNote", "railFoldShowsActive", true)
 		},
+		func() { chatSidebarRow(app) },
 		func() {
 			m.selectRow(app, "appearance.statusMark", "settings.appearance.statusMark", "", "statusMark", "both",
 				func() []string { return []string{"both", "engine", "dots"} },
@@ -173,6 +176,20 @@ func appearanceView(app *state.App, m *model) {
 			m.toggleRow(app, "appearance.sessionWave", "settings.appearance.sessionWave", "", "sessionWave", true)
 		},
 	)
+}
+
+// chatSidebarRow is a native setting, kept in the app's UI state.
+func chatSidebarRow(app *state.App) {
+	on := ui.NewSignal(app.ChatSidebar.Peek())
+	ui.Watch(on.Get, func(v, _ bool) {
+		if v != app.ChatSidebar.Peek() {
+			app.SetChatSidebar(v)
+		}
+	})
+	label := tr("settings.appearance.chatSidebar")
+	settingRow(app, "appearance.chatSidebar", label, tr("settings.appearance.chatSidebarNote"), func() {
+		ui.Switch(on, "").Key("setting-toggle:appearance.chatSidebar").Label(label)
+	})
 }
 
 func (m *model) fontRow(app *state.App, prefKey, stack, placeholder string, suggest []string) {
@@ -237,37 +254,46 @@ func runningTitleSample(app *state.App) {
 
 func statusMarkSample(app *state.App, m *model) {
 	samples := []struct {
-		label, glyph string
-		tone         func(theme.Palette) s.Color
+		label string
+		look  statusdots.Look
+		mark  string
 	}{
-		{"previewWorking", "⠿", func(p theme.Palette) s.Color { return p.Accent }},
-		{"previewDone", "●", func(p theme.Palette) s.Color { return p.Success }},
-		{"previewIdle", "○", func(p theme.Palette) s.Color { return p.Subtle }},
-		{"previewWaiting", "◆", func(p theme.Palette) s.Color { return p.Warning }},
-		{"previewPaused", "‖", func(p theme.Palette) s.Color { return p.Warning }},
-		{"previewBroken", "✕", func(p theme.Palette) s.Color { return p.Error }},
+		{"previewWorking", statusdots.Working, ""},
+		{"previewDone", statusdots.Done, ""},
+		{"previewIdle", statusdots.Idle, ""},
+		{"previewWaiting", statusdots.Waiting, "?"},
+		{"previewPaused", statusdots.Paused, "‖"},
+		{"previewBroken", statusdots.Error, "!"},
 	}
 	es := enginesFor(m)
 	es.ensure()
+	style := func() string { return m.current().scalarStr("statusMark", "both") }
 	ui.Row().Style(s.MaxWidth(380), s.Padding(0, 16, 12, 16), s.Gap(16), s.Wrap(true)).Children(func() {
 		for _, sample := range samples {
 			row := sample
-			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
-				ui.Show(func() bool { return m.current().scalarStr("statusMark", "both") != "dots" }, func() {
-					for _, e := range es.ordered() {
-						engineIconView(app, es, e, 16)
-						break
+			ui.Row().Style(s.MinHeight(26), s.Gap(8), s.Align(s.Center)).Children(func() {
+				ui.DynamicOn(style, func(mode string) {
+					switch {
+					case mode == "dots":
+					case mode == "engine" && row.mark != "":
+						ui.Text(row.mark).Style(
+							s.Width(16), s.TextAlign(s.Center), s.Font(theme.MonoFont),
+							s.FontSize(kit.Type(app).Meta), s.FontWeight(s.Semibold),
+							s.TextColor(func() s.Color { return statusdots.Color(app.Palette.Get(), row.look) }),
+						)
+					default:
+						for _, e := range es.ordered() {
+							engineIconView(app, es, e, 16)
+							break
+						}
 					}
-				}, func() {})
+				})
 				ui.Text(tr("settings.appearance."+row.label)).Style(
 					s.FontSize(kit.Type(app).Meta), s.SingleLine(true),
 					s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 				)
-				ui.Show(func() bool { return m.current().scalarStr("statusMark", "both") != "engine" }, func() {
-					ui.Text(row.glyph).Style(
-						s.Font(theme.MonoFont), s.FontSize(kit.Type(app).Meta),
-						s.TextColor(func() s.Color { return row.tone(app.Palette.Get()) }),
-					)
+				ui.Show(func() bool { return style() != "engine" }, func() {
+					statusdots.View(app, m.ctx, func() statusdots.Look { return row.look }, func() float64 { return 0 }, 11, 3, 1)
 				}, func() {})
 			})
 		}

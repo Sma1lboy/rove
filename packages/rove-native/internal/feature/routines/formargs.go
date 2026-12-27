@@ -230,33 +230,24 @@ func (m *Model) createArgs() map[string]any {
 }
 
 func (m *Model) editArgs(id string, auto Automation) map[string]any {
-	args := map[string]any{
-		"id":     id,
-		"name":   strings.TrimSpace(m.FormName.Peek()),
-		"prompt": strings.TrimSpace(m.FormPrompt.Peek()),
+	args := map[string]any{"id": id}
+	if changed(m, m.FormName) {
+		args["name"] = strings.TrimSpace(m.FormName.Peek())
 	}
-	if auto.Schedule != "" || m.FormMode.Peek() == "schedule" {
-		next := strings.Join(splitFields(m.FormSchedule.Peek()), " ")
-		if auto.Schedule != "" && next != strings.Join(splitFields(auto.Schedule), " ") {
-			args["schedule"] = next
-		}
+	if changed(m, m.FormPrompt) {
+		args["prompt"] = strings.TrimSpace(m.FormPrompt.Peek())
 	}
-	if m.FormMode.Peek() == "event" && !(auto.TriggerMode() == "hybrid") {
+	next := strings.Join(splitFields(m.FormSchedule.Peek()), " ")
+	if auto.Schedule != "" && next != strings.Join(splitFields(auto.Schedule), " ") {
+		args["schedule"] = next
+	}
+	if m.FormMode.Peek() == "event" && auto.TriggerMode() != "hybrid" &&
+		(changed(m, m.FormMode) || changed(m, m.FormEventKind) || changed(m, m.FormEventFilter)) {
 		for k, v := range eventArgs(m.FormEventKind.Peek(), m.FormEventFilter.Peek()) {
-			if k == "event" && v == autoFirstEventKind(auto) {
-				continue
-			}
 			args[k] = v
 		}
 	}
 	return args
-}
-
-func autoFirstEventKind(a Automation) string {
-	if len(a.EventTriggers) > 0 {
-		return a.EventTriggers[0].Kind
-	}
-	return ""
 }
 
 func engineChanged(auto Automation, engine, model, effort string) bool {

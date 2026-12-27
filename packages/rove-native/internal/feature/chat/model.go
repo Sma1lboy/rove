@@ -7,10 +7,10 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
-	"github.com/egoist/mygo/ui/markdown"
 
 	"rove-native/internal/bridge"
 	"rove-native/internal/feature"
+	"rove-native/internal/feature/chat/rich"
 	"rove-native/internal/state"
 )
 
@@ -56,8 +56,7 @@ type Model struct {
 	editor     *ui.TextAreaElement
 	post       func(func())
 	request    func(ctx context.Context, op string, args any, out any) error
-	md         markdown.Options
-	userMD     markdown.Options
+	rich       *rich.View
 	subBackoff []time.Duration
 }
 
@@ -95,8 +94,7 @@ func New(app *state.App) *Model {
 	}
 	m.statePath = chatStatePath(app)
 	m.restored = loadPersistedChat(m.statePath)
-	m.md.CodeBlock = m.codeBlock
-	m.installMarkdownBlocks()
+	m.rich = m.newRich()
 	m.setMarkdownTheme()
 	app.Client.On("transcript.update", func(raw json.RawMessage) {
 		var ev bridge.TranscriptUpdate

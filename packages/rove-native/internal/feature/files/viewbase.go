@@ -65,25 +65,34 @@ func reversePatch(current, patch string) string {
 }
 
 func (m *Model) loadDiffBase(s *session, c *fileContent) {
-	if c == nil || c.kind != contentText || c.diffBaseLoaded {
+	if c == nil || c.kind != contentText || (c.diffBaseLoaded && c.diffSig == s.diffSig) {
 		return
 	}
 	c.diffBaseLoaded = true
+	c.diffSig = s.diffSig
+	c.diffSeq++
+	seq, id, p, text := c.diffSeq, s.id, c.path, c.text
 	m.async(func() error {
 		var prev previewReply
-		if err := m.do("diff.file", map[string]any{"taskId": s.id, "path": c.path, "scope": "working"}, &prev); err != nil || prev.Kind != "diff" {
+		if err := m.do("diff.file", map[string]any{"taskId": id, "path": p, "scope": "working"}, &prev); err != nil {
 			return nil
 		}
-		old := reversePatch(c.text, prev.Text)
+		old := ""
+		if prev.Kind == "diff" {
+			old = reversePatch(text, prev.Text)
+		}
 		m.dispatch(func() {
-			if s.content != c || c.editor == nil {
+			if s.content != c || c.editor == nil || c.diffSeq != seq {
 				return
 			}
-			buf := editor.NewBuffer(old)
-			if l := editor.LanguageFor(c.path); l != nil {
-				buf.SetLanguage(l)
+			c.editor.DiffBase = nil
+			if prev.Kind == "diff" {
+				buf := editor.NewBuffer(old)
+				if l := editor.LanguageFor(p); l != nil {
+					buf.SetLanguage(l)
+				}
+				c.editor.DiffBase = buf
 			}
-			c.editor.DiffBase = buf
 			c.editor.Refresh()
 			m.bump(s)
 		})

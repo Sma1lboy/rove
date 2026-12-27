@@ -3,6 +3,7 @@ package chat
 import (
 	"context"
 	"path"
+	"rove-native/internal/feature/chat/rich"
 	"slices"
 	"strings"
 	"time"
@@ -275,7 +276,7 @@ func (m *Model) backInComposer(s *session, held []rewindSetAside, first *saidMes
 	for _, q := range held {
 		key := s.id + "/" + q.ID
 		if st.placed[key] != q.Text {
-			text, files := splitMediaRefs(q.Text)
+			text, files := rich.SplitRefs(q.Text)
 			back = append(back, saidMessage{text, files})
 			st.placed[key] = q.Text
 		}

@@ -3,20 +3,13 @@ package bots
 import (
 	"context"
 	"encoding/base64"
-	"os"
-	"path/filepath"
 	"reflect"
 	"strings"
-	"sync"
 	"time"
 
-	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
-	"rove-native/internal/attach"
 	"rove-native/internal/avatar"
-	"rove-native/internal/i18n"
-	"rove-native/internal/kit"
 )
 
 type GroupThreadItem struct {
@@ -145,26 +138,12 @@ func (m *Model) syncTurns() {
 	m.Turns.Set(turns)
 }
 
-func (m *Model) OpenThread(id, root string) {
-	if root == "" {
-		return
-	}
-	m.ThreadRoot.Set(root)
-	m.ThreadTurns.Set(nil)
-	m.ThreadLoaded.Set(false)
-	m.ThreadErr.Set("")
-	m.syncTurns()
-	m.loadThread(id, root)
-}
-
 func (m *Model) CloseThread() {
 	if m.ThreadRoot.Peek() == "" {
 		return
 	}
 	m.ThreadRoot.Set("")
 	m.ThreadTurns.Set(nil)
-	m.ThreadLoaded.Set(true)
-	m.ThreadErr.Set("")
 	m.syncTurns()
 }
 
@@ -186,13 +165,9 @@ func (m *Model) loadThread(id, root string) {
 				return
 			}
 			if err != nil {
-				m.ThreadErr.Set(kit.ErrorText(err))
-				m.ThreadLoaded.Set(true)
 				return
 			}
-			m.ThreadErr.Set("")
 			m.ThreadTurns.Set(reply.Turns)
-			m.ThreadLoaded.Set(true)
 			m.syncTurns()
 		})
 	}()
@@ -221,201 +196,6 @@ func (m *Model) loadThreads(id string) {
 			if err == nil {
 				m.ThreadList.Set(reply.Threads)
 			}
-			m.ThreadListLoaded.Set(true)
 		})
 	}()
-}
-
-func (m *Model) QuoteMessage(ref string, member *GroupMember, excerpt string) {
-	excerpt = strings.TrimSpace(excerpt)
-	if excerpt == "" {
-		return
-	}
-	quote := &GroupQuote{Ref: ref, Excerpt: truncateRunes(excerpt, 160)}
-	if member != nil {
-		cp := *member
-		quote.Member = &cp
-	}
-	m.GroupQuote.Set(quote)
-}
-
-func (m *Model) ClearQuote() {
-	m.GroupQuote.Set(nil)
-}
-
-func (m *Model) RemoveGroupFile(path string) {
-	m.GroupFiles.Update(func(old []GroupFile) []GroupFile {
-		next := make([]GroupFile, 0, len(old))
-		for _, f := range old {
-			if f.Path != path {
-				next = append(next, f)
-			}
-		}
-		return next
-	})
-}
-
-func (m *Model) AttachGroupPaths(paths []string) {
-	var valid []string
-	var names []string
-	for _, path := range paths {
-		if path == "" {
-			continue
-		}
-		info, err := os.Stat(path)
-		if err != nil {
-			m.toast("error", kit.ErrorText(err))
-			continue
-		}
-		name := filepath.Base(path)
-		if info.Size() > attach.MaxBytes {
-			m.toast("error", groupFill("bots.filesBig", "names", name))
-			continue
-		}
-		valid = append(valid, path)
-		names = append(names, name)
-	}
-	if len(valid) == 0 {
-		return
-	}
-	if len(m.GroupFiles.Peek())+len(valid) > 5 {
-		m.toast("error", groupFill("bots.tooManyFiles", "limit", "5"))
-		return
-	}
-	groupID := m.GroupID.Peek()
-	m.GroupUploading.Update(func(n int) int { return n + len(valid) })
-	go func() {
-		type result struct {
-			file GroupFile
-			err  error
-			name string
-		}
-		results := make([]result, len(valid))
-		var wg sync.WaitGroup
-		for i, path := range valid {
-			wg.Add(1)
-			go func(i int, path string) {
-				defer wg.Done()
-				name := names[i]
-				data, err := attach.ReadFile(path)
-				if err != nil {
-					results[i] = result{name: name, err: err}
-					return
-				}
-				ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
-				defer cancel()
-				req := func(ctx context.Context, op string, args any, out any) error {
-					return m.do(ctx, op, args, out)
-				}
-				uploaded, kind, err := attach.Put(ctx, req, "", name, attach.Mime(name, data), data)
-				results[i] = result{file: GroupFile{Name: name, Path: uploaded, Kind: kind, Bytes: len(data)}, name: name, err: err}
-			}(i, path)
-		}
-		wg.Wait()
-		m.post(func() {
-			if m.GroupID.Peek() != groupID {
-				return
-			}
-			m.GroupUploading.Update(func(n int) int { return n - len(valid) })
-			for _, res := range results {
-				if res.err != nil {
-					if res.err == attach.ErrTooLarge {
-						m.toast("error", groupFill("bots.filesBig", "names", res.name))
-					} else {
-						m.toast("error", kit.ErrorText(res.err))
-					}
-					continue
-				}
-				added := false
-				m.GroupFiles.Update(func(old []GroupFile) []GroupFile {
-					if len(old) >= 5 {
-						return old
-					}
-					added = true
-					return append(append([]GroupFile(nil), old...), res.file)
-				})
-				if !added {
-					m.toast("error", groupFill("bots.tooManyFiles", "limit", "5"))
-				}
-			}
-		})
-	}()
-}
-
-func (m *Model) AttachGroupBytes(name string, data []byte) {
-	if len(data) > attach.MaxBytes {
-		m.toast("error", groupFill("bots.filesBig", "names", name))
-		return
-	}
-	if len(m.GroupFiles.Peek()) >= 5 {
-		m.toast("error", groupFill("bots.tooManyFiles", "limit", "5"))
-		return
-	}
-	groupID := m.GroupID.Peek()
-	m.GroupUploading.Update(func(n int) int { return n + 1 })
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
-		defer cancel()
-		req := func(ctx context.Context, op string, args any, out any) error {
-			return m.do(ctx, op, args, out)
-		}
-		uploaded, kind, err := attach.Put(ctx, req, "", name, attach.Mime(name, data), data)
-		m.post(func() {
-			if m.GroupID.Peek() != groupID {
-				return
-			}
-			m.GroupUploading.Update(func(n int) int { return n - 1 })
-			if err != nil {
-				m.toast("error", kit.ErrorText(err))
-				return
-			}
-			added := false
-			m.GroupFiles.Update(func(old []GroupFile) []GroupFile {
-				if len(old) >= 5 {
-					return old
-				}
-				added = true
-				return append(append([]GroupFile(nil), old...), GroupFile{Name: name, Path: uploaded, Kind: kind, Bytes: len(data)})
-			})
-			if !added {
-				m.toast("error", groupFill("bots.tooManyFiles", "limit", "5"))
-			}
-		})
-	}()
-}
-
-func (m *Model) PasteGroupFiles() bool {
-	png, files := attach.Clipboard()
-	if len(files) > 0 {
-		m.AttachGroupPaths(files)
-		return true
-	}
-	if len(png) > 0 {
-		m.AttachGroupBytes("pasted-image.png", png)
-		return true
-	}
-	return false
-}
-
-func (m *Model) PickGroupFiles() {
-	go func() {
-		paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{Multiple: true})
-		if err != nil {
-			m.post(func() { m.toast("error", kit.ErrorText(err)) })
-			return
-		}
-		m.post(func() {
-			if len(paths) > 0 {
-				m.AttachGroupPaths(paths)
-			}
-		})
-	}()
-}
-
-func groupFill(key string, kv ...string) string {
-	s := i18n.Peek(key)
-	for i := 0; i+1 < len(kv); i += 2 {
-		s = strings.ReplaceAll(s, "{"+kv[i]+"}", kv[i+1])
-	}
-	return s
 }

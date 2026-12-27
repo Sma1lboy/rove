@@ -1,6 +1,7 @@
 package artifacts
 
 import (
+	"github.com/egoist/mygo/ui"
 	"strings"
 
 	"rove-native/internal/feature"
@@ -44,16 +45,18 @@ func KindOf(path string) string {
 func Match(path string) bool { return KindOf(path) != "" }
 
 func Register(r *feature.Registry) {
+	r.SetNotesBar(func(app *state.App, taskID, path string) { notesBar(app, r, ui.Current(), taskID, path) })
 	r.AddPreview(feature.Preview{
 		ID:    "artifacts",
 		Match: Match,
-		View:  View,
+		View:  func(app *state.App, taskID, path string) { view(r, app, taskID, path) },
 	})
 }
 
-func View(app *state.App, taskID, path string) {
+func view(reg *feature.Registry, app *state.App, taskID, path string) {
 	kind := KindOf(path)
 	ui := viewer{
+		reg:    reg,
 		app:    app,
 		taskID: taskID,
 		path:   path,

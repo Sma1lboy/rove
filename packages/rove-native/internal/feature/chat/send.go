@@ -273,12 +273,7 @@ func (m *Model) engineExited(ctx context.Context, taskID, tabID string) bool {
 }
 
 func (m *Model) taskRow(id string) (bridge.TaskRow, bool) {
-	for _, t := range m.app.Tasks.Peek() {
-		if t.ID == id {
-			return t, true
-		}
-	}
-	return bridge.TaskRow{}, false
+	return m.app.PeekRow(id)
 }
 
 func (m *Model) chatsAsBot(taskID string) bool {

@@ -9,6 +9,8 @@ func init() {
 var zh = map[string]string{
 	"avatar.lookShape":       "形状",
 	"avatar.lookColor":       "颜色",
+	"avatar.pat":             "摸摸头",
+	"avatar.customColor":     "自定义颜色",
 	"avatar.shape.circle":    "圆",
 	"avatar.shape.pebble":    "鹅卵石",
 	"avatar.shape.squircle":  "圆角方",
@@ -28,6 +30,8 @@ var zh = map[string]string{
 var en = map[string]string{
 	"avatar.lookShape":       "Shape",
 	"avatar.lookColor":       "Colour",
+	"avatar.pat":             "Pat its head",
+	"avatar.customColor":     "Custom colour",
 	"avatar.shape.circle":    "Circle",
 	"avatar.shape.pebble":    "Pebble",
 	"avatar.shape.squircle":  "Squircle",

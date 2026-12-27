@@ -268,10 +268,10 @@ func threadList(app *state.App, m *Model) {
 			list = ui.List(m.Entries, func(e *Entry) string { return e.Key }, func(e *Entry, _ ui.ListRow) {
 				ui.Column().Style(s.Width(s.Fill), s.Align(s.Center)).Children(func() {
 					ui.Column().Style(
-						s.Width(s.Fill), s.MaxWidth(768), s.Radius(8),
+						s.Width(s.Fill), s.MaxWidth(784), s.Padding(0, 8), s.Radius(8),
 						s.Background(func() s.Color {
 							if ss.focus.Get() == e.Key {
-								return app.Palette.Get().Accent.Alpha(0.14)
+								return app.Palette.Get().AccentSoft
 							}
 							return s.Transparent
 						}),
@@ -284,7 +284,7 @@ func threadList(app *state.App, m *Model) {
 				})
 			}).RowStyle(s.Padding(2, 0)).Style(
 				s.Grow(1), s.MinHeight(0), s.Width(s.Fill),
-				s.Padding(13, 12, 16, 12), s.Gap(16),
+				s.Padding(13, 4, 16, 4), s.Gap(16),
 			).FollowEnd().FollowAnimation(ui.Smooth)
 			previous = list
 			app.HoldPlace = func() {
@@ -329,7 +329,7 @@ func threadList(app *state.App, m *Model) {
 				}, func() {})
 			})
 			if idx := ss.scrollIndex.Peek(); idx >= 0 {
-				ui.AfterFrame(func() {
+				kit.NextFrame(func() {
 					if list != nil && list.Valid() {
 						list.ScrollTo(idx, s.Center)
 					}

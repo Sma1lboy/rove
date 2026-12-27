@@ -51,6 +51,8 @@ func (m *Model) placeholder(app *state.App) string {
 	}
 	if t, ok := app.SelectedTask(); ok && t.Archived {
 		return i18n.T("composer.placeholderArchived")
+	} else if ok && t.WorktreeRemoved && t.Machine == nil {
+		return i18n.T("composer.placeholderGone")
 	}
 	return i18n.T("chat.placeholder")
 }

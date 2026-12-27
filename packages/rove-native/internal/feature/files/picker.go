@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 )
 
 const (
@@ -72,20 +73,7 @@ func turnLabel(s *session) string {
 
 func (m *Model) scopeLabel(s *session) string {
 	s.rev.Get()
-	shown := ""
-	switch s.scope.Peek() {
-	case scopeAll:
-		shown = i18n.T("files.scopeAll")
-	case scopeWorking:
-		shown = i18n.T("files.scopeWorking")
-	case scopeCommitted:
-		shown = i18n.T("files.scopeCommitted")
-	case scopeTurn:
-		shown = i18n.T("files.scopeTurn")
-	}
-	if shown == "" {
-		shown = i18n.T("files.scopeWorking")
-	}
+	shown := scopeName(s)
 	against := scopeAgainst(s)
 	if against == "" {
 		return shown
@@ -97,7 +85,7 @@ func (m *Model) scopeLabel(s *session) string {
 }
 
 func (m *Model) ensureRefs(s *session) {
-	if s.refsBusy || (s.refs != nil && s.refsErr == "") {
+	if s.refsBusy {
 		return
 	}
 	s.refsBusy = true
@@ -108,7 +96,7 @@ func (m *Model) ensureRefs(s *session) {
 	}, func(err error) {
 		s.refsBusy = false
 		if err != nil {
-			s.refsErr = errorText(err)
+			s.refsErr = kit.ErrorText(err)
 			if s.refs == nil {
 				s.refs = &diffRefsReply{}
 			}
@@ -244,7 +232,7 @@ func turnChoices(s *session, typed string) []turnChoice {
 	}
 	q := strings.TrimPrefix(strings.TrimSpace(typed), "#")
 	if q == "" {
-		return all
+		return all[:min(len(all), 40)]
 	}
 	out := make([]turnChoice, 0, len(all))
 	for _, c := range all {
@@ -268,5 +256,5 @@ func clockOf(at string) string {
 	if t.Year() == now.Year() && t.YearDay() == now.YearDay() {
 		return t.Format("15:04")
 	}
-	return t.Format("01-02")
+	return t.Format("01-02 15:04")
 }

@@ -58,6 +58,8 @@ type engineInfo struct {
 	EffortLevels []string             `json:"effortLevels"`
 	AcceptsModel *bool                `json:"acceptsModel"`
 	Ready        *bool                `json:"ready"`
+	Enabled      *bool                `json:"enabled"`
+	Installed    *bool                `json:"installed"`
 	icon         engineIcon
 }
 
@@ -135,6 +137,7 @@ type composerState struct {
 
 	pending     map[string][]pendingAttachment
 	pendingSig  *ui.Signal[[]pendingAttachment]
+	pendingVer  *ui.Signal[int]
 	thumbs      map[string]ui.ImageSource
 	thumbsSig   *ui.Signal[map[string]ui.ImageSource]
 	thumbReq    map[string]bool
@@ -226,6 +229,7 @@ func newState(app *state.App) *composerState {
 		tick:          ui.NewSignal(0),
 		pending:       map[string][]pendingAttachment{},
 		pendingSig:    ui.NewSignalFunc([]pendingAttachment(nil), slices.Equal),
+		pendingVer:    ui.NewSignal(0),
 		thumbs:        map[string]ui.ImageSource{},
 		thumbsSig:     ui.NewSignalFunc(map[string]ui.ImageSource{}, imageMapEqual),
 		thumbReq:      map[string]bool{},

@@ -2,6 +2,7 @@ package workspace
 
 import (
 	"cmp"
+	"slices"
 
 	"rove-native/internal/bridge"
 )
@@ -63,7 +64,10 @@ func (m *Model) effectiveChat(ts *taskState, tab Tab) bool {
 		}
 		return true
 	}
-	if !ts.ChatOn.Get() {
+	if m.app.ChatSidebar.Get() {
+		return false
+	}
+	if !slices.Contains(m.app.ChatModes.Get(), ts.taskID) {
 		return false
 	}
 	ts.ChatEmptyRev.Get()
@@ -80,7 +84,10 @@ func (m *Model) effectiveChatPeek(ts *taskState, tab Tab) bool {
 		}
 		return true
 	}
-	if !ts.ChatOn.Peek() {
+	if m.app.ChatSidebar.Peek() {
+		return false
+	}
+	if !slices.Contains(m.app.ChatModes.Peek(), ts.taskID) {
 		return false
 	}
 	return !ts.chatEmpty[tab.ID]
@@ -97,9 +104,21 @@ func (m *Model) toggleChat(ts *taskState, tab Tab) {
 		return
 	}
 	bot := m.isBotTask(ts.taskID)
+	if !bot && m.app.ChatSidebar.Peek() {
+		if m.app.RightPanel.Peek() == chatPanelID {
+			m.app.RightPanel.Set("")
+		} else {
+			m.app.RightPanel.Set(chatPanelID)
+		}
+		return
+	}
 	if m.effectiveChatPeek(ts, tab) {
-		ts.ChatSet.Set(true)
-		ts.ChatOn.Set(false)
+		if bot {
+			ts.ChatSet.Set(true)
+			ts.ChatOn.Set(false)
+		} else {
+			m.app.SetChatMode(ts.taskID, false)
+		}
 		m.app.Post(func() {
 			if m.hooks.TerminalFocus != nil {
 				m.hooks.TerminalFocus(m.app, ts.taskID, tab.ID, m.selectedLeaf(ts, tab))
@@ -116,7 +135,7 @@ func (m *Model) toggleChat(ts *taskState, tab Tab) {
 		delete(ts.chatEmpty, tab.ID)
 		ts.ChatEmptyRev.Set(ts.ChatEmptyRev.Peek() + 1)
 	}
-	ts.ChatOn.Set(true)
+	m.app.SetChatMode(ts.taskID, true)
 }
 
 func (m *Model) chatEmpty(ts *taskState, tabID string) {
