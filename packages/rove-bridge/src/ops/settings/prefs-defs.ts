@@ -7,6 +7,7 @@ import {
   normalizePrefixTapPresentation,
 } from "@sma1lboy/rove-client/keys/prefix-tap-presentation.ts"
 import { appearanceChoices } from "@sma1lboy/rove-client/settings/appearance.ts"
+import { SMS_CODES_KEY } from "@sma1lboy/rove-core/bots/home/sms-code.ts"
 import { DEFAULT_LOCALE, LOCALES, isLocaleId } from "@sma1lboy/rove-core/i18n/catalog.ts"
 import { defaultTransparentBackground } from "@sma1lboy/rove-core/lib/node/persisted-ui-prefs.ts"
 import {
@@ -22,7 +23,6 @@ import { AUTO_STATUS_KEY } from "@sma1lboy/rove-core/state/prefs/auto-status.ts"
 import { COLORBLIND_KEY, DEFAULT_COLORBLIND, normalizeColorblind } from "@sma1lboy/rove-core/state/prefs/colorblind.ts"
 import { DISPATCHER_KEY } from "@sma1lboy/rove-core/state/prefs/dispatcher.ts"
 import { DEFAULT_GLYPH_SET, GLYPH_SET_KEY, normalizeGlyphSet } from "@sma1lboy/rove-core/state/prefs/glyph-set.ts"
-import { SMS_CODES_KEY } from "@sma1lboy/rove-core/bots/home/sms-code.ts"
 import { PERMISSION_BYPASS_KEY } from "@sma1lboy/rove-core/state/prefs/permission-bypass.ts"
 import {
   DEFAULT_RUNNING_TITLE,

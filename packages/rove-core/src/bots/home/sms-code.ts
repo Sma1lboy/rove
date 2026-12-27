@@ -39,7 +39,10 @@ async function query(path: string, sql: string, ...params: unknown[]): Promise<R
 
 const toMs = (seconds: unknown): number => APPLE_EPOCH_MS + Number(seconds) * 1000
 
-export async function newestMessage(path = messagesDb(), now = Date.now()): Promise<{ at: string; old: boolean } | null> {
+export async function newestMessage(
+  path = messagesDb(),
+  now = Date.now(),
+): Promise<{ at: string; old: boolean } | null> {
   const [row] = await query(path, "SELECT MAX(date) / 1000000000 AS at FROM message WHERE is_from_me = 0")
   if (row?.at === null || row?.at === undefined) return null
   const at = toMs(row.at)
@@ -61,7 +64,8 @@ export function bodyText(blob: Uint8Array): string {
   return buf.toString("utf8", from, from + length)
 }
 
-const WORDS = /验证码|校验码|动态码|动态密码|驗證碼|認証|認證碼|確認コード|인증|\b(?:code|otp|passcode|pin|código|codigo|codice)\b/giu
+const WORDS =
+  /验证码|校验码|动态码|动态密码|驗證碼|認証|認證碼|確認コード|인증|\b(?:code|otp|passcode|pin|código|codigo|codice)\b/giu
 const DIGITS = /(?<![\d.,:/¥$€£+]|\d-)(\d{3}[- ]\d{3}|\d{4,8})(?![\d:/]|[.,-]\d)/g
 
 export function codeIn(text: string): string | null {
