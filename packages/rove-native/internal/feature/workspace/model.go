@@ -6,6 +6,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"rove-native/internal/bridge"
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
 	"rove-native/internal/kit"
@@ -27,6 +28,7 @@ type Hooks struct {
 	ChatComposer      func(app *state.App, r *feature.Registry, taskID, tabID string, focused func() bool)
 	ChatView          func(app *state.App, r *feature.Registry, taskID, tabID string, focused func() bool, onEmpty func())
 	WelcomeView       func(app *state.App)
+	StatusDots        func(app *state.App, ctx *ui.Context, row func() bridge.TaskRow)
 	ChatFocus         func(app *state.App, taskID, tabID string)
 	InitialTab        func(app *state.App, taskID string) string
 	TabSelected       func(app *state.App, taskID, tabID string)
@@ -47,7 +49,14 @@ func Register(r *feature.Registry, hooks Hooks) {
 		Icon:  "terminal",
 		View:  View,
 	})
+	if hooks.ChatView != nil {
+		addChatPanel(r, hooks.ChatView)
+	}
 	registerCommands(r)
+	r.SetTabs(feature.Tabs{
+		Current: CurrentTab,
+		Select:  func(app *state.App, taskID, tabID string) { SelectTab(app, r, taskID, tabID) },
+	})
 }
 
 func hooksFor(r *feature.Registry) Hooks {
@@ -89,6 +98,8 @@ type Model struct {
 	notified        string
 
 	HoverTab *ui.Signal[string]
+
+	waved map[string]bool // sessions whose wave has played
 
 	RenameOpen  *ui.Signal[bool]
 	RenameTitle *ui.Signal[string]

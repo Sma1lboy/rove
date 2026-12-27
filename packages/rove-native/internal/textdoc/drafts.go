@@ -12,14 +12,16 @@ type Draft struct {
 	Base     string `json:"base,omitempty"`
 	Held     string `json:"held,omitempty"`
 	Sent     string `json:"sent,omitempty"`
+	Sending  bool   `json:"sending,omitempty"` // Sent is set, empty or not
 	Encoding string `json:"encoding,omitempty"`
 	Kept     string `json:"kept,omitempty"`
 }
 
 type Drafts struct {
-	mu    sync.Mutex
-	path  string
-	items map[string]Draft
+	mu     sync.Mutex
+	path   string
+	items  map[string]Draft
+	failed bool
 }
 
 func NewDrafts(stateDir string) *Drafts {
@@ -45,16 +47,17 @@ func (d *Drafts) load(slot string) (Draft, bool) {
 	return v, ok
 }
 
-func (d *Drafts) set(slot string, v Draft) {
+func (d *Drafts) set(slot string, v Draft) (stored bool) {
 	d.mu.Lock()
-	changed := d.items[slot] != v
-	if changed {
-		d.items[slot] = v
-	}
+	changed := d.items[slot] != v || d.failed
+	d.items[slot] = v
 	d.mu.Unlock()
 	if changed {
 		d.flush()
 	}
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return !d.failed
 }
 
 func (d *Drafts) clear(slot string) {
@@ -75,11 +78,9 @@ func (d *Drafts) Move(from, to string) {
 	}
 	d.mu.Lock()
 	v, ok := d.items[from]
-	if ok {
+	if _, taken := d.items[to]; ok && !taken {
 		delete(d.items, from)
-		if _, exists := d.items[to]; !exists {
-			d.items[to] = v
-		}
+		d.items[to] = v
 	}
 	d.mu.Unlock()
 	if ok {
@@ -87,7 +88,7 @@ func (d *Drafts) Move(from, to string) {
 	}
 }
 
-func (d *Drafts) has(slot string) bool {
+func (d *Drafts) Has(slot string) bool {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	_, ok := d.items[slot]
@@ -99,15 +100,21 @@ func (d *Drafts) flush() {
 		return
 	}
 	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.failed = d.write() != nil
+}
+
+func (d *Drafts) write() error {
 	data, err := json.Marshal(d.items)
-	d.mu.Unlock()
 	if err != nil {
-		return
+		return err
 	}
-	_ = os.MkdirAll(filepath.Dir(d.path), 0o700)
+	if err := os.MkdirAll(filepath.Dir(d.path), 0o700); err != nil {
+		return err
+	}
 	tmp := d.path + ".tmp"
 	if err := os.WriteFile(tmp, data, 0o600); err != nil {
-		return
+		return err
 	}
-	_ = os.Rename(tmp, d.path)
+	return os.Rename(tmp, d.path)
 }

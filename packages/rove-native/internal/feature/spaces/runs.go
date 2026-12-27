@@ -180,7 +180,7 @@ func runLine(o *openSpace, a *asking) {
 	muted := s.TextColor(func() s.Color { return app.Palette.Get().Muted })
 	ink := s.TextColor(func() s.Color { return app.Palette.Get().Ink })
 	held := func() bool { o.rev.Get(); return !a.ready || a.sending }
-	ui.Column().Style(s.Width(s.Fill), s.Padding(8, 12), s.Gap(8), s.NoShrink(true)).Children(func() {
+	ui.Column().Style(s.Width(s.Fill), s.Padding(8, 12), s.Gap(8), s.NoShrink(true), arrive()).Children(func() {
 		ui.Row().Style(s.Width(s.Fill), s.Gap(12), s.Align(s.Center), s.Wrap(true)).Children(func() {
 			ui.Text(func() string { return fill(tr("spaces.runAsk"), "job", a.said.Job.Label) }).
 				Style(s.FontSize(sz.Meta), s.Grow(1), s.MinWidth(0), s.Wrap(true), ink)

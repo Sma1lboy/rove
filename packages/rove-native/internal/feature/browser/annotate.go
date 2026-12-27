@@ -2,9 +2,7 @@ package browser
 
 import (
 	"context"
-	"encoding/base64"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"math"
 	"net/url"
@@ -17,6 +15,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"rove-native/internal/attach"
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
 	"rove-native/internal/state"
@@ -468,7 +467,7 @@ func (m *manager) finishAnnotate(app *state.App, t *tabState, tabID string) {
 		}
 		_, _ = evalViewExpr(ctx, prep.view, destroyAnnotateExpr)
 		name := "browser-" + fileHost(prep.info.URL) + ".png"
-		path, kind, err := m.putAttachmentBytes(ctx, app, t.taskID, name, "image/png", data)
+		path, kind, err := attach.Put(ctx, app.Client.Request, t.taskID, name, "image/png", data)
 		if err != nil {
 			m.failAnnotate(t, err)
 			return
@@ -553,66 +552,6 @@ func fileHost(raw string) string {
 		return "page"
 	}
 	return b.String()
-}
-
-func (m *manager) putAttachmentBytes(ctx context.Context, app *state.App, taskID, name, mime string, data []byte) (string, string, error) {
-	if app == nil {
-		return "", "", errors.New("no app")
-	}
-	const partBytes = 512 << 10
-	baseArgs := func() map[string]any {
-		args := map[string]any{"name": name, "mime": mime}
-		if taskID != "" {
-			args["task"] = taskID
-		}
-		return args
-	}
-	kindOf := func(kind string) string {
-		if kind == "" {
-			return "file"
-		}
-		return kind
-	}
-	if len(data) <= partBytes {
-		args := baseArgs()
-		args["data"] = base64.StdEncoding.EncodeToString(data)
-		var reply struct {
-			Path string `json:"path"`
-			Kind string `json:"kind"`
-		}
-		if err := app.Client.Request(ctx, "attachment.put", args, &reply); err != nil {
-			return "", "", err
-		}
-		if reply.Path == "" {
-			return "", "", errors.New("attachment.put returned no path")
-		}
-		return reply.Path, kindOf(reply.Kind), nil
-	}
-	upload := ""
-	for offset := 0; offset < len(data); {
-		end := min(offset+partBytes, len(data))
-		args := baseArgs()
-		args["offset"] = offset
-		args["data"] = base64.StdEncoding.EncodeToString(data[offset:end])
-		args["done"] = end == len(data)
-		if upload != "" {
-			args["upload"] = upload
-		}
-		var reply struct {
-			Upload string `json:"upload"`
-			Path   string `json:"path"`
-			Kind   string `json:"kind"`
-		}
-		if err := app.Client.Request(ctx, "attachment.part", args, &reply); err != nil {
-			return "", "", err
-		}
-		if reply.Path != "" {
-			return reply.Path, kindOf(reply.Kind), nil
-		}
-		upload = reply.Upload
-		offset = end
-	}
-	return "", "", errors.New("attachment upload did not finish")
 }
 
 type pickRect struct {
@@ -1082,7 +1021,7 @@ func (m *manager) finishPick(app *state.App, t *tabState, tabID string, picked p
 		}
 		data = cropped
 		name := "element-" + fileHost(prep.info.URL) + ".png"
-		path, kind, err := m.putAttachmentBytes(ctx, app, t.taskID, name, "image/png", data)
+		path, kind, err := attach.Put(ctx, app.Client.Request, t.taskID, name, "image/png", data)
 		if err != nil {
 			m.failPick(t, err)
 			return

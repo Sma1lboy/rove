@@ -220,6 +220,7 @@ func repoMenu(app *state.App, ns *session, close func(), openFolder func(add boo
 				}
 				return i18n.T("newsession.repoSearch")
 			})
+		input.AutoFocus()
 		input.OnTextKey(func(k ui.TextKey) bool {
 			if input != nil && input.Composing() {
 				return false
@@ -344,11 +345,6 @@ func repoMenu(app *state.App, ns *session, close func(), openFolder func(add boo
 					s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 				)
 			})
-		}
-	})
-	ui.AfterFrame(func() {
-		if input != nil && input.Valid() {
-			input.Focus()
 		}
 	})
 }

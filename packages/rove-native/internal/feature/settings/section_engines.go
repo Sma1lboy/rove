@@ -62,7 +62,7 @@ func enginesView(app *state.App, m *model) {
 
 func enginesStatus(app *state.App, es *engineState) {
 	sz := kit.Type(app)
-	ui.Column().Style(s.Width(s.Fill), s.Gap(10)).Children(func() {
+	ui.Column().Style(s.Width(s.Fill), s.Gap(10), s.Align(s.Start)).Children(func() {
 		ui.Show(func() bool { return es.loaded.Get() == 0 }, func() {
 			ui.Text(tr("settings.loading")).Style(
 				s.FontSize(sz.Body),
@@ -73,11 +73,11 @@ func enginesStatus(app *state.App, es *engineState) {
 				s.FontSize(sz.Body), s.Wrap(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Error }),
 			)
-			settingButton(app, "engines-retry", tr("settings.retry"), false, nil, func() {
+			kit.Button(app, kit.ButtonProps{Key: "engines-retry", Label: tr("settings.retry"), OnClick: func() {
 				es.err.Set("")
 				es.loaded.Set(0)
 				go es.load()
-			})
+			}})
 		})
 	})
 }

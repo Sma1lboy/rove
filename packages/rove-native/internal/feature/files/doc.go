@@ -67,68 +67,7 @@ type gutterRow struct {
 	oldLine, newLine int
 	oldIdx, newIdx   int
 	hunk             int
-}
-
-// anchor finds the side and buffer line a file line shows on, preferring
-// the new side.
-func (b *docBlock) anchor(line int) (editor.DiffSide, int, bool) {
-	for i, n := range b.newFile {
-		if n == line {
-			return editor.DiffNew, i, true
-		}
-	}
-	for i, n := range b.oldFile {
-		if n == line {
-			return editor.DiffOld, i, true
-		}
-	}
-	return editor.DiffNew, 0, false
-}
-
-func linesInRange(arr []int, start, end int) (int, int, bool) {
-	if len(arr) == 0 {
-		return 0, 0, false
-	}
-	s, e := start, end-1
-	if s < 0 {
-		s = 0
-	}
-	if e >= len(arr) {
-		e = len(arr) - 1
-	}
-	if s > e || s >= len(arr) {
-		return 0, 0, false
-	}
-	lo, hi := arr[s], arr[s]
-	for i := s; i <= e; i++ {
-		if arr[i] < lo {
-			lo = arr[i]
-		}
-		if arr[i] > hi {
-			hi = arr[i]
-		}
-	}
-	return lo, hi, true
-}
-
-// pickRange turns a diff line selection into buffer lines and file lines.
-func (b *docBlock) pickRange(r editor.DiffLineRange) (firstBuf, lastBuf, startLine, endLine int, ok bool) {
-	arr := b.newFile
-	if r.Side == editor.DiffOld {
-		arr = b.oldFile
-	}
-	lo, hi, ok := linesInRange(arr, r.Start, r.End)
-	if !ok {
-		return 0, 0, 0, 0, false
-	}
-	s, e := r.Start, r.End-1
-	if s < 0 {
-		s = 0
-	}
-	if e >= len(arr) {
-		e = len(arr) - 1
-	}
-	return s, e, lo, hi, true
+	text             string
 }
 
 // splitPatchChunks splits a combined `git diff` at each "diff --git " line.
@@ -357,20 +296,20 @@ func parseDocBlock(chunk string) *docBlock {
 		case line == "", strings.HasPrefix(line, "\\"):
 		case line[0] == ' ':
 			oi, ni := len(b.oldFile), len(b.newFile)
-			b.gutter = append(b.gutter, gutterRow{kind: ' ', oldLine: oldNo, newLine: newNo, oldIdx: oi, newIdx: ni, hunk: hunkIdx})
+			b.gutter = append(b.gutter, gutterRow{kind: ' ', text: line[1:], oldLine: oldNo, newLine: newNo, oldIdx: oi, newIdx: ni, hunk: hunkIdx})
 			b.oldFile = append(b.oldFile, oldNo)
 			b.newFile = append(b.newFile, newNo)
 			oldNo++
 			newNo++
 		case line[0] == '+':
 			ni := len(b.newFile)
-			b.gutter = append(b.gutter, gutterRow{kind: '+', newLine: newNo, oldIdx: -1, newIdx: ni, hunk: hunkIdx})
+			b.gutter = append(b.gutter, gutterRow{kind: '+', text: line[1:], newLine: newNo, oldIdx: -1, newIdx: ni, hunk: hunkIdx})
 			b.added++
 			b.newFile = append(b.newFile, newNo)
 			newNo++
 		case line[0] == '-':
 			oi := len(b.oldFile)
-			b.gutter = append(b.gutter, gutterRow{kind: '-', oldLine: oldNo, newIdx: -1, oldIdx: oi, hunk: hunkIdx})
+			b.gutter = append(b.gutter, gutterRow{kind: '-', text: line[1:], oldLine: oldNo, newIdx: -1, oldIdx: oi, hunk: hunkIdx})
 			b.removed++
 			b.oldFile = append(b.oldFile, oldNo)
 			oldNo++
@@ -494,11 +433,8 @@ func effortOf(blocks []*docBlock) int {
 }
 
 // shapeText is rove-web's shapeLine: empty for fewer than two files.
-func shapeText(blocks []*docBlock) string { return shapeTextWith(i18n.T, blocks) }
-
-func shapeTextPeek(blocks []*docBlock) string { return shapeTextWith(i18n.Peek, blocks) }
-
-func shapeTextWith(t func(string) string, blocks []*docBlock) string {
+func shapeText(blocks []*docBlock) string {
+	t := i18n.T
 	if len(blocks) < 2 {
 		return ""
 	}
@@ -522,23 +458,23 @@ func shapeTextWith(t func(string) string, blocks []*docBlock) string {
 			locks++
 		}
 	}
-	if locks > 0 {
-		if locks == 1 {
-			parts = append(parts, fmt.Sprintf(t("files.shapeLockfile"), locks))
-		} else {
-			parts = append(parts, fmt.Sprintf(t("files.shapeLockfiles"), locks))
-		}
-	}
 	for _, g := range []struct{ group, key string }{
-		{"generated", "files.shapeGenerated"},
+		{"source", "files.shapeSource"},
 		{"tests", "files.shapeTests"},
 		{"config", "files.shapeConfig"},
 		{"docs", "files.shapeDocs"},
-		{"source", "files.shapeSource"},
 	} {
 		if n := count(g.group); n > 0 {
 			parts = append(parts, fmt.Sprintf(t(g.key), n))
 		}
+	}
+	if locks == 1 {
+		parts = append(parts, fmt.Sprintf(t("files.shapeLockfile"), locks))
+	} else if locks > 1 {
+		parts = append(parts, fmt.Sprintf(t("files.shapeLockfiles"), locks))
+	}
+	if n := count("generated"); n > 0 {
+		parts = append(parts, fmt.Sprintf(t("files.shapeGenerated"), n))
 	}
 	return strings.Join(parts, " · ")
 }

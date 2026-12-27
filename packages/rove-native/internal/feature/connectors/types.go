@@ -94,16 +94,6 @@ type machineRow struct {
 	CloseFailed string  `json:"closeFailed"`
 }
 
-type machineAddStep struct {
-	Step         string   `json:"step"`
-	Alias        string   `json:"alias"`
-	Version      *string  `json:"version"`
-	Target       string   `json:"target"`
-	Fingerprints []string `json:"fingerprints"`
-	Reason       string   `json:"reason"`
-	Detail       string   `json:"detail"`
-}
-
 type machinesList struct {
 	Machines  []machineRow `json:"machines"`
 	Sandboxes []string     `json:"sandboxes"`
@@ -213,7 +203,6 @@ type ghView struct {
 	Probe      githubProbe
 	Err        string
 	Busy       bool
-	Error      string
 	Confirming bool
 }
 
@@ -225,8 +214,8 @@ type phoneView struct {
 	Open          bool
 	Pairing       *phonePairing
 	QR            *ui.Bitmap
-	Busy          bool
-	Error         string
+	Seq           int
+	Forgetting    string
 	ConfirmDevice string
 }
 
@@ -235,13 +224,13 @@ type chatView struct {
 	Err          string
 	Rows         []chatStatus
 	BusyID       string
-	Error        string
 	Notice       string
 	DisconnectID string
 }
 
 type e2bView struct {
 	Loaded     bool
+	Have       bool
 	Err        string
 	Status     e2bStatus
 	Busy       bool
@@ -256,8 +245,6 @@ type machinesView struct {
 	Probes     map[string]githubProbe
 	Refreshing bool
 	Busy       string
-	Error      string
-	Notice     string
 }
 
 type inboxView struct {
@@ -265,18 +252,15 @@ type inboxView struct {
 	Err     string
 	Status  inboxStatus
 	Busy    bool
-	Error   string
 	Confirm string
-	Notice  string
 }
 
 type mcpView struct {
 	Loaded        bool
+	Have          bool
 	Err           string
 	Status        mcpStatus
 	Busy          bool
-	Error         string
 	ConfirmRotate bool
 	Token         string
-	Notice        string
 }

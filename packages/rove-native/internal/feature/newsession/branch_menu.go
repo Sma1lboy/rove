@@ -42,6 +42,7 @@ func branchSearchList(app *state.App, placeholder func() string, branches []stri
 	cursor := ui.NewSignal(0)
 	var input *ui.TextInputElement
 	input = textField(app, query, "newsession-branch-search", placeholder, placeholder)
+	input.AutoFocus()
 	input.OnTextKey(func(k ui.TextKey) bool {
 		if input != nil && input.Composing() {
 			return false
@@ -88,11 +89,6 @@ func branchSearchList(app *state.App, placeholder func() string, branches []stri
 			})
 		})
 	})
-	ui.AfterFrame(func() {
-		if input != nil && input.Valid() {
-			input.Focus()
-		}
-	})
 }
 
 func branchesMenuChip(app *state.App, ns *session, repos []string) {
@@ -121,6 +117,7 @@ func branchesMenuChip(app *state.App, ns *session, repos []string) {
 			})
 			searchLabel := func() string { return i18n.T("newsession.branchSearch") }
 			input = textField(app, query, "newsession-branch-search", searchLabel, searchLabel)
+			input.AutoFocus()
 			input.OnTextKey(func(k ui.TextKey) bool {
 				if input != nil && input.Composing() {
 					return false
@@ -155,11 +152,6 @@ func branchesMenuChip(app *state.App, ns *session, repos []string) {
 						}
 					})
 				})
-			})
-			ui.AfterFrame(func() {
-				if input != nil && input.Valid() {
-					input.Focus()
-				}
 			})
 		}, func() {
 			ui.Column().Style(s.Width(s.Fill), s.Gap(4)).Children(func() {
@@ -292,6 +284,7 @@ func remoteBranchChips(app *state.App, ns *session, machine string, sandbox bool
 		var input *ui.TextInputElement
 		refLabel := func() string { return i18n.T("newsession.branchTypeRef") }
 		input = textField(app, query, "newsession-branch-search", refLabel, refLabel)
+		input.AutoFocus()
 		input.OnTextKey(func(k ui.TextKey) bool {
 			if input != nil && input.Composing() {
 				return false
@@ -343,11 +336,6 @@ func remoteBranchChips(app *state.App, ns *session, machine string, sandbox bool
 					}), cursor, idx, at)
 				}
 			})
-		})
-		ui.AfterFrame(func() {
-			if input != nil && input.Valid() {
-				input.Focus()
-			}
 		})
 	}, ui.Placement{Side: ui.SideTop, Align: s.Start, Offset: 8})
 }

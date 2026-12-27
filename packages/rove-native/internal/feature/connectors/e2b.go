@@ -14,10 +14,18 @@ import (
 func e2bCard(app *state.App, m *model, flash bool, example func()) ui.Element {
 	v := m.E2B.Peek()
 	status := v.Status
-	hasKey := status.Key != nil && *status.Key != ""
+	source := ""
+	if status.Key != nil {
+		source = *status.Key
+	}
+	hasKey := source != ""
+	badge := ""
+	if hasKey {
+		badge = i18n.T("connectors.e2bFrom." + source)
+	}
 	return card(app, flash, func() {
-		cardHead(app, "cloud-computing", i18n.T("connectors.e2bTitle"), i18n.T("connectors.e2bHint"), func() {
-			if !hasKey {
+		cardHeadBadge(app, "cloud-computing", i18n.T("connectors.e2bTitle"), badge, i18n.T("connectors.e2bHint"), func() {
+			if !hasKey || (status.Github == nil && source != "saved") {
 				return
 			}
 			kit.MoreMenu(app, "e2b-more", func() string {
@@ -25,7 +33,7 @@ func e2bCard(app *state.App, m *model, flash bool, example func()) ui.Element {
 			}, func() []kit.MenuAction {
 				cur := m.E2B.Peek()
 				actions := make([]kit.MenuAction, 0, 2)
-				if cur.Status.Key != nil && *cur.Status.Key != "" && cur.Status.Github != nil {
+				if cur.Status.Github != nil {
 					on := *cur.Status.Github
 					label := i18n.T("connectors.e2bGithubAllow")
 					if on {
@@ -35,7 +43,7 @@ func e2bCard(app *state.App, m *model, flash bool, example func()) ui.Element {
 						m.e2bGithub(!on)
 					}})
 				}
-				if cur.Status.Key != nil && *cur.Status.Key == "saved" {
+				if source == "saved" {
 					actions = append(actions, kit.MenuAction{Label: i18n.T("connectors.disconnect"), Danger: true, Disabled: cur.Busy, Run: func() {
 						m.updateE2B(func(e *e2bView) { e.Confirming = true; e.Error = "" })
 					}})
@@ -46,70 +54,66 @@ func e2bCard(app *state.App, m *model, flash bool, example func()) ui.Element {
 		if !hasKey {
 			example()
 		}
-		if v.Err != "" {
-			ui.Column().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
-				errorLine(app, v.Err)
-				kit.Button(app, kit.ButtonProps{Key: "e2b-retry", Label: func() string { return i18n.T("connectors.retry") }, OnClick: m.loadE2B})
-			})
+		if !v.Have {
+			pending(app, v.Err, "e2b-retry", m.loadE2B)
+		} else if !hasKey {
+			e2bKeyForm(app, m, v.Busy)
 		}
-		if !v.Loaded && v.Err == "" {
-			noteText(app, i18n.T("connectors.loading"))
-		}
-		if v.Loaded && v.Err == "" {
-			if hasKey {
-				ui.Row().Style(s.Width(s.Fill), s.Align(s.Start)).Children(func() {
-					statePill(app, fill("connectors.e2bFrom."+*status.Key), "success")
-				})
-			}
-			if !hasKey {
-				ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Gap(8), s.Align(s.Center)).Children(func() {
-					input := ui.TextInput(m.E2BKey)
-					input.Password(true)
-					input.Placeholder(func() string { return i18n.T("connectors.e2bKeyField") })
-					input.Label(func() string { return i18n.T("connectors.e2bKeyField") })
-					input.ReadOnly(func() bool { return v.Busy })
-					input.OnSubmit(m.e2bConnect)
-					input.Key("e2b-key")
-					input.Style(s.Of(kit.Input(app), s.Grow(1), s.MinWidth(200)))
-					disabled := func() bool {
-						return v.Busy || strings.TrimSpace(m.E2BKey.Get()) == ""
-					}
-					label := func() string {
-						if v.Busy {
-							return i18n.T("connectors.e2bChecking")
-						}
-						return i18n.T("connectors.e2bConnect")
-					}
-					kit.Button(app, kit.ButtonProps{Key: "e2b-connect", Label: label, Tone: kit.Primary, Disabled: disabled, OnClick: m.e2bConnect})
-				})
-				noteText(app, i18n.T("connectors.e2bGetKey"))
-				openURLButton(app, "e2b-dashboard", func() string { return i18n.T("connectors.e2bDashboard") },
-					"https://e2b.dev/dashboard?tab=keys")
-			} else {
-				if status.Github == nil {
-					bodyText(app, i18n.T("connectors.e2bGithubAsk"))
-					ui.Row().Style(s.Wrap(true), s.Gap(8), s.Align(s.Center)).Children(func() {
-						disabled := func() bool { return v.Busy }
-						kit.Button(app, kit.ButtonProps{Key: "e2b-github-allow", Label: func() string { return i18n.T("connectors.e2bGithubAllow") }, Tone: kit.Primary, Disabled: disabled, OnClick: func() { m.e2bGithub(true) }})
-						kit.Button(app, kit.ButtonProps{Key: "e2b-github-deny", Label: func() string { return i18n.T("connectors.e2bGithubDeny") }, Disabled: disabled, OnClick: func() { m.e2bGithub(false) }})
-					})
-				} else {
-					on := *status.Github
-					text := i18n.T("connectors.e2bGithubOff")
-					if on {
-						text = i18n.T("connectors.e2bGithubOn")
-					}
-					noteText(app, text)
-				}
-			}
-		}
-		if v.Error != "" {
-			errorLine(app, v.Error)
-		}
-		if v.Confirming {
+		if v.Confirming && source == "saved" {
 			confirmBlock(app, "e2b-disconnect-confirm", i18n.T("connectors.e2bDisconnectBody"),
 				i18n.T("connectors.disconnect"), v.Busy,
 				m.e2bDisconnect, func() { m.updateE2B(func(e *e2bView) { e.Confirming = false }) })
 		}
+		if v.Error != "" {
+			kit.ErrorLine(app, v.Error)
+		}
+		if !hasKey {
+			return
+		}
+		if status.Github != nil {
+			text := i18n.T("connectors.e2bGithubOff")
+			if *status.Github {
+				text = i18n.T("connectors.e2bGithubOn")
+			}
+			kit.Note(app, text)
+			return
+		}
+		ui.Column().Style(inlineBox(app)).Children(func() {
+			kit.Note(app, i18n.T("connectors.e2bGithubAsk"))
+			kit.Actions(func() {
+				disabled := func() bool { return v.Busy }
+				kit.Button(app, kit.ButtonProps{Key: "e2b-github-allow", Label: func() string { return i18n.T("connectors.e2bGithubAllow") }, Disabled: disabled, OnClick: func() { m.e2bGithub(true) }})
+				kit.Button(app, kit.ButtonProps{Key: "e2b-github-deny", Label: func() string { return i18n.T("connectors.e2bGithubDeny") }, Tone: kit.Primary, Disabled: disabled, OnClick: func() { m.e2bGithub(false) }})
+			})
+		})
+	})
+}
+
+func e2bKeyForm(app *state.App, m *model, busy bool) {
+	ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center)).Children(func() {
+		input := ui.TextInput(m.E2BKey)
+		input.Password(true)
+		input.Placeholder(func() string { return i18n.T("connectors.e2bKeyField") })
+		input.Label(func() string { return i18n.T("connectors.e2bKeyField") })
+		input.ReadOnly(func() bool { return busy })
+		input.OnSubmit(m.e2bConnect)
+		input.Key("e2b-key")
+		input.Style(s.Of(kit.Input(app), s.Grow(1), s.MinWidth(0)))
+		kit.Button(app, kit.ButtonProps{Key: "e2b-connect", Tone: kit.Primary, Height: 32, OnClick: m.e2bConnect,
+			Disabled: func() bool { return busy || strings.TrimSpace(m.E2BKey.Get()) == "" },
+			Label: func() string {
+				if busy {
+					return i18n.T("connectors.e2bChecking")
+				}
+				return i18n.T("connectors.e2bConnect")
+			}})
+	})
+	ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Gap(4), s.Align(s.Center)).Children(func() {
+		kit.Note(app, i18n.T("connectors.e2bGetKey"))
+		kit.Link(app, "e2b-dashboard", kit.Fixed("e2b.dev"), func() {
+			if c := ui.Current(); c != nil {
+				c.OpenURL("https://e2b.dev/dashboard?tab=keys")
+			}
+		})
 	})
 }

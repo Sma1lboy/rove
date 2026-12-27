@@ -23,11 +23,13 @@ func View(app *state.App, reg *feature.Registry) {
 		m.ReloadAll()
 		m.StartPoll()
 	}
-	ui.Shortcut(0, ui.KeyEscape, func() {
+	leave := func() {
 		if !app.PaletteOpen.Peek() && !app.HelpOpen.Peek() {
 			app.Page.Set("")
 		}
-	})
+	}
+	ui.Shortcut(0, ui.KeyEscape, leave)
+	ui.Shortcut(0, ui.KeyQ, leave)
 	ui.Dynamic(func() {
 		_ = app.Palette.Get()
 		_ = m.Tab.Get()
@@ -42,7 +44,7 @@ func View(app *state.App, reg *feature.Registry) {
 				ui.Column().Style(s.Grow(1), s.MinWidth(0), s.MaxWidth(pageWidth)).Children(func() {
 					usageHeader(app, m)
 					ui.Column().Style(
-						s.Font(theme.MonoFont), s.FontSize(kit.Type(app).Meta), s.LineHeight(1.5),
+						s.Font(theme.JetBrainsMonoFamily+", Menlo, monospace"), s.FontSize(kit.Type(app).Meta), s.LineHeight(1.5),
 						s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 					).Children(func() {
 						if m.Tab.Get() == "stats" {

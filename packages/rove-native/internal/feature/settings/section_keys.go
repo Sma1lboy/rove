@@ -103,11 +103,11 @@ func keysStatus(app *state.App, k *keysState) {
 				s.FontSize(sz.Body), s.Wrap(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Error }),
 			)
-			settingButton(app, "keys-retry", tr("settings.retry"), false, nil, func() {
+			kit.Button(app, kit.ButtonProps{Key: "keys-retry", Label: tr("settings.retry"), OnClick: func() {
 				k.err.Set("")
 				k.loaded.Set(0)
 				go k.load()
-			})
+			}})
 		})
 	})
 }
@@ -256,11 +256,11 @@ func keysBody(app *state.App, m *model, k *keysState) {
 			}
 			return hint
 		}, func() {
-			settingButton(app, "keys-agent", tr("settings.keys.agent"), false, nil, func() {
+			kit.Button(app, kit.ButtonProps{Key: "keys-agent", Label: tr("settings.keys.agent"), OnClick: func() {
 				k.askFailed.Set(false)
 				prompt := tfp("settings.keys.agentPrompt", "path", k.data.Peek().Path)
 				openAgentSessionThen(app, prompt, func(error) { k.askFailed.Set(true) })
-			})
+			}})
 		})
 	})
 	registerRowRef(app, "keys.configFile", &configGroup)

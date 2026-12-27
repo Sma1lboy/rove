@@ -5,6 +5,8 @@ import (
 	"math"
 	"strconv"
 
+	"github.com/egoist/mygo/ui"
+
 	"rove-native/internal/state"
 )
 
@@ -19,11 +21,12 @@ func init() {
 
 func notificationsSearch() []searchRow {
 	return []searchRow{
-		{id: "notifications.toast", labelKey: "settings.notifications.toast", hintKey: "settings.notifications.toastHint", keywords: "toast popup notifications 通知 弹窗"},
+		{id: "notifications.toast", labelKey: "settings.notifications.toast", keywords: "toast popup notifications 通知 弹窗"},
 		{id: "notifications.sound", labelKey: "settings.notifications.sound", hintKey: "settings.notifications.soundHint", keywords: "sound chime bell 声音 提示音"},
 		{id: "notifications.soundVolume", labelKey: "settings.notifications.volume", keywords: "volume chime sound 音量"},
 		{id: "notifications.crossTask", labelKey: "settings.notifications.crossTask", hintKey: "settings.notifications.crossTaskHint", keywords: "cross session notifications 跨会话 通知"},
 		{id: "notifications.finishedAlerts", labelKey: "settings.notifications.finishedAlerts", hintKey: "settings.notifications.finishedAlertsHint", keywords: "finished turns alerts 回合 完成 提醒"},
+		{id: "notifications.push", labelKey: "settings.notifications.push", hintKey: "settings.notifications.pushUnsupported", keywords: "push web push closed notification 推送"},
 	}
 }
 
@@ -36,8 +39,7 @@ func notificationsView(app *state.App, m *model) {
 	}
 	settingGroup(app, "",
 		func() {
-			m.toggleRow(app, "notifications.toast", "settings.notifications.toast", "settings.notifications.toastHint",
-				"toast", true)
+			m.toggleRow(app, "notifications.toast", "settings.notifications.toast", "", "toast", true)
 		},
 		func() {
 			m.toggleRow(app, "notifications.sound", "settings.notifications.sound", "settings.notifications.soundHint",
@@ -63,6 +65,12 @@ func notificationsView(app *state.App, m *model) {
 		func() {
 			m.toggleRow(app, "notifications.finishedAlerts", "settings.notifications.finishedAlerts", "settings.notifications.finishedAlertsHint",
 				"finishedAlerts", true)
+		},
+		func() {
+			settingRow(app, "notifications.push", tr("settings.notifications.push"), tr("settings.notifications.pushUnsupported"), func() {
+				ui.Switch(ui.NewSignal(false), "").Key("setting-toggle:notifications.push").
+					Label(tr("settings.notifications.push")).Disabled(true)
+			})
 		},
 	)
 }

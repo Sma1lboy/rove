@@ -2,7 +2,6 @@ package newsession
 
 import (
 	"os"
-	"rove-native/internal/kit"
 	"strings"
 	"unicode"
 
@@ -12,6 +11,7 @@ import (
 	"rove-native/internal/bridge"
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -124,7 +124,7 @@ func View(app *state.App, _ *feature.Registry) {
 		if seed.Empty() {
 			return
 		}
-		ui.AfterFrame(func() {
+		kit.NextFrame(func() {
 			if app.Page.Peek() == "new-session" {
 				ns.applySeed(seed)
 			}
@@ -233,6 +233,9 @@ func hero(app *state.App) {
 		)
 	})
 }
+
+// Plate is the new-session globe, lent to the continue page.
+func Plate(app *state.App) { heroPlate(app) }
 
 func heroPlate(app *state.App) {
 	ui.Box().Style(s.Width(celestialWidth), s.Height(celestialHeight), s.MarginBottom(12), s.MaxWidth(s.Percent(100))).Draw(func(p *ui.Painter, r ui.Rect) {

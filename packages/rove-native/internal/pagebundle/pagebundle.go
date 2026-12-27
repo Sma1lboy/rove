@@ -35,7 +35,7 @@ var pageTypes = map[string]string{
 }
 
 var (
-	cssRefRe    = regexp.MustCompile(`(?is)/\*.*?(?:\*/|$)|(url\(\s{0,9}|@import\s{1,9})(?:"([^"\n]*)"|'([^'\n]*)'|([^\s"'()]+))`)
+	cssRefRe    = regexp.MustCompile(`(?is)/\*.*?(?:\*/|$)|(url\(\s{0,9})(?:"([^"\n]*)"|'([^'\n]*)'|([^\s"'()]+))|(@import\s{1,9})(?:"([^"\n]*)"|'([^'\n]*)')`)
 	moduleRefRe = regexp.MustCompile(`\b(?:from|import)\s{0,9}(?:\(\s{0,9})?["']([^"'\s]{1,200})["']`)
 	schemeRe    = regexp.MustCompile(`^[a-z][a-z0-9+.-]*:`)
 	styleClose  = regexp.MustCompile(`(?i)</style`)
@@ -220,18 +220,21 @@ func (b *pageBuilder) css(text, from string, depth int) string {
 		out.WriteString(text[last:m[0]])
 		last = m[1]
 		var ref string
-		if m[4] >= 0 {
-			ref = text[m[4]:m[5]]
-		} else if m[6] >= 0 {
-			ref = text[m[6]:m[7]]
-		} else if m[8] >= 0 {
-			ref = text[m[8]:m[9]]
+		for _, g := range []int{4, 6, 8, 12, 14} {
+			if m[g] >= 0 {
+				ref = text[m[g]:m[g+1]]
+				break
+			}
 		}
-		if m[2] < 0 {
+		at := 2
+		if m[at] < 0 {
+			at = 10
+		}
+		if m[at] < 0 { // a comment
 			out.WriteString(text[m[0]:m[1]])
 			continue
 		}
-		token := text[m[2]:m[3]]
+		token := text[m[at]:m[at+1]]
 		if url := b.loadURL(ref, from, depth+1); url != "" {
 			out.WriteString(token)
 			out.WriteByte('"')

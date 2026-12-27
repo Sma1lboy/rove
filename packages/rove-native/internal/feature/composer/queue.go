@@ -42,6 +42,11 @@ func queueArea(app *state.App, h feature.ComposerHandle) {
 		})
 		ui.OnCleanup(cancel)
 	})
+	ui.Effect(func() {
+		sc.queueSig.Get()
+		app.Tabs.Get()
+		sc.reclaim(h)
+	})
 	ui.Show(func() bool { return len(sc.queueSig.Get()) > 0 || sc.queueErr.Get() != "" }, func() {
 		ui.Column().Style(
 			s.Width(s.Fill), s.Padding(6, 2, 6, 2),
@@ -64,6 +69,32 @@ func queueArea(app *state.App, h feature.ComposerHandle) {
 			})
 		})
 	}, func() {})
+}
+
+// reclaim puts messages still queued for an engine that has exited back in
+// the message box, where they can be read and sent again.
+func (sc *composerState) reclaim(h feature.ComposerHandle) {
+	tab := sc.tab()
+	exited := false
+	for _, t := range sc.app.Tabs.Peek()[sc.taskID] {
+		if t.ID == tab {
+			exited = (t.Alive == nil || *t.Alive) && t.EngineAlive != nil && !*t.EngineAlive
+		}
+	}
+	if !exited || h.TaskID() != sc.taskID {
+		return
+	}
+	for _, q := range sc.queueSig.Peek() {
+		own := q.TabID == tab && q.Restart.Model == "" && q.Restart.Effort == "" && q.By.Name == "" &&
+			q.Waits != "unsure" && q.Waits != "aside" && !strings.HasPrefix(strings.ToLower(strings.TrimSpace(q.Text)), "[rove ")
+		if own && !sc.reclaimed[q.ID] {
+			if sc.reclaimed == nil {
+				sc.reclaimed = map[string]bool{}
+			}
+			sc.reclaimed[q.ID] = true
+			sc.queueEdit(h, q)
+		}
+	}
 }
 
 func queueRow(app *state.App, sc *composerState, h feature.ComposerHandle, q queueItem) {

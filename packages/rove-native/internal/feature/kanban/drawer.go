@@ -145,12 +145,7 @@ func drawerDialog(app *state.App, m *Model) {
 func startFields(app *state.App, m *Model, create bool) ui.Element {
 	busy := m.DrawerBusy.Get
 	field(app, "kanban.detail.engine", "", func() {
-		ui.Dynamic(func() {
-			_ = m.Engines.Get()
-			_ = m.Picked.Get()
-			label := m.engineLabel(m.FormEngine.Get())
-			kit.Dropdown(app, "kanban-form-engine", kit.Fixed(label), m.engineMenu)
-		})
+		m.enginePicker(app)
 	})
 	pick := func(sig *ui.Signal[string]) func(string) {
 		return func(v string) {

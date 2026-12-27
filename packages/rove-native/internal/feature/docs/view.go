@@ -63,10 +63,10 @@ func (m *Model) docPanel(app *state.App, taskID string, e *docEntry) {
 		m.scheduleHistory(e)
 	}
 	ui.AfterFrame(func() {
-		if !e.follows.loaded && !e.follows.loading {
+		if !e.follows.loaded && !e.follows.loading && !e.follows.failed {
 			m.loadFollows(e, false)
 		}
-		if !e.history.loaded && !e.history.loading && e.mode == "history" {
+		if !e.history.loaded && !e.history.loading && !e.history.failed && e.mode == "history" {
 			m.loadHistory(e, false)
 		}
 	})
@@ -134,7 +134,7 @@ func readBody(app *state.App, m *Model, e *docEntry) {
 						return tr("docs.notText")
 					})
 				}, func() {
-					readText(app, e)
+					readText(app, m, e)
 				})
 			})
 		})
@@ -142,7 +142,7 @@ func readBody(app *state.App, m *Model, e *docEntry) {
 }
 
 // readText is the rendered document in the editor's column.
-func readText(app *state.App, e *docEntry) {
+func readText(app *state.App, m *Model, e *docEntry) {
 	scroll := ui.ScrollView().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Background(editorui.DocPaper))
 	scroll.Children(func() {
 		size := scroll.Size()
@@ -159,9 +159,17 @@ func readText(app *state.App, e *docEntry) {
 			}, func() {
 				ui.Dynamic(func() {
 					app.Palette.Get()
+					noted := &ui.TextHighlight{
+						Terms: func() []string {
+							e.noteRev.Get()
+							e.td.State.Get()
+							return strings.Split(strings.Join(m.noted(e), "\n"), "\n")
+						},
+						Color: s.Palette.Accent.Alpha(0.14),
+					}
 					markdown.View(func() string {
 						return strings.TrimPrefix(e.td.State.Get().Text, "\ufeff")
-					}, docMarkdownOptions(app)).Style(s.Width(s.Fill))
+					}, docMarkdownOptions(app)).Style(s.Width(s.Fill)).HighlightText(noted)
 				})
 			})
 		})

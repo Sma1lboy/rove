@@ -1,19 +1,15 @@
 package settings
 
 import (
-	"context"
 	"encoding/json"
 	"strings"
 	"sync"
 	"time"
 
-	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/bridge"
 	"rove-native/internal/feature"
-	"rove-native/internal/i18n"
 	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
@@ -105,19 +101,17 @@ func (m *model) reload() {
 	m.loading = true
 	m.mu.Unlock()
 	for {
-		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		var raw struct {
 			Prefs   map[string]json.RawMessage `json:"prefs"`
 			Options map[string]json.RawMessage `json:"options"`
 			Info    infoData                   `json:"info"`
 			Themes  []bridge.ThemeEntry        `json:"themes"`
 		}
-		err := m.app.Client.Request(ctx, "prefs.get", nil, &raw)
-		cancel()
+		err := kit.Call(m.app, 15*time.Second, "prefs.get", nil, &raw)
 		m.app.Post(func() {
 			if err != nil {
 				if m.loaded.Peek() == 0 {
-					m.err.Set(errorText(err))
+					m.err.Set(kit.ErrorText(err))
 					m.loaded.Set(2)
 				}
 				return
@@ -157,7 +151,6 @@ func (m *model) applySideEffects(s snap) {
 	reply := bridge.PrefsReply{Prefs: s.values, Themes: s.themes}
 	accent := s.str("focusAccent", "primary")
 	m.app.Palettes.Set(theme.PalettesFrom(reply, accent))
-	loc := s.str("locale", "")
 	next := state.PrefsFrom(reply)
 	prev := m.app.Prefs.Peek()
 	keep := func(key string, restore func()) {
@@ -179,16 +172,12 @@ func (m *model) applySideEffects(s snap) {
 	keep("fontLigatures", func() { next.FontLigatures = prev.FontLigatures })
 	keep("termCursorStyle", func() { next.TermCursorStyle = prev.TermCursorStyle })
 	keep("termCursorBlink", func() { next.TermCursorBlink = prev.TermCursorBlink })
+	keep("crossTask", func() { next.CrossTask = prev.CrossTask })
+	keep("sound", func() { next.Sound = prev.Sound })
+	keep("finishedAlerts", func() { next.FinishedAlerts = prev.FinishedAlerts })
 	m.app.Prefs.Set(next)
-	if loc != "" {
-		norm := i18n.Normalize(loc)
-		m.app.Locale = norm
-		i18n.Set(norm)
-		mygo.App.SetLocale(norm)
-	}
+	m.app.ApplyLocale()
 }
-
-func errorText(err error) string { return kit.ErrorText(err) }
 
 func (m *model) setPref(key string, value any) {
 	m.setPrefDone(key, value, nil)
@@ -210,12 +199,10 @@ func (m *model) setPrefDone(key string, value any, done func(ok bool)) {
 	m.snap.Set(next)
 	m.applySideEffects(next)
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-		defer cancel()
 		var reply struct {
 			Prefs map[string]json.RawMessage `json:"prefs"`
 		}
-		reqErr := m.app.Client.Request(ctx, "prefs.set", map[string]any{"key": key, "value": value}, &reply)
+		reqErr := kit.Call(m.app, 15*time.Second, "prefs.set", map[string]any{"key": key, "value": value}, &reply)
 		m.app.Post(func() {
 			m.mu.Lock()
 			current := m.seq[key]
@@ -278,22 +265,4 @@ func registerRowRef(app *state.App, id string, el *ui.Element) {
 		m.rowRefs = map[string]*ui.Element{}
 	}
 	m.rowRefs[id] = el
-}
-
-func (m *model) jump(section, id string) {
-	m.query.Set("")
-	m.section.Set(section)
-	m.highlight.Set(id)
-	ui.AfterFrame(func() {
-		if el := m.rowRefs[id]; el != nil {
-			el.ScrollIntoView(ui.ScrollIntoViewOptions{Align: style.Center})
-		}
-	})
-	if m.ctx != nil {
-		m.ctx.After(1800*time.Millisecond, func() {
-			if m.highlight.Peek() == id {
-				m.highlight.Set("")
-			}
-		})
-	}
 }

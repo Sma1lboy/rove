@@ -3,6 +3,7 @@ package composer
 import (
 	"context"
 	"encoding/hex"
+	"rove-native/internal/dictation"
 	"strings"
 	"sync"
 	"time"
@@ -83,7 +84,8 @@ func (sc *composerState) toggleVoice(h feature.ComposerHandle) {
 func (sc *composerState) startVoice(h feature.ComposerHandle, how voiceInfo) {
 	v := sc.voiceSig.Peek()
 	taskID := h.TaskID()
-	if !v.Available || taskID == "" || v.Phase != "" || sc.voiceStart == nil {
+	device := dictation.Signal(sc.app).Peek()
+	if !v.Available || device.Mode == "off" || taskID == "" || v.Phase != "" || sc.voiceStart == nil {
 		return
 	}
 	start := sc.voiceStart
@@ -119,7 +121,7 @@ func (sc *composerState) startVoice(h feature.ComposerHandle, how voiceInfo) {
 		}
 		ch := make(chan opened, 1)
 		go func() {
-			take, err := start()
+			take, err := start(device.Mic)
 			ch <- opened{take, err}
 		}()
 		var take voiceRecorder

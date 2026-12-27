@@ -14,7 +14,6 @@ import (
 	"rove-native/internal/avatar"
 	"rove-native/internal/bridge"
 	"rove-native/internal/feature"
-	"rove-native/internal/feature/continuechat"
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
 	"rove-native/internal/keys"
@@ -144,7 +143,6 @@ func View(app *state.App, reg *feature.Registry) {
 		})
 	})
 	renameDialog(a)
-	continuechat.Dialogs(app)
 }
 
 func groupLabel(mode GroupMode) string {
@@ -733,6 +731,11 @@ func botBadge(app *state.App, pose BotPose) {
 			s.TextColor(func() s.Color { return app.Palette.Get().Paper }),
 		)
 	})
+}
+
+// StatusDots is the sidebar's status glyph for a row shown elsewhere.
+func StatusDots(app *state.App, ctx *ui.Context, row func() bridge.TaskRow) {
+	statusDots(app, ctx, func() Look { return LookOf(row()) }, func() float64 { return 0 }, 11, 3, 1)
 }
 
 func statusDots(app *state.App, ctx *ui.Context, lookPeek func() Look, sincePeek func() float64, size, dot, gap float32) {

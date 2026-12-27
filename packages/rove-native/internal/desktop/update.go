@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+
+	"rove-native/internal/i18n"
 )
 
 const (
@@ -91,19 +93,19 @@ func CheckForUpdate(parent *mygo.Window, asked bool) {
 	case err != nil:
 		log.Printf("update check: %v", err)
 		if asked {
-			say("Could not check for updates", err.Error(), "OK")
+			say(i18n.Peek("desktop.updateFailed"), err.Error(), i18n.Peek("desktop.ok"))
 		}
 	case update == nil:
 		if asked {
-			say("Rove Desktop is up to date", "", "OK")
+			say(i18n.Peek("desktop.upToDate"), "", i18n.Peek("desktop.ok"))
 		}
 	default:
 		stamp := update.Updated.Format(time.RFC3339)
 		if !asked && readUserFile(skippedFile) == stamp {
 			return
 		}
-		detail := "Built " + update.Updated.Local().Format("2006-01-02") + ". Download it, quit Rove Desktop and install it over this one. Your sessions keep running."
-		if say("A newer Rove Desktop is available", detail, "Download", "Later") == 0 {
+		detail := strings.ReplaceAll(i18n.Peek("desktop.updateDetail"), "{date}", update.Updated.Local().Format("2006-01-02"))
+		if say(i18n.Peek("desktop.updateAvailable"), detail, i18n.Peek("desktop.download"), i18n.Peek("desktop.later")) == 0 {
 			openExternal(update.URL)
 		} else if !NoFocus() {
 			_ = writeUserFile(skippedFile, stamp)

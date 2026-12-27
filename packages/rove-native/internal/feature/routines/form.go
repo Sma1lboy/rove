@@ -57,6 +57,7 @@ func (m *Model) OpenEdit(auto Automation) {
 	}
 	m.keepForm()
 	m.repoTouched = false
+	m.formAuto = auto
 	m.ComposerEdit.Set(auto.ID)
 	m.FormErr.Set("")
 	m.FormName.Set(auto.Name)
@@ -169,7 +170,7 @@ func (m *Model) SubmitComposer() {
 			err := m.do(ctx, "routine.create", args, &reply)
 			m.post(func() {
 				if err != nil {
-					m.FormErr.Set(fill("routines.createFailed", "error", kit.ErrorText(err)))
+					m.FormErr.Set(m.writeFailed(fill("routines.createFailed", "error", kit.ErrorText(err)), err, m.Refresh))
 				} else {
 					m.dropForm(key)
 					m.ComposerOpen.Set(false)
@@ -199,14 +200,17 @@ func (m *Model) SubmitComposer() {
 		m.release("composer")
 		return
 	}
-	args := m.editArgs(editID, auto)
+	args := m.editArgs(editID, m.formAuto)
 	editEngine := engineFieldsChanged(auto, m.FormInitEngine.Peek(), m.FormInitModel.Peek(), m.FormInitEffort.Peek(),
 		m.FormEngine.Peek(), m.FormModel.Peek(), m.FormEffort.Peek())
 	engArgs := map[string]any{"id": editID, "engine": m.FormEngine.Peek(), "model": m.FormModel.Peek(), "effort": m.FormEffort.Peek()}
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
-		err := m.do(ctx, "routine.update", args, nil)
+		var err error
+		if len(args) > 1 {
+			err = m.do(ctx, "routine.update", args, nil)
+		}
 		if err == nil && editEngine {
 			err = m.do(ctx, "routine.setEngine", engArgs, nil)
 		}

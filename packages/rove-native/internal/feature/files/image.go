@@ -2,7 +2,6 @@ package files
 
 import (
 	"encoding/base64"
-	"fmt"
 	"strings"
 
 	"github.com/egoist/mygo/ui"
@@ -129,15 +128,4 @@ func decodeImage(p string, data []byte) (ui.ImageSource, int, int, error) {
 	}
 	w, h := ui.ImageSize(bmp)
 	return bmp, int(w), int(h), nil
-}
-
-func prettySize(n int64) string {
-	switch {
-	case n < 1024:
-		return fmt.Sprintf("%d B", n)
-	case n < 1024*1024:
-		return fmt.Sprintf("%.1f KB", float64(n)/1024)
-	default:
-		return fmt.Sprintf("%.1f MB", float64(n)/(1024*1024))
-	}
 }

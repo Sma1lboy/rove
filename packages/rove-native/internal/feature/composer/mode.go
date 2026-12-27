@@ -251,6 +251,7 @@ func (sc *composerState) pickMode(h feature.ComposerHandle, modeID string) {
 func modeChip(app *state.App, h feature.ComposerHandle) {
 	sc := stateOf(app)
 	sc.bind(h)
+	screenModeChip(app, sc, h)
 	ui.Show(func() bool {
 		info := sc.liveSig.Get()
 		return info.Present && info.Mode != ""
@@ -405,5 +406,37 @@ func modeOptionRow(app *state.App, sc *composerState, selected, cursor func() bo
 			s.FontSize(kit.Type(app).Meta), s.PaddingLeft(24), s.LineHeight(1.35),
 			s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 		)
+	})
+}
+
+// screenModeChip stands in for an engine that reports no mode: it shows what
+// its screen says and a press sends Shift+Tab, as in the terminal.
+func screenModeChip(app *state.App, sc *composerState, h feature.ComposerHandle) {
+	mode := func() string {
+		live := sc.liveSig.Get()
+		if live.Present && live.Mode != "" {
+			return ""
+		}
+		_ = h.TaskID()
+		return feature.ScreenMode(sc.taskID, sc.tab())
+	}
+	ui.DynamicOn(mode, func(name string) {
+		if name == "" {
+			return
+		}
+		label := func() string { return strings.ReplaceAll(i18n.T("composer.modeSwitch"), "{mode}", modeLabel(name)) }
+		c := ui.Current()
+		ui.Button("").Key("composer-mode").Label(label).Tooltip(label).KeepFocus().
+			OnClick(func() {
+				stream := sc.taskID + "::" + sc.tab()
+				kit.Go(app, 10*time.Second, "term.input", map[string]any{"stream": stream, "data": "\x1b[Z"}, func(_ struct{}, err error) {
+					if err != nil {
+						kit.ToastError(c, err)
+					}
+				})
+			}).
+			Style(iconToolStyle(app)).Children(func() {
+			ui.Icon(modeIconSVG(name)).Style(s.Width(16), s.Height(16))
+		})
 	})
 }

@@ -1,13 +1,18 @@
 package artifacts
 
 import (
+	"crypto/rand"
+	"encoding/hex"
+	"errors"
 	"strconv"
 	"strings"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"rove-native/internal/bridge"
 	"rove-native/internal/editorui"
+	"rove-native/internal/feature"
 	"rove-native/internal/icons"
 	"rove-native/internal/kit"
 	"rove-native/internal/state"
@@ -17,7 +22,20 @@ import (
 // coming back cannot send twice.
 var notesSending = map[string]bool{}
 
+// A send whose outcome is unknown, by note key: sending the same message again
+// carries the same key, so the daemon delivers it once.
+var notesDoubt = map[string]noteSend{}
+
+type noteSend struct{ message, once string }
+
+func newOnce() string {
+	var b [12]byte
+	rand.Read(b[:])
+	return hex.EncodeToString(b[:])
+}
+
 type notesBarState struct {
+	reg    *feature.Registry
 	app    *state.App
 	ctx    *ui.Context
 	taskID string
@@ -30,9 +48,10 @@ type notesBarState struct {
 	body   *ui.Signal[string]
 }
 
-func notesBar(app *state.App, ctx *ui.Context, taskID, path string) {
+func notesBar(app *state.App, reg *feature.Registry, ctx *ui.Context, taskID, path string) {
 	st := &notesBarState{
 		app:    app,
+		reg:    reg,
 		ctx:    ctx,
 		taskID: taskID,
 		path:   path,
@@ -155,12 +174,16 @@ func (st *notesBarState) send() {
 	if len(list) == 0 {
 		return
 	}
-	tabID := pickTabID(st.app, st.taskID)
+	tabID := pickTabID(st.app, st.taskID, st.reg.CurrentTab(st.app, st.taskID))
 	if tabID == "" {
 		kit.Toast(st.ctx, "", tr("artifactNotes.noSession"))
 		return
 	}
 	message := reviewMessage(st.path, list)
+	send := notesDoubt[st.key]
+	if send.message != message {
+		send = noteSend{message, newOnce()}
+	}
 	notesSending[st.key] = true
 	st.bump()
 	type sendReply struct {
@@ -172,9 +195,25 @@ func (st *notesBarState) send() {
 		"tabId":  tabID,
 		"prompt": message,
 		"aside":  true,
+		"once":   send.once,
 	}, func(reply sendReply, err error) {
 		delete(notesSending, st.key)
+		delete(notesDoubt, st.key)
+		if kit.Uncertain(err) {
+			// A spent key answers no more; the next send needs a new one.
+			var api *bridge.APIError
+			if !errors.As(err, &api) || !api.Spent {
+				notesDoubt[st.key] = send
+			}
+		}
 		switch {
+		case kit.Uncertain(err):
+			// The notes stay: only the conversation can tell whether they came.
+			kit.ToastAction(st.ctx, "", tr("artifactNotes.unsure"), tr("artifactNotes.show"), func() {
+				st.app.Selected.Set(st.taskID)
+				st.app.Page.Set(st.reg.DefaultPage())
+				st.reg.SelectTab(st.app, st.taskID, tabID)
+			})
 		case err != nil:
 			kit.Toast(st.ctx, "", sendFailure(err))
 		case !reply.Delivered:

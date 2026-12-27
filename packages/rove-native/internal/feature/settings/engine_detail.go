@@ -35,8 +35,8 @@ func inlineEdit(app *state.App, es *engineState, placeholderKey, labelKey string
 			if mono {
 				input.Style(s.Font(theme.MonoFont))
 			}
-			settingButton(app, "engine-edit-save", tr("settings.engines.save"), true, nil, es.saveEdit)
-			settingButton(app, "engine-edit-cancel", tr("settings.engines.cancel"), false, nil, func() { es.editOpen.Set(false) })
+			kit.Button(app, kit.ButtonProps{Key: "engine-edit-save", Label: tr("settings.engines.save"), Tone: kit.Primary, OnClick: es.saveEdit})
+			kit.Button(app, kit.ButtonProps{Key: "engine-edit-cancel", Label: tr("settings.engines.cancel"), OnClick: func() { es.editOpen.Set(false) }})
 		})
 		ui.Show(func() bool { return es.editErr.Get() != "" }, func() {
 			ui.Text(es.editErr.Get).Style(
@@ -208,15 +208,15 @@ func engineActions(app *state.App, es *engineState, e engineInfo) {
 		}
 		ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.PaddingTop(8), s.Align(s.Center), s.Justify(s.SpaceBetween)).Children(func() {
 			if e.Custom {
-				settingButton(app, "engine-rename:"+e.ID, tr("settings.engines.rename"), false, nil, func() {
+				kit.Button(app, kit.ButtonProps{Key: "engine-rename:" + e.ID, Label: tr("settings.engines.rename"), OnClick: func() {
 					es.beginEdit("name", e.ID, e.Name, e.Name)
-				})
+				}})
 			} else {
 				ui.Box()
 			}
 			reset := func() { es.run("engine.reset", map[string]any{"id": e.ID}, nil) }
 			if e.Custom {
-				dangerLinkButton(app, "engine-reset:"+e.ID, tr("settings.engines.remove"), reset)
+				kit.Link(app, "engine-reset:"+e.ID, tr("settings.engines.remove"), reset, kit.Red)
 			} else {
 				kit.Link(app, "engine-reset:"+e.ID, tr("settings.engines.reset"), reset)
 			}

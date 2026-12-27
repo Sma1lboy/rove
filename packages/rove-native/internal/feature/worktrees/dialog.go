@@ -103,4 +103,8 @@ func deleteDialog(app *state.App, m *Model) {
 	})
 }
 
+// heldEnter swallows a key repeat, so an Enter still held from the delete
+// cannot press the force delete that takes its place.
+func heldEnter(k ui.KeyEvent) bool { return k.Repeat && k.Key == ui.KeyEnter }
+
 func label(key string) func() string { return func() string { return i18n.T(key) } }

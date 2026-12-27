@@ -12,6 +12,7 @@ import (
 
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
+	"rove-native/internal/icons"
 	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
@@ -79,8 +80,9 @@ type Model struct {
 	RunFilter     *ui.Signal[string]
 	repoTouched   bool
 	formKey       string
-	formInit      formDraft
-	drafts        map[string]formDraft
+	formInit      map[any]any
+	formAuto      Automation
+	drafts        map[string]map[any]any
 
 	EnginePickOpen *ui.Signal[bool]
 	PickEngine     *ui.Signal[string]
@@ -119,7 +121,7 @@ func newModel(app *state.App) *Model {
 		Engines:         ui.NewSignalFunc([]Engine(nil), nil),
 		Repos:           ui.NewSignalFunc([]string(nil), slicesEqual),
 		DeleteOpen:      ui.NewSignal(false),
-		drafts:          map[string]formDraft{},
+		drafts:          map[string]map[any]any{},
 		ComposerOpen:    ui.NewSignal(false),
 		ComposerEdit:    ui.NewSignal(""),
 		FormName:        ui.NewSignal(""),
@@ -362,6 +364,9 @@ func (m *Model) FetchEngines() {
 		if err := m.do(ctx, "engines.list", map[string]any{"all": true}, &reply); err != nil {
 			return
 		}
+		for i := range reply.Engines {
+			reply.Engines[i].mark = icons.ParseEngineIcon(reply.Engines[i].Icon)
+		}
 		m.post(func() { m.Engines.Set(reply.Engines) })
 	}()
 }
@@ -395,6 +400,7 @@ func (m *Model) FetchRepos() {
 			m.Repos.Set(repos)
 			if m.ComposerOpen.Peek() && m.ComposerEdit.Peek() == "" && m.FormRepo.Peek() == "" && !m.repoTouched && len(repos) > 0 {
 				m.FormRepo.Set(repos[0])
+				m.formInit[m.FormRepo] = repos[0]
 			}
 		})
 	}()

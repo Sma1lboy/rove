@@ -77,6 +77,32 @@ type Attachment struct {
 	Kind string
 }
 
+// EngineSet is one engine choice; an empty model or effort is the engine's own default.
+type EngineSet struct {
+	Engine, Model, Effort string
+}
+
+// EnginePicker is the composer's engine, model and effort choice for a prompt
+// outside the chat composer. Reads are tracked. UI thread.
+type EnginePicker interface {
+	// Reset starts a new form: want is what the source used, avoid a protocol
+	// that must not be picked, machine where the engine would run.
+	Reset(want EngineSet, avoid, machine string)
+	// Refresh reloads the engines and keeps what was picked.
+	Refresh()
+	// Avoid changes the protocol that must not be picked, keeping a pick.
+	Avoid(protocol string)
+	Set() EngineSet
+	Name() string
+	Ready() bool
+	Problem() string
+	Cycle()
+	Open()
+	Chip(disabled func() bool)
+	// Keep remembers the model and effort used, for the next form.
+	Keep()
+}
+
 type ComposerHandle struct {
 	TaskID               func() string
 	TabID                func() string
@@ -140,6 +166,11 @@ type ComposerKeyHook struct {
 	Handle func(app *state.App, h ComposerHandle, k ComposerKey) bool
 }
 
+type SessionBanner struct {
+	ID   string
+	View func(app *state.App)
+}
+
 type Command struct {
 	ID       string
 	Title    func() string
@@ -152,6 +183,12 @@ type Command struct {
 }
 
 type Registry struct {
+	tabs          Tabs
+	widgetsDialog WidgetsDialog
+	TabDraft      func(app *state.App, taskID, tabID string) string
+	SetTabDraft   func(app *state.App, taskID, tabID, text string)
+
+	notesBar       NotesBar
 	initialPage    string
 	sidebar        []SidebarSlot
 	pages          []Page
@@ -161,12 +198,15 @@ type Registry struct {
 	filesSecs      []FilesSection
 	composerInsert func(taskID, text string, inline bool) bool
 	openFile       func(app *state.App, taskID, rel string)
+	openURL        func(app *state.App, taskID, url string) bool
 	controls       []ComposerControl
 	areas          []ComposerArea
 	popups         []ComposerPopup
 	drops          []ComposerDrop
 	keyHooks       []ComposerKeyHook
 	commands       []Command
+	overlays       []View
+	banners        []SessionBanner
 	navRows        []func(*state.App) []NavRow
 }
 
@@ -216,6 +256,50 @@ func (r *Registry) NavRows(app *state.App) []NavRow {
 		out = append(out, rows(app)...)
 	}
 	return out
+}
+
+// Tabs is the workspace's tab selection, for features that act on the tab
+// being looked at.
+type Tabs struct {
+	Current func(app *state.App, taskID string) string
+	Select  func(app *state.App, taskID, tabID string)
+}
+
+func (r *Registry) SetTabs(t Tabs) { r.tabs = t }
+
+func (r *Registry) CurrentTab(app *state.App, taskID string) string {
+	if r.tabs.Current == nil {
+		return ""
+	}
+	return r.tabs.Current(app, taskID)
+}
+
+func (r *Registry) SelectTab(app *state.App, taskID, tabID string) {
+	if r.tabs.Select != nil {
+		r.tabs.Select(app, taskID, tabID)
+	}
+}
+
+// NotesBar draws the review notes of a file under its preview.
+type NotesBar func(app *state.App, taskID, path string)
+
+func (r *Registry) SetNotesBar(n NotesBar) { r.notesBar = n }
+
+func (r *Registry) NotesBar(app *state.App, taskID, path string) {
+	if r.notesBar != nil {
+		r.notesBar(app, taskID, path)
+	}
+}
+
+// WidgetsDialog draws the iPhone widget dialog of one mod while open is set.
+type WidgetsDialog func(app *state.App, open *ui.Signal[bool], modID *ui.Signal[string])
+
+func (r *Registry) SetWidgetsDialog(d WidgetsDialog) { r.widgetsDialog = d }
+
+func (r *Registry) WidgetsDialog(app *state.App, open *ui.Signal[bool], modID *ui.Signal[string]) {
+	if r.widgetsDialog != nil {
+		r.widgetsDialog(app, open, modID)
+	}
 }
 
 func (r *Registry) AddPage(p Page) {
@@ -388,6 +472,14 @@ func (r *Registry) OpenFile(app *state.App, taskID, rel string) bool {
 	return true
 }
 
+// SetURLOpener lets the browser panel take OpenURL.
+func (r *Registry) SetURLOpener(fn func(app *state.App, taskID, url string) bool) { r.openURL = fn }
+
+// OpenURL shows a page in a task's browser panel; false when it cannot.
+func (r *Registry) OpenURL(app *state.App, taskID, url string) bool {
+	return r.openURL != nil && r.openURL(app, taskID, url)
+}
+
 func (r *Registry) AddComposerControl(c ComposerControl) {
 	seen := map[string]bool{}
 	for _, control := range r.controls {
@@ -491,4 +583,28 @@ func (r *Registry) Command(id string) (Command, bool) {
 		}
 	}
 	return Command{}, false
+}
+
+func (r *Registry) AddSessionBanner(b SessionBanner) {
+	seen := map[string]bool{}
+	for _, banner := range r.banners {
+		seen[banner.ID] = true
+	}
+	r.reserve("session banner", b.ID, &seen)
+	if b.View == nil {
+		panic("feature: session banner " + b.ID + " has no view")
+	}
+	r.banners = append(r.banners, b)
+}
+
+func (r *Registry) SessionBanners() []SessionBanner {
+	return r.banners
+}
+
+func (r *Registry) AddOverlay(v View) {
+	r.overlays = append(r.overlays, v)
+}
+
+func (r *Registry) Overlays() []View {
+	return r.overlays
 }

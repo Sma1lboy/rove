@@ -7,18 +7,8 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/i18n"
-	"rove-native/internal/kit"
 	"rove-native/internal/state"
-	"rove-native/internal/theme"
 )
-
-func settingButton(app *state.App, key string, label func() string, primary bool, disabled func() bool, onClick func()) ui.Element {
-	return kit.Button(app, kit.ButtonProps{Key: key, Label: label, Tone: kit.PrimaryIf(primary), Disabled: disabled, OnClick: onClick})
-}
-
-func dangerButton(app *state.App, key string, label func() string, disabled func() bool, onClick func()) ui.Element {
-	return kit.Button(app, kit.ButtonProps{Key: key, Label: label, Tone: kit.DangerQuiet, Disabled: disabled, OnClick: onClick})
-}
 
 func squareIconButton(app *state.App, key string, iconName string, label func() string, onClick func()) ui.Element {
 	hovered := ui.NewSignal(false)
@@ -41,10 +31,6 @@ func squareIconButton(app *state.App, key string, iconName string, label func() 
 	})
 }
 
-func confirmDialog(app *state.App, key string, open *ui.Signal[bool], title, body, action func() string, danger bool, onConfirm func()) {
-	kit.Confirm(app, kit.ConfirmProps{Key: key, Open: open, Title: title, Body: body, Action: action, Danger: danger, OnConfirm: onConfirm})
-}
-
 func firstNonEmpty(values ...string) string {
 	for _, v := range values {
 		if strings.TrimSpace(v) != "" {
@@ -56,12 +42,4 @@ func firstNonEmpty(values ...string) string {
 
 func labelOfT(prefix string) func(string) string {
 	return func(v string) string { return i18n.T(prefix + v) }
-}
-
-func dangerLinkButton(app *state.App, key string, label func() string, onClick func()) ui.Element {
-	return kit.Link(app, key, label, onClick, func(p theme.Palette) s.Color { return p.Error })
-}
-
-func mutedLinkButton(app *state.App, key string, label func() string, onClick func()) ui.Element {
-	return kit.Link(app, key, label, onClick, kit.Muted)
 }
