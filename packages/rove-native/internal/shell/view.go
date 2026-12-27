@@ -22,6 +22,8 @@ import (
 )
 
 func View(app *state.App, reg *feature.Registry) func() {
+	st := loadLayout()
+	app.SidebarOpen.Set(!st.SidebarFolded)
 	return func() {
 		c := ui.Current()
 		app.Attach(c)
@@ -30,10 +32,8 @@ func View(app *state.App, reg *feature.Registry) func() {
 		keyStore.Attach(c)
 		initHistory(app)
 		lost := watchBridgeLost(app, c)
-		st := loadLayout()
 		sidebarWidth := ui.NewSignal(st.SidebarWidth)
 		panelWidth := ui.NewSignal(st.PanelWidth)
-		app.SidebarOpen.Set(!st.SidebarFolded)
 		persistLayout(c, app, sidebarWidth, panelWidth, st.SidebarFolded)
 		bar := ui.NewSignal(c.TitleBar().Peek())
 		ui.WatchFunc(func() ui.TitleBar { return c.TitleBar().Get() }, func(v, _ ui.TitleBar) {
@@ -67,6 +67,7 @@ func View(app *state.App, reg *feature.Registry) func() {
 			inbox.Overlay(app, reg)
 			landflow.Dialogs(app)
 			archiveflow.Dialogs(app)
+			refreshDialog(app)
 			helpOverlay(app, reg, keyStore)
 			keyGuideOverlay(app, reg, keyStore)
 			ui.Show(func() bool { return lost.Get() }, func() {

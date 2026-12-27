@@ -90,7 +90,7 @@ func (v *View) step(step textBox, n int) {
 			})
 		}
 		if step.text != "" {
-			markdown.View(step.text, v.options(nil))
+			markdown.View(leftAlign(step.text), v.options(nil))
 		}
 	})
 }

@@ -69,6 +69,11 @@ func turnLive(app *state.App, m *Model) (bool, *bridge.LiveState) {
 	if live := m.Live.Peek().Live; live != nil {
 		return live.Working || live.Compacting || live.Ask != nil, live
 	}
+	if cur := m.current(); cur != nil && cur.screen.view != nil {
+		if v := cur.screen.view.Peek(); v.key != "" {
+			return v.live(), nil
+		}
+	}
 	for _, t := range app.Tasks.Peek() {
 		if t.ID == m.taskID {
 			return t.RowStatus != nil && (t.RowStatus.Kind == "running" || t.RowStatus.Kind == "needs-input"), nil
@@ -130,6 +135,9 @@ func toolsSection(app *state.App, m *Model, e *Entry) {
 	ui.DynamicOn(func() string {
 		// The helpers below peek, so subscribe here.
 		_, _ = m.Live.Get(), app.Tasks.Get()
+		if cur := m.current(); cur != nil && cur.screen.view != nil {
+			cur.screen.view.Get()
+		}
 		key := toolsSignature(e.Tools.Get()) + "|" + strconv.Itoa(toolTail(m, e))
 		live, state := turnLive(app, m)
 		key += "|" + strconv.FormatBool(live)

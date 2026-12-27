@@ -172,7 +172,7 @@ export const SCENES: readonly Scene[] = [
     open: "Choose a session store",
     web: (page) => page.getByText(REPLY).first().hover(),
     native: async (app) => {
-      const { bounds } = await app.find((n) => !!n.bounds && !!n.label?.startsWith(REPLY), REPLY)
+      const { bounds } = await app.find((n) => n.key === "text" && !!n.bounds && !!n.label?.startsWith(REPLY), REPLY)
       await app.input({ type: "pointerMove", x: bounds!.x + 60, y: bounds!.y + bounds!.height / 2 })
     },
   },
@@ -393,9 +393,10 @@ export const SCENES: readonly Scene[] = [
     native: async (app) => {
       await app.key("CmdOrCtrl+K")
       await wait(500)
-      await app.wheel(4000)
+      const field = await app.find((node) => node.key === "palette-input", "palette-input")
+      await app.type("palette-input", /[\u4e00-\u9fff]/.test(JSON.stringify(field)) ? "用量" : "usage")
       await wait(400)
-      await app.press("page:usage")
+      await app.key("Enter")
       await wait(3000)
     },
   },

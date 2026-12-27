@@ -44,7 +44,7 @@ func brandHead(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar
 	accent := func() s.Color { return app.Palette.Get().Accent }
 	ink := func() s.Color { return app.Palette.Get().Ink }
 	ui.Row().Style(
-		s.Width(s.Fill), s.Height(32), s.Padding(4, 16, 8, 16), s.Gap(8), s.Align(s.Center),
+		s.Width(s.Fill), s.Height(32), s.Padding(5, 16, 7, 16), s.Gap(8), s.Align(s.Center),
 	).DragWindow().Children(func() {
 		ui.Row().Style(s.Gap(func() float32 { return sz.Title() * 0.62 }), s.Align(s.Center), s.MarginTop(-2)).Children(func() {
 			ui.Text("[").Style(wordmark(accent))

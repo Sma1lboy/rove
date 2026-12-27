@@ -284,7 +284,13 @@ func threadList(app *state.App, m *Model) {
 				})
 			}).RowStyle(s.Padding(2, 0)).Style(
 				s.Grow(1), s.MinHeight(0), s.Width(s.Fill),
-				s.Padding(13, 4, 16, 4), s.Gap(16),
+				s.Padding(5, 4, 16, 4), s.Gap(16),
+				s.PaddingTop(func() float32 {
+					if app.HeaderStrip != nil && app.HeaderStrip() {
+						return 45
+					}
+					return 5
+				}),
 			).FollowEnd().FollowAnimation(ui.Smooth)
 			previous = list
 			app.HoldPlace = func() {

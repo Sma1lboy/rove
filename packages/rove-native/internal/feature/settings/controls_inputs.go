@@ -76,7 +76,11 @@ func (m *model) selectRow(app *state.App, id, labelKey, hintKey, prefKey, fallba
 				segmented(app, "setting-choice:"+id, choices, labelOf, sel.Get, sel.Set)
 				return
 			}
-			ui.SelectNamed(sel, options, labelOf).Key("setting-select:" + id).Label(tr(labelKey)).Style(kit.Select(app))
+			kit.Dropdown(app, "setting-select:"+id, func() string { return labelOf(sel.Get()) }, func(menu *ui.Menu) {
+				for _, c := range options() {
+					menu.Item(labelOf(c)).Checked(sel.Peek() == c).OnClick(func() { sel.Set(c) })
+				}
+			}).Label(tr(labelKey))
 		})
 	})
 }
@@ -242,8 +246,8 @@ func (m *model) textRowWith(app *state.App, id, labelKey, hintKey, prefKey strin
 				}, ui.PopoverMenuButtonOptions{Placement: ui.Placement{Align: s.End}}).
 					Key("setting-suggest:" + id).Role(ui.RoleButton).Label(tr(labelKey)).Children(func() {
 					icons.Icon("chevron-down").Style(
-						s.Width(14), s.Height(14),
-						s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+						s.Width(10), s.Height(10),
+						s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 					)
 				})
 			}

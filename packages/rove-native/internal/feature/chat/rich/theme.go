@@ -34,7 +34,8 @@ func markdownTheme(p theme.Palettes, sz theme.TypeScale) *markdown.Theme {
 	th.ListIndent = 24 / body
 	th.TableBorder = pick(line)
 	th.TableHeader = pick(inset)
-	th.TableCellPadding = [2]float32{8 / body, 4 / body}
+	// rove-web's py-1 on a normal line; these cells keep the 1.5 one.
+	th.TableCellPadding = [2]float32{8 / body, 2 / body}
 	th.CodeBackground = pick(inset)
 	th.CodeBlockBackground = th.CodeBackground
 	th.CodeBlockBorder = th.TableBorder

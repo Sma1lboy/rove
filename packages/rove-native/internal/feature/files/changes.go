@@ -129,7 +129,7 @@ func wsButton(app *state.App, m *Model, sess *session) ui.Element {
 func diffSearchRow(app *state.App, m *Model, sess *session) ui.Element {
 	sz := kit.Type(app)
 	return ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(2)).Children(func() {
-		ui.Box().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
+		ui.Box().Style(s.Width(224), s.MinWidth(0)).Children(func() {
 			searchField(app, sess.searchQuery, "changes-search", "files.search", "files.searchHint", nil,
 				func() bool { m.focusKeys(sess); return true },
 				func(k ui.TextKey) bool {
@@ -331,7 +331,7 @@ func docHeaderView(app *state.App, m *Model, sess *session, path string) ui.Elem
 				})
 				ui.Text(path).Style(
 					s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.FontWeight(s.Semibold),
-					s.Grow(1), s.SingleLine(true),
+					s.MinWidth(0), s.SingleLine(true),
 					s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 				)
 				ui.Show(func() bool {

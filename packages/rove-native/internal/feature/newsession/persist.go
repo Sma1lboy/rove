@@ -17,6 +17,8 @@ type persisted struct {
 	EngineSets      map[string]enginePins `json:"engineSets,omitempty"`
 	AutoMachine     *bool                 `json:"autoMachine,omitempty"`
 	Attachments     []attachment          `json:"attachments,omitempty"`
+	// Engines is the last engines.list, so the chip names its engine before the next one answers.
+	Engines []engineRow `json:"engines,omitempty"`
 }
 
 func defaultStateFile() (string, error) {
@@ -94,6 +96,7 @@ func (s *session) snapshotPersisted() persisted {
 		EngineSets:      maps.Clone(s.savedSets),
 		AutoMachine:     &auto,
 		Attachments:     slicesClone(s.attachments.Peek()),
+		Engines:         s.engines.Peek(),
 	}
 }
 

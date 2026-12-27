@@ -47,7 +47,7 @@ func leafNames(tab Tab) map[string]string {
 			base = tabLabelPeek(tab)
 		}
 		if base == "" {
-			base = i18n.Peek("workspace.tabShell")
+			base = "shell"
 		}
 		seen[base]++
 		if seen[base] == 1 {

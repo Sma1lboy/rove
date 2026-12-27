@@ -12,12 +12,14 @@ import (
 
 func pageHead(app *state.App, title, note func() string, tools func()) {
 	sz := kit.Type(app)
-	ui.Row().Style(s.Width(s.Fill), s.Padding(24, 24, 16, 24), s.Gap(12), s.Align(s.Start)).Children(func() {
-		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(4)).Children(func() {
-			ui.Text(title).Style(
-				s.FontSize(sz.Display), s.FontWeight(s.Semibold), s.SingleLine(true),
-				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
-			)
+	ui.Row().Style(s.Width(s.Fill), s.Padding(24, 24, 12, 24), s.Gap(12), s.Align(s.Start)).Children(func() {
+		ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
+			ui.Row().Style(s.Height(32), s.Align(s.Center)).Children(func() {
+				ui.Text(title).Style(
+					s.FontSize(sz.Display), s.FontWeight(s.Semibold), s.SingleLine(true),
+					s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+				)
+			})
 			ui.Show(func() bool { return note() != "" }, func() {
 				ui.Text(note).Style(s.FontSize(sz.Body), s.Wrap(true), s.TextColor(func() s.Color { return app.Palette.Get().Muted }))
 			}, func() {})

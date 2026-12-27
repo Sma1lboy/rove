@@ -44,6 +44,16 @@ func projectView(app *state.App, r *feature.Registry) {
 	ctx := ui.Current()
 	tab := ui.NewSignal("active")
 	query := ui.NewSignal("")
+	cursor := ui.NewSignal(0)
+	ui.Watch(func() string { return tab.Get() + "\x00" + query.Get() }, func(_, _ string) { cursor.Set(0) })
+	var visible func() []state.Task
+	openRow := func(t state.Task) {
+		if t.Archived {
+			archiveflow.Restore(app, t.ID)
+			return
+		}
+		app.Select(t.ID)
+	}
 	picked := ui.NewSignal(false)
 	chosen := ui.NewSignalFunc(map[string]bool{}, maps.Equal)
 	said := convsearch.For(app, "sessions")
@@ -119,7 +129,27 @@ func projectView(app *state.App, r *feature.Registry) {
 	ui.Column().Style(
 		s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Padding(24, 24, 16, 24), s.Gap(12),
 		s.Background(func() s.Color { return app.Palette.Get().Paper }),
-	).Children(func() {
+	).Focusable().AutoFocus().OnKey(func(ev ui.KeyEvent) bool {
+		if ev.Mods != 0 || visible == nil {
+			return false
+		}
+		list := visible()
+		at := min(cursor.Peek(), len(list)-1)
+		switch ev.Key {
+		case ui.KeyDown, ui.KeyJ:
+			cursor.Set(max(0, min(len(list)-1, at+1)))
+		case ui.KeyUp, ui.KeyK:
+			cursor.Set(max(0, at-1))
+		case ui.KeyEnter:
+			if at < 0 {
+				return false
+			}
+			openRow(list[at])
+		default:
+			return false
+		}
+		return true
+	}).Children(func() {
 		ui.Row().Style(s.Width(s.Fill), s.Gap(12), s.Align(s.Start)).Children(func() {
 			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
 				ui.Text(func() string { return i18n.T("sessions.title") }).Role(ui.RoleHeading).Level(1).Style(
@@ -211,7 +241,7 @@ func projectView(app *state.App, r *feature.Registry) {
 						if hovered.Get() {
 							return p.Hover
 						}
-						return s.Transparent
+						return p.Inset
 					}),
 				).OnHover(hovered.Set).OnClick(func() {
 					next := !picked.Peek()
@@ -221,7 +251,7 @@ func projectView(app *state.App, r *feature.Registry) {
 					}
 				}).Key("project-pick").Role(ui.RoleButton).Label(pickLabel).Children(func() {
 					if !picked.Get() {
-						icons.Icon("check").Style(s.Width(14), s.Height(14), s.NoShrink(true), s.TextColor(func() s.Color { return app.Palette.Get().Muted }))
+						icons.Icon("select").Style(s.Width(14), s.Height(14), s.NoShrink(true), s.TextColor(func() s.Color { return app.Palette.Get().Ink }))
 					}
 					ui.Text(pickLabel).Style(
 						s.FontSize(sz.Body()), s.SingleLine(true),
@@ -257,6 +287,8 @@ func projectView(app *state.App, r *feature.Registry) {
 				return collect(curTab, "")
 			}
 
+			visible = rows
+
 			ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
 				listed := func() map[string]bool {
 					ids := map[string]bool{}
@@ -271,9 +303,9 @@ func projectView(app *state.App, r *feature.Registry) {
 				}
 				ui.Show(func() bool { return len(rows()) > 0 || hasSaid() }, func() {
 					ui.ScrollView().Scrollbars(false).Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
-						ui.Column().Style(s.Width(s.Fill), s.MaxWidth(760), s.Gap(2)).Children(func() {
-							for _, task := range rows() {
-								it := task
+						ui.Column().Style(s.Width(s.Fill), s.MaxWidth(1216), s.Gap(2)).Children(func() {
+							for index, task := range rows() {
+								it, at := task, index
 								hovered := ui.NewSignal(false)
 								checked := func() bool { return picked.Get() && chosen.Get()[it.ID] }
 								ui.Column().Style(
@@ -281,6 +313,9 @@ func projectView(app *state.App, r *feature.Registry) {
 									s.Background(func() s.Color {
 										pal := app.Palette.Get()
 										if checked() {
+											return pal.Menu
+										}
+										if at == cursor.Get() {
 											return pal.Menu
 										}
 										if hovered.Get() {
@@ -304,11 +339,7 @@ func projectView(app *state.App, r *feature.Registry) {
 										})
 										return
 									}
-									if it.Archived {
-										archiveflow.Restore(app, it.ID)
-										return
-									}
-									app.Select(it.ID)
+									openRow(it)
 								}).Key("project-session:" + it.ID).Role(ui.RoleButton).Label(func() string { return it.Name() }).Children(func() {
 									ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(8)).Children(func() {
 										if picked.Get() {

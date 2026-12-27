@@ -189,7 +189,8 @@ func View(app *state.App, _ *feature.Registry) {
 func formView(app *state.App, ns *session) {
 	ui.ScrollView().Style(s.Grow(1), s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
 		ui.Column().Style(
-			s.Width(s.Fill), s.MinHeight(s.Fill), s.Padding(16, 16, 16, 16), s.Align(s.Center),
+			// rove-web insets a session pane by pt-2 px-1 pb-1 plus its hairline.
+			s.Width(s.Fill), s.MinHeight(s.Fill), s.Padding(24.5, 20.5, 20.5, 20.5), s.Align(s.Center),
 		).Children(func() {
 			hero(app)
 			ui.Column().Style(
@@ -203,7 +204,7 @@ func formView(app *state.App, ns *session) {
 					advancedRow(app, ns)
 					composerCardView(app, ns)
 					ui.Row().Style(
-						s.Width(s.Fill), s.Gap(4), s.Align(s.Center), s.Wrap(true),
+						s.Width(s.Fill), s.MinHeight(32), s.Gap(4), s.Align(s.Center), s.Wrap(true),
 					).Children(func() {
 						repoChip(app, ns)
 						branchChips(app, ns)

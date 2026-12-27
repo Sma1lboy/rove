@@ -3,7 +3,6 @@ package inbox
 import (
 	"errors"
 	"fmt"
-	"slices"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -335,22 +334,5 @@ func workToReview(task *state.Task, all []state.Task) bool {
 	if c.Added+c.Deleted == 0 && c.Ahead <= 0 {
 		return false
 	}
-	return !prSettled(task, all)
-}
-
-// prSettled: the merged pull request already holds everything in the checkout.
-func prSettled(task *state.Task, all []state.Task) bool {
-	pr, c := task.PR, task.Changes
-	if task.ExtraRepoCount > 0 || pr == nil || pr.Lifecycle != "merged" || pr.HeadSHA == "" || c.Added+c.Deleted > 0 || c.Head != pr.HeadSHA {
-		return false
-	}
-	machine := func(t *state.Task) string {
-		if t.Machine == nil {
-			return ""
-		}
-		return t.Machine.ID
-	}
-	return !slices.ContainsFunc(all, func(row state.Task) bool {
-		return machine(&row) == machine(task) && row.Kind == "task" && row.Repo == task.Repo && row.Branch == pr.BaseRef
-	})
+	return !state.PRSettled(task, all)
 }

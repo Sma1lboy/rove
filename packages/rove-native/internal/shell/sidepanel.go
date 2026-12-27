@@ -117,42 +117,44 @@ func panelPane(app *state.App, reg *feature.Registry, panels []feature.Panel, ex
 	).Children(func() {
 		for _, p := range panels {
 			ui.Show(func() bool { return app.RightPanel.Get() == p.ID }, func() {
-				ui.Row().Style(
-					s.Width(s.Fill), s.PaddingTop(8), s.PaddingBottom(8), s.Gap(2), s.Align(s.Center), s.NoShrink(true),
-					s.PaddingRight(func() float32 { return 4 + bar.Get().Right }),
-					s.PaddingLeft(func() float32 {
-						if expanded.Get() && !app.SidebarOpen.Get() {
-							return collapsedInset(bar.Get()) - splitMinPane
-						}
-						return 8
-					}),
-				).DragWindow().Children(func() {
-					ui.Text(panelTitle(p)).Style(
-						s.FontSize(sz.Meta), s.LineHeight(theme.BodyLineHeight), s.Grow(1), s.MinWidth(0), s.SingleLine(true),
-						s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
-					)
-					kit.IconButton(app, kit.IconButtonProps{
-						Key: "panel-expand:" + p.ID, IconSize: 14,
-						IconName: func() string {
-							if expanded.Get() {
-								return "collapse"
+				if !p.Bare {
+					ui.Row().Style(
+						s.Width(s.Fill), s.PaddingTop(8), s.PaddingBottom(8), s.Gap(2), s.Align(s.Center), s.NoShrink(true),
+						s.PaddingRight(func() float32 { return 4 + bar.Get().Right }),
+						s.PaddingLeft(func() float32 {
+							if expanded.Get() && !app.SidebarOpen.Get() {
+								return collapsedInset(bar.Get()) - splitMinPane
 							}
-							return "expand"
-						},
-						Label: func() string {
-							if expanded.Get() {
-								return i18n.T("shell.panelCollapse")
-							}
-							return i18n.T("shell.panelExpand")
-						},
-						OnClick: func() { expanded.Set(!expanded.Peek()) },
+							return 8
+						}),
+					).DragWindow().Children(func() {
+						ui.Text(panelTitle(p)).Style(
+							s.FontSize(sz.Meta), s.LineHeight(theme.BodyLineHeight), s.Grow(1), s.MinWidth(0), s.SingleLine(true),
+							s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+						)
+						kit.IconButton(app, kit.IconButtonProps{
+							Key: "panel-expand:" + p.ID, IconSize: 14,
+							IconName: func() string {
+								if expanded.Get() {
+									return "collapse"
+								}
+								return "expand"
+							},
+							Label: func() string {
+								if expanded.Get() {
+									return i18n.T("shell.panelCollapse")
+								}
+								return i18n.T("shell.panelExpand")
+							},
+							OnClick: func() { expanded.Set(!expanded.Peek()) },
+						})
+						kit.IconButton(app, kit.IconButtonProps{
+							Key: "panel-close:" + p.ID, IconSize: 14, Icon: "close",
+							Label:   func() string { return i18n.T("shell.panelClose") },
+							OnClick: func() { app.RightPanel.Set("") },
+						})
 					})
-					kit.IconButton(app, kit.IconButtonProps{
-						Key: "panel-close:" + p.ID, IconSize: 14, Icon: "close",
-						Label:   func() string { return i18n.T("shell.panelClose") },
-						OnClick: func() { app.RightPanel.Set("") },
-					})
-				})
+				}
 				ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
 					p.View(app, reg)
 				})

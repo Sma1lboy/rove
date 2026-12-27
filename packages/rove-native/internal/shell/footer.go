@@ -38,6 +38,11 @@ func footer(app *state.App, reg *feature.Registry, quota quotaSignals) {
 		}()
 	}
 	app.Client.OnOpen(fetchGap)
+	everyVisible(ui.Current(), 30*time.Second, func() {
+		if app.IsOpen() {
+			fetchGap()
+		}
+	})
 	cue := func() {
 		ui.Show(func() bool { return len(gap.Get()) > 0 }, func() {
 			ui.Text(func() string { return i18n.T("shell.skillCue") }).Style(
