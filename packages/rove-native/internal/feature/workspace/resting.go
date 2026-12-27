@@ -2,6 +2,7 @@ package workspace
 
 import (
 	"fmt"
+	"maps"
 	"strings"
 	"time"
 
@@ -26,6 +27,8 @@ func (m *Model) restingPane(app *state.App, r *feature.Registry, ts *taskState) 
 	row := func() bridge.TaskRow { t, _ := app.Row(id); return t }
 	gone := func() bool { t := row(); return !t.Archived && worktreeGone(t) }
 	busy := ui.NewSignal(false)
+	ask := &archiveAsk{open: ui.NewSignal(false)}
+	ask.show(app)
 	ui.Row().Style(s.Width(s.Fill), s.NoShrink(true), s.Gap(12), s.Align(s.Center), s.Wrap(true), s.Padding(0, 12, 8, 12)).Children(func() {
 		ui.Text(func() string {
 			if gone() {
@@ -55,7 +58,7 @@ func (m *Model) restingPane(app *state.App, r *feature.Registry, ts *taskState) 
 					m.restingDone(err, "workspace.restored", "workspace.restoreFailed", t.Name())
 				})
 			} else {
-				m.archiveGone(busy, t)
+				m.archiveGone(ask, busy, t)
 			}
 		}})
 	})
@@ -91,10 +94,44 @@ func (m *Model) restingDone(err error, done, failed, title string) {
 	kit.Toast(m.ctx, "success", fmt.Sprintf(i18n.Peek(done), title))
 }
 
+// archiveAsk is the question standing between Archive and the request.
+type archiveAsk struct {
+	open             *ui.Signal[bool]
+	title, body      string
+	action, alt      string
+	danger           bool
+	confirm, altDoes func()
+}
+
+func (a *archiveAsk) show(app *state.App) {
+	ui.DynamicOn(func() bool { return a.open.Get() }, func(open bool) {
+		if !open {
+			return
+		}
+		kit.Confirm(app, kit.ConfirmProps{
+			Key: "workspace-archive-confirm", Open: a.open, Danger: a.danger,
+			Title: func() string { return a.title }, Body: func() string { return a.body },
+			Action: func() string { return a.action }, OnConfirm: func() { a.confirm() },
+			Alt: func() string { return a.alt }, OnAlt: func() { a.altDoes() },
+		})
+	})
+}
+
+type preflight struct {
+	Tasks []struct {
+		TaskID  string `json:"taskId"`
+		Lost    bool   `json:"lost"`
+		Blocked string `json:"blocked"`
+	} `json:"tasks"`
+}
+
 // archiveGone asks first whenever archiving takes more than a resting session
-// with it: child sessions, a conversation that cannot be picked up, or work the
-// daemon refuses to stop.
-func (m *Model) archiveGone(busy *ui.Signal[bool], row bridge.TaskRow) {
+// with it: child sessions, a conversation that cannot be picked up, work that
+// could not be checked, or work the daemon refuses to stop.
+func (m *Model) archiveGone(ask *archiveAsk, busy *ui.Signal[bool], row bridge.TaskRow) {
+	if busy.Peek() {
+		return
+	}
 	var children []string
 	ids := []string{row.ID}
 	for _, t := range m.app.Tasks.Peek() {
@@ -103,47 +140,55 @@ func (m *Model) archiveGone(busy *ui.Signal[bool], row bridge.TaskRow) {
 			ids = append(ids, t.ID)
 		}
 	}
-	var send func(force bool)
-	send = func(force bool) {
+	put := func(next archiveAsk) {
+		next.open = ask.open
+		*ask = next
+		ask.open.Set(true)
+	}
+	var send func(extra map[string]any)
+	send = func(extra map[string]any) {
 		args := map[string]any{"taskId": row.ID, "archived": true}
-		if force {
-			args["force"] = true
-		}
+		maps.Copy(args, extra)
 		m.restingSend(busy, 30*time.Second, "task.archive", args, func(err error) {
-			if !force && kit.ErrorCode(err) == "TASK_BUSY" {
-				m.askConfirm(i18n.Peek("workspace.busyTitle"), fmt.Sprintf(i18n.Peek("workspace.busyBody"), row.Name()), i18n.Peek("workspace.busyConfirm"), func() { send(true) })
+			if extra["force"] == nil && kit.ErrorCode(err) == "TASK_BUSY" {
+				forced := maps.Clone(args)
+				forced["force"] = true
+				put(archiveAsk{title: i18n.Peek("workspace.busyTitle"), body: fmt.Sprintf(i18n.Peek("workspace.busyBody"), row.Name()),
+					action: i18n.Peek("workspace.busyConfirm"), danger: true, confirm: func() { send(forced) }})
 				return
 			}
 			m.restingDone(err, "workspace.archivedDone", "workspace.archiveFailed", row.Name())
 		})
 	}
-	if len(children) > 0 {
-		m.askConfirm(fmt.Sprintf(i18n.Peek("workspace.childrenTitle"), row.Name(), len(children)),
-			i18n.Peek("workspace.archiveAlong")+"\n"+strings.Join(children, "\n"),
-			fmt.Sprintf(i18n.Peek("workspace.archiveAll"), len(ids)), func() { send(false) })
-		return
-	}
-	if busy.Peek() {
-		return
-	}
 	busy.Set(true)
-	var out struct {
-		Tasks []struct {
-			Lost    bool   `json:"lost"`
-			Blocked string `json:"blocked"`
-		} `json:"tasks"`
-	}
-	go func() {
-		err := kit.Call(m.app, 15*time.Second, "task.archivePreflight", map[string]any{"taskIds": ids}, &out)
-		m.app.Post(func() {
-			busy.Set(false)
-			for _, t := range out.Tasks {
-				if err == nil && t.Lost {
-					m.askConfirm(i18n.Peek("workspace.archiveAsk"), row.Name()+"\n\n"+i18n.Peek("workspace.archiveLost"), i18n.Peek("workspace.archive"), func() { send(false) })
-					return
-				}
-			}
-			send(false)
-		})
-	}()
+	kit.Go(m.app, 15*time.Second, "task.archivePreflight", map[string]any{"taskIds": ids}, func(out preflight, err error) {
+		busy.Set(false)
+		lost, unknown := false, err != nil
+		for _, t := range out.Tasks {
+			lost = lost || t.Lost
+			unknown = unknown || t.Blocked == "unknown"
+		}
+		var notes []string
+		if lost {
+			notes = append(notes, i18n.Peek("workspace.archiveLost"))
+		}
+		if unknown {
+			notes = append(notes, i18n.Peek("workspace.archiveUnread"))
+		}
+		switch {
+		case len(children) > 0:
+			body := append([]string{i18n.Peek("workspace.childrenBody"), strings.Join(children, "\n")}, notes...)
+			put(archiveAsk{
+				title:  fmt.Sprintf(i18n.Peek("workspace.childrenTitle"), row.Name(), len(children)),
+				body:   strings.Join(body, "\n\n"),
+				action: i18n.Peek("workspace.childrenPromote"), confirm: func() { send(map[string]any{"promote": true}) },
+				alt: fmt.Sprintf(i18n.Peek("workspace.archiveAll"), len(ids)), altDoes: func() { send(nil) },
+			})
+		case len(notes) > 0:
+			put(archiveAsk{title: i18n.Peek("workspace.archiveAsk"), body: strings.Join(append([]string{row.Name()}, notes...), "\n\n"),
+				action: i18n.Peek("workspace.archive"), danger: true, confirm: func() { send(nil) }})
+		default:
+			send(nil)
+		}
+	})
 }
