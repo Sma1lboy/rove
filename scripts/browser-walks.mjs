@@ -123,6 +123,9 @@ async function plan() {
   output("shards", JSON.stringify(found))
 }
 
+export const stamped = (command, times) =>
+  `set -o pipefail; { ${command}; } 2>&1 | tee >(perl -MPOSIX -ne '$| = 1; print strftime("%T ", gmtime), $_' > "${times}")`
+
 async function walkOnce({ name, id, floor, command, counts }) {
   const shots = join(process.env.WALK_OUT, id)
   mkdirSync(shots, { recursive: true })
@@ -133,7 +136,14 @@ async function walkOnce({ name, id, floor, command, counts }) {
     env[key] = shots
   const { status, signal } = spawnSync(
     "timeout",
-    ["-k", "10", String(LIMIT_SECONDS), "bash", "-c", command.replaceAll("/tmp/shots", shots)],
+    [
+      "-k",
+      "10",
+      String(LIMIT_SECONDS),
+      "bash",
+      "-c",
+      stamped(command.replaceAll("/tmp/shots", shots), join(shots, "times.txt")),
+    ],
     { cwd: HARNESS, env, stdio: ["ignore", log, log] },
   )
   const seconds = Math.round((Date.now() - began) / 1000)

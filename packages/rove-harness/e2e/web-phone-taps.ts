@@ -127,7 +127,14 @@ export async function chatTaps(browser: Browser, origin: string, shots?: string)
         .getAnimations()
         .every((a) => a.playState !== "running" || a.effect?.getComputedTiming().endTime === Infinity),
     )
-    wrong.push(...(await tight(strip.locator("button"), 3, "attempts at 390")))
+    const buttons = () => tight(strip.locator("button"), 3, "attempts at 390")
+    let now = await buttons()
+    if (now.length) console.log(`  measured before the page stood still: ${now.join("; ")}`)
+    for (let i = 0; now.length && i < 20; i++) {
+      await page.waitForTimeout(100)
+      now = await buttons()
+    }
+    wrong.push(...now)
   })
   await visit("send", 390, "bots", async (page) => {
     await page.locator('[data-phone-tabs] [data-tab="bots"]').click()
