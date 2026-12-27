@@ -222,6 +222,7 @@ func (m *Model) livePane(app *state.App, r *feature.Registry, ts *taskState) {
 		s.Background(func() s.Color { return app.Palette.Get().Paper }),
 	).Children(func() {
 		m.body(app, r, ts)
+		m.sessionWave(app, ts.taskID)
 	})
 }
 

@@ -59,6 +59,7 @@ type Prefs struct {
 	FontLigatures       bool
 	TermCursorStyle     string
 	TermCursorBlink     bool
+	SessionWave         bool
 }
 
 type PromptPush struct {
@@ -235,6 +236,7 @@ func New(cfg bridge.Config, localeOverride string, initialPage ...string) *App {
 			FontLigatures:       true,
 			TermCursorStyle:     defaultTermCursorStyle,
 			TermCursorBlink:     true,
+			SessionWave:         true,
 		}),
 		Palettes:       ui.NewSignal(pals),
 		Palette:        ui.NewSignal(pals.Dark),
@@ -955,6 +957,7 @@ func PrefsFrom(reply bridge.PrefsReply) Prefs {
 		FontLigatures:       prefBool(reply.Prefs, "fontLigatures", true),
 		TermCursorStyle:     prefChoice(reply.Prefs, "termCursorStyle", defaultTermCursorStyle, "block", "bar", "underline"),
 		TermCursorBlink:     prefBool(reply.Prefs, "termCursorBlink", true),
+		SessionWave:         prefBool(reply.Prefs, "sessionWave", true),
 	}
 }
 
