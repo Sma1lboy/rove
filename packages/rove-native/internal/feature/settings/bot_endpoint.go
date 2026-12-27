@@ -25,11 +25,12 @@ type botEndpointState struct {
 	key   *ui.Signal[string]
 	save  *ui.Signal[bool]
 	err   *ui.Signal[string]
+	last  botEndpointData
 }
 
 func botEndpointFor(m *model) *botEndpointState {
 	return m.stateOf("botEndpoint", func() any {
-		st := &botEndpointState{
+		return &botEndpointState{
 			load:  newLoader[botEndpointData](m.app, "bots.endpoint", nil),
 			url:   ui.NewSignal(""),
 			model: ui.NewSignal(""),
@@ -37,17 +38,6 @@ func botEndpointFor(m *model) *botEndpointState {
 			save:  ui.NewSignal(false),
 			err:   ui.NewSignal(""),
 		}
-		var last botEndpointData
-		ui.Watch(st.load.data.Get, func(v, _ botEndpointData) {
-			if st.url.Peek() == last.BaseURL {
-				st.url.Set(v.BaseURL)
-			}
-			if st.model.Peek() == last.Model {
-				st.model.Set(v.Model)
-			}
-			last = v
-		})
-		return st
 	}).(*botEndpointState)
 }
 
@@ -80,6 +70,15 @@ func (st *botEndpointState) set(app *state.App, args map[string]string) {
 func botEndpointView(app *state.App, m *model) {
 	st := botEndpointFor(m)
 	st.load.ensure()
+	ui.Watch(st.load.data.Get, func(v, _ botEndpointData) {
+		if st.url.Peek() == st.last.BaseURL {
+			st.url.Set(v.BaseURL)
+		}
+		if st.model.Peek() == st.last.Model {
+			st.model.Set(v.Model)
+		}
+		st.last = v
+	})
 	ui.Show(func() bool { return st.load.loaded.Get() == 1 }, func() {
 		sz := kit.Type(app)
 		ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {

@@ -48,7 +48,6 @@ var zhAbout = map[string]string{
 	"settings.about.sourceNote":            "当前从源码目录运行，更新走 git，不走 npm。",
 	"settings.about.client":                "此客户端",
 	"settings.about.build":                 "客户端版本",
-	"settings.about.reopen":                "登录方式已切换。退出并重新打开 Rove，这个窗口才能继续连接。",
 }
 
 var enAbout = map[string]string{
@@ -93,5 +92,4 @@ var enAbout = map[string]string{
 	"settings.about.sourceNote":            "Running from a source checkout, so updates come from git, not npm.",
 	"settings.about.client":                "This client",
 	"settings.about.build":                 "Client build",
-	"settings.about.reopen":                "Sign-in changed. Quit and reopen Rove so this window can keep connecting.",
 }

@@ -247,7 +247,7 @@ func watchAlerts(app *state.App, payload state.Payload) {
 		if watching || !prefs.Sound || silent || task.Muted {
 			return
 		}
-		chime(prefs.SoundVolume)
+		Chime(prefs.SoundVolume)
 		if !attended() {
 			notify(task, a.kind, word)
 		}
