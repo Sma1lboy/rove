@@ -3,6 +3,7 @@ package chat
 import (
 	"rove-native/internal/kit"
 	"strings"
+	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -112,12 +113,14 @@ func welcomePending(app *state.App, failed *ui.Signal[string], attempt *ui.Signa
 	ui.Dynamic(func() {
 		msg := failed.Get()
 		if msg == "" {
+			pulse := ui.Loop(time.Second*2, ui.Bounce(ui.EaseInOut))
 			ui.Column().Style(s.Width(s.Fill)).Label(func() string { return i18n.T("welcome.loading") }).Children(func() {
 				for _, width := range []float32{60, 40, 50, 60} {
 					ui.Row().Style(s.Width(s.Fill), s.Height(36), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
 						ui.Box().Style(
 							s.Width(s.Percent(width)), s.Height(12), s.Radius(8),
 							s.Background(func() s.Color { return app.Palette.Get().Hover }),
+							s.Opacity(func() float32 { return 0.5 + 0.5*pulse.Get() }),
 						)
 					})
 				}

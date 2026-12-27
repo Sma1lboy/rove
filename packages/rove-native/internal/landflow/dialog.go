@@ -164,10 +164,6 @@ func (e *postError) Error() string { return e.err.Error() }
 
 func (e *postError) Unwrap() error { return e.err }
 
-// HeldEnter swallows a key repeat on a confirm button, so an Enter still held
-// from the step before cannot also press the one that takes its place.
-func HeldEnter(k ui.KeyEvent) bool { return k.Repeat && k.Key == ui.KeyEnter }
-
 func Dialogs(app *state.App) {
 	m := modelFor(app)
 	m.ctx = ui.Current()
@@ -203,7 +199,7 @@ func Dialogs(app *state.App) {
 							Label:    func() string { return m.spec.Get().Label },
 							Disabled: func() bool { return m.busy.Get() },
 							OnClick:  func() { m.runConfirm(app) },
-						}).AutoFocus().OnKey(HeldEnter)
+						}).AutoFocus()
 					})
 				}, func() {})
 			})

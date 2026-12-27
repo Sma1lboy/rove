@@ -247,6 +247,10 @@ func Button(app *state.App, p ButtonProps) ui.Element {
 			}
 		}).
 		OnKey(func(ev ui.KeyEvent) bool {
+			// An Enter still held from the step before must not press the button that takes its place.
+			if ev.Repeat && ev.Key == ui.KeyEnter {
+				return true
+			}
 			if ev.Mods != 0 || ev.Key != ui.KeyEnter && ev.Key != ui.KeySpace {
 				return false
 			}
