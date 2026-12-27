@@ -71,6 +71,7 @@ function page(answer: (call: Call) => unknown) {
     client: {
       conn: createStore({ state: "open" }),
       onOpen: () => {},
+      sentBefore: () => {},
       request: async (op: string, args: Record<string, unknown>) => {
         calls.push({ op, args })
         const reply = answer({ op, args })
@@ -315,14 +316,20 @@ test("a voice take or theme button that fails leaves its text", async () => {
   expect(outbox.get()[key]?.[0]).toMatchObject({ text: "spoken words" })
 })
 
-test("a group message is kept with its thread and dropped once the group has it", async () => {
+test("a group message the group lacks is sent again under its id, and dropped once the group has it", async () => {
   const send = () => sendFromBox(silent().model.client, "bot-group/G", "bots.groupSend", { id: "G", text: "standup?" })
   const group = (turns: unknown[]) =>
-    page(({ op }) => (op === "bots.groupHistory" ? { turns } : { group: { id: "G" }, turn: null }))
+    page(({ op }) => {
+      if (op === "bots.groupSend") return new BridgeRequestError("CUT_SHORT", "cut")
+      return op === "bots.groupHistory" ? { turns } : { group: { id: "G" }, turn: null }
+    })
   void send()
   await ticks()
+  const { once } = sends.get()[0] ?? {}
   kill()
-  await reopen(group([]))
+  const missing = group([])
+  await reopen(missing)
+  expect(missing.sent().map((call) => call.args.once)).toEqual([once])
   expect(sends.get()).toMatchObject([{ left: true, args: { text: "standup?" } }])
   kill()
   await reopen(group([{ seq: 1, at: Date.now() + 1000, text: "standup?", replies: [] }]))
