@@ -198,9 +198,10 @@ describe("when the page stops answering", () => {
     expect((await page.get("/", { Accept: "text/html" })).status).toBe(502)
     const away = await next
     expect(away.state).toBe("away")
-    expect((await state("D")).missed).toBeGreaterThan(open.missed)
+    const lost = await state("D")
+    expect(lost.missed).toBeGreaterThan(open.missed)
     machines.down.delete("deck")
-    expect((await state("D", (await state("D")).seen)).state).toBe("open")
+    expect((await state("D", lost.seen)).state).toBe("open")
   })
 
   test("an event stream waits for the computer instead of ending for good", async () => {

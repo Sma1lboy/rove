@@ -90,7 +90,7 @@ async function open(task: string, phone: boolean) {
 
 const address = (page: Page) => page.locator("[data-kind='browser'] input").filter({ visible: true }).first()
 
-async function works(name: string, frame: Frame): Promise<void> {
+async function works(name: string, frame: Frame, was: string): Promise<void> {
   const said = await frame.evaluate(async (port) => {
     const text = (path: string, init?: RequestInit) => fetch(path, init).then((r) => r.text(), (e: Error) => e.name)
     const was = await text("/me")
@@ -98,7 +98,7 @@ async function works(name: string, frame: Frame): Promise<void> {
     const big = new Uint8Array(await (await fetch("/big.bin")).arrayBuffer())
     return { was, now: await text("/me"), color: getComputedStyle(document.querySelector("h1") as Element).color, data: await text("/data.json"), named: await text(`http://localhost:${port}/data.json`), big: big.length === 20_000_000 && big[19_999_999] === 7 }
   }, port)
-  check(`${name}: styles, requests, a cookie login and a large file work`, said.was === "nobody" && said.now === "owner" && said.color === "rgb(138, 59, 18)" && said.data.includes("FAR") && said.big, said)
+  check(`${name}: styles, requests, a cookie login and a large file work`, said.was === was && said.now === "owner" && said.color === "rgb(138, 59, 18)" && said.data.includes("FAR") && said.big, said)
   check(`${name}: a request to localhost by name reaches the same computer`, said.named.includes("FAR"), said.named)
   await alive(name, frame)
 }
@@ -136,7 +136,7 @@ async function desktop(far: string, other: string, linked: string): Promise<void
   const frame = await framed("FAR")
   check("panel-show on the far computer opens its page here", true)
   check("the bar says which computer it is on", (await page.locator("[data-browser-machine]").filter({ visible: true }).innerText()).trim() === "deck")
-  await works("desktop", frame)
+  await works("desktop", frame, "nobody")
   await shoot("open")
 
   await frame.locator("#next").click()
@@ -181,7 +181,7 @@ async function phone(far: string): Promise<void> {
   const look = await open(far, true)
   await address(look.page).fill(`localhost:${port}`)
   await address(look.page).press("Enter")
-  await works("phone", await look.framed("FAR"))
+  await works("phone", await look.framed("FAR"), RELAY ? "nobody" : "owner")
   check("phone: the bar says which computer it is on", (await look.page.locator("[data-browser-machine]").filter({ visible: true }).innerText()).trim() === "deck")
   await look.shoot("open")
   await stopped("phone", look)

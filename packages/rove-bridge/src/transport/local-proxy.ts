@@ -169,7 +169,9 @@ export class LocalPortProxy {
 
   refusesSocket(place: number): Response | null {
     const down = this.opts.far?.down(place)
-    return down ? new Response(`the port is ${down}\n`, { status: 502 }) : null
+    if (!down) return null
+    void this.opts.far?.look(place)
+    return new Response(`the port is ${down}\n`, { status: 502 })
   }
 
   private isBlockedPort(port: number): boolean {
