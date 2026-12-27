@@ -88,6 +88,10 @@ type EnginePicker interface {
 	// Reset starts a new form: want is what the source used, avoid a protocol
 	// that must not be picked, machine where the engine would run.
 	Reset(want EngineSet, avoid, machine string)
+	// Refresh reloads the engines and keeps what was picked.
+	Refresh()
+	// Avoid changes the protocol that must not be picked, keeping a pick.
+	Avoid(protocol string)
 	Set() EngineSet
 	Name() string
 	Ready() bool
@@ -179,8 +183,12 @@ type Command struct {
 }
 
 type Registry struct {
-	tabs           Tabs
-	widgetsDialog  WidgetsDialog
+	tabs          Tabs
+	widgetsDialog WidgetsDialog
+	TabDraft      func(app *state.App, taskID, tabID string) string
+	SetTabDraft   func(app *state.App, taskID, tabID, text string)
+
+	notesBar       NotesBar
 	initialPage    string
 	sidebar        []SidebarSlot
 	pages          []Page
@@ -190,6 +198,7 @@ type Registry struct {
 	filesSecs      []FilesSection
 	composerInsert func(taskID, text string, inline bool) bool
 	openFile       func(app *state.App, taskID, rel string)
+	openURL        func(app *state.App, taskID, url string) bool
 	controls       []ComposerControl
 	areas          []ComposerArea
 	popups         []ComposerPopup
@@ -267,6 +276,17 @@ func (r *Registry) CurrentTab(app *state.App, taskID string) string {
 func (r *Registry) SelectTab(app *state.App, taskID, tabID string) {
 	if r.tabs.Select != nil {
 		r.tabs.Select(app, taskID, tabID)
+	}
+}
+
+// NotesBar draws the review notes of a file under its preview.
+type NotesBar func(app *state.App, taskID, path string)
+
+func (r *Registry) SetNotesBar(n NotesBar) { r.notesBar = n }
+
+func (r *Registry) NotesBar(app *state.App, taskID, path string) {
+	if r.notesBar != nil {
+		r.notesBar(app, taskID, path)
 	}
 }
 
@@ -449,6 +469,14 @@ func (r *Registry) OpenFile(app *state.App, taskID, rel string) bool {
 	}
 	r.openFile(app, taskID, rel)
 	return true
+}
+
+// SetURLOpener lets the browser panel take OpenURL.
+func (r *Registry) SetURLOpener(fn func(app *state.App, taskID, url string) bool) { r.openURL = fn }
+
+// OpenURL shows a page in a task's browser panel; false when it cannot.
+func (r *Registry) OpenURL(app *state.App, taskID, url string) bool {
+	return r.openURL != nil && r.openURL(app, taskID, url)
 }
 
 func (r *Registry) AddComposerControl(c ComposerControl) {

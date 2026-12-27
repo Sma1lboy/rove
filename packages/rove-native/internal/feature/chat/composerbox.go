@@ -9,6 +9,7 @@ import (
 
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
+	"rove-native/internal/linkbadge"
 	"rove-native/internal/state"
 )
 
@@ -98,11 +99,17 @@ func composerBox(app *state.App, m *Model, h feature.ComposerHandle) {
 			last := m.Draft.Peek()
 			ta := ui.TextAreaBase(m.Draft)
 			m.editor = ta
+			badges := linkbadge.New(app, m.Draft)
+			ta.OnPaste(func(text string) bool { return badges.Paste(ta, text) })
+			ta.TextRanges(func() []ui.TextRange { return badges.Ranges(m.Draft.Get()) })
 			ta.Lines(1, 10).
 				Placeholder(func() string { return m.placeholder(app) }).
 				OnTextKey(func(k ui.TextKey) bool {
 					if m.editor != nil && m.editor.Valid() && m.editor.Composing() {
 						return false
+					}
+					if badges.Key(ta, k) {
+						return true
 					}
 					if m.registry != nil {
 						ck := feature.ComposerKey{Key: k.Key, Mods: k.Mods}

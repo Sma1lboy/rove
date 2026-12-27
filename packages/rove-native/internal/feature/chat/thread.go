@@ -50,6 +50,14 @@ func thread(app *state.App, m *Model) {
 				})
 			})
 		}, func() {})
+		ui.Watch(func() bool {
+			sess := m.current()
+			return sess != nil && m.engineDead(sess)
+		}, func(dead, _ bool) {
+			if sess := m.current(); dead && sess != nil {
+				m.armStuck(sess)
+			}
+		})
 		// A bot never shows its terminal; a blank one still lists what was sent.
 		listed := func() bool {
 			n := len(m.Entries.Get())
@@ -72,6 +80,9 @@ func thread(app *state.App, m *Model) {
 			ui.Show(blank, func() {
 				rewoundRows(app, m, nil, false)
 				noteView(app, func() string { return m.blankNote(app) })
+				ui.Column().Style(s.Width(s.Fill), s.Align(s.Center), s.Padding(0, 12)).Children(func() {
+					ui.Column().Style(s.Width(s.Fill), s.MaxWidth(768)).Children(func() { failedTurnRow(app, m, nil) })
+				})
 			}, func() {})
 			ui.Show(func() bool { return m.Status.Get() == StatusLoading }, func() {
 				shown := ui.NewSignal(false)
@@ -318,7 +329,7 @@ func threadList(app *state.App, m *Model) {
 				}, func() {})
 			})
 			if idx := ss.scrollIndex.Peek(); idx >= 0 {
-				ui.AfterFrame(func() {
+				kit.NextFrame(func() {
 					if list != nil && list.Valid() {
 						list.ScrollTo(idx, s.Center)
 					}

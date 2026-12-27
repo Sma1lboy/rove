@@ -58,6 +58,7 @@ func New() *feature.Registry {
 		ChatComposer:      chat.Composer,
 		ChatFocus:         func(app *state.App, taskID, tabID string) { chat.Focus(app, r, taskID, tabID) },
 		WelcomeView:       chat.Welcome,
+		StatusDots:        sessions.StatusDots,
 		InitialTab:        func(app *state.App, taskID string) string { return app.BootTab(taskID) },
 		TabSelected:       func(app *state.App, taskID, tabID string) { app.SetBootTab(taskID, tabID) },
 	})
@@ -81,6 +82,7 @@ func New() *feature.Registry {
 	sessions.Register(r)
 	settings.Register(r)
 	inbox.Register(r)
+	r.TabDraft, r.SetTabDraft = chat.TabDraft, chat.SetTabDraft
 	bots.Register(r)
 	routines.Register(r)
 	kanban.Register(r)
@@ -97,7 +99,11 @@ func New() *feature.Registry {
 	files.Register(r)
 	newsession.Register(r)
 	continuechat.Register(r, continuechat.Hooks{
-		Picker:      composer.NewPicker,
+		Picker: func(app *state.App) feature.EnginePicker {
+			return composer.NewPicker(app,
+				func(engine string) feature.EngineSet { return newsession.SavedSet(app, engine) },
+				func(set feature.EngineSet) { newsession.KeepSet(app, set) })
+		},
 		Files:       composer.FilesView,
 		Attach:      composer.AttachButton,
 		Drop:        composer.DropFiles,

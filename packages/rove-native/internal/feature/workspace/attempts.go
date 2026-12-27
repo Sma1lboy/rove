@@ -9,7 +9,6 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/bridge"
-	"rove-native/internal/feature/sessions"
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
 	"rove-native/internal/kit"
@@ -58,14 +57,16 @@ func (m *Model) attemptsStrip(app *state.App, taskID string) {
 			return
 		}
 		ui.Row().Style(s.Width(s.Fill), s.NoShrink(true), s.Wrap(true), s.Gap(16), s.Align(s.Center), s.Padding(4, 8)).Children(func() {
-			for i, t := range round() {
+			for i, t := range ui.Untrack(round) {
 				id := t.ID
 				current := id == taskID
 				chip := ui.Row().Style(s.Height(24), s.Gap(6), s.Align(s.Center), s.Cursor(s.CursorPointer))
 				chip.Key("workspace-attempt:" + id).Role(ui.RoleButton).Label(func() string { return attemptName(t) }).
 					OnClick(func() { app.Select(id) })
 				chip.Children(func() {
-					sessions.StatusDots(app, ui.Current(), func() (row bridge.TaskRow) { row, _ = app.Row(id); return row })
+					if m.hooks.StatusDots != nil {
+						m.hooks.StatusDots(app, ui.Current(), func() (row bridge.TaskRow) { row, _ = app.Row(id); return row })
+					}
 					ui.Text(fmt.Sprintf("%d %s", i+1, attemptName(t))).Style(s.FontSize(kit.Type(app).Meta), s.SingleLine(true),
 						s.TextColor(func() s.Color {
 							if current {

@@ -14,7 +14,7 @@ import (
 
 func inputStyle(app *state.App) s.Attr {
 	return s.Of(
-		s.Height(34), s.Padding(0, 10), s.Radius(8), s.FontSize(13),
+		s.Height(34), s.Padding(0, 10), s.Radius(8), s.FontSize(kit.Type(app).Body),
 		s.TextColor(app.Palette.Get().Ink),
 		s.Background(func() s.Color { return app.Palette.Get().Inset }),
 		s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
@@ -25,7 +25,7 @@ func inputStyle(app *state.App) s.Attr {
 func areaStyle(app *state.App, minH, maxH float32) s.Attr {
 	return s.Of(
 		s.MinHeight(minH), s.MaxHeight(maxH), s.Padding(8, 10), s.Radius(8),
-		s.FontSize(13), s.LineHeight(1.45),
+		s.FontSize(kit.Type(app).Body), s.LineHeight(1.45),
 		s.TextColor(app.Palette.Get().Ink),
 		s.Background(func() s.Color { return app.Palette.Get().Inset }),
 		s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
@@ -33,39 +33,9 @@ func areaStyle(app *state.App, minH, maxH float32) s.Attr {
 	)
 }
 
-func textInput(app *state.App, sig *ui.Signal[string], key, label, placeholder string, onEnter func()) ui.Element {
-	el := ui.TextInput(sig).Placeholder(func() string { return placeholder })
-	if onEnter != nil {
-		el.OnSubmit(onEnter)
-	}
-	return el.Style(inputStyle(app)).Key(key).Label(func() string { return label })
-}
-
-func textArea(app *state.App, sig *ui.Signal[string], key, label, placeholder string, minLines, maxLines int, maxH float32, onKey func(ui.TextKey) bool) ui.Element {
-	el := ui.TextArea(sig).Lines(minLines, maxLines).Placeholder(func() string { return placeholder })
-	if onKey != nil {
-		el.OnTextKey(onKey)
-	}
-	return el.Style(areaStyle(app, 34, maxH)).Key(key).Label(func() string { return label })
-}
-
-func switchRow(app *state.App, key, label, hint string, sig *ui.Signal[bool]) ui.Element {
-	return ui.Row().Style(
-		s.Width(s.Fill), s.Padding(8, 10), s.Gap(12), s.Align(s.Center),
-	).Children(func() {
-		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
-			ui.Text(label).Style(s.FontSize(13), s.TextColor(func() s.Color { return app.Palette.Get().Ink }))
-			if hint != "" {
-				ui.Text(hint).Style(s.FontSize(12), s.Wrap(true), s.TextColor(func() s.Color { return app.Palette.Get().Muted }))
-			}
-		})
-		ui.Switch(sig, "").Key(key + "-switch").Label(label)
-	})
-}
-
 func sectionTitle(app *state.App, text string) ui.Element {
 	return ui.Text(text).Style(
-		s.FontSize(11), s.FontWeight(s.Semibold), s.Padding(12, 2, 4, 2),
+		s.FontSize(kit.Type(app).Meta), s.FontWeight(s.Semibold), s.Padding(12, 2, 4, 2),
 		s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 	)
 }
@@ -75,7 +45,7 @@ func errorLine(app *state.App, text string) ui.Element {
 		return ui.Box()
 	}
 	return ui.Text(text).Style(
-		s.FontSize(12), s.Wrap(true), s.TextColor(func() s.Color { return app.Palette.Get().Error }),
+		s.FontSize(kit.Type(app).Meta), s.Wrap(true), s.TextColor(func() s.Color { return app.Palette.Get().Error }),
 	)
 }
 
@@ -101,6 +71,10 @@ func botAvatar(app *state.App, m *Model, task Task, size float32, lively bool) u
 			})
 		}
 	}
+	return avatar.View(botAvatarProps(app, m, task, size, lively))
+}
+
+func botAvatarProps(app *state.App, m *Model, task Task, size float32, lively bool) avatar.Props {
 	look := m.Look(task.ID)
 	if lookEmpty(look) && task.ParentTaskID != "" {
 		look = m.Look(task.ParentTaskID)
@@ -111,36 +85,19 @@ func botAvatar(app *state.App, m *Model, task Task, size float32, lively bool) u
 		Pose:   botPose(task, m.asksOf(task)),
 		Size:   size,
 		Ring:   app.Palette.Peek().Paper,
+		Muted:  app.Palette.Peek().Muted,
+		NoNap:  task.BotSaid != nil && task.BotSaid.Quiet && botAction(task.RowStatus, m.asksOf(task)) == ActionWorking,
 		Lively: lively,
 		Follow: lively,
 	}
 	if task.RowStatus != nil && task.RowStatus.Since > 0 {
 		props.Start = time.UnixMilli(int64(task.RowStatus.Since))
 	}
-	return avatar.View(props)
+	return props
 }
 
 func lookEmpty(look avatar.Look) bool {
 	return look.Shape == "" && look.Color == "" && look.Face == "" && look.Character == "" && look.Hair == "" && len(look.Acc) == 0
-}
-
-func botNameOr(member GroupMember, tasks []Task) string {
-	if member.Name != "" {
-		return member.Name
-	}
-	for _, t := range tasks {
-		if t.ID == member.TaskID {
-			return t.Name()
-		}
-	}
-	return member.Handle
-}
-
-func tsLabel(ms float64, now float64) string {
-	if ms <= 0 {
-		return ""
-	}
-	return kit.Age(now - ms)
 }
 
 func itoa(n int) string {

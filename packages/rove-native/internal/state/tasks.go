@@ -107,6 +107,8 @@ type Task struct {
 	HasPrompt        bool                 `json:"hasPrompt"`
 	PrChipStale      bool                 `json:"prChipStale"`
 	Deleting         bool                 `json:"deleting"`
+	WorkspaceOn      string               `json:"workspaceOn"`
+	OwnsBranch       *bool                `json:"ownsBranch"`
 	Muted            bool                 `json:"muted"`
 	ParentTaskID     string               `json:"parentTaskId"`
 	DispatcherTaskID string               `json:"dispatcherTaskId"`
@@ -114,12 +116,10 @@ type Task struct {
 	BaseRef          string               `json:"baseRef"`
 	SharesWorkspace  string               `json:"sharesWorkspaceOf"`
 	Workspace        string               `json:"workspace"`
-	WorkspaceOn      string               `json:"workspaceOn"`
 	AutoFixCi        *AutoFixCi           `json:"autoFixCi"`
 	GroupID          string               `json:"groupId"`
 	GroupTitle       string               `json:"groupTitle"`
 	Kept             bool                 `json:"kept"`
-	OwnsBranch       *bool                `json:"ownsBranch"`
 	PrChip           string               `json:"prChip"`
 	PR               *TaskPR              `json:"pr"`
 	SessionPRs       []TaskPR             `json:"sessionPrs"`

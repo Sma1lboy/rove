@@ -49,6 +49,7 @@ type State struct {
 	Error    string
 	Refused  bool
 	Outside  int
+	Unstored bool
 	Locked   bool
 }
 
@@ -84,6 +85,7 @@ type TextDoc struct {
 	markPrefix string
 	sent       *string // text a write is carrying, or may have landed
 	undoReload *snapshot
+	handedOver bool
 }
 
 type snapshot struct {
@@ -363,6 +365,7 @@ func (d *TextDoc) keepDraft() {
 	}
 	if !d.pending(s) {
 		d.drafts.clear(d.slot)
+		d.stored(true)
 		return
 	}
 	dr := Draft{Text: s.Text, Base: revOf(s.Disk)}
@@ -378,7 +381,20 @@ func (d *TextDoc) keepDraft() {
 	if d.crossing(s) {
 		dr.Sent, dr.Sending = *d.sent, true
 	}
-	d.drafts.set(d.slot, dr)
+	d.stored(d.drafts.set(d.slot, dr))
+}
+
+func (d *TextDoc) stored(ok bool) {
+	if d.peek().Unstored == ok {
+		d.put(func(st *State) { st.Unstored = !ok })
+	}
+}
+
+func (d *TextDoc) HandOver() {
+	d.keepDraft()
+	d.stopTimer()
+	d.drafts = nil
+	d.handedOver = true
 }
 
 func (d *TextDoc) resume() {

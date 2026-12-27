@@ -277,16 +277,7 @@ func exportDocDialog(app *state.App, m *Model) {
 					return tr("docs.exportReplace")
 				}
 				return tr("docs.exportWrite")
-			}, Tone: kit.Primary, Disabled: func() bool {
-				p := m.exportPreview.Get()
-				if m.exportBusy.Get() || m.exportLoading.Get() || p == nil {
-					return true
-				}
-				if strings.TrimSpace(m.exportTyped.Get()) != m.exportAsked {
-					return true
-				}
-				return p.Base != nil && *p.Base == p.Rev
-			}, OnClick: func() { m.submitExport() }})
+			}, Tone: kit.Primary, Disabled: func() bool { return m.exportReady() == nil }, OnClick: func() { m.submitExport() }})
 		})
 	})
 }

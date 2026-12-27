@@ -19,27 +19,57 @@ type cardState struct {
 	// sent is "", "sending", "asked", "failed", "shared" or "declined".
 	sent  *ui.Signal[string]
 	asked *ui.Signal[string]
+	body  string // the closed source of a card in the reply being written
 }
 
-func (v *View) state(key string) *cardState {
+// stateFor finds the state of the card at this line. A reply being written has
+// no message key yet, so its closed cards are matched by their source: the
+// finished message takes the state over, and the next reply starts clean.
+func (v *View) stateFor(turn Turn, b *markdown.CodeBlockView) *cardState {
+	at := turn.TaskID + "\x00" + turn.TabID + "\x00"
+	key := at + turn.Key + "\x00" + strconv.Itoa(b.SourceLine())
+	body, open := b.Code(), b.Open()
 	st := v.cards[key]
+	if turn.Key == liveKey {
+		if st == nil || !open && st.body != "" && st.body != body {
+			st = newCardState()
+			v.cards[key] = st
+		}
+		if !open {
+			st.body = body
+		}
+		return st
+	}
 	if st == nil {
-		st = &cardState{ui.NewSignal(0), ui.NewSignal(0), ui.NewSignal(0), ui.NewSignal(""), ui.NewSignal("")}
+		for k, one := range v.cards {
+			if one.body == body && strings.HasPrefix(k, at+liveKey+"\x00") {
+				st = one
+				delete(v.cards, k)
+				break
+			}
+		}
+		if st == nil {
+			st = newCardState()
+		}
 		v.cards[key] = st
 	}
 	return st
 }
 
+func newCardState() *cardState {
+	return &cardState{table: ui.NewSignal(0), pick: ui.NewSignal(0), all: ui.NewSignal(0), sent: ui.NewSignal(""), asked: ui.NewSignal("")}
+}
+
 func (v *View) card(turn Turn, b *markdown.CodeBlockView, kind string) {
-	st := v.state(turn.TaskID + "\x00" + turn.TabID + "\x00" + turn.Key + "\x00" + strconv.Itoa(b.SourceLine()))
 	if kind == "widget" {
-		v.widgetCard(turn, st, b)
+		v.widgetCard(turn, b)
 		return
 	}
 	// A card being written is redrawn as each token lands; what the owner
 	// picked lives in st.
 	ui.Dynamic(func() {
 		body, open := b.Code(), b.Open()
+		st := v.stateFor(turn, b)
 		o, ok := cardJSON(body, open)
 		if !ok {
 			o = nil

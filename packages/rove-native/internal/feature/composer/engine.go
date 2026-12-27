@@ -202,6 +202,16 @@ var engineFailures = map[string]string{
 	"TASK_BUSY":        "composer.failBusy",
 }
 
+// engineRunning is false only when the session's tab says its engine is not.
+func (sc *composerState) engineRunning() bool {
+	for _, t := range sc.app.Tabs.Peek()[sc.taskID] {
+		if t.ID == sc.tab() {
+			return (t.Alive == nil || *t.Alive) && (t.EngineAlive == nil || *t.EngineAlive)
+		}
+	}
+	return true
+}
+
 // apply sends the choice: when is "after-turn", "now", or "next-start" for another engine.
 func (sc *composerState) apply(when string) {
 	c := sc.choice.Peek()
@@ -342,12 +352,15 @@ func engineFoot(app *state.App, sc *composerState) {
 			return
 		}
 		other := c.Engine != sc.modelSig.Peek().Engine
-		working := sc.working()
+		alive := sc.engineRunning()
+		working := sc.working() && alive
 		name := sc.engineName(c.Engine)
 		note := i18n.T("composer.restartNote")
 		switch {
 		case other:
-			note = strings.ReplaceAll(i18n.T("composer.nextStartNote"), "{engine}", name)
+			note = strings.ReplaceAll(i18n.T("composer.elsewhereNote"), "{engine}", name)
+		case !alive:
+			note = i18n.T("composer.startNote")
 		case c.Asking:
 			note = i18n.T("composer.nowAsk")
 		case working:
@@ -378,7 +391,15 @@ func engineFoot(app *state.App, sc *composerState) {
 		ui.Row().Style(s.Width(s.Fill), s.Padding(8), s.Gap(8), s.Justify(s.End), s.Wrap(true)).Children(func() {
 			switch {
 			case other:
-				button("composer-engine-next", strings.ReplaceAll(i18n.T("composer.nextStart"), "{engine}", name), true, func() { sc.apply("next-start") })
+				// Only the first tab's engine follows the session's own setting.
+				if sc.tab() == "tab-1" {
+					button("composer-engine-next", strings.ReplaceAll(i18n.T("composer.nextStart"), "{engine}", name), false, func() { sc.apply("next-start") })
+				}
+				button("composer-engine-elsewhere", strings.ReplaceAll(i18n.T("composer.elsewhere"), "{engine}", name), true, func() {
+					task, tab := sc.taskID, sc.tab()
+					sc.closeChoice()
+					sc.app.OpenHandoff(task, tab)
+				})
 			case c.Asking && working:
 				button("composer-engine-cancel", i18n.T("composer.cancel"), false, func() {
 					sc.editChoice(func(c *engineChoiceState) { c.Asking = false })
@@ -390,7 +411,11 @@ func engineFoot(app *state.App, sc *composerState) {
 				})
 				button("composer-engine-after", i18n.T("composer.afterTurn"), true, func() { sc.apply("after-turn") })
 			default:
-				button("composer-engine-apply", i18n.T("composer.apply"), true, func() { sc.apply("after-turn") })
+				label := "composer.apply"
+				if !alive {
+					label = "composer.startApply"
+				}
+				button("composer-engine-apply", i18n.T(label), true, func() { sc.apply("after-turn") })
 			}
 		})
 	})

@@ -276,7 +276,7 @@ func (m *model) jump(section, id string) {
 	m.query.Set("")
 	m.section.Set(section)
 	m.highlight.Set(id)
-	ui.AfterFrame(func() {
+	kit.NextFrame(func() {
 		if el := m.rowRefs[id]; el != nil {
 			el.ScrollIntoView(ui.ScrollIntoViewOptions{Align: style.Center})
 		}

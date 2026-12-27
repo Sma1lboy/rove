@@ -1,6 +1,7 @@
 package editorui
 
 import (
+	"regexp"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -145,6 +146,8 @@ func (v *RichView) Picture(src string) {
 
 // --- links ---
 
+var siteAddress = regexp.MustCompile(`(?i)^(?:www\.|[\w-]+(?:\.[\w-]+)*\.(?:com|org|net|io|dev|ai|app|run|me|co|cn|edu|gov)(?:[/:?#]|$))`)
+
 var linkSchemes = []string{"http://", "https://", "mailto:", "tel:", "/", "./", "../", "#"}
 
 // LinkFrom makes a typed address a link, or "" when it cannot be one.
@@ -165,7 +168,7 @@ func LinkFrom(typed string) string {
 	if at := strings.IndexByte(text, '@'); at > 0 && strings.Contains(text[at:], ".") {
 		return "mailto:" + text
 	}
-	if i := strings.IndexByte(text, '.'); i > 0 {
+	if siteAddress.MatchString(text) {
 		return "https://" + text
 	}
 	return text

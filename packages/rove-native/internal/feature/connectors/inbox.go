@@ -53,9 +53,12 @@ func inboxCard(app *state.App, m *model, flash bool, example func()) ui.Element 
 					i18n.T("connectors.inboxRotate"), v.Busy, m.inboxRotate, m.inboxCancelConfirm)
 			}
 		})
-		for _, token := range status.Tokens {
-			inboxTokenCard(app, m, v, token)
-		}
+		// Two columns from 640px, as rove-web's bento; the summary card spans them.
+		ui.Box().Style(s.Width(s.Fill), s.Columns(s.RepeatAutoFill(s.Fr(1).Min(316))), s.Gap(8)).Children(func() {
+			for _, token := range status.Tokens {
+				inboxTokenCard(app, m, v, token)
+			}
+		})
 	})
 }
 
