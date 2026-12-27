@@ -3,11 +3,11 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleName</key>
-	<string>Rove</string>
+	<string>Rove Native Preview</string>
 	<key>CFBundleDisplayName</key>
-	<string>Rove</string>
+	<string>Rove Native Preview</string>
 	<key>CFBundleIdentifier</key>
-	<string>run.rove.native</string>
+	<string>run.rove.native.preview</string>
 	<key>CFBundleVersion</key>
 	<string>0.1.0</string>
 	<key>CFBundleShortVersionString</key>

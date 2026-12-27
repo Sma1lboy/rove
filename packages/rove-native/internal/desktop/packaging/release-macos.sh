@@ -21,16 +21,16 @@ for arch in arm64 x64; do
   app=$(ARCH=$arch "$HERE/build-macos-app.sh" "$OUT/$arch" | tail -1)
   sign "$app/Contents/Resources/libghostty-vt.dylib" "$app/Contents/Resources/rove-disclaim" "$app/Contents/Resources/rove-snapshot"
   sign --entitlements "$HERE/entitlements.plist" "$app"
-  ditto -c -k --keepParent "$app" "$OUT/$arch/Rove.zip"
-  notarize "$OUT/$arch/Rove.zip"
+  ditto -c -k --keepParent "$app" "$OUT/$arch/app.zip"
+  notarize "$OUT/$arch/app.zip"
   xcrun stapler staple "$app"
   spctl --assess --type execute --verbose "$app"
 
   stage=$(mktemp -d)
-  ditto "$app" "$stage/Rove.app"
+  ditto "$app" "$stage/Rove Native Preview.app"
   ln -s /Applications "$stage/Applications"
-  dmg="$OUT/Rove-native-mac-$arch.dmg"
-  hdiutil create -volname Rove -srcfolder "$stage" -ov -format UDZO "$dmg"
+  dmg="$OUT/Rove-Native-Preview-mac-$arch.dmg"
+  hdiutil create -volname "Rove Native Preview" -srcfolder "$stage" -ov -format UDZO "$dmg"
   codesign --sign "$identity" --timestamp "$dmg"
   notarize "$dmg"
   xcrun stapler staple "$dmg"
