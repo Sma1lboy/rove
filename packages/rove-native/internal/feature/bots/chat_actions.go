@@ -16,12 +16,13 @@ import (
 )
 
 type chatScreen struct {
-	app  *state.App
-	m    *Model
-	id   string
-	md   *markdown.Options
-	list *ui.ListElement[chatRow, string]
-	rows []chatRow
+	app    *state.App
+	m      *Model
+	id     string
+	thread string
+	md     *markdown.Options
+	list   *ui.ListElement[chatRow, string]
+	rows   []chatRow
 
 	listRev *ui.Signal[int]
 	backKey string
@@ -32,9 +33,14 @@ func newChatScreen(app *state.App, m *Model, id string) *chatScreen {
 	return &chatScreen{app: app, m: m, id: id, md: chatMD(app), listRev: ui.NewSignal(0)}
 }
 
-func (v *chatScreen) key(name string) string { return "chat:" + name }
+func (v *chatScreen) key(name string) string {
+	if v.thread != "" {
+		return "chat-thread:" + name
+	}
+	return "chat:" + name
+}
 
-func (v *chatScreen) draftKey() string { return groupDraftKey(v.id, "") }
+func (v *chatScreen) draftKey() string { return groupDraftKey(v.id, v.thread) }
 
 func (v *chatScreen) liveText(ref string) string {
 	m := v.m

@@ -160,10 +160,14 @@ func (v *chatScreen) activity() {
 			return
 		}
 		turn := th.Turn
-		if turn != nil && turn.Thread != "" {
+		if turn != nil && turn.Thread != v.thread {
 			turn = nil
 		}
-		list := chatTyping(turn, th.Runs)
+		runs := th.Runs
+		if v.thread != "" {
+			runs = nil
+		}
+		list := chatTyping(turn, runs)
 		if len(list) == 0 {
 			return
 		}

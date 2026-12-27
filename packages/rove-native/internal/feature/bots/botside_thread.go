@@ -321,37 +321,9 @@ func botsideThreadTurn(app *state.App, m *Model, turn GroupTurn, opts *markdown.
 }
 
 func botsideThreadComposer(app *state.App, m *Model, id, root string) {
-	sz := kit.Type(app)
-	draft := m.draft(groupDraftKey(id, root))
-	key := "group-send:" + id
-	blocked := func() bool {
-		return m.Busy.Get()[key] || m.Thread.Get().Group.ID != id || strings.TrimSpace(draft.Get()) == ""
-	}
-	send := func() {
-		th := m.Thread.Peek()
-		if th.Group.ID != id || strings.TrimSpace(draft.Peek()) == "" {
-			return
-		}
-		m.sendGroup(id, draft.Peek(), th.Group.Updated, "", root, nil)
-	}
-	ui.Column().Style(s.Width(s.Fill), s.NoShrink(true), s.Padding(4, 8, 8, 8), s.Gap(4)).Children(func() {
-		ui.Dynamic(func() {
-			if msg := m.GroupErr.Get(); msg != "" {
-				botsideText(app, kit.Fixed(msg), sz.Meta, botsideError, s.Wrap(true))
-			}
-		})
-		ui.TextArea(draft).Lines(1, 6).Placeholder(func() string { return i18n.T("bots.threadPrompt") }).
-			OnTextKey(func(ev ui.TextKey) bool {
-				if ev.Key != ui.KeyEnter || ev.Mods != 0 {
-					return false
-				}
-				send()
-				return true
-			}).
-			Style(areaStyle(app, 34, 140), s.Width(s.Fill), s.FontSize(sz.Body)).
-			Key("botside-thread-field").Label(func() string { return i18n.T("bots.threadPrompt") })
-		ui.Row().Style(s.Width(s.Fill), s.Justify(s.End)).Children(func() {
-			kit.Button(app, kit.ButtonProps{Key: "botside-thread-send", Label: btf("botside.reply"), Tone: kit.Primary, Disabled: blocked, OnClick: send})
-		})
+	v := &chatScreen{app: app, m: m, id: id, thread: root}
+	ui.Column().Style(s.Width(s.Fill), s.NoShrink(true), s.Padding(0, 8, 4, 8), s.Gap(4)).Children(func() {
+		v.activity()
+		ui.Show(func() bool { return m.Thread.Get().Group.ID == id }, func() { v.composer() })
 	})
 }
