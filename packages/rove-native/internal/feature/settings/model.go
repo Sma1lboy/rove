@@ -7,13 +7,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/bridge"
 	"rove-native/internal/feature"
-	"rove-native/internal/i18n"
 	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
@@ -157,7 +155,6 @@ func (m *model) applySideEffects(s snap) {
 	reply := bridge.PrefsReply{Prefs: s.values, Themes: s.themes}
 	accent := s.str("focusAccent", "primary")
 	m.app.Palettes.Set(theme.PalettesFrom(reply, accent))
-	loc := s.str("locale", "")
 	next := state.PrefsFrom(reply)
 	prev := m.app.Prefs.Peek()
 	keep := func(key string, restore func()) {
@@ -180,12 +177,7 @@ func (m *model) applySideEffects(s snap) {
 	keep("termCursorStyle", func() { next.TermCursorStyle = prev.TermCursorStyle })
 	keep("termCursorBlink", func() { next.TermCursorBlink = prev.TermCursorBlink })
 	m.app.Prefs.Set(next)
-	if loc != "" {
-		norm := i18n.Normalize(loc)
-		m.app.Locale = norm
-		i18n.Set(norm)
-		mygo.App.SetLocale(norm)
-	}
+	m.app.ApplyLocale()
 }
 
 func errorText(err error) string { return kit.ErrorText(err) }

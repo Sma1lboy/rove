@@ -969,16 +969,18 @@ func (a *App) fetchPrefs() error {
 	a.Post(func() {
 		a.Palettes.Set(pals)
 		a.Prefs.Set(prefs)
-		a.applyLocale()
+		a.ApplyLocale()
 	})
 	return nil
 }
 
-func (a *App) applyLocale() {
-	loc := "zh"
-	if a.Locale != "" {
-		loc = a.Locale
+// ApplyLocale shows the language the settings name, unless one was forced at start.
+func (a *App) ApplyLocale() {
+	loc := a.Locale
+	if loc == "" {
+		loc = a.Prefs.Peek().Locale
 	}
+	loc = i18n.Normalize(loc)
 	i18n.Set(loc)
-	mygo.App.SetLocale(i18n.Normalize(loc))
+	mygo.App.SetLocale(loc)
 }

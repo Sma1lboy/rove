@@ -24,7 +24,7 @@ type helpRow struct {
 }
 
 func bindingDesc(app *state.App, row keys.Row) string {
-	if app.Locale == "en" {
+	if i18n.LocalePeek() == "en" {
 		return row.DescEN
 	}
 	return row.DescZH
