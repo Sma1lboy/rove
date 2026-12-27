@@ -62,6 +62,19 @@ test("a session follows what it edits and never hears about its own edits", () =
   expect(note).not.toContain('"Auth"')
 })
 
+test("a change made before a session began to follow is not news to it, even when its author is found later", () => {
+  clock += 60_000
+  writeFileSync(join(folder, "plan.md"), "# Auth\n\npasskeys\n\n# Rollout\n\nslowly\n")
+  utimesSync(join(folder, "plan.md"), clock / 1000, clock / 1000)
+  follows.follow("plan.md", "T1", "tab-1", "notes")
+  for (const { version } of history.unsettled()) history.settle(version.id, writer)
+  expect(told()).toBeNull()
+  save("plan.md", "# Auth\n\npasskeys\n\n# Rollout\n\nat once\n", writer)
+  const note = told()
+  expect(note).toContain('"Rollout"')
+  expect(note).not.toContain('"Auth"')
+})
+
 test("a change that was taken back is not worth a note", () => {
   follows.follow("plan.md", "T1", "tab-1", "notes")
   save("plan.md", "gone\n", writer)
