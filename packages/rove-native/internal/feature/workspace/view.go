@@ -52,8 +52,8 @@ func ChatToggle(app *state.App) (shown, on func() bool, toggle func()) {
 		return m, ts, t, ok
 	}
 	shown = func() bool {
-		m, _, t, ok := current()
-		return ok && m.canChat(t)
+		m, ts, t, ok := current()
+		return ok && m.canChat(ts.taskID, t)
 	}
 	on = func() bool {
 		m, ts, t, ok := current()

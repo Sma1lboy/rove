@@ -1,6 +1,7 @@
 package workspace
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -665,8 +666,13 @@ func (m *Model) chatKey(ts *taskState, tabID string) string {
 	return ts.taskID + "::" + tabID
 }
 
-func (m *Model) canChat(tab Tab) bool {
+// canChat is whether tab has a conversation view: a bot always does, any other
+// tab only on an engine whose screen can be read.
+func (m *Model) canChat(taskID string, tab Tab) bool {
 	if tab.Kind != "engine" {
+		return false
+	}
+	if !m.isBotTask(taskID) && !readsChat(m.app.Tasks.Peek(), taskID, tab) {
 		return false
 	}
 	alive := tab.EngineAlive
@@ -674,6 +680,16 @@ func (m *Model) canChat(tab Tab) bool {
 		alive = tab.Alive
 	}
 	return alive == nil || *alive
+}
+
+func readsChat(rows []bridge.TaskRow, taskID string, tab Tab) bool {
+	protocol := tab.EngineProtocol
+	for _, t := range rows {
+		if protocol == "" && t.ID == taskID && t.Engine != nil {
+			protocol = cmp.Or(t.Engine.Protocol, t.Engine.ID)
+		}
+	}
+	return protocol == "claude" || protocol == "codex"
 }
 
 func isBotRow(tiles []bridge.TaskRow, taskID string) bool {
@@ -694,7 +710,7 @@ func (m *Model) isBotTaskR(taskID string) bool {
 }
 
 func (m *Model) effectiveChat(ts *taskState, tab Tab) bool {
-	if !m.canChat(tab) {
+	if !m.canChat(ts.taskID, tab) {
 		return false
 	}
 	if m.isBotTaskR(ts.taskID) {
@@ -711,7 +727,7 @@ func (m *Model) effectiveChat(ts *taskState, tab Tab) bool {
 }
 
 func (m *Model) effectiveChatPeek(ts *taskState, tab Tab) bool {
-	if !m.canChat(tab) {
+	if !m.canChat(ts.taskID, tab) {
 		return false
 	}
 	if m.isBotTask(ts.taskID) {
@@ -727,7 +743,7 @@ func (m *Model) effectiveChatPeek(ts *taskState, tab Tab) bool {
 }
 
 func (m *Model) toggleChat(ts *taskState, tab Tab) {
-	if !m.canChat(tab) {
+	if !m.canChat(ts.taskID, tab) {
 		return
 	}
 	bot := m.isBotTask(ts.taskID)
