@@ -156,6 +156,16 @@ if (query.has("bots")) {
   }
 }
 
+if (query.has("cloud")) {
+  const away = new Set(["B-ALFRED", "B-W2", "B-W3", "T-OPENING", "T-MERGED"])
+  const list = ops["tasks.subscribe"]
+  if (isObj(list) && Array.isArray(list.tasks))
+    ops["tasks.subscribe"] = {
+      ...list,
+      tasks: list.tasks.map((t) => (isObj(t) && away.has(String(t.id)) ? { ...t, workspaceOn: "studio" } : t)),
+    }
+}
+
 function base64(text: string): string {
   return btoa(String.fromCharCode(...new TextEncoder().encode(text)))
 }
