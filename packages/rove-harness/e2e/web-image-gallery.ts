@@ -136,7 +136,11 @@ async function viewer(browser: Browser, bridge: Bridge, w: AwayHome, images: str
   check(`${at}: an arrow key keeps it open`, await stays())
   await page.keyboard.press("Escape")
   check(`${at}: Escape closes it`, await closes())
-  check(`${at}: focus returns to the opener`, await opener.evaluate((el) => el === document.activeElement))
+  const returned = await page
+    .waitForFunction((el) => el === document.activeElement, await opener.elementHandle(), { timeout: 3000 })
+    .then(() => true, () => false)
+  if (!returned) console.log(await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 300)))
+  check(`${at}: focus returns to the opener`, returned)
   await context.close()
 }
 
