@@ -133,8 +133,7 @@ func appearanceView(app *state.App, m *model) {
 		func() {
 			m.selectRow(app, "appearance.runningTitle", "settings.appearance.runningTitle", "", "runningTitle", "shimmer",
 				func() []string { return []string{"shimmer", "still"} },
-				labelOfT("settings.appearance.runningTitle_"), nil)
-			runningTitleSample(app)
+				labelOfT("settings.appearance.runningTitle_"), nil, func() { runningTitleSample(app) })
 		},
 		func() {
 			m.selectRow(app, "appearance.splitStyle", "settings.appearance.splitStyle", "", "splitStyle", "line",
@@ -164,8 +163,7 @@ func appearanceView(app *state.App, m *model) {
 		func() {
 			m.selectRow(app, "appearance.statusMark", "settings.appearance.statusMark", "", "statusMark", "both",
 				func() []string { return []string{"both", "engine", "dots"} },
-				labelOfT("settings.appearance.statusMark_"), nil)
-			statusMarkSample(app, m)
+				labelOfT("settings.appearance.statusMark_"), nil, func() { statusMarkSample(app, m) })
 		},
 		func() {
 			m.selectRow(app, "appearance.statusGlyph", "settings.appearance.statusGlyph", "", "statusGlyph", "dots",
@@ -244,7 +242,7 @@ func sampleText(app *state.App, key, family string, size func() float32, weight 
 }
 
 func runningTitleSample(app *state.App) {
-	ui.Row().Style(s.Width(s.Fill), s.Padding(0, 16, 12, 16)).Children(func() {
+	ui.Row().Style(s.Width(s.Fill), s.MarginTop(8), s.MinHeight(26), s.Align(s.Center)).Children(func() {
 		ui.Text(tr("settings.appearance.previewTitle")).Style(
 			s.FontSize(kit.Type(app).Body), s.SingleLine(true),
 			s.TextColor(func() s.Color { return app.Palette.Get().Accent }),
@@ -268,7 +266,7 @@ func statusMarkSample(app *state.App, m *model) {
 	es := enginesFor(m)
 	es.ensure()
 	style := func() string { return m.current().scalarStr("statusMark", "both") }
-	ui.Row().Style(s.MaxWidth(380), s.Padding(0, 16, 12, 16), s.Gap(16), s.Wrap(true)).Children(func() {
+	ui.Row().Style(s.Width(s.Fill), s.MarginTop(8), s.GapX(16), s.Wrap(true)).Children(func() {
 		for _, sample := range samples {
 			row := sample
 			ui.Row().Style(s.MinHeight(26), s.Gap(8), s.Align(s.Center)).Children(func() {
