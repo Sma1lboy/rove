@@ -1,7 +1,8 @@
-import type { Page } from "@playwright/test"
+import type { Browser, Page } from "@playwright/test"
 import { PHONE, type Target, WIDE, holds, openEditor, openSession, until, utf8 } from "./edge-page.ts"
 import type { Scene } from "./edges.ts"
 
+const DRAWN_LATE_MS = 2000
 const PANELS = /\/assets\/lazy-panels-[\w-]+\.js/
 const more = (page: Page) => page.locator("[data-nav='browser-menu']").filter({ visible: true }).first()
 const dots = (page: Page) => more(page).locator("i").first()
@@ -38,6 +39,39 @@ async function onPhone(page: Page, at: Target, file: string): Promise<void> {
 async function toFile(page: Page, at: Target): Promise<void> {
   await openSession(page, at.task, more(page))
   await more(page).waitFor()
+}
+
+async function uncoloured(browser: Browser, at: Target, file: (name: string, text: string) => Promise<string>, name: string) {
+  await file(name, Array.from({ length: 40 }, (_, i) => `export const value${i + 1} = ${i + 1}`).join("\n"))
+  const page = await (await browser.newContext(WIDE)).newPage()
+  page.setDefaultTimeout(15_000)
+  const release = await hold(page, /\/assets\/diff-syntax-prism-[\w-]+\.js/)
+  await page.addInitScript(
+    ([task, column]) => {
+      if (window !== window.top) return
+      localStorage.setItem("rove.web.panels", JSON.stringify({ [task as string]: { columns: [JSON.parse(column as string)], weights: {} } }))
+      localStorage.setItem("rove.web.panelOpen", "1")
+    },
+    [at.task, JSON.stringify({ kind: "browser", tabs: [{ id: "t1", urls: [`file:${name}`], at: 0 }], active: "t1", recent: ["t1"], next: 2 })],
+  )
+  await page.goto(at.url)
+  const view = page.locator("section[data-kind='browser']").filter({ visible: true })
+  const line = (n: number) => view.locator(`[data-row="${n - 1}"]`)
+  await openSession(page, at.task, line(3))
+  await page.locator("[data-quote-selection]").waitFor({ state: "attached" })
+  const [from, to] = [await line(3).boundingBox(), await line(5).boundingBox()]
+  if (!from || !to) throw new Error("the lines are not drawn")
+  return {
+    page,
+    release,
+    coloured: () => line(3).evaluate((el) => new Set([...el.querySelectorAll("*")].map((one) => getComputedStyle(one).color)).size),
+    selected: () => page.evaluate(() => String(getSelection())),
+    async press() {
+      await page.mouse.move(from.x + 90, from.y + from.height / 2)
+      await page.mouse.down()
+    },
+    drag: () => page.mouse.move(to.x + 200, to.y + to.height / 2, { steps: 8 }),
+  }
 }
 
 export const LATE: readonly Scene[] = [
@@ -121,31 +155,10 @@ export const LATE: readonly Scene[] = [
     check("and opens after a reload once the code is back", await until(() => row.isVisible()), (await page.locator("body").innerText()).slice(0, 200))
   }],
   ["late code: colours that arrive while lines are being selected", async ({ browser, at, check }, file) => {
-    await file("late-colour.ts", Array.from({ length: 40 }, (_, i) => `export const value${i + 1} = ${i + 1}`).join("\n"))
-    const page = await (await browser.newContext(WIDE)).newPage()
-    page.setDefaultTimeout(15_000)
-    const release = await hold(page, /\/assets\/diff-syntax-prism-[\w-]+\.js/)
-    await page.addInitScript(
-      ([task, column]) => {
-        if (window !== window.top) return
-        localStorage.setItem("rove.web.panels", JSON.stringify({ [task as string]: { columns: [JSON.parse(column as string)], weights: {} } }))
-        localStorage.setItem("rove.web.panelOpen", "1")
-      },
-      [at.task, JSON.stringify({ kind: "browser", tabs: [{ id: "t1", urls: ["file:late-colour.ts"], at: 0 }], active: "t1", recent: ["t1"], next: 2 })],
-    )
-    await page.goto(at.url)
-    const view = page.locator("section[data-kind='browser']").filter({ visible: true })
-    const line = (n: number) => view.locator(`[data-row="${n - 1}"]`)
-    await openSession(page, at.task, line(3))
-    await page.locator("[data-quote-selection]").waitFor({ state: "attached" })
-    const [from, to] = [await line(3).boundingBox(), await line(5).boundingBox()]
-    if (!from || !to) throw new Error("the lines are not drawn")
-    const coloured = () => line(3).evaluate((el) => new Set([...el.querySelectorAll("*")].map((one) => getComputedStyle(one).color)).size)
+    const { page, release, coloured, press, drag, selected } = await uncoloured(browser, at, file, "late-colour.ts")
     const plain = await coloured()
-    await page.mouse.move(from.x + 90, from.y + from.height / 2)
-    await page.mouse.down()
-    await page.mouse.move(to.x + 200, to.y + to.height / 2, { steps: 8 })
-    const selected = () => page.evaluate(() => String(getSelection()))
+    await press()
+    await drag()
     const was = await selected()
     release()
     await page.waitForTimeout(1_000)
@@ -153,6 +166,24 @@ export const LATE: readonly Scene[] = [
     check("the colours come once the mouse is let go", await until(async () => (await coloured()) > plain), { plain, now: await coloured() })
     await page.waitForTimeout(300)
     check("and the same text is still selected", was.includes("value5") && (await selected()) === was, { was, now: await selected() })
+  }],
+  ["late code: the mouse goes down just before the colours are drawn", async ({ browser, at, check }, file) => {
+    const { page, release, coloured, press, drag, selected } = await uncoloured(browser, at, file, "late-press.ts")
+    const plain = await coloured()
+    await page.evaluate((ms) => {
+      const post = MessagePort.prototype.postMessage
+      MessagePort.prototype.postMessage = function (this: MessagePort, ...args: unknown[]) {
+        setTimeout(() => Reflect.apply(post, this, args), ms)
+      }
+    }, DRAWN_LATE_MS)
+    release()
+    await page.waitForTimeout(DRAWN_LATE_MS / 2)
+    await press()
+    check("the colours are drawn", await until(async () => (await coloured()) > plain), { plain, now: await coloured() })
+    await drag()
+    await page.mouse.up()
+    check("and the drag selects", (await selected()).includes("value5"), await selected())
+    check("and the selection can be quoted", await until(() => page.locator("[data-quote-selection][data-open='true']").isVisible()))
   }],
   ["late code: unsaved text and a second reload before the editor is in", async ({ browser, at, check }, file) => {
     const path = await file("late-text.txt", "one")

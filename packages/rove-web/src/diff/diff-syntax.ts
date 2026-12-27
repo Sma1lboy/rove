@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react"
+import { flushSync } from "react-dom"
 import { requireChunk } from "../lib/chunk-load.ts"
 import type { DiffRow } from "./diff.ts"
 
@@ -166,7 +167,7 @@ export function useSyntax(rows: readonly DiffRow[]): ReadonlyMap<number, readonl
         if (performance.now() - since > 48) {
           await mouse.released()
           if (!live) return
-          setDone({ rows, spans: new Map(spans) })
+          flushSync(() => setDone({ rows, spans: new Map(spans) }))
           await pause()
           since = performance.now()
         }
@@ -175,7 +176,7 @@ export function useSyntax(rows: readonly DiffRow[]): ReadonlyMap<number, readonl
       mouse.stop()
       if (live) {
         syntaxCache.set(rows, spans)
-        setDone({ rows, spans })
+        flushSync(() => setDone({ rows, spans }))
       }
     })
     return () => {
