@@ -1,16 +1,14 @@
 package files
 
 import (
-	"errors"
 	"fmt"
+	"rove-native/internal/kit"
 	"rove-native/internal/theme"
 	"strings"
 
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
-
-	"rove-native/internal/bridge"
 )
 
 // docView is the whole-tree changes document: one patch requested with
@@ -28,18 +26,20 @@ type docView struct {
 	removed int
 	listed  int
 	hash    string
+	shown   string
 }
 
 type blockState struct {
-	hash   string
-	layout editor.DiffLayout
-	st     *editor.DiffState
-	gutter gutterCache
+	hash    string
+	st      *editor.DiffState
+	gutter  gutterCache
+	covered map[int]bool
 }
 
 type docItem struct {
 	key    string
 	header bool
+	adrift bool
 	path   string
 	hash   string
 }
@@ -87,16 +87,17 @@ func (m *Model) docItems(s *session) []docItem {
 	items := make([]docItem, 0, len(d.blocks)*2)
 	for _, b := range d.blocks {
 		items = append(items, docItem{key: "h|" + b.path, header: true, path: b.path})
-		if m.isFolded(s, b) {
-			continue
+		body := docItem{key: "b|" + b.path + "|" + b.hash, path: b.path, hash: b.hash}
+		lost := len(m.adrift(s, b.path)) > 0
+		if !m.isFolded(s, b) && (b.hasHunks && (b.hasPatch || b.parseErr != "") || !b.hasHunks && len(b.meta) > 0) {
+			items = append(items, body)
 		}
-		if !b.hasHunks && len(b.meta) == 0 {
-			continue
+		if lost {
+			items = append(items, docItem{key: "a|" + b.path, adrift: true, path: b.path})
 		}
-		if b.hasHunks && !b.hasPatch && b.parseErr == "" {
-			continue
-		}
-		items = append(items, docItem{key: "b|" + b.path + "|" + b.hash, path: b.path, hash: b.hash})
+	}
+	if len(m.adrift(s, "")) > 0 {
+		items = append(items, docItem{key: "a|", adrift: true})
 	}
 	return items
 }
@@ -130,9 +131,10 @@ func (m *Model) requestDoc(s *session, force bool) {
 	}
 	s.docSeq++
 	seq := s.docSeq
-	if d.want != key || d.kind == "" {
+	if d.kind == "" {
 		*d = docView{want: key, seq: seq, loading: true}
 	} else {
+		d.want = key
 		d.seq = seq
 		d.loading = true
 	}
@@ -171,30 +173,30 @@ func (m *Model) finishDoc(s *session, seq int, key, base string, pd previewReply
 		return
 	}
 	d.loading = false
+	d.shown = key
 	if strings.HasPrefix(key, "turn|") {
 		s.turnShown = pd.Turn
 	}
 	if err != nil {
-		var ae *bridge.APIError
-		if errors.As(err, &ae) {
-			switch ae.Code {
-			case "NO_CHECKPOINT":
-				d.kind, d.text, d.errMsg = "turnNone", "", ""
-				d.blocks, d.byPath, d.hash = nil, nil, ""
-				m.pruneStates(s)
-				m.resetSearch(s)
+		switch kit.ErrorCode(err) {
+		case "NO_CHECKPOINT":
+			d.kind, d.text, d.errMsg = "turnNone", "", ""
+			d.blocks, d.byPath, d.hash = nil, nil, ""
+			m.pruneStates(s)
+			m.resetSearch(s)
+			m.bump(s)
+			return
+		case "BAD_REF":
+			if base != "" {
+				s.pickedBase = ""
+				m.persist(s)
+				kit.Toast(m.ctx, "", kit.ErrorText(err))
 				m.bump(s)
+				m.requestDoc(s, true)
 				return
-			case "BAD_REF":
-				if base != "" {
-					s.pickedBase = ""
-					m.bump(s)
-					m.requestDoc(s, true)
-					return
-				}
 			}
 		}
-		d.kind, d.errMsg = "error", errorText(err)
+		d.kind, d.errMsg = "error", kit.ErrorText(err)
 		d.blocks, d.byPath, d.hash = nil, nil, ""
 		d.added, d.removed, d.listed = 0, 0, 0
 		m.pruneStates(s)
@@ -247,6 +249,7 @@ func (m *Model) finishDoc(s *session, seq int, key, base string, pd previewReply
 	d.added, d.removed, d.listed = added, removed, listed
 	d.hash = hash
 	m.pruneStates(s)
+	m.clampCursor(s)
 	s.diffHits = nil
 	s.diffAt = 0
 	m.applySearchMarks(s)
@@ -258,25 +261,24 @@ func (m *Model) finishDoc(s *session, seq int, key, base string, pd previewReply
 
 func (m *Model) pruneStates(s *session) {
 	for key, bs := range s.blockStates {
-		path, _, _ := strings.Cut(key, "|")
-		b := s.doc.byPath[path]
+		b := s.doc.byPath[key]
 		if b == nil || b.hash != bs.hash {
 			delete(s.blockStates, key)
 		}
 	}
 }
 
-func (m *Model) blockDiffState(s *session, b *docBlock, layout editor.DiffLayout) *editor.DiffState {
-	key := fmt.Sprintf("%s|%d", b.path, layout)
-	if bs := s.blockStates[key]; bs != nil && bs.hash == b.hash && bs.layout == layout {
+func (m *Model) blockDiffState(s *session, b *docBlock) *editor.DiffState {
+	key := b.path
+	if bs := s.blockStates[key]; bs != nil && bs.hash == b.hash {
 		return bs.st
 	}
 	st := &editor.DiffState{}
 	st.SetPatch(b.patch)
-	st.Layout = layout
+	st.Layout = editor.DiffUnified
 	st.Indicators = editor.DiffClassic
 	st.Inline = editor.DiffInlineWordAlt
-	st.NoLineNumbers = layout == editor.DiffUnified
+	st.NoLineNumbers = true
 	st.Font = editor.Font{Family: theme.MonoFont, Size: m.monoSize()}
 	st.LineHeight = 1.4
 	st.FitContent = true
@@ -295,11 +297,13 @@ func (m *Model) blockDiffState(s *session, b *docBlock, layout editor.DiffLayout
 		st.LineActions = []editor.DiffLineAction{{
 			Side: s.pick.side,
 			Line: s.pick.lastBuf,
-			Key:  fmt.Sprintf("pick|%s|%d|%d", path, layout, s.pick.lastBuf),
+			Key:  fmt.Sprintf("pick|%s|%d", path, s.pick.lastBuf),
 		}}
 	}
-	s.blockStates[key] = &blockState{hash: b.hash, layout: layout, st: st}
-	m.annotateBlock(s, b, st)
+	bs := &blockState{hash: b.hash, st: st}
+	s.blockStates[key] = bs
+	m.annotateBlock(s, b, bs)
+	m.applyBlockMarks(s, b, st)
 	return st
 }
 
@@ -359,6 +363,7 @@ func (m *Model) toggleViewed(s *session, path string) {
 		s.marks[path] = markValue(b.hash, s.seenIn(m.scopeArg(s)))
 	}
 	delete(s.foldChoice, path)
+	m.persist(s)
 	m.bump(s)
 }
 

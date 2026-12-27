@@ -1,7 +1,6 @@
 package files
 
 import (
-	"fmt"
 	"strings"
 	"time"
 
@@ -184,22 +183,21 @@ func (m *Model) gotoHit(s *session, i int) {
 // current hit more strongly, using the diff's selected-line look.
 func (m *Model) applySearchMarks(s *session) {
 	for key, bs := range s.blockStates {
-		path, _, _ := strings.Cut(key, "|")
-		b := s.doc.byPath[path]
+		b := s.doc.byPath[key]
 		if b == nil {
 			continue
 		}
-		m.applyBlockSearch(s, b, bs.st)
+		m.applyBlockMarks(s, b, bs.st)
 	}
 }
 
-func (m *Model) applyBlockSearch(s *session, b *docBlock, st *editor.DiffState) {
-	var extra []editor.DiffLineRange
+func (m *Model) applyBlockMarks(s *session, b *docBlock, st *editor.DiffState) {
+	extra := m.cursorRanges(s, b)
 	for _, h := range s.diffHits {
 		if h.header || h.path != b.path {
 			continue
 		}
-		extra = append(extra, editor.DiffLineRange{Side: h.side, Start: h.line, End: h.line + 1})
+		extra = append(extra, editor.DiffLineRange{Side: h.side, Start: h.line, End: h.line})
 	}
 	st.SetExtraSelectedLines(extra)
 }
@@ -254,8 +252,7 @@ func (m *Model) scrollToHit(s *session, h docHit) {
 		if rowIdx >= len(now) || now[rowIdx].header || now[rowIdx].path != h.path {
 			return
 		}
-		key := fmt.Sprintf("%s|%d", h.path, s.layout.Peek())
-		bs := s.blockStates[key]
+		bs := s.blockStates[h.path]
 		if bs == nil {
 			return
 		}

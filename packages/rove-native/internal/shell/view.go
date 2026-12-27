@@ -9,6 +9,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"rove-native/internal/archiveflow"
 	"rove-native/internal/desktop"
 	"rove-native/internal/feature"
 	"rove-native/internal/feature/bots"
@@ -107,6 +108,7 @@ func View(app *state.App, reg *feature.Registry) func() {
 			commandPalette(app, reg)
 			inbox.Overlay(app, reg)
 			landflow.Dialogs(app)
+			archiveflow.Dialogs(app)
 			helpOverlay(app, reg, keyStore)
 			keyGuideOverlay(app, reg, keyStore)
 			ui.Show(func() bool { return lost.Get() }, func() {
@@ -616,6 +618,12 @@ func mainPane(app *state.App, reg *feature.Registry, panels []feature.Panel, bar
 		ui.Show(func() bool { return chatPageActive(app, reg) && !wksp.TabStripVisible(app, reg) }, func() {
 			SessionHeaderRow(app, reg, bar)
 		}, func() {})
+		for _, banner := range reg.SessionBanners() {
+			b := banner
+			ui.Show(func() bool { return chatPageActive(app, reg) }, func() {
+				b.View(app)
+			}, func() {})
+		}
 		ui.Column().Style(
 			s.Grow(1), s.MinHeight(0), s.Width(s.Fill),
 		).Children(func() {

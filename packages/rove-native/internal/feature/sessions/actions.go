@@ -8,6 +8,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"rove-native/internal/archiveflow"
 	"rove-native/internal/bridge"
 	"rove-native/internal/i18n"
 	"rove-native/internal/kit"
@@ -48,10 +49,6 @@ func (a *actions) request(op string, args map[string]any) {
 
 func (a *actions) togglePin(id string, pinned bool) {
 	a.request("task.pin", map[string]any{"taskId": id, "pinned": pinned})
-}
-
-func (a *actions) archive(id string) {
-	a.request("task.archive", map[string]any{"taskId": id, "archived": true})
 }
 
 func (a *actions) openRename(id, title string) {
@@ -139,8 +136,14 @@ func taskMenu(app *state.App, a *actions, it Item) func(m *ui.Menu) {
 		} else {
 			m.Item(i18n.T("sessions.menuPin")).OnClick(func() { a.togglePin(it.ID, true) })
 		}
+		if group := compareGroup(app, it.ID); group != "" {
+			m.Item(i18n.T("sessions.menuCompare")).OnClick(func() {
+				app.PageArg.Set(group)
+				app.Page.Set("compare")
+			})
+		}
 		m.Separator()
-		m.Item(i18n.T("sessions.menuArchive")).OnClick(func() { a.archive(it.ID) })
+		m.Item(i18n.T("sessions.menuArchive")).OnClick(func() { archiveflow.Open(app, it.ID) })
 	}
 }
 
@@ -237,4 +240,23 @@ func canRunAgain(task bridge.TaskRow) bool {
 		return false
 	}
 	return !(task.Machine != nil && task.WorkspaceOn != "")
+}
+
+func compareGroup(app *state.App, id string) string {
+	rows := app.Payload.Peek().Tasks
+	group, count := "", 0
+	for _, t := range rows {
+		if t.ID == id {
+			group = t.GroupID
+		}
+	}
+	for _, t := range rows {
+		if group != "" && t.GroupID == group {
+			count++
+		}
+	}
+	if count < 2 {
+		return ""
+	}
+	return group
 }

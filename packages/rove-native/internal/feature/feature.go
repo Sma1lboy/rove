@@ -162,6 +162,11 @@ type ComposerKeyHook struct {
 	Handle func(app *state.App, h ComposerHandle, k ComposerKey) bool
 }
 
+type SessionBanner struct {
+	ID   string
+	View func(app *state.App)
+}
+
 type Command struct {
 	ID       string
 	Title    func() string
@@ -192,6 +197,7 @@ type Registry struct {
 	drops          []ComposerDrop
 	keyHooks       []ComposerKeyHook
 	commands       []Command
+	banners        []SessionBanner
 	navRows        []func(*state.App) []NavRow
 }
 
@@ -516,4 +522,20 @@ func (r *Registry) Command(id string) (Command, bool) {
 		}
 	}
 	return Command{}, false
+}
+
+func (r *Registry) AddSessionBanner(b SessionBanner) {
+	seen := map[string]bool{}
+	for _, banner := range r.banners {
+		seen[banner.ID] = true
+	}
+	r.reserve("session banner", b.ID, &seen)
+	if b.View == nil {
+		panic("feature: session banner " + b.ID + " has no view")
+	}
+	r.banners = append(r.banners, b)
+}
+
+func (r *Registry) SessionBanners() []SessionBanner {
+	return r.banners
 }

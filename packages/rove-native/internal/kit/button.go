@@ -149,6 +149,8 @@ type ButtonProps struct {
 	Key      string
 	Label    func() string
 	Tone     Tone
+	ToneFunc func() Tone // a tone that changes; wins over Tone
+	Tooltip  func() string
 	Icon     string        // before the label
 	IconName func() string // Icon, when it changes
 	Pill     bool
@@ -166,6 +168,9 @@ func Button(app *state.App, p ButtonProps) ui.Element {
 		p.Height = 28
 	}
 	tone := func() Tone {
+		if p.ToneFunc != nil {
+			return p.ToneFunc()
+		}
 		if p.Chosen != nil && p.Chosen() {
 			return Primary
 		}
@@ -242,6 +247,9 @@ func Button(app *state.App, p ButtonProps) ui.Element {
 		})
 	if p.Disabled != nil {
 		el.Disabled(p.Disabled)
+	}
+	if p.Tooltip != nil {
+		el.Tooltip(p.Tooltip)
 	}
 	if p.KeepFocus {
 		el.KeepFocus()
