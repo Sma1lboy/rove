@@ -25,6 +25,12 @@ func Register(r *feature.Registry) {
 		Icon:  "file",
 		View:  compareView,
 	})
+	r.SetFileOpener(func(app *state.App, taskID, rel string) {
+		m := modelFor(app)
+		m.reg = r
+		m.openFile(m.session(taskID), rel)
+		app.RightPanel.Set("files")
+	})
 	r.AddPanel(feature.Panel{
 		ID:    "files",
 		Title: func() string { return i18n.T("files.panelTitle") },
@@ -149,7 +155,7 @@ func filesBody(app *state.App, m *Model, sess *session) {
 		}, func() {
 			filesTreeColumn(app, m, sess)
 		}, func() {
-			ui.Row().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
+			ui.Row().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Align(s.Stretch)).Children(func() {
 				ui.Column().Style(
 					s.Width(s.Percent(44)), s.MinWidth(140), s.MinHeight(0),
 					s.Padding(0, 5, 0, 0),

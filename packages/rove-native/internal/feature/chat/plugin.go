@@ -19,11 +19,13 @@ func Embedded(app *state.App, r *feature.Registry, taskID string, tabID string, 
 	m.ctx = c
 	app.Attach(c)
 	alive := true
+	stopScreen := func() {}
 	app.Post(func() {
 		if !alive {
 			return
 		}
 		m.SelectTab(taskID, tabID)
+		stopScreen = m.screenWatch(taskID, tabID)
 		if sess := m.sessionFor(taskID, tabID); sess != nil && sess.status == StatusEmpty && len(sess.pending) == 0 {
 			m.Retry()
 		}
@@ -33,6 +35,7 @@ func Embedded(app *state.App, r *feature.Registry, taskID string, tabID string, 
 	})
 	ui.OnCleanup(func() {
 		alive = false
+		app.Post(func() { stopScreen() })
 		m.ReleaseTab(taskID, tabID)
 	})
 	if onEmpty != nil {
@@ -84,9 +87,30 @@ func Composer(app *state.App, r *feature.Registry, taskID string, tabID string, 
 		s.Width(s.Fill), s.NoShrink(true),
 		s.Background(s.Palette.Background),
 	).Children(func() {
+		ui.DynamicOn(func() string { return failedKeys(m.Entries.Get()) }, func(string) {
+			for _, e := range m.Entries.Peek() {
+				if !e.Failed {
+					continue
+				}
+				ui.Column().Style(s.Width(s.Fill), s.Padding(0, 12)).Children(func() {
+					ui.Text(e.Text).Style(s.FontSize(metaSize(app)), s.SingleLine(true), s.TextAlign(s.End))
+					unsentActions(app, m, e)
+				})
+			}
+		})
 		composer(app, m)
 		chatDialogs(app, m)
 	})
+}
+
+func failedKeys(entries []*Entry) string {
+	var b strings.Builder
+	for _, e := range entries {
+		if e.Unsent.Get().Failed {
+			b.WriteString(e.Key + " ")
+		}
+	}
+	return b.String()
 }
 
 func AppendTerminalQuote(app *state.App, taskID, tabID, quote string) {

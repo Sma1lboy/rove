@@ -23,8 +23,9 @@ func Register(r *feature.Registry) {
 	})
 }
 
-func View(app *state.App, _ *feature.Registry) {
+func View(app *state.App, r *feature.Registry) {
 	m := modelFor(app)
+	m.reg = r
 	if c := ui.Current(); c != nil {
 		m.ctx = c
 		app.Attach(c)

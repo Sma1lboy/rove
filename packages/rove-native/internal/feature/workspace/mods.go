@@ -1,8 +1,9 @@
 package workspace
 
 import (
-	"context"
 	"time"
+
+	"rove-native/internal/kit"
 )
 
 type ModPane struct {
@@ -16,45 +17,33 @@ func (m *Model) ensureModPanes() {
 		return
 	}
 	m.modsAsked = true
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-		var reply struct {
-			Panes []ModPane `json:"panes"`
+	kit.Go(m.app, 10*time.Second, "plugin.panes", nil, func(reply struct {
+		Panes []ModPane `json:"panes"`
+	}, err error) {
+		if err != nil {
+			return
 		}
-		err := m.do(ctx, "plugin.panes", nil, &reply)
-		m.dispatch(func() {
-			if err != nil {
-				return
-			}
-			m.ModPanes.Set(reply.Panes)
-		})
-	}()
+		m.ModPanes.Set(reply.Panes)
+	})
 }
 
 func (m *Model) openModPane(ts *taskState, paneID string) {
 	taskID := ts.taskID
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-		defer cancel()
-		var reply struct {
-			TabID string `json:"tabId"`
-			Leaf  string `json:"leaf"`
+	kit.Go(m.app, 20*time.Second, "plugin.paneOpen", map[string]any{"taskId": taskID, "pane": paneID}, func(reply struct {
+		TabID string `json:"tabId"`
+		Leaf  string `json:"leaf"`
+	}, err error) {
+		if err != nil {
+			m.fail(err)
+			return
 		}
-		err := m.do(ctx, "plugin.paneOpen", map[string]any{"taskId": taskID, "pane": paneID}, &reply)
-		m.dispatch(func() {
-			if err != nil {
-				m.fail(err)
-				return
+		if cur := m.tasks[taskID]; cur != nil {
+			if reply.TabID != "" {
+				cur.pendingSelect = reply.TabID
 			}
-			if cur := m.tasks[taskID]; cur != nil {
-				if reply.TabID != "" {
-					cur.pendingSelect = reply.TabID
-				}
-				m.refreshTask(cur, true)
-			}
-		})
-	}()
+			m.refreshTask(cur, true)
+		}
+	})
 }
 
 func modPanesEqual(a, b []ModPane) bool {

@@ -12,6 +12,7 @@ import (
 	"rove-native/internal/editorui"
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/textdoc"
 )
@@ -115,32 +116,34 @@ type followsState struct {
 }
 
 type docEntry struct {
-	key          string
-	taskID       string
-	name         string
-	source       docSource
-	td           *textdoc.TextDoc
-	shell        *editorui.Shell
-	src          *editorui.SourceView
-	rich         *editorui.RichView
-	mode         string
-	history      *historyState
-	follows      *followsState
-	noteOpen     bool
-	noteWhere    *ui.Signal[string]
-	noteBody     *ui.Signal[string]
-	noteEditing  string
-	notePlace    *NotePlace
-	noteSending  bool
-	noteStatus   string
-	noteErr      string
-	noteTarget   string
-	noteRev      *ui.Signal[int]
-	noteMenuOpen *ui.Signal[bool]
-	followsOpen  *ui.Signal[bool]
-	menuOpen     *ui.Signal[bool]
-	needFocus    bool
-	rev          *ui.Signal[int]
+	key           string
+	taskID        string
+	name          string
+	source        docSource
+	td            *textdoc.TextDoc
+	shell         *editorui.Shell
+	src           *editorui.SourceView
+	rich          *editorui.RichView
+	mode          string
+	history       *historyState
+	follows       *followsState
+	noteOpen      bool
+	noteWhere     *ui.Signal[string]
+	noteBody      *ui.Signal[string]
+	noteEditing   string
+	notePlace     *NotePlace
+	noteSending   bool
+	noteStatus    string
+	noteErr       string
+	noteTarget    string
+	noteRev       *ui.Signal[int]
+	noteMenuOpen  *ui.Signal[bool]
+	followsOpen   *ui.Signal[bool]
+	needFocus     bool
+	renameChecked bool
+	sourceShown   bool
+	readView      ui.Element
+	rev           *ui.Signal[int]
 }
 
 func (e *docEntry) bump() { e.rev.Update(func(v int) int { return v + 1 }) }
@@ -161,19 +164,9 @@ type listState struct {
 	timer       *time.Timer
 	notice      string
 	rev         *ui.Signal[int]
-	rowMenu     map[string]*ui.Signal[bool]
 }
 
 func (s *listState) bump() { s.rev.Update(func(v int) int { return v + 1 }) }
-
-func (s *listState) menuFor(name string) *ui.Signal[bool] {
-	sig := s.rowMenu[name]
-	if sig == nil {
-		sig = ui.NewSignal(false)
-		s.rowMenu[name] = sig
-	}
-	return sig
-}
 
 type Model struct {
 	app      *state.App
@@ -274,7 +267,7 @@ func (m *Model) docKey(taskID, name string) string { return taskID + "\x00" + na
 func (m *Model) listFor(taskID string) *listState {
 	s := m.lists[taskID]
 	if s == nil {
-		s = &listState{taskID: taskID, open: true, rev: ui.NewSignal(0), rowMenu: map[string]*ui.Signal[bool]{}}
+		s = &listState{taskID: taskID, open: true, rev: ui.NewSignal(0)}
 		m.lists[taskID] = s
 	}
 	return s
@@ -293,7 +286,7 @@ func (m *Model) entryFor(taskID, name string) *docEntry {
 		shell:     editorui.NewShell(m.app, td, name),
 		mode:      "read",
 		noteWhere: ui.NewSignal(""), noteBody: ui.NewSignal(""),
-		noteRev: ui.NewSignal(0), noteMenuOpen: ui.NewSignal(false), followsOpen: ui.NewSignal(false), menuOpen: ui.NewSignal(false), rev: ui.NewSignal(0),
+		noteRev: ui.NewSignal(0), noteMenuOpen: ui.NewSignal(false), followsOpen: ui.NewSignal(false), rev: ui.NewSignal(0),
 		history: &historyState{changes: map[int]*changeState{}},
 		follows: &followsState{},
 	}
@@ -310,7 +303,19 @@ func (m *Model) sourceView(e *docEntry) *editorui.SourceView {
 
 func (m *Model) richView(e *docEntry) *editorui.RichView {
 	if e.rich == nil {
-		e.rich = editorui.NewRichView(m.app, e.td, e.name)
+		rv := editorui.NewRichView(m.app, e.td, e.name)
+		rv.OnSave = func() { e.td.SaveNow() }
+		rv.OnNote = func() { openNoteForm(m.app, m, e) }
+		rv.OnQuote = func() { m.quoteSelection(e) }
+		rv.OnCopied = m.notify
+		rv.Noted = func() []string {
+			var out []string
+			for _, note := range m.notes.get(e.key) {
+				out = append(out, note.Text)
+			}
+			return out
+		}
+		e.rich = rv
 	}
 	return e.rich
 }
@@ -350,258 +355,17 @@ func (m *Model) closeDocPanel(taskID string) {
 	}
 }
 
-func (m *Model) visibleList(taskID string) bool {
-	return m.app.RightPanel.Peek() == "files" && m.app.Selected.Peek() == taskID && m.sectionTask == taskID
+func (m *Model) toastContext() *ui.Context {
+	if m.ctx != nil {
+		return m.ctx
+	}
+	return ui.Current()
 }
 
-func (m *Model) wakeList(taskID string) {
-	st := m.listFor(taskID)
-	if !m.visibleList(taskID) {
-		if st.timer != nil {
-			st.timer.Stop()
-			st.timer = nil
-		}
-		return
-	}
-	if !st.loaded && !st.loading {
-		m.loadList(taskID, false)
-	}
-	m.scheduleList(taskID)
-}
+func (m *Model) notify(msg string) { kit.Toast(m.toastContext(), "", msg) }
 
-func (m *Model) scheduleList(taskID string) {
-	st := m.listFor(taskID)
-	if st.timer != nil {
-		return
-	}
-	st.timer = time.AfterFunc(listPollMs*time.Millisecond, func() {
-		m.app.Post(func() {
-			st.timer = nil
-			if !m.visibleList(taskID) {
-				return
-			}
-			m.loadList(taskID, false)
-			m.scheduleList(taskID)
-		})
-	})
-}
-
-func notHere(err error) bool {
-	var api *bridge.APIError
-	if !errors.As(err, &api) {
-		return false
-	}
-	switch api.Code {
-	case "DOC_NO_PROJECT", "DOC_UNSUPPORTED", "UNKNOWN_OP", "UNKNOWN_VERB":
-		return true
-	}
-	return false
-}
-
-func (m *Model) loadList(taskID string, force bool) {
-	st := m.listFor(taskID)
-	if st.loading {
-		return
-	}
-	st.loading = true
-	if !st.loaded {
-		st.failed = false
-		st.err = ""
-	} else {
-		st.stale = false
-	}
-	st.bump()
-	go func() {
-		list, err := fetchList(m.app, taskID)
-		var history []ListedHistory
-		var histErr error
-		if err == nil {
-			history, histErr = fetchHistoryAll(m.app, taskID)
-		}
-		m.app.Post(func() {
-			st.loading = false
-			if err != nil {
-				if notHere(err) {
-					st.notHere = true
-					st.bump()
-					return
-				}
-				st.err = docErrorText(err)
-				if !st.loaded {
-					st.failed = true
-				} else {
-					st.stale = true
-				}
-				st.bump()
-				return
-			}
-			st.notHere = false
-			st.failed = false
-			st.err = ""
-			st.stale = false
-			st.loaded = true
-			st.dir = list.Dir
-			st.docs = list.Docs
-			if histErr == nil {
-				var deleted []ListedHistory
-				for _, row := range history {
-					if row.Deleted && row.Text != nil {
-						deleted = append(deleted, row)
-					}
-				}
-				st.deleted = deleted
-			}
-			st.bump()
-		})
-	}()
-}
-
-func (m *Model) entryVisible(e *docEntry) bool {
-	return m.app.RightPanel.Peek() == "doc" && m.app.Selected.Peek() == e.taskID && m.active[e.taskID] == e.name
-}
-
-func (m *Model) loadHistory(e *docEntry, force bool) {
-	h := e.history
-	if h.loading {
-		return
-	}
-	h.loading = true
-	if !h.loaded {
-		h.failed = false
-		h.err = ""
-	}
-	e.bump()
-	go func() {
-		doc, err := fetchHistory(m.app, e.taskID, e.name)
-		m.app.Post(func() {
-			h.loading = false
-			if err != nil {
-				h.err = docErrorText(err)
-				if !h.loaded {
-					h.failed = true
-				} else {
-					h.stale = true
-				}
-				e.bump()
-				return
-			}
-			h.loaded = true
-			h.failed = false
-			h.err = ""
-			h.stale = false
-			h.versions = doc.Versions
-			e.bump()
-		})
-	}()
-}
-
-func (m *Model) scheduleHistory(e *docEntry) {
-	h := e.history
-	if h.timer != nil {
-		return
-	}
-	h.timer = time.AfterFunc(historyPollMs*time.Millisecond, func() {
-		m.app.Post(func() {
-			h.timer = nil
-			if e.mode != "history" || !m.entryVisible(e) {
-				return
-			}
-			m.loadHistory(e, false)
-			m.scheduleHistory(e)
-		})
-	})
-}
-
-func (m *Model) loadFollows(e *docEntry, force bool) {
-	f := e.follows
-	if f.loading {
-		return
-	}
-	f.loading = true
-	e.bump()
-	go func() {
-		sessions, err := fetchFollows(m.app, e.taskID, e.name)
-		m.app.Post(func() {
-			f.loading = false
-			if err != nil {
-				f.err = docErrorText(err)
-				if !f.loaded {
-					f.failed = true
-				}
-				e.bump()
-				return
-			}
-			f.loaded = true
-			f.failed = false
-			f.err = ""
-			f.sessions = sessions
-			e.bump()
-		})
-	}()
-}
-
-func (m *Model) scheduleFollows(e *docEntry) {
-	f := e.follows
-	if f.timer != nil {
-		return
-	}
-	f.timer = time.AfterFunc(followsPollMs*time.Millisecond, func() {
-		m.app.Post(func() {
-			f.timer = nil
-			if !m.entryVisible(e) {
-				return
-			}
-			m.loadFollows(e, false)
-			m.scheduleFollows(e)
-		})
-	})
-}
-
-func (m *Model) notify(msg string) {
-	if c := m.ctx; c != nil {
-		c.Toast(msg)
-		return
-	}
-	if c := ui.Current(); c != nil {
-		c.Toast(msg)
-	}
-}
+func (m *Model) fail(err error) { kit.Toast(m.toastContext(), "error", docErrorText(err)) }
 
 func (m *Model) notifyAction(msg, label string, action func()) {
-	if c := m.ctx; c != nil {
-		c.ToastAction(msg, label, action)
-		return
-	}
-	if c := ui.Current(); c != nil {
-		c.ToastAction(msg, label, action)
-	}
-}
-
-func (m *Model) loadChanges(e *docEntry, version DocVersion, from *int) {
-	cs := e.history.changes[version.ID]
-	if cs == nil {
-		cs = &changeState{}
-		e.history.changes[version.ID] = cs
-	}
-	if cs.loading {
-		return
-	}
-	cs.seen = true
-	cs.loading = true
-	cs.failed = false
-	e.bump()
-	go func() {
-		data, err := fetchChanges(m.app, e.taskID, e.name, from, version.ID)
-		m.app.Post(func() {
-			cs.loading = false
-			if err != nil {
-				cs.failed = true
-				cs.err = docErrorText(err)
-				e.bump()
-				return
-			}
-			cs.data = &data
-			e.bump()
-		})
-	}()
+	kit.ToastAction(m.toastContext(), "", msg, label, action)
 }

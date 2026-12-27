@@ -1,11 +1,11 @@
 package terminal
 
 import (
-	"context"
 	"encoding/base64"
 	"errors"
 	"os"
 	"path/filepath"
+	"rove-native/internal/kit"
 	"strings"
 	"time"
 
@@ -99,13 +99,11 @@ func (p *pane) uploadFailed(a *active, err error) {
 		if p.closed || p.parked || p.currentActive() != a {
 			return
 		}
-		p.Notice.Set(Notice{Kind: NoticeUploadFailed, Message: errorText(err), Error: true})
+		p.Notice.Set(Notice{Kind: NoticeUploadFailed, Message: kit.ErrorText(err), Error: true})
 	})
 }
 
 func (p *pane) uploadOne(it uploadItem) (string, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
-	defer cancel()
 	if len(it.data) <= putMax {
 		var reply uploadReply
 		args := map[string]any{
@@ -118,7 +116,7 @@ func (p *pane) uploadOne(it uploadItem) (string, error) {
 		if p.taskID != "" {
 			args["task"] = p.taskID
 		}
-		if err := p.m.do(ctx, "attachment.put", args, &reply); err != nil {
+		if err := kit.Call(p.app, 120*time.Second, "attachment.put", args, &reply); err != nil {
 			return "", err
 		}
 		if reply.Path == "" {
@@ -145,7 +143,7 @@ func (p *pane) uploadOne(it uploadItem) (string, error) {
 		if upload != "" {
 			args["upload"] = upload
 		}
-		if err := p.m.do(ctx, "attachment.part", args, &reply); err != nil {
+		if err := kit.Call(p.app, 120*time.Second, "attachment.part", args, &reply); err != nil {
 			return "", err
 		}
 		if reply.Path != "" {

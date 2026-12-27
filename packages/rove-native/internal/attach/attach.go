@@ -64,13 +64,16 @@ func Clipboard() ([]byte, []string) {
 	}
 	clip := cur.Clipboard()
 	formats := clip.Formats()
+	// Rich text that also carries a picture pastes as text, as in rove-web.
+	rich := slices.Contains(formats, transfer.Text) &&
+		(slices.Contains(formats, transfer.HTML) || slices.Contains(formats, transfer.Format("text/rtf")))
 	if slices.Contains(formats, transfer.FileList) {
 		data := clip.Data(transfer.FileList, transfer.URIList)
-		if paths, err := data.Files(); err == nil && len(paths) > 0 {
+		if paths, err := data.Files(); err == nil && len(paths) > 0 && !(rich && allImages(paths)) {
 			return nil, paths
 		}
 	}
-	if slices.Contains(formats, transfer.PNG) {
+	if !rich && slices.Contains(formats, transfer.PNG) {
 		data := clip.Data(transfer.PNG)
 		if b, err := data.Read(transfer.PNG); err == nil && len(b) > 0 {
 			return b, nil
@@ -178,4 +181,13 @@ func itoa(n int) string {
 		buf[i] = '-'
 	}
 	return string(buf[i:])
+}
+
+func allImages(paths []string) bool {
+	for _, p := range paths {
+		if !strings.HasPrefix(Mime(p, nil), "image/") {
+			return false
+		}
+	}
+	return true
 }

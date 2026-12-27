@@ -28,6 +28,8 @@
 	<true/>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Rove uses the microphone for voice dictation in the conversation composer.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>A web page opened in Rove can ask for the camera.</string>
 	<key>NSAppleEventsUsageDescription</key>
 	<string>Rove starts and manages its local command-line bridge.</string>
 	<key>CFBundleDocumentTypes</key>

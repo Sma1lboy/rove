@@ -2,7 +2,6 @@ package promptdialog
 
 import (
 	"context"
-	"fmt"
 	"sync"
 	"time"
 
@@ -53,46 +52,51 @@ func Dialog(app *state.App) {
 		st.busy.Set(false)
 		st.open.Set(true)
 	}, func(a, b *state.PromptPush) bool { return a == b })
+	// Any close without an answer (a click outside included) still replies, or
+	// the pending prompt would block every later one.
+	ui.Watch(st.open.Get, func(open, was bool) {
+		p := app.Prompt.Peek()
+		if open || !was || p == nil {
+			return
+		}
+		if st.busy.Peek() {
+			st.open.Set(true)
+			return
+		}
+		cancel(app, st, p)
+	})
 	ui.Dialog(st.open, func(panel ui.Element) {
 		p := app.Prompt.Peek()
 		if p == nil {
 			return
 		}
 		panel.Key("prompt-dialog").Label(p.Title).Style(
-			s.Width(480), s.MaxWidth(s.Percent(92)), s.Padding(20), s.Gap(14), s.Radius(12),
+			s.Width(440), s.MaxWidth(s.Percent(92)), s.Padding(20), s.Gap(14), s.Radius(12),
 			s.Background(func() s.Color { return app.Palette.Get().Sidebar }),
 			s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
 		)
-		reply := func(value string, answered bool, close bool) {
+		reply := func(value string) {
 			if st.busy.Peek() {
 				return
 			}
 			st.busy.Set(true)
 			st.err.Set("")
 			go func() {
-				ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-				defer cancel()
-				args := map[string]any{"promptId": p.PromptID}
-				if answered {
-					args["value"] = value
-				}
-				err := app.Client.Request(ctx, "ui.promptReply", args, nil)
+				err := send(app, map[string]any{"promptId": p.PromptID, "value": value})
 				app.Post(func() {
 					st.busy.Set(false)
-					if err != nil && answered {
-						st.err.Set(fmt.Sprintf(i18n.Peek("prompt.failed"), apiMessage(err)))
+					if err != nil {
+						st.err.Set(apiMessage(err))
 						return
 					}
-					if close {
-						app.Prompt.Set(nil)
-						st.open.Set(false)
-					}
+					app.Prompt.Set(nil)
+					st.open.Set(false)
 				})
 			}()
 		}
 		panel.OverlayShortcut(0, ui.KeyEscape, func() {
 			if !st.busy.Peek() {
-				reply("", false, true)
+				cancel(app, st, p)
 			}
 		})
 		panel.Children(func() {
@@ -102,7 +106,7 @@ func Dialog(app *state.App) {
 			)
 			input := ui.TextInput(st.value)
 			input.Key("prompt-input").
-				Label(func() string { return p.Title }).
+				Label(func() string { return i18n.T("prompt.input") }).
 				Placeholder(func() string { return p.Placeholder }).
 				Style(
 					s.Width(s.Fill), s.Height(36), s.Padding(0, 10), s.Radius(8),
@@ -118,7 +122,7 @@ func Dialog(app *state.App) {
 			})
 			input.OnTextKey(func(k ui.TextKey) bool {
 				if k.Key == ui.KeyEnter && k.Mods == 0 {
-					reply(st.value.Peek(), true, true)
+					reply(st.value.Peek())
 					return true
 				}
 				return false
@@ -134,7 +138,7 @@ func Dialog(app *state.App) {
 				ui.Button(func() string { return i18n.T("prompt.cancel") }).Key("prompt-cancel").
 					Label(func() string { return i18n.T("prompt.cancel") }).
 					Disabled(func() bool { return st.busy.Get() }).
-					OnClick(func() { reply("", false, true) }).
+					OnClick(func() { cancel(app, st, p) }).
 					Style(
 						s.Height(30), s.Padding(0, 12), s.Radius(8), s.FontSize(13),
 						s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
@@ -149,7 +153,7 @@ func Dialog(app *state.App) {
 				}).Key("prompt-submit").
 					Label(func() string { return i18n.T("prompt.submit") }).
 					Disabled(func() bool { return st.busy.Get() }).
-					OnClick(func() { reply(st.value.Peek(), true, true) }).
+					OnClick(func() { reply(st.value.Peek()) }).
 					Style(
 						s.Height(30), s.Padding(0, 14), s.Radius(8), s.FontSize(13), s.FontWeight(s.Medium),
 						s.TextColor(func() s.Color { return app.Palette.Get().Paper }),
@@ -158,6 +162,19 @@ func Dialog(app *state.App) {
 			})
 		})
 	})
+}
+
+// cancel closes at once and replies in the background.
+func cancel(app *state.App, st *stateData, p *state.PromptPush) {
+	app.Prompt.Set(nil)
+	st.open.Set(false)
+	go func() { _ = send(app, map[string]any{"promptId": p.PromptID}) }()
+}
+
+func send(app *state.App, args map[string]any) error {
+	ctx, done := context.WithTimeout(context.Background(), 20*time.Second)
+	defer done()
+	return app.Client.Request(ctx, "ui.promptReply", args, nil)
 }
 
 func apiMessage(err error) string {

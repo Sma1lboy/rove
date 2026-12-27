@@ -1,13 +1,13 @@
 package docs
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"strings"
 	"time"
 
 	"rove-native/internal/bridge"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/textdoc"
 )
@@ -125,12 +125,6 @@ type ToldReply struct {
 	Reason    string `json:"reason"`
 }
 
-func call(app *state.App, op string, args any, out any) error {
-	ctx, cancel := context.WithTimeout(context.Background(), callTimeout)
-	defer cancel()
-	return app.Client.Request(ctx, op, args, out)
-}
-
 func docErrorText(err error) string {
 	if err == nil {
 		return ""
@@ -153,12 +147,9 @@ func docErrorText(err error) string {
 		case "DOC_FILE_NOT_TEXT":
 			return trPeek("docs.fileNotText")
 		}
-		if api.Message != "" {
-			return strings.TrimPrefix(api.Message, api.Code+": ")
-		}
-		return api.Code
+		return strings.TrimPrefix(kit.ErrorText(err), api.Code+": ")
 	}
-	return err.Error()
+	return kit.ErrorText(err)
 }
 
 type docSource struct {
@@ -188,7 +179,7 @@ func (s docSource) Read(known string) (*textdoc.Disk, bool, error) {
 		args["known"] = known
 	}
 	var reply docReadReply
-	if err := call(s.app, "doc.read", args, &reply); err != nil {
+	if err := kit.Call(s.app, callTimeout, "doc.read", args, &reply); err != nil {
 		return nil, false, errors.New(docErrorText(err))
 	}
 	raw := strings.TrimSpace(string(reply.Doc))
@@ -214,7 +205,7 @@ func (s docSource) Write(text, base string) (textdoc.WriteReply, error) {
 		args["base"] = base
 	}
 	var reply docWriteReply
-	if err := call(s.app, "doc.write", args, &reply); err != nil {
+	if err := kit.Call(s.app, callTimeout, "doc.write", args, &reply); err != nil {
 		return textdoc.WriteReply{}, errors.New(docErrorText(err))
 	}
 	out := textdoc.WriteReply{Rev: reply.Rev, Locked: reply.Locked, Kept: reply.Kept}
@@ -234,7 +225,7 @@ func (s docSource) Write(text, base string) (textdoc.WriteReply, error) {
 
 func fetchList(app *state.App, taskID string) (DocList, error) {
 	var out DocList
-	err := call(app, "doc.list", map[string]any{"taskId": taskID}, &out)
+	err := kit.Call(app, callTimeout, "doc.list", map[string]any{"taskId": taskID}, &out)
 	return out, err
 }
 
@@ -242,7 +233,7 @@ func fetchHistoryAll(app *state.App, taskID string) ([]ListedHistory, error) {
 	var out struct {
 		Docs []ListedHistory `json:"docs"`
 	}
-	err := call(app, "doc.history", map[string]any{"taskId": taskID}, &out)
+	err := kit.Call(app, callTimeout, "doc.history", map[string]any{"taskId": taskID}, &out)
 	return out.Docs, err
 }
 
@@ -250,7 +241,7 @@ func fetchHistory(app *state.App, taskID, name string) (DocVersions, error) {
 	var out struct {
 		Doc DocVersions `json:"doc"`
 	}
-	err := call(app, "doc.history", map[string]any{"taskId": taskID, "name": name}, &out)
+	err := kit.Call(app, callTimeout, "doc.history", map[string]any{"taskId": taskID, "name": name}, &out)
 	return out.Doc, err
 }
 
@@ -262,7 +253,7 @@ func fetchChanges(app *state.App, taskID, name string, from *int, to int) (DocCh
 		args["from"] = *from
 	}
 	var out DocChanges
-	err := call(app, "doc.changes", args, &out)
+	err := kit.Call(app, callTimeout, "doc.changes", args, &out)
 	return out, err
 }
 
@@ -270,7 +261,7 @@ func fetchFollows(app *state.App, taskID, name string) ([]DocSession, error) {
 	var out struct {
 		Sessions []DocSession `json:"sessions"`
 	}
-	err := call(app, "doc.follows", map[string]any{"taskId": taskID, "name": name}, &out)
+	err := kit.Call(app, callTimeout, "doc.follows", map[string]any{"taskId": taskID, "name": name}, &out)
 	return out.Sessions, err
 }
 
@@ -280,7 +271,7 @@ func followDoc(app *state.App, taskID, tabID, name string, on bool, why string, 
 		args["why"] = why
 	}
 	go func() {
-		err := call(app, "doc.follow", args, nil)
+		err := kit.Call(app, callTimeout, "doc.follow", args, nil)
 		if act != nil {
 			app.Post(func() { act(err) })
 		}
@@ -291,14 +282,14 @@ func followDoc(app *state.App, taskID, tabID, name string, on bool, why string, 
 func tellDoc(app *state.App, taskID, tabID, name string, done func(ToldReply, error)) {
 	go func() {
 		var reply ToldReply
-		err := call(app, "doc.tell", map[string]any{"taskId": taskID, "tabId": tabID, "name": name}, &reply)
+		err := kit.Call(app, callTimeout, "doc.tell", map[string]any{"taskId": taskID, "tabId": tabID, "name": name}, &reply)
 		app.Post(func() { done(reply, err) })
 	}()
 }
 
 func fetchSharePreview(app *state.App, taskID, name string) (DocSharePreview, error) {
 	var out DocSharePreview
-	err := call(app, "doc.sharePreview", map[string]any{"taskId": taskID, "name": name}, &out)
+	err := kit.Call(app, callTimeout, "doc.sharePreview", map[string]any{"taskId": taskID, "name": name}, &out)
 	return out, err
 }
 
@@ -308,7 +299,7 @@ func fetchExportPreview(app *state.App, taskID, name, path string) (DocExportPre
 		args["path"] = path
 	}
 	var out DocExportPreview
-	err := call(app, "doc.exportPreview", args, &out)
+	err := kit.Call(app, callTimeout, "doc.exportPreview", args, &out)
 	return out, err
 }
 
@@ -316,7 +307,7 @@ func fetchFilesList(app *state.App, taskID string) ([]string, error) {
 	var out struct {
 		Files []string `json:"files"`
 	}
-	err := call(app, "files.list", map[string]any{"taskId": taskID}, &out)
+	err := kit.Call(app, callTimeout, "files.list", map[string]any{"taskId": taskID}, &out)
 	return out.Files, err
 }
 

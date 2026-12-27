@@ -18,6 +18,20 @@ func Panel(app *state.App, width float32) s.Attr {
 	)
 }
 
+// Title is a dialog's heading.
+func Title(app *state.App, text func() string) ui.Element {
+	sz := Type(app)
+	return ui.Text(text).Style(
+		s.FontSize(sz.Title), s.FontWeight(s.Semibold), s.Wrap(true),
+		s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+	)
+}
+
+// Actions is a dialog's right-aligned button row.
+func Actions(children func()) ui.Element {
+	return ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center), s.Justify(s.End), s.Wrap(true)).Children(children)
+}
+
 // ConfirmProps is a confirmation before an action that changes a repo or an
 // account, or deletes something. Nothing is sent until OnConfirm runs.
 type ConfirmProps struct {
@@ -26,6 +40,12 @@ type ConfirmProps struct {
 	Title, Body, Action func() string
 	Danger              bool
 	OnConfirm           func()
+
+	// With Busy set the dialog stays open after OnConfirm: the caller closes it
+	// when the request settles, and Error shows why it did not.
+	Busy     func() bool
+	Error    func() string
+	OnCancel func()
 }
 
 // Confirm draws the dialog while p.Open is set. The confirm button has the
@@ -34,22 +54,37 @@ func Confirm(app *state.App, p ConfirmProps) {
 	sz := Type(app)
 	ui.Dialog(p.Open, func(panel ui.Element) {
 		panel.Role(ui.RoleAlertDialog).Label(p.Title).Style(Panel(app, 420))
-		ui.Text(p.Title).Style(
-			s.FontSize(sz.Title), s.FontWeight(s.Semibold),
-			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
-		)
+		Title(app, p.Title)
 		ui.Text(p.Body).Style(
 			s.FontSize(sz.Body), s.Wrap(true), s.LineHeight(theme.BodyLineHeight),
 			s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 		)
-		ui.Row().Style(s.Width(s.Fill), s.Justify(s.End), s.Gap(8), s.Align(s.Center)).Children(func() {
-			Button(app, ButtonProps{Key: p.Key + ":cancel", Label: func() string { return i18n.T("kit.cancel") }, OnClick: func() { p.Open.Set(false) }})
+		if p.Error != nil {
+			ui.Dynamic(func() {
+				if text := p.Error(); text != "" {
+					ui.Text(text).Style(
+						s.FontSize(sz.Meta), s.Wrap(true), s.LineHeight(theme.BodyLineHeight),
+						s.TextColor(func() s.Color { return app.Palette.Get().Error }),
+					)
+				}
+			})
+		}
+		busy := func() bool { return p.Busy != nil && p.Busy() }
+		Actions(func() {
+			Button(app, ButtonProps{Key: p.Key + ":cancel", Label: func() string { return i18n.T("kit.cancel") }, Disabled: busy, OnClick: func() {
+				p.Open.Set(false)
+				if p.OnCancel != nil {
+					p.OnCancel()
+				}
+			}})
 			tone := Primary
 			if p.Danger {
 				tone = Danger
 			}
-			Button(app, ButtonProps{Key: p.Key + ":confirm", Label: p.Action, Tone: tone, OnClick: func() {
-				p.Open.Set(false)
+			Button(app, ButtonProps{Key: p.Key + ":confirm", Label: p.Action, Tone: tone, Disabled: busy, OnClick: func() {
+				if p.Busy == nil {
+					p.Open.Set(false)
+				}
 				p.OnConfirm()
 			}}).Focus()
 		})
