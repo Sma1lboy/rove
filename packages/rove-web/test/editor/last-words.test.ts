@@ -1,5 +1,12 @@
-import { expect, test } from "bun:test"
-import { type LastWords, changeOf, forgetLastWords, isThere, putBack } from "../../src/editor/drafts/last-words.ts"
+import { expect, spyOn, test } from "bun:test"
+import {
+  type LastWords,
+  MOST_MS,
+  changeOf,
+  forgetLastWords,
+  isThere,
+  putBack,
+} from "../../src/editor/drafts/last-words.ts"
 import { keepOnLeaving } from "../../src/editor/drafts/leaving.ts"
 import { PATIENCE_MS } from "../../src/editor/drafts/long-drafts.ts"
 import type { Draft, DraftStorage, Drafts } from "../../src/editor/text-drafts.ts"
@@ -264,7 +271,7 @@ test("signing out lets go of all words, and an older version does not take them 
   await cutOff(one)
   const [name = ""] = records(local)
   expect(name.startsWith("rove.web.textDraft ") || name.startsWith("rove.web.textDone ")).toBe(false)
-  forgetLastWords(local)
+  forgetLastWords(null, local)
   expect(records(local)).toEqual([])
 })
 
@@ -318,4 +325,103 @@ test("put back words are saved like any edit, then let go", async () => {
   expect(two.now().text === `${LONG}late`).toBe(true)
   await two.doc.save()
   expect([file.text === `${LONG}late`, records(local)]).toEqual([true, []])
+})
+
+test("files closed together share one time limit, and the one typed in last goes first", async () => {
+  const { page, cutOff, local } = computer()
+  const one = page()
+  for (const key of ["a", "b", "c", "a"]) one.set(key, typed(`${LONG}late ${key}`), LONG)
+  let now = performance.now()
+  const clock = spyOn(performance, "now").mockImplementation(() => {
+    now += MOST_MS / 30
+    return now
+  })
+  try {
+    await cutOff(one)
+  } finally {
+    clock.mockRestore()
+  }
+  expect(records(local).map((name) => name.split(" ").at(-1))).toEqual(["a"])
+})
+
+test("put back in two tabs at once, the tab that saves second does not write over what the first went on to type", async () => {
+  const { file, open } = setup(LONG)
+  const { page, is } = browser(ROOM)
+  const gone = page()
+  const one = await open(gone)
+  await until(() => one.now().phase === "ready")
+  is.full = true
+  one.doc.edit(`${LONG}late`)
+  gone.leaving(true)
+  gone.flush(true)
+  await turn()
+  is.full = false
+  const [a, b] = [await open(page()), await open(page())]
+  await until(() => a.now().phase === "ready" && b.now().phase === "ready")
+  expect([a, b].map((tab) => tab.now().text === `${LONG}late`)).toEqual([true, true])
+  await a.doc.save()
+  a.doc.edit(`${LONG}late, and more`)
+  await a.doc.save()
+  await b.doc.save()
+  expect(file.text === `${LONG}late, and more`).toBe(true)
+  expect([b.now().conflict !== undefined, b.now().text === `${LONG}late`]).toEqual([true, true])
+})
+
+test("a page that came back from the background and was undone leaves nothing to put back", async () => {
+  const { file, open } = setup(LONG)
+  const { local, page, is } = browser(ROOM)
+  const target = new EventTarget()
+  const drafts = page(storage())
+  keepOnLeaving(
+    drafts,
+    () => {},
+    target,
+    () => false,
+  )
+  const one = await open(drafts)
+  await until(() => one.now().phase === "ready")
+  is.full = true
+  one.doc.edit(`${LONG}late`)
+  target.dispatchEvent(new Event("pagehide"))
+  await turn()
+  expect(records(local)).toHaveLength(1)
+  target.dispatchEvent(new Event("pageshow"))
+  is.full = false
+  one.doc.edit(LONG)
+  target.dispatchEvent(new Event("pagehide"))
+  await turn()
+  const next = page()
+  const two = await open(next)
+  await until(() => two.now().phase === "ready")
+  expect([two.now().text === LONG, file.writes, next.missed("k"), records(local)]).toEqual([true, [], [], []])
+})
+
+test("removing one computer lets go of its words and leaves another's", () => {
+  const { page, local } = computer()
+  const one = page()
+  const of = (code: string) => ({ server: "https://relay.test", code })
+  for (const code of ["A", "B"]) one.set(`${of(code).server} ${code} k`, typed(`${LONG}late ${code}`), LONG)
+  one.leaving(true)
+  one.flush(true)
+  expect(records(local)).toHaveLength(2)
+  forgetLastWords(of("A"), local)
+  expect(records(local).map((name) => name.split(" ").slice(-2))).toEqual([["B", "k"]])
+})
+
+test("words nobody came back for are let go after 30 days, as drafts are", async () => {
+  const { page, type, cutOff, next, local } = computer()
+  const one = page()
+  type(one, `${LONG}late`)
+  await cutOff(one)
+  const [name = ""] = records(local)
+  const age = (days: number) => {
+    const last = JSON.parse(local.getItem(name) ?? "") as LastWords
+    local.setItem(name, JSON.stringify({ ...last, seen: Date.now() - days * 24 * 60 * 60_000 }))
+  }
+  age(29)
+  page()
+  expect(records(local)).toHaveLength(1)
+  age(31)
+  expect((await next()).text).toBeUndefined()
+  expect(records(local)).toEqual([])
 })

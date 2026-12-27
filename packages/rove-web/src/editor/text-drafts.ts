@@ -17,7 +17,7 @@ import {
   setDone,
   slotsIn,
 } from "./drafts/draft-slots.ts"
-import { type LastWords, isThere, lastWords, putBack } from "./drafts/last-words.ts"
+import { type LastWords, MOST_MS, isThere, lastWords, putBack } from "./drafts/last-words.ts"
 import { type LongDrafts, PATIENCE_MS } from "./drafts/long-drafts.ts"
 import { smallRoom } from "./drafts/small-room.ts"
 import { sentMark } from "./sent-text.ts"
@@ -71,7 +71,7 @@ export function textDrafts(
   const bases = new Map<string, string | undefined>()
   const lasts = lastWords(storage)
   const ours = new Map<string, Slot & { readonly draft?: Draft }>()
-  let going = false
+  let leaveBy: number | undefined
   const onceStored = new Map<string, () => void>()
   let tooLong = Number.POSITIVE_INFINITY
   let looked = false
@@ -224,11 +224,11 @@ export function textDrafts(
     lasts.drop(last.slot)
     ours.delete(key)
   }
-  const keepLast = (key: string, draft: Draft) => {
+  const keepLast = (key: string, draft: Draft, by: number) => {
     const before = ours.get(key)
     if (draft.text.length <= LONG_CHARS || before?.draft === draft) return
     const mark = { slot: at(key), at: nextAt(key), draft }
-    if (lasts.keep(mark, overOf(key), draft, bases.get(key))) {
+    if (lasts.keep(mark, overOf(key), draft, bases.get(key), by - performance.now())) {
       if (before && before.slot !== mark.slot) lasts.drop(before.slot)
       ours.set(key, mark)
     } else if (before?.slot === mark.slot) ours.delete(key)
@@ -323,7 +323,7 @@ export function textDrafts(
   const flush = (atOnce = false, tryHere = atOnce) => {
     clearTimeout(timer)
     due = Number.POSITIVE_INFINITY
-    if (going) for (const [key, draft] of onTheWay()) keepLast(key, draft)
+    if (leaveBy !== undefined) for (const [key, draft] of onTheWay().reverse()) keepLast(key, draft, leaveBy)
     if (tryHere) for (const [key, draft] of onTheWay()) takeHere(key, newest(key, draft), true)
     for (const [key, draft] of mine) {
       const job = long?.busy(at(key))
@@ -444,6 +444,7 @@ export function textDrafts(
       }
     },
     set(key, draft, disk) {
+      mine.delete(key)
       mine.set(key, draft)
       bases.set(key, disk)
       waiting.add(key)
@@ -490,7 +491,7 @@ export function textDrafts(
       [...waiting].reduce((chars, key) => chars + (mine.get(key)?.text.length ?? 0), 0) > LONG_CHARS,
     flush,
     leaving(on) {
-      going = on
+      leaveBy = on ? performance.now() + MOST_MS : undefined
     },
     fitsHere: () => unstored.get().size === 0 && small.takes(onTheWay(), at, LONG_CHARS, tooLong),
     unstored,

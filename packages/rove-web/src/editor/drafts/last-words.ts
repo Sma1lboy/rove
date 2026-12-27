@@ -1,13 +1,14 @@
 import type { DiskText } from "rove-bridge/protocol"
-import { currentComputer } from "../../machines/computers.ts"
+import { type Computer, currentComputer } from "../../machines/computers.ts"
 import { signedOut } from "../../unsent/pages.ts"
 import { type Draft, type DraftStorage, PREFIX, type Slot, namesOf, reach } from "./draft-slots.ts"
 
 const LAST = "rove.web.textLast "
 const STEP = 65_536
-const MOST_MS = 60
+export const MOST_MS = 60
 const MOST_WORDS = 64 * 1024
 const SAMPLES = 4096
+const KEPT_MS = 30 * 24 * 60 * 60_000
 
 interface Change {
   readonly from: number
@@ -18,6 +19,7 @@ interface Change {
 export interface LastWords extends Change {
   readonly slot: string
   readonly at: number
+  readonly seen: number
   readonly over: readonly Slot[]
   readonly base: string
   readonly encoding?: DiskText["encoding"]
@@ -36,7 +38,7 @@ function sumOf(text: string): number {
 
 const splitsPair = (text: string, at: number) => /^[\uD800-\uDBFF][\uDC00-\uDFFF]/.test(text.slice(at - 1, at + 1))
 
-export function changeOf(before: string, now: string, mostMs = MOST_MS): Change | undefined {
+export function changeOf(before: string, now: string, mostMs: number): Change | undefined {
   const end = performance.now() + mostMs
   const shorter = Math.min(before.length, now.length)
   let from = 0
@@ -84,8 +86,10 @@ const namesIn = (storage: DraftStorage | null): string[] => {
 const slotOf = (name: string) => PREFIX + name.slice(LAST.length)
 const nameOf = (slot: string) => LAST + slot.slice(PREFIX.length)
 
-export function forgetLastWords(storage: DraftStorage | null = reach(() => localStorage)): void {
-  const computer = currentComputer()
+export function forgetLastWords(
+  computer: Pick<Computer, "server" | "code"> | null = currentComputer(),
+  storage: DraftStorage | null = reach(() => localStorage),
+): void {
   const ours = computer ? `${computer.server} ${computer.code} ` : ""
   for (const name of namesIn(storage)) if (namesOf(slotOf(name))[1].startsWith(ours)) storage?.removeItem(name)
 }
@@ -94,7 +98,7 @@ export function lastWords(storage: DraftStorage | null) {
   const read = (name: string): LastWords[] => {
     try {
       const last = JSON.parse(storage?.getItem(name) ?? "") as LastWords
-      const numbers = [last.at, last.from, last.cut, last.was, last.chars, last.sum]
+      const numbers = [last.at, last.seen, last.from, last.cut, last.was, last.chars, last.sum]
       const whole = numbers.every(Number.isFinite) && typeof last.words === "string" && Array.isArray(last.over)
       return whole ? [{ ...last, slot: slotOf(name) }] : []
     } catch {
@@ -106,6 +110,8 @@ export function lastWords(storage: DraftStorage | null) {
       storage?.removeItem(nameOf(slot))
     } catch {}
   }
+  for (const name of namesIn(storage))
+    if (read(name).some(({ seen }) => Date.now() - seen > KEPT_MS)) drop(slotOf(name))
   return {
     drop,
     of: (key: string): LastWords[] =>
@@ -113,14 +119,15 @@ export function lastWords(storage: DraftStorage | null) {
         .filter((name) => namesOf(slotOf(name))[1] === key)
         .flatMap(read)
         .sort((a, b) => b.at - a.at),
-    keep({ slot, at }: Slot, over: readonly Slot[], draft: Draft, disk: string | undefined): boolean {
+    keep({ slot, at }: Slot, over: readonly Slot[], draft: Draft, disk: string | undefined, mostMs: number): boolean {
       const { text, base, encoding } = draft
-      const change = disk === undefined || base === null || signedOut() ? undefined : changeOf(disk, text)
+      const change = disk === undefined || base === null || signedOut() ? undefined : changeOf(disk, text, mostMs)
       try {
         if (!storage || !change || change.words.length > MOST_WORDS) throw new Error("not kept")
-        const held = draft.held === true
+        const [held, seen] = [draft.held === true, Date.now()]
         const last = {
           at,
+          seen,
           over,
           base,
           encoding,
