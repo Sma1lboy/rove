@@ -81,10 +81,10 @@ func paneRow(app *state.App, it Item, reg *feature.Registry, sz theme.TypeScale)
 	hovered := ui.NewSignal(false)
 	active := it.Active
 	rowH := float32(it.Height)
-	left := float32(8 + it.Depth*14)
+	left := float32(6)
 	ui.Box().Style(s.Height(rowH), s.Padding(0, 8)).Children(func() {
 		row := ui.Row().Style(
-			s.Height(rowH), s.Radius(6), s.Padding(0, 6, 0, left), s.Gap(4), s.Align(s.Center),
+			s.Height(rowH), s.Radius(6), s.Padding(0, 6, 0, left), s.Gap(8), s.Align(s.Center),
 			s.Cursor(s.CursorPointer),
 			s.Background(func() s.Color {
 				if hovered.Get() {
@@ -114,6 +114,9 @@ func paneRow(app *state.App, it Item, reg *feature.Registry, sz theme.TypeScale)
 			})
 		})
 		row.Children(func() {
+			if it.Guides != "" {
+				guides(app, it.Guides, it.Height)
+			}
 			ui.Text(it.Label).Style(
 				s.FontSize(sz.Meta), s.SingleLine(true), s.Grow(1), s.MinWidth(0), s.Shrink(1),
 				s.TextColor(func() s.Color {

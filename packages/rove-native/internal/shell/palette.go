@@ -226,7 +226,10 @@ func paletteRow(app *state.App, sz theme.TypeScale, item paletteItem, selected f
 			return
 		}
 		ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center)).Children(func() {
-			inkText(app, item.title, sz.Body).Style(s.SingleLine(true), s.Grow(1), s.MinWidth(0))
+			title := inkText(app, item.title, sz.Body).Style(s.SingleLine(true), s.Grow(1), s.MinWidth(0))
+			if item.kind == paletteTask {
+				title.Style(s.LineHeight(1.2))
+			}
 			if item.meta != "" {
 				mutedText(app, item.meta, sz.Meta).Style(s.SingleLine(true), s.NoShrink(true))
 			}
