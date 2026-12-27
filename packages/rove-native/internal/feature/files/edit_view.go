@@ -82,6 +82,7 @@ func contentBar(app *state.App, m *Model, sess *session, c *fileContent) ui.Elem
 
 func conflictBar(app *state.App, m *Model, sess *session, c *fileContent) ui.Element {
 	sz := kit.Type(app)
+	shell := compareShell(app, c)
 	cur := func() *fileContent {
 		sess.rev.Get()
 		if sess.content != nil && sess.content.conflict != nil {
@@ -115,6 +116,16 @@ func conflictBar(app *state.App, m *Model, sess *session, c *fileContent) ui.Ele
 				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 			)
 			ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Gap(8), s.Align(s.Center)).Children(func() {
+				ui.Show(func() bool {
+					cf := cur().conflict
+					return cf != nil && cf.disk != nil && cf.disk.ReadOnly == ""
+				}, func() {
+					kit.Button(app, kit.ButtonProps{Key: "file-conflict-compare", Label: func() string { return i18n.T("editor.compare") }, Height: 24, OnClick: func() {
+						if sess.content != nil {
+							sess.content.openCompare()
+						}
+					}})
+				}, func() {})
 				kit.Button(app, kit.ButtonProps{Key: "file-conflict-reload", Label: func() string {
 					if cf := cur().conflict; cf != nil && cf.disk == nil {
 						return i18n.T("files.edDiscard")
@@ -122,7 +133,7 @@ func conflictBar(app *state.App, m *Model, sess *session, c *fileContent) ui.Ele
 					return i18n.T("files.edReload")
 				}, Height: 24, OnClick: func() {
 					if sess.content != nil {
-						m.conflictReload(sess, sess.content)
+						m.reloadWithUndo(sess, sess.content)
 					}
 				}})
 				ui.Show(func() bool {
@@ -152,5 +163,6 @@ func conflictBar(app *state.App, m *Model, sess *session, c *fileContent) ui.Ele
 				}, func() {})
 			})
 		}, func() {})
+		shell.CompareDialog()
 	})
 }
