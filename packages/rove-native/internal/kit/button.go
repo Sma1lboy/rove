@@ -10,8 +10,9 @@ import (
 	"rove-native/internal/theme"
 )
 
-// IconButtonProps describes a round, clear icon button. Key, Label and OnClick
-// are required, and Icon unless IconName or SVG is set.
+// IconButtonProps describes a round, clear icon button. Key and Label are
+// required, OnClick unless a menu opens from the button, and Icon unless
+// IconName or SVG is set.
 type IconButtonProps struct {
 	Key      string
 	Icon     string
@@ -23,8 +24,12 @@ type IconButtonProps struct {
 	Disabled func() bool
 	Dot      func() bool    // unread dot in the corner
 	Menu     func(*ui.Menu) // a click opens this menu instead of OnClick
-	Size     float32        // 28 when zero
-	IconSize float32        // 16 when zero
+	// KeepFocus leaves the focus where it was on a press, as beside a page or editor.
+	KeepFocus bool
+	// Content replaces the icon with a drawing in the button's colour.
+	Content  func(color func() s.Color)
+	Size     float32 // 28 when zero
+	IconSize float32 // 16 when zero
 }
 
 func IconButton(app *state.App, p IconButtonProps) ui.Element {
@@ -59,24 +64,26 @@ func IconButton(app *state.App, p IconButtonProps) ui.Element {
 	).Key(p.Key).Role(ui.RoleButton).Label(p.Label).Tooltip(p.Label).Focusable().OnHover(hovered.Set)
 	if p.Menu != nil {
 		el.PopoverMenuButton(p.Menu, ui.PopoverMenuButtonOptions{Placement: ui.Placement{Align: s.End}})
-	} else {
+	} else if p.OnClick != nil {
 		el.OnClick(func() {
 			if !off() {
 				p.OnClick()
 			}
-		}).
-			OnKey(func(ev ui.KeyEvent) bool {
-				if ev.Mods != 0 || ev.Key != ui.KeyEnter && ev.Key != ui.KeySpace {
-					return false
-				}
-				if !off() {
-					p.OnClick()
-				}
-				return true
-			})
+		}).OnKey(func(ev ui.KeyEvent) bool {
+			if ev.Mods != 0 || ev.Key != ui.KeyEnter && ev.Key != ui.KeySpace {
+				return false
+			}
+			if !off() {
+				p.OnClick()
+			}
+			return true
+		})
 	}
 	if p.Disabled != nil {
 		el.Disabled(p.Disabled)
+	}
+	if p.KeepFocus {
+		el.KeepFocus()
 	}
 	color := func() s.Color {
 		pal := app.Palette.Get()
@@ -91,6 +98,8 @@ func IconButton(app *state.App, p IconButtonProps) ui.Element {
 	el.Children(func() {
 		size := []s.Attr{s.Width(p.IconSize), s.Height(p.IconSize), s.TextColor(color)}
 		switch {
+		case p.Content != nil:
+			p.Content(color)
 		case p.SVG != nil:
 			ui.Icon(p.SVG).Style(size...)
 		case p.IconName != nil:
@@ -124,6 +133,7 @@ const (
 	Primary
 	Danger
 	DangerQuiet // outlined, red text
+	Quiet       // no fill or border, muted text
 )
 
 // PrimaryIf marks the chosen one of a row of buttons.
@@ -139,10 +149,13 @@ type ButtonProps struct {
 	Key      string
 	Label    func() string
 	Tone     Tone
-	Icon     string  // before the label
-	Height   float32 // 28 when zero
+	Icon     string        // before the label
+	IconName func() string // Icon, when it changes
+	Height   float32       // 28 when zero
 	Disabled func() bool
 	OnClick  func()
+	// KeepFocus is IconButtonProps.KeepFocus.
+	KeepFocus bool
 }
 
 func Button(app *state.App, p ButtonProps) ui.Element {
@@ -157,6 +170,8 @@ func Button(app *state.App, p ButtonProps) ui.Element {
 			return pal.Ink
 		case DangerQuiet:
 			return pal.Error
+		case Quiet:
+			return pal.Muted
 		}
 		return pal.Paper
 	}
@@ -186,6 +201,8 @@ func Button(app *state.App, p ButtonProps) ui.Element {
 				return pal.Error
 			case hot:
 				return pal.Hover
+			case p.Tone == Quiet:
+				return s.Transparent
 			}
 			return pal.Inset
 		}),
@@ -213,9 +230,16 @@ func Button(app *state.App, p ButtonProps) ui.Element {
 	if p.Disabled != nil {
 		el.Disabled(p.Disabled)
 	}
+	if p.KeepFocus {
+		el.KeepFocus()
+	}
 	el.Children(func() {
-		if p.Icon != "" {
-			icons.Icon(p.Icon).Style(s.Width(14), s.Height(14), s.TextColor(ink))
+		icon := []s.Attr{s.Width(14), s.Height(14), s.TextColor(ink)}
+		switch {
+		case p.IconName != nil:
+			ui.Dynamic(func() { icons.Icon(p.IconName()).Style(icon...) })
+		case p.Icon != "":
+			icons.Icon(p.Icon).Style(icon...)
 		}
 		ui.Text(p.Label).Style(s.FontSize(sz.Meta), s.FontWeight(s.Medium), s.SingleLine(true), s.TextColor(ink))
 	})
@@ -228,6 +252,7 @@ func Link(app *state.App, key string, label func() string, onClick func(), color
 	hovered := ui.NewSignal(false)
 	return ui.Box().Style(
 		s.Padding(4, 6), s.Radius(6), s.NoShrink(true), s.Cursor(s.CursorPointer),
+		s.Disabled(s.Cursor(s.CursorDefault), s.Opacity(0.5)),
 		s.Background(func() s.Color {
 			if hovered.Get() {
 				return app.Palette.Get().Hover

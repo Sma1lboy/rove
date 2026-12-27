@@ -13,7 +13,7 @@ import (
 
 	"rove-native/internal/bridge"
 	"rove-native/internal/i18n"
-	"rove-native/internal/icons"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -405,7 +405,7 @@ func Dialogs(app *state.App) {
 					s.FontSize(16), s.FontWeight(s.Semibold), s.Grow(1), s.SingleLine(true),
 					s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 				)
-				closeButton(app, func() { d.close() })
+				kit.CloseButton(app, "continuechat-close", func() { d.close() })
 			})
 			source := task.Name()
 			if source == "" {
@@ -481,27 +481,6 @@ func Dialogs(app *state.App) {
 					)
 			})
 		})
-	})
-}
-
-func closeButton(app *state.App, onClick func()) ui.Element {
-	hovered := ui.NewSignal(false)
-	return ui.Box().Style(
-		s.Width(28), s.Height(28), s.Radius(999),
-		s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
-		s.Background(func() s.Color {
-			if hovered.Get() {
-				return app.Palette.Get().Hover
-			}
-			return s.Transparent
-		}),
-	).OnHover(hovered.Set).OnClick(onClick).
-		Key("continuechat-close").Role(ui.RoleButton).Label(func() string { return i18n.T("continuechat.close") }).
-		Tooltip(func() string { return i18n.T("continuechat.close") }).Children(func() {
-		icons.Icon("close").Style(
-			s.Width(15), s.Height(15),
-			s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
-		)
 	})
 }
 

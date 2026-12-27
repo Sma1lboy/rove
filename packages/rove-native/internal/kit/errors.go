@@ -27,7 +27,7 @@ func ErrorText(err error) string {
 		return api.Code
 	}
 	if errors.Is(err, context.DeadlineExceeded) {
-		return "timeout"
+		return i18n.Peek("kit.timeout")
 	}
 	return err.Error()
 }

@@ -11,17 +11,6 @@ import (
 	"rove-native/internal/state"
 )
 
-func dialogTitle(app *state.App, text string) ui.Element {
-	return ui.Text(text).Style(
-		s.FontSize(kit.Type(app).Title), s.FontWeight(s.Semibold), s.Wrap(true),
-		s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
-	)
-}
-
-func dialogActions(app *state.App, children func()) ui.Element {
-	return ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center), s.Justify(s.End), s.Wrap(true)).Children(children)
-}
-
 func connectorDialogs(app *state.App, m *model) {
 	machineAddDialog(app, m)
 	machineHostKeyDialog(app, m)
@@ -62,7 +51,7 @@ func connectorDialogs(app *state.App, m *model) {
 func machineAddDialog(app *state.App, m *model) {
 	ui.Dialog(m.MachineAddOpen, func(panel ui.Element) {
 		panel.Label(func() string { return i18n.T("connectors.machinesAdd") }).Style(kit.Panel(app, 480))
-		dialogTitle(app, i18n.T("connectors.machinesAdd"))
+		kit.Title(app, func() string { return i18n.T("connectors.machinesAdd") })
 		noteText(app, i18n.T("connectors.machinesAddressHint"))
 		input := ui.TextInput(m.MachineAddTarget)
 		input.Placeholder(func() string { return "me@studio.local" })
@@ -70,11 +59,11 @@ func machineAddDialog(app *state.App, m *model) {
 		input.Key("machine-add-target")
 		input.ReadOnly(func() bool { return m.MachineAddBusy.Get() })
 		input.OnSubmit(func() { m.machineAdd() })
-		input.Style(s.Of(textInputStyle(app), s.Width(s.Fill)))
+		input.Style(s.Of(kit.Input(app), s.Width(s.Fill)))
 		ui.Show(func() bool { return m.MachineAddError.Get() != "" }, func() {
 			errorLine(app, m.MachineAddError.Get())
 		}, func() {})
-		dialogActions(app, func() {
+		kit.Actions(func() {
 			kit.Button(app, kit.ButtonProps{Key: "machine-add-cancel", Label: func() string { return i18n.T("connectors.cancel") }, Disabled: func() bool { return m.MachineAddBusy.Get() }, OnClick: m.machineAddClose})
 			kit.Button(app, kit.ButtonProps{Key: "machine-add-submit", Label: func() string { return i18n.T("connectors.machinesConnect") }, Tone: kit.Primary, Disabled: func() bool {
 				return m.MachineAddBusy.Get() || strings.TrimSpace(m.MachineAddTarget.Get()) == ""
@@ -94,7 +83,7 @@ func machineHostKeyDialog(app *state.App, m *model) {
 			target = m.MachineAddTarget.Peek()
 		}
 		panel.Label(func() string { return i18n.T("connectors.machinesAdd") }).Style(kit.Panel(app, 500))
-		dialogTitle(app, i18n.T("connectors.machinesAdd"))
+		kit.Title(app, func() string { return i18n.T("connectors.machinesAdd") })
 		bodyText(app, fill("connectors.machinesHostKey", "machine", target))
 		if len(step.Fingerprints) > 0 {
 			monoText(app, strings.Join(step.Fingerprints, "\n"))
@@ -103,7 +92,7 @@ func machineHostKeyDialog(app *state.App, m *model) {
 		ui.Show(func() bool { return m.MachineAddError.Get() != "" }, func() {
 			errorLine(app, m.MachineAddError.Get())
 		}, func() {})
-		dialogActions(app, func() {
+		kit.Actions(func() {
 			kit.Button(app, kit.ButtonProps{Key: "machine-hostkey-cancel", Label: func() string { return i18n.T("connectors.cancel") }, Disabled: func() bool { return m.MachineAddBusy.Get() }, OnClick: m.machineHostKeyClose})
 			kit.Button(app, kit.ButtonProps{Key: "machine-hostkey-trust", Label: func() string { return i18n.T("connectors.machinesTrust") }, Tone: kit.Primary, Disabled: func() bool { return m.MachineAddBusy.Get() }, OnClick: m.machineTrust})
 		})
@@ -113,19 +102,19 @@ func machineHostKeyDialog(app *state.App, m *model) {
 func machineRenameDialog(app *state.App, m *model) {
 	ui.Dialog(m.MachineRenameOpen, func(panel ui.Element) {
 		panel.Label(func() string { return i18n.T("connectors.machinesRename") }).Style(kit.Panel(app, 440))
-		dialogTitle(app, i18n.T("connectors.machinesRename"))
+		kit.Title(app, func() string { return i18n.T("connectors.machinesRename") })
 		input := ui.TextInput(m.MachineRenameName)
 		input.Placeholder(func() string { return i18n.T("connectors.machinesName") })
 		input.Label(func() string { return i18n.T("connectors.machinesName") })
 		input.Key("machine-rename-input")
 		input.ReadOnly(func() bool { return m.MachineRenameBusy.Get() })
 		input.OnSubmit(func() { m.machineRenameSave() })
-		input.Style(s.Of(textInputStyle(app), s.Width(s.Fill)))
+		input.Style(s.Of(kit.Input(app), s.Width(s.Fill)))
 		input.Focus()
 		ui.Show(func() bool { return m.MachineRenameError.Get() != "" }, func() {
 			errorLine(app, m.MachineRenameError.Get())
 		}, func() {})
-		dialogActions(app, func() {
+		kit.Actions(func() {
 			kit.Button(app, kit.ButtonProps{Key: "machine-rename-cancel", Label: func() string { return i18n.T("connectors.cancel") }, Disabled: func() bool { return m.MachineRenameBusy.Get() }, OnClick: m.machineRenameClose})
 			kit.Button(app, kit.ButtonProps{Key: "machine-rename-save", Label: func() string { return i18n.T("connectors.machinesSave") }, Tone: kit.Primary, Disabled: func() bool {
 				return m.MachineRenameBusy.Get() || strings.TrimSpace(m.MachineRenameName.Get()) == ""
@@ -149,7 +138,7 @@ func machineRemoveDialog(app *state.App, m *model) {
 		ui.Show(func() bool { return m.MachineRemoveError.Get() != "" }, func() {
 			errorLine(app, m.MachineRemoveError.Get())
 		}, func() {})
-		dialogActions(app, func() {
+		kit.Actions(func() {
 			kit.Button(app, kit.ButtonProps{Key: "machine-remove-cancel", Label: func() string { return i18n.T("connectors.cancel") }, Disabled: func() bool { return m.MachineRemoveBusy.Get() }, OnClick: m.machineRemoveClose})
 			kit.Button(app, kit.ButtonProps{Key: "machine-remove-confirm", Label: func() string { return i18n.T("connectors.machinesRemoveYes") }, Tone: kit.DangerQuiet, Disabled: func() bool { return m.MachineRemoveBusy.Get() }, OnClick: m.machineRemoveSave})
 		})
@@ -159,14 +148,14 @@ func machineRemoveDialog(app *state.App, m *model) {
 func inboxNewDialog(app *state.App, m *model) {
 	ui.Dialog(m.InboxNewOpen, func(panel ui.Element) {
 		panel.Label(func() string { return i18n.T("connectors.inboxNew") }).Style(kit.Panel(app, 560))
-		dialogTitle(app, i18n.T("connectors.inboxNew"))
+		kit.Title(app, func() string { return i18n.T("connectors.inboxNew") })
 		input := ui.TextInput(m.InboxNewName)
 		input.Label(func() string { return i18n.T("connectors.inboxName") })
 		input.Placeholder(func() string { return "Grok Bot" })
 		input.Key("inbox-new-name")
 		input.ReadOnly(func() bool { return m.InboxNewBusy.Get() })
 		input.OnSubmit(func() { m.inboxCreate() })
-		input.Style(s.Of(textInputStyle(app), s.Width(s.Fill)))
+		input.Style(s.Of(kit.Input(app), s.Width(s.Fill)))
 		input.Focus()
 		noteText(app, i18n.T("connectors.inboxIcon"))
 		ui.Dynamic(func() {
@@ -269,7 +258,7 @@ func inboxNewDialog(app *state.App, m *model) {
 			return value
 		}
 		dest := ui.SelectNamed[func() []string](m.InboxNewDest, destOptions, destLabel)
-		dest.Key("inbox-new-dest").Label(func() string { return i18n.T("connectors.inboxPickRoutine") }).Style(s.Of(selectStyle(app), s.Width(s.Fill)))
+		dest.Key("inbox-new-dest").Label(func() string { return i18n.T("connectors.inboxPickRoutine") }).Style(s.Of(kit.Select(app), s.Width(s.Fill)))
 		dest.Disabled(func() bool { return m.InboxNewBusy.Get() })
 		ui.Show(func() bool {
 			return strings.HasPrefix(m.InboxNewDest.Get(), "bot:")
@@ -287,7 +276,7 @@ func inboxNewDialog(app *state.App, m *model) {
 					s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 				)
 				rate := ui.SelectNamed(m.InboxNewRate, []string{"1/m", "10/m", "1/s", "2/s", "5/s"}, nil)
-				rate.Key("inbox-new-rate").Label(func() string { return i18n.T("connectors.inboxRate") }).Style(selectStyle(app))
+				rate.Key("inbox-new-rate").Label(func() string { return i18n.T("connectors.inboxRate") }).Style(kit.Select(app))
 				rate.Disabled(func() bool { return m.InboxNewBusy.Get() })
 			})
 			ui.Column().Style(s.Gap(4)).Children(func() {
@@ -299,7 +288,7 @@ func inboxNewDialog(app *state.App, m *model) {
 				burst.Label(func() string { return i18n.T("connectors.inboxBurst") })
 				burst.Key("inbox-new-burst")
 				burst.ReadOnly(func() bool { return m.InboxNewBusy.Get() })
-				burst.Style(s.Of(textInputStyle(app), s.Width(90)))
+				burst.Style(s.Of(kit.Input(app), s.Width(90)))
 			})
 			ui.Column().Style(s.Gap(4)).Children(func() {
 				ui.Text(i18n.T("connectors.inboxExpiry")).Style(
@@ -312,14 +301,14 @@ func inboxNewDialog(app *state.App, m *model) {
 					}
 					return fill("connectors.inboxExpiryDays", "days", strings.TrimSuffix(value, "d"))
 				})
-				expiry.Key("inbox-new-expiry").Label(func() string { return i18n.T("connectors.inboxExpiry") }).Style(selectStyle(app))
+				expiry.Key("inbox-new-expiry").Label(func() string { return i18n.T("connectors.inboxExpiry") }).Style(kit.Select(app))
 				expiry.Disabled(func() bool { return m.InboxNewBusy.Get() })
 			})
 		})
 		ui.Show(func() bool { return m.InboxNewError.Get() != "" }, func() {
 			errorLine(app, m.InboxNewError.Get())
 		}, func() {})
-		dialogActions(app, func() {
+		kit.Actions(func() {
 			kit.Button(app, kit.ButtonProps{Key: "inbox-new-cancel", Label: func() string { return i18n.T("connectors.cancel") }, Disabled: func() bool { return m.InboxNewBusy.Get() }, OnClick: m.inboxNewClose})
 			kit.Button(app, kit.ButtonProps{Key: "inbox-create", Label: func() string { return i18n.T("connectors.inboxCreate") }, Tone: kit.Primary, Disabled: func() bool {
 				return m.InboxNewBusy.Get() || strings.TrimSpace(m.InboxNewName.Get()) == ""
@@ -373,13 +362,13 @@ func inboxBindDialog(app *state.App, m *model) {
 			return value
 		}
 		sel := ui.SelectNamed[func() []string](m.InboxBindPick, options, labelOf)
-		sel.Key("inbox-bind-pick").Label(func() string { return i18n.T("connectors.inboxGoesTo") }).Style(s.Of(selectStyle(app), s.Width(s.Fill)))
+		sel.Key("inbox-bind-pick").Label(func() string { return i18n.T("connectors.inboxGoesTo") }).Style(s.Of(kit.Select(app), s.Width(s.Fill)))
 		sel.Disabled(func() bool { return m.InboxBindBusy.Get() })
 		warningLine(app, i18n.T("connectors.inboxBindRisk")+" "+i18n.T("connectors.inboxBindLater"))
 		ui.Show(func() bool { return m.InboxBindError.Get() != "" }, func() {
 			errorLine(app, m.InboxBindError.Get())
 		}, func() {})
-		dialogActions(app, func() {
+		kit.Actions(func() {
 			kit.Button(app, kit.ButtonProps{Key: "inbox-bind-cancel", Label: func() string { return i18n.T("connectors.cancel") }, Disabled: func() bool { return m.InboxBindBusy.Get() }, OnClick: m.inboxBindClose})
 			kit.Button(app, kit.ButtonProps{Key: "inbox-bind-save", Label: func() string { return i18n.T("connectors.inboxBindSave") }, Tone: kit.Primary, Disabled: func() bool { return m.InboxBindBusy.Get() }, OnClick: m.inboxBindSave})
 		})
@@ -402,7 +391,7 @@ func inboxEditDialog(app *state.App, m *model) {
 		input.Key("inbox-edit-name")
 		input.ReadOnly(func() bool { return m.InboxEditBusy.Get() })
 		input.OnSubmit(func() { m.inboxEditSave() })
-		input.Style(s.Of(textInputStyle(app), s.Width(s.Fill)))
+		input.Style(s.Of(kit.Input(app), s.Width(s.Fill)))
 		noteText(app, i18n.T("connectors.inboxIcon"))
 		ui.Dynamic(func() {
 			selected := m.InboxEditIcon.Get()
@@ -419,7 +408,7 @@ func inboxEditDialog(app *state.App, m *model) {
 		ui.Show(func() bool { return m.InboxEditError.Get() != "" }, func() {
 			errorLine(app, m.InboxEditError.Get())
 		}, func() {})
-		dialogActions(app, func() {
+		kit.Actions(func() {
 			kit.Button(app, kit.ButtonProps{Key: "inbox-edit-cancel", Label: func() string { return i18n.T("connectors.cancel") }, Disabled: func() bool { return m.InboxEditBusy.Get() }, OnClick: m.inboxEditClose})
 			kit.Button(app, kit.ButtonProps{Key: "inbox-edit-save", Label: func() string { return i18n.T("connectors.save") }, Tone: kit.Primary, Disabled: func() bool {
 				return m.InboxEditBusy.Get() || strings.TrimSpace(m.InboxEditName.Get()) == ""
@@ -470,7 +459,7 @@ func inboxHookTurnOnDialog(app *state.App, m *model) {
 		ui.Show(func() bool { return m.InboxHookError.Get() != "" }, func() {
 			errorLine(app, m.InboxHookError.Get())
 		}, func() {})
-		dialogActions(app, func() {
+		kit.Actions(func() {
 			kit.Button(app, kit.ButtonProps{Key: "inbox-hook-cancel", Label: func() string { return i18n.T("connectors.cancel") }, Disabled: func() bool { return m.InboxHookBusy.Get() }, OnClick: m.inboxHookClose})
 			kit.Button(app, kit.ButtonProps{Key: "inbox-hook-confirm", Label: func() string { return i18n.T("connectors.hookOn") }, Tone: kit.Primary, Disabled: func() bool { return m.InboxHookBusy.Get() }, OnClick: func() {
 				mode := m.InboxHookMode.Peek()

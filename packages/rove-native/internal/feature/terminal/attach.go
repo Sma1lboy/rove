@@ -5,12 +5,11 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"rove-native/internal/kit"
 	"strings"
 	"time"
 
 	"github.com/egoist/mygo/transfer"
-
-	"rove-native/internal/kit"
 )
 
 const (
