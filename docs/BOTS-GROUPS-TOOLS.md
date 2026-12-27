@@ -28,7 +28,7 @@ You ask in plain words, and the bot runs the command.
 | --- | --- |
 | Look up earlier messages | `rove api group-history`, `group-search` |
 | Bring in another bot | `rove api group-call` |
-| Note something on the [group board](BOTS-GROUPS-BOARD.md) | `rove api group-board-add` |
+| Note something on the [group board](BOTS-GROUPS-BOARD.md) | `rove api group-board-add`, `group-board-done` |
 | Work on a repository | `rove api add` starts a separate session |
 | Report on that work | `rove api group-tasks` |
 | Remember something | `rove api memory-add`, `memory-edit`, `memory-delete`, `memory-save` |
