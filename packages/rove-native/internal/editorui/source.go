@@ -2,6 +2,7 @@ package editorui
 
 import (
 	"strings"
+	"unicode/utf8"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -38,6 +39,7 @@ func NewSourceView(app *state.App, doc *textdoc.TextDoc, name string) *SourceVie
 		Font:        editor.Font{Family: theme.MonoFont, Size: float32(prefs.TermFontSize)},
 		LineHeight:  1.5,
 		Label:       name,
+		LineNumbers: editor.LineNumbersOff,
 		Placeholder: trPeek("rich.placeholder"),
 	}
 	sv := &SourceView{App: app, Doc: doc, Name: name, Buf: buf, St: st, lastText: text, lastPals: app.Palettes.Peek()}
@@ -56,7 +58,7 @@ func (sv *SourceView) sync() {
 		sv.lastText = st.Text
 		if fileText(sv.Buf) != st.Text {
 			sv.applying = true
-			sv.Buf.Reset(st.Text)
+			sv.merge(st.Text)
 			sv.applying = false
 		}
 	}
@@ -183,6 +185,29 @@ func (sv *SourceView) InsertBlock(text string) {
 func (sv *SourceView) Text() string { return fileText(sv.Buf) }
 
 // fileText is the buffer as the file has it: String ends every line in \n.
+func (sv *SourceView) merge(next string) {
+	old := sv.Buf.String()
+	lf := strings.ReplaceAll(strings.ReplaceAll(next, "\r\n", "\n"), "\r", "\n")
+	head := 0
+	for head < len(old) && head < len(lf) && old[head] == lf[head] {
+		head++
+	}
+	for head > 0 && head < len(old) && !utf8.RuneStart(old[head]) {
+		head--
+	}
+	tail := 0
+	for tail < len(old)-head && tail < len(lf)-head && old[len(old)-1-tail] == lf[len(lf)-1-tail] {
+		tail++
+	}
+	for tail > 0 && !utf8.RuneStart(old[len(old)-tail]) {
+		tail--
+	}
+	sv.Buf.EditRemote(editor.Edit{Start: head, End: len(old) - tail, Text: lf[head : len(lf)-tail]})
+	if fileText(sv.Buf) != next {
+		sv.Buf.Reset(next)
+	}
+}
+
 func fileText(b *editor.Buffer) string {
 	var out strings.Builder
 	_, _ = b.WriteTo(&out)

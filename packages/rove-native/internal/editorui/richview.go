@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/richtext"
 
@@ -57,7 +58,12 @@ func (v *RichView) options(readOnly bool) richtext.EditorOptions {
 		ReadOnly:    readOnly,
 		Theme:       richTheme(sz),
 		OnChange:    func() { v.typed() },
-		OnLink:      openLink,
+		OnLink: func(url string) {
+			if c := ui.Current(); readOnly || c != nil && c.Modifiers()&ui.Cmd != 0 {
+				openLink(url)
+			}
+		},
+		OnCommand: func(name string) bool { return name == "paste" && !readOnly && v.pasteMarkdown() },
 		OnLinkCommand: func() {
 			v.editLink()
 		},
@@ -95,6 +101,35 @@ func openLink(url string) {
 	}
 }
 
+func (v *RichView) pasteMarkdown() bool {
+	c := ui.Current()
+	if c == nil {
+		return false
+	}
+	if _, _, _, st := v.caretParagraph(); st.CodeBlock || st.Row != richtext.NoRow {
+		return false
+	}
+	d := c.Clipboard().Data(richtext.Format, transfer.HTML, richtext.RTF, transfer.Text)
+	for _, rich := range []transfer.Format{richtext.Format, transfer.HTML, richtext.RTF} {
+		if b, err := d.Read(rich); err == nil && len(b) > 0 {
+			return false
+		}
+	}
+	pasted := strings.ReplaceAll(c.Clipboard().Text(), "\r\n", "\n")
+	if pasted == "" {
+		return false
+	}
+	if a, z := v.RT.Selection(); a != z && strings.HasPrefix(pasted, "http") && LinkFrom(pasted) != "" {
+		v.SetLink(pasted)
+	} else if strings.ContainsAny(pasted, "*_`#[>|~\n") || strings.HasPrefix(pasted, "- ") {
+		v.RT.Insert(richtext.ParseMarkdown(pasted))
+	} else {
+		return false
+	}
+	v.changed()
+	return true
+}
+
 // typed follows an edit the user made: a "/" opens the block menu.
 func (v *RichView) typed() {
 	v.changed()
@@ -105,7 +140,7 @@ func (v *RichView) typed() {
 	}
 	r := rs[c-1]
 	_, start, _, st := v.caretParagraph()
-	if st.CodeBlock || st.Row != richtext.NoRow || st.Heading != 0 || st.List != richtext.NoList || st.Quote {
+	if st.CodeBlock || st.Row != richtext.NoRow || st.Heading != 0 {
 		return
 	}
 	if (r == '/' && (c-1 == start || rs[c-2] == ' ' || rs[c-2] == '\t')) || (r == '、' && c-1 == start) {
@@ -146,6 +181,18 @@ func (v *RichView) key(key ui.Key, mods ui.Modifiers, readOnly bool) bool {
 		return false
 	case mods == 0 && key == ui.KeyEnter && !readOnly:
 		return v.cellBelow()
+	case mods == ui.Cmd|ui.Shift && key == ui.KeyS && !readOnly:
+		v.RT.ToggleStrikethrough()
+		v.changed()
+		return true
+	case mods == ui.Cmd|ui.Shift && key == ui.KeyB && !readOnly:
+		v.RT.ToggleQuote()
+		v.changed()
+		return true
+	case mods == ui.Cmd|ui.Alt && key == ui.KeyC && !readOnly:
+		v.RT.ToggleCodeBlock()
+		v.changed()
+		return true
 	case mods == ui.Cmd && key == ui.KeyF:
 		v.find.open.Set(true)
 		v.find.spans.Set(v.find.spans.Peek() + 1)

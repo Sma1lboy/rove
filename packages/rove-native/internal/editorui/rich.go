@@ -66,7 +66,9 @@ func (v *RichView) load(src string) {
 		v.RT = richtext.NewDocument(text)
 		v.RT.SetSelection(0, 0)
 	} else {
+		a, c := v.RT.Selection()
 		v.RT.SetText(text)
+		v.RT.SetSelection(min(a, text.Len()), min(c, text.Len()))
 	}
 	v.version = v.RT.Version()
 }
