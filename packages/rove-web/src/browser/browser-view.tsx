@@ -136,7 +136,7 @@ export function BrowserView({
     watch.observe(el)
     return () => watch.disconnect()
   }, [])
-  const plainDraft = far && !editing ? draft.replace(/^http:\/\//, "") : draft
+  const plainDraft = far && !editing ? draft.replace(/^http:\/\/|(?<=:\d+)\/$/g, "") : draft
   const shownDraft = path === null || editing || !bar.current ? plainDraft : elideToBar(bar.current, draft, barWidth)
 
   const parsedUrl = verdict && url ? new URL(url) : null
@@ -393,8 +393,7 @@ export function BrowserView({
             title={t("browser.onMachine", { machine: machineLabel })}
             data-browser-machine=""
           >
-            <Icon name="device-desktop" size="xs" />
-            <span className="truncate">{machineLabel}</span>
+            {machineLabel}
           </span>
         )}
         <input
