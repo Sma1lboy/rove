@@ -353,7 +353,7 @@ func (m *Model) session(id string) *session {
 	if s == nil {
 		s = &session{
 			id:          id,
-			recent:      m.recentFor(id),
+			recent:      m.recentFor(id).Files,
 			rev:         ui.NewSignal(0),
 			query:       ui.NewSignal(""),
 			scope:       ui.NewSignal(scopeWorking),
@@ -376,6 +376,9 @@ func (m *Model) session(id string) *session {
 			blockStates: map[string]*blockState{},
 		}
 		m.seedSession(s)
+		for _, dir := range m.recentFor(id).Expanded {
+			s.expanded[dir] = true
+		}
 		m.sessions[id] = s
 	}
 	return s
@@ -522,6 +525,9 @@ func (m *Model) panelClosed(c *ui.Context) {
 	}
 	m.lastCtx = c
 	m.leave(m.sessions[m.taskID])
+	if s := m.sessions[m.taskID]; s != nil {
+		m.keepSession(s)
+	}
 	m.stopPoll()
 	m.panel = panelNone
 	m.taskID = ""
