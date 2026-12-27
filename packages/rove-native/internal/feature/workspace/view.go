@@ -51,7 +51,8 @@ func Chat(app *state.App, r *feature.Registry) (available, on bool) {
 	m := managerFor(app, r)
 	ts := m.taskState(id)
 	tab, ok := m.selectedLive(ts)
-	if !ok || !m.canChat(tab) {
+	// rove-web reads a chat off the screen for these protocols only.
+	if p := tab.EngineProtocol; !ok || !m.canChat(tab) || p != "" && p != "claude" && p != "codex" {
 		return false, false
 	}
 	return true, m.effectiveChat(ts, tab)

@@ -143,7 +143,7 @@ var en = map[string]string{
 	"sessions.botTroubleDelete":       "Couldn't delete it.",
 	"sessions.listLabel":              "Sessions",
 	"sessions.ungrouped":              "Ungrouped",
-	"sessions.bots":                   "Bot",
+	"sessions.bots":                   "Bots",
 	"sessions.connectorWeixin":        "WeChat",
 	"sessions.connectorLark":          "Lark",
 	"sessions.connectorInbox":         "Webhooks",

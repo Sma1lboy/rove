@@ -238,7 +238,7 @@ var en = map[string]string{
 	"shell.launchTitle":         "Could not start Rove",
 	"shell.launchHint":          "Install the rove CLI, or set ROVE_NATIVE_URL to an existing bridge.",
 	"shell.inbox":               "Inbox %d",
-	"shell.navBots":             "Bot",
+	"shell.navBots":             "Bots",
 	"shell.navBeta":             "Beta",
 	"shell.navKanban":           "Kanban",
 	"shell.navRoutines":         "Routines",

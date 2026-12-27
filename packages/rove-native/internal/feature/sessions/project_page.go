@@ -251,7 +251,7 @@ func projectView(app *state.App, _ *feature.Registry) {
 								hovered := ui.NewSignal(false)
 								checked := func() bool { return picked.Get() && chosen.Get()[it.ID] }
 								ui.Column().Style(
-									s.Width(s.Fill), s.Padding(8, 8), s.Gap(2), s.Radius(8), s.Cursor(s.CursorPointer),
+									s.Width(s.Fill), s.Padding(8, 8), s.Gap(4), s.Radius(8), s.Cursor(s.CursorPointer),
 									s.Background(func() s.Color {
 										pal := app.Palette.Get()
 										if checked() {

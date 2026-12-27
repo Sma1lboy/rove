@@ -52,7 +52,7 @@ func PanelButtons(app *state.App, reg *feature.Registry, bot bool) {
 		if bot {
 			order = []string{"files", "browser"}
 		}
-		seen := map[string]bool{"session-info": true, "changes": bot}
+		seen := map[string]bool{"session-info": true, "changes": bot, "doc": true} // a document opens from the Files panel
 		render := func(p feature.Panel) {
 			seen[p.ID] = true
 			iconName := p.Icon
