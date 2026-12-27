@@ -13,6 +13,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/bridge"
+	"rove-native/internal/feature"
 	"rove-native/internal/state"
 )
 
@@ -81,6 +82,7 @@ func (m *Model) screenWatch(taskID, tabID string) (stop func()) {
 			return
 		}
 		s.screen.view.Set(v)
+		feature.SetScreenMode(taskID, tabID, v.Mode)
 		m.syncEntries(s)
 		m.publish(s)
 	}
