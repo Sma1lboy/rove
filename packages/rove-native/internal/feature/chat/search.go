@@ -97,6 +97,7 @@ func chatSearchBar(app *state.App, m *Model) {
 				input.Placeholder(func() string { return i18n.T("chat.searchPlaceholder") }).
 					Style(
 						s.Grow(1), s.MinWidth(0), s.Height(30), s.Padding(0), s.Radius(0),
+						s.BorderWidth(0), s.Background(s.Transparent),
 						s.FontSize(bodySize(app)), s.LineHeight(1.4),
 						s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 						s.PlaceholderColor(func() s.Color { return app.Palette.Get().Muted }),
