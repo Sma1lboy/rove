@@ -8,6 +8,7 @@ import (
 	"github.com/egoist/mygo"
 
 	"rove-native/internal/feature"
+	"rove-native/internal/feature/browser"
 	"rove-native/internal/i18n"
 	"rove-native/internal/keys"
 	"rove-native/internal/state"
@@ -53,7 +54,12 @@ func runBinding(id string) func(*mygo.MenuItem, *mygo.Window) {
 		}
 		menuHost.Show()
 		app, reg := menuHost.App, menuHost.Reg
-		app.Post(func() { keys.RunBinding(app, reg, id) })
+		run := func() { keys.RunBinding(app, reg, id) }
+		if id == "chat.tab.close" {
+			browser.CloseFocusedTab(app, run)
+			return
+		}
+		app.Post(run)
 	}
 }
 
@@ -122,12 +128,12 @@ func buildMenu() {
 	}
 	zoomIn := zoom(i18n.Peek("desktop.menuZoomIn"), "Command+Plus", 1)
 	zoomIn.Role = mygo.RoleZoomIn
-	reload := func(label, accel string) *mygo.MenuItem {
+	reload := func(label, accel string, hard bool) *mygo.MenuItem {
 		return &mygo.MenuItem{Label: label, Accelerator: accel, Click: func(_ *mygo.MenuItem, focused *mygo.Window) {
 			if isComputerWindow(focused) {
 				focused.Page().Reload()
 			} else if h.App != nil {
-				h.App.Client.Reconnect()
+				browser.ReloadFocusedTab(h.App, hard, h.App.Client.Reconnect)
 			}
 		}}
 	}
@@ -177,8 +183,8 @@ func buildMenu() {
 			command(i18n.Peek("desktop.menuSplitRight"), "workspace.split.right"),
 			command(i18n.Peek("desktop.menuSplitDown"), "workspace.split.down"),
 			mygo.Separator(),
-			reload(i18n.Peek("desktop.menuReload"), "CmdOrCtrl+R"),
-			reload(i18n.Peek("desktop.menuForceReload"), "Shift+CmdOrCtrl+R"),
+			reload(i18n.Peek("desktop.menuReload"), "CmdOrCtrl+R", false),
+			reload(i18n.Peek("desktop.menuForceReload"), "Shift+CmdOrCtrl+R", true),
 			mygo.Separator(),
 			zoom(i18n.Peek("desktop.menuActualSize"), "Command+0", 0),
 			zoomIn,
