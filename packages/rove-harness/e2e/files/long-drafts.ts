@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process"
 import type { BrowserContext, Page } from "@playwright/test"
 import { MOST_MS } from "../../../rove-web/src/editor/drafts/last-words.ts"
 import { pageProcesses } from "../crash/why-stuck.ts"
@@ -341,6 +342,23 @@ const closing = (mb: number, busy = false): Scene => [
   },
 ]
 
+const storageDies: Scene = ["long text, the browser's storage crashes", async ({ browser, at, check }, file) => {
+  if (process.platform !== "linux" || process.env.ROVE_WALK_BROWSER !== "webkit") return
+  const context = await browser.newContext(WIDE)
+  const path = await file("long-storage-dies.txt", upToBytes(25 * MB - 4096, CHINESE))
+  const editor = await openEditor(context, at, path)
+  await offline(editor, "typed ")
+  check("the storage crashes: the text was stored before", await until(async () => (await longKept(editor.page)) === 1, 30_000))
+  const said = notStored(editor.page).waitFor({ timeout: 30_000 }).then(() => true, () => false)
+  for (const pid of spawnSync("pgrep", ["WPENetworkProc"], { encoding: "utf8" }).stdout.split("\n").filter(Boolean)) process.kill(Number(pid), "SIGKILL")
+  check("the storage crashes: the page says the text is not stored", await said)
+  check("and stores it again by itself", await until(async () => (await longKept(editor.page)) === 1 && !(await notStored(editor.page).isVisible()), 60_000))
+  await editor.page.close()
+  const again = await openEditor(context, at, path)
+  check("and it is there after the page was closed", await again.shows("typed ", 60_000))
+  await context.close()
+}]
+
 const counted: Scene = ["long text, last words not back", async () => {
   console.log(`LAST WORDS: ${closes.all} closes, not back: ${JSON.stringify(lost)}`)
 }]
@@ -379,6 +397,7 @@ export const LONG_TEXT: readonly Scene[] = [
   ...[10, 25, 50].map((mb) => closing(mb, true)),
   counted,
   staying,
+  storageDies,
   ...NEVER_ANSWERS,
   leaving(2.9),
   leaving(10),

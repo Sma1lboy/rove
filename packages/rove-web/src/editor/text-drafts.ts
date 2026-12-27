@@ -1,5 +1,5 @@
 import type { DiskText } from "rove-bridge/protocol"
-import { type Store, createStore } from "../store.ts"
+import { createStore } from "../store.ts"
 import {
   type Draft,
   type DraftStorage,
@@ -17,12 +17,14 @@ import {
   setDone,
   slotsIn,
 } from "./drafts/draft-slots.ts"
+import type { Drafts, LoadNote } from "./drafts/drafts.ts"
 import { type LastWords, MOST_MS, isIn, lastWords, putBack } from "./drafts/last-words.ts"
 import { type LongDrafts, PATIENCE_MS } from "./drafts/long-drafts.ts"
 import { smallRoom } from "./drafts/small-room.ts"
 import { sentMark } from "./sent-text.ts"
 
 export type { Draft, DraftStorage, Held } from "./drafts/draft-slots.ts"
+export type { Drafts, LoadNote } from "./drafts/drafts.ts"
 
 const HINT = "rove.web.textLong"
 const PROBE = "probe"
@@ -31,27 +33,6 @@ const WRITE_LONG_WITHIN_MS = 1500
 const LONG_CHARS = 1024 * 1024
 const RETRY_MS = 5000
 const MOST_CHARS = 5 * 1024 * 1024
-
-export type LoadNote = "older" | "unread" | "unchecked" | "missed"
-
-export interface Drafts {
-  look(): Promise<boolean>
-  load(key: string): Promise<LoadNote | undefined> | undefined
-  take(key: string, disk?: DiskText | null): Draft | undefined
-  missed(key: string): readonly LastWords[]
-  forgetMissed(key: string): void
-  has(key: string): boolean
-  mayRestore(key: string): Promise<"yes" | "touched" | "unmarked">
-  set(key: string, draft: Draft, disk?: string): void
-  delete(key: string): void
-  move(from: string, to: string): void
-  leave(key: string): void
-  flush(atOnce?: boolean, tryHere?: boolean): void
-  leaving(on: boolean): void
-  fitsHere(): boolean
-  atRisk(): boolean
-  readonly unstored: Store<ReadonlySet<string>>
-}
 
 export type Earlier = Record<string, Slot>
 
@@ -342,6 +323,13 @@ export function textDrafts(
     }
     if (unstored.get().size > 0) flushWithin(RETRY_MS)
   }
+  long?.onLost(() => {
+    for (const key of mine.keys()) {
+      waiting.add(key)
+      failed(key, true)
+    }
+    flush()
+  })
   const isOurs = (slot: string) =>
     namesOf(slot)[0] === lastOwner?.name || Object.values(earlier).some((one) => one.slot === slot)
   const look = async (): Promise<boolean> => {
