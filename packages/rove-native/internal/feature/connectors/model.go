@@ -7,8 +7,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/egoist/mygo/ui"
-
 	"rove-native/internal/i18n"
 )
 
@@ -339,12 +337,16 @@ func (m *model) loadStatusFor(id string) {
 	}
 }
 
-func (m *model) copyText(text string) {
-	if text == "" {
+// copyText writes text and marks the button under key as done.
+func (m *model) copyText(key, text string) {
+	if text == "" || m.ctx == nil {
 		return
 	}
-	if m.ctx != nil {
-		m.ctx.WriteClipboard(text)
-		m.ctx.AddToast(ui.Toast{Title: i18n.Peek("connectors.copied")})
-	}
+	m.ctx.WriteClipboard(text)
+	m.Copied.Set(key)
+	m.ctx.After(1500*time.Millisecond, func() {
+		if m.Copied.Peek() == key {
+			m.Copied.Set("")
+		}
+	})
 }

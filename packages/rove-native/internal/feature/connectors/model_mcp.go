@@ -118,7 +118,7 @@ func (m *model) mcpCopyConfig() {
 	v := m.MCP.Peek()
 	status := v.Status
 	if !status.Enabled || v.Token != "" {
-		m.copyText(mcpConfigJSON(status, v.Token))
+		m.copyText("mcp-copy-config", mcpConfigJSON(status, v.Token))
 		return
 	}
 	var reply mcpTokenReply
@@ -126,7 +126,7 @@ func (m *model) mcpCopyConfig() {
 		if err == nil {
 			m.updateMCP(func(v *mcpView) { v.Token = reply.Token })
 		}
-		m.copyText(mcpConfigJSON(status, reply.Token))
+		m.copyText("mcp-copy-config", mcpConfigJSON(status, reply.Token))
 	})
 }
 

@@ -18,9 +18,9 @@ const (
 
 func inboxDialog(app *state.App, open *ui.Signal[bool], width float32, key string, title func() string, onClose func(), body func()) {
 	ui.Dialog(open, func(panel ui.Element) {
-		panel.Label(title).Style(kit.Panel(app, width))
+		panel.Label(title).Style(kit.Panel(app, width), s.MaxHeight(s.Percent(88)))
 		kit.DialogHead(app, title, key+":close", onClose)
-		body()
+		ui.ScrollView().Style(s.Width(s.Fill), s.MinHeight(0), s.Gap(14)).Children(body)
 	})
 }
 
@@ -60,7 +60,7 @@ func inboxSecretRow(app *state.App, m *model, labelKey, key, value string) {
 			).Children(func() {
 				kit.Code(app, value).Selectable()
 			})
-			copyButton(m, "inbox-copy:"+key, i18n.T("connectors.inboxCopy"), value)
+			copyButton(m, "inbox-copy:"+key, "", func() string { return i18n.T("connectors.inboxCopy") }, nil, func() { m.copyText("inbox-copy:"+key, value) })
 		})
 	})
 }
@@ -76,7 +76,7 @@ func inboxSecretBody(app *state.App, m *model, created *inboxCreated) {
 	inboxSecretRow(app, m, "connectors.inboxCommand", "command", created.Command)
 	kit.Note(app, i18n.T("connectors.inboxCopyPromptNote"))
 	kit.Actions(func() {
-		copyButton(m, "inbox-copy-prompt", i18n.T("connectors.inboxCopyPrompt"), created.Prompt)
+		copyButton(m, "inbox-copy-prompt", "", func() string { return i18n.T("connectors.inboxCopyPrompt") }, nil, func() { m.copyText("inbox-copy-prompt", created.Prompt) })
 		kit.Button(app, kit.ButtonProps{Key: "inbox-secret-done", Label: func() string { return i18n.T("connectors.inboxDone") }, Tone: kit.Primary, OnClick: m.inboxSecretClose})
 	})
 }

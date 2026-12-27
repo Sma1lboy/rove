@@ -92,13 +92,13 @@ func mcpFacts(app *state.App, m *model, v mcpView) {
 		cmd := stdioCommand(status)
 		kit.Fact(app, i18n.T("connectors.mcpStdio"), func() {
 			code(cmd)
-			copyButton(m, "mcp-copy-stdio", i18n.T("connectors.copy"), cmd)
+			copyButton(m, "mcp-copy-stdio", "", func() string { return i18n.T("connectors.copy") }, nil, func() { m.copyText("mcp-copy-stdio", cmd) })
 		})
 		if status.Enabled {
 			kit.Fact(app, i18n.T("connectors.mcpEndpoint"), func() {
 				code(mcpEndpoint(status))
 				if url := status.EndpointURL; url != nil && *url != "" {
-					copyButton(m, "mcp-copy-endpoint", i18n.T("connectors.copy"), *url)
+					copyButton(m, "mcp-copy-endpoint", "", func() string { return i18n.T("connectors.copy") }, nil, func() { m.copyText("mcp-copy-endpoint", *url) })
 				}
 			})
 			kit.Fact(app, i18n.T("connectors.mcpToken"), func() {
@@ -115,7 +115,7 @@ func mcpFacts(app *state.App, m *model, v mcpView) {
 			})
 		}
 		kit.Fact(app, i18n.T("connectors.mcpSnippet"), func() {
-			kit.Button(app, kit.ButtonProps{Key: "mcp-copy-config", Label: func() string { return i18n.T("connectors.mcpCopyConfig") }, Disabled: busy, OnClick: m.mcpCopyConfig})
+			copyButton(m, "mcp-copy-config", "", func() string { return i18n.T("connectors.mcpCopyConfig") }, busy, m.mcpCopyConfig)
 		})
 	})
 }

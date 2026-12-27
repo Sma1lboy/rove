@@ -69,24 +69,44 @@ func (m *Model) moveCursor(delta int) {
 	m.Cursor.Set(next.ID())
 }
 
-func (m *Model) sendControl(op string, args map[string]any) {
+// sendControl sends one pane control at a time, as rove-web does; another
+// while it is out is dropped, so a double press cannot write twice.
+func (m *Model) sendControl(op string, args map[string]any, done func()) {
+	if m.pressing {
+		return
+	}
+	m.pressing = true
 	kit.Go(m.app, 20*time.Second, op, args, func(_ struct{}, err error) {
+		m.pressing = false
 		if err != nil {
-			kit.Toast(m.ctx, "error", tf("mods.pane.pressFailed", "reason", kit.ErrorText(err)))
+			kit.Toast(m.ctx, "error", kit.ErrorText(err))
+		} else if done != nil {
+			done()
 		}
 	})
 }
 
 func (m *Model) press(plugin, pane, key string) {
-	m.sendControl("mod.press", map[string]any{"plugin": plugin, "pane": pane, "key": key})
+	m.sendControl("mod.press", map[string]any{"plugin": plugin, "pane": pane, "key": key}, nil)
 }
 
-func (m *Model) submit(plugin, pane, key, value string) {
-	m.sendControl("mod.submit", map[string]any{"plugin": plugin, "pane": pane, "key": key, "value": value})
+// submit keeps the typed text until the mod took it; text typed since stays.
+func (m *Model) submit(plugin, pane, key, initial string, sig *ui.Signal[string], saved func()) {
+	value := sig.Peek()
+	m.sendControl("mod.submit", map[string]any{"plugin": plugin, "pane": pane, "key": key, "value": value}, func() {
+		if sig.Peek() != value {
+			return
+		}
+		sig.Set(initial)
+		if saved != nil {
+			saved()
+		}
+	})
 }
 
 func (m *Model) draft(plugin, pane, key, initial string) *ui.Signal[string] {
-	id := plugin + "/" + pane + "/" + key
+	// A new value from the mod replaces the draft.
+	id := plugin + "/" + pane + "/" + key + "\x00" + initial
 	if sig, ok := m.Drafts[id]; ok {
 		return sig
 	}

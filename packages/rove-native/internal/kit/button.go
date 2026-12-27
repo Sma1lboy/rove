@@ -268,7 +268,11 @@ func Button(app *state.App, p ButtonProps) ui.Element {
 		icon := []s.Attr{s.Width(14), s.Height(14), s.TextColor(ink)}
 		switch {
 		case p.IconName != nil:
-			ui.Dynamic(func() { icons.Icon(p.IconName()).Style(icon...) })
+			ui.Dynamic(func() {
+				if name := p.IconName(); name != "" {
+					icons.Icon(name).Style(icon...)
+				}
+			})
 		case p.Icon != "":
 			icons.Icon(p.Icon).Style(icon...)
 		}

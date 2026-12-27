@@ -328,11 +328,7 @@ func pairingView(app *state.App, m *model, v phoneView) {
 						}
 					})
 				}
-				icon, label := "copy", "connectors.phoneCopy"
-				if v.LinkCopied {
-					icon, label = "check", "connectors.copied"
-				}
-				kit.Button(app, kit.ButtonProps{Key: "phone-copy-link", Icon: icon, Label: func() string { return i18n.T(label) }, OnClick: func() { m.phoneCopyLink(pairing.Link) }})
+				copyButton(m, "phone-copy-link", "copy", func() string { return i18n.T("connectors.phoneCopy") }, nil, func() { m.copyText("phone-copy-link", pairing.Link) })
 			})
 			kit.Note(app, i18n.T("connectors.phoneSecret"))
 			kit.Note(app, fill("connectors.phoneDevice", "device", pairing.Device))

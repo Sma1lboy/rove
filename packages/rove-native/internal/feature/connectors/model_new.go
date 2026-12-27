@@ -24,6 +24,7 @@ func modelFor(app *state.App) *model {
 		pending:          map[string]bool{},
 		Selected:         ui.NewSignal(""),
 		Flash:            ui.NewSignal(""),
+		Copied:           ui.NewSignal(""),
 		Late:             ui.NewSignal(false),
 		Placed:           ui.NewSignal(false),
 		Github:           ui.NewSignalFunc(ghView{}, nil),
@@ -105,8 +106,10 @@ type model struct {
 
 	Selected *ui.Signal[string]
 	Flash    *ui.Signal[string]
-	Late     *ui.Signal[bool]
-	Placed   *ui.Signal[bool]
+	// Copied is the key of the copy button that just copied.
+	Copied *ui.Signal[string]
+	Late   *ui.Signal[bool]
+	Placed *ui.Signal[bool]
 
 	Github   *ui.Signal[ghView]
 	Phones   *ui.Signal[phoneView]

@@ -215,7 +215,6 @@ type phoneView struct {
 	Pairing       *phonePairing
 	QR            *ui.Bitmap
 	Seq           int
-	LinkCopied    bool
 	Forgetting    string
 	ConfirmDevice string
 }
