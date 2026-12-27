@@ -27,7 +27,7 @@ import { availableEngineIds } from "@sma1lboy/rove-core/engine/routing/account-d
 import { collectQuotaUsage, quotaEnabled } from "@sma1lboy/rove-core/engine/routing/quota-pool.ts"
 import { classifyScreen } from "@sma1lboy/rove-core/engine/screen/screen-state.ts"
 import { commandsRunning } from "@sma1lboy/rove-core/engine/session/background-running.ts"
-import { foregroundEngineIn, parsePsSnapshot } from "@sma1lboy/rove-core/engine/session/foreground.ts"
+import { engineUnknownIn, foregroundEngineIn, parsePsSnapshot } from "@sma1lboy/rove-core/engine/session/foreground.ts"
 import { hostedScreen } from "@sma1lboy/rove-core/engine/session/hosted-screen-readiness.ts"
 import { engineDisplayName, roveApiInvocation } from "@sma1lboy/rove-core/engine/session/interactive-command.ts"
 import { knownFailure } from "@sma1lboy/rove-core/engine/session/start-failure.ts"
@@ -306,6 +306,7 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
     const rows = parsePsSnapshot(await descendantSnapshot([...pids]))
     const out = new Map<number, { vendor: VendorId; pid: number } | null>()
     for (const pid of pids) {
+      if (engineUnknownIn(rows, pid)) continue
       const found = foregroundEngineIn(rows, pid)
       out.set(pid, found ? { vendor: found.vendor, pid: found.pid } : null)
     }

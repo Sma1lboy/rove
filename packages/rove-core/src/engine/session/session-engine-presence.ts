@@ -1,5 +1,12 @@
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
-import { type PsSnapshot, engineProcessIn, foregroundEngineIn, parsePsSnapshot, psSnapshot } from "./foreground.ts"
+import {
+  type PsSnapshot,
+  engineProcessIn,
+  engineUnknownIn,
+  foregroundEngineIn,
+  parsePsSnapshot,
+  psSnapshot,
+} from "./foreground.ts"
 
 export type EnginePresence =
   | { readonly kind: "engine"; readonly vendor: VendorId | null }
@@ -21,6 +28,7 @@ export async function enginePresence(
     const rows = parsePsSnapshot(await snapshot([pid]))
     const engine = foregroundEngineIn(rows, pid)
     if (engine) return { kind: "engine", vendor: engine.vendor }
+    if (engineUnknownIn(rows, pid, extraLaunch)) return { kind: "unknown" }
     return engineProcessIn(rows, pid, extraLaunch) ? { kind: "engine", vendor: null } : { kind: "none" }
   } catch {
     return { kind: "unknown" }

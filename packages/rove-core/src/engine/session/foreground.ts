@@ -6,7 +6,7 @@ import { ACP_BRIDGE_SUBCOMMAND, ACP_PROTOCOL } from "../adapters/acp-local/adapt
 import { engineSpec, identifiableEngineIds } from "../core/engine-spec.ts"
 import { MAGPIE_ENGINE } from "../core/magpie.ts"
 import { HEADLESS_SUBCOMMAND } from "../headless/live.ts"
-import { type ProcRow, PsProbeUnavailableError } from "./process-rows.ts"
+import { type ProcRow, PsProbeUnavailableError, isUnreadable } from "./process-rows.ts"
 
 export { type ProcRow, PsProbeUnavailableError } from "./process-rows.ts"
 
@@ -157,6 +157,12 @@ export function engineProcessIn(
     ) === true
   )
 }
+
+export const engineUnknownIn = (
+  rows: readonly ProcRow[],
+  rootPid: number,
+  extraLaunch?: string | readonly string[],
+): boolean => isUnreadable(rows, rootPid) && !engineProcessIn(rows, rootPid, extraLaunch)
 
 export type PsSnapshot = (anchors?: readonly number[]) => Promise<string>
 

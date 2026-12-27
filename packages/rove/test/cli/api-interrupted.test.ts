@@ -63,6 +63,28 @@ describe("interrupted turns over the API", () => {
     expect(await invokeVerb("interrupted-list", [], { client, runtime })).toEqual({ count: 0, interrupted: [] })
   })
 
+  it.each([
+    [false, true],
+    [null, false],
+  ])("continuing a live tab with engineAlive %s closes it first: %s", async (engineAlive, closes) => {
+    const replaced: unknown[] = []
+    const { calls, deliver } = recordingDelivery()
+    const runtime = stubRuntime({
+      taskTabs: async () => ({
+        tabs: [{ id: "tab-1", kind: "engine", alive: true, engineAlive } as never],
+        running: true,
+      }),
+      reviveTab: async (_client, _target, _tab, _cwd, opts) => {
+        replaced.push(opts?.replaceExited)
+        return { revived: closes, resumed: closes }
+      },
+      deliverPrompt: deliver,
+    })
+    await invokeVerb("interrupted-resume", ["--task-id", "t1"], { client, runtime })
+    expect(replaced).toEqual([closes])
+    expect(calls).toHaveLength(1)
+  })
+
   it("keeps a session that failed to continue, so it can be tried again", async () => {
     const failing = runtimeWith(async () => {
       throw new Error("engine is not installed")

@@ -2,6 +2,7 @@ import { basename } from "node:path"
 import {
   type PsSnapshot,
   engineProcessIn,
+  engineUnknownIn,
   parsePsSnapshot,
   psSnapshot,
   vendorFromArgv,
@@ -29,7 +30,7 @@ export async function countLiveEngineSessions(
     if (!s.pid) return true
     const root = rows.find((row) => row.pid === s.pid)
     if (!root) return true
-    if (engineProcessIn(rows, s.pid) || vendorFromArgv(root.args)) return true
+    if (engineUnknownIn(rows, s.pid) || engineProcessIn(rows, s.pid) || vendorFromArgv(root.args)) return true
     const [taskId, tabId] = s.key.split("::")
     const labelled = readTabsSnapshot(taskId)?.tabs.some((tab) => tab.id === tabId && tab.kind === "engine")
     if (tabId !== "tab-1" && !labelled && !sessionArgvNamesEngine(s.command)) return false

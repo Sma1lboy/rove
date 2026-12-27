@@ -189,6 +189,11 @@ export async function startTaskSessionWithPromptAdapter(
         return { started: true, resumed: true }
       }
       if (resumed.atMenu) return { started: false, error: resumed.error, atMenu: true }
+      const left = (await listHostedSessions(host.rpc)).find((s) => s.key === resumed.key && s.alive)
+      if ((await enginePresence(left?.pid, base)).kind === "unknown") {
+        const error = "NOT_DELIVERED: Rove could not tell whether the engine in tab-1 is running, so it was left open"
+        return { started: false, error }
+      }
       await killHostedSessions(host.rpc, [resumed.key], { wait: true })
     }
     const pinned = withPinnedSessionId(base, task.vendor)

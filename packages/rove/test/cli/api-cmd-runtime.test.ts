@@ -1,3 +1,4 @@
+import { serializeProcRows, unreadableRow } from "@sma1lboy/rove-core/engine/session/process-rows.ts"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const mocks = vi.hoisted(() => ({
@@ -18,6 +19,12 @@ const mocks = vi.hoisted(() => ({
   killTaskSessions: vi.fn(),
   readTabsSnapshot: vi.fn(),
   publishCliTabSnapshot: vi.fn(),
+  psSnapshot: vi.fn(),
+}))
+
+vi.mock("@sma1lboy/rove-core/engine/session/foreground.ts", async (original) => ({
+  ...(await original<object>()),
+  psSnapshot: mocks.psSnapshot,
 }))
 
 vi.mock("@sma1lboy/rove-core/state/repos/repos.ts", async (importOriginal) => {
@@ -181,6 +188,31 @@ describe("defaultApiRuntime", () => {
         exit: null,
       },
     ])
+  })
+
+  it("taskTabs says unknown for the one tab it cannot look into, and still reads the tab beside it", async () => {
+    mocks.listSessions.mockResolvedValue([
+      { key: "t1::tab-1", alive: true, pid: 10 },
+      { key: "t1::tab-2", alive: true, pid: 20 },
+      { key: "t1::tab-3", alive: true, pid: 30 },
+    ])
+    mocks.readTabsSnapshot.mockReturnValue({
+      tabs: ["tab-1", "tab-2", "tab-3"].map((id, i) => ({ kind: "engine", id, title: null, ordinal: i + 1 })),
+      activeId: "tab-1",
+      nextOrdinal: 4,
+    })
+    mocks.psSnapshot.mockResolvedValueOnce(
+      serializeProcRows([
+        { pid: 10, ppid: 1, args: "bash.exe" },
+        { pid: 20, ppid: 1, args: "bash.exe" },
+        { pid: 21, ppid: 20, args: "claude.exe" },
+        { pid: 30, ppid: 1, args: "bash.exe" },
+        unreadableRow([10]),
+      ]),
+    )
+    const { tabs, running } = await defaultApiRuntime.taskTabs("t1")
+    expect(tabs.map((tab) => tab.engineAlive)).toEqual([null, true, false])
+    expect(running).toBe(true)
   })
 
   it("defaultVendor resolves last-active → global default, blank/unset → undefined", async () => {

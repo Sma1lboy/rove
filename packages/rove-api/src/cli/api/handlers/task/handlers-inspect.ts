@@ -1,4 +1,9 @@
-import { foregroundEngineIn, parsePsSnapshot, psSnapshot } from "@sma1lboy/rove-core/engine/session/foreground.ts"
+import {
+  engineUnknownIn,
+  foregroundEngineIn,
+  parsePsSnapshot,
+  psSnapshot,
+} from "@sma1lboy/rove-core/engine/session/foreground.ts"
 import { loadStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import { type TaskSessionRow, unregisteredTabIds } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import type { TabsState } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
@@ -54,7 +59,7 @@ async function sessionsSection(taskId: string | undefined): Promise<unknown> {
     rows = null
   }
   return sessions.map((s) => {
-    const walkable = rows !== null && typeof s.pid === "number" && s.pid > 0
+    const walkable = rows !== null && typeof s.pid === "number" && s.pid > 0 && !engineUnknownIn(rows, s.pid)
     const found = walkable && rows ? foregroundEngineIn(rows, s.pid as number) : null
     return {
       key: s.key,

@@ -1,13 +1,16 @@
 import {
   engineProcessIn,
+  engineUnknownIn,
   foregroundEngineIn,
   hasAncestor,
   parsePsSnapshot,
 } from "@sma1lboy/rove-core/engine/session/foreground.ts"
 import { PsProbeUnavailableError } from "@sma1lboy/rove-core/engine/session/process-rows.ts"
+import { enginePresence } from "@sma1lboy/rove-core/engine/session/session-engine-presence.ts"
 import {
   WIN_PROBE_TIMEOUT_MS,
   type WinProcessProbe,
+  cohortsByConsoleHost,
   defaultWinProcessProbe,
   normalizeWindowsArgs,
   parseWinProcessList,
@@ -156,11 +159,70 @@ function probe(overrides: Partial<WinProcessProbe> = {}): WinProcessProbe {
   }
 }
 
+const CIM_OTHER_LOGON = [
+  '7092 5364 "C:\\Program Files\\nodejs\\node.EXE" C:\\Users\\me\\AppData\\Roaming\\npm\\node_modules\\@sma1lboy\\rove\\dist\\cli\\pty-host-node.mjs',
+  "60996 7092 \\\\?\\C:\\Windows\\system32\\conhost.exe --headless --width 80 --height 24 --signal 0xbf8 --server 0xb10",
+  '76556 7092 C:\\Users\\me\\.rove\\bin\\rove-pty-job-a9205c6a8302.exe "C:\\Program Files\\Git\\bin\\bash.exe" -ilc ": rove-shell-session"',
+  '68044 76556 "C:\\Program Files\\Git\\bin\\bash.exe" -ilc ": rove-shell-session"',
+  '74276 68044 "C:\\Program Files\\Git\\bin\\..\\usr\\bin\\bash.exe" -ilc ": rove-shell-session"',
+  '62872 65732 "C:\\Program Files\\Git\\usr\\bin\\sh.exe" /c/Users/me/AppData/Roaming/npm/codex',
+  '27976 62872 "C:\\Program Files\\nodejs\\node.exe" C:\\Users\\me\\AppData\\Roaming\\npm/node_modules/@openai/codex/bin/codex.js',
+  "39312 7092 \\\\?\\C:\\Windows\\system32\\conhost.exe --headless --width 80 --height 24 --signal 0x5f0 --server 0x7ec",
+  '58224 7092 C:\\Users\\me\\.rove\\bin\\rove-pty-job-a9205c6a8302.exe "C:\\Program Files\\Git\\usr\\bin\\bash.exe" -ilc ": rove-shell-session"',
+  '33492 58224 "C:\\Program Files\\Git\\usr\\bin\\bash.exe" -ilc ": rove-shell-session"',
+  '77352 34248 "C:\\Program Files\\Git\\usr\\bin\\sh.exe" /c/Users/me/AppData/Roaming/npm/claude --dangerously-skip-permissions',
+  "73904 77352 C:\\Users\\me\\AppData\\Roaming\\npm\\node_modules\\@anthropic-ai\\claude-code\\bin\\claude.exe --dangerously-skip-permissions",
+  "52272 73904 rg --ant-search-server",
+].join("\n")
+
+const CONSOLE_HOSTS = new Map([
+  [7092, 22348],
+  ...[76556, 68044, 74276, 62872, 27976].map((pid) => [pid, 60996] as const),
+  ...[58224, 33492, 77352, 73904].map((pid) => [pid, 39312] as const),
+  [52272, 0],
+])
+
 describe("winProcessSnapshot", () => {
   it("renders a repaired snapshot in the text shape every walk already parses", async () => {
     const rows = parsePsSnapshot(await winProcessSnapshot([39308], probe()))
     expect(foregroundEngineIn(rows, 39308)?.vendor).toBe("claude")
     expect(engineProcessIn(rows, 39308)).toBe(true)
+  })
+
+  it("finds the engine of a tab in another Windows logon session, whose console cannot be attached", async () => {
+    const rows = parsePsSnapshot(
+      await winProcessSnapshot(
+        [58224, 76556],
+        probe({
+          processList: async () => CIM_OTHER_LOGON,
+          consoleCohorts: async (anchors, pids) =>
+            cohortsByConsoleHost(anchors, pids, (pid) => CONSOLE_HOSTS.get(pid) ?? null),
+        }),
+      ),
+    )
+    expect(foregroundEngineIn(rows, 58224)).toMatchObject({ vendor: "claude", pid: 77352 })
+    expect(foregroundEngineIn(rows, 76556)).toMatchObject({ vendor: "codex", pid: 62872 })
+  })
+
+  it.each([
+    ["cannot be read", null],
+    ["is not there yet", 0],
+  ])("a living tab whose console %s is unknown, and the tab beside it still shows its engine", async (_why, host) => {
+    const unread = process.ppid
+    const snapshot = async () =>
+      winProcessSnapshot(
+        [unread, 58224],
+        probe({
+          processList: async () => `${CIM_OTHER_LOGON}\n${unread} 7092 bash.exe`,
+          consoleCohorts: async (anchors, pids) =>
+            cohortsByConsoleHost(anchors, pids, (pid) => (pid === unread ? host : (CONSOLE_HOSTS.get(pid) ?? null))),
+        }),
+      )
+    const rows = parsePsSnapshot(await snapshot())
+    expect(engineUnknownIn(rows, unread)).toBe(true)
+    expect(engineUnknownIn(rows, 58224)).toBe(false)
+    expect(await enginePresence(unread, "claude", snapshot)).toEqual({ kind: "unknown" })
+    expect(await enginePresence(58224, "claude", snapshot)).toEqual({ kind: "engine", vendor: "claude" })
   })
 
   it("throws rather than answering 'no engine' when the process table is empty", async () => {
@@ -184,6 +246,6 @@ describe("the Windows probe budget", () => {
 
   it("shares one deadline across both children rather than giving each the full budget", async () => {
     await expect(defaultWinProcessProbe(0).processList()).rejects.toBeInstanceOf(PsProbeUnavailableError)
-    await expect(defaultWinProcessProbe(0).consoleCohorts([1])).rejects.toBeInstanceOf(PsProbeUnavailableError)
+    await expect(defaultWinProcessProbe(0).consoleCohorts([1], [1])).rejects.toBeInstanceOf(PsProbeUnavailableError)
   })
 })

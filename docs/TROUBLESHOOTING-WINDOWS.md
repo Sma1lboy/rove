@@ -37,7 +37,7 @@ Rove starts opaque on Windows to avoid acrylic/wallpaper bleed. Enable transpare
 
 ## Windows: `engineAlive` and `liveVendor` come back as `unknown`
 
-Live engine detection on Windows requires **Windows PowerShell** (`powershell.exe`) and `node-pty`'s `conpty_console_list` addon. When either is unavailable, `rove api send` refuses with `ENGINE_PROBE_FAILED` rather than guessing.
+Live engine detection on Windows requires **Windows PowerShell** (`powershell.exe`). It also asks Windows which console each process belongs to, which works when the daemon was started over SSH and the session on the desktop. Where Bun cannot make that call, it uses `node-pty`'s `conpty_console_list` addon, which only sees sessions of the same Windows logon. When one tab cannot be read, only that tab is unknown, and `rove api send` to it refuses with `ENGINE_PROBE_FAILED` rather than guessing.
 
 Verify both and inspect the session:
 

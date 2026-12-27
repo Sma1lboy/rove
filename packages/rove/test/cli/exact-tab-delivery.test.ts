@@ -1,6 +1,7 @@
 import { deliverToExactTab } from "@sma1lboy/rove-api/cli/api/tabs/exact-tab-delivery.ts"
 import { deliverHostedPrompt } from "@sma1lboy/rove-api/cli/api/tabs/pty-delivery.ts"
 import type { ApiError } from "@sma1lboy/rove-api/cli/api/verbs/types.ts"
+import { serializeProcRows, unreadableRow } from "@sma1lboy/rove-core/engine/session/process-rows.ts"
 import type { PtySessionInfo } from "@sma1lboy/rove-daemon/daemon/pty/pty-host.ts"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { INPUT_SCREEN } from "../engine/input-screen.ts"
@@ -65,6 +66,14 @@ describe("deliverToExactTab", () => {
     )
     expect((err as ApiError).code).toBe("ENGINE_NOT_RUNNING")
     expect(calls).not.toContain("pty.write")
+  })
+
+  it("hands the message back from a tab it cannot look into, and touches nothing in it", async () => {
+    const { rpc, calls } = rpcWith([session("t1::tab-2", ["claude"])])
+    const snapshot = async () => serializeProcRows([{ pid: 123, ppid: 1, args: "bash.exe" }, unreadableRow([123])])
+    const sent = deliverToExactTab(rpc, "t1", "tab-2", "/wt/t1", "go", { engineBin: "claude", snapshot })
+    await expect(sent).rejects.toMatchObject({ code: "ENGINE_PROBE_FAILED" })
+    expect(calls.filter((name) => name !== "pty.list")).toEqual([])
   })
 
   it("refuses a dead/absent tab (TAB_NOT_FOUND)", async () => {

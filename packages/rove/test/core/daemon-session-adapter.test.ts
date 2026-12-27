@@ -220,6 +220,17 @@ describe("daemon session adapter", () => {
     })
   })
 
+  it("keeps the session when it cannot tell whether an engine runs in it, instead of closing it and starting another", async () => {
+    mocks.ensureEngine.mockResolvedValueOnce({ alive: true, created: false })
+    mocks.paste.mockResolvedValueOnce(null)
+    mocks.listSessions.mockResolvedValueOnce([{ key: "task-1::tab-1", alive: true, pid: 4242 } as never])
+    mocks.enginePresence.mockResolvedValueOnce({ kind: "unknown" })
+    const outcome = await startTaskSessionWithPromptAdapter(link("held-1"), "task-1", "go on")
+    expect(outcome).toMatchObject({ started: false, error: expect.stringMatching(/^NOT_DELIVERED/) })
+    expect(mocks.killSessions).not.toHaveBeenCalled()
+    expect(mocks.ensureEngine).toHaveBeenCalledOnce()
+  })
+
   it("keeps the reopened conversation when its engine is at a menu, instead of closing it and starting another", async () => {
     mocks.buildLaunch.mockReturnValueOnce({ key: "task-1::tab-1", command: ["codex"], firstMessage: "go on" })
     mocks.paste.mockRejectedValueOnce(Object.assign(new Error("a menu is open"), { code: "AWAITING_PERMISSION" }))

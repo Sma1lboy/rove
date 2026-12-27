@@ -1,6 +1,7 @@
 import { listSessionsOrNull, openPtyHost } from "@sma1lboy/rove-api/cli/api/tabs/pty-delivery.ts"
 import {
   engineProcessIn,
+  engineUnknownIn,
   foregroundEngineIn,
   parsePsSnapshot,
   psSnapshot,
@@ -109,8 +110,9 @@ export async function readLocalTabsBatch(
     let engineAlive: Map<string, boolean> | undefined
     if (walkable.length > 0 && psRows !== null) {
       const argv = taskEngineArgv(task)
-      liveVendors = new Map(walkable.map((s) => [s.key, vendorOf(s.pid as number)]))
-      engineAlive = new Map(walkable.map((s) => [s.key, engineProcessIn(psRows, s.pid as number, argv)]))
+      const looked = walkable.filter((s) => !engineUnknownIn(psRows, s.pid as number, argv))
+      liveVendors = new Map(looked.map((s) => [s.key, vendorOf(s.pid as number)]))
+      engineAlive = new Map(looked.map((s) => [s.key, engineProcessIn(psRows, s.pid as number, argv)]))
     } else if (walkable.length === 0) {
       engineAlive = new Map()
     }
