@@ -5,6 +5,7 @@ import type { BrowserContext, Page } from "@playwright/test"
 import { PHONE, WIDE, address, check, home, shoot, until, walk } from "./docs/stand.ts"
 import { ask } from "./far/ask.ts"
 import { standInClaude, standInClaudeHere } from "./far/claude.ts"
+import { phoneBack } from "./phone-back.ts"
 import { api } from "./tour/seed.ts"
 
 const SLOW_MS = 10_000
@@ -97,6 +98,26 @@ const fast = (what: string, ms: number) => {
 }
 const undoButton = (page: Page) => page.getByRole("button", { name: "Undo", exact: true }).filter({ visible: true }).last()
 
+const arrived = async (said: string) =>
+  (await readFile(`/srv/hub${join(home.home, "claude-got.jsonl")}`, "utf8").catch(() => "")).includes(said)
+
+async function say(page: Page, said: string, phone: boolean, ms: number): Promise<number | null> {
+  if (phone) {
+    const box = page.locator("textarea").filter({ visible: true }).last()
+    await box.waitFor()
+    await box.fill(said)
+    await box.press("Enter")
+  } else {
+    await page.locator("[data-stream]").filter({ visible: true }).first().click()
+    await page.keyboard.type(said)
+    await page.keyboard.press("Enter")
+  }
+  const from = Date.now()
+  const came = await until(() => arrived(said), ms)
+  console.log(`· "${said}" ${came ? "reached" : "did not reach"} the agent in ${Date.now() - from} ms`)
+  return came ? Date.now() - from : null
+}
+
 async function slow(context: BrowserContext, phone: boolean): Promise<void> {
   const name = phone ? "phone" : "desktop"
   const id = await add(`Slow ${name}`)
@@ -106,7 +127,14 @@ async function slow(context: BrowserContext, phone: boolean): Promise<void> {
   const here = /"taskIds":\["([^"]+)"/.exec(local.said)?.[1] ?? ""
   check(`${name}: a session on this computer starts`, here !== "", local.said)
   const page = await open(context, [id, other, here])
-  await page.waitForTimeout(1_000)
+  check(`${name}: the session here got its first message`, await until(() => arrived(`Local ${name}`), 60_000))
+  await row(page, here).click()
+  check(`${name}: it takes a message while both computers are well`, (await say(page, `Said before ${name}`, phone, 30_000)) !== null, await words(page))
+  if (phone) {
+    await phoneBack(page)
+    await row(page, id).waitFor()
+  }
+  let late: Promise<void> | undefined
   freeze()
   const from = Date.now()
   try {
@@ -114,23 +142,9 @@ async function slow(context: BrowserContext, phone: boolean): Promise<void> {
     await page.waitForTimeout(700)
     await shoot(page, `folded-${name}`)
     await row(page, here).click()
-    if (phone) {
-      const box = page.locator("textarea").filter({ visible: true }).last()
-      await box.waitFor()
-      await box.fill(said)
-      await box.press("Enter")
-      await page.getByRole("button", { name: /^Send/ }).filter({ visible: true }).last().click({ timeout: 2_000 }).catch(() => {})
-    } else {
-      await page.locator("[data-stream]").filter({ visible: true }).first().click()
-      await page.keyboard.type(said)
-      await page.keyboard.press("Enter")
-    }
-    const got = `/srv/hub${join(home.home, "claude-got.jsonl")}`
-    check(
-      `${name}: another session opens and takes a message while that computer hangs`,
-      await until(async () => (await readFile(got, "utf8").catch(() => "")).includes(said), SLOW_MS - (Date.now() - from)),
-      await words(page),
-    )
+    const took = await say(page, said, phone, SLOW_MS - (Date.now() - from))
+    check(`${name}: another session opens and takes a message while that computer hangs`, took !== null, await words(page))
+    if (took === null) late = until(() => arrived(said), 60_000).then((came) => console.log(`· ${name}: that message ${came ? "came" : "still missing"} ${Date.now() - from} ms after the freeze`))
     let worst = 0
     for (let i = 0; i < 5; i++) worst = Math.max(worst, (await ask("task.rename", { taskId: here, title: `Local ${name} ${i}` })).ms)
     check(`${name}: this computer answers at once all the while`, worst < 1_500, `${worst} ms`)
@@ -144,6 +158,7 @@ async function slow(context: BrowserContext, phone: boolean): Promise<void> {
   } finally {
     thaw()
   }
+  await late
   check(`${name}: it is archived there once that computer goes on`, await until(async () => isArchived(id), 60_000))
   await page.waitForTimeout(4_000)
   check(`${name}: the row never came back in between`, (await flickers(page)) === 0, await flickers(page))
