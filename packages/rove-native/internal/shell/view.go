@@ -67,6 +67,7 @@ func View(app *state.App, reg *feature.Registry) func() {
 			inbox.Overlay(app, reg)
 			landflow.Dialogs(app)
 			archiveflow.Dialogs(app)
+			refreshDialog(app)
 			helpOverlay(app, reg, keyStore)
 			keyGuideOverlay(app, reg, keyStore)
 			ui.Show(func() bool { return lost.Get() }, func() {
