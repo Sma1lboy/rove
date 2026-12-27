@@ -191,10 +191,6 @@ func commitError(prefKey, labelKey string, err error) string {
 	return errorText(err)
 }
 
-func (m *model) textRow(app *state.App, id, labelKey, hintKey, prefKey string, placeholder func() string, _ bool) {
-	m.textRowWith(app, id, labelKey, hintKey, prefKey, textOpts{placeholder: placeholder})
-}
-
 func (m *model) textRowWith(app *state.App, id, labelKey, hintKey, prefKey string, o textOpts) {
 	saved := func() string { return m.current().str(prefKey, "") }
 	draft := ui.NewSignal(m.peek().str(prefKey, ""))

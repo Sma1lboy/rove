@@ -22,7 +22,7 @@ func settingStackRow(app *state.App, id string, label func() string, hint func()
 	).Key("setting:" + id).Children(func() {
 		ui.Column().Style(s.Width(s.Fill), s.Gap(4)).Children(func() {
 			ui.Text(label).Style(
-				s.FontSize(sz.Body), s.FontWeight(s.Medium),
+				s.FontSize(sz.Body), s.FontWeight(s.Medium), s.LineHeight(theme.BodyLineHeight),
 				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 			)
 			if hint != nil {
