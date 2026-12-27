@@ -55,12 +55,27 @@ func note(app *state.App, value string) {
 	paragraph(app, value, subtleC).Style(s.Margin(8, 0, 0, 0))
 }
 
+// ruleLine is the web's dashed rule. With no border reset there, only the top
+// edge gets the hairline; the bottom one is CSS's 3px default, so it reads double.
 func ruleLine(app *state.App) {
-	ui.Box().Style(
-		s.Width(s.Fill), s.Height(1), s.Margin(16, 0), s.NoShrink(true),
-		s.BorderWidth(1, 0, 0, 0), s.BorderStyle(s.Dashed),
-		s.BorderColor(func() s.Color { return app.Palette.Get().LineActive }),
-	)
+	ui.Box().Style(s.Width(s.Fill), s.Height(4), s.Margin(16, 0), s.NoShrink(true)).Draw(func(p *ui.Painter, r ui.Rect) {
+		color := app.Palette.Peek().LineActive
+		dashes(p, r.X, r.Y, r.W, 1, 3, 2, color)
+		dashes(p, r.X, r.Y+1, r.W, 3, 6, 3, color)
+	})
+}
+
+// dashes paints a dashed strip that starts and ends on a dash, as Chrome does.
+func dashes(p *ui.Painter, x, y, w, h, dash, gap float32, color s.Color) {
+	n := int((w + gap) / (dash + gap))
+	if n < 2 {
+		p.Fill(ui.Rect{X: x, Y: y, W: min(w, dash), H: h}, color, 0)
+		return
+	}
+	step := (w - dash) / float32(n-1)
+	for i := range n {
+		p.Fill(ui.Rect{X: x + float32(i)*step, Y: y, W: dash, H: h}, color, 0)
+	}
 }
 
 var pendingWidths = [...]float32{60, 40, 50}
@@ -133,11 +148,12 @@ func figures(app *state.App, items []figureSpec) {
 func leader(app *state.App, name func(), value func()) {
 	ui.Row().Style(s.Width(s.Fill), s.Gap(ch(app)), s.Align(s.Center)).Children(func() {
 		ui.Row().Style(s.MinWidth(0), s.Shrink(1), s.Gap(ch(app))).Children(name)
-		ui.Box().Style(s.Grow(1), s.MinWidth(2*ch(app)), s.Height(10)).Draw(func(p *ui.Painter, r ui.Rect) {
+		// The web's dotted border: 3px on top and sides, a hairline below.
+		ui.Box().Style(s.Grow(1), s.MinWidth(2*ch(app)), s.Height(7), s.Margin(2, 0, 0, 0)).Draw(func(p *ui.Painter, r ui.Rect) {
 			color := app.Palette.Peek().LineActive
-			for x := r.X; x+1 <= r.X+r.W; x += 2 {
-				p.Fill(ui.Rect{X: x, Y: r.Y + r.H - 1, W: 1, H: 1}, color, 0)
-			}
+			dashes(p, r.X, r.Y, r.W, 3, 3, 3, color)
+			dashes(p, r.X, r.Y+3, r.W, 1, 1, 1, color)
+			dashes(p, r.X, r.Y+4, r.W, 3, 3, r.W-6, color)
 		})
 		ui.Row().Style(s.NoShrink(true)).Children(value)
 	})
@@ -151,9 +167,9 @@ func usdColumn(app *state.App, value string) {
 }
 
 // pressable is a whole block that acts as a button.
-func pressable(app *state.App, key, label string, onClick func(), body func()) {
+func pressable(app *state.App, key, label string, onClick func(), body func()) ui.Element {
 	hovered := ui.NewSignal(false)
-	ui.ButtonBase().Key(key).Label(label).OnClick(onClick).OnHover(hovered.Set).Style(
+	return ui.ButtonBase().Key(key).Label(label).OnClick(onClick).OnHover(hovered.Set).Style(
 		s.Direction(s.Vertical), s.Align(s.Stretch), s.Justify(s.Start), s.Width(s.Fill),
 		s.Padding(2, ch(app)), s.Radius(6), s.Cursor(s.CursorPointer),
 		s.Background(func() s.Color {
