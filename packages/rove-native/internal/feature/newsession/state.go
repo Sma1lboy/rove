@@ -173,6 +173,7 @@ type session struct {
 	savedSets       map[string]enginePins
 	repoTouched     bool
 	busyFlag        bool
+	editorReady     bool
 	uncertain       bool
 	opened          map[string]string
 	dead            map[string]string

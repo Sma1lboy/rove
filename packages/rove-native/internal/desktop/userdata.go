@@ -13,6 +13,11 @@ func IsolateState() {
 		mygo.App.SetPath(mygo.PathUserData, filepath.Join(dir, "desktop"))
 		mygo.App.SetPath(mygo.PathLogs, filepath.Join(dir, "logs"))
 	}
+	if dir, err := mygo.App.Path(mygo.PathUserData); err == nil {
+		if err := os.MkdirAll(dir, 0o700); err != nil {
+			log.Printf("user data: %v", err)
+		}
+	}
 }
 
 func userPath(name string) string {

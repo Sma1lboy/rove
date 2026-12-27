@@ -79,7 +79,7 @@ func Clipboard() ([]byte, []string) {
 	return nil, nil
 }
 
-func Put(ctx context.Context, req Request, taskID, name, mimeType string, data []byte) (string, string, error) {
+func Put(ctx context.Context, req Request, taskID, name, mimeType string, data []byte, progress ...func(percent int)) (string, string, error) {
 	if len(data) > MaxBytes {
 		return "", "", ErrTooLarge
 	}
@@ -151,6 +151,9 @@ func Put(ctx context.Context, req Request, taskID, name, mimeType string, data [
 		}
 		upload = reply.Upload
 		offset = end
+		for _, report := range progress {
+			report(offset * 100 / len(data))
+		}
 	}
 	return "", "", errors.New("upload did not finish")
 }
