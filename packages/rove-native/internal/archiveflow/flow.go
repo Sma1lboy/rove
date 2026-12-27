@@ -90,6 +90,10 @@ func undo(app *state.App, done []gone, open string) {
 }
 
 func Restore(app *state.App, ids ...string) {
+	key := "restore " + strings.Join(ids, " ")
+	if !begin(app, key) {
+		return
+	}
 	titles := make([]string, len(ids))
 	for i, id := range ids {
 		titles[i] = id
@@ -107,6 +111,7 @@ func Restore(app *state.App, ids ...string) {
 			}
 		}
 		app.Post(func() {
+			end(app, key)
 			if len(restored) > 0 {
 				kit.Toast(ui.Current(), "", fill("archive.restored", "title", strings.Join(restored, ", ")))
 			}
@@ -121,6 +126,7 @@ func Restore(app *state.App, ids ...string) {
 type session struct {
 	app             *state.App
 	id, title, open string
+	done            string
 }
 
 func (f session) run(o opts) (func(), error) {
@@ -136,7 +142,7 @@ func (f session) run(o opts) (func(), error) {
 		return nil, err
 	}
 	return func() {
-		text := fill("archive.done", "title", f.title)
+		text := fill(f.done, "title", f.title)
 		if o.promote && res.Promoted == nil {
 			kit.Toast(ui.Current(), "", text)
 			return
@@ -153,7 +159,7 @@ func (f session) spec(spec Spec, pick func(secondary bool) opts) Spec {
 		return err
 	}
 	spec.Done = func() { done() }
-	spec.ErrText = func(err error) string { return fill("archive.failed", "error", ErrorText(err)) }
+	spec.ErrText = func(err error) string { return failed("archive.failed", err) }
 	if spec.Escalate == nil {
 		spec.Escalate = func(err error, secondary bool) *Spec {
 			if kit.ErrorCode(err) != "TASK_BUSY" {
@@ -179,9 +185,13 @@ func (f session) busySpec(notes []string, o opts) Spec {
 }
 
 func (f session) attempt() {
+	if !begin(f.app, f.id) {
+		return
+	}
 	go func() {
 		done, err := f.run(opts{})
 		f.app.Post(func() {
+			end(f.app, f.id)
 			switch {
 			case err == nil:
 				done()
@@ -190,26 +200,26 @@ func (f session) attempt() {
 			case kit.Uncertain(err):
 				kit.Toast(ui.Current(), "error", ErrorText(err))
 			default:
-				kit.Toast(ui.Current(), "error", fill("archive.failed", "error", ErrorText(err)))
+				kit.Toast(ui.Current(), "error", failed("archive.failed", err))
 			}
 		})
 	}()
 }
 
-func begin(app *state.App) bool {
+func begin(app *state.App, id string) bool {
 	modelsMu.Lock()
 	defer modelsMu.Unlock()
-	if pending[app] {
+	if pending[inflight{app, id}] {
 		return false
 	}
-	pending[app] = true
+	pending[inflight{app, id}] = true
 	return true
 }
 
-func end(app *state.App) {
+func end(app *state.App, id string) {
 	modelsMu.Lock()
 	defer modelsMu.Unlock()
-	delete(pending, app)
+	delete(pending, inflight{app, id})
 }
 
 func Open(app *state.App, taskID string) {
@@ -221,10 +231,13 @@ func Open(app *state.App, taskID string) {
 		Restore(app, taskID)
 		return
 	}
-	if !begin(app) {
+	if !begin(app, taskID) {
 		return
 	}
-	f := session{app: app, id: taskID, title: task.Name(), open: app.Selected.Peek()}
+	f := session{app: app, id: taskID, title: task.Name(), open: app.Selected.Peek(), done: "archive.done"}
+	if task.Connector == "bot" {
+		f.done = "archive.botHidden"
+	}
 	rows := slices.Clone(app.Payload.Peek().Tasks)
 	going := Reach(rows, taskID)
 	var ids []string
@@ -243,9 +256,9 @@ func Open(app *state.App, taskID string) {
 			checked = preflight(app, ids, alive)
 		}
 		app.Post(func() {
-			end(app)
+			end(app, taskID)
 			if err != nil {
-				kit.Toast(ui.Current(), "error", fill("archive.failed", "error", ErrorText(err)))
+				kit.Toast(ui.Current(), "error", failed("archive.failed", err))
 				return
 			}
 			f.ask(machines, rows, going, checked)
@@ -337,7 +350,7 @@ func OpenMany(app *state.App, ids []string, done func()) {
 		done()
 		return
 	}
-	if !begin(app) {
+	if !begin(app, "") {
 		return
 	}
 	p := app.Payload.Peek()
@@ -368,9 +381,9 @@ func OpenMany(app *state.App, ids []string, done func()) {
 			checked = preflight(app, checkIDs, alive)
 		}
 		app.Post(func() {
-			end(app)
+			end(app, "")
 			if err != nil {
-				kit.Toast(ui.Current(), "error", fill("archive.failed", "error", ErrorText(err)))
+				kit.Toast(ui.Current(), "error", failed("archive.failed", err))
 				return
 			}
 			owners := map[string]bool{}
