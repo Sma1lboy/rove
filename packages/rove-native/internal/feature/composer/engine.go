@@ -473,7 +473,7 @@ func engineFoot(app *state.App, sc *composerState) {
 				button("composer-engine-elsewhere", strings.ReplaceAll(i18n.T("composer.elsewhere"), "{engine}", name), true, func() {
 					task, tab := sc.taskID, sc.tab()
 					sc.closeChoice()
-					sc.app.OpenHandoff(task, tab)
+					sc.app.OpenHandoffWith(task, tab, c.Engine, c.Model, c.Effort)
 				})
 			case c.Asking && working:
 				button("composer-engine-cancel", i18n.T("composer.cancel"), false, func() {

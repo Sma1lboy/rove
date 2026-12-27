@@ -127,6 +127,10 @@ func (p *page) show(c state.Continue) {
 		return
 	}
 	key := keyOf(c)
+	if old := p.forms[key]; old != nil && old.c != c {
+		old.c = c
+		old.pick()
+	}
 	if key == p.key.Peek() && p.forms[key] != nil {
 		return
 	}
@@ -155,6 +159,7 @@ func (p *page) show(c state.Continue) {
 			}
 		}
 		f.picker.Reset(feature.EngineSet{}, f.avoid, machine)
+		f.pick()
 		p.forms[key] = f
 	}
 	p.key.Set(key)
@@ -163,6 +168,14 @@ func (p *page) show(c state.Continue) {
 	}
 	if fresh || f.unread() {
 		p.load(f)
+	}
+}
+
+// pick selects the engine the form was opened with; a chosen one is not avoided.
+func (f *form) pick() {
+	if f.c.Engine != "" {
+		f.avoid = ""
+		f.picker.Reset(feature.EngineSet{Engine: f.c.Engine, Model: f.c.Model, Effort: f.c.Effort}, "", "")
 	}
 }
 

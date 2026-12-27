@@ -13,11 +13,14 @@ const (
 	ContinueRetry
 )
 
-// Continue is what the page was opened on. TabID is set for a handoff.
+// Continue is what the page was opened on. TabID is set for a handoff, and
+// Engine, Model and Effort when the new session's engine was already picked.
 type Continue struct {
 	Kind   ContinueKind
 	TaskID string
 	TabID  string
+
+	Engine, Model, Effort string
 }
 
 // OpenFork, OpenRunAgain and OpenHandoff show the page from any feature. UI thread.
@@ -29,6 +32,10 @@ func (a *App) OpenRunAgain(taskID string) {
 
 func (a *App) OpenHandoff(taskID, tabID string) {
 	a.openContinue(Continue{Kind: ContinueHandoff, TaskID: taskID, TabID: tabID})
+}
+
+func (a *App) OpenHandoffWith(taskID, tabID, engine, model, effort string) {
+	a.openContinue(Continue{Kind: ContinueHandoff, TaskID: taskID, TabID: tabID, Engine: engine, Model: model, Effort: effort})
 }
 
 // OpenRetry edits a session's brief and starts it again. UI thread.
