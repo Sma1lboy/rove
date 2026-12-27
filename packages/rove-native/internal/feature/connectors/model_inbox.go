@@ -2,13 +2,14 @@ package connectors
 
 import (
 	"encoding/json"
-	"errors"
 	"path"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
-	"rove-native/internal/bridge"
+	"github.com/egoist/mygo/ui"
+
 	"rove-native/internal/i18n"
 	"rove-native/internal/kit"
 )
@@ -24,16 +25,25 @@ func (m *model) loadInbox() {
 		err := m.call("inbox.status", map[string]any{}, &status, 15*time.Second)
 		m.ui(func() {
 			m.updateInbox(func(v *inboxView) {
-				v.Loaded = true
 				if err != nil {
 					v.Err = kit.ErrorText(err)
-				} else {
-					v.Err = ""
-					v.Status = status
+					return
 				}
+				v.Loaded = true
+				v.Err = ""
+				v.Status = status
 			})
 		})
 	})
+}
+
+func (m *model) inboxRetry() {
+	m.updateInbox(func(v *inboxView) { v.Err = "" })
+	m.loadInbox()
+}
+
+func (m *model) inboxCancelConfirm() {
+	m.updateInbox(func(v *inboxView) { v.Confirm = "" })
 }
 
 func (m *model) updateInbox(fn func(*inboxView)) {
@@ -46,19 +56,17 @@ func (m *model) inboxRotate() {
 	if m.Inbox.Peek().Busy {
 		return
 	}
-	m.updateInbox(func(v *inboxView) { v.Busy = true; v.Error = ""; v.Confirm = ""; v.Notice = "" })
+	m.updateInbox(func(v *inboxView) { v.Busy = true })
 	go func() {
 		var addr inboxAddress
 		err := m.call("inbox.rotate", map[string]any{}, &addr, 30*time.Second)
 		m.ui(func() {
-			m.updateInbox(func(v *inboxView) {
-				v.Busy = false
-				if err != nil {
-					v.Error = kit.ErrorText(err)
-					return
-				}
-				v.Notice = i18n.Peek("connectors.inboxRotated")
-			})
+			m.updateInbox(func(v *inboxView) { v.Busy = false; v.Confirm = "" })
+			if err != nil {
+				kit.ToastError(m.ctx, err)
+			} else {
+				kit.Toast(m.ctx, "", i18n.Peek("connectors.inboxRotated"))
+			}
 			m.loadInbox()
 		})
 	}()
@@ -78,13 +86,7 @@ func (m *model) inboxNewOpen() {
 	m.inboxLoadRoutines()
 }
 
-func (m *model) inboxNewClose() {
-	if m.InboxNewBusy.Peek() {
-		return
-	}
-	m.InboxNewOpen.Set(false)
-	m.InboxNewError.Set("")
-}
+func (m *model) inboxNewClose() { m.InboxNewOpen.Set(false) }
 
 func (m *model) inboxLoadRoutines() {
 	go func() {
@@ -113,90 +115,114 @@ func (m *model) inboxLoadRoutines() {
 	}()
 }
 
+var inboxUnsupported = map[string]string{
+	"bot":     "connectors.inboxBotUnsupported",
+	"webhook": "connectors.hookUnsupported",
+	"logo":    "connectors.inboxLogoUnsupported",
+}
+
+// inboxMissingFeature asks the running Rove, off the UI thread, for the first
+// of features it cannot do.
+func (m *model) inboxMissingFeature(features ...string) (string, error) {
+	var status inboxStatus
+	if err := m.call("inbox.status", map[string]any{}, &status, 15*time.Second); err != nil {
+		return "", err
+	}
+	for _, f := range features {
+		if !slices.Contains(status.Features, f) {
+			return f, nil
+		}
+	}
+	return "", nil
+}
+
+func (m *model) inboxDialogError(open *ui.Signal[bool], errSig *ui.Signal[string], err error) {
+	if open.Peek() {
+		errSig.Set(inboxChannelError(err))
+		return
+	}
+	kit.Toast(m.ctx, "error", inboxChannelError(err))
+}
+
 func (m *model) inboxCreate() {
 	name := strings.TrimSpace(m.InboxNewName.Peek())
 	if name == "" || m.InboxNewBusy.Peek() {
 		return
 	}
 	args := map[string]any{"name": name}
-	if icon := m.InboxNewIcon.Peek(); icon != "" && icon != "inbox" {
-		args["icon"] = icon
-	}
-	hook := m.InboxNewHook.Peek()
-	if hook == "json" || hook == "github" {
-		if len(m.Inbox.Peek().Status.Features) > 0 && !m.hasInboxFeature("webhook") {
-			m.InboxNewError.Set(i18n.Peek("connectors.hookUnsupported"))
-			return
-		}
-		args["webhook"] = hook
-	}
+	var needs []string
+	bot := ""
 	dest := m.InboxNewDest.Peek()
+	hook := m.InboxNewHook.Peek()
 	switch {
 	case strings.HasPrefix(dest, "bot:"):
-		if !m.hasInboxFeature("bot") {
-			m.InboxNewError.Set(i18n.Peek("connectors.inboxBotUnsupported"))
-			return
-		}
-		id := strings.TrimPrefix(dest, "bot:")
-		var chosen *botChoice
-		for _, bot := range m.inboxBots() {
-			b := bot
-			if b.ID == id {
-				chosen = &b
+		bot = strings.TrimPrefix(dest, "bot:")
+		needs = append(needs, "bot")
+		args["bot"] = bot
+		for _, choice := range m.inboxBots() {
+			if choice.ID == bot {
+				args["botTask"] = choice.TaskID
 				break
 			}
 		}
-		if chosen == nil {
-			m.InboxNewError.Set(i18n.Peek("connectors.unknownError"))
-			return
-		}
-		args["bot"] = chosen.ID
-		args["botTask"] = chosen.TaskID
 	case strings.HasPrefix(dest, "routine:"):
 		args["to"] = dest
 	case dest == "agent" && hook == "":
 		args["agent"] = true
 	}
-	if rate := strings.TrimSpace(m.InboxNewRate.Peek()); rate != "" {
-		args["rate"] = rate
+	if hook == "json" || hook == "github" {
+		needs = append(needs, "webhook")
+		args["webhook"] = hook
 	}
-	burst := 5
-	if n, err := strconv.Atoi(strings.TrimSpace(m.InboxNewBurst.Peek())); err == nil && n > 0 {
-		burst = n
+	if icon := m.InboxNewIcon.Peek(); strings.HasPrefix(icon, "data:") {
+		needs = append(needs, "logo")
+		args["logo"] = icon
+	} else if icon != "" && icon != "inbox" {
+		args["icon"] = icon
 	}
+	args["rate"] = m.InboxNewRate.Peek()
+	burst, _ := strconv.Atoi(m.InboxNewBurst.Peek())
 	args["burst"] = burst
 	if expiry := m.InboxNewExpiry.Peek(); expiry != "" {
 		args["expires"] = expiry
 	}
 	m.InboxNewBusy.Set(true)
 	m.InboxNewError.Set("")
-	m.updateInbox(func(v *inboxView) { v.Busy = true })
 	go func() {
 		var created inboxCreated
-		err := m.call("inbox.tokenAdd", args, &created, 30*time.Second)
+		var missing string
+		var err error
+		if len(needs) > 0 {
+			missing, err = m.inboxMissingFeature(needs...)
+		}
+		if err == nil && missing == "" {
+			err = m.call("inbox.tokenAdd", args, &created, 30*time.Second)
+		}
 		m.ui(func() {
 			m.InboxNewBusy.Set(false)
-			m.updateInbox(func(v *inboxView) { v.Busy = false })
-			if err != nil {
-				m.InboxNewError.Set(inboxChannelError(err))
-				return
-			}
-			m.InboxNewOpen.Set(false)
-			m.InboxNewError.Set("")
-			m.InboxNewName.Set("")
-			if created.Webhook != nil || created.WebhookURL != "" {
-				made := webhookMade{
-					ID: created.ID, Name: created.Name, Webhook: created.Webhook,
-					WebhookURL: created.WebhookURL, WebhookSecret: created.WebhookSecret,
-					Bot: created.Bot,
+			switch {
+			case missing != "":
+				m.InboxNewError.Set(i18n.Peek(inboxUnsupported[missing]))
+			case err != nil:
+				m.inboxDialogError(m.InboxNewOpen, m.InboxNewError, err)
+			case bot != "" && (created.Bot == nil || created.Bot.ID != bot):
+				m.InboxNewError.Set(i18n.Peek("connectors.inboxBotUnsupported"))
+				m.loadInbox()
+			default:
+				m.InboxNewOpen.Set(false)
+				if created.WebhookURL != "" {
+					m.InboxHookMade.Set(&webhookMade{
+						ID: created.ID, Name: created.Name, Webhook: created.Webhook,
+						WebhookURL: created.WebhookURL, WebhookSecret: created.WebhookSecret,
+						Bot: created.Bot,
+					})
+					m.InboxHookMadeOpen.Set(true)
+				} else {
+					m.InboxSecret.Set(&created)
+					m.InboxSecretOpen.Set(true)
 				}
-				m.InboxHookMade.Set(&made)
-				m.InboxHookMadeOpen.Set(true)
-			} else {
-				m.InboxSecret.Set(&created)
-				m.InboxSecretOpen.Set(true)
+				m.loadInbox()
 			}
-			m.loadInbox()
 		})
 	}()
 }
@@ -205,27 +231,20 @@ func (m *model) inboxIssue(id string) {
 	if m.Inbox.Peek().Busy {
 		return
 	}
-	args := map[string]any{"id": id}
+	args := map[string]any{"id": id, "pending": true}
 	if token, ok := m.inboxToken(id); ok {
 		args["expect"] = inboxSeenAs(token)
-		if token.Pending {
-			args["pending"] = true
-		}
+		args["pending"] = token.Pending
 	}
-	m.updateInbox(func(v *inboxView) { v.Busy = true; v.Error = ""; v.Confirm = "" })
+	m.updateInbox(func(v *inboxView) { v.Busy = true })
 	go func() {
 		var created inboxCreated
 		err := m.call("inbox.tokenIssue", args, &created, 30*time.Second)
 		m.ui(func() {
-			m.updateInbox(func(v *inboxView) {
-				v.Busy = false
-				if err != nil {
-					v.Error = kit.ErrorText(err)
-					return
-				}
-				v.Error = ""
-			})
-			if err == nil {
+			m.updateInbox(func(v *inboxView) { v.Busy = false; v.Confirm = "" })
+			if err != nil {
+				kit.Toast(m.ctx, "error", inboxChannelError(err))
+			} else {
 				m.InboxSecret.Set(&created)
 				m.InboxSecretOpen.Set(true)
 			}
@@ -238,7 +257,7 @@ func (m *model) inboxRevoke(id string) {
 	if m.Inbox.Peek().Busy {
 		return
 	}
-	m.updateInbox(func(v *inboxView) { v.Busy = true; v.Error = ""; v.Confirm = "" })
+	m.updateInbox(func(v *inboxView) { v.Busy = true })
 	go func() {
 		var reply struct {
 			Revoked bool `json:"revoked"`
@@ -247,10 +266,16 @@ func (m *model) inboxRevoke(id string) {
 		m.ui(func() {
 			m.updateInbox(func(v *inboxView) {
 				v.Busy = false
-				if err != nil {
-					v.Error = kit.ErrorText(err)
+				if err == nil {
+					v.Confirm = ""
 				}
 			})
+			switch {
+			case err != nil:
+				kit.ToastError(m.ctx, err)
+			case !reply.Revoked:
+				kit.Toast(m.ctx, "error", fill("connectors.inboxRevokeMissing", "id", id))
+			}
 			m.loadInbox()
 		})
 	}()
@@ -282,27 +307,13 @@ func inboxSeenAs(token inboxToken) map[string]any {
 }
 
 func inboxChannelError(err error) string {
-	var api *bridge.APIError
-	if errors.As(err, &api) {
-		switch api.Code {
-		case "STALE":
-			return i18n.Peek("connectors.inboxStale")
-		case "NAME_TAKEN":
-			return i18n.Peek("connectors.inboxNameTaken")
-		case "BOT_UNSUPPORTED":
-			return i18n.Peek("connectors.inboxBotUnsupported")
-		}
+	switch kit.ErrorCode(err) {
+	case "STALE":
+		return i18n.Peek("connectors.inboxStale")
+	case "NAME_TAKEN":
+		return i18n.Peek("connectors.inboxNameTaken")
 	}
 	return kit.ErrorText(err)
-}
-
-func (m *model) hasInboxFeature(feature string) bool {
-	for _, f := range m.Inbox.Peek().Status.Features {
-		if f == feature {
-			return true
-		}
-	}
-	return false
 }
 
 func (m *model) inboxBots() []botChoice {

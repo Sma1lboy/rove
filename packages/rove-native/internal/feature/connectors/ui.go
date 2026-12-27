@@ -36,6 +36,10 @@ func card(app *state.App, flash bool, children func()) ui.Element {
 }
 
 func cardHead(app *state.App, iconName string, title, subtitle string, extra ...func()) ui.Element {
+	return cardHeadBadge(app, iconName, title, "", subtitle, extra...)
+}
+
+func cardHeadBadge(app *state.App, iconName string, title, badge, subtitle string, extra ...func()) ui.Element {
 	sz := kit.Type(app)
 	return ui.Row().Style(s.Width(s.Fill), s.Gap(12), s.Align(s.Start)).Children(func() {
 		ui.Box().Style(
@@ -49,10 +53,18 @@ func cardHead(app *state.App, iconName string, title, subtitle string, extra ...
 			)
 		})
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
-			ui.Text(title).Style(
-				s.FontSize(sz.Title), s.FontWeight(s.Semibold), s.SingleLine(true),
-				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
-			)
+			ui.Row().Style(s.Gap(8), s.Align(s.Baseline), s.MinWidth(0)).Children(func() {
+				ui.Text(title).Style(
+					s.FontSize(sz.Title), s.FontWeight(s.Semibold), s.SingleLine(true),
+					s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+				)
+				if badge != "" {
+					ui.Text(badge).Style(
+						s.FontSize(sz.Meta), s.SingleLine(true), s.MaxWidth(s.Percent(50)),
+						s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+					)
+				}
+			})
 			if subtitle != "" {
 				ui.Text(subtitle).Style(
 					s.FontSize(sz.Meta), s.LineHeight(theme.BodyLineHeight), s.Wrap(true),
@@ -75,42 +87,32 @@ func divider(app *state.App) ui.Element {
 	})
 }
 
-func confirmBlock(app *state.App, key, body, action string, busy bool, onConfirm, onCancel func()) ui.Element {
-	sz := kit.Type(app)
-	return ui.Column().Style(
-		s.Width(s.Fill), s.Padding(12), s.Gap(10), s.Radius(10),
+func inlineBox(app *state.App) s.Attr {
+	return s.Of(
+		s.Width(s.Fill), s.Padding(16), s.Gap(12), s.Radius(10),
 		s.Background(func() s.Color { return app.Palette.Get().Inset }),
 		s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
-	).Children(func() {
-		ui.Text(body).Style(
-			s.FontSize(sz.Body), s.LineHeight(theme.BodyLineHeight), s.Wrap(true),
-			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
-		)
-		ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Wrap(true)).Children(func() {
-			disabled := func() bool { return busy }
-			kit.Button(app, kit.ButtonProps{Key: key + ":confirm", Label: func() string { return action }, Tone: kit.DangerQuiet, Disabled: disabled, OnClick: onConfirm})
-			kit.Button(app, kit.ButtonProps{Key: key + ":cancel", Label: func() string { return i18n.T("connectors.cancel") }, Disabled: disabled, OnClick: onCancel})
-		})
-	})
+	)
 }
 
-func keyValue(app *state.App, label, value string, valueWarn bool) ui.Element {
+func confirmBlock(app *state.App, key, body, action string, busy bool, onConfirm, onCancel func()) ui.Element {
 	sz := kit.Type(app)
-	return ui.Row().Style(s.Width(s.Fill), s.Gap(12), s.Align(s.Start)).Children(func() {
-		ui.Text(label).Style(
-			s.Width(132), s.NoShrink(true), s.FontSize(sz.Meta), s.LineHeight(theme.BodyLineHeight),
-			s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+	return ui.Column().Style(inlineBox(app)).OnKey(func(ev ui.KeyEvent) bool {
+		if ev.Key != ui.KeyEscape || busy {
+			return false
+		}
+		onCancel()
+		return true
+	}).Children(func() {
+		ui.Text(body).Style(
+			s.FontSize(sz.Meta), s.LineHeight(theme.BodyLineHeight), s.Wrap(true),
+			s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 		)
-		ui.Text(value).Style(
-			s.Grow(1), s.MinWidth(0), s.FontSize(sz.Body), s.LineHeight(theme.BodyLineHeight), s.Wrap(true),
-			s.TextColor(func() s.Color {
-				p := app.Palette.Get()
-				if valueWarn {
-					return p.Warning
-				}
-				return p.Ink
-			}),
-		)
+		kit.Actions(func() {
+			disabled := func() bool { return busy }
+			kit.Button(app, kit.ButtonProps{Key: key + ":cancel", Label: func() string { return i18n.T("connectors.cancel") }, Height: 32, Disabled: disabled, OnClick: onCancel}).AutoFocus()
+			kit.Button(app, kit.ButtonProps{Key: key + ":confirm", Label: func() string { return action }, Tone: kit.Danger, Height: 32, Disabled: disabled, OnClick: onConfirm})
+		})
 	})
 }
 
@@ -135,7 +137,7 @@ func markIcon(app *state.App, name string, size float32) ui.Element {
 	)
 }
 
-func choiceButton(app *state.App, key, label string, active, disabled bool, onClick func()) ui.Element {
+func choiceButton(app *state.App, key, label string, active, disabled bool, onClick func(), icon ...func()) ui.Element {
 	sz := kit.Type(app)
 	hovered := ui.NewSignal(false)
 	el := ui.Box().Style(
@@ -169,6 +171,10 @@ func choiceButton(app *state.App, key, label string, active, disabled bool, onCl
 			onClick()
 		}
 	}).Key(key).Role(ui.RoleButton).Label(label).Children(func() {
+		if len(icon) > 0 {
+			icon[0]()
+			return
+		}
 		ui.Text(label).Style(
 			s.FontSize(sz.Meta), s.FontWeight(s.Medium), s.SingleLine(true),
 			s.TextColor(func() s.Color {
@@ -183,5 +189,19 @@ func choiceButton(app *state.App, key, label string, active, disabled bool, onCl
 	if disabled {
 		el.Disabled(func() bool { return true })
 	}
+	if len(icon) > 0 {
+		el.Tooltip(label)
+	}
 	return el
+}
+
+func pending(app *state.App, failed, retryKey string, retry func()) {
+	if failed == "" {
+		kit.Note(app, i18n.T("connectors.loading"))
+		return
+	}
+	ui.Column().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Start)).Children(func() {
+		kit.ErrorLine(app, fill("connectors.loadFailed", "error", failed))
+		kit.Button(app, kit.ButtonProps{Key: retryKey, Label: func() string { return i18n.T("connectors.retry") }, OnClick: retry})
+	})
 }

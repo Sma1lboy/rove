@@ -15,11 +15,11 @@ func (m *model) loadPhones() {
 				v.Loaded = true
 				if err != nil {
 					v.Err = kit.ErrorText(err)
-				} else {
-					v.Err = ""
-					v.Phones = list.Phones
-					v.Pushed = list.Pushed
+					return
 				}
+				v.Err = ""
+				v.Phones = list.Phones
+				v.Pushed = list.Pushed
 			})
 			m.afterStatus()
 		})
@@ -33,34 +33,30 @@ func (m *model) updatePhones(fn func(*phoneView)) {
 }
 
 func (m *model) phoneShowPair() {
-	if m.Phones.Peek().Busy {
-		return
-	}
+	seq := m.Phones.Peek().Seq + 1
 	m.updatePhones(func(v *phoneView) {
+		v.Seq = seq
 		v.Open = true
 		v.Pairing = nil
 		v.QR = nil
-		v.Busy = true
-		v.Error = ""
 	})
 	go func() {
 		var pairing phonePairing
 		err := m.call("phone.pair", map[string]any{}, &pairing, 30*time.Second)
 		m.ui(func() {
+			if cur := m.Phones.Peek(); cur.Seq != seq || !cur.Open {
+				return
+			}
+			if err != nil {
+				m.updatePhones(func(v *phoneView) { v.Open = false })
+				kit.Toast(m.ctx, "error", fillT("connectors.phoneFailed", "error", kit.ErrorText(err)))
+				return
+			}
 			m.updatePhones(func(v *phoneView) {
-				v.Busy = false
-				if err != nil {
-					v.Open = false
-					v.Error = fillT("connectors.phoneFailed", "error", kit.ErrorText(err))
-					return
-				}
-				v.Error = ""
 				v.Pairing = &pairing
 				v.QR = makeQR(pairing.Link)
 			})
-			if err == nil {
-				m.loadPhones()
-			}
+			m.loadPhones()
 		})
 	}()
 }
@@ -70,28 +66,35 @@ func (m *model) phoneHidePair() {
 		v.Open = false
 		v.Pairing = nil
 		v.QR = nil
-		v.Error = ""
+	})
+}
+
+func (m *model) phoneCopyLink(link string) {
+	if m.ctx == nil || link == "" {
+		return
+	}
+	m.ctx.WriteClipboard(link)
+	m.updatePhones(func(v *phoneView) { v.LinkCopied = true })
+	m.ctx.After(1500*time.Millisecond, func() {
+		m.updatePhones(func(v *phoneView) { v.LinkCopied = false })
 	})
 }
 
 func (m *model) phoneForget(device string) {
-	if m.Phones.Peek().Busy {
+	if m.Phones.Peek().Forgetting != "" {
 		return
 	}
-	m.updatePhones(func(v *phoneView) { v.Busy = true; v.Error = "" })
+	m.updatePhones(func(v *phoneView) { v.Forgetting = device })
 	go func() {
-		var reply struct {
-			Forgotten bool `json:"forgotten"`
-		}
-		err := m.call("phone.forget", map[string]any{"device": device}, &reply, 20*time.Second)
+		err := m.outcome("phone.forget", map[string]any{"device": device}, 20*time.Second)
 		m.ui(func() {
 			m.updatePhones(func(v *phoneView) {
-				v.Busy = false
+				v.Forgetting = ""
 				v.ConfirmDevice = ""
-				if err != nil {
-					v.Error = fillT("connectors.phoneForgetFailed", "error", kit.ErrorText(err))
-				}
 			})
+			if err != nil {
+				kit.Toast(m.ctx, "error", fillT("connectors.phoneForgetFailed", "error", kit.ErrorText(err)))
+			}
 			m.loadPhones()
 		})
 	}()

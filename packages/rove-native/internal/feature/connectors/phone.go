@@ -22,17 +22,17 @@ func makeQR(link string) *ui.Bitmap {
 	if strings.TrimSpace(link) == "" {
 		return nil
 	}
-	qr, err := qrcode.New(link, qrcode.Medium)
+	qr, err := qrcode.New(link, qrcode.Low)
 	if err != nil {
 		return nil
 	}
-	qr.DisableBorder = false
+	qr.DisableBorder = true
 	bitmap := qr.Bitmap()
 	if len(bitmap) == 0 {
 		return nil
 	}
 	scale := 6
-	pad := 4 * scale
+	pad := scale
 	size := len(bitmap)*scale + pad*2
 	img := image.NewRGBA(image.Rect(0, 0, size, size))
 	white := color.RGBA{R: 255, G: 255, B: 255, A: 255}
@@ -158,52 +158,45 @@ func phoneLabel(userAgent string) string {
 	return ""
 }
 
+var browserRes = []struct {
+	re   *regexp.Regexp
+	name string
+}{
+	{regexp.MustCompile(`RoveDesktop/([\d.]+)`), "Rove Desktop"},
+	{regexp.MustCompile(`Electron/([\d.]+)`), "Rove Desktop"},
+	{regexp.MustCompile(`Edg/([\d.]+)`), "Edge"},
+	{regexp.MustCompile(`Firefox/([\d.]+)`), "Firefox"},
+	{regexp.MustCompile(`Chrome/([\d.]+)`), "Chrome"},
+	{regexp.MustCompile(`Version/([\d.]+).*Safari`), "Safari"},
+}
+
 func describeAgentLabel(userAgent string) string {
 	if app := roveAppOf(userAgent); app != nil {
 		return app.Model + " · Rove " + app.Build
 	}
 	device := "Unknown device"
-	system := ""
-	if m := iosOsRe.FindStringSubmatch(userAgent); m != nil {
+	switch {
+	case iosOsRe.MatchString(userAgent):
 		device = "iPhone"
 		if strings.Contains(userAgent, "iPad") {
 			device = "iPad"
 		}
-		system = "iOS " + strings.ReplaceAll(m[1], "_", ".")
-	} else if m := androidRe.FindStringSubmatch(userAgent); m != nil {
+	case androidRe.MatchString(userAgent):
 		device = "Android"
-		system = "Android " + m[1]
-	} else if m := macRe.FindStringSubmatch(userAgent); m != nil {
+	case macRe.MatchString(userAgent):
 		device = "Mac"
-		system = "macOS " + strings.ReplaceAll(m[1], "_", ".")
-	} else if m := windowsRe.FindStringSubmatch(userAgent); m != nil {
+	case windowsRe.MatchString(userAgent):
 		device = "Windows PC"
-		system = "Windows " + m[1]
-	} else if linuxRe.MatchString(userAgent) {
+	case linuxRe.MatchString(userAgent):
 		device = "Linux"
-		system = "Linux"
 	}
 	appName := "Unknown"
-	browsers := []struct {
-		re   string
-		name string
-	}{
-		{`RoveDesktop/([\d.]+)`, "Rove Desktop"},
-		{`Electron/([\d.]+)`, "Rove Desktop"},
-		{`Edg/([\d.]+)`, "Edge"},
-		{`Firefox/([\d.]+)`, "Firefox"},
-		{`Chrome/([\d.]+)`, "Chrome"},
-		{`Version/([\d.]+).*Safari`, "Safari"},
-	}
-	for _, browser := range browsers {
-		re := regexp.MustCompile(browser.re)
-		if m := re.FindStringSubmatch(userAgent); m != nil {
-			version := strings.Split(m[1], ".")[0]
-			appName = strings.TrimSpace(browser.name + " " + version)
+	for _, browser := range browserRes {
+		if m := browser.re.FindStringSubmatch(userAgent); m != nil {
+			appName = browser.name + " " + strings.Split(m[1], ".")[0]
 			break
 		}
 	}
-	_ = system
 	return device + " · " + appName
 }
 
@@ -224,9 +217,16 @@ func phoneDeviceID(phone pairedPhone) string {
 	return phone.Device
 }
 
-func day(t time.Time) string {
-	if i18n.Current() == "en" {
+// dayText is rove-web's day(): the year shows half a year or more away.
+func dayText(t time.Time) string {
+	far := time.Since(t).Abs() >= 180*24*time.Hour
+	switch {
+	case i18n.Current() == "en" && far:
+		return t.Format("Jan 2, 2006")
+	case i18n.Current() == "en":
 		return t.Format("Jan 2")
+	case far:
+		return t.Format("2006年1月2日")
 	}
 	return t.Format("1月2日")
 }
@@ -242,9 +242,9 @@ func localWhen(raw string, format func(time.Time) string) string {
 func shortWhen(raw string) string {
 	return localWhen(raw, func(t time.Time) string {
 		if i18n.Current() == "en" {
-			return day(t) + ", " + t.Format("15:04")
+			return dayText(t) + ", " + t.Format("15:04")
 		}
-		return day(t) + " " + t.Format("15:04")
+		return dayText(t) + " " + t.Format("15:04")
 	})
 }
 
@@ -254,12 +254,10 @@ func phoneRow(app *state.App, m *model, v phoneView, phone pairedPhone) {
 	if !phone.Connected {
 		seen = fill("connectors.phoneLastSeen", "time", shortWhen(phone.LastSeenAt))
 	}
-	paired := fill("connectors.phonePairedOn", "date", localWhen(phone.PairedAt, day))
+	paired := fill("connectors.phonePairedOn", "date", localWhen(phone.PairedAt, dayText))
 	confirming := v.ConfirmDevice == phone.Device
-	ui.Column().Style(
-		s.Width(s.Fill), s.Padding(10, 0), s.Gap(6),
-	).Children(func() {
-		ui.Row().Style(s.Width(s.Fill), s.Gap(10), s.Align(s.Center)).Children(func() {
+	ui.Column().Style(s.Width(s.Fill), s.Padding(8, 0), s.Gap(8)).Children(func() {
+		ui.Row().Style(s.Width(s.Fill), s.Gap(12), s.Align(s.Center)).Children(func() {
 			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
 				ui.Text(phoneDeviceName(phone)).Style(
 					s.FontSize(sz.Body), s.FontWeight(s.Medium), s.SingleLine(true),
@@ -280,108 +278,101 @@ func phoneRow(app *state.App, m *model, v phoneView, phone pairedPhone) {
 				)
 			})
 			if !confirming {
-				kit.LinkOff(app, "phone-forget:"+phone.Device,
-					func() string { return i18n.T("connectors.phoneForget") }, func() bool { return v.Busy },
-					func() {
-						m.updatePhones(func(p *phoneView) { p.ConfirmDevice = phone.Device; p.Error = "" })
-					}).Style(s.TextColor(func() s.Color { return app.Palette.Get().Error }))
+				kit.Link(app, "phone-forget:"+phone.Device,
+					func() string { return i18n.T("connectors.phoneForget") },
+					func() { m.updatePhones(func(p *phoneView) { p.ConfirmDevice = phone.Device }) },
+					func(p theme.Palette) s.Color { return p.Error })
 			}
 		})
 		if confirming {
 			confirmBlock(app, "phone-forget-confirm:"+phone.Device,
-				i18n.T("connectors.phoneForgetBody"), i18n.T("connectors.phoneForget"), v.Busy,
+				i18n.T("connectors.phoneForgetBody"), i18n.T("connectors.phoneForget"), v.Forgetting != "",
 				func() { m.phoneForget(phone.Device) },
 				func() { m.updatePhones(func(p *phoneView) { p.ConfirmDevice = "" }) })
 		}
 	})
 }
 
+func pairingView(app *state.App, m *model, v phoneView) {
+	ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Gap(16), s.Padding(4, 0, 0, 0), s.Align(s.Start)).Children(func() {
+		if v.Pairing == nil || v.QR == nil {
+			ui.Column().Style(
+				s.Width(192), s.Height(192), s.NoShrink(true), s.Radius(10), s.Align(s.Center), s.Justify(s.Center),
+				s.Background(func() s.Color { return app.Palette.Get().Inset }),
+			).Children(func() {
+				kit.Note(app, i18n.T("connectors.phoneMaking"))
+			})
+		} else {
+			ui.Box().Style(
+				s.Width(192), s.Height(192), s.Padding(8), s.Radius(10), s.NoShrink(true),
+				s.Background(s.RGBA(255, 255, 255, 1)),
+			).Key("phone-qr").Label(func() string { return i18n.T("connectors.phoneQrAlt") }).Children(func() {
+				ui.Image(v.QR).Style(s.Width(176), s.Height(176))
+			})
+		}
+		pairing := v.Pairing
+		if pairing == nil {
+			return
+		}
+		ui.Column().Style(s.Grow(1), s.MinWidth(200), s.Gap(8), s.Align(s.Start)).Children(func() {
+			code := formatPairCode(pairing.Code)
+			if code != "" {
+				kit.Note(app, fill("connectors.phoneCode", "host", hostOf(pairing.Server)))
+			}
+			ui.Row().Style(s.Wrap(true), s.Gap(12), s.Align(s.Center)).Children(func() {
+				if code != "" {
+					kit.CodeButton(app, "phone-copy-code", func() string { return i18n.T("connectors.phoneCopyCode") }, code, false, func() {
+						if m.ctx != nil {
+							m.ctx.WriteClipboard(code)
+							kit.Toast(m.ctx, "", i18n.Peek("connectors.phoneCodeCopied"))
+						}
+					})
+				}
+				icon, label := "copy", "connectors.phoneCopy"
+				if v.LinkCopied {
+					icon, label = "check", "connectors.copied"
+				}
+				kit.Button(app, kit.ButtonProps{Key: "phone-copy-link", Icon: icon, Label: func() string { return i18n.T(label) }, OnClick: func() { m.phoneCopyLink(pairing.Link) }})
+			})
+			kit.Note(app, i18n.T("connectors.phoneSecret"))
+			kit.Note(app, fill("connectors.phoneDevice", "device", pairing.Device))
+		})
+	})
+}
+
 func phoneCard(app *state.App, m *model, flash bool, example func()) ui.Element {
 	v := m.Phones.Peek()
-	sz := kit.Type(app)
 	return card(app, flash, func() {
 		cardHead(app, "device-mobile", i18n.T("connectors.phone"), i18n.T("connectors.phoneNote"))
 		if !v.Open && len(v.Phones) == 0 {
 			example()
 		}
-		if v.Err != "" {
-			ui.Column().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
-				kit.ErrorLine(app, v.Err)
-				kit.Button(app, kit.ButtonProps{Key: "phone-retry", Label: func() string { return i18n.T("connectors.retry") }, OnClick: m.loadPhones})
-			})
-		}
-		if !v.Loaded && v.Err == "" {
-			kit.Note(app, i18n.T("connectors.loading"))
-		}
-		ui.Row().Style(s.Wrap(true), s.Gap(8), s.Align(s.Center)).Children(func() {
-			disabled := func() bool { return v.Busy }
+		ui.Row().Style(s.Wrap(true), s.Gap(12), s.Align(s.Center)).Children(func() {
 			if v.Open {
-				kit.Button(app, kit.ButtonProps{Key: "phone-hide", Label: func() string { return i18n.T("connectors.phoneHide") }, Disabled: disabled, OnClick: m.phoneHidePair})
+				kit.Button(app, kit.ButtonProps{Key: "phone-hide", Label: func() string { return i18n.T("connectors.phoneHide") }, OnClick: m.phoneHidePair})
 			} else {
-				kit.Button(app, kit.ButtonProps{Key: "phone-show", Label: func() string { return i18n.T("connectors.phoneShow") }, Tone: kit.Primary, Disabled: disabled, OnClick: m.phoneShowPair})
+				kit.Button(app, kit.ButtonProps{Key: "phone-show", Label: func() string { return i18n.T("connectors.phoneShow") }, Tone: kit.Primary, OnClick: m.phoneShowPair})
 			}
 			kit.Note(app, i18n.T("connectors.phoneApprove"))
 		})
 		if v.Open {
-			ui.Column().Style(
-				s.Width(s.Fill), s.Padding(14), s.Gap(12), s.Radius(10),
-				s.Background(func() s.Color { return app.Palette.Get().Inset }),
-				s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
-			).Children(func() {
-				if v.Pairing == nil {
-					ui.Row().Style(s.Width(s.Fill), s.MinHeight(120), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
-						kit.Note(app, i18n.T("connectors.phoneMaking"))
-					})
-					return
-				}
-				pairing := v.Pairing
-				ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Gap(16), s.Align(s.Start)).Children(func() {
-					if v.QR != nil {
-						ui.Box().Style(
-							s.Width(212), s.Height(212), s.Padding(6), s.Radius(12), s.NoShrink(true),
-							s.Background(s.RGBA(255, 255, 255, 1)),
-						).Key("phone-qr").Label(func() string { return i18n.T("connectors.phoneQrAlt") }).Children(func() {
-							ui.Image(v.QR).Style(s.Width(200), s.Height(200))
-						})
-					}
-					ui.Column().Style(s.Grow(1), s.MinWidth(220), s.Gap(8)).Children(func() {
-						code := formatPairCode(pairing.Code)
-						if code != "" {
-							kit.Note(app, fill("connectors.phoneCode", "host", hostOf(pairing.Server)))
-							ui.Row().Style(s.Wrap(true), s.Gap(8), s.Align(s.Center)).Children(func() {
-								ui.Box().Style(
-									s.Padding(5, 10), s.Radius(8),
-									s.Background(func() s.Color { return app.Palette.Get().Surface }),
-									s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
-								).Children(func() {
-									ui.Text(code).Style(
-										s.Font(theme.MonoFont), s.FontSize(sz.Display), s.FontWeight(s.Semibold),
-										s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
-									)
-								})
-								kit.Button(app, kit.ButtonProps{Key: "phone-copy-code", Label: func() string { return i18n.T("connectors.phoneCopyCode") }, OnClick: func() { m.copyText(code) }})
-							})
-						}
-						kit.Button(app, kit.ButtonProps{Key: "phone-copy-link", Label: func() string { return i18n.T("connectors.phoneCopy") }, OnClick: func() { m.copyText(pairing.Link) }})
-						kit.Note(app, i18n.T("connectors.phoneSecret"))
-						kit.Note(app, fill("connectors.phoneDevice", "device", pairing.Device))
-					})
-				})
-			})
+			pairingView(app, m, v)
 		}
-		if v.Error != "" {
-			kit.ErrorLine(app, v.Error)
+		if !v.Loaded {
+			pendingBar(app, 200, 56)
+			return
+		}
+		if v.Err != "" && len(v.Phones) == 0 {
+			ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Gap(12), s.Align(s.Center)).Children(func() {
+				kit.ErrorLine(app, fill("connectors.loadFailed", "error", v.Err))
+				kit.Button(app, kit.ButtonProps{Key: "phone-retry", Label: func() string { return i18n.T("connectors.retry") }, OnClick: m.loadPhones})
+			})
+			return
 		}
 		if len(v.Phones) > 0 {
-			ui.Column().Style(
-				s.Width(s.Fill), s.Radius(10), s.Overflow(s.Clip),
-				s.Background(func() s.Color { return app.Palette.Get().Surface }),
-				s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
-			).Children(func() {
-				for i, phone := range v.Phones {
-					if i > 0 {
-						divider(app)
-					}
+			ui.Column().Style(s.Width(s.Fill)).Children(func() {
+				for _, phone := range v.Phones {
+					divider(app)
 					phoneRow(app, m, v, phone)
 				}
 			})

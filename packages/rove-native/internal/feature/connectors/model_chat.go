@@ -60,57 +60,51 @@ func (m *model) chatConnect(id string) {
 	if m.Chats.Peek().BusyID != "" {
 		return
 	}
-	m.updateChats(func(v *chatView) { v.BusyID = id; v.Error = ""; v.Notice = "" })
+	m.updateChats(func(v *chatView) { v.BusyID = id; v.Notice = "" })
 	go func() {
-		var raw json.RawMessage
-		err := m.call("connectors.chatConnect", map[string]any{"id": id}, &raw, 30*time.Second)
-		notice := ""
-		if err == nil {
-			var out struct {
-				OK      *bool  `json:"ok"`
-				Message string `json:"message"`
-			}
-			_ = json.Unmarshal(raw, &out)
-			if out.OK != nil && !*out.OK {
-				notice = out.Message
-			}
+		var out struct {
+			OK      *bool  `json:"ok"`
+			Message string `json:"message"`
 		}
+		err := m.call("connectors.chatConnect", map[string]any{"id": id}, &out, 30*time.Second)
 		m.ui(func() {
 			m.updateChats(func(v *chatView) {
 				v.BusyID = ""
-				if err != nil {
-					v.Error = kit.ErrorText(err)
-					return
+				if err == nil && out.OK != nil && !*out.OK {
+					v.Notice = out.Message
 				}
-				v.Error = ""
-				v.Notice = notice
 			})
+			m.toastChat(err)
 			m.loadChats()
 		})
 	}()
+}
+
+func (m *model) toastChat(err error) {
+	if err != nil {
+		kit.Toast(m.ctx, "", kit.ErrorText(err))
+	}
 }
 
 func (m *model) chatDisconnect(id string) {
 	if m.Chats.Peek().BusyID != "" {
 		return
 	}
-	m.updateChats(func(v *chatView) { v.BusyID = id; v.Error = ""; v.DisconnectID = "" })
+	m.updateChats(func(v *chatView) { v.BusyID = id })
 	go func() {
 		err := m.outcome("connectors.chatDisconnect", map[string]any{"id": id}, 20*time.Second)
 		m.ui(func() {
 			m.updateChats(func(v *chatView) {
 				v.BusyID = ""
 				v.DisconnectID = ""
-				if err != nil {
-					v.Error = kit.ErrorText(err)
-				}
 			})
+			m.toastChat(err)
 			m.loadChats()
 		})
 	}()
 }
 
-func (m *model) chatUpdate(id string, args map[string]any) {
+func (m *model) chatUpdate(id string, args map[string]any, done func()) {
 	if m.Chats.Peek().BusyID != "" {
 		return
 	}
@@ -118,55 +112,108 @@ func (m *model) chatUpdate(id string, args map[string]any) {
 	for k, v := range args {
 		payload[k] = v
 	}
-	m.updateChats(func(v *chatView) { v.BusyID = id; v.Error = ""; v.Notice = "" })
+	m.updateChats(func(v *chatView) { v.BusyID = id })
 	go func() {
 		err := m.outcome("connectors.chatUpdate", payload, 20*time.Second)
 		m.ui(func() {
-			m.updateChats(func(v *chatView) {
-				v.BusyID = ""
-				if err != nil {
-					v.Error = kit.ErrorText(err)
-				}
-			})
+			m.updateChats(func(v *chatView) { v.BusyID = "" })
+			m.toastChat(err)
+			if err == nil && done != nil {
+				done()
+			}
 			m.loadChats()
 		})
 	}()
 }
 
-func (m *model) chatMove(id, toTask, toName, chatName string, release bool) {
-	if release {
-		m.updateChats(func(v *chatView) { v.BusyID = id; v.Error = ""; v.Notice = "" })
-		m.BotConfirm.Set(nil)
-		go func() {
-			err := m.outcome("connectors.chatUpdate", map[string]any{"id": id, "botTaskId": nil}, 20*time.Second)
-			m.ui(func() {
-				m.updateChats(func(v *chatView) {
-					v.BusyID = ""
-					if err != nil {
-						v.Error = fillT("connectors.chatHandoffFailed", "error", kit.ErrorText(err))
-						return
-					}
-					v.Notice = fillT("connectors.chatReleased", "name", chatName)
-				})
-				m.loadChats()
-			})
-		}()
+type handError struct {
+	text string
+	rows []chatStatus
+}
+
+func goesTo(c chatBotConfirm, rows []chatStatus) string {
+	row := chatRow(rows, c.ChatID)
+	if row == nil || row.BotTaskID == "" {
+		return fillT("connectors.handGoesNone", "name", c.ChatName)
+	}
+	who := row.BotName
+	if who == "" {
+		who = row.BotTaskID
+	}
+	return fillT("connectors.handGoes", "name", c.ChatName, "who", who)
+}
+
+func (m *model) moveBot(c chatBotConfirm) *handError {
+	held := func(rows []chatStatus) string {
+		if row := chatRow(rows, c.ChatID); row != nil {
+			return row.BotTaskID
+		}
+		return ""
+	}
+	fail := func(key string, err error) *handError {
+		return &handError{text: fillT(key, "name", c.ChatName, "from", c.FromName) + " (" + kit.ErrorText(err) + ")"}
+	}
+	var before, after chatList
+	if err := m.call("connectors.chat", map[string]any{}, &before, 15*time.Second); err != nil {
+		return fail("connectors.handNotTried", err)
+	}
+	if held(before.Connectors) != c.FromTask {
+		return &handError{text: fillT("connectors.handChanged") + " " + goesTo(c, before.Connectors), rows: before.Connectors}
+	}
+	var to any
+	if c.ToTask != "" {
+		to = c.ToTask
+	}
+	var raw json.RawMessage
+	if err := m.call("connectors.chatUpdate", map[string]any{"id": c.ChatID, "botTaskId": to}, &raw, 20*time.Second); err != nil {
+		if kit.ErrorCode(err) != "" && !kit.Offline(err) && !kit.Uncertain(err) {
+			if c.FromTask != "" {
+				return fail("connectors.handStays", err)
+			}
+			return fail("connectors.handStaysNone", err)
+		}
+		return fail("connectors.handUnknown", err)
+	}
+	if err := m.call("connectors.chat", map[string]any{}, &after, 15*time.Second); err != nil {
+		return fail("connectors.handUnknown", err)
+	}
+	if held(after.Connectors) != c.ToTask {
+		return &handError{text: fillT("connectors.handNotThere") + " " + goesTo(c, after.Connectors), rows: after.Connectors}
+	}
+	return nil
+}
+
+func (m *model) chatHand(c chatBotConfirm, confirmed bool) {
+	if m.Chats.Peek().BusyID != "" {
 		return
 	}
-	m.ChatEditing.Set("")
-	m.updateChats(func(v *chatView) { v.BusyID = id; v.Error = ""; v.Notice = "" })
-	m.BotConfirm.Set(nil)
+	m.updateChats(func(v *chatView) { v.BusyID = c.ChatID })
+	m.HandBusy.Set(true)
+	m.HandError.Set("")
 	go func() {
-		err := m.outcome("connectors.chatUpdate", map[string]any{"id": id, "botTaskId": toTask}, 20*time.Second)
+		fail := m.moveBot(c)
 		m.ui(func() {
+			m.HandBusy.Set(false)
 			m.updateChats(func(v *chatView) {
 				v.BusyID = ""
-				if err != nil {
-					v.Error = fillT("connectors.chatHandoffFailed", "error", kit.ErrorText(err))
-					return
+				if fail != nil && fail.rows != nil {
+					v.Rows = fail.rows
 				}
-				v.Notice = fillT("connectors.chatMoved", "name", chatName, "to", toName)
 			})
+			switch {
+			case fail == nil:
+				m.HandOpen.Set(false)
+				key := "connectors.handNow"
+				if c.ToTask == "" {
+					key = "connectors.handNowNone"
+				}
+				kit.Toast(m.ctx, "", fillT(key, "name", c.ChatName, "to", c.ToName))
+			case confirmed:
+				m.HandError.Set(fail.text)
+			default:
+				kit.Toast(m.ctx, "error", fail.text)
+			}
+			m.syncChatPick()
 			m.loadChats()
 		})
 	}()
@@ -207,6 +254,7 @@ func (m *model) botName(id string) string {
 func (m *model) chatSetBot(id, taskID string) {
 	rows := m.Chats.Peek().Rows
 	row := chatRow(rows, id)
+	m.syncChatPick()
 	if row == nil || (row.BotTaskID == taskID) {
 		return
 	}
@@ -214,26 +262,27 @@ func (m *model) chatSetBot(id, taskID string) {
 	if id == "weixin" {
 		nameKey = "connectors.weixinName"
 	}
-	chatName := i18n.Peek(nameKey)
-	if row.BotTaskID == "" && taskID != "" {
-		m.chatMove(id, taskID, m.botName(taskID), chatName, false)
-		return
-	}
-	confirm := &chatBotConfirm{
+	c := chatBotConfirm{
 		ChatID:   id,
-		ChatName: chatName,
+		ChatName: i18n.Peek(nameKey),
 		FromTask: row.BotTaskID,
 		FromName: row.BotName,
 		ToTask:   taskID,
 		Release:  taskID == "",
 	}
-	if confirm.FromName == "" && row.BotTaskID != "" {
-		confirm.FromName = m.botName(row.BotTaskID)
+	if c.FromName == "" && row.BotTaskID != "" {
+		c.FromName = m.botName(row.BotTaskID)
 	}
 	if taskID != "" {
-		confirm.ToName = m.botName(taskID)
+		c.ToName = m.botName(taskID)
 	}
-	m.BotConfirm.Set(confirm)
+	if c.FromTask == "" {
+		m.chatHand(c, false)
+		return
+	}
+	m.BotConfirm.Set(&c)
+	m.HandError.Set("")
+	m.HandOpen.Set(true)
 }
 
 func (m *model) chatAddAllow(id, value string) {
@@ -247,15 +296,17 @@ func (m *model) chatAddAllow(id, value string) {
 	}
 	for _, allow := range row.Allow {
 		if allow == value {
-			m.ChatEditing.Set("")
-			m.ChatAllowDraft.Set("")
+			m.closeChatEdit()
 			return
 		}
 	}
 	next := append(append([]string(nil), row.Allow...), value)
+	m.chatUpdate(id, map[string]any{"allow": next}, m.closeChatEdit)
+}
+
+func (m *model) closeChatEdit() {
 	m.ChatEditing.Set("")
 	m.ChatAllowDraft.Set("")
-	m.chatUpdate(id, map[string]any{"allow": next})
 }
 
 func (m *model) chatRemoveAllow(id, value string) {
@@ -269,18 +320,17 @@ func (m *model) chatRemoveAllow(id, value string) {
 			next = append(next, allow)
 		}
 	}
-	m.chatUpdate(id, map[string]any{"allow": next})
+	m.chatUpdate(id, map[string]any{"allow": next}, nil)
 }
 
 func (m *model) chatSetTone(id, tone string) {
 	tone = strings.TrimSpace(tone)
 	row := chatRow(m.Chats.Peek().Rows, id)
 	if row == nil || (row.Tone != nil && *row.Tone == tone) {
-		m.ChatEditing.Set("")
+		m.closeChatEdit()
 		return
 	}
-	m.ChatEditing.Set("")
-	m.chatUpdate(id, map[string]any{"tone": tone})
+	m.chatUpdate(id, map[string]any{"tone": tone}, m.closeChatEdit)
 }
 
 func (m *model) syncChatPick() {

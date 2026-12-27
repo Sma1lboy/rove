@@ -54,25 +54,11 @@ func modelFor(app *state.App) *model {
 		InboxHookMade:    ui.NewSignalFunc[*webhookMade](nil, nil),
 		InboxHookMode:    ui.NewSignal("github"),
 		ChatBotPick:      ui.NewSignal(""),
+		HandOpen:         ui.NewSignal(false),
+		HandBusy:         ui.NewSignal(false),
+		HandError:        ui.NewSignal(""),
 		MCPEnabled:       ui.NewSignal(false),
 		MCPMode:          ui.NewSignal("standard"),
-
-		MachineAddOpen:     ui.NewSignal(false),
-		MachineAddTarget:   ui.NewSignal(""),
-		MachineAddBusy:     ui.NewSignal(false),
-		MachineAddError:    ui.NewSignal(""),
-		MachineHostKeyOpen: ui.NewSignal(false),
-		MachineHostKey:     ui.NewSignalFunc[*machineAddStep](nil, nil),
-		MachineRenameOpen:  ui.NewSignal(false),
-		MachineRenameID:    ui.NewSignal(""),
-		MachineRenameName:  ui.NewSignal(""),
-		MachineRenameBusy:  ui.NewSignal(false),
-		MachineRenameError: ui.NewSignal(""),
-		MachineRemoveOpen:  ui.NewSignal(false),
-		MachineRemoveID:    ui.NewSignal(""),
-		MachineRemoveName:  ui.NewSignal(""),
-		MachineRemoveBusy:  ui.NewSignal(false),
-		MachineRemoveError: ui.NewSignal(""),
 
 		InboxBindOpen:      ui.NewSignal(false),
 		InboxBindID:        ui.NewSignal(""),
@@ -151,25 +137,11 @@ type model struct {
 	InboxHookMade    *ui.Signal[*webhookMade]
 	InboxHookMode    *ui.Signal[string]
 	ChatBotPick      *ui.Signal[string]
+	HandOpen         *ui.Signal[bool]
+	HandBusy         *ui.Signal[bool]
+	HandError        *ui.Signal[string]
 	MCPEnabled       *ui.Signal[bool]
 	MCPMode          *ui.Signal[string]
-
-	MachineAddOpen     *ui.Signal[bool]
-	MachineAddTarget   *ui.Signal[string]
-	MachineAddBusy     *ui.Signal[bool]
-	MachineAddError    *ui.Signal[string]
-	MachineHostKeyOpen *ui.Signal[bool]
-	MachineHostKey     *ui.Signal[*machineAddStep]
-	MachineRenameOpen  *ui.Signal[bool]
-	MachineRenameID    *ui.Signal[string]
-	MachineRenameName  *ui.Signal[string]
-	MachineRenameBusy  *ui.Signal[bool]
-	MachineRenameError *ui.Signal[string]
-	MachineRemoveOpen  *ui.Signal[bool]
-	MachineRemoveID    *ui.Signal[string]
-	MachineRemoveName  *ui.Signal[string]
-	MachineRemoveBusy  *ui.Signal[bool]
-	MachineRemoveError *ui.Signal[string]
 
 	InboxBindOpen      *ui.Signal[bool]
 	InboxBindID        *ui.Signal[string]

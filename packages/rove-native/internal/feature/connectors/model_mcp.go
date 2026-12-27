@@ -19,6 +19,7 @@ func (m *model) loadMCP() {
 					v.Err = kit.ErrorText(err)
 				} else {
 					v.Err = ""
+					v.Have = true
 					v.Status = status
 				}
 			})
@@ -33,52 +34,45 @@ func (m *model) updateMCP(fn func(*mcpView)) {
 	m.MCP.Set(v)
 }
 
-func (m *model) mcpConfigure(patch map[string]any) {
+func (m *model) mcpRequest(op string, args map[string]any, out any, done func(err error)) {
 	if m.MCP.Peek().Busy {
 		return
 	}
-	m.updateMCP(func(v *mcpView) { v.Busy = true; v.Error = ""; v.Notice = "" })
+	m.updateMCP(func(v *mcpView) { v.Busy = true })
 	go func() {
-		var status mcpStatus
-		err := m.call("mcp.configure", patch, &status, 20*time.Second)
+		err := m.call(op, args, out, 20*time.Second)
 		m.ui(func() {
+			m.updateMCP(func(v *mcpView) { v.Busy = false })
+			if err != nil {
+				kit.ToastError(m.ctx, err)
+			}
+			done(err)
+		})
+	}()
+}
+
+func (m *model) mcpConfigure(patch map[string]any) {
+	var status mcpStatus
+	m.mcpRequest("mcp.configure", patch, &status, func(err error) {
+		if err == nil {
 			m.updateMCP(func(v *mcpView) {
-				v.Busy = false
-				if err != nil {
-					v.Error = kit.ErrorText(err)
-					return
-				}
-				v.Error = ""
 				v.Status = status
 				if !status.Enabled {
 					v.Token = ""
 				}
 			})
-			m.syncMCPControls()
-		})
-	}()
+		}
+		m.syncMCPControls()
+	})
 }
 
 func (m *model) mcpFetchToken() {
-	if m.MCP.Peek().Busy {
-		return
-	}
-	m.updateMCP(func(v *mcpView) { v.Busy = true; v.Error = "" })
-	go func() {
-		var reply mcpTokenReply
-		err := m.call("mcp.token", map[string]any{}, &reply, 20*time.Second)
-		m.ui(func() {
-			m.updateMCP(func(v *mcpView) {
-				v.Busy = false
-				if err != nil {
-					v.Error = kit.ErrorText(err)
-					return
-				}
-				v.Error = ""
-				v.Token = reply.Token
-			})
-		})
-	}()
+	var reply mcpTokenReply
+	m.mcpRequest("mcp.token", map[string]any{}, &reply, func(err error) {
+		if err == nil {
+			m.updateMCP(func(v *mcpView) { v.Token = reply.Token })
+		}
+	})
 }
 
 func (m *model) mcpHideToken() {
@@ -86,26 +80,24 @@ func (m *model) mcpHideToken() {
 }
 
 func (m *model) mcpRotateToken() {
-	if m.MCP.Peek().Busy {
-		return
-	}
-	m.updateMCP(func(v *mcpView) { v.Busy = true; v.Error = ""; v.ConfirmRotate = false })
-	go func() {
-		var reply mcpTokenReply
-		err := m.call("mcp.rotateToken", map[string]any{}, &reply, 20*time.Second)
-		m.ui(func() {
-			m.updateMCP(func(v *mcpView) {
-				v.Busy = false
-				if err != nil {
-					v.Error = kit.ErrorText(err)
-					return
-				}
-				v.Error = ""
-				v.Token = reply.Token
-				v.Notice = i18n.Peek("connectors.mcpRotated")
-			})
-		})
-	}()
+	var reply mcpTokenReply
+	m.mcpRequest("mcp.rotateToken", map[string]any{}, &reply, func(err error) {
+		if err == nil {
+			m.updateMCP(func(v *mcpView) { v.Token = reply.Token; v.ConfirmRotate = false })
+			kit.Toast(m.ctx, "", i18n.Peek("connectors.mcpRotated"))
+		}
+	})
+}
+
+func (m *model) leaveCards() {
+	m.updateChats(func(v *chatView) { v.DisconnectID = ""; v.Notice = "" })
+	m.updateE2B(func(v *e2bView) { v.Confirming = false; v.Error = "" })
+	m.updateMCP(func(v *mcpView) { v.Token = ""; v.ConfirmRotate = false })
+	m.inboxCancelConfirm()
+	m.closeChatEdit()
+	m.ChatToneDraft.Set("")
+	m.BotConfirm.Set(nil)
+	m.HandOpen.Set(false)
 }
 
 func (m *model) syncMCPControls() {
@@ -123,32 +115,19 @@ func (m *model) syncMCPControls() {
 }
 
 func (m *model) mcpCopyConfig() {
-	status := m.MCP.Peek().Status
-	if status.Enabled && m.MCP.Peek().Token == "" {
-		if m.MCP.Peek().Busy {
-			return
-		}
-		m.updateMCP(func(v *mcpView) { v.Busy = true; v.Error = "" })
-		go func() {
-			var reply mcpTokenReply
-			err := m.call("mcp.token", map[string]any{}, &reply, 20*time.Second)
-			m.ui(func() {
-				m.updateMCP(func(v *mcpView) {
-					v.Busy = false
-					if err != nil {
-						v.Error = kit.ErrorText(err)
-						return
-					}
-					v.Token = reply.Token
-				})
-				if err == nil {
-					m.copyText(mcpConfigJSON(status, reply.Token))
-				}
-			})
-		}()
+	v := m.MCP.Peek()
+	status := v.Status
+	if !status.Enabled || v.Token != "" {
+		m.copyText(mcpConfigJSON(status, v.Token))
 		return
 	}
-	m.copyText(mcpConfigJSON(status, m.MCP.Peek().Token))
+	var reply mcpTokenReply
+	m.mcpRequest("mcp.token", map[string]any{}, &reply, func(err error) {
+		if err == nil {
+			m.updateMCP(func(v *mcpView) { v.Token = reply.Token })
+		}
+		m.copyText(mcpConfigJSON(status, reply.Token))
+	})
 }
 
 func mcpConfigJSON(status mcpStatus, token string) string {

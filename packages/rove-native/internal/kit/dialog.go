@@ -95,3 +95,15 @@ func Confirm(app *state.App, p ConfirmProps) {
 		})
 	})
 }
+
+// DialogHead is rove-web's dialog header: the title and a close button.
+func DialogHead(app *state.App, title func() string, closeKey string, onClose func()) ui.Element {
+	sz := Type(app)
+	return ui.Row().Style(s.Width(s.Fill), s.Gap(12), s.Align(s.Center)).Children(func() {
+		ui.Text(title).Style(
+			s.Grow(1), s.MinWidth(0), s.FontSize(sz.Display), s.FontWeight(s.Semibold), s.Wrap(true),
+			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+		)
+		CloseButton(app, closeKey, onClose)
+	})
+}

@@ -119,6 +119,7 @@ func (m *model) afterStatus() {
 	}
 	if all && m.Selected.Peek() == "" {
 		m.Selected.Set(firstConnector(m.onMap()))
+		m.syncChatPick()
 	}
 }
 
@@ -235,14 +236,8 @@ func (m *model) selectConnector(id string) {
 		return
 	}
 	m.Selected.Set(id)
-	m.ChatBotPick.Set("")
-	if id != "lark" && id != "weixin" {
-		m.updateChats(func(v *chatView) { v.DisconnectID = "" })
-	}
-	m.ChatEditing.Set("")
-	m.ChatAllowDraft.Set("")
-	m.ChatToneDraft.Set("")
-	m.BotConfirm.Set(nil)
+	m.leaveCards()
+	m.syncChatPick()
 	m.refreshDetail(id)
 }
 
@@ -256,7 +251,7 @@ func (m *model) takeFocus(focus string) {
 		return
 	}
 	m.Selected.Set(target)
-	m.ChatBotPick.Set("")
+	m.syncChatPick()
 	m.ChatEditing.Set("")
 	m.BotConfirm.Set(nil)
 	m.refreshDetail(target)
@@ -310,6 +305,8 @@ func (m *model) setPoll(kind string, d time.Duration) {
 				return
 			}
 			switch {
+			case kind == "machines10":
+				m.pollMachines()
 			case strings.HasPrefix(kind, "phone"):
 				m.loadPhones()
 			case kind == "login2":

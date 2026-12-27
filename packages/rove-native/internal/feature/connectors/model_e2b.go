@@ -18,6 +18,7 @@ func (m *model) loadE2B() {
 					v.Err = kit.ErrorText(err)
 				} else {
 					v.Err = ""
+					v.Have = true
 					v.Status = status
 				}
 			})
@@ -54,6 +55,7 @@ func (m *model) e2bConnect() {
 				v.Error = ""
 				v.Err = ""
 				v.Loaded = true
+				v.Have = true
 				v.Status = status
 			})
 			if err == nil {
@@ -91,7 +93,7 @@ func (m *model) e2bDisconnect() {
 	if m.E2B.Peek().Busy {
 		return
 	}
-	m.updateE2B(func(v *e2bView) { v.Busy = true; v.Error = ""; v.Confirming = false })
+	m.updateE2B(func(v *e2bView) { v.Busy = true; v.Error = "" })
 	go func() {
 		var status e2bStatus
 		err := m.call("e2b.disconnect", map[string]any{}, &status, 20*time.Second)
@@ -103,6 +105,7 @@ func (m *model) e2bDisconnect() {
 					return
 				}
 				v.Error = ""
+				v.Confirming = false
 				v.Status = status
 			})
 			m.loadE2B()
