@@ -22,8 +22,10 @@ type IconButtonProps struct {
 	Active   func() bool
 	Disabled func() bool
 	Dot      func() bool // unread dot in the corner
-	Size     float32     // 28 when zero
-	IconSize float32     // 16 when zero
+	// Content replaces the icon with a drawing in the button's colour.
+	Content  func(color func() s.Color)
+	Size     float32 // 28 when zero
+	IconSize float32 // 16 when zero
 }
 
 func IconButton(app *state.App, p IconButtonProps) ui.Element {
@@ -86,6 +88,8 @@ func IconButton(app *state.App, p IconButtonProps) ui.Element {
 	el.Children(func() {
 		size := []s.Attr{s.Width(p.IconSize), s.Height(p.IconSize), s.TextColor(color)}
 		switch {
+		case p.Content != nil:
+			p.Content(color)
 		case p.SVG != nil:
 			ui.Icon(p.SVG).Style(size...)
 		case p.IconName != nil:
