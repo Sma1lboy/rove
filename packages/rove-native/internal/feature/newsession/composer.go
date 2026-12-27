@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"rove-native/internal/feature/composer"
 	"rove-native/internal/kit"
+	"rove-native/internal/linkbadge"
 	"strings"
 	"unicode/utf8"
 
@@ -64,6 +65,9 @@ func promptArea(app *state.App, ns *session) {
 	ns.editor = ta
 	// Once, when it appears: focusing every frame took the keys from the sidebar.
 	ta.AutoFocus()
+	badges := linkbadge.New(app, ns.prompt)
+	ta.OnPaste(func(text string) bool { return !ns.shellActive() && badges.Paste(ta, text) })
+	ta.TextRanges(func() []ui.TextRange { return badges.Ranges(ns.prompt.Get()) })
 	ta.Lines(1, 10).
 		Placeholder(func() string {
 			if ns.shellActive() {
@@ -74,6 +78,9 @@ func promptArea(app *state.App, ns *session) {
 		OnTextKey(func(k ui.TextKey) bool {
 			if ns.editor != nil && ns.editor.Valid() && ns.editor.Composing() {
 				return false
+			}
+			if badges.Key(ta, k) {
+				return true
 			}
 			text := k.Text()
 			if k.Key == ui.KeyEscape && k.Mods == 0 {
