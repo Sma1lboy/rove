@@ -395,7 +395,7 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
             <WelcomePane model={model} />
           )}
           {remoteTask?.machine && (
-            <div className={PLACEHOLDER_BOX}>
+            <div className={`${PLACEHOLDER_BOX} w-full`}>
               <RemoteNotice
                 model={model}
                 host={remoteTask.machine.label}

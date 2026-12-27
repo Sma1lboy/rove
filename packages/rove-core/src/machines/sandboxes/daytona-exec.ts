@@ -19,22 +19,8 @@ async function postInput(apiKey: string, base: string, sessionId: string, comman
   )
 }
 
-async function logsSnapshot(
-  apiKey: string,
-  base: string,
-  sessionId: string,
-  commandId: string,
-): Promise<{ readonly stdout: string; readonly stderr: string }> {
-  const snapshot = await toolbox<{ output?: string; stdout?: string; stderr?: string } | string>(
-    apiKey,
-    `${base}/process/session/${encodeURIComponent(sessionId)}/command/${encodeURIComponent(commandId)}/logs`,
-  )
-  if (typeof snapshot === "string") return { stdout: snapshot, stderr: "" }
-  return {
-    stdout: snapshot.stdout ?? snapshot.output ?? "",
-    stderr: snapshot.stderr ?? "",
-  }
-}
+const RECONNECT_WAITS_MS = [500, 1000, 2000, 5000, 10_000, 20_000]
+const STEADY_MS = 60_000
 
 function findMarker(buf: Buffer, from: number): { readonly kind: 1 | 2; readonly index: number } | null {
   for (let i = from; i + 2 < buf.length; i++) {
@@ -99,18 +85,23 @@ export async function runPiped(apiKey: string, base: string, affinity: string, c
     toolbox(apiKey, `${base}/process/session/${encodeURIComponent(sessionId)}`, { method: "DELETE" }).catch(
       () => undefined,
     )
-  const ws = new WebSocket(
-    wsUrl(
-      base,
-      `/process/session/${encodeURIComponent(sessionId)}/command/${encodeURIComponent(commandId)}/logs?follow=true`,
-    ),
-    {
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "X-Daytona-SDK-Version": DAYTONA_SDK_VERSION,
+  const follow = () =>
+    new WebSocket(
+      wsUrl(
+        base,
+        `/process/session/${encodeURIComponent(sessionId)}/command/${encodeURIComponent(commandId)}/logs?follow=true`,
+      ),
+      {
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          "X-Daytona-SDK-Version": DAYTONA_SDK_VERSION,
+        },
       },
-    },
-  )
+    )
+  let ws = follow()
+  let received = 0
+  let drops = 0
+  let retry: ReturnType<typeof setTimeout> | undefined
   return await new Promise<number>((resolve, reject) => {
     const cleanup = () => {
       process.stdin.off("data", onData)
@@ -118,6 +109,7 @@ export async function runPiped(apiKey: string, base: string, affinity: string, c
       process.off("SIGTERM", onSignal)
       process.off("SIGINT", onSignal)
       process.off("SIGHUP", onSignal)
+      clearTimeout(retry)
       ws.terminate()
     }
     const finish = async (code: number) => {
@@ -236,29 +228,48 @@ export async function runPiped(apiKey: string, base: string, affinity: string, c
     const onEnd = () => {
       queue(`${eof}\n`)
     }
-    ws.on("message", (data) => {
-      if (settled) return
-      take(toBytes(data))
-    })
-    ws.on("close", () => {
-      if (settled) return
-      if (raw.length > 0) {
-        if (current !== 0) feed(current, raw)
-        raw = Buffer.alloc(0)
+    const listen = () => {
+      let replayed = received
+      let openedAt = 0
+      const lost = async (why: string) => {
+        if (settled) return
+        if (openedAt > 0 && Date.now() - openedAt > STEADY_MS) drops = 0
+        const gone = await toolbox(
+          apiKey,
+          `${base}/process/session/${encodeURIComponent(sessionId)}/command/${encodeURIComponent(commandId)}`,
+        ).then(
+          () => false,
+          (err) => err instanceof DaytonaApiError,
+        )
+        if (settled) return
+        if (gone) return void fail(new Error(why))
+        const wait = RECONNECT_WAITS_MS[drops++]
+        if (wait === undefined) return void fail(new Error(why))
+        retry = setTimeout(() => {
+          ws = follow()
+          listen()
+        }, wait)
       }
-      if (settled) return
-      void logsSnapshot(apiKey, base, sessionId, commandId)
-        .then((snapshot) => {
-          if (settled) return
-          if (snapshot.stderr) process.stderr.write(Buffer.from(snapshot.stderr))
-          if (consume(Buffer.from(snapshot.stdout))) return
-          return fail(new Error("the command in the sandbox ended without reporting its exit code"))
-        })
-        .catch(() => fail(new Error("the command in the sandbox ended without reporting its exit code")))
-    })
-    ws.on("error", (err) => {
-      void fail(new Error(`sandbox connection failed: ${errorText(err)}`))
-    })
+      ws.on("open", () => {
+        openedAt = Date.now()
+      })
+      ws.on("message", (data) => {
+        if (settled) return
+        const bytes = toBytes(data)
+        const fresh = bytes.subarray(Math.min(replayed, bytes.length))
+        replayed -= bytes.length - fresh.length
+        if (fresh.length === 0) return
+        received += fresh.length
+        drops = 0
+        take(fresh)
+      })
+      ws.on("close", () => void lost("the command in the sandbox ended without reporting its exit code"))
+      ws.on("error", (err) => {
+        if (openedAt === 0 && received === 0 && drops === 0)
+          void fail(new Error(`sandbox connection failed: ${errorText(err)}`))
+      })
+    }
+    listen()
     process.stdin.on("data", onData)
     process.stdin.on("end", onEnd)
     process.once("SIGTERM", onSignal)
