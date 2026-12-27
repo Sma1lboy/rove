@@ -32,21 +32,21 @@ func (m *manager) focusEvent(p *pane) {
 	fn(p.taskID, p.tabID, leaf)
 }
 
-func SetQuoteHandler(app *state.App, fn func(taskID, tabID, text string)) {
+func SetQuoteHandler(app *state.App, fn func(taskID, tabID, text string) bool) {
 	m := managerFor(app)
 	m.mu.Lock()
 	m.quoteFn = fn
 	m.mu.Unlock()
 }
 
-func (m *manager) quoteEvent(p *pane, text string) {
+func (m *manager) quoteEvent(p *pane, text string) bool {
 	m.mu.Lock()
 	fn := m.quoteFn
 	m.mu.Unlock()
 	if fn == nil {
-		return
+		return false
 	}
-	fn(p.taskID, p.tabID, text)
+	return fn(p.taskID, p.tabID, text)
 }
 
 func SetKeyHandler(app *state.App, fn func(mods ui.Modifiers, key ui.Key) bool) {
