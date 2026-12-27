@@ -110,10 +110,22 @@ async function viewer(browser: Browser, bridge: Bridge, w: AwayHome, images: str
   check(`${at}: next keeps it open`, await stays())
   await press(control("Previous image"))
   check(`${at}: previous keeps it open`, await stays())
+  const width = (await image.boundingBox())?.width ?? 0
+  const zoomed = (out: boolean) =>
+    page.waitForFunction(
+      ({ width, out }) => {
+        const img = document.querySelector(".yarl__slide_current img")
+        if (!img?.parentElement || img.parentElement.getAnimations().length > 0) return false
+        const now = img.getBoundingClientRect().width
+        return out ? Math.abs(now - width) < 1 : now > width + 1
+      },
+      { width, out },
+    )
   await press(control("Zoom in"))
+  await zoomed(false)
   check(`${at}: zoom keeps it open`, await stays())
   await press(control("Zoom out"))
-  await page.waitForTimeout(500)
+  await zoomed(true)
   if (!phone) {
     await page.mouse.move(24, 270)
     await page.mouse.down()
