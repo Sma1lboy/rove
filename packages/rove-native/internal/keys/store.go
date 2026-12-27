@@ -368,6 +368,15 @@ func defaultRows() []Row {
 	return rows
 }
 
+func DefaultRow(id string) (Row, bool) {
+	for _, row := range defaultRows() {
+		if row.ID == id {
+			return row, true
+		}
+	}
+	return Row{}, false
+}
+
 func sharedRow(id string) (Binding, bool) {
 	for _, binding := range DefaultBindings {
 		if binding.ID == id {

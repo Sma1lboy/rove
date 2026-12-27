@@ -8,8 +8,10 @@ import (
 	"rove-native/internal/feature/bots"
 	wksp "rove-native/internal/feature/workspace"
 	"rove-native/internal/i18n"
+	"rove-native/internal/icons"
 	"rove-native/internal/keys"
 	"rove-native/internal/kit"
+	"rove-native/internal/meter"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -48,11 +50,11 @@ func PanelButtons(app *state.App, reg *feature.Registry, bot bool) {
 			}, func() {})
 		}
 		panels := reg.Panels()
-		order := []string{"files", "changes", "browser"}
+		order := []string{"context", "files", "changes", "browser"}
 		if bot {
 			order = []string{"files", "browser"}
 		}
-		seen := map[string]bool{"session-info": true, "changes": bot, "doc": true} // a document opens from the Files panel
+		seen := map[string]bool{"session-info": true, "changes": bot, "context": bot, "doc": true} // a document opens from the Files panel
 		render := func(p feature.Panel) {
 			seen[p.ID] = true
 			iconName := p.Icon
@@ -67,13 +69,17 @@ func PanelButtons(app *state.App, reg *feature.Registry, bot bool) {
 			if iconName == "" {
 				iconName = "layout-sidebar-right"
 			}
-			kit.IconButton(app, kit.IconButtonProps{Key: "panel:" + p.ID, Icon: iconName, Label: panelTitle(p), Active: func() bool { return app.RightPanel.Get() == p.ID }, OnClick: func() {
+			button := kit.IconButtonProps{Key: "panel:" + p.ID, Icon: iconName, Label: panelTitle(p), Active: func() bool { return app.RightPanel.Get() == p.ID }, OnClick: func() {
 				if app.RightPanel.Peek() == p.ID {
 					app.RightPanel.Set("")
 				} else {
 					app.RightPanel.Set(p.ID)
 				}
-			}})
+			}}
+			if p.Meter != nil {
+				meterRing(app, p.Meter(app, reg), &button)
+			}
+			kit.IconButton(app, button)
 		}
 		for _, id := range order {
 			for _, panel := range panels {
@@ -160,4 +166,32 @@ func panelPane(app *state.App, reg *feature.Registry, panels []feature.Panel, ex
 		}
 	})
 	keys.TrackSurface(app, keys.SurfaceFiles, root)
+}
+
+// meterRing makes a panel button show its icon until it has a reading, then the ring.
+func meterRing(app *state.App, read func() (float64, string, bool), button *kit.IconButtonProps) {
+	title, iconName := button.Label, button.Icon
+	button.Label = func() string {
+		if _, text, ok := read(); ok {
+			return text
+		}
+		return title()
+	}
+	button.Content = func(color func() s.Color) {
+		ui.DynamicOn(func() float64 {
+			if percent, _, ok := read(); ok {
+				return percent
+			}
+			return -1
+		}, func(percent float64) {
+			if percent < 0 {
+				icons.Icon(iconName).Style(s.Width(16), s.Height(16), s.TextColor(color))
+				return
+			}
+			tone := func() s.Color { return meter.Tone(app.Palette.Get(), percent, color()) }
+			ui.Box().Style(s.Width(16), s.Height(16), s.TextColor(tone)).Draw(func(painter *ui.Painter, r ui.Rect) {
+				meter.DrawRing(painter, r, percent, tone())
+			})
+		})
+	}
 }

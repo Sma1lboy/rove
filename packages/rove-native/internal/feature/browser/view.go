@@ -12,13 +12,10 @@ import (
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
-
-func typeScale(app *state.App) theme.TypeScale {
-	return theme.Type(func() float64 { return app.Prefs.Get().UIFontSize })
-}
 
 type dragState struct {
 	id    *ui.Signal[string]
@@ -50,7 +47,7 @@ func viewBrowser(app *state.App, _ *feature.Registry) {
 			if taskID == "" {
 				ui.Column().Style(s.Grow(1), s.Width(s.Fill), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
 					ui.Text(func() string { return i18n.T("browser.noSession") }).Style(
-						s.FontSize(typeScale(app).Body), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+						s.FontSize(kit.Type(app).Body), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 					)
 				})
 				return
@@ -184,7 +181,7 @@ func tabItem(app *state.App, m *manager, sess *sessionState, t *tabState, drag *
 			s.Cursor(s.CursorPointer),
 		).Children(func() {
 			ui.Text(label).Style(
-				s.FontSize(typeScale(app).Meta), s.Grow(1), s.MinWidth(0), s.SingleLine(true),
+				s.FontSize(kit.Type(app).Meta), s.Grow(1), s.MinWidth(0), s.SingleLine(true),
 				s.Dynamic(func() s.Attr {
 					if active() {
 						return s.FontWeight(s.Medium)
@@ -264,15 +261,14 @@ func sharedIcon(name string) *ui.SVG {
 }
 
 func newTabButton(app *state.App, m *manager, sess *sessionState) {
-	browserIconButton(app, "browser-new-tab", sharedIcon("add"), func() string { return i18n.T("browser.newTabLabel") },
-		nil, nil, func() {
-			if t, err := m.newTab(sess, "", ownerHuman, true); err == nil && t != nil {
-				if sess.active.Peek() == t.id {
-					// active signal drives the address bar and stage
-					m.save()
-				}
+	kit.IconButton(app, kit.IconButtonProps{Key: "browser-new-tab", SVG: sharedIcon("add"), Label: func() string { return i18n.T("browser.newTabLabel") }, Size: 26, IconSize: 15, KeepFocus: true, OnClick: func() {
+		if t, err := m.newTab(sess, "", ownerHuman, true); err == nil && t != nil {
+			if sess.active.Peek() == t.id {
+				// active signal drives the address bar and stage
+				m.save()
 			}
-		})
+		}
+	}})
 }
 
 func addressRow(app *state.App, m *manager, t *tabState) {
@@ -281,10 +277,8 @@ func addressRow(app *state.App, m *manager, t *tabState) {
 	ui.Row().Style(
 		s.Height(30), s.Width(s.Fill), s.Gap(2), s.Align(s.Center),
 	).Children(func() {
-		browserIconButton(app, "browser-back", sharedIcon("chevron-left"), func() string { return i18n.T("browser.back") },
-			func() bool { return !st().CanBack }, nil, func() { m.goBack(t) })
-		browserIconButton(app, "browser-forward", sharedIcon("chevron-right"), func() string { return i18n.T("browser.forward") },
-			func() bool { return !st().CanForward }, nil, func() { m.goForward(t) })
+		kit.IconButton(app, kit.IconButtonProps{Key: "browser-back", SVG: sharedIcon("chevron-left"), Label: func() string { return i18n.T("browser.back") }, Size: 26, IconSize: 15, KeepFocus: true, Disabled: func() bool { return !st().CanBack }, OnClick: func() { m.goBack(t) }})
+		kit.IconButton(app, kit.IconButtonProps{Key: "browser-forward", SVG: sharedIcon("chevron-right"), Label: func() string { return i18n.T("browser.forward") }, Size: 26, IconSize: 15, KeepFocus: true, Disabled: func() bool { return !st().CanForward }, OnClick: func() { m.goForward(t) }})
 		loading := func() bool { return st().Loading }
 		reloadLabel := func() string {
 			if loading() {
@@ -356,68 +350,38 @@ func activityPill(app *state.App, t *tabState) {
 			s.Background(func() s.Color { return app.Palette.Get().Accent }),
 		)
 		ui.Text(func() string { return actionLabel(t.state.Get().Action) }).Style(
-			s.FontSize(typeScale(app).Meta), s.SingleLine(true),
+			s.FontSize(kit.Type(app).Meta), s.SingleLine(true),
 			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 		)
 	})
 }
 
 func moreMenuButton(app *state.App, m *manager, t *tabState) {
-	st := func() tabView { return t.state.Get() }
-	hovered := ui.NewSignal(false)
-	label := func() string { return i18n.T("browser.more") }
-	btn := ui.Box().Key("browser-more").Label(label).Tooltip(label).KeepFocus().
-		Focusable().Role(ui.RoleButton).
-		OnHover(hovered.Set)
-	btn.PopoverMenuButton(func(menu *ui.Menu) {
-		cur := st()
-		handLabel := i18n.T("browser.handToAgent")
+	kit.MoreMenu(app, "browser-more", func() string { return i18n.T("browser.more") }, func() []kit.MenuAction {
+		cur := t.state.Get()
 		agentOwned := cur.Owner == ownerAgent
+		hand := kit.MenuAction{Label: i18n.T("browser.handToAgent"), Run: func() { m.handoff(t, ownerAgent, "") }}
 		if agentOwned {
-			handLabel = i18n.T("browser.takeControl")
+			hand = kit.MenuAction{Label: i18n.T("browser.takeControl"), Checked: true, Run: func() { m.handoff(t, ownerHuman, "") }}
 		}
-		menu.Item(handLabel).Checked(agentOwned).OnClick(func() {
-			if agentOwned {
-				m.handoff(t, ownerHuman, "")
-			} else {
-				m.handoff(t, ownerAgent, "")
-			}
-		})
+		items := []kit.MenuAction{hand}
 		if cur.Annotating {
-			menu.Item(i18n.Peek("browser.annotateDone")).OnClick(func() { m.cancelAnnotate(t) })
+			items = append(items, kit.MenuAction{Label: i18n.Peek("browser.annotateDone"), Run: func() { m.cancelAnnotate(t) }})
 		} else if !cur.Picking {
-			menu.Item(i18n.Peek("browser.annotate")).OnClick(func() { m.startAnnotate(app, t) })
+			items = append(items, kit.MenuAction{Label: i18n.Peek("browser.annotate"), Run: func() { m.startAnnotate(app, t) }})
 		}
 		if cur.Picking {
-			menu.Item(i18n.Peek("browser.pickDone")).OnClick(func() { m.cancelPick(t) })
+			items = append(items, kit.MenuAction{Label: i18n.Peek("browser.pickDone"), Run: func() { m.cancelPick(t) }})
 		} else if !cur.Annotating {
-			menu.Item(i18n.Peek("browser.pick")).OnClick(func() { m.startPick(app, t) })
+			items = append(items, kit.MenuAction{Label: i18n.Peek("browser.pick"), Run: func() { m.startPick(app, t) }})
 		}
 		if t.view != nil {
-			menu.Item(i18n.T("browser.devTools")).Checked(cur.DevToolsOpen).OnClick(func() {
-				m.toggleDevTools(t)
-			})
+			items = append(items, kit.MenuAction{Label: i18n.T("browser.devTools"), Checked: cur.DevToolsOpen, Run: func() { m.toggleDevTools(t) }})
 		}
-		if cur.URL != "" {
-			url := cur.URL
-			menu.Item(i18n.T("browser.openExternal")).OnClick(func() {
-				ui.Current().OpenURL(url)
-			})
+		if url := cur.URL; url != "" {
+			items = append(items, kit.MenuAction{Label: i18n.T("browser.openExternal"), Run: func() { ui.Current().OpenURL(url) }})
 		}
-	})
-	btn.Style(
-		s.Width(26), s.Height(26), s.Radius(999), s.Padding(0), s.Shrink(0),
-		s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
-		s.Background(func() s.Color {
-			if hovered.Get() {
-				return app.Palette.Get().Hover
-			}
-			return s.Transparent
-		}),
-	).Children(func() {
-		ui.Icon(sharedIcon("dots")).Style(s.Width(15), s.Height(15), s.TextColor(func() s.Color {
-			return app.Palette.Get().Muted
-		}))
+		return items
 	})
 }
 
@@ -467,7 +431,7 @@ func addressInput(app *state.App, m *manager, t *tabState, focused *ui.Signal[bo
 	})
 	el.Style(
 		s.Height(28), s.Grow(1), s.MinWidth(0), s.Padding(5, 9, 5, 9), s.Radius(8),
-		s.Font(theme.MonoFont), s.FontSize(typeScale(app).Mono), s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+		s.Font(theme.MonoFont), s.FontSize(kit.Type(app).Mono), s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 		s.Background(func() s.Color { return app.Palette.Get().Inset }),
 		s.BorderWidth(1),
 		s.BorderColor(func() s.Color {
@@ -506,18 +470,18 @@ func permissionBanner(app *state.App, m *manager, t *tabState) {
 			s.Background(func() s.Color { return app.Palette.Get().Inset }),
 		).Children(func() {
 			ui.Text(func() string { return i18n.T("browser.permissionTitle") }).Style(
-				s.FontSize(typeScale(app).Meta), s.FontWeight(s.Medium), s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+				s.FontSize(kit.Type(app).Meta), s.FontWeight(s.Medium), s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 			)
 			ui.Text(askText).Style(
-				s.FontSize(typeScale(app).Meta), s.LineHeight(1.45), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+				s.FontSize(kit.Type(app).Meta), s.LineHeight(1.45), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 			)
 			ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
-				primaryButton(app, "browser-perm-allow", func() string { return i18n.T("browser.permissionAllow") }, func() {
+				kit.Button(app, kit.ButtonProps{Key: "browser-perm-allow", Label: func() string { return i18n.T("browser.permissionAllow") }, Tone: kit.Primary, KeepFocus: true, OnClick: func() {
 					m.answerPermission(t, true)
-				})
-				secondaryButton(app, "browser-perm-deny", func() string { return i18n.T("browser.permissionDeny") }, func() {
+				}})
+				kit.Button(app, kit.ButtonProps{Key: "browser-perm-deny", Label: func() string { return i18n.T("browser.permissionDeny") }, KeepFocus: true, OnClick: func() {
 					m.answerPermission(t, false)
-				})
+				}})
 			})
 		})
 	}, func() {})
@@ -536,16 +500,15 @@ func handoffBanner(app *state.App, m *manager, t *tabState) {
 			ui.Text(func() string {
 				return i18n.T("browser.handoffBanner") + " · " + t.state.Get().HandoffReason
 			}).Style(
-				s.FontSize(typeScale(app).Meta), s.Grow(1), s.MinWidth(0), s.SingleLine(true),
+				s.FontSize(kit.Type(app).Meta), s.Grow(1), s.MinWidth(0), s.SingleLine(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 			)
-			primaryButton(app, "browser-handoff-back", func() string { return i18n.T("browser.handBackToAgent") }, func() {
+			kit.Button(app, kit.ButtonProps{Key: "browser-handoff-back", Label: func() string { return i18n.T("browser.handBackToAgent") }, Tone: kit.Primary, KeepFocus: true, OnClick: func() {
 				m.handoff(t, ownerAgent, "")
-			})
-			browserIconButton(app, "browser-handoff-dismiss", sharedIcon("close"), func() string { return i18n.T("browser.dismiss") },
-				nil, nil, func() {
-					m.updateTab(t, func(tv *tabView) { tv.HandoffDismissed = true })
-				})
+			}})
+			kit.IconButton(app, kit.IconButtonProps{Key: "browser-handoff-dismiss", SVG: sharedIcon("close"), Label: func() string { return i18n.T("browser.dismiss") }, Size: 26, IconSize: 15, KeepFocus: true, OnClick: func() {
+				m.updateTab(t, func(tv *tabView) { tv.HandoffDismissed = true })
+			}})
 		})
 	}, func() {})
 }
@@ -586,7 +549,7 @@ func pageStage(app *state.App, m *manager, win *mygo.Window, t *tabState) {
 						return i18n.T("browser.loading")
 					}
 					return ""
-				}).Style(s.FontSize(typeScale(app).Meta), s.TextColor(func() s.Color { return app.Palette.Get().Muted }))
+				}).Style(s.FontSize(kit.Type(app).Meta), s.TextColor(func() s.Color { return app.Palette.Get().Muted }))
 			})
 		})
 		ui.Effect(func() {
@@ -636,7 +599,7 @@ func blankPage(app *state.App, m *manager, sess *sessionState, t *tabState) {
 			}
 			return i18n.T("browser.emptyPorts")
 		}).Style(
-			s.FontSize(typeScale(app).Body), s.LineHeight(1.5), s.MaxWidth(320), s.TextAlign(s.Center),
+			s.FontSize(kit.Type(app).Body), s.LineHeight(1.5), s.MaxWidth(320), s.TextAlign(s.Center),
 			s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 		)
 	})
@@ -650,19 +613,19 @@ func errorCard(app *state.App, message string, currentURL func() string, retry f
 			s.Background(func() s.Color { return app.Palette.Get().Surface }),
 		).Children(func() {
 			ui.Text(message).Style(
-				s.FontSize(typeScale(app).Body), s.LineHeight(1.5), s.TextAlign(s.Center),
+				s.FontSize(kit.Type(app).Body), s.LineHeight(1.5), s.TextAlign(s.Center),
 				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 			)
 			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
 				if retry != nil {
-					primaryButton(app, "browser-retry", func() string { return i18n.T("browser.retry") }, retry)
+					kit.Button(app, kit.ButtonProps{Key: "browser-retry", Label: func() string { return i18n.T("browser.retry") }, Tone: kit.Primary, KeepFocus: true, OnClick: retry})
 				}
 				if currentURL() != "" && retry != nil {
-					secondaryButton(app, "browser-error-external", func() string { return i18n.T("browser.openExternal") }, func() {
+					kit.Button(app, kit.ButtonProps{Key: "browser-error-external", Label: func() string { return i18n.T("browser.openExternal") }, KeepFocus: true, OnClick: func() {
 						if u := currentURL(); u != "" {
 							ui.Current().OpenURL(u)
 						}
-					})
+					}})
 				}
 			})
 		})
@@ -683,113 +646,4 @@ func iconButtonStyle(app *state.App, active bool) s.Attr {
 		s.Background(s.Transparent),
 		s.Hover(s.Background(s.Palette.SurfaceHover)),
 	)
-}
-
-func browserIconButton(app *state.App, key string, svg *ui.SVG, label func() string, disabled func() bool, active func() bool, onClick func()) ui.Element {
-	hovered := ui.NewSignal(false)
-	btn := ui.Box().Key(key).Label(label).Tooltip(label).KeepFocus().
-		Focusable().Role(ui.RoleButton).
-		OnHover(hovered.Set).
-		OnClick(func() {
-			if disabled != nil && disabled() {
-				return
-			}
-			onClick()
-		}).
-		OnKey(func(ev ui.KeyEvent) bool {
-			if ev.Mods == 0 && (ev.Key == ui.KeyEnter || ev.Key == ui.KeySpace) {
-				if disabled != nil && disabled() {
-					return true
-				}
-				onClick()
-				return true
-			}
-			return false
-		})
-	if disabled != nil {
-		btn.Disabled(disabled)
-	}
-	btn.Style(
-		s.Width(26), s.Height(26), s.Radius(999), s.Padding(0), s.Shrink(0),
-		s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
-		s.Background(func() s.Color {
-			p := app.Palette.Get()
-			if active != nil && active() {
-				return p.AccentSoft
-			}
-			if hovered.Get() {
-				return p.Hover
-			}
-			return s.Transparent
-		}),
-		s.Dynamic(func() s.Attr {
-			if disabled != nil && disabled() {
-				return s.Disabled(s.Opacity(0.4))
-			}
-			return s.Opacity(1)
-		}),
-	).Children(func() {
-		ui.Icon(svg).Style(s.Width(15), s.Height(15), s.TextColor(func() s.Color {
-			p := app.Palette.Get()
-			if active != nil && active() {
-				return p.Accent
-			}
-			return p.Muted
-		}))
-	})
-	return btn
-}
-
-func primaryButton(app *state.App, key string, label func() string, onClick func()) ui.Element {
-	hovered := ui.NewSignal(false)
-	return ui.Box().Key(key).Label(label).KeepFocus().Focusable().Role(ui.RoleButton).
-		OnHover(hovered.Set).OnClick(onClick).
-		OnKey(func(ev ui.KeyEvent) bool {
-			if ev.Mods == 0 && (ev.Key == ui.KeyEnter || ev.Key == ui.KeySpace) {
-				onClick()
-				return true
-			}
-			return false
-		}).
-		Style(
-			s.Height(28), s.Padding(0, 12), s.Radius(8), s.Align(s.Center), s.Justify(s.Center),
-			s.FontSize(typeScale(app).Meta), s.FontWeight(s.Medium), s.Cursor(s.CursorPointer),
-			s.Background(func() s.Color {
-				p := app.Palette.Get()
-				if hovered.Get() {
-					return p.AccentHover
-				}
-				return p.Accent
-			}),
-			s.TextColor(func() s.Color { return app.Palette.Get().Paper }),
-		).Children(func() {
-		ui.Text(label)
-	})
-}
-
-func secondaryButton(app *state.App, key string, label func() string, onClick func()) ui.Element {
-	hovered := ui.NewSignal(false)
-	return ui.Box().Key(key).Label(label).KeepFocus().Focusable().Role(ui.RoleButton).
-		OnHover(hovered.Set).OnClick(onClick).
-		OnKey(func(ev ui.KeyEvent) bool {
-			if ev.Mods == 0 && (ev.Key == ui.KeyEnter || ev.Key == ui.KeySpace) {
-				onClick()
-				return true
-			}
-			return false
-		}).
-		Style(
-			s.Height(28), s.Padding(0, 10), s.Radius(8), s.Align(s.Center), s.Justify(s.Center),
-			s.FontSize(typeScale(app).Meta), s.Cursor(s.CursorPointer),
-			s.Background(func() s.Color {
-				p := app.Palette.Get()
-				if hovered.Get() {
-					return p.Hover
-				}
-				return p.Inset
-			}),
-			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
-		).Children(func() {
-		ui.Text(label)
-	})
 }

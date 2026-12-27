@@ -3,6 +3,7 @@ package kit
 import (
 	"fmt"
 	"math"
+	"strconv"
 	"strings"
 )
 
@@ -66,6 +67,31 @@ func trimmed(v float64, decimal bool) string {
 	return strings.TrimSuffix(fmt.Sprintf("%.1f", v), ".0")
 }
 
+// Grouped is Number.toLocaleString for en and zh: thousands separators and at
+// most three decimals.
+func Grouped(v float64) string {
+	text := strconv.FormatFloat(math.Abs(v), 'f', 3, 64)
+	whole, frac, _ := strings.Cut(text, ".")
+	for i := len(whole) - 3; i > 0; i -= 3 {
+		whole = whole[:i] + "," + whole[i:]
+	}
+	if frac = strings.TrimRight(frac, "0"); frac != "" {
+		whole += "." + frac
+	}
+	if v < 0 && whole != "0" {
+		return "-" + whole
+	}
+	return whole
+}
+
+// FileSize is rove-web's artifact sizeText: whole KB, then MB.
+func FileSize(n int64) string {
+	if n < 1048576 {
+		return fmt.Sprintf("%d KB", (n+1023)/1024)
+	}
+	return fmt.Sprintf("%.1f MB", float64(n)/1048576)
+}
+
 // Bytes is rove-core's formatBytes: "12 B", "1.5 KB", "240 MB".
 func Bytes(n int64) string {
 	if n < 1024 {
@@ -80,4 +106,35 @@ func Bytes(n int64) string {
 		return fmt.Sprintf("%.0f %s", v, units[i])
 	}
 	return fmt.Sprintf("%.1f %s", v, units[i])
+}
+
+// fixed1 is JavaScript's +v.toFixed(1): ties round up, trailing ".0" is dropped.
+func fixed1(v float64) string {
+	if v*4 == math.Trunc(v*4) && v*2 != math.Trunc(v*2) {
+		v += 0.01
+	}
+	return strings.TrimSuffix(strconv.FormatFloat(v, 'f', 1, 64), ".0")
+}
+
+// ContextTokens is the context panel's count: "620", "68.4k", "1.3M" (one
+// decimal at every size, unlike Tokens).
+func ContextTokens(n float64) string {
+	if n >= 1_000_000 {
+		return fixed1(n/1_000_000) + "M"
+	}
+	if n >= 1000 {
+		return fixed1(n/1000) + "k"
+	}
+	return strconv.FormatFloat(n, 'f', -1, 64)
+}
+
+// Percent is rove-web's context share: "<0.1%", "6%", "2.6%", "34%".
+func Percent(n float64) string {
+	if n > 0 && n < 0.1 {
+		return "<0.1%"
+	}
+	if n < 10 {
+		return fixed1(n) + "%"
+	}
+	return strconv.FormatFloat(math.Floor(n+0.5), 'f', 0, 64) + "%"
 }

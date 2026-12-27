@@ -16,11 +16,13 @@ import (
 	"rove-native/internal/feature/chat"
 	"rove-native/internal/feature/composer"
 	"rove-native/internal/feature/connectors"
+	"rove-native/internal/feature/contextview"
 	"rove-native/internal/feature/continuechat"
 	"rove-native/internal/feature/docs"
 	"rove-native/internal/feature/files"
 	"rove-native/internal/feature/inbox"
 	"rove-native/internal/feature/kanban"
+	"rove-native/internal/feature/mods"
 	"rove-native/internal/feature/newsession"
 	"rove-native/internal/feature/routines"
 	"rove-native/internal/feature/sessions"
@@ -84,6 +86,7 @@ func New() *feature.Registry {
 	bots.Register(r)
 	routines.Register(r)
 	kanban.Register(r)
+	mods.Register(r)
 	usage.Register(r)
 	connectors.Register(r)
 	browser.Register(r)
@@ -92,6 +95,7 @@ func New() *feature.Registry {
 	spaces.Register(r)
 	widgets.Register(r)
 	composer.Register(r)
+	contextview.Register(r, contextview.Hooks{EngineTab: workspace.EngineTab})
 	files.Register(r)
 	newsession.Register(r)
 	worktrees.Register(r)

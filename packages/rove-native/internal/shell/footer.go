@@ -58,7 +58,7 @@ func footer(app *state.App, reg *feature.Registry, quota quotaSignals) {
 		).Children(func() {
 			ui.Show(hasSlot, func() { quotaLine(app, reg, quota) }, func() {})
 			ui.Show(func() bool { return hasSettings }, func() {
-				navRow(app, "rail-settings", settingsTitle, "settings", nil, func() { app.Page.Set("settings") }, "", "settings.open", false, cue)
+				navRow(app, "rail-settings", settingsTitle, tabler("settings"), nil, func() { app.Page.Set("settings") }, "", "settings.open", false, cue)
 			}, func() {})
 		})
 	}, func() {})

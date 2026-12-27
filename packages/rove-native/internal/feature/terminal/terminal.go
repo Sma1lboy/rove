@@ -11,13 +11,9 @@ import (
 
 	"rove-native/internal/i18n"
 	"rove-native/internal/keys"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
-	"rove-native/internal/theme"
 )
-
-func typeScale(app *state.App) theme.TypeScale {
-	return theme.Type(func() float64 { return app.Prefs.Get().UIFontSize })
-}
 
 func Tabs(app *state.App, taskID string) []Tab {
 	if taskID == "" {
@@ -121,7 +117,7 @@ func bindStrip(app *state.App, sess *tabSession, selected *ui.Signal[string], on
 				),
 			).Children(func() {
 				ui.Text(strconv.Itoa(tab.Index+1)).Style(
-					s.FontSize(typeScale(app).Meta), s.FontWeight(s.Medium), s.NoShrink(true),
+					s.FontSize(kit.Type(app).Meta), s.FontWeight(s.Medium), s.NoShrink(true),
 					s.TextColor(func() s.Color {
 						p := app.Palette.Get()
 						if idx.Get() == tab.Index {
@@ -131,7 +127,7 @@ func bindStrip(app *state.App, sess *tabSession, selected *ui.Signal[string], on
 					}),
 				)
 				ui.Text(func() string { return TabLabel(tab) }).Style(
-					s.FontSize(typeScale(app).Meta), s.SingleLine(true),
+					s.FontSize(kit.Type(app).Meta), s.SingleLine(true),
 				)
 			})
 		})
@@ -219,7 +215,7 @@ func (p *pane) tailView(app *state.App) {
 	).Children(func() {
 		ui.Column().Style(s.Width(s.Fill), s.MinWidth(s.Fill)).Children(func() {
 			ui.Text(func() string { return strings.Join(p.Tail.Get(), "\n") }).Selectable().Style(
-				s.Font("monospace"), s.FontSize(typeScale(app).Meta), s.LineHeight(1.45),
+				s.Font("monospace"), s.FontSize(kit.Type(app).Meta), s.LineHeight(1.45),
 				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 			)
 		})
@@ -239,8 +235,8 @@ func (p *pane) overlay(app *state.App) {
 			return since > 0 && p.RateDismiss.Get() != since && p.Notice.Get().Kind == NoticeNone && !p.EngineExited.Get()
 		}, func() {
 			noticeBar(app, func() string { return i18n.T("terminal.usageLimit") }, false, func() {
-				linkButton(app, func() string { return i18n.T("terminal.resumeQuota") }, "terminal-resume-quota", p.resumeQuota)
-				linkButton(app, func() string { return i18n.T("terminal.dismiss") }, "terminal-dismiss-limit", func() {
+				kit.Link(app, "terminal-resume-quota", func() string { return i18n.T("terminal.resumeQuota") }, p.resumeQuota)
+				kit.Link(app, "terminal-dismiss-limit", func() string { return i18n.T("terminal.dismiss") }, func() {
 					p.RateDismiss.Set(p.RateLimited.Peek())
 				})
 			})
@@ -253,15 +249,15 @@ func (p *pane) overlay(app *state.App) {
 		ui.Show(func() bool { return p.Term.Get() != nil && p.Scrolled.Get() > 0 }, func() {
 			scrollPill(app).Children(func() {
 				ui.Text(func() string { return fmt.Sprintf(i18n.T("terminal.scrolledBack"), p.Scrolled.Get()) }).Style(
-					s.FontSize(typeScale(app).Meta), s.TextColor(func() s.Color { return app.Palette.Get().Warning }),
+					s.FontSize(kit.Type(app).Meta), s.TextColor(func() s.Color { return app.Palette.Get().Warning }),
 				)
-				linkButton(app, func() string { return i18n.T("terminal.scrollFirst") }, "terminal-scroll-first", func() {
+				kit.Link(app, "terminal-scroll-first", func() string { return i18n.T("terminal.scrollFirst") }, func() {
 					if term := p.Term.Peek(); term != nil {
 						term.ScrollToRow(0)
 						p.app.Post(func() { p.refreshScrolled(p.currentActive()) })
 					}
 				})
-				linkButton(app, func() string { return i18n.T("terminal.scrollLatest") }, "terminal-scroll-latest", func() {
+				kit.Link(app, "terminal-scroll-latest", func() string { return i18n.T("terminal.scrollLatest") }, func() {
 					if term := p.Term.Peek(); term != nil {
 						term.ScrollToBottom()
 						p.Scrolled.Set(0)
@@ -291,7 +287,7 @@ func (p *pane) overlay(app *state.App) {
 			ui.DynamicOn(p.Notice.Get, func(n Notice) {
 				noticeBar(app, func() string { return noticeText(n) }, n.Error, func() {
 					if n.Retry {
-						linkButton(app, func() string { return i18n.T("terminal.retry") }, "terminal-retry", p.Retry)
+						kit.Link(app, "terminal-retry", func() string { return i18n.T("terminal.retry") }, p.Retry)
 					}
 					switch n.Kind {
 					case NoticeRestored, NoticeExited, NoticeExitedNoCode, NoticeNotLive:
@@ -306,9 +302,9 @@ func (p *pane) overlay(app *state.App) {
 			bar(app).Children(func() {
 				ui.Text(func() string {
 					return i18n.T("terminal.keysHeld") + p.Held.Get().Text
-				}).Style(s.FontSize(typeScale(app).Meta), s.TextColor(func() s.Color { return app.Palette.Get().Muted }))
-				linkButton(app, func() string { return i18n.T("terminal.keysSend") }, "terminal-held-send", p.HeldSend)
-				linkButton(app, func() string { return i18n.T("terminal.keysDrop") }, "terminal-held-drop", p.HeldDrop)
+				}).Style(s.FontSize(kit.Type(app).Meta), s.TextColor(func() s.Color { return app.Palette.Get().Muted }))
+				kit.Link(app, "terminal-held-send", func() string { return i18n.T("terminal.keysSend") }, p.HeldSend)
+				kit.Link(app, "terminal-held-drop", func() string { return i18n.T("terminal.keysDrop") }, p.HeldDrop)
 			})
 		}, func() {})
 	})
@@ -336,7 +332,7 @@ func noticeBar(app *state.App, text func() string, isErr bool, extra func()) {
 	el := bar(app)
 	el.Children(func() {
 		ui.Text(text).Style(
-			s.FontSize(typeScale(app).Meta),
+			s.FontSize(kit.Type(app).Meta),
 			s.TextColor(func() s.Color {
 				if isErr {
 					return app.Palette.Get().Error
@@ -350,20 +346,10 @@ func noticeBar(app *state.App, text func() string, isErr bool, extra func()) {
 	})
 }
 
-func linkButton(app *state.App, label func() string, key string, onClick func()) {
-	ui.Button(label).Key(key).OnClick(onClick).Style(
-		s.Padding(2, 4), s.BorderWidth(0), s.Background(s.Transparent),
-		s.FontSize(typeScale(app).Meta), s.FontWeight(s.Medium), s.NoShrink(true),
-		s.Cursor(s.CursorPointer),
-		s.TextColor(s.Palette.Accent),
-		s.Hover(s.Background(s.Transparent), s.TextColor(s.Palette.AccentHover)),
-	)
-}
-
 func (p *pane) centerText(app *state.App, text func() string) {
 	ui.Column().Style(s.Grow(1), s.Width(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Padding(16)).Children(func() {
 		ui.Text(text).Style(
-			s.FontSize(typeScale(app).Meta), s.TextAlign(s.Center), s.MaxWidth(280),
+			s.FontSize(kit.Type(app).Meta), s.TextAlign(s.Center), s.MaxWidth(280),
 			s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 		)
 	})
@@ -379,12 +365,12 @@ func (p *pane) centerError(app *state.App) {
 				return
 			}
 			ui.Text(noticeText(n)).Style(
-				s.FontSize(typeScale(app).Meta), s.TextAlign(s.Center), s.MaxWidth(280),
+				s.FontSize(kit.Type(app).Meta), s.TextAlign(s.Center), s.MaxWidth(280),
 				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 			)
 			if n.Retry {
 				ui.Button(func() string { return i18n.T("terminal.retry") }).Key("terminal-retry").OnClick(p.Retry).Style(
-					s.FontSize(typeScale(app).Meta), s.Padding(4, 12), s.Radius(999),
+					s.FontSize(kit.Type(app).Meta), s.Padding(4, 12), s.Radius(999),
 				)
 			}
 		})
@@ -427,24 +413,24 @@ func (p *pane) searchBar(app *state.App) {
 				})
 			inp.Key("terminal-search-input").
 				Label(func() string { return i18n.T("terminal.searchLabel") }).
-				Style(s.Width(180), s.FontSize(typeScale(app).Meta), s.Padding(2, 4), s.BorderWidth(0), s.Background(s.Transparent), s.TextColor(s.Palette.Text))
+				Style(s.Width(180), s.FontSize(kit.Type(app).Meta), s.Padding(2, 4), s.BorderWidth(0), s.Background(s.Transparent), s.TextColor(s.Palette.Text))
 			inp.Ref(&p.searchEl)
 			inp.Focus()
 			ui.Text(func() string { return searchCount(p.SearchStatus.Get()) }).Style(
-				s.FontSize(typeScale(app).Meta), s.NoShrink(true),
+				s.FontSize(kit.Type(app).Meta), s.NoShrink(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 			)
-			linkButton(app, func() string { return i18n.T("terminal.searchPrev") }, "terminal-search-prev", func() {
+			kit.Link(app, "terminal-search-prev", func() string { return i18n.T("terminal.searchPrev") }, func() {
 				if term := p.Term.Peek(); term != nil {
 					term.SearchPrevious()
 				}
 			})
-			linkButton(app, func() string { return i18n.T("terminal.searchNext") }, "terminal-search-next", func() {
+			kit.Link(app, "terminal-search-next", func() string { return i18n.T("terminal.searchNext") }, func() {
 				if term := p.Term.Peek(); term != nil {
 					term.SearchNext()
 				}
 			})
-			linkButton(app, func() string { return "×" }, "terminal-search-close", p.closeSearch)
+			kit.Link(app, "terminal-search-close", func() string { return "×" }, p.closeSearch)
 		})
 	}, func() {})
 }
@@ -469,7 +455,7 @@ func (p *pane) reopenButton(app *state.App) {
 		}
 		return i18n.T("terminal.reopen")
 	}
-	linkButton(app, label, "terminal-reopen", func() {
+	kit.Link(app, "terminal-reopen", label, func() {
 		if p.Reopening.Peek() {
 			return
 		}
