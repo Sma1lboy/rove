@@ -225,6 +225,22 @@ describe("joinTaskTabs", () => {
   const oneTabSnap = (id: string): TabsState =>
     ({ tabs: [{ kind: "engine", id, title: null, ordinal: 1 }], activeId: id, nextOrdinal: 2 }) as TabsState
 
+  it("shows an update through a gap between engines and stops hiding exits when the marker expires", () => {
+    const visible = (reopening: number, updating: boolean) => {
+      const before = oneTabSnap("tab-1")
+      const tabs = before.tabs.map((tab) => ({ ...tab, reopening, updating }))
+      const exit = { code: 1, signal: null, at: "2026-12-26T00:00:00Z" }
+      return joinTaskTabs({ ...before, tabs }, "t1", [], { "t1::tab-1": exit })[0]
+    }
+    const active = visible(Date.now() - 40_000, true)
+    expect(active).toMatchObject({ engineAlive: null, exit: null })
+    expect(active?.updating?.remainingMs).toBeGreaterThan(0)
+    expect(active?.updating?.remainingMs).toBeLessThanOrEqual(20_000)
+    expect(visible(Date.now(), false)?.updating).toBeUndefined()
+    expect(visible(1, true)?.updating).toBeUndefined()
+    expect(visible(1, true)?.exit?.code).toBe(1)
+  })
+
   it("takes the durable record's banner code when the live host's exit has none", () => {
     const at = "2026-08-11T00:00:00.000Z"
     const rows = joinTaskTabs(

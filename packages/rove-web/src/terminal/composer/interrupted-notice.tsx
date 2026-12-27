@@ -28,6 +28,7 @@ export function InterruptedNotice({
   const narrow = useNarrow()
   const starting = !narrow && opening
   const [reviving, setReviving] = useState(false)
+  if (tab?.updating) return null
   if (!row) {
     if (!chat || !exit || starting) return null
     const revive = () => {

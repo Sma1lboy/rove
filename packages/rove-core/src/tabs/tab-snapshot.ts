@@ -4,7 +4,7 @@ import { loadStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import { terminalTabsKey } from "@sma1lboy/rove-core/state/tabs-persistence.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { PtySessionExit } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
-import { type SharedTabs, type TabOp, diffTabs } from "@sma1lboy/rove-daemon/daemon/stores/tabs-ops.ts"
+import { type SharedTabs, type TabOp, diffTabs, reopeningLeftMs } from "@sma1lboy/rove-daemon/daemon/stores/tabs-ops.ts"
 import { splitLeafPtyKey } from "./split-core.ts"
 import { type WireSplit, wireSplit } from "./split-wire.ts"
 import { type RewindRow, flippableRewinds, isReopening } from "./terminal-tab-shapes.ts"
@@ -39,6 +39,7 @@ export interface TaskTabRow {
   readonly autoTitle: string | null
   readonly alive: boolean | null
   readonly engineAlive: boolean | null
+  readonly updating?: { readonly remainingMs: number }
   readonly exit: TabExit | null
   readonly unregistered?: true
   readonly sessionId?: string
@@ -228,7 +229,8 @@ export function joinTaskTabs(
   }
   const rows: TaskTabRow[] = (snapshot?.tabs ?? []).map((t) => {
     const key = tabPtyKeyFor(taskId, t)
-    const seen = (is: boolean | null) => (is === false && isReopening(t) ? null : is)
+    const remainingMs = t.kind === "engine" ? reopeningLeftMs(t) : 0
+    const seen = (is: boolean | null) => (is === false && remainingMs > 0 ? null : is)
     const isAlive = seen(unknown ? null : alive.has(key))
     const walked = isAlive === true && liveVendors?.has(key) === true ? (liveVendors.get(key) ?? null) : undefined
     const engineIsAlive = seen(engineAliveOf(key, isAlive, engineAlive))
@@ -243,6 +245,7 @@ export function joinTaskTabs(
       autoTitle: t.autoTitle ?? null,
       alive: isAlive,
       engineAlive: engineIsAlive,
+      ...(t.kind === "engine" && t.updating === true && remainingMs > 0 && { updating: { remainingMs } }),
       exit: isAlive === false ? deadExit(key) : engineIsAlive === false ? engineExit(key) : null,
       ...(t.splitTree
         ? {

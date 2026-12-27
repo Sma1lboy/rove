@@ -26,6 +26,7 @@ import {
   saveSelection,
   scheduleIdle,
 } from "./shell/boot/boot-cache.ts"
+import { tabSnapshots } from "./shell/boot/tab-snapshots.ts"
 import { isNarrow, narrowPane } from "./shell/layout.ts"
 import { type Store, createStore } from "./store.ts"
 import { SELECTION_KEY, newSession, page, temporarySession, toast } from "./ui.ts"
@@ -54,6 +55,8 @@ export class AppModel {
   readonly inboxChannels: Store<readonly InboxChannelRow[]> = createStore<readonly InboxChannelRow[]>([])
   readonly remote: Store<readonly TaskRow[]> = createStore<readonly TaskRow[]>([])
   readonly tabs: Store<Readonly<Record<string, readonly TabRow[]>>> = createStore({})
+  readonly refreshTabsNow = (taskId: string) => this.refreshTabs([taskId])
+  private readonly receiveTabs = tabSnapshots(this)
   readonly tabsSettled: Store<boolean> = createStore(false)
   readonly mods: Store<readonly ModPaneView[]> = createStore<readonly ModPaneView[]>([])
   readonly installedMods: Store<ReadonlySet<string>>
@@ -269,10 +272,6 @@ export class AppModel {
     return tab?.kind === "engine" ? { taskId, tabId: tab.id } : { taskId }
   }
 
-  async refreshTabsNow(taskId: string): Promise<void> {
-    await this.refreshTabs([taskId])
-  }
-
   private tabbedTasks(): readonly TaskRow[] {
     const payload = this.tasks.get()
     const open = payload?.archived?.find((task) => task.id === this.selection.get().taskId)
@@ -436,7 +435,7 @@ export class AppModel {
 
   private applyTabs(rows: readonly (readonly [string, readonly TabRow[]])[]): void {
     if (rows.length === 0) return
-    this.tabs.set({ ...this.tabs.get(), ...Object.fromEntries(rows) })
+    this.receiveTabs(rows)
     for (const [taskId] of rows) this.reselectIfClosed(taskId)
     this.bootPersist.schedule()
   }

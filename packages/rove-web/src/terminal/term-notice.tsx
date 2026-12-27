@@ -1,10 +1,11 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { t, useLocale } from "../i18n/index.ts"
 import { useInterrupted } from "../inbox/interrupted.ts"
 import { clock } from "../lib/when.ts"
 import type { AppModel } from "../model.ts"
 import { openSettings } from "../shell/open-actions.ts"
+import { useSelector } from "../store.ts"
 import { openNewSessionFor, openNewSessionFrom, toast } from "../ui.ts"
 import { termNotice } from "../ui/shell/shell.ts"
 import { EngineFailure, type StartFailure, useTabFailure } from "./failure/engine-failure.tsx"
@@ -59,6 +60,19 @@ export function TermNotice(props: {
   const [resuming, setResuming] = useState(false)
   const interrupted = useInterrupted(model, taskId, tabId ?? null)
   const exit = useTabFailure(model, taskId, tabId ?? null)
+  const tab = useSelector(model.tabs, (all) => all[taskId]?.find((row) => row.id === tabId))
+  const updating = tab?.updating && (!props.leafId || props.leafId === "leaf-1")
+  const reconnect = useRef(false)
+  useEffect(() => {
+    if (updating) {
+      reconnect.current = true
+      return
+    }
+    if (!reconnect.current) return
+    reconnect.current = false
+    if (tab?.alive && (notice.kind === "exited" || notice.kind === "notLive")) props.onRetryAttach?.()
+  }, [updating, tab?.alive, notice.kind, props.onRetryAttach])
+  if (updating) return <output className={termNotice(false)}>{t("bots.updating")}</output>
   if (notice.kind === "none" && !lostEngine && !limited)
     return tabId ? <KeysHeld stream={streamKey(taskId, tabId, props.leafId)} /> : null
   if (props.composer && interrupted && notice.kind !== "failed" && !revive.error) return null

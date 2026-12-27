@@ -6,7 +6,7 @@ import { botTab, chatsAsBot } from "../bots/bots.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import { requestErrorText } from "../lib/request-error.ts"
 import type { AppModel } from "../model.ts"
-import { useSelector, useStore } from "../store.ts"
+import { useSelector } from "../store.ts"
 import { streamKey } from "../terminal/term-contract.ts"
 import { toast } from "../ui.ts"
 import { ChatRow } from "../ui/chat/transcript-row.tsx"
@@ -197,13 +197,16 @@ export function useLiveChat(o: {
   const kind = task.rowStatus?.kind
   const shown = useEngineTab(model, task.id)
   const engineTab = o.tab ?? shown
+  const sendTab = engineTab ?? (chatsAsBot(task) ? botTab([]) : null)
+  const tab = useSelector(model.tabs, (all) => all[task.id]?.find((row) => row.id === sendTab))
+  const updating = tab?.updating
   const headless = useHeadlessLive(model, task.id, engineTab, o.active)
   const screen = useScreenChat(
     model,
     task.id,
     engineTab,
     task.engine?.protocol,
-    o.active && transcript !== null && !headless,
+    o.active && transcript !== null && !headless && !updating,
   )
   const live = screen ? screenIsLive(screen) || screen.settling === true : kind === "running" || kind === "needs-input"
   const tail = useMemo(
@@ -267,8 +270,22 @@ export function useLiveChat(o: {
   }, [said, step, task.id])
   const lastEntry = entries.at(-1)
   const savedError = lastEntry?.role === "system" ? lastEntry.text : undefined
-  const sendTab = engineTab ?? (chatsAsBot(task) ? botTab([]) : null)
-  const dead = useStore(model.tabs)[task.id]?.find((row) => row.id === sendTab)?.engineAlive === false
+  if (updating && sendTab)
+    return {
+      live: false,
+      compacting: false,
+      from: null,
+      screen: null,
+      thread: <Outbox model={model} taskId={task.id} tabId={sendTab} entries={entries} refresh={o.refresh} />,
+      status: (
+        <ChatRow as="output" lead="running" data-tp-part="bot-updating">
+          <span className={s.CHAT_TOOL_TEXT_RUNNING}>{t("bots.updating")}</span>
+        </ChatRow>
+      ),
+      onTool: false,
+      tails: NO_TAILS,
+    }
+  const dead = tab?.engineAlive === false
   if (headless && engineTab) {
     return buildHeadlessResult({
       model,
