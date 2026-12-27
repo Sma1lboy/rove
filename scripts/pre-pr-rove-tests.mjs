@@ -29,7 +29,11 @@ export const ROVE_FULL_TRIGGER_FILES = new Set([
   "vendor/relay-kit",
 ])
 
-const CLOUD_GATE_FILES = new Set([".github/workflows/unit-gate.yml", "scripts/pre-pr-rove-tests.mjs"])
+const CLOUD_GATE_FILES = new Set([
+  ".github/workflows/unit-gate.yml",
+  "scripts/pre-pr-rove-tests.mjs",
+  "scripts/unit-shard.mjs",
+])
 
 const EXCLUDED_TEST_PREFIXES = ["packages/rove/test/render/", "packages/rove/test/behavior/"]
 const ARCH_TEST_PREFIX = "packages/rove/test/architecture/"
@@ -150,7 +154,9 @@ export function buildRoveFastTestJob({ root, roveDir, touched, bun, cache, cache
   if (plan.mode === "none") return null
 
   if (plan.mode === "full") {
-    const cmds = [bun(["x", "vitest", "run", "--passWithNoTests", "--minWorkers=1", `--maxWorkers=${workers}`], roveDir)]
+    const cmds = [
+      bun(["x", "vitest", "run", "--passWithNoTests", "--minWorkers=1", `--maxWorkers=${workers}`], roveDir),
+    ]
     if (plan.includeSocket) {
       cmds.push(
         bun(
@@ -187,7 +193,16 @@ export function buildRoveFastTestJob({ root, roveDir, touched, bun, cache, cache
         "--passWithNoTests",
         ...plan.files,
       ]
-    : ["x", "vitest", "related", "--run", "--minWorkers=1", `--maxWorkers=${workers}`, "--passWithNoTests", ...plan.files]
+    : [
+        "x",
+        "vitest",
+        "related",
+        "--run",
+        "--minWorkers=1",
+        `--maxWorkers=${workers}`,
+        "--passWithNoTests",
+        ...plan.files,
+      ]
   const env = plan.includeSocket ? { ROVE_INCLUDE_SOCKET: "1" } : undefined
   const label = plan.includeSocket ? "rove affected unit+socket tests" : "rove affected unit tests"
   return cachedJob(cache, label, "pkg-test", "@sma1lboy/rove", [bun(args, roveDir, env)])

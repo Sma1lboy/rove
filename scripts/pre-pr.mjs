@@ -130,7 +130,8 @@ const ROVE = join(ROOT, "packages", "rove")
 const HARNESS = join(ROOT, "packages", "rove-harness")
 const bun = (args, cwd, env) => ({ cmd: "bun", args, cwd, env })
 
-const harnessJob = (tests) => job("harness PTY lifecycle", [bun(["run", "test", ...tests, `--maxWorkers=${suiteWorkers}`], HARNESS)])
+const harnessJob = (tests) =>
+  job("harness PTY lifecycle", [bun(["run", "test", ...tests, `--maxWorkers=${suiteWorkers}`], HARNESS)])
 
 const heavyJobs = (touched) =>
   buildHeavyJobs({
@@ -153,6 +154,7 @@ const SCRIPT_TESTS = [
   "scripts/pre-pr.test.mjs",
   "scripts/browser-walks.test.mjs",
   "scripts/walk-crashes.test.mjs",
+  "scripts/unit-shard.test.mjs",
   "scripts/pre-pr-rove-tests.test.mjs",
   "scripts/pre-pr-cache.test.mjs",
   "scripts/pre-pr-env.test.mjs",
@@ -259,18 +261,25 @@ function fastJobs(touched, includeAlways = true, cache = null) {
         bun(["x", "vitest", "run", "test/architecture", "--minWorkers=1", `--maxWorkers=${suiteWorkers}`], ROVE),
       ]),
     )
-  const roveJob = buildRoveFastTestJob({ root: ROOT, roveDir: ROVE, touched, bun, cache, cachedJob, workers: suiteWorkers })
+  const roveJob = buildRoveFastTestJob({
+    root: ROOT,
+    roveDir: ROVE,
+    touched,
+    bun,
+    cache,
+    cachedJob,
+    workers: suiteWorkers,
+  })
   if (roveJob) jobs.push(roveJob)
-  if (touchedAreas(touched).docs) jobs.push(job("docs site build", [bun(["run", "--filter", "@sma1lboy/rove-docs", "build"])]))
+  if (touchedAreas(touched).docs)
+    jobs.push(job("docs site build", [bun(["run", "--filter", "@sma1lboy/rove-docs", "build"])]))
   if (touchedAreas(touched).uiDocs)
     jobs.push(job("Rove UI site build", [bun(["run", "--filter", "@sma1lboy/rove-ui-docs", "build"])]))
   return jobs
 }
 
 async function modWindowsAcceptance() {
-  await job("mod-windows acceptance", [
-    bun(["packages/rove/test/behavior/mod-process/compare.mjs"], ROOT),
-  ])()
+  await job("mod-windows acceptance", [bun(["packages/rove/test/behavior/mod-process/compare.mjs"], ROOT)])()
 }
 
 function wslJob(touched, distro, jobs, full) {
@@ -400,7 +409,11 @@ async function main() {
     if (opts.full) {
       buildPromise = job("build", [buildCmd])()
     } else if (!distro) {
-      p.add(cachedJob(cache, "rove architecture guards", "arch-guards", null, [bun(["x", "vitest", "run", "test/architecture", "--minWorkers=1", `--maxWorkers=${suiteWorkers}`], ROVE)]))
+      p.add(
+        cachedJob(cache, "rove architecture guards", "arch-guards", null, [
+          bun(["x", "vitest", "run", "test/architecture", "--minWorkers=1", `--maxWorkers=${suiteWorkers}`], ROVE),
+        ]),
+      )
       for (const name of ALWAYS) p.add(packageTestJob(name, manifests, cache))
     }
   }
@@ -431,8 +444,14 @@ async function main() {
     ),
   )
   if (!opts.quick) p.add(cachedJob(cache, "script tests", "script-tests", null, [{ cmd: "node", args: SCRIPT_TESTS }]))
-  p.add(cachedJob(cache, "no silent catch", "no-silent-catch", null, [{ cmd: "node", args: ["scripts/no-silent-catch.mjs"] }]))
-  p.add(cachedJob(cache, "changeset frontmatter", "changeset-frontmatter", null, [bun(["scripts/check-changeset.mjs"])]))
+  p.add(
+    cachedJob(cache, "no silent catch", "no-silent-catch", null, [
+      { cmd: "node", args: ["scripts/no-silent-catch.mjs"] },
+    ]),
+  )
+  p.add(
+    cachedJob(cache, "changeset frontmatter", "changeset-frontmatter", null, [bun(["scripts/check-changeset.mjs"])]),
+  )
 
   await fetchPromise
   const touched = diffChecks(opts, body, diffState ?? (await collectDiffState(ROOT, opts.base, range)))

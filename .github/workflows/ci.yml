@@ -160,7 +160,7 @@ jobs:
       - name: Unit tests (rove package, shard ${{ matrix.shard }}/4)
         # Same flags as `test:fast`, plus vitest's own --shard.
         working-directory: packages/rove
-        run: bun x vitest run --passWithNoTests --minWorkers=1 --maxWorkers=8 --shard=${{ matrix.shard }}/4
+        run: node ../../scripts/unit-shard.mjs --passWithNoTests --minWorkers=1 --maxWorkers=8 --shard=${{ matrix.shard }}/4
 
   daemon-tests:
     # The socket suite (test/daemon) drove a real daemon + PTY host over unix

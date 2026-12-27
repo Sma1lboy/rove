@@ -6,6 +6,7 @@ A PR needs one green cloud check, `unit-gate`; then it merges. Before it opens, 
 - Do not run `ci.yml` per PR or per group of PRs, and do not make temporary `ci/` branches for it. It runs on `main` every two hours and before a release. A red scheduled run is fixed, or the PR behind it reverted, at once.
 - One exception: a PR that changes stored files, upgrades, a protocol or how an engine starts gets one full run by hand before it merges (`gh workflow run ci.yml --ref <branch>`).
 - A `[routine]` PR has AI-authored commits, and GitHub's default squash message credits them on `main`. Merge it with `gh pr merge <N> --squash --subject "<title> (#<N>)" --body "<what changed>"`, and check first that the body has no `Co-authored-by: Claude` line.
+- A rove unit shard on GitHub that runs longer than 5 minutes is stopped and red. Its log then ends with the tests that had not finished and the processes that were running (`scripts/unit-shard.mjs`). Find the cause there before you rerun it.
 - Browser walks: see [below](#browser-walks-on-github).
 
 - **pre-pr**: `bun run pre-pr` (fast tier). **--full**: `bun run pre-pr -- --full`.
