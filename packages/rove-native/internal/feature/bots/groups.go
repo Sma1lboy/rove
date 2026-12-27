@@ -53,11 +53,18 @@ type AskOption struct {
 	Detail string `json:"detail"`
 }
 
+type AskStep struct {
+	Label   string `json:"label"`
+	Current bool   `json:"current"`
+	Done    bool   `json:"done"`
+}
+
 type HeadlessAsk struct {
 	ID       string      `json:"id"`
 	Title    string      `json:"title"`
 	Body     []string    `json:"body"`
 	Options  []AskOption `json:"options"`
+	Steps    []AskStep   `json:"steps"`
 	Question bool        `json:"question"`
 }
 
@@ -132,6 +139,7 @@ type GroupRun struct {
 	Working bool         `json:"working"`
 	Typing  bool         `json:"typing"`
 	Ask     *HeadlessAsk `json:"ask"`
+	Trigger int          `json:"trigger"`
 }
 
 type GroupThread struct {
@@ -199,6 +207,7 @@ type GroupFound struct {
 	Hits      []GroupHit `json:"hits"`
 	Reached   int        `json:"reached"`
 	ReachedAt float64    `json:"reachedAt"`
+	Next      int        `json:"next"`
 	Unread    int        `json:"unread"`
 }
 
@@ -301,6 +310,7 @@ func (m *Model) OpenGroup(id string) {
 	m.SearchQuery.Set("")
 	m.BoardErr.Set("")
 	m.setHandoffSource(HandoffSource{})
+	m.chatOpen(id)
 	m.loadGroup(id, true)
 	m.StartGroupPoll(id)
 }
@@ -311,6 +321,7 @@ func setThreadIfChanged(m *Model, th GroupThread) {
 	}
 	m.Thread.Set(th)
 	m.syncTurns()
+	m.chatLatest(th)
 }
 
 func (m *Model) CloseGroup() {
@@ -333,9 +344,7 @@ func (m *Model) loadGroup(id string, withHistory bool) {
 		err := m.do(ctx, "bots.groupRead", map[string]any{"id": id}, &th)
 		if err != nil {
 			m.post(func() {
-				if m.GroupID.Peek() == id {
-					m.GroupsErr.Set(errorText(err))
-				}
+				m.chatReadFailed(id, err)
 			})
 			return
 		}
@@ -345,38 +354,13 @@ func (m *Model) loadGroup(id string, withHistory bool) {
 			}
 			m.GroupsErr.Set("")
 			setThreadIfChanged(m, th)
+			m.chatReadOK(id, th)
+			if withHistory {
+				m.chatLoad(id, chatLatestSeq)
+			}
 		})
-		if withHistory && th.Group.Seq > 1 {
-			before := th.Group.Seq
-			if th.Turn != nil {
-				before = th.Turn.Seq
-			}
-			if before > 1 {
-				m.loadHistory(id, before)
-			}
-		}
 		m.loadGroupInfo(id)
 		m.loadBoard(id)
-	}()
-}
-
-func (m *Model) loadHistory(id string, before int) {
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-		defer cancel()
-		var reply struct {
-			Turns []GroupTurn `json:"turns"`
-		}
-		if err := m.do(ctx, "bots.groupHistory", map[string]any{"id": id, "before": before}, &reply); err != nil {
-			return
-		}
-		m.post(func() {
-			if m.GroupID.Peek() != id {
-				return
-			}
-			m.History.Set(reply.Turns)
-			m.syncTurns()
-		})
 	}()
 }
 
@@ -431,11 +415,13 @@ func (m *Model) pollGroup(id string, gen int, delay time.Duration) {
 			if m.GroupID.Peek() != id {
 				return
 			}
+			m.chatReadFailed(id, err)
 			go m.pollGroup(id, gen, 3000*time.Millisecond)
 		})
 		return
 	}
-	busy := threadBusy(th)
+	waiting := threadBusy(th)
+	writing := len(chatTyping(th.Turn, th.Runs)) > 0
 	m.post(func() {
 		m.mu.Lock()
 		current := m.groupPollGen == gen
@@ -445,6 +431,7 @@ func (m *Model) pollGroup(id string, gen int, delay time.Duration) {
 		}
 		old := m.Thread.Peek()
 		setThreadIfChanged(m, th)
+		m.chatReadOK(id, th)
 		if root := m.ThreadRoot.Peek(); root != "" {
 			m.loadThread(id, root)
 		}
@@ -454,8 +441,11 @@ func (m *Model) pollGroup(id string, gen int, delay time.Duration) {
 		if old.Group.Updated != th.Group.Updated && th.Group.Updated > 0 {
 			m.refreshGroups()
 		}
-		d := 2800 * time.Millisecond
-		if busy {
+		d := 3000 * time.Millisecond
+		switch {
+		case writing:
+			d = 350 * time.Millisecond
+		case waiting:
 			d = 900 * time.Millisecond
 		}
 		go m.pollGroup(id, gen, d)
@@ -502,7 +492,7 @@ func (m *Model) sendGroup(id, text string, updated int64, replyTo, thread string
 		return
 	}
 	m.setBusy(key, true)
-	draftKey := groupDraftKey(id)
+	draftKey := groupDraftKey(id, thread)
 	once := m.onceToken(draftKey, text)
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
@@ -536,7 +526,7 @@ func (m *Model) sendGroup(id, text string, updated int64, replyTo, thread string
 			if strings.TrimSpace(sig.Peek()) == text {
 				sig.Set("")
 			}
-			if m.GroupID.Peek() == id {
+			if m.GroupID.Peek() == id && thread == "" {
 				m.GroupQuote.Set(nil)
 				m.GroupFiles.Set(nil)
 			}

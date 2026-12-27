@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -27,8 +28,9 @@ type Status struct {
 }
 
 type TabStatus struct {
-	Kind string `json:"kind"`
-	Pane string `json:"pane"`
+	Kind  string `json:"kind"`
+	Pane  string `json:"pane"`
+	Alive bool   `json:"alive"`
 }
 
 type Engine struct {
@@ -80,6 +82,8 @@ type Task struct {
 	Changes          *Changes             `json:"changes"`
 	BotSaid          *BotSaid             `json:"botSaid"`
 	Deleting         bool                 `json:"deleting"`
+	Pinned           bool                 `json:"pinned"`
+	Machine          *state.Machine       `json:"machine"`
 	Archived         bool                 `json:"archived"`
 	Routine          bool                 `json:"routine"`
 	NoProject        bool                 `json:"noProject"`
@@ -88,6 +92,8 @@ type Task struct {
 	DispatcherTaskID string               `json:"dispatcherTaskId"`
 	CreatedAt        string               `json:"createdAt"`
 	UpdatedAt        string               `json:"updatedAt"`
+	PR               *state.TaskPR        `json:"pr"`
+	SessionPRs       []state.TaskPR       `json:"sessionPrs"`
 }
 
 func (t Task) Name() string {
@@ -98,10 +104,24 @@ func (t Task) Name() string {
 }
 
 type Gate struct {
-	ID       string `json:"id"`
-	TaskID   string `json:"taskId"`
-	Status   string `json:"status"`
-	Question string `json:"question"`
+	ID          string       `json:"id"`
+	TaskID      string       `json:"taskId"`
+	TabID       string       `json:"tabId"`
+	Status      string       `json:"status"`
+	Question    string       `json:"question"`
+	Context     string       `json:"context"`
+	Options     []GateOption `json:"options"`
+	Recommended string       `json:"recommended"`
+	Group       string       `json:"group"`
+	Held        bool         `json:"held"`
+	CreatedAt   string       `json:"createdAt"`
+	Look        *avatar.Look `json:"look"`
+}
+
+type GateOption struct {
+	Key    string `json:"key"`
+	Label  string `json:"label"`
+	Detail string `json:"detail"`
 }
 
 type Payload struct {
@@ -496,8 +516,8 @@ func (m *Model) publish(p Payload) {
 func (m *Model) fetchLooks(p Payload) {
 	var need []string
 	m.mu.Lock()
-	for _, t := range p.Tasks {
-		if !isBot(t) || t.Archived {
+	for _, t := range slices.Concat(p.Tasks, p.Archived) {
+		if !isBot(t) {
 			continue
 		}
 		if !m.lookAsked[t.ID] {

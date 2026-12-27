@@ -86,8 +86,8 @@ func buildBlinks() []float64 {
 	a := uint32(0x5eed)
 	rng := func() float64 {
 		a += 0x6d2b79f5
-		t := a ^ (a >> 15)
-		t = (t + (t^(t>>7))*61) ^ t
+		t := (a ^ (a >> 15)) * (1 | a)
+		t = (t + (t^(t>>7))*(61|t)) ^ t
 		return float64(t^(t>>14)) / 4294967296
 	}
 	var out []float64
