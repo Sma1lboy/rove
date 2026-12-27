@@ -75,7 +75,6 @@ type tabState struct {
 	loaded    string
 	committed string
 	editing   bool
-	dismissA  float64
 	waiters   []navWaiter
 	refs      map[string]int
 }
@@ -912,10 +911,6 @@ func (m *manager) goForward(t *tabState) {
 		return
 	}
 	t.view.Page().GoForward()
-}
-
-func (m *manager) setProblem(t *tabState, key string) {
-	m.updateTab(t, func(tv *tabView) { tv.Problem = normalizeProblem(key) })
 }
 
 func (m *manager) toggleDevTools(t *tabState) {

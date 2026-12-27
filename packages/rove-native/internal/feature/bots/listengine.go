@@ -145,7 +145,7 @@ func listEngineButton(app *state.App, m *Model, p *listEnginePick) {
 				choose(listPeek("effort"), p.effort, row.EffortLevels, row.EffortLevels)
 			}
 		})
-		el.Role(ui.RoleButton).Label(i18n.T("bots.engine")).Children(func() {
+		el.Role(ui.RoleButton).Label(func() string { return i18n.T("bots.engine") }).Children(func() {
 			kit.EngineMark(app, icons.ParseEngineIcon(row.Icon), row.Name, row.ID, 14)
 			listStr(app, label, sz.Meta, listInk, s.SingleLine(true), s.Shrink(1))
 			listIcon(app, "chevron-down", 12)

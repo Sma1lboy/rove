@@ -1,14 +1,12 @@
 package docs
 
 import (
-	"errors"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/egoist/mygo/ui"
 
-	"rove-native/internal/bridge"
 	"rove-native/internal/editorui"
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
@@ -39,11 +37,6 @@ func fillMap(msg string, values map[string]string) string {
 		msg = strings.ReplaceAll(msg, "{"+k+"}", v)
 	}
 	return msg
-}
-
-func isAPIError(err error, code string) bool {
-	var api *bridge.APIError
-	return err != nil && errors.As(err, &api) && api.Code == code
 }
 
 func modelFor(app *state.App) *Model {
@@ -163,7 +156,6 @@ type listState struct {
 	open        bool
 	deletedOpen bool
 	timer       *time.Timer
-	notice      string
 	rev         *ui.Signal[int]
 }
 
@@ -184,12 +176,6 @@ type Model struct {
 	activeTitle    *ui.Signal[string]
 	sectionTask    string
 	markdownSource bool
-
-	notice      string
-	noticeSeq   int
-	noticeOpen  bool
-	noticeTrash string
-	noticeName  string
 
 	newOpen *ui.Signal[bool]
 	newName *ui.Signal[string]

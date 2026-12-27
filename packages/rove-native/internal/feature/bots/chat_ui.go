@@ -163,7 +163,7 @@ func chatDots(app *state.App, color func() s.Color) {
 func chatMD(app *state.App) *markdown.Options {
 	pal := app.Palettes.Peek()
 	th := theme.MarkdownTheme(pal.Light, pal.Dark)
-	th.FontSize = kit.Type(app).Body()
+	th.FontSize = ui.Untrack(kit.Type(app).Body)
 	th.LineHeight = 1.5
 	th.Text = s.LightDark(pal.Light.Ink, pal.Dark.Ink)
 	th.Strong = th.Text

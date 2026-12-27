@@ -385,10 +385,6 @@ func fill(key string, kv ...string) string {
 	return replace(i18n.T(key), kv)
 }
 
-func fillPeek(key string, kv ...string) string {
-	return replace(i18n.Peek(key), kv)
-}
-
 func replace(text string, kv []string) string {
 	for i := 0; i+1 < len(kv); i += 2 {
 		text = strings.ReplaceAll(text, "{"+kv[i]+"}", kv[i+1])

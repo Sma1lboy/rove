@@ -223,7 +223,7 @@ func unsentActions(app *state.App, m *Model, e *Entry) {
 		link(i18n.T("chat.remove"), "chat-unsent-remove:"+e.Key, func() { m.RemoveUnsent(e.Key) })
 	})
 	ui.Show(func() bool { return e.Unsent.Get().Uncertain && m.nowTime().UnixMilli()-e.at > 10*60*1000 }, func() {
-		ui.Text(i18n.T("chat.mayRepeat")).Style(
+		ui.Text(func() string { return i18n.T("chat.mayRepeat") }).Style(
 			s.Width(s.Fill), s.FontSize(metaSize(app)), s.TextAlign(s.End),
 			s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 		)
@@ -274,7 +274,7 @@ func compactionRow(app *state.App, e *Entry) {
 }
 
 func interruptedRow(app *state.App) {
-	ui.Text(i18n.T("chat.interrupted")).Style(
+	ui.Text(func() string { return i18n.T("chat.interrupted") }).Style(
 		s.FontSize(metaSize(app)), s.Padding(4, 0),
 		s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 	)

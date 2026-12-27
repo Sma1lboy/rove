@@ -86,7 +86,7 @@ func listIdentity(app *state.App, m *Model, l *listState, send func()) {
 		if f.start.id == "own" && f.start.mine == nil {
 			input.AutoFocus()
 		}
-		input.Key("botlist-name").Label(i18n.T("bots.name")).Style(listInput(app), s.Grow(1), s.Width(0), s.MinWidth(0))
+		input.Key("botlist-name").Label(func() string { return i18n.T("bots.name") }).Style(listInput(app), s.Grow(1), s.Width(0), s.MinWidth(0))
 		kit.Link(app, "botlist-face", func() string { return i18n.T("bots.faceEdit") }, func() { f.lookOpen.Set(!f.lookOpen.Peek()) })
 	})
 	ui.Show(f.lookOpen.Get, func() {
@@ -97,7 +97,7 @@ func listIdentity(app *state.App, m *Model, l *listState, send func()) {
 		})
 	})
 	ui.TextArea(f.purpose).MaxLength(2000).Lines(2, 6).Placeholder(func() string { return i18n.T("bots.purposeHint") }).
-		Key("botlist-purpose").Label(i18n.T("bots.purpose")).Style(listArea(app), s.MinHeight(56))
+		Key("botlist-purpose").Label(func() string { return i18n.T("bots.purpose") }).Style(listArea(app), s.MinHeight(56))
 	ui.Dynamic(func() { listKeep(app, m, l, sz) })
 }
 

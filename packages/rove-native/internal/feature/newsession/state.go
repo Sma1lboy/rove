@@ -96,7 +96,6 @@ type session struct {
 	blocked   *ui.Signal[bool]
 	retryable *ui.Signal[bool]
 
-	mu              sync.Mutex
 	savedSets       map[string]enginePins
 	repoTouched     bool
 	busyFlag        bool
@@ -251,15 +250,6 @@ func imageMapEqual(a, b map[string]ui.ImageSource) bool {
 		}
 	}
 	return true
-}
-
-func slicesContains(list []string, v string) bool {
-	for _, x := range list {
-		if x == v {
-			return true
-		}
-	}
-	return false
 }
 
 func systemClipboard() ([]byte, []string) { return attach.Clipboard() }

@@ -56,7 +56,6 @@ type chatState struct {
 	menuAt  int
 
 	offerOff map[string]map[int]bool
-	sideHide bool
 
 	follow   *chatFollowUp
 	hand     chatHandForm

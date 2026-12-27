@@ -132,7 +132,7 @@ func (v *RichView) addressDialog(f addressForm, title, add, bad string, submit f
 				f.bad.Set(true)
 			}
 		}
-		ui.Text(func() string { return tr(title) }).Style(s.FontSize(sz.Body()), s.FontWeight(s.Semibold))
+		ui.Text(func() string { return tr(title) }).Style(s.FontSize(sz.Body), s.FontWeight(s.Semibold))
 		input := ui.TextInput(f.value).Label(func() string { return tr(title) }).Key(add + "-input").AutoFocus()
 		input.Style(inputStyle(v.App, sz)...)
 		input.OnKey(func(e ui.KeyEvent) bool {

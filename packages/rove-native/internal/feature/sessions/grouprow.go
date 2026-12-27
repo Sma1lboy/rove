@@ -103,7 +103,7 @@ func groupRow(r *rail, it Item, shown func() []string) {
 			ui.Box().Style(s.Shrink(1), s.MinWidth(0), s.Cursor(s.CursorPointer)).
 				OnClick(openLabel).Key("group-name:" + group).Role(ui.RoleButton).Label(it.Label).Children(func() {
 				ui.Text(it.Label).Style(
-					s.FontSize(sz.Meta()), s.FontWeight(s.Semibold), s.SingleLine(true),
+					s.FontSize(sz.Meta), s.FontWeight(s.Semibold), s.SingleLine(true),
 					s.Shrink(1), s.MinWidth(0),
 					s.TextColor(func() s.Color {
 						p := app.Palette.Get()

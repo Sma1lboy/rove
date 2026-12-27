@@ -5,8 +5,6 @@ import (
 	"math"
 	"strconv"
 
-	"github.com/egoist/mygo/ui"
-
 	"rove-native/internal/desktop"
 	"rove-native/internal/state"
 )
@@ -27,7 +25,6 @@ func notificationsSearch() []searchRow {
 		{id: "notifications.soundVolume", labelKey: "settings.notifications.volume", keywords: "volume chime sound 音量"},
 		{id: "notifications.crossTask", labelKey: "settings.notifications.crossTask", hintKey: "settings.notifications.crossTaskHint", keywords: "cross session notifications 跨会话 通知"},
 		{id: "notifications.finishedAlerts", labelKey: "settings.notifications.finishedAlerts", hintKey: "settings.notifications.finishedAlertsHint", keywords: "finished turns alerts 回合 完成 提醒"},
-		{id: "notifications.push", labelKey: "settings.notifications.push", hintKey: "settings.notifications.pushUnsupported", keywords: "push web push closed notification 推送"},
 	}
 }
 
@@ -69,12 +66,6 @@ func notificationsView(app *state.App, m *model) {
 		func() {
 			m.toggleRow(app, "notifications.finishedAlerts", "settings.notifications.finishedAlerts", "settings.notifications.finishedAlertsHint",
 				"finishedAlerts", true)
-		},
-		func() {
-			settingRow(app, "notifications.push", tr("settings.notifications.push"), tr("settings.notifications.pushUnsupported"), func() {
-				ui.Switch(ui.NewSignal(false), "").Key("setting-toggle:notifications.push").
-					Label(tr("settings.notifications.push")).Disabled(true)
-			})
 		},
 	)
 }

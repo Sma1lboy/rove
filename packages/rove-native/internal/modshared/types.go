@@ -22,10 +22,6 @@ const (
 
 var SpecRe = regexp.MustCompile(`^[A-Za-z0-9][\w.-]*/[\w.-]+(/[\w.-]+)*$`)
 
-func ValidSpec(spec string) bool {
-	return SpecRe.MatchString(spec)
-}
-
 type Declares struct {
 	Actions int `json:"actions"`
 	Events  int `json:"events"`

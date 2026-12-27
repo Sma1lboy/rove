@@ -134,10 +134,6 @@ func (m *Model) sessionFor(taskID, tabID string) *session {
 	return s
 }
 
-func (m *Model) session(id string) *session {
-	return m.sessionFor(id, "")
-}
-
 func (m *Model) sessionForTask(taskID string) *session {
 	if taskID == "" {
 		return nil

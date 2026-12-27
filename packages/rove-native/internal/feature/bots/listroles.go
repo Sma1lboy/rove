@@ -167,7 +167,7 @@ func listRoleDialog(app *state.App, m *Model, l *listState) {
 				OnChange(keep).OnSubmit(save).
 				Key("botlist-role-name").Label(listT("roleName")).AutoFocus().Style(listInput(app))
 			ui.TextArea(f.purpose).MaxLength(2000).Lines(5, 8).Placeholder(func() string { return i18n.T("bots.purpose") }).
-				OnChange(keep).Key("botlist-role-purpose").Label(i18n.T("bots.purpose")).Style(listArea(app))
+				OnChange(keep).Key("botlist-role-purpose").Label(func() string { return i18n.T("bots.purpose") }).Style(listArea(app))
 			listStr(app, listRoleNote(f), sz.Meta, listMuted, s.Wrap(true))
 			listError(app, func() string {
 				switch {

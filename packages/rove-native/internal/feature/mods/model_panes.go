@@ -128,28 +128,3 @@ func (m *Model) focusPanes() []shared.Pane {
 	}
 	return out
 }
-
-type paneOwner struct {
-	Plugin string
-	Name   string
-	Count  int
-}
-
-func (m *Model) paneOwners() []paneOwner {
-	seen := map[string]int{}
-	order := make([]paneOwner, 0, 4)
-	for _, pane := range m.app.ModPanes.Peek() {
-		if idx, ok := seen[pane.Plugin]; ok {
-			order[idx].Count++
-			continue
-		}
-		seen[pane.Plugin] = len(order)
-		order = append(order, paneOwner{Plugin: pane.Plugin, Name: pane.Name, Count: 1})
-	}
-	for i := range order {
-		if order[i].Name == "" {
-			order[i].Name = order[i].Plugin
-		}
-	}
-	return order
-}

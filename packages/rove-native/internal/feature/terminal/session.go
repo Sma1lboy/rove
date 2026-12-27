@@ -142,25 +142,3 @@ func (s *tabSession) find(id string) (Tab, bool) {
 	}
 	return Tab{}, false
 }
-
-func TabCache(app *state.App, taskID string) (tabs []Tab, loaded bool, errMsg string) {
-	if taskID == "" {
-		return nil, true, ""
-	}
-	s := managerFor(app).session(taskID)
-	s.refresh(false)
-	tabs = s.Tabs.Get()
-	rev := s.Rev.Get()
-	errMsg = s.Err.Get()
-	return tabs, rev > 0 || errMsg != "", errMsg
-}
-
-func HoldTabs(app *state.App, taskID string) func() {
-	if taskID == "" {
-		return func() {}
-	}
-	s := managerFor(app).session(taskID)
-	s.retain()
-	s.refresh(false)
-	return s.release
-}

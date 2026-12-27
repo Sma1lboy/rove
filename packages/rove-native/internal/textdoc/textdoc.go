@@ -123,10 +123,6 @@ func (d *TextDoc) Unsaved() bool {
 	return s.Phase == PhaseReady && (s.Conflict != nil || s.Disk == nil || s.Text != s.Disk.Text)
 }
 
-func (d *TextDoc) HasPending() bool {
-	return d.Unsaved()
-}
-
 func (d *TextDoc) SetVisible(on bool) {
 	d.visible = on
 	if on {
@@ -419,12 +415,4 @@ func (d *TextDoc) ReadAgain() {
 	}
 	d.put(func(st *State) { st.Phase = PhaseLoading; st.Error = "" })
 	d.refresh()
-}
-
-func (d *TextDoc) SetError(err error) {
-	msg := ""
-	if err != nil {
-		msg = err.Error()
-	}
-	d.put(func(st *State) { st.Error = msg })
 }

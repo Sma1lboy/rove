@@ -7,6 +7,11 @@ func init() {
 }
 
 var zhVoice = map[string]string{
+	"settings.voice.key":                    "口述按键",
+	"settings.voice.keyHint":                "按住说话、松手结束，双击进入免手持。只存在这个应用里。",
+	"settings.voice.keySet":                 "更换",
+	"settings.voice.keyPress":               "按下一个键…（Esc 取消）",
+	"settings.voice.keyReset":               "恢复默认",
 	"settings.voice.dictation":              "语音输入",
 	"settings.voice.backend_off":            "关闭",
 	"settings.voice.backend_local":          "本机（Mac）",
@@ -83,6 +88,11 @@ var zhVoice = map[string]string{
 }
 
 var enVoice = map[string]string{
+	"settings.voice.key":                    "Dictation key",
+	"settings.voice.keyHint":                "Hold to talk and let go to finish, or double-tap for hands-free. Saved in this app only.",
+	"settings.voice.keySet":                 "Change",
+	"settings.voice.keyPress":               "Press a key… (Esc cancels)",
+	"settings.voice.keyReset":               "Reset",
 	"settings.voice.dictation":              "Dictation",
 	"settings.voice.backend_off":            "Off",
 	"settings.voice.backend_local":          "On this Mac",

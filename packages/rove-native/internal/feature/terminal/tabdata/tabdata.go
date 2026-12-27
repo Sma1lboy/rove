@@ -106,13 +106,6 @@ func (t Tab) HasLeaf(id string) bool {
 	return slices.ContainsFunc(t.Leaves(), func(l SplitNode) bool { return l.ID == id })
 }
 
-func (t Tab) HasLivePane() bool {
-	if t.Alive == nil || *t.Alive {
-		return true
-	}
-	return slices.ContainsFunc(t.Leaves(), func(l SplitNode) bool { return !l.Own })
-}
-
 func ptrEqual[T comparable](a, b *T) bool {
 	if a == nil || b == nil {
 		return a == b

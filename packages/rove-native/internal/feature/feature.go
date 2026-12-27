@@ -17,11 +17,12 @@ type SidebarSlot struct {
 }
 
 type Page struct {
-	ID      string
-	Title   func() string
-	Icon    string
-	View    View
-	Visible func(app *state.App) bool
+	ID       string
+	Title    func() string
+	Icon     string
+	View     View
+	Visible  func(app *state.App) bool
+	Floating func(app *state.App) bool
 }
 
 func (p Page) VisibleFor(app *state.App) bool {
@@ -426,10 +427,6 @@ func (r *Registry) AddPreview(p Preview) {
 		panic("feature: preview " + p.ID + " has no match or view")
 	}
 	r.previews = append(r.previews, p)
-}
-
-func (r *Registry) Previews() []Preview {
-	return r.previews
 }
 
 func (r *Registry) PreviewFor(path string) (Preview, bool) {

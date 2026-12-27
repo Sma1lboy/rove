@@ -150,14 +150,6 @@ func normalizeURL(input string) (string, string) {
 	return normalized, ""
 }
 
-func urlHost(raw string) string {
-	u, err := url.Parse(raw)
-	if err != nil || u.Host == "" {
-		return raw
-	}
-	return u.Host
-}
-
 func normalizeProblem(key string) string {
 	switch key {
 	case "invalid":

@@ -172,7 +172,7 @@ var enEngines = map[string]string{
 	"settings.engines.adapter":                   "Adapter",
 	"settings.engines.adapterDeclared":           "Borrows the {protocol} adapter.",
 	"settings.engines.adapterGeneric":            "Generic adapter: no transcript, sign-in check or resume.",
-	"settings.engines.customTag":                 "custom",
+	"settings.engines.customTag":                 "Custom",
 	"settings.engines.renamedFrom":               "(was {name})",
 	"settings.engines.statusReady":               "Ready",
 	"settings.engines.statusAttention":           "Needs attention",

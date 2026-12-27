@@ -3,7 +3,6 @@ package files
 import (
 	"rove-native/internal/kit"
 	"slices"
-	"strings"
 )
 
 func (m *Model) ensureTree(s *session) {
@@ -139,35 +138,4 @@ func (m *Model) closeFile(s *session) {
 
 func treeHas(s *session, p string) bool {
 	return len(s.index[p]) > 0 || slices.Contains(s.files, p) || slices.Contains(s.files, p+"/")
-}
-
-func (m *Model) queryChanged(s *session, q string) {
-	s.searchSeq++
-	seq := s.searchSeq
-	if s.searchCancel != nil {
-		s.searchCancel()
-		s.searchCancel = nil
-	}
-	if strings.TrimSpace(q) == "" {
-		s.contentHits = nil
-		s.contentEnd = nil
-		s.contentErr = ""
-		s.contentRunning = false
-		s.searchErr = ""
-		s.searchLoading = false
-		s.searchHits = nil
-		m.bump(s)
-		return
-	}
-	s.contentHits = nil
-	s.contentEnd = nil
-	s.contentErr = ""
-	s.contentRunning = true
-	m.bump(s)
-	run := func() { m.runContentSearch(s, q, seq) }
-	if m.ctx != nil {
-		s.searchCancel = m.ctx.After(searchDebounce, run)
-	} else {
-		run()
-	}
 }

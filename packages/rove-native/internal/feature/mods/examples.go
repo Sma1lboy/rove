@@ -74,7 +74,7 @@ func exampleBoard(app *state.App, m *Model, feature, name string) ui.Element {
 				s.FontSize(sz.Meta), s.SingleLine(true), s.Grow(1), s.MinWidth(0),
 				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 			)
-			ui.Text(i18n.T("mods.exNote")).Style(
+			ui.Text(func() string { return i18n.T("mods.exNote") }).Style(
 				s.FontSize(sz.Meta), s.NoShrink(true), s.SingleLine(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 			)

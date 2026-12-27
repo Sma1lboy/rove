@@ -163,7 +163,7 @@ func (v *View) plot(c *chartData) {
 	})
 	chart.Draw(func(p *ui.Painter, r ui.Rect) {
 		pal := v.env.App.Palette.Peek()
-		style := s.Of(s.FontSize(sz.Meta()), s.SingleLine(true))
+		style := s.Of(s.FontSize(sz.Meta), s.SingleLine(true))
 		plot := ui.Rect{X: r.X + axisWidth + 8, Y: r.Y, W: r.W - axisWidth - 8, H: r.H - 16 - 8}
 		y := func(val float64) float32 { return plot.Y + plot.H - float32((val-lo)/(hi-lo))*plot.H }
 		for _, tick := range ticks {

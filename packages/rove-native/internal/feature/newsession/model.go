@@ -15,8 +15,6 @@ const shellEngine = ":shell"
 
 type modelOption = kit.EngineModel
 
-type rawEnginePath = icons.RawEnginePath
-
 type rawEngineIcon = icons.RawEngineIcon
 
 type engineRow struct {

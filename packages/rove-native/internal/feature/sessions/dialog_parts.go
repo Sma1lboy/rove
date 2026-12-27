@@ -18,7 +18,7 @@ func dialogPanel(app *state.App, panel ui.Element, title func() string) {
 func dialogHead(app *state.App, key string, title func() string, close func()) {
 	ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(8)).Children(func() {
 		ui.Text(title).Style(
-			s.FontSize(kit.Type(app).Display()), s.FontWeight(s.Semibold), s.Grow(1), s.MinWidth(0), s.Wrap(true),
+			s.FontSize(kit.Type(app).Display), s.FontWeight(s.Semibold), s.Grow(1), s.MinWidth(0), s.Wrap(true),
 			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 		)
 		kit.CloseButton(app, key, close)
@@ -28,7 +28,7 @@ func dialogHead(app *state.App, key string, title func() string, close func()) {
 func dialogError(app *state.App, err *ui.Signal[string]) {
 	ui.Show(func() bool { return err.Get() != "" }, func() {
 		ui.Text(func() string { return err.Get() }).Role(ui.RoleAlert).Style(
-			s.FontSize(kit.Type(app).Meta()), s.Wrap(true), s.Width(s.Fill),
+			s.FontSize(kit.Type(app).Meta), s.Wrap(true), s.Width(s.Fill),
 			s.TextColor(func() s.Color { return app.Palette.Get().Error }),
 		)
 	}, func() {})
@@ -107,7 +107,7 @@ func textDialog(app *state.App) {
 				s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
 				s.Focused(s.BorderColor(s.Palette.Focus)),
 				s.Background(func() s.Color { return app.Palette.Get().Inset }),
-				s.FontSize(kit.Type(app).Body()), s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+				s.FontSize(kit.Type(app).Body), s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 			)
 		input.Label(title).Key("rename-input")
 		input.Focus()

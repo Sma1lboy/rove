@@ -75,10 +75,6 @@ func lookup(locale, key string) string {
 	return key
 }
 
-func Namespaces() []string {
-	return append([]string(nil), namespaces...)
-}
-
 func Keys(namespace, locale string) []string {
 	prefix := namespace + "."
 	var keys []string

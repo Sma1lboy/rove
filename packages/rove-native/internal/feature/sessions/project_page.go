@@ -153,7 +153,7 @@ func projectView(app *state.App, r *feature.Registry) {
 		ui.Row().Style(s.Width(s.Fill), s.Gap(12), s.Align(s.Start)).Children(func() {
 			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
 				ui.Text(func() string { return i18n.T("sessions.title") }).Role(ui.RoleHeading).Level(1).Style(
-					s.FontSize(sz.Display()), s.FontWeight(s.Semibold), s.LineHeight(1.25), s.SingleLine(true),
+					s.FontSize(sz.Display), s.FontWeight(s.Semibold), s.LineHeight(1.25), s.SingleLine(true),
 					s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 				)
 				note := repo()
@@ -163,7 +163,7 @@ func projectView(app *state.App, r *feature.Registry) {
 					note = repoLabel(note)
 				}
 				ui.Text(note).Style(
-					s.FontSize(sz.Body()), s.LineHeight(1.4), s.SingleLine(true),
+					s.FontSize(sz.Body), s.LineHeight(1.4), s.SingleLine(true),
 					s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 				)
 			})
@@ -184,7 +184,7 @@ func projectView(app *state.App, r *feature.Registry) {
 				).OnHover(hovered.Set).OnClick(func() { archive(ids, true) }).
 					Key("project-archive").Role(ui.RoleButton).Label(label).Children(func() {
 					ui.Text(label).Style(
-						s.FontSize(sz.Body()), s.FontWeight(s.Medium), s.SingleLine(true),
+						s.FontSize(sz.Body), s.FontWeight(s.Medium), s.SingleLine(true),
 						s.TextColor(func() s.Color { return app.Palette.Get().Paper }),
 					)
 				})
@@ -219,7 +219,7 @@ func projectView(app *state.App, r *feature.Registry) {
 					input.Placeholder(func() string { return i18n.T("sessions.archiveSearch") }).
 						Style(
 							s.Width(s.Fill), s.Height(28), s.Padding(0), s.BorderWidth(0),
-							s.Background(s.Transparent), s.FontSize(sz.Body()), s.LineHeight(1.3),
+							s.Background(s.Transparent), s.FontSize(sz.Body), s.LineHeight(1.3),
 							s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 							s.PlaceholderColor(func() s.Color { return app.Palette.Get().Subtle }),
 						)
@@ -254,7 +254,7 @@ func projectView(app *state.App, r *feature.Registry) {
 						icons.Icon("select").Style(s.Width(14), s.Height(14), s.NoShrink(true), s.TextColor(func() s.Color { return app.Palette.Get().Ink }))
 					}
 					ui.Text(pickLabel).Style(
-						s.FontSize(sz.Body()), s.SingleLine(true),
+						s.FontSize(sz.Body), s.SingleLine(true),
 						s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 					)
 				})
@@ -263,7 +263,7 @@ func projectView(app *state.App, r *feature.Registry) {
 			ui.Show(func() bool { return picked.Get() }, func() {
 				ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center)).Children(func() {
 					ui.Text(func() string { return i18n.T("sessions.archiveNote") }).Style(
-						s.FontSize(sz.Meta()), s.SingleLine(true),
+						s.FontSize(sz.Meta), s.SingleLine(true),
 						s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 					)
 				})
@@ -367,13 +367,13 @@ func projectView(app *state.App, r *feature.Registry) {
 											})
 										}
 										ui.Text(func() string { return it.Name() }).Style(
-											s.FontSize(sz.Body()), s.FontWeight(s.Medium), s.SingleLine(true), s.Grow(1), s.MinWidth(0),
+											s.FontSize(sz.Body), s.FontWeight(s.Medium), s.SingleLine(true), s.Grow(1), s.MinWidth(0),
 											s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 										)
 										age := projectAge(projectStamp(it))
 										if age != "" {
 											ui.Text(age).Style(
-												s.FontSize(sz.Meta()), s.SingleLine(true), s.NoShrink(true),
+												s.FontSize(sz.Meta), s.SingleLine(true), s.NoShrink(true),
 												s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 											)
 										}
@@ -398,14 +398,14 @@ func projectView(app *state.App, r *feature.Registry) {
 										if repo() == "" {
 											if ws := repoLabel(it.Repo); ws != "" {
 												ui.Text(ws).Style(
-													s.FontSize(sz.Meta()), s.SingleLine(true), s.NoShrink(true),
+													s.FontSize(sz.Meta), s.SingleLine(true), s.NoShrink(true),
 													s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 												)
 											}
 										}
 										if it.Branch != "" {
 											ui.Text(it.Branch).Style(
-												s.Font("monospace"), s.FontSize(sz.Meta()), s.SingleLine(true), s.Shrink(1), s.MinWidth(0),
+												s.Font("monospace"), s.FontSize(sz.Meta), s.SingleLine(true), s.Shrink(1), s.MinWidth(0),
 												s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 											)
 										}
@@ -427,13 +427,13 @@ func projectView(app *state.App, r *feature.Registry) {
 						empty = "sessions.emptyArchived"
 					}
 					ui.Text(func() string { return i18n.T(empty) }).Style(
-						s.FontSize(sz.Body()), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+						s.FontSize(sz.Body), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 					)
 				})
 			})
 		}, func() {
 			ui.Text(func() string { return i18n.T("sessions.projectEmpty") }).Style(
-				s.FontSize(sz.Body()), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+				s.FontSize(sz.Body), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 			)
 		})
 	})

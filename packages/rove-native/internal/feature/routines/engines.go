@@ -8,10 +8,6 @@ import (
 	"rove-native/internal/kit"
 )
 
-func (m *Model) OpenEnginePicker(auto Automation) {
-	m.OpenEngineChoice(auto, 0)
-}
-
 func (m *Model) OpenEngineChoice(auto Automation, index int) {
 	choices := m.choicesFor(auto)
 	initial := ""

@@ -2,13 +2,13 @@ package composer
 
 import (
 	"math"
-	"runtime"
 	"strings"
 	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"rove-native/internal/dictation"
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
 	"rove-native/internal/kit"
@@ -16,21 +16,6 @@ import (
 )
 
 const voiceDoubleTap = 400 * time.Millisecond
-
-// voiceKeyCode is the dictation key: right ⌘ on a Mac, right Alt elsewhere.
-var voiceKeyCode = func() ui.KeyCode {
-	if runtime.GOOS == "darwin" {
-		return ui.CodeSuperRight
-	}
-	return ui.CodeAltRight
-}()
-
-func voiceKeyName() string {
-	if runtime.GOOS == "darwin" {
-		return i18n.T("composer.voiceKeyMac")
-	}
-	return i18n.T("composer.voiceKeyOther")
-}
 
 // voiceKeys hears the dictation key while the focus is inside el: hold to
 // talk, or tap twice for hands-free; Esc drops the take.
@@ -54,7 +39,7 @@ func voiceKeysFor(sc *composerState, h feature.ComposerHandle, el ui.Element) {
 			sc.cancelVoice()
 			return true
 		}
-		if k.Code != voiceKeyCode {
+		if k.Code != dictation.KeyCode(sc.app) {
 			backOut() // it was the start of a shortcut, not of speech
 			return false
 		}
@@ -70,7 +55,7 @@ func voiceKeysFor(sc *composerState, h feature.ComposerHandle, el ui.Element) {
 	})
 	el.OnKeyUp(func(k ui.KeyEvent) bool {
 		p := sc.keyPress
-		if k.Code != voiceKeyCode || p == nil {
+		if k.Code != dictation.KeyCode(sc.app) || p == nil {
 			return false
 		}
 		sc.keyPress = nil
@@ -127,7 +112,7 @@ func voicePillFor(app *state.App, sc *composerState, h feature.ComposerHandle) {
 					})
 					ui.Show(free, func() {
 						button("composer-voice-done", "check", func() string {
-							return strings.ReplaceAll(i18n.T("composer.voiceDone"), "{key}", voiceKeyName())
+							return strings.ReplaceAll(i18n.T("composer.voiceDone"), "{key}", dictation.KeyName(dictation.KeyCode(sc.app)))
 						}, func() { sc.stopVoice(h) })
 					}, func() {})
 				}, func() {

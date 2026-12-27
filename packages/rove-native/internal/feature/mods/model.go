@@ -136,10 +136,6 @@ func (m *Model) busy() bool {
 	return m.BusyAction.Peek() != ""
 }
 
-func (m *Model) busyName() string {
-	return m.BusyAction.Peek()
-}
-
 func (m *Model) setTab(tab string) {
 	m.FeaturePick.Set(-1)
 	m.Tab.Set(tab)
