@@ -4,7 +4,7 @@ import type { Scene } from "./edges.ts"
 
 const CHINESE = "第 000000 行 城市里的人们写了很多字，这一行也不短\n"
 const BEFORE = CHINESE.repeat(Math.floor((10 * 1024 * 1024 - 4096) / Buffer.byteLength(CHINESE)))
-const MISSING = /storage did not answer, so newer unsaved text of .* may be missing/
+export const MISSING = /storage did not answer, so newer unsaved text of .* may be missing/
 type Kept = { slot: string; at: number; chars: number; starts: string }
 type Holder = { hold: () => Promise<void>; go: () => void; kept: () => Promise<Kept[]> }
 

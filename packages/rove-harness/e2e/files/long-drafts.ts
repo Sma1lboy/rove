@@ -1,7 +1,8 @@
-import type { Page } from "@playwright/test"
-import { type EditorPage, PHONE, WIDE, bytes, openEditor, until, utf8 } from "./edge-page.ts"
+import type { BrowserContext, Page } from "@playwright/test"
+import { pageProcesses } from "../crash/why-stuck.ts"
+import { type Check, type EditorPage, PHONE, type Target, WIDE, bytes, openEditor, until, utf8 } from "./edge-page.ts"
 import type { Scene } from "./edges.ts"
-import { NEVER_ANSWERS } from "./never-answers.ts"
+import { MISSING, NEVER_ANSWERS } from "./never-answers.ts"
 
 const MB = 1024 * 1024
 const TYPE_MS = 12_000
@@ -9,6 +10,8 @@ const KEY_MS = 80
 const MOST_PAUSE_MS = 100
 const MOST_ANSWER_MS = 50
 const WHOLE_UP_TO_MB = 2.9
+const BUSY_MS = 400
+const DYING_MS = 150_000
 const line = (word: string) => `line 000000 ${word} and enough other words to fill it\n`
 const CHINESE = "第 000000 行 城市里的人们写了很多字，这一行也不短\n"
 const upTo = (chars: number, one: string) => one.repeat(Math.ceil(chars / one.length)).slice(0, chars)
@@ -249,25 +252,53 @@ const close = async (page: Page, answer: "accept" | "dismiss") => {
   return asked
 }
 
-const closing = (mb: number): Scene => [
-  `long text, really closing ${mb} MB of Chinese`,
+const opened = async (context: BrowserContext, at: Target, path: string) => {
+  const before = pageProcesses()
+  const editor = await openEditor(context, at, path)
+  const its = pageProcesses().filter((pid) => !before.includes(pid))
+  const gone = () => until(() => pageProcesses().every((pid) => !its.includes(pid)), DYING_MS)
+  return { editor, gone }
+}
+
+const reopened = async (context: BrowserContext, at: Target, path: string, gone: () => Promise<boolean>, check: Check, name: string) => {
+  const first = await openEditor(context, at, path)
+  const notice = first.page.getByText(MISSING).first()
+  let told = false
+  const back = await until(async () => {
+    told ||= await notice.isVisible()
+    return told || (await first.shows("early ", 0))
+  }, 60_000)
+  if (!told) return { early: back, text: (await first.text()).split("第")[0] ?? "" }
+  console.log(`  ${name}: the storage did not answer the first time`)
+  check(`${name}: what kept the storage is gone in the end`, await gone())
+  await first.page.close()
+  const second = await openEditor(context, at, path)
+  return { early: await second.shows("early ", 60_000), text: (await second.text()).split("第")[0] ?? "" }
+}
+
+const closing = (mb: number, busy = false): Scene => [
+  `long text, ${busy ? "a busy page cut off" : "really closing"} ${mb} MB of Chinese`,
   async ({ browser, at, check }, file) => {
     for (const round of [1, 2]) {
+      const name = `${mb} MB${busy ? ", busy" : ""}`
       const context = await browser.newContext(WIDE)
-      const path = await file(`long-closing-${mb}-${round}.txt`, upToBytes(mb * MB - 4096, CHINESE))
-      const editor = await openEditor(context, at, path)
+      const path = await file(`long-closing-${busy ? "busy-" : ""}${mb}-${round}.txt`, upToBytes(mb * MB - 4096, CHINESE))
+      const { editor, gone } = await opened(context, at, path)
       await offline(editor, "early ")
       await Bun.sleep(8000)
       await editor.page.keyboard.type("late ")
+      if (busy)
+        await editor.page.evaluate((ms) => void setTimeout(() => {
+          for (const end = performance.now() + ms; performance.now() < end; );
+        }), BUSY_MS)
       const asked = await close(editor.page, "accept")
-      const again = await openEditor(context, at, path)
-      const early = await again.shows("early ", 60_000)
-      const back = (await again.text()).split("第")[0] ?? ""
-      console.log(`  ${mb} MB of Chinese, closed right after typing "late ": asked: ${asked}, back: ${JSON.stringify(back)}`)
-      check(`${mb} MB: text typed 8 s before closing is there`, early, back)
+      const { early, text: back } = await reopened(context, at, path, gone, check, name)
+      console.log(`  ${name} of Chinese, closed right after typing "late ": asked: ${asked}, back: ${JSON.stringify(back)}`)
+      check(`${name}: text typed 8 s before closing is there`, early, back)
       const all = back === "early late "
-      if (mb <= WHOLE_UP_TO_MB) check(`${mb} MB: and text typed right before closing, unasked`, all && !asked, { asked, back })
-      else check(`${mb} MB: closing asks, or loses nothing`, asked || all, { asked, back })
+      if (busy) check(`${name}: and text typed right before it was cut off`, all, { asked, back })
+      else if (mb <= WHOLE_UP_TO_MB) check(`${name}: and text typed right before closing, unasked`, all && !asked, { asked, back })
+      else check(`${name}: closing asks, or loses nothing`, asked || all, { asked, back })
       await context.close()
     }
   },
@@ -303,7 +334,8 @@ export const LONG_TEXT: readonly Scene[] = [
   smooth(2.9),
   smooth(10),
   smooth(50),
-  ...[2.4, 2.9, 10, 25, 50].map(closing),
+  ...[2.4, 2.9, 10, 25, 50].map((mb) => closing(mb)),
+  ...[10, 25, 50].map((mb) => closing(mb, true)),
   staying,
   ...NEVER_ANSWERS,
   leaving(2.9),

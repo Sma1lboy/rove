@@ -14,7 +14,7 @@ export async function until(ready: () => boolean): Promise<void> {
   expect(ready()).toBe(true)
 }
 
-const rev = (text: string) => `rev:${text}`
+const rev = (text: string) => `rev:${text.length > 1000 ? Bun.hash(text) : text}`
 
 export function setup(initial: string | null, key = "k", room?: number) {
   const file = {
