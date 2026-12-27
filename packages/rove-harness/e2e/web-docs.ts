@@ -5,6 +5,7 @@ import { isChromium, skipped } from "./browser.ts"
 import { PHONE, WIDE, browser, check, dir, docMenu, editor, home, list, mode, noteButton, onDisk, open, pick, quoteButton, rich, select, shoot, text, toggleMarkdown, until, visit, walk } from "./docs/stand.ts"
 import { hold } from "./files/late-code.ts"
 import { cutNotes } from "./files/note-fit.ts"
+import { toLineEnd } from "./line-end.ts"
 import { api } from "./tour/seed.ts"
 
 const conflict = (page: Page) => page.locator("[data-text-conflict]").filter({ visible: true })
@@ -244,7 +245,7 @@ async function formatted(context: BrowserContext, A: string, small: boolean): Pr
   await open(page, "formatted.md")
   await mode(page, "Edit")
   await rich(page).getByText("Then the login.").click()
-  await page.keyboard.press("End")
+  await toLineEnd(page)
   await page.keyboard.type(" OK")
   const typed = first.replace("the login.", "the login. OK")
   check(`${where}: formatted editing is the default and changes only what was typed`, await until(async () => (await onDisk("formatted.md")) === typed), await onDisk("formatted.md"))

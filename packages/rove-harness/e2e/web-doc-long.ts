@@ -3,6 +3,7 @@ import { join } from "node:path"
 import type { BrowserContext, Page } from "@playwright/test"
 import { checkFirst, frames, hold, holdable, ms, pressRows, texts } from "./docs/long.ts"
 import { PHONE, WIDE, check, dir, list, mode, onDisk, rich, shoot, toFiles, until, visit, walk } from "./docs/stand.ts"
+import { toLineEnd } from "./line-end.ts"
 
 const USUAL_SCROLL_MS = 150
 const USUAL_KEY_MS = process.env.ROVE_WALK_BROWSER === "webkit" ? 120 : 80
@@ -72,7 +73,7 @@ const long = (kind: keyof typeof texts, phone: boolean) => async (context: Brows
   check(`${at}: scrolling keeps up`, scroll < USUAL_SCROLL_MS, scroll)
 
   await rich(page).getByText("row 5 with").click()
-  await page.keyboard.press("End")
+  await toLineEnd(page)
   const keys: number[] = []
   for (let i = 0; i < 20; i++) {
     const from = performance.now()

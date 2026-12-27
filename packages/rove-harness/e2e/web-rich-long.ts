@@ -1,5 +1,6 @@
 import { join } from "node:path"
 import { type Page, chromium, devices, webkit } from "@playwright/test"
+import { toLineEnd } from "./line-end.ts"
 import { matching, step } from "./steps.ts"
 import { openWebSite } from "./web-site.ts"
 
@@ -152,7 +153,7 @@ async function walk(kind: string, phone: boolean): Promise<void> {
   check((await seen(page)).drawn < 500, `${(await seen(page)).drawn} blocks are laid out when a long file opens`)
 
   await page.locator(TEXT).getByText("row 5 with").click()
-  await page.keyboard.press("End")
+  await toLineEnd(page)
   const keys: number[] = []
   for (let i = 0; i < 20; i++) {
     const from = performance.now()
