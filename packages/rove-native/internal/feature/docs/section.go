@@ -183,7 +183,7 @@ func docsRows(app *state.App, m *Model, taskID string, list *listState) {
 						s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 					)
 				})
-			}).ContextMenu(func(menu *ui.Menu) { m.docMenu(menu, taskID, d.Name, d.Path) })
+			}).PopoverMenu(func(menu *ui.Menu) { m.docMenu(menu, taskID, d.Name, d.Path) })
 		}
 	})
 }

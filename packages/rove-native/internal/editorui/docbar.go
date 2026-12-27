@@ -110,7 +110,7 @@ func DocTool(app *state.App, t Tool) ui.Element {
 		}
 	})
 	if t.Menu != nil {
-		b.Menu(t.Menu)
+		b.PopoverMenuButton(t.Menu)
 	}
 	return b
 }
