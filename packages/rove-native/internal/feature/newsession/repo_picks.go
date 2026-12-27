@@ -2,6 +2,7 @@ package newsession
 
 import (
 	"math"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -20,7 +21,7 @@ func adoptOptions(ns *session, query string) []repoOption {
 			if name == "" {
 				name = repoFolder(wt.Path)
 			}
-			if q != "" && !strings.Contains(strings.ToLower(name+"\n"+wt.Path+"\n"+repo), q) {
+			if q != "" && !strings.Contains(strings.ToLower(name+"\n"+wt.Path+"\n"+repo), q) && !matchPathGlob(strings.TrimSpace(query), wt.Path) {
 				continue
 			}
 			out = append(out, repoOption{
@@ -36,6 +37,16 @@ func adoptOptions(ns *session, query string) []repoOption {
 		}
 	}
 	return out
+}
+
+// matchPathGlob is the TUI's adopt filter: * stays in one folder, ** crosses
+// them, and a pattern may name the whole path or only the last folder.
+func matchPathGlob(glob, path string) bool {
+	if !strings.ContainsAny(glob, "*?") {
+		return false
+	}
+	rx, err := regexp.Compile("^" + strings.NewReplacer(`\*\*`, ".*", `\*`, "[^/]*", `\?`, "[^/]").Replace(regexp.QuoteMeta(glob)) + "$")
+	return err == nil && (rx.MatchString(path) || rx.MatchString(path[strings.LastIndex(path, "/")+1:]))
 }
 
 func (ns *session) toggleAdopt(key string) {
