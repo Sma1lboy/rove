@@ -8,9 +8,6 @@ import (
 
 var zh = map[string]string{
 	"kanban.loadFailed":                "没能读取：{error}",
-	"kanban.pick.model":                "模型",
-	"kanban.pick.effort":               "推理强度",
-	"kanban.pick.default":              "默认",
 	"kanban.title":                     "看板",
 	"kanban.noRepos":                   "在某个文件夹里开一个会话，就会有它的看板。",
 	"kanban.empty":                     "这个工作区还没有议题。",
@@ -69,7 +66,6 @@ var zh = map[string]string{
 	"kanban.storySaveStart":            "保存并启动",
 	"kanban.storyStart":                "启动",
 	"kanban.titleRequired":             "请先填写标题",
-	"kanban.engineDefault":             "默认引擎",
 	"kanban.pageOff":                   "{name}已关闭。",
 	"kanban.working":                   "运行中",
 	"kanban.waitingOnYou":              "等你处理",
@@ -114,9 +110,6 @@ var zh = map[string]string{
 
 var en = map[string]string{
 	"kanban.loadFailed":                "Couldn't load this: {error}",
-	"kanban.pick.model":                "Model",
-	"kanban.pick.effort":               "Effort",
-	"kanban.pick.default":              "default",
 	"kanban.title":                     "Kanban",
 	"kanban.noRepos":                   "Start a session in a folder to get a board for it.",
 	"kanban.empty":                     "No issues in this workspace yet.",
@@ -175,7 +168,6 @@ var en = map[string]string{
 	"kanban.storySaveStart":            "Save & start",
 	"kanban.storyStart":                "Start",
 	"kanban.titleRequired":             "Add a title first",
-	"kanban.engineDefault":             "Default engine",
 	"kanban.pageOff":                   "{name} is turned off.",
 	"kanban.working":                   "working",
 	"kanban.waitingOnYou":              "needs you",

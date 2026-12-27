@@ -1,6 +1,11 @@
 package routines
 
 import (
+	"rove-native/internal/icons"
+	"rove-native/internal/kit"
+)
+
+import (
 	"strings"
 )
 
@@ -184,14 +189,12 @@ type PreviewReply struct {
 	Computer string   `json:"computer"`
 }
 
-type EngineModel struct {
-	ID    string `json:"id"`
-	Label string `json:"label"`
-}
-
 type Engine struct {
-	ID           string        `json:"id"`
-	Name         string        `json:"name"`
-	Models       []EngineModel `json:"models"`
-	EffortLevels []string      `json:"effortLevels"`
+	ID           string               `json:"id"`
+	Name         string               `json:"name"`
+	Models       []kit.EngineModel    `json:"models"`
+	EffortLevels []string             `json:"effortLevels"`
+	AcceptsModel *bool                `json:"acceptsModel"`
+	Icon         *icons.RawEngineIcon `json:"icon"`
+	mark         icons.EngineIcon
 }

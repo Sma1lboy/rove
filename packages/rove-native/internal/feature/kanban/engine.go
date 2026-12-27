@@ -6,26 +6,22 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 
-	"github.com/egoist/mygo/ui"
-
-	"rove-native/internal/i18n"
+	"rove-native/internal/icons"
 	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
 type EngineRow struct {
-	ID           string   `json:"id"`
-	Name         string   `json:"name"`
-	Enabled      *bool    `json:"enabled"`
-	Installed    *bool    `json:"installed"`
-	AcceptsModel *bool    `json:"acceptsModel"`
-	EffortLevels []string `json:"effortLevels"`
-	Models       []struct {
-		ID    string `json:"id"`
-		Label string `json:"label"`
-	} `json:"models"`
+	ID           string               `json:"id"`
+	Name         string               `json:"name"`
+	Enabled      *bool                `json:"enabled"`
+	Installed    *bool                `json:"installed"`
+	AcceptsModel *bool                `json:"acceptsModel"`
+	EffortLevels []string             `json:"effortLevels"`
+	Models       []kit.EngineModel    `json:"models"`
+	Icon         *icons.RawEngineIcon `json:"icon"`
+	mark         icons.EngineIcon
 }
 
 type EngineList struct {
@@ -127,76 +123,37 @@ func (m *Model) defaultEngine() string {
 	return ""
 }
 
-func (r EngineRow) label() string {
-	if r.Name != "" {
-		return r.Name
-	}
-	return r.ID
-}
-
-func (r EngineRow) modelLabel(id string) string {
-	for _, m := range r.Models {
-		if m.ID == id && m.Label != "" {
-			return m.Label
+func (m *Model) engineOptions() []kit.EngineOption {
+	var out []kit.EngineOption
+	for _, e := range m.Engines.Get() {
+		name := e.Name
+		if name == "" {
+			name = e.ID
 		}
+		out = append(out, kit.EngineOption{
+			ID: e.ID, Name: name, Icon: e.mark, Models: e.Models, Efforts: e.EffortLevels,
+			NoModel: e.AcceptsModel != nil && !*e.AcceptsModel,
+		})
 	}
-	return id
+	return out
 }
 
-func (m *Model) engineLabel(id string) string {
-	row, ok := m.engineRow(id)
-	if !ok {
-		return i18n.Peek("kanban.engineDefault")
-	}
-	pins := m.pinsFor(id)
-	parts := []string{row.label()}
-	if pins.Model != "" {
-		parts = append(parts, row.modelLabel(pins.Model))
-	}
-	if pins.Effort != "" {
-		parts = append(parts, pins.Effort)
-	}
-	return strings.Join(parts, " · ")
-}
-
-func (m *Model) engineMenu(menu *ui.Menu) {
-	chosen := m.FormEngine.Peek()
-	for _, e := range m.Engines.Peek() {
-		menu.Item(e.label()).Checked(e.ID == chosen).OnClick(func() {
-			m.FormEngine.Set(e.ID)
-			m.ClearComposerErr()
-		})
-	}
-	row, ok := m.engineRow(chosen)
-	if !ok {
-		return
-	}
-	pins := m.pinsFor(chosen)
-	plain := i18n.Peek("kanban.pick.default")
-	models := len(row.Models) > 0 && (row.AcceptsModel == nil || *row.AcceptsModel)
-	if models || len(row.EffortLevels) > 0 {
-		menu.Separator()
-	}
-	if models {
-		menu.Submenu(i18n.Peek("kanban.pick.model"), func(sub *ui.Menu) {
-			item := func(id, label string) {
-				sub.Item(label).Checked(pins.Model == id).OnClick(func() { m.pick(chosen, enginePins{Model: id, Effort: pins.Effort}) })
-			}
-			item("", plain)
-			for _, model := range row.Models {
-				item(model.ID, row.modelLabel(model.ID))
-			}
-		})
-	}
-	if len(row.EffortLevels) > 0 {
-		menu.Submenu(i18n.Peek("kanban.pick.effort"), func(sub *ui.Menu) {
-			for _, level := range append([]string{""}, row.EffortLevels...) {
-				label := level
-				if label == "" {
-					label = plain
-				}
-				sub.Item(label).Checked(pins.Effort == level).OnClick(func() { m.pick(chosen, enginePins{Model: pins.Model, Effort: level}) })
-			}
-		})
-	}
+func (m *Model) enginePicker(app *state.App) {
+	kit.EngineMenu(app, kit.EngineMenuProps{
+		Key: "kanban-form-engine", Engines: m.engineOptions,
+		Value: func() kit.EnginePick {
+			id := m.FormEngine.Get()
+			m.Picked.Get()
+			pins := m.pinsFor(id)
+			return kit.EnginePick{Engine: id, Model: pins.Model, Effort: pins.Effort}
+		},
+		Remembered: func(id string) (string, string) {
+			pins := m.pinsFor(id)
+			return pins.Model, pins.Effort
+		},
+		OnPick: func(p kit.EnginePick) {
+			m.FormEngine.Set(p.Engine)
+			m.pick(p.Engine, enginePins{Model: p.Model, Effort: p.Effort})
+		},
+	})
 }
