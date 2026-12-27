@@ -25,6 +25,7 @@ type RichView struct {
 	OnNote   func()
 	OnQuote  func()
 	OnCopied func(msg string)
+	OnPath   func(link string)
 	Noted    func() []string // passages that carry a note
 
 	last    string
@@ -66,7 +67,9 @@ func (v *RichView) load(src string) {
 		v.RT = richtext.NewDocument(text)
 		v.RT.SetSelection(0, 0)
 	} else {
+		a, c := v.RT.Selection()
 		v.RT.SetText(text)
+		v.RT.SetSelection(min(a, text.Len()), min(c, text.Len()))
 	}
 	v.version = v.RT.Version()
 }
@@ -175,6 +178,9 @@ func (v *RichView) step(by int) {
 }
 
 func (v *RichView) closeFind() {
+	if hits, at := v.hits(), v.find.at.Peek(); at >= 0 && at < len(hits) {
+		v.RT.SetSelection(hits[at], hits[at]+len([]rune(v.find.query.Peek())))
+	}
 	v.find.open.Set(false)
 	v.find.spans.Set(v.find.spans.Peek() + 1)
 }
