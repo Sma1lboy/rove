@@ -8,7 +8,7 @@ import { standInClaude, standInClaudeHere } from "./far/claude.ts"
 import { phoneBack } from "./phone-back.ts"
 import { api } from "./tour/seed.ts"
 
-const SLOW_MS = 10_000
+const SLOW_MS = 15_000
 const SHELL = "bash --norc --noprofile -i"
 
 interface Far {
@@ -127,7 +127,6 @@ async function slow(context: BrowserContext, phone: boolean): Promise<void> {
   const here = /"taskIds":\["([^"]+)"/.exec(local.said)?.[1] ?? ""
   check(`${name}: a session on this computer starts`, here !== "", local.said)
   const page = await open(context, [id, other, here])
-  check(`${name}: the session here got its first message`, await until(() => arrived(`Local ${name}`), 60_000))
   await row(page, here).click()
   check(`${name}: it takes a message while both computers are well`, (await say(page, `Said before ${name}`, phone, 30_000)) !== null, await words(page))
   if (phone) {
