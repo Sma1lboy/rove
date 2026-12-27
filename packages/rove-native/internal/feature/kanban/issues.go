@@ -142,6 +142,13 @@ func rowList(app *state.App, rows func()) {
 			}
 			return 1
 		}),
+		s.Blur(func() float32 {
+			m := issuesModelFor(app)
+			if m.Stale.Get() && m.Source.Get() == "issues" {
+				return 1.5
+			}
+			return 0
+		}),
 	).Children(rows)
 }
 

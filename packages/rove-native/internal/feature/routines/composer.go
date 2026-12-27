@@ -35,8 +35,8 @@ func composerDialog(app *state.App, m *Model) {
 			}
 			return i18n.T("routines.editRoutine")
 		}).Style(
-			s.Width(620), s.MaxWidth(s.Percent(94)), s.Height(660), s.MaxHeight(s.Percent(90)),
-			s.Padding(18, 20), s.Gap(12), s.Radius(12),
+			s.Width(620), s.MaxWidth(s.Percent(94)), s.Height(s.Percent(76)),
+			s.Padding(24), s.Gap(16), s.Radius(12),
 			s.Background(func() s.Color { return app.Palette.Get().Sidebar }),
 			s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
 		)

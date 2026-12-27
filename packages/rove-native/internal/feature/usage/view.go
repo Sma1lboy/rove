@@ -44,7 +44,7 @@ func View(app *state.App, reg *feature.Registry) {
 				ui.Column().Style(s.Grow(1), s.MinWidth(0), s.MaxWidth(pageWidth)).Children(func() {
 					usageHeader(app, m)
 					ui.Column().Style(
-						s.Font(theme.MonoFont), s.FontSize(kit.Type(app).Meta), s.LineHeight(1.5),
+						s.Font(theme.JetBrainsMonoFamily+", Menlo, monospace"), s.FontSize(kit.Type(app).Meta), s.LineHeight(1.5),
 						s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 					).Children(func() {
 						if m.Tab.Get() == "stats" {
