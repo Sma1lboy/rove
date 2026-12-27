@@ -157,7 +157,7 @@ func (s *session) snapshotPlan() plan {
 		sandboxRepo = toClones[0]
 	}
 	p := plan{
-		prompt:            s.prompt.Peek(),
+		prompt:            linkbadge.Expand(s.prompt.Peek()),
 		attachments:       slicesClone(s.attachments.Peek()),
 		repos:             repos,
 		toClones:          toClones,
