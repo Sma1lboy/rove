@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { forwardParams, takeMachineFlag } from "@sma1lboy/rove-api/cli/api/runtime/forward-cli.ts"
+import { forwardParams, retryOnMachine, takeMachineFlag } from "@sma1lboy/rove-api/cli/api/runtime/forward-cli.ts"
 import { parseFlags } from "@sma1lboy/rove-api/cli/api/verbs/flags.ts"
 import { findVerb } from "@sma1lboy/rove-api/cli/api/verbs/verbs.ts"
 import { afterEach, describe, expect, it } from "vitest"
@@ -25,6 +25,17 @@ describe("rove api --machine", () => {
     expect(() => takeMachineFlag(["--machine"])).toThrow(/--machine requires a value/)
     expect(() => takeMachineFlag(["--machine", "--pretty"])).toThrow(/--machine requires a value/)
     expect(() => takeMachineFlag(["--machine="])).toThrow(/--machine requires a value/)
+  })
+
+  it("keeps a refused call's retry on the machine that refused it", () => {
+    const data = { engine: "codex", nextCommandArgs: ["api", "add", "--command=claude"] }
+    expect(retryOnMachine(data, "narwhal")).toEqual({
+      engine: "codex",
+      nextCommandArgs: ["api", "add", "--command=claude", "--machine", "narwhal"],
+    })
+    expect(retryOnMachine({ nextCommandArgs: ["daemon", "status"] }, "narwhal")).toEqual({
+      nextCommandArgs: ["daemon", "status"],
+    })
   })
 
   it("preserves repeatable flags as string arrays when forwarding", () => {

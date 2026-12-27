@@ -3,7 +3,7 @@ name: rove
 description: Use when controlling Rove tasks, parallel coding attempts, hosted agent sessions, task lifecycle, or the daemon-owned issue tracker from a shell. Also use inside a Rove session ($ROVE_TASK_ID set) whenever opening, previewing, inspecting, or verifying a localhost dev server, web page, dashboard, or UI change — prefer Rove's side-panel Browser (`rove api web` in Desktop or `rove api panel-show --view browser` in Web) so the user can watch live and hand off logins or markup. Also use when asked to build or change a Rove mod (模组): actions, events, panes, settings, a native panel, built in one turn from a one-line request. Also use to make the user a page or board that keeps data (空间, 看板): a space. Also use to run agents in a scripted order (workflow, 工作流). Also use when asked to change how Rove looks (外观, 主题, a theme): write the theme and switch Rove to it in the same turn. Also the ONLY channel for messaging another agent session on this machine — `rove api send`, never a peer/MCP side channel.
 ---
 
-<!-- rove-skill-version: 238 — bump in lockstep with ROVE_SKILL_VERSION (src/lib/skill-install.ts). -->
+<!-- rove-skill-version: 239 — bump in lockstep with ROVE_SKILL_VERSION (src/lib/skill-install.ts). -->
 
 # Rove shell control
 
@@ -55,7 +55,7 @@ Take the first row that fits:
 | a request for another repo: "ask the X project" | `rove api send --repo <path> --prompt "…"` |
 | names a tab: "tell the agent in tab 3" | `rove api send --task-id <id> --tab tab-3 --prompt "…"` |
 | a location: "in this workspace/worktree", "on this branch", "here" | `rove api add --no-worktree --prompt "…"` |
-| an engine for the same files: "let codex take over here" | `rove api add --no-worktree --command codex --prompt "…"` |
+| an engine for the same files: "let codex take over here" | `rove api add --no-worktree --command codex --model <model> --prompt "…"` |
 | **anything else** | `rove api add --repo "$PWD" --prompt "…"` |
 
 "This repo" and "this project" name the repo, so they are not a location.
@@ -73,7 +73,7 @@ Take the first row that fits:
 ### The verbs you use every turn
 
 ```text
-add          --repo(REQ) --prompt|--prompt-file --title --command --count --agents --no-worktree --no-parent
+add          --repo(REQ) --prompt|--prompt-file --title --command --model --count --agents --no-worktree --no-parent
 send         --prompt|--prompt-file(REQ) --task-id --tab --plain --expect-report --if-runnable
 get-task     --task-id(REQ)
 list         --fields <keys> --repo --status --activity
@@ -82,7 +82,8 @@ collect      --group <groupId> | --task-ids <csv> | --repo
 ```
 
 ```bash
-rove api add --repo "$PWD" --title "focused title" --prompt "<complete scoped instruction>"
+rove api add --repo "$PWD" --title "focused title" --command <engine> --model <model> \
+  --prompt "<complete scoped instruction>"
 rove api send --task-id <id> --prompt-file - <<'EOF'
 <turn — backticks, $vars, quotes, multi-line, all verbatim>
 EOF
@@ -100,8 +101,11 @@ rove api collect --group <groupId>  # from `add --count`
   `--tab tab-N` inside a dispatched task reaches tab-N of the dispatcher's task, not yours.
 - `.running`, `alive` and `engineAlive` can be `null`: "could not look", not "not running".
   Never act on `null` as if it were `false`; deleting on it can destroy live work.
-- Omit `--command` and any model flag to use the user's defaults. Pin a model only when the user
-  named one this turn, and pass their string verbatim.
+- **Every `add` that starts a session names both `--command <engine>` and `--model <model>`**, also the short forms in
+  the table above. Look both up in `rove api engine-list`. "With opus" names a model only: find
+  the engine that lists it (`--command claude --model opus`), and pass the user's string verbatim.
+  They named neither? Follow their standing rules, else pick for the job from that list. Leave
+  `--model` out only when the engine lists none. Then check `.engine` and `.warnings` in the reply.
 - To send a file, give its absolute path.
 
 Do not guess other flags. `rove api schema` lists every verb in one line each,

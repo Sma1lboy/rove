@@ -3,10 +3,15 @@ import {
   GENERIC_PROTOCOL,
   describePreset,
   listEnginePresets,
+  protocolSpec,
   resolveCommandProtocol,
   sessionProtocol,
 } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
-import { engineSpec, vendorsWithEffortLevels } from "@sma1lboy/rove-core/engine/core/engine-spec.ts"
+import {
+  engineSpec,
+  identifiableEngineIds,
+  vendorsWithEffortLevels,
+} from "@sma1lboy/rove-core/engine/core/engine-spec.ts"
 import type { EngineModel } from "@sma1lboy/rove-core/engine/core/registry.ts"
 import { installedEngineIds, resetAvailableVendorsCache } from "@sma1lboy/rove-core/engine/routing/account-detect.ts"
 import { detectEngineStatus } from "@sma1lboy/rove-core/engine/routing/engine-status.ts"
@@ -19,6 +24,7 @@ import {
 } from "@sma1lboy/rove-core/engine/routing/profiles.ts"
 import { type VendorId, coerceVendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import type { VerbArgs } from "../../verbs/flags.ts"
 import { ApiError, type VerbSpec } from "../../verbs/types.ts"
 
 async function listAllEnginePresets() {
@@ -139,6 +145,21 @@ export function assertEngineAcceptsModel(engine: VendorId, model: string, recove
     hint: "Only engines that declare a model flag accept one; `engine-list` shows `models` per engine.",
     nextCommandArgs: [...recover],
   })
+}
+
+export function assertDefaultEngineRunsModel(args: VerbArgs, engine: VendorId, flag: "command" | "vendor" | "engine") {
+  const model = args.str("model")?.trim()
+  if (!model || !protocolSpec(engine).foreignModel?.(model)) return
+  const owner = identifiableEngineIds().find((id) => engineSpec(id).foreignModel?.(model) === false)
+  throw new ApiError(
+    `--model ${JSON.stringify(model)} belongs to another engine, and with no --${flag} this would start the default engine, ${engine}; nothing was started or saved`,
+    "BAD_MODEL",
+    {
+      engine,
+      hint: `Name the engine together with the model. Pass --${flag} ${engine} only when your ${engine} really serves ${JSON.stringify(model)}.`,
+      nextCommandArgs: owner ? args.retryWith(flag, owner) : ["api", "engine-list"],
+    },
+  )
 }
 
 export function assertEngineAcceptsProfile(engine: VendorId, profileName: string, recover: readonly string[]): string {

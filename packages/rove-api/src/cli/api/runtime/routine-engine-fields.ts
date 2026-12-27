@@ -3,6 +3,7 @@ import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { Automation } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 import { daemonOf } from "../handlers/handler-helpers.ts"
 import {
+  assertDefaultEngineRunsModel,
   assertEngineAcceptsEffort,
   assertEngineAcceptsModel,
   taskEngine,
@@ -29,6 +30,7 @@ async function pinnedEngine(
   effort?: string,
 ): Promise<VendorId> {
   const engine = await routineRunEngine(ctx, repo, vendor)
+  if (!vendor) assertDefaultEngineRunsModel(ctx.args, engine, "vendor")
   const protocol = taskEngine({ vendor: engine })
   if (model) assertEngineAcceptsModel(protocol, model, RECOVER)
   if (effort) assertEngineAcceptsEffort(protocol, effort, RECOVER)

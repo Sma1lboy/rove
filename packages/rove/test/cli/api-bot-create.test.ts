@@ -72,6 +72,14 @@ it("one call gives the bot its whole SOUL.md, model and face, and the first mess
   })
 })
 
+it("bot-create refuses another engine's model when --engine is left out", async () => {
+  await expect(invokeVerb("bot-create", ["--name", "Scout", "--model", "gpt-5.5"], { client })).rejects.toMatchObject({
+    code: "BAD_MODEL",
+    data: { nextCommandArgs: ["api", "bot-create", "--name=Scout", "--model=gpt-5.5", "--engine=codex"] },
+  })
+  expect(getBot("scout")).toBeNull()
+})
+
 it("a bot makes another bot only with a gate the owner answered `create` in the app, once per gate", async () => {
   createBot({ name: "Maker", cli: "rove" })
   updateBot("maker", { taskId: "T-MAKER" })

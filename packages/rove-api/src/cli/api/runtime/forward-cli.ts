@@ -34,6 +34,11 @@ export function takeMachineFlag(argv: readonly string[]): { machine?: string; re
   return { machine, rest }
 }
 
+export function retryOnMachine(data: Record<string, unknown>, alias: string): Record<string, unknown> {
+  const next = data.nextCommandArgs
+  return Array.isArray(next) && next[0] === "api" ? { ...data, nextCommandArgs: [...next, "--machine", alias] } : data
+}
+
 export function flagsToApiParams(verb: VerbSpec, flags: Flags): ApiParams {
   const repeatable = new Set(verb.flags.filter((f) => f.repeatable).map((f) => f.name))
   const out: Record<string, string | string[]> = {}
