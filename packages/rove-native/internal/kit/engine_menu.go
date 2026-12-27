@@ -115,6 +115,8 @@ type engineMenuState struct {
 	query  *ui.Signal[string]
 	typing *ui.Signal[bool]
 	cursor *ui.Signal[int]
+	// back, when set, is a menu that keeps its own first level.
+	back func()
 }
 
 func (m *engineMenuState) engine(id string) (EngineOption, bool) {
@@ -135,6 +137,14 @@ func (m *engineMenuState) show(view string) {
 
 func (m *engineMenuState) pick(next EnginePick) {
 	m.p.OnPick(next)
+	m.leave()
+}
+
+func (m *engineMenuState) leave() {
+	if m.back != nil {
+		m.back()
+		return
+	}
 	m.show("")
 }
 
@@ -244,10 +254,22 @@ func (m *engineMenuState) rows() []engineRow {
 	return rows
 }
 
+func newEngineMenu(p EngineMenuProps, view string) *engineMenuState {
+	return &engineMenuState{p: p, view: ui.NewSignal(view), query: ui.NewSignal(""), typing: ui.NewSignal(false), cursor: ui.NewSignal(0)}
+}
+
+// EngineList draws the "model" or "effort" list of Value's engine, for a menu
+// with a first level of its own. back leaves the list, also after a pick.
+func EngineList(app *state.App, p EngineMenuProps, view string, back func()) {
+	m := newEngineMenu(p, view)
+	m.back = back
+	m.body(app)
+}
+
 // EngineMenu is the composer's engine, model and effort menu: a chip that
 // names the pick and opens the three lists. It returns the chip.
 func EngineMenu(app *state.App, p EngineMenuProps) ui.Element {
-	m := &engineMenuState{p: p, view: ui.NewSignal(""), query: ui.NewSignal(""), typing: ui.NewSignal(false), cursor: ui.NewSignal(0)}
+	m := newEngineMenu(p, "")
 	open := ui.NewSignal(false)
 	sz := Type(app)
 	ink := func() s.Color { return app.Palette.Get().Ink }
@@ -298,13 +320,17 @@ func (m *engineMenuState) panel(app *state.App, panel ui.Element) {
 		s.Padding(8, 12, 4, 12), s.FontSize(sz.Meta), s.FontWeight(s.Medium),
 		s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 	)
+	m.body(app)
+}
+
+func (m *engineMenuState) body(app *state.App) {
 	searching := func() bool {
 		e, _ := m.engine(m.p.Value().Engine)
 		return m.view.Get() == "model" && m.searches(e)
 	}
 	ui.DynamicOn(m.view.Get, func(view string) {
 		if view != "" {
-			Link(app, m.p.Key+"-back", func() string { return i18n.T("kit.back") }, func() { m.show("") }, Ink)
+			Link(app, m.p.Key+"-back", func() string { return i18n.T("kit.back") }, m.leave, Ink)
 		}
 	})
 	ui.DynamicOn(searching, func(on bool) {
@@ -315,6 +341,10 @@ func (m *engineMenuState) panel(app *state.App, panel ui.Element) {
 		input.OnTextKey(func(k ui.TextKey) bool {
 			if input.Composing() {
 				return false
+			}
+			if k.Key == ui.KeyEscape && m.back != nil {
+				m.back()
+				return true
 			}
 			rows := m.rows()
 			n := len(rows)
@@ -338,7 +368,12 @@ func (m *engineMenuState) panel(app *state.App, panel ui.Element) {
 			return true
 		})
 		input.OnChange(func() { m.cursor.Set(0) })
-		input.Placeholder(func() string { return i18n.T("kit.searchModel") }).
+		input.Placeholder(func() string {
+			if e, _ := m.engine(m.p.Value().Engine); len(e.Models) == 0 {
+				return i18n.T("kit.typeModel")
+			}
+			return i18n.T("kit.searchModel")
+		}).
 			Style(s.Width(s.Fill), s.Height(30), s.Radius(8)).Key(m.p.Key + "-model-search").Focus()
 	})
 	ui.ScrollView().Style(s.Width(s.Fill), s.MaxHeight(320)).Children(func() {

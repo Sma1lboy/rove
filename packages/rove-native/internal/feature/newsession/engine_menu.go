@@ -16,8 +16,6 @@ import (
 func engineMenu(app *state.App, ns *session, close func()) {
 	viewEngine := ui.NewSignal("")
 	viewPart := ui.NewSignal("")
-	modelQuery := ui.NewSignal("")
-	typing := ui.NewSignal(false)
 
 	up := func() {
 		_, _, _, _, _, compareOn, _ := engineMenuContext(ns)
@@ -27,31 +25,51 @@ func engineMenu(app *state.App, ns *session, close func()) {
 		}
 		viewEngine.Set("")
 		viewPart.Set("")
-		typing.Set(false)
 	}
 
 	ui.Show(func() bool { return viewEngine.Get() == "" }, func() {
 		engineRootMenu(app, ns, close, func(id, part string) {
 			viewEngine.Set(id)
 			viewPart.Set(part)
-			modelQuery.Set("")
-			typing.Set(false)
 		})
 	}, func() {
 		ui.Show(func() bool { return viewPart.Get() == "model" }, func() {
-			modelMenu(app, ns, viewEngine.Peek(), modelQuery, typing, up)
+			engineList(app, ns, viewEngine.Peek(), "model", up)
 		}, func() {
 			ui.Show(func() bool { return viewPart.Get() == "effort" }, func() {
-				effortMenu(app, ns, viewEngine.Peek(), up)
+				engineList(app, ns, viewEngine.Peek(), "effort", up)
 			}, func() {
 				engineSettingsMenu(app, ns, viewEngine.Peek(), up, func(part string) {
 					viewPart.Set(part)
-					modelQuery.Set("")
-					typing.Set(false)
 				})
 			})
 		})
 	})
+}
+
+// engineList is kit's model or effort list on one engine's remembered set.
+func engineList(app *state.App, ns *session, id, view string, back func()) {
+	kit.EngineList(app, kit.EngineMenuProps{
+		Key: "newsession",
+		Engines: func() []kit.EngineOption {
+			rows, _, _, _, _, _, _ := engineMenuContext(ns)
+			e := findEngine(rows, id)
+			if e == nil {
+				return nil
+			}
+			return []kit.EngineOption{{ID: e.ID, Name: e.Name, Models: e.Models, Efforts: e.EffortLevels}}
+		},
+		Value: func() kit.EnginePick {
+			set := ns.engineSetOf(id)
+			return kit.EnginePick{Engine: id, Model: set.Model, Effort: set.Effort}
+		},
+		OnPick: func(pick kit.EnginePick) {
+			ns.updateEngineSet(id, func(set engineSet) engineSet {
+				set.Model, set.Effort = pick.Model, pick.Effort
+				return set
+			})
+		},
+	}, view, back)
 }
 
 func engineRootMenu(app *state.App, ns *session, close func(), openSettings func(id, part string)) {
