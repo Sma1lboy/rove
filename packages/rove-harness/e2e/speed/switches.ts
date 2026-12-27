@@ -2,6 +2,7 @@ import { mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import type { Page } from "@playwright/test"
 import { engine } from "../browser.ts"
+import { BROWSER_CRASHED, dumpingNow, saidWhy, shut } from "../crash/why-stuck.ts"
 import { matching, step } from "../steps.ts"
 import { openWebSite } from "../web-site.ts"
 import { type Seen, type Timing, settle, table, timed, watched } from "./timing.ts"
@@ -16,13 +17,16 @@ const failed: string[] = []
 type Each = Parameters<typeof timed>[3]
 async function measure(page: Page, name: string, each: Each): Promise<void> {
   step()
+  const dumping = dumpingNow()
   try {
     const took = await timed(page, name, ROUNDS, each)
     rows.push(took)
     console.log(table([took]).split("\n")[1])
   } catch (err) {
-    failed.push(`${name}: ${String(err).split("\n")[0]}`)
-    console.log(`✗ ${name} never showed: ${String(err).split("\n")[0]}`)
+    const why = await saidWhy(err, page.context().browser(), dumping)
+    failed.push(`${name}: ${why}`)
+    console.log(`✗ ${name} never showed: ${why}`)
+    if (why.startsWith(BROWSER_CRASHED)) process.exit(1)
     await page.keyboard.press("Escape").catch(() => {})
   }
 }
@@ -237,9 +241,8 @@ async function desktop(origin: string): Promise<void> {
     })
     console.log(`desktop: scroll a 200-turn chat up, per frame: ${JSON.stringify(scrolled)}`)
     if (!scrolled) failed.push("the long chat has no scrolling box")
-    await context.close()
   } finally {
-    await browser.close()
+    await shut(browser)
   }
 }
 
@@ -272,9 +275,8 @@ async function phone(origin: string): Promise<void> {
       act: () => back.tap(),
       seen: { sel: '[data-row="T-LAND"]' },
     }))
-    await context.close()
   } finally {
-    await browser.close()
+    await shut(browser)
   }
 }
 
@@ -295,3 +297,4 @@ if (failed.length) {
   console.error(`\n${failed.length} never showed:\n${failed.join("\n")}`)
   process.exit(1)
 }
+process.exit(0)

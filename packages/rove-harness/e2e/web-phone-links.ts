@@ -2,6 +2,7 @@ import { chmod, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { type Browser, type BrowserContextOptions, type Page, chromium, webkit } from "@playwright/test"
+import { dumpingNow, saidWhy } from "./crash/why-stuck.ts"
 import { PREFIX, claim, release, sweepStale } from "./away/cleanup.ts"
 import { localRelay, localWorker } from "./away/relay.ts"
 import { httpsFront } from "./preview-origin/https-front.ts"
@@ -76,6 +77,8 @@ async function enter(look: BrowserContextOptions, url: string, task: string) {
 }
 
 async function print(page: Page): Promise<void> {
+  await page.evaluate(() => document.fonts.load('13px "JetBrains Mono"').then(() => {}))
+  await page.waitForTimeout(500)
   await writeFile(size, "")
   await terminal(page).click()
   await page.keyboard.type(script)
@@ -91,7 +94,7 @@ async function press(page: Page, link: string, phone: boolean): Promise<void> {
   const [x, y] = [box.x + 60, box.y + ((LINKS.indexOf(link) * 2 + 0.5) * box.height) / rows]
   if (phone) return page.touchscreen.tap(x, y)
   await page.mouse.move(x, y)
-  await page.waitForTimeout(400)
+  await until(() => page.evaluate(([x, y]) => getComputedStyle(document.elementFromPoint(x as number, y as number) ?? document.body).cursor === "pointer", [x, y]), 10_000)
   await page.mouse.click(x, y)
 }
 
@@ -126,6 +129,7 @@ async function phone(where: string, url: string, task: string, opens: boolean): 
     const told = await until(() => anywhere(page, words), 30_000)
     check(`${where}: ${what}`, told && left.length === 0, { left, shown: (await inRove(page).innerText().catch(() => "nothing")).slice(0, 200) })
     await shoot(page, `${where}-390-${shot}`)
+    if (!told) return console.log(`  the tap on ${link.replace(/:\d+/, "")} did nothing, so there is nothing to go back from`)
     await comesBack(what)
   }
   if (opens) {
@@ -159,10 +163,11 @@ async function wide(where: string, url: string, task: string): Promise<void> {
 }
 
 async function attempt(what: string, run: () => Promise<void>): Promise<void> {
+  const dumping = dumpingNow()
   try {
     await run()
   } catch (err) {
-    check(`${what}: finished`, false, (err as Error).message.split("\n").slice(0, 3))
+    check(`${what}: finished: ${await saidWhy(err, browser, dumping)}`, false)
     for (const page of browser?.contexts().flatMap((context) => context.pages()) ?? []) await shoot(page, `failed-${what.replace(/\W+/g, "-")}`).catch(() => {})
   }
   for (const context of browser?.contexts() ?? []) await context.close()

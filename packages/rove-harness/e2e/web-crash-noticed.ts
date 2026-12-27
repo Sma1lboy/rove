@@ -1,5 +1,5 @@
 import { type Browser, type Page, chromium, webkit } from "@playwright/test"
-import { BROWSER_CRASHED, PAGE_FROZEN, dumpingNow, killedOnPurpose, pageProcesses, whyStuck } from "./crash/why-stuck.ts"
+import { BROWSER_CRASHED, PAGE_FROZEN, dumpingNow, killedOnPurpose, pageProcesses, tellCrashes, whyStuck } from "./crash/why-stuck.ts"
 import { step } from "./steps.ts"
 
 const ENGINE = process.env.ROVE_WALK_BROWSER === "webkit" ? webkit : chromium
@@ -26,13 +26,21 @@ function expect(what: string, said: string | null, wanted: string | null): void 
   if (!ok) failures.push(what)
 }
 
-const browser = await ENGINE.launch()
+const told: string[] = []
+const log = console.log
+console.log = (...said: unknown[]) => {
+  told.push(said.join(" "))
+  log(...said)
+}
+const browser = tellCrashes(await ENGINE.launch())
 try {
   const crashed = await opened(browser)
   const before = dumpingNow()
   for (const pid of pageProcesses()) process.kill(pid, "SIGILL")
   await pressMissing(crashed)
   expect("a page whose process crashed", await whyStuck([crashed], before), BROWSER_CRASHED)
+  for (let i = 0; i < 60 && !told.some((line) => line.includes(`a page on screen: ${BROWSER_CRASHED}`)); i++) await Bun.sleep(500)
+  expect("and the log says so by itself", told.find((line) => line.includes("a page on screen"))?.split("screen: ")[1] ?? null, BROWSER_CRASHED)
 
   const well = await opened(browser)
   await pressMissing(well)

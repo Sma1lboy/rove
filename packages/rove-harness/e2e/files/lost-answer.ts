@@ -25,21 +25,22 @@ const KINDS: readonly Kind[] = [
   { name: "GB18030 and CRLF", start: "", words: "\xb3\xc7\xca\xd0", end: "\r\n", pick: "GBK / GB18030" },
 ]
 
+const TYPED_SINCE = " two"
 const draftKept = (page: Page) =>
-  page.evaluate(async () => {
+  page.evaluate(async (more) => {
     const db = await new Promise<IDBDatabase>((done, fail) => {
       const open = indexedDB.open("rove.web.longDrafts")
       open.onsuccess = () => done(open.result)
       open.onerror = () => fail(open.error)
     })
-    const heads = await new Promise<{ sent?: unknown }[]>((done, fail) => {
+    const heads = await new Promise<{ chars: number; sent?: { chars: number } }[]>((done, fail) => {
       const all = db.transaction("heads").objectStore("heads").getAll()
       all.onsuccess = () => done(all.result)
       all.onerror = () => fail(all.error)
     })
     db.close()
-    return heads.some(({ sent }) => sent !== undefined)
-  })
+    return heads.some(({ chars, sent }) => sent !== undefined && chars === sent.chars + more)
+  }, TYPED_SINCE.length)
 
 async function typedAfterLostAnswer({ browser, at, check }: Edge, file: (name: string, text: string) => Promise<string>, kind: Kind, id: string) {
   const path = await file(`lost-${id}.txt`, "soon")
@@ -53,7 +54,7 @@ async function typedAfterLostAnswer({ browser, at, check }: Edge, file: (name: s
   const saved = `${before}!`
   check(`${kind.name}: the save reaches the disk`, await until(async () => (await bytes(path)) === saved, 40_000))
   check(`${kind.name}: and its answer is lost`, await until(() => dropped() === 1), dropped())
-  await editor.type(" two", "Home")
+  await editor.type(TYPED_SINCE, "Home")
   check(`${kind.name}: text typed since is not on disk`, (await bytes(path)) === saved)
   check(`${kind.name}: but is kept in the browser`, await until(() => draftKept(editor.page), 20_000))
   editor.loseSaveAnswers(false)

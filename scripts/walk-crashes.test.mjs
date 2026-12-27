@@ -74,6 +74,8 @@ const anonymous = "✗ open: THE BROWSER CRASHED; the step said: Error: screensh
 test("only the three functions in a row, in WebKit's library, are the known crash", () => {
   assert.equal(isKnownCrash(compositor("7").text), true)
   assert.equal(isKnownCrash(other("7").text), false)
+  assert.equal(isKnownCrash("#0 libWPEWebKit-2.0.so.1.10.2+0x5eb7bda"), true)
+  assert.equal(isKnownCrash("#0 libWPEWebKit-2.0.so.1.10.2+0x5eb7bdb"), false)
   assert.equal(isKnownCrash(`#0 ${WPE}+0x2ec0c90\n#1 ${WPE}+0x2ec3afc\n#2 ${WPE}+0x2ec2c8f`), false)
   assert.equal(isKnownCrash("#0 a.so+0x2ec0c90\n#1 a.so+0x2ec2c8f\n#2 a.so+0x2ec3afc"), false)
 })
@@ -91,6 +93,22 @@ test("a walk runs again only when the known crash explains every failed step", (
   assert.equal(ask(named("7"), [compositor("7")], { bare: 1 }), false)
   assert.equal(ask(named("7"), [compositor("7")], { off: true }), false)
   assert.equal(ask(named("7"), [compositor("7")], { browsers: ["webkit-2312"] }), false)
+})
+
+test("a named crash in the graphics driver during a step runs the walk again; one while a page closes does not", () => {
+  const driver = (tail) => ({
+    pid: "7",
+    text: `WPEWebProcess 7\n#0 libgallium-26.2.4.so+0x929252\n#1 ${WPE}+0x5f84135${tail}`,
+  })
+  const ask = (log, stacks) => onlyKnownCrash({ log, stacks, bare: 0, off: false, browsers: ["webkit-2311"] })
+  assert.equal(ask(named("7"), [driver("")]), true)
+  assert.equal(ask(named("7"), [driver("\n#2 libc.so.6+0x4a9de exit")]), false)
+  assert.equal(ask("✗ list: tap: Timeout 6000ms exceeded.", [driver("")]), false)
+  const first = { state: "red", said: "failed (1)", stacks: [driver("")] }
+  assert.deepEqual(afterRerun(first, { state: "ok", said: "ok", stacks: [driver("")] }), {
+    red: false,
+    text: "a crash in the graphics driver; run once more: ok",
+  })
 })
 
 test("a crash that names no process is the last one before it was seen", () => {
