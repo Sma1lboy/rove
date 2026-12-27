@@ -139,7 +139,10 @@ function mouseHeld() {
     released: async () => {
       while (held) await new Promise((done) => setTimeout(done, RELEASED_MS))
     },
-    stop: () => off.abort(),
+    stop: () => {
+      held = false
+      off.abort()
+    },
   }
 }
 
