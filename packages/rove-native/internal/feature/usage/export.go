@@ -58,7 +58,7 @@ func AccountName(r AccountView, masked bool) string { return accountName(r, mask
 func AccountTags(r AccountView) string { return accountTags(r, false) }
 
 func Track(app *state.App, win WindowView, height float32) ui.Element {
-	return usageTrack(app, win, height)
+	return usageTrack(app, win).Style(s.Height(height))
 }
 
 // ToneColor is the colour of a percent figure in the given tone.
