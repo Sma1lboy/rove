@@ -1,0 +1,332 @@
+package newsession
+
+import (
+	"context"
+	"encoding/base64"
+	"fmt"
+	"os"
+	"path/filepath"
+	"rove-native/internal/feature/composer"
+	"strings"
+	"time"
+
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+
+	"rove-native/internal/attach"
+	"rove-native/internal/i18n"
+	"rove-native/internal/state"
+)
+
+func attachmentsArea(app *state.App, ns *session) {
+	ui.Show(func() bool {
+		return len(ns.pending.Get()) > 0 || len(ns.attachments.Get()) > 0
+	}, func() {
+		ui.Row().Style(
+			s.Width(s.Fill), s.Padding(2, 2, 6, 2), s.Gap(8), s.Align(s.Center), s.Wrap(true),
+		).Children(func() {
+			ui.For(ns.attachments, func(a attachment) string { return a.ID }, func(a attachment) {
+				attachmentCard(app, ns, a)
+			})
+			ui.For(ns.pending, func(p pendingAttachment) string { return p.Key }, func(p pendingAttachment) {
+				pendingCard(app, ns, p)
+			})
+		})
+	}, func() {})
+}
+
+func attachButton(app *state.App, ns *session) ui.Element {
+	btn := iconAction(app, "newsession-attach", "paperclip",
+		func() string { return i18n.T("newsession.attach") }, func() {
+			if ns.busyFlag {
+				return
+			}
+			go func() {
+				paths, err := ns.pickFiles()
+				if err != nil {
+					ns.dispatch(func() {
+						ns.clearError()
+						ns.errMsg.Set(i18n.T("newsession.pickFilesFailed") + ": " + startErrorText(err))
+					})
+					return
+				}
+				if len(paths) > 0 {
+					ns.dispatch(func() { ns.attachPaths(paths) })
+				}
+			}()
+		})
+	btn.Tooltip(func() string { return i18n.T("newsession.attachHint") })
+	btn.Disabled(func() bool { return ns.busy.Get() })
+	btn.Style(s.Width(28), s.Height(28))
+	return btn
+}
+
+func pendingCard(app *state.App, ns *session, p pendingAttachment) {
+	ui.Box().Key("newsession-pending:"+p.Key).Label(p.Name).
+		Tooltip(func() string { return p.Name + " · " + i18n.T("newsession.uploading") }).
+		Style(s.Width(56), s.Height(56), s.Opacity(0.5)).Children(func() {
+		if p.Thumb != nil {
+			bm := p.Thumb
+			composer.ImageFace(func() ui.ImageSource { return bm }, app)
+		} else {
+			composer.FileFace(app, p.Name)
+		}
+	})
+}
+
+func attachmentCard(app *state.App, ns *session, a attachment) {
+	if a.Kind == "image" {
+		ns.ensureThumb(a.Path)
+	}
+	hovered := ui.NewSignal(false)
+	focused := ui.NewSignal(false)
+	ui.Box().Key("newsession-attachment:"+a.ID).
+		Tooltip(a.Name).
+		OnHover(hovered.Set).
+		Style(s.Width(56), s.Height(56)).Children(func() {
+		if a.Kind == "image" {
+			ui.Show(func() bool {
+				_, ok := ns.thumbs.Get()[a.Path]
+				return ok
+			}, func() {
+				composer.ImageFace(func() ui.ImageSource { return ns.thumbs.Get()[a.Path] }, app)
+			}, func() {
+				composer.FileFace(app, a.Name)
+			})
+		} else {
+			composer.FileFace(app, a.Name)
+		}
+		remove := ui.Box().Key("newsession-attachment-remove:" + a.ID).
+			Label(func() string { return fmt.Sprintf(i18n.T("newsession.removeAttachment"), a.Name) }).
+			KeepFocus().OnFocus(focused.Set)
+		composer.BoxButton(remove, func() { ns.removeAttachment(a.ID) })
+		remove.Style(
+			s.Position(s.Absolute), s.Top(4), s.Right(4), s.Width(20), s.Height(20),
+			s.Radius(999), s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
+			s.Background(func() s.Color { return app.Palette.Get().Menu }),
+			s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
+			s.Shadow(s.BoxShadow{Y: 1, Blur: 3, Color: composer.ShadowColor(app)}),
+			s.Hover(s.Background(s.Palette.SurfaceHover)),
+			s.Dynamic(func() s.Attr {
+				if hovered.Get() || focused.Get() {
+					return s.Opacity(1)
+				}
+				return s.Opacity(0)
+			}),
+		).Children(func() {
+			icon("close").Style(
+				s.Width(12), s.Height(12),
+				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+			)
+		})
+	})
+}
+
+func (ns *session) nextPendingKey() string {
+	ns.uploadSeq++
+	return fmt.Sprintf("pending-%d", ns.uploadSeq)
+}
+
+func (ns *session) nextAttachmentID() string {
+	ns.uploadSeq++
+	return fmt.Sprintf("att-%d", ns.uploadSeq)
+}
+
+func (ns *session) attachPaths(paths []string) {
+	for _, path := range paths {
+		if path == "" {
+			continue
+		}
+		key := ns.nextPendingKey()
+		name := filepath.Base(path)
+		ns.addPending(key, name, nil)
+		go func(path, key, name string) {
+			data, err := attach.ReadFile(path)
+			if err != nil {
+				ns.dispatch(func() { ns.failUpload(key, err) })
+				return
+			}
+			mimeType := attachmentMime(name, data)
+			var thumb ui.ImageSource
+			if strings.HasPrefix(mimeType, "image/") {
+				if bm, err := ui.DecodeBitmapScaled(data, 128); err == nil {
+					thumb = bm
+				}
+			}
+			if thumb != nil {
+				ns.dispatch(func() { ns.setPendingThumb(key, thumb) })
+			}
+			ns.uploadBytes(key, name, mimeType, data)
+		}(path, key, name)
+	}
+}
+
+func (ns *session) attachImage(name string, data []byte) {
+	key := ns.nextPendingKey()
+	var thumb ui.ImageSource
+	if bm, err := ui.DecodeBitmapScaled(data, 128); err == nil {
+		thumb = bm
+	}
+	ns.addPending(key, name, thumb)
+	go func() {
+		ns.uploadBytes(key, name, "image/png", data)
+	}()
+}
+
+func attachmentMime(name string, data []byte) string { return attach.Mime(name, data) }
+
+func (ns *session) uploadBytes(key, name, mimeType string, data []byte) {
+	path, kind, err := ns.putAttachment(name, mimeType, data)
+	ns.dispatch(func() {
+		if err != nil {
+			ns.failUpload(key, err)
+			return
+		}
+		var thumb ui.ImageSource
+		for _, p := range ns.pending.Peek() {
+			if p.Key == key {
+				thumb = p.Thumb
+				break
+			}
+		}
+		ns.removePending(key)
+		if thumb != nil {
+			ns.setThumb(path, thumb)
+		}
+		a := attachment{ID: ns.nextAttachmentID(), Name: name, Path: path, Kind: kind}
+		next := append(slicesClone(ns.attachments.Peek()), a)
+		ns.attachments.Set(next)
+		ns.save()
+		if ns.afterUpload && len(ns.pending.Peek()) == 0 {
+			ns.afterUpload = false
+			at := ns.retryAt
+			ns.start(at)
+		}
+	})
+}
+
+func (ns *session) putAttachment(name, mimeType string, data []byte) (string, string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
+	defer cancel()
+	return attach.Put(ctx, ns.request, "", name, mimeType, data)
+}
+
+func (ns *session) addPending(key, name string, thumb ui.ImageSource) {
+	next := append(slicesClone(ns.pending.Peek()), pendingAttachment{Key: key, Name: name, Thumb: thumb})
+	ns.pending.Set(next)
+}
+
+func (ns *session) setPendingThumb(key string, thumb ui.ImageSource) {
+	list := slicesClone(ns.pending.Peek())
+	changed := false
+	for i := range list {
+		if list[i].Key == key && list[i].Thumb != thumb {
+			list[i].Thumb = thumb
+			changed = true
+		}
+	}
+	if changed {
+		ns.pending.Set(list)
+	}
+}
+
+func (ns *session) removePending(key string) {
+	list := ns.pending.Peek()
+	kept := make([]pendingAttachment, 0, len(list))
+	for _, p := range list {
+		if p.Key != key {
+			kept = append(kept, p)
+		}
+	}
+	ns.pending.Set(kept)
+}
+
+func (ns *session) failUpload(key string, err error) {
+	ns.removePending(key)
+	ns.afterUpload = false
+	ns.clearError()
+	ns.errMsg.Set(i18n.T("newsession.uploadFailed") + ": " + startErrorText(err))
+}
+
+func (ns *session) removeAttachment(id string) {
+	list := ns.attachments.Peek()
+	kept := make([]attachment, 0, len(list))
+	for _, a := range list {
+		if a.ID != id {
+			kept = append(kept, a)
+		}
+	}
+	ns.attachments.Set(kept)
+	ns.save()
+}
+
+func (ns *session) setThumb(path string, bm ui.ImageSource) {
+	next := map[string]ui.ImageSource{}
+	for k, v := range ns.thumbs.Peek() {
+		next[k] = v
+	}
+	next[path] = bm
+	ns.thumbs.Set(next)
+}
+
+func (ns *session) ensureThumb(path string) {
+	if path == "" || ns.thumbReq[path] {
+		return
+	}
+	if _, ok := ns.thumbs.Peek()[path]; ok {
+		return
+	}
+	ns.thumbReq[path] = true
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+		var reply struct {
+			Base64 string `json:"base64"`
+		}
+		if err := ns.request(ctx, "attachment.get", map[string]any{"path": path}, &reply); err != nil {
+			return
+		}
+		data, err := base64.StdEncoding.DecodeString(reply.Base64)
+		if err != nil {
+			return
+		}
+		bm, err := ui.DecodeBitmapScaled(data, 128)
+		if err != nil {
+			return
+		}
+		ns.dispatch(func() { ns.setThumb(path, bm) })
+	}()
+}
+
+func (ns *session) handleDroppedFiles(files []string) {
+	if ns.busyFlag {
+		return
+	}
+	for _, path := range files {
+		if info, err := os.Stat(path); err == nil && info.IsDir() {
+			ns.takeFolder(path)
+			return
+		}
+	}
+	if len(files) > 0 {
+		ns.attachPaths(files)
+	}
+}
+
+func (ns *session) takeFolder(path string) {
+	ns.repoTouched = true
+	ns.clearError()
+	ns.machine.Set("")
+	ns.autoMachine.Set(false)
+	ns.sandbox.Set(false)
+	ns.engineThere.Set(false)
+	ns.remotePick.Set(remotePickState{})
+	ns.remoteBase.Set("")
+	ns.ungrouped.Set(false)
+	ns.toClones.Set(nil)
+	ns.bases.Set(map[string]string{})
+	ns.repoPicked.Set([]string{path})
+	ns.repoQuery.Set("")
+	ns.probeRepos([]string{path})
+	ns.markDirty()
+}

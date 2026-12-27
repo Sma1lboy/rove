@@ -33,6 +33,7 @@ func Dialogs(app *state.App) {
 		}
 		panel.Key("continuechat-dialog").Label(title).Style(kit.Panel(app, 560))
 		panel.OverlayShortcut(0, ui.KeyEscape, func() { d.close() })
+		panel.OverlayShortcut(ui.Cmd, ui.KeyE, func() { d.cycleEngine() })
 		panel.Children(func() {
 			ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(8)).Children(func() {
 				ui.Text(title).Style(
@@ -146,11 +147,7 @@ func forkBody(app *state.App, d *dialogState, task bridge.TaskRow) {
 			})
 		})
 	})
-	if task.Engine != nil && task.Engine.Name != "" {
-		ui.Text(fmt.Sprintf("%s: %s", i18n.T("continuechat.engine"), task.Engine.Name)).Style(
-			s.FontSize(sz.Meta), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
-		)
-	}
+	enginePicker(app, d)
 	promptCard(app, d, task)
 }
 
@@ -218,16 +215,6 @@ func runAgainBody(app *state.App, d *dialogState, task bridge.TaskRow) {
 				s.FontSize(sz.Meta), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 			)
 		}
-		engineName := brief.Engine
-		if task.Engine != nil && task.Engine.Name != "" {
-			if engineName == "" || engineName == task.Engine.ID {
-				engineName = task.Engine.Name
-			}
-		}
-		if engineName != "" {
-			ui.Text(fmt.Sprintf("%s: %s", i18n.T("continuechat.engine"), engineName)).Style(
-				s.FontSize(sz.Meta), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
-			)
-		}
+		enginePicker(app, d)
 	})
 }

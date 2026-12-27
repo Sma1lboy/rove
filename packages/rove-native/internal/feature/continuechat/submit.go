@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -29,7 +30,13 @@ func (d *dialogState) finish(app *state.App, id string, err error) bool {
 	d.busy.Set(false)
 	if err != nil {
 		msg := kit.ErrorText(err)
-		if errors.Is(err, errUnsure) || bridge.Uncertain(err) {
+		var api *bridge.APIError
+		switch {
+		case errors.As(err, &api) && slices.Contains(engineStartCodes, api.Code):
+			// The session may exist without its engine: sending again would open a second one.
+			d.uncertain.Set(true)
+			msg += "\n" + i18n.Peek("newsession.uncertain")
+		case errors.Is(err, errUnsure) || bridge.Uncertain(err):
 			d.uncertain.Set(true)
 			msg = i18n.Peek("newsession.uncertain")
 		}
@@ -111,7 +118,9 @@ func (d *dialogState) submitFork(app *state.App, task bridge.TaskRow) {
 		"baseBranch": base,
 		"prompt":     prompt,
 	}
-	if task.Engine != nil && task.Engine.ID != "" {
+	if engine := d.engine.Peek(); engine != "" {
+		args["engine"] = engine
+	} else if task.Engine != nil && task.Engine.ID != "" {
 		args["engine"] = task.Engine.ID
 	}
 	if n := d.attempts.Peek(); n > 1 && task.WorkspaceOn == "" {
@@ -141,6 +150,11 @@ func (d *dialogState) submitFork(app *state.App, task bridge.TaskRow) {
 	}()
 }
 
+var engineStartCodes = []string{
+	"SESSION_FAILED", "NOT_DELIVERED", "ENGINE_NOT_RUNNING", "ENGINE_LIMIT",
+	"ENGINE_ADMISSION_BUSY", "ENGINE_ADMISSION_UNAVAILABLE",
+}
+
 func firstTaskID(ids []string) string {
 	for _, id := range ids {
 		if strings.TrimSpace(id) != "" {
@@ -166,16 +180,20 @@ func (d *dialogState) submitRunAgain(app *state.App, task bridge.TaskRow) {
 	if args["repo"] == "" {
 		args["repo"] = task.Repo
 	}
-	engine := brief.Engine
+	engine := d.engine.Peek()
+	if engine == "" {
+		engine = brief.Engine
+	}
 	if engine == "" && task.Engine != nil {
 		engine = task.Engine.ID
 	}
 	if engine != "" {
 		args["engine"] = engine
-		if brief.Model != "" {
+		same := brief.Engine == "" || engine == brief.Engine
+		if same && brief.Model != "" {
 			args["model"] = brief.Model
 		}
-		if brief.Effort != "" {
+		if same && brief.Effort != "" {
 			args["effort"] = brief.Effort
 		}
 	}
