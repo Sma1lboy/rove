@@ -58,7 +58,7 @@ func (m *Model) attemptsStrip(app *state.App, taskID string) {
 			return
 		}
 		ui.Row().Style(s.Width(s.Fill), s.NoShrink(true), s.Wrap(true), s.Gap(16), s.Align(s.Center), s.Padding(4, 8)).Children(func() {
-			for i, t := range round() {
+			for i, t := range ui.Untrack(round) {
 				id := t.ID
 				current := id == taskID
 				chip := ui.Row().Style(s.Height(24), s.Gap(6), s.Align(s.Center), s.Cursor(s.CursorPointer))

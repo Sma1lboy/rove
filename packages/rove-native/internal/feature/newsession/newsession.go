@@ -11,6 +11,7 @@ import (
 	"rove-native/internal/bridge"
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -103,7 +104,7 @@ func View(app *state.App, _ *feature.Registry) {
 		if seed.Empty() {
 			return
 		}
-		ui.AfterFrame(func() {
+		kit.NextFrame(func() {
 			if app.Page.Peek() == "new-session" {
 				ns.applySeed(seed)
 			}
