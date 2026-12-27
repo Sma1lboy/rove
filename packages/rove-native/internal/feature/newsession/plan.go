@@ -2,6 +2,7 @@ package newsession
 
 import (
 	"maps"
+	"rove-native/internal/linkbadge"
 	"strings"
 )
 
