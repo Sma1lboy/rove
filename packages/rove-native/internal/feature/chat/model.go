@@ -27,6 +27,7 @@ type Model struct {
 	nextCount int
 	statePath string
 	restored  persistedChat
+	prefill   map[string]string
 
 	Entries       *ui.Signal[[]*Entry]
 	Status        *ui.Signal[Status]
