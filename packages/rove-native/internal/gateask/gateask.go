@@ -47,7 +47,7 @@ func Question(app *state.App, key, text string, size func() float32, onSkip func
 			return
 		}
 		kit.IconButton(app, kit.IconButtonProps{Key: key + ":skip", Icon: "close", Size: 24, IconSize: 14,
-			Label: func() string { return i18n.T("gate.skip") }, OnClick: onSkip})
+			Label: func() string { return i18n.T("gate.skip") }, OnClick: onSkip}).Style(s.Margin(-2, 0))
 	})
 }
 
@@ -127,7 +127,7 @@ func Choices(app *state.App, p ChoicesProps) {
 						return 1
 					}),
 				).Children(func() {
-				ui.Row().Style(s.Width(14), s.Height(20), s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true)).Children(func() {
+				ui.Row().Style(s.Width(14), s.Height(17), s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true)).Children(func() {
 					ui.Dynamic(func() {
 						switch {
 						case picked():
@@ -141,7 +141,7 @@ func Choices(app *state.App, p ChoicesProps) {
 				})
 				ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2), s.Align(s.Start)).Children(func() {
 					ui.Text(text).Style(
-						s.FontSize(p.Size), s.FontWeight(weight), s.LineHeight(theme.BodyLineHeight), s.Wrap(true),
+						s.FontSize(p.Size), s.FontWeight(weight), s.LineHeight(1.2), s.Wrap(true),
 						s.TextColor(func() s.Color { return pal(app).Ink }),
 					)
 					if opt.Detail != "" {

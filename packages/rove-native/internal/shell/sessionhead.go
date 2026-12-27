@@ -345,6 +345,15 @@ func StackLead(app *state.App, taskID string) {
 
 func sessionHeader(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar]) {
 	sz := kit.Type(app)
+	app.HeaderStrip = func() bool {
+		tasks := app.Payload.Get().Tasks
+		task, ok := payloadTask(tasks, app.Selected.Get())
+		if !ok {
+			return false
+		}
+		_, ok = strip(app, sz, tasks, task)
+		return ok
+	}
 	ui.Dynamic(func() {
 		id := app.Selected.Get()
 		tasks := app.Payload.Get().Tasks

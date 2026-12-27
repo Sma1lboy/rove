@@ -117,8 +117,20 @@ func entryRow(app *state.App, m *Model, e *Entry) {
 	default:
 		hovered := ui.NewSignal(false)
 		focused := ui.NewSignal(false)
-		ui.Column().Style(s.Width(s.Fill), s.Position(s.Relative)).OnHover(hovered.Set).Children(func() {
-			ui.Column().Style(s.Width(s.Fill), s.Gap(4)).Children(func() {
+		toolLead := func() bool { return e.Text.Get() == "" && len(e.Tools.Get()) > 0 }
+		tuck := func() float32 {
+			if toolLead() {
+				return -2
+			}
+			return 0
+		}
+		ui.Column().Style(s.Width(s.Fill), s.Position(s.Relative), s.MarginTop(tuck), s.MarginBottom(tuck)).OnHover(hovered.Set).Children(func() {
+			ui.Column().Style(s.Width(s.Fill), s.Gap(func() float32 {
+				if toolLead() {
+					return 0
+				}
+				return 4
+			})).Children(func() {
 				text := e.Text
 				if e.Role == "live-text" {
 					text = typedText(e)
