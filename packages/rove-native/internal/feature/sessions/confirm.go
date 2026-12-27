@@ -149,7 +149,7 @@ func confirmDialog(app *state.App) {
 				dialogButton(app, "confirm-cancel", i18n.T("kit.cancel"), kit.Neutral, nil, func() { d.open.Set(false) })
 				busy := func() bool { return d.busy.Get() }
 				if r.secondary != "" {
-					dialogButton(app, "confirm-secondary", r.secondary, kit.Neutral, busy, func() { d.submit(app, true) })
+					dialogButton(app, "confirm-secondary", kit.Capitalize(r.secondary), kit.Neutral, busy, func() { d.submit(app, true) })
 				}
 				if r.ok == "" {
 					return
@@ -158,7 +158,7 @@ func confirmDialog(app *state.App) {
 				if r.danger {
 					tone = kit.Danger
 				}
-				dialogButton(app, "confirm-ok", r.ok, tone, busy, func() { d.submit(app, false) })
+				dialogButton(app, "confirm-ok", kit.Capitalize(r.ok), tone, busy, func() { d.submit(app, false) })
 			})
 		})
 	})

@@ -102,7 +102,7 @@ func Confirm(app *state.App, p ConfirmProps) {
 			if p.Danger {
 				tone = Danger
 			}
-			Button(app, ButtonProps{Key: p.Key + ":confirm", Label: p.Action, Tone: tone, Disabled: busy, OnClick: func() {
+			Button(app, ButtonProps{Key: p.Key + ":confirm", Label: func() string { return Capitalize(p.Action()) }, Tone: tone, Disabled: busy, OnClick: func() {
 				if p.Busy == nil {
 					p.Open.Set(false)
 				}

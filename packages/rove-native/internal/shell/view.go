@@ -24,6 +24,7 @@ import (
 func View(app *state.App, reg *feature.Registry) func() {
 	st := loadLayout()
 	app.SidebarOpen.Set(!st.SidebarFolded)
+	app.RightPanel.Set(st.Panel)
 	return func() {
 		c := ui.Current()
 		app.Attach(c)
@@ -90,6 +91,22 @@ func View(app *state.App, reg *feature.Registry) func() {
 				page = ""
 			}
 			keys.RegisterGlobalShortcuts(app, reg, keyStore, surface, page)
+			// With nothing focused no OnKey is reached, so the prefix is also a
+			// shortcut; it focuses the root for the stroke that follows.
+			if snap := keyStore.Snapshot(); snap != nil {
+				for _, stroke := range snap.Prefix.FirstStrokes {
+					mods, key, ok := keys.ParseUIChord(stroke)
+					if !ok {
+						continue
+					}
+					ui.Shortcut(mods, key, func() {
+						keys.HandleKey(app, reg, keys.SurfaceWorkspace, ui.KeyEvent{Mods: mods, Key: key})
+						if keyStore.Armed() {
+							root.Focus()
+						}
+					})
+				}
+			}
 			if reg != nil && app.Page.Peek() != "" && app.Page.Peek() != reg.DefaultPage() && app.Page.Peek() != "new-session" {
 				closePage := func() {
 					if app.PaletteOpen.Peek() || app.HelpOpen.Peek() {
@@ -101,6 +118,7 @@ func View(app *state.App, reg *feature.Registry) func() {
 				ui.Shortcut(ui.Ctrl, ui.KeyC, closePage)
 			}
 		}, nil)
+		root.TabStop(false).FocusRing(false)
 		root.ObserveInput(func(ev ui.InputEvent) {
 			switch ev.Kind {
 			case ui.InputCompose:

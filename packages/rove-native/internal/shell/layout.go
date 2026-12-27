@@ -30,6 +30,8 @@ type layoutState struct {
 	PanelWidth   float32 `json:"panelWidth"`
 	// Folded rather than open, so a file from before this reads as open.
 	SidebarFolded bool `json:"sidebarFolded"`
+	// The open right panel; expanded is not kept, as in rove-web.
+	Panel string `json:"panel,omitempty"`
 }
 
 var layoutFile = func() (string, error) {
@@ -60,6 +62,7 @@ func loadLayout() layoutState {
 	st.SidebarWidth = clampSidebar(saved.SidebarWidth)
 	st.PanelWidth = clampPanel(saved.PanelWidth)
 	st.SidebarFolded = saved.SidebarFolded
+	st.Panel = saved.Panel
 	return st
 }
 
@@ -108,7 +111,7 @@ func clampPanel(v float32) float32 {
 func persistLayout(c *ui.Context, app *state.App, sidebarWidth, panelWidth *ui.Signal[float32], folded bool) {
 	var pending func()
 	save := func() {
-		saveLayout(layoutState{SidebarWidth: sidebarWidth.Peek(), PanelWidth: panelWidth.Peek(), SidebarFolded: folded})
+		saveLayout(layoutState{SidebarWidth: sidebarWidth.Peek(), PanelWidth: panelWidth.Peek(), SidebarFolded: folded, Panel: app.RightPanel.Peek()})
 	}
 	schedule := func() {
 		if pending != nil {
@@ -126,6 +129,11 @@ func persistLayout(c *ui.Context, app *state.App, sidebarWidth, panelWidth *ui.S
 	})
 	ui.Watch(panelWidth.Get, func(v, prev float32) {
 		if prev != 0 && v != prev {
+			schedule()
+		}
+	})
+	ui.Watch(app.RightPanel.Get, func(v, prev string) {
+		if v != prev {
 			schedule()
 		}
 	})
