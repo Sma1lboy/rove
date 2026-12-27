@@ -28,7 +28,7 @@ type taskState struct {
 	tabs          []Tab
 	lastTab       string
 	pendingSelect string
-	pendingLeaf   string
+	wantAgent     bool
 	requested     bool
 	fetching      bool
 	again         bool
@@ -124,14 +124,14 @@ func (m *Model) finishTabs(ts *taskState, seq int, reply tabdata.Reply, err erro
 	ts.Rev.Set(ts.Rev.Peek() + 1)
 	m.syncTabs(ts, tabs)
 	if pending := ts.pendingSelect; pending != "" {
-		leaf := ts.pendingLeaf
-		ts.pendingSelect, ts.pendingLeaf = "", ""
-		if t, ok := m.findTab(ts, pending); ok {
+		ts.pendingSelect = ""
+		if _, ok := m.findTab(ts, pending); ok {
 			m.selectTab(ts, pending)
-			if leaf != "" && t.HasLeaf(leaf) {
-				m.setLeaf(ts, t, leaf)
-			}
 		}
+	}
+	if ts.wantAgent {
+		ts.wantAgent = false
+		m.selectAgent(ts)
 	}
 	if ts.again {
 		ts.again = false

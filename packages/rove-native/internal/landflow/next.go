@@ -1,12 +1,11 @@
 package landflow
 
 import (
+	"rove-native/internal/kit"
 	"strconv"
 	"time"
 
-	"rove-native/internal/archiveflow"
 	"rove-native/internal/i18n"
-	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -83,7 +82,7 @@ func (m *dialogModel) offerNext(app *state.App, target Target, n next) {
 			case stepAgain:
 				Open(app, target)
 			case stepArchive:
-				archiveflow.Request(app, []string{target.TaskID}, nil)
+				m.archive(app, target.TaskID)
 			case stepCommit:
 				m.askAgent(app, target.TaskID, "commit")
 			case stepLandConflicts:

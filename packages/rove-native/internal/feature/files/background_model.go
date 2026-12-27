@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"maps"
 	"reflect"
+	"rove-native/internal/kit"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -141,7 +142,7 @@ func (m *Model) readBackground(s *session, id string, again bool) {
 		if err == nil {
 			setEntry(bg.output, id, reply)
 		} else if !had {
-			setEntry(bg.output, id, backgroundOutput{Text: fmt.Sprintf(i18n.Peek("files.couldNotRead"), errorText(err))})
+			setEntry(bg.output, id, backgroundOutput{Text: fmt.Sprintf(i18n.Peek("files.couldNotRead"), kit.ErrorText(err))})
 		}
 		if bg.readAgain[id] {
 			delete(bg.readAgain, id)
@@ -189,7 +190,7 @@ func (m *Model) stopBackground(s *session, id string) {
 	}, func(err error) {
 		pruneEntries(bg.stopping, func(key string) bool { return key == id })
 		if err != nil {
-			s.fileNotice, s.fileNoticeErr = errorText(err), true
+			s.fileNotice, s.fileNoticeErr = kit.ErrorText(err), true
 			m.bump(s)
 		}
 		m.loadBackground(s, true)
@@ -213,7 +214,7 @@ func (m *Model) scheduleBackgroundTick(s *session) {
 	for _, r := range bg.rows.Peek() {
 		running = running || r.running()
 	}
-	if !running || bg.mounted <= 0 || !bg.listed.Peek() || m.ctx == nil || m.windowHidden() {
+	if !running || bg.mounted <= 0 || !bg.listed.Peek() || m.ctx == nil || m.ctx.WindowHidden().Peek() {
 		if bg.tickCancel != nil {
 			bg.tickCancel()
 			bg.tickCancel = nil

@@ -2,60 +2,93 @@ package files
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 
 	"github.com/egoist/mygo/ui/editor"
 	"github.com/egoist/mygo/ui/video"
+
+	"rove-native/internal/bridge"
+	"rove-native/internal/kit"
 )
 
+func (m *Model) taskRow(id string) (bridge.TaskRow, bool) {
+	if m.app == nil || m.app.Tasks == nil {
+		return bridge.TaskRow{}, false
+	}
+	for _, t := range m.app.Tasks.Peek() {
+		if t.ID == id {
+			return t, true
+		}
+	}
+	return bridge.TaskRow{}, false
+}
+
+func (m *Model) sshRepo(id string) bool {
+	t, ok := m.taskRow(id)
+	return ok && strings.HasPrefix(t.Repo, "ssh://")
+}
+
+func (m *Model) remoteTask(id string) bool {
+	t, ok := m.taskRow(id)
+	return ok && (t.Machine != nil || strings.HasPrefix(t.Repo, "ssh://"))
+}
+
+func isMediaKind(k fileKind) bool { return k == kindVideo || k == kindPDF || k == kindAudio }
+
 func (m *Model) reloadContent(s *session, c *fileContent, useKnown bool) {
-	if c.busy {
+	if c.busy || c.saving {
 		return
 	}
 	c.busy = true
 	c.seq++
-	seq := c.seq
+	seq, epoch := c.seq, c.epoch
 	if !c.ready {
 		c.loading = true
 	}
 	id, p := s.id, c.path
-	known := ""
+	known, size := "", c.size
 	if useKnown && c.ready {
 		known = c.rev
 	}
 	kind := kindOf(p)
+	encoding := m.picked[m.fileDraftKey(s, c)]
+	root, remote := s.root, m.remoteTask(id)
 	var res contentResult
-	root := s.root
 	m.async(func() error {
-		if (kind == kindVideo || kind == kindPDF || kind == kindAudio) && root != "" && !strings.HasPrefix(p, "/") {
-			local := filepath.Join(root, p)
-			if st, err := os.Stat(local); err == nil && !st.IsDir() {
-				switch kind {
-				case kindVideo:
-					res.kind = contentVideo
-				case kindPDF:
-					res.kind = contentPDF
-				default:
-					res.kind = contentAudio
+		if isMediaKind(kind) {
+			local := p
+			if !strings.HasPrefix(p, "/") {
+				local = ""
+				if root != "" {
+					local = filepath.Join(root, p)
 				}
-				res.videoPath = local
-				res.size = st.Size()
-				return nil
 			}
+			if !remote && local != "" {
+				st, err := os.Stat(local)
+				if errors.Is(err, os.ErrNotExist) {
+					res.kind, res.hint = contentHint, hintGone
+					return nil
+				}
+				if err == nil && !st.IsDir() {
+					return localMedia(local, st, kind, known, size, &res)
+				}
+			}
+			return m.fetchMedia(id, p, kind, known, size, &res)
 		}
 		if kind == kindImage || kind == kindSVG {
 			img, decodeFailed, err := m.loadImage(id, p)
 			if err != nil {
 				if kind == kindSVG {
-					return m.readText(id, p, known, &res)
+					return m.readText(id, p, known, encoding, &res)
 				}
 				return err
 			}
 			if decodeFailed {
 				if kind == kindSVG {
-					return m.readText(id, p, known, &res)
+					return m.readText(id, p, known, encoding, &res)
 				}
 				res.kind = contentError
 				res.decodeErr = true
@@ -71,13 +104,13 @@ func (m *Model) reloadContent(s *session, c *fileContent, useKnown bool) {
 			res.img, res.imgW, res.imgH = img.src, img.w, img.h
 			return nil
 		}
-		return m.readText(id, p, known, &res)
+		return m.readText(id, p, known, encoding, &res)
 	}, func(err error) {
-		m.finishContent(s, c, seq, res, err)
+		m.finishContent(s, c, seq, epoch, res, err)
 	})
 }
 
-func (m *Model) readText(id, p, known string, res *contentResult) error {
+func (m *Model) readText(id, p, known, encoding string, res *contentResult) error {
 	res.kind = contentText
 	res.hint = hintNone
 	res.fromImage = false
@@ -87,9 +120,13 @@ func (m *Model) readText(id, p, known string, res *contentResult) error {
 	if known != "" {
 		args["known"] = known
 	}
+	if encoding != "" {
+		args["encoding"] = encoding
+	}
 	if err := m.do("files.text", args, &reply); err != nil {
 		return err
 	}
+	res.fullPath = reply.Path
 	raw := strings.TrimSpace(string(reply.File))
 	if raw == "" || raw == "null" {
 		res.kind = contentHint
@@ -105,11 +142,10 @@ func (m *Model) readText(id, p, known string, res *contentResult) error {
 		return err
 	}
 	res.rev = f.Rev
+	res.encoding = f.Encoding
 	if f.ReadOnly != "" {
 		res.kind = contentHint
 		switch f.ReadOnly {
-		case "binary":
-			res.hint = hintBinary
 		case "too-large":
 			res.hint = hintTooLarge
 		case "encoding":
@@ -127,31 +163,48 @@ func (m *Model) readText(id, p, known string, res *contentResult) error {
 			return nil
 		}
 		res.kind = contentMarkdown
-		return nil
 	}
-	res.kind = contentText
 	return nil
 }
 
-func (m *Model) finishContent(s *session, c *fileContent, seq int, res contentResult, err error) {
+func (m *Model) finishContent(s *session, c *fileContent, seq, epoch int, res contentResult, err error) {
+	discard := func() {
+		if res.tempDir != "" {
+			_ = os.RemoveAll(res.tempDir)
+		}
+	}
+	if c.seq != seq {
+		discard()
+		return
+	}
 	c.busy = false
-	if s.content != c || c.seq != seq {
+	if s.content != c || c.saving || c.epoch != epoch {
+		discard()
 		return
 	}
 	if err != nil {
+		discard()
 		c.loading = false
 		if c.ready {
-			c.refErr = errorText(err)
+			c.refErr = kit.ErrorText(err)
 		} else {
-			c.errMsg = errorText(err)
+			c.errMsg = kit.ErrorText(err)
 		}
 		m.bump(s)
 		return
 	}
 	if res.unchanged {
+		discard()
 		c.loading = false
-		if c.ready {
-			c.refErr = ""
+		c.refErr = ""
+		if c.kind == contentText || c.kind == contentMarkdown {
+			if c.conflict != nil && c.conflict.kept == "" {
+				c.conflict = nil
+			}
+			if c.editTimer == nil && savePending(c) {
+				m.scheduleSave(s, c)
+			}
+			m.loadDiffBase(s, c)
 		}
 		m.bump(s)
 		return
@@ -159,9 +212,27 @@ func (m *Model) finishContent(s *session, c *fileContent, seq int, res contentRe
 	prevReady := c.ready
 	oldText, oldRev := c.text, c.rev
 	c.loading = false
-	c.ready = true
 	c.errMsg = ""
 	c.refErr = ""
+	if res.fullPath != "" {
+		c.fullPath = res.fullPath
+	}
+	if res.kind == contentHint && prevReady && c.editor != nil && c.editor.Buffer.Modified() {
+		kept := ""
+		if c.conflict != nil {
+			kept = c.conflict.kept
+		}
+		c.conflict = &saveConflict{kept: kept}
+		if res.hint != hintGone {
+			reason := map[hintKind]string{hintTooLarge: "too-large", hintEncoding: "encoding", hintBinary: "binary"}[res.hint]
+			c.conflict.disk = &fileTextFile{Rev: res.rev, ReadOnly: reason}
+		}
+		m.stopSaveTimer(c)
+		m.keepFileDraft(s, c)
+		m.bump(s)
+		return
+	}
+	c.ready = true
 	c.decodeErr = res.decodeErr
 	c.kind = res.kind
 	c.hint = res.hint
@@ -169,14 +240,19 @@ func (m *Model) finishContent(s *session, c *fileContent, seq int, res contentRe
 	c.size = res.size
 	c.text = res.text
 	c.rev = res.rev
+	c.encoding = res.encoding
 	switch res.kind {
 	case contentText:
 		if c.mode < 0 || (c.mode == modePreview && c.preview == nil) {
 			c.mode = modeSource
 		}
 		m.adoptText(s, c, res.text, res.rev, !prevReady, oldText, oldRev)
+		if oldText != res.text {
+			c.diffSeq++
+			c.diffBaseLoaded = false
+		}
 		m.loadDiffBase(s, c)
-		if c.mode == modeEdit && c.editor != nil && c.editor.Buffer.Modified() && c.conflict == nil {
+		if savePending(c) {
 			m.scheduleSave(s, c)
 		}
 	case contentMarkdown:
@@ -184,7 +260,7 @@ func (m *Model) finishContent(s *session, c *fileContent, seq int, res contentRe
 			c.mode = modePreview
 		}
 		m.adoptText(s, c, res.text, res.rev, !prevReady, oldText, oldRev)
-		if c.mode == modeEdit && c.editor != nil && c.editor.Buffer.Modified() && c.conflict == nil {
+		if savePending(c) {
 			m.scheduleSave(s, c)
 		}
 	case contentImage:
@@ -194,50 +270,56 @@ func (m *Model) finishContent(s *session, c *fileContent, seq int, res contentRe
 		c.editable = false
 	case contentVideo:
 		c.editable = false
+		m.releaseMedia(c)
+		c.mediaGen++
 		player, verr := video.Open(res.videoPath)
 		if verr != nil {
-			c.kind = contentHint
-			c.hint = hintBinary
-			c.video = nil
+			discard()
+			c.kind, c.hint = contentHint, hintBinary
 			break
 		}
-		if c.video != nil {
-			c.video.Close()
-		}
-		c.video = player
+		c.video, c.webDir = player, res.tempDir
 	case contentPDF, contentAudio:
 		c.editable = false
-		v, dir, werr := m.openMediaWeb(res.videoPath, res.kind)
+		m.releaseMedia(c)
+		c.mediaGen++
+		v, werr := m.openMediaWeb(res.videoPath)
 		if werr != nil {
-			c.kind = contentHint
-			c.hint = hintBinary
+			discard()
+			c.kind, c.hint = contentHint, hintBinary
 			break
 		}
-		if c.web != nil {
-			m.views.Destroy(c.web)
-		}
-		if c.webDir != "" {
-			_ = os.RemoveAll(c.webDir)
-		}
-		c.web, c.webDir = v, dir
-		c.kind = res.kind
+		c.web, c.webDir = v, res.tempDir
 	case contentHint, contentError:
 		c.editable = false
-	}
-	if c.revealLine > 0 && c.editor != nil {
-		line := c.revealLine - 1
-		if line < 0 {
-			line = 0
+		if res.hint == hintEncoding {
+			key := m.fileDraftKey(s, c)
+			if d := m.fileDrafts[key]; d != nil && d.encoding != "" && m.picked[key] == "" {
+				m.picked[key] = d.encoding
+				m.reloadContent(s, c, false)
+			}
 		}
-		c.editor.GoTo(editor.Pos{Line: line})
-		c.revealLine = 0
 	}
+	m.applyReveal(s, c)
 	m.bump(s)
+}
+
+func (m *Model) applyReveal(s *session, c *fileContent) bool {
+	if c.revealLine <= 0 || !c.ready || c.editor == nil {
+		return false
+	}
+	line := c.revealLine - 1
+	c.revealLine = 0
+	if c.kind == contentMarkdown && c.mode == modePreview {
+		m.setContentMode(s, c, modeSource)
+	}
+	c.editor.GoTo(editor.Pos{Line: line})
+	return true
 }
 
 func (m *Model) refreshContent(s *session) {
 	c := s.content
-	if c == nil || c.busy || s.opened == "" {
+	if c == nil || c.busy || c.saving || s.opened == "" {
 		return
 	}
 	if c.fromImg && kindOf(c.path) != kindSVG {
@@ -252,8 +334,9 @@ func (m *Model) probeContentImage(s *session, c *fileContent) {
 		return
 	}
 	c.busy = true
-	seq := c.seq
+	seq, epoch := c.seq, c.epoch
 	id, p := s.id, c.path
+	ready, rev, size := c.ready, c.rev, c.size
 	var res contentResult
 	m.async(func() error {
 		var part filePartReply
@@ -261,7 +344,7 @@ func (m *Model) probeContentImage(s *session, c *fileContent) {
 		if err := m.do("file.part", args, &part); err != nil {
 			return err
 		}
-		if c.ready && c.rev != "" && part.Version == c.rev && part.Size == c.size {
+		if ready && rev != "" && part.Version == rev && part.Size == size {
 			res.unchanged = true
 			return nil
 		}
@@ -281,7 +364,7 @@ func (m *Model) probeContentImage(s *session, c *fileContent) {
 		res.img, res.imgW, res.imgH = img.src, img.w, img.h
 		return nil
 	}, func(err error) {
-		m.finishContent(s, c, seq, res, err)
+		m.finishContent(s, c, seq, epoch, res, err)
 	})
 }
 
@@ -298,6 +381,7 @@ func (m *Model) reloadContentNow(s *session) {
 	c.errMsg = ""
 	c.decodeErr = false
 	c.refErr = ""
+	c.busy = false
 	m.bump(s)
 	m.reloadContent(s, c, false)
 }

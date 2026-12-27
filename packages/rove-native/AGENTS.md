@@ -12,7 +12,6 @@ Electron app); it never touches the daemon socket or another repo package.
 - `internal/theme/`: rove palettes -> `ui.Theme` and `markdown.Theme`.
 - `internal/i18n/`: `T("ns.key")` / `Peek`; each feature registers its own zh/en catalog with `i18n.Register("ns", zh, en)` in its own `i18n.go`. Keys must start with `ns.`. `shell` owns `app.*` and `conn.*`.
 - `internal/icons/`: shared Tabler SVG icons named like rove-web's `ICONS` (`icons.Icon("settings")`).
-- `internal/listparts/`: the search field with icon and clear button (`SearchField`).
 - `internal/meter/`: context-window reading (`context.usage` types, the 70/90 warning tone, percent ring), shared by the composer ring, the context popover, the panel and its header button.
 - `internal/avatar/`: shared bot plush avatar (bloub geometry/faces, MyGo `Draw` + `Painter`, `LICENSE.bloub`). Use it for bot faces in lists, detail pages and the sidebar. Minimal use:
   ```go
@@ -26,6 +25,7 @@ Electron app); it never touches the daemon socket or another repo package.
   })
   ```
   Idle/asleep/reduced-motion avatars schedule no frames; Working/Done/Failed/Waiting only repaint while animating and stop when out of view. Set `Lively: true` (and `Follow: true` for pointer gaze) only on a single detail-page hero, not in lists. `avatar.FreeLook(worn)` picks an unused shape/colour for a new bot; `avatar.LookPicker(pal, repo, look, onChange)` edits shape and colour.
+- `internal/gateask/`: the pieces of an agent's question card (question and skip, context, options, answered, owed answer, step tabs), shared by chat and the inbox.
 - `internal/feature/`: the registry (pages, sidebar, panels, tools, composer seams, commands); it imports no feature.
 - `internal/feature/<name>/`: one directory per feature; imports shared packages only, never another feature (`features_test.go`). `chat`, `sessions`, `toolcard`, `composer` today.
 - `internal/features/features.go`: the one registration point; each feature exports `Register(r *feature.Registry)`.

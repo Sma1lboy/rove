@@ -83,6 +83,7 @@ type scrScreen struct {
 	Menu    *scrMenu   `json:"menu,omitempty"`
 	Working bool       `json:"working,omitempty"`
 	Status  *scrStatus `json:"status,omitempty"`
+	Mode    string     `json:"mode,omitempty"`
 }
 
 var scrParsers = map[string]func([]scrRow) scrScreen{"claude": parseClaudeScreen, "codex": parseCodexScreen}

@@ -16,11 +16,11 @@ type Status struct {
 type TabStatus struct {
 	Kind        string  `json:"kind"`
 	Pane        string  `json:"pane"`
+	Alive       bool    `json:"alive"`
 	State       string  `json:"state"`
 	Reason      string  `json:"reason"`
 	Since       float64 `json:"since"`
 	AutoResumes bool    `json:"autoResumes"`
-	Alive       bool    `json:"alive"`
 }
 
 type Engine struct {
@@ -35,9 +35,12 @@ type Report struct {
 }
 
 type Changes struct {
-	Added      int  `json:"added"`
-	Deleted    int  `json:"deleted"`
-	Unreadable bool `json:"unreadable"`
+	Added      int    `json:"added"`
+	Deleted    int    `json:"deleted"`
+	Unreadable bool   `json:"unreadable"`
+	Head       string `json:"head"`
+	Ahead      int    `json:"ahead"`
+	Behind     int    `json:"behind"`
 }
 
 type BotSaid struct {
@@ -45,6 +48,11 @@ type BotSaid struct {
 	From  string `json:"from"`
 	Fresh bool   `json:"fresh"`
 	Quiet bool   `json:"quiet"`
+}
+
+type AutoFixCi struct {
+	Attempts int  `json:"attempts"`
+	Stopped  bool `json:"stopped"`
 }
 
 type Machine struct {
@@ -84,6 +92,8 @@ type Task struct {
 	InboxBot         bool                 `json:"inboxBot"`
 	Routine          bool                 `json:"routine"`
 	Archived         bool                 `json:"archived"`
+	WorktreeRemoved  bool                 `json:"worktreeRemoved"`
+	NoWorktree       bool                 `json:"noWorktree"`
 	NoProject        bool                 `json:"noProject"`
 	Activity         *bridge.Activity     `json:"activity"`
 	RowStatus        *Status              `json:"rowStatus"`
@@ -94,21 +104,23 @@ type Task struct {
 	Report           *Report              `json:"report"`
 	Changes          *Changes             `json:"changes"`
 	BotSaid          *BotSaid             `json:"botSaid"`
+	HasPrompt        bool                 `json:"hasPrompt"`
+	PrChipStale      bool                 `json:"prChipStale"`
 	Deleting         bool                 `json:"deleting"`
+	WorkspaceOn      string               `json:"workspaceOn"`
+	OwnsBranch       *bool                `json:"ownsBranch"`
+	Muted            bool                 `json:"muted"`
 	ParentTaskID     string               `json:"parentTaskId"`
 	DispatcherTaskID string               `json:"dispatcherTaskId"`
-	Muted            bool                 `json:"muted"`
 	Machine          *Machine             `json:"machine"`
-	OwnsBranch       *bool                `json:"ownsBranch"`
-	HasPrompt        bool                 `json:"hasPrompt"`
-	NoWorktree       bool                 `json:"noWorktree"`
-	WorkspaceOn      string               `json:"workspaceOn"`
 	BaseRef          string               `json:"baseRef"`
 	SharesWorkspace  string               `json:"sharesWorkspaceOf"`
 	Workspace        string               `json:"workspace"`
+	AutoFixCi        *AutoFixCi           `json:"autoFixCi"`
 	GroupID          string               `json:"groupId"`
 	GroupTitle       string               `json:"groupTitle"`
 	Kept             bool                 `json:"kept"`
+	PrChip           string               `json:"prChip"`
 	PR               *TaskPR              `json:"pr"`
 	SessionPRs       []TaskPR             `json:"sessionPrs"`
 	ExtraRepoCount   int                  `json:"extraRepoCount"`
@@ -138,15 +150,45 @@ func (t Task) Row() bridge.TaskRow {
 	if t.Engine != nil {
 		eng = &bridge.Engine{ID: t.Engine.ID, Name: t.Engine.Name, Protocol: t.Engine.Protocol}
 	}
-	return bridge.TaskRow{
-		ID: t.ID, Title: t.Title, Label: t.Label, Branch: t.Branch, Repo: t.Repo, RepoID: t.RepoID, Workspace: t.Workspace,
+	row := bridge.TaskRow{
+		WorktreeRemoved: t.WorktreeRemoved,
+		ID:              t.ID, Title: t.Title, Label: t.Label, Branch: t.Branch, Repo: t.Repo, RepoID: t.RepoID, Workspace: t.Workspace,
 		Kind: t.Kind, Status: t.Status, Group: t.Group, Rank: t.Rank, Order: t.Order,
 		Pinned: t.Pinned, InboxBot: t.InboxBot, Routine: t.Routine, Archived: t.Archived,
 		NoProject: t.NoProject, Activity: t.Activity, RowStatus: rs, Engine: eng,
 		ParentTaskID: t.ParentTaskID, Connector: t.Connector, BotSaid: bs, Deleting: t.Deleting,
-		Machine: (*bridge.TaskMachine)(t.Machine), WorkspaceOn: t.WorkspaceOn,
-		OwnsBranch: t.OwnsBranch, HasPrompt: t.HasPrompt, NoWorktree: t.NoWorktree,
 		CreatedAt: t.CreatedAt, UpdatedAt: t.UpdatedAt,
+		Kept: t.Kept, NoWorktree: t.NoWorktree, BaseRef: t.BaseRef,
+		PrChip: t.PrChip, PrChipStale: t.PrChipStale, HasPrompt: t.HasPrompt,
+		WorkspaceOn: t.WorkspaceOn, OwnsBranch: t.OwnsBranch,
+	}
+	if t.Machine != nil {
+		row.Machine = &bridge.TaskMachine{ID: t.Machine.ID, Label: t.Machine.Label, Stale: t.Machine.Stale}
+	}
+	if t.PR != nil {
+		pr := t.PR.row()
+		row.PR = &pr
+	}
+	if t.SessionPRs != nil {
+		prs := make([]bridge.TaskPR, len(t.SessionPRs))
+		for i, pr := range t.SessionPRs {
+			prs[i] = pr.row()
+		}
+		row.SessionPRs = &prs
+	}
+	if c := t.Changes; c != nil {
+		added, deleted, ahead, behind := c.Added, c.Deleted, c.Ahead, c.Behind
+		row.Changes = &bridge.RowChanges{Added: &added, Deleted: &deleted, Ahead: &ahead, Behind: &behind, Head: c.Head, Unreadable: c.Unreadable}
+	}
+	return row
+}
+
+func (p TaskPR) row() bridge.TaskPR {
+	number, additions, deletions := p.Number, p.Additions, p.Deletions
+	return bridge.TaskPR{
+		Number: &number, URL: p.URL, Title: p.Title, Additions: &additions, Deletions: &deletions,
+		Lifecycle: p.Lifecycle, CheckState: p.CheckState, ReviewDecision: p.ReviewDecision,
+		Mergeable: p.Mergeable, MergeState: p.MergeState, BaseRef: p.BaseRef, HeadSha: p.HeadSHA,
 	}
 }
 
@@ -243,12 +285,6 @@ type Payload struct {
 	InboxChannels []Channel   `json:"inboxChannels"`
 }
 
-func (p Payload) ArchivedPending() bool {
-	return p.ArchivedKey != "" && p.Archived == nil
-}
-
-func isRoutineState(s string) bool { return s == "routine_failed" }
-
 func AvailableAttention(p Payload, tabs map[string][]Tab) []Attention {
 	live := make(map[string]bool, len(p.Tasks))
 	for _, t := range p.Tasks {
@@ -258,7 +294,7 @@ func AvailableAttention(p Payload, tabs map[string][]Tab) []Attention {
 	}
 	out := make([]Attention, 0, len(p.Attention))
 	for _, row := range p.Attention {
-		if row.GateID != "" || row.State == "decision_needed" || isRoutineState(row.State) {
+		if row.GateID != "" || row.State == "decision_needed" || IsRoutineState(row.State) {
 			out = append(out, row)
 			continue
 		}

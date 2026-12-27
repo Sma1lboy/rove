@@ -43,7 +43,6 @@ type Item struct {
 	Group      string
 	ID         string
 	Repo       string
-	Machine    string
 	Depth      int
 	Level      int
 	ChildCount int
@@ -53,7 +52,6 @@ type Item struct {
 	Top        int
 	Bots       bool
 	Ungrouped  bool
-	Inbox      bool
 	CanAdd     bool
 	TaskID     string
 	TabID      string
@@ -78,11 +76,9 @@ type bucket struct {
 	label        string
 	repo         string
 	repoID       string
-	machine      string
 	ungrouped    bool
 	bots         bool
 	hasConnector bool
-	inbox        bool
 	order        float64
 	tasks        []*node
 	roots        []*node
@@ -187,17 +183,19 @@ func buildFold(tasks []bridge.TaskRow, meta map[string]Meta, collapsed map[strin
 
 	var out []Item
 	firstGroup := true
-	emitGroup := func(head Item, buildRows func()) {
+	emitGroup := func(key, label, repo string, bots, ungrouped, canAdd bool, buildRows func()) {
 		top, height := 8, 32
 		if !firstGroup {
 			top, height = 16, 40
 		}
 		firstGroup = false
-		head.Key, head.Kind = "g:"+head.Group, KindGroup
-		head.Top, head.Height = top, height
-		out = append(out, head)
-		if collapsed[head.Group] {
-			if !peekFolded || group != GroupProject || head.Group == BotsKey {
+		out = append(out, Item{
+			Key: "g:" + key, Kind: KindGroup, Label: label, Group: key,
+			Repo: repo, Bots: bots, Ungrouped: ungrouped, CanAdd: canAdd,
+			Top: top, Height: height,
+		})
+		if collapsed[key] {
+			if !peekFolded || group != GroupProject || key == BotsKey {
 				return
 			}
 			buildRows()
@@ -225,7 +223,7 @@ func buildFold(tasks []bridge.TaskRow, meta map[string]Meta, collapsed map[strin
 				continue
 			}
 			state := st
-			emitGroup(Item{Group: "state:" + state, Label: stateLabel(state)}, func() {
+			emitGroup("state:"+state, stateLabel(state), "", false, false, false, func() {
 				for _, r := range list {
 					emit(r, 1, "state:"+state, collapsed, &out)
 				}
@@ -275,28 +273,19 @@ func buildFold(tasks []bridge.TaskRow, meta map[string]Meta, collapsed map[strin
 	default:
 		groups := map[string]*bucket{}
 		var order []*bucket
-		repoIDs := map[string]string{}
-		for _, t := range kept {
-			if place := repoPlace(t); repoIDs[place] == "" {
-				repoIDs[place] = t.RepoID
-			}
-		}
 		for _, t := range kept {
 			key := UngroupedKey
 			label := i18n.T("sessions.ungrouped")
 			ungrouped, bots := true, false
-			repo, repoID, machine := "", "", ""
+			repo, repoID := "", ""
 			if meta[t.ID].Connector == "bot" {
 				key = BotsKey
 				label = i18n.T("sessions.bots")
 				ungrouped, bots = false, true
 			} else if !t.NoProject && t.Repo != "" && t.Repo != "." {
 				repo = t.Repo
-				key = repoPlace(t)
-				repoID = repoIDs[key]
-				if t.Machine != nil {
-					machine = t.Machine.ID
-				}
+				repoID = t.RepoID
+				key = repo
 				if repoID != "" {
 					key = repoID
 				}
@@ -305,15 +294,12 @@ func buildFold(tasks []bridge.TaskRow, meta map[string]Meta, collapsed map[strin
 			b := groups[key]
 			if b == nil {
 				b = &bucket{
-					key: key, repo: repo, repoID: repoID, machine: machine, ungrouped: ungrouped, bots: bots,
+					key: key, repo: repo, repoID: repoID, ungrouped: ungrouped, bots: bots,
 					label: label, order: orderOf(t),
 				}
 				groups[key] = b
 				order = append(order, b)
-			} else if b.machine != "" && machine == "" {
-				b.repo, b.machine = repo, ""
 			}
-			b.inbox = b.inbox || (!ungrouped && t.Connector == "inbox")
 			if meta[t.ID].Connector != "" || t.Connector != "" {
 				b.hasConnector = true
 			}
@@ -344,11 +330,10 @@ func buildFold(tasks []bridge.TaskRow, meta map[string]Meta, collapsed map[strin
 		sortGroups(live, mode)
 		for _, b := range live {
 			bucket := b
-			emitGroup(Item{
-				Group: bucket.key, Label: bucket.label, Repo: bucket.repo, Machine: bucket.machine,
-				Bots: bucket.bots, Ungrouped: bucket.ungrouped, Inbox: bucket.inbox, CanAdd: !bucket.bots,
-			}, func() {
-				if collapsed[bucket.key] {
+			canAdd := !bucket.bots
+			pk := bucket
+			emitGroup(pk.key, pk.label, pk.repo, pk.bots, pk.ungrouped, canAdd, func() {
+				if collapsed[pk.key] {
 					var keep func(*node) bool
 					keep = func(n *node) bool {
 						if n.task.ID == openID {
@@ -364,13 +349,13 @@ func buildFold(tasks []bridge.TaskRow, meta map[string]Meta, collapsed map[strin
 						}
 						return false
 					}
-					for _, n := range bucket.roots {
-						emitPeek(n, 1, bucket.key, collapsed, &out, keep)
+					for _, n := range pk.roots {
+						emitPeek(n, 1, pk.key, collapsed, &out, keep)
 					}
 					return
 				}
-				for _, n := range bucket.roots {
-					emit(n, 1, bucket.key, collapsed, &out)
+				for _, n := range pk.roots {
+					emit(n, 1, pk.key, collapsed, &out)
 				}
 			})
 		}
@@ -380,11 +365,102 @@ func buildFold(tasks []bridge.TaskRow, meta map[string]Meta, collapsed map[strin
 	return out
 }
 
-func repoPlace(t bridge.TaskRow) string {
-	if t.Machine == nil {
-		return t.Repo
+func emit(n *node, level int, group string, collapsed map[string]bool, out *[]Item) {
+	count := descendants(n)
+	folded := count > 0 && collapsed[FoldKey(n.task.ID)]
+	height := 32
+	if isBotRow(n.task) {
+		height = 46
 	}
-	return t.Machine.ID + "\x00" + t.Repo
+	*out = append(*out, Item{
+		Key: "t:" + n.task.ID, Kind: KindTask, Group: group, ID: n.task.ID,
+		Depth: min(level, MaxRowDepth), Level: level, ChildCount: count, Collapsed: folded,
+		Height: height,
+	})
+	if folded {
+		return
+	}
+	for _, kid := range n.kids {
+		emit(kid, level+1, group, collapsed, out)
+	}
+}
+
+func emitPeek(n *node, level int, group string, collapsed map[string]bool, out *[]Item, keep func(*node) bool) {
+	if !keep(n) {
+		return
+	}
+	count := descendants(n)
+	folded := count > 0 && collapsed[FoldKey(n.task.ID)]
+	height := 32
+	if isBotRow(n.task) {
+		height = 46
+	}
+	*out = append(*out, Item{
+		Key: "t:" + n.task.ID, Kind: KindTask, Group: group, ID: n.task.ID,
+		Depth: min(level, MaxRowDepth), Level: level, ChildCount: count, Collapsed: folded,
+		Height: height,
+	})
+	if folded {
+		return
+	}
+	for _, kid := range n.kids {
+		emitPeek(kid, level+1, group, collapsed, out, keep)
+	}
+}
+
+func assignGuides(items []Item) {
+	depthAt := func(i int) int {
+		if items[i].Kind == KindGroup {
+			return 0
+		}
+		return items[i].Depth
+	}
+	for i := range items {
+		if (items[i].Kind != KindTask && items[i].Kind != KindPane) || items[i].Depth < 2 {
+			continue
+		}
+		var b []byte
+		depth := items[i].Depth
+		for d := 2; d <= depth; d++ {
+			j := i + 1
+			for j < len(items) && depthAt(j) > d {
+				j++
+			}
+			more := j < len(items) && depthAt(j) == d
+			if d == depth {
+				if more {
+					b = append(b, 't')
+				} else {
+					b = append(b, 'e')
+				}
+			} else if more {
+				b = append(b, 'p')
+			} else {
+				b = append(b, 'b')
+			}
+		}
+		items[i].Guides = string(b)
+	}
+}
+
+func descendants(n *node) int {
+	total := 0
+	for _, kid := range n.kids {
+		total += 1 + descendants(kid)
+	}
+	return total
+}
+
+func createsCycle(child, parent *node, nodes map[string]*node) bool {
+	seen := map[string]bool{child.task.ID: true}
+	for cur := parent; cur != nil; {
+		if seen[cur.task.ID] {
+			return true
+		}
+		seen[cur.task.ID] = true
+		cur = nodes[cur.meta.Parent]
+	}
+	return false
 }
 
 func sortChildren(kids []*node, mode SortMode) {

@@ -1,43 +1,59 @@
 package files
 
 import (
-	"errors"
 	"fmt"
 	"sort"
 	"strings"
-	"time"
 
-	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 
-	"rove-native/internal/bridge"
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 )
 
 type notePick struct {
 	path      string
 	side      editor.DiffSide
-	firstBuf  int
 	lastBuf   int
+	first     int
+	last      int
 	startLine int
 	endLine   int
 }
 
 type noteDraft struct {
-	id     string
-	taskID string
-	path   string
-	start  int
-	line   int
-	body   *ui.Signal[string]
-	noteID string
-	from   string
-	saving bool
-	err    string
+	id        string
+	taskID    string
+	path      string
+	start     int
+	line      int
+	body      *ui.Signal[string]
+	noteID    string
+	from      string
+	code      string
+	before    *string
+	alone     bool
+	firstLine int
+	closed    bool
+	saving    bool
+	err       string
 }
 
-const composerAnnH = 148
+const composerAnnH = 150
+
+func (d *noteDraft) place() notePlace {
+	return notePlace{start: d.start, line: d.line, code: d.code, before: d.before, alone: d.alone, firstLine: d.firstLine}
+}
+
+func (d *noteDraft) touched() bool {
+	text := d.body.Peek()
+	return strings.TrimSpace(text) != "" && text != d.from
+}
+
+func notePlaceOf(n diffComment) notePlace {
+	return notePlace{start: n.StartLine, line: n.Line, code: n.Code}
+}
 
 func (m *Model) draftKey(taskID, id string) string { return taskID + "\x00" + id }
 
@@ -70,6 +86,7 @@ func (m *Model) newDraft(s *session, d *noteDraft) *noteDraft {
 
 func (m *Model) dropDraft(s *session, id string) {
 	delete(m.noteDrafts, m.draftKey(s.id, id))
+	m.persistDrafts()
 }
 
 func noteLabel(path string, start, line int) string {
@@ -102,7 +119,7 @@ func (m *Model) loadNotes(s *session) {
 	}, func(err error) {
 		s.notesBusy = false
 		if err != nil {
-			s.notesErr = errorText(err)
+			s.notesErr = kit.ErrorText(err)
 			m.refreshAnnotations(s)
 			m.bump(s)
 			return
@@ -119,37 +136,115 @@ func (m *Model) loadNotes(s *session) {
 	})
 }
 
-func (m *Model) pickLines(s *session, path string, r editor.DiffLineRange) {
-	if r.Start >= r.End {
-		s.pick = nil
-		m.syncLineActions(s)
-		return
-	}
-	b := s.doc.byPath[path]
+func (m *Model) draftLost(s *session, d *noteDraft) bool {
+	b := s.doc.byPath[d.path]
 	if b == nil {
-		s.pick = nil
-		m.syncLineActions(s)
-		return
+		return true
 	}
-	first, last, start, end, ok := b.pickRange(r)
-	if !ok {
-		s.pick = nil
-		m.syncLineActions(s)
-		return
+	_, _, ok := b.locate(d.place())
+	return !ok
+}
+
+func (m *Model) editingIDs(s *session) map[string]bool {
+	editing := map[string]bool{}
+	for _, d := range m.draftsFor(s.id) {
+		if d.noteID != "" && (!d.closed || m.draftLost(s, d)) {
+			editing[d.noteID] = true
+		}
 	}
-	s.pick = &notePick{path: path, side: r.Side, firstBuf: first, lastBuf: last, startLine: start, endLine: end}
+	return editing
+}
+
+type adriftItem struct {
+	draft string
+	note  string
+}
+
+func (m *Model) adrift(s *session, path string) []adriftItem {
+	if s.doc.kind == "" {
+		return nil
+	}
+	here := func(file string) bool {
+		if path == "" {
+			return s.doc.byPath[file] == nil
+		}
+		return file == path
+	}
+	var out []adriftItem
+	for _, d := range m.draftsFor(s.id) {
+		if here(d.path) && m.draftLost(s, d) {
+			out = append(out, adriftItem{draft: d.id})
+		}
+	}
+	editing := m.editingIDs(s)
+	for _, n := range s.notes {
+		if n.SentAt != nil || editing[n.ID] || !here(n.FilePath) {
+			continue
+		}
+		if b := s.doc.byPath[n.FilePath]; b != nil {
+			if _, _, ok := b.locate(notePlaceOf(n)); ok {
+				continue
+			}
+		}
+		out = append(out, adriftItem{note: n.ID})
+	}
+	return out
+}
+
+func (b *docBlock) gutterIndex(side editor.DiffSide, buf int) int {
+	for i := range b.gutter {
+		if s, at := b.rowAnchor(i); s == side && at == buf {
+			return i
+		}
+	}
+	for i, g := range b.gutter {
+		if side == editor.DiffOld && g.kind != '+' && g.oldIdx == buf {
+			return i
+		}
+		if side == editor.DiffNew && g.kind != '-' && g.newIdx == buf {
+			return i
+		}
+	}
+	return -1
+}
+
+func (b *docBlock) pickRows(path string, first, last int) notePick {
+	side, buf := b.rowAnchor(last)
+	return notePick{
+		path: path, side: side, lastBuf: buf, first: first, last: last,
+		startLine: displayLine(b.gutter[first]), endLine: displayLine(b.gutter[last]),
+	}
+}
+
+func (m *Model) rangePick(b *docBlock, r editor.DiffLineRange) (notePick, bool) {
+	from, to := b.gutterIndex(r.Side, r.Start), b.gutterIndex(r.Side, r.End)
+	if from < 0 || to < 0 {
+		return notePick{}, false
+	}
+	return b.pickRows(b.path, min(from, to), max(from, to)), true
+}
+
+func (m *Model) pickLines(s *session, path string, r editor.DiffLineRange) {
+	s.pick = nil
+	if b := s.doc.byPath[path]; b != nil && r != (editor.DiffLineRange{}) {
+		if pick, ok := m.rangePick(b, r); ok {
+			s.pick = &pick
+			s.dui.cursor = diffCursor{on: true, path: path, row: pick.last, ranged: pick.first != pick.last, anchor: pick.first}
+			m.focusKeys(s)
+			m.applySearchMarks(s)
+		}
+	}
 	m.syncLineActions(s)
 }
 
 func (m *Model) syncLineActions(s *session) {
-	for key, bs := range s.blockStates {
-		path, _, _ := strings.Cut(key, "|")
+	for path, bs := range s.blockStates {
 		var acts []editor.DiffLineAction
 		if s.pick != nil && s.pick.path == path {
 			acts = []editor.DiffLineAction{{
 				Side: s.pick.side,
 				Line: s.pick.lastBuf,
-				Key:  fmt.Sprintf("pick|%s|%d|%d", path, bs.layout, s.pick.lastBuf),
+				Key:  fmt.Sprintf("pick|%s|%d", path, s.pick.lastBuf),
 			}}
 		}
 		bs.st.LineActions = acts
@@ -162,11 +257,9 @@ func (m *Model) gutterComment(s *session, path string, r editor.DiffLineRange) {
 	if b == nil {
 		return
 	}
-	first, last, start, end, ok := b.pickRange(r)
-	if !ok {
-		return
+	if pick, ok := m.rangePick(b, r); ok {
+		m.openComposer(s, pick)
 	}
-	m.openComposer(s, notePick{path: path, side: r.Side, firstBuf: first, lastBuf: last, startLine: start, endLine: end})
 }
 
 func (m *Model) commentPick(s *session) {
@@ -176,42 +269,68 @@ func (m *Model) commentPick(s *session) {
 	m.openComposer(s, *s.pick)
 }
 
+func (m *Model) draftsChanged(s *session) {
+	m.persistDrafts()
+	m.refreshAnnotations(s)
+	m.bump(s)
+}
+
 func (m *Model) openComposer(s *session, pick notePick) {
+	b := s.doc.byPath[pick.path]
+	if b == nil {
+		return
+	}
+	s.pick = nil
+	m.syncLineActions(s)
 	for _, d := range m.draftsFor(s.id) {
-		if d.noteID == "" && d.path == pick.path && d.line == pick.endLine {
+		if d.noteID != "" || d.path != pick.path {
+			continue
+		}
+		if _, last, ok := b.locate(d.place()); ok && last == pick.last {
+			d.closed = false
+			m.draftsChanged(s)
 			return
 		}
 	}
+	for _, d := range m.draftsFor(s.id) {
+		if !d.touched() && !d.saving {
+			m.dropDraft(s, d.id)
+		}
+	}
+	p := b.anchorOf(pick.first, pick.last)
 	start := pick.startLine
 	if start == pick.endLine {
 		start = 0
 	}
-	m.newDraft(s, &noteDraft{path: pick.path, start: start, line: pick.endLine})
-	s.pick = nil
-	m.syncLineActions(s)
-	m.refreshAnnotations(s)
-	m.bump(s)
+	m.newDraft(s, &noteDraft{path: pick.path, start: start, line: pick.endLine, code: p.code, before: p.before, alone: p.alone, firstLine: p.firstLine})
+	m.draftsChanged(s)
 }
 
 func (m *Model) editNote(s *session, n diffComment) {
+	found := false
 	for _, d := range m.draftsFor(s.id) {
 		if d.noteID == n.ID {
-			return
+			d.closed, found = false, true
 		}
 	}
-	start := n.StartLine
-	if start == n.Line {
-		start = 0
+	if !found {
+		start := n.StartLine
+		if start == n.Line {
+			start = 0
+		}
+		m.newDraft(s, &noteDraft{path: n.FilePath, start: start, line: n.Line, code: n.Code, noteID: n.ID, from: n.Body, body: ui.NewSignal(n.Body)})
 	}
-	m.newDraft(s, &noteDraft{path: n.FilePath, start: start, line: n.Line, noteID: n.ID, from: n.Body, body: ui.NewSignal(n.Body)})
-	m.refreshAnnotations(s)
-	m.bump(s)
+	m.draftsChanged(s)
+	m.showNote(s, n)
 }
 
-func addNoteArgs(taskID, path string, start, line int, body string) map[string]any {
-	args := map[string]any{"taskId": taskID, "filePath": path, "line": line, "body": body}
-	if start > 0 && start < line {
-		args["startLine"] = start
+func addNoteArgs(taskID, path string, p notePlace, body string) map[string]any {
+	args := map[string]any{"taskId": taskID, "filePath": path, "line": p.line, "body": body}
+	if p.start > 0 && p.start < p.line {
+		args["startLine"] = p.start
+	}
+	if p.code != "" {
+		args["code"] = p.code
 	}
 	return args
 }
@@ -228,7 +347,7 @@ func (m *Model) submitDraft(s *session, id string) {
 	d.saving = true
 	d.err = ""
 	m.bump(s)
-	taskID, path, start, line := s.id, d.path, d.start, d.line
+	taskID, path, place := s.id, d.path, placeNow(d.place(), s.doc.byPath[d.path])
 	noteID := d.noteID
 	editing := false
 	if noteID != "" {
@@ -244,22 +363,21 @@ func (m *Model) submitDraft(s *session, id string) {
 		if editing {
 			var out reviewNoteReply
 			err := m.do("review.edit", map[string]any{"taskId": taskID, "id": noteID, "body": body}, &out)
-			var ae *bridge.APIError
-			if errors.As(err, &ae) && ae.Code == "NOT_FOUND" {
+			if kit.ErrorCode(err) == "NOT_FOUND" {
 				replaced = noteID
-				err = m.do("review.add", addNoteArgs(taskID, path, start, line, body), &out)
+				err = m.do("review.add", addNoteArgs(taskID, path, place, body), &out)
 			}
 			saved = out.Note
 			return err
 		}
 		var out reviewNoteReply
-		err := m.do("review.add", addNoteArgs(taskID, path, start, line, body), &out)
+		err := m.do("review.add", addNoteArgs(taskID, path, place, body), &out)
 		saved = out.Note
 		return err
 	}, func(err error) {
 		d.saving = false
 		if err != nil {
-			d.err = errorText(err)
+			d.err = kit.ErrorText(err)
 			m.bump(s)
 			return
 		}
@@ -285,30 +403,46 @@ func (m *Model) submitDraft(s *session, id string) {
 				s.notes = append(s.notes, saved)
 			}
 		}
-		m.refreshAnnotations(s)
-		m.bump(s)
+		m.draftsChanged(s)
 	})
 }
 
-// leaveDraft is Escape in the composer: an untouched new draft is dropped,
-// anything typed stays in the tray as unfinished.
+// leaveDraft is Escape in the composer.
 func (m *Model) leaveDraft(s *session, id string) {
 	d := m.findDraft(s, id)
-	if d == nil {
+	if d == nil || d.saving {
 		return
 	}
-	body := strings.TrimSpace(d.body.Peek())
-	if d.noteID == "" && (body == "" || body == strings.TrimSpace(d.from)) {
+	switch {
+	case m.draftLost(s, d):
+		m.discardDraft(s, id)
+		return
+	case !d.touched():
 		m.dropDraft(s, id)
+	default:
+		d.closed = true
 	}
-	m.refreshAnnotations(s)
-	m.bump(s)
+	m.draftsChanged(s)
+	m.focusKeys(s)
 }
 
-func (m *Model) cancelDraft(s *session, id string) {
+func (m *Model) discardDraft(s *session, id string) {
+	d := m.findDraft(s, id)
+	if d == nil || d.saving {
+		return
+	}
+	undo := d.touched()
 	m.dropDraft(s, id)
-	m.refreshAnnotations(s)
-	m.bump(s)
+	m.draftsChanged(s)
+	if !undo {
+		return
+	}
+	label := draftLabel(d)
+	kit.ToastAction(m.ctx, "", fmt.Sprintf(i18n.Peek("files.discarded"), label), i18n.Peek("files.restoreNote"), func() {
+		d.closed = false
+		m.noteDrafts[m.draftKey(d.taskID, d.id)] = d
+		m.draftsChanged(s)
+	})
 }
 
 func (m *Model) dropNote(s *session, n diffComment) {
@@ -321,7 +455,7 @@ func (m *Model) dropNoteID(s *session, id string) {
 		return m.do("review.remove", map[string]any{"taskId": s.id, "id": id}, &out)
 	}, func(err error) {
 		if err != nil {
-			s.notice, s.noticeErr = errorText(err), true
+			s.notice, s.noticeErr = kit.ErrorText(err), true
 			m.bump(s)
 			return
 		}
@@ -369,14 +503,14 @@ func (m *Model) sendNotes(s *session) {
 	s.sending = true
 	s.notice, s.noticeErr = "", false
 	m.bump(s)
-	id := s.id
+	target := m.engineTarget(s.id)
 	var reply reviewSendReply
 	m.async(func() error {
-		return m.do("review.send", map[string]any{"taskId": id}, &reply)
+		return m.do("review.send", target(), &reply)
 	}, func(err error) {
 		s.sending = false
 		if err != nil {
-			s.notice, s.noticeErr = errorText(err), true
+			s.notice, s.noticeErr = kit.ErrorText(err), true
 			m.bump(s)
 			return
 		}
@@ -393,182 +527,4 @@ func (m *Model) sendNotes(s *session) {
 		m.loadNotes(s)
 		m.bump(s)
 	})
-}
-
-func noteCardHeight(body string, layout editor.DiffLayout) float32 {
-	cols := 44
-	if layout == editor.DiffSplit {
-		cols = 18
-	}
-	rows := (len([]rune(body)) + cols - 1) / cols
-	if rows < 1 {
-		rows = 1
-	}
-	return float32(42 + rows*17)
-}
-
-func (m *Model) annotateBlock(s *session, b *docBlock, st *editor.DiffState) {
-	anns := make([]editor.DiffAnnotation, 0, 2)
-	drafts := m.draftsFor(s.id)
-	editing := map[string]bool{}
-	for _, d := range drafts {
-		if d.noteID != "" {
-			editing[d.noteID] = true
-		}
-	}
-	for _, n := range s.notes {
-		if n.FilePath != b.path || editing[n.ID] {
-			continue
-		}
-		side, buf, ok := b.anchor(n.Line)
-		if !ok {
-			continue
-		}
-		anns = append(anns, editor.DiffAnnotation{Side: side, Line: buf, Height: noteCardHeight(n.Body, st.Layout), Key: "note|" + n.ID})
-	}
-	for _, d := range drafts {
-		if d.path != b.path {
-			continue
-		}
-		side, buf, ok := b.anchor(d.line)
-		if !ok {
-			continue
-		}
-		anns = append(anns, editor.DiffAnnotation{Side: side, Line: buf, Height: composerAnnH, Key: "draft|" + d.id})
-	}
-	st.Annotations = anns
-	st.Refresh()
-}
-
-func (m *Model) refreshAnnotations(s *session) {
-	for key, bs := range s.blockStates {
-		path, _, _ := strings.Cut(key, "|")
-		b := s.doc.byPath[path]
-		if b == nil {
-			continue
-		}
-		m.annotateBlock(s, b, bs.st)
-	}
-}
-
-func blockLineY(b *docBlock, side editor.DiffSide, want int) float32 {
-	lines := strings.Split(strings.TrimSuffix(b.chunk, "\n"), "\n")
-	inHunk := false
-	oldIdx, newIdx, row, seps := 0, 0, 0, 0
-	for _, raw := range lines {
-		line := strings.TrimSuffix(raw, "\r")
-		if !inHunk {
-			if strings.HasPrefix(line, "@@") {
-				inHunk = true
-				seps++
-			}
-			continue
-		}
-		if strings.HasPrefix(line, "@@") {
-			seps++
-			continue
-		}
-		if line == "" || strings.HasPrefix(line, "\\") {
-			continue
-		}
-		hit := func(idx int, s editor.DiffSide) bool { return s == side && idx == want }
-		switch line[0] {
-		case ' ':
-			if hit(newIdx, editor.DiffNew) || hit(oldIdx, editor.DiffOld) {
-				return float32(seps)*searchSepH + float32(row)*searchRowH
-			}
-			row++
-			oldIdx++
-			newIdx++
-		case '+':
-			if hit(newIdx, editor.DiffNew) {
-				return float32(seps)*searchSepH + float32(row)*searchRowH
-			}
-			row++
-			newIdx++
-		case '-':
-			if hit(oldIdx, editor.DiffOld) {
-				return float32(seps)*searchSepH + float32(row)*searchRowH
-			}
-			row++
-			oldIdx++
-		}
-	}
-	return 0
-}
-
-func (m *Model) scrollToBlockLine(s *session, path string, side editor.DiffSide, buf int) {
-	list := s.docList
-	if list == nil {
-		return
-	}
-	items := m.docItems(s)
-	idx := -1
-	for i, it := range items {
-		if it.header && it.path == path {
-			idx = i
-			break
-		}
-	}
-	if idx < 0 {
-		return
-	}
-	b := s.doc.byPath[path]
-	if b == nil {
-		return
-	}
-	if idx+1 >= len(items) || items[idx+1].header || items[idx+1].path != path {
-		list.ScrollTo(idx, style.Start)
-		return
-	}
-	metaH := float32(len(b.meta)) * searchMetaH
-	rowIdx := idx + 1
-	list.Reveal(rowIdx, metaH+blockLineY(b, side, buf), searchRowH)
-	if m.ctx == nil {
-		return
-	}
-	m.ctx.After(24*time.Millisecond, func() {
-		if s.docList != list {
-			return
-		}
-		now := m.docItems(s)
-		if rowIdx >= len(now) || now[rowIdx].header || now[rowIdx].path != path {
-			return
-		}
-		key := fmt.Sprintf("%s|%d", path, s.layout.Peek())
-		bs := s.blockStates[key]
-		if bs == nil {
-			return
-		}
-		list.Reveal(rowIdx, metaH+float32(bs.st.LineTop(side, buf)), searchRowH)
-	})
-}
-
-func (m *Model) showNote(s *session, n diffComment) {
-	m.showAt(s, n.FilePath, n.Line)
-}
-
-func (m *Model) showDraft(s *session, d *noteDraft) {
-	m.showAt(s, d.path, d.line)
-}
-
-func (m *Model) showAt(s *session, path string, line int) {
-	b := s.doc.byPath[path]
-	if b == nil {
-		return
-	}
-	if m.isFolded(s, b) {
-		s.foldChoice[path] = false
-	}
-	side, buf, ok := b.anchor(line)
-	if !ok {
-		m.bump(s)
-		return
-	}
-	m.bump(s)
-	if m.ctx == nil {
-		m.scrollToBlockLine(s, path, side, buf)
-		return
-	}
-	m.ctx.After(16*time.Millisecond, func() { m.scrollToBlockLine(s, path, side, buf) })
 }

@@ -1,6 +1,7 @@
 package files
 
 import (
+	"rove-native/internal/kit"
 	"time"
 
 	s "github.com/egoist/mygo/style"
@@ -27,7 +28,7 @@ func paneToggle(app *state.App, key, titleKey string, open func() bool, toggle f
 		Children(func() {
 			disclosure(app, open)
 			ui.Text(func() string { return i18n.T(titleKey) }).Style(
-				s.FontSize(typeScale(app).Meta), s.SingleLine(true),
+				s.FontSize(kit.Type(app).Meta), s.SingleLine(true),
 				s.TextColor(func() s.Color {
 					if hovered.Get() {
 						return app.Palette.Get().Ink
@@ -88,7 +89,7 @@ func backgroundMark(app *state.App, status string) {
 
 func backgroundRowView(app *state.App, m *Model, sess *session, id string) {
 	bg := sess.background
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	row := func() backgroundRow { return findBackground(bg.rows.Get(), id) }
 	command := func() string { return row().Command }
 	open := func() bool { return bg.open.Get()[id] }
@@ -141,7 +142,7 @@ func backgroundRowView(app *state.App, m *Model, sess *session, id string) {
 }
 
 func backgroundLog(app *state.App, bg *backgroundPane, id string) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	line := func(text func() string, color func(theme.Palette) s.Color) ui.Element {
 		return ui.Text(text).Style(
 			s.Width(s.Fill), s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.LineHeight(theme.BodyLineHeight), s.Wrap(true),

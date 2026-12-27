@@ -128,18 +128,9 @@ func SidebarPaneSelect(app *state.App, r *feature.Registry, taskID, tabID, leafI
 	ts := m.taskStateWithCache(taskID)
 	m.enterTask(ts)
 	app.Select(taskID)
+	m.selectTab(ts, tabID)
 	if t, ok := m.findTab(ts, tabID); ok {
-		ts.pendingSelect, ts.pendingLeaf = "", ""
-		m.selectTab(ts, tabID)
-		if leafID == "" || !t.HasLeaf(leafID) {
-			leafID = m.activeLeaf(ts, t)
-		}
 		m.setLeaf(ts, t, leafID)
-	} else {
-		ts.pendingSelect, ts.pendingLeaf = tabID, leafID
-		if !ts.fetching {
-			m.refreshTask(ts, true)
-		}
 	}
 	m.notifySelected(ts)
 }

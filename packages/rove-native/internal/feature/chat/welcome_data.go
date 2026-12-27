@@ -3,6 +3,7 @@ package chat
 import (
 	"context"
 	"encoding/json"
+	"rove-native/internal/kit"
 	"strings"
 	"time"
 
@@ -110,7 +111,7 @@ func welcomeStartLogin(app *state.App, c *ui.Context, login welcomeEngine) {
 		}
 		app.Post(func() {
 			if err != nil {
-				c.AddToast(ui.Toast{ID: "welcome-login", Type: "error", Title: err.Error()})
+				c.AddToast(ui.Toast{ID: "welcome-login", Type: "error", Title: kit.ErrorText(err)})
 				return
 			}
 			if opened.TaskID != "" {

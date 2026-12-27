@@ -164,7 +164,7 @@ func legacyDialog(app *state.App, m *Model) {
 			kit.Button(app, kit.ButtonProps{
 				Key: "worktrees-legacy-clean", Label: label("worktrees.legacy.clean"), Tone: kit.Primary,
 				Disabled: m.legacyBusy.Get, OnClick: func() { m.legacyCleanup(app) },
-			}).AutoFocus()
+			}).AutoFocus().OnKey(landflow.HeldEnter)
 		})
 	})
 }

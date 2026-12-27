@@ -1,13 +1,9 @@
-// Package archiveflow is the one way to archive sessions: it checks what
-// archiving would stop or destroy, asks when that matters, and offers Undo.
 package archiveflow
 
 import (
-	"log"
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -17,362 +13,456 @@ import (
 	"rove-native/internal/state"
 )
 
-type options struct{ force, promote bool }
-
-// step runs off the UI thread and returns what to do back on it.
-type step func() (func(), error)
-
-type spec struct {
-	title, body, confirm, second string
-	danger                       bool
-	run, runSecond               step
-	busy                         func(secondary bool) spec
+type reply struct {
+	Changed  []string `json:"changed"`
+	Promoted []string `json:"promoted"`
 }
 
-type model struct {
-	app     *state.App
-	ctx     *ui.Context
-	open    *ui.Signal[bool]
-	sending *ui.Signal[bool]
-	spec    *ui.Signal[*spec]
-	errText *ui.Signal[string]
-	gen     int
-	loading bool
+type gone struct {
+	id          string
+	only, adopt []string
 }
 
-var (
-	modelsMu sync.Mutex
-	models   = map[*state.App]*model{}
-)
+type opts struct{ force, promote bool }
 
-func modelFor(app *state.App) *model {
-	modelsMu.Lock()
-	defer modelsMu.Unlock()
-	if m := models[app]; m != nil {
-		return m
-	}
-	m := &model{
-		app: app, open: ui.NewSignal(false), sending: ui.NewSignal(false),
-		spec: ui.NewSignal[*spec](nil), errText: ui.NewSignal(""),
-	}
-	models[app] = m
-	return m
-}
-
-// Dialogs mounts the confirmation; the shell calls it once.
-func Dialogs(app *state.App) {
-	m := modelFor(app)
-	m.ctx = ui.Current()
-	current := func() spec {
-		if s := m.spec.Get(); s != nil {
-			return *s
+func find(app *state.App, id string) (state.Task, bool) {
+	p := app.Payload.Peek()
+	for _, list := range [][]state.Task{p.Tasks, p.Archived} {
+		for _, t := range list {
+			if t.ID == id {
+				return t, true
+			}
 		}
-		return spec{}
 	}
-	kit.Confirm(app, kit.ConfirmProps{
-		Key: "archive", Open: m.open,
-		Title:       func() string { return current().title },
-		Body:        func() string { return current().body },
-		Action:      func() string { return current().confirm },
-		DangerNow:   func() bool { return current().danger },
-		Secondary:   func() string { return current().second },
-		OnSecondary: func() { m.press(true) },
-		OnConfirm:   func() { m.press(false) },
-		Busy:        m.sending.Get,
-		Error:       m.errText.Get,
+	return state.Task{}, false
+}
+
+func preflight(app *state.App, ids []string, unread []state.Task) []preflightRow {
+	if len(ids) == 0 {
+		return nil
+	}
+	var res struct {
+		Tasks []preflightRow `json:"tasks"`
+	}
+	if kit.Call(app, time.Minute, "task.archivePreflight", map[string]any{"taskIds": ids}, &res) != nil {
+		res.Tasks = nil
+	}
+	for _, t := range unread {
+		if !slices.ContainsFunc(res.Tasks, func(r preflightRow) bool { return r.TaskID == t.ID }) {
+			res.Tasks = append(res.Tasks, preflightRow{TaskID: t.ID, Live: 1, Blocked: "unknown"})
+		}
+	}
+	return res.Tasks
+}
+
+func offerUndo(app *state.App, text string, done []gone, open string) {
+	ui.Current().AddToast(ui.Toast{
+		ID: "archived-" + done[0].id, Title: text, Timeout: 8 * time.Second,
+		Action:   i18n.Peek("archive.undo"),
+		OnAction: func() { undo(app, done, open) },
 	})
 }
 
-func (m *model) show(s spec) {
-	m.gen++
-	m.spec.Set(&s)
-	m.errText.Set("")
-	m.sending.Set(false)
-	m.open.Set(true)
-}
-
-func (m *model) press(secondary bool) {
-	s := m.spec.Peek()
-	if s == nil || m.sending.Peek() {
-		return
-	}
-	run := s.run
-	if secondary {
-		run = s.runSecond
-	}
-	gen := m.gen
-	m.sending.Set(true)
-	m.errText.Set("")
+func undo(app *state.App, done []gone, open string) {
 	go func() {
-		done, err := run()
-		m.app.Post(func() {
-			shown := gen == m.gen && m.open.Peek()
-			if shown {
-				m.sending.Set(false)
+		var failed []string
+		for _, g := range done {
+			args := map[string]any{"taskId": g.id, "archived": false}
+			if len(g.only) > 0 {
+				args["only"] = g.only
 			}
-			switch {
-			case err == nil:
-				if shown {
-					m.open.Set(false)
-				}
-				done()
-			case !shown:
-				m.failed(err)
-			case s.busy != nil && kit.ErrorCode(err) == "TASK_BUSY":
-				m.show(s.busy(secondary))
-			default:
-				m.errText.Set(kit.ErrorText(err))
+			if len(g.adopt) > 0 {
+				args["adopt"] = g.adopt
 			}
-		})
-	}()
-}
-
-func (m *model) failed(err error) {
-	msg := kit.ErrorText(err)
-	if !kit.Uncertain(err) && kit.ErrorCode(err) != "MACHINE_NO_ANSWER" {
-		msg = fill("archive.failed", "error", msg)
-	}
-	kit.Toast(m.ctx, "error", msg)
-}
-
-// Request archives the sessions, asking first when rove-web would. done, if
-// any, runs on the UI thread once something has been sent and answered. UI thread.
-func Request(app *state.App, ids []string, done func()) {
-	m := modelFor(app)
-	if len(ids) == 0 || m.loading {
-		return
-	}
-	m.loading = true
-	payload := app.Payload.Peek()
-	snap := snapshot{
-		rows:  slices.Clone(payload.Tasks),
-		tabs:  app.Tabs.Peek(),
-		gates: slices.Clone(payload.Gates),
-	}
-	if done == nil {
-		done = func() {}
-	}
-	go func() {
-		var reply struct {
-			Machines []machine `json:"machines"`
-		}
-		err := kit.Call(app, 15*time.Second, "machines.list", map[string]any{}, &reply)
-		for _, row := range reply.Machines {
-			if row.Sandbox {
-				snap.boxes = append(snap.boxes, row)
+			if err := kit.Call(app, time.Minute, "task.archive", args, nil); err != nil {
+				failed = append(failed, ErrorText(err))
 			}
-		}
-		var next func()
-		switch {
-		case err != nil:
-			next = func() { m.failed(err) }
-		case len(ids) == 1:
-			next = m.single(snap, ids[0], done)
-		default:
-			next = m.many(snap, ids, done)
 		}
 		app.Post(func() {
-			m.loading = false
-			next()
+			if len(failed) > 0 {
+				kit.Toast(ui.Current(), "error", fill("archive.restoreFailed", "error", strings.Join(failed, "\n")))
+			}
+			if slices.ContainsFunc(done, func(g gone) bool { return g.id == open || slices.Contains(g.only, open) }) && open != "" {
+				app.Select(open)
+			}
 		})
 	}()
 }
 
-func (m *model) preflight(snap snapshot, ids map[string]bool) []check {
-	want := make([]string, 0, len(ids))
-	for _, t := range snap.rows {
-		if ids[t.ID] {
-			want = append(want, t.ID)
+func Restore(app *state.App, ids ...string) {
+	titles := make([]string, len(ids))
+	for i, id := range ids {
+		titles[i] = id
+		if t, ok := find(app, id); ok {
+			titles[i] = t.Name()
 		}
 	}
-	var reply struct {
-		Tasks []check `json:"tasks"`
-	}
-	if err := kit.Call(m.app, 15*time.Second, "task.archivePreflight", map[string]any{"taskIds": want}, &reply); err != nil {
-		log.Printf("[rove-native] task.archivePreflight: %v", err)
-		reply.Tasks = nil
-	}
-	read := map[string]bool{}
-	for _, c := range reply.Tasks {
-		read[c.TaskID] = true
-	}
-	for _, t := range within(snap.rows, ids) {
-		if !read[t.ID] && snap.live(t) {
-			reply.Tasks = append(reply.Tasks, check{TaskID: t.ID, Live: 1, Blocked: "unknown"})
-		}
-	}
-	return reply.Tasks
-}
-
-func title(snap snapshot, id string) string {
-	for _, t := range snap.rows {
-		if t.ID == id {
-			return t.Name()
-		}
-	}
-	return id
-}
-
-// single returns the UI-thread action for one session.
-func (m *model) single(snap snapshot, id string, done func()) func() {
-	name := title(snap, id)
-	run := func(o options) step { return m.archiveOne(id, name, o, done) }
-	busy := func(promote bool) spec {
-		return spec{
-			title: i18n.Peek("archive.busyTitle"), body: fill("archive.busyBody", "title", name),
-			confirm: i18n.Peek("archive.busyConfirm"), danger: true,
-			run: run(options{force: true, promote: promote}),
-		}
-	}
-	ask := func(s spec) func() { return func() { m.show(s) } }
-	askBusy := func(notes []string) spec {
-		s := busy(false)
-		s.body = strings.Join(append([]string{s.body}, notes...), "\n\n")
-		return s
-	}
-	attempt := func() {
-		m.loading = true
-		go func() {
-			ok, err := run(options{})()
-			m.app.Post(func() {
-				m.loading = false
-				switch {
-				case err == nil:
-					ok()
-				case kit.ErrorCode(err) == "TASK_BUSY":
-					m.show(askBusy(nil))
-				default:
-					m.failed(err)
-				}
-			})
-		}()
-	}
-	for _, box := range snap.boxes {
-		if box.SandboxOwner == id {
-			return ask(spec{
-				title:   fill("archive.sandboxTitle", "title", name),
-				body:    fill("archive.sandboxBody", "machine", box.Alias),
-				confirm: i18n.Peek("archive.sandboxConfirm"), danger: true,
-				run:  run(options{}),
-				busy: func(bool) spec { return busy(false) },
-			})
-		}
-	}
-	reach := subtree(snap.rows, id)
-	going := within(snap.rows, reach)
-	var checked []check
-	if slices.ContainsFunc(going, snap.live) {
-		checked = m.preflight(snap, reach)
-	}
-	notes := stopNotes(going, checked)
-	children := 0
-	var own []state.Task
-	for _, t := range snap.rows {
-		child := t.ParentTaskID == id
-		if child && t.Connector != "bot-chat" {
-			children++
-		}
-		if t.ID == id || child && t.Connector == "bot-chat" {
-			own = append(own, t)
-		}
-	}
-	if children == 0 {
-		var row check
-		for _, c := range checked {
-			if c.TaskID == id {
-				row = c
+	go func() {
+		var restored, failed []string
+		for i, id := range ids {
+			if err := kit.Call(app, time.Minute, "task.archive", map[string]any{"taskId": id, "archived": false}, nil); err != nil {
+				failed = append(failed, titles[i]+": "+ErrorText(err))
+			} else {
+				restored = append(restored, titles[i])
 			}
 		}
+		app.Post(func() {
+			if len(restored) > 0 {
+				kit.Toast(ui.Current(), "", fill("archive.restored", "title", strings.Join(restored, ", ")))
+			}
+			if len(failed) > 0 {
+				kit.Toast(ui.Current(), "error", fill("archive.restoreFailed", "error", strings.Join(failed, "\n")))
+			}
+			app.RefreshTasks()
+		})
+	}()
+}
+
+type session struct {
+	app             *state.App
+	id, title, open string
+}
+
+func (f session) run(o opts) (func(), error) {
+	args := map[string]any{"taskId": f.id, "archived": true}
+	if o.force {
+		args["force"] = true
+	}
+	if o.promote {
+		args["promote"] = true
+	}
+	var res reply
+	if err := kit.Call(f.app, time.Minute, "task.archive", args, &res); err != nil {
+		return nil, err
+	}
+	return func() {
+		text := fill("archive.done", "title", f.title)
+		if o.promote && res.Promoted == nil {
+			kit.Toast(ui.Current(), "", text)
+			return
+		}
+		offerUndo(f.app, text, []gone{{id: f.id, only: res.Changed, adopt: res.Promoted}}, f.open)
+	}, nil
+}
+
+func (f session) spec(spec Spec, pick func(secondary bool) opts) Spec {
+	var done func()
+	spec.Run = func(secondary bool) error {
+		var err error
+		done, err = f.run(pick(secondary))
+		return err
+	}
+	spec.Done = func() { done() }
+	spec.ErrText = func(err error) string { return fill("archive.failed", "error", ErrorText(err)) }
+	if spec.Escalate == nil {
+		spec.Escalate = func(err error, secondary bool) *Spec {
+			if kit.ErrorCode(err) != "TASK_BUSY" {
+				return nil
+			}
+			o := pick(secondary)
+			o.force = true
+			next := f.busySpec(nil, o)
+			return &next
+		}
+	}
+	return spec
+}
+
+func (f session) busySpec(notes []string, o opts) Spec {
+	return f.spec(Spec{
+		Title:    i18n.Peek("archive.busyTitle"),
+		Body:     strings.Join(append([]string{fill("archive.busyBody", "title", f.title)}, notes...), "\n\n"),
+		Label:    i18n.Peek("archive.busyConfirm"),
+		Danger:   true,
+		Escalate: func(error, bool) *Spec { return nil },
+	}, func(bool) opts { return o })
+}
+
+func (f session) attempt() {
+	go func() {
+		done, err := f.run(opts{})
+		f.app.Post(func() {
+			switch {
+			case err == nil:
+				done()
+			case kit.ErrorCode(err) == "TASK_BUSY":
+				Confirm(f.app, f.busySpec(nil, opts{force: true}))
+			case kit.Uncertain(err):
+				kit.Toast(ui.Current(), "error", ErrorText(err))
+			default:
+				kit.Toast(ui.Current(), "error", fill("archive.failed", "error", ErrorText(err)))
+			}
+		})
+	}()
+}
+
+func begin(app *state.App) bool {
+	modelsMu.Lock()
+	defer modelsMu.Unlock()
+	if pending[app] {
+		return false
+	}
+	pending[app] = true
+	return true
+}
+
+func end(app *state.App) {
+	modelsMu.Lock()
+	defer modelsMu.Unlock()
+	delete(pending, app)
+}
+
+func Open(app *state.App, taskID string) {
+	task, ok := find(app, taskID)
+	if !ok {
+		return
+	}
+	if task.Archived {
+		Restore(app, taskID)
+		return
+	}
+	if !begin(app) {
+		return
+	}
+	f := session{app: app, id: taskID, title: task.Name(), open: app.Selected.Peek()}
+	rows := slices.Clone(app.Payload.Peek().Tasks)
+	going := Reach(rows, taskID)
+	var ids []string
+	var alive []state.Task
+	for _, t := range going {
+		ids = append(ids, t.ID)
+		if live(app, t) {
+			alive = append(alive, t)
+		}
+	}
+	go func() {
+		var machines Machines
+		err := kit.Call(app, time.Minute, "machines.list", nil, &machines)
+		var checked []preflightRow
+		if err == nil && len(alive) > 0 {
+			checked = preflight(app, ids, alive)
+		}
+		app.Post(func() {
+			end(app)
+			if err != nil {
+				kit.Toast(ui.Current(), "error", fill("archive.failed", "error", ErrorText(err)))
+				return
+			}
+			f.ask(machines, rows, going, checked)
+		})
+	}()
+}
+
+func (f session) ask(machines Machines, rows, going []state.Task, checked []preflightRow) {
+	for _, box := range machines.Machines {
+		if box.Sandbox && box.SandboxOwner == f.id {
+			Confirm(f.app, f.spec(Spec{
+				Title:  fill("archive.sandboxTitle", "title", f.title),
+				Body:   fill("archive.sandboxBody", "machine", box.Alias),
+				Label:  i18n.Peek("archive.sandboxConfirm"),
+				Danger: true,
+			}, func(bool) opts { return opts{} }))
+			return
+		}
+	}
+	notes := stopNotes(going, checked)
+	blocked := map[string]preflightRow{}
+	for _, r := range checked {
+		blocked[r.TaskID] = r
+	}
+	var busy []string
+	var children, own []state.Task
+	for _, t := range going {
+		if r := blocked[t.ID]; r.Blocked != "" {
+			busy = append(busy, t.Name()+" · "+why(r.Blocked))
+		}
+	}
+	for _, t := range rows {
+		if t.ID == f.id {
+			own = append(own, t)
+		}
+		if t.ParentTaskID == f.id {
+			if t.Connector == "bot-chat" {
+				own = append(own, t)
+			} else {
+				children = append(children, t)
+			}
+		}
+	}
+	if len(children) == 0 {
+		row := blocked[f.id]
 		unknown := row.Blocked == "unknown"
 		if row.Blocked != "" && !unknown {
-			return ask(askBusy(append([]string{name + " · " + why(row.Blocked)}, notes...)))
+			Confirm(f.app, f.busySpec(append([]string{f.title + " · " + why(row.Blocked)}, notes...), opts{force: true}))
+			return
 		}
 		if !row.Lost && !unknown {
-			return attempt
+			f.attempt()
+			return
 		}
-		head := name
+		head := f.title
 		if unknown {
 			head += " · " + why("unknown")
 		}
-		return ask(spec{
-			title: i18n.Peek("archive.askOne"), body: strings.Join(append([]string{head}, notes...), "\n\n"),
-			confirm: i18n.Peek("archive.confirm"), danger: true,
-			run:  run(options{}),
-			busy: func(bool) spec { return busy(false) },
-		})
+		Confirm(f.app, f.spec(Spec{
+			Title:  i18n.Peek("archive.askOne"),
+			Body:   strings.Join(append([]string{head}, notes...), "\n\n"),
+			Label:  i18n.Peek("archive.confirm"),
+			Danger: true,
+		}, func(bool) opts { return opts{} }))
+		return
 	}
 	all := fill("archive.all", "count", strconv.Itoa(len(going)))
-	var still []string
-	for _, c := range checked {
-		for _, t := range going {
-			if c.Blocked != "" && t.ID == c.TaskID {
-				still = append(still, t.Name()+" · "+why(c.Blocked))
-			}
-		}
-	}
 	body := append([]string{i18n.Peek("archive.childrenBody")}, stopNotes(own, checked)...)
 	if len(notes) > 0 {
 		body = append(body, all+"\n"+strings.Join(notes, "\n"))
 	}
-	if len(still) > 0 {
-		body = append(body, i18n.Peek("archive.stillBusy")+"\n"+list(still))
+	if len(busy) > 0 {
+		body = append(body, i18n.Peek("archive.stillBusy")+"\n"+named(busy))
 	}
-	return ask(spec{
-		title: fill("archive.childrenTitle", "title", name, "count", strconv.Itoa(children)),
-		body:  strings.Join(body, "\n\n"), confirm: i18n.Peek("archive.childrenPromote"), second: all,
-		run:       run(options{promote: true}),
-		runSecond: run(options{}),
-		busy:      func(secondary bool) spec { return busy(!secondary) },
-	})
+	Confirm(f.app, f.spec(Spec{
+		Title:     fill("archive.childrenTitle", "title", f.title, "count", strconv.Itoa(len(children))),
+		Body:      strings.Join(body, "\n\n"),
+		Label:     i18n.Peek("archive.promote"),
+		Secondary: all,
+	}, func(secondary bool) opts { return opts{promote: !secondary} }))
 }
 
-func (m *model) many(snap snapshot, ids []string, done func()) func() {
-	picked, reach := map[string]bool{}, map[string]bool{}
+func OpenMany(app *state.App, ids []string, done func()) {
+	if len(ids) == 0 {
+		return
+	}
+	if len(ids) == 1 {
+		Open(app, ids[0])
+		done()
+		return
+	}
+	if !begin(app) {
+		return
+	}
+	p := app.Payload.Peek()
+	rows, gates := slices.Clone(p.Tasks), slices.Clone(p.Gates)
+	picked := map[string]bool{}
+	reach := map[string]bool{}
 	for _, id := range ids {
 		picked[id] = true
-		for below := range subtree(snap.rows, id) {
-			reach[below] = true
+		for _, t := range Reach(rows, id) {
+			reach[t.ID] = true
 		}
 	}
-	checked := m.preflight(snap, reach)
-	p := snap.plan(picked, checked)
-	var skipped, chosen, along []string
-	for _, t := range snap.rows {
-		if picked[t.ID] && p.blocked[t.ID] != "" {
-			skipped = append(skipped, t.Name()+" · "+p.blocked[t.ID])
+	var checkIDs []string
+	var alive []state.Task
+	for _, t := range rows {
+		if reach[t.ID] {
+			checkIDs = append(checkIDs, t.ID)
+			if live(app, t) {
+				alive = append(alive, t)
+			}
 		}
 	}
-	var left []string
-	if len(skipped) > 0 {
-		left = []string{i18n.Peek("archive.skipped") + "\n" + list(skipped)}
+	go func() {
+		var machines Machines
+		err := kit.Call(app, time.Minute, "machines.list", nil, &machines)
+		var checked []preflightRow
+		if err == nil {
+			checked = preflight(app, checkIDs, alive)
+		}
+		app.Post(func() {
+			end(app)
+			if err != nil {
+				kit.Toast(ui.Current(), "error", fill("archive.failed", "error", ErrorText(err)))
+				return
+			}
+			owners := map[string]bool{}
+			for _, m := range machines.Machines {
+				if m.Sandbox {
+					owners[m.SandboxOwner] = true
+				}
+			}
+			askMany(app, rows, picked, planMany(rows, gates, owners, picked, checked), checked, done)
+		})
+	}()
+}
+
+func askMany(app *state.App, rows []state.Task, picked map[string]bool, plan manyPlan, checked []preflightRow, done func()) {
+	var skipped, mine, along []string
+	for _, t := range rows {
+		if picked[t.ID] && plan.blocked[t.ID] != "" {
+			skipped = append(skipped, t.Name()+" · "+plan.blocked[t.ID])
+		}
 	}
-	if len(p.roots) == 0 {
-		msg := strings.Join(append([]string{i18n.Peek("archive.nothing")}, left...), "\n")
-		return func() { kit.Toast(m.ctx, "error", msg) }
-	}
-	for _, t := range p.going {
+	for _, t := range plan.going {
 		if picked[t.ID] {
-			chosen = append(chosen, t.Name())
+			mine = append(mine, t.Name())
 		} else {
 			along = append(along, t.Name())
 		}
 	}
-	body := []string{list(chosen)}
+	var left []string
+	if len(skipped) > 0 {
+		left = []string{i18n.Peek("archive.skipped") + "\n" + named(skipped)}
+	}
+	if len(plan.roots) == 0 {
+		kit.Toast(ui.Current(), "error", strings.Join(append([]string{i18n.Peek("archive.nothing")}, left...), "\n"))
+		return
+	}
+	title := i18n.Peek("archive.askOne")
+	if len(plan.going) > 1 {
+		title = fill("archive.ask", "count", strconv.Itoa(len(plan.going)))
+	}
+	body := []string{named(mine)}
 	if len(along) > 0 {
-		body = append(body, i18n.Peek("archive.along")+"\n"+list(along))
+		body = append(body, i18n.Peek("archive.along")+"\n"+named(along))
 	}
-	body = append(append(body, stopNotes(p.going, checked)...), left...)
-	heading := i18n.Peek("archive.askOne")
-	if len(p.going) != 1 {
-		heading = fill("archive.ask", "count", strconv.Itoa(len(p.going)))
-	}
-	lost := slices.ContainsFunc(checked, func(c check) bool {
-		return c.Lost && slices.ContainsFunc(p.going, func(t state.Task) bool { return t.ID == c.TaskID })
+	body = append(append(body, stopNotes(plan.going, checked)...), left...)
+	open := app.Selected.Peek()
+	var results []gone
+	var failed []string
+	var last error
+	Confirm(app, Spec{
+		Title: title, Body: strings.Join(body, "\n\n"), Label: i18n.Peek("archive.confirm"),
+		Danger: slices.ContainsFunc(checked, func(r preflightRow) bool {
+			return r.Lost && slices.ContainsFunc(plan.going, func(t state.Task) bool { return t.ID == r.TaskID })
+		}),
+		Run: func(bool) error {
+			for _, t := range plan.roots {
+				var res reply
+				if err := kit.Call(app, time.Minute, "task.archive", map[string]any{"taskId": t.ID, "archived": true}, &res); err != nil {
+					failed = append(failed, t.Name()+": "+ErrorText(err))
+					if kit.Uncertain(err) {
+						last = err
+						break
+					}
+					continue
+				}
+				results = append(results, gone{id: t.ID, only: res.Changed})
+			}
+			return nil
+		},
+		Done: func() {
+			count := map[string]bool{}
+			for _, g := range results {
+				for _, t := range Reach(rows, g.id) {
+					count[t.ID] = true
+				}
+			}
+			if len(count) == 1 {
+				offerUndo(app, i18n.Peek("archive.doneOne"), results, open)
+			} else if len(count) > 1 {
+				offerUndo(app, fill("archive.doneMany", "count", strconv.Itoa(len(count))), results, open)
+			}
+			done()
+			if last != nil || len(failed) > 0 {
+				kit.Toast(ui.Current(), "error", strings.Join(failed, "\n"))
+			}
+		},
 	})
-	s := spec{
-		title: heading, body: strings.Join(body, "\n\n"),
-		confirm: i18n.Peek("archive.confirm"), danger: lost,
-		run: m.archiveMany(p, done),
+}
+
+func OfferArchive(app *state.App, taskID string) {
+	task, ok := find(app, taskID)
+	if !ok || task.Archived {
+		return
 	}
-	return func() { m.show(s) }
+	kit.ToastAction(ui.Current(), "", fill("archive.landedOffer", "title", task.Name()), i18n.Peek("archive.confirm"), func() { Open(app, taskID) })
 }

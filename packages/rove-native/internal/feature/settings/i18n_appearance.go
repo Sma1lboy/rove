@@ -7,6 +7,7 @@ func init() {
 }
 
 var zhAppearance = map[string]string{
+	"settings.appearance.chatSidebarNote":         "关闭时，对话按钮在终端和对话之间切换整个会话视图；打开时，对话在终端旁边单独一栏。",
 	"settings.appearance.chatSidebar":             "对话放在侧栏",
 	"settings.appearance.themeInstalled":          "已安装",
 	"settings.appearance.themePackage":            "包",
@@ -132,6 +133,7 @@ var zhAppearance = map[string]string{
 }
 
 var enAppearance = map[string]string{
+	"settings.appearance.chatSidebarNote":         "Off: the Chat button switches the session between its terminal and Chat. On: Chat opens beside the terminal.",
 	"settings.appearance.chatSidebar":             "Chat as a side column",
 	"settings.appearance.themeInstalled":          "Installed",
 	"settings.appearance.themePackage":            "pkg",

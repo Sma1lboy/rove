@@ -62,7 +62,7 @@ func enginesView(app *state.App, m *model) {
 
 func enginesStatus(app *state.App, es *engineState) {
 	sz := kit.Type(app)
-	ui.Column().Style(s.Width(s.Fill), s.Gap(10)).Children(func() {
+	ui.Column().Style(s.Width(s.Fill), s.Gap(10), s.Align(s.Start)).Children(func() {
 		ui.Show(func() bool { return es.loaded.Get() == 0 }, func() {
 			ui.Text(tr("settings.loading")).Style(
 				s.FontSize(sz.Body),

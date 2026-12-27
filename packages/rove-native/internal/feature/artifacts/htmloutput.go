@@ -84,14 +84,26 @@ func saidHeight(place json.RawMessage) (float32, bool) {
 	return float32(min(math.Ceil(h), outputMostHeight)), true
 }
 
-// htmlOutput runs one notebook HTML output in its own sandboxed page.
+// htmlOutput holds one notebook HTML output, whose page lives only while it is
+// near the view, as rove-web mounts them.
 func htmlOutput(app *state.App, html string, setups []string) {
+	height := ui.NewSignal(float32(outputFirstHeight))
+	box := ui.Column().Style(s.Width(s.Fill), s.NoShrink(true))
+	near := box.InView(ui.InViewOptions{Margin: s.Edges{Top: 1500, Bottom: 1500}})
+	box.Children(func() {
+		ui.Show(near.Get, func() { livePage(app, html, setups, height) }, func() {
+			ui.Box().Style(s.Width(s.Fill), s.Height(func() float32 { return height.Get() }))
+		})
+	})
+}
+
+// livePage runs the output in its own sandboxed page.
+func livePage(app *state.App, html string, setups []string, height *ui.Signal[float32]) {
 	win := mygo.CurrentWindow()
 	if win == nil {
 		editorui.NoteLine(app, func() string { return tr("notebook.htmlOutput") })
 		return
 	}
-	height := ui.NewSignal(float32(outputFirstHeight))
 	off := ui.NewSignal(false)
 	blocked := ui.NewSignalFunc([]string(nil), slices.Equal)
 	var page *sandbox.Page

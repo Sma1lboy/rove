@@ -9,9 +9,15 @@ import (
 	"rove-native/internal/state"
 )
 
-const named = 8
+type Machines struct {
+	Machines []struct {
+		Alias        string `json:"alias"`
+		Sandbox      bool   `json:"sandbox"`
+		SandboxOwner string `json:"sandboxOwner"`
+	} `json:"machines"`
+}
 
-type check struct {
+type preflightRow struct {
 	TaskID            string `json:"taskId"`
 	Live              int    `json:"live"`
 	Blocked           string `json:"blocked"`
@@ -19,115 +25,118 @@ type check struct {
 	BackgroundUnknown bool   `json:"backgroundUnknown"`
 }
 
-type machine struct {
-	Alias        string `json:"alias"`
-	Sandbox      bool   `json:"sandbox"`
-	SandboxOwner string `json:"sandboxOwner"`
-}
-
-type snapshot struct {
-	rows  []state.Task
-	tabs  map[string][]state.Tab
-	gates []state.Gate
-	boxes []machine
-}
-
-func fill(key string, kv ...string) string {
-	out := i18n.Peek(key)
-	for i := 0; i+1 < len(kv); i += 2 {
-		out = strings.ReplaceAll(out, "{"+kv[i]+"}", kv[i+1])
-	}
-	return out
-}
-
-func list(names []string) string {
-	if len(names) <= named {
-		return strings.Join(names, "\n")
-	}
-	return strings.Join(names[:named], "\n") + "\n+" + strconv.Itoa(len(names)-named)
-}
-
-func why(blocked string) string {
-	if blocked == "unknown" {
-		return i18n.Peek("archive.unread")
-	}
-	return i18n.Peek("archive." + blocked)
-}
-
-func subtree(rows []state.Task, id string) map[string]bool {
+func Reach(rows []state.Task, id string) []state.Task {
 	ids := map[string]bool{id: true}
 	for grew := true; grew; {
 		grew = false
-		for _, row := range rows {
-			if row.ParentTaskID != "" && ids[row.ParentTaskID] && !ids[row.ID] {
-				ids[row.ID], grew = true, true
+		for _, r := range rows {
+			if r.ParentTaskID != "" && ids[r.ParentTaskID] && !ids[r.ID] {
+				ids[r.ID], grew = true, true
 			}
 		}
 	}
-	return ids
-}
-
-func within(rows []state.Task, ids map[string]bool) []state.Task {
 	var out []state.Task
-	for _, row := range rows {
-		if ids[row.ID] {
-			out = append(out, row)
+	for _, r := range rows {
+		if ids[r.ID] {
+			out = append(out, r)
 		}
 	}
 	return out
 }
 
-func (s snapshot) live(t state.Task) bool {
+func Split(rows, others []state.Task, owners map[string]bool) (targets []state.Task, busy map[string]bool, busyRows, sandboxed []state.Task) {
+	busy = map[string]bool{}
+	for _, row := range others {
+		tree := Reach(rows, row.ID)
+		if slices.ContainsFunc(tree, func(t state.Task) bool { return owners[t.ID] }) {
+			sandboxed = append(sandboxed, row)
+			continue
+		}
+		targets = append(targets, row)
+		if slices.ContainsFunc(tree, func(t state.Task) bool {
+			return t.Activity != nil && (t.Activity.State == "running" || t.Activity.State == "permission_needed")
+		}) {
+			busy[row.ID] = true
+			busyRows = append(busyRows, row)
+		}
+	}
+	return targets, busy, busyRows, sandboxed
+}
+
+func fill(key string, kv ...string) string {
+	text := i18n.Peek(key)
+	for i := 0; i+1 < len(kv); i += 2 {
+		text = strings.ReplaceAll(text, "{"+kv[i]+"}", kv[i+1])
+	}
+	return text
+}
+
+func named(lines []string) string {
+	const limit = 8
+	out := strings.Join(lines[:min(len(lines), limit)], "\n")
+	if more := len(lines) - limit; more > 0 {
+		out += "\n+" + strconv.Itoa(more)
+	}
+	return out
+}
+
+func why(blocked string) string {
+	switch blocked {
+	case "working", "waiting", "queued", "background":
+		return i18n.Peek("archive.why." + blocked)
+	}
+	return i18n.Peek("archive.why.unknown")
+}
+
+func live(app *state.App, t state.Task) bool {
 	for _, tab := range t.TabStatus {
 		if tab.Alive {
 			return true
 		}
 	}
-	return slices.ContainsFunc(s.tabs[t.ID], func(tab state.Tab) bool {
-		return tab.Alive != nil && *tab.Alive || tab.EngineAlive != nil && *tab.EngineAlive
-	})
+	for _, tab := range app.Tabs.Peek()[t.ID] {
+		if (tab.Alive != nil && *tab.Alive) || (tab.EngineAlive != nil && *tab.EngineAlive) {
+			return true
+		}
+	}
+	return false
 }
 
-func stopNotes(going []state.Task, checked []check) []string {
-	rows := map[string]check{}
-	for _, c := range checked {
-		rows[c.TaskID] = c
+func stopNotes(going []state.Task, checked []preflightRow) []string {
+	rows := map[string]preflightRow{}
+	for _, r := range checked {
+		rows[r.TaskID] = r
 	}
-	live := 0
+	stops := 0
 	var lost, unsure []string
 	for _, t := range going {
-		c := rows[t.ID]
-		if c.Live > 0 {
-			live++
+		r := rows[t.ID]
+		if r.Live > 0 {
+			stops++
 		}
-		if c.Lost {
+		if r.Lost {
 			lost = append(lost, t.Name())
 		}
-		if c.BackgroundUnknown {
+		if r.BackgroundUnknown {
 			unsure = append(unsure, t.Name())
 		}
 	}
-	var notes []string
-	if live == 1 {
-		notes = append(notes, i18n.Peek("archive.stopsOne"))
-	} else if live > 1 {
-		notes = append(notes, fill("archive.stops", "count", strconv.Itoa(live)))
+	var out []string
+	if stops == 1 {
+		out = append(out, i18n.Peek("archive.stopsOne"))
+	} else if stops > 1 {
+		out = append(out, fill("archive.stops", "count", strconv.Itoa(stops)))
 	}
 	if len(lost) > 0 {
-		notes = append(notes, i18n.Peek("archive.lost")+"\n"+list(lost))
+		out = append(out, i18n.Peek("archive.lost")+"\n"+named(lost))
 	}
 	if len(unsure) > 0 {
-		notes = append(notes, i18n.Peek("archive.backgroundUnknown")+"\n"+list(unsure))
+		out = append(out, i18n.Peek("archive.backgroundUnknown")+"\n"+named(unsure))
 	}
-	return notes
+	return out
 }
 
-type plan struct {
-	blocked      map[string]string
-	roots, going []state.Task
-}
-
-func (s snapshot) busyKind(t state.Task, asked map[string]bool) string {
+func busyKind(t state.Task, asked map[string]bool) string {
 	activity, kind := "", ""
 	if t.Activity != nil {
 		activity = t.Activity.State
@@ -144,72 +153,69 @@ func (s snapshot) busyKind(t state.Task, asked map[string]bool) string {
 	return ""
 }
 
-func (s snapshot) plan(picked map[string]bool, checked []check) plan {
+type manyPlan struct {
+	blocked      map[string]string
+	roots, going []state.Task
+}
+
+func planMany(rows []state.Task, gates []state.Gate, owners, picked map[string]bool, checked []preflightRow) manyPlan {
 	byID := map[string]state.Task{}
-	for _, t := range s.rows {
+	for _, t := range rows {
 		byID[t.ID] = t
 	}
-	owners, asked, found := map[string]bool{}, map[string]bool{}, map[string]string{}
-	for _, box := range s.boxes {
-		owners[box.SandboxOwner] = box.Sandbox
-	}
-	for _, gate := range s.gates {
-		if gate.Status == "open" {
-			asked[gate.TaskID] = true
+	asked := map[string]bool{}
+	for _, g := range gates {
+		if g.Status == "open" {
+			asked[g.TaskID] = true
 		}
 	}
-	for _, c := range checked {
-		found[c.TaskID] = c.Blocked
+	found := map[string]string{}
+	for _, r := range checked {
+		found[r.TaskID] = r.Blocked
 	}
-	blocked := map[string]string{}
-	var held []string
-	for _, t := range s.rows {
+	p := manyPlan{blocked: map[string]string{}}
+	var first []string
+	for _, t := range rows {
 		busy := found[t.ID]
 		if busy == "" {
-			busy = s.busyKind(t, asked)
+			busy = busyKind(t, asked)
 		}
-		switch {
-		case t.Deleting || t.Connector == "bot" || t.Connector == "bot-chat" || t.Routine || t.Machine != nil && t.Machine.Stale || owners[t.ID]:
-			blocked[t.ID] = i18n.Peek("archive.skip")
-		case busy != "":
-			blocked[t.ID] = why(busy)
-		default:
+		bot := t.Connector == "bot" || t.Connector == "bot-chat"
+		if t.Deleting || bot || t.Routine || (t.Machine != nil && t.Machine.Stale) || owners[t.ID] {
+			p.blocked[t.ID] = i18n.Peek("archive.skip")
+		} else if busy != "" {
+			p.blocked[t.ID] = why(busy)
+		} else {
 			continue
 		}
-		held = append(held, t.ID)
+		first = append(first, t.ID)
 	}
-	for _, id := range held {
-		child := id
-		if t, ok := byID[id]; ok {
-			child = t.Name()
-		}
-		for up := byID[id].ParentTaskID; up != "" && blocked[up] == ""; up = byID[up].ParentTaskID {
-			blocked[up] = fill("archive.childBusy", "child", child, "why", blocked[id])
+	for _, id := range first {
+		child := byID[id].Name()
+		reason := p.blocked[id]
+		for up := byID[id].ParentTaskID; up != "" && p.blocked[up] == ""; up = byID[up].ParentTaskID {
+			p.blocked[up] = fill("archive.childBusy", "child", child, "why", reason)
 		}
 	}
-	p := plan{blocked: blocked}
-	var chosen []state.Task
 	under := map[string]bool{}
-	for _, t := range s.rows {
-		if !picked[t.ID] || blocked[t.ID] != "" {
-			continue
-		}
-		chosen = append(chosen, t)
-		for id := range subtree(s.rows, t.ID) {
-			if id != t.ID {
-				under[id] = true
+	var chosen []state.Task
+	for _, t := range rows {
+		if picked[t.ID] && p.blocked[t.ID] == "" {
+			chosen = append(chosen, t)
+			for _, c := range Reach(rows, t.ID) {
+				if c.ID != t.ID {
+					under[c.ID] = true
+				}
 			}
 		}
 	}
-	roots := map[string]bool{}
 	for _, t := range chosen {
 		if !under[t.ID] {
 			p.roots = append(p.roots, t)
-			roots[t.ID] = true
 		}
 	}
-	for _, t := range s.rows {
-		if under[t.ID] || roots[t.ID] {
+	for _, t := range rows {
+		if under[t.ID] || slices.ContainsFunc(p.roots, func(r state.Task) bool { return r.ID == t.ID }) {
 			p.going = append(p.going, t)
 		}
 	}

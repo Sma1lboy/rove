@@ -2,13 +2,13 @@ package composer
 
 import (
 	"math"
+	"rove-native/internal/dictation"
 	"strings"
 	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"rove-native/internal/dictation"
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
 	"rove-native/internal/kit"

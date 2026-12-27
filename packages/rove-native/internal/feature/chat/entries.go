@@ -1,6 +1,7 @@
 package chat
 
 import (
+	"rove-native/internal/feature/chat/rich"
 	"strconv"
 	"strings"
 	"time"
@@ -31,7 +32,7 @@ func (m *Model) rebuild(s *session) {
 	var changed *Entry
 	for _, r := range raws {
 		e := s.byIndex[r.Index]
-		text, attachments := splitMediaRefs(r.Text)
+		text, attachments := rich.SplitRefs(r.Text)
 		if e == nil {
 			e = entryFrom(r, text, attachments)
 		} else {

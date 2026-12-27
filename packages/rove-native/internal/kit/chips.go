@@ -15,13 +15,15 @@ type ChipsProps struct {
 	Value    func() string
 	Picks    []Pick
 	Column   bool
+	UpDown   bool
 	Disabled func() bool
 	OnPick   func(string)
 	OnEnter  func()
 }
 
 // Chips is rove-web's ChipRow: one Tab stop on the chosen chip, the arrows of
-// its direction (or h/l) move and choose, Enter runs OnEnter. It returns the
+// its direction (or h/l; UpDown takes up and down on a wrapping row) move and
+// choose, Enter runs OnEnter. It returns the
 // chosen chip.
 func Chips(app *state.App, p ChipsProps) ui.Element {
 	sz := Type(app)
@@ -32,6 +34,9 @@ func Chips(app *state.App, p ChipsProps) ui.Element {
 		orientation = ui.Vertical
 	} else {
 		group.Style(s.Direction(s.Horizontal))
+	}
+	if p.UpDown {
+		orientation = ui.Vertical
 	}
 	off := func() bool { return p.Disabled != nil && p.Disabled() }
 	var chosen ui.Element
@@ -80,13 +85,13 @@ func Chips(app *state.App, p ChipsProps) ui.Element {
 						return false
 					}
 					back, forward := ui.KeyLeft, ui.KeyRight
-					if p.Column {
+					if p.Column || p.UpDown {
 						back, forward = ui.KeyUp, ui.KeyDown
 					}
 					switch {
-					case ev.Key == back || !p.Column && ev.Key == ui.KeyH:
+					case ev.Key == back || !p.Column && !p.UpDown && ev.Key == ui.KeyH:
 						choose(i - 1)
-					case ev.Key == forward || !p.Column && ev.Key == ui.KeyL:
+					case ev.Key == forward || !p.Column && !p.UpDown && ev.Key == ui.KeyL:
 						choose(i + 1)
 					case ev.Key == ui.KeyEnter && p.OnEnter != nil:
 						if !off() {

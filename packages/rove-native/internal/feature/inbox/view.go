@@ -8,10 +8,13 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/avatar"
+	"rove-native/internal/desktop"
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
+	"rove-native/internal/theme"
 )
 
 func Register(r *feature.Registry) {
@@ -19,403 +22,277 @@ func Register(r *feature.Registry) {
 		ID:    "inbox",
 		Title: func() string { return i18n.Peek("inbox.title") },
 		Icon:  "inbox",
-		View:  View,
+		View:  func(*state.App, *feature.Registry) {},
 	})
 }
 
-func View(app *state.App, _ *feature.Registry) {
+func Overlay(app *state.App, reg *feature.Registry) {
 	m := modelFor(app)
-	if c := ui.Current(); c != nil {
-		m.ctx = c
-		app.Attach(c)
-	}
-	if m.Open.Peek() != "" {
-		m.ClosePeek()
-	}
-	ui.Shortcut(0, ui.KeyEscape, func() {
-		if m.ConfirmAll.Peek() {
-			m.ConfirmAll.Set(false)
+	c := ui.Current()
+	m.reg, m.ctx = reg, c
+	desktop.AttachToasts(c)
+	ui.Watch(func() string { return app.Page.Get() }, func(page, prev string) {
+		if page != "inbox" {
 			return
 		}
-		if m.Open.Peek() != "" {
-			m.ClosePeek()
+		m.show()
+		if prev == "inbox" {
+			prev = ""
+		}
+		app.Page.Set(prev)
+	})
+	ui.Watch(func() bool { return m.open.Get() }, func(open, _ bool) {
+		if !open {
+			m.hide()
 		}
 	})
-	ui.Shortcut(0, ui.KeyDown, func() { m.MoveCursor(1) })
-	ui.Shortcut(0, ui.KeyUp, func() { m.MoveCursor(-1) })
-	ui.Shortcut(0, ui.KeyJ, func() { m.MoveCursor(1) })
-	ui.Shortcut(0, ui.KeyK, func() { m.MoveCursor(-1) })
-	ui.Shortcut(0, ui.KeyEnter, func() {
-		if card, ok := m.CurrentCard(); ok {
-			m.OpenCard(card)
-		}
-	})
-	ui.Shortcut(0, ui.KeyD, func() {
-		if card, ok := m.CurrentCard(); ok {
-			m.MarkCard(card, "handle")
-		}
-	})
-	ui.Shortcut(0, ui.KeyS, func() {
-		if card, ok := m.CurrentCard(); ok {
-			m.MarkCard(card, "laterOrRestore")
-		}
-	})
-	ui.Dynamic(func() {
-		_ = app.Palette.Get()
-		ui.Column().Style(
-			s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Height(s.Fill), s.Background(app.Palette.Get().Paper),
-		).Children(func() {
-			header(app, m)
-			ui.Dynamic(func() {
-				loaded := m.Loaded.Get()
-				errText := m.LoadErr.Get()
-				if !loaded {
-					emptyState(app, i18n.T("inbox.loading"), errText, func() { app.RefreshTasks() })
-					return
-				}
-				body(app, m)
-			})
-		})
+	ui.DialogBase(m.open, func(backdrop, panel ui.Element) {
+		size := c.Size()
+		backdrop.Style(
+			s.Align(s.Center), s.Justify(s.Start), s.Padding(24),
+			s.PaddingTop(func() float32 { return size.Peek().Height * 0.12 }),
+			s.Background(s.RGBA(0, 0, 0, 0.4)),
+		)
+		panel.Label(func() string { return i18n.T("inbox.title") }).Style(
+			kit.Panel(app, 620), s.MaxWidth(s.Percent(100)), s.MaxHeight(s.Percent(76)),
+			s.Padding(24), s.Gap(16),
+			s.Shadow(s.BoxShadow{Y: 16, Blur: 48, Color: s.RGBA(0, 0, 0, 0.5)}),
+		).OverlayShortcut(0, ui.KeyEscape, m.escape)
+		m.dialog()
 	})
 }
 
-func header(app *state.App, m *Model) {
-	ui.Row().Style(
-		s.Width(s.Fill), s.Height(54), s.Padding(0, 24), s.Gap(12), s.Align(s.Center),
-		s.BorderWidth(0, 0, 1, 0), s.BorderColor(app.Palette.Get().LineFaint),
-	).Children(func() {
+func (m *Model) pal() theme.Palette { return m.app.Palette.Get() }
+
+func (m *Model) dialog() {
+	sz := kit.Type(m.app)
+	m.shortcuts()
+	ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(8)).Children(func() {
 		ui.Text(func() string { return i18n.T("inbox.title") }).Style(
-			s.FontSize(16), s.FontWeight(s.Semibold), s.TextColor(app.Palette.Get().Ink),
+			s.FontSize(sz.Display), s.FontWeight(s.Semibold), s.LineHeight(theme.BodyLineHeight), s.Grow(1), s.SingleLine(true),
+			s.TextColor(func() s.Color { return m.pal().Ink }),
 		)
-		ui.Text(func() string { return i18n.T("inbox.hints") }).Style(
-			s.FontSize(12), s.Grow(1), s.SingleLine(true),
-			s.TextColor(app.Palette.Get().Subtle),
-		)
-		ui.Dynamic(func() {
-			_ = m.Payload.Get()
-			_ = m.Handled.Get()
-			_ = m.Skipped.Get()
-			cards := clearableCards(m)
-			pending := len(cards)
-			if pending == 0 {
-				return
+		kit.CloseButton(m.app, "inbox-close", m.hide)
+	})
+	ui.ScrollView().Style(s.Width(s.Fill), s.MinHeight(0), s.Shrink(1)).Children(func() {
+		body := ui.Column().Key("inbox-body").Style(s.Width(s.Fill), s.Gap(12), s.Padding(2)).Focusable().AutoFocus()
+		body.Children(func() {
+			ui.Dynamic(m.body)
+		})
+		c := ui.Current()
+		ui.AfterFrame(func() {
+			if m.open.Peek() && !c.FocusInOverlay() && body.Valid() {
+				body.Focus()
 			}
-			if m.ConfirmAll.Get() {
-				return
+			if m.showField && m.tail.Peek().state != tailUnloaded && m.field != nil && m.field.Valid() {
+				m.showField = false
+				m.field.ScrollIntoView(ui.ScrollIntoViewOptions{})
 			}
-			hovered := ui.NewSignal(false)
-			label := fmt.Sprintf("%s · %d", i18n.T("inbox.ackAll"), pending)
-			ui.Box().Style(
-				s.Height(30), s.Padding(0, 12), s.Radius(999), s.Align(s.Center), s.Justify(s.Center),
-				s.Cursor(s.CursorPointer), s.BorderWidth(1), s.BorderColor(app.Palette.Get().Line),
-				s.Background(func() s.Color {
-					if hovered.Get() {
-						return app.Palette.Get().Hover
-					}
-					return app.Palette.Get().Inset
-				}),
-			).Key("inbox-ack-all").Role(ui.RoleButton).Label(label).
-				OnHover(hovered.Set).
-				OnClick(func() { m.ConfirmAll.Set(true) }).Children(func() {
-				ui.Text(label).Style(
-					s.FontSize(12),
-					s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
-				)
-			})
 		})
 	})
 }
 
-func confirmBar(app *state.App, m *Model) {
-	ui.Dynamic(func() {
-		if !m.ConfirmAll.Get() {
+func (m *Model) shortcuts() {
+	with := func(fn func(Card)) func() {
+		return func() {
+			if card, ok := m.current(m.rows()); ok {
+				fn(card)
+			}
+		}
+	}
+	step := func(by int) func() {
+		return func() {
+			m.move(by)
+			m.engaged = true
+			m.reveal = m.cursor.Peek()
+		}
+	}
+	ui.Shortcut(0, ui.KeyDown, step(1))
+	ui.Shortcut(0, ui.KeyUp, step(-1))
+	ui.Shortcut(0, ui.KeyJ, step(1))
+	ui.Shortcut(0, ui.KeyK, step(-1))
+	ui.Shortcut(0, ui.KeyEnter, func() {
+		if m.confirm.Peek() {
+			m.handleAll()
 			return
 		}
-		_ = m.Payload.Get()
-		_ = m.Handled.Get()
-		cards := clearableCards(m)
-		count := len(cards)
-		p := app.Palette.Get()
-		ui.Row().Style(
-			s.Width(s.Fill), s.Padding(8, 24, 8, 24), s.Gap(12), s.Align(s.Center),
-			s.BorderWidth(0, 0, 1, 0), s.BorderColor(app.Palette.Get().LineFaint),
-			s.Background(func() s.Color { return app.Palette.Get().Inset }),
-		).Children(func() {
-			ui.Column().Style(s.Grow(1), s.Gap(2)).Children(func() {
-				ui.Text(fmt.Sprintf(i18n.T("inbox.ackAllTitle"), count)).Style(
-					s.FontSize(13), s.FontWeight(s.Medium), s.TextColor(app.Palette.Get().Ink),
-				)
-				ui.Text(func() string { return i18n.T("inbox.ackAllBody") }).Style(
-					s.FontSize(12), s.TextColor(app.Palette.Get().Muted),
-				)
-			})
-			linkButton(app, "inbox-confirm-cancel", i18n.T("inbox.close"), func() { m.ConfirmAll.Set(false) }, p.Muted)
-			primaryPill(app, "inbox-confirm-all", i18n.T("inbox.ackAll"), func() {
-				m.ConfirmAll.Set(false)
-				m.HandleAll(cards)
-			})
-		})
+		with(m.activate)()
+	})
+	ui.Shortcut(0, ui.KeyS, with(func(c Card) { m.mark(c, "later") }))
+	ui.Shortcut(0, ui.KeyD, with(func(c Card) { m.mark(c, "handle") }))
+	ui.Shortcut(ui.Shift, ui.KeyD, func() {
+		if attention, _ := m.cards(); len(clearable(attention)) > 0 {
+			m.confirm.Set(true)
+		}
 	})
 }
 
-func clearableCards(m *Model) []Card {
-	cards := m.VisibleCards()
-	out := make([]Card, 0, len(cards))
-	for _, c := range cards {
-		if c.Attention == nil || c.Attention.GateID != "" || c.Attention.State == "decision_needed" || c.Attention.Later {
-			continue
-		}
-		out = append(out, c)
+func (m *Model) escape() {
+	switch {
+	case m.confirm.Peek():
+		m.confirm.Set(false)
+	case m.peeked.Peek() != "":
+		m.closePeek()
+	default:
+		m.hide()
 	}
-	return out
 }
 
-func body(app *state.App, m *Model) {
-	_ = m.Payload.Get()
-	_ = m.Tabs.Get()
-	_ = m.Skipped.Get()
-	_ = m.Handled.Get()
-	_ = m.Answered.Get()
-	_ = m.AnsweredText.Get()
-	_ = m.Open.Get()
-	_ = m.Cursor.Get()
-	_ = m.Chosen.Get()
-	_ = m.GatePick.Get()
-	_ = m.LookRev.Get()
-	confirmBar(app, m)
-	cards := m.VisibleCards()
+func (m *Model) body() {
+	_ = m.tick.Get()
+	_ = m.looks.Get()
+	_ = m.cursor.Get()
+	_ = m.peeked.Get()
+	_ = m.step.Get()
+	sz := kit.Type(m.app)
+	attention, recent := m.cards()
+	pending := len(clearable(attention))
+	botID := m.app.InboxBot.Get()
+
+	ui.Row().Style(s.Width(s.Fill), s.Gap(12), s.Padding(0, 8), s.Align(s.Center)).Children(func() {
+		ui.Text(func() string { return i18n.T("inbox.hints") }).Style(
+			s.FontSize(sz.Meta), s.Grow(1), s.MinWidth(0), s.Wrap(true),
+			s.TextColor(func() s.Color { return m.pal().Subtle }),
+		)
+		if botID != "" {
+			m.botFilter(botID)
+		}
+		if pending > 0 {
+			kit.Button(m.app, kit.ButtonProps{Key: "inbox-ack-all", Label: tr("inbox.ackAll"), Pill: true, OnClick: func() { m.confirm.Set(true) }})
+		}
+	})
+	if m.confirm.Get() && pending > 0 {
+		m.confirmBox(pending)
+	}
+	m.interrupted(attention, botID != "")
+	if len(attention) == 0 && len(recent) == 0 {
+		ui.Text(func() string { return i18n.T("inbox.empty") }).Style(
+			s.FontSize(sz.Body), s.Width(s.Fill), s.TextAlign(s.Center), s.Padding(32, 8),
+			s.TextColor(func() s.Color { return m.pal().Muted }),
+		)
+		return
+	}
 	now := float64(time.Now().UnixMilli())
-	ui.ScrollView().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
-		ui.Row().Style(s.Width(s.Fill), s.Justify(s.Center)).Children(func() {
-			ui.Column().Style(
-				s.Width(s.Fill), s.MaxWidth(880), s.Padding(18, 24, 40, 24), s.Gap(8),
-			).Children(func() {
-				if len(cards) == 0 {
-					emptyState(app, i18n.T("inbox.empty"), "", nil)
-					return
-				}
-				interruptedNotice(app, m, cards)
-				for _, group := range GroupCards(cards) {
-					ui.Text(func() string { return i18n.T("inbox." + group.Section) }).Style(
-						s.FontSize(11), s.FontWeight(s.Semibold), s.Padding(10, 8, 2, 8),
-						s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
-					)
-					for _, card := range group.Cards {
-						cardView(app, m, card, now)
-					}
-				}
-			})
+	current, _ := m.current(append(append([]Card{}, attention...), recent...))
+	section := func(name string, cards []Card) {
+		if len(cards) == 0 {
+			return
+		}
+		ui.Column().Key("inbox-section:"+name).Style(s.Width(s.Fill), s.Gap(2)).Children(func() {
+			ui.Text(func() string { return i18n.T("inbox." + name) }).Style(
+				s.FontSize(sz.Meta), s.FontWeight(s.Semibold), s.Padding(4, 8, 2, 8),
+				s.TextColor(func() s.Color { return m.pal().Muted }),
+			)
+			for _, card := range cards {
+				m.row(card, card.Key == current.Key, now)
+			}
+		})
+	}
+	for _, name := range state.InboxSections {
+		var group []Card
+		for _, c := range attention {
+			if c.Section == name {
+				group = append(group, c)
+			}
+		}
+		section(name, group)
+	}
+	section("recent", recent)
+}
+
+func (m *Model) botFilter(botID string) {
+	for _, t := range m.app.Payload.Peek().Tasks {
+		if t.ID != botID {
+			continue
+		}
+		bot := t
+		m.botChip(&bot)
+		return
+	}
+}
+
+// botChip clears the inbox's filter to one bot.
+func (m *Model) botChip(bot *state.Task) {
+	hovered := ui.NewSignal(false)
+	clear := func() string { return i18n.T("inbox.showAll") }
+	ui.Button("").Key("inbox-show-all").Label(clear).Tooltip(clear).OnHover(hovered.Set).
+		OnClick(func() { m.app.InboxBot.Set("") }).Style(
+		s.Height(28), s.Padding(0, 12), s.Radius(999), s.Gap(6), s.Align(s.Center), s.NoShrink(true),
+		s.BorderWidth(1), s.BorderColor(func() s.Color { return m.pal().Line }),
+		s.Background(func() s.Color {
+			if hovered.Get() {
+				return m.pal().Hover
+			}
+			return s.Transparent
+		}),
+	).Children(func() {
+		avatar.View(avatar.Props{Repo: bot.Repo, Look: m.botLook(bot.ID), Pose: botPose(bot), Size: 16, Still: true, Ring: m.pal().Sidebar})
+		ui.Text(bot.Name()).Style(s.FontSize(kit.Type(m.app).Meta), s.SingleLine(true), s.TextColor(func() s.Color { return m.pal().Ink }))
+		icons.Icon("close").Style(s.Width(12), s.Height(12), s.TextColor(func() s.Color { return m.pal().Muted }))
+	})
+}
+
+func (m *Model) confirmBox(count int) {
+	sz := kit.Type(m.app)
+	ui.Column().Style(
+		s.Width(s.Fill), s.Gap(4), s.Padding(16), s.Radius(12), s.BorderWidth(1),
+		s.BorderColor(func() s.Color { return m.pal().Line }),
+		s.Background(func() s.Color { return m.pal().Inset }),
+	).Children(func() {
+		ui.Text(fmt.Sprintf(i18n.T("inbox.ackAllTitle"), count)).Style(
+			s.FontSize(sz.Body), s.FontWeight(s.Semibold), s.TextColor(func() s.Color { return m.pal().Ink }))
+		ui.Text(func() string { return i18n.T("inbox.ackAllBody") }).Style(
+			s.FontSize(sz.Meta), s.LineHeight(1.5), s.Wrap(true), s.TextColor(func() s.Color { return m.pal().Subtle }))
+		ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Justify(s.End), s.PaddingTop(12)).Children(func() {
+			kit.Button(m.app, kit.ButtonProps{Key: "inbox-confirm-cancel", Label: tr("inbox.cancel"), Height: 32, OnClick: func() { m.confirm.Set(false) }})
+			kit.Button(m.app, kit.ButtonProps{Key: "inbox-confirm-all", Label: tr("inbox.ackAll"), Tone: kit.Danger, Height: 32, OnClick: m.handleAll})
 		})
 	})
 }
 
-func emptyState(app *state.App, message, errText string, retry func()) {
-	ui.Column().Style(
-		s.Grow(1), s.Width(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Gap(10), s.Padding(40),
-	).Children(func() {
-		ui.Text(message).Style(s.FontSize(13), s.TextColor(func() s.Color { return app.Palette.Get().Muted }))
-		if errText != "" {
-			ui.Text(errText).Style(
-				s.FontSize(12), s.MaxWidth(480), s.TextAlign(s.Center),
-				s.TextColor(func() s.Color { return app.Palette.Get().Warning }),
-			)
-		}
-		if retry != nil {
-			ui.Button(func() string { return i18n.T("inbox.retry") }).Key("inbox-retry").OnClick(retry)
-		}
-	})
-}
-
-func interruptedNotice(app *state.App, m *Model, cards []Card) {
-	var rows []Attention
-	allResuming := true
-	nowMs := float64(time.Now().UnixMilli())
-	for _, c := range cards {
-		if c.Attention == nil || c.Attention.Interrupted == nil {
+func (m *Model) interrupted(attention []Card, filtered bool) {
+	var rows []state.Attention
+	resuming := true
+	now := float64(time.Now().UnixMilli())
+	for _, c := range attention {
+		if c.Row.Interrupted == nil {
 			continue
 		}
-		rows = append(rows, *c.Attention)
-		if nowMs-c.Attention.Interrupted.ResumingAt >= 3*60_000 {
-			allResuming = false
-		}
+		rows = append(rows, *c.Row)
+		resuming = resuming && now-c.Row.Interrupted.ResumingAt < 3*60_000
 	}
 	if len(rows) == 0 {
 		return
 	}
-	resuming := m.ResumeBusy.Get() || allResuming
-	text := i18n.T("inbox.continueAll")
-	if resuming {
-		text = i18n.T("inbox.continuing")
-	} else if len(rows) == 1 {
-		text = i18n.T("inbox.continue")
-	}
-	label := i18n.T("inbox.interruptedOne")
+	resuming = resuming || m.busy.Get()["resume"]
+	label, action := i18n.T("inbox.interruptedOne"), i18n.T("inbox.continue")
 	if len(rows) > 1 {
-		label = fmt.Sprintf(i18n.T("inbox.interrupted"), len(rows))
+		label, action = fmt.Sprintf(i18n.T("inbox.interrupted"), len(rows)), i18n.T("inbox.continueAll")
+	}
+	if resuming {
+		action = i18n.T("inbox.continuing")
 	}
 	ui.Row().Style(
-		s.Width(s.Fill), s.Padding(10, 12), s.Gap(10), s.Align(s.Center), s.Radius(10),
-		s.BorderWidth(1), s.BorderColor(app.Palette.Get().Line),
-		s.Background(func() s.Color { return app.Palette.Get().Inset }),
+		s.Width(s.Fill), s.Padding(8, 12), s.Gap(12), s.Align(s.Center), s.Radius(8),
+		s.Background(func() s.Color { return m.pal().Inset }),
 	).Children(func() {
-		icons.Icon("alert-triangle").Style(s.Width(16), s.Height(16), s.TextColor(app.Palette.Get().Warning))
-		ui.Text(label).Style(s.FontSize(13), s.Grow(1), s.TextColor(app.Palette.Get().Ink))
-		linkButton(app, "inbox-interrupted-resume", text, func() {
+		ui.Text(label).Style(s.FontSize(kit.Type(m.app).Body), s.Grow(1), s.MinWidth(0), s.TextColor(func() s.Color { return m.pal().Ink }))
+		color := func(p theme.Palette) s.Color {
 			if resuming {
-				return
+				return p.Subtle
 			}
-			m.resumeAsync(nil)
-		}, func() s.Color {
-			if resuming {
-				return app.Palette.Get().Subtle
-			}
-			return app.Palette.Get().Accent
-		})
-	})
-}
-
-func cardView(app *state.App, m *Model, card Card, now float64) {
-	coords := BuildPeek(card, m.Payload.Peek())
-	peekOpen := m.Open.Peek() == card.Key && coords != nil
-	active := m.Cursor.Peek() == card.Key
-	hovered := ui.NewSignal(false)
-	ui.Column().Style(s.Width(s.Fill), s.Gap(0)).Children(func() {
-		ui.Row().Style(
-			s.Width(s.Fill), s.MinHeight(54), s.Radius(10),
-			s.Align(s.Center),
-			s.Background(func() s.Color {
-				pal := app.Palette.Get()
-				if active {
-					return pal.Menu
-				}
-				if hovered.Get() {
-					return pal.Hover
-				}
-				return s.Transparent
-			}),
-		).OnHover(hovered.Set).Children(func() {
-			ui.Row().Style(
-				s.Grow(1), s.MinWidth(0), s.MinHeight(54), s.Padding(0, 10, 0, 10), s.Gap(10), s.Align(s.Center),
-				s.Cursor(s.CursorPointer),
-			).Key("inbox-card:" + card.Key).Role(ui.RoleButton).Label(card.Label).
-				OnClick(func() {
-					m.Cursor.Set(card.Key)
-					m.OpenCard(card)
-				}).Children(func() {
-				badge := badgeFor(card)
-				badgeColor := toneColor(app, badge.Tone)
-				if badge.Tone == "success" {
-					badgeColor = app.Palette.Get().Subtle
-				}
-				ui.Box().Style(s.Width(22), s.Height(22), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
-					ui.Text(string(badge.Mark)).Style(
-						s.FontSize(13), s.FontWeight(s.Bold),
-						s.TextColor(func() s.Color { return badgeColor }),
-					)
-				})
-				ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
-					label := card.Label
-					if card.Attention != nil && card.Attention.Unread {
-						label = "• " + label
-					}
-					ui.Text(label).Style(
-						s.FontSize(13), s.FontWeight(s.Medium), s.SingleLine(true),
-						s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
-					)
-					ui.Row().Style(s.Width(s.Fill), s.Gap(5), s.Align(s.Center)).Children(func() {
-						if card.Bot != nil {
-							ui.Box().Style(s.Width(16), s.Height(16)).Children(func() {
-								avatar.View(avatar.Props{
-									Repo:  card.Bot.Repo,
-									Look:  m.BotLook(card.Bot.ID),
-									Pose:  botPose(card.Bot, 0),
-									Size:  16,
-									Still: true,
-									Ring:  app.Palette.Get().Paper,
-								})
-							})
-						}
-						sub := card.Project
-						if card.Subtitle != "" {
-							if sub != "" {
-								sub += " · "
-							}
-							sub += card.Subtitle
-						}
-						ui.Text(sub).Style(
-							s.FontSize(12), s.Grow(1), s.SingleLine(true),
-							s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
-						)
-					})
-				})
-				if badge.Tone != "success" {
-					ui.Text(func() string { return i18n.T(badge.StateKey) }).Style(
-						s.FontSize(11), s.TextColor(func() s.Color { return toneColor(app, badge.Tone) }),
-					)
-				}
-				ui.Text(compactAge(now-card.At)).Style(
-					s.FontSize(11), s.MinWidth(34), s.TextAlign(s.End),
-					s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
-				)
-			})
-			ui.Row().Style(
-				s.Gap(2), s.Padding(0, 8, 0, 4), s.Align(s.Center),
-				s.Opacity(func() float32 {
-					if peekOpen || active || hovered.Get() {
-						return 1
-					}
-					return 0
-				}),
-			).Children(func() {
-				if coords != nil {
-					iconAction(app, "inbox-peek:"+card.Key, "message", peekLabel(coords.Mode), peekOpen, func() {
-						m.Cursor.Set(card.Key)
-						m.OpenPeek(card.Key)
-					})
-				}
-				if canHandle(card) {
-					laterIcon := "repeat"
-					laterLabel := i18n.T("inbox.laterAction")
-					if card.Attention != nil && card.Attention.Later {
-						laterLabel = i18n.T("inbox.restore")
-					}
-					iconAction(app, "inbox-later:"+card.Key, laterIcon, laterLabel, false, func() {
-						m.MarkCard(card, "laterOrRestore")
-					})
-					iconAction(app, "inbox-ack:"+card.Key, "check", i18n.T("inbox.ack"), false, func() {
-						m.MarkCard(card, "handle")
-					})
-				}
-			})
-		})
-		if peekOpen {
-			renderPeek(app, m, card, coords, now)
+			return p.Accent
 		}
+		kit.Link(m.app, "inbox-resume", kit.Fixed(action), func() {
+			switch {
+			case resuming:
+			case filtered:
+				m.resume(rows)
+			default:
+				m.resume(nil)
+			}
+		}, color)
 	})
 }
 
-func peekLabel(mode string) string {
-	switch mode {
-	case PeekGate, PeekMenu:
-		return i18n.T("inbox.gateAnswer")
-	case PeekMessage:
-		return i18n.T("inbox.peekMessage")
-	case PeekOwed, PeekReadonly:
-		return i18n.T("inbox.showOutput")
-	default:
-		return i18n.T("inbox.reply")
-	}
-}
-
-func badgeFor(card Card) Badge {
-	if card.Attention == nil {
-		return Badge{MarkAlert, "attention", "inbox.state.error"}
-	}
-	interrupted := card.Attention.Interrupted != nil
-	return InboxBadge(card.Attention.State, interrupted, card.Owed)
-}
-
-func canHandle(card Card) bool {
-	a := card.Attention
-	return a != nil && a.GateID == "" && a.State != "decision_needed"
-}
+func tr(key string) func() string { return func() string { return i18n.T(key) } }

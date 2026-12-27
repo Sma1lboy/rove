@@ -2,9 +2,9 @@ package settings
 
 import (
 	"encoding/json"
-	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -14,8 +14,6 @@ import (
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
-
-type engineDrag struct{ id string }
 
 func engineKey(e engineInfo) string {
 	raw, _ := json.Marshal(e)
@@ -46,7 +44,7 @@ func enginesBody(app *state.App, m *model, es *engineState) {
 	absent := func() []engineInfo { return es.enginesWhere(false) }
 
 	listCol := ui.Column().Style(s.Width(s.Fill)).Children(func() {
-		engineCard(app, func() {
+		es.dropList(engineCard(app, func() {
 			ui.Show(func() bool { return len(listed()) == 0 }, func() {
 				ui.Row().Style(s.Width(s.Fill), s.Padding(12, 16)).Children(func() {
 					ui.Text(tr("settings.engines.empty")).Style(
@@ -59,7 +57,7 @@ func enginesBody(app *state.App, m *model, es *engineState) {
 					engineRow(app, es, e)
 				})
 			})
-		})
+		}))
 		ui.Text(func() string {
 			sep := ""
 			if i18n.Peek("settings.engines.cancel") == "Cancel" {
@@ -99,16 +97,6 @@ func enginesBody(app *state.App, m *model, es *engineState) {
 	botEndpointView(app, m)
 }
 
-func (es *engineState) moveTo(id, target string) {
-	all := es.orderedPeek()
-	at := slices.IndexFunc(all, func(e engineInfo) bool { return e.ID == id })
-	to := slices.IndexFunc(all, func(e engineInfo) bool { return e.ID == target })
-	if at < 0 || to < 0 || at == to {
-		return
-	}
-	es.move(id, to-at)
-}
-
 func engineRow(app *state.App, es *engineState, e engineInfo) {
 	sz := kit.Type(app)
 	hovered := ui.NewSignal(false)
@@ -134,18 +122,37 @@ func engineRow(app *state.App, es *engineState, e engineInfo) {
 	}
 	col := ui.Column().Style(s.Width(s.Fill)).Children(func() {
 		ui.Show(func() bool { return !first() }, func() { rowDivider(app) }, func() {})
-		row := ui.Row().Style(s.Width(s.Fill), s.MinHeight(72), s.Padding(12, 16), s.Gap(12), s.Align(s.Center)).
-			OnHover(hovered.Set).Drag(engineDrag{e.ID}).OnDrop(func(v engineDrag, _ ui.Point) { es.moveTo(v.id, e.ID) }).
-			ContextMenu(func(menu *ui.Menu) {
-				list := es.enginesWhere(true)
-				at := slices.IndexFunc(list, func(x engineInfo) bool { return x.ID == e.ID })
-				if at > 0 {
-					menu.Item(i18n.Peek("settings.engines.moveTop")).OnClick(func() { es.moveTo(e.ID, list[0].ID) })
-					menu.Item(i18n.Peek("settings.engines.moveUp")).OnClick(func() { es.moveTo(e.ID, list[at-1].ID) })
-				}
-				if at >= 0 && at < len(list)-1 {
-					menu.Item(i18n.Peek("settings.engines.moveDown")).OnClick(func() { es.moveTo(e.ID, list[at+1].ID) })
-				}
+		dragging := ui.NewSignal(false)
+		lift := ui.AnimateTo(func() float32 {
+			if dragging.Get() {
+				return 1
+			}
+			return 0
+		}, ui.Animation{Duration: 120 * time.Millisecond})
+		row := ui.Row().Style(
+			s.Width(s.Fill), s.MinHeight(72), s.Padding(12, 16), s.Gap(12), s.Align(s.Center),
+			s.Radius(8),
+			s.Scale(func() float32 { return 1 + 0.015*lift.Get() }),
+			s.Background(func() s.Color { return app.Palette.Get().Accent.Alpha(0.14 * lift.Get()) }),
+		).
+			OnHover(hovered.Set).Drag(engineDrag{e.ID}).OnDragging(func(on bool) {
+			dragging.Set(on)
+			if on {
+				es.expanded.Set("")
+				es.editOpen.Set(false)
+			} else {
+				es.slots.Set(noDrag)
+			}
+		}).
+			DragLook(
+				s.Opacity(1), s.Background(s.Palette.Surface), s.Radius(8),
+				s.Shadow(s.BoxShadow{Y: 4, Blur: 12, Color: s.RGBA(0, 0, 0, 0.25)}),
+			).
+			PopoverMenu(func(menu *ui.Menu) {
+				at := es.position(e.ID)
+				menu.Item(i18n.Peek("settings.engines.moveTop")).OnClick(func() { es.moveTo(e.ID, 0) })
+				menu.Item(i18n.Peek("settings.engines.moveUp")).OnClick(func() { es.moveTo(e.ID, at-1) })
+				menu.Item(i18n.Peek("settings.engines.moveDown")).OnClick(func() { es.moveTo(e.ID, at+1) })
 			})
 		row.Children(func() {
 			ui.Row().Style(s.Grow(1), s.MinWidth(0), s.Gap(12), s.Align(s.Center), s.Cursor(s.CursorPointer)).
@@ -237,6 +244,7 @@ func engineRow(app *state.App, es *engineState, e engineInfo) {
 			engineDetail(app, es, e)
 		}, func() {})
 	})
+	es.slide(col, e.ID)
 	registerRowRef(app, "engines.item:"+e.ID, &col)
 }
 

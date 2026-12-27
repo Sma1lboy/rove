@@ -54,6 +54,9 @@ func (sh *Shell) noteText(st textdoc.State) (string, string) {
 	if st.Disk != nil && st.Disk.ReadOnly != "" && st.Conflict == nil {
 		return "", ""
 	}
+	if st.Unstored && sh.Doc.Unsaved() {
+		return trPeek("editor.unstored"), "error"
+	}
 	if st.Conflict != nil && st.Error == "" {
 		return "", ""
 	}

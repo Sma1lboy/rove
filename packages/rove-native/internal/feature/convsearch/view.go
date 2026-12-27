@@ -10,16 +10,19 @@ import (
 
 	"rove-native/internal/feature"
 	"rove-native/internal/feature/chat"
-	"rove-native/internal/feature/workspace"
 	"rove-native/internal/i18n"
 	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
 // Open selects the hit's task and tab, shows the chat and jumps to the message.
+// ShowChat brings a tab's chat forward. The app wires it to the workspace, which
+// itself builds on the session list that searches here.
+var ShowChat = func(app *state.App, r *feature.Registry, taskID, tabID string) {}
+
 func Open(app *state.App, r *feature.Registry, h Hit) {
 	app.Select(h.TaskID)
-	workspace.ShowChat(app, r, h.TaskID, h.TabID)
+	ShowChat(app, r, h.TaskID, h.TabID)
 	chat.OpenAt(app, r, chat.Jump{TaskID: h.TaskID, TabID: h.TabID, SessionID: h.SessionID, Role: h.Role, At: h.At, Snippet: h.Snippet})
 }
 

@@ -2,7 +2,6 @@ package sessions
 
 import (
 	"path/filepath"
-	"slices"
 	"strings"
 
 	"rove-native/internal/i18n"
@@ -43,10 +42,8 @@ func projectLabels(groups []*bucket) {
 		byBase[base] = append(byBase[base], g)
 	}
 	for base, same := range byBase {
-		if !slices.ContainsFunc(same, func(g *bucket) bool { return g.repo != same[0].repo }) {
-			for _, g := range same {
-				g.label = base
-			}
+		if len(same) == 1 {
+			same[0].label = base
 			continue
 		}
 		for _, g := range same {
@@ -82,7 +79,7 @@ func mergedLabel(g *bucket, same []*bucket) string {
 		tail := strings.Join(parts[len(parts)-depth:], "/")
 		dup := false
 		for _, other := range same {
-			if other == g || other.repo == g.repo {
+			if other == g {
 				continue
 			}
 			op := pathParts(other.repo)

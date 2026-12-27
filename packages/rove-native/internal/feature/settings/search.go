@@ -8,6 +8,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -127,10 +128,8 @@ func (m *model) jump(section, id string) {
 	m.query.Set("")
 	m.section.Set(section)
 	m.highlight.Set(id)
-	scrolled := false
-	ui.AfterFrame(func() {
-		if el := m.rowRefs[id]; el != nil && !scrolled {
-			scrolled = true
+	kit.NextFrame(func() {
+		if el := m.rowRefs[id]; el != nil {
 			el.ScrollIntoView(ui.ScrollIntoViewOptions{Align: style.Center})
 		}
 	})

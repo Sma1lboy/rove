@@ -1,34 +1,14 @@
 package textdoc
 
-import (
-	"strings"
-)
-
 func (d *TextDoc) Overwrite() {
 	s := d.peek()
-	if s.Conflict == nil {
+	if s.Conflict == nil || d.writeBusy {
 		return
 	}
-	base := ""
-	if s.Conflict.Disk != nil {
-		base = s.Conflict.Disk.Rev
-	}
-	if d.writeBusy {
-		return
-	}
+	d.stopTimer()
 	d.writeBusy = true
-	d.put(func(st *State) { st.Saving = true })
-	text := s.Text
-	sent := text
-	if d.markPrefix != "" && !strings.HasPrefix(sent, mark) {
-		sent = d.markPrefix + sent
-	}
-	go func() {
-		reply, err := d.src.Write(sent, base)
-		d.post(func() {
-			d.applyWrite(reply, err, text, sent)
-		})
-	}()
+	d.readSeq++
+	d.send(s.Text, revOf(s.Conflict.Disk))
 }
 
 func (d *TextDoc) KeepMine() {
@@ -74,11 +54,9 @@ func (d *TextDoc) UndoReload(before *snapshot) {
 	if before == nil {
 		return
 	}
-	reloaded := d.peek().Disk
-	d.restoreBefore(before, reloaded)
-}
-
-func (d *TextDoc) undoReloadTo(before *snapshot) {
-	reloaded := d.peek().Disk
-	d.restoreBefore(before, reloaded)
+	if d.writeBusy {
+		d.undoReload = before
+		return
+	}
+	d.restoreBefore(before, d.peek().Disk)
 }

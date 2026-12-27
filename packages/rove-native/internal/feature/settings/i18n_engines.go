@@ -11,7 +11,7 @@ var zhEngines = map[string]string{
 	"settings.engines.iconReset":                 "恢复默认图标",
 	"settings.engines.iconLabel":                 "图标",
 	"settings.engines.iconInvalid":               "读不出这张图片",
-	"settings.engines.moveTop":                   "移到最前",
+	"settings.engines.moveTop":                   "移到顶部",
 	"settings.engines.list":                      "引擎",
 	"settings.engines.botEndpoint":               "Claude Bot",
 	"settings.engines.botEndpointHint":           "Claude Bot 的请求发到这里。留空就用 Claude Code 登录的账号。",

@@ -106,7 +106,6 @@ var zh = map[string]string{
 	"shell.paletteSessions":    "会话",
 	"shell.paletteCommands":    "命令",
 	"shell.paletteHint":        "↑↓ 选择 · enter 执行 · esc 取消",
-	"shell.panelChat":          "对话",
 }
 
 var en = map[string]string{
@@ -190,5 +189,4 @@ var en = map[string]string{
 	"shell.paletteSessions":    "Sessions",
 	"shell.paletteCommands":    "Commands",
 	"shell.paletteHint":        "↑↓ select · enter run · esc cancel",
-	"shell.panelChat":          "Chat",
 }

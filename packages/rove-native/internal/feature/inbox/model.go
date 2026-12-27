@@ -1,107 +1,58 @@
 package inbox
 
 import (
-	"context"
 	"encoding/json"
-	"errors"
 	"maps"
-	"strconv"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/avatar"
-	"rove-native/internal/bridge"
-	"rove-native/internal/i18n"
+	"rove-native/internal/feature"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
-type Status = state.Status
-type TabStatus = state.TabStatus
-type Engine = state.Engine
-type Report = state.Report
-type Changes = state.Changes
-type BotSaid = state.BotSaid
-type Machine = state.Machine
-type Task = state.Task
-type Interrupted = state.Interrupted
-type Attention = state.Attention
-type Option = state.Option
-type GateAnswer = state.GateAnswer
-type Gate = state.Gate
-type Channel = state.Channel
-type Payload = state.Payload
-type Tab = state.Tab
-
-const (
-	unreadableTail = "\x00unreadable"
-	peekLines      = 12
-	handleAllDelay = 5 * time.Second
-)
-
 type Model struct {
-	app     *state.App
-	request func(ctx context.Context, op string, args any, out any) error
-	post    func(func())
+	app *state.App
+	reg *feature.Registry
+	ctx *ui.Context
 
-	Payload      *ui.Signal[Payload]
-	Loaded       *ui.Signal[bool]
-	LoadErr      *ui.Signal[string]
-	Tabs         *ui.Signal[map[string][]Tab]
-	Skipped      *ui.Signal[map[string]bool]
-	Handled      *ui.Signal[map[string]bool]
-	Answered     *ui.Signal[map[string]bool]
-	Busy         *ui.Signal[map[string]bool]
-	Open         *ui.Signal[string]
-	Tail         *ui.Signal[map[string]string]
-	ConfirmAll   *ui.Signal[bool]
-	ResumeBusy   *ui.Signal[bool]
-	Chosen       *ui.Signal[map[string]string]
-	AnsweredText *ui.Signal[map[string]string]
-	GatePick     *ui.Signal[string]
-	GateLookOpen *ui.Signal[string]
-	LookRev      *ui.Signal[int]
-	Cursor       *ui.Signal[string]
-	MessageFrom  *ui.Signal[string]
-	MessageBody  *ui.Signal[string]
+	open       *ui.Signal[bool]
+	cursor     *ui.Signal[string]
+	peeked     *ui.Signal[string]
+	confirm    *ui.Signal[bool]
+	tick       *ui.Signal[int]
+	skipped    *ui.Signal[map[string]bool]
+	busy       *ui.Signal[map[string]bool]
+	answered   *ui.Signal[map[string]string]
+	chosen     *ui.Signal[map[string]string]
+	step       *ui.Signal[string]
+	faceOpen   *ui.Signal[string]
+	looks      *ui.Signal[int]
+	tail       *ui.Signal[tailState]
+	message    *ui.Signal[messageState]
+	drafts     map[string]*ui.Signal[string]
+	gen        int
+	stopTick   func()
+	replying   *Card
+	replyingAt int
+	engaged    bool
+	reveal     string
+	field      *ui.TextAreaElement
+	showField  bool
 
-	mu          sync.Mutex
-	inFlight    map[string]bool
-	answered    map[string]bool
-	onceFor     map[string]string
-	lastFP      string
-	drafts      map[string]*ui.Signal[string]
-	ctx         *ui.Context
-	clock       timerClock
-	handleSeq   int
-	heldCards   []Card
-	heldCancel  func()
-	heldToken   int
-	tailGen     int
-	pickedLooks map[string]avatar.Look
-	botLooks    map[string]avatar.Look
-	lookAsked   map[string]bool
-	noFetch     bool
-	inline      bool
-}
-
-type timerClock interface {
-	after(d time.Duration, fn func()) func()
-}
-
-type wallClock struct{}
-
-func (wallClock) after(d time.Duration, fn func()) func() {
-	t := time.AfterFunc(d, fn)
-	return func() { t.Stop() }
+	mu       sync.Mutex
+	inFlight map[string]bool
+	onceFor  map[string]string
+	picked   map[string]avatar.Look
+	botLooks map[string]avatar.Look
 }
 
 var (
 	modelsMu sync.Mutex
 	models   = map[*state.App]*Model{}
-	onceSeq  atomic.Uint64
 )
 
 func modelFor(app *state.App) *Model {
@@ -116,178 +67,47 @@ func modelFor(app *state.App) *Model {
 }
 
 func newModel(app *state.App) *Model {
-	m := &Model{
-		app:          app,
-		post:         app.Post,
-		Payload:      app.Payload,
-		Loaded:       ui.NewSignal(false),
-		LoadErr:      ui.NewSignal(""),
-		Tabs:         app.Tabs,
-		Skipped:      ui.NewSignalFunc(map[string]bool{}, maps.Equal),
-		Handled:      ui.NewSignalFunc(map[string]bool{}, maps.Equal),
-		Answered:     ui.NewSignalFunc(map[string]bool{}, maps.Equal),
-		Busy:         ui.NewSignalFunc(map[string]bool{}, maps.Equal),
-		Open:         ui.NewSignal(""),
-		Tail:         ui.NewSignalFunc(map[string]string{}, maps.Equal),
-		ConfirmAll:   ui.NewSignal(false),
-		ResumeBusy:   ui.NewSignal(false),
-		Chosen:       ui.NewSignalFunc(map[string]string{}, maps.Equal),
-		AnsweredText: ui.NewSignalFunc(map[string]string{}, maps.Equal),
-		GatePick:     ui.NewSignal(""),
-		GateLookOpen: ui.NewSignal(""),
-		LookRev:      ui.NewSignal(0),
-		Cursor:       ui.NewSignal(""),
-		MessageFrom:  ui.NewSignal(""),
-		MessageBody:  ui.NewSignal(""),
-		inFlight:     map[string]bool{},
-		answered:     map[string]bool{},
-		onceFor:      map[string]string{},
-		drafts:       map[string]*ui.Signal[string]{},
-		pickedLooks:  map[string]avatar.Look{},
-		botLooks:     map[string]avatar.Look{},
-		lookAsked:    map[string]bool{},
-		clock:        wallClock{},
-	}
-	app.OnPayload(func(p state.Payload) { m.publish(p) })
-	return m
-}
-
-func (m *Model) do(ctx context.Context, op string, args any, out any) error {
-	if m.request != nil {
-		return m.request(ctx, op, args, out)
-	}
-	return m.app.Client.Request(ctx, op, args, out)
-}
-
-func (m *Model) toastNow(kind, msg string) {
-	if m.ctx == nil {
-		return
-	}
-	m.ctx.AddToast(ui.Toast{ID: "inbox-" + kind, Type: kind, Title: msg})
-}
-
-func (m *Model) toast(kind, msg string) {
-	m.post(func() { m.toastNow(kind, msg) })
-}
-
-func (m *Model) toastActionNow(kind, msg, action string, run func(), id string, timeout time.Duration) {
-	if m.ctx == nil {
-		return
-	}
-	m.ctx.AddToast(ui.Toast{ID: id, Type: kind, Title: msg, Action: action, OnAction: run, Timeout: timeout})
-}
-
-func (m *Model) toastAction(kind, msg, action string, run func(), id string) {
-	m.post(func() { m.toastActionNow(kind, msg, action, run, id, 8*time.Second) })
-}
-
-func (m *Model) publish(p Payload) {
-	raw, _ := json.Marshal(p)
-	fp := string(raw)
-	if fp == m.lastFP && m.Loaded.Peek() {
-		return
-	}
-	m.lastFP = fp
-	m.Payload.Set(p)
-	m.LoadErr.Set("")
-	m.Loaded.Set(true)
-	m.prune(p)
-	if !m.noFetch {
-		go m.fetchLooks(p)
+	flags := func() *ui.Signal[map[string]bool] { return ui.NewSignalFunc(map[string]bool{}, maps.Equal) }
+	texts := func() *ui.Signal[map[string]string] { return ui.NewSignalFunc(map[string]string{}, maps.Equal) }
+	return &Model{
+		app:      app,
+		open:     ui.NewSignal(false),
+		cursor:   ui.NewSignal(""),
+		peeked:   ui.NewSignal(""),
+		confirm:  ui.NewSignal(false),
+		tick:     ui.NewSignal(0),
+		skipped:  flags(),
+		busy:     flags(),
+		answered: texts(),
+		chosen:   texts(),
+		step:     ui.NewSignal(""),
+		faceOpen: ui.NewSignal(""),
+		looks:    ui.NewSignal(0),
+		tail:     ui.NewSignalFunc(tailState{}, func(a, b tailState) bool { return a == b }),
+		message:  ui.NewSignal(messageState{}),
+		drafts:   map[string]*ui.Signal[string]{},
+		inFlight: map[string]bool{},
+		onceFor:  map[string]string{},
+		picked:   map[string]avatar.Look{},
+		botLooks: map[string]avatar.Look{},
 	}
 }
 
-func (m *Model) fetchLooks(p Payload) {
-	var need []string
-	m.mu.Lock()
-	for _, t := range p.Tasks {
-		if !isBot(t) || t.Archived {
-			continue
-		}
-		if !m.lookAsked[t.ID] {
-			m.lookAsked[t.ID] = true
-			need = append(need, t.ID)
-		}
+func put[V any](sig *ui.Signal[map[string]V], key string, value V) {
+	next := maps.Clone(sig.Peek())
+	if next == nil {
+		next = map[string]V{}
 	}
-	m.mu.Unlock()
-	for _, id := range need {
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		var reply struct {
-			Look json.RawMessage `json:"look"`
-		}
-		err := m.do(ctx, "bots.avatar", map[string]any{"taskId": id}, &reply)
-		cancel()
-		if err != nil {
-			continue
-		}
-		if len(reply.Look) == 0 || string(reply.Look) == "null" {
-			continue
-		}
-		var look avatar.Look
-		if json.Unmarshal(reply.Look, &look) != nil {
-			continue
-		}
-		m.mu.Lock()
-		m.botLooks[id] = look
-		m.mu.Unlock()
-		m.post(func() { m.LookRev.Update(func(v int) int { return v + 1 }) })
-	}
+	next[key] = value
+	sig.Set(next)
 }
 
-func (m *Model) BotLook(id string) avatar.Look {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	return m.botLooks[id]
-}
-
-func (m *Model) prune(p Payload) {
-	open := map[string]bool{}
-	for _, g := range p.Gates {
-		if g.Status == "open" {
-			open[g.ID] = true
-		}
+func drop[V any](sig *ui.Signal[map[string]V], keys ...string) {
+	next := maps.Clone(sig.Peek())
+	for _, key := range keys {
+		delete(next, key)
 	}
-	m.mu.Lock()
-	for id := range m.answered {
-		if !open[id] {
-			delete(m.answered, id)
-		}
-	}
-	m.mu.Unlock()
-	m.Answered.Update(func(old map[string]bool) map[string]bool {
-		next := map[string]bool{}
-		for id := range old {
-			if open[id] {
-				next[id] = true
-			}
-		}
-		return next
-	})
-	if key := m.Open.Peek(); key != "" {
-		if card := m.cardByKey(key); card == nil || BuildPeek(*card, p) == nil {
-			m.ClosePeek()
-		}
-	}
-	m.ensureCursor()
-}
-
-func (m *Model) ensureCursor() {
-	cards := m.VisibleCards()
-	cur := m.Cursor.Peek()
-	for _, c := range cards {
-		if c.Key == cur {
-			return
-		}
-	}
-	if len(cards) > 0 {
-		m.Cursor.Set(cards[0].Key)
-	} else if cur != "" {
-		m.Cursor.Set("")
-	}
-}
-
-func newOnce() string {
-	return "once-" + strconv.FormatUint(onceSeq.Add(1), 36)
+	sig.Set(next)
 }
 
 func (m *Model) claim(key string) bool {
@@ -306,164 +126,152 @@ func (m *Model) release(key string) {
 	m.mu.Unlock()
 }
 
-func (m *Model) InFlight(key string) bool {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	return m.inFlight[key]
-}
-
-func (m *Model) setFlag(sig *ui.Signal[map[string]bool], key string, on bool) {
-	sig.Update(func(old map[string]bool) map[string]bool {
-		next := maps.Clone(old)
-		if next == nil {
-			next = map[string]bool{}
-		}
-		if on {
-			next[key] = true
-		} else {
-			delete(next, key)
-		}
-		return next
-	})
-}
-
-func (m *Model) draftSignal(key string) *ui.Signal[string] {
-	if s := m.drafts[key]; s != nil {
-		return s
+func (m *Model) fail(err error) {
+	if err != nil {
+		kit.Toast(m.ctx, "error", errorText(err))
 	}
-	s := ui.NewSignal("")
-	m.drafts[key] = s
-	return s
 }
 
-func (m *Model) Draft(key string) string { return m.draftSignal(key).Peek() }
-
-func (m *Model) SetDraft(key, text string) { m.draftSignal(key).Set(text) }
-
-func (m *Model) ResumeSync(ctx context.Context, targets []Attention) error {
-	if len(targets) == 0 {
-		return m.do(ctx, "task.resumeInterrupted", map[string]any{}, nil)
+func (m *Model) draft(key string) *ui.Signal[string] {
+	sig := m.drafts[key]
+	if sig == nil {
+		sig = ui.NewSignal("")
+		m.drafts[key] = sig
 	}
-	for _, row := range targets {
-		if err := m.do(ctx, "task.resumeInterrupted", map[string]any{"taskId": row.TaskID, "tabId": row.TabID}, nil); err != nil {
-			return err
+	return sig
+}
+
+func (m *Model) cards() (attention, recent []Card) {
+	p, tabs, botID := m.app.Payload.Get(), m.app.Tabs.Get(), m.app.InboxBot.Get()
+	attention = attentionCards(p, tabs, m.skipped.Get(), botID)
+	if peeked := m.peeked.Get(); m.replying != nil && m.replying.Key == peeked {
+		found := false
+		for _, c := range attention {
+			found = found || c.Key == peeked
+		}
+		if !found {
+			at := min(m.replyingAt, len(attention))
+			attention = append(attention[:at:at], append([]Card{*m.replying}, attention[at:]...)...)
 		}
 	}
-	return nil
-}
-
-func (m *Model) resumeAsync(rows []Attention) {
-	if m.ResumeBusy.Peek() {
-		return
+	if botID == "" {
+		recent = recentCards(p, tabs, m.app.Visits.Get(), attention)
 	}
-	m.ResumeBusy.Set(true)
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-		defer cancel()
-		err := m.ResumeSync(ctx, rows)
-		m.post(func() {
-			m.ResumeBusy.Set(false)
-			if err != nil {
-				m.toastNow("error", errorText(err))
-			}
-		})
-	}()
+	return attention, recent
 }
 
-func (m *Model) cardByKey(key string) *Card {
-	p := m.Payload.Peek()
-	cards := BuildCards(p, m.Tabs.Peek(), m.Skipped.Peek())
-	for i := range cards {
-		if cards[i].Key == key {
-			c := cards[i]
-			return &c
+func (m *Model) rows() []Card {
+	attention, recent := m.cards()
+	return append(attention, recent...)
+}
+
+func (m *Model) card(key string) (Card, int, bool) {
+	for i, c := range m.rows() {
+		if c.Key == key {
+			return c, i, true
 		}
 	}
-	return nil
+	return Card{}, 0, false
 }
 
-func (m *Model) VisibleCards() []Card {
-	p := m.Payload.Peek()
-	cards := BuildCards(p, m.Tabs.Peek(), m.Skipped.Peek())
-	handled := m.Handled.Peek()
-	out := cards[:0]
-	for _, c := range cards {
-		if handled[episodeID(c)] {
-			continue
-		}
-		out = append(out, c)
-	}
-	return out
-}
-
-func (m *Model) CurrentCard() (Card, bool) {
-	cards := m.VisibleCards()
-	if len(cards) == 0 {
-		return Card{}, false
-	}
-	key := m.Cursor.Peek()
-	for _, c := range cards {
+func (m *Model) current(rows []Card) (Card, bool) {
+	key := m.cursor.Peek()
+	for _, c := range rows {
 		if c.Key == key {
 			return c, true
 		}
 	}
-	return cards[0], true
+	if len(rows) == 0 {
+		return Card{}, false
+	}
+	return rows[0], true
 }
 
-func (m *Model) MoveCursor(by int) {
-	cards := m.VisibleCards()
-	if len(cards) == 0 {
+func (m *Model) move(by int) {
+	rows := m.rows()
+	current, ok := m.current(rows)
+	if !ok {
 		return
 	}
-	at := 0
-	found := false
-	key := m.Cursor.Peek()
-	for i, c := range cards {
-		if c.Key == key {
-			at = i
-			found = true
-			break
+	for i, c := range rows {
+		if c.Key == current.Key {
+			m.cursor.Set(rows[max(0, min(len(rows)-1, i+by))].Key)
+			return
 		}
 	}
-	if !found {
-		if by < 0 {
-			at = len(cards) - 1
-		}
-		m.Cursor.Set(cards[at].Key)
-		return
-	}
-	at += by
-	if at < 0 {
-		at = 0
-	}
-	if at >= len(cards) {
-		at = len(cards) - 1
-	}
-	m.Cursor.Set(cards[at].Key)
 }
 
-func (m *Model) OpenCard(card Card) {
-	peek := BuildPeek(card, m.Payload.Peek())
-	if peek != nil && (len(peek.Gates) > 0 || peek.Mode == PeekMessage) {
-		m.OpenPeek(card.Key)
+func (m *Model) show() {
+	if m.open.Peek() {
 		return
 	}
-	if card.Attention != nil && card.Attention.Unread {
-		m.episodeAsync(*card.Attention, "read")
-	}
-	m.OpenTab(card)
+	m.cursor.Set("")
+	m.engaged = false
+	m.confirm.Set(false)
+	m.closePeek()
+	m.open.Set(true)
+	m.fetchBotLooks()
+	m.scheduleTick()
 }
 
-func errorText(err error) string {
-	var api *bridge.APIError
-	if errors.As(err, &api) {
-		if api.Code == "NOT_CONNECTED" {
-			return i18n.Peek("inbox.notConnected")
-		}
-		if api.Message != "" {
-			return api.Message
-		}
-		return api.Code
+func (m *Model) hide() {
+	m.closePeek()
+	m.confirm.Set(false)
+	m.open.Set(false)
+	m.app.InboxBot.Set("")
+	if m.stopTick != nil {
+		m.stopTick()
+		m.stopTick = nil
 	}
-	return err.Error()
+}
+
+func (m *Model) scheduleTick() {
+	if m.ctx == nil {
+		return
+	}
+	m.stopTick = m.ctx.After(30*time.Second, func() {
+		if m.open.Peek() {
+			m.tick.Update(func(v int) int { return v + 1 })
+			m.scheduleTick()
+		}
+	})
+}
+
+func (m *Model) fetchBotLooks() {
+	for _, t := range m.app.Payload.Peek().Tasks {
+		if t.Connector != "bot" || t.Archived {
+			continue
+		}
+		id := t.ID
+		type face struct {
+			Look json.RawMessage `json:"look"`
+		}
+		kit.Go(m.app, 10*time.Second, "bots.avatar", map[string]any{"taskId": id}, func(reply face, err error) {
+			var look avatar.Look
+			if err != nil || json.Unmarshal(reply.Look, &look) != nil {
+				return
+			}
+			m.mu.Lock()
+			m.botLooks[id] = look
+			m.mu.Unlock()
+			m.looks.Update(func(v int) int { return v + 1 })
+		})
+	}
+}
+
+func (m *Model) botLook(id string) avatar.Look {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.botLooks[id]
+}
+
+func (m *Model) gateLook(g state.Gate) (avatar.Look, bool) {
+	if look, ok := m.picked[g.ID]; ok {
+		return look, true
+	}
+	var look avatar.Look
+	if len(g.Look) == 0 || string(g.Look) == "null" || json.Unmarshal(g.Look, &look) != nil {
+		return look, false
+	}
+	return look, true
 }

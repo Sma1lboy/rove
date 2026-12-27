@@ -1,348 +1,193 @@
 package inbox
 
 import (
-	"sort"
+	"slices"
 	"strings"
 
 	"rove-native/internal/i18n"
 	"rove-native/internal/state"
 )
 
-const (
-	SectionDecisions  = "decisions"
-	SectionExceptions = "exceptions"
-	SectionReview     = "review"
-	SectionLater      = "later"
-)
+const recentMax = 6
 
-var Sections = []string{SectionDecisions, SectionExceptions, SectionReview, SectionLater}
-
-type Mark string
-
-const (
-	MarkAlert    Mark = "!"
-	MarkQuestion Mark = "?"
-	MarkCheck    Mark = "✓"
-	MarkClock    Mark = "◷"
-	MarkDead     Mark = "†"
-	MarkRetry    Mark = "↻"
-)
-
-type Badge struct {
-	Mark     Mark
-	Tone     string
-	StateKey string
+type Card struct {
+	Key     string
+	Section string
+	TaskID  string
+	TabID   string
+	Project string
+	Label   string
+	Sub     string
+	At      float64
+	Row     *state.Attention
+	Owed    bool
+	Bot     *state.Task
+	Task    *state.Task
 }
 
-func InboxBadge(state string, interrupted, owed bool) Badge {
-	if owed {
-		return Badge{MarkAlert, "warning", "inbox.state.answerWaiting"}
+type index struct {
+	tasks  map[string]state.Task
+	owners map[string]state.Task
+	gates  map[string]state.Gate
+	tabs   map[string][]state.Tab
+}
+
+func indexOf(p state.Payload, tabs map[string][]state.Tab) index {
+	ix := index{
+		tasks:  make(map[string]state.Task, len(p.Tasks)),
+		owners: botOwners(p.Tasks),
+		gates:  make(map[string]state.Gate, len(p.Gates)),
+		tabs:   tabs,
 	}
-	if interrupted {
-		return Badge{MarkAlert, "attention", "inbox.state.interrupted"}
+	for _, t := range p.Tasks {
+		ix.tasks[t.ID] = t
 	}
-	switch state {
-	case "permission_needed":
-		return Badge{MarkQuestion, "warning", "inbox.state.needsInput"}
-	case "turn_complete":
-		return Badge{MarkCheck, "success", "inbox.state.done"}
-	case "rate_limited":
-		return Badge{MarkClock, "warning", "inbox.state.rateLimited"}
-	case "dead":
-		return Badge{MarkDead, "attention", "inbox.state.dead"}
-	case "restored":
-		return Badge{MarkAlert, "attention", "inbox.state.restored"}
-	case "decision_needed":
-		return Badge{MarkQuestion, "warning", "inbox.state.decision"}
-	case "routine_failed":
-		return Badge{MarkRetry, "attention", "inbox.state.routineFailed"}
-	case "report_missing":
-		return Badge{MarkAlert, "warning", "inbox.state.reportMissing"}
-	default:
-		return Badge{MarkAlert, "attention", "inbox.state.error"}
+	for _, g := range p.Gates {
+		ix.gates[g.ID] = g
+	}
+	return ix
+}
+
+func (ix index) tabTitle(taskID, tabID string) string {
+	for _, tab := range ix.tabs[taskID] {
+		if tabID != "" && tab.ID == tabID {
+			return tab.Title
+		}
+	}
+	return ""
+}
+
+func (ix index) identify(c *Card, fallback string) {
+	task, ok := ix.tasks[c.TaskID]
+	if !ok {
+		c.Label = fallback
+		return
+	}
+	c.Task, c.Label = &task, task.Name()
+	c.Project = ix.project(task)
+	if bot, ok := ix.owners[task.ID]; ok {
+		c.Bot = &bot
+		if bot.ID != task.ID {
+			c.Project = bot.Name()
+		}
 	}
 }
 
-func isRoutineState(state string) bool { return state == "routine_failed" }
-
-func SectionOf(a Attention) string {
-	if a.State == "decision_needed" {
-		return SectionDecisions
+func (ix index) project(task state.Task) string {
+	if task.Connector == "bot" || task.Connector == "bot-chat" {
+		return i18n.T("inbox.botProject")
 	}
-	if a.Later {
-		return SectionLater
+	if task.NoProject {
+		return ""
 	}
-	if a.State == "permission_needed" {
-		return SectionDecisions
+	name := pathTail(task.Repo, 1)
+	for _, other := range ix.tasks {
+		if other.Repo != task.Repo && !other.NoProject && pathTail(other.Repo, 1) == name {
+			return pathTail(task.Repo, 2)
+		}
 	}
-	if a.State == "turn_complete" {
-		return SectionReview
-	}
-	return SectionExceptions
+	return name
 }
 
-func AttentionKey(a Attention) string {
-	if a.EpisodeKey != "" {
-		return a.EpisodeKey
-	}
-	return a.TaskID + ":" + a.TabID
+func pathTail(path string, parts int) string {
+	list := strings.FieldsFunc(path, func(r rune) bool { return r == '/' || r == '\\' })
+	return strings.Join(list[max(0, len(list)-parts):], "/")
 }
 
-func AvailableAttention(p Payload, tabs map[string][]Tab) []Attention {
-	return state.AvailableAttention(p, tabs)
-}
-
-func SortAttention(rows []Attention, taskOrder []string) []Attention {
-	rank := map[string]int{}
-	for i, id := range taskOrder {
-		rank[id] = i
-	}
-	band := func(a Attention) int {
-		switch SectionOf(a) {
-		case SectionDecisions:
-			return 0
-		case SectionExceptions:
-			return 1
-		case SectionReview:
-			return 2
-		default:
-			return 3
-		}
-	}
-	out := append([]Attention(nil), rows...)
-	sort.SliceStable(out, func(i, j int) bool {
-		a, b := out[i], out[j]
-		if band(a) != band(b) {
-			return band(a) < band(b)
-		}
-		if a.At != b.At {
-			return a.At < b.At
-		}
-		ra, oka := rank[a.TaskID]
-		rb, okb := rank[b.TaskID]
-		if !oka {
-			ra = int(^uint(0) >> 1)
-		}
-		if !okb {
-			rb = int(^uint(0) >> 1)
-		}
-		if ra != rb {
-			return ra < rb
-		}
-		return AttentionKey(a) < AttentionKey(b)
-	})
-	return out
-}
-
-func isBot(t Task) bool          { return t.Connector == "bot" }
-func isConversation(t Task) bool { return t.Connector == "bot-chat" }
-func chatsAsBot(t Task) bool     { return isBot(t) || isConversation(t) }
-
-func BotFamily(bot Task, tasks []Task) []Task {
-	ids := map[string]bool{bot.ID: true}
-	var out []Task
-	for grew := true; grew; {
-		grew = false
-		for _, task := range tasks {
-			if ids[task.ID] {
-				continue
-			}
-			fromParent := task.ParentTaskID != "" && ids[task.ParentTaskID]
-			fromDispatcher := task.DispatcherTaskID != "" && ids[task.DispatcherTaskID]
-			if !fromParent && !fromDispatcher {
-				continue
-			}
-			ids[task.ID] = true
-			out = append(out, task)
-			grew = true
-		}
-	}
-	return out
-}
-
-func BotOwners(tasks []Task) map[string]Task {
-	owners := map[string]Task{}
+func botOwners(tasks []state.Task) map[string]state.Task {
+	owners := map[string]state.Task{}
 	for _, bot := range tasks {
-		if !isBot(bot) || bot.Archived {
+		if bot.Connector != "bot" || bot.Archived {
 			continue
 		}
 		owners[bot.ID] = bot
-		for _, row := range BotFamily(bot, tasks) {
-			owners[row.ID] = bot
+		for grew := true; grew; {
+			grew = false
+			for _, t := range tasks {
+				if _, done := owners[t.ID]; done {
+					continue
+				}
+				if owners[t.ParentTaskID].ID == bot.ID || owners[t.DispatcherTaskID].ID == bot.ID {
+					owners[t.ID] = bot
+					grew = true
+				}
+			}
 		}
 	}
 	return owners
 }
 
-func repoFolder(repo string) string {
-	s := strings.TrimRight(repo, "/\\")
-	if i := strings.LastIndexAny(s, "/\\"); i >= 0 {
-		return s[i+1:]
-	}
-	return s
-}
-
-func projectName(task Task) string {
-	if chatsAsBot(task) {
-		return i18n.Peek("inbox.botProject")
-	}
-	if task.NoProject {
-		return ""
-	}
-	return repoFolder(task.Repo)
-}
-
-type Card struct {
-	Key        string
-	Section    string
-	TaskID     string
-	TabID      string
-	Project    string
-	Label      string
-	Subtitle   string
-	At         float64
-	Attention  *Attention
-	Owed       bool
-	Gate       *Gate
-	GroupGates []Gate
-	Bot        *Task
-	Task       *Task
-}
-
-func BuildCards(p Payload, tabs map[string][]Tab, skipped map[string]bool) []Card {
-	tasks := make(map[string]Task, len(p.Tasks))
-	taskOrder := make([]string, 0, len(p.Tasks))
-	for _, t := range p.Tasks {
-		tasks[t.ID] = t
-		taskOrder = append(taskOrder, t.ID)
-	}
-	owners := BotOwners(p.Tasks)
-	gatesByID := make(map[string]Gate, len(p.Gates))
-	for _, g := range p.Gates {
-		gatesByID[g.ID] = g
-	}
-	filtered := make([]Attention, 0, len(p.Attention))
-	for _, row := range p.Attention {
-		if row.GateID != "" && skipped[row.GateID] {
+func attentionCards(p state.Payload, tabs map[string][]state.Tab, skipped map[string]bool, botID string) []Card {
+	ix := indexOf(p, tabs)
+	p.Attention = slices.DeleteFunc(slices.Clone(p.Attention), func(a state.Attention) bool {
+		return a.GateID != "" && skipped[a.GateID]
+	})
+	shown := map[string]bool{}
+	var out []Card
+	for _, row := range state.SortAttention(state.AvailableAttention(p, tabs), p.Tasks) {
+		if botID != "" && ix.owners[row.TaskID].ID != botID {
 			continue
 		}
-		filtered = append(filtered, row)
-	}
-	rows := SortAttention(AvailableAttention(Payload{Tasks: p.Tasks, Attention: filtered}, tabs), taskOrder)
-	tabTitle := func(taskID, tabID string) string {
-		if taskID == "" || tabID == "" {
-			return ""
-		}
-		for _, tb := range tabs[taskID] {
-			if tb.ID == tabID {
-				return tb.Title
-			}
-		}
-		return ""
-	}
-	shownGroups := map[string]bool{}
-	out := make([]Card, 0, len(rows))
-	for i := range rows {
-		row := rows[i]
-		task, hasTask := tasks[row.TaskID]
-		bot, hasBot := owners[row.TaskID]
-		var gatePtr *Gate
-		var found Gate
-		hasGate := false
-		if row.GateID != "" {
-			if g, ok := gatesByID[row.GateID]; ok {
-				found = g
-				hasGate = true
-				gatePtr = &found
-			}
-		}
-		owed := hasGate && found.Status == "answered"
-		group := ""
-		if !owed && hasGate {
-			group = found.Group
-		}
-		if group != "" {
-			if shownGroups[group] {
+		gate, hasGate := ix.gates[row.GateID]
+		owed := hasGate && gate.Status == "answered"
+		key := ""
+		switch {
+		case hasGate && !owed && gate.Group != "":
+			key = "a:gates:" + gate.Group
+			if shown[key] {
 				continue
 			}
-			shownGroups[group] = true
-		}
-		key := ""
-		if group != "" {
-			key = "a:gates:" + group
-		} else {
-			part := row.EpisodeKey
-			if part == "" {
-				part = row.GateID
-			}
-			if part == "" {
-				part = row.DeliveryID
-			}
-			if part == "" {
-				part = row.AutomationID
-			}
-			if part == "" {
-				part = row.TaskID + ":" + row.TabID
-			}
-			key = "a:" + part
-		}
-		tabID := row.TabID
-		if tabID == "" && hasGate && found.TabID != "" {
-			tabID = found.TabID
-		}
-		card := Card{
-			Key:     key,
-			Section: SectionOf(row),
-			TaskID:  row.TaskID,
-			TabID:   tabID,
-			At:      row.At,
-			Attention: func() *Attention {
-				cp := row
-				return &cp
-			}(),
-			Owed: owed,
-			Gate: gatePtr,
-		}
-		if hasTask {
-			if hasBot && bot.ID != task.ID {
-				card.Project = bot.Label
-			} else {
-				card.Project = projectName(task)
-			}
-			card.Label = task.Label
-			if card.Label == "" {
-				card.Label = task.Title
-			}
-			card.Task = &task
-			if hasBot {
-				botCopy := bot
-				card.Bot = &botCopy
-			}
-		} else {
-			card.Label = row.Label
-			if card.Label == "" {
-				card.Label = row.TaskID
-			}
-		}
-		switch {
-		case hasGate && found.Question != "":
-			card.Subtitle = found.Question
-		case tabTitle(row.TaskID, row.TabID) != "":
-			card.Subtitle = tabTitle(row.TaskID, row.TabID)
-		case hasTask:
-			card.Subtitle = task.Branch
-		}
-		if found.Group != "" {
-			for _, g := range p.Gates {
-				if g.Group == found.Group && g.Status == "open" {
-					card.GroupGates = append(card.GroupGates, g)
+			shown[key] = true
+		default:
+			for _, part := range []string{row.EpisodeKey, row.GateID, row.DeliveryID, row.AutomationID, row.TaskID + ":" + row.TabID} {
+				if part != "" {
+					key = "a:" + part
+					break
 				}
 			}
-			if len(card.GroupGates) == 0 {
-				card.GroupGates = []Gate{found}
-			}
-		} else if hasGate {
-			card.GroupGates = []Gate{found}
+		}
+		card := Card{Key: key, Section: state.InboxSection(row), TaskID: row.TaskID, TabID: row.TabID, At: row.At, Row: &row, Owed: owed}
+		fallback := row.Label
+		if fallback == "" {
+			fallback = row.TaskID
+		}
+		ix.identify(&card, fallback)
+		card.Sub = gate.Question
+		if card.Sub == "" {
+			card.Sub = ix.tabTitle(row.TaskID, row.TabID)
+		}
+		if card.Sub == "" && card.Task != nil {
+			card.Sub = card.Task.Branch
+		}
+		out = append(out, card)
+	}
+	return out
+}
+
+func recentCards(p state.Payload, tabs map[string][]state.Tab, visits []state.Visit, pending []Card) []Card {
+	ix := indexOf(p, tabs)
+	var out []Card
+	for _, v := range visits {
+		if len(out) == recentMax {
+			break
+		}
+		if _, ok := ix.tasks[v.TaskID]; !ok {
+			continue
+		}
+		if slices.ContainsFunc(pending, func(c Card) bool {
+			return c.TaskID == v.TaskID && (c.TabID == "" || v.TabID == "" || c.TabID == v.TabID)
+		}) {
+			continue
+		}
+		if list, known := tabs[v.TaskID]; known && v.TabID != "" &&
+			!slices.ContainsFunc(list, func(t state.Tab) bool { return t.ID == v.TabID }) {
+			continue
+		}
+		card := Card{Key: "r:" + v.TaskID + ":" + v.TabID, Section: "recent", TaskID: v.TaskID, TabID: v.TabID, At: v.At}
+		ix.identify(&card, v.TaskID)
+		card.Sub = ix.tabTitle(v.TaskID, v.TabID)
+		if card.Sub == "" {
+			card.Sub = card.Task.Branch
 		}
 		out = append(out, card)
 	}
@@ -350,123 +195,68 @@ func BuildCards(p Payload, tabs map[string][]Tab, skipped map[string]bool) []Car
 }
 
 const (
-	PeekReply    = "reply"
-	PeekMenu     = "menu"
-	PeekGate     = "gate"
-	PeekOwed     = "owed"
-	PeekReadonly = "readonly"
-	PeekMessage  = "message"
+	peekReply    = "reply"
+	peekMenu     = "menu"
+	peekGate     = "gate"
+	peekOwed     = "owed"
+	peekReadonly = "readonly"
+	peekMessage  = "message"
 )
 
 type Peek struct {
-	Key    string
 	TaskID string
 	TabID  string
 	Mode   string
-	Gates  []Gate
+	Gates  []state.Gate
 }
 
-func tabAtMenu(task Task, tabID string) bool {
-	status, ok := task.TabStatus[tabID]
-	return ok && status.Kind == "needs-input" && status.Pane == ""
-}
-
-func BuildPeek(card Card, p Payload) *Peek {
-	row := card.Attention
-	if row == nil {
+func buildPeek(card Card, p state.Payload) *Peek {
+	row, task := card.Row, card.Task
+	if row == nil || task == nil || (task.Machine != nil && task.Machine.Stale) || row.Pane != "" || state.IsRoutineState(row.State) {
 		return nil
 	}
-	var task Task
-	hasTask := false
-	for _, t := range p.Tasks {
-		if t.ID == card.TaskID {
-			task = t
-			hasTask = true
-			break
-		}
-	}
-	var found *Gate
-	for i := range p.Gates {
-		if p.Gates[i].ID == row.GateID {
-			g := p.Gates[i]
-			found = &g
-			break
-		}
-	}
-	var gate *Gate
-	var owed *Gate
-	if found != nil {
-		if found.Status == "open" {
-			gate = found
-		}
-		if found.Status == "answered" {
-			owed = found
-		}
-	}
-	tabID := card.TabID
-	if tabID == "" && found != nil {
-		tabID = found.TabID
-	}
-	if !hasTask || (task.Machine != nil && task.Machine.Stale) || row.Pane != "" || isRoutineState(row.State) {
+	i := slices.IndexFunc(p.Gates, func(g state.Gate) bool { return row.GateID != "" && g.ID == row.GateID })
+	if row.GateID != "" && i < 0 {
 		return nil
 	}
-	if row.GateID != "" && found == nil {
-		return nil
-	}
-	if tabID == "" && found == nil {
-		if task.Connector == "inbox" {
-			return &Peek{Key: card.Key, TaskID: card.TaskID, Mode: PeekMessage}
+	peek := &Peek{TaskID: card.TaskID, TabID: card.TabID, Mode: peekReply}
+	var gate state.Gate
+	if i >= 0 {
+		gate = p.Gates[i]
+		if peek.TabID == "" {
+			peek.TabID = gate.TabID
 		}
-		return nil
+		peek.Gates = []state.Gate{gate}
 	}
-	mode := PeekReply
+	if peek.TabID == "" && i < 0 {
+		if task.Connector != "inbox" {
+			return nil
+		}
+		peek.Mode = peekMessage
+		return peek
+	}
 	switch {
-	case gate != nil:
-		mode = PeekGate
-	case owed != nil:
-		mode = PeekOwed
+	case gate.Status == "open":
+		peek.Mode = peekGate
+		if gate.Group != "" {
+			peek.Gates = slices.DeleteFunc(slices.Clone(p.Gates), func(g state.Gate) bool {
+				return g.Group != gate.Group || g.Status != "open"
+			})
+		}
+	case gate.Status == "answered":
+		peek.Mode = peekOwed
 	case row.State == "dead":
-		mode = PeekReadonly
-	case row.State == "permission_needed" || tabAtMenu(task, tabID):
-		mode = PeekMenu
-	}
-	peek := &Peek{Key: card.Key, TaskID: card.TaskID, TabID: tabID, Mode: mode}
-	if gate != nil && gate.Group != "" {
-		for _, g := range p.Gates {
-			if g.Group == gate.Group && g.Status == "open" {
-				peek.Gates = append(peek.Gates, g)
-			}
-		}
-		if len(peek.Gates) == 0 {
-			peek.Gates = []Gate{*gate}
-		}
-	} else if found != nil {
-		peek.Gates = []Gate{*found}
+		peek.Mode = peekReadonly
+	case row.State == "permission_needed" || task.TabStatus[peek.TabID].Kind == "needs-input":
+		peek.Mode = peekMenu
 	}
 	return peek
 }
 
-func GroupCards(cards []Card) []struct {
-	Section string
-	Cards   []Card
-} {
-	out := make([]struct {
-		Section string
-		Cards   []Card
-	}, 0, len(Sections))
-	for _, sec := range Sections {
-		var group []Card
-		for _, c := range cards {
-			if c.Section == sec {
-				group = append(group, c)
-			}
-		}
-		if len(group) > 0 {
-			out = append(out, struct {
-				Section string
-				Cards   []Card
-			}{sec, group})
-		}
-	}
-	return out
+func canHandle(card Card) bool {
+	return card.Row != nil && card.Row.GateID == "" && card.Row.State != "decision_needed"
+}
+
+func badgeFor(card Card) state.Badge {
+	return state.InboxBadge(card.Row.State, card.Row.Interrupted != nil, card.Owed)
 }

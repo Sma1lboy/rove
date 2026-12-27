@@ -10,7 +10,6 @@ import (
 
 	"rove-native/internal/archiveflow"
 	"rove-native/internal/bridge"
-	"rove-native/internal/feature/continuechat"
 	"rove-native/internal/i18n"
 	"rove-native/internal/kit"
 	"rove-native/internal/state"
@@ -52,10 +51,6 @@ func (a *actions) togglePin(id string, pinned bool) {
 	a.request("task.pin", map[string]any{"taskId": id, "pinned": pinned})
 }
 
-func (a *actions) archive(id string) {
-	archiveflow.Request(a.app, []string{id}, nil)
-}
-
 func (a *actions) openRename(id, title string) {
 	a.renameID.Set(id)
 	a.renameText.Set(title)
@@ -85,27 +80,6 @@ func (a *actions) submitRename() {
 	})
 }
 
-func canUnarchive(task bridge.TaskRow) bool {
-	return !task.Deleting && (task.Machine == nil || !task.Machine.Stale)
-}
-
-func Unarchive(app *state.App, ctx *ui.Context, id string, done func()) {
-	title := id
-	if t, ok := app.PeekTask(id); ok {
-		title = t.Name()
-	}
-	kit.Go(app, 30*time.Second, "task.archive", map[string]any{"taskId": id, "archived": false}, func(_ any, err error) {
-		if done != nil {
-			done()
-		}
-		if err != nil {
-			kit.Toast(ctx, "error", strings.ReplaceAll(i18n.Peek("sessions.restoreFailed"), "{error}", kit.ErrorText(err)))
-			return
-		}
-		kit.Toast(ctx, "", strings.ReplaceAll(i18n.Peek("sessions.restored"), "{title}", title))
-	})
-}
-
 func setFold(collapsed *ui.Signal[map[string]bool], id string, folded bool) {
 	collapsed.Update(func(m map[string]bool) map[string]bool {
 		next := maps.Clone(m)
@@ -127,7 +101,12 @@ func toggleFold(collapsed *ui.Signal[map[string]bool], id string) {
 }
 
 func taskByID(app *state.App, id string) (bridge.TaskRow, bool) {
-	return app.PeekTask(id)
+	for _, t := range app.Tasks.Peek() {
+		if t.ID == id {
+			return t, true
+		}
+	}
+	return bridge.TaskRow{}, false
 }
 
 func taskMenu(app *state.App, a *actions, it Item) func(m *ui.Menu) {
@@ -147,23 +126,24 @@ func taskMenu(app *state.App, a *actions, it Item) func(m *ui.Menu) {
 		}
 		m.Item(i18n.T("sessions.menuRename")).OnClick(func() { a.openRename(it.ID, title) })
 		if ok && canContinueFork(task) {
-			m.Item(i18n.T("sessions.menuContinue")).OnClick(func() { continuechat.OpenFork(app, it.ID) })
+			m.Item(i18n.T("sessions.menuContinue")).OnClick(func() { app.OpenFork(it.ID) })
 		}
 		if ok && canRunAgain(task) {
-			m.Item(i18n.T("sessions.menuRunAgain")).OnClick(func() { continuechat.OpenRunAgain(app, it.ID) })
+			m.Item(i18n.T("sessions.menuRunAgain")).OnClick(func() { app.OpenRunAgain(it.ID) })
 		}
 		if ok && task.Pinned {
 			m.Item(i18n.T("sessions.menuUnpin")).OnClick(func() { a.togglePin(it.ID, false) })
 		} else {
 			m.Item(i18n.T("sessions.menuPin")).OnClick(func() { a.togglePin(it.ID, true) })
 		}
-		m.Separator()
-		if ok && task.Archived {
-			m.Item(i18n.T("sessions.menuUnarchive")).Disabled(!canUnarchive(task)).
-				OnClick(func() { Unarchive(app, a.ctx, it.ID, nil) })
-			return
+		if group := compareGroup(app, it.ID); group != "" {
+			m.Item(i18n.T("sessions.menuCompare")).OnClick(func() {
+				app.PageArg.Set(group)
+				app.Page.Set("compare")
+			})
 		}
-		m.Item(i18n.T("sessions.menuArchive")).OnClick(func() { a.archive(it.ID) })
+		m.Separator()
+		m.Item(i18n.T("sessions.menuArchive")).OnClick(func() { archiveflow.Open(app, it.ID) })
 	}
 }
 
@@ -260,4 +240,23 @@ func canRunAgain(task bridge.TaskRow) bool {
 		return false
 	}
 	return !(task.Machine != nil && task.WorkspaceOn != "")
+}
+
+func compareGroup(app *state.App, id string) string {
+	rows := app.Payload.Peek().Tasks
+	group, count := "", 0
+	for _, t := range rows {
+		if t.ID == id {
+			group = t.GroupID
+		}
+	}
+	for _, t := range rows {
+		if group != "" && t.GroupID == group {
+			count++
+		}
+	}
+	if count < 2 {
+		return ""
+	}
+	return group
 }
