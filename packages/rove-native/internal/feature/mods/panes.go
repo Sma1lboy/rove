@@ -153,10 +153,9 @@ func renderMenu(app *state.App, m *Model, pane shared.Pane, node shared.Node) {
 			input.Label(func() string { return other.Label })
 			input.Key(inputID)
 			input.OnSubmit(func() {
-				value := sig.Peek()
-				m.submit(pane.Plugin, pane.ID, other.Key, value)
-				sig.Set("")
-				m.closeMenuOther(pane.Plugin, pane.ID, node.Key)
+				m.submit(pane.Plugin, pane.ID, other.Key, "", sig, func() {
+					m.closeMenuOther(pane.Plugin, pane.ID, node.Key)
+				})
 			})
 			input.FocusBind(m.Cursor, inputID)
 			input.OnFocus(func(on bool) {
@@ -248,9 +247,7 @@ func renderNode(app *state.App, m *Model, pane shared.Pane, node shared.Node) {
 		input.Label(func() string { return placeholder })
 		input.Key(id)
 		input.OnSubmit(func() {
-			value := sig.Peek()
-			m.submit(pane.Plugin, pane.ID, node.Key, value)
-			sig.Set(node.Value)
+			m.submit(pane.Plugin, pane.ID, node.Key, node.Value, sig, nil)
 		})
 		input.FocusBind(m.Cursor, id)
 		input.OnFocus(func(on bool) {

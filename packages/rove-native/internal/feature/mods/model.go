@@ -137,6 +137,8 @@ type Model struct {
 	WidgetsMod      *ui.Signal[string]
 
 	Drafts map[string]*ui.Signal[string]
+	// pressing holds while a pane control is on its way to the mod.
+	pressing bool
 }
 
 func (m *Model) ui(fn func()) {
