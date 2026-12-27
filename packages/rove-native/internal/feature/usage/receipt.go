@@ -67,7 +67,8 @@ func receiptSection(app *state.App, m *Model) {
 }
 
 func roveMark(app *state.App) {
-	ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+	// The web's line box is 4px taller than its text: the glyph sits on the baseline.
+	ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Padding(0, 0, 4, 0)).Children(func() {
 		ui.Box().Style(
 			s.Width(20), s.Height(20), s.Radius(4.5), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center),
 			s.Background(s.RGB(0x0E, 0x11, 0x16)),
@@ -82,7 +83,7 @@ func receiptTop(app *state.App, data ReceiptData, summary receiptTotals) {
 	ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.GapX(4*ch(app)), s.GapY(8), s.Justify(s.SpaceBetween), s.Align(s.End)).Children(func() {
 		ui.Column().Children(func() {
 			roveMark(app)
-			ui.Row().Style(s.Gap(2 * ch(app))).Children(func() {
+			ui.Row().Style(s.Gap(ch(app))).Children(func() {
 				heading(app, i18nP("usage.receipt")).Style(s.TextColor(tint(app, inkC)))
 				if len(data.Days) > 0 {
 					text(app, shortDay(data.Days[0].Day)+" → "+shortDay(data.Days[len(data.Days)-1].Day), mutedC)

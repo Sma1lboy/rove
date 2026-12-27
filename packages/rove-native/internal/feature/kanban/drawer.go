@@ -12,7 +12,7 @@ import (
 var statuses = []string{"open", "doing", "hold", "done"}
 
 func drawerDialog(app *state.App, m *Model) {
-	ui.Dialog(m.DrawerOpen, func(panel ui.Element) {
+	kit.Dialog(m.DrawerOpen, func(panel ui.Element) {
 		create, issue := m.create, m.issue
 		linked := ""
 		if !create {

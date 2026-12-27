@@ -364,7 +364,7 @@ func chatFieldLabel(app *state.App, key string) {
 
 func chatHandDialog(app *state.App, m *Model) {
 	c := chatOf(m)
-	ui.Dialog(c.handOpen, func(panel ui.Element) {
+	kit.Dialog(c.handOpen, func(panel ui.Element) {
 		form := c.hand
 		f := &form
 		panel.Label(chatT("botchat.handTitle")).Style(kit.Panel(app, 460), s.Gap(12), s.MaxHeight(s.Percent(85)))

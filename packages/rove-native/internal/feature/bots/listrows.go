@@ -4,6 +4,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"rove-native/internal/archiveflow"
 	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
@@ -88,7 +89,7 @@ func listRow(app *state.App, m *Model, task Task, hidden, last bool) {
 		if hidden {
 			kit.IconButton(app, kit.IconButtonProps{Key: "botlist-show-" + task.ID, SVG: listArchiveOff, IconSize: 14,
 				Label:   func() string { return listT("showBot") },
-				OnClick: func() { listShowBot(app, m, task) }})
+				OnClick: func() { archiveflow.Open(app, task.ID) }})
 			return
 		}
 		listMenuButton(app, m, task)

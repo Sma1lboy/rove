@@ -10,7 +10,7 @@ import (
 )
 
 func (m *Model) dialogs(app *state.App) {
-	ui.Dialog(m.RenameOpen, func(panel ui.Element) {
+	kit.Dialog(m.RenameOpen, func(panel ui.Element) {
 		panel.Style(kit.Panel(app, 360))
 		ui.Text(func() string { return m.RenameTitle.Get() }).Style(
 			s.FontSize(kit.Type(app).Title), s.FontWeight(s.Medium), s.TextColor(s.Palette.Text),

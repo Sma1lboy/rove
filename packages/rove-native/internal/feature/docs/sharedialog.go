@@ -19,7 +19,7 @@ import (
 
 func shareDocDialog(app *state.App, m *Model) {
 	sz := kit.Type(app)
-	ui.Dialog(m.shareOpen, func(panel ui.Element) {
+	kit.Dialog(m.shareOpen, func(panel ui.Element) {
 		panel.Style(kit.Panel(app, 680), s.MaxHeight(s.Percent(86)))
 		dialogHeading(app, m.shareOpen, func() string {
 			return fill(tr("docs.shareTitle"), "name", m.shareName)

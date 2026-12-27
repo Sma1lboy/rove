@@ -122,7 +122,7 @@ func Dialogs(app *state.App) {
 	get := func() Spec { m.rev.Get(); return m.spec }
 	ink := func() s.Color { return app.Palette.Get().Ink }
 	stopped := func() bool { m.rev.Get(); return m.busy || m.locked }
-	ui.Dialog(m.open, func(panel ui.Element) {
+	kit.Dialog(m.open, func(panel ui.Element) {
 		panel.Key("archiveflow-dialog").Label(func() string { return get().Title }).Style(kit.Panel(app, 460))
 		panel.Children(func() {
 			ui.Text(func() string { return get().Title }).Style(

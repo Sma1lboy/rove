@@ -4,6 +4,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -145,7 +147,7 @@ func keysBody(app *state.App, m *model, k *keysState) {
 				if prefixChanged() {
 					return ""
 				}
-				return tf("settings.keys.prefixHint", "prefix", k.prefixName(), "timeout", strconv.Itoa(int(k.data.Get().Prefix.TimeoutMs)))
+				return capitalized(tf("settings.keys.prefixHint", "prefix", k.prefixName(), "timeout", strconv.Itoa(int(k.data.Get().Prefix.TimeoutMs))))
 			}, func() {
 				ui.DynamicOn(prefixChanged, func(changed bool) {
 					var defaults func() string
@@ -264,4 +266,9 @@ func keysBody(app *state.App, m *model, k *keysState) {
 		})
 	})
 	registerRowRef(app, "keys.configFile", &configGroup)
+}
+
+func capitalized(v string) string {
+	r, n := utf8.DecodeRuneInString(v)
+	return string(unicode.ToUpper(r)) + v[n:]
 }

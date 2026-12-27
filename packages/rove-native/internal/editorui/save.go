@@ -198,7 +198,7 @@ func (sh *Shell) ConflictBar() {
 
 func (sh *Shell) CompareDialog() {
 	sz := typeScale(sh.App)
-	ui.Dialog(sh.CompareOpen, func(panel ui.Element) {
+	kit.Dialog(sh.CompareOpen, func(panel ui.Element) {
 		panel.Style(s.Width(680), s.MaxWidth(s.Percent(92)), s.MaxHeight(s.Percent(80)), s.Padding(16), s.Gap(10))
 		ui.Text(func() string { return fillKey("editor.compareTitle", "name", sh.Name) }).Style(
 			s.FontSize(sz.Title), s.FontWeight(s.Bold),

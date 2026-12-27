@@ -180,7 +180,9 @@ func useLine(app *state.App, m *Model, name, taskID string, faint bool, use, of 
 		ui.Column().Style(s.Padding(2, 0)).Children(body)
 		return
 	}
-	pressable(app, "usage-session:"+taskID, name, func() { m.OpenSession(taskID) }, body)
+	// The hover fill reaches 1ch past the column on both sides; the text does not move.
+	pressable(app, "usage-session:"+taskID, name, func() { m.OpenSession(taskID) }, body).
+		Style(s.Width(s.Auto), s.Margin(0, -ch(app)))
 }
 
 func foldButton(app *state.App, m *Model, key, label string, open bool, foldKey string) {

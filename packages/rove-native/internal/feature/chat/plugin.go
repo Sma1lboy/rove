@@ -75,13 +75,26 @@ func Composer(app *state.App, r *feature.Registry, taskID string, tabID string, 
 			return
 		}
 		m.SelectTab(taskID, tabID)
-		if focused != nil && focused() {
-			m.focusInput()
-		}
 	})
 	ui.OnCleanup(func() {
 		alive = false
+		m.docked = false
 		m.ReleaseTab(taskID, tabID)
+	})
+	rescued := ui.NewSignal(false)
+	type dock struct {
+		empty, typed, gone bool
+	}
+	ui.Watch(func() dock {
+		text := m.Draft.Get()
+		return dock{text == "", strings.TrimSpace(text) != "", engineGone(app, taskID, tabID)}
+	}, func(d, _ dock) {
+		switch {
+		case !rescued.Peek() && d.gone && d.typed && m.taskID == taskID && m.tabID == tabID:
+			rescued.Set(true)
+		case rescued.Peek() && d.empty && !(m.editor != nil && m.editor.Valid() && m.editor.Focused()):
+			rescued.Set(false)
+		}
 	})
 	ui.Column().Style(
 		s.Width(s.Fill), s.NoShrink(true),
@@ -98,9 +111,36 @@ func Composer(app *state.App, r *feature.Registry, taskID string, tabID string, 
 				})
 			}
 		})
-		composer(app, m)
+		ui.DynamicOn(rescued.Get, func(full bool) {
+			m.docked = !full
+			if full {
+				composer(app, m)
+				return
+			}
+			composerDock(app, m)
+		})
 		chatDialogs(app, m)
 	})
+}
+
+func engineGone(app *state.App, taskID, tabID string) bool {
+	for _, t := range app.Tabs.Get()[taskID] {
+		if t.ID != tabID {
+			continue
+		}
+		if t.Alive != nil && !*t.Alive {
+			return false
+		}
+		if t.EngineAlive != nil && !*t.EngineAlive {
+			return true
+		}
+	}
+	for _, task := range app.Payload.Get().Tasks {
+		if task.ID == taskID {
+			return task.TabStatus[tabID].Reason == "dead"
+		}
+	}
+	return false
 }
 
 func failedKeys(entries []*Entry) string {
@@ -113,15 +153,15 @@ func failedKeys(entries []*Entry) string {
 	return b.String()
 }
 
-func AppendTerminalQuote(app *state.App, taskID, tabID, quote string) {
+func AppendTerminalQuote(app *state.App, taskID, tabID, quote string) bool {
 	modelsMu.Lock()
 	m := models[app]
 	modelsMu.Unlock()
 	if m == nil || taskID == "" || quote == "" {
-		return
+		return false
 	}
-	if m.taskID != taskID || m.tabID != tabID {
-		return
+	if m.docked || m.taskID != taskID || m.tabID != tabID {
+		return false
 	}
 	live := m.Draft.Peek()
 	typed := strings.TrimRight(live, "\n ")
@@ -131,6 +171,7 @@ func AppendTerminalQuote(app *state.App, taskID, tabID, quote string) {
 		m.SetDraft(typed + "\n\n" + quote)
 	}
 	m.focusInput()
+	return true
 }
 
 func Focus(app *state.App, r *feature.Registry, taskID, tabID string) bool {

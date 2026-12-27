@@ -33,7 +33,7 @@ func modelFor(app *state.App) *model {
 // Register provides the dialog the mods menu opens, as rove-web does.
 func Register(r *feature.Registry) {
 	r.SetWidgetsDialog(func(app *state.App, open *ui.Signal[bool], modID *ui.Signal[string]) {
-		ui.Dialog(open, func(panel ui.Element) {
+		kit.Dialog(open, func(panel ui.Element) {
 			panel.Label(func() string { return tr("widgets.dialog") }).Style(kit.Panel(app, dialogWidth))
 			dialog(app, modelFor(app), open, modID.Peek())
 		})

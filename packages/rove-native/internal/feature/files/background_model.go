@@ -200,7 +200,8 @@ func (m *Model) stopBackground(s *session, id string) {
 func (m *Model) mountBackground(s *session) {
 	s.background.mounted++
 	m.loadBackground(s, true)
-	m.showBackground(s)
+	// Posted: it writes signals, which a view being built must not.
+	m.app.Post(func() { m.showBackground(s) })
 }
 
 func (m *Model) unmountBackground(s *session) {

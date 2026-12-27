@@ -33,7 +33,7 @@ func (m *Model) compareDialog(app *state.App) {
 		}
 		return *c.ask
 	}
-	ui.Dialog(c.askOpen, func(panel ui.Element) {
+	kit.Dialog(c.askOpen, func(panel ui.Element) {
 		sz := kit.Type(app)
 		panel.Label(func() string { return current().title }).Style(kit.Panel(app, 420))
 		ui.Text(func() string { return current().title }).Style(s.FontSize(sz.Title), s.FontWeight(s.Bold), s.Wrap(true),

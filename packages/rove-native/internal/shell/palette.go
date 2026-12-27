@@ -21,7 +21,7 @@ func dialogFrame(app *state.App, backdrop, panel ui.Element) {
 	backdrop.Style(
 		s.Align(s.Center), s.Justify(s.Start), s.Padding(0, 16),
 		s.PaddingTop(func() float32 { return size.Get().Height * 0.12 }),
-		s.Background(s.RGBA(10, 10, 9, 0.62)),
+		s.Background(kit.Scrim),
 	)
 	shadow := float32(0.6)
 	if !app.Palette.Peek().Dark {

@@ -25,15 +25,18 @@ func TabStripVisible(app *state.App, r *feature.Registry) bool {
 	return state.TabStripVisible(app.Prefs.Get().TabStrip, len(ts.Tabs.Get()))
 }
 
-func HeaderActions(app *state.App, r *feature.Registry) {
+func TerminalUnderHead(app *state.App, r *feature.Registry) bool {
 	id := app.Selected.Get()
-	if id == "" {
-		return
+	if id == "" || !app.SidebarOpen.Get() {
+		return false
+	}
+	if row, ok := app.Row(id); !ok || restingRow(row) {
+		return false
 	}
 	m := managerFor(app, r)
 	ts := m.taskState(id)
-	m.enterTask(ts)
-	m.addButton(app, ts)
+	t, ok := m.selectedLive(ts)
+	return ok && !m.effectiveChat(ts, t) && len(attemptsOf(app.Payload.Get().Tasks, id)) == 0
 }
 
 func ChatToggle(app *state.App) (shown, on func() bool, toggle func()) {
@@ -214,15 +217,21 @@ func workspacePane(app *state.App, r *feature.Registry, m *Model, taskID string)
 
 func (m *Model) livePane(app *state.App, r *feature.Registry, ts *taskState) {
 	m.attemptsStrip(app, ts.taskID)
-	ui.Show(func() bool { return TabStripVisible(app, r) }, func() {
-		m.header(app, r, ts)
+	floats := func() bool {
+		return TerminalUnderHead(app, r) && (m.hooks.HasLead == nil || !m.hooks.HasLead(app, ts.taskID))
+	}
+	ui.Show(func() bool { return TabStripVisible(app, r) && !floats() }, func() {
+		m.header(app, r, ts, false)
 	}, func() {})
 	ui.Column().Style(
-		s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.MinWidth(0),
+		s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.MinWidth(0), s.Position(s.Relative),
 		s.Background(func() s.Color { return app.Palette.Get().Paper }),
 	).Children(func() {
 		m.body(app, r, ts)
 		m.sessionWave(app, ts.taskID)
+		ui.Show(func() bool { return TabStripVisible(app, r) && floats() }, func() {
+			m.header(app, r, ts, true)
+		}, func() {})
 	})
 }
 

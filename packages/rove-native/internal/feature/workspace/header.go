@@ -12,7 +12,32 @@ import (
 	"rove-native/internal/state"
 )
 
-func (m *Model) header(app *state.App, r *feature.Registry, ts *taskState) {
+func (m *Model) header(app *state.App, r *feature.Registry, ts *taskState, floating bool) {
+	m.ensureModPanes()
+	tabs := func(limit s.Attr) {
+		ui.Row().Style(
+			s.MinWidth(0), limit, s.Shrink(1), s.Height(s.Fill), s.Gap(2), s.Align(s.Center),
+			s.Overflow(s.ScrollX),
+		).ScrollbarStyle(ui.ScrollbarStyle{TrackWidth: 3, ThumbWidth: 3}).Children(func() {
+			ui.For(ts.Tabs, func(t Tab) string { return t.ID }, func(t Tab) {
+				m.tabItem(app, ts, t.ID)
+			})
+		})
+		if m.hooks.PanelButtons != nil {
+			m.hooks.PanelButtons(app, r, m.isBotTask(ts.taskID))
+		}
+	}
+	if floating {
+		ui.Row().PassThrough(true).Style(
+			s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Height(32), s.Justify(s.End), s.ZIndex(6),
+		).Children(func() {
+			ui.Row().Style(
+				s.MinWidth(0), s.MaxWidth(s.Percent(100)), s.Height(s.Fill), s.Gap(4), s.Align(s.Center), s.Radius(8),
+				s.Background(func() s.Color { return app.Palette.Get().Paper }),
+			).Children(func() { tabs(s.MinHeight(0)) })
+		})
+		return
+	}
 	ui.Row().Style(
 		s.Height(32), s.Width(s.Fill), s.NoShrink(true), s.Gap(4), s.Align(s.Center),
 	).Children(func() {
@@ -21,18 +46,7 @@ func (m *Model) header(app *state.App, r *feature.Registry, ts *taskState) {
 		} else {
 			ui.Box().Style(s.Grow(1), s.MinWidth(0))
 		}
-		ui.Row().Style(
-			s.MinWidth(0), s.MaxWidth(s.Percent(65)), s.Shrink(1), s.Height(s.Fill), s.Gap(2), s.Align(s.Center),
-			s.Overflow(s.ScrollX),
-		).ScrollbarStyle(ui.ScrollbarStyle{TrackWidth: 3, ThumbWidth: 3}).Children(func() {
-			ui.For(ts.Tabs, func(t Tab) string { return t.ID }, func(t Tab) {
-				m.tabItem(app, ts, t.ID)
-			})
-		})
-		m.addButton(app, ts)
-		if m.hooks.PanelButtons != nil {
-			m.hooks.PanelButtons(app, r, m.isBotTask(ts.taskID))
-		}
+		tabs(s.MaxWidth(s.Percent(65)))
 	})
 }
 
@@ -123,29 +137,13 @@ func (m *Model) tabMenu(mu *ui.Menu, ts *taskState, id string) {
 		mu.Item(i18n.Peek("workspace.continueEngine")).OnClick(func() { m.hooks.Handoff(m.app, ts.taskID, t.ID) })
 	}
 	mu.Item(i18n.Peek("workspace.newShell")).OnClick(func() { m.newTab(ts, "shell") })
-}
-
-func (m *Model) addButton(app *state.App, ts *taskState) {
-	m.ensureModPanes()
-	panes := ui.NewSignalFunc([]ModPane(nil), modPanesEqual)
-	ui.WatchFunc(m.ModPanes.Get, func(list, _ []ModPane) {
-		panes.Set(append([]ModPane(nil), list...))
-	}, modPanesEqual)
-	kit.IconButton(app, kit.IconButtonProps{
-		Key: "workspace-new-tab", Icon: "add", Size: 24, IconSize: 15,
-		Label: func() string { return i18n.T("workspace.newTab") },
-		Menu: func(mu *ui.Menu) {
-			mu.Item(i18n.Peek("workspace.newEngine")).OnClick(func() { m.newTab(ts, "engine") })
-			mu.Item(i18n.Peek("workspace.newShell")).OnClick(func() { m.newTab(ts, "shell") })
-			for _, p := range panes.Peek() {
-				title := p.Title
-				if title == "" {
-					title = p.ID
-				}
-				mu.Item(title).OnClick(func() { m.openModPane(ts, p.ID) })
-			}
-		},
-	})
+	for _, p := range m.ModPanes.Peek() {
+		title := p.Title
+		if title == "" {
+			title = p.ID
+		}
+		mu.Item(title).OnClick(func() { m.openModPane(ts, p.ID) })
+	}
 }
 
 func (m *Model) tabNow(ts *taskState, id string) (Tab, bool) {

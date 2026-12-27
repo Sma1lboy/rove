@@ -119,7 +119,7 @@ func (v *notebookView) picture(out nbOutput, label string) {
 		el.Style(s.Background(s.RGB(0, 0, 0)))
 	}
 	el.OnClick(func() { open.Set(true) })
-	ui.Dialog(open, func(panel ui.Element) {
+	kit.Dialog(open, func(panel ui.Element) {
 		panel.Label(label).Style(s.Width(s.Percent(90)), s.Height(s.Percent(85)), s.Padding(12))
 		panel.Children(func() {
 			large := ui.Image(source).Fit(ui.Contain)

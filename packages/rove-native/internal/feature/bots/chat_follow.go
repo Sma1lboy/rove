@@ -169,7 +169,7 @@ func chatFact(app *state.App, term string, value string) {
 
 func chatFollowDialog(app *state.App, m *Model) {
 	c := chatOf(m)
-	ui.Dialog(c.upOpen, func(panel ui.Element) {
+	kit.Dialog(c.upOpen, func(panel ui.Element) {
 		f := c.follow
 		if f == nil {
 			return

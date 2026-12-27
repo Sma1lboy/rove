@@ -253,6 +253,16 @@ func gateGroupCard(app *state.App, m *Model, st *gateUI, grp gateGroup) {
 }
 
 func gateCard(app *state.App, m *Model, st *gateUI, gate bridge.GateRow, grp gateGroup) {
+	ui.DynamicOn(func() string {
+		answer, answered := st.answered.Get()[gate.ID]
+		_, face := gateLook(st, gate)
+		return fmt.Sprint(answer, answered, face, len(gateSkipIDs(app, st, gate.TaskID, grp.key)) > 0)
+	}, func(string) {
+		ui.Untrack(func() bool { drawGateCard(app, m, st, gate, grp); return true })
+	})
+}
+
+func drawGateCard(app *state.App, m *Model, st *gateUI, gate bridge.GateRow, grp gateGroup) {
 	answered, wasAnswered := st.answered.Get()[gate.ID]
 	pending := func() bool { return st.pending.Get() != "" }
 	ui.Column().Key("chat-gate-card:"+gate.ID).Style(

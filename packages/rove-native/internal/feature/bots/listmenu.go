@@ -8,6 +8,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"rove-native/internal/archiveflow"
 	"rove-native/internal/avatar"
 	"rove-native/internal/i18n"
 	"rove-native/internal/kit"
@@ -43,9 +44,9 @@ func listMenuSections(app *state.App, m *Model, task Task) [][]listMenuItem {
 		listMenuItem{label: listPeek("rename"), trailing: "r", run: func() { openRename(app, m, id) }},
 		listMenuItem{label: listPeek(pin), trailing: "P", run: func() { listPin(app, m, task) }},
 	)
-	visibility := listMenuItem{label: listPeek("hideBot"), run: func() { listHideBot(app, m, task) }}
+	visibility := listMenuItem{label: listPeek("hideBot"), run: func() { archiveflow.Open(app, task.ID) }}
 	if task.Archived {
-		visibility = listMenuItem{label: listPeek("showBot"), run: func() { listShowBot(app, m, task) }}
+		visibility = listMenuItem{label: listPeek("showBot"), run: func() { archiveflow.Open(app, task.ID) }}
 	}
 	danger = append(danger, visibility)
 	if local {

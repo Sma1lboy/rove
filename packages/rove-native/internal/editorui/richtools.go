@@ -122,7 +122,7 @@ func (v *RichView) dialogs() {
 
 func (v *RichView) addressDialog(f addressForm, title, add, bad string, submit func(string) bool) {
 	sz := typeScale(v.App)
-	ui.Dialog(f.open, func(panel ui.Element) {
+	kit.Dialog(f.open, func(panel ui.Element) {
 		panel.Style(s.Width(380), s.Padding(16), s.Gap(10))
 		panel.Label(func() string { return tr(title) })
 		done := func() {

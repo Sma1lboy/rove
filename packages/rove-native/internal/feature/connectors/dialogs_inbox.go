@@ -17,7 +17,7 @@ const (
 )
 
 func inboxDialog(app *state.App, open *ui.Signal[bool], width float32, key string, title func() string, onClose func(), body func()) {
-	ui.Dialog(open, func(panel ui.Element) {
+	kit.Dialog(open, func(panel ui.Element) {
 		panel.Label(title).Style(kit.Panel(app, width), s.MaxHeight(s.Percent(88)))
 		kit.DialogHead(app, title, key+":close", onClose)
 		ui.ScrollView().Style(s.Width(s.Fill), s.MinHeight(0), s.Gap(14)).Children(body)

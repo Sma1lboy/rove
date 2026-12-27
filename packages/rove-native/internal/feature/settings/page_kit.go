@@ -188,7 +188,7 @@ func pageDialog(app *state.App, open *ui.Signal[bool], width float32, title func
 	ui.DialogBase(open, func(backdrop, panel ui.Element) {
 		c := ui.Current()
 		backdrop.Style(
-			s.Justify(s.Start), s.Background(s.RGBA(10, 10, 9, 0.62)),
+			s.Justify(s.Start), s.Background(kit.Scrim),
 			s.PaddingTop(func() float32 { return c.Size().Get().Height * 0.12 }),
 		)
 		panel.Label(title).Style(

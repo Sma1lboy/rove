@@ -57,6 +57,28 @@ func (m *Model) placeholder(app *state.App) string {
 	return i18n.T("chat.placeholder")
 }
 
+func composerDock(app *state.App, m *Model) {
+	if m.registry == nil {
+		return
+	}
+	h := m.composerHandle()
+	card := ui.Column().Style(s.Width(s.Fill), s.MaxWidth(784), s.AlignSelf(s.Center))
+	for _, control := range m.registry.ComposerControls() {
+		if control.Attach != nil {
+			control.Attach(app, h, card)
+		}
+	}
+	card.Children(func() {
+		for _, area := range m.registry.ComposerAreas() {
+			if area.ID == "composer.queue" || area.ID == "composer.voicePill" {
+				area.View(app, h)
+				continue
+			}
+			ui.Column().Style(s.Height(0), s.Overflow(s.Clip)).Children(func() { area.View(app, h) })
+		}
+	})
+}
+
 func composerBox(app *state.App, m *Model, h feature.ComposerHandle) {
 	dragOver := ui.NewSignal(false)
 	ui.Row().Style(s.Width(s.Fill), s.Justify(s.Center)).

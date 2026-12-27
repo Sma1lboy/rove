@@ -316,7 +316,8 @@ func moreChip(app *state.App, ns *session) {
 			)
 		})
 	ui.PopoverBase(anchor, open, func(panel ui.Element) {
-		panel.Style(popoverStyle(app, 300))
+		// rove-web's min-width of 34ch, hung from the chip's right edge.
+		panel.Style(popoverStyle(app, 277))
 		view := ui.NewSignal("root")
 		ui.Show(func() bool { return view.Get() == "later" }, func() {
 			back := ui.Row().Key("newsession-later-back").
@@ -333,11 +334,12 @@ func moreChip(app *state.App, ns *session) {
 			})
 			laterField(app, ns, open, func() { view.Set("root") })
 		}, func() {
-			menuRow(app, "newsession-more-later", nil, i18n.Peek("newsession.later"), "", nil, func() {
-				view.Set("later")
+			valueRow(app, "newsession-more-later", i18n.Peek("newsession.later"), "", func() { view.Set("later") }, func() {
+				icon("chevron-right").Style(s.Width(10), s.Height(10), s.NoShrink(true),
+					s.TextColor(func() s.Color { return app.Palette.Get().Muted }))
 			})
 		})
-	}, ui.Placement{Side: ui.SideTop, Align: s.Start, Offset: 6})
+	}, ui.Placement{Side: ui.SideTop, Align: s.End, Offset: 4})
 }
 
 func laterField(app *state.App, ns *session, open *ui.Signal[bool], onBack func()) {

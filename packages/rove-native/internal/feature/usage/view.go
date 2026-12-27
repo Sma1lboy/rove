@@ -62,7 +62,7 @@ func View(app *state.App, reg *feature.Registry) {
 
 func usageHeader(app *state.App, m *Model) {
 	tab := m.Tab.Get()
-	ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.GapX(16), s.GapY(8), s.Align(s.Start), s.Padding(0, 0, 12, 0)).Children(func() {
+	ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.GapX(16), s.GapY(8), s.Align(s.Start), s.Padding(0, 0, 9.5, 0)).Children(func() {
 		ui.Row().Style(s.Height(32), s.Align(s.Center), s.Grow(1)).Children(func() {
 			ui.Text(func() string { return i18nT("usage.title") }).Style(
 				s.FontSize(kit.Type(app).Display), s.FontWeight(s.Semibold), s.SingleLine(true),

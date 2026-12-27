@@ -74,7 +74,7 @@ func (v *View) turnPage(by int) {
 func (v *View) Dialogs() {
 	g := &v.gallery
 	ui.DialogBase(g.open, func(backdrop, panel ui.Element) {
-		backdrop.Style(s.Background(s.RGBA(10, 10, 9, 0.62)))
+		backdrop.Style(s.Background(kit.Scrim))
 		panel.Key("chat-gallery").Label(label("chatrich.gallery")).Style(s.Width(s.Fill), s.Height(s.Fill))
 		panel.OverlayShortcut(0, ui.KeyLeft, func() { v.turnPage(-1) })
 		panel.OverlayShortcut(0, ui.KeyRight, func() { v.turnPage(1) })
