@@ -227,34 +227,6 @@ func (m *Model) copyText(text string, name string) {
 	m.notify(fill(trPeek("docs.copied"), "name", name))
 }
 
-func (m *Model) addToMessage(taskID, text string, inline bool) {
-	if r := m.registry; r != nil && r.InsertComposerFor(taskID, text, inline) {
-		if inline {
-			m.notify(trPeek("docs.quoted"))
-		}
-		return
-	}
-	tabID := firstEngineTab(m.app, taskID)
-	go func() {
-		var reply struct {
-			Delivered bool `json:"delivered"`
-			Queued    bool `json:"queued"`
-		}
-		err := kit.Call(m.app, callTimeout, "tab.send", map[string]any{"taskId": taskID, "tabId": tabID, "prompt": text, "aside": true}, &reply)
-		m.app.Post(func() {
-			if err != nil {
-				m.fail(err)
-				return
-			}
-			if !reply.Delivered && !reply.Queued {
-				m.notify(trPeek("docs.noInput"))
-				return
-			}
-			m.notify(trPeek("docs.quoted"))
-		})
-	}()
-}
-
 func (m *Model) restoreVersion(e *docEntry, version DocVersion, undoing bool) {
 	st := e.td.State.Peek()
 	if st.Conflict != nil {
