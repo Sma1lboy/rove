@@ -13,7 +13,7 @@ func Input(app *state.App) s.Attr {
 	return s.Of(
 		s.Height(32), s.Padding(0, 12), s.Radius(8), s.MinWidth(120),
 		s.FontSize(sz.Meta), s.LineHeight(theme.BodyLineHeight),
-		s.Background(func() s.Color { return app.Palette.Get().Inset }),
+		s.Background(s.Transparent),
 		s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 		s.PlaceholderColor(func() s.Color { return app.Palette.Get().Subtle }),
 		s.BorderWidth(1),
