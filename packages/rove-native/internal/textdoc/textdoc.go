@@ -75,7 +75,6 @@ type TextDoc struct {
 	State  *ui.Signal[State]
 
 	visible    bool
-	closed     bool
 	timer      *time.Timer
 	pollTimer  *time.Timer
 	timerGen   int
@@ -124,9 +123,6 @@ func (d *TextDoc) HasPending() bool {
 }
 
 func (d *TextDoc) SetVisible(on bool) {
-	if d.closed {
-		return
-	}
 	d.visible = on
 	if on {
 		d.refresh()
@@ -136,25 +132,14 @@ func (d *TextDoc) SetVisible(on bool) {
 	}
 }
 
-func (d *TextDoc) Close() {
-	d.closed = true
-	d.visible = false
-	d.stopTimer()
-	d.stopPoll()
-	d.keepDraft()
-	if d.HasPending() {
-		go d.flushSave()
-	}
-}
-
 func (d *TextDoc) armPoll() {
-	if d.pollTimer != nil || !d.visible || d.closed {
+	if d.pollTimer != nil || !d.visible {
 		return
 	}
 	d.pollTimer = time.AfterFunc(pollMs*time.Millisecond, func() {
 		d.post(func() {
 			d.pollTimer = nil
-			if !d.visible || d.closed {
+			if !d.visible {
 				return
 			}
 			d.refresh()
@@ -179,7 +164,7 @@ func (d *TextDoc) stopTimer() {
 }
 
 func (d *TextDoc) refresh() {
-	if d.closed || d.readBusy || d.writeBusy {
+	if d.readBusy || d.writeBusy {
 		return
 	}
 	s := d.peek()
@@ -204,7 +189,7 @@ func (d *TextDoc) refresh() {
 		disk, unchanged, err := d.src.Read(known)
 		d.post(func() {
 			d.readBusy = false
-			if d.readSeq != seq || d.closed {
+			if d.readSeq != seq {
 				return
 			}
 			if err != nil {
@@ -330,9 +315,8 @@ func (d *TextDoc) first(disk *Disk) {
 	}
 	st := State{Phase: PhaseReady, Text: draft.Text, Outside: d.peek().Outside + 1}
 	if same {
-		cp := *disk
-		cp.Text = draft.Text
-		st.Disk = &cp
+		// The disk keeps its own text, so the draft's is still to be saved.
+		st.Disk = disk
 	} else {
 		cp := *disk
 		cp.Text = ""

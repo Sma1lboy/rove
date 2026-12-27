@@ -209,7 +209,7 @@ func docPills(app *state.App, m *Model, e *docEntry, width float32) {
 	if tone != "" {
 		ui.Row().Style(s.Width(s.Fill), s.Padding(2, 12, 4, 12), s.Gap(6), s.Align(s.Center)).Children(func() {
 			icons.Icon("alert-triangle").Style(s.Width(13), s.Height(13), s.TextColor(func() s.Color { return editorui.ErrorInk(app) }))
-			e.shell.SaveNote()
+			e.shell.SaveNote().Style(s.SingleLine(false))
 		})
 	}
 }

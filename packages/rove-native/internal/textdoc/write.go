@@ -9,7 +9,7 @@ import (
 func (d *TextDoc) schedule(ask time.Duration) {
 	d.stopTimer()
 	s := d.peek()
-	if d.closed || s.Phase != PhaseReady || s.Conflict != nil || s.Held || (s.Disk != nil && s.Disk.ReadOnly != "") || !d.pending(s) {
+	if s.Phase != PhaseReady || s.Conflict != nil || s.Held || (s.Disk != nil && s.Disk.ReadOnly != "") || !d.pending(s) {
 		return
 	}
 	if ask == 0 {
@@ -69,32 +69,7 @@ func (d *TextDoc) saved(text, rev string) {
 	}
 }
 
-func (d *TextDoc) SaveNow() {
-	if d.closed {
-		d.save()
-		return
-	}
-	d.save()
-}
-
-func (d *TextDoc) flushSave() {
-	s := d.peek()
-	if s.Phase != PhaseReady || s.Conflict != nil || s.Held || (s.Disk != nil && s.Disk.ReadOnly != "") || !d.pending(s) {
-		return
-	}
-	text := s.Text
-	base := ""
-	if s.Disk != nil {
-		base = s.Disk.Rev
-	}
-	if text != "" && !strings.HasPrefix(text, mark) && d.markPrefix == "" {
-		text = d.markPrefix + text
-	}
-	reply, err := d.src.Write(text, base)
-	d.post(func() {
-		d.applyWrite(reply, err, s.Text, text)
-	})
-}
+func (d *TextDoc) SaveNow() { d.save() }
 
 func (d *TextDoc) save() {
 	if d.writeBusy {
@@ -127,14 +102,6 @@ func (d *TextDoc) save() {
 
 func (d *TextDoc) applyWrite(reply WriteReply, err error, text, sent string) {
 	d.writeBusy = false
-	if d.closed {
-		d.put(func(st *State) { st.Saving = false })
-		if err == nil && reply.HasConflict {
-			d.handleConflict(reply)
-			d.keepDraft()
-		}
-		return
-	}
 	if err != nil {
 		d.put(func(st *State) {
 			st.Saving = false
