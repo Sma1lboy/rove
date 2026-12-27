@@ -46,83 +46,96 @@ func (m *Model) rewindDialog(app *state.App) {
 						)
 						kit.Button(app, kit.ButtonProps{Key: "rewind-retry", Label: func() string { return i18n.T("chat.retry") }, OnClick: m.loadRewind})
 					})
-				}, func() {
-					p := st.preview.Get()
-					if p == nil {
-						return
-					}
-					choices := rewindChoices(p)
-					part := st.part.Get()
-					if !containsString(choices, part) && len(choices) > 0 {
-						part = choices[0]
-					}
-					files := p.Files.Available && part != "conversation"
-					idle := rewindIdle(p, part, st.hand.Get())
-					ui.ScrollView().Style(s.Width(s.Fill), s.MaxHeight(360)).Children(func() {
-						ui.Column().Style(s.Width(s.Fill), s.Gap(10)).Children(func() {
-							if len(choices) > 1 {
-								ui.Column().Style(s.Gap(4)).Children(func() {
-									ui.Text(i18n.T("chat.rewind.what")).Style(
-										s.FontSize(metaSize(app)), s.FontWeight(s.Medium),
-										s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
-									)
-									ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
-										for _, choice := range choices {
-											c := choice
-											kit.Button(app, kit.ButtonProps{
-												Key: "rewind-part:" + c, Label: func() string { return i18n.T("chat.rewind." + c) },
-												Height: 30, Chosen: func() bool { return st.part.Get() == c },
-												OnClick: func() { st.part.Set(c) },
-											})
-										}
-									})
+				}, func() { m.rewindPlan(app) })
+			})
+		})
+	})
+}
+
+// rewindPlan is what would go back, rebuilt when the choice of what changes.
+func (m *Model) rewindPlan(app *state.App) {
+	st := m.Rewind
+	type choice struct {
+		preview *rewindPreview
+		part    string
+		hand    bool
+	}
+	ui.DynamicOn(func() choice {
+		return choice{st.preview.Get(), st.part.Get(), st.hand.Get()}
+	}, func(c choice) {
+		p := c.preview
+		if p == nil {
+			return
+		}
+		choices := rewindChoices(p)
+		part := c.part
+		if !containsString(choices, part) && len(choices) > 0 {
+			part = choices[0]
+		}
+		files := p.Files.Available && part != "conversation"
+		idle := rewindIdle(p, part, c.hand)
+		ui.ScrollView().Style(s.Width(s.Fill), s.MaxHeight(360)).Children(func() {
+			ui.Column().Style(s.Width(s.Fill), s.Gap(10)).Children(func() {
+				if len(choices) > 1 {
+					ui.Column().Style(s.Gap(4)).Children(func() {
+						ui.Text(i18n.T("chat.rewind.what")).Style(
+							s.FontSize(metaSize(app)), s.FontWeight(s.Medium),
+							s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+						)
+						ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
+							for _, choice := range choices {
+								c := choice
+								kit.Button(app, kit.ButtonProps{
+									Key: "rewind-part:" + c, Label: func() string { return i18n.T("chat.rewind." + c) },
+									Height: 30, Chosen: func() bool { return st.part.Get() == c },
+									OnClick: func() { st.part.Set(c) },
 								})
 							}
-							if !p.Conversation.Available {
-								rewindNote(app, rewindWhy(p.Conversation.Reason), "ink")
-							}
-							if !p.Files.Available {
-								rewindNote(app, rewindWhy(p.Files.Reason), "ink")
-							}
-							if p.Files.Available && !containsString(choices, "files") {
-								rewindNote(app, i18n.T("chat.rewind.noFiles"), "ink")
-							}
-							if files {
-								rewindFilePlan(app, st, p.Files)
-							}
-							if p.Running {
-								rewindNote(app, i18n.T("chat.rewind.stops"), "ink")
-							}
-							if p.Commands && (p.Running || part != "files") {
-								rewindNote(app, i18n.T("chat.rewind.stopsCommands"), "ink")
-							}
-							rewindNote(app, i18n.T("chat.rewind.outside"), "subtle")
 						})
 					})
-					ui.Show(func() bool { return st.err.Get() != "" }, func() {
-						ui.Text(func() string { return st.err.Get() }).Key("rewind-error").Style(
-							s.FontSize(bodySize(app)), s.Wrap(true),
-							s.TextColor(func() s.Color { return app.Palette.Get().Error }),
-						)
-					}, func() {})
-					ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Justify(s.End), s.Align(s.Center)).Children(func() {
-						kit.Button(app, kit.ButtonProps{
-							Key: "rewind-cancel", Label: func() string { return i18n.T("continuechat.cancel") }, Height: 30,
-							OnClick: func() { st.open.Set(false) },
-						})
-						kit.Button(app, kit.ButtonProps{
-							Key: "rewind-submit", Height: 30, Tone: kit.Primary,
-							Label: func() string {
-								if st.busy.Get() {
-									return i18n.T("chat.rewind.going")
-								}
-								return i18n.T("chat.rewind.act")
-							},
-							Disabled: func() bool { return st.busy.Get() || len(choices) == 0 || (part == "files" && idle) },
-							OnClick:  func() { m.submitRewind() },
-						})
-					})
-				})
+				}
+				if !p.Conversation.Available {
+					rewindNote(app, rewindWhy(p.Conversation.Reason), "ink")
+				}
+				if !p.Files.Available {
+					rewindNote(app, rewindWhy(p.Files.Reason), "ink")
+				}
+				if p.Files.Available && !containsString(choices, "files") {
+					rewindNote(app, i18n.T("chat.rewind.noFiles"), "ink")
+				}
+				if files {
+					rewindFilePlan(app, st, p.Files)
+				}
+				if p.Running {
+					rewindNote(app, i18n.T("chat.rewind.stops"), "ink")
+				}
+				if p.Commands && (p.Running || part != "files") {
+					rewindNote(app, i18n.T("chat.rewind.stopsCommands"), "ink")
+				}
+				rewindNote(app, i18n.T("chat.rewind.outside"), "subtle")
+			})
+		})
+		ui.Show(func() bool { return st.err.Get() != "" }, func() {
+			ui.Text(func() string { return st.err.Get() }).Key("rewind-error").Style(
+				s.FontSize(bodySize(app)), s.Wrap(true),
+				s.TextColor(func() s.Color { return app.Palette.Get().Error }),
+			)
+		}, func() {})
+		ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Justify(s.End), s.Align(s.Center)).Children(func() {
+			kit.Button(app, kit.ButtonProps{
+				Key: "rewind-cancel", Label: func() string { return i18n.T("continuechat.cancel") }, Height: 30,
+				OnClick: func() { st.open.Set(false) },
+			})
+			kit.Button(app, kit.ButtonProps{
+				Key: "rewind-submit", Height: 30, Tone: kit.Primary,
+				Label: func() string {
+					if st.busy.Get() {
+						return i18n.T("chat.rewind.going")
+					}
+					return i18n.T("chat.rewind.act")
+				},
+				Disabled: func() bool { return st.busy.Get() || len(choices) == 0 || (part == "files" && idle) },
+				OnClick:  func() { m.submitRewind() },
 			})
 		})
 	})

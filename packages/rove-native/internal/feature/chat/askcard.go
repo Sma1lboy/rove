@@ -1,6 +1,7 @@
 package chat
 
 import (
+	"encoding/json"
 	"fmt"
 	"regexp"
 	"strings"
@@ -63,8 +64,20 @@ func liveToolRow(app *state.App, m *Model) {
 	})
 }
 
+// liveAskRow is rebuilt when the question itself changes, as its current step.
 func liveAskRow(app *state.App, m *Model) {
-	lv := m.Live.Get()
+	ui.DynamicOn(func() string {
+		lv := m.Live.Get()
+		if lv.Live == nil {
+			return ""
+		}
+		raw, _ := json.Marshal(lv.Live.Ask)
+		return string(raw)
+	}, func(string) { liveAskCard(app, m) })
+}
+
+func liveAskCard(app *state.App, m *Model) {
+	lv := m.Live.Peek()
 	if lv.Live == nil || lv.Live.Ask == nil {
 		return
 	}
