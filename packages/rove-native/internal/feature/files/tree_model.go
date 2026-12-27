@@ -124,6 +124,7 @@ func (m *Model) openFile(s *session, p string) {
 	if mode, ok := m.modes[m.fileDraftKey(s, c)]; ok {
 		c.mode = mode
 	}
+	c.placeLine = m.places[m.fileDraftKey(s, c)]
 	s.content = c
 	m.bump(s)
 	m.reloadContent(s, c, false)

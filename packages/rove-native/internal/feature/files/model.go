@@ -109,6 +109,7 @@ type fileContent struct {
 	img            ui.ImageSource
 	imgW           int
 	imgH           int
+	placeLine      int
 	revealLine     int
 	preview        *feature.Preview
 	video          *ui.VideoPlayer
