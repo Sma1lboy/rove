@@ -7,6 +7,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/icons"
+	"rove-native/internal/kit"
 	"rove-native/internal/theme"
 )
 
@@ -16,7 +17,7 @@ var oneLine = strings.NewReplacer("\r\n", " ↵ ", "\n", " ↵ ", "\r", " ↵ ")
 
 func (v *jsonView) renderTree(tree *jsonTree) {
 	app := v.app
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	list := ui.List(func() []jsonRow {
 		v.rev.Get()
 		nodes, depths := v.rows()
@@ -132,9 +133,9 @@ func (v *jsonView) renderRow(sz theme.TypeScale, tree *jsonTree, row jsonRow) {
 			return
 		}
 		count := tree.counts[node]
-		around := "{" + grouped(count) + "}"
+		around := "{" + kit.Grouped(float64(count)) + "}"
 		if jsonKindOf(tree, node) == jsonArray {
-			around = "[" + grouped(count) + "]"
+			around = "[" + kit.Grouped(float64(count)) + "]"
 		}
 		ui.Text(around).Style(mono(s.NoShrink(true), subtle)...)
 		if count == 0 {

@@ -12,6 +12,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/editorui"
+	"rove-native/internal/kit"
 	"rove-native/internal/theme"
 )
 
@@ -64,23 +65,19 @@ func (r *runAsks) run(job string, given map[string]any, done func(json.RawMessag
 	}
 	app := r.o.m.app
 	press := map[string]any{"space": r.o.space, "job": job, "params": given}
-	go func() {
-		var raw json.RawMessage
-		err := callSpace(app, "space.run", press, &raw)
-		app.Post(func() {
-			var said runReply
-			switch {
-			case err != nil:
-				done(nil, err)
-			case json.Unmarshal(raw, &said) != nil || said.State != "confirm":
-				done(raw, nil)
-			case r.now != nil || r.o.closed:
-				done(declined, nil)
-			default:
-				r.ask(press, said, done)
-			}
-		})
-	}()
+	kit.Go(app, callTimeout, "space.run", press, func(raw json.RawMessage, err error) {
+		var said runReply
+		switch {
+		case err != nil:
+			done(nil, err)
+		case json.Unmarshal(raw, &said) != nil || said.State != "confirm":
+			done(raw, nil)
+		case r.now != nil || r.o.closed:
+			done(declined, nil)
+		default:
+			r.ask(press, said, done)
+		}
+	})
 }
 
 func (r *runAsks) ask(press map[string]any, said runReply, done func(json.RawMessage, error)) {
@@ -148,28 +145,21 @@ func (r *runAsks) confirm(a *asking, always bool) {
 			args[k] = v
 		}
 		r.settle(a)
-		go func() {
-			var raw json.RawMessage
-			err := callSpace(app, "space.run", args, &raw)
-			app.Post(func() { a.done(raw, err) })
-		}()
+		kit.Go(app, callTimeout, "space.run", args, a.done)
 	}
 	if !always {
 		send()
 		return
 	}
 	allow := map[string]any{"space": a.press["space"], "job": a.press["job"], "allowed": true}
-	go func() {
-		err := callSpace(app, "space.allow", allow, nil)
-		app.Post(func() {
-			if err != nil {
-				a.sending, a.err = false, errText(err)
-				r.o.bump()
-				return
-			}
-			send()
-		})
-	}()
+	kit.Go(app, callTimeout, "space.allow", allow, func(_ json.RawMessage, err error) {
+		if err != nil {
+			a.sending, a.err = false, kit.ErrorText(err)
+			r.o.bump()
+			return
+		}
+		send()
+	})
 }
 
 func inTheOpen(text string) string {
@@ -186,7 +176,7 @@ func inTheOpen(text string) string {
 
 func runLine(o *openSpace, a *asking) {
 	app := o.m.app
-	sz := editorui.TypeScale(app)
+	sz := kit.Type(app)
 	muted := s.TextColor(func() s.Color { return app.Palette.Get().Muted })
 	ink := s.TextColor(func() s.Color { return app.Palette.Get().Ink })
 	held := func() bool { o.rev.Get(); return !a.ready || a.sending }
@@ -194,11 +184,8 @@ func runLine(o *openSpace, a *asking) {
 		ui.Row().Style(s.Width(s.Fill), s.Gap(12), s.Align(s.Center), s.Wrap(true)).Children(func() {
 			ui.Text(func() string { return fill(tr("spaces.runAsk"), "job", a.said.Job.Label) }).
 				Style(s.FontSize(sz.Meta), s.Grow(1), s.MinWidth(0), s.Wrap(true), ink)
-			ui.Button(func() string { return tr("spaces.cancel") }).Key("space-run-cancel").
-				Disabled(func() bool { o.rev.Get(); return a.sending }).
-				OnClick(o.asks.cancel).Style(editorui.ButtonStyle(app, 26)...)
-			ui.Button(func() string { return tr("spaces.run") }).Key("space-run-confirm").Disabled(held).
-				OnClick(func() { o.asks.confirm(a, false) }).Style(editorui.PrimaryButtonStyle(app, 26)...)
+			kit.Button(app, kit.ButtonProps{Key: "space-run-cancel", Height: 26, Label: func() string { return tr("spaces.cancel") }, OnClick: o.asks.cancel, Disabled: func() bool { o.rev.Get(); return a.sending }})
+			kit.Button(app, kit.ButtonProps{Key: "space-run-confirm", Height: 26, Label: func() string { return tr("spaces.run") }, OnClick: func() { o.asks.confirm(a, false) }, Tone: kit.Primary, Disabled: held})
 		})
 		ui.ScrollView().Style(
 			s.Width(s.Fill), s.MaxHeight(160), s.Radius(8), s.Padding(8, 12),
@@ -222,8 +209,7 @@ func runLine(o *openSpace, a *asking) {
 		ui.Text(func() string { return tr("spaces.runWhy") }).Style(s.FontSize(sz.Meta), s.Wrap(true), muted)
 		if a.said.MayAllow {
 			ui.Row().Style(s.Width(s.Fill), s.Gap(12), s.Align(s.Center), s.Wrap(true)).Children(func() {
-				ui.Button(func() string { return tr("spaces.runAlways") }).Key("space-run-always").Disabled(held).
-					OnClick(func() { o.asks.confirm(a, true) }).Style(editorui.ButtonStyle(app, 26)...)
+				kit.Button(app, kit.ButtonProps{Key: "space-run-always", Height: 26, Label: func() string { return tr("spaces.runAlways") }, OnClick: func() { o.asks.confirm(a, true) }, Disabled: held})
 				ui.Text(func() string { return tr("spaces.runAlwaysMeans") }).
 					Style(s.FontSize(sz.Meta), s.Grow(1), s.Basis(240), s.Wrap(true), muted)
 			})

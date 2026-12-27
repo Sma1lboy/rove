@@ -7,9 +7,9 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"rove-native/internal/editorui"
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -108,7 +108,7 @@ func (m *model) close() {
 		m.stopTick()
 		m.stopTick = nil
 	}
-	go func() { _ = callWidgets(m.app, "widgets.unsubscribe", nil, nil) }()
+	kit.Go[json.RawMessage](m.app, callTimeout, "widgets.unsubscribe", nil, nil)
 }
 
 // tick repaints once a minute while open, for relative dates and "Out of date".
@@ -123,19 +123,15 @@ func (m *model) tick() {
 }
 
 func (m *model) subscribe() {
-	go func() {
-		var p payload
-		err := callWidgets(m.app, "widgets.subscribe", map[string]any{"app": false, "preview": true}, &p)
-		m.app.Post(func() {
-			switch {
-			case err == nil:
-				m.apply(p.Widgets)
-			case m.app.Conn.Peek().Status == state.Open:
-				m.failed, m.err = true, editorui.ErrorDetail(err)
-				m.bump()
-			}
-		})
-	}()
+	kit.Go(m.app, callTimeout, "widgets.subscribe", map[string]any{"app": false, "preview": true}, func(p payload, err error) {
+		switch {
+		case err == nil:
+			m.apply(p.Widgets)
+		case m.app.Conn.Peek().Status == state.Open:
+			m.failed, m.err = true, kit.ErrorText(err)
+			m.bump()
+		}
+	})
 }
 
 func (m *model) retry() {
@@ -150,15 +146,11 @@ func (m *model) refresh(widget string) {
 	}
 	m.busy[widget] = true
 	m.bump()
-	go func() {
-		err := callWidgets(m.app, "widgets.refresh", map[string]any{"widget": widget}, nil)
-		m.app.Post(func() {
-			delete(m.busy, widget)
-			if err != nil && m.ctx != nil {
-				msg := editorui.ErrorDetail(err)
-				m.ctx.AddToast(ui.Toast{ID: "widgets-" + widget, Type: "error", Title: msg})
-			}
-			m.bump()
-		})
-	}()
+	kit.Go(m.app, callTimeout, "widgets.refresh", map[string]any{"widget": widget}, func(_ json.RawMessage, err error) {
+		delete(m.busy, widget)
+		if err != nil {
+			kit.ToastError(m.ctx, err)
+		}
+		m.bump()
+	})
 }

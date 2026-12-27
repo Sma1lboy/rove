@@ -11,6 +11,7 @@ import (
 
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -187,22 +188,19 @@ func (m *Model) applySpaces(list []SpaceInfo) {
 }
 
 func (m *Model) fetchList() {
-	go func() {
-		var reply struct {
-			Spaces []SpaceInfo `json:"spaces"`
-		}
-		err := callSpace(m.app, "space.list", map[string]any{}, &reply)
-		m.app.Post(func() {
-			if err != nil {
-				if !m.listed {
-					m.listed = true
-					m.bump()
-				}
-				return
+	type listReply struct {
+		Spaces []SpaceInfo `json:"spaces"`
+	}
+	kit.Go(m.app, callTimeout, "space.list", map[string]any{}, func(reply listReply, err error) {
+		if err != nil {
+			if !m.listed {
+				m.listed = true
+				m.bump()
 			}
-			m.applySpaces(reply.Spaces)
-		})
-	}()
+			return
+		}
+		m.applySpaces(reply.Spaces)
+	})
 }
 
 func (m *Model) spaceInfo(id string) (SpaceInfo, bool) {

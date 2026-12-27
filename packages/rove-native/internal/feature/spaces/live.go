@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	s "github.com/egoist/mygo/style"
+	"rove-native/internal/kit"
 )
 
 type dataSaid struct {
@@ -79,7 +80,7 @@ func (m *Model) release(l *liveSpace) {
 	delete(m.live, l.space)
 	l.stopped = true
 	app, space := m.app, l.space
-	go func() { _ = callSpace(app, "space.close", map[string]any{"space": space}, nil) }()
+	kit.Go[json.RawMessage](app, callTimeout, "space.close", map[string]any{"space": space}, nil)
 }
 
 func (l *liveSpace) watch(fn func()) (stop func()) {
@@ -106,29 +107,25 @@ func (l *liveSpace) open() {
 	if l.hasRev {
 		args["since"] = l.rev
 	}
-	go func() {
-		var reply opened
-		err := callSpace(l.m.app, "space.open", args, &reply)
-		l.m.app.Post(func() {
-			if err == nil {
-				l.take(reply)
-				l.failed = ""
-			} else if errCode(err) != "NOT_CONNECTED" {
-				l.failed = errText(err)
-			}
-			l.opening = false
-			early := l.early
-			l.early = nil
-			for _, said := range early {
-				l.hear(said)
-			}
-			l.changed()
-			if l.again {
-				l.again = false
-				l.open()
-			}
-		})
-	}()
+	kit.Go(l.m.app, callTimeout, "space.open", args, func(reply opened, err error) {
+		if err == nil {
+			l.take(reply)
+			l.failed = ""
+		} else if !kit.Offline(err) {
+			l.failed = kit.ErrorText(err)
+		}
+		l.opening = false
+		early := l.early
+		l.early = nil
+		for _, said := range early {
+			l.hear(said)
+		}
+		l.changed()
+		if l.again {
+			l.again = false
+			l.open()
+		}
+	})
 }
 
 type opened struct {

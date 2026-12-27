@@ -10,6 +10,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"rove-native/internal/editorui"
 	"rove-native/internal/pagebundle"
 	"rove-native/internal/pagebundle/sandbox"
 	"rove-native/internal/state"
@@ -87,7 +88,7 @@ func saidHeight(place json.RawMessage) (float32, bool) {
 func htmlOutput(app *state.App, html string, setups []string) {
 	win := mygo.CurrentWindow()
 	if win == nil {
-		noteLine(app, func() string { return tr("notebook.htmlOutput") })
+		editorui.NoteLine(app, func() string { return tr("notebook.htmlOutput") })
 		return
 	}
 	height := ui.NewSignal(float32(outputFirstHeight))
@@ -127,7 +128,7 @@ func htmlOutput(app *state.App, html string, setups []string) {
 		}
 	})
 	if err != nil {
-		noteLine(app, func() string { return tr("notebook.htmlOutput") })
+		editorui.NoteLine(app, func() string { return tr("notebook.htmlOutput") })
 		return
 	}
 	ui.OnCleanup(page.Close)
@@ -135,10 +136,10 @@ func htmlOutput(app *state.App, html string, setups []string) {
 	show()
 	ui.WebView(page.View()).Style(s.Width(s.Fill), s.Height(func() float32 { return height.Get() }))
 	ui.Show(off.Get, func() {
-		noteLine(app, func() string { return tr("artifact.scriptsOff") })
+		editorui.NoteLine(app, func() string { return tr("artifact.scriptsOff") })
 	}, func() {})
 	ui.Show(func() bool { return len(blocked.Get()) > 0 }, func() {
-		noteLine(app, func() string {
+		editorui.NoteLine(app, func() string {
 			list := blocked.Get()
 			files := strings.Join(list[:min(len(list), namesShown)], ", ")
 			if rest := len(list) - namesShown; rest > 0 {

@@ -21,9 +21,7 @@ var zhArtifact = map[string]string{
 	"artifact.notLoaded":      "未能加载 {files}；预览不联网。",
 	"artifact.scriptsOff":     "页面脚本已关闭：当前浏览器或连接无法安全运行它。",
 	"artifact.windowOnly":     "页面预览需要原生窗口。",
-	"artifact.retry":          "重试",
 	"artifact.stale":          "文件在磁盘上又改了；下面是之前读到的内容。",
-	"artifact.loading":        "正在加载",
 }
 
 var enArtifact = map[string]string{
@@ -38,9 +36,7 @@ var enArtifact = map[string]string{
 	"artifact.notLoaded":      "Could not load {files}; previews have no network access.",
 	"artifact.scriptsOff":     "Scripts are off: this browser or connection cannot run the page safely.",
 	"artifact.windowOnly":     "Page previews need the native window.",
-	"artifact.retry":          "Retry",
 	"artifact.stale":          "The file changed on disk; this is what was read before.",
-	"artifact.loading":        "Loading",
 }
 
 var zhDataView = map[string]string{
@@ -48,7 +44,6 @@ var zhDataView = map[string]string{
 	"dataView.partly":              "只显示前 {shown}，共 {size}；搜索、排序和计数只针对这一部分。",
 	"dataView.readAll":             "读取剩余部分",
 	"dataView.empty":               "这个文件是空的。",
-	"dataView.close":               "关闭",
 	"dataView.copyValue":           "复制值",
 	"dataView.copyPath":            "复制路径",
 	"dataView.emptyCell":           "空",
@@ -111,7 +106,6 @@ var enDataView = map[string]string{
 	"dataView.partly":              "Showing the first {shown} of {size}; search, sorting and counts cover this part.",
 	"dataView.readAll":             "Read the rest",
 	"dataView.empty":               "This file is empty.",
-	"dataView.close":               "Close",
 	"dataView.copyValue":           "Copy value",
 	"dataView.copyPath":            "Copy path",
 	"dataView.emptyCell":           "Empty",

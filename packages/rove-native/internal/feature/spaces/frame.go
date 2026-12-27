@@ -5,6 +5,7 @@ import (
 	"slices"
 	"time"
 
+	"rove-native/internal/kit"
 	"rove-native/internal/pagebundle"
 	"rove-native/internal/pagebundle/sandbox"
 )
@@ -96,9 +97,9 @@ func (f *frame) load() {
 			case err == nil:
 				f.show(bundle.HTML)
 			case saidBySpace(err):
-				f.failed(errText(err))
+				f.failed(kit.ErrorText(err))
 			default:
-				f.m.waits[f] = errCode(err) == "NOT_CONNECTED"
+				f.m.waits[f] = kit.Offline(err)
 			}
 		})
 	}()

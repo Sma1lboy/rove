@@ -11,6 +11,7 @@ import (
 	"rove-native/internal/editorui"
 	"rove-native/internal/feature"
 	"rove-native/internal/icons"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -88,7 +89,7 @@ func pageView(app *state.App, m *Model) {
 		case "\x00pending":
 			editorui.PendingRows(app, 4, 12, 16, 12, 16)
 		case "\x00gone":
-			emptyState(app, func() string { return tr("spaces.gone") }, nil)
+			kit.Empty(app, kit.EmptyProps{Live: func() string { return tr("spaces.gone") }})
 		default:
 			spaceView(app, m, key)
 		}
@@ -97,22 +98,8 @@ func pageView(app *state.App, m *Model) {
 	versionsDialog(app, m, ctx)
 }
 
-func emptyState(app *state.App, msg func() string, again func()) {
-	sz := editorui.TypeScale(app)
-	ui.Column().Style(s.Grow(1), s.Width(s.Fill), s.MinHeight(0), s.Align(s.Center), s.Justify(s.Center), s.Gap(8), s.Padding(24)).Children(func() {
-		ui.Text(msg).Selectable().Style(
-			s.FontSize(sz.Meta), s.LineHeight(1.5), s.Wrap(true),
-			s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
-		)
-		if again != nil {
-			ui.Button(func() string { return tr("spaces.again") }).Key("space-again").
-				OnClick(again).Style(editorui.ButtonStyle(app, 26)...)
-		}
-	})
-}
-
 func spaceView(app *state.App, m *Model, space string) {
-	sz := editorui.TypeScale(app)
+	sz := kit.Type(app)
 	o := m.mountSpace(space)
 	ui.OnCleanup(o.close)
 	app.Post(o.sync)
@@ -129,12 +116,12 @@ func spaceView(app *state.App, m *Model, space string) {
 			ui.Text(func() string { return info().Title }).Style(
 				s.FontSize(sz.Title), s.FontWeight(s.Medium), s.Grow(1), s.MinWidth(0), s.SingleLine(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Ink }))
-			editorui.IconButton(app, "history", "spaces.versions.name", "space-versions-open", func() {
-				m.openVersions(space)
-			})
-			editorui.IconButton(app, "share", "spaces.share.button", "space-share-open", func() {
-				m.openShare(space)
-			})
+			kit.IconButton(app, kit.IconButtonProps{Key: "space-versions-open", Icon: "history", IconSize: 14,
+				Label:   func() string { return tr("spaces.versions.name") },
+				OnClick: func() { m.openVersions(space) }})
+			kit.IconButton(app, kit.IconButtonProps{Key: "space-share-open", Icon: "share", IconSize: 14,
+				Label:   func() string { return tr("spaces.share.button") },
+				OnClick: func() { m.openShare(space) }})
 		})
 		ui.DynamicOn(func() string {
 			o.rev.Get()
@@ -149,12 +136,12 @@ func spaceView(app *state.App, m *Model, space string) {
 		}, func(mode string) {
 			switch mode {
 			case "old":
-				emptyState(app, func() string { return tr("spaces.tooOld") }, nil)
+				kit.Empty(app, kit.EmptyProps{Live: func() string { return tr("spaces.tooOld") }})
 			case "cut":
-				emptyState(app, func() string { return tr("spaces.cut") }, func() {
+				kit.Empty(app, kit.EmptyProps{Live: func() string { return tr("spaces.cut") }, Key: "space-again", RetryLabel: againLabel, Retry: func() {
 					o.unsupported = ""
 					o.sync()
-				})
+				}})
 			case "empty":
 				why := func() string {
 					i := info()
@@ -174,7 +161,7 @@ func spaceView(app *state.App, m *Model, space string) {
 					if bad {
 						again = o.retryBroken
 					}
-					emptyState(app, why, again)
+					kit.Empty(app, kit.EmptyProps{Live: why, Key: "space-again", RetryLabel: againLabel, Retry: again})
 				})
 			default:
 				stageView(app, o, info)
@@ -183,12 +170,14 @@ func spaceView(app *state.App, m *Model, space string) {
 	})
 }
 
+func againLabel() string { return tr("spaces.again") }
+
 func lineStyle() []s.Attr {
 	return []s.Attr{s.Width(s.Fill), s.Padding(0, 12, 8, 12), s.Gap(12), s.Align(s.Center), s.Wrap(true), s.NoShrink(true)}
 }
 
 func stageView(app *state.App, o *openSpace, info func() SpaceInfo) {
-	sz := editorui.TypeScale(app)
+	sz := kit.Type(app)
 	errorInk := s.TextColor(func() s.Color { return editorui.ErrorInk(app) })
 	why := func() string {
 		if failed := o.live.failed; failed != "" {
@@ -208,8 +197,7 @@ func stageView(app *state.App, o *openSpace, info func() SpaceInfo) {
 				broke, _ := o.firstError(info().Version)
 				return fill(tr("spaces.kept"), "error", broke)
 			}).Selectable().Style(s.FontSize(sz.Meta), s.Grow(1), s.MinWidth(0), s.Wrap(true), errorInk)
-			ui.Button(func() string { return tr("spaces.again") }).Key("space-again").
-				OnClick(o.retryBroken).Style(editorui.ButtonStyle(app, 26)...)
+			kit.Button(app, kit.ButtonProps{Key: "space-again", Height: 26, Label: againLabel, OnClick: o.retryBroken})
 		})
 	})
 	ui.Show(func() bool { o.rev.Get(); return o.address != "" }, func() {
@@ -223,14 +211,13 @@ func stageView(app *state.App, o *openSpace, info func() SpaceInfo) {
 				o.address = ""
 				o.bump()
 			}
-			ui.Button(func() string { return tr("spaces.cancel") }).Key("space-open-cancel").
-				OnClick(dismiss).Style(editorui.ButtonStyle(app, 26)...)
-			ui.Button(func() string { return tr("spaces.open") }).Key("space-open-confirm").OnClick(func() {
+			kit.Button(app, kit.ButtonProps{Key: "space-open-cancel", Height: 26, Label: func() string { return tr("spaces.cancel") }, OnClick: dismiss})
+			kit.Button(app, kit.ButtonProps{Key: "space-open-confirm", Height: 26, Tone: kit.Primary, Label: func() string { return tr("spaces.open") }, OnClick: func() {
 				if o.address != "" {
 					_ = desktop.OpenURL(o.address)
 					dismiss()
 				}
-			}).Style(editorui.PrimaryButtonStyle(app, 26)...)
+			}})
 		})
 	})
 	ui.DynamicOn(func() int {

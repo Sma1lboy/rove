@@ -10,6 +10,8 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"rove-native/internal/editorui"
+	"rove-native/internal/kit"
 	"rove-native/internal/pagebundle"
 	"rove-native/internal/pagebundle/sandbox"
 	"rove-native/internal/state"
@@ -243,7 +245,7 @@ func (st *pageState) fetch(force bool) {
 				Base64  string `json:"base64"`
 				Outside bool   `json:"outside"`
 			}
-			if err := doRequest(st.app, "file.read", map[string]any{"taskId": taskID, "path": rel}, &reply); err != nil {
+			if err := kit.Call(st.app, requestTimeout, "file.read", map[string]any{"taskId": taskID, "path": rel}, &reply); err != nil {
 				return nil, false, 0, false
 			}
 			body, err := base64.StdEncoding.DecodeString(reply.Base64)
@@ -318,13 +320,13 @@ func (st *pageState) render() {
 	app := st.app
 	ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
 		ui.Show(func() bool { st.rev.Get(); return st.stale }, func() {
-			noteLine(app, func() string { return tr("artifact.stale") })
+			editorui.NoteLine(app, func() string { return tr("artifact.stale") })
 		}, func() {})
 		ui.Show(func() bool { st.rev.Get(); return st.scriptsOff }, func() {
-			noteLine(app, func() string { return tr("artifact.scriptsOff") })
+			editorui.NoteLine(app, func() string { return tr("artifact.scriptsOff") })
 		}, func() {})
 		ui.Show(func() bool { st.rev.Get(); return len(st.notLoaded()) > 0 }, func() {
-			noteLine(app, func() string {
+			editorui.NoteLine(app, func() string {
 				st.rev.Get()
 				list := st.notLoaded()
 				files := strings.Join(list[:min(len(list), namesShown)], ", ")
@@ -335,13 +337,13 @@ func (st *pageState) render() {
 			})
 		}, func() {})
 		ui.Show(func() bool { st.rev.Get(); return st.noWindow }, func() {
-			placeholderLine(app, func() string { return tr("artifact.windowOnly") })
+			editorui.PlaceholderLine(app, func() string { return tr("artifact.windowOnly") })
 		}, func() {})
 		ui.Show(func() bool { st.rev.Get(); return st.loading && st.bundle == nil }, func() {
-			pendingRows(app, 6, 8, 12, 8, 12)
+			editorui.PendingRows(app, 6, 8, 12, 8, 12)
 		}, func() {})
 		ui.Show(func() bool { st.rev.Get(); return st.errTxt != "" }, func() {
-			errorRow(app, func() string { st.rev.Get(); return st.errTxt }, func() { st.retry() }, "artifact-page-retry", 8, 12, 8, 12)
+			editorui.ErrorRow(app, func() string { st.rev.Get(); return st.errTxt }, func() { st.retry() }, "artifact-page-retry", 8, 12, 8, 12)
 		}, func() {})
 		ui.Show(func() bool { st.rev.Get(); return st.page != nil && st.bundle != nil }, func() {
 			ui.WebView(st.page.View()).Style(s.Grow(1), s.Width(s.Fill), s.MinHeight(0))

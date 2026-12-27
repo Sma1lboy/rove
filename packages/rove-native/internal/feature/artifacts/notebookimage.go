@@ -10,6 +10,8 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/markdown"
+	"rove-native/internal/editorui"
+	"rove-native/internal/kit"
 )
 
 // decodeDataURL reads an image out of a data: URL; w and h are its pixels, 0 when
@@ -92,10 +94,10 @@ func (v *notebookView) markdownOptions(attachments map[string]string) *markdown.
 // picture is an image output; a click shows it large.
 func (v *notebookView) picture(out nbOutput, label string) {
 	app := v.app
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	img, w, h, err := decodeDataURL(out.src)
 	if err != nil {
-		ui.Text(tr("notebook.imageFailed")).Style(s.FontSize(sz.Meta), s.TextColor(func() s.Color { return errorInk(app) }))
+		ui.Text(tr("notebook.imageFailed")).Style(s.FontSize(sz.Meta), s.TextColor(func() s.Color { return editorui.ErrorInk(app) }))
 		return
 	}
 	if out.hasSize {

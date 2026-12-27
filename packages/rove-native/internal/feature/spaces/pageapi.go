@@ -12,6 +12,7 @@ import (
 	"golang.org/x/net/idna"
 
 	"rove-native/internal/bridge"
+	"rove-native/internal/kit"
 )
 
 // attached is one page that connected its port. Its messages and replies are
@@ -146,8 +147,8 @@ func (p *attached) answer(id int64, result any) {
 }
 
 func (p *attached) refuse(id int64, err error) {
-	reply := map[string]any{"type": "reply", "id": id, "ok": false, "code": "FAILED", "message": errText(err)}
-	switch code := errCode(err); {
+	reply := map[string]any{"type": "reply", "id": id, "ok": false, "code": "FAILED", "message": kit.ErrorText(err)}
+	switch code := kit.ErrorCode(err); {
 	case spaceErrorCodes[code]:
 		data := map[string]any{}
 		var api *bridge.APIError
@@ -156,7 +157,7 @@ func (p *attached) refuse(id int64, err error) {
 		}
 		data["code"] = code
 		reply["code"], reply["data"] = code, data
-	case code == "NOT_CONNECTED":
+	case kit.Offline(err):
 		reply["code"] = "OFFLINE"
 	}
 	p.reply(reply)
@@ -202,7 +203,7 @@ func (l *liveSpace) write(raw json.RawMessage, done func([]json.RawMessage, erro
 			<-before
 		}
 		var reply dataSaid
-		err := callSpace(app, "space.write", map[string]any{"space": space, "writes": writes}, &reply)
+		err := kit.Call(app, callTimeout, "space.write", map[string]any{"space": space, "writes": writes}, &reply)
 		app.Post(func() {
 			if err == nil {
 				l.hear(reply)

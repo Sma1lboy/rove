@@ -1,6 +1,7 @@
 package widgets
 
 import (
+	"slices"
 	"strings"
 	"time"
 
@@ -8,6 +9,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/editorui"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -21,7 +23,7 @@ func pageView(app *state.App, m *model) {
 	}
 	ui.AfterFrame(m.open)
 	ui.OnCleanup(m.close)
-	sz := editorui.TypeScale(app)
+	sz := kit.Type(app)
 	muted := func() s.Color { return app.Palette.Get().Muted }
 	status := func(key string) {
 		ui.Text(func() string { return tr(key) }).Selectable().Style(
@@ -104,12 +106,16 @@ func preview(app *state.App, m *model, row widgetRow, pal theme.Palette, now tim
 			})
 		})
 		if len(sizes) > 1 {
-			labels := make([]string, len(sizes))
+			key := "widget-size:" + row.Widget
+			picks := make([]kit.Pick, len(sizes))
 			for i, size := range sizes {
-				labels[i] = tr("widgets.sizes." + size)
+				picks[i] = kit.Pick{Value: size, Label: func() string { return tr("widgets.sizes." + size) }}
 			}
-			ui.Segmented(pick, labels...).Key("widget-size:" + row.Widget).
-				Label(func() string { return tr("widgets.size") })
+			ui.Dynamic(func() {
+				current := sizes[min(max(pick.Get(), 0), len(sizes)-1)]
+				kit.Segmented(app, key, current, picks, func(size string) { pick.Set(slices.Index(sizes, size)) }).
+					Key(key).Label(func() string { return tr("widgets.size") })
+			})
 		}
 	})
 }
@@ -167,8 +173,8 @@ func syncedRow(app *state.App, m *model, row widgetRow, pal theme.Palette, sz th
 		if busy {
 			label = tr("widgets.refreshing")
 		}
-		ui.Button(label).Key("widget-refresh:" + row.Widget).Disabled(busy).
-			OnClick(func() { m.refresh(row.Widget) }).
-			Style(editorui.ButtonStyle(app, 32)...)
+		kit.Button(app, kit.ButtonProps{Key: "widget-refresh:" + row.Widget, Height: 32, Label: kit.Fixed(label),
+			Disabled: func() bool { return busy },
+			OnClick:  func() { m.refresh(row.Widget) }})
 	})
 }

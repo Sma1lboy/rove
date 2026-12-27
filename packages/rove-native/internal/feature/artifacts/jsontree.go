@@ -235,15 +235,6 @@ func itoa(n int) string {
 	return string(buf[i:])
 }
 
-// grouped writes n with thousands separators.
-func grouped(n int) string {
-	s := itoa(n)
-	for i := len(s) - 3; i > 0 && s[i-1] != '-'; i -= 3 {
-		s = s[:i] + "," + s[i:]
-	}
-	return s
-}
-
 func jsonNameKey(tree *jsonTree, node int) string {
 	if jsonIsKeyed(tree, node) {
 		at := tree.names[node]

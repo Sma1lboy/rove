@@ -7,6 +7,8 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"rove-native/internal/editorui"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -232,7 +234,7 @@ func (v *jsonView) render() {
 	ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.MinWidth(0)).Children(func() {
 		loadStates(v.app, v.loader, v.rev, "json", func() {
 			ui.Show(func() bool { v.rev.Get(); return v.tree == nil }, func() {
-				pendingRows(v.app, 8, 8, 12, 8, 12)
+				editorui.PendingRows(v.app, 8, 8, 12, 8, 12)
 			}, func() {
 				v.renderToolbar()
 				v.renderBody()
@@ -243,7 +245,7 @@ func (v *jsonView) render() {
 
 func (v *jsonView) renderToolbar() {
 	app := v.app
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	ui.Row().Style(s.Width(s.Fill), s.Padding(8, 12), s.Gap(8), s.Align(s.Center), s.NoShrink(true)).Children(func() {
 		searchField(app, v.query, "json-search", "dataView.searchTree", func(shift bool) bool {
 			if shift {
@@ -263,17 +265,17 @@ func (v *jsonView) renderToolbar() {
 				if len(v.hits) >= maxJSONHits {
 					suffix = "+"
 				}
-				return grouped(v.hitAt+1) + " / " + grouped(len(v.hits)) + suffix
+				return kit.Grouped(float64(v.hitAt+1)) + " / " + kit.Grouped(float64(len(v.hits))) + suffix
 			}).Style(s.FontSize(sz.Meta), s.NoShrink(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Subtle }))
 		}, func() {})
 		ui.Row().Style(s.NoShrink(true)).Children(func() {
 			ui.Show(func() bool { v.rev.Get(); return v.found && len(v.hits) > 1 }, func() {
-				iconButton(app, "chevron-up", "dataView.previous", "json-prev", func() { v.step(-1) })
-				iconButton(app, "chevron-down", "dataView.next", "json-next", func() { v.step(1) })
+				kit.IconButton(app, kit.IconButtonProps{Key: "json-prev", Icon: "chevron-up", IconSize: 14, Label: func() string { return tr("dataView.previous") }, OnClick: func() { v.step(-1) }})
+				kit.IconButton(app, kit.IconButtonProps{Key: "json-next", Icon: "chevron-down", IconSize: 14, Label: func() string { return tr("dataView.next") }, OnClick: func() { v.step(1) }})
 			}, func() {})
-			iconButton(app, "expand", "dataView.openAll", "json-open-all", func() { v.setAll(true) })
-			iconButton(app, "collapse", "dataView.closeAll", "json-close-all", func() { v.setAll(false) })
+			kit.IconButton(app, kit.IconButtonProps{Key: "json-open-all", Icon: "expand", IconSize: 14, Label: func() string { return tr("dataView.openAll") }, OnClick: func() { v.setAll(true) }})
+			kit.IconButton(app, kit.IconButtonProps{Key: "json-close-all", Icon: "collapse", IconSize: 14, Label: func() string { return tr("dataView.closeAll") }, OnClick: func() { v.setAll(false) }})
 		})
 	})
 }
@@ -287,7 +289,7 @@ func (v *jsonView) renderBody() {
 	}, func(string) {
 		tree := v.tree
 		if tree.fault != nil && len(tree.kinds) > 0 {
-			noteLine(app, func() string {
+			editorui.NoteLine(app, func() string {
 				line, col := jsonPlaceOf(tree.text, tree.fault.at)
 				return fill(tr("dataView.fault"),
 					"line", itoa(line), "column", itoa(col),
@@ -295,15 +297,15 @@ func (v *jsonView) renderBody() {
 			})
 		}
 		if tree.brokenLines > 0 {
-			noteLine(app, func() string {
+			editorui.NoteLine(app, func() string {
 				if tree.brokenLines == 1 {
 					return tr("dataView.brokenLinesOne")
 				}
-				return fill(tr("dataView.brokenLines"), "count", grouped(tree.brokenLines))
+				return fill(tr("dataView.brokenLines"), "count", kit.Grouped(float64(tree.brokenLines)))
 			})
 		}
 		if len(tree.kinds) == 0 {
-			placeholderLine(app, func() string {
+			editorui.PlaceholderLine(app, func() string {
 				if strings.TrimSpace(tree.text) == "" {
 					return tr("dataView.empty")
 				}

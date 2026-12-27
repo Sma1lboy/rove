@@ -87,7 +87,7 @@ Use these; if one falls short, extend it there instead of copying it.
 | `segButton`, `tabButton` groups | `kit.Segmented(app, key, value, picks, onPick)` |
 | `emptyState` | `kit.Empty(app, kit.EmptyProps{Message, Error, Retry, Key})` |
 | engine icon with initial fallback | `icons.ParseEngineIcon` + `kit.EngineMark(app, icon, name, id, size)` |
-| `compactAge`, `formatDuration`, `compactTokens`, byte sizes | `kit.Age`, `kit.Duration`, `kit.Tokens`, `kit.Bytes` |
+| `compactAge`, `formatDuration`, `compactTokens`, byte sizes, thousands separators | `kit.Age`, `kit.Duration`, `kit.Tokens`, `kit.Bytes` (`kit.FileSize` for artifact sizes), `kit.Grouped` |
 | `typeScale(app)` | `kit.Type(app)` |
 
 ## Colors and text

@@ -66,7 +66,6 @@ var zhSpaces = map[string]string{
 	"spaces.versions.noCopy":     "退不到分享之前。",
 	"spaces.cancel":              "取消",
 	"spaces.loadFailed":          "没能读取：{error}",
-	"spaces.retry":               "重试",
 	"spaces.copyDone":            "已复制",
 }
 
@@ -129,7 +128,6 @@ var enSpaces = map[string]string{
 	"spaces.versions.noCopy":     "This space cannot go back to before it was shared.",
 	"spaces.cancel":              "Cancel",
 	"spaces.loadFailed":          "Couldn't load this: {error}",
-	"spaces.retry":               "Retry",
 	"spaces.copyDone":            "Copied",
 }
 

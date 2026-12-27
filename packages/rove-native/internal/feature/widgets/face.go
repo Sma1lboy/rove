@@ -8,6 +8,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -234,7 +235,7 @@ func piece(d drawing, n widgetNode, inRow, beside bool, depth int) {
 		}
 		line(text, d.points(n.Size), float32(n.Lines), d.ink(n.Tone), more...)
 	case "metric":
-		d.measured(n, grouped(valueNumber(d.values[n.Value])))
+		d.measured(n, kit.Grouped(valueNumber(d.values[n.Value])))
 	case "symbol":
 		size, ok := symbolSizes[n.Size]
 		if !ok {
@@ -246,7 +247,7 @@ func piece(d drawing, n widgetNode, inRow, beside bool, depth int) {
 		var value string
 		switch n.Style {
 		case "days":
-			value = grouped(float64(daysLeft(at, d.now)))
+			value = kit.Grouped(float64(daysLeft(at, d.now)))
 		case "date":
 			value = shortDate(at)
 		case "time":
@@ -469,7 +470,7 @@ func ring(d drawing, n widgetNode, color s.Color, share float32) {
 		if n.Label == "" {
 			return
 		}
-		line(grouped(valueNumber(d.values[n.Label])), 21, 1, d.pal.fg, s.FontWeight(s.Semibold), s.FontFeatures("tnum"))
+		line(kit.Grouped(valueNumber(d.values[n.Label])), 21, 1, d.pal.fg, s.FontWeight(s.Semibold), s.FontFeatures("tnum"))
 		if n.Unit != "" {
 			line(n.Unit, 10, 1, d.pal.muted)
 		}

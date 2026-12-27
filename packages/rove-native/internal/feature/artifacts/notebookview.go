@@ -9,7 +9,8 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/markdown"
 
-	"rove-native/internal/icons"
+	"rove-native/internal/editorui"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -74,7 +75,7 @@ func (v *notebookView) bump() { v.rev.Update(func(n int) int { return n + 1 }) }
 func (v *notebookView) markdownTheme() *markdown.Theme {
 	pals := v.app.Palettes.Peek()
 	md := theme.MarkdownTheme(pals.Light, pals.Dark)
-	md.FontSize = typeScale(v.app).Body()
+	md.FontSize = kit.Type(v.app).Body()
 	return md
 }
 
@@ -98,7 +99,7 @@ func (v *notebookView) renderBook() {
 	}, func(string) {
 		book := v.book
 		if book == nil {
-			pendingRows(app, 8, 8, 12, 8, 12)
+			editorui.PendingRows(app, 8, 8, 12, 8, 12)
 			return
 		}
 		place := []string{"line", itoa(v.line), "column", itoa(v.col)}
@@ -112,11 +113,11 @@ func (v *notebookView) renderBook() {
 			nothing = tr("notebook.empty")
 		}
 		if nothing != "" {
-			placeholderLine(app, func() string { return nothing })
+			editorui.PlaceholderLine(app, func() string { return nothing })
 			return
 		}
 		if book.fault != nil {
-			noteLine(app, func() string { return fill(tr("notebook.fault"), place...) })
+			editorui.NoteLine(app, func() string { return fill(tr("notebook.fault"), place...) })
 		}
 		ui.ScrollView().TrackScroll(keepScroll(fileKey(v.taskID, v.path))).
 			Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Padding(8, 12)).
@@ -130,7 +131,7 @@ func (v *notebookView) renderBook() {
 
 func (v *notebookView) renderCell(book *notebook, i int) {
 	app := v.app
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	cell := book.cells[i]
 	ui.Row().Style(s.Width(s.Fill), s.Align(s.Start), s.Gap(8), s.Padding(8, 0), s.NoShrink(true)).Children(func() {
 		count := ""
@@ -162,7 +163,7 @@ func (v *notebookView) renderCell(book *notebook, i int) {
 // renderCode is a code or raw cell; its copy button shows on hover.
 func (v *notebookView) renderCode(cell nbCell, key string) {
 	app := v.app
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	hovered := ui.NewSignal(false)
 	done := ui.NewSignal(false)
 	ui.Box().OnHover(hovered.Set).Style(
@@ -183,16 +184,24 @@ func (v *notebookView) renderCode(cell nbCell, key string) {
 			)
 		})
 		label := func() string { return tr("notebook.copyCode") }
-		ui.ButtonBase().Key(key).Role(ui.RoleButton).Label(label).Tooltip(label).OnClick(func() {
-			if v.ctx == nil {
-				return
-			}
-			v.ctx.WriteClipboard(cell.source)
-			done.Set(true)
-			v.ctx.After(1500*time.Millisecond, func() { done.Set(false) })
+		kit.IconButton(app, kit.IconButtonProps{
+			Key: key, Label: label, Size: 24, IconSize: 14,
+			IconName: func() string {
+				if done.Get() {
+					return "check"
+				}
+				return "copy"
+			},
+			OnClick: func() {
+				if v.ctx == nil {
+					return
+				}
+				v.ctx.WriteClipboard(cell.source)
+				done.Set(true)
+				v.ctx.After(1500*time.Millisecond, func() { done.Set(false) })
+			},
 		}).Style(
-			s.Position(s.Absolute), s.Top(2), s.Right(2), s.Width(24), s.Height(24), s.Radius(4),
-			s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
+			s.Position(s.Absolute), s.Top(2), s.Right(2),
 			s.Background(func() s.Color { return app.Palette.Get().Inset }),
 			s.Opacity(func() float32 {
 				if hovered.Get() || done.Get() {
@@ -200,18 +209,13 @@ func (v *notebookView) renderCode(cell nbCell, key string) {
 				}
 				return 0
 			}),
-		).Children(func() {
-			icon := func(name string) {
-				icons.Icon(name).Style(s.Width(14), s.Height(14), s.TextColor(func() s.Color { return app.Palette.Get().Muted }))
-			}
-			ui.Show(done.Get, func() { icon("check") }, func() { icon("copy") })
-		})
+		)
 	})
 }
 
 func (v *notebookView) renderOutput(book *notebook, out nbOutput, cell, at int) {
 	app := v.app
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	note := func(text string) {
 		ui.Text(text).Style(s.FontSize(sz.Meta), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }))
 	}

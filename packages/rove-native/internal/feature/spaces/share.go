@@ -9,6 +9,7 @@ import (
 
 	"rove-native/internal/editorui"
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -65,20 +66,17 @@ func (st *shareState) load() {
 	st.unread = ""
 	st.bump()
 	app, space := st.m.app, st.space
-	go func() {
-		var reply struct {
-			Links []SpaceLink `json:"links"`
+	type linksReply struct {
+		Links []SpaceLink `json:"links"`
+	}
+	kit.Go(app, callTimeout, "space.links.list", map[string]any{"space": space}, func(reply linksReply, err error) {
+		if err != nil {
+			st.unread = kit.ErrorText(err)
+		} else {
+			st.links, st.read = reply.Links, true
 		}
-		err := callSpace(app, "space.links.list", map[string]any{"space": space}, &reply)
-		app.Post(func() {
-			if err != nil {
-				st.unread = errText(err)
-			} else {
-				st.links, st.read = reply.Links, true
-			}
-			st.bump()
-		})
-	}()
+		st.bump()
+	})
 }
 
 func (st *shareState) link(role string) *SpaceLink {
@@ -113,11 +111,11 @@ func (st *shareState) change(role, op string, out any, done func()) {
 	st.bump()
 	app, space := st.m.app, st.space
 	go func() {
-		err := callSpace(app, op, map[string]any{"space": space, "role": role}, out)
+		err := kit.Call(app, callTimeout, op, map[string]any{"space": space, "role": role}, out)
 		app.Post(func() {
 			row.busy = false
 			if err != nil {
-				st.err = fill(trPeek("spaces.share.failed"), "error", errText(err))
+				st.err = fill(trPeek("spaces.share.failed"), "error", kit.ErrorText(err))
 			} else {
 				done()
 			}
@@ -137,10 +135,10 @@ func (st *shareState) make(role string) {
 	})
 }
 
-func (st *shareState) stop(role string, toast func(string)) {
+func (st *shareState) stop(role string, ctx *ui.Context) {
 	st.change(role, "space.unshare", nil, func() {
 		st.put(role, nil)
-		toast(trPeek("guest.stopped"))
+		kit.Toast(ctx, "", trPeek("guest.stopped"))
 	})
 }
 
@@ -153,7 +151,7 @@ func dayClock(ms int64) string {
 }
 
 func shareDialog(app *state.App, m *Model, ctx *ui.Context) {
-	sz := editorui.TypeScale(app)
+	sz := kit.Type(app)
 	muted := s.TextColor(func() s.Color { return app.Palette.Get().Muted })
 	ink := s.TextColor(func() s.Color { return app.Palette.Get().Ink })
 	ui.Dialog(m.shareOpen, func(panel ui.Element) {
@@ -162,7 +160,7 @@ func shareDialog(app *state.App, m *Model, ctx *ui.Context) {
 			return
 		}
 		ui.OnCleanup(st.release)
-		panel.Style(s.Width(560), s.MaxWidth(s.Percent(92)), s.MaxHeight(s.Percent(86)), s.Padding(16), s.Gap(10))
+		panel.Style(kit.Panel(app, 560), s.MaxHeight(s.Percent(86)))
 		ui.Text(func() string { return tr("spaces.share.title") }).Style(s.FontSize(sz.Title), s.FontWeight(s.Bold), ink)
 		ui.Text(func() string { return tr("spaces.share.lead") }).Style(s.FontSize(sz.Body), s.Wrap(true), muted)
 		ui.Text(func() string {
@@ -203,7 +201,7 @@ func shareDialog(app *state.App, m *Model, ctx *ui.Context) {
 }
 
 func shareRowView(app *state.App, ctx *ui.Context, st *shareState, role string) {
-	sz := editorui.TypeScale(app)
+	sz := kit.Type(app)
 	muted := s.TextColor(func() s.Color { return app.Palette.Get().Muted })
 	ink := s.TextColor(func() s.Color { return app.Palette.Get().Ink })
 	row, link := st.rows[role], st.link(role)
@@ -232,10 +230,8 @@ func shareRowView(app *state.App, ctx *ui.Context, st *shareState, role string) 
 		}
 		ui.Row().Style(s.Width(s.Fill), s.Gap(6), s.Align(s.Center), s.Justify(s.End)).Children(func() {
 			if link != nil {
-				ui.Button(func() string { return tr("guest.stop") }).Key("space-share-stop:" + role).
-					Disabled(row.busy).
-					OnClick(func() { st.stop(role, ctx.Toast) }).
-					Style(editorui.LinkButtonStyle(app, sz)...)
+				kit.Link(app, "space-share-stop:"+role, func() string { return tr("guest.stop") },
+					func() { st.stop(role, ctx) }, kit.Muted).Disabled(row.busy)
 			}
 			if fresh {
 				label := func() string {
@@ -245,7 +241,7 @@ func shareRowView(app *state.App, ctx *ui.Context, st *shareState, role string) 
 					}
 					return tr("guest.copy")
 				}
-				ui.Button(label).Key("space-share-copy:" + role).OnClick(func() {
+				kit.Button(app, kit.ButtonProps{Key: "space-share-copy:" + role, Label: label, Tone: kit.Primary, Height: 26, OnClick: func() {
 					ctx.Clipboard().SetText(row.url)
 					row.copied = true
 					st.bump()
@@ -255,17 +251,14 @@ func shareRowView(app *state.App, ctx *ui.Context, st *shareState, role string) 
 							st.bump()
 						})
 					})
-				}).Style(editorui.PrimaryButtonStyle(app, 26)...)
+				}})
 				return
 			}
 			label := "guest.make"
 			if link != nil {
 				label = "guest.remake"
 			}
-			ui.Button(func() string { return tr(label) }).Key("space-share-make:" + role).
-				Disabled(row.busy).
-				OnClick(func() { st.make(role) }).
-				Style(editorui.ButtonStyle(app, 26)...)
+			kit.Button(app, kit.ButtonProps{Key: "space-share-make:" + role, Height: 26, Label: func() string { return tr(label) }, OnClick: func() { st.make(role) }, Disabled: func() bool { return row.busy }})
 		})
 	})
 }

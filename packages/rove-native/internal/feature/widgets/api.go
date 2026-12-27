@@ -1,11 +1,8 @@
 package widgets
 
 import (
-	"context"
 	"encoding/json"
 	"time"
-
-	"rove-native/internal/state"
 )
 
 const callTimeout = 20 * time.Second
@@ -37,10 +34,4 @@ type widgetRow struct {
 
 type payload struct {
 	Widgets []widgetRow `json:"widgets"`
-}
-
-func callWidgets(app *state.App, op string, args any, out any) error {
-	ctx, cancel := context.WithTimeout(context.Background(), callTimeout)
-	defer cancel()
-	return app.Client.Request(ctx, op, args, out)
 }

@@ -7,6 +7,8 @@ import (
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"rove-native/internal/editorui"
+	"rove-native/internal/kit"
 )
 
 const (
@@ -16,7 +18,7 @@ const (
 
 func (v *tableView) renderGrid(tb *table) {
 	app := v.app
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	cols := v.columns(tb)
 	sortNow := v.settings.sort.Peek()
 	first := v.first()
@@ -112,7 +114,7 @@ func (v *tableView) renderGrid(tb *table) {
 		v.grid = grid
 		ui.Show(func() bool { v.rev.Get(); return v.shownCount(tb) == 0 }, func() {
 			ui.Box().Style(s.Position(s.Absolute), s.Left(0), s.Top(tableRowHeight)).Children(func() {
-				placeholderLine(app, func() string {
+				editorui.PlaceholderLine(app, func() string {
 					if strings.TrimSpace(v.settings.query.Get()) != "" {
 						return tr("dataView.noHits")
 					}

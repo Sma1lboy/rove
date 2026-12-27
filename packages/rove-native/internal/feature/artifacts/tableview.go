@@ -9,6 +9,8 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"rove-native/internal/editorui"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -236,7 +238,7 @@ func (v *tableView) render() {
 	ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.MinWidth(0)).Children(func() {
 		loadStates(v.app, v.loader, v.rev, "table", func() {
 			ui.Show(func() bool { v.rev.Get(); return v.opened == nil }, func() {
-				pendingRows(v.app, 8, 8, 12, 8, 12)
+				editorui.PendingRows(v.app, 8, 8, 12, 8, 12)
 			}, func() {
 				v.renderToolbar()
 				v.renderFilters()
@@ -248,7 +250,7 @@ func (v *tableView) render() {
 
 func (v *tableView) renderToolbar() {
 	app := v.app
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	ui.Row().Style(s.Width(s.Fill), s.Padding(8, 12), s.Gap(8), s.Align(s.Center), s.NoShrink(true)).Children(func() {
 		searchField(app, v.settings.query, "table-search", "dataView.search", nil)
 		ui.Text(func() string {
@@ -260,15 +262,15 @@ func (v *tableView) renderToolbar() {
 				narrowed = narrowed || filterOn(f)
 			}
 			if narrowed {
-				return fill(tr("dataView.rowsOf"), "shown", grouped(v.shownCount(tb)), "total", grouped(total))
+				return fill(tr("dataView.rowsOf"), "shown", kit.Grouped(float64(v.shownCount(tb))), "total", kit.Grouped(float64(total)))
 			}
 			if total == 1 {
 				return tr("dataView.rowsOne")
 			}
-			return fill(tr("dataView.rows"), "total", grouped(total))
+			return fill(tr("dataView.rows"), "total", kit.Grouped(float64(total)))
 		}).Style(s.FontSize(sz.Meta), s.NoShrink(true),
 			s.TextColor(func() s.Color { return app.Palette.Get().Subtle }))
-		iconButton(app, "adjustments-horizontal", "dataView.options", "table-options", nil).
+		kit.IconButton(app, kit.IconButtonProps{Key: "table-options", Icon: "adjustments-horizontal", IconSize: 14, Label: func() string { return tr("dataView.options") }}).
 			PopoverMenuButton(v.optionsMenu)
 	})
 }
@@ -277,7 +279,7 @@ func (v *tableView) renderBody() {
 	app := v.app
 	loadNotice(app, v.loader, v.rev, "dataView.partly", "table")
 	ui.Show(func() bool { v.rev.Get(); return v.opened.table.openQuoteRow >= 0 }, func() {
-		noteLine(app, func() string {
+		editorui.NoteLine(app, func() string {
 			v.rev.Get()
 			return fill(tr("dataView.openQuote"), "row", itoa(v.opened.table.openQuoteRow-v.first()+1))
 		})
@@ -290,7 +292,7 @@ func (v *tableView) renderBody() {
 		tb := v.opened.table
 		if tb.columns == 0 {
 			v.grid = nil
-			placeholderLine(app, func() string { return tr("dataView.empty") })
+			editorui.PlaceholderLine(app, func() string { return tr("dataView.empty") })
 			return
 		}
 		v.renderGrid(tb)

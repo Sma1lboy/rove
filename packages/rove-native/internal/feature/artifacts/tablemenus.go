@@ -6,6 +6,9 @@ import (
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+
+	"rove-native/internal/editorui"
+	"rove-native/internal/kit"
 )
 
 func (v *tableView) columnMenu(m *ui.Menu, col int) {
@@ -72,7 +75,7 @@ func (v *tableView) renderFilters() {
 
 func (v *tableView) renderFilter(idx int) {
 	app := v.app
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	f := v.settings.filters.Peek()[idx]
 	name := ""
 	if names := v.columns(v.opened.table).names; f.Column < len(names) {
@@ -104,18 +107,18 @@ func (v *tableView) renderFilter(idx int) {
 				Placeholder(func() string { return tr("dataView.value") }).
 				Label(func() string { return fill(tr("dataView.filterValue"), "column", name) }).
 				Key("table-filter-value:" + strconv.Itoa(idx))
-			input.Style(inputStyle(app, sz)...)
+			input.Style(editorui.InputStyle(app, sz)...)
 			input.Style(s.Grow(1), s.MinWidth(0), s.Height(28), s.Padding(4, 12))
 			input.OnChange(func() { put(func(f *tableFilter) { f.Value = value.Peek() }) })
 			if f.Value == "" {
 				input.AutoFocus()
 			}
 		}
-		iconButton(app, "close", "dataView.removeFilter", "table-filter-remove:"+strconv.Itoa(idx), func() {
+		kit.IconButton(app, kit.IconButtonProps{Key: "table-filter-remove:" + strconv.Itoa(idx), Icon: "close", IconSize: 14, Label: func() string { return tr("dataView.removeFilter") }, OnClick: func() {
 			next := slices.Clone(v.settings.filters.Peek())
 			if idx < len(next) {
 				v.settings.filters.Set(slices.Delete(next, idx, idx+1))
 			}
-		})
+		}})
 	})
 }

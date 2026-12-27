@@ -79,23 +79,6 @@ func relativeWords(n int, unit, zhUnit string) string {
 	return "in " + count + " " + unit
 }
 
-// grouped is Number.toLocaleString for en and zh: thousands separators and at
-// most three decimals.
-func grouped(v float64) string {
-	text := strconv.FormatFloat(math.Abs(v), 'f', 3, 64)
-	whole, frac, _ := strings.Cut(text, ".")
-	for i := len(whole) - 3; i > 0; i -= 3 {
-		whole = whole[:i] + "," + whole[i:]
-	}
-	if frac = strings.TrimRight(frac, "0"); frac != "" {
-		whole += "." + frac
-	}
-	if v < 0 && whole != "0" {
-		return "-" + whole
-	}
-	return whole
-}
-
 // valueText is String(value ?? "").
 func valueText(raw json.RawMessage) string {
 	var v any

@@ -6,6 +6,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"rove-native/internal/kit"
 	"rove-native/internal/theme"
 )
 
@@ -62,7 +63,7 @@ func ansiSpans(p theme.Palette, text string) []ui.Span {
 
 func (v *notebookView) renderText(out nbOutput, at string) {
 	app := v.app
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	all := v.showAll[at]
 	if all == nil {
 		all = ui.NewSignal(false)
@@ -91,9 +92,8 @@ func (v *notebookView) renderText(out nbOutput, at string) {
 				)
 			})
 			if cut {
-				ui.Button(func() string { return fill(tr("notebook.showAll"), "size", sizeText(int64(len(out.text)))) }).
-					Key("notebook-show-all:" + at).OnClick(func() { all.Set(true) }).
-					Style(linkButtonStyle(app, sz)...)
+				kit.Link(app, "notebook-show-all:"+at, func() string { return fill(tr("notebook.showAll"), "size", kit.FileSize(int64(len(out.text)))) },
+					func() { all.Set(true) }, kit.Muted)
 			}
 		})
 	})

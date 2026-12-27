@@ -1,15 +1,15 @@
 package artifacts
 
 import (
-	"errors"
 	"strconv"
 	"strings"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"rove-native/internal/bridge"
+	"rove-native/internal/editorui"
 	"rove-native/internal/icons"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -126,8 +126,8 @@ func (st *notesBarState) cancel() {
 	dropped, had := st.store.draft(st.key, n.ID)
 	st.store.setDraft(st.key, n.ID, nil)
 	st.edit("")
-	if had && st.ctx != nil {
-		st.ctx.ToastAction(tr("artifactNotes.dropped"), tr("artifactNotes.restore"), func() {
+	if had {
+		kit.ToastAction(st.ctx, "", tr("artifactNotes.dropped"), tr("artifactNotes.restore"), func() {
 			if _, typed := st.store.draft(st.key, n.ID); !typed {
 				st.store.setDraft(st.key, n.ID, &dropped)
 			}
@@ -136,23 +136,14 @@ func (st *notesBarState) cancel() {
 	}
 }
 
-func (st *notesBarState) toast(msg string) {
-	if st.ctx != nil {
-		st.ctx.Toast(msg)
-	}
-}
-
 func sendFailure(err error) string {
-	var api *bridge.APIError
-	if errors.As(err, &api) {
-		switch api.Code {
-		case "UNKNOWN_OP":
-			return tr("artifactNotes.oldBridge")
-		case "AWAITING_PERMISSION":
-			return tr("artifactNotes.atMenu")
-		}
+	switch kit.ErrorCode(err) {
+	case "UNKNOWN_OP":
+		return tr("artifactNotes.oldBridge")
+	case "AWAITING_PERMISSION":
+		return tr("artifactNotes.atMenu")
 	}
-	return errorDetail(err)
+	return kit.ErrorText(err)
 }
 
 func (st *notesBarState) send() {
@@ -166,47 +157,44 @@ func (st *notesBarState) send() {
 	}
 	tabID := pickTabID(st.app, st.taskID)
 	if tabID == "" {
-		st.toast(tr("artifactNotes.noSession"))
+		kit.Toast(st.ctx, "", tr("artifactNotes.noSession"))
 		return
 	}
 	message := reviewMessage(st.path, list)
 	notesSending[st.key] = true
 	st.bump()
-	goAsync(func() {
-		var reply struct {
-			Delivered bool   `json:"delivered"`
-			Reason    string `json:"reason"`
-		}
-		err := doRequest(st.app, "tab.send", map[string]any{
-			"taskId": st.taskID,
-			"tabId":  tabID,
-			"prompt": message,
-			"aside":  true,
-		}, &reply)
-		postToUI(st.app, func() {
-			delete(notesSending, st.key)
-			switch {
-			case err != nil:
-				st.toast(sendFailure(err))
-			case !reply.Delivered:
-				st.toast(fill(tr("artifactNotes.notSent"), "reason", reply.Reason))
-			default:
-				st.store.sent(st.key, list)
-				st.load()
-				if len(list) == 1 {
-					st.toast(tr("artifactNotes.sentOne"))
-				} else {
-					st.toast(fill(tr("artifactNotes.sent"), "count", strconv.Itoa(len(list))))
-				}
+	type sendReply struct {
+		Delivered bool   `json:"delivered"`
+		Reason    string `json:"reason"`
+	}
+	kit.Go(st.app, requestTimeout, "tab.send", map[string]any{
+		"taskId": st.taskID,
+		"tabId":  tabID,
+		"prompt": message,
+		"aside":  true,
+	}, func(reply sendReply, err error) {
+		delete(notesSending, st.key)
+		switch {
+		case err != nil:
+			kit.Toast(st.ctx, "", sendFailure(err))
+		case !reply.Delivered:
+			kit.Toast(st.ctx, "", fill(tr("artifactNotes.notSent"), "reason", reply.Reason))
+		default:
+			st.store.sent(st.key, list)
+			st.load()
+			if len(list) == 1 {
+				kit.Toast(st.ctx, "", tr("artifactNotes.sentOne"))
+			} else {
+				kit.Toast(st.ctx, "", fill(tr("artifactNotes.sent"), "count", strconv.Itoa(len(list))))
 			}
-			st.bump()
-		})
+		}
+		st.bump()
 	})
 }
 
 func (st *notesBarState) render() {
 	app := st.app
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	has := func() bool { st.rev.Get(); return len(st.notes()) > 0 }
 	ui.Column().Style(
 		s.Width(s.Fill), s.NoShrink(true), s.MaxHeight(s.Percent(50)),
@@ -229,16 +217,16 @@ func (st *notesBarState) render() {
 						s.TextColor(func() s.Color { return app.Palette.Get().Ink }))
 				})
 			ui.Show(has, func() {
-				ui.Button(func() string {
-					st.rev.Get()
-					if notesSending[st.key] {
-						return tr("artifactNotes.sending")
-					}
-					return tr("artifactNotes.send")
-				}).Key("artifact-notes-send").
-					Disabled(func() bool { st.rev.Get(); return notesSending[st.key] }).
-					OnClick(st.send).
-					Style(buttonStyle(app, 26)...)
+				kit.Button(app, kit.ButtonProps{Key: "artifact-notes-send", Height: 26, OnClick: st.send,
+					Label: func() string {
+						st.rev.Get()
+						if notesSending[st.key] {
+							return tr("artifactNotes.sending")
+						}
+						return tr("artifactNotes.send")
+					},
+					Disabled: func() bool { st.rev.Get(); return notesSending[st.key] },
+				})
 			}, func() {})
 		})
 		ui.Show(st.open.Get, func() {
@@ -249,7 +237,7 @@ func (st *notesBarState) render() {
 
 func (st *notesBarState) renderForm() {
 	app := st.app
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	ui.DynamicOn(func() int { return st.rev.Get() }, func(int) {
 		for _, note := range st.notes() {
 			ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Start), s.Padding(4, 0)).Children(func() {
@@ -262,14 +250,16 @@ func (st *notesBarState) renderForm() {
 					s.FontSize(sz.Meta), s.Grow(1), s.MinWidth(0), s.Wrap(true),
 					s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 				)
-				ui.Button(tr("artifactNotes.edit")).Key("artifact-note-edit:" + note.ID).
-					OnClick(func() { st.edit(note.ID) }).Style(buttonStyle(app, 24)...)
-				ui.Button(tr("artifactNotes.drop")).Key("artifact-note-drop:" + note.ID).
-					OnClick(func() {
+				kit.Button(app, kit.ButtonProps{Key: "artifact-note-edit:" + note.ID, Height: 24,
+					Label:   func() string { return tr("artifactNotes.edit") },
+					OnClick: func() { st.edit(note.ID) }})
+				kit.Button(app, kit.ButtonProps{Key: "artifact-note-drop:" + note.ID, Height: 24,
+					Label: func() string { return tr("artifactNotes.drop") },
+					OnClick: func() {
 						st.store.drop(st.key, note.ID)
 						st.load()
 						st.bump()
-					}).Style(buttonStyle(app, 24)...)
+					}})
 			})
 		}
 	})
@@ -277,7 +267,7 @@ func (st *notesBarState) renderForm() {
 		Placeholder(func() string { return tr("artifactNotes.where") }).
 		Label(func() string { return tr("artifactNotes.where") }).
 		Key("artifact-note-where")
-	where.Style(inputStyle(app, sz)...)
+	where.Style(editorui.InputStyle(app, sz)...)
 	where.OnChange(st.typed)
 	body := ui.TextArea(st.body)
 	body.Lines(2, 6).Placeholder(func() string { return tr("artifactNotes.body") })
@@ -289,31 +279,30 @@ func (st *notesBarState) renderForm() {
 		}
 		return false
 	})
-	body.Style(inputStyle(app, sz)...)
+	body.Style(editorui.InputStyle(app, sz)...)
 	body.OnChange(st.typed)
 	ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center), s.NoShrink(true)).Children(func() {
-		ui.Button(func() string {
-			st.rev.Get()
-			if _, editing := st.edited(); editing {
-				return tr("artifactNotes.save")
-			}
-			return tr("artifactNotes.add")
-		}).Key("artifact-note-save").
-			Disabled(func() bool { return strings.TrimSpace(st.body.Get()) == "" }).
-			OnClick(st.save).
-			Style(buttonStyle(app, 24)...)
+		kit.Button(app, kit.ButtonProps{Key: "artifact-note-save", Height: 24, OnClick: st.save,
+			Label: func() string {
+				st.rev.Get()
+				if _, editing := st.edited(); editing {
+					return tr("artifactNotes.save")
+				}
+				return tr("artifactNotes.add")
+			},
+			Disabled: func() bool { return strings.TrimSpace(st.body.Get()) == "" },
+		})
 		ui.Show(func() bool { st.rev.Get(); _, editing := st.edited(); return editing }, func() {
-			ui.Button(tr("artifactNotes.cancel")).Key("artifact-note-cancel").
-				OnClick(st.cancel).Style(buttonStyle(app, 24)...)
+			kit.Button(app, kit.ButtonProps{Key: "artifact-note-cancel", Height: 24, OnClick: st.cancel,
+				Label: func() string { return tr("artifactNotes.cancel") }})
 		}, func() {})
 		ui.Show(func() bool { st.rev.Get(); return len(st.notes()) > 0 }, func() {
 			ui.Box().Style(s.Grow(1))
-			ui.Button(tr("artifactNotes.clear")).Key("artifact-note-clear").
-				OnClick(func() {
-					st.store.clear(st.key)
-					st.load()
-					st.bump()
-				}).Style(linkButtonStyle(app, sz)...)
+			kit.Link(app, "artifact-note-clear", func() string { return tr("artifactNotes.clear") }, func() {
+				st.store.clear(st.key)
+				st.load()
+				st.bump()
+			}, kit.Muted)
 		}, func() {})
 	})
 }

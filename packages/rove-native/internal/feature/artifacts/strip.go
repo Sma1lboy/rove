@@ -7,7 +7,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"rove-native/internal/icons"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -44,42 +44,26 @@ func markedSpans(text, query string, base, mark s.Color) []ui.Span {
 
 // copyButton writes text() to the clipboard and shows a check for a moment.
 func copyButton(app *state.App, ctx *ui.Context, key, label string, text func() string, withLabel bool) ui.Element {
-	sz := typeScale(app)
 	done := ui.NewSignal(false)
-	hovered := ui.NewSignal(false)
 	name := func() string { return tr(label) }
-	btn := ui.ButtonBase().Key(key).Role(ui.RoleButton).Label(name).Tooltip(name).
-		OnHover(hovered.Set).
-		OnClick(func() {
-			if ctx == nil {
-				return
-			}
-			ctx.WriteClipboard(text())
-			done.Set(true)
-			ctx.After(1500*time.Millisecond, func() { done.Set(false) })
-		}).
-		Style(
-			s.Height(24), s.Gap(4), s.Padding(0, 6), s.Radius(6), s.NoShrink(true),
-			s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
-			s.Background(func() s.Color {
-				if hovered.Get() {
-					return app.Palette.Get().Hover
-				}
-				return s.Transparent
-			}),
-		)
-	ink := func() s.Color { return app.Palette.Get().Muted }
-	btn.Children(func() {
-		ui.Show(done.Get, func() {
-			icons.Icon("check").Style(s.Width(14), s.Height(14), s.TextColor(ink))
-		}, func() {
-			icons.Icon("copy").Style(s.Width(14), s.Height(14), s.TextColor(ink))
-		})
-		if withLabel {
-			ui.Text(name).Style(s.FontSize(sz.Meta), s.TextColor(ink))
+	icon := func() string {
+		if done.Get() {
+			return "check"
 		}
-	})
-	return btn
+		return "copy"
+	}
+	press := func() {
+		if ctx == nil {
+			return
+		}
+		ctx.WriteClipboard(text())
+		done.Set(true)
+		ctx.After(1500*time.Millisecond, func() { done.Set(false) })
+	}
+	if withLabel {
+		return kit.Button(app, kit.ButtonProps{Key: key, Label: name, IconName: icon, Tone: kit.Quiet, Height: 24, OnClick: press})
+	}
+	return kit.IconButton(app, kit.IconButtonProps{Key: key, Label: name, IconName: icon, Size: 24, IconSize: 14, OnClick: press})
 }
 
 type stripProps struct {
@@ -91,7 +75,7 @@ type stripProps struct {
 }
 
 func valueStrip(app *state.App, ctx *ui.Context, p stripProps) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	ui.Column().Label(p.label).Style(
 		s.Width(s.Fill), s.NoShrink(true), s.MaxHeight(s.Percent(40)),
 		s.BorderWidth(1, 0, 0, 0),
@@ -106,7 +90,7 @@ func valueStrip(app *state.App, ctx *ui.Context, p stripProps) {
 			if p.copyPath {
 				copyButton(app, ctx, "value-strip-copy-path", "dataView.copyPath", func() string { return p.label }, false)
 			}
-			iconButton(app, "close", "dataView.close", "value-strip-close", p.close)
+			kit.CloseButton(app, "value-strip-close", p.close)
 		})
 		if p.body != nil {
 			body := *p.body

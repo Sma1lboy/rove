@@ -1,7 +1,9 @@
 package spaces
 
 import (
+	"encoding/json"
 	"fmt"
+	"slices"
 	"strconv"
 	"time"
 
@@ -10,7 +12,9 @@ import (
 
 	"rove-native/internal/editorui"
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
+	"rove-native/internal/theme"
 )
 
 type goBack struct {
@@ -86,36 +90,33 @@ func (st *versionsState) load() {
 	seq, app, space := st.seq, st.m.app, st.space
 	st.failed = ""
 	st.bump()
-	go func() {
-		var reply struct {
-			Versions []SpaceVersion `json:"versions"`
+	type versionsReply struct {
+		Versions []SpaceVersion `json:"versions"`
+	}
+	kit.Go(app, callTimeout, "space.versions", map[string]any{"space": space}, func(reply versionsReply, err error) {
+		if seq != st.seq {
+			return
 		}
-		err := callSpace(app, "space.versions", map[string]any{"space": space}, &reply)
-		app.Post(func() {
-			if seq != st.seq {
-				return
-			}
-			if err != nil {
-				st.failed = errText(err)
-			} else {
-				st.list, st.read = reply.Versions, true
-			}
-			st.bump()
-		})
-	}()
+		if err != nil {
+			st.failed = kit.ErrorText(err)
+		} else {
+			st.list, st.read = reply.Versions, true
+		}
+		st.bump()
+	})
 }
 
 func versionsError(err error) string {
-	switch errCode(err) {
+	switch kit.ErrorCode(err) {
 	case "SPACE_LINK_OPEN":
 		return trPeek("spaces.versions.linkOpen")
 	case "SPACE_NO_VERSION":
 		return trPeek("spaces.versions.lost")
 	}
-	return errText(err)
+	return kit.ErrorText(err)
 }
 
-func (st *versionsState) restore(g *goBack, toast func(string)) {
+func (st *versionsState) restore(g *goBack, ctx *ui.Context) {
 	if g.busy {
 		return
 	}
@@ -127,29 +128,26 @@ func (st *versionsState) restore(g *goBack, toast func(string)) {
 	st.bump()
 	app := st.m.app
 	args := map[string]any{"space": st.space, "version": g.version, "data": way == "both" && g.rev}
-	go func() {
-		err := callSpace(app, "space.restore", args, nil)
-		app.Post(func() {
-			g.busy = false
-			if err != nil {
-				g.err = versionsError(err)
-			} else {
-				key := "spaces.versions.went"
-				if g.newest {
-					key = "spaces.versions.wentData"
-				}
-				toast(fill(trPeek(key), "n", strconv.Itoa(g.version)))
-				if st.picked == g {
-					st.picked = nil
-				}
-				st.load()
+	kit.Go(app, callTimeout, "space.restore", args, func(_ json.RawMessage, err error) {
+		g.busy = false
+		if err != nil {
+			g.err = versionsError(err)
+		} else {
+			key := "spaces.versions.went"
+			if g.newest {
+				key = "spaces.versions.wentData"
 			}
-			st.bump()
-		})
-	}()
+			kit.Toast(ctx, "", fill(trPeek(key), "n", strconv.Itoa(g.version)))
+			if st.picked == g {
+				st.picked = nil
+			}
+			st.load()
+		}
+		st.bump()
+	})
 }
 
-func (st *versionsState) clear(toast func(string)) {
+func (st *versionsState) clear(ctx *ui.Context) {
 	if st.busy {
 		return
 	}
@@ -160,31 +158,28 @@ func (st *versionsState) clear(toast func(string)) {
 	st.busy, st.err = true, ""
 	st.bump()
 	app, space := st.m.app, st.space
-	go func() {
-		err := callSpace(app, "space.clearShared", map[string]any{"space": space, "to": to}, nil)
-		app.Post(func() {
-			st.busy, st.asking = false, false
-			switch {
-			case err == nil:
-				toast(trPeek("spaces.versions.cleared"))
-			case errCode(err) == "SPACE_NO_COPY":
-				st.noCopy = true
-			default:
-				st.err = versionsError(err)
-			}
-			st.bump()
-		})
-	}()
+	kit.Go(app, callTimeout, "space.clearShared", map[string]any{"space": space, "to": to}, func(_ json.RawMessage, err error) {
+		st.busy, st.asking = false, false
+		switch {
+		case err == nil:
+			kit.Toast(ctx, "", trPeek("spaces.versions.cleared"))
+		case kit.ErrorCode(err) == "SPACE_NO_COPY":
+			st.noCopy = true
+		default:
+			st.err = versionsError(err)
+		}
+		st.bump()
+	})
 }
 
 func versionsDialog(app *state.App, m *Model, ctx *ui.Context) {
-	sz := editorui.TypeScale(app)
+	sz := kit.Type(app)
 	ui.Dialog(m.versionsOpen, func(panel ui.Element) {
 		st := m.versions
 		if st == nil {
 			return
 		}
-		panel.Style(s.Width(520), s.MaxWidth(s.Percent(92)), s.MaxHeight(s.Percent(86)), s.Padding(16), s.Gap(10))
+		panel.Style(kit.Panel(app, 520), s.MaxHeight(s.Percent(86)))
 		ui.Text(func() string { return tr("spaces.versions.name") }).Style(
 			s.FontSize(sz.Title), s.FontWeight(s.Bold),
 			s.TextColor(func() s.Color { return app.Palette.Get().Ink }))
@@ -209,7 +204,7 @@ func versionsDialog(app *state.App, m *Model, ctx *ui.Context) {
 }
 
 func versionList(app *state.App, ctx *ui.Context, st *versionsState, info SpaceInfo) {
-	sz := editorui.TypeScale(app)
+	sz := kit.Type(app)
 	ink := s.TextColor(func() s.Color { return app.Palette.Get().Ink })
 	subtle := s.TextColor(func() s.Color { return app.Palette.Get().Subtle })
 	switch {
@@ -257,14 +252,14 @@ func versionList(app *state.App, ctx *ui.Context, st *versionsState, info SpaceI
 				if newest {
 					label = "spaces.versions.data"
 				}
-				ui.Button(func() string { return tr(label) }).Key("space-version-back-" + n).OnClick(func() {
+				kit.Link(app, "space-version-back-"+n, func() string { return tr(label) }, func() {
 					if open {
 						st.picked = nil
 					} else {
 						st.picked = &goBack{version: v.Version, newest: newest, rev: v.Rev != nil, back: ui.NewSignal(0)}
 					}
 					st.bump()
-				}).Style(editorui.LinkButtonStyle(app, sz)...)
+				}, kit.Muted)
 			}
 		})
 		if open {
@@ -274,7 +269,7 @@ func versionList(app *state.App, ctx *ui.Context, st *versionsState, info SpaceI
 }
 
 func goBackView(app *state.App, ctx *ui.Context, st *versionsState, g *goBack) {
-	sz := editorui.TypeScale(app)
+	sz := kit.Type(app)
 	muted := s.TextColor(func() s.Color { return app.Palette.Get().Muted })
 	ui.Column().Style(
 		s.Width(s.Fill), s.Padding(12, 16), s.Gap(8), s.Radius(12),
@@ -282,8 +277,19 @@ func goBackView(app *state.App, ctx *ui.Context, st *versionsState, g *goBack) {
 		s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
 	).Children(func() {
 		if len(g.ways()) > 1 {
-			ui.Segmented(g.back, trPeek("spaces.versions.page"), trPeek("spaces.versions.both")).
-				Disabled(g.busy).Label(func() string { return tr("spaces.versions.what") })
+			ui.Dynamic(func() {
+				el := kit.Segmented(app, "space-version-what", g.way(), []kit.Pick{
+					{Value: "page", Label: func() string { return tr("spaces.versions.page") }},
+					{Value: "both", Label: func() string { return tr("spaces.versions.both") }},
+				}, func(way string) {
+					if !g.busy {
+						g.back.Set(slices.Index(g.ways(), way))
+					}
+				}).Disabled(g.busy).Label(func() string { return tr("spaces.versions.what") })
+				if g.busy {
+					el.Style(s.Opacity(0.5))
+				}
+			})
 		}
 		ui.Text(func() string {
 			switch {
@@ -299,24 +305,27 @@ func goBackView(app *state.App, ctx *ui.Context, st *versionsState, g *goBack) {
 				s.TextColor(func() s.Color { return editorui.ErrorInk(app) }))
 		}
 		ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Justify(s.End), s.Wrap(true)).Children(func() {
-			ui.Button(func() string { return tr("spaces.cancel") }).Key("space-version-cancel").Disabled(g.busy).
-				OnClick(func() {
+			kit.Button(app, kit.ButtonProps{Key: "space-version-cancel", Height: 26,
+				Label:    func() string { return tr("spaces.cancel") },
+				Disabled: func() bool { return g.busy },
+				OnClick: func() {
 					st.picked = nil
 					st.bump()
-				}).Style(editorui.ButtonStyle(app, 26)...)
+				}})
 			key := "spaces.versions.backTo"
 			if g.newest {
 				key = "spaces.versions.dataTo"
 			}
-			ui.Button(func() string { return fill(tr(key), "n", strconv.Itoa(g.version)) }).
-				Key("space-version-go").Disabled(g.busy).
-				OnClick(func() { st.restore(g, ctx.Toast) }).Style(editorui.PrimaryButtonStyle(app, 26)...)
+			kit.Button(app, kit.ButtonProps{Key: "space-version-go", Height: 26, Tone: kit.Primary,
+				Label:    func() string { return fill(tr(key), "n", strconv.Itoa(g.version)) },
+				Disabled: func() bool { return g.busy },
+				OnClick:  func() { st.restore(g, ctx) }})
 		})
 	})
 }
 
 func sharedData(app *state.App, ctx *ui.Context, st *versionsState) {
-	sz := editorui.TypeScale(app)
+	sz := kit.Type(app)
 	muted := s.TextColor(func() s.Color { return app.Palette.Get().Muted })
 	note, action, body := "spaces.versions.shared", "spaces.versions.clear", "spaces.versions.clearBody"
 	if st.noCopy {
@@ -327,10 +336,10 @@ func sharedData(app *state.App, ctx *ui.Context, st *versionsState) {
 		s.BorderWidth(1, 0, 0, 0), s.BorderColor(func() s.Color { return app.Palette.Get().LineFaint }),
 	).Children(func() {
 		ui.Text(func() string { return tr(note) }).Style(s.FontSize(sz.Meta), s.Wrap(true), muted)
-		ui.Button(func() string { return tr(action) }).Key("space-clear-shared").Disabled(st.busy).OnClick(func() {
+		kit.Link(app, "space-clear-shared", func() string { return tr(action) }, func() {
 			st.err, st.asking = "", !st.asking
 			st.bump()
-		}).Style(editorui.LinkButtonStyle(app, sz)...).Style(s.TextColor(func() s.Color { return editorui.ErrorInk(app) }))
+		}, func(p theme.Palette) s.Color { return p.Error }).Disabled(st.busy)
 		if st.err != "" {
 			ui.Text(st.err).Style(s.FontSize(sz.Meta), s.Wrap(true),
 				s.TextColor(func() s.Color { return editorui.ErrorInk(app) }))
@@ -345,14 +354,17 @@ func sharedData(app *state.App, ctx *ui.Context, st *versionsState) {
 		).Children(func() {
 			ui.Text(func() string { return tr(body) }).Style(s.FontSize(sz.Meta), s.Wrap(true), muted)
 			ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Justify(s.End)).Children(func() {
-				ui.Button(func() string { return tr("spaces.cancel") }).Key("space-clear-cancel").Disabled(st.busy).
-					OnClick(func() {
+				kit.Button(app, kit.ButtonProps{Key: "space-clear-cancel", Height: 30,
+					Label:    func() string { return tr("spaces.cancel") },
+					Disabled: func() bool { return st.busy },
+					OnClick: func() {
 						st.asking = false
 						st.bump()
-					}).Style(editorui.ButtonStyle(app, 30)...)
-				ui.Button(func() string { return tr(action) }).Key("space-clear-confirm").Disabled(st.busy).
-					OnClick(func() { st.clear(ctx.Toast) }).
-					Style(editorui.ButtonStyle(app, 30)...).Style(s.TextColor(func() s.Color { return editorui.ErrorInk(app) }))
+					}})
+				kit.Button(app, kit.ButtonProps{Key: "space-clear-confirm", Height: 30, Tone: kit.DangerQuiet,
+					Label:    func() string { return tr(action) },
+					Disabled: func() bool { return st.busy },
+					OnClick:  func() { st.clear(ctx) }})
 			})
 		})
 	})
