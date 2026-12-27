@@ -51,7 +51,7 @@ func terminalScrollback(prefs state.Prefs) int {
 	if rows <= 0 {
 		rows = 1000
 	}
-	return rows * 64
+	return rows * 2048
 }
 
 func (p *pane) setFont(prefs state.Prefs) {

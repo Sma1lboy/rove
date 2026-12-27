@@ -2,6 +2,7 @@ package terminal
 
 import (
 	"runtime"
+	"strings"
 	"time"
 
 	myterm "github.com/egoist/mygo/plugins/terminal"
@@ -20,7 +21,6 @@ func (p *pane) openTabLive(tab Tab) {
 		Conn:          d,
 		ResizeByConn:  true,
 		NoExitMessage: true,
-		CopyOnSelect:  myterm.CopyOnSelectClipboard,
 		Theme:         terminalTheme(p.palette),
 		Font:          terminalFont(p.app.Prefs.Peek()),
 		Padding:       myterm.Padding{X: -1, Y: -1},
@@ -53,6 +53,13 @@ func (p *pane) openTabLive(tab Tab) {
 		},
 		OnDrop: p.onDrop,
 		OnKey: func(mods ui.Modifiers, key ui.Key) bool {
+			if mods == ui.Ctrl && key == ui.KeyC && a.term != nil {
+				if text := a.term.Selection().Text; strings.TrimSpace(text) != "" {
+					ui.Current().WriteClipboard(text)
+					a.term.ClearSelection()
+					return true
+				}
+			}
 			if h := p.m.keyHandler(); h != nil && h(mods, key) {
 				return true
 			}
