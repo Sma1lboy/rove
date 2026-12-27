@@ -102,6 +102,9 @@ describe("update --model", () => {
   })
 })
 
+const refusedRetry = (err: unknown): readonly string[] =>
+  (err as { data: { nextCommandArgs: readonly string[] } }).data.nextCommandArgs
+
 describe("a model with no engine named (#4319)", () => {
   const codexDefault = () => stubRuntime({ openTab: openedTab, defaultVendor: async () => "codex" })
 
@@ -116,7 +119,7 @@ describe("a model with no engine named (#4319)", () => {
     expect(refused).toMatchObject({ code: "BAD_MODEL", data: { engine: "codex" } })
     expect(client.requests).toEqual([])
 
-    const [api, verb, ...retry] = refused.data.nextCommandArgs as string[]
+    const [api, verb, ...retry] = refusedRetry(refused)
     expect([api, verb]).toEqual(["api", "add"])
     const again = createClient()
     const runtime = { ...codexDefault(), deliverPrompt: recordingDelivery().deliver }
@@ -134,7 +137,7 @@ describe("a model with no engine named (#4319)", () => {
       client,
       runtime: stubRuntime({ openTab: openedTab }),
     }).catch((err) => err)
-    expect(refused.data.nextCommandArgs).toContain("--command=codex")
+    expect(refusedRetry(refused)).toContain("--command=codex")
     expect(client.requests).toEqual([])
   })
 
