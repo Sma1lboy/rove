@@ -19,6 +19,7 @@ import { openBrowserImportWizard } from "./browser-import-wizard.tsx"
 import type { ProxyFrameState } from "./browser-proxy-frame.ts"
 import { hasDesktopBrowser } from "./desktop-browser.ts"
 import { approveProxyPort } from "./preview/approved-ports.ts"
+import type { PortHome } from "./preview/port-home.ts"
 
 export function actionLabel(action: string): string {
   const key = action.toLowerCase()
@@ -81,24 +82,33 @@ export function BrowserProgressBar({ loading }: { loading: boolean }) {
 }
 
 export function ProxyErrorCard({
-  proxy: { code, host, error },
+  proxy: { code, host, error, kind },
+  machine,
   onRetry,
 }: {
+  machine: string
   proxy: Extract<ProxyFrameState, { status: "error" }>
   onRetry: () => void
 }) {
   return (
     <div className={BROWSER_ERROR_CARD}>
       <p>
-        {code === "PORT_BLOCKED"
-          ? t("browser.proxyBlocked", { host })
-          : code === "SW_UNAVAILABLE"
-            ? t("browser.proxyNeedsSw", { host })
-            : code === "PREVIEW_ADDRESS"
-              ? t("browser.previewAddress", { host })
-              : t("browser.proxyFailed", { host, error })}
+        {code === "PORT_UNSUPPORTED"
+          ? t(kind === "relay" ? "browser.farRelay" : kind === "behind" ? "browser.farBehind" : "browser.farSandbox", {
+              host,
+              machine,
+            })
+          : code === "MACHINE_UNREACHABLE"
+            ? t("browser.farAway", { host, machine })
+            : code === "PORT_BLOCKED"
+              ? t("browser.proxyBlocked", { host })
+              : code === "SW_UNAVAILABLE"
+                ? t("browser.proxyNeedsSw", { host })
+                : code === "PREVIEW_ADDRESS"
+                  ? t("browser.previewAddress", { host })
+                  : t("browser.proxyFailed", { host, error })}
       </p>
-      {code !== "PORT_BLOCKED" && code !== "SW_UNAVAILABLE" && (
+      {code !== "PORT_UNSUPPORTED" && code !== "PORT_BLOCKED" && code !== "SW_UNAVAILABLE" && (
         <Button tone="primary" onClick={onRetry}>
           {t("browser.proxyRetry")}
         </Button>
@@ -145,6 +155,7 @@ export function BlankTab(props: {
   taskId: string
   active: boolean
   hostKey?: string
+  home?: PortHome
   onOpen: (url: string) => void
 }) {
   const ports = usePagePorts(props.model, props.taskId, props.active)
@@ -159,7 +170,7 @@ export function BlankTab(props: {
               className={rowClass({ size: "file" })}
               title={p.url}
               onClick={() => {
-                approveProxyPort(p.port, props.hostKey)
+                approveProxyPort(p.port, props.hostKey, props.home?.machine)
                 props.onOpen(p.url)
               }}
             >

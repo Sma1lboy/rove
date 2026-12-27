@@ -96,7 +96,9 @@ export class RowStatusFeed {
     fields: ViewingFields,
     alias = taskId === null ? undefined : this.far?.machineOf(taskId),
   ): void {
-    const extra = taskId !== null ? { ...(tabId ? { tabId } : {}), ...fields } : {}
+    const { nativeBrowser: _, ...seen } = fields
+    const shown = alias === undefined ? fields : { ...seen, local: false }
+    const extra = taskId !== null ? { ...(tabId ? { tabId } : {}), ...shown } : {}
     this.send(alias, "ui.viewing", { viewer, taskId, ...extra })
   }
 

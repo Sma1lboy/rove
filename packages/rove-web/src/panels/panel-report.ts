@@ -1,5 +1,6 @@
 import type { BridgeClient } from "../bridge.ts"
 import { desktopBrowser, hasDesktopBrowser, setNativeTabTitle } from "../browser/desktop-browser.ts"
+import { portHome } from "../browser/preview/port-home.ts"
 import type { AppModel } from "../model.ts"
 import { isNarrow, onNarrowChange } from "../shell/layout.ts"
 import { newSession, page } from "../ui.ts"
@@ -19,10 +20,16 @@ export function watchPanel(model: AppModel, client: BridgeClient): void {
     ...panelFields({ narrow: isNarrow(), panelOpen: panelShown(model.selection.get().taskId) }),
     ...(hasDesktopBrowser() ? { nativeBrowser: true } : {}),
   })
-  const syncContext = () => setActiveBrowserContext(model.selection.get().taskId, client.conn.get().hello?.host)
+  const syncContext = () => {
+    const { taskId } = model.selection.get()
+    const row = [...(model.tasks.get()?.tasks ?? []), ...model.remote.get()].find((task) => task.id === taskId)
+    setActiveBrowserContext(taskId, client.conn.get().hello?.host, portHome(row)?.machine)
+  }
   syncContext()
   model.selection.subscribe(syncContext)
   client.conn.subscribe(syncContext)
+  model.tasks.subscribe(syncContext)
+  model.remote.subscribe(syncContext)
   const report = () => model.reportViewing()
   panelOpen.subscribe(report)
   onPanelsChange(report)

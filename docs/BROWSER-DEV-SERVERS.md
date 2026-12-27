@@ -16,6 +16,17 @@ Over Rove's relay these pages open too, each at an address of its own; with a re
 - A page that asks another local port by its full address, such as `http://localhost:3000`, can't reach it when Rove is open at an `https://` address: Safari blocks the request and Chrome asks for permission first. Have the front end's dev server forward those requests to the back end.
 - Over the relay, a request body or WebSocket frame is capped at 512 KB.
 
+## Pages on another computer
+
+`localhost` in the Browser panel is the computer the session's files are on. For a session on [another computer](MACHINES.md), or one whose [agent is here and files are there](MACHINES-WORKSPACE.md), the panel opens that computer's port and shows its name beside the address. You don't choose it. `rove api panel-show --view browser --url http://localhost:5173` run by a session over there opens the page here, in that session's panel only.
+
+- **How it travels:** each connection goes through the SSH connection Rove already has to that computer (`ssh -W`), to `127.0.0.1` or `::1` there and nowhere else. The other computer opens no network port and needs no newer Rove. From a phone over the relay it goes phone, your computer, other computer.
+- **Kept apart:** the same port on two computers has two addresses, so cookies, storage and the confirmation for a port are not shared. With your own preview names, the other computer's page is at `preview-5173-<code>.example.com`.
+- **When it stops answering:** the panel says which computer it is and whether it is not connected, nothing listens on the port, or its SSH refuses to forward ports (`AllowTcpForwarding no`). It checks again every two seconds and opens the page when it can. If the page was already open, it stays under a note.
+- **Not yet:** computers [paired through the relay](MACHINES-RELAY.md) and E2B sandboxes; the panel says so. `https://localhost` pages there don't open either.
+- **Rove Desktop** shows these pages in a web frame, without its own browser's tools. `rove api web` there still opens the `localhost` of the computer Rove Desktop runs on.
+- **From a Windows computer** to another one, every connection signs in over SSH again, so pages with many files open slowly. This direction is not tested.
+
 ## Where a preview runs
 
 Where Rove can, it opens each preview at an address of its own, apart from Rove and from other previews.

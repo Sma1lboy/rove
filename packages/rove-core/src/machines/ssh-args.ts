@@ -47,7 +47,7 @@ export function localPtySocketPath(alias: string, home = homeDir(), config?: Tra
 
 export function sweepDeadSockets(dir: string): void {
   for (const name of readdirSync(dir)) {
-    const pid = Number.parseInt(/^[dp]\.(?:[^.]+\.)?([0-9a-z]+)\.sock$/.exec(name)?.[1] ?? "", 36)
+    const pid = Number.parseInt(/^[dpf]\.(?:[^.]+\.)?([0-9a-z]+)\.sock$/.exec(name)?.[1] ?? "", 36)
     if (pid && !isProcessAlive(pid)) rmSync(join(dir, name), { force: true })
   }
 }

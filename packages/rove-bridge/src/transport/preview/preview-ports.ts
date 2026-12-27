@@ -11,6 +11,7 @@ export const PREVIEW_PORT_RANGE: PortRange = { first: 27_800, last: 28_799 }
 
 type Pair = readonly [listen: number, dev: number]
 
+const isPlace = (n: unknown): n is number => Number.isSafeInteger(n) && (n as number) > 0
 const isPort = (n: unknown): n is number => typeof n === "number" && Number.isInteger(n) && n > 0 && n <= 65_535
 
 export class PreviewPorts {
@@ -48,7 +49,7 @@ export class PreviewPorts {
     try {
       const raw: unknown = JSON.parse(readFileSync(this.path, "utf8"))
       if (Array.isArray(raw))
-        this.pairs = raw.filter((p): p is Pair => Array.isArray(p) && p.length === 2 && p.every(isPort))
+        this.pairs = raw.filter((p): p is Pair => Array.isArray(p) && p.length === 2 && isPort(p[0]) && isPlace(p[1]))
     } catch {}
   }
 }

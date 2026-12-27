@@ -74,7 +74,7 @@ export async function startBridge(home: Home, port?: number, relay?: string, hos
   port ??= await freePort()
   const far = process.env.ROVE_WALK_BRIDGE
   const [cmd, args] = far
-    ? ["bash", [far, String(port)]]
+    ? ["bash", [far, String(port), ...(relay ? ["--preset", "relay", "--relay-server", relay] : []), ...flags]]
     : ["bun", ["--conditions=browser", join(home.roveDir, "src/cli/rove.ts"), "--web", "--port", String(port), "--no-qr", ...(relay ? ["--preset", "relay", "--relay-server", relay] : []), ...(host ? ["--host", host] : []), ...flags]]
   const proc = spawn(cmd as string, args as string[], {
     cwd: home.root,

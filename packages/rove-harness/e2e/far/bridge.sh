@@ -1,6 +1,7 @@
 #!/bin/bash
 set -e
 port=$1
+shift
 root=$(dirname "$HOME")
 echo "$HOME" > /srv/ctl/home
 there=/srv/hub$root
@@ -21,4 +22,6 @@ export PATH=/srv/hubbin:$PATH ROVE_MACHINE_TRANSPORT=stdio
 exec /srv/nsx --mount=/proc/$hub/ns/mnt --uts=/proc/$hub/ns/uts env -C "$root" bash -c '
 rove machine add dev@deck --alias deck --yes >&2
 rove machine list >&2
-exec rove --web --port '"$port"' --no-qr'
+port=$1
+shift
+exec rove --web --port "$port" --no-qr "$@"' bash "$port" "$@"

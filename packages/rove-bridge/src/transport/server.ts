@@ -155,7 +155,7 @@ async function handleFetch(
       return new Response("unauthorized\n", { status: 401 })
     }
   }
-  const previewed = localProxy.previews.portOfHost(req.headers.get("host"))
+  const previewed = localProxy.previews.placeOfHost(req.headers.get("host"))
   if (previewed !== null) {
     return localProxy.previews.answer(req, server, previewed, `https://${req.headers.get("host")?.toLowerCase()}`)
   }
@@ -178,6 +178,8 @@ async function handleFetch(
   if (proxied instanceof Response) return proxied
   if (proxied !== null) {
     if (upgrade) {
+      const refused = localProxy.refusesSocket(proxied.place)
+      if (refused) return refused
       const up = localProxy.prepareWebSocket(req, proxied, { relayed })
       if (server.upgrade(req, { data: up.data, headers: up.headers })) return undefined
       return new Response("proxy websocket upgrade failed\n", { status: 400 })

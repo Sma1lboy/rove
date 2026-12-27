@@ -121,8 +121,8 @@ export class LocalCookieJar {
     this.load()
   }
 
-  private key(credential: string, port: number): string {
-    return `${credential}\0${port}`
+  private key(credential: string, place: number): string {
+    return `${credential}\0${place}`
   }
 
   private load(): void {
@@ -165,9 +165,9 @@ export class LocalCookieJar {
     } catch {}
   }
 
-  store(credential: string, port: number, setCookies: readonly string[], requestPath: string, now = this.now()): void {
+  store(credential: string, place: number, setCookies: readonly string[], requestPath: string, now = this.now()): void {
     if (setCookies.length === 0) return
-    const k = this.key(credential, port)
+    const k = this.key(credential, place)
     let jar = this.buckets.get(k)
     if (!jar) {
       jar = new Map()
@@ -199,23 +199,23 @@ export class LocalCookieJar {
     return `${this.now().toString(36)}-${this.changes}`
   }
 
-  storeFromPage(credential: string, port: number, written: string, requestPath: string): void {
+  storeFromPage(credential: string, place: number, written: string, requestPath: string): void {
     if (/\p{Cc}/u.test(written)) return
     const cookie = Buffer.from(written, "utf8").toString("latin1")
     const parsed = parseSetCookie(cookie, requestPath, this.now())
     if (!parsed) return
-    const held = this.buckets.get(this.key(credential, port))?.values() ?? []
+    const held = this.buckets.get(this.key(credential, place))?.values() ?? []
     if ([...held].some((c) => c.httpOnly && c.name === parsed.name)) return
-    this.store(credential, port, [cookie.replace(/;\s*httponly\s*(?=;|$)/gi, "")], requestPath)
+    this.store(credential, place, [cookie.replace(/;\s*httponly\s*(?=;|$)/gi, "")], requestPath)
   }
 
-  pageCookies(credential: string, port: number, requestPath: string): string {
-    const shown = this.matching(credential, port, requestPath, this.now()).filter((c) => !c.httpOnly)
+  pageCookies(credential: string, place: number, requestPath: string): string {
+    const shown = this.matching(credential, place, requestPath, this.now()).filter((c) => !c.httpOnly)
     return Buffer.from(shown.map((c) => `${c.name}=${c.value}`).join("; "), "latin1").toString("utf8")
   }
 
-  private matching(credential: string, port: number, requestPath: string, now: number): StoredCookie[] {
-    const k = this.key(credential, port)
+  private matching(credential: string, place: number, requestPath: string, now: number): StoredCookie[] {
+    const k = this.key(credential, place)
     const jar = this.buckets.get(k)
     if (!jar) return []
     const matched: StoredCookie[] = []
@@ -235,13 +235,13 @@ export class LocalCookieJar {
 
   headerFor(
     credential: string,
-    port: number,
+    place: number,
     requestPath: string,
     clientCookieHeader?: string | null,
     now = this.now(),
   ): string | null {
     const merged = new Map<string, string>()
-    const matched = this.matching(credential, port, requestPath, now)
+    const matched = this.matching(credential, place, requestPath, now)
     const httpOnlyNames = new Set<string>()
     for (const c of matched) {
       if (!merged.has(c.name)) {

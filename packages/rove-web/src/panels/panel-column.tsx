@@ -14,6 +14,7 @@ import {
   tabsInStableFrameOrder,
 } from "../browser/browser-tabs.ts"
 import { docOf } from "../browser/browser-url.ts"
+import { portHome } from "../browser/preview/port-home.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import { todoCount } from "../kanban/task-todos.ts"
 import type { AppModel } from "../model.ts"
@@ -169,7 +170,7 @@ function TabView({ task, ...props }: ComponentProps<typeof BrowserView> & { task
   const url = browserUrl(props.tab)
   const { jump } = props.tab
   const name = docOf(url)
-  if (name === null) return <BrowserView {...props} />
+  if (name === null) return <BrowserView {...props} home={portHome(task)} />
   return (
     <DocView
       key={name}

@@ -72,6 +72,25 @@ describe("the bridge's copy of row.status", () => {
     ])
   })
 
+  test("another computer hears of the page as one that is not at it", async () => {
+    const daemon = new FakeDaemon()
+    const told: unknown[] = []
+    const feed = new RowStatusFeed(daemon, {
+      machineOf: (taskId) => (taskId === "T-far" ? "deck" : undefined),
+      tabStatus: () => undefined,
+      request: async (alias, name, payload) => void told.push([alias, name, payload]),
+      onOnline: () => () => {},
+    })
+    const fields = { surface: "web", local: true, panel: true, nativeBrowser: true, localProxy: true } as const
+    feed.setViewing("v", "T-far", "tab-1", fields)
+    const { nativeBrowser: _, ...seen } = fields
+    expect(told).toEqual([
+      ["deck", "ui.viewing", { viewer: "v", taskId: "T-far", tabId: "tab-1", ...seen, local: false }],
+    ])
+    feed.setViewing("v", "T-here", "tab-1", fields)
+    expect(daemon.reports("ui.viewing").at(-1)).toMatchObject({ taskId: "T-here", local: true, nativeBrowser: true })
+  })
+
   test("Enter into a tab that is asking answers it; any other keystroke does not", async () => {
     const daemon = new FakeDaemon()
     daemon.list = { tasks: { T1: status("needs-input"), T2: status("running") }, rev: 1 }

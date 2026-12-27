@@ -82,6 +82,7 @@ export const OPS = [
   "pairing.decide",
   "browser.proxyGrant",
   "browser.previewProof",
+  "browser.portState",
   "media.open",
   "guest.share",
   "guest.stop",

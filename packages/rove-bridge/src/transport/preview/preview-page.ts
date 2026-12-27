@@ -90,11 +90,11 @@ const localLinks = (port: number): RegExp =>
 
 const ROOTED_LINK = /(\s(?:src|href|action|formaction|poster)\s*=\s*["']?)(?=\/(?!\/))/gi
 
-export function previewHtml(html: string, site: PreviewSite, port: number, relayed: boolean): string {
+export function previewHtml(html: string, site: PreviewSite, port: number, relayed: boolean, far = false): string {
   const text = html.replace(POLICY_META, "").replace(localLinks(port), `$1${site.own}`)
   return injectHtmlShim(
     text,
-    `${buildLocalProxyShim({ port, relayed })}<script>${pageScript(site, port, relayed)}</script>`,
+    `${buildLocalProxyShim({ port, relayed, far })}<script>${pageScript(site, port, relayed)}</script>`,
   )
 }
 

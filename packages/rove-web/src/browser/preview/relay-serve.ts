@@ -1,6 +1,7 @@
 import type { BridgeClient } from "../../bridge.ts"
 import type { RelayTransport } from "../../relay/relay-transport.ts"
 import { type PathGrant, handleProxyWsOpen, handleSwProxyFetch, requestProxyGrant } from "../local-proxy-client.ts"
+import type { PortHome } from "./port-home.ts"
 
 const RENEW_MS = 10 * 60_000
 const ROVES_OWN =
@@ -24,7 +25,12 @@ export interface ServedPreview {
   readonly stop: () => void
 }
 
-export function servePreview(client: BridgeClient, port: number, transport: RelayTransport): ServedPreview {
+export function servePreview(
+  client: BridgeClient,
+  port: number,
+  transport: RelayTransport,
+  home?: PortHome,
+): ServedPreview {
   const running = new Set<MessagePort>()
   let over = false
   const { port1, port2 } = new MessageChannel()
@@ -32,7 +38,7 @@ export function servePreview(client: BridgeClient, port: number, transport: Rela
   const grantNow = async (): Promise<string> => {
     const refresh = Date.now() - askedAt > RENEW_MS
     if (refresh) askedAt = Date.now()
-    return ((await requestProxyGrant(client, port, true, { refresh })) as PathGrant).grant
+    return ((await requestProxyGrant(client, port, true, { refresh, home })) as PathGrant).grant
   }
   port1.onmessage = async ({ data, ports: [reply] }) => {
     if (!data || typeof data !== "object" || !reply) return

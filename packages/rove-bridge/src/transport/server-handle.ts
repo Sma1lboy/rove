@@ -21,6 +21,7 @@ import { oneOf } from "../ops/args.ts"
 import { switchSettled } from "../ops/bots/bot-engine-switch.ts"
 import { AREA_OPS, servedOp } from "../ops/index.ts"
 import { claimInput } from "../ops/session/input-once.ts"
+import { pagePorts } from "../ops/session/panel.ts"
 import { preferredOfferableEngine } from "../ops/settings/settings-engines.ts"
 import { listBuiltinMods } from "../ops/settings/settings.ts"
 import { optEffort, optModel, taskOpDeps } from "../ops/tasks/tasks-shared.ts"
@@ -331,6 +332,13 @@ async function handleAreaOp(deps: BridgeDeps, ws: ServerWebSocket<Conn>, req: Re
   return result
 }
 
+function placeAsked({ far }: LocalPortProxy, a: Request["args"]): number {
+  const port = optInt(a, "port", 1, 65535)
+  if (port === undefined) throw new BridgeError("BAD_ARGS", "port must be an integer in 1..65535")
+  const taskId = optStr(a, "taskId")
+  return far && taskId !== undefined ? far.placeFor(taskId, port, optStr(a, "machine")) : port
+}
+
 export async function handleRequest(
   deps: BridgeDeps,
   localProxy: LocalPortProxy,
@@ -363,26 +371,29 @@ export async function handleRequest(
         name: await warmComputerName(),
         peer: conn.peer,
         localProxy: true,
+        ...(localProxy.far ? { farPorts: true } : {}),
         inputOnce: true,
         attachments: { resume: true, sha256: true },
         relayPreviews: deps.tokenInQuery === true && localProxy.relayPreviews.offered(),
         ...(deps.relayOrigin ? { relay: deps.relayOrigin() } : {}),
       }
     }
-    case "browser.proxyGrant": {
-      const port = optInt(a, "port", 1, 65535)
-      if (port === undefined) throw new BridgeError("BAD_ARGS", "port must be an integer in 1..65535")
-      return localProxy.openFor(conn.credential, port, {
+    case "browser.proxyGrant":
+      return localProxy.openFor(conn.credential, placeAsked(localProxy, a), {
         origin: conn.pageOrigin,
         own: a.own === true,
         relayed: deps.tokenInQuery === true,
         closed: conn.closed.signal,
       })
-    }
-    case "browser.previewProof": {
-      const port = optInt(a, "port", 1, 65535)
-      if (port === undefined) throw new BridgeError("BAD_ARGS", "port must be an integer in 1..65535")
-      return localProxy.relayPreviews.prove(port, str(a, "nonce"))
+    case "browser.previewProof":
+      return localProxy.relayPreviews.prove(placeAsked(localProxy, a), str(a, "nonce"))
+    case "browser.portState":
+      return localProxy.far?.watch(placeAsked(localProxy, a), optStr(a, "seen"), conn.closed.signal)
+    case "browser.ports": {
+      const taskId = str(a, "taskId")
+      const far = localProxy.far?.pages(taskId)
+      if (!far) return handleAreaOp(deps, ws, req)
+      return { ports: far.reachable ? await pagePorts(deps.api, taskId, far.probe, far.seen) : [] }
     }
     case "media.open": {
       const [taskId, path] = [str(a, "taskId"), str(a, "path")]

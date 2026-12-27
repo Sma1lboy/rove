@@ -54,10 +54,14 @@ export const SIDE_EMPTY =
 export const SIDE_EMPTY_LIST = "flex w-[36ch] max-w-full flex-col text-left text-foreground"
 
 export const BROWSER = "flex min-h-0 flex-1 flex-col gap-2"
-export const BROWSER_BAR = "flex flex-wrap narrow:flex-nowrap items-center gap-0.5 [&_svg]:flex-none"
+const BAR = "flex items-center gap-0.5 [&_svg]:flex-none"
+export const BROWSER_BAR = `${BAR} flex-wrap narrow:flex-nowrap`
+export const BROWSER_BAR_FAR = `${BAR} flex-nowrap [&_input]:min-w-[148px]`
 export const BROWSER_TOOLS =
   "[form+&]:mt-auto flex flex-none items-center justify-between gap-2 border-t-hairline border-border px-2 pt-1 pb-[max(--spacing(1),env(safe-area-inset-bottom))] keyboard:hidden"
 export const BROWSER_URL = `mx-0.5 min-w-[140px] narrow:min-w-0 narrow:min-h-11 narrow:px-3 narrow:text-display flex-1 self-stretch rounded-control ${FIELD_EDGE} bg-secondary px-3 py-1 text-foreground [font-size:var(--fs-meta)] focus:outline-none aria-invalid:text-muted-foreground`
+export const BROWSER_MACHINE =
+  "ml-1 min-w-3 max-w-[16ch] narrow:max-w-[10ch] shrink truncate font-sans text-meta text-muted-foreground"
 export const BROWSER_FRAME =
   "min-w-0 flex-1 rounded-sm border-none bg-card [color-scheme:inherit] transition-opacity duration-150 motion-reduce:transition-none"
 export const ARTIFACT_FRAME =

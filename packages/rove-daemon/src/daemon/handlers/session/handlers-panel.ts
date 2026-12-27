@@ -1,40 +1,16 @@
-import { isAbsolute, join, normalize } from "node:path"
+import { join } from "node:path"
 import { startFileWatchTrigger } from "../../automations/file-watch-trigger.ts"
+import { PANEL_VIEWS, validPath, validUrl } from "../../contracts/panel-target.ts"
 import { logDaemonError } from "../../infra/crash-log.ts"
 import { checkFrame, isLoopbackHost } from "../../infra/frame-check.ts"
 import type { Viewer } from "../../stores/viewers.ts"
 import { objectPayload, optionalString, requireString } from "../handler-validators.ts"
 import type { DaemonRequestHandler } from "../handlers.ts"
 
-export const PANEL_VIEWS = ["browser", "files", "diff"] as const
-
-function validPath(path: string): string {
-  const clean = normalize(path)
-  if (
-    path.includes("\0") ||
-    isAbsolute(path) ||
-    clean === ".." ||
-    clean.startsWith("../") ||
-    path.split(/[\\/]/).includes("..")
-  ) {
-    throw new Error("path must be relative to the task's worktree, without `..`")
-  }
-  return clean
-}
-
-function validUrl(raw: string): URL {
-  let url: URL
-  try {
-    url = new URL(raw)
-  } catch {
-    throw new Error("url must be an http(s) URL")
-  }
-  if (url.protocol !== "http:" && url.protocol !== "https:") throw new Error("url must be an http(s) URL")
-  return url
-}
-
-async function judgeUrl(url: URL, viewers: readonly Viewer[]) {
-  const webViewers = viewers.filter((v) => v.surface === "web")
+async function judgeUrl(url: URL, viewers: readonly Viewer[], elsewhere: boolean) {
+  const webViewers = viewers
+    .filter((v) => v.surface === "web")
+    .map((v) => (elsewhere && isLoopbackHost(url.hostname) ? { ...v, local: false, nativeBrowser: undefined } : v))
   if (!isLoopbackHost(url.hostname)) {
     const nativeViewers = webViewers.filter((v) => v.nativeBrowser === true)
     if (nativeViewers.length > 0) {
@@ -117,7 +93,7 @@ export const PANEL_HANDLERS: readonly DaemonRequestHandler[] = [
         shown: viewers.filter((v) => v.surface === "web" && v.panel).length,
         remembered: all.filter((v) => v.surface === "web").length,
         viewers,
-        ...(url ? { url: await judgeUrl(url, viewers) } : {}),
+        ...(url ? { url: await judgeUrl(url, viewers, task.workspace?.backend === "remote") } : {}),
       }
     },
   },

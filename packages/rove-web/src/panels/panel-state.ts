@@ -51,11 +51,15 @@ const parkedDiffs = createStore<Readonly<Record<string, DiffColumn>>>({})
 
 let activeTaskId: string | null = null
 let activeHostKey: string | undefined
+let activeMachine: string | undefined
 
-export function setActiveBrowserContext(taskId: string | null, hostKey?: string): void {
+export function setActiveBrowserContext(taskId: string | null, hostKey?: string, machine?: string): void {
   activeTaskId = taskId
   activeHostKey = hostKey
+  activeMachine = machine
 }
+
+export const activeSessionIsFar = (): boolean => activeMachine !== undefined
 
 export function useTaskPanel(taskId: string): TaskPanel {
   return useStore(panels)[taskId] ?? FRESH
@@ -247,7 +251,12 @@ export function openActiveBrowser(url: string): boolean {
   if (!activeTaskId) return false
   try {
     const parsed = new URL(url)
-    if (typeof location !== "undefined" && location.origin !== "null" && parsed.origin === location.origin) {
+    if (
+      !activeMachine &&
+      typeof location !== "undefined" &&
+      location.origin !== "null" &&
+      parsed.origin === location.origin
+    ) {
       return false
     }
   } catch {
@@ -255,7 +264,7 @@ export function openActiveBrowser(url: string): boolean {
   }
   const address = localAddress(url) ?? url
   const port = loopbackPort(address)
-  if (port !== null) approveProxyPort(port, activeHostKey)
+  if (port !== null) approveProxyPort(port, activeHostKey, activeMachine)
   openBrowser(activeTaskId, address)
   return true
 }
