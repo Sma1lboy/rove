@@ -302,7 +302,7 @@ func (m *Model) jump(card Card) {
 	m.hide()
 	m.app.Select(card.TaskID)
 	m.app.Page.Set("")
-	if card.TabID != "" && m.reg.SelectTab != nil {
+	if card.TabID != "" {
 		m.reg.SelectTab(m.app, card.TaskID, card.TabID)
 	}
 	if review {

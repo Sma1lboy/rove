@@ -8,7 +8,6 @@ import (
 
 	"rove-native/internal/i18n"
 	"rove-native/internal/kit"
-	"rove-native/internal/landflow"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -99,7 +98,7 @@ func deleteDialog(app *state.App, m *Model) {
 				Key: "worktrees-confirm", Label: label("worktrees.delete.button"), Tone: kit.Danger,
 				Disabled: func() bool { return m.confirm.Get().Busy },
 				OnClick:  func() { m.confirmDelete(app) },
-			}).AutoFocus().OnKey(landflow.HeldEnter)
+			}).AutoFocus()
 		})
 	})
 }

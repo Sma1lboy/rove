@@ -62,7 +62,7 @@ func selectedTab(app *state.App, taskID string) string {
 	activeMu.Lock()
 	reg := activeReg
 	activeMu.Unlock()
-	if reg == nil || reg.CurrentTab == nil {
+	if reg == nil {
 		return ""
 	}
 	return reg.CurrentTab(app, taskID)
@@ -74,7 +74,7 @@ func openTask(app *state.App, taskID, tabID string) {
 	activeMu.Unlock()
 	app.Select(taskID)
 	app.Page.Set("")
-	if tabID != "" && reg != nil && reg.SelectTab != nil {
+	if tabID != "" && reg != nil {
 		reg.SelectTab(app, taskID, tabID)
 	}
 }
