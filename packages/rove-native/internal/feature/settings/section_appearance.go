@@ -218,10 +218,7 @@ func (m *model) fontRow(app *state.App, prefKey, stack, placeholder string, sugg
 func (m *model) termSample(app *state.App) {
 	ui.Dynamic(func() {
 		cur := m.current()
-		family := theme.MonoFont
-		if chosen := cur.str("monoFont", ""); chosen != "" {
-			family = chosen + ", " + family
-		}
+		family := theme.Mono()
 		size := float32(cur.intv("termFontSize", 15))
 		weight := s.Regular
 		switch cur.intv("termFontWeight", 400) {
@@ -276,7 +273,7 @@ func statusMarkSample(app *state.App, m *model) {
 					case mode == "dots":
 					case mode == "engine" && row.mark != "":
 						ui.Text(row.mark).Style(
-							s.Width(16), s.TextAlign(s.Center), s.Font(theme.MonoFont),
+							s.Width(16), s.TextAlign(s.Center), s.Font(theme.Mono),
 							s.FontSize(kit.Type(app).Meta), s.FontWeight(s.Semibold),
 							s.TextColor(func() s.Color { return statusdots.Color(app.Palette.Get(), row.look) }),
 						)

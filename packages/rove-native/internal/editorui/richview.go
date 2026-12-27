@@ -33,7 +33,7 @@ func Gutter(width float32) float32 {
 func richTheme(app theme.TypeScale) *richtext.Theme {
 	th := &richtext.Theme{
 		Text: DocInk, Caret: DocInk, Selection: DocSelection,
-		CodeFont: theme.MonoFont, CodeBackground: DocInset,
+		CodeFont: theme.Mono(), CodeBackground: DocInset,
 		CodeBlockBackground: DocInset, CodeBlockRadius: 0.4,
 		TableBorder: DocRule, TableHeaderBackground: DocInset, TableSpacing: 0.95,
 		QuoteBar: DocRule, QuoteText: DocQuiet, QuoteBarWidth: 2,

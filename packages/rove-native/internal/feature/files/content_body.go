@@ -130,7 +130,7 @@ func contentDynamic(app *state.App, m *Model, sess *session, c *fileContent) {
 							}
 							return fmt.Sprintf("%s / %s", formatDuration(c.video.Position().Milliseconds()), formatDuration(c.video.Duration().Milliseconds()))
 						}).Style(
-							s.Font(theme.MonoFont), s.FontSize(sz.Mono),
+							s.Font(theme.Mono), s.FontSize(sz.Mono),
 							s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 						)
 					})

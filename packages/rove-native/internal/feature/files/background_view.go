@@ -121,13 +121,13 @@ func backgroundRowView(app *state.App, m *Model, sess *session, id string) {
 					})
 					ui.Row().Style(s.Grow(1), s.MinWidth(s.Percent(45)), s.Gap(6), s.Align(s.Center)).Children(func() {
 						ui.Text(command).Style(
-							s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.MinWidth(0), s.SingleLine(true),
+							s.Font(theme.Mono), s.FontSize(sz.Mono), s.MinWidth(0), s.SingleLine(true),
 							s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 						)
 						disclosure(app, open)
 					})
 					ui.Text(func() string { return backgroundTiming(row(), bg.now.Get()) }).Style(
-						s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.MinWidth(0), s.SingleLine(true),
+						s.Font(theme.Mono), s.FontSize(sz.Mono), s.MinWidth(0), s.SingleLine(true),
 						s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 					)
 				})
@@ -145,7 +145,7 @@ func backgroundLog(app *state.App, bg *backgroundPane, id string) {
 	sz := kit.Type(app)
 	line := func(text func() string, color func(theme.Palette) s.Color) ui.Element {
 		return ui.Text(text).Style(
-			s.Width(s.Fill), s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.LineHeight(theme.BodyLineHeight), s.Wrap(true),
+			s.Width(s.Fill), s.Font(theme.Mono), s.FontSize(sz.Mono), s.LineHeight(theme.BodyLineHeight), s.Wrap(true),
 			s.TextColor(func() s.Color { return color(app.Palette.Get()) }),
 		)
 	}

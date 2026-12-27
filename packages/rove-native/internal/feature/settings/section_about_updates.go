@@ -173,7 +173,7 @@ func updateResultRow(app *state.App, st *updatesState) {
 				}),
 			)
 			ui.Show(func() bool { info := known(); return info != nil && info.HasUpdate }, func() {
-				ui.Text("rove update").Style(s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.TextColor(muted))
+				ui.Text("rove update").Style(s.Font(theme.Mono), s.FontSize(sz.Mono), s.TextColor(muted))
 			}, func() {
 				ui.Show(func() bool { info := known(); return info != nil && info.Source != nil }, func() {
 					ui.Text(st.versions).Style(s.FontSize(sz.Meta), s.Wrap(true), s.TextColor(muted))
@@ -182,7 +182,7 @@ func updateResultRow(app *state.App, st *updatesState) {
 		})
 		ui.Show(func() bool { info := known(); return info != nil && info.Source == nil }, func() {
 			ui.Text(st.versions).Style(
-				s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.SingleLine(true), s.MaxWidth(360), s.TextColor(muted),
+				s.Font(theme.Mono), s.FontSize(sz.Mono), s.SingleLine(true), s.MaxWidth(360), s.TextColor(muted),
 			)
 		}, func() {})
 	})

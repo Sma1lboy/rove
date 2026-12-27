@@ -417,7 +417,7 @@ func addressInput(app *state.App, m *manager, t *tabState, focused *ui.Signal[bo
 	})
 	el.Style(
 		s.Height(28), s.Grow(1), s.MinWidth(0), s.Padding(5, 9, 5, 9), s.Radius(8),
-		s.Font(theme.MonoFont), s.FontSize(kit.Type(app).Mono), s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+		s.Font(theme.Mono), s.FontSize(kit.Type(app).Mono), s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 		s.Background(func() s.Color { return app.Palette.Get().Inset }),
 		s.BorderWidth(1),
 		s.BorderColor(func() s.Color {

@@ -92,7 +92,7 @@ func header(app *state.App, m *Model, sz theme.TypeScale) {
 func versionLine(app *state.App, m *Model, sz theme.TypeScale) {
 	text := func(key string, weight s.Weight, value func() string, color func() s.Color) {
 		ui.Text(value).Key(key).Style(
-			s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.FontWeight(weight), s.TextColor(color),
+			s.Font(theme.Mono), s.FontSize(sz.Mono), s.FontWeight(weight), s.TextColor(color),
 		)
 	}
 	ink := func() s.Color { return app.Palette.Get().Ink }
@@ -171,7 +171,7 @@ func body(app *state.App, m *Model, sz theme.TypeScale) {
 		}
 		if notice != "" {
 			ui.Text(notice).Key("update-notice").Style(
-				s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.Wrap(true),
+				s.Font(theme.Mono), s.FontSize(sz.Mono), s.Wrap(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Accent }),
 			)
 		}
@@ -186,7 +186,7 @@ func body(app *state.App, m *Model, sz theme.TypeScale) {
 		hasUpdate := r.Info != nil && r.Info.HasUpdate
 		if hasUpdate {
 			ui.Text(fill("update.changesHeader", "from", r.Current, "to", r.Info.Latest)).Style(
-				s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.Wrap(true), s.TextColor(muted(app)),
+				s.Font(theme.Mono), s.FontSize(sz.Mono), s.Wrap(true), s.TextColor(muted(app)),
 			)
 		}
 		switch {
@@ -272,13 +272,13 @@ func runBlock(app *state.App, m *Model, sz theme.TypeScale, run *runStatus, rest
 		text = fill("update.failed", "code", codeText(run.Code))
 		color = func() s.Color { return app.Palette.Get().Error }
 	}
-	ui.Text(text).Key("update-run-line").Style(s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.Wrap(true), s.TextColor(color))
+	ui.Text(text).Key("update-run-line").Style(s.Font(theme.Mono), s.FontSize(sz.Mono), s.Wrap(true), s.TextColor(color))
 	if run.Output == "" {
 		return
 	}
 	ui.Collapsible(fill("update.running", "command", run.Command), m.LogOpen, func() {
 		ui.Text(run.Output).Key("update-output").Style(
-			s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.Wrap(true), s.Padding(8), s.Radius(6),
+			s.Font(theme.Mono), s.FontSize(sz.Mono), s.Wrap(true), s.Padding(8), s.Radius(6),
 			s.Background(func() s.Color { return app.Palette.Get().Inset }),
 			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 		)

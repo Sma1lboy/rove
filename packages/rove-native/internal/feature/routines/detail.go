@@ -140,7 +140,7 @@ func routineDetail(app *state.App, m *Model, a Automation) {
 						ui.Text(kit.Capitalize(desc)).Style(s.FontSize(kit.Type(app).Body), s.TextColor(func() s.Color { return app.Palette.Get().Ink }))
 					}
 				}
-				ui.Text(a.Schedule).Style(s.FontSize(kit.Type(app).Meta), s.Font(theme.MonoFont), s.TextColor(func() s.Color { return app.Palette.Get().Muted }))
+				ui.Text(a.Schedule).Style(s.FontSize(kit.Type(app).Meta), s.Font(theme.Mono), s.TextColor(func() s.Color { return app.Palette.Get().Muted }))
 			})
 		})
 		metaRow(app, i18n.T("routines.next"), func() {
@@ -155,7 +155,7 @@ func routineDetail(app *state.App, m *Model, a Automation) {
 	}
 	if ev := a.EventsText(); ev != "" {
 		metaRow(app, i18n.T("routines.events"), func() {
-			ui.Text(ev).Style(s.FontSize(kit.Type(app).Meta), s.Font(theme.MonoFont), s.Wrap(true), s.TextColor(func() s.Color { return app.Palette.Get().Ink }))
+			ui.Text(ev).Style(s.FontSize(kit.Type(app).Meta), s.Font(theme.Mono), s.Wrap(true), s.TextColor(func() s.Color { return app.Palette.Get().Ink }))
 		})
 	}
 	if a.HasEvent() {
@@ -163,7 +163,7 @@ func routineDetail(app *state.App, m *Model, a Automation) {
 			ui.Column().Style(s.Width(s.Fill), s.Gap(4)).Children(func() {
 				ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center)).Children(func() {
 					ui.Text(a.WebhookPath()).Style(
-						s.FontSize(kit.Type(app).Meta), s.Font(theme.MonoFont), s.Grow(1), s.Wrap(true),
+						s.FontSize(kit.Type(app).Meta), s.Font(theme.Mono), s.Grow(1), s.Wrap(true),
 						s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 					)
 					kit.Link(app, "routines-copy-webhook", kit.Fixed(i18n.T("routines.copyWebhook")), func() {
@@ -244,7 +244,7 @@ func routineDetail(app *state.App, m *Model, a Automation) {
 	}
 	if a.Precheck != nil {
 		ui.Text(fill("routines.precheck", "command", a.Precheck.Command)).Style(
-			s.FontSize(kit.Type(app).Meta), s.Font(theme.MonoFont), s.Wrap(true), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+			s.FontSize(kit.Type(app).Meta), s.Font(theme.Mono), s.Wrap(true), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 		)
 	}
 
@@ -254,7 +254,7 @@ func routineDetail(app *state.App, m *Model, a Automation) {
 	if a.Script != nil {
 		sectionTitle(app, i18n.T("routines.script"))
 		ui.Text(a.Script.Command).Style(
-			s.FontSize(kit.Type(app).Meta), s.Font(theme.MonoFont), s.Wrap(true), s.Padding(10, 12), s.Radius(8),
+			s.FontSize(kit.Type(app).Meta), s.Font(theme.Mono), s.Wrap(true), s.Padding(10, 12), s.Radius(8),
 			s.Background(func() s.Color { return app.Palette.Get().Inset }),
 			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 		)
@@ -349,11 +349,11 @@ func routineDetail(app *state.App, m *Model, a Automation) {
 						if len(g.Runs) > 1 {
 							ui.Text(fmt.Sprintf("×%d", len(g.Runs))).Style(s.FontSize(kit.Type(app).Meta), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }))
 							ui.Text(fmt.Sprintf("#%d–%d", run.RunNumber, oldest.RunNumber)).Style(
-								s.FontSize(kit.Type(app).Meta), s.Font(theme.MonoFont), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+								s.FontSize(kit.Type(app).Meta), s.Font(theme.Mono), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 							)
 						} else {
 							ui.Text(fmt.Sprintf("#%d", run.RunNumber)).Style(
-								s.FontSize(kit.Type(app).Meta), s.Font(theme.MonoFont), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+								s.FontSize(kit.Type(app).Meta), s.Font(theme.Mono), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 							)
 						}
 						ui.Text(whenText(now, run.Response.At)).Style(s.FontSize(kit.Type(app).Meta), s.TextColor(func() s.Color { return app.Palette.Get().Muted }))

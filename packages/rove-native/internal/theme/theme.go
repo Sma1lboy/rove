@@ -25,6 +25,7 @@ type Palette struct {
 	SyntaxNumber, SyntaxFunction, SyntaxType   style.Color
 	SyntaxOperator                             style.Color
 	Focus                                      style.Color
+	FontFamily                                 string
 }
 
 type Palettes struct {
@@ -82,6 +83,12 @@ func PalettesFrom(reply bridge.PrefsReply, focusAccent string) Palettes {
 		}
 		return nil
 	}
+	family := func(name string) string {
+		if entry, ok := names[name]; ok {
+			return entry.FontFamily
+		}
+		return names["claude"].FontFamily
+	}
 	colorblind := reply.String("colorblind") == "on"
 	out := DefaultPalettes()
 	if slots := pick(lightName, "light"); slots != nil {
@@ -90,6 +97,7 @@ func PalettesFrom(reply bridge.PrefsReply, focusAccent string) Palettes {
 	if slots := pick(darkName, "dark"); slots != nil {
 		out.Dark = FromSlots(true, focusAccent, colorblind, slots)
 	}
+	out.Light.FontFamily, out.Dark.FontFamily = family(lightName), family(darkName)
 	return out
 }
 
@@ -335,7 +343,7 @@ func MyGoTheme(p Palette) *ui.Theme {
 		InverseText:        p.Ink,
 		Radius:             8,
 		FontSize:           13,
-		Font:               SansFont,
+		Font:               Sans(),
 		Spacing:            4,
 	}
 }
@@ -345,6 +353,7 @@ func MarkdownTheme(light, dark Palette) *markdown.Theme {
 	th := &markdown.Theme{
 		FontSize:            14,
 		LineHeight:          1.5,
+		CodeFont:            Mono(),
 		CodeLineHeight:      1.4,
 		Text:                p.Text,
 		Muted:               p.TextMuted,

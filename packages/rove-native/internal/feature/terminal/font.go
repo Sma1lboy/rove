@@ -1,8 +1,6 @@
 package terminal
 
 import (
-	"strings"
-
 	myterm "github.com/egoist/mygo/plugins/terminal"
 
 	"rove-native/internal/state"
@@ -10,10 +8,6 @@ import (
 )
 
 func terminalFont(prefs state.Prefs) myterm.Font {
-	family := theme.MonoFont
-	if custom := strings.TrimSpace(prefs.MonoFont); custom != "" {
-		family = custom + ", " + theme.MonoFont
-	}
 	size := float32(prefs.TermFontSize)
 	if size <= 0 {
 		size = 15
@@ -27,7 +21,7 @@ func terminalFont(prefs state.Prefs) myterm.Font {
 		lineHeight = 1.15
 	}
 	font := myterm.Font{
-		Family:     family,
+		Family:     theme.Mono(),
 		Size:       size,
 		Weight:     weight,
 		LineHeight: lineHeight,

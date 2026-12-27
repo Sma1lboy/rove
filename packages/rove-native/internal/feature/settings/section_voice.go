@@ -157,7 +157,7 @@ func voiceLocalRows(app *state.App, st *voiceState) {
 				switch kind {
 				case "installing":
 					ui.Text(tr("settings.voice.installing")).Style(
-						s.Font(theme.MonoFont), s.FontSize(kit.Type(app).Mono), s.SingleLine(true),
+						s.Font(theme.Mono), s.FontSize(kit.Type(app).Mono), s.SingleLine(true),
 						s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 					)
 				case "installed":
@@ -189,7 +189,7 @@ func voiceCloudForm(app *state.App, st *voiceState) {
 			}
 			input.Placeholder(placeholder)
 			input.OnSubmit(st.save)
-			input.Key(key).Label(tr(labelKey)).Style(s.Of(kit.Input(app), s.Width(s.Fill), s.Font(theme.MonoFont)))
+			input.Key(key).Label(tr(labelKey)).Style(s.Of(kit.Input(app), s.Width(s.Fill), s.Font(theme.Mono)))
 		})
 	}
 	ui.Column().Style(s.Width(s.Fill), s.Padding(12, 14), s.Gap(12)).Children(func() {

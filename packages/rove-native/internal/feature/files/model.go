@@ -412,7 +412,7 @@ func (m *Model) newCodeState(path, text, label string) *editor.State {
 		ReadOnly:      true,
 		SoftWrap:      true,
 		LineNumbers:   editor.LineNumbersOn,
-		Font:          editor.Font{Family: theme.MonoFont, Size: m.monoSize()},
+		Font:          editor.Font{Family: theme.Mono(), Size: m.monoSize()},
 		LineHeight:    1.6,
 		GutterPadding: 12,
 		Theme:         m.edTheme,
@@ -439,12 +439,12 @@ func (m *Model) prefsChanged() {
 	m.setPalettes(m.app.Palettes.Peek())
 	for _, s := range m.sessions {
 		if s.content != nil && s.content.editor != nil {
-			s.content.editor.Font.Family = theme.MonoFont
+			s.content.editor.Font.Family = theme.Mono()
 			s.content.editor.Font.Size = m.monoSize()
 			s.content.editor.Refresh()
 		}
 		for _, bs := range s.blockStates {
-			bs.st.Font.Family = theme.MonoFont
+			bs.st.Font.Family = theme.Mono()
 			bs.st.Font.Size = m.monoSize()
 			bs.st.Refresh()
 		}

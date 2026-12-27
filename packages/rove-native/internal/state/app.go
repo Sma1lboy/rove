@@ -49,6 +49,7 @@ type Prefs struct {
 	KeyHints            bool
 	RailFoldShowsActive bool
 	MonoFont            string
+	UIFont              string
 	TermFontSize        float64
 	TermFontWeight      int
 	TermLineHeight      float64
@@ -968,6 +969,7 @@ func PrefsFrom(reply bridge.PrefsReply) Prefs {
 		KeyHints:            prefBool(reply.Prefs, "keyHints", defaultKeyHints),
 		RailFoldShowsActive: prefBool(reply.Prefs, "railFoldShowsActive", true),
 		MonoFont:            prefString(reply.Prefs, "monoFont"),
+		UIFont:              prefString(reply.Prefs, "uiFont"),
 		TermFontSize:        termFontSizeFrom(reply.Prefs),
 		TermFontWeight:      termFontWeightFrom(reply.Prefs),
 		TermLineHeight:      prefFloat(reply.Prefs, "termLineHeight", defaultTermLineHeight),

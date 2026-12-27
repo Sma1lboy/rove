@@ -17,7 +17,7 @@ func codeText(app *state.App, text func() string) ui.Element {
 			return []ui.Span{{Text: strings.Join(parts, "`")}}
 		}
 		code := s.Of(
-			s.Font(theme.MonoFont), s.Radius(4), s.Padding(1, 4),
+			s.Font(theme.Mono()), s.Radius(4), s.Padding(1, 4),
 			s.Background(app.Palette.Get().Ink.Alpha(0.06)),
 		)
 		spans := make([]ui.Span, 0, len(parts))

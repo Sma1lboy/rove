@@ -37,7 +37,7 @@ func inboxTokenCard(app *state.App, m *model, v inboxView, token inboxToken) {
 						s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 					)
 					if shared > 1 {
-						inboxText(app, token.ID, kit.Muted).Style(s.Font(theme.MonoFont), s.MaxWidth(s.Percent(50)), s.SingleLine(true))
+						inboxText(app, token.ID, kit.Muted).Style(s.Font(theme.Mono), s.MaxWidth(s.Percent(50)), s.SingleLine(true))
 					}
 					edit := func() string { return fill("connectors.inboxEdit", "name", name) }
 					kit.IconButton(app, kit.IconButtonProps{Key: "inbox-edit:" + token.ID, Icon: "edit", IconSize: 14, Label: edit, OnClick: func() {
@@ -116,7 +116,7 @@ func inboxTokenCard(app *state.App, m *model, v inboxView, token inboxToken) {
 				inboxFact(app, i18n.T("connectors.inboxRecent"), func() { inboxRecentList(app, token.Recent) })
 			}
 			inboxFact(app, i18n.T("connectors.inboxId"), func() {
-				inboxText(app, token.ID, func(p theme.Palette) s.Color { return p.Subtle }).Style(s.Font(theme.MonoFont)).Selectable()
+				inboxText(app, token.ID, func(p theme.Palette) s.Color { return p.Subtle }).Style(s.Font(theme.Mono)).Selectable()
 			})
 		})
 		if v.Confirm == "issue:"+token.ID {

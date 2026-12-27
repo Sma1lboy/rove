@@ -148,7 +148,7 @@ func fileFace(app *state.App, name string) {
 			s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 		)
 		ui.Text(strings.ToUpper(ext)).Style(
-			s.Font(theme.MonoFont), s.FontSize(kit.Type(app).Mono), s.SingleLine(true),
+			s.Font(theme.Mono), s.FontSize(kit.Type(app).Mono), s.SingleLine(true),
 			s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 		)
 	})

@@ -137,7 +137,7 @@ func pageInputStyle(app *state.App, mono bool) s.Attr {
 		s.Focused(s.BorderColor(s.Palette.Focus)),
 	)
 	if mono {
-		return s.Of(base, s.Font(theme.MonoFont))
+		return s.Of(base, s.Font(theme.Mono))
 	}
 	return base
 }
@@ -153,7 +153,7 @@ func insetBox(app *state.App) s.Attr {
 func briefBox(app *state.App, text string) {
 	ui.ScrollView().Style(insetBox(app), s.MaxHeight(280)).Children(func() {
 		ui.Text(text).Style(
-			s.Font(theme.MonoFont), s.FontSize(kit.Type(app).Mono), s.LineHeight(1.5), s.TextColor(paint(app, inkTone)),
+			s.Font(theme.Mono), s.FontSize(kit.Type(app).Mono), s.LineHeight(1.5), s.TextColor(paint(app, inkTone)),
 		).Selectable()
 	})
 }

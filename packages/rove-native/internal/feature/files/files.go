@@ -133,6 +133,7 @@ func view(app *state.App, m *Model, kind panelKind) {
 	ui.Watch(app.Selected.Get, func(id, _ string) { m.focus(id, kind) })
 	ui.Watch(app.Palettes.Get, func(p theme.Palettes, _ theme.Palettes) { m.setPalettes(p) })
 	ui.Watch(app.Prefs.Get, func(_, _ state.Prefs) { m.prefsChanged() })
+	ui.Watch(theme.Mono, func(_, _ string) { m.prefsChanged() })
 	ui.WatchFunc(func() string { return taskStamp(app) }, func(stamp, prev string) {
 		if stamp != "" && stamp != prev {
 			m.touched()

@@ -116,7 +116,7 @@ func SetupView(found func(bin string)) func() {
 					s.Background(setupLog), s.Padding(10, 12), s.Overflow(s.Scroll),
 				).FollowEnd().Children(func() {
 					ui.Text(func() string { return output.Get() }).Selectable().Style(
-						s.Font(theme.MonoFont), s.FontSize(12), s.LineHeight(1.5), s.TextColor(setupMuted), s.Wrap(true),
+						s.Font(theme.Mono), s.FontSize(12), s.LineHeight(1.5), s.TextColor(setupMuted), s.Wrap(true),
 					)
 				})
 			}, func() {})

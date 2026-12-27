@@ -129,7 +129,7 @@ func pendingSection(app *state.App, m *Model) {
 							s.Grow(1), s.MinWidth(0), s.SingleLine(true), s.FontSize(kit.Type(app).Body),
 							s.FontWeight(s.Medium), s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 						)
-						ui.Text(startsAt(p.At, time.Now())).Style(meta, s.Font(theme.MonoFont), muted)
+						ui.Text(startsAt(p.At, time.Now())).Style(meta, s.Font(theme.Mono), muted)
 						kit.IconButton(app, kit.IconButtonProps{
 							Key: "later-cancel:" + p.ID, Icon: "close",
 							Label:    func() string { return i18n.T("routines.laterCancel") },
@@ -137,10 +137,10 @@ func pendingSection(app *state.App, m *Model) {
 							OnClick:  func() { m.cancelStart(l, p.ID) },
 						})
 					})
-					ui.Text(repoLabel(m, p.Repo)).Style(meta, s.Font(theme.MonoFont), muted, s.SingleLine(true))
+					ui.Text(repoLabel(m, p.Repo)).Style(meta, s.Font(theme.Mono), muted, s.SingleLine(true))
 					if p.Error != "" {
 						ui.Text(fill("routines.laterFailed", "error", p.Error)).Style(
-							meta, s.Font(theme.MonoFont), s.Wrap(true),
+							meta, s.Font(theme.Mono), s.Wrap(true),
 							s.TextColor(func() s.Color { return app.Palette.Get().Warning }),
 						)
 					}

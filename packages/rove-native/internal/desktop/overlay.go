@@ -39,7 +39,7 @@ func BridgeLostView(app *state.App) {
 			kit.Link(app, "bridge-lost-export", text("desktop.exportDiagnostics"), exportAll, kit.Muted)
 		})
 		ui.Text(func() string { return LogPath() }).Style(
-			s.Font(theme.MonoFont), s.FontSize(sz.Meta), s.MaxWidth(480), s.TextAlign(s.Center), s.Wrap(true),
+			s.Font(theme.Mono), s.FontSize(sz.Meta), s.MaxWidth(480), s.TextAlign(s.Center), s.Wrap(true),
 			s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 		)
 	})

@@ -84,7 +84,7 @@ func (v *View) step(step textBox, n int) {
 		if step.title != "" {
 			ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Baseline)).Children(func() {
 				if n > 0 {
-					ui.Text(strconv.Itoa(n)).Style(s.NoShrink(true), s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.TextColor(v.color(subtle)))
+					ui.Text(strconv.Itoa(n)).Style(s.NoShrink(true), s.Font(theme.Mono), s.FontSize(sz.Mono), s.TextColor(v.color(subtle)))
 				}
 				ui.Text(step.title).Selectable().Style(s.Shrink(1), s.MinWidth(0), s.Wrap(true), s.FontSize(sz.Title), s.FontWeight(s.Semibold), s.TextColor(v.color(ink)))
 			})

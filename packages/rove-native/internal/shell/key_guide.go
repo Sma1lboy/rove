@@ -206,7 +206,7 @@ func popoverShadow(app *state.App) s.BoxShadow {
 
 func monoText(app *state.App, sz theme.TypeScale, text string, color func(theme.Palette) s.Color) ui.Element {
 	return ui.Text(text).Style(
-		s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.LineHeight(theme.BodyLineHeight),
+		s.Font(theme.Mono), s.FontSize(sz.Mono), s.LineHeight(theme.BodyLineHeight),
 		s.TextColor(func() s.Color { return color(app.Palette.Get()) }),
 	)
 }

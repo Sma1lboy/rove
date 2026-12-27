@@ -128,7 +128,7 @@ func helpRowView(app *state.App, sz theme.TypeScale, row helpRow) {
 	}
 	ui.Row().Style(s.Width(s.Fill), s.Gap(12), s.Align(s.Start), s.Padding(1, 0, bottom, 0)).Children(func() {
 		inkText(app, row.cap, sz.Meta).Style(
-			s.Font(theme.MonoFont), s.SingleLine(true), s.NoShrink(true),
+			s.Font(theme.Mono), s.SingleLine(true), s.NoShrink(true),
 			s.MinWidth(func() float32 { return sz.Mono() * 0.6 * 14 }),
 		)
 		inkText(app, row.title, sz.Meta).Style(s.Grow(1), s.Shrink(1), s.MinWidth(0))

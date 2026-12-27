@@ -88,7 +88,7 @@ func searchResultRow(app *state.App, m *model, h searchHit) {
 				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 			)
 			ui.Text(path).Style(
-				s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.Shrink(0),
+				s.Font(theme.Mono), s.FontSize(sz.Mono), s.Shrink(0),
 				s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 			)
 		})

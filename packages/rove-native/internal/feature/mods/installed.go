@@ -143,7 +143,7 @@ func installFromGithub(app *state.App, m *Model) {
 				input.Label(func() string { return i18n.T("mods.installLabel") })
 				input.Key("mods-install-spec")
 				input.OnSubmit(m.askInstall)
-				input.Style(s.Of(kit.Input(app), s.Grow(1), s.MinWidth(0), s.Font(theme.MonoFont)))
+				input.Style(s.Of(kit.Input(app), s.Grow(1), s.MinWidth(0), s.Font(theme.Mono)))
 				button(app, "mods-install-button", func() string { return i18n.T("mods.install") }, kit.Neutral,
 					func() bool { return strings.TrimSpace(m.InstallSpec.Get()) == "" }, m.askInstall)
 			})

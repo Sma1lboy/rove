@@ -33,7 +33,7 @@ func inlineEdit(app *state.App, es *engineState, placeholderKey, labelKey string
 			input.Key("engine-edit-input").AutoFocus()
 			input.Style(s.Of(kit.Input(app), s.Grow(1), s.MinWidth(0), s.Width(0)))
 			if mono {
-				input.Style(s.Font(theme.MonoFont))
+				input.Style(s.Font(theme.Mono))
 			}
 			kit.Button(app, kit.ButtonProps{Key: "engine-edit-save", Label: tr("settings.engines.save"), Tone: kit.Primary, OnClick: es.saveEdit})
 			kit.Button(app, kit.ButtonProps{Key: "engine-edit-cancel", Label: tr("settings.engines.cancel"), OnClick: func() { es.editOpen.Set(false) }})
@@ -64,7 +64,7 @@ func factText(app *state.App, value string, mono bool) {
 		s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 	)
 	if mono {
-		el.Style(s.Font(theme.MonoFont))
+		el.Style(s.Font(theme.Mono))
 	}
 }
 

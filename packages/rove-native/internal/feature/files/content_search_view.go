@@ -290,7 +290,7 @@ func contentHitRow(app *state.App, m *Model, sess *session, r contentRow, focus 
 		Children(func() {
 			contentHitText(app, r.hit)
 			ui.Text(strconv.Itoa(r.hit.Line)).Style(
-				s.NoShrink(true), s.Font(theme.MonoFont), s.FontSize(sz.Mono),
+				s.NoShrink(true), s.Font(theme.Mono), s.FontSize(sz.Mono),
 				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 			)
 		})
@@ -368,7 +368,7 @@ func contentHitText(app *state.App, hit searchHit) {
 			return append(out, ui.Span{Text: string(utf16.Decode(units[at:]))})
 		})
 	}).Style(
-		s.Grow(1), s.MinWidth(0), s.SingleLine(true), s.Font(theme.MonoFont), s.FontSize(sz.Mono),
+		s.Grow(1), s.MinWidth(0), s.SingleLine(true), s.Font(theme.Mono), s.FontSize(sz.Mono),
 		s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 	)
 }

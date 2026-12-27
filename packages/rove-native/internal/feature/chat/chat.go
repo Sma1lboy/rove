@@ -54,6 +54,10 @@ func view(app *state.App, m *Model, watchSelection bool) {
 		m.setMarkdownTheme()
 		m.themeGen.Set(m.themeGen.Peek() + 1)
 	})
+	ui.Watch(theme.Mono, func(_, _ string) {
+		m.setMarkdownTheme()
+		m.themeGen.Set(m.themeGen.Peek() + 1)
+	})
 	if watchSelection {
 		ui.Watch(app.Selected.Get, func(id, prev string) {
 			m.Select(id)

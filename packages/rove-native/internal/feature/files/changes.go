@@ -330,7 +330,7 @@ func docHeaderView(app *state.App, m *Model, sess *session, path string) ui.Elem
 					)
 				})
 				ui.Text(path).Style(
-					s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.FontWeight(s.Semibold),
+					s.Font(theme.Mono), s.FontSize(sz.Mono), s.FontWeight(s.Semibold),
 					s.MinWidth(0), s.SingleLine(true),
 					s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 				)
@@ -404,7 +404,7 @@ func docHeaderView(app *state.App, m *Model, sess *session, path string) ui.Elem
 					}
 					return i18n.T("files.viewed")
 				}).Style(
-					s.Font(theme.MonoFont), s.FontSize(sz.Mono),
+					s.Font(theme.Mono), s.FontSize(sz.Mono),
 					s.Underline(func() bool { return viewHover.Get() }),
 					s.TextColor(func() s.Color {
 						p := app.Palette.Get()
@@ -469,7 +469,7 @@ func docMetaLine(app *state.App, text string, leftPad float32) {
 	sz := kit.Type(app)
 	ui.Text(text).Selectable().Style(
 		s.Width(s.Fill), s.Padding(0, 12, 0, leftPad),
-		s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.LineHeight(1.4),
+		s.Font(theme.Mono), s.FontSize(sz.Mono), s.LineHeight(1.4),
 		s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 	)
 }

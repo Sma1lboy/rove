@@ -69,7 +69,7 @@ func drawerDialog(app *state.App, m *Model) {
 					s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
 					s.Focused(s.BorderColor(s.Palette.Focus)),
 					s.Background(func() s.Color { return app.Palette.Get().Inset }),
-					s.Font(theme.MonoFont), s.FontSize(sz.Body), s.LineHeight(1.45),
+					s.Font(theme.Mono), s.FontSize(sz.Body), s.LineHeight(1.45),
 					s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 					s.PlaceholderColor(func() s.Color { return app.Palette.Get().Muted }),
 				).Key("kanban-form-body").Label(tr("kanban.detail.description")).OnKey(func(ev ui.KeyEvent) bool {
@@ -262,7 +262,7 @@ func eventsFeed(app *state.App, m *Model, taskID string) {
 			muted(app, tr("kanban.detail.eventsNone"))
 		default:
 			mono := func(text string, color func() s.Color) ui.Element {
-				return ui.Text(text).Style(s.FontSize(kit.Type(app).Meta), s.Font(theme.MonoFont), s.SingleLine(true), s.TextColor(color))
+				return ui.Text(text).Style(s.FontSize(kit.Type(app).Meta), s.Font(theme.Mono), s.SingleLine(true), s.TextColor(color))
 			}
 			ink := func() s.Color { return app.Palette.Get().Ink }
 			dim := func() s.Color { return app.Palette.Get().Muted }

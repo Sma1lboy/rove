@@ -113,7 +113,7 @@ func compareDiffLine(app *state.App, m *Model, taskID, scope string, i int, row 
 		return s.TextColor(func() s.Color { return pick(app.Palette.Get()) })
 	}
 	subtle := ink(func(p theme.Palette) s.Color { return p.Subtle })
-	mono := []s.Attr{s.Font(theme.MonoFont), s.FontSize(sz.Mono)}
+	mono := []s.Attr{s.Font(theme.Mono), s.FontSize(sz.Mono)}
 	switch {
 	case row.kind == 'f':
 		btn := ui.ButtonBase().Key("compare-file-"+taskID+"-"+strconv.Itoa(i)).

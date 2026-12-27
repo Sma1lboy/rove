@@ -219,7 +219,7 @@ func chatInline(app *state.App, m *model, key, labelKey string, draft *ui.Signal
 		m.closeChatEdit()
 		return true
 	})
-	input.Style(s.Of(kit.Input(app), s.Grow(1), s.MinWidth(120), s.FontSize(kit.Type(app).Meta), s.Font(theme.SansFont)))
+	input.Style(s.Of(kit.Input(app), s.Grow(1), s.MinWidth(120), s.FontSize(kit.Type(app).Meta), s.Font(theme.Sans)))
 }
 
 func chatBotPicker(app *state.App, m *model, row *chatStatus, busy bool) {

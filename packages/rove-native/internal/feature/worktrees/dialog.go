@@ -45,7 +45,7 @@ func codeSpans(text string) []ui.Span {
 	for i, part := range strings.Split(text, "`") {
 		span := ui.Span{Text: part}
 		if i%2 == 1 {
-			span.Style = s.Font(theme.MonoFont)
+			span.Style = s.Font(theme.Mono())
 		}
 		spans = append(spans, span)
 	}

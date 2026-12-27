@@ -323,7 +323,7 @@ func engineAbsentRow(app *state.App, es *engineState, e engineInfo) {
 			if e.Install != nil && *e.Install != "" {
 				cmd := *e.Install
 				ui.Text(func() string { return cmd }).Style(
-					s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.SingleLine(true),
+					s.Font(theme.Mono), s.FontSize(sz.Mono), s.SingleLine(true),
 					s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 				)
 			}

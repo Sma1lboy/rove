@@ -28,7 +28,7 @@ func (v *View) pre(code func() string) {
 			ui.Column().Style(s.Width(s.Fill), s.Overflow(s.ScrollX), s.Align(s.Start)).Children(func() {
 				ui.Text(code).Selectable().Style(
 					s.Padding(8), s.NoShrink(true), s.NoWrap(true),
-					s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.LineHeight(1.45),
+					s.Font(theme.Mono), s.FontSize(sz.Mono), s.LineHeight(1.45),
 					s.FontFeatures(func() string {
 						if v.env.App.Prefs.Get().FontLigatures {
 							return ""

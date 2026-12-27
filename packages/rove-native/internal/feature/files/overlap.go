@@ -311,7 +311,7 @@ func overlapBody(app *state.App, m *Model, sess *session, stale, paged bool) {
 					Style(s.Height(22), s.Padding(0, 4), s.Radius(6), s.Gap(4), s.Align(s.Center), s.Cursor(s.CursorPointer)).
 					Children(func() {
 						muted := s.TextColor(func() s.Color { return app.Palette.Get().Muted })
-						ui.Text(fmt.Sprintf("%d–%d / %d", start, end, len(peers))).Style(s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.SingleLine(true), muted)
+						ui.Text(fmt.Sprintf("%d–%d / %d", start, end, len(peers))).Style(s.Font(theme.Mono), s.FontSize(sz.Mono), s.SingleLine(true), muted)
 						fileIcon("chevron-down").Style(s.Width(10), s.Height(10), s.Rotate(-90), muted)
 					})
 			}
@@ -388,12 +388,12 @@ func overlapMatchRow(app *state.App, m *Model, mt overlapMatch, label string) {
 			ui.Row().Style(s.Grow(1), s.MinWidth(0), s.Align(s.Center)).Children(func() {
 				if dir != "" {
 					ui.Text(dir).Style(
-						s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.SingleLine(true),
+						s.Font(theme.Mono), s.FontSize(sz.Mono), s.SingleLine(true),
 						s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 					)
 				}
 				ui.Text(name).Style(
-					s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.SingleLine(true),
+					s.Font(theme.Mono), s.FontSize(sz.Mono), s.SingleLine(true),
 					s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 				)
 			})
