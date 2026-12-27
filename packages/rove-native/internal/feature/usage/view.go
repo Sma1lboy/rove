@@ -32,6 +32,7 @@ func View(app *state.App, reg *feature.Registry) {
 	ui.Shortcut(0, ui.KeyQ, leave)
 	ui.Dynamic(func() {
 		_ = app.Palette.Get()
+		_ = app.Prefs.Get().UIFontSize
 		_ = m.Tab.Get()
 		_ = m.Folds.Get()
 		_ = m.Engines.Get()

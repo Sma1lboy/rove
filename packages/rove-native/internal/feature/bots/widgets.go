@@ -14,7 +14,7 @@ import (
 func inputStyle(app *state.App) s.Attr {
 	return s.Of(
 		s.Height(34), s.Padding(0, 10), s.Radius(8), s.FontSize(kit.Type(app).Body),
-		s.TextColor(app.Palette.Get().Ink),
+		s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 		s.Background(func() s.Color { return app.Palette.Get().Inset }),
 		s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
 		s.PlaceholderColor(func() s.Color { return app.Palette.Get().Subtle }),

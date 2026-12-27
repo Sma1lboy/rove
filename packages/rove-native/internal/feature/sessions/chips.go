@@ -193,16 +193,16 @@ func prCard(app *state.App, panel ui.Element, entries []prEntry) {
 				OnClick(func() { go func() { _ = mygo.Shell.OpenExternal(url) }() })
 		}
 		row.Children(func() {
-			ui.Text(e.title).Style(s.FontSize(sz.Body()), s.FontWeight(s.Semibold), s.SingleLine(true), s.TextColor(ink))
+			ui.Text(e.title).Style(s.FontSize(sz.Body), s.FontWeight(s.Semibold), s.SingleLine(true), s.TextColor(ink))
 			ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(4)).Children(func() {
 				color := func() s.Color { return e.color(app) }
 				icons.Icon(e.icon()).Style(s.Width(12), s.Height(12), s.NoShrink(true), s.TextColor(color))
-				ui.Text(e.stateName()).Style(s.FontSize(sz.Meta()), s.SingleLine(true), s.NoShrink(true), s.TextColor(color))
-				ui.Text(e.detail()).Style(s.FontSize(sz.Meta()), s.SingleLine(true), s.Grow(1), s.Shrink(1), s.MinWidth(0), s.TextColor(muted))
+				ui.Text(e.stateName()).Style(s.FontSize(sz.Meta), s.SingleLine(true), s.NoShrink(true), s.TextColor(color))
+				ui.Text(e.detail()).Style(s.FontSize(sz.Meta), s.SingleLine(true), s.Grow(1), s.Shrink(1), s.MinWidth(0), s.TextColor(muted))
 				if e.pr.Additions != 0 || e.pr.Deletions != 0 {
-					ui.Text("+"+strconv.Itoa(e.pr.Additions)).Style(s.FontSize(sz.Meta()), s.NoShrink(true),
+					ui.Text("+"+strconv.Itoa(e.pr.Additions)).Style(s.FontSize(sz.Meta), s.NoShrink(true),
 						s.TextColor(func() s.Color { return app.Palette.Get().Success }))
-					ui.Text("−"+strconv.Itoa(e.pr.Deletions)).Style(s.FontSize(sz.Meta()), s.NoShrink(true),
+					ui.Text("−"+strconv.Itoa(e.pr.Deletions)).Style(s.FontSize(sz.Meta), s.NoShrink(true),
 						s.TextColor(func() s.Color { return app.Palette.Get().Error }))
 				}
 			})
@@ -227,7 +227,7 @@ func prChip(app *state.App, taskID string, tasks []state.Task) {
 		color := func() s.Color { return lead.color(app) }
 		icons.Icon(lead.icon()).Style(s.Width(14), s.Height(14), s.TextColor(color))
 		if len(entries) > 1 {
-			ui.Text(strconv.Itoa(len(entries))).Style(s.FontSize(kit.Type(app).Meta()), s.TextColor(color))
+			ui.Text(strconv.Itoa(len(entries))).Style(s.FontSize(kit.Type(app).Meta), s.TextColor(color))
 		}
 	})
 	ui.PreviewCard(chip, func(panel ui.Element) { prCard(app, panel, entries) }, ui.PreviewCardOptions{
@@ -248,7 +248,7 @@ func startsText(at, now time.Time) string {
 }
 
 func chipText(app *state.App, text string, color func() s.Color, maxWidth float32) ui.Element {
-	el := ui.Text(text).Style(s.FontSize(kit.Type(app).Meta()), s.SingleLine(true), s.NoShrink(true), s.TextColor(color))
+	el := ui.Text(text).Style(s.FontSize(kit.Type(app).Meta), s.SingleLine(true), s.NoShrink(true), s.TextColor(color))
 	if maxWidth > 0 {
 		el.Style(s.MaxWidth(maxWidth))
 	}
@@ -323,7 +323,7 @@ func tailChips(app *state.App, it Item) {
 	subtle := func() s.Color { return app.Palette.Get().Subtle }
 	if task.Kept {
 		icons.Icon("check").Style(s.Width(14), s.Height(14), s.TextColor(func() s.Color { return app.Palette.Get().Accent })).
-			Key("kept").Label(i18n.T("sessions.kept")).Tooltip(i18n.T("sessions.kept"))
+			Key("kept").Label(func() string { return i18n.T("sessions.kept") }).Tooltip(func() string { return i18n.T("sessions.kept") })
 	}
 	if task.Pinned && task.Connector != "bot" {
 		icons.Icon("pin").Style(s.Width(17), s.Height(17), s.TextColor(subtle))
@@ -380,7 +380,7 @@ func (r *rail) cursorTip(anchor ui.Element, key string, name func() string, cut 
 				s.BorderWidth(1), s.BorderColor(func() s.Color { return r.app.Palette.Get().Line }),
 			)
 			panel.Children(func() {
-				ui.Text(name).Style(s.FontSize(kit.Type(r.app).Meta()), s.Wrap(true),
+				ui.Text(name).Style(s.FontSize(kit.Type(r.app).Meta), s.Wrap(true),
 					s.TextColor(func() s.Color { return r.app.Palette.Get().Ink }))
 			})
 		})

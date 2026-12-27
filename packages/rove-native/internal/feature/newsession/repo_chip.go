@@ -309,7 +309,7 @@ func repoMenu(app *state.App, ns *session, close func(), openFolder func(add boo
 						}
 					}
 					if len(more) > 0 {
-						ui.Text(i18n.T("newsession.githubGroup")).Style(
+						ui.Text(func() string { return i18n.T("newsession.githubGroup") }).Style(
 							s.Padding(6, 12, 2, 12), s.FontSize(kit.Type(app).Meta), s.FontWeight(s.Medium),
 							s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 						)

@@ -276,7 +276,7 @@ func botsideBoardItem(app *state.App, m *Model, id string, item BoardItem, sent 
 				color = botsideAccent
 			}
 			ui.Box().Style(s.Width(16), s.Padding(2, 0, 0, 0), s.NoShrink(true)).
-				Label(btf(kind.label)).Tooltip(i18n.T(kind.label)).Children(func() {
+				Label(btf(kind.label)).Tooltip(func() string { return i18n.T(kind.label) }).Children(func() {
 				botsideIcon(app, kind.icon, 16, color)
 			})
 		}
@@ -309,7 +309,7 @@ func botsideBoardItem(app *state.App, m *Model, id string, item BoardItem, sent 
 				if _, ok := botsideTask(m, h.To.Task); h.To.Kind == "session" && ok {
 					task := h.To.Task
 					kit.Link(app, "botside-sent:"+h.ID, kit.Fixed(label), func() { app.Select(task); app.Page.Set("") }).
-						Tooltip(i18n.T("botside.handOpen"))
+						Tooltip(func() string { return i18n.T("botside.handOpen") })
 				} else {
 					botsideText(app, kit.Fixed(label), sz.Meta, botsideAccent, s.Wrap(true))
 				}

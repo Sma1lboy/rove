@@ -91,9 +91,9 @@ func listLoading(app *state.App, m *Model) {
 			return
 		}
 		for i := range 3 {
-			ui.Row().Key(i).Label(i18n.T("bots.loading")).Style(s.Width(s.Fill), s.Height(72), s.Align(s.Center), s.Gap(12), s.PaddingX(8), s.NoShrink(true)).Children(func() {
+			ui.Row().Key(i).Label(func() string { return i18n.T("bots.loading") }).Style(s.Width(s.Fill), s.Height(72), s.Align(s.Center), s.Gap(12), s.PaddingX(8), s.NoShrink(true)).Children(func() {
 				block := func(w, h, r float32) {
-					ui.Box().Style(s.Width(w), s.Height(h), s.Radius(r), s.NoShrink(true), s.Background(app.Palette.Get().Inset))
+					ui.Box().Style(s.Width(w), s.Height(h), s.Radius(r), s.NoShrink(true), s.Background(func() s.Color { return app.Palette.Get().Inset }))
 				}
 				block(48, 48, 24)
 				ui.Column().Style(s.Gap(8)).Children(func() {

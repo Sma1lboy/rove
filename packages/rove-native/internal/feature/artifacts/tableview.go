@@ -225,12 +225,13 @@ func (v *tableView) shownCount(tb *table) int {
 }
 
 func (v *tableView) columns(tb *table) *tableColumns {
-	key := fmt.Sprintf("%p|%v|%g|%s", tb, v.settings.header.Peek(), monoPx(v.app), tr("dataView.column"))
+	px := ui.Untrack(func() float32 { return monoPx(v.app) })
+	key := fmt.Sprintf("%p|%v|%g|%s", tb, v.settings.header.Peek(), px, tr("dataView.column"))
 	if key != v.colsFor {
 		v.colsFor = key
 		v.cols = tableColumnsFor(tb, v.settings.header.Peek(), func(n int) string {
 			return fill(tr("dataView.column"), "n", strconv.Itoa(n))
-		}, monoPx(v.app))
+		}, px)
 	}
 	return v.cols
 }

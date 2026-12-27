@@ -14,7 +14,7 @@ import (
 )
 
 // ch is the width of one character of the page's monospace text.
-func ch(app *state.App) float32 { return kit.Type(app).Meta() * 0.6 }
+func ch(app *state.App) float32 { return ui.Untrack(kit.Type(app).Meta) * 0.6 }
 
 func tint(app *state.App, pick func(theme.Palette) s.Color) func() s.Color {
 	return func() s.Color { return pick(app.Palette.Get()) }

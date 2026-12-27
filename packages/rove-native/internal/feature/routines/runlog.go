@@ -33,18 +33,18 @@ func runRow(app *state.App, m *Model, run Run, now time.Time) {
 		}
 		line.Children(func() {
 			routineDots(app, RoutineLook(run.Status, true))
-			ui.Text(i18n.T("routines.status."+run.Status)).Style(
+			ui.Text(func() string { return i18n.T("routines.status." + run.Status) }).Style(
 				s.FontSize(kit.Type(app).Meta), s.FontWeight(s.Medium), s.Grow(1), s.MinWidth(0), s.SingleLine(true),
-				s.TextColor(app.Palette.Get().Ink),
+				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 			)
 			ui.Text(fmt.Sprintf("#%d", run.RunNumber)).Style(
-				s.FontSize(kit.Type(app).Meta), s.Font(theme.MonoFont), s.TextColor(app.Palette.Get().Subtle),
+				s.FontSize(kit.Type(app).Meta), s.Font(theme.MonoFont), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 			)
 			if run.Trigger != "" {
 				srcKey := "routines.source" + strings.ToUpper(run.Trigger[:1]) + run.Trigger[1:]
-				ui.Text(i18n.T(srcKey)).Style(s.FontSize(kit.Type(app).Meta), s.TextColor(app.Palette.Get().Subtle))
+				ui.Text(func() string { return i18n.T(srcKey) }).Style(s.FontSize(kit.Type(app).Meta), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }))
 			}
-			ui.Text(whenText(now, run.At)).Style(s.FontSize(kit.Type(app).Meta), s.TextColor(app.Palette.Get().Muted))
+			ui.Text(whenText(now, run.At)).Style(s.FontSize(kit.Type(app).Meta), s.TextColor(func() s.Color { return app.Palette.Get().Muted }))
 		})
 		if run.Blocked != nil && run.Blocked.Reason != "" {
 			reasonKey := "routines.blocked." + run.Blocked.Reason
@@ -53,12 +53,12 @@ func runRow(app *state.App, m *Model, run Run, now time.Time) {
 				reason = run.Blocked.Reason
 			}
 			ui.Text(fill("routines.blockedRun", "reason", reason)).Style(
-				s.FontSize(kit.Type(app).Meta), s.Wrap(true), s.TextColor(app.Palette.Get().Warning),
+				s.FontSize(kit.Type(app).Meta), s.Wrap(true), s.TextColor(func() s.Color { return app.Palette.Get().Warning }),
 			)
 		}
 		if run.Error != "" {
 			summary, _ := runErrorText(run.Error)
-			ui.Text(summary).Style(s.FontSize(kit.Type(app).Meta), s.Wrap(true), s.Padding(0, 0, 0, 21), s.TextColor(app.Palette.Get().Subtle))
+			ui.Text(summary).Style(s.FontSize(kit.Type(app).Meta), s.Wrap(true), s.Padding(0, 0, 0, 21), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }))
 		}
 		if run.PrecheckResult != nil {
 			precheckDetail(app, run.PrecheckResult)
@@ -77,7 +77,7 @@ func precheckDetail(app *state.App, result *PrecheckResult) {
 	}
 	ui.Column().Style(s.Width(s.Fill), s.Gap(4), s.Padding(6, 0)).Children(func() {
 		ui.Text(fill("routines.precheckDetail", "exit", exit, "duration", fmt.Sprintf("%.0f", result.DurationMs))).Style(
-			s.FontSize(kit.Type(app).Meta), s.FontWeight(s.Semibold), s.Wrap(true), s.TextColor(app.Palette.Get().Muted),
+			s.FontSize(kit.Type(app).Meta), s.FontWeight(s.Semibold), s.Wrap(true), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 		)
 		streams := []struct{ label, text string }{
 			{"routines.precheckStdout", result.Stdout},

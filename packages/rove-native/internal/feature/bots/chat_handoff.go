@@ -410,7 +410,7 @@ func chatHandDialog(app *state.App, m *Model) {
 								return i18n.T("botchat.handChoose")
 							}
 							return p.names[v]
-						}).Label(i18n.T(label)).Style(s.Width(s.Fill))
+						}).Label(func() string { return i18n.T(label) }).Style(s.Width(s.Fill))
 						ui.Watch(shown.Get, func(v, prev string) {
 							if v != "" && v != p.target {
 								f.err.Set("")
@@ -421,7 +421,7 @@ func chatHandDialog(app *state.App, m *Model) {
 					if kind == "issue" {
 						ui.Column().Style(s.Width(s.Fill), s.Gap(4)).Children(func() {
 							chatFieldLabel(app, "botchat.handCardTitle")
-							ui.TextInput(f.title).MaxLength(chatTitleLimit).Label(i18n.T("botchat.handCardTitle")).Style(inputStyle(app), s.Width(s.Fill))
+							ui.TextInput(f.title).MaxLength(chatTitleLimit).Label(func() string { return i18n.T("botchat.handCardTitle") }).Style(inputStyle(app), s.Width(s.Fill))
 						})
 					}
 					if p.gone {
