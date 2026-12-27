@@ -135,7 +135,7 @@ func pnConvComposer(app *state.App, p *panelState, botID string) {
 			pnActivate(btn, send)
 			btn.Disabled(empty)
 			btn.Children(func() {
-				icons.Icon("arrow-up").Style(s.Width(14), s.Height(14), s.TextColor(pnColor(app, func(pal theme.Palette) s.Color {
+				ui.Icon(pnArrowUp).Style(s.Width(14), s.Height(14), s.TextColor(pnColor(app, func(pal theme.Palette) s.Color {
 					if empty() {
 						return pal.Subtle
 					}

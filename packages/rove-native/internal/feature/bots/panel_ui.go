@@ -22,6 +22,7 @@ func pnSVG(body string) *ui.SVG {
 }
 
 var (
+	pnArrowUp  = pnSVG(`<path d="M12 5l0 14"/><path d="M18 11l-6 -6l-6 6"/>`)
 	pnSparkles = pnSVG(`<path d="M16 18a2 2 0 0 1 2 2a2 2 0 0 1 2 -2a2 2 0 0 1 -2 -2a2 2 0 0 1 -2 2zm0 -12a2 2 0 0 1 2 2a2 2 0 0 1 2 -2a2 2 0 0 1 -2 -2a2 2 0 0 1 -2 2zm-7 12a6 6 0 0 1 6 -6a6 6 0 0 1 -6 -6a6 6 0 0 1 -6 6a6 6 0 0 1 6 6z"/>`)
 	pnCPU      = pnSVG(`<path d="M5 6a1 1 0 0 1 1 -1h12a1 1 0 0 1 1 1v12a1 1 0 0 1 -1 1h-12a1 1 0 0 1 -1 -1z"/><path d="M9 9h6v6h-6z"/><path d="M3 10h2M3 14h2M10 3v2M14 3v2M21 10h-2M21 14h-2M14 21v-2M10 21v-2"/>`)
 	pnFeather  = pnSVG(`<path d="M4 20l10 -10m0 -5v5h5m-9 -1v5h5m-9 -1v5h5m-5 -5l4 -4l4 -4a2.828 2.828 0 1 1 4 4l-4 4l-4 4"/>`)
