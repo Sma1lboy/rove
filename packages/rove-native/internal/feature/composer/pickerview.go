@@ -34,6 +34,12 @@ func pickerView(app *state.App, h feature.ComposerHandle, anchor ui.Element) {
 		sc.caret.Set(caret)
 		sc.refresh()
 	})
+	anchor.OnFocusLeave(func() {
+		if sc.open.Peek() {
+			sc.dismissed = sc.token
+			sc.open.Set(false)
+		}
+	})
 	ui.Show(func() bool { return sc.open.Get() && (len(sc.items.Get()) > 0 || !sc.loading.Get()) }, func() {
 		ui.AttachTo(anchor, ui.Placement{Side: ui.SideTop, Align: s.Start, Offset: 8, MatchWidth: true}, func(panel ui.Element) {
 			popoverPanel(app, panel)
