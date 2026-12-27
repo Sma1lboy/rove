@@ -242,3 +242,5 @@ direct.chromium	chromium	web	90		ROVE_WALK_BROWSER=chromium bun e2e/web-direct.t
 direct.webkit	webkit	web webkit	90		ROVE_WALK_BROWSER=webkit bun e2e/web-direct.ts
 attach.chromium	chromium	web	240		ROVE_WALK_BROWSER=chromium bun e2e/web-attach.ts
 attach.webkit	webkit	web webkit	240		ROVE_WALK_BROWSER=webkit bun e2e/web-attach.ts
+image-gallery.chromium	chromium	web			ROVE_WALK_BROWSER=chromium bun e2e/web-image-gallery.ts
+image-gallery.webkit	webkit	web webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-image-gallery.ts
