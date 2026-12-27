@@ -221,12 +221,17 @@ func (p *page) onScreen(f *form) bool {
 // sent again by itself.
 func (p *page) failed(f *form, err error, msg string) {
 	f.busy.Set(false)
-	if errors.Is(err, errUnsure) || kit.Uncertain(err) {
+	unsure := peek("continuechat.uncertain")
+	if f.kind() == state.ContinueHandoff {
+		unsure = peek("continuechat.handoffUnconfirmed")
+	}
+	switch {
+	case engineStartFailed(err):
 		f.uncertain.Set(true)
-		msg = peek("continuechat.uncertain")
-		if f.kind() == state.ContinueHandoff {
-			msg = peek("continuechat.handoffUnconfirmed")
-		}
+		msg += "\n" + unsure
+	case errors.Is(err, errUnsure) || kit.Uncertain(err):
+		f.uncertain.Set(true)
+		msg = unsure
 	}
 	f.err.Set(msg)
 	if !p.onScreen(f) {

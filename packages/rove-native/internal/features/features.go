@@ -30,6 +30,7 @@ import (
 	"rove-native/internal/feature/worktrees"
 	"rove-native/internal/i18n"
 	"rove-native/internal/keys"
+	"rove-native/internal/landflow"
 	"rove-native/internal/shell"
 	"rove-native/internal/state"
 )
@@ -108,6 +109,7 @@ func New() *feature.Registry {
 		},
 	})
 	worktrees.Register(r)
+	landflow.SetHooks(landflow.Hooks{Prefill: chat.PrefillDraft})
 	update.Register(r)
 	update.RegisterWhatsNew(r)
 	desktop.Register(r)

@@ -128,6 +128,9 @@ func (m *Model) Resubscribe() {
 }
 
 func (m *Model) reconnect() {
+	if p := m.past; p != nil && !p.loaded && !p.loading {
+		m.startLoad(p)
+	}
 	s := m.current()
 	if s == nil || s.detached {
 		return
