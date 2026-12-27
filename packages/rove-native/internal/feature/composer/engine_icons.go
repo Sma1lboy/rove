@@ -1,14 +1,6 @@
 package composer
 
-import (
-	"github.com/egoist/mygo/ui"
-
-	"rove-native/internal/icons"
-)
-
-type rawEnginePath = icons.RawEnginePath
-
-type rawEngineIcon = icons.RawEngineIcon
+import "github.com/egoist/mygo/ui"
 
 type engineIcon struct {
 	svg *ui.SVG

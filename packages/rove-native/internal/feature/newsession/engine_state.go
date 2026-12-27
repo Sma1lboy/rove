@@ -17,10 +17,6 @@ func hasEngine(rows []engineRow, id string) bool {
 	return id != "" && findEngine(rows, id) != nil
 }
 
-func (s *session) localOffered() []engineRow {
-	return offeredEngines(s.engines.Get(), "")
-}
-
 func (s *session) shownEnginesState() (rows []engineRow, missing map[string]bool, engineID string, remote bool) {
 	local := offeredEngines(s.engines.Get(), "")
 	picked := s.enginePicked.Get()

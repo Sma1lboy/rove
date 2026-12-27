@@ -99,9 +99,22 @@ func (t *Transcript) Merge(messages []bridge.RawMessage, firstIndex int) {
 		if !ok {
 			continue
 		}
+		if entry.Role == "assistant" {
+			if entry.Text = withoutQuietLine(entry.Text); len(entry.Tools) > 0 && saysQuiet(entry.Text) {
+				entry.Text = ""
+			}
+		}
+		if entry.Role == "user" && strings.HasPrefix(entry.Text, "[Request interrupted by user") {
+			t.msgs[index] = RawEntry{Index: index, Role: "system", Timestamp: msg.Timestamp, Marker: "interrupted"}
+			continue
+		}
 		if entry.Role == "user" || entry.Role == "assistant" || entry.Role == "system" {
 			if entry.Role != "assistant" && len(entry.Tools) == 0 {
-				if kind, status, summary, details, ok := parseNotice(entry.Text); ok {
+				kind, status, summary, details, ok := parseRove(entry.Text)
+				if !ok {
+					kind, status, summary, details, ok = parseNotice(entry.Text)
+				}
+				if ok {
 					entry.Role = "system"
 					entry.NoticeKind, entry.NoticeStatus, entry.NoticeSummary, entry.NoticeDetails = kind, status, summary, details
 					entry.Text = summary

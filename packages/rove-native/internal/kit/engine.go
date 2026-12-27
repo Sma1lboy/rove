@@ -42,7 +42,7 @@ func EngineMark(app *state.App, icon icons.EngineIcon, name, id string, size flo
 			s.Align(s.Center), s.Justify(s.Center),
 		).Children(func() {
 			ui.Text(letter).Style(
-				s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.FontWeight(s.Bold), s.SingleLine(true),
+				s.Font(theme.MonoFont), s.FontSize(func() float32 { return min(sz.Mono(), size*0.6) }), s.FontWeight(s.Bold), s.LineHeight(1), s.SingleLine(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 			)
 		})

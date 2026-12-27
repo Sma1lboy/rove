@@ -75,7 +75,6 @@ type TextDoc struct {
 	State  *ui.Signal[State]
 
 	visible    bool
-	closed     bool
 	timer      *time.Timer
 	pollTimer  *time.Timer
 	timerGen   int
@@ -124,9 +123,6 @@ func (d *TextDoc) HasPending() bool {
 }
 
 func (d *TextDoc) SetVisible(on bool) {
-	if d.closed {
-		return
-	}
 	d.visible = on
 	if on {
 		d.refresh()
@@ -136,25 +132,14 @@ func (d *TextDoc) SetVisible(on bool) {
 	}
 }
 
-func (d *TextDoc) Close() {
-	d.closed = true
-	d.visible = false
-	d.stopTimer()
-	d.stopPoll()
-	d.keepDraft()
-	if d.HasPending() {
-		go d.flushSave()
-	}
-}
-
 func (d *TextDoc) armPoll() {
-	if d.pollTimer != nil || !d.visible || d.closed {
+	if d.pollTimer != nil || !d.visible {
 		return
 	}
 	d.pollTimer = time.AfterFunc(pollMs*time.Millisecond, func() {
 		d.post(func() {
 			d.pollTimer = nil
-			if !d.visible || d.closed {
+			if !d.visible {
 				return
 			}
 			d.refresh()
@@ -179,7 +164,7 @@ func (d *TextDoc) stopTimer() {
 }
 
 func (d *TextDoc) refresh() {
-	if d.closed || d.readBusy || d.writeBusy {
+	if d.readBusy || d.writeBusy {
 		return
 	}
 	s := d.peek()
@@ -204,7 +189,7 @@ func (d *TextDoc) refresh() {
 		disk, unchanged, err := d.src.Read(known)
 		d.post(func() {
 			d.readBusy = false
-			if d.readSeq != seq || d.closed {
+			if d.readSeq != seq {
 				return
 			}
 			if err != nil {
@@ -330,9 +315,8 @@ func (d *TextDoc) first(disk *Disk) {
 	}
 	st := State{Phase: PhaseReady, Text: draft.Text, Outside: d.peek().Outside + 1}
 	if same {
-		cp := *disk
-		cp.Text = draft.Text
-		st.Disk = &cp
+		// The disk keeps its own text, so the draft's is still to be saved.
+		st.Disk = disk
 	} else {
 		cp := *disk
 		cp.Text = ""
@@ -383,280 +367,7 @@ func (d *TextDoc) resume() {
 	d.schedule(0)
 }
 
-func (d *TextDoc) schedule(ask time.Duration) {
-	d.stopTimer()
-	s := d.peek()
-	if d.closed || s.Phase != PhaseReady || s.Conflict != nil || s.Held || (s.Disk != nil && s.Disk.ReadOnly != "") || !d.pending(s) {
-		return
-	}
-	if ask == 0 {
-		if len(s.Text) > saveLongChars {
-			ask = saveLongAfterMs * time.Millisecond
-		} else {
-			ask = saveAfterMs * time.Millisecond
-		}
-	}
-	gen := d.timerGen
-	d.timer = time.AfterFunc(ask, func() {
-		d.post(func() {
-			if gen != d.timerGen {
-				return
-			}
-			d.timer = nil
-			d.save()
-		})
-	})
-}
-
-func (d *TextDoc) Edit(text string) {
-	s := d.peek()
-	if s.Phase != PhaseReady || text == s.Text {
-		return
-	}
-	d.put(func(st *State) {
-		st.Text = text
-		st.Held = false
-	})
-	d.keepDraft()
-	d.schedule(0)
-}
-
-func (d *TextDoc) saved(text, rev string) {
-	var enc string
-	s := d.peek()
-	if s.Conflict != nil && s.Conflict.Disk != nil {
-		enc = s.Conflict.Disk.Encoding
-	} else if s.Disk != nil {
-		enc = s.Disk.Encoding
-	}
-	disk := &Disk{Text: text, Rev: rev, Encoding: enc}
-	d.put(func(st *State) {
-		st.Disk = disk
-		if st.Conflict != nil && st.Conflict.Disk != nil {
-			st.Disk.Path = st.Conflict.Disk.Path
-		}
-		st.Conflict = nil
-		st.Held = false
-		st.Error = ""
-		st.Refused = false
-	})
-	d.keepDraft()
-	if !d.pending(d.peek()) {
-		d.draftsClear()
-	}
-}
-
-func (d *TextDoc) SaveNow() {
-	if d.closed {
-		d.save()
-		return
-	}
-	d.save()
-}
-
-func (d *TextDoc) flushSave() {
-	s := d.peek()
-	if s.Phase != PhaseReady || s.Conflict != nil || s.Held || (s.Disk != nil && s.Disk.ReadOnly != "") || !d.pending(s) {
-		return
-	}
-	text := s.Text
-	base := ""
-	if s.Disk != nil {
-		base = s.Disk.Rev
-	}
-	if text != "" && !strings.HasPrefix(text, mark) && d.markPrefix == "" {
-		text = d.markPrefix + text
-	}
-	reply, err := d.src.Write(text, base)
-	d.post(func() {
-		d.applyWrite(reply, err, s.Text, text)
-	})
-}
-
-func (d *TextDoc) save() {
-	if d.writeBusy {
-		return
-	}
-	s := d.peek()
-	if s.Phase != PhaseReady || s.Conflict != nil || s.Held || (s.Disk != nil && s.Disk.ReadOnly != "") || !d.pending(s) {
-		return
-	}
-	d.stopTimer()
-	d.writeBusy = true
-	d.readSeq++
-	d.put(func(st *State) { st.Saving = true })
-	text := s.Text
-	sent := text
-	if d.markPrefix != "" && !strings.HasPrefix(sent, mark) {
-		sent = d.markPrefix + sent
-	}
-	base := ""
-	if s.Disk != nil {
-		base = s.Disk.Rev
-	}
-	go func() {
-		reply, err := d.src.Write(sent, base)
-		d.post(func() {
-			d.applyWrite(reply, err, text, sent)
-		})
-	}()
-}
-
-func (d *TextDoc) applyWrite(reply WriteReply, err error, text, sent string) {
-	d.writeBusy = false
-	if d.closed {
-		d.put(func(st *State) { st.Saving = false })
-		if err == nil && reply.HasConflict {
-			d.handleConflict(reply)
-			d.keepDraft()
-		}
-		return
-	}
-	if err != nil {
-		d.put(func(st *State) {
-			st.Saving = false
-			st.Error = err.Error()
-			st.Refused = errors.Is(err, ErrRefused)
-		})
-		d.keepDraft()
-		if !errors.Is(err, ErrRefused) || d.peek().Text == text {
-			d.schedule(retryMs * time.Millisecond)
-		}
-		return
-	}
-	if reply.HasConflict {
-		d.put(func(st *State) { st.Saving = false })
-		d.handleConflict(reply)
-		d.keepDraft()
-		return
-	}
-	wasText := d.peek().Text
-	changed := wasText != text
-	d.saved(text, reply.Rev)
-	d.put(func(st *State) {
-		st.Saving = false
-		st.Locked = reply.Locked
-		if changed {
-			st.Outside++
-		}
-	})
-	if changed {
-		d.schedule(0)
-	}
-	if d.undoReload != nil {
-		before := d.undoReload
-		d.undoReload = nil
-		d.undoReloadTo(before)
-	}
-}
-
-func (d *TextDoc) handleConflict(reply WriteReply) {
-	kept := reply.Kept
-	if kept == "" {
-		if cur := d.peek().Conflict; cur != nil {
-			kept = cur.Kept
-		}
-	}
-	d.put(func(st *State) {
-		st.Conflict = &Conflict{Disk: reply.Conflict, Kept: kept}
-		st.Error = ""
-		st.Refused = false
-	})
-}
-
 var ErrRefused = errors.New("refused")
-
-func (d *TextDoc) Overwrite() {
-	s := d.peek()
-	if s.Conflict == nil {
-		return
-	}
-	base := ""
-	if s.Conflict.Disk != nil {
-		base = s.Conflict.Disk.Rev
-	}
-	if d.writeBusy {
-		return
-	}
-	d.writeBusy = true
-	d.put(func(st *State) { st.Saving = true })
-	text := s.Text
-	sent := text
-	if d.markPrefix != "" && !strings.HasPrefix(sent, mark) {
-		sent = d.markPrefix + sent
-	}
-	go func() {
-		reply, err := d.src.Write(sent, base)
-		d.post(func() {
-			if err == nil && !reply.HasConflict {
-				savedText := d.peek().Text
-				d.saved(savedText, reply.Rev)
-				d.put(func(st *State) {
-					st.Saving = false
-					st.Conflict = nil
-					st.Locked = reply.Locked
-				})
-				if savedText != text {
-					d.schedule(0)
-				}
-				return
-			}
-			d.applyWrite(reply, err, text, sent)
-		})
-	}()
-}
-
-func (d *TextDoc) KeepMine() {
-	s := d.peek()
-	if s.Conflict == nil || (s.Conflict.Disk != nil && s.Conflict.Disk.ReadOnly != "") {
-		return
-	}
-	d.put(func(st *State) {
-		st.Disk = st.Conflict.Disk
-		st.Conflict = nil
-		st.Held = true
-	})
-	d.keepDraft()
-}
-
-func (d *TextDoc) Reload() *snapshot {
-	s := d.peek()
-	if s.Conflict == nil {
-		return nil
-	}
-	before := &snapshot{Text: s.Text, Disk: s.Disk}
-	d.adopt(s.Conflict.Disk)
-	return before
-}
-
-func (d *TextDoc) restoreBefore(before *snapshot, reloaded *Disk) {
-	d.put(func(st *State) {
-		st.Phase = PhaseReady
-		st.Text = before.Text
-		st.Disk = before.Disk
-		st.Conflict = nil
-		if revOf(reloaded) != revOf(before.Disk) {
-			st.Conflict = &Conflict{Disk: reloaded}
-		}
-		st.Held = false
-		st.Outside++
-	})
-	d.keepDraft()
-	d.schedule(0)
-}
-
-func (d *TextDoc) UndoReload(before *snapshot) {
-	if before == nil {
-		return
-	}
-	reloaded := d.peek().Disk
-	d.restoreBefore(before, reloaded)
-}
-
-func (d *TextDoc) undoReloadTo(before *snapshot) {
-	reloaded := d.peek().Disk
-	d.restoreBefore(before, reloaded)
-}
 
 func (d *TextDoc) ReadAgain() {
 	if d.writeBusy {

@@ -27,9 +27,9 @@ type reading struct {
 	pointed *ui.Signal[string]
 }
 
-func body(app *state.App, p *controller) {
-	sz := kit.Type(app)
-	engine := func() string {
+// engineName is the selected task's engine as rove-web names it.
+func engineName(app *state.App) func() string {
+	return func() string {
 		id := app.Selected.Get()
 		for _, task := range app.Tasks.Get() {
 			if task.ID == id && task.Engine != nil {
@@ -38,6 +38,11 @@ func body(app *state.App, p *controller) {
 		}
 		return ""
 	}
+}
+
+func body(app *state.App, p *controller) {
+	sz := kit.Type(app)
+	engine := engineName(app)
 	ui.DynamicOn(func() string {
 		l := p.load.Get()
 		return l.session

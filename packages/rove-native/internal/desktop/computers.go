@@ -1,15 +1,17 @@
 package desktop
 
 import (
-	"encoding/json"
 	"errors"
 	"log"
 	"net/url"
-	"os"
-	"path/filepath"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/egoist/mygo"
+
+	"rove-native/internal/kit"
+	"rove-native/internal/state"
 )
 
 type Computer struct {
@@ -19,111 +21,119 @@ type Computer struct {
 	Name   string `json:"name,omitempty"`
 }
 
-func RemoteTarget(raw string) (*url.URL, error) {
-	target, err := url.Parse(strings.TrimSpace(raw))
-	if err != nil {
-		return nil, errors.New("desktop: invalid computer url")
-	}
-	if target.Host == "" || (target.Scheme != "https" && target.Scheme != "http") {
-		return nil, errors.New("desktop: only http or https addresses can be opened")
-	}
-	return target, nil
+var computers struct {
+	sync.Mutex
+	list   []Computer
+	app    *state.App
+	window *mygo.Window
+	shown  string
 }
 
-func OpenURL(raw string) error {
-	target, err := RemoteTarget(raw)
-	if err != nil {
-		return err
-	}
-	return mygo.Shell.OpenExternal(target.String())
+func WatchComputers(app *state.App) {
+	computers.Lock()
+	computers.app = app
+	computers.Unlock()
+	app.Client.OnOpen(refreshComputers)
 }
 
-func OpenComputer(raw string) error {
-	target, err := RemoteTarget(raw)
-	if err != nil {
-		return err
+func refreshComputers() {
+	computers.Lock()
+	app := computers.app
+	computers.Unlock()
+	if app == nil {
+		return
 	}
-	log.Printf("[rove-native] opening a paired computer through %s", target.Scheme+"://"+target.Host)
-	return mygo.Shell.OpenExternal(target.String())
-}
-
-func HomeURL(bridgeURL string) string {
-	return BridgeHTTPURL(bridgeURL)
-}
-
-func computersFile() (string, error) {
-	dir, err := mygo.App.Path(mygo.PathUserData)
-	if err != nil {
-		return "", err
+	type reply struct {
+		Computers []Computer `json:"computers"`
 	}
-	return filepath.Join(dir, "computers.json"), nil
+	kit.Go(app, 15*time.Second, "computers.list", nil, func(out reply, err error) {
+		if err != nil {
+			log.Printf("computers.list: %v", err)
+			return
+		}
+		computers.Lock()
+		computers.list = out.Computers
+		computers.Unlock()
+	})
 }
 
 func SavedComputers() []Computer {
-	path, err := computersFile()
-	if err != nil {
-		return nil
-	}
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return nil
-	}
-	var list []Computer
-	if json.Unmarshal(data, &list) != nil {
-		return nil
-	}
-	out := list[:0]
-	for _, c := range list {
-		if c.Server != "" && c.Code != "" && c.Token != "" {
-			out = append(out, c)
-		}
-	}
-	return out
+	refreshComputers()
+	computers.Lock()
+	defer computers.Unlock()
+	return computers.list
 }
 
-func RememberComputer(c Computer) error {
-	if c.Server == "" || c.Code == "" || c.Token == "" {
-		return errors.New("desktop: a computer needs server, code and token")
+func OpenComputer(raw string) error {
+	target, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || target.Host == "" || (target.Scheme != "https" && target.Scheme != "http") {
+		return errors.New("desktop: only http or https addresses can be opened")
 	}
-	old := SavedComputers()
-	next := make([]Computer, 0, len(old)+1)
-	for _, item := range old {
-		if item.Server == c.Server && item.Code == c.Code {
-			continue
-		}
-		next = append(next, item)
-	}
-	next = append([]Computer{c}, next...)
-	path, err := computersFile()
-	if err != nil {
-		return err
-	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return err
-	}
-	data, err := json.Marshal(next)
-	if err != nil {
-		return err
-	}
-	return os.WriteFile(path, data, 0o600)
+	log.Printf("opening a paired computer at %s://%s", target.Scheme, target.Host)
+	mygo.RunOnMain(func() { showComputer(target) })
+	return nil
 }
 
-func ForgetComputer(server, code string) error {
-	old := SavedComputers()
-	next := old[:0]
-	for _, item := range old {
-		if item.Server == server && item.Code == code {
-			continue
+func isComputerWindow(w *mygo.Window) bool {
+	computers.Lock()
+	defer computers.Unlock()
+	return w != nil && w == computers.window
+}
+
+func OpenURL(raw string) error {
+	target, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || (target.Scheme != "https" && target.Scheme != "http" && target.Scheme != "mailto") {
+		return errors.New("desktop: only http, https or mailto links can be opened")
+	}
+	return mygo.Shell.OpenExternal(target.String())
+}
+
+func showComputer(target *url.URL) {
+	origin := target.Scheme + "://" + target.Host
+	computers.Lock()
+	win, previous := computers.window, computers.shown
+	computers.Unlock()
+	if win != nil {
+		if previous == target.String() {
+			win.Show()
+			if !NoFocus() {
+				win.Focus()
+			}
+			return
 		}
-		next = append(next, item)
+		win.Destroy()
 	}
-	path, err := computersFile()
-	if err != nil {
-		return err
+	win = mygo.NewWindow(mygo.WindowOptions{
+		Title:        AppName,
+		Width:        1200,
+		Height:       800,
+		DisableFocus: NoFocus(),
+		URL:          target.String(),
+		Page:         mygo.PageOptions{Untrusted: true},
+	})
+	leave := func(raw string) {
+		if u, err := url.Parse(raw); err == nil && (u.Scheme == "http" || u.Scheme == "https" || u.Scheme == "mailto") {
+			openExternal(u.String())
+		}
 	}
-	data, err := json.Marshal(next)
-	if err != nil {
-		return err
-	}
-	return os.WriteFile(path, data, 0o600)
+	win.Page().OnWillNavigate(func(e *mygo.NavigateEvent) {
+		if u, err := url.Parse(e.URL); err != nil || u.Scheme+"://"+u.Host != origin {
+			e.PreventDefault()
+			leave(e.URL)
+		}
+	})
+	win.Page().SetWindowOpenHandler(func(r mygo.WindowOpenRequest) *mygo.WindowOptions {
+		leave(r.URL)
+		return nil
+	})
+	win.OnClosed(func() {
+		computers.Lock()
+		if computers.window == win {
+			computers.window = nil
+		}
+		computers.Unlock()
+	})
+	computers.Lock()
+	computers.window, computers.shown = win, target.String()
+	computers.Unlock()
 }
