@@ -74,7 +74,7 @@ func watchHealth(app *state.App, c *ui.Context) {
 		}
 	}
 	app.Client.OnOpen(func() { app.Post(func() { c.After(healthDelay, check) }) })
-	everyVisible(c, healthEvery, check)
+	kit.EveryVisible(c, healthEvery, check)
 }
 
 // RefreshRove asks before restarting a stale daemon; it is app.refresh.

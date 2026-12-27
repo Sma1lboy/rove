@@ -23,6 +23,7 @@ import (
 	"rove-native/internal/feature/kanban"
 	"rove-native/internal/feature/mods"
 	"rove-native/internal/feature/newsession"
+	"rove-native/internal/feature/pairing"
 	"rove-native/internal/feature/routines"
 	"rove-native/internal/feature/sessions"
 	"rove-native/internal/feature/settings"
@@ -97,6 +98,7 @@ func New() *feature.Registry {
 	mods.Register(r)
 	usage.Register(r)
 	connectors.Register(r)
+	pairing.Register(r)
 	browser.Register(r)
 	artifacts.Register(r)
 	docs.Register(r)

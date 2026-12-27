@@ -38,7 +38,7 @@ func footer(app *state.App, reg *feature.Registry, quota quotaSignals) {
 		}()
 	}
 	app.Client.OnOpen(fetchGap)
-	everyVisible(ui.Current(), 30*time.Second, func() {
+	kit.EveryVisible(ui.Current(), 30*time.Second, func() {
 		if app.IsOpen() {
 			fetchGap()
 		}

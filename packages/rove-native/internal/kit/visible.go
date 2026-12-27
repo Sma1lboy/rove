@@ -1,4 +1,4 @@
-package shell
+package kit
 
 import (
 	"time"
@@ -6,8 +6,8 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// everyVisible runs fn every d while the window shows, and once as it shows again.
-func everyVisible(c *ui.Context, d time.Duration, fn func()) {
+// EveryVisible runs fn every d while the window shows, and once as it shows again.
+func EveryVisible(c *ui.Context, d time.Duration, fn func()) {
 	hidden := c.WindowHidden()
 	var cancel func()
 	var arm func()
