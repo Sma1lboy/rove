@@ -91,6 +91,17 @@ func (c *Client) RetryNow() {
 	}
 }
 
+func (c *Client) Reconnect() {
+	c.mu.Lock()
+	conn := c.conn
+	c.mu.Unlock()
+	if conn == nil {
+		c.RetryNow()
+		return
+	}
+	conn.Close()
+}
+
 func (c *Client) Start() {
 	go c.run()
 }

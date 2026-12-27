@@ -19,32 +19,9 @@ import (
 
 const controlHeight = 32
 
-func inputStyle(app *state.App) s.Attr {
-	sz := kit.Type(app)
-	return s.Of(
-		s.Height(controlHeight), s.Padding(0, 10), s.Radius(8), s.MinWidth(80),
-		s.FontSize(sz.Meta),
-		s.Background(func() s.Color { return app.Palette.Get().Inset }),
-		s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
-		s.PlaceholderColor(func() s.Color { return app.Palette.Get().Subtle }),
-		s.BorderWidth(1),
-		s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
-		s.Hover(s.BorderColor(s.Palette.BorderStrong)),
-		s.Focused(s.BorderColor(s.Palette.Focus)),
-	)
-}
+func inputStyle(app *state.App) s.Attr { return kit.Input(app) }
 
-func selectStyle(app *state.App) s.Attr {
-	sz := kit.Type(app)
-	return s.Of(
-		s.Height(controlHeight), s.Padding(0, 10), s.Radius(8), s.FontSize(sz.Meta), s.MinWidth(120), s.Gap(8),
-		s.Background(func() s.Color { return app.Palette.Get().Inset }),
-		s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
-		s.BorderWidth(1),
-		s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
-		s.Hover(s.Background(s.Palette.SurfaceHover)),
-	)
-}
+func selectStyle(app *state.App) s.Attr { return kit.Select(app) }
 
 func fitsJoined(labels []string) bool {
 	width := 0
@@ -103,7 +80,7 @@ func (m *model) selectRow(app *state.App, id, labelKey, hintKey, prefKey, fallba
 				segmented(app, "setting-choice:"+id, choices, labelOf, sel.Get, sel.Set)
 				return
 			}
-			ui.SelectNamed(sel, options, labelOf).Key("setting-select:" + id).Label(tr(labelKey)).Style(selectStyle(app))
+			ui.SelectNamed(sel, options, labelOf).Key("setting-select:" + id).Label(tr(labelKey)).Style(kit.Select(app))
 		})
 	})
 }
@@ -189,10 +166,6 @@ func commitError(prefKey, labelKey string, err error) string {
 		return tfp(key, "setting", setting, "example", example)
 	}
 	return errorText(err)
-}
-
-func (m *model) textRow(app *state.App, id, labelKey, hintKey, prefKey string, placeholder func() string, _ bool) {
-	m.textRowWith(app, id, labelKey, hintKey, prefKey, textOpts{placeholder: placeholder})
 }
 
 func (m *model) textRowWith(app *state.App, id, labelKey, hintKey, prefKey string, o textOpts) {
