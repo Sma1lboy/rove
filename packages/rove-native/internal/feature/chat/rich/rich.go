@@ -81,21 +81,23 @@ func (v *View) Apply(p theme.Palettes, sz theme.TypeScale) { v.theme = markdownT
 
 // Reply draws an assistant message, which may still be coming in.
 func (v *View) Reply(turn Turn, text *ui.Signal[string], done *ui.Signal[bool]) {
-	markdown.Stream(text, done, v.options(&turn))
+	markdown.Stream(func() string { return leftAlign(text.Get()) }, done, v.options(&turn))
 }
 
 // Live draws the text of a turn that is still being written.
 func (v *View) Live(turn Turn, src func() string) {
-	markdown.Stream(src, func() bool { return false }, v.options(&turn))
+	markdown.Stream(func() string { return leftAlign(src()) }, func() bool { return false }, v.options(&turn))
 }
 
 // User draws what the owner wrote: markdown without cards.
 func (v *View) User(text *ui.Signal[string], done *ui.Signal[bool]) {
-	markdown.Stream(text, done, v.options(nil))
+	markdown.Stream(func() string { return leftAlign(text.Get()) }, done, v.options(nil))
 }
 
 // Text draws markdown outside a message.
-func (v *View) Text(src func() string) { markdown.View(src, v.options(nil)) }
+func (v *View) Text(src func() string) {
+	markdown.View(func() string { return leftAlign(src()) }, v.options(nil))
+}
 
 // options are per view so that a card knows the message it is in. A nil turn
 // draws markdown without cards, as inside a card.
