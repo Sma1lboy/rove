@@ -205,7 +205,7 @@ func chatBotsRow(app *state.App, m *model, v chatView, row *chatStatus, name str
 			}
 			return value
 		})
-		sel.Key("chat-bot:" + row.ID).Label(func() string { return i18n.T("connectors.chatAnswers") }).Style(selectStyle(app))
+		sel.Key("chat-bot:" + row.ID).Label(func() string { return i18n.T("connectors.chatAnswers") }).Style(kit.Select(app))
 		sel.Disabled(func() bool { return busy })
 		if row.BotTaskID == "" {
 			warningLine(app, i18n.T("connectors.chatNoBotNote"))

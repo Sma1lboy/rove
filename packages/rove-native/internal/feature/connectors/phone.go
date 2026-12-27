@@ -224,33 +224,38 @@ func phoneDeviceID(phone pairedPhone) string {
 	return phone.Device
 }
 
-func shortWhen(raw string) string {
-	if raw == "" {
-		return ""
+func day(t time.Time) string {
+	if i18n.Current() == "en" {
+		return t.Format("Jan 2")
 	}
+	return t.Format("1月2日")
+}
+
+func localWhen(raw string, format func(time.Time) string) string {
 	t, err := time.Parse(time.RFC3339, raw)
 	if err != nil {
 		return raw
 	}
-	now := time.Now()
-	if t.Year() == now.Year() && t.YearDay() == now.YearDay() {
-		return t.Local().Format("15:04")
-	}
-	return t.Local().Format("01-02 15:04")
+	return format(t.Local())
+}
+
+func shortWhen(raw string) string {
+	return localWhen(raw, func(t time.Time) string {
+		if i18n.Current() == "en" {
+			return day(t) + ", " + t.Format("15:04")
+		}
+		return day(t) + " " + t.Format("15:04")
+	})
 }
 
 func phoneRow(app *state.App, m *model, v phoneView, phone pairedPhone) {
 	sz := kit.Type(app)
 	seen := i18n.T("connectors.phoneConnected")
-	seenTone := "success"
 	if !phone.Connected {
 		seen = fill("connectors.phoneLastSeen", "time", shortWhen(phone.LastSeenAt))
-		seenTone = "muted"
 	}
-	pairedDate := phone.PairedAt
-	if len(pairedDate) >= 10 {
-		pairedDate = pairedDate[:10]
-	}
+	paired := fill("connectors.phonePairedOn", "date", localWhen(phone.PairedAt, day))
+	confirming := v.ConfirmDevice == phone.Device
 	ui.Column().Style(
 		s.Width(s.Fill), s.Padding(10, 0), s.Gap(6),
 	).Children(func() {
@@ -260,20 +265,29 @@ func phoneRow(app *state.App, m *model, v phoneView, phone pairedPhone) {
 					s.FontSize(sz.Body), s.FontWeight(s.Medium), s.SingleLine(true),
 					s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 				)
-				ui.Row().Style(s.Wrap(true), s.Gap(6), s.Align(s.Center)).Children(func() {
-					statePill(app, seen, seenTone)
-					noteText(app, fill("connectors.phonePairedOn", "date", pairedDate))
-					subtleText(app, phoneDeviceID(phone))
-				})
+				ui.RichText(func() {
+					ui.Text(seen).Style(s.TextColor(func() s.Color {
+						if phone.Connected {
+							return app.Palette.Get().Success
+						}
+						return app.Palette.Get().Muted
+					}))
+					ui.Text(" · " + paired + " · ")
+					ui.Text(phoneDeviceID(phone)).Style(s.Font(theme.MonoFont))
+				}).Style(
+					s.Width(s.Fill), s.FontSize(sz.Meta), s.LineHeight(theme.BodyLineHeight), s.SingleLine(true),
+					s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+				)
 			})
-			disabled := func() bool { return v.Busy }
-			linkButton(app, "phone-forget:"+phone.Device,
-				func() string { return i18n.T("connectors.phoneForget") }, disabled,
-				func() {
-					m.updatePhones(func(p *phoneView) { p.ConfirmDevice = phone.Device; p.Error = "" })
-				})
+			if !confirming {
+				linkButton(app, "phone-forget:"+phone.Device,
+					func() string { return i18n.T("connectors.phoneForget") }, func() bool { return v.Busy },
+					func() {
+						m.updatePhones(func(p *phoneView) { p.ConfirmDevice = phone.Device; p.Error = "" })
+					}).Style(s.TextColor(func() s.Color { return app.Palette.Get().Error }))
+			}
 		})
-		if v.ConfirmDevice == phone.Device {
+		if confirming {
 			confirmBlock(app, "phone-forget-confirm:"+phone.Device,
 				i18n.T("connectors.phoneForgetBody"), i18n.T("connectors.phoneForget"), v.Busy,
 				func() { m.phoneForget(phone.Device) },
@@ -357,9 +371,6 @@ func phoneCard(app *state.App, m *model, flash bool, example func()) ui.Element 
 		}
 		if v.Error != "" {
 			errorLine(app, v.Error)
-		}
-		if v.Loaded && v.Err == "" && len(v.Phones) == 0 {
-			noteText(app, i18n.T("connectors.phoneEmpty"))
 		}
 		if len(v.Phones) > 0 {
 			ui.Column().Style(
