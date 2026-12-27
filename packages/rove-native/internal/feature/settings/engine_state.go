@@ -11,6 +11,7 @@ import (
 
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -226,20 +227,6 @@ func (es *engineState) load() {
 	}
 }
 
-func (es *engineState) toast(message string) {
-	if message == "" || es.ctx == nil {
-		return
-	}
-	es.ctx.AddToast(ui.Toast{Title: message, Type: "error"})
-}
-
-func (es *engineState) notify(message string) {
-	if message == "" || es.ctx == nil {
-		return
-	}
-	es.ctx.AddToast(ui.Toast{Title: message})
-}
-
 func (es *engineState) find(id string) (engineInfo, bool) {
 	for _, e := range es.data.Get().Engines {
 		if e.ID == id {
@@ -302,27 +289,13 @@ func (es *engineState) ordered() []engineInfo {
 }
 
 func (es *engineState) run(op string, args map[string]any, done func(errText string)) {
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-		defer cancel()
-		var out map[string]any
-		err := es.app.Client.Request(ctx, op, args, &out)
-		es.app.Post(func() {
-			if err != nil {
-				msg := errorText(err)
-				es.toast(msg)
-				go es.load()
-				if done != nil {
-					done(msg)
-				}
-				return
-			}
-			go es.load()
-			if done != nil {
-				done("")
-			}
-		})
-	}()
+	kit.Go(es.app, 20*time.Second, op, args, func(_ map[string]any, err error) {
+		kit.ToastError(es.ctx, err)
+		go es.load()
+		if done != nil {
+			done(errorText(err))
+		}
+	})
 }
 
 func (es *engineState) move(id string, delta int) {
@@ -341,18 +314,13 @@ func (es *engineState) move(id string, delta int) {
 	}
 	ids[at], ids[next] = ids[next], ids[at]
 	es.order.Set(append([]string(nil), ids...))
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-		defer cancel()
-		err := es.app.Client.Request(ctx, "engine.setOrder", map[string]any{"ids": ids}, nil)
-		es.app.Post(func() {
-			if err != nil {
-				es.toast(errorText(err))
-				es.order.Set(nil)
-			}
-			go es.load()
-		})
-	}()
+	kit.Go(es.app, 15*time.Second, "engine.setOrder", map[string]any{"ids": ids}, func(_ any, err error) {
+		if err != nil {
+			kit.ToastError(es.ctx, err)
+			es.order.Set(nil)
+		}
+		go es.load()
+	})
 }
 
 func (es *engineState) beginEdit(kind, id, name, text string) {
@@ -399,19 +367,11 @@ func (es *engineState) runIntegrations(op string) {
 		return
 	}
 	es.integrationsBusy.Set(true)
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
-		defer cancel()
-		var out map[string]any
-		err := es.app.Client.Request(ctx, op, nil, &out)
-		es.app.Post(func() {
-			es.integrationsBusy.Set(false)
-			if err != nil {
-				es.toast(errorText(err))
-			}
-			go es.load()
-		})
-	}()
+	kit.Go(es.app, 60*time.Second, op, nil, func(_ map[string]any, err error) {
+		es.integrationsBusy.Set(false)
+		kit.ToastError(es.ctx, err)
+		go es.load()
+	})
 }
 
 func (es *engineState) installCommand(command string) {
@@ -426,7 +386,7 @@ func (es *engineState) installCommand(command string) {
 			TaskID string `json:"taskId"`
 		}
 		if err := es.app.Client.Request(ctx, "task.openScratch", nil, &scratch); err != nil {
-			es.app.Post(func() { es.toast(errorText(err)) })
+			es.app.Post(func() { kit.ToastError(es.ctx, err) })
 			return
 		}
 		if scratch.TaskID == "" {
@@ -435,7 +395,7 @@ func (es *engineState) installCommand(command string) {
 		if err := es.app.Client.Request(ctx, "tab.new", map[string]any{
 			"taskId": scratch.TaskID, "kind": "shell", "own": true, "type": cmd,
 		}, nil); err != nil {
-			es.app.Post(func() { es.toast(errorText(err)) })
+			es.app.Post(func() { kit.ToastError(es.ctx, err) })
 			return
 		}
 		es.app.Post(func() { es.app.Select(scratch.TaskID) })
@@ -443,25 +403,17 @@ func (es *engineState) installCommand(command string) {
 }
 
 func (es *engineState) installSkill() {
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-		defer cancel()
-		var reply struct {
-			Error *string `json:"error"`
+	kit.Go(es.app, 30*time.Second, "skill.install", nil, func(reply struct {
+		Error *string `json:"error"`
+	}, err error) {
+		switch {
+		case err != nil:
+			kit.ToastError(es.ctx, err)
+		case reply.Error != nil && *reply.Error != "":
+			kit.Toast(es.ctx, "error", *reply.Error)
+		default:
+			kit.Toast(es.ctx, "", i18n.Peek("settings.engines.skillInstalledToast"))
 		}
-		err := es.app.Client.Request(ctx, "skill.install", nil, &reply)
-		es.app.Post(func() {
-			if err != nil {
-				es.toast(errorText(err))
-				go es.load()
-				return
-			}
-			if reply.Error != nil && *reply.Error != "" {
-				es.toast(*reply.Error)
-			} else {
-				es.notify(i18n.Peek("settings.engines.skillInstalledToast"))
-			}
-			go es.load()
-		})
-	}()
+		go es.load()
+	})
 }

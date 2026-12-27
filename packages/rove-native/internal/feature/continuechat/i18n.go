@@ -24,7 +24,6 @@ var zh = map[string]string{
 	"continuechat.runAgainLoading":  "加载中…",
 	"continuechat.uncertain":        "无法确认启动结果。请先查看会话列表，避免重复创建。",
 	"continuechat.cancel":           "取消",
-	"continuechat.close":            "关闭",
 	"continuechat.engine":           "引擎",
 }
 
@@ -46,6 +45,5 @@ var en = map[string]string{
 	"continuechat.runAgainLoading":  "Loading…",
 	"continuechat.uncertain":        "Start unconfirmed. Check Sessions before starting again.",
 	"continuechat.cancel":           "Cancel",
-	"continuechat.close":            "Close",
 	"continuechat.engine":           "Engine",
 }

@@ -12,6 +12,7 @@ import (
 	"rove-native/internal/editorui"
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/textdoc"
 )
@@ -559,12 +560,10 @@ func (m *Model) scheduleFollows(e *docEntry) {
 
 func (m *Model) notify(msg string) {
 	if c := m.ctx; c != nil {
-		c.Toast(msg)
+		kit.Toast(c, "", msg)
 		return
 	}
-	if c := ui.Current(); c != nil {
-		c.Toast(msg)
-	}
+	kit.Toast(ui.Current(), "", msg)
 }
 
 func (m *Model) notifyAction(msg, label string, action func()) {

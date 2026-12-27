@@ -2,12 +2,16 @@ package artifacts
 
 import (
 	"strings"
+	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
+
+const mostValueShown = 100_000
 
 func markedSpans(text, query string, base, mark s.Color) []ui.Span {
 	wanted := strings.ToLower(strings.TrimSpace(query))
@@ -38,55 +42,80 @@ func markedSpans(text, query string, base, mark s.Color) []ui.Span {
 	return out
 }
 
-func copyToClipboard(ctx *ui.Context, text string) {
-	if ctx == nil {
-		return
+// copyButton writes text() to the clipboard and shows a check for a moment.
+func copyButton(app *state.App, ctx *ui.Context, key, label string, text func() string, withLabel bool) ui.Element {
+	done := ui.NewSignal(false)
+	name := func() string { return tr(label) }
+	icon := func() string {
+		if done.Get() {
+			return "check"
+		}
+		return "copy"
 	}
-	ctx.WriteClipboard(text)
+	press := func() {
+		if ctx == nil {
+			return
+		}
+		ctx.WriteClipboard(text())
+		done.Set(true)
+		ctx.After(1500*time.Millisecond, func() { done.Set(false) })
+	}
+	if withLabel {
+		return kit.Button(app, kit.ButtonProps{Key: key, Label: name, IconName: icon, Tone: kit.Quiet, Height: 24, OnClick: press})
+	}
+	return kit.IconButton(app, kit.IconButtonProps{Key: key, Label: name, IconName: icon, Size: 24, IconSize: 14, OnClick: press})
 }
 
-func valueStrip(app *state.App, ctx *ui.Context, label func() string, body func() string, copyPath bool, onClose func()) ui.Element {
-	sz := typeScale(app)
-	return ui.Column().Style(
+type stripProps struct {
+	label    string
+	body     *string // nil for a branch: there is only the value to copy
+	value    func() string
+	copyPath bool
+	close    func()
+}
+
+func valueStrip(app *state.App, ctx *ui.Context, p stripProps) {
+	sz := kit.Type(app)
+	ui.Column().Label(p.label).Style(
 		s.Width(s.Fill), s.NoShrink(true), s.MaxHeight(s.Percent(40)),
 		s.BorderWidth(1, 0, 0, 0),
 		s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
 		s.Background(func() s.Color { return app.Palette.Get().Surface }),
 	).Children(func() {
-		ui.Row().Style(s.Width(s.Fill), s.Height(28), s.Padding(0, 6, 0, 12), s.Gap(4), s.Align(s.Center)).Children(func() {
-			ui.Text(label).Tooltip(label).Selectable().Style(
+		ui.Row().Style(s.Width(s.Fill), s.Padding(2, 4, 2, 12), s.Gap(2), s.Align(s.Center)).Children(func() {
+			ui.Text(p.label).Tooltip(p.label).Selectable().Style(
 				s.Font(themeMono()), s.FontSize(sz.Mono), s.Grow(1), s.MinWidth(0), s.SingleLine(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 			)
-			if copyPath {
-				ui.Button(func() string { return tr("dataView.copyPath") }).Key("value-strip-copy-path").
-					OnClick(func() { copyToClipboard(ctx, label()) }).
-					Style(linkButtonStyle(app, sz)...)
+			if p.copyPath {
+				copyButton(app, ctx, "value-strip-copy-path", "dataView.copyPath", func() string { return p.label }, false)
 			}
-			iconButton(app, "close", "dataView.close", "value-strip-close", onClose)
+			kit.CloseButton(app, "value-strip-close", p.close)
 		})
-		ui.ScrollView().Style(s.Width(s.Fill), s.MinHeight(0)).Children(func() {
-			ui.Text(func() string {
-				raw := body()
-				if raw == "" {
-					return tr("dataView.emptyCell")
+		if p.body != nil {
+			body := *p.body
+			if len(body) > mostValueShown {
+				body = strings.ToValidUTF8(body[:mostValueShown], "")
+			}
+			ui.ScrollView().Style(s.Width(s.Fill), s.MinHeight(0)).Children(func() {
+				shown := body
+				if shown == "" {
+					shown = tr("dataView.emptyCell")
 				}
-				return raw
-			}).Selectable().Style(
-				s.Font(themeMono()), s.FontSize(sz.Mono), s.LineHeight(1.5),
-				s.Width(s.Fill), s.Padding(0, 12, 8, 12), s.Wrap(true),
-				s.TextColor(func() s.Color {
-					if body() == "" {
-						return app.Palette.Get().Subtle
-					}
-					return app.Palette.Get().Ink
-				}),
-			)
-		})
-		ui.Row().Style(s.Width(s.Fill), s.Padding(0, 12, 8, 12)).Children(func() {
-			ui.Button(func() string { return tr("dataView.copyValue") }).Key("value-strip-copy").
-				OnClick(func() { copyToClipboard(ctx, body()) }).
-				Style(buttonStyle(app, 24)...)
+				ui.Text(shown).Selectable().Style(
+					s.Font(themeMono()), s.FontSize(sz.Mono), s.LineHeight(1.5),
+					s.Width(s.Fill), s.Padding(0, 12, 8, 12), s.Wrap(true),
+					s.TextColor(func() s.Color {
+						if body == "" {
+							return app.Palette.Get().Subtle
+						}
+						return app.Palette.Get().Ink
+					}),
+				)
+			})
+		}
+		ui.Row().Style(s.Width(s.Fill), s.Padding(0, 6, 8, 6)).Children(func() {
+			copyButton(app, ctx, "value-strip-copy", "dataView.copyValue", p.value, true)
 		})
 	})
 }

@@ -130,7 +130,6 @@ var zh = map[string]string{
 	"connectors.phoneForget":       "移除",
 	"connectors.phoneForgetBody":   "这台手机会被登出，它的配对码也随之失效。要再用，重新配对即可。",
 	"connectors.phoneForgetFailed": "移除手机失败：{error}",
-	"connectors.phoneEmpty":        "还没有已配对的设备。",
 	"connectors.phoneApprove":      "每台设备都由你批准",
 
 	"connectors.chatSetUp":            "设置{name}",
@@ -504,7 +503,6 @@ var en = map[string]string{
 	"connectors.phoneForget":       "Forget",
 	"connectors.phoneForgetBody":   "This phone is signed out and its code stops working. To use it again, pair it again.",
 	"connectors.phoneForgetFailed": "Couldn't forget the phone: {error}",
-	"connectors.phoneEmpty":        "No devices paired yet.",
 	"connectors.phoneApprove":      "You approve each device",
 
 	"connectors.chatSetUp":            "Set up {name}",
