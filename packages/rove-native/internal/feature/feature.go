@@ -33,6 +33,10 @@ type Panel struct {
 	Title func() string
 	Icon  string
 	View  View
+	// Meter, when set, turns the panel's header button into a percent ring
+	// while it has a reading. It is called as the button is made (to watch
+	// what the reading depends on) and returns a tracked read.
+	Meter func(app *state.App, r *Registry) func() (percent float64, label string, ok bool)
 }
 
 type ToolData struct {
@@ -162,6 +166,7 @@ type Registry struct {
 	drops          []ComposerDrop
 	keyHooks       []ComposerKeyHook
 	commands       []Command
+	navRows        []func(*state.App) []NavRow
 }
 
 func (r *Registry) reserve(kind, id string, seen *map[string]bool) {
@@ -188,6 +193,28 @@ func (r *Registry) AddSidebar(id string, view View) {
 
 func (r *Registry) Sidebar() []SidebarSlot {
 	return r.sidebar
+}
+
+// NavRow is a row a feature lists in the top nav, after the fixed entries and
+// before Mods.
+type NavRow struct {
+	Key    string
+	Label  string
+	Mark   func() ui.Element
+	Active func() bool
+	Click  func()
+}
+
+// AddNavRows registers rows that change with feature state; rows is called
+// inside a binding.
+func (r *Registry) AddNavRows(rows func(*state.App) []NavRow) { r.navRows = append(r.navRows, rows) }
+
+func (r *Registry) NavRows(app *state.App) []NavRow {
+	var out []NavRow
+	for _, rows := range r.navRows {
+		out = append(out, rows(app)...)
+	}
+	return out
 }
 
 func (r *Registry) AddPage(p Page) {

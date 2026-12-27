@@ -13,6 +13,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/bridge"
+	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
 	"rove-native/internal/kit"
 	"rove-native/internal/state"
@@ -131,6 +132,7 @@ type chatBotConfirm struct {
 
 type model struct {
 	app     *state.App
+	reg     *feature.Registry
 	mu      sync.Mutex
 	request func(context.Context, string, any, any) error
 	post    func(func())
@@ -952,7 +954,7 @@ func (m *model) phoneForget(device string) {
 	if m.Phones.Peek().Busy {
 		return
 	}
-	m.updatePhones(func(v *phoneView) { v.Busy = true; v.Error = ""; v.ConfirmDevice = "" })
+	m.updatePhones(func(v *phoneView) { v.Busy = true; v.Error = "" })
 	go func() {
 		var reply struct {
 			Forgotten bool `json:"forgotten"`
@@ -961,6 +963,7 @@ func (m *model) phoneForget(device string) {
 		m.ui(func() {
 			m.updatePhones(func(v *phoneView) {
 				v.Busy = false
+				v.ConfirmDevice = ""
 				if err != nil {
 					v.Error = fillT("connectors.phoneForgetFailed", "error", kit.ErrorText(err))
 				}

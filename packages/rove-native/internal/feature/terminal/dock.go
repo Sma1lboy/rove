@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"regexp"
+	"rove-native/internal/kit"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -595,7 +596,7 @@ func (d *dock) sendResizeLocked() {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 		err := d.mgr.do(ctx, "term.resize", map[string]any{"stream": stream, "cols": cols, "rows": rows}, nil)
-		if apiCode(err) == "NOT_ATTACHED" {
+		if kit.ErrorCode(err) == "NOT_ATTACHED" {
 			d.mgr.dispatch(func() { d.p.reattachDock(d) })
 		}
 	}()
@@ -744,7 +745,7 @@ func (d *dock) sendInput(stream string, item *inputItem, data string, seq uint64
 		d.pumpInput()
 		return
 	}
-	code := apiCode(err)
+	code := kit.ErrorCode(err)
 	if d.closed || d.inputClosed {
 		d.removeInputLocked(item)
 		d.mu.Unlock()

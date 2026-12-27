@@ -38,11 +38,7 @@ func Dialogs(app *state.App) {
 					s.FontSize(sz.Display), s.FontWeight(s.Semibold), s.Grow(1), s.SingleLine(true),
 					s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 				)
-				kit.IconButton(app, kit.IconButtonProps{
-					Key: "continuechat-close", Icon: "close",
-					Label:   func() string { return i18n.T("continuechat.close") },
-					OnClick: func() { d.close() },
-				})
+				kit.CloseButton(app, "continuechat-close", func() { d.close() })
 			})
 			source := task.Name()
 			if source == "" {

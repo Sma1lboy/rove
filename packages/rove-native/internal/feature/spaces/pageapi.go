@@ -1,453 +1,252 @@
 package spaces
 
 import (
-	"context"
+	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"math"
+	"net/url"
 	"strings"
-	"sync"
-	"time"
 
-	"github.com/egoist/mygo"
+	"golang.org/x/net/idna"
 
 	"rove-native/internal/bridge"
-	"rove-native/internal/state"
+	"rove-native/internal/kit"
 )
 
-var (
-	hostsMu sync.Mutex
-	hosts   = map[*mygo.Page]*spaceHost{}
-)
-
-type pageMsg struct {
-	Type    string           `json:"type"`
-	Kind    string           `json:"kind"`
-	Message string           `json:"message"`
-	Writes  []map[string]any `json:"writes"`
-	Job     string           `json:"job"`
-	Params  map[string]any   `json:"params"`
-	Target  string           `json:"target"`
+// attached is one page that connected its port. Its messages and replies are
+// the SpacePageEvent / SpaceReply shapes of rove-web's space-live.ts.
+type attached struct {
+	frame   *frame
+	started bool
+	loaded  bool
+	held    bool
+	waiting []func()
 }
 
-type spaceBridge struct{}
-
-func okResult(v any) string {
-	data, err := json.Marshal(map[string]any{"ok": true, "result": v})
-	if err != nil {
-		return `{"ok":false,"error":{"code":"FAILED","message":"cannot encode reply"}}`
+func (l *liveSpace) attach(f *frame, held bool) *attached {
+	p := &attached{frame: f, held: held}
+	l.pages[p] = true
+	if l.hasRev {
+		l.open()
 	}
-	return string(data)
+	return p
 }
 
-func errResult(err error) string {
-	code := "FAILED"
-	msg := err.Error()
-	var api *bridge.APIError
-	if errors.As(err, &api) {
-		code = api.Code
-		if api.Message != "" {
-			msg = api.Message
-		}
-	}
-	data, _ := json.Marshal(map[string]any{"ok": false, "error": map[string]any{"code": code, "message": msg}})
-	return string(data)
-}
-
-type uiResult struct {
-	v   any
-	err error
-}
-
-func onUI(ctx context.Context, app *state.App, fn func() (any, error)) (any, error) {
-	ch := make(chan uiResult, 1)
-	app.Post(func() {
-		v, err := fn()
-		ch <- uiResult{v: v, err: err}
-	})
-	select {
-	case r := <-ch:
-		return r.v, r.err
-	case <-ctx.Done():
-		return nil, ctx.Err()
+func (p *attached) release() {
+	acts := p.waiting
+	p.waiting, p.held = nil, false
+	for _, act := range acts {
+		act()
 	}
 }
 
-func (b *spaceBridge) Call(ctx context.Context, payload string) (string, error) {
-	page := mygo.CallerPage(ctx)
-	hostsMu.Lock()
-	host := hosts[page]
-	hostsMu.Unlock()
-	if host == nil || host.live == nil {
-		return errResult(&bridge.APIError{Code: "NOT_CONNECTED", Message: "space page is gone"}), nil
-	}
-	var msg pageMsg
-	if err := json.Unmarshal([]byte(payload), &msg); err != nil {
-		return errResult(errors.New("bad space request")), nil
-	}
-	switch msg.Type {
-	case "hello":
-		v, err := onUI(ctx, host.app, func() (any, error) {
-			host.started = true
-			return map[string]any{"start": host.live.startEvent()}, nil
-		})
-		if err != nil {
-			return errResult(err), nil
-		}
-		return okResult(v), nil
-	case "write":
-		rev, changes, err := spaceWrite(host.app, host.live.space, msg.Writes)
-		if err != nil {
-			if isConflict(err) {
-				refreshLive(host)
-			}
-			return errResult(err), nil
-		}
-		_, err = onUI(ctx, host.app, func() (any, error) {
-			host.live.applyChanges(rev, changes)
-			host.live.emit(map[string]any{"type": "changes", "rev": rev, "changes": changes})
-			host.live.bump()
-			return nil, nil
-		})
-		if err != nil {
-			return errResult(err), nil
-		}
-		return okResult(map[string]any{"changes": changes}), nil
-	case "refresh":
-		refreshLive(host)
-		return okResult(map[string]any{}), nil
-	case "run":
-		params := msg.Params
-		if params == nil {
-			params = map[string]any{}
-		}
-		raw, err := spaceRun(host.app, host.live.space, msg.Job, params, false)
-		if err != nil {
-			if isConflict(err) {
-				refreshLive(host)
-			}
-			return errResult(err), nil
-		}
-		var result any
-		_ = json.Unmarshal(raw, &result)
-		_, err = onUI(ctx, host.app, func() (any, error) {
-			var reply struct {
-				State    string         `json:"state"`
-				Run      *SpaceRun      `json:"run"`
-				Job      SpaceJobView   `json:"job"`
-				Prompt   string         `json:"prompt"`
-				Params   map[string]any `json:"params"`
-				MayAllow bool           `json:"mayAllow"`
-			}
-			if json.Unmarshal(raw, &reply) == nil {
-				if reply.Run != nil {
-					host.live.addRun(*reply.Run)
-				}
-				if reply.State == "confirm" {
-					host.runConfirm.Set(&runConfirm{Job: reply.Job, Prompt: reply.Prompt, Params: reply.Params, MayAllow: reply.MayAllow})
-				} else {
-					host.runConfirm.Set(nil)
-				}
-			}
-			return nil, nil
-		})
-		if err != nil {
-			return errResult(err), nil
-		}
-		return okResult(result), nil
-	case "open":
-		target := strings.TrimSpace(msg.Target)
-		_, err := onUI(ctx, host.app, func() (any, error) {
-			if strings.HasPrefix(target, "https://") {
-				host.pendingOpen.Set(target)
-			} else if target != "" {
-				host.app.Selected.Set(target)
-				host.app.Page.Set("")
-			}
-			return nil, nil
-		})
-		if err != nil {
-			return errResult(err), nil
-		}
-		return okResult(map[string]any{}), nil
-	case "event":
-		_, err := onUI(ctx, host.app, func() (any, error) {
-			host.event(msg.Kind, msg.Message)
-			return nil, nil
-		})
-		if err != nil {
-			return errResult(err), nil
-		}
-		return okResult(map[string]any{}), nil
-	}
-	return errResult(errors.New("unknown space request")), nil
+type pageSays struct {
+	Type    string          `json:"type"`
+	Message json.RawMessage `json:"message"`
+	ID      json.RawMessage `json:"id"`
+	Writes  json.RawMessage `json:"writes"`
+	Target  json.RawMessage `json:"target"`
+	Job     json.RawMessage `json:"job"`
+	Params  json.RawMessage `json:"params"`
 }
 
-func isConflict(err error) bool {
-	var api *bridge.APIError
-	return errors.As(err, &api) && api.Code == "SPACE_CONFLICT"
+func jsString(raw json.RawMessage) string {
+	var v string
+	if json.Unmarshal(raw, &v) != nil {
+		return string(raw)
+	}
+	return v
 }
 
-func refreshLive(host *spaceHost) {
-	raw, err := openSpace(host.app, host.live.space, nil)
-	if err != nil {
+func (p *attached) hear(data json.RawMessage) {
+	var said pageSays
+	if json.Unmarshal(data, &said) != nil {
 		return
 	}
-	host.app.Post(func() {
-		host.live.applyOpen(raw)
-		if host.started {
-			host.live.emit(map[string]any{"type": "rows", "rev": host.live.rev, "rows": host.live.rowList()})
+	switch said.Type {
+	case "loaded":
+		p.loaded = true
+		if p.started {
+			p.frame.settle()
 		}
-	})
+		return
+	case "typing":
+		p.frame.typing()
+		return
+	case "error":
+		msg := []rune(jsString(said.Message))
+		p.frame.failed(string(msg[:min(len(msg), 500)]))
+		return
+	}
+	var id float64
+	if len(said.ID) == 0 || json.Unmarshal(said.ID, &id) != nil || id != math.Trunc(id) || math.Abs(id) > 1<<53 {
+		return
+	}
+	act := func() { p.act(int64(id), said) }
+	if p.held {
+		p.waiting = append(p.waiting, act)
+		return
+	}
+	act()
 }
 
-func (h *spaceHost) event(kind, message string) {
-	switch kind {
-	case "loaded":
-		if h.reported {
+var errUnknown = errors.New("Rove does not know this request")
+
+func (p *attached) act(id int64, said pageSays) {
+	f := p.frame
+	l := f.live
+	switch said.Type {
+	case "write":
+		l.write(said.Writes, func(changes []json.RawMessage, err error) {
+			if err != nil {
+				p.refuse(id, err)
+				return
+			}
+			p.answer(id, map[string]any{"changes": changes})
+		})
+	case "open":
+		var target string
+		_ = json.Unmarshal(said.Target, &target)
+		place := target
+		if _, ok := l.sessionTitle(target); !ok {
+			place = webAddress(target)
+		}
+		if place == "" {
+			p.refuse(id, errors.New("open takes a session this space can see, or an https address"))
 			return
 		}
-		h.scheduleReport()
-	case "error":
-		if message == "" {
-			message = "script error"
+		f.hooks.open(place)
+		p.answer(id, nil)
+	case "run":
+		params := map[string]any{}
+		dec := json.NewDecoder(bytes.NewReader(said.Params))
+		dec.UseNumber()
+		if dec.Decode(&params) != nil || params == nil {
+			params = map[string]any{}
 		}
-		h.errs = append(h.errs, message)
-		if len(h.errs) > 12 {
-			h.errs = h.errs[len(h.errs)-12:]
-		}
-		h.pageErr.Set(message)
-		h.scheduleReport()
-	}
-}
-
-func (h *spaceHost) scheduleReport() {
-	if h.timer != nil {
-		h.timer.Stop()
-	}
-	h.timer = time.AfterFunc(700*time.Millisecond, func() {
-		h.app.Post(func() {
-			h.timer = nil
-			if h.reported || h.live.closed {
-				return
-			}
-			h.reported = true
-			ok := len(h.errs) == 0
-			errs := append([]string(nil), h.errs...)
-			if ok {
-				h.pageErr.Set("")
-			}
-			go spaceReport(h.app, h.live.space, h.live.version, ok, errs)
-		})
-	})
-}
-
-func (h *spaceHost) confirmRun() {
-	confirm := h.runConfirm.Peek()
-	if confirm == nil {
-		return
-	}
-	host := h
-	job := confirm.Job.ID
-	params := confirm.Params
-	go func() {
-		raw, err := spaceRun(host.app, host.live.space, job, params, true)
-		host.app.Post(func() {
+		f.hooks.run(jsString(said.Job), params, func(result json.RawMessage, err error) {
 			if err != nil {
-				host.pageErr.Set(spaceErrorText(err))
+				p.refuse(id, err)
 				return
 			}
-			host.runConfirm.Set(nil)
-			var reply struct {
-				Run *SpaceRun `json:"run"`
+			p.answer(id, result)
+		})
+	default:
+		p.refuse(id, errUnknown)
+	}
+}
+
+func (p *attached) answer(id int64, result any) {
+	reply := map[string]any{"type": "reply", "id": id, "ok": true}
+	if result != nil {
+		reply["result"] = result
+	}
+	p.reply(reply)
+}
+
+func (p *attached) refuse(id int64, err error) {
+	reply := map[string]any{"type": "reply", "id": id, "ok": false, "code": "FAILED", "message": kit.ErrorText(err)}
+	switch code := kit.ErrorCode(err); {
+	case spaceErrorCodes[code]:
+		data := map[string]any{}
+		var api *bridge.APIError
+		if errors.As(err, &api) {
+			_ = json.Unmarshal(api.Detail, &data)
+		}
+		data["code"] = code
+		reply["code"], reply["data"] = code, data
+	case kit.Offline(err):
+		reply["code"] = "OFFLINE"
+	}
+	p.reply(reply)
+}
+
+func (p *attached) reply(msg any) {
+	if p.frame.live.pages[p] {
+		p.frame.post(msg)
+	}
+}
+
+func writesOf(raw json.RawMessage) []map[string]json.RawMessage {
+	var given []map[string]json.RawMessage
+	_ = json.Unmarshal(raw, &given)
+	writes := []map[string]json.RawMessage{}
+	for _, one := range given {
+		w := map[string]json.RawMessage{}
+		if key, ok := one["key"]; ok {
+			w["key"] = key
+		}
+		if string(one["remove"]) == "true" {
+			w["remove"] = one["remove"]
+		} else if value, ok := one["value"]; ok {
+			w["value"] = value
+		}
+		if rev, ok := one["ifRev"]; ok {
+			w["ifRev"] = rev
+		}
+		writes = append(writes, w)
+	}
+	return writes
+}
+
+// write sends writes in the order the page asked for them.
+func (l *liveSpace) write(raw json.RawMessage, done func([]json.RawMessage, error)) {
+	writes := writesOf(raw)
+	before, after := l.written, make(chan struct{})
+	l.written = after
+	app, space := l.m.app, l.space
+	go func() {
+		defer close(after)
+		if before != nil {
+			<-before
+		}
+		var reply dataSaid
+		err := kit.Call(app, callTimeout, "space.write", map[string]any{"space": space, "writes": writes}, &reply)
+		app.Post(func() {
+			if err == nil {
+				l.hear(reply)
+				done(list(reply.Changes), nil)
+				return
 			}
-			if json.Unmarshal(raw, &reply) == nil && reply.Run != nil {
-				host.live.addRun(*reply.Run)
-			}
+			done(nil, err)
 		})
 	}()
 }
 
-const spacePreload = `(function(){
-  var rt = window.__roveSpaceRuntime;
-  if (!rt) { try { rt = window.mygo; } catch (e) {} }
-  try { delete window.__roveSpaceRuntime; } catch (e) {}
-  try { delete window.mygo; } catch (e) {}
-  if (!rt || typeof rt.call !== "function") return;
-  var rows = new Map();
-  var sessions = [];
-  var runs = [];
-  var jobs = [];
-  var me = { id: "", name: "", role: "owner" };
-  var look = { mode: "light", colors: {} };
-  var started = false;
-  var begin = function(){};
-  var ready = new Promise(function(res){ begin = res; });
-  var dataSubs = new Set();
-  var sessionSubs = new Set();
-  var runSubs = new Set();
-  var themeSubs = new Set();
-  function call(msg) {
-    return rt.call("RoveSpace.Call", JSON.stringify(msg)).then(function(text){
-      var env = JSON.parse(text);
-      if (!env.ok) {
-        var err = new Error((env.error && env.error.message) || "space request failed");
-        err.code = env.error && env.error.code;
-        throw err;
-      }
-      return env.result;
-    });
-  }
-  function reportError(err) {
-    try { call({ type: "event", kind: "error", message: String((err && err.message) || err).slice(0, 500) }).catch(function(){}); } catch (e) {}
-  }
-  function list(prefix) {
-    prefix = prefix || "";
-    var out = [];
-    rows.forEach(function(row){ if (row.key.indexOf(prefix) === 0) out.push(row); });
-    out.sort(function(a, b){ return a.key < b.key ? -1 : a.key > b.key ? 1 : 0; });
-    return out;
-  }
-  function notifyData(keys) {
-    dataSubs.forEach(function(sub){
-      var hit = true;
-      if (sub.prefix && keys && keys.length) {
-        hit = false;
-        keys.forEach(function(k){ if (k.indexOf(sub.prefix) === 0) hit = true; });
-      }
-      if (!hit) return;
-      try { sub.cb(list(sub.prefix)); } catch (e) { reportError(e); }
-    });
-  }
-  function applyStart(ev) {
-    rows = new Map();
-    (ev.rows || []).forEach(function(row){ rows.set(row.key, row); });
-    sessions = ev.sessions || [];
-    runs = ev.runs || [];
-    jobs = ev.jobs || [];
-    me = ev.me || me;
-    look = ev.theme || look;
-    wear(look);
-    started = true;
-    begin();
-    notifyData();
-    sessionSubs.forEach(function(cb){ try { cb(sessions); } catch (e) { reportError(e); } });
-    runSubs.forEach(function(cb){ try { cb(newestRuns()); } catch (e) { reportError(e); } });
-    themeSubs.forEach(function(cb){ try { cb(look); } catch (e) { reportError(e); } });
-  }
-  function wear(theme) {
-    try {
-      var root = document.documentElement;
-      root.style.setProperty("--rove-mode", theme.mode || "light");
-      if (theme.colors && theme.colors.paper) root.style.setProperty("--rove-paper", theme.colors.paper);
-      if (theme.colors && theme.colors.ink) root.style.setProperty("--rove-ink", theme.colors.ink);
-      if (theme.colors && theme.colors.accent) root.style.setProperty("--rove-accent", theme.colors.accent);
-      if (theme.colors && theme.colors.inset) root.style.setProperty("--rove-inset", theme.colors.inset);
-      if (theme.colors && theme.colors.line) root.style.setProperty("--rove-line", theme.colors.line);
-      if (theme.colors && theme.colors.subtle) root.style.setProperty("--rove-subtle", theme.colors.subtle);
-    } catch (e) {}
-  }
-  function newestRuns() {
-    return runs.slice().sort(function(a, b){ return (b.at || 0) - (a.at || 0); });
-  }
-  function deliver(ev) {
-    if (!ev) return;
-    if (ev.type === "changes") {
-      var keys = [];
-      (ev.changes || []).forEach(function(ch){
-        keys.push(ch.key);
-        if (ch.removed) rows.delete(ch.key);
-        else rows.set(ch.key, ch);
-      });
-      notifyData(keys);
-    } else if (ev.type === "rows") {
-      rows = new Map();
-      (ev.rows || []).forEach(function(row){ rows.set(row.key, row); });
-      notifyData();
-    } else if (ev.type === "sessions") {
-      sessions = ev.sessions || [];
-      sessionSubs.forEach(function(cb){ try { cb(sessions); } catch (e) { reportError(e); } });
-    } else if (ev.type === "run") {
-      runs = runs.filter(function(r){ return r.id !== ev.run.id; }).concat([ev.run]);
-      runSubs.forEach(function(cb){ try { cb(newestRuns()); } catch (e) { reportError(e); } });
-    } else if (ev.type === "theme") {
-      look = ev.theme || look;
-      wear(look);
-      themeSubs.forEach(function(cb){ try { cb(look); } catch (e) { reportError(e); } });
-    }
-  }
-  window.__roveSpaceDeliver = deliver;
-  function write(one, ifRev) {
-    var w = ifRev === undefined || ifRev === null ? one : Object.assign({}, one, { ifRev: ifRev });
-    return call({ type: "write", writes: [w] }).then(function(res){ return (res && res.changes) || []; });
-  }
-  function delay(ms) { return new Promise(function(res){ setTimeout(res, ms); }); }
-  var api = {
-    ready: ready,
-    get me() { return me; },
-    data: {
-      get: function(key) { return rows.get(key); },
-      list: list,
-      set: function(key, value, options) {
-        var plain = JSON.parse(JSON.stringify(value === undefined ? null : value));
-        return write({ key: key, value: plain }, options && options.ifRev).then(function(changes){
-          var found = changes.filter(function(ch){ return ch.key === key; })[0];
-          return found || rows.get(key);
-        });
-      },
-      remove: function(key, options) {
-        return write({ key: key, remove: true }, options && options.ifRev).then(function(){});
-      },
-      update: function(key, change) {
-        var tries = 0;
-        function attempt() {
-          var row = rows.get(key);
-          var next = change(row ? row.value : undefined);
-          return api.data.set(key, next, { ifRev: row ? row.rev : 0 }).catch(function(err){
-            tries++;
-            if (err && err.code === "SPACE_CONFLICT" && tries < 10) return delay(40 * tries).then(attempt);
-            throw err;
-          });
-        }
-        return attempt();
-      },
-      on: function(prefix, cb) {
-        var sub = { prefix: prefix || "", cb: cb };
-        dataSubs.add(sub);
-        if (started) { try { cb(list(sub.prefix)); } catch (e) { reportError(e); } }
-        return function(){ dataSubs.delete(sub); };
-      }
-    },
-    sessions: {
-      list: function(){ return sessions; },
-      on: function(cb) {
-        sessionSubs.add(cb);
-        if (started) { try { cb(sessions); } catch (e) { reportError(e); } }
-        return function(){ sessionSubs.delete(cb); };
-      }
-    },
-    get jobs() { return jobs; },
-    run: function(job, params) { return call({ type: "run", job: job, params: params || {} }); },
-    runs: {
-      on: function(cb) {
-        runSubs.add(cb);
-        if (started) { try { cb(newestRuns()); } catch (e) { reportError(e); } }
-        return function(){ runSubs.delete(cb); };
-      }
-    },
-    open: function(target) { return call({ type: "open", target: target }); },
-    theme: {
-      get mode() { return look.mode; },
-      get colors() { return look.colors || {}; },
-      on: function(cb) {
-        themeSubs.add(cb);
-        if (started) { try { cb(look); } catch (e) { reportError(e); } }
-        return function(){ themeSubs.delete(cb); };
-      }
-    }
-  };
-  Object.defineProperty(window, "rove", { value: api, configurable: false });
-  call({ type: "hello" }).then(function(res){ if (res && res.start) applyStart(res.start); }).catch(reportError);
-  window.addEventListener("error", function(ev){ reportError((ev && ev.message) || "script error"); }, true);
-  window.addEventListener("unhandledrejection", function(ev){ reportError((ev && ev.reason) || "unhandled rejection"); });
-  window.addEventListener("load", function(){ call({ type: "event", kind: "loaded" }).catch(function(){}); });
-})();`
+// webAddress is target as an https address without credentials, spelled so
+// that what the person reads is what opens; "" when it is not one.
+func webAddress(target string) string {
+	u, err := url.Parse(strings.TrimSpace(target))
+	if err != nil || u.Scheme != "https" || u.User != nil || u.Hostname() == "" || strings.Contains(target, "\\") {
+		return ""
+	}
+	host := u.Hostname()
+	if !strings.Contains(host, ":") {
+		if host, err = idna.Lookup.ToASCII(host); err != nil {
+			return ""
+		}
+	} else {
+		host = "[" + strings.ToLower(host) + "]"
+	}
+	if port := u.Port(); port != "" && port != "443" {
+		host += ":" + port
+	}
+	u.Host = host
+	if u.Path == "" {
+		u.Path = "/"
+	}
+	var out strings.Builder
+	for _, b := range []byte(u.String()) {
+		if b <= 0x20 || b >= 0x7f {
+			fmt.Fprintf(&out, "%%%02X", b)
+		} else {
+			out.WriteByte(b)
+		}
+	}
+	if out.Len() > 2000 {
+		return ""
+	}
+	return out.String()
+}

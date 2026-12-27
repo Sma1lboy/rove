@@ -13,6 +13,7 @@ type MenuAction struct {
 	Label    string
 	Danger   bool
 	Disabled bool
+	Checked  bool
 	Run      func()
 }
 
@@ -31,6 +32,9 @@ func MoreMenu(app *state.App, key string, label func() string, items func() []Me
 	).OnHover(hovered.Set).PopoverMenuButton(func(menu *ui.Menu) {
 		for _, item := range items() {
 			row := menu.Item(item.Label).Disabled(item.Disabled)
+			if item.Checked {
+				row.Checked(true)
+			}
 			if item.Danger {
 				row.Danger()
 			}
@@ -38,7 +42,7 @@ func MoreMenu(app *state.App, key string, label func() string, items func() []Me
 				row.OnClick(item.Run)
 			}
 		}
-	}).Key(key).Role(ui.RoleButton).Label(label).Tooltip(label).Children(func() {
+	}).Key(key).Role(ui.RoleButton).Label(label).Tooltip(label).Focusable().KeepFocus().Children(func() {
 		icons.Icon("dots").Style(
 			s.Width(16), s.Height(16),
 			s.TextColor(func() s.Color {

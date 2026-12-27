@@ -24,6 +24,17 @@ type APIError struct {
 	Message string `json:"message"`
 	Sent    bool   `json:"sent"`
 	Spent   bool   `json:"spent"`
+	// Detail is the whole error object, for the ops that add fields to it.
+	Detail json.RawMessage `json:"-"`
+}
+
+func (e *APIError) UnmarshalJSON(b []byte) error {
+	type plain APIError
+	if err := json.Unmarshal(b, (*plain)(e)); err != nil {
+		return err
+	}
+	e.Detail = append(json.RawMessage(nil), b...)
+	return nil
 }
 
 func (e *APIError) Error() string {

@@ -79,6 +79,28 @@ func CurrentTab(app *state.App, taskID string) string {
 	return ts.SelTab.Peek()
 }
 
+// EngineTab is a tracked read of the tab a per-conversation view follows: the
+// selected one if it runs an engine, else the first that does. known is false
+// until the task's tabs have been listed.
+func EngineTab(app *state.App, r *feature.Registry, taskID string) (tabID string, known bool) {
+	ts := managerFor(app, r).taskState(taskID)
+	tabs := ts.Tabs.Get()
+	selected := ts.SelTab.Get()
+	known = len(tabs) > 0 || ts.Rev.Get() > 0 || ts.Err.Get() != ""
+	for _, t := range tabs {
+		if t.Kind != "engine" {
+			continue
+		}
+		if t.ID == selected {
+			return t.ID, known
+		}
+		if tabID == "" {
+			tabID = t.ID
+		}
+	}
+	return tabID, known
+}
+
 func SelectTab(app *state.App, r *feature.Registry, taskID, tabID string) bool {
 	if taskID == "" || tabID == "" {
 		return false

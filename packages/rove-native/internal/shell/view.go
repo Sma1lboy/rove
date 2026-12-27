@@ -19,6 +19,7 @@ import (
 	"rove-native/internal/keys"
 	"rove-native/internal/kit"
 	"rove-native/internal/landflow"
+	"rove-native/internal/meter"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -344,11 +345,11 @@ func collapsedHeader(app *state.App, reg *feature.Registry, panels []feature.Pan
 	})
 }
 
-func panelButtons(app *state.App, panels []feature.Panel) {
-	panelButtonsFor(app, panels, false)
+func panelButtons(app *state.App, reg *feature.Registry, panels []feature.Panel) {
+	panelButtonsFor(app, reg, panels, false)
 }
 
-func panelButtonsFor(app *state.App, panels []feature.Panel, bot bool) {
+func panelButtonsFor(app *state.App, reg *feature.Registry, panels []feature.Panel, bot bool) {
 	ui.Row().Style(s.Gap(2), s.Align(s.Center)).Children(func() {
 		if !bot {
 			shown, on, toggle := wksp.ChatToggle(app)
@@ -368,7 +369,7 @@ func panelButtonsFor(app *state.App, panels []feature.Panel, bot bool) {
 				}
 			}})
 		}
-		order := []string{"files", "changes", "browser"}
+		order := []string{"context", "files", "changes", "browser"}
 		if bot {
 			order = []string{"files", "browser"}
 		}
@@ -392,14 +393,17 @@ func panelButtonsFor(app *state.App, panels []feature.Panel, bot bool) {
 			if iconName == "" {
 				iconName = "layout-sidebar-right"
 			}
-			active := func() bool { return app.RightPanel.Get() == p.ID }
-			kit.IconButton(app, kit.IconButtonProps{Key: "panel:" + p.ID, Icon: iconName, Label: label, Active: active, OnClick: func() {
+			button := kit.IconButtonProps{Key: "panel:" + p.ID, Icon: iconName, Label: label, Active: func() bool { return app.RightPanel.Get() == p.ID }, OnClick: func() {
 				if app.RightPanel.Peek() == p.ID {
 					app.RightPanel.Set("")
 				} else {
 					app.RightPanel.Set(p.ID)
 				}
-			}})
+			}}
+			if p.Meter != nil {
+				meterRing(app, p.Meter(app, reg), &button)
+			}
+			kit.IconButton(app, button)
 		}
 		for _, id := range order {
 			for _, panel := range panels {
@@ -413,7 +417,7 @@ func panelButtonsFor(app *state.App, panels []feature.Panel, bot bool) {
 			if panel.ID == "session-info" || seen[panel.ID] {
 				continue
 			}
-			if bot && panel.ID == "changes" {
+			if bot && (panel.ID == "changes" || panel.ID == "context") {
 				continue
 			}
 			render(panel)
@@ -422,6 +426,34 @@ func panelButtonsFor(app *state.App, panels []feature.Panel, bot bool) {
 			kit.IconButton(app, kit.IconButtonProps{Key: "panel:add-group", Icon: "users-plus", Label: func() string { return i18n.T("bots.addToGroup") }, OnClick: func() { bots.OpenNewGroup(app) }})
 		}
 	})
+}
+
+// meterRing makes a panel button show its icon until it has a reading, then the ring.
+func meterRing(app *state.App, read func() (float64, string, bool), button *kit.IconButtonProps) {
+	title, iconName := button.Label, button.Icon
+	button.Label = func() string {
+		if _, text, ok := read(); ok {
+			return text
+		}
+		return title()
+	}
+	button.Content = func(color func() s.Color) {
+		ui.DynamicOn(func() float64 {
+			if percent, _, ok := read(); ok {
+				return percent
+			}
+			return -1
+		}, func(percent float64) {
+			if percent < 0 {
+				icons.Icon(iconName).Style(s.Width(16), s.Height(16), s.TextColor(color))
+				return
+			}
+			tone := func() s.Color { return meter.Tone(app.Palette.Get(), percent, color()) }
+			ui.Box().Style(s.Width(16), s.Height(16), s.TextColor(tone)).Draw(func(painter *ui.Painter, r ui.Rect) {
+				meter.DrawRing(painter, r, percent, tone())
+			})
+		})
+	}
 }
 
 func historyButton(app *state.App, key, iconName, labelKey string, dir int) ui.Element {
