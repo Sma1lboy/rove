@@ -4,6 +4,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"rove-native/internal/editorui"
 	"rove-native/internal/state"
 )
 
@@ -30,7 +31,7 @@ func (v viewer) render() {
 		case kindNotebook:
 			notebookBody(app, ctx, v.taskID, v.path)
 		default:
-			placeholderLine(app, func() string { return tr("artifact.notPreviewable") })
+			editorui.PlaceholderLine(app, func() string { return tr("artifact.notPreviewable") })
 		}
 		notesBar(app, ctx, v.taskID, v.path)
 	})

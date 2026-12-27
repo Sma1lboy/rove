@@ -70,7 +70,7 @@ func e2bCard(app *state.App, m *model, flash bool, example func()) ui.Element {
 					input.ReadOnly(func() bool { return v.Busy })
 					input.OnSubmit(m.e2bConnect)
 					input.Key("e2b-key")
-					input.Style(s.Of(textInputStyle(app), s.Grow(1), s.MinWidth(200)))
+					input.Style(s.Of(kit.Input(app), s.Grow(1), s.MinWidth(200)))
 					disabled := func() bool {
 						return v.Busy || strings.TrimSpace(m.E2BKey.Get()) == ""
 					}
