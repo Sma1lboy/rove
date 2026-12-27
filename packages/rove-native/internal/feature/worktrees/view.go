@@ -374,7 +374,7 @@ func rowView(app *state.App, m *Model, row Row, repo string, selected bool) {
 					s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 				)
 				if row.CreatedAtMs > 0 {
-					ui.Text(fill(i18n.T("worktrees.row.created"), "ago", i18n.Ago(row.CreatedAtMs))).Style(
+					ui.Text(fill(i18n.T("worktrees.row.created"), "ago", i18n.Ago(int64(row.CreatedAtMs)))).Style(
 						s.FontSize(sz.Meta), s.NoShrink(true),
 						s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 					)

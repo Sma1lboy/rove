@@ -25,6 +25,12 @@ func Register(r *feature.Registry) {
 		Icon:  "file",
 		View:  compareView,
 	})
+	r.SetFileOpener(func(app *state.App, taskID, rel string) {
+		m := modelFor(app)
+		m.reg = r
+		m.openFile(m.session(taskID), rel)
+		app.RightPanel.Set("files")
+	})
 	r.AddPanel(feature.Panel{
 		ID:    "files",
 		Title: func() string { return i18n.T("files.panelTitle") },

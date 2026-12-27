@@ -151,6 +151,7 @@ type Registry struct {
 	previews       []Preview
 	filesSecs      []FilesSection
 	composerInsert func(taskID, text string, inline bool) bool
+	openFile       func(app *state.App, taskID, rel string)
 	controls       []ComposerControl
 	areas          []ComposerArea
 	popups         []ComposerPopup
@@ -359,6 +360,18 @@ func (r *Registry) InsertComposerFor(taskID, text string, inline bool) bool {
 		return false
 	}
 	return r.composerInsert(taskID, text, inline)
+}
+
+// SetFileOpener lets the file viewer's owner take OpenFile.
+func (r *Registry) SetFileOpener(fn func(app *state.App, taskID, rel string)) { r.openFile = fn }
+
+// OpenFile shows a task's file in the app; false when nothing can.
+func (r *Registry) OpenFile(app *state.App, taskID, rel string) bool {
+	if r.openFile == nil {
+		return false
+	}
+	r.openFile(app, taskID, rel)
+	return true
 }
 
 func (r *Registry) AddComposerControl(c ComposerControl) {

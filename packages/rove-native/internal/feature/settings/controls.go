@@ -49,7 +49,7 @@ func settingRowBelow(app *state.App, id string, label func() string, hint func()
 	).Key("setting:" + id).Children(func() {
 		ui.Column().Style(s.Grow(1), s.MinWidth(140), s.Gap(4)).Children(func() {
 			ui.Text(label).Style(
-				s.FontSize(sz.Body), s.FontWeight(s.Medium),
+				s.FontSize(sz.Body), s.FontWeight(s.Medium), s.LineHeight(theme.BodyLineHeight),
 				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 			)
 			if hint != nil {
@@ -77,11 +77,19 @@ func settingGroup(app *state.App, titleKey string, rows ...func()) ui.Element {
 }
 
 func settingGroupFoot(app *state.App, titleKey string, foot func() string, rows ...func()) ui.Element {
+	var title func() string
+	if titleKey != "" {
+		title = tr(titleKey)
+	}
+	return settingCard(app, title, foot, rows...)
+}
+
+func settingCard(app *state.App, title, foot func() string, rows ...func()) ui.Element {
 	sz := kit.Type(app)
 	return ui.Column().Style(s.Width(s.Fill)).Children(func() {
-		if titleKey != "" {
-			ui.Text(tr(titleKey)).Style(
-				s.FontSize(sz.Meta), s.FontWeight(s.Medium), s.Padding(0, 16, 8, 16),
+		if title != nil {
+			ui.Text(title).Style(
+				s.FontSize(sz.Meta), s.FontWeight(s.Medium), s.LineHeight(1.3), s.Padding(0, 16, 8, 16),
 				s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 			)
 		}
@@ -105,28 +113,6 @@ func settingGroupFoot(app *state.App, titleKey string, foot func() string, rows 
 				)
 			}, func() {})
 		}
-	})
-}
-
-func settingGroupTitle(app *state.App, title func() string, rows ...func()) {
-	sz := kit.Type(app)
-	ui.Column().Style(s.Width(s.Fill)).Children(func() {
-		ui.Text(title).Style(
-			s.FontSize(sz.Meta), s.FontWeight(s.Medium), s.Padding(0, 16, 8, 16),
-			s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
-		)
-		ui.Column().Style(
-			s.Width(s.Fill), s.Radius(12), s.Overflow(s.Clip),
-			s.Background(func() s.Color { return app.Palette.Get().Surface }),
-			s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
-		).Children(func() {
-			for i, build := range rows {
-				if i > 0 {
-					rowDivider(app)
-				}
-				build()
-			}
-		})
 	})
 }
 
