@@ -234,8 +234,16 @@ func (m *Model) setContentMode(s *session, c *fileContent, mode int) {
 		m.keepFileDraft(s, c)
 		m.stopSaveTimer(c)
 	}
+	prevMode := c.mode
 	c.mode = mode
 	if c.editor != nil {
+		clean := !c.editor.Buffer.Modified() && c.conflict == nil
+		if mode == modeEdit && prevMode != modeEdit && clean && c.editor.Buffer.String() != c.text {
+			m.applyBuffer(c, func() { c.editor.Buffer.Reset(c.text) })
+		}
+		if mode != modeEdit && prevMode == modeEdit && clean && !c.held {
+			m.applyBuffer(c, func() { c.editor.Buffer.Reset(displayViewText(c.text, mode)) })
+		}
 		c.editor.ReadOnly = mode != modeEdit
 		c.editor.Refresh()
 	}
@@ -324,7 +332,7 @@ func (m *Model) conflictReload(s *session, c *fileContent) {
 // restoring an unsaved draft or reporting that the disk changed under it.
 func (m *Model) adoptText(s *session, c *fileContent, text, rev string, fresh bool, oldText, oldRev string) {
 	if c.editor == nil {
-		c.editor = m.newCodeState(c.path, text, c.path)
+		c.editor = m.newCodeState(c.path, displayViewText(text, c.mode), c.path)
 		m.wireEditor(s, c)
 	}
 	if l := editor.LanguageFor(c.path); l != nil {
@@ -357,8 +365,12 @@ func (m *Model) adoptText(s *session, c *fileContent, text, rev string, fresh bo
 		}
 		c.mode = modeEdit
 	} else {
-		if c.editor.Buffer.String() != text {
-			m.applyBuffer(c, func() { c.editor.Buffer.Reset(text) })
+		want := displayViewText(text, c.mode)
+		if c.mode == modeEdit || c.held || c.conflict != nil || d != nil {
+			want = text
+		}
+		if c.editor.Buffer.String() != want {
+			m.applyBuffer(c, func() { c.editor.Buffer.Reset(want) })
 		}
 		delete(m.fileDrafts, key)
 		c.dirty, c.held, c.conflict, c.saveErr, c.locked = false, false, nil, "", false
@@ -371,6 +383,16 @@ func (m *Model) adoptText(s *session, c *fileContent, text, rev string, fresh bo
 func contentModeOptions(c *fileContent) []int {
 	if c == nil || !c.ready {
 		return nil
+	}
+	if c.preview != nil && c.kind != contentMarkdown {
+		out := []int{modePreview}
+		if c.kind == contentText {
+			out = append(out, modeSource)
+			if c.editable {
+				out = append(out, modeEdit)
+			}
+		}
+		return out
 	}
 	switch c.kind {
 	case contentMarkdown:
@@ -397,7 +419,12 @@ func contentModeKey(c *fileContent, mode int) string {
 		case modeSource:
 			return "files.modeSource"
 		}
+	} else if mode == modePreview {
+		return "files.modePreview"
 	} else if mode == modeSource {
+		if c.preview != nil {
+			return "files.modeSource"
+		}
 		return "files.modeRead"
 	}
 	return "files.modeEdit"

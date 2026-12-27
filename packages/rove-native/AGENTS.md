@@ -12,7 +12,7 @@ Electron app); it never touches the daemon socket or another repo package.
 - `internal/theme/`: rove palettes -> `ui.Theme` and `markdown.Theme`.
 - `internal/i18n/`: `T("ns.key")` / `Peek`; each feature registers its own zh/en catalog with `i18n.Register("ns", zh, en)` in its own `i18n.go`. Keys must start with `ns.`. `shell` owns `app.*` and `conn.*`.
 - `internal/icons/`: shared Tabler SVG icons named like rove-web's `ICONS` (`icons.Icon("settings")`).
-- `internal/meter/`: context-window reading (`context.usage` types, number formats, percent ring), shared by the composer chip, the context panel and its header button.
+- `internal/meter/`: context-window reading (`context.usage` types, the 70/90 warning tone, percent ring), shared by the composer chip, the context panel and its header button.
 - `internal/avatar/`: shared bot plush avatar (bloub geometry/faces, MyGo `Draw` + `Painter`, `LICENSE.bloub`). Use it for bot faces in lists, detail pages and the sidebar. Minimal use:
   ```go
   avatar.View(avatar.Props{
@@ -71,6 +71,27 @@ Give interactive elements stable `.Key("...")` values for automation. Add string
 - `app.Client.On("event", func(raw json.RawMessage))` runs on the read goroutine; never touch signals there.
 - `app.Client.OnOpen` runs after every `hello`: state resyncs; chat re-subscribes the selected session with its cursor and keeps loaded messages/scroll. Only a bridge `reset` update replaces the transcript.
 - Per-session chat state (transcript, cursor, older, pending bubbles, sending, draft, attachments) lives in `chat.session` keyed by task ID; `Model` only projects the selected one to `Entries`/`Draft`/`Sending`/... Send results resolve their own session, even after switching away.
+
+## Shared pieces (`internal/kit/`)
+
+Use these; if one falls short, extend it there instead of copying it.
+
+| Old local copy | Use |
+|---|---|
+| `errorText` / `errorMessage` / `requestError` | `kit.ErrorText(err)` |
+| `apiCode`, `NOT_CONNECTED` checks, "may have been sent" checks | `kit.ErrorCode(err)`, `kit.Offline(err)`, `kit.Uncertain(err)` |
+| `toast`, `toastNow`, `notify`, `AddToast` | `kit.Toast(ctx, kind, msg)`, `kit.ToastError(ctx, err)`, `kit.ToastAction(ctx, kind, msg, label, run)` (UI thread; `app.Post` from a goroutine) |
+| goroutine + `context.WithTimeout` + `Client.Request` + `app.Post` | `kit.Go(app, timeout, op, args, func(out T, err error) {…})`, or `kit.Call` off the UI thread |
+| `iconButton*`, `closeButton` | `kit.IconButton(app, kit.IconButtonProps{…})`, `kit.CloseButton(app, key, onClick)` |
+| `pill`, `primaryButton`, `secondaryButton`, `dangerButton`, `linkButton` | `kit.Button(app, kit.ButtonProps{…, Tone: kit.Primary})`, `kit.Link` |
+| `confirmDialog`, `deleteDialog`, dialog panel styles | `kit.Confirm(app, kit.ConfirmProps{…})`, `kit.Panel(app, width)` |
+| `moreMenu`, `moreMenuButton` | `kit.MoreMenu(app, key, label, items)` |
+| `segButton`, `tabButton` groups | `kit.Segmented(app, key, value, picks, onPick)` |
+| `emptyState` | `kit.Empty(app, kit.EmptyProps{Message, Error, Retry, Key})` |
+| engine icon with initial fallback | `icons.ParseEngineIcon` + `kit.EngineMark(app, icon, name, id, size)` |
+| `compactAge`, `formatDuration`, `compactTokens`, byte sizes | `kit.Age`, `kit.Duration`, `kit.Tokens`, `kit.Bytes` |
+| context-window counts and shares (`tokensText`, `percentText`) | `kit.ContextTokens`, `kit.Percent` |
+| `typeScale(app)` | `kit.Type(app)` |
 
 ## Colors and text
 

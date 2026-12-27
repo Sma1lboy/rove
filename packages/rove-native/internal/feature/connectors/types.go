@@ -82,12 +82,26 @@ type e2bStatus struct {
 }
 
 type machineRow struct {
-	Alias     string  `json:"alias"`
-	HostLabel string  `json:"hostLabel"`
-	State     string  `json:"state"`
-	Version   *string `json:"version"`
-	Reason    *string `json:"reason"`
-	Behind    bool    `json:"behind"`
+	Alias       string  `json:"alias"`
+	HostLabel   string  `json:"hostLabel"`
+	Address     string  `json:"address"`
+	State       string  `json:"state"`
+	Version     *string `json:"version"`
+	Reason      *string `json:"reason"`
+	Behind      bool    `json:"behind"`
+	Sandbox     bool    `json:"sandbox"`
+	Relay       bool    `json:"relay"`
+	CloseFailed string  `json:"closeFailed"`
+}
+
+type machineAddStep struct {
+	Step         string   `json:"step"`
+	Alias        string   `json:"alias"`
+	Version      *string  `json:"version"`
+	Target       string   `json:"target"`
+	Fingerprints []string `json:"fingerprints"`
+	Reason       string   `json:"reason"`
+	Detail       string   `json:"detail"`
 }
 
 type machinesList struct {
@@ -102,10 +116,11 @@ type inboxAddress struct {
 }
 
 type inboxBot struct {
-	ID     string `json:"id"`
-	Name   string `json:"name"`
-	Ready  bool   `json:"ready"`
-	TaskID string `json:"taskId"`
+	ID        string `json:"id"`
+	CreatedAt string `json:"createdAt"`
+	Name      string `json:"name"`
+	Ready     bool   `json:"ready"`
+	TaskID    string `json:"taskId"`
 }
 
 type inboxWebhook struct {
@@ -154,14 +169,17 @@ type inboxStatus struct {
 }
 
 type inboxCreated struct {
-	ID        string    `json:"id"`
-	Name      string    `json:"name"`
-	Token     string    `json:"token"`
-	URL       string    `json:"url"`
-	Recipient string    `json:"recipient"`
-	Command   string    `json:"command"`
-	Prompt    string    `json:"prompt"`
-	Bot       *inboxBot `json:"bot"`
+	ID            string        `json:"id"`
+	Name          string        `json:"name"`
+	Token         string        `json:"token"`
+	URL           string        `json:"url"`
+	Recipient     string        `json:"recipient"`
+	Command       string        `json:"command"`
+	Prompt        string        `json:"prompt"`
+	Bot           *inboxBot     `json:"bot"`
+	Webhook       *inboxWebhook `json:"webhook"`
+	WebhookURL    string        `json:"webhookUrl"`
+	WebhookSecret string        `json:"webhookSecret"`
 }
 
 type webhookMade struct {

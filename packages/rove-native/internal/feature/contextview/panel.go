@@ -1,15 +1,14 @@
 package contextview
 
 import (
-	"errors"
 	"reflect"
 	"time"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
-	"rove-native/internal/bridge"
 	"rove-native/internal/feature"
+	"rove-native/internal/kit"
 	"rove-native/internal/meter"
 	"rove-native/internal/state"
 )
@@ -219,12 +218,6 @@ func (p *controller) apply(gen int, session string, key panelKey, m *meter.Meter
 
 func (p *controller) fail(gen int, err error) {
 	if gen == p.gen && p.load.Peek().phase != ready {
-		text := err.Error()
-		// rove-web shows the bridge's message without its code.
-		var api *bridge.APIError
-		if errors.As(err, &api) && api.Message != "" {
-			text = api.Message
-		}
-		p.load.Set(load{phase: failed, session: p.load.Peek().session, err: text})
+		p.load.Set(load{phase: failed, session: p.load.Peek().session, err: kit.ErrorText(err)})
 	}
 }

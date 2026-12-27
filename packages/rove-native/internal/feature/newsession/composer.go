@@ -3,10 +3,7 @@ package newsession
 import (
 	"context"
 	"encoding/base64"
-	"errors"
 	"fmt"
-	"mime"
-	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -16,6 +13,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"rove-native/internal/attach"
 	"rove-native/internal/i18n"
 	"rove-native/internal/state"
 )
@@ -30,7 +28,7 @@ func composerCardView(app *state.App, ns *session) ui.Element {
 		s.FocusWithin(s.BorderColor(s.Palette.Accent)),
 		s.Background(func() s.Color {
 			p := app.Palette.Get()
-			return p.Inset.Mix(p.Paper, 0.4)
+			return p.Paper.Mix(p.Surface, 0.65)
 		}),
 	)
 	card.OnFileDragOver(dragOver.Set)
@@ -57,7 +55,7 @@ func composerCardView(app *state.App, ns *session) ui.Element {
 				}),
 			).Children(func() {
 				ui.Text(func() string { return i18n.T("newsession.dropHint") }).Style(
-					s.FontSize(13), s.TextColor(s.Palette.Accent),
+					s.FontSize(typeScale(app).Body), s.TextColor(s.Palette.Accent),
 				)
 			})
 		}, func() {})
@@ -121,8 +119,8 @@ func promptArea(app *state.App, ns *session) {
 		}).
 		Disabled(func() bool { return ns.busy.Get() }).
 		Style(
-			s.Width(s.Fill), s.MinHeight(54), s.Padding(2, 0, 2, 0),
-			s.FontSize(12), s.LineHeight(1.5),
+			s.Width(s.Fill), s.MinHeight(func() float32 { return typeScale(app).Meta() * 4.5 }), s.Padding(2, 0, 2, 0),
+			s.FontSize(typeScale(app).Meta), s.LineHeight(1.5),
 			s.TextColor(s.Palette.Text),
 			s.PlaceholderColor(func() s.Color { return app.Palette.Get().Muted }),
 			s.Background(s.Transparent), s.BorderWidth(0), s.Radius(0),
@@ -247,7 +245,7 @@ func fileFace(app *state.App, name string) {
 			s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 		)
 		ui.Text(strings.ToUpper(ext)).Style(
-			s.Font("monospace"), s.FontSize(12), s.SingleLine(true),
+			s.Font("monospace"), s.FontSize(typeScale(app).Meta), s.SingleLine(true),
 			s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 		)
 	})
@@ -329,20 +327,20 @@ func composerNote(app *state.App, ns *session) {
 			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
 				ui.Spinner().Style(s.Width(14), s.Height(14))
 				ui.Text(func() string { return ns.progress.Get() }).Style(
-					s.FontSize(12), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+					s.FontSize(typeScale(app).Meta), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 				)
 			})
 		}, func() {})
 		ui.Show(func() bool { return ns.errMsg.Get() != "" }, func() {
 			ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Wrap(true)).Children(func() {
 				ui.Text(func() string { return ns.errMsg.Get() }).Style(
-					s.FontSize(12), s.Grow(1), s.MinWidth(0),
+					s.FontSize(typeScale(app).Meta), s.Grow(1), s.MinWidth(0),
 					s.TextColor(func() s.Color { return app.Palette.Get().Error }),
 				)
 				ui.Show(func() bool { return ns.retryable.Get() && !ns.blocked.Get() && !ns.busy.Get() }, func() {
 					btn := ui.Button(func() string { return i18n.T("newsession.retry") }).Key("newsession-retry").
 						OnClick(func() { ns.retry() })
-					btn.Style(s.FontSize(12), s.FontWeight(s.Medium), s.Height(26), s.Padding(0, 10), s.Radius(7))
+					btn.Style(s.FontSize(typeScale(app).Meta), s.FontWeight(s.Medium), s.Height(26), s.Padding(0, 10), s.Radius(7))
 				}, func() {})
 			})
 		}, func() {})
@@ -366,7 +364,7 @@ func composerNote(app *state.App, ns *session) {
 		}, func() {
 			ui.Text(func() string {
 				return fmt.Sprintf(i18n.T("newsession.remoteFolderDenied"), ns.remoteMachineName(ns.machine.Peek()))
-			}).Style(s.FontSize(12), s.TextColor(func() s.Color { return app.Palette.Get().Muted }))
+			}).Style(s.FontSize(typeScale(app).Meta), s.TextColor(func() s.Color { return app.Palette.Get().Muted }))
 		}, func() {})
 		ui.Show(func() bool {
 			return ns.progress.Get() == "" && ns.errMsg.Get() == "" && !ns.busy.Get()
@@ -377,10 +375,27 @@ func composerNote(app *state.App, ns *session) {
 						return i18n.T("newsession.signedOut")
 					}
 					return i18n.T("newsession.offlineHint")
-				}).Style(s.FontSize(12), s.TextColor(func() s.Color { return app.Palette.Get().Muted }))
+				}).Style(s.FontSize(typeScale(app).Meta), s.TextColor(func() s.Color { return app.Palette.Get().Muted }))
 			}, func() {})
 		}, func() {})
 	})
+}
+
+func composerNoteVisible(app *state.App, ns *session) bool {
+	if ns.progress.Get() != "" || ns.errMsg.Get() != "" {
+		return true
+	}
+	if m := ns.machine.Get(); m != "" {
+		list := ns.repoLists.Get()[m]
+		if list.Loaded && ns.remoteProblem(m, list) == "" {
+			if path := remoteCheckout(ns.remotePick.Get(), list.Repos); path != "" {
+				if ns.probes.Get()[m+"\x00"+path].Denied {
+					return true
+				}
+			}
+		}
+	}
+	return !ns.busy.Get() && app.Conn.Get().Status != state.Open
 }
 
 func (ns *session) nextPendingKey() string {
@@ -434,25 +449,7 @@ func (ns *session) attachImage(name string, data []byte) {
 	}()
 }
 
-func attachmentMime(name string, data []byte) string {
-	known := func(t string) string {
-		if i := strings.IndexByte(t, ';'); i >= 0 {
-			t = strings.TrimSpace(t[:i])
-		}
-		switch t {
-		case "image/png", "image/jpeg", "image/gif", "image/webp", "application/pdf":
-			return t
-		}
-		return ""
-	}
-	if t := known(mime.TypeByExtension(filepath.Ext(name))); t != "" {
-		return t
-	}
-	if len(data) > 0 {
-		return known(http.DetectContentType(data))
-	}
-	return ""
-}
+func attachmentMime(name string, data []byte) string { return attach.Mime(name, data) }
 
 func (ns *session) uploadBytes(key, name, mimeType string, data []byte) {
 	path, kind, err := ns.putAttachment(name, mimeType, data)
@@ -485,55 +482,9 @@ func (ns *session) uploadBytes(key, name, mimeType string, data []byte) {
 }
 
 func (ns *session) putAttachment(name, mimeType string, data []byte) (string, string, error) {
-	const partBytes = 1 << 20
-	kindOf := func(kind string) string {
-		if kind == "" {
-			return "file"
-		}
-		return kind
-	}
-	call := func(op string, args map[string]any, out any) error {
-		ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
-		defer cancel()
-		return ns.request(ctx, op, args, out)
-	}
-	if len(data) <= partBytes {
-		args := map[string]any{"name": name, "mime": mimeType, "data": base64.StdEncoding.EncodeToString(data)}
-		var reply struct {
-			Path string `json:"path"`
-			Kind string `json:"kind"`
-		}
-		if err := call("attachment.put", args, &reply); err != nil {
-			return "", "", err
-		}
-		return reply.Path, kindOf(reply.Kind), nil
-	}
-	upload := ""
-	for offset := 0; offset < len(data); {
-		end := min(offset+partBytes, len(data))
-		args := map[string]any{
-			"name": name, "mime": mimeType,
-			"offset": offset, "data": base64.StdEncoding.EncodeToString(data[offset:end]),
-			"done": end == len(data),
-		}
-		if upload != "" {
-			args["upload"] = upload
-		}
-		var reply struct {
-			Upload string `json:"upload"`
-			Path   string `json:"path"`
-			Kind   string `json:"kind"`
-		}
-		if err := call("attachment.part", args, &reply); err != nil {
-			return "", "", err
-		}
-		if reply.Path != "" {
-			return reply.Path, kindOf(reply.Kind), nil
-		}
-		upload = reply.Upload
-		offset = end
-	}
-	return "", "", errors.New("upload did not finish")
+	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
+	defer cancel()
+	return attach.Put(ctx, ns.request, "", name, mimeType, data)
 }
 
 func (ns *session) addPending(key, name string, thumb ui.ImageSource) {

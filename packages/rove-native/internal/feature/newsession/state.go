@@ -13,11 +13,12 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
 
+	"rove-native/internal/attach"
 	"rove-native/internal/bridge"
 	"rove-native/internal/i18n"
+	"rove-native/internal/icons"
 	appstate "rove-native/internal/state"
 )
 
@@ -252,7 +253,7 @@ func newState(app *appstate.App) *session {
 		repoPicked:     ui.NewSignalFunc([]string(nil), equalStrings),
 		toClones:       ui.NewSignalFunc([]string(nil), equalStrings),
 		bases:          ui.NewSignalFunc(map[string]string{}, equalBases),
-		ungrouped:      ui.NewSignal(false),
+		ungrouped:      ui.NewSignal(true),
 		repoQuery:      ui.NewSignal(""),
 		branchName:     ui.NewSignal(""),
 		worktree:       ui.NewSignal(wt),
@@ -344,31 +345,7 @@ func slicesContains(list []string, v string) bool {
 	return false
 }
 
-func systemClipboard() ([]byte, []string) {
-	clip := ui.Current().Clipboard()
-	formats := clip.Formats()
-	has := func(f transfer.Format) bool {
-		for _, x := range formats {
-			if x == f {
-				return true
-			}
-		}
-		return false
-	}
-	if has(transfer.FileList) {
-		data := clip.Data(transfer.FileList, transfer.URIList)
-		if paths, err := data.Files(); err == nil && len(paths) > 0 {
-			return nil, paths
-		}
-	}
-	if has(transfer.PNG) {
-		data := clip.Data(transfer.PNG)
-		if b, err := data.Read(transfer.PNG); err == nil && len(b) > 0 {
-			return b, nil
-		}
-	}
-	return nil, nil
-}
+func systemClipboard() ([]byte, []string) { return attach.Clipboard() }
 
 func (s *session) dispatch(fn func()) {
 	if s.post != nil {
@@ -460,7 +437,8 @@ func (s *session) loadEngines() {
 			e.Name = e.ID
 		}
 		if e.Icon != nil {
-			e.SVG = parseEngineIcon(e.Icon)
+			icon := icons.ParseEngineIcon(e.Icon)
+			e.SVG, e.Img = icon.SVG, icon.Img
 		}
 	}
 	s.dispatch(func() {
@@ -485,23 +463,8 @@ func (s *session) loadRepos() {
 	s.dispatch(func() {
 		s.reposSaved.Set(reply.Repos)
 		s.loadedRepos.Set(true)
-		if !s.repoTouched && len(s.repoPicked.Peek()) == 0 && !s.ungrouped.Peek() {
-			if start := s.defaultStartRepo(reply.Repos); start != "" {
-				s.repoPicked.Set([]string{start})
-			}
-		}
 		s.probeRepos(s.repoPicked.Peek())
 	})
-}
-
-func (s *session) defaultStartRepo(saved []string) string {
-	if t, ok := s.app.SelectedTask(); ok && !t.NoProject && t.Repo != "" {
-		return t.Repo
-	}
-	if len(saved) > 0 {
-		return saved[0]
-	}
-	return ""
 }
 
 func (s *session) loadHome() {

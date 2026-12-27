@@ -2,6 +2,7 @@ package shell
 
 import (
 	"fmt"
+	"math"
 	"sync"
 	"time"
 
@@ -11,10 +12,13 @@ import (
 	"rove-native/internal/desktop"
 	"rove-native/internal/feature"
 	"rove-native/internal/feature/bots"
+	"rove-native/internal/feature/promptdialog"
 	wksp "rove-native/internal/feature/workspace"
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
 	"rove-native/internal/keys"
+	"rove-native/internal/kit"
+	"rove-native/internal/landflow"
 	"rove-native/internal/meter"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
@@ -100,11 +104,13 @@ func View(app *state.App, reg *feature.Registry) func() {
 			})
 			statusBar(app, c)
 			commandPalette(app, reg)
+			landflow.Dialogs(app)
 			helpOverlay(app, reg, keyStore)
 			keyGuideOverlay(app, reg, keyStore)
 			ui.Show(func() bool { return lost.Get() }, func() {
 				desktop.BridgeLostView(app)
 			}, func() {})
+			promptdialog.Dialog(app)
 		})
 		ui.DynamicOnFunc(func() string {
 			snap := keyStore.SnapSignal().Get()
@@ -236,72 +242,6 @@ func headerHeight(bar ui.TitleBar) float32 { return max(float32(44), bar.Height)
 
 func sidebarStripLeft(bar ui.TitleBar) float32 { return railBarLeft(bar) }
 
-func iconButton(app *state.App, key, iconName string, label func() string, active func() bool, onClick func()) ui.Element {
-	return iconButtonSize(app, key, iconName, label, active, onClick, 16)
-}
-
-func iconButtonSize(app *state.App, key, iconName string, label func() string, active func() bool, onClick func(), size float32) ui.Element {
-	return iconButtonDotSize(app, key, iconName, label, active, onClick, size, nil)
-}
-
-func iconButtonDot(app *state.App, key, iconName string, label func() string, active func() bool, onClick func(), dot func() bool) ui.Element {
-	return iconButtonDotSize(app, key, iconName, label, active, onClick, 16, dot)
-}
-
-func iconButtonDotSize(app *state.App, key, iconName string, label func() string, active func() bool, onClick func(), size float32, dot func() bool) ui.Element {
-	return iconButtonDynamicSize(app, key, func() string { return iconName }, label, active, onClick, size, dot)
-}
-
-func iconButtonDynamicSize(app *state.App, key string, iconName func() string, label func() string, active func() bool, onClick func(), size float32, dot func() bool) ui.Element {
-	return roundButton(app, key, label, active, onClick, dot, func(color func() s.Color) {
-		ui.Dynamic(func() {
-			icons.Icon(iconName()).Style(s.Width(size), s.Height(size), s.TextColor(color))
-		})
-	})
-}
-
-// roundButton is the header's round button around content drawn in color.
-func roundButton(app *state.App, key string, label func() string, active func() bool, onClick func(), dot func() bool, content func(color func() s.Color)) ui.Element {
-	hovered := ui.NewSignal(false)
-	isActive := func() bool { return active != nil && active() }
-	return ui.Box().Style(
-		s.Width(28), s.Height(28), s.Radius(999),
-		s.Align(s.Center), s.Justify(s.Center),
-		s.Cursor(s.CursorPointer),
-		s.Background(func() s.Color {
-			p := app.Palette.Get()
-			if isActive() {
-				return p.AccentSoft
-			}
-			if hovered.Get() {
-				return p.Hover
-			}
-			return s.Transparent
-		}),
-	).OnHover(hovered.Set).OnClick(onClick).
-		Key(key).Role(ui.RoleButton).Label(label).Tooltip(label).Children(func() {
-		content(func() s.Color {
-			p := app.Palette.Get()
-			if isActive() {
-				return p.Accent.Mix(p.Ink, 0.15)
-			}
-			if hovered.Get() {
-				return p.Ink
-			}
-			return p.Subtle
-		})
-		if dot != nil {
-			ui.Show(dot, func() {
-				ui.Box().Style(
-					s.Position(s.Absolute), s.Top(3), s.Right(3),
-					s.Width(6), s.Height(6), s.Radius(3), s.NoShrink(true),
-					s.Background(func() s.Color { return app.Palette.Get().Accent }),
-				)
-			}, func() {})
-		}
-	})
-}
-
 func sidebar(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar], usage *ui.Signal[[]usageRow]) {
 	root := ui.Column().Style(
 		s.Width(s.Fill), s.Height(s.Fill),
@@ -315,9 +255,7 @@ func sidebar(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar],
 				s.Height(func() float32 { return sidebarStripHeight(bar.Get()) }),
 				s.PaddingLeft(func() float32 { return sidebarStripLeft(bar.Get()) }),
 			).DragWindow().Children(func() {
-				iconButton(app, "sidebar-collapse", "layout-sidebar",
-					func() string { return i18n.T("shell.sidebarCollapse") }, nil,
-					func() { app.SidebarOpen.Set(false) })
+				kit.IconButton(app, kit.IconButtonProps{Key: "sidebar-collapse", Icon: "layout-sidebar", Label: func() string { return i18n.T("shell.sidebarCollapse") }, OnClick: func() { app.SidebarOpen.Set(false) }})
 				historyButton(app, "nav-back", "chevron-left", "shell.navBack", -1)
 				historyButton(app, "nav-forward", "chevron-right", "shell.navForward", 1)
 			})
@@ -400,10 +338,7 @@ func collapsedHeader(app *state.App, reg *feature.Registry, panels []feature.Pan
 		s.PaddingLeft(func() float32 { return workspaceHeaderLeft(bar.Get()) }),
 		s.PaddingRight(func() float32 { return workspaceHeaderRight(bar.Get()) }),
 	).DragWindow().Children(func() {
-		iconButtonDot(app, "sidebar-expand", "layout-sidebar",
-			func() string { return i18n.T("shell.sidebarExpand") }, nil,
-			func() { app.SidebarOpen.Set(true) },
-			func() bool { return waitingForPerson(app) })
+		kit.IconButton(app, kit.IconButtonProps{Key: "sidebar-expand", Icon: "layout-sidebar", Label: func() string { return i18n.T("shell.sidebarExpand") }, Dot: func() bool { return waitingForPerson(app) }, OnClick: func() { app.SidebarOpen.Set(true) }})
 		historyButton(app, "nav-back", "chevron-left", "shell.navBack", -1)
 		historyButton(app, "nav-forward", "chevron-right", "shell.navForward", 1)
 		ui.Box().Style(s.Grow(1))
@@ -415,99 +350,91 @@ func panelButtons(app *state.App, reg *feature.Registry, panels []feature.Panel)
 }
 
 func panelButtonsFor(app *state.App, reg *feature.Registry, panels []feature.Panel, bot bool) {
-	if !bot {
-		iconButton(app, "panel:chat", "message-circle",
-			func() string { return i18n.T("shell.panelChat") },
-			func() bool { return app.RightPanel.Get() == "" },
-			func() { app.RightPanel.Set("") })
-	} else {
-		iconButton(app, "panel:new-conversation", "message-plus",
-			func() string { return i18n.T("bots.newConversation") }, nil,
-			func() {
+	ui.Row().Style(s.Gap(2), s.Align(s.Center)).Children(func() {
+		if !bot {
+			kit.IconButton(app, kit.IconButtonProps{Key: "panel:chat", Icon: "message-circle", Label: func() string { return i18n.T("shell.panelChat") }, Active: func() bool { return true }, OnClick: func() { app.RightPanel.Set("") }})
+		}
+		if bot {
+			kit.IconButton(app, kit.IconButtonProps{Key: "panel:new-conversation", Icon: "message-plus", Label: func() string { return i18n.T("bots.newConversation") }, OnClick: func() {
 				if id := app.Selected.Peek(); id != "" {
 					bots.OpenNewConversation(app, id)
 				}
-			})
-		iconButton(app, "panel:bot", "mood-smile",
-			func() string { return i18n.T("bots.group") }, nil,
-			func() {
+			}})
+			kit.IconButton(app, kit.IconButtonProps{Key: "panel:bot", Icon: "mood-smile", Label: func() string { return i18n.T("bots.group") }, OnClick: func() {
 				if id := app.Selected.Peek(); id != "" {
 					bots.OpenBot(app, id)
 				}
-			})
-	}
-	order := []string{"context", "files", "changes", "browser"}
-	if bot {
-		order = []string{"files", "browser"}
-	}
-	seen := map[string]bool{}
-	render := func(p feature.Panel) {
-		label := func() string {
-			if p.Title != nil {
-				return p.Title()
+			}})
+		}
+		order := []string{"context", "files", "changes", "browser"}
+		if bot {
+			order = []string{"files", "browser"}
+		}
+		seen := map[string]bool{}
+		render := func(p feature.Panel) {
+			label := func() string {
+				if p.Title != nil {
+					return p.Title()
+				}
+				return p.ID
 			}
-			return p.ID
+			iconName := p.Icon
+			switch p.ID {
+			case "files":
+				iconName = "folder"
+			case "changes":
+				iconName = "file-diff"
+			case "browser":
+				iconName = "world"
+			}
+			if iconName == "" {
+				iconName = "layout-sidebar-right"
+			}
+			button := kit.IconButtonProps{Key: "panel:" + p.ID, Icon: iconName, Label: label, Active: func() bool { return app.RightPanel.Get() == p.ID }, OnClick: func() {
+				if app.RightPanel.Peek() == p.ID {
+					app.RightPanel.Set("")
+				} else {
+					app.RightPanel.Set(p.ID)
+				}
+			}}
+			if p.Meter != nil {
+				meterRing(app, p.Meter(app, reg), &button)
+			}
+			kit.IconButton(app, button)
 		}
-		iconName := p.Icon
-		switch p.ID {
-		case "files":
-			iconName = "folder"
-		case "changes":
-			iconName = "file-diff"
-		case "browser":
-			iconName = "world"
-		}
-		if iconName == "" {
-			iconName = "layout-sidebar-right"
-		}
-		active := func() bool { return app.RightPanel.Get() == p.ID }
-		toggle := func() {
-			if app.RightPanel.Peek() == p.ID {
-				app.RightPanel.Set("")
-			} else {
-				app.RightPanel.Set(p.ID)
+		for _, id := range order {
+			for _, panel := range panels {
+				if panel.ID == id {
+					seen[id] = true
+					render(panel)
+				}
 			}
 		}
-		if p.Meter != nil {
-			meterButton(app, p, reg, iconName, label, active, toggle)
-			return
-		}
-		iconButton(app, "panel:"+p.ID, iconName, label, active, toggle)
-	}
-	for _, id := range order {
 		for _, panel := range panels {
-			if panel.ID == id {
-				seen[id] = true
-				render(panel)
+			if panel.ID == "session-info" || seen[panel.ID] {
+				continue
 			}
+			if bot && (panel.ID == "changes" || panel.ID == "context") {
+				continue
+			}
+			render(panel)
 		}
-	}
-	for _, panel := range panels {
-		if panel.ID == "session-info" || seen[panel.ID] {
-			continue
+		if bot {
+			kit.IconButton(app, kit.IconButtonProps{Key: "panel:add-group", Icon: "users-plus", Label: func() string { return i18n.T("bots.addToGroup") }, OnClick: func() { bots.OpenNewGroup(app) }})
 		}
-		if bot && (panel.ID == "changes" || panel.ID == "context") {
-			continue
-		}
-		render(panel)
-	}
-	if bot {
-		iconButton(app, "panel:add-group", "users-plus",
-			func() string { return i18n.T("bots.addToGroup") }, nil,
-			func() { bots.OpenNewGroup(app) })
-	}
+	})
 }
 
-// meterButton shows the panel's icon until it has a reading, then the ring.
-func meterButton(app *state.App, p feature.Panel, reg *feature.Registry, iconName string, title func() string, active func() bool, onClick func()) {
-	read := p.Meter(app, reg)
-	label := func() string {
+// meterRing makes a panel button show its icon until it has a reading, then the ring.
+func meterRing(app *state.App, read func() (float64, string, bool), button *kit.IconButtonProps) {
+	title, iconName := button.Label, button.Icon
+	button.Label = func() string {
 		if _, text, ok := read(); ok {
 			return text
 		}
 		return title()
 	}
-	roundButton(app, "panel:"+p.ID, label, active, onClick, nil, func(color func() s.Color) {
+	button.Content = func(color func() s.Color) {
 		ui.DynamicOn(func() float64 {
 			if percent, _, ok := read(); ok {
 				return percent
@@ -518,20 +445,12 @@ func meterButton(app *state.App, p feature.Panel, reg *feature.Registry, iconNam
 				icons.Icon(iconName).Style(s.Width(16), s.Height(16), s.TextColor(color))
 				return
 			}
-			tone := func() s.Color {
-				switch pal := app.Palette.Get(); {
-				case percent >= 90:
-					return pal.Error
-				case percent >= 70:
-					return pal.Warning
-				}
-				return color()
-			}
+			tone := func() s.Color { return meter.Tone(app.Palette.Get(), percent, color()) }
 			ui.Box().Style(s.Width(16), s.Height(16), s.TextColor(tone)).Draw(func(painter *ui.Painter, r ui.Rect) {
 				meter.DrawRing(painter, r, percent, tone())
 			})
 		})
-	})
+	}
 }
 
 func historyButton(app *state.App, key, iconName, labelKey string, dir int) ui.Element {
@@ -578,20 +497,133 @@ func historyButton(app *state.App, key, iconName, labelKey string, dir int) ui.E
 	})
 }
 
+const (
+	workingBorderWidth   float32 = 1.5
+	workingBorderCycleMs int64   = 3000
+	workingBorderFrame           = 50 * time.Millisecond
+)
+
+func selectedTaskRunningPeek(app *state.App) bool {
+	id := app.Selected.Peek()
+	for _, task := range app.Tasks.Peek() {
+		if task.ID == id {
+			return task.RowStatus != nil && task.RowStatus.Kind == "running"
+		}
+	}
+	return false
+}
+
+func workingBorderActive(app *state.App, reg *feature.Registry) bool {
+	if !chatPageActive(app, reg) {
+		return false
+	}
+	id := app.Selected.Get()
+	for _, task := range app.Tasks.Get() {
+		if task.ID == id {
+			return task.RowStatus != nil && task.RowStatus.Kind == "running"
+		}
+	}
+	return false
+}
+
+func workingBorderBox(app *state.App, ctx *ui.Context) ui.Element {
+	return ui.Box().PassThrough(true).Style(
+		s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0), s.ZIndex(5),
+	).Draw(func(p *ui.Painter, r ui.Rect) {
+		workingBorderDraw(p, r, app, ctx)
+	})
+}
+
+func workingBorderColor(accent, partner s.Color, pos, phase float32) s.Color {
+	wave := 0.5 - 0.5*float32(math.Cos(2*math.Pi*float64(pos*3-phase)))
+	return accent.Mix(partner, wave*0.85)
+}
+
+func colorGap(a, b s.Color) int {
+	d := int(a.R) - int(b.R)
+	if d < 0 {
+		d = -d
+	}
+	g := int(a.G) - int(b.G)
+	if g < 0 {
+		g = -g
+	}
+	bl := int(a.B) - int(b.B)
+	if bl < 0 {
+		bl = -bl
+	}
+	return d + g + bl
+}
+
+func workingBorderDraw(p *ui.Painter, r ui.Rect, app *state.App, ctx *ui.Context) {
+	if r.W < 4 || r.H < 4 || !selectedTaskRunningPeek(app) {
+		return
+	}
+	pref := app.Prefs.Peek()
+	pal := app.Palette.Peek()
+	accent := pal.Accent
+	partner := pal.Info
+	if !partner.IsSet() || colorGap(accent, partner) < 24 {
+		partner = pal.Success
+	}
+	if !partner.IsSet() || colorGap(accent, partner) < 24 {
+		partner = pal.Warning
+	}
+	hidden := ctx != nil && ctx.WindowHidden().Peek()
+	visible := !r.Intersect(p.Visible()).Empty()
+	animated := pref.WorkingBorder != "still" && !p.ReduceMotion()
+	var phase float32
+	if animated {
+		phase = float32(float64(p.Now().UnixMilli()%workingBorderCycleMs) / float64(workingBorderCycleMs))
+	}
+	const stopCount = 12
+	var stops [stopCount]ui.GradientStop
+	fillSide := func(rect ui.Rect, angle, from, to float32) {
+		for i := range stops {
+			t := float32(i) / float32(stopCount-1)
+			pos := from + (to-from)*t
+			stops[i] = ui.GradientStop{
+				Color: workingBorderColor(accent, partner, pos, phase),
+				At:    t,
+			}
+		}
+		p.FillGradient(rect, ui.LinearGradient{Stops: stops[:]}, 0)
+	}
+	w := workingBorderWidth
+	x, y := r.X, r.Y
+	right := r.X + r.W - w
+	bottom := r.Y + r.H - w
+	fillSide(ui.Rect{X: x, Y: y, W: r.W, H: w}, 90, 0, 0.25)
+	fillSide(ui.Rect{X: right, Y: y + w, W: w, H: r.H - 2*w}, 180, 0.25, 0.5)
+	fillSide(ui.Rect{X: x, Y: bottom, W: r.W, H: w}, 270, 0.5, 0.75)
+	fillSide(ui.Rect{X: x, Y: y + w, W: w, H: r.H - 2*w}, 0, 0.75, 1)
+	if animated && visible && !hidden {
+		p.RepaintAfter(workingBorderFrame)
+	}
+}
+
 func mainPane(app *state.App, reg *feature.Registry, panels []feature.Panel, bar *ui.Signal[ui.TitleBar]) {
+	ctx := ui.Current()
 	ui.Column().Style(
-		s.Grow(1), s.MinHeight(0), s.Width(s.Fill),
+		s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Position(s.Relative),
 		s.Background(func() s.Color { return app.Palette.Get().Paper }),
 	).Children(func() {
 		ui.Show(func() bool { return chatPageActive(app, reg) && !wksp.TabStripVisible(app, reg) }, func() {
 			SessionHeaderRow(app, reg, bar)
 		}, func() {})
-		for _, page := range reg.Pages() {
-			p := page
-			ui.Show(func() bool { return activePage(app, reg) == p.ID && p.VisibleFor(app) }, func() {
-				p.View(app, reg)
-			}, func() {})
-		}
+		ui.Column().Style(
+			s.Grow(1), s.MinHeight(0), s.Width(s.Fill),
+		).Children(func() {
+			for _, page := range reg.Pages() {
+				p := page
+				ui.Show(func() bool { return activePage(app, reg) == p.ID && p.VisibleFor(app) }, func() {
+					p.View(app, reg)
+				}, func() {})
+			}
+		})
+		ui.Show(func() bool { return workingBorderActive(app, reg) }, func() {
+			workingBorderBox(app, ctx)
+		}, func() {})
 	})
 }
 
@@ -633,20 +665,18 @@ func panelPane(app *state.App, reg *feature.Registry, panels []feature.Panel, pa
 						s.FontSize(sz.Meta), s.LineHeight(theme.BodyLineHeight), s.Grow(1), s.SingleLine(true),
 						s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 					)
-					iconButtonDynamicSize(app, "panel-expand:"+p.ID, func() string {
+					kit.IconButton(app, kit.IconButtonProps{Key: "panel-expand:" + p.ID, IconName: func() string {
 						if expanded.Get() {
 							return "collapse"
 						}
 						return "expand"
-					}, func() string {
+					}, Label: func() string {
 						if expanded.Get() {
 							return i18n.T("shell.panelCollapse")
 						}
 						return i18n.T("shell.panelExpand")
-					}, expanded.Get, toggleExpand, 14, nil)
-					iconButtonSize(app, "panel-close:"+p.ID, "close",
-						func() string { return i18n.T("shell.panelClose") }, nil,
-						func() { app.RightPanel.Set("") }, 14)
+					}, Active: expanded.Get, IconSize: 14, OnClick: toggleExpand})
+					kit.IconButton(app, kit.IconButtonProps{Key: "panel-close:" + p.ID, Icon: "close", Label: func() string { return i18n.T("shell.panelClose") }, IconSize: 14, OnClick: func() { app.RightPanel.Set("") }})
 				})
 				ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
 					p.View(app, reg)

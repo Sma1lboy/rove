@@ -1,7 +1,6 @@
 package contextview
 
 import (
-	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -11,6 +10,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"rove-native/internal/kit"
 	"rove-native/internal/meter"
 	"rove-native/internal/state"
 )
@@ -69,14 +69,12 @@ func storeFor(app *state.App) *store {
 }
 
 func (st *store) usage(taskID, tabID string, probe bool) (meter.Reply, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
 	args := map[string]any{"taskId": taskID, "tabId": tabID, "probe": probe}
 	if probe {
 		args["background"] = true
 	}
 	var reply meter.Reply
-	err := st.app.Client.Request(ctx, "context.usage", args, &reply)
+	err := kit.Call(st.app, 30*time.Second, "context.usage", args, &reply)
 	return reply, err
 }
 

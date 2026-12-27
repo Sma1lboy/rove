@@ -10,6 +10,7 @@ import (
 
 	"rove-native/internal/i18n"
 	"rove-native/internal/state"
+	"rove-native/internal/theme"
 )
 
 func init() {
@@ -186,6 +187,7 @@ func equalStrings(a, b []string) bool {
 }
 
 func machinesView(app *state.App, m *model) {
+	sz := typeScale(app)
 	ms := machinesFor(m)
 	if c := ui.Current(); c != nil {
 		ms.ctx = c
@@ -260,7 +262,7 @@ func machinesView(app *state.App, m *model) {
 			ui.Show(func() bool { return len(rows()) == 0 }, func() {
 				ui.Row().Style(s.Width(s.Fill), s.Padding(10, 14)).Children(func() {
 					ui.Text(tr("settings.machines.empty")).Style(
-						s.FontSize(12),
+						s.FontSize(sz.Meta),
 						s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 					)
 				})
@@ -303,13 +305,14 @@ func machinesView(app *state.App, m *model) {
 	})
 	ui.Show(func() bool { return ms.err.Get() != "" }, func() {
 		ui.Text(func() string { return ms.err.Get() }).Style(
-			s.FontSize(12), s.Wrap(true),
+			s.FontSize(sz.Meta), s.Wrap(true),
 			s.TextColor(func() s.Color { return app.Palette.Get().Error }),
 		)
 	}, func() {})
 }
 
 func machinesRow(app *state.App, ms *machinesState, r machineRow) {
+	sz := typeScale(app)
 	name := r.HostLabel
 	if name == "" {
 		name = r.Alias
@@ -347,7 +350,7 @@ func machinesRow(app *state.App, ms *machinesState, r machineRow) {
 	).Key("machines.item:" + r.Alias).Children(func() {
 		ui.Column().Style(s.Grow(1), s.MinWidth(140), s.Gap(2)).Children(func() {
 			ui.Text(func() string { return name }).Style(
-				s.FontSize(13), s.FontWeight(s.Medium), s.SingleLine(true),
+				s.FontSize(sz.Body), s.FontWeight(s.Medium), s.SingleLine(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 			)
 			ui.Row().Style(s.Align(s.Start), s.Gap(5)).Children(func() {
@@ -367,7 +370,7 @@ func machinesRow(app *state.App, ms *machinesState, r machineRow) {
 					}),
 				)
 				ui.Text(hint).Style(
-					s.FontSize(11.5), s.Grow(1), s.MinWidth(0), s.LineHeight(1.35), s.Wrap(true),
+					s.FontSize(sz.Meta), s.Grow(1), s.MinWidth(0), s.LineHeight(theme.BodyLineHeight), s.Wrap(true),
 					s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 				)
 			})
@@ -403,6 +406,7 @@ func machinesRow(app *state.App, ms *machinesState, r machineRow) {
 }
 
 func machinesRenameDialog(app *state.App, ms *machinesState) {
+	sz := typeScale(app)
 	ui.Dialog(ms.renameOpen, func(panel ui.Element) {
 		panel.Style(
 			s.Width(420), s.MaxWidth(s.Percent(100)), s.Padding(20), s.Gap(12), s.Radius(12),
@@ -410,7 +414,7 @@ func machinesRenameDialog(app *state.App, ms *machinesState) {
 			s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
 		)
 		ui.Text(tr("settings.machines.renameTitle")).Style(
-			s.FontSize(15), s.FontWeight(s.Semibold), s.SingleLine(true),
+			s.FontSize(sz.Title), s.FontWeight(s.Semibold), s.SingleLine(true),
 			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 		)
 		input := ui.TextInput(ms.renameName)

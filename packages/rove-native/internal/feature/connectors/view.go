@@ -9,6 +9,7 @@ import (
 
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -54,6 +55,30 @@ func View(app *state.App, _ *feature.Registry) {
 			m.reloadAll()
 		}
 	})
+	ui.Watch(m.ChatBotPick.Get, func(v, _ string) {
+		id := m.Selected.Peek()
+		if id != "lark" && id != "weixin" {
+			return
+		}
+		row := chatRow(m.Chats.Peek().Rows, id)
+		if row == nil || row.BotTaskID == v {
+			return
+		}
+		m.chatSetBot(id, v)
+	})
+	ui.Watch(m.MCPEnabled.Get, func(v, _ bool) {
+		cur := m.MCP.Peek()
+		if cur.Loaded && !cur.Busy && v != cur.Status.Enabled {
+			m.mcpConfigure(map[string]any{"enabled": v})
+		}
+	})
+	ui.Watch(m.MCPMode.Get, func(v, _ string) {
+		cur := m.MCP.Peek()
+		if cur.Loaded && !cur.Busy && v != "" && v != cur.Status.Mode {
+			m.mcpConfigure(map[string]any{"mode": v})
+		}
+	})
+	connectorDialogs(app, m)
 	ui.WatchFunc(func() string {
 		sel := m.Selected.Get()
 		ph := m.Phones.Get()
@@ -106,6 +131,10 @@ func View(app *state.App, _ *feature.Registry) {
 		_ = m.InboxHookMode.Get()
 		_ = m.InboxSecret.Get()
 		_ = m.InboxHookMade.Get()
+		_ = m.ChatBotPick.Get()
+		_ = m.MCPEnabled.Get()
+		_ = m.MCPMode.Get()
+		_ = app.Tasks.Get()
 		ui.Column().Style(
 			s.Width(s.Fill), s.Height(s.Fill), s.Grow(1), s.MinHeight(0),
 			s.Background(func() s.Color { return app.Palette.Get().Paper }),
@@ -129,7 +158,7 @@ func View(app *state.App, _ *feature.Registry) {
 }
 
 func header(app *state.App, m *model) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	ui.Row().Style(
 		s.Width(s.Fill), s.MinHeight(58), s.Padding(14, 24), s.Gap(12), s.Align(s.Center),
 		s.BorderWidth(0, 0, 1, 0), s.BorderColor(func() s.Color { return app.Palette.Get().LineFaint }),
@@ -140,7 +169,7 @@ func header(app *state.App, m *model) {
 				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 			)
 			ui.Text(func() string { return i18n.T("connectors.note") }).Style(
-				s.FontSize(sz.Meta), s.LineHeight(theme.BodyLineHeight), s.SingleLine(true),
+				s.FontSize(sz.Meta), s.LineHeight(theme.BodyLineHeight), s.Wrap(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 			)
 		})
@@ -241,7 +270,7 @@ func (m *model) rowLabel(id string) rowLabel {
 }
 
 func picker(app *state.App, m *model) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	ui.Column().Style(
 		s.Width(330), s.Height(s.Fill), s.MinHeight(0), s.NoShrink(true),
 		s.Padding(0, 10, 8, 16),
@@ -280,7 +309,7 @@ func picker(app *state.App, m *model) {
 }
 
 func pickerRow(app *state.App, m *model, id string, selected, flash bool, stateLabel rowLabel) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	hovered := ui.NewSignal(false)
 	title := connectorTitle(id)
 	ui.Row().Style(
@@ -314,7 +343,7 @@ func pickerRow(app *state.App, m *model, id string, selected, flash bool, stateL
 				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 			)
 			ui.Text(func() string { return i18n.T("connectors.rowNote." + id) }).Style(
-				s.FontSize(sz.Meta), s.LineHeight(theme.BodyLineHeight), s.SingleLine(true), s.Shrink(1), s.MinWidth(0),
+				s.FontSize(sz.Meta), s.LineHeight(theme.BodyLineHeight), s.Wrap(true), s.Shrink(1), s.MinWidth(0),
 				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 			)
 		})
@@ -341,21 +370,22 @@ func detail(app *state.App, m *model) {
 			).Children(func() {
 				shown := m.shown()
 				flash := m.Flash.Get() == shown
+				example := func() { _ = connectorExample(app, shown) }
 				switch shown {
 				case "github":
-					githubCard(app, m, flash)
+					githubCard(app, m, flash, example)
 				case "phone":
-					phoneCard(app, m, flash)
+					phoneCard(app, m, flash, example)
 				case "lark", "weixin":
-					chatCard(app, m, shown, flash)
+					chatCard(app, m, shown, flash, example)
 				case "e2b":
-					e2bCard(app, m, flash)
+					e2bCard(app, m, flash, example)
 				case "machines":
-					machinesCard(app, m, flash)
+					machinesCard(app, m, flash, example)
 				case "inbox":
-					inboxCard(app, m, flash)
+					inboxCard(app, m, flash, example)
 				case "mcp":
-					mcpCard(app, m, flash)
+					mcpCard(app, m, flash, example)
 				}
 			})
 		})

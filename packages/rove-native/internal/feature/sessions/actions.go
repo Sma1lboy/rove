@@ -1,8 +1,6 @@
 package sessions
 
 import (
-	"context"
-	"errors"
 	"maps"
 	"strings"
 	"time"
@@ -11,8 +9,9 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/bridge"
+	"rove-native/internal/feature/continuechat"
 	"rove-native/internal/i18n"
-	"rove-native/internal/icons"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -40,40 +39,12 @@ func newActions(app *state.App, ctx *ui.Context, collapsed *ui.Signal[map[string
 	}
 }
 
-func errorText(err error) string {
-	var api *bridge.APIError
-	if errors.As(err, &api) {
-		if api.Code == "NOT_CONNECTED" {
-			return i18n.T("sessions.notConnected")
-		}
-		if api.Message != "" {
-			return api.Message
-		}
-	}
-	return err.Error()
-}
-
-func (a *actions) toast(err error) {
-	a.app.Post(func() {
-		if a.ctx == nil {
-			return
-		}
-		a.ctx.AddToast(ui.Toast{
-			ID:    "sessions-error",
-			Type:  "error",
-			Title: errorText(err),
-		})
-	})
-}
-
 func (a *actions) request(op string, args map[string]any) {
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-		if err := a.app.Client.Request(ctx, op, args, nil); err != nil {
-			a.toast(err)
+	kit.Go(a.app, 10*time.Second, op, args, func(_ any, err error) {
+		if err != nil {
+			kit.ToastError(a.ctx, err)
 		}
-	}()
+	})
 }
 
 func (a *actions) togglePin(id string, pinned bool) {
@@ -103,19 +74,14 @@ func (a *actions) submitRename() {
 	}
 	a.renameBusy.Set(true)
 	a.renameErr.Set("")
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-		err := a.app.Client.Request(ctx, "task.rename", map[string]any{"taskId": id, "title": title}, nil)
-		a.app.Post(func() {
-			a.renameBusy.Set(false)
-			if err != nil {
-				a.renameErr.Set(errorText(err))
-				return
-			}
-			a.renameOpen.Set(false)
-		})
-	}()
+	kit.Go(a.app, 10*time.Second, "task.rename", map[string]any{"taskId": id, "title": title}, func(_ any, err error) {
+		a.renameBusy.Set(false)
+		if err != nil {
+			a.renameErr.Set(kit.ErrorText(err))
+			return
+		}
+		a.renameOpen.Set(false)
+	})
 }
 
 func setFold(collapsed *ui.Signal[map[string]bool], id string, folded bool) {
@@ -163,6 +129,12 @@ func taskMenu(app *state.App, a *actions, it Item) func(m *ui.Menu) {
 			title = task.Name()
 		}
 		m.Item(i18n.T("sessions.menuRename")).OnClick(func() { a.openRename(it.ID, title) })
+		if ok && canContinueFork(task) {
+			m.Item(i18n.T("sessions.menuContinue")).OnClick(func() { continuechat.OpenFork(app, it.ID) })
+		}
+		if ok && canRunAgain(task) {
+			m.Item(i18n.T("sessions.menuRunAgain")).OnClick(func() { continuechat.OpenRunAgain(app, it.ID) })
+		}
 		if ok && task.Pinned {
 			m.Item(i18n.T("sessions.menuUnpin")).OnClick(func() { a.togglePin(it.ID, false) })
 		} else {
@@ -171,33 +143,6 @@ func taskMenu(app *state.App, a *actions, it Item) func(m *ui.Menu) {
 		m.Separator()
 		m.Item(i18n.T("sessions.menuArchive")).OnClick(func() { a.archive(it.ID) })
 	}
-}
-
-func closeButton(app *state.App, key string, label func() string, onClick func()) ui.Element {
-	hovered := ui.NewSignal(false)
-	return ui.Box().Style(
-		s.Width(28), s.Height(28), s.Radius(999),
-		s.Align(s.Center), s.Justify(s.Center),
-		s.Cursor(s.CursorPointer),
-		s.Background(func() s.Color {
-			if hovered.Get() {
-				return app.Palette.Get().Hover
-			}
-			return s.Transparent
-		}),
-	).OnHover(hovered.Set).OnClick(onClick).
-		Key(key).Role(ui.RoleButton).Label(label).Tooltip(label).Children(func() {
-		icons.Icon("close").Style(
-			s.Width(16), s.Height(16),
-			s.TextColor(func() s.Color {
-				p := app.Palette.Get()
-				if hovered.Get() {
-					return p.Ink
-				}
-				return p.Subtle
-			}),
-		)
-	})
 }
 
 func renameDialog(a *actions) {
@@ -212,9 +157,7 @@ func renameDialog(a *actions) {
 				s.FontSize(16), s.FontWeight(s.Semibold), s.Grow(1), s.SingleLine(true),
 				s.TextColor(func() s.Color { return a.app.Palette.Get().Ink }),
 			)
-			closeButton(a.app, "rename-close",
-				func() string { return i18n.T("sessions.close") },
-				func() { a.renameOpen.Set(false) })
+			kit.CloseButton(a.app, "rename-close", func() { a.renameOpen.Set(false) })
 		})
 		ui.Column().Style(s.Width(s.Fill), s.Gap(12)).Children(func() {
 			input := ui.TextInput(a.renameText)
@@ -270,4 +213,29 @@ func renameDialog(a *actions) {
 			})
 		})
 	})
+}
+
+func canContinueFork(task bridge.TaskRow) bool {
+	if task.Archived || task.Deleting {
+		return false
+	}
+	ownsBranch := task.OwnsBranch != nil && *task.OwnsBranch
+	ownsCode := task.Kind == "task" || (task.WorkspaceOn != "" && ownsBranch)
+	if !ownsCode || task.NoProject || task.NoWorktree {
+		return false
+	}
+	if task.Machine != nil && task.Machine.Stale {
+		return false
+	}
+	if task.WorkspaceOn != "" && !ownsBranch {
+		return false
+	}
+	return true
+}
+
+func canRunAgain(task bridge.TaskRow) bool {
+	if task.Archived || task.Deleting || !task.HasPrompt {
+		return false
+	}
+	return !(task.Machine != nil && task.WorkspaceOn != "")
 }

@@ -2,11 +2,11 @@ package meter
 
 import (
 	"math"
-	"strconv"
-	"strings"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+
+	"rove-native/internal/theme"
 )
 
 type Item struct {
@@ -62,32 +62,15 @@ func Share(m *Meter) float64 {
 	return math.Max(0, math.Min(100, *m.Percent))
 }
 
-// fixed1 is JavaScript's +v.toFixed(1): ties round up, trailing ".0" is dropped.
-func fixed1(v float64) string {
-	if v*4 == math.Trunc(v*4) && v*2 != math.Trunc(v*2) {
-		v += 0.01
+// Tone is the colour of a reading that nears the window's end, else base.
+func Tone(pal theme.Palette, percent float64, base s.Color) s.Color {
+	switch {
+	case percent >= 90:
+		return pal.Error
+	case percent >= 70:
+		return pal.Warning
 	}
-	return strings.TrimSuffix(strconv.FormatFloat(v, 'f', 1, 64), ".0")
-}
-
-func TokensText(n float64) string {
-	if n >= 1_000_000 {
-		return fixed1(n/1_000_000) + "M"
-	}
-	if n >= 1000 {
-		return fixed1(n/1000) + "k"
-	}
-	return strconv.FormatFloat(n, 'f', -1, 64)
-}
-
-func PercentText(n float64) string {
-	if n > 0 && n < 0.1 {
-		return "<0.1%"
-	}
-	if n < 10 {
-		return fixed1(n) + "%"
-	}
-	return strconv.FormatFloat(math.Floor(n+0.5), 'f', 0, 64) + "%"
+	return base
 }
 
 func strokeArc(p *ui.Painter, cx, cy, rad, width, from, sweep float32, color s.Color) {

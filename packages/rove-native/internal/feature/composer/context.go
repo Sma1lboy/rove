@@ -12,6 +12,7 @@ import (
 
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/meter"
 	"rove-native/internal/state"
 )
@@ -68,27 +69,6 @@ func (sc *composerState) fetchContext(taskID string) {
 	}()
 }
 
-func contextTone(app *state.App, percent float64) s.Color {
-	p := app.Palette.Get()
-	if percent >= 90 {
-		return p.Error
-	}
-	if percent >= 70 {
-		return p.Warning
-	}
-	return p.Ink
-}
-
-func percentText(n float64) string {
-	if n > 0 && n < 0.1 {
-		return "<0.1%"
-	}
-	if n < 10 {
-		return fmt.Sprintf("%.1f%%", n)
-	}
-	return fmt.Sprintf("%.0f%%", n)
-}
-
 func contextLabel(row meter.Row) string {
 	key := "composer.contextPart." + row.Key
 	if i18n.Has(i18n.Current(), key) {
@@ -104,25 +84,25 @@ func contextSummary(m *meter.Meter) string {
 	if m == nil {
 		return ""
 	}
-	used := meter.TokensText(m.Used)
+	used := kit.ContextTokens(m.Used)
 	if m.Approximate {
 		used = "~" + used
 	}
 	if m.Percent == nil {
 		return strings.ReplaceAll(i18n.Peek("composer.contextUsedTokens"), "{tokens}", used)
 	}
-	return strings.ReplaceAll(i18n.Peek("composer.contextUsed"), "{percent}", percentText(*m.Percent))
+	return strings.ReplaceAll(i18n.Peek("composer.contextUsed"), "{percent}", kit.Percent(*m.Percent))
 }
 
 func contextCapacity(m *meter.Meter) string {
 	if m == nil || m.Window == nil {
 		return ""
 	}
-	used := meter.TokensText(m.Used)
+	used := kit.ContextTokens(m.Used)
 	if m.Approximate {
 		used = "~" + used
 	}
-	return used + " / " + meter.TokensText(*m.Window)
+	return used + " / " + kit.ContextTokens(*m.Window)
 }
 
 func contextNote(m *meter.Meter, engine string) string {
@@ -145,12 +125,7 @@ func drawContextRing(p *ui.Painter, r ui.Rect, app *state.App, m *meter.Meter) {
 	}
 	percent := meter.Share(m)
 	pal := app.Palette.Peek()
-	tone := pal.Ink
-	if percent >= 90 {
-		tone = pal.Error
-	} else if percent >= 70 {
-		tone = pal.Warning
-	}
+	tone := meter.Tone(pal, percent, pal.Ink)
 	meter.DrawRing(p, r, percent, tone)
 }
 
@@ -163,7 +138,7 @@ func contextChip(app *state.App, h feature.ComposerHandle) {
 	}, func() {
 		active := func() bool { return sc.contextOpen.Get() }
 		label := func() string {
-			pct := int(math.Round(meter.Share(sc.contextSig.Peek())))
+			pct := int(math.Round(meter.Share(sc.contextSig.Get())))
 			return strings.ReplaceAll(i18n.T("composer.contextOpen"), "{percent}", fmt.Sprintf("%d", pct))
 		}
 		var ring ui.Element
@@ -219,7 +194,8 @@ func contextChip(app *state.App, h feature.ComposerHandle) {
 							return s.Percent(float32(meter.Share(sc.contextSig.Get())))
 						}),
 						s.Background(func() s.Color {
-							return contextTone(app, meter.Share(sc.contextSig.Get()))
+							p := app.Palette.Get()
+							return meter.Tone(p, meter.Share(sc.contextSig.Get()), p.Ink)
 						}),
 					)
 				})
@@ -244,7 +220,7 @@ func contextChip(app *state.App, h feature.ComposerHandle) {
 									if m != nil && m.Estimated && row.Key != "free" {
 										about = "~"
 									}
-									return about + meter.TokensText(row.Tokens)
+									return about + kit.ContextTokens(row.Tokens)
 								}).Style(
 									s.FontSize(typeScale(app).Meta), s.Shrink(0),
 									s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
@@ -264,7 +240,7 @@ func contextChip(app *state.App, h feature.ComposerHandle) {
 									if base <= 0 {
 										return ""
 									}
-									return percentText(row.Tokens / base * 100)
+									return kit.Percent(row.Tokens / base * 100)
 								}).Style(
 									s.FontSize(typeScale(app).Meta), s.Shrink(0), s.Width(48), s.TextAlign(s.End),
 									s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),

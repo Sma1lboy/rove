@@ -11,6 +11,7 @@ import (
 
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
+	"rove-native/internal/kit"
 	"rove-native/internal/meter"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
@@ -27,7 +28,7 @@ type reading struct {
 }
 
 func body(app *state.App, p *controller) {
-	sz := theme.Type(func() float64 { return app.Prefs.Get().UIFontSize })
+	sz := kit.Type(app)
 	engine := func() string {
 		id := app.Selected.Get()
 		for _, task := range app.Tasks.Get() {
@@ -183,9 +184,9 @@ func label(row meter.Row) string {
 
 func (r *reading) used() string {
 	if r.m.Approximate {
-		return "~" + meter.TokensText(r.m.Used)
+		return "~" + kit.ContextTokens(r.m.Used)
 	}
-	return meter.TokensText(r.m.Used)
+	return kit.ContextTokens(r.m.Used)
 }
 
 func (r *reading) about() string {
@@ -254,10 +255,10 @@ func (r *reading) head() {
 			if r.m.Percent == nil {
 				return strings.ReplaceAll(i18n.T("context.usedTokens"), "{tokens}", r.used())
 			}
-			return strings.ReplaceAll(i18n.T("context.used"), "{percent}", meter.PercentText(*r.m.Percent))
+			return strings.ReplaceAll(i18n.T("context.used"), "{percent}", kit.Percent(*r.m.Percent))
 		}, r.sz.Display, r.ink).Style(s.FontWeight(s.Semibold))
 		if r.m.Window != nil {
-			r.text(func() string { return r.used() + " / " + meter.TokensText(*r.m.Window) }, r.sz.Meta, r.muted)
+			r.text(func() string { return r.used() + " / " + kit.ContextTokens(*r.m.Window) }, r.sz.Meta, r.muted)
 		}
 	})
 }
@@ -366,9 +367,9 @@ func (r *reading) row(i int) {
 			})
 			r.right(func() string {
 				if r.m.Estimated && row.Key != "free" {
-					return "~" + meter.TokensText(row.Tokens)
+					return "~" + kit.ContextTokens(row.Tokens)
 				}
-				return meter.TokensText(row.Tokens)
+				return kit.ContextTokens(row.Tokens)
 			}, r.sz.Meta, 7, r.ink)
 			r.right(func() string {
 				if row.Deferred {
@@ -381,7 +382,7 @@ func (r *reading) row(i int) {
 				if r.m.Window != nil {
 					base = *r.m.Window
 				}
-				return meter.PercentText(row.Tokens / base * 100)
+				return kit.Percent(row.Tokens / base * 100)
 			}, r.sz.Meta, 6, r.subtle)
 		}
 		point := r.hover(row.Key)
@@ -455,7 +456,7 @@ func (r *reading) item(path string, name func() string, tokens float64) {
 			mono(func() string { return path[:cut] }, r.subtle).Style(s.MinWidth(0), s.Shrink(1))
 			mono(func() string { return path[cut:] }, r.muted).Style(s.NoShrink(true))
 		})
-		r.right(func() string { return r.about() + meter.TokensText(math.Max(0, tokens)) }, r.sz.Mono, 7, r.muted)
+		r.right(func() string { return r.about() + kit.ContextTokens(math.Max(0, tokens)) }, r.sz.Mono, 7, r.muted)
 		ui.Box().Style(s.Width(func() float32 { return r.sz.Mono() * 0.62 * 6 }), s.NoShrink(true))
 	})
 }

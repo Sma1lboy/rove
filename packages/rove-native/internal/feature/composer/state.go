@@ -13,12 +13,13 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
 
+	"rove-native/internal/attach"
 	"rove-native/internal/bridge"
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
+	"rove-native/internal/icons"
 	"rove-native/internal/meter"
 	"rove-native/internal/state"
 )
@@ -53,13 +54,13 @@ type sessionModelReply struct {
 }
 
 type engineInfo struct {
-	ID           string         `json:"id"`
-	Name         string         `json:"name"`
-	Protocol     string         `json:"protocol"`
-	Icon         *rawEngineIcon `json:"icon"`
-	Models       []modelOption  `json:"models"`
-	EffortLevels []string       `json:"effortLevels"`
-	AcceptsModel *bool          `json:"acceptsModel"`
+	ID           string               `json:"id"`
+	Name         string               `json:"name"`
+	Protocol     string               `json:"protocol"`
+	Icon         *icons.RawEngineIcon `json:"icon"`
+	Models       []modelOption        `json:"models"`
+	EffortLevels []string             `json:"effortLevels"`
+	AcceptsModel *bool                `json:"acceptsModel"`
 	icon         engineIcon
 }
 
@@ -263,23 +264,7 @@ func imageMapEqual(a, b map[string]ui.ImageSource) bool {
 	return true
 }
 
-func systemClipboard() ([]byte, []string) {
-	clip := ui.Current().Clipboard()
-	formats := clip.Formats()
-	if slices.Contains(formats, transfer.FileList) {
-		data := clip.Data(transfer.FileList, transfer.URIList)
-		if paths, err := data.Files(); err == nil && len(paths) > 0 {
-			return nil, paths
-		}
-	}
-	if slices.Contains(formats, transfer.PNG) {
-		data := clip.Data(transfer.PNG)
-		if b, err := data.Read(transfer.PNG); err == nil && len(b) > 0 {
-			return b, nil
-		}
-	}
-	return nil, nil
-}
+func systemClipboard() ([]byte, []string) { return attach.Clipboard() }
 
 func (s *composerState) do(ctx context.Context, op string, args any, out any) error {
 	return s.request(ctx, op, args, out)
@@ -463,7 +448,8 @@ func (s *composerState) fetchEngines() {
 			}
 			s.engines = reply.Engines
 			for i := range s.engines {
-				s.engines[i].icon = parseEngineIcon(s.engines[i].Icon)
+				icon := icons.ParseEngineIcon(s.engines[i].Icon)
+				s.engines[i].icon = engineIcon{svg: icon.SVG, img: icon.Img}
 			}
 			if id := s.taskID; id != "" && id == s.app.Selected.Peek() {
 				s.modelSig.Set(s.buildModelInfo(id))

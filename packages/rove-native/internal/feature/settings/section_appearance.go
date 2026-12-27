@@ -10,6 +10,7 @@ import (
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
 	"rove-native/internal/state"
+	"rove-native/internal/theme"
 )
 
 func init() {
@@ -44,6 +45,7 @@ func appearanceSearch() []searchRow {
 		{id: "appearance.splitStyle", labelKey: "settings.appearance.splitStyle", keywords: "split panes box line rail rule 分屏 面板"},
 		{id: "appearance.railFold", labelKey: "settings.appearance.railFold", hintKey: "settings.appearance.railFoldHint", keywords: "rail fold collapse glyphs initials hairline 折叠 会话栏"},
 		{id: "appearance.settingsStyle", labelKey: "settings.appearance.settingsStyle", keywords: "settings window page 设置 打开方式 浮窗 整页"},
+		{id: "appearance.railGroup", labelKey: "settings.appearance.railGroup", keywords: "session list group sort 会话列表 排序 分组"},
 		{id: "appearance.railFoldShowsActive", labelKey: "settings.appearance.railFoldShowsActive", hintKey: "settings.appearance.railFoldShowsActiveNote", keywords: "collapsed active sessions 折叠 活动会话"},
 		{id: "appearance.statusMark", labelKey: "settings.appearance.statusMark", keywords: "status mark engine dots 会话状态 点阵"},
 		{id: "appearance.statusGlyph", labelKey: "settings.appearance.statusGlyph", keywords: "status shape glyph dots moon 状态样式 月亮"},
@@ -52,6 +54,7 @@ func appearanceSearch() []searchRow {
 }
 
 func appearanceView(app *state.App, m *model) {
+	sz := typeScale(app)
 	editing := ui.NewSignal("")
 	slotOf := func() string {
 		mode := m.current().str("themeMode", "auto")
@@ -100,7 +103,7 @@ func appearanceView(app *state.App, m *model) {
 						}
 						ui.Show(func() bool { return len(themes()) == 0 }, func() {
 							ui.Text(tr("settings.appearance.themeEmpty")).Style(
-								s.FontSize(12),
+								s.FontSize(sz.Meta),
 								s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 							)
 						}, func() {
@@ -111,6 +114,7 @@ func appearanceView(app *state.App, m *model) {
 							})
 						})
 					})
+					themeGalleryActions(app, sz)
 				})
 		},
 	)
@@ -119,6 +123,7 @@ func appearanceView(app *state.App, m *model) {
 		func() {
 			m.textRow(app, "appearance.monoFont", "settings.appearance.monoFont", "settings.appearance.monoFontNote",
 				"monoFont", func() string { return i18n.T("settings.appearance.monoFontPlaceholder") }, true)
+			fontSampleRow(app, "settings.appearance.monoFontSample", theme.MonoFont)
 		},
 		func() {
 			m.numberRow(app, "appearance.termFontSize", "settings.appearance.termFontSize", "settings.appearance.termFontSizeNote",
@@ -156,6 +161,7 @@ func appearanceView(app *state.App, m *model) {
 		func() {
 			m.textRow(app, "appearance.uiFont", "settings.appearance.uiFont", "settings.appearance.uiFontNote",
 				"uiFont", func() string { return i18n.T("settings.appearance.uiFontPlaceholder") }, true)
+			fontSampleRow(app, "settings.appearance.uiFontSample", theme.SansFont)
 		},
 		func() {
 			m.numberRow(app, "appearance.uiFontSize", "settings.appearance.uiFontSize", "settings.appearance.uiFontSizeNote",
@@ -210,6 +216,11 @@ func appearanceView(app *state.App, m *model) {
 				labelOfT("settings.appearance.settingsStyle_"), nil)
 		},
 		func() {
+			m.selectRow(app, "appearance.railGroup", "settings.appearance.railGroup", "", "railGroup", "project",
+				func() []string { return []string{"project", "state", "latest"} },
+				labelOfT("settings.appearance.railGroup_"), nil)
+		},
+		func() {
 			m.toggleRow(app, "appearance.railFoldShowsActive", "settings.appearance.railFoldShowsActive",
 				"settings.appearance.railFoldShowsActiveNote", "railFoldShowsActive", true)
 		},
@@ -217,6 +228,7 @@ func appearanceView(app *state.App, m *model) {
 			m.selectRow(app, "appearance.statusMark", "settings.appearance.statusMark", "", "statusMark", "both",
 				func() []string { return []string{"engine", "both", "dots"} },
 				labelOfT("settings.appearance.statusMark_"), nil)
+			statusMarkSampleRow(app)
 		},
 		func() {
 			m.selectRow(app, "appearance.statusGlyph", "settings.appearance.statusGlyph", "", "statusGlyph", "dots",
@@ -229,7 +241,79 @@ func appearanceView(app *state.App, m *model) {
 	)
 }
 
+func themeGalleryActions(app *state.App, sz theme.TypeScale) {
+	browse := tr("settings.appearance.themeBrowse")
+	ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Wrap(true)).Children(func() {
+		ui.Row().Style(s.Cursor(s.CursorPointer), s.Padding(0, 2), s.Radius(4)).
+			OnClick(func() {
+				if c := ui.Current(); c != nil {
+					c.OpenURL("https://rove.run/themes")
+				}
+			}).Key("appearance-theme-browse").Role(ui.RoleButton).Label(browse).Children(func() {
+			ui.Text(browse).Style(
+				s.FontSize(sz.Meta),
+				s.TextColor(func() s.Color { return app.Palette.Get().Accent }),
+			)
+		})
+		settingButton(app, "appearance-theme-agent", tr("settings.appearance.themeAgent"), false, nil, func() {
+			openAgentSession(app, "")
+		})
+		ui.Text(tr("settings.appearance.themeAgentHint")).Style(
+			s.FontSize(sz.Meta),
+			s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+		)
+	})
+}
+
+func fontSampleRow(app *state.App, key, font string) {
+	ui.Row().Style(s.Padding(0, 14, 10, 14)).Children(func() {
+		ui.Text(tr(key)).Style(
+			s.Font(font), s.FontSize(typeScale(app).Meta), s.SingleLine(true),
+			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+		)
+	})
+}
+
+func statusMarkSampleRow(app *state.App) {
+	sz := typeScale(app)
+	labels := []string{
+		"settings.appearance.previewWorking",
+		"settings.appearance.previewDone",
+		"settings.appearance.previewIdle",
+		"settings.appearance.previewWaiting",
+		"settings.appearance.previewPaused",
+		"settings.appearance.previewBroken",
+	}
+	ui.Row().Style(s.Width(s.Fill), s.Padding(2, 14, 10, 14), s.Wrap(true), s.Gap(10), s.Align(s.Center)).Children(func() {
+		for i, label := range labels {
+			l := label
+			tone := i % 3
+			ui.Row().Style(s.Gap(4), s.Align(s.Center)).Children(func() {
+				ui.Box().Style(
+					s.Width(6), s.Height(6), s.Radius(3),
+					s.Background(func() s.Color {
+						p := app.Palette.Get()
+						switch tone {
+						case 0:
+							return p.Success
+						case 1:
+							return p.Warning
+						default:
+							return p.Subtle
+						}
+					}),
+				)
+				ui.Text(tr(l)).Style(
+					s.FontSize(sz.Meta), s.SingleLine(true),
+					s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+				)
+			})
+		}
+	})
+}
+
 func slotButton(app *state.App, key, slot string, editing *ui.Signal[string], slotOf func() string) {
+	sz := typeScale(app)
 	hovered := ui.NewSignal(false)
 	active := func() bool { return slotOf() == slot }
 	labelKey := "settings.appearance.themeSlotLight"
@@ -260,7 +344,7 @@ func slotButton(app *state.App, key, slot string, editing *ui.Signal[string], sl
 	).OnHover(hovered.Set).OnClick(func() { editing.Set(slot) }).Key(key).
 		Role(ui.RoleButton).Label(tr(labelKey)).Children(func() {
 		ui.Text(tr(labelKey)).Style(
-			s.FontSize(12), s.FontWeight(s.Medium),
+			s.FontSize(sz.Meta), s.FontWeight(s.Medium),
 			s.TextColor(func() s.Color {
 				p := app.Palette.Get()
 				if active() {
@@ -272,30 +356,31 @@ func slotButton(app *state.App, key, slot string, editing *ui.Signal[string], sl
 	})
 }
 
-func slotColor(slots map[string]string, key, fallback string) s.Color {
+func slotColor(slots map[string]string, key string, fallback s.Color) s.Color {
 	if raw := slots[key]; raw != "" {
 		if c, err := s.ParseHex(raw); err == nil {
 			return c
 		}
 	}
-	c, _ := s.ParseHex(fallback)
-	return c
+	return fallback
 }
 
 func themeCard(app *state.App, m *model, slot, prefKey string, t bridge.ThemeEntry) {
+	sz := typeScale(app)
 	hovered := ui.NewSignal(false)
 	active := func() bool { return m.current().str(prefKey, "claude") == t.Name }
 	slots := t.Dark
 	if slot == "light" {
 		slots = t.Light
 	}
-	panelC := slotColor(slots, "backgroundPanel", "#262521")
-	inkC := slotColor(slots, "text", "#f5f2ec")
-	primaryC := slotColor(slots, "primary", "#d97757")
-	paperC := slotColor(slots, "background", "#1f1e1d")
-	borderC := slotColor(slots, "border", "#3d3a35")
+	pal := app.Palette.Peek()
+	panelC := slotColor(slots, "backgroundPanel", pal.Surface)
+	inkC := slotColor(slots, "text", pal.Ink)
+	primaryC := slotColor(slots, "primary", pal.Accent)
+	paperC := slotColor(slots, "background", pal.Paper)
+	borderC := slotColor(slots, "border", pal.Line)
 	ui.Column().Style(
-		s.Width(168), s.Padding(8), s.Gap(6), s.Radius(8),
+		s.Width(104), s.Padding(8), s.Gap(6), s.Radius(8),
 		s.Cursor(s.CursorPointer),
 		s.BorderWidth(1),
 		s.BorderColor(func() s.Color {
@@ -330,7 +415,7 @@ func themeCard(app *state.App, m *model, slot, prefKey string, t bridge.ThemeEnt
 		})
 		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(4)).Children(func() {
 			ui.Text(t.Name).Style(
-				s.FontSize(12), s.Grow(1), s.SingleLine(true),
+				s.FontSize(sz.Meta), s.Grow(1), s.SingleLine(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 			)
 			ui.Show(active, func() {

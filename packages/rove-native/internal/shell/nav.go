@@ -13,6 +13,7 @@ import (
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
 	"rove-native/internal/keys"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -78,7 +79,7 @@ func brandHead(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar
 	ui.Row().Style(
 		s.Width(s.Fill), s.Height(32), s.Padding(4, 16, 8, 16), s.Gap(8), s.Align(s.Center),
 	).DragWindow().Children(func() {
-		ui.Row().Style(s.Gap(func() float32 { return sz.Title() * 0.62 }), s.Align(s.Center)).Children(func() {
+		ui.Row().Style(s.Gap(func() float32 { return sz.Title() * 0.62 }), s.Align(s.Center), s.MarginTop(-2)).Children(func() {
 			ui.Text("[").Style(wordmark(accent))
 			ui.Text("rove").Style(wordmark(ink))
 			ui.Text("]").Style(wordmark(accent))
@@ -136,7 +137,7 @@ func brandHead(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar
 		if inboxPage {
 			hovered := ui.NewSignal(false)
 			ui.Box().Style(
-				s.Height(24), s.Padding(0, 4), s.Align(s.Center), s.Cursor(s.CursorPointer),
+				s.Height(24), s.Padding(0, 4), s.Align(s.Center), s.Cursor(s.CursorPointer), s.MarginTop(4),
 			).OnHover(hovered.Set).OnClick(func() { app.Page.Set("inbox") }).
 				Key("rail-inbox").Role(ui.RoleButton).Label(label).Children(func() {
 				ui.Text(label).Style(
@@ -151,23 +152,24 @@ func brandHead(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar
 				)
 			})
 		} else {
-			ui.Text(label).Style(
-				s.FontSize(sz.Meta), s.FontWeight(s.Medium), s.LineHeight(theme.BodyLineHeight), s.SingleLine(true),
-				s.TextColor(func() s.Color {
-					p := app.Palette.Get()
-					if count() > 0 {
-						return p.Accent
-					}
-					return p.Muted
-				}),
-			)
+			ui.Box().Style(s.MarginTop(4)).Children(func() {
+				ui.Text(label).Style(
+					s.FontSize(sz.Meta), s.FontWeight(s.Medium), s.LineHeight(theme.BodyLineHeight), s.SingleLine(true),
+					s.TextColor(func() s.Color {
+						p := app.Palette.Get()
+						if count() > 0 {
+							return p.Accent
+						}
+						return p.Muted
+					}),
+				)
+			})
 		}
 		ui.Show(func() bool { return bar.Get().Height == 0 }, func() {
 			historyButton(app, "nav-back", "chevron-left", "shell.navBack", -1)
 			historyButton(app, "nav-forward", "chevron-right", "shell.navForward", 1)
-			iconButton(app, "sidebar-collapse", "layout-sidebar",
-				func() string { return i18n.T("shell.sidebarCollapse") }, nil,
-				func() { app.SidebarOpen.Set(false) })
+			kit.IconButton(app, kit.IconButtonProps{Key: "sidebar-collapse", Icon: "layout-sidebar", Label: func() string { return i18n.T("shell.sidebarCollapse") },
+				OnClick: func() { app.SidebarOpen.Set(false) }})
 		}, func() {})
 	})
 }
@@ -182,7 +184,7 @@ func pageNav(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar])
 	if def := reg.DefaultPage(); def != "" {
 		exclude[def] = true
 	}
-	for _, id := range []string{"settings", "usage", "inbox", "sessions", "new-session"} {
+	for _, id := range []string{"settings", "usage", "inbox", "sessions", "new-session", "update", "worktrees", "whats-new"} {
 		exclude[id] = true
 	}
 	known := []struct {
@@ -249,12 +251,15 @@ func pageNav(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar])
 		ui.Dynamic(func() {
 			if p, ok := reg.Page("new-session"); ok && p.VisibleFor(app) {
 				navRow(app, "page:new", func() string { return i18n.T("shell.newTask") }, "edit-box",
-					func() bool { return app.Page.Get() == "new-session" }, func() {
+					nil, func() {
 						app.Page.Set("new-session")
 					}, "", "task.new.global", true)
 			}
 			for _, item := range items {
 				it := item
+				if (it.id == "kanban" || it.id == "issues") && !app.Mods.Get()[it.id] {
+					continue
+				}
 				if p, ok := reg.Page(it.id); ok && !p.VisibleFor(app) {
 					continue
 				}

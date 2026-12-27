@@ -56,6 +56,17 @@ type ToolRenderer struct {
 	View func(app *state.App, t ToolData)
 }
 
+type Preview struct {
+	ID    string
+	Match func(path string) bool
+	View  func(app *state.App, taskID, path string)
+}
+
+type FilesSection struct {
+	ID   string
+	View func(app *state.App, taskID string)
+}
+
 type Attachment struct {
 	ID   string
 	Name string
@@ -132,17 +143,20 @@ type Command struct {
 }
 
 type Registry struct {
-	initialPage string
-	sidebar     []SidebarSlot
-	pages       []Page
-	panels      []Panel
-	tools       []ToolRenderer
-	controls    []ComposerControl
-	areas       []ComposerArea
-	popups      []ComposerPopup
-	drops       []ComposerDrop
-	keyHooks    []ComposerKeyHook
-	commands    []Command
+	initialPage    string
+	sidebar        []SidebarSlot
+	pages          []Page
+	panels         []Panel
+	tools          []ToolRenderer
+	previews       []Preview
+	filesSecs      []FilesSection
+	composerInsert func(taskID, text string, inline bool) bool
+	controls       []ComposerControl
+	areas          []ComposerArea
+	popups         []ComposerPopup
+	drops          []ComposerDrop
+	keyHooks       []ComposerKeyHook
+	commands       []Command
 }
 
 func (r *Registry) reserve(kind, id string, seen *map[string]bool) {
@@ -270,6 +284,58 @@ func (r *Registry) Tool(name string) (ToolRenderer, bool) {
 		}
 	}
 	return ToolRenderer{}, false
+}
+
+func (r *Registry) AddPreview(p Preview) {
+	seen := map[string]bool{}
+	for _, existing := range r.previews {
+		seen[existing.ID] = true
+	}
+	r.reserve("preview", p.ID, &seen)
+	if p.Match == nil || p.View == nil {
+		panic("feature: preview " + p.ID + " has no match or view")
+	}
+	r.previews = append(r.previews, p)
+}
+
+func (r *Registry) Previews() []Preview {
+	return r.previews
+}
+
+func (r *Registry) PreviewFor(path string) (Preview, bool) {
+	for _, p := range r.previews {
+		if p.Match != nil && p.Match(path) {
+			return p, true
+		}
+	}
+	return Preview{}, false
+}
+
+func (r *Registry) AddFilesSection(s FilesSection) {
+	seen := map[string]bool{}
+	for _, existing := range r.filesSecs {
+		seen[existing.ID] = true
+	}
+	r.reserve("files section", s.ID, &seen)
+	if s.View == nil {
+		panic("feature: files section " + s.ID + " has no view")
+	}
+	r.filesSecs = append(r.filesSecs, s)
+}
+
+func (r *Registry) FilesSections() []FilesSection {
+	return r.filesSecs
+}
+
+func (r *Registry) SetComposerInserter(fn func(taskID, text string, inline bool) bool) {
+	r.composerInsert = fn
+}
+
+func (r *Registry) InsertComposerFor(taskID, text string, inline bool) bool {
+	if r.composerInsert == nil {
+		return false
+	}
+	return r.composerInsert(taskID, text, inline)
 }
 
 func (r *Registry) AddComposerControl(c ComposerControl) {
