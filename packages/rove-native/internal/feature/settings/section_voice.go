@@ -225,10 +225,11 @@ func voiceChoice(app *state.App, id string, label, hint func() string, options f
 		ui.Show(func() bool { return voiceFitsJoined(options(), labelOf) }, func() {
 			segmentedChoice(app, id, options, labelOf, value, choose)
 		}, func() {
-			sel := ui.NewSignal("")
-			ui.Watch(value, func(v, _ string) { sel.Set(v) })
-			ui.Watch(sel.Get, func(v, _ string) { choose(v) })
-			ui.SelectNamed(sel, options, labelOf).Key("setting-select:" + id).Label(label).Style(s.Of(kit.Select(app), s.MaxWidth(320)))
+			kit.Dropdown(app, "setting-select:"+id, func() string { return labelOf(value()) }, func(menu *ui.Menu) {
+				for _, o := range options() {
+					menu.Item(labelOf(o)).Checked(value() == o).OnClick(func() { choose(o) })
+				}
+			}).Label(label).Style(s.MaxWidth(320))
 		})
 	})
 }
