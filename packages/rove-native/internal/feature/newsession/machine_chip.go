@@ -2,6 +2,9 @@ package newsession
 
 import (
 	"fmt"
+	"rove-native/internal/feature/composer"
+	"rove-native/internal/kit"
+	"slices"
 	"strings"
 
 	s "github.com/egoist/mygo/style"
@@ -148,7 +151,7 @@ func machineChip(app *state.App, ns *session) {
 			}
 			ui.Column().Style(s.Width(s.Fill), s.Gap(1)).Children(func() {
 				ui.Text(func() string { return i18n.T("newsession.machine") }).Style(
-					s.Padding(8, 12, 4, 12), s.FontSize(typeScale(app).Meta), s.FontWeight(s.Medium),
+					s.Padding(8, 12, 4, 12), s.FontSize(kit.Type(app).Meta), s.FontWeight(s.Medium),
 					s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 				)
 				pick := func(id string) {
@@ -186,7 +189,7 @@ func machineChip(app *state.App, ns *session) {
 					menuRow(app, "newsession-machine-option:"+m.Alias, func() bool { return picked == m.Alias },
 						label, "", func() bool { return offline }, func() { pick(m.Alias) })
 				}
-				if slicesContains(sandboxes, "e2b") {
+				if slices.Contains(sandboxes, "e2b") {
 					menuRow(app, "newsession-machine-option:e2b", func() bool { return picked == machineSandbox },
 						i18n.T("newsession.machineE2b"), "", nil, func() { pick(machineSandbox) })
 				} else {
@@ -208,7 +211,7 @@ func machineChip(app *state.App, ns *session) {
 						note = i18n.T("newsession.machineE2bNote")
 					}
 					ui.Text(note).Style(
-						s.Padding(6, 10, 6, 10), s.FontSize(typeScale(app).Meta), s.LineHeight(1.45),
+						s.Padding(6, 10, 6, 10), s.FontSize(kit.Type(app).Meta), s.LineHeight(1.45),
 						s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 					)
 				}
@@ -247,14 +250,14 @@ func agentPlaceChip(app *state.App, ns *session) {
 			there := ns.engineThere.Get()
 			ui.Column().Style(s.Width(s.Fill), s.Gap(1)).Children(func() {
 				ui.Text(func() string { return i18n.T("newsession.agentPlace") }).Style(
-					s.Padding(8, 12, 4, 12), s.FontSize(typeScale(app).Meta), s.FontWeight(s.Medium),
+					s.Padding(8, 12, 4, 12), s.FontSize(kit.Type(app).Meta), s.FontWeight(s.Medium),
 					s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 				)
 				option := func(key, title, detail string, selected bool, onPick func()) {
 					hovered := ui.NewSignal(false)
 					row := ui.Column().Key(key).Label(func() string { return title + " · " + detail }).
 						KeepFocus().OnHover(hovered.Set)
-					boxButton(row, onPick)
+					composer.BoxButton(row, onPick)
 					row.Style(
 						s.Width(s.Fill), s.Padding(6, 10), s.Radius(8), s.Gap(2),
 						s.Cursor(s.CursorPointer),
@@ -271,7 +274,7 @@ func agentPlaceChip(app *state.App, ns *session) {
 					).Children(func() {
 						ui.Row().Style(s.Width(s.Fill), s.Gap(6), s.Align(s.Center)).Children(func() {
 							ui.Text(title).Style(
-								s.FontSize(typeScale(app).Body), s.FontWeight(s.Medium), s.Grow(1),
+								s.FontSize(kit.Type(app).Body), s.FontWeight(s.Medium), s.Grow(1),
 								s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 							)
 							if selected {
@@ -280,7 +283,7 @@ func agentPlaceChip(app *state.App, ns *session) {
 							}
 						})
 						ui.Text(detail).Style(
-							s.FontSize(typeScale(app).Meta), s.LineHeight(1.4),
+							s.FontSize(kit.Type(app).Meta), s.LineHeight(1.4),
 							s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 						)
 					})
@@ -318,13 +321,13 @@ func moreChip(app *state.App, ns *session) {
 		ui.Show(func() bool { return view.Get() == "later" }, func() {
 			back := ui.Row().Key("newsession-later-back").
 				Label(func() string { return i18n.T("newsession.later") }).KeepFocus()
-			boxButton(back, func() { view.Set("root") })
+			composer.BoxButton(back, func() { view.Set("root") })
 			back.Style(s.Width(s.Fill), s.Padding(6, 10), s.Radius(8), s.Gap(6), s.Align(s.Center),
 				s.Cursor(s.CursorPointer), s.Hover(s.Background(s.Palette.SurfaceHover))).Children(func() {
 				icon("chevron-left").Style(s.Width(14), s.Height(14),
 					s.TextColor(func() s.Color { return app.Palette.Get().Muted }))
 				ui.Text(func() string { return i18n.T("newsession.later") }).Style(
-					s.FontSize(typeScale(app).Body), s.FontWeight(s.Medium),
+					s.FontSize(kit.Type(app).Body), s.FontWeight(s.Medium),
 					s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 				)
 			})
@@ -373,7 +376,7 @@ func laterField(app *state.App, ns *session, open *ui.Signal[bool], onBack func(
 			Disabled(func() bool { return strings.TrimSpace(text.Get()) == "" }).
 			OnClick(submit)
 		btn.Style(
-			s.FontSize(typeScale(app).Meta), s.FontWeight(s.Medium), s.Height(32), s.Padding(0, 12), s.Radius(8),
+			s.FontSize(kit.Type(app).Meta), s.FontWeight(s.Medium), s.Height(32), s.Padding(0, 12), s.Radius(8),
 			s.BorderWidth(0), s.Background(s.Palette.Accent), s.TextColor(s.Palette.AccentText),
 			s.Hover(s.Background(s.Palette.AccentHover)),
 			s.Disabled(s.Opacity(0.5), s.Cursor(s.CursorDefault)),

@@ -98,6 +98,6 @@ func (p *pane) uploadOne(it uploadItem) (string, error) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
 	defer cancel()
-	path, _, err := attach.Put(ctx, p.m.do, p.taskID, it.name, it.mime, it.data)
+	path, _, err := attach.Put(ctx, p.app.Client.Request, p.taskID, it.name, it.mime, it.data)
 	return path, err
 }

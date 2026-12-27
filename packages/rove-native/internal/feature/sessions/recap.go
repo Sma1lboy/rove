@@ -1,11 +1,14 @@
 package sessions
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"sort"
 	"sync"
 	"time"
@@ -74,7 +77,7 @@ func (st *recapStore) load(app *state.App) {
 		return
 	}
 	st.loaded = true
-	st.previous = map[string]bool{}
+	st.previous, st.saved = nil, ""
 	path := recapPath(app)
 	if path == "" {
 		return
@@ -88,6 +91,10 @@ func (st *recapStore) load(app *state.App) {
 		return
 	}
 	st.saved = saved["all"]
+	if st.saved == "" {
+		return
+	}
+	st.previous = map[string]bool{}
 	for _, key := range decodeRecapKeys(st.saved) {
 		st.previous[key] = true
 	}
@@ -159,7 +166,8 @@ func recapCompute(app *state.App, previous map[string]bool) ([]recapChange, stri
 		}
 		key := fmt.Sprintf("%q", []any{task.ID, tab, reason, at})
 		baseline[key] = true
-		if previous[key] {
+		// Without a saved baseline everything is new, so nothing is.
+		if previous == nil || previous[key] {
 			return
 		}
 		label := task.Label
@@ -181,11 +189,9 @@ func recapCompute(app *state.App, previous map[string]bool) ([]recapChange, stri
 	}
 	for _, gate := range p.Gates {
 		if gate.Status == "open" {
-			at := float64(0)
-			if t, err := parseTimeMillis(gate.CreatedAt); err == nil {
-				at = t
+			if at, err := parseTimeMillis(gate.CreatedAt); err == nil {
+				record(gate.TaskID, gate.TabID, "decision_needed", at)
 			}
-			record(gate.TaskID, gate.TabID, "decision_needed", at)
 		}
 	}
 	for _, task := range order {
@@ -197,8 +203,8 @@ func recapCompute(app *state.App, previous map[string]bool) ([]recapChange, stri
 			continue
 		}
 		tab := ""
-		for id, ts := range task.TabStatus {
-			if ts.Kind == status.Kind {
+		for _, id := range slices.Sorted(maps.Keys(task.TabStatus)) {
+			if ts := task.TabStatus[id]; ts.Kind == status.Kind && (ts.Since == status.Since) {
 				tab = id
 				break
 			}
@@ -245,15 +251,31 @@ func parseTimeMillis(v string) (float64, error) {
 func recapSection(app *state.App) {
 	st := recapStoreFor(app)
 	st.load(app)
+	hidden := func() bool { return false }
+	if c := ui.Current(); c != nil {
+		h := c.WindowHidden()
+		hidden = h.Get
+	}
+	// Coming back to the window starts a new visit; nothing is saved while away.
+	seen := ui.NewSignal(0)
+	ui.Watch(hidden, func(now, was bool) {
+		if was && !now {
+			st.loaded = false
+			st.load(app)
+			seen.Set(seen.Peek() + 1)
+		}
+	})
 	expanded := ui.NewSignal(true)
 	scope := ui.NewSignalFunc([]recapChange(nil), func(a, b []recapChange) bool { return reflect.DeepEqual(a, b) })
-	ui.DynamicOnFunc(func() string { return recapKey(app) }, func(string) {
+	ui.Watch(func() string { return fmt.Sprintf("%s:%d", recapKey(app), seen.Get()) }, func(string, string) {
 		changes, baseline := recapCompute(app, st.previous)
 		if !reflect.DeepEqual(changes, scope.Peek()) {
 			scope.Set(changes)
 		}
-		st.save(app, baseline)
-	}, func(a, b string) bool { return a == b })
+		if !hidden() {
+			st.save(app, baseline)
+		}
+	})
 	ui.Show(func() bool { return len(scope.Get()) > 0 }, func() {
 		changes := scope.Get()
 		ui.Column().Style(s.Width(s.Fill), s.Padding(0, 8, 4, 8)).Children(func() {
@@ -297,7 +319,7 @@ func recapSection(app *state.App) {
 							case "pending":
 								return p.Warning
 							}
-							return p.Warning
+							return p.Error
 						}),
 					)
 				}
@@ -317,7 +339,10 @@ func recapSection(app *state.App) {
 							ui.Row().Key("recap:"+change.TaskID).Role(ui.RoleButton).
 								Label(change.Label).Tooltip(change.Label).
 								OnHover(rowHover.Set).
-								OnClick(func() { app.Select(change.TaskID) }).
+								OnClick(func() {
+									app.Select(change.TaskID)
+									app.SetBootTab(change.TaskID, change.TabID)
+								}).
 								Style(
 									s.Width(s.Fill), s.MinHeight(28), s.Padding(0, 6), s.Gap(6), s.Align(s.Center), s.Radius(6),
 									s.Background(func() s.Color {
@@ -345,15 +370,11 @@ func recapSection(app *state.App) {
 }
 
 func recapReason(c recapChange) string {
-	switch c.Reason {
-	case "turn_complete":
-		return i18n.T("sessions.turn")
-	case "done":
-		return i18n.T("sessions.completed")
-	case "permission_needed", "decision_needed":
-		return i18n.T("sessions.pending")
-	case "report_missing":
-		return i18n.T("sessions.pending")
-	}
-	return i18n.T("sessions.blocked")
+	key := map[string]string{
+		"turn_complete": "sessions.turn", "done": "sessions.completed",
+		"permission_needed": "inbox.state.needsInput", "decision_needed": "inbox.state.decision",
+		"report_missing": "inbox.state.reportMissing", "rate_limited": "inbox.state.rateLimited",
+		"dead": "inbox.state.dead", "error": "inbox.state.error",
+	}[c.Reason]
+	return i18n.T(cmp.Or(key, "sessions.blocked"))
 }

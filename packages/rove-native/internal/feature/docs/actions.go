@@ -1,14 +1,11 @@
 package docs
 
 import (
-	"encoding/json"
-	"os"
-	"path/filepath"
 	"strings"
-	"time"
 
 	"github.com/egoist/mygo/ui"
 
+	"rove-native/internal/kit"
 	"rove-native/internal/textdoc"
 )
 
@@ -78,7 +75,7 @@ func (m *Model) submitNew() {
 			Name string `json:"name"`
 			Path string `json:"path"`
 		}
-		err := call(m.app, "doc.create", map[string]any{"taskId": taskID, "name": name}, &made)
+		err := kit.Call(m.app, callTimeout, "doc.create", map[string]any{"taskId": taskID, "name": name}, &made)
 		m.app.Post(func() {
 			m.newBusy.Set(false)
 			if err != nil {
@@ -139,7 +136,7 @@ func (m *Model) submitRename() {
 		var made struct {
 			Name string `json:"name"`
 		}
-		err := call(m.app, "doc.rename", map[string]any{"taskId": taskID, "name": from, "to": to}, &made)
+		err := kit.Call(m.app, callTimeout, "doc.rename", map[string]any{"taskId": taskID, "name": from, "to": to}, &made)
 		m.app.Post(func() {
 			m.renameBusy.Set(false)
 			if err != nil {
@@ -168,10 +165,10 @@ func (m *Model) removeDoc(taskID, name string) {
 		var reply struct {
 			Trash string `json:"trash"`
 		}
-		err := call(m.app, "doc.remove", map[string]any{"taskId": taskID, "name": name}, &reply)
+		err := kit.Call(m.app, callTimeout, "doc.remove", map[string]any{"taskId": taskID, "name": name}, &reply)
 		m.app.Post(func() {
 			if err != nil {
-				m.notify(docErrorText(err))
+				m.fail(err)
 				return
 			}
 			if m.active[taskID] == name && m.app.RightPanel.Peek() == "doc" {
@@ -180,10 +177,10 @@ func (m *Model) removeDoc(taskID, name string) {
 			m.loadList(taskID, false)
 			m.notifyAction(fill(trPeek("docs.deleted"), "name", name), trPeek("docs.undo"), func() {
 				go func() {
-					err := call(m.app, "doc.restore", map[string]any{"taskId": taskID, "trash": reply.Trash}, nil)
+					err := kit.Call(m.app, callTimeout, "doc.restore", map[string]any{"taskId": taskID, "trash": reply.Trash}, nil)
 					m.app.Post(func() {
 						if err != nil {
-							m.notify(docErrorText(err))
+							m.fail(err)
 							return
 						}
 						m.loadList(taskID, false)
@@ -199,270 +196,17 @@ func (m *Model) restoreDeleted(taskID string, doc ListedHistory) {
 		return
 	}
 	go func() {
-		err := call(m.app, "doc.restoreVersion", map[string]any{
+		err := kit.Call(m.app, callTimeout, "doc.restoreVersion", map[string]any{
 			"taskId": taskID, "name": doc.Name, "version": *doc.Text,
 		}, nil)
 		m.app.Post(func() {
 			if err != nil {
-				m.notify(docErrorText(err))
+				m.fail(err)
 				return
 			}
 			m.loadList(taskID, false)
 			m.openDoc(taskID, doc.Name, false)
 		})
-	}()
-}
-
-func (m *Model) openImportDialog(taskID string) {
-	m.importTask = taskID
-	m.importPath.Set("")
-	m.importName.Set("")
-	m.importErr.Set("")
-	m.importBusy.Set(false)
-	m.importFiles.Set(nil)
-	m.importFilesErr.Set("")
-	m.importFilesLoad.Set(true)
-	m.importOpen.Set(true)
-	go func() {
-		files, err := fetchFilesList(m.app, taskID)
-		m.app.Post(func() {
-			m.importFilesLoad.Set(false)
-			if err != nil {
-				m.importFilesErr.Set(docErrorText(err))
-				return
-			}
-			m.importFiles.Set(files)
-		})
-	}()
-}
-
-func (m *Model) submitImport() {
-	taskID := m.importTask
-	path := strings.TrimSpace(m.importPath.Peek())
-	name := strings.TrimSpace(m.importName.Peek())
-	if path == "" || m.importBusy.Peek() {
-		return
-	}
-	m.importBusy.Set(true)
-	m.importErr.Set("")
-	args := map[string]any{"taskId": taskID, "path": path}
-	if name != "" {
-		args["name"] = name
-	}
-	go func() {
-		var made struct {
-			Name string `json:"name"`
-		}
-		err := call(m.app, "doc.import", args, &made)
-		m.app.Post(func() {
-			m.importBusy.Set(false)
-			if err != nil {
-				m.importErr.Set(docErrorText(err))
-				return
-			}
-			m.importOpen.Set(false)
-			m.loadList(taskID, false)
-			out := made.Name
-			if out == "" {
-				out = nameFromPath(path)
-			}
-			m.openDoc(taskID, out, false)
-		})
-	}()
-}
-
-func (m *Model) openExportDialog(taskID, name string) {
-	if !m.canActNow(taskID, name) {
-		return
-	}
-	m.exportTask = taskID
-	m.exportName = name
-	m.exportTyped.Set("")
-	m.exportAsked = ""
-	m.exportErr.Set("")
-	m.exportBusy.Set(false)
-	m.exportPreview.Set(nil)
-	m.exportFailed.Set("")
-	m.exportLoading.Set(true)
-	m.exportOpen.Set(true)
-	m.loadExportPreview("")
-}
-
-func (m *Model) loadExportPreview(path string) {
-	m.exportGen++
-	gen := m.exportGen
-	taskID, name := m.exportTask, m.exportName
-	m.exportAsked = path
-	m.exportLoading.Set(true)
-	m.exportFailed.Set("")
-	go func() {
-		preview, err := fetchExportPreview(m.app, taskID, name, path)
-		m.app.Post(func() {
-			if gen != m.exportGen {
-				return
-			}
-			m.exportLoading.Set(false)
-			if err != nil {
-				m.exportFailed.Set(docErrorText(err))
-				return
-			}
-			m.exportPreview.Set(&preview)
-			if m.exportTyped.Peek() == "" {
-				m.exportTyped.Set(preview.Path)
-			}
-		})
-	}()
-}
-
-func (m *Model) exportDebounce(value string) {
-	trimmed := strings.TrimSpace(value)
-	if trimmed == m.exportAsked {
-		return
-	}
-	m.exportGen++
-	gen := m.exportGen
-	if m.exportTimer != nil {
-		m.exportTimer.Stop()
-	}
-	m.exportTimer = time.AfterFunc(300*time.Millisecond, func() {
-		m.app.Post(func() {
-			if gen != m.exportGen {
-				return
-			}
-			m.loadExportPreview(trimmed)
-		})
-	})
-}
-
-func (m *Model) submitExport() {
-	shown := m.exportPreview.Peek()
-	if shown == nil || m.exportBusy.Peek() {
-		return
-	}
-	taskID, name := m.exportTask, m.exportName
-	args := map[string]any{"taskId": taskID, "name": name, "path": shown.Path, "rev": shown.Rev}
-	if shown.Base != nil && *shown.Base != "" {
-		args["base"] = *shown.Base
-	}
-	m.exportBusy.Set(true)
-	m.exportErr.Set("")
-	go func() {
-		var reply struct {
-			Rev      string          `json:"rev"`
-			Locked   bool            `json:"locked"`
-			Conflict json.RawMessage `json:"conflict"`
-			Kept     string          `json:"kept"`
-		}
-		err := call(m.app, "doc.export", args, &reply)
-		m.app.Post(func() {
-			m.exportBusy.Set(false)
-			if err != nil {
-				m.exportErr.Set(docErrorText(err))
-				m.loadExportPreview(shown.Path)
-				return
-			}
-			if reply.Rev == "" {
-				msg := trPeek("docs.exportChanged")
-				if reply.Kept != "" {
-					msg += " " + fill(trPeek("editor.keptCopy"), "path", reply.Kept)
-				}
-				m.exportErr.Set(msg)
-				m.loadExportPreview(shown.Path)
-				return
-			}
-			m.exportOpen.Set(false)
-			m.notify(fill(trPeek("docs.exported"), "path", shown.Path))
-		})
-	}()
-}
-
-func (m *Model) openShareDialog(taskID, name string) {
-	if !m.canActNow(taskID, name) {
-		return
-	}
-	m.shareTask = taskID
-	m.shareName = name
-	m.sharePreview.Set(nil)
-	m.shareMade.Set(nil)
-	m.shareRev.Set("")
-	m.shareErr.Set("")
-	m.shareBusy.Set(false)
-	m.shareFailed.Set("")
-	m.shareLoading.Set(true)
-	m.shareOpen.Set(true)
-	m.loadSharePreview()
-}
-
-func (m *Model) loadSharePreview() {
-	m.shareLoading.Set(true)
-	m.shareFailed.Set("")
-	taskID, name := m.shareTask, m.shareName
-	go func() {
-		preview, err := fetchSharePreview(m.app, taskID, name)
-		m.app.Post(func() {
-			m.shareLoading.Set(false)
-			if err != nil {
-				m.shareFailed.Set(docErrorText(err))
-				return
-			}
-			m.sharePreview.Set(&preview)
-		})
-	}()
-}
-
-func (m *Model) publishShare() {
-	preview := m.sharePreview.Peek()
-	if preview == nil || m.shareBusy.Peek() {
-		return
-	}
-	taskID, name := m.shareTask, m.shareName
-	m.shareBusy.Set(true)
-	m.shareErr.Set("")
-	go func() {
-		var done struct {
-			Page DocSharedPage `json:"page"`
-		}
-		err := call(m.app, "doc.share", map[string]any{"taskId": taskID, "name": name, "rev": preview.Rev}, &done)
-		m.app.Post(func() {
-			m.shareBusy.Set(false)
-			if err != nil {
-				m.shareErr.Set(docErrorText(err))
-				m.loadSharePreview()
-				return
-			}
-			page := done.Page
-			m.shareMade.Set(&page)
-			m.shareRev.Set(preview.Rev)
-		})
-	}()
-}
-
-func (m *Model) downloadDoc(taskID, name string) {
-	go func() {
-		var reply docReadReply
-		err := call(m.app, "doc.read", map[string]any{"taskId": taskID, "name": name}, &reply)
-		if err != nil {
-			m.app.Post(func() { m.notify(docErrorText(err)) })
-			return
-		}
-		var disk textdoc.Disk
-		if len(reply.Doc) == 0 || json.Unmarshal(reply.Doc, &disk) != nil || disk.ReadOnly != "" {
-			m.app.Post(func() { m.notify(trPeek("docs.gone")) })
-			return
-		}
-		home, herr := os.UserHomeDir()
-		if herr != nil {
-			m.app.Post(func() { m.notify(herr.Error()) })
-			return
-		}
-		dir := filepath.Join(home, "Downloads")
-		_ = os.MkdirAll(dir, 0o755)
-		path := filepath.Join(dir, filepath.Base(name))
-		if werr := os.WriteFile(path, []byte(disk.Text), 0o644); werr != nil {
-			m.app.Post(func() { m.notify(werr.Error()) })
-			return
-		}
-		m.app.Post(func() { m.notify(fill(trPeek("docs.exported"), "path", path)) })
 	}()
 }
 
@@ -491,10 +235,10 @@ func (m *Model) addToMessage(taskID, text string, inline bool) {
 			Delivered bool `json:"delivered"`
 			Queued    bool `json:"queued"`
 		}
-		err := call(m.app, "tab.send", map[string]any{"taskId": taskID, "tabId": tabID, "prompt": text, "aside": true}, &reply)
+		err := kit.Call(m.app, callTimeout, "tab.send", map[string]any{"taskId": taskID, "tabId": tabID, "prompt": text, "aside": true}, &reply)
 		m.app.Post(func() {
 			if err != nil {
-				m.notify(docErrorText(err))
+				m.fail(err)
 				return
 			}
 			if !reply.Delivered && !reply.Queued {
@@ -523,10 +267,10 @@ func (m *Model) restoreVersion(e *docEntry, version DocVersion, undoing bool) {
 	}
 	go func() {
 		var reply RestoredText
-		err := call(m.app, "doc.restoreVersion", args, &reply)
+		err := kit.Call(m.app, callTimeout, "doc.restoreVersion", args, &reply)
 		m.app.Post(func() {
 			if err != nil {
-				m.notify(docErrorText(err))
+				m.fail(err)
 				return
 			}
 			if reply.Rev == "" {
@@ -567,12 +311,12 @@ func (m *Model) toggleFollow(e *docEntry, session DocSession) {
 		on = !session.Follow.On
 	}
 	go func() {
-		err := call(m.app, "doc.follow", map[string]any{
+		err := kit.Call(m.app, callTimeout, "doc.follow", map[string]any{
 			"taskId": session.TaskID, "tabId": session.TabID, "name": e.name, "on": on,
 		}, nil)
 		m.app.Post(func() {
 			if err != nil {
-				m.notify(docErrorText(err))
+				m.fail(err)
 				return
 			}
 			m.loadFollows(e, true)
@@ -582,7 +326,7 @@ func (m *Model) toggleFollow(e *docEntry, session DocSession) {
 
 func (m *Model) followFor(e *docEntry, session DocSession, why string) {
 	go func() {
-		_ = call(m.app, "doc.follow", map[string]any{
+		_ = kit.Call(m.app, callTimeout, "doc.follow", map[string]any{
 			"taskId": session.TaskID, "tabId": session.TabID, "name": e.name, "on": true, "why": why,
 		}, nil)
 		m.app.Post(func() { m.loadFollows(e, false) })
@@ -592,7 +336,7 @@ func (m *Model) followFor(e *docEntry, session DocSession, why string) {
 func (m *Model) tellFollower(e *docEntry, session DocSession) {
 	tellDoc(m.app, session.TaskID, session.TabID, e.name, func(reply ToldReply, err error) {
 		if err != nil {
-			m.notify(docErrorText(err))
+			m.fail(err)
 			return
 		}
 		if reply.Nothing {

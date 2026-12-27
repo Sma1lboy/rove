@@ -1,39 +1,31 @@
 package docs
 
 import (
-	"fmt"
-	"net/url"
-	"os"
 	"strings"
 
-	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"rove-native/internal/desktop"
 	"rove-native/internal/editorui"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
 const shareSetupURL = "https://github.com/Sma1lboy/rove/blob/main/docs/SHARING.md#setting-up-the-page-server"
 
-func styleDialog(panel ui.Element, width float32) {
-	panel.Style(
-		s.Width(width), s.MaxWidth(s.Percent(92)), s.MaxHeight(s.Percent(86)),
-		s.Padding(16), s.Gap(10),
-	)
-}
-
-func dialogHeading(app *state.App, text func() string) ui.Element {
-	sz := editorui.TypeScale(app)
-	return ui.Text(text).Style(
-		s.FontSize(sz.Title), s.FontWeight(s.Bold),
-		s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
-	)
+func dialogHeading(app *state.App, open *ui.Signal[bool], text func() string) {
+	sz := kit.Type(app)
+	ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center)).Children(func() {
+		ui.Text(text).Style(
+			s.Grow(1), s.MinWidth(0), s.FontSize(sz.Title), s.FontWeight(s.Bold),
+			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+		)
+		kit.CloseButton(app, "doc-dialog-close", func() { open.Set(false) })
+	})
 }
 
 func dialogHint(app *state.App, text func() string) ui.Element {
-	sz := editorui.TypeScale(app)
+	sz := kit.Type(app)
 	return ui.Text(text).Style(
 		s.FontSize(sz.Meta), s.LineHeight(1.5), s.Wrap(true),
 		s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
@@ -41,7 +33,7 @@ func dialogHint(app *state.App, text func() string) ui.Element {
 }
 
 func dialogErrorText(app *state.App, msg func() string) {
-	sz := editorui.TypeScale(app)
+	sz := kit.Type(app)
 	ui.Show(func() bool { return strings.TrimSpace(msg()) != "" }, func() {
 		ui.Text(msg).Selectable().Style(
 			s.FontSize(sz.Meta), s.Wrap(true),
@@ -55,7 +47,7 @@ func dialogActions(app *state.App, children func()) ui.Element {
 }
 
 func fieldLabel(app *state.App, text func() string) ui.Element {
-	sz := editorui.TypeScale(app)
+	sz := kit.Type(app)
 	return ui.Text(text).Style(
 		s.FontSize(sz.Meta), s.FontWeight(s.Medium),
 		s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
@@ -63,10 +55,10 @@ func fieldLabel(app *state.App, text func() string) ui.Element {
 }
 
 func newDocDialog(app *state.App, m *Model) {
-	sz := editorui.TypeScale(app)
+	sz := kit.Type(app)
 	ui.Dialog(m.newOpen, func(panel ui.Element) {
-		styleDialog(panel, 420)
-		dialogHeading(app, func() string { return tr("docs.newTitle") })
+		panel.Style(kit.Panel(app, 420), s.MaxHeight(s.Percent(86)))
+		dialogHeading(app, m.newOpen, func() string { return tr("docs.newTitle") })
 		fieldLabel(app, func() string { return tr("docs.nameHint") })
 		in := ui.TextInput(m.newName)
 		in.Placeholder(func() string { return tr("docs.nameHint") }).
@@ -77,22 +69,19 @@ func newDocDialog(app *state.App, m *Model) {
 		in.Focus()
 		dialogErrorText(app, func() string { return m.newErr.Get() })
 		dialogActions(app, func() {
-			ui.Button(func() string { return tr("docNotes.cancel") }).Key("doc-new-cancel").
-				OnClick(func() { m.newOpen.Set(false) }).Style(editorui.ButtonStyle(app, 28)...)
-			ui.Button(func() string { return tr("docs.create") }).Key("doc-new-create").
-				Disabled(func() bool {
-					return m.newBusy.Get() || strings.TrimSpace(m.newName.Get()) == ""
-				}).
-				OnClick(func() { m.submitNew() }).Style(editorui.PrimaryButtonStyle(app, 28)...)
+			kit.Button(app, kit.ButtonProps{Key: "doc-new-cancel", Label: func() string { return tr("docNotes.cancel") }, OnClick: func() { m.newOpen.Set(false) }})
+			kit.Button(app, kit.ButtonProps{Key: "doc-new-create", Label: func() string { return tr("docs.create") }, Tone: kit.Primary, Disabled: func() bool {
+				return m.newBusy.Get() || strings.TrimSpace(m.newName.Get()) == ""
+			}, OnClick: func() { m.submitNew() }})
 		})
 	})
 }
 
 func renameDocDialog(app *state.App, m *Model) {
-	sz := editorui.TypeScale(app)
+	sz := kit.Type(app)
 	ui.Dialog(m.renameOpen, func(panel ui.Element) {
-		styleDialog(panel, 420)
-		dialogHeading(app, func() string { return tr("docs.renameTitle") })
+		panel.Style(kit.Panel(app, 420), s.MaxHeight(s.Percent(86)))
+		dialogHeading(app, m.renameOpen, func() string { return tr("docs.renameTitle") })
 		in := ui.TextInput(m.renameName)
 		in.Placeholder(func() string { return tr("docs.nameHint") }).
 			OnSubmit(func() { m.submitRename() }).
@@ -102,22 +91,19 @@ func renameDocDialog(app *state.App, m *Model) {
 		in.Focus()
 		dialogErrorText(app, func() string { return m.renameErr.Get() })
 		dialogActions(app, func() {
-			ui.Button(func() string { return tr("docNotes.cancel") }).Key("doc-rename-cancel").
-				OnClick(func() { m.renameOpen.Set(false) }).Style(editorui.ButtonStyle(app, 28)...)
-			ui.Button(func() string { return tr("docs.renameSubmit") }).Key("doc-rename-submit").
-				Disabled(func() bool {
-					return m.renameBusy.Get() || strings.TrimSpace(m.renameName.Get()) == ""
-				}).
-				OnClick(func() { m.submitRename() }).Style(editorui.PrimaryButtonStyle(app, 28)...)
+			kit.Button(app, kit.ButtonProps{Key: "doc-rename-cancel", Label: func() string { return tr("docNotes.cancel") }, OnClick: func() { m.renameOpen.Set(false) }})
+			kit.Button(app, kit.ButtonProps{Key: "doc-rename-submit", Label: func() string { return tr("docs.renameSubmit") }, Tone: kit.Primary, Disabled: func() bool {
+				return m.renameBusy.Get() || strings.TrimSpace(m.renameName.Get()) == ""
+			}, OnClick: func() { m.submitRename() }})
 		})
 	})
 }
 
 func importDocDialog(app *state.App, m *Model) {
-	sz := editorui.TypeScale(app)
+	sz := kit.Type(app)
 	ui.Dialog(m.importOpen, func(panel ui.Element) {
-		styleDialog(panel, 560)
-		dialogHeading(app, func() string { return tr("docs.importTitle") })
+		panel.Style(kit.Panel(app, 560), s.MaxHeight(s.Percent(86)))
+		dialogHeading(app, m.importOpen, func() string { return tr("docs.importTitle") })
 		dialogHint(app, func() string { return tr("docs.importLead") })
 		fieldLabel(app, func() string { return tr("docs.importPath") })
 		pathIn := ui.TextInput(m.importPath)
@@ -210,22 +196,19 @@ func importDocDialog(app *state.App, m *Model) {
 			Style(editorui.InputStyle(app, sz)...)
 		dialogErrorText(app, func() string { return m.importErr.Get() })
 		dialogActions(app, func() {
-			ui.Button(func() string { return tr("docNotes.cancel") }).Key("doc-import-cancel").
-				OnClick(func() { m.importOpen.Set(false) }).Style(editorui.ButtonStyle(app, 28)...)
-			ui.Button(func() string { return tr("docs.import") }).Key("doc-import-submit").
-				Disabled(func() bool {
-					return m.importBusy.Get() || strings.TrimSpace(m.importPath.Get()) == ""
-				}).
-				OnClick(func() { m.submitImport() }).Style(editorui.PrimaryButtonStyle(app, 28)...)
+			kit.Button(app, kit.ButtonProps{Key: "doc-import-cancel", Label: func() string { return tr("docNotes.cancel") }, OnClick: func() { m.importOpen.Set(false) }})
+			kit.Button(app, kit.ButtonProps{Key: "doc-import-submit", Label: func() string { return tr("docs.import") }, Tone: kit.Primary, Disabled: func() bool {
+				return m.importBusy.Get() || strings.TrimSpace(m.importPath.Get()) == ""
+			}, OnClick: func() { m.submitImport() }})
 		})
 	})
 }
 
 func exportDocDialog(app *state.App, m *Model) {
-	sz := editorui.TypeScale(app)
+	sz := kit.Type(app)
 	ui.Dialog(m.exportOpen, func(panel ui.Element) {
-		styleDialog(panel, 620)
-		dialogHeading(app, func() string {
+		panel.Style(kit.Panel(app, 620), s.MaxHeight(s.Percent(86)))
+		dialogHeading(app, m.exportOpen, func() string {
 			return fill(tr("docs.exportTitle"), "name", m.exportName)
 		})
 		fieldLabel(app, func() string { return tr("docs.exportPath") })
@@ -287,243 +270,23 @@ func exportDocDialog(app *state.App, m *Model) {
 		})
 		dialogErrorText(app, func() string { return m.exportErr.Get() })
 		dialogActions(app, func() {
-			ui.Button(func() string { return tr("docNotes.cancel") }).Key("doc-export-cancel").
-				OnClick(func() { m.exportOpen.Set(false) }).Style(editorui.ButtonStyle(app, 28)...)
-			ui.Button(func() string {
+			kit.Button(app, kit.ButtonProps{Key: "doc-export-cancel", Label: func() string { return tr("docNotes.cancel") }, OnClick: func() { m.exportOpen.Set(false) }})
+			kit.Button(app, kit.ButtonProps{Key: "doc-export-submit", Label: func() string {
 				p := m.exportPreview.Get()
 				if p != nil && p.Base != nil && (p.Base == nil || *p.Base != p.Rev) {
 					return tr("docs.exportReplace")
 				}
 				return tr("docs.exportWrite")
-			}).Key("doc-export-submit").
-				Disabled(func() bool {
-					p := m.exportPreview.Get()
-					if m.exportBusy.Get() || m.exportLoading.Get() || p == nil {
-						return true
-					}
-					if strings.TrimSpace(m.exportTyped.Get()) != m.exportAsked {
-						return true
-					}
-					return p.Base != nil && *p.Base == p.Rev
-				}).
-				OnClick(func() { m.submitExport() }).Style(editorui.PrimaryButtonStyle(app, 28)...)
+			}, Tone: kit.Primary, Disabled: func() bool {
+				p := m.exportPreview.Get()
+				if m.exportBusy.Get() || m.exportLoading.Get() || p == nil {
+					return true
+				}
+				if strings.TrimSpace(m.exportTyped.Get()) != m.exportAsked {
+					return true
+				}
+				return p.Base != nil && *p.Base == p.Rev
+			}, OnClick: func() { m.submitExport() }})
 		})
-	})
-}
-
-func shareDocDialog(app *state.App, m *Model) {
-	sz := editorui.TypeScale(app)
-	ui.Dialog(m.shareOpen, func(panel ui.Element) {
-		styleDialog(panel, 680)
-		dialogHeading(app, func() string {
-			return fill(tr("docs.shareTitle"), "name", m.shareName)
-		})
-		ui.Show(func() bool { return m.shareLoading.Get() && m.sharePreview.Get() == nil }, func() {
-			editorui.PendingRows(app, 5, 0, 0, 0, 0)
-		}, func() {
-			ui.Show(func() bool { return m.shareFailed.Get() != "" && m.sharePreview.Get() == nil }, func() {
-				dialogErrorText(app, func() string { return m.shareFailed.Get() })
-				dialogActions(app, func() {
-					ui.Button(func() string { return tr("docs.shareCheckAgain") }).Key("doc-share-retry").
-						OnClick(func() { m.loadSharePreview() }).Style(editorui.ButtonStyle(app, 28)...)
-				})
-			}, func() {
-				ui.Show(func() bool { return m.sharePreview.Get() != nil }, func() {
-					pv := func() *DocSharePreview { return m.sharePreview.Get() }
-					ui.Show(func() bool {
-						p := pv()
-						return p != nil && p.Server == nil
-					}, func() {
-						dialogHint(app, func() string { return tr("docs.shareNoServer") })
-						dialogHint(app, func() string { return tr("docs.shareSetup") })
-						ui.Button(func() string { return tr("docs.shareSetupLink") }).Key("doc-share-setup-link").
-							OnClick(func() { _ = desktop.OpenURL(shareSetupURL) }).
-							Style(editorui.LinkButtonStyle(app, sz)...)
-						dialogActions(app, func() {
-							ui.Button(func() string { return tr("docs.shareCheckAgain") }).Key("doc-share-check").
-								OnClick(func() { m.loadSharePreview() }).Style(editorui.ButtonStyle(app, 28)...)
-						})
-					}, func() {
-						serverHost := func() string {
-							p := pv()
-							if p == nil || p.Server == nil {
-								return ""
-							}
-							if u, err := url.Parse(*p.Server); err == nil && u.Host != "" {
-								return u.Host
-							}
-							return *p.Server
-						}
-						dialogHint(app, func() string {
-							return fill(tr("docs.shareLead"), "server", serverHost())
-						})
-						dialogHint(app, func() string {
-							p := pv()
-							if p == nil {
-								return ""
-							}
-							hasPage := p.Page != nil || m.shareMade.Get() != nil
-							key := "docs.shareNamedFirst"
-							if hasPage {
-								key = "docs.shareNamed"
-							}
-							return fill(tr(key), "title", p.Title)
-						})
-						ui.Show(func() bool {
-							p := pv()
-							return p != nil && len(p.Missing) > 0
-						}, func() {
-							dialogHint(app, func() string {
-								p := pv()
-								if p == nil {
-									return ""
-								}
-								return fill(tr("docs.shareMissing"), "count", fmt.Sprint(len(p.Missing)))
-							})
-						}, func() {})
-						ui.Show(func() bool {
-							p := pv()
-							return p != nil && strings.Contains(strings.ToLower(p.HTML), `src="http`)
-						}, func() {
-							dialogHint(app, func() string { return tr("docs.shareRemote") })
-						}, func() {})
-						sharePreviewFrame(app, m)
-						page := func() *DocSharedPage {
-							if made := m.shareMade.Get(); made != nil {
-								return made
-							}
-							p := pv()
-							if p != nil {
-								return p.Page
-							}
-							return nil
-						}
-						ui.Show(func() bool { return page() != nil }, func() {
-							ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center)).Children(func() {
-								ui.Text(func() string {
-									if p := page(); p != nil {
-										return p.URL
-									}
-									return ""
-								}).Selectable().Style(
-									s.Grow(1), s.MinWidth(0), s.Height(30), s.Padding(6, 10), s.Radius(8),
-									s.FontSize(sz.Meta), s.SingleLine(true),
-									s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
-									s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
-								)
-								ui.Button(func() string { return tr("docs.shareCopy") }).Key("doc-share-copy").
-									OnClick(func() {
-										if p := page(); p != nil {
-											m.copyText(p.URL, m.shareName)
-										}
-									}).Style(editorui.ButtonStyle(app, 28)...)
-							})
-							dialogHint(app, func() string {
-								p := page()
-								if p == nil {
-									return ""
-								}
-								return fillMap(tr("docs.shareRound"), map[string]string{"round": fmt.Sprint(p.Round), "time": p.PublishedAt})
-							})
-							dialogHint(app, func() string { return tr("docs.shareLapses") })
-						}, func() {})
-						dialogErrorText(app, func() string { return m.shareErr.Get() })
-						dialogActions(app, func() {
-							current := func() bool {
-								made := m.shareMade.Get()
-								p := pv()
-								return made != nil && p != nil && m.shareRev.Get() == p.Rev
-							}
-							ui.Show(current, func() {
-								ui.Button(func() string { return tr("docs.shareDone") }).Key("doc-share-done").
-									OnClick(func() { m.shareOpen.Set(false) }).Style(editorui.ButtonStyle(app, 28)...)
-							}, func() {
-								ui.Button(func() string {
-									if page() != nil {
-										return tr("docs.shareUpdate")
-									}
-									return tr("docs.sharePublish")
-								}).Key("doc-share-publish").
-									Disabled(func() bool {
-										p := pv()
-										return m.shareBusy.Get() || m.shareLoading.Get() || m.shareFailed.Get() != "" || p == nil
-									}).
-									OnClick(func() { m.publishShare() }).Style(editorui.PrimaryButtonStyle(app, 28)...)
-							})
-						})
-					})
-				}, func() {})
-			})
-		})
-	})
-}
-
-func sharePreviewFrame(app *state.App, m *Model) {
-	ui.DynamicOn(func() string {
-		p := m.sharePreview.Get()
-		if p == nil {
-			return ""
-		}
-		return p.Rev + ":" + fmt.Sprint(len(p.HTML))
-	}, func(key string) {
-		if key == "" {
-			return
-		}
-		win := mygo.CurrentWindow()
-		if win == nil {
-			editorui.NoteLine(app, func() string { return tr("artifact.windowOnly") })
-			return
-		}
-		wv, err := win.NewWebView(mygo.WebViewOptions{
-			Page: mygo.PageOptions{
-				Untrusted: true, Session: mygo.NewEphemeralSession(),
-				PreloadScript: "", DevTools: mygo.DevToolsDisabled,
-			},
-		})
-		if err != nil {
-			editorui.NoteLine(app, func() string { return tr("artifact.windowOnly") })
-			return
-		}
-		var docPath string
-		ui.OnCleanup(func() {
-			wv.Destroy()
-			if docPath != "" {
-				_ = os.Remove(docPath)
-			}
-		})
-		page := wv.Page()
-		page.SetWindowOpenHandler(func(mygo.WindowOpenRequest) *mygo.WindowOptions { return nil })
-		page.SetPermissionHandler(func(mygo.PermissionRequest) bool { return false })
-		page.OnWillNavigate(func(e *mygo.NavigateEvent) {
-			if !strings.HasPrefix(strings.ToLower(e.URL), "about:") {
-				e.PreventDefault()
-			}
-		})
-		preview := m.sharePreview.Peek()
-		if preview == nil {
-			return
-		}
-		html := preview.HTML
-		ui.AfterFrame(func() {
-			if docPath != "" {
-				return
-			}
-			f, err := os.CreateTemp("", "rove-doc-share-*.html")
-			if err != nil {
-				return
-			}
-			path := f.Name()
-			_ = f.Close()
-			if err := os.WriteFile(path, []byte(html), 0o600); err != nil {
-				_ = os.Remove(path)
-				return
-			}
-			docPath = path
-			_ = page.LoadFile(path)
-		})
-		ui.WebView(wv).Style(
-			s.Width(s.Fill), s.Height(260), s.BorderWidth(1), s.Radius(8),
-			s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
-		)
 	})
 }

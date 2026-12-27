@@ -309,7 +309,10 @@ func panelButtons(app *state.App, reg *feature.Registry, panels []feature.Panel)
 func panelButtonsFor(app *state.App, reg *feature.Registry, panels []feature.Panel, bot bool) {
 	ui.Row().Style(s.Gap(2), s.Align(s.Center)).Children(func() {
 		if !bot {
-			kit.IconButton(app, kit.IconButtonProps{Key: "panel:chat", Icon: "message-circle", Label: func() string { return i18n.T("shell.panelChat") }, Active: func() bool { return true }, OnClick: func() { app.RightPanel.Set("") }})
+			shown, on, toggle := wksp.ChatToggle(app)
+			ui.Show(shown, func() {
+				kit.IconButton(app, kit.IconButtonProps{Key: "panel:chat", Icon: "message-circle", Label: func() string { return i18n.T("shell.panelChat") }, Active: on, OnClick: toggle})
+			}, func() {})
 		}
 		if bot {
 			kit.IconButton(app, kit.IconButtonProps{Key: "panel:new-conversation", Icon: "message-plus", Label: func() string { return i18n.T("bots.newConversation") }, OnClick: func() {
