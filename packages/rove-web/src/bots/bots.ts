@@ -7,7 +7,14 @@ import {
   openAsks,
 } from "@sma1lboy/rove-core/bots/home/family.ts"
 import type { BotLook } from "@sma1lboy/rove-core/bots/look.ts"
-import { BOT_QUIET, saysQuiet, withoutQuietLine } from "@sma1lboy/rove-core/bots/quiet.ts"
+import {
+  BOT_CHECKIN,
+  BOT_QUIET,
+  BOT_WAKE,
+  botTurns,
+  saysQuiet,
+  withoutQuietLine,
+} from "@sma1lboy/rove-core/bots/quiet.ts"
 import { dotLook } from "@sma1lboy/rove-core/lib/pure/display/status-dots.ts"
 import type { GateRow, RowStatus, TaskRow, TaskRowPr } from "rove-bridge/protocol"
 import { t } from "../i18n/index.ts"
@@ -31,9 +38,7 @@ export interface BotFace {
 const ROVE_HOME = /(^|[\\/]bots[\\/])rove$/
 export const isRoveBot = (task: Pick<TaskRow, "repo">): boolean => ROVE_HOME.test(task.repo)
 
-export const BOT_WAKE = "[wake] "
-const BOT_CHECKIN = "[check-in] "
-export { BOT_QUIET, saysQuiet, withoutQuietLine }
+export { BOT_QUIET, BOT_WAKE, saysQuiet, withoutQuietLine }
 export const botCheckin = (text: string): boolean => text.includes(BOT_CHECKIN)
 export const BOT_ROUTINE_TAG = "bot"
 export const botHidden = (entry: { role: string; text: string; tools?: readonly unknown[] }): boolean =>
@@ -41,32 +46,12 @@ export const botHidden = (entry: { role: string; text: string; tools?: readonly 
     ? entry.text.startsWith(BOT_WAKE) || botCheckin(entry.text)
     : entry.role === "assistant" && saysQuiet(entry.text) && (entry.tools?.length ?? 0) === 0
 
-const FROM_ROVE = new Set(["peer", "report", "worker", "routine"])
-
-const unasked = (entry: Entry): boolean =>
-  entry.scheduled === true ||
-  (entry.role === "user" && botCheckin(entry.text)) ||
-  FROM_ROVE.has(entry.notice?.rove ?? "")
-
-export function quietTurns(entries: readonly Entry[]): Set<number> {
-  const quiet = new Set<number>()
-  let turn: Entry[] | null = null
-  const close = () => {
-    const said = turn?.filter((entry) => entry.role === "assistant" && entry.text.trim() !== "").at(-1)
-    const failed = !said && turn?.some((entry) => entry.role === "system" && !entry.tools?.length)
-    const asked = turn?.[0]
-    const hide = said ? saysQuiet(said.text) : failed && asked && botCheckin(asked.text)
-    if (turn && hide) for (const entry of turn) quiet.add(entry.index)
-    turn = null
-  }
-  for (const entry of entries) {
-    if (entry.role === "user" || entry.notice || entry.scheduled) close()
-    if (unasked(entry)) turn = [entry]
-    else turn?.push(entry)
-  }
-  close()
-  return quiet
-}
+export const quietTurns = (entries: readonly Entry[]): Set<number> =>
+  new Set(
+    botTurns(entries).flatMap((turn) =>
+      turn.by === "rove" && turn.quiet ? turn.entries.map((entry) => entry.index) : [],
+    ),
+  )
 
 export function dropQuietTurns(entries: readonly Entry[]): Entry[] {
   const quiet = quietTurns(entries)
