@@ -1,3 +1,4 @@
+import { screenChatParser } from "@sma1lboy/rove-core/engine/screen/screen-chat.ts"
 import type { ScreenBlock } from "@sma1lboy/rove-core/types/screen-chat.ts"
 import type { ReactNode } from "react"
 import { useCallback, useEffect, useMemo } from "react"
@@ -215,7 +216,11 @@ export function useLiveChat(o: {
   )
   const details = useMemo(() => buildNoteDetails(tail, transcript), [tail, transcript])
   const compacting = headless?.compacting === true
-  const busy = headless ? (headless.working || compacting) && !headless.ask : screen?.working === true
+  const readsScreen = screenChatParser(task.engine?.protocol) !== null
+  const terminalBusy = readsScreen
+    ? screen?.working === true
+    : engineTab !== undefined && task.tabStatus?.[engineTab]?.kind === "running"
+  const busy = headless ? (headless.working || compacting) && !headless.ask : terminalBusy
   const turn = useMemo(() => (busy ? runningTurn(entries) : null), [busy, entries])
   const open = turn ? runningTool(turn, transcript) : undefined
   const last = turn?.tools.filter((tool) => tool !== open).at(-1)
