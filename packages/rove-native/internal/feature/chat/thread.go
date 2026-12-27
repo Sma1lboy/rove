@@ -49,6 +49,14 @@ func thread(app *state.App, m *Model) {
 				})
 			})
 		}, func() {})
+		ui.Watch(func() bool {
+			sess := m.current()
+			return sess != nil && m.engineDead(sess)
+		}, func(dead, _ bool) {
+			if sess := m.current(); dead && sess != nil {
+				m.armStuck(sess)
+			}
+		})
 		// A bot never shows its terminal; a blank one still lists what was sent.
 		listed := func() bool {
 			n := len(m.Entries.Get())
