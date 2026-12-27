@@ -1,7 +1,7 @@
 import type { Locator, Page } from "@playwright/test"
 import { engine, touching } from "./browser.ts"
 import { expect } from "./steps.ts"
-import { noticeClearsUntouchedComposer, restoreStaysClear, restoreStaysClearOnPhone, typedLineShows, unsaved } from "./web-overlays-typing.ts"
+import { noticeClearsUntouchedComposer, noticePassesTheHeader, restoreStaysClear, restoreStaysClearOnPhone, typedLineShows, unsaved } from "./web-overlays-typing.ts"
 import { openWebSite } from "./web-site.ts"
 import { archivedPick, kanbanCard, sessionTitle } from "./web-session-open.ts"
 
@@ -651,6 +651,7 @@ try {
     [(page: Page) => restoreStaysClear(page, origin), { viewport: { width: 1440, height: 900 } }],
     [(page: Page) => noticeClearsUntouchedComposer(page, origin), { viewport: { width: 1440, height: 900 } }],
     [(page: Page) => restoreStaysClearOnPhone(page, origin), { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
+    [(page: Page) => noticePassesTheHeader(page, origin), { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
     [confirmLast, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
     [phoneSlides, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
     [botSetup, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],

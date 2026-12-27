@@ -278,7 +278,7 @@ export function Toaster(props: { narrow?: boolean; theme?: "light" | "dark" | "s
           toastOptions={{
             unstyled: true,
             className:
-              "pointer-events-none [&[data-visible=true]_[data-pill-toast]]:pointer-events-auto not-narrow:data-[expanded=true]:after:pointer-events-auto flex w-full justify-end narrow:justify-center origin-bottom-right narrow:origin-top [&[data-expanded=false][data-front=false]_[data-pill-toast]]:h-(--front-toast-height) [&[data-expanded=false][data-front=false]_[data-pill-toast]]:w-(--front-toast-width) [&[data-expanded=false][data-front=false]_[data-pill-toast]]:overflow-hidden [&[data-expanded=false][data-front=false]_[data-pill-toast]]:shadow-none [&[data-expanded=false][data-front=false]_[data-pill-toast]>*]:opacity-0",
+              "pointer-events-none [&[data-visible=true][data-mounted=true][data-removed=false]_[data-pill-toast]]:pointer-events-auto motion-safe:[&[data-removed=false]_[data-pill-toast]]:[transition:opacity_120ms,pointer-events_0s_400ms_allow-discrete] not-narrow:data-[expanded=true]:after:pointer-events-auto flex w-full justify-end narrow:justify-center origin-bottom-right narrow:origin-top [&[data-expanded=false][data-front=false]_[data-pill-toast]]:h-(--front-toast-height) [&[data-expanded=false][data-front=false]_[data-pill-toast]]:w-(--front-toast-width) [&[data-expanded=false][data-front=false]_[data-pill-toast]]:overflow-hidden [&[data-expanded=false][data-front=false]_[data-pill-toast]]:shadow-none [&[data-expanded=false][data-front=false]_[data-pill-toast]>*]:opacity-0",
           }}
         />
       )}
