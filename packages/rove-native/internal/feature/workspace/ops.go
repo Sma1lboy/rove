@@ -133,12 +133,7 @@ func (m *Model) closeTabRequest(ts *taskState, tab Tab) {
 }
 
 func (m *Model) row(taskID string) (bridge.TaskRow, bool) {
-	for _, t := range m.app.Tasks.Peek() {
-		if t.ID == taskID {
-			return t, true
-		}
-	}
-	return bridge.TaskRow{}, false
+	return m.app.PeekRow(taskID)
 }
 
 func (m *Model) closeTab(ts *taskState, tabID string) {
