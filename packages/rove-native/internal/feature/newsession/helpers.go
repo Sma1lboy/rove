@@ -32,7 +32,7 @@ func popoverStyle(app *state.App, width float32) s.Attr {
 		s.MaxWidth(s.Percent(92)),
 		s.Padding(4), s.Gap(2), s.Radius(12),
 		s.Background(func() s.Color { return app.Palette.Get().Sidebar }),
-		s.BorderWidth(0.5), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
+		s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
 		s.Shadow(s.BoxShadow{Y: 8, Blur: 28, Color: composer.ShadowColor(app)}),
 		s.Overflow(s.Clip),
 	)
@@ -171,7 +171,7 @@ func cursorRow(row ui.Element, cursor *ui.Signal[int], idx, at int) {
 	}))
 }
 
-func valueRow(app *state.App, key, label, detail string, onPick func()) ui.Element {
+func valueRow(app *state.App, key, label, detail string, onPick func(), tail ...func()) ui.Element {
 	hovered := ui.NewSignal(false)
 	row := ui.Row().Key(key).Label(func() string {
 		if detail != "" {
@@ -200,6 +200,9 @@ func valueRow(app *state.App, key, label, detail string, onPick func()) ui.Eleme
 				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 			)
 		}
+		for _, draw := range tail {
+			draw()
+		}
 	})
 	return row
 }
@@ -224,7 +227,7 @@ func menuBack(app *state.App, key string, label func() string, onClick func()) {
 
 func menuRule(app *state.App) ui.Element {
 	return ui.Box().Style(
-		s.Height(0.5), s.Width(s.Fill), s.Margin(4, 8),
+		s.Height(1), s.Width(s.Fill), s.Margin(4, 8),
 		s.Background(func() s.Color { return app.Palette.Get().LineFaint }),
 	)
 }
