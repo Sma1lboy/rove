@@ -55,7 +55,9 @@ func panelView(app *state.App, m *Model) {
 func (m *Model) docPanel(app *state.App, taskID string, e *docEntry) {
 	ui.OnCleanup(func() {
 		e.td.SetVisible(false)
+		m.leave(e)
 	})
+	e.showing = true
 	e.td.SetVisible(true)
 	e.shell.Ctx = m.ctx
 	m.scheduleFollows(e)

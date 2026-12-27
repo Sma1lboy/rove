@@ -141,6 +141,7 @@ type docEntry struct {
 	needFocus     bool
 	renameChecked bool
 	sourceShown   bool
+	showing       bool
 	whyKey, why   string
 	readView      ui.Element
 	rev           *ui.Signal[int]
@@ -282,6 +283,7 @@ func (m *Model) entryFor(taskID, name string) *docEntry {
 	}
 	src := docSource{app: m.app, taskID: taskID, name: name}
 	td := textdoc.New(m.app, src, m.drafts)
+	td.OnLocked = func() { m.notify(fill(trPeek("editor.locked"), "name", name)) }
 	e = &docEntry{
 		key: key, taskID: taskID, name: name, source: src, td: td,
 		shell:     editorui.NewShell(m.app, td, name),

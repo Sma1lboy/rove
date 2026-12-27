@@ -86,6 +86,8 @@ type TextDoc struct {
 	sent       *string // text a write is carrying, or may have landed
 	undoReload *snapshot
 	handedOver bool
+	toldLocked bool
+	OnLocked   func()
 	waiting    []func()
 }
 
