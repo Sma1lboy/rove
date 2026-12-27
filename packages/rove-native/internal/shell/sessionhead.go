@@ -10,7 +10,6 @@ import (
 	"rove-native/internal/bridge"
 	"rove-native/internal/feature"
 	"rove-native/internal/feature/sessions"
-	wksp "rove-native/internal/feature/workspace"
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
 	"rove-native/internal/state"
@@ -343,6 +342,34 @@ func StackLead(app *state.App, taskID string) {
 	})
 }
 
+func HasStack(app *state.App, taskID string) bool {
+	tasks := app.Payload.Get().Tasks
+	task, ok := payloadTask(tasks, taskID)
+	if !ok {
+		return false
+	}
+	_, ok = strip(app, kit.Type(app), tasks, task)
+	return ok
+}
+
+func floatingButtons(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar]) {
+	ui.Row().Style(
+		s.Position(s.Absolute), s.Top(8), s.Height(32), s.Align(s.Center), s.Radius(8), s.ZIndex(6),
+		s.Right(func() float32 {
+			if app.RightPanel.Get() == "" {
+				return 4 + bar.Get().Right
+			}
+			return 4
+		}),
+		s.Background(func() s.Color { return app.Palette.Get().Paper }),
+	).Children(func() {
+		ui.Dynamic(func() {
+			task, _ := payloadTask(app.Payload.Get().Tasks, app.Selected.Get())
+			PanelButtons(app, reg, task.Connector == "bot" || task.Connector == "bot-chat")
+		})
+	})
+}
+
 func sessionHeader(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar]) {
 	sz := kit.Type(app)
 	app.HeaderStrip = func() bool {
@@ -393,9 +420,6 @@ func sessionHeader(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.Titl
 				view()
 			} else {
 				ui.Box().Style(s.Grow(1))
-			}
-			if _, ok := reg.Page("workspace"); ok {
-				wksp.HeaderActions(app, reg)
 			}
 			PanelButtons(app, reg, task.Connector == "bot" || task.Connector == "bot-chat")
 		})

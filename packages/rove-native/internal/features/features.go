@@ -53,7 +53,7 @@ func New() *feature.Registry {
 		TerminalKeys:      terminal.SetKeyHandler,
 		TerminalFocusHook: terminal.SetFocusHandler,
 		TerminalQuote: func(app *state.App) {
-			terminal.SetQuoteHandler(app, func(taskID, tabID, text string) { chat.AppendTerminalQuote(app, taskID, tabID, text) })
+			terminal.SetQuoteHandler(app, func(taskID, tabID, text string) bool { return chat.AppendTerminalQuote(app, taskID, tabID, text) })
 			terminal.SetHandoffHandler(app, func(taskID, tabID string) { handoff(app, taskID, tabID) })
 		},
 		TerminalReattach:  terminal.ReattachLeaf,
@@ -61,6 +61,7 @@ func New() *feature.Registry {
 		Handoff:           handoff,
 		PanelButtons:      shell.PanelButtons,
 		HeaderLead:        shell.StackLead,
+		HasLead:           shell.HasStack,
 		ChatView:          chat.Embedded,
 		ChatComposer:      chat.Composer,
 		ChatFocus:         func(app *state.App, taskID, tabID string) { chat.Focus(app, r, taskID, tabID) },
