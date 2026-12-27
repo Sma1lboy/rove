@@ -11,6 +11,7 @@ import (
 	"rove-native/internal/feature/connectors"
 	"rove-native/internal/feature/contextview"
 	"rove-native/internal/feature/continuechat"
+	"rove-native/internal/feature/convsearch"
 	"rove-native/internal/feature/docs"
 	"rove-native/internal/feature/files"
 	"rove-native/internal/feature/inbox"
@@ -98,6 +99,7 @@ func New() *feature.Registry {
 	files.Register(r)
 	newsession.Register(r)
 	worktrees.Register(r)
+	convsearch.ShowChat = workspace.ShowChat
 	landflow.SetHooks(landflow.Hooks{Prefill: chat.PrefillDraft})
 	update.Register(r)
 	update.RegisterWhatsNew(r)
