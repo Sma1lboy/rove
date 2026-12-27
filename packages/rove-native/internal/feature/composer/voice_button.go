@@ -45,6 +45,10 @@ func (sc *composerState) holdAfter(slot **voicePress, p *voicePress, begin func(
 func voiceButton(app *state.App, h feature.ComposerHandle) {
 	sc := stateOf(app)
 	sc.bind(h)
+	voiceButtonFor(app, sc, h)
+}
+
+func voiceButtonFor(app *state.App, sc *composerState, h feature.ComposerHandle) {
 	device := dictation.Signal(app)
 	ui.Watch(app.Page.Get, func(page, prev string) {
 		if prev == "settings" && page != "settings" {
