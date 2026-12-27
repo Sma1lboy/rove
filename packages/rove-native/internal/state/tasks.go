@@ -115,7 +115,6 @@ type Task struct {
 	SharesWorkspace  string               `json:"sharesWorkspaceOf"`
 	Workspace        string               `json:"workspace"`
 	WorkspaceOn      string               `json:"workspaceOn"`
-	NoWorktree       bool                 `json:"noWorktree"`
 	AutoFixCi        *AutoFixCi           `json:"autoFixCi"`
 	GroupID          string               `json:"groupId"`
 	GroupTitle       string               `json:"groupTitle"`

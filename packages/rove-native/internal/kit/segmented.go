@@ -27,7 +27,7 @@ func SegmentedFill(app *state.App, key, value string, picks []Pick, onPick func(
 func segmented(app *state.App, key, value string, picks []Pick, onPick func(string), fill bool) ui.Element {
 	sz := Type(app)
 	row := ui.Row().Style(
-		s.Padding(3), s.Gap(2), s.Radius(12), s.BorderWidth(1), s.NoShrink(true),
+		s.Padding(3), s.Gap(2), s.Wrap(true), s.Radius(12), s.BorderWidth(1), s.NoShrink(true),
 		s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
 		s.Background(func() s.Color { return app.Palette.Get().Inset }),
 	)
