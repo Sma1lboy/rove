@@ -119,10 +119,22 @@ async function viewer(browser: Browser, bridge: Bridge, w: AwayHome, images: str
   await press(control("Previous image"))
   check(`${at}: previous keeps it open`, await stays())
   if (phone) await state("before zoom")
+  const width = (await image.boundingBox())?.width ?? 0
+  const zoomed = (out: boolean) =>
+    page.waitForFunction(
+      ({ width, out }) => {
+        const img = document.querySelector(".yarl__slide_current img")
+        if (!img?.parentElement || img.parentElement.getAnimations().length > 0) return false
+        const now = img.getBoundingClientRect().width
+        return out ? Math.abs(now - width) < 1 : now > width + 1
+      },
+      { width, out },
+    )
   await press(control("Zoom in"))
+  await zoomed(false)
   check(`${at}: zoom keeps it open`, await stays())
   await press(control("Zoom out"))
-  await page.waitForTimeout(500)
+  await zoomed(true)
   if (!phone) {
     await page.mouse.move(24, 270)
     await page.mouse.down()
@@ -135,6 +147,9 @@ async function viewer(browser: Browser, bridge: Bridge, w: AwayHome, images: str
     for (const type of ["pointerdown", "pointerup", "pointercancel", "click"])
       addEventListener(type, (e) => {
         const p = e as PointerEvent
+        const img = document.querySelector(".yarl__slide_current img")
+        const r = img?.getBoundingClientRect()
+        console.log("Q at", type, r && [r.x, r.y, r.width, r.height].map(Math.round).join(","), "animations", img?.parentElement?.getAnimations().map((a) => `${a.playState}@${Math.round(Number(a.currentTime))}`).join(" "), "computed", img?.parentElement && getComputedStyle(img.parentElement).transform)
         console.log("Q native", type, p.pointerId, p.pointerType, Math.round(p.clientX), Math.round(p.clientY), (e.target as Element).className.toString().slice(0, 60))
       }, true)
   })
