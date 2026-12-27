@@ -12,6 +12,7 @@ type Draft struct {
 	Base     string `json:"base,omitempty"`
 	Held     string `json:"held,omitempty"`
 	Sent     string `json:"sent,omitempty"`
+	Sending  bool   `json:"sending,omitempty"` // Sent is set, empty or not
 	Encoding string `json:"encoding,omitempty"`
 	Kept     string `json:"kept,omitempty"`
 }
@@ -87,7 +88,7 @@ func (d *Drafts) Move(from, to string) {
 	}
 }
 
-func (d *Drafts) has(slot string) bool {
+func (d *Drafts) Has(slot string) bool {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	_, ok := d.items[slot]

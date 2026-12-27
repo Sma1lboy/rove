@@ -162,6 +162,11 @@ type ComposerKeyHook struct {
 	Handle func(app *state.App, h ComposerHandle, k ComposerKey) bool
 }
 
+type SessionBanner struct {
+	ID   string
+	View func(app *state.App)
+}
+
 type Command struct {
 	ID       string
 	Title    func() string
@@ -174,9 +179,8 @@ type Command struct {
 }
 
 type Registry struct {
-	SelectTab  func(app *state.App, taskID, tabID string)
-	CurrentTab func(app *state.App, taskID string) string
-
+	tabs           Tabs
+	widgetsDialog  WidgetsDialog
 	initialPage    string
 	sidebar        []SidebarSlot
 	pages          []Page
@@ -192,6 +196,7 @@ type Registry struct {
 	drops          []ComposerDrop
 	keyHooks       []ComposerKeyHook
 	commands       []Command
+	banners        []SessionBanner
 	navRows        []func(*state.App) []NavRow
 }
 
@@ -241,6 +246,39 @@ func (r *Registry) NavRows(app *state.App) []NavRow {
 		out = append(out, rows(app)...)
 	}
 	return out
+}
+
+// Tabs is the workspace's tab selection, for features that act on the tab
+// being looked at.
+type Tabs struct {
+	Current func(app *state.App, taskID string) string
+	Select  func(app *state.App, taskID, tabID string)
+}
+
+func (r *Registry) SetTabs(t Tabs) { r.tabs = t }
+
+func (r *Registry) CurrentTab(app *state.App, taskID string) string {
+	if r.tabs.Current == nil {
+		return ""
+	}
+	return r.tabs.Current(app, taskID)
+}
+
+func (r *Registry) SelectTab(app *state.App, taskID, tabID string) {
+	if r.tabs.Select != nil {
+		r.tabs.Select(app, taskID, tabID)
+	}
+}
+
+// WidgetsDialog draws the iPhone widget dialog of one mod while open is set.
+type WidgetsDialog func(app *state.App, open *ui.Signal[bool], modID *ui.Signal[string])
+
+func (r *Registry) SetWidgetsDialog(d WidgetsDialog) { r.widgetsDialog = d }
+
+func (r *Registry) WidgetsDialog(app *state.App, open *ui.Signal[bool], modID *ui.Signal[string]) {
+	if r.widgetsDialog != nil {
+		r.widgetsDialog(app, open, modID)
+	}
 }
 
 func (r *Registry) AddPage(p Page) {
@@ -516,4 +554,20 @@ func (r *Registry) Command(id string) (Command, bool) {
 		}
 	}
 	return Command{}, false
+}
+
+func (r *Registry) AddSessionBanner(b SessionBanner) {
+	seen := map[string]bool{}
+	for _, banner := range r.banners {
+		seen[banner.ID] = true
+	}
+	r.reserve("session banner", b.ID, &seen)
+	if b.View == nil {
+		panic("feature: session banner " + b.ID + " has no view")
+	}
+	r.banners = append(r.banners, b)
+}
+
+func (r *Registry) SessionBanners() []SessionBanner {
+	return r.banners
 }

@@ -22,6 +22,7 @@ var zhWidgets = map[string]string{
 	"widgets.none":         "这台电脑上还没有带 iPhone 小组件的 Mod。自己写一个，或让智能体来写，步骤见 docs.rove.run。",
 	"widgets.addOnPhone":   "要添加它，请在 iPhone 的 Rove 里打开 设置 → 小组件。",
 	"widgets.dialog":       "iPhone 小组件",
+	"widgets.close":        "关闭",
 	"widgets.loadFailed":   "没能读取：{error}",
 }
 
@@ -41,5 +42,6 @@ var enWidgets = map[string]string{
 	"widgets.none":         "No mod on this computer has an iPhone widget yet. Write one, or ask your agent to: docs.rove.run has the steps.",
 	"widgets.addOnPhone":   "To add it, open Settings, Widgets in Rove on your iPhone.",
 	"widgets.dialog":       "iPhone widget",
+	"widgets.close":        "Close",
 	"widgets.loadFailed":   "Couldn't load this: {error}",
 }

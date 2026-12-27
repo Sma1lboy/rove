@@ -7,7 +7,6 @@ import (
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
-	"github.com/egoist/mygo/ui/markdown"
 
 	"rove-native/internal/bridge"
 	"rove-native/internal/gateask"
@@ -19,11 +18,11 @@ import (
 
 func liveTextRow(app *state.App, m *Model) {
 	ui.Column().Style(s.Width(s.Fill)).Children(func() {
-		markdown.View(func() string {
+		m.rich.Live(m.turnFor(nil), func() string {
 			_ = m.Live.Get()
 			_ = m.Entries.Get()
 			return m.liveTextFor(m.current())
-		}, &m.md)
+		})
 	})
 }
 

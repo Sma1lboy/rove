@@ -27,11 +27,25 @@ func openNoteForm(app *state.App, m *Model, e *docEntry) {
 	e.noteRev.Update(func(v int) int { return v + 1 })
 }
 
+func (m *Model) noted(e *docEntry) []string {
+	var out []string
+	for _, note := range m.notes.get(e.key) {
+		if note.Fate != "gone" {
+			out = append(out, note.Text)
+		}
+	}
+	if e.notePlace != nil {
+		out = append(out, e.notePlace.Text)
+	}
+	return out
+}
+
 func (e *docEntry) clearNoteForm() {
 	e.notePlace = nil
 	e.noteEditing = ""
 	e.noteWhere.Set("")
 	e.noteBody.Set("")
+	e.noteRev.Update(func(v int) int { return v + 1 })
 }
 
 func (m *Model) saveNoteForm(e *docEntry) bool {

@@ -9,11 +9,15 @@ import (
 
 // Toast shows msg like rove-web's toast: kind is "", "success" or "error", and
 // the same message already showing is renewed rather than stacked. UI thread.
-func Toast(ctx *ui.Context, kind, msg string) {
+func Toast(ctx *ui.Context, kind, msg string, timeout ...time.Duration) {
 	if ctx == nil || msg == "" {
 		return
 	}
-	ctx.AddToast(ui.Toast{ID: kind + "\x00" + msg, Type: kind, Title: msg})
+	t := ui.Toast{ID: kind + "\x00" + msg, Type: kind, Title: msg}
+	if len(timeout) > 0 {
+		t.Timeout = timeout[0]
+	}
+	ctx.AddToast(t)
 }
 
 // ToastError is Toast for a failed request.

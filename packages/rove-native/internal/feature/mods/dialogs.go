@@ -5,13 +5,13 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"rove-native/internal/i18n"
+	"rove-native/internal/feature"
 	"rove-native/internal/kit"
 	shared "rove-native/internal/modshared"
 	"rove-native/internal/state"
 )
 
-func modsDialogs(app *state.App, m *Model) {
+func modsDialogs(app *state.App, m *Model, reg *feature.Registry) {
 	busy := func() bool { return m.BusyAction.Get() != "" }
 	errText := func() string { return m.DialogErr.Get() }
 	remove := func() (string, string, string) { return shared.RemoveCopy(m.RemoveName.Get(), m.RemoveLinked.Get()) }
@@ -34,8 +34,5 @@ func modsDialogs(app *state.App, m *Model) {
 			ui.Dynamic(func() { manifestLink(app, "mods-install-manifest", "mods.readManifest", spec()) })
 		},
 	})
-	ui.Dialog(m.WidgetsOpen, func(panel ui.Element) {
-		panel.Label(func() string { return i18n.T("mods.widgetsDialog") }).Style(kit.Panel(app, 480))
-		ui.Dynamic(func() { widgetsDialogContent(app, m) })
-	})
+	reg.WidgetsDialog(app, m.WidgetsOpen, m.WidgetsMod)
 }

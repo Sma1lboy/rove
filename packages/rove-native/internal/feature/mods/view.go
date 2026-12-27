@@ -35,7 +35,7 @@ func View(app *state.App, reg *feature.Registry) {
 		}
 	})
 	watchPaneCursor(app, m)
-	modsDialogs(app, m)
+	modsDialogs(app, m, reg)
 	ui.Dynamic(func() {
 		_ = app.Palette.Get()
 		_ = app.ModPanes.Get()

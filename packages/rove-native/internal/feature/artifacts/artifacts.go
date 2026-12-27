@@ -47,13 +47,14 @@ func Register(r *feature.Registry) {
 	r.AddPreview(feature.Preview{
 		ID:    "artifacts",
 		Match: Match,
-		View:  View,
+		View:  func(app *state.App, taskID, path string) { view(r, app, taskID, path) },
 	})
 }
 
-func View(app *state.App, taskID, path string) {
+func view(reg *feature.Registry, app *state.App, taskID, path string) {
 	kind := KindOf(path)
 	ui := viewer{
+		reg:    reg,
 		app:    app,
 		taskID: taskID,
 		path:   path,

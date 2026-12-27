@@ -2,13 +2,10 @@ package mods
 
 import (
 	"context"
-	"encoding/json"
 	"sync"
-	"time"
 
 	"github.com/egoist/mygo/ui"
 
-	"rove-native/internal/kit"
 	shared "rove-native/internal/modshared"
 	"rove-native/internal/state"
 )
@@ -32,8 +29,6 @@ func modelFor(app *state.App) *Model {
 		Featured:        ui.NewSignal(""),
 		BusyAction:      ui.NewSignal(""),
 		DialogErr:       ui.NewSignal(""),
-		Reading:         ui.NewSignal(""),
-		WidgetSize:      ui.NewSignal("medium"),
 		Asking:          ui.NewSignal(""),
 		InstallSpec:     ui.NewSignal(""),
 		InstallOpen:     ui.NewSignal(false),
@@ -46,7 +41,6 @@ func modelFor(app *state.App) *Model {
 		Cursor:          ui.NewSignal(""),
 		MenuOther:       map[string]*ui.Signal[bool]{},
 		MenusOpen:       map[string]*ui.Signal[bool]{},
-		Widgets:         ui.NewSignalFunc(widgetsState{}, nil),
 		WidgetsOpen:     ui.NewSignal(false),
 		WidgetsMod:      ui.NewSignal(""),
 		Drafts:          map[string]*ui.Signal[string]{},
@@ -56,19 +50,6 @@ func modelFor(app *state.App) *Model {
 		if app.Page.Peek() == "mods" {
 			m.loadAll()
 		}
-	})
-	app.Client.On("widgets", func(raw json.RawMessage) {
-		rows, ok := shared.ParseWidgetsPayload(raw)
-		if !ok {
-			return
-		}
-		m.ui(func() {
-			m.updateWidgets(func(w *widgetsState) {
-				w.Loaded = true
-				w.Err = ""
-				w.Rows = rows
-			})
-		})
 	})
 	return m
 }
@@ -92,12 +73,6 @@ type marketState struct {
 	Err     string
 }
 
-type widgetsState struct {
-	Loaded bool
-	Rows   []shared.WidgetRow
-	Err    string
-}
-
 type Model struct {
 	app     *state.App
 	mu      sync.Mutex
@@ -117,8 +92,6 @@ type Model struct {
 	BusyAction *ui.Signal[string]
 	DialogErr  *ui.Signal[string] // why the open dialog's write failed
 	Asking     *ui.Signal[string] // the spec the install dialog is about
-	Reading    *ui.Signal[string] // the widget being read again
-	WidgetSize *ui.Signal[string]
 
 	ctx             *ui.Context
 	InstallSpec     *ui.Signal[string]
@@ -132,11 +105,12 @@ type Model struct {
 	Cursor          *ui.Signal[string]
 	MenuOther       map[string]*ui.Signal[bool]
 	MenusOpen       map[string]*ui.Signal[bool]
-	Widgets         *ui.Signal[widgetsState]
 	WidgetsOpen     *ui.Signal[bool]
 	WidgetsMod      *ui.Signal[string]
 
 	Drafts map[string]*ui.Signal[string]
+	// pressing holds while a pane control is on its way to the mod.
+	pressing bool
 }
 
 func (m *Model) ui(fn func()) {
@@ -180,30 +154,4 @@ func (m *Model) showFeature(id string) {
 func (m *Model) openWidgets(modID string) {
 	m.WidgetsMod.Set(modID)
 	m.WidgetsOpen.Set(true)
-	m.updateWidgets(func(w *widgetsState) {
-		w.Loaded = false
-		w.Err = ""
-		w.Rows = nil
-	})
-	m.loadWidgets()
-}
-
-func (m *Model) closeWidgets() {
-	if !m.WidgetsOpen.Peek() {
-		return
-	}
-	m.WidgetsOpen.Set(false)
-	kit.Go[struct{}](m.app, 10*time.Second, "widgets.unsubscribe", map[string]any{}, nil)
-}
-
-func (m *Model) refreshWidget(id string) {
-	m.Reading.Set(id)
-	kit.Go(m.app, 20*time.Second, "widgets.refresh", map[string]any{"widget": id}, func(_ struct{}, err error) {
-		m.Reading.Set("")
-		if err != nil {
-			kit.ToastError(m.ctx, err)
-			return
-		}
-		m.loadWidgets()
-	})
 }

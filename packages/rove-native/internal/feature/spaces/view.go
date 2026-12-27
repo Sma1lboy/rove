@@ -1,6 +1,8 @@
 package spaces
 
 import (
+	"time"
+
 	"encoding/json"
 
 	"github.com/egoist/mygo"
@@ -172,6 +174,18 @@ func spaceView(app *state.App, m *Model, space string) {
 
 func againLabel() string { return tr("spaces.again") }
 
+// arrive is rove-web's Arrive for a line that appears over the page: it folds
+// in from above, unless the desktop asks for less motion.
+func arrive() s.Attr {
+	if c := ui.Current(); c != nil && c.Preferences().ReduceMotion {
+		return s.Of()
+	}
+	return s.Of(
+		ui.Animate(&ui.Transition{Animation: ui.Animation{Duration: 180 * time.Millisecond}, Opacity: true, Pose: true}),
+		s.Enter(s.Opacity(0), s.Y(-8)),
+	)
+}
+
 func lineStyle() []s.Attr {
 	return []s.Attr{s.Width(s.Fill), s.Padding(0, 12, 8, 12), s.Gap(12), s.Align(s.Center), s.Wrap(true), s.NoShrink(true)}
 }
@@ -192,7 +206,7 @@ func stageView(app *state.App, o *openSpace, info func() SpaceInfo) {
 		})
 	})
 	ui.Show(func() bool { _, bad := o.firstError(info().Version); return bad && o.shown != 0 }, func() {
-		ui.Row().Style(lineStyle()...).Children(func() {
+		ui.Row().Style(append(lineStyle(), arrive())...).Children(func() {
 			ui.Text(func() string {
 				broke, _ := o.firstError(info().Version)
 				return fill(tr("spaces.kept"), "error", broke)
@@ -201,7 +215,7 @@ func stageView(app *state.App, o *openSpace, info func() SpaceInfo) {
 		})
 	})
 	ui.Show(func() bool { o.rev.Get(); return o.address != "" }, func() {
-		ui.Row().Style(lineStyle()...).Children(func() {
+		ui.Row().Style(append(lineStyle(), arrive())...).Children(func() {
 			ui.Text(func() string {
 				o.rev.Get()
 				return fill(tr("spaces.wantsOpen"), "address", o.address)

@@ -3,11 +3,13 @@ package files
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -58,9 +60,15 @@ func checksView(app *state.App, m *Model, sess *session) ui.Element {
 			return c != nil && (c.Outcome == "ok" || c.Outcome == "unavailable")
 		}, func() {
 			ui.DynamicOn(func() string {
-				return fmt.Sprintf("%s|%v|%d", i18n.Current(), sess.checksLoaded, sess.rev.Get())
+				return fmt.Sprintf("%s|%v|%d|%d", i18n.Current(), sess.checksLoaded, sess.rev.Get(), app.Payload.Get().Rev)
 			}, func(_ string) {
 				m.checksBody(app, sess)
+				if c := sess.checks; c != nil && c.Outcome == "ok" {
+					m.autoFixLine(app, sess)
+					if _, pending, _, _ := checkCounts(c.Checks); pending > 0 {
+						m.tickChecks(sess)
+					}
+				}
 			})
 		}, func() {})
 	})
@@ -68,7 +76,7 @@ func checksView(app *state.App, m *Model, sess *session) ui.Element {
 }
 
 func (m *Model) checksBody(app *state.App, sess *session) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	ct := app.Palette.Peek()
 	if sess.checksErr != "" {
 		ui.Row().Style(s.Width(s.Fill), s.Padding(6, 12), s.Gap(8), s.Align(s.Center)).Children(func() {
@@ -211,7 +219,7 @@ func (m *Model) refreshChecksButton(app *state.App, sess *session) ui.Element {
 }
 
 func (m *Model) checkRow(app *state.App, sess *session, ck prCheck, now int64) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	ct := app.Palette.Peek()
 	readable := ck.State == "fail" && ck.RunID != nil && *ck.RunID != ""
 	key := checkLogKey(ck)
@@ -224,7 +232,7 @@ func (m *Model) checkRow(app *state.App, sess *session, ck prCheck, now int64) {
 	case "pending":
 		icon, tone = "dot", toneWarning
 	case "skipped":
-		icon, tone = "minus", toneSuccess
+		icon, tone = "minus", toneMuted
 	}
 	line := func() {
 		ui.Box().Style(s.Width(14), s.Height(14), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
@@ -290,4 +298,60 @@ func (m *Model) checkRow(app *state.App, sess *session, ck prCheck, now int64) {
 			})
 		}
 	})
+}
+
+func (m *Model) tickChecks(s *session) {
+	if s.dui.ticking || m.ctx == nil {
+		return
+	}
+	s.dui.ticking = true
+	m.ctx.After(time.Second, func() {
+		s.dui.ticking = false
+		m.bump(s)
+	})
+}
+
+const autoFixMax = 3
+
+func (m *Model) autoFixLine(app *state.App, sess *session) {
+	task, ok := m.stateTask(sess.id)
+	if !ok || task.WorkspaceOn != "" {
+		return
+	}
+	sz := kit.Type(app)
+	fix := task.AutoFixCi
+	label := i18n.Peek("files.autoFixOn")
+	stopped := fix != nil && fix.Stopped
+	if stopped {
+		label = fmt.Sprintf(i18n.Peek("files.autoFixStopped"), fix.Attempts, autoFixMax)
+	} else if fix != nil {
+		label = fmt.Sprintf(i18n.Peek("files.autoFixCount"), fix.Attempts, autoFixMax)
+	}
+	on := ui.NewSignal(fix != nil)
+	ui.Watch(on.Get, func(v, _ bool) {
+		if v == (fix != nil) {
+			return
+		}
+		id := sess.id
+		var reply map[string]any
+		m.async(func() error {
+			return m.do("task.autoFixCi", map[string]any{"taskId": id, "enabled": v}, &reply)
+		}, func(err error) {
+			if err != nil {
+				kit.Toast(m.ctx, "", kit.ErrorText(err))
+				m.bump(sess)
+			}
+		})
+	})
+	ui.Row().Style(s.Width(s.Fill), s.MinHeight(24), s.Padding(0, 12, 8, 12), s.Gap(8), s.Align(s.Center)).
+		Tooltip(i18n.Peek("files.autoFixHint")).
+		Children(func() {
+			ui.Text(label).Style(s.FontSize(sz.Meta), s.Grow(1), s.SingleLine(true), s.TextColor(func() s.Color {
+				if stopped {
+					return toneColor(app.Palette.Get(), toneAttention)
+				}
+				return app.Palette.Get().Muted
+			}))
+			ui.Switch(on, "").Key("checks-autofix").Label(i18n.Peek("files.autoFixOn"))
+		})
 }
