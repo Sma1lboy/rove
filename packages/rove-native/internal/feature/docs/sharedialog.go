@@ -5,6 +5,7 @@ import (
 	"net/url"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
@@ -20,7 +21,7 @@ func shareDocDialog(app *state.App, m *Model) {
 	sz := kit.Type(app)
 	ui.Dialog(m.shareOpen, func(panel ui.Element) {
 		panel.Style(kit.Panel(app, 680), s.MaxHeight(s.Percent(86)))
-		dialogHeading(app, func() string {
+		dialogHeading(app, m.shareOpen, func() string {
 			return fill(tr("docs.shareTitle"), "name", m.shareName)
 		})
 		ui.Show(func() bool { return m.shareLoading.Get() && m.sharePreview.Get() == nil }, func() {
@@ -123,7 +124,7 @@ func shareDocDialog(app *state.App, m *Model) {
 								if p == nil {
 									return ""
 								}
-								return fillMap(tr("docs.shareRound"), map[string]string{"round": fmt.Sprint(p.Round), "time": p.PublishedAt})
+								return fillMap(tr("docs.shareRound"), map[string]string{"round": fmt.Sprint(p.Round), "time": shareTime(p.PublishedAt)})
 							})
 							dialogHint(app, func() string { return tr("docs.shareLapses") })
 						}, func() {})
@@ -153,6 +154,14 @@ func shareDocDialog(app *state.App, m *Model) {
 			})
 		})
 	})
+}
+
+func shareTime(iso string) string {
+	at, err := time.Parse(time.RFC3339, iso)
+	if err != nil {
+		return iso
+	}
+	return at.Local().Format("01-02 15:04")
 }
 
 func sharePreviewFrame(app *state.App, m *Model) {

@@ -248,7 +248,11 @@ func selectedPassage(e *docEntry) (text string, fromLine, toLine int, ok bool) {
 	case e.mode == "edit" && e.src != nil && (e.rich == nil || e.sourceShown):
 		return e.src.Selection()
 	case e.mode == "edit" && e.rich != nil:
-		return e.rich.Selected()
+		// The rich editor counts its own paragraphs; a note names source lines.
+		if text, at, _, ok := e.rich.Selected(); ok {
+			from, to := linesAt(e.td.State.Peek().Text, strings.Split(text, "\n"), at-1)
+			return text, from, to, true
+		}
 	case e.mode != "history" && e.readView.Valid():
 		var parts []string
 		for _, t := range e.readView.SelectedTexts() {
@@ -259,7 +263,7 @@ func selectedPassage(e *docEntry) (text string, fromLine, toLine int, ok bool) {
 		if text == "" {
 			return "", 0, 0, false
 		}
-		fromLine, toLine = linesAt(e.td.State.Peek().Text, parts)
+		fromLine, toLine = linesAt(e.td.State.Peek().Text, parts, 0)
 		return text, fromLine, toLine, true
 	}
 	return "", 0, 0, false
@@ -267,7 +271,7 @@ func selectedPassage(e *docEntry) (text string, fromLine, toLine int, ok bool) {
 
 // linesAt finds the source lines rendered parts came from, by their words; a
 // part whose words the Markdown interrupts is matched on its first word.
-func linesAt(doc string, parts []string) (from, to int) {
+func linesAt(doc string, parts []string, after int) (from, to int) {
 	lines := strings.Split(doc, "\n")
 	find := func(part string, after int) int {
 		words := strings.Fields(part)
@@ -283,7 +287,7 @@ func linesAt(doc string, parts []string) (from, to int) {
 		}
 		return after
 	}
-	first := find(parts[0], 0)
+	first := find(parts[0], min(max(after, 0), len(lines)-1))
 	return first + 1, find(parts[len(parts)-1], first) + 1
 }
 

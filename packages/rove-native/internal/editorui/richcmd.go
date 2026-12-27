@@ -3,6 +3,7 @@ package editorui
 import (
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/egoist/mygo/ui/richtext"
 )
@@ -133,7 +134,7 @@ func (v *RichView) replaceAll(paras []richtext.Paragraph) {
 	a, c := v.RT.Selection()
 	next := richtext.TextOf(paras...)
 	v.RT.Edit(func(e *richtext.Edit) {
-		e.Replace(0, e.Text().Len(), next)
+		replaceText(e, next)
 		e.Select(min(a, next.Len()), min(c, next.Len()))
 	})
 }
@@ -327,4 +328,18 @@ func (v *RichView) headings() []richHeading {
 		}
 	}
 	return out
+}
+
+// replaceText puts next in the whole text's place. Replace drops the
+// paragraphs' styles' IDs, by which saving finds what kept its own Markdown.
+func replaceText(e *richtext.Edit, next richtext.Text) {
+	e.Replace(0, e.Text().Len(), next)
+	at := 0
+	for _, p := range next.Paragraphs() {
+		e.FormatParagraphs(at, at, func(st *richtext.ParagraphStyle) { *st = p.Style })
+		for _, r := range p.Runs {
+			at += utf8.RuneCountInString(r.Text)
+		}
+		at++
+	}
 }

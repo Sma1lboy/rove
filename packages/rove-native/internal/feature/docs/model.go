@@ -116,33 +116,34 @@ type followsState struct {
 }
 
 type docEntry struct {
-	key          string
-	taskID       string
-	name         string
-	source       docSource
-	td           *textdoc.TextDoc
-	shell        *editorui.Shell
-	src          *editorui.SourceView
-	rich         *editorui.RichView
-	mode         string
-	history      *historyState
-	follows      *followsState
-	noteOpen     bool
-	noteWhere    *ui.Signal[string]
-	noteBody     *ui.Signal[string]
-	noteEditing  string
-	notePlace    *NotePlace
-	noteSending  bool
-	noteStatus   string
-	noteErr      string
-	noteTarget   string
-	noteRev      *ui.Signal[int]
-	noteMenuOpen *ui.Signal[bool]
-	followsOpen  *ui.Signal[bool]
-	needFocus    bool
-	sourceShown  bool
-	readView     ui.Element
-	rev          *ui.Signal[int]
+	key           string
+	taskID        string
+	name          string
+	source        docSource
+	td            *textdoc.TextDoc
+	shell         *editorui.Shell
+	src           *editorui.SourceView
+	rich          *editorui.RichView
+	mode          string
+	history       *historyState
+	follows       *followsState
+	noteOpen      bool
+	noteWhere     *ui.Signal[string]
+	noteBody      *ui.Signal[string]
+	noteEditing   string
+	notePlace     *NotePlace
+	noteSending   bool
+	noteStatus    string
+	noteErr       string
+	noteTarget    string
+	noteRev       *ui.Signal[int]
+	noteMenuOpen  *ui.Signal[bool]
+	followsOpen   *ui.Signal[bool]
+	needFocus     bool
+	renameChecked bool
+	sourceShown   bool
+	readView      ui.Element
+	rev           *ui.Signal[int]
 }
 
 func (e *docEntry) bump() { e.rev.Update(func(v int) int { return v + 1 }) }

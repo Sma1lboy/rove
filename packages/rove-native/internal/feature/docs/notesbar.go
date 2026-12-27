@@ -24,7 +24,6 @@ func openNoteForm(app *state.App, m *Model, e *docEntry) {
 	e.noteEditing = ""
 	e.noteWhere.Set("")
 	e.noteBody.Set("")
-	e.noteOpen = true
 	e.noteRev.Update(func(v int) int { return v + 1 })
 }
 
@@ -204,13 +203,14 @@ func notesBarView(app *state.App, m *Model, e *docEntry) {
 							e.noteRev.Update(func(v int) int { return v + 1 })
 						}, kit.Muted)
 						ui.Box().Style(s.Grow(1))
+						ui.Text(func() string { return tr("docNotes.to") }).Style(s.FontSize(sz.Meta), s.TextColor(func() s.Color { return app.Palette.Get().Muted }))
 						target := noteTarget(e, m)
 						targetBtn := kit.Button(app, kit.ButtonProps{Key: "doc-notes-target", Label: func() string {
 							options := noteTargetOptions(e, m)
 							if len(options) > 0 && target.TaskID == e.taskID && target.TabID == options[0].TabID {
-								return tr("docNotes.to") + " · " + tr("docNotes.thisSession")
+								return tr("docNotes.thisSession") + " ▾"
 							}
-							return tr("docNotes.to") + " · " + sessionName(target)
+							return sessionName(target) + " ▾"
 						}, Height: 24, OnClick: func() { e.noteMenuOpen.Set(!e.noteMenuOpen.Peek()) }})
 						ui.Popover(targetBtn, e.noteMenuOpen, func(panel ui.Element) {
 							panel.Style(s.Width(220), s.Padding(4))
@@ -236,6 +236,12 @@ func notesBarView(app *state.App, m *Model, e *docEntry) {
 								)
 							}
 						})
+						kit.Button(app, kit.ButtonProps{Key: "doc-notes-send", Label: func() string {
+							if e.noteSending {
+								return tr("docNotes.sending")
+							}
+							return tr("docNotes.send")
+						}, Tone: kit.Primary, Height: 26, Disabled: func() bool { e.noteRev.Get(); return e.noteSending }, OnClick: func() { m.sendNotes(e) }})
 					})
 					if e.noteOpen {
 						ui.ScrollView().Style(s.Width(s.Fill), s.MaxHeight(160)).Children(func() {
@@ -251,28 +257,31 @@ func notesBarView(app *state.App, m *Model, e *docEntry) {
 											if note.Fate == "changed" {
 												label += " · " + tr("docNotes.changed")
 											}
-											ui.Text(label).Style(
-												s.FontSize(sz.Meta), s.Grow(1),
-												s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
-											)
-											kit.Link(app, "doc-note-edit:"+note.ID, func() string { return tr("docNotes.action") }, func() {
+											ui.Box().Style(s.Grow(1)).Children(func() {
+												if m.formatted(e) {
+													kit.Link(app, "doc-note-show:"+note.ID, func() string { return label }, func() { m.richView(e).Show(note.Text) })
+													return
+												}
+												ui.Text(label).Style(s.FontSize(sz.Meta))
+											})
+											kit.IconButton(app, kit.IconButtonProps{Key: "doc-note-edit:" + note.ID, Icon: "pencil", Size: 22, IconSize: 14, Label: func() string { return tr("docNotes.edit") }, OnClick: func() {
 												m.saveNoteForm(e)
 												e.noteEditing = note.ID
 												e.notePlace = nil
 												e.noteBody.Set(note.Body)
 												e.noteRev.Update(func(v int) int { return v + 1 })
-											}, kit.Muted)
-											kit.Link(app, "doc-note-drop:"+note.ID, func() string { return tr("docs.delete") }, func() {
+											}})
+											kit.IconButton(app, kit.IconButtonProps{Key: "doc-note-drop:" + note.ID, Icon: "trash", Size: 22, IconSize: 14, Label: func() string { return tr("docNotes.drop") }, OnClick: func() {
 												m.notes.drop(e.key, map[string]bool{note.ID: true})
 												if e.noteEditing == note.ID {
 													e.clearNoteForm()
 												}
 												e.noteRev.Update(func(v int) int { return v + 1 })
-											}, kit.Muted)
+											}})
 										})
 										ui.Text(note.Body).Style(
-											s.FontSize(sz.Meta), s.Wrap(true),
-											s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+											s.FontSize(sz.Meta), s.Wrap(true), s.MaxLines(2),
+											s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 										)
 									})
 								}
@@ -280,16 +289,20 @@ func notesBarView(app *state.App, m *Model, e *docEntry) {
 						})
 					}
 				}
-				if e.notePlace != nil || e.noteEditing != "" || count > 0 {
-					ui.Text(func() string {
-						if e.noteEditing != "" {
-							return tr("docNotes.action")
+				if e.notePlace != nil || e.noteEditing != "" {
+					quoted := ""
+					if e.notePlace != nil {
+						quoted = e.notePlace.Text
+					}
+					for _, note := range notes {
+						if note.ID == e.noteEditing {
+							quoted = note.Text
 						}
-						if e.notePlace != nil {
-							return linesLabel(*e.notePlace)
-						}
-						return tr("docNotes.action")
-					}).Style(s.FontSize(sz.Meta), s.TextColor(func() s.Color { return app.Palette.Get().Muted }))
+					}
+					ui.Row().Style(s.Width(s.Fill), s.Padding(0, 0, 0, 8), s.BorderWidth(0, 0, 0, 2),
+						s.BorderColor(func() s.Color { return app.Palette.Get().Line })).Children(func() {
+						ui.Text(quoted).Style(s.FontSize(sz.Meta), s.Wrap(true), s.MaxLines(2), s.TextColor(func() s.Color { return app.Palette.Get().Muted }))
+					})
 					bodyIn := ui.TextArea(e.noteBody).
 						Lines(2, 6).
 						Placeholder(func() string { return tr("docNotes.body") }).
@@ -302,7 +315,7 @@ func notesBarView(app *state.App, m *Model, e *docEntry) {
 						})
 					bodyIn.Label(func() string { return tr("docNotes.body") }).
 						Key("doc-note-body").
-						Style(editorui.InputStyle(app, sz)...)
+						Style(append(editorui.InputStyle(app, sz), s.MinHeight(96))...)
 					ui.Row().Style(s.Width(s.Fill), s.Gap(6), s.Align(s.Center), s.Wrap(true)).Children(func() {
 						kit.Button(app, kit.ButtonProps{Key: "doc-note-save", Label: func() string {
 							if e.noteEditing != "" {
@@ -312,36 +325,25 @@ func notesBarView(app *state.App, m *Model, e *docEntry) {
 						}, Height: 26, Disabled: func() bool {
 							return e.noteSending || strings.TrimSpace(e.noteBody.Get()) == ""
 						}, OnClick: func() { m.saveNoteForm(e) }})
-						if e.noteEditing != "" {
-							kit.Button(app, kit.ButtonProps{Key: "doc-note-cancel", Label: func() string { return tr("docNotes.cancel") }, Height: 26, OnClick: func() {
-								e.clearNoteForm()
-								e.noteRev.Update(func(v int) int { return v + 1 })
-							}})
-						}
-						ui.Box().Style(s.Grow(1))
-						if count > 0 {
-							kit.Button(app, kit.ButtonProps{Key: "doc-notes-send", Label: func() string {
-								if e.noteSending {
-									return tr("docNotes.sending")
-								}
-								return tr("docNotes.send")
-							}, Tone: kit.Primary, Height: 26, Disabled: func() bool { e.noteRev.Get(); return e.noteSending }, OnClick: func() { m.sendNotes(e) }})
-						}
+						kit.Button(app, kit.ButtonProps{Key: "doc-note-cancel", Label: func() string { return tr("docNotes.cancel") }, Height: 26, OnClick: func() {
+							e.clearNoteForm()
+							e.noteRev.Update(func(v int) int { return v + 1 })
+						}})
 					})
-					ui.Show(func() bool { e.noteRev.Get(); return e.noteStatus != "" || e.noteErr != "" }, func() {
-						ui.Text(func() string {
-							if e.noteErr != "" {
-								return e.noteErr
-							}
-							return e.noteStatus
-						}).Style(s.FontSize(sz.Meta), s.Wrap(true), s.TextColor(func() s.Color {
-							if e.noteErr != "" {
-								return editorui.ErrorInk(app)
-							}
-							return app.Palette.Get().Muted
-						}))
-					}, func() {})
 				}
+				ui.Show(func() bool { e.noteRev.Get(); return e.noteStatus != "" || e.noteErr != "" }, func() {
+					ui.Text(func() string {
+						if e.noteErr != "" {
+							return e.noteErr
+						}
+						return e.noteStatus
+					}).Style(s.FontSize(sz.Meta), s.Wrap(true), s.TextColor(func() s.Color {
+						if e.noteErr != "" {
+							return editorui.ErrorInk(app)
+						}
+						return app.Palette.Get().Muted
+					}))
+				}, func() {})
 			})
 		})
 	}, func() {})

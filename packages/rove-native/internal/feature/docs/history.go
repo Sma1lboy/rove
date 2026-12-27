@@ -2,6 +2,7 @@ package docs
 
 import (
 	"fmt"
+	"slices"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -85,7 +86,7 @@ func historyRow(app *state.App, m *Model, e *docEntry, version DocVersion, from 
 		chevron = "chevron-down"
 	}
 	ui.Column().Style(
-		s.Width(s.Fill), s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().LineFaint }), s.Radius(6),
+		s.Width(s.Fill), s.Radius(6),
 	).Children(func() {
 		row := ui.ButtonBase().Key(fmt.Sprintf("doc-version-%d", version.ID)).Role(ui.RoleButton).
 			Label(func() string { return authorName(version.By) + " " + versionNote(version) }).
@@ -105,10 +106,12 @@ func historyRow(app *state.App, m *Model, e *docEntry, version DocVersion, from 
 				s.Width(12), s.Height(12),
 				s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 			)
-			ui.Text(func() string {
-				return authorName(version.By) + " · " + versionNote(version)
-			}).Style(s.FontSize(sz.Meta), s.Grow(1), s.MinWidth(0), s.SingleLine(true), s.Justify(s.Start),
-				s.TextColor(func() s.Color { return app.Palette.Get().Ink }))
+			ui.Row().Style(s.Grow(1), s.MinWidth(0), s.Gap(6)).Children(func() {
+				ui.Text(func() string { return authorName(version.By) }).Style(s.FontSize(sz.Meta), s.SingleLine(true),
+					s.TextColor(func() s.Color { return app.Palette.Get().Ink }))
+				ui.Text(func() string { return versionNote(version) }).Style(s.FontSize(sz.Meta), s.SingleLine(true),
+					s.TextColor(func() s.Color { return app.Palette.Get().Subtle }))
+			})
 			ui.Text(func() string {
 				prefix := ""
 				if latest {
@@ -163,11 +166,42 @@ func historyRow(app *state.App, m *Model, e *docEntry, version DocVersion, from 
 	})
 }
 
+// findRenamed follows a document that left its path because someone renamed it.
+func (m *Model) findRenamed(e *docEntry) {
+	if e.renameChecked {
+		return
+	}
+	e.renameChecked = true
+	taskID, name := e.taskID, e.name
+	go func() {
+		var out struct {
+			Docs []ListedHistory `json:"docs"`
+		}
+		if kit.Call(m.app, callTimeout, "doc.history", map[string]any{"taskId": taskID}, &out) != nil {
+			return
+		}
+		m.app.Post(func() {
+			for _, doc := range out.Docs {
+				if doc.Deleted || !slices.Contains(doc.Was, name) {
+					continue
+				}
+				shown := m.active[taskID] == name && m.app.RightPanel.Peek() == "doc"
+				m.followRename(taskID, name, doc.Name)
+				if shown {
+					m.openDoc(taskID, doc.Name, false)
+				}
+				return
+			}
+		})
+	}()
+}
+
 func goneDocView(app *state.App, m *Model, e *docEntry) {
 	list := m.listFor(e.taskID)
 	if !list.loaded && !list.loading {
 		m.loadList(e.taskID, false)
 	}
+	m.findRenamed(e)
 	ui.Column().Style(s.Width(s.Fill), s.Padding(16), s.Gap(8), s.Align(s.Center)).Children(func() {
 		editorui.PlaceholderLine(app, func() string { return tr("docs.gone") })
 		ui.Dynamic(func() {

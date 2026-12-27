@@ -45,7 +45,7 @@ func followersDialog(app *state.App, m *Model, e *docEntry) {
 	sz := kit.Type(app)
 	ui.Dialog(e.followsOpen, func(panel ui.Element) {
 		panel.Style(kit.Panel(app, 560), s.MaxHeight(s.Percent(86)))
-		dialogHeading(app, func() string {
+		dialogHeading(app, e.followsOpen, func() string {
 			return fill(tr("docFollow.title"), "name", e.name)
 		})
 		dialogHint(app, func() string { return tr("docFollow.hint") })
@@ -82,20 +82,18 @@ func followersDialog(app *state.App, m *Model, e *docEntry) {
 						ui.Column().Style(s.Width(s.Fill), s.Gap(4)).Children(func() {
 							for _, session := range rows {
 								sess := session
-								ui.Column().Style(
-									s.Width(s.Fill), s.Padding(6, 8), s.Gap(4), s.Radius(8),
-									s.BorderWidth(1),
-									s.BorderColor(func() s.Color { return app.Palette.Get().LineFaint }),
-								).Children(func() {
-									ui.Text(sessionName(sess)).Style(
-										s.FontSize(sz.Meta), s.FontWeight(s.Medium),
-										s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
-									)
-									ui.Text(func() string { return followAbout(sess) }).Style(
-										s.FontSize(sz.Meta),
-										s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
-									)
-									ui.Row().Style(s.Width(s.Fill), s.Gap(6), s.Wrap(true)).Children(func() {
+								ui.Row().Style(s.Width(s.Fill), s.Padding(8, 0), s.Gap(8), s.Align(s.Center), s.Wrap(true)).Children(func() {
+									ui.Column().Style(s.Grow(1), s.MinWidth(160), s.Gap(2)).Children(func() {
+										ui.Text(sessionName(sess)).Style(
+											s.FontSize(sz.Meta), s.FontWeight(s.Medium),
+											s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+										)
+										ui.Text(func() string { return followAbout(sess) }).Style(
+											s.FontSize(sz.Meta), s.Wrap(true),
+											s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+										)
+									})
+									ui.Row().Style(s.Gap(6)).Children(func() {
 										if sess.Follow != nil && sess.Follow.Behind {
 											kit.Button(app, kit.ButtonProps{Key: "doc-follow-tell:" + sess.TaskID + "::" + sess.TabID, Label: func() string { return tr("docFollow.tell") }, Height: 24, OnClick: func() { m.tellFollower(e, sess) }})
 										}

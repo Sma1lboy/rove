@@ -113,6 +113,15 @@ func (v *RichView) Selected() (text string, from, to int, ok bool) {
 	return text, line(lo), line(hi - 1), true
 }
 
+// Show selects the first occurrence of passage and brings it into view.
+func (v *RichView) Show(passage string) {
+	needle := []rune(passage)
+	if hits := occurrences(v.runes(), needle); len(hits) > 0 {
+		v.RT.SetSelection(hits[0], hits[0]+len(needle))
+		v.RT.ScrollToParagraph(v.paraOf(hits[0]), s.Center)
+	}
+}
+
 // --- find ---
 
 type findState struct {
