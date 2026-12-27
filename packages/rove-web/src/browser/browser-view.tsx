@@ -12,6 +12,7 @@ import { useStore } from "../store.ts"
 import {
   BROWSER,
   BROWSER_BAR,
+  BROWSER_BAR_FAR,
   BROWSER_FRAME,
   BROWSER_MACHINE,
   BROWSER_STAGE,
@@ -378,7 +379,7 @@ export function BrowserView({
   return (
     <div className={BROWSER}>
       <form
-        className={barless ? "hidden" : BROWSER_BAR}
+        className={barless ? "hidden" : far ? BROWSER_BAR_FAR : BROWSER_BAR}
         onSubmit={(e) => {
           e.preventDefault()
           bar.current?.blur()
