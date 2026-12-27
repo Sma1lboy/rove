@@ -62,7 +62,7 @@ func rTextInput(app *state.App, sig *ui.Signal[string], key, label, placeholder 
 		el.OnChange(onChange)
 	}
 	return el.Style(
-		s.Width(s.Fill), s.Height(34), s.Padding(0, 10), s.Radius(8),
+		s.Width(s.Fill), s.Height(34), s.Padding(0, 10), s.Radius(8), s.Background(s.Transparent),
 		s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
 		s.Focused(s.BorderColor(s.Palette.Focus)),
 		s.FontSize(kit.Type(app).Body), s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
@@ -77,7 +77,7 @@ func rTextArea(app *state.App, sig *ui.Signal[string], key, label, placeholder s
 		el.OnChange(onChange)
 	}
 	return el.Style(
-		s.Width(s.Fill), s.MinHeight(minH), s.MaxHeight(maxH), s.Padding(8, 10), s.Radius(8),
+		s.Width(s.Fill), s.MinHeight(minH), s.MaxHeight(maxH), s.Padding(8, 10), s.Radius(8), s.Background(s.Transparent),
 		s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
 		s.Focused(s.BorderColor(s.Palette.Focus)),
 		s.FontSize(kit.Type(app).Body), s.LineHeight(1.45), s.TextColor(func() s.Color { return app.Palette.Get().Ink }),

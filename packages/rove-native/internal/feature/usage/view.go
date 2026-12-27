@@ -62,10 +62,12 @@ func View(app *state.App, reg *feature.Registry) {
 func usageHeader(app *state.App, m *Model) {
 	tab := m.Tab.Get()
 	ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.GapX(16), s.GapY(8), s.Align(s.Start), s.Padding(0, 0, 12, 0)).Children(func() {
-		ui.Text(func() string { return i18nT("usage.title") }).Style(
-			s.FontSize(kit.Type(app).Display), s.FontWeight(s.Semibold), s.LineHeight(2), s.Grow(1), s.SingleLine(true),
-			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
-		)
+		ui.Row().Style(s.Height(32), s.Align(s.Center), s.Grow(1)).Children(func() {
+			ui.Text(func() string { return i18nT("usage.title") }).Style(
+				s.FontSize(kit.Type(app).Display), s.FontWeight(s.Semibold), s.SingleLine(true),
+				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+			)
+		})
 		ui.Row().Label(func() string { return i18nT("usage.view") }).Children(func() {
 			kit.Segmented(app, "usage-tab", tab, []kit.Pick{
 				{Value: "receipt", Label: func() string { return i18nT("usage.tabReceipt") }},

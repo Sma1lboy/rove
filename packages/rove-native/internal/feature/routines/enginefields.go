@@ -40,7 +40,7 @@ func (m *Model) engineOptions() []kit.EngineOption {
 }
 
 func enginePicker(app *state.App, m *Model, engine, model, effort *ui.Signal[string], key, fallback string) {
-	kit.EngineMenu(app, kit.EngineMenuProps{
+	chip := kit.EngineMenu(app, kit.EngineMenuProps{
 		Key: key, Engines: m.engineOptions, Default: fallback,
 		Value: func() kit.EnginePick {
 			return kit.EnginePick{Engine: engine.Get(), Model: model.Get(), Effort: effort.Get()}
@@ -51,6 +51,7 @@ func enginePicker(app *state.App, m *Model, engine, model, effort *ui.Signal[str
 			effort.Set(p.Effort)
 		},
 	})
+	chip.Style(s.AlignSelf(s.Start))
 }
 
 func engineDialog(app *state.App, m *Model) {
