@@ -247,7 +247,7 @@ func (p *page) prompt(f *form) {
 	app, sz := p.app, kit.Type(p.app)
 	handoff := f.kind() == state.ContinueHandoff
 	ta := ui.TextAreaBase(f.prompt)
-	ta.Lines(2, 14).
+	ta.Lines(3, 14).
 		OnTextKey(func(k ui.TextKey) bool {
 			switch {
 			case ta.Composing():
@@ -279,7 +279,7 @@ func (p *page) prompt(f *form) {
 			}
 		}).
 		Style(
-			s.Width(s.Fill), s.Padding(2, 0), s.FontSize(sz.Body), s.LineHeight(1.5),
+			s.Width(s.Fill), s.Padding(2, 0), s.FontSize(sz.Meta), s.LineHeight(1.5),
 			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 			s.PlaceholderColor(func() s.Color { return app.Palette.Get().Muted }),
 			s.Background(s.Transparent), s.BorderWidth(0), s.Radius(0),
@@ -308,7 +308,7 @@ func (p *page) briefText(f *form) {
 				}
 				return ""
 			}).Key("continue-brief").Selectable().Style(
-				s.FontSize(sz.Body), s.LineHeight(1.5), s.Wrap(true),
+				s.FontSize(sz.Meta), s.LineHeight(1.5), s.Wrap(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 			)
 		})
