@@ -67,3 +67,17 @@ export async function saidWhy(err: unknown, browser: Browser | null | undefined,
   const why = await whyStuck(pages, dumpingBefore)
   return `${why ? `${why}; the step said: ` : ""}${String(err).split("\n").slice(0, 3).join(" ")}`
 }
+
+export function tellCrashes<B extends Browser>(browser: B): B {
+  const open = browser.newContext.bind(browser)
+  browser.newContext = async (look) => {
+    const context = await open(look)
+    context.on("page", (page) =>
+      page.on("crash", () => {
+        if (!onPurpose.has(page) && !page.isClosed()) console.log(`✗ a page on screen: ${crashed()}`)
+      }),
+    )
+    return context
+  }
+  return browser
+}

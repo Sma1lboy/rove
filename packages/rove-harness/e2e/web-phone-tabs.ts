@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test"
+import { tellCrashes } from "./crash/why-stuck.ts"
 import { engine, touching, whereStopped } from "./browser.ts"
 import { step } from "./steps.ts"
 import { backSwipe } from "./web-back-swipe.ts"
@@ -107,7 +108,7 @@ const dotOn = (page: Page, id: string) =>
     return ""
   }, id)
 
-const browser = await engine.launch()
+const browser = tellCrashes(await engine.launch())
 try {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
   const page = await context.newPage()
