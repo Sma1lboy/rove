@@ -2,7 +2,9 @@ import { QueueRows } from "@sma1lboy/rove-ui/chat-composer.tsx"
 import { Dots } from "@sma1lboy/rove-ui/dots.tsx"
 import { useEffect, useMemo } from "react"
 import { flyFromComposer } from "../bots/bot-hello.tsx"
+import { chatsAsBot } from "../bots/bots.ts"
 import { t } from "../i18n/index.ts"
+import { useRow } from "../lib/every-row.ts"
 import type { AppModel } from "../model.ts"
 import { useStore } from "../store.ts"
 import { toast } from "../ui.ts"
@@ -174,6 +176,8 @@ export function Outbox({
   ))
 }
 
+const READS_AT_ONCE = "codex"
+
 interface WaitingRow {
   readonly id: string
   readonly text: string
@@ -199,6 +203,10 @@ export function OutboxWaiting({
   const key = liveKey(taskId, tabId)
   const all = useStore(outbox)[key] ?? []
   const live = useStore(headlessLive)[key]
+  const task = useRow(model, taskId)
+  const tab = useStore(model.tabs)[taskId]?.find((one) => one.id === tabId)
+  const readsAtOnce =
+    !chatsAsBot(task) && (tab?.engineProtocol ?? task?.engine?.protocol ?? task?.engine?.id) === READS_AT_ONCE
   const shared = live?.followUpsWaiting
   const sharedIds = new Set((shared ?? []).map((item) => item.id))
   const takenIds = new Set((live?.took ?? []).filter((one) => !one.refused).map((one) => one.id))
@@ -271,6 +279,7 @@ export function OutboxWaiting({
       removeLabel={t("chatbar.queueRemove")}
       canEdit={(item) => item.shared}
       canRemove={(item) => item.shared}
+      canNow={() => !readsAtOnce}
       onNow={(item) =>
         void (
           item.followUp
