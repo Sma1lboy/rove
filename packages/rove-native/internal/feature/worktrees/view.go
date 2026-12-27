@@ -8,9 +8,9 @@ import (
 
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/landflow"
 	"rove-native/internal/state"
-	"rove-native/internal/theme"
 )
 
 func Register(r *feature.Registry) {
@@ -20,10 +20,6 @@ func Register(r *feature.Registry) {
 		Icon:  "git-pull-request",
 		View:  View,
 	})
-}
-
-func typeScale(app *state.App) theme.TypeScale {
-	return theme.Type(func() float64 { return app.Prefs.Get().UIFontSize })
 }
 
 func View(app *state.App, _ *feature.Registry) {
@@ -72,7 +68,7 @@ func View(app *state.App, _ *feature.Registry) {
 
 func requestLand(app *state.App, m *Model, row Row) {
 	if row.TaskID == "" {
-		m.toast(i18n.Peek("worktrees.land.noTask"), true)
+		kit.Toast(m.ctx, "error", i18n.Peek("worktrees.land.noTask"))
 		return
 	}
 	landflow.Open(app, landflow.Target{
@@ -113,7 +109,7 @@ func (m *Model) cursorRow() (Row, bool) {
 }
 
 func header(app *state.App, m *Model) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	ui.Row().Style(
 		s.Width(s.Fill), s.Height(54), s.Padding(0, 24), s.Gap(12), s.Align(s.Center),
 		s.BorderWidth(0, 0, 1, 0), s.BorderColor(func() s.Color { return app.Palette.Get().LineFaint }),
@@ -135,7 +131,7 @@ func header(app *state.App, m *Model) {
 }
 
 func deleteDialog(app *state.App, m *Model) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	ui.Dialog(m.confirmOn, func(panel ui.Element) {
 		panel.Key("worktrees-delete-dialog").Label(func() string { return m.confirm.Get().Title }).Style(
 			s.Width(460), s.MaxWidth(s.Percent(100)), s.Padding(20), s.Gap(14), s.Radius(12),
@@ -179,7 +175,7 @@ func deleteDialog(app *state.App, m *Model) {
 }
 
 func legacyPanel(app *state.App, m *Model) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	ui.Show(func() bool { return len(m.legacy.Get()) > 0 }, func() {
 		ui.Dynamic(func() {
 			tasks := m.legacy.Get()
@@ -227,7 +223,7 @@ func legacyPanel(app *state.App, m *Model) {
 }
 
 func body(app *state.App, m *Model) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	ui.Dynamic(func() {
 		projects := m.projects.Get()
 		loading := m.loading.Get()
@@ -292,7 +288,7 @@ func rowName(row Row) string {
 }
 
 func rowView(app *state.App, m *Model, row Row, repo string, selected bool) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	ui.Dynamic(func() {
 		name := row.Branch
 		if name == "" {
@@ -378,7 +374,7 @@ func rowView(app *state.App, m *Model, row Row, repo string, selected bool) {
 					s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 				)
 				if row.CreatedAtMs > 0 {
-					ui.Text(fill(i18n.T("worktrees.row.created"), "ago", i18n.Ago(row.CreatedAtMs))).Style(
+					ui.Text(fill(i18n.T("worktrees.row.created"), "ago", i18n.Ago(int64(row.CreatedAtMs)))).Style(
 						s.FontSize(sz.Meta), s.NoShrink(true),
 						s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 					)
@@ -389,7 +385,7 @@ func rowView(app *state.App, m *Model, row Row, repo string, selected bool) {
 }
 
 func chip(app *state.App, label, tone string) ui.Element {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	return ui.Text(label).Style(
 		s.FontSize(sz.Meta), s.Padding(1, 8), s.Radius(999), s.NoShrink(true),
 		s.Background(func() s.Color {

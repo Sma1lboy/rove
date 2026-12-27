@@ -1,8 +1,6 @@
 package settings
 
 import (
-	"slices"
-
 	"rove-native/internal/state"
 )
 
@@ -45,13 +43,10 @@ func generalView(app *state.App, m *model) {
 	)
 	settingGroup(app, "settings.general.groupFiles",
 		func() {
-			worktreeKind := func() string { return m.current().str("worktreeBase", "default") }
-			custom := func() string {
-				return firstNonEmpty(m.current().str("worktreeCustom", ""), m.current().info.WorktreeCustomPath)
-			}
 			options := func() []string {
 				kinds := []string{"default", "nextToProject"}
-				if custom() != "" || worktreeKind() == "custom" {
+				cur := m.current()
+				if cur.info.WorktreeCustomPath != "" || cur.str("worktreeCustom", "") != "" || cur.str("worktreeBase", "") == "custom" {
 					kinds = append(kinds, "custom")
 				}
 				return kinds
@@ -60,32 +55,25 @@ func generalView(app *state.App, m *model) {
 				options, labelOfT("settings.general.worktree_"), nil)
 		},
 		func() {
-			m.textRow(app, "general.worktreeCustom", "settings.general.worktreeCustom", "settings.general.worktreeCustomNote",
-				"worktreeCustom", tr("settings.general.worktreeCustomPlaceholder"), true)
+			m.textRowWith(app, "general.worktreeCustom", "settings.general.worktreeCustom", "settings.general.worktreeCustomNote", "worktreeCustom", textOpts{
+				placeholder: tr("settings.general.worktreeCustomPlaceholder"),
+				clearKey:    "settings.general.clearField",
+			})
 		},
 	)
-	settingGroup(app, "settings.general.groupTerminal",
+	settingGroupFoot(app, "settings.general.groupTerminal", tr("settings.general.terminalHint"),
 		func() {
-			m.selectRow(app, "general.shell", "settings.general.shell", "settings.general.shellNote",
-				"shell", m.peek().info.ShellDefault, func() []string {
-					info := m.current().info
-					opts := make([]string, 0, len(info.Shells)+2)
-					if info.ShellDefault != "" {
-						opts = append(opts, info.ShellDefault)
+			m.textRowWith(app, "general.shell", "settings.general.shell", "settings.general.shellNote", "shell", textOpts{
+				placeholder: func() string {
+					shell := m.current().info.ShellDefault
+					if shell == "" {
+						return ""
 					}
-					for _, sh := range info.Shells {
-						if sh != "" && !slices.Contains(opts, sh) {
-							opts = append(opts, sh)
-						}
-					}
-					if cur := m.current().str("shell", ""); cur != "" && !slices.Contains(opts, cur) {
-						opts = append(opts, cur)
-					}
-					if len(opts) == 0 {
-						opts = append(opts, info.ShellDefault, "shell")
-					}
-					return opts
-				}, func(v string) string { return v }, nil)
+					return tf("settings.general.shellPlaceholder", "shell", shell)
+				},
+				clearKey: "settings.general.clearField",
+				suggest:  func() []string { return m.peek().info.Shells },
+			})
 		},
 		func() {
 			m.numberRow(app, "general.scrollback", "settings.general.scrollback", "settings.general.scrollbackHint",
@@ -93,8 +81,9 @@ func generalView(app *state.App, m *model) {
 		},
 		func() {
 			m.selectRow(app, "general.termEngine", "settings.general.termEngine", "settings.general.termEngineNote",
-				"termEngine", "ghostty", func() []string { return []string{"xterm", "ghostty"} },
+				"termEngine", "ghostty", func() []string { return []string{"ghostty", "xterm"} },
 				labelOfT("settings.general.termEngine_"), nil)
 		},
 	)
+	snapshotGroup(app)
 }

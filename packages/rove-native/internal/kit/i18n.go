@@ -9,11 +9,13 @@ func init() {
 			"kit.cancel":       "取消",
 			"kit.close":        "关闭",
 			"kit.retry":        "重试",
+			"kit.timeout":      "请求超时",
 		},
 		map[string]string{
 			"kit.notConnected": "Not connected to rove — reconnecting (the view refreshes on its own)",
 			"kit.cancel":       "Cancel",
 			"kit.close":        "Close",
 			"kit.retry":        "Retry",
+			"kit.timeout":      "Request timed out",
 		})
 }

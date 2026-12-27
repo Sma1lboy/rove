@@ -135,9 +135,7 @@ type composerState struct {
 	stopWait     time.Duration
 	stopSeq      int
 
-	contextSig  *ui.Signal[*contextMeter]
 	contextOpen *ui.Signal[bool]
-	contextRun  atomic.Uint64
 
 	modeOpen      *ui.Signal[bool]
 	modeCursor    *ui.Signal[int]
@@ -215,7 +213,6 @@ func newState(app *state.App) *composerState {
 		afterUpload:   map[string]string{},
 		stopping:      ui.NewSignal(false),
 		stopWait:      5 * time.Second,
-		contextSig:    ui.NewSignal[*contextMeter](nil),
 		contextOpen:   ui.NewSignal(false),
 		modeOpen:      ui.NewSignal(false),
 		modeCursor:    ui.NewSignal(0),
@@ -333,7 +330,6 @@ func (s *composerState) bind(h feature.ComposerHandle) {
 		s.reconcileStopping()
 		if id := s.app.Selected.Peek(); id != "" {
 			s.fetchQueue(id)
-			s.fetchContext(id)
 		}
 	}, nil)
 }
@@ -376,8 +372,6 @@ func (s *composerState) selectTask(id string) {
 	s.contextOpen.Set(false)
 	s.modeOpen.Set(false)
 	s.modeCursor.Set(0)
-	s.contextRun.Add(1)
-	s.contextSig.Set(nil)
 	s.modeWant.Set("")
 	s.modeWantSeq++
 	s.liveSig.Set(liveInfo{})
@@ -399,7 +393,6 @@ func (s *composerState) selectTask(id string) {
 	}
 	s.fetchModel(id)
 	s.fetchQueue(id)
-	s.fetchContext(id)
 	s.subscribeLive(id)
 	s.refresh()
 	s.lastDraft = s.draftPeek()
@@ -423,7 +416,6 @@ func (s *composerState) onOpen() {
 	s.fetchEngines()
 	s.fetchModel(id)
 	s.fetchQueue(id)
-	s.fetchContext(id)
 	s.subscribeLive(id)
 	s.refresh()
 }

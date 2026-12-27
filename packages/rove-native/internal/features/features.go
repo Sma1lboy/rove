@@ -1,6 +1,7 @@
 package features
 
 import (
+	"rove-native/internal/desktop"
 	"rove-native/internal/feature"
 	"rove-native/internal/feature/artifacts"
 	"rove-native/internal/feature/bots"
@@ -8,10 +9,12 @@ import (
 	"rove-native/internal/feature/chat"
 	"rove-native/internal/feature/composer"
 	"rove-native/internal/feature/connectors"
+	"rove-native/internal/feature/contextview"
 	"rove-native/internal/feature/docs"
 	"rove-native/internal/feature/files"
 	"rove-native/internal/feature/inbox"
 	"rove-native/internal/feature/kanban"
+	"rove-native/internal/feature/mods"
 	"rove-native/internal/feature/newsession"
 	"rove-native/internal/feature/routines"
 	"rove-native/internal/feature/sessions"
@@ -74,6 +77,7 @@ func New() *feature.Registry {
 	bots.Register(r)
 	routines.Register(r)
 	kanban.Register(r)
+	mods.Register(r)
 	usage.Register(r)
 	connectors.Register(r)
 	browser.Register(r)
@@ -81,12 +85,14 @@ func New() *feature.Registry {
 	docs.Register(r)
 	spaces.Register(r)
 	widgets.Register(r)
-	composer.Register(r)
+	composer.Register(r, composer.Hooks{Context: contextview.Chip})
+	contextview.Register(r, contextview.Hooks{EngineTab: workspace.EngineTab})
 	files.Register(r)
 	newsession.Register(r)
 	worktrees.Register(r)
 	update.Register(r)
 	update.RegisterWhatsNew(r)
+	desktop.Register(r)
 	r.SetInitialPage("new-session")
 	toolcard.Register(r)
 	r.AddCommand(feature.Command{

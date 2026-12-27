@@ -24,6 +24,17 @@ type APIError struct {
 	Message string `json:"message"`
 	Sent    bool   `json:"sent"`
 	Spent   bool   `json:"spent"`
+	// Detail is the whole error object, for the ops that add fields to it.
+	Detail json.RawMessage `json:"-"`
+}
+
+func (e *APIError) UnmarshalJSON(b []byte) error {
+	type plain APIError
+	if err := json.Unmarshal(b, (*plain)(e)); err != nil {
+		return err
+	}
+	e.Detail = append(json.RawMessage(nil), b...)
+	return nil
 }
 
 func (e *APIError) Error() string {
@@ -110,6 +121,7 @@ type TaskRow struct {
 	Label        string       `json:"label"`
 	Branch       string       `json:"branch"`
 	Repo         string       `json:"repo"`
+	Workspace    string       `json:"workspace"`
 	RepoID       string       `json:"repoId"`
 	Kind         string       `json:"kind"`
 	Status       string       `json:"status"`

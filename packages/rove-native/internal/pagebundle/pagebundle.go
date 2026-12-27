@@ -15,7 +15,6 @@ const (
 	maxPageBytes = 20 * 1024 * 1024
 	maxCSSDepth  = 4
 	HTMLPolicy   = "default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline' data:"
-	LivePolicy   = "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: data:; worker-src blob:; style-src 'unsafe-inline' data:; img-src data: blob:; font-src data:; media-src data: blob:; connect-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'"
 	noDNSHints   = `<meta http-equiv="x-dns-prefetch-control" content="off">`
 )
 
@@ -43,7 +42,6 @@ var (
 	foreignTag  = regexp.MustCompile(`(?i)<(/?)(link|iframe|frame|frameset|object|embed|portal|fencedframe)([^a-z0-9-]|$)`)
 	svgLiveRe   = regexp.MustCompile(`(?i)<script\b|<title\b|<foreignObject\b|:hover\b|\son[a-z]+\s*=`)
 	doctypeRe   = regexp.MustCompile(`(?i)^\s*<!doctype[^>]*>`)
-	headOpenRe  = regexp.MustCompile(`(?i)<head\b[^>]*>`)
 )
 
 type Bundle struct {
@@ -469,9 +467,6 @@ func HTMLDocument(source string, mode string, policy string) string {
 	body := source
 	if policy != "" {
 		body = sanitizeForeign(source)
-	}
-	if loc := headOpenRe.FindStringIndex(body); loc != nil {
-		return body[:loc[1]] + head + body[loc[1]:]
 	}
 	if m := doctypeRe.FindString(body); m != "" {
 		return m + head + body[len(m):]
