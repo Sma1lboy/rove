@@ -289,6 +289,8 @@ function bindPointerAndWheel(root: HTMLElement, cb: DomCallbacks, on: DomListene
   )
 }
 
+const MODIFIERS_BEFORE_A_COMMITTED_CHARACTER = new Set(["Shift", "AltGraph"])
+
 function bindKeyboardAndIme(input: HTMLTextAreaElement, cb: DomCallbacks, on: DomListener): void {
   let composing = false
   let committed = ""
@@ -327,7 +329,7 @@ function bindKeyboardAndIme(input: HTMLTextAreaElement, cb: DomCallbacks, on: Do
     if (del) cb.onKey({ ...deleteInput(del), action: e.repeat ? "repeat" : "press" })
     else if (isBrowserReservedKey(e)) return
     else cb.onKey(keyInputOf(e))
-    e.preventDefault()
+    if (!MODIFIERS_BEFORE_A_COMMITTED_CHARACTER.has(e.key)) e.preventDefault()
   })
   on(input, "keyup", (e) => {
     const del = macDeleteKey(e)
