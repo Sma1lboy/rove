@@ -176,6 +176,7 @@ type Model struct {
 	nextCount int
 	statePath string
 	restored  persistedChat
+	prefill   map[string]string
 
 	Entries       *ui.Signal[[]*Entry]
 	Status        *ui.Signal[Status]
@@ -591,6 +592,7 @@ func (m *Model) selectSession(taskID, tabID string) {
 		s.errMsg = ""
 	}
 	m.show(s)
+	m.takePrefill(s)
 	m.ensureLoaded(s)
 }
 

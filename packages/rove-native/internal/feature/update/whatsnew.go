@@ -70,9 +70,12 @@ func viewWhatsNew(app *state.App, _ *feature.Registry) {
 	c := ui.Current()
 	app.Attach(c)
 	if !m.state.Peek().Active {
-		openWhatsNew(app)
+		app.Post(func() {
+			if !m.state.Peek().Active && app.Page.Peek() == whatsNewPageID {
+				openWhatsNew(app)
+			}
+		})
 	}
-	m.open.Set(true)
 	sz := theme.Type(func() float64 { return app.Prefs.Get().UIFontSize })
 	size := c.Size()
 	ui.Box().Style(
