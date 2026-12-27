@@ -102,7 +102,7 @@ function withAffinity(command: string, affinity: string): string {
   return `taskset -c ${quoteShellArg(affinity)} sh -c ${quoteShellArg(command)}`
 }
 
-function makeSession(apiKey: string, box: DaytonaSandbox): SandboxSession {
+function makeSession(apiKey: string, box: DaytonaSandbox, resume = true): SandboxSession {
   const base = toolboxBase(box)
   const affinity = affinityOf(box.cpu)
   return {
@@ -119,7 +119,7 @@ function makeSession(apiKey: string, box: DaytonaSandbox): SandboxSession {
       )
       return { exitCode: result.exitCode ?? result.code ?? 0, output: result.result ?? "" }
     },
-    piped: (command) => runPiped(apiKey, base, affinity, command),
+    piped: (command) => runPiped(apiKey, base, affinity, command, { resume }),
     tty: (command) => runTty(apiKey, base, affinity, command),
   }
 }
@@ -224,7 +224,7 @@ export const daytonaDriver: SandboxDriver = {
       }
       throw err
     }
-    return makeSession(apiKey, box)
+    return makeSession(apiKey, box, opts.wake !== false)
   },
   idle: {
     async renew(apiKey: string, id: string): Promise<void> {
