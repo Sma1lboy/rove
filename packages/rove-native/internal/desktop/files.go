@@ -13,11 +13,12 @@ var (
 	droppedMu     sync.Mutex
 	droppedPaths  []string
 	droppedTarget *state.App
+	droppedShow   func()
 )
 
 func HandleDroppedPaths(paths []string) {
 	droppedMu.Lock()
-	app := droppedTarget
+	app, show := droppedTarget, droppedShow
 	if app == nil {
 		droppedPaths = append(droppedPaths, paths...)
 	}
@@ -28,15 +29,16 @@ func HandleDroppedPaths(paths []string) {
 	for _, path := range paths {
 		if info, err := os.Stat(path); err == nil && info.IsDir() {
 			log.Printf("dropped folder: %s", path)
+			show()
 			app.Post(func() { feature.OpenNewSession(app, state.NewSessionSeed{Repo: path}) })
 			return
 		}
 	}
 }
 
-func DeliverDrops(app *state.App) {
+func DeliverDrops(app *state.App, show func()) {
 	droppedMu.Lock()
-	droppedTarget = app
+	droppedTarget, droppedShow = app, show
 	paths := droppedPaths
 	droppedPaths = nil
 	droppedMu.Unlock()

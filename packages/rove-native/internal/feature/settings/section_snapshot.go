@@ -11,6 +11,7 @@ import (
 
 	"rove-native/internal/desktop"
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -59,11 +60,11 @@ func snapshotGroup(app *state.App) {
 						s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 					)
 				}, func() {
-					settingButton(app, "snapshot-open:"+id, tr("desktop.snapshotOpenSettings"), false, nil, func() {
+					kit.Button(app, kit.ButtonProps{Key: "snapshot-open:" + id, Label: tr("desktop.snapshotOpenSettings"), OnClick: func() {
 						if err := permissionflow.OpenSettings(p); err != nil {
 							log.Printf("open privacy settings: %v", err)
 						}
-					})
+					}})
 				})
 			})
 		}
@@ -78,8 +79,13 @@ func snapshotGroup(app *state.App) {
 			rows = append(rows,
 				func() {
 					settingRow(app, "snapshot.modifier", tr("desktop.snapshotModifier"), tr("desktop.snapshotModifierNote"), func() {
-						segmented(app, "snapshot.modifier", modifier, func() []string { return desktop.SnapshotModifiers },
-							func(v string) string { return snapshotKeyNames[v] })
+						ui.Dynamic(func() {
+							picks := make([]kit.Pick, len(desktop.SnapshotModifiers))
+							for i, v := range desktop.SnapshotModifiers {
+								picks[i] = kit.Pick{Value: v, Label: kit.Fixed(snapshotKeyNames[v])}
+							}
+							kit.Segmented(app, "snapshot.modifier", modifier.Get(), picks, modifier.Set)
+						})
 					})
 				},
 				toggle("snapshot.includeText", "desktop.snapshotIncludeText", tr("desktop.snapshotIncludeTextNote"), includeText),

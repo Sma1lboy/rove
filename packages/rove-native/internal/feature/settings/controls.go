@@ -318,45 +318,41 @@ func (m *model) selectRow(app *state.App, id, labelKey, hintKey, prefKey, fallba
 			ui.SelectNamed(sel, options, labelOf).Key("setting-select:" + id).Label(tr(labelKey)).Style(selectStyle(app))
 			return
 		}
-		segmented(app, id, sel, options, labelOf)
-	})
-}
-
-func segmented(app *state.App, id string, sel *ui.Signal[string], options func() []string, labelOf func(string) string) {
-	ui.Dynamic(func() {
-		choices := options()
-		ui.Row().Style(
-			s.Background(func() s.Color { return app.Palette.Get().Inset }),
-			s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
-			s.Radius(8), s.Padding(2), s.Gap(2), s.Align(s.Center),
-		).Children(func() {
-			for _, choice := range choices {
-				value := choice
-				active := func() bool { return sel.Get() == value }
-				ui.Row().Style(
-					s.Height(24), s.Padding(0, 10), s.Radius(6), s.Align(s.Center), s.Justify(s.Center),
-					s.Cursor(s.CursorPointer),
-					s.Background(func() s.Color {
-						p := app.Palette.Get()
-						if active() {
-							return p.Paper
-						}
-						return s.Transparent
-					}),
-				).OnClick(func() { sel.Set(value) }).
-					Key("setting-choice:" + id + ":" + value).Role(ui.RoleButton).Label(labelOf(value)).Children(func() {
-					ui.Text(func() string { return labelOf(value) }).Style(
-						s.FontSize(typeScale(app).Meta), s.SingleLine(true),
-						s.TextColor(func() s.Color {
+		ui.Dynamic(func() {
+			choices := options()
+			ui.Row().Style(
+				s.Background(func() s.Color { return app.Palette.Get().Inset }),
+				s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
+				s.Radius(8), s.Padding(2), s.Gap(2), s.Align(s.Center),
+			).Children(func() {
+				for _, choice := range choices {
+					value := choice
+					active := func() bool { return sel.Get() == value }
+					ui.Row().Style(
+						s.Height(24), s.Padding(0, 10), s.Radius(6), s.Align(s.Center), s.Justify(s.Center),
+						s.Cursor(s.CursorPointer),
+						s.Background(func() s.Color {
 							p := app.Palette.Get()
 							if active() {
-								return p.Ink
+								return p.Paper
 							}
-							return p.Muted
+							return s.Transparent
 						}),
-					)
-				})
-			}
+					).OnClick(func() { sel.Set(value) }).
+						Key("setting-choice:" + id + ":" + value).Role(ui.RoleButton).Label(labelOf(value)).Children(func() {
+						ui.Text(func() string { return labelOf(value) }).Style(
+							s.FontSize(typeScale(app).Meta), s.SingleLine(true),
+							s.TextColor(func() s.Color {
+								p := app.Palette.Get()
+								if active() {
+									return p.Ink
+								}
+								return p.Muted
+							}),
+						)
+					})
+				}
+			})
 		})
 	})
 }

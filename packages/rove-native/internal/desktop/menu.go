@@ -34,6 +34,9 @@ func InstallMenu(host MenuHost) {
 }
 
 func bound(id string) bool {
+	if menuHost.Reg == nil {
+		return false
+	}
 	for _, command := range menuHost.Reg.Commands() {
 		if slices.Contains(command.Bindings, id) {
 			return true
@@ -43,7 +46,14 @@ func bound(id string) bool {
 }
 
 func runBinding(id string) func(*mygo.MenuItem, *mygo.Window) {
-	return func(*mygo.MenuItem, *mygo.Window) {
+	return func(_ *mygo.MenuItem, focused *mygo.Window) {
+		if isComputerWindow(focused) {
+			return
+		}
+		if w := menuHost.Window(); w == nil || !w.IsVisible() {
+			menuHost.Show()
+			return
+		}
 		menuHost.Show()
 		app, reg := menuHost.App, menuHost.Reg
 		app.Post(func() { keys.RunBinding(app, reg, id) })
@@ -59,7 +69,7 @@ func command(label, id string) *mygo.MenuItem {
 		return nil
 	}
 	item := &mygo.MenuItem{Label: label, Click: runBinding(id)}
-	if store := keys.For(menuHost.App); store != nil {
+	if store := keys.For(menuHost.App); menuHost.App != nil && store != nil {
 		if snap := store.Snapshot(); snap != nil {
 			if row := snap.ByID[id]; len(row.Keys) > 0 {
 				item.Accelerator = accelerator(row.Keys[0])
@@ -98,10 +108,22 @@ func openExternal(raw string) {
 func buildMenu() {
 	h := menuHost
 	zoom := func(label, accel string, step int) *mygo.MenuItem {
-		return &mygo.MenuItem{Label: label, Accelerator: accel, Click: clicked(func() { h.Zoom(step) })}
+		return &mygo.MenuItem{Label: label, Accelerator: accel, Click: func(_ *mygo.MenuItem, focused *mygo.Window) {
+			if !isComputerWindow(focused) && h.Zoom != nil {
+				h.Zoom(step)
+			}
+		}}
 	}
+	zoomIn := zoom("Zoom In", "Command+Plus", 1)
+	zoomIn.Role = mygo.RoleZoomIn
 	reload := func(label, accel string) *mygo.MenuItem {
-		return &mygo.MenuItem{Label: label, Accelerator: accel, Click: clicked(func() { h.App.Client.Reconnect() })}
+		return &mygo.MenuItem{Label: label, Accelerator: accel, Click: func(_ *mygo.MenuItem, focused *mygo.Window) {
+			if isComputerWindow(focused) {
+				focused.Page().Reload()
+			} else if h.App != nil {
+				h.App.Client.Reconnect()
+			}
+		}}
 	}
 	closeWindow := role("Close Window", mygo.RoleClose)
 	closeWindow.Accelerator = "Command+Shift+W"
@@ -153,7 +175,7 @@ func buildMenu() {
 			reload("Force Reload", "Shift+CmdOrCtrl+R"),
 			mygo.Separator(),
 			zoom("Actual Size", "Command+0", 0),
-			zoom("Zoom In", "Command+Plus", 1),
+			zoomIn,
 			zoom("Zoom Out", "Command+-", -1),
 			mygo.Separator(),
 			role("Toggle Full Screen", mygo.RoleToggleFullScreen),

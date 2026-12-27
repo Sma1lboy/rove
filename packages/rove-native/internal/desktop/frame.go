@@ -18,13 +18,17 @@ const (
 	zoomFile         = "zoom-level.txt"
 )
 
-var zoomLevel *ui.Signal[int]
+var (
+	zoomLevel    *ui.Signal[int]
+	frameContext *ui.Context
+)
 
 func Frame(app *state.App, view func()) func() {
 	zoomLevel = ui.NewSignal(loadZoom())
 	return func() {
 		view()
 		c := ui.Current()
+		frameContext = c
 		ui.Watch(func() int { return zoomLevel.Get() }, func(level, _ int) {
 			c.SetZoom(float32(math.Pow(1.2, float64(level)*0.5)))
 		})

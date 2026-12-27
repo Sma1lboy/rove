@@ -1,7 +1,6 @@
 package desktop
 
 import (
-	"context"
 	"errors"
 	"log"
 	"net/url"
@@ -11,7 +10,8 @@ import (
 
 	"github.com/egoist/mygo"
 
-	"rove-native/internal/bridge"
+	"rove-native/internal/kit"
+	"rove-native/internal/state"
 )
 
 type Computer struct {
@@ -24,39 +24,37 @@ type Computer struct {
 var computers struct {
 	sync.Mutex
 	list   []Computer
-	client *bridge.Client
+	app    *state.App
 	window *mygo.Window
-	origin string
+	shown  string
 }
 
-func WatchComputers(client *bridge.Client) {
+func WatchComputers(app *state.App) {
 	computers.Lock()
-	computers.client = client
+	computers.app = app
 	computers.Unlock()
-	client.OnOpen(refreshComputers)
+	app.Client.OnOpen(refreshComputers)
 }
 
 func refreshComputers() {
 	computers.Lock()
-	client := computers.client
+	app := computers.app
 	computers.Unlock()
-	if client == nil {
+	if app == nil {
 		return
 	}
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-		defer cancel()
-		var reply struct {
-			Computers []Computer `json:"computers"`
-		}
-		if err := client.Request(ctx, "computers.list", nil, &reply); err != nil {
+	type reply struct {
+		Computers []Computer `json:"computers"`
+	}
+	kit.Go(app, 15*time.Second, "computers.list", nil, func(out reply, err error) {
+		if err != nil {
 			log.Printf("computers.list: %v", err)
 			return
 		}
 		computers.Lock()
-		computers.list = reply.Computers
+		computers.list = out.Computers
 		computers.Unlock()
-	}()
+	})
 }
 
 func SavedComputers() []Computer {
@@ -76,6 +74,12 @@ func OpenComputer(raw string) error {
 	return nil
 }
 
+func isComputerWindow(w *mygo.Window) bool {
+	computers.Lock()
+	defer computers.Unlock()
+	return w != nil && w == computers.window
+}
+
 func OpenURL(raw string) error {
 	target, err := url.Parse(strings.TrimSpace(raw))
 	if err != nil || (target.Scheme != "https" && target.Scheme != "http" && target.Scheme != "mailto") {
@@ -87,17 +91,17 @@ func OpenURL(raw string) error {
 func showComputer(target *url.URL) {
 	origin := target.Scheme + "://" + target.Host
 	computers.Lock()
-	win, previous := computers.window, computers.origin
+	win, previous := computers.window, computers.shown
 	computers.Unlock()
-	if win != nil && previous != origin {
-		win.Destroy()
-		win = nil
-	}
 	if win != nil {
-		win.Page().LoadURL(target.String())
-		win.Show()
-		win.Focus()
-		return
+		if previous == target.String() {
+			win.Show()
+			if !NoFocus() {
+				win.Focus()
+			}
+			return
+		}
+		win.Destroy()
 	}
 	win = mygo.NewWindow(mygo.WindowOptions{
 		Title:        AppName,
@@ -130,6 +134,6 @@ func showComputer(target *url.URL) {
 		computers.Unlock()
 	})
 	computers.Lock()
-	computers.window, computers.origin = win, origin
+	computers.window, computers.shown = win, target.String()
 	computers.Unlock()
 }

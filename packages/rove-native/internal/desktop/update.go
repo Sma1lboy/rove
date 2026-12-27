@@ -8,7 +8,7 @@ import (
 	"net/http"
 	"runtime"
 	"strings"
-	"sync/atomic"
+	"sync"
 	"time"
 
 	"github.com/egoist/mygo"
@@ -25,7 +25,7 @@ const (
 
 var builtAt string
 
-var updateAsking atomic.Bool
+var updateAsking sync.Mutex
 
 type releaseAsset struct {
 	Name    string    `json:"name"`
@@ -77,10 +77,12 @@ func findUpdate() (*releaseAsset, error) {
 }
 
 func CheckForUpdate(parent *mygo.Window, asked bool) {
-	if !updateAsking.CompareAndSwap(false, true) {
+	if asked {
+		updateAsking.Lock()
+	} else if !updateAsking.TryLock() {
 		return
 	}
-	defer updateAsking.Store(false)
+	defer updateAsking.Unlock()
 	say := func(message, detail string, buttons ...string) int {
 		return Alert(mygo.MessageOptions{Parent: parent, Message: message, Detail: detail, Buttons: buttons, CancelButton: len(buttons) - 1})
 	}

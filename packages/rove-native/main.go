@@ -38,7 +38,10 @@ func main() {
 	mygo.App.OnWindowAllClosed(func() {})
 	mygo.App.OnOpenFiles(desktop.HandleDroppedPaths)
 	mygo.App.OnQuit(shutDown)
-	mygo.App.WhenReady(func() { go boot() })
+	mygo.App.WhenReady(func() {
+		installBootMenu()
+		go boot()
+	})
 	if err := mygo.App.Run(); err != nil {
 		log.Fatal(err)
 	}

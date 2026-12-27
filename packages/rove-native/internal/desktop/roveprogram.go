@@ -15,13 +15,13 @@ const roveBinFile = "rove-binary.txt"
 
 func FindRove() (string, error) {
 	saved := strings.TrimSpace(readUserFile(roveBinFile))
-	bin, err := bridge.FindRove(func(key string) string {
-		if key == "ROVE_DESKTOP_BIN" && os.Getenv(key) == "" {
-			return saved
+	if os.Getenv("ROVE_NATIVE_BIN") == "" {
+		if info, err := os.Stat(saved); err == nil && !info.IsDir() && info.Mode().Perm()&0o111 != 0 {
+			return saved, nil
 		}
-		return os.Getenv(key)
-	})
-	if err == nil && os.Getenv("ROVE_NATIVE_BIN") == "" && bin != saved {
+	}
+	bin, err := bridge.FindRove(os.Getenv)
+	if err == nil && bin != os.Getenv("ROVE_NATIVE_BIN") && bin != os.Getenv("ROVE_DESKTOP_BIN") {
 		_ = writeUserFile(roveBinFile, bin+"\n")
 	}
 	return bin, err

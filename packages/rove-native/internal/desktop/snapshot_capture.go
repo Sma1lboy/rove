@@ -21,6 +21,7 @@ import (
 
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -127,7 +128,7 @@ func takeSnapshot(w snapshotWindow) {
 		if !permissionflow.Allowed(permissionflow.ScreenRecording) {
 			key = "desktop.snapshotFailedScreen"
 		}
-		notifySnapshot(i18n.Peek(key))
+		toastSnapshot("error", i18n.Peek(key))
 		return
 	}
 	notes := w.notes(time.Now())
@@ -135,24 +136,24 @@ func takeSnapshot(w snapshotWindow) {
 	app := snapshotTarget.app
 	app.Post(func() {
 		taskID, composer := app.Selected.Peek(), snapshotTarget.composer
-		if taskID == "" || composer.AddAttachmentForTab == nil {
+		if taskID == "" || !composerShows(taskID) {
 			copySnapshot(w.App, image, notes)
 			return
 		}
 		tabID := app.BootTab(taskID)
 		snapshotTarget.show()
-		go attachSnapshot(app, composer, taskID, tabID, "snapshot-"+w.stem(), image, notes)
+		go attachSnapshot(app, composer, taskID, tabID, w.App, "snapshot-"+w.stem(), image, notes)
 	})
 }
 
-func attachSnapshot(app *state.App, composer feature.ComposerHandle, taskID, tabID, stem string, image []byte, notes string) {
+func attachSnapshot(app *state.App, composer feature.ComposerHandle, taskID, tabID, appName, stem string, image []byte, notes string) {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
 	put := func(name, mime string, data []byte) bool {
 		path, kind, err := app.Client.PutAttachment(ctx, taskID, name, mime, data)
 		if err != nil {
 			log.Printf("snapshot attach: %v", err)
-			app.Post(func() { copySnapshot(stem, image, notes) })
+			app.Post(func() { copySnapshot(appName, image, notes) })
 			return false
 		}
 		app.Post(func() {
@@ -165,6 +166,11 @@ func attachSnapshot(app *state.App, composer feature.ComposerHandle, taskID, tab
 	}
 }
 
+func composerShows(taskID string) bool {
+	h := snapshotTarget.composer
+	return h.AddAttachmentForTab != nil && h.TaskID != nil && h.TaskID() == taskID
+}
+
 func copySnapshot(appName string, image []byte, notes string) {
 	reps := []transfer.Representation{transfer.Bytes(transfer.PNG, image)}
 	if notes != "" {
@@ -175,17 +181,10 @@ func copySnapshot(appName string, image []byte, notes string) {
 		return
 	}
 	snapshotTarget.show()
-	notifySnapshot(strings.ReplaceAll(i18n.Peek("desktop.snapshotCopied"), "{app}", appName))
+	toastSnapshot("", strings.ReplaceAll(i18n.Peek("desktop.snapshotCopied"), "{app}", appName))
 }
 
-func notifySnapshot(body string) {
-	if NoFocus() {
-		log.Printf("notification (not shown, no-focus): %s", body)
-		return
-	}
-	go func() {
-		if err := mygo.NewNotification(mygo.NotificationOptions{Title: AppName, Body: body}).Show(); err != nil {
-			log.Printf("snapshot notification: %v", err)
-		}
-	}()
+func toastSnapshot(kind, message string) {
+	app := snapshotTarget.app
+	app.Post(func() { kit.Toast(frameContext, kind, message) })
 }

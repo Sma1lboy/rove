@@ -55,6 +55,17 @@ func browserURL(raw string) string {
 	return u.String()
 }
 
+func menuHost() desktop.MenuHost {
+	return desktop.MenuHost{
+		Window:      currentWindow,
+		Show:        showWindow,
+		Zoom:        desktop.Zoom,
+		CheckUpdate: func() { go desktop.CheckForUpdate(currentWindow(), true) },
+	}
+}
+
+func installBootMenu() { desktop.InstallMenu(menuHost()) }
+
 func openApp(started bridge.Boot) {
 	log.Printf("bridge up on %s", browserURL(started.Config.URL))
 	mygo.RunOnMain(func() {
@@ -80,19 +91,13 @@ func openApp(started bridge.Boot) {
 		running.window, running.app, running.stop = win, app, started.Stop
 		running.Unlock()
 		desktop.SetActiveWindow(win)
-		desktop.InstallMenu(desktop.MenuHost{
-			App:         app,
-			Reg:         reg,
-			BrowserURL:  browserURL(started.Config.URL),
-			Window:      currentWindow,
-			Show:        showWindow,
-			Zoom:        desktop.Zoom,
-			CheckUpdate: func() { go desktop.CheckForUpdate(currentWindow(), true) },
-		})
+		host := menuHost()
+		host.App, host.Reg, host.BrowserURL = app, reg, browserURL(started.Config.URL)
+		desktop.InstallMenu(host)
 		hideOnClose(win)
 		win.OnFileDrop(func(e *mygo.FileDropEvent) { desktop.HandleDroppedPaths(e.Paths) })
-		desktop.DeliverDrops(app)
-		desktop.WatchComputers(app.Client)
+		desktop.DeliverDrops(app, showWindow)
+		desktop.WatchComputers(app)
 		desktop.StartSnapshot(app, showWindow)
 		desktop.WatchUpdates(currentWindow)
 	})
