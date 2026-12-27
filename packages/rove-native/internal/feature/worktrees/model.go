@@ -13,19 +13,20 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
 type Row struct {
-	Path           string `json:"path"`
-	Branch         string `json:"branch"`
-	Dirty          *bool  `json:"dirty"`
-	RoveManaged    bool   `json:"roveManaged"`
-	CreatedAtMs    int64  `json:"createdAtMs"`
-	BranchOnRemote *bool  `json:"branchOnRemote"`
-	Verdict        string `json:"verdict"`
-	VerdictReason  string `json:"verdictReason"`
-	TaskID         string `json:"taskId"`
+	Path           string  `json:"path"`
+	Branch         string  `json:"branch"`
+	Dirty          *bool   `json:"dirty"`
+	RoveManaged    bool    `json:"roveManaged"`
+	CreatedAtMs    float64 `json:"createdAtMs"`
+	BranchOnRemote *bool   `json:"branchOnRemote"`
+	Verdict        string  `json:"verdict"`
+	VerdictReason  string  `json:"verdictReason"`
+	TaskID         string  `json:"taskId"`
 }
 
 type Project struct {
@@ -105,13 +106,6 @@ func modelFor(app *state.App) *Model {
 	return m
 }
 
-func errorText(err error) string {
-	if err == nil {
-		return ""
-	}
-	return err.Error()
-}
-
 func fill(text string, kv ...string) string {
 	pairs := make([]string, 0, len(kv))
 	for i := 0; i+1 < len(kv); i += 2 {
@@ -128,17 +122,6 @@ func joinFiles(files []string) string {
 		return strings.Join(files[:10], ", ") + " (+" + strconv.Itoa(len(files)-10) + " more)"
 	}
 	return strings.Join(files, ", ")
-}
-
-func (m *Model) toast(msg string, isError bool) {
-	if msg == "" || m.ctx == nil {
-		return
-	}
-	toast := ui.Toast{ID: "worktrees", Title: msg}
-	if isError {
-		toast.Type = "error"
-	}
-	m.ctx.AddToast(toast)
 }
 
 func (m *Model) flatten() []Row {
@@ -182,7 +165,7 @@ func (m *Model) reload(app *state.App) {
 		} else {
 			m.post(func() {
 				m.loading.Set(false)
-				m.loadErr.Set(errorText(localErr))
+				m.loadErr.Set(kit.ErrorText(localErr))
 			})
 		}
 		var full struct {
@@ -198,7 +181,7 @@ func (m *Model) reload(app *state.App) {
 				m.loaded = true
 			} else if localErr != nil {
 				m.loading.Set(false)
-				m.loadErr.Set(errorText(fullErr))
+				m.loadErr.Set(kit.ErrorText(fullErr))
 			}
 		})
 	}()
@@ -299,7 +282,7 @@ func (m *Model) legacyCleanup(app *state.App, tasks []legacyTask) {
 		m.post(func() {
 			m.busy.Set(false)
 			if err != nil {
-				m.toast(fill(i18n.Peek("worktrees.legacy.failed"), "message", errorText(err)), true)
+				kit.Toast(m.ctx, "error", fill(i18n.Peek("worktrees.legacy.failed"), "message", kit.ErrorText(err)))
 				return
 			}
 			m.legacy.Set(nil)
@@ -340,7 +323,7 @@ func (m *Model) requestDelete(row Row) {
 }
 
 func dirtyReason(err error) string {
-	msg := errorText(err)
+	msg := kit.ErrorText(err)
 	at := strings.Index(msg, "DIRTY_WORKTREE")
 	if at < 0 {
 		return ""
@@ -385,13 +368,13 @@ func (m *Model) remove(app *state.App, row Row, force bool) {
 				}
 				m.confirm.Set(confirmState{})
 				m.confirmOn.Set(false)
-				m.toast(fill(i18n.Peek("worktrees.delete.failed"), "error", errorText(err)), true)
+				kit.Toast(m.ctx, "error", fill(i18n.Peek("worktrees.delete.failed"), "error", kit.ErrorText(err)))
 				return
 			}
 			m.confirm.Set(confirmState{})
 			m.confirmOn.Set(false)
 			if reply.Residue != nil {
-				m.toast(fill(i18n.Peek("worktrees.delete.residue"), "path", reply.Residue.Path, "reason", reply.Residue.Reason), true)
+				kit.Toast(m.ctx, "error", fill(i18n.Peek("worktrees.delete.residue"), "path", reply.Residue.Path, "reason", reply.Residue.Reason))
 			}
 			m.reload(app)
 		})

@@ -101,7 +101,7 @@ func issuesBody(app *state.App, m *IssuesModel) {
 	}
 	if len(items) == 0 {
 		if m.Mine.Get() {
-			kit.Empty(app, kit.EmptyProps{Message: i18nT("issues.noneMine"), Key: "issues-show-all", Action: i18nT("issues.showAll"), Retry: m.ToggleMine})
+			kit.Empty(app, kit.EmptyProps{Message: i18nT("issues.noneMine"), Key: "issues-show-all", RetryLabel: func() string { return i18nP("issues.showAll") }, Retry: m.ToggleMine})
 		} else {
 			kit.Empty(app, kit.EmptyProps{Message: i18nT("issues.empty")})
 		}

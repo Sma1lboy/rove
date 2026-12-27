@@ -15,7 +15,9 @@ type EmptyProps struct {
 	Error   string
 	Retry   func()
 	Key     string // of the retry button
-	Action  string // its label, when not "retry"
+
+	Live       func() string // Message, when it changes
+	RetryLabel func() string // "Retry" when nil
 }
 
 func Empty(app *state.App, p EmptyProps) ui.Element {
@@ -23,7 +25,11 @@ func Empty(app *state.App, p EmptyProps) ui.Element {
 	return ui.Column().Style(
 		s.Grow(1), s.Width(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Gap(10), s.Padding(40),
 	).Children(func() {
-		ui.Text(p.Message).Style(s.FontSize(sz.Body), s.Wrap(true), s.TextColor(func() s.Color { return app.Palette.Get().Muted }))
+		message := p.Live
+		if message == nil {
+			message = Fixed(p.Message)
+		}
+		ui.Text(message).Selectable().Style(s.FontSize(sz.Body), s.Wrap(true), s.TextColor(func() s.Color { return app.Palette.Get().Muted }))
 		if p.Error != "" {
 			ui.Text(p.Error).Style(
 				s.FontSize(sz.Meta), s.MaxWidth(480), s.Wrap(true), s.TextAlign(s.Center),
@@ -31,12 +37,11 @@ func Empty(app *state.App, p EmptyProps) ui.Element {
 			)
 		}
 		if p.Retry != nil {
-			Button(app, ButtonProps{Key: p.Key, Label: func() string {
-				if p.Action != "" {
-					return p.Action
-				}
-				return i18n.T("kit.retry")
-			}, OnClick: p.Retry})
+			label := p.RetryLabel
+			if label == nil {
+				label = func() string { return i18n.T("kit.retry") }
+			}
+			Button(app, ButtonProps{Key: p.Key, Label: label, OnClick: p.Retry})
 		}
 	})
 }

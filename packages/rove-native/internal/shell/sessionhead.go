@@ -432,7 +432,7 @@ func sessionHeader(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.Titl
 			if _, ok := reg.Page("workspace"); ok {
 				wksp.HeaderActions(app, reg)
 			}
-			panelButtonsFor(app, panels, bot)
+			panelButtonsFor(app, reg, panels, bot)
 		})
 	})
 }
@@ -442,5 +442,5 @@ func SessionHeaderRow(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.T
 }
 
 func PanelButtons(app *state.App, reg *feature.Registry, bot bool) {
-	panelButtonsFor(app, reg.Panels(), bot)
+	panelButtonsFor(app, reg, reg.Panels(), bot)
 }

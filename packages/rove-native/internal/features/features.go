@@ -1,6 +1,7 @@
 package features
 
 import (
+	"rove-native/internal/desktop"
 	"rove-native/internal/feature"
 	"rove-native/internal/feature/artifacts"
 	"rove-native/internal/feature/bots"
@@ -8,10 +9,13 @@ import (
 	"rove-native/internal/feature/chat"
 	"rove-native/internal/feature/composer"
 	"rove-native/internal/feature/connectors"
+	"rove-native/internal/feature/contextview"
+	"rove-native/internal/feature/continuechat"
 	"rove-native/internal/feature/docs"
 	"rove-native/internal/feature/files"
 	"rove-native/internal/feature/inbox"
 	"rove-native/internal/feature/kanban"
+	"rove-native/internal/feature/mods"
 	"rove-native/internal/feature/newsession"
 	"rove-native/internal/feature/routines"
 	"rove-native/internal/feature/sessions"
@@ -32,6 +36,9 @@ import (
 
 func New() *feature.Registry {
 	r := &feature.Registry{}
+	handoff := func(app *state.App, taskID, tabID string) {
+		continuechat.OpenHandoff(app, taskID, tabID, func(id string) { workspace.SelectTab(app, r, taskID, id) })
+	}
 	workspace.Register(r, workspace.Hooks{
 		TerminalView:      terminal.ViewLeaf,
 		TerminalFocus:     terminal.FocusLeaf,
@@ -41,15 +48,18 @@ func New() *feature.Registry {
 		TerminalFocusHook: terminal.SetFocusHandler,
 		TerminalQuote: func(app *state.App) {
 			terminal.SetQuoteHandler(app, func(taskID, tabID, text string) { chat.AppendTerminalQuote(app, taskID, tabID, text) })
+			terminal.SetHandoffHandler(app, func(taskID, tabID string) { handoff(app, taskID, tabID) })
 		},
-		TerminalReattach: terminal.ReattachLeaf,
-		PanelButtons:     shell.PanelButtons,
-		ChatView:         chat.Embedded,
-		ChatComposer:     chat.Composer,
-		ChatFocus:        func(app *state.App, taskID, tabID string) { chat.Focus(app, r, taskID, tabID) },
-		WelcomeView:      chat.Welcome,
-		InitialTab:       func(app *state.App, taskID string) string { return app.BootTab(taskID) },
-		TabSelected:      func(app *state.App, taskID, tabID string) { app.SetBootTab(taskID, tabID) },
+		TerminalReattach:  terminal.ReattachLeaf,
+		TerminalResetting: terminal.SetResetting,
+		Handoff:           handoff,
+		PanelButtons:      shell.PanelButtons,
+		ChatView:          chat.Embedded,
+		ChatComposer:      chat.Composer,
+		ChatFocus:         func(app *state.App, taskID, tabID string) { chat.Focus(app, r, taskID, tabID) },
+		WelcomeView:       chat.Welcome,
+		InitialTab:        func(app *state.App, taskID string) string { return app.BootTab(taskID) },
+		TabSelected:       func(app *state.App, taskID, tabID string) { app.SetBootTab(taskID, tabID) },
 	})
 	sessions.SetPaneHooks(
 		func(app *state.App, r *feature.Registry, taskIDs []string) map[string][]sessions.PaneInfo {
@@ -74,6 +84,7 @@ func New() *feature.Registry {
 	bots.Register(r)
 	routines.Register(r)
 	kanban.Register(r)
+	mods.Register(r)
 	usage.Register(r)
 	connectors.Register(r)
 	browser.Register(r)
@@ -81,12 +92,14 @@ func New() *feature.Registry {
 	docs.Register(r)
 	spaces.Register(r)
 	widgets.Register(r)
-	composer.Register(r)
+	composer.Register(r, composer.Hooks{Context: contextview.Chip})
+	contextview.Register(r, contextview.Hooks{EngineTab: workspace.EngineTab})
 	files.Register(r)
 	newsession.Register(r)
 	worktrees.Register(r)
 	update.Register(r)
 	update.RegisterWhatsNew(r)
+	desktop.Register(r)
 	r.SetInitialPage("new-session")
 	toolcard.Register(r)
 	r.AddCommand(feature.Command{
@@ -185,6 +198,9 @@ func New() *feature.Registry {
 }
 
 func jumpNextAttention(app *state.App) {
+	if workspace.JumpPaneAlert(app) {
+		return
+	}
 	payload := app.Payload.Peek()
 	selected := app.Selected.Peek()
 	ids := make([]string, 0, len(app.Tasks.Peek()))
