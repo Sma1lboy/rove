@@ -40,6 +40,8 @@ type Model struct {
 	replyingAt int
 	engaged    bool
 	reveal     string
+	field      *ui.TextAreaElement
+	showField  bool
 
 	mu       sync.Mutex
 	inFlight map[string]bool

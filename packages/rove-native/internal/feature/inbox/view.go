@@ -75,8 +75,19 @@ func (m *Model) dialog() {
 		kit.CloseButton(m.app, "inbox-close", m.hide)
 	})
 	ui.ScrollView().Style(s.Width(s.Fill), s.MinHeight(0), s.Shrink(1)).Children(func() {
-		ui.Column().Key("inbox-body").Style(s.Width(s.Fill), s.Gap(12), s.Padding(2)).Focusable().AutoFocus().Children(func() {
+		body := ui.Column().Key("inbox-body").Style(s.Width(s.Fill), s.Gap(12), s.Padding(2)).Focusable().AutoFocus()
+		body.Children(func() {
 			ui.Dynamic(m.body)
+		})
+		c := ui.Current()
+		ui.AfterFrame(func() {
+			if m.open.Peek() && !c.FocusInOverlay() && body.Valid() {
+				body.Focus()
+			}
+			if m.showField && m.tail.Peek().state != tailUnloaded && m.field != nil && m.field.Valid() {
+				m.showField = false
+				m.field.ScrollIntoView(ui.ScrollIntoViewOptions{})
+			}
 		})
 	})
 }

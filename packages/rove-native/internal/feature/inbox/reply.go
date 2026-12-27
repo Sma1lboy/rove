@@ -264,6 +264,7 @@ func (m *Model) togglePeek(card Card) {
 	if peek.Mode == peekReply {
 		_, at, _ := m.card(card.Key)
 		m.replying, m.replyingAt = &card, at
+		m.showField = true
 	}
 	switch {
 	case peek.Mode == peekMessage:

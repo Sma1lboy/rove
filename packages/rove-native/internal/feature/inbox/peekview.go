@@ -269,6 +269,7 @@ func (m *Model) replyForm(draftKey, busyKey string, focus bool, submit func(stri
 		).Key("inbox-reply:" + draftKey).Label(placeholder)
 		if focus {
 			field.AutoFocus()
+			m.field = field
 		}
 		label := func() string { return i18n.T("inbox.send") }
 		ui.Button("").Key("inbox-send:"+draftKey).Label(label).Tooltip(label).
