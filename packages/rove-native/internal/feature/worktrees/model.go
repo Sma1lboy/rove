@@ -18,15 +18,15 @@ import (
 )
 
 type Row struct {
-	Path           string `json:"path"`
-	Branch         string `json:"branch"`
-	Dirty          *bool  `json:"dirty"`
-	RoveManaged    bool   `json:"roveManaged"`
-	CreatedAtMs    int64  `json:"createdAtMs"`
-	BranchOnRemote *bool  `json:"branchOnRemote"`
-	Verdict        string `json:"verdict"`
-	VerdictReason  string `json:"verdictReason"`
-	TaskID         string `json:"taskId"`
+	Path           string  `json:"path"`
+	Branch         string  `json:"branch"`
+	Dirty          *bool   `json:"dirty"`
+	RoveManaged    bool    `json:"roveManaged"`
+	CreatedAtMs    float64 `json:"createdAtMs"`
+	BranchOnRemote *bool   `json:"branchOnRemote"`
+	Verdict        string  `json:"verdict"`
+	VerdictReason  string  `json:"verdictReason"`
+	TaskID         string  `json:"taskId"`
 }
 
 type Project struct {

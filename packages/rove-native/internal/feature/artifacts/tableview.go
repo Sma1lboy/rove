@@ -704,7 +704,7 @@ func (v *tableView) renderTable(tb *table) {
 					text = text[:600]
 				}
 				cell := ui.Box().Style(
-					s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Overflow(s.Clip),
+					s.Width(s.Fill), s.Height(s.Fill), s.Direction(s.Horizontal), s.Align(s.Center), s.Overflow(s.Clip),
 					s.Justify(func() s.Alignment {
 						if cols.numeric[c] {
 							return s.End
