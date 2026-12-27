@@ -129,6 +129,9 @@ func load() {
 		for name, ds := range brands {
 			parsed[name] = ui.MustParseSVG(brandSVG(ds))
 		}
+		// Chevron in rove-ui draws at stroke 3.
+		heavy := strings.Replace(string(iconSVG("none", "currentColor", paths["chevron-down"])), `stroke-width="2"`, `stroke-width="3"`, 1)
+		parsed["chevron-down-bold"] = ui.MustParseSVG([]byte(heavy))
 	})
 }
 

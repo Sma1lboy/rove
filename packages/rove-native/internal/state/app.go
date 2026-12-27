@@ -431,6 +431,12 @@ func (a *App) Post(fn func()) {
 	post(fn)
 }
 
+// BlankPage is the page shown with nothing selected; AutoBlank says the app
+// opened it by itself.
+func (a *App) BlankPage() string { return a.blankPage }
+
+func (a *App) AutoBlank() bool { return a.autoBlank }
+
 func (a *App) IsOpen() bool {
 	return a.Conn.Peek().Status == Open
 }
@@ -587,16 +593,12 @@ func (a *App) reconcileTasks(prev, rows []bridge.TaskRow) {
 	if a.Page.Peek() == "" {
 		if sel != "" && !nowLive {
 			if len(rows) > 0 && a.blankPage != "" {
-				a.Page.Set(a.blankPage)
 				a.autoBlank = true
+				a.Page.Set(a.blankPage)
 			}
 		} else if sel == "" && len(rows) > 0 && a.blankPage != "" {
+			a.autoBlank = !deleted
 			a.Page.Set(a.blankPage)
-			if deleted {
-				a.autoBlank = false
-			} else {
-				a.autoBlank = true
-			}
 		} else if sel != "" && nowLive {
 			a.autoBlank = false
 		}

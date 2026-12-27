@@ -44,9 +44,9 @@ func brandHead(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar
 	accent := func() s.Color { return app.Palette.Get().Accent }
 	ink := func() s.Color { return app.Palette.Get().Ink }
 	ui.Row().Style(
-		s.Width(s.Fill), s.Height(32), s.Padding(5, 16, 7, 16), s.Gap(8), s.Align(s.Center),
+		s.Width(s.Fill), s.Height(32), s.Padding(6, 16, 6, 16), s.Gap(8), s.Align(s.Center),
 	).DragWindow().Children(func() {
-		ui.Row().Style(s.Gap(func() float32 { return sz.Title() * 0.62 }), s.Align(s.Center), s.MarginTop(-2)).Children(func() {
+		ui.Row().Style(s.Gap(func() float32 { return sz.Title() * 0.62 }), s.Align(s.Center)).Children(func() {
 			ui.Text("[").Style(wordmark(accent))
 			ui.Text("rove").Style(wordmark(ink))
 			ui.Text("]").Style(wordmark(accent))
@@ -72,7 +72,7 @@ func brandHead(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar
 						return p.Muted
 					}),
 				)
-				icons.Icon("chevron-down").Style(
+				icons.Icon("chevron-down-bold").Style(
 					s.Width(10), s.Height(10), s.NoShrink(true),
 					s.TextColor(func() s.Color {
 						p := app.Palette.Get()
@@ -91,7 +91,7 @@ func brandHead(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar
 		if inboxPage {
 			hovered := ui.NewSignal(false)
 			ui.Box().Style(
-				s.Height(24), s.Padding(0, 4), s.Align(s.Center), s.Cursor(s.CursorPointer), s.MarginTop(4),
+				s.Height(24), s.Padding(0, 4), s.Align(s.Center), s.Cursor(s.CursorPointer), s.MarginTop(6),
 			).OnHover(hovered.Set).OnClick(func() { app.Page.Set("inbox") }).
 				Key("rail-inbox").Role(ui.RoleButton).Label(label).Children(func() {
 				ui.Text(label).Style(
@@ -106,7 +106,7 @@ func brandHead(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar
 				)
 			})
 		} else {
-			ui.Box().Style(s.MarginTop(4)).Children(func() {
+			ui.Box().Style(s.MarginTop(6)).Children(func() {
 				ui.Text(label).Style(
 					s.FontSize(sz.Meta), s.FontWeight(s.Medium), s.LineHeight(theme.BodyLineHeight), s.SingleLine(true),
 					s.TextColor(func() s.Color {

@@ -185,13 +185,15 @@ func TrackSurface(app *state.App, surface Surface, el ui.Element) {
 				best = e.surface
 			}
 		}
-		if best == SurfaceNone {
-			best = SurfaceWorkspace
-		}
 		return best
 	}, func(best, _ Surface) {
-		if store := For(app); store != nil {
+		store := For(app)
+		switch {
+		case store == nil:
+		case best != SurfaceNone:
 			store.SetSurface(best)
+		case store.surface.Peek() != SurfaceWorkspace:
+			store.surface.Set(SurfaceWorkspace)
 		}
 	})
 }
