@@ -136,7 +136,7 @@ func routineDetail(app *state.App, m *Model, a Automation) {
 					s.FontSize(kit.Type(app).Body), s.Wrap(true), s.TextColor(app.Palette.Get().Ink),
 				)
 			} else {
-				ui.Text(i18n.T("routines.paused")).Style(s.FontSize(kit.Type(app).Body), s.TextColor(app.Palette.Get().Warning))
+				ui.Text(i18n.T("routines.timingPaused")).Style(s.FontSize(kit.Type(app).Body), s.TextColor(app.Palette.Get().Warning))
 			}
 		})
 	}

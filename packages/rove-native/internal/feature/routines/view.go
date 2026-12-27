@@ -85,6 +85,11 @@ func pageShortcuts(m *Model) {
 	blocked := func() bool {
 		return m.ComposerOpen.Peek() || m.DeleteOpen.Peek() || m.EnginePickOpen.Peek()
 	}
+	ui.Shortcut(0, ui.KeyQ, func() {
+		if !blocked() && !m.app.PaletteOpen.Peek() && !m.app.HelpOpen.Peek() {
+			m.app.Page.Set("")
+		}
+	})
 	ui.Shortcut(0, ui.KeyJ, func() {
 		if blocked() {
 			return

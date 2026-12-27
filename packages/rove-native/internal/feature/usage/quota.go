@@ -83,16 +83,35 @@ func quotaWithRule(app *state.App, m *Model) {
 				})
 			})
 		})
-		// ponytail: a row-aligned grid, not the web's masonry columns; cards of
-		// uneven height leave gaps.
-		ui.Box().Style(
-			s.Width(s.Fill), s.Columns(s.RepeatAutoFill(s.Fr(1).Min(min(56*ch(app), 420)))), s.Gap(16), s.Align(s.Start),
-		).Children(func() {
-			for _, g := range groups {
-				quotaCard(app, m, g, show, masked)
+		split := columnBreak(groups)
+		ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Gap(16), s.Align(s.Start)).Children(func() {
+			for _, column := range [][]GroupView{groups[:split], groups[split:]} {
+				ui.Column().Style(s.Grow(1), s.Basis(0), s.MinWidth(min(56*ch(app), 420)), s.Gap(16)).Children(func() {
+					for _, g := range column {
+						quotaCard(app, m, g, show, masked)
+					}
+				})
 			}
 		})
 	})
+}
+
+// columnBreak is where the second column starts, as CSS columns balance cards
+// that read down one column and then the next.
+func columnBreak(groups []GroupView) int {
+	total := 0
+	for _, g := range groups {
+		total += groupSize(g) + 2
+	}
+	left := 0
+	for i, g := range groups {
+		height := groupSize(g) + 2
+		if i > 0 && 2*left+height > total {
+			return i
+		}
+		left += height
+	}
+	return len(groups)
 }
 
 // cardRows orders the accounts: readable first, then the one in use, then the

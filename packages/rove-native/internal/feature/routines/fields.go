@@ -47,7 +47,7 @@ func chipPill(app *state.App, key string, label func() string, active bool, onCl
 
 func fieldLabel(app *state.App, text string) {
 	ui.Text(text).Style(
-		s.FontSize(kit.Type(app).Meta), s.FontWeight(s.Semibold), s.SingleLine(true),
+		s.FontSize(kit.Type(app).Meta), s.SingleLine(true), s.Margin(0, 0, -4, 0),
 		s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 	)
 }

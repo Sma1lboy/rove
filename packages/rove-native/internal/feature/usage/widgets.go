@@ -135,7 +135,7 @@ func leader(app *state.App, name func(), value func()) {
 		ui.Row().Style(s.MinWidth(0), s.Shrink(1), s.Gap(ch(app))).Children(name)
 		ui.Box().Style(s.Grow(1), s.MinWidth(2*ch(app)), s.Height(10)).Draw(func(p *ui.Painter, r ui.Rect) {
 			color := app.Palette.Peek().LineActive
-			for x := r.X; x+1 <= r.X+r.W; x += 3 {
+			for x := r.X; x+1 <= r.X+r.W; x += 2 {
 				p.Fill(ui.Rect{X: x, Y: r.Y + r.H - 1, W: 1, H: 1}, color, 0)
 			}
 		})

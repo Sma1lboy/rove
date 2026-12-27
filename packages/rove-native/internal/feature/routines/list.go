@@ -95,7 +95,7 @@ func routineRow(app *state.App, m *Model, rep RoutinesReply, a Automation, now t
 	).OnHover(hovered.Set).OnClick(func() { m.Select(a.ID) }).Key("routine-row:" + a.ID).
 		Role(ui.RoleButton).Label(a.Name).Children(func() {
 		last := rep.LastRunStatus[a.ID]
-		timing := i18n.T("routines.paused")
+		timing := i18n.T("routines.timingPaused")
 		if a.Enabled {
 			if a.NextRunAt != "" {
 				timing = whenText(now, a.NextRunAt)
