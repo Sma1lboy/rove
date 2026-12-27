@@ -4,7 +4,7 @@ import {
   MOST_MS,
   changeOf,
   forgetLastWords,
-  isThere,
+  isIn,
   putBack,
 } from "../../src/editor/drafts/last-words.ts"
 import { keepOnLeaving } from "../../src/editor/drafts/leaving.ts"
@@ -84,9 +84,9 @@ test("words are put back only over the very same file", async () => {
   expect(putBack({ ...last, chars: last.chars + 1 }, disk())).toBeUndefined()
   expect(putBack(last, { ...disk(), encoding: "gb18030" })).toBeUndefined()
   expect(putBack(last, { ...disk(), readOnly: "large" as never })).toBeUndefined()
-  expect(isThere(last, disk(`${LONG}late`, "r2"))).toBe(true)
-  expect(isThere(last, disk(`${LONG}lame`, "r2"))).toBe(false)
-  expect(isThere(last, disk(`${LONG}late!`, "r2"))).toBe(false)
+  expect(isIn(last, `${LONG}late`)).toBe(true)
+  expect(isIn(last, `${LONG}lame`)).toBe(false)
+  expect(isIn(last, `${LONG}late!`)).toBe(false)
 })
 
 test("words typed right before the page is cut off come back, and are let go once stored", async () => {
@@ -145,6 +145,42 @@ test("words a later stored draft already holds are let go without a word", async
   expect(records(local)).toEqual([])
   const two = await next()
   expect([two.text === `${LONG}late`, two.missed]).toEqual([true, []])
+})
+
+test("words the stored draft already holds are not told about when the file moved on", async () => {
+  const { page, type, next, local, texts, hold, letGo } = computer()
+  const one = page()
+  hold()
+  type(one, `${LONG}late`)
+  one.flush()
+  await turn()
+  one.leaving(true)
+  one.flush()
+  expect(records(local)).toHaveLength(1)
+  const [name = ""] = records(local)
+  const record = local.getItem(name) as string
+  letGo()
+  await turn()
+  expect(texts()).toHaveLength(1)
+  local.setItem(name, record)
+  const seen = await next(disk(`theirs ${LONG}`, "r2"))
+  expect([seen.text === `${LONG}late`, seen.missed]).toEqual([true, []])
+})
+
+test("signed out, a page that leaves keeps no words", () => {
+  const { page, type, local } = computer()
+  const one = page()
+  const target = new EventTarget()
+  keepOnLeaving(
+    one,
+    () => {},
+    target,
+    () => false,
+    () => true,
+  )
+  type(one, `${LONG}late`)
+  target.dispatchEvent(new Event("pagehide"))
+  expect(records(local)).toEqual([])
 })
 
 test("two windows on one file: neither's words go into the other's text, and none are dropped", async () => {

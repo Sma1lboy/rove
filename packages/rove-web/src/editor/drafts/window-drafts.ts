@@ -1,3 +1,4 @@
+import { signedOut } from "../../unsent/pages.ts"
 import { type Drafts, type Earlier, textDrafts } from "../text-drafts.ts"
 import { type DraftStorage, PREFIX, dropDone, reach, readSlot } from "./draft-slots.ts"
 import { keepOnLeaving } from "./leaving.ts"
@@ -47,7 +48,7 @@ function browserDrafts(): Drafts {
     browserLongDrafts(),
   )
   if (typeof addEventListener === "function" && typeof document !== "undefined")
-    keepOnLeaving(drafts, claim, globalThis, () => document.visibilityState === "hidden")
+    keepOnLeaving(drafts, claim, globalThis, () => document.visibilityState === "hidden", signedOut)
   return drafts
 }
 

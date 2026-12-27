@@ -17,7 +17,7 @@ import {
   setDone,
   slotsIn,
 } from "./drafts/draft-slots.ts"
-import { type LastWords, MOST_MS, isThere, lastWords, putBack } from "./drafts/last-words.ts"
+import { type LastWords, MOST_MS, isIn, lastWords, putBack } from "./drafts/last-words.ts"
 import { type LongDrafts, PATIENCE_MS } from "./drafts/long-drafts.ts"
 import { smallRoom } from "./drafts/small-room.ts"
 import { sentMark } from "./sent-text.ts"
@@ -237,8 +237,8 @@ export function textDrafts(
     let next: (LastWords & { readonly text?: string }) | undefined
     for (const last of unsure.has(key) ? [] : lasts.of(key)) {
       const text = putBack(last, disk)
-      const same = text !== undefined && text === from?.text
-      if (same || isThere(last, disk) || (read(last.slot)?.at ?? -1) >= last.at) {
+      const known = [disk.readOnly ? "" : disk.text, from?.text ?? ""]
+      if (known.some((one) => isIn(last, one)) || (read(last.slot)?.at ?? -1) >= last.at) {
         lasts.drop(last.slot)
         continue
       }

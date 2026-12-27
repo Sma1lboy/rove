@@ -5,13 +5,14 @@ export function keepOnLeaving(
   claim: (left?: boolean) => void,
   page: Pick<EventTarget, "addEventListener">,
   isHidden: () => boolean,
+  isSignedOut = () => false,
 ): void {
   page.addEventListener("pageshow", () => {
     drafts.leaving(false)
     claim()
   })
   page.addEventListener("pagehide", () => {
-    drafts.leaving(true)
+    drafts.leaving(!isSignedOut())
     drafts.flush(true)
     claim(true)
   })

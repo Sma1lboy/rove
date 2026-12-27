@@ -1,6 +1,5 @@
 import type { DiskText } from "rove-bridge/protocol"
 import { type Computer, currentComputer } from "../../machines/computers.ts"
-import { signedOut } from "../../unsent/pages.ts"
 import { type Draft, type DraftStorage, PREFIX, type Slot, namesOf, reach } from "./draft-slots.ts"
 
 const LAST = "rove.web.textLast "
@@ -72,8 +71,8 @@ export function putBack(last: LastWords, disk: DiskText): string | undefined {
   return matches(text, last) ? text : undefined
 }
 
-export const isThere = (last: LastWords, disk: DiskText): boolean =>
-  !disk.readOnly && disk.text.startsWith(last.words, last.from) && matches(disk.text, last)
+export const isIn = (last: LastWords, text: string): boolean =>
+  text.startsWith(last.words, last.from) && matches(text, last)
 
 const namesIn = (storage: DraftStorage | null): string[] => {
   try {
@@ -121,7 +120,7 @@ export function lastWords(storage: DraftStorage | null) {
         .sort((a, b) => b.at - a.at),
     keep({ slot, at }: Slot, over: readonly Slot[], draft: Draft, disk: string | undefined, mostMs: number): boolean {
       const { text, base, encoding } = draft
-      const change = disk === undefined || base === null || signedOut() ? undefined : changeOf(disk, text, mostMs)
+      const change = disk === undefined || base === null ? undefined : changeOf(disk, text, mostMs)
       try {
         if (!storage || !change || change.words.length > MOST_WORDS) throw new Error("not kept")
         const [held, seen] = [draft.held === true, Date.now()]
