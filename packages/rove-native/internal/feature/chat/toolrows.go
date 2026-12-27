@@ -45,7 +45,7 @@ func foldedSteps(count, tail int) int {
 
 // toolTail is how many of e's steps are among the running turn's last few.
 func toolTail(m *Model, e *Entry) int {
-	lv := m.Live.Get()
+	lv := m.Live.Peek()
 	s := m.current()
 	if s == nil || lv.Live == nil || lv.Live.Ask != nil || !(lv.Live.Working || lv.Live.Compacting) {
 		return 0
@@ -66,10 +66,10 @@ func toolTail(m *Model, e *Entry) int {
 
 // turnLive is whether a call with no result can still be running.
 func turnLive(app *state.App, m *Model) (bool, *bridge.LiveState) {
-	if live := m.Live.Get().Live; live != nil {
+	if live := m.Live.Peek().Live; live != nil {
 		return live.Working || live.Compacting || live.Ask != nil, live
 	}
-	for _, t := range app.Tasks.Get() {
+	for _, t := range app.Tasks.Peek() {
 		if t.ID == m.taskID {
 			return t.RowStatus != nil && (t.RowStatus.Kind == "running" || t.RowStatus.Kind == "needs-input"), nil
 		}
@@ -128,6 +128,8 @@ func renderToolItem(app *state.App, m *Model, t Tool, plain bool) {
 
 func toolsSection(app *state.App, m *Model, e *Entry) {
 	ui.DynamicOn(func() string {
+		// The helpers below peek, so subscribe here.
+		_, _ = m.Live.Get(), app.Tasks.Get()
 		key := toolsSignature(e.Tools.Get()) + "|" + strconv.Itoa(toolTail(m, e))
 		live, state := turnLive(app, m)
 		key += "|" + strconv.FormatBool(live)

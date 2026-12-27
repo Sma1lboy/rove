@@ -1,8 +1,8 @@
 package chat
 
 import (
+	"encoding/json"
 	"fmt"
-	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
@@ -12,6 +12,7 @@ import (
 
 	"rove-native/internal/i18n"
 	"rove-native/internal/state"
+	"rove-native/internal/toolbrief"
 )
 
 func (m *Model) liveStatusVisible() bool {
@@ -49,105 +50,36 @@ func runFor(d time.Duration) string {
 	return fmt.Sprintf("%dm %02ds", secs/60, secs%60)
 }
 
-func briefPath(text string) string {
-	trimmed := strings.TrimSpace(text)
-	if trimmed == "" || strings.ContainsAny(trimmed, " \t") {
-		return trimmed
+// labelTool reads the screen's one-line name for a tool call back into a call.
+func labelTool(label string) (name, summary string, input json.RawMessage) {
+	name = label
+	rest := ""
+	if parts := toolLabel.FindStringSubmatch(label); parts != nil {
+		name, rest = parts[1], parts[2]
 	}
-	if strings.Contains(trimmed, "/") {
-		return filepath.Base(trimmed)
-	}
-	return trimmed
-}
-
-func briefCommand(command string) string {
-	var line string
-	for _, l := range strings.Split(command, "\n") {
-		if s := strings.TrimSpace(l); s != "" {
-			line = s
-			break
-		}
-	}
-	for prev := ""; prev != line; {
-		prev = line
-		line = regexp.MustCompile(`^cd\s+(?:"[^"]*"|'[^']*'|\S+)\s*(?:&&|;)\s*`).ReplaceAllString(line, "")
-		line = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*=\S*\s+`).ReplaceAllString(line, "")
-	}
-	if len([]rune(line)) > 100 {
-		return string([]rune(line)[:99]) + "…"
-	}
-	return line
-}
-
-func briefStep(name, summary string) (verb, what, line string) {
-	lower := strings.ToLower(name)
-	verbKey := ""
-	switch {
-	case lower == "edit" || lower == "write" || lower == "multiedit" || strings.Contains(lower, "edit") || strings.Contains(lower, "write") || strings.Contains(lower, "patch"):
-		verbKey = "chat.stepEdit"
-		what = briefPath(summary)
-	case lower == "read" || strings.Contains(lower, "read"):
-		verbKey = "chat.stepRead"
-		what = briefPath(summary)
-	case lower == "bash" || lower == "powershell" || lower == "exec" || lower == "run" || strings.Contains(lower, "bash") || strings.Contains(lower, "shell"):
-		verbKey = "chat.stepRun"
-		what = briefCommand(summary)
-	case strings.Contains(lower, "grep") || strings.Contains(lower, "glob") || strings.Contains(lower, "search") || lower == "find":
-		verbKey = "chat.stepFind"
-		what = summary
-	case lower == "ls" || lower == "list" || strings.Contains(lower, "list"):
-		verbKey = "chat.stepList"
-		what = briefPath(summary)
-	case strings.Contains(lower, "web") || lower == "fetch":
-		verbKey = "chat.stepWeb"
-		what = summary
-	case strings.Contains(lower, "todo") || strings.Contains(lower, "plan") || strings.Contains(lower, "taskcreate") || strings.Contains(lower, "taskupdate"):
-		verbKey = "chat.stepPlan"
-		what = summary
-	case lower == "task" || lower == "agent" || lower == "spawn_agent" || strings.Contains(lower, "subagent"):
-		verbKey = "chat.stepAgent"
-		what = summary
-	case lower == "skill":
-		verbKey = "chat.stepSkill"
-		what = summary
-	case strings.Contains(lower, "test"):
-		verbKey = "chat.stepTest"
-		what = briefCommand(summary)
-	case lower == "git":
-		verbKey = "chat.stepGit"
-		what = summary
-	case strings.Contains(lower, "image") || strings.Contains(lower, "look"):
-		verbKey = "chat.stepLook"
-		what = briefPath(summary)
+	field, value := "", rest
+	switch strings.ToLower(name) {
+	case "bash":
+		field = "command"
+	case "edit", "write", "multiedit", "read":
+		field = "file_path"
+		value, _, _ = strings.Cut(rest, ", ")
+	case "websearch":
+		field = "query"
 	default:
-		verb = name
-		what = summary
-		if what != "" {
-			line = verb + " " + what
-		} else {
-			line = verb
+		if rest != "" {
+			return label, "", nil
 		}
-		return verb, what, line
+		return name, "", nil
 	}
-	verb = i18n.T(verbKey)
-	if what != "" {
-		line = verb + " " + what
-	} else {
-		line = verb
-	}
-	return verb, what, line
+	input, _ = json.Marshal(map[string]string{field: value})
+	return name, rest, input
 }
 
-func parseLiveTool(label string) (string, string) {
-	trimmed := strings.TrimSpace(label)
-	if trimmed == "" {
-		return "", ""
-	}
-	idx := strings.IndexAny(trimmed, " \t")
-	if idx < 0 {
-		return trimmed, ""
-	}
-	return trimmed[:idx], strings.TrimSpace(trimmed[idx+1:])
+var toolLabel = regexp.MustCompile(`^(\w+)\s+([\s\S]+)$`)
+
+func stepLine(t Tool, running bool) string {
+	return toolbrief.Step(t.Name, t.CallID, t.Input, running).Line
 }
 
 func (m *Model) lastToolLine(s *session) string {
@@ -161,8 +93,7 @@ func (m *Model) lastToolLine(s *session) string {
 			if t.Running {
 				continue
 			}
-			_, _, line := briefStep(t.Name, t.Summary)
-			return line
+			return stepLine(t, false)
 		}
 	}
 	return ""
@@ -177,8 +108,7 @@ func (m *Model) runningToolLine(s *session) string {
 		for j := len(e.Tools.Peek()) - 1; j >= 0; j-- {
 			t := e.Tools.Peek()[j]
 			if t.Running {
-				_, _, line := briefStep(t.Name, t.Summary)
-				return line
+				return stepLine(t, true)
 			}
 		}
 	}
@@ -192,10 +122,12 @@ func (m *Model) statusText() string {
 		if live.Compacting {
 			return i18n.T("chat.compacting")
 		}
-		if live.Tool != "" {
-			name, summary := parseLiveTool(live.Tool)
-			_, _, line := briefStep(name, summary)
+		if line := m.runningToolLine(s); line != "" {
 			return line
+		}
+		if live.Tool != "" {
+			name, _, input := labelTool(live.Tool)
+			return stepLine(Tool{Name: name, Input: input, CallID: live.ToolID}, true)
 		}
 		if live.Text != "" || live.Typing || (live.Progress != nil && live.Progress.Phase == "writing") {
 			return i18n.T("chat.turnWriting")

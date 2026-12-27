@@ -113,6 +113,17 @@ func selectedChatsAsBot(app *state.App) bool {
 	return ok && (t.Connector == "bot" || t.Connector == "bot-chat")
 }
 
+// chatsAsBotNow is selectedChatsAsBot for a body, which must not subscribe.
+func chatsAsBotNow(app *state.App) bool {
+	id := app.Selected.Peek()
+	for _, t := range app.Tasks.Peek() {
+		if t.ID == id {
+			return t.Connector == "bot" || t.Connector == "bot-chat"
+		}
+	}
+	return false
+}
+
 func slug(text string) string {
 	var b strings.Builder
 	dash := false

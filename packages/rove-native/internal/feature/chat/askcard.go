@@ -58,8 +58,8 @@ func liveToolRow(app *state.App, m *Model) {
 		if lv.Live == nil || lv.Live.Tool == "" {
 			return
 		}
-		name, summary := parseLiveTool(lv.Live.Tool)
-		renderToolItem(app, m, Tool{CallID: lv.Live.ToolID, Name: name, Summary: summary}, false)
+		name, summary, input := labelTool(lv.Live.Tool)
+		renderToolItem(app, m, Tool{CallID: lv.Live.ToolID, Name: name, Summary: summary, Input: input}, true)
 	})
 }
 
@@ -74,7 +74,7 @@ func liveAskRow(app *state.App, m *Model) {
 		cur := m.Live.Get()
 		return cur.AnswerPending || cur.Live == nil || cur.Live.Ask == nil || cur.Live.Ask.ID != id
 	}
-	bot := selectedChatsAsBot(app)
+	bot := chatsAsBotNow(app)
 	pad, narrowest, widest := s.Padding(8), s.MinWidth(0), s.Width(s.Fill)
 	if bot {
 		pad, narrowest, widest = s.Padding(12), s.MinWidth(352), s.MaxWidth(560)
