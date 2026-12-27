@@ -35,7 +35,8 @@ func segmented(app *state.App, key, value string, picks []Pick, onPick func(stri
 		row.Style(s.Width(s.Fill))
 	}
 	return row.Children(func() {
-		for _, pick := range picks {
+		buttons := make([]ui.Element, len(picks))
+		for i, pick := range picks {
 			on := pick.Value == value
 			hovered := ui.NewSignal(false)
 			choose := func() {
@@ -64,7 +65,24 @@ func segmented(app *state.App, key, value string, picks []Pick, onPick func(stri
 				}),
 			).Key(key + ":" + pick.Value).Role(ui.RoleButton).Label(pick.Label).Focusable().
 				OnHover(hovered.Set).
-				OnClick(choose).OnKey(activate(choose))
+				OnClick(choose).OnKey(func(ev ui.KeyEvent) bool {
+				// Arrows move the choice and the focus, as in a radio group.
+				step := 0
+				switch ev.Key {
+				case ui.KeyLeft, ui.KeyUp:
+					step = -1
+				case ui.KeyRight, ui.KeyDown:
+					step = 1
+				}
+				if step == 0 || ev.Mods != 0 {
+					return activate(choose)(ev)
+				}
+				next := (i + step + len(picks)) % len(picks)
+				buttons[next].Focus()
+				onPick(picks[next].Value)
+				return true
+			})
+			buttons[i] = box
 			if fill {
 				box.Style(s.Grow(1), s.Basis(0))
 			}

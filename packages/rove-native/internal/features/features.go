@@ -81,8 +81,6 @@ func New() *feature.Registry {
 	sessions.Register(r)
 	settings.Register(r)
 	inbox.Register(r)
-	r.CurrentTab = workspace.CurrentTab
-	r.SelectTab = func(app *state.App, taskID, tabID string) { workspace.SelectTab(app, r, taskID, tabID) }
 	bots.Register(r)
 	routines.Register(r)
 	kanban.Register(r)
