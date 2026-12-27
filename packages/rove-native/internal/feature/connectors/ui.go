@@ -41,21 +41,15 @@ func cardHead(app *state.App, iconName string, title, subtitle string, extra ...
 
 func cardHeadBadge(app *state.App, iconName string, title, badge, subtitle string, extra ...func()) ui.Element {
 	sz := kit.Type(app)
-	return ui.Row().Style(s.Width(s.Fill), s.Gap(12), s.Align(s.Start)).Children(func() {
-		ui.Box().Style(
-			s.Width(36), s.Height(36), s.Radius(9), s.NoShrink(true),
-			s.Align(s.Center), s.Justify(s.Center),
-			s.Background(func() s.Color { return app.Palette.Get().Inset }),
-		).Children(func() {
-			icons.Icon(iconName).Style(
-				s.Width(20), s.Height(20),
-				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
-			)
-		})
+	return ui.Row().Style(s.Width(s.Fill), s.Gap(12), s.Align(s.Center)).Children(func() {
+		icons.Icon(iconName).Style(
+			s.Width(28), s.Height(28), s.NoShrink(true),
+			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+		)
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
 			ui.Row().Style(s.Gap(8), s.Align(s.Baseline), s.MinWidth(0)).Children(func() {
 				ui.Text(title).Style(
-					s.FontSize(sz.Title), s.FontWeight(s.Semibold), s.SingleLine(true),
+					s.FontSize(sz.Body), s.FontWeight(s.Medium), s.SingleLine(true),
 					s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 				)
 				if badge != "" {
