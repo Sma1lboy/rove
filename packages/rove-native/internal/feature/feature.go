@@ -174,6 +174,9 @@ type Command struct {
 }
 
 type Registry struct {
+	SelectTab  func(app *state.App, taskID, tabID string)
+	CurrentTab func(app *state.App, taskID string) string
+
 	initialPage    string
 	sidebar        []SidebarSlot
 	pages          []Page

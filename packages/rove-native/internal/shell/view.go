@@ -12,6 +12,7 @@ import (
 	"rove-native/internal/desktop"
 	"rove-native/internal/feature"
 	"rove-native/internal/feature/bots"
+	"rove-native/internal/feature/inbox"
 	"rove-native/internal/feature/promptdialog"
 	wksp "rove-native/internal/feature/workspace"
 	"rove-native/internal/i18n"
@@ -104,6 +105,7 @@ func View(app *state.App, reg *feature.Registry) func() {
 			})
 			statusBar(app, c)
 			commandPalette(app, reg)
+			inbox.Overlay(app, reg)
 			landflow.Dialogs(app)
 			helpOverlay(app, reg, keyStore)
 			keyGuideOverlay(app, reg, keyStore)

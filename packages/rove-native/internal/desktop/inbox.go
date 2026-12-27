@@ -1,14 +1,14 @@
 package desktop
 
 import (
-	"log"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/egoist/mygo"
 
 	"rove-native/internal/feature"
-	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -18,10 +18,6 @@ var (
 	activeApp    *state.App
 	activeReg    *feature.Registry
 	pendingClick string
-
-	seenMu sync.Mutex
-	seen   = map[string]bool{}
-	primed bool
 )
 
 func RegisterNotifications(app *state.App, reg *feature.Registry) {
@@ -30,7 +26,10 @@ func RegisterNotifications(app *state.App, reg *feature.Registry) {
 	activeReg = reg
 	activeMu.Unlock()
 	app.OnInbox(func(payload state.Payload, tabs map[string][]state.Tab) {
-		handleInbox(app, payload, tabs)
+		watchAlerts(app, payload)
+		if currentWindow() != nil {
+			mygo.App.SetBadgeCount(state.PendingCount(payload, tabs))
+		}
 	})
 	mygo.App.OnNotificationClick(handleNotificationID)
 	mygo.App.OnDidBecomeActive(func() { mygo.ClearNotifications() })
@@ -48,6 +47,20 @@ func SetActiveWindow(win *mygo.Window) {
 	if win != nil && app != nil {
 		mygo.App.SetBadgeCount(state.PendingCount(app.Payload.Peek(), app.Tabs.Peek()))
 	}
+	if win != nil && app != nil {
+		report := func(away bool) func() {
+			return func() {
+				app.Post(func() {
+					reportAttention(app, !away)
+					if !away {
+						clearAttended()
+					}
+				})
+			}
+		}
+		win.OnFocus(report(false))
+		win.OnBlur(report(true))
+	}
 	if click != "" {
 		handleNotificationID(click)
 	}
@@ -61,7 +74,7 @@ func ClearActiveWindow() {
 
 func handleNotificationID(id string) {
 	activeMu.Lock()
-	app, reg, win := activeApp, activeReg, activeWin
+	app, win := activeApp, activeWin
 	activeMu.Unlock()
 	if win == nil {
 		activeMu.Lock()
@@ -69,7 +82,8 @@ func handleNotificationID(id string) {
 		activeMu.Unlock()
 		return
 	}
-	kind, value, ok := strings.Cut(id, "|")
+	kind, rest, ok := strings.Cut(id, "|")
+	value, _, _ := strings.Cut(rest, "|")
 	if !ok {
 		return
 	}
@@ -82,149 +96,38 @@ func handleNotificationID(id string) {
 	if app == nil {
 		return
 	}
-	app.Post(func() {
-		switch kind {
-		case "task":
-			if value != "" {
-				app.Select(value)
-				app.Page.Set("")
-			}
-		case "inbox":
-			if reg != nil {
-				if _, ok := reg.Page("inbox"); ok {
-					app.Page.Set("inbox")
-				}
-			}
-		}
-	})
-}
-
-func attentionKey(row state.Attention) string {
-	return row.TaskID + "|" + row.TabID + "|" + row.State + "|" + row.GateID
-}
-
-func notificationID(row state.Attention) string {
-	if row.TaskID != "" {
-		return "task|" + row.TaskID
-	}
-	return "inbox|" + attentionKey(row)
-}
-
-func taskLabel(tasks []state.Task, id string) string {
-	for _, task := range tasks {
-		if task.ID == id {
-			return task.Name()
-		}
-	}
-	return ""
-}
-
-func stateLabel(stateName string) string {
-	switch stateName {
-	case "permission_needed":
-		return i18n.T("desktop.notifyNeedsInput")
-	case "turn_complete":
-		return i18n.T("desktop.notifyDone")
-	case "decision_needed":
-		return i18n.T("desktop.notifyDecision")
-	case "rate_limited":
-		return i18n.T("desktop.notifyRateLimited")
-	case "routine_failed":
-		return i18n.T("desktop.notifyRoutineFailed")
-	case "report_missing":
-		return i18n.T("desktop.notifyReportMiss")
-	case "restored":
-		return i18n.T("desktop.notifyRestored")
-	case "dead":
-		return i18n.T("desktop.notifyDead")
-	default:
-		return i18n.T("desktop.notifyError")
-	}
-}
-
-func notifyRow(app *state.App, row state.Attention, tasks []state.Task) {
-	activeMu.Lock()
-	win := activeWin
-	activeMu.Unlock()
-	if win == nil {
-		return
-	}
-	selected := app.Selected.Peek()
-	focused := win.IsFocused()
-	if focused && ((row.TaskID != "" && selected == row.TaskID) || (row.TaskID == "" && app.Page.Peek() == "inbox")) {
-		return
-	}
-	title := taskLabel(tasks, row.TaskID)
-	if title == "" {
-		title = i18n.T("desktop.notifyInbox")
-	}
-	id := notificationID(row)
-	body := stateLabel(row.State)
-	go func() {
-		if !mygo.NotificationsSupported() {
-			return
-		}
-		n := mygo.NewNotification(mygo.NotificationOptions{
-			ID:    id,
-			Title: title,
-			Body:  body,
-			Group: row.TaskID,
+	if kind == "task" && value != "" {
+		app.Post(func() {
+			app.Select(value)
+			app.Page.Set("")
 		})
-		if err := n.Show(); err != nil {
-			log.Printf("[rove-native] notification: %v", err)
-		}
-	}()
+	}
 }
 
-func handleInbox(app *state.App, payload state.Payload, tabs map[string][]state.Tab) {
-	seenMu.Lock()
-	defer seenMu.Unlock()
-	activeMu.Lock()
-	win := activeWin
-	activeMu.Unlock()
-	nextSeen := make(map[string]bool, len(payload.Attention))
-	for _, row := range payload.Attention {
-		key := attentionKey(row)
-		nextSeen[key] = true
-		if primed && !seen[key] && !row.Later && win != nil {
-			notifyRow(app, row, payload.Tasks)
-		}
+func reportAttention(app *state.App, attended bool) {
+	var taskID any
+	if id := app.Selected.Peek(); id != "" {
+		taskID = id
 	}
-	seen = nextSeen
-	primed = true
-	if win != nil {
-		mygo.App.SetBadgeCount(state.PendingCount(payload, tabs))
-	}
+	args := map[string]any{"taskId": taskID, "attended": attended}
+	kit.Go[any](app, 5*time.Second, "ui.viewing", args, nil)
 }
 
 func NextAttention(app *state.App) bool {
-	payload := app.Payload.Peek()
-	items := state.AvailableAttention(payload, app.Tabs.Peek())
-	if len(items) == 0 {
+	current := app.Selected.Peek()
+	row, ok := state.NextAttention(app.Payload.Peek(), app.Tabs.Peek(), current, selectedTab(app, current))
+	if !ok {
 		return false
 	}
-	current := app.Selected.Peek()
-	idx := -1
-	for i, row := range items {
-		if row.TaskID != "" && row.TaskID == current {
-			idx = i
-			break
-		}
-	}
-	next := items[(idx+1)%len(items)]
-	if next.TaskID != "" {
-		app.Select(next.TaskID)
-		app.Page.Set("")
+	if state.IsRoutineState(row.State) {
+		app.PageArg.Set(row.AutomationID)
+		app.Page.Set("routines")
 		return true
 	}
-	activeMu.Lock()
-	reg := activeReg
-	activeMu.Unlock()
-	if reg != nil {
-		if _, ok := reg.Page("inbox"); ok {
-			app.Page.Set("inbox")
-			return true
-		}
+	if row.TaskID != "" {
+		openTask(app, row.TaskID, row.TabID)
+		return true
 	}
-	return false
+	app.Page.Set("inbox")
+	return true
 }
