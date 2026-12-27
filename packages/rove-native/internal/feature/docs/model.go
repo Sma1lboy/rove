@@ -168,6 +168,7 @@ type listState struct {
 func (s *listState) bump() { s.rev.Update(func(v int) int { return v + 1 }) }
 
 type Model struct {
+	inFlight map[string]bool
 	app      *state.App
 	ctx      *ui.Context
 	registry *feature.Registry
@@ -238,7 +239,7 @@ type Model struct {
 
 func newModel(app *state.App) *Model {
 	m := &Model{
-		app: app, drafts: textdoc.NewDrafts(app.StateDir), notes: newNoteStore(app.StateDir),
+		app: app, drafts: textdoc.NewDrafts(app.StateDir), notes: newNoteStore(app.StateDir), inFlight: map[string]bool{},
 		lists: map[string]*listState{}, docs: map[string]*docEntry{}, active: map[string]string{},
 		activeTitle: ui.NewSignal(""),
 		newOpen:     ui.NewSignal(false), newName: ui.NewSignal(""), newErr: ui.NewSignal(""), newBusy: ui.NewSignal(false),

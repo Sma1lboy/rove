@@ -248,14 +248,29 @@ func (m *Model) copyText(text string, name string) {
 }
 
 func (m *Model) restoreVersion(e *docEntry, version DocVersion, undoing bool) {
+	e.td.Settle(func() { m.putBack(e, version, undoing) })
+}
+
+func (m *Model) putBack(e *docEntry, version DocVersion, undoing bool) {
 	st := e.td.State.Peek()
-	if st.Conflict != nil {
-		m.notify(trPeek("docs.settleFirst"))
+	why := ""
+	switch {
+	case st.Conflict != nil:
+		why = trPeek("docs.settleFirst")
+	case !e.td.Unsaved():
+	case st.Error != "":
+		why = fill(trPeek("editor.notSaved"), "error", st.Error)
+	case st.Held:
+		why = trPeek("editor.held")
+	default:
+		why = trPeek("docs.openFirst")
+	}
+	if why != "" {
+		m.notify(why)
 		return
 	}
-	if e.td.Unsaved() {
-		e.td.SaveNow()
-		m.notify(trPeek("docs.openFirst"))
+	done, ok := m.once("restore:" + e.key)
+	if !ok {
 		return
 	}
 	args := map[string]any{"taskId": e.taskID, "name": e.name, "version": version.ID}
@@ -266,6 +281,7 @@ func (m *Model) restoreVersion(e *docEntry, version DocVersion, undoing bool) {
 		var reply RestoredText
 		err := kit.Call(m.app, callTimeout, "doc.restoreVersion", args, &reply)
 		m.app.Post(func() {
+			done()
 			if err != nil {
 				m.fail(err)
 				return
@@ -307,11 +323,16 @@ func (m *Model) toggleFollow(e *docEntry, session DocSession) {
 	if session.Follow != nil {
 		on = !session.Follow.On
 	}
+	done, ok := m.once("follow:" + session.TaskID + "::" + session.TabID + "::" + e.name)
+	if !ok {
+		return
+	}
 	go func() {
 		err := kit.Call(m.app, callTimeout, "doc.follow", map[string]any{
 			"taskId": session.TaskID, "tabId": session.TabID, "name": e.name, "on": on,
 		}, nil)
 		m.app.Post(func() {
+			done()
 			if err != nil {
 				m.fail(err)
 				return
@@ -330,8 +351,21 @@ func (m *Model) followFor(e *docEntry, session DocSession, why string) {
 	}()
 }
 
+func (m *Model) once(key string) (done func(), ok bool) {
+	if m.inFlight[key] {
+		return nil, false
+	}
+	m.inFlight[key] = true
+	return func() { delete(m.inFlight, key) }, true
+}
+
 func (m *Model) tellFollower(e *docEntry, session DocSession) {
+	done, ok := m.once("tell:" + session.TaskID + "::" + session.TabID + "::" + e.name)
+	if !ok {
+		return
+	}
 	tellDoc(m.app, session.TaskID, session.TabID, e.name, func(reply ToldReply, err error) {
+		done()
 		if err != nil {
 			m.fail(err)
 			return
