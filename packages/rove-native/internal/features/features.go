@@ -83,6 +83,7 @@ func New() *feature.Registry {
 	settings.Register(r)
 	inbox.Register(r)
 	r.CurrentTab = workspace.CurrentTab
+	r.TabDraft, r.SetTabDraft = chat.TabDraft, chat.SetTabDraft
 	r.SelectTab = func(app *state.App, taskID, tabID string) { workspace.SelectTab(app, r, taskID, tabID) }
 	bots.Register(r)
 	routines.Register(r)

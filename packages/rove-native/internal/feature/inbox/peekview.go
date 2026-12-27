@@ -37,7 +37,8 @@ func (m *Model) peekBody(card Card, peek Peek) {
 				m.openButton(card)
 			default:
 				key := "reply:" + peek.TaskID + "/" + peek.TabID
-				m.replyForm(replyDraftKey(peek.TaskID, peek.TabID), key, true, func(text string) {
+				keep := func(text string) { m.reg.SetTabDraft(m.app, peek.TaskID, peek.TabID, text) }
+				m.replyForm(replyDraftKey(peek.TaskID, peek.TabID), key, true, keep, func(text string) {
 					m.sendReply(card, peek, text)
 				})
 			}
@@ -204,7 +205,7 @@ func (m *Model) gate(peek Peek) {
 		Chosen: func() string { return m.chosen.Get()[gate.ID] }, Busy: busy, Size: kit.Type(m.app).Body,
 		OnPick: func(key string) { m.answer(gate, key, "") },
 	})
-	m.replyForm(gateDraftKey(gate.ID), "gate:"+gate.ID, false, func(text string) { m.answer(gate, "", text) })
+	m.replyForm(gateDraftKey(gate.ID), "gate:"+gate.ID, false, nil, func(text string) { m.answer(gate, "", text) })
 }
 
 func (m *Model) gateFace(gate state.Gate, locked bool) {
@@ -233,7 +234,7 @@ func (m *Model) gateFace(gate state.Gate, locked bool) {
 	}
 }
 
-func (m *Model) replyForm(draftKey, busyKey string, focus bool, submit func(string)) {
+func (m *Model) replyForm(draftKey, busyKey string, focus bool, keep, submit func(string)) {
 	sig := m.draft(draftKey)
 	busy := func() bool { return m.busy.Get()[busyKey] }
 	empty := func() bool { return strings.TrimSpace(sig.Get()) == "" }
@@ -267,6 +268,9 @@ func (m *Model) replyForm(draftKey, busyKey string, focus bool, submit func(stri
 			s.BorderWidth(1), s.BorderColor(func() s.Color { return m.pal().Line }),
 			s.PlaceholderColor(func() s.Color { return m.pal().Subtle }),
 		).Key("inbox-reply:" + draftKey).Label(placeholder)
+		if keep != nil {
+			field.OnChange(func() { keep(sig.Peek()) })
+		}
 		if focus {
 			field.AutoFocus()
 			m.field = field

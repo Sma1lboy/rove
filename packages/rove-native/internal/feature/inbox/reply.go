@@ -79,8 +79,9 @@ func (m *Model) sendReply(card Card, peek Peek, prompt string) {
 			kit.Toast(m.ctx, "error", i18n.T("inbox.sendFailed")+reason)
 			return
 		}
-		if sig := m.draft(draftKey); strings.TrimSpace(sig.Peek()) == prompt {
-			sig.Set("")
+		if strings.TrimSpace(m.reg.TabDraft(m.app, peek.TaskID, peek.TabID)) == prompt {
+			m.draft(draftKey).Set("")
+			m.reg.SetTabDraft(m.app, peek.TaskID, peek.TabID, "")
 		}
 		kit.Toast(m.ctx, "success", fmt.Sprintf(i18n.T("inbox.replied"), card.Label))
 		if canHandle(card) && card.Row.DeliveryID == "" {
@@ -264,6 +265,7 @@ func (m *Model) togglePeek(card Card) {
 	if peek.Mode == peekReply {
 		_, at, _ := m.card(card.Key)
 		m.replying, m.replyingAt = &card, at
+		m.draft(replyDraftKey(peek.TaskID, peek.TabID)).Set(m.reg.TabDraft(m.app, peek.TaskID, peek.TabID))
 		m.showField = true
 	}
 	switch {
