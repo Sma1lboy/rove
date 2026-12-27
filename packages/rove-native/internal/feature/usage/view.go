@@ -1,24 +1,17 @@
 package usage
 
 import (
-	"fmt"
-	"math"
-	"strings"
-
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/feature"
-	"rove-native/internal/i18n"
-	"rove-native/internal/icons"
 	"rove-native/internal/kit"
 	"rove-native/internal/state"
+	"rove-native/internal/theme"
 
 	s "github.com/egoist/mygo/style"
 )
 
-func i18nP(key string) string { return i18n.Peek(key) }
-
-func i18nT(key string) string { return i18n.T(key) }
+const pageWidth = 1216
 
 func View(app *state.App, reg *feature.Registry) {
 	m := modelFor(app)
@@ -27,7 +20,7 @@ func View(app *state.App, reg *feature.Registry) {
 		app.Attach(c)
 	}
 	if app.Page.Peek() == "usage" {
-		go m.ReloadAll()
+		m.ReloadAll()
 		m.StartPoll()
 	}
 	ui.Shortcut(0, ui.KeyEscape, func() {
@@ -41,20 +34,23 @@ func View(app *state.App, reg *feature.Registry) {
 		_ = m.Folds.Get()
 		_ = m.Engines.Get()
 		_ = app.Tasks.Get()
-		ui.Column().Style(
+		ui.ScrollView().Style(
 			s.Width(s.Fill), s.Height(s.Fill), s.Grow(1), s.MinHeight(0),
 			s.Background(func() s.Color { return app.Palette.Get().Paper }),
 		).Children(func() {
-			usageHeader(app, m)
-			ui.ScrollView().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
-				ui.Column().Style(
-					s.Width(s.Fill), s.MaxWidth(960), s.Padding(18, 24, 32, 24), s.Gap(12),
-				).Children(func() {
-					if m.Tab.Get() == "stats" {
-						statsSection(app, m)
-					} else {
-						receiptSection(app, m)
-					}
+			ui.Row().Style(s.Width(s.Fill), s.Justify(s.Center), s.Padding(24, 24, 16, 24)).Children(func() {
+				ui.Column().Style(s.Grow(1), s.MinWidth(0), s.MaxWidth(pageWidth)).Children(func() {
+					usageHeader(app, m)
+					ui.Column().Style(
+						s.Font(theme.MonoFont), s.FontSize(kit.Type(app).Meta), s.LineHeight(1.5),
+						s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+					).Children(func() {
+						if m.Tab.Get() == "stats" {
+							statsSection(app, m)
+						} else {
+							receiptSection(app, m)
+						}
+					})
 				})
 			})
 		})
@@ -63,12 +59,9 @@ func View(app *state.App, reg *feature.Registry) {
 
 func usageHeader(app *state.App, m *Model) {
 	tab := m.Tab.Get()
-	ui.Row().Style(
-		s.Width(s.Fill), s.MinHeight(54), s.Padding(10, 24), s.Gap(10), s.Align(s.Center),
-		s.BorderWidth(0, 0, 1, 0), s.BorderColor(func() s.Color { return app.Palette.Get().LineFaint }),
-	).Children(func() {
+	ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.GapX(16), s.GapY(8), s.Align(s.Start), s.Padding(0, 0, 12, 0)).Children(func() {
 		ui.Text(func() string { return i18nT("usage.title") }).Style(
-			s.FontSize(kit.Type(app).Display), s.FontWeight(s.Bold), s.Grow(1), s.SingleLine(true),
+			s.FontSize(kit.Type(app).Display), s.FontWeight(s.Semibold), s.LineHeight(2), s.Grow(1), s.SingleLine(true),
 			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 		)
 		ui.Row().Label(func() string { return i18nT("usage.view") }).Children(func() {
@@ -79,144 +72,3 @@ func usageHeader(app *state.App, m *Model) {
 		})
 	})
 }
-
-func sectionHeading(app *state.App, text string) {
-	ui.Text(func() string { return text }).Style(
-		s.FontSize(kit.Type(app).Meta), s.FontWeight(s.Semibold), s.SingleLine(true), s.Padding(4, 0, 2, 0),
-		s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
-	)
-}
-
-func sectionTitle(app *state.App, text string) {
-	sectionHeading(app, text)
-}
-
-func chevronIcon(app *state.App, open bool, size float32) ui.Element {
-	name := "chevron-right"
-	if open {
-		name = "chevron-down"
-	}
-	return icons.Icon(name).Style(
-		s.Width(size), s.Height(size), s.NoShrink(true),
-		s.TextColor(app.Palette.Get().Muted),
-	)
-}
-
-func note(app *state.App, text string) {
-	ui.Text(text).Style(
-		s.FontSize(kit.Type(app).Meta), s.Wrap(true), s.LineHeight(1.45),
-		s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
-	)
-}
-
-func ruleLine(app *state.App) {
-	ui.Box().Style(
-		s.Width(s.Fill), s.Height(1),
-		s.Background(func() s.Color { return app.Palette.Get().LineFaint }),
-	)
-}
-
-func pendingRows(app *state.App, rows int, height float32) {
-	if rows <= 0 {
-		return
-	}
-	ui.Column().Style(s.Width(s.Fill), s.Gap(8), s.Padding(4, 0)).Label(func() string { return i18nT("usage.loading") }).Children(func() {
-		for i := range rows {
-			w := float32(1)
-			if i%3 == 1 {
-				w = 0.72
-			} else if i%3 == 2 {
-				w = 0.54
-			}
-			ui.Box().Style(
-				s.Width(s.Percent(w*100)), s.Height(height), s.Radius(6),
-				s.Background(func() s.Color { return app.Palette.Get().Inset }),
-			)
-		}
-	})
-}
-
-func sectionError(app *state.App, m *Model, text, key string, retry func()) {
-	ui.Row().Style(
-		s.Width(s.Fill), s.Gap(10), s.Align(s.Center), s.Padding(8, 10), s.Radius(8),
-		s.Background(func() s.Color { return app.Palette.Get().Inset }),
-	).Children(func() {
-		ui.Text(func() string { return text }).Style(
-			s.FontSize(kit.Type(app).Meta), s.Grow(1), s.Wrap(true),
-			s.TextColor(func() s.Color { return app.Palette.Get().Error }),
-		)
-		kit.Link(app, key, func() string { return i18nT("usage.retry") }, retry)
-	})
-}
-
-type figureSpec struct {
-	Value string
-	Label string
-}
-
-func figures(app *state.App, items []figureSpec) {
-	ui.Row().Style(s.Width(s.Fill), s.Gap(28), s.Wrap(true), s.Align(s.Start)).Children(func() {
-		for _, item := range items {
-			it := item
-			ui.Column().Style(s.Gap(1)).Children(func() {
-				ui.Text(it.Value).Style(
-					s.FontSize(func() float32 { return kit.Type(app).Display() * 1.3 }), s.FontWeight(s.Bold), s.SingleLine(true),
-					s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
-				)
-				ui.Text(it.Label).Style(
-					s.FontSize(kit.Type(app).Meta), s.SingleLine(true),
-					s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
-				)
-			})
-		}
-	})
-}
-
-func usdText(n float64) string {
-	neg := n < 0
-	if neg {
-		n = -n
-	}
-	var body string
-	if n < 100 {
-		body = fmt.Sprintf("%.2f", n)
-	} else {
-		body = fmt.Sprintf("%.0f", n)
-	}
-	intPart := body
-	frac := ""
-	if i := strings.IndexByte(body, '.'); i >= 0 {
-		intPart, frac = body[:i], body[i:]
-	}
-	var out []byte
-	start := len(intPart) % 3
-	if start > 0 {
-		out = append(out, intPart[:start]...)
-		if start < len(intPart) {
-			out = append(out, ',')
-		}
-	}
-	for i := start; i < len(intPart); i += 3 {
-		out = append(out, intPart[i:i+3]...)
-		if i+3 < len(intPart) {
-			out = append(out, ',')
-		}
-	}
-	sign := ""
-	if neg {
-		sign = "-"
-	}
-	return sign + "$" + string(out) + frac
-}
-
-func sumUsd(usd, unpriced float64) string {
-	if unpriced <= 0 {
-		return usdText(usd)
-	}
-	if usd > 0 {
-		return "≥" + usdText(usd)
-	}
-	return "—"
-}
-
-var _ = math.Round

@@ -1,6 +1,10 @@
 package usage
 
-import "rove-native/internal/i18n"
+import (
+	"strings"
+
+	"rove-native/internal/i18n"
+)
 
 var zh = map[string]string{
 	"usage.title":                 "用量",
@@ -54,7 +58,6 @@ var zh = map[string]string{
 	"usage.showLeft":              "剩余 %",
 	"usage.left":                  "剩余",
 	"usage.maskNames":             "隐藏账号名",
-	"usage.showNames":             "显示账号名",
 	"usage.allAccounts":           "全部 {count} 个账号，平均",
 	"usage.accountsMore":          "再显示 {count} 个账号",
 	"usage.accountsFewer":         "收起账号",
@@ -107,7 +110,7 @@ var zh = map[string]string{
 	"usage.stats.updated":         "更新于 {time}",
 	"usage.loading":               "加载中…",
 	"usage.retry":                 "重试",
-	"usage.prefFailed":            "保存用量设置失败：{error}",
+	"usage.loadFailed":            "没能读取：{error}",
 }
 
 var en = map[string]string{
@@ -162,7 +165,6 @@ var en = map[string]string{
 	"usage.showLeft":              "% left",
 	"usage.left":                  "left",
 	"usage.maskNames":             "Hide account names",
-	"usage.showNames":             "Show account names",
 	"usage.allAccounts":           "All {count} accounts, on average",
 	"usage.accountsMore":          "Show {count} more accounts",
 	"usage.accountsFewer":         "Show fewer accounts",
@@ -215,9 +217,22 @@ var en = map[string]string{
 	"usage.stats.updated":         "updated {time}",
 	"usage.loading":               "Loading…",
 	"usage.retry":                 "Retry",
-	"usage.prefFailed":            "Couldn't save usage setting: {error}",
+	"usage.loadFailed":            "Couldn't load this: {error}",
 }
 
 func init() {
 	i18n.Register("usage", zh, en)
+}
+
+func i18nP(key string) string { return i18n.Peek(key) }
+
+func i18nT(key string) string { return i18n.T(key) }
+
+func fill(key string, kv ...string) string { return replace(i18n.Peek(key), kv) }
+
+func replace(text string, kv []string) string {
+	for i := 0; i+1 < len(kv); i += 2 {
+		text = strings.ReplaceAll(text, "{"+kv[i]+"}", kv[i+1])
+	}
+	return text
 }

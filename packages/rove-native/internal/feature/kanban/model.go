@@ -1,19 +1,15 @@
 package kanban
 
 import (
-	"context"
-	"encoding/json"
-	"maps"
+	"cmp"
 	"reflect"
 	"slices"
-	"sort"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/egoist/mygo/ui"
 
-	"rove-native/internal/bridge"
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
 	"rove-native/internal/kit"
@@ -22,8 +18,8 @@ import (
 )
 
 const (
-	columnCap = 20
-	pollEvery = 5 * time.Second
+	pollEvery  = 5 * time.Second
+	boardFresh = 3 * time.Second
 )
 
 type Issue struct {
@@ -44,44 +40,14 @@ type Board struct {
 	ReadError string  `json:"-"`
 }
 
-type Column struct {
-	Key       string
-	Issues    []Issue
-	Hidden    int
-	Attention int
-}
-
 type EventRow struct {
 	Kind string  `json:"kind"`
 	At   float64 `json:"at"`
 	Tail string  `json:"tail"`
 }
 
-type EngineRow struct {
-	ID   string `json:"id"`
-	Name string `json:"name"`
-
-	Enabled   *bool `json:"enabled"`
-	Installed *bool `json:"installed"`
-}
-
-type EngineList struct {
-	Engines   []EngineRow `json:"engines"`
-	Preferred string      `json:"preferred"`
-}
-
 type ReposReply struct {
 	Repos []string `json:"repos"`
-}
-
-type BuiltinMod struct {
-	ID        string `json:"id"`
-	Name      string `json:"name"`
-	Installed bool   `json:"installed"`
-}
-
-type BuiltinModsReply struct {
-	Mods []BuiltinMod `json:"mods"`
 }
 
 type DragCard struct {
@@ -91,36 +57,35 @@ type DragCard struct {
 type Model struct {
 	app     *state.App
 	ctx     *ui.Context
-	mu      sync.Mutex
-	request func(context.Context, string, any, any) error
-	post    func(func())
 	loading map[string]bool
-	pollGen int
 	editing map[int]bool
 	lastErr string
+	reload  bool
+	loadAt  time.Time
 
 	drafts     map[string]formDraft
+	create     bool
+	issue      Issue
 	drawerRepo string
 	drawerKey  string
 	drawerBase formDraft
 	drawerLive bool
 	deleteRepo string
-	revealed   int
+	saved      map[string]enginePins
+	cards      map[int]ui.Element
 
 	Boards       *ui.Signal[[]Board]
 	BoardsLoaded *ui.Signal[bool]
 	Stale        *ui.Signal[bool]
-	BoardsErr    *ui.Signal[string]
 
 	ActiveRepo *ui.Signal[string]
 	Selected   *ui.Signal[int]
 
 	Engines   *ui.Signal[[]EngineRow]
 	Preferred *ui.Signal[string]
+	Picked    *ui.Signal[map[string]enginePins]
 
 	DrawerOpen    *ui.Signal[bool]
-	DrawerCreate  *ui.Signal[bool]
-	DrawerIssue   *ui.Signal[*Issue]
 	DrawerErr     *ui.Signal[string]
 	DrawerBusy    *ui.Signal[bool]
 	Uploading     *ui.Signal[int]
@@ -167,22 +132,20 @@ func modelFor(app *state.App) *Model {
 func newModel(app *state.App) *Model {
 	m := &Model{
 		app:           app,
-		request:       app.Client.Request,
-		post:          app.Post,
 		loading:       map[string]bool{},
 		editing:       map[int]bool{},
 		drafts:        map[string]formDraft{},
+		saved:         readEngineSets(app),
+		cards:         map[int]ui.Element{},
 		Boards:        ui.NewSignalFunc([]Board(nil), func(a, b []Board) bool { return reflect.DeepEqual(a, b) }),
 		BoardsLoaded:  ui.NewSignal(false),
 		Stale:         ui.NewSignal(false),
-		BoardsErr:     ui.NewSignal(""),
 		ActiveRepo:    ui.NewSignal(""),
 		Selected:      ui.NewSignal(0),
 		Engines:       ui.NewSignalFunc([]EngineRow(nil), nil),
 		Preferred:     ui.NewSignal(""),
+		Picked:        ui.NewSignalFunc(map[string]enginePins(nil), nil),
 		DrawerOpen:    ui.NewSignal(false),
-		DrawerCreate:  ui.NewSignal(false),
-		DrawerIssue:   ui.NewSignal[*Issue](nil),
 		DrawerErr:     ui.NewSignal(""),
 		DrawerBusy:    ui.NewSignal(false),
 		Uploading:     ui.NewSignal(0),
@@ -200,11 +163,11 @@ func newModel(app *state.App) *Model {
 		DeleteIssue:   ui.NewSignal[*Issue](nil),
 	}
 	app.Client.OnOpen(func() {
-		go func() {
+		app.Post(func() {
 			if app.Page.Peek() == "kanban" {
 				m.Enter()
 			}
-		}()
+		})
 	})
 	return m
 }
@@ -212,42 +175,9 @@ func newModel(app *state.App) *Model {
 func (m *Model) Enter() {
 	m.loadEngines()
 	m.loadBoards()
-	m.StartPoll()
-}
-
-func (m *Model) StartPoll() {
-	m.mu.Lock()
-	m.pollGen++
-	gen := m.pollGen
-	m.mu.Unlock()
-	go func() {
-		tick := time.NewTicker(pollEvery)
-		defer tick.Stop()
-		for range tick.C {
-			if m.app.Page.Peek() != "kanban" {
-				return
-			}
-			m.mu.Lock()
-			same := m.pollGen == gen
-			m.mu.Unlock()
-			if !same {
-				return
-			}
-			m.pollBoards()
-		}
-	}()
-}
-
-func (m *Model) do(ctx context.Context, op string, args any, out any) error {
-	if m.request != nil {
-		return m.request(ctx, op, args, out)
-	}
-	return m.app.Client.Request(ctx, op, args, out)
 }
 
 func (m *Model) begin(key string) bool {
-	m.mu.Lock()
-	defer m.mu.Unlock()
 	if m.loading[key] {
 		return false
 	}
@@ -255,15 +185,9 @@ func (m *Model) begin(key string) bool {
 	return true
 }
 
-func (m *Model) end(key string) {
-	m.mu.Lock()
-	delete(m.loading, key)
-	m.mu.Unlock()
-}
+func (m *Model) end(key string) { delete(m.loading, key) }
 
 func (m *Model) claimIssue(id int) bool {
-	m.mu.Lock()
-	defer m.mu.Unlock()
 	if m.editing[id] {
 		return false
 	}
@@ -271,177 +195,110 @@ func (m *Model) claimIssue(id int) bool {
 	return true
 }
 
-func (m *Model) releaseIssue(id int) {
-	m.mu.Lock()
-	delete(m.editing, id)
-	m.mu.Unlock()
-}
+func (m *Model) releaseIssue(id int) { delete(m.editing, id) }
 
 func (m *Model) loadEngines() {
 	if !m.begin("engines") {
 		return
 	}
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-		defer cancel()
-		var reply EngineList
-		err := m.do(ctx, "engines.list", map[string]any{}, &reply)
+	kit.Go(m.app, 15*time.Second, "engines.list", map[string]any{}, func(reply EngineList, err error) {
 		m.end("engines")
 		if err != nil {
 			return
 		}
-		reply.Engines = slices.DeleteFunc(reply.Engines, func(e EngineRow) bool {
+		m.Engines.Set(slices.DeleteFunc(reply.Engines, func(e EngineRow) bool {
 			return e.Enabled != nil && !*e.Enabled || e.Installed != nil && !*e.Installed
-		})
-		m.post(func() {
-			m.Engines.Set(reply.Engines)
-			m.Preferred.Set(reply.Preferred)
-			if m.FormEngine.Peek() == "" {
-				if reply.Preferred != "" {
-					m.FormEngine.Set(reply.Preferred)
-				} else if len(reply.Engines) > 0 {
-					m.FormEngine.Set(reply.Engines[0].ID)
-				}
-			}
-		})
-	}()
+		}))
+		m.Preferred.Set(reply.Preferred)
+		if m.FormEngine.Peek() == "" {
+			m.FormEngine.Set(m.defaultEngine())
+		}
+	})
 }
 
 func (m *Model) loadBoards() {
 	if !m.begin("boards") {
+		m.reload = true
 		return
 	}
+	tasks := taskRepos(m.app)
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
-		defer cancel()
 		var saved, stored ReposReply
-		_ = m.do(ctx, "repos.list", map[string]any{}, &saved)
-		_ = m.do(ctx, "issue.repos", map[string]any{}, &stored)
-		repos := gatherRepos(m.app.Tasks.Peek(), saved.Repos, stored.Repos)
+		_ = kit.Call(m.app, 25*time.Second, "repos.list", map[string]any{}, &saved)
+		_ = kit.Call(m.app, 25*time.Second, "issue.repos", map[string]any{}, &stored)
+		repos := mergeRepos(saved.Repos, tasks, stored.Repos)
 		boards := make([]Board, len(repos))
-		type result struct {
-			idx   int
-			board Board
-			err   error
-		}
-		results := make(chan result, len(repos))
+		var wg sync.WaitGroup
 		for i, repo := range repos {
-			go func(idx int, repo string) {
-				cctx, ccancel := context.WithTimeout(context.Background(), 20*time.Second)
-				defer ccancel()
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
 				var board Board
-				err := m.do(cctx, "issue.list", map[string]any{"repo": repo}, &board)
-				if err == nil && board.RepoRoot == "" {
+				if err := kit.Call(m.app, 20*time.Second, "issue.list", map[string]any{"repo": repo}, &board); err != nil {
+					board = Board{RepoRoot: repo, NextID: 1, ReadError: kit.ErrorText(err)}
+				} else if board.RepoRoot == "" {
 					board.RepoRoot = repo
 				}
-				results <- result{idx: idx, board: board, err: err}
-			}(i, repo)
+				boards[i] = board
+			}()
 		}
-		for range repos {
-			r := <-results
-			if r.err != nil {
-				boards[r.idx] = Board{RepoRoot: repos[r.idx], NextID: 1, ReadError: kit.ErrorText(r.err)}
-			} else {
-				boards[r.idx] = r.board
-			}
-		}
-		sort.SliceStable(boards, func(i, j int) bool { return boards[i].RepoRoot < boards[j].RepoRoot })
-		m.end("boards")
-		m.post(func() {
-			active := m.ActiveRepo.Peek()
-			if active == "" && len(boards) > 0 {
-				chosen := ""
-				for _, t := range m.app.Tasks.Peek() {
-					id := m.app.Selected.Peek()
-					if t.ID == id && t.Repo != "" {
-						chosen = t.Repo
-						break
-					}
-				}
-				found := chosen != ""
-				for _, b := range boards {
-					if b.RepoRoot == chosen {
-						found = true
-					}
-				}
-				if !found && len(boards) > 0 {
-					chosen = boards[0].RepoRoot
-				}
-				active = chosen
-				m.ActiveRepo.Set(active)
-			}
-			m.Boards.Set(boards)
-			m.BoardsLoaded.Set(true)
-			m.Stale.Set(false)
-			m.BoardsErr.Set("")
-			key := ""
-			for _, b := range boards {
-				if b.ReadError != "" {
-					key += b.RepoRoot + "\x00" + b.ReadError + "\n"
-				}
-			}
-			if key != "" && key != m.lastErr {
-				for _, b := range boards {
-					if b.ReadError != "" {
-						kit.Toast(m.ctx, "error", fill("kanban.readFailedToast", "repo", baseName(b.RepoRoot), "error", b.ReadError))
-					}
-				}
-			}
-			m.lastErr = key
-			m.ensureSelection()
+		wg.Wait()
+		slices.SortStableFunc(boards, func(a, b Board) int {
+			return cmp.Compare(strings.ToLower(a.RepoRoot), strings.ToLower(b.RepoRoot))
 		})
+		m.app.Post(func() { m.loaded(boards) })
 	}()
 }
 
-func gatherRepos(tasks []bridge.TaskRow, saved, stored []string) []string {
-	seen := map[string]bool{}
-	var out []string
-	add := func(repo string) {
-		repo = strings.TrimSpace(repo)
-		if repo == "" || seen[repo] || strings.HasPrefix(repo, "ssh://") {
-			return
-		}
-		seen[repo] = true
-		out = append(out, repo)
-	}
-	for _, t := range tasks {
-		if codeRepo(t) {
-			add(t.Repo)
+func (m *Model) loaded(boards []Board) {
+	m.end("boards")
+	m.loadAt = time.Now()
+	m.Boards.Set(boards)
+	m.BoardsLoaded.Set(true)
+	m.Stale.Set(false)
+	key := ""
+	for _, b := range boards {
+		if b.ReadError != "" {
+			key += b.RepoRoot + "\x00" + b.ReadError + "\n"
 		}
 	}
-	for _, r := range saved {
-		add(r)
+	if key != "" && key != m.lastErr {
+		for _, b := range boards {
+			if b.ReadError != "" {
+				kit.Toast(m.ctx, "error", fill("kanban.readFailedToast", "repo", pathTail(b.RepoRoot, 1), "error", b.ReadError))
+			}
+		}
 	}
-	for _, r := range stored {
-		add(r)
+	m.lastErr = key
+	if m.reload {
+		m.reload = false
+		m.loadBoards()
 	}
-	sort.Strings(out)
-	return out
 }
 
-func baseName(path string) string {
-	trimmed := strings.TrimRight(path, "/")
-	if i := strings.LastIndex(trimmed, "/"); i >= 0 && i+1 < len(trimmed) {
-		return trimmed[i+1:]
+func (m *Model) shownIndex(boards []Board) int {
+	if repo := m.ActiveRepo.Peek(); repo != "" {
+		if i := slices.IndexFunc(boards, func(b Board) bool { return b.RepoRoot == repo }); i >= 0 {
+			return i
+		}
 	}
-	if trimmed == "" {
-		return path
-	}
-	return trimmed
-}
-
-func (m *Model) ActiveBoard() (*Board, int) {
-	boards := m.Boards.Peek()
-	repo := m.ActiveRepo.Peek()
-	for i := range boards {
-		if boards[i].RepoRoot == repo {
-			return &boards[i], i
+	if repo := selectedRepo(m.app); repo != "" {
+		if i := slices.IndexFunc(boards, func(b Board) bool { return repoKey(b.RepoRoot) == repoKey(repo) }); i >= 0 {
+			return i
 		}
 	}
 	if len(boards) > 0 {
-		return &boards[0], 0
+		return 0
 	}
-	return nil, -1
+	return -1
+}
+
+func (m *Model) ActiveBoard() *Board {
+	boards := m.Boards.Peek()
+	if i := m.shownIndex(boards); i >= 0 {
+		return &boards[i]
+	}
+	return nil
 }
 
 func (m *Model) ReplaceBoard(idx int, b Board) {
@@ -459,178 +316,6 @@ func (m *Model) SetActiveRepo(repo string) {
 	m.Selected.Set(0)
 }
 
-func (m *Model) ensureSelection() {
-	board, _ := m.ActiveBoard()
-	if board == nil {
-		if m.Selected.Peek() != 0 {
-			m.Selected.Set(0)
-		}
-		return
-	}
-	cols := ColumnsFor(*board, m.TaskGroupMap(), m.TaskExistsMap())
-	id := m.Selected.Peek()
-	for _, c := range cols {
-		for _, issue := range c.Issues {
-			if issue.ID == id {
-				return
-			}
-		}
-	}
-	if len(cols) > 0 && len(cols[0].Issues) > 0 {
-		m.Selected.Set(cols[0].Issues[0].ID)
-	} else if id != 0 {
-		m.Selected.Set(0)
-	}
-}
-
-func (m *Model) TaskGroupMap() map[string]string {
-	out := map[string]string{}
-	for _, t := range m.app.Tasks.Peek() {
-		if t.Group != "" {
-			out[t.ID] = t.Group
-		}
-	}
-	return out
-}
-
-func (m *Model) TaskExistsMap() map[string]bool {
-	out := map[string]bool{}
-	for _, t := range m.app.Tasks.Peek() {
-		out[t.ID] = true
-	}
-	return out
-}
-
-func IssueColumnKey(issue Issue, taskExists map[string]bool) string {
-	switch issue.Status {
-	case "done":
-		return "done"
-	case "hold":
-		return "parked"
-	}
-	if issue.TaskID != "" && taskExists[issue.TaskID] {
-		return "in_progress"
-	}
-	if issue.Status == "doing" {
-		return "in_progress"
-	}
-	return "backlog"
-}
-
-func compareIssues(a, b Issue) bool {
-	if a.Created != b.Created {
-		return a.Created > b.Created
-	}
-	return a.ID > b.ID
-}
-
-func ColumnsFor(board Board, taskGroup map[string]string, taskExists map[string]bool) []Column {
-	buckets := map[string][]Issue{"backlog": {}, "in_progress": {}, "parked": {}, "done": {}}
-	for _, issue := range board.Issues {
-		key := IssueColumnKey(issue, taskExists)
-		buckets[key] = append(buckets[key], issue)
-	}
-	order := []string{"backlog", "in_progress", "parked", "done"}
-	cols := make([]Column, 0, len(order))
-	for _, key := range order {
-		list := buckets[key]
-		sort.SliceStable(list, func(i, j int) bool { return compareIssues(list[i], list[j]) })
-		col := Column{Key: key}
-		if key == "in_progress" {
-			var attention, rest []Issue
-			for _, issue := range list {
-				if issue.TaskID != "" && taskGroup[issue.TaskID] == "waiting-on-you" {
-					attention = append(attention, issue)
-				} else {
-					rest = append(rest, issue)
-				}
-			}
-			col.Attention = len(attention)
-			list = append(attention, rest...)
-		}
-		if (key == "done" || key == "parked") && len(list) > columnCap {
-			col.Hidden = len(list) - columnCap
-			list = list[:columnCap]
-		}
-		col.Issues = list
-		cols = append(cols, col)
-	}
-	return cols
-}
-
-func MoveSelection(cols []Column, current int, dir string) int {
-	first := 0
-	for _, c := range cols {
-		if len(c.Issues) > 0 {
-			first = c.Issues[0].ID
-			break
-		}
-	}
-	if current == 0 {
-		return first
-	}
-	col, row := -1, -1
-	for ci, c := range cols {
-		for ri, issue := range c.Issues {
-			if issue.ID == current {
-				col, row = ci, ri
-				break
-			}
-		}
-		if col >= 0 {
-			break
-		}
-	}
-	if col < 0 {
-		return first
-	}
-	if dir == "up" || dir == "down" {
-		list := cols[col].Issues
-		next := row - 1
-		if dir == "down" {
-			next = row + 1
-		}
-		if next < 0 {
-			next = 0
-		}
-		if next >= len(list) {
-			next = len(list) - 1
-		}
-		if next >= 0 && next < len(list) {
-			return list[next].ID
-		}
-		return current
-	}
-	step := 1
-	if dir == "left" {
-		step = -1
-	}
-	for c := col + step; c >= 0 && c < len(cols); c += step {
-		list := cols[c].Issues
-		if len(list) == 0 {
-			continue
-		}
-		idx := row
-		if idx >= len(list) {
-			idx = len(list) - 1
-		}
-		return list[idx].ID
-	}
-	return current
-}
-
-func (m *Model) StatusForColumn(key string) string {
-	switch key {
-	case "in_progress":
-		return "doing"
-	case "parked":
-		return "hold"
-	case "done":
-		return "done"
-	}
-	return "open"
-}
-
 func fill(key string, kv ...string) string {
 	s := i18n.Peek(key)
 	for i := 0; i+1 < len(kv); i += 2 {
@@ -642,13 +327,11 @@ func fill(key string, kv ...string) string {
 func i18nP(key string) string { return i18n.Peek(key) }
 func i18nT(key string) string { return i18n.T(key) }
 
-func cloneIssues(list []Issue) []Issue {
-	return append([]Issue(nil), list...)
-}
+func tr(key string) func() string { return func() string { return i18n.T(key) } }
 
 func cloneBoard(b Board) Board {
 	next := b
-	next.Issues = cloneIssues(b.Issues)
+	next.Issues = append([]Issue(nil), b.Issues...)
 	return next
 }
 
@@ -660,17 +343,6 @@ func cloneBoards(list []Board) []Board {
 	return out
 }
 
-func mapCopy(m map[string]bool) map[string]bool { return maps.Clone(m) }
-
-func (m *Model) taskLabel(id string) (string, bool) {
-	for _, t := range m.app.Tasks.Peek() {
-		if t.ID == id {
-			return t.Label, true
-		}
-	}
-	return "", false
-}
-
 func (m *Model) OpenTask(id string) {
 	m.app.Page.Set("")
 	m.app.Selected.Set(id)
@@ -678,4 +350,9 @@ func (m *Model) OpenTask(id string) {
 
 func today() string { return time.Now().Format("2006-01-02") }
 
-var _ = json.Valid
+func capital(text string) string {
+	if text == "" {
+		return ""
+	}
+	return strings.ToUpper(text[:1]) + text[1:]
+}

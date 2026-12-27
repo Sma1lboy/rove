@@ -15,6 +15,7 @@ type EmptyProps struct {
 	Error   string
 	Retry   func()
 	Key     string // of the retry button
+	Action  string // its label, when not "retry"
 }
 
 func Empty(app *state.App, p EmptyProps) ui.Element {
@@ -30,7 +31,12 @@ func Empty(app *state.App, p EmptyProps) ui.Element {
 			)
 		}
 		if p.Retry != nil {
-			Button(app, ButtonProps{Key: p.Key, Label: func() string { return i18n.T("kit.retry") }, OnClick: p.Retry})
+			Button(app, ButtonProps{Key: p.Key, Label: func() string {
+				if p.Action != "" {
+					return p.Action
+				}
+				return i18n.T("kit.retry")
+			}, OnClick: p.Retry})
 		}
 	})
 }
