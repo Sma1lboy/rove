@@ -111,8 +111,8 @@ func (m *model) numberRow(app *state.App, id, labelKey, hintKey, prefKey string,
 	settingRowBelow(app, id, tr(labelKey), hintOrNil(hintKey), extra, func() {
 		ni := ui.NumberInput(sig, lo, hi, step)
 		ni.Key("setting-number:"+id).Label(tr(labelKey)).Style(
-			s.Width(112), s.Height(controlHeight), s.Radius(8), s.Gap(2), s.Padding(0, 4, 0, 0), s.Align(s.Center),
-			s.Background(func() s.Color { return app.Palette.Get().Inset }),
+			s.Width(112), s.Height(controlHeight), s.Radius(8), s.Gap(4), s.Padding(0, 3, 0, 0), s.Align(s.Center),
+			s.Background(s.Transparent),
 			s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
 		)
 		ni.Input().Key("setting-input:"+id).Style(
@@ -123,8 +123,9 @@ func (m *model) numberRow(app *state.App, id, labelKey, hintKey, prefKey string,
 		knob := s.Of(
 			s.Width(24), s.Height(24), s.Padding(0), s.Radius(12), s.BorderWidth(0),
 			s.Background(func() s.Color { return app.Palette.Get().Menu }),
-			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
-			s.Disabled(s.Opacity(0.4)),
+			s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+			s.Shadow(s.BoxShadow{Y: 1, Blur: 3, Color: s.RGBA(0, 0, 0, 0.14)}),
+			s.Disabled(s.Opacity(0.45)),
 		)
 		ni.Decrease().Key("setting-dec:" + id).Style(knob)
 		ni.Increase().Key("setting-inc:" + id).Style(knob)
@@ -198,7 +199,6 @@ func (m *model) textRowWith(app *state.App, id, labelKey, hintKey, prefKey strin
 	settingRowBelow(app, id, tr(labelKey), hintOrNil(hintKey), o.below, func() {
 		ui.Row().Style(
 			s.Width(224), s.Height(controlHeight), s.Radius(8), s.Align(s.Center), s.Padding(0, 4, 0, 0),
-			s.Background(func() s.Color { return app.Palette.Get().Inset }),
 			s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
 		).Children(func() {
 			input := ui.TextInput(draft)
