@@ -272,7 +272,8 @@ func statusMarkSample(app *state.App, m *model) {
 		for _, sample := range samples {
 			row := sample
 			ui.Row().Style(s.MinHeight(26), s.Gap(8), s.Align(s.Center)).Children(func() {
-				ui.DynamicOn(style, func(mode string) {
+				ui.DynamicOn(func() string { return style() + ":" + strconv.Itoa(es.loaded.Get()) }, func(string) {
+					mode := style()
 					switch {
 					case mode == "dots":
 					case mode == "engine" && row.mark != "":
