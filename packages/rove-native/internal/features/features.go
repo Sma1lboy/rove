@@ -10,6 +10,7 @@ import (
 	"rove-native/internal/feature/composer"
 	"rove-native/internal/feature/connectors"
 	"rove-native/internal/feature/contextview"
+	"rove-native/internal/feature/continuechat"
 	"rove-native/internal/feature/docs"
 	"rove-native/internal/feature/files"
 	"rove-native/internal/feature/inbox"
@@ -35,6 +36,9 @@ import (
 
 func New() *feature.Registry {
 	r := &feature.Registry{}
+	handoff := func(app *state.App, taskID, tabID string) {
+		continuechat.OpenHandoff(app, taskID, tabID, func(id string) { workspace.SelectTab(app, r, taskID, id) })
+	}
 	workspace.Register(r, workspace.Hooks{
 		TerminalView:      terminal.ViewLeaf,
 		TerminalFocus:     terminal.FocusLeaf,
@@ -44,15 +48,18 @@ func New() *feature.Registry {
 		TerminalFocusHook: terminal.SetFocusHandler,
 		TerminalQuote: func(app *state.App) {
 			terminal.SetQuoteHandler(app, func(taskID, tabID, text string) { chat.AppendTerminalQuote(app, taskID, tabID, text) })
+			terminal.SetHandoffHandler(app, func(taskID, tabID string) { handoff(app, taskID, tabID) })
 		},
-		TerminalReattach: terminal.ReattachLeaf,
-		PanelButtons:     shell.PanelButtons,
-		ChatView:         chat.Embedded,
-		ChatComposer:     chat.Composer,
-		ChatFocus:        func(app *state.App, taskID, tabID string) { chat.Focus(app, r, taskID, tabID) },
-		WelcomeView:      chat.Welcome,
-		InitialTab:       func(app *state.App, taskID string) string { return app.BootTab(taskID) },
-		TabSelected:      func(app *state.App, taskID, tabID string) { app.SetBootTab(taskID, tabID) },
+		TerminalReattach:  terminal.ReattachLeaf,
+		TerminalResetting: terminal.SetResetting,
+		Handoff:           handoff,
+		PanelButtons:      shell.PanelButtons,
+		ChatView:          chat.Embedded,
+		ChatComposer:      chat.Composer,
+		ChatFocus:         func(app *state.App, taskID, tabID string) { chat.Focus(app, r, taskID, tabID) },
+		WelcomeView:       chat.Welcome,
+		InitialTab:        func(app *state.App, taskID string) string { return app.BootTab(taskID) },
+		TabSelected:       func(app *state.App, taskID, tabID string) { app.SetBootTab(taskID, tabID) },
 	})
 	sessions.SetPaneHooks(
 		func(app *state.App, r *feature.Registry, taskIDs []string) map[string][]sessions.PaneInfo {
@@ -191,6 +198,9 @@ func New() *feature.Registry {
 }
 
 func jumpNextAttention(app *state.App) {
+	if workspace.JumpPaneAlert(app) {
+		return
+	}
 	payload := app.Payload.Peek()
 	selected := app.Selected.Peek()
 	ids := make([]string, 0, len(app.Tasks.Peek()))

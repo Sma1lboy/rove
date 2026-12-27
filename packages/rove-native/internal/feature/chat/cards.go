@@ -709,41 +709,14 @@ func (m *Model) draftCard(body string) bool {
 }
 
 func (m *Model) sendCardText(text string, done func(error)) {
-	s := m.current()
-	if s == nil {
+	sess := m.current()
+	if sess == nil {
 		if done != nil {
 			done(fmt.Errorf("no session"))
 		}
 		return
 	}
-	taskID, tabID := s.id, s.tabID
-	if tabID == "" {
-		tabID = s.liveTabID
-	}
-	go func() {
-		ctx, cancel := contextWithTimeout()
-		defer cancel()
-		args := map[string]any{"taskId": taskID, "prompt": text}
-		if tabID != "" {
-			args["tabId"] = tabID
-		}
-		var reply struct {
-			Delivered bool `json:"delivered"`
-			Queued    bool `json:"queued"`
-		}
-		err := m.do(ctx, "tab.send", args, &reply)
-		if err == nil && !reply.Delivered && !reply.Queued {
-			err = fmt.Errorf("not delivered")
-		}
-		m.dispatch(func() {
-			if err != nil {
-				m.chatToast(i18n.Peek("chat.cardSendFailed"), "error")
-			}
-			if done != nil {
-				done(err)
-			}
-		})
-	}()
+	m.SendText(sess.id, sess.tabID, text, done)
 }
 
 func contextWithTimeout() (ctx context.Context, cancel context.CancelFunc) {

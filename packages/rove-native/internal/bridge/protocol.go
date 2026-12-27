@@ -109,44 +109,45 @@ type TaskMachine struct {
 }
 
 type TaskRow struct {
-	ID           string       `json:"id"`
-	PR           *TaskPR      `json:"pr"`
-	SessionPRs   *[]TaskPR    `json:"sessionPrs"`
-	Changes      *RowChanges  `json:"changes"`
-	PrChip       string       `json:"prChip"`
-	PrChipStale  bool         `json:"prChipStale"`
-	BaseRef      string       `json:"baseRef"`
-	NoWorktree   bool         `json:"noWorktree"`
-	Title        string       `json:"title"`
-	Label        string       `json:"label"`
-	Branch       string       `json:"branch"`
-	Repo         string       `json:"repo"`
-	Workspace    string       `json:"workspace"`
-	RepoID       string       `json:"repoId"`
-	Kind         string       `json:"kind"`
-	Status       string       `json:"status"`
-	Group        string       `json:"group"`
-	Kept         bool         `json:"kept"`
-	Rank         float64      `json:"rank"`
-	Order        *float64     `json:"order"`
-	Pinned       bool         `json:"pinned"`
-	InboxBot     bool         `json:"inboxBot"`
-	Routine      bool         `json:"routine"`
-	Archived     bool         `json:"archived"`
-	NoProject    bool         `json:"noProject"`
-	Activity     *Activity    `json:"activity"`
-	RowStatus    *RowStatus   `json:"rowStatus"`
-	Engine       *Engine      `json:"engine"`
-	Machine      *TaskMachine `json:"machine"`
-	WorkspaceOn  string       `json:"workspaceOn"`
-	OwnsBranch   *bool        `json:"ownsBranch"`
-	HasPrompt    bool         `json:"hasPrompt"`
-	ParentTaskID string       `json:"parentTaskId"`
-	Connector    string       `json:"connector"`
-	BotSaid      *BotSaid     `json:"botSaid"`
-	Deleting     bool         `json:"deleting"`
-	CreatedAt    string       `json:"createdAt"`
-	UpdatedAt    string       `json:"updatedAt"`
+	ID              string       `json:"id"`
+	PR              *TaskPR      `json:"pr"`
+	SessionPRs      *[]TaskPR    `json:"sessionPrs"`
+	Changes         *RowChanges  `json:"changes"`
+	PrChip          string       `json:"prChip"`
+	PrChipStale     bool         `json:"prChipStale"`
+	BaseRef         string       `json:"baseRef"`
+	NoWorktree      bool         `json:"noWorktree"`
+	Title           string       `json:"title"`
+	Label           string       `json:"label"`
+	Branch          string       `json:"branch"`
+	Repo            string       `json:"repo"`
+	RepoID          string       `json:"repoId"`
+	Kind            string       `json:"kind"`
+	Status          string       `json:"status"`
+	Group           string       `json:"group"`
+	Kept            bool         `json:"kept"`
+	Rank            float64      `json:"rank"`
+	Order           *float64     `json:"order"`
+	Pinned          bool         `json:"pinned"`
+	InboxBot        bool         `json:"inboxBot"`
+	Routine         bool         `json:"routine"`
+	Archived        bool         `json:"archived"`
+	WorktreeRemoved bool         `json:"worktreeRemoved"`
+	Workspace       string       `json:"workspace"`
+	NoProject       bool         `json:"noProject"`
+	Activity        *Activity    `json:"activity"`
+	RowStatus       *RowStatus   `json:"rowStatus"`
+	Engine          *Engine      `json:"engine"`
+	Machine         *TaskMachine `json:"machine"`
+	WorkspaceOn     string       `json:"workspaceOn"`
+	OwnsBranch      *bool        `json:"ownsBranch"`
+	HasPrompt       bool         `json:"hasPrompt"`
+	ParentTaskID    string       `json:"parentTaskId"`
+	Connector       string       `json:"connector"`
+	BotSaid         *BotSaid     `json:"botSaid"`
+	Deleting        bool         `json:"deleting"`
+	CreatedAt       string       `json:"createdAt"`
+	UpdatedAt       string       `json:"updatedAt"`
 }
 
 func (t TaskRow) Name() string {
@@ -260,6 +261,7 @@ type TranscriptUpdate struct {
 type SendReply struct {
 	Delivered bool   `json:"delivered"`
 	Queued    bool   `json:"queued"`
+	FollowUp  string `json:"followUp"`
 	Reason    string `json:"reason"`
 }
 
@@ -321,6 +323,12 @@ type LiveAsk struct {
 	Question bool         `json:"question"`
 }
 
+type FollowUp struct {
+	ID      string `json:"id"`
+	Text    string `json:"text"`
+	Sending bool   `json:"sending"`
+}
+
 type LiveState struct {
 	Working    bool            `json:"working"`
 	Progress   *LiveProgress   `json:"progress"`
@@ -333,6 +341,7 @@ type LiveState struct {
 	Output     string          `json:"output"`
 	Typing     bool            `json:"typing"`
 	Ask        *LiveAsk        `json:"ask"`
+	FollowUps  []FollowUp      `json:"followUpsWaiting"`
 	Error      string          `json:"error"`
 	Failure    json.RawMessage `json:"failure"`
 }

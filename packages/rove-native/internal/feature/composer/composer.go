@@ -6,12 +6,7 @@ import (
 
 	"rove-native/internal/feature"
 	"rove-native/internal/state"
-	"rove-native/internal/theme"
 )
-
-func typeScale(app *state.App) theme.TypeScale {
-	return theme.Type(func() float64 { return app.Prefs.Get().UIFontSize })
-}
 
 // Hooks is what the composer shows but does not own. Context is the reading
 // behind the context ring: a tracked percent and the popover's content.
@@ -22,13 +17,14 @@ type Hooks struct {
 func Register(r *feature.Registry, hooks Hooks) {
 	r.AddComposerArea(feature.ComposerArea{ID: "composer.queue", View: queueArea})
 	r.AddComposerArea(feature.ComposerArea{ID: "composer.attachments", View: attachmentsArea})
+	r.AddComposerArea(feature.ComposerArea{ID: "composer.voicePill", View: voicePill})
 	r.AddComposerControl(feature.ComposerControl{ID: "composer.attach", View: attachButton})
 	r.AddComposerControl(feature.ComposerControl{ID: "composer.mode", View: modeChip})
 	r.AddComposerControl(feature.ComposerControl{ID: "composer.engine", View: engineChip, End: true})
 	r.AddComposerControl(feature.ComposerControl{ID: "composer.context", End: true, View: func(app *state.App, h feature.ComposerHandle) {
 		contextChip(app, r, h, hooks)
 	}})
-	r.AddComposerControl(feature.ComposerControl{ID: "composer.voice", View: voiceButton, End: true})
+	r.AddComposerControl(feature.ComposerControl{ID: "composer.voice", View: voiceButton, Attach: voiceKeys, End: true})
 	r.AddComposerControl(feature.ComposerControl{ID: "composer.send", View: sendControls, End: true})
 	r.AddComposerPopup(feature.ComposerPopup{ID: "composer.picker", View: pickerView})
 	r.AddComposerDrop(feature.ComposerDrop{ID: "composer.drop", Handle: dropHook})

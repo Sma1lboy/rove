@@ -14,8 +14,12 @@ type Status struct {
 }
 
 type TabStatus struct {
-	Kind string `json:"kind"`
-	Pane string `json:"pane"`
+	Kind        string  `json:"kind"`
+	Pane        string  `json:"pane"`
+	State       string  `json:"state"`
+	Reason      string  `json:"reason"`
+	Since       float64 `json:"since"`
+	AutoResumes bool    `json:"autoResumes"`
 }
 
 type Engine struct {
@@ -155,6 +159,7 @@ type Attention struct {
 	State        string       `json:"state"`
 	Unread       bool         `json:"unread"`
 	At           float64      `json:"at"`
+	ResumeAt     float64      `json:"resumeAt"`
 	Label        string       `json:"label"`
 	DeliveryID   string       `json:"deliveryId"`
 	AutomationID string       `json:"automationId"`
@@ -202,12 +207,22 @@ type Channel struct {
 }
 
 type Tab struct {
-	ID          string `json:"id"`
-	Kind        string `json:"kind"`
-	Title       string `json:"title"`
-	EngineName  string `json:"engineName"`
-	Alive       *bool  `json:"alive"`
-	EngineAlive *bool  `json:"engineAlive"`
+	ID          string   `json:"id"`
+	Kind        string   `json:"kind"`
+	Title       string   `json:"title"`
+	EngineName  string   `json:"engineName"`
+	Alive       *bool    `json:"alive"`
+	EngineAlive *bool    `json:"engineAlive"`
+	ViewOf      string   `json:"viewOf"`
+	Rewinds     []Rewind `json:"rewinds"`
+}
+
+// Rewind is one time a tab's conversation went back, which can be undone.
+type Rewind struct {
+	ID     string `json:"id"`
+	At     int64  `json:"at"`
+	Text   string `json:"text"`
+	Undone bool   `json:"undone"`
 }
 
 type Payload struct {

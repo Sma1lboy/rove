@@ -128,7 +128,7 @@ func (m *Model) stepJump() {
 
 func (m *Model) missJump() {
 	m.jump = nil
-	m.toast(i18n.Peek("earlier.hitMissing"))
+	kit.Toast(m.ctx, "", i18n.Peek("earlier.hitMissing"))
 }
 
 func (m *Model) flash(key string, index int) {

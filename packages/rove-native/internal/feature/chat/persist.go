@@ -23,6 +23,9 @@ type persistedUnsent struct {
 	Attachments []feature.Attachment `json:"attachments,omitempty"`
 	Queued      bool                 `json:"queued,omitempty"`
 	AskID       string               `json:"ask,omitempty"`
+	HasAsk      bool                 `json:"hasAsk,omitempty"`
+	At          int64                `json:"at,omitempty"`
+	Waits       bool                 `json:"waits,omitempty"`
 	Once        string               `json:"once,omitempty"`
 	Pending     bool                 `json:"pending,omitempty"`
 	Failed      bool                 `json:"failed,omitempty"`
@@ -103,6 +106,9 @@ func (m *Model) restoreSessionState(s *session) {
 		}
 		e.Queued = saved.Queued
 		e.AskID = saved.AskID
+		e.hasAsk = saved.HasAsk || saved.AskID != ""
+		e.at = saved.At
+		e.waits = saved.Waits
 		e.Attachments = append([]feature.Attachment(nil), saved.Attachments...)
 		e.afterIndex = saved.AfterIndex
 		e.once = saved.Once
@@ -206,6 +212,10 @@ func (m *Model) snapshotChat() persistedChat {
 		if len(s.pending) > 0 {
 			list := make([]persistedUnsent, 0, len(s.pending))
 			for _, p := range s.pending {
+				// Delivered ones are the server's now; kept, a restart would call them lost.
+				if p.delivered {
+					continue
+				}
 				list = append(list, persistedUnsent{
 					Key:         p.Key,
 					Text:        p.Text.Peek(),
@@ -213,6 +223,9 @@ func (m *Model) snapshotChat() persistedChat {
 					Attachments: append([]feature.Attachment(nil), p.Attachments...),
 					Queued:      p.Queued,
 					AskID:       p.AskID,
+					HasAsk:      p.hasAsk,
+					At:          p.at,
+					Waits:       p.waits,
 					Once:        p.once,
 					Pending:     p.Pending,
 					Failed:      p.Failed,
@@ -221,7 +234,9 @@ func (m *Model) snapshotChat() persistedChat {
 					AfterIndex:  p.afterIndex,
 				})
 			}
-			snap.Outbox[key] = list
+			if len(list) > 0 {
+				snap.Outbox[key] = list
+			}
 		}
 	}
 	return snap
