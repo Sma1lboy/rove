@@ -41,7 +41,8 @@ async function onceEverywhere(run: Run, text: string): Promise<void> {
   await page.reload()
   await groupShows(page, text, 25_000)
   await Bun.sleep(1000)
-  const n = await page.locator(GROUP_MSG).filter({ hasText: text }).count()
+  let n = 0
+  await until(async () => (n = await page.locator(GROUP_MSG).filter({ hasText: text }).count()) > 0, 5000)
   must(n === 1, `the group has it ${n} times`)
   const kept = await onComputer(w, text)
   must(kept === 1, `the computer has it ${kept} times`)
