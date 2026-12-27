@@ -48,7 +48,7 @@ func welcomeView(app *state.App) {
 				}
 				stale.Set(false)
 				if err != nil {
-					failed.Set(err.Error())
+					failed.Set(kit.ErrorText(err))
 					return
 				}
 				welcomeLast[app] = &res
