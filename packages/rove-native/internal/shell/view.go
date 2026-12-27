@@ -367,7 +367,7 @@ func panelButtonsFor(app *state.App, reg *feature.Registry, panels []feature.Pan
 					bots.OpenNewConversation(app, id)
 				}
 			}})
-			kit.IconButton(app, kit.IconButtonProps{Key: "panel:bot", Icon: "mood-smile", Label: func() string { return i18n.T("bots.group") }, OnClick: func() {
+			kit.IconButton(app, kit.IconButtonProps{Key: "panel:bot", Icon: "mood-smile", Label: func() string { return i18n.T("bots.group") }, Active: func() bool { return app.RightPanel.Get() == "bot" }, OnClick: func() {
 				if id := app.Selected.Peek(); id != "" {
 					bots.OpenBot(app, id)
 				}
@@ -418,7 +418,7 @@ func panelButtonsFor(app *state.App, reg *feature.Registry, panels []feature.Pan
 			}
 		}
 		for _, panel := range panels {
-			if panel.ID == "session-info" || panel.ID == "chat" || seen[panel.ID] {
+			if panel.ID == "session-info" || panel.ID == "chat" || panel.ID == "bot" || seen[panel.ID] {
 				continue
 			}
 			if bot && (panel.ID == "changes" || panel.ID == "context") {

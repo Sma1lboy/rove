@@ -52,11 +52,6 @@ var expressions = map[string]expression{
 	"sleepy":      {"sleepy", gaze{6, -9, -3}, 16, pair(0.2, 0.42, 0, 0.42)},
 }
 
-var faceIDs = []string{
-	"neutral", "attentive", "surprised", "excited", "happy", "laughing", "angry", "sad",
-	"scared", "wary", "confused", "curious", "proud", "shy", "unimpressed", "sleepy",
-}
-
 const (
 	wideGazeYaw   = 6.92
 	wideGazePitch = -21.96
@@ -86,8 +81,8 @@ func buildBlinks() []float64 {
 	a := uint32(0x5eed)
 	rng := func() float64 {
 		a += 0x6d2b79f5
-		t := a ^ (a >> 15)
-		t = (t + (t^(t>>7))*61) ^ t
+		t := (a ^ (a >> 15)) * (1 | a)
+		t = (t + (t^(t>>7))*(61|t)) ^ t
 		return float64(t^(t>>14)) / 4294967296
 	}
 	var out []float64
@@ -244,14 +239,6 @@ func easeOutQuint(t float64) float64 {
 func easeOutCubic(t float64) float64 {
 	t = clamp(t, 0, 1)
 	return 1 - math.Pow(1-t, 3)
-}
-
-func easeInOutCubic(t float64) float64 {
-	t = clamp(t, 0, 1)
-	if t < 0.5 {
-		return 4 * t * t * t
-	}
-	return 1 - math.Pow(-2*t+2, 3)/2
 }
 
 func validHex(s string) bool {

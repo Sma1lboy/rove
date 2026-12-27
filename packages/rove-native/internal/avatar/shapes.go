@@ -1,6 +1,9 @@
 package avatar
 
-import "math"
+import (
+	"math"
+	"unicode/utf16"
+)
 
 const profileSamples = 64
 
@@ -309,10 +312,13 @@ func radiusAtAngle(radii []float64, angle float64) float64 {
 	return lerp(radii[i], radii[(i+1)%n], x-float64(i))
 }
 
-func hashSeed(s string) uint32 {
+func hashSeed(seed string) uint32 {
 	h := uint32(2166136261)
-	for i := 0; i < len(s); i++ {
-		h ^= uint32(s[i])
+	for _, r := range seed {
+		if r > 0xffff {
+			r, _ = utf16.EncodeRune(r)
+		}
+		h ^= uint32(r)
 		h *= 16777619
 	}
 	return h
