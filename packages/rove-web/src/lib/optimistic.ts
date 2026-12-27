@@ -70,7 +70,7 @@ export const archiveEdit =
         }
   }
 
-const deleteEdit =
+export const deleteEdit =
   (id: string, cascade: boolean): TasksEdit =>
   (payload) => {
     const all = [...payload.tasks, ...(payload.archived ?? [])]

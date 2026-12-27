@@ -32,6 +32,7 @@ export const RPC_HOME: Readonly<Record<DaemonRequestName, RpcHome>> = {
   "task.archivePreflight": "here",
   "task.archiveFar": "here",
   "task.archiveFarEnd": "here",
+  "task.deleteFar": "here",
   "task.scheduleStart": "session",
   "task.cancelScheduledStart": "session",
   "task.startScheduledNow": "session",

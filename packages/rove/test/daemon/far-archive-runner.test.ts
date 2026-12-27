@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs"
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import type { MachinesPayload } from "@sma1lboy/rove-daemon/daemon/contracts/channels.ts"
@@ -210,4 +210,55 @@ test("a restarted daemon goes on with what was not sent, and looks up what was",
     expect(await waitFor(() => world.archived.has("b"))).toBe(true)
     expect(world.calls.filter((call) => call === "archive b")).toHaveLength(1)
   }
+})
+
+const removal = (taskIds: string[], more = {}) => job(taskIds, { remove: true, ...more })
+
+test("a removal hides its rows at once, keeps them hidden until they are gone there, and reports the end", async () => {
+  const gate = Promise.withResolvers<unknown>()
+  const { calls, start, shown } = far({ answer: () => gate.promise })
+  await start().submit(removal(["a"], { cascade: true }))
+  expect(shown().gone).toEqual(["kid", "a"])
+  expect(shown().over).toEqual({})
+  gate.resolve(ok({ results: [{ taskId: "a", status: "removed" }] }))
+  expect(await waitFor(() => shown().problems.length === 1)).toBe(true)
+  expect(shown().gone).toEqual(["kid", "a"])
+  expect(shown().problems[0]).toMatchObject({ remove: true, gone: ["kid", "a"], refused: [], failed: [] })
+  expect(calls).toEqual(["delete a"])
+})
+
+test("uncommitted changes there bring the row back to be asked about, and are never forced", async () => {
+  const dirty = { taskId: "a", status: "failed", code: "DIRTY_WORKTREE", error: "task a worktree has 1 file" }
+  const { calls, start, shown } = far({
+    answer: () => ok({ results: [dirty, { taskId: "b", status: "removed" }] }),
+  })
+  await start().submit(removal(["a", "b"]))
+  expect(await waitFor(() => shown().problems.length === 1)).toBe(true)
+  expect(shown().gone).toEqual(["b"])
+  expect(shown().problems[0]?.refused).toEqual([{ taskId: "a", rows: [], reason: dirty.error }])
+  expect(calls).toEqual(["delete a,b"])
+})
+
+test.each([
+  ["gone", no("TASK_NOT_FOUND"), true],
+  ["still being removed", ok({ task: { id: "b", deletion: { phase: "running" } } }), true],
+  ["still there", ok({ task: { id: "b" } }), false],
+])("a removal whose answer was lost is looked up, not sent again: %s", async (_name, found, happened) => {
+  const { calls, start, shown } = far({
+    answer: (verb) => (verb === "get-task" ? found : no("MACHINE_NO_ANSWER")),
+  })
+  await start().submit(removal(["b"], { force: true }))
+  expect(await waitFor(() => shown().problems.length === 1)).toBe(true)
+  expect(shown().problems[0]?.gone).toEqual(happened ? ["b"] : [])
+  expect(shown().problems[0]?.failed.length).toBe(happened ? 0 : 1)
+  expect(calls.filter((call) => call.startsWith("delete"))).toEqual(["delete b force"])
+})
+
+test("a forced removal that had not been sent asks again after the daemon restarts", async () => {
+  const world = far({ answer: () => ok({ results: [{ taskId: "b", status: "failed", code: "DIRTY_WORKTREE" }] }) })
+  const saved = { ...removal(["b"], { force: true }), at: Date.now(), covers: { b: ["b"] }, under: ["b"], gone: [] }
+  writeFileSync(join(dir, "far.json"), JSON.stringify([{ ...saved, phase: "waiting" }]))
+  world.start().resume()
+  expect(await waitFor(() => world.shown().problems.length === 1)).toBe(true)
+  expect(world.calls).toEqual(["delete b"])
 })

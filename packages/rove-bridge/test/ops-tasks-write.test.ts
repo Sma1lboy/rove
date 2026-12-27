@@ -391,6 +391,10 @@ describe("task.archive", () => {
   test("sessions on another computer are handed to this computer's daemon, which answers for them", async () => {
     const { calls } = await run("task.archiveFar", { once: "j", machine: "far", taskIds: [T], force: true })
     expect(calls).toEqual([{ rpc: "task.archiveFar", payload: { id: "j", machine: "far", taskIds: [T], force: true } }])
+    const gone = await run("task.deleteFar", { once: "j", machine: "far", taskIds: [T], cascade: true })
+    expect(gone.calls).toEqual([
+      { rpc: "task.deleteFar", payload: { id: "j", machine: "far", taskIds: [T], cascade: true } },
+    ])
     const undo = await run("task.archiveFarEnd", { once: "j-undo", id: "j", undo: true })
     expect(undo.calls).toEqual([{ rpc: "task.archiveFarEnd", payload: { id: "j", undo: true } }])
   })

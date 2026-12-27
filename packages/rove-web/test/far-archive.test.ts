@@ -1,11 +1,13 @@
 import { afterEach, beforeEach, expect, test } from "bun:test"
 import type { ReactElement } from "react"
 import type { FarArchiveProblem, TaskRow, TasksPayload } from "rove-bridge/protocol"
+import { keepAttempt } from "../src/diff/compare-keep.tsx"
 import { t } from "../src/i18n/index.ts"
 import type { TasksEdit } from "../src/lib/optimistic.ts"
 import type { AppModel } from "../src/model.ts"
 import { archiveFlow, archiveMany } from "../src/sessions/archive/archive-flow.tsx"
 import { watchFarArchives } from "../src/sessions/archive/far-archive.tsx"
+import { deleteTaskDialog } from "../src/sessions/task-flows.tsx"
 import { createStore } from "../src/store.ts"
 import { dialog, toasts } from "../src/ui.ts"
 
@@ -42,7 +44,8 @@ function fixture(rows: (Partial<TaskRow> & { on?: string })[], farArchives: FarA
   const edits: TasksEdit[] = []
   const request = (op: string, args: Record<string, unknown>) => {
     sent.push({ op, args })
-    return op.startsWith("task.archiveFar")
+    if (op === "machines.list") return Promise.resolve({ machines: [] })
+    return op.endsWith("Far") || op === "task.archiveFarEnd" || op === "task.keep"
       ? new Promise(() => {})
       : Promise.resolve({ tasks: [], changed: [args.taskId] })
   }
@@ -169,4 +172,59 @@ test("a bridge without background archiving keeps the old request", async () => 
   store.set({ ...(store.get() as TasksPayload), farArchives: undefined })
   await archiveFlow(model, tasks[0] as TaskRow)
   expect(sent.map((one) => one.op)).toEqual(["task.archive"])
+})
+
+const dirty = (id: string) => ({
+  id,
+  machine: "far",
+  remove: true as const,
+  gone: [],
+  refused: [{ taskId: "a", rows: [], reason: "task a worktree has 2 files" }],
+  failed: [],
+})
+
+test("removing a session on another computer closes the dialog and folds the row without waiting", async () => {
+  const { model, tasks, sent, listed, store } = fixture([{ id: "a", on: "far" }, { id: "b" }])
+  watchFarArchives(model)
+  await (deleteTaskDialog(model, tasks[0] as TaskRow) as Confirm).props.onConfirm()
+  expect(sent).toEqual([{ op: "task.deleteFar", args: { once: expect.any(String), machine: "far", taskIds: ["a"] } }])
+  expect(listed()).toEqual(["b"])
+  store.set({ ...(store.get() as TasksPayload), farArchives: [dirty(String(sent[0]?.args.once))] })
+  expect(listed()).toEqual(["a", "b"])
+  expect(asked()?.body).toContain("a · worktree has 2 files")
+  expect(sent.filter((one) => one.args.force)).toEqual([])
+  await asked()?.onConfirm()
+  expect(sent.at(-1)).toMatchObject({ op: "task.deleteFar", args: { taskIds: ["a"], force: true } })
+})
+
+test("trying a failed removal again never forces it, whatever was sent before", () => {
+  const failed = [{ taskId: "a", error: "x", code: "MACHINE_UNREACHABLE" }]
+  const { model, sent } = fixture([{ id: "a", on: "far" }], [{ ...dirty("j"), refused: [], failed }])
+  watchFarArchives(model)
+  expect(toasts.get()[0]?.text).toContain("far-pc")
+  toasts.get()[0]?.action?.run()
+  expect(sent.at(-1)).toMatchObject({ op: "task.deleteFar", args: { taskIds: ["a"] } })
+  expect(sent.at(-1)?.args.force).toBeUndefined()
+})
+
+test("a removal that went well says nothing", () => {
+  const { model, sent } = fixture([], [{ ...dirty("j"), refused: [], gone: ["a"] }])
+  watchFarArchives(model)
+  expect(toasts.get()).toEqual([])
+  expect(dialog.get()).toBeNull()
+  expect(sent.map((one) => one.op)).toEqual(["task.archiveFarEnd"])
+})
+
+test("keeping one attempt archives the others on that computer in the background, forcing only the ones named busy", async () => {
+  const { model, tasks, sent } = fixture([
+    { id: "a", on: "far" },
+    { id: "b", on: "far" },
+    { id: "c", on: "far", activity: { state: "running", forMs: 1 } },
+  ])
+  await keepAttempt(model, tasks[0] as TaskRow, tasks)
+  await asked()?.onConfirm()
+  expect(sent.filter((one) => one.op === "task.archiveFar").map((one) => [one.args.taskIds, one.args.force])).toEqual([
+    [["b"], undefined],
+    [["c"], true],
+  ])
 })

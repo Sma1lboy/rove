@@ -1,9 +1,11 @@
 import { readFileSync } from "node:fs"
 import type { ApiEnvelope, ApiParams } from "@sma1lboy/rove-mod-sdk/contract"
-import { subtreeIds, withOwnedCheckouts } from "../../task-tree.ts"
+import { deletionTargets, subtreeIds, withOwnedCheckouts } from "../../task-tree.ts"
 import type { ArchivePreflightRow, FarArchiveProblem, FarArchiveRequest } from "../contracts/archive-contracts.ts"
 import { BOT_CHAT_CONNECTOR } from "../contracts/bot-rows.ts"
 import type { MachinesPayload } from "../contracts/channels.ts"
+import type { CheckpointsLeft } from "../contracts/child-contracts.ts"
+import type { SerializedTask } from "../contracts/protocol.ts"
 import { logDaemonError } from "../infra/crash-log.ts"
 import { serialized, writeJsonAtomic } from "../infra/json-file.ts"
 import { OWNER_ONLY_FILE_MODE } from "../infra/owner-only.ts"
@@ -33,13 +35,30 @@ interface Job extends FarArchiveRequest {
 type Refused = FarArchiveProblem["refused"][number]
 type Failed = FarArchiveProblem["failed"][number]
 type Failure = Omit<Failed, "taskId">
-type Outcome = { readonly gone: Gone[]; readonly refused: Refused[]; readonly failed: Failed[] }
+type Outcome = {
+  readonly gone: Gone[]
+  readonly refused: Refused[]
+  readonly failed: Failed[]
+  readonly left?: readonly CheckpointsLeft[]
+}
+interface Result {
+  readonly taskId: string
+  readonly status: string
+  readonly changed?: readonly string[]
+  readonly promoted?: readonly string[]
+  readonly checkpointsLeft?: readonly CheckpointsLeft[]
+  readonly error?: string
+  readonly code?: string
+}
 
 const KEPT = 100
 const KEPT_MS = 24 * 60 * 60_000
 const NO_MACHINES: MachinesPayload = { machines: [], tasks: [], live: { activity: {}, changes: {}, tokens: {} } }
 const TOO_OLD: ReadonlySet<string> = new Set(["BAD_FLAG", "MACHINE_VERSION_SKEW"])
 const UNSURE: ReadonlySet<string> = new Set(["MACHINE_NO_ANSWER", "RPC_ERROR"])
+
+const leaving = (row: { readonly deletion?: { readonly phase: string } }) =>
+  row.deletion?.phase === "queued" || row.deletion?.phase === "running"
 
 const failureOf = (envelope: ApiEnvelope & { readonly ok: false }): Failure => ({
   error: envelope.error.message,
@@ -72,7 +91,9 @@ export class FarArchiveRunner {
 
   resume(): void {
     this.publish()
-    for (const job of this.jobs.values()) {
+    for (const [id, saved] of this.jobs) {
+      const job: Job = saved.phase === "waiting" && saved.force ? { ...saved, force: undefined } : saved
+      this.jobs.set(id, job)
       if (job.phase !== "done" || (job.undo && !job.restored)) this.start(job)
       else if (!job.settled) this.settleLater(job)
     }
@@ -91,7 +112,9 @@ export class FarArchiveRunner {
     const covers = Object.fromEntries(
       request.taskIds.map((id) => [
         id,
-        open(request.promote ? withOwnedCheckouts(rows, [id, ...chats(id)]) : under(id)),
+        request.remove
+          ? deletionTargets(rows, id, request.cascade)
+          : open(request.promote ? withOwnedCheckouts(rows, [id, ...chats(id)]) : under(id)),
       ]),
     )
     const [parent] = request.taskIds
@@ -118,7 +141,8 @@ export class FarArchiveRunner {
 
   async undo(id: string): Promise<void> {
     const job = this.jobs.get(id)
-    if (!job) throw new Error("UNKNOWN_ARCHIVE: this archive is no longer known here; restore the session instead")
+    if (!job || job.remove)
+      throw new Error("UNKNOWN_ARCHIVE: this archive is no longer known here; restore the session instead")
     if (job.undo && job.restored !== "failed") return
     job.undo = true
     job.restored = undefined
@@ -164,7 +188,8 @@ export class FarArchiveRunner {
       const sent = job.phase === "sent"
       job.phase = "done"
       job.gone = outcome.gone
-      if (!job.undo && outcome.refused.length + outcome.failed.length > 0) job.problem = this.problem(job, outcome)
+      if (!job.undo && (job.remove || outcome.refused.length + outcome.failed.length > 0))
+        job.problem = this.problem(job, outcome)
       if (job.undo && sent) {
         const unsure = outcome.failed.filter((row) => row.code !== undefined && UNSURE.has(row.code))
         job.gone = [...outcome.gone, ...unsure.map(({ taskId }) => this.goneAs(job, taskId))]
@@ -185,8 +210,17 @@ export class FarArchiveRunner {
     await this.save()
   }
 
-  private problem(job: Job, { refused, failed }: Pick<Outcome, "refused" | "failed">): FarArchiveProblem {
-    return { id: job.id, machine: job.machine, ...(job.promote ? { promote: true } : {}), refused, failed }
+  private problem(job: Job, { refused, failed, left }: Omit<Outcome, "gone">): FarArchiveProblem {
+    return {
+      id: job.id,
+      machine: job.machine,
+      ...(job.promote ? { promote: true } : {}),
+      ...(job.remove ? { remove: true, gone: job.gone.flatMap((row) => row.only) } : {}),
+      ...(job.cascade ? { cascade: true } : {}),
+      ...(left?.length ? { checkpointsLeft: left } : {}),
+      refused,
+      failed,
+    }
   }
 
   private goneAs(job: Job, taskId: string): Gone {
@@ -196,15 +230,17 @@ export class FarArchiveRunner {
   private async archive(job: Job): Promise<Outcome> {
     const none: Outcome = { gone: [], refused: [], failed: [] }
     if (job.phase === "sent") return this.asked(job, job.taskIds)
-    const checked = job.force || job.sure ? { ...none, go: job.taskIds } : await this.check(job)
+    const checked = job.force || job.sure || job.remove ? { ...none, go: job.taskIds } : await this.check(job)
     if (this.closed || job.undo || checked.go.length === 0) return checked
     job.phase = "sent"
     await this.save()
     if (this.closed) return none
-    const reply = await this.call(job.machine, "archive", {
+    const reply = await this.call(job.machine, job.remove ? "delete" : "archive", {
       "task-ids": checked.go.join(","),
       ...(job.force ? { force: true } : {}),
       ...(job.promote ? { "promote-children": true } : {}),
+      ...(job.remove ? { wait: true } : {}),
+      ...(job.cascade ? { cascade: true } : {}),
     })
     if (!reply.ok) {
       if (UNSURE.has(reply.error.code)) {
@@ -214,25 +250,19 @@ export class FarArchiveRunner {
       const failed = checked.go.map((taskId) => ({ taskId, ...failureOf(reply) }))
       return { ...none, refused: checked.refused, failed }
     }
-    const { results = [] } = reply.result as {
-      results?: readonly {
-        readonly taskId: string
-        readonly status: string
-        readonly changed?: readonly string[]
-        readonly promoted?: readonly string[]
-        readonly error?: string
-        readonly code?: string
-      }[]
-    }
-    const out: Outcome = { gone: [], refused: [...checked.refused], failed: [] }
+    const { results = [] } = reply.result as { results?: readonly Result[] }
+    const left = results.flatMap((row) => row.checkpointsLeft ?? [])
+    const out: Outcome = { gone: [], refused: [...checked.refused], failed: [], left }
     for (const taskId of checked.go) {
       const row = results.find((result) => result.taskId === taskId)
-      if (row?.status === "archived")
+      if (job.remove && row && row.status !== "failed") out.gone.push(this.goneAs(job, taskId))
+      else if (row?.status === "archived")
         out.gone.push({
           taskId,
           only: row.changed ?? job.covers[taskId] ?? [taskId],
           ...(row.promoted?.length ? { adopt: row.promoted } : {}),
         })
+      else if (row?.code === "DIRTY_WORKTREE") out.refused.push({ taskId, rows: [], reason: row.error })
       else if (row?.code === "TASK_BUSY") out.refused.push({ taskId, rows: [] })
       else
         out.failed.push({ taskId, error: row?.error ?? "no answer for it", ...(row?.code ? { code: row.code } : {}) })
@@ -272,10 +302,10 @@ export class FarArchiveRunner {
     let open: ReadonlySet<string> | null = null
     let last: Failure = { error: "", code: "MACHINE_NO_ANSWER" }
     for (;;) {
-      const reply = await this.dryRun(job, ids)
+      const reply = await this.stillThere(job, ids)
       if ("error" in reply) last = reply
       else {
-        open = new Set(reply.rows.map((row) => row.taskId))
+        open = reply.open
         if (!ids.some((id) => open?.has(id))) break
       }
       if (this.closed || Date.now() >= until) break
@@ -283,13 +313,30 @@ export class FarArchiveRunner {
     }
     const gone = open ? ids.filter((id) => !open.has(id)) : []
     const failure = open
-      ? { error: "the connection dropped and it was not archived", code: "NOT_ARCHIVED" }
+      ? { error: "the connection dropped before it was done", code: "NOT_ARCHIVED" }
       : { error: last.error, code: "MACHINE_NO_ANSWER" }
     return {
       gone: gone.map((id) => this.goneAs(job, id)),
       refused: [],
       failed: ids.filter((id) => !gone.includes(id)).map((taskId) => ({ taskId, ...failure })),
     }
+  }
+
+  private async stillThere(
+    job: Job,
+    ids: readonly string[],
+  ): Promise<{ readonly open: ReadonlySet<string> } | Failure> {
+    if (!job.remove) {
+      const reply = await this.dryRun(job, ids)
+      return "error" in reply ? reply : { open: new Set(reply.rows.map((row) => row.taskId)) }
+    }
+    const open = new Set<string>()
+    for (const taskId of ids) {
+      const reply = await this.call(job.machine, "get-task", { "task-id": taskId })
+      if (!reply.ok && reply.error.code !== "TASK_NOT_FOUND") return failureOf(reply)
+      if (reply.ok && !leaving((reply.result as { task: SerializedTask }).task)) open.add(taskId)
+    }
+    return { open }
   }
 
   private async restore(job: Job): Promise<Failed[]> {
@@ -350,6 +397,7 @@ export class FarArchiveRunner {
       if (job.phase !== "done" || job.settled || this.running.has(job.id)) continue
       const agrees = this.touched(job).every((id) => {
         const row = rows.get(id)
+        if (job.remove) return !row || (!row.origin?.stale && row.deletion?.phase === "error")
         return !row || (!row.origin?.stale && (row.archived === true) === !job.undo)
       })
       if (!agrees) continue
@@ -366,7 +414,8 @@ export class FarArchiveRunner {
     void this.wait(this.deps.settleMs ?? 30_000).then(() => {
       if (this.closed || job.settled) return
       const ids = new Set(this.touched(job))
-      if (this.rows().some((row) => ids.has(row.id) && row.origin?.stale)) return this.settleLater(job)
+      if (this.rows().some((row) => ids.has(row.id) && (row.origin?.stale || leaving(row))))
+        return this.settleLater(job)
       job.settled = true
       this.publish()
       void this.save()
@@ -387,12 +436,15 @@ export class FarArchiveRunner {
   private publish(): void {
     if (this.closed) return
     const over: Record<string, boolean> = {}
+    const gone: string[] = []
     const problems: FarArchiveProblem[] = []
     for (const job of this.jobs.values()) {
       if (job.problem) problems.push(job.problem)
-      if (!job.settled) for (const id of this.touched(job)) over[id] = !job.undo
+      if (job.settled) continue
+      if (job.remove) gone.push(...this.touched(job))
+      else for (const id of this.touched(job)) over[id] = !job.undo
     }
-    const archives = { over, problems }
+    const archives = { over, ...(gone.length > 0 ? { gone } : {}), problems }
     const text = JSON.stringify(archives)
     if (text === this.shown) return
     this.shown = text

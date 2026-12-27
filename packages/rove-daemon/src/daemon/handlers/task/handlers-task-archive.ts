@@ -86,6 +86,23 @@ export const ARCHIVE_HANDLERS: readonly DaemonRequestHandler[] = [
     },
   },
   {
+    name: "task.deleteFar",
+    async handle(payload, ctx) {
+      const taskIds = stringList(payload.taskIds, "taskIds")
+      const cascade = optionalBoolean(payload, "cascade") === true
+      if (cascade && taskIds.length > 1) throw new Error("cascade takes one task")
+      await farArchives(ctx).submit({
+        id: requireString(payload, "id"),
+        machine: requireString(payload, "machine"),
+        taskIds,
+        remove: true,
+        ...(cascade ? { cascade } : {}),
+        ...(optionalBoolean(payload, "force") === true ? { force: true } : {}),
+      })
+      return { ok: true }
+    },
+  },
+  {
     name: "task.archiveFarEnd",
     async handle(payload, ctx) {
       const id = requireString(payload, "id")

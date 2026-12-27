@@ -67,6 +67,13 @@ describe("MachineFeed", () => {
     machines.set({ ...plain, archives: { over: { "box-1": true, "box-2": false }, problems: [problem] } })
     expect(archived()).toEqual(["box-1"])
     expect(feed.archiveProblemsSignal().get()).toEqual([problem])
+    machines.set({ ...plain, archives: { over: {}, gone: ["box-1"], problems: [] } })
+    expect(
+      feed
+        .tasksSignal()
+        .get()
+        .map((t) => t.id),
+    ).toEqual(["local-1", "box-2"])
     machines.set(plain)
     expect(archived()).toEqual(["box-2"])
     expect(feed.archiveProblemsSignal().get()).toEqual([])
