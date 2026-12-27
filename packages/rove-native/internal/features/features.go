@@ -82,6 +82,7 @@ func New() *feature.Registry {
 	sessions.Register(r)
 	settings.Register(r)
 	inbox.Register(r)
+	r.TabDraft, r.SetTabDraft = chat.TabDraft, chat.SetTabDraft
 	bots.Register(r)
 	routines.Register(r)
 	kanban.Register(r)

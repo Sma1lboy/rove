@@ -183,8 +183,11 @@ type Command struct {
 }
 
 type Registry struct {
-	tabs           Tabs
-	widgetsDialog  WidgetsDialog
+	tabs          Tabs
+	widgetsDialog WidgetsDialog
+	TabDraft      func(app *state.App, taskID, tabID string) string
+	SetTabDraft   func(app *state.App, taskID, tabID, text string)
+
 	initialPage    string
 	sidebar        []SidebarSlot
 	pages          []Page
