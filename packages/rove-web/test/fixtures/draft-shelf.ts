@@ -10,6 +10,7 @@ export function memoryShelf() {
   const is = { full: false, dead: false, silent: false, unstoppable: false }
   const unreadable = new Set<number>()
   let release = () => {}
+  let lost = () => {}
   let gate = Promise.resolve()
   const answer = async () => {
     if (is.silent) await new Promise(() => {})
@@ -59,9 +60,17 @@ export function memoryShelf() {
       await room()
       marks.set(slot, mark)
     },
+    onLost(run) {
+      lost = run
+    },
   }
   return {
     shelf,
+    lose() {
+      drafts.clear()
+      marks.clear()
+      lost()
+    },
     drafts,
     marks,
     is,

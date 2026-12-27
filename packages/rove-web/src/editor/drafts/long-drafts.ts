@@ -25,6 +25,7 @@ export interface LongDrafts {
   drop(slot: string): void
   done(slot: string, at: number): void
   canMark(slot: string): Promise<boolean>
+  onLost(run: () => void): void
 }
 
 function patient<T>(work: Promise<T>): Promise<T> {
@@ -162,6 +163,7 @@ export function longDrafts(shelf: DraftShelf): LongDrafts {
         () => true,
         () => false,
       ),
+    onLost: (run) => shelf.onLost(run),
   }
   return long
 }

@@ -31,6 +31,7 @@ export interface DraftShelf {
   put(slot: string, at: number, draft: ShelfDraft, keepFrom: number, atOnce: boolean): Putting
   drop(slot: string, at?: number): Promise<void>
   mark(slot: string, mark: ShelfMark): Promise<void>
+  onLost(run: () => void): void
 }
 
 interface Head {
@@ -58,6 +59,7 @@ const finished = (tx: IDBTransaction): Promise<void> =>
 export function draftShelf(factory: IDBFactory): DraftShelf {
   let open: IDBDatabase | null = null
   let opening: Promise<IDBDatabase> | null = null
+  let lost = () => {}
   const lastSent = new Map<string, { readonly id: number; readonly text: string }>()
 
   const database = (): Promise<IDBDatabase> => {
@@ -73,7 +75,11 @@ export function draftShelf(factory: IDBFactory): DraftShelf {
           open = null
           opening = null
         }
-        db.onclose = closed
+        db.onclose = () => {
+          closed()
+          lastSent.clear()
+          lost()
+        }
         db.onversionchange = () => {
           db.close()
           closed()
@@ -199,5 +205,8 @@ export function draftShelf(factory: IDBFactory): DraftShelf {
         tx.objectStore(MARKS).delete(slot)
       }),
     mark: (slot, mark) => change((tx) => void tx.objectStore(MARKS).put(mark, slot)),
+    onLost(run) {
+      lost = run
+    },
   }
 }
