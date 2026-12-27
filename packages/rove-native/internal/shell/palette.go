@@ -1,6 +1,7 @@
 package shell
 
 import (
+	"rove-native/internal/kit"
 	"slices"
 
 	s "github.com/egoist/mygo/style"
@@ -40,7 +41,7 @@ func dialogHead(app *state.App, sz theme.TypeScale, titleKey, closeKey string, o
 			s.FontSize(sz.Display), s.FontWeight(s.Semibold), s.LineHeight(theme.BodyLineHeight), s.Grow(1), s.MinWidth(0),
 			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 		)
-		iconButton(app, closeKey, "close", func() string { return i18n.T("shell.close") }, nil, onClose)
+		kit.CloseButton(app, closeKey, onClose)
 	})
 }
 
@@ -61,7 +62,7 @@ func mutedText(app *state.App, text string, size func() float32) ui.Element {
 func commandPalette(app *state.App, reg *feature.Registry) {
 	ctx := ui.Current()
 	visits := watchVisits(app)
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	ui.DialogBase(app.PaletteOpen, func(backdrop, panel ui.Element) {
 		surface := keys.Surface(app.PaletteSurface.Peek())
 		query, chosen := ui.NewSignal(""), ui.NewSignal("")

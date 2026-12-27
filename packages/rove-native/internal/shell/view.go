@@ -236,10 +236,6 @@ func watchTheme(app *state.App, c *ui.Context) {
 	}, func(struct{}, struct{}) { apply() }, nil)
 }
 
-func typeScale(app *state.App) theme.TypeScale {
-	return theme.Type(func() float64 { return app.Prefs.Get().UIFontSize })
-}
-
 func Fatal(message string) func() {
 	sz := theme.Type(func() float64 { return 14 })
 	return func() {

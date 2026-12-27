@@ -1,6 +1,7 @@
 package sessions
 
 import (
+	"rove-native/internal/kit"
 	"strings"
 	"time"
 
@@ -30,11 +31,11 @@ func askAgent(app *state.App, taskID, kind string) {
 		var reply struct {
 			Prompt string `json:"prompt"`
 		}
-		err := call(app, 20*time.Second, "task.prompt", map[string]any{"taskId": taskID, "kind": kind}, &reply)
+		err := kit.Call(app, 20*time.Second, "task.prompt", map[string]any{"taskId": taskID, "kind": kind}, &reply)
 		app.Post(func() {
 			switch {
 			case err != nil:
-				toast(app, "error", errorText(err))
+				toast(app, "error", kit.ErrorText(err))
 			case reply.Prompt == "" || composer.SetDraftFor == nil || composer.DraftFor == nil:
 				toast(app, "error", i18n.Peek("sessions.stripNoEngine"))
 			default:

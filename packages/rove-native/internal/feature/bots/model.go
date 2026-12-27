@@ -3,7 +3,6 @@ package bots
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"maps"
 	"strconv"
@@ -14,8 +13,8 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/avatar"
-	"rove-native/internal/bridge"
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -416,29 +415,8 @@ func (m *Model) do(ctx context.Context, op string, args any, out any) error {
 	return m.app.Client.Request(ctx, op, args, out)
 }
 
-func (m *Model) toastNow(kind, msg string) {
-	if m.ctx == nil {
-		return
-	}
-	m.ctx.AddToast(ui.Toast{ID: "bots-" + kind, Type: kind, Title: msg})
-}
-
 func (m *Model) toast(kind, msg string) {
-	m.post(func() { m.toastNow(kind, msg) })
-}
-
-func errorText(err error) string {
-	var api *bridge.APIError
-	if errors.As(err, &api) {
-		if api.Code == "NOT_CONNECTED" {
-			return i18n.Peek("bots.notConnected")
-		}
-		if api.Message != "" {
-			return api.Message
-		}
-		return api.Code
-	}
-	return err.Error()
+	m.post(func() { kit.Toast(m.ctx, kind, msg) })
 }
 
 func (m *Model) refresh() {
@@ -454,7 +432,7 @@ func (m *Model) refresh() {
 			if m.Loaded.Peek() {
 				return
 			}
-			m.LoadErr.Set(errorText(err))
+			m.LoadErr.Set(kit.ErrorText(err))
 		})
 		return
 	}

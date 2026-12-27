@@ -3,7 +3,6 @@ package usage
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"maps"
 	"sort"
 	"strings"
@@ -15,6 +14,7 @@ import (
 	"rove-native/internal/bridge"
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -358,33 +358,6 @@ func newModel(app *state.App) *Model {
 	return m
 }
 
-func errorText(err error) string {
-	if err == nil {
-		return ""
-	}
-	var apiErr *bridge.APIError
-	if errors.As(err, &apiErr) {
-		if apiErr.Message != "" {
-			if apiErr.Code != "" {
-				return apiErr.Code + ": " + apiErr.Message
-			}
-			return apiErr.Message
-		}
-		if apiErr.Code != "" {
-			return apiErr.Code
-		}
-	}
-	return err.Error()
-}
-
-func errorCode(err error) string {
-	var apiErr *bridge.APIError
-	if errors.As(err, &apiErr) {
-		return apiErr.Code
-	}
-	return ""
-}
-
 func (m *Model) do(ctx context.Context, op string, args any, out any) error {
 	if m.request != nil {
 		return m.request(ctx, op, args, out)
@@ -537,16 +510,10 @@ func (m *Model) savePref(key string, value any, revert func()) {
 		if err != nil {
 			m.post(func() {
 				revert()
-				m.toast("error", fill("usage.prefFailed", "error", errorText(err)))
+				kit.Toast(m.ctx, "error", fill("usage.prefFailed", "error", kit.ErrorText(err)))
 			})
 		}
 	}()
-}
-
-func (m *Model) toast(kind, text string) {
-	if m.ctx != nil {
-		m.ctx.AddToast(ui.Toast{Type: kind, Title: text, Timeout: 6 * time.Second})
-	}
 }
 
 func (m *Model) ToggleFold(key string) {
@@ -594,7 +561,7 @@ func (m *Model) loadReceipt() {
 		m.end("receipt")
 		m.post(func() {
 			if err != nil {
-				m.ReceiptErr.Set(errorText(err))
+				m.ReceiptErr.Set(kit.ErrorText(err))
 				m.ReceiptStale.Set(m.ReceiptLoaded.Peek())
 				m.ReceiptLoaded.Set(true)
 				return
@@ -619,7 +586,7 @@ func (m *Model) loadQuota() {
 		m.end("quota")
 		m.post(func() {
 			if err != nil {
-				m.QuotaErr.Set(errorText(err))
+				m.QuotaErr.Set(kit.ErrorText(err))
 				m.QuotaStale.Set(m.QuotaLoaded.Peek())
 				m.QuotaLoaded.Set(true)
 				return
@@ -661,7 +628,7 @@ func (m *Model) loadOutcomes() {
 		m.end("outcomes")
 		m.post(func() {
 			if err != nil {
-				m.OutcomesErr.Set(errorText(err))
+				m.OutcomesErr.Set(kit.ErrorText(err))
 				m.OutcomesStale.Set(m.OutcomesLoaded.Peek())
 				m.OutcomesLoaded.Set(true)
 				return
@@ -686,11 +653,11 @@ func (m *Model) loadSessions() {
 		m.end("sessions")
 		m.post(func() {
 			if err != nil {
-				if errorCode(err) == "UNKNOWN_OP" {
+				if kit.ErrorCode(err) == "UNKNOWN_OP" {
 					m.SessionsOld.Set(true)
 					m.SessionsErr.Set("")
 				} else {
-					m.SessionsErr.Set(errorText(err))
+					m.SessionsErr.Set(kit.ErrorText(err))
 					m.SessionsStale.Set(m.SessionsLoaded.Peek())
 				}
 				m.SessionsLoaded.Set(true)
@@ -718,11 +685,11 @@ func (m *Model) loadStats() {
 		m.end("stats")
 		m.post(func() {
 			if err != nil {
-				if errorCode(err) == "LOCAL_ONLY" {
+				if kit.ErrorCode(err) == "LOCAL_ONLY" {
 					m.StatsRefused.Set(true)
 					m.StatsErr.Set("")
 				} else {
-					m.StatsErr.Set(errorText(err))
+					m.StatsErr.Set(kit.ErrorText(err))
 					m.StatsStale.Set(m.StatsLoaded.Peek())
 				}
 				m.StatsLoaded.Set(true)

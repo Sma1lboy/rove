@@ -11,6 +11,7 @@ import (
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
 	"rove-native/internal/keys"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/statusdots"
 )
@@ -228,7 +229,7 @@ func hitItems(said searchState, tasks []state.Task, nameOf func(state.Task) stri
 		seen[key]++
 		out = append(out, paletteItem{
 			key: key + ":" + strconv.Itoa(seen[key]), kind: paletteHit, id: hit.TaskID, tabID: hit.TabID, title: hit.Title,
-			meta:    i18n.T(who) + " · " + compactAge(time.Since(hitTime(hit.At))),
+			meta:    i18n.T(who) + " · " + kit.Age(float64(time.Since(hitTime(hit.At)).Milliseconds())),
 			place:   strings.Join(slices.DeleteFunc(place, func(part string) bool { return part == "" }), " · "),
 			snippet: oneLine(hit.Snippet), query: said.query, archived: archived,
 		})

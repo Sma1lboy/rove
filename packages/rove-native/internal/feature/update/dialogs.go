@@ -6,6 +6,7 @@ import (
 
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -89,8 +90,8 @@ func promptDialog(app *state.App, m *Model) {
 					)
 				})
 				ui.Box().Style(s.Grow(1))
-				pill(app, sz, "update-prompt-later", func() string { return i18n.T("update.promptLater") }, false, nil, close)
-				pill(app, sz, "update-prompt-yes", func() string { return i18n.T("update.promptYes") }, true, nil, m.accept).Focus()
+				kit.Button(app, kit.ButtonProps{Key: "update-prompt-later", Label: func() string { return i18n.T("update.promptLater") }, OnClick: close})
+				kit.Button(app, kit.ButtonProps{Key: "update-prompt-yes", Label: func() string { return i18n.T("update.promptYes") }, Tone: kit.Primary, OnClick: m.accept}).Focus()
 			})
 		})
 	})
@@ -120,14 +121,14 @@ func newsDialog(app *state.App, m *Model) {
 					s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.TextColor(muted(app)),
 				)
 				ui.Box().Style(s.Grow(1))
-				pill(app, sz, "whats-new-open", func() string { return i18n.T("update.newsOpenRelease") }, false, nil, func() {
+				kit.Button(app, kit.ButtonProps{Key: "whats-new-open", Label: func() string { return i18n.T("update.newsOpenRelease") }, OnClick: func() {
 					url := releaseBase + n.to
 					if n.note != nil && n.note.URL != "" {
 						url = n.note.URL
 					}
 					_ = m.open(url)
-				})
-				pill(app, sz, "whats-new-continue", func() string { return i18n.T("update.newsContinue") }, true, nil, close).Focus()
+				}})
+				kit.Button(app, kit.ButtonProps{Key: "whats-new-continue", Label: func() string { return i18n.T("update.newsContinue") }, Tone: kit.Primary, OnClick: close}).Focus()
 			})
 		})
 	})

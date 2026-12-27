@@ -1,7 +1,6 @@
 package shell
 
 import (
-	"context"
 	"fmt"
 	"slices"
 	"strings"
@@ -12,12 +11,13 @@ import (
 
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
 
 func footer(app *state.App, reg *feature.Registry, quota quotaSignals) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	settingsPage, hasSettings := reg.Page("settings")
 	settingsTitle := func() string {
 		if hasSettings && settingsPage.Title != nil {
@@ -28,12 +28,10 @@ func footer(app *state.App, reg *feature.Registry, quota quotaSignals) {
 	gap := ui.NewSignalFunc([]string(nil), slices.Equal)
 	fetchGap := func() {
 		go func() {
-			ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-			defer cancel()
 			var reply struct {
 				Engines []string `json:"engines"`
 			}
-			if err := app.Client.Request(ctx, "skill.missing", map[string]any{}, &reply); err != nil {
+			if err := kit.Call(app, 15*time.Second, "skill.missing", map[string]any{}, &reply); err != nil {
 				return
 			}
 			app.Post(func() { gap.Set(reply.Engines) })

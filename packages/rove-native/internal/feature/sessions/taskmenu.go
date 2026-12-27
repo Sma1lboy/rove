@@ -14,6 +14,7 @@ import (
 	"rove-native/internal/feature/continuechat"
 	"rove-native/internal/i18n"
 	"rove-native/internal/keys"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -30,7 +31,7 @@ func openTab(app *state.App, taskID, kind string) error {
 		TabID  string `json:"tabId"`
 		TaskID string `json:"taskId"`
 	}
-	if err := call(app, 30*time.Second, "tab.new", args, &reply); err != nil {
+	if err := kit.Call(app, 30*time.Second, "tab.new", args, &reply); err != nil {
 		return err
 	}
 	if reply.TaskID != "" {
@@ -47,7 +48,7 @@ func openTab(app *state.App, taskID, kind string) error {
 func background(app *state.App, run func() error) {
 	go func() {
 		if err := run(); err != nil {
-			app.Post(func() { toast(app, "error", errorText(err)) })
+			app.Post(func() { toast(app, "error", kit.ErrorText(err)) })
 		}
 	}()
 }
@@ -66,7 +67,7 @@ func copyPath(app *state.App, taskID string) {
 				WorktreePath string `json:"worktreePath"`
 			} `json:"task"`
 		}
-		if err := call(app, 15*time.Second, "task.get", map[string]any{"taskId": taskID}, &reply); err != nil {
+		if err := kit.Call(app, 15*time.Second, "task.get", map[string]any{"taskId": taskID}, &reply); err != nil {
 			return err
 		}
 		app.Post(func() { copyText(app, "sessions.copiedPath", reply.Task.WorktreePath) })
@@ -80,7 +81,7 @@ func openEditor(app *state.App, taskID string) {
 			Outcome string `json:"outcome"`
 			Label   string `json:"label"`
 		}
-		if err := call(app, 20*time.Second, "task.openEditor", map[string]any{"taskId": taskID}, &reply); err != nil {
+		if err := kit.Call(app, 20*time.Second, "task.openEditor", map[string]any{"taskId": taskID}, &reply); err != nil {
 			return err
 		}
 		app.Post(func() {
@@ -101,7 +102,7 @@ func syncBase(app *state.App, taskID string) {
 			BaseRef        string `json:"baseRef"`
 			AlreadyCurrent bool   `json:"alreadyCurrent"`
 		}
-		err := call(app, 120*time.Second, "task.syncBase", map[string]any{"taskId": taskID}, &reply)
+		err := kit.Call(app, 120*time.Second, "task.syncBase", map[string]any{"taskId": taskID}, &reply)
 		app.Post(func() {
 			if err == nil {
 				key := "sessions.syncDone"
@@ -111,7 +112,7 @@ func syncBase(app *state.App, taskID string) {
 				toast(app, "", fill(key, "base", reply.BaseRef))
 				return
 			}
-			msg := errorText(err)
+			msg := kit.ErrorText(err)
 			for code, key := range map[string]string{"SYNC_CONFLICT": "sessions.syncConflict", "SYNC_WORKTREE_DIRTY": "sessions.syncDirty"} {
 				if _, rest, ok := strings.Cut(msg, code); ok {
 					files := strings.TrimSpace(strings.TrimPrefix(rest, ":"))
@@ -134,13 +135,13 @@ func fixChecks(app *state.App, taskID string) {
 			Outcome string `json:"outcome"`
 			Detail  string `json:"detail"`
 		}
-		err := call(app, 30*time.Second, "task.fixChecks", map[string]any{"taskId": taskID}, &reply)
+		err := kit.Call(app, 30*time.Second, "task.fixChecks", map[string]any{"taskId": taskID}, &reply)
 		app.Post(func() {
 			switch {
-			case errorCode(err) == "INPUT_TYPED":
+			case kit.ErrorCode(err) == "INPUT_TYPED":
 				toast(app, "error", i18n.Peek("sessions.inputTyped"))
 			case err != nil:
-				toast(app, "error", errorText(err))
+				toast(app, "error", kit.ErrorText(err))
 			case reply.Outcome == "sent":
 				toast(app, "", i18n.Peek("sessions.fixSent"))
 			case reply.Detail != "":
@@ -155,7 +156,7 @@ func renameTask(app *state.App, task state.Task) {
 	askText(app, textReq{
 		title: i18n.Peek("sessions.menuRename"), initial: task.Title, submit: i18n.Peek("sessions.save"), required: true,
 		run: func(v string) error {
-			return call(app, 20*time.Second, "task.rename", map[string]any{"taskId": task.ID, "title": v}, nil)
+			return kit.Call(app, 20*time.Second, "task.rename", map[string]any{"taskId": task.ID, "title": v}, nil)
 		},
 	})
 }
@@ -164,7 +165,7 @@ func renameBranch(app *state.App, task state.Task) {
 	askText(app, textReq{
 		title: i18n.Peek("sessions.renameBranch"), initial: task.Branch, submit: i18n.Peek("sessions.save"), required: true,
 		run: func(v string) error {
-			return call(app, 30*time.Second, "task.setBranch", map[string]any{"taskId": task.ID, "branch": v}, nil)
+			return kit.Call(app, 30*time.Second, "task.setBranch", map[string]any{"taskId": task.ID, "branch": v}, nil)
 		},
 	})
 }
@@ -174,7 +175,7 @@ func moveToProject(app *state.App, task state.Task) {
 		var reply struct {
 			Repos []string `json:"repos"`
 		}
-		if err := call(app, 15*time.Second, "repos.list", nil, &reply); err != nil {
+		if err := kit.Call(app, 15*time.Second, "repos.list", nil, &reply); err != nil {
 			return err
 		}
 		app.Post(func() {
@@ -208,7 +209,7 @@ func moveToProject(app *state.App, task state.Task) {
 					if repo != "" {
 						target, name = repo, filepath.Base(repo)
 					}
-					if err := call(app, 30*time.Second, "task.moveToProject", map[string]any{"taskId": task.ID, "repo": target}, nil); err != nil {
+					if err := kit.Call(app, 30*time.Second, "task.moveToProject", map[string]any{"taskId": task.ID, "repo": target}, nil); err != nil {
 						return err
 					}
 					app.Post(func() { toast(app, "", fill("sessions.movedToProject", "project", name)) })

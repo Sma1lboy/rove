@@ -12,6 +12,7 @@ import (
 
 	"rove-native/internal/i18n"
 	"rove-native/internal/keys"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -83,7 +84,7 @@ func RefreshRove(app *state.App) {
 		return
 	}
 	if !h.info.Peek().stale {
-		h.ctx.AddToast(ui.Toast{ID: "refresh-rove", Type: "error", Title: i18n.Peek("shell.refreshCurrent")})
+		kit.Toast(h.ctx, "error", i18n.Peek("shell.refreshCurrent"))
 		return
 	}
 	h.ask.Set(true)
@@ -103,9 +104,7 @@ func restartDaemon(app *state.App, h *healthState) {
 	}
 	go func() {
 		defer app.Post(func() { h.restarting = false })
-		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-		defer cancel()
-		if err := app.Client.Request(ctx, "update.restart", map[string]any{}, nil); err != nil {
+		if err := kit.Call(app, 30*time.Second, "update.restart", map[string]any{}, nil); err != nil {
 			app.Post(func() { toast("error", "", err.Error()) })
 			return
 		}
@@ -151,7 +150,7 @@ func refreshHint(app *state.App, info daemonHealth) string {
 
 func refreshPill(app *state.App, labelled func() bool) {
 	h := healthFor(app)
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	ui.Show(func() bool { return h.info.Get().stale }, func() {
 		hovered := ui.NewSignal(false)
 		ui.Row().Style(

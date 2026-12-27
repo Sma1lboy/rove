@@ -5,9 +5,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/egoist/mygo/ui"
-
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -118,7 +117,7 @@ func preflight(app *state.App, ids []string) map[string]preflightRow {
 	var reply struct {
 		Tasks []preflightRow `json:"tasks"`
 	}
-	err := call(app, 15*time.Second, "task.archivePreflight", map[string]any{"taskIds": ids}, &reply)
+	err := kit.Call(app, 15*time.Second, "task.archivePreflight", map[string]any{"taskIds": ids}, &reply)
 	out := make(map[string]preflightRow, len(ids))
 	if err != nil {
 		for _, id := range ids {
@@ -133,10 +132,10 @@ func preflight(app *state.App, ids []string) map[string]preflightRow {
 
 func restore(app *state.App, id string) {
 	go func() {
-		err := call(app, 30*time.Second, "task.archive", map[string]any{"taskId": id, "archived": false}, nil)
+		err := kit.Call(app, 30*time.Second, "task.archive", map[string]any{"taskId": id, "archived": false}, nil)
 		app.Post(func() {
 			if err != nil {
-				toast(app, "error", fill("sessions.restoreFailed", "error", errorText(err)))
+				toast(app, "error", fill("sessions.restoreFailed", "error", kit.ErrorText(err)))
 				return
 			}
 			app.RefreshTasks()
@@ -153,8 +152,8 @@ func undoArchive(app *state.App, id string, reply archiveReply) {
 		if len(reply.Promoted) > 0 {
 			args["adopt"] = reply.Promoted
 		}
-		if err := call(app, 30*time.Second, "task.archive", args, nil); err != nil {
-			app.Post(func() { toast(app, "error", fill("sessions.restoreFailed", "error", errorText(err))) })
+		if err := kit.Call(app, 30*time.Second, "task.archive", args, nil); err != nil {
+			app.Post(func() { toast(app, "error", fill("sessions.restoreFailed", "error", kit.ErrorText(err))) })
 		}
 	}()
 }
@@ -165,7 +164,7 @@ func runArchive(app *state.App, task state.Task, extra map[string]any) error {
 		args[k] = v
 	}
 	var reply archiveReply
-	if err := call(app, 30*time.Second, "task.archive", args, &reply); err != nil {
+	if err := kit.Call(app, 30*time.Second, "task.archive", args, &reply); err != nil {
 		return err
 	}
 	app.Post(func() {
@@ -178,10 +177,7 @@ func runArchive(app *state.App, task state.Task, extra map[string]any) error {
 			toast(app, "", text)
 			return
 		}
-		toastWith(app, ui.Toast{
-			ID: "sessions-archived-" + task.ID, Title: text, Action: i18n.Peek("sessions.undo"), Timeout: 8 * time.Second,
-			OnAction: func() { undoArchive(app, task.ID, reply) },
-		})
+		kit.ToastAction(window(app), "", text, i18n.Peek("sessions.undo"), func() { undoArchive(app, task.ID, reply) })
 	})
 	return nil
 }
@@ -208,11 +204,11 @@ func archiveNow(app *state.App, task state.Task) {
 			return
 		}
 		app.Post(func() {
-			if errorCode(err) == "TASK_BUSY" {
+			if kit.ErrorCode(err) == "TASK_BUSY" {
 				ask(app, *busyConfirm(app, task, nil, nil))
 				return
 			}
-			toast(app, "error", fill("sessions.archiveFailed", "error", errorText(err)))
+			toast(app, "error", fill("sessions.archiveFailed", "error", kit.ErrorText(err)))
 		})
 	}()
 }
@@ -245,7 +241,7 @@ func Archive(app *state.App, id string) {
 		app.Post(func() {
 			escalate := func(extra func(secondary bool) map[string]any) func(error, bool) *confirmReq {
 				return func(err error, secondary bool) *confirmReq {
-					if errorCode(err) != "TASK_BUSY" {
+					if kit.ErrorCode(err) != "TASK_BUSY" {
 						return nil
 					}
 					return busyConfirm(app, task, nil, extra(secondary))

@@ -11,11 +11,12 @@ import (
 	wksp "rove-native/internal/feature/workspace"
 	"rove-native/internal/i18n"
 	"rove-native/internal/keys"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
 func openPaletteItem(app *state.App, reg *feature.Registry, ctx *ui.Context, surface keys.Surface, item paletteItem) {
-	fail := func(key string) { ctx.AddToast(ui.Toast{ID: "palette", Type: "error", Title: i18n.Peek(key)}) }
+	fail := func(key string) { kit.Toast(ctx, "error", i18n.Peek(key)) }
 	app.PaletteOpen.Set(false)
 	app.Post(func() {
 		switch item.kind {

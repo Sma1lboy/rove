@@ -9,6 +9,7 @@ import (
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -41,7 +42,7 @@ func sortLabel(mode SortMode) string {
 func groupRow(r *rail, it Item, shown func() []string) {
 	app, reg, collapsed, change := r.app, r.reg, r.a.collapsed, r.change
 	group := it.Group
-	sz := sessionType(app)
+	sz := kit.Type(app)
 	hovered := ui.NewSignal(false)
 	menuOpen := ui.NewSignal(false)
 	toggle := func() {

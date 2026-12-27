@@ -10,12 +10,13 @@ import (
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
 	"rove-native/internal/keys"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
 
 func helpOverlay(app *state.App, reg *feature.Registry, store *keys.Store) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	surface := keys.SurfaceNone
 	ui.Watch(app.HelpOpen.Get, func(open, _ bool) {
 		if open {

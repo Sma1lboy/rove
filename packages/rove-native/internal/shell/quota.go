@@ -1,7 +1,6 @@
 package shell
 
 import (
-	"context"
 	"encoding/json"
 	"log"
 	"reflect"
@@ -16,6 +15,7 @@ import (
 	"rove-native/internal/feature"
 	"rove-native/internal/feature/usage"
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -39,9 +39,7 @@ func watchQuota(app *state.App, c *ui.Context) quotaSignals {
 	}
 	request := func(op string, out any, done func()) {
 		go func() {
-			ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-			defer cancel()
-			if err := app.Client.Request(ctx, op, map[string]any{}, out); err != nil {
+			if err := kit.Call(app, 15*time.Second, op, map[string]any{}, out); err != nil {
 				log.Printf("[rove-native] %s: %v", op, err)
 				return
 			}
@@ -92,7 +90,7 @@ func quotaText(sz theme.TypeScale, value func() string, color func() s.Color) ui
 }
 
 func quotaLine(app *state.App, reg *feature.Registry, q quotaSignals) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	open := ui.NewSignal(false)
 	hovered := ui.NewSignal(false)
 	slot := func() usage.Slot {

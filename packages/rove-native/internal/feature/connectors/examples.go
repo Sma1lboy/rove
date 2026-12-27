@@ -6,6 +6,7 @@ import (
 
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -32,7 +33,7 @@ func exampleTone(app *state.App, tone string) s.Color {
 }
 
 func exampleFrame(app *state.App, label, note string, children func()) ui.Element {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	return ui.Column().Style(
 		s.Width(s.Fill), s.Padding(12), s.Gap(10), s.Radius(10),
 		s.Background(func() s.Color { return app.Palette.Get().Paper }),
@@ -54,7 +55,7 @@ func exampleFrame(app *state.App, label, note string, children func()) ui.Elemen
 }
 
 func exampleLine(app *state.App, iconName, title, note, state, tone string) ui.Element {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	return ui.Row().Style(s.Width(s.Fill), s.Gap(9), s.Align(s.Center)).Children(func() {
 		ui.Box().Style(s.Width(18), s.Height(18), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
 			icons.Icon(iconName).Style(
@@ -84,7 +85,7 @@ func exampleLine(app *state.App, iconName, title, note, state, tone string) ui.E
 }
 
 func exampleSaid(app *state.App, text string) ui.Element {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	return ui.Row().Style(s.Width(s.Fill), s.Justify(s.End)).Children(func() {
 		ui.Box().Style(
 			s.Padding(8, 12), s.Radius(10), s.MaxWidth(s.Percent(85)),
@@ -100,7 +101,7 @@ func exampleSaid(app *state.App, text string) ui.Element {
 
 func exampleSampleChat(app *state.App, ask, by, answer string) func() {
 	return func() {
-		sz := typeScale(app)
+		sz := kit.Type(app)
 		exampleSaid(app, ask)
 		ui.Column().Style(s.Width(s.Fill), s.Gap(2)).Children(func() {
 			ui.Text(by).Style(

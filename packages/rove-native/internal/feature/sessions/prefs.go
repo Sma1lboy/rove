@@ -1,7 +1,6 @@
 package sessions
 
 import (
-	"context"
 	"encoding/json"
 	"log"
 	"sync"
@@ -10,6 +9,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/bridge"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -137,25 +137,21 @@ func changeModes(app *state.App, ctx *ui.Context, sortSig *ui.Signal[SortMode], 
 				st.Group = prev.group
 			})
 			if ctx != nil {
-				ctx.AddToast(ui.Toast{ID: "sessions-pref-error", Type: "error", Title: errorText(err)})
+				kit.ToastError(ctx, err)
 			}
 		})
 	}()
 }
 
 func savePref(app *state.App, key string, value string) error {
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-	defer cancel()
-	return app.Client.Request(ctx, "prefs.set", map[string]any{"key": key, "value": value}, nil)
+	return kit.Call(app, 15*time.Second, "prefs.set", map[string]any{"key": key, "value": value}, nil)
 }
 
 func watchRailPrefs(app *state.App, sortSig *ui.Signal[SortMode], groupSig *ui.Signal[GroupMode], pins *ui.Signal[[]string], userChanged *bool) func() {
 	fetch := func() {
 		go func() {
-			ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-			defer cancel()
 			var reply bridge.PrefsReply
-			if err := app.Client.Request(ctx, "prefs.get", nil, &reply); err != nil {
+			if err := kit.Call(app, 15*time.Second, "prefs.get", nil, &reply); err != nil {
 				log.Printf("[rove-native] sessions prefs.get: %v", err)
 				return
 			}

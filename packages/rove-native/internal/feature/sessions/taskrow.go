@@ -15,6 +15,7 @@ import (
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
 	"rove-native/internal/keys"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/statusdots"
 	"rove-native/internal/theme"
@@ -22,7 +23,7 @@ import (
 
 func taskRow(r *rail, it Item, engines *ui.Signal[engineIcons], faces *ui.Signal[botFaces]) {
 	app, ctx, collapsed := r.app, r.ctx, r.a.collapsed
-	sz := sessionType(app)
+	sz := kit.Type(app)
 	find := func() (bridge.TaskRow, bool) {
 		for _, t := range app.Tasks.Get() {
 			if t.ID == it.ID {
@@ -351,7 +352,7 @@ func foldToggle(app *state.App, it Item, collapsed *ui.Signal[map[string]bool], 
 		}).Expanded(func() bool { return !folded() }).Children(func() {
 		ui.Show(folded, func() {
 			ui.Row().Style(s.Gap(2), s.Align(s.Center)).Children(func() {
-				ui.Text(fmt.Sprintf("%d", it.ChildCount)).Style(s.Font("monospace"), s.FontSize(sessionType(app).Meta()), s.TextColor(foldColor))
+				ui.Text(fmt.Sprintf("%d", it.ChildCount)).Style(s.Font("monospace"), s.FontSize(kit.Type(app).Meta()), s.TextColor(foldColor))
 				icons.Icon("chevron-right").Style(s.Width(12), s.Height(12), s.TextColor(foldColor))
 			})
 		}, func() {

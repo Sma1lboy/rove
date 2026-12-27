@@ -1,7 +1,6 @@
 package keys
 
 import (
-	"context"
 	"encoding/json"
 	"slices"
 	"strings"
@@ -10,6 +9,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -177,10 +177,8 @@ func (s *Store) Reload() {
 
 func (s *Store) loadLoop() {
 	for {
-		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		var data wireData
-		err := s.app.Client.Request(ctx, "keybindings.get", nil, &data)
-		cancel()
+		err := kit.Call(s.app, 15*time.Second, "keybindings.get", nil, &data)
 		if err == nil {
 			s.mu.Lock()
 			s.rev++

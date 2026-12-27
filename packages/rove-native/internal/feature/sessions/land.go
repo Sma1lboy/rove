@@ -10,6 +10,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/landflow"
 	"rove-native/internal/state"
 )
@@ -97,7 +98,7 @@ func Land(app *state.App, id string) {
 	})
 	go func() {
 		var probe landflow.Preflight
-		err := call(app, 60*time.Second, "task.landPreflight", map[string]any{"taskId": id, "prs": true}, &probe)
+		err := kit.Call(app, 60*time.Second, "task.landPreflight", map[string]any{"taskId": id, "prs": true}, &probe)
 		app.Post(func() {
 			done = true
 			timer.Stop()
@@ -109,7 +110,7 @@ func Land(app *state.App, id string) {
 				d.open.Set(false)
 			}
 			if err != nil {
-				if host != "" && errorCode(err) == "MACHINE_VERSION_SKEW" {
+				if host != "" && kit.ErrorCode(err) == "MACHINE_VERSION_SKEW" {
 					publish(app, task, host, nil, []string{i18n.Peek("sessions.publishPrUnread")})
 					return
 				}
@@ -177,7 +178,7 @@ func offerLand(app *state.App, task state.Task, host string, probe landflow.Pref
 		errText: landflow.ErrorText,
 		run: func(bool) error {
 			var reply landflow.LandReply
-			if err := call(app, 180*time.Second, "task.land", map[string]any{"taskId": task.ID}, &reply); err != nil {
+			if err := kit.Call(app, 180*time.Second, "task.land", map[string]any{"taskId": task.ID}, &reply); err != nil {
 				return err
 			}
 			app.Post(func() { landedToast(app, task, branch, probe, reply) })
@@ -210,7 +211,7 @@ func publish(app *state.App, task state.Task, host string, prs []landflow.PR, no
 		ok:    ok,
 		run: func(bool) error {
 			var reply landflow.LandReply
-			if err := call(app, 180*time.Second, "task.land", map[string]any{"taskId": task.ID}, &reply); err != nil {
+			if err := kit.Call(app, 180*time.Second, "task.land", map[string]any{"taskId": task.ID}, &reply); err != nil {
 				return err
 			}
 			app.Post(func() { publishedToast(app, branch, host, reply) })
@@ -288,5 +289,7 @@ func landedToast(app *state.App, task state.Task, branch string, probe landflow.
 		t.Action = i18n.Peek("sessions.stripArchive")
 		t.OnAction = func() { Archive(app, task.ID) }
 	}
-	toastWith(app, t)
+	if c := window(app); c != nil {
+		c.AddToast(t)
+	}
 }

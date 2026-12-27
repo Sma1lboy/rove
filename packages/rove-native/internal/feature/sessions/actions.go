@@ -1,8 +1,6 @@
 package sessions
 
 import (
-	"context"
-	"errors"
 	"maps"
 	"strings"
 	"sync"
@@ -10,8 +8,8 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"rove-native/internal/bridge"
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -55,15 +53,14 @@ func Dialogs(app *state.App) {
 	confirmDialog(app)
 }
 
-func toastWith(app *state.App, t ui.Toast) {
-	if v, ok := windows.Load(app); ok {
-		v.(*ui.Context).AddToast(t)
-	}
+// window is the context Dialogs mounted in, nil before it has.
+func window(app *state.App) *ui.Context {
+	v, _ := windows.Load(app)
+	c, _ := v.(*ui.Context)
+	return c
 }
 
-func toast(app *state.App, kind, text string) {
-	toastWith(app, ui.Toast{ID: "sessions-" + text, Type: kind, Title: text})
-}
+func toast(app *state.App, kind, text string) { kit.Toast(window(app), kind, text) }
 
 func fill(key string, kv ...string) string {
 	text := i18n.Peek(key)
@@ -73,40 +70,13 @@ func fill(key string, kv ...string) string {
 	return text
 }
 
-func errorText(err error) string {
-	var api *bridge.APIError
-	if errors.As(err, &api) {
-		if api.Code == "NOT_CONNECTED" {
-			return i18n.Peek("sessions.notConnected")
-		}
-		if api.Message != "" {
-			return api.Message
-		}
-	}
-	return err.Error()
-}
-
-func errorCode(err error) string {
-	var api *bridge.APIError
-	if errors.As(err, &api) {
-		return api.Code
-	}
-	return ""
-}
-
-func call(app *state.App, timeout time.Duration, op string, args map[string]any, out any) error {
-	ctx, cancel := context.WithTimeout(context.Background(), timeout)
-	defer cancel()
-	return app.Client.Request(ctx, op, args, out)
-}
-
 // send fires one request and toasts its failure. It never retries.
 func send(app *state.App, op string, args map[string]any) {
-	go func() {
-		if err := call(app, 20*time.Second, op, args, nil); err != nil {
-			app.Post(func() { toast(app, "error", errorText(err)) })
+	kit.Go(app, 20*time.Second, op, args, func(_ any, err error) {
+		if err != nil {
+			toast(app, "error", kit.ErrorText(err))
 		}
-	}()
+	})
 }
 
 // setFold records both answers: an unrecorded session folds itself once it has more than autoFoldChildren.

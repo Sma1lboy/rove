@@ -10,6 +10,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -199,14 +200,14 @@ func (r *rail) dropDrag(v *railDrag) {
 func (r *rail) moveFailed(err error) {
 	r.app.Post(func() {
 		r.drag.Set(dragState{})
-		toast(r.app, "error", fill("sessions.moveFailed", "error", errorText(err)))
+		toast(r.app, "error", fill("sessions.moveFailed", "error", kit.ErrorText(err)))
 	})
 }
 
 func (r *rail) request(op string, args map[string]any, times int) {
 	go func() {
 		for range times {
-			if err := call(r.app, 20*time.Second, op, args, nil); err != nil {
+			if err := kit.Call(r.app, 20*time.Second, op, args, nil); err != nil {
 				r.moveFailed(err)
 				return
 			}
@@ -284,7 +285,7 @@ func (r *rail) placePin(fromID, toID string, before bool) {
 	}
 	r.pins.Set(next)
 	go func() {
-		if err := call(r.app, 15*time.Second, "prefs.set", map[string]any{"key": "railPins", "value": next}, nil); err != nil {
+		if err := kit.Call(r.app, 15*time.Second, "prefs.set", map[string]any{"key": "railPins", "value": next}, nil); err != nil {
 			r.app.Post(func() { r.pins.Set(pins) })
 			r.moveFailed(err)
 		}

@@ -1,6 +1,7 @@
 package sessions
 
 import (
+	"rove-native/internal/kit"
 	"slices"
 	"time"
 
@@ -165,9 +166,9 @@ func cycleEngine(app *state.App, task state.Task) {
 			} `json:"engines"`
 		}
 		failed := func(err error) {
-			app.Post(func() { toast(app, "error", fill("sessions.engineSwitchFailed", "error", errorText(err))) })
+			app.Post(func() { toast(app, "error", fill("sessions.engineSwitchFailed", "error", kit.ErrorText(err))) })
 		}
-		if err := call(app, 20*time.Second, "engines.list", nil, &reply); err != nil {
+		if err := kit.Call(app, 20*time.Second, "engines.list", nil, &reply); err != nil {
 			failed(err)
 			return nil
 		}
@@ -185,7 +186,7 @@ func cycleEngine(app *state.App, task state.Task) {
 		if ids[next] == current {
 			return nil
 		}
-		if err := call(app, 20*time.Second, "task.setCommand", map[string]any{"taskId": task.ID, "engine": ids[next]}, nil); err != nil {
+		if err := kit.Call(app, 20*time.Second, "task.setCommand", map[string]any{"taskId": task.ID, "engine": ids[next]}, nil); err != nil {
 			failed(err)
 			return nil
 		}

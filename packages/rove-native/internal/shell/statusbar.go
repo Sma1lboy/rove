@@ -9,12 +9,13 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
 
 func statusBar(app *state.App, c *ui.Context) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	late := ui.NewSignal(false)
 	var cancel func()
 	last := state.ConnStatus(-1)

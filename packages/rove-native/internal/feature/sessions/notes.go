@@ -1,6 +1,7 @@
 package sessions
 
 import (
+	"rove-native/internal/kit"
 	"strconv"
 	"strings"
 	"sync"
@@ -54,14 +55,14 @@ func (d *notesState) load(app *state.App, repo string) {
 		var reply struct {
 			Notes []fieldNote `json:"notes"`
 		}
-		err := call(app, 15*time.Second, "notes.list", map[string]any{"repo": repo}, &reply)
+		err := kit.Call(app, 15*time.Second, "notes.list", map[string]any{"repo": repo}, &reply)
 		app.Post(func() {
 			if d.view.Peek().repo != repo {
 				return
 			}
 			next := &notesView{repo: repo, notes: reply.Notes}
 			if err != nil {
-				next.err = errorText(err)
+				next.err = kit.ErrorText(err)
 			}
 			d.view.Set(next)
 		})
@@ -85,7 +86,7 @@ func notesDialog(app *state.App) {
 		muted := s.TextColor(func() s.Color { return app.Palette.Get().Muted })
 		ui.Dynamic(func() {
 			v := d.view.Get()
-			sz := sessionType(app)
+			sz := kit.Type(app)
 			ui.Text(v.repo).Style(s.FontSize(sz.Meta()), s.Wrap(true), s.Width(s.Fill), muted)
 			switch {
 			case v.loading:
@@ -93,7 +94,7 @@ func notesDialog(app *state.App) {
 			case v.err != "":
 				ui.Text(v.err).Role(ui.RoleAlert).Style(s.FontSize(sz.Meta()), s.Wrap(true), s.Width(s.Fill),
 					s.TextColor(func() s.Color { return app.Palette.Get().Error }))
-				dialogButton(app, "notes-retry", i18n.T("sessions.retry"), toneNeutral, nil, func() { openNotes(app, v.repo) })
+				dialogButton(app, "notes-retry", i18n.T("kit.retry"), kit.Neutral, nil, func() { openNotes(app, v.repo) })
 			case len(v.notes) == 0:
 				ui.Text(i18n.T("sessions.fieldNotesEmpty")).Style(s.FontSize(sz.Body()), s.Wrap(true), s.Width(s.Fill), muted)
 			default:
@@ -107,7 +108,7 @@ func notesDialog(app *state.App) {
 									s.TextColor(func() s.Color { return app.Palette.Get().Ink }))
 							})
 							if n.ID != nil {
-								dialogButton(app, "note-delete:"+strconv.Itoa(*n.ID), i18n.T("sessions.delete"), toneNeutral, nil, func() {
+								dialogButton(app, "note-delete:"+strconv.Itoa(*n.ID), i18n.T("sessions.delete"), kit.Neutral, nil, func() {
 									d.confirmDelete(app, v.repo, n)
 								})
 							}
@@ -124,7 +125,7 @@ func (d *notesState) confirmDelete(app *state.App, repo string, n fieldNote) {
 		title: i18n.Peek("sessions.noteDeleteTitle"), body: fill("sessions.noteDeleteBody", "text", n.Text),
 		ok: i18n.Peek("sessions.delete"), danger: true,
 		run: func(bool) error {
-			if err := call(app, 20*time.Second, "notes.delete", map[string]any{"repo": repo, "id": *n.ID}, nil); err != nil {
+			if err := kit.Call(app, 20*time.Second, "notes.delete", map[string]any{"repo": repo, "id": *n.ID}, nil); err != nil {
 				return err
 			}
 			app.Post(func() { d.load(app, repo) })

@@ -9,6 +9,7 @@ import (
 	wksp "rove-native/internal/feature/workspace"
 	"rove-native/internal/i18n"
 	"rove-native/internal/keys"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -17,15 +18,15 @@ import (
 func PanelButtons(app *state.App, reg *feature.Registry, bot bool) {
 	ui.Row().Style(s.Gap(2), s.Align(s.Center), s.NoShrink(true)).Children(func() {
 		botButton := func(key, icon, label string, click func(id string)) {
-			toolButton{
-				key: key, icon: named(icon),
-				label: func() string { return i18n.T(label) },
-				click: func() {
+			kit.IconButton(app, kit.IconButtonProps{
+				Key: key, Icon: icon,
+				Label: func() string { return i18n.T(label) },
+				OnClick: func() {
 					if id := app.Selected.Peek(); id != "" {
 						click(id)
 					}
 				},
-			}.view(app)
+			})
 		}
 		if bot {
 			botButton("panel:new-conversation", "message-plus", "bots.newConversation", func(id string) { bots.OpenNewConversation(app, id) })
@@ -35,15 +36,15 @@ func PanelButtons(app *state.App, reg *feature.Registry, bot bool) {
 				shown, _ := wksp.Chat(app, reg)
 				return shown
 			}, func() {
-				toolButton{
-					key: "workspace-chat-toggle", icon: named("message-circle"),
-					label: func() string { return i18n.T("shell.panelChat") },
-					active: func() bool {
+				kit.IconButton(app, kit.IconButtonProps{
+					Key: "workspace-chat-toggle", Icon: "message-circle",
+					Label: func() string { return i18n.T("shell.panelChat") },
+					Active: func() bool {
 						_, on := wksp.Chat(app, reg)
 						return on
 					},
-					click: func() { wksp.ToggleChat(app, reg) },
-				}.view(app)
+					OnClick: func() { wksp.ToggleChat(app, reg) },
+				})
 			}, func() {})
 		}
 		panels := reg.Panels()
@@ -66,13 +67,13 @@ func PanelButtons(app *state.App, reg *feature.Registry, bot bool) {
 			if iconName == "" {
 				iconName = "layout-sidebar-right"
 			}
-			iconButton(app, "panel:"+p.ID, iconName, panelTitle(p), func() bool { return app.RightPanel.Get() == p.ID }, func() {
+			kit.IconButton(app, kit.IconButtonProps{Key: "panel:" + p.ID, Icon: iconName, Label: panelTitle(p), Active: func() bool { return app.RightPanel.Get() == p.ID }, OnClick: func() {
 				if app.RightPanel.Peek() == p.ID {
 					app.RightPanel.Set("")
 				} else {
 					app.RightPanel.Set(p.ID)
 				}
-			})
+			}})
 		}
 		for _, id := range order {
 			for _, panel := range panels {
@@ -87,9 +88,7 @@ func PanelButtons(app *state.App, reg *feature.Registry, bot bool) {
 			}
 		}
 		if bot {
-			iconButton(app, "panel:add-group", "users-plus",
-				func() string { return i18n.T("bots.addToGroup") }, nil,
-				func() { bots.OpenNewGroup(app) })
+			kit.IconButton(app, kit.IconButtonProps{Key: "panel:add-group", Icon: "users-plus", Label: func() string { return i18n.T("bots.addToGroup") }, OnClick: func() { bots.OpenNewGroup(app) }})
 		}
 	})
 }
@@ -104,7 +103,7 @@ func panelTitle(p feature.Panel) func() string {
 }
 
 func panelPane(app *state.App, reg *feature.Registry, panels []feature.Panel, expanded *ui.Signal[bool], bar *ui.Signal[ui.TitleBar]) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	root := ui.Column().Style(
 		s.Grow(1), s.MinHeight(0), s.Width(s.Fill),
 		s.Background(func() s.Color { return app.Palette.Get().Paper }),
@@ -132,27 +131,27 @@ func panelPane(app *state.App, reg *feature.Registry, panels []feature.Panel, ex
 						s.FontSize(sz.Meta), s.LineHeight(theme.BodyLineHeight), s.Grow(1), s.MinWidth(0), s.SingleLine(true),
 						s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 					)
-					toolButton{
-						key: "panel-expand:" + p.ID, size: 14,
-						icon: func() string {
+					kit.IconButton(app, kit.IconButtonProps{
+						Key: "panel-expand:" + p.ID, IconSize: 14,
+						IconName: func() string {
 							if expanded.Get() {
 								return "collapse"
 							}
 							return "expand"
 						},
-						label: func() string {
+						Label: func() string {
 							if expanded.Get() {
 								return i18n.T("shell.panelCollapse")
 							}
 							return i18n.T("shell.panelExpand")
 						},
-						click: func() { expanded.Set(!expanded.Peek()) },
-					}.view(app)
-					toolButton{
-						key: "panel-close:" + p.ID, size: 14, icon: named("close"),
-						label: func() string { return i18n.T("shell.panelClose") },
-						click: func() { app.RightPanel.Set("") },
-					}.view(app)
+						OnClick: func() { expanded.Set(!expanded.Peek()) },
+					})
+					kit.IconButton(app, kit.IconButtonProps{
+						Key: "panel-close:" + p.ID, IconSize: 14, Icon: "close",
+						Label:   func() string { return i18n.T("shell.panelClose") },
+						OnClick: func() { app.RightPanel.Set("") },
+					})
 				})
 				ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
 					p.View(app, reg)

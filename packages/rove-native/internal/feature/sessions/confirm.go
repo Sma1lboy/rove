@@ -1,6 +1,7 @@
 package sessions
 
 import (
+	"rove-native/internal/kit"
 	"sync"
 
 	s "github.com/egoist/mygo/style"
@@ -80,7 +81,7 @@ func (d *confirmState) submit(app *state.App, secondary bool) {
 				}
 				return
 			}
-			text := errorText(err)
+			text := kit.ErrorText(err)
 			if req.errText != nil {
 				text = req.errText(err)
 			}
@@ -124,7 +125,7 @@ func confirmDialog(app *state.App) {
 			}
 			return ""
 		}).Style(
-			s.FontSize(sessionType(app).Body()), s.Wrap(true), s.LineHeight(1.45), s.Width(s.Fill),
+			s.FontSize(kit.Type(app).Body()), s.Wrap(true), s.LineHeight(1.45), s.Width(s.Fill),
 			s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 		)
 		ui.Dynamic(func() {
@@ -134,7 +135,7 @@ func confirmDialog(app *state.App) {
 			}
 			ui.Column().Style(s.Width(s.Fill), s.Gap(4), s.MaxHeight(320), s.Overflow(s.Scroll)).Children(func() {
 				for _, c := range r.choices {
-					dialogButton(app, "choice:"+c.value, c.label, toneNeutral, func() bool { return d.busy.Get() }, func() { d.pick(app, c.value) })
+					dialogButton(app, "choice:"+c.value, c.label, kit.Neutral, func() bool { return d.busy.Get() }, func() { d.pick(app, c.value) })
 				}
 			})
 		})
@@ -145,17 +146,17 @@ func confirmDialog(app *state.App) {
 				return
 			}
 			ui.Row().Style(s.Width(s.Fill), s.Justify(s.End), s.Gap(8), s.Align(s.Center)).Children(func() {
-				dialogButton(app, "confirm-cancel", i18n.T("sessions.cancel"), toneNeutral, nil, func() { d.open.Set(false) })
+				dialogButton(app, "confirm-cancel", i18n.T("kit.cancel"), kit.Neutral, nil, func() { d.open.Set(false) })
 				busy := func() bool { return d.busy.Get() }
 				if r.secondary != "" {
-					dialogButton(app, "confirm-secondary", r.secondary, toneNeutral, busy, func() { d.submit(app, true) })
+					dialogButton(app, "confirm-secondary", r.secondary, kit.Neutral, busy, func() { d.submit(app, true) })
 				}
 				if r.ok == "" {
 					return
 				}
-				tone := tonePrimary
+				tone := kit.Primary
 				if r.danger {
-					tone = toneDanger
+					tone = kit.Danger
 				}
 				dialogButton(app, "confirm-ok", r.ok, tone, busy, func() { d.submit(app, false) })
 			})

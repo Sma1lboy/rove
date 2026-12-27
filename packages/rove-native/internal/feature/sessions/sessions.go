@@ -12,9 +12,9 @@ import (
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
 	"rove-native/internal/keys"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/statusdots"
-	"rove-native/internal/theme"
 )
 
 type Look = statusdots.Look
@@ -41,10 +41,6 @@ func LookOf(t bridge.TaskRow) Look {
 		return LookDone
 	}
 	return LookIdle
-}
-
-func sessionType(app *state.App) theme.TypeScale {
-	return theme.Type(func() float64 { return app.Prefs.Get().UIFontSize })
 }
 
 func View(app *state.App, reg *feature.Registry) {
@@ -120,7 +116,7 @@ func View(app *state.App, reg *feature.Registry) {
 		ui.Show(r.moving.Get, r.moveChip, func() {})
 		ui.Show(func() bool { return app.Loaded.Get() && !r.searching.Get() && len(items()) == 0 }, func() {
 			ui.Text(func() string { return i18n.T("sessions.empty") }).Style(
-				s.FontSize(sessionType(app).Meta()),
+				s.FontSize(kit.Type(app).Meta()),
 				s.Width(s.Fill), s.Padding(12, 8), s.SingleLine(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 			)
@@ -132,7 +128,7 @@ func View(app *state.App, reg *feature.Registry) {
 				case KindGroup:
 					groupRow(r, it, shownProjects)
 				case KindPane:
-					paneRow(app, it, reg, sessionType(app))
+					paneRow(app, it, reg, kit.Type(app))
 				default:
 					taskRow(r, it, engines, faces)
 				}

@@ -14,6 +14,7 @@ import (
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
 	"rove-native/internal/keys"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -38,7 +39,7 @@ func computerName(app *state.App) string {
 }
 
 func brandHead(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar]) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	wordmark := func(color func() s.Color) s.Attr {
 		return s.Of(
 			s.Font(theme.MonoFont),
@@ -246,7 +247,7 @@ func pageNav(app *state.App, reg *feature.Registry) {
 }
 
 func navRow(app *state.App, key string, label func() string, iconName string, active func() bool, onClick func(), badge string, bindingID string, plus bool, cue func()) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	hovered := ui.NewSignal(false)
 	isActive := func() bool { return active != nil && active() }
 	ui.Row().Style(

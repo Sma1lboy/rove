@@ -3,7 +3,6 @@ package shell
 import (
 	"context"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -161,21 +160,6 @@ func withOtherMachines(query string, here, there searchReply) searchReply {
 	out.Skipped = slices.Concat(here.Skipped, there.Skipped)
 	out.NotSearched = there.NotSearched
 	return out
-}
-
-func compactAge(age time.Duration) string {
-	round := func(n, unit time.Duration) int { return int((n + unit/2) / unit) }
-	age = max(age, 0)
-	if n := round(age, time.Second); n < 60 {
-		return strconv.Itoa(n) + "s"
-	}
-	if n := round(age, time.Minute); n < 60 {
-		return strconv.Itoa(n) + "m"
-	}
-	if n := round(age, time.Hour); n < 48 {
-		return strconv.Itoa(n) + "h"
-	}
-	return strconv.Itoa(round(age, 24*time.Hour)) + "d"
 }
 
 func markedSpans(text, query string, mark s.Attr) []ui.Span {

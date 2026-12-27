@@ -15,6 +15,7 @@ import (
 
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -101,8 +102,8 @@ func groupEach(app *state.App, tasks []state.Task, args map[string]any) error {
 		for k, v := range args {
 			send[k] = v
 		}
-		if err := call(app, 20*time.Second, "task.group", send, nil); err != nil {
-			failed = append(failed, errorText(err))
+		if err := kit.Call(app, 20*time.Second, "task.group", send, nil); err != nil {
+			failed = append(failed, kit.ErrorText(err))
 		}
 	}
 	if len(failed) > 0 {
@@ -170,10 +171,10 @@ func removeMany(app *state.App, tasks []state.Task, force bool) {
 		switch {
 		case err == nil:
 			done++
-		case !force && errorCode(err) == "DIRTY_WORKTREE":
+		case !force && kit.ErrorCode(err) == "DIRTY_WORKTREE":
 			refused = append(refused, t)
 		default:
-			failed = append(failed, t.Name()+": "+errorText(err))
+			failed = append(failed, t.Name()+": "+kit.ErrorText(err))
 		}
 	}
 	app.Post(func() {
@@ -377,11 +378,11 @@ func archiveEach(app *state.App, roots []state.Task) {
 		go func() {
 			defer func() { <-slots; wg.Done() }()
 			var reply archiveReply
-			err := call(app, 30*time.Second, "task.archive", map[string]any{"taskId": t.ID, "archived": true}, &reply)
+			err := kit.Call(app, 30*time.Second, "task.archive", map[string]any{"taskId": t.ID, "archived": true}, &reply)
 			mu.Lock()
 			defer mu.Unlock()
 			if err != nil {
-				failed = append(failed, t.Name()+": "+errorText(err))
+				failed = append(failed, t.Name()+": "+kit.ErrorText(err))
 				return
 			}
 			replies[t.ID] = reply
@@ -401,13 +402,10 @@ func archiveEach(app *state.App, roots []state.Task) {
 		if changed > 1 {
 			text = fill("sessions.archivedMany", "count", strconv.Itoa(changed))
 		}
-		toastWith(app, ui.Toast{
-			ID: "sessions-archived-many", Title: text, Action: i18n.Peek("sessions.undo"), Timeout: 8 * time.Second,
-			OnAction: func() {
-				for id, reply := range replies {
-					undoArchive(app, id, archiveReply{Changed: reply.Changed})
-				}
-			},
+		kit.ToastAction(window(app), "", text, i18n.Peek("sessions.undo"), func() {
+			for id, reply := range replies {
+				undoArchive(app, id, archiveReply{Changed: reply.Changed})
+			}
 		})
 	})
 }
@@ -442,7 +440,7 @@ func (r *rail) pickBar() {
 				Key("sessions-pick-archive").Role(ui.RoleButton).Label(text).Children(func() {
 				icons.Icon("archive").Style(s.Width(14), s.Height(14), s.NoShrink(true),
 					s.TextColor(func() s.Color { return app.Palette.Get().Muted }))
-				ui.Text(text).Style(s.FontSize(sessionType(app).Meta()), s.SingleLine(true),
+				ui.Text(text).Style(s.FontSize(kit.Type(app).Meta()), s.SingleLine(true),
 					s.TextColor(func() s.Color { return app.Palette.Get().Ink }))
 			})
 		})

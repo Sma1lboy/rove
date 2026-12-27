@@ -5,6 +5,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -29,20 +30,20 @@ func sidebarStripHeight(bar ui.TitleBar) float32 {
 }
 
 func foldButton(app *state.App) {
-	toolButton{
-		key: "sidebar-collapse", icon: named("layout-sidebar"),
-		label: func() string { return i18n.T("shell.sidebarCollapse") },
-		click: func() { app.SidebarOpen.Set(false) },
-	}.view(app)
+	kit.IconButton(app, kit.IconButtonProps{
+		Key: "sidebar-collapse", Icon: "layout-sidebar",
+		Label:   func() string { return i18n.T("shell.sidebarCollapse") },
+		OnClick: func() { app.SidebarOpen.Set(false) },
+	})
 }
 
 func unfoldButton(app *state.App) {
-	toolButton{
-		key: "sidebar-expand", icon: named("layout-sidebar"),
-		label: func() string { return i18n.T("shell.sidebarExpand") },
-		dot:   func() bool { return waitingForPerson(app) },
-		click: func() { app.SidebarOpen.Set(true) },
-	}.view(app)
+	kit.IconButton(app, kit.IconButtonProps{
+		Key: "sidebar-expand", Icon: "layout-sidebar",
+		Label:   func() string { return i18n.T("shell.sidebarExpand") },
+		Dot:     func() bool { return waitingForPerson(app) },
+		OnClick: func() { app.SidebarOpen.Set(true) },
+	})
 }
 
 func historyButtons(app *state.App) {
@@ -53,12 +54,12 @@ func historyButtons(app *state.App) {
 		{"nav-back", "chevron-left", "shell.navBack", -1},
 		{"nav-forward", "chevron-right", "shell.navForward", 1},
 	} {
-		toolButton{
-			key: b.key, icon: named(b.icon),
-			label:   func() string { return i18n.T(b.label) },
-			enabled: func() bool { return historyCan(app, b.dir) },
-			click:   func() { historyGo(app, b.dir) },
-		}.view(app)
+		kit.IconButton(app, kit.IconButtonProps{
+			Key: b.key, Icon: b.icon,
+			Label:    func() string { return i18n.T(b.label) },
+			Disabled: func() bool { return !historyCan(app, b.dir) },
+			OnClick:  func() { historyGo(app, b.dir) },
+		})
 	}
 }
 

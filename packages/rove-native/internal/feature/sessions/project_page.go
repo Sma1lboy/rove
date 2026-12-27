@@ -13,6 +13,7 @@ import (
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/statusdots"
 )
@@ -42,7 +43,7 @@ func projectView(app *state.App, _ *feature.Registry) {
 	query := ui.NewSignal("")
 	picked := ui.NewSignal(false)
 	chosen := ui.NewSignalFunc(map[string]bool{}, maps.Equal)
-	sz := sessionType(app)
+	sz := kit.Type(app)
 
 	collect := func(kind string, needle string) []state.Task {
 		cur := repo()
@@ -154,49 +155,14 @@ func projectView(app *state.App, _ *feature.Registry) {
 				s.Width(s.Fill), s.Gap(8), s.Align(s.Center), s.PaddingBottom(12),
 				s.BorderWidth(0, 0, 1, 0), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
 			).Children(func() {
-				ui.Row().Style(
-					s.Height(32), s.Radius(8), s.Padding(2), s.Gap(2), s.Align(s.Center),
-					s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
-				).Children(func() {
-					for _, def := range []struct {
-						id    string
-						label func() string
-					}{
-						{"active", func() string { return i18n.Peek("sessions.active") + " " + strconv.Itoa(activeFound()) }},
-						{"archived", func() string { return i18n.Peek("sessions.archived") + " " + strconv.Itoa(archivedFound()) }},
-					} {
-						tabDef := def
-						active := func() bool { return tab.Get() == tabDef.id }
-						hovered := ui.NewSignal(false)
-						ui.Box().Style(
-							s.Height(26), s.Padding(0, 10), s.Radius(6), s.Align(s.Center), s.Justify(s.Center),
-							s.Cursor(s.CursorPointer),
-							s.Background(func() s.Color {
-								p := app.Palette.Get()
-								if active() {
-									return p.Menu
-								}
-								if hovered.Get() {
-									return p.Hover
-								}
-								return s.Transparent
-							}),
-						).OnHover(hovered.Set).OnClick(func() {
-							tab.Set(tabDef.id)
-							chosen.Set(map[string]bool{})
-						}).Key("project-tab:" + tabDef.id).Role(ui.RoleButton).Label(tabDef.label).Children(func() {
-							ui.Text(tabDef.label).Style(
-								s.FontSize(sz.Body()), s.SingleLine(true),
-								s.TextColor(func() s.Color {
-									p := app.Palette.Get()
-									if active() {
-										return p.Ink
-									}
-									return p.Muted
-								}),
-							)
-						})
-					}
+				ui.Dynamic(func() {
+					kit.Segmented(app, "project-tab", tab.Get(), []kit.Pick{
+						{Value: "active", Label: func() string { return i18n.Peek("sessions.active") + " " + strconv.Itoa(activeFound()) }},
+						{Value: "archived", Label: func() string { return i18n.Peek("sessions.archived") + " " + strconv.Itoa(archivedFound()) }},
+					}, func(id string) {
+						tab.Set(id)
+						chosen.Set(map[string]bool{})
+					})
 				})
 				ui.Box().Style(s.Grow(1))
 				ui.Row().Style(
@@ -217,7 +183,7 @@ func projectView(app *state.App, _ *feature.Registry) {
 				hovered := ui.NewSignal(false)
 				pickLabel := func() string {
 					if picked.Get() {
-						return i18n.T("sessions.cancel")
+						return i18n.T("kit.cancel")
 					}
 					return i18n.T("sessions.select")
 				}

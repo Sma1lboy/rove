@@ -11,6 +11,7 @@ import (
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
 	"rove-native/internal/keys"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -139,7 +140,7 @@ func splitGuide(groups []guideGroup) (left, right []guideGroup) {
 }
 
 func keyGuideOverlay(app *state.App, reg *feature.Registry, store *keys.Store) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	active := ui.Current().WindowActive()
 	ui.Watch(active.Get, func(on, _ bool) {
 		if !on {

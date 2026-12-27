@@ -1,12 +1,12 @@
 package keys
 
 import (
-	"context"
 	"log"
 	"sync"
 	"time"
 
 	"rove-native/internal/feature"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -23,10 +23,8 @@ func SetModPaneHandler(fn func(app *state.App, reg *feature.Registry, taskID, pa
 
 func fireMod(app *state.App, reg *feature.Registry, mod ModChord) {
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-		defer cancel()
 		if mod.Kind == "action" {
-			if err := app.Client.Request(ctx, "plugin.chordAction", map[string]any{"chord": mod.Chord}, nil); err != nil {
+			if err := kit.Call(app, 20*time.Second, "plugin.chordAction", map[string]any{"chord": mod.Chord}, nil); err != nil {
 				log.Printf("[rove-native] plugin.chordAction %s: %v", mod.Chord, err)
 			}
 			return
@@ -46,7 +44,7 @@ func fireMod(app *state.App, reg *feature.Registry, mod ModChord) {
 			handler(app, reg, taskID, mod.Target)
 			return
 		}
-		if err := app.Client.Request(ctx, "plugin.paneOpen", args, &reply); err != nil {
+		if err := kit.Call(app, 20*time.Second, "plugin.paneOpen", args, &reply); err != nil {
 			log.Printf("[rove-native] plugin.paneOpen %s: %v", mod.Target, err)
 			return
 		}

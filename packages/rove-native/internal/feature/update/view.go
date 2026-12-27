@@ -10,6 +10,7 @@ import (
 
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -75,14 +76,13 @@ func header(app *state.App, m *Model, sz theme.TypeScale) {
 						s.FontSize(sz.Meta), s.Wrap(true), s.TextColor(muted(app)),
 					)
 				} else {
-					pill(app, sz, "update-release", func() string { return i18n.T("update.openRelease") }, false, nil, m.OpenRelease)
+					kit.Button(app, kit.ButtonProps{Key: "update-release", Label: func() string { return i18n.T("update.openRelease") }, OnClick: m.OpenRelease})
 				}
 				if m.Installed() {
-					pill(app, sz, "update-restart", func() string { return i18n.T("update.restart") }, true,
-						func() bool { return m.Restarting.Get() }, m.Restart)
+					kit.Button(app, kit.ButtonProps{Key: "update-restart", Label: func() string { return i18n.T("update.restart") }, Tone: kit.Primary, Disabled: func() bool { return m.Restarting.Get() }, OnClick: m.Restart})
 				}
 				if m.CanUpdate() {
-					pill(app, sz, "update-run", func() string { return i18n.T("update.updateNow") }, true, nil, m.Update)
+					kit.Button(app, kit.ButtonProps{Key: "update-run", Label: func() string { return i18n.T("update.updateNow") }, Tone: kit.Primary, OnClick: m.Update})
 				}
 			})
 		})
@@ -157,9 +157,9 @@ func body(app *state.App, m *Model, sz theme.TypeScale) {
 				line(app, sz, "update-unreachable", func() string {
 					return fill("update.loadFailed", "error", i18n.T("update.unreachable"))
 				}, func() s.Color { return app.Palette.Get().Error })
-				pill(app, sz, "update-retry", func() string { return i18n.T("update.retry") }, false, nil, func() {
+				kit.Button(app, kit.ButtonProps{Key: "update-retry", Label: func() string { return i18n.T("update.retry") }, OnClick: func() {
 					m.Retry(i18n.LocalePeek())
-				})
+				}})
 			})
 		case checked && !r.Info.HasUpdate:
 			if r.Info.Source != nil {
@@ -281,56 +281,6 @@ func runBlock(app *state.App, m *Model, sz theme.TypeScale, run *runStatus, rest
 			s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.Wrap(true), s.Padding(8), s.Radius(6),
 			s.Background(func() s.Color { return app.Palette.Get().Inset }),
 			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
-		)
-	})
-}
-
-func pill(app *state.App, sz theme.TypeScale, key string, label func() string, primary bool, disabled func() bool, onClick func()) ui.Element {
-	hovered := ui.NewSignal(false)
-	return ui.Box().Style(
-		s.Height(32), s.Padding(0, 16), s.Radius(8), s.Align(s.Center), s.Justify(s.Center),
-		s.Cursor(s.CursorPointer),
-		s.Opacity(func() float32 {
-			if disabled != nil && disabled() {
-				return 0.5
-			}
-			return 1
-		}),
-		s.Background(func() s.Color {
-			p := app.Palette.Get()
-			if primary {
-				if hovered.Get() {
-					return p.Accent.Mix(p.Ink, 0.1)
-				}
-				return p.Accent
-			}
-			if hovered.Get() {
-				return p.Hover
-			}
-			return p.Inset
-		}),
-		s.BorderWidth(func() float32 {
-			if primary {
-				return 0
-			}
-			return 1
-		}),
-		s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
-	).OnHover(hovered.Set).OnClick(func() {
-		if disabled != nil && disabled() {
-			return
-		}
-		onClick()
-	}).Key(key).Role(ui.RoleButton).Label(label).Children(func() {
-		ui.Text(label).Style(
-			s.FontSize(sz.Meta), s.FontWeight(s.Medium), s.SingleLine(true),
-			s.TextColor(func() s.Color {
-				p := app.Palette.Get()
-				if primary {
-					return p.Paper
-				}
-				return p.Ink
-			}),
 		)
 	})
 }

@@ -1,6 +1,7 @@
 package sessions
 
 import (
+	"rove-native/internal/kit"
 	"strconv"
 	"strings"
 	"time"
@@ -20,7 +21,7 @@ func sandboxes(app *state.App) (out []machineRow) {
 	var reply struct {
 		Machines []machineRow `json:"machines"`
 	}
-	if call(app, 10*time.Second, "machines.list", nil, &reply) == nil {
+	if kit.Call(app, 10*time.Second, "machines.list", nil, &reply) == nil {
 		for _, m := range reply.Machines {
 			if m.Sandbox {
 				out = append(out, m)
@@ -91,7 +92,7 @@ func runDelete(app *state.App, task state.Task, force, cascade bool) error {
 			Count  *int   `json:"count"`
 		} `json:"checkpointsLeft"`
 	}
-	if err := call(app, 120*time.Second, "task.delete", args, &reply); err != nil {
+	if err := kit.Call(app, 120*time.Second, "task.delete", args, &reply); err != nil {
 		return err
 	}
 	app.Post(func() {
@@ -138,14 +139,14 @@ func Remove(app *state.App, id string) {
 				req.secondary = i18n.Peek("sessions.childrenCascade")
 			}
 			req.escalate = func(err error, cascade bool) *confirmReq {
-				if errorCode(err) != "DIRTY_WORKTREE" {
+				if kit.ErrorCode(err) != "DIRTY_WORKTREE" {
 					return nil
 				}
 				branch := task.Branch
 				if branch == "" {
 					branch = task.Title
 				}
-				reason := strings.Replace(errorText(err), "task "+task.ID+" ", "", 1)
+				reason := strings.Replace(kit.ErrorText(err), "task "+task.ID+" ", "", 1)
 				return &confirmReq{
 					title:  fill("sessions.forceDeleteTitle", "title", task.Name()),
 					body:   fill("sessions.forceBody", "branch", branch) + "\n\n" + fill("sessions.forceReason", "reason", reason),
@@ -165,9 +166,9 @@ func forgetProject(app *state.App, repo, label string) {
 		body:  i18n.Peek("sessions.forgetBody"),
 		ok:    i18n.Peek("sessions.forgetConfirm"),
 		run: func(bool) error {
-			return call(app, 30*time.Second, "project.forget", map[string]any{"repo": repo}, nil)
+			return kit.Call(app, 30*time.Second, "project.forget", map[string]any{"repo": repo}, nil)
 		},
-		errText: func(err error) string { return fill("sessions.forgetFailed", "error", errorText(err)) },
+		errText: func(err error) string { return fill("sessions.forgetFailed", "error", kit.ErrorText(err)) },
 	})
 }
 
@@ -181,7 +182,7 @@ func deleteBot(app *state.App, id, title string) {
 			var reply struct {
 				Trash string `json:"trash"`
 			}
-			if err := call(app, 60*time.Second, "bots.delete", map[string]any{"taskId": id}, &reply); err != nil {
+			if err := kit.Call(app, 60*time.Second, "bots.delete", map[string]any{"taskId": id}, &reply); err != nil {
 				return err
 			}
 			app.Post(func() {

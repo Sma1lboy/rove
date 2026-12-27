@@ -1,6 +1,7 @@
 package shell
 
 import (
+	"rove-native/internal/kit"
 	"sort"
 
 	s "github.com/egoist/mygo/style"
@@ -320,7 +321,7 @@ func payloadTask(tasks []state.Task, id string) (state.Task, bool) {
 
 // StackLead fills the room left of the workspace's tab strip with the stacked-PR strip.
 func StackLead(app *state.App, taskID string) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	bar := ui.Current().TitleBar()
 	ui.Row().Style(
 		s.Grow(1), s.MinWidth(0), s.Height(s.Fill), s.Align(s.Center),
@@ -343,7 +344,7 @@ func StackLead(app *state.App, taskID string) {
 }
 
 func sessionHeader(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar]) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	ui.Dynamic(func() {
 		id := app.Selected.Get()
 		tasks := app.Payload.Get().Tasks

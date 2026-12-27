@@ -1,6 +1,7 @@
 package sessions
 
 import (
+	"rove-native/internal/kit"
 	"strings"
 	"time"
 
@@ -19,7 +20,7 @@ func ungroupedMenu(app *state.App) func(m *ui.Menu) {
 				var reply struct {
 					TaskID string `json:"taskId"`
 				}
-				if err := call(app, 30*time.Second, "task.openScratch", map[string]any{}, &reply); err != nil {
+				if err := kit.Call(app, 30*time.Second, "task.openScratch", map[string]any{}, &reply); err != nil {
 					return err
 				}
 				return openTab(app, reply.TaskID, "shell")
@@ -46,9 +47,9 @@ func projectMenu(app *state.App, repo, name string, shown func() []string) func(
 			}
 			label(m, key, func() {
 				background(app, func() error {
-					err := call(app, 20*time.Second, "project.move", map[string]any{"repo": repo, "target": order[to], "side": side}, nil)
+					err := kit.Call(app, 20*time.Second, "project.move", map[string]any{"repo": repo, "target": order[to], "side": side}, nil)
 					if err != nil {
-						app.Post(func() { toast(app, "error", fill("sessions.moveFailed", "error", errorText(err))) })
+						app.Post(func() { toast(app, "error", fill("sessions.moveFailed", "error", kit.ErrorText(err))) })
 					}
 					return nil
 				})

@@ -14,6 +14,7 @@ import (
 
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -171,7 +172,7 @@ func prEntries(tasks []state.Task) []prEntry {
 }
 
 func prCard(app *state.App, panel ui.Element, entries []prEntry) {
-	sz := sessionType(app)
+	sz := kit.Type(app)
 	sorted := slices.Clone(entries)
 	slices.SortStableFunc(sorted, func(a, b prEntry) int { return cmp.Compare(a.stateRank(), b.stateRank()) })
 	panel.Style(
@@ -225,7 +226,7 @@ func prChip(app *state.App, taskID string, tasks []state.Task) {
 		color := func() s.Color { return lead.color(app) }
 		icons.Icon(lead.icon()).Style(s.Width(14), s.Height(14), s.TextColor(color))
 		if len(entries) > 1 {
-			ui.Text(strconv.Itoa(len(entries))).Style(s.FontSize(sessionType(app).Meta()), s.TextColor(color))
+			ui.Text(strconv.Itoa(len(entries))).Style(s.FontSize(kit.Type(app).Meta()), s.TextColor(color))
 		}
 	})
 	ui.PreviewCard(chip, func(panel ui.Element) { prCard(app, panel, entries) }, ui.PreviewCardOptions{
@@ -246,7 +247,7 @@ func startsText(at, now time.Time) string {
 }
 
 func chipText(app *state.App, text string, color func() s.Color, maxWidth float32) ui.Element {
-	el := ui.Text(text).Style(s.FontSize(sessionType(app).Meta()), s.SingleLine(true), s.NoShrink(true), s.TextColor(color))
+	el := ui.Text(text).Style(s.FontSize(kit.Type(app).Meta()), s.SingleLine(true), s.NoShrink(true), s.TextColor(color))
 	if maxWidth > 0 {
 		el.Style(s.MaxWidth(maxWidth))
 	}
@@ -384,7 +385,7 @@ func (r *rail) cursorTip(anchor ui.Element, key string, name func() string, cut 
 				s.BorderWidth(1), s.BorderColor(func() s.Color { return r.app.Palette.Get().Line }),
 			)
 			panel.Children(func() {
-				ui.Text(name).Style(s.FontSize(sessionType(r.app).Meta()), s.Wrap(true),
+				ui.Text(name).Style(s.FontSize(kit.Type(r.app).Meta()), s.Wrap(true),
 					s.TextColor(func() s.Color { return r.app.Palette.Get().Ink }))
 			})
 		})
