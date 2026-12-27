@@ -130,6 +130,7 @@ type composerState struct {
 	modelRaw     map[string]sessionModelReply
 	engines      []engineInfo
 	enginesBusy  bool
+	botEngines   []string
 
 	queueSig *ui.Signal[[]queueItem]
 	queueErr *ui.Signal[string]

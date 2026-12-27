@@ -74,7 +74,7 @@ func (p *page) loadHandoff(f *form, seq int, taskEngine, taskName string) {
 			name = f.c.TabID
 		}
 		f.source = strings.TrimPrefix(engine+" · "+name, " · ")
-		if protocol != f.avoid {
+		if f.c.Engine == "" && protocol != f.avoid {
 			f.avoid = protocol
 			f.picker.Avoid(protocol)
 		}
