@@ -135,7 +135,8 @@ func mainPane(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar]
 		}, func() {})
 		floats := func() bool {
 			return chatPageActive(app, reg) && !wksp.TabStripVisible(app, reg) &&
-				wksp.TerminalUnderHead(app, reg) && !HasStack(app, app.Selected.Get())
+				(wksp.TerminalUnderHead(app, reg) || app.ChatTails.Get() > 0 && wksp.LiveUnderHead(app)) &&
+				!HasStack(app, app.Selected.Get())
 		}
 		ui.Show(func() bool { return chatPageActive(app, reg) && !wksp.TabStripVisible(app, reg) && !floats() }, func() {
 			sessionHeader(app, reg, bar)

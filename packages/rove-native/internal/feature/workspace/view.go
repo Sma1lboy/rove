@@ -25,6 +25,16 @@ func TabStripVisible(app *state.App, r *feature.Registry) bool {
 	return state.TabStripVisible(app.Prefs.Get().TabStrip, len(ts.Tabs.Get()))
 }
 
+// LiveUnderHead is whether the selected session's pane may run up under the header's buttons.
+func LiveUnderHead(app *state.App) bool {
+	id := app.Selected.Get()
+	if id == "" || !app.SidebarOpen.Get() {
+		return false
+	}
+	row, ok := app.Row(id)
+	return ok && !restingRow(row) && len(attemptsOf(app.Payload.Get().Tasks, id)) == 0
+}
+
 func TerminalUnderHead(app *state.App, r *feature.Registry) bool {
 	id := app.Selected.Get()
 	if id == "" || !app.SidebarOpen.Get() {

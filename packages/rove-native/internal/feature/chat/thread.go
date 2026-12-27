@@ -171,6 +171,8 @@ func noteView(app *state.App, label func() string) {
 }
 
 func terminalView(app *state.App, m *Model) {
+	app.Post(func() { app.ChatTails.Set(app.ChatTails.Peek() + 1) })
+	ui.OnCleanup(func() { app.Post(func() { app.ChatTails.Set(app.ChatTails.Peek() - 1) }) })
 	ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
 		ui.Text(func() string { return i18n.T("chat.terminalNoHistory") }).Style(
 			s.FontSize(metaSize(app)), s.Padding(8, 12),
