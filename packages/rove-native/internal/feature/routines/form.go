@@ -10,6 +10,7 @@ import (
 )
 
 func (m *Model) OpenCreate() {
+	m.keepForm()
 	m.FetchRepos()
 	m.repoTouched = false
 	m.ComposerEdit.Set("")
@@ -40,6 +41,7 @@ func (m *Model) OpenCreate() {
 		repo = repos[0]
 	}
 	m.FormRepo.Set(repo)
+	m.restoreForm("new")
 	m.ComposerOpen.Set(true)
 	m.PreviewSchedule(m.FormSchedule.Peek())
 }
@@ -48,6 +50,8 @@ func (m *Model) OpenEdit(auto Automation) {
 	if auto.Script != nil {
 		return
 	}
+	m.keepForm()
+	m.repoTouched = false
 	m.ComposerEdit.Set(auto.ID)
 	m.FormErr.Set("")
 	m.FormName.Set(auto.Name)
@@ -102,9 +106,10 @@ func (m *Model) OpenEdit(auto Automation) {
 		m.FormEventFilter.Set(filter)
 		m.FormKind.Set("custom")
 	}
+	m.restoreForm("edit:" + auto.ID)
 	m.ComposerOpen.Set(true)
 	if m.FormMode.Peek() == "schedule" {
-		m.PreviewSchedule(auto.Schedule)
+		m.PreviewSchedule(m.FormSchedule.Peek())
 	}
 }
 
@@ -144,7 +149,7 @@ func (m *Model) SubmitComposer() {
 		m.FormErr.Set(i18n.Peek(problem))
 		return
 	}
-	editID := m.ComposerEdit.Peek()
+	editID, key := m.ComposerEdit.Peek(), m.formKey
 	m.FormErr.Set("")
 	m.setBusy("composer", true)
 	if editID == "" {
@@ -161,6 +166,7 @@ func (m *Model) SubmitComposer() {
 				if err != nil {
 					m.FormErr.Set(fill("routines.createFailed", "error", kit.ErrorText(err)))
 				} else {
+					m.dropForm(key)
 					m.ComposerOpen.Set(false)
 					m.FormErr.Set("")
 					newID := reply.ID
@@ -203,6 +209,7 @@ func (m *Model) SubmitComposer() {
 			if err != nil {
 				m.FormErr.Set(fill("routines.updateFailed", "name", auto.Name, "error", kit.ErrorText(err)))
 			} else {
+				m.dropForm(key)
 				m.ComposerOpen.Set(false)
 				m.FormErr.Set("")
 				m.Refresh()

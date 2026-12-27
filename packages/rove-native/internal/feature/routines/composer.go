@@ -210,7 +210,7 @@ func composerDialog(app *state.App, m *Model) {
 			})
 		})
 		ui.Row().Style(s.Width(s.Fill), s.Justify(s.End), s.Gap(10), s.Align(s.Center)).Children(func() {
-			kit.Button(app, kit.ButtonProps{Key: "routines-form-cancel", Label: kit.Fixed(i18n.Peek("routines.cancel")), Height: 32, OnClick: m.CloseComposer})
+			kit.Button(app, kit.ButtonProps{Key: "routines-form-cancel", Label: kit.Fixed(i18n.Peek("routines.cancel")), Height: 32, OnClick: m.CancelComposer})
 			kit.Button(app, kit.ButtonProps{Key: "routines-form-submit", Label: func() string {
 				if m.ComposerEdit.Get() != "" {
 					return i18n.T("routines.save")

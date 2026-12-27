@@ -78,6 +78,9 @@ type Model struct {
 	ShowAllPrompt *ui.Signal[bool]
 	RunFilter     *ui.Signal[string]
 	repoTouched   bool
+	formKey       string
+	formInit      formDraft
+	drafts        map[string]formDraft
 
 	EnginePickOpen *ui.Signal[bool]
 	PickEngine     *ui.Signal[string]
@@ -116,6 +119,7 @@ func newModel(app *state.App) *Model {
 		Engines:         ui.NewSignalFunc([]Engine(nil), nil),
 		Repos:           ui.NewSignalFunc([]string(nil), slicesEqual),
 		DeleteOpen:      ui.NewSignal(false),
+		drafts:          map[string]formDraft{},
 		ComposerOpen:    ui.NewSignal(false),
 		ComposerEdit:    ui.NewSignal(""),
 		FormName:        ui.NewSignal(""),
