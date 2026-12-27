@@ -52,7 +52,7 @@ func ChatToggle(app *state.App) (shown, on func() bool, toggle func()) {
 	}
 	on = func() bool {
 		m, ts, t, ok := current()
-		return ok && m.effectiveChat(ts, t)
+		return ok && m.chatLit(ts, t)
 	}
 	toggle = func() {
 		if m, _, _, ok := current(); ok {

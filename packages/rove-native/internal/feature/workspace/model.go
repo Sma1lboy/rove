@@ -47,6 +47,9 @@ func Register(r *feature.Registry, hooks Hooks) {
 		Icon:  "terminal",
 		View:  View,
 	})
+	if hooks.ChatView != nil {
+		addChatPanel(r, hooks.ChatView)
+	}
 	registerCommands(r)
 }
 

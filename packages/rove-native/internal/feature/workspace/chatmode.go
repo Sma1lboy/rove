@@ -46,6 +46,9 @@ func (m *Model) effectiveChat(ts *taskState, tab Tab) bool {
 		}
 		return true
 	}
+	if m.app.ChatSidebar.Get() {
+		return false
+	}
 	if !ts.ChatOn.Get() {
 		return false
 	}
@@ -63,6 +66,9 @@ func (m *Model) effectiveChatPeek(ts *taskState, tab Tab) bool {
 		}
 		return true
 	}
+	if m.app.ChatSidebar.Peek() {
+		return false
+	}
 	if !ts.ChatOn.Peek() {
 		return false
 	}
@@ -74,6 +80,14 @@ func (m *Model) toggleChat(ts *taskState, tab Tab) {
 		return
 	}
 	bot := m.isBotTask(ts.taskID)
+	if !bot && m.app.ChatSidebar.Peek() {
+		if m.app.RightPanel.Peek() == chatPanelID {
+			m.app.RightPanel.Set("")
+		} else {
+			m.app.RightPanel.Set(chatPanelID)
+		}
+		return
+	}
 	if m.effectiveChatPeek(ts, tab) {
 		ts.ChatSet.Set(true)
 		ts.ChatOn.Set(false)
