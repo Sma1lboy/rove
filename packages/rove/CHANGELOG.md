@@ -1,5 +1,93 @@
 # Changelog
 
+## 0.9.354
+
+### Patch Changes
+
+- [#4254](https://github.com/Sma1lboy/rove/pull/4254) [`ed53225`](https://github.com/Sma1lboy/rove/commit/ed5322597223878be2609552c752034b249ee2e7) **web · cli** Messages sent to an agy bot while it is answering now wait their turn instead of interrupting the reply, and permission cards keep queued messages waiting until they are answered. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4315](https://github.com/Sma1lboy/rove/pull/4315) [`914db28`](https://github.com/Sma1lboy/rove/commit/914db289f1f2f1da633efc67ad88525864ac19e2) **web** The line under a bot's name now only shows words you can find in its chat, not remarks from a turn the chat keeps hidden. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4253](https://github.com/Sma1lboy/rove/pull/4253) [`85bd0a5`](https://github.com/Sma1lboy/rove/commit/85bd0a549629123b6164f47529c0424771561a40) **web · cli** Messages waiting for a bot stay in its queue when the bot's engine stops or is restarted, then reach it once it is back. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4262](https://github.com/Sma1lboy/rove/pull/4262) [`916f3b2`](https://github.com/Sma1lboy/rove/commit/916f3b2cbec48bc4caab0e601aeee2c6ab93cdc9) **daemon** **Bot reminders keep their real next time** — a reminder set during the hour the clock repeats in fall stays on that day instead of rolling to next year, and after the bot asks once about an open item its next ask moves to the next day instead of next year. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4312](https://github.com/Sma1lboy/rove/pull/4312) [`2f11769`](https://github.com/Sma1lboy/rove/commit/2f1176982aac9387dc52718bf678793dd6acddeb) **cli** Rove now finds a Bun that npm installed globally next to it even when that Bun's folder is not on PATH, so Rove Desktop no longer fails to start on Windows with "no Bun was found on this machine". — [@ZHallen122](https://github.com/ZHallen122)
+
+- [#4250](https://github.com/Sma1lboy/rove/pull/4250) [`6eeff9b`](https://github.com/Sma1lboy/rove/commit/6eeff9b4ce378e2a34798f4b1e349db8fac82f5b) **daemon · cli** Claude sessions in a remote workspace keep the wrapper's own `--settings` while still running Bash on the remote machine, and refuse to start Claude with a clear message if the remote hooks cannot load. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4313](https://github.com/Sma1lboy/rove/pull/4313) [`4bd6386`](https://github.com/Sma1lboy/rove/commit/4bd6386d6a3cd15779365158a65520a8b3e1374b) **web** A message sent to a working Codex session no longer offers "Send now": Codex already reads it at once, and pressing the button could leave the message unanswered. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4288](https://github.com/Sma1lboy/rove/pull/4288) [`f8ba435`](https://github.com/Sma1lboy/rove/commit/f8ba435d63a95246420ac9ab2ae70ebff43e0be2) **web** Selecting lines in a large file while its colours are still coming in keeps all of them, so Quote sends every line you picked. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4263](https://github.com/Sma1lboy/rove/pull/4263) [`f8cb07d`](https://github.com/Sma1lboy/rove/commit/f8cb07d004536f7fc5f4d626ac5ff48b3b072872) **daemon · web** **Connector messages written at once keep their sender** — two processes recording into the connector inbound log while it trims itself no longer overwrite one another's newest line. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4255](https://github.com/Sma1lboy/rove/pull/4255) [`9067d7c`](https://github.com/Sma1lboy/rove/commit/9067d7c8471b3d3c88d7b78670ba1d2993dbe45e) **cli** `rove doctor` now finds node-pty through the daemon package on fresh installs, so its macOS spawn-helper check no longer silently disappears. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4301](https://github.com/Sma1lboy/rove/pull/4301) [`631f6e5`](https://github.com/Sma1lboy/rove/commit/631f6e51663c61bbc9439bf8f0192ccbf103571a) **web** Dragging an engine to the bottom of Settings and letting go past the list keeps the new order. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4284](https://github.com/Sma1lboy/rove/pull/4284) [`026ba2a`](https://github.com/Sma1lboy/rove/commit/026ba2add0275beda6cdca22c4af49e3723aef70) **web · cli** When another computer comes back after a lost connection, Rove opens far fewer connections to it at once. This applies to computers reached with one SSH process per request, as from Windows. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4306](https://github.com/Sma1lboy/rove/pull/4306) [`35399a2`](https://github.com/Sma1lboy/rove/commit/35399a2a076f6e9ee888a2ca6610d78f145f762a) **web · ios** A group message sent while offline is sent again, once, if the page reloads before it got through. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4317](https://github.com/Sma1lboy/rove/pull/4317) [`131f30a`](https://github.com/Sma1lboy/rove/commit/131f30a5da2fa5db6bfd9e9cf0edabc17b7efa8c) **web** An image being attached in Rove Web now shows a spinner with its upload percentage on the thumbnail. When the percentage is not known, only the spinner shows. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4289](https://github.com/Sma1lboy/rove/pull/4289) [`1473416`](https://github.com/Sma1lboy/rove/commit/147341639e4e695abefe6d9b394b981907372085) **web · ios** A file keeps your scroll position when you reload or leave the page right after scrolling. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4314](https://github.com/Sma1lboy/rove/pull/4314) [`7c0fcb9`](https://github.com/Sma1lboy/rove/commit/7c0fcb926d08f5bba273751deeb79f01f1d5b4f5) **web** The last words typed in a long file come back when the page was closed before the browser could ask. If they no longer fit the file, a notice shows them to copy. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4277](https://github.com/Sma1lboy/rove/pull/4277) [`e1f6df7`](https://github.com/Sma1lboy/rove/commit/e1f6df73e0f124eb41c2f7e42c2fd4853f17903e) **web** A page with a terminal no longer crashes in WebKit browsers on Linux, such as GNOME Web. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4276](https://github.com/Sma1lboy/rove/pull/4276) [`e51f764`](https://github.com/Sma1lboy/rove/commit/e51f764fe392ff5c8165a5bb9879f74b1c7569a3) **web** When you open a conversation just as a reply changes, the new text appears without waiting for the next one-second refresh. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4286](https://github.com/Sma1lboy/rove/pull/4286) [`4c7bc62`](https://github.com/Sma1lboy/rove/commit/4c7bc62e80a147165471a6a09b7b2bc38c5f989e) **web** In Safari, a very long document takes a click and typing right after you press Edit, instead of freezing for several seconds. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4294](https://github.com/Sma1lboy/rove/pull/4294) [`160056a`](https://github.com/Sma1lboy/rove/commit/160056a8e22629c0255ae11a6b883b8f43cf4f26) **cli · web** Messages of 100 or more lines sent to an OMP session are saved to a file and handed over as a short reference, so the engine reads the full text and starts the turn instead of stopping at OMP's large-paste menu. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4258](https://github.com/Sma1lboy/rove/pull/4258) [`6f39ac0`](https://github.com/Sma1lboy/rove/commit/6f39ac0e4254b939136b8d9a230f8df62ed70fff) **daemon** OMP and Pi subagents no longer replace the conversation in a tab or mark it done while the main agent is working. If an older version saved an OMP subagent's ID, reopening the tab follows its transcript back to the main conversation when the link is unambiguous. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4267](https://github.com/Sma1lboy/rove/pull/4267) [`2f98ee6`](https://github.com/Sma1lboy/rove/commit/2f98ee6752e54f7012e353ce01b0feb6109a44a9) **web** Editing a document on a phone: the whole panel no longer slides up by a few pixels, and long lines wrap where they did while reading. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4268](https://github.com/Sma1lboy/rove/pull/4268) [`d73c926`](https://github.com/Sma1lboy/rove/commit/d73c926e2f88f6b8a5b7d26388feedb70c0e84e1) **web** On narrow screens, long filenames in chat keep their extension visible even when the status row also shows how long the bot has been working. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4252](https://github.com/Sma1lboy/rove/pull/4252) [`11b49cc`](https://github.com/Sma1lboy/rove/commit/11b49cc10b2860561db4aeed614d1d42c2447ecf) **web** On a phone, system Back now lands on the page you swiped from without replaying Rove's own exit animation, and full-screen pages like Settings and New bot cover the status bar cleanly. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4274](https://github.com/Sma1lboy/rove/pull/4274) [`19e5e09`](https://github.com/Sma1lboy/rove/commit/19e5e097563fd02b3a3d1038a13b7f3c3e27b364) **web** An HTML page, a space, a widget or a notebook output that was opening when the connection dropped now shows by itself once it is back. In Safari it stayed blank. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4270](https://github.com/Sma1lboy/rove/pull/4270) [`14f2c31`](https://github.com/Sma1lboy/rove/commit/14f2c317258a8bd0517d935ee8272b8a1e18b3cc) **web · ios** In Safari, a web page preview keeps following the page after an in-page anchor link: its address, its scroll place after a reload, and element picking no longer stop until the next full load. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4282](https://github.com/Sma1lboy/rove/pull/4282) [`0557e2d`](https://github.com/Sma1lboy/rove/commit/0557e2d3e9cb4d78b130e2598aa5e48afff8d43d) **web · ios** A web page preview asked for while Rove is reconnecting opens once the connection is back, instead of staying on Retry. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4259](https://github.com/Sma1lboy/rove/pull/4259) [`f0b7da0`](https://github.com/Sma1lboy/rove/commit/f0b7da0a725dab94c5e5ec8d1f08ccf2602caa36) **tui** **Closing a terminal before its host opens ends the session it was replacing** — a parked PTY session is no longer left running on the PTY host. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4257](https://github.com/Sma1lboy/rove/pull/4257) [`b27ccdd`](https://github.com/Sma1lboy/rove/commit/b27ccdd45c247109e6f1e0490b7e248f2532bc6e) **cli · web** Bots stay running across updates that leave their engine code unchanged. When an update does need a restart, the bot finishes closing before it resumes the same conversation. `rove api inspect` shows why a session ended. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4297](https://github.com/Sma1lboy/rove/pull/4297) [`860810d`](https://github.com/Sma1lboy/rove/commit/860810d7e1e8a966a4a68e71982b6cd4b10c950d) **web** Pressing Start on a session you retry on another computer no longer sometimes says "Pick a workspace first" while the workspace is already shown. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4298](https://github.com/Sma1lboy/rove/pull/4298) [`244158e`](https://github.com/Sma1lboy/rove/commit/244158e7dfd09e023336dde44f35663aeea7e2c1) **web** A file on another computer opens again after that computer was away, even if you keep clicking it while it loads. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4302](https://github.com/Sma1lboy/rove/pull/4302) [`d1bb459`](https://github.com/Sma1lboy/rove/commit/d1bb45975a5eb8e8559303a1eccdc464f0ea30b4) **web** The sidebar and side-panel resize handles no longer show a knob on hover, drag or focus, only the thin line. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4283](https://github.com/Sma1lboy/rove/pull/4283) [`2d1183e`](https://github.com/Sma1lboy/rove/commit/2d1183edd081490817f05aa6b3f2ad6550adb0d7) **web · ios** A session row's status dots sit half a pixel lower, level with its other marks. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4281](https://github.com/Sma1lboy/rove/pull/4281) [`db4f2db`](https://github.com/Sma1lboy/rove/commit/db4f2db0535f61df32ac08e3f9271e4d90bb9ef2) **web** Typing a space in a terminal in Safari over the relay no longer sends a second, invisible character with it. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4279](https://github.com/Sma1lboy/rove/pull/4279) [`54dc11a`](https://github.com/Sma1lboy/rove/commit/54dc11a2f92bc50a48652aae0d9d38706b7ffa0a) **web** On a phone in Safari, an app in the Browser panel can go back with its own Back button again after you reload Rove. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4266](https://github.com/Sma1lboy/rove/pull/4266) [`56efec7`](https://github.com/Sma1lboy/rove/commit/56efec77c755da1e43b6d942941be5b053a2b4f1) **web** Safari no longer gets stuck on "This page hit an error" or a blank page after one of Rove's files failed to load once: reloading now asks for the file again. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4269](https://github.com/Sma1lboy/rove/pull/4269) [`5ee4679`](https://github.com/Sma1lboy/rove/commit/5ee46790ed3767d45e322795ff63098506d5afbb) **web** Tapping a link in a terminal, or a key in the row under it, works in every WebKit browser: the press no longer swallows the tap. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4261](https://github.com/Sma1lboy/rove/pull/4261) [`1e16344`](https://github.com/Sma1lboy/rove/commit/1e1634402f71a88260ce410dc70c13ca6377f009) **tui** **The engine profile dialog's footer matches the row under the cursor** — it offers `enter` only on "+ Add profile" and `x remove` only on a profile, so no key is shown where it does nothing. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4261](https://github.com/Sma1lboy/rove/pull/4261) [`1e16344`](https://github.com/Sma1lboy/rove/commit/1e1634402f71a88260ce410dc70c13ca6377f009) **tui** **Failed renames keep what you typed** — when renaming a session or a branch fails, the dialog stays open with your text and shows the reason inline instead of closing and leaving only a toast. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4259](https://github.com/Sma1lboy/rove/pull/4259) [`f0b7da0`](https://github.com/Sma1lboy/rove/commit/f0b7da0a725dab94c5e5ec8d1f08ccf2602caa36) **web** **Estimated costs follow the UI language, not the computer's region** — English shows `$3.21` and Chinese shows `US$3.21` regardless of the machine's locale. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4256](https://github.com/Sma1lboy/rove/pull/4256) [`5ad098a`](https://github.com/Sma1lboy/rove/commit/5ad098a3e762f8054b0c76c427c0e2a5f58fe2c3) **web** An attachment that loses the network stays in the message box and uploads again from where it stopped once the connection returns; finished files are checked against their SHA-256 and a retry happens without picking the file again. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4260](https://github.com/Sma1lboy/rove/pull/4260) [`9170149`](https://github.com/Sma1lboy/rove/commit/917014982c34dbb8de16472d6cc88688d851cc0b) **web** Phone fixes from the browser walks: the step tabs of a question card keep 8 px between taps and a card with six questions stays on one row; the engine menu's key row no longer moves the composer by a pixel when it goes away; a round's attempts strip has 44 px tap targets; a chat scrolled into view no longer lands a message under the top bar, so long-pressing it opens Quote. In the sidebar a bot conversation's small avatar lines up with the engine icons, and the skip button of a question card sits on the same right edge as its answer chevrons. — [@Sma1lboy](https://github.com/Sma1lboy)
+
 ## 0.9.353
 
 ### Patch Changes
