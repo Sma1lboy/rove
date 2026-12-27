@@ -3,6 +3,7 @@ package chat
 import (
 	"context"
 	"encoding/json"
+	"rove-native/internal/feature/chat/readplace"
 	"slices"
 	"time"
 
@@ -55,6 +56,7 @@ type Model struct {
 
 	input      ui.Element
 	editor     *ui.TextAreaElement
+	places     map[string]readplace.Place
 	post       func(func())
 	request    func(ctx context.Context, op string, args any, out any) error
 	rich       *rich.View
