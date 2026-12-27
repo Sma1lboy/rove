@@ -156,6 +156,7 @@ func slug(text string) string {
 
 func thread(app *state.App, m *Model) {
 	ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
+		pastBanner(app, m)
 		ui.Show(func() bool { return m.SubErr.Get() != "" }, func() {
 			ui.Row().Key("chat-sub-error").Style(
 				s.Width(s.Fill), s.Padding(8, 12), s.Gap(8), s.Align(s.Center),
@@ -268,7 +269,7 @@ func threadList(app *state.App, m *Model) {
 		}
 		var list *ui.ListElement[*Entry, string]
 		canOlder := func() *session {
-			session := m.current()
+			session := m.shown()
 			if session == nil || session.older == "" || session.loadingOlder || session.olderStalled {
 				return nil
 			}
@@ -1072,7 +1073,7 @@ func liveAskRow(app *state.App, m *Model) {
 }
 
 func (m *Model) liveStatusVisible() bool {
-	if m.Status.Get() != StatusReady {
+	if m.Status.Get() != StatusReady || m.Past.Get() {
 		return false
 	}
 	lv := m.Live.Get()

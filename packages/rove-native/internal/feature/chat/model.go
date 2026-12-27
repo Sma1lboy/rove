@@ -96,6 +96,7 @@ type LiveView struct {
 
 type session struct {
 	id             string
+	past           string
 	tabID          string
 	gen            int
 	loaded         bool
@@ -192,6 +193,10 @@ type Model struct {
 	SubRetrying   *ui.Signal[bool]
 	Live          *ui.Signal[LiveView]
 	QuestionMoved *ui.Signal[bool]
+	Past          *ui.Signal[bool]
+	past          *session
+	pastTab       string
+	jump          *pendingJump
 	Forking       *ui.Signal[bool]
 	Rewind        *rewindState
 	themeGen      *ui.Signal[int]
@@ -231,6 +236,7 @@ func New(app *state.App) *Model {
 		SubRetrying:   ui.NewSignal(false),
 		Live:          ui.NewSignal(LiveView{}),
 		QuestionMoved: ui.NewSignal(false),
+		Past:          ui.NewSignal(false),
 		Forking:       ui.NewSignal(false),
 		Rewind:        newRewindState(),
 		themeGen:      ui.NewSignal(0),
@@ -425,6 +431,9 @@ func (m *Model) current() *session {
 }
 
 func (m *Model) isCurrent(s *session) bool {
+	if s != nil && s.past != "" {
+		return s == m.past && s.id == m.taskID
+	}
 	return s != nil && s.id == m.taskID && s.tabID == m.tabID
 }
 
@@ -471,22 +480,37 @@ func (m *Model) publish(s *session) {
 }
 
 func (m *Model) project(s *session, draft bool) {
-	m.Status.Set(s.status)
-	m.ErrMsg.Set(s.errMsg)
-	m.Older.Set(s.older)
-	m.LoadingOlder.Set(s.loadingOlder)
-	m.OlderStalled.Set(s.olderStalled)
+	view := m.shown()
+	if view == nil || view.past == "" {
+		view = s
+	}
+	if s.past != "" {
+		s = m.current()
+	}
+	m.Past.Set(view.past != "")
+	m.Status.Set(view.status)
+	m.ErrMsg.Set(view.errMsg)
+	m.Older.Set(view.older)
+	m.LoadingOlder.Set(view.loadingOlder)
+	m.OlderStalled.Set(view.olderStalled)
 	m.Sending.Set(s.sending)
 	if draft {
 		m.Draft.Set(s.draft)
 	}
 	m.Attachments.Set(s.attachments)
-	m.Terminal.Set(s.terminal)
-	m.SubErr.Set(s.subErr)
-	m.SubRetrying.Set(s.subRetrying)
-	m.Live.Set(m.liveView(s))
+	m.Terminal.Set(view.terminal)
+	m.SubErr.Set(view.subErr)
+	m.SubRetrying.Set(view.subRetrying)
+	if view.past != "" {
+		m.Live.Set(LiveView{})
+	} else {
+		m.Live.Set(m.liveView(s))
+	}
 	m.QuestionMoved.Set(s.questionMoved)
-	m.Entries.Set(s.entries)
+	m.Entries.Set(view.entries)
+	if m.jump != nil {
+		m.app.Post(m.stepJump)
+	}
 }
 
 func (m *Model) ensureLoaded(s *session) {
@@ -559,6 +583,7 @@ func (m *Model) selectSession(taskID, tabID string) {
 		}
 		return
 	}
+	m.leavePastOnSwitch(taskID, tabID)
 	if m.taskID != "" {
 		m.saveDraft()
 		if s := m.sessions[oldKey]; s != nil {
@@ -601,7 +626,7 @@ func (m *Model) focusInput() {
 }
 
 func (m *Model) Retry() {
-	s := m.current()
+	s := m.shown()
 	if s == nil {
 		return
 	}
@@ -659,6 +684,14 @@ func (m *Model) ReleaseTab(taskID, tabID string) {
 	m.stopLive(s, true)
 }
 
+func scopeRead(args map[string]any, tab, past string) {
+	if past != "" {
+		args["session"] = past
+	} else if tab != "" {
+		args["tab"] = tab
+	}
+}
+
 func (m *Model) startLoad(s *session) {
 	if s.loading {
 		return
@@ -670,14 +703,12 @@ func (m *Model) startLoad(s *session) {
 	s.errMsg = ""
 	m.publish(s)
 	id := s.id
-	tab := s.tabID
+	tab, past := s.tabID, s.past
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
 		args := map[string]any{"taskId": id, "limit": pageSize}
-		if tab != "" {
-			args["tab"] = tab
-		}
+		scopeRead(args, tab, past)
 		var read bridge.TranscriptRead
 		err := m.do(ctx, "output.read", args, &read)
 		m.dispatch(func() { m.finishLoad(s, gen, read, err) })
@@ -789,7 +820,7 @@ func (m *Model) resetSubscribe(s *session) {
 }
 
 func (m *Model) subscribe(s *session) {
-	if s == nil || s.id == "" || s.subscribed || s.subscribing {
+	if s == nil || s.id == "" || s.past != "" || s.subscribed || s.subscribing {
 		return
 	}
 	m.resetSubscribe(s)
@@ -1304,6 +1335,19 @@ func newEntry(key, role string) *Entry {
 	}
 }
 
+func entryFrom(r RawEntry, text string, attachments []feature.Attachment) *Entry {
+	e := newEntry("t:"+strconv.Itoa(r.Index), r.Role)
+	e.Index = r.Index
+	e.Timestamp = r.Timestamp
+	e.Ref = r.Ref
+	e.copyMeta(r)
+	e.Text.Set(text)
+	e.Attachments = attachments
+	e.Tools.Set(r.Tools)
+	e.Thought.Set(r.Thought)
+	return e
+}
+
 func (m *Model) rebuild(s *session) {
 	raws := s.transcript.Entries()
 	next := make(map[int]*Entry, len(raws))
@@ -1313,15 +1357,7 @@ func (m *Model) rebuild(s *session) {
 		e := s.byIndex[r.Index]
 		text, attachments := splitMediaRefs(r.Text)
 		if e == nil {
-			e = newEntry("t:"+strconv.Itoa(r.Index), r.Role)
-			e.Index = r.Index
-			e.Timestamp = r.Timestamp
-			e.Ref = r.Ref
-			e.copyMeta(r)
-			e.Text.Set(text)
-			e.Attachments = attachments
-			e.Tools.Set(r.Tools)
-			e.Thought.Set(r.Thought)
+			e = entryFrom(r, text, attachments)
 		} else {
 			if e.Role != r.Role {
 				e.Role = r.Role
@@ -1511,6 +1547,7 @@ func (m *Model) Send() {
 }
 
 func (m *Model) send(queued bool) {
+	m.leavePast()
 	s := m.current()
 	if s == nil || s.sending {
 		return
@@ -1888,7 +1925,7 @@ func (m *Model) sessionTitle(id string) string {
 }
 
 func (m *Model) LoadOlder() {
-	s := m.current()
+	s := m.shown()
 	if s == nil || s.older == "" || s.loadingOlder {
 		return
 	}
@@ -1898,7 +1935,7 @@ func (m *Model) LoadOlder() {
 	m.publish(s)
 	older := s.older
 	id := s.id
-	tab := s.tabID
+	tab, past := s.tabID, s.past
 	gen := s.gen
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
@@ -1906,9 +1943,7 @@ func (m *Model) LoadOlder() {
 		args := map[string]any{
 			"taskId": id, "cursor": older, "source": "history", "limit": pageSize,
 		}
-		if tab != "" {
-			args["tab"] = tab
-		}
+		scopeRead(args, tab, past)
 		var read bridge.TranscriptRead
 		err := m.do(ctx, "output.read", args, &read)
 		m.dispatch(func() {

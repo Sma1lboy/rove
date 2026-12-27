@@ -68,6 +68,7 @@ type taskState struct {
 	SelLeaf      *ui.Signal[string]
 	ChatOn       *ui.Signal[bool]
 	ChatSet      *ui.Signal[bool]
+	ForcedChat   *ui.Signal[bool]
 	ChatEmptyRev *ui.Signal[int]
 
 	chatEmpty map[string]bool
@@ -293,6 +294,7 @@ func (m *Model) taskState(taskID string) *taskState {
 			SelLeaf:      ui.NewSignal(""),
 			ChatOn:       ui.NewSignal(false),
 			ChatSet:      ui.NewSignal(false),
+			ForcedChat:   ui.NewSignal(false),
 			ChatEmptyRev: ui.NewSignal(0),
 			chatEmpty:    map[string]bool{},
 			splits:       map[string]string{},
@@ -694,7 +696,7 @@ func (m *Model) isBotTaskR(taskID string) bool {
 }
 
 func (m *Model) effectiveChat(ts *taskState, tab Tab) bool {
-	if !m.canChat(tab) {
+	if forced := ts.ForcedChat.Get(); !m.canChat(tab) && !(forced && tab.Kind == "engine") {
 		return false
 	}
 	if m.isBotTaskR(ts.taskID) {
@@ -711,7 +713,7 @@ func (m *Model) effectiveChat(ts *taskState, tab Tab) bool {
 }
 
 func (m *Model) effectiveChatPeek(ts *taskState, tab Tab) bool {
-	if !m.canChat(tab) {
+	if !m.canChat(tab) && !(ts.ForcedChat.Peek() && tab.Kind == "engine") {
 		return false
 	}
 	if m.isBotTask(ts.taskID) {
@@ -727,6 +729,12 @@ func (m *Model) effectiveChatPeek(ts *taskState, tab Tab) bool {
 }
 
 func (m *Model) toggleChat(ts *taskState, tab Tab) {
+	if ts.ForcedChat.Peek() {
+		ts.ForcedChat.Set(false)
+		ts.ChatSet.Set(true)
+		ts.ChatOn.Set(false)
+		return
+	}
 	if !m.canChat(tab) {
 		return
 	}
