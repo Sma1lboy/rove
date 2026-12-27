@@ -12,6 +12,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -167,10 +168,11 @@ func rewoundRow(app *state.App, m *Model, r state.Rewind) {
 		text := fmt.Sprintf(i18n.T(row), quoteOf(said))
 		ui.Text(text).Tooltip(quoteOf(said)).Style(s.FontSize(metaSize(app)), s.SingleLine(true), s.MinWidth(0), subtle)
 		ui.Text("· "+time.UnixMilli(r.At).Format("15:04")).Style(s.FontSize(metaSize(app)), s.NoShrink(true), subtle)
-		ui.Button(i18n.T(label)).Key("chat-rewound-flip:"+r.ID).
-			Disabled(func() bool { return m.Rewind.flipping[r.ID] }).
-			OnClick(func() { m.flipRewind(r) }).
-			Style(s.Height(24), s.Padding(0, 8), s.Radius(6), s.NoShrink(true), s.FontSize(metaSize(app)))
+		kit.Button(app, kit.ButtonProps{
+			Key: "chat-rewound-flip:" + r.ID, Label: func() string { return i18n.T(label) }, Height: 24,
+			Disabled: func() bool { return m.Rewind.flipping[r.ID] },
+			OnClick:  func() { m.flipRewind(r) },
+		})
 		line()
 	})
 }

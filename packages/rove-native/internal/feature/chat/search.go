@@ -11,6 +11,7 @@ import (
 
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -121,9 +122,9 @@ func chatSearchBar(app *state.App, m *Model) {
 				ui.Show(func() bool { return strings.TrimSpace(ss.query.Get()) != "" }, func() {
 					matches := searchMatches(m, ss.query.Get())
 					ui.Show(func() bool { return len(matches) > 0 }, func() {
-						searchNavButton(app, "chat-search-prev", "chevron-up", i18n.T("chat.searchPrevious"), func() {
+						kit.IconButton(app, kit.IconButtonProps{Key: "chat-search-prev", Icon: "chevron-up", Size: 22, IconSize: 13, Label: kit.Fixed(i18n.T("chat.searchPrevious")), OnClick: func() {
 							nextSearchMatch(m, ss, -1)
-						})
+						}})
 						ui.Text(func() string {
 							all := searchMatches(m, ss.query.Get())
 							if ss.focus.Get() == "" || len(all) == 0 {
@@ -138,9 +139,9 @@ func chatSearchBar(app *state.App, m *Model) {
 							s.FontSize(metaSize(app)), s.NoShrink(true),
 							s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 						)
-						searchNavButton(app, "chat-search-next", "chevron-down", i18n.T("chat.searchNext"), func() {
+						kit.IconButton(app, kit.IconButtonProps{Key: "chat-search-next", Icon: "chevron-down", Size: 22, IconSize: 13, Label: kit.Fixed(i18n.T("chat.searchNext")), OnClick: func() {
 							nextSearchMatch(m, ss, 1)
-						})
+						}})
 					}, func() {
 						ui.Text(func() string {
 							return fmt.Sprintf(i18n.T("chat.searchCount"), 0)
@@ -150,23 +151,10 @@ func chatSearchBar(app *state.App, m *Model) {
 						)
 					})
 				}, func() {})
-				hovered := ui.NewSignal(false)
-				ui.Button("").Key("chat-search-close").Label(func() string { return i18n.T("chat.searchClose") }).
-					Tooltip(func() string { return i18n.T("chat.searchClose") }).
-					OnHover(hovered.Set).
-					OnClick(func() { closeSearch(ss) }).
-					Style(s.Width(24), s.Height(24), s.Padding(0), s.Radius(999), s.Align(s.Center), s.Justify(s.Center),
-						s.Background(func() s.Color {
-							if hovered.Get() {
-								return app.Palette.Get().Hover
-							}
-							return s.Transparent
-						}),
-					).Children(func() {
-					icons.Icon("close").Style(
-						s.Width(13), s.Height(13),
-						s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
-					)
+				kit.IconButton(app, kit.IconButtonProps{
+					Key: "chat-search-close", Icon: "close", Size: 24, IconSize: 13,
+					Label:   func() string { return i18n.T("chat.searchClose") },
+					OnClick: func() { closeSearch(ss) },
 				})
 			})
 		})
@@ -271,24 +259,6 @@ func chatSearchResults(app *state.App, m *Model) {
 				})
 			})
 		})
-	})
-}
-
-func searchNavButton(app *state.App, key, iconName, label string, onClick func()) {
-	hovered := ui.NewSignal(false)
-	ui.Button("").Key(key).Label(label).Tooltip(label).OnHover(hovered.Set).OnClick(onClick).
-		Style(s.Width(22), s.Height(22), s.Padding(0), s.Radius(999), s.Align(s.Center), s.Justify(s.Center),
-			s.Background(func() s.Color {
-				if hovered.Get() {
-					return app.Palette.Get().Hover
-				}
-				return s.Transparent
-			}),
-		).Children(func() {
-		icons.Icon(iconName).Style(
-			s.Width(13), s.Height(13),
-			s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
-		)
 	})
 }
 

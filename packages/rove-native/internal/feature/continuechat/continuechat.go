@@ -10,6 +10,7 @@ import (
 
 	"rove-native/internal/bridge"
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -191,7 +192,7 @@ func (d *dialogState) loadBrief(taskID string) {
 		}
 		d.loading.Set(false)
 		if err != nil {
-			d.err.Set(bridge.ErrorText(err))
+			d.err.Set(kit.ErrorText(err))
 			return
 		}
 		brief := reply.Task

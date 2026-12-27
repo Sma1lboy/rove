@@ -2,12 +2,12 @@ package chat
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"time"
 
 	"rove-native/internal/bridge"
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 )
 
 func (m *Model) ensureLoaded(s *session) {
@@ -95,8 +95,7 @@ func (m *Model) finishLoad(s *session, gen int, read bridge.TranscriptRead, err 
 }
 
 func (m *Model) loadFailed(s *session, gen int, err error) {
-	var api *bridge.APIError
-	if errors.As(err, &api) && api.Code == "NOT_CONNECTED" {
+	if kit.Offline(err) {
 		// reconnect loads it again.
 		s.status = StatusLoading
 		m.publish(s)
@@ -104,7 +103,7 @@ func (m *Model) loadFailed(s *session, gen int, err error) {
 	}
 	if permanentSubscribeError(err) {
 		s.status = StatusError
-		s.errMsg = i18n.Peek("chat.loadFailed") + errorText(err)
+		s.errMsg = i18n.Peek("chat.loadFailed") + kit.ErrorText(err)
 		m.publish(s)
 		return
 	}
@@ -115,7 +114,7 @@ func (m *Model) loadFailed(s *session, gen int, err error) {
 	s.loadFails++
 	if s.loadFails >= 5 {
 		s.status = StatusError
-		s.errMsg = fmt.Sprintf(i18n.Peek("chat.loadRetrying"), errorText(err))
+		s.errMsg = fmt.Sprintf(i18n.Peek("chat.loadRetrying"), kit.ErrorText(err))
 	}
 	s.loading = true
 	m.publish(s)
@@ -314,7 +313,7 @@ func (m *Model) LoadOlder() {
 			if err != nil {
 				s.olderStalled = true
 				m.publish(s)
-				m.toast(i18n.Peek("chat.loadOlderFailed") + errorText(err))
+				kit.Toast(m.ctx, "", i18n.Peek("chat.loadOlderFailed")+kit.ErrorText(err))
 				return
 			}
 			if read.History != nil {

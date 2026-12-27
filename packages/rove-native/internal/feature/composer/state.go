@@ -16,6 +16,7 @@ import (
 	"rove-native/internal/bridge"
 	"rove-native/internal/feature"
 	"rove-native/internal/icons"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -308,14 +309,7 @@ func (s *composerState) showToast(msg, kind string) {
 		s.onToast(msg, kind)
 		return
 	}
-	if s.ctx == nil {
-		return
-	}
-	if kind == "" {
-		s.ctx.Toast(msg)
-		return
-	}
-	s.ctx.AddToast(ui.Toast{Title: msg, Type: kind})
+	kit.Toast(s.ctx, kind, msg)
 }
 
 func (s *composerState) nextKey(prefix string) string {

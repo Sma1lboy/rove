@@ -8,6 +8,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -15,15 +16,12 @@ func (m *Model) rewindDialog(app *state.App) {
 	st := m.Rewind
 	ui.Dialog(st.open, func(panel ui.Element) {
 		panel.Key("rewind-dialog").Label(func() string { return i18n.T("chat.rewind.title") }).Style(
-			s.Width(620), s.MaxWidth(s.Percent(94)), s.MaxHeight(s.Percent(88)),
-			s.Padding(20), s.Gap(12), s.Radius(12), s.Overflow(s.Clip),
-			s.Background(func() s.Color { return app.Palette.Get().Sidebar }),
-			s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
+			kit.Panel(app, 620), s.MaxHeight(s.Percent(88)), s.Gap(12), s.Overflow(s.Clip),
 		)
 		panel.OverlayShortcut(0, ui.KeyEscape, func() { st.open.Set(false) })
 		panel.Children(func() {
 			ui.Text(i18n.T("chat.rewind.title")).Style(
-				s.FontSize(16), s.FontWeight(s.Semibold), s.SingleLine(true),
+				s.FontSize(displaySize(app)), s.FontWeight(s.Semibold), s.SingleLine(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 			)
 			ui.Text(func() string { return st.quote.Get() }).Style(
@@ -46,9 +44,7 @@ func (m *Model) rewindDialog(app *state.App) {
 							s.FontSize(bodySize(app)), s.Wrap(true),
 							s.TextColor(func() s.Color { return app.Palette.Get().Error }),
 						)
-						ui.Button(i18n.T("chat.retry")).Key("rewind-retry").
-							OnClick(m.loadRewind).
-							Style(s.Height(28), s.Padding(0, 12), s.Radius(8))
+						kit.Button(app, kit.ButtonProps{Key: "rewind-retry", Label: func() string { return i18n.T("chat.retry") }, OnClick: m.loadRewind})
 					})
 				}, func() {
 					p := st.preview.Get()
@@ -73,32 +69,11 @@ func (m *Model) rewindDialog(app *state.App) {
 									ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
 										for _, choice := range choices {
 											c := choice
-											ui.Button(func() string { return i18n.T("chat.rewind." + c) }).
-												Key("rewind-part:"+c).
-												Label(func() string { return i18n.T("chat.rewind." + c) }).
-												OnClick(func() { st.part.Set(c) }).
-												Style(
-													s.Height(30), s.Padding(0, 12), s.Radius(8), s.FontSize(12),
-													s.Background(func() s.Color {
-														if st.part.Get() == c {
-															return app.Palette.Get().Accent
-														}
-														return app.Palette.Get().Paper
-													}),
-													s.TextColor(func() s.Color {
-														if st.part.Get() == c {
-															return app.Palette.Get().Paper
-														}
-														return app.Palette.Get().Muted
-													}),
-													s.BorderWidth(1),
-													s.BorderColor(func() s.Color {
-														if st.part.Get() == c {
-															return app.Palette.Get().Accent
-														}
-														return app.Palette.Get().Line
-													}),
-												)
+											kit.Button(app, kit.ButtonProps{
+												Key: "rewind-part:" + c, Label: func() string { return i18n.T("chat.rewind." + c) },
+												Height: 30, Chosen: func() bool { return st.part.Get() == c },
+												OnClick: func() { st.part.Set(c) },
+											})
 										}
 									})
 								})
@@ -131,27 +106,21 @@ func (m *Model) rewindDialog(app *state.App) {
 						)
 					}, func() {})
 					ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Justify(s.End), s.Align(s.Center)).Children(func() {
-						ui.Button(func() string { return i18n.T("continuechat.cancel") }).Key("rewind-cancel").
-							OnClick(func() { st.open.Set(false) }).
-							Style(
-								s.Height(30), s.Padding(0, 12), s.Radius(8), s.FontSize(13),
-								s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
-								s.Background(func() s.Color { return app.Palette.Get().Paper }),
-								s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
-							)
-						ui.Button(func() string {
-							if st.busy.Get() {
-								return i18n.T("chat.rewind.going")
-							}
-							return i18n.T("chat.rewind.act")
-						}).Key("rewind-submit").
-							Disabled(func() bool { return st.busy.Get() || len(choices) == 0 || (part == "files" && idle) }).
-							OnClick(func() { m.submitRewind() }).
-							Style(
-								s.Height(30), s.Padding(0, 14), s.Radius(8), s.FontSize(13), s.FontWeight(s.Medium),
-								s.TextColor(func() s.Color { return app.Palette.Get().Paper }),
-								s.Background(func() s.Color { return app.Palette.Get().Accent }),
-							)
+						kit.Button(app, kit.ButtonProps{
+							Key: "rewind-cancel", Label: func() string { return i18n.T("continuechat.cancel") }, Height: 30,
+							OnClick: func() { st.open.Set(false) },
+						})
+						kit.Button(app, kit.ButtonProps{
+							Key: "rewind-submit", Height: 30, Tone: kit.Primary,
+							Label: func() string {
+								if st.busy.Get() {
+									return i18n.T("chat.rewind.going")
+								}
+								return i18n.T("chat.rewind.act")
+							},
+							Disabled: func() bool { return st.busy.Get() || len(choices) == 0 || (part == "files" && idle) },
+							OnClick:  func() { m.submitRewind() },
+						})
 					})
 				})
 			})

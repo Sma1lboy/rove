@@ -7,10 +7,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/egoist/mygo/ui"
-
 	"rove-native/internal/bridge"
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -29,14 +28,14 @@ func (d *dialogState) started(ids []string, pending string) (string, error) {
 func (d *dialogState) finish(app *state.App, id string, err error) bool {
 	d.busy.Set(false)
 	if err != nil {
-		msg := bridge.ErrorText(err)
+		msg := kit.ErrorText(err)
 		if errors.Is(err, errUnsure) || bridge.Uncertain(err) {
 			d.uncertain.Set(true)
 			msg = i18n.Peek("newsession.uncertain")
 		}
 		d.err.Set(msg)
 		if !d.open.Peek() {
-			d.toast("error", msg)
+			kit.Toast(d.ctx, "error", msg)
 		}
 		return false
 	}
@@ -50,12 +49,6 @@ func (d *dialogState) finish(app *state.App, id string, err error) bool {
 		app.Select(id)
 	}
 	return true
-}
-
-func (d *dialogState) toast(kind, msg string) {
-	if d.ctx != nil {
-		d.ctx.AddToast(ui.Toast{ID: "continuechat", Type: kind, Title: msg})
-	}
 }
 
 func (d *dialogState) waitPending(id string) (string, error) {
@@ -142,7 +135,7 @@ func (d *dialogState) submitFork(app *state.App, task bridge.TaskRow) {
 				return
 			}
 			if reply.ForkRefused != "" {
-				d.toast("warning", fmt.Sprintf(i18n.Peek("continuechat.forkLeftBehind"), reply.ForkRefused))
+				kit.Toast(d.ctx, "warning", fmt.Sprintf(i18n.Peek("continuechat.forkLeftBehind"), reply.ForkRefused))
 			}
 		})
 	}()

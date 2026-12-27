@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -51,7 +52,7 @@ func (m *Model) liveControl(op string, args map[string]any, done func()) {
 		err := m.do(ctx, op, args, nil)
 		m.dispatch(func() {
 			if err != nil {
-				m.toast(errorText(err))
+				kit.Toast(m.ctx, "", kit.ErrorText(err))
 				return
 			}
 			if done != nil {
@@ -97,9 +98,11 @@ func (m *Model) cancelWaiting(item waitingItem, edit bool) {
 }
 
 func waitingTray(app *state.App, m *Model) {
+	var items []waitingItem
 	ui.DynamicOn(func() string {
+		items = m.waitingItems()
 		var b strings.Builder
-		for _, w := range m.waitingItems() {
+		for _, w := range items {
 			b.WriteString(w.key + "\x00" + w.text)
 			if w.sending {
 				b.WriteByte('s')
@@ -108,13 +111,11 @@ func waitingTray(app *state.App, m *Model) {
 		}
 		return b.String()
 	}, func(string) {
-		items := m.waitingItems()
 		if len(items) == 0 {
 			return
 		}
 		small := func(labelKey, key string, run func()) {
-			ui.Button(func() string { return i18n.T(labelKey) }).Key(key).OnClick(run).
-				Style(s.FontSize(metaSize(app)), s.Height(24), s.Padding(0, 8), s.Radius(6), s.NoShrink(true))
+			kit.Button(app, kit.ButtonProps{Key: key, Label: func() string { return i18n.T(labelKey) }, Height: 24, OnClick: run})
 		}
 		ui.Row().Style(s.Width(s.Fill), s.Justify(s.Center)).Children(func() {
 			ui.Column().Style(s.Width(s.Fill), s.MaxWidth(768), s.Padding(4, 12), s.Gap(4)).Children(func() {

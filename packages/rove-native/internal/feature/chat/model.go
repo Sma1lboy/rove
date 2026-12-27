@@ -3,7 +3,6 @@ package chat
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"slices"
 	"time"
 
@@ -138,29 +137,9 @@ func (m *Model) sessionTitle(id string) string {
 	return ""
 }
 
-func (m *Model) toast(msg string) {
-	if m.ctx != nil {
-		m.ctx.Toast(msg)
-	}
-}
-
 func deref(s *string) string {
 	if s == nil {
 		return ""
 	}
 	return *s
-}
-
-func errorText(err error) string {
-	var api *bridge.APIError
-	if errors.As(err, &api) {
-		if api.Message != "" {
-			return api.Message
-		}
-		return api.Code
-	}
-	if errors.Is(err, context.DeadlineExceeded) {
-		return "timeout"
-	}
-	return err.Error()
 }

@@ -16,8 +16,8 @@ import (
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
-	"rove-native/internal/theme"
 )
 
 type welcomeEngine struct {
@@ -139,10 +139,6 @@ func readWelcome(app *state.App, req welcomeRequestFunc) (welcomeEnv, welcomeCon
 	return env, conn, nil
 }
 
-func welcomeType(app *state.App) theme.TypeScale {
-	return theme.Type(func() float64 { return app.Prefs.Get().UIFontSize })
-}
-
 func welcomeOpenSettings(app *state.App, section string) {
 	app.PageArg.Set(section)
 	app.Page.Set("settings")
@@ -201,19 +197,20 @@ func welcomeView(app *state.App) {
 				ui.Column().Style(s.Gap(4), s.Align(s.Center)).Children(func() {
 					ui.Text(func() string { return i18n.T("welcome.title") }).
 						Role(ui.RoleHeading).Level(1).Style(
-						s.FontSize(welcomeType(app).Title), s.FontWeight(s.Semibold), s.TextAlign(s.Center),
+						s.FontSize(kit.Type(app).Title), s.FontWeight(s.Semibold), s.TextAlign(s.Center),
 						s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 					)
 					ui.Text(func() string { return i18n.T("welcome.body") }).Style(
-						s.FontSize(welcomeType(app).Body), s.LineHeight(1.5), s.TextAlign(s.Center),
+						s.FontSize(kit.Type(app).Body), s.LineHeight(1.5), s.TextAlign(s.Center),
 						s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 					)
 				})
 				ui.Row().Style(s.Gap(12), s.Align(s.Center)).Children(func() {
-					welcomeButton(app, "welcome-start-first",
-						func() string { return i18n.T("welcome.start") }, func() {
-							app.Page.Set("new-session")
-						}, true)
+					kit.Button(app, kit.ButtonProps{
+						Key: "welcome-start-first", Tone: kit.Primary,
+						Label:   func() string { return i18n.T("welcome.start") },
+						OnClick: func() { app.Page.Set("new-session") },
+					})
 				})
 				ui.Show(func() bool { return !loaded.Get() }, func() {
 					welcomePending(app, failed, attempt)
@@ -237,14 +234,17 @@ func welcomePending(app *state.App, failed *ui.Signal[string], attempt *ui.Signa
 		}
 		ui.Row().Style(s.Width(s.Fill), s.Height(36), s.Gap(8), s.Align(s.Center)).Children(func() {
 			ui.Text(func() string { return failed.Get() }).Style(
-				s.FontSize(welcomeType(app).Meta), s.Grow(1), s.SingleLine(true),
+				s.FontSize(kit.Type(app).Meta), s.Grow(1), s.SingleLine(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Warning }),
 			)
-			welcomeButton(app, "welcome-retry",
-				func() string { return i18n.T("welcome.retry") }, func() {
+			kit.Button(app, kit.ButtonProps{
+				Key:   "welcome-retry",
+				Label: func() string { return i18n.T("welcome.retry") },
+				OnClick: func() {
 					failed.Set("")
 					attempt.Set(attempt.Peek() + 1)
-				}, false)
+				},
+			})
 		})
 	})
 }
@@ -354,7 +354,7 @@ func welcomeChecks(app *state.App, env *ui.Signal[*welcomeEnv], conns *ui.Signal
 							}),
 						)
 						ui.Text(func() string { return ck.Label }).Style(
-							s.FontSize(welcomeType(app).Meta), s.Grow(1), s.SingleLine(true),
+							s.FontSize(kit.Type(app).Meta), s.Grow(1), s.SingleLine(true),
 							s.TextColor(func() s.Color {
 								if ck.OK {
 									return app.Palette.Get().Subtle
@@ -363,7 +363,7 @@ func welcomeChecks(app *state.App, env *ui.Signal[*welcomeEnv], conns *ui.Signal
 							}),
 						)
 						if idx == next && ck.Fix != nil {
-							welcomeButton(app, ck.FixKey, func() string { return ck.FixLabel }, ck.Fix, false)
+							kit.Button(app, kit.ButtonProps{Key: ck.FixKey, Label: func() string { return ck.FixLabel }, OnClick: ck.Fix})
 						}
 					})
 				}
@@ -371,7 +371,7 @@ func welcomeChecks(app *state.App, env *ui.Signal[*welcomeEnv], conns *ui.Signal
 			if ready {
 				ui.Column().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Start)).Children(func() {
 					ui.Text(func() string { return i18n.T("welcome.optional") }).Style(
-						s.FontSize(welcomeType(app).Meta),
+						s.FontSize(kit.Type(app).Meta),
 						s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 					)
 					ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Wrap(true)).Children(func() {
@@ -398,38 +398,17 @@ func welcomeChecks(app *state.App, env *ui.Signal[*welcomeEnv], conns *ui.Signal
 			if !e.Git {
 				ui.Column().Style(s.Width(s.Fill), s.Gap(2), s.Align(s.Start)).Children(func() {
 					ui.Text(func() string { return i18n.T("welcome.gitMissing") }).Style(
-						s.FontSize(welcomeType(app).Meta),
+						s.FontSize(kit.Type(app).Meta),
 						s.TextColor(func() s.Color { return app.Palette.Get().Warning }),
 					)
 					ui.Text(func() string { return i18n.T("welcome.gitFix") }).Style(
-						s.Font("monospace"), s.FontSize(welcomeType(app).Meta),
+						s.Font("monospace"), s.FontSize(kit.Type(app).Meta),
 						s.TextColor(func() s.Color { return app.Palette.Get().Accent }),
 					)
 				})
 			}
 		})
 	})
-}
-
-func welcomeButton(app *state.App, key string, label func() string, onClick func(), primary bool) ui.Element {
-	btn := ui.Button(label).Key(key).OnClick(onClick)
-	btn.Style(
-		s.FontSize(welcomeType(app).Meta), s.FontWeight(s.Medium), s.Height(28), s.Padding(0, 12), s.Radius(8),
-		s.Cursor(s.CursorPointer), s.BorderWidth(1),
-	)
-	if primary {
-		btn.Style(
-			s.BorderWidth(0), s.Background(s.Palette.Accent), s.TextColor(s.Palette.AccentText),
-			s.Hover(s.Background(s.Palette.AccentHover)),
-		)
-	} else {
-		btn.Style(
-			s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
-			s.Background(s.Transparent),
-			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
-		)
-	}
-	return btn
 }
 
 func welcomeConnectorButton(app *state.App, id, label string, connected bool) ui.Element {
@@ -460,7 +439,7 @@ func welcomeConnectorButton(app *state.App, id, label string, connected bool) ui
 			s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 		)
 		ui.Text(func() string { return label }).Style(
-			s.FontSize(welcomeType(app).Meta), s.Grow(1), s.SingleLine(true),
+			s.FontSize(kit.Type(app).Meta), s.Grow(1), s.SingleLine(true),
 			s.TextColor(func() s.Color {
 				if connected {
 					return app.Palette.Get().Subtle

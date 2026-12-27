@@ -10,6 +10,7 @@ import (
 
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -209,7 +210,7 @@ func popoverPanel(app *state.App, panel ui.Element) {
 
 func popoverHeadingStyle(app *state.App) s.Attr {
 	return s.Of(
-		s.Padding(8, 12, 4, 12), s.FontSize(typeScale(app).Meta), s.FontWeight(s.Medium),
+		s.Padding(8, 12, 4, 12), s.FontSize(kit.Type(app).Meta), s.FontWeight(s.Medium),
 		s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 	)
 }
@@ -235,7 +236,7 @@ func menuRow(app *state.App, selected, cursor func() bool, label, key string, on
 			}),
 		).Children(func() {
 		ui.Text(label).Style(
-			s.FontSize(typeScale(app).Body), s.FontWeight(s.Medium), s.Grow(1), s.SingleLine(true),
+			s.FontSize(kit.Type(app).Body), s.FontWeight(s.Medium), s.Grow(1), s.SingleLine(true),
 			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 		)
 		ui.Show(selected, func() {

@@ -18,6 +18,7 @@ import (
 	"rove-native/internal/bridge"
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 )
 
 const maxOtherRetries = 2
@@ -217,7 +218,7 @@ func uploadReason(err error) (string, bool) {
 			return i18n.T("composer.reasonRemote"), true
 		}
 	}
-	msg := requestError(err)
+	msg := kit.ErrorText(err)
 	switch {
 	case fullDiskRe.MatchString(msg):
 		return i18n.T("composer.reasonDiskFull"), true

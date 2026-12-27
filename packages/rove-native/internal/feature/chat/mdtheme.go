@@ -4,6 +4,7 @@ import (
 	st "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui/markdown"
 
+	"rove-native/internal/kit"
 	"rove-native/internal/theme"
 )
 
@@ -62,7 +63,7 @@ func (m *Model) setMarkdownTheme() {
 }
 
 func (m *Model) setMarkdown(p theme.Palettes) {
-	m.md.Theme = chatMarkdownTheme(p, typeScale(m.app))
+	m.md.Theme = chatMarkdownTheme(p, kit.Type(m.app))
 	m.userMD.Theme, m.userMD.CodeBlock, m.userMD.Block = m.md.Theme, m.md.CodeBlock, m.md.Block
 	m.userMD.PreserveLineBreaks = true
 }

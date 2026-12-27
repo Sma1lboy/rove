@@ -12,6 +12,7 @@ import (
 	"rove-native/internal/bridge"
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -283,30 +284,10 @@ func gateCard(app *state.App, m *Model, st *gateUI, gate bridge.GateRow, grp gat
 				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 			)
 			if len(gateSkipIDs(app, st, gate.TaskID, grp.key)) > 0 && !wasAnswered {
-				hovered := ui.NewSignal(false)
-				ui.Button("").Key("chat-gate-skip:"+gate.ID).
-					Label(func() string { return i18n.T("chat.gateSkip") }).
-					Tooltip(func() string { return i18n.T("chat.gateSkip") }).
-					Disabled(pending).
-					OnHover(hovered.Set).
-					OnClick(func() { m.SkipGateGroup(gate.TaskID, gate.ID, grp.key) }).
-					Style(s.Width(24), s.Height(24), s.Padding(0), s.Radius(999), s.NoShrink(true), s.BorderWidth(0),
-						s.Background(func() s.Color {
-							if hovered.Get() {
-								return app.Palette.Get().Hover
-							}
-							return s.Transparent
-						}),
-					).Children(func() {
-					icons.Icon("close").Style(
-						s.Width(14), s.Height(14),
-						s.TextColor(func() s.Color {
-							if hovered.Get() {
-								return app.Palette.Get().Ink
-							}
-							return app.Palette.Get().Muted
-						}),
-					)
+				kit.IconButton(app, kit.IconButtonProps{
+					Key: "chat-gate-skip:" + gate.ID, Icon: "close", Size: 24, IconSize: 14, Disabled: pending,
+					Label:   func() string { return i18n.T("chat.gateSkip") },
+					OnClick: func() { m.SkipGateGroup(gate.TaskID, gate.ID, grp.key) },
 				})
 			}
 		})

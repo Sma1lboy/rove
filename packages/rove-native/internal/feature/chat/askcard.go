@@ -12,6 +12,7 @@ import (
 	"rove-native/internal/bridge"
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -128,29 +129,10 @@ func liveAskRow(app *state.App, m *Model) {
 				ui.Spinner().Label(func() string { return i18n.T("chat.askSending") })
 			}, func() {})
 			if !hasDenyOption(ask) {
-				skipHover := ui.NewSignal(false)
-				ui.Button("").Key("chat-ask-skip:"+id).Label(i18n.T("chat.askSkip")).
-					Tooltip(i18n.T("chat.askSkip")).
-					Disabled(pending).
-					OnHover(skipHover.Set).
-					OnClick(func() { m.AnswerAsk(id, "deny") }).
-					Style(s.Width(28), s.Height(28), s.Padding(0), s.Radius(999), s.BorderWidth(0),
-						s.Background(func() s.Color {
-							if skipHover.Get() {
-								return app.Palette.Get().Hover
-							}
-							return s.Transparent
-						}),
-					).Children(func() {
-					icons.Icon("close").Style(
-						s.Width(14), s.Height(14),
-						s.TextColor(func() s.Color {
-							if skipHover.Get() {
-								return app.Palette.Get().Ink
-							}
-							return app.Palette.Get().Muted
-						}),
-					)
+				kit.IconButton(app, kit.IconButtonProps{
+					Key: "chat-ask-skip:" + id, Icon: "close", IconSize: 14, Disabled: pending,
+					Label:   func() string { return i18n.T("chat.askSkip") },
+					OnClick: func() { m.AnswerAsk(id, "deny") },
 				})
 			}
 		})

@@ -25,6 +25,11 @@ func Segmented(app *state.App, key, value string, picks []Pick, onPick func(stri
 		for _, pick := range picks {
 			on := pick.Value == value
 			hovered := ui.NewSignal(false)
+			choose := func() {
+				if !on {
+					onPick(pick.Value)
+				}
+			}
 			ui.Box().Style(
 				s.Height(26), s.Padding(0, 10), s.Radius(8), s.Align(s.Center), s.Justify(s.Center),
 				s.Cursor(s.CursorPointer),
@@ -36,11 +41,7 @@ func Segmented(app *state.App, key, value string, picks []Pick, onPick func(stri
 				}),
 			).Key(key + ":" + pick.Value).Role(ui.RoleButton).Label(pick.Label).Focusable().
 				OnHover(hovered.Set).
-				OnClick(func() {
-					if !on {
-						onPick(pick.Value)
-					}
-				}).Children(func() {
+				OnClick(choose).OnKey(activate(choose)).Children(func() {
 				ui.Text(pick.Label).Style(
 					s.FontSize(sz.Meta), s.FontWeight(s.Medium), s.SingleLine(true),
 					s.TextColor(func() s.Color {

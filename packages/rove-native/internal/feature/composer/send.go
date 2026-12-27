@@ -12,6 +12,7 @@ import (
 
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -143,7 +144,7 @@ func (sc *composerState) stop(h feature.ComposerHandle) {
 				sc.stoppingTask = ""
 				sc.stopping.Set(false)
 				sc.stopSeq++
-				sc.toastError(requestError(err))
+				sc.toastError(kit.ErrorText(err))
 			}
 		})
 	}()

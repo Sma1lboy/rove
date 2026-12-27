@@ -10,7 +10,7 @@ import (
 	"github.com/egoist/mygo/ui/markdown"
 
 	"rove-native/internal/i18n"
-	"rove-native/internal/icons"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -131,39 +131,14 @@ func entryRow(app *state.App, m *Model, e *Entry) {
 
 func entryActions(app *state.App, m *Model, e *Entry, hovered, focused *ui.Signal[bool]) {
 	ui.Show(func() bool { return e.Text.Get() != "" && e.Role != "system" && (e.Role != "user" || m.canRewind()) }, func() {
-		action := func(iconName, labelKey, key string, run func(), disabled func() bool) {
-			buttonHover := ui.NewSignal(false)
-			label := func() string { return i18n.T(labelKey) }
-			b := ui.Button("").Key("chat-action-" + key + ":" + e.Key).Label(label).Tooltip(label).
-				OnHover(buttonHover.Set).
-				OnFocus(func(on bool) {
-					if on {
-						focused.Set(true)
-					}
-				})
-			if disabled != nil {
-				b.Disabled(disabled)
-			}
-			b.
-				OnClick(run).
-				Style(
-					s.Width(28), s.Height(28), s.Radius(999), s.Padding(0), s.BorderWidth(0),
-					s.Background(func() s.Color {
-						if buttonHover.Get() {
-							return app.Palette.Get().Hover
-						}
-						return s.Transparent
-					}),
-				).Children(func() {
-				icons.Icon(iconName).Style(
-					s.Width(14), s.Height(14),
-					s.TextColor(func() s.Color {
-						if buttonHover.Get() {
-							return app.Palette.Get().Ink
-						}
-						return app.Palette.Get().Subtle
-					}),
-				)
+		action := func(iconName, labelKey, key string, run func()) {
+			kit.IconButton(app, kit.IconButtonProps{
+				Key: "chat-action-" + key + ":" + e.Key, Icon: iconName, IconSize: 14,
+				Label: func() string { return i18n.T(labelKey) }, OnClick: run,
+			}).OnFocus(func(on bool) {
+				if on {
+					focused.Set(true)
+				}
 			})
 		}
 		anchor := s.Left(0)
@@ -183,13 +158,13 @@ func entryActions(app *state.App, m *Model, e *Entry, hovered, focused *ui.Signa
 				if c := ui.Current(); c != nil {
 					c.WriteClipboard(e.Text.Peek())
 				}
-			}, nil)
-			action("reply", "chat.quote", "quote", func() { m.QuoteEntry(e.Key) }, nil)
+			})
+			action("reply", "chat.quote", "quote", func() { m.QuoteEntry(e.Key) })
 			ui.Show(func() bool { return m.canRewind() && e.Role == "user" && e.Ref != "" }, func() {
-				action("history", "chat.rewind.act", "rewind", func() { m.OpenRewind(e) }, nil)
+				action("history", "chat.rewind.act", "rewind", func() { m.OpenRewind(e) })
 			}, func() {})
 			ui.Show(func() bool { return m.canRewind() && e.ForkRef != nil && e.ForkRef.Get() != "" }, func() {
-				action("git-fork", "rewind.fork", "fork", func() { m.ForkEntry(e) }, nil)
+				action("git-fork", "rewind.fork", "fork", func() { m.ForkEntry(e) })
 			}, func() {})
 		})
 	}, func() {})
@@ -264,7 +239,7 @@ func dotsView(app *state.App, key string, label func() string) {
 func compactionRow(app *state.App, e *Entry) {
 	text := i18n.T("chat.compacted")
 	if e.TokensBefore != nil {
-		text = fmt.Sprintf(i18n.T("chat.compactedFrom"), compactTokens(*e.TokensBefore))
+		text = fmt.Sprintf(i18n.T("chat.compactedFrom"), kit.Tokens(float64(*e.TokensBefore)))
 	}
 	if when := clockLabel(app, e.Timestamp); when != "" {
 		text += " · " + when

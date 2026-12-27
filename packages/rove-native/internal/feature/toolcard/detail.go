@@ -11,6 +11,7 @@ import (
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -34,7 +35,7 @@ func openSignal(id string) *ui.Signal[bool] {
 
 func mono(app *state.App, color func(theme.Palette) s.Color) s.Attr {
 	return s.Of(
-		s.Font(theme.MonoFont), s.FontSize(metaSize(app)), s.SingleLine(true),
+		s.Font(theme.MonoFont), s.FontSize(kit.Type(app).Meta), s.SingleLine(true),
 		s.TextColor(func() s.Color { return color(app.Palette.Get()) }),
 	)
 }
@@ -152,7 +153,7 @@ func block(app *state.App, children func()) {
 
 func blockText(app *state.App, text string, color func(theme.Palette) s.Color) {
 	ui.Text(text).Selectable().Style(
-		s.Font(theme.MonoFont), s.FontSize(metaSize(app)), s.LineHeight(1.45), s.Wrap(true),
+		s.Font(theme.MonoFont), s.FontSize(kit.Type(app).Meta), s.LineHeight(1.45), s.Wrap(true),
 		s.TextColor(func() s.Color { return color(app.Palette.Get()) }),
 	)
 }

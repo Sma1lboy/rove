@@ -13,6 +13,7 @@ import (
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -226,7 +227,7 @@ func (sc *composerState) pickMode(h feature.ComposerHandle, modeID string) {
 				return
 			}
 			sc.modeWant.Set("")
-			sc.toastError(requestError(err))
+			sc.toastError(kit.ErrorText(err))
 		})
 	}()
 	wait := sc.modeWait
@@ -386,7 +387,7 @@ func modeOptionRow(app *state.App, sc *composerState, selected, cursor func() bo
 				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 			)
 			ui.Text(modeLabel(name)).Style(
-				s.FontSize(typeScale(app).Body), s.FontWeight(s.Medium), s.Grow(1), s.SingleLine(true),
+				s.FontSize(kit.Type(app).Body), s.FontWeight(s.Medium), s.Grow(1), s.SingleLine(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 			)
 			ui.Show(selected, func() {
@@ -401,7 +402,7 @@ func modeOptionRow(app *state.App, sc *composerState, selected, cursor func() bo
 			detail = i18n.T("composer.modeLocked")
 		}
 		ui.Text(detail).Style(
-			s.FontSize(typeScale(app).Meta), s.PaddingLeft(24), s.LineHeight(1.35),
+			s.FontSize(kit.Type(app).Meta), s.PaddingLeft(24), s.LineHeight(1.35),
 			s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 		)
 	})

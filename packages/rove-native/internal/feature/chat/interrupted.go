@@ -10,6 +10,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -116,7 +117,7 @@ func (m *Model) resumeTurn(r state.Attention, busy *ui.Signal[bool]) {
 		m.dispatch(func() {
 			busy.Set(false)
 			if err != nil {
-				m.note("chat-resume", errorText(err), "error", 0)
+				m.note("chat-resume", kit.ErrorText(err), "error", 0)
 				return
 			}
 			failed, held, other := 0, 0, ""
@@ -147,7 +148,7 @@ func (m *Model) dismissInterrupted(r state.Attention) {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
 		if err := m.do(ctx, "attention.update", args, nil); err != nil {
-			m.dispatch(func() { m.note("chat-resume", errorText(err), "error", 0) })
+			m.dispatch(func() { m.note("chat-resume", kit.ErrorText(err), "error", 0) })
 		}
 	}()
 }

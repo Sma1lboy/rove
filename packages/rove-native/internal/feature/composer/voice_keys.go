@@ -11,7 +11,7 @@ import (
 
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
-	"rove-native/internal/icons"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -97,7 +97,7 @@ func voicePill(app *state.App, h feature.ComposerHandle) {
 		ui.Column().Key("composer-voice-pill").Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(6), s.Padding(8, 12, 0, 12)).Children(func() {
 			heard := func() string { return strings.TrimSpace(sc.voiceSig.Get().Partial) }
 			ui.Show(func() bool { return heard() != "" }, func() {
-				ui.Text(heard).Style(s.FontSize(typeScale(app).Mono), s.Wrap(true), s.TextColor(func() s.Color { return app.Palette.Get().Ink }))
+				ui.Text(heard).Style(s.FontSize(kit.Type(app).Mono), s.Wrap(true), s.TextColor(func() s.Color { return app.Palette.Get().Ink }))
 			}, func() {})
 			ui.Row().Style(s.Height(30), s.Padding(0, 4), s.Gap(8), s.Align(s.Center), s.Radius(999),
 				s.BorderWidth(1), s.BorderColor(s.Palette.Border)).Children(func() {
@@ -105,9 +105,7 @@ func voicePill(app *state.App, h feature.ComposerHandle) {
 					// Hands-free has buttons; a held key has only to be let go.
 					free := func() bool { return !sc.voiceSig.Get().Held }
 					button := func(key, icon string, label func() string, click func()) {
-						ui.Button("").Key(key).Label(label).Tooltip(label).KeepFocus().OnClick(click).
-							Style(s.Width(22), s.Height(22), s.Padding(0), s.Radius(999), s.BorderWidth(0), s.Background(s.Transparent), s.Hover(s.Background(s.Palette.SurfaceHover))).
-							Children(func() { icons.Icon(icon).Style(s.Width(12), s.Height(12), s.TextColor(muted)) })
+						kit.IconButton(app, kit.IconButtonProps{Key: key, Icon: icon, Size: 22, IconSize: 12, Label: label, OnClick: click}).KeepFocus()
 					}
 					ui.Show(free, func() {
 						button("composer-voice-drop", "close", func() string { return i18n.T("composer.voiceDrop") }, sc.cancelVoice)
@@ -129,7 +127,7 @@ func voicePill(app *state.App, h feature.ComposerHandle) {
 						}, func() { sc.stopVoice(h) })
 					}, func() {})
 				}, func() {
-					ui.Text(func() string { return i18n.T("composer.voiceWorking") }).Style(s.Padding(0, 8), s.FontSize(typeScale(app).Mono), s.TextColor(muted))
+					ui.Text(func() string { return i18n.T("composer.voiceWorking") }).Style(s.Padding(0, 8), s.FontSize(kit.Type(app).Mono), s.TextColor(muted))
 				})
 			})
 		})

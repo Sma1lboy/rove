@@ -10,6 +10,7 @@ import (
 
 	"rove-native/internal/bridge"
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 )
 
 type LiveView struct {
@@ -104,7 +105,7 @@ func (m *Model) finishLiveStart(s *session, seq int, tab string, reply bridge.Li
 		return
 	}
 	if err != nil {
-		s.liveErr = errorText(err)
+		s.liveErr = kit.ErrorText(err)
 		s.liveSubscribed = false
 		m.publish(s)
 		return
@@ -366,9 +367,9 @@ func (m *Model) AnswerAsk(askID, key string) {
 				if errors.As(err, &api) && (api.Code == "NOT_FOUND" || api.Code == "QUESTION_CHANGED") {
 					s.answerErr = i18n.T("chat.askNotOpen")
 				} else {
-					s.answerErr = errorText(err)
+					s.answerErr = kit.ErrorText(err)
 				}
-				m.toast(fmt.Sprintf(i18n.Peek("chat.askFailed"), s.answerErr))
+				kit.Toast(m.ctx, "", fmt.Sprintf(i18n.Peek("chat.askFailed"), s.answerErr))
 			}
 			m.publish(s)
 		})

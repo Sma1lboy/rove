@@ -10,6 +10,7 @@ import (
 
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -115,12 +116,12 @@ func voiceButton(app *state.App, h feature.ComposerHandle) {
 						}),
 					)
 					ui.Text(func() string { return voiceClock(sc.voiceSig.Get().Seconds) }).Style(
-						s.Font(theme.MonoFont), s.FontSize(typeScale(app).Mono), s.FontWeight(s.Medium), s.TextColor(accent),
+						s.Font(theme.MonoFont), s.FontSize(kit.Type(app).Mono), s.FontWeight(s.Medium), s.TextColor(accent),
 					)
 				}, func() {
 					ui.Show(transcribing, func() {
 						ui.Text("…").Style(
-							s.Font(theme.MonoFont), s.FontSize(typeScale(app).Mono),
+							s.Font(theme.MonoFont), s.FontSize(kit.Type(app).Mono),
 							s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 						)
 					}, func() {

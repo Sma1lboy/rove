@@ -2,7 +2,6 @@ package chat
 
 import (
 	"context"
-	"errors"
 	"path"
 	"slices"
 	"strings"
@@ -13,6 +12,7 @@ import (
 	"rove-native/internal/bridge"
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 )
 
 // saidMessage is a sent message as the composer takes it back.
@@ -73,16 +73,8 @@ func newRewindState() *rewindState {
 	}
 }
 
-func apiCode(err error) string {
-	var api *bridge.APIError
-	if errors.As(err, &api) {
-		return api.Code
-	}
-	return ""
-}
-
 func rewindErrorText(err error) string {
-	switch apiCode(err) {
+	switch kit.ErrorCode(err) {
 	case "MESSAGE_NOT_FOUND":
 		return i18n.Peek("chat.rewind.noPlace")
 	case "ENGINE_STILL_RUNNING":
@@ -94,7 +86,7 @@ func rewindErrorText(err error) string {
 	case "NOTHING_CHANGED":
 		return i18n.Peek("chat.rewind.nothing")
 	}
-	return errorText(err)
+	return kit.ErrorText(err)
 }
 
 func rewindWhy(reason string) string {
@@ -250,7 +242,7 @@ func (m *Model) submitRewind() {
 					return
 				}
 				st.err.Set(rewindErrorText(err))
-				if apiCode(err) == "PLAN_CHANGED" {
+				if kit.ErrorCode(err) == "PLAN_CHANGED" {
 					m.loadRewind()
 				}
 				return
@@ -324,7 +316,7 @@ func (m *Model) cancelAside() {
 			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 			defer cancel()
 			err := m.do(ctx, "queue.cancel", map[string]any{"id": id, "taskId": taskID}, nil)
-			if apiCode(err) == "NOT_CONNECTED" {
+			if kit.ErrorCode(err) == "NOT_CONNECTED" {
 				m.dispatch(func() { st.cancels[id] = taskID })
 			}
 		}()

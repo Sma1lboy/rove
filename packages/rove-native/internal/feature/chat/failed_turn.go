@@ -11,6 +11,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -97,17 +98,18 @@ func failedTurnRow(app *state.App, m *Model, e *Entry) {
 				return
 			}
 			ui.Row().Style(s.Gap(8), s.Padding(4, 0, 0, 0)).Children(func() {
-				ui.Button(i18n.T("rewind.turnSendAgain")).Key("chat-send-again").
-					Disabled(func() bool { return sending.Get() }).
-					OnClick(func() {
+				kit.Button(app, kit.ButtonProps{
+					Key: "chat-send-again", Label: func() string { return i18n.T("rewind.turnSendAgain") },
+					Disabled: func() bool { return sending.Get() },
+					OnClick: func() {
 						sending.Set(true)
 						m.SendText(session.id, cmp.Or(session.tabID, session.liveTabID), sent, func(err error) {
 							if err != nil {
 								sending.Set(false)
 							}
 						})
-					}).
-					Style(s.Height(28), s.Padding(0, 12), s.Radius(8), s.FontSize(metaSize(app)))
+					},
+				})
 			})
 		})
 	})

@@ -11,6 +11,7 @@ import (
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -63,7 +64,7 @@ func attachButton(app *state.App, h feature.ComposerHandle) {
 			go func() {
 				paths, err := sc.pickFiles()
 				if err != nil {
-					sc.dispatch(func() { sc.toastError(i18n.T("composer.pickFilesFailed") + ": " + requestError(err)) })
+					sc.dispatch(func() { sc.toastError(i18n.T("composer.pickFilesFailed") + ": " + kit.ErrorText(err)) })
 					return
 				}
 				if len(paths) > 0 {
@@ -139,7 +140,7 @@ func fileFace(app *state.App, name string) {
 			s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 		)
 		ui.Text(strings.ToUpper(ext)).Style(
-			s.Font(theme.MonoFont), s.FontSize(typeScale(app).Mono), s.SingleLine(true),
+			s.Font(theme.MonoFont), s.FontSize(kit.Type(app).Mono), s.SingleLine(true),
 			s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 		)
 	})
@@ -205,11 +206,11 @@ func pendingCard(app *state.App, sc *composerState, p pendingAttachment) {
 func pendingLine(app *state.App, sc *composerState, p pendingAttachment) {
 	ui.Row().Key("composer-pending-line:"+p.Key).Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center)).Children(func() {
 		ui.Text(p.Name).Style(
-			s.FontSize(typeScale(app).Meta), s.SingleLine(true), s.MaxWidth(s.Percent(40)),
+			s.FontSize(kit.Type(app).Meta), s.SingleLine(true), s.MaxWidth(s.Percent(40)),
 			s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 		)
 		ui.Text(pendingDetail(p)).Style(
-			s.FontSize(typeScale(app).Meta), s.SingleLine(true), s.Grow(1),
+			s.FontSize(kit.Type(app).Meta), s.SingleLine(true), s.Grow(1),
 			s.TextColor(func() s.Color {
 				switch {
 				case p.Failed != "":
@@ -221,9 +222,10 @@ func pendingLine(app *state.App, sc *composerState, p pendingAttachment) {
 			}),
 		)
 		if p.Failed != "" {
-			ui.Button(i18n.T("composer.retry")).Key("composer-pending-retry:"+p.Key).KeepFocus().
-				OnClick(func() { sc.retryUpload(p.Key) }).
-				Style(s.Height(22), s.Padding(0, 8), s.Radius(8), s.FontSize(typeScale(app).Meta))
+			kit.Button(app, kit.ButtonProps{
+				Key: "composer-pending-retry:" + p.Key, Label: func() string { return i18n.T("composer.retry") }, Height: 22,
+				OnClick: func() { sc.retryUpload(p.Key) },
+			}).KeepFocus()
 		}
 	})
 }

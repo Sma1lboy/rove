@@ -3,6 +3,7 @@ package chat
 import (
 	"fmt"
 	"regexp"
+	"strconv"
 	"strings"
 
 	s "github.com/egoist/mygo/style"
@@ -11,6 +12,7 @@ import (
 
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -191,7 +193,7 @@ func screenRow(app *state.App, m *Model) {
 			if view.Menu != nil && cur.screen.watch != nil {
 				w := cur.screen.watch
 				screenMenuView(app, view.Menu, func(keys string) {
-					w.send(keys, func(err error) { m.toast(errorText(err)) })
+					w.send(keys, func(err error) { kit.Toast(m.ctx, "", kit.ErrorText(err)) })
 				})
 			}
 			if view.Working && view.Menu == nil {
@@ -328,32 +330,27 @@ func screenMenuView(app *state.App, menu *scrMenu, answer func(string)) {
 		s.Background(func() s.Color { return app.Palette.Get().Inset }),
 	).Children(func() {
 		if len(menu.Tabs) > 0 {
-			ui.Row().Style(s.Gap(2), s.Padding(2), s.Radius(10), s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line })).Children(func() {
-				for i, tab := range menu.Tabs {
-					label := tab.Label
-					if tab.Done {
-						label = "✓ " + label
-					}
-					ui.Button(label).Key(fmt.Sprintf("chat-screen-tab:%d", i)).OnClick(func() {
-						if tab.Keys != "" {
-							answer(tab.Keys)
-						}
-					}).Style(s.FontSize(metaSize(app)), s.Height(24), s.Padding(0, 12), s.Radius(8), s.BorderWidth(0),
-						s.Background(func() s.Color {
-							if tab.Current {
-								return app.Palette.Get().Menu
-							}
-							return s.Transparent
-						}))
+			picks, current := make([]kit.Pick, len(menu.Tabs)), ""
+			for i, tab := range menu.Tabs {
+				label := tab.Label
+				if tab.Done {
+					label = "✓ " + label
+				}
+				picks[i] = kit.Pick{Value: strconv.Itoa(i), Label: kit.Fixed(label)}
+				if tab.Current {
+					current = picks[i].Value
+				}
+			}
+			kit.Segmented(app, "chat-screen-tab", current, picks, func(v string) {
+				if i, err := strconv.Atoi(v); err == nil && menu.Tabs[i].Keys != "" {
+					answer(menu.Tabs[i].Keys)
 				}
 			})
 		}
 		ui.Row().Style(s.Width(s.Fill), s.Gap(4), s.Align(s.Start)).Children(func() {
 			ui.Text(menu.Title).Style(s.FontSize(bodySize(app)), s.FontWeight(s.Semibold), s.Grow(1), s.Wrap(true), s.TextColor(ink))
 			skip := func() string { return i18n.T("chat.askSkip") }
-			ui.Button("").Key("chat-screen-skip").Label(skip).Tooltip(skip).OnClick(func() { answer("\x1b") }).
-				Style(s.Width(28), s.Height(28), s.Padding(0), s.Radius(999), s.BorderWidth(0), s.Background(s.Transparent), s.Hover(s.Background(s.Palette.SurfaceHover))).
-				Children(func() { icons.Icon("close").Style(s.Width(14), s.Height(14), s.TextColor(muted)) })
+			kit.IconButton(app, kit.IconButtonProps{Key: "chat-screen-skip", Icon: "close", IconSize: 14, Label: skip, OnClick: func() { answer("\x1b") }})
 		})
 		if len(menu.Body) > 0 {
 			scrMono(app, strings.Join(menu.Body, "\n"), muted)

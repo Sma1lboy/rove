@@ -10,6 +10,7 @@ import (
 
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -37,16 +38,14 @@ func thread(app *state.App, m *Model) {
 					s.TextColor(func() s.Color { return app.Palette.Get().Error }),
 				)
 				ui.Show(func() bool { return !m.SubRetrying.Get() }, func() {
-					ui.Button(func() string { return i18n.T("chat.retry") }).Key("chat-sub-retry").OnClick(m.Resubscribe).
-						Style(s.FontSize(metaSize(app)), s.FontWeight(s.Medium), s.Height(28), s.Padding(0, 12), s.Radius(8))
+					kit.Button(app, kit.ButtonProps{Key: "chat-sub-retry", Label: func() string { return i18n.T("chat.retry") }, OnClick: m.Resubscribe})
 				}, func() {})
 			})
 		}, func() {})
 		ui.Show(func() bool { return m.Older.Get() != "" && (m.OlderStalled.Get() || m.OlderTop.Get()) }, func() {
 			ui.Row().Style(s.Width(s.Fill), s.Justify(s.Center)).Children(func() {
 				ui.Column().Style(s.Width(s.Fill), s.MaxWidth(768), s.Padding(8, 12)).Children(func() {
-					ui.Button(func() string { return i18n.T("chat.loadOlder") }).Key("chat-load-older").OnClick(m.LoadOlder).
-						Style(s.FontSize(metaSize(app)), s.FontWeight(s.Medium), s.Height(28), s.Padding(0, 12), s.Radius(8))
+					kit.Button(app, kit.ButtonProps{Key: "chat-load-older", Label: func() string { return i18n.T("chat.loadOlder") }, OnClick: m.LoadOlder})
 				})
 			})
 		}, func() {})
@@ -92,8 +91,7 @@ func thread(app *state.App, m *Model) {
 							return m.ErrMsg.Get()
 						}).Style(s.FontSize(metaSize(app)), s.Padding(8, 0), s.TextColor(func() s.Color { return app.Palette.Get().Error }))
 						ui.Row().Style(s.Padding(8, 0)).Children(func() {
-							ui.Button(func() string { return i18n.T("chat.retry") }).Key("chat-retry").OnClick(m.Retry).
-								Style(s.FontSize(metaSize(app)), s.FontWeight(s.Medium), s.Height(28), s.Padding(0, 12), s.Radius(8))
+							kit.Button(app, kit.ButtonProps{Key: "chat-retry", Label: func() string { return i18n.T("chat.retry") }, OnClick: m.Retry})
 						})
 					})
 				})
@@ -191,7 +189,7 @@ func threadList(app *state.App, m *Model) {
 			return session
 		}
 		probe := false
-		holder := ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Position(s.Relative))
+		holder := ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Position(s.Relative)).Selectable()
 		// ponytail: "away" is counted in rows, the list gives no pixel offset.
 		away, fresh := ui.NewSignal(false), ui.NewSignal(false)
 		checking := false

@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 )
 
 type forkReply struct {
@@ -20,7 +21,7 @@ type forkReply struct {
 }
 
 func forkErrorText(err error) string {
-	switch apiCode(err) {
+	switch kit.ErrorCode(err) {
 	case "NOT_CONNECTED", "MACHINE_NO_ANSWER":
 		return i18n.Peek("rewind.forkUnsure")
 	case "TASK_BUSY":

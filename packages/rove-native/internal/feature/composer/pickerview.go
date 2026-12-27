@@ -7,6 +7,7 @@ import (
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -39,7 +40,7 @@ func pickerView(app *state.App, h feature.ComposerHandle, anchor ui.Element) {
 			panel.Style(s.Width(s.Fill), s.MaxWidth(s.Percent(100)), s.Overflow(s.Clip))
 			ui.Show(func() bool { return len(sc.items.Get()) == 0 }, func() {
 				ui.Text(func() string { return i18n.T("composer.pickNone") }).Style(
-					s.Padding(8, 12), s.FontSize(typeScale(app).Meta),
+					s.Padding(8, 12), s.FontSize(kit.Type(app).Meta),
 					s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 				)
 			}, func() {
@@ -47,7 +48,7 @@ func pickerView(app *state.App, h feature.ComposerHandle, anchor ui.Element) {
 					ui.For(sc.items, func(it pickerItem) string { return it.Key }, func(it pickerItem) {
 						if it.Index == 0 || sc.items.Peek()[it.Index-1].Group != it.Group {
 							ui.Text(func() string { return i18n.T("composer.pickGroup." + it.Group) }).Style(
-								s.Padding(8, 12, 4, 12), s.FontSize(typeScale(app).Meta), s.FontWeight(s.Medium),
+								s.Padding(8, 12, 4, 12), s.FontSize(kit.Type(app).Meta), s.FontWeight(s.Medium),
 								s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 							)
 						}
@@ -89,13 +90,13 @@ func pickerRow(app *state.App, sc *composerState, it pickerItem) {
 			)
 		}
 		ui.Text(it.Name).Style(
-			s.FontSize(typeScale(app).Body), s.FontWeight(s.Medium), s.SingleLine(true),
+			s.FontSize(kit.Type(app).Body), s.FontWeight(s.Medium), s.SingleLine(true),
 			s.MaxWidth(s.Percent(60)), s.Shrink(0),
 			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 		)
 		if it.Note != "" {
 			ui.Text(it.Note).Style(
-				s.FontSize(typeScale(app).Meta), s.Grow(1), s.SingleLine(true),
+				s.FontSize(kit.Type(app).Meta), s.Grow(1), s.SingleLine(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 			)
 		}

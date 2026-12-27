@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"rove-native/internal/bridge"
+	"rove-native/internal/kit"
 )
 
 func (m *Model) unsubscribe(s *session) {
@@ -84,7 +85,7 @@ func (m *Model) finishSubscribe(s *session, seq int, err error) {
 		return
 	}
 	s.subscribed = false
-	s.subErr = errorText(err)
+	s.subErr = kit.ErrorText(err)
 	if permanentSubscribeError(err) || s.subAttempts >= len(m.subBackoff) {
 		s.subscribing = false
 		s.subRetrying = false

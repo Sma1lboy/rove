@@ -9,25 +9,12 @@ import (
 
 	"rove-native/internal/bridge"
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 )
 
 type gateAnswerReply struct {
 	Delivered bool `json:"delivered"`
 	Pending   bool `json:"pending"`
-}
-
-func gateErrorText(err error) string {
-	var api *bridge.APIError
-	if errors.As(err, &api) {
-		if api.Message != "" {
-			return api.Message
-		}
-		return api.Code
-	}
-	if errors.Is(err, context.DeadlineExceeded) {
-		return "timeout"
-	}
-	return err.Error()
 }
 
 func (m *Model) gateSetPending(st *gateUI, gateID, picked string) bool {
@@ -77,13 +64,13 @@ func (m *Model) gateFinish(st *gateUI, gateID, text, option string, reply gateAn
 		next[gateID] = label
 		st.answered.Set(next)
 		if !reply.Delivered && !reply.Pending {
-			m.toast(i18n.Peek("chat.gateKept"))
+			kit.Toast(m.ctx, "", i18n.Peek("chat.gateKept"))
 		}
 	})
 }
 
 func (m *Model) gateFailed(err error) {
-	m.toast(fmt.Sprintf(i18n.Peek("chat.gateFailed"), gateErrorText(err)))
+	kit.Toast(m.ctx, "", fmt.Sprintf(i18n.Peek("chat.gateFailed"), kit.ErrorText(err)))
 }
 
 func (m *Model) unskipGates(st *gateUI, ids []string) {
@@ -95,7 +82,7 @@ func (m *Model) unskipGates(st *gateUI, ids []string) {
 			var api *bridge.APIError
 			switch {
 			case errors.As(err, &api) && api.Code == "GATE_NOT_OPEN":
-				m.toast(i18n.Peek("chat.unskipLate"))
+				kit.Toast(m.ctx, "", i18n.Peek("chat.unskipLate"))
 			case err != nil:
 				m.gateFailed(err)
 			default:

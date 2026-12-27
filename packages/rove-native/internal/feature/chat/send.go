@@ -15,6 +15,7 @@ import (
 	"rove-native/internal/bridge"
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 )
 
 type unsentSend struct {
@@ -293,20 +294,6 @@ func restoreDraft(live, text string) string {
 	return trimmed + "\n" + text
 }
 
-func uncertainSendError(err error) bool {
-	var api *bridge.APIError
-	if errors.As(err, &api) {
-		switch api.Code {
-		case "UNCONFIRMED":
-			return true
-		case "NOT_CONNECTED":
-			return api.Sent
-		}
-		return false
-	}
-	return errors.Is(err, context.DeadlineExceeded)
-}
-
 func (m *Model) mergeAttachments(s *session, attachments []feature.Attachment) {
 	if len(attachments) == 0 {
 		return
@@ -406,7 +393,7 @@ func (m *Model) finishSend(s *session, o outbound, once string, woke bool, reply
 		done(failed)
 		return
 	}
-	uncertain := err != nil && uncertainSendError(err)
+	uncertain := err != nil && kit.Uncertain(err)
 	changed := api != nil && api.Code == "QUESTION_CHANGED"
 	if changed || (woke && !uncertain) {
 		s.pending = append(s.pending[:idx], s.pending[idx+1:]...)
@@ -415,7 +402,7 @@ func (m *Model) finishSend(s *session, o outbound, once string, woke bool, reply
 			s.draftAskID, s.draftAskSet = m.currentAskID(s), true
 			s.questionMoved, s.movedAt = true, time.Now()
 		} else {
-			m.toast(reason)
+			kit.Toast(m.ctx, "", reason)
 		}
 		m.rebuild(s)
 		m.publish(s)
@@ -447,6 +434,10 @@ func sendErrorReason(err error) string {
 	var api *bridge.APIError
 	if errors.As(err, &api) {
 		switch api.Code {
+		case "NOT_CONNECTED":
+			if api.Message != "" {
+				return api.Message
+			}
 		case "UNKNOWN_OP":
 			return i18n.Peek("chat.oldBridge")
 		case "AWAITING_PERMISSION":
@@ -459,7 +450,7 @@ func sendErrorReason(err error) string {
 			return i18n.Peek("chat.questionChanged")
 		}
 	}
-	return errorText(err)
+	return kit.ErrorText(err)
 }
 
 var onceSeq atomic.Uint64

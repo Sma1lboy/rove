@@ -38,25 +38,6 @@ func (m *Model) nowTime() time.Time {
 	return time.Now()
 }
 
-func compactTokens(n int) string {
-	switch {
-	case n < 1000:
-		return fmt.Sprintf("%d", n)
-	case n < 1_000_000:
-		if n < 10_000 {
-			return strings.TrimRight(strings.TrimRight(fmt.Sprintf("%.1f", float64(n)/1000), "0"), ".") + "k"
-		}
-		return fmt.Sprintf("%.0fk", float64(n)/1000)
-	case n < 1_000_000_000:
-		if n < 10_000_000 {
-			return strings.TrimRight(strings.TrimRight(fmt.Sprintf("%.1f", float64(n)/1_000_000), "0"), ".") + "M"
-		}
-		return fmt.Sprintf("%.0fM", float64(n)/1_000_000)
-	default:
-		return fmt.Sprintf("%.1fB", float64(n)/1_000_000_000)
-	}
-}
-
 func runFor(d time.Duration) string {
 	secs := int(d / time.Second)
 	if secs < 1 {

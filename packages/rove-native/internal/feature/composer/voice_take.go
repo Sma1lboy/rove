@@ -3,15 +3,14 @@ package composer
 import (
 	"context"
 	"encoding/hex"
-	"errors"
 	"strings"
 	"sync"
 	"time"
 	"unicode"
 
-	"rove-native/internal/bridge"
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 )
 
 const (
@@ -127,7 +126,7 @@ func (sc *composerState) startVoice(h feature.ComposerHandle, how voiceInfo) {
 		select {
 		case o := <-ch:
 			if o.err != nil {
-				fail(requestError(o.err))
+				fail(kit.ErrorText(o.err))
 				return
 			}
 			take = o.take
@@ -192,8 +191,7 @@ func (sc *composerState) transcribe(args map[string]any) (voiceReply, error) {
 		ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
 		err := sc.do(ctx, "voice.transcribe", args, &reply)
 		cancel()
-		var api *bridge.APIError
-		if err == nil || attempt >= 2 || !errors.As(err, &api) || api.Code != "NOT_CONNECTED" {
+		if err == nil || attempt >= 2 || !kit.Offline(err) {
 			return reply, err
 		}
 		// ponytail: polls for the reconnect; a removable open hook on the client would wake it exactly.
@@ -240,7 +238,7 @@ func (sc *composerState) stopVoice(h feature.ComposerHandle) {
 	}
 	failed := func(err error) {
 		done(func() {
-			sc.toastError(strings.ReplaceAll(i18n.T("composer.voiceFailed"), "{error}", requestError(err)))
+			sc.toastError(strings.ReplaceAll(i18n.T("composer.voiceFailed"), "{error}", kit.ErrorText(err)))
 		})
 	}
 	go func() {

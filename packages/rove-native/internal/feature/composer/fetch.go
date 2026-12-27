@@ -2,7 +2,6 @@ package composer
 
 import (
 	"context"
-	"errors"
 	"runtime"
 	"slices"
 	"strings"
@@ -12,6 +11,7 @@ import (
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -177,7 +177,7 @@ func (s *composerState) fetchQueue(taskID string) {
 				return
 			}
 			if err != nil {
-				s.queueErr.Set(requestError(err))
+				s.queueErr.Set(kit.ErrorText(err))
 				return
 			}
 			items := make([]queueItem, 0, len(reply.Items))
@@ -254,23 +254,6 @@ func (sc *composerState) reconcileStopping() {
 func taskRunningByID(app *state.App, id string) bool {
 	t, ok := taskByID(app, id)
 	return ok && taskRunning(t)
-}
-
-func requestError(err error) string {
-	if err == nil {
-		return ""
-	}
-	var api *bridge.APIError
-	if errors.As(err, &api) {
-		if api.Message != "" {
-			return api.Message
-		}
-		return api.Code
-	}
-	if errors.Is(err, context.DeadlineExceeded) {
-		return "timeout"
-	}
-	return err.Error()
 }
 
 func modKey() string {

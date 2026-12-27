@@ -12,6 +12,7 @@ import (
 	"rove-native/internal/bridge"
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -205,7 +206,7 @@ func (sc *composerState) apply(when string) {
 		sc.dispatch(func() {
 			sc.modelBusy.Set(false)
 			if err != nil {
-				msg := requestError(err)
+				msg := kit.ErrorText(err)
 				var api *bridge.APIError
 				if errors.As(err, &api) && engineFailures[api.Code] != "" {
 					msg = i18n.T(engineFailures[api.Code])
@@ -279,9 +280,7 @@ func engineMenu(app *state.App, sc *composerState, panel ui.Element) {
 	ui.Text(func() string { return i18n.T("composer.engineTitle") }).Style(popoverHeadingStyle(app))
 	ui.DynamicOn(func() string { return sc.choice.Get().View }, func(view string) {
 		if view != "" {
-			ui.Button(i18n.T("composer.back")).Key("composer-pick-back").KeepFocus().
-				OnClick(func() { sc.show("") }).
-				Style(s.Height(28), s.Padding(0, 12), s.Radius(8), s.BorderWidth(0), s.Background(s.Transparent))
+			kit.Link(app, "composer-pick-back", func() string { return i18n.T("composer.back") }, func() { sc.show("") }, kit.Ink).KeepFocus()
 		}
 		if _, models, _ := sc.pickedEngine(sc.choice.Peek()); view == "model" && (len(models) > searchFromModels || len(models) == 0) {
 			ui.TextInput(sc.modelSearch).Key("composer-model-search").
@@ -328,36 +327,26 @@ func engineFoot(app *state.App, sc *composerState) {
 			note = i18n.T("composer.stillAnswering") + " " + note
 		}
 		ui.Text(note).Style(
-			s.Padding(8, 12, 0, 12), s.FontSize(typeScale(app).Meta), s.LineHeight(1.4),
+			s.Padding(8, 12, 0, 12), s.FontSize(kit.Type(app).Meta), s.LineHeight(1.4),
 			s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 		)
 		if c.Error != "" {
 			ui.Text(c.Error).Style(
-				s.Padding(4, 12, 0, 12), s.FontSize(typeScale(app).Meta),
+				s.Padding(4, 12, 0, 12), s.FontSize(kit.Type(app).Meta),
 				s.TextColor(func() s.Color { return app.Palette.Get().Error }),
 			)
 		}
 		button := func(key, label string, accent bool, run func()) {
-			ui.Button(func() string {
-				if sc.modelBusy.Get() {
-					return i18n.T("composer.restarting")
-				}
-				return label
-			}).Key(key).KeepFocus().Disabled(func() bool { return sc.modelBusy.Get() }).OnClick(run).Style(
-				s.Height(28), s.Padding(0, 12), s.Radius(8), s.FontSize(typeScale(app).Meta), s.BorderWidth(0),
-				s.Background(func() s.Color {
-					if accent {
-						return app.Palette.Get().Accent
+			kit.Button(app, kit.ButtonProps{
+				Key: key, Tone: kit.PrimaryIf(accent), OnClick: run,
+				Disabled: func() bool { return sc.modelBusy.Get() },
+				Label: func() string {
+					if sc.modelBusy.Get() {
+						return i18n.T("composer.restarting")
 					}
-					return app.Palette.Get().Inset
-				}),
-				s.TextColor(func() s.Color {
-					if accent {
-						return app.Palette.Get().Paper
-					}
-					return app.Palette.Get().Ink
-				}),
-			)
+					return label
+				},
+			}).KeepFocus()
 		}
 		ui.Row().Style(s.Width(s.Fill), s.Padding(8), s.Gap(8), s.Justify(s.End), s.Wrap(true)).Children(func() {
 			switch {
