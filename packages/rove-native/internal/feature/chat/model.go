@@ -21,6 +21,7 @@ type Model struct {
 	ctx *ui.Context
 
 	registry  *feature.Registry
+	docked    bool
 	sessions  map[string]*session
 	taskID    string
 	tabID     string
