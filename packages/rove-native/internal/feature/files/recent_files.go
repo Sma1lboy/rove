@@ -11,11 +11,13 @@ import (
 const (
 	recentSessions = 50
 	recentFiles    = 20
+	expandedKept   = 300
 )
 
 type recentOf struct {
-	Task  string   `json:"task"`
-	Files []string `json:"files"`
+	Task     string   `json:"task"`
+	Files    []string `json:"files"`
+	Expanded []string `json:"expanded,omitempty"`
 }
 
 func (m *Model) loadRecent(path string) {
@@ -30,13 +32,13 @@ func (m *Model) loadRecent(path string) {
 	}
 }
 
-func (m *Model) recentFor(task string) []string {
+func (m *Model) recentFor(task string) recentOf {
 	for _, r := range m.recent {
 		if r.Task == task {
-			return r.Files
+			return r
 		}
 	}
-	return nil
+	return recentOf{Task: task}
 }
 
 func (m *Model) rememberFile(sess *session, p string) {
@@ -50,8 +52,23 @@ func (m *Model) rememberFile(sess *session, p string) {
 		}
 	}
 	sess.recent = kept
+	m.keepSession(sess)
+}
+
+func (m *Model) keepSession(sess *session) {
+	var open []string
+	for dir, on := range sess.expanded {
+		if on {
+			open = append(open, dir)
+		}
+	}
+	slices.Sort(open)
+	entry := recentOf{Task: sess.id, Files: sess.recent, Expanded: open[:min(len(open), expandedKept)]}
+	if len(entry.Files) == 0 && len(entry.Expanded) == 0 && len(m.recentFor(sess.id).Expanded) == 0 {
+		return
+	}
 	rest := slices.DeleteFunc(m.recent, func(r recentOf) bool { return r.Task == sess.id })
-	m.recent = append([]recentOf{{Task: sess.id, Files: kept}}, rest[:min(len(rest), recentSessions-1)]...)
+	m.recent = append([]recentOf{entry}, rest[:min(len(rest), recentSessions-1)]...)
 	if m.recentFile == "" {
 		return
 	}
@@ -64,5 +81,49 @@ func (m *Model) rememberFile(sess *session, p string) {
 	}
 	if err != nil {
 		log.Printf("[rove-native] keep recent files: %v", err)
+	}
+}
+
+const pickedKept = 200
+
+func (m *Model) loadPicked(path string) {
+	m.pickedFile = path
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return
+	}
+	kept := map[string]string{}
+	if err := json.Unmarshal(data, &kept); err != nil {
+		log.Printf("[rove-native] picked encodings unreadable: %v", err)
+		return
+	}
+	for key, v := range kept {
+		if slices.Contains(pickedEncodings, v) {
+			m.picked[key] = v
+		}
+	}
+}
+
+func (m *Model) keepPicked(latest string) {
+	for key := range m.picked {
+		if len(m.picked) <= pickedKept {
+			break
+		}
+		if key != latest {
+			delete(m.picked, key)
+		}
+	}
+	if m.pickedFile == "" {
+		return
+	}
+	data, err := json.Marshal(m.picked)
+	if err == nil {
+		err = os.MkdirAll(filepath.Dir(m.pickedFile), 0o755)
+	}
+	if err == nil {
+		err = os.WriteFile(m.pickedFile, data, 0o600)
+	}
+	if err != nil {
+		log.Printf("[rove-native] keep picked encodings: %v", err)
 	}
 }
