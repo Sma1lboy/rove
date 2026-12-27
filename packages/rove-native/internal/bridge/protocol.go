@@ -49,6 +49,7 @@ type Hello struct {
 	RoveVersion string `json:"roveVersion"`
 	Host        string `json:"host"`
 	Name        string `json:"name"`
+	Relay       string `json:"relay"`
 }
 
 type Activity struct {

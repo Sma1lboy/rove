@@ -19,7 +19,9 @@ import (
 	"github.com/egoist/mygo/plugins/permissionflow"
 	"github.com/egoist/mygo/transfer"
 
+	"rove-native/internal/attach"
 	"rove-native/internal/feature"
+	"rove-native/internal/feature/terminal"
 	"rove-native/internal/i18n"
 	"rove-native/internal/kit"
 	"rove-native/internal/state"
@@ -137,6 +139,14 @@ func takeSnapshot(w snapshotWindow) {
 	app.Post(func() {
 		taskID, composer := app.Selected.Peek(), snapshotTarget.composer
 		if taskID == "" || !composerShows(taskID) {
+			files := []terminal.File{{Name: "snapshot-" + w.stem() + ".png", Mime: "image/png", Data: image}}
+			if notes != "" {
+				files = append(files, terminal.File{Name: "snapshot-" + w.stem() + ".md", Mime: "text/markdown", Data: []byte(notes)})
+			}
+			if taskID != "" && terminal.PasteFiles(app, taskID, files, func() { copySnapshot(w.App, image, notes) }) {
+				snapshotTarget.show()
+				return
+			}
 			copySnapshot(w.App, image, notes)
 			return
 		}
@@ -150,7 +160,7 @@ func attachSnapshot(app *state.App, composer feature.ComposerHandle, taskID, tab
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
 	put := func(name, mime string, data []byte) bool {
-		path, kind, err := app.Client.PutAttachment(ctx, taskID, name, mime, data)
+		path, kind, err := attach.Put(ctx, app.Client.Request, taskID, name, mime, data)
 		if err != nil {
 			log.Printf("snapshot attach: %v", err)
 			app.Post(func() { copySnapshot(appName, image, notes) })

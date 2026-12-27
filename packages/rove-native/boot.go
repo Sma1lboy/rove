@@ -12,6 +12,7 @@ import (
 
 	"rove-native/internal/bridge"
 	"rove-native/internal/desktop"
+	"rove-native/internal/i18n"
 )
 
 func boot() {
@@ -49,9 +50,9 @@ func boot() {
 		switch desktop.Alert(mygo.MessageOptions{
 			Parent:       setup,
 			Type:         mygo.MessageWarning,
-			Message:      "Rove could not start.",
+			Message:      i18n.Peek("desktop.couldNotStart"),
 			Detail:       detail,
-			Buttons:      []string{"Try again", "Choose rove…", "Quit"},
+			Buttons:      []string{i18n.Peek("desktop.tryAgain"), i18n.Peek("desktop.chooseRove"), i18n.Peek("desktop.quit")},
 			CancelButton: 2,
 		}) {
 		case 0:
@@ -102,9 +103,9 @@ func watchBridge(started bridge.Boot) {
 	if desktop.Alert(mygo.MessageOptions{
 		Parent:       currentWindow(),
 		Type:         mygo.MessageWarning,
-		Message:      "The Rove bridge stopped and did not come back.",
+		Message:      i18n.Peek("desktop.bridgeStopped"),
 		Detail:       err.Error(),
-		Buttons:      []string{"Restart", "Quit"},
+		Buttons:      []string{i18n.Peek("desktop.restart"), i18n.Peek("desktop.quit")},
 		CancelButton: 1,
 	}) == 0 {
 		mygo.App.Relaunch()

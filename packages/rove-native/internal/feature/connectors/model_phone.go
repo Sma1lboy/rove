@@ -54,7 +54,7 @@ func (m *model) phoneShowPair() {
 			}
 			m.updatePhones(func(v *phoneView) {
 				v.Pairing = &pairing
-				v.QR = makeQR(pairing.Link)
+				v.QR = kit.QR(pairing.Link)
 			})
 			m.loadPhones()
 		})

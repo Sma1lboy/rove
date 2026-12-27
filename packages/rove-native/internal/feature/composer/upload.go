@@ -143,46 +143,12 @@ func (sc *composerState) startUpload(u *upload) {
 
 // ponytail: a retry starts from byte 0; resume by offset when hello advertises attachments.resume.
 func (sc *composerState) putAttachment(ctx context.Context, taskID, name, mimeType string, data []byte, progress func(int)) (string, string, error) {
-	upload := ""
-	chunked := len(data) > attach.PartBytes
-	for offset := 0; ; {
-		end := min(offset+attach.PartBytes, len(data))
-		args := map[string]any{"name": name, "mime": mimeType, "data": base64.StdEncoding.EncodeToString(data[offset:end])}
-		if taskID != "" {
-			args["task"] = taskID
-		}
-		op := "attachment.put"
-		if chunked {
-			op = "attachment.part"
-			args["offset"] = offset
-			args["done"] = end == len(data)
-			if upload != "" {
-				args["upload"] = upload
-			}
-		}
-		var reply struct {
-			Upload string `json:"upload"`
-			Path   string `json:"path"`
-			Kind   string `json:"kind"`
-		}
+	req := func(ctx context.Context, op string, args any, out any) error {
 		partCtx, done := context.WithTimeout(ctx, 60*time.Second)
-		err := sc.do(partCtx, op, args, &reply)
-		done()
-		if err != nil {
-			return "", "", err
-		}
-		if reply.Path != "" || !chunked {
-			if reply.Kind == "" {
-				reply.Kind = "file"
-			}
-			return reply.Path, reply.Kind, nil
-		}
-		if end == len(data) {
-			return "", "", errors.New("upload did not finish")
-		}
-		upload, offset = reply.Upload, end
-		progress(offset * 100 / len(data))
+		defer done()
+		return sc.do(partCtx, op, args, out)
 	}
+	return attach.Put(ctx, req, taskID, name, mimeType, data, progress)
 }
 
 func isNetworkUploadError(err error) bool {
