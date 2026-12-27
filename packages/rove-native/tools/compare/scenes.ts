@@ -172,7 +172,7 @@ export const SCENES: readonly Scene[] = [
     open: "Choose a session store",
     web: (page) => page.getByText(REPLY).first().hover(),
     native: async (app) => {
-      const { bounds } = await app.find((n) => !!n.bounds && !!n.label?.startsWith(REPLY), REPLY)
+      const { bounds } = await app.find((n) => n.key === "text" && !!n.bounds && !!n.label?.startsWith(REPLY), REPLY)
       await app.input({ type: "pointerMove", x: bounds!.x + 60, y: bounds!.y + bounds!.height / 2 })
     },
   },
