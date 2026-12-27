@@ -14,7 +14,7 @@ powershell -c "irm bun.sh/install.ps1 | iex"    # Windows
 npm install -g bun                              # any platform
 ```
 
-If Bun lives outside `PATH`, `$BUN_INSTALL/bin`, or `~/.bun/bin`, export `ROVE_BUN=/path/to/bun` in your shell profile. On older installs that print `env: bun: No such file or directory`, run `rove update`.
+Rove looks in `PATH`, `$BUN_INSTALL/bin`, `~/.bun/bin`, and last in the `bun` package npm installed globally beside Rove. If Bun lives anywhere else, export `ROVE_BUN=/path/to/bun` in your shell profile. On older installs that print `env: bun: No such file or directory`, run `rove update`.
 
 ## `rove` exits with "this machine's Bun is too old"
 

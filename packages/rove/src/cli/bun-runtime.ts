@@ -43,6 +43,13 @@ const defaultIsExecutable = (path: string): boolean => {
 
 const bunFileName = (platform: NodeJS.Platform): string => (platform === "win32" ? "bun.exe" : "bun")
 
+const NPM_BUN_BINARY = "bun.exe"
+const NPM_BUN_BESIDE: readonly (readonly string[])[] = [
+  ["..", "..", "node_modules"],
+  ["..", "..", ".."],
+  ["..", "..", "..", ".."],
+]
+
 const defaultBunVersionOf = (path: string): string | null => {
   const result = spawnSync(path, ["--version"], { encoding: "utf8", timeout: 5_000 })
   if (result.error || result.status !== 0) return null
@@ -93,6 +100,8 @@ export function bunCandidates(lookup: BunLookup = {}): string[] {
   if (launcherDir) {
     candidates.push(join(launcherDir, "..", "..", "node_modules", "bun", "bin", binary))
     candidates.push(join(launcherDir, "..", "..", "..", "bun", "bin", binary))
+    candidates.push(join(launcherDir, "..", "..", "..", "..", "bun", "bin", binary))
+    for (const beside of NPM_BUN_BESIDE) candidates.push(join(launcherDir, ...beside, "bun", "bin", NPM_BUN_BINARY))
   }
   return [...new Set(candidates)]
 }
