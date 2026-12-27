@@ -101,6 +101,7 @@ type engineState struct {
 	loaded           *ui.Signal[int]
 	err              *ui.Signal[string]
 	order            *ui.Signal[[]string]
+	slots            *ui.Signal[engineSlots]
 	expanded         *ui.Signal[string]
 	absentOpen       *ui.Signal[bool]
 	iconSet          *ui.Signal[map[string]icons.EngineIcon]
@@ -132,6 +133,7 @@ func newEngineState(app *state.App) *engineState {
 		loaded:     ui.NewSignal(0),
 		err:        ui.NewSignal(""),
 		order:      ui.NewSignalFunc([]string(nil), nil),
+		slots:      ui.NewSignal(noDrag),
 		expanded:   ui.NewSignal(""),
 		absentOpen: ui.NewSignal(false),
 		iconSet: ui.NewSignalFunc(map[string]icons.EngineIcon{}, func(a, b map[string]icons.EngineIcon) bool {

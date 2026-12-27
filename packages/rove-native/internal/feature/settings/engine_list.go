@@ -2,7 +2,6 @@ package settings
 
 import (
 	"encoding/json"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -15,8 +14,6 @@ import (
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
-
-type engineDrag struct{ id string }
 
 func engineKey(e engineInfo) string {
 	raw, _ := json.Marshal(e)
@@ -47,7 +44,7 @@ func enginesBody(app *state.App, m *model, es *engineState) {
 	absent := func() []engineInfo { return es.enginesWhere(false) }
 
 	listCol := ui.Column().Style(s.Width(s.Fill)).Children(func() {
-		engineCard(app, func() {
+		es.dropList(engineCard(app, func() {
 			ui.Show(func() bool { return len(listed()) == 0 }, func() {
 				ui.Row().Style(s.Width(s.Fill), s.Padding(12, 16)).Children(func() {
 					ui.Text(tr("settings.engines.empty")).Style(
@@ -60,7 +57,7 @@ func enginesBody(app *state.App, m *model, es *engineState) {
 					engineRow(app, es, e)
 				})
 			})
-		})
+		}))
 		ui.Text(func() string {
 			sep := ""
 			if i18n.Peek("settings.engines.cancel") == "Cancel" {
@@ -123,9 +120,6 @@ func engineRow(app *state.App, es *engineState, e engineInfo) {
 		list := es.enginesWhere(true)
 		return len(list) > 0 && list[0].ID == e.ID
 	}
-	position := func(id string) int {
-		return slices.IndexFunc(es.enginesWhere(true), func(x engineInfo) bool { return x.ID == id })
-	}
 	col := ui.Column().Style(s.Width(s.Fill)).Children(func() {
 		ui.Show(func() bool { return !first() }, func() { rowDivider(app) }, func() {})
 		dragging := ui.NewSignal(false)
@@ -146,14 +140,16 @@ func engineRow(app *state.App, es *engineState, e engineInfo) {
 			if on {
 				es.expanded.Set("")
 				es.editOpen.Set(false)
+			} else {
+				es.slots.Set(noDrag)
 			}
 		}).
 			DragLook(
 				s.Opacity(1), s.Background(s.Palette.Surface), s.Radius(8),
 				s.Shadow(s.BoxShadow{Y: 4, Blur: 12, Color: s.RGBA(0, 0, 0, 0.25)}),
-			).OnDrop(func(v engineDrag, _ ui.Point) { es.moveTo(v.id, position(e.ID)) }).
+			).
 			PopoverMenu(func(menu *ui.Menu) {
-				at := position(e.ID)
+				at := es.position(e.ID)
 				menu.Item(i18n.Peek("settings.engines.moveTop")).OnClick(func() { es.moveTo(e.ID, 0) })
 				menu.Item(i18n.Peek("settings.engines.moveUp")).OnClick(func() { es.moveTo(e.ID, at-1) })
 				menu.Item(i18n.Peek("settings.engines.moveDown")).OnClick(func() { es.moveTo(e.ID, at+1) })
@@ -248,6 +244,7 @@ func engineRow(app *state.App, es *engineState, e engineInfo) {
 			engineDetail(app, es, e)
 		}, func() {})
 	})
+	es.slide(col, e.ID)
 	registerRowRef(app, "engines.item:"+e.ID, &col)
 }
 
