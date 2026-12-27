@@ -268,8 +268,6 @@ func (m *Model) sendGroup(id, text string, updated int64, replyTo, thread string
 			if strings.TrimSpace(sig.Peek()) == text {
 				sig.Set("")
 			}
-			if m.GroupID.Peek() == id && thread == "" {
-			}
 			m.loadGroup(id, false)
 			if thread != "" {
 				m.loadThread(id, thread)
