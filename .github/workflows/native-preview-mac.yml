@@ -15,7 +15,7 @@ concurrency:
   group: native-preview-mac
 
 env:
-  SOURCE_SHA: bb4022289fea44d0bc23bd2e762d509a3a5ff220
+  SOURCE_SHA: 113f23ace32f1fe6ea9ea6bde4c7aa81beb25531
 
 jobs:
   build:
