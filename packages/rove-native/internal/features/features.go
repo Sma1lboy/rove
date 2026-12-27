@@ -38,9 +38,7 @@ import (
 
 func New() *feature.Registry {
 	r := &feature.Registry{}
-	handoff := func(app *state.App, taskID, tabID string) {
-		continuechat.OpenHandoff(app, taskID, tabID, func(id string) { workspace.SelectTab(app, r, taskID, id) })
-	}
+	handoff := func(app *state.App, taskID, tabID string) { app.OpenHandoff(taskID, tabID) }
 	workspace.Register(r, workspace.Hooks{
 		TerminalView:      terminal.ViewLeaf,
 		TerminalFocus:     terminal.FocusLeaf,
@@ -98,6 +96,19 @@ func New() *feature.Registry {
 	contextview.Register(r, contextview.Hooks{EngineTab: workspace.EngineTab})
 	files.Register(r)
 	newsession.Register(r)
+	continuechat.Register(r, continuechat.Hooks{
+		Picker:      composer.NewPicker,
+		Files:       composer.FilesView,
+		Attach:      composer.AttachButton,
+		Drop:        composer.DropFiles,
+		Paste:       composer.PasteFiles,
+		Pending:     composer.PendingFiles,
+		DropPending: composer.DropPending,
+		Plate:       newsession.Plate,
+		SelectTab: func(app *state.App, r *feature.Registry, taskID, tabID string) {
+			workspace.SelectTab(app, r, taskID, tabID)
+		},
+	})
 	worktrees.Register(r)
 	convsearch.ShowChat = workspace.ShowChat
 	landflow.SetHooks(landflow.Hooks{Prefill: chat.PrefillDraft})

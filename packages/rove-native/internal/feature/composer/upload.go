@@ -314,7 +314,13 @@ func (sc *composerState) editPending(u *upload, edit func(*pendingAttachment)) {
 	}
 }
 
+func (sc *composerState) pendingOf(session string) []pendingAttachment {
+	sc.pendingVer.Get()
+	return slices.Clone(sc.pending[session])
+}
+
 func (sc *composerState) publishPending(session string) {
+	sc.pendingVer.Set(sc.pendingVer.Peek() + 1)
 	if sc.key() == session {
 		sc.pendingSig.Set(slices.Clone(sc.pending[session]))
 	}
