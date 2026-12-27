@@ -49,10 +49,6 @@ func projectView(app *state.App, r *feature.Registry) {
 	var visible func() []state.Task
 	var rowEls []ui.Element
 	openRow := func(t state.Task) {
-		if t.Archived {
-			archiveflow.Restore(app, t.ID)
-			return
-		}
 		app.Select(t.ID)
 	}
 	picked := ui.NewSignal(false)
@@ -384,7 +380,14 @@ func projectView(app *state.App, r *feature.Registry) {
 												s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 											)
 										}
-										if !it.Archived {
+										if it.Archived {
+											kit.IconButton(app, kit.IconButtonProps{
+												Key: "project-unarchive:" + it.ID, Icon: "archive-off", Size: 22, IconSize: 14,
+												Label:    func() string { return i18n.T("workspace.unarchive") },
+												Disabled: func() bool { return it.Deleting || it.Machine != nil && it.Machine.Stale },
+												OnClick:  func() { archiveflow.Restore(app, it.ID) },
+											})
+										} else {
 											statusdots.View(app, ctx, func() Look { return taskLookOf(it) }, func() float64 {
 												if it.RowStatus != nil {
 													return it.RowStatus.Since
