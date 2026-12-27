@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs"
 import { createRequire } from "node:module"
 import { dirname, join } from "node:path"
+import { isProcessAlive } from "@sma1lboy/rove-daemon/daemon/infra/paths.ts"
 import { type ProcRow, PsProbeUnavailableError, serializeProcRows } from "./process-rows.ts"
 
 const WIN_PROCESS_LIST_COMMAND =
@@ -79,9 +80,69 @@ function cohortRoot(
   return orphanRoot
 }
 
+export type ConsoleCohorts = ReadonlyMap<number, readonly number[] | null>
+
 export interface WinProcessProbe {
   processList(): Promise<string>
-  consoleCohorts(anchors: readonly number[]): Promise<ReadonlyMap<number, readonly number[] | null>>
+  consoleCohorts(anchors: readonly number[], pids: readonly number[]): Promise<ConsoleCohorts>
+}
+
+type ConsoleHostOf = (pid: number) => number | null
+
+export function cohortsByConsoleHost(
+  anchors: readonly number[],
+  pids: readonly number[],
+  hostOf: ConsoleHostOf,
+): ConsoleCohorts {
+  const members = new Map<number, number[]>()
+  for (const pid of pids) {
+    const host = hostOf(pid)
+    if (host) members.set(host, [...(members.get(host) ?? []), pid])
+  }
+  return new Map(
+    anchors.map((anchor) => {
+      const host = hostOf(anchor)
+      return [anchor, host === null ? null : (members.get(host) ?? [])]
+    }),
+  )
+}
+
+const PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+const PROCESS_CONSOLE_HOST_PROCESS = 49
+const CONSOLE_HOST_FLAG_BITS = 3n
+
+let consoleHostReader: ConsoleHostOf | null | undefined
+
+function loadConsoleHostReader(): ConsoleHostOf | null {
+  try {
+    const { dlopen } = createRequire(import.meta.url)("bun:ffi") as typeof import("bun:ffi")
+    const kernel = dlopen("kernel32.dll", {
+      OpenProcess: { args: ["u32", "i32", "u32"], returns: "u64" },
+      CloseHandle: { args: ["u64"], returns: "i32" },
+    }).symbols
+    const nt = dlopen("ntdll.dll", {
+      NtQueryInformationProcess: { args: ["u64", "i32", "ptr", "u32", "ptr"], returns: "i32" },
+    }).symbols
+    return (pid) => {
+      const handle = kernel.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid)
+      if (!handle) return null
+      try {
+        const host = new BigUint64Array(1)
+        const status = nt.NtQueryInformationProcess(
+          handle,
+          PROCESS_CONSOLE_HOST_PROCESS,
+          host,
+          host.byteLength,
+          new Uint32Array(1),
+        )
+        return status === 0 ? Number(host[0] & ~CONSOLE_HOST_FLAG_BITS) : null
+      } finally {
+        kernel.CloseHandle(handle)
+      }
+    }
+  } catch {
+    return null
+  }
 }
 
 function powershellPath(): string {
@@ -147,7 +208,7 @@ for (const pid of ${JSON.stringify([...anchors])}) {
 process.stdout.write(JSON.stringify({ self: process.pid, lists }))`
 }
 
-function parseCohorts(json: string, anchors: readonly number[]): ReadonlyMap<number, readonly number[] | null> {
+function parseCohorts(json: string, anchors: readonly number[]): ConsoleCohorts {
   const parsed = JSON.parse(json) as { self?: number; lists?: Record<string, number[] | null> }
   const self = typeof parsed.self === "number" ? parsed.self : -1
   const out = new Map<number, readonly number[] | null>()
@@ -167,7 +228,9 @@ export function defaultWinProcessProbe(budgetMs: number = WIN_PROBE_TIMEOUT_MS):
         "Get-CimInstance Win32_Process",
         deadline,
       ),
-    consoleCohorts: async (anchors) => {
+    consoleCohorts: async (anchors, pids) => {
+      if (consoleHostReader === undefined) consoleHostReader = loadConsoleHostReader()
+      if (consoleHostReader) return cohortsByConsoleHost(anchors, pids, consoleHostReader)
       const script = agentScript(consoleListAddonPath(), anchors)
       const json = await capture([process.execPath, "-e", script], "console process list", deadline)
       return parseCohorts(json, anchors)
@@ -179,5 +242,11 @@ export async function winProcessSnapshot(anchors: readonly number[], probe: WinP
   const rows = parseWinProcessList(await probe.processList())
   if (rows.length === 0) throw new PsProbeUnavailableError("Win32_Process returned no rows")
   if (anchors.length === 0) return serializeProcRows(rows)
-  return serializeProcRows(repairConsoleParentage(rows, await probe.consoleCohorts(anchors)))
+  const cohorts = await probe.consoleCohorts(
+    anchors,
+    rows.map((row) => row.pid),
+  )
+  const unread = anchors.find((pid) => cohorts.get(pid) === null && pid !== process.pid && isProcessAlive(pid))
+  if (unread !== undefined) throw new PsProbeUnavailableError(`the console of process ${unread} could not be read`)
+  return serializeProcRows(repairConsoleParentage(rows, cohorts))
 }

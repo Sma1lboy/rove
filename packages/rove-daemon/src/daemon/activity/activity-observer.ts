@@ -92,6 +92,7 @@ interface SessionTrack {
   lastActivityAt: number | null
   vendor: string | null | undefined
   enginePid: number | null
+  engineSeen?: boolean
   generation?: string
   bannerWatch?: { offset: number; scannedBytes: number }
   walkedAt?: number
@@ -260,6 +261,7 @@ async function walkForegroundEngines(
       track.vendor = found?.vendor ?? null
       track.enginePid = found?.pid ?? null
       if (found) {
+        track.engineSeen = true
         track.bannerWatch = undefined
         state.activity.retireEngineDeath(track.taskId, track.tabId, now)
       }
@@ -318,6 +320,17 @@ function statusLost({ programStatusEvent: event }: ObservedPtySession): boolean 
   return event.guessed === true && (event.status?.state === "working" || event.status?.state === "blocked")
 }
 
+function unseenEngineWorks(
+  state: ObserverState,
+  track: SessionTrack,
+  session: ObservedPtySession,
+  now: number,
+): boolean {
+  if (track.engineSeen || now - (track.lastActivityAt ?? track.firstSeenAt) >= state.silenceMs) return false
+  const vendor = state.activity.hookRunningVendor(track.taskId, track.tabId)
+  return vendor !== undefined && state.io.titleTurnHint(vendor, session.title, statusLost(session)) === "working"
+}
+
 function evaluateLiveTracks(
   state: ObserverState,
   sessions: readonly ObservedPtySession[],
@@ -341,6 +354,7 @@ function evaluateLiveTracks(
     effects.push(readScreen(state, track, track.vendor))
     if (track.pane) continue
     if (track.vendor === null) {
+      if (unseenEngineWorks(state, track, session, now)) continue
       applyRestObservation(state, track, "no engine in foreground")
       if (track.walkedAt === now && track.shellSince !== now)
         effects.push(state.io.onTurnOver?.(track.taskId, track.tabId))

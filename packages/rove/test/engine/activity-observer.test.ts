@@ -196,6 +196,19 @@ describe("activity observer", () => {
     expect(w.taskRollup()).toBeUndefined()
   })
 
+  it("a turn whose engine the walk never recognized runs while its title and output say so, and ends when they stop", async () => {
+    const w = world({ silenceMs: 90 })
+    w.registry.report(TASK, "turn-start", undefined, "tab-1", { id: "s1" }, "claude")
+    const session: FakeSession = { key: KEY, alive: true, pid: 42, title: "◑ add the ruler", totalBytes: 100 }
+    w.state.sessions = [session]
+    for (let i = 0; i < 10; i++) {
+      session.totalBytes += 50
+      await wait(30)
+      expect(w.row("tab-1")?.state).toBe("running")
+    }
+    await waitFor(() => w.row("tab-1")?.state === "idle")
+  })
+
   it("a frozen working title with silent output downgrades to idle", async () => {
     const w = world({ silenceMs: 60 })
     w.state.sessions = [{ key: KEY, alive: true, pid: 42, title: "⠹ add the ruler", totalBytes: 100 }]

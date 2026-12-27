@@ -210,6 +210,11 @@ export class DaemonActivityRegistry {
     )
   }
 
+  hookRunningVendor(taskId: string, tabId: string): string | undefined {
+    const entry = this.tabActivity.get(taskId)?.get(tabId)
+    return entry?.effective.source === "hook" && entry.effective.state === "running" ? entry.hook?.vendor : undefined
+  }
+
   private hookAskOnScreen(taskId: string, tabId: string, entry: TabEntry, blocked: boolean, at: number): boolean {
     if (blocked) {
       entry.screen ??= { at }
