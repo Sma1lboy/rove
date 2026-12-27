@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { requireChunk } from "../lib/chunk-load.ts"
 import type { DiffRow } from "./diff.ts"
 
@@ -135,10 +135,14 @@ function mouseHeld() {
   window.addEventListener("pointerup", up, at)
   window.addEventListener("pointercancel", up, at)
   return {
+    held: () => held,
     released: async () => {
       while (held) await new Promise((done) => setTimeout(done, RELEASED_MS))
     },
-    stop: () => off.abort(),
+    stop: () => {
+      held = false
+      off.abort()
+    },
   }
 }
 
@@ -147,12 +151,14 @@ const syntaxCache = new WeakMap<readonly DiffRow[], ReadonlyMap<number, readonly
 export function useSyntax(rows: readonly DiffRow[]): ReadonlyMap<number, readonly Span[]> {
   const cached = syntaxCache.get(rows)
   const [done, setDone] = useState<{ rows: readonly DiffRow[]; spans: ReadonlyMap<number, readonly Span[]> }>()
+  const pressed = useRef<ReturnType<typeof mouseHeld> | null>(null)
   useEffect(() => {
     if (syntaxCache.has(rows)) return
     const jobs = syntaxJobs(rows)
     if (jobs.length === 0) return
     let live = true
     const mouse = mouseHeld()
+    pressed.current = mouse
     const spans = new Map<number, readonly Span[]>()
     void requireChunk(import("./diff-syntax-prism.ts")).then(async ({ highlightLines }) => {
       let since = performance.now()
@@ -172,7 +178,6 @@ export function useSyntax(rows: readonly DiffRow[]): ReadonlyMap<number, readonl
         }
       }
       await mouse.released()
-      mouse.stop()
       if (live) {
         syntaxCache.set(rows, spans)
         setDone({ rows, spans })
@@ -183,8 +188,21 @@ export function useSyntax(rows: readonly DiffRow[]): ReadonlyMap<number, readonl
       mouse.stop()
     }
   }, [rows])
-  if (cached) return cached
-  return done?.rows === rows ? done.spans : EMPTY
+  const ready = cached ?? (done?.rows === rows ? done.spans : EMPTY)
+  const [tries, setTries] = useState(0)
+  const drawn = useRef({ rows, spans: ready })
+  const waits = drawn.current.rows === rows && drawn.current.spans !== ready && pressed.current?.held() === true
+  if (!waits) drawn.current = { rows, spans: ready }
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a mouse pressed again before the redraw waits again
+  useEffect(() => {
+    if (!waits) return
+    let live = true
+    void pressed.current?.released().then(() => live && setTries((n) => n + 1))
+    return () => {
+      live = false
+    }
+  }, [waits, tries])
+  return drawn.current.spans
 }
 
 const EMPTY: ReadonlyMap<number, readonly Span[]> = new Map()

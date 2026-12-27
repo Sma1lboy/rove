@@ -28,7 +28,7 @@ import { foldedByDefault, shapeLine } from "../review/review-shape.ts"
 import { useStore } from "../store.ts"
 import { type Preview, toast } from "../ui.ts"
 import { useChangedLines } from "./file-mode.tsx"
-import { type Loaded, diffCacheId, diffParams, load, readableSource } from "./preview-load.ts"
+import { type Loaded, diffCacheId, diffParams, keepSame, load, readableSource } from "./preview-load.ts"
 
 const NO_ROWS: DiffRow[] = []
 const DIFF_FRESH_MS = 3_000
@@ -174,7 +174,7 @@ export function usePreviewData(model: AppModel, view: Preview, active: boolean, 
           setConfirmed(asked)
           if (file) fileShown(view.taskId, view.path, shownVersion)
           holds.current = asked
-          setLoaded(load(data, view.path, foreign))
+          setLoaded((was) => keepSame(was, load(data, view.path, foreign)))
           setTurnShown(data && typeof data === "object" && "turn" in data ? (data.turn as typeof turnShown) : null)
         },
         (err) => {
