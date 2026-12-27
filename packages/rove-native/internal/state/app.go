@@ -164,6 +164,7 @@ type App struct {
 	PaletteOpen    *ui.Signal[bool]
 	PaletteSurface *ui.Signal[string]
 	HelpOpen       *ui.Signal[bool]
+	InboxBot       *ui.Signal[string]
 	Mods           *ui.Signal[map[string]bool]
 	HoldPlace      func()
 
@@ -246,6 +247,7 @@ func New(cfg bridge.Config, localeOverride string, initialPage ...string) *App {
 		PaletteOpen:    ui.NewSignal(false),
 		PaletteSurface: ui.NewSignal(""),
 		HelpOpen:       ui.NewSignal(false),
+		InboxBot:       ui.NewSignal(""),
 		Mods:           ui.NewSignalFunc(map[string]bool{}, maps.Equal),
 		done:           make(chan struct{}),
 		retryBackoff:   []time.Duration{500 * time.Millisecond, time.Second, 2 * time.Second, 4 * time.Second, 8 * time.Second},
