@@ -16,11 +16,13 @@ func init() {
 
 var zh = map[string]string{
 	"sessions.menuRename":             "重命名",
-	"sessions.recap":                  "上次离开后",
+	"sessions.menuContinue":           "继续聊天",
+	"sessions.recap":                  "离开后",
 	"sessions.blocked":                "受阻",
 	"sessions.pending":                "待处理",
 	"sessions.completed":              "已完成",
-	"sessions.turn":                   "回复完成",
+	"sessions.turn":                   "本轮已结束",
+	"sessions.menuRunAgain":           "再跑一次",
 	"sessions.menuPin":                "置顶",
 	"sessions.menuUnpin":              "取消置顶",
 	"sessions.menuArchive":            "归档",
@@ -97,11 +99,13 @@ var zh = map[string]string{
 
 var en = map[string]string{
 	"sessions.menuRename":             "Rename",
-	"sessions.recap":                  "Since you left",
+	"sessions.menuContinue":           "Continue chat",
+	"sessions.recap":                  "Since your last visit",
 	"sessions.blocked":                "Blocked",
 	"sessions.pending":                "Pending",
 	"sessions.completed":              "Completed",
-	"sessions.turn":                   "Turn complete",
+	"sessions.turn":                   "Turn finished",
+	"sessions.menuRunAgain":           "Run again",
 	"sessions.menuPin":                "Pin",
 	"sessions.menuUnpin":              "Unpin",
 	"sessions.menuArchive":            "Archive",

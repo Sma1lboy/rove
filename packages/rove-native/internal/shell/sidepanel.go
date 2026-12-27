@@ -34,19 +34,9 @@ func PanelButtons(app *state.App, reg *feature.Registry, bot bool) {
 			botButton("panel:new-conversation", "message-plus", "bots.newConversation", func(id string) { bots.OpenNewConversation(app, id) })
 			botButton("panel:bot", "mood-smile", "bots.group", func(id string) { bots.OpenBot(app, id) })
 		} else {
-			ui.Show(func() bool {
-				shown, _ := wksp.Chat(app, reg)
-				return shown
-			}, func() {
-				kit.IconButton(app, kit.IconButtonProps{
-					Key: "workspace-chat-toggle", Icon: "message-circle",
-					Label: func() string { return i18n.T("shell.panelChat") },
-					Active: func() bool {
-						_, on := wksp.Chat(app, reg)
-						return on
-					},
-					OnClick: func() { wksp.ToggleChat(app, reg) },
-				})
+			shown, on, toggle := wksp.ChatToggle(app)
+			ui.Show(shown, func() {
+				kit.IconButton(app, kit.IconButtonProps{Key: "panel:chat", Icon: "message-circle", Label: func() string { return i18n.T("shell.panelChat") }, Active: on, OnClick: toggle})
 			}, func() {})
 		}
 		panels := reg.Panels()

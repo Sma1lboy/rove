@@ -9,28 +9,16 @@ import (
 
 	"rove-native/internal/editorui"
 	"rove-native/internal/icons"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
-
-func compactAge(d time.Duration) string {
-	if d < time.Minute {
-		return trPeek("docs.today")
-	}
-	if d < time.Hour {
-		return strconv.Itoa(int(d.Minutes())) + "m"
-	}
-	if d < 24*time.Hour {
-		return strconv.Itoa(int(d.Hours())) + "h"
-	}
-	return strconv.Itoa(int(d.Hours()/24)) + "d"
-}
 
 func ageOf(iso string) string {
 	t, err := time.Parse(time.RFC3339, iso)
 	if err != nil {
 		return ""
 	}
-	return compactAge(time.Since(t))
+	return kit.Age(float64(time.Since(t).Milliseconds()))
 }
 
 func authorName(by DocAuthor) string {
@@ -76,7 +64,7 @@ func sectionView(app *state.App, m *Model, taskID string) {
 }
 
 func sectionBody(app *state.App, m *Model, taskID string, list *listState) {
-	sz := editorui.TypeScale(app)
+	sz := kit.Type(app)
 	ui.Column().Style(
 		s.Width(s.Fill), s.Padding(0, 0, 6, 0), s.Gap(2),
 		s.BorderWidth(0, 0, 1, 0),
@@ -120,12 +108,12 @@ func sectionBody(app *state.App, m *Model, taskID string, list *listState) {
 					s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 				)
 			})
-			editorui.IconButton(app, "file", "docs.importTitle", "docs-import-open", func() {
+			kit.IconButton(app, kit.IconButtonProps{Icon: "file-upload", Label: func() string { return tr("docs.importTitle") }, Key: "docs-import-open", OnClick: func() {
 				m.openImportDialog(taskID)
-			})
-			editorui.IconButton(app, "plus", "docs.new", "docs-new-open", func() {
+			}})
+			kit.IconButton(app, kit.IconButtonProps{Icon: "add", Label: func() string { return tr("docs.new") }, Key: "docs-new-open", OnClick: func() {
 				m.openNewDialog(taskID)
-			})
+			}})
 		})
 		ui.Show(func() bool { list.rev.Get(); return list.open }, func() {
 			ui.Column().Style(s.Width(s.Fill), s.Gap(2)).Children(func() {
@@ -157,7 +145,7 @@ func sectionBody(app *state.App, m *Model, taskID string, list *listState) {
 }
 
 func docsRows(app *state.App, m *Model, taskID string, list *listState) {
-	sz := editorui.TypeScale(app)
+	sz := kit.Type(app)
 	ui.Column().Style(s.Width(s.Fill), s.Gap(1)).Children(func() {
 		for _, doc := range list.docs {
 			d := doc
@@ -195,71 +183,13 @@ func docsRows(app *state.App, m *Model, taskID string, list *listState) {
 						s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 					)
 				})
-				menuSig := list.menuFor(d.Name)
-				menuBtn := ui.Box().Style(
-					s.Width(22), s.Height(22), s.Radius(6), s.NoShrink(true),
-					s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
-				).Role(ui.RoleButton).
-					Label(func() string { return tr("docs.moreActions") }).
-					Tooltip(func() string { return tr("docs.moreActions") }).
-					OnClick(func() { menuSig.Set(!menuSig.Peek()) }).Children(func() {
-					icons.Icon("dots").Style(
-						s.Width(14), s.Height(14),
-						s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
-					)
-				})
-				ui.Popover(menuBtn, menuSig, func(panel ui.Element) {
-					panel.Style(s.Width(190), s.Padding(4))
-					docMenuItems(app, m, taskID, d.Name, d.Path, list, menuSig)
-				})
-			})
+			}).PopoverMenu(func(menu *ui.Menu) { m.docMenu(menu, taskID, d.Name, d.Path) })
 		}
 	})
 }
 
-func docMenuItems(app *state.App, m *Model, taskID, name, path string, list *listState, menuSig *ui.Signal[bool]) {
-	sz := editorui.TypeScale(app)
-	item := func(label func() string, key string, danger bool, run func()) {
-		ui.Button(label).Key(key).
-			OnClick(func() {
-				menuSig.Set(false)
-				run()
-			}).Style(
-			s.Width(s.Fill), s.Height(28), s.Padding(0, 8), s.Justify(s.Start), s.FontSize(sz.Meta),
-			s.Background(s.Transparent), s.BorderWidth(0), s.Cursor(s.CursorPointer),
-			s.TextColor(func() s.Color {
-				if danger {
-					return editorui.ErrorInk(app)
-				}
-				return app.Palette.Get().Ink
-			}),
-		)
-	}
-	item(func() string { return tr("docs.mention") }, "doc-menu-mention:"+name, false, func() {
-		m.addToMessage(taskID, path+" ", true)
-	})
-	item(func() string { return tr("docs.copyPath") }, "doc-menu-copy:"+name, false, func() {
-		m.copyText(path, name)
-	})
-	item(func() string { return tr("docs.share") }, "doc-menu-share:"+name, false, func() {
-		m.openShareDialog(taskID, name)
-	})
-	item(func() string { return tr("docs.export") }, "doc-menu-export:"+name, false, func() {
-		m.openExportDialog(taskID, name)
-	})
-	item(func() string { return tr("docs.download") }, "doc-menu-download:"+name, false, func() {
-		m.downloadDoc(taskID, name)
-	})
-	item(func() string { return tr("docs.rename") }, "doc-menu-rename:"+name, false, func() {
-		m.openRenameDialog(taskID, name)
-	})
-	item(func() string { return tr("docs.delete") }, "doc-menu-delete:"+name, true, func() {
-		m.removeDoc(taskID, name)
-	})
-}
-
 func deletedDocs(app *state.App, m *Model, taskID string, list *listState) {
-	sz := editorui.TypeScale(app)
+	sz := kit.Type(app)
 	ui.Show(func() bool { list.rev.Get(); return len(list.deleted) > 0 }, func() {
 		ui.Column().Style(s.Width(s.Fill), s.Gap(2)).Children(func() {
 			ui.Button(func() string {
@@ -292,9 +222,9 @@ func deletedDocs(app *state.App, m *Model, taskID string, list *listState) {
 								s.FontSize(sz.Meta), s.NoShrink(true),
 								s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 							)
-							editorui.IconButton(app, "repeat", "docs.restoreDeleted", "docs-deleted-restore:"+g.Name, func() {
+							kit.IconButton(app, kit.IconButtonProps{Icon: "repeat", Label: func() string { return tr("docs.restoreDeleted") }, Key: "docs-deleted-restore:" + g.Name, OnClick: func() {
 								m.restoreDeleted(taskID, g)
-							})
+							}})
 						})
 					}
 				})
