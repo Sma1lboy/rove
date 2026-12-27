@@ -30,11 +30,12 @@ import type {
 import { type MachineLoad, readMachineLoad } from "@sma1lboy/rove-daemon/machine-load.ts"
 import { taskRepos } from "@sma1lboy/rove-daemon/task-tree.ts"
 import { recordSend } from "../client/dispatch-provenance.ts"
-import { type AskOptions, farClient, invokeThere, requestWhileAlive } from "./ask-machine.ts"
+import { type AskOptions, answers, farClient, invokeThere, requestWhileAlive } from "./ask-machine.ts"
 import { withinDeadline } from "./deadline.ts"
 import { discoverMachine, learnedFrom } from "./discover.ts"
 import { failure, machineFailure, offline, thrown, unseen } from "./failure.ts"
 import { clearUnreachable, knownUnreachable, markUnreachable } from "./reachability.ts"
+import { wokenFor } from "./sandbox-wake.ts"
 import { ensureForwards } from "./tunnel.ts"
 
 export const LOCAL_MACHINE = "local"
@@ -107,18 +108,6 @@ export async function machineRequest<T>(
   } catch (err) {
     const known = err instanceof ApiError ? null : machineFailure(entry, err)
     throw known ? thrown(known) : err
-  } finally {
-    client.close()
-  }
-}
-
-async function answers(socketPath: string): Promise<boolean> {
-  const client = farClient(socketPath)
-  try {
-    await client.request("hello", { tasks: false })
-    return true
-  } catch {
-    return false
   } finally {
     client.close()
   }
@@ -270,6 +259,8 @@ export async function routeTarget(args: {
     if (holder) return holder
     silent.push(...group.filter((_, i) => !answers[i]))
   }
+  const owner = silent.find((entry) => entry.sandbox?.ownerRemote === args.taskId)
+  if (owner) return owner
   const away = await unseen(silent, args.taskId)
   if (away) throw away
   return null
@@ -294,7 +285,9 @@ export async function forwardVerb(
       { machine: entry.alias },
     )
   }
-  const target = socketPath ?? (await machineDaemonSocket(entry))
+  let target = socketPath ?? (await machineDaemonSocket(entry))
+  const woken = target ? null : await wokenFor(verb, entry, opts.signal)
+  if (woken) target = await machineDaemonSocket(woken)
   if (!target) return offline(entry)
   if (opts.signal?.aborted) return failure("STOPPED", "stopped before it was asked", { machine: entry.alias })
   const client = farClient(target)

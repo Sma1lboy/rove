@@ -11,7 +11,9 @@ export function offline(entry: MachineEntry): ApiEnvelope {
     machine: alias,
     hint: isRelayMachine(entry)
       ? `${alias} is paired through the relay: check its Rove daemon is running there and online, and that it did not revoke this pairing (\`rove machine pairs\` there)`
-      : `check \`ssh ${alias} true\` works without a prompt, then retry`,
+      : entry.sandbox
+        ? `it may have stopped after an hour without use: \`rove machine exec ${alias} true\` starts it again, or says why it cannot`
+        : `check \`ssh ${alias} true\` works without a prompt, then retry`,
     nextCommandArgs: ["machine", "list"],
   })
 }

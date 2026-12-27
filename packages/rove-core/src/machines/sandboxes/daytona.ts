@@ -231,6 +231,12 @@ export const daytonaDriver: SandboxDriver = {
       await request(apiKey, `/sandbox/${encodeURIComponent(id)}/last-activity`, { method: "POST" })
     },
     async stop(apiKey: string, id: string): Promise<void> {
+      const { autoDeleteInterval } = await getSandbox(apiKey, id)
+      if (autoDeleteInterval !== KEEP_STOPPED_MINUTES) {
+        await request(apiKey, `/sandbox/${encodeURIComponent(id)}/autodelete/${KEEP_STOPPED_MINUTES}`, {
+          method: "POST",
+        })
+      }
       await request(apiKey, `/sandbox/${encodeURIComponent(id)}/stop`, { method: "POST" })
     },
   },

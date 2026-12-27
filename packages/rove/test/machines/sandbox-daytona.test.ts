@@ -12,6 +12,7 @@ import {
   saveSandboxKey,
   setSandboxGithub,
   setSandboxSize,
+  stopSandbox,
 } from "@sma1lboy/rove-core/machines/sandbox.ts"
 import { daytonaDriver } from "@sma1lboy/rove-core/machines/sandboxes/daytona.ts"
 import { machineSshArgs } from "@sma1lboy/rove-core/machines/ssh-args.ts"
@@ -22,6 +23,7 @@ const requests = vi.hoisted(() => [] as { url: string; method: string; body?: un
 const api = vi.hoisted(() => ({
   state: "started",
   mode: "ok" as "ok" | "unauthorized" | "broken" | "quota" | "killFails",
+  keepsMinutes: 1440 as number | undefined,
   boxes: [] as { id: string; state?: string; desiredState?: string; cpu?: number }[],
 }))
 
@@ -32,6 +34,7 @@ beforeEach(() => {
   requests.length = 0
   api.mode = "ok"
   api.state = "started"
+  api.keepsMinutes = 1440
   api.boxes = []
   process.env.DAYTONA_API_KEY = ""
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -45,13 +48,18 @@ beforeEach(() => {
       return json({ message: "Total memory limit exceeded. Maximum allowed: 10GiB." }, 400)
     }
     if (method === "GET" && url.startsWith("https://app.daytona.io/api/sandbox?")) return json({ items: api.boxes })
-    if (method === "GET" && url.includes("/sandbox/sb-")) return json({ id: "sb-1", state: api.state, cpu: 2 })
+    if (method === "GET" && url.includes("/sandbox/sb-"))
+      return json({ id: "sb-1", state: api.state, cpu: 2, autoDeleteInterval: api.keepsMinutes })
     if (method === "DELETE") {
       if (api.mode === "killFails") return json({ message: "internal error" }, 500)
       return json({ id: "sb-1" })
     }
     if (method === "POST" && url === "https://app.daytona.io/api/sandbox") {
       return json({ id: "sb-1", state: "started", cpu: 2, memory: 4, disk: 8 })
+    }
+    if (url.includes("/autodelete/")) {
+      if (api.keepsMinutes === 0) return json({ message: "Ephemeral sandboxes cannot be made persistent" }, 400)
+      api.keepsMinutes = Number(url.split("/").at(-1))
     }
     if (method === "POST" && url.endsWith("/start")) api.state = "started"
     if (url.endsWith("/process/execute")) return json({ exitCode: 0, result: "" })
@@ -159,6 +167,23 @@ describe("a Daytona sandbox as a machine", () => {
     const flags = (argv: string[]) => parseSandboxExecArgs([...argv.slice(1), "ls"])
     expect(flags(machineSshArgs("daytona-good", box, { wake: false }))).toMatchObject({ id: "sb-1", wake: false })
     expect(flags(machineSshArgs("daytona-good", box))).toEqual({ tty: false, id: "sb-1", command: "ls" })
+  })
+
+  test("Rove never stops a sandbox whose files would go with it", async () => {
+    const stops = () => requests.filter((r) => r.url.endsWith("/sandbox/sb-1/stop")).length
+    await saveSandboxKey("daytona", "good-key")
+    addMachine("daytona-good", {
+      host: "sb-1",
+      auth: { kind: "key" },
+      sandbox: { provider: "daytona", id: "sb-1" },
+    })
+    api.keepsMinutes = 0
+    await expect(stopSandbox("daytona-good")).rejects.toThrow(/cannot be made persistent/)
+    expect(stops()).toBe(0)
+    api.keepsMinutes = 30
+    await stopSandbox("daytona-good")
+    expect(api.keepsMinutes).toBe(1440)
+    expect(stops()).toBe(1)
   })
 
   test("closing kills through Daytona and forgets the machine; a refused kill keeps it marked", async () => {

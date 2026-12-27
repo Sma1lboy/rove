@@ -45,7 +45,7 @@ export function startSandboxIdleWatch(
 
   const attempt = (alias: string, now: number, what: "renew" | "stop"): void => {
     void deps[what](alias).catch((err: unknown) => {
-      triedAt.set(alias, now - RENEW_MS + CHECK_MS)
+      if (what === "renew") triedAt.set(alias, now - RENEW_MS + CHECK_MS)
       logDaemonInfo("machines", `${alias}: could not ${what} the sandbox: ${String(err)}`)
     })
   }
