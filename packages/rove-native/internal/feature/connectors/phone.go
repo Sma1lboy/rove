@@ -2,13 +2,13 @@ package connectors
 
 import (
 	"net/url"
-	"regexp"
 	"strings"
 	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"rove-native/internal/agentua"
 	"rove-native/internal/i18n"
 	"rove-native/internal/kit"
 	"rove-native/internal/state"
@@ -33,143 +33,19 @@ func hostOf(server string) string {
 	return u.Host
 }
 
-var iphoneModels = map[string]string{
-	"iPhone14,4": "iPhone 13 mini",
-	"iPhone14,5": "iPhone 13",
-	"iPhone14,2": "iPhone 13 Pro",
-	"iPhone14,3": "iPhone 13 Pro Max",
-	"iPhone14,6": "iPhone SE",
-	"iPhone14,7": "iPhone 14",
-	"iPhone14,8": "iPhone 14 Plus",
-	"iPhone15,2": "iPhone 14 Pro",
-	"iPhone15,3": "iPhone 14 Pro Max",
-	"iPhone15,4": "iPhone 15",
-	"iPhone15,5": "iPhone 15 Plus",
-	"iPhone16,1": "iPhone 15 Pro",
-	"iPhone16,2": "iPhone 15 Pro Max",
-	"iPhone17,3": "iPhone 16",
-	"iPhone17,4": "iPhone 16 Plus",
-	"iPhone17,1": "iPhone 16 Pro",
-	"iPhone17,2": "iPhone 16 Pro Max",
-	"iPhone17,5": "iPhone 16e",
-	"iPhone18,3": "iPhone 17",
-	"iPhone18,1": "iPhone 17 Pro",
-	"iPhone18,2": "iPhone 17 Pro Max",
-	"iPhone18,4": "iPhone Air",
-}
-
-var (
-	roveAppRe = regexp.MustCompile(`\bRoveApp/(\S+) \(([\w,]+); ([0-9a-f]{8,})(?:; ([\d.]+))?\)`)
-	iosRe     = regexp.MustCompile(`\b(iPhone|iPad)\b.*? OS (\d+)_(\d+)`)
-	androidRe = regexp.MustCompile(`Android (\d+(?:\.\d+)?)`)
-	macRe     = regexp.MustCompile(`Mac OS X ([\d_.]+)`)
-	windowsRe = regexp.MustCompile(`Windows NT ([\d.]+)`)
-	linuxRe   = regexp.MustCompile(`(Linux)`)
-	iosOsRe   = regexp.MustCompile(`(?:iPhone|CPU) OS ([\d_]+)`)
-)
-
-type roveAppAgent struct {
-	Build    string
-	Model    string
-	DeviceID string
-	OS       string
-}
-
-func roveAppOf(userAgent string) *roveAppAgent {
-	m := roveAppRe.FindStringSubmatch(userAgent)
-	if m == nil {
-		return nil
-	}
-	return &roveAppAgent{Build: m[1], Model: m[2], DeviceID: m[3], OS: m[4]}
-}
-
-func phoneLabel(userAgent string) string {
-	if userAgent == "" {
-		return ""
-	}
-	app := roveAppOf(userAgent)
-	if m := iosRe.FindStringSubmatch(userAgent); m != nil {
-		model := m[1]
-		if app != nil && app.Model != "" {
-			model = app.Model
-			if named, ok := iphoneModels[app.Model]; ok {
-				model = named
-			}
-		}
-		osName := "iOS"
-		if m[1] == "iPad" {
-			osName = "iPadOS"
-		}
-		version := m[2] + "." + m[3]
-		if app != nil && app.OS != "" {
-			version = app.OS
-		}
-		label := model + " · " + osName + " " + version
-		if app != nil {
-			label += " · Rove app"
-		}
-		return label
-	}
-	if m := androidRe.FindStringSubmatch(userAgent); m != nil {
-		return "Android " + m[1]
-	}
-	return ""
-}
-
-var browserRes = []struct {
-	re   *regexp.Regexp
-	name string
-}{
-	{regexp.MustCompile(`RoveDesktop/([\d.]+)`), "Rove Desktop"},
-	{regexp.MustCompile(`Electron/([\d.]+)`), "Rove Desktop"},
-	{regexp.MustCompile(`Edg/([\d.]+)`), "Edge"},
-	{regexp.MustCompile(`Firefox/([\d.]+)`), "Firefox"},
-	{regexp.MustCompile(`Chrome/([\d.]+)`), "Chrome"},
-	{regexp.MustCompile(`Version/([\d.]+).*Safari`), "Safari"},
-}
-
-func describeAgentLabel(userAgent string) string {
-	if app := roveAppOf(userAgent); app != nil {
-		return app.Model + " · Rove " + app.Build
-	}
-	device := "Unknown device"
-	switch {
-	case iosOsRe.MatchString(userAgent):
-		device = "iPhone"
-		if strings.Contains(userAgent, "iPad") {
-			device = "iPad"
-		}
-	case androidRe.MatchString(userAgent):
-		device = "Android"
-	case macRe.MatchString(userAgent):
-		device = "Mac"
-	case windowsRe.MatchString(userAgent):
-		device = "Windows PC"
-	case linuxRe.MatchString(userAgent):
-		device = "Linux"
-	}
-	appName := "Unknown"
-	for _, browser := range browserRes {
-		if m := browser.re.FindStringSubmatch(userAgent); m != nil {
-			appName = browser.name + " " + strings.Split(m[1], ".")[0]
-			break
-		}
-	}
-	return device + " · " + appName
-}
-
 func phoneDeviceName(phone pairedPhone) string {
-	if label := phoneLabel(phone.UserAgent); label != "" {
+	if label := agentua.PhoneLabel(phone.UserAgent); label != "" {
 		return label
 	}
 	if strings.TrimSpace(phone.UserAgent) == "" {
 		return i18n.T("connectors.phoneUnknown")
 	}
-	return describeAgentLabel(phone.UserAgent)
+	device, appName, _ := agentua.Describe(phone.UserAgent)
+	return device + " · " + appName
 }
 
 func phoneDeviceID(phone pairedPhone) string {
-	if app := roveAppOf(phone.UserAgent); app != nil && app.DeviceID != "" {
+	if app := agentua.RoveAppOf(phone.UserAgent); app != nil && app.DeviceID != "" {
 		return app.DeviceID
 	}
 	return phone.Device

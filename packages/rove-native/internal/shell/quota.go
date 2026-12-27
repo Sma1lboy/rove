@@ -65,7 +65,7 @@ func watchQuota(app *state.App, c *ui.Context) quotaSignals {
 		fetchPrefs()
 	})
 	app.Client.On("prefs", func(json.RawMessage) { fetchPrefs() })
-	everyVisible(c, quotaEvery, func() {
+	kit.EveryVisible(c, quotaEvery, func() {
 		if app.IsOpen() {
 			fetch()
 		}
