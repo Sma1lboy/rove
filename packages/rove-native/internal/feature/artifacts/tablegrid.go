@@ -15,6 +15,8 @@ import (
 const (
 	tableRowHeight = 28
 	tableCellChars = 200
+	// MyGo's own padding at each side of a table cell.
+	tableCellPad = 10
 )
 
 func (v *tableView) renderGrid(tb *table) {
@@ -36,6 +38,7 @@ func (v *tableView) renderGrid(tb *table) {
 		defs = append(defs, ui.TableColumn{Title: name, ID: strconv.Itoa(c), Width: cols.lefts[c+1] - cols.lefts[c], Align: align})
 	}
 
+	v.cells = map[int]ui.Element{}
 	cell := func(row, col int) {
 		if col == 0 {
 			ui.Text(itoa(row - first + 1)).Style(append(mono, s.TextColor(func() s.Color { return app.Palette.Get().Subtle }))...)
@@ -51,7 +54,7 @@ func (v *tableView) renderGrid(tb *table) {
 		if cols.numeric[c] {
 			justify = s.End
 		}
-		ui.Box().Style(
+		v.cells[c] = ui.Box().Style(
 			s.Width(s.Fill), s.Height(s.Fill), s.Direction(s.Horizontal), s.Align(s.Center), s.Justify(justify), s.Overflow(s.Clip),
 			s.Background(func() s.Color {
 				if p := v.picked.Get(); p.valid && p.row == row && p.column == c {
@@ -87,8 +90,7 @@ func (v *tableView) renderGrid(tb *table) {
 			RowHeight(tableRowHeight).Label(func() string { return tr("dataView.table") })
 		grid.Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill))
 		grid.Rows.RowStyle(s.Hover(s.Background(s.Palette.SurfacePressed)))
-		v.scroll = keepScroll(v.key)
-		grid.Rows.TrackScroll(v.scroll)
+		grid.Rows.TrackScroll(keepScroll(v.key))
 		grid.Rows.OnKey(v.onKey)
 		grid.HeaderCell(func(head ui.Element, col int) {
 			head.Style(s.Background(func() s.Color { return app.Palette.Get().Inset }))
@@ -175,29 +177,29 @@ func (v *tableView) onKey(k ui.KeyEvent) bool {
 	}
 	at = max(0, min(at, len(rows)-1))
 	column = max(0, min(column, tb.columns-1))
+	// Before pick, which builds the rows again and drops these cells.
+	v.revealColumn(tb, picked.column, column)
 	v.pick(tablePick{row: rows[at], column: column, valid: true})
-	v.revealColumn(tb, column)
 	v.grid.Rows.Reveal(at, 0, tableRowHeight)
 	return true
 }
 
-// revealColumn scrolls sideways until column shows whole, as rove-web does;
-// one wider than the view shows from its left edge.
-func (v *tableView) revealColumn(tb *table, column int) {
-	if v.scroll == nil {
+// revealColumn scrolls sideways until column shows whole, as rove-web does.
+// The table keeps that offset to itself, so the column is found from a cell
+// already built. Call it before Rows.Reveal, which places the row.
+func (v *tableView) revealColumn(tb *table, from, column int) {
+	cell, ok := v.cells[from]
+	if !ok || !cell.Valid() {
+		for c, el := range v.cells {
+			if el.Valid() {
+				from, cell = c, el
+				break
+			}
+		}
+	}
+	if !cell.Valid() {
 		return
 	}
 	lefts := v.columns(tb).lefts
-	left, right := lefts[column]-lefts[0], lefts[column+1]-lefts[0]
-	view := lefts[len(lefts)-1] - lefts[0] - v.scroll.MaxX()
-	x := v.scroll.X()
-	switch {
-	case left < x:
-		x = left
-	case right > x+view:
-		x = min(left, right-view)
-	default:
-		return
-	}
-	v.scroll.ScrollTo(x, v.scroll.Y())
+	cell.Reveal(ui.Rect{X: lefts[column] - lefts[from] - tableCellPad, W: lefts[column+1] - lefts[column], H: 1})
 }
