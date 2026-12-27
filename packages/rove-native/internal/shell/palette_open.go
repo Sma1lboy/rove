@@ -36,10 +36,6 @@ func openPaletteItem(app *state.App, reg *feature.Registry, ctx *ui.Context, sur
 		case paletteReport:
 			reportProblem(app, func() { fail("shell.paletteReportFailed") })
 		case paletteTask, paletteHit:
-			if item.archived {
-				sessions.OpenProject(app, "")
-				return
-			}
 			if item.kind == paletteHit {
 				convsearch.Open(app, reg, item.hit)
 			} else {
