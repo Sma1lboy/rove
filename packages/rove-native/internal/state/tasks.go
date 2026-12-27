@@ -34,10 +34,11 @@ type Report struct {
 }
 
 type Changes struct {
-	Added      int  `json:"added"`
-	Deleted    int  `json:"deleted"`
-	Unreadable bool `json:"unreadable"`
-	Ahead      int  `json:"ahead"`
+	Added      int    `json:"added"`
+	Deleted    int    `json:"deleted"`
+	Unreadable bool   `json:"unreadable"`
+	Ahead      int    `json:"ahead"`
+	Head       string `json:"head"`
 }
 
 type BotSaid struct {
@@ -95,6 +96,9 @@ type Task struct {
 	Changes          *Changes             `json:"changes"`
 	BotSaid          *BotSaid             `json:"botSaid"`
 	Deleting         bool                 `json:"deleting"`
+	NoWorktree       bool                 `json:"noWorktree"`
+	WorkspaceOn      string               `json:"workspaceOn"`
+	OwnsBranch       *bool                `json:"ownsBranch"`
 	Muted            bool                 `json:"muted"`
 	ParentTaskID     string               `json:"parentTaskId"`
 	DispatcherTaskID string               `json:"dispatcherTaskId"`

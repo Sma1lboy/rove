@@ -3,6 +3,7 @@ package inbox
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -297,7 +298,7 @@ func (m *Model) jump(card Card) {
 	if card.Task == nil {
 		return
 	}
-	review := card.Row != nil && opensChanges(card)
+	review := card.Row != nil && opensChanges(card) && workToReview(card.Task, m.app.Payload.Peek().Tasks)
 	m.hide()
 	m.app.Select(card.TaskID)
 	m.app.Page.Set("")
@@ -311,7 +312,7 @@ func (m *Model) jump(card Card) {
 
 func opensChanges(card Card) bool {
 	task := card.Task
-	if card.Row.State != "turn_complete" || card.Row.GateID != "" || task.Archived || task.Changes == nil || task.Changes.Unreadable {
+	if card.Row.State != "turn_complete" || card.Row.GateID != "" {
 		return false
 	}
 	for _, tab := range task.TabStatus {
@@ -319,10 +320,37 @@ func opensChanges(card Card) bool {
 			return false
 		}
 	}
-	if task.RowStatus != nil && task.RowStatus.Kind == "needs-input" {
+	return task.RowStatus == nil || task.RowStatus.Kind != "needs-input"
+}
+
+// workToReview is rove-web's rule in review/pr-strip.ts.
+func workToReview(task *state.Task, all []state.Task) bool {
+	owns := task.OwnsBranch != nil && *task.OwnsBranch
+	away := task.Machine != nil && task.Machine.Stale || task.WorkspaceOn != "" && !owns
+	ownsCode := task.Kind == "task" || task.WorkspaceOn != "" && owns
+	c := task.Changes
+	if !ownsCode || away || task.NoWorktree || task.Archived || c == nil || c.Unreadable {
 		return false
 	}
-	dirty := task.Changes.Added+task.Changes.Deleted > 0
-	merged := task.PR != nil && task.PR.Lifecycle == "merged"
-	return dirty || (task.Changes.Ahead > 0 && !merged)
+	if c.Added+c.Deleted == 0 && c.Ahead <= 0 {
+		return false
+	}
+	return !prSettled(task, all)
+}
+
+// prSettled: the merged pull request already holds everything in the checkout.
+func prSettled(task *state.Task, all []state.Task) bool {
+	pr, c := task.PR, task.Changes
+	if task.ExtraRepoCount > 0 || pr == nil || pr.Lifecycle != "merged" || pr.HeadSHA == "" || c.Added+c.Deleted > 0 || c.Head != pr.HeadSHA {
+		return false
+	}
+	machine := func(t *state.Task) string {
+		if t.Machine == nil {
+			return ""
+		}
+		return t.Machine.ID
+	}
+	return !slices.ContainsFunc(all, func(row state.Task) bool {
+		return machine(&row) == machine(task) && row.Kind == "task" && row.Repo == task.Repo && row.Branch == pr.BaseRef
+	})
 }
