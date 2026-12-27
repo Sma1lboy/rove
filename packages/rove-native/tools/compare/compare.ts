@@ -123,9 +123,14 @@ async function webShot(
   return { png, texts: await webTexts(page) }
 }
 
-async function openNativeChat(app: Native): Promise<void> {
-  const toggle = await app.find((node) => /^(workspace-chat-toggle|panel:bot)$/.test(String(node.key)), "chat button")
-  if (/^(切换到对话视图|Switch to chat view)$/.test(toggle.label ?? "")) await app.press(String(toggle.key))
+/** The sidebar draws only the rows in view, so a row further down is wheeled to first. */
+async function openNativeRow(app: Native, taskId: string): Promise<void> {
+  const key = `session:${taskId}`
+  for (let turn = 0; turn < 12; turn++) {
+    if ((await app.tree()).some((node) => node.key === key)) break
+    await app.input({ type: "wheel", x: 150, y: 640, dx: 0, dy: turn < 6 ? -200 : 200, precise: true })
+  }
+  await app.press(key)
 }
 
 async function nativeShot(
@@ -141,8 +146,7 @@ async function nativeShot(
   await app.settle()
   await app.input({ type: "pointerMove", x: SIZE.width - 2, y: SIZE.height - 2 })
   if (scene.open && !scene.offline) {
-    await app.press(`session:${id(scene.open)}`)
-    if (!scene.terminal) await openNativeChat(app)
+    await openNativeRow(app, id(scene.open))
   }
   await new Promise((done) => setTimeout(done, 1800))
   await scene.native?.(app, id)
@@ -199,6 +203,7 @@ async function shootScene(scene: Scene, variant: string, mode: "light" | "dark",
       home: join(root, `native-home-${process.pid}-${turn}`),
       socket: join(root, `n${process.pid}-${turn}.sock`),
       size: SIZE,
+      chats: scene.terminal ? [] : chatIds(seeded),
       log: join(out, "native.log"),
     })
     running.add(app)
@@ -219,8 +224,7 @@ async function shootScene(scene: Scene, variant: string, mode: "light" | "dark",
       let sides: [Awaited<ReturnType<typeof shootWeb>>, Awaited<ReturnType<typeof shootNative>>]
       if (scene.offline) {
         await take("native", async () => {
-          await app.press(`session:${seeded.ids.get(scene.open!)}`)
-          await openNativeChat(app)
+          await openNativeRow(app, seeded.ids.get(scene.open!)!)
         })
         await new Promise((done) => setTimeout(done, 2500))
         const web = await shootWeb(() => stopBridge(bridges.get(kind)!))
