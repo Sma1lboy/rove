@@ -16,6 +16,7 @@ export const KNOWN_CRASH = {
   packaged: "webkit-ubuntu-26.04.zip, WebKit 26.5",
   library: "libWPEWebKit-2.0.so.1",
   frames: ["2ec0c90", "2ec2c8f", "2ec3afc"],
+  top: "5eb7bda",
 }
 const PAGE_GONE = /THE BROWSER CRASHED|Timeout \d+ms exceeded|has been closed|(?:Target|Page) crashed/
 
@@ -80,8 +81,10 @@ export function countText({ stacks, bare, off }) {
 }
 
 export function isKnownCrash(text) {
-  const frames = text.split("\n").map((line) => /^#\d+ (\S+)/.exec(line)?.[1])
+  const frames = text.split("\n").map((line) => /^#\d+ (\S+)/.exec(line)?.[1]?.replace(/(\.so\.\d+)[.\d]*\+/, "$1+"))
   const known = KNOWN_CRASH.frames.map((offset) => `${KNOWN_CRASH.library}+0x${offset}`)
+  const seen = frames.filter(Boolean)
+  if (seen.length === 1) return seen[0] === `${KNOWN_CRASH.library}+0x${KNOWN_CRASH.top}`
   return frames.some((_, at) => known.every((frame, i) => frames[at + i] === frame))
 }
 

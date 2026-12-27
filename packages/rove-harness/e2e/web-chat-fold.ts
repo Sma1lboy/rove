@@ -1,4 +1,5 @@
 import type { Browser, Locator } from "@playwright/test"
+import { dumpingNow, saidWhy } from "./crash/why-stuck.ts"
 
 const STEP_MS = 10_000
 const ROUNDS = 2
@@ -26,6 +27,7 @@ export async function chatFold(browser: Browser, origin: string): Promise<string
       const context = await browser.newContext({ viewport: { width, height: phone ? 844 : 900 }, hasTouch: phone })
       const page = await context.newPage()
       page.setDefaultTimeout(STEP_MS)
+      const dumping = dumpingNow()
       const thread = page.locator('[data-tp-part="transcript-thread"]').filter({ visible: true })
       const open = (row: string) => page.getByRole("button", { name: row }).filter({ visible: true }).first().click()
       const list = () =>
@@ -73,7 +75,9 @@ export async function chatFold(browser: Browser, origin: string): Promise<string
           }),
         )
       } catch (err) {
-        failures.push(`left a chat right after unfolding at ${width}: stopped at ${String(err).replace(/\s+/g, " ").slice(0, 900)}`)
+        const why = `left a chat right after unfolding at ${width}: stopped at ${(await saidWhy(err, browser, dumping)).slice(0, 900)}`
+        console.log(`✗ ${why}`)
+        failures.push(why)
       }
       await context.close()
     }

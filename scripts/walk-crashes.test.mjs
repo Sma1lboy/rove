@@ -74,6 +74,8 @@ const anonymous = "✗ open: THE BROWSER CRASHED; the step said: Error: screensh
 test("only the three functions in a row, in WebKit's library, are the known crash", () => {
   assert.equal(isKnownCrash(compositor("7").text), true)
   assert.equal(isKnownCrash(other("7").text), false)
+  assert.equal(isKnownCrash("#0 libWPEWebKit-2.0.so.1.10.2+0x5eb7bda"), true)
+  assert.equal(isKnownCrash("#0 libWPEWebKit-2.0.so.1.10.2+0x5eb7bdb"), false)
   assert.equal(isKnownCrash(`#0 ${WPE}+0x2ec0c90\n#1 ${WPE}+0x2ec3afc\n#2 ${WPE}+0x2ec2c8f`), false)
   assert.equal(isKnownCrash("#0 a.so+0x2ec0c90\n#1 a.so+0x2ec2c8f\n#2 a.so+0x2ec3afc"), false)
 })
