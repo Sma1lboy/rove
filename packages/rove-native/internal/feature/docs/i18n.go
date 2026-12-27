@@ -257,6 +257,8 @@ var zhDocNotes = map[string]string{
 	"docNotes.message":        "对 {path} 的批注",
 	"docNotes.messageChanged": "（之后原文改过）",
 	"docNotes.savedSent":      "已发送",
+	"docNotes.edit":           "编辑",
+	"docNotes.drop":           "删掉",
 }
 
 var enDocNotes = map[string]string{
@@ -282,6 +284,8 @@ var enDocNotes = map[string]string{
 	"docNotes.message":        "Notes on {path}",
 	"docNotes.messageChanged": "(the text has changed since)",
 	"docNotes.savedSent":      "Sent",
+	"docNotes.edit":           "Edit",
+	"docNotes.drop":           "Remove",
 }
 
 var zhDocFollow = map[string]string{
