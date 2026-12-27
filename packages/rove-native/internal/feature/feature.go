@@ -17,11 +17,12 @@ type SidebarSlot struct {
 }
 
 type Page struct {
-	ID      string
-	Title   func() string
-	Icon    string
-	View    View
-	Visible func(app *state.App) bool
+	ID       string
+	Title    func() string
+	Icon     string
+	View     View
+	Visible  func(app *state.App) bool
+	Floating func(app *state.App) bool
 }
 
 func (p Page) VisibleFor(app *state.App) bool {

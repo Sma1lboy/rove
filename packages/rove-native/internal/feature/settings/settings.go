@@ -17,6 +17,9 @@ func Register(r *feature.Registry) {
 		Title: func() string { return i18n.Peek("settings.title") },
 		Icon:  "settings",
 		View:  View,
+		Floating: func(app *state.App) bool {
+			return modelFor(app, nil).current().str("settingsStyle", "window") != "page"
+		},
 	})
 	registerMachines(r)
 }
