@@ -34,12 +34,11 @@ const alive = (id: string) =>
     (one) => one.key.startsWith(id) && one.alive,
   )
 let repo = ""
-const add = (title: string, start = false) =>
-  (
-    api(home, ["add", "--repo", repo, "--no-parent", "--title", title, "--command", SHELL, ...(start ? ["--start"] : [])]) as {
-      taskId: string
-    }
-  ).taskId
+const add = async (title: string, command = "claude") => {
+  const { taskId } = api(home, ["add", "--repo", repo, "--no-parent", "--title", title, "--command", command, "--start"]) as { taskId: string }
+  check(`${title}: its terminal runs`, await until(async () => alive(taskId), 30_000))
+  return taskId
+}
 
 const row = (page: Page, id: string) => page.locator(`[data-row='${id}']`).filter({ visible: true }).first()
 const listed = (page: Page, id: string) => row(page, id).isVisible()
@@ -97,8 +96,8 @@ const undoButton = (page: Page) => page.getByRole("button", { name: "Undo", exac
 
 async function slow(context: BrowserContext, phone: boolean): Promise<void> {
   const name = phone ? "phone" : "desktop"
-  const id = add(`Slow ${name}`)
-  const other = add(`Beside ${name}`)
+  const id = await add(`Slow ${name}`)
+  const other = await add(`Beside ${name}`)
   const said = `Said meanwhile ${name}`
   const local = await ask("task.spawn", { repo, prompt: `Local ${name}`, engine: "claude" })
   const here = /"taskIds":\["([^"]+)"/.exec(local.said)?.[1] ?? ""
@@ -142,7 +141,7 @@ async function slow(context: BrowserContext, phone: boolean): Promise<void> {
 }
 
 async function undone(context: BrowserContext): Promise<void> {
-  const id = add("Undone")
+  const id = await add("Undone")
   const page = await open(context, [id])
   await page.waitForTimeout(1_000)
   freeze()
@@ -166,8 +165,7 @@ async function undone(context: BrowserContext): Promise<void> {
 }
 
 async function busy(context: BrowserContext): Promise<void> {
-  const id = add("Working one", true)
-  check("busy: its terminal runs", await until(async () => alive(id), 30_000))
+  const id = await add("Working one", SHELL)
   api(home, ["engine-report", "--task-id", id, "--tab", "tab-1", "--kind", "turn-start"])
   const page = await open(context, [id])
   await page.waitForTimeout(3_000)
@@ -192,7 +190,7 @@ async function busy(context: BrowserContext): Promise<void> {
 }
 
 async function away(context: BrowserContext): Promise<void> {
-  const [id, cut] = [add("Offline one"), add("Cut one")]
+  const [id, cut] = [await add("Offline one"), await add("Cut one")]
   const page = await open(context, [id, cut])
   await page.waitForTimeout(1_000)
   await writeFile("/srv/ctl/down", "")
