@@ -20,6 +20,7 @@ type taskState struct {
 	SelLeaf      *ui.Signal[string]
 	ChatOn       *ui.Signal[bool]
 	ChatSet      *ui.Signal[bool]
+	ForcedChat   *ui.Signal[bool]
 	ChatEmptyRev *ui.Signal[int]
 
 	chatEmpty map[string]bool
@@ -45,6 +46,7 @@ func (m *Model) taskState(taskID string) *taskState {
 			SelLeaf:      ui.NewSignal(""),
 			ChatOn:       ui.NewSignal(false),
 			ChatSet:      ui.NewSignal(false),
+			ForcedChat:   ui.NewSignal(false),
 			ChatEmptyRev: ui.NewSignal(0),
 			chatEmpty:    map[string]bool{},
 		}

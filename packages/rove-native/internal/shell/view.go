@@ -113,6 +113,9 @@ func View(app *state.App, reg *feature.Registry) func() {
 			sessions.Dialogs(app)
 			continuechat.Dialogs(app)
 			update.Dialogs(app)
+			for _, o := range reg.Overlays() {
+				o.View(app, reg)
+			}
 		})
 		ui.DynamicOnFunc(func() string {
 			snap := keyStore.SnapSignal().Get()

@@ -37,7 +37,7 @@ func (m *Model) isBotTaskR(taskID string) bool {
 }
 
 func (m *Model) effectiveChat(ts *taskState, tab Tab) bool {
-	if !m.canChat(tab) {
+	if forced := ts.ForcedChat.Get(); !m.canChat(tab) && !(forced && tab.Kind == "engine") {
 		return false
 	}
 	if m.isBotTaskR(ts.taskID) {
@@ -54,7 +54,7 @@ func (m *Model) effectiveChat(ts *taskState, tab Tab) bool {
 }
 
 func (m *Model) effectiveChatPeek(ts *taskState, tab Tab) bool {
-	if !m.canChat(tab) {
+	if !m.canChat(tab) && !(ts.ForcedChat.Peek() && tab.Kind == "engine") {
 		return false
 	}
 	if m.isBotTask(ts.taskID) {
@@ -70,6 +70,12 @@ func (m *Model) effectiveChatPeek(ts *taskState, tab Tab) bool {
 }
 
 func (m *Model) toggleChat(ts *taskState, tab Tab) {
+	if ts.ForcedChat.Peek() {
+		ts.ForcedChat.Set(false)
+		ts.ChatSet.Set(true)
+		ts.ChatOn.Set(false)
+		return
+	}
 	if !m.canChat(tab) {
 		return
 	}

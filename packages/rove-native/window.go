@@ -1,6 +1,8 @@
 package main
 
 import (
+	"os"
+
 	"log"
 	"net/url"
 	"strings"
@@ -70,7 +72,7 @@ func openApp(started bridge.Boot) {
 	mygo.RunOnMain(func() {
 		defaultStateDir()
 		reg := features.New()
-		app := state.New(started.Config, "", reg.InitialPage())
+		app := state.New(started.Config, os.Getenv("ROVE_NATIVE_LOCALE"), reg.InitialPage())
 		desktop.RegisterNotifications(app, reg)
 		view := shell.View(app, reg)
 		win := mygo.NewWindow(mygo.WindowOptions{

@@ -251,12 +251,12 @@ func publishedToast(app *state.App, branch, host string, reply landflow.LandRepl
 		toast(app, kind, strings.Join(append([]string{head}, lines...), "\n"))
 	case p != nil && p.OthersUnread:
 		detail := firstLine(p.PrError)
-		if p.PR != nil {
-			detail = p.PR.URL
+		if p.PrURL != "" {
+			detail = p.PrURL
 		}
 		toast(app, "error", fill("sessions.publishedOthersUnread", "branch", branch, "host", host)+"\n"+detail)
-	case p != nil && p.PR != nil:
-		toast(app, "", fill("sessions.publishedPr", "branch", branch, "url", p.PR.URL))
+	case p != nil && p.PrURL != "":
+		toast(app, "", fill("sessions.publishedPr", "branch", branch, "url", p.PrURL))
 	case p != nil:
 		toast(app, "error", fill("sessions.publishedNoPr", "branch", branch, "reason", firstLine(p.PrError)))
 	}
