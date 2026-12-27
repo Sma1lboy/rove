@@ -183,6 +183,8 @@ type GateRow struct {
 	Unsure      bool         `json:"unsure"`
 	CreatedAt   string       `json:"createdAt"`
 	Label       string       `json:"label"`
+	// Look is the face a new bot will get, on the question that creates it.
+	Look json.RawMessage `json:"look"`
 }
 
 type TasksPayload struct {

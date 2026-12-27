@@ -1,14 +1,17 @@
 package chat
 
 import (
+	"encoding/json"
 	"fmt"
 	"maps"
+	"reflect"
 	"sort"
 	"sync"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"rove-native/internal/avatar"
 	"rove-native/internal/bridge"
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
@@ -28,6 +31,8 @@ type gateUI struct {
 	answered      *ui.Signal[map[string]string]
 	skipped       *ui.Signal[map[string]bool]
 	resendPending *ui.Signal[map[string]bool]
+	looks         *ui.Signal[map[string]avatar.Look]
+	lookOpen      *ui.Signal[string]
 }
 
 type gateUIKey struct {
@@ -49,12 +54,18 @@ func gateUiFor(m *Model, taskID string) *gateUI {
 		answered:      ui.NewSignalFunc(map[string]string(nil), maps.Equal),
 		skipped:       ui.NewSignalFunc(map[string]bool(nil), maps.Equal),
 		resendPending: ui.NewSignalFunc(map[string]bool(nil), maps.Equal),
+		looks:         ui.NewSignalFunc(map[string]avatar.Look(nil), func(a, b map[string]avatar.Look) bool { return reflect.DeepEqual(a, b) }),
+		lookOpen:      ui.NewSignal(""),
 	}
 	actual, _ := gateUIs.LoadOrStore(key, st)
 	return actual.(*gateUI)
 }
 
-func gateGroupKey(g bridge.GateRow) string {
+// gateGroupKey puts questions asked together on one card. A bot's all go on one.
+func gateGroupKey(app *state.App, g bridge.GateRow) string {
+	if chatsAsBotNow(app) {
+		return "bot"
+	}
 	if g.Group != "" {
 		return g.Group
 	}
@@ -95,7 +106,7 @@ func gateGroups(app *state.App, st *gateUI) []gateGroup {
 		if skipped[g.ID] {
 			continue
 		}
-		key := gateGroupKey(g)
+		key := gateGroupKey(app, g)
 		if _, ok := byKey[key]; !ok {
 			order = append(order, key)
 		}
@@ -149,7 +160,7 @@ func gateSkipIDs(app *state.App, st *gateUI, taskID, group string) []string {
 	answered := st.answered.Get()
 	var ids []string
 	for _, g := range app.Gates.Get() {
-		if g.TaskID != taskID || g.Status != "open" || g.Held || gateGroupKey(g) != group {
+		if g.TaskID != taskID || g.Status != "open" || g.Held || gateGroupKey(app, g) != group {
 			continue
 		}
 		if skipped[g.ID] {
@@ -276,7 +287,13 @@ func gateCard(app *state.App, m *Model, st *gateUI, gate bridge.GateRow, grp gat
 	pending := func() bool { return st.pending.Get() != "" }
 	ui.Column().Key("chat-gate-card:"+gate.ID).Style(
 		s.Width(s.Fill), s.Gap(8),
-	).Children(func() {
+	).OnKey(func(k ui.KeyEvent) bool {
+		if k.Key != ui.KeyEscape || wasAnswered || pending() || len(gateSkipIDs(app, st, gate.TaskID, grp.key)) == 0 {
+			return false
+		}
+		m.SkipGateGroup(gate.TaskID, gate.ID, grp.key)
+		return true
+	}).Children(func() {
 		ui.Row().Style(s.Width(s.Fill), s.Gap(4), s.Align(s.Start)).Children(func() {
 			ui.Text(gate.Question).Style(
 				s.FontSize(bodySize(app)), s.FontWeight(s.Regular), s.LineHeight(1.4),
@@ -297,6 +314,7 @@ func gateCard(app *state.App, m *Model, st *gateUI, gate bridge.GateRow, grp gat
 				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 			)
 		}
+		gateFace(app, st, gate, wasAnswered)
 		if wasAnswered {
 			ui.Row().Style(s.Width(s.Fill), s.Gap(6), s.Align(s.Center)).Children(func() {
 				icons.Icon("check").Style(
@@ -398,6 +416,60 @@ func gateCard(app *state.App, m *Model, st *gateUI, gate bridge.GateRow, grp gat
 			})
 		}
 	})
+}
+
+// gateLook is the face the question offers, with the person's edit over it.
+func gateLook(st *gateUI, gate bridge.GateRow) (avatar.Look, bool) {
+	if look, ok := st.looks.Get()[gate.ID]; ok {
+		return look, true
+	}
+	var look avatar.Look
+	if len(gate.Look) == 0 || string(gate.Look) == "null" || json.Unmarshal(gate.Look, &look) != nil {
+		return look, false
+	}
+	return look, true
+}
+
+func gateFace(app *state.App, st *gateUI, gate bridge.GateRow, answered bool) {
+	if _, ok := gateLook(st, gate); !ok {
+		return
+	}
+	ui.Row().Style(s.Width(s.Fill), s.Gap(12), s.Align(s.Center)).Children(func() {
+		ui.DynamicOn(func() string {
+			look, _ := gateLook(st, gate)
+			return fmt.Sprint(look)
+		}, func(string) {
+			look, _ := gateLook(st, gate)
+			avatar.View(avatar.Props{Look: look, Size: 56})
+		})
+		if !answered {
+			kit.Link(app, "chat-gate-face:"+gate.ID, func() string { return i18n.T("chat.gateFaceEdit") }, func() {
+				if st.lookOpen.Peek() == gate.ID {
+					st.lookOpen.Set("")
+					return
+				}
+				st.lookOpen.Set(gate.ID)
+			}, kit.Ink)
+		}
+	})
+	ui.Show(func() bool {
+		return !answered && st.lookOpen.Get() == gate.ID && st.pending.Get() == ""
+	}, func() {
+		ui.DynamicOn(func() string {
+			look, _ := gateLook(st, gate)
+			return fmt.Sprint(look, app.Palette.Get().Dark)
+		}, func(string) {
+			look, _ := gateLook(st, gate)
+			avatar.LookPicker(app.Palette.Peek(), "", look, func(next avatar.Look) {
+				looks := maps.Clone(st.looks.Peek())
+				if looks == nil {
+					looks = map[string]avatar.Look{}
+				}
+				looks[gate.ID] = next
+				st.looks.Set(looks)
+			})
+		})
+	}, func() {})
 }
 
 func owedAnswerCard(app *state.App, m *Model, st *gateUI, gate bridge.GateRow) {

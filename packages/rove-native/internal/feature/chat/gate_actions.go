@@ -101,13 +101,15 @@ func (m *Model) AnswerGate(taskID, gateID, option string) {
 	if option == "" || !m.gateSetPending(st, gateID, option) {
 		return
 	}
+	args := map[string]any{"gateId": gateID, "option": option, "background": true}
+	if look, ok := st.looks.Peek()[gateID]; ok {
+		args["look"] = look
+	}
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 		var reply gateAnswerReply
-		err := m.do(ctx, "gate.answer", map[string]any{
-			"gateId": gateID, "option": option, "background": true,
-		}, &reply)
+		err := m.do(ctx, "gate.answer", args, &reply)
 		m.dispatch(func() { m.gateFinish(st, gateID, "", option, reply, err) })
 	}()
 }
