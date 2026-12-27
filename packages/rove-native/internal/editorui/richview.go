@@ -39,7 +39,7 @@ func richTheme(app theme.TypeScale) *richtext.Theme {
 		ParagraphSpacing: 0.95, Indent: 1.58,
 		Checkbox: s.Palette.Accent,
 	}
-	body := float32(app.Body())
+	body := ui.Untrack(app.Body)
 	for i, size := range []float32{2, 1.5, 1.25, 1.1, 1, 1} {
 		th.Headings[i] = richtext.HeadingStyle{Size: size, Weight: 600, Top: 28 / (size * body), Bottom: 12 / (size * body), LineHeight: 1.3}
 	}
@@ -52,7 +52,7 @@ func (v *RichView) options(readOnly bool) richtext.EditorOptions {
 		Label:       v.Name,
 		Placeholder: trPeek("rich.placeholder"),
 		Font:        "sans-serif",
-		FontSize:    float32(sz.Body()),
+		FontSize:    ui.Untrack(sz.Body),
 		LineHeight:  1.7,
 		ReadOnly:    readOnly,
 		Theme:       richTheme(sz),
@@ -66,7 +66,26 @@ func (v *RichView) options(readOnly bool) richtext.EditorOptions {
 		},
 		Spans:        v.marks,
 		SpansVersion: v.find.spans.Get,
+		Space:        v.space,
 	}
+}
+
+// space opens the room rove-web puts between blocks of different kinds, which
+// the theme only puts between body paragraphs.
+func (v *RichView) space(p int) float32 {
+	if p <= 0 || p >= len(v.index().starts) {
+		return 0
+	}
+	st, prev := v.paraStyle(p), v.paraStyle(p-1)
+	switch {
+	case st.Heading > 0 || st.Row != richtext.NoRow:
+		return 0
+	case st.CodeBlock && prev.CodeBlock && st.CodeInfo != prev.CodeInfo,
+		!st.CodeBlock && prev.CodeBlock, !st.Quote && prev.Quote,
+		st.List == richtext.NoList && prev.List != richtext.NoList:
+		return 14
+	}
+	return 0
 }
 
 func openLink(url string) {
@@ -155,7 +174,7 @@ func (v *RichView) leaveCode() bool {
 	}
 	all = append(all[:end], append([]richtext.Paragraph{{}}, all[end:]...)...)
 	v.replaceAll(all)
-	at, _ := v.RT.Text().ParagraphRange(end)
+	at, _ := v.paraRange(end)
 	v.RT.SetSelection(at, at)
 	return true
 }

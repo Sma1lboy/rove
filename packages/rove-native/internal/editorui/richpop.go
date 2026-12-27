@@ -190,7 +190,7 @@ func (v *RichView) slashView() {
 								v.slash.pick.Set(i)
 							}
 						})
-					row.Style(s.Width(s.Fill), s.Height(slashRow), s.Padding(0, 8), s.Radius(6), s.Align(s.Center),
+					row.Style(s.Width(s.Fill), s.Height(slashRow), s.Padding(0, 8), s.Radius(6), s.Align(s.Center), s.Justify(s.Start),
 						s.Background(s.Transparent), s.BorderWidth(0),
 						s.Dynamic(func() s.Attr {
 							if v.slash.pick.Get() == i {

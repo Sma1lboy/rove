@@ -35,7 +35,7 @@ func panelView(app *state.App, m *Model) {
 	})
 	ui.Column().Style(
 		s.Grow(1), s.MinHeight(0), s.Width(s.Fill),
-		s.Background(func() s.Color { return app.Palette.Get().Paper }),
+		s.Background(editorui.DocPaper),
 	).Children(func() {
 		ui.DynamicOn(func() string {
 			return app.Selected.Get() + "\x00" + m.activeTitle.Get()

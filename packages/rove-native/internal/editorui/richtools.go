@@ -16,7 +16,7 @@ func (v *RichView) Tools(roomy bool) {
 		if roomy {
 			DocTool(v.App, Tool{Key: "rich-picture", Icon: "photo", Label: label("rich.picture"), Click: v.editPicture})
 			table := Tool{Key: "rich-table", Icon: "table-header", Label: label("rich.blocks.table")}
-			if v.blockOf() == "table" {
+			if ui.Untrack(v.InTable) {
 				table.Label, table.Menu = label("rich.table"), v.tableMenu
 			} else {
 				table.Click = func() { v.SetBlock("table") }
@@ -77,7 +77,7 @@ func (v *RichView) PageMenu(m *ui.Menu) {
 		m.Submenu(tr("rich.outline"), func(m *ui.Menu) {
 			for _, h := range headings {
 				m.Item(strings.Repeat("    ", h.level-1) + h.text).OnClick(func() {
-					start, _ := v.RT.Text().ParagraphRange(h.index)
+					start, _ := v.paraRange(h.index)
 					v.RT.SetSelection(start, start)
 					v.RT.ScrollToParagraph(h.index, s.Start)
 				})

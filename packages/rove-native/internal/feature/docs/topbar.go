@@ -31,7 +31,7 @@ func readOnlyDoc(st textdoc.State) bool { return st.Disk != nil && st.Disk.ReadO
 
 // formatted reports whether the rich editor is what shows.
 func (m *Model) formatted(e *docEntry) bool {
-	st := e.td.State.Get()
+	st := e.td.State.Peek()
 	return e.mode == "edit" && !m.markdownSource && st.Phase == textdoc.PhaseReady && !readOnlyDoc(st) && sourceReason(st.Text) == ""
 }
 
@@ -63,11 +63,11 @@ func modeLabel(mode string) string {
 
 // backMode is the mode the bar's words button leads to, or "".
 func (m *Model) backMode(e *docEntry) string {
-	readOnly := readOnlyDoc(e.td.State.Get())
+	readOnly := readOnlyDoc(e.td.State.Peek())
 	switch {
 	case e.mode == "history" && !readOnly:
 		return "edit"
-	case e.mode == "history", e.mode == "edit" && len(e.td.State.Get().Text) <= renderedMaxChars:
+	case e.mode == "history", e.mode == "edit" && len(e.td.State.Peek().Text) <= renderedMaxChars:
 		return "read"
 	case e.mode != "edit" && !readOnly:
 		return "edit"
@@ -135,11 +135,14 @@ func docTopBar(app *state.App, m *Model, e *docEntry) {
 			e.rev.Get()
 			st := e.td.State.Get()
 			_, tone := e.shell.Note()
-			table := m.formatted(e) && m.richView(e).InTable()
+			table := false
+			if m.formatted(e) {
+				table = m.richView(e).InTable()
+			}
 			return fmt.Sprint(e.mode, m.markdownSource, st.Phase, readOnlyDoc(st), sourceReason(st.Text), tone,
 				size.Get().Width >= editorui.DocRoomy, size.Get().Width >= editorui.DocFits, table, followingOn(e), hasFollowers(e))
 		}, func(string) {
-			docPills(app, m, e, size.Peek().Width)
+			ui.Untrack(func() bool { docPills(app, m, e, size.Peek().Width); return true })
 		})
 	})
 }

@@ -85,7 +85,7 @@ func (v *RichView) move(from, to, target int) {
 		return
 	}
 	v.replaceAll(out)
-	start, _ := v.RT.Text().ParagraphRange(at)
+	start, _ := v.paraRange(at)
 	v.RT.SetSelection(start, start)
 }
 
@@ -99,7 +99,7 @@ func (v *RichView) hover(y float32) {
 			from, _ := unit(paras, b.Index)
 			top := b.Top
 			if from != b.Index {
-				start, _ := v.RT.Text().ParagraphRange(from)
+				start, _ := v.paraRange(from)
 				for _, o := range v.RT.VisibleParagraphs() {
 					if o.Start == start {
 						top = o.Top
@@ -222,7 +222,7 @@ func (v *RichView) blockMenu(panel ui.Element) {
 			run()
 			v.handle.Set(blockAt{index: -1})
 		})
-		b.Style(s.Width(s.Fill), s.Height(28), s.Padding(0, 8), s.Radius(6), s.Align(s.Center),
+		b.Style(s.Width(s.Fill), s.Height(28), s.Padding(0, 8), s.Radius(6), s.Align(s.Center), s.Justify(s.Start),
 			s.Background(s.Transparent), s.BorderWidth(0), s.Hover(s.Background(s.Palette.SurfaceHover)))
 		b.Children(func() {
 			ui.Text(func() string { return tr(label) }).Style(s.FontSize(sz.Meta), s.TextColor(func() s.Color {
@@ -241,7 +241,7 @@ func (v *RichView) blockMenu(panel ui.Element) {
 		ui.Text(func() string { return tr("rich.changeTo") }).Style(s.Padding(4, 8), s.FontSize(sz.Meta), s.TextColor(DocQuiet))
 		for _, block := range to {
 			row(block, "rich.blocks."+block, false, func() {
-				start, _ := v.RT.Text().ParagraphRange(from)
+				start, _ := v.paraRange(from)
 				v.RT.SetSelection(start, start)
 				if v.blockOf() != block {
 					v.SetBlock(block)

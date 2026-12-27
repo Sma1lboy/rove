@@ -1,6 +1,7 @@
 package editorui
 
 import (
+	"slices"
 	"strings"
 	"unicode"
 
@@ -36,6 +37,7 @@ type RichView struct {
 	handle  *ui.Signal[blockAt]
 	drop    *ui.Signal[float32] // where a dragged block would land, -1 for none
 	menu    *ui.Signal[bool]    // the block handle's menu
+	cache   textIndex
 	pressed bool
 	frame   ui.Element // the editor's box
 	hidden  [2]int     // the selection Escape hid the bubble for
@@ -147,7 +149,7 @@ func (v *RichView) hits() []int {
 		return nil
 	}
 	q := v.find.query.Get()
-	return occurrences(fold(v.runes()), fold([]rune(q)))
+	return occurrences(fold(slices.Clone(v.runes())), fold([]rune(q)))
 }
 
 // step moves to the next or previous hit and brings it into view.
@@ -158,8 +160,7 @@ func (v *RichView) step(by int) {
 	} else {
 		at := (v.find.at.Peek() + by + len(hits)) % len(hits)
 		v.find.at.Set(at)
-		para := strings.Count(string(v.runes()[:hits[at]]), "\n")
-		v.RT.ScrollToParagraph(para, s.Center)
+		v.RT.ScrollToParagraph(v.paraOf(hits[at]), s.Center)
 	}
 	v.find.spans.Set(v.find.spans.Peek() + 1)
 }
@@ -171,12 +172,11 @@ func (v *RichView) closeFind() {
 
 // marks highlights the hits and the noted passages of paragraph p.
 func (v *RichView) marks(p int, _ richtext.ParagraphStyle, spans []ui.Span) []ui.Span {
-	t := v.RT.Text()
-	start, end := t.ParagraphRange(p)
+	start, end := v.paraRange(p)
 	if start >= end {
 		return spans
 	}
-	text := fold([]rune(t.String())[start:end])
+	text := fold(slices.Clone(v.runes()[start:end]))
 	tint := make([]float32, len(text))
 	paint := func(at, n int, alpha float32) {
 		for i := max(at, 0); i < min(at+n, len(tint)); i++ {

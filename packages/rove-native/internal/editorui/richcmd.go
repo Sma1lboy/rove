@@ -18,19 +18,12 @@ var blockWords = map[string]string{
 	"table": "table grid 表格", "rule": "rule divider line hr 分隔线 横线",
 }
 
-func (v *RichView) runes() []rune { return []rune(v.RT.Text().String()) }
-
-// caretParagraph returns the caret's paragraph: its index, range and style.
+// caretParagraph returns the caret's paragraph: its number, range and style.
 func (v *RichView) caretParagraph() (i, start, end int, st richtext.ParagraphStyle) {
 	_, caret := v.RT.Selection()
-	t := v.RT.Text()
-	for _, r := range v.runes()[:min(caret, t.Len())] {
-		if r == '\n' {
-			i++
-		}
-	}
-	start, end = t.ParagraphRange(i)
-	return i, start, end, t.ParagraphStyleAt(i)
+	i = v.paraOf(caret)
+	start, end = v.paraRange(i)
+	return i, start, end, v.paraStyle(i)
 }
 
 func isSource(st richtext.ParagraphStyle) bool { return st.CodeBlock && st.CodeInfo == sourceInfo }
@@ -117,10 +110,8 @@ func tableParas(rows, cols int) []richtext.Paragraph {
 // insertParas puts whole blocks after the caret's paragraph, or in its place
 // when it is empty, and leaves the caret at their start.
 func (v *RichView) insertParas(paras []richtext.Paragraph) {
-	_, start, end, st := v.caretParagraph()
-	t := v.RT.Text()
-	all := parasOf(t)
-	i, _, _, _ := v.caretParagraph()
+	i, start, end, st := v.caretParagraph()
+	all := parasOf(v.RT.Text())
 	with := slices.Clone(paras)
 	at := i + 1
 	if start == end && st.List == richtext.NoList && !st.CodeBlock && st.Row == richtext.NoRow {
@@ -133,7 +124,7 @@ func (v *RichView) insertParas(paras []richtext.Paragraph) {
 	}
 	all = slices.Insert(all, at, with...)
 	v.replaceAll(all)
-	first, _ := v.RT.Text().ParagraphRange(at)
+	first, _ := v.paraRange(at)
 	v.RT.SetSelection(first, first)
 }
 
