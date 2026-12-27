@@ -1,3 +1,4 @@
+import type { TabRow, TaskRow } from "rove-bridge/protocol"
 import { chatsAsBot } from "../../bots/bots.ts"
 import { t } from "../../i18n/index.ts"
 import { rowOf } from "../../lib/every-row.ts"
@@ -46,6 +47,17 @@ export async function sendNow(
 }
 
 const QUEUES_ITSELF = "claude"
+const READS_AT_ONCE = "codex"
+
+export function midTurn(
+  task: TaskRow | undefined,
+  tabs: readonly TabRow[] | undefined,
+  tabId: string,
+): "queues" | "readsAtOnce" | "unknown" {
+  if (chatsAsBot(task)) return "queues"
+  const engine = tabs?.find((tab) => tab.id === tabId)?.engineProtocol ?? task?.engine?.protocol ?? task?.engine?.id
+  return engine === QUEUES_ITSELF ? "queues" : engine === READS_AT_ONCE ? "readsAtOnce" : "unknown"
+}
 
 export function deliverNow(
   model: AppModel,
@@ -59,9 +71,8 @@ export function deliverNow(
   const turn = turnSince(model, taskId, tabId)
   if ((!live?.working && turn === undefined) || live?.ask || stops.get()[key] !== undefined)
     return deliver(model, taskId, tabId, prompt, false, { ask })
-  const row = rowOf(model, taskId)
   const id = nextUnsentId()
-  const direct = chatsAsBot(row) || (row?.engine?.protocol ?? row?.engine?.id) === QUEUES_ITSELF
+  const direct = midTurn(rowOf(model, taskId), model.tabs.get()[taskId], tabId) === "queues"
   const sent = deliver(model, taskId, tabId, prompt, true, { again: id, ask, hold: !direct })
   const now = direct
     ? sendNow(model, taskId, tabId, id, true)

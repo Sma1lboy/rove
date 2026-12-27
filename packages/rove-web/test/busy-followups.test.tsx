@@ -269,6 +269,27 @@ test("Send and stop in an engine that would fold the message into the stopped tu
   expect(calls).toEqual([["tab.send", true]])
 })
 
+test("a tab moved to another engine follows its own engine, not the one its session started with", async () => {
+  const see = async (tabEngine: string, taskEngine: string) => {
+    const calls: [string, unknown][] = []
+    const ui = fixture(async (op, args) => {
+      calls.push([op, (args as { queue?: boolean }).queue])
+      return { delivered: true }
+    })
+    ui.model.tasks.set(busyRow("running", 1, undefined, taskEngine))
+    ui.model.tabs.set({ [taskId]: [{ id: tabId, kind: "engine", engineProtocol: tabEngine }] } as never)
+    outbox.set({})
+    await deliver(ui.model, taskId, tabId, "steer", true)
+    const button = waitingMarkup(ui.model).includes("queue-send-now")
+    calls.length = 0
+    await deliverNow(ui.model, taskId, tabId, "redirect")
+    await Bun.sleep(0)
+    return { button, held: calls[0]?.[1] === true }
+  }
+  expect(await see("codex", "claude")).toEqual({ button: false, held: true })
+  expect(await see("claude", "codex")).toEqual({ button: true, held: false })
+})
+
 test("a message waiting in a bot that stopped is sent again under the key the bot knows it by", async () => {
   const keys: unknown[] = []
   const ui = fixture(async (_op, args) => {
