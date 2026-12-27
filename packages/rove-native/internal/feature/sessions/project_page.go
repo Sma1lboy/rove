@@ -47,6 +47,7 @@ func projectView(app *state.App, r *feature.Registry) {
 	cursor := ui.NewSignal(0)
 	ui.Watch(func() string { return tab.Get() + "\x00" + query.Get() }, func(_, _ string) { cursor.Set(0) })
 	var visible func() []state.Task
+	var rowEls []ui.Element
 	openRow := func(t state.Task) {
 		if t.Archived {
 			archiveflow.Restore(app, t.ID)
@@ -148,14 +149,19 @@ func projectView(app *state.App, r *feature.Registry) {
 		default:
 			return false
 		}
+		if next := cursor.Peek(); ev.Key != ui.KeyEnter && next >= 0 && next < len(rowEls) {
+			rowEls[next].ScrollIntoView(ui.ScrollIntoViewOptions{NearestContainer: true})
+		}
 		return true
 	}).Children(func() {
 		ui.Row().Style(s.Width(s.Fill), s.Gap(12), s.Align(s.Start)).Children(func() {
-			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
-				ui.Text(func() string { return i18n.T("sessions.title") }).Role(ui.RoleHeading).Level(1).Style(
-					s.FontSize(sz.Display), s.FontWeight(s.Semibold), s.LineHeight(1.25), s.SingleLine(true),
-					s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
-				)
+			ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
+				ui.Row().Style(s.Width(s.Fill), s.Height(32), s.Align(s.Center)).Children(func() {
+					ui.Text(func() string { return i18n.T("sessions.title") }).Role(ui.RoleHeading).Level(1).Style(
+						s.FontSize(sz.Display), s.FontWeight(s.Semibold), s.LineHeight(1.25), s.SingleLine(true),
+						s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+					)
+				})
 				note := repo()
 				if note == "" {
 					note = i18n.Peek("sessions.allProjects")
@@ -163,7 +169,7 @@ func projectView(app *state.App, r *feature.Registry) {
 					note = repoLabel(note)
 				}
 				ui.Text(note).Style(
-					s.FontSize(sz.Body), s.LineHeight(1.4), s.SingleLine(true),
+					s.FontSize(sz.Body), s.LineHeight(1.2), s.SingleLine(true),
 					s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 				)
 			})
@@ -303,13 +309,14 @@ func projectView(app *state.App, r *feature.Registry) {
 				}
 				ui.Show(func() bool { return len(rows()) > 0 || hasSaid() }, func() {
 					ui.ScrollView().Scrollbars(false).Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
-						ui.Column().Style(s.Width(s.Fill), s.MaxWidth(1216), s.Gap(2)).Children(func() {
+						ui.Column().Style(s.Width(s.Fill), s.MaxWidth(1216)).Children(func() {
+							rowEls = rowEls[:0]
 							for index, task := range rows() {
 								it, at := task, index
 								hovered := ui.NewSignal(false)
 								checked := func() bool { return picked.Get() && chosen.Get()[it.ID] }
-								ui.Column().Style(
-									s.Width(s.Fill), s.Padding(8, 8), s.Gap(4), s.Radius(8), s.Cursor(s.CursorPointer),
+								row := ui.Column().Style(
+									s.Width(s.Fill), s.Padding(8, 8), s.Gap(2), s.Radius(8), s.Cursor(s.CursorPointer),
 									s.Background(func() s.Color {
 										pal := app.Palette.Get()
 										if checked() {
@@ -367,13 +374,13 @@ func projectView(app *state.App, r *feature.Registry) {
 											})
 										}
 										ui.Text(func() string { return it.Name() }).Style(
-											s.FontSize(sz.Body), s.FontWeight(s.Medium), s.SingleLine(true), s.Grow(1), s.MinWidth(0),
+											s.FontSize(sz.Body), s.FontWeight(s.Medium), s.LineHeight(1.4), s.SingleLine(true), s.Grow(1), s.MinWidth(0),
 											s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 										)
 										age := projectAge(projectStamp(it))
 										if age != "" {
 											ui.Text(age).Style(
-												s.FontSize(sz.Meta), s.SingleLine(true), s.NoShrink(true),
+												s.FontSize(sz.Meta), s.LineHeight(1.2), s.SingleLine(true), s.NoShrink(true),
 												s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 											)
 										}
@@ -398,19 +405,20 @@ func projectView(app *state.App, r *feature.Registry) {
 										if repo() == "" {
 											if ws := repoLabel(it.Repo); ws != "" {
 												ui.Text(ws).Style(
-													s.FontSize(sz.Meta), s.SingleLine(true), s.NoShrink(true),
+													s.FontSize(sz.Meta), s.LineHeight(1.2), s.SingleLine(true), s.NoShrink(true),
 													s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 												)
 											}
 										}
 										if it.Branch != "" {
 											ui.Text(it.Branch).Style(
-												s.Font("monospace"), s.FontSize(sz.Meta), s.SingleLine(true), s.Shrink(1), s.MinWidth(0),
+												s.Font("monospace"), s.FontSize(sz.Meta), s.LineHeight(1.2), s.SingleLine(true), s.Shrink(1), s.MinWidth(0),
 												s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 											)
 										}
 									})
 								})
+								rowEls = append(rowEls, row)
 							}
 							ui.DynamicOn(func() string { return fmt.Sprint(said.State.Get()) }, func(string) {
 								if st, shown := listedSaid(said.State.Peek(), listed()); shown {
