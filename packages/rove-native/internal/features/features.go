@@ -9,6 +9,7 @@ import (
 	"rove-native/internal/feature/chat"
 	"rove-native/internal/feature/composer"
 	"rove-native/internal/feature/connectors"
+	"rove-native/internal/feature/contextview"
 	"rove-native/internal/feature/docs"
 	"rove-native/internal/feature/files"
 	"rove-native/internal/feature/inbox"
@@ -83,6 +84,7 @@ func New() *feature.Registry {
 	spaces.Register(r)
 	widgets.Register(r)
 	composer.Register(r)
+	contextview.Register(r, contextview.Hooks{EngineTab: workspace.EngineTab})
 	files.Register(r)
 	newsession.Register(r)
 	worktrees.Register(r)
