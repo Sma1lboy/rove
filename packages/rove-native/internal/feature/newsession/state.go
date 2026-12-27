@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"maps"
+	"rove-native/internal/kit"
 	"slices"
 	"strings"
 	"sync"
@@ -287,21 +288,9 @@ func (s *session) notify(msg string, isError bool) {
 }
 
 func startErrorText(err error) string {
-	if err == nil {
-		return ""
-	}
 	var api *bridge.APIError
-	if errors.As(err, &api) {
-		if api.Code == "CLONE_FAILED" {
-			return strings.Replace(i18n.Peek("newsession.cloneFailed"), "%s", api.Message, 1)
-		}
-		if api.Message != "" {
-			return api.Message
-		}
-		return api.Code
+	if errors.As(err, &api) && api.Code == "CLONE_FAILED" {
+		return strings.Replace(i18n.Peek("newsession.cloneFailed"), "%s", api.Message, 1)
 	}
-	if errors.Is(err, context.DeadlineExceeded) {
-		return "timeout"
-	}
-	return err.Error()
+	return kit.ErrorText(err)
 }

@@ -3,6 +3,7 @@ package continuechat
 import (
 	"context"
 	"log"
+	"rove-native/internal/kit"
 	"slices"
 	"time"
 
@@ -77,23 +78,6 @@ func (d *dialogState) cycleEngine() {
 	d.engine.Set(list[(at+1)%len(list)].ID)
 }
 
-func engineMark(app *state.App, icon icons.EngineIcon) {
-	var img ui.Element
-	switch {
-	case icon.Img != nil:
-		src := icon.Img
-		img = ui.Image(func() ui.ImageSource { return src }).Fit(ui.Contain).Element
-	case icon.SVG != nil:
-		img = ui.Image(icon.SVG).Fit(ui.Contain).Element
-	default:
-		return
-	}
-	img.Style(
-		s.Width(16), s.Height(16), s.NoShrink(true),
-		s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
-	)
-}
-
 func enginePicker(app *state.App, d *dialogState) {
 	ui.Dynamic(func() {
 		list := d.engines.Get()
@@ -112,7 +96,7 @@ func enginePicker(app *state.App, d *dialogState) {
 			s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
 			s.Hover(s.Background(s.Palette.SurfaceHover)),
 		).Children(func() {
-			engineMark(app, picked.Icon)
+			kit.EngineMark(app, picked.Icon, picked.Name, picked.ID, 16)
 			text(app, picked.Name, body, ink)
 			icons.Icon("chevron-down").Style(s.Width(12), s.Height(12),
 				s.TextColor(func() s.Color { return app.Palette.Get().Subtle }))
@@ -135,7 +119,7 @@ func enginePicker(app *state.App, d *dialogState) {
 							s.Width(s.Fill), s.MinHeight(32), s.Padding(0, 12), s.Gap(8), s.Align(s.Center),
 							s.Radius(8), s.Cursor(s.CursorPointer), s.Hover(s.Background(s.Palette.SurfaceHover)),
 						).Children(func() {
-							engineMark(app, e.Icon)
+							kit.EngineMark(app, e.Icon, e.Name, e.ID, 16)
 							text(app, e.Name, body, ink).Style(s.Grow(1))
 							if e.ID == current {
 								icons.Icon("check").Style(s.Width(14), s.Height(14),

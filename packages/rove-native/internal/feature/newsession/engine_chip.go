@@ -1,6 +1,7 @@
 package newsession
 
 import (
+	"rove-native/internal/icons"
 	"rove-native/internal/kit"
 	"strings"
 
@@ -47,40 +48,10 @@ func (s *session) compareAvailable() bool {
 }
 
 func engineMark(app *state.App, e *engineRow) ui.Element {
-	if e != nil && e.Img != nil {
-		src := e.Img
-		return ui.Image(func() ui.ImageSource { return src }).Fit(ui.Contain).Style(
-			s.Width(16), s.Height(16), s.NoShrink(true),
-		)
+	if e == nil {
+		return kit.EngineMark(app, icons.EngineIcon{}, "", "", 16)
 	}
-	if e != nil && e.SVG != nil {
-		return ui.Image(e.SVG).Fit(ui.Contain).Style(
-			s.Width(16), s.Height(16), s.NoShrink(true),
-			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
-		)
-	}
-	name := ""
-	if e != nil {
-		name = e.Name
-		if name == "" {
-			name = e.ID
-		}
-	}
-	letter := "?"
-	for _, r := range name {
-		letter = strings.ToUpper(string(r))
-		break
-	}
-	return ui.Box().Style(
-		s.Width(16), s.Height(16), s.Radius(4), s.BorderWidth(1),
-		s.BorderColor(func() s.Color { return app.Palette.Get().Accent }),
-		s.Align(s.Center), s.Justify(s.Center),
-	).Children(func() {
-		ui.Text(letter).Style(
-			s.Font("monospace"), s.FontWeight(s.Bold), s.FontSize(func() float32 { return kit.Type(app).Meta() * 0.72 }),
-			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
-		)
-	})
+	return kit.EngineMark(app, icons.EngineIcon{SVG: e.SVG, Img: e.Img}, e.Name, e.ID, 16)
 }
 
 func engineSetPinsLabel(engine *engineRow, set engineSet) string {
