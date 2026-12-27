@@ -31,8 +31,10 @@ func modelFor(app *state.App) *Model {
 		Tab:             ui.NewSignal(""),
 		Featured:        ui.NewSignal(""),
 		BusyAction:      ui.NewSignal(""),
-		Err:             ui.NewSignal(""),
-		Notice:          ui.NewSignal(""),
+		DialogErr:       ui.NewSignal(""),
+		Reading:         ui.NewSignal(""),
+		WidgetSize:      ui.NewSignal("medium"),
+		Asking:          ui.NewSignal(""),
 		InstallSpec:     ui.NewSignal(""),
 		InstallOpen:     ui.NewSignal(false),
 		RemoveOpen:      ui.NewSignal(false),
@@ -110,11 +112,15 @@ type Model struct {
 	Builtins *ui.Signal[builtinsState]
 	Market   *ui.Signal[marketState]
 
-	Tab             *ui.Signal[string]
-	Featured        *ui.Signal[string]
-	BusyAction      *ui.Signal[string]
-	Err             *ui.Signal[string]
-	Notice          *ui.Signal[string]
+	Tab        *ui.Signal[string]
+	Featured   *ui.Signal[string]
+	BusyAction *ui.Signal[string]
+	DialogErr  *ui.Signal[string] // why the open dialog's write failed
+	Asking     *ui.Signal[string] // the spec the install dialog is about
+	Reading    *ui.Signal[string] // the widget being read again
+	WidgetSize *ui.Signal[string]
+
+	ctx             *ui.Context
 	InstallSpec     *ui.Signal[string]
 	InstallOpen     *ui.Signal[bool]
 	RemoveOpen      *ui.Signal[bool]
@@ -187,26 +193,17 @@ func (m *Model) closeWidgets() {
 		return
 	}
 	m.WidgetsOpen.Set(false)
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-		var out map[string]any
-		_ = m.request(ctx, "widgets.unsubscribe", map[string]any{}, &out)
-	}()
+	kit.Go[struct{}](m.app, 10*time.Second, "widgets.unsubscribe", map[string]any{}, nil)
 }
 
 func (m *Model) refreshWidget(id string) {
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-		var out map[string]any
-		err := m.request(ctx, "widgets.refresh", map[string]any{"widget": id}, &out)
-		cancel()
-		m.ui(func() {
-			if err != nil {
-				m.updateWidgets(func(w *widgetsState) { w.Err = kit.ErrorText(err) })
-				return
-			}
-			m.loadWidgets()
-		})
-	}()
+	m.Reading.Set(id)
+	kit.Go(m.app, 20*time.Second, "widgets.refresh", map[string]any{"widget": id}, func(_ struct{}, err error) {
+		m.Reading.Set("")
+		if err != nil {
+			kit.ToastError(m.ctx, err)
+			return
+		}
+		m.loadWidgets()
+	})
 }

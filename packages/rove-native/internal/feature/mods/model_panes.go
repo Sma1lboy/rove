@@ -1,7 +1,6 @@
 package mods
 
 import (
-	"context"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -71,17 +70,11 @@ func (m *Model) moveCursor(delta int) {
 }
 
 func (m *Model) sendControl(op string, args map[string]any) {
-	m.Err.Set("")
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-		err := m.request(ctx, op, args, nil)
-		cancel()
-		m.ui(func() {
-			if err != nil {
-				m.Err.Set(tf("mods.pane.pressFailed", "reason", kit.ErrorText(err)))
-			}
-		})
-	}()
+	kit.Go(m.app, 20*time.Second, op, args, func(_ struct{}, err error) {
+		if err != nil {
+			kit.Toast(m.ctx, "error", tf("mods.pane.pressFailed", "reason", kit.ErrorText(err)))
+		}
+	})
 }
 
 func (m *Model) press(plugin, pane, key string) {

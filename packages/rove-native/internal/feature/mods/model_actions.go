@@ -1,7 +1,6 @@
 package mods
 
 import (
-	"context"
 	"strings"
 	"time"
 
@@ -21,9 +20,16 @@ func (m *Model) confirmRemove() {
 }
 
 func (m *Model) openInstall(spec string) {
-	m.InstallSpec.Set(strings.TrimSpace(spec))
+	m.Asking.Set(strings.TrimSpace(spec))
+	m.DialogErr.Set("")
 	m.InstallOpen.Set(true)
-	m.Err.Set("")
+}
+
+// askInstall confirms the spec typed into the form.
+func (m *Model) askInstall() {
+	if spec := strings.TrimSpace(m.InstallSpec.Peek()); spec != "" {
+		m.openInstall(spec)
+	}
 }
 
 func (m *Model) cancelInstall() {
@@ -34,115 +40,72 @@ func (m *Model) requestRemove(row shared.Row) {
 	m.RemoveID.Set(row.ID)
 	m.RemoveName.Set(shared.DisplayName(row))
 	m.RemoveLinked.Set(row.Linked)
+	m.DialogErr.Set("")
 	m.RemoveOpen.Set(true)
-	m.Err.Set("")
 }
 
 func (m *Model) cancelRemove() {
 	m.RemoveOpen.Set(false)
 }
 
-func (m *Model) setEnabled(row shared.Row, enabled bool) {
+// act sends one write; a second one waits until it settles. Nothing retries.
+func (m *Model) act(key, op string, args map[string]any, timeout time.Duration, done func(error)) {
 	if m.busy() {
 		return
 	}
-	key := "enable:" + row.ID
 	m.BusyAction.Set(key)
-	m.Err.Set("")
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-		err := shared.SetEnabled(ctx, shared.RequestFunc(m.request), row.ID, enabled)
-		cancel()
-		m.ui(func() {
-			m.BusyAction.Set("")
-			if err != nil {
-				m.Err.Set(kit.ErrorText(err))
-			}
-			m.loadPlugins()
-		})
-	}()
+	kit.Go(m.app, timeout, op, args, func(_ struct{}, err error) {
+		m.BusyAction.Set("")
+		done(err)
+	})
+}
+
+func (m *Model) toast(err error) {
+	if err != nil {
+		kit.ToastError(m.ctx, err)
+	}
+}
+
+func (m *Model) setEnabled(row shared.Row, enabled bool) {
+	m.act("enable:"+row.ID, shared.OpSetEnabled, map[string]any{"id": row.ID, "enabled": enabled}, 20*time.Second, func(err error) {
+		m.toast(err)
+		m.loadPlugins()
+	})
 }
 
 func (m *Model) setBuiltin(row shared.Builtin, installed bool) {
-	if m.busy() {
-		return
-	}
-	key := "builtin:" + row.ID
-	m.BusyAction.Set(key)
-	m.Err.Set("")
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-		err := shared.SetBuiltinInstalled(ctx, shared.RequestFunc(m.request), row.ID, installed)
-		cancel()
-		m.ui(func() {
-			m.BusyAction.Set("")
-			if err != nil {
-				m.Err.Set(kit.ErrorText(err))
-			} else if !installed && m.app.Page.Peek() == row.ID {
-				m.app.Page.Set("")
-			}
-			m.loadBuiltins()
-		})
-	}()
+	m.act("builtin:"+row.ID, shared.OpSetBuiltinInstalled, map[string]any{"id": row.ID, "installed": installed}, 20*time.Second, func(err error) {
+		m.toast(err)
+		if err == nil && !installed && m.app.Page.Peek() == row.ID {
+			m.app.Page.Set("")
+		}
+		m.loadBuiltins()
+	})
 }
 
 func (m *Model) install(spec string) {
-	spec = strings.TrimSpace(spec)
-	if !shared.ValidSpec(spec) {
-		m.Err.Set(shared.SpecInvalid())
-		return
-	}
-	if m.busy() {
-		return
-	}
-	key := "install:" + spec
-	m.BusyAction.Set(key)
-	m.Err.Set("")
-	m.Notice.Set("")
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 200*time.Second)
-		err := shared.Install(ctx, shared.RequestFunc(m.request), spec)
-		cancel()
-		m.ui(func() {
-			m.BusyAction.Set("")
-			if err != nil {
-				m.Err.Set(kit.ErrorText(err))
-			} else {
-				m.InstallOpen.Set(false)
+	m.DialogErr.Set("")
+	m.act("install:"+spec, shared.OpInstall, map[string]any{"spec": spec}, 200*time.Second, func(err error) {
+		if err != nil {
+			m.DialogErr.Set(kit.ErrorText(err))
+		} else {
+			m.InstallOpen.Set(false)
+			if strings.TrimSpace(m.InstallSpec.Peek()) == spec {
 				m.InstallSpec.Set("")
-				m.Notice.Set(tf("mods.notice.installed", "spec", spec))
 			}
-			m.loadPlugins()
-			m.loadBuiltins()
-			m.loadMarket()
-		})
-	}()
+		}
+		m.loadAll()
+	})
 }
 
 func (m *Model) remove(row shared.Row) {
-	if m.busy() {
-		return
-	}
-	key := "remove:" + row.ID
-	name := shared.DisplayName(row)
-	m.BusyAction.Set(key)
-	m.Err.Set("")
-	m.Notice.Set("")
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
-		err := shared.Remove(ctx, shared.RequestFunc(m.request), row.ID)
-		cancel()
-		m.ui(func() {
-			m.BusyAction.Set("")
-			if err != nil {
-				m.Err.Set(kit.ErrorText(err))
-			} else {
-				m.RemoveOpen.Set(false)
-				m.Notice.Set(tf("mods.notice.removed", "name", name))
-			}
-			m.loadPlugins()
-			m.loadBuiltins()
-			m.loadMarket()
-		})
-	}()
+	m.DialogErr.Set("")
+	m.act("remove:"+row.ID, shared.OpRemove, map[string]any{"id": row.ID}, 60*time.Second, func(err error) {
+		if err != nil {
+			m.DialogErr.Set(kit.ErrorText(err))
+		} else {
+			m.RemoveOpen.Set(false)
+		}
+		m.loadAll()
+	})
 }

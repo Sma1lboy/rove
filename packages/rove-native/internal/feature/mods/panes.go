@@ -4,7 +4,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"rove-native/internal/feature"
+	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
 	"rove-native/internal/kit"
 	shared "rove-native/internal/modshared"
@@ -12,54 +12,26 @@ import (
 	"rove-native/internal/theme"
 )
 
-func paneView(app *state.App, m *Model, reg *feature.Registry, panes []shared.Pane) {
-	sz := kit.Type(app)
-	first := panes[0]
-	title := first.Name
+func paneView(app *state.App, m *Model, panes []shared.Pane) {
+	title := panes[0].Name
 	if title == "" {
-		title = first.Plugin
+		title = i18n.T("mods.title")
 	}
-	ui.Column().Style(s.Width(s.Fill), s.MinHeight(0), s.Grow(1)).Children(func() {
-		ui.Row().Style(
-			s.Width(s.Fill), s.MinHeight(58), s.Padding(12, 24), s.Gap(12), s.Align(s.Center),
-			s.BorderWidth(0, 0, 1, 0), s.BorderColor(func() s.Color { return app.Palette.Get().LineFaint }),
-		).Children(func() {
-			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
-				ui.Text(title).Style(
-					s.FontSize(sz.Display), s.FontWeight(s.Semibold), s.SingleLine(true),
-					s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
-				)
-			})
-		})
-		offlineBanner(app)
-		if errText := m.Err.Get(); errText != "" {
-			ui.Row().Style(s.Width(s.Fill), s.Padding(8, 24)).Children(func() {
-				kit.ErrorLine(app, errText)
-			})
-		}
-		ui.ScrollView().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
-			ui.Row().Style(s.Width(s.Fill), s.Align(s.Start), s.Justify(s.Center)).Children(func() {
-				ui.Column().Style(
-					s.Width(s.Fill), s.MaxWidth(860), s.Padding(18, 24, 40, 24), s.Gap(14),
-				).Children(func() {
-					for _, pane := range panes {
-						p := pane
-						if len(panes) > 1 {
-							titleText(app, p.Title)
-						}
-						ui.Column().Style(
-							s.Width(s.Fill), s.Padding(16), s.Gap(10), s.Radius(12),
-							s.Background(func() s.Color { return app.Palette.Get().Surface }),
-							s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
-						).Key("mod-pane:" + p.Plugin + "/" + p.ID).Children(func() {
-							renderNode(app, m, p, p.Tree)
-						})
+	kit.Page(app, kit.PageProps{Title: title, Body: func() {
+		ui.Column().Style(s.Width(s.Fill), s.Gap(12), s.Padding(0, 0, 24, 0)).Children(func() {
+			for _, p := range panes {
+				ui.Column().Style(s.Width(s.Fill), s.MinWidth(0), s.Gap(8)).Key("mod-pane:" + p.Plugin + "/" + p.ID).Children(func() {
+					if len(panes) > 1 {
+						ui.Text(p.Title).Style(
+							s.FontSize(kit.Type(app).Meta), s.FontWeight(s.Medium),
+							s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+						)
 					}
+					renderNode(app, m, p, p.Tree)
 				})
-			})
+			}
 		})
-	})
-	_ = reg
+	}})
 }
 
 func spaceOf(v int) float32 {
@@ -196,21 +168,18 @@ func renderNode(app *state.App, m *Model, pane shared.Pane, node shared.Node) {
 		} else {
 			el = ui.Column()
 		}
-		st := s.Of(
-			s.Gap(spaceOf(node.Gap)), s.Padding(spaceOf(node.Padding)), s.MinWidth(0),
-			s.Align(s.Start),
-		)
+		st := s.Of(s.Gap(spaceOf(node.Gap)), s.Padding(spaceOf(node.Padding)), s.MinWidth(0))
 		if node.Direction == "row" {
 			st = s.Of(st, s.Align(s.Center), s.Wrap(true))
 		}
-		if node.Border {
-			st = s.Of(st, s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }), s.Radius(10))
-		}
-		if node.Tint {
-			st = s.Of(st, s.Background(func() s.Color { return app.Palette.Get().Inset }))
+		switch {
+		case node.Border:
+			st = s.Of(st, panelAttr(app, spaceOf(node.Padding)))
+		case node.Tint:
+			st = s.Of(st, s.Radius(12), s.Background(func() s.Color { return app.Palette.Get().Inset }))
 		}
 		if node.Grow {
-			st = s.Of(st, s.Grow(1))
+			st = s.Of(st, s.Grow(1), s.Basis(0))
 		}
 		el.Style(st).Children(func() {
 			for _, child := range node.Children {
@@ -253,6 +222,7 @@ func renderNode(app *state.App, m *Model, pane shared.Pane, node shared.Node) {
 		} else {
 			el = button(app, id, label, kit.Neutral, nil, onClick)
 		}
+		el.Style(s.AlignSelf(s.Start))
 		bindControl(el, m, id)
 	case "input":
 		id := modControlID("input", pane, node.Key)

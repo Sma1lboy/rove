@@ -3,6 +3,7 @@ package mods
 import (
 	"encoding/json"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -19,63 +20,30 @@ import (
 )
 
 func widgetsDialogContent(app *state.App, m *Model) {
-	sz := kit.Type(app)
-	state := m.Widgets.Get()
+	st := m.Widgets.Get()
+	reading := m.Reading.Get()
 	kit.Title(app, func() string { return i18n.T("mods.widgetsDialog") })
-	if !state.Loaded && state.Err == "" {
-		kit.Note(app, i18n.T("mods.widgetsLoading"))
-		return
-	}
-	if state.Err != "" {
-		kit.ErrorLine(app, tf("mods.widgetsFailed", "error", state.Err))
-		ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center)).Children(func() {
-			button(app, "mods-widgets-retry", func() string { return i18n.T("mods.retry") }, kit.Neutral, nil, m.loadWidgets)
-		})
-		return
-	}
 	modID := m.WidgetsMod.Get()
-	rows := make([]shared.WidgetRow, 0, len(state.Rows))
-	for _, row := range state.Rows {
-		if modID == "" || row.Widget == modID || strings.HasPrefix(row.Widget, modID+".") {
+	var rows []shared.WidgetRow
+	for _, row := range st.Rows {
+		if modID == "" || strings.HasPrefix(row.Widget, modID+".") {
 			rows = append(rows, row)
 		}
 	}
-	if len(rows) == 0 {
+	switch {
+	case st.Err != "":
+		failedLine(app, "mods-widgets-retry", st.Err, m.loadWidgets)
+	case !st.Loaded:
+		kit.Note(app, i18n.T("mods.widgetsLoading"))
+	case len(rows) == 0:
 		kit.Note(app, i18n.T("mods.widgetsNone"))
-	} else {
-		ui.Column().Style(s.Width(s.Fill), s.MaxHeight(460), s.Gap(14)).Children(func() {
-			for _, row := range rows {
-				r := row
-				ui.Column().Style(s.Width(s.Fill), s.Gap(10)).Children(func() {
-					ui.Text(r.Title).Style(
-						s.FontSize(sz.Body), s.FontWeight(s.Semibold), s.Wrap(true),
-						s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
-					)
-					if r.Mod != "" && r.Mod != r.Title {
-						kit.Note(app, r.Mod)
-					}
-					if r.Home != nil || r.Lock != nil {
-						widgetPreview(app, r)
-					}
-					synced := i18n.T("mods.widgetsNever")
-					if r.At != nil {
-						synced = i18n.T("mods.widgetsSynced") + " · " + time.UnixMilli(*r.At).Format("15:04")
-						if r.ExpiresAt != nil && *r.ExpiresAt <= time.Now().UnixMilli() {
-							synced += " · " + i18n.T("mods.widgetsStale")
-						}
-					}
-					if r.Error != "" {
-						kit.ErrorLine(app, tf("mods.widgetsFailed", "error", r.Error))
-					}
-					ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center), s.Justify(s.SpaceBetween)).Children(func() {
-						kit.Note(app, synced)
-						widgetID := r.Widget
-						button(app, "mods-widget-refresh:"+widgetID, func() string { return i18n.T("mods.widgetsRefresh") }, kit.Neutral, nil, func() {
-							m.refreshWidget(widgetID)
-						})
-					})
-				})
-			}
+	default:
+		ui.ScrollView().Style(s.Width(s.Fill), s.MaxHeight(460)).Children(func() {
+			ui.Column().Style(s.Width(s.Fill), s.Gap(16)).Children(func() {
+				for _, row := range rows {
+					widgetGroup(app, m, row, reading == row.Widget)
+				}
+			})
 		})
 	}
 	kit.Note(app, i18n.T("mods.widgetsAddOnPhone"))
@@ -84,26 +52,76 @@ func widgetsDialogContent(app *state.App, m *Model) {
 	})
 }
 
-func widgetPreview(app *state.App, row shared.WidgetRow) {
-	if row.Home != nil {
-		layouts := row.Home.Layouts
-		layout := "medium"
-		if layouts[layout] == nil {
-			for _, key := range []string{"small", "large"} {
-				if layouts[key] != nil {
-					layout = key
-					break
-				}
+func widgetGroup(app *state.App, m *Model, r shared.WidgetRow, reading bool) {
+	ui.Column().Style(s.Width(s.Fill), s.Gap(10)).Children(func() {
+		nameText(app, r.Title)
+		if r.Mod != "" && r.Mod != r.Title {
+			kit.Note(app, r.Mod)
+		}
+		if r.Home != nil || r.Lock != nil {
+			widgetPreview(app, m, r)
+		}
+		read := i18n.T("mods.widgetsNever")
+		if r.At != nil {
+			read = time.UnixMilli(*r.At).Format("15:04")
+			if r.ExpiresAt != nil && *r.ExpiresAt <= time.Now().UnixMilli() {
+				read += " · " + i18n.T("mods.widgetsStale")
 			}
 		}
-		if layouts[layout] != nil {
-			renderWidgetFace(app, row.Home, layout, false)
-			return
+		ui.Row().Style(s.Width(s.Fill), s.Gap(12), s.Align(s.Center)).Children(func() {
+			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+				kit.Body(app, i18n.T("mods.widgetsSynced"))
+				kit.Note(app, read)
+				if r.Error != "" {
+					kit.ErrorLine(app, tf("mods.widgetsFailed", "error", r.Error))
+				}
+			})
+			label := "mods.widgetsRefresh"
+			if reading {
+				label = "mods.widgetsRefreshing"
+			}
+			button(app, "mods-widget-refresh:"+r.Widget, func() string { return i18n.T(label) }, kit.Neutral,
+				func() bool { return reading }, func() { m.refreshWidget(r.Widget) })
+		})
+	})
+}
+
+func widgetPreview(app *state.App, m *Model, row shared.WidgetRow) {
+	var sizes []string
+	for _, size := range []string{"medium", "small", "large"} {
+		if row.Home != nil && row.Home.Layouts[size] != nil {
+			sizes = append(sizes, size)
 		}
 	}
-	if row.Lock != nil && row.Lock.Layouts["lock"] != nil {
-		renderWidgetFace(app, row.Lock, "lock", true)
+	if row.Lock != nil {
+		sizes = append(sizes, "lock")
 	}
+	if len(sizes) == 0 {
+		return
+	}
+	size := m.WidgetSize.Get()
+	if !slices.Contains(sizes, size) {
+		size = sizes[0]
+	}
+	ui.Column().Style(s.Width(s.Fill), s.Gap(12), s.Align(s.Center)).Children(func() {
+		ui.Row().Style(
+			s.Width(s.Fill), s.MinHeight(192), s.Padding(16), s.Radius(12), s.Align(s.Center), s.Justify(s.Center),
+			s.Background(func() s.Color { return app.Palette.Get().Inset }),
+		).Children(func() {
+			if size == "lock" {
+				renderWidgetFace(app, row.Lock, "lock", true)
+				return
+			}
+			renderWidgetFace(app, row.Home, size, false)
+		})
+		if len(sizes) > 1 {
+			picks := make([]kit.Pick, len(sizes))
+			for i, v := range sizes {
+				picks[i] = kit.Pick{Value: v, Label: func() string { return i18n.T("mods.widgetsSize." + v) }}
+			}
+			kit.Segmented(app, "mods-widget-size:"+row.Widget, size, picks, m.WidgetSize.Set)
+		}
+	})
 }
 
 func renderWidgetFace(app *state.App, face *shared.WidgetFace, layout string, lock bool) {
@@ -123,7 +141,7 @@ func renderWidgetFace(app *state.App, face *shared.WidgetFace, layout string, lo
 		width = 320
 		height = 270
 	}
-	ui.Row().Style(s.Width(s.Fill), s.Justify(s.Center)).Children(func() {
+	ui.Row().Style(s.Justify(s.Center)).Children(func() {
 		ui.Column().Style(
 			s.Width(width), s.MinHeight(height), s.Padding(14), s.Radius(18),
 			s.Background(func() s.Color { return app.Palette.Get().Paper }),

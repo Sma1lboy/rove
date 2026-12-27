@@ -66,6 +66,9 @@ func (m *Model) loadBuiltins() {
 					v.Rows = rep.Mods
 				}
 			})
+			if err != nil {
+				return
+			}
 			next := make(map[string]bool, len(rep.Mods))
 			for _, mod := range rep.Mods {
 				next[mod.ID] = mod.Installed
