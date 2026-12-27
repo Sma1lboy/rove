@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
+import { DRAFTS } from "../src/editor/drafts/window-drafts.ts"
 import { TextDoc, moveDraft } from "../src/editor/text-doc.ts"
-import { DRAFTS } from "../src/editor/text-drafts.ts"
 import { setup, turn, until } from "./fixtures/text-doc.ts"
 
 const opened = async (open: ReturnType<typeof setup>["open"]) => {

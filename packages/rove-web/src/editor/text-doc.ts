@@ -6,8 +6,10 @@ import { requestErrorText } from "../lib/request-error.ts"
 import { currentComputer } from "../machines/computers.ts"
 import { createStore, useStore } from "../store.ts"
 import { dismissToastsAbout, toast } from "../ui.ts"
+import { tellMissed } from "./drafts/missed-words.tsx"
+import { DRAFTS } from "./drafts/window-drafts.ts"
 import { type Sent, isSent } from "./sent-text.ts"
-import { DRAFTS, type Drafts, type Held, type LoadNote } from "./text-drafts.ts"
+import type { Drafts, Held, LoadNote } from "./text-drafts.ts"
 
 export interface TextSource {
   readonly key: string
@@ -208,6 +210,7 @@ export class TextDoc {
       if (epoch !== this.epoch || got === "unchanged") return
       this.arrive(this.unmarked(got))
       if (note) this.onDraft?.(note)
+      if (s.phase !== "ready" && this.drafts.missed(this.slot).length > 0) this.onDraft?.("missed")
     } catch (err) {
       if (epoch === this.epoch && this.state.get().phase !== "ready")
         this.put({ phase: "failed", error: requestErrorText(err) })
@@ -284,7 +287,7 @@ export class TextDoc {
 
   private first(disk: DiskText | null): void {
     this.owed = null
-    const draft = this.drafts.take(this.slot)
+    const draft = this.drafts.take(this.slot, disk)
     if (draft?.encoding && disk?.readOnly === "encoding" && this.source.pick && !this.repicked) {
       this.repicked = true
       this.source.pick(draft.encoding)
@@ -315,15 +318,15 @@ export class TextDoc {
   private keepDraft(): void {
     const s = this.state.get()
     const slot = this.movedTo ?? this.slot
-    if (this.pending(s))
-      this.drafts.set(slot, {
-        text: s.text,
-        base: revOf(s.disk),
-        held: s.held,
-        sent: this.crossing(s),
-        encoding: s.disk?.encoding,
-        kept: s.conflict?.kept,
-      })
+    const draft = {
+      text: s.text,
+      base: revOf(s.disk),
+      held: s.held,
+      sent: this.crossing(s),
+      encoding: s.disk?.encoding,
+      kept: s.conflict?.kept,
+    }
+    if (this.pending(s)) this.drafts.set(slot, draft, s.conflict ? undefined : s.disk?.text)
     else if (this.movedTo === null) this.drafts.delete(slot)
   }
 
@@ -475,7 +478,10 @@ export function useTextDoc(source: TextSource, shown: boolean): { doc: TextDoc; 
         DRAFTS,
         () => toast(t("editor.left", { name: source.name }), "error", undefined, undefined, source.key),
         () => toast(t("editor.locked", { name: source.name })),
-        (note) => toast(t(DRAFT_NOTES[note], { name: source.name }), "error"),
+        (note) =>
+          note === "missed"
+            ? tellMissed(source.name, slotOf(source.key), DRAFTS)
+            : toast(t(DRAFT_NOTES[note], { name: source.name }), "error"),
       ),
     [source],
   )

@@ -6,8 +6,12 @@ export function keepOnLeaving(
   page: Pick<EventTarget, "addEventListener">,
   isHidden: () => boolean,
 ): void {
-  page.addEventListener("pageshow", () => claim())
+  page.addEventListener("pageshow", () => {
+    drafts.leaving(false)
+    claim()
+  })
   page.addEventListener("pagehide", () => {
+    drafts.leaving(true)
     drafts.flush(true)
     claim(true)
   })

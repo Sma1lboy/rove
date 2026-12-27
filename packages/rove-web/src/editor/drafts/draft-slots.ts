@@ -69,6 +69,16 @@ export function readSlot(storage: DraftStorage | null, slot: string): Stored | u
   }
 }
 
+export function isBroken(storage: DraftStorage | null, slot: string): boolean {
+  try {
+    return Boolean(storage?.getItem(slot)) && readSlot(storage, slot) === undefined
+  } catch {
+    return false
+  }
+}
+
+export const oldestFirst = (slots: readonly Slot[]) => [...slots].sort((a, b) => a.at - b.at).map(({ slot }) => slot)
+
 export const isDone = (storage: DraftStorage | null, slot: string, at: number): boolean =>
   at <= Number(storage?.getItem(DONE + slot)?.split(" ")[0] ?? -1)
 

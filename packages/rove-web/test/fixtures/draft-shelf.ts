@@ -1,6 +1,7 @@
 import type { DraftShelf, ShelfDraft, ShelfMark } from "../../src/editor/drafts/draft-shelf.ts"
 import { longDrafts } from "../../src/editor/drafts/long-drafts.ts"
-import { type DraftStorage, windowDrafts } from "../../src/editor/text-drafts.ts"
+import { windowDrafts } from "../../src/editor/drafts/window-drafts.ts"
+import type { DraftStorage } from "../../src/editor/text-drafts.ts"
 import { storage } from "./draft-storage.ts"
 
 export function memoryShelf() {

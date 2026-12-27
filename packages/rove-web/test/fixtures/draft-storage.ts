@@ -1,4 +1,5 @@
-import { type Draft, type DraftStorage, windowDrafts } from "../../src/editor/text-drafts.ts"
+import { windowDrafts } from "../../src/editor/drafts/window-drafts.ts"
+import type { Draft, DraftStorage } from "../../src/editor/text-drafts.ts"
 
 export function storage(room = Number.POSITIVE_INFINITY): DraftStorage {
   const items = new Map<string, string>()

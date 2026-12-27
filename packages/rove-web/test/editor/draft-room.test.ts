@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test"
-import { type Drafts, windowDrafts } from "../../src/editor/text-drafts.ts"
+import { windowDrafts } from "../../src/editor/drafts/window-drafts.ts"
+import type { Drafts } from "../../src/editor/text-drafts.ts"
 import { draft, storage, windows } from "../fixtures/draft-storage.ts"
 
 const KB = 1000

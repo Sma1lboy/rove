@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test"
+import { windowDrafts } from "../src/editor/drafts/window-drafts.ts"
 import { isSent } from "../src/editor/sent-text.ts"
-import { textDrafts, windowDrafts } from "../src/editor/text-drafts.ts"
+import { textDrafts } from "../src/editor/text-drafts.ts"
 import { draft, storage, windows } from "./fixtures/draft-storage.ts"
 
 test("with room for one text only, what was typed is kept rather than what was sent", () => {
