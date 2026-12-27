@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process"
 import { readFileSync } from "node:fs"
-import type { Browser, Page } from "@playwright/test"
+import type { Browser, BrowserContext, Page } from "@playwright/test"
 
 const ANSWER_MS = 3000
 const PAGE_PROCESS = /--type=renderer|WebKitWebProcess|WPEWebProcess/
@@ -38,11 +38,19 @@ function writesItsDump(pid: number): boolean {
 
 export const dumpingNow = (): number[] => (process.platform === "linux" ? pageProcesses().filter(writesItsDump) : [])
 
-async function dumpsWritten(ms = 60_000): Promise<void> {
-  if (process.platform !== "linux") return
-  const busy = () => dumpingNow().length > 0 || spawnSync("pgrep", ["-x", "systemd-coredum"]).status === 0
-  await Bun.sleep(250)
-  for (const end = Date.now() + ms; Date.now() < end && busy(); ) await Bun.sleep(250)
+function endPagesBeforeTheyCrash(browser: Browser, context: BrowserContext): void {
+  if (process.platform !== "linux" || browser.browserType().name() !== "webkit") return
+  const close = context.close.bind(context)
+  context.close = async (how) => {
+    if (browser.contexts().length === 1) {
+      for (const page of context.pages()) killedOnPurpose(page)
+      for (const pid of pageProcesses())
+        try {
+          process.kill(pid, "SIGKILL")
+        } catch {}
+    }
+    await close(how)
+  }
 }
 
 const crashed = (): string => `${BROWSER_CRASHED} (seen at ${new Date().toISOString()})`
@@ -78,8 +86,8 @@ export async function saidWhy(err: unknown, browser: Browser | null | undefined,
 export function tellCrashes<B extends Browser>(browser: B): B {
   const open = browser.newContext.bind(browser)
   browser.newContext = async (look) => {
-    if (!browser.contexts().length) await dumpsWritten()
     const context = await open(look)
+    endPagesBeforeTheyCrash(browser, context)
     context.on("page", (page) =>
       page.on("crash", () => {
         if (!onPurpose.has(page) && !page.isClosed()) console.log(`✗ a page on screen: ${crashed()}`)
