@@ -121,6 +121,9 @@ func (m *Model) openFile(s *session, p string) {
 			c.mode = modePreview
 		}
 	}
+	if mode, ok := m.modes[m.fileDraftKey(s, c)]; ok {
+		c.mode = mode
+	}
 	s.content = c
 	m.bump(s)
 	m.reloadContent(s, c, false)
