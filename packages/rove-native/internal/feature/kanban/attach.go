@@ -66,10 +66,8 @@ func (m *Model) AttachPaths(paths []string) {
 	if len(valid) == 0 {
 		return
 	}
-	createAt, issueAt := m.DrawerCreate.Peek(), m.DrawerIssue.Peek()
-	sameDrawer := func() bool {
-		return m.DrawerOpen.Peek() && m.DrawerCreate.Peek() == createAt && m.DrawerIssue.Peek() == issueAt
-	}
+	key, base := m.drawerKey, m.drawerBase
+	sameDrawer := func() bool { return m.DrawerOpen.Peek() && m.drawerKey == key }
 	m.Uploading.Update(func(n int) int { return n + len(valid) })
 	go func() {
 		type result struct {
@@ -91,15 +89,12 @@ func (m *Model) AttachPaths(paths []string) {
 				}
 				ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
 				defer cancel()
-				req := func(ctx context.Context, op string, args any, out any) error {
-					return m.do(ctx, op, args, out)
-				}
-				uploaded, _, err := attach.Put(ctx, req, "", name, attach.Mime(name, data), data)
+				uploaded, _, err := attach.Put(ctx, m.app.Client.Request, "", name, attach.Mime(name, data), data)
 				results[i] = result{path: uploaded, name: name, err: err}
 			}(i, path)
 		}
 		wg.Wait()
-		m.post(func() {
+		m.app.Post(func() {
 			m.Uploading.Update(func(n int) int { return n - len(valid) })
 			if sameDrawer() {
 				m.FormBody.Update(func(body string) string {
@@ -110,6 +105,14 @@ func (m *Model) AttachPaths(paths []string) {
 					}
 					return body
 				})
+			} else {
+				var paths []string
+				for _, res := range results {
+					if res.err == nil && res.path != "" {
+						paths = append(paths, res.path)
+					}
+				}
+				m.attachToDraft(key, base, paths)
 			}
 			for _, res := range results {
 				if res.err == nil {
@@ -130,19 +133,14 @@ func (m *Model) AttachBytes(name string, data []byte) {
 		kit.Toast(m.ctx, "error", fill("kanban.attachTooLarge", "name", name))
 		return
 	}
-	createAt, issueAt := m.DrawerCreate.Peek(), m.DrawerIssue.Peek()
-	sameDrawer := func() bool {
-		return m.DrawerOpen.Peek() && m.DrawerCreate.Peek() == createAt && m.DrawerIssue.Peek() == issueAt
-	}
+	key, base := m.drawerKey, m.drawerBase
+	sameDrawer := func() bool { return m.DrawerOpen.Peek() && m.drawerKey == key }
 	m.Uploading.Update(func(n int) int { return n + 1 })
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
 		defer cancel()
-		req := func(ctx context.Context, op string, args any, out any) error {
-			return m.do(ctx, op, args, out)
-		}
-		uploaded, _, err := attach.Put(ctx, req, "", name, attach.Mime(name, data), data)
-		m.post(func() {
+		uploaded, _, err := attach.Put(ctx, m.app.Client.Request, "", name, attach.Mime(name, data), data)
+		m.app.Post(func() {
 			m.Uploading.Update(func(n int) int { return n - 1 })
 			if err != nil {
 				kit.Toast(m.ctx, "error", kit.ErrorText(err))
@@ -150,6 +148,8 @@ func (m *Model) AttachBytes(name string, data []byte) {
 			}
 			if sameDrawer() {
 				m.FormBody.Update(func(body string) string { return appendPlaceholder(body, uploaded) })
+			} else {
+				m.attachToDraft(key, base, []string{uploaded})
 			}
 		})
 	}()

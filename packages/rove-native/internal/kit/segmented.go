@@ -16,12 +16,25 @@ type Pick struct {
 // Segmented is rove-web's segmented control. Call it inside a Dynamic that
 // reads whatever value comes from.
 func Segmented(app *state.App, key, value string, picks []Pick, onPick func(string)) ui.Element {
+	return segmented(app, key, value, picks, onPick, false)
+}
+
+// SegmentedFill is Segmented across the whole width, its segments equal.
+func SegmentedFill(app *state.App, key, value string, picks []Pick, onPick func(string)) ui.Element {
+	return segmented(app, key, value, picks, onPick, true)
+}
+
+func segmented(app *state.App, key, value string, picks []Pick, onPick func(string), fill bool) ui.Element {
 	sz := Type(app)
-	return ui.Row().Style(
+	row := ui.Row().Style(
 		s.Padding(3), s.Gap(2), s.Radius(12), s.BorderWidth(1), s.NoShrink(true),
 		s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
 		s.Background(func() s.Color { return app.Palette.Get().Inset }),
-	).Children(func() {
+	)
+	if fill {
+		row.Style(s.Width(s.Fill))
+	}
+	return row.Children(func() {
 		for _, pick := range picks {
 			on := pick.Value == value
 			hovered := ui.NewSignal(false)
@@ -37,7 +50,7 @@ func Segmented(app *state.App, key, value string, picks []Pick, onPick func(stri
 					raised = 0.45
 				}
 			}
-			ui.Box().Style(
+			box := ui.Box().Style(
 				s.Height(26), s.Padding(0, 12), s.Radius(8), s.Align(s.Center), s.Justify(s.Center),
 				s.Shadow(s.BoxShadow{Y: 1, Blur: 3, Color: s.RGBA(0, 0, 0, raised)}),
 				s.Cursor(s.CursorPointer),
@@ -49,7 +62,11 @@ func Segmented(app *state.App, key, value string, picks []Pick, onPick func(stri
 				}),
 			).Key(key + ":" + pick.Value).Role(ui.RoleButton).Label(pick.Label).Focusable().
 				OnHover(hovered.Set).
-				OnClick(choose).OnKey(activate(choose)).Children(func() {
+				OnClick(choose).OnKey(activate(choose))
+			if fill {
+				box.Style(s.Grow(1), s.Basis(0))
+			}
+			box.Children(func() {
 				ui.Text(pick.Label).Style(
 					s.FontSize(sz.Meta), s.FontWeight(s.Medium), s.SingleLine(true),
 					s.TextColor(func() s.Color {
