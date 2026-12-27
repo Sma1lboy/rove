@@ -83,6 +83,8 @@ type Task struct {
 	InboxBot         bool                 `json:"inboxBot"`
 	Routine          bool                 `json:"routine"`
 	Archived         bool                 `json:"archived"`
+	WorktreeRemoved  bool                 `json:"worktreeRemoved"`
+	NoWorktree       bool                 `json:"noWorktree"`
 	NoProject        bool                 `json:"noProject"`
 	Activity         *bridge.Activity     `json:"activity"`
 	RowStatus        *Status              `json:"rowStatus"`
@@ -132,7 +134,12 @@ func (t Task) Row() bridge.TaskRow {
 	if t.Engine != nil {
 		eng = &bridge.Engine{ID: t.Engine.ID, Name: t.Engine.Name, Protocol: t.Engine.Protocol}
 	}
+	var machine *bridge.TaskMachine
+	if t.Machine != nil {
+		machine = &bridge.TaskMachine{ID: t.Machine.ID, Label: t.Machine.Label, Stale: t.Machine.Stale}
+	}
 	return bridge.TaskRow{
+		WorktreeRemoved: t.WorktreeRemoved, NoWorktree: t.NoWorktree, Machine: machine,
 		ID: t.ID, Title: t.Title, Label: t.Label, Branch: t.Branch, Repo: t.Repo, RepoID: t.RepoID, Workspace: t.Workspace,
 		Kind: t.Kind, Status: t.Status, Group: t.Group, Rank: t.Rank, Order: t.Order,
 		Pinned: t.Pinned, InboxBot: t.InboxBot, Routine: t.Routine, Archived: t.Archived,
@@ -231,6 +238,7 @@ type Payload struct {
 	Attention     []Attention `json:"attention"`
 	Gates         []Gate      `json:"gates"`
 	Archived      []Task      `json:"archived"`
+	ArchivedKey   string      `json:"archivedKey"`
 	InboxChannels []Channel   `json:"inboxChannels"`
 }
 

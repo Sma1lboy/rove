@@ -249,6 +249,7 @@ var zh = map[string]string{
 	"settings.appearance.statusGlyph_dots":        "点阵",
 	"settings.appearance.statusGlyph_moon":        "点阵月亮",
 	"settings.appearance.sessionWave":             "新会话波纹",
+	"settings.appearance.chatSidebarNote":         "关闭时，对话按钮在终端和对话之间切换整个会话视图；打开时，对话在终端旁边单独一栏。",
 	"settings.appearance.themePreviewHint":        "悬停预览，点一下定下来。",
 	"settings.appearance.autoPickLabel":           "浅色 · {light} / 深色 · {dark}",
 
@@ -819,6 +820,7 @@ var en = map[string]string{
 	"settings.appearance.statusGlyph_dots":        "Dots",
 	"settings.appearance.statusGlyph_moon":        "Dotted moon",
 	"settings.appearance.sessionWave":             "New session wave",
+	"settings.appearance.chatSidebarNote":         "Off: the Chat button switches the session between its terminal and Chat. On: Chat opens beside the terminal.",
 	"settings.appearance.themePreviewHint":        "Hover to preview, click to keep.",
 	"settings.appearance.autoPickLabel":           "Light · {light} / Dark · {dark}",
 

@@ -144,6 +144,7 @@ type App struct {
 	Conn           *ui.Signal[Conn]
 	Tasks          *ui.Signal[[]bridge.TaskRow]
 	Payload        *ui.Signal[Payload]
+	archivedKey    string
 	Attention      *ui.Signal[[]Attention]
 	Gates          *ui.Signal[[]bridge.GateRow]
 	Tabs           *ui.Signal[map[string][]Tab]
@@ -160,6 +161,8 @@ type App struct {
 	ModFocus       *ui.Signal[string]
 	ModPanes       *ui.Signal[[]mods.Pane]
 	RightPanel     *ui.Signal[string]
+	ChatSidebar    *ui.Signal[bool]
+	ChatModes      *ui.Signal[[]string]
 	SidebarOpen    *ui.Signal[bool]
 	PaletteOpen    *ui.Signal[bool]
 	PaletteSurface *ui.Signal[string]
@@ -202,6 +205,7 @@ func New(cfg bridge.Config, localeOverride string, initialPage ...string) *App {
 	}
 	stateDir := strings.TrimSpace(os.Getenv("ROVE_NATIVE_STATE_DIR"))
 	saved := loadBootState(stateDir)
+	chatUI := loadChatUI()
 	a := &App{
 		Client:    bridge.NewClient(cfg),
 		BridgeURL: cfg.URL,
@@ -242,6 +246,8 @@ func New(cfg bridge.Config, localeOverride string, initialPage ...string) *App {
 		ModFocus:       ui.NewSignal(""),
 		ModPanes:       ui.NewSignalFunc([]mods.Pane(nil), nil),
 		RightPanel:     ui.NewSignal(""),
+		ChatSidebar:    ui.NewSignal(chatUI.ChatSidebar),
+		ChatModes:      ui.NewSignalFunc(chatUI.ChatModes, slices.Equal),
 		SidebarOpen:    ui.NewSignal(true),
 		PaletteOpen:    ui.NewSignal(false),
 		PaletteSurface: ui.NewSignal(""),
@@ -522,13 +528,7 @@ func (a *App) reportViewing(id string) {
 }
 
 func (a *App) SelectedTask() (bridge.TaskRow, bool) {
-	id := a.Selected.Get()
-	for _, t := range a.Tasks.Get() {
-		if t.ID == id {
-			return t, true
-		}
-	}
-	return bridge.TaskRow{}, false
+	return a.Row(a.Selected.Get())
 }
 
 func liveTask(rows []bridge.TaskRow, id string) bool {
@@ -548,6 +548,9 @@ func (a *App) reconcileTasks(prev, rows []bridge.TaskRow) {
 	sel := a.Selected.Peek()
 	wasLive := liveTask(prev, sel)
 	nowLive := liveTask(rows, sel)
+	if !nowLive {
+		_, nowLive = archivedRow(a.Payload.Peek().Archived, sel)
+	}
 	deleted := false
 	if sel != "" {
 		if nowLive {
@@ -720,6 +723,7 @@ func (a *App) applyPayload(payload Payload) {
 	for i := range payload.Tasks {
 		rows[i] = payload.Tasks[i].Row()
 	}
+	a.keepArchived(&payload)
 	prev := a.Tasks.Peek()
 	a.Tasks.Set(rows)
 	a.Payload.Set(payload)
