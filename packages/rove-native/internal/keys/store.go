@@ -85,6 +85,7 @@ type wireData struct {
 }
 
 type Store struct {
+	touched   bool
 	app       *state.App
 	snap      *ui.Signal[*Snapshot]
 	armed     *ui.Signal[bool]
@@ -234,6 +235,7 @@ func (s *Store) SetComposing(on bool) {
 }
 
 func (s *Store) SetSurface(surface Surface) {
+	s.touched = true
 	if s.surface.Peek() != surface {
 		s.surface.Set(surface)
 	}
@@ -475,3 +477,7 @@ func resolveSnapshot(data wireData, rev int) *Snapshot {
 		Warnings: append([]string{}, data.Warnings...),
 	}
 }
+
+// Touched reports that some surface has had focus, as rove-web's palette needs
+// before it ranks that surface's commands first.
+func (s *Store) Touched() bool { return s.touched }

@@ -60,6 +60,7 @@ export class Native {
     home: string
     socket: string
     size: { width: number; height: number }
+    chats: readonly string[]
     log: string
   }): Promise<Native> {
     let frame = { width: opts.size.width + Native.border.width, height: opts.size.height + Native.border.height }
@@ -83,6 +84,8 @@ export class Native {
     const data = join(opts.home, "Library", "Application Support", "rove-native")
     await mkdir(data, { recursive: true })
     await writeFile(join(data, "window-state.json"), JSON.stringify({ "rove-native-main": { x: 60, y: 60, ...frame } }))
+    const layout = join(opts.home, `layout-${Date.now()}.json`)
+    await writeFile(`${layout}.chat.json`, JSON.stringify({ chatModeTasks: opts.chats }))
     const proc = spawn(opts.bin, [], {
       env: {
         PATH: "/usr/bin:/bin",
@@ -92,7 +95,7 @@ export class Native {
         ROVE_NATIVE_URL: opts.url,
         ROVE_NATIVE_LOCALE: opts.locale,
         ROVE_NATIVE_NO_FOCUS: "1",
-        ROVE_NATIVE_UI_STATE: join(opts.home, `layout-${Date.now()}.json`),
+        ROVE_NATIVE_UI_STATE: layout,
         MYGO_AUTOMATION: opts.socket,
       },
       stdio: ["ignore", "pipe", "pipe"],

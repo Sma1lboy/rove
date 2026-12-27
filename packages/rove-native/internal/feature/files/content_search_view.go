@@ -219,7 +219,7 @@ func resultsList(app *state.App, m *Model, sess *session) {
 			default:
 				hintRow(app, func() string { return fmt.Sprintf(i18n.T("files.searchMore"), formatCount(r.count)) })
 			}
-		}).RowHeight(28).Overscan(8).
+		}).RowHeight(24).Overscan(8).
 			Label(func() string { return i18n.T("files.searchListLabel") })
 		sess.find.list.Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill))
 	})
@@ -245,7 +245,7 @@ func contentFileRow(app *state.App, m *Model, sess *session, r contentRow, focus
 	sz := kit.Type(app)
 	name, dir := splitPath(r.path)
 	hoverRow(app, func() bool { return isCursor(sess, r) }).
-		Style(s.Height(28), s.Gap(6), s.Padding(0, 7, 0, 0)).
+		Style(s.Height(24), s.Gap(6), s.Padding(0, 7, 0, 0)).
 		Key("searchfile:" + r.path).
 		Role(ui.RoleButton).
 		Label(r.path).
@@ -278,7 +278,7 @@ func contentFileRow(app *state.App, m *Model, sess *session, r contentRow, focus
 func contentHitRow(app *state.App, m *Model, sess *session, r contentRow, focus func()) {
 	sz := kit.Type(app)
 	hoverRow(app, func() bool { return isCursor(sess, r) }).
-		Style(s.Height(28), s.Gap(8), s.Padding(0, 7, 0, 20)).
+		Style(s.Height(24), s.Gap(8), s.Padding(0, 7, 0, 20)).
 		Key(fmt.Sprintf("searchhit:%s:%d", r.path, r.hit.Line)).
 		Role(ui.RoleButton).
 		Label(fmt.Sprintf("%s:%d", r.path, r.hit.Line)).

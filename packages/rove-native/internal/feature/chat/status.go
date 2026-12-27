@@ -29,7 +29,7 @@ func (m *Model) liveStatusVisible() bool {
 		// Compacting has its own row in the thread.
 		return lv.Live.Ask == nil && lv.Live.Working && !lv.Live.Compacting
 	}
-	return m.runningToolLine(s) != ""
+	return s.screen.view != nil && s.screen.view.Get().Working
 }
 
 func (m *Model) nowTime() time.Time {

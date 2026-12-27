@@ -110,6 +110,14 @@ func View(app *state.App, reg *feature.Registry) {
 			r.drag.Set(dragState{})
 		}
 	}, nil)
+	// The open session stays in view, however it was opened, boot included.
+	ui.WatchFunc(func() string {
+		key := "t:" + app.Selected.Get()
+		if stopIndex(items(), key) < 0 {
+			return ""
+		}
+		return key
+	}, func(key, _ string) { r.scrollTo(key) }, nil)
 	ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
 		ui.Box().Style(s.Height(4))
 		ui.Show(r.searching.Get, r.searchChip, func() {})
@@ -117,7 +125,7 @@ func View(app *state.App, reg *feature.Registry) {
 		ui.Show(func() bool { return app.Loaded.Get() && !r.searching.Get() && len(items()) == 0 }, func() {
 			ui.Text(func() string { return i18n.T("sessions.empty") }).Style(
 				s.FontSize(kit.Type(app).Meta),
-				s.Width(s.Fill), s.Padding(12, 8), s.SingleLine(true),
+				s.Width(s.Fill), s.Padding(12, 8, 12, 12), s.SingleLine(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 			)
 		}, func() {})

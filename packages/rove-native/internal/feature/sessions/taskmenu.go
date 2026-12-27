@@ -387,8 +387,7 @@ func taskMenu(app *state.App, reg *feature.Registry, a *actions, it Item) func(m
 		if task.Branch != "" {
 			tuck(entry("renameBranch", func() { renameBranch(app, task) }))
 		}
-		// ponytail: the web also hides Land once a merged PR has nothing newer; the Land preflight says so itself.
-		if ownsCode && task.Branch != "" {
+		if ownsCode && task.Branch != "" && !state.PRSettled(&task, app.Payload.Peek().Tasks) {
 			key := "menuLand"
 			if host != "" {
 				key = "publishButton"

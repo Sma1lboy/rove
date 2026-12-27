@@ -74,7 +74,9 @@ func welcomeView(app *state.App) {
 		ui.Column().Style(s.Width(s.Fill), s.Align(s.Center)).Children(func() {
 			ui.Column().Style(
 				s.Width(520), s.MaxWidth(s.Percent(100)),
-				s.PaddingTop(func() float32 { return 28 + min(max(size.Get().Height/2-336, 0), 192) }),
+				s.PaddingTop(func() float32 { // 8.5: rove-web's pt-2 and hairline above every session pane.
+					return 36.5 + min(max(size.Get().Height/2-336, 0), 192)
+				}),
 				s.PaddingBottom(28), s.PaddingLeft(20), s.PaddingRight(20),
 				s.Gap(16), s.Align(s.Center),
 			).Children(func() {

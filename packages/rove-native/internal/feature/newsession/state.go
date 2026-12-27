@@ -154,11 +154,12 @@ func newState(app *appstate.App) *session {
 		sets = maps.Clone(saved.EngineSets)
 	}
 	atts := slicesClone(saved.Attachments)
+	prepareEngines(saved.Engines)
 	st := &session{
 		app:            app,
 		request:        app.Client.Request,
 		post:           app.Post,
-		engines:        ui.NewSignalFunc([]engineRow(nil), equalEngines),
+		engines:        ui.NewSignalFunc(saved.Engines, equalEngines),
 		preferred:      ui.NewSignal(saved.PreferredEngine),
 		reposSaved:     ui.NewSignalFunc([]string(nil), equalStrings),
 		home:           ui.NewSignal(""),

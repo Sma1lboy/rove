@@ -51,7 +51,7 @@ func watchEngines(app *state.App) *ui.Signal[engineIcons] {
 }
 
 func engineBadge(app *state.App, icons engineIcons, engine *bridge.Engine, blank bool) ui.Element {
-	if blank || engine == nil || engine.ID == "" {
+	if blank || engine == nil || engine.ID == "" || len(icons) == 0 {
 		return ui.Box().Style(s.Width(16), s.Height(16), s.NoShrink(true))
 	}
 	return kit.EngineMark(app, icons[engine.ID], engine.Name, engine.ID, 16)

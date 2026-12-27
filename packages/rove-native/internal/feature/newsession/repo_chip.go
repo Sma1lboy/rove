@@ -52,7 +52,7 @@ func repoChip(app *state.App, ns *session) {
 		return i18n.T("newsession.repo")
 	}
 	var anchor ui.Element
-	anchor = chipButton(app, "newsession-repo-chip", label, title, active, func() { open.Set(!open.Peek()) }, func() {
+	anchor = chipButton(app, "newsession-repo-chip", label, title, active, menuToggle(open), func() {
 		icon("folder").Style(
 			s.Width(15), s.Height(15),
 			s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
