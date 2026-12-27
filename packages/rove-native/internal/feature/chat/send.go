@@ -16,6 +16,7 @@ import (
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
 	"rove-native/internal/kit"
+	"rove-native/internal/linkbadge"
 )
 
 type unsentSend struct {
@@ -88,7 +89,7 @@ func (m *Model) send(queued bool) {
 	if s == nil {
 		return
 	}
-	text := strings.TrimSpace(m.Draft.Peek())
+	text := strings.TrimSpace(linkbadge.Expand(m.Draft.Peek()))
 	prompt, attachments := m.promptFor(s, text)
 	if strings.TrimSpace(prompt) == "" {
 		return
