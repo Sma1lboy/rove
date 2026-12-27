@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 )
 
 const (
@@ -95,7 +96,7 @@ func (m *Model) ensureRefs(s *session) {
 	}, func(err error) {
 		s.refsBusy = false
 		if err != nil {
-			s.refsErr = errorText(err)
+			s.refsErr = kit.ErrorText(err)
 			if s.refs == nil {
 				s.refs = &diffRefsReply{}
 			}

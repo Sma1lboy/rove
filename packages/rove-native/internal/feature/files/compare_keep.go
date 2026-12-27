@@ -1,17 +1,14 @@
 package files
 
 import (
-	"context"
 	"errors"
 	"slices"
 	"strings"
 	"time"
 
-	"github.com/egoist/mygo/ui"
-
 	"rove-native/internal/archiveflow"
-	"rove-native/internal/bridge"
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -28,11 +25,10 @@ type comparePlan struct {
 }
 
 func compareErrorText(err error) string {
-	var ae *bridge.APIError
-	if (errors.As(err, &ae) && ae.Sent) || errors.Is(err, context.DeadlineExceeded) {
+	if kit.Uncertain(err) {
 		return i18n.Peek("files.compare.resultUnknown")
 	}
-	return errorText(err)
+	return kit.ErrorText(err)
 }
 
 func compareName(t state.Task) string {
@@ -59,9 +55,7 @@ func compareLeftNames(left []compareLeft) string {
 }
 
 func (m *Model) compareToast(kind, text string) {
-	if c := m.cmp; c.ctx != nil {
-		c.ctx.AddToast(ui.Toast{Type: kind, Title: text, Timeout: 5 * time.Second})
-	}
+	kit.Toast(m.cmp.ctx, kind, text, 5*time.Second)
 }
 
 func (m *Model) compareUnkeep(row state.Task) {
@@ -202,8 +196,7 @@ func (m *Model) compareArchiveRows(rows []state.Task, force map[string]bool) (le
 			count++
 			continue
 		}
-		var ae *bridge.APIError
-		if errors.As(err, &ae) && ae.Code == "TASK_BUSY" {
+		if kit.ErrorCode(err) == "TASK_BUSY" {
 			left = append(left, compareLeft{row: row, busy: true, reason: i18n.Peek("files.compare.leftBusy")})
 		} else {
 			left = append(left, compareLeft{row: row, reason: compareErrorText(err)})

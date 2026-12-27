@@ -10,6 +10,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -75,7 +76,7 @@ func notesTray(app *state.App, m *Model, sess *session) ui.Element {
 }
 
 func (m *Model) trayHeader(app *state.App, sess *session) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	hover := ui.NewSignal(false)
 	summary := func() string {
 		sess.rev.Get()
@@ -121,7 +122,7 @@ func (m *Model) trayHeader(app *state.App, sess *session) {
 			}
 			return unsent > 0
 		}, func() {
-			neutralButton(app, func() string {
+			kit.Button(app, kit.ButtonProps{Key: "notes-send", Label: func() string {
 				sess.rev.Get()
 				if sess.sending {
 					return i18n.T("files.sending")
@@ -133,13 +134,13 @@ func (m *Model) trayHeader(app *state.App, sess *session) {
 					}
 				}
 				return fmt.Sprintf(i18n.T("files.commentSend"), unsent)
-			}, "notes-send", func() { m.sendNotes(sess) }, false)
+			}, OnClick: func() { m.sendNotes(sess) }})
 		}, func() {})
 	})
 }
 
 func (m *Model) trayNotice(app *state.App, sess *session) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	ui.Show(func() bool { sess.rev.Get(); return sess.notice != "" }, func() {
 		ui.Text(func() string {
 			sess.rev.Get()
@@ -159,7 +160,7 @@ func (m *Model) trayNotice(app *state.App, sess *session) {
 }
 
 func (m *Model) trayRows(app *state.App, sess *session) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	drafts := m.draftsFor(sess.id)
 	var unsent, sent []diffComment
 	for _, n := range sess.notes {
@@ -196,24 +197,7 @@ func (m *Model) trayRows(app *state.App, sess *session) {
 				ui.Text(i18n.Peek("files.sentTitle")).Style(
 					s.FontSize(sz.Meta), s.Grow(1), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 				)
-				hover := ui.NewSignal(false)
-				ui.ButtonBase().
-					Key("notes-clear-sent").
-					Role(ui.RoleButton).
-					Label(func() string { return i18n.T("files.clearSent") }).
-					OnHover(hover.Set).
-					OnClick(func() { m.clearSent(sess) }).
-					Style(s.Height(22), s.Padding(0, 6), s.Radius(6), s.Cursor(s.CursorPointer)).
-					Children(func() {
-						ui.Text(func() string { return i18n.T("files.clearSent") }).Style(
-							s.FontSize(sz.Meta), s.SingleLine(true),
-							s.TextColor(func() s.Color {
-								p := app.Palette.Get()
-								return p.Accent.Mix(p.Ink, 0.15)
-							}),
-							s.Underline(func() bool { return hover.Get() }),
-						)
-					})
+				kit.Link(app, "notes-clear-sent", func() string { return i18n.T("files.clearSent") }, func() { m.clearSent(sess) })
 			})
 			for _, n := range sent {
 				note := n
@@ -233,7 +217,7 @@ func (m *Model) trayRows(app *state.App, sess *session) {
 }
 
 func (m *Model) trayRow(app *state.App, sess *session, label, body, chip, chipTone, chipHint, showKey string, onShow, onEdit func(), dropKey string, onDrop func()) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	ui.Column().Style(s.Width(s.Fill), s.Padding(2, 12), s.Gap(1)).Children(func() {
 		ui.Row().Style(s.Width(s.Fill), s.MinHeight(24), s.Align(s.Center), s.Gap(4)).Children(func() {
 			hover := ui.NewSignal(false)
@@ -282,11 +266,9 @@ func (m *Model) trayRow(app *state.App, sess *session, label, body, chip, chipTo
 				}
 			}
 			if onEdit != nil {
-				m.miniIconButton(app, "pencil", "files.edit", "note-tray-edit:"+showKey, onEdit,
-					func() string { return fmt.Sprintf(i18n.Peek("files.noteEdit"), label) })
+				kit.IconButton(app, kit.IconButtonProps{Key: "note-tray-edit:" + showKey, SVG: fileSVG("pencil"), Size: 22, IconSize: 14, Label: func() string { return fmt.Sprintf(i18n.Peek("files.noteEdit"), label) }, OnClick: onEdit})
 			}
-			m.miniIconButton(app, "trash", "files.drop", dropKey, onDrop,
-				func() string { return fmt.Sprintf(i18n.Peek("files.noteDrop"), label) })
+			kit.IconButton(app, kit.IconButtonProps{Key: dropKey, SVG: fileSVG("trash"), Size: 22, IconSize: 14, Label: func() string { return fmt.Sprintf(i18n.Peek("files.noteDrop"), label) }, OnClick: onDrop})
 		})
 		if body != "" {
 			ui.Text(body).Style(

@@ -13,6 +13,7 @@ import (
 
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -130,7 +131,7 @@ func (m *Model) quickAsk(sess *session) {
 		}
 		q.waiting = false
 		if err != nil {
-			q.err, q.hits = errorText(err), nil
+			q.err, q.hits = kit.ErrorText(err), nil
 		}
 		return true
 	}
@@ -373,7 +374,7 @@ func (m *Model) quickKey(sess *session, k ui.TextKey) bool {
 
 func quickDialog(app *state.App, m *Model, sess *session) {
 	q := quickOf(sess)
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	size := ui.Current().Size()
 	title := func() string {
 		sess.rev.Get()
@@ -389,9 +390,7 @@ func quickDialog(app *state.App, m *Model, sess *session) {
 			s.Background(s.RGBA(0, 0, 0, 0.4)),
 		)
 		panel.Label(title).Style(
-			s.Width(620), s.MaxWidth(s.Percent(100)), s.Padding(16), s.Gap(8), s.Radius(12),
-			s.Background(func() s.Color { return app.Palette.Get().Sidebar }),
-			s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
+			kit.Panel(app, 620), s.MaxWidth(s.Percent(100)), s.Padding(16), s.Gap(8),
 			s.Shadow(s.BoxShadow{Y: 12, Blur: 40, Color: s.RGBA(0, 0, 0, 0.25)}),
 		)
 		ui.Watch(q.query.Get, func(_, _ string) { m.quickAsk(sess) })
@@ -448,7 +447,7 @@ func quickDialog(app *state.App, m *Model, sess *session) {
 
 func quickRowView(app *state.App, m *Model, sess *session, r quickRow) {
 	q := quickOf(sess)
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	name, dir := r.path, ""
 	if r.kind == "file" {
 		name, dir = splitPath(r.path)

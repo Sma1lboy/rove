@@ -1,16 +1,14 @@
 package files
 
 import (
-	"errors"
 	"fmt"
+	"rove-native/internal/kit"
 	"rove-native/internal/theme"
 	"strings"
 
 	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
-
-	"rove-native/internal/bridge"
 )
 
 // docView is the whole-tree changes document: one patch requested with
@@ -180,28 +178,25 @@ func (m *Model) finishDoc(s *session, seq int, key, base string, pd previewReply
 		s.turnShown = pd.Turn
 	}
 	if err != nil {
-		var ae *bridge.APIError
-		if errors.As(err, &ae) {
-			switch ae.Code {
-			case "NO_CHECKPOINT":
-				d.kind, d.text, d.errMsg = "turnNone", "", ""
-				d.blocks, d.byPath, d.hash = nil, nil, ""
-				m.pruneStates(s)
-				m.resetSearch(s)
+		switch kit.ErrorCode(err) {
+		case "NO_CHECKPOINT":
+			d.kind, d.text, d.errMsg = "turnNone", "", ""
+			d.blocks, d.byPath, d.hash = nil, nil, ""
+			m.pruneStates(s)
+			m.resetSearch(s)
+			m.bump(s)
+			return
+		case "BAD_REF":
+			if base != "" {
+				s.pickedBase = ""
+				m.persist(s)
+				kit.Toast(m.ctx, "", kit.ErrorText(err))
 				m.bump(s)
+				m.requestDoc(s, true)
 				return
-			case "BAD_REF":
-				if base != "" {
-					s.pickedBase = ""
-					m.persist(s)
-					m.toast(ae.Message)
-					m.bump(s)
-					m.requestDoc(s, true)
-					return
-				}
 			}
 		}
-		d.kind, d.errMsg = "error", errorText(err)
+		d.kind, d.errMsg = "error", kit.ErrorText(err)
 		d.blocks, d.byPath, d.hash = nil, nil, ""
 		d.added, d.removed, d.listed = 0, 0, 0
 		m.pruneStates(s)

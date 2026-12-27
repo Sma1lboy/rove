@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 )
 
 type checkLog struct {
@@ -47,14 +48,14 @@ func (m *Model) loadChecks(s *session, fresh bool) {
 		if had && (err != nil || reply.Outcome == "unavailable") {
 			why := reply.Detail
 			if err != nil {
-				why = errorText(err)
+				why = kit.ErrorText(err)
 			}
-			m.toast(fmt.Sprintf(i18n.Peek("files.checksUnavailable"), why))
+			kit.Toast(m.ctx, "", fmt.Sprintf(i18n.Peek("files.checksUnavailable"), why))
 			m.bump(s)
 			return
 		}
 		if err != nil {
-			s.checksErr = errorText(err)
+			s.checksErr = kit.ErrorText(err)
 			m.bump(s)
 			return
 		}
@@ -107,7 +108,7 @@ func (m *Model) toggleCheckLog(s *session, ck prCheck) {
 		entry.loading = false
 		switch {
 		case err != nil:
-			entry.msg = fmt.Sprintf(i18n.Peek("files.checksLogUnavailable"), errorText(err))
+			entry.msg = fmt.Sprintf(i18n.Peek("files.checksLogUnavailable"), kit.ErrorText(err))
 		case reply.Outcome == "ok":
 			entry.tail = reply.Tail
 		case reply.Outcome == "unavailable":

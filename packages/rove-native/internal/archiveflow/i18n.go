@@ -3,7 +3,6 @@ package archiveflow
 import "rove-native/internal/i18n"
 
 var zh = map[string]string{
-	"archive.cancel":            "取消",
 	"archive.confirm":           "归档",
 	"archive.undo":              "撤销",
 	"archive.unknown":           "连接中断，结果未知，请先确认再重试",
@@ -44,7 +43,6 @@ var zh = map[string]string{
 }
 
 var en = map[string]string{
-	"archive.cancel":            "Cancel",
 	"archive.confirm":           "Archive",
 	"archive.undo":              "Undo",
 	"archive.unknown":           "Connection lost, so the result is unknown. Check it before trying again.",

@@ -3,6 +3,7 @@ package files
 import (
 	"fmt"
 	"math"
+	"rove-native/internal/kit"
 	"rove-native/internal/theme"
 	"strings"
 
@@ -19,34 +20,10 @@ import (
 // engine's prompt.
 func (m *Model) renderLineActions(bar ui.Element, sess *session, path string, _ editor.DiffLineAction) {
 	app := m.app
-	sz := typeScale(app)
 	action := func(key, labelKey, tipKey string, fn func()) {
-		hover := ui.NewSignal(false)
-		ui.ButtonBase().
-			Key(key).
-			Role(ui.RoleButton).
-			Label(func() string { return i18n.T(labelKey) }).
-			Tooltip(func() string { return i18n.T(tipKey) }).
-			OnHover(hover.Set).
-			OnClick(fn).
-			Style(
-				s.Height(18), s.Padding(0, 6), s.Radius(5), s.NoShrink(true),
-				s.FontSize(sz.Meta), s.FontWeight(s.Medium), s.LineHeight(1.2),
-				s.Cursor(s.CursorPointer),
-				s.Background(func() s.Color {
-					if hover.Get() {
-						return app.Palette.Get().Surface
-					}
-					return app.Palette.Get().Inset
-				}),
-				s.BorderWidth(1),
-				s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
-				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
-			).
-			Children(func() {
-				ui.Text(func() string { return i18n.T(labelKey) }).
-					Style(s.FontSize(sz.Meta), s.FontWeight(s.Medium), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Ink }))
-			})
+		kit.Button(app, kit.ButtonProps{Key: key, Height: 18, OnClick: fn,
+			Label:   func() string { return i18n.T(labelKey) },
+			Tooltip: func() string { return i18n.T(tipKey) }})
 	}
 	bar.Style(
 		s.Position(s.Absolute), s.Right(10), s.Top(0), s.Bottom(0),
@@ -87,7 +64,7 @@ func (m *Model) renderAnnotation(sess *session, a editor.DiffAnnotation) {
 }
 
 func (m *Model) adriftView(app *state.App, sess *session, path string) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	ui.Column().Style(s.Width(s.Fill), s.Padding(4, 8), s.Gap(6)).Children(func() {
 		for _, item := range m.adrift(sess, path) {
 			item := item
@@ -132,7 +109,7 @@ func (m *Model) noteByID(sess *session, id string) *diffComment {
 }
 
 func (m *Model) noteCardView(app *state.App, sess *session, id string) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	find := func() *diffComment {
 		sess.rev.Get()
 		return m.noteByID(sess, id)
@@ -164,27 +141,27 @@ func (m *Model) noteCardView(app *state.App, sess *session, id string) {
 						s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 					)
 				}, func() {
-					m.miniIconButton(app, "pencil", "files.edit", "note-edit:"+id, func() {
-						if n := find(); n != nil {
-							m.editNote(sess, *n)
-						}
-					}, func() string {
+					kit.IconButton(app, kit.IconButtonProps{Key: "note-edit:" + id, SVG: fileSVG("pencil"), Size: 22, IconSize: 14, Label: func() string {
 						if n := find(); n != nil {
 							return fmt.Sprintf(i18n.T("files.noteEdit"), noteLocation(*n))
 						}
 						return ""
-					})
+					}, OnClick: func() {
+						if n := find(); n != nil {
+							m.editNote(sess, *n)
+						}
+					}})
 				})
-				m.miniIconButton(app, "trash", "files.drop", "note-drop:"+id, func() {
-					if n := find(); n != nil {
-						m.dropNote(sess, *n)
-					}
-				}, func() string {
+				kit.IconButton(app, kit.IconButtonProps{Key: "note-drop:" + id, SVG: fileSVG("trash"), Size: 22, IconSize: 14, Label: func() string {
 					if n := find(); n != nil {
 						return fmt.Sprintf(i18n.T("files.noteDrop"), noteLocation(*n))
 					}
 					return ""
-				})
+				}, OnClick: func() {
+					if n := find(); n != nil {
+						m.dropNote(sess, *n)
+					}
+				}})
 			})
 			ui.Text(func() string {
 				if n := find(); n != nil {
@@ -199,42 +176,8 @@ func (m *Model) noteCardView(app *state.App, sess *session, id string) {
 	}, func() {})
 }
 
-// miniIconButton is a 22px icon action for note cards and tray rows.
-func (m *Model) miniIconButton(app *state.App, iconName, labelKey, key string, onclick func(), label func() string) ui.Element {
-	hover := ui.NewSignal(false)
-	btn := ui.ButtonBase().
-		Key(key).
-		Role(ui.RoleButton).
-		Label(label).
-		Tooltip(func() string { return i18n.T(labelKey) }).
-		OnHover(hover.Set).
-		OnClick(onclick).
-		Style(
-			s.Width(22), s.Height(22), s.Radius(6), s.NoShrink(true),
-			s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
-			s.Background(func() s.Color {
-				if hover.Get() {
-					return app.Palette.Get().Hover
-				}
-				return s.Transparent
-			}),
-		)
-	btn.Children(func() {
-		fileIcon(iconName).Style(
-			s.Width(14), s.Height(14),
-			s.TextColor(func() s.Color {
-				if hover.Get() {
-					return app.Palette.Get().Ink
-				}
-				return app.Palette.Get().Subtle
-			}),
-		)
-	})
-	return btn
-}
-
 func (m *Model) composerView(app *state.App, sess *session, id string) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	d := m.findDraft(sess, id)
 	if d == nil {
 		return
@@ -316,7 +259,6 @@ func (m *Model) composerView(app *state.App, sess *session, id string) {
 			}).Style(s.FontSize(sz.Meta), s.Wrap(true), s.TextColor(func() s.Color { return errorInk(app) }))
 		}, func() {})
 		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(12)).Children(func() {
-			hover := ui.NewSignal(false)
 			ready := func() bool {
 				sess.rev.Get()
 				cur := m.findDraft(sess, id)
@@ -339,57 +281,16 @@ func (m *Model) composerView(app *state.App, sess *session, id string) {
 				}
 				return i18n.T("files.noteAdd")
 			}
-			ui.ButtonBase().
-				Key("note-submit:"+id).
-				Role(ui.RoleButton).
-				Label(submitLabel).
-				Disabled(func() bool { return !ready() }).
-				OnHover(hover.Set).
-				OnClick(func() {
+			kit.Button(app, kit.ButtonProps{Key: "note-submit:" + id, Label: submitLabel, Height: 26,
+				Disabled: func() bool { return !ready() },
+				OnClick: func() {
 					if readyNow() {
 						m.submitDraft(sess, id)
 					}
-				}).
-				Style(
-					s.Height(26), s.Padding(3, 12), s.Radius(8), s.NoShrink(true),
-					s.FontSize(sz.Meta), s.FontWeight(s.Medium), s.LineHeight(1.2),
-					s.Background(func() s.Color {
-						if !ready() {
-							return app.Palette.Get().Inset
-						}
-						if hover.Get() {
-							return app.Palette.Get().Surface
-						}
-						return app.Palette.Get().Inset
-					}),
-					s.BorderWidth(1),
-					s.BorderColor(func() s.Color {
-						if hover.Get() && ready() {
-							return app.Palette.Get().LineActive
-						}
-						return app.Palette.Get().Line
-					}),
-					s.Cursor(s.CursorPointer),
-				).
-				Children(func() {
-					ui.Text(submitLabel).Style(
-						s.FontSize(sz.Meta), s.FontWeight(s.Medium), s.SingleLine(true),
-						s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
-					)
-				})
-			ui.ButtonBase().
-				Key("note-cancel:"+id).
-				Role(ui.RoleButton).
-				Label(func() string { return i18n.T("files.noteCancel") }).
-				Disabled(saving).
-				OnClick(func() { m.discardDraft(sess, id) }).
-				Style(s.Height(26), s.Padding(3, 8), s.Radius(8), s.NoShrink(true), s.Cursor(s.CursorPointer)).
-				Children(func() {
-					ui.Text(func() string { return i18n.T("files.noteCancel") }).Style(
-						s.FontSize(sz.Meta), s.SingleLine(true),
-						s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
-					)
-				})
+				}})
+			kit.Button(app, kit.ButtonProps{Key: "note-cancel:" + id, Height: 26, Disabled: saving,
+				Label:   func() string { return i18n.T("files.noteCancel") },
+				OnClick: func() { m.discardDraft(sess, id) }})
 		})
 	})
 }

@@ -2,7 +2,6 @@ package files
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -12,8 +11,8 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 
-	"rove-native/internal/bridge"
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 )
 
 const (
@@ -235,11 +234,10 @@ func (m *Model) finishSave(s *session, c *fileContent, r saveResult) {
 	}
 	switch {
 	case r.err != nil:
-		var ae *bridge.APIError
-		refused := errors.As(r.err, &ae) && ae.Code == "NOT_IN_ENCODING"
-		c.saveErr = errorText(r.err)
+		refused := kit.ErrorCode(r.err) == "NOT_IN_ENCODING"
+		c.saveErr = kit.ErrorText(r.err)
 		if refused {
-			_, chars, _ := strings.Cut(ae.Message, " has no ")
+			_, chars, _ := strings.Cut(c.saveErr, " has no ")
 			c.saveErr = fmt.Sprintf(i18n.Peek("files.notInEncoding"), encodingName(orUTF8(c.encoding)), chars)
 		}
 		if newer == nil {

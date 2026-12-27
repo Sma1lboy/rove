@@ -13,6 +13,7 @@ import (
 
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -64,7 +65,7 @@ func (m *Model) runFileOp(sess *session, op, p, done string) {
 		return m.do(op, map[string]any{"taskId": id, "path": p}, &out)
 	}, func(err error) {
 		if err != nil {
-			sess.fileNotice, sess.fileNoticeErr = errorText(err), true
+			sess.fileNotice, sess.fileNoticeErr = kit.ErrorText(err), true
 		} else {
 			sess.fileNotice, sess.fileNoticeErr = done, false
 		}

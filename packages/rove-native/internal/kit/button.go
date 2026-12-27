@@ -134,6 +134,8 @@ type ButtonProps struct {
 	Key      string
 	Label    func() string
 	Tone     Tone
+	ToneFunc func() Tone // a tone that changes; wins over Tone
+	Tooltip  func() string
 	Icon     string  // before the label
 	Height   float32 // 28 when zero
 	Disabled func() bool
@@ -145,9 +147,15 @@ func Button(app *state.App, p ButtonProps) ui.Element {
 	if p.Height == 0 {
 		p.Height = 28
 	}
+	tone := func() Tone {
+		if p.ToneFunc != nil {
+			return p.ToneFunc()
+		}
+		return p.Tone
+	}
 	ink := func() s.Color {
 		pal := app.Palette.Get()
-		switch p.Tone {
+		switch tone() {
 		case Neutral:
 			return pal.Ink
 		case DangerQuiet:
@@ -170,14 +178,15 @@ func Button(app *state.App, p ButtonProps) ui.Element {
 		s.Background(func() s.Color {
 			pal := app.Palette.Get()
 			hot := hovered.Get() && !off()
+			t := tone()
 			switch {
-			case p.Tone == Primary && hot:
+			case t == Primary && hot:
 				return pal.Accent.Mix(pal.Ink, 0.12)
-			case p.Tone == Primary:
+			case t == Primary:
 				return pal.Accent
-			case p.Tone == Danger && hot:
+			case t == Danger && hot:
 				return pal.Error.Mix(pal.Ink, 0.12)
-			case p.Tone == Danger:
+			case t == Danger:
 				return pal.Error
 			case hot:
 				return pal.Hover
@@ -185,7 +194,7 @@ func Button(app *state.App, p ButtonProps) ui.Element {
 			return pal.Inset
 		}),
 		s.BorderColor(func() s.Color {
-			if p.Tone == Neutral || p.Tone == DangerQuiet {
+			if t := tone(); t == Neutral || t == DangerQuiet {
 				return app.Palette.Get().Line
 			}
 			return s.Transparent
@@ -207,6 +216,9 @@ func Button(app *state.App, p ButtonProps) ui.Element {
 		})
 	if p.Disabled != nil {
 		el.Disabled(p.Disabled)
+	}
+	if p.Tooltip != nil {
+		el.Tooltip(p.Tooltip)
 	}
 	el.Children(func() {
 		if p.Icon != "" {

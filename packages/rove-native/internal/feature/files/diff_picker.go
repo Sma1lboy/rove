@@ -9,12 +9,13 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
 
 func scopeMenu(app *state.App, m *Model, sess *session) ui.Element {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	anchor := ui.ButtonBase().
 		Key("changes-scope").
 		Role(ui.RoleButton).
@@ -60,7 +61,7 @@ func menuItemStyle(app *state.App, hover *ui.Signal[bool]) []s.Attr {
 }
 
 func scopePanel(app *state.App, m *Model, sess *session) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	scopes := scopeChoices(sess)
 	cur := sess.scope.Peek()
 	turn := cur == scopeTurn
@@ -145,7 +146,7 @@ func (m *Model) refItems(sess *session) []refItem {
 }
 
 func refPanel(app *state.App, m *Model, sess *session) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	turn := sess.menuPanel.Peek() == panelTurn
 	placeholder, first := "files.basePlaceholder", -1
 	if turn {
@@ -217,7 +218,7 @@ func refPanel(app *state.App, m *Model, sess *session) {
 }
 
 func refList(app *state.App, items []refItem, sel int) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	ui.ScrollView().Style(s.Width(s.Fill), s.MaxHeight(264)).Children(func() {
 		ui.Column().Style(s.Width(s.Fill), s.Gap(1)).Children(func() {
 			for i, c := range items {

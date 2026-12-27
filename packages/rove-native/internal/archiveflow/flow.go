@@ -1,8 +1,6 @@
 package archiveflow
 
 import (
-	"context"
-	"errors"
 	"slices"
 	"strconv"
 	"strings"
@@ -10,8 +8,8 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
-	"rove-native/internal/bridge"
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -26,17 +24,6 @@ type gone struct {
 }
 
 type opts struct{ force, promote bool }
-
-func request(app *state.App, op string, args, out any) error {
-	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
-	defer cancel()
-	return app.Client.Request(ctx, op, args, out)
-}
-
-func busyError(err error) bool {
-	var api *bridge.APIError
-	return errors.As(err, &api) && api.Code == "TASK_BUSY"
-}
 
 func find(app *state.App, id string) (state.Task, bool) {
 	p := app.Payload.Peek()
@@ -57,7 +44,7 @@ func preflight(app *state.App, ids []string, unread []state.Task) []preflightRow
 	var res struct {
 		Tasks []preflightRow `json:"tasks"`
 	}
-	if request(app, "task.archivePreflight", map[string]any{"taskIds": ids}, &res) != nil {
+	if kit.Call(app, time.Minute, "task.archivePreflight", map[string]any{"taskIds": ids}, &res) != nil {
 		res.Tasks = nil
 	}
 	for _, t := range unread {
@@ -69,7 +56,7 @@ func preflight(app *state.App, ids []string, unread []state.Task) []preflightRow
 }
 
 func offerUndo(app *state.App, text string, done []gone, open string) {
-	Toast(ui.Toast{
+	ui.Current().AddToast(ui.Toast{
 		ID: "archived-" + done[0].id, Title: text, Timeout: 8 * time.Second,
 		Action:   i18n.Peek("archive.undo"),
 		OnAction: func() { undo(app, done, open) },
@@ -87,13 +74,13 @@ func undo(app *state.App, done []gone, open string) {
 			if len(g.adopt) > 0 {
 				args["adopt"] = g.adopt
 			}
-			if err := request(app, "task.archive", args, nil); err != nil {
+			if err := kit.Call(app, time.Minute, "task.archive", args, nil); err != nil {
 				failed = append(failed, ErrorText(err))
 			}
 		}
 		app.Post(func() {
 			if len(failed) > 0 {
-				toastError(fill("archive.restoreFailed", "error", strings.Join(failed, "\n")))
+				kit.Toast(ui.Current(), "error", fill("archive.restoreFailed", "error", strings.Join(failed, "\n")))
 			}
 			if slices.ContainsFunc(done, func(g gone) bool { return g.id == open || slices.Contains(g.only, open) }) && open != "" {
 				app.Select(open)
@@ -113,7 +100,7 @@ func Restore(app *state.App, ids ...string) {
 	go func() {
 		var restored, failed []string
 		for i, id := range ids {
-			if err := request(app, "task.archive", map[string]any{"taskId": id, "archived": false}, nil); err != nil {
+			if err := kit.Call(app, time.Minute, "task.archive", map[string]any{"taskId": id, "archived": false}, nil); err != nil {
 				failed = append(failed, titles[i]+": "+ErrorText(err))
 			} else {
 				restored = append(restored, titles[i])
@@ -121,10 +108,10 @@ func Restore(app *state.App, ids ...string) {
 		}
 		app.Post(func() {
 			if len(restored) > 0 {
-				Toast(ui.Toast{ID: "restored", Title: fill("archive.restored", "title", strings.Join(restored, ", "))})
+				kit.Toast(ui.Current(), "", fill("archive.restored", "title", strings.Join(restored, ", ")))
 			}
 			if len(failed) > 0 {
-				toastError(fill("archive.restoreFailed", "error", strings.Join(failed, "\n")))
+				kit.Toast(ui.Current(), "error", fill("archive.restoreFailed", "error", strings.Join(failed, "\n")))
 			}
 			app.RefreshTasks()
 		})
@@ -145,13 +132,13 @@ func (f session) run(o opts) (func(), error) {
 		args["promote"] = true
 	}
 	var res reply
-	if err := request(f.app, "task.archive", args, &res); err != nil {
+	if err := kit.Call(f.app, time.Minute, "task.archive", args, &res); err != nil {
 		return nil, err
 	}
 	return func() {
 		text := fill("archive.done", "title", f.title)
 		if o.promote && res.Promoted == nil {
-			Toast(ui.Toast{ID: "archived-" + f.id, Title: text})
+			kit.Toast(ui.Current(), "", text)
 			return
 		}
 		offerUndo(f.app, text, []gone{{id: f.id, only: res.Changed, adopt: res.Promoted}}, f.open)
@@ -169,7 +156,7 @@ func (f session) spec(spec Spec, pick func(secondary bool) opts) Spec {
 	spec.ErrText = func(err error) string { return fill("archive.failed", "error", ErrorText(err)) }
 	if spec.Escalate == nil {
 		spec.Escalate = func(err error, secondary bool) *Spec {
-			if !busyError(err) {
+			if kit.ErrorCode(err) != "TASK_BUSY" {
 				return nil
 			}
 			o := pick(secondary)
@@ -198,12 +185,12 @@ func (f session) attempt() {
 			switch {
 			case err == nil:
 				done()
-			case busyError(err):
+			case kit.ErrorCode(err) == "TASK_BUSY":
 				Confirm(f.app, f.busySpec(nil, opts{force: true}))
-			case Unknown(err):
-				toastError(ErrorText(err))
+			case kit.Uncertain(err):
+				kit.Toast(ui.Current(), "error", ErrorText(err))
 			default:
-				toastError(fill("archive.failed", "error", ErrorText(err)))
+				kit.Toast(ui.Current(), "error", fill("archive.failed", "error", ErrorText(err)))
 			}
 		})
 	}()
@@ -250,7 +237,7 @@ func Open(app *state.App, taskID string) {
 	}
 	go func() {
 		var machines Machines
-		err := request(app, "machines.list", nil, &machines)
+		err := kit.Call(app, time.Minute, "machines.list", nil, &machines)
 		var checked []preflightRow
 		if err == nil && len(alive) > 0 {
 			checked = preflight(app, ids, alive)
@@ -258,7 +245,7 @@ func Open(app *state.App, taskID string) {
 		app.Post(func() {
 			end(app)
 			if err != nil {
-				toastError(fill("archive.failed", "error", ErrorText(err)))
+				kit.Toast(ui.Current(), "error", fill("archive.failed", "error", ErrorText(err)))
 				return
 			}
 			f.ask(machines, rows, going, checked)
@@ -375,7 +362,7 @@ func OpenMany(app *state.App, ids []string, done func()) {
 	}
 	go func() {
 		var machines Machines
-		err := request(app, "machines.list", nil, &machines)
+		err := kit.Call(app, time.Minute, "machines.list", nil, &machines)
 		var checked []preflightRow
 		if err == nil {
 			checked = preflight(app, checkIDs, alive)
@@ -383,7 +370,7 @@ func OpenMany(app *state.App, ids []string, done func()) {
 		app.Post(func() {
 			end(app)
 			if err != nil {
-				toastError(fill("archive.failed", "error", ErrorText(err)))
+				kit.Toast(ui.Current(), "error", fill("archive.failed", "error", ErrorText(err)))
 				return
 			}
 			owners := map[string]bool{}
@@ -416,7 +403,7 @@ func askMany(app *state.App, rows []state.Task, picked map[string]bool, plan man
 		left = []string{i18n.Peek("archive.skipped") + "\n" + named(skipped)}
 	}
 	if len(plan.roots) == 0 {
-		toastError(strings.Join(append([]string{i18n.Peek("archive.nothing")}, left...), "\n"))
+		kit.Toast(ui.Current(), "error", strings.Join(append([]string{i18n.Peek("archive.nothing")}, left...), "\n"))
 		return
 	}
 	title := i18n.Peek("archive.askOne")
@@ -440,9 +427,9 @@ func askMany(app *state.App, rows []state.Task, picked map[string]bool, plan man
 		Run: func(bool) error {
 			for _, t := range plan.roots {
 				var res reply
-				if err := request(app, "task.archive", map[string]any{"taskId": t.ID, "archived": true}, &res); err != nil {
+				if err := kit.Call(app, time.Minute, "task.archive", map[string]any{"taskId": t.ID, "archived": true}, &res); err != nil {
 					failed = append(failed, t.Name()+": "+ErrorText(err))
-					if Unknown(err) {
+					if kit.Uncertain(err) {
 						last = err
 						break
 					}
@@ -466,7 +453,7 @@ func askMany(app *state.App, rows []state.Task, picked map[string]bool, plan man
 			}
 			done()
 			if last != nil || len(failed) > 0 {
-				toastError(strings.Join(failed, "\n"))
+				kit.Toast(ui.Current(), "error", strings.Join(failed, "\n"))
 			}
 		},
 	})
@@ -477,9 +464,5 @@ func OfferArchive(app *state.App, taskID string) {
 	if !ok || task.Archived {
 		return
 	}
-	Toast(ui.Toast{
-		ID: "offer-archive-" + taskID, Title: fill("archive.landedOffer", "title", task.Name()), Timeout: 8 * time.Second,
-		Action:   i18n.Peek("archive.confirm"),
-		OnAction: func() { Open(app, taskID) },
-	})
+	kit.ToastAction(ui.Current(), "", fill("archive.landedOffer", "title", task.Name()), i18n.Peek("archive.confirm"), func() { Open(app, taskID) })
 }

@@ -61,10 +61,14 @@ func loadIcons() {
 	})
 }
 
-func fileIcon(name string) ui.Element {
+func fileSVG(name string) *ui.SVG {
 	loadIcons()
-	svg, ok := parsedIcons[name]
-	if !ok {
+	return parsedIcons[name]
+}
+
+func fileIcon(name string) ui.Element {
+	svg := fileSVG(name)
+	if svg == nil {
 		return ui.Box()
 	}
 	return ui.Icon(svg)

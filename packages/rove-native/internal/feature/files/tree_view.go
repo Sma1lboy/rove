@@ -8,12 +8,13 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
 
 func filesHead(app *state.App, m *Model, sess *session) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	hovered := ui.NewSignal(false)
 	ui.Row().Style(
 		s.Height(28), s.Width(s.Fill), s.Padding(0, 7, 0, 0), s.Align(s.Center),
@@ -258,7 +259,7 @@ func (m *Model) foldTreeKeeping(sess *session) {
 }
 
 func treeRowView(app *state.App, m *Model, sess *session, r treeRow, focus func()) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	row := hoverRow(app, func() bool { sess.rev.Get(); return sess.treeSel == r.path }).Style(
 		s.Height(24), s.Gap(8), s.Padding(0, 7, 0, 6+float32(r.depth)*14),
 	).
@@ -314,8 +315,7 @@ func treeRowView(app *state.App, m *Model, sess *session, r treeRow, focus func(
 }
 
 func (m *Model) fileNoticeRow(app *state.App, sess *session) ui.Element {
-	sz := typeScale(app)
-	hover := ui.NewSignal(false)
+	sz := kit.Type(app)
 	row := ui.Row().Style(
 		s.Width(s.Fill), s.Padding(2, 8), s.Gap(8), s.Align(s.Center),
 	)
@@ -333,19 +333,9 @@ func (m *Model) fileNoticeRow(app *state.App, sess *session) ui.Element {
 				return app.Palette.Get().Subtle
 			}),
 		)
-		ui.ButtonBase().Key("files-notice-close").Role(ui.RoleButton).
-			Label(func() string { return i18n.T("files.noticeClose") }).
-			OnHover(hover.Set).
-			OnClick(func() { sess.fileNotice = ""; m.bump(sess) }).
-			Style(s.Width(22), s.Height(22), s.Radius(6), s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer)).
-			Children(func() {
-				fileIcon("close").Style(s.Width(12), s.Height(12), s.TextColor(func() s.Color {
-					if hover.Get() {
-						return app.Palette.Get().Ink
-					}
-					return app.Palette.Get().Subtle
-				}))
-			})
+		kit.IconButton(app, kit.IconButtonProps{Key: "files-notice-close", SVG: fileSVG("close"), Size: 22, IconSize: 12,
+			Label:   func() string { return i18n.T("files.noticeClose") },
+			OnClick: func() { sess.fileNotice = ""; m.bump(sess) }})
 	})
 	return row
 }

@@ -10,6 +10,7 @@ import (
 	"github.com/egoist/mygo/ui/markdown"
 
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -30,7 +31,7 @@ func (m *Model) editorView(sess *session, c *fileContent) ui.Element {
 }
 
 func contentDynamic(app *state.App, m *Model, sess *session, c *fileContent) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	ui.DynamicOn(func() string {
 		sess.rev.Get()
 		if artifactShown(c) {
@@ -107,12 +108,12 @@ func contentDynamic(app *state.App, m *Model, sess *session, c *fileContent) {
 						s.Background(func() s.Color { return app.Palette.Get().Inset }),
 					)
 					ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(8)).Children(func() {
-						neutralButton(app, func() string {
+						kit.Button(app, kit.ButtonProps{Key: "video-toggle", Label: func() string {
 							if c.video != nil && c.video.IsPlaying() {
 								return i18n.T("files.videoPause")
 							}
 							return i18n.T("files.videoPlay")
-						}, "video-toggle", func() {
+						}, OnClick: func() {
 							if c.video == nil {
 								return
 							}
@@ -121,7 +122,7 @@ func contentDynamic(app *state.App, m *Model, sess *session, c *fileContent) {
 							} else {
 								c.video.Play()
 							}
-						}, false)
+						}})
 						ui.Text(func() string {
 							if c.video == nil {
 								return ""

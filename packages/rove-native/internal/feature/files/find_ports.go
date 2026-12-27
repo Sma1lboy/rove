@@ -10,6 +10,7 @@ import (
 
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -49,7 +50,7 @@ func (m *Model) loadPorts(sess *session) {
 }
 
 func portsStrip(app *state.App, sess *session) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	ui.DynamicOn(func() string {
 		sess.rev.Get()
 		return fmt.Sprint(sess.find.ports)

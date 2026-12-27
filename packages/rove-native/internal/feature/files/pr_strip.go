@@ -6,6 +6,7 @@ import (
 	"rove-native/internal/archiveflow"
 	"rove-native/internal/bridge"
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/landflow"
 )
 
@@ -188,7 +189,7 @@ func (m *Model) runPrAction(sess *session, task bridge.TaskRow, kind string) {
 			case err != nil && strings.Contains(err.Error(), "INPUT_TYPED"):
 				m.setFileNotice(sess, i18n.Peek("files.stripFixTyped"), true)
 			case err != nil:
-				m.setFileNotice(sess, errorText(err), true)
+				m.setFileNotice(sess, kit.ErrorText(err), true)
 			case res.Outcome == "none":
 				m.setFileNotice(sess, i18n.Peek("files.stripFixNone"), true)
 			case res.Outcome == "unavailable":
@@ -206,7 +207,7 @@ func (m *Model) runPrAction(sess *session, task bridge.TaskRow, kind string) {
 		return m.do("task.prompt", map[string]any{"taskId": task.ID, "kind": kind}, &res)
 	}, func(err error) {
 		if err != nil {
-			m.setFileNotice(sess, errorText(err), true)
+			m.setFileNotice(sess, kit.ErrorText(err), true)
 			return
 		}
 		if res.Prompt == "" {

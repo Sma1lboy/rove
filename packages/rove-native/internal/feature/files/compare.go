@@ -12,6 +12,7 @@ import (
 
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -56,7 +57,7 @@ func compareView(app *state.App, _ *feature.Registry) {
 
 func compareBody(app *state.App, m *Model) {
 	c := m.cmp
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	tasks := app.Payload.Peek().Tasks
 	round := compareRound(tasks, compareGroupOf(tasks, app.PageArg.Peek(), app.Selected.Peek(), c.group))
 	ui.Column().Style(s.Width(s.Fill), s.Gap(12)).Children(func() {
@@ -105,7 +106,7 @@ func compareEmpty(app *state.App, c *compareState) {
 	if len(away) > 0 {
 		text = compareFill("files.compare.emptyAway", "machines", strings.Join(away, ", "))
 	}
-	hintRow(app, func() string { return text })
+	kit.Empty(app, kit.EmptyProps{Message: text})
 }
 
 func compareInk(app *state.App, pick func(theme.Palette) s.Color) s.Attr {
@@ -113,13 +114,13 @@ func compareInk(app *state.App, pick func(theme.Palette) s.Color) s.Attr {
 }
 
 func compareMeta(app *state.App, text string) ui.Element {
-	return ui.Text(text).Style(s.FontSize(typeScale(app).Meta), s.Wrap(true),
+	return ui.Text(text).Style(s.FontSize(kit.Type(app).Meta), s.Wrap(true),
 		compareInk(app, func(p theme.Palette) s.Color { return p.Muted }))
 }
 
 func compareChip(app *state.App, text string, pick func(theme.Palette) s.Color) {
 	ui.Text(text).Style(
-		s.Padding(1, 6), s.Radius(6), s.FontSize(typeScale(app).Meta), s.SingleLine(true),
+		s.Padding(1, 6), s.Radius(6), s.FontSize(kit.Type(app).Meta), s.SingleLine(true),
 		s.Background(func() s.Color { return pick(app.Palette.Get()).Alpha(0.12) }),
 		compareInk(app, pick),
 	)
@@ -154,7 +155,7 @@ func compareLook(t state.Task) (string, func(theme.Palette) s.Color) {
 }
 
 func compareCard(app *state.App, m *Model, row state.Task, round []state.Task) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	a := m.compareAttemptOf(row.ID)
 	offline := compareOffline(row)
 	look, tone := compareLook(row)
@@ -217,7 +218,7 @@ func compareCard(app *state.App, m *Model, row state.Task, round []state.Task) {
 
 func compareActions(app *state.App, m *Model, row state.Task, round []state.Task, noLand bool) {
 	button := func(key, id string, run func()) {
-		neutralButton(app, func() string { return i18n.T(key) }, id+row.ID, run, false)
+		kit.Button(app, kit.ButtonProps{Key: id + row.ID, Label: func() string { return i18n.T(key) }, OnClick: run})
 	}
 	ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(8), s.Wrap(true)).Children(func() {
 		if compareHasBranch(row) && !row.NoWorktree && !noLand {
@@ -258,7 +259,7 @@ func compareReply(app *state.App, m *Model, id string, a *compareAttempt, offlin
 			return
 		}
 		ui.Text(text).Selectable().Style(s.Width(s.Fill), s.MaxLines(4), s.Wrap(true),
-			s.FontSize(typeScale(app).Body), s.LineHeight(theme.BodyLineHeight),
+			s.FontSize(kit.Type(app).Body), s.LineHeight(theme.BodyLineHeight),
 			compareInk(app, func(p theme.Palette) s.Color { return p.Ink }))
 	}
 }

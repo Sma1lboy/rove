@@ -5,6 +5,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -33,32 +34,32 @@ func (m *Model) compareDialog(app *state.App) {
 		return *c.ask
 	}
 	ui.Dialog(c.askOpen, func(panel ui.Element) {
-		sz := typeScale(app)
-		panel.Label(func() string { return current().title })
+		sz := kit.Type(app)
+		panel.Label(func() string { return current().title }).Style(kit.Panel(app, 420))
 		ui.Text(func() string { return current().title }).Style(s.FontSize(sz.Title), s.FontWeight(s.Bold), s.Wrap(true),
 			compareInk(app, func(p theme.Palette) s.Color { return p.Ink }))
 		ui.Text(func() string { return current().body }).Style(s.FontSize(sz.Body), s.LineHeight(1.5), s.Wrap(true),
 			compareInk(app, func(p theme.Palette) s.Color { return p.Muted }))
 		ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Wrap(true), s.Justify(s.End)).Children(func() {
-			neutralButton(app, func() string { return i18n.T("files.compare.cancel") }, "compare-dialog-cancel",
-				func() { c.askOpen.Set(false) }, true)
-			neutralButton(app, func() string { return current().confirm }, "compare-dialog-confirm", func() {
-				ask := c.ask
-				if ask == nil || ask.busy {
-					return
-				}
-				ask.busy = true
-				m.compareBump()
-				ask.run(ask)
-			}, true).
-				Disabled(func() bool { return current().busy }).
-				Style(compareInk(app, func(p theme.Palette) s.Color {
+			kit.Button(app, kit.ButtonProps{Key: "compare-dialog-cancel", Label: func() string { return i18n.T("kit.cancel") }, Height: 32, OnClick: func() { c.askOpen.Set(false) }})
+			kit.Button(app, kit.ButtonProps{Key: "compare-dialog-confirm", Height: 32,
+				Label: func() string { return current().confirm },
+				ToneFunc: func() kit.Tone {
 					if current().danger {
-						return p.Error
+						return kit.Danger
 					}
-					return p.Accent
-				})).
-				AutoFocus()
+					return kit.Primary
+				},
+				Disabled: func() bool { return current().busy },
+				OnClick: func() {
+					ask := c.ask
+					if ask == nil || ask.busy {
+						return
+					}
+					ask.busy = true
+					m.compareBump()
+					ask.run(ask)
+				}}).AutoFocus()
 		})
 	})
 }

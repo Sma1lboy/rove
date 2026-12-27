@@ -2,7 +2,6 @@ package files
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -10,8 +9,8 @@ import (
 
 	"github.com/egoist/mygo/ui/editor"
 
-	"rove-native/internal/bridge"
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 )
 
 const (
@@ -195,11 +194,10 @@ func (m *Model) runContentSearch(s *session, q string, seq int) {
 }
 
 func searchFailure(err error) string {
-	var api *bridge.APIError
-	if errors.As(err, &api) && api.Code == "BAD_PATTERN" {
+	if kit.ErrorCode(err) == "BAD_PATTERN" {
 		return i18n.Peek("files.searchBadPattern")
 	}
-	return errorText(err)
+	return kit.ErrorText(err)
 }
 
 func progressFiles(raw json.RawMessage) []searchFile {

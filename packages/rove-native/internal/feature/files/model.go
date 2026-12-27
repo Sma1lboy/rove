@@ -13,8 +13,8 @@ import (
 	"github.com/egoist/mygo/ui/editor"
 	"github.com/egoist/mygo/ui/markdown"
 
-	"rove-native/internal/bridge"
 	"rove-native/internal/feature"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 	"rove-native/internal/webview"
@@ -255,7 +255,6 @@ type Model struct {
 	lastTouch  time.Time
 
 	post            func(func())
-	request         func(ctx context.Context, op string, args any, out any) error
 	requestProgress func(ctx context.Context, op string, args any, out any, progress func(json.RawMessage)) error
 	runAsync        func(work func() error, done func(error))
 
@@ -318,12 +317,7 @@ func (m *Model) async(work func() error, done func(error)) {
 }
 
 func (m *Model) do(op string, args any, out any) error {
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-	defer cancel()
-	if m.request != nil {
-		return m.request(ctx, op, args, out)
-	}
-	return m.app.Client.Request(ctx, op, args, out)
+	return kit.Call(m.app, 20*time.Second, op, args, out)
 }
 
 func (m *Model) doProgress(op string, args any, out any, progress func(json.RawMessage)) error {
@@ -372,16 +366,6 @@ func (m *Model) bump(s *session) {
 	if s != nil {
 		s.rev.Update(func(v int) int { return v + 1 })
 	}
-}
-
-func errorText(err error) string {
-	if err == nil {
-		return ""
-	}
-	if ae, ok := err.(*bridge.APIError); ok && ae.Message != "" {
-		return ae.Message
-	}
-	return err.Error()
 }
 
 func contentHash(parts ...string) string {

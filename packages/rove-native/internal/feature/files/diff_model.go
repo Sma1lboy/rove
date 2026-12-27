@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"rove-native/internal/kit"
 	"strings"
 )
 
@@ -46,7 +47,7 @@ func (m *Model) loadDiffFiles(s *session, force bool) {
 				m.bump(s)
 				return
 			}
-			s.diffErr = errorText(err)
+			s.diffErr = kit.ErrorText(err)
 			m.bump(s)
 			return
 		}

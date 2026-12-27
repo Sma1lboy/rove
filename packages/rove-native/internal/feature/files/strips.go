@@ -2,6 +2,7 @@ package files
 
 import (
 	"fmt"
+	"rove-native/internal/kit"
 	"rove-native/internal/theme"
 	"strings"
 
@@ -27,7 +28,7 @@ func stripTotals(s *session) (int, int, int) {
 }
 
 func filesChangesStrip(app *state.App, m *Model, sess *session) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	hover := ui.NewSignal(false)
 	ui.DynamicOn(func() string {
 		app.Payload.Get()
@@ -112,7 +113,6 @@ func filesChangesStrip(app *state.App, m *Model, sess *session) {
 }
 
 func prActionButtons(app *state.App, m *Model, sess *session) {
-	sz := typeScale(app)
 	ui.DynamicOn(func() string {
 		app.Tasks.Get()
 		kinds := ""
@@ -142,24 +142,14 @@ func prActionButtons(app *state.App, m *Model, sess *session) {
 				})
 				continue
 			}
-			ui.ButtonBase().
-				Key("pr-action:" + act.kind).
-				Role(ui.RoleButton).
-				Label(act.label).
-				OnClick(func() { m.runPrAction(sess, task, act.kind) }).
-				Style(append(controlButtonAttrs(app, 8), s.Height(24), s.NoShrink(true))...).
-				Children(func() {
-					ui.Text(act.label).Style(
-						s.FontSize(sz.Meta), s.SingleLine(true),
-						s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
-					)
-				})
+			kit.Button(app, kit.ButtonProps{Key: "pr-action:" + act.kind, Label: kit.Fixed(act.label), Height: 24,
+				OnClick: func() { m.runPrAction(sess, task, act.kind) }})
 		}
 	})
 }
 
 func prWaitLine(app *state.App, m *Model, sess *session) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	ui.DynamicOn(func() string {
 		app.Tasks.Get()
 		t, ok := m.currentTask(sess.id)
@@ -193,19 +183,11 @@ func prWaitLine(app *state.App, m *Model, sess *session) {
 			if url == "" {
 				return
 			}
-			ui.ButtonBase().Key("pr-open").Role(ui.RoleLink).Label(i18n.Peek("files.wait.open")).
-				OnClick(func() {
-					if err := desktop.OpenURL(url); err != nil {
-						m.setFileNotice(sess, errorText(err), true)
-					}
-				}).
-				Style(s.Cursor(s.CursorPointer)).
-				Children(func() {
-					ui.Text(i18n.Peek("files.wait.open")).Style(
-						s.FontSize(sz.Meta), s.SingleLine(true),
-						s.TextColor(func() s.Color { return app.Palette.Get().Accent }),
-					)
-				})
+			kit.Link(app, "pr-open", kit.Fixed(i18n.Peek("files.wait.open")), func() {
+				if err := desktop.OpenURL(url); err != nil {
+					m.setFileNotice(sess, kit.ErrorText(err), true)
+				}
+			})
 		})
 	})
 }

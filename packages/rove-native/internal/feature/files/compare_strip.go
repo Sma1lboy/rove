@@ -7,6 +7,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -36,7 +37,7 @@ func AttemptsStrip(app *state.App) {
 		if len(round) < 2 {
 			return
 		}
-		sz := typeScale(app)
+		sz := kit.Type(app)
 		pill := func(key string, run func()) ui.Element {
 			return ui.ButtonBase().Key(key).OnClick(run).Style(
 				s.Height(24), s.Padding(0, 8), s.Gap(6), s.Radius(999), s.Cursor(s.CursorPointer),
@@ -69,13 +70,9 @@ func AttemptsStrip(app *state.App) {
 				})
 			}
 			ui.Box().Style(s.Grow(1))
-			link := pill("attempts-compare", func() {
+			kit.Link(app, "attempts-compare", kit.Fixed(i18n.Peek("files.compare.strip")), func() {
 				app.PageArg.Set(group)
 				app.Page.Set("compare")
-			})
-			link.Children(func() {
-				ui.Text(i18n.Peek("files.compare.strip")).Style(s.FontSize(sz.Meta),
-					compareInk(app, func(p theme.Palette) s.Color { return p.Accent }))
 			})
 		})
 	})

@@ -12,6 +12,7 @@ import (
 
 	"rove-native/internal/bridge"
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -138,12 +139,12 @@ func compareFetch[T any](m *Model, r *compareRead[T], cue, op string, args any, 
 	out := new(T)
 	m.async(func() error { return m.do(op, args, out) }, func(err error) {
 		r.busy = false
-		if ae, ok := err.(*bridge.APIError); ok && ae.Code == "MACHINE_INBOUND_DENIED" && refused != nil {
-			refused(out, ae.Code)
+		if code := kit.ErrorCode(err); code == "MACHINE_INBOUND_DENIED" && refused != nil {
+			refused(out, code)
 			err = nil
 		}
 		if err != nil {
-			r.failed, r.err = true, errorText(err)
+			r.failed, r.err = true, kit.ErrorText(err)
 		} else {
 			r.value, r.failed, r.err = out, false, ""
 		}

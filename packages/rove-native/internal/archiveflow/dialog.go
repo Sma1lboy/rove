@@ -1,17 +1,14 @@
 package archiveflow
 
 import (
-	"context"
-	"errors"
 	"sync"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"rove-native/internal/bridge"
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
-	"rove-native/internal/theme"
 )
 
 type Spec struct {
@@ -50,23 +47,11 @@ func modelFor(app *state.App) *dialogModel {
 	return m
 }
 
-func Unknown(err error) bool {
-	return bridge.Uncertain(err) || errors.Is(err, context.DeadlineExceeded)
-}
-
 func ErrorText(err error) string {
-	if Unknown(err) {
+	if kit.Uncertain(err) {
 		return i18n.Peek("archive.unknown")
 	}
-	return bridge.ErrorText(err)
-}
-
-func Toast(t ui.Toast) {
-	ui.Current().AddToast(t)
-}
-
-func toastError(text string) {
-	Toast(ui.Toast{ID: "archiveflow-error", Type: "error", Title: text})
+	return kit.ErrorText(err)
 }
 
 func (m *dialogModel) bump() { m.rev.Set(m.rev.Peek() + 1) }
@@ -101,11 +86,11 @@ func (m *dialogModel) run(app *state.App, secondary bool) {
 				return
 			}
 			text := ErrorText(err)
-			if spec.ErrText != nil && !Unknown(err) {
+			if spec.ErrText != nil && !kit.Uncertain(err) {
 				text = spec.ErrText(err)
 			}
 			if !m.open.Peek() {
-				toastError(text)
+				kit.Toast(ui.Current(), "error", text)
 				return
 			}
 			if spec.Escalate != nil {
@@ -114,32 +99,19 @@ func (m *dialogModel) run(app *state.App, secondary bool) {
 					return
 				}
 			}
-			m.errTxt, m.locked = text, Unknown(err)
+			m.errTxt, m.locked = text, kit.Uncertain(err)
 		})
 	}()
 }
 
 func Dialogs(app *state.App) {
 	m := modelFor(app)
-	sz := theme.Type(func() float64 { return app.Prefs.Get().UIFontSize })
+	sz := kit.Type(app)
 	get := func() Spec { m.rev.Get(); return m.spec }
 	ink := func() s.Color { return app.Palette.Get().Ink }
-	button := func(key string, label func() string, run func()) ui.Element {
-		b := ui.Button(label).Key(key).Label(label).OnClick(run)
-		b.Style(
-			s.Height(30), s.Padding(0, 12), s.Radius(8), s.FontSize(sz.Meta), s.FontWeight(s.Medium),
-			s.TextColor(ink), s.Background(func() s.Color { return app.Palette.Get().Paper }),
-			s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
-		)
-		return b
-	}
 	stopped := func() bool { m.rev.Get(); return m.busy || m.locked }
 	ui.Dialog(m.open, func(panel ui.Element) {
-		panel.Key("archiveflow-dialog").Label(func() string { return get().Title }).Style(
-			s.Width(460), s.MaxWidth(s.Percent(100)), s.Padding(20), s.Gap(14), s.Radius(12),
-			s.Background(func() s.Color { return app.Palette.Get().Sidebar }),
-			s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
-		)
+		panel.Key("archiveflow-dialog").Label(func() string { return get().Title }).Style(kit.Panel(app, 460))
 		panel.Children(func() {
 			ui.Text(func() string { return get().Title }).Style(
 				s.FontSize(sz.Title), s.FontWeight(s.Semibold), s.Wrap(true), s.TextColor(ink))
@@ -152,23 +124,28 @@ func Dialogs(app *state.App) {
 					s.TextColor(func() s.Color { return app.Palette.Get().Error }))
 			}, func() {})
 			ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Wrap(true), s.Justify(s.End)).Children(func() {
-				button("archiveflow-cancel", func() string { return i18n.T("archive.cancel") }, func() {
-					if !m.busy {
-						m.open.Set(false)
-					}
-				}).Disabled(func() bool { m.rev.Get(); return m.busy })
-				ui.Show(func() bool { return get().Secondary != "" }, func() {
-					button("archiveflow-secondary", func() string { return get().Secondary }, func() { m.run(app, true) }).
-						Disabled(stopped)
-				}, func() {})
-				button("archiveflow-confirm", func() string { return get().Label }, func() { m.run(app, false) }).
-					Disabled(stopped).
-					Style(s.TextColor(func() s.Color {
-						if get().Danger {
-							return app.Palette.Get().Error
+				kit.Button(app, kit.ButtonProps{Key: "archiveflow-cancel", Height: 30,
+					Label:    func() string { return i18n.T("kit.cancel") },
+					Disabled: func() bool { m.rev.Get(); return m.busy },
+					OnClick: func() {
+						if !m.busy {
+							m.open.Set(false)
 						}
-						return app.Palette.Get().Accent
-					}))
+					}})
+				ui.Show(func() bool { return get().Secondary != "" }, func() {
+					kit.Button(app, kit.ButtonProps{Key: "archiveflow-secondary", Height: 30, Disabled: stopped,
+						Label:   func() string { return get().Secondary },
+						OnClick: func() { m.run(app, true) }})
+				}, func() {})
+				kit.Button(app, kit.ButtonProps{Key: "archiveflow-confirm", Height: 30, Disabled: stopped,
+					Label: func() string { return get().Label },
+					ToneFunc: func() kit.Tone {
+						if get().Danger {
+							return kit.Danger
+						}
+						return kit.Primary
+					},
+					OnClick: func() { m.run(app, false) }})
 			})
 		})
 	})

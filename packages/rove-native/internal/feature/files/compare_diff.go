@@ -8,6 +8,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -76,7 +77,7 @@ func compareDiffView(app *state.App, m *Model, taskID string, a *compareAttempt,
 		return
 	}
 	scope := a.scope
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	if d.value == nil {
 		if d.failed {
 			compareRetry(app, m, d.err, "compare-retry-diff-"+taskID, d.reset)
@@ -101,8 +102,7 @@ func compareDiffView(app *state.App, m *Model, taskID string, a *compareAttempt,
 				compareDiffLine(app, m, taskID, scope, i, row, sz)
 			}
 			if more > 0 {
-				neutralButton(app, func() string { return compareFill("files.compare.moreLines", "count", more) },
-					"compare-more-"+taskID, func() { m.compareOpenDiff(taskID, ".", scope) }, false)
+				kit.Button(app, kit.ButtonProps{Key: "compare-more-" + taskID, Label: func() string { return compareFill("files.compare.moreLines", "count", more) }, OnClick: func() { m.compareOpenDiff(taskID, ".", scope) }})
 			}
 		})
 	})

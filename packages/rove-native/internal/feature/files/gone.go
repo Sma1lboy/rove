@@ -1,21 +1,19 @@
 package files
 
 import (
-	"errors"
 	"fmt"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"rove-native/internal/bridge"
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
 func goneMessage(err error) string {
-	var ae *bridge.APIError
-	if errors.As(err, &ae) && ae.Code == "WORKTREE_GONE" {
-		return errorText(err)
+	if kit.ErrorCode(err) == "WORKTREE_GONE" {
+		return kit.ErrorText(err)
 	}
 	return ""
 }
@@ -33,13 +31,13 @@ func folderGoneView(app *state.App, m *Model, sess *session) {
 			return fmt.Sprintf(i18n.T("files.remakeHint"), t.Branch)
 		})
 		ui.Box().Style(s.Padding(4, 0, 8, 30)).Children(func() {
-			neutralButton(app, func() string {
+			kit.Button(app, kit.ButtonProps{Key: "files-remake", Label: func() string {
 				sess.rev.Get()
 				if sess.remaking {
 					return i18n.T("files.remaking")
 				}
 				return i18n.T("files.remake")
-			}, "files-remake", func() { m.remakeFolder(sess) }, false)
+			}, OnClick: func() { m.remakeFolder(sess) }})
 		})
 	})
 }
@@ -56,14 +54,10 @@ func (m *Model) remakeFolder(sess *session) {
 		return m.do("task.ensureWorktree", map[string]any{"taskId": id}, &out)
 	}, func(err error) {
 		sess.remaking = false
-		toast := ui.Toast{Title: i18n.Peek("files.remade")}
 		if err != nil {
-			toast = ui.Toast{Title: errorText(err), Type: "error"}
-		}
-		if m.ctx != nil {
-			m.ctx.AddToast(toast)
-		}
-		if err == nil {
+			kit.ToastError(m.ctx, err)
+		} else {
+			kit.Toast(m.ctx, "", i18n.Peek("files.remade"))
 			m.loadTree(sess, true)
 		}
 		m.bump(sess)

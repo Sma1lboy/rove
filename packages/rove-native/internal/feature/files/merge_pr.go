@@ -1,7 +1,6 @@
 package files
 
 import (
-	"context"
 	"errors"
 	"path/filepath"
 	"strconv"
@@ -13,6 +12,7 @@ import (
 	"rove-native/internal/archiveflow"
 	"rove-native/internal/bridge"
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 )
 
 func (m *Model) mergePR(task bridge.TaskRow) {
@@ -52,9 +52,7 @@ func (m *Model) mergePR(task bridge.TaskRow) {
 				Outcome string `json:"outcome"`
 				Detail  string `json:"detail"`
 			}
-			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
-			defer cancel()
-			if err := app.Client.Request(ctx, "pr.merge", map[string]any{"taskId": taskID, "url": url, "headSha": headSha}, &res); err != nil {
+			if err := kit.Call(app, 3*time.Minute, "pr.merge", map[string]any{"taskId": taskID, "url": url, "headSha": headSha}, &res); err != nil {
 				return err
 			}
 			if res.Outcome == "failed" {
@@ -67,15 +65,11 @@ func (m *Model) mergePR(task bridge.TaskRow) {
 		Done: func() {
 			switch outcome {
 			case "moved", "notReady":
-				archiveflow.Toast(ui.Toast{ID: "merge-pr", Type: "error", Title: text(outcome)})
+				kit.Toast(ui.Current(), "error", text(outcome))
 			case "queued":
-				archiveflow.Toast(ui.Toast{ID: "merge-pr", Title: text("queued")})
+				kit.Toast(ui.Current(), "", text("queued"))
 			case "merged":
-				archiveflow.Toast(ui.Toast{
-					ID: "merge-pr", Title: text("merged"), Timeout: 8 * time.Second,
-					Action:   i18n.Peek("files.stripArchive"),
-					OnAction: func() { archiveflow.Open(app, taskID) },
-				})
+				kit.ToastAction(ui.Current(), "", text("merged"), i18n.Peek("files.stripArchive"), func() { archiveflow.Open(app, taskID) })
 			}
 		},
 	})

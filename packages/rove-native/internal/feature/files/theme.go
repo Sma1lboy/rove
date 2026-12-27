@@ -5,13 +5,8 @@ import (
 	"github.com/egoist/mygo/ui/editor"
 	"github.com/egoist/mygo/ui/syntax"
 
-	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
-
-func typeScale(app *state.App) theme.TypeScale {
-	return theme.Type(func() float64 { return app.Prefs.Get().UIFontSize })
-}
 
 func editorTheme(p theme.Palettes) *editor.Theme {
 	ld := func(f func(theme.Palette) style.Color) style.Color {

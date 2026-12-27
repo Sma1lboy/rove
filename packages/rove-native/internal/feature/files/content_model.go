@@ -11,6 +11,7 @@ import (
 	"github.com/egoist/mygo/ui/video"
 
 	"rove-native/internal/bridge"
+	"rove-native/internal/kit"
 )
 
 func (m *Model) taskRow(id string) (bridge.TaskRow, bool) {
@@ -185,9 +186,9 @@ func (m *Model) finishContent(s *session, c *fileContent, seq, epoch int, res co
 		discard()
 		c.loading = false
 		if c.ready {
-			c.refErr = errorText(err)
+			c.refErr = kit.ErrorText(err)
 		} else {
-			c.errMsg = errorText(err)
+			c.errMsg = kit.ErrorText(err)
 		}
 		m.bump(s)
 		return

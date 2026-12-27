@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -75,7 +76,7 @@ func checksView(app *state.App, m *Model, sess *session) ui.Element {
 }
 
 func (m *Model) checksBody(app *state.App, sess *session) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	ct := app.Palette.Peek()
 	if sess.checksErr != "" {
 		ui.Row().Style(s.Width(s.Fill), s.Padding(6, 12), s.Gap(8), s.Align(s.Center)).Children(func() {
@@ -218,7 +219,7 @@ func (m *Model) refreshChecksButton(app *state.App, sess *session) ui.Element {
 }
 
 func (m *Model) checkRow(app *state.App, sess *session, ck prCheck, now int64) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	ct := app.Palette.Peek()
 	readable := ck.State == "fail" && ck.RunID != nil && *ck.RunID != ""
 	key := checkLogKey(ck)
@@ -317,7 +318,7 @@ func (m *Model) autoFixLine(app *state.App, sess *session) {
 	if !ok || task.WorkspaceOn != "" {
 		return
 	}
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	fix := task.AutoFixCi
 	label := i18n.Peek("files.autoFixOn")
 	stopped := fix != nil && fix.Stopped
@@ -337,7 +338,7 @@ func (m *Model) autoFixLine(app *state.App, sess *session) {
 			return m.do("task.autoFixCi", map[string]any{"taskId": id, "enabled": v}, &reply)
 		}, func(err error) {
 			if err != nil {
-				m.toast(errorText(err))
+				kit.Toast(m.ctx, "", kit.ErrorText(err))
 				m.bump(sess)
 			}
 		})

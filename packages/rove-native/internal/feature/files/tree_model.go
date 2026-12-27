@@ -1,6 +1,7 @@
 package files
 
 import (
+	"rove-native/internal/kit"
 	"slices"
 	"strings"
 )
@@ -44,7 +45,7 @@ func (m *Model) loadTree(s *session, force bool) {
 		s.filesBusy = false
 		s.filesGone = goneMessage(err)
 		if err != nil {
-			s.filesErr = errorText(err)
+			s.filesErr = kit.ErrorText(err)
 			if s.filesState != loadReady {
 				s.filesState = loadFailed
 			}

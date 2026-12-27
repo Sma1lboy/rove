@@ -2,6 +2,7 @@ package files
 
 import (
 	"fmt"
+	"rove-native/internal/kit"
 	"rove-native/internal/theme"
 
 	s "github.com/egoist/mygo/style"
@@ -126,7 +127,7 @@ func wsButton(app *state.App, m *Model, sess *session) ui.Element {
 }
 
 func diffSearchRow(app *state.App, m *Model, sess *session) ui.Element {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	return ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(2)).Children(func() {
 		ui.Box().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
 			searchField(app, sess.searchQuery, "changes-search", "files.search", "files.searchHint", nil,
@@ -202,7 +203,7 @@ func changesDoc(app *state.App, m *Model, sess *session) {
 }
 
 func changesListedHint(app *state.App, sess *session) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	ui.Show(func() bool { sess.rev.Get(); return sess.doc.listed > 0 }, func() {
 		ui.Text(func() string {
 			sess.rev.Get()
@@ -251,7 +252,7 @@ func docList(app *state.App, m *Model, sess *session) {
 }
 
 func docHeaderView(app *state.App, m *Model, sess *session, path string) ui.Element {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	foldHover := ui.NewSignal(false)
 	viewHover := ui.NewSignal(false)
 	block := func() *docBlock { return sess.doc.byPath[path] }
@@ -435,13 +436,10 @@ func docBlockView(app *state.App, m *Model, sess *session, path, hash string) ui
 			}
 			open := i18n.Peek("files.openFile")
 			ui.Row().Style(s.Width(s.Fill), s.Padding(2, 12, 2, metaPad)).Children(func() {
-				ui.Button(open).
-					Key("diff-open:" + path).
-					OnClick(func() {
-						m.openFile(sess, path)
-						app.RightPanel.Set("files")
-					}).
-					Style(controlAttrs(app, 24, 8)...)
+				kit.Button(app, kit.ButtonProps{Key: "diff-open:" + path, Label: kit.Fixed(open), Height: 24, OnClick: func() {
+					m.openFile(sess, path)
+					app.RightPanel.Set("files")
+				}})
 			})
 		}
 		if b.hasHunks && b.hasPatch {
@@ -468,7 +466,7 @@ func docBlockView(app *state.App, m *Model, sess *session, path, hash string) ui
 }
 
 func docMetaLine(app *state.App, text string, leftPad float32) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	ui.Text(text).Selectable().Style(
 		s.Width(s.Fill), s.Padding(0, 12, 0, leftPad),
 		s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.LineHeight(1.4),

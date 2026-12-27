@@ -4,20 +4,9 @@ import (
 	"fmt"
 
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
-
-func (m *Model) toast(msg string) {
-	if m.ctx != nil {
-		m.ctx.Toast(msg)
-	}
-}
-
-func (m *Model) toastAction(msg, label string, fn func()) {
-	if m.ctx != nil {
-		m.ctx.ToastAction(msg, label, fn)
-	}
-}
 
 func (m *Model) stateTask(id string) (state.Task, bool) {
 	for _, t := range m.app.Payload.Peek().Tasks {
@@ -92,7 +81,7 @@ func (m *Model) askText(s *session, text string) {
 		why := i18n.Peek("files.quoteNotReady")
 		switch {
 		case err != nil:
-			why = errorText(err)
+			why = kit.ErrorText(err)
 		case !found:
 			why = i18n.Peek("files.mentionNoEngine")
 		case reply.Reason == "no-agent":

@@ -1,7 +1,6 @@
 package files
 
 import (
-	"errors"
 	"fmt"
 	"sort"
 	"strings"
@@ -9,8 +8,8 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
 
-	"rove-native/internal/bridge"
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 )
 
 type notePick struct {
@@ -120,7 +119,7 @@ func (m *Model) loadNotes(s *session) {
 	}, func(err error) {
 		s.notesBusy = false
 		if err != nil {
-			s.notesErr = errorText(err)
+			s.notesErr = kit.ErrorText(err)
 			m.refreshAnnotations(s)
 			m.bump(s)
 			return
@@ -364,8 +363,7 @@ func (m *Model) submitDraft(s *session, id string) {
 		if editing {
 			var out reviewNoteReply
 			err := m.do("review.edit", map[string]any{"taskId": taskID, "id": noteID, "body": body}, &out)
-			var ae *bridge.APIError
-			if errors.As(err, &ae) && ae.Code == "NOT_FOUND" {
+			if kit.ErrorCode(err) == "NOT_FOUND" {
 				replaced = noteID
 				err = m.do("review.add", addNoteArgs(taskID, path, place, body), &out)
 			}
@@ -379,7 +377,7 @@ func (m *Model) submitDraft(s *session, id string) {
 	}, func(err error) {
 		d.saving = false
 		if err != nil {
-			d.err = errorText(err)
+			d.err = kit.ErrorText(err)
 			m.bump(s)
 			return
 		}
@@ -440,7 +438,7 @@ func (m *Model) discardDraft(s *session, id string) {
 		return
 	}
 	label := draftLabel(d)
-	m.toastAction(fmt.Sprintf(i18n.Peek("files.discarded"), label), i18n.Peek("files.restoreNote"), func() {
+	kit.ToastAction(m.ctx, "", fmt.Sprintf(i18n.Peek("files.discarded"), label), i18n.Peek("files.restoreNote"), func() {
 		d.closed = false
 		m.noteDrafts[m.draftKey(d.taskID, d.id)] = d
 		m.draftsChanged(s)
@@ -457,7 +455,7 @@ func (m *Model) dropNoteID(s *session, id string) {
 		return m.do("review.remove", map[string]any{"taskId": s.id, "id": id}, &out)
 	}, func(err error) {
 		if err != nil {
-			s.notice, s.noticeErr = errorText(err), true
+			s.notice, s.noticeErr = kit.ErrorText(err), true
 			m.bump(s)
 			return
 		}
@@ -512,7 +510,7 @@ func (m *Model) sendNotes(s *session) {
 	}, func(err error) {
 		s.sending = false
 		if err != nil {
-			s.notice, s.noticeErr = errorText(err), true
+			s.notice, s.noticeErr = kit.ErrorText(err), true
 			m.bump(s)
 			return
 		}

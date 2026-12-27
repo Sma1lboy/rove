@@ -7,6 +7,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -21,7 +22,7 @@ func contentView(app *state.App, m *Model, sess *session) {
 }
 
 func contentPane(app *state.App, m *Model, sess *session, c *fileContent) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	if c != nil {
 		ui.WatchFunc(func() int { sess.rev.Get(); return c.revealLine }, func(line, _ int) {
 			if line > 0 && sess.content == c && m.applyReveal(sess, c) {
@@ -48,15 +49,9 @@ func contentPane(app *state.App, m *Model, sess *session, c *fileContent) {
 					s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.SingleLine(true),
 					s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 				)
-				ui.ButtonBase().
-					Key("files-back").
-					Role(ui.RoleButton).
-					Label(func() string { return i18n.T("files.back") }).
-					OnClick(func() { m.closeFile(sess) }).
-					Style(s.Width(16), s.Height(16), s.Radius(4), s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer)).
-					Children(func() {
-						fileIcon("close").Style(s.Width(10), s.Height(10), s.TextColor(func() s.Color { return app.Palette.Get().Muted }))
-					})
+				kit.IconButton(app, kit.IconButtonProps{Key: "files-back", SVG: fileSVG("close"), Size: 16, IconSize: 10,
+					Label:   func() string { return i18n.T("files.back") },
+					OnClick: func() { m.closeFile(sess) }})
 			})
 		})
 		ui.Row().Style(
@@ -70,14 +65,14 @@ func contentPane(app *state.App, m *Model, sess *session, c *fileContent) {
 				s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 			)
 			ui.Show(func() bool { sess.rev.Get(); return hasWorkingDiff(sess, sess.opened) }, func() {
-				neutralButton(app, func() string { return i18n.T("files.diffButton") }, "files-open-diff", func() {
+				kit.Button(app, kit.ButtonProps{Key: "files-open-diff", Label: func() string { return i18n.T("files.diffButton") }, OnClick: func() {
 					if p := sess.opened; p != "" {
 						sess.scope.Set(scopeWorking)
 						sess.locatePath = p
 						m.bump(sess)
 						m.app.RightPanel.Set("changes")
 					}
-				}, false)
+				}})
 			}, func() {})
 			iconButton(app, "external", "files.menuOpenExternal", "files-external", func() {
 				if p := sess.opened; p != "" {

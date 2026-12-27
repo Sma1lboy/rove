@@ -9,6 +9,7 @@ import (
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
 	"rove-native/internal/keys"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -129,7 +130,9 @@ func view(app *state.App, m *Model, kind panelKind) {
 			s.Background(func() s.Color { return app.Palette.Get().Paper }),
 		).Children(func() {
 			if id == "" {
-				placeholderLine(app, func() string { return i18n.T("files.noSession") })
+				ui.DynamicOn(func() string { return i18n.T("files.noSession") }, func(msg string) {
+					kit.Empty(app, kit.EmptyProps{Message: msg})
+				})
 				return
 			}
 			sess := m.session(id)

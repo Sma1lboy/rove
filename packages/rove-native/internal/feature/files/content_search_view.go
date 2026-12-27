@@ -11,6 +11,7 @@ import (
 
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -55,7 +56,7 @@ func searchHead(app *state.App, m *Model, sess *session) *ui.TextInputElement {
 }
 
 func pill(app *state.App, key string, label func() string, on func() bool, onclick func(), lead func()) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	hover := ui.NewSignal(false)
 	ink := func() s.Color {
 		if on() {
@@ -115,17 +116,9 @@ func searchOptionsRow(app *state.App, m *Model, sess *session) {
 }
 
 func searchStatusRow(app *state.App, m *Model, sess *session) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	link := func(key, label string, onclick func()) {
-		ui.ButtonBase().Key(key).Role(ui.RoleButton).
-			Label(func() string { return i18n.T(label) }).
-			OnClick(onclick).
-			Style(s.NoShrink(true), s.Cursor(s.CursorPointer)).
-			Children(func() {
-				ui.Text(func() string { return i18n.T(label) }).Style(
-					s.FontSize(sz.Meta), s.TextColor(func() s.Color { return app.Palette.Get().Accent }),
-				)
-			})
+		kit.Link(app, key, func() string { return i18n.T(label) }, onclick)
 	}
 	ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Padding(2, 0, 0, 7)).Children(func() {
 		ui.Row().Style(s.Grow(1), s.MinWidth(0), s.Gap(8), s.Align(s.Center), s.Wrap(true)).Children(func() {
@@ -249,7 +242,7 @@ func resultMenu(m *Model, menu *ui.Menu, sess *session, path string) {
 }
 
 func contentFileRow(app *state.App, m *Model, sess *session, r contentRow, focus func()) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	name, dir := splitPath(r.path)
 	hoverRow(app, func() bool { return isCursor(sess, r) }).
 		Style(s.Height(28), s.Gap(6), s.Padding(0, 7, 0, 0)).
@@ -283,7 +276,7 @@ func contentFileRow(app *state.App, m *Model, sess *session, r contentRow, focus
 }
 
 func contentHitRow(app *state.App, m *Model, sess *session, r contentRow, focus func()) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	hoverRow(app, func() bool { return isCursor(sess, r) }).
 		Style(s.Height(28), s.Gap(8), s.Padding(0, 7, 0, 20)).
 		Key(fmt.Sprintf("searchhit:%s:%d", r.path, r.hit.Line)).
@@ -375,7 +368,7 @@ func contentHitText(app *state.App, hit searchHit) {
 }
 
 func appendHitSegment(app *state.App, text string, marked bool) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	if text == "" {
 		return
 	}

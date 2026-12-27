@@ -11,6 +11,7 @@ import (
 
 	"rove-native/internal/bridge"
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -273,13 +274,13 @@ func overlapStrip(app *state.App, m *Model, sess *session) {
 
 func overlapNote(app *state.App, text string) {
 	ui.Text(text).Style(
-		s.Padding(0, 4), s.FontSize(typeScale(app).Meta),
+		s.Padding(0, 4), s.FontSize(kit.Type(app).Meta),
 		s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 	)
 }
 
 func overlapBody(app *state.App, m *Model, sess *session, stale, paged bool) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	peers := sess.dui.overlap.peers
 	ui.Column().Style(
 		s.Width(s.Fill), s.Padding(4, 8),
@@ -356,7 +357,7 @@ func overlapBody(app *state.App, m *Model, sess *session, stale, paged bool) {
 }
 
 func overlapMatchRow(app *state.App, m *Model, mt overlapMatch, label string) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	hover := ui.NewSignal(false)
 	idx := strings.LastIndexByte(mt.Here.Path, '/') + 1
 	dir, name := mt.Here.Path[:idx], mt.Here.Path[idx:]
