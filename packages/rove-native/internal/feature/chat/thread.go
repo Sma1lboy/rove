@@ -2,6 +2,7 @@ package chat
 
 import (
 	"fmt"
+	"rove-native/internal/feature/chat/readplace"
 	"strings"
 	"time"
 
@@ -207,6 +208,10 @@ func threadList(app *state.App, m *Model) {
 			return session
 		}
 		probe := false
+		if m.places == nil {
+			m.places = map[string]readplace.Place{}
+		}
+		keeper := &readplace.Keeper{Places: m.places, Rows: map[string]ui.Element{}}
 		holder := ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Position(s.Relative)).Selectable()
 		// ponytail: "away" is counted in rows, the list gives no pixel offset.
 		away, fresh := ui.NewSignal(false), ui.NewSignal(false)
@@ -272,7 +277,9 @@ func threadList(app *state.App, m *Model) {
 				}
 			})
 			list = ui.List(m.Entries, func(e *Entry) string { return e.Key }, func(e *Entry, _ ui.ListRow) {
-				ui.Column().Style(s.Width(s.Fill), s.Align(s.Center)).Children(func() {
+				row := ui.Column().Style(s.Width(s.Fill), s.Align(s.Center))
+				keeper.Rows[e.Key] = row
+				row.Children(func() {
 					ui.Column().Style(
 						s.Width(s.Fill), s.MaxWidth(784), s.Padding(0, 8), s.Radius(8),
 						s.Background(func() s.Color {
@@ -357,6 +364,22 @@ func threadList(app *state.App, m *Model) {
 				list.ScrollTo(idx, s.Center)
 			}
 			ss.scrollIndex.Set(-1)
+		})
+		ui.AfterFrame(func() {
+			if list == nil || m.Past.Peek() {
+				return
+			}
+			entries := m.Entries.Peek()
+			keys := make([]string, len(entries))
+			for i, e := range entries {
+				keys[i] = e.Key
+			}
+			jumping := m.jump != nil || ss.scrollIndex.Peek() >= 0
+			if switched, unread := keeper.Frame(list, chatKey(m.taskID, m.tabID), keys, jumping); switched {
+				away.Set(false)
+				fresh.Set(unread)
+				checkEnd()
+			}
 		})
 		frames := 0
 		ui.OnFrame(func(ui.Frame) bool {
