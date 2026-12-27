@@ -58,6 +58,7 @@ func New() *feature.Registry {
 		ChatComposer:      chat.Composer,
 		ChatFocus:         func(app *state.App, taskID, tabID string) { chat.Focus(app, r, taskID, tabID) },
 		WelcomeView:       chat.Welcome,
+		StatusDots:        sessions.StatusDots,
 		InitialTab:        func(app *state.App, taskID string) string { return app.BootTab(taskID) },
 		TabSelected:       func(app *state.App, taskID, tabID string) { app.SetBootTab(taskID, tabID) },
 	})

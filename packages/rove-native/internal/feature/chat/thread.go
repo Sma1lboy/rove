@@ -318,7 +318,7 @@ func threadList(app *state.App, m *Model) {
 				}, func() {})
 			})
 			if idx := ss.scrollIndex.Peek(); idx >= 0 {
-				ui.AfterFrame(func() {
+				kit.NextFrame(func() {
 					if list != nil && list.Valid() {
 						list.ScrollTo(idx, s.Center)
 					}
