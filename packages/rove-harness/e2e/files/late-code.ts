@@ -65,6 +65,7 @@ async function uncoloured(browser: Browser, at: Target, file: (name: string, tex
     page,
     release,
     coloured: () => line(3).evaluate((el) => new Set([...el.querySelectorAll("*")].map((one) => getComputedStyle(one).color)).size),
+    words: () => line(3).locator("[data-lines]").innerHTML(),
     selected: () => page.evaluate(() => String(getSelection())),
     async press() {
       await page.mouse.move(from.x + 90, from.y + from.height / 2)
@@ -168,7 +169,7 @@ export const LATE: readonly Scene[] = [
     check("and the same text is still selected", was.includes("value5") && (await selected()) === was, { was, now: await selected() })
   }],
   ["late code: the mouse goes down just before the colours are drawn", async ({ browser, at, check }, file) => {
-    const { page, release, coloured, press, drag, selected } = await uncoloured(browser, at, file, "late-press.ts")
+    const { page, release, coloured, words, press, drag, selected } = await uncoloured(browser, at, file, "late-press.ts")
     const plain = await coloured()
     await page.evaluate((ms) => {
       const post = MessagePort.prototype.postMessage
@@ -179,11 +180,16 @@ export const LATE: readonly Scene[] = [
     release()
     await page.waitForTimeout(DRAWN_LATE_MS / 2)
     await press()
-    check("the colours are drawn", await until(async () => (await coloured()) > plain), { plain, now: await coloured() })
+    const was = await words()
+    await page.waitForTimeout(DRAWN_LATE_MS)
+    check("a line under a pressed mouse keeps its text in place", (await words()) === was, { was, now: await words() })
     await drag()
     await page.mouse.up()
-    check("and the drag selects", (await selected()).includes("value5"), await selected())
-    check("and the selection can be quoted", await until(() => page.locator("[data-quote-selection][data-open='true']").isVisible()))
+    const picked = await selected()
+    check("and the drag selects", picked.includes("value5"), picked)
+    check("the colours come once the mouse is let go", await until(async () => (await coloured()) > plain), { plain, now: await coloured() })
+    await page.waitForTimeout(300)
+    check("and the same text is still selected, to be quoted", (await selected()) === picked && (await page.locator("[data-quote-selection][data-open='true']").isVisible()), await selected())
   }],
   ["late code: unsaved text and a second reload before the editor is in", async ({ browser, at, check }, file) => {
     const path = await file("late-text.txt", "one")
