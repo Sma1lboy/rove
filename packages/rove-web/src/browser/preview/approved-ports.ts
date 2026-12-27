@@ -12,6 +12,9 @@ function hostScope(hostKey?: string): string {
   return DEFAULT_HOST_SCOPE
 }
 
+const scopeOf = (hostKey: string | undefined, machine: string | undefined): string =>
+  machine === undefined ? hostScope(hostKey) : `${hostScope(hostKey)}\n${machine}`
+
 function hydrateApprovedPorts(): void {
   if (approvedLoaded) return
   approvedLoaded = true
@@ -46,10 +49,10 @@ function persistApprovedPorts(): void {
   } catch {}
 }
 
-export function approveProxyPort(port: number, hostKey?: string): void {
+export function approveProxyPort(port: number, hostKey?: string, machine?: string): void {
   if (!Number.isInteger(port) || port < 1 || port > 65535) return
   hydrateApprovedPorts()
-  const scope = hostScope(hostKey)
+  const scope = scopeOf(hostKey, machine)
   let set = approvedByHost.get(scope)
   if (!set) {
     set = new Set<number>()
@@ -65,10 +68,11 @@ export function approveProxyPort(port: number, hostKey?: string): void {
   persistApprovedPorts()
 }
 
-export function isProxyPortApproved(port: number, hostKey?: string): boolean {
+export function isProxyPortApproved(port: number, hostKey?: string, machine?: string): boolean {
   hydrateApprovedPorts()
-  const scope = hostScope(hostKey)
+  const scope = scopeOf(hostKey, machine)
   if (approvedByHost.get(scope)?.has(port)) return true
+  if (machine !== undefined) return false
   if (hostKey && approvedByHost.get(hostScope(undefined))?.has(port)) return true
   return approvedByHost.get(DEFAULT_HOST_SCOPE)?.has(port) === true
 }

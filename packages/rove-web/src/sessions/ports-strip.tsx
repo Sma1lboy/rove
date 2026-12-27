@@ -2,6 +2,7 @@ import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { useEffect, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { approveProxyPort } from "../browser/preview/approved-ports.ts"
+import { portHome } from "../browser/preview/port-home.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import { everyVisible } from "../lib/every-visible.ts"
 import type { AppModel } from "../model.ts"
@@ -90,7 +91,7 @@ export function PortsStrip({ model, task }: { model: AppModel; task: TaskRow }) 
           text={t("files.openPort", { port: p.port })}
           hint={p.command}
           onPress={() => {
-            approveProxyPort(p.port, hostKey)
+            approveProxyPort(p.port, hostKey, portHome(task)?.machine)
             openBrowser(taskId, p.url)
           }}
         />

@@ -61,6 +61,7 @@ import { type RoveOps, createRoveOps } from "./rove-ops.ts"
 import { watchThemePick } from "./theme/theme-watch.ts"
 import { startDirect } from "./transport/direct/start.ts"
 import { LocalPortProxy, proxyFiles } from "./transport/local-proxy.ts"
+import { FarPorts } from "./transport/preview/far-ports.ts"
 import { BridgeError, pushEvent } from "./transport/protocol.ts"
 import { PushHub } from "./transport/push.ts"
 import {
@@ -95,6 +96,7 @@ export interface BridgeRuntime {
   readonly tabs: TabFeed
   readonly transcripts: NonNullable<BridgeDeps["transcripts"]>
   readonly rowStatus: RowStatusFeed
+  readonly farPorts: FarPorts
   readonly connectorHealth: ReturnType<RemoteOrchestrator["rawChannelSignal"]>
   readonly onParticipants: (listener: () => void) => () => void
   readonly onEngineState: (listener: (taskId: string) => void) => () => void
@@ -170,14 +172,15 @@ export async function connectBridgeRuntime(bridgeDir: string): Promise<BridgeRun
   machineStore.set(machines.get())
   machines.subscribe(() => machineStore.set(machines.get()))
   const verbClient = new RoveDaemonClient(daemonSocket)
-  const machineOf = (taskId: string): string | undefined => {
+  const farTask = (taskId: string) => {
     const task = hub
       .tasksSignal()
       .get()
       .find((row) => String(row.id) === taskId)
     const alias = task?.origin?.machineId
-    return alias && alias !== "local" ? alias : undefined
+    return alias && alias !== "local" ? { alias, task } : undefined
   }
+  const machineOf = (taskId: string): string | undefined => farTask(taskId)?.alias
   const statePath = defaultUiPrefsStatePath()
   const readState = createStateReader(statePath)
   const {
@@ -205,6 +208,26 @@ export async function connectBridgeRuntime(bridgeDir: string): Promise<BridgeRun
       return dedupeMachines(listMachines()).filter(({ alias }) => !heard.has(alias))
     },
     codeOf: (taskId) => codeHome(localTasks().find((task) => task.id === taskId)),
+  })
+  const farPorts = new FarPorts({
+    homeOf: (taskId) => {
+      const far = farTask(taskId)
+      const third = far?.task?.workspace?.machine
+      if (third)
+        throw new BridgeError(
+          "PORT_UNSUPPORTED",
+          `the files of this session are on "${third}", behind "${far.alias}"`,
+          {
+            machine: third,
+            kind: "behind",
+          },
+        )
+      const alias = far?.alias ?? localTasks().find((task) => task.id === taskId)?.workspace?.machine
+      return alias ? requireMachine(alias) : null
+    },
+    machines: listMachines,
+    online: (alias) => machines.get().find((row) => row.alias === alias)?.state === "online",
+    onMachines: (listener) => void machines.subscribe(listener),
   })
   const transcripts = createBridgeTranscriptFeed({ api, machineOf })
   statusClient.onChannel("engine-state", (ev) => transcripts.poke(ev.taskId))
@@ -268,6 +291,7 @@ export async function connectBridgeRuntime(bridgeDir: string): Promise<BridgeRun
     tabs,
     transcripts,
     rowStatus,
+    farPorts,
     connectorHealth: orchestrator.rawChannelSignal("connectors"),
     onParticipants,
     onEngineState,
@@ -326,6 +350,7 @@ function createAuthAndProxy(input: BuildBridgeDepsInput, sockets: CredentialSock
   const localProxy = new LocalPortProxy({
     ...proxyFiles(bridgeDir, args, () => relayRef.current?.server),
     credentialValid,
+    far: runtime.farPorts,
     log: (line) => console.error(line),
   })
   return { push, signIn, localProxy }

@@ -4,6 +4,7 @@ import { iconButton } from "@sma1lboy/rove-ui/recipes.ts"
 import { useEffect, useRef, useState } from "react"
 import { t, useLocale } from "../i18n/index.ts"
 import { useFrameProbe } from "../lib/use-frame-probe.ts"
+import { useMachineRetry } from "../machines/machine-away.ts"
 import type { AppModel } from "../model.ts"
 import { PreviewHost } from "../sessions/preview-host.tsx"
 import { useNarrow } from "../shell/layout.ts"
@@ -12,6 +13,7 @@ import {
   BROWSER,
   BROWSER_BAR,
   BROWSER_FRAME,
+  BROWSER_MACHINE,
   BROWSER_STAGE,
   BROWSER_TOOLS,
   BROWSER_URL,
@@ -50,6 +52,8 @@ import { useFramePlace } from "./frame-place.ts"
 import { canUseLocalProxy } from "./local-proxy-client.ts"
 import { approveProxyPort } from "./preview/approved-ports.ts"
 import { OpenTabLink } from "./preview/open-tab-link.tsx"
+import type { PortHome } from "./preview/port-home.ts"
+import { usePortState } from "./preview/use-port-state.ts"
 import { usePreview } from "./preview/use-preview.ts"
 import { useNativeBrowser } from "./use-native-browser.ts"
 
@@ -57,6 +61,7 @@ export function BrowserView({
   model,
   taskId,
   tab,
+  home,
   root,
   shown,
   hidden = false,
@@ -69,6 +74,7 @@ export function BrowserView({
   model: AppModel
   taskId: string
   tab: BrowserTab
+  home?: PortHome
   root: string | undefined
   shown: boolean
   hidden?: boolean
@@ -103,10 +109,17 @@ export function BrowserView({
   const bridgeSupportsProxy = hello?.localProxy === true
   const portsOpen = canUseLocalProxy(undefined, hello?.relayPreviews)
   const proxySupported = bridgeSupportsProxy && portsOpen
-  const isNative = hasDesktopBrowser()
+  const farPort = home && path === null ? loopbackPort(url) : null
+  const far = farPort !== null
+  const isNative = hasDesktopBrowser() && !far
   const narrow = useNarrow()
   const barless = narrow && path !== null
-  const verdict = url && path === null ? canFrame(url, window.location, peerLocal, isNative, proxySupported) : null
+  const verdict =
+    !url || path !== null
+      ? null
+      : far
+        ? canProxyFar(url, proxySupported && hello?.farPorts === true)
+        : canFrame(url, window.location, peerLocal, isNative, proxySupported)
 
   useEffect(() => {
     setDraft(address)
@@ -122,7 +135,8 @@ export function BrowserView({
     watch.observe(el)
     return () => watch.disconnect()
   }, [])
-  const shownDraft = path === null || editing || !bar.current ? draft : elideToBar(bar.current, draft, barWidth)
+  const plainDraft = far && !editing ? draft.replace(/^http:\/\//, "") : draft
+  const shownDraft = path === null || editing || !bar.current ? plainDraft : elideToBar(bar.current, draft, barWidth)
 
   const parsedUrl = verdict && url ? new URL(url) : null
   const host = parsedUrl?.hostname ?? ""
@@ -131,15 +145,16 @@ export function BrowserView({
   const needsProbe = !isNative && verdict === "yes" && url.startsWith("https:") && !isLoopbackHost(host)
   const { pending, probe } = useFrameProbe(model.client, url, needsProbe)
   const loopbackStatus = useLoopbackProbe(model.client, url, isLoopbackWeb, reloads)
-  const proxy = useLocalProxyFrame(model.client, url, verdict === "proxy" && path === null, reloads, hello?.host)
-  const { preview, sealed, roveAt, alone, trouble } = usePreview(model.client, proxy, reloads)
+  const proxy = useLocalProxyFrame(model.client, url, verdict === "proxy" && path === null, reloads, hello?.host, home)
+  const { preview, sealed, roveAt, alone, trouble } = usePreview(model.client, proxy, reloads, home)
+  const farDown = usePortState(model.client, home, farPort, proxy.status === "ready")
   const note = url && verdict ? frameNote(url, verdict, probe) : null
   const loopbackUnreachable = isLoopbackWeb && loopbackStatus === "unreachable"
   const loopbackRefused = isLoopbackWeb && loopbackStatus === "refuses"
   const loopbackBlocked = loopbackUnreachable || loopbackRefused
   const readyFramed =
     (verdict === "yes" && !note && !pending && !loopbackBlocked && !iframeFailed) ||
-    (verdict === "proxy" && proxy.status === "ready" && !trouble)
+    (verdict === "proxy" && proxy.status === "ready" && !trouble && !farDown?.covers)
   const activeFrameSrc = verdict === "proxy" && proxy.status === "ready" ? proxy.src : verdict === "yes" ? url : ""
   if (readyFramed && activeFrameSrc) lastFrameSrcRef.current = activeFrameSrc
   const holdingPrevFrame =
@@ -209,7 +224,7 @@ export function BrowserView({
     if (next === null) return
     const nextPort = filePath(next) === null ? loopbackPort(next) : null
     if (nextPort !== null) {
-      approveProxyPort(nextPort, hello?.host)
+      approveProxyPort(nextPort, hello?.host, home?.machine)
       setApprovalTick((n) => n + 1)
     }
     setIframeFailed(false)
@@ -220,6 +235,8 @@ export function BrowserView({
       onNavigate(next)
     }
   }
+
+  useMachineRetry(proxy.status === "error" && proxy.code === "MACHINE_UNREACHABLE" && proxy, readAgain)
 
   const retry = () => {
     setIframeFailed(false)
@@ -251,20 +268,28 @@ export function BrowserView({
 
   const backDisabled = native && path === null ? !native.state?.canGoBack : tab.at <= 0
   const forwardDisabled = native && path === null ? !native.state?.canGoForward : tab.at >= tab.urls.length - 1
-  const machineLabel = hello?.name || hello?.host || "Rove"
+  const hubLabel = hello?.name || hello?.host || "Rove"
+  const machineLabel = far && home ? home.label : hubLabel
+  const farSaid = farDown ? t(FAR_SAID[farDown.state], { host: hostWithPort, machine: machineLabel }) : null
   const message = loopbackUnreachable
     ? t("browser.loopbackRefused", { host: hostWithPort || host })
     : loopbackRefused
       ? t("browser.refuses", { host: hostWithPort || host })
       : iframeFailed
         ? t("browser.unreachable", { host: hostWithPort || host })
-        : note?.key === "remote" && bridgeSupportsProxy && !portsOpen
-          ? t("browser.relayOff", { host: note.host, machine: machineLabel })
-          : note
-            ? t(`browser.${note.key}`, { host: note.host })
-            : verdict === null && path === null
-              ? t(`browser.${problem ?? "empty"}`)
-              : null
+        : note?.key === "remote" && far
+          ? t(hello?.farPorts ? "browser.farHttp" : "browser.farOld", {
+              host: note.host,
+              machine: machineLabel,
+              hub: hubLabel,
+            })
+          : note?.key === "remote" && bridgeSupportsProxy && !portsOpen
+            ? t("browser.relayOff", { host: note.host, machine: machineLabel })
+            : note
+              ? t(`browser.${note.key}`, { host: note.host })
+              : verdict === null && path === null
+                ? t(`browser.${problem ?? "empty"}`)
+                : null
   const retryableError = loopbackBlocked || iframeFailed || note?.key === "unreachable" || note?.key === "refuses"
   const showHandoffBanner =
     Boolean(native?.state && framed && native.state.owner === "human" && native.state.handoffReason) &&
@@ -361,6 +386,16 @@ export function BrowserView({
         }}
       >
         {!narrow && nav}
+        {far && (
+          <span
+            className={BROWSER_MACHINE}
+            title={t("browser.onMachine", { machine: machineLabel })}
+            data-browser-machine=""
+          >
+            <Icon name="device-desktop" size="xs" />
+            <span className="truncate">{machineLabel}</span>
+          </span>
+        )}
         <input
           ref={bar}
           className={`browser-url mono ${BROWSER_URL}`}
@@ -390,8 +425,13 @@ export function BrowserView({
           <span className="min-w-0 flex-1">
             {t("browser.previewSealed")}
             {roveAt &&
-              ` ${t("browser.previewSealedHere", { machine: machineLabel, address: `http://localhost:${roveAt}` })}`}
+              ` ${t("browser.previewSealedHere", { machine: hubLabel, address: `http://localhost:${roveAt}` })}`}
           </span>
+        </output>
+      )}
+      {farSaid && framed && (
+        <output className={PANEL_BANNER} data-browser-far={farDown?.state}>
+          <span className="min-w-0 flex-1">{farSaid}</span>
         </output>
       )}
       {path !== null ? (
@@ -456,7 +496,7 @@ export function BrowserView({
           <Button
             tone="primary"
             onClick={() => {
-              approveProxyPort(proxy.port, hello?.host)
+              approveProxyPort(proxy.port, hello?.host, home?.machine)
               setApprovalTick((n) => n + 1)
             }}
           >
@@ -468,12 +508,21 @@ export function BrowserView({
           <BrowserProgressBar loading />
           <p className={SIDE_EMPTY}>{t("browser.proxyConnecting", { host: proxy.host })}</p>
         </div>
+      ) : farSaid ? (
+        <BrowserErrorCard message={farSaid} retryable externalHref={null} onRetry={retry} />
       ) : trouble ? (
         <BrowserErrorCard message={trouble} retryable externalHref={externalHref} onRetry={retry} />
       ) : verdict === "proxy" && proxy.status === "error" ? (
-        <ProxyErrorCard proxy={proxy} onRetry={readAgain} />
+        <ProxyErrorCard proxy={proxy} machine={machineLabel} onRetry={readAgain} />
       ) : verdict === null && problem === null ? (
-        <BlankTab model={model} taskId={taskId} active={shown && !hidden} hostKey={hello?.host} onOpen={onNavigate} />
+        <BlankTab
+          model={model}
+          taskId={taskId}
+          active={shown && !hidden}
+          hostKey={hello?.host}
+          home={home}
+          onOpen={onNavigate}
+        />
       ) : message ? (
         <BrowserErrorCard message={message} retryable={retryableError} externalHref={externalHref} onRetry={retry} />
       ) : null}
@@ -486,6 +535,11 @@ export function BrowserView({
     </div>
   )
 }
+
+const FAR_SAID = { away: "browser.farAway", closed: "browser.farClosed", denied: "browser.farDenied" } as const
+
+const canProxyFar = (url: string, supported: boolean) =>
+  supported && url.startsWith("http:") ? ("proxy" as const) : ("remote" as const)
 
 const measure = document.createElement("canvas").getContext("2d")
 

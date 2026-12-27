@@ -132,6 +132,19 @@ describe("panel.show", () => {
     expect(httpsReply.url).toMatchObject({ reachable: false, frameable: false })
   })
 
+  it("a localhost page of a session whose files are on another computer is never this computer's own", async () => {
+    const { ctx, store } = harness()
+    const task = { ...TASK, workspace: { backend: "remote" } }
+    const there = { ...ctx, orch: { ...ctx.orch, getTask: () => task } } as unknown as DaemonHandlerContext
+    const show = async () =>
+      ((await dispatch("panel.show", { taskId: "t1", view: "browser", url: "http://localhost:5173/" }, there)) as Reply)
+        .url
+    await web(store, 8, "bridge-1", "t1", { surface: "web", local: true, panel: true, localProxy: true })
+    expect(await show()).toEqual({ reachable: true, frameable: true, via: "proxy" })
+    await web(store, 8, "bridge-1", "t1", { surface: "web", local: true, panel: true })
+    expect(await show()).toMatchObject({ reachable: false })
+  })
+
   it("an external page is frameable via native when a Rove Desktop viewer is connected", async () => {
     const { ctx, store } = harness()
     await dispatch(

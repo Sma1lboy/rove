@@ -1,16 +1,19 @@
-import { useMemo, useState } from "react"
+import { useMemo, useRef, useState } from "react"
 import type { BridgeClient } from "../../bridge.ts"
 import { t } from "../../i18n/index.ts"
 import { relayTransportInstance } from "../../relay/relay-transport.ts"
 import type { ProxyFrameState } from "../browser-proxy-frame.ts"
 import { askProxyGrant } from "../local-proxy-client.ts"
 import type { PreviewTrouble, PreviewWatch } from "./frame-link.ts"
+import { type PortHome, askedOf } from "./port-home.ts"
 import { servePreview } from "./relay-serve.ts"
 
 const SAID = { port: "browser.previewPort", cookies: "browser.previewCookies", away: "browser.previewAway" } as const
 
-export function usePreview(client: BridgeClient, proxy: ProxyFrameState, reloads: number) {
+export function usePreview(client: BridgeClient, proxy: ProxyFrameState, reloads: number, home?: PortHome) {
   const [trouble, setTrouble] = useState<{ readonly what: PreviewTrouble; readonly at: string } | null>(null)
+  const homeNow = useRef(home)
+  homeNow.current = home
   const got = proxy.status === "ready" ? proxy.grant : null
   const grant = got && "origin" in got ? got : null
   const sealed = got !== null && "sealed" in got && got.sealed === true
@@ -27,7 +30,7 @@ export function usePreview(client: BridgeClient, proxy: ProxyFrameState, reloads
               ticket: grant.ticket,
               asked: grant.asked,
               renew: async () => {
-                const next = await askProxyGrant(client, grant.port)
+                const next = await askProxyGrant(client, grant.port, homeNow.current)
                 if (!("origin" in next)) throw new Error("the preview has no address of its own")
                 return next
               },
@@ -42,8 +45,12 @@ export function usePreview(client: BridgeClient, proxy: ProxyFrameState, reloads
                 admit: async (nonce) => {
                   const relay = relayTransportInstance()
                   if (!relay) throw new Error("the relay is gone")
-                  const proof = await client.request<object>("browser.previewProof", { port: devPort, nonce })
-                  return { proof, ...servePreview(client, devPort, relay) }
+                  const proof = await client.request<object>("browser.previewProof", {
+                    port: devPort,
+                    nonce,
+                    ...askedOf(homeNow.current),
+                  })
+                  return { proof, ...servePreview(client, devPort, relay, homeNow.current) }
                 },
                 onTrouble: (what) => setTrouble({ what, at }),
               }

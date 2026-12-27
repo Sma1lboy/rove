@@ -58,6 +58,8 @@ export const BROWSER_BAR = "flex flex-wrap narrow:flex-nowrap items-center gap-0
 export const BROWSER_TOOLS =
   "[form+&]:mt-auto flex flex-none items-center justify-between gap-2 border-t-hairline border-border px-2 pt-1 pb-[max(--spacing(1),env(safe-area-inset-bottom))] keyboard:hidden"
 export const BROWSER_URL = `mx-0.5 min-w-[140px] narrow:min-w-0 narrow:min-h-11 narrow:px-3 narrow:text-display flex-1 self-stretch rounded-control ${FIELD_EDGE} bg-secondary px-3 py-1 text-foreground [font-size:var(--fs-meta)] focus:outline-none aria-invalid:text-muted-foreground`
+export const BROWSER_MACHINE =
+  "ml-0.5 flex max-w-[12ch] narrow:max-w-[9ch] flex-none items-center gap-1 font-sans text-meta text-muted-foreground"
 export const BROWSER_FRAME =
   "min-w-0 flex-1 rounded-sm border-none bg-card [color-scheme:inherit] transition-opacity duration-150 motion-reduce:transition-none"
 export const ARTIFACT_FRAME =

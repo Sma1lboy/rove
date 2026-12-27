@@ -12,7 +12,7 @@ const URL_MAX = 2048
 const PAGE_TIMEOUT_MS = 1500
 const LOCAL_PROBE_TIMEOUT_MS = 3500
 
-interface Listener {
+export interface Listener {
   readonly port: number
   readonly host: string
   readonly pid: number
@@ -40,9 +40,18 @@ async function servesPage(l: Listener): Promise<boolean | undefined> {
 
 const answered = new Map<string, boolean>()
 
-export async function pagePorts(api: BridgeApi, id: string, probe = servesPage, seen = answered): Promise<PagePort[]> {
-  if (api.machineOf?.(id) !== undefined) return []
-  const res = await api.verb<{ ports?: readonly Listener[] | null }>("ports", [flag("task-id", id)])
+export async function pagePorts(
+  api: BridgeApi,
+  id: string,
+  probe: (listener: Listener) => Promise<boolean | undefined> = servesPage,
+  seen = answered,
+): Promise<PagePort[]> {
+  const files = api.codeOf?.(id)
+  const res = await api.verb<{ ports?: readonly Listener[] | null }>(
+    "ports",
+    [flag("task-id", files?.taskId ?? id)],
+    files?.machine,
+  )
   const pages = new Map<number, PagePort>()
   await Promise.all(
     (res.ports ?? []).map(async (l) => {

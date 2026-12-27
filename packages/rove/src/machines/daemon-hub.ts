@@ -37,6 +37,7 @@ export function startDaemonMachineHub(bus: Pick<DaemonEventBus, "publish" | "onP
     timer ??= setTimeout(publish, PUBLISH_DEBOUNCE_MS)
   }
   const stops = [hub.machinesSignal(), hub.tasksSignal(), hub.liveSignal()].map((signal) => signal.subscribe(schedule))
+  stops.push(hub.onPanel((panel) => bus.publish("panel.show", panel)))
   let lastRegistry: string | null = null
   const offState = bus.onPublish((event) => {
     if (event.channel !== "state") return

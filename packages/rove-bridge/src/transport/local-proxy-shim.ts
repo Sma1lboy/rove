@@ -4,6 +4,7 @@ interface LocalProxyShimOptions {
   readonly grant?: string
   readonly port: number
   readonly relayed: boolean
+  readonly far?: boolean
 }
 
 const SHIM_MATCH_HELPERS = `function isLoop(h){return h==="localhost"||h==="127.0.0.1"||h==="[::1]"||h.endsWith(".localhost")}
@@ -113,7 +114,7 @@ if(OrigWS){
   window.WebSocket=RelayWS;
 }`
 
-const SHIM_HTTP_FALLBACK = `if(!R&&!hasSw){
+const SHIM_HTTP_FALLBACK = `if((!R||FAR)&&!hasSw){
   var origFetch=window.fetch;
   if(origFetch){
     window.fetch=function(input,init){
@@ -171,11 +172,12 @@ export function buildLocalProxyShim(opts: LocalProxyShimOptions): string {
   const grant = JSON.stringify(opts.grant ?? "")
   const port = Math.trunc(opts.port)
   const relayed = opts.relayed ? "true" : "false"
+  const far = opts.far ? "true" : "false"
   const maxFrame = PROXY_MAX_RELAY_FRAME_BYTES
   const script = `(function(){
 if(window.__rovePortProxy)return;
 window.__rovePortProxy=1;
-var G=${grant},P=${port},R=${relayed},MAX=${maxFrame},PRE=G&&"/__port/"+G;
+var G=${grant},P=${port},R=${relayed},FAR=${far},MAX=${maxFrame},PRE=G&&"/__port/"+G;
 ${SHIM_MATCH_HELPERS}
 ${SHIM_WEBSOCKET}
 ${SHIM_HTTP_FALLBACK}

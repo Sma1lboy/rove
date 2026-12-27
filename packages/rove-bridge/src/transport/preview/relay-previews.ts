@@ -27,8 +27,8 @@ export interface PreviewProof {
   readonly signature: string
 }
 
-export const previewLabel = (key: string, port: number): string =>
-  createHash("sha256").update(`rove-preview\n${key}\n${port}`).digest("hex").slice(0, 32)
+export const previewLabel = (key: string, place: number): string =>
+  createHash("sha256").update(`rove-preview\n${key}\n${place}`).digest("hex").slice(0, 32)
 
 function keysAt(path: string): VapidKeys {
   if (existsSync(path)) return JSON.parse(readFileSync(path, "utf8")) as VapidKeys
@@ -43,16 +43,16 @@ export class RelayPreviews {
 
   constructor(private readonly opts?: RelayPreviewOptions) {}
 
-  siteFor(port: number): PreviewSite {
+  siteFor(place: number): PreviewSite {
     const { keys, host, relay } = this.ready()
-    return { own: `https://${host.replace("*", previewLabel(keys.publicKey, port))}`, rove: relay }
+    return { own: `https://${host.replace("*", previewLabel(keys.publicKey, place))}`, rove: relay }
   }
 
-  prove(port: number, nonce: string): PreviewProof {
+  prove(place: number, nonce: string): PreviewProof {
     if (!NONCE.test(nonce)) throw new BridgeError("BAD_ARGS", "nonce must be 32 hex digits")
     const { keys, relay } = this.ready()
-    const signature = b64url(signP256(`rove-preview\n${nonce}\n${port}\n${relay}`, keys))
-    return { key: keys.publicKey, port, parent: relay, signature }
+    const signature = b64url(signP256(`rove-preview\n${nonce}\n${place}\n${relay}`, keys))
+    return { key: keys.publicKey, port: place, parent: relay, signature }
   }
 
   offered(): boolean {
@@ -75,12 +75,12 @@ export class RelayPreviews {
 
 interface Viewed {
   readonly credential: string
-  readonly port: number
+  readonly place: number
   readonly targetPath: string
 }
 
 export function tellPageCookies(headers: Headers, cookies: LocalCookieJar, target: Viewed, path: string): void {
-  const text = encodeURIComponent(cookies.pageCookies(target.credential, target.port, path))
+  const text = encodeURIComponent(cookies.pageCookies(target.credential, target.place, path))
   headers.set(PAGE_COOKIES_HEADER, `${cookies.revision()} ${text}`)
 }
 
@@ -88,7 +88,7 @@ export async function pageWroteCookie(req: Request, cookies: LocalCookieJar, tar
   const url = new URL(target.targetPath, "http://localhost")
   if (url.pathname !== COOKIE_PATH || req.method !== "POST") return null
   const path = url.searchParams.get("path") ?? "/"
-  cookies.storeFromPage(target.credential, target.port, (await req.text()).slice(0, MAX_COOKIE_CHARS), path)
+  cookies.storeFromPage(target.credential, target.place, (await req.text()).slice(0, MAX_COOKIE_CHARS), path)
   const headers = new Headers({ "Cache-Control": "no-store" })
   tellPageCookies(headers, cookies, target, path)
   return new Response(null, { status: 204, headers })

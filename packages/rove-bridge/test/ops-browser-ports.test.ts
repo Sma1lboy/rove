@@ -28,8 +28,17 @@ test("only the listeners that serve a page are offered, each port once, and each
   expect(asked).toEqual([9000])
 })
 
-test("a task on another machine offers nothing: its listeners cannot be asked from here", async () => {
-  const { api, calls } = fakeApi({ ports: { ports: [row(5173, 1)] } })
-  expect(await pagePorts({ ...api, machineOf: () => "deck" }, T, async () => true, new Map())).toEqual([])
-  expect(calls).toEqual([])
+test("a session whose files are on another computer is asked there", async () => {
+  const { api } = fakeApi({ ports: { ports: [row(5173, 1)] } })
+  const asked: unknown[] = []
+  const there = {
+    ...api,
+    codeOf: () => ({ machine: "deck", taskId: "T-there" }),
+    verb: async (...args: unknown[]) => {
+      asked.push(args)
+      return { ports: [row(5173, 1)] }
+    },
+  } as unknown as typeof api
+  expect((await pagePorts(there, T, async () => true, new Map())).map((p) => p.port)).toEqual([5173])
+  expect(asked).toEqual([["ports", ["--task-id=T-there"], "deck"]])
 })

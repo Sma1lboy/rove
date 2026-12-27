@@ -2,13 +2,16 @@ import type { ServerWebSocket } from "bun"
 import type { LocalCookieJar } from "./local-proxy-cookies.ts"
 import { PROXY_MAX_RELAY_FRAME_BYTES } from "./local-proxy-shim.ts"
 import { PROXY_WAITING_MAX, sendOrEnd } from "./outgoing.ts"
+import type { FarPorts } from "./preview/far-ports.ts"
+import { isFar, portAt } from "./preview/place.ts"
 
 const WS_PROTO_PARAM = "_rove_wsp"
+const LOOPBACK = ["127.0.0.1", "[::1]"]
 
 export interface ProxyWsConn {
   readonly kind: "proxy"
   readonly credential: string
-  readonly port: number
+  readonly place: number
   readonly targetPath: string
   readonly protocols: readonly string[]
   readonly relayed: boolean
@@ -59,18 +62,19 @@ export class LocalProxySockets {
     private readonly cookies: LocalCookieJar,
     private readonly now: () => number,
     private readonly log?: (line: string) => void,
+    private readonly far?: Pick<FarPorts, "socketUrls" | "look">,
   ) {}
 
   prepare(
     req: Request,
-    target: { readonly credential: string; readonly port: number; readonly targetPath: string },
+    target: { readonly credential: string; readonly place: number; readonly targetPath: string },
     opts: { readonly relayed: boolean },
   ): { readonly data: ProxyWsConn; readonly headers?: Record<string, string> } {
     const { targetPath, protocols } = extractWsProtocols(req, target.targetPath)
     const data: ProxyWsConn = {
       kind: "proxy",
       credential: target.credential,
-      port: target.port,
+      place: target.place,
       targetPath,
       protocols,
       relayed: opts.relayed,
@@ -89,7 +93,18 @@ export class LocalProxySockets {
 
   open(ws: ServerWebSocket<ProxyWsConn>): void {
     this.sockets.add(ws)
-    this.dialUpstream(ws, "127.0.0.1", true)
+    const { place, targetPath } = ws.data
+    if (!this.far || !isFar(place)) {
+      this.dialUpstream(
+        ws,
+        LOOPBACK.map((host) => `ws://${host}:${place}${targetPath}`),
+      )
+      return
+    }
+    this.far.socketUrls(place, targetPath).then(
+      (urls) => this.dialUpstream(ws, urls),
+      () => this.close(ws, 1011, "that computer is not connected"),
+    )
   }
 
   message(ws: ServerWebSocket<ProxyWsConn>, message: string | Buffer): void {
@@ -131,20 +146,21 @@ export class LocalProxySockets {
     }
   }
 
-  closePreview(credential: string, port: number): void {
+  closePreview(credential: string, place: number): void {
     for (const ws of [...this.sockets]) {
-      if (ws.data.credential === credential && ws.data.port === port) this.close(ws, 4401, "closed")
+      if (ws.data.credential === credential && ws.data.place === place) this.close(ws, 4401, "closed")
     }
   }
 
-  private dialUpstream(ws: ServerWebSocket<ProxyWsConn>, host: "127.0.0.1" | "[::1]", allowFallback: boolean): void {
+  private dialUpstream(ws: ServerWebSocket<ProxyWsConn>, [url = "", ...others]: readonly string[]): void {
     const conn = ws.data
+    const port = portAt(conn.place)
     if (conn.closed) return
     const pathname = new URL(conn.targetPath, "http://localhost").pathname
-    const cookie = this.cookies.headerFor(conn.credential, conn.port, pathname, null, this.now())
+    const cookie = this.cookies.headerFor(conn.credential, conn.place, pathname, null, this.now())
     const headers: Record<string, string> = {
-      host: `localhost:${conn.port}`,
-      origin: `http://localhost:${conn.port}`,
+      host: `localhost:${port}`,
+      origin: `http://localhost:${port}`,
       ...(cookie ? { cookie } : {}),
     }
     let upstream: WebSocket
@@ -153,7 +169,7 @@ export class LocalProxySockets {
         url: string,
         opts: { protocols?: string[]; headers?: Record<string, string> },
       ) => WebSocket
-      upstream = new BunWs(`ws://${host}:${conn.port}${conn.targetPath}`, {
+      upstream = new BunWs(url, {
         ...(conn.protocols.length > 0 ? { protocols: [...conn.protocols] } : {}),
         headers,
       })
@@ -186,7 +202,7 @@ export class LocalProxySockets {
       const data = ev.data
       if (typeof data === "string") {
         if (conn.relayed && Buffer.byteLength(data, "utf8") > PROXY_MAX_RELAY_FRAME_BYTES) {
-          this.log?.(`[rove-bridge] local-proxy dropped >512KB ws text frame on :${conn.port}`)
+          this.log?.(`[rove-bridge] local-proxy dropped >512KB ws text frame on :${port}`)
           return
         }
         pass(ws, data)
@@ -200,21 +216,22 @@ export class LocalProxySockets {
             : null
       if (!bytes) return
       if (conn.relayed && bytes.byteLength > PROXY_MAX_RELAY_FRAME_BYTES) {
-        this.log?.(`[rove-bridge] local-proxy dropped >512KB ws binary frame on :${conn.port}`)
+        this.log?.(`[rove-bridge] local-proxy dropped >512KB ws binary frame on :${port}`)
         return
       }
       pass(ws, bytes)
     })
     upstream.addEventListener("close", (ev) => {
-      if (!opened && allowFallback) {
-        this.dialUpstream(ws, "[::1]", false)
+      if (!opened && others.length > 0) {
+        this.dialUpstream(ws, others)
         return
       }
+      if (isFar(conn.place) && !conn.closed) void this.far?.look(conn.place)
       this.close(ws, ev.code, ev.reason)
     })
     upstream.addEventListener("error", () => {
-      if (!opened && allowFallback) return
-      if (!opened) this.close(ws, 1011, `localhost:${conn.port} websocket unreachable`)
+      if (!opened && others.length > 0) return
+      if (!opened) this.close(ws, 1011, `localhost:${port} websocket unreachable`)
     })
   }
 }

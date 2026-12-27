@@ -18,7 +18,9 @@ import { OFFLINE_RETRY_MAX_MS, type TunnelHandle, startTunnel } from "@sma1lboy/
 import { loadStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import { logClient, logClientError } from "@sma1lboy/rove-daemon/client/client-log.ts"
+import type { PanelShowPayload } from "@sma1lboy/rove-daemon/daemon/contracts/channels-events.ts"
 import type { AttentionInboxItem } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
+import { panelTarget } from "@sma1lboy/rove-daemon/daemon/contracts/panel-target.ts"
 import type { ChannelName } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import type { RowStatusPayload } from "@sma1lboy/rove-daemon/daemon/stores/row-status-store.ts"
 import type { TaskStatus } from "@sma1lboy/rove-daemon/daemon/tasks/row-status.ts"
@@ -94,6 +96,8 @@ interface MachineSlot {
   tasks: readonly Task[]
   status: RowStatusPayload | null
   asks: RemoteAsks
+  panelAt?: number
+  heard?: true
 }
 
 const PEER_CHANNELS: readonly ChannelName[] = [
@@ -103,6 +107,7 @@ const PEER_CHANNELS: readonly ChannelName[] = [
   "task.tokens",
   "row.status",
   "attention.inbox",
+  "panel.show",
 ]
 
 export class MachineHub {
@@ -111,7 +116,13 @@ export class MachineHub {
   private readonly tasksAcc = createStateCell<Task[]>([], "machines.tasks")
   private readonly liveAcc = createStateCell<RemoteLive>(NO_LIVE, "machines.live")
   private readonly tabRevs = new Map<string, number>()
+  private readonly panelListeners = new Set<(panel: PanelShowPayload) => void>()
   private disposed = false
+
+  onPanel(listener: (panel: PanelShowPayload) => void): () => void {
+    this.panelListeners.add(listener)
+    return () => this.panelListeners.delete(listener)
+  }
 
   machinesSignal(): ReadableState<readonly MachineStatus[]> {
     return this.machinesAcc
@@ -257,6 +268,7 @@ export class MachineHub {
       reconnectMaxDelayMs: OFFLINE_RETRY_MAX_MS,
     })
     slot.orchestrator = orchestrator
+    client.onChannel("panel.show", (panel) => this.takePanel(slot, panel))
     try {
       await orchestrator.init()
       if (this.slots.get(entry.alias) !== slot) return
@@ -272,6 +284,7 @@ export class MachineHub {
       })
       return
     }
+    slot.heard = true
     const stopTasks = orchestrator.tasksSignal().subscribe(() => {
       slot.tasks = orchestrator.tasksSignal().get()
       this.republishTasks()
@@ -318,6 +331,14 @@ export class MachineHub {
     this.republishTasks()
     this.republishLive()
     logClient("machines", `${entry.alias} online (${slot.tasks.length} tasks)`)
+  }
+
+  private takePanel(slot: MachineSlot, raw: unknown): void {
+    const panel = panelTarget(raw)
+    if (!panel || panel.at === slot.panelAt) return
+    slot.panelAt = panel.at
+    if (!slot.heard || !slot.tasks.some((task) => String(task.id) === panel.taskId)) return
+    for (const listener of this.panelListeners) listener({ ...panel, at: Date.now() })
   }
 
   private takeStatus(slot: MachineSlot, payload: RowStatusPayload): void {

@@ -14,6 +14,8 @@ rove api add --machine deck --repo sma1lboy/rove --prompt "fix the flaky test"
 - **Interrupting a command:** stopping `rx`, or losing the connection, also ends the command and everything it started over there: a polite stop first, a forced one two seconds later. A server left in the background by a command that has already finished keeps running. `rx '…' | head` behaves as it does locally: the command finishes unless it writes again. A command you stop while its input is still open, from a pipe that has not ended or a terminal, keeps running unless the connection is lost. This needs `perl` on the remote machine, which macOS and most Linux systems have; without it, and on Windows, an interrupted command keeps running there.
 - **Files and deletion:** **Files**, diffs, and new shell tabs read the remote worktree. Deleting the session removes the remote worktree (keeps the branch); if the machine is offline, deletion requires `--force` and leaves the remote worktree behind.
 
+- **Pages:** a dev server started with `rx` opens in the Browser panel like a local one, over SSH ([Pages on another computer](BROWSER-DEV-SERVERS.md#pages-on-another-computer)).
+
 ## Forward remote MCP servers
 
 Expose an MCP server running on a remote machine (such as its local browser) to local Claude Code sessions working on that machine:

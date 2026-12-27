@@ -16,6 +16,7 @@ import {
   listApprovedProxyPorts,
   revokeApprovedProxyPort,
 } from "../src/browser/preview/approved-ports.ts"
+import { type PortView, troubleOf } from "../src/browser/preview/use-port-state.ts"
 import { MAX_RELAY_PROXY_BODY_BYTES, type Tunnel, relayTransport } from "../src/relay/relay-adapters.ts"
 import { createStore } from "../src/store.ts"
 
@@ -57,6 +58,41 @@ describe("local-proxy-client helpers", () => {
     expect(
       buildProxyFrameUrl({ basePath: "/__port/abc1234567890def/" }, "http://localhost:3430/sessions/1?view=log#tail"),
     ).toBe("/__port/abc1234567890def/sessions/1?view=log#tail")
+  })
+
+  test("a port on another computer is asked for, remembered and approved apart from the same port here", async () => {
+    const home = { taskId: "T", machine: "deck", label: "Steam Deck" }
+    const asked: object[] = []
+    const client = {
+      request: async (_op: string, args: object) => {
+        asked.push(args)
+        return { port: 5173, origin: `http://mac.local:${27800 + asked.length}`, ticket: "t", asked: 0 }
+      },
+    } as unknown as BridgeClient
+    const here = await requestProxyGrant(client, 5173, false)
+    const there = await requestProxyGrant(client, 5173, false, { home })
+    expect(asked).toEqual([
+      { port: 5173, own: true },
+      { port: 5173, own: true, taskId: "T", machine: "deck" },
+    ])
+    expect(readyProxyGrant(5173)).toBe(here)
+    expect(readyProxyGrant(5173, home)).toBe(there)
+
+    approveProxyPort(5173, "mac")
+    expect(isProxyPortApproved(5173, "mac", "deck")).toBe(false)
+    approveProxyPort(5173, "mac", "deck")
+    resetProxyMemoryForTest()
+    expect(isProxyPortApproved(5173, "mac", "deck")).toBe(true)
+    expect(isProxyPortApproved(5173, "mac", "gpu")).toBe(false)
+  })
+
+  test("a lost page stays under a note, and gives way to the message once a load of it failed", () => {
+    const at = (state: PortView["state"], missed: number): PortView => ({ state, missed, seen: `${state} ${missed}` })
+    expect(troubleOf(null, null)).toBeNull()
+    expect(troubleOf(at("open", 2), 2)).toBeNull()
+    expect(troubleOf(at("closed", 0), null)).toEqual({ state: "closed", covers: true })
+    expect(troubleOf(at("away", 2), 2)).toEqual({ state: "away", covers: false })
+    expect(troubleOf(at("away", 3), 2)).toEqual({ state: "away", covers: true })
   })
 
   test("a preview on its own origin needs no service worker and keeps its address across a reconnect", async () => {

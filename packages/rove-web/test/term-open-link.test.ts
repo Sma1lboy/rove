@@ -57,3 +57,13 @@ test("on a desktop every link opens in a new tab as before", () => {
   expect(panelOpen.get()).toBe(false)
   expect(isLocalBrowserHref("http://0.0.0.0:8000/")).toBe(false)
 })
+
+test("a link printed on another computer opens in the panel, where it can reach that computer", () => {
+  phone = false
+  setActiveBrowserContext("T", "mac", "deck")
+  openTerminalLink("http://localhost:5173/app")
+  expect(left).toEqual([])
+  expect(panelOpen.get()).toBe(true)
+  openTerminalLink("https://example.com/")
+  expect(left).toEqual(["https://example.com/"])
+})
