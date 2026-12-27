@@ -61,6 +61,7 @@ func (m *Model) encodingPick(app *state.App, sess *session, c *fileContent) {
 		}
 		m.keepFileDraft(sess, c)
 		m.picked[key] = v
+		m.keepPicked(key)
 		c.busy = false
 		m.reloadContent(sess, c, false)
 		m.bump(sess)

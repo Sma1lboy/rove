@@ -83,3 +83,47 @@ func (m *Model) keepSession(sess *session) {
 		log.Printf("[rove-native] keep recent files: %v", err)
 	}
 }
+
+const pickedKept = 200
+
+func (m *Model) loadPicked(path string) {
+	m.pickedFile = path
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return
+	}
+	kept := map[string]string{}
+	if err := json.Unmarshal(data, &kept); err != nil {
+		log.Printf("[rove-native] picked encodings unreadable: %v", err)
+		return
+	}
+	for key, v := range kept {
+		if slices.Contains(pickedEncodings, v) {
+			m.picked[key] = v
+		}
+	}
+}
+
+func (m *Model) keepPicked(latest string) {
+	for key := range m.picked {
+		if len(m.picked) <= pickedKept {
+			break
+		}
+		if key != latest {
+			delete(m.picked, key)
+		}
+	}
+	if m.pickedFile == "" {
+		return
+	}
+	data, err := json.Marshal(m.picked)
+	if err == nil {
+		err = os.MkdirAll(filepath.Dir(m.pickedFile), 0o755)
+	}
+	if err == nil {
+		err = os.WriteFile(m.pickedFile, data, 0o600)
+	}
+	if err != nil {
+		log.Printf("[rove-native] keep picked encodings: %v", err)
+	}
+}

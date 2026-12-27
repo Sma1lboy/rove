@@ -258,6 +258,7 @@ type Model struct {
 	recentFile   string
 	dataDir      string
 	picked       map[string]string
+	pickedFile   string
 	lastCtx      *ui.Context
 	taskID       string
 	panel        panelKind
@@ -300,6 +301,7 @@ func modelFor(app *state.App) *Model {
 			m.dataDir = dir
 			m.loadDrafts(filepath.Join(dir, "file-drafts.json"))
 			m.loadRecent(filepath.Join(dir, "recent-files.json"))
+			m.loadPicked(filepath.Join(dir, "file-encodings.json"))
 			m.restoreSaved()
 		}
 		mygo.App.OnBeforeQuit(func(*mygo.QuitEvent) { m.keepOpenDrafts() })
