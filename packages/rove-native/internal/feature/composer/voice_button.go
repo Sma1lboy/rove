@@ -2,6 +2,7 @@ package composer
 
 import (
 	"math"
+	"rove-native/internal/dictation"
 	"strings"
 	"time"
 
@@ -44,7 +45,13 @@ func (sc *composerState) holdAfter(slot **voicePress, p *voicePress, begin func(
 func voiceButton(app *state.App, h feature.ComposerHandle) {
 	sc := stateOf(app)
 	sc.bind(h)
-	ui.Show(func() bool { return sc.voiceSig.Get().Available }, func() {
+	device := dictation.Signal(app)
+	ui.Watch(app.Page.Get, func(page, prev string) {
+		if prev == "settings" && page != "settings" {
+			sc.fetchVoiceStatus()
+		}
+	})
+	ui.Show(func() bool { return sc.voiceSig.Get().Available && device.Get().Mode != "off" }, func() {
 		recording := func() bool { return sc.voiceSig.Get().Phase == "recording" }
 		transcribing := func() bool { return sc.voiceSig.Get().Phase == "transcribing" }
 		accent := func() s.Color {

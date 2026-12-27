@@ -73,11 +73,11 @@ func enginesStatus(app *state.App, es *engineState) {
 				s.FontSize(sz.Body), s.Wrap(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Error }),
 			)
-			settingButton(app, "engines-retry", tr("settings.retry"), false, nil, func() {
+			kit.Button(app, kit.ButtonProps{Key: "engines-retry", Label: tr("settings.retry"), OnClick: func() {
 				es.err.Set("")
 				es.loaded.Set(0)
 				go es.load()
-			})
+			}})
 		})
 	})
 }

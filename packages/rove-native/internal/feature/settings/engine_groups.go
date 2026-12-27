@@ -70,13 +70,10 @@ func integrationsSection(app *state.App, es *engineState) {
 				return ratioLabel(installed, total)
 			}, nil, func() {
 				ui.Show(func() bool { return need() > 0 }, func() {
-					settingButton(app, "engines-integrations-install", countLabel("settings.engines.integrationsInstall", need),
-						true, es.integrationsBusy.Get, func() { es.runIntegrations("engines.hooks.install") })
+					kit.Button(app, kit.ButtonProps{Key: "engines-integrations-install", Label: countLabel("settings.engines.integrationsInstall", need), Tone: kit.Primary, Disabled: es.integrationsBusy.Get, OnClick: func() { es.runIntegrations("engines.hooks.install") }})
 				}, func() { upToDate(app) })
 				ui.Show(func() bool { return onDiskHooks(es) > 0 }, func() {
-					settingButton(app, "engines-integrations-remove",
-						countLabel("settings.engines.integrationsRemove", func() int { return onDiskHooks(es) }),
-						false, es.integrationsBusy.Get, func() { es.runIntegrations("engines.hooks.uninstall") })
+					kit.Button(app, kit.ButtonProps{Key: "engines-integrations-remove", Label: countLabel("settings.engines.integrationsRemove", func() int { return onDiskHooks(es) }), Disabled: es.integrationsBusy.Get, OnClick: func() { es.runIntegrations("engines.hooks.uninstall") }})
 				}, func() {})
 			})
 		})
@@ -110,7 +107,7 @@ func skillSection(app *state.App, es *engineState) {
 			return ratioLabel(installed, total)
 		}, nil, func() {
 			ui.Show(func() bool { return need() > 0 }, func() {
-				settingButton(app, "engines-skill-install", countLabel("settings.engines.skillInstallN", need), true, nil, es.installSkill)
+				kit.Button(app, kit.ButtonProps{Key: "engines-skill-install", Label: countLabel("settings.engines.skillInstallN", need), Tone: kit.Primary, OnClick: es.installSkill})
 			}, func() {
 				ui.Show(func() bool {
 					_, total := counts()

@@ -215,11 +215,13 @@ type session struct {
 	notesBusy   bool
 	notesLoaded bool
 	notesErr    string
-	sending     bool
-	notice      string
-	noticeErr   bool
-	trayOpen    *ui.Signal[bool]
-	pick        *notePick
+
+	background *backgroundPane
+	sending    bool
+	notice     string
+	noticeErr  bool
+	trayOpen   *ui.Signal[bool]
+	pick       *notePick
 
 	root          string
 	recent        []string
@@ -376,6 +378,7 @@ func (m *Model) session(id string) *session {
 			foldChoice:  map[string]bool{},
 			marks:       map[string]string{},
 			blockStates: map[string]*blockState{},
+			background:  newBackgroundPane(),
 		}
 		m.seedSession(s)
 		for _, dir := range m.recentFor(id).Expanded {
@@ -583,6 +586,9 @@ func (m *Model) pollTick() {
 			m.loadDiffFiles(s, false)
 			m.refreshContent(s)
 			m.filesTick(s)
+			if s.background.mounted > 0 {
+				m.loadBackground(s, false)
+			}
 			m.readPR(s)
 		case panelChanges:
 			m.loadDiffFiles(s, false)

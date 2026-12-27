@@ -1,7 +1,6 @@
 package settings
 
 import (
-	"context"
 	"maps"
 	"slices"
 	"strings"
@@ -172,15 +171,13 @@ func (es *engineState) onOpen() {
 }
 
 func (es *engineState) loadIcons() {
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-	defer cancel()
 	var reply struct {
 		Engines []struct {
 			ID   string               `json:"id"`
 			Icon *icons.RawEngineIcon `json:"icon"`
 		} `json:"engines"`
 	}
-	if err := es.app.Client.Request(ctx, "engines.list", map[string]any{"all": true}, &reply); err != nil {
+	if err := kit.Call(es.app, 20*time.Second, "engines.list", map[string]any{"all": true}, &reply); err != nil {
 		return
 	}
 	all := make(map[string]icons.EngineIcon, len(reply.Engines))
@@ -203,14 +200,12 @@ func (es *engineState) load() {
 	es.loading = true
 	es.mu.Unlock()
 	for {
-		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		var data enginesData
-		err := es.app.Client.Request(ctx, "engines.settings", nil, &data)
-		cancel()
+		err := kit.Call(es.app, 20*time.Second, "engines.settings", nil, &data)
 		es.app.Post(func() {
 			if err != nil {
 				if es.loaded.Peek() == 0 {
-					es.err.Set(errorText(err))
+					es.err.Set(kit.ErrorText(err))
 					es.loaded.Set(2)
 				}
 				return
@@ -272,7 +267,7 @@ func (es *engineState) run(op string, args map[string]any, done func(errText str
 		kit.ToastError(es.ctx, err)
 		go es.load()
 		if done != nil {
-			done(errorText(err))
+			done(kit.ErrorText(err))
 		}
 	})
 }
@@ -356,19 +351,17 @@ func (es *engineState) installCommand(command string) {
 		return
 	}
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-		defer cancel()
 		var scratch struct {
 			TaskID string `json:"taskId"`
 		}
-		if err := es.app.Client.Request(ctx, "task.openScratch", nil, &scratch); err != nil {
+		if err := kit.Call(es.app, 30*time.Second, "task.openScratch", nil, &scratch); err != nil {
 			es.app.Post(func() { kit.ToastError(es.ctx, err) })
 			return
 		}
 		if scratch.TaskID == "" {
 			return
 		}
-		if err := es.app.Client.Request(ctx, "tab.new", map[string]any{
+		if err := kit.Call(es.app, 30*time.Second, "tab.new", map[string]any{
 			"taskId": scratch.TaskID, "kind": "shell", "own": true, "type": cmd,
 		}, nil); err != nil {
 			es.app.Post(func() { kit.ToastError(es.ctx, err) })
