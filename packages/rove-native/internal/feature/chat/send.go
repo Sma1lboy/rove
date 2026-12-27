@@ -83,6 +83,7 @@ func (m *Model) Send() {
 }
 
 func (m *Model) send(queued bool) {
+	m.leavePast()
 	s := m.current()
 	if s == nil {
 		return

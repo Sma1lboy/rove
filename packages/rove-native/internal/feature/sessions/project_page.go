@@ -2,6 +2,7 @@ package sessions
 
 import (
 	"context"
+	"fmt"
 	"log"
 	"maps"
 	"sort"
@@ -13,6 +14,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/feature"
+	"rove-native/internal/feature/convsearch"
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
 	"rove-native/internal/state"
@@ -135,7 +137,7 @@ func taskLookOf(t state.Task) Look {
 	}
 }
 
-func projectView(app *state.App, _ *feature.Registry) {
+func projectView(app *state.App, r *feature.Registry) {
 	repo := func() string { return projectOf(app) }
 	ctx := ui.Current()
 	tab := ui.NewSignal("active")
@@ -143,6 +145,17 @@ func projectView(app *state.App, _ *feature.Registry) {
 	picked := ui.NewSignal(false)
 	chosen := ui.NewSignalFunc(map[string]bool{}, maps.Equal)
 	busy := ui.NewSignal(false)
+	said := convsearch.For(app, "sessions")
+	ui.Watch(func() string {
+		if picked.Get() {
+			return "\x00" + repo()
+		}
+		return query.Get() + "\x00" + repo()
+	}, func(now, _ string) {
+		text, scope, _ := strings.Cut(now, "\x00")
+		said.Run(text, scope)
+	})
+	ui.OnCleanup(func() { app.Post(said.Reset) })
 	sz := sessionType(app)
 
 	collect := func(kind string, needle string) []state.Task {
@@ -383,7 +396,18 @@ func projectView(app *state.App, _ *feature.Registry) {
 			}
 
 			ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
-				ui.Show(func() bool { return len(rows()) > 0 }, func() {
+				listed := func() map[string]bool {
+					ids := map[string]bool{}
+					for _, t := range append(collect("active", ""), collect("archived", "")...) {
+						ids[t.ID] = true
+					}
+					return ids
+				}
+				hasSaid := func() bool {
+					_, shown := listedSaid(said.State.Get(), listed())
+					return shown
+				}
+				ui.Show(func() bool { return len(rows()) > 0 || hasSaid() }, func() {
 					ui.ScrollView().Scrollbars(false).Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
 						ui.Column().Style(s.Width(s.Fill), s.MaxWidth(760), s.Gap(2)).Children(func() {
 							for _, task := range rows() {
@@ -495,6 +519,11 @@ func projectView(app *state.App, _ *feature.Registry) {
 									})
 								})
 							}
+							ui.DynamicOn(func() string { return fmt.Sprint(said.State.Get()) }, func(string) {
+								if st, shown := listedSaid(said.State.Peek(), listed()); shown {
+									projectSaid(app, r, st, repo() != "")
+								}
+							})
 						})
 					})
 				}, func() {

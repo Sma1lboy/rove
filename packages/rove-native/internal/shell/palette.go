@@ -3,6 +3,7 @@ package shell
 import (
 	"cmp"
 	"slices"
+	"strconv"
 	"strings"
 
 	s "github.com/egoist/mygo/style"
@@ -10,6 +11,7 @@ import (
 
 	"rove-native/internal/bridge"
 	"rove-native/internal/feature"
+	"rove-native/internal/feature/convsearch"
 	"rove-native/internal/i18n"
 	"rove-native/internal/keys"
 	"rove-native/internal/kit"
@@ -24,6 +26,8 @@ const (
 	paletteCommand paletteKind = "command"
 	palettePage    paletteKind = "page"
 	paletteSection paletteKind = "section"
+	paletteHit     paletteKind = "hit"
+	paletteNote    paletteKind = "note"
 )
 
 type paletteItem struct {
@@ -39,6 +43,13 @@ type paletteItem struct {
 	taskID   string
 	pageID   string
 	first    bool
+	hit      convsearch.Hit
+	query    string
+	failed   bool
+}
+
+func (it paletteItem) selectable() bool {
+	return it.kind != paletteSection && it.kind != paletteNote
 }
 
 type paletteRow struct {
@@ -478,12 +489,27 @@ func paletteEntries(app *state.App, reg *feature.Registry, query string) []palet
 		addActions()
 		addTasks()
 	}
+	return append(out, paletteSaid(app, len(out) == 0)...)
+}
+
+func paletteSaid(app *state.App, first bool) []paletteItem {
+	st := convsearch.For(app, "palette").State.Get()
+	if st.Kind == convsearch.Idle {
+		return nil
+	}
+	out := []paletteItem{{key: "section:said", kind: paletteSection, title: i18n.T("convsearch.inConversations"), first: first}}
+	for _, h := range st.Hits() {
+		out = append(out, paletteItem{key: h.Key(), kind: paletteHit, title: h.Title, hit: h, query: st.Query})
+	}
+	for i, note := range convsearch.Notes(st) {
+		out = append(out, paletteItem{key: "note:" + strconv.Itoa(i) + note, kind: paletteNote, title: note, failed: st.Kind == convsearch.Failed})
+	}
 	return out
 }
 
 func firstSelectable(items []paletteItem) string {
 	for _, it := range items {
-		if it.kind != paletteSection {
+		if it.selectable() {
 			return it.key
 		}
 	}
@@ -591,12 +617,14 @@ func paletteStatusDots(app *state.App, status *bridge.RowStatus) {
 func commandPalette(app *state.App, reg *feature.Registry) {
 	query := ui.NewSignal("")
 	chosen := ui.NewSignal("")
+	said := convsearch.For(app, "palette")
+	held := ""
 	var listView *ui.ListElement[paletteItem, string]
 	matches := func() []paletteItem { return paletteEntries(app, reg, query.Get()) }
 	selectable := func(items []paletteItem) []paletteItem {
 		out := make([]paletteItem, 0, len(items))
 		for _, it := range items {
-			if it.kind != paletteSection {
+			if it.selectable() {
 				out = append(out, it)
 			}
 		}
@@ -608,12 +636,16 @@ func commandPalette(app *state.App, reg *feature.Registry) {
 			chosen.Set(firstSelectable(paletteEntries(app, reg, "")))
 		} else {
 			query.Set("")
+			held = ""
+			said.Reset()
 		}
 	})
 	ui.Watch(query.Get, func(q, _ string) {
 		if !app.PaletteOpen.Peek() {
 			return
 		}
+		held = ""
+		said.Run(q, "")
 		list := paletteEntries(app, reg, q)
 		chosen.Set(firstSelectable(list))
 		if listView != nil {
@@ -622,6 +654,7 @@ func commandPalette(app *state.App, reg *feature.Registry) {
 	})
 	ui.WatchFunc(func() struct{} {
 		app.Tasks.Get()
+		said.State.Get()
 		return struct{}{}
 	}, func(struct{}, struct{}) {
 		if !app.PaletteOpen.Peek() {
@@ -640,11 +673,21 @@ func commandPalette(app *state.App, reg *feature.Registry) {
 				chosen.Set(first)
 			}
 		}
+		if held != "" && held == query.Peek() && !said.Pending(held) {
+			held = ""
+			if hits := said.State.Peek().Hits(); len(hits) > 0 {
+				app.PaletteOpen.Set(false)
+				convsearch.Open(app, reg, hits[0])
+			}
+		}
 	}, nil)
 	pickItem := func(it paletteItem) {
 		switch it.kind {
-		case paletteSection:
+		case paletteSection, paletteNote:
 			return
+		case paletteHit:
+			app.PaletteOpen.Set(false)
+			convsearch.Open(app, reg, it.hit)
 		case paletteTask:
 			app.PaletteOpen.Set(false)
 			app.Select(it.taskID)
@@ -658,11 +701,16 @@ func commandPalette(app *state.App, reg *feature.Registry) {
 			}
 		}
 	}
-	pick := func(key string) {
+	submit := func(key string) {
+		q := query.Peek()
+		if said.Pending(q) && (key == "" || strings.HasPrefix(key, "hit:") && said.State.Peek().Query != strings.TrimSpace(q)) {
+			held = q
+			return
+		}
 		if key == "" {
 			return
 		}
-		for _, it := range paletteEntries(app, reg, query.Peek()) {
+		for _, it := range paletteEntries(app, reg, q) {
 			if it.key == key {
 				pickItem(it)
 				return
@@ -726,7 +774,7 @@ func commandPalette(app *state.App, reg *feature.Registry) {
 			inputBox := ui.Box().Style(s.Width(s.Fill)).Children(func() {
 				input = ui.TextInput(query)
 				input.Placeholder(func() string { return i18n.T("shell.paletteInput") }).
-					OnSubmit(func() { pick(chosen.Peek()) }).
+					OnSubmit(func() { submit(chosen.Peek()) }).
 					Style(
 						s.Width(s.Fill), s.Height(32), s.Padding(0, 8), s.Radius(0),
 						s.Background(s.Transparent),
@@ -777,6 +825,13 @@ func commandPalette(app *state.App, reg *feature.Registry) {
 					})
 					return
 				}
+				if it.kind == paletteNote {
+					row.Element().Label(it.title)
+					ui.Box().Style(s.Width(s.Fill), s.Padding(4, 8)).Children(func() {
+						convsearch.Note(app, it.title, it.failed)
+					})
+					return
+				}
 				hovered := ui.NewSignal(false)
 				row.Element().OnClick(func() { pickItem(it) }).Label(it.title)
 				ui.Effect(func() {
@@ -784,15 +839,21 @@ func commandPalette(app *state.App, reg *feature.Registry) {
 						input.ActiveDescendant(row.Element())
 					}
 				})
+				fill := s.Background(func() s.Color {
+					if !row.Selected() && !hovered.Get() {
+						return s.Transparent
+					}
+					pal := app.Palette.Get()
+					return pal.Sidebar.Mix(pal.Ink, 0.07)
+				})
+				if it.kind == paletteHit {
+					ui.Box().Style(s.Width(s.Fill), s.Radius(8), s.Padding(8), fill).OnHover(hovered.Set).Children(func() {
+						convsearch.Row(app, it.hit, it.query, false)
+					})
+					return
+				}
 				ui.Row().Style(
-					s.Width(s.Fill), s.Height(33), s.Radius(8), s.Padding(0, 8), s.Gap(12), s.Align(s.Center),
-					s.Background(func() s.Color {
-						if !row.Selected() && !hovered.Get() {
-							return s.Transparent
-						}
-						pal := app.Palette.Get()
-						return pal.Sidebar.Mix(pal.Ink, 0.07)
-					}),
+					s.Width(s.Fill), s.Height(33), s.Radius(8), s.Padding(0, 8), s.Gap(12), s.Align(s.Center), fill,
 				).OnHover(hovered.Set).Children(func() {
 					ui.Text(it.title).Style(
 						s.FontSize(sz.Body), s.LineHeight(theme.BodyLineHeight), s.SingleLine(true), s.Shrink(1), s.MinWidth(0),
