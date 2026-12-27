@@ -176,3 +176,23 @@ test("a reply is on screen once when the history has it before the engine says i
   expect(shown([last])).toContain('data-tp-part="live-text"')
   expect(shown([last, asked, { ...last, timestamp: new Date(3_000).toISOString() }])).not.toContain("live-text")
 })
+
+test("an engine whose screen the chat cannot read shows its running turn from the session's status", () => {
+  Reflect.set(globalThis, "window", { matchMedia: () => ({ matches: false }) })
+  setSystemTime(new Date(5_000))
+  const asked = { role: "user", timestamp: new Date(1_000).toISOString(), blocks: [{ type: "text", text: "Hello" }] }
+  const Status = ({ row }: { row: TaskRow }) => {
+    const transcript = addPage(EMPTY, [asked], 0)
+    const entries = visibleEntries(transcript)
+    return <aside>{useLiveChat({ model, task: row, active: true, entries, transcript }).status}</aside>
+  }
+  const shown = (protocol: string, tab: string, kind: string) => {
+    const row = { ...task, engine: { id: protocol, protocol }, tabStatus: { [tab]: { kind, since: 0 } } }
+    return words(renderToStaticMarkup(<Status row={row as unknown as TaskRow} />).replace(SEEN, ""))
+  }
+  expect(shown("antigravity", "tab-1", "running")).toBe("Working out the next step 4s")
+  expect(shown("antigravity", "tab-1", "needs-input")).toBe("")
+  expect(shown("antigravity", "tab-1", "done")).toBe("")
+  expect(shown("antigravity", "tab-2", "running")).toBe("")
+  expect(shown("claude", "tab-1", "running")).toBe("")
+})
