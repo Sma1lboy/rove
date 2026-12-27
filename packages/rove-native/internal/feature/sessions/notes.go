@@ -87,24 +87,24 @@ func notesDialog(app *state.App) {
 		ui.Dynamic(func() {
 			v := d.view.Get()
 			sz := kit.Type(app)
-			ui.Text(v.repo).Style(s.FontSize(sz.Meta()), s.Wrap(true), s.Width(s.Fill), muted)
+			ui.Text(v.repo).Style(s.FontSize(sz.Meta), s.Wrap(true), s.Width(s.Fill), muted)
 			switch {
 			case v.loading:
 				return
 			case v.err != "":
-				ui.Text(v.err).Role(ui.RoleAlert).Style(s.FontSize(sz.Meta()), s.Wrap(true), s.Width(s.Fill),
+				ui.Text(v.err).Role(ui.RoleAlert).Style(s.FontSize(sz.Meta), s.Wrap(true), s.Width(s.Fill),
 					s.TextColor(func() s.Color { return app.Palette.Get().Error }))
 				dialogButton(app, "notes-retry", i18n.T("kit.retry"), kit.Neutral, nil, func() { openNotes(app, v.repo) })
 			case len(v.notes) == 0:
-				ui.Text(i18n.T("sessions.fieldNotesEmpty")).Style(s.FontSize(sz.Body()), s.Wrap(true), s.Width(s.Fill), muted)
+				ui.Text(func() string { return i18n.T("sessions.fieldNotesEmpty") }).Style(s.FontSize(sz.Body), s.Wrap(true), s.Width(s.Fill), muted)
 			default:
 				ui.Column().Style(s.Width(s.Fill), s.MaxHeight(360), s.Overflow(s.Scroll), s.Gap(12)).Children(func() {
 					for i, n := range v.notes {
 						ui.Row().Key("note:"+strconv.Itoa(i)).Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Start)).Children(func() {
 							ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(4)).Children(func() {
 								head := strings.Trim(noteTime(n.At)+" · "+n.Author, " ·")
-								ui.Text(head).Style(s.FontSize(sz.Meta()), muted)
-								ui.Text(n.Text).Style(s.FontSize(sz.Body()), s.Wrap(true),
+								ui.Text(head).Style(s.FontSize(sz.Meta), muted)
+								ui.Text(n.Text).Style(s.FontSize(sz.Body), s.Wrap(true),
 									s.TextColor(func() s.Color { return app.Palette.Get().Ink }))
 							})
 							if n.ID != nil {

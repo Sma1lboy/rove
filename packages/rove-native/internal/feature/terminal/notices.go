@@ -208,43 +208,46 @@ func (p *pane) interruptedBar(app *state.App) {
 		}
 		return fmt.Sprintf("%v|%v|%v|%s|%v|%p", row.Interrupted.Reason, row.Interrupted.StoppedAt, row.Interrupted.ResumingAt, needs, p.EngineExited.Get(), p.Failure.Get())
 	}, func(key string) {
-		if key == "" {
-			return
+		if key != "" {
+			ui.Untrack(func() bool { p.drawInterrupted(app); return true })
 		}
-		row, ok := p.interruptedRow()
-		if !ok {
-			return
-		}
-		in := row.Interrupted
-		resuming := in.ResumingAt > 0 && float64(time.Now().UnixMilli())-in.ResumingAt < 3*60_000
-		bar := noticeColumn(app)
-		bar.Style(s.Margin(4), s.NoShrink(true))
-		bar.Children(func() {
-			ui.Text(func() string { return interruptedText(row) }).Style(
-				s.FontSize(kit.Type(app).Meta), s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
-			)
-			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
-				if in.Needs == nil || resuming {
-					kit.Link(app, "terminal-interrupted-continue", func() string {
-						if resuming {
-							return i18n.T("terminal.continuing")
-						}
-						return i18n.T("terminal.continue")
-					}, func() {
-						if !resuming {
-							p.resumeInterrupted(row)
-						}
-					})
-				}
-				if !resuming {
-					kit.Link(app, "terminal-interrupted-dismiss", func() string { return i18n.T("terminal.dismiss") }, func() {
-						p.dismissInterrupted(row)
-					})
-				}
-			})
-			if p.EngineExited.Peek() && p.Failure.Peek() != nil {
-				p.failureCard(app, p.Failure.Peek())
+	})
+}
+
+func (p *pane) drawInterrupted(app *state.App) {
+	row, ok := p.interruptedRow()
+	if !ok {
+		return
+	}
+	in := row.Interrupted
+	resuming := in.ResumingAt > 0 && float64(time.Now().UnixMilli())-in.ResumingAt < 3*60_000
+	bar := noticeColumn(app)
+	bar.Style(s.Margin(4), s.NoShrink(true))
+	bar.Children(func() {
+		ui.Text(func() string { return interruptedText(row) }).Style(
+			s.FontSize(kit.Type(app).Meta), s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+		)
+		ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+			if in.Needs == nil || resuming {
+				kit.Link(app, "terminal-interrupted-continue", func() string {
+					if resuming {
+						return i18n.T("terminal.continuing")
+					}
+					return i18n.T("terminal.continue")
+				}, func() {
+					if !resuming {
+						p.resumeInterrupted(row)
+					}
+				})
+			}
+			if !resuming {
+				kit.Link(app, "terminal-interrupted-dismiss", func() string { return i18n.T("terminal.dismiss") }, func() {
+					p.dismissInterrupted(row)
+				})
 			}
 		})
+		if p.EngineExited.Peek() && p.Failure.Peek() != nil {
+			p.failureCard(app, p.Failure.Peek())
+		}
 	})
 }

@@ -20,7 +20,7 @@ func (m *Model) rewindDialog(app *state.App) {
 		)
 		panel.OverlayShortcut(0, ui.KeyEscape, func() { st.open.Set(false) })
 		panel.Children(func() {
-			ui.Text(i18n.T("chat.rewind.title")).Style(
+			ui.Text(func() string { return i18n.T("chat.rewind.title") }).Style(
 				s.FontSize(displaySize(app)), s.FontWeight(s.Semibold), s.SingleLine(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 			)
@@ -33,7 +33,7 @@ func (m *Model) rewindDialog(app *state.App) {
 			ui.Show(func() bool { return st.loading.Get() }, func() {
 				ui.Row().Style(s.Width(s.Fill), s.Padding(16), s.Gap(8), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
 					ui.Spinner()
-					ui.Text(i18n.T("chat.rewind.loading")).Style(
+					ui.Text(func() string { return i18n.T("chat.rewind.loading") }).Style(
 						s.FontSize(metaSize(app)), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 					)
 				})
@@ -78,7 +78,7 @@ func (m *Model) rewindPlan(app *state.App) {
 			ui.Column().Style(s.Width(s.Fill), s.Gap(10)).Children(func() {
 				if len(choices) > 1 {
 					ui.Column().Style(s.Gap(4)).Children(func() {
-						ui.Text(i18n.T("chat.rewind.what")).Style(
+						ui.Text(func() string { return i18n.T("chat.rewind.what") }).Style(
 							s.FontSize(metaSize(app)), s.FontWeight(s.Medium),
 							s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 						)

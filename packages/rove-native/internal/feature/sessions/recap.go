@@ -299,7 +299,7 @@ func recapSection(app *state.App, keep func(taskID string) bool) {
 				} else {
 					icons.Icon("chevron-right").Style(s.Width(12), s.Height(12), s.TextColor(func() s.Color { return app.Palette.Get().Muted }))
 				}
-				ui.Text(i18n.T("sessions.recap")).Style(
+				ui.Text(func() string { return i18n.T("sessions.recap") }).Style(
 					s.FontSize(12), s.FontWeight(s.Semibold), s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 				)
 				for _, group := range recapGroups {

@@ -161,7 +161,7 @@ func chipRow(app *state.App, mark string, body func()) {
 	sz := kit.Type(app)
 	ui.Row().Style(s.Width(s.Fill), s.Padding(0, 16, 8, 16), s.Gap(4), s.Align(s.Center), s.NoShrink(true)).Children(func() {
 		ui.Text(mark).Style(
-			s.Font("monospace"), s.FontSize(sz.Meta()), s.NoShrink(true),
+			s.Font("monospace"), s.FontSize(sz.Meta), s.NoShrink(true),
 			s.TextColor(func() s.Color { return app.Palette.Get().Accent }),
 		)
 		body()
@@ -170,7 +170,7 @@ func chipRow(app *state.App, mark string, body func()) {
 
 func chipNote(app *state.App, text func() string) {
 	ui.Text(text).Style(
-		s.Font("monospace"), s.FontSize(kit.Type(app).Meta()), s.SingleLine(true), s.MarginLeft(4), s.Shrink(1), s.MinWidth(0),
+		s.Font("monospace"), s.FontSize(kit.Type(app).Meta), s.SingleLine(true), s.MarginLeft(4), s.Shrink(1), s.MinWidth(0),
 		s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 	)
 }
@@ -190,7 +190,7 @@ func (r *rail) searchChip() {
 			}).
 			Style(
 				s.Grow(1), s.MinWidth(0), s.Height(18), s.Padding(0), s.BorderWidth(0), s.Background(s.Transparent),
-				s.Font("monospace"), s.FontSize(kit.Type(app).Meta()),
+				s.Font("monospace"), s.FontSize(kit.Type(app).Meta),
 				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 				s.PlaceholderColor(func() s.Color { return app.Palette.Get().Subtle }),
 			)

@@ -31,7 +31,7 @@ func listedSaid(st convsearch.State, listed map[string]bool) (convsearch.State, 
 func projectSaid(app *state.App, r *feature.Registry, st convsearch.State, scoped bool) {
 	ui.Column().Style(s.Width(s.Fill), s.Gap(4), s.PaddingTop(12)).Children(func() {
 		ui.Text(func() string { return i18n.T("convsearch.inConversations") }).Style(
-			s.FontSize(kit.Type(app).Meta()), s.FontWeight(s.Medium), s.Padding(0, 8),
+			s.FontSize(kit.Type(app).Meta), s.FontWeight(s.Medium), s.Padding(0, 8),
 			s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 		)
 		for _, hit := range st.Hits() {

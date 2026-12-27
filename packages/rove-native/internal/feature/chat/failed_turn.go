@@ -198,7 +198,7 @@ func botModelPick(app *state.App, taskID, tabID string, picked, now *ui.Signal[s
 	})
 	ui.Show(func() bool { return len(ids.Get()) > 0 }, func() {
 		sel := ui.SelectNamed(picked, ids, func(id string) string { return cmp.Or(labels[id], id) })
-		sel.Key("chat-failed-model").Label(i18n.T("rewind.botModel")).Style(kit.Select(app))
+		sel.Key("chat-failed-model").Label(func() string { return i18n.T("rewind.botModel") }).Style(kit.Select(app))
 		c := ui.Current()
 		sel.OnChange(func() {
 			id, from := picked.Peek(), current

@@ -124,7 +124,7 @@ func View(app *state.App, reg *feature.Registry) {
 		ui.Show(r.moving.Get, r.moveChip, func() {})
 		ui.Show(func() bool { return app.Loaded.Get() && !r.searching.Get() && len(items()) == 0 }, func() {
 			ui.Text(func() string { return i18n.T("sessions.empty") }).Style(
-				s.FontSize(kit.Type(app).Meta()),
+				s.FontSize(kit.Type(app).Meta),
 				s.Width(s.Fill), s.Padding(12, 8, 12, 12), s.SingleLine(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 			)

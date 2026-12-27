@@ -75,7 +75,7 @@ func (v *notebookView) bump() { v.rev.Update(func(n int) int { return n + 1 }) }
 func (v *notebookView) markdownTheme() *markdown.Theme {
 	pals := v.app.Palettes.Peek()
 	md := theme.MarkdownTheme(pals.Light, pals.Dark)
-	md.FontSize = kit.Type(v.app).Body()
+	md.FontSize = ui.Untrack(kit.Type(v.app).Body)
 	return md
 }
 
@@ -95,7 +95,7 @@ func (v *notebookView) renderBook() {
 		if v.book == nil {
 			return ""
 		}
-		return fmt.Sprintf("%p|%d", v.book, v.paletteSeq)
+		return fmt.Sprintf("%p|%d|%g", v.book, v.paletteSeq, kit.Type(app).Body())
 	}, func(string) {
 		book := v.book
 		if book == nil {

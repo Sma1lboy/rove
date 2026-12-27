@@ -294,7 +294,7 @@ func folderBrowser(app *state.App, ns *session, start string, picked func() []st
 						idx := i
 						row := r
 						if i == actions && empty {
-							ui.Text(i18n.T("newsession.folderEmpty")).Style(
+							ui.Text(func() string { return i18n.T("newsession.folderEmpty") }).Style(
 								s.Padding(6, 10), s.FontSize(kit.Type(app).Meta),
 								s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 							)

@@ -233,7 +233,7 @@ func (r *rail) pickBar() {
 				Key("sessions-pick-archive").Role(ui.RoleButton).Label(text).Children(func() {
 				icons.Icon("archive").Style(s.Width(14), s.Height(14), s.NoShrink(true),
 					s.TextColor(func() s.Color { return app.Palette.Get().Muted }))
-				ui.Text(text).Style(s.FontSize(kit.Type(app).Meta()), s.SingleLine(true),
+				ui.Text(text).Style(s.FontSize(kit.Type(app).Meta), s.SingleLine(true),
 					s.TextColor(func() s.Color { return app.Palette.Get().Ink }))
 			})
 		})

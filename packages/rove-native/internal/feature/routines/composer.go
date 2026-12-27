@@ -82,7 +82,7 @@ func composerDialog(app *state.App, m *Model) {
 					opts := append([]string{""}, repos...)
 					ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
 						fieldLabel(app, i18n.T("routines.fieldRepo"))
-						ui.Text("↑/↓").Style(s.FontSize(kit.Type(app).Meta), s.TextColor(app.Palette.Get().Subtle))
+						ui.Text("↑/↓").Style(s.FontSize(kit.Type(app).Meta), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }))
 					})
 					picks := make([]kit.Pick, len(opts))
 					for i, value := range opts {

@@ -192,7 +192,7 @@ func taskRow(r *rail, it Item, engines *ui.Signal[engineIcons], faces *ui.Signal
 								)
 							}
 							ui.Text(line.Text).Style(
-								s.FontSize(sz.Meta()), s.SingleLine(true), s.Shrink(1), s.MinWidth(0),
+								s.FontSize(sz.Meta), s.SingleLine(true), s.Shrink(1), s.MinWidth(0),
 								s.TextColor(func() s.Color {
 									p := app.Palette.Get()
 									if line.Kind == "working" {
@@ -251,7 +251,7 @@ func rowTitle(app *state.App, ctx *ui.Context, sz theme.TypeScale, name func() s
 			if text == "" {
 				return
 			}
-			attrs := s.Of(s.FontSize(sz.Title()), s.SingleLine(true))
+			attrs := s.Of(s.FontSize(sz.Title), s.SingleLine(true))
 			layout := p.ShapeText(text, attrs, r.W)
 			*paintedCut = p.ShapeText(text, attrs, 1e6).Width > r.W
 			y := r.Y + (r.H-layout.Height)/2
@@ -289,7 +289,7 @@ func rowTitle(app *state.App, ctx *ui.Context, sz theme.TypeScale, name func() s
 	}, func() {
 		*paintedCut = false
 		text := ui.Text(name).Style(
-			s.FontSize(sz.Title()), s.SingleLine(true), s.MinWidth(0),
+			s.FontSize(sz.Title), s.SingleLine(true), s.MinWidth(0),
 			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 		)
 		if grow {
@@ -353,7 +353,7 @@ func foldToggle(app *state.App, it Item, collapsed *ui.Signal[map[string]bool], 
 		}).Expanded(func() bool { return !folded() }).Children(func() {
 		ui.Show(folded, func() {
 			ui.Row().Style(s.Gap(2), s.Align(s.Center)).Children(func() {
-				ui.Text(fmt.Sprintf("%d", it.ChildCount)).Style(s.Font("monospace"), s.FontSize(kit.Type(app).Meta()), s.TextColor(foldColor))
+				ui.Text(fmt.Sprintf("%d", it.ChildCount)).Style(s.Font("monospace"), s.FontSize(kit.Type(app).Meta), s.TextColor(foldColor))
 				icons.Icon("chevron-right").Style(s.Width(12), s.Height(12), s.TextColor(foldColor))
 			})
 		}, func() {
@@ -390,6 +390,6 @@ func chipKey(app *state.App, it Item) string {
 }
 
 func dynamicChips(r *rail, it Item, body func()) {
-	ui.DynamicOnFunc(func() string { return chipKey(r.app, it) }, func(string) { body() },
+	ui.DynamicOnFunc(func() string { return chipKey(r.app, it) }, func(string) { ui.Untrack(func() bool { body(); return true }) },
 		func(a, b string) bool { return a == b })
 }

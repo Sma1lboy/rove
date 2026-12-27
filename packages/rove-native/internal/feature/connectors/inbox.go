@@ -63,7 +63,7 @@ func inboxCard(app *state.App, m *model, flash bool, example func()) ui.Element 
 }
 
 func inboxSkeleton(app *state.App) {
-	ui.Column().Style(s.Width(s.Fill)).Label(i18n.T("connectors.loading")).Children(func() {
+	ui.Column().Style(s.Width(s.Fill)).Label(func() string { return i18n.T("connectors.loading") }).Children(func() {
 		for _, width := range []float32{60, 40} {
 			ui.Row().Style(s.Width(s.Fill), s.Height(28), s.Align(s.Center)).Children(func() {
 				ui.Box().Style(

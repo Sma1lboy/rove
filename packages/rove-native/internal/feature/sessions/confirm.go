@@ -125,7 +125,7 @@ func confirmDialog(app *state.App) {
 			}
 			return ""
 		}).Style(
-			s.FontSize(kit.Type(app).Body()), s.Wrap(true), s.LineHeight(1.45), s.Width(s.Fill),
+			s.FontSize(kit.Type(app).Body), s.Wrap(true), s.LineHeight(1.45), s.Width(s.Fill),
 			s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 		)
 		ui.Dynamic(func() {
