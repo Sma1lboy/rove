@@ -54,10 +54,11 @@ func machinesBody(app *state.App, m *machinesModel) {
 			ui.Column().Style(
 				s.Width(s.Fill),
 				s.MarginTop(func() float32 { return when(none(), 0, 8) }),
-				s.PaddingTop(func() float32 { return when(none(), 0, 8) }),
-				s.BorderWidth(func() s.Edges { return s.Pad(when(none(), 0, 1), 0, 0, 0) }),
-				s.BorderColor(paint(app, func(p theme.Palette) s.Color { return p.Line })),
 			).Children(func() {
+				ui.Show(func() bool { return !none() }, func() {
+					ui.Box().Style(s.Width(s.Fill), s.Height(1), s.MarginBottom(8),
+						s.Background(paint(app, func(p theme.Palette) s.Color { return p.Line })))
+				})
 				addMachine(app, m, none)
 				newSandboxRow(app, m)
 			})

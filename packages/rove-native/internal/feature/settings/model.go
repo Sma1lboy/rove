@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/bridge"
@@ -486,24 +485,4 @@ func registerRowRef(app *state.App, id string, el *ui.Element) {
 		m.rowRefs = map[string]*ui.Element{}
 	}
 	m.rowRefs[id] = el
-}
-
-func (m *model) jump(section, id string) {
-	m.query.Set("")
-	m.section.Set(section)
-	m.highlight.Set(id)
-	scrolled := false
-	ui.AfterFrame(func() {
-		if el := m.rowRefs[id]; el != nil && !scrolled {
-			scrolled = true
-			el.ScrollIntoView(ui.ScrollIntoViewOptions{Align: style.Center})
-		}
-	})
-	if m.ctx != nil {
-		m.ctx.After(1800*time.Millisecond, func() {
-			if m.highlight.Peek() == id {
-				m.highlight.Set("")
-			}
-		})
-	}
 }

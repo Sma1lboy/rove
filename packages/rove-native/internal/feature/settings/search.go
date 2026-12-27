@@ -2,6 +2,10 @@ package settings
 
 import (
 	"strings"
+	"time"
+
+	"github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/i18n"
 	"rove-native/internal/state"
@@ -114,4 +118,29 @@ func (m *model) searchHits() []searchHit {
 		}
 	}
 	return out
+}
+
+func (m *model) jump(section, id string) {
+	m.query.Set("")
+	m.section.Set(section)
+	m.highlight.Set(id)
+	scrolled := false
+	ui.AfterFrame(func() {
+		if el := m.rowRefs[id]; el != nil && !scrolled {
+			scrolled = true
+			el.ScrollIntoView(ui.ScrollIntoViewOptions{Align: style.Center})
+		}
+	})
+	if m.ctx != nil {
+		m.ctx.After(300*time.Millisecond, func() {
+			if el := m.rowRefs[id]; el != nil && m.highlight.Peek() == id {
+				el.ScrollIntoView(ui.ScrollIntoViewOptions{Align: style.Center})
+			}
+		})
+		m.ctx.After(1800*time.Millisecond, func() {
+			if m.highlight.Peek() == id {
+				m.highlight.Set("")
+			}
+		})
+	}
 }
