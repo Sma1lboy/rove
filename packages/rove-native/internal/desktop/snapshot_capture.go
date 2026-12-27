@@ -21,6 +21,7 @@ import (
 
 	"rove-native/internal/attach"
 	"rove-native/internal/feature"
+	"rove-native/internal/feature/terminal"
 	"rove-native/internal/i18n"
 	"rove-native/internal/kit"
 	"rove-native/internal/state"
@@ -138,6 +139,14 @@ func takeSnapshot(w snapshotWindow) {
 	app.Post(func() {
 		taskID, composer := app.Selected.Peek(), snapshotTarget.composer
 		if taskID == "" || !composerShows(taskID) {
+			files := []terminal.File{{Name: "snapshot-" + w.stem() + ".png", Mime: "image/png", Data: image}}
+			if notes != "" {
+				files = append(files, terminal.File{Name: "snapshot-" + w.stem() + ".md", Mime: "text/markdown", Data: []byte(notes)})
+			}
+			if taskID != "" && terminal.PasteFiles(app, taskID, files, func() { copySnapshot(w.App, image, notes) }) {
+				snapshotTarget.show()
+				return
+			}
 			copySnapshot(w.App, image, notes)
 			return
 		}

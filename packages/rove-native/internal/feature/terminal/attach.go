@@ -12,6 +12,7 @@ import (
 	"rove-native/internal/attach"
 	"rove-native/internal/i18n"
 	"rove-native/internal/kit"
+	"rove-native/internal/state"
 )
 
 type uploadItem struct {
@@ -56,7 +57,41 @@ func (p *pane) onDrop(paths []string) bool {
 	return true
 }
 
-func (p *pane) uploadAndPaste(a *active, files []string, items []uploadItem) {
+type File struct {
+	Name, Mime string
+	Data       []byte
+}
+
+func PasteFiles(app *state.App, taskID string, files []File, failed func()) bool {
+	m := managerIf(app)
+	if m == nil {
+		return false
+	}
+	var target *pane
+	m.mu.Lock()
+	for p := range m.panes {
+		if p.taskID == taskID && !p.closed && !p.parked && p.currentActive() != nil && (target == nil || p.Focused.Peek()) {
+			target = p
+		}
+	}
+	m.mu.Unlock()
+	if target == nil {
+		return false
+	}
+	items := make([]uploadItem, len(files))
+	for i, f := range files {
+		items[i] = uploadItem{name: f.Name, mime: f.Mime, data: f.Data}
+	}
+	a := target.currentActive()
+	go func() {
+		if !target.uploadAndPaste(a, nil, items) {
+			app.Post(failed)
+		}
+	}()
+	return true
+}
+
+func (p *pane) uploadAndPaste(a *active, files []string, items []uploadItem) bool {
 	for _, path := range files {
 		items = append(items, uploadItem{name: filepath.Base(path), path: path})
 	}
@@ -86,6 +121,7 @@ func (p *pane) uploadAndPaste(a *active, files []string, items []uploadItem) {
 			a.term.Paste(strings.Join(paths, " ") + " ")
 		}
 	})
+	return failed == ""
 }
 
 func (p *pane) uploadOne(it uploadItem) (string, error) {
