@@ -8,6 +8,7 @@ import (
 
 	"rove-native/internal/i18n"
 	"rove-native/internal/kit"
+	"rove-native/internal/landflow"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -98,9 +99,13 @@ func deleteDialog(app *state.App, m *Model) {
 				Key: "worktrees-confirm", Label: label("worktrees.delete.button"), Tone: kit.Danger,
 				Disabled: func() bool { return m.confirm.Get().Busy },
 				OnClick:  func() { m.confirmDelete(app) },
-			}).AutoFocus()
+			}).AutoFocus().OnKey(landflow.HeldEnter)
 		})
 	})
 }
+
+// heldEnter swallows a key repeat, so an Enter still held from the delete
+// cannot press the force delete that takes its place.
+func heldEnter(k ui.KeyEvent) bool { return k.Repeat && k.Key == ui.KeyEnter }
 
 func label(key string) func() string { return func() string { return i18n.T(key) } }
