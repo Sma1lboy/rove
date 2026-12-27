@@ -133,7 +133,6 @@ type docEntry struct {
 	noteEditing   string
 	notePlace     *NotePlace
 	noteSending   bool
-	noteStatus    string
 	noteErr       string
 	noteTarget    string
 	noteRev       *ui.Signal[int]

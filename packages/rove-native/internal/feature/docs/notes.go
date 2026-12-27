@@ -392,8 +392,8 @@ func notesMessage(path string, notes []DocNote) string {
 	blocks = append(blocks, fill(trPeek("docNotes.message"), "path", path))
 	for i, note := range list {
 		text := note.Text
-		if len(text) > 1500 {
-			text = text[:1500] + "…"
+		if runes := []rune(text); len(runes) > 1500 {
+			text = string(runes[:1500]) + "…"
 		}
 		quoted := replyQuote(text)
 		since := ""
