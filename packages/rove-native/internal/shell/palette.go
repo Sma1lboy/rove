@@ -8,6 +8,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/feature"
+	"rove-native/internal/feature/convsearch"
 	"rove-native/internal/i18n"
 	"rove-native/internal/keys"
 	"rove-native/internal/state"
@@ -66,15 +67,17 @@ func commandPalette(app *state.App, reg *feature.Registry) {
 	ui.DialogBase(app.PaletteOpen, func(backdrop, panel ui.Element) {
 		surface := keys.Surface(app.PaletteSurface.Peek())
 		query, chosen := ui.NewSignal(""), ui.NewSignal("")
-		search := newConversationSearch(app)
+		search := convsearch.For(app, "palette")
+		search.Reset()
+		ui.OnCleanup(search.Stop)
 		entries := ui.NewMemoFunc(func() []paletteItem {
-			return paletteEntries(app, reg, surface, query.Get(), visits.Get(), search.state.Get())
+			return paletteEntries(app, reg, surface, query.Get(), visits.Get(), search)
 		}, slices.Equal)
 		var list *ui.ListElement[paletteItem, string]
 		held := false
 		waiting := func() bool {
 			item, at := itemByKey(entries.Peek(), chosen.Peek())
-			return searchPending(query.Peek(), search.state.Peek()) && (at < 0 || item.kind == paletteHit)
+			return search.Pending(query.Peek()) && (at < 0 || item.kind == paletteHit)
 		}
 		open := func(item paletteItem) { openPaletteItem(app, reg, ctx, surface, item) }
 		submit := func() {
@@ -100,7 +103,7 @@ func commandPalette(app *state.App, reg *feature.Registry) {
 		chosen.Set(firstSelectable(entries.Peek()))
 		ui.Watch(query.Get, func(text, _ string) {
 			held = false
-			search.run(text)
+			search.Run(text, "")
 			chosen.Set(firstSelectable(entries.Peek()))
 			if list != nil {
 				list.ScrollTo(0, 0)
@@ -218,6 +221,10 @@ func paletteRow(app *state.App, sz theme.TypeScale, item paletteItem, selected f
 			return s.Transparent
 		}),
 	).Children(func() {
+		if item.kind == paletteHit {
+			convsearch.Row(app, item.hit, item.query, false)
+			return
+		}
 		ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center)).Children(func() {
 			inkText(app, item.title, sz.Body).Style(s.SingleLine(true), s.Grow(1), s.MinWidth(0))
 			if item.meta != "" {
@@ -227,16 +234,5 @@ func paletteRow(app *state.App, sz theme.TypeScale, item paletteItem, selected f
 				statusdots.View(app, ui.Current(), func() statusdots.Look { return item.look }, func() float64 { return item.since }, 11, 3, 1)
 			}
 		})
-		if item.kind != paletteHit {
-			return
-		}
-		if item.place != "" {
-			mutedText(app, item.place, sz.Meta).Style(s.SingleLine(true), s.MinWidth(0))
-		}
-		mark := s.Of(s.Background(app.Palette.Get().Accent.Alpha(0.25)), s.TextColor(app.Palette.Get().Ink), s.Radius(2))
-		ui.Spans(markedSpans(item.snippet, item.query, mark)).Style(
-			s.FontSize(sz.Meta), s.LineHeight(theme.BodyLineHeight),
-			s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
-		)
 	})
 }

@@ -4,10 +4,10 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"rove-native/internal/archiveflow"
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	s "github.com/egoist/mygo/style"
@@ -147,7 +147,7 @@ func (r *rail) pickMenu(m *ui.Menu, tasks []state.Task) {
 		})
 	}
 	m.Separator()
-	item("archiveMany").OnClick(func() { archiveMany(r.app, tasks, func() { r.picked.Clear() }) })
+	item("archiveMany").OnClick(func() { archiveflow.OpenMany(r.app, taskIDs(tasks), func() { r.picked.Clear() }) })
 	item("removeMany").Danger().OnClick(func() {
 		ask(app, confirmReq{
 			title: fill("sessions.removeManyTitle", "count", count), body: i18n.Peek("sessions.removeManyBody"),
@@ -203,213 +203,6 @@ func removeMany(app *state.App, tasks []state.Task, force bool) {
 	})
 }
 
-type archivePlan struct {
-	roots, going []state.Task
-	chosen       []string
-	skipped      []string
-}
-
-// planArchive is rove-web's archivePlan: busy and unavailable sessions, and their ancestors, stay.
-func planArchive(payload state.Payload, owners map[string]bool, picked map[string]bool, checked map[string]preflightRow) (p archivePlan) {
-	tasks := payload.Tasks
-	byID := map[string]state.Task{}
-	asked := map[string]bool{}
-	for _, g := range payload.Gates {
-		if g.Status == "open" {
-			asked[g.TaskID] = true
-		}
-	}
-	blocked := map[string]string{}
-	for _, t := range tasks {
-		byID[t.ID] = t
-		busy := checked[t.ID].Blocked
-		if busy == "" {
-			kind := ""
-			if t.RowStatus != nil {
-				kind = t.RowStatus.Kind
-			}
-			activity := ""
-			if t.Activity != nil {
-				activity = t.Activity.State
-			}
-			switch {
-			case activity == "permission_needed" || kind == "needs-input" || asked[t.ID]:
-				busy = "waiting"
-			case activity == "running" || kind == "running" || kind == "busy":
-				busy = "working"
-			}
-		}
-		switch {
-		case t.Deleting || t.Connector == "bot" || t.Connector == "bot-chat" || t.Routine || (t.Machine != nil && t.Machine.Stale) || owners[t.ID]:
-			blocked[t.ID] = i18n.Peek("sessions.archiveSkip")
-		case busy != "":
-			blocked[t.ID] = blockedText(busy)
-		}
-	}
-	own := make(map[string]string, len(blocked))
-	for id, why := range blocked {
-		own[id] = why
-	}
-	for _, t := range tasks {
-		why, ok := own[t.ID]
-		if !ok {
-			continue
-		}
-		seen := map[string]bool{t.ID: true}
-		for up := t.ParentTaskID; up != "" && blocked[up] == "" && !seen[up]; up = byID[up].ParentTaskID {
-			seen[up] = true
-			blocked[up] = fill("sessions.archiveChildBusy", "child", t.Name(), "why", why)
-		}
-	}
-	under := map[string]bool{}
-	var chosen []state.Task
-	for _, t := range tasks {
-		switch {
-		case !picked[t.ID]:
-		case blocked[t.ID] != "":
-			p.skipped = append(p.skipped, t.Name()+" · "+blocked[t.ID])
-		default:
-			chosen = append(chosen, t)
-			p.chosen = append(p.chosen, t.ID)
-			for id := range subtreeOf(tasks, t.ID) {
-				if id != t.ID {
-					under[id] = true
-				}
-			}
-		}
-	}
-	root := map[string]bool{}
-	for _, t := range chosen {
-		if !under[t.ID] {
-			p.roots, root[t.ID] = append(p.roots, t), true
-		}
-	}
-	for _, t := range tasks {
-		if under[t.ID] || root[t.ID] {
-			p.going = append(p.going, t)
-		}
-	}
-	return p
-}
-
-// archiveMany asks before anything is written; done runs once the person has confirmed.
-func archiveMany(app *state.App, tasks []state.Task, done func()) {
-	if len(tasks) == 1 {
-		Archive(app, tasks[0].ID)
-		return
-	}
-	payload := app.Payload.Peek()
-	picked := map[string]bool{}
-	reach := map[string]bool{}
-	for _, t := range tasks {
-		picked[t.ID] = true
-		for id := range subtreeOf(payload.Tasks, t.ID) {
-			reach[id] = true
-		}
-	}
-	ids := make([]string, 0, len(reach))
-	for id := range reach {
-		ids = append(ids, id)
-	}
-	go func() {
-		owners := map[string]bool{}
-		for _, box := range sandboxes(app) {
-			owners[box.SandboxOwner] = true
-		}
-		checked := preflight(app, ids)
-		app.Post(func() { confirmArchive(app, planArchive(app.Payload.Peek(), owners, picked, checked), checked, done) })
-	}()
-}
-
-func confirmArchive(app *state.App, p archivePlan, checked map[string]preflightRow, done func()) {
-	var skipped string
-	if len(p.skipped) > 0 {
-		skipped = i18n.Peek("sessions.archiveSkipped") + "\n" + named(p.skipped)
-	}
-	if len(p.roots) == 0 {
-		toast(app, "error", strings.TrimSpace(i18n.Peek("sessions.archiveNothing")+"\n"+skipped))
-		return
-	}
-	var picked, along []string
-	lost := false
-	for _, t := range p.going {
-		if slices.Contains(p.chosen, t.ID) {
-			picked = append(picked, t.Name())
-		} else {
-			along = append(along, t.Name())
-		}
-		lost = lost || checked[t.ID].Lost
-	}
-	body := []string{named(picked)}
-	if len(along) > 0 {
-		body = append(body, i18n.Peek("sessions.archiveAlong")+"\n"+named(along))
-	}
-	body = append(body, stopNotes(p.going, checked)...)
-	if skipped != "" {
-		body = append(body, skipped)
-	}
-	title := i18n.Peek("sessions.archiveAskOne")
-	if len(p.going) > 1 {
-		title = fill("sessions.archiveAsk", "count", strconv.Itoa(len(p.going)))
-	}
-	ask(app, confirmReq{
-		title: title, body: strings.Join(body, "\n\n"), ok: i18n.Peek("sessions.menuArchive"), danger: lost,
-		run: func(bool) error {
-			go archiveEach(app, p.roots)
-			app.Post(done)
-			return nil
-		},
-	})
-}
-
-// archiveEach archives the roots, six at a time, and offers one Undo for what changed. It never retries.
-func archiveEach(app *state.App, roots []state.Task) {
-	var (
-		mu      sync.Mutex
-		wg      sync.WaitGroup
-		replies = map[string]archiveReply{}
-		changed int
-		failed  []string
-	)
-	slots := make(chan struct{}, 6)
-	for _, t := range roots {
-		wg.Add(1)
-		slots <- struct{}{}
-		go func() {
-			defer func() { <-slots; wg.Done() }()
-			var reply archiveReply
-			err := kit.Call(app, 30*time.Second, "task.archive", map[string]any{"taskId": t.ID, "archived": true}, &reply)
-			mu.Lock()
-			defer mu.Unlock()
-			if err != nil {
-				failed = append(failed, t.Name()+": "+kit.ErrorText(err))
-				return
-			}
-			replies[t.ID] = reply
-			changed += max(len(reply.Changed), 1)
-		}()
-	}
-	wg.Wait()
-	app.Post(func() {
-		if len(failed) > 0 {
-			toast(app, "error", strings.Join(failed, "\n"))
-		}
-		app.RefreshTasks()
-		if changed == 0 {
-			return
-		}
-		text := i18n.Peek("sessions.archivedOne")
-		if changed > 1 {
-			text = fill("sessions.archivedMany", "count", strconv.Itoa(changed))
-		}
-		kit.ToastAction(window(app), "", text, i18n.Peek("sessions.undo"), func() {
-			for id, reply := range replies {
-				undoArchive(app, id, archiveReply{Changed: reply.Changed})
-			}
-		})
-	})
-}
-
 // pickBar floats over the foot of the list while sessions are picked.
 func (r *rail) pickBar() {
 	app := r.app
@@ -419,8 +212,8 @@ func (r *rail) pickBar() {
 			all := app.Payload.Get().Tasks
 			reach := map[string]bool{}
 			for _, t := range r.pickedTasks() {
-				for id := range subtreeOf(all, t.ID) {
-					reach[id] = true
+				for _, c := range archiveflow.Reach(all, t.ID) {
+					reach[c.ID] = true
 				}
 			}
 			if len(reach) == 1 {
@@ -436,7 +229,7 @@ func (r *rail) pickBar() {
 			ui.Row().Style(
 				s.Width(s.Fill), s.Height(28), s.Padding(0, 8), s.Gap(8), s.Align(s.Center), s.Radius(6),
 				s.Cursor(s.CursorPointer), s.Background(hoverFill(app, hovered)),
-			).OnHover(hovered.Set).OnClick(func() { archiveMany(r.app, r.pickedTasks(), func() { r.picked.Clear() }) }).
+			).OnHover(hovered.Set).OnClick(func() { archiveflow.OpenMany(r.app, taskIDs(r.pickedTasks()), func() { r.picked.Clear() }) }).
 				Key("sessions-pick-archive").Role(ui.RoleButton).Label(text).Children(func() {
 				icons.Icon("archive").Style(s.Width(14), s.Height(14), s.NoShrink(true),
 					s.TextColor(func() s.Color { return app.Palette.Get().Muted }))
@@ -445,4 +238,12 @@ func (r *rail) pickBar() {
 			})
 		})
 	}, func() {})
+}
+
+func taskIDs(tasks []state.Task) []string {
+	ids := make([]string, len(tasks))
+	for i, t := range tasks {
+		ids[i] = t.ID
+	}
+	return ids
 }

@@ -1,12 +1,9 @@
 package features
 
 import (
-	"context"
-	"log"
 	"slices"
-	"time"
 
-	"github.com/egoist/mygo/ui"
+	"rove-native/internal/archiveflow"
 
 	"rove-native/internal/bridge"
 	"rove-native/internal/desktop"
@@ -19,6 +16,7 @@ import (
 	"rove-native/internal/feature/connectors"
 	"rove-native/internal/feature/contextview"
 	"rove-native/internal/feature/continuechat"
+	"rove-native/internal/feature/convsearch"
 	"rove-native/internal/feature/docs"
 	"rove-native/internal/feature/files"
 	"rove-native/internal/feature/inbox"
@@ -45,9 +43,7 @@ import (
 
 func New() *feature.Registry {
 	r := &feature.Registry{}
-	handoff := func(app *state.App, taskID, tabID string) {
-		continuechat.OpenHandoff(app, taskID, tabID, func(id string) { workspace.SelectTab(app, r, taskID, id) })
-	}
+	handoff := func(app *state.App, taskID, tabID string) { app.OpenHandoff(taskID, tabID) }
 	sessions.Handoff = handoff
 	workspace.Register(r, workspace.Hooks{
 		TerminalView:      terminal.ViewLeaf,
@@ -69,6 +65,7 @@ func New() *feature.Registry {
 		ChatComposer:      chat.Composer,
 		ChatFocus:         func(app *state.App, taskID, tabID string) { chat.Focus(app, r, taskID, tabID) },
 		WelcomeView:       chat.Welcome,
+		StatusDots:        sessions.StatusDots,
 		InitialTab:        func(app *state.App, taskID string) string { return app.BootTab(taskID) },
 		TabSelected:       func(app *state.App, taskID, tabID string) { app.SetBootTab(taskID, tabID) },
 	})
@@ -92,6 +89,7 @@ func New() *feature.Registry {
 	sessions.Register(r)
 	settings.Register(r)
 	inbox.Register(r)
+	r.TabDraft, r.SetTabDraft = chat.TabDraft, chat.SetTabDraft
 	bots.Register(r)
 	routines.Register(r)
 	kanban.Register(r)
@@ -107,8 +105,26 @@ func New() *feature.Registry {
 	contextview.Register(r, contextview.Hooks{EngineTab: workspace.EngineTab})
 	files.Register(r)
 	newsession.Register(r)
+	continuechat.Register(r, continuechat.Hooks{
+		Picker: func(app *state.App) feature.EnginePicker {
+			return composer.NewPicker(app,
+				func(engine string) feature.EngineSet { return newsession.SavedSet(app, engine) },
+				func(set feature.EngineSet) { newsession.KeepSet(app, set) })
+		},
+		Files:       composer.FilesView,
+		Attach:      composer.AttachButton,
+		Drop:        composer.DropFiles,
+		Paste:       composer.PasteFiles,
+		Pending:     composer.PendingFiles,
+		DropPending: composer.DropPending,
+		Plate:       newsession.Plate,
+		SelectTab: func(app *state.App, r *feature.Registry, taskID, tabID string) {
+			workspace.SelectTab(app, r, taskID, tabID)
+		},
+	})
 	worktrees.Register(r)
-	landflow.SetHooks(landflow.Hooks{Prefill: chat.PrefillDraft, Archive: sessions.Archive})
+	convsearch.ShowChat = workspace.ShowChat
+	landflow.SetHooks(landflow.Hooks{Prefill: chat.PrefillDraft, Archive: archiveflow.Open})
 	update.Register(r)
 	desktop.Register(r)
 	r.SetInitialPage("new-session")
@@ -200,7 +216,11 @@ func New() *feature.Registry {
 		Title:    func() string { return i18n.T("shell.cmdAttentionNext") },
 		Keywords: "attention next inbox 下一个",
 		Bindings: []string{"attention.next"},
-		Run:      func(app *state.App) { jumpNextAttention(app, r) },
+		Run: func(app *state.App) {
+			if !workspace.JumpPaneAlert(app) {
+				desktop.NextAttention(app)
+			}
+		},
 	})
 	r.AddCommand(feature.Command{
 		ID:       "shell.fork",
@@ -211,7 +231,7 @@ func New() *feature.Registry {
 			task, ok := selectedTask(app)
 			return ok && canFork(task)
 		},
-		Run: func(app *state.App) { continuechat.OpenFork(app, app.Selected.Peek()) },
+		Run: func(app *state.App) { app.OpenFork(app.Selected.Peek()) },
 	})
 	split, hasSplit := r.Command("workspace.paneClose")
 	rename, hasRename := r.Command("workspace.tabRename")
@@ -250,73 +270,4 @@ func canFork(task bridge.TaskRow) bool {
 	codeAway := task.Machine != nil && task.Machine.Stale || task.WorkspaceOn != "" && !ownsBranch
 	bot := task.Connector == "bot" || task.Connector == "bot-chat"
 	return ownsCode && !codeAway && !bot && !task.NoProject && !task.NoWorktree
-}
-
-func nextAttention(app *state.App) (state.Attention, bool) {
-	payload := app.Payload.Peek()
-	live := map[string]bool{}
-	order := make([]string, 0, len(payload.Tasks))
-	for _, task := range payload.Tasks {
-		live[task.ID] = true
-		order = append(order, task.ID)
-	}
-	rows := inbox.SortAttention(state.AvailableAttention(payload, app.Tabs.Peek()), order)
-	rows = slices.DeleteFunc(rows, func(row state.Attention) bool {
-		return row.Later || row.State != "routine_failed" && row.TaskID != "" && !live[row.TaskID]
-	})
-	if len(rows) == 0 {
-		return state.Attention{}, false
-	}
-	selected := app.Selected.Peek()
-	tab := workspace.CurrentTab(app, selected)
-	at := slices.IndexFunc(rows, func(row state.Attention) bool {
-		return selected != "" && row.TaskID == selected && row.TabID == tab
-	})
-	return rows[(at+1)%len(rows)], true
-}
-
-func jumpNextAttention(app *state.App, r *feature.Registry) {
-	if workspace.JumpPaneAlert(app) {
-		return
-	}
-	row, ok := nextAttention(app)
-	if !ok {
-		ui.Current().AddToast(ui.Toast{ID: "attention", Title: i18n.Peek("inbox.empty")})
-		return
-	}
-	switch {
-	case row.State == "routine_failed":
-		app.Page.Set("routines")
-	case row.TaskID == "":
-		return
-	default:
-		app.Select(row.TaskID)
-		if row.TabID != "" {
-			workspace.SelectTab(app, r, row.TaskID, row.TabID)
-			if row.Pane != "" {
-				workspace.SidebarPaneSelect(app, r, row.TaskID, row.TabID, row.Pane)
-			}
-		}
-	}
-	if row.Unread {
-		go markRead(app, row)
-	}
-}
-
-func markRead(app *state.App, row state.Attention) {
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-	defer cancel()
-	args := map[string]any{"action": "read", "at": row.At}
-	if row.EpisodeKey != "" {
-		args["key"] = row.EpisodeKey
-	}
-	if row.GateID != "" {
-		args["gateId"] = row.GateID
-	}
-	if row.TaskID != "" {
-		args["taskId"] = row.TaskID
-	}
-	if err := app.Client.Request(ctx, "attention.update", args, nil); err != nil {
-		log.Printf("[rove-native] attention.update: %v", err)
-	}
 }

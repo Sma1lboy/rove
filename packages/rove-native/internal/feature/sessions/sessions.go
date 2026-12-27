@@ -146,3 +146,8 @@ func View(app *state.App, reg *feature.Registry) {
 		})
 	})
 }
+
+// StatusDots is the sidebar's status glyph for a row shown elsewhere.
+func StatusDots(app *state.App, ctx *ui.Context, row func() bridge.TaskRow) {
+	statusdots.View(app, ctx, func() Look { return LookOf(row()) }, func() float64 { return 0 }, 11, 3, 1)
+}

@@ -3,14 +3,13 @@ package chat
 import (
 	"encoding/json"
 	"fmt"
-	"regexp"
 	"strings"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
-	"github.com/egoist/mygo/ui/markdown"
 
 	"rove-native/internal/bridge"
+	"rove-native/internal/gateask"
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
 	"rove-native/internal/kit"
@@ -19,24 +18,15 @@ import (
 
 func liveTextRow(app *state.App, m *Model) {
 	ui.Column().Style(s.Width(s.Fill)).Children(func() {
-		markdown.View(func() string {
+		m.rich.Live(m.turnFor(nil), func() string {
 			_ = m.Live.Get()
 			_ = m.Entries.Get()
 			return m.liveTextFor(m.current())
-		}, &m.md)
+		})
 	})
 }
 
-var askBestSuffix = regexp.MustCompile(`\s*[(（](?:recommended|推荐)[)）]\s*$`)
-
-func askOptionLabel(label string) (string, bool) {
-	if loc := askBestSuffix.FindStringIndex(label); loc != nil {
-		if text := strings.TrimSpace(label[:loc[0]]); text != "" {
-			return text, true
-		}
-	}
-	return label, false
-}
+func askOptionLabel(label string) (string, bool) { return gateask.Label(label, false) }
 
 func hasDenyOption(ask *bridge.LiveAsk) bool {
 	for _, option := range ask.Options {

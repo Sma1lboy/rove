@@ -2,7 +2,6 @@ package shell
 
 import (
 	"fmt"
-	"net/url"
 	"strings"
 
 	s "github.com/egoist/mygo/style"
@@ -18,14 +17,6 @@ import (
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
-
-func relayLink(c desktop.Computer) string {
-	q := url.Values{}
-	q.Set("code", c.Code)
-	q.Set("relay", c.Server)
-	q.Set("token", c.Token)
-	return strings.TrimRight(c.Server, "/") + "/#" + q.Encode()
-}
 
 func computerName(app *state.App) string {
 	conn := app.Conn.Get()
@@ -60,27 +51,14 @@ func brandHead(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar
 			ui.Text("rove").Style(wordmark(ink))
 			ui.Text("]").Style(wordmark(accent))
 		})
-		ui.Show(func() bool { return computerName(app) != "" }, func() {
+		ui.Show(func() bool {
+			conn := app.Conn.Get()
+			return computerName(app) != "" && (conn.Hello.Relay != "" || len(desktop.SavedComputers()) > 0)
+		}, func() {
 			hovered := ui.NewSignal(false)
 			ui.Row().Style(
 				s.Height(24), s.Gap(4), s.Align(s.Center), s.Shrink(1), s.MinWidth(0), s.Cursor(s.CursorPointer),
-			).OnHover(hovered.Set).PopoverMenuButton(func(m *ui.Menu) {
-				m.Item(i18n.T("shell.thisComputer")).Checked(true)
-				for _, c := range desktop.SavedComputers() {
-					comp := c
-					label := comp.Name
-					if label == "" {
-						if u, err := url.Parse(comp.Server); err == nil && u.Host != "" {
-							label = u.Host
-						} else {
-							label = comp.Server
-						}
-					}
-					m.Item(label).OnClick(func() {
-						go func() { _ = desktop.OpenComputer(relayLink(comp)) }()
-					})
-				}
-			}, ui.PopoverMenuButtonOptions{}).Key("host-switcher").Role(ui.RoleButton).
+			).OnHover(hovered.Set).OnClick(desktop.OpenComputers).Key("host-switcher").Role(ui.RoleButton).Focusable().
 				Label(func() string { return i18n.T("shell.switchComputer") }).
 				Tooltip(func() string { return i18n.T("shell.switchComputer") }).Children(func() {
 				ui.Text(func() string { return computerName(app) }).Style(
@@ -155,7 +133,7 @@ type navPage struct {
 }
 
 func pageNav(app *state.App, reg *feature.Registry) {
-	exclude := map[string]bool{}
+	exclude := map[string]bool{state.ContinuePage: true}
 	if def := reg.DefaultPage(); def != "" {
 		exclude[def] = true
 	}
@@ -193,7 +171,7 @@ func pageNav(app *state.App, reg *feature.Registry) {
 	}
 	for _, p := range reg.Pages() {
 		id := p.ID
-		if exclude[id] || knownIDs[id] || id == "mods" {
+		if exclude[id] || knownIDs[id] || id == "mods" || id == "compare" {
 			continue
 		}
 		label := id

@@ -2,15 +2,15 @@ package shell
 
 import (
 	"fmt"
-	"sync"
 	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"rove-native/internal/archiveflow"
 	"rove-native/internal/desktop"
 	"rove-native/internal/feature"
-	"rove-native/internal/feature/continuechat"
+	"rove-native/internal/feature/inbox"
 	"rove-native/internal/feature/promptdialog"
 	"rove-native/internal/feature/sessions"
 	"rove-native/internal/feature/update"
@@ -21,52 +21,10 @@ import (
 	"rove-native/internal/theme"
 )
 
-var (
-	zoomMu    sync.Mutex
-	zoomState = map[*state.App]struct {
-		ctx   *ui.Context
-		value float32
-	}{}
-)
-
-func Zoom(app *state.App, step int) {
-	zoomMu.Lock()
-	cur, ok := zoomState[app]
-	if !ok || cur.ctx == nil {
-		zoomMu.Unlock()
-		return
-	}
-	z := cur.value
-	if z == 0 {
-		z = 1
-	}
-	switch step {
-	case 0:
-		z = 1
-	case 1:
-		z = min(z*1.1, 2.5)
-	default:
-		z = max(z/1.1, 0.5)
-	}
-	cur.value = z
-	zoomState[app] = cur
-	ctx := cur.ctx
-	zoomMu.Unlock()
-	app.Post(func() { ctx.SetZoom(z) })
-}
-
 func View(app *state.App, reg *feature.Registry) func() {
 	return func() {
 		c := ui.Current()
 		app.Attach(c)
-		zoomMu.Lock()
-		cur, ok := zoomState[app]
-		if !ok {
-			cur.value = 1
-		}
-		cur.ctx = c
-		zoomState[app] = cur
-		zoomMu.Unlock()
 		watchTheme(app, c)
 		keyStore := keys.Init(app)
 		keyStore.Attach(c)
@@ -103,7 +61,9 @@ func View(app *state.App, reg *feature.Registry) func() {
 			})
 			statusBar(app, c)
 			commandPalette(app, reg)
+			inbox.Overlay(app, reg)
 			landflow.Dialogs(app)
+			archiveflow.Dialogs(app)
 			helpOverlay(app, reg, keyStore)
 			keyGuideOverlay(app, reg, keyStore)
 			ui.Show(func() bool { return lost.Get() }, func() {
@@ -111,7 +71,6 @@ func View(app *state.App, reg *feature.Registry) func() {
 			}, func() {})
 			promptdialog.Dialog(app)
 			sessions.Dialogs(app)
-			continuechat.Dialogs(app)
 			update.Dialogs(app)
 			for _, o := range reg.Overlays() {
 				o.View(app, reg)

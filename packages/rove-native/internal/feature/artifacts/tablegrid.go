@@ -8,12 +8,15 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"rove-native/internal/editorui"
+	"rove-native/internal/icons"
 	"rove-native/internal/kit"
 )
 
 const (
 	tableRowHeight = 28
 	tableCellChars = 200
+	// MyGo's own padding at each side of a table cell.
+	tableCellPad = 10
 )
 
 func (v *tableView) renderGrid(tb *table) {
@@ -28,13 +31,6 @@ func (v *tableView) renderGrid(tb *table) {
 	numberWidth := 20 + float32(len(strconv.Itoa(tb.rows)))*cols.charPx
 	defs = append(defs, ui.TableColumn{ID: "#", Width: numberWidth, Align: s.End, Frozen: true, RowHeader: true})
 	for c, name := range cols.names {
-		if sortNow != nil && sortNow.Column == c {
-			if sortNow.Down {
-				name += " ↓"
-			} else {
-				name += " ↑"
-			}
-		}
 		align := s.Start
 		if cols.numeric[c] {
 			align = s.End
@@ -42,6 +38,7 @@ func (v *tableView) renderGrid(tb *table) {
 		defs = append(defs, ui.TableColumn{Title: name, ID: strconv.Itoa(c), Width: cols.lefts[c+1] - cols.lefts[c], Align: align})
 	}
 
+	v.cells = map[int]ui.Element{}
 	cell := func(row, col int) {
 		if col == 0 {
 			ui.Text(itoa(row - first + 1)).Style(append(mono, s.TextColor(func() s.Color { return app.Palette.Get().Subtle }))...)
@@ -57,7 +54,7 @@ func (v *tableView) renderGrid(tb *table) {
 		if cols.numeric[c] {
 			justify = s.End
 		}
-		ui.Box().Style(
+		v.cells[c] = ui.Box().Style(
 			s.Width(s.Fill), s.Height(s.Fill), s.Direction(s.Horizontal), s.Align(s.Center), s.Justify(justify), s.Overflow(s.Clip),
 			s.Background(func() s.Color {
 				if p := v.picked.Get(); p.valid && p.row == row && p.column == c {
@@ -110,6 +107,15 @@ func (v *tableView) renderGrid(tb *table) {
 			head.Style(s.Font(themeMono()), s.FontSize(sz.Mono), s.TextColor(ink), s.Cursor(s.CursorPointer)).
 				Tooltip(cols.names[c]).
 				PopoverMenuButton(func(m *ui.Menu) { v.columnMenu(m, c) })
+			if sortNow != nil && sortNow.Column == c {
+				arrow := "arrow-up"
+				if sortNow.Down {
+					arrow = "arrow-down"
+				}
+				head.Children(func() {
+					icons.Icon(arrow).Style(s.Width(12), s.Height(12), s.NoShrink(true), s.TextColor(ink))
+				})
+			}
 		})
 		v.grid = grid
 		ui.Show(func() bool { v.rev.Get(); return v.shownCount(tb) == 0 }, func() {
@@ -171,7 +177,29 @@ func (v *tableView) onKey(k ui.KeyEvent) bool {
 	}
 	at = max(0, min(at, len(rows)-1))
 	column = max(0, min(column, tb.columns-1))
+	// Before pick, which builds the rows again and drops these cells.
+	v.revealColumn(tb, picked.column, column)
 	v.pick(tablePick{row: rows[at], column: column, valid: true})
 	v.grid.Rows.Reveal(at, 0, tableRowHeight)
 	return true
+}
+
+// revealColumn scrolls sideways until column shows whole, as rove-web does.
+// The table keeps that offset to itself, so the column is found from a cell
+// already built. Call it before Rows.Reveal, which places the row.
+func (v *tableView) revealColumn(tb *table, from, column int) {
+	cell, ok := v.cells[from]
+	if !ok || !cell.Valid() {
+		for c, el := range v.cells {
+			if el.Valid() {
+				from, cell = c, el
+				break
+			}
+		}
+	}
+	if !cell.Valid() {
+		return
+	}
+	lefts := v.columns(tb).lefts
+	cell.Reveal(ui.Rect{X: lefts[column] - lefts[from] - tableCellPad, W: lefts[column+1] - lefts[column], H: 1})
 }

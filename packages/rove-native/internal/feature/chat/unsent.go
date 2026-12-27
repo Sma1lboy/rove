@@ -1,6 +1,7 @@
 package chat
 
 import (
+	"cmp"
 	"strings"
 	"time"
 
@@ -121,10 +122,26 @@ func (s *session) held(id string) bool {
 	return false
 }
 
+// engineDead is true only when the session's tab says its engine is not running.
+func (m *Model) engineDead(s *session) bool {
+	tab := cmp.Or(s.tabID, s.liveTabID)
+	for _, t := range m.app.Tabs.Get()[s.id] {
+		if t.ID == tab {
+			return t.EngineAlive != nil && !*t.EngineAlive
+		}
+	}
+	return false
+}
+
 // armStuck marks a message that waited out a turn and never showed as maybe lost.
 func (m *Model) armStuck(s *session) {
 	idle := s.live != nil && !s.live.Working && !s.live.Compacting && s.live.Ask == nil
-	if !idle || len(s.stuck()) == 0 {
+	// Nothing will take a queued message off a dead engine, so do not wait.
+	dead, wait := m.engineDead(s), stuckAfter
+	if dead {
+		wait = 0
+	}
+	if !idle && !dead || len(s.stuck()) == 0 {
 		if s.stuckCancel != nil {
 			s.stuckCancel()
 			s.stuckCancel = nil
@@ -134,7 +151,7 @@ func (m *Model) armStuck(s *session) {
 	if s.stuckCancel != nil {
 		return
 	}
-	s.stuckCancel = m.after(stuckAfter, func() {
+	s.stuckCancel = m.after(wait, func() {
 		s.stuckCancel = nil
 		for _, p := range s.stuck() {
 			p.Failed, p.Uncertain, p.sending, p.delivered = true, true, false, false

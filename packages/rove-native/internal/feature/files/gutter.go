@@ -37,7 +37,7 @@ type gutterCache struct {
 	heights []float32
 }
 
-func (m *Model) drawGutter(p *ui.Painter, r ui.Rect, st *editor.DiffState, b *docBlock, cache *gutterCache, shift, colW float32) {
+func (m *Model) drawGutter(p *ui.Painter, r ui.Rect, st *editor.DiffState, b *docBlock, cache *gutterCache, covered map[int]bool, shift, colW float32) {
 	if len(b.gutter) == 0 {
 		return
 	}
@@ -102,6 +102,9 @@ func (m *Model) drawGutter(p *ui.Painter, r ui.Rect, st *editor.DiffState, b *do
 			p.Fill(ui.Rect{X: r.X, Y: y, W: r.W, H: h}, addedLine, 0)
 		} else if g.kind == '-' {
 			p.Fill(ui.Rect{X: r.X, Y: y, W: r.W, H: h}, deletedLine, 0)
+		}
+		if covered[i] {
+			p.Fill(ui.Rect{X: r.X, Y: y, W: 2, H: h}, pal.Accent, 0)
 		}
 		col := numColor(g.kind)
 		if g.oldLine > 0 {

@@ -1,6 +1,7 @@
 package keys
 
 import (
+	"rove-native/internal/i18n"
 	"strings"
 
 	"rove-native/internal/feature"
@@ -79,7 +80,7 @@ func HintLines(app *state.App, ids []string) []struct{ Key, Label string } {
 			continue
 		}
 		label := row.DescZH
-		if app.Locale == "en" {
+		if i18n.LocalePeek() == "en" {
 			label = row.DescEN
 		}
 		out = append(out, struct{ Key, Label string }{Key: text, Label: label})

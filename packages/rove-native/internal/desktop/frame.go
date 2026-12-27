@@ -9,6 +9,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"rove-native/internal/i18n"
 	"rove-native/internal/keys"
 	"rove-native/internal/state"
 )
@@ -27,6 +28,7 @@ func Frame(app *state.App, view func()) func() {
 	zoomLevel = ui.NewSignal(loadZoom())
 	return func() {
 		view()
+		computersDialog(app)
 		c := ui.Current()
 		frameContext = c
 		ui.Watch(func() int { return zoomLevel.Get() }, func(level, _ int) {
@@ -37,6 +39,7 @@ func Frame(app *state.App, view func()) func() {
 				w().SetTitle(title)
 			}
 		})
+		ui.Watch(i18n.Current, func(_, _ string) { buildMenu() })
 		if store := keys.For(app); store != nil {
 			ui.Watch(store.SnapSignal().Get, func(_, _ *keys.Snapshot) { buildMenu() })
 		}

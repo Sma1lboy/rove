@@ -111,6 +111,10 @@ func mainPane(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar]
 		ui.Show(func() bool { return chatPageActive(app, reg) && !wksp.TabStripVisible(app, reg) }, func() {
 			sessionHeader(app, reg, bar)
 		}, func() {})
+		for _, banner := range reg.SessionBanners() {
+			b := banner
+			ui.Show(func() bool { return chatPageActive(app, reg) }, func() { b.View(app) }, func() {})
+		}
 		ui.Column().Style(
 			s.Grow(1), s.MinHeight(0), s.Width(s.Fill),
 		).Children(func() {

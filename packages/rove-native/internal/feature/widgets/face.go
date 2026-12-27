@@ -142,15 +142,21 @@ func faceView(app *state.App, p theme.Palette, face *widgetFace, size string, at
 	}
 	frame = append(frame, s.Background(d.pal.bg))
 	ui.Column().Style(frame...).Children(func() {
-		body := []s.Attr{s.Width(s.Fill)}
-		if !d.lock {
-			body = append(body, s.Grow(1), s.MinHeight(0), s.Justify(s.Center))
-		}
-		ui.Column().Style(body...).Children(func() {
+		content := func() {
 			if root != nil {
 				piece(d, *root, false, false, 0)
 			}
-		})
+		}
+		if d.lock {
+			ui.Column().Style(s.Width(s.Fill)).Children(content)
+		} else {
+			// A row centring across, not a column justifying: content taller
+			// than the card then spills equally above and below, as in
+			// rove-web; a column would start it at the top.
+			ui.Row().Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0), s.Align(s.Center)).Children(func() {
+				ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(content)
+			})
+		}
 		text := tr("widgets.never")
 		if at != nil {
 			text = fill(tr("widgets.syncedAt"), "time", clock(time.UnixMilli(*at)))

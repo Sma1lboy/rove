@@ -13,6 +13,7 @@ import (
 
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -26,6 +27,7 @@ func registerComposerBridge(r *feature.Registry) {
 		ID: "files.composer",
 		View: func(_ *state.App, h feature.ComposerHandle) {
 			composerHandle = h
+			ui.OnCleanup(func() { composerHandle = feature.ComposerHandle{} })
 			ui.Box()
 		},
 	})
@@ -35,15 +37,6 @@ func (m *Model) copyText(text string) {
 	if m.ctx != nil {
 		m.ctx.WriteClipboard(text)
 	}
-}
-
-func (m *Model) attachToPrompt(sess *session, text string) {
-	if composerHandle.Insert != nil {
-		composerHandle.Insert(text)
-		return
-	}
-	sess.fileNotice, sess.fileNoticeErr = i18n.Peek("files.mentionNoEngine"), true
-	m.bump(sess)
 }
 
 func (m *Model) askInChat(sess *session, p string, start, end int) {
@@ -57,20 +50,22 @@ func (m *Model) askInChat(sess *session, p string, start, end int) {
 		}
 		text = fmt.Sprintf("@%s (line %d) ", p, line)
 	}
-	m.attachToPrompt(sess, text)
-	if composerHandle.Insert != nil && composerHandle.Focus != nil {
-		composerHandle.Focus()
-	}
+	m.askText(sess, text)
 }
 
 func (m *Model) runFileOp(sess *session, op, p, done string) {
+	if task, ok := m.taskRow(sess.id); ok && task.Machine != nil && op != "file.openTerminal" {
+		sess.fileNotice, sess.fileNoticeErr = fmt.Sprintf(i18n.Peek("files.remoteNoExternal"), task.Machine.Label), true
+		m.bump(sess)
+		return
+	}
 	id := sess.id
 	var out map[string]any
 	m.async(func() error {
 		return m.do(op, map[string]any{"taskId": id, "path": p}, &out)
 	}, func(err error) {
 		if err != nil {
-			sess.fileNotice, sess.fileNoticeErr = errorText(err), true
+			sess.fileNotice, sess.fileNoticeErr = kit.ErrorText(err), true
 		} else {
 			sess.fileNotice, sess.fileNoticeErr = done, false
 		}
@@ -87,7 +82,7 @@ func (m *Model) treeRowMenu(menu *ui.Menu, sess *session, r treeRow) {
 	if r.dir {
 		attachPath += "/"
 	}
-	menu.Item(i18n.Peek("files.menuAttach")).OnClick(func() { m.attachToPrompt(sess, "@"+attachPath+" ") })
+	menu.Item(i18n.Peek("files.menuAttach")).Shortcut(0, ui.KeyA).OnClick(func() { m.askText(sess, "@"+attachPath+" ") })
 	menu.Submenu(i18n.Peek("files.menuCopy"), func(sub *ui.Menu) {
 		rel := r.path
 		sub.Item(i18n.Peek("files.menuCopyRelative")).OnClick(func() { m.copyText(rel) })
@@ -101,51 +96,30 @@ func (m *Model) treeRowMenu(menu *ui.Menu, sess *session, r treeRow) {
 		}
 		sub.Item(i18n.Peek("files.menuCopyName")).OnClick(func() { m.copyText(name) })
 	})
-	if !sess.diffNotRepo {
-		menu.Item(i18n.Peek("files.menuDiff")).OnClick(func() {
-			sess.scope.Set(scopeWorking)
-			sess.locatePath = r.path
-			m.bump(sess)
-			m.app.RightPanel.Set("changes")
+	menu.Separator()
+	if r.dir {
+		menu.Item(i18n.Peek("files.menuSearchFolder")).OnClick(func() {
+			sess.find.dir = r.path
+			if sess.root != "" {
+				sess.find.dir = joinRoot(sess.root, r.path)
+			}
+			sess.find.want = wantSearch
+			m.askSearch(sess, 0, false, false)
 		})
+	}
+	if !sess.diffNotRepo {
+		menu.Item(i18n.Peek("files.menuDiff")).Shortcut(0, ui.KeyD).OnClick(func() { m.showChanges(sess, r.path) })
 	}
 	if !r.dir {
 		rel := r.path
-		menu.Item(i18n.Peek("files.menuOpenExternal")).OnClick(func() {
+		menu.Item(i18n.Peek("files.menuOpenExternal")).Shortcut(0, ui.KeyO).OnClick(func() {
 			m.runFileOp(sess, "file.openExternal", rel, i18n.Peek("files.openedExternal"))
 		})
 	}
 	rel := r.path
 	menu.Item(i18n.Peek("files.menuReveal")).OnClick(func() { m.runFileOp(sess, "file.reveal", rel, "") })
+	menu.Separator()
 	menu.Item(i18n.Peek("files.menuTerminal")).OnClick(func() { m.runFileOp(sess, "file.openTerminal", rel, "") })
-}
-
-func rememberFile(sess *session, p string) {
-	if p == "" {
-		return
-	}
-	kept := make([]string, 0, len(sess.recent)+1)
-	kept = append(kept, p)
-	for _, other := range sess.recent {
-		if other != p && len(kept) < 20 {
-			kept = append(kept, other)
-		}
-	}
-	sess.recent = kept
-}
-
-func (m *Model) searchFocus(sess *session, focused bool) {
-	if focused {
-		if !sess.searchOpen {
-			sess.searchOpen = true
-			m.bump(sess)
-		}
-		return
-	}
-	if sess.searchOpen && sess.query.Peek() == "" {
-		sess.searchOpen = false
-		m.bump(sess)
-	}
 }
 
 // resolveMarkdownTarget turns a markdown link into a worktree-relative path

@@ -6,12 +6,11 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 
 	"rove-native/internal/feature"
+	"rove-native/internal/feature/convsearch"
 	"rove-native/internal/i18n"
 	"rove-native/internal/keys"
-	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/statusdots"
 )
@@ -45,10 +44,8 @@ type paletteItem struct {
 	id       string
 	title    string
 	meta     string
-	place    string
-	snippet  string
+	hit      convsearch.Hit
 	query    string
-	tabID    string
 	look     statusdots.Look
 	since    float64
 	dots     bool
@@ -201,87 +198,19 @@ func taskItem(task state.Task, project string) paletteItem {
 	return item
 }
 
-func hitItems(said searchState, tasks []state.Task, nameOf func(state.Task) string) []paletteItem {
-	out := make([]paletteItem, 0, len(said.reply.Matches))
-	seen := map[string]int{}
-	for _, hit := range said.reply.Matches {
-		place := []string{hit.Machine}
-		archived := false
-		if at := slices.IndexFunc(tasks, func(task state.Task) bool { return task.ID == hit.TaskID }); at >= 0 {
-			task := tasks[at]
-			archived = task.Archived
-			if task.Machine != nil {
-				place[0] = task.Machine.Label
-			}
-			place = append(place, nameOf(task))
-			if archived {
-				place = append(place, i18n.T("shell.searchArchivedTag"))
-			}
-		}
-		if hit.SessionID != "" {
-			place = append(place, i18n.T("shell.searchEarlier"))
-		}
-		who := "shell.searchAgent"
-		if hit.Role == "user" {
-			who = "shell.searchYou"
-		}
-		key := "hit:" + hit.TaskID + ":" + hit.TabID + ":" + hit.At
-		seen[key]++
-		out = append(out, paletteItem{
-			key: key + ":" + strconv.Itoa(seen[key]), kind: paletteHit, id: hit.TaskID, tabID: hit.TabID, title: hit.Title,
-			meta:    i18n.T(who) + " · " + kit.Age(float64(time.Since(hitTime(hit.At)).Milliseconds())),
-			place:   strings.Join(slices.DeleteFunc(place, func(part string) bool { return part == "" }), " · "),
-			snippet: oneLine(hit.Snippet), query: said.query, archived: archived,
-		})
+func hitItems(said convsearch.State, tasks []state.Task) []paletteItem {
+	hits := said.Hits()
+	out := make([]paletteItem, 0, len(hits))
+	for _, hit := range hits {
+		archived := slices.ContainsFunc(tasks, func(task state.Task) bool { return task.ID == hit.TaskID && task.Archived })
+		out = append(out, paletteItem{key: hit.Key(), kind: paletteHit, id: hit.TaskID, title: hit.Title, hit: hit, query: said.Query, archived: archived})
 	}
 	return out
 }
 
-func searchNotes(said searchState) []paletteItem {
-	note := func(key, text string) paletteItem {
-		return paletteItem{key: "note:" + key, kind: paletteNote, title: text}
-	}
-	switch said.phase {
-	case searchRunning:
-		return []paletteItem{note("searching", i18n.T("shell.searching"))}
-	case searchFailed:
-		return []paletteItem{{key: "note:failed", kind: paletteError, title: said.message}}
-	case searchIdle:
-		return nil
-	}
-	var out []paletteItem
-	if said.waiting {
-		out = append(out, note("searching", i18n.T("shell.searching")))
-	} else if len(said.reply.Matches) == 0 {
-		out = append(out, note("none", fmt.Sprintf(i18n.T("shell.searchNone"), said.query)))
-	}
-	if said.reply.Truncated {
-		out = append(out, note("truncated", i18n.T("shell.searchTruncated")))
-	}
-	if n := len(said.reply.Skipped); n > 0 {
-		out = append(out, note("skipped", fmt.Sprintf(i18n.T("shell.searchSkipped"), n)))
-	}
-	var missed []string
-	for _, machine := range said.reply.NotSearched {
-		key := "shell.searchNoAnswer"
-		if machine.Reason == "too-old" {
-			key = "shell.searchTooOld"
-		}
-		missed = append(missed, fmt.Sprintf(i18n.T(key), machine.Machine))
-	}
-	if len(missed) > 0 {
-		out = append(out, note("missed", fmt.Sprintf(i18n.T("shell.searchNotSearched"), strings.Join(missed, ", "))))
-	}
-	return out
-}
-
-func searchPending(query string, said searchState) bool {
-	settled := said.phase == searchFailed || said.phase == searchDone && !said.waiting
-	return len([]rune(query)) >= searchMinChars && !(settled && said.query == query)
-}
-
-func paletteEntries(app *state.App, reg *feature.Registry, surface keys.Surface, query string, visits []string, said searchState) []paletteItem {
+func paletteEntries(app *state.App, reg *feature.Registry, surface keys.Surface, query string, visits []string, search *convsearch.Search) []paletteItem {
 	query = strings.TrimSpace(query)
+	said := search.State.Get()
 	payload := app.Payload.Get()
 	all := slices.Concat(payload.Tasks, payload.Archived)
 	nameOf := projectNamer(all)
@@ -304,13 +233,13 @@ func paletteEntries(app *state.App, reg *feature.Registry, surface keys.Surface,
 		if len(actions) == 0 {
 			return
 		}
-		if len(tasks) > 0 || len([]rune(query)) >= searchMinChars {
+		if len(tasks) > 0 || len([]rune(query)) >= convsearch.MinChars {
 			section("commands", "shell.paletteCommands")
 		}
 		out = append(out, actions...)
 	}
-	hits := hitItems(said, all, nameOf)
-	if len(tasks)+len(actions)+len(hits) == 0 && !searchPending(query, said) {
+	hits := hitItems(said, all)
+	if len(tasks)+len(actions)+len(hits) == 0 && !search.Pending(query) {
 		out = append(out, paletteItem{key: "empty", kind: paletteEmpty, title: i18n.T("shell.paletteEmpty")})
 	}
 	if len(tasks) > 0 && (query == "" || bestTask >= bestAction) {
@@ -320,10 +249,18 @@ func paletteEntries(app *state.App, reg *feature.Registry, surface keys.Surface,
 		addActions()
 		addTasks()
 	}
-	if said.phase != searchIdle {
+	if said.Kind != convsearch.Idle {
 		section("said", "shell.searchIn")
 	}
-	return append(append(out, hits...), searchNotes(said)...)
+	out = append(out, hits...)
+	for i, note := range convsearch.Notes(said) {
+		kind := paletteNote
+		if said.Kind == convsearch.Failed {
+			kind = paletteError
+		}
+		out = append(out, paletteItem{key: "note:" + strconv.Itoa(i), kind: kind, title: note})
+	}
+	return out
 }
 
 func firstSelectable(items []paletteItem) string {

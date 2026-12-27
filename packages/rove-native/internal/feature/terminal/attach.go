@@ -1,31 +1,25 @@
 package terminal
 
 import (
-	"encoding/base64"
+	"context"
 	"errors"
-	"os"
 	"path/filepath"
-	"rove-native/internal/kit"
 	"strings"
 	"time"
 
 	"github.com/egoist/mygo/transfer"
-)
 
-const (
-	putMax   = 4 * 1024 * 1024
-	partSize = 1024 * 1024
+	"rove-native/internal/attach"
+	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
+	"rove-native/internal/state"
 )
 
 type uploadItem struct {
 	name string
 	mime string
+	path string
 	data []byte
-}
-
-type uploadReply struct {
-	Path   string `json:"path"`
-	Upload string `json:"upload"`
 }
 
 func (p *pane) onPaste(data transfer.Data) bool {
@@ -63,97 +57,83 @@ func (p *pane) onDrop(paths []string) bool {
 	return true
 }
 
-func (p *pane) uploadAndPaste(a *active, files []string, items []uploadItem) {
-	if len(files) > 0 {
-		for _, path := range files {
-			raw, err := os.ReadFile(path)
-			if err != nil {
-				p.uploadFailed(a, err)
-				return
-			}
-			items = append(items, uploadItem{name: filepath.Base(path), data: raw})
-		}
-	}
-	paths := make([]string, 0, len(items))
-	for _, it := range items {
-		path, err := p.uploadOne(it)
-		if err != nil {
-			p.uploadFailed(a, err)
-			return
-		}
-		paths = append(paths, path)
-	}
-	p.m.dispatch(func() {
-		if p.closed || p.parked || p.currentActive() != a || a.term == nil {
-			return
-		}
-		if p.Notice.Peek().Kind == NoticeUploadFailed {
-			p.Notice.Set(Notice{})
-		}
-		a.term.Paste(strings.Join(paths, " ") + " ")
-	})
+type File struct {
+	Name, Mime string
+	Data       []byte
 }
 
-func (p *pane) uploadFailed(a *active, err error) {
+func PasteFiles(app *state.App, taskID string, files []File, failed func()) bool {
+	m := managerIf(app)
+	if m == nil {
+		return false
+	}
+	var target *pane
+	m.mu.Lock()
+	for p := range m.panes {
+		if p.taskID == taskID && !p.closed && !p.parked && p.currentActive() != nil && (target == nil || p.Focused.Peek()) {
+			target = p
+		}
+	}
+	m.mu.Unlock()
+	if target == nil {
+		return false
+	}
+	items := make([]uploadItem, len(files))
+	for i, f := range files {
+		items[i] = uploadItem{name: f.Name, mime: f.Mime, data: f.Data}
+	}
+	a := target.currentActive()
+	go func() {
+		if !target.uploadAndPaste(a, nil, items) {
+			app.Post(failed)
+		}
+	}()
+	return true
+}
+
+func (p *pane) uploadAndPaste(a *active, files []string, items []uploadItem) bool {
+	for _, path := range files {
+		items = append(items, uploadItem{name: filepath.Base(path), path: path})
+	}
+	paths := make([]string, 0, len(items))
+	var failed string
+	for _, it := range items {
+		path, err := p.uploadOne(it)
+		switch {
+		case errors.Is(err, attach.ErrTooLarge):
+			failed = strings.ReplaceAll(i18n.Peek("terminal.attachTooLarge"), "{name}", it.name)
+		case err != nil:
+			failed = kit.ErrorText(err)
+		default:
+			paths = append(paths, path)
+		}
+	}
 	p.m.dispatch(func() {
 		if p.closed || p.parked || p.currentActive() != a {
 			return
 		}
-		p.Notice.Set(Notice{Kind: NoticeUploadFailed, Message: kit.ErrorText(err), Error: true})
+		if failed != "" {
+			p.Notice.Set(Notice{Kind: NoticeUploadFailed, Message: failed, Error: true})
+		} else if p.Notice.Peek().Kind == NoticeUploadFailed {
+			p.Notice.Set(Notice{})
+		}
+		if len(paths) > 0 && a.term != nil {
+			a.term.Paste(strings.Join(paths, " ") + " ")
+		}
 	})
+	return failed == ""
 }
 
 func (p *pane) uploadOne(it uploadItem) (string, error) {
-	if len(it.data) <= putMax {
-		var reply uploadReply
-		args := map[string]any{
-			"name": it.name,
-			"data": base64.StdEncoding.EncodeToString(it.data),
-		}
-		if it.mime != "" {
-			args["mime"] = it.mime
-		}
-		if p.taskID != "" {
-			args["task"] = p.taskID
-		}
-		if err := kit.Call(p.app, 120*time.Second, "attachment.put", args, &reply); err != nil {
+	if it.path != "" {
+		data, err := attach.ReadFile(it.path)
+		if err != nil {
 			return "", err
 		}
-		if reply.Path == "" {
-			return "", errors.New("attachment returned no path")
-		}
-		return reply.Path, nil
+		it.data, it.mime = data, attach.Mime(it.name, data)
 	}
-	upload := ""
-	for offset := 0; offset < len(it.data); {
-		end := min(offset+partSize, len(it.data))
-		var reply uploadReply
-		args := map[string]any{
-			"name":   it.name,
-			"offset": offset,
-			"data":   base64.StdEncoding.EncodeToString(it.data[offset:end]),
-			"done":   end == len(it.data),
-		}
-		if it.mime != "" {
-			args["mime"] = it.mime
-		}
-		if p.taskID != "" {
-			args["task"] = p.taskID
-		}
-		if upload != "" {
-			args["upload"] = upload
-		}
-		if err := kit.Call(p.app, 120*time.Second, "attachment.part", args, &reply); err != nil {
-			return "", err
-		}
-		if reply.Path != "" {
-			return reply.Path, nil
-		}
-		if reply.Upload == "" {
-			return "", errors.New("attachment returned no upload id")
-		}
-		upload = reply.Upload
-		offset = end
-	}
-	return "", errors.New("attachment upload did not finish")
+	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
+	defer cancel()
+	path, _, err := attach.Put(ctx, p.app.Client.Request, p.taskID, it.name, it.mime, it.data)
+	return path, err
 }

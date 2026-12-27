@@ -1,6 +1,7 @@
 package files
 
 import (
+	"strconv"
 	"strings"
 	"sync"
 
@@ -17,8 +18,10 @@ var tablerIcons = map[string]tablerIcon{
 	"search":           {2, []string{"M3 10a7 7 0 1 0 14 0a7 7 0 1 0 -14 0", "M21 21l-6 -6"}},
 	"close":            {2, []string{"M18 6l-12 12", "M6 6l12 12"}},
 	"arrow-left":       {2, []string{"M5 12l14 0", "M5 12l6 6", "M5 12l6 -6"}},
+	"unfold":           {2, []string{"M9 18l3 3l3 -3", "M12 15v6", "M15 6l-3 -3l-3 3", "M12 3v6"}},
 	"fold":             {2, []string{"M12 3v6l3 -3m-6 0l3 3", "M12 21v-6l3 3m-6 0l3 -3", "M4 12l1 0", "M9 12l1 0", "M14 12l1 0", "M19 12l1 0"}},
 	"file-next":        {2, []string{"M14 3v4a1 1 0 0 0 1 1h4", "M17 21h-10a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2", "M9 15h6", "M12.5 17.5l2.5 -2.5l-2.5 -2.5"}},
+	"message-next":     {2, []string{"M8 9h8", "M8 13h5", "M12.5 20.5l-.5 .5l-3 -3h-3a3 3 0 0 1 -3 -3v-8a3 3 0 0 1 3 -3h12a3 3 0 0 1 3 3v5.5", "M16 19h6", "M19 16l3 3l-3 3"}},
 	"file-search":      {2, []string{"M14 3v4a1 1 0 0 0 1 1h4", "M12 21h-5a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2h7l5 5v4.5", "M14 17.5a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0", "M18.5 19.5l2.5 2.5"}},
 	"list-tree":        {2, []string{"M9 6h11", "M12 12h8", "M15 18h5", "M5 6v.01", "M8 12v.01", "M11 18v.01"}},
 	"chevron-up":       {2, []string{"M6 15l6 -6l6 6"}},
@@ -45,7 +48,7 @@ func loadIcons() {
 		for name, def := range tablerIcons {
 			var b strings.Builder
 			b.WriteString(`<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="`)
-			b.WriteString(ftoa(def.stroke))
+			b.WriteString(strconv.FormatFloat(float64(def.stroke), 'f', -1, 32))
 			b.WriteString(`">`)
 			for _, d := range def.paths {
 				b.WriteString(`<path d="`)
@@ -58,21 +61,14 @@ func loadIcons() {
 	})
 }
 
-func ftoa(v float32) string {
-	switch v {
-	case 2:
-		return "2"
-	case 3:
-		return "3"
-	default:
-		return "2"
-	}
+func fileSVG(name string) *ui.SVG {
+	loadIcons()
+	return parsedIcons[name]
 }
 
 func fileIcon(name string) ui.Element {
-	loadIcons()
-	svg, ok := parsedIcons[name]
-	if !ok {
+	svg := fileSVG(name)
+	if svg == nil {
 		return ui.Box()
 	}
 	return ui.Icon(svg)

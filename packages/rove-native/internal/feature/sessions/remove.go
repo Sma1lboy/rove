@@ -193,3 +193,12 @@ func deleteBot(app *state.App, id, title string) {
 		},
 	})
 }
+
+func childrenOf(rows []state.Task, id string) (out []state.Task) {
+	for _, t := range rows {
+		if t.ParentTaskID == id && t.Connector != "bot-chat" {
+			out = append(out, t)
+		}
+	}
+	return out
+}

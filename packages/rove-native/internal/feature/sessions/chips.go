@@ -3,6 +3,7 @@ package sessions
 import (
 	"cmp"
 	"path/filepath"
+	"rove-native/internal/archiveflow"
 	"slices"
 	"strconv"
 	"strings"
@@ -339,13 +340,7 @@ func tailChips(app *state.App, it Item) {
 	// A folded row speaks for the sessions under it.
 	owners := []state.Task{task}
 	if it.Collapsed {
-		reach := subtreeOf(rows, task.ID)
-		owners = owners[:0]
-		for _, t := range rows {
-			if reach[t.ID] {
-				owners = append(owners, t)
-			}
-		}
+		owners = archiveflow.Reach(rows, task.ID)
 	}
 	prChip(app, task.ID, owners)
 	host := task.WorkspaceOn

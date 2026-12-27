@@ -34,6 +34,7 @@ func View(app *state.App, r *feature.Registry) {
 	ui.OnCleanup(func() {
 		m.cancelPoll()
 		m.cancelFlash()
+		m.leaveCards()
 		m.pollKind = ""
 	})
 	ui.Watch(func() string { return app.ConnectorFocus.Get() }, func(v, _ string) {
@@ -69,13 +70,13 @@ func View(app *state.App, r *feature.Registry) {
 	})
 	ui.Watch(m.MCPEnabled.Get, func(v, _ bool) {
 		cur := m.MCP.Peek()
-		if cur.Loaded && !cur.Busy && v != cur.Status.Enabled {
+		if cur.Have && !cur.Busy && v != cur.Status.Enabled {
 			m.mcpConfigure(map[string]any{"enabled": v})
 		}
 	})
 	ui.Watch(m.MCPMode.Get, func(v, _ string) {
 		cur := m.MCP.Peek()
-		if cur.Loaded && !cur.Busy && v != "" && v != cur.Status.Mode {
+		if cur.Have && !cur.Busy && v != "" && v != cur.Status.Mode {
 			m.mcpConfigure(map[string]any{"mode": v})
 		}
 	})
@@ -99,6 +100,9 @@ func View(app *state.App, r *feature.Registry) {
 				return "login2"
 			}
 		}
+		if sel == "machines" {
+			return "machines10"
+		}
 		return ""
 	}, func(key, _ string) {
 		switch key {
@@ -108,6 +112,8 @@ func View(app *state.App, r *feature.Registry) {
 			m.setPoll("phone60", 60*time.Second)
 		case "login2":
 			m.setPoll("login2", 2*time.Second)
+		case "machines10":
+			m.setPoll("machines10", 10*time.Second)
 		default:
 			m.setPoll("", 0)
 		}
@@ -146,7 +152,7 @@ func View(app *state.App, r *feature.Registry) {
 					s.Width(s.Fill), s.Padding(8, 24), s.Gap(8), s.Align(s.Center),
 					s.Background(func() s.Color { return app.Palette.Get().Inset }),
 				).Children(func() {
-					warningLine(app, i18n.T("connectors.offline"))
+					kit.WarningLine(app, i18n.T("connectors.offline"))
 				})
 			}
 			ui.Row().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
@@ -174,8 +180,7 @@ func header(app *state.App, m *model) {
 				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 			)
 		})
-		iconButton(app, "connectors-refresh", "refresh",
-			func() string { return i18n.T("connectors.refresh") }, nil, m.reloadAll)
+		kit.IconButton(app, kit.IconButtonProps{Key: "connectors-refresh", Icon: "refresh", Label: func() string { return i18n.T("connectors.refresh") }, OnClick: m.reloadAll})
 	})
 }
 

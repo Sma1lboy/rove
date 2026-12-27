@@ -1,11 +1,15 @@
 package avatar
 
 import (
+	"image"
 	"math"
 	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+
+	"rove-native/internal/i18n"
+	"rove-native/internal/theme"
 )
 
 type Pose int
@@ -18,6 +22,8 @@ const (
 	Failed
 	Asleep
 )
+
+const NapAfter = 30 * time.Minute
 
 type Look struct {
 	Shape     string   `json:"shape,omitempty"`
@@ -34,110 +40,36 @@ type Props struct {
 	Pose   Pose
 	Size   float32
 	Ring   s.Color
+	Muted  s.Color
 	Still  bool
 	Lively bool
 	Follow bool
 	Start  time.Time
-}
-
-type plushCharacterPreset struct {
-	shape string
-	ink   string
-	face  expression
-}
-
-var characters = map[string]plushCharacterPreset{
-	"nexo":  {"squircle", "#e45206", expression{"nexo", gaze{1, -7, -1}, 16, [2]eyeCfg{eye(0.205, 0.43, -28, 1), eye(0.205, 0.43, 35, 1)}}},
-	"vita":  {"hexagon", "#22c377", expression{"vita", gaze{-4, 5, 8}, 17, [2]eyeCfg{eye(0.27, 0.51, 3, 1), eye(0.49, 0.13, -4, 1)}}},
-	"cloe":  {"triangle", "#df2986", expression{"cloe", gaze{3, 16, 0}, 20, [2]eyeCfg{eye(0.33, 0.12, 28, 1), eye(0.34, 0.11, -26, 1)}}},
-	"malu":  {"circle", "#9a55ef", expression{"malu", gaze{9, 4, -8}, 15, [2]eyeCfg{eye(0.23, 0.42, -3, 1), eye(0.19, 0.18, 0, 1)}}},
-	"yoshi": {"capsule", "#e94741", expression{"yoshi", gaze{11, 20, 2}, 18, [2]eyeCfg{eye(0.3, 0.16, 17, 1), eye(0.31, 0.15, -18, 1)}}},
-	"fred":  {"hexagon", "#efb428", expression{"fred", gaze{7, -3, 0}, 21, [2]eyeCfg{eye(0.46, 0.5, 0, 1), eye(0.48, 0.5, 0, 1)}}},
-}
-
-var dealtFaces = []string{"attentive", "surprised", "excited", "curious"}
-var narrowFaces = []string{"attentive", "curious"}
-
-type resolved struct {
-	shape *bodyShape
-	ink   s.Color
-	face  expression
-}
-
-func resolve(repo string, look Look) resolved {
-	seed := botSeed(repo)
-	h := hashSeed(seed)
-	color := ""
-	if validHex(look.Color) {
-		color = normalizeHex(look.Color)
-	}
-	if color == "" {
-		color = bodyColors[(h>>8)%uint32(len(bodyColors))]
-	}
-	shapeID := ""
-	if validPart(look.Shape) && shapeProfiles[look.Shape] != nil {
-		shapeID = look.Shape
-	} else if mapped, ok := hairShape[look.Hair]; ok {
-		shapeID = mapped
-	} else {
-		shapeID = shapeIDs[int(h)%len(shapeIDs)]
-	}
-	faceID := ""
-	if containsID(faceIDs, look.Face) {
-		faceID = look.Face
-	}
-	if containsID([]string{"nexo", "vita", "cloe", "malu", "yoshi", "fred"}, look.Character) {
-		ch := characters[look.Character]
-		shapeID = ch.shape
-		if validHex(look.Color) {
-			color = normalizeHex(look.Color)
-		} else {
-			color = ch.ink
-		}
-		face := ch.face
-		if faceID != "" {
-			face = expressions[faceID]
-		}
-		return resolved{shape: shapeProfiles[shapeID], ink: s.Hex(color), face: face}
-	}
-	if look.Character == "" && look.Shape == "" && look.Hair == "" && look.Face == "" && look.Color == "" && seed == "rove" {
-		ch := characters["nexo"]
-		return resolved{shape: shapeProfiles[ch.shape], ink: s.Hex(ch.ink), face: ch.face}
-	}
-	if faceID != "" {
-		return resolved{shape: shapeProfiles[shapeID], ink: s.Hex(color), face: expressions[faceID]}
-	}
-	dealt := dealtFaces
-	if shapeID == "droplet" {
-		dealt = narrowFaces
-	}
-	face := expressions[dealt[int(hashSeed(shapeID+color))%len(dealt)]]
-	return resolved{shape: shapeProfiles[shapeID], ink: s.Hex(color), face: face}
+	NapAt  time.Time
+	NoNap  bool
 }
 
 func View(props Props) ui.Element {
-	size := props.Size
-	if size <= 0 {
-		size = 32
+	return newState(props).element()
+}
+
+func Pat(pal theme.Palette, props Props) ui.Element {
+	if !props.Ring.IsSet() {
+		props.Ring = pal.Paper
 	}
-	res := resolve(props.Repo, props.Look)
-	painter := &state{props: props, res: res, size: size}
-	el := ui.Box().Style(s.Width(func() float32 { return size }), s.Height(func() float32 { return size }), s.Shrink(0)).
-		Role(ui.RoleImage)
-	el = el.Draw(painter.draw)
-	if props.Follow {
-		el.OnPointerMove(func(x, y float32) {
-			painter.px, painter.py = x/size, y/size
-			painter.follow = true
+	if !props.Muted.IsSet() {
+		props.Muted = pal.Muted
+	}
+	a := newState(props)
+	a.pats, a.heart = true, pal.Error
+	el := a.element()
+	label := func() string { return i18n.T("avatar.pat") }
+	return el.Key("avatar-pat").Role(ui.RoleButton).Label(label).Focusable().
+		Style(s.Radius(999), s.Cursor(s.CursorPointer)).
+		OnClick(func() {
+			a.patted = true
 			el.Repaint()
-		}).OnHover(func(in bool) {
-			if !in && painter.follow {
-				painter.follow = false
-				el.Repaint()
-			}
 		})
-	}
-	return el
 }
 
 type state struct {
@@ -145,8 +77,163 @@ type state struct {
 	res    resolved
 	size   float32
 	origin time.Time
-	px, py float32
-	follow bool
+
+	px, py        float32
+	movedAt       time.Time
+	moved, patted bool
+	mix, yaw, pt  float64
+	steppedAt     time.Time
+	pats          bool
+	patAt         time.Time
+	heart         s.Color
+	bitmap        *ui.Bitmap
+	scratch       canvas
+}
+
+func newState(props Props) *state {
+	size := props.Size
+	if size <= 0 {
+		size = 32
+	}
+	return &state{props: props, res: resolve(props.Repo, props.Look), size: size}
+}
+
+func (a *state) element() ui.Element {
+	size := a.size
+	el := ui.Box().Style(s.Width(size), s.Height(size), s.Shrink(0)).Role(ui.RoleImage)
+	el = el.Draw(a.draw)
+	if a.props.Follow {
+		el.OnPointerMove(func(x, y float32) {
+			a.px, a.py = x/size, y/size
+			a.moved = true
+			el.Repaint()
+		})
+	}
+	return el
+}
+
+var epoch = time.Now()
+
+func (a *state) pose(now time.Time) (Pose, time.Duration) {
+	p := a.props.Pose
+	if p != Idle || a.props.NoNap {
+		return p, 0
+	}
+	at := a.props.NapAt
+	if at.IsZero() {
+		if a.props.Start.IsZero() {
+			return p, 0
+		}
+		at = a.props.Start.Add(NapAfter)
+	}
+	if left := at.Sub(now); left > 0 {
+		return p, left
+	}
+	return Asleep, 0
+}
+
+type poseMemo struct {
+	pose, from Pose
+	at         time.Time
+}
+
+type bodyMemo struct {
+	res, from resolved
+	at        time.Time
+}
+
+type memoKey struct {
+	repo  string
+	size  float32
+	ring  s.Color
+	shape string
+}
+
+var (
+	poses  = map[memoKey]poseMemo{}
+	warps  = map[memoKey]bodyMemo{}
+	frames = map[frameKey]*ui.Bitmap{}
+)
+
+type frameKey struct {
+	file, shape, face string
+	ink, mark, halo   [3]uint8
+	pose              Pose
+	side              int
+	now               float64
+}
+
+func (a *state) transition(pose Pose, now time.Time) (Pose, float64) {
+	if len(poses) > 512 {
+		clear(poses)
+	}
+	k := memoKey{a.props.Repo, a.size, a.props.Ring, a.res.file}
+	m, ok := poses[k]
+	switch {
+	case !ok:
+		m = poseMemo{pose, pose, time.Time{}}
+	case m.pose != pose:
+		from := m.pose
+		if now.Sub(m.at) < time.Second {
+			from = pose
+		}
+		m = poseMemo{pose, from, now}
+	}
+	poses[k] = m
+	since := now.Sub(m.at).Seconds()
+	if m.from == pose || since >= morphOf(pose) {
+		return pose, since
+	}
+	return m.from, since
+}
+
+func (a *state) warp(now time.Time) (resolved, float64) {
+	if !a.props.Follow {
+		return a.res, 1
+	}
+	k := memoKey{"", a.size, a.props.Ring, ""}
+	m, ok := warps[k]
+	switch {
+	case !ok:
+		m = bodyMemo{a.res, a.res, time.Time{}}
+	case m.res.file != a.res.file || m.res.ink != a.res.ink:
+		m = bodyMemo{a.res, m.res, now}
+	}
+	warps[k] = m
+	t := now.Sub(m.at).Seconds() / 0.45
+	if t >= 1 {
+		return a.res, 1
+	}
+	return m.from, easeOutQuint(t)
+}
+
+func (a *state) aim(now time.Time, pose Pose) (gazeLook, bool) {
+	following := a.props.Follow && pose == Idle && !a.movedAt.IsZero() && now.Sub(a.movedAt) < 2*time.Second
+	dt := now.Sub(a.steppedAt).Seconds()
+	a.steppedAt = now
+	if dt > 0.064 {
+		dt = 0.064
+	}
+	k := 1 - math.Exp(-dt/0.07)
+	target := 0.0
+	if following {
+		target = 1
+		nx, ny := clamp(float64(a.px)-0.5, -1, 1), clamp(float64(a.py)-0.5, -1, 1)
+		yaw, pitch := -turnYaw+nx*yawMax, pitchRest-ny*pitchMax
+		if a.mix == 0 {
+			a.yaw, a.pt = yaw, pitch
+		}
+		a.yaw, a.pt = lerp(a.yaw, yaw, k), lerp(a.pt, pitch, k)
+	}
+	a.mix = lerp(a.mix, target, k)
+	if !following && a.mix < 0.002 {
+		a.mix = 0
+	}
+	wander := 0.4
+	if following {
+		wander = 0
+	}
+	return gazeLook{a.yaw, a.pt, a.mix, wander}, following || a.mix > 0
 }
 
 func (a *state) draw(p *ui.Painter, r ui.Rect) {
@@ -154,373 +241,181 @@ func (a *state) draw(p *ui.Painter, r ui.Rect) {
 	if a.origin.IsZero() {
 		a.origin = now
 	}
-	elapsed := now.Sub(a.origin).Seconds()
-	if !a.props.Start.IsZero() {
-		if d := now.Sub(a.props.Start).Seconds(); d > 0 {
-			elapsed = d
+	if a.moved {
+		a.movedAt, a.moved = now, false
+	}
+	if a.patted {
+		a.patAt, a.patted = now, false
+	}
+	reduced := p.ReduceMotion()
+	static := reduced || a.props.Still
+	pose, nap := a.pose(now)
+	if nap > 0 {
+		p.RepaintAfter(nap)
+	}
+	sm := sample{res: a.res, pose: pose, from: pose, now: 1, since: 3600, rest: true}
+	warpFrom, warp := a.res, 1.0
+	following := false
+	if !static {
+		from, since := a.transition(pose, now)
+		sm.from = from
+		sm.now = a.res.phase + now.Sub(epoch).Seconds()
+		sm.since = since
+		if !a.props.Start.IsZero() {
+			sm.since = now.Sub(a.props.Start).Seconds()
+			if from != pose {
+				sm.since = since
+			}
+		} else if from == pose {
+			sm.since = now.Sub(a.origin).Seconds()
+		}
+		sm.blink = true
+		sm.rest = false
+		warpFrom, warp = a.warp(now)
+		sm.look, following = a.aim(now, pose)
+	}
+	morphing := !static && sm.from != pose && sm.since < morphOf(pose)
+	paused := static || (pose == Idle || pose == Asleep) && !morphing && !following
+	if paused {
+		sm.rest = true
+		if !static {
+			sm.now = a.res.phase
+			sm.from = pose
 		}
 	}
-	static := p.ReduceMotion() || a.props.Still
-	if static {
-		elapsed = 1
+	a.paint(p, r, sm, warpFrom, warp)
+	switch {
+	case morphing || following || warp < 1:
+		p.AnimationFrame()
+	case !paused:
+		p.RepaintAfter(time.Second / 24)
 	}
-	a.paint(p, r, elapsed, static)
-	a.schedule(p, elapsed, static)
 }
 
-func (a *state) schedule(p *ui.Painter, elapsed float64, static bool) {
-	if static {
+func rgb(c s.Color, fallback s.Color, theme *ui.Theme) [3]uint8 {
+	if !c.IsSet() {
+		c = fallback
+	}
+	c = theme.Resolve(c)
+	return [3]uint8{c.R, c.G, c.B}
+}
+
+var patKeys = [...][2]float64{{1, 1}, {1.08, 0.84}, {0.97, 1.04}, {1.04, 0.92}, {1, 1}}
+
+func easeOut(t float64) float64 {
+	lo, hi := 0.0, 1.0
+	for range 24 {
+		m := (lo + hi) / 2
+		if 3*(1-m)*m*m*0.58+m*m*m < t {
+			lo = m
+		} else {
+			hi = m
+		}
+	}
+	m := (lo + hi) / 2
+	return 3*(1-m)*m*m + m*m*m
+}
+
+func patScale(t float64) (float64, float64) {
+	x := easeOut(clamp(t, 0, 1)) * float64(len(patKeys)-1)
+	i := min(int(x), len(patKeys)-2)
+	k := x - float64(i)
+	return lerp(patKeys[i][0], patKeys[i+1][0], k), lerp(patKeys[i][1], patKeys[i+1][1], k)
+}
+
+func (a *state) paint(p *ui.Painter, r ui.Rect, sm sample, warpFrom resolved, warp float64) {
+	fit := a.res.fit()
+	const plushBox = 1.36
+	side := float64(r.W) * plushBox * fit.scale
+	scale := float64(p.Scale())
+	px := int(math.Round(side * scale))
+	if px < 4 || px > 1024 {
 		return
 	}
-	switch a.props.Pose {
-	case Working:
-		p.RepaintAfter(40 * time.Millisecond)
-	case Waiting:
-		p.RepaintAfter(blinkDelay(elapsed))
-	case Idle:
-		if a.props.Lively {
-			p.RepaintAfter(blinkDelay(elapsed))
-		}
-	case Done:
-		if elapsed < 0.55 {
-			p.RepaintAfter(33 * time.Millisecond)
-		}
-	case Failed:
-		if elapsed < 0.8 {
-			p.RepaintAfter(33 * time.Millisecond)
-		}
-	}
-}
+	mark := rgb(a.props.Muted, p.Theme().TextMuted, p.Theme())
+	halo := rgb(a.props.Ring, p.Theme().Background, p.Theme())
+	body := bodyImage(bodyKey{a.res.file, a.res.ink, a.res.tinted, px})
 
-func blinkDelay(t float64) time.Duration {
-	if len(blinkTimes) == 0 {
-		return time.Second
+	var bm *ui.Bitmap
+	static := sm.rest && sm.from == sm.pose && sm.look.mix == 0 && warp >= 1
+	key := frameKey{a.res.file, a.res.shape.id, a.res.faceFor(sm.pose).id, a.res.ink, mark, halo, sm.pose, px, sm.now}
+	if static {
+		bm = frames[key]
 	}
-	span := blinkTimes[len(blinkTimes)-1] + 1.9 - blinkTimes[0]
-	phase := math.Mod(t, span)
-	if phase < 0 {
-		phase += span
-	}
-	for _, b := range blinkTimes {
-		if phase >= b && phase < b+blinkDur {
-			return 33 * time.Millisecond
+	if bm == nil {
+		if a.scratch.img == nil || a.scratch.img.Rect.Dx() != px {
+			a.scratch, a.bitmap = newCanvas(px), nil
 		}
-		if b > phase {
-			d := (b - phase) * float64(time.Second)
-			if d < 16*float64(time.Millisecond) {
-				d = 16 * float64(time.Millisecond)
+		pix := body.Pix
+		if warp < 1 {
+			old := bodyImage(bodyKey{warpFrom.file, warpFrom.ink, warpFrom.tinted, px})
+			pix = warpBody(old, body, warpFrom.shape.radii, a.res.shape.radii, warp).Pix
+		}
+		a.scratch.compose(pix, sm.shot(), a.res.ink, mark, halo)
+		switch {
+		case static:
+			img := image.NewRGBA(a.scratch.img.Rect)
+			copy(img.Pix, a.scratch.img.Pix)
+			bm = ui.NewBitmap(img)
+			if len(frames) >= 160 {
+				clear(frames)
 			}
-			return time.Duration(d)
+			frames[key] = bm
+		case a.bitmap == nil:
+			a.bitmap = ui.NewBitmap(a.scratch.img)
+			bm = a.bitmap
+		default:
+			a.bitmap.Update(a.scratch.img)
+			bm = a.bitmap
 		}
 	}
-	return time.Second
+
+	w := float32(float64(px) / scale)
+	dst := ui.Rect{X: r.X + r.W/2 - w/2, Y: r.Y + r.H/2 - w/2 + float32(fit.y/100*float64(r.W)*plushBox), W: w, H: w}
+	sx, sy, lift := 1.0, 1.0, 1.0
+	pat := -1.0
+	if !a.patAt.IsZero() {
+		t := p.Now().Sub(a.patAt).Seconds()
+		if t < 0.7 {
+			pat = t
+			p.AnimationFrame()
+		} else {
+			a.patAt = time.Time{}
+		}
+	}
+	if pat >= 0 && !p.ReduceMotion() {
+		sx, sy = patScale(pat / 0.52)
+	}
+	if a.pats && p.Hovered() && !p.ReduceMotion() {
+		lift = 1.04
+	}
+	cx, cy, bottom := float64(r.X+r.W/2), float64(r.Y+r.H/2), float64(r.Y+r.H)
+	place := func(q ui.Rect) ui.Rect {
+		x0 := cx + (float64(q.X)-cx)*sx
+		y0 := bottom + (float64(q.Y)-bottom)*sy
+		x0, y0 = cx+(x0-cx)*lift, cy+(y0-cy)*lift
+		return ui.Rect{X: float32(x0), Y: float32(y0), W: float32(float64(q.W) * sx * lift), H: float32(float64(q.H) * sy * lift)}
+	}
+	p.ImageRegion(bm, ui.Rect{}, place(dst))
+	a.badge(p, r, sm, place)
+	if pat >= 0 {
+		a.heartAt(p, r, pat/0.7)
+	}
 }
 
-func (a *state) paint(p *ui.Painter, r ui.Rect, t float64, static bool) {
-	const viewBoxHalf = 158.0
-	const boxFactor = 1.36
-	u := float64(r.W) * boxFactor / (viewBoxHalf * 2) * a.res.shape.fit.scale
-	cx := float64(r.X + r.W/2)
-	cy := float64(r.Y+r.H/2) + a.res.shape.fit.y/100*float64(r.W)*boxFactor
+var heartSVG = ui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M6.979 3.074a6 6 0 0 1 4.988 1.425l.037 .033l.034 -.03a6 6 0 0 1 4.733 -1.44l.246 .036a6 6 0 0 1 3.364 10.008l-.18 .185l-.048 .041l-7.45 7.379a1 1 0 0 1 -1.313 .082l-.094 -.082l-7.493 -7.422a6 6 0 0 1 3.176 -10.215z"/></svg>`))
 
-	pose := a.props.Pose
-	alive := pose != Working && pose != Asleep
-	face := a.res.face
-	switch pose {
-	case Waiting:
-		face = wideFace
-	case Done:
-		face = notifyFace
-	case Failed:
-		face = failedFace(face)
-	}
-
-	wander := 0.4
-	if pose == Asleep {
-		wander = 0.15
-	}
-	lid := 1.0
-	var life liveliness
-	if alive {
-		life = livelyAt(t, wander, true)
-		if static {
-			life = liveliness{lid: 1, breath: 1}
-		}
-		lid = life.lid
+func (a *state) heartAt(p *ui.Painter, r ui.Rect, t float64) {
+	e := easeOut(clamp(t, 0, 1))
+	alpha, grow, rise := 1.0, 1.0, 0.0
+	if p.ReduceMotion() {
+		alpha = 1 - e
+	} else if e < 0.25 {
+		alpha, grow = e/0.25, lerp(0.6, 1, e/0.25)
 	} else {
-		life = liveliness{lid: 1, breath: 1}
+		k := (e - 0.25) / 0.75
+		alpha, rise = 1-k, -18*k
 	}
-	g := face.gaze
-	mix := 0.0
-	lookYaw, lookPitch := 0.0, 0.0
-	if a.props.Follow && a.follow && alive {
-		mix = 1
-		lookYaw = -26 + (clamp(float64(a.px), 0, 1)*2-1)*16
-		lookPitch = 10 - (clamp(float64(a.py), 0, 1)*2-1)*13
-	}
-	gazeNow := gaze{
-		yaw:   lerp(g.yaw, lookYaw, mix) + life.dYaw*(1-mix),
-		pitch: lerp(g.pitch, lookPitch, mix) + life.dPitch*(1-mix),
-		roll:  g.roll + life.dRoll*(1-mix),
-	}
-	if pose == Failed && !static && t < 0.8 {
-		gazeNow.yaw += shakeYaw(t)
-	}
-
-	offX, offY := life.driftX, life.driftY
-	breath := life.breath
-	if pose == Asleep {
-		breath = 1
-	}
-	if static {
-		offX, offY = 0, 0
-	}
-
-	sx := func(x float64) float32 { return float32(cx + x*u) }
-	sy := func(y float64) float32 { return float32(cy + y*u) }
-
-	bodyPts := make([]pt, profileSamples)
-	for i, ang := range angles {
-		rad := a.res.shape.radii[i] * 100
-		x := rad * math.Cos(ang)
-		y := rad * math.Sin(ang) * breath
-		bodyPts[i] = pt{x + offX*100, y + offY*100}
-	}
-	var bodyPath ui.Path
-	traceClosed(&bodyPath, bodyPts, sx, sy)
-	light := a.res.ink.Mix(s.Hex("#ffffff"), 0.34)
-	dark := a.res.ink.Mix(s.Hex("#000000"), 0.3)
-	p.FillPathGradient(&bodyPath, ui.LinearGradient{
-		Stops: []ui.GradientStop{
-			{Color: light, At: 0},
-			{Color: a.res.ink, At: 0.46},
-			{Color: dark, At: 1},
-		},
-		Angle: 135,
-	})
-	p.ClipPath(&bodyPath, func() {
-		hr := float32(r.W) * 0.62
-		hx := sx(-0.38 * 100)
-		hy := sy(-0.5 * 100)
-		p.FillRadialGradient(ui.Rect{X: hx - hr, Y: hy - hr, W: hr * 2, H: hr * 2}, ui.RadialGradient{
-			Stops: []ui.GradientStop{
-				{Color: s.RGBA(255, 255, 255, 0.3), At: 0},
-				{Color: s.RGBA(255, 255, 255, 0), At: 1},
-			},
-		}, hr)
-		sr := float32(r.W) * 0.78
-		sx0 := sx(0.3 * 100)
-		sy0 := sy(0.95 * 100)
-		p.FillRadialGradient(ui.Rect{X: sx0 - sr, Y: sy0 - sr, W: sr * 2, H: sr * 2}, ui.RadialGradient{
-			Stops: []ui.GradientStop{
-				{Color: s.RGBA(0, 0, 0, 0.22), At: 0},
-				{Color: s.RGBA(0, 0, 0, 0), At: 1},
-			},
-		}, sr)
-	})
-	p.StrokePath(&bodyPath, max(float32(1), float32(r.W)*0.03), dark.Alpha(0.4))
-
-	paper := s.Hex("#f9f9f9")
-	if alive && pose != Working {
-		eyesFace := face
-		eyesFace.gaze = gazeNow
-		poses := projectEyes(eyesFace, a.res.shape.radii, 0, 100)
-		for i := range 2 {
-			e := poses[i]
-			vis := eyeVisibility(e.depth)
-			if vis <= 0.01 {
-				continue
-			}
-			cfg := face.eyes[i]
-			k := blinkScale(math.Min(lid, cfg.open))
-			ma := e.a
-			mb := e.b * k
-			mc := e.c
-			md := e.d * k
-			ex := e.x + offX*100
-			ey := e.y + offY*100
-			hw, hh := cfg.w*100/2, cfg.h*100/2
-			local := capsulePoints(hw, hh)
-			screen := make([]pt, len(local))
-			for j, q := range local {
-				lx := ma*q.x + mc*q.y
-				ly := mb*q.x + md*q.y
-				screen[j] = pt{ex + lx, ey + ly}
-			}
-			var eyePath ui.Path
-			traceClosed(&eyePath, screen, sx, sy)
-			p.FillPath(&eyePath, paper.Alpha(float32(vis)))
-		}
-	}
-
-	switch pose {
-	case Working:
-		const thinkX, thinkY, thinkScale = 0.62, -1.3, 0.6
-		xs := [3]float64{-0.557, -0.013, 0.532}
-		v := 1.0
-		if !static && t < 0.3 {
-			v = easeOutCubic(t / 0.3)
-		}
-		for i, dx := range xs {
-			pulse := dotPulse(t, i)
-			x := (thinkX + dx*thinkScale) * 100
-			y := thinkY * 100
-			rad := 0.165 * thinkScale * (1 + 0.25*pulse) * (0.5 + 0.5*v) * 100
-			if rad <= 0.5 {
-				continue
-			}
-			alpha := v * (0.55 + 0.45*pulse)
-			px := sx(x) - float32(rad*u)
-			py := sy(y) - float32(rad*u)
-			p.Fill(ui.Rect{X: px, Y: py, W: float32(2 * rad * u), H: float32(2 * rad * u)}, a.res.ink.Alpha(float32(alpha)), float32(rad*u))
-		}
-	case Done:
-		const notifAngle, notifDist = -42.0, 1.003
-		pop := 1.0
-		if !static && t < 0.45 {
-			pp := clamp(t/0.45, 0, 1)
-			pop = 1 + 0.14*math.Sin(pp*math.Pi)*(1-pp*0.35)
-		}
-		ang := notifAngle * math.Pi / 180
-		nx, ny := math.Cos(ang)*notifDist, math.Sin(ang)*notifDist
-		fitR := radiusAtAngle(a.res.shape.radii, math.Atan2(ny, nx))
-		posX, posY := nx*fitR*100+offX*100, ny*fitR*100+offY*100
-		rad := 0.15 * 100 * 1.7 * pop
-		halo := rad + 8
-		p.Fill(ui.Rect{X: sx(posX) - float32(halo*u), Y: sy(posY) - float32(halo*u), W: float32(2 * halo * u), H: float32(2 * halo * u)}, paper.Alpha(0.92), float32(halo*u))
-		p.Fill(ui.Rect{X: sx(posX) - float32(rad*u), Y: sy(posY) - float32(rad*u), W: float32(2 * rad * u), H: float32(2 * rad * u)}, s.Hex("#2496e8"), float32(rad*u))
-	case Asleep:
-		zs := [3]float64{0.22, 0.55, 0.86}
-		for _, z := range zs {
-			alpha := clamp(z/0.15, 0, 1) * clamp((1-z)/0.45, 0, 1)
-			if alpha <= 0.01 {
-				continue
-			}
-			zx := (lerp(0.55, 1.25, z) + math.Sin(z*tau)*0.04) * 100
-			zy := lerp(-0.74, -1.38, z) * 100
-			size := lerp(0.1, 0.2, z) * 100
-			h := size / 2
-			var zp ui.Path
-			zp.MoveTo(sx(zx-h), sy(zy-h)).LineTo(sx(zx+h), sy(zy-h)).LineTo(sx(zx-h), sy(zy+h)).LineTo(sx(zx+h), sy(zy+h))
-			zp.Cap(ui.RoundCap).Join(ui.RoundJoin)
-			p.StrokePath(&zp, float32(size*0.24*u), a.res.ink.Alpha(float32(alpha)))
-		}
-	}
-
-	if badge := poseBadge(pose); badge != "" {
-		bd := r.W * 0.36
-		bx := r.X + r.W*0.78
-		by := r.Y + r.H*0.22
-		if a.props.Ring.IsSet() {
-			p.Fill(ui.Rect{X: bx - bd/2 - 1.5, Y: by - bd/2 - 1.5, W: bd + 3, H: bd + 3}, a.props.Ring, (bd+3)/2)
-		}
-		bg, fg := badgeColors(pose)
-		p.Fill(ui.Rect{X: bx - bd/2, Y: by - bd/2, W: bd, H: bd}, bg, bd/2)
-		l := p.ShapeText(badge, s.Of(s.FontSize(bd*0.66), s.FontWeight(s.Bold)), 0)
-		p.Text(l, bx-l.Width/2, by-l.Height/2, fg)
-	}
-}
-
-func poseBadge(pose Pose) string {
-	switch pose {
-	case Waiting:
-		return "?"
-	case Failed:
-		return "!"
-	}
-	return ""
-}
-
-func badgeColors(pose Pose) (s.Color, s.Color) {
-	if pose == Failed {
-		return s.Hex("#e5484d"), s.Hex("#ffffff")
-	}
-	return s.Hex("#f5c400"), s.Hex("#111111")
-}
-
-func shakeYaw(t float64) float64 {
-	const shake = 0.8
-	if t <= 0 || t >= shake {
-		return 0
-	}
-	return 12 * math.Sin(2*tau*t/shake) * math.Sin(math.Pi*t/shake)
-}
-
-func failedFace(base expression) expression {
-	sad := expressions["sad"]
-	open := 1
-	if base.eyes[1].w*base.eyes[1].h > base.eyes[0].w*base.eyes[0].h {
-		open = 0
-	}
-	w := base.eyes[open].w
-	h := base.eyes[open].h
-	if ratio := w / h; ratio <= 0.6 || ratio >= 1.7 {
-		h = w / failedAspect
-	}
-	return expression{
-		id:    base.id + "-failed",
-		gaze:  sad.gaze,
-		split: base.split,
-		eyes: [2]eyeCfg{
-			{w: w, h: h, tilt: sad.eyes[0].tilt, open: 1},
-			{w: w, h: h, tilt: sad.eyes[1].tilt, open: 1},
-		},
-	}
-}
-
-func capsulePoints(hw, hh float64) []pt {
-	r := math.Min(hw, hh)
-	if r <= 0 {
-		r = 0.01
-	}
-	ax, ay := hw-r, hh-r
-	const steps = 6
-	out := make([]pt, 0, 4*(steps+1))
-	corners := []struct {
-		cx, cy, start float64
-	}{
-		{ax, -ay, -math.Pi / 2},
-		{ax, ay, 0},
-		{-ax, ay, math.Pi / 2},
-		{-ax, -ay, math.Pi},
-	}
-	for _, c := range corners {
-		for i := range steps + 1 {
-			a := c.start + float64(i)/steps*(math.Pi/2)
-			out = append(out, pt{c.cx + math.Cos(a)*r, c.cy + math.Sin(a)*r})
-		}
-	}
-	return out
-}
-
-func traceClosed(path *ui.Path, pts []pt, sx, sy func(float64) float32) {
-	n := len(pts)
-	if n < 3 {
-		return
-	}
-	path.MoveTo(sx(pts[0].x), sy(pts[0].y))
-	const tension = 1.0 / 6.0
-	for i := range n {
-		p0 := pts[(i-1+n)%n]
-		p1 := pts[i]
-		p2 := pts[(i+1)%n]
-		p3 := pts[(i+2)%n]
-		c1x := p1.x + (p2.x-p0.x)*tension
-		c1y := p1.y + (p2.y-p0.y)*tension
-		c2x := p2.x - (p3.x-p1.x)*tension
-		c2y := p2.y - (p3.y-p1.y)*tension
-		path.CubeTo(sx(c1x), sy(c1y), sx(c2x), sy(c2y), sx(p2.x), sy(p2.y))
-	}
-	path.Close()
-}
-
-func dotPulse(t float64, index int) float64 {
-	p := math.Mod((t-float64(index)*0.5)/1.5, 1)
-	if p < 0 {
-		p += 1
-	}
-	if p < 0.5 {
-		return 0.5 - 0.5*math.Cos(2*p*tau)
-	}
-	return 0
+	size := float32(16 * grow)
+	p.Icon(heartSVG, ui.Rect{X: r.X + r.W/2 - size/2, Y: r.Y - 4 + float32(rise) + (16-size)/2, W: size, H: size}, a.heart.Alpha(float32(alpha)))
 }

@@ -19,8 +19,12 @@ import (
 func attachmentsArea(app *state.App, h feature.ComposerHandle) {
 	sc := stateOf(app)
 	sc.bind(h)
+	filesView(app, sc, h, sc.pendingSig.Get)
+}
+
+func filesView(app *state.App, sc *composerState, h feature.ComposerHandle, pending func() []pendingAttachment) {
 	ui.Show(func() bool {
-		return len(sc.pendingSig.Get()) > 0 || len(h.Attachments()) > 0
+		return len(pending()) > 0 || len(h.Attachments()) > 0
 	}, func() {
 		ui.Row().Style(
 			s.Width(s.Fill), s.Padding(8, 8, 4, 12), s.Gap(8), s.Align(s.Center), s.Wrap(true),
@@ -28,13 +32,13 @@ func attachmentsArea(app *state.App, h feature.ComposerHandle) {
 			ui.For(h.Attachments, func(a feature.Attachment) string { return a.ID }, func(a feature.Attachment) {
 				attachmentCard(app, sc, h, a)
 			})
-			ui.For(sc.pendingSig, func(p pendingAttachment) string { return p.Key }, func(p pendingAttachment) {
-				pendingCard(app, sc, p)
+			ui.For(pending, func(p pendingAttachment) string { return p.Key }, func(p pendingAttachment) {
+				pendingCard(app, sc, p, pending)
 			})
 		})
-		ui.Show(func() bool { return len(sc.pendingSig.Get()) > 0 }, func() {
+		ui.Show(func() bool { return len(pending()) > 0 }, func() {
 			ui.Column().Style(s.Width(s.Fill), s.Padding(0, 12, 4, 12), s.Gap(2)).Children(func() {
-				ui.For(sc.pendingSig, func(p pendingAttachment) string {
+				ui.For(pending, func(p pendingAttachment) string {
 					return p.Key + "\x00" + pendingDetail(p)
 				}, func(p pendingAttachment) {
 					pendingLine(app, sc, p)
@@ -47,6 +51,10 @@ func attachmentsArea(app *state.App, h feature.ComposerHandle) {
 func attachButton(app *state.App, h feature.ComposerHandle) {
 	sc := stateOf(app)
 	sc.bind(h)
+	attachButtonView(app, sc, h)
+}
+
+func attachButtonView(app *state.App, sc *composerState, h feature.ComposerHandle) {
 	hovered := ui.NewSignal(false)
 	ui.Button("").Key("composer-attach").
 		Label(func() string { return i18n.T("composer.attach") }).
@@ -167,9 +175,9 @@ func pendingDetail(p pendingAttachment) string {
 	return strings.ReplaceAll(i18n.T("composer.uploading"), "{percent}", strconv.Itoa(p.Percent))
 }
 
-func pendingCard(app *state.App, sc *composerState, p pendingAttachment) {
+func pendingCard(app *state.App, sc *composerState, p pendingAttachment, pending func() []pendingAttachment) {
 	face := func() pendingAttachment {
-		for _, now := range sc.pendingSig.Get() {
+		for _, now := range pending() {
 			if now.Key == p.Key {
 				return now
 			}

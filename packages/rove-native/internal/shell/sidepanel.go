@@ -32,7 +32,11 @@ func PanelButtons(app *state.App, reg *feature.Registry, bot bool) {
 		}
 		if bot {
 			botButton("panel:new-conversation", "message-plus", "bots.newConversation", func(id string) { bots.OpenNewConversation(app, id) })
-			botButton("panel:bot", "mood-smile", "bots.group", func(id string) { bots.OpenBot(app, id) })
+			kit.IconButton(app, kit.IconButtonProps{Key: "panel:bot", Icon: "mood-smile", Label: func() string { return i18n.T("bots.group") }, Active: func() bool { return app.RightPanel.Get() == "bot" }, OnClick: func() {
+				if id := app.Selected.Peek(); id != "" {
+					bots.OpenBot(app, id)
+				}
+			}})
 		} else {
 			shown, on, toggle := wksp.ChatToggle(app)
 			ui.Show(shown, func() {
@@ -44,7 +48,7 @@ func PanelButtons(app *state.App, reg *feature.Registry, bot bool) {
 		if bot {
 			order = []string{"files", "browser"}
 		}
-		seen := map[string]bool{"session-info": true, "changes": bot, "context": bot, "doc": true} // a document opens from the Files panel
+		seen := map[string]bool{"session-info": true, "chat": true, "bot": true, "changes": bot, "context": bot, "doc": true} // a document opens from the Files panel
 		render := func(p feature.Panel) {
 			seen[p.ID] = true
 			iconName := p.Icon

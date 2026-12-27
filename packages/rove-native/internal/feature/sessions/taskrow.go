@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"rove-native/internal/archiveflow"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -377,11 +378,8 @@ func chipKey(app *state.App, it Item) string {
 	}
 	var under [][]state.TaskPR
 	if it.Collapsed {
-		reach := subtreeOf(rows, it.ID)
-		for _, t := range rows {
-			if reach[t.ID] {
-				under = append(under, taskPRs(t))
-			}
+		for _, t := range archiveflow.Reach(rows, it.ID) {
+			under = append(under, taskPRs(t))
 		}
 	}
 	key, _ := json.Marshal([]any{

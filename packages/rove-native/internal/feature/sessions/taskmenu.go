@@ -8,10 +8,10 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"rove-native/internal/archiveflow"
 	"rove-native/internal/bridge"
 	"rove-native/internal/feature"
 	"rove-native/internal/feature/bots"
-	"rove-native/internal/feature/continuechat"
 	"rove-native/internal/i18n"
 	"rove-native/internal/keys"
 	"rove-native/internal/kit"
@@ -238,7 +238,7 @@ func endItems(app *state.App, m *ui.Menu, task state.Task) {
 	if task.Archived {
 		key = "unarchive"
 	}
-	label(m, key, func() { Archive(app, task.ID) })
+	label(m, key, func() { archiveflow.Open(app, task.ID) })
 	label(m, "menuDelete", func() { Remove(app, task.ID) })
 }
 
@@ -256,7 +256,7 @@ func botMenu(app *state.App, m *ui.Menu, task state.Task) {
 	if task.Archived {
 		hide = "showBot"
 	}
-	label(m, hide, func() { Archive(app, task.ID) })
+	label(m, hide, func() { archiveflow.Open(app, task.ID) })
 	if task.Machine == nil {
 		label(m, "deleteBotMenu", func() { deleteBot(app, task.ID, task.Name()) })
 	}
@@ -330,10 +330,16 @@ func taskMenu(app *state.App, reg *feature.Registry, a *actions, it Item) func(m
 			label(m, "menuCancelStart", func() { send(app, "task.cancelScheduledStart", map[string]any{"taskId": task.ID}) })
 		}
 		if canContinueFork(task.Row()) {
-			label(m, "menuFork", func() { continuechat.OpenFork(app, task.ID) })
+			label(m, "menuFork", func() { app.OpenFork(task.ID) })
 		}
 		if canRunAgain(task.Row()) {
-			label(m, "menuRunAgain", func() { continuechat.OpenRunAgain(app, task.ID) })
+			label(m, "menuRunAgain", func() { app.OpenRunAgain(task.ID) })
+		}
+		if group := compareGroup(app, task.ID); group != "" {
+			m.Item(i18n.T("sessions.menuCompare")).OnClick(func() {
+				app.PageArg.Set(group)
+				app.Page.Set("compare")
+			})
 		}
 		if host == "" {
 			label(m, "openEditor", func() { openEditor(app, task.ID) })
@@ -406,4 +412,24 @@ func taskMenu(app *state.App, reg *feature.Registry, a *actions, it Item) func(m
 		m.Separator()
 		endItems(app, m, task)
 	}
+}
+
+// compareGroup is the attempt group a session shares with at least one other.
+func compareGroup(app *state.App, id string) string {
+	rows := app.Payload.Peek().Tasks
+	group, count := "", 0
+	for _, t := range rows {
+		if t.ID == id {
+			group = t.GroupID
+		}
+	}
+	for _, t := range rows {
+		if group != "" && t.GroupID == group {
+			count++
+		}
+	}
+	if count < 2 {
+		return ""
+	}
+	return group
 }

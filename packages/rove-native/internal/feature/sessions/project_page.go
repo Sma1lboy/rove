@@ -11,6 +11,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"rove-native/internal/archiveflow"
 	"rove-native/internal/feature"
 	"rove-native/internal/feature/convsearch"
 	"rove-native/internal/i18n"
@@ -99,19 +100,20 @@ func projectView(app *state.App, r *feature.Registry) {
 		return ids
 	}
 
-	archive := func(ids []string) {
-		var tasks []state.Task
-		for _, id := range ids {
-			if t, ok := findTask(app, id); ok && !t.Archived {
-				tasks = append(tasks, t)
-			}
+	archive := func(ids []string, archived bool) {
+		if len(ids) == 0 {
+			return
 		}
-		if len(tasks) > 0 {
-			archiveMany(app, tasks, func() {
-				chosen.Set(map[string]bool{})
-				picked.Set(false)
-			})
+		finish := func() {
+			chosen.Set(map[string]bool{})
+			picked.Set(false)
 		}
+		if archived {
+			archiveflow.OpenMany(app, ids, finish)
+			return
+		}
+		archiveflow.Restore(app, ids...)
+		finish()
 	}
 
 	ui.Column().Style(
@@ -149,7 +151,7 @@ func projectView(app *state.App, r *feature.Registry) {
 						}
 						return p.Accent
 					}),
-				).OnHover(hovered.Set).OnClick(func() { archive(ids) }).
+				).OnHover(hovered.Set).OnClick(func() { archive(ids, true) }).
 					Key("project-archive").Role(ui.RoleButton).Label(label).Children(func() {
 					ui.Text(label).Style(
 						s.FontSize(sz.Body()), s.FontWeight(s.Medium), s.SingleLine(true),
@@ -303,7 +305,7 @@ func projectView(app *state.App, r *feature.Registry) {
 										return
 									}
 									if it.Archived {
-										restore(app, it.ID)
+										archiveflow.Restore(app, it.ID)
 										return
 									}
 									app.Select(it.ID)

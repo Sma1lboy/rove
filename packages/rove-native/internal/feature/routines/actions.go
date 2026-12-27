@@ -102,7 +102,12 @@ func (m *Model) RunNow(id string) {
 		m.post(func() {
 			if err != nil {
 				m.Notice.Set("")
-				kit.Toast(m.ctx, "error", fill("routines.runFailed", "name", auto.Name, "error", kit.ErrorText(err)))
+				kit.Toast(m.ctx, "error", m.writeFailed(fill("routines.runFailed", "name", auto.Name, "error", kit.ErrorText(err)), err, func() {
+					m.Refresh()
+					if m.Selected.Peek() == id {
+						m.RefreshRuns(id)
+					}
+				}))
 			} else {
 				status := reply.Status
 				if status == "" {

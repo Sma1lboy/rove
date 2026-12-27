@@ -9,10 +9,17 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
+
+type computersReply struct {
+	Computers []Computer `json:"computers"`
+}
+
+var computersList = ui.NewSignal(&[]Computer{})
 
 type Computer struct {
 	Server string `json:"server"`
@@ -23,7 +30,6 @@ type Computer struct {
 
 var computers struct {
 	sync.Mutex
-	list   []Computer
 	app    *state.App
 	window *mygo.Window
 	shown  string
@@ -43,26 +49,16 @@ func refreshComputers() {
 	if app == nil {
 		return
 	}
-	type reply struct {
-		Computers []Computer `json:"computers"`
-	}
-	kit.Go(app, 15*time.Second, "computers.list", nil, func(out reply, err error) {
+	kit.Go(app, 15*time.Second, "computers.list", nil, func(out computersReply, err error) {
 		if err != nil {
 			log.Printf("computers.list: %v", err)
 			return
 		}
-		computers.Lock()
-		computers.list = out.Computers
-		computers.Unlock()
+		computersList.Set(&out.Computers)
 	})
 }
 
-func SavedComputers() []Computer {
-	refreshComputers()
-	computers.Lock()
-	defer computers.Unlock()
-	return computers.list
-}
+func SavedComputers() []Computer { return *computersList.Get() }
 
 func OpenComputer(raw string) error {
 	target, err := url.Parse(strings.TrimSpace(raw))

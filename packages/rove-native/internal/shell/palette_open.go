@@ -7,8 +7,8 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/feature"
+	"rove-native/internal/feature/convsearch"
 	"rove-native/internal/feature/sessions"
-	wksp "rove-native/internal/feature/workspace"
 	"rove-native/internal/i18n"
 	"rove-native/internal/keys"
 	"rove-native/internal/kit"
@@ -40,9 +40,10 @@ func openPaletteItem(app *state.App, reg *feature.Registry, ctx *ui.Context, sur
 				sessions.OpenProject(app, "")
 				return
 			}
-			app.Select(item.id)
-			if item.tabID != "" {
-				wksp.SelectTab(app, reg, item.id, item.tabID)
+			if item.kind == paletteHit {
+				convsearch.Open(app, reg, item.hit)
+			} else {
+				app.Select(item.id)
 			}
 			app.Post(func() { keys.FocusSurface(app, keys.SurfaceWorkspace) })
 		}

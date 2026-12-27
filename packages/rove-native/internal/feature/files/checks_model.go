@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 )
 
 type checkLog struct {
@@ -18,6 +19,7 @@ const (
 	toneSuccess = iota
 	toneWarning
 	toneAttention
+	toneMuted
 )
 
 func (m *Model) ensureChecks(s *session) {
@@ -42,8 +44,18 @@ func (m *Model) loadChecks(s *session, fresh bool) {
 		return m.do("pr.checks", args, &reply)
 	}, func(err error) {
 		s.checksBusy = false
+		had := s.checks != nil && s.checks.Outcome == "ok"
+		if had && (err != nil || reply.Outcome == "unavailable") {
+			why := reply.Detail
+			if err != nil {
+				why = kit.ErrorText(err)
+			}
+			kit.Toast(m.ctx, "", fmt.Sprintf(i18n.Peek("files.checksUnavailable"), why))
+			m.bump(s)
+			return
+		}
 		if err != nil {
-			s.checksErr = errorText(err)
+			s.checksErr = kit.ErrorText(err)
 			m.bump(s)
 			return
 		}
@@ -82,11 +94,11 @@ func (m *Model) toggleCheckLog(s *session, ck prCheck) {
 		return
 	}
 	entry.open = true
-	if entry.loading || entry.tail != "" || entry.msg != "" {
+	if entry.loading || entry.tail != "" {
 		m.bump(s)
 		return
 	}
-	entry.loading = true
+	entry.loading, entry.msg = true, ""
 	m.bump(s)
 	id, runID, job := s.id, *ck.RunID, ck.Name
 	var reply prCheckLogReply
@@ -96,7 +108,7 @@ func (m *Model) toggleCheckLog(s *session, ck prCheck) {
 		entry.loading = false
 		switch {
 		case err != nil:
-			entry.msg = fmt.Sprintf(i18n.Peek("files.checksLogUnavailable"), errorText(err))
+			entry.msg = fmt.Sprintf(i18n.Peek("files.checksLogUnavailable"), kit.ErrorText(err))
 		case reply.Outcome == "ok":
 			entry.tail = reply.Tail
 		case reply.Outcome == "unavailable":

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"rove-native/internal/feature/chat/rich"
 	"slices"
 	"strings"
 	"time"
@@ -154,7 +155,7 @@ func rewoundRows(app *state.App, m *Model, e *Entry, above bool) {
 
 func rewoundRow(app *state.App, m *Model, r state.Rewind) {
 	said := saidMessage{}
-	said.text, said.files = splitMediaRefs(r.Text)
+	said.text, said.files = rich.SplitRefs(r.Text)
 	row, label := "rewind.row", "rewind.undo"
 	if r.Undone {
 		row, label = "rewind.rowUndone", "rewind.redo"
