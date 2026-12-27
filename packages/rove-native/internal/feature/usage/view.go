@@ -23,11 +23,13 @@ func View(app *state.App, reg *feature.Registry) {
 		m.ReloadAll()
 		m.StartPoll()
 	}
-	ui.Shortcut(0, ui.KeyEscape, func() {
+	leave := func() {
 		if !app.PaletteOpen.Peek() && !app.HelpOpen.Peek() {
 			app.Page.Set("")
 		}
-	})
+	}
+	ui.Shortcut(0, ui.KeyEscape, leave)
+	ui.Shortcut(0, ui.KeyQ, leave)
 	ui.Dynamic(func() {
 		_ = app.Palette.Get()
 		_ = m.Tab.Get()

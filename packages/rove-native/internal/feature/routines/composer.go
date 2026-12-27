@@ -90,26 +90,29 @@ func composerDialog(app *state.App, m *Model) {
 					repo := m.FormRepo.Get()
 					repos := m.Repos.Get()
 					opts := append([]string{""}, repos...)
-					fieldLabel(app, i18n.T("routines.fieldRepo"))
-					ui.Row().Style(s.Width(s.Fill), s.Gap(6), s.Wrap(true), s.Align(s.Center)).Children(func() {
-						for _, opt := range opts {
-							value := opt
-							active := repo == value
-							label := repoLabel(m, value)
-							if value == "" {
-								label = i18n.Peek("routines.noProject")
-							}
-							key := "routines-form-repo:" + value
-							if value == "" {
-								key = "routines-form-repo:none"
-							}
-							chipPill(app, key, func() string { return label }, active, func() {
-								m.repoTouched = true
-								m.FormRepo.Set(value)
-								m.FormTargetTask.Set("")
-								m.clearFormError()
-							})
+					ui.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
+						fieldLabel(app, i18n.T("routines.fieldRepo"))
+						ui.Text("↑/↓").Style(s.FontSize(kit.Type(app).Meta), s.TextColor(app.Palette.Get().Subtle))
+					})
+					picks := make([]kit.Pick, len(opts))
+					for i, value := range opts {
+						label := repoLabel(m, value)
+						if value == "" {
+							label = i18n.Peek("routines.noProject")
 						}
+						picks[i] = kit.Pick{Value: value, Label: kit.Fixed(label)}
+					}
+					kit.Chips(app, kit.ChipsProps{
+						Key: "routines-form-repo", Label: kit.Fixed(i18n.Peek("routines.fieldRepo")), Value: m.FormRepo.Get, Picks: picks, UpDown: true,
+						OnPick: func(value string) {
+							if value == m.FormRepo.Peek() {
+								return
+							}
+							m.repoTouched = true
+							m.FormRepo.Set(value)
+							m.FormTargetTask.Set("")
+							m.clearFormError()
+						},
 					})
 					if repo == "" {
 						return
