@@ -932,7 +932,7 @@ func (m *model) phoneShowPair() {
 				}
 				v.Error = ""
 				v.Pairing = &pairing
-				v.QR = makeQR(pairing.Link)
+				v.QR = kit.QR(pairing.Link)
 			})
 			if err == nil {
 				m.loadPhones()

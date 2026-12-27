@@ -19,6 +19,7 @@ import (
 	"github.com/egoist/mygo/plugins/permissionflow"
 	"github.com/egoist/mygo/transfer"
 
+	"rove-native/internal/attach"
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
 	"rove-native/internal/kit"
@@ -150,7 +151,7 @@ func attachSnapshot(app *state.App, composer feature.ComposerHandle, taskID, tab
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
 	put := func(name, mime string, data []byte) bool {
-		path, kind, err := app.Client.PutAttachment(ctx, taskID, name, mime, data)
+		path, kind, err := attach.Put(ctx, app.Client.Request, taskID, name, mime, data)
 		if err != nil {
 			log.Printf("snapshot attach: %v", err)
 			app.Post(func() { copySnapshot(appName, image, notes) })

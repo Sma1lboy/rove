@@ -118,6 +118,9 @@ func Put(ctx context.Context, req Request, taskID, name, mimeType string, data [
 		if err := call("attachment.put", args, &reply); err != nil {
 			return "", "", err
 		}
+		if reply.Path == "" {
+			return "", "", errors.New("attachment.put returned no path")
+		}
 		return reply.Path, kindOf(reply.Kind), nil
 	}
 	upload := ""
@@ -136,7 +139,12 @@ func Put(ctx context.Context, req Request, taskID, name, mimeType string, data [
 			Kind   string `json:"kind"`
 		}
 		if err := call("attachment.part", args, &reply); err != nil {
-			return "", "", err
+			var apiErr *bridge.APIError
+			landed := upload != "" && end < len(data) && errors.As(err, &apiErr) && strings.Contains(apiErr.Message, "stands at "+itoa(end)+",")
+			if !landed {
+				return "", "", err
+			}
+			reply.Upload = upload
 		}
 		if reply.Path != "" {
 			return reply.Path, kindOf(reply.Kind), nil

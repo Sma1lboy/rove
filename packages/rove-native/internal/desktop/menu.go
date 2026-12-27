@@ -3,10 +3,12 @@ package desktop
 import (
 	"log"
 	"slices"
+	"strings"
 
 	"github.com/egoist/mygo"
 
 	"rove-native/internal/feature"
+	"rove-native/internal/i18n"
 	"rove-native/internal/keys"
 	"rove-native/internal/state"
 )
@@ -26,11 +28,6 @@ var menuHost MenuHost
 func InstallMenu(host MenuHost) {
 	menuHost = host
 	buildMenu()
-	items := []*mygo.MenuItem{}
-	if bound("task.new.global") {
-		items = append(items, &mygo.MenuItem{Label: "New Session", Click: runBinding("task.new.global")})
-	}
-	mygo.App.Dock.SetMenu(mygo.NewMenu(items))
 }
 
 func bound(id string) bool {
@@ -105,8 +102,17 @@ func openExternal(raw string) {
 	}()
 }
 
+func appLabel(key string) string {
+	return strings.ReplaceAll(i18n.Peek(key), "{app}", AppName)
+}
+
 func buildMenu() {
 	h := menuHost
+	items := []*mygo.MenuItem{}
+	if bound("task.new.global") {
+		items = append(items, &mygo.MenuItem{Label: i18n.Peek("desktop.menuNewSession"), Click: runBinding("task.new.global")})
+	}
+	mygo.App.Dock.SetMenu(mygo.NewMenu(items))
 	zoom := func(label, accel string, step int) *mygo.MenuItem {
 		return &mygo.MenuItem{Label: label, Accelerator: accel, Click: func(_ *mygo.MenuItem, focused *mygo.Window) {
 			if !isComputerWindow(focused) && h.Zoom != nil {
@@ -114,7 +120,7 @@ func buildMenu() {
 			}
 		}}
 	}
-	zoomIn := zoom("Zoom In", "Command+Plus", 1)
+	zoomIn := zoom(i18n.Peek("desktop.menuZoomIn"), "Command+Plus", 1)
 	zoomIn.Role = mygo.RoleZoomIn
 	reload := func(label, accel string) *mygo.MenuItem {
 		return &mygo.MenuItem{Label: label, Accelerator: accel, Click: func(_ *mygo.MenuItem, focused *mygo.Window) {
@@ -125,81 +131,81 @@ func buildMenu() {
 			}
 		}}
 	}
-	closeWindow := role("Close Window", mygo.RoleClose)
+	closeWindow := role(i18n.Peek("desktop.menuCloseWindow"), mygo.RoleClose)
 	closeWindow.Accelerator = "Command+Shift+W"
 	var browser *mygo.MenuItem
 	if h.BrowserURL != "" {
-		browser = &mygo.MenuItem{Label: "Open in the browser", Click: clicked(func() { openExternal(h.BrowserURL) })}
+		browser = &mygo.MenuItem{Label: i18n.Peek("desktop.menuOpenBrowser"), Click: clicked(func() { openExternal(h.BrowserURL) })}
 	}
 	mygo.App.SetMenu(mygo.NewMenu([]*mygo.MenuItem{
 		submenu(AppName,
-			role("About "+AppName, mygo.RoleAbout),
-			&mygo.MenuItem{Label: "Check for Updates…", Click: clicked(h.CheckUpdate)},
+			role(appLabel("desktop.menuAbout"), mygo.RoleAbout),
+			&mygo.MenuItem{Label: i18n.Peek("desktop.menuCheckUpdates"), Click: clicked(h.CheckUpdate)},
 			mygo.Separator(),
-			command("Settings…", "settings.open"),
-			&mygo.MenuItem{Label: "Set Rove program…", Click: clicked(func() { go changeRoveProgram(h.Window()) })},
+			command(i18n.Peek("desktop.menuSettings"), "settings.open"),
+			&mygo.MenuItem{Label: i18n.Peek("desktop.menuSetProgram"), Click: clicked(func() { go changeRoveProgram(h.Window()) })},
 			mygo.Separator(),
-			role("Services", mygo.RoleServices),
+			role(i18n.Peek("desktop.menuServices"), mygo.RoleServices),
 			mygo.Separator(),
-			role("Hide "+AppName, mygo.RoleHide),
-			role("Hide Others", mygo.RoleHideOthers),
-			role("Show All", mygo.RoleUnhide),
+			role(appLabel("desktop.menuHide"), mygo.RoleHide),
+			role(i18n.Peek("desktop.menuHideOthers"), mygo.RoleHideOthers),
+			role(i18n.Peek("desktop.menuShowAll"), mygo.RoleUnhide),
 			mygo.Separator(),
-			role("Quit "+AppName, mygo.RoleQuit),
+			role(appLabel("desktop.menuQuit"), mygo.RoleQuit),
 		),
-		submenu("File",
-			command("New Session", "task.new.global"),
-			command("New Session Here", "chat.tab.new"),
+		submenu(i18n.Peek("desktop.menuFile"),
+			command(i18n.Peek("desktop.menuNewSession"), "task.new.global"),
+			command(i18n.Peek("desktop.menuNewSessionHere"), "chat.tab.new"),
 			mygo.Separator(),
-			command("Close Tab", "chat.tab.close"),
+			command(i18n.Peek("desktop.menuCloseTab"), "chat.tab.close"),
 			closeWindow,
 		),
-		submenu("Edit",
-			role("Undo", mygo.RoleUndo),
-			role("Redo", mygo.RoleRedo),
+		submenu(i18n.Peek("desktop.menuEdit"),
+			role(i18n.Peek("desktop.menuUndo"), mygo.RoleUndo),
+			role(i18n.Peek("desktop.menuRedo"), mygo.RoleRedo),
 			mygo.Separator(),
-			role("Cut", mygo.RoleCut),
-			role("Copy", mygo.RoleCopy),
-			role("Paste", mygo.RolePaste),
-			role("Select All", mygo.RoleSelectAll),
+			role(i18n.Peek("desktop.menuCut"), mygo.RoleCut),
+			role(i18n.Peek("desktop.menuCopy"), mygo.RoleCopy),
+			role(i18n.Peek("desktop.menuPaste"), mygo.RolePaste),
+			role(i18n.Peek("desktop.menuSelectAll"), mygo.RoleSelectAll),
 			mygo.Separator(),
-			command("Find Session…", "sidebar.search.enter"),
+			command(i18n.Peek("desktop.menuFindSession"), "sidebar.search.enter"),
 		),
-		submenu("View",
-			command("Search Commands…", "palette.open"),
-			command("Show or Hide Files", "workspace.filesToggle"),
-			command("Split Right", "workspace.split.right"),
-			command("Split Down", "workspace.split.down"),
+		submenu(i18n.Peek("desktop.menuView"),
+			command(i18n.Peek("desktop.menuSearchCommands"), "palette.open"),
+			command(i18n.Peek("desktop.menuToggleFiles"), "workspace.filesToggle"),
+			command(i18n.Peek("desktop.menuSplitRight"), "workspace.split.right"),
+			command(i18n.Peek("desktop.menuSplitDown"), "workspace.split.down"),
 			mygo.Separator(),
-			reload("Reload", "CmdOrCtrl+R"),
-			reload("Force Reload", "Shift+CmdOrCtrl+R"),
+			reload(i18n.Peek("desktop.menuReload"), "CmdOrCtrl+R"),
+			reload(i18n.Peek("desktop.menuForceReload"), "Shift+CmdOrCtrl+R"),
 			mygo.Separator(),
-			zoom("Actual Size", "Command+0", 0),
+			zoom(i18n.Peek("desktop.menuActualSize"), "Command+0", 0),
 			zoomIn,
-			zoom("Zoom Out", "Command+-", -1),
+			zoom(i18n.Peek("desktop.menuZoomOut"), "Command+-", -1),
 			mygo.Separator(),
-			role("Toggle Full Screen", mygo.RoleToggleFullScreen),
+			role(i18n.Peek("desktop.menuFullScreen"), mygo.RoleToggleFullScreen),
 		),
-		submenu("Go",
-			command("Inbox", "inbox.show"),
-			command("Routines", "automations.open"),
-			command("Next Session That Needs You", "attention.next"),
+		submenu(i18n.Peek("desktop.menuGo"),
+			command(i18n.Peek("desktop.menuInbox"), "inbox.show"),
+			command(i18n.Peek("desktop.menuRoutines"), "automations.open"),
+			command(i18n.Peek("desktop.menuNextAttention"), "attention.next"),
 		),
-		submenu("Window",
-			role("Minimize", mygo.RoleMinimize),
-			role("Zoom", mygo.RoleZoom),
+		submenu(i18n.Peek("desktop.menuWindow"),
+			role(i18n.Peek("desktop.menuMinimize"), mygo.RoleMinimize),
+			role(i18n.Peek("desktop.menuZoom"), mygo.RoleZoom),
 			mygo.Separator(),
-			command("Show Previous Tab", "chat.tab.cycle-prev"),
-			command("Show Next Tab", "chat.tab.cycle-next"),
+			command(i18n.Peek("desktop.menuPrevTab"), "chat.tab.cycle-prev"),
+			command(i18n.Peek("desktop.menuNextTab"), "chat.tab.cycle-next"),
 			mygo.Separator(),
-			role("Bring All to Front", mygo.RoleFront),
+			role(i18n.Peek("desktop.menuFront"), mygo.RoleFront),
 		),
-		submenu("Help",
-			command("Keyboard Shortcuts", "help.open"),
-			&mygo.MenuItem{Label: "Docs and shortcuts", Click: clicked(func() { openExternal(DocsURL) })},
+		submenu(i18n.Peek("desktop.menuHelp"),
+			command(i18n.Peek("desktop.menuShortcuts"), "help.open"),
+			&mygo.MenuItem{Label: i18n.Peek("desktop.menuDocs"), Click: clicked(func() { openExternal(DocsURL) })},
 			browser,
-			&mygo.MenuItem{Label: "Show log file", Click: clicked(RevealLog)},
-			&mygo.MenuItem{Label: "Export diagnostics…", Click: clicked(func() { go ExportDiagnostics(h.App, h.Window()) })},
+			&mygo.MenuItem{Label: i18n.Peek("desktop.showLog"), Click: clicked(RevealLog)},
+			&mygo.MenuItem{Label: i18n.Peek("desktop.exportDiagnostics"), Click: clicked(func() { go ExportDiagnostics(h.App, h.Window()) })},
 		),
 	}))
 }
