@@ -14,6 +14,7 @@ import (
 )
 
 func Dialogs(app *state.App) {
+	handoffDialog(app)
 	d := stateFor(app)
 	sz := kit.Type(app)
 	d.ctx = ui.Current()
