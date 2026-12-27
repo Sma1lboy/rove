@@ -17,6 +17,7 @@ import { logDaemonError, logDaemonInfo } from "../infra/crash-log.ts"
 import {
   defaultDeliveriesPath,
   defaultDispatchesPath,
+  defaultFarArchivesPath,
   defaultOpenTurnsPath,
   defaultParticipantsPath,
   defaultPtyHostPidPath,
@@ -31,6 +32,7 @@ import { readPidFile } from "../runtime/socket-guard.ts"
 import { startTicker } from "../runtime/ticker.ts"
 import { Spaces } from "../spaces/spaces.ts"
 import { AliasKeeper } from "../tasks/alias-keeper.ts"
+import { FarArchiveRunner } from "../tasks/far-archive-runner.ts"
 import { RowTokenStore } from "../tasks/row-tokens.ts"
 import { TaskDeletionRunner } from "../tasks/task-deletion-runner.ts"
 import { Workflows } from "../workflow/workflows.ts"
@@ -59,6 +61,7 @@ export interface DaemonStores {
   readonly heldReports: HeldReports
   readonly outcomes: TaskOutcomesStore
   readonly deletions: TaskDeletionRunner
+  readonly farArchives: FarArchiveRunner
   readonly checkpoints: CheckpointQueue
   readonly issues: IssuesStore
   readonly notes: NotesStore
@@ -271,6 +274,14 @@ export async function initDaemonStores(
     openTurns,
     heldReports: new HeldReports(),
     deletions,
+    farArchives: new FarArchiveRunner({
+      bus,
+      path: defaultFarArchivesPath(homeDir),
+      call: async (machine, verb, params) => {
+        if (!runtime.farVerb) throw new Error("this daemon cannot reach other computers")
+        return runtime.farVerb(machine, verb, params)
+      },
+    }),
     checkpoints,
     issues: new IssuesStore(defaultIssuesStorePath(homeDir)),
     notes: new NotesStore(defaultNotesStorePath(homeDir)),
@@ -297,5 +308,6 @@ export async function closeDaemonStores(stores: DaemonStores): Promise<void> {
   stores.rowTokens.close()
   stores.tabs.flush()
   await stores.spaces.close()
+  await stores.farArchives.close()
   await stores.dispatches.close()
 }

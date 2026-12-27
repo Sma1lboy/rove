@@ -49,3 +49,12 @@ test("only an update that carries nothing but the inbox stamp counts as one, wha
   for (const more of [{ gates: [] }, { archivedKey: "k" }, { fieldAddedLater: 0 }])
     expect(isStampPatch({ ...stamp, ...more } as never)).toBe(false)
 })
+
+test("a background archive that failed reaches open pages, and so does its end", () => {
+  const failing = (farArchives: unknown[]) => ({ ...list([row("a")]), farArchives }) as unknown as TasksPayload
+  const problem = { id: "j", machine: "far", refused: [], failed: [{ taskId: "a", error: "offline" }] }
+  const came = patchOf(failing([]), failing([problem]))
+  expect(applyTasksPatch(failing([]), came as never).farArchives).toEqual([problem] as never)
+  const went = patchOf(failing([problem]), failing([]))
+  expect(applyTasksPatch(failing([problem]), went as never).farArchives).toEqual([])
+})

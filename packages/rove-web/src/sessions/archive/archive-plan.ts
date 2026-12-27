@@ -22,7 +22,7 @@ export const WHY: Record<ArchiveBlock, () => string> = {
   unknown: () => t("menu.archiveUnread"),
 }
 
-function busyKind(task: TaskRow, asked: ReadonlySet<string>): ArchiveBlock | undefined {
+export function busyKind(task: TaskRow, asked: ReadonlySet<string>): ArchiveBlock | undefined {
   const state = task.activity?.state
   const kind = task.rowStatus?.kind
   if (state === "permission_needed" || kind === "needs-input" || asked.has(task.id)) return "waiting"
@@ -35,6 +35,9 @@ export function archiveRisk(task: TaskRow) {
   return changes.added || changes.deleted ? t("menu.archiveDirty") : null
 }
 
+export const askedTasks = (model: AppModel): ReadonlySet<string> =>
+  new Set((model.tasks.get()?.gates ?? []).filter((gate) => gate.status === "open").map((gate) => gate.taskId))
+
 export function archivePlan(
   model: AppModel,
   picked: ReadonlySet<string>,
@@ -43,9 +46,7 @@ export function archivePlan(
   const tasks = everyRow(model)
   const byId = new Map(tasks.map((task) => [task.id, task]))
   const owners = new Set(sandboxRows(model).map((row) => row.sandboxOwner))
-  const asked = new Set(
-    (model.tasks.get()?.gates ?? []).filter((gate) => gate.status === "open").map((gate) => gate.taskId),
-  )
+  const asked = askedTasks(model)
   const found = new Map(checked.map((row) => [row.taskId, row.blocked]))
   const blocked = new Map<string, string>()
   for (const task of tasks) {

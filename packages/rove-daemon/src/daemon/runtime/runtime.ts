@@ -52,7 +52,7 @@ export interface SpacePressText {
 export interface DaemonRuntimeAdapter {
   readonly currentVersion: string
   readonly tabsPersistence?: import("../stores/tabs-store.ts").TabsPersistence
-  startMachineHub?(bus: Pick<import("./event-bus.ts").DaemonEventBus, "publish" | "onPublish">): () => void
+  startMachineHub?(bus: Pick<import("./event-bus.ts").DaemonEventBus, "publish" | "onPublish" | "latest">): () => void
   startAttachmentSweep?(log: (line: string) => void): () => void
   startWorktreePoolSweep?(log: (line: string) => void): () => void
   invokeApi?(
@@ -69,6 +69,7 @@ export interface DaemonRuntimeAdapter {
       readonly progress?: (batch: unknown) => Promise<void>
     },
   ): Promise<ApiEnvelope>
+  farVerb?(machine: string, verb: string, params: ApiParams): Promise<ApiEnvelope>
   refuseFileOutside?(worktree: string, path: string): Promise<void>
   refuseUnknownProject?(tasks: readonly ProjectRow[], path: string, use: ProjectUse): Promise<void>
   botInfo?(

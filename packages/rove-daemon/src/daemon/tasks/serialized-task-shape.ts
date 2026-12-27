@@ -49,7 +49,7 @@ export interface SerializedTask {
   readonly sessionPrs?: DaemonTask["sessionPrs"]
   readonly report?: DaemonTask["report"]
   readonly progress?: DaemonTask["progress"]
-  readonly origin?: { readonly machineId: string; readonly hostLabel: string }
+  readonly origin?: { readonly machineId: string; readonly hostLabel: string; readonly stale?: boolean }
   readonly repoId?: string
   readonly createdAt: string
   readonly updatedAt: string

@@ -188,6 +188,7 @@ interface LiveRowSignals {
   local?(): readonly SerializedTask[]
   readState?(): Record<string, unknown>
   remote?(): readonly SerializedTask[]
+  farArchives?(): NonNullable<TasksPayload["farArchives"]>
   remoteLive?(): {
     readonly activity: ReadonlyMap<string, ActivityEntry>
     readonly changes: WorktreeChangesMap | null
@@ -237,6 +238,7 @@ async function buildTasksPayload(
     attention: [...attentionRows(inbox?.items ?? [], tasks), ...asks.attention],
     gates: [...gateRows(signals?.gates() ?? [], tasks), ...asks.gates],
     ...(archived.length > 0 ? { archived } : {}),
+    ...(signals?.farArchives ? { farArchives: signals.farArchives() } : {}),
   }
 }
 

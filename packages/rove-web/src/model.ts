@@ -329,7 +329,7 @@ export class AppModel {
     } catch (err) {
       this.edits.delete(edit)
       if (this.served) this.acceptTasks(this.served, true)
-      const back = open.taskId !== null && this.selection.get().taskId !== open.taskId
+      const back = open.taskId !== null && this.selection.get().taskId === null
       if (back && selectedRow(this.tasks.get(), open.taskId)) this.commitSelection(open.taskId as string, open.tabId)
       throw err
     }

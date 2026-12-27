@@ -53,6 +53,25 @@ describe("MachineFeed", () => {
     expect(feed.machinesSignal().get()).toEqual([])
   })
 
+  it("shows a session as archived, or restored, while the daemon is still telling its computer", () => {
+    const { orch, machines } = fakeLocal()
+    const feed = new MachineFeed(orch)
+    const origin = { machineId: "box", hostLabel: "box" }
+    const plain = push(["box"], [task("box-1", { origin }), task("box-2", { origin, archived: true })])
+    const archived = () =>
+      feed
+        .tasksSignal()
+        .get()
+        .flatMap((t) => (t.archived ? [t.id] : []))
+    const problem = { id: "j", machine: "box", refused: [], failed: [] }
+    machines.set({ ...plain, archives: { over: { "box-1": true, "box-2": false }, problems: [problem] } })
+    expect(archived()).toEqual(["box-1"])
+    expect(feed.archiveProblemsSignal().get()).toEqual([problem])
+    machines.set(plain)
+    expect(archived()).toEqual(["box-2"])
+    expect(feed.archiveProblemsSignal().get()).toEqual([])
+  })
+
   it("keeps remote rows but drops stale activity on either side of the hub", () => {
     const { orch, machines } = fakeLocal()
     const feed = new MachineFeed(orch)

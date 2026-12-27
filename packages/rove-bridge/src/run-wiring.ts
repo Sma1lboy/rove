@@ -133,6 +133,7 @@ function wireOrchestratorFeeds(
     orchestrator.gatesSignal(),
     hub.tasksSignal(),
     hub.liveSignal(),
+    hub.archiveProblemsSignal(),
   ]) {
     signal.subscribe(() => feed.poke())
   }
@@ -222,6 +223,7 @@ export async function connectBridgeRuntime(bridgeDir: string): Promise<BridgeRun
           .filter((task) => task.origin && task.origin.machineId !== "local")
           .map((task) => ({ ...task, kind: task.kind ?? "task", pinned: task.pinned ?? false })),
       remoteLive: () => hub.liveSignal().get(),
+      farArchives: () => hub.archiveProblemsSignal().get(),
       rowStatus: () => rowStatus.current(),
       local: localTasks,
       readState,

@@ -33,6 +33,16 @@ export const en = {
   archiveNothing: "Nothing to archive.",
   archiveStillBusy: "Still busy. Archiving them all stops these too:",
   archiveAll: "Archive all {count}",
+  archiveFarFailed: "Not archived on {machine}: {names}\n{error}",
+  archiveFarUndoFailed: "Couldn't bring back on {machine}: {names}\n{error}",
+  archiveFarOffline: "That computer can't be reached.",
+  archiveFarUnsure: "The connection dropped before it answered. The list shows its real state once it is back.",
+  archiveFarDropped: "The connection dropped before it was archived.",
+  archiveFarRetry: "Try again",
+  archiveFarHeld: "Not archived on {machine}:",
+  archiveFarBusy: "Still busy",
+  archiveFarLost: "Can't pick up the conversation after you restore",
+  archiveFarReview: "Review",
 }
 
 export const zh: typeof en = {
@@ -70,4 +80,14 @@ export const zh: typeof en = {
   archiveNothing: "没有可归档的会话。",
   archiveStillBusy: "还没停下来，全部归档会把它们也停掉：",
   archiveAll: "全部归档（{count} 个）",
+  archiveFarFailed: "{machine} 上没有归档：{names}\n{error}",
+  archiveFarUndoFailed: "{machine} 上没有恢复：{names}\n{error}",
+  archiveFarOffline: "连不上那台电脑。",
+  archiveFarUnsure: "还没等到答复连接就断了，连上后列表会显示它的真实状态。",
+  archiveFarDropped: "连接中途断了，没有归档成功。",
+  archiveFarRetry: "重试",
+  archiveFarHeld: "{machine} 上没有归档：",
+  archiveFarBusy: "还在忙",
+  archiveFarLost: "恢复后接不回原来的对话",
+  archiveFarReview: "查看",
 }

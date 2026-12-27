@@ -61,7 +61,39 @@ function stringList(value: unknown, name: string): string[] {
   return value as string[]
 }
 
+function farArchives(ctx: DaemonHandlerContext) {
+  if (!ctx.farArchives) throw new Error("this daemon cannot archive on other computers")
+  return ctx.farArchives
+}
+
 export const ARCHIVE_HANDLERS: readonly DaemonRequestHandler[] = [
+  {
+    name: "task.archiveFar",
+    async handle(payload, ctx) {
+      const taskIds = stringList(payload.taskIds, "taskIds")
+      const on = (name: "promote" | "force" | "sure") =>
+        optionalBoolean(payload, name) === true ? { [name]: true as const } : {}
+      if (payload.promote === true && taskIds.length > 1) throw new Error("promote takes one task")
+      await farArchives(ctx).submit({
+        id: requireString(payload, "id"),
+        machine: requireString(payload, "machine"),
+        taskIds,
+        ...on("promote"),
+        ...on("force"),
+        ...on("sure"),
+      })
+      return { ok: true }
+    },
+  },
+  {
+    name: "task.archiveFarEnd",
+    async handle(payload, ctx) {
+      const id = requireString(payload, "id")
+      if (optionalBoolean(payload, "undo") === true) await farArchives(ctx).undo(id)
+      else await farArchives(ctx).seen(id)
+      return { ok: true }
+    },
+  },
   {
     name: "task.archivePreflight",
     async handle(payload, ctx) {
