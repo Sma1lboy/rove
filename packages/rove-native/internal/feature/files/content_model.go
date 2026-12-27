@@ -305,6 +305,7 @@ func (m *Model) finishContent(s *session, c *fileContent, seq, epoch int, res co
 }
 
 func (m *Model) applyReveal(s *session, c *fileContent) bool {
+	m.applyPlace(c)
 	if c.revealLine <= 0 || !c.ready || c.editor == nil {
 		return false
 	}

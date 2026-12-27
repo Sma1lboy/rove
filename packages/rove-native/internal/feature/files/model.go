@@ -109,6 +109,7 @@ type fileContent struct {
 	img            ui.ImageSource
 	imgW           int
 	imgH           int
+	placeLine      int
 	revealLine     int
 	preview        *feature.Preview
 	video          *ui.VideoPlayer
@@ -261,6 +262,10 @@ type Model struct {
 	dataDir      string
 	picked       map[string]string
 	pickedFile   string
+	modes        map[string]int
+	modesFile    string
+	places       map[string]int
+	placesFile   string
 	lastCtx      *ui.Context
 	taskID       string
 	panel        panelKind
@@ -303,7 +308,7 @@ func modelFor(app *state.App) *Model {
 			m.dataDir = dir
 			m.loadDrafts(filepath.Join(dir, "file-drafts.json"))
 			m.loadRecent(filepath.Join(dir, "recent-files.json"))
-			m.loadPicked(filepath.Join(dir, "file-encodings.json"))
+			m.loadPicked(dir)
 			m.restoreSaved()
 		}
 		mygo.App.OnBeforeQuit(func(*mygo.QuitEvent) { m.keepOpenDrafts() })
@@ -313,7 +318,7 @@ func modelFor(app *state.App) *Model {
 }
 
 func New(app *state.App) *Model {
-	m := &Model{app: app, sessions: map[string]*session{}, noteDrafts: map[string]*noteDraft{}, fileDrafts: map[string]*fileDraft{}, picked: map[string]string{}, overlapCache: map[string]overlapCacheRow{}}
+	m := &Model{app: app, sessions: map[string]*session{}, noteDrafts: map[string]*noteDraft{}, fileDrafts: map[string]*fileDraft{}, picked: map[string]string{}, modes: map[string]int{}, places: map[string]int{}, overlapCache: map[string]overlapCacheRow{}}
 	m.setPalettes(app.Palettes.Peek())
 	m.restoreSaved()
 	app.Client.OnOpen(func() { m.dispatch(func() { m.reconnected() }) })
