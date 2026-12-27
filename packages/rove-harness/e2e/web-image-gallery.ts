@@ -140,7 +140,7 @@ async function viewer(browser: Browser, bridge: Bridge, w: AwayHome, images: str
   await context.close()
 }
 
-await sweepStale()
+await sweepStale(tmpdir(), console.log)
 const root = await mkdtemp(join(tmpdir(), PREFIX))
 claim(root)
 let home: AwayHome | undefined
