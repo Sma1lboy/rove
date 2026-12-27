@@ -108,7 +108,7 @@ func New() *feature.Registry {
 	files.Register(r)
 	newsession.Register(r)
 	worktrees.Register(r)
-	landflow.SetHooks(landflow.Hooks{Prefill: chat.PrefillDraft})
+	landflow.SetHooks(landflow.Hooks{Prefill: chat.PrefillDraft, Archive: sessions.Archive})
 	update.Register(r)
 	desktop.Register(r)
 	r.SetInitialPage("new-session")

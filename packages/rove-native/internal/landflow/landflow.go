@@ -229,7 +229,7 @@ func (m *dialogModel) landedToast(app *state.App, taskID, branch string, pf Pref
 		m.toast(done+"\n"+keptText(pf, reason), false, label, run)
 		return
 	}
-	m.toast(done, false, i18n.Peek("landflow.archive"), func() { m.archive(app, taskID, false) })
+	m.toast(done, false, i18n.Peek("landflow.archive"), func() { hooks.Archive(app, taskID) })
 }
 
 func (m *dialogModel) publishedToast(branch, host string, p Published) {
