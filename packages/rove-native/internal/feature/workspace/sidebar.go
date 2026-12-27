@@ -1,10 +1,10 @@
 package workspace
 
 import (
-	"context"
 	"time"
 
 	"rove-native/internal/feature"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -45,25 +45,19 @@ func (m *Model) prefetchSidebarTabs(ids []string) {
 		return
 	}
 	m.sidebarFetching = true
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-		defer cancel()
-		var reply batchTabsReply
-		err := m.do(ctx, "tasks.tabs", map[string]any{"taskIds": need}, &reply)
-		m.dispatch(func() {
-			m.sidebarFetching = false
-			if err != nil {
-				return
-			}
-			if m.sidebarTabs == nil {
-				m.sidebarTabs = map[string][]Tab{}
-			}
-			for id, tabs := range reply.TabsByTask {
-				m.sidebarTabs[id] = tabs
-			}
-			m.SidebarRev.Set(m.SidebarRev.Peek() + 1)
-		})
-	}()
+	kit.Go(m.app, 15*time.Second, "tasks.tabs", map[string]any{"taskIds": need}, func(reply batchTabsReply, err error) {
+		m.sidebarFetching = false
+		if err != nil {
+			return
+		}
+		if m.sidebarTabs == nil {
+			m.sidebarTabs = map[string][]Tab{}
+		}
+		for id, tabs := range reply.TabsByTask {
+			m.sidebarTabs[id] = tabs
+		}
+		m.SidebarRev.Set(m.SidebarRev.Peek() + 1)
+	})
 }
 
 func (m *Model) sidebarTabsFor(taskID string) []Tab {

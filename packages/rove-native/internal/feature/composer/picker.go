@@ -8,7 +8,8 @@ import (
 	"time"
 	"unicode"
 
-	s "github.com/egoist/mygo/style"
+	"rove-native/internal/bridge"
+
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/feature"
@@ -123,7 +124,11 @@ func commandRank(q string, c commandEntry) int {
 	return -1
 }
 
-const pickerLimit = 8
+const (
+	filesShown    = 8
+	sessionsShown = 4
+	commandsShown = 12
+)
 
 func rankFiles(query string, files []string) []pickerItem {
 	type scored struct {
@@ -151,8 +156,8 @@ func rankFiles(query string, files []string) []pickerItem {
 		}
 		return a.path < b.path
 	})
-	if len(matches) > pickerLimit {
-		matches = matches[:pickerLimit]
+	if len(matches) > filesShown {
+		matches = matches[:filesShown]
 	}
 	items := make([]pickerItem, 0, len(matches))
 	for i, m := range matches {
@@ -203,8 +208,8 @@ func rankCommands(query string, commands []commandEntry) []pickerItem {
 	sort.SliceStable(matches, func(i, j int) bool {
 		return matches[i].score < matches[j].score
 	})
-	if len(matches) > pickerLimit {
-		matches = matches[:pickerLimit]
+	if len(matches) > commandsShown {
+		matches = matches[:commandsShown]
 	}
 	items := make([]pickerItem, 0, len(matches))
 	for i, m := range matches {
@@ -267,6 +272,7 @@ func pickerHook(app *state.App, h feature.ComposerHandle, k feature.ComposerKey)
 		}
 		if len(items) == 0 {
 			if sc.loading.Peek() {
+				sc.acceptOnLoad = sc.token
 				return true
 			}
 			return false
@@ -309,7 +315,10 @@ func (sc *composerState) accept(item pickerItem) {
 	sc.refresh()
 }
 
-func (sc *composerState) ensureData() {
+func (sc *composerState) ensureData(reopened bool) {
+	if reopened {
+		sc.filesFailed, sc.commandsTaken = map[string]bool{}, map[string]bool{}
+	}
 	taskID := sc.taskID
 	if taskID == "" {
 		return
@@ -317,7 +326,7 @@ func (sc *composerState) ensureData() {
 	if sc.trigger.Kind == "slash" {
 		protocol := taskProtocol(sc.app, taskID)
 		key := commandKey(taskID, protocol)
-		if _, ok := sc.commands[key]; ok || sc.commandsBusy[key] || sc.commandsTaken[key] {
+		if _, ok := sc.commands[key]; ok && !reopened || sc.commandsBusy[key] || sc.commandsTaken[key] {
 			return
 		}
 		sc.commandsBusy[key] = true
@@ -342,7 +351,7 @@ func (sc *composerState) ensureData() {
 		}()
 		return
 	}
-	if _, ok := sc.files[taskID]; ok || sc.filesBusy[taskID] || sc.filesFailed[taskID] {
+	if _, ok := sc.files[taskID]; ok && !reopened || sc.filesBusy[taskID] || sc.filesFailed[taskID] {
 		return
 	}
 	sc.filesBusy[taskID] = true
@@ -371,30 +380,44 @@ func commandKey(taskID, protocol string) string {
 	return taskID + "\x00" + protocol
 }
 
-func (sc *composerState) buildItems(tr trigger) ([]pickerItem, string, bool) {
+func (sc *composerState) buildItems(tr trigger) (items []pickerItem, loading bool) {
 	taskID := sc.taskID
 	if taskID == "" {
-		return nil, "", false
+		return nil, false
 	}
 	if tr.Kind == "slash" {
 		key := commandKey(taskID, taskProtocol(sc.app, taskID))
 		commands, ok := sc.commands[key]
 		if !ok {
-			if sc.commandsTaken[key] {
-				return nil, i18n.T("composer.pickFailed"), false
-			}
-			return nil, "", true
+			return nil, !sc.commandsTaken[key]
 		}
-		return rankCommands(tr.Query, commands), "", false
+		return rankCommands(tr.Query, commands), false
 	}
 	files, ok := sc.files[taskID]
-	if !ok {
-		if sc.filesFailed[taskID] {
-			return nil, i18n.T("composer.pickFailed"), false
+	items = rankFiles(tr.Query, files)
+	return append(items, sessionItems(tr.Query, sc.app.Tasks.Peek(), taskID, len(items))...), !ok && !sc.filesFailed[taskID]
+}
+
+func sessionItems(query string, tasks []bridge.TaskRow, current string, from int) []pickerItem {
+	q := strings.ToLower(query)
+	var out []pickerItem
+	for _, t := range tasks {
+		label := t.Name()
+		if t.ID == current || t.Archived || label == "" || !(strings.Contains(strings.ToLower(label), q) || fuzzyMatch(query, label)) {
+			continue
 		}
-		return nil, "", true
+		out = append(out, pickerItem{
+			Key:    "session:" + t.ID,
+			Index:  from + len(out),
+			Group:  "session",
+			Name:   label,
+			Insert: `session "` + strings.ReplaceAll(label, `"`, "'") + `" (` + t.ID + `) `,
+		})
+		if len(out) == sessionsShown {
+			break
+		}
 	}
-	return rankFiles(tr.Query, files), "", false
+	return out
 }
 
 func (sc *composerState) refresh() {
@@ -410,12 +433,12 @@ func (sc *composerState) refresh() {
 		sc.open.Set(false)
 		sc.items.Set(nil)
 		sc.loading.Set(false)
-		sc.pickErr.Set("")
 		sc.kind.Set("")
 		return
 	}
 	tok := tr.Kind + ":" + strconv.Itoa(tr.From)
-	if tok != sc.token {
+	reopened := tok != sc.token
+	if reopened {
 		sc.token = tok
 		sc.dismissed = ""
 		sc.cursor.Set(0)
@@ -427,119 +450,18 @@ func (sc *composerState) refresh() {
 		sc.open.Set(false)
 		return
 	}
-	sc.ensureData()
-	items, errText, loading := sc.buildItems(tr)
+	sc.ensureData(reopened)
+	items, loading := sc.buildItems(tr)
 	sc.items.Set(items)
-	sc.pickErr.Set(errText)
 	sc.loading.Set(loading)
 	if cur := sc.cursor.Peek(); cur >= len(items) {
 		sc.cursor.Set(0)
 	}
 	sc.open.Set(true)
-}
-
-func pickerView(app *state.App, h feature.ComposerHandle, anchor ui.Element) {
-	sc := stateOf(app)
-	sc.bind(h)
-	size := anchor.Size()
-	sc.cardH = func() float32 { return size.Get().Height }
-	if !sc.toastInstalled {
-		sc.toastInstalled = true
-		sc.installToastViewport()
+	if sc.acceptOnLoad == tok && !loading {
+		sc.acceptOnLoad = ""
+		if len(items) > 0 {
+			sc.accept(items[0])
+		}
 	}
-	ui.AfterFrame(func() {
-		if h.Draft == nil || h.Caret == nil {
-			return
-		}
-		draft := h.Draft()
-		caret := h.Caret()
-		if draft == sc.lastDraft && caret == sc.caret.Peek() {
-			return
-		}
-		sc.lastDraft = draft
-		sc.caret.Set(caret)
-		sc.refresh()
-	})
-	ui.Show(sc.open, func() {
-		ui.AttachTo(anchor, ui.Placement{Side: ui.SideTop, Align: s.Start, Offset: 8, MatchWidth: true}, func(panel ui.Element) {
-			panel.Style(
-				s.Width(s.Fill), s.Padding(4), s.Radius(12),
-				s.Background(func() s.Color { return app.Palette.Get().Sidebar }),
-				s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
-				s.Shadow(s.BoxShadow{Y: 8, Blur: 28, Color: shadowColor(app)}),
-				s.Overflow(s.Clip),
-			)
-			ui.Show(func() bool { return len(sc.items.Get()) == 0 }, func() {
-				ui.Text(func() string {
-					if sc.pickErr.Get() != "" {
-						return sc.pickErr.Get()
-					}
-					if sc.loading.Get() {
-						return i18n.T("composer.pickLoading")
-					}
-					return i18n.T("composer.pickNone")
-				}).Style(
-					s.Padding(8, 12), s.FontSize(typeScale(app).Meta),
-					s.TextColor(func() s.Color {
-						if sc.pickErr.Get() != "" {
-							return app.Palette.Get().Warning
-						}
-						return app.Palette.Get().Subtle
-					}),
-				)
-			}, func() {
-				ui.Text(func() string {
-					if sc.kind.Get() == "slash" {
-						return i18n.T("composer.pickCommand")
-					}
-					return i18n.T("composer.pickFile")
-				}).Style(
-					s.Padding(8, 12, 4, 12), s.FontSize(typeScale(app).Meta), s.FontWeight(s.Medium),
-					s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
-				)
-				ui.ScrollView().Style(s.Width(s.Fill), s.MaxHeight(288)).Children(func() {
-					ui.For(sc.items, func(it pickerItem) string { return it.Key }, func(it pickerItem) {
-						pickerRow(app, sc, it)
-					})
-				})
-			})
-		})
-	}, func() {})
-}
-
-func pickerRow(app *state.App, sc *composerState, it pickerItem) {
-	selected := func() bool { return sc.cursor.Get() == it.Index }
-	label := it.Name
-	if it.Note != "" {
-		label = it.Name + " — " + it.Note
-	}
-	ui.Row().Key("composer-pick:"+it.Key).Role(ui.RoleButton).Label(label).KeepFocus().
-		OnPointer(func(ev ui.PointerEvent) {
-			if ev.Kind == ui.PointerMove && sc.cursor.Peek() != it.Index {
-				sc.cursor.Set(it.Index)
-			}
-		}).
-		OnClick(func() { sc.accept(it) }).
-		Style(
-			s.Height(32), s.Width(s.Fill), s.Padding(0, 12), s.Gap(8), s.Align(s.Center),
-			s.Radius(8), s.Cursor(s.CursorPointer),
-			s.Background(func() s.Color {
-				if selected() {
-					return app.Palette.Get().Hover
-				}
-				return s.Transparent
-			}),
-		).Children(func() {
-		ui.Text(it.Name).Style(
-			s.FontSize(typeScale(app).Body), s.FontWeight(s.Medium), s.SingleLine(true),
-			s.MaxWidth(s.Percent(60)), s.Shrink(0),
-			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
-		)
-		if it.Note != "" {
-			ui.Text(it.Note).Style(
-				s.FontSize(typeScale(app).Meta), s.Grow(1), s.SingleLine(true),
-				s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
-			)
-		}
-	})
 }
