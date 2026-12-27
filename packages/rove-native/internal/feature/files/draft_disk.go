@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"time"
+
+	"rove-native/internal/state"
 )
 
 const draftWriteAfter = 500 * time.Millisecond
@@ -18,15 +20,15 @@ type storedDraft struct {
 	Encoding string `json:"encoding,omitempty"`
 }
 
-func draftsPath() string {
-	if dir := os.Getenv("ROVE_NATIVE_STATE_DIR"); dir != "" {
-		return filepath.Join(dir, "file-drafts.json")
+func userDataDir(app *state.App) string {
+	if app.StateDir != "" {
+		return app.StateDir
 	}
 	dir, err := os.UserConfigDir()
 	if err != nil {
 		return ""
 	}
-	return filepath.Join(dir, "rove-native", "file-drafts.json")
+	return filepath.Join(dir, "rove-native")
 }
 
 func (m *Model) loadDrafts(path string) {

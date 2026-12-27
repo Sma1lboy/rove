@@ -256,6 +256,7 @@ type Model struct {
 	draftsOnDisk []byte
 	recent       []recentOf
 	recentFile   string
+	dataDir      string
 	picked       map[string]string
 	lastCtx      *ui.Context
 	taskID       string
@@ -295,9 +296,11 @@ func modelFor(app *state.App) *Model {
 	m := models[app]
 	if m == nil {
 		m = New(app)
-		m.loadDrafts(draftsPath())
-		if path := draftsPath(); path != "" {
-			m.loadRecent(filepath.Join(filepath.Dir(path), "recent-files.json"))
+		if dir := userDataDir(app); dir != "" {
+			m.dataDir = dir
+			m.loadDrafts(filepath.Join(dir, "file-drafts.json"))
+			m.loadRecent(filepath.Join(dir, "recent-files.json"))
+			m.restoreSaved()
 		}
 		mygo.App.OnBeforeQuit(func(*mygo.QuitEvent) { m.keepOpenDrafts() })
 		models[app] = m
