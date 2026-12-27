@@ -8,6 +8,7 @@ import { subtree } from "../lib/optimistic.ts"
 import { requestRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
 import { sandboxRows } from "../sessions/archive/archive-plan.ts"
+import { byMachine, farMachine, submitFar } from "../sessions/archive/far-archive.tsx"
 import { landFlow } from "../sessions/task-flows.tsx"
 import { dialog, toast } from "../ui.ts"
 import { ConfirmDialog } from "../ui/controls/dialogs.tsx"
@@ -58,7 +59,15 @@ async function archivePlan(model: AppModel, others: readonly TaskRow[]) {
 async function archiveAttempts(model: AppModel, rows: readonly TaskRow[], force: readonly TaskRow[]) {
   const left: Left[] = []
   let count = 0
-  for (const row of rows) {
+  const { here, away } = byMachine(model, rows)
+  for (const [machine, far] of away) {
+    count += far.length
+    for (const forced of [false, true]) {
+      const ids = far.filter((row) => force.includes(row) === forced).map((row) => row.id)
+      if (ids.length > 0) submitFar(model, machine, ids, forced ? { force: true } : {})
+    }
+  }
+  for (const row of here) {
     if (model.tasks.get() && !everyRow(model).some((task) => task.id === row.id)) continue
     try {
       if ((await archivePlan(model, [row])).targets.length === 0) throw new Error(t("compare.leftSandbox"))
@@ -105,6 +114,13 @@ function archiveStep(model: AppModel, plan: Awaited<ReturnType<typeof archivePla
 }
 
 async function markKept(model: AppModel, keep: TaskRow, round: readonly TaskRow[]): Promise<boolean> {
+  if (farMachine(model, keep.id) !== undefined) {
+    const marks = round.filter((row) => (row.id === keep.id) !== (row.kept === true))
+    void Promise.all(marks.map((row) => model.act("task.keep", { taskId: row.id, kept: row.id === keep.id }))).catch(
+      (err) => toast(t("compare.keepFailed", { error: errorText(err) }), "error"),
+    )
+    return true
+  }
   try {
     for (const other of round) {
       if (other.id !== keep.id && other.kept) await model.act("task.keep", { taskId: other.id, kept: false })

@@ -7,6 +7,7 @@ import { t } from "../i18n/index.ts"
 import { sendAll } from "../lib/send-all.ts"
 import type { AppModel } from "../model.ts"
 import { archiveMany } from "../sessions/archive/archive-flow.tsx"
+import { byMachine, deleteFar } from "../sessions/archive/far-archive.tsx"
 import { tc } from "../shell/tui-copy.ts"
 import { createStore } from "../store.ts"
 import { type MenuItem, dialog, toast } from "../ui.ts"
@@ -176,10 +177,16 @@ async function eachThenForce(
   )
 }
 
-function removeMany(model: AppModel, tasks: readonly TaskRow[]): Promise<void> {
+async function removeMany(model: AppModel, tasks: readonly TaskRow[]): Promise<void> {
+  const { here, away } = byMachine(model, tasks)
+  for (const [machine, rows] of away) {
+    const ids = rows.map((task) => task.id)
+    toast(t("menu.removedMany", { count: ids.length }), "info", undefined, undefined, deleteFar(model, machine, ids))
+  }
+  if (here.length === 0) return clearPick()
   return eachThenForce(
     model,
-    tasks,
+    here,
     "task.delete",
     () => ({}),
     "DIRTY_WORKTREE",

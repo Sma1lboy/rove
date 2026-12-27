@@ -23,6 +23,7 @@ import { closeDialog, dialog, toast } from "../ui.ts"
 import { ConfirmDialog, DialogShell } from "../ui/controls/dialogs.tsx"
 import { archiveFlow } from "./archive/archive-flow.tsx"
 import { sandboxRows } from "./archive/archive-plan.ts"
+import { deleteFar, farMachine } from "./archive/far-archive.tsx"
 import { type LandNext, type LandPreflight, keptText, landNext, landRemoves, landText } from "./land/land-next.ts"
 
 interface LandReply extends Landed {
@@ -338,8 +339,10 @@ export function deleteTaskDialog(
   const children = childrenOf(model, task.id)
   const hasChildren = children.length > 0
   const rows = [task, ...(model.tasks.get()?.tasks ?? []), ...(model.tasks.get()?.archived ?? [])]
-  const remove = (opts: { readonly force?: true; readonly cascade?: true }) =>
-    model.act<TaskDeleted>("task.delete", { taskId: task.id, ...opts }).then((done) => {
+  const machine = farMachine(model, task.id)
+  const remove = async (opts: { readonly force?: true; readonly cascade?: true }) => {
+    if (machine !== undefined) return void deleteFar(model, machine, [task.id], opts)
+    await model.act<TaskDeleted>("task.delete", { taskId: task.id, ...opts }).then((done) => {
       const lost = checkpointsLeftTexts(
         done?.checkpointsLeft,
         (id) => rows.find((row) => row.id === id)?.label,
@@ -348,6 +351,7 @@ export function deleteTaskDialog(
       for (const text of lost) toast(text, "error")
       for (const row of opts.cascade ? [task, ...children] : [task]) forgetUnsent(row.id)
     })
+  }
   const forceBody = (err: unknown) =>
     `${tc("worktrees", "delete.forceBody", { branch: task.branch || task.title })}\n\n${tc("worktrees", "delete.forceReason", { reason: errorText(err).replace(`task ${task.id} `, "") })}`
   return (

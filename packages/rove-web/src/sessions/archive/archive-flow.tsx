@@ -12,7 +12,7 @@ import { tc } from "../../shell/tui-copy.ts"
 import { dialog, toast } from "../../ui.ts"
 import { ConfirmDialog } from "../../ui/controls/dialogs.tsx"
 import { WHY, archivePlan, askedTasks, busyKind, sandboxRows } from "./archive-plan.ts"
-import { type FarJob, farMachine, submitFar, undoFailed } from "./far-archive.tsx"
+import { type FarJob, byMachine, farMachine, submitFar, undoFailed } from "./far-archive.tsx"
 
 type Target = Pick<TaskRow, "id" | "label" | "archived">
 type ArchiveReply = { readonly changed?: readonly string[]; readonly promoted?: readonly string[] } | undefined
@@ -146,13 +146,7 @@ export async function archiveMany(model: AppModel, tasks: readonly TaskRow[], do
       tone={losesTalk(plan.going, checked) ? "danger" : "primary"}
       onConfirm={async () => {
         const open = openNow(model)
-        const here: TaskRow[] = []
-        const away = new Map<string, TaskRow[]>()
-        for (const task of plan.roots) {
-          const machine = farMachine(model, task.id)
-          if (machine === undefined) here.push(task)
-          else away.set(machine, [...(away.get(machine) ?? []), task])
-        }
+        const { here, away } = byMachine(model, plan.roots)
         const jobs = [...away].map(([machine, rows]) =>
           submitFar(
             model,

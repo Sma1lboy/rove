@@ -97,6 +97,7 @@ export type DaemonRequestName =
   | "task.archivePreflight"
   | "task.archiveFar"
   | "task.archiveFarEnd"
+  | "task.deleteFar"
   | "task.scheduleStart"
   | "task.cancelScheduledStart"
   | "task.startScheduledNow"

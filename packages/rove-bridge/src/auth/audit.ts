@@ -32,8 +32,8 @@ export function logDestructiveVerb(sink: AuditSink, verb: string, params: Record
 }
 
 export function logDestructive(sink: AuditSink, req: Request): void {
-  const ids = ["taskId", "tabId", "path", "device"]
-    .filter((key) => typeof req.args[key] === "string")
+  const ids = ["taskId", "taskIds", "tabId", "path", "device", "machine"]
+    .filter((key) => typeof req.args[key] === "string" || Array.isArray(req.args[key]))
     .map((key) => `${key}=${String(req.args[key])}`)
   audit(sink, req.op, ids)
 }

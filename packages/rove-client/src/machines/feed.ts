@@ -36,7 +36,8 @@ export function decodeMachines(payload: unknown): Remote | null {
   return {
     machines: p.machines as MachineStatus[],
     archives,
-    tasks: (p.tasks as Task[]).map((task) => {
+    tasks: (p.tasks as Task[]).flatMap((task) => {
+      if (archives.gone?.includes(String(task.id))) return []
       const archived = archives.over[String(task.id)] ?? task.archived === true
       return archived === (task.archived === true) ? task : { ...task, archived }
     }),

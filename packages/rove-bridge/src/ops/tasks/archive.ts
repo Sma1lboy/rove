@@ -64,6 +64,19 @@ export const ARCHIVE_OPS: OpTable = {
     wraps: "rpc task.archiveFar: the daemon archives sessions of one other machine in the background",
     run: archiveFar,
   },
+  "task.deleteFar": {
+    kind: "write",
+    destructive: true,
+    wraps: "rpc task.deleteFar: the daemon removes sessions of one other machine in the background",
+    run: (args, { api }) =>
+      api.rpc("task.deleteFar", {
+        id: str(args, "once"),
+        machine: str(args, "machine"),
+        taskIds: taskIds(args, "taskIds"),
+        ...(optBool(args, "force") ? { force: true } : {}),
+        ...(optBool(args, "cascade") ? { cascade: true } : {}),
+      }),
+  },
   "task.archiveFarEnd": {
     kind: "write",
     destructive: false,
