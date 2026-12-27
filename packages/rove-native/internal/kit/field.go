@@ -11,8 +11,8 @@ import (
 func Input(app *state.App) s.Attr {
 	sz := Type(app)
 	return s.Of(
-		s.Height(32), s.Padding(0, 10), s.Radius(8), s.MinWidth(120),
-		s.FontSize(sz.Body), s.LineHeight(theme.BodyLineHeight),
+		s.Height(32), s.Padding(0, 12), s.Radius(8), s.MinWidth(120),
+		s.FontSize(sz.Meta), s.LineHeight(theme.BodyLineHeight),
 		s.Background(func() s.Color { return app.Palette.Get().Inset }),
 		s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 		s.PlaceholderColor(func() s.Color { return app.Palette.Get().Subtle }),
@@ -27,7 +27,7 @@ func Input(app *state.App) s.Attr {
 func Select(app *state.App) s.Attr {
 	sz := Type(app)
 	return s.Of(
-		s.Height(30), s.Padding(0, 10), s.Radius(8), s.FontSize(sz.Body), s.MinWidth(120),
+		s.Height(30), s.Padding(0, 12), s.Radius(8), s.FontSize(sz.Meta), s.MinWidth(120), s.Gap(8),
 		s.Background(func() s.Color { return app.Palette.Get().Inset }),
 		s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 		s.BorderWidth(1),

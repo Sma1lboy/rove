@@ -24,11 +24,27 @@ type Row struct {
 	Deferred  bool     `json:"deferred"`
 }
 
+// CostItem is one thing loaded before the conversation; Path is set when it
+// is a file that can be opened.
+type CostItem struct {
+	Name   string  `json:"name"`
+	Tokens float64 `json:"tokens"`
+	Path   string  `json:"path"`
+}
+
+type Cost struct {
+	CostItem
+	Kind  string     `json:"kind"` // file, mcp, skills, agents
+	Count *int       `json:"count"`
+	Items []CostItem `json:"items"`
+}
+
 type Meter struct {
 	Percent     *float64 `json:"percent"`
 	Used        float64  `json:"used"`
 	Window      *float64 `json:"window"`
 	Rows        []Row    `json:"rows"`
+	Costs       []Cost   `json:"costs"`
 	Approximate bool     `json:"approximate"`
 	Estimated   bool     `json:"estimated"`
 }
@@ -52,7 +68,7 @@ func Detailed(m *Meter) bool {
 }
 
 func LosesBreakdown(next, kept *Meter) bool {
-	return !Detailed(next) && Detailed(kept) && !(next != nil && next.Estimated)
+	return !Detailed(next) && Detailed(kept) && !(next != nil && kept.Estimated)
 }
 
 func Share(m *Meter) float64 {

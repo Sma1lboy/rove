@@ -105,6 +105,30 @@ func isPrefixStroke(snap *Snapshot, candidates []string) bool {
 	return false
 }
 
+// RunBinding is a menu item or other outside trigger for a binding: what its first
+// key would run here, else the command registered for it.
+func RunBinding(app *state.App, reg *feature.Registry, bindingID string) bool {
+	store := For(app)
+	if store == nil {
+		return false
+	}
+	row := store.Snapshot().ByID[bindingID]
+	if len(row.Keys) > 0 {
+		if id, chord, ok := matchDirect(app, reg, CurrentSurface(app, reg), row.Keys[:1]); ok {
+			if cmd, found := commandFor(reg, id, app); found {
+				return runCommand(cmd, app, chord)
+			}
+		}
+	}
+	if page := app.Page.Peek(); row.Scope == ScopeWorkspace && page != "" && page != reg.DefaultPage() {
+		return false
+	}
+	if cmd, ok := commandFor(reg, bindingID, app); ok {
+		return runCommand(cmd, app, "")
+	}
+	return false
+}
+
 func HandleKey(app *state.App, reg *feature.Registry, surface Surface, ev ui.KeyEvent) bool {
 	store := For(app)
 	if store == nil {
