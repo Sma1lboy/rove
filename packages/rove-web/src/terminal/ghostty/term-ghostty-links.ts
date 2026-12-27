@@ -145,7 +145,7 @@ class GhosttyLinkController {
   private at: MouseEvent | null = null
   private downAt: { x: number; y: number } | null = null
   private touched = false
-  private tapWaits = false
+  private waiting: MouseEvent | null = null
   private readonly bars: HTMLDivElement[] = []
 
   constructor(
@@ -177,10 +177,20 @@ class GhosttyLinkController {
     this.bars.push(...appendLinkBars(this.gterm.element, hit, g))
   }
 
-  private updateAt(viewport: LinkViewportLike, e: MouseEvent): void {
+  private cellAt(e: MouseEvent): { col: number; row: number } {
     const g = measureGrid(this.gterm)
-    const col = g ? Math.floor((e.clientX - g.box.left) / g.cw) : -1
-    const row = g ? Math.floor((e.clientY - g.box.top) / g.ch) : -1
+    if (!g) return { col: -1, row: -1 }
+    return { col: Math.floor((e.clientX - g.box.left) / g.cw), row: Math.floor((e.clientY - g.box.top) / g.ch) }
+  }
+
+  private openAt(viewport: LinkViewportLike, e: MouseEvent): void {
+    const { col, row } = this.cellAt(e)
+    const hit = findGhosttyLinkAt(viewport, col, row)
+    if (hit) this.openLink(hit.uri)
+  }
+
+  private updateAt(viewport: LinkViewportLike, e: MouseEvent): void {
+    const { col, row } = this.cellAt(e)
     const hit = findGhosttyLinkAt(viewport, col, row)
     if (!hit) this.clearHover()
     else if (
@@ -206,12 +216,14 @@ class GhosttyLinkController {
         const viewport = toViewportLike(snap, this.gterm.geometry.cols)
         this.cached = this.stale ? null : viewport
         if (this.at) this.updateAt(viewport, this.at)
-        if (this.tapWaits) this.openTapped()
+        const { waiting } = this
+        this.waiting = null
+        if (waiting) this.openAt(viewport, waiting)
         if (this.stale && this.hovered) this.refresh()
       })
       .catch(() => {
         this.fetching = false
-        this.tapWaits = false
+        this.waiting = null
       })
   }
 
@@ -233,36 +245,21 @@ class GhosttyLinkController {
 
   private onDown = (e: PointerEvent): void => {
     this.touched = e.pointerType === "touch"
-    this.tapWaits = false
+    this.waiting = null
     this.downAt = e.button === 0 ? { x: e.clientX, y: e.clientY } : null
   }
 
   private onClick = (e: MouseEvent): void => {
     if (e.button !== 0 || this.hasSelection()) return
     if (this.downAt && Math.hypot(e.clientX - this.downAt.x, e.clientY - this.downAt.y) > 4) return
-    if (this.touched) {
-      this.at = e
-      if (this.cached) {
-        this.updateAt(this.cached, e)
-        this.openTapped()
-      } else {
-        this.tapWaits = true
-        this.refresh()
-      }
-      return
+    if (!this.touched && this.hovered) {
+      e.preventDefault()
+      this.openLink(this.hovered.uri)
+    } else if (this.cached) this.openAt(this.cached, e)
+    else {
+      this.waiting = e
+      this.refresh()
     }
-    if (!this.hovered) return
-    const uri = this.hovered.uri
-    e.preventDefault()
-    this.openLink(uri)
-  }
-
-  private openTapped(): void {
-    const uri = this.hovered?.uri
-    this.tapWaits = false
-    this.at = null
-    this.clearHover()
-    if (uri) this.openLink(uri)
   }
 
   invalidate(): void {

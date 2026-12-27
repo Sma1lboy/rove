@@ -118,6 +118,19 @@ describe("term-ghostty-links", () => {
     links.dispose()
   })
 
+  test("a click that comes before the link was recognised opens the link that was clicked", async () => {
+    const { el, links, opened, mouse } = onScreen("see https://example.com/pr now")
+
+    el.dispatchEvent(mouse("mousemove"))
+    el.dispatchEvent(mouse("pointerdown"))
+    el.dispatchEvent(mouse("click"))
+    el.dispatchEvent(Object.assign(mouse("mousemove"), { clientX: 15 }))
+    await Bun.sleep(0)
+
+    expect(opened).toEqual(["https://example.com/pr"])
+    links.dispose()
+  })
+
   test("a tap opens the link though a phone sends no mouse moves, and a tap beside one opens nothing", async () => {
     const { el, links, opened, mouse } = onScreen("see https://example.com/pr now")
     const tap = async (clientX: number) => {
