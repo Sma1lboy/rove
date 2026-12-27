@@ -254,6 +254,11 @@ try {
   for (const [name, run] of steps) {
     await run().then(done, async (err: Error) => {
       check(`${name}: ${err.message.split("\n").slice(0, 3).join(" ")}`, false)
+      const there = home?.home ?? ""
+      for (const [file, words] of [[`${there}/.rove/daemon.log`, "machine-relay"], [`/srv/hub${there}/.rove/client.log`, "machines"], [`/srv/hub${there}/.rove/daemon.log`, "machine"]] as const) {
+        const lines = (await readFile(file, "utf8").catch(() => "no log")).split("\n").filter((line) => line.includes(words))
+        console.log(`${file.startsWith("/srv") ? "hub" : "far"} ${words}:\n${lines.slice(-12).join("\n")}`)
+      }
       const page = browser?.contexts().at(-1)?.pages().at(-1)
       if (SHOTS && page) await page.screenshot({ path: join(SHOTS, `failed-${name}.png`) }).catch(() => {})
     })
