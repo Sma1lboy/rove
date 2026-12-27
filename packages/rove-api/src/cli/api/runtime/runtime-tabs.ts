@@ -53,7 +53,7 @@ const taskTabs: ApiRuntime["taskTabs"] = async (taskId, engineArgv, scope) => {
   let liveVendors: Map<string, string | null> | undefined
   let engineAlive: Map<string, boolean> | undefined
   try {
-    const { engineProcessIn, foregroundEngineIn, parsePsSnapshot, psSnapshot } = await import(
+    const { engineProcessIn, engineUnknownIn, foregroundEngineIn, parsePsSnapshot, psSnapshot } = await import(
       "@sma1lboy/rove-core/engine/session/foreground.ts"
     )
     const walkable = sessions.filter(
@@ -61,8 +61,9 @@ const taskTabs: ApiRuntime["taskTabs"] = async (taskId, engineArgv, scope) => {
     )
     if (walkable.length > 0) {
       const rows = parsePsSnapshot(await psSnapshot(walkable.map((s) => s.pid as number)))
-      liveVendors = new Map(walkable.map((s) => [s.key, foregroundEngineIn(rows, s.pid as number)?.vendor ?? null]))
-      engineAlive = new Map(walkable.map((s) => [s.key, engineProcessIn(rows, s.pid as number, engineArgv)]))
+      const looked = walkable.filter((s) => !engineUnknownIn(rows, s.pid as number, engineArgv))
+      liveVendors = new Map(looked.map((s) => [s.key, foregroundEngineIn(rows, s.pid as number)?.vendor ?? null]))
+      engineAlive = new Map(looked.map((s) => [s.key, engineProcessIn(rows, s.pid as number, engineArgv)]))
     } else {
       engineAlive = new Map()
     }

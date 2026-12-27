@@ -343,7 +343,7 @@ async function liveDeliveryOutcome(
         tabId: automation.target?.tabId,
         error:
           result.outcome === "no-engine"
-            ? "target engine exited; restart it explicitly"
+            ? "no running engine was seen in the target tab; look at it, and restart it only if it ended"
             : "target tab has no live session",
       }
   }

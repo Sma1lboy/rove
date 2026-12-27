@@ -1,4 +1,9 @@
-import { type PsSnapshot, foregroundEngineIn, parsePsSnapshot } from "@sma1lboy/rove-core/engine/session/foreground.ts"
+import {
+  type PsSnapshot,
+  engineUnknownIn,
+  foregroundEngineIn,
+  parsePsSnapshot,
+} from "@sma1lboy/rove-core/engine/session/foreground.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { descendantSnapshot } from "../../engine/proc-descendants"
 import type { TaskPtyLike } from "../panes/terminal/pty-types"
@@ -55,6 +60,7 @@ function applyProbedVendors(
 ): boolean {
   let changed = false
   for (const [key, pid] of pids) {
+    if (engineUnknownIn(rows, pid)) continue
     const vendor = foregroundEngineIn(rows, pid)?.vendor ?? null
     answered.add(key)
     const prev = vendors.get(key) ?? null

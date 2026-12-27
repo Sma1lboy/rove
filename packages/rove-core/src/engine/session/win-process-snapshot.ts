@@ -2,7 +2,7 @@ import { existsSync } from "node:fs"
 import { createRequire } from "node:module"
 import { dirname, join } from "node:path"
 import { isProcessAlive } from "@sma1lboy/rove-daemon/daemon/infra/paths.ts"
-import { type ProcRow, PsProbeUnavailableError, serializeProcRows } from "./process-rows.ts"
+import { type ProcRow, PsProbeUnavailableError, serializeProcRows, unreadableRow } from "./process-rows.ts"
 
 const WIN_PROCESS_LIST_COMMAND =
   "[Console]::OutputEncoding=[System.Text.Encoding]::UTF8; " +
@@ -102,7 +102,7 @@ export function cohortsByConsoleHost(
   return new Map(
     anchors.map((anchor) => {
       const host = hostOf(anchor)
-      return [anchor, host === null ? null : (members.get(host) ?? [])]
+      return [anchor, host ? (members.get(host) ?? null) : null]
     }),
   )
 }
@@ -246,7 +246,7 @@ export async function winProcessSnapshot(anchors: readonly number[], probe: WinP
     anchors,
     rows.map((row) => row.pid),
   )
-  const unread = anchors.find((pid) => cohorts.get(pid) === null && pid !== process.pid && isProcessAlive(pid))
-  if (unread !== undefined) throw new PsProbeUnavailableError(`the console of process ${unread} could not be read`)
-  return serializeProcRows(repairConsoleParentage(rows, cohorts))
+  const unread = anchors.filter((pid) => !cohorts.get(pid)?.includes(pid) && isProcessAlive(pid))
+  const repaired = repairConsoleParentage(rows, cohorts)
+  return serializeProcRows(unread.length ? [...repaired, unreadableRow(unread)] : repaired)
 }

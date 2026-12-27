@@ -1,10 +1,12 @@
 import {
   engineProcessIn,
+  engineUnknownIn,
   foregroundEngineIn,
   hasAncestor,
   parsePsSnapshot,
 } from "@sma1lboy/rove-core/engine/session/foreground.ts"
 import { PsProbeUnavailableError } from "@sma1lboy/rove-core/engine/session/process-rows.ts"
+import { enginePresence } from "@sma1lboy/rove-core/engine/session/session-engine-presence.ts"
 import {
   WIN_PROBE_TIMEOUT_MS,
   type WinProcessProbe,
@@ -202,12 +204,25 @@ describe("winProcessSnapshot", () => {
     expect(foregroundEngineIn(rows, 76556)).toMatchObject({ vendor: "codex", pid: 62872 })
   })
 
-  it("throws rather than answering 'no engine' when a living tab's console cannot be read", async () => {
-    const unread = async (anchors: readonly number[]) => new Map(anchors.map((a) => [a, null]))
-    await expect(winProcessSnapshot([process.ppid], probe({ consoleCohorts: unread }))).rejects.toBeInstanceOf(
-      PsProbeUnavailableError,
-    )
-    await expect(winProcessSnapshot([process.pid], probe({ consoleCohorts: unread }))).resolves.toContain("claude")
+  it.each([
+    ["cannot be read", null],
+    ["is not there yet", 0],
+  ])("a living tab whose console %s is unknown, and the tab beside it still shows its engine", async (_why, host) => {
+    const unread = process.ppid
+    const snapshot = async () =>
+      winProcessSnapshot(
+        [unread, 58224],
+        probe({
+          processList: async () => `${CIM_OTHER_LOGON}\n${unread} 7092 bash.exe`,
+          consoleCohorts: async (anchors, pids) =>
+            cohortsByConsoleHost(anchors, pids, (pid) => (pid === unread ? host : (CONSOLE_HOSTS.get(pid) ?? null))),
+        }),
+      )
+    const rows = parsePsSnapshot(await snapshot())
+    expect(engineUnknownIn(rows, unread)).toBe(true)
+    expect(engineUnknownIn(rows, 58224)).toBe(false)
+    expect(await enginePresence(unread, "claude", snapshot)).toEqual({ kind: "unknown" })
+    expect(await enginePresence(58224, "claude", snapshot)).toEqual({ kind: "engine", vendor: "claude" })
   })
 
   it("throws rather than answering 'no engine' when the process table is empty", async () => {

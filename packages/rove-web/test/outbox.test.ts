@@ -105,3 +105,27 @@ test("a /clear sent on an empty chat leaves once delivered; a failed, queued or 
   expect(landed([sent, inFlight, failed, queued, other], since, [])).toEqual([sent])
   expect(landed([sent], since, [entry(0, "user", "hi")])).toEqual([])
 })
+
+test("a message refused because Rove could not look into the tab stays in the chat, ready to send again", async () => {
+  const before = outbox.get()
+  const model = {
+    tasks: { get: () => ({ tasks: [{ id: "t", worktreePath: "/w" }] }) },
+    tabs: { get: () => ({ t: [{ id: "tab-1", kind: "engine", alive: true, engineAlive: null }] }) },
+    client: {
+      request: async (op: string) => {
+        expect(op).toBe("tab.send")
+        throw new BridgeRequestError("ENGINE_PROBE_FAILED", "could not look")
+      },
+    },
+  } as unknown as AppModel
+  try {
+    await expect(deliver(model, "t", "tab-1", "keep these words", false)).rejects.toThrow("could not look")
+    expect(
+      Object.values(outbox.get())
+        .flat()
+        .filter((item) => item.text === "keep these words"),
+    ).toMatchObject([{ text: "keep these words", failed: "could not look" }])
+  } finally {
+    outbox.set(before)
+  }
+})
