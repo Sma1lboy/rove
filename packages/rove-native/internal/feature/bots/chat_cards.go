@@ -143,8 +143,11 @@ func (v *chatScreen) offerCard(msg chatMsg) {
 		for i, item := range offer.Items {
 			hovered := ui.NewSignal(false)
 			ui.Row().Key(v.key("offer-item:"+msg.Ref+":"+strconv.Itoa(i))).Style(
-				s.Width(s.Fill), s.Padding(4, 4), s.Gap(8), s.Align(s.Center), s.Radius(8), s.Cursor(s.CursorPointer),
+				s.Width(s.Fill), s.Padding(8, 12), s.Gap(8), s.Align(s.Center), s.Radius(8), s.Cursor(s.CursorPointer),
 				s.Background(func() s.Color {
+					if !off(i) {
+						return app.Palette.Get().AccentSoft
+					}
 					if hovered.Get() {
 						return app.Palette.Get().Hover
 					}
@@ -157,20 +160,6 @@ func (v *chatScreen) offerCard(msg chatMsg) {
 				c.offerOff[msg.Ref][i] = !c.offerOff[msg.Ref][i]
 				c.bump()
 			}).Children(func() {
-				switch item.Kind {
-				case "decision":
-					chatMark(app, chatFlagSVG, 14, chatSub(app))
-				case "point":
-					chatMark(app, chatPointSVG, 14, chatSub(app))
-				case "link":
-					chatMark(app, chatLinkSVG, 14, chatSub(app))
-				}
-				ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
-					chatText(app, kit.Type(app).Body, chatInk(app), kit.Fixed(item.Text), s.Wrap(true))
-					if key := chatKinds[item.Kind]; key != "" {
-						chatHint(app, chatT(key))
-					}
-				})
 				ui.Box().Style(
 					s.Width(16), s.Height(16), s.Radius(4), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center), s.BorderWidth(1),
 					s.BorderColor(func() s.Color {
@@ -189,6 +178,20 @@ func (v *chatScreen) offerCard(msg chatMsg) {
 					ui.Show(func() bool { return !off(i) }, func() {
 						icons.Icon("check").Style(s.Width(12), s.Height(12), s.TextColor(func() s.Color { return app.Palette.Get().Paper }))
 					})
+				})
+				switch item.Kind {
+				case "decision":
+					chatMark(app, chatFlagSVG, 14, chatSub(app))
+				case "point":
+					chatMark(app, chatPointSVG, 14, chatSub(app))
+				case "link":
+					chatMark(app, chatLinkSVG, 14, chatSub(app))
+				}
+				ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
+					chatText(app, kit.Type(app).Body, chatInk(app), kit.Fixed(item.Text), s.Wrap(true))
+					if key := chatKinds[item.Kind]; key != "" {
+						chatHint(app, chatT(key))
+					}
 				})
 			})
 		}

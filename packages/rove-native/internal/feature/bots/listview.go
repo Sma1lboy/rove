@@ -167,7 +167,7 @@ func listSearch(app *state.App, m *Model, sz theme.TypeScale) {
 		field := ui.TextInput(m.Query).Placeholder(placeholder)
 		field.Key("botlist-search").Label(placeholder).OnKey(func(ev ui.KeyEvent) bool {
 			return ev.Key == ui.KeyEscape && ev.Mods == 0 || ev.Key == ui.KeyC && ev.Mods == ui.Ctrl
-		}).Style(listInput(app), s.PaddingLeft(32), s.PaddingRight(32), s.Background(s.Transparent), s.FontSize(sz.Meta))
+		}).Style(listInput(app), s.PaddingLeft(32), s.PaddingRight(32), s.Background(pal.Surface), s.BorderColor(pal.Line), s.FontSize(sz.Meta))
 		icons.Icon("search").Style(s.Position(s.Absolute), s.Left(12), s.Top(9), s.Width(14), s.Height(14), s.TextColor(pal.Subtle))
 		ui.Show(func() bool { return m.Query.Get() != "" }, func() {
 			ui.Box().Style(s.Position(s.Absolute), s.Right(2), s.Top(2)).Children(func() {

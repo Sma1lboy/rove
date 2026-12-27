@@ -138,7 +138,7 @@ func newModel(app *state.App) *Model {
 	app.Client.On("tasks.patch", func(json.RawMessage) {
 		go m.refresh()
 	})
-	app.Client.OnOpen(func() { go m.refresh() })
+	app.Client.OnOpen(func() { app.Post(func() { go m.refresh() }) })
 	return m
 }
 

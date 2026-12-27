@@ -1,6 +1,8 @@
 package bots
 
 import (
+	"fmt"
+
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/feature"
@@ -34,13 +36,14 @@ func View(app *state.App, _ *feature.Registry) {
 	}
 	go m.ensureEngines()
 	ui.DynamicOn(func() string {
+		look := fmt.Sprint(app.Palette.Get().Paper, i18n.Current())
 		if id := m.GroupID.Get(); id != "" {
-			return "group:" + id
+			return look + "group:" + id
 		}
 		if id := newConvTarget(m); id != "" {
-			return "new:" + id
+			return look + "new:" + id
 		}
-		return ""
+		return look
 	}, func(string) {
 		switch {
 		case m.GroupID.Peek() != "":

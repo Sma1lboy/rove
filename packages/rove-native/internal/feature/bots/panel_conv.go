@@ -7,6 +7,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"rove-native/internal/avatar"
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
 	"rove-native/internal/kit"
@@ -71,7 +72,9 @@ func newConversationView(app *state.App, m *Model, botID string) {
 				if !ok {
 					return
 				}
-				botAvatar(app, m, Task{ID: t.ID, Repo: t.Repo}, 64, true)
+				props := botAvatarProps(app, m, Task{ID: t.ID, Repo: t.Repo}, 64, true)
+				props.Pose = avatar.Idle
+				avatar.View(props)
 			})
 			ui.Text(func() string {
 				m.Payload.Get()
@@ -132,7 +135,7 @@ func pnConvComposer(app *state.App, p *panelState, botID string) {
 			pnActivate(btn, send)
 			btn.Disabled(empty)
 			btn.Children(func() {
-				icons.Icon("send").Style(s.Width(14), s.Height(14), s.TextColor(pnColor(app, func(pal theme.Palette) s.Color {
+				icons.Icon("arrow-up").Style(s.Width(14), s.Height(14), s.TextColor(pnColor(app, func(pal theme.Palette) s.Color {
 					if empty() {
 						return pal.Subtle
 					}
