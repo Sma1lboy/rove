@@ -97,7 +97,7 @@ func enginePicker(app *state.App, d *dialogState) {
 			s.Hover(s.Background(s.Palette.SurfaceHover)),
 		).Children(func() {
 			kit.EngineMark(app, picked.Icon, picked.Name, picked.ID, 16)
-			text(app, picked.Name, body, ink)
+			label(app, picked.Name)
 			icons.Icon("chevron-down").Style(s.Width(12), s.Height(12),
 				s.TextColor(func() s.Color { return app.Palette.Get().Subtle }))
 		})
@@ -120,7 +120,7 @@ func enginePicker(app *state.App, d *dialogState) {
 							s.Radius(8), s.Cursor(s.CursorPointer), s.Hover(s.Background(s.Palette.SurfaceHover)),
 						).Children(func() {
 							kit.EngineMark(app, e.Icon, e.Name, e.ID, 16)
-							text(app, e.Name, body, ink).Style(s.Grow(1))
+							label(app, e.Name).Style(s.Grow(1))
 							if e.ID == current {
 								icons.Icon("check").Style(s.Width(14), s.Height(14),
 									s.TextColor(func() s.Color { return app.Palette.Get().Accent }))
@@ -131,4 +131,11 @@ func enginePicker(app *state.App, d *dialogState) {
 			})
 		}, ui.Placement{Side: ui.SideTop, Align: s.Start, Offset: 8})
 	})
+}
+
+func label(app *state.App, value string) ui.Element {
+	return ui.Text(value).Style(
+		s.FontSize(kit.Type(app).Body), s.SingleLine(true),
+		s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+	)
 }

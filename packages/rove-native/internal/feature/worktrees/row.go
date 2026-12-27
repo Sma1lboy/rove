@@ -62,7 +62,7 @@ func rowView(app *state.App, m *Model, row Row, index int) ui.Element {
 				s.Grow(1), s.MinWidth(0), s.Font(theme.MonoFont), s.FontSize(sz.Meta), s.SingleLine(true), muted(app),
 			)
 			if row.CreatedAtMs > 0 {
-				ui.Text(func() string { return tf("worktrees.row.created", "ago", i18n.Ago(row.CreatedAtMs)) }).Style(
+				ui.Text(func() string { return tf("worktrees.row.created", "ago", i18n.Ago(int64(row.CreatedAtMs))) }).Style(
 					s.NoShrink(true), s.FontSize(sz.Meta), muted(app),
 				)
 			}

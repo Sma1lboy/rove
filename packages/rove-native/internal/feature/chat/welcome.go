@@ -1,6 +1,7 @@
 package chat
 
 import (
+	"rove-native/internal/kit"
 	"strings"
 
 	s "github.com/egoist/mygo/style"
@@ -13,10 +14,6 @@ import (
 )
 
 var welcomeLast = map[*state.App]*welcomeEnv{}
-
-func welcomeType(app *state.App) theme.TypeScale {
-	return theme.Type(func() float64 { return app.Prefs.Get().UIFontSize })
-}
 
 func Welcome(app *state.App) {
 	welcomeView(app)
@@ -84,21 +81,21 @@ func welcomeView(app *state.App) {
 				ui.Column().Style(s.Width(s.Fill), s.Gap(4), s.Align(s.Center)).Children(func() {
 					ui.Text(func() string { return i18n.T("welcome.title") }).
 						Role(ui.RoleHeading).Level(1).Style(
-						s.FontSize(welcomeType(app).Title), s.FontWeight(s.Semibold), s.TextAlign(s.Center),
+						s.FontSize(kit.Type(app).Title), s.FontWeight(s.Semibold), s.TextAlign(s.Center),
 						s.LineHeight(theme.BodyLineHeight), s.TextColor(ink),
 					)
 					ui.Text(func() string { return i18n.T("welcome.body") }).Style(
-						s.FontSize(welcomeType(app).Body), s.LineHeight(theme.BodyLineHeight), s.TextAlign(s.Center),
+						s.FontSize(kit.Type(app).Body), s.LineHeight(theme.BodyLineHeight), s.TextAlign(s.Center),
 						s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 					)
 				})
-				welcomeButton(app, "welcome-start-first", func() string { return i18n.T("welcome.start") }, welcomePrimary, func() {
+				kit.Button(app, kit.ButtonProps{Key: "welcome-start-first", Tone: kit.Primary, Label: func() string { return i18n.T("welcome.start") }, OnClick: func() {
 					seed := state.NewSessionSeed{Ungrouped: true}
 					if e := env.Peek(); e != nil && e.Start != nil && e.Start.Repo != "" {
 						seed = state.NewSessionSeed{Repo: e.Start.Repo}
 					}
 					feature.OpenNewSession(app, seed)
-				})
+				}})
 				ui.Dynamic(func() {
 					if e := env.Get(); e != nil {
 						welcomeChecks(app, c, *e, conns, stale)
@@ -129,13 +126,13 @@ func welcomePending(app *state.App, failed *ui.Signal[string], attempt *ui.Signa
 		}
 		ui.Row().Style(s.Width(s.Fill), s.Padding(12, 0), s.Gap(12), s.Align(s.Center), s.Justify(s.Center), s.Wrap(true)).Children(func() {
 			ui.Text(strings.Replace(i18n.T("welcome.failed"), "{error}", msg, 1)).Style(
-				s.FontSize(welcomeType(app).Meta),
+				s.FontSize(kit.Type(app).Meta),
 				s.TextColor(func() s.Color { return app.Palette.Get().Error }),
 			)
-			welcomeButton(app, "welcome-retry", func() string { return i18n.T("welcome.retry") }, welcomeNeutral, func() {
+			kit.Button(app, kit.ButtonProps{Key: "welcome-retry", Label: func() string { return i18n.T("welcome.retry") }, OnClick: func() {
 				failed.Set("")
 				attempt.Set(attempt.Peek() + 1)
-			})
+			}})
 		})
 	})
 }

@@ -8,12 +8,55 @@ import (
 	"strings"
 	"time"
 
-	"github.com/egoist/mygo/ui"
-
 	"rove-native/internal/bridge"
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
+
+// errUnsure: the start was accepted and nothing says how it ended.
+var errUnsure = errors.New("outcome unknown")
+
+// started resolves a queued start to its session.
+func (d *dialogState) started(ids []string, pending string) (string, error) {
+	if id := firstTaskID(ids); id != "" || pending == "" {
+		return id, nil
+	}
+	return d.waitPending(pending)
+}
+
+// finish runs on the UI thread. An unknown outcome locks the button: nothing is sent again by itself.
+func (d *dialogState) finish(app *state.App, id string, err error) bool {
+	d.busy.Set(false)
+	if err != nil {
+		msg := kit.ErrorText(err)
+		var api *bridge.APIError
+		switch {
+		case errors.As(err, &api) && slices.Contains(engineStartCodes, api.Code):
+			// The session may exist without its engine: sending again would open a second one.
+			d.uncertain.Set(true)
+			msg += "\n" + i18n.Peek("newsession.uncertain")
+		case errors.Is(err, errUnsure) || bridge.Uncertain(err):
+			d.uncertain.Set(true)
+			msg = i18n.Peek("newsession.uncertain")
+		}
+		d.err.Set(msg)
+		if !d.open.Peek() {
+			kit.Toast(d.ctx, "error", msg)
+		}
+		return false
+	}
+	if d.mode.Peek() == modeFork {
+		delete(d.drafts, d.taskID.Peek())
+	}
+	d.mode.Set(0) // nothing left to keep
+	d.open.Set(false)
+	app.RefreshTasks()
+	if id != "" {
+		app.Select(id)
+	}
+	return true
+}
 
 func (d *dialogState) waitPending(id string) (string, error) {
 	for i := 0; i < 600; i++ {
@@ -41,11 +84,19 @@ func (d *dialogState) waitPending(id string) (string, error) {
 			continue
 		}
 		if i >= 4 {
-			return "", err
+			return "", errUnsure
 		}
 		time.Sleep(time.Second)
 	}
-	return "", context.DeadlineExceeded
+	return "", errUnsure
+}
+
+func (d *dialogState) close() {
+	if d.busy.Peek() {
+		return
+	}
+	d.keepDraft()
+	d.open.Set(false)
 }
 
 func (d *dialogState) submitFork(app *state.App, task bridge.TaskRow) {
@@ -54,7 +105,7 @@ func (d *dialogState) submitFork(app *state.App, task bridge.TaskRow) {
 	}
 	prompt := strings.TrimSpace(d.prompt.Peek())
 	if prompt == "" {
-		d.err.Set(i18n.Peek("continuechat.forkNeeds"))
+		d.err.Set(i18n.T("continuechat.forkNeeds"))
 		return
 	}
 	base := strings.TrimSpace(d.base.Peek())
@@ -69,6 +120,8 @@ func (d *dialogState) submitFork(app *state.App, task bridge.TaskRow) {
 	}
 	if engine := d.engine.Peek(); engine != "" {
 		args["engine"] = engine
+	} else if task.Engine != nil && task.Engine.ID != "" {
+		args["engine"] = task.Engine.ID
 	}
 	if n := d.attempts.Peek(); n > 1 && task.WorkspaceOn == "" {
 		args["count"] = n
@@ -78,36 +131,28 @@ func (d *dialogState) submitFork(app *state.App, task bridge.TaskRow) {
 	}
 	d.busy.Set(true)
 	d.err.Set("")
-	key := d.draftKey()
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
-		defer cancel()
 		var reply forkReply
-		err := d.request(ctx, "tab.forkTask", args, &reply)
-		if err == nil && len(reply.TaskIDs) == 0 && reply.PendingStartID != "" {
-			if id, waitErr := d.waitPending(reply.PendingStartID); waitErr != nil {
-				err = waitErr
-			} else if id != "" {
-				reply.TaskIDs = []string{id}
-			}
+		// No deadline: a write that times out here may still land.
+		err := d.request(context.Background(), "tab.forkTask", args, &reply)
+		var id string
+		if err == nil {
+			id, err = d.started(reply.TaskIDs, reply.PendingStartID)
 		}
 		d.post(func() {
-			if d.failed(err) {
+			if !d.finish(app, id, err) {
 				return
 			}
-			d.finish(key)
-			if reply.ForkRefused != "" && d.ctx != nil {
-				d.ctx.AddToast(ui.Toast{
-					ID: "continuechat-fork-left", Type: "warning",
-					Title: fmt.Sprintf(i18n.Peek("continuechat.forkLeftBehind"), reply.ForkRefused),
-				})
-			}
-			app.RefreshTasks()
-			if id := firstTaskID(reply.TaskIDs); id != "" {
-				app.Select(id)
+			if reply.ForkRefused != "" {
+				kit.Toast(d.ctx, "warning", fmt.Sprintf(i18n.Peek("continuechat.forkLeftBehind"), reply.ForkRefused))
 			}
 		})
 	}()
+}
+
+var engineStartCodes = []string{
+	"SESSION_FAILED", "NOT_DELIVERED", "ENGINE_NOT_RUNNING", "ENGINE_LIMIT",
+	"ENGINE_ADMISSION_BUSY", "ENGINE_ADMISSION_UNAVAILABLE",
 }
 
 func firstTaskID(ids []string) string {
@@ -125,7 +170,7 @@ func (d *dialogState) submitRunAgain(app *state.App, task bridge.TaskRow) {
 	}
 	brief := d.brief.Peek()
 	if brief == nil || strings.TrimSpace(brief.Prompt) == "" {
-		d.err.Set(i18n.Peek("continuechat.runAgainNoPrompt"))
+		d.err.Set(i18n.T("continuechat.runAgainNoPrompt"))
 		return
 	}
 	args := map[string]any{
@@ -139,15 +184,17 @@ func (d *dialogState) submitRunAgain(app *state.App, task bridge.TaskRow) {
 	if engine == "" {
 		engine = brief.Engine
 	}
+	if engine == "" && task.Engine != nil {
+		engine = task.Engine.ID
+	}
 	if engine != "" {
 		args["engine"] = engine
-		if engine == brief.Engine {
-			if brief.Model != "" {
-				args["model"] = brief.Model
-			}
-			if brief.Effort != "" {
-				args["effort"] = brief.Effort
-			}
+		same := brief.Engine == "" || engine == brief.Engine
+		if same && brief.Model != "" {
+			args["model"] = brief.Model
+		}
+		if same && brief.Effort != "" {
+			args["effort"] = brief.Effort
 		}
 	}
 	if brief.BaseRef != "" {
@@ -169,59 +216,13 @@ func (d *dialogState) submitRunAgain(app *state.App, task bridge.TaskRow) {
 	}
 	d.busy.Set(true)
 	d.err.Set("")
-	key := d.draftKey()
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
-		defer cancel()
 		var reply spawnReply
-		err := d.request(ctx, "task.spawn", args, &reply)
-		if err == nil && len(reply.TaskIDs) == 0 && reply.PendingStartID != "" {
-			if id, waitErr := d.waitPending(reply.PendingStartID); waitErr != nil {
-				err = waitErr
-			} else if id != "" {
-				reply.TaskIDs = []string{id}
-			}
+		err := d.request(context.Background(), "task.spawn", args, &reply)
+		var id string
+		if err == nil {
+			id, err = d.started(reply.TaskIDs, reply.PendingStartID)
 		}
-		d.post(func() {
-			if d.failed(err) {
-				return
-			}
-			d.finish(key)
-			app.RefreshTasks()
-			if id := firstTaskID(reply.TaskIDs); id != "" {
-				app.Select(id)
-			}
-		})
+		d.post(func() { d.finish(app, id, err) })
 	}()
-}
-
-func (d *dialogState) failed(err error) bool {
-	d.busy.Set(false)
-	if err == nil {
-		return false
-	}
-	var api *bridge.APIError
-	engineStart := errors.As(err, &api) && slices.Contains(engineStartCodes, api.Code)
-	switch {
-	case engineStart:
-		d.uncertain.Set(true)
-		d.err.Set(bridge.ErrorText(err) + "\n" + i18n.Peek("continuechat.uncertain"))
-	case bridge.Uncertain(err) || errors.Is(err, context.DeadlineExceeded):
-		d.uncertain.Set(true)
-		d.err.Set(i18n.Peek("continuechat.uncertain"))
-	default:
-		d.err.Set(bridge.ErrorText(err))
-	}
-	return true
-}
-
-var engineStartCodes = []string{
-	"SESSION_FAILED", "NOT_DELIVERED", "ENGINE_NOT_RUNNING", "ENGINE_LIMIT",
-	"ENGINE_ADMISSION_BUSY", "ENGINE_ADMISSION_UNAVAILABLE",
-}
-
-func (d *dialogState) finish(key string) {
-	delete(d.drafts, key)
-	d.open.Set(false)
-	d.taskID.Set("")
 }

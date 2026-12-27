@@ -1,6 +1,7 @@
 package chat
 
 import (
+	"rove-native/internal/kit"
 	"strings"
 
 	s "github.com/egoist/mygo/style"
@@ -79,7 +80,7 @@ func welcomeChecks(app *state.App, c *ui.Context, env welcomeEnv, conns *ui.Sign
 	}
 	line := func() s.Color { return app.Palette.Get().Line }
 	subtle := func() s.Color { return app.Palette.Get().Subtle }
-	meta := welcomeType(app).Meta
+	meta := kit.Type(app).Meta
 	ui.Column().Style(
 		s.Width(s.Fill), s.Gap(16),
 		s.Opacity(func() float32 {
@@ -121,7 +122,7 @@ func welcomeChecks(app *state.App, c *ui.Context, env welcomeEnv, conns *ui.Sign
 						}),
 					)
 					if i == next && chk.Fix != nil {
-						welcomeButton(app, chk.FixKey, func() string { return chk.FixLabel }, welcomeSmall, chk.Fix)
+						kit.Button(app, kit.ButtonProps{Key: chk.FixKey, Label: func() string { return chk.FixLabel }, Height: 24, OnClick: chk.Fix})
 					}
 				})
 			}
@@ -175,14 +176,6 @@ func welcomeChecks(app *state.App, c *ui.Context, env welcomeEnv, conns *ui.Sign
 	})
 }
 
-type welcomeTone int
-
-const (
-	welcomePrimary welcomeTone = iota
-	welcomeNeutral
-	welcomeSmall
-)
-
 func welcomeControlStyle(app *state.App) []s.Attr {
 	return []s.Attr{
 		s.BorderWidth(0.5),
@@ -191,26 +184,6 @@ func welcomeControlStyle(app *state.App) []s.Attr {
 		s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 		s.Hover(s.Background(s.Palette.SurfaceHover), s.BorderColor(s.Palette.Border)),
 	}
-}
-
-func welcomeButton(app *state.App, key string, label func() string, tone welcomeTone, onClick func()) {
-	height, pad := float32(28), float32(12)
-	if tone == welcomeSmall {
-		height, pad = 24, 8
-	}
-	btn := ui.Button(label).Key(key).OnClick(onClick)
-	btn.Style(
-		s.FontSize(welcomeType(app).Meta), s.FontWeight(s.Medium), s.Height(height), s.Padding(0, pad), s.Radius(8),
-		s.Cursor(s.CursorPointer), s.NoShrink(true),
-	)
-	if tone == welcomePrimary {
-		btn.Style(
-			s.BorderWidth(0), s.Background(s.Palette.Accent), s.TextColor(s.Palette.AccentText),
-			s.Hover(s.Background(s.Palette.AccentHover)),
-		)
-		return
-	}
-	btn.Style(welcomeControlStyle(app)...)
 }
 
 func welcomeConnectorButton(app *state.App, id, icon string, connected bool) {
@@ -226,7 +199,7 @@ func welcomeConnectorButton(app *state.App, id, icon string, connected bool) {
 			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 		)
 		ui.Text(label).Style(
-			s.FontSize(welcomeType(app).Meta), s.FontWeight(s.Medium), s.SingleLine(true),
+			s.FontSize(kit.Type(app).Meta), s.FontWeight(s.Medium), s.SingleLine(true),
 			s.TextColor(func() s.Color {
 				if connected {
 					return app.Palette.Get().Subtle

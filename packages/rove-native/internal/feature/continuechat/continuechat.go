@@ -2,7 +2,6 @@ package continuechat
 
 import (
 	"context"
-	"fmt"
 	"slices"
 	"strings"
 	"sync"
@@ -12,6 +11,7 @@ import (
 
 	"rove-native/internal/bridge"
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -59,11 +59,10 @@ type spawnReply struct {
 	PendingStartID string   `json:"pendingStartId"`
 }
 
-type draft struct {
-	prompt   string
-	base     string
-	engine   string
-	attempts int
+type forkDraft struct {
+	prompt, base string
+	engine       string
+	attempts     int
 }
 
 type dialogState struct {
@@ -72,20 +71,20 @@ type dialogState struct {
 	taskID    *ui.Signal[string]
 	prompt    *ui.Signal[string]
 	base      *ui.Signal[string]
+	attempts  *ui.Signal[int]
 	engine    *ui.Signal[string]
 	engines   *ui.Signal[[]engineChoice]
-	attempts  *ui.Signal[int]
 	busy      *ui.Signal[bool]
 	loading   *ui.Signal[bool]
 	err       *ui.Signal[string]
 	brief     *ui.Signal[*rerunBrief]
 	uncertain *ui.Signal[bool]
 
-	preferred string
-	drafts    map[string]draft
-	ctx       *ui.Context
-	request   func(context.Context, string, any, any) error
-	post      func(func())
+	drafts map[string]forkDraft
+	ctx    *ui.Context
+
+	request func(context.Context, string, any, any) error
+	post    func(func())
 }
 
 var states sync.Map
@@ -96,15 +95,21 @@ func stateFor(app *state.App) *dialogState {
 	}
 	d := &dialogState{
 		open: ui.NewSignal(false), mode: ui.NewSignal(dialogMode(0)), taskID: ui.NewSignal(""),
-		prompt: ui.NewSignal(""), base: ui.NewSignal(""), engine: ui.NewSignal(""),
-		engines:  ui.NewSignalFunc([]engineChoice(nil), func(a, b []engineChoice) bool { return slices.Equal(a, b) }),
-		attempts: ui.NewSignal(1), busy: ui.NewSignal(false), loading: ui.NewSignal(false),
-		err: ui.NewSignal(""), brief: ui.NewSignal[*rerunBrief](nil), uncertain: ui.NewSignal(false),
-		drafts:  map[string]draft{},
-		request: app.Client.Request, post: app.Post,
+		prompt: ui.NewSignal(""), base: ui.NewSignal(""), attempts: ui.NewSignal(1),
+		engine: ui.NewSignal(""), engines: ui.NewSignalFunc([]engineChoice(nil), slices.Equal[[]engineChoice]),
+		busy: ui.NewSignal(false), loading: ui.NewSignal(false), err: ui.NewSignal(""),
+		brief: ui.NewSignal[*rerunBrief](nil), uncertain: ui.NewSignal(false),
+		drafts: map[string]forkDraft{},
 	}
 	actual, _ := states.LoadOrStore(app, d)
-	return actual.(*dialogState)
+	d = actual.(*dialogState)
+	if d.request == nil {
+		d.request = app.Client.Request
+	}
+	if d.post == nil {
+		d.post = app.Post
+	}
+	return d
 }
 
 func taskByID(app *state.App, id string) (bridge.TaskRow, bool) {
@@ -126,31 +131,31 @@ func defaultBase(task bridge.TaskRow) string {
 	return "main"
 }
 
-func (d *dialogState) draftKey() string {
-	return fmt.Sprintf("%d:%s", d.mode.Peek(), d.taskID.Peek())
-}
-
-func (d *dialogState) keepDraft() {
-	if d.taskID.Peek() == "" {
-		return
+// reopen shows a request still in flight again instead of letting it be sent twice.
+func (d *dialogState) reopen() bool {
+	if d.busy.Peek() {
+		d.open.Set(true)
+		return true
 	}
-	d.drafts[d.draftKey()] = draft{d.prompt.Peek(), d.base.Peek(), d.engine.Peek(), d.attempts.Peek()}
+	d.keepDraft()
+	return false
 }
 
-func (d *dialogState) reset(mode dialogMode, taskID, base string) {
-	d.keepDraft()
+// keepDraft holds what was typed, so closing the dialog loses nothing.
+func (d *dialogState) keepDraft() {
+	if d.mode.Peek() == modeFork {
+		d.drafts[d.taskID.Peek()] = forkDraft{d.prompt.Peek(), d.base.Peek(), d.engine.Peek(), d.attempts.Peek()}
+	}
+}
+
+func (d *dialogState) reset(mode dialogMode, taskID string) {
 	d.mode.Set(mode)
 	d.taskID.Set(taskID)
-	kept, ok := d.drafts[d.draftKey()]
-	if !ok {
-		kept = draft{base: base, attempts: 1}
-	}
-	d.prompt.Set(kept.prompt)
-	d.base.Set(kept.base)
-	d.engine.Set(kept.engine)
-	d.attempts.Set(kept.attempts)
+	d.prompt.Set("")
+	d.base.Set("")
+	d.attempts.Set(1)
+	d.engine.Set("")
 	d.brief.Set(nil)
-	d.busy.Set(false)
 	d.loading.Set(mode == modeRunAgain)
 	d.uncertain.Set(false)
 	d.err.Set("")
@@ -159,37 +164,33 @@ func (d *dialogState) reset(mode dialogMode, taskID, base string) {
 
 func OpenFork(app *state.App, taskID string) {
 	task, ok := taskByID(app, taskID)
-	if !ok {
-		return
-	}
 	d := stateFor(app)
-	if d.busy.Peek() {
-		d.open.Set(true)
+	if !ok || d.reopen() {
 		return
 	}
-	d.reset(modeFork, taskID, defaultBase(task))
-	go d.loadEngines("")
+	d.reset(modeFork, taskID)
+	d.base.Set(defaultBase(task))
+	if kept, ok := d.drafts[taskID]; ok {
+		d.prompt.Set(kept.prompt)
+		d.base.Set(kept.base)
+		d.attempts.Set(kept.attempts)
+		d.engine.Set(kept.engine)
+	}
+	want := ""
+	if task.Engine != nil {
+		want = task.Engine.ID
+	}
+	go d.loadEngines(want)
 }
 
 func OpenRunAgain(app *state.App, taskID string) {
-	if _, ok := taskByID(app, taskID); !ok {
-		return
-	}
+	_, ok := taskByID(app, taskID)
 	d := stateFor(app)
-	if d.busy.Peek() {
-		d.open.Set(true)
+	if !ok || d.reopen() {
 		return
 	}
-	d.reset(modeRunAgain, taskID, "")
+	d.reset(modeRunAgain, taskID)
 	go d.loadBrief(taskID)
-}
-
-func (d *dialogState) close() {
-	if d.busy.Peek() {
-		return
-	}
-	d.keepDraft()
-	d.open.Set(false)
 }
 
 func (d *dialogState) loadBrief(taskID string) {
@@ -203,7 +204,7 @@ func (d *dialogState) loadBrief(taskID string) {
 		}
 		d.loading.Set(false)
 		if err != nil {
-			d.err.Set(bridge.ErrorText(err))
+			d.err.Set(kit.ErrorText(err))
 			return
 		}
 		brief := reply.Task

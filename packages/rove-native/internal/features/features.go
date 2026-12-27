@@ -1,6 +1,7 @@
 package features
 
 import (
+	"rove-native/internal/desktop"
 	"rove-native/internal/feature"
 	"rove-native/internal/feature/artifacts"
 	"rove-native/internal/feature/bots"
@@ -85,7 +86,7 @@ func New() *feature.Registry {
 	docs.Register(r)
 	spaces.Register(r)
 	widgets.Register(r)
-	composer.Register(r)
+	composer.Register(r, composer.Hooks{Context: contextview.Chip})
 	contextview.Register(r, contextview.Hooks{EngineTab: workspace.EngineTab})
 	files.Register(r)
 	newsession.Register(r)
@@ -93,6 +94,7 @@ func New() *feature.Registry {
 	landflow.SetHooks(landflow.Hooks{Prefill: chat.PrefillDraft})
 	update.Register(r)
 	update.RegisterWhatsNew(r)
+	desktop.Register(r)
 	r.SetInitialPage("new-session")
 	toolcard.Register(r)
 	r.AddCommand(feature.Command{

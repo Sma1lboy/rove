@@ -6,6 +6,7 @@ import (
 
 	"rove-native/internal/kit"
 	"rove-native/internal/state"
+	"rove-native/internal/theme"
 )
 
 var sectionIcons = map[string]string{
@@ -31,7 +32,7 @@ func rail(app *state.App, m *model, field *ui.Element, topInset func() float32) 
 				backRow(app, m)
 			} else {
 				ui.Text(tr("settings.title")).Style(
-					s.FontSize(sz.Title), s.FontWeight(s.Semibold), s.Padding(0, 8, 2, 8), s.SingleLine(true),
+					s.FontSize(sz.Title), s.FontWeight(s.Semibold), s.LineHeight(theme.BodyLineHeight), s.Padding(0, 8, 2, 8), s.SingleLine(true),
 					s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 				)
 			}
@@ -52,7 +53,7 @@ func rail(app *state.App, m *model, field *ui.Element, topInset func() float32) 
 					}
 					ui.Column().Style(s.Width(s.Fill), s.Gap(2)).Children(func() {
 						ui.Text(tr(group.labelKey)).Style(
-							s.FontSize(sz.Meta), s.Padding(0, 8, 4, 8),
+							s.FontSize(sz.Meta), s.LineHeight(theme.BodyLineHeight), s.Padding(0, 8, 4, 8),
 							s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 						)
 						for _, id := range secs {
