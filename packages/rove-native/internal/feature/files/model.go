@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"path/filepath"
 	"sync"
 	"time"
 
@@ -228,6 +229,11 @@ type session struct {
 	mdQuery       *ui.Signal[string]
 	mdMatch       *ui.Signal[int]
 
+	prReading    bool
+	prNone       bool
+	prReadBranch string
+	prReadAt     time.Time
+
 	checksBusy    bool
 	checksLoaded  bool
 	checks        *prChecksReply
@@ -248,6 +254,9 @@ type Model struct {
 	fileDrafts   map[string]*fileDraft
 	draftsFile   string
 	draftsOnDisk []byte
+	recent       []recentOf
+	recentFile   string
+	dataDir      string
 	picked       map[string]string
 	lastCtx      *ui.Context
 	taskID       string
@@ -287,7 +296,12 @@ func modelFor(app *state.App) *Model {
 	m := models[app]
 	if m == nil {
 		m = New(app)
-		m.loadDrafts(draftsPath())
+		if dir := userDataDir(app); dir != "" {
+			m.dataDir = dir
+			m.loadDrafts(filepath.Join(dir, "file-drafts.json"))
+			m.loadRecent(filepath.Join(dir, "recent-files.json"))
+			m.restoreSaved()
+		}
 		mygo.App.OnBeforeQuit(func(*mygo.QuitEvent) { m.keepOpenDrafts() })
 		models[app] = m
 	}
@@ -339,6 +353,7 @@ func (m *Model) session(id string) *session {
 	if s == nil {
 		s = &session{
 			id:          id,
+			recent:      m.recentFor(id),
 			rev:         ui.NewSignal(0),
 			query:       ui.NewSignal(""),
 			scope:       ui.NewSignal(scopeWorking),
@@ -560,6 +575,7 @@ func (m *Model) pollTick() {
 			m.loadDiffFiles(s, false)
 			m.refreshContent(s)
 			m.filesTick(s)
+			m.readPR(s)
 		case panelChanges:
 			m.loadDiffFiles(s, false)
 			m.refreshDoc(s)
@@ -583,6 +599,7 @@ func (m *Model) touched() {
 		m.loadTree(s, false)
 		m.loadDiffFiles(s, true)
 		m.loadChecks(s, false)
+		m.readPR(s)
 		m.refreshContent(s)
 		m.refreshSearch(s, true)
 	case panelChanges:

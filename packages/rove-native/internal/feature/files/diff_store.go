@@ -50,10 +50,17 @@ type diffSaved struct {
 }
 
 func (m *Model) savedPath() string {
-	if m.app == nil || m.app.StateDir == "" {
+	if m.app == nil {
 		return ""
 	}
-	return filepath.Join(m.app.StateDir, "diff-review.json")
+	dir := m.app.StateDir
+	if dir == "" {
+		dir = m.dataDir
+	}
+	if dir == "" {
+		return ""
+	}
+	return filepath.Join(dir, "diff-review.json")
 }
 
 func (m *Model) restoreSaved() {

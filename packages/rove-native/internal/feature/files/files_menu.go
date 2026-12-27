@@ -122,20 +122,6 @@ func (m *Model) treeRowMenu(menu *ui.Menu, sess *session, r treeRow) {
 	menu.Item(i18n.Peek("files.menuTerminal")).OnClick(func() { m.runFileOp(sess, "file.openTerminal", rel, "") })
 }
 
-func rememberFile(sess *session, p string) {
-	if p == "" {
-		return
-	}
-	kept := make([]string, 0, len(sess.recent)+1)
-	kept = append(kept, p)
-	for _, other := range sess.recent {
-		if other != p && len(kept) < 20 {
-			kept = append(kept, other)
-		}
-	}
-	sess.recent = kept
-}
-
 // resolveMarkdownTarget turns a markdown link into a worktree-relative path
 // the Files panel can open; external links and paths outside the worktree
 // are left to the markdown view.

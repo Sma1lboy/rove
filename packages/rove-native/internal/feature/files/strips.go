@@ -117,7 +117,7 @@ func prActionButtons(app *state.App, m *Model, sess *session) {
 		app.Tasks.Get()
 		kinds := ""
 		if t, ok := m.currentTask(sess.id); ok {
-			for _, a := range prActionsFor(t) {
+			for _, a := range sess.prActions(t) {
 				kinds += a.kind + a.label + ","
 			}
 			if t.PR != nil {
@@ -130,7 +130,7 @@ func prActionButtons(app *state.App, m *Model, sess *session) {
 		if !ok {
 			return
 		}
-		for _, act := range prActionsFor(task) {
+		for _, act := range sess.prActions(task) {
 			act := act
 			if act.kind == "commit" || act.kind == "createPR" {
 				iconName := "git-commit"
