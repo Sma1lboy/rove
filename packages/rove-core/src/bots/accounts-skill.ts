@@ -107,5 +107,5 @@ owner has to press, and go on by yourself after it.
 - Shut down what the trial started (a machine, a sandbox, a deployment) and check that it is gone.
 - Tell the owner in three lines at most: which account it is and how you signed in, where the key is stored (the
   place, not the key), what works now. Then what is left for them, if anything.
-- Add one line to your memory with \`${cli} api memory-add\`: the service, the account, where its key is.
+- Keep it in your memory (\`${cli} api memory-add\`): the service, the account, where its key is.
 `
