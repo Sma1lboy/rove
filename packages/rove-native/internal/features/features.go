@@ -96,7 +96,11 @@ func New() *feature.Registry {
 	files.Register(r)
 	newsession.Register(r)
 	continuechat.Register(r, continuechat.Hooks{
-		Picker:      composer.NewPicker,
+		Picker: func(app *state.App) feature.EnginePicker {
+			return composer.NewPicker(app,
+				func(engine string) feature.EngineSet { return newsession.SavedSet(app, engine) },
+				func(set feature.EngineSet) { newsession.KeepSet(app, set) })
+		},
 		Files:       composer.FilesView,
 		Attach:      composer.AttachButton,
 		Drop:        composer.DropFiles,

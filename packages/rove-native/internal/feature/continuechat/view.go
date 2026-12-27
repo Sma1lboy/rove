@@ -68,7 +68,7 @@ func (p *page) view() {
 
 func (p *page) cycle() {
 	if f := p.current(); f != nil && f.kind() != state.ContinueRunAgain && !f.busy.Peek() {
-		p.picker.Cycle()
+		f.picker.Cycle()
 	}
 }
 
@@ -125,7 +125,7 @@ func (p *page) header(f *form) {
 	target := func() string {
 		switch f.kind() {
 		case state.ContinueHandoff:
-			if name := p.picker.Name(); name != "" {
+			if name := f.picker.Name(); name != "" {
 				return name
 			}
 			return i18n.T("composer.chooseEngine")
@@ -139,7 +139,7 @@ func (p *page) header(f *form) {
 			return base
 		}
 		t, _ := p.task(f.c.TaskID)
-		return t.Branch
+		return branchOf(t)
 	}
 	ui.Column().Style(s.Width(s.Fill), s.Gap(4)).Children(func() {
 		ui.Row().Style(s.Width(s.Fill), s.Gap(6), s.Align(s.Center), s.Wrap(true)).Children(func() {
@@ -210,7 +210,7 @@ func (p *page) problems(f *form) {
 		})
 	}, func() {})
 	p.errorLine("continue-error", f.err.Get)
-	p.errorLine("continue-engines-error", p.picker.Problem)
+	p.errorLine("continue-engines-error", f.picker.Problem)
 	ui.Show(p.offline, func() {
 		ui.Text(func() string { return i18n.T("continuechat.offline") }).Key("continue-offline").Style(
 			s.FontSize(kit.Type(app).Meta), s.TextColor(func() s.Color { return app.Palette.Get().Warning }),
@@ -334,7 +334,7 @@ func (p *page) actions(f *form) {
 		kit.Button(app, kit.ButtonProps{Key: "continue-cancel", Label: cancel, Height: 32, OnClick: p.cancel}).Tooltip(cancel)
 		if f.kind() != state.ContinueFork {
 			ui.Show(func() bool { return f.kind() == state.ContinueHandoff || f.brief.Get() != nil }, func() {
-				p.picker.Chip(f.busy.Get)
+				f.picker.Chip(f.busy.Get)
 			}, func() {})
 		}
 		label := func() string {
@@ -363,11 +363,11 @@ func (p *page) forkControls(f *form) {
 	task, _ = p.task(f.c.TaskID)
 	muted := func() s.Color { return app.Palette.Get().Muted }
 	ui.Row().Style(s.Width(s.Fill), s.Gap(12), s.Align(s.Center), s.Wrap(true)).Children(func() {
-		p.picker.Chip(f.busy.Get)
+		f.picker.Chip(f.busy.Get)
 		ui.Row().Style(s.Grow(1), s.MinWidth(220), s.Gap(8), s.Align(s.Center)).Children(func() {
 			ui.Text(func() string { return i18n.T("continuechat.forkBase") }).Style(s.FontSize(sz.Meta), s.SingleLine(true), s.TextColor(muted))
 			ui.TextInput(f.base).Key("continue-base").
-				Placeholder(func() string { return task.Branch }).
+				Placeholder(func() string { return branchOf(task) }).
 				Label(func() string { return i18n.T("continuechat.forkBase") }).
 				Style(
 					s.Grow(1), s.MinWidth(0), s.Height(32), s.Padding(0, 10), s.Radius(8), s.FontSize(sz.Body),

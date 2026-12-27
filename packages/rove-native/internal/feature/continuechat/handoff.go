@@ -5,31 +5,19 @@ import (
 	"strings"
 	"time"
 
-	"rove-native/internal/feature"
 	"rove-native/internal/state"
 )
 
 // load fetches what the form shows before anything is written.
 func (p *page) load(f *form) {
-	task, _ := p.task(f.c.TaskID)
 	f.seq++
 	f.err.Set("")
 	switch f.kind() {
-	case state.ContinueFork:
-		p.picker.Reset(feature.EngineSet{}, "", machineOf(task))
 	case state.ContinueRunAgain:
-		if b := f.brief.Peek(); b != nil {
-			p.picker.Reset(wantOf(b), "", machineOf(task))
-			return
-		}
-		p.picker.Reset(feature.EngineSet{}, "", machineOf(task))
 		f.loading.Set(true)
 		go p.loadBrief(f, f.seq)
 	case state.ContinueHandoff:
-		if f.avoid == "" && task.Engine != nil {
-			f.avoid = task.Engine.ID
-		}
-		p.picker.Reset(feature.EngineSet{}, f.avoid, "")
+		task, _ := p.task(f.c.TaskID)
 		f.status.Set("")
 		f.loading.Set(true)
 		engine := ""
@@ -88,9 +76,7 @@ func (p *page) loadHandoff(f *form, seq int, taskEngine, taskName string) {
 		f.source = strings.TrimPrefix(engine+" · "+name, " · ")
 		if protocol != f.avoid {
 			f.avoid = protocol
-			if p.current() == f {
-				p.picker.Reset(feature.EngineSet{}, protocol, "")
-			}
+			f.picker.Avoid(protocol)
 		}
 		switch {
 		case briefErr == nil && brief.Kind == "handoff" && brief.Prompt != "":
@@ -127,9 +113,7 @@ func (p *page) loadBrief(f *form, seq int) {
 		if strings.TrimSpace(brief.Prompt) == "" {
 			f.err.Set(peek("continuechat.runAgainNoPrompt"))
 		}
-		if p.current() == f {
-			task, _ := p.task(f.c.TaskID)
-			p.picker.Reset(wantOf(&brief), "", machineOf(task))
-		}
+		task, _ := p.task(f.c.TaskID)
+		f.picker.Reset(wantOf(&brief), "", machineOf(task))
 	})
 }

@@ -46,6 +46,7 @@ type form struct {
 	status          *ui.Signal[string] // handoff brief: "missing" or "failed"
 	err             *ui.Signal[string]
 
+	picker  feature.EnginePicker
 	replace bool
 	source  string // handoff: "engine · session"
 	avoid   string // handoff: the source tab's protocol
@@ -54,13 +55,12 @@ type form struct {
 }
 
 type page struct {
-	app    *state.App
-	reg    *feature.Registry
-	hooks  Hooks
-	picker feature.EnginePicker
-	ctx    *ui.Context
-	key    *ui.Signal[string]
-	forms  map[string]*form
+	app   *state.App
+	reg   *feature.Registry
+	hooks Hooks
+	ctx   *ui.Context
+	key   *ui.Signal[string]
+	forms map[string]*form
 }
 
 var pages sync.Map
@@ -79,12 +79,15 @@ func pageFor(app *state.App, reg *feature.Registry, hooks Hooks) *page {
 	if v, ok := pages.Load(app); ok {
 		return v.(*page)
 	}
-	p := &page{app: app, reg: reg, hooks: hooks, picker: hooks.Picker(app), key: ui.NewSignal(""), forms: map[string]*form{}}
+	p := &page{app: app, reg: reg, hooks: hooks, key: ui.NewSignal(""), forms: map[string]*form{}}
 	pages.Store(app, p)
 	app.Client.OnOpen(func() {
 		app.Post(func() {
-			if f := p.current(); f != nil && (f.status.Peek() == "failed" || f.kind() == state.ContinueRunAgain && f.brief.Peek() == nil) {
-				p.load(f)
+			if f := p.current(); f != nil {
+				f.picker.Refresh()
+				if f.unread() {
+					p.load(f)
+				}
 			}
 		})
 	})
@@ -116,21 +119,46 @@ func (p *page) show(c state.Continue) {
 		return
 	}
 	f := p.forms[key]
-	if f == nil {
+	fresh := f == nil
+	if fresh {
 		f = &form{
 			key: key, c: c,
 			prompt: ui.NewSignal(""), base: ui.NewSignal(""), attempts: ui.NewSignal(1),
 			files: ui.NewSignalFunc([]feature.Attachment(nil), slices.Equal),
 			brief: ui.NewSignal[*rerunBrief](nil), busy: ui.NewSignal(false), uncertain: ui.NewSignal(false),
 			loading: ui.NewSignal(false), status: ui.NewSignal(""), err: ui.NewSignal(""),
+			picker: p.hooks.Picker(p.app),
 		}
-		if t, ok := p.task(c.TaskID); ok && c.Kind == state.ContinueFork {
-			f.base.Set(t.Branch)
+		task, _ := p.task(c.TaskID)
+		machine := machineOf(task)
+		switch c.Kind {
+		case state.ContinueFork:
+			f.base.Set(branchOf(task))
+		case state.ContinueHandoff:
+			// The new tab runs beside the source, so no machine list and not its protocol.
+			machine = ""
+			if task.Engine != nil {
+				f.avoid = task.Engine.ID
+			}
 		}
+		f.picker.Reset(feature.EngineSet{}, f.avoid, machine)
 		p.forms[key] = f
 	}
 	p.key.Set(key)
-	p.load(f)
+	if !fresh {
+		f.picker.Refresh()
+	}
+	if fresh || f.unread() {
+		p.load(f)
+	}
+}
+
+// unread: what the form shows is still missing and nothing is fetching it.
+func (f *form) unread() bool {
+	if f.loading.Peek() {
+		return false
+	}
+	return f.status.Peek() == "failed" || f.kind() == state.ContinueRunAgain && f.brief.Peek() == nil
 }
 
 // handle lends the form to the composer's attachment code.
@@ -175,7 +203,7 @@ func (p *page) cancel() {
 	if f.busy.Peek() {
 		return
 	}
-	kept := f.typed()
+	kept := f.typed() || p.hooks.Pending(p.app, p.handle(f)) > 0
 	p.forget(f)
 	p.app.Page.Set("")
 	if kept {
@@ -193,7 +221,6 @@ func (p *page) forget(f *form) {
 	if p.forms[f.key] != f {
 		return
 	}
-	p.hooks.DropPending(p.app, p.handle(f))
 	delete(p.forms, f.key)
 	if p.key.Peek() == f.key {
 		p.key.Set("")
