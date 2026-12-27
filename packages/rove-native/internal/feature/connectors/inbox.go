@@ -1,8 +1,8 @@
 package connectors
 
 import (
-	"strconv"
 	"strings"
+	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -15,285 +15,92 @@ import (
 
 func inboxCard(app *state.App, m *model, flash bool, example func()) ui.Element {
 	v := m.Inbox.Peek()
-	return card(app, flash, func() {
-		cardHead(app, "inbox", i18n.T("connectors.inboxTitle"), i18n.T("connectors.inboxNote"))
-		if v.Loaded && v.Err == "" && len(v.Status.Tokens) == 0 {
-			example()
-		}
-		ui.Row().Style(s.Wrap(true), s.Gap(8), s.Align(s.Center)).Children(func() {
-			disabled := func() bool { return v.Busy }
-			kit.Button(app, kit.ButtonProps{Key: "inbox-new", Label: func() string { return i18n.T("connectors.inboxNew") }, Tone: kit.Primary, Disabled: disabled, OnClick: m.inboxNewOpen})
-			kit.Button(app, kit.ButtonProps{Key: "inbox-rotate", Label: func() string { return i18n.T("connectors.inboxRotate") }, Disabled: disabled, OnClick: func() {
-				m.updateInbox(func(in *inboxView) { in.Confirm = "rotate"; in.Error = "" })
-			}})
-			if v.Busy {
-				noteText(app, i18n.T("connectors.refreshing"))
-			}
-		})
-		if v.Err != "" {
-			ui.Column().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
-				errorLine(app, v.Err)
-				kit.Button(app, kit.ButtonProps{Key: "inbox-retry", Label: func() string { return i18n.T("connectors.retry") }, OnClick: m.loadInbox})
-			})
-		}
-		if !v.Loaded && v.Err == "" {
-			noteText(app, i18n.T("connectors.loading"))
-		}
-		if v.Notice != "" {
-			successLine(app, v.Notice)
-		}
-		if v.Loaded && v.Err == "" {
-			inboxStatusBody(app, m, v)
-		}
-		if v.Error != "" {
-			errorLine(app, v.Error)
-		}
-	})
-}
-
-func inboxSecretRow(app *state.App, m *model, labelKey, key, value string) {
-	sz := kit.Type(app)
-	ui.Row().Style(s.Width(s.Fill), s.Gap(10), s.Align(s.Start)).Children(func() {
-		ui.Text(i18n.T(labelKey)).Style(
-			s.Width(100), s.NoShrink(true), s.FontSize(sz.Meta), s.LineHeight(theme.BodyLineHeight),
-			s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
-		)
-		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(4)).Children(func() {
-			monoText(app, value)
-		})
-		copyButton(m, "inbox-copy:"+key, i18n.T("connectors.inboxCopy"), value)
-	})
-}
-
-func inboxSecretPanel(app *state.App, m *model, created *inboxCreated) {
-	ui.Column().Style(
-		s.Width(s.Fill), s.Padding(14), s.Gap(10), s.Radius(10),
-		s.Background(func() s.Color { return app.Palette.Get().Inset }),
-		s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Warning }),
-	).Children(func() {
-		bodyText(app, fill("connectors.inboxCreatedTitle", "name", created.Name))
-		warningLine(app, i18n.T("connectors.inboxCreatedNote"))
-		inboxSecretRow(app, m, "connectors.inboxAddress", "url", created.URL)
-		inboxSecretRow(app, m, "connectors.inboxKey", "recipient", created.Recipient)
-		inboxSecretRow(app, m, "connectors.inboxToken", "token", created.Token)
-		ui.Row().Style(s.Wrap(true), s.Gap(8), s.Align(s.Center)).Children(func() {
-			kit.Button(app, kit.ButtonProps{Key: "inbox-secret-done", Label: func() string { return i18n.T("connectors.inboxDone") }, OnClick: m.inboxSecretClose})
-		})
-	})
-}
-
-func inboxHookPanel(app *state.App, m *model, made *webhookMade) {
-	mode := "json"
-	if made.Webhook != nil && made.Webhook.Mode != "" {
-		mode = made.Webhook.Mode
-	}
-	noteKey := "connectors.hookMadeJson"
-	howKey := "connectors.hookHowJson"
-	if mode == "github" {
-		noteKey = "connectors.hookMadeGithub"
-		howKey = "connectors.hookHowGithub"
-	}
-	ui.Column().Style(
-		s.Width(s.Fill), s.Padding(14), s.Gap(10), s.Radius(10),
-		s.Background(func() s.Color { return app.Palette.Get().Inset }),
-		s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Warning }),
-	).Children(func() {
-		bodyText(app, fill("connectors.hookMadeTitle", "name", made.Name))
-		warningLine(app, i18n.T(noteKey))
-		inboxSecretRow(app, m, "connectors.hookUrl", "hook-url", made.WebhookURL)
-		if made.WebhookSecret != "" {
-			inboxSecretRow(app, m, "connectors.hookSecret", "hook-secret", made.WebhookSecret)
-		}
-		noteText(app, i18n.T(howKey))
-		noteText(app, i18n.T("connectors.hookLimits"))
-		kit.Button(app, kit.ButtonProps{Key: "inbox-hook-secret-done", Label: func() string { return i18n.T("connectors.inboxDone") }, OnClick: m.inboxHookMadeClose})
-	})
-}
-
-func inboxStatusBody(app *state.App, m *model, v inboxView) {
 	status := v.Status
-	if v.Confirm == "rotate" {
-		confirmBlock(app, "inbox-rotate-confirm", i18n.T("connectors.inboxRotateBody"),
-			i18n.T("connectors.inboxRotate"), v.Busy, m.inboxRotate,
-			func() { m.updateInbox(func(in *inboxView) { in.Confirm = "" }) })
-	}
-	if status.Address != nil {
-		ui.Column().Style(
-			s.Width(s.Fill), s.Padding(12, 14), s.Gap(6), s.Radius(10),
-			s.Background(func() s.Color { return app.Palette.Get().Surface }),
-			s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
-		).Children(func() {
-			keyValue(app, i18n.T("connectors.inboxAddress"), status.Address.URL, false)
-			keyValue(app, i18n.T("connectors.inboxKey"), status.Address.Recipient, false)
-			ui.Row().Style(s.Gap(8)).Children(func() {
-				copyButton(m, "inbox-copy-address", i18n.T("connectors.copyAddress"), status.Address.URL)
-				copyButton(m, "inbox-copy-key", i18n.T("connectors.copyKey"), status.Address.Recipient)
+	return ui.Column().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
+		ui.Column().Style(cardStyle(app, flash), s.Gap(8)).Children(func() {
+			cardHead(app, "inbox", i18n.T("connectors.inboxTitle"), i18n.T("connectors.inboxNote"))
+			if len(status.Tokens) == 0 {
+				example()
+			}
+			ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Gap(12), s.Align(s.Center)).Children(func() {
+				kit.Button(app, kit.ButtonProps{Key: "inbox-new", Label: func() string { return i18n.T("connectors.inboxNew") }, Tone: kit.Primary, OnClick: m.inboxNewOpen})
 			})
-		})
-	} else {
-		noteText(app, i18n.T("connectors.inboxNone"))
-	}
-	for i, token := range status.Tokens {
-		if i > 0 {
-			divider(app)
-		}
-		inboxTokenBlock(app, m, v, token)
-	}
-}
-
-func inboxTokenBlock(app *state.App, m *model, v inboxView, token inboxToken) {
-	sz := kit.Type(app)
-	name := token.Name
-	if name == "" {
-		name = token.ID
-	}
-	ui.Column().Style(s.Width(s.Fill), s.Padding(10, 0), s.Gap(8)).Children(func() {
-		ui.Row().Style(s.Wrap(true), s.Gap(8), s.Align(s.Center)).Children(func() {
-			ui.Text(name).Style(
-				s.FontSize(sz.Body), s.FontWeight(s.Medium), s.SingleLine(true),
-				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
-			)
-			if target := tokenTarget(token); target != "" {
-				statePill(app, target, "muted")
-			}
-			if token.Pending || token.NoToken {
-				statePill(app, i18n.T("connectors.inboxPending"), "warning")
-			}
-			linkButton(app, "inbox-edit:"+token.ID, func() string { return i18n.T("connectors.edit") },
-				func() bool { return v.Busy }, func() { m.inboxEditOpen(token) })
-			kit.MoreMenu(app, "inbox-more:"+token.ID, func() string {
-				return fill("connectors.moreFor", "name", name)
-			}, func() []kit.MenuAction {
-				cur, ok := m.inboxToken(token.ID)
-				if !ok {
-					return nil
-				}
-				busy := m.Inbox.Peek().Busy
-				actions := make([]kit.MenuAction, 0, 2)
-				if !cur.Agent && cur.RoutineID == nil {
-					actions = append(actions, kit.MenuAction{Label: i18n.T("connectors.inboxChange"), Disabled: busy, Run: func() {
-						m.inboxBindOpen(cur)
-					}})
-				}
-				actions = append(actions, kit.MenuAction{Label: i18n.T("connectors.inboxRevoke"), Danger: true, Disabled: busy, Run: func() {
-					m.updateInbox(func(in *inboxView) { in.Confirm = "revoke:" + cur.ID; in.Error = "" })
-				}})
-				return actions
-			})
-		})
-		noteText(app, inboxLimitsText(token))
-		noteText(app, inboxLastUsedText(token))
-		if len(token.Recent) > 0 {
-			recentList := token.Recent
-			if len(recentList) > 5 {
-				recentList = recentList[:5]
-			}
-			ui.Column().Style(s.Width(s.Fill), s.Gap(2)).Children(func() {
-				for _, recent := range recentList {
-					tone := "success"
-					if !recent.Accepted {
-						tone = "error"
-					}
-					ui.Row().Style(s.Gap(8), s.Wrap(true), s.Align(s.Center)).Children(func() {
-						subtleText(app, shortWhen(recent.At))
-						ui.Text(recentLabel(recent)).Style(
-							s.FontSize(sz.Meta), s.LineHeight(theme.BodyLineHeight), s.Wrap(true),
-							s.TextColor(func() s.Color {
-								p := app.Palette.Get()
-								if tone == "error" {
-									return p.Error
-								}
-								return p.Success
-							}),
-						)
+			switch {
+			case v.Loaded && status.Address != nil:
+				inboxFacts(app, func() {
+					inboxFact(app, i18n.T("connectors.inboxAddress"), func() {
+						inboxSelectable(app, status.Address.URL)
 					})
-				}
-			})
-		}
-		if token.TaskID != nil && *token.TaskID != "" {
-			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
-				noteText(app, i18n.T("connectors.inboxAgent"))
-				taskID := *token.TaskID
-				linkButton(app, "inbox-open:"+token.ID, func() string { return i18n.T("connectors.chatOpen") }, nil, func() {
-					app.Select(taskID)
+					inboxFact(app, i18n.T("connectors.inboxKey"), func() {
+						inboxSelectable(app, status.Address.Recipient)
+						inboxLink(app, "inbox-rotate", i18n.T("connectors.inboxRotate"), v.Busy, func() {
+							m.updateInbox(func(in *inboxView) { in.Confirm = "rotate" })
+						})
+					})
 				})
-			})
-		} else if token.RoutineID == nil {
-			subtleText(app, i18n.T("connectors.inboxNoSession"))
-		}
-		busy := v.Busy
-		ui.Row().Style(s.Wrap(true), s.Gap(8), s.Align(s.Center)).Children(func() {
-			disabled := func() bool { return busy }
-			issueLabel := i18n.T("connectors.inboxReissue")
-			if token.Pending || token.NoToken {
-				issueLabel = i18n.T("connectors.inboxIssue")
+			case v.Loaded:
+				kit.Note(app, i18n.T("connectors.inboxNone"))
+			case v.Err != "":
+				ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Gap(12), s.Padding(12, 0), s.Align(s.Center)).Children(func() {
+					kit.ErrorLine(app, fill("connectors.inboxLoadFailed", "error", v.Err))
+					kit.Button(app, kit.ButtonProps{Key: "inbox-retry", Label: func() string { return i18n.T("connectors.retry") }, OnClick: m.inboxRetry})
+				})
+			default:
+				inboxSkeleton(app)
 			}
-			linkButton(app, "inbox-issue:"+token.ID, func() string { return issueLabel }, disabled, func() {
-				if token.Pending || token.NoToken {
-					m.inboxIssue(token.ID)
-					return
-				}
-				m.updateInbox(func(in *inboxView) { in.Confirm = "issue:" + token.ID; in.Error = "" })
-			})
+			if v.Confirm == "rotate" {
+				confirmBlock(app, "inbox-rotate-confirm", i18n.T("connectors.inboxRotateBody"),
+					i18n.T("connectors.inboxRotate"), v.Busy, m.inboxRotate, m.inboxCancelConfirm)
+			}
 		})
-		if v.Confirm == "issue:"+token.ID {
-			confirmBlock(app, "inbox-issue-confirm:"+token.ID, i18n.T("connectors.inboxReissueBody"),
-				i18n.T("connectors.inboxReissue"), busy, func() { m.inboxIssue(token.ID) },
-				func() { m.updateInbox(func(in *inboxView) { in.Confirm = "" }) })
+		for _, token := range status.Tokens {
+			inboxTokenCard(app, m, v, token)
 		}
-		if v.Confirm == "revoke:"+token.ID {
-			confirmBlock(app, "inbox-revoke-confirm:"+token.ID, fill("connectors.inboxRevokeBody", "name", name),
-				i18n.T("connectors.inboxRevoke"), busy, func() { m.inboxRevoke(token.ID) },
-				func() { m.updateInbox(func(in *inboxView) { in.Confirm = "" }) })
-		}
-		inboxWebhookBlock(app, m, v, token)
-		subtleText(app, token.ID)
 	})
 }
 
-func inboxWebhookBlock(app *state.App, m *model, v inboxView, token inboxToken) {
-	sz := kit.Type(app)
-	busy := v.Busy
-	ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
-		if token.Webhook != nil {
-			mode := token.Webhook.Mode
-			ui.Row().Style(s.Wrap(true), s.Gap(8), s.Align(s.Center)).Children(func() {
-				ui.Text(i18n.T("connectors.hookTitle")).Style(
-					s.FontSize(sz.Meta), s.NoShrink(true),
-					s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+func inboxSkeleton(app *state.App) {
+	ui.Column().Style(s.Width(s.Fill)).Label(i18n.T("connectors.loading")).Children(func() {
+		for _, width := range []float32{60, 40} {
+			ui.Row().Style(s.Width(s.Fill), s.Height(28), s.Align(s.Center)).Children(func() {
+				ui.Box().Style(
+					s.Width(s.Percent(width)), s.Height(12), s.Radius(6),
+					s.Background(func() s.Color { return app.Palette.Get().Inset }),
 				)
-				statePill(app, i18n.T("connectors.hookState."+mode), "success")
-				disabled := func() bool { return busy }
-				linkButton(app, "inbox-hook-rotate:"+token.ID, func() string { return i18n.T("connectors.hookRotate") }, disabled, func() {
-					m.updateInbox(func(in *inboxView) { in.Confirm = "hook-rotate:" + token.ID; in.Error = "" })
-				})
-				linkButton(app, "inbox-hook-off:"+token.ID, func() string { return i18n.T("connectors.hookOff") }, disabled, func() {
-					m.updateInbox(func(in *inboxView) { in.Confirm = "hook-off:" + token.ID; in.Error = "" })
-				})
 			})
-			if v.Confirm == "hook-rotate:"+token.ID {
-				confirmBlock(app, "inbox-hook-rotate-confirm:"+token.ID, i18n.T("connectors.hookRotateBody"),
-					i18n.T("connectors.hookRotate"), busy, func() { m.inboxHook(token.ID, "rotate", "") },
-					func() { m.updateInbox(func(in *inboxView) { in.Confirm = "" }) })
-			}
-			if v.Confirm == "hook-off:"+token.ID {
-				confirmBlock(app, "inbox-hook-off-confirm:"+token.ID, i18n.T("connectors.hookOffBody"),
-					i18n.T("connectors.hookOff"), busy, func() { m.inboxHook(token.ID, "off", "") },
-					func() { m.updateInbox(func(in *inboxView) { in.Confirm = "" }) })
-			}
-			return
 		}
-		ui.Row().Style(s.Wrap(true), s.Gap(8), s.Align(s.Center)).Children(func() {
-			ui.Text(i18n.T("connectors.hookTitle")).Style(
-				s.FontSize(sz.Meta), s.NoShrink(true),
-				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
-			)
-			statePill(app, i18n.T("connectors.hookState.off"), "muted")
-			kit.Button(app, kit.ButtonProps{Key: "inbox-hook-on:" + token.ID, Label: func() string { return i18n.T("connectors.hookOn") }, Tone: kit.Primary, Disabled: func() bool { return busy }, OnClick: func() {
-				m.inboxHookOpen(token)
-			}})
-		})
 	})
+}
+
+func inboxFacts(app *state.App, children func()) {
+	ui.Box().Style(
+		s.Width(s.Fill), s.Columns(s.Tracks(s.FitContent(), s.Fr(1))), s.GapX(20), s.GapY(8), s.Align(s.Start),
+	).Children(children)
+}
+
+func inboxFact(app *state.App, term string, value func()) {
+	sz := kit.Type(app)
+	ui.Text(term).Style(
+		s.FontSize(sz.Meta), s.LineHeight(1.5),
+		s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+	)
+	ui.Row().Style(s.MinWidth(0), s.Wrap(true), s.GapX(8), s.GapY(4), s.Align(s.Center)).Children(value)
+}
+
+func inboxText(app *state.App, text string, color func(theme.Palette) s.Color) ui.Element {
+	sz := kit.Type(app)
+	return ui.Text(text).Style(
+		s.FontSize(sz.Meta), s.LineHeight(1.5), s.Wrap(true), s.MinWidth(0), s.Shrink(1),
+		s.TextColor(func() s.Color { return color(app.Palette.Get()) }),
+	)
+}
+
+func inboxSelectable(app *state.App, value string) {
+	inboxText(app, value, kit.Ink).Style(s.Font(theme.MonoFont)).Selectable()
+}
+
+func inboxLink(app *state.App, key, label string, busy bool, onClick func()) {
+	kit.LinkOff(app, key, kit.Fixed(label), func() bool { return busy }, onClick).Style(s.Padding(0))
 }
 
 func tokenTarget(token inboxToken) string {
@@ -308,37 +115,15 @@ func tokenTarget(token inboxToken) string {
 		return fill("connectors.inboxToBot", "name", name)
 	}
 	if token.RoutineID != nil {
-		if token.RoutineName == nil || *token.RoutineName == "" {
+		if token.RoutineName == nil {
 			return i18n.T("connectors.inboxMissingRoutine")
 		}
-		return fill("connectors.inboxStartsRoutine", "name", *token.RoutineName)
+		return *token.RoutineName
 	}
 	if token.Agent {
 		return i18n.T("connectors.inboxStartsAgent")
 	}
 	return i18n.T("connectors.inboxKeeps")
-}
-
-func inboxLimitsText(token inboxToken) string {
-	parts := []string{
-		fill("connectors.inboxRateValue", "rate", rateText(token.Rate), "burst", strconv.Itoa(token.Burst)),
-	}
-	if token.Daily != nil {
-		parts = append(parts, fill("connectors.inboxDaily", "daily", strconv.Itoa(*token.Daily)))
-	}
-	if token.ExpiresAt != nil && *token.ExpiresAt != "" {
-		parts = append(parts, fill("connectors.inboxExpires", "date", dateOnly(*token.ExpiresAt)))
-	}
-	return strings.Join(parts, " · ")
-}
-
-func inboxLastUsedText(token inboxToken) string {
-	used := i18n.T("connectors.inboxNever")
-	if token.LastUsedAt != nil && *token.LastUsedAt != "" {
-		used = shortWhen(*token.LastUsedAt)
-	}
-	return i18n.T("connectors.inboxLastUsed") + ": " + used + " · " + i18n.T("connectors.inboxDay") + ": " +
-		fill("connectors.inboxDayValue", "accepted", strconv.Itoa(token.Last24h.Accepted), "rejected", strconv.Itoa(token.Last24h.Rejected))
 }
 
 func recentLabel(d inboxRecent) string {
@@ -354,9 +139,20 @@ func recentLabel(d inboxRecent) string {
 	return i18n.T("connectors.inboxAccepted")
 }
 
-func dateOnly(raw string) string {
-	if len(raw) >= 10 {
-		return raw[:10]
-	}
-	return raw
+func inboxWhen(raw string, weekday bool) string {
+	return localWhen(raw, func(t time.Time) string {
+		english := i18n.Current() == "en"
+		date := dayText(t)
+		clock := t.Format("15:04")
+		if english {
+			if weekday {
+				date = t.Format("Mon") + ", " + date
+			}
+			return date + ", " + clock
+		}
+		if weekday {
+			date += "周" + string([]rune("日一二三四五六")[t.Weekday()])
+		}
+		return strings.Join([]string{date, clock}, " ")
+	})
 }

@@ -294,3 +294,55 @@ func Muted(p theme.Palette) s.Color { return p.Muted }
 
 // Fixed is a label that never changes.
 func Fixed(text string) func() string { return func() string { return text } }
+
+// LinkOff is a Link that can be disabled.
+func LinkOff(app *state.App, key string, label func() string, disabled func() bool, onClick func()) ui.Element {
+	off := func() bool { return disabled != nil && disabled() }
+	el := Link(app, key, label, func() {
+		if !off() {
+			onClick()
+		}
+	})
+	if disabled != nil {
+		el.Disabled(disabled).Style(s.Opacity(func() float32 {
+			if off() {
+				return 0.45
+			}
+			return 1
+		}))
+	}
+	return el
+}
+
+// CodeButton is a large monospace code that copies on click; dashed outlines it.
+func CodeButton(app *state.App, key string, title func() string, code string, dashed bool, onClick func()) ui.Element {
+	sz := Type(app)
+	hovered := ui.NewSignal(false)
+	el := ui.Box().Style(
+		s.Padding(2, 8), s.Radius(8), s.NoShrink(true), s.Cursor(s.CursorPointer),
+		s.Background(func() s.Color {
+			if hovered.Get() {
+				return app.Palette.Get().Hover
+			}
+			return s.Transparent
+		}),
+	).Key(key).Role(ui.RoleButton).Label(title).Tooltip(title).Focusable().OnHover(hovered.Set).OnClick(onClick).
+		OnKey(func(ev ui.KeyEvent) bool {
+			if ev.Mods != 0 || ev.Key != ui.KeyEnter && ev.Key != ui.KeySpace {
+				return false
+			}
+			onClick()
+			return true
+		})
+	if dashed {
+		el.Style(s.Padding(2, 12), s.BorderWidth(1), s.BorderStyle(s.Dashed), s.BorderColor(func() s.Color { return app.Palette.Get().Line }))
+	}
+	el.Children(func() {
+		ui.Text(code).Style(
+			s.Font(theme.MonoFont), s.FontSize(sz.Display), s.FontWeight(s.Semibold),
+			s.LetterSpacing(func() float32 { return sz.Display() * 0.1 }),
+			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+		)
+	})
+	return el
+}

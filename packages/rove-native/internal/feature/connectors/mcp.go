@@ -11,29 +11,21 @@ import (
 	"rove-native/internal/state"
 )
 
-func mcpBadge(status mcpStatus) (string, string) {
+func mcpBadge(status mcpStatus) string {
 	if status.Running {
-		return i18n.T("connectors.mcpListening"), "success"
+		return i18n.T("connectors.mcpListening")
 	}
 	if status.Enabled {
-		return i18n.T("connectors.mcpStopped"), "warning"
+		return i18n.T("connectors.mcpStopped")
 	}
-	return i18n.T("connectors.mcpOff"), "muted"
+	return i18n.T("connectors.mcpOff")
 }
 
 func mcpEndpoint(status mcpStatus) string {
-	if status.EndpointURL != nil && *status.EndpointURL != "" {
+	if status.EndpointURL != nil {
 		return *status.EndpointURL
 	}
-	host := status.Host
-	if host == "" {
-		host = "127.0.0.1"
-	}
-	port := status.ConfiguredPort
-	if status.Port != nil {
-		port = *status.Port
-	}
-	return "http://" + host + ":" + strconv.Itoa(port) + "/mcp"
+	return "http://" + status.Host + ":" + strconv.Itoa(status.ConfiguredPort) + "/mcp"
 }
 
 func stdioCommand(status mcpStatus) string {
@@ -45,114 +37,85 @@ func stdioCommand(status mcpStatus) string {
 
 func mcpCard(app *state.App, m *model, flash bool, example func()) ui.Element {
 	v := m.MCP.Peek()
+	badge := ""
+	if v.Have {
+		badge = mcpBadge(v.Status)
+	}
 	return card(app, flash, func() {
-		cardHead(app, "plug-connected", i18n.T("connectors.mcpTitle"), i18n.T("connectors.mcpNote"), func() {
+		cardHeadBadge(app, "plug-connected", i18n.T("connectors.mcpTitle"), badge, i18n.T("connectors.mcpNote"), func() {
 			ui.Switch(m.MCPEnabled, "").Key("mcp-toggle").
 				Label(func() string { return i18n.T("connectors.mcpToggle") }).
-				Disabled(func() bool { return !m.MCP.Peek().Loaded || m.MCP.Peek().Busy })
+				Disabled(func() bool { return !m.MCP.Peek().Have || m.MCP.Peek().Busy })
 		})
 		if !v.Status.Enabled {
 			example()
 		}
-		if v.Err != "" {
-			ui.Column().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
-				errorLine(app, v.Err)
-				kit.Button(app, kit.ButtonProps{Key: "mcp-retry", Label: func() string { return i18n.T("connectors.retry") }, OnClick: m.loadMCP})
+		if !v.Have {
+			pending(app, v.Err, "mcp-retry", m.loadMCP)
+			return
+		}
+		mcpFacts(app, m, v)
+		if last := v.Status.LastError; last != nil && *last != "" {
+			kit.ErrorLine(app, *last)
+		}
+		if v.ConfirmRotate {
+			confirmBlock(app, "mcp-rotate-confirm", i18n.T("connectors.mcpRotateBody"),
+				i18n.T("connectors.mcpRotate"), v.Busy, m.mcpRotateToken,
+				func() { m.updateMCP(func(s *mcpView) { s.ConfirmRotate = false }) })
+		}
+	})
+}
+
+func mcpFacts(app *state.App, m *model, v mcpView) {
+	status := v.Status
+	busy := func() bool { return v.Busy }
+	code := func(text string) {
+		kit.Code(app, text).Selectable().Style(s.MinWidth(0), s.Shrink(1))
+	}
+	link := func(key, label string, onClick func()) {
+		kit.LinkOff(app, key, func() string { return i18n.T(label) }, busy, onClick)
+	}
+	kit.Facts(func() {
+		kit.Fact(app, i18n.T("connectors.mcpMode"), func() {
+			sel := ui.SelectNamed(m.MCPMode, []string{"full", "standard", "readonly"}, func(value string) string {
+				switch value {
+				case "full":
+					return i18n.T("connectors.mcpModeFull")
+				case "readonly":
+					return i18n.T("connectors.mcpModeReadonly")
+				}
+				return i18n.T("connectors.mcpModeStandard")
 			})
-		}
-		if !v.Loaded && v.Err == "" {
-			noteText(app, i18n.T("connectors.loading"))
-		}
-		if v.Loaded && v.Err == "" {
-			status := v.Status
-			badge, tone := mcpBadge(status)
-			ui.Row().Style(s.Wrap(true), s.Gap(8), s.Align(s.Center)).Children(func() {
-				statePill(app, badge, tone)
-				if v.Busy {
-					noteText(app, i18n.T("connectors.refreshing"))
+			sel.Key("mcp-mode").Label(func() string { return i18n.T("connectors.mcpMode") }).Style(kit.Select(app))
+			sel.Disabled(busy)
+		})
+		cmd := stdioCommand(status)
+		kit.Fact(app, i18n.T("connectors.mcpStdio"), func() {
+			code(cmd)
+			copyButton(m, "mcp-copy-stdio", i18n.T("connectors.copy"), cmd)
+		})
+		if status.Enabled {
+			kit.Fact(app, i18n.T("connectors.mcpEndpoint"), func() {
+				code(mcpEndpoint(status))
+				if url := status.EndpointURL; url != nil && *url != "" {
+					copyButton(m, "mcp-copy-endpoint", i18n.T("connectors.copy"), *url)
 				}
 			})
-			disabled := func() bool { return v.Busy }
-			ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
-				ui.Text(i18n.T("connectors.mcpMode")).Style(
-					s.FontSize(kit.Type(app).Meta), s.FontWeight(s.Medium),
-					s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
-				)
-				sel := ui.SelectNamed(m.MCPMode, func() []string {
-					return []string{"full", "standard", "readonly"}
-				}, func(value string) string {
-					switch value {
-					case "full":
-						return i18n.T("connectors.mcpModeFull")
-					case "readonly":
-						return i18n.T("connectors.mcpModeReadonly")
-					}
-					return i18n.T("connectors.mcpModeStandard")
-				})
-				sel.Key("mcp-mode").Label(func() string { return i18n.T("connectors.mcpMode") }).Style(kit.Select(app))
-				sel.Disabled(disabled)
-			})
-			if status.Enabled {
-				endpoint := mcpEndpoint(status)
-				ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Gap(8), s.Align(s.Center)).Children(func() {
-					ui.Text(i18n.T("connectors.mcpEndpoint")).Style(
-						s.Width(132), s.NoShrink(true), s.FontSize(kit.Type(app).Meta),
-						s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
-					)
-					monoText(app, endpoint)
-					copyButton(m, "mcp-copy-endpoint", i18n.T("connectors.copy"), endpoint)
-				})
-				token := v.Token
-				shown := i18n.T("connectors.mcpTokenHidden")
-				if token != "" {
-					shown = token
+			kit.Fact(app, i18n.T("connectors.mcpToken"), func() {
+				if v.Token != "" {
+					code(v.Token)
+					link("mcp-hide-token", "connectors.mcpHideToken", m.mcpHideToken)
+				} else {
+					code(i18n.T("connectors.mcpTokenHidden"))
+					link("mcp-show-token", "connectors.mcpShowToken", m.mcpFetchToken)
 				}
-				ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Gap(8), s.Align(s.Center)).Children(func() {
-					ui.Text(i18n.T("connectors.mcpToken")).Style(
-						s.Width(132), s.NoShrink(true), s.FontSize(kit.Type(app).Meta),
-						s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
-					)
-					monoText(app, shown)
-					if token != "" {
-						kit.Button(app, kit.ButtonProps{Key: "mcp-hide-token", Label: func() string { return i18n.T("connectors.mcpHideToken") }, Disabled: disabled, OnClick: m.mcpHideToken})
-					} else {
-						kit.Button(app, kit.ButtonProps{Key: "mcp-show-token", Label: func() string { return i18n.T("connectors.mcpShowToken") }, Disabled: disabled, OnClick: m.mcpFetchToken})
-					}
-					kit.Button(app, kit.ButtonProps{Key: "mcp-rotate", Label: func() string { return i18n.T("connectors.mcpRotate") }, Tone: kit.DangerQuiet, Disabled: disabled, OnClick: func() {
-						m.updateMCP(func(s *mcpView) { s.ConfirmRotate = true; s.Error = "" })
-					}})
+				link("mcp-rotate", "connectors.mcpRotate", func() {
+					m.updateMCP(func(s *mcpView) { s.ConfirmRotate = true })
 				})
-				if v.ConfirmRotate {
-					confirmBlock(app, "mcp-rotate-confirm", i18n.T("connectors.mcpRotateBody"),
-						i18n.T("connectors.mcpRotate"), v.Busy, m.mcpRotateToken,
-						func() { m.updateMCP(func(s *mcpView) { s.ConfirmRotate = false }) })
-				}
-			}
-			cmd := stdioCommand(status)
-			ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Gap(8), s.Align(s.Center)).Children(func() {
-				ui.Text(i18n.T("connectors.mcpStdio")).Style(
-					s.Width(132), s.NoShrink(true), s.FontSize(kit.Type(app).Meta),
-					s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
-				)
-				monoText(app, cmd)
-				copyButton(m, "mcp-copy-stdio", i18n.T("connectors.copy"), cmd)
 			})
-			ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Gap(8), s.Align(s.Center)).Children(func() {
-				ui.Text(i18n.T("connectors.mcpSnippet")).Style(
-					s.Width(132), s.NoShrink(true), s.FontSize(kit.Type(app).Meta),
-					s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
-				)
-				kit.Button(app, kit.ButtonProps{Key: "mcp-copy-config", Label: func() string { return i18n.T("connectors.mcpCopyConfig") }, Disabled: disabled, OnClick: m.mcpCopyConfig})
-			})
-			if status.LastError != nil && *status.LastError != "" {
-				errorLine(app, *status.LastError)
-			}
 		}
-		if v.Notice != "" {
-			successLine(app, v.Notice)
-		}
-		if v.Error != "" {
-			errorLine(app, v.Error)
-		}
+		kit.Fact(app, i18n.T("connectors.mcpSnippet"), func() {
+			kit.Button(app, kit.ButtonProps{Key: "mcp-copy-config", Label: func() string { return i18n.T("connectors.mcpCopyConfig") }, Disabled: busy, OnClick: m.mcpCopyConfig})
+		})
 	})
 }
