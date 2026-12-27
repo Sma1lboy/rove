@@ -167,6 +167,26 @@ export const LATE: readonly Scene[] = [
     await page.waitForTimeout(300)
     check("and the same text is still selected", was.includes("value5") && (await selected()) === was, { was, now: await selected() })
   }],
+  ["late code: an agent writes another file while lines are being selected", async ({ browser, at, check }, file) => {
+    const { page, release, coloured, press, drag, selected } = await uncoloured(browser, at, file, "late-other.ts")
+    const plain = await coloured()
+    release()
+    await until(async () => (await coloured()) > plain)
+    let reads = 0
+    page.on("websocket", (socket) => socket.on("framesent", ({ payload }) => void (String(payload).includes('"diff.file"') && reads++)))
+    await page.reload()
+    await until(async () => (await coloured()) > plain)
+    await page.waitForTimeout(5_000)
+    await press()
+    await drag()
+    const was = await selected()
+    const before = reads
+    await file("late-another.txt", "an agent wrote this")
+    check("the open file is read again", await until(() => reads > before), reads)
+    await page.waitForTimeout(1_500)
+    check("and what is being selected stays selected", was.includes("value5") && (await selected()) === was, { was, now: await selected() })
+    await page.mouse.up()
+  }],
   ["late code: the mouse goes down just before the colours are drawn", async ({ browser, at, check }, file) => {
     const { page, release, coloured, words } = await uncoloured(browser, at, file, "late-press.ts")
     const [plain, was] = [await coloured(), await words()]

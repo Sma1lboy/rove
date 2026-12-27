@@ -58,6 +58,22 @@ export function load(data: unknown, path: string, foreignBase: boolean): Loaded 
   return out
 }
 
+const sameRow = (a: DiffRow, b: DiffRow | undefined): boolean =>
+  b !== undefined &&
+  a.kind === b.kind &&
+  a.text === b.text &&
+  a.oldNo === b.oldNo &&
+  a.newNo === b.newNo &&
+  a.path === b.path &&
+  a.foreignOld === b.foreignOld &&
+  a.stub === b.stub
+
+export function keepSame(was: Loaded | null, now: Loaded): Loaded {
+  if (was?.kind !== "rows" || now.kind !== "rows" || was.diff !== now.diff) return now
+  const same = was.rows.length === now.rows.length && was.rows.every((row, i) => sameRow(row, now.rows[i]))
+  return same ? was : now
+}
+
 export function bridgeError(err: unknown): Error {
   return err instanceof BridgeRequestError && err.code === "UNKNOWN_OP"
     ? new Error(t("review.notSupported"))
