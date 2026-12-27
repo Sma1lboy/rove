@@ -169,7 +169,14 @@ func taskRow(r *rail, it Item, engines *ui.Signal[engineIcons], faces *ui.Signal
 				case isConversationRow(t):
 					botAvatarSmall(app, facesMap, t)
 				default:
-					engineBadge(app, iconsMap, t.Engine, t.Engine == nil || t.Engine.ID == "")
+					noAgent := t.Engine == nil || t.Engine.ID == ""
+					switch mark := app.Prefs.Get().StatusMark; {
+					case mark == "dots":
+					case mark == "engine" && !noAgent:
+						statusEngineMark(app, iconsMap, t.Engine, LookOf(t))
+					default:
+						engineBadge(app, iconsMap, t.Engine, noAgent)
+					}
 				}
 			})
 			isBot := func() bool {
@@ -229,7 +236,13 @@ func taskRow(r *rail, it Item, engines *ui.Signal[engineIcons], faces *ui.Signal
 						).Label(func() string { return i18n.T("sessions.unread") })
 					}, func() {})
 				}, func() {
-					statusdots.View(app, ctx, lookPeek, sincePeek, 11, 3, 1)
+					ui.Show(func() bool {
+						t, ok := find()
+						// In engine style the icon carries the state.
+						return app.Prefs.Get().StatusMark != "engine" || !ok || t.Engine == nil || t.Engine.ID == ""
+					}, func() {
+						statusdots.View(app, ctx, lookPeek, sincePeek, 11, 3, 1)
+					}, func() {})
 				})
 			})
 		})
@@ -237,7 +250,8 @@ func taskRow(r *rail, it Item, engines *ui.Signal[engineIcons], faces *ui.Signal
 }
 
 func rowTitle(app *state.App, ctx *ui.Context, sz theme.TypeScale, name func() string, namePeek func() string, running func() bool, runningPeek func() bool, grow bool, title *ui.Reader[bool], paintedCut *bool) {
-	ui.Show(running, func() {
+	shimmers := func() bool { return running() && app.Prefs.Get().RunningTitle != "still" }
+	ui.Show(shimmers, func() {
 		shimmer := ui.Box().Style(
 			s.Height(20),
 			s.TextColor(func() s.Color {

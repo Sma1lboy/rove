@@ -43,6 +43,20 @@ func LookOf(t bridge.TaskRow) Look {
 	return LookIdle
 }
 
+// sized applies the sidebar row height setting: bot rows stand 14 taller and
+// split panes 4 shorter, as rove-web's --rail-row does.
+func sized(rows []Item, height float32) []Item {
+	for i := range rows {
+		switch rows[i].Kind {
+		case KindTask:
+			rows[i].Height += int(height) - 32
+		case KindPane:
+			rows[i].Height = int(height) - 4
+		}
+	}
+	return rows
+}
+
 func View(app *state.App, reg *feature.Registry) {
 	ctx := ui.Current()
 	collapsed := ui.NewSignalFunc(decodeCollapsed(loadRailFile()), maps.Equal)
@@ -97,10 +111,11 @@ func View(app *state.App, reg *feature.Registry) {
 			find = newFinder(r.query.Get(), app.Payload.Get())
 		}
 		rows := buildFold(tasks, nil, collapsed.Get(), sortSig.Get(), groupSig.Get(), peekFolded, openID, find)
+		height := app.Prefs.Get().RailRowHeight
 		if find != nil {
-			return rows
+			return sized(rows, height)
 		}
-		return r.pinned(withSplitPanes(rows, app, reg))
+		return sized(r.pinned(withSplitPanes(rows, app, reg)), height)
 	}
 	items = func() []Item { return r.preview(base()) }
 	r.items, r.base = items, base

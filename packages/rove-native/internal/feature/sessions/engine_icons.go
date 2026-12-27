@@ -15,6 +15,8 @@ import (
 	"rove-native/internal/icons"
 	"rove-native/internal/kit"
 	"rove-native/internal/state"
+	"rove-native/internal/statusdots"
+	"rove-native/internal/theme"
 )
 
 type engineIcon = icons.EngineIcon
@@ -59,6 +61,26 @@ func watchEngines(app *state.App) *ui.Signal[engineIcons] {
 		}()
 	})
 	return sig
+}
+
+// statusEngineMark is the engine icon that carries the session's state.
+func statusEngineMark(app *state.App, icons engineIcons, engine *bridge.Engine, look Look) {
+	color := func() s.Color {
+		p := app.Palette.Get()
+		if look == LookIdle {
+			return p.Muted
+		}
+		return statusdots.Color(p, look)
+	}
+	glyph := map[Look]string{LookWaiting: "?", LookPaused: "‖", LookError: "!"}[look]
+	if glyph == "" {
+		engineBadge(app, icons, engine, false).Style(s.TextColor(color))
+		return
+	}
+	ui.Text(glyph).Style(
+		s.Width(16), s.NoShrink(true), s.TextAlign(s.Center), s.Font(theme.MonoFont),
+		s.FontSize(kit.Type(app).Meta), s.FontWeight(s.Semibold), s.TextColor(color),
+	)
 }
 
 func parseEngineIcons(raw []byte) engineIcons {
