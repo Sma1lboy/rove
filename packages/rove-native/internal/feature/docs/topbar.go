@@ -21,7 +21,7 @@ func sourceReason(text string) string {
 	bare := strings.ReplaceAll(text, "\r\n", "")
 	crlf := len(bare) != len(text)
 	cr, lf := strings.Contains(bare, "\r"), strings.Contains(bare, "\n")
-	if (crlf && lf) || (crlf && cr) || (lf && cr) {
+	if cr || (crlf && lf) {
 		return "lineEndings"
 	}
 	return ""

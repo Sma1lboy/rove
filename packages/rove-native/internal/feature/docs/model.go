@@ -308,13 +308,7 @@ func (m *Model) richView(e *docEntry) *editorui.RichView {
 		rv.OnNote = func() { openNoteForm(m.app, m, e) }
 		rv.OnQuote = func() { m.quoteSelection(e) }
 		rv.OnCopied = m.notify
-		rv.Noted = func() []string {
-			var out []string
-			for _, note := range m.notes.get(e.key) {
-				out = append(out, note.Text)
-			}
-			return out
-		}
+		rv.Noted = func() []string { return m.noted(e) }
 		e.rich = rv
 	}
 	return e.rich

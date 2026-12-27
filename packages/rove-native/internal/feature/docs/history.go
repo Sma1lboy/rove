@@ -198,7 +198,7 @@ func (m *Model) findRenamed(e *docEntry) {
 
 func goneDocView(app *state.App, m *Model, e *docEntry) {
 	list := m.listFor(e.taskID)
-	if !list.loaded && !list.loading {
+	if !list.loaded && !list.loading && !list.failed {
 		m.loadList(e.taskID, false)
 	}
 	m.findRenamed(e)
