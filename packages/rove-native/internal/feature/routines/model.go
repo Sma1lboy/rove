@@ -12,6 +12,7 @@ import (
 
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
+	"rove-native/internal/icons"
 	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
@@ -362,6 +363,9 @@ func (m *Model) FetchEngines() {
 		}
 		if err := m.do(ctx, "engines.list", map[string]any{"all": true}, &reply); err != nil {
 			return
+		}
+		for i := range reply.Engines {
+			reply.Engines[i].mark = icons.ParseEngineIcon(reply.Engines[i].Icon)
 		}
 		m.post(func() { m.Engines.Set(reply.Engines) })
 	}()

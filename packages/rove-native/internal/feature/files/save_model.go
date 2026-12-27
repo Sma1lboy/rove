@@ -125,6 +125,7 @@ func (m *Model) release(s *session, c *fileContent) {
 		return
 	}
 	m.flush(s, c)
+	m.keepPlace(s, c)
 	m.releaseMedia(c)
 }
 

@@ -3,6 +3,7 @@ package composer
 import (
 	"context"
 	"encoding/binary"
+	"errors"
 	"fmt"
 	"math"
 	"sync"
@@ -54,9 +55,10 @@ type nativeVoice struct {
 	stopped sync.Once
 }
 
-func startNativeVoice() (voiceRecorder, error) {
+func startNativeVoice(mic string) (voiceRecorder, error) {
 	n := &nativeVoice{last: time.Now()}
-	rec, err := audiocapture.Open(audiocapture.Options{
+	options := audiocapture.Options{
+		DeviceID: mic,
 		Format:   audiocapture.PresetSpeech,
 		HighPass: true,
 		OnSamples: func(samples []float32, _ audiocapture.FrameInfo) {
@@ -79,7 +81,12 @@ func startNativeVoice() (voiceRecorder, error) {
 			}
 			n.mu.Unlock()
 		},
-	})
+	}
+	rec, err := audiocapture.Open(options)
+	if errors.Is(err, audiocapture.ErrDeviceNotFound) && mic != "" {
+		options.DeviceID = ""
+		rec, err = audiocapture.Open(options)
+	}
 	if err != nil {
 		return nil, err
 	}

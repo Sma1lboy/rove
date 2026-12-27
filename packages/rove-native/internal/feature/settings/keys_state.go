@@ -1,7 +1,6 @@
 package settings
 
 import (
-	"context"
 	"encoding/json"
 	"strings"
 	"sync"
@@ -114,14 +113,12 @@ func (k *keysState) load() {
 	k.loading = true
 	k.mu.Unlock()
 	for {
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		var data kbData
-		err := k.app.Client.Request(ctx, "keybindings.get", nil, &data)
-		cancel()
+		err := kit.Call(k.app, 10*time.Second, "keybindings.get", nil, &data)
 		k.app.Post(func() {
 			if err != nil {
 				if k.loaded.Peek() == 0 {
-					k.err.Set(errorText(err))
+					k.err.Set(kit.ErrorText(err))
 					k.loaded.Set(2)
 				}
 				return
@@ -151,7 +148,7 @@ func (k *keysState) set(id string, args map[string]any) {
 		lines := strings.Join(reply.Lines, " ")
 		switch {
 		case err != nil:
-			kit.Toast(k.ctx, "error", tfp("settings.keys.saveFailed", "error", errorText(err)))
+			kit.Toast(k.ctx, "error", tfp("settings.keys.saveFailed", "error", kit.ErrorText(err)))
 		case !reply.OK:
 			kit.Toast(k.ctx, "error", tfp("settings.keys.saveFailed", "error", lines))
 		default:

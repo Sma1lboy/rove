@@ -90,6 +90,7 @@ type pendingAttachment struct {
 
 type composerState struct {
 	app       *state.App
+	detached  bool
 	reclaimed map[string]bool
 	ctx       *ui.Context
 	request   func(context.Context, string, any, any) error
@@ -164,7 +165,7 @@ type composerState struct {
 	modeWait      time.Duration
 
 	voiceSig    *ui.Signal[voiceInfo]
-	voiceStart  func() (voiceRecorder, error)
+	voiceStart  func(mic string) (voiceRecorder, error)
 	voiceTake   voiceRecorder
 	voiceTaskID string
 	voiceRun    atomic.Uint64

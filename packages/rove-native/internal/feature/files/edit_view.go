@@ -31,6 +31,7 @@ func contentBar(app *state.App, m *Model, sess *session, c *fileContent) ui.Elem
 			kit.Segmented(app, "mode", mode, picks, func(v string) {
 				if n, err := strconv.Atoi(v); err == nil {
 					m.setContentMode(sess, c, n)
+					m.keepMode(m.fileDraftKey(sess, c), n)
 				}
 			})
 		})

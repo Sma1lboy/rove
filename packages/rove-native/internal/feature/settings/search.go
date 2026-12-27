@@ -2,8 +2,13 @@ package settings
 
 import (
 	"strings"
+	"time"
+
+	"github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -38,7 +43,7 @@ func registerSection(def sectionDef) {
 }
 
 var sectionGroups = []groupDef{
-	{id: "preferences", labelKey: "settings.groupPrefs", sections: []string{"general", "appearance", "notifications", "keys"}},
+	{id: "preferences", labelKey: "settings.groupPrefs", sections: []string{"general", "appearance", "browser", "notifications", "keys"}},
 	{id: "agents", labelKey: "settings.groupAgents", sections: []string{"engines", "voice"}},
 	{id: "more", labelKey: "settings.groupMore", sections: []string{"about", "feedback", "dev"}},
 }
@@ -117,4 +122,27 @@ func (m *model) searchHits() []searchHit {
 		}
 	}
 	return out
+}
+
+func (m *model) jump(section, id string) {
+	m.query.Set("")
+	m.section.Set(section)
+	m.highlight.Set(id)
+	kit.NextFrame(func() {
+		if el := m.rowRefs[id]; el != nil {
+			el.ScrollIntoView(ui.ScrollIntoViewOptions{Align: style.Center})
+		}
+	})
+	if m.ctx != nil {
+		m.ctx.After(300*time.Millisecond, func() {
+			if el := m.rowRefs[id]; el != nil && m.highlight.Peek() == id {
+				el.ScrollIntoView(ui.ScrollIntoViewOptions{Align: style.Center})
+			}
+		})
+		m.ctx.After(1800*time.Millisecond, func() {
+			if m.highlight.Peek() == id {
+				m.highlight.Set("")
+			}
+		})
+	}
 }

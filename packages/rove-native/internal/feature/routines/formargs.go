@@ -250,34 +250,6 @@ func (m *Model) editArgs(id string, auto Automation) map[string]any {
 	return args
 }
 
-func engineChanged(auto Automation, engine, model, effort string) bool {
-	if engine != auto.Vendor {
-		return true
-	}
-	if model != auto.Model || effort != auto.ModelEffort {
-		return true
-	}
-	return false
-}
-
-type EngineChoice struct {
-	ID           string
-	Name         string
-	Models       []EngineModel
-	EffortLevels []string
-}
-
-func (m *Model) engineChoices() []EngineChoice {
-	var out []EngineChoice
-	for _, e := range m.Engines.Peek() {
-		if e.ID == "" {
-			continue
-		}
-		out = append(out, EngineChoice{ID: e.ID, Name: e.Name, Models: e.Models, EffortLevels: e.EffortLevels})
-	}
-	return out
-}
-
 func (m *Model) targetMatchesRepo(taskID, repo string) bool {
 	if repo == "" {
 		return false

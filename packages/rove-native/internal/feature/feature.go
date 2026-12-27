@@ -205,6 +205,7 @@ type Registry struct {
 	drops          []ComposerDrop
 	keyHooks       []ComposerKeyHook
 	commands       []Command
+	overlays       []View
 	banners        []SessionBanner
 	navRows        []func(*state.App) []NavRow
 }
@@ -598,4 +599,12 @@ func (r *Registry) AddSessionBanner(b SessionBanner) {
 
 func (r *Registry) SessionBanners() []SessionBanner {
 	return r.banners
+}
+
+func (r *Registry) AddOverlay(v View) {
+	r.overlays = append(r.overlays, v)
+}
+
+func (r *Registry) Overlays() []View {
+	return r.overlays
 }

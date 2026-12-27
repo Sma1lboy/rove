@@ -226,6 +226,7 @@ func filesTreeColumn(app *state.App, m *Model, sess *session) {
 					sec.View(app, sess.id)
 				}
 			}
+			backgroundView(app, m, sess)
 			filesHead(app, m, sess)
 			ui.Show(func() bool { sess.rev.Get(); return sess.treeOpen }, func() {
 				ui.Show(func() bool { sess.rev.Get(); return m.folderGone(sess) }, func() {

@@ -63,6 +63,9 @@ func View(app *state.App, reg *feature.Registry) func() {
 			})
 			statusBar(app, c)
 			commandPalette(app, reg)
+			for _, overlay := range reg.Overlays() {
+				overlay(app, reg)
+			}
 			inbox.Overlay(app, reg)
 			landflow.Dialogs(app)
 			archiveflow.Dialogs(app)
