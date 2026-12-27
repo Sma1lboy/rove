@@ -14,6 +14,7 @@ type navPlace struct {
 }
 
 type historyState struct {
+	rev     *ui.Signal[int]
 	entries []navPlace
 	at      int
 }
@@ -30,7 +31,7 @@ func historyFor(app *state.App) *historyState {
 	defer historyMu.Unlock()
 	h := histories[app]
 	if h == nil {
-		h = &historyState{at: -1}
+		h = &historyState{at: -1, rev: ui.NewSignal(0)}
 		histories[app] = h
 	}
 	return h
@@ -68,6 +69,7 @@ func recordNavPlace(app *state.App) {
 	}
 	h.entries = next
 	h.at = len(next) - 1
+	app.Post(func() { h.rev.Update(func(n int) int { return n + 1 }) })
 }
 
 func initHistory(app *state.App) {
@@ -119,6 +121,11 @@ func historyStep(app *state.App, dir int) int {
 }
 
 func historyCan(app *state.App, dir int) bool {
+	// historyStep only peeks; these reads make the button follow.
+	historyFor(app).rev.Get()
+	app.Page.Get()
+	app.Selected.Get()
+	app.Tasks.Get()
 	return historyStep(app, dir) >= 0
 }
 

@@ -143,7 +143,11 @@ func New() *feature.Registry {
 		Keywords: "commands palette",
 		Bindings: []string{"palette.open"},
 		Run: func(app *state.App) {
-			app.PaletteSurface.Set(string(keys.CurrentSurface(app, r)))
+			surface := keys.CurrentSurface(app, r)
+			if store := keys.For(app); store != nil && !store.Touched() {
+				surface = keys.SurfaceNone
+			}
+			app.PaletteSurface.Set(string(surface))
 			app.PaletteOpen.Set(true)
 		},
 	})

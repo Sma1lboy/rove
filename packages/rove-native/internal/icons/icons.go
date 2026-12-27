@@ -8,6 +8,7 @@ import (
 )
 
 var paths = map[string][]string{
+	"select":                 {"M3 5a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14", "M9 11l3 3l3 -3"},
 	"clock":                  {"M3 12a9 9 0 1 0 18 0a9 9 0 0 0 -18 0", "M12 7v5l3 3"},
 	"undo":                   {"M9 14l-4 -4l4 -4", "M5 10h11a4 4 0 1 1 0 8h-1"},
 	"corner-up-left":         {"M18 18v-6a3 3 0 0 0 -3 -3h-10l4 -4m0 8l-4 -4"},
