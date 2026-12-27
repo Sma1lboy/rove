@@ -91,7 +91,10 @@ async function click(page: Page, id: string, phone: boolean, gone = `[data-row='
 }
 
 const flickers = (page: Page) => page.evaluate(() => (window as unknown as { back?: number }).back ?? 0)
-const fast = (what: string, ms: number) => check(`${what} within 200 ms of the click`, ms <= 200, `${Math.round(ms)} ms`)
+const fast = (what: string, ms: number) => {
+  console.log(`· ${what}: ${Math.round(ms)} ms after the click`)
+  check(`${what} within 200 ms of the click`, ms <= 200, `${Math.round(ms)} ms`)
+}
 const undoButton = (page: Page) => page.getByRole("button", { name: "Undo", exact: true }).filter({ visible: true }).last()
 
 async function slow(context: BrowserContext, phone: boolean): Promise<void> {
