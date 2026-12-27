@@ -131,6 +131,24 @@ test("Send now moves the row before interrupt and restores it on rejection witho
   expect(ops).toEqual(["tab.send", "tab.interrupt"])
 })
 
+test("a message on its way to a Codex session has no Send now: Codex drops its work for it, and a stop would drop the message", async () => {
+  const row = async (engine: string, connector?: string) => {
+    outbox.set({})
+    const ui = fixture(async () => ({ delivered: true }), connector)
+    ui.model.tasks.set({
+      tasks: [{ id: taskId, connector, engine: { id: engine, protocol: engine } }],
+      gates: [],
+    } as never)
+    await deliver(ui.model, taskId, tabId, "steer", true)
+    return waitingMarkup(ui.model)
+  }
+  const codex = await row("codex")
+  expect(codex).toContain("steer")
+  expect(codex).not.toContain("queue-send-now")
+  expect(await row("claude")).toContain("queue-send-now")
+  expect(await row("codex", "bot")).toContain("queue-send-now")
+})
+
 test("Send now while tab.send is in flight shows the bubble but never interrupts on a failed send", async () => {
   const ack = Promise.withResolvers<SendReply>()
   const ops: string[] = []
