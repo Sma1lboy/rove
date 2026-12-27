@@ -1,20 +1,18 @@
 package editorui
 
 import (
-	"errors"
-
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"rove-native/internal/bridge"
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
 
 func typeScale(app *state.App) theme.TypeScale {
-	return theme.Type(func() float64 { return app.Prefs.Get().UIFontSize })
+	return kit.Type(app)
 }
 
 func monoPx(app *state.App) float32 {
@@ -153,24 +151,9 @@ func errorRow(app *state.App, msg func() string, retry func(), key string, top, 
 			s.TextColor(func() s.Color { return errorInk(app) }),
 		)
 		if retry != nil {
-			ui.Button(func() string { return tr("editor.retry") }).Key(key).
-				OnClick(retry).Style(buttonStyle(app, 26)...)
+			kit.Button(app, kit.ButtonProps{Key: key, Label: func() string { return tr("editor.retry") }, Height: 26, OnClick: retry})
 		}
 	})
-}
-
-func errorDetail(err error) string {
-	if err == nil {
-		return ""
-	}
-	var api *bridge.APIError
-	if errors.As(err, &api) {
-		if api.Message != "" {
-			return api.Message
-		}
-		return api.Code
-	}
-	return err.Error()
 }
 
 func TypeScale(app *state.App) theme.TypeScale { return typeScale(app) }
@@ -199,6 +182,6 @@ func NoteLine(app *state.App, msg func() string) ui.Element {
 func ErrorRow(app *state.App, msg func() string, retry func(), key string, top, right, bottom, left float32) ui.Element {
 	return errorRow(app, msg, retry, key, top, right, bottom, left)
 }
-func ErrorDetail(err error) string                              { return errorDetail(err) }
+func ErrorDetail(err error) string                              { return kit.ErrorText(err) }
 func ErrorInk(app *state.App) s.Color                           { return errorInk(app) }
 func PaintIcon(name string, size float32, color func() s.Color) { paintIcon(name, size, color) }
