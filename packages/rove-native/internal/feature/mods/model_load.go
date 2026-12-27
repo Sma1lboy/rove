@@ -127,32 +127,6 @@ func (m *Model) updateMarket(fn func(*marketState)) {
 	m.Market.Set(v)
 }
 
-func (m *Model) updateWidgets(fn func(*widgetsState)) {
-	v := m.Widgets.Peek()
-	fn(&v)
-	m.Widgets.Set(v)
-}
-
-func (m *Model) loadWidgets() {
-	m.schedule("widgets", func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-		var reply shared.WidgetsReply
-		err := m.request(ctx, "widgets.subscribe", map[string]any{"app": false, "preview": true}, &reply)
-		cancel()
-		m.ui(func() {
-			m.updateWidgets(func(w *widgetsState) {
-				w.Loaded = true
-				if err != nil {
-					w.Err = kit.ErrorText(err)
-				} else {
-					w.Err = ""
-					w.Rows = reply.Widgets
-				}
-			})
-		})
-	})
-}
-
 func (m *Model) refresh() {
 	m.loadAll()
 }
