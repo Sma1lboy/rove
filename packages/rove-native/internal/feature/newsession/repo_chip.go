@@ -2,6 +2,7 @@ package newsession
 
 import (
 	"fmt"
+	"rove-native/internal/feature/composer"
 	"rove-native/internal/kit"
 	"strconv"
 	"strings"
@@ -325,7 +326,7 @@ func repoMenu(app *state.App, ns *session, close func(), openFolder func(add boo
 				Label(func() string { return i18n.T("newsession.openFolder") }).
 				KeepFocus()
 			bottom.OnHover(hovered.Set)
-			boxButton(bottom, func() {
+			composer.BoxButton(bottom, func() {
 				openFolder(ui.Current().Modifiers()&(ui.Shift|ui.Cmd|ui.Ctrl) != 0)
 			})
 			bottom.Style(
@@ -369,7 +370,7 @@ func repoOptionRow(app *state.App, key string, opt repoOption, highlighted bool,
 			onHover()
 		}
 	})
-	boxButton(row, onPick)
+	composer.BoxButton(row, onPick)
 	row.Style(
 		s.Width(s.Fill), s.MinHeight(32), s.Padding(4, 12), s.Gap(2), s.Justify(s.Center),
 		s.Radius(8), s.Cursor(s.CursorPointer),

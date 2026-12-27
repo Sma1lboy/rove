@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"rove-native/internal/kit"
+	"rove-native/internal/feature/composer"
 	"strings"
 	"time"
 
@@ -61,51 +61,15 @@ func attachButton(app *state.App, ns *session) ui.Element {
 	return btn
 }
 
-func fileFace(app *state.App, name string) {
-	ext := ""
-	if i := strings.LastIndex(name, "."); i >= 0 && i < len(name)-1 {
-		ext = strings.ToLower(name[i+1:])
-	}
-	if len(ext) > 4 {
-		ext = ext[:4]
-	}
-	if ext == "" {
-		ext = "file"
-	}
-	ui.Column().Style(
-		s.Width(56), s.Height(56), s.Padding(8), s.Justify(s.SpaceBetween), s.Align(s.Start),
-		s.Radius(8), s.Background(func() s.Color { return app.Palette.Get().Inset }),
-		s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().LineFaint }),
-	).Children(func() {
-		icon("file").Style(
-			s.Width(16), s.Height(16),
-			s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
-		)
-		ui.Text(strings.ToUpper(ext)).Style(
-			s.Font("monospace"), s.FontSize(kit.Type(app).Meta), s.SingleLine(true),
-			s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
-		)
-	})
-}
-
-func imageFace(src func() ui.ImageSource) {
-	ui.Box().Style(
-		s.Width(56), s.Height(56), s.Radius(8), s.Overflow(s.Clip),
-	).Children(func() {
-		ui.Image(func() ui.ImageSource { return src() }).Fit(ui.Cover).
-			Style(s.Width(s.Fill), s.Height(s.Fill))
-	})
-}
-
 func pendingCard(app *state.App, ns *session, p pendingAttachment) {
 	ui.Box().Key("newsession-pending:"+p.Key).Label(p.Name).
 		Tooltip(func() string { return p.Name + " · " + i18n.T("newsession.uploading") }).
 		Style(s.Width(56), s.Height(56), s.Opacity(0.5)).Children(func() {
 		if p.Thumb != nil {
 			bm := p.Thumb
-			imageFace(func() ui.ImageSource { return bm })
+			composer.ImageFace(func() ui.ImageSource { return bm }, app)
 		} else {
-			fileFace(app, p.Name)
+			composer.FileFace(app, p.Name)
 		}
 	})
 }
@@ -125,23 +89,23 @@ func attachmentCard(app *state.App, ns *session, a attachment) {
 				_, ok := ns.thumbs.Get()[a.Path]
 				return ok
 			}, func() {
-				imageFace(func() ui.ImageSource { return ns.thumbs.Get()[a.Path] })
+				composer.ImageFace(func() ui.ImageSource { return ns.thumbs.Get()[a.Path] }, app)
 			}, func() {
-				fileFace(app, a.Name)
+				composer.FileFace(app, a.Name)
 			})
 		} else {
-			fileFace(app, a.Name)
+			composer.FileFace(app, a.Name)
 		}
 		remove := ui.Box().Key("newsession-attachment-remove:" + a.ID).
 			Label(func() string { return fmt.Sprintf(i18n.T("newsession.removeAttachment"), a.Name) }).
 			KeepFocus().OnFocus(focused.Set)
-		boxButton(remove, func() { ns.removeAttachment(a.ID) })
+		composer.BoxButton(remove, func() { ns.removeAttachment(a.ID) })
 		remove.Style(
 			s.Position(s.Absolute), s.Top(4), s.Right(4), s.Width(20), s.Height(20),
 			s.Radius(999), s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
 			s.Background(func() s.Color { return app.Palette.Get().Menu }),
 			s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
-			s.Shadow(s.BoxShadow{Y: 1, Blur: 3, Color: shadowColor(app)}),
+			s.Shadow(s.BoxShadow{Y: 1, Blur: 3, Color: composer.ShadowColor(app)}),
 			s.Hover(s.Background(s.Palette.SurfaceHover)),
 			s.Dynamic(func() s.Attr {
 				if hovered.Get() || focused.Get() {

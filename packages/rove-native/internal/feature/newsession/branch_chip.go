@@ -2,6 +2,7 @@ package newsession
 
 import (
 	"maps"
+	"rove-native/internal/feature/composer"
 	"rove-native/internal/kit"
 
 	s "github.com/egoist/mygo/style"
@@ -30,7 +31,7 @@ func worktreeToggle(app *state.App, ns *session, on func() bool, disabled func()
 		Tooltip(title)
 	hovered := ui.NewSignal(false)
 	btn.OnHover(hovered.Set)
-	boxButton(btn, func() {
+	composer.BoxButton(btn, func() {
 		if disabled != nil && disabled() {
 			return
 		}

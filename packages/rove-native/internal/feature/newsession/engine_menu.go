@@ -2,6 +2,7 @@ package newsession
 
 import (
 	"fmt"
+	"rove-native/internal/feature/composer"
 	"rove-native/internal/kit"
 	"slices"
 
@@ -98,7 +99,7 @@ func engineRootMenu(app *state.App, ns *session, close func(), openSettings func
 					if isMissing {
 						item.Disabled(true)
 					}
-					boxButton(item, func() {
+					composer.BoxButton(item, func() {
 						if isMissing {
 							return
 						}

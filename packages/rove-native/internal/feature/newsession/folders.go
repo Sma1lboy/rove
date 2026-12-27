@@ -2,6 +2,7 @@ package newsession
 
 import (
 	"context"
+	"rove-native/internal/feature/composer"
 	"rove-native/internal/kit"
 	"slices"
 	"strings"
@@ -203,7 +204,7 @@ func folderBrowser(app *state.App, ns *session, start string, picked func() []st
 			backBtn := ui.Row().Key("newsession-folder-back").
 				Label(func() string { return i18n.T("newsession.folderBack") }).
 				KeepFocus()
-			boxButton(backBtn, onBack)
+			composer.BoxButton(backBtn, onBack)
 			backBtn.Style(s.Padding(2, 4), s.Radius(6), s.Cursor(s.CursorPointer),
 				s.Hover(s.Background(s.Palette.SurfaceHover))).Children(func() {
 				ui.Text(func() string { return i18n.T("newsession.openFolderHeading") }).Style(

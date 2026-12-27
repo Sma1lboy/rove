@@ -2,6 +2,7 @@ package newsession
 
 import (
 	"fmt"
+	"rove-native/internal/feature/composer"
 	"rove-native/internal/kit"
 	"strings"
 	"unicode/utf8"
@@ -149,7 +150,7 @@ func startButton(app *state.App, ns *session) {
 	}
 	label := func() string { return i18n.T("newsession.start") }
 	btn := ui.Box().Key("newsession-start").Label(label).Tooltip(label).OnHover(hovered.Set)
-	boxButton(btn, func() { ns.start(nil) })
+	composer.BoxButton(btn, func() { ns.start(nil) })
 	btn.Disabled(func() bool { return !ready() })
 	btn.Style(
 		s.Width(32), s.Height(32), s.Radius(999), s.Padding(0), s.Align(s.Center), s.Justify(s.Center),
