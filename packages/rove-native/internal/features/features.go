@@ -49,6 +49,7 @@ func New() *feature.Registry {
 		TerminalView:      terminal.ViewLeaf,
 		TerminalFocus:     terminal.FocusLeaf,
 		TerminalSearch:    terminal.OpenSearch,
+		TerminalPage:      terminal.ScrollPage,
 		TerminalSize:      terminal.PaneSize,
 		TerminalKeys:      terminal.SetKeyHandler,
 		TerminalFocusHook: terminal.SetFocusHandler,

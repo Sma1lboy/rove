@@ -79,6 +79,8 @@ func registerCommands(r *feature.Registry) {
 	cmd("workspace.paneNext", func() string { return i18n.T("workspace.paneNext") }, "focus next pane 下一格 分屏", []string{"workspace.split.focus-next"}, func(m *Model) bool { return m.activeIsSplit() }, func(m *Model) { m.cycleActiveLeaf() })
 	cmd("workspace.paneClose", func() string { return i18n.T("workspace.closePane") }, "close pane 关闭 分屏", []string{"workspace.split.close"}, func(m *Model) bool { return m.activeIsSplit() }, func(m *Model) { m.closeActiveLeaf() })
 	cmd("workspace.find", func() string { return i18n.T("workspace.searchTerminal") }, "search terminal find 搜索", nil, nil, func(m *Model) { m.searchActive() })
+	cmd("workspace.pageUp", func() string { return i18n.T("workspace.pageUp") }, "scroll up page 向上翻页", []string{"terminal.scroll-up"}, nil, func(m *Model) { m.pageActive(-1) })
+	cmd("workspace.pageDown", func() string { return i18n.T("workspace.pageDown") }, "scroll down page 向下翻页", []string{"terminal.scroll-down"}, nil, func(m *Model) { m.pageActive(1) })
 	cmd("workspace.chat", func() string { return i18n.T("workspace.chat") }, "chat transcript view 对话", nil, nil, func(m *Model) { m.toggleChatActive() })
 	cmd("workspace.reset", func() string { return i18n.T("workspace.resetTerminal") }, "reset terminal f5 重置 终端", []string{"terminal.reset"}, nil, func(m *Model) { m.resetActive() })
 	r.AddCommand(feature.Command{
