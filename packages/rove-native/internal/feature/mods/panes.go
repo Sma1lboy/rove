@@ -81,8 +81,8 @@ func renderMenu(app *state.App, m *Model, pane shared.Pane, node shared.Node) {
 	id := modControlID("menu", pane, node.Key)
 	hovered := ui.NewSignal(false)
 	ui.Column().Style(s.Gap(6), s.MinWidth(0)).Children(func() {
-		btn := ui.Box().Style(
-			s.Height(30), s.Padding(0, 10), s.Radius(8), s.Align(s.Center), s.Justify(s.Center),
+		btn := ui.Row().Style(
+			s.Height(30), s.Gap(4), s.Padding(0, 10), s.Radius(8), s.Align(s.Center), s.Justify(s.Center),
 			s.Cursor(s.CursorPointer), s.BorderWidth(1), s.NoShrink(true),
 			s.Background(func() s.Color {
 				p := app.Palette.Get()
