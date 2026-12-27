@@ -30,10 +30,15 @@ type dialogModel struct {
 	errTxt string
 }
 
+type inflight struct {
+	app *state.App
+	id  string
+}
+
 var (
 	modelsMu sync.Mutex
 	models   = map[*state.App]*dialogModel{}
-	pending  = map[*state.App]bool{}
+	pending  = map[inflight]bool{}
 )
 
 func modelFor(app *state.App) *dialogModel {
@@ -45,6 +50,13 @@ func modelFor(app *state.App) *dialogModel {
 		models[app] = m
 	}
 	return m
+}
+
+func failed(key string, err error) string {
+	if kit.ErrorCode(err) == "MACHINE_NO_ANSWER" {
+		return ErrorText(err)
+	}
+	return fill(key, "error", ErrorText(err))
 }
 
 func ErrorText(err error) string {
