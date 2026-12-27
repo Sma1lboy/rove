@@ -1,0 +1,30 @@
+name: Native client build
+on:
+  push:
+    branches: ["native/**", "trial/native-mygo"]
+    paths: ["packages/rove-native/**", ".github/workflows/native-build.yml"]
+permissions:
+  contents: read
+concurrency:
+  group: native-build-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: packages/rove-native
+    env:
+      GOOS: darwin
+      GOARCH: arm64
+      CGO_ENABLED: "0"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: packages/rove-native/go.mod
+          cache-dependency-path: packages/rove-native/go.sum
+      - run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
+      - run: go build ./...
+      - run: go vet ./...
