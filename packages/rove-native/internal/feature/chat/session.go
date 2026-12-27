@@ -274,6 +274,7 @@ func (m *Model) selectSession(taskID, tabID string) {
 		s.errMsg = ""
 	}
 	m.show(s)
+	m.takePrefill(s)
 	m.ensureLoaded(s)
 }
 
