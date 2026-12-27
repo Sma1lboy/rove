@@ -38,6 +38,13 @@ function writesItsDump(pid: number): boolean {
 
 export const dumpingNow = (): number[] => (process.platform === "linux" ? pageProcesses().filter(writesItsDump) : [])
 
+async function dumpsWritten(ms = 60_000): Promise<void> {
+  if (process.platform !== "linux") return
+  const busy = () => dumpingNow().length > 0 || spawnSync("pgrep", ["-x", "systemd-coredum"]).status === 0
+  await Bun.sleep(250)
+  for (const end = Date.now() + ms; Date.now() < end && busy(); ) await Bun.sleep(250)
+}
+
 const crashed = (): string => `${BROWSER_CRASHED} (seen at ${new Date().toISOString()})`
 
 async function askPage(page: Page): Promise<"alive" | "dead" | "silent"> {
@@ -71,6 +78,7 @@ export async function saidWhy(err: unknown, browser: Browser | null | undefined,
 export function tellCrashes<B extends Browser>(browser: B): B {
   const open = browser.newContext.bind(browser)
   browser.newContext = async (look) => {
+    if (!browser.contexts().length) await dumpsWritten()
     const context = await open(look)
     context.on("page", (page) =>
       page.on("crash", () => {

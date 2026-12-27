@@ -183,7 +183,8 @@ export async function swipeBreaks(browser: Browser, origin: string, shots?: stri
         if (!(await until(async () => (await left(page, place.panel)) === 0 && (await place.here(page)), 4_000))) wrong.push("did not open")
         else await act(page, (ok, what) => ok || wrong.push(what))
       } catch (err) {
-        wrong.push(String(err).split("\n")[0] ?? "")
+        wrong.push(String(err).split("\n").slice(0, 4).join(" "))
+        console.log(`  the page then: ${await page.evaluate(() => `${document.querySelectorAll("[data-row]").length} rows, ${document.body.innerText.replaceAll("\n", " | ").slice(0, 300)}`).catch((why) => String(why).split("\n")[0])}`)
       }
       const what = `${at}: ${place.name}, ${name}`
       step()

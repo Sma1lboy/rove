@@ -1,5 +1,5 @@
 import { type Browser, type Page, chromium, webkit } from "@playwright/test"
-import { dumpingNow, saidWhy } from "./crash/why-stuck.ts"
+import { dumpingNow, saidWhy, tellCrashes } from "./crash/why-stuck.ts"
 import { step } from "./steps.ts"
 import { openWebSite } from "./web-site.ts"
 import { drag, finger, until } from "./web-swipe-breaks.ts"
@@ -151,6 +151,7 @@ export async function fileBack(browser: Browser, origin: string, looks: readonly
       await act(page, (ok, what) => ok || wrong.push(what))
     } catch (err) {
       wrong.push(await saidWhy(err, browser, dumping))
+      console.log(`  the page then: ${await page.evaluate(() => `${document.querySelectorAll("[data-row]").length} rows, ${document.body.innerText.replaceAll("\n", " | ").slice(0, 300)}`).catch((why) => String(why).split("\n")[0])}`)
     }
     const what = `${engine} ${width}: ${name}`
     step()
@@ -205,6 +206,7 @@ export async function fileBack(browser: Browser, origin: string, looks: readonly
         await run(width, `${on}: another session and back`, async (page, say) => {
           await openChat(page, who)
           await openLink(page, FILE)
+          await rest(page)
           if (who === BOT) await seen(page, '[data-phone-tabs] [data-tab="sessions"]').tap()
           else {
             await page.evaluate(() => sessionStorage.clear())
@@ -366,7 +368,7 @@ export async function fileBack(browser: Browser, origin: string, looks: readonly
 
 if (import.meta.main) {
   const site = await openWebSite(process.env.ROVE_PHONE_TABS_URL)
-  const browser = await (process.env.ROVE_WALK_BROWSER === "webkit" ? webkit : chromium).launch()
+  const browser = tellCrashes(await (process.env.ROVE_WALK_BROWSER === "webkit" ? webkit : chromium).launch())
   const failures = await fileBack(browser, site.origin, [{ width: 390, full: true }, { width: 320, full: false }], process.env.ROVE_FILE_BACK_SHOTS)
   await browser.close()
   site.close()

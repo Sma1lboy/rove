@@ -77,6 +77,8 @@ async function enter(look: BrowserContextOptions, url: string, task: string) {
 }
 
 async function print(page: Page): Promise<void> {
+  await page.evaluate(() => document.fonts.load('13px "JetBrains Mono"').then(() => {}))
+  await page.waitForTimeout(500)
   await writeFile(size, "")
   await terminal(page).click()
   await page.keyboard.type(script)
