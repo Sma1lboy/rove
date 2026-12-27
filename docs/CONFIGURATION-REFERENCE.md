@@ -305,7 +305,7 @@ Optional custom Anthropic-compatible endpoint for Claude bots (configured in **S
 
 ## Machines
 
-`machines` maps aliases to SSH hosts and E2B sandboxes. Manage entries with `rove machine` rather than by hand ([Machines](./MACHINES.md)).
+`machines` maps aliases to SSH hosts, E2B sandboxes and Daytona sandboxes. Manage entries with `rove machine` rather than by hand ([Machines](./MACHINES.md)).
 
 | Field | Purpose |
 |---|---|
@@ -316,9 +316,9 @@ Optional custom Anthropic-compatible endpoint for Claude bots (configured in **S
 | `identity` | Remote hostname, home dir, and daemon PID |
 | `sockets` | Cached remote daemon and PTY socket paths |
 | `addedAt` | Registration ISO timestamp |
-| `sandbox` | `{ provider: "e2b", id, closeFailed? }` for E2B sandboxes; `closeFailed` is E2B's error when Rove could not kill it |
+| `sandbox` | `{ provider: "e2b" \| "daytona", id, owner?, closeFailed? }` for cloud sandboxes; `closeFailed` is the provider's error when Rove could not close it (the provider may still be charging you) |
 
-For E2B sandboxes, Rove checks `E2B_API_KEY` in the environment, then `<home>/.rove/e2b.json` (saved by `rove machine sandbox login e2b` or **Connectors → E2B**, mode `0600`), then `~/.env`.
+For E2B sandboxes, Rove checks `E2B_API_KEY` in the environment, then `<home>/.rove/e2b.json` (saved by `rove machine sandbox login e2b` or **Connectors → E2B**, mode `0600`), then `~/.env`. For Daytona sandboxes it checks `DAYTONA_API_KEY` the same way with `<home>/.rove/daytona.json` (**Connectors → Daytona**); that file also stores the default size (`small`, `medium` or `large`) and the GitHub token opt-in.
 
 ## Experimental
 

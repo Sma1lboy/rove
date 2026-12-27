@@ -43,7 +43,13 @@ interface Check {
   readonly instead?: string
 }
 
-const CONNECTOR_ICON = { github: "brand-github", phone: "device-mobile", chat: "message-circle", e2b: "cloud" } as const
+const CONNECTOR_ICON = {
+  github: "brand-github",
+  phone: "device-mobile",
+  chat: "message-circle",
+  e2b: "cloud",
+  daytona: "cloud",
+} as const
 
 const programName = (line: string): string => line.replace(/^'|'$/g, "").split("/").pop() || line
 

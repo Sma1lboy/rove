@@ -1,18 +1,18 @@
 import { useEffect, useState } from "react"
 import { requestRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
-import type { E2bStatus } from "../settings/settings-e2b-connector.tsx"
+import type { SandboxStatus } from "../settings/settings-sandbox-connector.tsx"
 import { createStore, useStore } from "../store.ts"
 import type { Probe } from "./connectors-github.ts"
 
-export const CONNECTORS = ["github", "phone", "chat", "e2b"] as const
+export const CONNECTORS = ["github", "phone", "chat", "e2b", "daytona"] as const
 export type ConnectorId = (typeof CONNECTORS)[number]
 
 export type ConnectorState = Readonly<Record<ConnectorId, boolean | null>>
 
 export async function readConnectors(model: AppModel): Promise<ConnectorState> {
   const { client } = model
-  const [github, phone, chat, e2b] = await Promise.all([
+  const [github, phone, chat, e2b, daytona] = await Promise.all([
     requestRemembered<Probe>(client, "github.status", {}).then(
       (probe) => (probe.status ? probe.status.account !== null : null),
       () => null,
@@ -25,12 +25,16 @@ export async function readConnectors(model: AppModel): Promise<ConnectorState> {
       (reply) => (reply.connectors.length > 0 ? reply.connectors.some((row) => row.connected) : null),
       () => null,
     ),
-    requestRemembered<E2bStatus>(client, "e2b.status").then(
-      (reply) => reply.key !== null,
+    requestRemembered<SandboxStatus>(client, "e2b.status").then(
+      (reply) => Boolean(reply.key),
+      () => null,
+    ),
+    requestRemembered<SandboxStatus>(client, "daytona.status").then(
+      (reply) => Boolean(reply.key),
       () => null,
     ),
   ])
-  return { github, phone, chat, e2b }
+  return { github, phone, chat, e2b, daytona }
 }
 
 export const connectorsChanged = createStore(0)

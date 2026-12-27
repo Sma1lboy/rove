@@ -37,7 +37,7 @@ import { RepoList } from "./machine-repos.tsx"
 import { useMachineWork, useSandbox } from "./machine-work.ts"
 import { groupByState, reasonKey, tasksOfMachine } from "./machines-overview.ts"
 import { MachinesPhone } from "./machines-phone.tsx"
-import { type MachineRow, e2bReady, machineLabel, useMachines } from "./machines-view.tsx"
+import { type MachineRow, machineLabel, sandboxReady, useMachines } from "./machines-view.tsx"
 
 export function openMachines(model: AppModel, onStart?: (alias: string) => void): void {
   dialog.set(<MachinesDialog model={model} onStart={onStart} />)
@@ -151,7 +151,11 @@ function Machine(props: {
             <p className={MC_NOTE}>{t("machines.hubOlder", { machine: name })}</p>
           )}
           {row.closeFailed && (
-            <p className={`${MC_NOTE} ${TONE.warning}`}>{t("machines.closeStuck", { message: row.closeFailed })}</p>
+            <p className={`${MC_NOTE} ${TONE.warning}`}>
+              {t(row.sandboxProvider === "daytona" ? "machines.closeStuckDaytona" : "machines.closeStuck", {
+                message: row.closeFailed,
+              })}
+            </p>
           )}
           {(update.busy || update.note) && (
             <p className={MC_NOTE}>{update.busy ? t("machines.updating", { machine: name }) : update.note}</p>
@@ -177,14 +181,14 @@ function Machine(props: {
   )
 }
 
-function NewSandbox({ model }: { model: AppModel }) {
-  const sandbox = useSandbox(model)
-  if (!e2bReady(model)) return null
+function NewSandbox({ model, provider }: { model: AppModel; provider: "e2b" | "daytona" }) {
+  const sandbox = useSandbox(model, provider)
+  if (!sandboxReady(model, provider)) return null
   return (
     <section className={MC_SECTION}>
       <Button variant="row" className={MC_ADD} disabled={sandbox.busy} onClick={sandbox.open}>
         <Icon name="cloud" />
-        {t("machines.newSandbox")}
+        {t(provider === "daytona" ? "machines.newSandboxDaytona" : "machines.newSandbox")}
       </Button>
       {sandbox.note && <p className={MC_NOTE}>{sandbox.note}</p>}
     </section>
@@ -256,7 +260,8 @@ export function MachinesDialog({
         )}
         <div className={machines.length > 0 ? MC_ADDS : "flex flex-col"}>
           {listed && <AddMachine model={model} first={machines.length === 0} onStart={start} />}
-          <NewSandbox model={model} />
+          <NewSandbox model={model} provider="e2b" />
+          <NewSandbox model={model} provider="daytona" />
         </div>
       </div>
     </DialogShell>

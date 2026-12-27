@@ -11,12 +11,12 @@ const groups = (on: Parameters<typeof groupConnectors>[1]) =>
 test("connections that are on lead, the next two are known to be off, and an unread one is never suggested", () => {
   expect(groups({})).toEqual({
     start: ["github", "phone", "lark", "weixin"],
-    more: ["e2b", "machines", "inbox", "mcp"],
+    more: ["e2b", "daytona", "machines", "inbox", "mcp"],
   })
-  expect(groups({ github: true, phone: null, lark: false, weixin: false, e2b: false })).toEqual({
+  expect(groups({ github: true, phone: null, lark: false, weixin: false, e2b: false, daytona: false })).toEqual({
     connected: ["github"],
     next: ["lark", "weixin"],
-    more: ["phone", "e2b", "machines", "inbox", "mcp"],
+    more: ["phone", "e2b", "daytona", "machines", "inbox", "mcp"],
   })
 })
 
@@ -29,6 +29,7 @@ test("the phone is picked first only when GitHub is on and no device is paired",
 
 test("a link to a connector opens its row, and the old chat link opens Lark", () => {
   expect(connectorOf("e2b")).toBe("e2b")
+  expect(connectorOf("daytona")).toBe("daytona")
   expect(connectorOf("chat")).toBe("lark")
   expect(connectorOf("nope")).toBeUndefined()
 })

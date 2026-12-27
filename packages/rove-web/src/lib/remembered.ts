@@ -46,6 +46,7 @@ const KEPT_OPS: ReadonlySet<string> = new Set([
   "diff.files",
   "github.status",
   "e2b.status",
+  "daytona.status",
   "connectors.chat",
   "phone.list",
   "plugins.list",

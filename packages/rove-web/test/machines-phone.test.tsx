@@ -59,6 +59,9 @@ test("a machine that cannot be reached shows why and Check again without opening
 
 test("a new sandbox is offered only when the computer can open one", () => {
   expect(html([online])).not.toContain("New E2B sandbox")
+  expect(html([online])).not.toContain("New Daytona sandbox")
   remember(model, "machines.list", undefined, { machines: [online], sandboxes: ["e2b"] })
   expect(buttons(html([online])).at(-1)).toContain("New E2B sandbox")
+  remember(model, "machines.list", undefined, { machines: [online], sandboxes: ["daytona"] })
+  expect(buttons(html([online])).at(-1)).toContain("New Daytona sandbox")
 })
