@@ -162,6 +162,10 @@ func (d *TextDoc) finishWrite(reply WriteReply, err error, text string, before *
 			st.Outside++
 		}
 	})
+	if reply.Locked && !d.toldLocked && d.OnLocked != nil {
+		d.toldLocked = true
+		d.OnLocked()
+	}
 	if changed {
 		d.schedule(0)
 	}

@@ -117,6 +117,17 @@ func (m *Model) submitNew() {
 	}()
 }
 
+func (m *Model) leave(e *docEntry) {
+	e.showing = false
+	m.app.Post(func() {
+		e.td.Settle(func() {
+			if !e.showing && m.docs[e.key] == e && e.td.Unsaved() {
+				m.notify(fill(trPeek("editor.left"), "name", e.name))
+			}
+		})
+	})
+}
+
 func (m *Model) openRenameDialog(taskID, from string) {
 	if !m.canActNow(taskID, from) {
 		return
