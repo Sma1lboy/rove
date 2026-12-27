@@ -1,10 +1,11 @@
 import { BOT_CONNECTOR } from "@sma1lboy/rove-core/bots/store.ts"
 import { type DaemonRpc, taskRows } from "@sma1lboy/rove-core/client/daemon-session.ts"
+import { canonicalize } from "@sma1lboy/rove-core/orchestrator/worktree/paths.ts"
 import { isRemoteRepoKey, storedRepos } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import { isUngrouped } from "@sma1lboy/rove-core/types/task-scratch.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { resolvePtyOwner } from "@sma1lboy/rove-daemon/daemon/worktree/cwd-task.ts"
-import { samePath } from "@sma1lboy/rove-daemon/path-identity.ts"
+import { pathWithin, samePath } from "@sma1lboy/rove-daemon/path-identity.ts"
 import { lineageRootId } from "@sma1lboy/rove-daemon/task-tree.ts"
 import { verifiedSelfSession } from "../runtime/dispatcher.ts"
 import { ApiError, type VerbContext, helpStep } from "../verbs/types.ts"
@@ -58,22 +59,33 @@ export async function resolveAddParent(
   repo: string | undefined,
 ): Promise<SerializedTask | null> {
   if (flags.parent) return await getLivePlace(daemon, flags.parent)
-  if (flags.noParent) return null
   if (!ctx.caller.cli || ctx.caller.forwarded) return requireOrNull(flags)
   const self = await verifiedSelfSession()
   if (!self) return requireOrNull(flags)
   const tasks = await taskRows(daemon, CALLER_FIELDS).catch(() => [])
-  const caller = tasks.find((task) => task.id === resolvePtyOwner(tasks, self.taskId, self.tabId))
-  if (!caller) return requireOrNull(flags)
-  if ([caller, tasks.find((task) => task.id === lineageRootId(tasks, caller.id))].some((t) => t?.archived)) {
-    return requireOrNull(flags)
-  }
+  const callerId = resolvePtyOwner(tasks, self.taskId, self.tabId)
+  const caller = tasks.find((task) => task.id === callerId)
+  if (!caller || caller.archived) return requireOrNull(flags)
+  const rootId = lineageRootId(tasks, caller.id)
+  const root = tasks.find((task) => task.id === rootId)
+  if (!root || root.archived) return requireOrNull(flags)
   if (flags.takesParentRepo) return getParent(daemon, caller.id)
-  const root = tasks.find((task) => task.id === lineageRootId(tasks, caller.id))
-  if (!root || root.routine || isRemoteRepoKey(root.repo) || repo === undefined) return null
+  if (root.routine || isRemoteRepoKey(root.repo) || repo === undefined) return null
+  const bot = root.connector === BOT_CONNECTOR
+  const destination = bot && !isRemoteRepoKey(repo) ? canonicalize(repo) : repo
+  if (bot && pathWithin(root.repo, destination) !== null) return getParent(daemon, caller.id)
+  if (flags.noParent) return null
   const ownRepo = samePath(await ctx.runtime.resolveRepoRoot(root.repo), repo)
-  const botScratch = root.connector === BOT_CONNECTOR && !isSidebarProject(tasks, repo)
+  const botScratch = bot && !isSidebarProject(tasks, destination)
   return ownRepo || botScratch ? getParent(daemon, caller.id) : null
+}
+
+export function addWarnings(ctx: VerbContext, nested: boolean, engineWarnings: readonly string[] = []) {
+  const warnings =
+    nested && ctx.args.bool("no-parent")
+      ? [...engineWarnings, "Sessions inside the bot's home stay under the bot even with --no-parent."]
+      : engineWarnings
+  return warnings.length ? { warnings } : {}
 }
 
 const CALLER_FIELDS = [
@@ -152,6 +164,7 @@ export async function placeAdd(
   if (flags.noWorktree) return { kind: "shared", parentId }
   if (flags.isolateIn) return { kind: "cut", parentId, isolateIn: flags.isolateIn }
   const tip =
+    !flags.noParent &&
     !create.fork &&
     !create.ownWorkspace &&
     !create.baseRef &&

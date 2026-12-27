@@ -31,17 +31,24 @@ Inside a Rove session `add` makes a **child of yours**: it shows under your
 top-level task and its worktree is cut from your CURRENT branch tip, so it
 builds on what you committed (uncommitted edits do not come along —
 `parentDirty: true` in the reply says you had some; commit first if the child
-needs them). It nests only in your own repo; another `--repo` stays a
-top-level task. **A bot is different:** a `--repo` that is not yet a project in
-the sidebar stays under the bot and adds no project, which is right for a try of
-one or two sessions; one that is a project (`repo-list`) goes there. "Put this
-session under you" (挂你下面) said to a bot, or a small try it started that sits
-outside as its own project: `update --task-id <id> --parent "$ROVE_TASK_ID"`,
-one command. Only sessions the bot started or the owner named. The owner wants
-one on its own: `update --task-id <id> --parent none`, or **Move out to its own
-workspace** in its row menu; never pull that one back. `--no-parent` is the unrelated top-level task cut from the repo
-default, `--parent ID` nests under another task. Whether it has a parent and
-what passes between you are separate choices: `--handoff-from tab-N` (with
+needs them). Another `--repo` normally stays top level. `--parent ID` picks a
+parent in any repo. `--no-parent` normally makes a top-level task from the repo default.
+
+**From a bot or any session under it**
+
+- Inside that bot's home, including `work/`, omit `--no-parent`. Even with it, the
+  session stays under the bot and Rove explains why in `.warnings`. An older
+  top-level session in that folder does not change where new workers go.
+- Elsewhere a new folder stays under the bot by default. Work for an existing
+  sidebar project goes there. For temporary workers in that project, such as
+  blind reviews, use `add --repo <path> --parent "$ROVE_TASK_ID"`. This also
+  works for a whole `--count` or `--agents` group. Replies come back to you.
+- To bring a small experiment back under the bot, use `update --task-id <id>
+  --parent "$ROVE_TASK_ID"` only for sessions you started or the owner named.
+  To give one its own workspace, use `update --task-id <id> --parent none` or
+  **Move out to its own workspace** in its row menu. Respect that choice.
+
+Nesting and handoff are separate choices. `--handoff-from tab-N` (with
 `--no-worktree`) hands that tab's conversation to the child; the reply address
 (on by default, `--no-dispatcher` off) lets its bare `send` report back to you.
 
@@ -115,9 +122,7 @@ rove api add --repo "$PWD" --title "focused title" --command claude --model opus
 rove api add --repo "$PWD" --count 3 --command <engine> --model <model> --prompt "<prompt>"
 rove api add --repo "$PWD" --agents claude:2,codex:1 \
   --agent-models "claude=<model>,codex=<model>" --prompt "<prompt>"
-# From inside a Rove session `add` nests the new task under yours (shown under your
-# top-level task) and cuts its worktree from YOUR current branch tip, not the repo
-# default. --no-parent makes an unrelated top-level task from the repo default instead.
+# Outside the bot's home, start an unrelated top-level task from the repo default.
 rove api add --repo "$PWD" --no-parent --command <engine> --model <model> --prompt "<prompt>"
 # A child that SHARES this task's directory (same files; read-only parallel work):
 rove api add --no-worktree --command codex --model <model> --prompt "<prompt>"

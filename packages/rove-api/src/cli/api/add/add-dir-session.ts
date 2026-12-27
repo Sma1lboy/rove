@@ -9,7 +9,7 @@ import { dispatcherEnvPayload, withPeerProvenance } from "../runtime/dispatcher.
 import { ApiError, type VerbContext, helpStep } from "../verbs/types.ts"
 import { applyPostCreateFlags, deliverArmed, persistPrompt } from "./add-delivery.ts"
 import { effortFor, engineChoice, launchedEngine, modelFor, profileFor } from "./add-engine-fields.ts"
-import { type ParentFlags, resolveAddParent } from "./add-parent.ts"
+import { type ParentFlags, addWarnings, resolveAddParent } from "./add-parent.ts"
 
 const NEEDS_GIT = [
   "branch",
@@ -132,5 +132,5 @@ export async function addInPlainFolder(ctx: VerbContext, dir: string, flags: Par
     ...(args.bool("no-dispatcher") === true ? {} : await dispatcherEnvPayload(daemon)),
     ...(parent ? { parentTaskId: parent.id } : {}),
   })
-  return startDirSession(ctx, daemon, task, dir, { home: homeDir(), worktree: false })
+  return startDirSession(ctx, daemon, task, dir, { home: homeDir(), worktree: false, ...addWarnings(ctx, !!parent) })
 }
