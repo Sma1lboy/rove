@@ -58,7 +58,7 @@ func runRow(app *state.App, m *Model, run Run, now time.Time) {
 		}
 		if run.Error != "" {
 			summary, _ := runErrorText(run.Error)
-			ui.Text(summary).Style(s.FontSize(kit.Type(app).Meta), s.Wrap(true), s.TextColor(app.Palette.Get().Warning))
+			ui.Text(summary).Style(s.FontSize(kit.Type(app).Meta), s.Wrap(true), s.Padding(0, 0, 0, 21), s.TextColor(app.Palette.Get().Subtle))
 		}
 		if run.PrecheckResult != nil {
 			precheckDetail(app, run.PrecheckResult)

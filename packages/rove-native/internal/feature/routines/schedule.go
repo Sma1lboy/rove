@@ -204,6 +204,7 @@ func describeSchedule(expr string) string {
 	if p == nil {
 		return ""
 	}
+	at := fill("routines.schedule.atClock", "time", p.Time)
 	switch p.Kind {
 	case "interval":
 		if p.Unit == "minute" {
@@ -217,24 +218,24 @@ func describeSchedule(expr string) string {
 		}
 		return fill("routines.schedule.everyHours", "n", strconv.Itoa(p.Every))
 	case "monthly":
-		return fill("routines.schedule.monthly", "day", strconv.Itoa(p.Day), "at", p.Time)
+		return fill("routines.schedule.monthly", "day", strconv.Itoa(p.Day), "at", at)
 	case "daily":
-		return fill("routines.schedule.daily", "at", p.Time)
+		return fill("routines.schedule.daily", "at", at)
 	case "weekdays":
-		return fill("routines.schedule.weekdays", "at", p.Time)
+		return fill("routines.schedule.weekdays", "at", at)
 	case "weekly":
 		days := mondayFirst(p.Days)
 		if len(days) == 7 {
-			return fill("routines.schedule.daily", "at", p.Time)
+			return fill("routines.schedule.daily", "at", at)
 		}
 		if len(days) == 2 && days[0] == 6 && days[1] == 0 {
-			return fill("routines.schedule.weekends", "at", p.Time)
+			return fill("routines.schedule.weekends", "at", at)
 		}
 		names := make([]string, 0, len(days))
 		for _, d := range days {
 			names = append(names, i18nPeek("routines.dow."+dowCode(d)))
 		}
-		return fill("routines.schedule.onWeekday", "weekday", strings.Join(names, i18nPeek("routines.dowAnd")), "at", p.Time)
+		return fill("routines.schedule.onWeekday", "weekday", strings.Join(names, i18nPeek("routines.dowAnd")), "at", at)
 	}
 	return ""
 }

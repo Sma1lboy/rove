@@ -29,7 +29,7 @@ func chipPill(app *state.App, key string, label func() string, active bool, onCl
 			if hovered.Get() {
 				return p.Hover
 			}
-			return p.Inset
+			return s.Transparent
 		}),
 	).OnHover(hovered.Set).OnClick(onClick).Key(key).Role(ui.RoleButton).Label(label).Children(func() {
 		ui.Text(label).Style(
@@ -37,7 +37,7 @@ func chipPill(app *state.App, key string, label func() string, active bool, onCl
 			s.TextColor(func() s.Color {
 				p := app.Palette.Get()
 				if active {
-					return p.Accent
+					return p.Ink
 				}
 				return p.Muted
 			}),
@@ -65,7 +65,6 @@ func rTextInput(app *state.App, sig *ui.Signal[string], key, label, placeholder 
 		s.Width(s.Fill), s.Height(34), s.Padding(0, 10), s.Radius(8),
 		s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
 		s.Focused(s.BorderColor(s.Palette.Focus)),
-		s.Background(func() s.Color { return app.Palette.Get().Inset }),
 		s.FontSize(kit.Type(app).Body), s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 		s.PlaceholderColor(func() s.Color { return app.Palette.Get().Muted }),
 	).Key(key).Label(func() string { return label })
@@ -81,7 +80,6 @@ func rTextArea(app *state.App, sig *ui.Signal[string], key, label, placeholder s
 		s.Width(s.Fill), s.MinHeight(minH), s.MaxHeight(maxH), s.Padding(8, 10), s.Radius(8),
 		s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
 		s.Focused(s.BorderColor(s.Palette.Focus)),
-		s.Background(func() s.Color { return app.Palette.Get().Inset }),
 		s.FontSize(kit.Type(app).Body), s.LineHeight(1.45), s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 		s.PlaceholderColor(func() s.Color { return app.Palette.Get().Muted }),
 	).Key(key).Label(func() string { return label })

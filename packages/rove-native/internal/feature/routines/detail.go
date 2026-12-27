@@ -122,9 +122,9 @@ func routineDetail(app *state.App, m *Model, a Automation) {
 			ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Wrap(true), s.Align(s.Center)).Children(func() {
 				if desc != "" {
 					if a.Script == nil {
-						kit.Link(app, "routines-edit-schedule", kit.Fixed(desc), func() { m.OpenEdit(a) }, kit.Ink)
+						kit.Link(app, "routines-edit-schedule", kit.Fixed(capitalize(desc)), func() { m.OpenEdit(a) }).Style(s.Margin(-4, 0, -4, -6))
 					} else {
-						ui.Text(desc).Style(s.FontSize(kit.Type(app).Body), s.TextColor(app.Palette.Get().Ink))
+						ui.Text(capitalize(desc)).Style(s.FontSize(kit.Type(app).Body), s.TextColor(app.Palette.Get().Ink))
 					}
 				}
 				ui.Text(a.Schedule).Style(s.FontSize(kit.Type(app).Meta), s.Font(theme.MonoFont), s.TextColor(app.Palette.Get().Muted))

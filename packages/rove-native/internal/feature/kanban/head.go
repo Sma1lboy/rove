@@ -45,7 +45,7 @@ func projectPick(app *state.App, key, current string, repos []string, pick func(
 func loadFailed(app *state.App, key, message string, retry func()) {
 	ui.Row().Style(s.Width(s.Fill), s.Padding(8, 24), s.Gap(10), s.Align(s.Center)).Children(func() {
 		ui.Text(func() string { return strings.ReplaceAll(i18nT("kanban.loadFailed"), "{error}", message) }).Style(
-			s.FontSize(kit.Type(app).Body), s.Grow(1), s.MinWidth(0), s.Wrap(true),
+			s.FontSize(kit.Type(app).Body), s.Shrink(1), s.MinWidth(0), s.Wrap(true),
 			s.TextColor(func() s.Color { return app.Palette.Get().Error }),
 		)
 		kit.Button(app, kit.ButtonProps{Key: key, Label: tr("kit.retry"), OnClick: retry})

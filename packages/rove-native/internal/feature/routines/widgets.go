@@ -13,9 +13,13 @@ import (
 )
 
 func metaRow(app *state.App, label string, value func()) {
+	width := float32(60)
+	if localeEn() {
+		width = 76
+	}
 	ui.Row().Style(s.Width(s.Fill), s.Gap(12), s.Align(s.Start)).Children(func() {
 		ui.Text(label).Style(
-			s.FontSize(kit.Type(app).Meta), s.Width(96), s.NoShrink(true),
+			s.FontSize(kit.Type(app).Meta), s.Width(width), s.NoShrink(true),
 			s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 		)
 		ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(value)

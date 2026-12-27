@@ -96,7 +96,7 @@ func engineBlock(app *state.App, m *Model, eng EngineUse) {
 		n = min(n, sessionsShown)
 	}
 	ui.Column().Style(s.Width(s.Fill)).Children(func() {
-		ui.Column().Style(s.Padding(2, ch(app))).Children(func() {
+		ui.Column().Style(s.Padding(2, 0)).Children(func() {
 			leader(app, func() {
 				text(app, m.EngineName(eng.Engine), inkC).Style(s.FontWeight(s.Bold))
 			}, func() {
@@ -177,7 +177,7 @@ func useLine(app *state.App, m *Model, name, taskID string, faint bool, use, of 
 			Style(s.PaddingLeft(2 * ch(app)))
 	}
 	if taskID == "" {
-		ui.Column().Style(s.Padding(2, ch(app))).Children(body)
+		ui.Column().Style(s.Padding(2, 0)).Children(body)
 		return
 	}
 	pressable(app, "usage-session:"+taskID, name, func() { m.OpenSession(taskID) }, body)

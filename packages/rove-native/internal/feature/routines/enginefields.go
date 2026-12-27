@@ -79,7 +79,7 @@ func enginePickers(app *state.App, m *Model, engineSig, modelSig, effortSig *ui.
 		ui.Column().Style(s.Gap(4)).Children(func() {
 			sel := ui.SelectNamed(engineSig, engOpts, func(v string) string {
 				if v == "" {
-					return i18n.T("routines.engineDefault")
+					return i18n.T("routines.engineChipDefault")
 				}
 				return m.engineName(v)
 			})

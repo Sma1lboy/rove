@@ -44,7 +44,7 @@ func drawerDialog(app *state.App, m *Model) {
 			)
 			kit.CloseButton(app, "kanban-form-close", m.CloseDrawerRequest)
 		})
-		ui.ScrollView().Style(s.MinHeight(0), s.Width(s.Fill), s.Gap(16)).Children(func() {
+		ui.ScrollView().Style(s.MinHeight(0), s.Width(s.Fill), s.Gap(16), s.Padding(0, 8, 0, 0)).Children(func() {
 			if !create {
 				statusHead(app, m, issue)
 			}
