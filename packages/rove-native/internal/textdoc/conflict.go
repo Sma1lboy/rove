@@ -26,19 +26,6 @@ func (d *TextDoc) Overwrite() {
 	go func() {
 		reply, err := d.src.Write(sent, base)
 		d.post(func() {
-			if err == nil && !reply.HasConflict {
-				savedText := d.peek().Text
-				d.saved(savedText, reply.Rev)
-				d.put(func(st *State) {
-					st.Saving = false
-					st.Conflict = nil
-					st.Locked = reply.Locked
-				})
-				if savedText != text {
-					d.schedule(0)
-				}
-				return
-			}
 			d.applyWrite(reply, err, text, sent)
 		})
 	}()
