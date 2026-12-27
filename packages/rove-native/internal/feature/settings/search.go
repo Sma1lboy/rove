@@ -14,6 +14,7 @@ type searchRow struct {
 	hintKey  string
 	hint     func() string
 	keywords string
+	groupKey string
 }
 
 type sectionDef struct {
@@ -61,6 +62,7 @@ type searchHit struct {
 	hintKey   string
 	hintText  string
 	hasHint   bool
+	groupKey  string
 }
 
 func (m *model) searchHits() []searchHit {
@@ -109,6 +111,7 @@ func (m *model) searchHits() []searchHit {
 					hintKey:   row.hintKey,
 					hintText:  hint,
 					hasHint:   hint != "",
+					groupKey:  row.groupKey,
 				})
 			}
 		}

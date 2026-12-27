@@ -10,6 +10,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -67,7 +68,7 @@ func (p *pane) quoteOverlay(app *state.App) {
 		leaf := p.leaf
 		return p.QuoteSelected.Get() && p.TabKind.Get() == "engine" && p.Term.Get() != nil && (leaf == "" || leaf == "leaf-1")
 	}, func() {
-		sz := typeScale(app)
+		sz := kit.Type(app)
 		ui.Button(func() string { return i18n.T("terminal.quoteAction") }).
 			Key("terminal-quote").
 			Label(func() string { return i18n.T("terminal.quoteTitle") }).
@@ -123,23 +124,23 @@ func (p *pane) failureBar(app *state.App) {
 		bar := p.noticeColumn(app)
 		bar.Children(func() {
 			ui.Text(func() string { return failureLine(f) }).Style(
-				s.FontSize(typeScale(app).Meta), s.TextColor(func() s.Color { return app.Palette.Get().Error }),
+				s.FontSize(kit.Type(app).Meta), s.TextColor(func() s.Color { return app.Palette.Get().Error }),
 			)
 			if f.Output != "" {
 				ui.Text(func() string { return f.Output }).Style(
-					s.Font("monospace"), s.FontSize(typeScale(app).Meta), s.LineHeight(1.35),
+					s.Font("monospace"), s.FontSize(kit.Type(app).Meta), s.LineHeight(1.35),
 					s.TextColor(func() s.Color { return app.Palette.Get().Muted }), s.MaxWidth(420),
 				)
 			}
 			if p.leaf == "" {
 				row := ui.Row().Style(s.Gap(8), s.Align(s.Center))
 				row.Children(func() {
-					linkButton(app, func() string {
+					kit.Link(app, "terminal-failure-retry", func() string {
 						if p.Reopening.Get() {
 							return i18n.T("terminal.reopening")
 						}
 						return i18n.T("terminal.retry")
-					}, "terminal-failure-retry", p.Reopen)
+					}, p.Reopen)
 				})
 			}
 		})
@@ -161,7 +162,7 @@ func (p *pane) resumeQuota() {
 		err := p.m.do(ctx, "task.resumeQuota", map[string]any{"taskId": taskID}, nil)
 		p.m.dispatch(func() {
 			if err != nil {
-				p.failNotice(errorText(err))
+				p.failNotice(kit.ErrorText(err))
 				return
 			}
 			if p.s != nil {
@@ -231,7 +232,7 @@ func (p *pane) resumeInterrupted(row state.Attention) {
 		err := p.m.do(ctx, "task.resumeInterrupted", args, &reply)
 		p.m.dispatch(func() {
 			if err != nil {
-				p.failNotice(errorText(err))
+				p.failNotice(kit.ErrorText(err))
 				return
 			}
 			for _, res := range reply.Results {
@@ -266,7 +267,7 @@ func (p *pane) dismissInterrupted(row state.Attention) {
 		err := p.m.do(ctx, "attention.dismiss", args, nil)
 		p.m.dispatch(func() {
 			if err != nil {
-				p.failNotice(errorText(err))
+				p.failNotice(kit.ErrorText(err))
 			}
 		})
 	}()
@@ -296,23 +297,23 @@ func (p *pane) interruptedBar(app *state.App) {
 		bar := p.noticeColumn(app)
 		bar.Children(func() {
 			ui.Text(func() string { return interruptedText(row) }).Style(
-				s.FontSize(typeScale(app).Meta), s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+				s.FontSize(kit.Type(app).Meta), s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 			)
 			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
 				if in.Needs == nil || resuming {
-					linkButton(app, func() string {
+					kit.Link(app, "terminal-interrupted-continue", func() string {
 						if resuming {
 							return i18n.T("terminal.continuing")
 						}
 						return i18n.T("terminal.continue")
-					}, "terminal-interrupted-continue", func() {
+					}, func() {
 						if !resuming {
 							p.resumeInterrupted(row)
 						}
 					})
 				}
 				if !resuming {
-					linkButton(app, func() string { return i18n.T("terminal.dismiss") }, "terminal-interrupted-dismiss", func() {
+					kit.Link(app, "terminal-interrupted-dismiss", func() string { return i18n.T("terminal.dismiss") }, func() {
 						p.dismissInterrupted(row)
 					})
 				}
