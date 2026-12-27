@@ -2,4 +2,4 @@
 "@sma1lboy/rove": patch
 ---
 
-[web] Dragging over lines of a large file selects them even when the colours arrive just as the mouse goes down.
+[web] Selecting lines of an open file no longer loses its last line when an agent writes another file, or when the colours arrive just as the mouse goes down.
