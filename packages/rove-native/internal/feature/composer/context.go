@@ -51,13 +51,13 @@ func contextChip(app *state.App, r *feature.Registry, h feature.ComposerHandle, 
 					meter.DrawRing(p, rect, n, meter.Tone(pal, n, pal.Ink))
 				})
 		})
-		ui.Effect(func() {
-			percent()
-			ui.AfterFrame(func() {
-				if ring.Valid() {
-					ring.Repaint()
-				}
-			})
+		ui.Watch(func() float64 {
+			n, _ := percent()
+			return n
+		}, func(_, _ float64) {
+			if ring.Valid() {
+				ring.Repaint()
+			}
 		})
 		ui.PopoverBase(btn, sc.contextOpen, func(panel ui.Element) {
 			popoverPanel(app, panel)
