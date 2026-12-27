@@ -2,24 +2,12 @@ package keys
 
 import (
 	"log"
-	"sync"
 	"time"
 
 	"rove-native/internal/feature"
 	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
-
-var (
-	modPaneMu sync.Mutex
-	modPaneFn func(app *state.App, reg *feature.Registry, taskID, pane string)
-)
-
-func SetModPaneHandler(fn func(app *state.App, reg *feature.Registry, taskID, pane string)) {
-	modPaneMu.Lock()
-	modPaneFn = fn
-	modPaneMu.Unlock()
-}
 
 func fireMod(app *state.App, reg *feature.Registry, mod ModChord) {
 	go func() {
@@ -37,13 +25,6 @@ func fireMod(app *state.App, reg *feature.Registry, mod ModChord) {
 			TabID string `json:"tabId"`
 		}
 		args := map[string]any{"taskId": taskID, "pane": mod.Target}
-		modPaneMu.Lock()
-		handler := modPaneFn
-		modPaneMu.Unlock()
-		if handler != nil {
-			handler(app, reg, taskID, mod.Target)
-			return
-		}
 		if err := kit.Call(app, 20*time.Second, "plugin.paneOpen", args, &reply); err != nil {
 			log.Printf("[rove-native] plugin.paneOpen %s: %v", mod.Target, err)
 			return

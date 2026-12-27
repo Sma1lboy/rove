@@ -422,10 +422,6 @@ func (r *Registry) AddPreview(p Preview) {
 	r.previews = append(r.previews, p)
 }
 
-func (r *Registry) Previews() []Preview {
-	return r.previews
-}
-
 func (r *Registry) PreviewFor(path string) (Preview, bool) {
 	for _, p := range r.previews {
 		if p.Match != nil && p.Match(path) {

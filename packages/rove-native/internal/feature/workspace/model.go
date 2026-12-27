@@ -86,7 +86,6 @@ type Model struct {
 
 	tasks map[string]*taskState
 
-	mu              sync.Mutex
 	alerts          map[string]paneMem
 	SidebarRev      *ui.Signal[int]
 	sidebarTabs     map[string][]Tab

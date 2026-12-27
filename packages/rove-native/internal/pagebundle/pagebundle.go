@@ -5,7 +5,6 @@ import (
 	"encoding/base64"
 	"regexp"
 	"strings"
-	"unicode/utf8"
 
 	"golang.org/x/net/html"
 )
@@ -270,14 +269,6 @@ func attrIndex(n *html.Node, key string) int {
 	return -1
 }
 
-func setAttr(n *html.Node, key, val string) {
-	if i := attrIndex(n, key); i >= 0 {
-		n.Attr[i].Val = val
-		return
-	}
-	n.Attr = append(n.Attr, html.Attribute{Key: key, Val: val})
-}
-
 func removeAttr(n *html.Node, key string) {
 	for i := range n.Attr {
 		if n.Attr[i].Key == key {
@@ -483,11 +474,4 @@ func SvgPage(source string) string {
 	svg := regexp.MustCompile(`(?is)<\?xml.*?\?>`).ReplaceAllString(source, "")
 	svg = regexp.MustCompile(`(?is)<!doctype[^>\[]*(?:\[.*?\])?[^>]*>`).ReplaceAllString(svg, "")
 	return `<!doctype html><style>body{margin:12px}body>svg[viewBox]{max-width:100%;height:auto}</style>` + svg
-}
-
-func validUTF8(s string) string {
-	if utf8.ValidString(s) {
-		return s
-	}
-	return strings.ToValidUTF8(s, "\uFFFD")
 }

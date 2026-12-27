@@ -21,7 +21,6 @@ type SourceView struct {
 	St           *editor.State
 	applying     bool
 	lastText     string
-	lastRO       bool
 	lastPals     theme.Palettes
 	el           ui.Element
 	focusPending bool
@@ -154,32 +153,6 @@ func (sv *SourceView) Wrap(before, after string) {
 		sv.St.Select(sel.Start()+len(before), sel.Start()+len(before)+len(text))
 	})
 	sv.St.Refresh()
-}
-
-func (sv *SourceView) LinePrefix(prefix string) {
-	sel := sv.St.Selection()
-	start := sel.Start()
-	lineStart := sv.Buf.Offset(editor.Pos{Line: sv.Buf.Pos(start).Line})
-	if lineStart < start {
-		sv.Buf.Edit(editor.Edit{Start: lineStart, End: lineStart, Text: prefix})
-	} else {
-		sv.Buf.Edit(editor.Edit{Start: lineStart, End: lineStart, Text: prefix})
-	}
-	sv.Doc.Edit(fileText(sv.Buf))
-}
-
-func (sv *SourceView) InsertBlock(text string) {
-	sel := sv.St.Selection()
-	start := sel.Start()
-	pos := sv.Buf.Pos(start)
-	lineStart := sv.Buf.Offset(editor.Pos{Line: pos.Line})
-	ins := text
-	cur := sv.Buf.Slice(lineStart, start)
-	if strings.TrimSpace(cur) != "" {
-		ins = "\n" + ins
-	}
-	sv.Buf.Edit(editor.Edit{Start: start, End: start, Text: ins})
-	sv.Doc.Edit(fileText(sv.Buf))
 }
 
 func (sv *SourceView) Text() string { return fileText(sv.Buf) }

@@ -6,19 +6,9 @@ import (
 	"strings"
 )
 
-const defaultURL = "http://127.0.0.1:7878"
-
 type Config struct {
 	URL   string
 	Token string
-}
-
-func ConfigFromEnv(getenv func(string) string) (Config, error) {
-	raw := strings.TrimSpace(getenv("ROVE_NATIVE_URL"))
-	if raw == "" {
-		raw = defaultURL
-	}
-	return ParseConfig(raw, strings.TrimSpace(getenv("ROVE_NATIVE_TOKEN")))
 }
 
 func ParseConfig(raw, token string) (Config, error) {

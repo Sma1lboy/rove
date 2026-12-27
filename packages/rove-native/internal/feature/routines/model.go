@@ -22,7 +22,6 @@ type Model struct {
 	mu      sync.Mutex
 	request func(context.Context, string, any, any) error
 	post    func(func())
-	noFetch bool
 	ctx     *ui.Context
 
 	listBusy   bool
@@ -213,12 +212,6 @@ func (m *Model) release(key string) {
 	m.mu.Lock()
 	delete(m.inFlight, key)
 	m.mu.Unlock()
-}
-
-func (m *Model) inFlightNow(key string) bool {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	return m.inFlight[key]
 }
 
 func (m *Model) setBusy(key string, on bool) {

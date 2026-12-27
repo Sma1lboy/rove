@@ -72,16 +72,6 @@ func (s *noteStore) get(key string) []DocNote {
 	return append([]DocNote(nil), s.items[key]...)
 }
 
-func (s *noteStore) all() map[string][]DocNote {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	out := make(map[string][]DocNote, len(s.items))
-	for k, v := range s.items {
-		out[k] = append([]DocNote(nil), v...)
-	}
-	return out
-}
-
 func (s *noteStore) put(key string, notes []DocNote) {
 	s.mu.Lock()
 	if len(notes) == 0 {

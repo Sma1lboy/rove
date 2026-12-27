@@ -35,7 +35,6 @@ type recapStore struct {
 	loaded   bool
 	previous map[string]bool
 	saved    string
-	changes  []recapChange
 }
 
 var recaps sync.Map

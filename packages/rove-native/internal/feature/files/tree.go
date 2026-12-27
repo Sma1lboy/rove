@@ -236,76 +236,6 @@ const (
 	scopeTurn
 )
 
-type changedFile struct {
-	path     string
-	name     string
-	dirPath  string
-	status   string
-	state    fileState
-	added    int
-	deleted  int
-	hasAdded bool
-	hasDelta bool
-}
-
-func changedEntry(row diffFileRow, status string, added, deleted *int) changedFile {
-	f := changedFile{path: row.Path, status: status, state: stateOf(status)}
-	slash := strings.LastIndexByte(row.Path, '/')
-	if slash >= 0 {
-		f.dirPath = row.Path[:slash]
-		f.name = row.Path[slash+1:]
-	} else {
-		f.name = row.Path
-	}
-	if added != nil {
-		f.added = *added
-		f.hasAdded = true
-		if *added > 0 {
-			f.hasDelta = true
-		}
-	}
-	if deleted != nil {
-		f.deleted = *deleted
-		if *deleted > 0 {
-			f.hasDelta = true
-		}
-	}
-	return f
-}
-
-func changedFiles(rows []diffFileRow, scope int) []changedFile {
-	byPath := map[string]changedFile{}
-	set := func(f changedFile) {
-		byPath[f.path] = f
-	}
-	for _, row := range rows {
-		switch scope {
-		case scopeAll:
-			if row.Scope == "working" {
-				set(changedEntry(row, row.Status, row.Added, row.Deleted))
-			} else if _, ok := byPath[row.Path]; !ok {
-				set(changedEntry(row, row.Status, row.Added, row.Deleted))
-			}
-		case scopeWorking:
-			if row.Scope == "working" {
-				set(changedEntry(row, row.Status, row.Added, row.Deleted))
-			}
-		case scopeCommitted:
-			if row.Scope == "branch" {
-				set(changedEntry(row, row.Status, row.Added, row.Deleted))
-			} else if row.Scope == "working" && row.Committed != nil {
-				set(changedEntry(row, row.Committed.Status, row.Committed.Added, row.Committed.Deleted))
-			}
-		}
-	}
-	out := make([]changedFile, 0, len(byPath))
-	for _, f := range byPath {
-		out = append(out, f)
-	}
-	sort.Slice(out, func(i, j int) bool { return out[i].path < out[j].path })
-	return out
-}
-
 func diffScopeArg(scope int, _ string) string {
 	switch scope {
 	case scopeWorking:
@@ -317,10 +247,6 @@ func diffScopeArg(scope int, _ string) string {
 	default:
 		return "task"
 	}
-}
-
-func noteText(n *diffNote) string {
-	return noteTextWith(i18n.T, n)
 }
 
 func noteTextPeek(n *diffNote) string {

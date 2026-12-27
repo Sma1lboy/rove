@@ -31,18 +31,6 @@ func sandboxes(app *state.App) (out []machineRow) {
 	return out
 }
 
-func sandboxOwner(app *state.App, machine, taskID string) string {
-	if machine == "" {
-		return ""
-	}
-	for _, m := range sandboxes(app) {
-		if m.SandboxOwner == taskID {
-			return m.Alias
-		}
-	}
-	return ""
-}
-
 func inUse(rows []state.Task, machine, except string) bool {
 	for _, r := range rows {
 		if r.ID != except && r.WorkspaceOn == machine {

@@ -183,22 +183,6 @@ func (t *Transcript) Entries() []RawEntry {
 	return out
 }
 
-type userMessage struct {
-	Index int
-	Text  string
-}
-
-func (t *Transcript) UserMessagesAfter(after int) []userMessage {
-	var out []userMessage
-	for index, entry := range t.msgs {
-		if entry.Role == "user" && index > after {
-			out = append(out, userMessage{Index: index, Text: entry.Text})
-		}
-	}
-	sort.Slice(out, func(i, j int) bool { return out[i].Index < out[j].Index })
-	return out
-}
-
 func (t *Transcript) MaxIndex() int {
 	if !t.hasLast {
 		return -1
@@ -349,10 +333,6 @@ func stringValue(v any) string {
 		return strings.Join(parts, " ")
 	}
 	return ""
-}
-
-func normalizeText(s string) string {
-	return strings.TrimSpace(s)
 }
 
 func markerBlock(blocks []bridge.RawBlock) (string, *int) {

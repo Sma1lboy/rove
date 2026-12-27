@@ -1,9 +1,6 @@
 package keys
 
 import (
-	"rove-native/internal/i18n"
-	"strings"
-
 	"rove-native/internal/feature"
 	"rove-native/internal/state"
 )
@@ -31,14 +28,6 @@ func CurrentSurface(app *state.App, reg *feature.Registry) Surface {
 	return store.Surface()
 }
 
-func HintText(app *state.App, id string) string {
-	store := For(app)
-	if store == nil {
-		return ""
-	}
-	return store.ShortcutText(id)
-}
-
 func BadgeText(app *state.App, id string) string {
 	store := For(app)
 	if store == nil {
@@ -62,32 +51,4 @@ func BadgeText(app *state.App, id string) string {
 		return FormatChord(prefix) + " " + FormatChord(row.PrefixKeys[0])
 	}
 	return ""
-}
-
-func HintLines(app *state.App, ids []string) []struct{ Key, Label string } {
-	store := For(app)
-	if store == nil {
-		return nil
-	}
-	out := make([]struct{ Key, Label string }, 0, len(ids))
-	for _, id := range ids {
-		row, ok := store.Row(id)
-		if !ok {
-			continue
-		}
-		text := store.ShortcutText(id)
-		if text == "" {
-			continue
-		}
-		label := row.DescZH
-		if i18n.LocalePeek() == "en" {
-			label = row.DescEN
-		}
-		out = append(out, struct{ Key, Label string }{Key: text, Label: label})
-	}
-	return out
-}
-
-func TrimControl(text string) string {
-	return strings.TrimSpace(text)
 }

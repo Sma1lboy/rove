@@ -125,10 +125,3 @@ func (m *Model) handleKey(mods ui.Modifiers, key ui.Key) bool {
 	}
 	return keys.HandleTerminalKey(m.app, m.reg, mods, key)
 }
-
-func (m *Model) searchActiveHandled(ts *taskState, tab Tab) bool {
-	if m.hooks.TerminalSearch == nil {
-		return false
-	}
-	return m.hooks.TerminalSearch(m.app, ts.taskID, tab.ID, m.selectedLeaf(ts, tab))
-}

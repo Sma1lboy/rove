@@ -135,14 +135,6 @@ func (m *Model) loadFailed(s *session, gen int, err error) {
 	})
 }
 
-func (m *Model) applyRead(read bridge.TranscriptRead) {
-	s := m.current()
-	if s == nil {
-		return
-	}
-	m.applyReadTo(s, read)
-}
-
 func (m *Model) applyReadTo(s *session, read bridge.TranscriptRead) {
 	m.stopSettle(s)
 	m.resetSubscribe(s)

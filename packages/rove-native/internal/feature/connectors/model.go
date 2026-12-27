@@ -330,13 +330,6 @@ func (m *model) cancelPoll() {
 	}
 }
 
-func (m *model) loadStatusFor(id string) {
-	switch id {
-	case "github", "phone", "lark", "weixin", "e2b":
-		m.refreshDetail(id)
-	}
-}
-
 // copyText writes text and marks the button under key as done.
 func (m *model) copyText(key, text string) {
 	if text == "" || m.ctx == nil {

@@ -44,27 +44,6 @@ func boxButton(el ui.Element, fn func()) ui.Element {
 	})
 }
 
-func chipStyle(app *state.App, active func() bool) s.Attr {
-	return s.Of(
-		s.Height(32), s.Padding(0, 12), s.Radius(8), s.Gap(4), s.Align(s.Center),
-		s.BorderWidth(0), s.Cursor(s.CursorPointer),
-		s.Background(func() s.Color {
-			if active() {
-				return app.Palette.Get().Hover
-			}
-			return s.Transparent
-		}),
-		s.TextColor(func() s.Color {
-			if active() {
-				return app.Palette.Get().Ink
-			}
-			return app.Palette.Get().Muted
-		}),
-		s.Hover(s.Background(s.Palette.SurfaceHover)),
-		s.Disabled(s.Opacity(0.5)),
-	)
-}
-
 func iconToolStyle(app *state.App) s.Attr {
 	return s.Of(
 		s.Width(32), s.Height(32), s.Radius(999), s.Padding(0), s.Align(s.Center), s.Justify(s.Center),

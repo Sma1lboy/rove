@@ -5,7 +5,6 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/i18n"
-	"rove-native/internal/icons"
 	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
@@ -15,16 +14,8 @@ func typeScale(app *state.App) theme.TypeScale {
 	return kit.Type(app)
 }
 
-func monoPx(app *state.App) float32 {
-	return float32(theme.Type(func() float64 { return app.Prefs.Get().UIFontSize }).Mono()) * 0.6
-}
-
 func tr(key string) string     { return i18n.T(key) }
 func trPeek(key string) string { return i18n.Peek(key) }
-
-func paintIcon(name string, size float32, color func() s.Color) {
-	icons.Icon(name).Style(s.Width(size), s.Height(size), s.TextColor(color))
-}
 
 func errorInk(app *state.App) s.Color {
 	p := app.Palette.Get()
@@ -106,6 +97,4 @@ func NoteLine(app *state.App, msg func() string) ui.Element {
 func ErrorRow(app *state.App, msg func() string, retry func(), key string, top, right, bottom, left float32) ui.Element {
 	return errorRow(app, msg, retry, key, top, right, bottom, left)
 }
-func ErrorDetail(err error) string                              { return kit.ErrorText(err) }
-func ErrorInk(app *state.App) s.Color                           { return errorInk(app) }
-func PaintIcon(name string, size float32, color func() s.Color) { paintIcon(name, size, color) }
+func ErrorInk(app *state.App) s.Color { return errorInk(app) }

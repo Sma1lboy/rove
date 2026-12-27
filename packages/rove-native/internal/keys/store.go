@@ -208,7 +208,6 @@ func (s *Store) Snapshot() *Snapshot                { return s.snap.Peek() }
 func (s *Store) SnapSignal() *ui.Signal[*Snapshot]  { return s.snap }
 func (s *Store) Armed() bool                        { return s.armed.Peek() }
 func (s *Store) ArmedSignal() *ui.Signal[bool]      { return s.armed }
-func (s *Store) Guide() bool                        { return s.guide.Peek() }
 func (s *Store) GuideSignal() *ui.Signal[bool]      { return s.guide }
 func (s *Store) Held() bool                         { return s.held.Peek() }
 func (s *Store) HeldSignal() *ui.Signal[bool]       { return s.held }

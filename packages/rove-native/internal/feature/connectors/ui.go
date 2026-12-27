@@ -129,14 +129,6 @@ func copyButton(m *model, key, idle string, label func() string, disabled func()
 	})
 }
 
-func openURLButton(app *state.App, key string, label func() string, url string) ui.Element {
-	return kit.Button(app, kit.ButtonProps{Key: key, Label: label, OnClick: func() {
-		if c := ui.Current(); c != nil && url != "" {
-			c.OpenURL(url)
-		}
-	}})
-}
-
 func markIcon(app *state.App, name string, size float32) ui.Element {
 	return icons.Icon(name).Style(
 		s.Width(size), s.Height(size), s.NoShrink(true),

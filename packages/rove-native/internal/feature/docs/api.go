@@ -265,20 +265,6 @@ func fetchFollows(app *state.App, taskID, name string) ([]DocSession, error) {
 	return out.Sessions, err
 }
 
-func followDoc(app *state.App, taskID, tabID, name string, on bool, why string, act func(error)) error {
-	args := map[string]any{"taskId": taskID, "tabId": tabID, "name": name, "on": on}
-	if why != "" {
-		args["why"] = why
-	}
-	go func() {
-		err := kit.Call(app, callTimeout, "doc.follow", args, nil)
-		if act != nil {
-			app.Post(func() { act(err) })
-		}
-	}()
-	return nil
-}
-
 func tellDoc(app *state.App, taskID, tabID, name string, done func(ToldReply, error)) {
 	go func() {
 		var reply ToldReply

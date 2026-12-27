@@ -110,10 +110,3 @@ func splitLeavesOrdered(split *SplitView) []string {
 	}
 	return out
 }
-
-func splitActive(s *SplitView) string {
-	if s == nil {
-		return ""
-	}
-	return s.ActiveLeafID
-}

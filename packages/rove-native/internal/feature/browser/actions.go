@@ -42,17 +42,6 @@ func mapEvalError(err error) error {
 	return &browserErr{code: "EVAL_ERROR", msg: msg}
 }
 
-func (m *manager) evalRaw(ctx context.Context, t *tabState, expr string) (any, error) {
-	if t == nil || t.view == nil || t.view.IsDestroyed() {
-		return nil, browserErrorf("BROWSER_UNAVAILABLE", "the tab has no live web view; open the browser panel and load the tab first")
-	}
-	val, err := t.view.Page().EvalContext(ctx, expr)
-	if err != nil {
-		return nil, mapEvalError(err)
-	}
-	return val, nil
-}
-
 func (m *manager) ensureViewMain(t *tabState) error {
 	if t == nil {
 		return browserErrorf("NOT_FOUND", "no such tab")

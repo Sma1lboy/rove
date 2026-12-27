@@ -29,20 +29,12 @@ func FetchMarket(ctx context.Context, req RequestFunc) (MarketReply, error) {
 	return fetch[MarketReply](ctx, req, OpPluginsMarket, nil)
 }
 
-func SetEnabled(ctx context.Context, req RequestFunc, id string, enabled bool) error {
-	return req(ctx, OpSetEnabled, map[string]any{"id": id, "enabled": enabled}, nil)
-}
-
 func Install(ctx context.Context, req RequestFunc, spec string) error {
 	return req(ctx, OpInstall, map[string]any{"spec": spec}, nil)
 }
 
 func Remove(ctx context.Context, req RequestFunc, id string) error {
 	return req(ctx, OpRemove, map[string]any{"id": id}, nil)
-}
-
-func SetBuiltinInstalled(ctx context.Context, req RequestFunc, id string, installed bool) error {
-	return req(ctx, OpSetBuiltinInstalled, map[string]any{"id": id, "installed": installed}, nil)
 }
 
 func ManifestURL(spec string) string {
