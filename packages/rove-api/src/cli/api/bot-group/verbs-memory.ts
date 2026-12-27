@@ -1,6 +1,23 @@
-import { appendMemory, editMemory, readMemory, replaceMemory } from "@sma1lboy/rove-core/bots/bot-files.ts"
-import { OPEN_TOPIC, noteOpen, parseAt, remind } from "@sma1lboy/rove-core/bots/home/unfinished.ts"
-import { getBot } from "@sma1lboy/rove-core/bots/store.ts"
+import { existsSync } from "node:fs"
+import {
+  appendMemory,
+  createMemory,
+  deleteMemory,
+  editMemory,
+  memoryPath,
+  readMemory,
+  replaceMemory,
+} from "@sma1lboy/rove-core/bots/bot-files.ts"
+import {
+  type LineEdit,
+  MEMORY_TYPES,
+  type MemoryType,
+  OPEN_TOPIC,
+  editLine,
+  indexSize,
+} from "@sma1lboy/rove-core/bots/home/memory-lines.ts"
+import { editOpen, noteOpen, parseAt, remind } from "@sma1lboy/rove-core/bots/home/unfinished.ts"
+import { type BotRecord, getBot } from "@sma1lboy/rove-core/bots/store.ts"
 import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { daemonOf } from "../handlers/handler-helpers.ts"
 import { ApiError, type FlagSpec, type VerbContext, type VerbSpec } from "../verbs/types.ts"
@@ -10,7 +27,7 @@ const TOPIC: FlagSpec = {
   name: "topic",
   type: "string",
   placeholder: "NAME",
-  description: "Use memory/NAME.md instead of MEMORY.md (letters, digits, - and _).",
+  description: "The memory in memory/NAME.md instead of MEMORY.md (letters, digits, - and _).",
 }
 
 const inConversation = (text: string, taskId: string | undefined): string =>
@@ -26,39 +43,94 @@ const guarded = <T>(run: () => T): T => {
   }
 }
 
+const withIndex = (bot: BotRecord) => ({ index: indexSize(readMemory(bot.id).text) })
+
 async function read(ctx: VerbContext): Promise<unknown> {
   const bot = await selfBot(ctx)
   return guarded(() => readMemory(bot.id, ctx.args.str("topic")))
 }
 
-async function add(ctx: VerbContext): Promise<unknown> {
-  const bot = await selfBot(ctx)
-  const given = textOf(ctx)
-  const open = ctx.args.str("topic") === OPEN_TOPIC
+async function addOpen(ctx: VerbContext, bot: BotRecord, given: string): Promise<unknown> {
   const asked = ctx.args.bool("asked") === true
   const when = ctx.args.str("at")
-  const text = open && bot.chat ? inConversation(given, bot.taskId) : given
-  if (!open && (asked || when !== undefined)) throw new ApiError("--at and --asked go with --topic open", "BAD_FLAG")
-  if (open) {
-    const at = when === undefined ? undefined : parseAt(when)
-    if (at === null) throw new ApiError('--at takes a local time like "2026-12-28 10:00"', "BAD_FLAG")
-    const now = Date.now()
-    const noted = guarded(() => editMemory(bot.id, OPEN_TOPIC, (old) => noteOpen(old, text, now, { at, asked })))
-    await remind(daemonOf(ctx), getBot(bot.id) ?? bot, noted.text, asked ? undefined : (at ?? now + 60 * 60_000))
-    return { added: true, path: noted.path, version: noted.version }
+  const text = bot.chat ? inConversation(given, bot.taskId) : given
+  const at = when === undefined ? undefined : parseAt(when)
+  if (at === null) throw new ApiError('--at takes a local time like "2026-12-28 10:00"', "BAD_FLAG")
+  const now = Date.now()
+  const noted = guarded(() => editMemory(bot.id, OPEN_TOPIC, (old) => noteOpen(old, text, now, { at, asked })))
+  await remind(daemonOf(ctx), getBot(bot.id) ?? bot, noted.text, asked ? undefined : (at ?? now + 60 * 60_000))
+  return { added: true, path: noted.path, version: noted.version }
+}
+
+async function add(ctx: VerbContext): Promise<unknown> {
+  const bot = await selfBot(ctx)
+  const text = textOf(ctx)
+  const topic = ctx.args.str("topic")
+  const type = ctx.args.str("type") as MemoryType | undefined
+  const description = ctx.args.str("description")?.trim()
+  const fresh = type !== undefined || description !== undefined
+  if (topic === OPEN_TOPIC) {
+    if (fresh) throw new ApiError("--type and --description do not go with --topic open", "BAD_FLAG")
+    return addOpen(ctx, bot, text)
   }
-  const res = await ownWrite(ctx, bot.id, () => guarded(() => appendMemory(bot.id, ctx.args.str("topic"), text)))
-  return { added: res.added, path: res.path, version: res.version }
+  if (ctx.args.present("asked") || ctx.args.present("at"))
+    throw new ApiError("--at and --asked go with --topic open", "BAD_FLAG")
+  if (topic && type && description) {
+    const made = await ownWrite(ctx, bot.id, () =>
+      guarded(() => createMemory(bot.id, topic, { type, description, text })),
+    )
+    return { added: true, path: made.path, version: made.version, ...withIndex(bot) }
+  }
+  if (fresh || !topic || !guarded(() => existsSync(memoryPath(bot.id, topic))))
+    throw new ApiError(
+      `a new memory needs --topic NAME, --type ${MEMORY_TYPES.join("|")} and --description "one line" with its text; without --type and --description the text goes to a memory that exists`,
+      "MISSING_FLAG",
+    )
+  const res = await ownWrite(ctx, bot.id, () => guarded(() => appendMemory(bot.id, topic, text)))
+  return { added: res.added, path: res.path, version: res.version, ...withIndex(bot) }
+}
+
+async function edit(ctx: VerbContext): Promise<unknown> {
+  const bot = await selfBot(ctx)
+  const topic = ctx.args.str("topic")
+  const open = topic === OPEN_TOPIC
+  const old = textOf(ctx, "old")
+  const next = ctx.args.raw("new") === "" && !ctx.args.present("new-file") ? "" : textOf(ctx, "new")
+  if (!next.trim() && ctx.args.present("new-file"))
+    throw new ApiError('--new-file is empty; to remove the line pass --new ""', "BAD_FLAG")
+  const done: { edit?: LineEdit } = {}
+  const res = await ownWrite(ctx, bot.id, () =>
+    guarded(() =>
+      editMemory(bot.id, topic, (text) => {
+        done.edit = (open ? editOpen : editLine)(text, old, next)
+        return done.edit.text
+      }),
+    ),
+  )
+  if (open) await remind(daemonOf(ctx), getBot(bot.id) ?? bot, res.text)
+  const { was, now } = done.edit ?? {}
+  return { was, now, path: res.path, version: res.version, ...(open ? {} : withIndex(bot)) }
+}
+
+async function remove(ctx: VerbContext): Promise<unknown> {
+  const bot = await selfBot(ctx)
+  const topic = ctx.args.require("topic")
+  if (topic === OPEN_TOPIC)
+    throw new ApiError('memory/open.md is a list: remove a line with `memory-edit --topic open --new ""`', "BAD_MEMORY")
+  const gone = await ownWrite(ctx, bot.id, () => guarded(() => deleteMemory(bot.id, topic)))
+  return { deleted: true, path: gone.path, was: gone.text, ...withIndex(bot) }
 }
 
 async function save(ctx: VerbContext): Promise<unknown> {
   const bot = await selfBot(ctx)
   const text = textOf(ctx)
+  const topic = ctx.args.str("topic")
+  const open = topic === OPEN_TOPIC
   const res = await ownWrite(ctx, bot.id, () =>
-    guarded(() => replaceMemory(bot.id, ctx.args.str("topic"), text, ctx.args.require("expect"))),
+    guarded(() => replaceMemory(bot.id, topic, text, ctx.args.require("expect"))),
   )
-  if (res.replaced && ctx.args.str("topic") === OPEN_TOPIC) await remind(daemonOf(ctx), getBot(bot.id) ?? bot, res.text)
-  if (res.replaced) return { saved: true, path: res.path, version: res.version }
+  if (res.replaced && open) await remind(daemonOf(ctx), getBot(bot.id) ?? bot, res.text)
+  if (res.replaced) return { saved: true, path: res.path, version: res.version, ...(open ? {} : withIndex(bot)) }
   throw new ApiError(
     `${res.path} changed since you read it (another chat of yours wrote to it). Nothing was overwritten: your text is kept at ${res.kept}. Read it again with \`memory\`, merge, and save with the new version.`,
     "MEMORY_CHANGED",
@@ -68,23 +140,38 @@ async function save(ctx: VerbContext): Promise<unknown> {
 
 const WHO =
   "Your own memory only: Rove finds the bot from the session this runs in (its chat or one of its groups), never from flags."
+const INDEX =
+  "`index` is the size of MEMORY.md, with a `notice` near the 200 lines or 25 KB a new conversation loads, or an `error` over it; the write still happens."
 
 export const MEMORY_VERBS: readonly VerbSpec[] = [
   {
     name: "memory",
     group: "read",
-    summary: `Read your MEMORY.md, or memory/<topic>.md. ${WHO} Returns { path, text, version }: pass version to \`memory-save --expect\`.`,
+    summary: `Read your MEMORY.md (the index of your memories), or one memory, memory/<topic>.md. ${WHO} Returns { path, text, version }: pass version to \`memory-save --expect\`.`,
     flags: [TOPIC],
     handler: read,
   },
   {
     name: "memory-add",
-    brief: "Append a fact to your MEMORY.md or a topic file.",
+    brief: "Save a new memory with its index line, or add text to one.",
     group: "edit",
-    summary: `Append a fact to your MEMORY.md (or memory/<topic>.md) under a lock shared by your chat and every group you are in. A fact already there is not added again. \`--topic open\` is the list of things left with the owner: Rove dates the line, a line with the same text is replaced, and Rove wakes you to ask when your chat has been still for an hour (or at --at) and the owner is using Rove, or when they come back to it. ${WHO} Returns { added, path, version }.`,
+    summary: `Save a memory. With --type and --description it writes memory/<topic>.md and its line in MEMORY.md together, and refuses a topic that exists. Without them it appends the text to an existing memory, unless it is already there. Your chat and every group you are in share one lock, and Rove keeps the \`modified\` time. \`--topic open\` is the list of things left with the owner: Rove dates the line, a line with the same text is replaced, and Rove wakes you to ask when your chat has been still for an hour (or at --at) and the owner is using Rove, or when they come back to it. ${WHO} ${INDEX} Returns { added, path, version, index }.`,
     flags: [
       ...TEXT_FLAGS,
       TOPIC,
+      {
+        name: "type",
+        type: "enum",
+        values: MEMORY_TYPES,
+        description:
+          "What a new memory is about: the owner, how they want you to work, ongoing work and decisions, or where to find something.",
+      },
+      {
+        name: "description",
+        type: "string",
+        placeholder: "TEXT",
+        description: "A new memory in one line, which is also its hint in MEMORY.md.",
+      },
       {
         name: "at",
         type: "string",
@@ -101,10 +188,50 @@ export const MEMORY_VERBS: readonly VerbSpec[] = [
     handler: add,
   },
   {
+    name: "memory-edit",
+    brief: "Change or remove one line of a memory or of MEMORY.md.",
+    group: "edit",
+    summary: `Change or remove one line of your MEMORY.md (or memory/<topic>.md) under the same lock as \`memory-add\`, so lines other chats write meanwhile stay. --old is any part of the line that no other line has; the whole line becomes --new, and \`--new ""\` removes it. When no line or several lines match, nothing changes and the error says which. Rove keeps the list marker, and a changed \`description\` reaches the index line too; a line in \`--topic open\` keeps its dates and its reminder. ${WHO} ${INDEX} Returns { was, now, path, version, index }.`,
+    flags: [
+      { name: "old", type: "string", placeholder: "TEXT", description: "Part of the line to change, or all of it." },
+      {
+        name: "old-file",
+        type: "string",
+        file: "sent",
+        placeholder: "PATH",
+        description: "Read --old from this file (`-` = stdin).",
+      },
+      {
+        name: "new",
+        type: "string",
+        emptyOk: true,
+        placeholder: "TEXT",
+        description: 'The whole new line; "" removes the line.',
+      },
+      {
+        name: "new-file",
+        type: "string",
+        file: "sent",
+        placeholder: "PATH",
+        description: "Read --new from this file (`-` = stdin).",
+      },
+      TOPIC,
+    ],
+    handler: edit,
+  },
+  {
+    name: "memory-delete",
+    brief: "Delete one memory and its index line.",
+    group: "edit",
+    summary: `Delete memory/<topic>.md and its line in MEMORY.md together. A line that only mentions it among other things stays. ${WHO} ${INDEX} Returns { deleted, path, was, index }; \`was\` is the deleted text.`,
+    flags: [{ ...TOPIC, required: true, description: "The memory to delete, memory/NAME.md." }],
+    handler: remove,
+  },
+  {
     name: "memory-save",
     brief: "Replace your MEMORY.md or a topic file, if it is still the version you read.",
     group: "edit",
-    summary: `Replace your MEMORY.md (or memory/<topic>.md) with new text, only if it is still the version you read. When it changed meanwhile nothing is overwritten: your text is kept in memory/conflicts/ and MEMORY_CHANGED tells you to read again and merge. ${WHO} Returns { saved, path, version }.`,
+    summary: `Replace your MEMORY.md (or memory/<topic>.md) with new text, only if it is still the version you read. When it changed meanwhile nothing is overwritten: your text is kept in memory/conflicts/ and MEMORY_CHANGED tells you to read again and merge. ${WHO} ${INDEX} Returns { saved, path, version, index }.`,
     flags: [
       ...TEXT_FLAGS,
       TOPIC,

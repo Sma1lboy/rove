@@ -5,13 +5,14 @@ import { join } from "node:path"
 import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
 import { selfDeps } from "@sma1lboy/rove-api/cli/api/bot-group/group-self.ts"
 import { callDeps } from "@sma1lboy/rove-api/cli/api/bot-group/verbs-group.ts"
-import { readBotFile, writeBotFile } from "@sma1lboy/rove-core/bots/bot-files.ts"
+import { appendMemory, readBotFile, writeBotFile } from "@sma1lboy/rove-core/bots/bot-files.ts"
 import { shareFiles } from "@sma1lboy/rove-core/bots/group-files.ts"
 import { takeWakes } from "@sma1lboy/rove-core/bots/group-session.ts"
 import { dissolveGroup, postBotMessage, saveGroup } from "@sma1lboy/rove-core/bots/group-store.ts"
 import { type BotGroup, groupMembers } from "@sma1lboy/rove-core/bots/group.ts"
 import { botHome, createBot, updateBot } from "@sma1lboy/rove-core/bots/store.ts"
 import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
+import { OWNER_BACK } from "@sma1lboy/rove-daemon/daemon/automations/automation-event-contracts.ts"
 import { afterEach, beforeEach, expect, it } from "vitest"
 import { expectApiError } from "./api-handler-fixtures.ts"
 
@@ -156,20 +157,128 @@ it("group-tasks lists only sessions started from this group, with their latest r
   })
 })
 
-it("memory-add skips a fact already there, plain lines included", async () => {
+const PNPM = ["--topic", "tools", "--type", "feedback", "--description", "use pnpm: never npm"]
+const memoryFile = (name: string) => readFileSync(join(botHome("scout"), "memory", `${name}.md`), "utf8")
+
+it("memory-add writes the memory and its index line together, and later text goes to the same file", async () => {
   me = { taskId: "T-scout", tabId: "tab-1" }
-  expect(await api("memory-add", ["--text", "likes tea"])).toMatchObject({ added: true })
-  expect(await api("memory-add", ["--text", "ships on Friday"])).toMatchObject({ added: true })
-  expect(await api("memory-add", ["--text", "- likes tea"])).toMatchObject({ added: false })
-  expect(readBotFile("scout", "MEMORY.md")).toBe("likes tea\nships on Friday\n")
-  expect(await api("memory-add", ["--text", "uses pnpm", "--topic", "tools"])).toMatchObject({ added: true })
-  expect(readFileSync(join(botHome("scout"), "memory", "tools.md"), "utf8")).toBe("uses pnpm\n")
+  await expectApiError(() => api("memory-add", ["--text", "a fact"]), "MISSING_FLAG")
+  await expectApiError(() => api("memory-add", ["--text", "a fact", "--topic", "tools"]), "MISSING_FLAG")
+  expect(await api("memory-add", ["--text", "Lockfile is pnpm's.", ...PNPM])).toMatchObject({
+    added: true,
+    index: { lines: 1 },
+  })
+  expect(readBotFile("scout", "MEMORY.md")).toBe("- [tools](memory/tools.md) — use pnpm: never npm\n")
+  expect(memoryFile("tools")).toMatch(
+    /^---\nname: tools\ndescription: "use pnpm: never npm"\ntype: feedback\nmodified: \d{4}-\S+Z\n---\n\nLockfile is pnpm's\.\n$/,
+  )
+  await expect(api("memory-add", ["--text", "again", ...PNPM])).rejects.toThrow("already exists")
+  expect(await api("memory-add", ["--topic", "tools", "--text", "- CI too"])).toMatchObject({ added: true })
+  expect(await api("memory-add", ["--topic", "tools", "--text", "CI too"])).toMatchObject({ added: false })
+})
+
+it("memory-edit changes or removes the one line that matches, and nothing when none or several do", async () => {
+  me = { taskId: "T-scout", tabId: "tab-1" }
+  const lines = "- use A for docs\n- use A for code\nlikes tea\nlikes tea with milk\n- parent\n  child\n"
+  writeBotFile("scout", "MEMORY.md", lines)
+  await expectApiError(() => api("memory-edit", ["--old", "use B", "--new", "x"]), "BAD_MEMORY")
+  await expect(api("memory-edit", ["--old", "use A", "--new", "x"])).rejects.toThrow(
+    /2 lines[\s\S]*1: - use A for docs[\s\S]*2: - use A for code/,
+  )
+  await expect(api("memory-edit", ["--old", "parent", "--new", ""])).rejects.toThrow("indented under")
+  await expectApiError(() => api("memory-edit", ["--old", "A for docs"]), "BAD_FLAG")
+  expect(readBotFile("scout", "MEMORY.md")).toBe(lines)
+
+  expect(await api("memory-edit", ["--old", "A for docs", "--new", "use B for docs"])).toMatchObject({
+    was: "- use A for docs",
+    now: "- use B for docs",
+  })
+  expect(await api("memory-edit", ["--old", "likes tea", "--new", ""])).toMatchObject({ was: "likes tea", now: "" })
+  expect(readBotFile("scout", "MEMORY.md")).toBe(
+    "- use B for docs\n- use A for code\nlikes tea with milk\n- parent\n  child\n",
+  )
+  me = { taskId: "T-stranger", tabId: "tab-1" }
+  await expectApiError(() => api("memory-edit", ["--old", "tea", "--new", ""]), "NOT_A_BOT")
+  await expectApiError(() => api("memory-delete", ["--topic", "tools"]), "NOT_A_BOT")
+})
+
+it("a changed memory gets a new time and index hint, and a deleted one leaves the index", async () => {
+  me = { taskId: "T-scout", tabId: "tab-1" }
+  await api("memory-add", ["--text", "Lockfile is pnpm's.", ...PNPM])
+  const path = join(botHome("scout"), "memory", "tools.md")
+  writeFileSync(path, memoryFile("tools").replace(/modified: .*/, "modified: 2026-01-02T00:00:00.000Z"))
+  writeFileSync(join(home, "new.md"), "description: use `bun`\n")
+  await api("memory-edit", ["--topic", "tools", "--old", "description:", "--new-file", join(home, "new.md")])
+  expect(memoryFile("tools")).not.toContain("2026-01-02")
+  expect(readBotFile("scout", "MEMORY.md")).toBe("- [tools](memory/tools.md) — use `bun`\n")
+
+  const fact = "- ships on Friday, see [tools](memory/tools.md)\n"
+  writeBotFile("scout", "MEMORY.md", `${readBotFile("scout", "MEMORY.md")}${fact}`)
+  expect(await api("memory-delete", ["--topic", "tools"])).toMatchObject({
+    deleted: true,
+    was: expect.stringContaining("Lockfile"),
+    index: { lines: 1 },
+  })
+  expect(existsSync(path)).toBe(false)
+  expect(readBotFile("scout", "MEMORY.md")).toBe(fact)
+  await expectApiError(() => api("memory-delete", ["--topic", "tools"]), "BAD_MEMORY")
+  await expectApiError(() => api("memory-delete", ["--topic", "open"]), "BAD_MEMORY")
+})
+
+it("an edited line in the open list keeps its dates and where it came from, and moves its reminder", async () => {
+  me = { taskId: "T-scout", tabId: "tab-1" }
+  const mark = "(since 2026-12-25 14:30; not before 2099-12-28 10:00; asked 1 on 2026-12-26 09:00)"
+  const from = "; left in [another conversation](rove://session/T-x)"
+  mkdirSync(join(botHome("scout"), "memory"), { recursive: true })
+  writeFileSync(join(botHome("scout"), "memory", "open.md"), `- Essay; next: publish${from} ${mark}\n`)
+  const calls: string[] = []
+  const daemon = {
+    request: async (name: string) => {
+      calls.push(name)
+      return {
+        automations: [
+          {
+            id: "A1",
+            schedule: "0 0 1 1 *",
+            target: { taskId: "T-scout" },
+            eventTriggers: [{ filter: { event: OWNER_BACK } }],
+          },
+        ],
+      }
+    },
+  } as unknown as DaemonRpc
+  const edit = (next: string) =>
+    invokeVerb("memory-edit", ["--topic", "open", "--old", "Essay", "--new", next], { client: daemon })
+  expect(await edit("Essay; next: send it")).toMatchObject({ now: `- Essay; next: send it${from} ${mark}` })
+  expect(calls).toContain("automation.update")
+  expect(await edit("")).toMatchObject({ now: "" })
+  expect(calls).toContain("automation.delete")
+})
+
+it("a write near what a new conversation loads asks to shorten the index, and one over it is an error that still wrote", async () => {
+  me = { taskId: "T-scout", tabId: "tab-1" }
+  const fill = (n: number) =>
+    writeBotFile("scout", "MEMORY.md", Array.from({ length: n }, (_, i) => `fact ${i}\n`).join(""))
+  const add = (topic: string) =>
+    api("memory-add", ["--topic", topic, "--type", "user", "--description", topic, "--text", topic])
+  fill(158)
+  expect(((await add("a")) as { index: object }).index).toEqual({ lines: 159, bytes: expect.any(Number) })
+  expect(await add("b")).toMatchObject({ index: { lines: 160, notice: expect.stringContaining("near") } })
+  fill(200)
+  expect(await add("c")).toMatchObject({
+    added: true,
+    index: { lines: 201, error: expect.stringContaining("Rewrite") },
+  })
+  writeBotFile("scout", "MEMORY.md", "x\n")
+  expect(await api("memory-edit", ["--old", "x", "--new", "y".repeat(26 * 1024)])).toMatchObject({
+    index: { lines: 1, error: expect.stringContaining("26 KB") },
+  })
 })
 
 it("memory-save from a stale read overwrites nothing and keeps both texts, and the web save checks under the same lock", async () => {
   me = { taskId: "T-scout", tabId: "tab-1" }
   const { version } = (await api("memory")) as { version: string }
-  await api("memory-add", ["--text", "written by a group"])
+  appendMemory("scout", undefined, "written by a group")
   await expectApiError(() => api("memory-save", ["--text", "my rewrite", "--expect", version]), "MEMORY_CHANGED")
   await expectApiError(() => api("memory-save", ["--text", "second rewrite", "--expect", version]), "MEMORY_CHANGED")
   expect(readBotFile("scout", "MEMORY.md")).toBe("written by a group\n")
@@ -179,7 +288,9 @@ it("memory-save from a stale read overwrites nothing and keeps both texts, and t
     "my rewrite",
     "second rewrite",
   ])
-  expect(writeBotFile("scout", "MEMORY.md", "web edit", undefined, "")).toEqual({ conflict: "written by a group\n" })
+  expect(writeBotFile("scout", "MEMORY.md", "web edit", undefined, "")).toEqual({
+    conflict: "written by a group\n",
+  })
   const fresh = (await api("memory")) as { version: string }
   expect(await api("memory-save", ["--text", "merged\n", "--expect", fresh.version])).toMatchObject({ saved: true })
 })
@@ -195,7 +306,7 @@ it("memory files and folders that link out of the bot's home are refused", async
     await expectApiError(() => api("memory-add", ["--topic", "leak", "--text", "x"]), "BAD_MEMORY")
     symlinkSync(outside, join(botHome("scout"), "memory", "conflicts"))
     const { version } = (await api("memory")) as { version: string }
-    await api("memory-add", ["--text", "moved on"])
+    appendMemory("scout", undefined, "moved on")
     await expectApiError(() => api("memory-save", ["--text", "stale", "--expect", version]), "BAD_MEMORY")
     expect(readFileSync(join(outside, "secret.md"), "utf8")).toBe("outside")
     await expectApiError(() => api("memory-add", ["--topic", "../x", "--text", "x"]), "BAD_MEMORY")
@@ -206,7 +317,8 @@ it("memory files and folders that link out of the bot's home are refused", async
 
 it("parallel writers from many processes, the web save among them, lose no fact", async () => {
   const script = `
-    const { appendMemory, readBotFile, writeBotFile } = await import("@sma1lboy/rove-core/bots/bot-files.ts")
+    const { appendMemory, editMemory, readBotFile, writeBotFile } = await import("@sma1lboy/rove-core/bots/bot-files.ts")
+    const { editLine } = await import("@sma1lboy/rove-core/bots/home/memory-lines.ts")
     const [who] = process.argv.slice(-1)
     for (let i = 0; i < 40; i++) {
       if (who === "web") {
@@ -214,16 +326,23 @@ it("parallel writers from many processes, the web save among them, lose no fact"
           const now = readBotFile("scout", "MEMORY.md")
           if (writeBotFile("scout", "MEMORY.md", now + "web " + i + "\\n", undefined, now).conflict === undefined) break
         }
-      } else appendMemory("scout", undefined, who + " " + i)
+      } else if (who.startsWith("edit")) editMemory("scout", undefined, (t) => editLine(t, who + " " + i + " old", who + " " + i).text)
+      else appendMemory("scout", undefined, who + " " + i)
     }`
+  writeBotFile(
+    "scout",
+    "MEMORY.md",
+    ["edit1", "edit2"].flatMap((who) => Array.from({ length: 40 }, (_, i) => `${who} ${i} old\n`)).join(""),
+  )
   const runs = await Promise.all(
-    ["a", "b", "c", "d", "web"].map((who) =>
+    ["a", "b", "edit1", "edit2", "web"].map((who) =>
       spawnBun(["bun", "-e", script, who], { ...process.env, ROVE_HOME_DIR: home }),
     ),
   )
   expect(runs).toEqual([0, 0, 0, 0, 0])
   const lines = readBotFile("scout", "MEMORY.md").trim().split("\n")
   expect(lines).toHaveLength(200)
+  expect(lines.filter((line) => line.includes("old"))).toEqual([])
   expect(new Set(lines).size).toBe(200)
   expect(existsSync(join(botHome("scout"), "MEMORY.md"))).toBe(true)
 })

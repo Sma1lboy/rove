@@ -345,7 +345,10 @@ bot-describe      --text --clear --id --owner
 bot-chat          --id --prompt|--prompt-file --title --bring --engine --model --effort
 group-board-add   --kind{point|todo|decision|link}(REQ) --text(REQ) --url
 group-board-done  --item(REQ)
-memory-add        --text --text-file --topic --at <"YYYY-MM-DD HH:MM"> --asked
+memory-add        --text --text-file --topic --type{user|feedback|project|reference}
+                  --description --at <"YYYY-MM-DD HH:MM"> --asked
+memory-edit       --old --old-file --new --new-file --topic
+memory-delete     --topic(REQ)
 memory-save       --text --text-file --topic --expect(REQ)
 todo              --task-id --add --check --uncheck --edit --text --remove --notes
                   --clear-notes

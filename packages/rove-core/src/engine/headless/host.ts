@@ -10,10 +10,12 @@ import {
   botFilesNow,
   knowFilesFromHere,
   knowsFiles,
+  memoryAtStart,
   takeFileNews,
   wroteFiles,
 } from "../../bots/home/file-news.ts"
-import { OPEN_TOPIC, unask } from "../../bots/home/unfinished.ts"
+import { OPEN_TOPIC } from "../../bots/home/memory-lines.ts"
+import { unask } from "../../bots/home/unfinished.ts"
 import { BOT_CHECKIN, botHome } from "../../bots/store.ts"
 import { taskBot } from "../core/magpie-sessions.ts"
 import { engineEntry } from "../core/registry.ts"
@@ -120,9 +122,15 @@ export function watchOwnWrites(host: HeadlessHost, seat: Seat, engine: string): 
   }
 }
 
-function hostHandoff(engine: string, home: string, turn: HostTurnState, seat: Seat): HostHandoff {
+export function hostHandoff(
+  engine: string,
+  home: string,
+  turn: HostTurnState,
+  seat: Seat,
+): HostHandoff & { readonly forgot: () => void } {
   const { botId, taskId, tabId } = seat
   let news: { readonly id: string; readonly seen: () => void } | null = null
+  let fresh = !knowsFiles(seat, engine)
   const quietly = (step: () => void): void => {
     try {
       step()
@@ -138,14 +146,31 @@ function hostHandoff(engine: string, home: string, turn: HostTurnState, seat: Se
   return {
     take: async (text) => {
       const ticket = await takeHandoff({ botId, taskId, tabId, engine, home, sessionId: turn.sessionId, text })
-      if (text.startsWith("/") || text.includes(BOT_CHECKIN)) return ticket
-      const found = takeFileNews(seat, engine)
-      if (!found) return ticket
+      if (text.startsWith("/")) return ticket
+      const index = fresh ? memoryAtStart(botId) : null
+      const known = knowsFiles(seat, engine)
+      if (!known) knowFilesFromHere(seat, engine)
+      const found = known && !text.includes(BOT_CHECKIN) ? takeFileNews(seat, engine) : null
+      const said = [index, found?.text].filter(Boolean).join("\n\n")
+      if (!said) {
+        fresh = false
+        return ticket
+      }
       const id = ticket?.id ?? randomUUID()
-      news = { id, seen: found.seen }
-      return { id, text: ticket ? withFileNews(ticket.text, found.text) : wrapHandoff(id, found.text, text) }
+      news = {
+        id,
+        seen: () => {
+          fresh = false
+          found?.seen()
+        },
+      }
+      return { id, text: ticket ? withFileNews(ticket.text, said) : wrapHandoff(id, said, text) }
+    },
+    forgot: () => {
+      fresh = true
     },
     drop: () => {
+      fresh = true
       turn.handoff = null
       quietly(() => knowFilesFromHere(seat, engine))
       quietly(() => consumeHandoff(botId, taskId, tabId))
@@ -215,7 +240,8 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
   }
 
   const seat = hostSeat()
-  if (seat && !knowsFiles(seat, engine)) knowFilesFromHere(seat, engine)
+  const handoff = seat && !group ? hostHandoff(engine, cwd, turn, seat) : null
+  if (seat && group && !knowsFiles(seat, engine)) knowFilesFromHere(seat, engine)
   const bridge = createHeadlessHostBridge({
     engine,
     cwd,
@@ -229,7 +255,14 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
     unsaid,
   })
 
-  const host = seat ? watchOwnWrites(bridge.host, seat, engine) : bridge.host
+  const told: HeadlessHost = {
+    ...bridge.host,
+    compacted: () => {
+      handoff?.forgot()
+      bridge.host.compacted()
+    },
+  }
+  const host = seat ? watchOwnWrites(told, seat, engine) : told
   let session: HeadlessSession
   try {
     session = await entry.headless.load().then((run) => run(rest, host))
@@ -273,7 +306,6 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
     }
     if (hard) shutdown(0)
   }
-  const handoff = seat && !group ? hostHandoff(engine, cwd, turn, seat) : null
   turn.submit = createSubmitter({
     cwd,
     live,

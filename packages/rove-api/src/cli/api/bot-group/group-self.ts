@@ -60,18 +60,18 @@ export async function ownWrite<T>(ctx: VerbContext, botId: string, run: () => T 
   return self?.tabId ? asOwnWrite({ botId, taskId: self.taskId, tabId: self.tabId }, run) : run()
 }
 
-export function textOf(ctx: VerbContext): string {
-  const inline = ctx.args.str("text")
-  const file = ctx.args.str("text-file")
+export function textOf(ctx: VerbContext, name = "text"): string {
+  const inline = ctx.args.raw(name) || undefined
+  const file = ctx.args.str(`${name}-file`)
   if ((inline === undefined) === (file === undefined))
-    throw new ApiError("pass exactly one of --text or --text-file", "BAD_FLAG")
+    throw new ApiError(`pass exactly one of --${name} or --${name}-file`, "BAD_FLAG")
   if (inline !== undefined) return inline
   if (file === "-" && !ctx.caller.cli)
-    throw new ApiError("--text-file - reads stdin, which this caller cannot send", "BAD_FLAG")
+    throw new ApiError(`--${name}-file - reads stdin, which this caller cannot send`, "BAD_FLAG")
   try {
-    return file === "-" ? readFileSync(0, "utf8") : ctx.args.readSent(ctx.args.path("text-file") ?? "")
+    return file === "-" ? readFileSync(0, "utf8") : ctx.args.readSent(ctx.args.path(`${name}-file`) ?? "")
   } catch (err) {
-    throw new ApiError(`cannot read --text-file ${file}: ${errorMessage(err)}`, "BAD_FLAG")
+    throw new ApiError(`cannot read --${name}-file ${file}: ${errorMessage(err)}`, "BAD_FLAG")
   }
 }
 

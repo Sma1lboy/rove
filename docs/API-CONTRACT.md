@@ -200,7 +200,7 @@ How `rove api` formats JSON responses, sets exit codes, and reports structured e
 | `SPACE_NO_VERSION` | `space-restore`: no such version, or `--data` for one whose data history is gone (put back the page alone) |
 | `SPACE_NO_WEB` | `space-share`, `space-unshare`: the web page is not running; run `rove --web` first |
 | `BOARD_FULL` | `group-board-add`: the group board already holds its maximum number of items |
-| `BAD_MEMORY` | `memory*`: bad topic name, text over the size limit, or a memory path that is a symlink |
+| `BAD_MEMORY` | `memory*`: bad topic name, text over the size limit, a memory path that is a symlink, a new memory whose topic exists, or a `memory-edit --old` that no line or several lines have (nothing changes; several are listed) |
 | `MEMORY_CHANGED` | `memory-save`: the file changed since `--expect`; nothing was overwritten, your text is kept under `memory/conflicts/`, read again and merge |
 
 `DELIVER_FAILED` and `CREATE_FAILED` appear inside `PARTIAL_FANOUT` payloads under `failures[].error.code`.

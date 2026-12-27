@@ -145,7 +145,7 @@ export const guardSharedFiles =
     if (mine.startsWith("..") || isAbsolute(mine)) return {}
     if (MEMORY.test(mine))
       return deny(
-        "Your memory files are shared with your private chat and your other groups. Change them with `rove api memory-add` or `rove api memory-save` (read with `rove api memory`), which lock the file and never overwrite a newer version.",
+        "Your memory files are shared with your private chat and your other groups. Save a new memory with `rove api memory-add`, change a line with `rove api memory-edit`, delete a memory with `rove api memory-delete`, or replace a file with `rove api memory-save` (read it with `rove api memory`). They lock the files and never overwrite a newer version.",
       )
     if (
       mine === "SOUL.md" &&

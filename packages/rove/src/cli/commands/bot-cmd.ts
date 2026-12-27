@@ -5,8 +5,8 @@ import { wakeExitedBot } from "@sma1lboy/rove-api/cli/api/runtime/bot-wake.ts"
 import { SUBCOMMAND_VERBS } from "@sma1lboy/rove-api/cli/subcommands.ts"
 import { readMemory } from "@sma1lboy/rove-core/bots/bot-files.ts"
 import { describeBot } from "@sma1lboy/rove-core/bots/home/describe.ts"
+import { OPEN_TOPIC } from "@sma1lboy/rove-core/bots/home/memory-lines.ts"
 import {
-  OPEN_TOPIC,
   PRESENT_MS,
   QUIET_MS,
   botTab,
