@@ -2,6 +2,9 @@ package newsession
 
 import (
 	"context"
+	"rove-native/internal/feature/composer"
+	"rove-native/internal/kit"
+	"slices"
 	"strings"
 	"time"
 
@@ -44,7 +47,7 @@ func folderBrowser(app *state.App, ns *session, start string, picked func() []st
 	cursor := ui.NewSignal(0)
 	listing := ui.NewSignalFunc(fsListing{}, func(a, b fsListing) bool {
 		return a.Base == b.Base && a.Home == b.Home &&
-			slicesEqual(a.Names, b.Names) && slicesEqual(a.Git, b.Git) && strPtrEqual(a.Dir, b.Dir)
+			slices.Equal(a.Names, b.Names) && slices.Equal(a.Git, b.Git) && strPtrEqual(a.Dir, b.Dir)
 	})
 	failed := ui.NewSignal(false)
 	seq := 0
@@ -109,7 +112,7 @@ func folderBrowser(app *state.App, ns *session, start string, picked func() []st
 		}
 		for _, name := range l.Names {
 			dim := ""
-			if slicesContains(l.Git, name) {
+			if slices.Contains(l.Git, name) {
 				dim = i18n.T("newsession.folderGit")
 			}
 			rows = append(rows, folderRow{Key: name, Text: name + "/", Dim: dim})
@@ -201,16 +204,16 @@ func folderBrowser(app *state.App, ns *session, start string, picked func() []st
 			backBtn := ui.Row().Key("newsession-folder-back").
 				Label(func() string { return i18n.T("newsession.folderBack") }).
 				KeepFocus()
-			boxButton(backBtn, onBack)
+			composer.BoxButton(backBtn, onBack)
 			backBtn.Style(s.Padding(2, 4), s.Radius(6), s.Cursor(s.CursorPointer),
 				s.Hover(s.Background(s.Palette.SurfaceHover))).Children(func() {
 				ui.Text(func() string { return i18n.T("newsession.openFolderHeading") }).Style(
-					s.FontSize(typeScale(app).Meta), s.FontWeight(s.Medium),
+					s.FontSize(kit.Type(app).Meta), s.FontWeight(s.Medium),
 					s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 				)
 			})
 			ui.Text(func() string { return currentBase() }).Style(
-				s.Font("monospace"), s.FontSize(typeScale(app).Meta), s.Grow(1), s.SingleLine(true), s.TextAlign(s.End),
+				s.Font("monospace"), s.FontSize(kit.Type(app).Meta), s.Grow(1), s.SingleLine(true), s.TextAlign(s.End),
 				s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 			)
 		})
@@ -291,13 +294,13 @@ func folderBrowser(app *state.App, ns *session, start string, picked func() []st
 						row := r
 						if i == actions && empty {
 							ui.Text(i18n.T("newsession.folderEmpty")).Style(
-								s.Padding(6, 10), s.FontSize(typeScale(app).Meta),
+								s.Padding(6, 10), s.FontSize(kit.Type(app).Meta),
 								s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 							)
 							menuRule(app)
 						}
 						target, hasTarget := rowPath(row.Key, baseVal)
-						checked := hasTarget && slicesContains(picked(), target)
+						checked := hasTarget && slices.Contains(picked(), target)
 						menuRow(app, "newsession-folder:"+row.Key, func() bool { return checked },
 							row.Text, row.Dim, nil, func() {
 								mods := ui.Current().Modifiers()
@@ -319,7 +322,7 @@ func folderBrowser(app *state.App, ns *session, start string, picked func() []st
 			})
 		})
 		ui.Text(func() string { return i18n.T("newsession.folderHint") }).Style(
-			s.FontSize(typeScale(app).Meta), s.Padding(6, 10, 4, 10),
+			s.FontSize(kit.Type(app).Meta), s.Padding(6, 10, 4, 10),
 			s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 		)
 	})
