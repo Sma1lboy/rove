@@ -358,6 +358,7 @@ func laterField(app *state.App, ns *session, open *ui.Signal[bool], onBack func(
 		input = textField(app, text, "newsession-later-input",
 			func() string { return i18n.T("newsession.later") },
 			func() string { return i18n.T("newsession.laterPlaceholder") })
+		input.AutoFocus()
 		input.OnTextKey(func(k ui.TextKey) bool {
 			if input != nil && input.Composing() {
 				return false
@@ -381,11 +382,6 @@ func laterField(app *state.App, ns *session, open *ui.Signal[bool], onBack func(
 			s.Hover(s.Background(s.Palette.AccentHover)),
 			s.Disabled(s.Opacity(0.5), s.Cursor(s.CursorDefault)),
 		)
-	})
-	ui.AfterFrame(func() {
-		if input != nil && input.Valid() {
-			input.Focus()
-		}
 	})
 }
 

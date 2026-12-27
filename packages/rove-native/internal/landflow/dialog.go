@@ -32,6 +32,11 @@ type ConfirmSpec struct {
 	OnConfirm func() error
 	OnSuccess func()
 	Escalate  *Escalation
+
+	// Second is another way to go ahead, beside the confirm button.
+	Second         string
+	OnSecond       func() error
+	SecondEscalate *Escalation
 }
 
 func (spec ConfirmSpec) errorText(err error) string {
@@ -105,8 +110,11 @@ func (m *dialogModel) toast(msg string, isErr bool, action string, run func()) {
 	kit.Toast(m.ctx, kind, msg)
 }
 
-func (m *dialogModel) runConfirm(app *state.App) {
+func (m *dialogModel) runConfirm(app *state.App, second bool) {
 	spec := m.spec.Peek()
+	if second {
+		spec.OnConfirm, spec.Escalate = spec.OnSecond, spec.SecondEscalate
+	}
 	if m.busy.Peek() || !m.open.Peek() || spec.OnConfirm == nil {
 		return
 	}
@@ -139,7 +147,7 @@ func (m *dialogModel) runConfirm(app *state.App) {
 			}
 			if esc := spec.Escalate; esc != nil && esc.Match != nil && esc.Match(err) {
 				next := spec
-				next.Label, next.Danger, next.Escalate = esc.Label, true, nil
+				next.Label, next.Danger, next.Escalate, next.Second = esc.Label, true, nil, ""
 				next.OnConfirm = func() error { return esc.Run(err) }
 				if esc.Title != nil {
 					next.Title = esc.Title(err)
@@ -163,6 +171,10 @@ type postError struct{ err error }
 func (e *postError) Error() string { return e.err.Error() }
 
 func (e *postError) Unwrap() error { return e.err }
+
+// HeldEnter swallows a key repeat on a confirm button, so an Enter still held
+// from the step before cannot also press the one that takes its place.
+func HeldEnter(k ui.KeyEvent) bool { return k.Repeat && k.Key == ui.KeyEnter }
 
 func Dialogs(app *state.App) {
 	m := modelFor(app)
@@ -188,6 +200,14 @@ func Dialogs(app *state.App) {
 			}, func() {})
 			ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center), s.Justify(s.End)).Children(func() {
 				kit.Button(app, kit.ButtonProps{Key: "landflow-cancel", Label: func() string { return i18n.T("worktrees.cancel") }, OnClick: func() { m.close() }})
+				ui.Show(func() bool { return m.spec.Get().Second != "" }, func() {
+					kit.Button(app, kit.ButtonProps{
+						Key: "landflow-second", Tone: kit.DangerQuiet,
+						Label:    func() string { return m.spec.Get().Second },
+						Disabled: func() bool { return m.busy.Get() },
+						OnClick:  func() { m.runConfirm(app, true) },
+					})
+				}, func() {})
 				ui.Show(func() bool { return !m.spec.Get().Wait }, func() {
 					ui.Dynamic(func() {
 						tone := kit.Primary
@@ -198,8 +218,8 @@ func Dialogs(app *state.App) {
 							Key: "landflow-confirm", Tone: tone,
 							Label:    func() string { return m.spec.Get().Label },
 							Disabled: func() bool { return m.busy.Get() },
-							OnClick:  func() { m.runConfirm(app) },
-						}).AutoFocus()
+							OnClick:  func() { m.runConfirm(app, false) },
+						}).AutoFocus().OnKey(HeldEnter)
 					})
 				}, func() {})
 			})

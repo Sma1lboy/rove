@@ -221,6 +221,7 @@ func folderBrowser(app *state.App, ns *session, start string, picked func() []st
 			input = textField(app, text, "newsession-folder-filter",
 				func() string { return i18n.T("newsession.folderFilter") },
 				func() string { return i18n.T("newsession.folderFilter") })
+			input.AutoFocus()
 			input.OnTextKey(func(k ui.TextKey) bool {
 				if input != nil && input.Composing() {
 					return false
@@ -325,11 +326,6 @@ func folderBrowser(app *state.App, ns *session, start string, picked func() []st
 			s.FontSize(kit.Type(app).Meta), s.Padding(6, 10, 4, 10),
 			s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 		)
-	})
-	ui.AfterFrame(func() {
-		if input != nil && input.Valid() {
-			input.Focus()
-		}
 	})
 }
 
