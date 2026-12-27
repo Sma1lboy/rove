@@ -20,7 +20,7 @@ import {
   profileFor,
   roundPins,
 } from "./add-engine-fields.ts"
-import { type Placement, placedRequest } from "./add-parent.ts"
+import { type Placement, addWarnings, placedRequest } from "./add-parent.ts"
 
 interface CreatedSibling {
   readonly taskId: string
@@ -229,7 +229,7 @@ export async function addParallel(
     home: homeDir(),
     tasks,
     failures,
-    ...(warnings.length > 0 ? { warnings } : {}),
+    ...addWarnings(ctx, placement.kind !== "top", warnings),
   }
   if (failures.length > 0) {
     throw new ApiError(`add delivered ${tasks.length}/${plan.length}`, "PARTIAL_FANOUT", result)

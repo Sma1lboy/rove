@@ -1,4 +1,4 @@
-import { mkdtempSync } from "node:fs"
+import { mkdirSync, mkdtempSync, realpathSync, symlinkSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
@@ -157,16 +157,19 @@ describe("add from a verified rove session", () => {
 })
 
 describe("add from a bot", () => {
-  const home = "/home/me/.rove/bots/scout"
+  const home = realpathSync(mkdtempSync(join(tmpdir(), "rove-scout-")))
+  const work = join(home, "work", "trial")
+  mkdirSync(work, { recursive: true })
+  const bot = taskFixture({ id: "bot", kind: "dir", repo: home, connector: "bot" })
+  const coordinator = taskFixture({ id: "kid", kind: "dir", repo: work, parentTaskId: "bot" })
   const saved = taskFixture({ id: "web", repo: "/work/web" })
   const asBot = (vendor: string) => {
-    const bot = taskFixture({ id: "bot", kind: "dir", repo: home, connector: "bot", vendor })
     const probe: SelfSessionProbe = {
       pid: 500,
       sessions: async () => [{ key: "bot::tab-1", pid: 100, alive: true }],
       ps: async () => ["  100     1 /bin/zsh -il", "  500   100 bun rove api add"].join("\n"),
     }
-    return verifiedSelfSession({ ROVE_TASK_ID: "bot", ROVE_TAB_ID: "tab-1" }, probe).then(() => bot)
+    return verifiedSelfSession({ ROVE_TASK_ID: "bot", ROVE_TAB_ID: "tab-1" }, probe).then(() => ({ ...bot, vendor }))
   }
   const plain = mkdtempSync(join(tmpdir(), "rove-try-"))
 
@@ -189,16 +192,76 @@ describe("add from a bot", () => {
 
   it("keeps what a bot's own session starts in a new folder under that bot", async () => {
     await asKid()
-    const bot = taskFixture({ id: "bot", kind: "dir", repo: home, connector: "bot" })
-    const client = createClient([bot, taskFixture({ id: "kid", kind: "dir", repo: home, parentTaskId: "bot" }), saved])
-    await run(client, ["--repo", `${home}/work/try`])
+    const client = createClient([bot, coordinator, saved])
+    await run(client, ["--repo", "/work/new-idea"])
     expect(client.requests.find((r) => r.name === "task.create")?.payload).toMatchObject({ parentTaskId: "kid" })
+  })
+
+  it("keeps a coordinator's workers in the bot's folder even with --no-parent or a prior top-level session", async () => {
+    await asKid()
+    const previous = taskFixture({ id: "previous", kind: "dir", repo: work })
+    const client = createClient([bot, coordinator, previous])
+    const first = await run(client, ["--repo", work, "--no-parent"], undefined, false)
+    const next = await run(client, ["--repo", work], undefined, false)
+    expect(first).toMatchObject({ warnings: [expect.stringContaining("--no-parent")] })
+    expect(next).not.toHaveProperty("warnings")
+    const worker = expect.objectContaining({ dir: work, parentTaskId: "kid", dispatcherTaskId: "kid" })
+    expect(client.requests.filter((r) => r.name === "task.openDir").map((r) => r.payload)).toEqual([worker, worker])
+  })
+
+  it("keeps a Git round under the bot without changing --no-parent's branch base or requiring a dispatcher", async () => {
+    await asKid()
+    const client = createClient([bot, coordinator])
+    const round = await run(client, [
+      "--repo",
+      work,
+      "--no-parent",
+      "--no-dispatcher",
+      "--count",
+      "2",
+      "--prompt",
+      "compare",
+    ])
+    expect(round).toMatchObject({ warnings: [expect.stringContaining("--no-parent")] })
+    const creates = client.requests.filter((r) => r.name === "task.create")
+    expect(creates).toHaveLength(2)
+    for (const { payload } of creates) {
+      expect(payload).toMatchObject({ repo: work, parentTaskId: "kid" })
+      expect(payload).not.toHaveProperty("dispatcherTaskId")
+    }
+  })
+
+  it("follows a link into the bot's home but does not claim a link out of it", async () => {
+    const into = join(plain, "into")
+    const out = join(home, "out")
+    symlinkSync(work, into, "junction")
+    symlinkSync(plain, out, "junction")
+    const client = createClient([
+      await asBot("codex"),
+      taskFixture({ id: "outside", kind: "dir", repo: realpathSync(plain) }),
+    ])
+    await run(client, ["--repo", into, "--no-parent"], undefined, false)
+    await run(client, ["--repo", out], undefined, false)
+    const [inside, outside] = client.requests.filter((r) => r.name === "task.openDir")
+    expect(inside?.payload).toMatchObject({ parentTaskId: "bot" })
+    expect(outside?.payload).not.toHaveProperty("parentTaskId")
+  })
+
+  it("lets a coordinator keep temporary workers in an existing project under its bot with --parent", async () => {
+    await asKid()
+    const client = createClient([bot, coordinator, saved])
+    await run(client, ["--repo", "/work/web"])
+    await run(client, ["--repo", "/work/web", "--parent", "kid"])
+    const [project, temporary] = client.requests.filter((r) => r.name === "task.create")
+    expect(project?.payload).not.toHaveProperty("parentTaskId")
+    expect(temporary?.payload).toMatchObject({ repo: "/work/web", parentTaskId: "kid", dispatcherTaskId: "kid" })
   })
 
   it("leaves a session for an existing project, or with --no-parent, at the top level", async () => {
     for (const argv of [
       ["--repo", "/work/web"],
       ["--repo", "/work/new-idea", "--no-parent"],
+      ["--repo", `${home}-other/work/trial`, "--no-parent"],
     ]) {
       const client = createClient([await asBot("codex"), saved])
       await run(client, argv)

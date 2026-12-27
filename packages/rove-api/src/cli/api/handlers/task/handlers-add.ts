@@ -19,7 +19,14 @@ import {
   profileFor,
 } from "../../add/add-engine-fields.ts"
 import { addParallel } from "../../add/add-parallel.ts"
-import { type Placement, parentFlags, placeAdd, placedRequest, resolveAddParent } from "../../add/add-parent.ts"
+import {
+  type Placement,
+  addWarnings,
+  parentFlags,
+  placeAdd,
+  placedRequest,
+  resolveAddParent,
+} from "../../add/add-parent.ts"
 import { addOnMachine } from "../../add/add-remote-workspace.ts"
 import { addInSandbox } from "../../add/add-sandbox.ts"
 import { failSharedChild, ownConversation, withFirstConversationLock } from "../../add/shared-child.ts"
@@ -183,12 +190,11 @@ async function buildAddPayload(
 ): Promise<{
   payload: Record<string, unknown>
   title: string
-  warned: { readonly warnings?: readonly string[] }
+  warnings: readonly string[]
 }> {
   const { args } = ctx
   const fields = await typedEngineFields(ctx, repo)
   const warnings = foreignModelWarnings([fields.choice.vendor ?? DEFAULT_VENDOR], fields.model)
-  const warned = warnings.length > 0 ? { warnings } : {}
   const payload: Record<string, unknown> = {
     repo,
     ...(replies ? await dispatcherEnvPayload(daemon) : {}),
@@ -213,7 +219,7 @@ async function buildAddPayload(
   if (repoSet.extraRepos.length > 0) payload.extraRepos = repoSet.extraRepos
   const worktreeName = args.str("worktree-name")
   if (worktreeName) payload.worktreeName = worktreeName
-  return { payload, title, warned }
+  return { payload, title, warnings }
 }
 
 async function finishUnpromptedAdd(
@@ -308,7 +314,8 @@ async function addOne(
       ? [await handoffBrief(ctx, parent, handoffFrom, "add"), typed].filter(Boolean).join("\n\n")
       : typed
   const replies = args.bool("no-dispatcher") !== true
-  const { payload, title, warned } = await buildAddPayload(ctx, daemon, repo, repoSet, prompt, replies)
+  const { payload, title, warnings } = await buildAddPayload(ctx, daemon, repo, repoSet, prompt, replies)
+  const warned = addWarnings(ctx, !!parent, warnings)
 
   const own = await parentOwnConversation(ctx, placement, parent, title)
   const request = placedRequest(placement, payload)

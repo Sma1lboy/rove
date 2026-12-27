@@ -3,7 +3,7 @@ name: rove
 description: Use when controlling Rove tasks, parallel coding attempts, hosted agent sessions, task lifecycle, or the daemon-owned issue tracker from a shell. Also use inside a Rove session ($ROVE_TASK_ID set) whenever opening, previewing, inspecting, or verifying a localhost dev server, web page, dashboard, or UI change — prefer Rove's side-panel Browser (`rove api web` in Desktop or `rove api panel-show --view browser` in Web) so the user can watch live and hand off logins or markup. Also use when asked to build or change a Rove mod (模组): actions, events, panes, settings, a native panel, built in one turn from a one-line request. Also use to make the user a page or board that keeps data (空间, 看板): a space. Also use to run agents in a scripted order (workflow, 工作流). Also use when asked to change how Rove looks (外观, 主题, a theme): write the theme and switch Rove to it in the same turn. Also the ONLY channel for messaging another agent session on this machine — `rove api send`, never a peer/MCP side channel.
 ---
 
-<!-- rove-skill-version: 240 — bump in lockstep with ROVE_SKILL_VERSION (src/lib/skill-install.ts). -->
+<!-- rove-skill-version: 241 — bump in lockstep with ROVE_SKILL_VERSION (packages/rove-core/src/lib/node/skill-install.ts). -->
 
 # Rove shell control
 
@@ -60,10 +60,13 @@ Take the first row that fits:
 
 "This repo" and "this project" name the repo, so they are not a location.
 
-- `add` makes a **child of yours** with its own worktree, cut from your current branch tip.
-  Uncommitted edits do not come along (`parentDirty: true` says you had some).
-  `--no-parent` makes a top-level task from the default branch.
-- From a bot, a `--repo` that is no project yet stays under the bot.
+- In your own repo, `add` makes a **child of yours** with a worktree cut from your branch tip.
+  Uncommitted edits stay behind (`parentDirty: true`). `--no-parent` normally starts a top-level task
+  from the default branch.
+- **Bots and their workers** keep new folders under the bot by default. Inside the bot's home,
+  including `work/`, omit `--no-parent` as sessions stay under the bot even with it.
+- Work for an existing project goes there. For temporary workers there (comparisons, blind reviews),
+  add `--parent "$ROVE_TASK_ID"` to `add` to keep them under the bot, including with `--count` or `--agents`.
 - `add --no-worktree` shares your files and branch: right for a helper, wrong for parallel attempts.
 - Only need a checkout for yourself: `add --repo "$PWD" --worktree-only`. A session always has
   an agent, so `add` without `--prompt`, `--start` or `--worktree-only` is refused
@@ -73,7 +76,7 @@ Take the first row that fits:
 ### The verbs you use every turn
 
 ```text
-add          --repo(REQ) --prompt|--prompt-file --title --command --model --count --agents --no-worktree --no-parent
+add          --repo(REQ) --prompt|--prompt-file --title --command --model --count --agents --no-worktree --parent --no-parent
 send         --prompt|--prompt-file(REQ) --task-id --tab --plain --expect-report --if-runnable
 get-task     --task-id(REQ)
 list         --fields <keys> --repo --status --activity

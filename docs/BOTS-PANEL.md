@@ -10,7 +10,9 @@ Bots keep the order you give them: drag a bot up or down on a computer and it st
 
 ## Sessions a bot starts
 
-A session a bot starts in a folder that is not a workspace yet sits under the bot, so trying something out does not add a workspace to your sidebar. A session it starts in one of your existing workspaces goes there. Bots keep small one-off attempts in `work/` inside their own folder unless you name a place.
+A bot keeps small experiments in `work/` inside its own folder unless you name a place. Sessions the bot or its workers start anywhere in that bot's home stay under the bot, even if a session there already has its own sidebar row or a worker passes `--no-parent`. Replies still go to the session that started the worker.
+
+Outside the bot's home, new folders stay under the bot by default. Sessions in an existing workspace appear there. For a temporary comparison in an existing workspace, the bot or its worker can pass `--parent "$ROVE_TASK_ID"` to [`rove api add`](./API-CREATE.md#create) to keep the sessions under the bot.
 
 To keep one, right-click it (long-press on a phone) and choose **Move out to its own workspace**, or run `rove api update --task-id ID --parent none`. Sessions started before this rule stay where they are.
 
