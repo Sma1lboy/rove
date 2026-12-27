@@ -127,6 +127,11 @@ async function attach(page: Page, path: string): Promise<void> {
 const status = (page: Page, state: string) =>
   page.locator(`[data-attachment-status] [data-attachment-state="${state}"]`).first()
 
+const uploading = (page: Page) => page.locator('[data-field="attachments"] [data-attachment-state="uploading"]').first()
+
+const settled = (page: Page, timeout: number) =>
+  page.locator("[data-attachment-state]").first().waitFor({ state: "detached", timeout })
+
 async function clearAttachments(page: Page): Promise<void> {
   await faults(page, { slowSendMs: 0, slowReplyMs: 0, dropDoneReply: false, corruptDone: "never" })
   for (;;) {
@@ -212,18 +217,18 @@ async function walk(name: string, browser: Browser, w: AwayHome, h: Hop, url: st
       const before = await stored(w)
       const started = Date.now()
       await attach(page, three.path)
-      await status(page, "uploading").waitFor()
+      await uploading(page).waitFor()
       await page.waitForFunction(
-        () => /Uploading [1-9]\d?%/.test(document.querySelector("[data-attachment-status]")?.textContent ?? ""),
+        () => /[1-9]\d?%/.test(document.querySelector('[data-field="attachments"]')?.textContent ?? ""),
         null,
         { timeout: 10_000 },
       )
-      const shown = await page.locator("[data-attachment-status]").innerText()
-      check(`${prefix}: uploading shows progress`, /Uploading [1-9]\d?%/.test(shown), shown.replaceAll("\n", " · "))
+      const shown = await page.locator('[data-field="attachments"]').innerText()
+      check(`${prefix}: uploading shows progress on the thumbnail`, /[1-9]\d?%/.test(shown), shown.replaceAll("\n", " · "))
       await page.evaluate(() => Reflect.get(window, "__attachSetHidden")(true))
       await page.waitForTimeout(500)
       await page.evaluate(() => Reflect.get(window, "__attachSetHidden")(false))
-      await page.locator("[data-attachment-status]").waitFor({ state: "detached", timeout: 20_000 })
+      await settled(page, 20_000)
       const elapsed = Date.now() - started
       check(`${prefix}: after background and back the upload finishes`, await confirmStored(w, before, sha(three.bytes), "slow/background"), `${elapsed} ms`)
       check(`${prefix}: the finished upload drops its cached bytes`, await waitNoPending(page))
@@ -234,7 +239,7 @@ async function walk(name: string, browser: Browser, w: AwayHome, h: Hop, url: st
       await faults(page, { slowSendMs: 800 })
       const before = await stored(w)
       await attach(page, two.path)
-      await status(page, "uploading").waitFor()
+      await uploading(page).waitFor()
       const marker = `${prefix} looks at this`
       const input = page.locator('[data-tp-part="composer-input"]').filter({ visible: true }).last()
       await input.fill(marker)
@@ -244,7 +249,7 @@ async function walk(name: string, browser: Browser, w: AwayHome, h: Hop, url: st
       if (!chat) throw new Error("no seeded chat")
       const early = await readFile(chat.file, "utf8")
       check(`${prefix}: a message sent during upload waits for the file`, !early.includes(marker))
-      await page.locator("[data-attachment-status]").waitFor({ state: "detached", timeout: 20_000 })
+      await settled(page, 20_000)
       let said = ""
       for (let t = 0; t < 150; t++) {
         const now = await readFile(chat.file, "utf8")
@@ -263,7 +268,7 @@ async function walk(name: string, browser: Browser, w: AwayHome, h: Hop, url: st
     {
       await faults(page, { slowSendMs: 900 })
       await attach(page, two.path)
-      await status(page, "uploading").waitFor()
+      await uploading(page).waitFor()
       let cached = false
       for (let t = 0; t < 100; t++) {
         if ((await idbPendingCount(page)) > 0) {
@@ -284,7 +289,7 @@ async function walk(name: string, browser: Browser, w: AwayHome, h: Hop, url: st
       const timer = setInterval(() => h.cut(), 2000)
       try {
         await attach(page, five.path)
-        await page.locator("[data-attachment-status]").waitFor({ state: "detached", timeout: 30_000 })
+        await settled(page, 30_000)
       } finally {
         clearInterval(timer)
       }
@@ -302,9 +307,9 @@ async function walk(name: string, browser: Browser, w: AwayHome, h: Hop, url: st
       await faults(page, { slowSendMs: 1200 })
       const before = await stored(w)
       await attach(page, two.path)
-      await status(page, "uploading").waitFor()
+      await uploading(page).waitFor()
       await page.waitForFunction(
-        () => /Uploading 50%/.test(document.querySelector("[data-attachment-status]")?.textContent ?? ""),
+        () => /50%/.test(document.querySelector('[data-field="attachments"]')?.textContent ?? ""),
         null,
         { timeout: 20_000 },
       )
@@ -320,7 +325,7 @@ async function walk(name: string, browser: Browser, w: AwayHome, h: Hop, url: st
       h.offline(false)
       await page.evaluate(() => window.dispatchEvent(new Event("online")))
       const upAt = Date.now()
-      await page.locator("[data-attachment-status]").waitFor({ state: "detached", timeout: 20_000 })
+      await settled(page, 20_000)
       const resumed = await faults(page, {}, false)
       const parts = resumed?.parts ?? []
       const high = parts.findIndex((p) => p.offset > 0)
@@ -337,7 +342,7 @@ async function walk(name: string, browser: Browser, w: AwayHome, h: Hop, url: st
       await faults(page, { slowSendMs: 0, dropDoneReply: true })
       const before = await stored(w)
       await attach(page, two.path)
-      await page.locator("[data-attachment-status]").waitFor({ state: "detached", timeout: 20_000 })
+      await settled(page, 20_000)
       const stats = await faults(page, {}, false)
       const doneParts = stats?.parts.filter((p) => p.done) ?? []
       check(`${prefix}: a lost last answer is sent again with the same upload id`, (stats?.dropped ?? 0) === 1 && doneParts.length >= 2 && doneParts.every((p) => p.upload === doneParts[0]?.upload), `${stats?.dropped} dropped, ${doneParts.length} done parts`)
@@ -349,7 +354,7 @@ async function walk(name: string, browser: Browser, w: AwayHome, h: Hop, url: st
       await faults(page, { corruptDone: "once" })
       const before = await stored(w)
       await attach(page, two.path)
-      await page.locator("[data-attachment-status]").waitFor({ state: "detached", timeout: 20_000 })
+      await settled(page, 20_000)
       const stats = await faults(page, {}, false)
       const doneParts = stats?.parts.filter((p) => p.done) ?? []
       check(`${prefix}: a checksum mismatch is retried once from the start`, (stats?.corrupted ?? 0) === 1 && doneParts.length >= 2 && doneParts[0]?.upload !== doneParts[1]?.upload)
@@ -370,7 +375,7 @@ async function walk(name: string, browser: Browser, w: AwayHome, h: Hop, url: st
       check(`${prefix}: the failed file offers Retry and Remove`, (await retry.count()) === 1 && (await remove.count()) === 1)
       await faults(page, { corruptDone: "never" })
       await retry.click()
-      await page.locator("[data-attachment-status]").waitFor({ state: "detached", timeout: 20_000 })
+      await settled(page, 20_000)
       check(`${prefix}: Retry finishes without picking the file again`, await confirmStored(w, before, sha(two.bytes), "failed retry"))
       check(`${prefix}: a retried upload drops its cached bytes`, await waitNoPending(page))
       await clearAttachments(page)
@@ -380,7 +385,7 @@ async function walk(name: string, browser: Browser, w: AwayHome, h: Hop, url: st
       await faults(page, { slowSendMs: 900 })
       const before = await stored(w)
       await attach(page, three.path)
-      await status(page, "uploading").waitFor()
+      await uploading(page).waitFor()
       for (let t = 0; t < 100; t++) {
         const saved = await page.evaluate(() => {
           const key = Object.keys(sessionStorage).find((k) => k.endsWith(".pending"))
@@ -419,7 +424,7 @@ async function walk(name: string, browser: Browser, w: AwayHome, h: Hop, url: st
     {
       await faults(page, { slowSendMs: 1500 })
       await attach(page, two.path)
-      await status(page, "uploading").waitFor()
+      await uploading(page).waitFor()
       for (let t = 0; t < 100; t++) {
         const kept = await page.evaluate(
           () =>

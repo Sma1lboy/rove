@@ -248,7 +248,7 @@ export function useAttachments(model: AppModel, keepKey?: string, task?: string)
     patch(id, (a) => ({
       ...a,
       status: "uploading",
-      done: resume?.offset ?? 0,
+      done: resume?.offset,
       error: undefined,
       canRetry: undefined,
     }))
@@ -307,7 +307,7 @@ export function useAttachments(model: AppModel, keepKey?: string, task?: string)
   const attach = (picked: Iterable<File>): void => {
     for (const file of picked) {
       const id = nextAttachmentId()
-      update((now) => [...now, { id, name: file.name, size: file.size, mime: file.type, status: "uploading", done: 0 }])
+      update((now) => [...now, { id, name: file.name, size: file.size, mime: file.type, status: "uploading" }])
       files.set(id, file)
       if (keepKey) cache.set(id, keepFile(id, file))
       void thumbOf(file).then((thumb) => thumb && update((now) => now.map((a) => (a.id === id ? { ...a, thumb } : a))))
@@ -349,7 +349,7 @@ export function useAttachments(model: AppModel, keepKey?: string, task?: string)
     patch(id, (a) => ({
       ...a,
       status: "uploading",
-      done: 0,
+      done: undefined,
       error: undefined,
       canRetry: undefined,
       uploadId: undefined,
@@ -392,10 +392,12 @@ export function AttachmentThumbs(props: {
       items={props.attachments.map((a) => {
         const percent = a.size ? Math.min(100, Math.round(((a.done ?? 0) / a.size) * 100)) : 0
         const state = a.path === undefined ? (a.status ?? "uploading") : undefined
+        const spinner = a.mime.startsWith("image/")
+        const unknown = spinner && (a.done === undefined || state === "restoring")
         const detail =
           state === "waiting"
             ? t("attach.waiting", { percent })
-            : state === "uploading"
+            : state === "uploading" && !unknown
               ? t("attach.uploading", { percent })
               : state === "restoring"
                 ? t("attach.restoring")
@@ -405,7 +407,7 @@ export function AttachmentThumbs(props: {
         return {
           ...a,
           pending: state !== undefined && state !== "failed",
-          ...(state ? { state, progress: percent / 100 } : {}),
+          ...(state ? { state, spinner, ...(unknown ? {} : { progress: percent / 100 }) } : {}),
           ...(detail ? { detail } : {}),
           ...(state === "failed" ? { canRetry: a.canRetry === true } : {}),
         }

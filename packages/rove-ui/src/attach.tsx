@@ -1,5 +1,6 @@
 import { type ChangeEvent, useState } from "react"
 import { Button } from "./button"
+import { Spinner } from "./display/spinner"
 import { Mark } from "./glyph"
 import { haptic } from "./haptic"
 import { Icon } from "./icon"
@@ -16,6 +17,7 @@ export interface Thumb {
   readonly pending?: boolean
   readonly state?: ThumbState
   readonly progress?: number
+  readonly spinner?: boolean
   readonly detail?: string
   readonly canRetry?: boolean
 }
@@ -83,6 +85,31 @@ function ProgressBar({ item }: { item: Thumb }) {
   )
 }
 
+function Busy({ item }: { item: Thumb }) {
+  const percent = item.progress === undefined ? undefined : Math.round(Math.min(1, Math.max(0, item.progress)) * 100)
+  return (
+    <span
+      role="progressbar"
+      aria-label={item.detail ? `${item.name} · ${item.detail}` : item.name}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={percent}
+      className={`absolute inset-0 flex flex-col items-center rounded-item bg-background/70 text-foreground justify-center gap-0.5 touch:justify-end touch:gap-0 ${percent === undefined ? "touch:pb-3" : "touch:pb-0.5"}`}
+    >
+      <span aria-hidden="true" className="flex">
+        <Spinner size={percent === undefined ? "md" : "sm"} />
+      </span>
+      {percent !== undefined && (
+        <span aria-hidden="true" className="font-sans text-meta leading-none font-semibold tabular-nums">
+          {percent}%
+        </span>
+      )}
+    </span>
+  )
+}
+
+const spinning = (item: Thumb): boolean => item.spinner === true && item.state !== undefined && item.state !== "failed"
+
 function Item(props: { item: Thumb; removeLabel: (name: string) => string; onRemove?: (id: string) => void }) {
   const { item, onRemove } = props
   const [added] = useState(item.pending)
@@ -94,7 +121,7 @@ function Item(props: { item: Thumb; removeLabel: (name: string) => string; onRem
     >
       <div className="relative">
         <Face {...item} />
-        <ProgressBar item={item} />
+        {spinning(item) ? <Busy item={item} /> : <ProgressBar item={item} />}
         {item.state === "failed" && (
           <span
             role="img"
@@ -180,7 +207,9 @@ export function AttachThumbs({
   onRetry?: (id: string) => void
 }) {
   if (items.length === 0) return null
-  const noted = items.filter((item) => item.state !== undefined || item.detail !== undefined)
+  const noted = items.filter((item) =>
+    spinning(item) ? item.state === "waiting" : item.state !== undefined || item.detail !== undefined,
+  )
   return (
     <div className="flex w-full min-w-0 max-w-full flex-col gap-1.5">
       <ul
@@ -192,7 +221,11 @@ export function AttachThumbs({
         ))}
       </ul>
       {noted.length > 0 && (
-        <ul className="m-0 flex w-full min-w-0 list-none flex-col gap-1.5 p-0" data-attachment-status aria-live="polite">
+        <ul
+          className="m-0 flex w-full min-w-0 list-none flex-col gap-1.5 p-0"
+          data-attachment-status
+          aria-live="polite"
+        >
           {noted.map((item) => (
             <StatusRow
               key={item.id}
