@@ -120,7 +120,11 @@ func entryRow(app *state.App, m *Model, e *Entry) {
 		focused := ui.NewSignal(false)
 		ui.Column().Style(s.Width(s.Fill), s.Position(s.Relative)).OnHover(hovered.Set).Children(func() {
 			ui.Column().Style(s.Width(s.Fill), s.Gap(4)).Children(func() {
-				markdown.Stream(e.Text, e.Done, &m.md)
+				if e.Role == "live-text" {
+					markdown.Stream(typedText(e), e.Done, &m.md)
+				} else {
+					markdown.Stream(e.Text, e.Done, &m.md)
+				}
 				attachmentPreviews(app, m, e, false)
 				toolsSection(app, m, e)
 			})
