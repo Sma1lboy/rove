@@ -1,7 +1,6 @@
 package sessions
 
 import (
-	"context"
 	"encoding/json"
 	"log"
 	"maps"
@@ -13,6 +12,7 @@ import (
 
 	"rove-native/internal/avatar"
 	"rove-native/internal/icons"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -62,10 +62,8 @@ func watchBotAvatars(app *state.App) *ui.Signal[botFaces] {
 		loaded[id] = true
 		mu.Unlock()
 		go func() {
-			ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-			defer cancel()
 			var reply rawBotFace
-			if err := app.Client.Request(ctx, "bots.avatar", map[string]any{"taskId": id}, &reply); err != nil {
+			if err := kit.Call(app, 15*time.Second, "bots.avatar", map[string]any{"taskId": id}, &reply); err != nil {
 				log.Printf("[rove-native] bots.avatar %s: %v", id, err)
 				return
 			}

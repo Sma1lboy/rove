@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+
+	"rove-native/internal/state"
 )
 
 const (
@@ -19,11 +21,15 @@ const (
 	panelDefaultWidth float32 = 388
 	panelMinWidth     float32 = 280
 	panelMaxWidth     float32 = 720
+
+	splitMinPane float32 = 40
 )
 
 type layoutState struct {
 	SidebarWidth float32 `json:"sidebarWidth"`
 	PanelWidth   float32 `json:"panelWidth"`
+	// Folded rather than open, so a file from before this reads as open.
+	SidebarFolded bool `json:"sidebarFolded"`
 }
 
 var layoutFile = func() (string, error) {
@@ -53,6 +59,7 @@ func loadLayout() layoutState {
 	}
 	st.SidebarWidth = clampSidebar(saved.SidebarWidth)
 	st.PanelWidth = clampPanel(saved.PanelWidth)
+	st.SidebarFolded = saved.SidebarFolded
 	return st
 }
 
@@ -98,10 +105,10 @@ func clampPanel(v float32) float32 {
 	return min(max(v, panelMinWidth), panelMaxWidth)
 }
 
-func persistLayout(c *ui.Context, sidebarWidth, panelWidth *ui.Signal[float32]) {
+func persistLayout(c *ui.Context, app *state.App, sidebarWidth, panelWidth *ui.Signal[float32], folded bool) {
 	var pending func()
 	save := func() {
-		saveLayout(layoutState{SidebarWidth: sidebarWidth.Peek(), PanelWidth: panelWidth.Peek()})
+		saveLayout(layoutState{SidebarWidth: sidebarWidth.Peek(), PanelWidth: panelWidth.Peek(), SidebarFolded: folded})
 	}
 	schedule := func() {
 		if pending != nil {
@@ -121,5 +128,13 @@ func persistLayout(c *ui.Context, sidebarWidth, panelWidth *ui.Signal[float32]) 
 		if prev != 0 && v != prev {
 			schedule()
 		}
+	})
+	ui.Watch(app.SidebarOpen.Get, func(open, _ bool) {
+		// The settings page hides the list itself; only the person's own choice is kept.
+		if app.Page.Peek() == "settings" || folded == !open {
+			return
+		}
+		folded = !open
+		schedule()
 	})
 }

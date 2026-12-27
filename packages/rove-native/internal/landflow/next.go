@@ -11,6 +11,8 @@ import (
 
 type Hooks struct {
 	Prefill func(app *state.App, taskID, text string) bool
+	// Archive reads what would be lost or stopped and asks before writing.
+	Archive func(app *state.App, taskID string)
 }
 
 var hooks Hooks
@@ -82,7 +84,7 @@ func (m *dialogModel) offerNext(app *state.App, target Target, n next) {
 			case stepAgain:
 				Open(app, target)
 			case stepArchive:
-				m.archive(app, target.TaskID)
+				hooks.Archive(app, target.TaskID)
 			case stepCommit:
 				m.askAgent(app, target.TaskID, "commit")
 			case stepLandConflicts:

@@ -4,6 +4,8 @@ import (
 	"sort"
 	"strings"
 
+	"golang.org/x/text/collate"
+	"golang.org/x/text/language"
 	"rove-native/internal/bridge"
 )
 
@@ -72,8 +74,7 @@ func compareFor(mode SortMode, a, b *node) int {
 		}
 		return compareRecent(a.task, b.task)
 	case SortName:
-		al, bl := strings.ToLower(strings.TrimSpace(a.task.Name())), strings.ToLower(strings.TrimSpace(b.task.Name()))
-		if c := strings.Compare(al, bl); c != 0 {
+		if c := compareName(a.task.Name(), b.task.Name()); c != 0 {
 			return c
 		}
 		return strings.Compare(a.task.ID, b.task.ID)
@@ -82,6 +83,13 @@ func compareFor(mode SortMode, a, b *node) int {
 	default:
 		return compareNewestTask(a.task, b.task)
 	}
+}
+
+// names matches rove-web's collator: digits by value, case ignored. Only the UI thread sorts.
+var names = collate.New(language.Und, collate.Numeric, collate.IgnoreCase)
+
+func compareName(a, b string) int {
+	return names.CompareString(strings.TrimSpace(a), strings.TrimSpace(b))
 }
 
 func compareNewestTask(a, b bridge.TaskRow) int {
@@ -158,7 +166,7 @@ func sortGroups(groups []*bucket, mode SortMode) {
 		}
 		switch mode {
 		case SortName:
-			return strings.Compare(strings.ToLower(a.label), strings.ToLower(b.label)) < 0
+			return compareName(a.label, b.label) < 0
 		case SortRecent:
 			return groupNewest(a) > groupNewest(b)
 		case SortActivity:

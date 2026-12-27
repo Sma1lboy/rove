@@ -1,6 +1,11 @@
 package features
 
 import (
+	"slices"
+
+	"rove-native/internal/archiveflow"
+
+	"rove-native/internal/bridge"
 	"rove-native/internal/desktop"
 	"rove-native/internal/feature"
 	"rove-native/internal/feature/artifacts"
@@ -39,6 +44,7 @@ import (
 func New() *feature.Registry {
 	r := &feature.Registry{}
 	handoff := func(app *state.App, taskID, tabID string) { app.OpenHandoff(taskID, tabID) }
+	sessions.Handoff = handoff
 	workspace.Register(r, workspace.Hooks{
 		TerminalView:      terminal.ViewLeaf,
 		TerminalFocus:     terminal.FocusLeaf,
@@ -54,6 +60,7 @@ func New() *feature.Registry {
 		TerminalResetting: terminal.SetResetting,
 		Handoff:           handoff,
 		PanelButtons:      shell.PanelButtons,
+		HeaderLead:        shell.StackLead,
 		ChatView:          chat.Embedded,
 		ChatComposer:      chat.Composer,
 		ChatFocus:         func(app *state.App, taskID, tabID string) { chat.Focus(app, r, taskID, tabID) },
@@ -119,9 +126,8 @@ func New() *feature.Registry {
 	})
 	worktrees.Register(r)
 	convsearch.ShowChat = workspace.ShowChat
-	landflow.SetHooks(landflow.Hooks{Prefill: chat.PrefillDraft})
+	landflow.SetHooks(landflow.Hooks{Prefill: chat.PrefillDraft, Archive: archiveflow.Open})
 	update.Register(r)
-	update.RegisterWhatsNew(r)
 	desktop.Register(r)
 	r.SetInitialPage("new-session")
 	toolcard.Register(r)
@@ -137,11 +143,7 @@ func New() *feature.Registry {
 		Keywords: "commands palette",
 		Bindings: []string{"palette.open"},
 		Run: func(app *state.App) {
-			surface := keys.CurrentSurface(app, r)
-			if surface == keys.SurfaceTerminal {
-				surface = keys.SurfaceSidebar
-			}
-			app.PaletteSurface.Set(string(surface))
+			app.PaletteSurface.Set(string(keys.CurrentSurface(app, r)))
 			app.PaletteOpen.Set(true)
 		},
 	})
@@ -180,6 +182,13 @@ func New() *feature.Registry {
 		Run:      func(app *state.App) { app.Page.Set("routines") },
 	})
 	r.AddCommand(feature.Command{
+		ID:       "shell.refresh",
+		Title:    func() string { return i18n.T("shell.refresh") },
+		Keywords: "refresh restart daemon reload 刷新 重启",
+		Bindings: []string{"app.refresh"},
+		Run:      shell.RefreshRove,
+	})
+	r.AddCommand(feature.Command{
 		ID:       "shell.update",
 		Title:    func() string { return i18n.T("shell.cmdUpdate") },
 		Keywords: "update version release 更新",
@@ -215,6 +224,29 @@ func New() *feature.Registry {
 			}
 		},
 	})
+	r.AddCommand(feature.Command{
+		ID:       "shell.fork",
+		Title:    func() string { return i18n.T("shell.cmdFork") },
+		Keywords: "fork child session 派生",
+		Bindings: []string{"chat.fork.new"},
+		Live: func(app *state.App) bool {
+			task, ok := selectedTask(app)
+			return ok && canFork(task)
+		},
+		Run: func(app *state.App) { app.OpenFork(app.Selected.Peek()) },
+	})
+	split, hasSplit := r.Command("workspace.paneClose")
+	rename, hasRename := r.Command("workspace.tabRename")
+	if hasSplit && hasRename {
+		r.AddCommand(feature.Command{
+			ID:       "shell.split-rename",
+			Title:    func() string { return i18n.T("shell.cmdSplitRename") },
+			Keywords: "rename split pane 重命名 分屏",
+			Bindings: []string{"workspace.split.rename"},
+			Live:     split.Live,
+			Run:      rename.Run,
+		})
+	}
 	if _, ok := r.Page("kanban"); ok {
 		r.AddCommand(feature.Command{ID: "shell.kanban", Title: func() string { return i18n.T("shell.cmdKanban") }, Keywords: "kanban issues", Bindings: []string{"kanban.open"}, Live: func(app *state.App) bool { return app.Mods.Get()["kanban"] }, Run: func(app *state.App) { app.Page.Set("kanban") }})
 	}
@@ -222,4 +254,22 @@ func New() *feature.Registry {
 		r.AddCommand(feature.Command{ID: "shell.issues", Title: func() string { return i18n.T("shell.cmdIssues") }, Keywords: "github issues", Bindings: []string{"workItems.open"}, Live: func(app *state.App) bool { return app.Mods.Get()["issues"] }, Run: func(app *state.App) { app.Page.Set("issues") }})
 	}
 	return r
+}
+
+func selectedTask(app *state.App) (bridge.TaskRow, bool) {
+	id := app.Selected.Peek()
+	rows := app.Tasks.Peek()
+	at := slices.IndexFunc(rows, func(row bridge.TaskRow) bool { return row.ID == id })
+	if at < 0 {
+		return bridge.TaskRow{}, false
+	}
+	return rows[at], true
+}
+
+func canFork(task bridge.TaskRow) bool {
+	ownsBranch := task.OwnsBranch != nil && *task.OwnsBranch
+	ownsCode := task.Kind == "task" || task.WorkspaceOn != "" && ownsBranch
+	codeAway := task.Machine != nil && task.Machine.Stale || task.WorkspaceOn != "" && !ownsBranch
+	bot := task.Connector == "bot" || task.Connector == "bot-chat"
+	return ownsCode && !codeAway && !bot && !task.NoProject && !task.NoWorktree
 }

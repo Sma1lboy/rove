@@ -1,8 +1,16 @@
 package sessions
 
-import "rove-native/internal/i18n"
+import (
+	"maps"
+
+	"rove-native/internal/i18n"
+)
 
 func init() {
+	maps.Copy(zh, menuZh)
+	maps.Copy(zh, railZh)
+	maps.Copy(en, railEn)
+	maps.Copy(en, menuEn)
 	i18n.Register("sessions", zh, en)
 }
 
@@ -25,12 +33,12 @@ var zh = map[string]string{
 	"sessions.collapseChildren":       "折叠子会话",
 	"sessions.renameTitle":            "重命名",
 	"sessions.save":                   "保存",
-	"sessions.cancel":                 "取消",
 	"sessions.unread":                 "未读",
 	"sessions.empty":                  "还没有会话",
 	"sessions.newTask":                "新建会话",
 	"sessions.viewTitle":              "分组和排序",
 	"sessions.sortBy":                 "排序",
+	"sessions.groupBy":                "分组",
 	"sessions.groupProject":           "按工作区",
 	"sessions.groupState":             "按状态",
 	"sessions.groupLatest":            "按最新动态",
@@ -109,12 +117,12 @@ var en = map[string]string{
 	"sessions.collapseChildren":       "Collapse children",
 	"sessions.renameTitle":            "Rename",
 	"sessions.save":                   "Save",
-	"sessions.cancel":                 "Cancel",
 	"sessions.unread":                 "Unread",
 	"sessions.empty":                  "No sessions yet",
 	"sessions.newTask":                "New session",
 	"sessions.viewTitle":              "Group and sort",
 	"sessions.sortBy":                 "Sort by",
+	"sessions.groupBy":                "Group by",
 	"sessions.groupProject":           "By workspace",
 	"sessions.groupState":             "By state",
 	"sessions.groupLatest":            "Latest activity",
@@ -141,7 +149,7 @@ var en = map[string]string{
 	"sessions.botTroubleDelete":       "Couldn't delete it.",
 	"sessions.listLabel":              "Sessions",
 	"sessions.ungrouped":              "Ungrouped",
-	"sessions.bots":                   "Bot",
+	"sessions.bots":                   "Bots",
 	"sessions.connectorWeixin":        "WeChat",
 	"sessions.connectorLark":          "Lark",
 	"sessions.connectorInbox":         "Webhooks",

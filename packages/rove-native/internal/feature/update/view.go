@@ -2,10 +2,11 @@ package update
 
 import (
 	"fmt"
+	"math"
+	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
-	"github.com/egoist/mygo/ui/markdown"
 
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
@@ -45,12 +46,11 @@ func View(app *state.App, _ *feature.Registry) {
 			header(app, m, sz)
 			ui.ScrollView().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
 				ui.Column().Style(
-					s.Width(s.Fill), s.MaxWidth(760), s.Gap(14), s.Padding(24, 28, 32, 28),
+					s.Width(s.Fill), s.MaxWidth(1216), s.Gap(12), s.Padding(16, 24, 32, 24),
 				).Children(func() {
 					body(app, m, sz)
 				})
 			})
-			footer(app, m, sz)
 		})
 	})
 }
@@ -60,64 +60,83 @@ func muted(app *state.App) func() s.Color {
 }
 
 func header(app *state.App, m *Model, sz theme.TypeScale) {
-	ui.Row().Style(
-		s.Width(s.Fill), s.MinHeight(54), s.Padding(10, 24), s.Gap(12), s.Align(s.Center),
-		s.BorderWidth(0, 0, 1, 0), s.BorderColor(func() s.Color { return app.Palette.Get().LineFaint }),
-	).Children(func() {
+	ui.Row().Style(s.Width(s.Fill), s.MinHeight(54), s.Padding(10, 24), s.Gap(8), s.Align(s.Center)).Children(func() {
 		ui.Text(func() string { return i18n.T("update.title") }).Style(
 			s.FontSize(sz.Title), s.FontWeight(s.Semibold), s.SingleLine(true),
 			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 		)
 		ui.Box().Style(s.Grow(1))
-		ui.Text(func() string { return i18n.T("update.closeHint") }).Style(
-			s.FontSize(sz.Meta), s.SingleLine(true), s.TextColor(muted(app)),
-		)
-		kit.Button(app, kit.ButtonProps{Key: "update-close", Label: func() string { return i18n.T("update.close") }, OnClick: m.Close})
+		ui.Dynamic(func() {
+			_ = m.Reply.Get()
+			_ = m.Run.Get()
+			_ = m.Restarting.Get()
+			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+				if m.ReleaseURL() == "" {
+					ui.Text(func() string { return i18n.T("update.releaseUrlNone") }).Style(
+						s.FontSize(sz.Meta), s.Wrap(true), s.TextColor(muted(app)),
+					)
+				} else {
+					kit.Button(app, kit.ButtonProps{Key: "update-release", Label: func() string { return i18n.T("update.openRelease") }, OnClick: m.OpenRelease})
+				}
+				if m.Installed() {
+					kit.Button(app, kit.ButtonProps{Key: "update-restart", Label: func() string { return i18n.T("update.restart") }, Tone: kit.Primary, Disabled: func() bool { return m.Restarting.Get() }, OnClick: m.Restart})
+				}
+				if m.CanUpdate() {
+					kit.Button(app, kit.ButtonProps{Key: "update-run", Label: func() string { return i18n.T("update.updateNow") }, Tone: kit.Primary, OnClick: m.Update})
+				}
+			})
+		})
 	})
 }
 
 func versionLine(app *state.App, m *Model, sz theme.TypeScale) {
-	ui.Text(func() string {
-		r := m.Reply.Get()
-		cur := r.Current
-		if cur == "" {
-			if c := app.Conn.Get(); c.Hello != nil {
-				cur = c.Hello.RoveVersion
-			}
-		}
-		label := "—"
-		if cur != "" {
-			label = "v" + cur
-		}
-		if r.Info != nil && r.Info.Source != nil {
-			label += " · " + i18n.T("update.sourceBuild")
-			if r.Info.Source.Commit != "" {
-				label += " " + r.Info.Source.Commit
-			}
-		}
-		latest := "…"
-		switch m.Phase.Get() {
-		case phaseUnreachable:
-			latest = "–"
-		case phaseReady:
-			if r.Info != nil {
-				latest = "v" + r.Info.Latest
-			}
-		}
-		return fmt.Sprintf("%s %s   %s %s", i18n.T("update.current"), label, i18n.T("update.latest"), latest)
-	}).Key("update-versions").Style(
-		s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.Wrap(true),
-		s.TextColor(func() s.Color {
-			p := app.Palette.Get()
-			if m.Phase.Get() == phaseReady {
-				if in := m.Reply.Get().Info; in != nil && in.HasUpdate {
-					return p.Warning
+	text := func(key string, weight s.Weight, value func() string, color func() s.Color) {
+		ui.Text(value).Key(key).Style(
+			s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.FontWeight(weight), s.TextColor(color),
+		)
+	}
+	ink := func() s.Color { return app.Palette.Get().Ink }
+	unknown := func() bool { return m.Checked.Get() && m.Reply.Get().Info == nil }
+	ui.Row().Key("update-versions").Style(s.Width(s.Fill), s.Gap(8), s.Wrap(true)).Children(func() {
+		text("update-current-label", s.Regular, func() string { return i18n.T("update.current") }, muted(app))
+		text("update-current", s.Bold, func() string {
+			r := m.Reply.Get()
+			cur := r.Current
+			if cur == "" {
+				if c := app.Conn.Get(); c.Hello != nil {
+					cur = c.Hello.RoveVersion
 				}
-				return p.Ink
 			}
-			return p.Muted
-		}),
-	)
+			label := "v" + cur
+			if r.Info != nil && r.Info.Source != nil {
+				label += " · " + i18n.T("update.sourceBuild")
+				if r.Info.Source.Commit != "" {
+					label += " " + r.Info.Source.Commit
+				}
+			}
+			return label
+		}, ink)
+		text("update-latest-label", s.Regular, func() string { return i18n.T("update.latest") }, muted(app))
+		text("update-latest", s.Bold, func() string {
+			r := m.Reply.Get()
+			switch {
+			case unknown():
+				return "–"
+			case !m.Checked.Get():
+				return "…"
+			}
+			return "v" + r.Info.Latest
+		}, func() s.Color {
+			p := app.Palette.Get()
+			switch {
+			case unknown() || !m.Checked.Get():
+				return p.Muted
+			case m.Reply.Get().Info.HasUpdate:
+				return p.Warning
+			}
+			return p.Success
+		})
+	})
 }
 
 func line(app *state.App, sz theme.TypeScale, key string, text func() string, color func() s.Color) {
@@ -127,22 +146,22 @@ func line(app *state.App, sz theme.TypeScale, key string, text func() string, co
 func body(app *state.App, m *Model, sz theme.TypeScale) {
 	versionLine(app, m, sz)
 	ui.Dynamic(func() {
-		ph := m.Phase.Get()
+		checked := m.Checked.Get()
 		r := m.Reply.Get()
 		run := m.Run.Get()
 		restarting := m.Restarting.Get()
 		notice := m.Notice.Get()
 		switch {
-		case ph == phaseLoading:
-			line(app, sz, "update-checking", func() string { return i18n.T("update.checking") }, muted(app))
-		case ph == phaseUnreachable:
-			line(app, sz, "update-unreachable", func() string {
-				return i18n.T("update.latestUnknown") + ". " + i18n.T("update.registryRetry")
-			}, func() s.Color { return app.Palette.Get().Warning })
-			kit.Button(app, kit.ButtonProps{Key: "update-retry", Label: func() string { return i18n.T("update.retry") }, OnClick: func() {
-				m.Retry(i18n.LocalePeek())
-			}})
-		case r.Info != nil && !r.Info.HasUpdate:
+		case checked && r.Info == nil:
+			ui.Row().Style(s.Width(s.Fill), s.Gap(12), s.Align(s.Center), s.Wrap(true), s.Padding(12, 0)).Children(func() {
+				line(app, sz, "update-unreachable", func() string {
+					return fill("update.loadFailed", "error", i18n.T("update.unreachable"))
+				}, func() s.Color { return app.Palette.Get().Error })
+				kit.Button(app, kit.ButtonProps{Key: "update-retry", Label: func() string { return i18n.T("update.retry") }, OnClick: func() {
+					m.Retry(i18n.LocalePeek())
+				}})
+			})
+		case checked && !r.Info.HasUpdate:
 			if r.Info.Source != nil {
 				line(app, sz, "update-source", func() string { return i18n.T("update.sourceNote") }, muted(app))
 			} else {
@@ -157,41 +176,78 @@ func body(app *state.App, m *Model, sz theme.TypeScale) {
 			)
 		}
 		if run != nil {
-			runBlock(app, sz, run, restarting, r)
+			runBlock(app, m, sz, run, restarting, r)
 		}
-		if ph == phaseReady && r.Info != nil && r.Info.HasUpdate {
-			ui.Text(fill("update.changesHeader", "from", r.Info.Current, "to", r.Info.Latest)).Style(
-				s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.TextColor(muted(app)),
+	})
+	// Apart from the run block, so status polls leave the notes alone.
+	ui.Dynamic(func() {
+		checked := m.Checked.Get()
+		r := m.Reply.Get()
+		hasUpdate := r.Info != nil && r.Info.HasUpdate
+		if hasUpdate {
+			ui.Text(fill("update.changesHeader", "from", r.Current, "to", r.Info.Latest)).Style(
+				s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.Wrap(true), s.TextColor(muted(app)),
 			)
-			if len(r.Notes) == 0 {
-				line(app, sz, "update-nonotes", func() string { return i18n.T("update.notesUnavailable") }, muted(app))
+		}
+		switch {
+		case len(r.Notes) > 0:
+			opacity, blur := float32(1), float32(0)
+			if !checked {
+				opacity, blur = 0.5, 1.5
 			}
-			for _, n := range r.Notes {
-				noteView(app, sz, n)
-			}
+			ui.Column().Style(s.Width(s.Fill), s.Gap(12), s.Opacity(opacity), s.Blur(blur)).Children(func() {
+				notesRange(app, m, sz, r.Notes)
+			})
+		case !checked:
+			skeleton(app, 4)
+		case hasUpdate:
+			line(app, sz, "update-nonotes", func() string { return i18n.T("update.notesUnavailable") }, muted(app))
 		}
 	})
 }
 
-func runBlock(app *state.App, sz theme.TypeScale, run *runStatus, restarting bool, r checkReply) {
+const pulsePeriod = 1600 * time.Millisecond
+
+// pulse is rove-ui's mark-pulse: full opacity down to 0.3 and back.
+func pulse(p *ui.Painter) float32 {
+	if p.ReduceMotion() {
+		return 1
+	}
+	p.RepaintAfter(80 * time.Millisecond)
+	phase := float64(p.Now().UnixMilli()%pulsePeriod.Milliseconds()) / float64(pulsePeriod.Milliseconds())
+	return float32(0.65 + 0.35*math.Cos(2*math.Pi*phase))
+}
+
+func skeleton(app *state.App, rows int) {
+	widths := [3]float32{60, 40, 50}
+	ui.Column().Key("update-skeleton").Style(s.Width(s.Fill)).Children(func() {
+		for i := range rows {
+			ui.Row().Style(s.Width(s.Fill), s.Height(28), s.Align(s.Center)).Children(func() {
+				ui.Box().Style(s.Width(s.Percent(widths[i%len(widths)])), s.Height(12)).
+					Draw(func(p *ui.Painter, r ui.Rect) {
+						p.Fill(r, app.Palette.Peek().Ink.Alpha(0.07*pulse(p)), 6)
+					})
+			})
+		}
+	})
+}
+
+func runBlock(app *state.App, m *Model, sz theme.TypeScale, run *runStatus, restarting bool, r checkReply) {
 	step := installStep(run.Output)
 	if run.Running {
-		ui.Row().Style(s.Gap(6)).Children(func() {
+		ui.Row().Style(s.Width(s.Fill), s.MaxWidth(360), s.Gap(4)).Children(func() {
 			for i := range 3 {
-				idx := i
-				ui.Box().Style(
-					s.Width(28), s.Height(4), s.Radius(2),
-					s.Background(func() s.Color {
-						p := app.Palette.Get()
-						switch {
-						case idx < step:
-							return p.Success
-						case idx == step:
-							return p.Accent
-						}
-						return p.Inset
-					}),
-				)
+				ui.Box().Style(s.Grow(1), s.Height(4)).Draw(func(p *ui.Painter, rect ui.Rect) {
+					pal := app.Palette.Peek()
+					color := pal.Line
+					switch {
+					case i < step:
+						color = pal.Accent
+					case i == step:
+						color = pal.Accent.Alpha(pulse(p))
+					}
+					p.Fill(rect, color, 2)
+				})
 			}
 		})
 	}
@@ -216,76 +272,15 @@ func runBlock(app *state.App, sz theme.TypeScale, run *runStatus, restarting boo
 		text = fill("update.failed", "code", codeText(run.Code))
 		color = func() s.Color { return app.Palette.Get().Error }
 	}
-	ui.Text(text).Key("update-run").Style(s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.Wrap(true), s.TextColor(color))
-	if run.Output != "" {
-		ui.Text(fill("update.running", "command", run.Command)).Style(
-			s.FontSize(sz.Meta), s.TextColor(muted(app)), s.Wrap(true),
-		)
+	ui.Text(text).Key("update-run-line").Style(s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.Wrap(true), s.TextColor(color))
+	if run.Output == "" {
+		return
+	}
+	ui.Collapsible(fill("update.running", "command", run.Command), m.LogOpen, func() {
 		ui.Text(run.Output).Key("update-output").Style(
-			s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.Wrap(true), s.Padding(10, 12), s.Radius(8),
+			s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.Wrap(true), s.Padding(8), s.Radius(6),
 			s.Background(func() s.Color { return app.Palette.Get().Inset }),
 			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
-		)
-	}
-}
-
-func noteView(app *state.App, sz theme.TypeScale, n note) {
-	ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
-		ui.Text("v"+n.Version).Style(
-			s.Font(theme.MonoFont), s.FontSize(sz.Title), s.FontWeight(s.Semibold),
-			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
-		)
-		markdown.View(func() string { return n.Body }, notesMD(app, sz.Body()))
-	})
-}
-
-func notesMD(app *state.App, size float32) *markdown.Options {
-	pal := app.Palettes.Peek()
-	th := theme.MarkdownTheme(pal.Light, pal.Dark)
-	th.FontSize = size
-	th.LineHeight = 1.5
-	th.Text = s.LightDark(pal.Light.Ink, pal.Dark.Ink)
-	th.Strong = th.Text
-	th.Muted = s.LightDark(pal.Light.LineActive, pal.Dark.LineActive)
-	th.Link = s.LightDark(pal.Light.Accent, pal.Dark.Accent)
-	th.QuoteText = s.LightDark(pal.Light.Muted, pal.Dark.Muted)
-	th.LinkUnderline = true
-	th.TableBorder = s.LightDark(pal.Light.Line, pal.Dark.Line)
-	th.TableHeader = s.LightDark(pal.Light.Inset, pal.Dark.Inset)
-	th.CodeBackground = s.LightDark(pal.Light.Inset, pal.Dark.Inset)
-	th.CodeBlockBackground = th.CodeBackground
-	th.CodeBlockBorder = th.TableBorder
-	th.CodeBlockRadius = 6
-	return &markdown.Options{Theme: th}
-}
-
-func footer(app *state.App, m *Model, sz theme.TypeScale) {
-	ui.Row().Style(
-		s.Width(s.Fill), s.Padding(10, 24), s.Gap(10), s.Align(s.Center),
-		s.BorderWidth(1, 0, 0, 0), s.BorderColor(func() s.Color { return app.Palette.Get().LineFaint }),
-	).Children(func() {
-		ui.Dynamic(func() {
-			_ = m.Reply.Get()
-			_ = m.Phase.Get()
-			_ = m.Run.Get()
-			_ = m.Restarting.Get()
-			url := m.ReleaseURL()
-			if url == "" {
-				ui.Text(func() string { return i18n.T("update.releaseUrlNone") }).Style(
-					s.FontSize(sz.Meta), s.Wrap(true), s.TextColor(muted(app)),
-				)
-				return
-			}
-			kit.Button(app, kit.ButtonProps{Key: "update-release", Label: func() string { return i18n.T("update.openRelease") }, OnClick: m.OpenRelease})
-			if m.Installed() {
-				kit.Button(app, kit.ButtonProps{Key: "update-restart", Label: func() string { return i18n.T("update.restart") }, Tone: kit.Primary, Disabled: func() bool { return m.Restarting.Get() }, OnClick: m.Restart})
-			} else if m.CanUpdate() {
-				kit.Button(app, kit.ButtonProps{Key: "update-run", Label: func() string { return i18n.T("update.updateNow") }, Tone: kit.Primary, OnClick: m.Update})
-			}
-		})
-		ui.Box().Style(s.Grow(1))
-		ui.Text(func() string { return i18n.T("update.keyHints") }).Style(
-			s.FontSize(sz.Meta), s.SingleLine(true), s.TextColor(muted(app)),
 		)
 	})
 }

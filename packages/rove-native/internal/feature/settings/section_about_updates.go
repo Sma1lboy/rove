@@ -6,6 +6,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"rove-native/internal/feature/update"
 	"rove-native/internal/i18n"
 	"rove-native/internal/kit"
 	"rove-native/internal/state"
@@ -88,6 +89,7 @@ func (st *updatesState) check(m *model) {
 		}
 		st.reply.Set(reply)
 		st.phase.Set(updateDone)
+		update.Sync(m.app, args["channel"].(string))
 	})
 }
 

@@ -1,7 +1,7 @@
 package shell
 
 import (
-	"math"
+	"rove-native/internal/kit"
 	"sort"
 
 	s "github.com/egoist/mygo/style"
@@ -9,11 +9,12 @@ import (
 
 	"rove-native/internal/bridge"
 	"rove-native/internal/feature"
+	"rove-native/internal/feature/sessions"
 	wksp "rove-native/internal/feature/workspace"
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
-	"rove-native/internal/landflow"
 	"rove-native/internal/state"
+	"rove-native/internal/statusdots"
 	"rove-native/internal/theme"
 )
 
@@ -148,95 +149,12 @@ func taskFromBridge(row bridge.TaskRow) state.Task {
 	}
 }
 
-func statusLook(status *state.Status) string {
-	if status == nil {
-		return "idle"
-	}
-	switch status.Kind {
-	case "busy", "running":
-		return "working"
-	case "needs-input":
-		return "waiting"
-	case "attention":
-		if status.Reason == "rate_limited" && status.AutoResumes {
-			return "paused"
-		}
-		return "error"
-	case "unseen":
-		return "done"
-	}
-	return "idle"
-}
-
-func statusGlyphColor(p theme.Palette, look string) s.Color {
-	switch look {
-	case "working":
-		return p.Info
-	case "waiting":
-		return p.Warning
-	case "error":
-		return p.Error
-	case "done":
-		return p.Success
-	default:
-		return p.Muted
-	}
-}
-
-func staticStatusLevels(look string) [9]float32 {
-	var levels [9]float32
-	for i := range levels {
-		levels[i] = 0.12
-	}
-	dist := [9]float64{1.414, 1, 1.414, 1, 0, 1, 1.414, 1, 1.414}
-	switch look {
-	case "working":
-		for i, d := range dist {
-			t := -d * 0.3
-			levels[i] = float32(0.35 + 0.65*(0.5+0.5*math.Cos(2*math.Pi*t/1.2)))
-		}
-	case "waiting":
-		for i := range levels {
-			levels[i] = 1
-		}
-	case "paused":
-		for _, i := range []int{0, 3, 6, 2, 5, 8} {
-			levels[i] = 1
-		}
-	case "error":
-		for _, i := range []int{0, 4, 8, 2, 6} {
-			levels[i] = 1
-		}
-	case "done":
-		for _, i := range []int{3, 7, 5, 2} {
-			levels[i] = 1
-		}
-	case "idle":
-		for _, i := range []int{1, 2, 5, 8, 7, 6, 3, 0} {
-			levels[i] = 0.6
-		}
-	}
-	return levels
-}
-
 func statusGlyph(app *state.App, status *state.Status) ui.Element {
-	return ui.Box().Style(
-		s.Width(11), s.Height(11), s.NoShrink(true),
-		s.TextColor(func() s.Color { return statusGlyphColor(app.Palette.Get(), statusLook(status)) }),
-	).Draw(func(p *ui.Painter, r ui.Rect) {
-		look := statusLook(status)
-		color := statusGlyphColor(app.Palette.Peek(), look)
-		levels := staticStatusLevels(look)
-		ox := r.X + (r.W-11)/2
-		oy := r.Y + (r.H-11)/2
-		for i, level := range levels {
-			if level <= 0 {
-				continue
-			}
-			col, row := float32(i%3), float32(i/3)
-			p.Fill(ui.Rect{X: ox + col*4, Y: oy + row*4, W: 3, H: 3}, color.Alpha(level), 1.5)
-		}
-	})
+	look, since := statusdots.Idle, 0.0
+	if status != nil {
+		look, since = statusdots.LookOf(status.Kind, status.Reason, status.AutoResumes), status.Since
+	}
+	return statusdots.View(app, ui.Current(), func() statusdots.Look { return look }, func() float64 { return since }, 11, 3, 1)
 }
 
 func stackArrow(app *state.App, sz theme.TypeScale) ui.Element {
@@ -248,14 +166,14 @@ func stackArrow(app *state.App, sz theme.TypeScale) ui.Element {
 
 func stackPill(app *state.App, sz theme.TypeScale, key string, task state.Task, current bool, onOpen func()) ui.Element {
 	hovered := ui.NewSignal(false)
-	return ui.Row().Style(
-		s.Height(24), s.Gap(4), s.Align(s.Center), s.Shrink(1), s.MinWidth(0), s.Cursor(s.CursorPointer),
+	pill := ui.Row().Style(
+		s.Height(24), s.Gap(4), s.Align(s.Center), s.NoShrink(true), s.Cursor(s.CursorPointer),
 	).OnHover(hovered.Set).OnClick(onOpen).Key(key).Role(ui.RoleButton).
 		Label(func() string { return task.Name() }).Tooltip(func() string { return task.Title }).Children(func() {
 		statusGlyph(app, task.RowStatus)
 		ui.Text(func() string { return task.Name() }).Style(
 			s.FontSize(sz.Meta), s.LineHeight(theme.BodyLineHeight), s.SingleLine(true),
-			s.MaxWidth(192), s.Shrink(1), s.MinWidth(0),
+			s.MaxWidth(192),
 			s.TextColor(func() s.Color {
 				p := app.Palette.Get()
 				if current {
@@ -280,6 +198,10 @@ func stackPill(app *state.App, sz theme.TypeScale, key string, task state.Task, 
 			)
 		}
 	})
+	if current {
+		pill.ScrollIntoView(ui.ScrollIntoViewOptions{NearestContainer: true})
+	}
+	return pill
 }
 
 func openTask(app *state.App, id string) func() {
@@ -288,7 +210,7 @@ func openTask(app *state.App, id string) func() {
 
 func stackNode(app *state.App, sz theme.TypeScale, stack stackData, taskID string, node state.Task) ui.Element {
 	if node.ID == taskID && len(stack.kids) > 0 {
-		return ui.Row().Style(s.Gap(16), s.Align(s.Center), s.Shrink(1), s.MinWidth(0)).Children(func() {
+		return ui.Row().Style(s.Gap(16), s.Align(s.Center), s.NoShrink(true)).Children(func() {
 			stackPill(app, sz, "session:"+node.ID, node, true, openTask(app, node.ID))
 			stackArrow(app, sz)
 			stackGroup(app, sz, stack, stack.kids, taskID)
@@ -307,11 +229,11 @@ func stackGroup(app *state.App, sz theme.TypeScale, stack stackData, nodes []sta
 			s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 		)
 	}
-	return ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Shrink(1), s.MinWidth(0)).Children(func() {
+	return ui.Row().Style(s.Gap(8), s.Align(s.Center), s.NoShrink(true)).Children(func() {
 		subtle("{")
 		for i, n := range nodes {
 			idx, node := i, n
-			ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Shrink(1), s.MinWidth(0)).Children(func() {
+			ui.Row().Style(s.Gap(8), s.Align(s.Center), s.NoShrink(true)).Children(func() {
 				if idx > 0 {
 					subtle("|")
 				}
@@ -342,7 +264,7 @@ func landBottomButton(app *state.App, sz theme.TypeScale, task state.Task) ui.El
 			}
 			return p.Surface
 		}),
-	).OnHover(hovered.Set).OnClick(func() { landTask(app, task) }).
+	).OnHover(hovered.Set).OnClick(func() { sessions.Land(app, task.ID) }).
 		Key("session-land").Role(ui.RoleButton).
 		Label(func() string { return i18n.T("shell.landBottom") }).
 		Tooltip(func() string { return i18n.T("shell.landTooltip") }).Children(func() {
@@ -353,31 +275,87 @@ func landBottomButton(app *state.App, sz theme.TypeScale, task state.Task) ui.El
 	})
 }
 
-func landTask(app *state.App, task state.Task) {
-	landflow.Open(app, landflow.Target{TaskID: task.ID, Branch: task.Branch})
+func strip(app *state.App, sz theme.TypeScale, tasks []state.Task, task state.Task) (func(), bool) {
+	if task.GroupID != "" || task.Connector == "bot" || task.Connector == "bot-chat" {
+		return nil, false
+	}
+	stack, ok := stackOf(tasks, task)
+	if !ok {
+		return nil, false
+	}
+	return func() {
+		ui.Row().Style(s.Grow(1), s.MinWidth(0), s.Gap(16), s.Align(s.Center)).Children(func() {
+			ui.Row().Style(s.Grow(1), s.MinWidth(0), s.Gap(16), s.Align(s.Center), s.Overflow(s.ScrollX)).Scrollbars(false).Children(func() {
+				if stack.base != "" {
+					ui.Row().Style(s.Gap(4), s.Align(s.Center), s.NoShrink(true)).Children(func() {
+						ui.Text(stack.base).Style(
+							s.FontSize(sz.Meta), s.LineHeight(theme.BodyLineHeight), s.SingleLine(true),
+							s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+						)
+						stackArrow(app, sz)
+					})
+				}
+				for _, node := range stack.path {
+					ui.Row().Style(s.Gap(16), s.Align(s.Center), s.NoShrink(true)).Children(func() {
+						stackNode(app, sz, stack, task.ID, node)
+						stackArrow(app, sz)
+					})
+				}
+				stackGroup(app, sz, stack, stack.level, task.ID)
+			})
+			if bottom, ok := bottomUnmerged(stack, task.ID); ok && bottom.Machine == nil {
+				landBottomButton(app, sz, bottom)
+			}
+		})
+	}, true
 }
 
-func sessionHeader(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar], panels []feature.Panel) {
-	sz := typeScale(app)
+func payloadTask(tasks []state.Task, id string) (state.Task, bool) {
+	for _, row := range tasks {
+		if row.ID == id {
+			return row, true
+		}
+	}
+	return state.Task{}, false
+}
+
+// StackLead fills the room left of the workspace's tab strip with the stacked-PR strip.
+func StackLead(app *state.App, taskID string) {
+	sz := kit.Type(app)
+	bar := ui.Current().TitleBar()
+	ui.Row().Style(
+		s.Grow(1), s.MinWidth(0), s.Height(s.Fill), s.Align(s.Center),
+		s.PaddingLeft(func() float32 {
+			if app.SidebarOpen.Get() {
+				return 4
+			}
+			return collapsedInset(bar.Get()) - 4
+		}),
+	).DragWindow().Children(func() {
+		ui.Dynamic(func() {
+			tasks := app.Payload.Get().Tasks
+			if task, ok := payloadTask(tasks, taskID); ok {
+				if view, ok := strip(app, sz, tasks, task); ok {
+					view()
+				}
+			}
+		})
+	})
+}
+
+func sessionHeader(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar]) {
+	sz := kit.Type(app)
 	ui.Dynamic(func() {
 		id := app.Selected.Get()
-		payload := app.Payload.Get()
+		tasks := app.Payload.Get().Tasks
 		if id == "" {
 			return
 		}
-		var task state.Task
-		ok := false
-		for _, row := range payload.Tasks {
-			if row.ID == id {
-				task, ok = row, true
-				break
-			}
-		}
+		task, ok := payloadTask(tasks, id)
 		if !ok {
 			for _, row := range app.Tasks.Get() {
 				if row.ID == id {
-					task = taskFromBridge(row)
-					ok = true
+					task, ok = taskFromBridge(row), true
 					break
 				}
 			}
@@ -386,61 +364,31 @@ func sessionHeader(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.Titl
 			ui.Box().Style(s.Width(s.Fill), s.Height(44))
 			return
 		}
-		bot := task.Connector == "bot" || task.Connector == "bot-chat"
-		stack, hasStack := stackData{}, false
-		if !bot && len(payload.Tasks) > 0 {
-			stack, hasStack = stackOf(payload.Tasks, task)
-		}
 		ui.Row().Style(
-			s.Width(s.Fill), s.Height(44), s.Gap(8), s.Align(s.Center), s.PaddingRight(12),
+			s.Width(s.Fill), s.Height(44), s.Gap(8), s.Align(s.Center), s.NoShrink(true),
+			s.PaddingRight(func() float32 {
+				if app.RightPanel.Get() == "" {
+					return 4 + bar.Get().Right
+				}
+				return 4
+			}),
 			s.PaddingLeft(func() float32 {
 				if app.SidebarOpen.Get() {
-					return 12
+					return 8
 				}
-				return 112
+				return collapsedInset(bar.Get())
 			}),
 			s.Background(func() s.Color { return app.Palette.Get().Paper }),
-		).Children(func() {
-			if !bot && hasStack {
-				ui.Row().Style(s.Grow(1), s.MinWidth(0), s.Gap(16), s.Align(s.Center)).Children(func() {
-					ui.Row().Style(s.Grow(1), s.MinWidth(0), s.Gap(16), s.Align(s.Center)).Children(func() {
-						if stack.base != "" {
-							ui.Row().Style(s.Gap(4), s.Align(s.Center), s.NoShrink(true)).Children(func() {
-								ui.Text(stack.base).Style(
-									s.FontSize(sz.Meta), s.LineHeight(theme.BodyLineHeight), s.SingleLine(true),
-									s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
-								)
-								stackArrow(app, sz)
-							})
-						}
-						for _, n := range stack.path {
-							node := n
-							ui.Row().Style(s.Gap(16), s.Align(s.Center), s.NoShrink(true)).Children(func() {
-								stackNode(app, sz, stack, id, node)
-								stackArrow(app, sz)
-							})
-						}
-						stackGroup(app, sz, stack, stack.level, id)
-					})
-					if bottom, ok := bottomUnmerged(stack, id); ok && bottom.Machine == nil {
-						landBottomButton(app, sz, bottom)
-					}
-				})
+		).DragWindow().Children(func() {
+			if view, ok := strip(app, sz, tasks, task); ok {
+				view()
 			} else {
 				ui.Box().Style(s.Grow(1))
 			}
 			if _, ok := reg.Page("workspace"); ok {
 				wksp.HeaderActions(app, reg)
 			}
-			panelButtonsFor(app, reg, panels, bot)
+			PanelButtons(app, reg, task.Connector == "bot" || task.Connector == "bot-chat")
 		})
 	})
-}
-
-func SessionHeaderRow(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar]) {
-	sessionHeader(app, reg, bar, reg.Panels())
-}
-
-func PanelButtons(app *state.App, reg *feature.Registry, bot bool) {
-	panelButtonsFor(app, reg, reg.Panels(), bot)
 }

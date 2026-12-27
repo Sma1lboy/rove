@@ -18,6 +18,7 @@ type railFileState struct {
 	Group             GroupMode `json:"group,omitempty"`
 	CollapsedProjects []string  `json:"collapsedProjects,omitempty"`
 	FoldedTasks       []string  `json:"foldedTasks,omitempty"`
+	OpenedTasks       []string  `json:"openedTasks,omitempty"`
 }
 
 var railFileMu sync.Mutex
@@ -96,23 +97,32 @@ func decodeCollapsed(st railFileState) map[string]bool {
 			m[FoldKey(id)] = true
 		}
 	}
+	for _, id := range st.OpenedTasks {
+		if id != "" {
+			m[FoldKey(id)] = false
+		}
+	}
 	return m
 }
 
 func encodeCollapsed(m map[string]bool, st *railFileState) {
-	var projects, folded []string
+	var projects, folded, opened []string
 	for key, on := range m {
-		if !on || key == "" {
-			continue
-		}
-		if strings.HasPrefix(key, "t:") {
-			folded = append(folded, strings.TrimPrefix(key, "t:"))
-		} else {
+		id, task := strings.CutPrefix(key, "t:")
+		switch {
+		case key == "":
+		case task && on:
+			folded = append(folded, id)
+		case task:
+			opened = append(opened, id)
+		case on:
 			projects = append(projects, key)
 		}
 	}
 	sort.Strings(projects)
 	sort.Strings(folded)
+	sort.Strings(opened)
+	st.OpenedTasks = opened
 	st.CollapsedProjects = projects
 	st.FoldedTasks = folded
 }

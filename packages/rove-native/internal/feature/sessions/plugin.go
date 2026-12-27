@@ -16,6 +16,20 @@ func Register(r *feature.Registry) {
 		Icon:  "message",
 		View:  projectView,
 	})
+	selected := func(id, key string, run func(app *state.App, taskID string)) {
+		r.AddCommand(feature.Command{
+			ID: id, Title: func() string { return i18n.T("sessions." + key) }, Bindings: []string{id},
+			Run: func(app *state.App) {
+				if task := app.Selected.Peek(); task != "" {
+					run(app, task)
+				}
+			},
+		})
+	}
+	selected("task.openEditor", "openEditor", openEditor)
+	selected("files.syncBase", "syncBase", syncBase)
+	selected("files.fixChecks", "fixChecks", fixChecks)
+	registerRailCommands(r)
 	r.AddCommand(feature.Command{
 		ID:       "session.previous",
 		Title:    func() string { return i18n.T("sessions.cmdPrev") },

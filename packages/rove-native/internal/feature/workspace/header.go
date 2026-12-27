@@ -16,7 +16,11 @@ func (m *Model) header(app *state.App, r *feature.Registry, ts *taskState) {
 	ui.Row().Style(
 		s.Height(32), s.Width(s.Fill), s.NoShrink(true), s.Gap(4), s.Align(s.Center),
 	).Children(func() {
-		ui.Box().Style(s.Grow(1), s.MinWidth(0))
+		if m.hooks.HeaderLead != nil {
+			m.hooks.HeaderLead(app, ts.taskID)
+		} else {
+			ui.Box().Style(s.Grow(1), s.MinWidth(0))
+		}
 		ui.Row().Style(
 			s.MinWidth(0), s.MaxWidth(s.Percent(65)), s.Shrink(1), s.Height(s.Fill), s.Gap(2), s.Align(s.Center),
 			s.Overflow(s.ScrollX),

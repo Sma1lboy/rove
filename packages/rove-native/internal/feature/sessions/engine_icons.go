@@ -1,7 +1,6 @@
 package sessions
 
 import (
-	"context"
 	"log"
 	"maps"
 	"time"
@@ -33,10 +32,8 @@ func watchEngines(app *state.App) *ui.Signal[engineIcons] {
 	})
 	app.Client.OnOpen(func() {
 		go func() {
-			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-			defer cancel()
 			var reply rawEnginesReply
-			if err := app.Client.Request(ctx, "engines.list", map[string]any{"all": true}, &reply); err != nil {
+			if err := kit.Call(app, 20*time.Second, "engines.list", map[string]any{"all": true}, &reply); err != nil {
 				log.Printf("[rove-native] engines.list: %v", err)
 				return
 			}

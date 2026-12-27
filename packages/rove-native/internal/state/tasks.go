@@ -126,6 +126,20 @@ type Task struct {
 	ExtraRepoCount   int                  `json:"extraRepoCount"`
 	CreatedAt        string               `json:"createdAt"`
 	UpdatedAt        string               `json:"updatedAt"`
+	Todos            []Todo               `json:"todos"`
+	RowTokens        []RowToken           `json:"rowTokens"`
+	StartsAt         string               `json:"startsAt"`
+}
+
+type Todo struct {
+	Done bool `json:"done"`
+}
+
+type RowToken struct {
+	Text      string  `json:"text"`
+	Tone      string  `json:"tone"`
+	Source    string  `json:"source"`
+	ExpiresAt float64 `json:"expiresAt"`
 }
 
 type _unusedFloat64 = float64

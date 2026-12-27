@@ -25,6 +25,7 @@ type Hooks struct {
 	TerminalResetting func(app *state.App, taskID, tabID, leafID string, on bool)
 	Handoff           func(app *state.App, taskID, tabID string)
 	PanelButtons      func(app *state.App, r *feature.Registry, bot bool)
+	HeaderLead        func(app *state.App, taskID string)
 	ChatComposer      func(app *state.App, r *feature.Registry, taskID, tabID string, focused func() bool)
 	ChatView          func(app *state.App, r *feature.Registry, taskID, tabID string, focused func() bool, onEmpty func())
 	WelcomeView       func(app *state.App)

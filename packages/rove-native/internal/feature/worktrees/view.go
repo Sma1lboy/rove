@@ -23,7 +23,7 @@ func Register(r *feature.Registry) {
 		Icon:  "git-pull-request",
 		View:  View,
 	})
-	r.AddSidebar("worktrees.legacy", legacyMount)
+	r.AddOverlay(legacyMount)
 }
 
 func View(app *state.App, _ *feature.Registry) {

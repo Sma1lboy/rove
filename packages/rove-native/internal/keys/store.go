@@ -1,14 +1,15 @@
 package keys
 
 import (
-	"context"
 	"encoding/json"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/egoist/mygo/ui"
 
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -38,6 +39,19 @@ type ModChord struct {
 	Kind   string
 	Target string
 }
+
+type HudEntry struct {
+	ID     int
+	Stroke string
+	Action string
+}
+
+const (
+	hudTTL     = 4 * time.Second
+	hudEntries = 3
+	guideDelay = 180 * time.Millisecond
+	holdDelay  = 400 * time.Millisecond
+)
 
 type Snapshot struct {
 	Rev      int
@@ -78,6 +92,7 @@ type Store struct {
 	held      *ui.Signal[bool]
 	surface   *ui.Signal[Surface]
 	composing *ui.Signal[bool]
+	entries   *ui.Signal[[]HudEntry]
 
 	ctx     *ui.Context
 	mu      sync.Mutex
@@ -86,6 +101,7 @@ type Store struct {
 	guideT  func()
 	holdT   func()
 	rev     int
+	entry   int
 	loading bool
 	pending bool
 }
@@ -110,6 +126,7 @@ func Init(app *state.App) *Store {
 		held:      ui.NewSignal(false),
 		surface:   ui.NewSignal(SurfaceWorkspace),
 		composing: ui.NewSignal(false),
+		entries:   ui.NewSignalFunc([]HudEntry(nil), slices.Equal),
 		rev:       1,
 	}
 	stores[app] = store
@@ -160,10 +177,8 @@ func (s *Store) Reload() {
 
 func (s *Store) loadLoop() {
 	for {
-		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		var data wireData
-		err := s.app.Client.Request(ctx, "keybindings.get", nil, &data)
-		cancel()
+		err := kit.Call(s.app, 15*time.Second, "keybindings.get", nil, &data)
 		if err == nil {
 			s.mu.Lock()
 			s.rev++
@@ -200,6 +215,18 @@ func (s *Store) HeldSignal() *ui.Signal[bool]       { return s.held }
 func (s *Store) Surface() Surface                   { return s.surface.Peek() }
 func (s *Store) SurfaceSignal() *ui.Signal[Surface] { return s.surface }
 func (s *Store) Composing() bool                    { return s.composing.Peek() }
+
+func (s *Store) Entries() *ui.Signal[[]HudEntry] { return s.entries }
+
+func (s *Store) pushEntry(stroke, action string) {
+	s.entry++
+	id := s.entry
+	next := append(slices.Clone(s.entries.Peek()), HudEntry{ID: id, Stroke: stroke, Action: action})
+	s.entries.Set(next[max(len(next)-hudEntries, 0):])
+	s.after(hudTTL, func() {
+		s.entries.Set(slices.DeleteFunc(slices.Clone(s.entries.Peek()), func(e HudEntry) bool { return e.ID == id }))
+	})
+}
 
 func (s *Store) SetComposing(on bool) {
 	if s.composing.Peek() != on {
@@ -267,7 +294,7 @@ func (s *Store) Arm() {
 			s.Disarm()
 		}
 	})
-	s.guideT = s.after(180*time.Millisecond, func() {
+	s.guideT = s.after(guideDelay, func() {
 		s.mu.Lock()
 		still := s.gen == gen
 		s.mu.Unlock()
@@ -296,15 +323,21 @@ func (s *Store) Disarm() {
 }
 
 func (s *Store) HoldDown() {
-	if s.held.Peek() {
+	if s.held.Peek() || s.app.PaletteOpen.Peek() || s.app.HelpOpen.Peek() {
 		return
 	}
 	s.mu.Lock()
+	defer s.mu.Unlock()
 	if s.holdT != nil {
-		s.holdT()
+		return
 	}
-	s.holdT = s.after(400*time.Millisecond, func() { s.held.Set(true) })
-	s.mu.Unlock()
+	s.holdT = s.after(holdDelay, func() {
+		if s.app.PaletteOpen.Peek() || s.app.HelpOpen.Peek() {
+			return
+		}
+		s.Disarm()
+		s.held.Set(true)
+	})
 }
 
 func (s *Store) ReleaseHold() {
@@ -319,16 +352,13 @@ func (s *Store) ReleaseHold() {
 	}
 }
 
-func (s *Store) CancelHold() {
-	if s.Held() {
-		s.ReleaseHold()
-	}
-}
+func (s *Store) CancelHold() { s.ReleaseHold() }
 
 func defaultRows() []Row {
 	rows := make([]Row, 0, len(DefaultBindings))
 	for _, binding := range DefaultBindings {
 		keys := macDesktopKeys(binding.ID, normalizeChords(binding.Keys))
+		binding.Hint = macDesktopHint(binding.ID, binding.Hint)
 		rows = append(rows, Row{
 			Binding:    binding,
 			Keys:       append([]string{}, keys...),
@@ -396,6 +426,16 @@ func resolveSnapshot(data wireData, rev int) *Snapshot {
 			} else {
 				row.Keys = macDesktopChordsList(normalized)
 			}
+		}
+		hint := ""
+		if over.Hint != nil {
+			hint = over.Hint.Keys
+		}
+		row.Hint = macDesktopChord(hint)
+		if hint == base.Hint {
+			row.Hint = macDesktopHint(over.ID, hint)
+		} else if strings.Contains(hint, " ") {
+			row.Hint = hint
 		}
 		if over.PrefixKeys != nil {
 			row.PrefixKeys = normalizeChords(*over.PrefixKeys)

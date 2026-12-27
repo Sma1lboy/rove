@@ -9,6 +9,7 @@ import (
 
 	"rove-native/internal/desktop"
 	"rove-native/internal/feature"
+	"rove-native/internal/feature/update"
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
 	"rove-native/internal/keys"
@@ -16,31 +17,6 @@ import (
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
-
-func railBarLeft(bar ui.TitleBar) float32 {
-	if bar.Height > 0 {
-		return max(float32(72), bar.Left) + 8
-	}
-	return 8
-}
-
-func sidebarStripHeight(bar ui.TitleBar) float32 {
-	if bar.Height == 0 {
-		return 36
-	}
-	return max(float32(36), bar.Bottom)
-}
-
-func workspaceHeaderLeft(bar ui.TitleBar) float32 {
-	return railBarLeft(bar)
-}
-
-func workspaceHeaderRight(bar ui.TitleBar) float32 {
-	if bar.Right > 0 {
-		return bar.Right + 4
-	}
-	return 4
-}
 
 func computerName(app *state.App) string {
 	conn := app.Conn.Get()
@@ -54,7 +30,7 @@ func computerName(app *state.App) string {
 }
 
 func brandHead(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar]) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	wordmark := func(color func() s.Color) s.Attr {
 		return s.Of(
 			s.Font(theme.MonoFont),
@@ -143,11 +119,11 @@ func brandHead(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar
 				)
 			})
 		}
+		update.Chip(app)
 		ui.Show(func() bool { return bar.Get().Height == 0 }, func() {
-			historyButton(app, "nav-back", "chevron-left", "shell.navBack", -1)
-			historyButton(app, "nav-forward", "chevron-right", "shell.navForward", 1)
-			kit.IconButton(app, kit.IconButtonProps{Key: "sidebar-collapse", Icon: "layout-sidebar", Label: func() string { return i18n.T("shell.sidebarCollapse") },
-				OnClick: func() { app.SidebarOpen.Set(false) }})
+			refreshPill(app, func() bool { return true })
+			historyButtons(app)
+			foldButton(app)
 		}, func() {})
 	})
 }
@@ -156,13 +132,12 @@ type navPage struct {
 	id, label, icon, badge, binding string
 }
 
-func pageNav(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar]) {
-	_ = bar
+func pageNav(app *state.App, reg *feature.Registry) {
 	exclude := map[string]bool{state.ContinuePage: true}
 	if def := reg.DefaultPage(); def != "" {
 		exclude[def] = true
 	}
-	for _, id := range []string{"settings", "usage", "inbox", "sessions", "new-session", "spaces", "widgets", "update", "worktrees", "whats-new"} {
+	for _, id := range []string{"settings", "usage", "inbox", "sessions", "new-session", "spaces", "widgets", "update", "worktrees", "compare"} {
 		exclude[id] = true
 	}
 	known := []struct {
@@ -234,7 +209,7 @@ func pageNav(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar])
 				navRow(app, "page:new", func() string { return i18n.T("shell.newTask") }, tabler("edit-box"),
 					nil, func() {
 						app.Page.Set("new-session")
-					}, "", "task.new.global", true)
+					}, "", "task.new.global", true, nil)
 			}
 			for _, item := range items {
 				it := item
@@ -245,10 +220,10 @@ func pageNav(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar])
 					continue
 				}
 				navRow(app, "page:"+it.id, func() string { return it.label }, tabler(it.icon),
-					func() bool { return isActive(it.id) }, func() { app.Page.Set(it.id) }, it.badge, it.binding, false)
+					func() bool { return isActive(it.id) }, func() { app.Page.Set(it.id) }, it.badge, it.binding, false, nil)
 			}
 			for _, row := range reg.NavRows(app) {
-				navRow(app, row.Key, func() string { return row.Label }, row.Mark, row.Active, row.Click, "", "", false)
+				navRow(app, row.Key, func() string { return row.Label }, row.Mark, row.Active, row.Click, "", "", false, nil)
 			}
 			if _, ok := reg.Page("mods"); ok {
 				seen := map[string]bool{}
@@ -267,13 +242,13 @@ func pageNav(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar])
 						func() {
 							app.ModFocus.Set(plugin)
 							app.Page.Set("mods")
-						}, "", "", false)
+						}, "", "", false, nil)
 				}
 				navRow(app, "page:mods", func() string { return i18n.T("shell.navMods") }, tabler("apps"),
 					func() bool { return isActive("mods") }, func() {
 						app.ModFocus.Set("")
 						app.Page.Set("mods")
-					}, "", "", false)
+					}, "", "", false, nil)
 			}
 		})
 	})
@@ -281,8 +256,8 @@ func pageNav(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar])
 
 func tabler(name string) func() ui.Element { return func() ui.Element { return icons.Icon(name) } }
 
-func navRow(app *state.App, key string, label func() string, mark func() ui.Element, active func() bool, onClick func(), badge string, bindingID string, plus bool) {
-	sz := typeScale(app)
+func navRow(app *state.App, key string, label func() string, mark func() ui.Element, active func() bool, onClick func(), badge string, bindingID string, plus bool, cue func()) {
+	sz := kit.Type(app)
 	hovered := ui.NewSignal(false)
 	isActive := func() bool { return active != nil && active() }
 	ui.Row().Style(
@@ -333,6 +308,9 @@ func navRow(app *state.App, key string, label func() string, mark func() ui.Elem
 				)
 			})
 		}
+		if cue != nil {
+			cue()
+		}
 		if bindingID != "" {
 			ui.Box().Style(s.Grow(1))
 			ui.Show(func() bool { return keys.BadgeText(app, bindingID) != "" }, func() {
@@ -355,5 +333,3 @@ func navRow(app *state.App, key string, label func() string, mark func() ui.Elem
 		}
 	})
 }
-
-var _ = icons.Icon

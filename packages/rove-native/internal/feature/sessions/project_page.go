@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"maps"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
-	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -16,7 +16,9 @@ import (
 	"rove-native/internal/feature/convsearch"
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
+	"rove-native/internal/statusdots"
 )
 
 var (
@@ -37,105 +39,6 @@ func projectOf(app *state.App) string {
 	return projectRepo[app]
 }
 
-func projectStamp(t state.Task) int64 {
-	raw := t.UpdatedAt
-	if raw == "" {
-		raw = t.CreatedAt
-	}
-	if raw == "" {
-		return 0
-	}
-	if ts, err := time.Parse(time.RFC3339Nano, raw); err == nil {
-		return ts.UnixMilli()
-	}
-	if ts, err := time.Parse(time.RFC3339, raw); err == nil {
-		return ts.UnixMilli()
-	}
-	return 0
-}
-
-func projectAge(stamp int64) string {
-	if stamp <= 0 {
-		return ""
-	}
-	ms := time.Now().UnixMilli() - stamp
-	if ms < 0 {
-		ms = 0
-	}
-	minutes := ms / 60000
-	hours := minutes / 60
-	days := hours / 24
-	var n int64
-	var unit byte
-	switch {
-	case minutes < 1:
-		n, unit = ms/1000, 's'
-	case hours < 1:
-		n, unit = minutes, 'm'
-	case days < 1:
-		n, unit = hours, 'h'
-	default:
-		n, unit = days, 'd'
-	}
-	switch unit {
-	case 's':
-		return itoa(n) + "s"
-	case 'm':
-		return itoa(n) + "m"
-	case 'h':
-		return itoa(n) + "h"
-	default:
-		return itoa(n) + "d"
-	}
-}
-
-func itoa(n int64) string {
-	if n == 0 {
-		return "0"
-	}
-	var b [20]byte
-	i := len(b)
-	for n > 0 {
-		i--
-		b[i] = byte('0' + n%10)
-		n /= 10
-	}
-	return string(b[i:])
-}
-
-func projectMatches(t state.Task, needle string) bool {
-	if needle == "" {
-		return true
-	}
-	for _, field := range []string{t.Name(), t.Branch, t.Repo} {
-		if strings.Contains(strings.ToLower(field), needle) {
-			return true
-		}
-	}
-	return false
-}
-
-func taskLookOf(t state.Task) Look {
-	if t.RowStatus == nil {
-		return LookIdle
-	}
-	switch t.RowStatus.Kind {
-	case "busy", "running":
-		return LookWorking
-	case "needs-input":
-		return LookWaiting
-	case "attention":
-		if t.RowStatus.Reason == "rate_limited" && t.RowStatus.AutoResumes {
-			return LookPaused
-		}
-		return LookError
-	case "unseen":
-		return LookDone
-	default:
-		return LookIdle
-	}
-}
-
 func projectView(app *state.App, r *feature.Registry) {
 	repo := func() string { return projectOf(app) }
 	ctx := ui.Current()
@@ -154,7 +57,7 @@ func projectView(app *state.App, r *feature.Registry) {
 		said.Run(text, scope)
 	})
 	ui.OnCleanup(func() { app.Post(said.Reset) })
-	sz := sessionType(app)
+	sz := kit.Type(app)
 
 	collect := func(kind string, needle string) []state.Task {
 		cur := repo()
@@ -237,7 +140,7 @@ func projectView(app *state.App, r *feature.Registry) {
 			ui.Show(func() bool { return picked.Get() && len(chosen.Get()) > 0 }, func() {
 				hovered := ui.NewSignal(false)
 				ids := selectedIDs()
-				label := i18n.Peek("sessions.menuArchive") + " " + itoa(int64(len(ids)))
+				label := i18n.Peek("sessions.menuArchive") + " " + strconv.Itoa(len(ids))
 				ui.Box().Style(
 					s.Height(32), s.Padding(0, 12), s.Radius(8), s.Align(s.Center), s.Justify(s.Center),
 					s.Cursor(s.CursorPointer), s.NoShrink(true),
@@ -267,49 +170,14 @@ func projectView(app *state.App, r *feature.Registry) {
 				s.Width(s.Fill), s.Gap(8), s.Align(s.Center), s.PaddingBottom(12),
 				s.BorderWidth(0, 0, 1, 0), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
 			).Children(func() {
-				ui.Row().Style(
-					s.Height(32), s.Radius(8), s.Padding(2), s.Gap(2), s.Align(s.Center),
-					s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
-				).Children(func() {
-					for _, def := range []struct {
-						id    string
-						label func() string
-					}{
-						{"active", func() string { return i18n.Peek("sessions.active") + " " + itoa(int64(activeFound())) }},
-						{"archived", func() string { return i18n.Peek("sessions.archived") + " " + itoa(int64(archivedFound())) }},
-					} {
-						tabDef := def
-						active := func() bool { return tab.Get() == tabDef.id }
-						hovered := ui.NewSignal(false)
-						ui.Box().Style(
-							s.Height(26), s.Padding(0, 10), s.Radius(6), s.Align(s.Center), s.Justify(s.Center),
-							s.Cursor(s.CursorPointer),
-							s.Background(func() s.Color {
-								p := app.Palette.Get()
-								if active() {
-									return p.Menu
-								}
-								if hovered.Get() {
-									return p.Hover
-								}
-								return s.Transparent
-							}),
-						).OnHover(hovered.Set).OnClick(func() {
-							tab.Set(tabDef.id)
-							chosen.Set(map[string]bool{})
-						}).Key("project-tab:" + tabDef.id).Role(ui.RoleButton).Label(tabDef.label).Children(func() {
-							ui.Text(tabDef.label).Style(
-								s.FontSize(sz.Body()), s.SingleLine(true),
-								s.TextColor(func() s.Color {
-									p := app.Palette.Get()
-									if active() {
-										return p.Ink
-									}
-									return p.Muted
-								}),
-							)
-						})
-					}
+				ui.Dynamic(func() {
+					kit.Segmented(app, "project-tab", tab.Get(), []kit.Pick{
+						{Value: "active", Label: func() string { return i18n.Peek("sessions.active") + " " + strconv.Itoa(activeFound()) }},
+						{Value: "archived", Label: func() string { return i18n.Peek("sessions.archived") + " " + strconv.Itoa(archivedFound()) }},
+					}, func(id string) {
+						tab.Set(id)
+						chosen.Set(map[string]bool{})
+					})
 				})
 				ui.Box().Style(s.Grow(1))
 				ui.Row().Style(
@@ -330,7 +198,7 @@ func projectView(app *state.App, r *feature.Registry) {
 				hovered := ui.NewSignal(false)
 				pickLabel := func() string {
 					if picked.Get() {
-						return i18n.T("sessions.cancel")
+						return i18n.T("kit.cancel")
 					}
 					return i18n.T("sessions.select")
 				}
@@ -371,6 +239,13 @@ func projectView(app *state.App, r *feature.Registry) {
 				})
 			}, func() {})
 
+			ui.Show(func() bool { return tab.Get() == "active" && q() == "" }, func() {
+				recapSection(app, func(taskID string) bool {
+					t, ok := findTask(app, taskID)
+					return ok && (repo() == "" || t.Repo == repo())
+				})
+			}, func() {})
+
 			rows := func() []state.Task {
 				curTab := tab.Get()
 				needle := q()
@@ -402,7 +277,7 @@ func projectView(app *state.App, r *feature.Registry) {
 								hovered := ui.NewSignal(false)
 								checked := func() bool { return picked.Get() && chosen.Get()[it.ID] }
 								ui.Column().Style(
-									s.Width(s.Fill), s.Padding(8, 8), s.Gap(2), s.Radius(8), s.Cursor(s.CursorPointer),
+									s.Width(s.Fill), s.Padding(8, 8), s.Gap(4), s.Radius(8), s.Cursor(s.CursorPointer),
 									s.Background(func() s.Color {
 										pal := app.Palette.Get()
 										if checked() {
@@ -430,7 +305,7 @@ func projectView(app *state.App, r *feature.Registry) {
 										return
 									}
 									if it.Archived {
-										archive([]string{it.ID}, false)
+										archiveflow.Restore(app, it.ID)
 										return
 									}
 									app.Select(it.ID)
@@ -472,7 +347,7 @@ func projectView(app *state.App, r *feature.Registry) {
 											)
 										}
 										if !it.Archived {
-											statusDots(app, ctx, func() Look { return taskLookOf(it) }, func() float64 {
+											statusdots.View(app, ctx, func() Look { return taskLookOf(it) }, func() float64 {
 												if it.RowStatus != nil {
 													return it.RowStatus.Since
 												}

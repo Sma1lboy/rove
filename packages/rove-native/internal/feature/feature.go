@@ -603,6 +603,8 @@ func (r *Registry) SessionBanners() []SessionBanner {
 	return r.banners
 }
 
+// AddOverlay registers a view drawn once above the whole window, whether or not
+// the sidebar is open: dialogs that no page owns.
 func (r *Registry) AddOverlay(v View) {
 	r.overlays = append(r.overlays, v)
 }
