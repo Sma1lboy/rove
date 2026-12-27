@@ -7,7 +7,7 @@ import { PREFIX, claim, release, sweepStale } from "./away/cleanup.ts"
 import { localRelay, localWorker } from "./away/relay.ts"
 import { httpsFront } from "./preview-origin/https-front.ts"
 import { done, plan, step } from "./steps.ts"
-import { type Home, api, seedHome, stopHome } from "./tour/seed.ts"
+import { type Home, api, rove, seedHome, stopHome } from "./tour/seed.ts"
 import { type Bridge, freePort, startBridge, stopBridge } from "./tour/shoot.ts"
 
 if (!process.env.ROVE_WALK_BRIDGE) {
@@ -17,7 +17,8 @@ if (!process.env.ROVE_WALK_BRIDGE) {
 const REPO = resolve(import.meta.dirname, "../../..")
 const SHOTS = process.env.ROVE_DOCS_SHOTS
 const RELAY = process.env.ROVE_FAR_RELAY === "1"
-const FAR_NET = ["/srv/nsx", "--net=/run/netns/farnet"]
+const PAIRED = process.env.ROVE_FAR_PAIR === "1"
+const FAR_NET = PAIRED ? [] : ["/srv/nsx", "--net=/run/netns/farnet"]
 const failures: string[] = []
 const check = (what: string, ok: boolean, detail: unknown = "") => {
   step()
@@ -188,6 +189,25 @@ async function phone(far: string): Promise<void> {
   await look.context.close()
 }
 
+async function paired(far: string): Promise<void> {
+  const h = home as Home
+  const look = await open(far, false)
+  await look.page.waitForTimeout(1500)
+  api(h, ["panel-show", "--task-id", far, "--view", "browser", "--url", url])
+  await look.allow()
+  await works("paired", await look.framed("FAR"), "nobody")
+  await look.shoot("paired")
+  rove(h, ["machine", "inbound", "deny", "terminals"])
+  await look.page.locator("[data-kind='browser']").getByRole("button", { name: "Reload" }).filter({ visible: true }).click()
+  check("a computer that closed its terminals gives no page, and the panel says so", await look.says(/doesn't let paired computers reach its ports/))
+  await look.shoot("barred")
+  rove(h, ["machine", "inbound", "allow", "terminals"])
+  await look.framed("FAR")
+  check("and the page is back once it allows them", true)
+  await stopped("paired", look)
+  await look.context.close()
+}
+
 async function apart(here: string, far: string): Promise<void> {
   const look = await open(here, false)
   hub(home as Home, ["api", "panel-show", "--task-id", here, "--view", "browser", "--url", url])
@@ -209,7 +229,7 @@ try {
   const tasks = (api(home, ["list"]) as { tasks: { id: string; title: string }[] }).tasks
   const [far, other] = ["Fix login redirect loop", "Add rate limiting to /auth"].map((title) => tasks.find((t) => t.title === title)?.id as string) as [string, string]
   stops.set("FAR", site("FAR", port, FAR_NET))
-  stops.set("HUB", site("HUB", port, []))
+  if (!PAIRED) stops.set("HUB", site("HUB", port, []))
   const kind = process.env.ROVE_WALK_BROWSER === "webkit" ? webkit : chromium
   if (RELAY) {
     const [relayPort, previewPort] = await Promise.all([localRelay(root), localWorker("rove-preview", "rove-preview/public", root)])
@@ -217,11 +237,12 @@ try {
     bridge = await startBridge(home, undefined, `http://127.0.0.1:${relayPort}`, undefined, ["--relay-preview-host", "*.previews.example.net"])
     browser = await kind.launch({ proxy: { server: front.proxy, bypass: "127.0.0.1,localhost" }, args: kind === chromium ? ["--ignore-certificate-errors"] : [] })
   } else {
+    if (PAIRED) Object.assign(home.env, { ROVE_FAR_PAIRED: `http://127.0.0.1:${await localRelay(root)}` })
     bridge = await startBridge(home)
     browser = await kind.launch()
   }
-  const steps: [string, () => Promise<void>][] = [["phone", () => phone(far)]]
-  if (!RELAY) {
+  const steps: [string, () => Promise<void>][] = PAIRED ? [["paired", () => paired(far)]] : [["phone", () => phone(far)]]
+  if (!RELAY && !PAIRED) {
     const repo = join(root, "acme-web")
     const { taskId: linked } = hub(home, ["api", "add", "--machine", "deck", "--repo", repo, "--title", "Agent here", "--command", "bash --norc --noprofile -i", "--start"]) as { taskId: string }
     const local = join("/tmp", "hub-only")

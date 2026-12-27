@@ -89,10 +89,10 @@ export class FarPorts {
       throw new BridgeError("MACHINE_UNREACHABLE", "Rove does not know yet which computer this session is on", {
         machine: expected ?? machine?.alias,
       })
-    if (machine?.relay || machine?.sandbox)
+    if (machine?.sandbox)
       throw new BridgeError("PORT_UNSUPPORTED", `ports on "${machine.alias}" cannot be opened from here`, {
         machine: machine.alias,
-        kind: machine.relay ? "relay" : "sandbox",
+        kind: "sandbox",
       })
     return placeOn(machine, port)
   }
@@ -100,7 +100,7 @@ export class FarPorts {
   pages(taskId: string): PageProbe | null {
     const machine = this.deps.homeOf(taskId)
     if (!machine) return null
-    if (machine.relay || machine.sandbox) return { reachable: false }
+    if (machine.sandbox) return { reachable: false }
     let seen = this.answered.get(machine.alias)
     if (!seen) {
       seen = new Map()

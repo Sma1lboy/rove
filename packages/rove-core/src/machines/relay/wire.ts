@@ -100,7 +100,12 @@ export function heartbeat(ws: WebSocket): () => void {
   return () => clearInterval(timer)
 }
 
-export type StreamKind = "daemon" | "pty" | "exec"
+export type StreamKind = "daemon" | "pty" | "exec" | "port"
+
+export interface PortRequest {
+  readonly port: number
+  readonly address: "127.0.0.1" | "::1"
+}
 
 export interface ExecRequest {
   readonly cmd: string
@@ -108,8 +113,17 @@ export interface ExecRequest {
   readonly timeoutMs?: number
 }
 
+export const PORT_CLOSED = "nothing listens on that port"
+export const PORT_REFUSED = "not a port on this computer"
+
 export type LinkFrame =
-  | { readonly t: "open"; readonly sid: number; readonly k: StreamKind; readonly x?: ExecRequest }
+  | {
+      readonly t: "open"
+      readonly sid: number
+      readonly k: StreamKind
+      readonly x?: ExecRequest
+      readonly p?: PortRequest
+    }
   | { readonly t: "d"; readonly sid: number; readonly b: string; readonly c?: 2 }
   | { readonly t: "eof"; readonly sid: number }
   | { readonly t: "x"; readonly sid: number; readonly e?: string; readonly code?: number }

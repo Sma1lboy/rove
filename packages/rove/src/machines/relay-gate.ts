@@ -184,11 +184,12 @@ const CHANNELS: ReadonlySet<string> = new Set([
   "engine.lifecycle",
   "engine.event",
   "usage.context",
+  "panel.show",
 ])
 
 export function relayGate(denied: () => readonly string[] = deniedClasses): RelayAuthorize {
   return ({ stream, name, payload }) => {
-    const cls = stream === "exec" ? "terminals" : (stream === "pty" ? PTY : DAEMON)[name]
+    const cls = stream === "exec" || stream === "port" ? "terminals" : (stream === "pty" ? PTY : DAEMON)[name]
     if (cls === undefined) return { refused: `"${name}" is not available to machines paired through the relay` }
     if (cls !== "api" && denied().includes(cls)) {
       return {

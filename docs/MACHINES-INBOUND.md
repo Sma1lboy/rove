@@ -38,7 +38,7 @@ For a computer [paired through the relay](MACHINES-RELAY-ACCESS.md), which has n
 
 ## What `terminals` closes
 
-- Terminals and `rove machine exec`, for computers paired through the relay.
+- Terminals, `rove machine exec` and pages on this machine's ports, for computers paired through the relay.
 - Writing files outside a session's worktree, and reading or writing Git folders, for every other machine.
 - Files sent by path, such as `--prompt-file`, unless they are in the session's worktree.
 - `integrate --check`, because it runs a command.

@@ -11,6 +11,7 @@ import {
   DATA_CHUNK,
   type ExecRequest,
   type LinkFrame,
+  type PortRequest,
   type StreamKind,
   clientUrl,
   heartbeat,
@@ -40,6 +41,8 @@ export class RelayLink {
   private session: E2ESession | null = null
   private ready: Promise<boolean> | null = null
   private readonly streams = new Map<number, Socket>()
+  private readonly answered = new Map<number, () => void>()
+  private readonly ended = new Map<number, (why: string) => void>()
   private readonly execs = new Map<number, ExecHandlers>()
   private nextSid = 1
   private forgot: (() => void) | null = null
@@ -128,25 +131,58 @@ export class RelayLink {
       exec.exit(frame.code ?? EXEC_FAILED, frame.e)
       this.closeWhenIdle()
     } else if (frame.t === "forgot") this.forgot?.()
-    else if (frame.t === "d") this.streams.get(frame.sid)?.write(Buffer.from(frame.b, "base64"))
-    else if (frame.t === "x") {
+    else if (frame.t === "d") {
+      this.answered.get(frame.sid)?.()
+      this.answered.delete(frame.sid)
+      this.streams.get(frame.sid)?.write(Buffer.from(frame.b, "base64"))
+    } else if (frame.t === "x") {
       const local = this.streams.get(frame.sid)
       this.streams.delete(frame.sid)
+      const over = this.ended.get(frame.sid)
+      if (over && this.ended.delete(frame.sid)) {
+        over(frame.e ?? "")
+        return void local?.end()
+      }
       local?.destroy()
     }
   }
 
-  async attach(kind: StreamKind, local: Socket): Promise<void> {
+  async attach(kind: "daemon" | "pty", local: Socket): Promise<void>
+  async attach(
+    kind: "port",
+    local: Socket,
+    to: PortRequest,
+    over: (why: string | null) => void,
+    heard: () => void,
+  ): Promise<void>
+  async attach(
+    kind: StreamKind,
+    local: Socket,
+    to?: PortRequest,
+    over?: (why: string | null) => void,
+    heard?: () => void,
+  ): Promise<void> {
     local.pause()
     local.on("error", () => {})
     const session = (await this.connect()) ? this.session : null
-    if (!session || local.destroyed) return void local.destroy()
+    if (!session || local.destroyed) {
+      if (!session) over?.(null)
+      return void local.destroy()
+    }
     const sid = this.nextSid++
     if (this.idle) clearTimeout(this.idle)
     this.idle = null
     this.streams.set(sid, local)
+    if (over) {
+      this.ended.set(sid, over)
+      if (heard) this.answered.set(sid, heard)
+      local.on("close", () => {
+        this.answered.delete(sid)
+        if (this.ended.delete(sid) && !this.established) over(null)
+      })
+    }
     const send = (frame: LinkFrame): void => void session.sendFrame(frame)
-    send({ t: "open", sid, k: kind })
+    send({ t: "open", sid, k: kind, ...(to ? { p: to } : {}) })
     local.on("data", (chunk: Buffer) => {
       for (let at = 0; at < chunk.length; at += DATA_CHUNK) {
         send({ t: "d", sid, b: chunk.subarray(at, at + DATA_CHUNK).toString("base64") })
@@ -303,6 +339,10 @@ export async function ensureRelayForwards(
     return false
   }
   return link.ask(() => daemonAnswers(daemonPath, signal), signal)
+}
+
+export function relayLinkTo(alias: string, home = homeDir()): RelayLink | null {
+  return forwards.get(`${home}\n${alias}`)?.link ?? null
 }
 
 export function stopRelayForwards(alias: string, home = homeDir()): void {

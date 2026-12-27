@@ -1,11 +1,11 @@
-import { Socket } from "node:net"
+import { Socket, connect } from "node:net"
 import { StringDecoder } from "node:string_decoder"
 import { E2ESession } from "@hsinsekai-nanami/core"
 import { homeDir } from "../../env.ts"
 import { type PeerHandler, type RoomPeer, startAgentRoom } from "./agent-room.ts"
 import { EXEC_FAILED, type RunningExec, parseExecRequest, startExec } from "./exec-host.ts"
 import { type HostPairing, noteHostSeen, readHostPairing, readHostPairings, removeHostPairing } from "./store.ts"
-import { DATA_CHUNK, type LinkFrame, type StreamKind } from "./wire.ts"
+import { DATA_CHUNK, type LinkFrame, PORT_CLOSED, PORT_REFUSED, type PortRequest, type StreamKind } from "./wire.ts"
 
 export type RelayAuthorize = (request: {
   readonly stream: StreamKind
@@ -79,6 +79,12 @@ function validPairing(pairing: HostPairing): boolean {
   return typeof pairing.secret === "string" && pairing.secret.length >= 32 && typeof pairing.server === "string"
 }
 
+function portRequest(raw: unknown): PortRequest | null {
+  const { port, address } = (raw && typeof raw === "object" ? raw : {}) as { port?: unknown; address?: unknown }
+  if (typeof port !== "number" || !Number.isInteger(port) || port < 1 || port > 65_535) return null
+  return address === "127.0.0.1" || address === "::1" ? { port, address } : null
+}
+
 interface Stream {
   readonly sock: Socket
   readonly kind: StreamKind
@@ -114,6 +120,7 @@ function servePeer(
 ): PeerHandler {
   const streams = new Map<number, Stream>()
   const execs = new Map<number, RunningExec>()
+  const ports = new Map<number, Socket>()
   const from = `relay:${pairing.peerName}`
   let closed = false
   const shutdown = (): void => {
@@ -123,6 +130,8 @@ function servePeer(
     streams.clear()
     for (const exec of execs.values()) exec.kill()
     execs.clear()
+    for (const sock of ports.values()) sock.destroy()
+    ports.clear()
   }
   const send = (frame: LinkFrame): void => {
     if (!closed) void e2e.sendFrame(frame)
@@ -218,6 +227,49 @@ function servePeer(
     })
     if (!ended) execs.set(sid, running)
   }
+  const carry = (sid: number, sock: Socket): void => {
+    sock.on("data", (chunk: Buffer) => {
+      for (let at = 0; at < chunk.length; at += DATA_CHUNK) {
+        send({ t: "d", sid, b: chunk.subarray(at, at + DATA_CHUNK).toString("base64") })
+      }
+      if (peer.buffered() < HIGH_WATER) return
+      sock.pause()
+      const wait = setInterval(() => {
+        if (!closed && peer.buffered() >= HIGH_WATER / 4) return
+        clearInterval(wait)
+        if (!sock.destroyed) sock.resume()
+      }, 50)
+    })
+  }
+  const openPort = (sid: number, raw: unknown): void => {
+    if (!Number.isSafeInteger(sid) || streams.has(sid) || execs.has(sid) || ports.has(sid)) return
+    const to = portRequest(raw)
+    const denied = to ? opts.authorize({ stream: "port", name: "port.open", payload: to }) : null
+    const refused = !to
+      ? PORT_REFUSED
+      : denied && "refused" in denied
+        ? denied.refused
+        : ports.size >= MAX_STREAMS
+          ? "too many streams"
+          : null
+    if (!to || refused) {
+      send({ t: "x", sid, e: refused ?? PORT_REFUSED })
+      return
+    }
+    const sock = connect(to.port, to.address)
+    let up = false
+    ports.set(sid, sock)
+    sock.on("connect", () => {
+      up = true
+    })
+    carry(sid, sock)
+    sock.on("error", () => {})
+    sock.on("close", () => {
+      if (ports.get(sid) !== sock) return
+      ports.delete(sid)
+      send({ t: "x", sid, ...(up ? {} : { e: PORT_CLOSED }) })
+    })
+  }
   const open = (sid: number, kind: unknown): void => {
     const path = kind === "daemon" ? opts.daemonSocket : kind === "pty" ? opts.ptySocket : null
     if (!Number.isSafeInteger(sid) || streams.has(sid)) return
@@ -240,18 +292,7 @@ function servePeer(
       ownPtys: new Set(),
     }
     streams.set(sid, stream)
-    sock.on("data", (chunk: Buffer) => {
-      for (let at = 0; at < chunk.length; at += DATA_CHUNK) {
-        send({ t: "d", sid, b: chunk.subarray(at, at + DATA_CHUNK).toString("base64") })
-      }
-      if (peer.buffered() < HIGH_WATER) return
-      sock.pause()
-      const wait = setInterval(() => {
-        if (!closed && peer.buffered() >= HIGH_WATER / 4) return
-        clearInterval(wait)
-        if (!sock.destroyed) sock.resume()
-      }, 50)
-    })
+    carry(sid, sock)
     sock.on("error", () => {})
     sock.on("close", () => {
       if (streams.get(sid) !== stream) return
@@ -279,9 +320,15 @@ function servePeer(
       peer.close()
       return
     }
-    const frame = raw as { t?: unknown; sid?: unknown; b?: unknown; k?: unknown; x?: unknown }
+    const frame = raw as { t?: unknown; sid?: unknown; b?: unknown; k?: unknown; x?: unknown; p?: unknown }
     const running = execs.get(Number(frame.sid))
-    if (frame.t === "open" && frame.k === "exec") exec(Number(frame.sid), frame.x)
+    const port = ports.get(Number(frame.sid))
+    if (frame.t === "open" && frame.k === "port") openPort(Number(frame.sid), frame.p)
+    else if (port && frame.t === "d" && typeof frame.b === "string") port.write(Buffer.from(frame.b, "base64"))
+    else if (port && frame.t === "x") {
+      ports.delete(Number(frame.sid))
+      port.destroy()
+    } else if (frame.t === "open" && frame.k === "exec") exec(Number(frame.sid), frame.x)
     else if (frame.t === "open") open(Number(frame.sid), frame.k)
     else if (running && frame.t === "d" && typeof frame.b === "string") running.write(Buffer.from(frame.b, "base64"))
     else if (running && frame.t === "eof") running.end()

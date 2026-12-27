@@ -94,7 +94,7 @@ export function ProxyErrorCard({
     <div className={BROWSER_ERROR_CARD}>
       <p>
         {code === "PORT_UNSUPPORTED"
-          ? t(kind === "relay" ? "browser.farRelay" : kind === "behind" ? "browser.farBehind" : "browser.farSandbox", {
+          ? t(kind === "behind" ? "browser.farBehind" : "browser.farSandbox", {
               host,
               machine,
             })
