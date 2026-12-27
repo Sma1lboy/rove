@@ -44,7 +44,6 @@ func botsideCloseThread(m *Model) {
 
 func openGroupThread(m *Model, root, ref string) {
 	st := botside(m)
-	m.GroupErr.Set("")
 	st.threadRoot.Set(root)
 	st.target.Set(ref)
 	m.SideTab.Set("threads")

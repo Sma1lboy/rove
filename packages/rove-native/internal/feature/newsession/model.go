@@ -1,6 +1,7 @@
 package newsession
 
 import (
+	"rove-native/internal/kit"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -12,10 +13,7 @@ const repoCap = 8
 
 const shellEngine = ":shell"
 
-type modelOption struct {
-	ID    string `json:"id"`
-	Label string `json:"label"`
-}
+type modelOption = kit.EngineModel
 
 type rawEnginePath = icons.RawEnginePath
 

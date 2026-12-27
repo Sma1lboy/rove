@@ -36,7 +36,6 @@ type Model struct {
 	GroupsLoaded  *ui.Signal[bool]
 	GroupsErr     *ui.Signal[string]
 	GroupID       *ui.Signal[string]
-	GroupErr      *ui.Signal[string]
 	Thread        *ui.Signal[GroupThread]
 	History       *ui.Signal[[]GroupTurn]
 	Turns         *ui.Signal[[]GroupTurn]
@@ -106,7 +105,6 @@ func newModel(app *state.App) *Model {
 		GroupsLoaded:  ui.NewSignal(false),
 		GroupsErr:     ui.NewSignal(""),
 		GroupID:       ui.NewSignal(""),
-		GroupErr:      ui.NewSignal(""),
 		Thread:        ui.NewSignalFunc(GroupThread{}, nil),
 		History:       ui.NewSignalFunc([]GroupTurn(nil), nil),
 		Turns:         ui.NewSignalFunc([]GroupTurn(nil), nil),

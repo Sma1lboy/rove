@@ -66,7 +66,7 @@ type chatState struct {
 	threadCount map[string]int
 	threadSeq   int
 
-	dragOver   bool
+	dragOver   string
 	focusKey   string
 	sideWanted bool
 	fileSeq    int
@@ -127,7 +127,7 @@ func (m *Model) chatPublish(id string) {
 
 func (m *Model) chatOpen(id string) {
 	c := chatOf(m)
-	c.fresh, c.gone, c.readErr, c.peek, c.flash, c.filled, c.dragOver = "", "", "", nil, "", 0, false
+	c.fresh, c.gone, c.readErr, c.peek, c.flash, c.filled, c.dragOver = "", "", "", nil, "", 0, ""
 	c.peekRun++
 	c.threadCount, c.threadSeq = nil, 0
 	if c.sideWanted {

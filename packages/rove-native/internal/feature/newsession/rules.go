@@ -2,7 +2,7 @@ package newsession
 
 import (
 	"fmt"
-	"regexp"
+	"rove-native/internal/kit"
 	"slices"
 	"strings"
 )
@@ -211,45 +211,11 @@ func setPins(set engineSet) enginePins {
 	return enginePins{Model: strings.TrimSpace(set.Model), Effort: strings.TrimSpace(set.Effort)}
 }
 
-var claudeModelRe = regexp.MustCompile(`^(fable|opus|sonnet|haiku)(?:-(\d+)(?:-(\d+))?)?(?:-\d{8})?(\[[^\]]+\])?$`)
-
-func formatModelLabel(engineID, id string, models []modelOption) string {
-	raw := strings.TrimSpace(id)
-	if raw == "" {
-		return ""
-	}
-	for _, m := range models {
-		if m.ID == raw && m.Label != "" {
-			return m.Label
-		}
-	}
-	norm := strings.ToLower(raw)
-	if engineID == "" || engineID == "claude" {
-		norm = strings.TrimPrefix(norm, "claude-")
-		if match := claudeModelRe.FindStringSubmatch(norm); match != nil {
-			family := strings.ToUpper(match[1][:1]) + match[1][1:]
-			version := match[2]
-			if match[3] != "" {
-				version += "." + match[3]
-			}
-			out := family
-			if version != "" {
-				out += " " + version
-			}
-			if match[4] != "" {
-				out += " " + match[4]
-			}
-			return out
-		}
-	}
-	return raw
-}
-
 func modelLabel(engine *engineRow, model string) string {
 	if engine == nil {
-		return formatModelLabel("", model, nil)
+		return kit.ModelLabel("", model, nil)
 	}
-	return formatModelLabel(engine.ID, model, engine.Models)
+	return kit.ModelLabel(engine.ID, model, engine.Models)
 }
 
 func setLabel(engine *engineRow, set engineSet, fallback string) string {

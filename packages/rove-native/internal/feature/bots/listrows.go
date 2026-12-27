@@ -106,7 +106,10 @@ func listRowState(app *state.App, task Task, asks int) {
 		return
 	}
 	text.Style(s.DottedUnderline(true), s.Cursor(s.CursorPointer)).Tooltip(listT("asksOpen"))
-	listPress(text, func() { app.Page.Set("inbox") })
+	listPress(text, func() {
+		app.InboxBot.Set(task.ID)
+		app.Page.Set("inbox")
+	})
 }
 
 func listMenuButton(app *state.App, m *Model, task Task) {

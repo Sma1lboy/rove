@@ -113,6 +113,9 @@ func (v *chatScreen) submit() {
 			if len(list) > 0 {
 				args["files"] = list
 			}
+			if v.thread != "" {
+				args["thread"] = v.thread
+			}
 			err = m.do(ctx, "bots.groupSend", args, nil)
 		}
 		m.post(func() {
@@ -146,6 +149,10 @@ func (v *chatScreen) submit() {
 			}
 			c.bump()
 			m.loadGroup(id, false)
+			if v.thread != "" {
+				m.loadThreads(id)
+				botsideThreadLoad(v.app, m, id, v.thread)
+			}
 		})
 	}()
 }
@@ -157,12 +164,16 @@ func (v *chatScreen) composer() {
 	draft := m.draft(key)
 	var ta *ui.TextAreaElement
 	ui.Column().Style(s.Width(s.Fill)).OnFileDragOver(func(over bool) {
-		if c.dragOver != over {
-			c.dragOver = over
+		want := ""
+		if over {
+			want = key
+		}
+		if over && c.dragOver != key || !over && c.dragOver == key {
+			c.dragOver = want
 			c.bump()
 		}
 	}).OnFileDrop(func(paths []string) {
-		c.dragOver = false
+		c.dragOver = ""
 		m.chatAttachPaths(key, paths)
 		c.bump()
 	}).Children(func() {
@@ -180,7 +191,7 @@ func (v *chatScreen) composer() {
 			s.Width(s.Fill), s.Radius(16), s.BorderWidth(1), s.Overflow(s.Clip),
 			s.BorderColor(func() s.Color {
 				c.track()
-				if c.dragOver {
+				if c.dragOver == key {
 					return app.Palette.Get().Accent
 				}
 				return app.Palette.Get().Line
@@ -193,7 +204,7 @@ func (v *chatScreen) composer() {
 			v.attachments()
 			ta = ui.TextArea(draft)
 			ta.Lines(1, 8).
-				Placeholder(chatT("botchat.groupPrompt")).
+				Placeholder(v.prompt()).
 				ReadOnly(func() bool { c.track(); return c.sending[key] }).
 				OnTextKey(func(k ui.TextKey) bool { return v.composerKey(ta, k) }).
 				OnPaste(func(string) bool { return false }).
@@ -203,7 +214,7 @@ func (v *chatScreen) composer() {
 					s.PlaceholderColor(chatMute(app)),
 				).
 				Key(v.key("input")).
-				Label(chatT("botchat.groupPrompt"))
+				Label(v.prompt())
 			ta.OnChange(func() {
 				c.menuKey, c.menuOff, c.menuAt = key, "", 0
 				delete(c.failed, key)
@@ -345,4 +356,11 @@ func (v *chatScreen) composerBar(ta *ui.TextAreaElement) {
 			})
 		})
 	})
+}
+
+func (v *chatScreen) prompt() func() string {
+	if v.thread != "" {
+		return func() string { return i18n.T("bots.threadPrompt") }
+	}
+	return chatT("botchat.groupPrompt")
 }
