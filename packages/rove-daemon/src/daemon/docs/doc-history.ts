@@ -354,13 +354,15 @@ export class DocHistory {
     }
   }
 
-  told(name: string, id?: number): void {
+  told(name: string, id?: number): number | undefined {
     const doc = this.docs.find((d) => (id === undefined ? !d.gone && sameName(d.name, name) : has(d, id)))
     const at = id === undefined ? (doc?.versions.length ?? 0) - 1 : (doc?.versions.findIndex((v) => v.id === id) ?? -1)
     const version = doc?.versions[at]
-    if (!doc || !version || version.told) return
-    doc.versions[at] = { ...version, told: true }
-    this.save()
+    if (doc && version && !version.told) {
+      doc.versions[at] = { ...version, told: true }
+      this.save()
+    }
+    return version?.id
   }
 
   list(): ListedHistory[] {

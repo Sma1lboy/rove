@@ -27,6 +27,7 @@ interface Follow {
   readonly tabId: string | null
   readonly why: DocFollowWhy
   readonly off?: true
+  readonly since?: number
   readonly spans: readonly DocSpan[]
 }
 
@@ -103,14 +104,16 @@ export class DocFollows {
   }
 
   follow(name: string, taskId: string, tabId: string, why?: DocFollowWhy): void {
+    this.history.observe()
+    const latest = this.history.told(name)
     this.put(name, taskId, tabId, (row) => ({
       name,
       taskId,
       tabId,
       why: why ?? row?.why ?? "quoted",
+      since: row && !row.off ? row.since : latest,
       spans: row?.off ? [] : (row?.spans ?? []),
     }))
-    this.history.told(name)
   }
 
   unfollow(name: string, taskId: string, tabId: string): void {
@@ -149,12 +152,13 @@ export class DocFollows {
       if (row.name !== name) return row
       touched = true
       const own = by.kind === "session" && isTab(row, by.taskId, by.tabId)
-      return { ...row, ...(own || row.off ? {} : { spans: joined(row.spans, { from, to }) }) }
+      const known = to <= (row.since ?? 0)
+      return { ...row, ...(own || row.off || known ? {} : { spans: joined(row.spans, { from, to }) }) }
     })
     const writes = by.kind === "session" && (action === "edited" || action === "created")
     if (writes && !next.some((row) => row.name === name && isTab(row, by.taskId, by.tabId))) {
       touched = true
-      next.push({ name, taskId: by.taskId, tabId: by.tabId ?? null, why: "edited", spans: [] })
+      next.push({ name, taskId: by.taskId, tabId: by.tabId ?? null, why: "edited", since: to, spans: [] })
     }
     if (touched) this.save(next)
   }
