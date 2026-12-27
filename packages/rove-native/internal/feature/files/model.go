@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"path/filepath"
+	"rove-native/internal/editorui"
 	"sync"
 	"time"
 
@@ -109,6 +110,7 @@ type fileContent struct {
 	imgW           int
 	imgH           int
 	placeLine      int
+	compare        *editorui.Shell
 	revealLine     int
 	preview        *feature.Preview
 	video          *ui.VideoPlayer
