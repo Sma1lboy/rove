@@ -51,6 +51,10 @@ func thread(app *state.App, m *Model) {
 			})
 		}, func() {})
 		ui.Watch(func() bool {
+			// current() reads plain fields: without these the first run, with no
+			// session yet, would subscribe to nothing and never run again.
+			m.app.Tabs.Get()
+			m.Status.Get()
 			sess := m.current()
 			return sess != nil && m.engineDead(sess)
 		}, func(dead, _ bool) {
