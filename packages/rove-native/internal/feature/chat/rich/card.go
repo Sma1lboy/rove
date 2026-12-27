@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo/ui/markdown"
 
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 )
 
 // cardState is what the owner did to a card. It outlives the row, so a sent
@@ -92,7 +93,7 @@ func (v *View) badCard(kind, body string) {
 	v.pre(func() string { return strings.TrimSuffix(body, "\n") })
 	why, field := problem(kind, body)
 	v.note(func() string {
-		return fill("rich.cardBad", "why", fill("rich.why."+why, "field", field))
+		return fill("chatrich.cardBad", "why", fill("chatrich.why."+why, "field", field))
 	})
 }
 
@@ -145,79 +146,18 @@ func (v *View) failure(text func() string) {
 	ui.Text(text).Style(s.FontSize(v.size().Meta), s.TextColor(v.color(errorColor)))
 }
 
-type buttonProps struct {
-	key      string
-	label    func() string
-	primary  bool
-	disabled bool
-	onClick  func()
-}
-
-func (v *View) button(p buttonProps) ui.Element {
-	hovered := ui.NewSignal(false)
-	b := ui.Button(p.label).Key(p.key).Disabled(p.disabled).OnHover(hovered.Set).OnClick(p.onClick).Style(
-		s.Height(28), s.Padding(0, 12), s.Radius(8), s.NoShrink(true),
-		s.FontSize(v.size().Meta), s.FontWeight(s.Medium), s.BorderWidth(1),
-		s.Background(func() s.Color {
-			pal := v.pal()
-			over := hovered.Get() && !p.disabled
-			switch {
-			case p.primary && over:
-				return pal.Accent.Mix(pal.Ink, 0.12)
-			case p.primary:
-				return pal.Accent
-			case over:
-				return pal.Menu
-			}
-			return pal.Inset
-		}),
-		s.BorderColor(func() s.Color {
-			if p.primary {
-				return s.Transparent
-			}
-			return v.pal().Line
-		}),
-		s.TextColor(func() s.Color {
-			if p.primary {
-				return v.pal().Paper
-			}
-			return v.pal().Ink
-		}),
-	)
-	if p.disabled {
-		b.Style(s.Opacity(0.5))
+// segmented is kit's control over a numbered pick.
+func (v *View) segmented(key string, selected *ui.Signal[int], labels []string) {
+	picks := make([]kit.Pick, len(labels))
+	for i, text := range labels {
+		picks[i] = kit.Pick{Value: strconv.Itoa(i), Label: kit.Fixed(text)}
 	}
-	return b
-}
-
-// segmented is rove-ui's Segmented: a track with the pick raised in it.
-func (v *View) segmented(key, label string, selected *ui.Signal[int], picks []string) {
-	sz := v.size()
-	parts := ui.SegmentedBase(selected)
-	parts.Group.Label(func() string { return i18n.T(label) }).Style(
-		s.Gap(2), s.Wrap(true), s.Padding(2), s.Radius(12), s.BorderWidth(1), s.NoShrink(true), s.AlignSelf(s.Start),
-		s.Background(v.color(inset)), s.BorderColor(v.color(line)),
-	)
-	parts.Group.Children(func() {
-		for i, pick := range picks {
-			index := i
-			on := func() bool { return selected.Get() == index }
-			parts.Segment().Key(key+":"+strconv.Itoa(i)).Label(pick).Style(
-				s.MinHeight(24), s.Padding(4, 12), s.Radius(8), s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
-				s.Background(func() s.Color {
-					if on() {
-						return v.pal().Menu
-					}
-					return s.Transparent
-				}),
-			).Children(func() {
-				ui.Text(pick).Style(s.SingleLine(true), s.FontSize(sz.Meta), s.FontWeight(s.Medium), s.TextColor(func() s.Color {
-					if on() {
-						return v.pal().Ink
-					}
-					return v.pal().Subtle
-				}))
+	ui.Column().Style(s.Align(s.Start), s.MaxWidth(s.Fill)).Children(func() {
+		ui.Dynamic(func() {
+			kit.Segmented(v.env.App, key, strconv.Itoa(selected.Get()), picks, func(value string) {
+				at, _ := strconv.Atoi(value)
+				selected.Set(at)
 			})
-		}
+		})
 	})
 }

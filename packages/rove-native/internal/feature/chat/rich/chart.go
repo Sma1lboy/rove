@@ -103,7 +103,7 @@ func (v *View) chartCard(st *cardState, c *chartData, live bool) {
 			title, unit = c.title, c.unit
 		}
 		v.head(title, unit, live, "", func() {
-			v.segmented("chat-card-view", "rich.cardView", st.table, []string{i18n.T("rich.cardChart"), i18n.T("rich.cardTable")})
+			v.segmented("chat-card-view", st.table, []string{i18n.T("chatrich.cardChart"), i18n.T("chatrich.cardTable")})
 		})
 		ui.Column().Style(s.Width(s.Fill), s.Height(224)).Children(func() {
 			if c == nil {
@@ -124,10 +124,10 @@ func (v *View) chartCard(st *cardState, c *chartData, live bool) {
 			v.note(func() string {
 				var parts []string
 				if c.moreRows > 0 {
-					parts = append(parts, fill("rich.cardMoreRows", "n", strconv.Itoa(c.moreRows)))
+					parts = append(parts, fill("chatrich.cardMoreRows", "n", strconv.Itoa(c.moreRows)))
 				}
 				if c.moreSeries > 0 {
-					parts = append(parts, fill("rich.cardMoreSeries", "n", strconv.Itoa(c.moreSeries)))
+					parts = append(parts, fill("chatrich.cardMoreSeries", "n", strconv.Itoa(c.moreSeries)))
 				}
 				return strings.Join(parts, " · ")
 			})
@@ -159,7 +159,7 @@ func (v *View) plot(c *chartData) {
 		if c.title != "" {
 			return c.title
 		}
-		return i18n.T("rich.cardChart")
+		return i18n.T("chatrich.cardChart")
 	})
 	chart.Draw(func(p *ui.Painter, r ui.Rect) {
 		pal := v.env.App.Palette.Peek()

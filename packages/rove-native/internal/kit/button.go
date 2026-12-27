@@ -22,6 +22,7 @@ type IconButtonProps struct {
 	Active   func() bool
 	Disabled func() bool
 	Dot      func() bool // unread dot in the corner
+	OnScrim  bool        // white on a dark disc, over a picture or a scrim
 	Size     float32     // 28 when zero
 	IconSize float32     // 16 when zero
 }
@@ -47,6 +48,12 @@ func IconButton(app *state.App, p IconButtonProps) ui.Element {
 		}),
 		s.Background(func() s.Color {
 			pal := app.Palette.Get()
+			if p.OnScrim {
+				if hovered.Get() && !off() {
+					return s.RGBA(255, 255, 255, 0.22)
+				}
+				return s.RGBA(10, 10, 9, 0.45)
+			}
 			if active() {
 				return pal.AccentSoft
 			}
@@ -75,6 +82,9 @@ func IconButton(app *state.App, p IconButtonProps) ui.Element {
 	}
 	color := func() s.Color {
 		pal := app.Palette.Get()
+		if p.OnScrim {
+			return s.RGB(255, 255, 255)
+		}
 		if active() {
 			return pal.Accent.Mix(pal.Ink, 0.15)
 		}

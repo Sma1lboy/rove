@@ -13,7 +13,7 @@ func (v *View) diagramCard(d *diagramData, live bool) {
 		if d != nil {
 			title = d.title
 		}
-		v.head(title, "", live, "rich.cardDiagram", nil)
+		v.head(title, "", live, "chatrich.cardDiagram", nil)
 		if d == nil {
 			return
 		}

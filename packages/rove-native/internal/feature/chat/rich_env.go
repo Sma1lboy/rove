@@ -1,7 +1,6 @@
 package chat
 
 import (
-	"context"
 	"fmt"
 	"slices"
 	"time"
@@ -9,12 +8,13 @@ import (
 	"rove-native/internal/feature"
 	"rove-native/internal/feature/chat/rich"
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
 func (m *Model) newRich() *rich.View {
 	return rich.New(rich.Env{
-		App: m.app, Request: m.do, Post: m.dispatch, SendText: m.sendCardText,
+		App: m.app, Post: m.dispatch, SendText: m.sendCardText,
 		Slides: m.slides,
 	})
 }
@@ -61,28 +61,23 @@ func (m *Model) slides(string) []feature.Attachment {
 
 // sendCardText says something for a card; done runs on the UI thread.
 func (m *Model) sendCardText(taskID, tabID, text string, done func(error)) {
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
-		defer cancel()
-		args := map[string]any{"taskId": taskID, "prompt": text}
-		if tabID != "" {
-			args["tabId"] = tabID
-		}
-		var reply struct {
-			Delivered bool `json:"delivered"`
-			Queued    bool `json:"queued"`
-		}
-		err := m.do(ctx, "tab.send", args, &reply)
+	args := map[string]any{"taskId": taskID, "prompt": text}
+	if tabID != "" {
+		args["tabId"] = tabID
+	}
+	type sent struct {
+		Delivered bool `json:"delivered"`
+		Queued    bool `json:"queued"`
+	}
+	kit.Go(m.app, 60*time.Second, "tab.send", args, func(reply sent, err error) {
 		if err == nil && !reply.Delivered && !reply.Queued {
 			err = fmt.Errorf("not delivered")
 		}
-		m.dispatch(func() {
-			if err != nil {
-				m.chatToast(i18n.Peek("rich.cardSendFailed"), "error")
-			}
-			done(err)
-		})
-	}()
+		if err != nil {
+			kit.Toast(m.ctx, "error", i18n.Peek("chatrich.cardSendFailed"))
+		}
+		done(err)
+	})
 }
 
 func chatDialogs(app *state.App, m *Model) {

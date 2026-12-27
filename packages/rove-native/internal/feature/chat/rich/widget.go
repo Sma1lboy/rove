@@ -12,6 +12,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/markdown"
 
+	"rove-native/internal/kit"
 	"rove-native/internal/theme"
 )
 
@@ -180,9 +181,9 @@ func (v *View) widgetCard(turn Turn, st *cardState, b *markdown.CodeBlockView) {
 	}
 	v.frame("widget", func() {
 		if err != nil {
-			v.note(label("rich.cardWidgetUnserved"))
+			v.note(label("chatrich.cardWidgetUnserved"))
 		} else {
-			ui.WebView(web).Label(label("rich.cardWidget")).Style(s.Width(s.Fill), s.Height(func() float32 {
+			ui.WebView(web).Label(label("chatrich.cardWidget")).Style(s.Width(s.Fill), s.Height(func() float32 {
 				return float32(max(1, said.Get().height))
 			}))
 		}
@@ -196,19 +197,19 @@ func (v *View) widgetCard(turn Turn, st *cardState, b *markdown.CodeBlockView) {
 			}
 			now := said.Get()
 			if now.failed {
-				v.note(label("rich.cardWidgetFailed"))
+				v.note(label("chatrich.cardWidgetFailed"))
 			}
 			if now.text == "" || v.host(turn.TaskID) == nil {
 				return
 			}
 			asked := st.asked.Get() == now.text
 			ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center), s.Wrap(true)).Children(func() {
-				v.button(buttonProps{key: "chat-card-widget-send", primary: true, disabled: asked, label: func() string {
+				kit.Button(v.env.App, kit.ButtonProps{Key: "chat-card-widget-send", Tone: kit.Primary, Disabled: func() bool { return asked }, Label: func() string {
 					if asked {
-						return label("rich.cardWidgetSent")()
+						return label("chatrich.cardWidgetSent")()
 					}
 					return now.label
-				}, onClick: func() {
+				}, OnClick: func() {
 					if st.asked.Peek() == now.text {
 						return
 					}

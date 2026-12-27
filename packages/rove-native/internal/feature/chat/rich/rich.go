@@ -3,7 +3,6 @@
 package rich
 
 import (
-	"context"
 	"errors"
 	"strings"
 	"time"
@@ -15,6 +14,7 @@ import (
 	"github.com/egoist/mygo/ui/markdown/parser"
 
 	"rove-native/internal/feature"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 	"rove-native/internal/webview"
@@ -24,7 +24,6 @@ import (
 // with a non-nil error when the text was neither delivered nor queued.
 type Env struct {
 	App      *state.App
-	Request  func(ctx context.Context, op string, args any, out any) error
 	Post     func(func())
 	SendText func(taskID, tabID, text string, done func(error))
 	// Slides lists the pictures of a session in reading order.
@@ -144,14 +143,10 @@ func (v *View) color(pick func(theme.Palette) s.Color) func() s.Color {
 	return func() s.Color { return pick(v.pal()) }
 }
 
-func (v *View) size() theme.TypeScale {
-	return theme.Type(func() float64 { return v.env.App.Prefs.Get().UIFontSize })
-}
+func (v *View) size() theme.TypeScale { return kit.Type(v.env.App) }
 
 func (v *View) request(op string, args any, out any) error {
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-	defer cancel()
-	return v.env.Request(ctx, op, args, out)
+	return kit.Call(v.env.App, 15*time.Second, op, args, out)
 }
 
 func ink(p theme.Palette) s.Color        { return p.Ink }

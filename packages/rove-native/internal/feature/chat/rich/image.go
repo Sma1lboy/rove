@@ -13,6 +13,7 @@ import (
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
+	"rove-native/internal/kit"
 )
 
 var (
@@ -155,8 +156,8 @@ func (v *View) external(taskID string, p picture) {
 			s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer), s.Background(v.color(inset)),
 		).Children(func() {
 			icons.Icon("world").Style(s.Width(20), s.Height(20), s.TextColor(v.color(muted)))
-			ui.Text(func() string { return fill("rich.imageFrom", "host", host) }).Style(s.MaxWidth(s.Fill), s.SingleLine(true), s.FontSize(sz.Meta), s.TextColor(v.color(muted)))
-			ui.Text(label("rich.imageLoad")).Style(s.FontSize(sz.Meta), s.TextColor(v.color(accent)))
+			ui.Text(func() string { return fill("chatrich.imageFrom", "host", host) }).Style(s.MaxWidth(s.Fill), s.SingleLine(true), s.FontSize(sz.Meta), s.TextColor(v.color(muted)))
+			ui.Text(label("chatrich.imageLoad")).Style(s.FontSize(sz.Meta), s.TextColor(v.color(accent)))
 		})
 	})
 }
@@ -189,15 +190,15 @@ func (v *View) thumb(taskID, path, alt string, sh shape) {
 				s.MinWidth(112), s.MaxWidth(192), s.Height(80), s.Gap(4), s.Padding(0, 8), s.Radius(8),
 				s.Align(s.Center), s.Justify(s.Center), s.Background(v.color(inset)),
 			).Label(name).Children(func() {
-				ui.Text(label("rich.imageFailed")).Style(s.FontSize(sz.Meta), s.TextColor(v.color(errorColor)))
-				v.link("chat-image-retry:"+path, label("rich.retry"), func() { v.retry(mediaKey{taskID, path, thumbSide}) })
+				ui.Text(label("chatrich.imageFailed")).Style(s.FontSize(sz.Meta), s.TextColor(v.color(errorColor)))
+				kit.Link(v.env.App, "chat-image-retry:"+path, label("chatrich.retry"), func() { v.retry(mediaKey{taskID, path, thumbSide}) })
 			})
 		case m.src == nil:
 			w := float32(96)
 			if sh == inlineShape {
 				w = 224
 			}
-			ui.Box().Label(label("rich.loading")).Style(s.Width(w), s.Height(height), s.Radius(8), s.Background(v.color(inset)))
+			ui.Box().Label(label("chatrich.loading")).Style(s.Width(w), s.Height(height), s.Radius(8), s.Background(v.color(inset)))
 		default:
 			hovered := ui.NewSignal(false)
 			width := m.w * height / m.h
@@ -220,14 +221,6 @@ func (v *View) thumb(taskID, path, alt string, sh shape) {
 			})
 		}
 	})
-}
-
-// link is a button that reads as a link.
-func (v *View) link(key string, text func() string, onClick func()) {
-	ui.Button(text).Key(key).OnClick(onClick).Style(
-		s.Padding(0), s.BorderWidth(0), s.Background(s.Transparent), s.Cursor(s.CursorPointer),
-		s.FontSize(v.size().Meta), s.TextColor(v.color(accent)),
-	)
 }
 
 // Attachments draws the files sent with a message.
@@ -253,7 +246,7 @@ func (v *View) fileChip(a feature.Attachment) {
 	sz := v.size()
 	ext := strings.ToUpper(strings.TrimPrefix(filepath.Ext(a.Name), "."))
 	if ext == "" || len(ext) > 4 {
-		ext = i18n.Peek("rich.file")
+		ext = i18n.Peek("chatrich.file")
 	}
 	ui.Row().Key("chat-file:"+a.ID).Label(a.Name).Tooltip(a.Path).Style(
 		s.Height(32), s.MaxWidth(260), s.Padding(0, 10), s.Gap(6), s.Radius(8), s.Align(s.Center),

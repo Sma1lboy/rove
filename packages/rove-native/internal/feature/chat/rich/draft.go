@@ -7,6 +7,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 )
 
 func (v *View) draftCard(turn Turn, st *cardState, d *draftData, live bool) {
@@ -16,7 +17,7 @@ func (v *View) draftCard(turn Turn, st *cardState, d *draftData, live bool) {
 		if d != nil {
 			title, variants = d.title, d.variants
 		}
-		v.head(title, "", live, "rich.cardDraft", func() {
+		v.head(title, "", live, "chatrich.cardDraft", func() {
 			if len(variants) < 2 {
 				return
 			}
@@ -27,7 +28,7 @@ func (v *View) draftCard(turn Turn, st *cardState, d *draftData, live bool) {
 					labels[i] = string(rune('A' + i))
 				}
 			}
-			v.segmented("chat-card-version", "rich.cardVersion", st.pick, labels)
+			v.segmented("chat-card-version", st.pick, labels)
 			// Another version has not been asked for.
 			ui.Watch(st.pick.Get, func(int, int) { st.sent.Set("") })
 		})
@@ -61,7 +62,7 @@ func (v *View) draftCard(turn Turn, st *cardState, d *draftData, live bool) {
 			})
 		})
 		if d != nil && d.more > 0 {
-			v.note(func() string { return fill("rich.cardMoreVersions", "n", strconv.Itoa(d.more)) })
+			v.note(func() string { return fill("chatrich.cardMoreVersions", "n", strconv.Itoa(d.more)) })
 		}
 		var host *cardHost
 		if d != nil && d.via != "" {
@@ -69,11 +70,11 @@ func (v *View) draftCard(turn Turn, st *cardState, d *draftData, live bool) {
 		}
 		ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center), s.Wrap(true)).Children(func() {
 			done, copy := copied(whole)
-			v.button(buttonProps{key: "chat-card-copy", disabled: len(variants) == 0 || live, onClick: copy, label: func() string {
+			kit.Button(v.env.App, kit.ButtonProps{Key: "chat-card-copy", Disabled: func() bool { return len(variants) == 0 || live }, OnClick: copy, Label: func() string {
 				if done.Get() {
-					return i18n.T("rich.copied")
+					return i18n.T("chatrich.copied")
 				}
-				return i18n.T("rich.copy")
+				return i18n.T("chatrich.copy")
 			}})
 			if host == nil {
 				return
@@ -82,21 +83,21 @@ func (v *View) draftCard(turn Turn, st *cardState, d *draftData, live bool) {
 				if !host.on.Get()[d.via] {
 					return
 				}
-				via := func() string { return i18n.T("rich.via." + d.via) }
+				via := func() string { return i18n.T("chatrich.via." + d.via) }
 				sent := st.sent.Get()
-				v.button(buttonProps{key: "chat-card-send", primary: true, disabled: live || sent == "sending" || sent == "asked",
-					label: func() string {
+				kit.Button(v.env.App, kit.ButtonProps{Key: "chat-card-send", Tone: kit.Primary, Disabled: func() bool { return live || sent == "sending" || sent == "asked" },
+					Label: func() string {
 						if st.sent.Get() == "asked" {
-							return i18n.T("rich.cardSendAsked")
+							return i18n.T("chatrich.cardSendAsked")
 						}
-						return fill("rich.cardSend", "via", via(), "to", d.to)
+						return fill("chatrich.cardSend", "via", via(), "to", d.to)
 					},
-					onClick: func() {
+					OnClick: func() {
 						if now := st.sent.Peek(); now == "sending" || now == "asked" {
 							return
 						}
 						st.sent.Set("sending")
-						prompt := fill("rich.cardSendPrompt", "via", i18n.Peek("rich.via."+d.via), "to", d.to, "text", whole())
+						prompt := fill("chatrich.cardSendPrompt", "via", i18n.Peek("chatrich.via."+d.via), "to", d.to, "text", whole())
 						v.env.SendText(turn.TaskID, turn.TabID, prompt, func(err error) {
 							if err != nil {
 								st.sent.Set("failed")
@@ -106,7 +107,7 @@ func (v *View) draftCard(turn Turn, st *cardState, d *draftData, live bool) {
 						})
 					}})
 				if sent == "failed" {
-					v.failure(label("rich.cardSendFailed"))
+					v.failure(label("chatrich.cardSendFailed"))
 				}
 			})
 		})

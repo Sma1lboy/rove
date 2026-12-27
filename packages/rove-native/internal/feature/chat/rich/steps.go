@@ -8,6 +8,7 @@ import (
 	"github.com/egoist/mygo/ui/markdown"
 
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/theme"
 )
 
@@ -19,7 +20,7 @@ func (v *View) stepsCard(st *cardState, d *stepsData, live bool) {
 		if d != nil {
 			title, steps, more = d.title, d.steps, d.more
 		}
-		v.head(title, "", live, "rich.cardSteps", nil)
+		v.head(title, "", live, "chatrich.cardSteps", nil)
 		ui.DynamicOn(st.all.Get, func(all int) {
 			ui.Column().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
 				if all == 1 {
@@ -37,7 +38,7 @@ func (v *View) stepsCard(st *cardState, d *stepsData, live bool) {
 				for i := range steps {
 					labels[i] = strconv.Itoa(i + 1)
 				}
-				v.segmented("chat-card-step", "rich.cardSteps", st.pick, labels)
+				v.segmented("chat-card-step", st.pick, labels)
 				ui.DynamicOn(st.pick.Get, func(at int) {
 					ui.Column().Style(s.Width(s.Fill), s.MinHeight(64)).Children(func() {
 						v.step(steps[max(0, min(at, len(steps)-1))], 0)
@@ -46,7 +47,7 @@ func (v *View) stepsCard(st *cardState, d *stepsData, live bool) {
 			})
 		})
 		if more > 0 {
-			v.note(func() string { return fill("rich.cardMoreSteps", "n", strconv.Itoa(more)) })
+			v.note(func() string { return fill("chatrich.cardMoreSteps", "n", strconv.Itoa(more)) })
 		}
 		ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center), s.Wrap(true)).Children(func() {
 			ui.Dynamic(func() {
@@ -55,18 +56,18 @@ func (v *View) stepsCard(st *cardState, d *stepsData, live bool) {
 				}
 				at := max(0, min(st.pick.Get(), len(steps)-1))
 				ui.Row().Style(s.Gap(8)).Children(func() {
-					v.button(buttonProps{key: "chat-card-prev", label: label("rich.cardPrev"), disabled: at == 0,
-						onClick: func() { st.pick.Set(at - 1) }})
-					v.button(buttonProps{key: "chat-card-next", label: label("rich.cardNext"), primary: true, disabled: at >= len(steps)-1,
-						onClick: func() { st.pick.Set(at + 1) }})
+					kit.Button(v.env.App, kit.ButtonProps{Key: "chat-card-prev", Label: label("chatrich.cardPrev"), Disabled: func() bool { return at == 0 },
+						OnClick: func() { st.pick.Set(at - 1) }})
+					kit.Button(v.env.App, kit.ButtonProps{Key: "chat-card-next", Label: label("chatrich.cardNext"), Tone: kit.Primary, Disabled: func() bool { return at >= len(steps)-1 },
+						OnClick: func() { st.pick.Set(at + 1) }})
 				})
 			})
 			ui.Spacer()
 			ui.Button(func() string {
 				if st.all.Get() == 1 {
-					return i18n.T("rich.cardStepByStep")
+					return i18n.T("chatrich.cardStepByStep")
 				}
-				return i18n.T("rich.cardAllSteps")
+				return i18n.T("chatrich.cardAllSteps")
 			}).Key("chat-card-steps-all").OnClick(func() { st.all.Set(1 - st.all.Peek()) }).Style(
 				s.Padding(0), s.BorderWidth(0), s.Background(s.Transparent), s.Cursor(s.CursorPointer), s.FontSize(v.size().Meta),
 				s.TextColor(v.color(func(p theme.Palette) s.Color { return p.Accent.Mix(p.Ink, 0.15) })),
