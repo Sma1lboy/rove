@@ -9,6 +9,7 @@ import (
 	"rove-native/internal/i18n"
 	"rove-native/internal/kit"
 	"rove-native/internal/state"
+	"rove-native/internal/statusdots"
 	"rove-native/internal/theme"
 )
 
@@ -237,37 +238,46 @@ func runningTitleSample(app *state.App) {
 
 func statusMarkSample(app *state.App, m *model) {
 	samples := []struct {
-		label, glyph string
-		tone         func(theme.Palette) s.Color
+		label string
+		look  statusdots.Look
+		mark  string
 	}{
-		{"previewWorking", "⠿", func(p theme.Palette) s.Color { return p.Accent }},
-		{"previewDone", "●", func(p theme.Palette) s.Color { return p.Success }},
-		{"previewIdle", "○", func(p theme.Palette) s.Color { return p.Subtle }},
-		{"previewWaiting", "◆", func(p theme.Palette) s.Color { return p.Warning }},
-		{"previewPaused", "‖", func(p theme.Palette) s.Color { return p.Warning }},
-		{"previewBroken", "✕", func(p theme.Palette) s.Color { return p.Error }},
+		{"previewWorking", statusdots.Working, ""},
+		{"previewDone", statusdots.Done, ""},
+		{"previewIdle", statusdots.Idle, ""},
+		{"previewWaiting", statusdots.Waiting, "?"},
+		{"previewPaused", statusdots.Paused, "‖"},
+		{"previewBroken", statusdots.Error, "!"},
 	}
 	es := enginesFor(m)
 	es.ensure()
+	style := func() string { return m.current().scalarStr("statusMark", "both") }
 	ui.Row().Style(s.MaxWidth(380), s.Padding(0, 16, 12, 16), s.Gap(16), s.Wrap(true)).Children(func() {
 		for _, sample := range samples {
 			row := sample
-			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
-				ui.Show(func() bool { return m.current().scalarStr("statusMark", "both") != "dots" }, func() {
-					for _, e := range es.ordered() {
-						engineIconView(app, es, e, 16)
-						break
+			ui.Row().Style(s.MinHeight(26), s.Gap(8), s.Align(s.Center)).Children(func() {
+				ui.DynamicOn(style, func(mode string) {
+					switch {
+					case mode == "dots":
+					case mode == "engine" && row.mark != "":
+						ui.Text(row.mark).Style(
+							s.Width(16), s.TextAlign(s.Center), s.Font(theme.MonoFont),
+							s.FontSize(kit.Type(app).Meta), s.FontWeight(s.Semibold),
+							s.TextColor(func() s.Color { return statusdots.Color(app.Palette.Get(), row.look) }),
+						)
+					default:
+						for _, e := range es.ordered() {
+							engineIconView(app, es, e, 16)
+							break
+						}
 					}
-				}, func() {})
+				})
 				ui.Text(tr("settings.appearance."+row.label)).Style(
 					s.FontSize(kit.Type(app).Meta), s.SingleLine(true),
 					s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 				)
-				ui.Show(func() bool { return m.current().scalarStr("statusMark", "both") != "engine" }, func() {
-					ui.Text(row.glyph).Style(
-						s.Font(theme.MonoFont), s.FontSize(kit.Type(app).Meta),
-						s.TextColor(func() s.Color { return row.tone(app.Palette.Get()) }),
-					)
+				ui.Show(func() bool { return style() != "engine" }, func() {
+					statusdots.View(app, m.ctx, func() statusdots.Look { return row.look }, func() float64 { return 0 }, 11, 3, 1)
 				}, func() {})
 			})
 		}
