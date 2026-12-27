@@ -4,6 +4,7 @@ package rich
 
 import (
 	"errors"
+	"net"
 	neturl "net/url"
 	"regexp"
 	"strings"
@@ -32,6 +33,8 @@ type Env struct {
 	Slides func(taskID string) []feature.Attachment
 	// OpenFile shows the file a reply linked to by its absolute path.
 	OpenFile func(path string)
+	// OpenLocal shows a page served on this computer; false sends it outside.
+	OpenLocal func(url string) bool
 }
 
 const liveKey = "live"
@@ -141,6 +144,9 @@ func (v *View) options(turn *Turn) *markdown.Options {
 // openLink reports true for links the view must not hand to the browser.
 func (v *View) openLink(url string) bool {
 	lower := strings.ToLower(url)
+	if local := localAddress(url); local != "" && v.env.OpenLocal != nil && v.env.OpenLocal(local) {
+		return true
+	}
 	for _, scheme := range []string{"http://", "https://", "mailto:", "#"} {
 		if strings.HasPrefix(lower, scheme) {
 			return false
@@ -155,6 +161,29 @@ func (v *View) openLink(url string) bool {
 		v.env.OpenFile(path)
 	}
 	return true
+}
+
+// localAddress is url when it points at this computer, else "". It follows
+// rove-web's browser-url.ts.
+func localAddress(raw string) string {
+	u, err := neturl.Parse(raw)
+	if err != nil || u.Scheme != "http" && u.Scheme != "https" {
+		return ""
+	}
+	host := strings.ToLower(u.Hostname())
+	if host == "0.0.0.0" || host == "::" {
+		host = "localhost"
+		if port := u.Port(); port != "" {
+			u.Host = net.JoinHostPort(host, port)
+		} else {
+			u.Host = host
+		}
+	}
+	ip := net.ParseIP(host)
+	if host != "localhost" && !strings.HasSuffix(host, ".localhost") && (ip == nil || !ip.IsLoopback()) {
+		return ""
+	}
+	return u.String()
 }
 
 // linkedFile reads the absolute path out of a link, without its line or query.

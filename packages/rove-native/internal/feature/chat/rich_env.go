@@ -15,6 +15,9 @@ func (m *Model) newRich() *rich.View {
 	return rich.New(rich.Env{
 		App: m.app, Post: m.dispatch, SendText: m.SendText,
 		Slides: m.slides, OpenFile: m.openLinkedFile,
+		OpenLocal: func(url string) bool {
+			return m.registry != nil && m.registry.OpenURL(m.app, m.turnFor(nil).TaskID, url)
+		},
 	})
 }
 

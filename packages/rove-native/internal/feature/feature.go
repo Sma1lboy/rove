@@ -161,6 +161,7 @@ type Registry struct {
 	filesSecs      []FilesSection
 	composerInsert func(taskID, text string, inline bool) bool
 	openFile       func(app *state.App, taskID, rel string)
+	openURL        func(app *state.App, taskID, url string) bool
 	controls       []ComposerControl
 	areas          []ComposerArea
 	popups         []ComposerPopup
@@ -386,6 +387,14 @@ func (r *Registry) OpenFile(app *state.App, taskID, rel string) bool {
 	}
 	r.openFile(app, taskID, rel)
 	return true
+}
+
+// SetURLOpener lets the browser panel take OpenURL.
+func (r *Registry) SetURLOpener(fn func(app *state.App, taskID, url string) bool) { r.openURL = fn }
+
+// OpenURL shows a page in a task's browser panel; false when it cannot.
+func (r *Registry) OpenURL(app *state.App, taskID, url string) bool {
+	return r.openURL != nil && r.openURL(app, taskID, url)
 }
 
 func (r *Registry) AddComposerControl(c ComposerControl) {
