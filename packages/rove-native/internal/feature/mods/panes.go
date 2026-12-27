@@ -118,6 +118,18 @@ func renderMenu(app *state.App, m *Model, pane shared.Pane, node shared.Node) {
 		}, ui.PopoverMenuButtonOptions{Open: m.menuOpenSignal(pane.Plugin, pane.ID, node.Key)}).
 			Key(id).Role(ui.RoleButton).Label(func() string { return node.Label })
 		btn = bindControl(btn, m, id)
+		// Arrows walk the pane's controls as on the desktop; Enter opens the menu.
+		btn.OnKey(func(k ui.KeyEvent) bool {
+			if k.Mods != 0 || (k.Key != ui.KeyUp && k.Key != ui.KeyDown) {
+				return false
+			}
+			if k.Key == ui.KeyUp {
+				m.moveCursor(-1)
+			} else {
+				m.moveCursor(1)
+			}
+			return true
+		})
 		btn.Children(func() {
 			ui.Text(node.Label).Style(
 				s.FontSize(sz.Meta), s.FontWeight(s.Medium), s.SingleLine(true),
