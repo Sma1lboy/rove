@@ -2,7 +2,6 @@ package newsession
 
 import (
 	"os"
-	"rove-native/internal/kit"
 	"strings"
 	"unicode"
 
