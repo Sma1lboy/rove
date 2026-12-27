@@ -1,6 +1,6 @@
 import { createTwoFilesPatch } from "diff"
 import { useMemo } from "react"
-import { parseUnifiedDiff } from "../diff/diff.ts"
+import { lineNoRoom, parseUnifiedDiff } from "../diff/diff.ts"
 import { PlainDiffLine } from "../diff/plain-diff-line.tsx"
 import { t } from "../i18n/index.ts"
 import { DialogShell } from "../ui/controls/dialogs.tsx"
@@ -18,7 +18,7 @@ export function CompareDialog({ name, disk, mine }: { name: string; disk: string
     <DialogShell title={t("editor.compareTitle", { name })} wide keeps>
       <p className={HINT}>{t("editor.compareLegend")}</p>
       {rows ? (
-        <div className={COMPARE_TEXT}>
+        <div className={COMPARE_TEXT} style={lineNoRoom(rows)}>
           {rows.map((row, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: rows are rebuilt whole when either text changes
             <PlainDiffLine key={i} row={row} />

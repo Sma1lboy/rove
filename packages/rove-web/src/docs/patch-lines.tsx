@@ -1,5 +1,5 @@
 import { useMemo } from "react"
-import { parseUnifiedDiff } from "../diff/diff.ts"
+import { lineNoRoom, parseUnifiedDiff } from "../diff/diff.ts"
 import { PlainDiffLine } from "../diff/plain-diff-line.tsx"
 import { t } from "../i18n/index.ts"
 import { DOC_CHANGES } from "../ui/controls/editor.ts"
@@ -14,7 +14,7 @@ export function PatchLines({ patch, name }: { patch: string; name: string }) {
   )
   if (rows.length === 0) return <p className={PLACEHOLDER_LINE}>{t("docs.sameText")}</p>
   return (
-    <div className={DOC_CHANGES} data-align-skip="diff text: only changed lines carry a sign">
+    <div className={DOC_CHANGES} style={lineNoRoom(rows)} data-align-skip="diff text: only changed lines carry a sign">
       {rows.slice(0, MAX_ROWS).map((row, i) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: rows are rebuilt whole when the patch changes
         <PlainDiffLine key={i} row={row} />

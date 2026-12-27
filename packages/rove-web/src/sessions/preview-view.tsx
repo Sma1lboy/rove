@@ -9,7 +9,7 @@ import { DiffOverlap } from "../diff/diff-overlap-strip.tsx"
 import { DiffRowActions } from "../diff/diff-row-actions.tsx"
 import { DiffSearchField } from "../diff/diff-search.tsx"
 import { DiffToolbar } from "../diff/diff-toolbar.tsx"
-import type { DiffRow } from "../diff/diff.ts"
+import { type DiffRow, lineNoRoom } from "../diff/diff.ts"
 import { useDrawWindow, windowGroups } from "../diff/draw-window.ts"
 import { addToMessage } from "../docs/doc-actions.tsx"
 import { passageQuote, renderedPassage } from "../editor/passage.ts"
@@ -97,6 +97,7 @@ export function PreviewView({
   }, [model, quotes, quoteTo, quotePath])
 
   const { composer } = controls
+  const room = useMemo(() => lineNoRoom(data.rows), [data.rows])
   const listedOnly = useMemo(
     () => (view.path === "." ? data.rows.filter((row) => row.stub && row.stub.kind !== "repo").length : 0),
     [data.rows, view.path],
@@ -221,6 +222,7 @@ export function PreviewView({
         data-diff-scroll
         data-quote-to={quotes ? scrollKey : undefined}
         className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto py-1 font-mono text-meta/normal"
+        style={room}
         onMouseUp={controls.selectDragged}
         onScroll={onScroll}
       >

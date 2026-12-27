@@ -11,7 +11,7 @@ import { Pending } from "../ui/controls/stale.tsx"
 import { PLACEHOLDER_LINE } from "../ui/controls/text.ts"
 import { CMP_DIFF, CMP_DIFF_FILE, CMP_DIFF_NAME } from "../ui/review/compare.ts"
 import { DIFF_FILE_NAME, diffRowClass } from "../ui/review/diff-row.ts"
-import { type DiffRow, fileStats } from "./diff.ts"
+import { type DiffRow, fileStats, lineNoRoom } from "./diff.ts"
 import { PlainDiffLine } from "./plain-diff-line.tsx"
 
 const MAX_ROWS = 400
@@ -61,6 +61,7 @@ export function CompareDiff(props: {
     [loaded],
   )
   const stats = useMemo(() => fileStats(rows), [rows])
+  const room = useMemo(() => lineNoRoom(rows), [rows])
   const more = rows.length - MAX_ROWS
 
   if (!loaded && offline) return null
@@ -71,7 +72,7 @@ export function CompareDiff(props: {
       </div>
     )
   return (
-    <div key={scope} className={`${CMP_DIFF} ${staleClass(stale)}`} aria-busy={stale || undefined}>
+    <div key={scope} className={`${CMP_DIFF} ${staleClass(stale)}`} style={room} aria-busy={stale || undefined}>
       {loaded.kind === "text" &&
         (loaded.error ? (
           <ErrorLine className="mx-2 my-3">{loaded.text}</ErrorLine>
