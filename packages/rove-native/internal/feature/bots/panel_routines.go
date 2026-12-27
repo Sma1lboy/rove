@@ -7,6 +7,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"rove-native/internal/feature/routines"
 	"rove-native/internal/i18n"
 	"rove-native/internal/kit"
 	"rove-native/internal/state"
@@ -65,7 +66,21 @@ func (p *panelState) setRoutine(id, rid string, on bool) {
 	}()
 }
 
-func pnOpenRoutines(app *state.App) { app.Page.Set("routines") }
+func pnOpenRoutines(app *state.App, id string) {
+	if id != "" {
+		routines.Focus(app, id)
+	}
+	app.Page.Set("routines")
+}
+
+func (p *panelState) newRoutine(app *state.App, id string) {
+	for _, t := range p.m.Payload.Peek().Tasks {
+		if t.ID == id {
+			routines.NewForTask(app, t.Repo, id, p.engineTab(id))
+			return
+		}
+	}
+}
 
 func pnRoutinesSection(app *state.App, p *panelState, id string) {
 	b := p.bot(id)
@@ -93,7 +108,7 @@ func pnRoutinesSection(app *state.App, p *panelState, id string) {
 					}
 				})
 			}
-			pnLink(app, "botpanel-new-routine", i18n.T("botpanel.newRoutine"), func() { pnOpenRoutines(app) }, "add")
+			pnLink(app, "botpanel-new-routine", i18n.T("botpanel.newRoutine"), func() { p.newRoutine(app, id) }, "add")
 		})
 	})
 }
@@ -123,7 +138,7 @@ func pnRoutineRow(app *state.App, p *panelState, id string, r pnRoutine, width f
 		if r.Tag == pnBotRoutineTag {
 			ui.Row().Style(s.Grow(1), s.MinWidth(0), s.Gap(8), s.Align(s.Center)).Children(line)
 		} else {
-			pnRowButton(app, "botpanel-routine:"+r.ID, name, func() { pnOpenRoutines(app) }, []s.Attr{s.Grow(1)}, func(*ui.Signal[bool]) { line() })
+			pnRowButton(app, "botpanel-routine:"+r.ID, name, func() { pnOpenRoutines(app, r.ID) }, []s.Attr{s.Grow(1)}, func(*ui.Signal[bool]) { line() })
 		}
 		pnSwitch(app, "botpanel-routine-switch:"+r.ID, name, "", func() bool {
 			p.rev.Get()

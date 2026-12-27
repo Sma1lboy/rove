@@ -8,6 +8,7 @@ import (
 
 	"rove-native/internal/avatar"
 	"rove-native/internal/feature"
+	"rove-native/internal/feature/routines"
 	"rove-native/internal/i18n"
 	"rove-native/internal/kit"
 	"rove-native/internal/state"
@@ -36,6 +37,13 @@ func botPanelView(app *state.App, _ *feature.Registry) {
 		pnBody(app, p, id)
 	})
 	pnHandoffDialog(app, p)
+	ui.Show(func() bool { return app.Page.Get() != "routines" }, func() {
+		routines.Composer(app, func() {
+			if id := p.panelBotID(app.Selected.Peek()); id != "" {
+				p.loadRoutines(id)
+			}
+		})
+	})
 }
 
 func pnMount(app *state.App, p *panelState, id string) {

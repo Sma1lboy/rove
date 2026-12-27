@@ -9,7 +9,9 @@ import (
 	"rove-native/internal/kit"
 )
 
-func (m *Model) OpenCreate() {
+func (m *Model) OpenCreate() { m.openCreate("new", nil) }
+
+func (m *Model) openCreate(key string, preset func()) {
 	m.keepForm()
 	m.FetchRepos()
 	m.repoTouched = false
@@ -41,7 +43,10 @@ func (m *Model) OpenCreate() {
 		repo = repos[0]
 	}
 	m.FormRepo.Set(repo)
-	m.restoreForm("new")
+	if preset != nil {
+		preset()
+	}
+	m.restoreForm(key)
 	m.ComposerOpen.Set(true)
 	m.PreviewSchedule(m.FormSchedule.Peek())
 }
