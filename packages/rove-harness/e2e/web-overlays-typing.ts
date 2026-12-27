@@ -236,3 +236,51 @@ export async function noticeClearsUntouchedComposer(page: Page, origin: string) 
   }
   step("desktop: a notice leaves every button of the new session form free on a page whose text field was never focused")
 }
+
+export async function noticePassesTheHeader(page: Page, origin: string) {
+  page.setDefaultTimeout(6_000)
+  await page.goto(`${origin}/demo.html?bots`)
+  await page.getByText("payments-api").first().waitFor()
+  await page.getByText("Verify refund webhook signatures").first().tap()
+  const views = page.locator('[data-nav="view"]').filter({ visible: true }).first()
+  await views.waitFor()
+  await page.waitForTimeout(500)
+  const raise = () =>
+    page.evaluate(async (path) => {
+      const ui = await import(path)
+      ui.toast("phone-a.ts isn't saved. Edit it here again to get your text back.", "error", undefined, 20_000)
+    }, "/src/ui.ts")
+  const watch = () =>
+    page.evaluate(() => {
+      const seen = { slid: 0, blocked: [] as string[], done: false }
+      Reflect.set(window, "__header", seen)
+      const buttons = ["back", "view"].map((kind) => [...document.querySelectorAll(`[data-nav="${kind}"]`)].find((el) => el.getClientRects().length > 0) as HTMLElement)
+      const until = performance.now() + 900
+      const look = () => {
+        const pill = document.querySelector("[data-pill-toast]")?.getBoundingClientRect()
+        for (const button of buttons) {
+          const { left, top, width, height } = button.getBoundingClientRect()
+          const [x, y] = [left + width / 2, top + height / 2]
+          if (pill && pill.left < x && pill.right > x && pill.top < y && pill.bottom > y) seen.slid++
+          if (!button.contains(document.elementFromPoint(x, y))) seen.blocked.push(`${button.dataset.nav} by a notice at ${Math.round(pill?.top ?? 0)}`)
+        }
+        if (performance.now() < until) requestAnimationFrame(look)
+        else seen.done = true
+      }
+      requestAnimationFrame(look)
+    })
+  const blocked = async (when: string) => {
+    await page.waitForFunction(() => (Reflect.get(window, "__header") as { done: boolean }).done)
+    const seen = await page.evaluate(() => Reflect.get(window, "__header") as { slid: number; blocked: string[] })
+    expect(seen.slid, `the notice never passed the header ${when}`).toBeGreaterThan(0)
+    expect(seen.blocked, `header buttons blocked ${when}`).toEqual([])
+  }
+  await watch()
+  await raise()
+  await blocked("while a notice came in")
+  await noticeAtRest(page)
+  await watch()
+  await frontNotice(page).locator("[data-pill-toast]").click()
+  await blocked("while a notice left")
+  step("phone: a notice sliding over the header on its way in or out leaves Back and Views free to press")
+}
