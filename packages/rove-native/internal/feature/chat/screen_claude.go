@@ -1,6 +1,7 @@
 package chat
 
 import (
+	"regexp"
 	"slices"
 	"strings"
 )
@@ -450,6 +451,16 @@ func scrFrame(rows []scrRow) (int, *scrStatus) {
 	return end, nil
 }
 
+var scrModes = []struct {
+	said *regexp.Regexp
+	mode string
+}{
+	{scrRe(`\bplan mode on\b`), "plan"},
+	{scrRe(`\baccept edits on\b`), "acceptEdits"},
+	{scrRe(`\bbypass permissions on\b`), "bypass"},
+	{scrRe(`\bauto mode on\b`), "auto"},
+}
+
 func parseClaudeScreen(screen []scrRow) scrScreen {
 	rows := screen
 	start, menu := scrMenuOf(screen)
@@ -480,5 +491,15 @@ func parseClaudeScreen(screen []scrRow) scrScreen {
 			}
 		}
 	}
-	return scrScreen{Blocks: blocks, Status: status, Menu: menu, Working: working}
+	mode := ""
+	if lastRule != -1 {
+		mode = "ask"
+		for _, m := range scrModes {
+			if m.said.MatchString(strings.Join(footer, " ")) {
+				mode = m.mode
+				break
+			}
+		}
+	}
+	return scrScreen{Blocks: blocks, Status: status, Menu: menu, Working: working, Mode: mode}
 }

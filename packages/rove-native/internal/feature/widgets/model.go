@@ -30,22 +30,13 @@ func modelFor(app *state.App) *model {
 	return m
 }
 
-// Register adds the desktop's widget preview. rove-web has no sidebar entry for
-// it (it is opened from a mod's menu), so the page is listed only while open.
+// Register provides the dialog the mods menu opens, as rove-web does.
 func Register(r *feature.Registry) {
-	title := func() string { return i18n.Peek("widgets.dialog") }
-	r.AddPage(feature.Page{
-		ID:      "widgets",
-		Title:   title,
-		Icon:    "apps",
-		View:    func(app *state.App, _ *feature.Registry) { pageView(app, modelFor(app)) },
-		Visible: func(app *state.App) bool { return app.Page.Get() == "widgets" },
-	})
-	r.AddCommand(feature.Command{
-		ID:       "widgets.open",
-		Title:    title,
-		Keywords: "widgets widget iphone 小组件",
-		Run:      func(app *state.App) { app.Page.Set("widgets") },
+	r.SetWidgetsDialog(func(app *state.App, open *ui.Signal[bool], modID *ui.Signal[string]) {
+		ui.Dialog(open, func(panel ui.Element) {
+			panel.Label(func() string { return tr("widgets.dialog") }).Style(kit.Panel(app, dialogWidth))
+			dialog(app, modelFor(app), open, modID.Peek())
+		})
 	})
 }
 

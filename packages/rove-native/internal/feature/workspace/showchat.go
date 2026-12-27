@@ -14,7 +14,25 @@ func ShowChat(app *state.App, r *feature.Registry, taskID, tabID string) {
 	ts.ChatEmptyRev.Set(ts.ChatEmptyRev.Peek() + 1)
 	ts.ChatSet.Set(true)
 	ts.ChatOn.Set(true)
-	if tabID != "" {
+	switch {
+	case tabID != "":
 		SelectTab(app, r, taskID, tabID)
+	case len(ts.tabs) > 0:
+		m.selectAgent(ts)
+	default:
+		ts.wantAgent = true
+	}
+}
+
+// selectAgent leaves a tab with no conversation for the first that has one.
+func (m *Model) selectAgent(ts *taskState) {
+	if t, ok := m.selected(ts); ok && t.Kind == "engine" {
+		return
+	}
+	for _, t := range ts.tabs {
+		if t.Kind == "engine" {
+			m.selectTab(ts, t.ID)
+			return
+		}
 	}
 }

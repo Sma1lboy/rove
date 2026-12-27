@@ -86,14 +86,13 @@ func (s *session) run(at *time.Time) {
 
 func (s *session) attempt(p plan, at *time.Time) {
 	out, err := s.submit(p, at)
-	if err != nil {
+	s.dispatch(func() {
 		var pe *pendingStartError
 		if errors.As(err, &pe) && pe.ID != "" {
-			s.pendingStartID = pe.ID
-			s.pendingStartKey = p.planKey
+			s.pendingStartID, s.pendingStartKey = pe.ID, p.planKey
 		}
-	}
-	s.dispatch(func() { s.finish(p, at, out, err) })
+		s.finish(p, at, out, err)
+	})
 }
 
 func (s *session) submit(p plan, at *time.Time) (outcome, error) {

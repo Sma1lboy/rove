@@ -45,7 +45,7 @@ func NewSourceView(app *state.App, doc *textdoc.TextDoc, name string) *SourceVie
 		if sv.applying {
 			return
 		}
-		doc.Edit(buf.String())
+		doc.Edit(fileText(buf))
 	})
 	return sv
 }
@@ -54,7 +54,7 @@ func (sv *SourceView) sync() {
 	st := sv.Doc.State.Get()
 	if st.Phase == textdoc.PhaseReady && st.Text != sv.lastText {
 		sv.lastText = st.Text
-		if sv.Buf.String() != st.Text {
+		if fileText(sv.Buf) != st.Text {
 			sv.applying = true
 			sv.Buf.Reset(st.Text)
 			sv.applying = false
@@ -163,7 +163,7 @@ func (sv *SourceView) LinePrefix(prefix string) {
 	} else {
 		sv.Buf.Edit(editor.Edit{Start: lineStart, End: lineStart, Text: prefix})
 	}
-	sv.Doc.Edit(sv.Buf.String())
+	sv.Doc.Edit(fileText(sv.Buf))
 }
 
 func (sv *SourceView) InsertBlock(text string) {
@@ -177,7 +177,14 @@ func (sv *SourceView) InsertBlock(text string) {
 		ins = "\n" + ins
 	}
 	sv.Buf.Edit(editor.Edit{Start: start, End: start, Text: ins})
-	sv.Doc.Edit(sv.Buf.String())
+	sv.Doc.Edit(fileText(sv.Buf))
 }
 
-func (sv *SourceView) Text() string { return sv.Buf.String() }
+func (sv *SourceView) Text() string { return fileText(sv.Buf) }
+
+// fileText is the buffer as the file has it: String ends every line in \n.
+func fileText(b *editor.Buffer) string {
+	var out strings.Builder
+	_, _ = b.WriteTo(&out)
+	return out.String()
+}

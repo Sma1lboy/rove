@@ -14,54 +14,63 @@ import (
 	"rove-native/internal/theme"
 )
 
-// dialogWidth is rove-web's DialogShell, where the desktop shows this.
+// dialogWidth is rove-web's DialogShell.
 const dialogWidth = 440
 
-func pageView(app *state.App, m *model) {
-	if c := ui.Current(); c != nil {
-		m.ctx = c
-	}
+// dialog is rove-web's WidgetsDialog: the previews of one mod's widgets.
+// MyGo runs it anew each time it opens, so the subscription lives that long.
+func dialog(app *state.App, m *model, open *ui.Signal[bool], modID string) {
+	m.ctx = ui.Current()
 	ui.AfterFrame(m.open)
 	ui.OnCleanup(m.close)
 	sz := kit.Type(app)
-	muted := func() s.Color { return app.Palette.Get().Muted }
 	status := func(key string) {
 		ui.Text(func() string { return tr(key) }).Selectable().Style(
-			s.Width(s.Fill), s.Padding(12, 0), s.FontSize(sz.Body), s.LineHeight(theme.BodyLineHeight),
-			s.TextColor(muted),
+			s.Width(s.Fill), s.Padding(4, 0), s.FontSize(sz.Body), s.LineHeight(theme.BodyLineHeight),
+			s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 		)
 	}
-	ui.ScrollView().Style(
-		s.Grow(1), s.MinHeight(0), s.Width(s.Fill),
-		s.Background(func() s.Color { return app.Palette.Get().Paper }),
-	).Children(func() {
-		ui.Column().Style(s.Width(s.Fill), s.Align(s.Center), s.Padding(24, 20)).Children(func() {
-			ui.Column().Style(s.Width(s.Fill), s.MaxWidth(dialogWidth), s.Gap(12)).Children(func() {
-				ui.Text(func() string { return tr("widgets.dialog") }).Style(
-					s.FontSize(sz.Title), s.FontWeight(s.Semibold),
-					s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
-				)
-				ui.Dynamic(func() {
-					m.rev.Get()
-					pal := app.Palette.Get()
-					switch {
-					case !m.loaded && m.failed:
-						editorui.ErrorRow(app, func() string { return fill(tr("widgets.loadFailed"), "error", m.err) },
-							m.retry, "widgets-retry", 12, 0, 12, 0)
-					case !m.loaded:
-						editorui.PendingRows(app, 3, 6, 0, 6, 0)
-					case len(m.rows) == 0:
-						status("widgets.none")
-					default:
-						for _, row := range m.rows {
-							widgetGroup(app, m, row, pal, sz)
-						}
+	kit.Title(app, func() string { return tr("widgets.dialog") })
+	ui.ScrollView().Style(s.Width(s.Fill), s.MaxHeight(520), s.MinHeight(0)).Children(func() {
+		ui.Column().Style(s.Width(s.Fill), s.Gap(12)).Children(func() {
+			ui.Dynamic(func() {
+				m.rev.Get()
+				pal := app.Palette.Get()
+				rows := modRows(m.rows, modID)
+				switch {
+				case !m.loaded && m.failed:
+					editorui.ErrorRow(app, func() string { return fill(tr("widgets.loadFailed"), "error", m.err) },
+						m.retry, "widgets-retry", 12, 0, 12, 0)
+				case !m.loaded:
+					editorui.PendingRows(app, 3, 6, 0, 6, 0)
+				case len(rows) == 0:
+					status("widgets.none")
+				default:
+					for _, row := range rows {
+						widgetGroup(app, m, row, pal, sz)
 					}
-				})
-				status("widgets.addOnPhone")
+				}
 			})
+			status("widgets.addOnPhone")
 		})
 	})
+	kit.Actions(func() {
+		kit.Button(app, kit.ButtonProps{Key: "widgets-close", Label: func() string { return tr("widgets.close") },
+			OnClick: func() { open.Set(false) }})
+	})
+}
+
+func modRows(rows []widgetRow, modID string) []widgetRow {
+	if modID == "" {
+		return rows
+	}
+	var out []widgetRow
+	for _, row := range rows {
+		if strings.HasPrefix(row.Widget, modID+".") {
+			out = append(out, row)
+		}
+	}
+	return out
 }
 
 // previewSizes are the sizes the row draws, in rove-web's order.

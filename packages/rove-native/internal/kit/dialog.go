@@ -41,11 +41,17 @@ type ConfirmProps struct {
 	Danger              bool
 	OnConfirm           func()
 
+	// Alt is a second way through, between Cancel and the confirm button.
+	Alt   func() string
+	OnAlt func()
+
 	// With Busy set the dialog stays open after OnConfirm: the caller closes it
 	// when the request settles, and Error shows why it did not.
 	Busy     func() bool
 	Error    func() string
 	OnCancel func()
+
+	Extra func() // drawn under the body, e.g. a link
 }
 
 // Confirm draws the dialog while p.Open is set. The confirm button has the
@@ -59,6 +65,9 @@ func Confirm(app *state.App, p ConfirmProps) {
 			s.FontSize(sz.Body), s.Wrap(true), s.LineHeight(theme.BodyLineHeight),
 			s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 		)
+		if p.Extra != nil {
+			p.Extra()
+		}
 		if p.Error != nil {
 			ui.Dynamic(func() {
 				if text := p.Error(); text != "" {
@@ -77,6 +86,16 @@ func Confirm(app *state.App, p ConfirmProps) {
 					p.OnCancel()
 				}
 			}})
+			if p.Alt != nil {
+				ui.Show(func() bool { return p.Alt() != "" }, func() {
+					Button(app, ButtonProps{Key: p.Key + ":alt", Label: p.Alt, Disabled: busy, OnClick: func() {
+						if p.Busy == nil {
+							p.Open.Set(false)
+						}
+						p.OnAlt()
+					}})
+				}, func() {})
+			}
 			tone := Primary
 			if p.Danger {
 				tone = Danger
@@ -88,5 +107,17 @@ func Confirm(app *state.App, p ConfirmProps) {
 				p.OnConfirm()
 			}}).Focus()
 		})
+	})
+}
+
+// DialogHead is rove-web's dialog header: the title and a close button.
+func DialogHead(app *state.App, title func() string, closeKey string, onClose func()) ui.Element {
+	sz := Type(app)
+	return ui.Row().Style(s.Width(s.Fill), s.Gap(12), s.Align(s.Center)).Children(func() {
+		ui.Text(title).Style(
+			s.Grow(1), s.MinWidth(0), s.FontSize(sz.Display), s.FontWeight(s.Semibold), s.Wrap(true),
+			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+		)
+		CloseButton(app, closeKey, onClose)
 	})
 }

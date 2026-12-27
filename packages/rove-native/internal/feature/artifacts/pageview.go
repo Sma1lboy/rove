@@ -2,7 +2,9 @@ package artifacts
 
 import (
 	"encoding/base64"
+	"encoding/json"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -48,6 +50,38 @@ type pageState struct {
 	timer    func()
 	busy     bool
 	seq      int
+
+	readAt   time.Time
+	taskSeen string
+}
+
+// stirred reports that the files beside the page may have changed: the task's
+// changes moved, or its agent is working and the last read has aged, as
+// rove-web rebundles.
+func (st *pageState) stirred() bool {
+	var seen string
+	working := false
+	for _, t := range st.app.Tasks.Peek() {
+		if t.ID != st.taskID {
+			continue
+		}
+		working = t.RowStatus != nil && (t.RowStatus.Kind == "busy" || t.RowStatus.Kind == "running")
+		changes, _ := json.Marshal(t.Changes)
+		seen = string(changes) + strconv.FormatBool(working)
+		break
+	}
+	moved := st.taskSeen != "" && seen != st.taskSeen
+	st.taskSeen = seen
+	if moved {
+		return true
+	}
+	if !working || st.bundle == nil {
+		return false
+	}
+	every := max(pagePollEvery,
+		time.Duration(st.bundle.Bytes/50)*time.Millisecond,
+		time.Duration(st.bundle.Reads)*200*time.Millisecond)
+	return time.Since(st.readAt) >= every
 }
 
 func pageBody(app *state.App, ctx *ui.Context, taskID, path string) {
@@ -188,6 +222,9 @@ func (st *pageState) fetch(force bool) {
 	st.seq++
 	seq := st.seq
 	prevVersion, prevSize := st.version, st.size
+	if st.stirred() {
+		prevVersion = "" // read it all again, without the probe
+	}
 	if st.bundle == nil || force {
 		st.loading = st.bundle == nil
 		st.errTxt = ""
@@ -207,7 +244,12 @@ func (st *pageState) fetch(force bool) {
 		if !force && prevVersion != "" {
 			version, size, err := probeVersion(st.app, taskID, path)
 			if err == nil && version == prevVersion && size == prevSize {
-				done(func() {})
+				done(func() {
+					if st.stale {
+						st.stale = false
+						st.bump()
+					}
+				})
 				return
 			}
 		}
@@ -260,7 +302,7 @@ func (st *pageState) fetch(force bool) {
 		bundle := pagebundle.BundlePage(source, path, reader)
 		done(func() {
 			st.loading = false
-			st.bundle, st.live = bundle, live
+			st.bundle, st.live, st.readAt = bundle, live, time.Now()
 			st.version, st.size = raw.Version, raw.Size
 			st.errTxt, st.stale = "", false
 			st.bump()

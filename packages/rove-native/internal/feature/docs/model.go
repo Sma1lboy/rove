@@ -133,7 +133,6 @@ type docEntry struct {
 	noteEditing   string
 	notePlace     *NotePlace
 	noteSending   bool
-	noteStatus    string
 	noteErr       string
 	noteTarget    string
 	noteRev       *ui.Signal[int]
@@ -169,6 +168,7 @@ type listState struct {
 func (s *listState) bump() { s.rev.Update(func(v int) int { return v + 1 }) }
 
 type Model struct {
+	inFlight map[string]bool
 	app      *state.App
 	ctx      *ui.Context
 	registry *feature.Registry
@@ -239,7 +239,7 @@ type Model struct {
 
 func newModel(app *state.App) *Model {
 	m := &Model{
-		app: app, drafts: textdoc.NewDrafts(app.StateDir), notes: newNoteStore(app.StateDir),
+		app: app, drafts: textdoc.NewDrafts(app.StateDir), notes: newNoteStore(app.StateDir), inFlight: map[string]bool{},
 		lists: map[string]*listState{}, docs: map[string]*docEntry{}, active: map[string]string{},
 		activeTitle: ui.NewSignal(""),
 		newOpen:     ui.NewSignal(false), newName: ui.NewSignal(""), newErr: ui.NewSignal(""), newBusy: ui.NewSignal(false),
@@ -290,6 +290,10 @@ func (m *Model) entryFor(taskID, name string) *docEntry {
 		history: &historyState{changes: map[int]*changeState{}},
 		follows: &followsState{},
 	}
+	if f, ok := m.notes.form(key); ok {
+		e.noteEditing, e.notePlace = f.Editing, f.Place
+		e.noteBody.Set(f.Body)
+	}
 	m.docs[key] = e
 	return e
 }
@@ -308,13 +312,7 @@ func (m *Model) richView(e *docEntry) *editorui.RichView {
 		rv.OnNote = func() { openNoteForm(m.app, m, e) }
 		rv.OnQuote = func() { m.quoteSelection(e) }
 		rv.OnCopied = m.notify
-		rv.Noted = func() []string {
-			var out []string
-			for _, note := range m.notes.get(e.key) {
-				out = append(out, note.Text)
-			}
-			return out
-		}
+		rv.Noted = func() []string { return m.noted(e) }
 		e.rich = rv
 	}
 	return e.rich

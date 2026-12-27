@@ -1,119 +1,107 @@
+// Package continuechat is the page that carries a conversation on: fork into a
+// new worktree, run the brief again, or hand the tab to another engine.
 package continuechat
 
 import (
-	"context"
+	"fmt"
 	"slices"
 	"strings"
 	"sync"
-	"time"
 
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/bridge"
+	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
 	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
-type dialogMode uint8
-
-const (
-	modeFork dialogMode = iota + 1
-	modeRunAgain
-)
-
-type codeOn struct {
-	Machine string `json:"machine"`
-	InPlace bool   `json:"inPlace"`
+// Hooks is what the page shows but does not own: the composer's engine menu and
+// attachments, the new-session plate, and the workspace's tab switch.
+type Hooks struct {
+	Picker      func(*state.App) feature.EnginePicker
+	Files       func(*state.App, feature.ComposerHandle)
+	Attach      func(*state.App, feature.ComposerHandle)
+	Drop        func(*state.App, feature.ComposerHandle, []string)
+	Paste       func(*state.App, feature.ComposerHandle) bool
+	Pending     func(*state.App, feature.ComposerHandle) int
+	DropPending func(*state.App, feature.ComposerHandle)
+	Plate       func(*state.App)
+	SelectTab   func(app *state.App, r *feature.Registry, taskID, tabID string)
 }
 
-type rerunMachine struct {
-	ID string `json:"id"`
+// form is one continuation being written. It is its own draft: leaving the page
+// keeps it, cancelling or starting drops it.
+type form struct {
+	key string
+	c   state.Continue
+
+	prompt, base    *ui.Signal[string]
+	attempts        *ui.Signal[int]
+	files           *ui.Signal[[]feature.Attachment]
+	brief           *ui.Signal[*rerunBrief]
+	busy, uncertain *ui.Signal[bool]
+	loading         *ui.Signal[bool]
+	status          *ui.Signal[string] // handoff brief: "missing" or "failed"
+	err             *ui.Signal[string]
+
+	picker  feature.EnginePicker
+	replace bool
+	source  string // handoff: "engine · session"
+	avoid   string // handoff: the source tab's protocol
+	seq     int
+	nextID  int
 }
 
-type rerunBrief struct {
-	Prompt  string        `json:"prompt"`
-	Repo    string        `json:"repo"`
-	Engine  string        `json:"engine"`
-	Model   string        `json:"model"`
-	Effort  string        `json:"effort"`
-	BaseRef string        `json:"baseRef"`
-	CodeOn  *codeOn       `json:"codeOn"`
-	Machine *rerunMachine `json:"machine"`
+type page struct {
+	app   *state.App
+	reg   *feature.Registry
+	hooks Hooks
+	ctx   *ui.Context
+	key   *ui.Signal[string]
+	forms map[string]*form
 }
 
-type taskGetReply struct {
-	Task rerunBrief `json:"task"`
+var pages sync.Map
+
+func Register(r *feature.Registry, hooks Hooks) {
+	r.AddPage(feature.Page{
+		ID:      state.ContinuePage,
+		Title:   func() string { return i18n.Peek("continuechat.page") },
+		Icon:    "git-fork",
+		View:    func(app *state.App, reg *feature.Registry) { pageFor(app, reg, hooks).view() },
+		Visible: func(app *state.App) bool { return app.Page.Get() == state.ContinuePage },
+	})
 }
 
-type forkReply struct {
-	TaskIDs        []string `json:"taskIds"`
-	GroupID        string   `json:"groupId"`
-	ForkRefused    string   `json:"forkRefused"`
-	PendingStartID string   `json:"pendingStartId"`
-}
-
-type spawnReply struct {
-	TaskIDs        []string `json:"taskIds"`
-	Machine        string   `json:"machine"`
-	PendingStartID string   `json:"pendingStartId"`
-}
-
-type forkDraft struct {
-	prompt, base string
-	engine       string
-	attempts     int
-}
-
-type dialogState struct {
-	open      *ui.Signal[bool]
-	mode      *ui.Signal[dialogMode]
-	taskID    *ui.Signal[string]
-	prompt    *ui.Signal[string]
-	base      *ui.Signal[string]
-	attempts  *ui.Signal[int]
-	engine    *ui.Signal[string]
-	engines   *ui.Signal[[]engineChoice]
-	busy      *ui.Signal[bool]
-	loading   *ui.Signal[bool]
-	err       *ui.Signal[string]
-	brief     *ui.Signal[*rerunBrief]
-	uncertain *ui.Signal[bool]
-
-	drafts map[string]forkDraft
-	ctx    *ui.Context
-
-	request func(context.Context, string, any, any) error
-	post    func(func())
-}
-
-var states sync.Map
-
-func stateFor(app *state.App) *dialogState {
-	if v, ok := states.Load(app); ok {
-		return v.(*dialogState)
+func pageFor(app *state.App, reg *feature.Registry, hooks Hooks) *page {
+	if v, ok := pages.Load(app); ok {
+		return v.(*page)
 	}
-	d := &dialogState{
-		open: ui.NewSignal(false), mode: ui.NewSignal(dialogMode(0)), taskID: ui.NewSignal(""),
-		prompt: ui.NewSignal(""), base: ui.NewSignal(""), attempts: ui.NewSignal(1),
-		engine: ui.NewSignal(""), engines: ui.NewSignalFunc([]engineChoice(nil), slices.Equal[[]engineChoice]),
-		busy: ui.NewSignal(false), loading: ui.NewSignal(false), err: ui.NewSignal(""),
-		brief: ui.NewSignal[*rerunBrief](nil), uncertain: ui.NewSignal(false),
-		drafts: map[string]forkDraft{},
-	}
-	actual, _ := states.LoadOrStore(app, d)
-	d = actual.(*dialogState)
-	if d.request == nil {
-		d.request = app.Client.Request
-	}
-	if d.post == nil {
-		d.post = app.Post
-	}
-	return d
+	p := &page{app: app, reg: reg, hooks: hooks, key: ui.NewSignal(""), forms: map[string]*form{}}
+	pages.Store(app, p)
+	app.Client.OnOpen(func() {
+		app.Post(func() {
+			if f := p.current(); f != nil {
+				f.picker.Refresh()
+				if f.unread() {
+					p.load(f)
+				}
+			}
+		})
+	})
+	return p
 }
 
-func taskByID(app *state.App, id string) (bridge.TaskRow, bool) {
-	for _, t := range app.Tasks.Peek() {
+func (f *form) kind() state.ContinueKind { return f.c.Kind }
+
+func keyOf(c state.Continue) string { return fmt.Sprintf("%d:%s:%s", c.Kind, c.TaskID, c.TabID) }
+
+func (p *page) current() *form { return p.forms[p.key.Peek()] }
+
+func (p *page) task(id string) (bridge.TaskRow, bool) {
+	for _, t := range p.app.Tasks.Get() {
 		if t.ID == id {
 			return t, true
 		}
@@ -121,99 +109,120 @@ func taskByID(app *state.App, id string) (bridge.TaskRow, bool) {
 	return bridge.TaskRow{}, false
 }
 
-func defaultBase(task bridge.TaskRow) string {
-	if strings.TrimSpace(task.Branch) != "" {
-		return task.Branch
-	}
-	if strings.TrimSpace(task.BaseRef) != "" {
-		return task.BaseRef
-	}
-	return "main"
-}
-
-// reopen shows a request still in flight again instead of letting it be sent twice.
-func (d *dialogState) reopen() bool {
-	if d.busy.Peek() {
-		d.open.Set(true)
-		return true
-	}
-	d.keepDraft()
-	return false
-}
-
-// keepDraft holds what was typed, so closing the dialog loses nothing.
-func (d *dialogState) keepDraft() {
-	if d.mode.Peek() == modeFork {
-		d.drafts[d.taskID.Peek()] = forkDraft{d.prompt.Peek(), d.base.Peek(), d.engine.Peek(), d.attempts.Peek()}
-	}
-}
-
-func (d *dialogState) reset(mode dialogMode, taskID string) {
-	d.mode.Set(mode)
-	d.taskID.Set(taskID)
-	d.prompt.Set("")
-	d.base.Set("")
-	d.attempts.Set(1)
-	d.engine.Set("")
-	d.brief.Set(nil)
-	d.loading.Set(mode == modeRunAgain)
-	d.uncertain.Set(false)
-	d.err.Set("")
-	d.open.Set(true)
-}
-
-func OpenFork(app *state.App, taskID string) {
-	task, ok := taskByID(app, taskID)
-	d := stateFor(app)
-	if !ok || d.reopen() {
+// show puts the form for c on the page, keeping what was typed into it before.
+func (p *page) show(c state.Continue) {
+	if c.Kind == 0 {
 		return
 	}
-	d.reset(modeFork, taskID)
-	d.base.Set(defaultBase(task))
-	if kept, ok := d.drafts[taskID]; ok {
-		d.prompt.Set(kept.prompt)
-		d.base.Set(kept.base)
-		d.attempts.Set(kept.attempts)
-		d.engine.Set(kept.engine)
-	}
-	want := ""
-	if task.Engine != nil {
-		want = task.Engine.ID
-	}
-	go d.loadEngines(want)
-}
-
-func OpenRunAgain(app *state.App, taskID string) {
-	_, ok := taskByID(app, taskID)
-	d := stateFor(app)
-	if !ok || d.reopen() {
+	key := keyOf(c)
+	if key == p.key.Peek() && p.forms[key] != nil {
 		return
 	}
-	d.reset(modeRunAgain, taskID)
-	go d.loadBrief(taskID)
+	f := p.forms[key]
+	fresh := f == nil
+	if fresh {
+		f = &form{
+			key: key, c: c,
+			prompt: ui.NewSignal(""), base: ui.NewSignal(""), attempts: ui.NewSignal(1),
+			files: ui.NewSignalFunc([]feature.Attachment(nil), slices.Equal),
+			brief: ui.NewSignal[*rerunBrief](nil), busy: ui.NewSignal(false), uncertain: ui.NewSignal(false),
+			loading: ui.NewSignal(false), status: ui.NewSignal(""), err: ui.NewSignal(""),
+			picker: p.hooks.Picker(p.app),
+		}
+		task, _ := p.task(c.TaskID)
+		machine := machineOf(task)
+		switch c.Kind {
+		case state.ContinueFork:
+			f.base.Set(branchOf(task))
+		case state.ContinueHandoff:
+			// The new tab runs beside the source, so no machine list and not its protocol.
+			machine = ""
+			if task.Engine != nil {
+				f.avoid = task.Engine.ID
+			}
+		}
+		f.picker.Reset(feature.EngineSet{}, f.avoid, machine)
+		p.forms[key] = f
+	}
+	p.key.Set(key)
+	if !fresh {
+		f.picker.Refresh()
+	}
+	if fresh || f.unread() {
+		p.load(f)
+	}
 }
 
-func (d *dialogState) loadBrief(taskID string) {
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-	defer cancel()
-	var reply taskGetReply
-	err := d.request(ctx, "task.get", map[string]any{"taskId": taskID, "rerun": true}, &reply)
-	d.post(func() {
-		if d.taskID.Peek() != taskID || d.mode.Peek() != modeRunAgain {
-			return
-		}
-		d.loading.Set(false)
-		if err != nil {
-			d.err.Set(kit.ErrorText(err))
-			return
-		}
-		brief := reply.Task
-		go d.loadEngines(brief.Engine)
-		if strings.TrimSpace(brief.Prompt) == "" {
-			d.err.Set(i18n.Peek("continuechat.runAgainNoPrompt"))
-			return
-		}
-		d.brief.Set(&brief)
-		d.base.Set(brief.BaseRef)
-	})
+// unread: what the form shows is still missing and nothing is fetching it.
+func (f *form) unread() bool {
+	if f.loading.Peek() {
+		return false
+	}
+	return f.status.Peek() == "failed" || f.kind() == state.ContinueRunAgain && f.brief.Peek() == nil
+}
+
+// handle lends the form to the composer's attachment code.
+func (p *page) handle(f *form) feature.ComposerHandle {
+	tab := "continue:" + f.key
+	return feature.ComposerHandle{
+		TaskID:      func() string { return f.c.TaskID },
+		TabID:       func() string { return tab },
+		Attachments: f.files.Get,
+		AddAttachmentForTab: func(_, _ string, a feature.Attachment) {
+			f.nextID++
+			a.ID = fmt.Sprintf("%s#%d", f.key, f.nextID)
+			f.files.Set(append(slices.Clone(f.files.Peek()), a))
+		},
+		RemoveAttachment: func(id string) {
+			f.files.Set(slices.DeleteFunc(slices.Clone(f.files.Peek()), func(a feature.Attachment) bool { return a.ID == id }))
+		},
+	}
+}
+
+func (f *form) typed() bool {
+	// A handoff's brief is loaded, not typed, so it is not worth keeping a toast for.
+	return f.kind() != state.ContinueHandoff && strings.TrimSpace(f.prompt.Peek()) != "" || len(f.files.Peek()) > 0
+}
+
+// leave is Escape: the draft stays for the next visit.
+func (p *page) leave() {
+	f := p.current()
+	if f != nil && f.busy.Peek() {
+		return
+	}
+	p.app.Page.Set("")
+}
+
+// cancel drops the draft and offers it back once.
+func (p *page) cancel() {
+	f := p.current()
+	if f == nil {
+		p.app.Page.Set("")
+		return
+	}
+	if f.busy.Peek() {
+		return
+	}
+	kept := f.typed() || p.hooks.Pending(p.app, p.handle(f)) > 0
+	p.forget(f)
+	p.app.Page.Set("")
+	if kept {
+		kit.ToastAction(p.ctx, "", i18n.Peek("continuechat.dropped"), i18n.Peek("continuechat.restore"), func() {
+			if p.forms[f.key] == nil {
+				p.forms[f.key] = f
+			}
+			p.key.Set(f.key)
+			p.app.Page.Set(state.ContinuePage)
+		})
+	}
+}
+
+func (p *page) forget(f *form) {
+	if p.forms[f.key] != f {
+		return
+	}
+	delete(p.forms, f.key)
+	if p.key.Peek() == f.key {
+		p.key.Set("")
+	}
 }

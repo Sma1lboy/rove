@@ -278,6 +278,13 @@ func (r *reading) bar() {
 			s.Width(s.Fill), s.Height(10), s.Gap(2), s.Radius(999), s.Overflow(s.Clip),
 			s.Background(func() s.Color { return r.app.Palette.Get().Inset }),
 		).Label(strconv.Itoa(int(percent)) + "%").Children(func() {
+			// A total with no shared row still fills to its percent.
+			if r.shared() == 0 && r.m.Percent != nil {
+				ui.Box().Key("context-seg:used").Style(
+					s.Width(s.Percent(float32(meter.Share(r.m)))), s.MinWidth(2), s.Height(s.Fill), s.NoShrink(true),
+					s.Background(func() s.Color { return r.app.Palette.Get().Accent }),
+				)
+			}
 			for _, row := range r.m.Rows {
 				color := r.colour(row)
 				if color == nil {

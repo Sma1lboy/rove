@@ -1,6 +1,7 @@
 package editorui
 
 import (
+	"regexp"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -25,6 +26,32 @@ func (v *RichView) caretParagraph() (i, start, end int, st richtext.ParagraphSty
 	i = v.paraOf(caret)
 	start, end = v.paraRange(i)
 	return i, start, end, v.paraStyle(i)
+}
+
+func (v *RichView) cellBelow() bool {
+	_, caret := v.RT.Selection()
+	p, start, _, st := v.caretParagraph()
+	if st.Row == richtext.NoRow || p+1 >= v.RT.Text().ParagraphCount() || v.paraStyle(p+1).Row == richtext.NoRow {
+		return false
+	}
+	column := 0
+	for _, r := range v.runes()[start:min(caret, len(v.runes()))] {
+		if r == richtext.CellSeparator {
+			column++
+		}
+	}
+	at, end := v.paraRange(p + 1)
+	for ; at < end; at++ {
+		if v.runes()[at] != richtext.CellSeparator {
+			continue
+		}
+		if column == 0 {
+			break
+		}
+		column--
+	}
+	v.RT.SetSelection(at, at)
+	return true
 }
 
 func isSource(st richtext.ParagraphStyle) bool { return st.CodeBlock && st.CodeInfo == sourceInfo }
@@ -145,6 +172,8 @@ func (v *RichView) Picture(src string) {
 
 // --- links ---
 
+var siteAddress = regexp.MustCompile(`(?i)^(?:www\.|[\w-]+(?:\.[\w-]+)*\.(?:com|org|net|io|dev|ai|app|run|me|co|cn|edu|gov)(?:[/:?#]|$))`)
+
 var linkSchemes = []string{"http://", "https://", "mailto:", "tel:", "/", "./", "../", "#"}
 
 // LinkFrom makes a typed address a link, or "" when it cannot be one.
@@ -165,7 +194,7 @@ func LinkFrom(typed string) string {
 	if at := strings.IndexByte(text, '@'); at > 0 && strings.Contains(text[at:], ".") {
 		return "mailto:" + text
 	}
-	if i := strings.IndexByte(text, '.'); i > 0 {
+	if siteAddress.MatchString(text) {
 		return "https://" + text
 	}
 	return text

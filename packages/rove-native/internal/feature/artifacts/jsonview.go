@@ -274,8 +274,8 @@ func (v *jsonView) renderToolbar() {
 				kit.IconButton(app, kit.IconButtonProps{Key: "json-prev", Icon: "chevron-up", IconSize: 14, Label: func() string { return tr("dataView.previous") }, OnClick: func() { v.step(-1) }})
 				kit.IconButton(app, kit.IconButtonProps{Key: "json-next", Icon: "chevron-down", IconSize: 14, Label: func() string { return tr("dataView.next") }, OnClick: func() { v.step(1) }})
 			}, func() {})
-			kit.IconButton(app, kit.IconButtonProps{Key: "json-open-all", Icon: "expand", IconSize: 14, Label: func() string { return tr("dataView.openAll") }, OnClick: func() { v.setAll(true) }})
-			kit.IconButton(app, kit.IconButtonProps{Key: "json-close-all", Icon: "collapse", IconSize: 14, Label: func() string { return tr("dataView.closeAll") }, OnClick: func() { v.setAll(false) }})
+			kit.IconButton(app, kit.IconButtonProps{Key: "json-open-all", Icon: "unfold", IconSize: 14, Label: func() string { return tr("dataView.openAll") }, OnClick: func() { v.setAll(true) }})
+			kit.IconButton(app, kit.IconButtonProps{Key: "json-close-all", Icon: "fold", IconSize: 14, Label: func() string { return tr("dataView.closeAll") }, OnClick: func() { v.setAll(false) }})
 		})
 	})
 }

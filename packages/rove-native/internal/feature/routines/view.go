@@ -37,6 +37,7 @@ func View(app *state.App, _ *feature.Registry) {
 		}
 		m.StartPoll()
 	}
+	ui.AfterFrame(func() { m.focusAsked() })
 	ui.Dynamic(func() {
 		_ = app.Palette.Get()
 		ui.Column().Style(
@@ -84,6 +85,11 @@ func pageShortcuts(m *Model) {
 	blocked := func() bool {
 		return m.ComposerOpen.Peek() || m.DeleteOpen.Peek() || m.EnginePickOpen.Peek()
 	}
+	ui.Shortcut(0, ui.KeyQ, func() {
+		if !blocked() && !m.app.PaletteOpen.Peek() && !m.app.HelpOpen.Peek() {
+			m.app.Page.Set("")
+		}
+	})
 	ui.Shortcut(0, ui.KeyJ, func() {
 		if blocked() {
 			return
@@ -229,4 +235,17 @@ func routinesHeader(app *state.App, m *Model) {
 		})
 		kit.Button(app, kit.ButtonProps{Key: "routines-new", Icon: "add", Height: 32, Label: func() string { return i18n.T("routines.newRoutine") }, Tone: kit.Primary, OnClick: m.OpenCreate})
 	})
+}
+
+// focusAsked selects the routine another page asked for, once the list is read.
+func (m *Model) focusAsked() {
+	id := m.app.PageArg.Peek()
+	if id == "" || m.app.Page.Peek() != "routines" || !m.Loaded.Peek() {
+		return
+	}
+	if _, ok := m.routineByID(id); ok {
+		m.SetFilter(0)
+		m.Select(id)
+	}
+	m.app.PageArg.Set("")
 }

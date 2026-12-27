@@ -255,9 +255,15 @@ func reviewMessage(path string, notes []artifactNote) string {
 	return strings.Join(lines, "\n")
 }
 
-func pickTabID(app *state.App, taskID string) string {
+// pickTabID is the agent tab being looked at, else the task's first.
+func pickTabID(app *state.App, taskID, current string) string {
 	if app == nil {
 		return ""
+	}
+	for _, t := range app.Tabs.Peek()[taskID] {
+		if t.ID == current && t.Kind == "engine" {
+			return t.ID
+		}
 	}
 	for _, t := range app.Tabs.Peek()[taskID] {
 		if t.Kind == "engine" {

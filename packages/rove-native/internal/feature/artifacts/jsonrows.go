@@ -18,29 +18,29 @@ var oneLine = strings.NewReplacer("\r\n", " ↵ ", "\n", " ↵ ", "\r", " ↵ ")
 func (v *jsonView) renderTree(tree *jsonTree) {
 	app := v.app
 	sz := kit.Type(app)
-	list := ui.List(func() []jsonRow {
-		v.rev.Get()
-		nodes, depths := v.rows()
-		out := make([]jsonRow, len(nodes))
-		for i := range nodes {
-			out[i] = jsonRow{node: nodes[i], depth: depths[i]}
-		}
-		return out
-	}, func(r jsonRow) int { return r.node }, func(row jsonRow, _ ui.ListRow) {
-		v.renderRow(sz, tree, row)
-	}).RowHeight(jsonRowHeight).Overscan(8).
-		Label(func() string { return tr("dataView.tree") })
-	list.TrackScroll(keepScroll(v.key))
-	v.list = list
 	ui.Column().Style(
 		s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.BorderWidth(1, 0, 0, 0),
 		s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
 	).Focusable().Ref(&v.box).
 		OnKey(v.onKey).
 		Children(func() {
+			list := ui.List(func() []jsonRow {
+				v.rev.Get()
+				nodes, depths := v.rows()
+				out := make([]jsonRow, len(nodes))
+				for i := range nodes {
+					out[i] = jsonRow{node: nodes[i], depth: depths[i]}
+				}
+				return out
+			}, func(r jsonRow) int { return r.node }, func(row jsonRow, _ ui.ListRow) {
+				v.renderRow(sz, tree, row)
+			}).RowHeight(jsonRowHeight).Overscan(8).
+				Label(func() string { return tr("dataView.tree") })
+			list.TrackScroll(keepScroll(v.key))
+			v.list = list
 			list.Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill))
+			list.OnKey(v.onKey)
 		})
-	list.OnKey(v.onKey)
 }
 
 func (v *jsonView) renderRow(sz theme.TypeScale, tree *jsonTree, row jsonRow) {

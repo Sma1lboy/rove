@@ -68,7 +68,7 @@ func exampleBoard(app *state.App, m *Model, feature, name string) ui.Element {
 	if picked >= 0 && picked < len(cards) {
 		hint = cards[picked].Next
 	}
-	return ui.Column().Style(panelStyle(app)).Children(func() {
+	return ui.Column().Style(panelAttr(app, 12), s.Width(s.Fill), s.Gap(10)).Children(func() {
 		ui.Row().Style(s.Width(s.Fill), s.Gap(12), s.Align(s.Center), s.Justify(s.SpaceBetween)).Children(func() {
 			ui.Text(name).Style(
 				s.FontSize(sz.Meta), s.SingleLine(true), s.Grow(1), s.MinWidth(0),

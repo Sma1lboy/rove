@@ -92,6 +92,8 @@ type Task struct {
 	InboxBot         bool                 `json:"inboxBot"`
 	Routine          bool                 `json:"routine"`
 	Archived         bool                 `json:"archived"`
+	WorktreeRemoved  bool                 `json:"worktreeRemoved"`
+	NoWorktree       bool                 `json:"noWorktree"`
 	NoProject        bool                 `json:"noProject"`
 	Activity         *bridge.Activity     `json:"activity"`
 	RowStatus        *Status              `json:"rowStatus"`
@@ -105,19 +107,19 @@ type Task struct {
 	HasPrompt        bool                 `json:"hasPrompt"`
 	PrChipStale      bool                 `json:"prChipStale"`
 	Deleting         bool                 `json:"deleting"`
+	WorkspaceOn      string               `json:"workspaceOn"`
+	OwnsBranch       *bool                `json:"ownsBranch"`
+	Muted            bool                 `json:"muted"`
 	ParentTaskID     string               `json:"parentTaskId"`
 	DispatcherTaskID string               `json:"dispatcherTaskId"`
 	Machine          *Machine             `json:"machine"`
 	BaseRef          string               `json:"baseRef"`
 	SharesWorkspace  string               `json:"sharesWorkspaceOf"`
 	Workspace        string               `json:"workspace"`
-	WorkspaceOn      string               `json:"workspaceOn"`
-	NoWorktree       bool                 `json:"noWorktree"`
 	AutoFixCi        *AutoFixCi           `json:"autoFixCi"`
 	GroupID          string               `json:"groupId"`
 	GroupTitle       string               `json:"groupTitle"`
 	Kept             bool                 `json:"kept"`
-	OwnsBranch       *bool                `json:"ownsBranch"`
 	PrChip           string               `json:"prChip"`
 	PR               *TaskPR              `json:"pr"`
 	SessionPRs       []TaskPR             `json:"sessionPrs"`
@@ -149,7 +151,8 @@ func (t Task) Row() bridge.TaskRow {
 		eng = &bridge.Engine{ID: t.Engine.ID, Name: t.Engine.Name, Protocol: t.Engine.Protocol}
 	}
 	row := bridge.TaskRow{
-		ID: t.ID, Title: t.Title, Label: t.Label, Branch: t.Branch, Repo: t.Repo, RepoID: t.RepoID, Workspace: t.Workspace,
+		WorktreeRemoved: t.WorktreeRemoved,
+		ID:              t.ID, Title: t.Title, Label: t.Label, Branch: t.Branch, Repo: t.Repo, RepoID: t.RepoID, Workspace: t.Workspace,
 		Kind: t.Kind, Status: t.Status, Group: t.Group, Rank: t.Rank, Order: t.Order,
 		Pinned: t.Pinned, InboxBot: t.InboxBot, Routine: t.Routine, Archived: t.Archived,
 		NoProject: t.NoProject, Activity: t.Activity, RowStatus: rs, Engine: eng,
@@ -278,10 +281,9 @@ type Payload struct {
 	Attention     []Attention `json:"attention"`
 	Gates         []Gate      `json:"gates"`
 	Archived      []Task      `json:"archived"`
+	ArchivedKey   string      `json:"archivedKey"`
 	InboxChannels []Channel   `json:"inboxChannels"`
 }
-
-func isRoutineState(s string) bool { return s == "routine_failed" }
 
 func AvailableAttention(p Payload, tabs map[string][]Tab) []Attention {
 	live := make(map[string]bool, len(p.Tasks))
@@ -292,7 +294,7 @@ func AvailableAttention(p Payload, tabs map[string][]Tab) []Attention {
 	}
 	out := make([]Attention, 0, len(p.Attention))
 	for _, row := range p.Attention {
-		if row.GateID != "" || row.State == "decision_needed" || isRoutineState(row.State) {
+		if row.GateID != "" || row.State == "decision_needed" || IsRoutineState(row.State) {
 			out = append(out, row)
 			continue
 		}

@@ -90,9 +90,12 @@ func orDefault(v string) string {
 func (sc *composerState) pickRows(c engineChoiceState) []pickRow {
 	name, models, efforts := sc.pickedEngine(c)
 	info := sc.modelSig.Peek()
-	var rows []pickRow
-	switch c.View {
-	case "engine":
+	spec := choiceSpec{
+		choice: c, name: name, models: models, efforts: efforts,
+		model: info.AcceptsModel || c.Engine != info.Engine, engine: len(sc.engines) > 0,
+		search: sc.modelSearch.Get, edit: sc.editChoice, show: sc.show,
+	}
+	if c.View == "engine" {
 		for _, e := range sc.engines {
 			id := e.ID
 			if e.Ready != nil && !*e.Ready && id != info.Engine {
@@ -101,7 +104,7 @@ func (sc *composerState) pickRows(c engineChoiceState) []pickRow {
 			if id != info.Engine && sc.tab() != firstTab {
 				continue
 			}
-			rows = append(rows, pickRow{Key: "composer-engine-option:" + id, Label: e.Name, Selected: id == c.Engine, Run: func() {
+			spec.engines = append(spec.engines, pickRow{Key: "composer-engine-option:" + id, Label: e.Name, Selected: id == c.Engine, Run: func() {
 				sc.editChoice(func(c *engineChoiceState) {
 					if c.Engine != id {
 						c.Engine, c.Model, c.Effort = id, "", ""
@@ -114,16 +117,40 @@ func (sc *composerState) pickRows(c engineChoiceState) []pickRow {
 				sc.show("")
 			}})
 		}
+	}
+	return choiceRows(spec)
+}
+
+// choiceSpec is what the engine, model and effort menu lists; engines are the
+// caller's own rows for the engine view.
+type choiceSpec struct {
+	choice        engineChoiceState
+	name          string
+	models        []modelOption
+	efforts       []string
+	engine, model bool
+	engines       []pickRow
+	search        func() string
+	edit          func(func(*engineChoiceState))
+	show          func(view string)
+}
+
+func choiceRows(v choiceSpec) []pickRow {
+	c := v.choice
+	var rows []pickRow
+	switch c.View {
+	case "engine":
+		return v.engines
 	case "model":
-		query := strings.TrimSpace(sc.modelSearch.Get())
+		query := strings.TrimSpace(v.search())
 		exact := false
 		set := func(id string) func() {
 			return func() {
-				sc.editChoice(func(c *engineChoiceState) { c.Model, c.Asking, c.Error = id, false, "" })
-				sc.show("")
+				v.edit(func(c *engineChoiceState) { c.Model, c.Asking, c.Error = id, false, "" })
+				v.show("")
 			}
 		}
-		for _, m := range modelOptions(sessionModelInfo{Engine: c.Engine, Model: c.Model, Models: models}) {
+		for _, m := range modelOptions(sessionModelInfo{Engine: c.Engine, Model: c.Model, Models: v.models}) {
 			exact = exact || m.ID == query
 			if query == "" || fuzzyMatch(query, m.Label+" "+m.ID) {
 				rows = append(rows, pickRow{Key: "composer-model-option:" + m.ID, Label: m.Label, Selected: m.ID == c.Model, Run: set(m.ID)})
@@ -134,23 +161,23 @@ func (sc *composerState) pickRows(c engineChoiceState) []pickRow {
 			rows = append(rows, pickRow{Key: "composer-model-typed", Label: label, Run: set(query)})
 		}
 	case "effort":
-		for _, level := range effortOptions(sessionModelInfo{EffortLevels: efforts}) {
+		for _, level := range effortOptions(sessionModelInfo{EffortLevels: v.efforts}) {
 			rows = append(rows, pickRow{Key: "composer-effort-option:" + level, Label: orDefault(level), Selected: level == c.Effort, Run: func() {
-				sc.editChoice(func(c *engineChoiceState) { c.Effort, c.Asking, c.Error = level, false, "" })
-				sc.show("")
+				v.edit(func(c *engineChoiceState) { c.Effort, c.Asking, c.Error = level, false, "" })
+				v.show("")
 			}})
 		}
 	default:
 		open := func(view, key, value string) {
-			rows = append(rows, pickRow{Key: "composer-pick-" + view, Label: i18n.T(key) + " · " + value + "  ›", Run: func() { sc.show(view) }})
+			rows = append(rows, pickRow{Key: "composer-pick-" + view, Label: i18n.T(key) + " · " + value + "  ›", Run: func() { v.show(view) }})
 		}
-		if len(sc.engines) > 0 {
-			open("engine", "composer.engine", name)
+		if v.engine {
+			open("engine", "composer.engine", v.name)
 		}
-		if info.AcceptsModel || c.Engine != info.Engine {
-			open("model", "composer.model", orDefault(formatModelLabel(c.Engine, c.Model, models)))
+		if v.model {
+			open("model", "composer.model", orDefault(formatModelLabel(c.Engine, c.Model, v.models)))
 		}
-		if len(efforts) > 0 {
+		if len(v.efforts) > 0 {
 			open("effort", "composer.effort", orDefault(c.Effort))
 		}
 	}
@@ -173,6 +200,16 @@ var engineFailures = map[string]string{
 	"CANNOT_RESUME":    "composer.failResume",
 	"RESTART_FAILED":   "composer.failRestart",
 	"TASK_BUSY":        "composer.failBusy",
+}
+
+// engineRunning is false only when the session's tab says its engine is not.
+func (sc *composerState) engineRunning() bool {
+	for _, t := range sc.app.Tabs.Peek()[sc.taskID] {
+		if t.ID == sc.tab() {
+			return (t.Alive == nil || *t.Alive) && (t.EngineAlive == nil || *t.EngineAlive)
+		}
+	}
+	return true
 }
 
 // apply sends the choice: when is "after-turn", "now", or "next-start" for another engine.
@@ -315,12 +352,15 @@ func engineFoot(app *state.App, sc *composerState) {
 			return
 		}
 		other := c.Engine != sc.modelSig.Peek().Engine
-		working := sc.working()
+		alive := sc.engineRunning()
+		working := sc.working() && alive
 		name := sc.engineName(c.Engine)
 		note := i18n.T("composer.restartNote")
 		switch {
 		case other:
-			note = strings.ReplaceAll(i18n.T("composer.nextStartNote"), "{engine}", name)
+			note = strings.ReplaceAll(i18n.T("composer.elsewhereNote"), "{engine}", name)
+		case !alive:
+			note = i18n.T("composer.startNote")
 		case c.Asking:
 			note = i18n.T("composer.nowAsk")
 		case working:
@@ -351,7 +391,15 @@ func engineFoot(app *state.App, sc *composerState) {
 		ui.Row().Style(s.Width(s.Fill), s.Padding(8), s.Gap(8), s.Justify(s.End), s.Wrap(true)).Children(func() {
 			switch {
 			case other:
-				button("composer-engine-next", strings.ReplaceAll(i18n.T("composer.nextStart"), "{engine}", name), true, func() { sc.apply("next-start") })
+				// Only the first tab's engine follows the session's own setting.
+				if sc.tab() == "tab-1" {
+					button("composer-engine-next", strings.ReplaceAll(i18n.T("composer.nextStart"), "{engine}", name), false, func() { sc.apply("next-start") })
+				}
+				button("composer-engine-elsewhere", strings.ReplaceAll(i18n.T("composer.elsewhere"), "{engine}", name), true, func() {
+					task, tab := sc.taskID, sc.tab()
+					sc.closeChoice()
+					sc.app.OpenHandoff(task, tab)
+				})
 			case c.Asking && working:
 				button("composer-engine-cancel", i18n.T("composer.cancel"), false, func() {
 					sc.editChoice(func(c *engineChoiceState) { c.Asking = false })
@@ -363,7 +411,11 @@ func engineFoot(app *state.App, sc *composerState) {
 				})
 				button("composer-engine-after", i18n.T("composer.afterTurn"), true, func() { sc.apply("after-turn") })
 			default:
-				button("composer-engine-apply", i18n.T("composer.apply"), true, func() { sc.apply("after-turn") })
+				label := "composer.apply"
+				if !alive {
+					label = "composer.startApply"
+				}
+				button("composer-engine-apply", i18n.T(label), true, func() { sc.apply("after-turn") })
 			}
 		})
 	})

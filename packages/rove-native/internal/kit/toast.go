@@ -1,6 +1,7 @@
 package kit
 
 import (
+	"strings"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -22,10 +23,11 @@ func Toast(ctx *ui.Context, kind, msg string, timeout ...time.Duration) {
 // ToastError is Toast for a failed request.
 func ToastError(ctx *ui.Context, err error) { Toast(ctx, "error", ErrorText(err)) }
 
-// ToastAction is Toast with a button, shown twice as long.
-func ToastAction(ctx *ui.Context, kind, msg, label string, run func()) {
+// ToastAction is Toast with a button, shown twice as long. about tells apart
+// toasts whose text is the same but whose button acts on something else.
+func ToastAction(ctx *ui.Context, kind, msg, label string, run func(), about ...string) {
 	if ctx == nil || msg == "" {
 		return
 	}
-	ctx.AddToast(ui.Toast{ID: kind + "\x00" + msg, Type: kind, Title: msg, Action: label, OnAction: run, Timeout: 8 * time.Second})
+	ctx.AddToast(ui.Toast{ID: kind + "\x00" + msg + "\x00" + strings.Join(about, "\x00"), Type: kind, Title: msg, Action: label, OnAction: run, Timeout: 8 * time.Second})
 }

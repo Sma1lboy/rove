@@ -3,7 +3,6 @@ package shell
 import (
 	"fmt"
 	"math"
-	"sync"
 	"time"
 
 	s "github.com/egoist/mygo/style"
@@ -13,6 +12,7 @@ import (
 	"rove-native/internal/desktop"
 	"rove-native/internal/feature"
 	"rove-native/internal/feature/bots"
+	"rove-native/internal/feature/inbox"
 	"rove-native/internal/feature/promptdialog"
 	wksp "rove-native/internal/feature/workspace"
 	"rove-native/internal/i18n"
@@ -25,52 +25,10 @@ import (
 	"rove-native/internal/theme"
 )
 
-var (
-	zoomMu    sync.Mutex
-	zoomState = map[*state.App]struct {
-		ctx   *ui.Context
-		value float32
-	}{}
-)
-
-func Zoom(app *state.App, step int) {
-	zoomMu.Lock()
-	cur, ok := zoomState[app]
-	if !ok || cur.ctx == nil {
-		zoomMu.Unlock()
-		return
-	}
-	z := cur.value
-	if z == 0 {
-		z = 1
-	}
-	switch step {
-	case 0:
-		z = 1
-	case 1:
-		z = min(z*1.1, 2.5)
-	default:
-		z = max(z/1.1, 0.5)
-	}
-	cur.value = z
-	zoomState[app] = cur
-	ctx := cur.ctx
-	zoomMu.Unlock()
-	app.Post(func() { ctx.SetZoom(z) })
-}
-
 func View(app *state.App, reg *feature.Registry) func() {
 	return func() {
 		c := ui.Current()
 		app.Attach(c)
-		zoomMu.Lock()
-		cur, ok := zoomState[app]
-		if !ok {
-			cur.value = 1
-		}
-		cur.ctx = c
-		zoomState[app] = cur
-		zoomMu.Unlock()
 		watchTheme(app, c)
 		keyStore := keys.Init(app)
 		keyStore.Attach(c)
@@ -105,6 +63,7 @@ func View(app *state.App, reg *feature.Registry) func() {
 			})
 			statusBar(app, c)
 			commandPalette(app, reg)
+			inbox.Overlay(app, reg)
 			landflow.Dialogs(app)
 			archiveflow.Dialogs(app)
 			helpOverlay(app, reg, keyStore)
@@ -365,7 +324,7 @@ func panelButtonsFor(app *state.App, reg *feature.Registry, panels []feature.Pan
 					bots.OpenNewConversation(app, id)
 				}
 			}})
-			kit.IconButton(app, kit.IconButtonProps{Key: "panel:bot", Icon: "mood-smile", Label: func() string { return i18n.T("bots.group") }, OnClick: func() {
+			kit.IconButton(app, kit.IconButtonProps{Key: "panel:bot", Icon: "mood-smile", Label: func() string { return i18n.T("bots.group") }, Active: func() bool { return app.RightPanel.Get() == "bot" }, OnClick: func() {
 				if id := app.Selected.Peek(); id != "" {
 					bots.OpenBot(app, id)
 				}
@@ -416,7 +375,7 @@ func panelButtonsFor(app *state.App, reg *feature.Registry, panels []feature.Pan
 			}
 		}
 		for _, panel := range panels {
-			if panel.ID == "session-info" || seen[panel.ID] {
+			if panel.ID == "session-info" || panel.ID == "chat" || panel.ID == "bot" || seen[panel.ID] {
 				continue
 			}
 			if bot && (panel.ID == "changes" || panel.ID == "context") {

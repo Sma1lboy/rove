@@ -5,10 +5,12 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/editorui"
+	"rove-native/internal/feature"
 	"rove-native/internal/state"
 )
 
 type viewer struct {
+	reg    *feature.Registry
 	app    *state.App
 	taskID string
 	path   string
@@ -33,6 +35,6 @@ func (v viewer) render() {
 		default:
 			editorui.PlaceholderLine(app, func() string { return tr("artifact.notPreviewable") })
 		}
-		notesBar(app, ctx, v.taskID, v.path)
+		notesBar(app, v.reg, ctx, v.taskID, v.path)
 	})
 }

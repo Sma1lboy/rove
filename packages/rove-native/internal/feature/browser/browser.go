@@ -2,6 +2,7 @@ package browser
 
 import (
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/egoist/mygo"
@@ -57,5 +58,25 @@ func Register(r *feature.Registry) {
 			}
 		},
 	})
+	r.SetURLOpener(openURL)
 	startReceiver()
+}
+
+// openURL shows url in the task's browser panel, on the tab already there if
+// there is one. It refuses what the address bar refuses.
+func openURL(app *state.App, taskID, raw string) bool {
+	url, problem := normalizeURL(raw)
+	if taskID == "" || url == "" || problem != "" {
+		return false
+	}
+	m := managerFor(app)
+	sess := m.sessionFor(taskID)
+	at := slices.IndexFunc(sess.list(), func(t *tabState) bool { return t.cur().URL == url })
+	if at >= 0 {
+		sess.active.Set(sess.list()[at].id)
+	} else if _, err := m.newTab(sess, url, ownerHuman, true); err != nil {
+		return false
+	}
+	app.RightPanel.Set("browser")
+	return true
 }
