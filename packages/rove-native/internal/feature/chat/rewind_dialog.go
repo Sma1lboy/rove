@@ -156,7 +156,10 @@ func rewindFilePlan(app *state.App, st *rewindState, files rewindFiles) {
 		if len(list) == 0 {
 			return
 		}
-		rewindNote(app, fmt.Sprintf(i18n.T("chat.rewind."+title), len(list)), tone)
+		// The checkbox above the hand-edited files already names them.
+		if title != "" {
+			rewindNote(app, fmt.Sprintf(i18n.T("chat.rewind."+title), len(list)), tone)
+		}
 		for _, f := range list {
 			line := f.Path
 			if f.Change == "added" {
@@ -212,7 +215,7 @@ func rewindFilePlan(app *state.App, st *rewindState, files rewindFiles) {
 			)
 		})
 		rewindNote(app, i18n.T("chat.rewind.handKept"), "subtle")
-		section("hand", "hand", "ink")
+		section("hand", "", "")
 	}
 	section("missing", "missing", "muted")
 	if kept := append(append(groups["other"], groups["upstream"]...), groups["ignored"]...); len(kept) > 0 {
