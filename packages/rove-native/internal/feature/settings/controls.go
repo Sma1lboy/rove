@@ -38,7 +38,7 @@ func settingRow(app *state.App, id string, label func() string, hint func() stri
 func settingRowBelow(app *state.App, id string, label func() string, hint func() string, below func(), control func()) ui.Element {
 	sz := kit.Type(app)
 	row := ui.Row().Style(
-		s.Width(s.Fill), s.MinHeight(48), s.Padding(12, 16), s.Gap(16),
+		s.Width(s.Fill), s.MinHeight(48), s.Padding(12, 16), s.GapX(24), s.GapY(8), s.Wrap(true),
 		s.Align(s.Center), s.Justify(s.SpaceBetween),
 		s.Background(func() s.Color {
 			if m := modelOf(app); m != nil && m.highlight.Get() == id {
@@ -47,7 +47,7 @@ func settingRowBelow(app *state.App, id string, label func() string, hint func()
 			return s.Transparent
 		}),
 	).Key("setting:" + id).Children(func() {
-		ui.Column().Style(s.Grow(1), s.MinWidth(140), s.Gap(4)).Children(func() {
+		ui.Column().Style(s.Grow(1), s.Basis(0), s.MinWidth(192), s.Gap(4)).Children(func() {
 			ui.Text(label).Style(
 				s.FontSize(sz.Body), s.FontWeight(s.Medium), s.LineHeight(theme.BodyLineHeight),
 				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
@@ -65,7 +65,7 @@ func settingRowBelow(app *state.App, id string, label func() string, hint func()
 			}
 		})
 		if control != nil {
-			ui.Row().Style(s.Align(s.Center), s.Gap(6), s.Shrink(0), s.Justify(s.End)).Children(control)
+			ui.Row().Style(s.Align(s.Center), s.Gap(8), s.Shrink(0), s.MaxWidth(s.Percent(100)), s.Justify(s.End)).Children(control)
 		}
 	})
 	registerRowRef(app, id, &row)

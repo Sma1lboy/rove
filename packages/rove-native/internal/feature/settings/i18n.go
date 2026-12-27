@@ -111,7 +111,7 @@ var en = map[string]string{
 	"settings.section.appearance":    "Appearance",
 	"settings.section.browser":       "Browser",
 	"settings.section.notifications": "Notifications",
-	"settings.section.keys":          "Shortcuts",
+	"settings.section.keys":          "Keybindings",
 	"settings.section.engines":       "Engines",
 	"settings.section.voice":         "Voice",
 	"settings.section.connectors":    "Connectors",

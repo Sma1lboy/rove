@@ -37,8 +37,27 @@ func activePage(app *state.App, reg *feature.Registry) string {
 	return reg.DefaultPage()
 }
 
+var underPage = map[*state.App]string{}
+
+func shownPage(app *state.App, reg *feature.Registry) string {
+	id := activePage(app, reg)
+	if floating(app, reg, id) {
+		if under := underPage[app]; under != "" {
+			return under
+		}
+		return reg.DefaultPage()
+	}
+	underPage[app] = id
+	return id
+}
+
+func floating(app *state.App, reg *feature.Registry, id string) bool {
+	p, ok := reg.Page(id)
+	return ok && p.Floating != nil && p.Floating(app)
+}
+
 func chatPageActive(app *state.App, reg *feature.Registry) bool {
-	return activePage(app, reg) == reg.DefaultPage()
+	return shownPage(app, reg) == reg.DefaultPage()
 }
 
 func workspace(app *state.App, reg *feature.Registry, panelWidth *ui.Signal[float32], bar *ui.Signal[ui.TitleBar]) {
@@ -46,7 +65,7 @@ func workspace(app *state.App, reg *feature.Registry, panelWidth *ui.Signal[floa
 	expanded := app.PanelExpanded
 	panelShown := func() bool {
 		_, ok := reg.Panel(app.RightPanel.Get())
-		return ok && chatPageActive(app, reg)
+		return ok && chatPageActive(app, reg) && !(app.RightPanel.Get() == "browser" && floating(app, reg, activePage(app, reg)))
 	}
 	ui.Watch(func() bool { return app.RightPanel.Get() == "" }, func(closed, _ bool) {
 		if closed {
@@ -127,7 +146,7 @@ func mainPane(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar]
 		).Children(func() {
 			for _, page := range reg.Pages() {
 				p := page
-				ui.Show(func() bool { return activePage(app, reg) == p.ID && p.VisibleFor(app) }, func() {
+				ui.Show(func() bool { return (shownPage(app, reg) == p.ID || activePage(app, reg) == p.ID) && p.VisibleFor(app) }, func() {
 					p.View(app, reg)
 				}, func() {})
 			}
