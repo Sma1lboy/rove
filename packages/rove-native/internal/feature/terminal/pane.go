@@ -11,6 +11,7 @@ import (
 	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
 
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -682,7 +683,7 @@ func (p *pane) finishAttach(d *dock, epoch int, res attachReply, err error, appl
 	}
 	if err != nil {
 		d.attachFailed()
-		switch apiCode(err) {
+		switch kit.ErrorCode(err) {
 		case "NOT_CONNECTED":
 			return
 		case "TAB_NOT_LIVE":
@@ -690,7 +691,7 @@ func (p *pane) finishAttach(d *dock, epoch int, res attachReply, err error, appl
 			p.showNotLiveByID()
 		default:
 			p.Phase.Set(PhaseError)
-			p.Notice.Set(Notice{Kind: NoticeAttachFailed, Message: errorText(err), Retry: true, Error: true})
+			p.Notice.Set(Notice{Kind: NoticeAttachFailed, Message: kit.ErrorText(err), Retry: true, Error: true})
 		}
 		return
 	}
@@ -788,7 +789,7 @@ func (p *pane) closeExitedLeaf() {
 				if p.closed {
 					return
 				}
-				p.Notice.Set(Notice{Kind: NoticeCloseFailed, Message: errorText(err), Error: true})
+				p.Notice.Set(Notice{Kind: NoticeCloseFailed, Message: kit.ErrorText(err), Error: true})
 			})
 		}
 	}()
@@ -852,7 +853,7 @@ func (p *pane) Reopen() {
 				return
 			}
 			if err != nil {
-				p.Notice.Set(Notice{Kind: NoticeReopenFailed, Message: errorText(err), Error: true})
+				p.Notice.Set(Notice{Kind: NoticeReopenFailed, Message: kit.ErrorText(err), Error: true})
 				return
 			}
 			p.exited = false

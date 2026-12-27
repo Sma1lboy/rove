@@ -6,6 +6,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -46,7 +47,7 @@ func copyToClipboard(ctx *ui.Context, text string) {
 }
 
 func valueStrip(app *state.App, ctx *ui.Context, label func() string, body func() string, copyPath bool, onClose func()) ui.Element {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	return ui.Column().Style(
 		s.Width(s.Fill), s.NoShrink(true), s.MaxHeight(s.Percent(40)),
 		s.BorderWidth(1, 0, 0, 0),
@@ -63,7 +64,7 @@ func valueStrip(app *state.App, ctx *ui.Context, label func() string, body func(
 					OnClick(func() { copyToClipboard(ctx, label()) }).
 					Style(linkButtonStyle(app, sz)...)
 			}
-			iconButton(app, "close", "dataView.close", "value-strip-close", onClose)
+			kit.IconButton(app, kit.IconButtonProps{Key: "value-strip-close", Icon: "close", IconSize: 14, Label: func() string { return tr("dataView.close") }, OnClick: onClose})
 		})
 		ui.ScrollView().Style(s.Width(s.Fill), s.MinHeight(0)).Children(func() {
 			ui.Text(func() string {

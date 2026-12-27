@@ -14,6 +14,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/icons"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -324,7 +325,7 @@ func (st *notesBarState) send() {
 
 func (st *notesBarState) render() {
 	app := st.app
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	ui.Column().Style(
 		s.Width(s.Fill), s.NoShrink(true), s.MaxHeight(s.Percent(50)),
 		s.BorderWidth(1, 0, 0, 0),

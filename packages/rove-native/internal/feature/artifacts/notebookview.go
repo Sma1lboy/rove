@@ -13,6 +13,7 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/markdown"
 
+	"rove-native/internal/kit"
 	"rove-native/internal/pagebundle"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
@@ -74,13 +75,13 @@ func (v *notebookView) bump() { v.rev.Update(func(n int) int { return n + 1 }) }
 func (v *notebookView) markdownOptions() *markdown.Options {
 	pals := v.app.Palettes.Peek()
 	md := theme.MarkdownTheme(pals.Light, pals.Dark)
-	md.FontSize = typeScale(v.app).Body()
+	md.FontSize = kit.Type(v.app).Body()
 	return &markdown.Options{Theme: md}
 }
 
 func (v *notebookView) render() {
 	app := v.app
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.MinWidth(0)).Children(func() {
 		ui.Show(func() bool { v.rev.Get(); return v.loader.loading && v.loader.parts == nil }, func() {
 			ui.Show(func() bool {
@@ -105,7 +106,7 @@ func (v *notebookView) render() {
 
 func (v *notebookView) renderBody() {
 	app := v.app
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	ui.Show(func() bool { v.rev.Get(); return v.loader.stale }, func() {
 		noteLine(app, func() string { return tr("artifact.stale") })
 	}, func() {})

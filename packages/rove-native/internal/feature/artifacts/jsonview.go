@@ -8,6 +8,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/icons"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -214,7 +215,7 @@ func (v *jsonView) probeReading() string {
 
 func (v *jsonView) render() {
 	app := v.app
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	ui.Column().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.MinWidth(0)).Children(func() {
 		ui.Row().Style(s.Width(s.Fill), s.Height(38), s.Padding(0, 12), s.Gap(8), s.Align(s.Center)).Children(func() {
 			search := searchField(app, v.query, "json-search", "dataView.searchTree", "dataView.searchTree", func(shift bool) bool {
@@ -249,11 +250,11 @@ func (v *jsonView) render() {
 					s.TextColor(func() s.Color { return app.Palette.Get().Subtle }))
 			}, func() {})
 			ui.Show(func() bool { v.rev.Get(); return v.found && len(v.hits) > 1 }, func() {
-				iconButton(app, "chevron-up", "dataView.previous", "json-prev", func() { v.step(-1) })
-				iconButton(app, "chevron-down", "dataView.next", "json-next", func() { v.step(1) })
+				kit.IconButton(app, kit.IconButtonProps{Key: "json-prev", Icon: "chevron-up", IconSize: 14, Label: func() string { return tr("dataView.previous") }, OnClick: func() { v.step(-1) }})
+				kit.IconButton(app, kit.IconButtonProps{Key: "json-next", Icon: "chevron-down", IconSize: 14, Label: func() string { return tr("dataView.next") }, OnClick: func() { v.step(1) }})
 			}, func() {})
-			iconButton(app, "expand", "dataView.openAll", "json-open-all", func() { v.setAll(true) })
-			iconButton(app, "collapse", "dataView.closeAll", "json-close-all", func() { v.setAll(false) })
+			kit.IconButton(app, kit.IconButtonProps{Key: "json-open-all", Icon: "expand", IconSize: 14, Label: func() string { return tr("dataView.openAll") }, OnClick: func() { v.setAll(true) }})
+			kit.IconButton(app, kit.IconButtonProps{Key: "json-close-all", Icon: "collapse", IconSize: 14, Label: func() string { return tr("dataView.closeAll") }, OnClick: func() { v.setAll(false) }})
 		})
 		ui.Box().Style(s.Width(s.Fill), s.Height(1), s.NoShrink(true),
 			s.Background(func() s.Color { return app.Palette.Get().Line }))
@@ -291,7 +292,7 @@ func (v *jsonView) renderBody() {
 					return ""
 				}
 				return fill(tr("dataView.partly"), "shown", sizeText(int64(len(parts.bytes))), "size", sizeText(parts.size))
-			}).Style(s.FontSize(typeScale(app).Meta), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }))
+			}).Style(s.FontSize(kit.Type(app).Meta), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }))
 			ui.Show(func() bool { v.rev.Get(); p := v.loader.parts; return p != nil && int64(len(p.bytes)) < mostBytes }, func() {
 				ui.Button(func() string {
 					if v.rev.Get(); v.loader.progressRead > 0 && v.loader.progressRead < v.loader.progressTotal {
@@ -299,7 +300,7 @@ func (v *jsonView) renderBody() {
 					}
 					return tr("dataView.readAll")
 				}).Key("json-read-more").OnClick(func() { v.loader.readMore() }).
-					Style(linkButtonStyle(app, typeScale(app))...)
+					Style(linkButtonStyle(app, kit.Type(app))...)
 			}, func() {})
 		})
 	}, func() {})
@@ -362,7 +363,7 @@ func (v *jsonView) renderBody() {
 
 func (v *jsonView) renderTree(tree *jsonTree) {
 	app := v.app
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	list := ui.List(func() []jsonRow {
 		v.rev.Get()
 		nodes, depths := v.rows()

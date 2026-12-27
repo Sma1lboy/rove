@@ -9,6 +9,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -103,11 +104,11 @@ func portRows(app *state.App, m *manager, sess *sessionState, t *tabState) {
 				}),
 			).Children(func() {
 				ui.Text(func() string { return port.Command }).Style(
-					s.FontSize(typeScale(app).Body), s.Grow(1), s.MinWidth(0), s.SingleLine(true),
+					s.FontSize(kit.Type(app).Body), s.Grow(1), s.MinWidth(0), s.SingleLine(true),
 					s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 				)
 				ui.Text(":"+fmt.Sprint(port.Port)).Style(
-					s.Font(theme.MonoFont), s.FontSize(typeScale(app).Mono), s.NoShrink(true),
+					s.Font(theme.MonoFont), s.FontSize(kit.Type(app).Mono), s.NoShrink(true),
 					s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 				)
 			})
