@@ -71,6 +71,9 @@ func thread(app *state.App, m *Model) {
 			ui.Show(blank, func() {
 				rewoundRows(app, m, nil, false)
 				noteView(app, func() string { return m.blankNote(app) })
+				ui.Column().Style(s.Width(s.Fill), s.Align(s.Center), s.Padding(0, 12)).Children(func() {
+					ui.Column().Style(s.Width(s.Fill), s.MaxWidth(768)).Children(func() { failedTurnRow(app, m, nil) })
+				})
 			}, func() {})
 			ui.Show(func() bool { return m.Status.Get() == StatusLoading }, func() {
 				shown := ui.NewSignal(false)

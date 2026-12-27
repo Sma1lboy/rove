@@ -1,11 +1,10 @@
 package chat
 
 import (
-	"context"
+	"cmp"
 	"math"
 	"strings"
 	"sync"
-	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -200,28 +199,5 @@ func welcomePlate(app *state.App) {
 }
 
 func welcomeStartLogin(app *state.App, login welcomeEngine) {
-	command := strings.TrimSpace(login.SignIn)
-	if command == "" {
-		command = login.ID
-	}
-	req := welcomeRequest
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-		defer cancel()
-		var opened struct {
-			TaskID string `json:"taskId"`
-		}
-		if err := req(app, ctx, "task.openScratch", map[string]any{}, &opened); err != nil || opened.TaskID == "" {
-			return
-		}
-		if err := req(app, ctx, "tab.new", map[string]any{
-			"taskId": opened.TaskID, "kind": "shell", "own": true, "type": command,
-		}, &struct{}{}); err != nil {
-			return
-		}
-		app.Post(func() {
-			app.Select(opened.TaskID)
-			app.RefreshTasks()
-		})
-	}()
+	runInShell(app, cmp.Or(strings.TrimSpace(login.SignIn), login.ID))
 }
