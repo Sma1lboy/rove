@@ -41,6 +41,10 @@ type ConfirmProps struct {
 	Danger              bool
 	OnConfirm           func()
 
+	// Alt is a second way through, between Cancel and the confirm button.
+	Alt   func() string
+	OnAlt func()
+
 	// With Busy set the dialog stays open after OnConfirm: the caller closes it
 	// when the request settles, and Error shows why it did not.
 	Busy     func() bool
@@ -77,6 +81,16 @@ func Confirm(app *state.App, p ConfirmProps) {
 					p.OnCancel()
 				}
 			}})
+			if p.Alt != nil {
+				ui.Show(func() bool { return p.Alt() != "" }, func() {
+					Button(app, ButtonProps{Key: p.Key + ":alt", Label: p.Alt, Disabled: busy, OnClick: func() {
+						if p.Busy == nil {
+							p.Open.Set(false)
+						}
+						p.OnAlt()
+					}})
+				}, func() {})
+			}
 			tone := Primary
 			if p.Danger {
 				tone = Danger
