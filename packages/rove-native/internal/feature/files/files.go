@@ -155,7 +155,7 @@ func filesBody(app *state.App, m *Model, sess *session) {
 		}, func() {
 			filesTreeColumn(app, m, sess)
 		}, func() {
-			ui.Row().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
+			ui.Row().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Align(s.Stretch)).Children(func() {
 				ui.Column().Style(
 					s.Width(s.Percent(44)), s.MinWidth(140), s.MinHeight(0),
 					s.Padding(0, 5, 0, 0),

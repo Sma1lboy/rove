@@ -3,7 +3,6 @@ package terminal
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"sync"
 	"time"
@@ -13,6 +12,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/bridge"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -653,7 +653,7 @@ func (s *tabSession) finish(seq int, reply tabsReply, err error) {
 	}
 	s.fetching = false
 	if err != nil {
-		if apiCode(err) == "NOT_CONNECTED" {
+		if kit.ErrorCode(err) == "NOT_CONNECTED" {
 			if s.again && s.app.IsOpen() {
 				s.again = false
 				s.refresh(true)
@@ -663,7 +663,7 @@ func (s *tabSession) finish(seq int, reply tabsReply, err error) {
 			return
 		}
 		s.again = false
-		s.Err.Set(errorText(err))
+		s.Err.Set(kit.ErrorText(err))
 		s.Gen.Set(s.Gen.Peek() + 1)
 		return
 	}
@@ -892,29 +892,4 @@ func terminalTheme(p theme.Palette) *myterm.Theme {
 
 func colorHex(c style.Color) string {
 	return fmt.Sprintf("#%02x%02x%02x", c.R, c.G, c.B)
-}
-
-func apiCode(err error) string {
-	var api *bridge.APIError
-	if errors.As(err, &api) {
-		return api.Code
-	}
-	return ""
-}
-
-func errorText(err error) string {
-	var api *bridge.APIError
-	if errors.As(err, &api) {
-		if api.Message != "" {
-			return api.Message
-		}
-		return api.Code
-	}
-	if errors.Is(err, context.DeadlineExceeded) {
-		return "timeout"
-	}
-	if err == nil {
-		return ""
-	}
-	return err.Error()
 }
