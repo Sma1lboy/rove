@@ -88,6 +88,7 @@ export const since = new Map<number, number>(kept.since)
 export const tip = new Map<string, number>()
 const squash = (text: string): string => text.replace(/\s+/g, "")
 let ids = Math.max(0, ...kept.since.map(([id]) => id))
+export const nextUnsentId = (): number => ++ids
 outbox.subscribe(() => {
   const items = outbox.get()
   const live = new Set(Object.values(items).flatMap((list) => list.map((item) => item.id)))
@@ -260,32 +261,6 @@ export function landed(waiting: readonly Unsent[], from: Map<number, number>, en
 export function queueRead(key: string, seen: readonly Unsent[]): void {
   if (seen.some((item) => item.queueId))
     edit(key, (items) => items.filter((item) => !item.queueId || !seen.includes(item)))
-}
-
-export async function sendNow(model: AppModel, taskId: string, tabId: string, id: number): Promise<void> {
-  const key = liveKey(taskId, tabId)
-  const mark = (sending: boolean) =>
-    edit(key, (items) => items.map((item) => (item.id === id ? { ...item, sending } : item)))
-  mark(true)
-  try {
-    const send = pending.get(id)
-    const result = send ? await send : null
-    if (result && !result.delivered) return
-    const item = outbox.get()[key]?.find((one) => one.id === id && !one.failed)
-    const followUp = item?.followUp ?? result?.followUp
-    if (followUp) {
-      const reply = await model.client.request<{ sending?: boolean; reason?: string }>("tab.interrupt", {
-        taskId,
-        tabId,
-        followUp,
-      })
-      if (reply?.sending === false)
-        throw new Error(t(reply.reason === "sending" ? "chatbar.queuePasting" : "chatbar.queueGone"))
-    } else if (item) await model.client.request("tab.interrupt", { taskId, tabId })
-  } catch (err) {
-    mark(false)
-    throw err
-  }
 }
 
 const ENGINE_UP_MS = 10_000

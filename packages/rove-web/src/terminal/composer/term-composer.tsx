@@ -26,6 +26,7 @@ import { OutboxWaiting, type SendReply, deliver, sendError } from "../../transcr
 import { usePromptField } from "../../transcript/prompt-field.ts"
 import { cancelFollowUp, putBack } from "../../transcript/queue/follow-ups.ts"
 import { QueueList, reclaimQueued, useQueue } from "../../transcript/queue/queue-list.tsx"
+import { deliverNow } from "../../transcript/queue/send-now.ts"
 import { backInComposer } from "../../transcript/rewind/set-aside.ts"
 import { UploadFailure } from "../../transcript/uploads/errors.ts"
 import { toast } from "../../ui.ts"
@@ -58,6 +59,7 @@ import { stopTurn, useStopping } from "./stop-turn.ts"
 import { draftKey, getDraft, insertDraft, leftAfterSend, setDraft, subscribeDrafts } from "./term-drafts.ts"
 
 const MOD_KEY = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl"
+const ALT_KEY = MOD_KEY === "⌘" ? "⌥" : "Alt"
 
 export function TermComposer({
   model,
@@ -192,7 +194,7 @@ export function TermComposer({
   }
   const question = chat || bot ? questionNow(taskId, tabId) : undefined
   const questionHold = useQuestionHold(key, text, empty, question, field)
-  const send = async (draft = text, hold = false): Promise<boolean> => {
+  const send = async (draft = text, how?: "hold" | "now"): Promise<boolean> => {
     if (submitting.current || (draft.trim() === "" && attachments.length === 0)) return false
     if (questionHold.holds()) return false
     acted.current = true
@@ -226,7 +228,9 @@ export function TermComposer({
         return true
       }
       const going = chat
-        ? deliver(model, taskId, tabId, prompt, running && !live?.ask, { hold, ask: question })
+        ? how === "now"
+          ? deliverNow(model, taskId, tabId, prompt, question)
+          : deliver(model, taskId, tabId, prompt, running && !live?.ask, { hold: how === "hold", ask: question })
         : sendFromBox<SendReply>(model.client, key, "tab.send", {
             taskId,
             tabId,
@@ -242,8 +246,8 @@ export function TermComposer({
         setBusy(false)
       }
       const res = await going
-      if (res.queued) toast(t("chatbar.queuedToast"))
-      else if (!res.delivered) {
+      if (res.queued && how !== "now") toast(t("chatbar.queuedToast"))
+      else if (!res.queued && !res.delivered) {
         if (!chat) toast(t("layout.composerNotSent", { reason: res.reason ?? "" }), "error")
         return chat
       }
@@ -395,7 +399,7 @@ export function TermComposer({
                     stops={running && empty}
                     ready={!empty}
                     busy={busy || (stopping && running && empty)}
-                    sendLabel={running ? t("chatbar.sendOrQueue", { key: MOD_KEY }) : t("chatbar.send")}
+                    sendLabel={running ? t("chatbar.sendOrQueue", { key: MOD_KEY, now: ALT_KEY }) : t("chatbar.send")}
                     stopLabel={t("chatbar.stop")}
                     onStop={stop}
                     animateSwaps={acted.current}
@@ -447,7 +451,10 @@ export function TermComposer({
         }
         if (chat && e.key === "Enter" && (e.metaKey || e.ctrlKey) && !composing(e)) {
           e.preventDefault()
-          void send(text, true)
+          void send(text, "hold")
+        } else if (chat && e.key === "Enter" && e.altKey && !e.shiftKey && !composing(e)) {
+          e.preventDefault()
+          void send(text, "now")
         } else badges.field.onKeyDown(e)
       }}
       onPaste={badges.field.onPaste}

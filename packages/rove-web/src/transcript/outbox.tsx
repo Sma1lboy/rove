@@ -2,7 +2,6 @@ import { QueueRows } from "@sma1lboy/rove-ui/chat-composer.tsx"
 import { Dots } from "@sma1lboy/rove-ui/dots.tsx"
 import { useEffect, useMemo } from "react"
 import { flyFromComposer } from "../bots/bot-hello.tsx"
-import { chatsAsBot } from "../bots/bots.ts"
 import { t } from "../i18n/index.ts"
 import { useRow } from "../lib/every-row.ts"
 import type { AppModel } from "../model.ts"
@@ -21,12 +20,12 @@ import {
   outbox,
   pending,
   sendError,
-  sendNow,
   since,
   tip,
   unanswered,
 } from "./outbox-store.ts"
 import { cancelFollowUp, followUpKey, sendFollowUpNow } from "./queue/follow-ups.ts"
+import { midTurn, sendNow } from "./queue/send-now.ts"
 import { RefText } from "./refs/ref-text.tsx"
 import { refsAsText } from "./refs/session-refs.ts"
 import { type Entry, splitImageRefs } from "./transcript-data.ts"
@@ -43,7 +42,6 @@ export {
   outbox,
   queueRead,
   sendError,
-  sendNow,
   useWaking,
 } from "./outbox-store.ts"
 
@@ -178,8 +176,6 @@ export function Outbox({
   ))
 }
 
-const READS_AT_ONCE = "codex"
-
 interface WaitingRow {
   readonly id: string
   readonly text: string
@@ -207,9 +203,7 @@ export function OutboxWaiting({
   const all = useStore(outbox)[key] ?? []
   const live = useStore(headlessLive)[key]
   const task = useRow(model, taskId)
-  const tab = useStore(model.tabs)[taskId]?.find((one) => one.id === tabId)
-  const readsAtOnce =
-    !chatsAsBot(task) && (tab?.engineProtocol ?? task?.engine?.protocol ?? task?.engine?.id) === READS_AT_ONCE
+  const readsAtOnce = midTurn(task, useStore(model.tabs)[taskId], tabId) === "readsAtOnce"
   const shared = live?.followUpsWaiting
   const sharedIds = new Set((shared ?? []).map((item) => item.id))
   const takenIds = new Set((live?.took ?? []).filter((one) => !one.refused).map((one) => one.id))

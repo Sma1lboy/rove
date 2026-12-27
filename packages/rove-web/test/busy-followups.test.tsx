@@ -6,17 +6,12 @@ import { createStore } from "../src/store.ts"
 import { TermComposer } from "../src/terminal/composer/term-composer.tsx"
 import { draftKey, getDraft, setDraft } from "../src/terminal/composer/term-drafts.ts"
 import { headlessLive, liveKey } from "../src/transcript/headless-live.ts"
-import {
-  Outbox,
-  OutboxWaiting,
-  type SendReply,
-  deliver,
-  outbox,
-  queueRead,
-  sendNow,
-} from "../src/transcript/outbox.tsx"
+import { stops } from "../src/transcript/outbox-store.ts"
+import { Outbox, OutboxWaiting, type SendReply, deliver, outbox, queueRead } from "../src/transcript/outbox.tsx"
 import { cancelFollowUp, sendFollowUpNow } from "../src/transcript/queue/follow-ups.ts"
 import { QueueList } from "../src/transcript/queue/queue-list.tsx"
+import { deliverNow, sendNow } from "../src/transcript/queue/send-now.ts"
+import { toasts } from "../src/ui.ts"
 import { editLeft, removeLeft } from "../src/unsent/left-notice.tsx"
 
 const taskId = "busy"
@@ -181,6 +176,118 @@ test("a quick Send now uses the bot's receipt even if the original send is still
     ["tab.send", { taskId, tabId, prompt: "redirect", once: expect.any(String), aside: true, followUp: true }],
     ["tab.interrupt", { taskId, tabId, followUp: "once-1" }],
   ])
+})
+
+const busyRow = (kind: string, since: number, connector?: string, engine = "claude") =>
+  ({
+    tasks: [{ id: taskId, connector, engine: { id: engine }, tabStatus: { [tabId]: { kind, since } } }],
+    gates: [],
+  }) as never
+
+test("Send and stop delivers once, then stops the turn; with nothing running, a card open or a Stop on its way it only sends", async () => {
+  const ops: string[] = []
+  const ui = fixture(async (op) => {
+    ops.push(op)
+    return { delivered: true }
+  })
+  const press = async () => {
+    ops.length = 0
+    outbox.set({})
+    await deliverNow(ui.model, taskId, tabId, "redirect")
+    await Bun.sleep(0)
+    return [...ops]
+  }
+  expect(await press()).toEqual(["tab.send"])
+  ui.model.tasks.set(busyRow("running", 1))
+  expect(await press()).toEqual(["tab.send", "tab.interrupt"])
+  ui.model.tasks.set(busyRow("needs-input", 1))
+  expect(await press()).toEqual(["tab.send"])
+  ui.model.tasks.set(busyRow("running", 1))
+  headlessLive.set({ [key]: botLive({ ask: { id: "q" } as HeadlessLive["ask"] }) })
+  expect(await press()).toEqual(["tab.send"])
+  headlessLive.set({})
+  stops.set({ [key]: Promise.resolve() })
+  expect(await press()).toEqual(["tab.send"])
+  stops.set({})
+})
+
+test("Send and stop leaves the next turn alone when the running one ended while the message went in", async () => {
+  const ops: string[] = []
+  const ui = fixture(async (op) => {
+    ops.push(op)
+    await Bun.sleep(0)
+    ui.model.tasks.set(busyRow("running", 2))
+    return { delivered: true }
+  })
+  ui.model.tasks.set(busyRow("running", 1))
+  await deliverNow(ui.model, taskId, tabId, "redirect")
+  await Bun.sleep(0)
+  expect(ops).toEqual(["tab.send"])
+})
+
+test("Send and stop never stops the turn when the message was not taken, and says nothing when a bot had already read it", async () => {
+  const ops: string[] = []
+  let taken = false
+  const ui = fixture(async (op) => {
+    ops.push(op)
+    if (op === "tab.interrupt") return { sending: false, reason: "not-found" }
+    if (!taken) throw new Error("offline")
+    return { delivered: true, followUp: "f-1" }
+  }, "bot")
+  ui.model.tasks.set(busyRow("running", 1, "bot"))
+  await expect(deliverNow(ui.model, taskId, tabId, "redirect")).rejects.toThrow("offline")
+  await Bun.sleep(0)
+  expect(ops).toEqual(["tab.send"])
+  expect(ui.thread()).toContain("Send again")
+  outbox.set({})
+  taken = true
+  toasts.set([])
+  await deliverNow(ui.model, taskId, tabId, "redirect")
+  await Bun.sleep(0)
+  expect(ops).toEqual(["tab.send", "tab.send", "tab.interrupt"])
+  expect(toasts.get()).toEqual([])
+})
+
+test("Send and stop in an engine that would fold the message into the stopped turn holds it first, and stops only once it is held", async () => {
+  const calls: [string, unknown][] = []
+  let reply: SendReply = { delivered: false, queued: true, queueId: "q-1" }
+  const ui = fixture(async (op, args) => {
+    calls.push([op, (args as { queue?: boolean }).queue])
+    return reply
+  })
+  ui.model.tasks.set(busyRow("running", 1, undefined, "codex"))
+  await deliverNow(ui.model, taskId, tabId, "redirect")
+  await Bun.sleep(0)
+  expect(calls).toEqual([
+    ["tab.send", true],
+    ["tab.interrupt", undefined],
+  ])
+  calls.length = 0
+  reply = { delivered: true }
+  await deliverNow(ui.model, taskId, tabId, "redirect")
+  await Bun.sleep(0)
+  expect(calls).toEqual([["tab.send", true]])
+})
+
+test("a tab moved to another engine follows its own engine, not the one its session started with", async () => {
+  const see = async (tabEngine: string, taskEngine: string) => {
+    const calls: [string, unknown][] = []
+    const ui = fixture(async (op, args) => {
+      calls.push([op, (args as { queue?: boolean }).queue])
+      return { delivered: true }
+    })
+    ui.model.tasks.set(busyRow("running", 1, undefined, taskEngine))
+    ui.model.tabs.set({ [taskId]: [{ id: tabId, kind: "engine", engineProtocol: tabEngine }] } as never)
+    outbox.set({})
+    await deliver(ui.model, taskId, tabId, "steer", true)
+    const button = waitingMarkup(ui.model).includes("queue-send-now")
+    calls.length = 0
+    await deliverNow(ui.model, taskId, tabId, "redirect")
+    await Bun.sleep(0)
+    return { button, held: calls[0]?.[1] === true }
+  }
+  expect(await see("codex", "claude")).toEqual({ button: false, held: true })
+  expect(await see("claude", "codex")).toEqual({ button: true, held: false })
 })
 
 test("a message waiting in a bot that stopped is sent again under the key the bot knows it by", async () => {
