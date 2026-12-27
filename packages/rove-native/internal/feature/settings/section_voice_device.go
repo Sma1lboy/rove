@@ -16,6 +16,7 @@ func voiceDeviceSearch() []searchRow {
 	return []searchRow{
 		{id: "voice.thisBrowser", labelKey: "settings.voice.app", hintKey: "settings.desc.voice", keywords: "voice dictation microphone 语音 口述"},
 		{id: "voice.mic", labelKey: "settings.voice.mic", hintKey: "settings.desc.voice", keywords: "voice microphone input device 语音 麦克风"},
+		{id: "voice.key", labelKey: "settings.voice.key", hintKey: "settings.voice.keyHint", keywords: "voice dictation key push to talk 口述 按键"},
 	}
 }
 
@@ -39,6 +40,8 @@ func voiceDeviceRows(app *state.App, available func() bool) {
 	ui.Show(func() bool { return mode() != "off" }, func() {
 		rowDivider(app)
 		voiceMicRow(app, device)
+		rowDivider(app)
+		voiceKeyRow(app)
 	})
 }
 

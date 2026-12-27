@@ -14,6 +14,7 @@ import (
 type Device struct {
 	Mode string `json:"mode,omitempty"`
 	Mic  string `json:"mic,omitempty"`
+	Key  uint16 `json:"key,omitempty"`
 }
 
 var devices = map[*state.App]*ui.Signal[Device]{}

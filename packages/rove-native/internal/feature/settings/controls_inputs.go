@@ -76,7 +76,7 @@ func (m *model) selectRow(app *state.App, id, labelKey, hintKey, prefKey, fallba
 				segmented(app, "setting-choice:"+id, choices, labelOf, sel.Get, sel.Set)
 				return
 			}
-			ui.SelectNamed(sel, options, labelOf).Key("setting-select:" + id).Label(tr(labelKey)).Style(kit.Select(app))
+			ui.SelectNamed(sel, options, labelOf).Key("setting-select:"+id).Label(tr(labelKey)).Style(kit.Select(app), s.MinWidth(selectWidth(prefKey)))
 		})
 	})
 }
@@ -249,4 +249,11 @@ func (m *model) textRowWith(app *state.App, id, labelKey, hintKey, prefKey strin
 			}
 		})
 	})
+}
+
+func selectWidth(prefKey string) float32 {
+	if prefKey == "soundVolume" {
+		return 74
+	}
+	return 120
 }
