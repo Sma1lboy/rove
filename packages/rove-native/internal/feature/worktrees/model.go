@@ -2,20 +2,22 @@ package worktrees
 
 import (
 	"context"
-	"os"
-	"path/filepath"
+	"errors"
 	"reflect"
-	"strconv"
-	"strings"
+	"rove-native/internal/kit"
+	"slices"
 	"sync"
 	"time"
 
 	"github.com/egoist/mygo/ui"
 
+	"rove-native/internal/bridge"
 	"rove-native/internal/i18n"
-	"rove-native/internal/kit"
+	"rove-native/internal/landflow"
 	"rove-native/internal/state"
 )
+
+const freshFor = 15 * time.Second
 
 type Row struct {
 	Path           string  `json:"path"`
@@ -34,55 +36,50 @@ type Project struct {
 	Worktrees []Row  `json:"worktrees"`
 }
 
-type residue struct {
-	Path   string `json:"path"`
-	Reason string `json:"reason"`
-}
-
 type removeReply struct {
-	Removed bool     `json:"removed"`
-	Residue *residue `json:"residue"`
-}
-
-type legacyTask struct {
-	ID           string `json:"id"`
-	Title        string `json:"title"`
-	Repo         string `json:"repo"`
-	WorktreePath string `json:"worktreePath"`
+	Residue *struct {
+		Path   string `json:"path"`
+		Reason string `json:"reason"`
+	} `json:"residue"`
 }
 
 type confirmState struct {
 	Row    Row
 	Force  bool
-	Title  string
-	Body   string
-	Action string
-	Danger bool
 	Busy   bool
+	Reason string
+	Err    string
 }
 
 type Model struct {
 	projects  *ui.Signal[[]Project]
-	loading   *ui.Signal[bool]
+	listed    *ui.Signal[bool]
+	stale     *ui.Signal[bool]
 	loadErr   *ui.Signal[string]
 	cursor    *ui.Signal[int]
+	removing  *ui.Signal[[]string]
 	confirm   *ui.Signal[confirmState]
 	confirmOn *ui.Signal[bool]
-	legacy    *ui.Signal[[]legacyTask]
-	busy      *ui.Signal[bool]
 
-	loaded       bool
-	legacyLoaded bool
-	requesting   bool
-	ctx          *ui.Context
-	request      func(context.Context, string, any, any) error
-	post         func(func())
+	legacy     *ui.Signal[[]legacyTask]
+	legacyOn   *ui.Signal[bool]
+	legacyBusy *ui.Signal[bool]
+	legacyErr  *ui.Signal[string]
+
+	gen, fullGen, confirmGen int
+	listedAt                 time.Time
+	legacyAsked              bool
+	ctx                      *ui.Context
+	request                  func(context.Context, string, any, any) error
+	post                     func(func())
 }
 
 var (
 	modelsMu sync.Mutex
 	models   = map[*state.App]*Model{}
 )
+
+func equal[T any](a, b T) bool { return reflect.DeepEqual(a, b) }
 
 func modelFor(app *state.App) *Model {
 	modelsMu.Lock()
@@ -91,300 +88,153 @@ func modelFor(app *state.App) *Model {
 		return m
 	}
 	m := &Model{
-		projects:  ui.NewSignalFunc([]Project(nil), func(a, b []Project) bool { return reflect.DeepEqual(a, b) }),
-		loading:   ui.NewSignal(false),
-		loadErr:   ui.NewSignal(""),
-		cursor:    ui.NewSignal(0),
-		confirm:   ui.NewSignalFunc(confirmState{}, func(a, b confirmState) bool { return reflect.DeepEqual(a, b) }),
-		confirmOn: ui.NewSignal(false),
-		legacy:    ui.NewSignalFunc([]legacyTask(nil), func(a, b []legacyTask) bool { return reflect.DeepEqual(a, b) }),
-		busy:      ui.NewSignal(false),
-		request:   app.Client.Request,
-		post:      app.Post,
+		projects:   ui.NewSignalFunc([]Project(nil), equal[[]Project]),
+		listed:     ui.NewSignal(false),
+		stale:      ui.NewSignal(false),
+		loadErr:    ui.NewSignal(""),
+		cursor:     ui.NewSignal(0),
+		removing:   ui.NewSignalFunc([]string(nil), equal[[]string]),
+		confirm:    ui.NewSignalFunc(confirmState{}, equal[confirmState]),
+		confirmOn:  ui.NewSignal(false),
+		legacy:     ui.NewSignalFunc([]legacyTask(nil), equal[[]legacyTask]),
+		legacyOn:   ui.NewSignal(false),
+		legacyBusy: ui.NewSignal(false),
+		legacyErr:  ui.NewSignal(""),
+		request:    app.Client.Request,
+		post:       app.Post,
 	}
 	models[app] = m
 	return m
 }
 
-func fill(text string, kv ...string) string {
-	pairs := make([]string, 0, len(kv))
-	for i := 0; i+1 < len(kv); i += 2 {
-		pairs = append(pairs, "{"+kv[i]+"}", kv[i+1])
-	}
-	return strings.NewReplacer(pairs...).Replace(text)
+func tf(key string, kv ...string) string {
+	_ = i18n.T(key)
+	return landflow.Fill(key, kv...)
 }
 
-func joinFiles(files []string) string {
-	if len(files) == 0 {
-		return ""
+func (m *Model) toast(msg string, kind string) { kit.Toast(m.ctx, kind, msg) }
+
+func (m *Model) visible() []Project {
+	projects, removing := m.projects.Get(), m.removing.Get()
+	if len(removing) == 0 {
+		return projects
 	}
-	if len(files) > 10 {
-		return strings.Join(files[:10], ", ") + " (+" + strconv.Itoa(len(files)-10) + " more)"
+	out := make([]Project, len(projects))
+	for i, p := range projects {
+		out[i] = Project{Repo: p.Repo}
+		for _, row := range p.Worktrees {
+			if !slices.Contains(removing, row.Path) {
+				out[i].Worktrees = append(out[i].Worktrees, row)
+			}
+		}
 	}
-	return strings.Join(files, ", ")
+	return out
 }
 
-func (m *Model) flatten() []Row {
-	projects := m.projects.Get()
+func (m *Model) rows() []Row {
 	var rows []Row
-	for _, p := range projects {
+	for _, p := range m.visible() {
 		rows = append(rows, p.Worktrees...)
 	}
 	return rows
 }
 
-func (m *Model) ensure(app *state.App) {
-	if m.loaded || m.requesting {
-		return
-	}
-	m.reload(app)
+func (m *Model) at() int {
+	return max(0, min(m.cursor.Get(), len(m.rows())-1))
 }
 
-func (m *Model) reload(app *state.App) {
-	if m.requesting {
+func (m *Model) fresh() bool {
+	return !m.listedAt.IsZero() && time.Since(m.listedAt) < freshFor
+}
+
+func (m *Model) load(app *state.App, forced bool) {
+	if app.Conn.Peek().Status != state.Open || (!forced && m.fresh()) {
 		return
 	}
-	m.requesting = true
-	m.post(func() {
-		m.loading.Set(true)
-		m.loadErr.Set("")
-	})
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-		defer cancel()
-		var local struct {
-			Projects []Project `json:"projects"`
-		}
-		localErr := m.request(ctx, "worktrees.list", map[string]any{"network": false}, &local)
-		if localErr == nil {
-			m.post(func() {
-				m.projects.Set(local.Projects)
-				m.loading.Set(false)
-				m.loaded = true
-			})
-		} else {
-			m.post(func() {
-				m.loading.Set(false)
-				m.loadErr.Set(kit.ErrorText(localErr))
-			})
-		}
-		var full struct {
-			Projects []Project `json:"projects"`
-		}
-		fullErr := m.request(ctx, "worktrees.list", map[string]any{"network": true}, &full)
-		m.post(func() {
-			m.requesting = false
-			if fullErr == nil {
-				m.projects.Set(full.Projects)
-				m.loading.Set(false)
-				m.loadErr.Set("")
-				m.loaded = true
-			} else if localErr != nil {
-				m.loading.Set(false)
-				m.loadErr.Set(kit.ErrorText(fullErr))
+	m.gen++
+	gen := m.gen
+	for _, network := range []bool{false, true} {
+		go func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+			defer cancel()
+			var reply struct {
+				Projects []Project `json:"projects"`
 			}
+			err := m.request(ctx, "worktrees.list", map[string]any{"network": network}, &reply)
+			m.post(func() { m.apply(gen, network, reply.Projects, err) })
+		}()
+	}
+}
+
+func (m *Model) apply(gen int, network bool, projects []Project, err error) {
+	if gen != m.gen || (!network && m.fullGen == gen) {
+		return
+	}
+	m.stale.Set(false)
+	if err != nil {
+		m.loadErr.Set(kit.ErrorText(err))
+		return
+	}
+	m.loadErr.Set("")
+	m.projects.Set(projects)
+	m.listed.Set(true)
+	if !network {
+		return
+	}
+	m.fullGen = gen
+	m.listedAt = time.Now()
+	m.removing.Set(slices.DeleteFunc(slices.Clone(m.removing.Peek()), func(path string) bool {
+		return !slices.ContainsFunc(projects, func(p Project) bool {
+			return slices.ContainsFunc(p.Worktrees, func(r Row) bool { return r.Path == path })
 		})
-	}()
-	if !m.legacyLoaded {
-		m.legacyLoaded = true
-		m.loadLegacy(app)
-	}
-}
-
-func dismissalFile() (string, error) {
-	if dir := os.Getenv("ROVE_NATIVE_STATE_DIR"); dir != "" {
-		return filepath.Join(dir, "legacy-adopt-dismissed"), nil
-	}
-	dir, err := os.UserConfigDir()
-	if err != nil {
-		return "", err
-	}
-	return filepath.Join(dir, "rove-native", "legacy-adopt-dismissed"), nil
-}
-
-func legacyDismissed() bool {
-	path, err := dismissalFile()
-	if err != nil {
-		return false
-	}
-	data, err := os.ReadFile(path)
-	return err == nil && strings.TrimSpace(string(data)) == "1"
-}
-
-func dismissLegacy() {
-	path, err := dismissalFile()
-	if err != nil {
-		return
-	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return
-	}
-	_ = os.WriteFile(path, []byte("1"), 0o644)
-}
-
-func (m *Model) loadLegacy(app *state.App) {
-	if legacyDismissed() {
-		return
-	}
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-		defer cancel()
-		var reply struct {
-			Tasks []legacyTask `json:"tasks"`
-		}
-		if err := m.request(ctx, "worktree.legacyAdopted", map[string]any{}, &reply); err != nil {
-			return
-		}
-		m.post(func() { m.legacy.Set(reply.Tasks) })
-	}()
-}
-
-func (m *Model) legacySummary(tasks []legacyTask) string {
-	var lines []string
-	for i, task := range tasks {
-		if i == 6 {
-			lines = append(lines, fill(i18n.Peek("worktrees.legacy.more"), "count", strconv.Itoa(len(tasks)-6)))
-			break
-		}
-		name := task.Title
-		repo := strings.TrimRight(task.Repo, `/\`)
-		if idx := strings.LastIndexAny(repo, `/\`); idx >= 0 {
-			repo = repo[idx+1:]
-		}
-		if repo != "" {
-			name = repo + "/" + name
-		}
-		lines = append(lines, fill(i18n.Peek("worktrees.legacy.listItem"), "name", name))
-	}
-	return strings.Join(lines, "\n")
-}
-
-func (m *Model) legacyPrompt(tasks []legacyTask) string {
-	var lines []string
-	for _, task := range tasks {
-		lines = append(lines, "- "+task.ID+" · "+task.Title+" · "+task.WorktreePath)
-	}
-	return fill(i18n.Peek("worktrees.legacy.prompt"), "list", strings.Join(lines, "\n"))
-}
-
-func (m *Model) legacyCleanup(app *state.App, tasks []legacyTask) {
-	m.busy.Set(true)
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-		defer cancel()
-		var reply struct {
-			TaskID string `json:"taskId"`
-		}
-		err := m.request(ctx, "worktree.legacyCleanup", map[string]any{
-			"title":  i18n.Peek("worktrees.legacy.sessionTitle"),
-			"prompt": m.legacyPrompt(tasks),
-		}, &reply)
-		m.post(func() {
-			m.busy.Set(false)
-			if err != nil {
-				kit.Toast(m.ctx, "error", fill(i18n.Peek("worktrees.legacy.failed"), "message", kit.ErrorText(err)))
-				return
-			}
-			m.legacy.Set(nil)
-			if reply.TaskID != "" {
-				app.Select(reply.TaskID)
-				app.RefreshTasks()
-				app.Page.Set("")
-			}
-		})
-	}()
-}
-
-func (m *Model) cancelConfirm() {
-	c := m.confirm.Get()
-	if c.Busy {
-		return
-	}
-	m.confirm.Set(confirmState{})
-	m.confirmOn.Set(false)
+	}))
 }
 
 func (m *Model) requestDelete(row Row) {
-	if m.busy.Peek() {
-		return
-	}
-	branch := row.Branch
-	if branch == "" {
-		branch = row.Path
-	}
-	m.confirm.Set(confirmState{
-		Row:    row,
-		Title:  i18n.Peek("worktrees.delete.confirmTitle"),
-		Body:   fill(i18n.Peek("worktrees.delete.confirmBody"), "branch", branch),
-		Action: i18n.Peek("worktrees.delete.button"),
-		Danger: true,
-	})
+	m.confirmGen++
+	m.confirm.Set(confirmState{Row: row})
 	m.confirmOn.Set(true)
 }
 
-func dirtyReason(err error) string {
-	msg := kit.ErrorText(err)
-	at := strings.Index(msg, "DIRTY_WORKTREE")
-	if at < 0 {
-		return ""
+func (m *Model) confirmDelete(app *state.App) {
+	c := m.confirm.Peek()
+	if c.Busy || !m.confirmOn.Peek() {
+		return
 	}
-	return strings.TrimSpace(strings.TrimPrefix(msg[at+len("DIRTY_WORKTREE"):], ":"))
-}
-
-func (m *Model) remove(app *state.App, row Row, force bool) {
-	c := m.confirm.Get()
-	c.Busy = true
+	c.Busy, c.Err = true, ""
 	m.confirm.Set(c)
-	m.busy.Set(true)
+	path := c.Row.Path
+	m.removing.Set(append(slices.Clone(m.removing.Peek()), path))
+	gen := m.confirmGen
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 		defer cancel()
 		var reply removeReply
-		err := m.request(ctx, "worktrees.remove", map[string]any{
-			"path": row.Path, "force": force,
-		}, &reply)
+		err := m.request(ctx, "worktrees.remove", map[string]any{"path": path, "force": c.Force}, &reply)
 		m.post(func() {
-			m.busy.Set(false)
+			current := gen == m.confirmGen && m.confirmOn.Peek()
 			if err != nil {
-				if !force {
-					if reason := dirtyReason(err); reason != "" {
-						branch := row.Branch
-						if branch == "" {
-							branch = row.Path
-						}
-						body := fill(i18n.Peek("worktrees.delete.forceBody"), "branch", branch) + "\n\n" +
-							fill(i18n.Peek("worktrees.delete.forceReason"), "reason", reason)
-						m.confirm.Set(confirmState{
-							Row:    row,
-							Force:  true,
-							Title:  i18n.Peek("worktrees.delete.forceTitle"),
-							Body:   body,
-							Action: i18n.Peek("worktrees.delete.button"),
-							Danger: true,
-						})
-						m.confirmOn.Set(true)
-						return
-					}
+				m.removing.Set(slices.DeleteFunc(slices.Clone(m.removing.Peek()), func(p string) bool { return p == path }))
+				if !current {
+					return
 				}
-				m.confirm.Set(confirmState{})
-				m.confirmOn.Set(false)
-				kit.Toast(m.ctx, "error", fill(i18n.Peek("worktrees.delete.failed"), "error", kit.ErrorText(err)))
+				var api *bridge.APIError
+				c.Busy = false
+				if !c.Force && errors.As(err, &api) && api.Code == "DIRTY_WORKTREE" {
+					c.Force, c.Reason = true, kit.ErrorText(err)
+				} else {
+					c.Err = kit.ErrorText(err)
+				}
+				m.confirm.Set(c)
 				return
 			}
-			m.confirm.Set(confirmState{})
-			m.confirmOn.Set(false)
-			if reply.Residue != nil {
-				kit.Toast(m.ctx, "error", fill(i18n.Peek("worktrees.delete.residue"), "path", reply.Residue.Path, "reason", reply.Residue.Reason))
+			if current {
+				m.confirmOn.Set(false)
 			}
-			m.reload(app)
+			if reply.Residue != nil {
+				m.toast(landflow.Fill("worktrees.delete.residue", "path", reply.Residue.Path, "reason", reply.Residue.Reason), "")
+			}
+			m.load(app, true)
 		})
 	}()
-}
-
-func (m *Model) confirmAction(app *state.App) {
-	c := m.confirm.Get()
-	if c.Busy || m.busy.Peek() {
-		return
-	}
-	m.remove(app, c.Row, c.Force)
 }

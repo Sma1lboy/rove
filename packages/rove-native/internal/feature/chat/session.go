@@ -9,6 +9,7 @@ import (
 
 type session struct {
 	id             string
+	past           string
 	tabID          string
 	gen            int
 	loaded         bool
@@ -158,6 +159,9 @@ func (m *Model) current() *session {
 }
 
 func (m *Model) isCurrent(s *session) bool {
+	if s != nil && s.past != "" {
+		return s == m.past && s.id == m.taskID
+	}
 	return s != nil && s.id == m.taskID && s.tabID == m.tabID
 }
 
@@ -203,21 +207,36 @@ func (m *Model) publish(s *session) {
 }
 
 func (m *Model) project(s *session, draft bool) {
-	m.Status.Set(s.status)
-	m.ErrMsg.Set(s.errMsg)
-	m.Older.Set(s.older)
-	m.LoadingOlder.Set(s.loadingOlder)
-	m.OlderStalled.Set(s.olderStalled)
+	view := m.shown()
+	if view == nil || view.past == "" {
+		view = s
+	}
+	if s.past != "" {
+		s = m.current()
+	}
+	m.Past.Set(view.past != "")
+	m.Status.Set(view.status)
+	m.ErrMsg.Set(view.errMsg)
+	m.Older.Set(view.older)
+	m.LoadingOlder.Set(view.loadingOlder)
+	m.OlderStalled.Set(view.olderStalled)
 	if draft {
 		m.Draft.Set(s.draft)
 	}
 	m.Attachments.Set(s.attachments)
-	m.Terminal.Set(s.terminal)
-	m.SubErr.Set(s.subErr)
-	m.SubRetrying.Set(s.subRetrying)
-	m.Live.Set(m.liveView(s))
+	m.Terminal.Set(view.terminal)
+	m.SubErr.Set(view.subErr)
+	m.SubRetrying.Set(view.subRetrying)
+	if view.past != "" {
+		m.Live.Set(LiveView{})
+	} else {
+		m.Live.Set(m.liveView(s))
+	}
 	m.QuestionMoved.Set(s.questionMoved)
-	m.Entries.Set(s.entries)
+	m.Entries.Set(view.entries)
+	if m.jump != nil {
+		m.app.Post(m.stepJump)
+	}
 }
 
 func (m *Model) Select(id string) {
@@ -242,6 +261,7 @@ func (m *Model) selectSession(taskID, tabID string) {
 		}
 		return
 	}
+	m.leavePastOnSwitch(taskID, tabID)
 	if m.taskID != "" {
 		m.saveDraft()
 		if s := m.sessions[oldKey]; s != nil {
@@ -274,6 +294,7 @@ func (m *Model) selectSession(taskID, tabID string) {
 		s.errMsg = ""
 	}
 	m.show(s)
+	m.takePrefill(s)
 	m.ensureLoaded(s)
 }
 

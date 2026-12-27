@@ -22,7 +22,8 @@ type IconButtonProps struct {
 	OnClick  func()
 	Active   func() bool
 	Disabled func() bool
-	Dot      func() bool // unread dot in the corner
+	Dot      func() bool    // unread dot in the corner
+	Menu     func(*ui.Menu) // a click opens this menu instead of OnClick
 	// KeepFocus leaves the focus where it was on a press, as beside a page or editor.
 	KeepFocus bool
 	// Content replaces the icon with a drawing in the button's colour.
@@ -61,7 +62,9 @@ func IconButton(app *state.App, p IconButtonProps) ui.Element {
 			return s.Transparent
 		}),
 	).Key(p.Key).Role(ui.RoleButton).Label(p.Label).Tooltip(p.Label).Focusable().OnHover(hovered.Set)
-	if p.OnClick != nil { // nil for a menu trigger
+	if p.Menu != nil {
+		el.PopoverMenuButton(p.Menu, ui.PopoverMenuButtonOptions{Placement: ui.Placement{Align: s.End}})
+	} else if p.OnClick != nil {
 		el.OnClick(func() {
 			if !off() {
 				p.OnClick()

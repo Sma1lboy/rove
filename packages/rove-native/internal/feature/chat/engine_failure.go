@@ -1,10 +1,8 @@
 package chat
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
-	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -73,11 +71,11 @@ func engineFailure(app *state.App, m *Model, taskID, tabID string, f startFailur
 			if fixes {
 				kit.Button(app, kit.ButtonProps{
 					Key: "chat-failure-fix", Label: func() string { return i18n.T(label) }, Tone: kit.Primary,
-					OnClick: func() { runInShell(app, f.Fix) },
+					OnClick: func() { welcomeStartLogin(app, ui.Current(), welcomeEngine{SignIn: f.Fix}) },
 				}).Tooltip(f.Fix)
 			}
 			if f.Cause == "badCommand" {
-				button("chat-failure-command", "rewind.editCommand", kit.Primary, func() { welcomeOpenSettings(app, "engines") })
+				button("chat-failure-command", "rewind.editCommand", kit.Primary, func() { openEngineSettings(app) })
 			}
 			if retry != nil {
 				kit.Button(app, kit.ButtonProps{
@@ -97,37 +95,13 @@ func engineFailure(app *state.App, m *Model, taskID, tabID string, f startFailur
 			}
 			button("chat-failure-handoff", "rewind.continueEngine", kit.PrimaryIf(f.Cause == "usageLimit"), func() { app.OpenHandoff(taskID, tabID) })
 			if f.Cause != "badCommand" && f.Cause != "stopped" && !fixes {
-				button("chat-failure-settings", "rewind.engineSettings", kit.Neutral, func() { welcomeOpenSettings(app, "engines") })
+				button("chat-failure-settings", "rewind.engineSettings", kit.Neutral, func() { openEngineSettings(app) })
 			}
 		})
 	})
 }
 
-// runInShell runs a command in a new scratch shell and shows it.
-func runInShell(app *state.App, command string) {
-	req, c := welcomeRequest, ui.Current()
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-		defer cancel()
-		var opened struct {
-			TaskID string `json:"taskId"`
-		}
-		err := req(app, ctx, "task.openScratch", map[string]any{}, &opened)
-		if err == nil && opened.TaskID != "" {
-			err = req(app, ctx, "tab.new", map[string]any{
-				"taskId": opened.TaskID, "kind": "shell", "own": true, "type": command,
-			}, &struct{}{})
-		}
-		app.Post(func() {
-			if err != nil {
-				kit.ToastError(c, err)
-				return
-			}
-			if opened.TaskID == "" {
-				return
-			}
-			app.Select(opened.TaskID)
-			app.RefreshTasks()
-		})
-	}()
+func openEngineSettings(app *state.App) {
+	app.PageArg.Set("engines")
+	app.Page.Set("settings")
 }
