@@ -261,7 +261,7 @@ func navRow(app *state.App, key string, label func() string, mark func() ui.Elem
 	hovered := ui.NewSignal(false)
 	isActive := func() bool { return active != nil && active() }
 	ui.Row().Style(
-		s.Height(32), s.Width(s.Fill), s.Radius(8), s.Padding(0, 8), s.Gap(8), s.Align(s.Center),
+		s.Height(func() float32 { return app.Prefs.Get().RailRowHeight }), s.Width(s.Fill), s.Radius(8), s.Padding(0, 8), s.Gap(8), s.Align(s.Center),
 		s.Cursor(s.CursorPointer),
 		s.Background(func() s.Color {
 			p := app.Palette.Get()

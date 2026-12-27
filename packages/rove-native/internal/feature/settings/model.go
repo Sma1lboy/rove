@@ -175,6 +175,7 @@ func (m *model) applySideEffects(s snap) {
 	keep("crossTask", func() { next.CrossTask = prev.CrossTask })
 	keep("sound", func() { next.Sound = prev.Sound })
 	keep("finishedAlerts", func() { next.FinishedAlerts = prev.FinishedAlerts })
+	keep("railRowHeight", func() { next.RailRowHeight = prev.RailRowHeight })
 	keep("runningTitle", func() { next.RunningTitle = prev.RunningTitle })
 	m.app.Prefs.Set(next)
 	m.app.ApplyLocale()
