@@ -48,10 +48,6 @@ func Actions(children func()) ui.Element {
 	return ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center), s.Justify(s.End), s.Wrap(true)).Children(children)
 }
 
-// HeldEnter swallows a key repeat, so an Enter still held from what opened a
-// confirmation cannot press its confirm button.
-func HeldEnter(k ui.KeyEvent) bool { return k.Repeat && k.Key == ui.KeyEnter }
-
 // ConfirmProps is a confirmation before an action that changes a repo or an
 // account, or deletes something. Nothing is sent until OnConfirm runs.
 type ConfirmProps struct {
@@ -111,7 +107,7 @@ func Confirm(app *state.App, p ConfirmProps) {
 					p.Open.Set(false)
 				}
 				p.OnConfirm()
-			}}).OnKey(HeldEnter).Focus()
+			}}).Focus()
 		})
 	})
 }

@@ -281,7 +281,7 @@ func statusMarkSample(app *state.App, m *model) {
 							s.TextColor(func() s.Color { return statusdots.Color(app.Palette.Get(), row.look) }),
 						)
 					default:
-						for _, e := range es.ordered() {
+						for _, e := range ui.Untrack(es.ordered) {
 							engineIconView(app, es, e, 16)
 							break
 						}

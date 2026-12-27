@@ -46,33 +46,16 @@ func View(app *state.App, _ *feature.Registry) {
 		).Children(func() {
 			routinesHeader(app, m)
 			pendingSection(app, m)
-			ui.Dynamic(func() {
-				_ = m.Loaded.Get()
-				_ = m.LoadErr.Get()
-				_ = m.List.Get()
-				_ = m.Filter.Get()
-				_ = m.Selected.Get()
-				_ = m.Runs.Get()
-				_ = m.RunsFor.Get()
-				_ = m.RunsLoaded.Get()
-				_ = m.RunsErr.Get()
-				_ = m.Engines.Get()
-				_ = m.Busy.Get()
-				_ = m.Notice.Get()
-				_ = m.ShowAllPrompt.Get()
-				_ = m.RunFilter.Get()
-				_ = app.Tasks.Get()
-				ui.Row().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Gap(16), s.Padding(0, 24, 16, 24), s.Align(s.Start)).Children(func() {
-					listPane(app, m)
-					detailPane(app, m)
-				})
-				ui.Show(func() bool { return m.Notice.Get() != "" }, func() {
-					ui.Text(func() string { return m.Notice.Get() }).Style(
-						s.FontSize(kit.Type(app).Meta), s.Padding(6, 24), s.Wrap(true),
-						s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
-					)
-				}, func() {})
+			ui.Row().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Gap(16), s.Padding(0, 24, 16, 24), s.Align(s.Start)).Children(func() {
+				listPane(app, m)
+				detailPane(app, m)
 			})
+			ui.Show(func() bool { return m.Notice.Get() != "" }, func() {
+				ui.Text(func() string { return m.Notice.Get() }).Style(
+					s.FontSize(kit.Type(app).Meta), s.Padding(6, 24), s.Wrap(true),
+					s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+				)
+			}, func() {})
 		})
 	})
 	deleteDialog(app, m)

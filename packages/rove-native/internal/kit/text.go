@@ -3,6 +3,8 @@ package kit
 import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	"unicode"
+	"unicode/utf8"
 
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
@@ -64,4 +66,13 @@ func Pill(app *state.App, text, tone string) ui.Element {
 			}),
 		)
 	})
+}
+
+// Capitalize upper-cases the first letter.
+func Capitalize(v string) string {
+	if v == "" {
+		return v
+	}
+	r, n := utf8.DecodeRuneInString(v)
+	return string(unicode.ToUpper(r)) + v[n:]
 }
