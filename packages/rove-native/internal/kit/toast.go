@@ -25,3 +25,10 @@ func ToastAction(ctx *ui.Context, kind, msg, label string, run func()) {
 	}
 	ctx.AddToast(ui.Toast{ID: kind + "\x00" + msg, Type: kind, Title: msg, Action: label, OnAction: run, Timeout: 8 * time.Second})
 }
+
+func ToastSticky(ctx *ui.Context, id, msg string) {
+	if ctx == nil || msg == "" {
+		return
+	}
+	ctx.AddToast(ui.Toast{ID: id, Title: msg, Timeout: -1})
+}

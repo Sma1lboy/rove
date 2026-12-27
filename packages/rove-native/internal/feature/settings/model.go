@@ -1,7 +1,6 @@
 package settings
 
 import (
-	"context"
 	"encoding/json"
 	"strings"
 	"sync"
@@ -104,19 +103,17 @@ func (m *model) reload() {
 	m.loading = true
 	m.mu.Unlock()
 	for {
-		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		var raw struct {
 			Prefs   map[string]json.RawMessage `json:"prefs"`
 			Options map[string]json.RawMessage `json:"options"`
 			Info    infoData                   `json:"info"`
 			Themes  []bridge.ThemeEntry        `json:"themes"`
 		}
-		err := m.app.Client.Request(ctx, "prefs.get", nil, &raw)
-		cancel()
+		err := kit.Call(m.app, 15*time.Second, "prefs.get", nil, &raw)
 		m.app.Post(func() {
 			if err != nil {
 				if m.loaded.Peek() == 0 {
-					m.err.Set(errorText(err))
+					m.err.Set(kit.ErrorText(err))
 					m.loaded.Set(2)
 				}
 				return
@@ -190,8 +187,6 @@ func (m *model) applySideEffects(s snap) {
 	}
 }
 
-func errorText(err error) string { return kit.ErrorText(err) }
-
 func (m *model) setPref(key string, value any) {
 	m.setPrefDone(key, value, nil)
 }
@@ -212,12 +207,10 @@ func (m *model) setPrefDone(key string, value any, done func(ok bool)) {
 	m.snap.Set(next)
 	m.applySideEffects(next)
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-		defer cancel()
 		var reply struct {
 			Prefs map[string]json.RawMessage `json:"prefs"`
 		}
-		reqErr := m.app.Client.Request(ctx, "prefs.set", map[string]any{"key": key, "value": value}, &reply)
+		reqErr := kit.Call(m.app, 15*time.Second, "prefs.set", map[string]any{"key": key, "value": value}, &reply)
 		m.app.Post(func() {
 			m.mu.Lock()
 			current := m.seq[key]

@@ -31,7 +31,7 @@ func searchResults(app *state.App, m *model) {
 						s.FontSize(sz.Body), s.Wrap(true),
 						s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 					)
-					settingButton(app, "settings-search-reset", tr("settings.searchClear"), false, nil, func() { m.query.Set("") })
+					kit.Button(app, kit.ButtonProps{Key: "settings-search-reset", Label: tr("settings.searchClear"), OnClick: func() { m.query.Set("") }})
 				})
 			}, func() {
 				ui.Column().Style(s.Width(s.Fill), s.Gap(2)).Children(func() {

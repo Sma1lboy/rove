@@ -2,7 +2,6 @@ package settings
 
 import (
 	"cmp"
-	"rove-native/internal/kit"
 	"slices"
 	"strconv"
 	"strings"
@@ -11,6 +10,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -145,8 +145,7 @@ func (st *browserDataState) savedText() string {
 func browserView(app *state.App, m *model) {
 	st := browserDataFor(m)
 	st.refresh()
-	confirmDialog(app, "browser-clear-cookies", st.ask, tr("settings.browser.clearConfirmTitle"),
-		tr("settings.browser.clearConfirmBody"), tr("settings.browser.clearConfirmAction"), true, st.clear)
+	kit.Confirm(app, kit.ConfirmProps{Key: "browser-clear-cookies", Open: st.ask, Title: tr("settings.browser.clearConfirmTitle"), Body: tr("settings.browser.clearConfirmBody"), Action: tr("settings.browser.clearConfirmAction"), Danger: true, OnConfirm: st.clear})
 
 	settingGroup(app, "settings.browser.groupSources", func() {
 		settingRow(app, "browser.import", tr("settings.browser.importRowLabel"), tr("settings.browser.note"), nil)
@@ -155,21 +154,21 @@ func browserView(app *state.App, m *model) {
 		func() {
 			settingRow(app, "browser.savedCookies", tr("settings.browser.savedLabel"), st.savedText, func() {
 				ui.Show(func() bool { return st.err.Get() != "" }, func() {
-					settingButton(app, "browser-cookies-retry", tr("settings.retry"), false, nil, st.refresh)
+					kit.Button(app, kit.ButtonProps{Key: "browser-cookies-retry", Label: tr("settings.retry"), OnClick: st.refresh})
 				}, func() {})
 			})
 		},
 		func() {
 			settingRow(app, "browser.clearCookies", tr("settings.browser.clearLabel"), tr("settings.browser.clearHint"), func() {
-				dangerButton(app, "browser-clear-cookies-button", func() string {
+				kit.Button(app, kit.ButtonProps{Key: "browser-clear-cookies-button", Label: func() string {
 					if st.busy.Get() {
 						return i18n.T("settings.browser.clearing")
 					}
 					return i18n.T("settings.browser.clearButton")
-				}, func() bool {
+				}, Tone: kit.DangerQuiet, Disabled: func() bool {
 					sum := st.summary.Get()
 					return st.busy.Get() || (sum != nil && sum.Count == 0)
-				}, func() { st.ask.Set(true) })
+				}, OnClick: func() { st.ask.Set(true) }})
 			})
 		},
 	)

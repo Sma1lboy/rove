@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"rove-native/internal/archiveflow"
 	"rove-native/internal/kit"
 	"strconv"
 	"strings"
@@ -229,7 +230,7 @@ func (m *dialogModel) landedToast(app *state.App, taskID, branch string, pf Pref
 		m.toast(done+"\n"+keptText(pf, reason), false, label, run)
 		return
 	}
-	m.toast(done, false, i18n.Peek("landflow.archive"), func() { m.archive(app, taskID, false) })
+	m.toast(done, false, i18n.Peek("landflow.archive"), func() { archiveflow.Request(app, []string{taskID}, nil) })
 }
 
 func (m *dialogModel) publishedToast(branch, host string, p Published) {

@@ -1,13 +1,13 @@
 package settings
 
 import (
-	"context"
 	"sync"
 	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -74,14 +74,12 @@ func (l *loader[T]) load() {
 	l.loading = true
 	l.mu.Unlock()
 	for {
-		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		var out T
-		err := l.app.Client.Request(ctx, l.op, l.args, &out)
-		cancel()
+		err := kit.Call(l.app, 15*time.Second, l.op, l.args, &out)
 		l.app.Post(func() {
 			if err != nil {
 				if l.loaded.Peek() == 0 {
-					l.err.Set(errorText(err))
+					l.err.Set(kit.ErrorText(err))
 					l.loaded.Set(2)
 				}
 				return
@@ -114,7 +112,7 @@ func loadStateFor[T any](m *model, key, op string, args map[string]any) *loader[
 }
 
 func loaderStatus[T any](app *state.App, l *loader[T], key, errKey string, retry func()) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	ui.Column().Style(s.Width(s.Fill), s.Gap(10)).Children(func() {
 		ui.Show(func() bool { return l.loaded.Get() == 0 }, func() {
 			ui.Text(tr("settings.loading")).Style(
@@ -126,7 +124,7 @@ func loaderStatus[T any](app *state.App, l *loader[T], key, errKey string, retry
 				s.FontSize(sz.Body), s.Wrap(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Error }),
 			)
-			settingButton(app, key+":retry", tr("settings.retry"), false, nil, retry)
+			kit.Button(app, kit.ButtonProps{Key: key + ":retry", Label: tr("settings.retry"), OnClick: retry})
 		})
 	})
 }

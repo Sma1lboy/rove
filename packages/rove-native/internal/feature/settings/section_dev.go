@@ -1,13 +1,13 @@
 package settings
 
 import (
-	"context"
-	"rove-native/internal/kit"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -51,20 +51,15 @@ func (ds *devState) run(m *model, op string, ask *ui.Signal[bool], done func()) 
 		return
 	}
 	ds.busy.Set(true)
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-		defer cancel()
-		err := m.app.Client.Request(ctx, op, map[string]any{}, nil)
-		m.app.Post(func() {
-			ds.busy.Set(false)
-			if err != nil {
-				kit.Toast(m.ctx, "error", errorText(err))
-				return
-			}
-			ask.Set(false)
-			done()
-		})
-	}()
+	kit.Go(m.app, 30*time.Second, op, map[string]any{}, func(_ any, err error) {
+		ds.busy.Set(false)
+		if err != nil {
+			kit.Toast(m.ctx, "error", kit.ErrorText(err))
+			return
+		}
+		ask.Set(false)
+		done()
+	})
 }
 
 func devView(app *state.App, m *model) {
@@ -80,29 +75,37 @@ func devView(app *state.App, m *model) {
 	settingGroupFoot(app, "", tr("settings.dev.doctorHint"),
 		func() {
 			settingRow(app, "dev.restart", tr("settings.dev.restart"), tr("settings.dev.restartHint"), func() {
-				settingButton(app, "dev-restart-button", tr("settings.dev.restartAction"), false, ds.busy.Get, func() {
+				kit.Button(app, kit.ButtonProps{Key: "dev-restart-button", Label: tr("settings.dev.restartAction"), Disabled: ds.busy.Get, OnClick: func() {
 					ds.askReset.Set(false)
 					ds.askRestart.Set(true)
+				}})
+			})
+			ui.Show(ds.askRestart.Get, func() {
+				ui.Column().Style(s.Width(s.Fill), s.Padding(0, 14, 12, 14)).Children(func() {
+					pageConfirm(app, "dev-restart", nil, tr("settings.dev.restartBody"), tr("settings.dev.restartAction"), false, ds.busy.Get, func() { ds.askRestart.Set(false) }, func() {
+						ds.run(m, "daemon.restart", ds.askRestart, func() { kit.Toast(m.ctx, "", i18n.Peek("settings.dev.restartDone")) })
+					})
 				})
-			})
-			confirmInline(app, "dev-restart", ds.askRestart, tr("settings.dev.restartBody"), tr("settings.dev.restartAction"), false, ds.busy.Get, func() {
-				ds.run(m, "daemon.restart", ds.askRestart, func() { kit.Toast(m.ctx, "", i18n.Peek("settings.dev.restartDone")) })
-			})
+			}, func() {})
 		},
 		func() {
 			settingRow(app, "dev.reset", tr("settings.dev.reset"), tr("settings.dev.resetHint"), func() {
-				settingButton(app, "dev-reset-button", tr("settings.dev.resetAction"), false, ds.busy.Get, func() {
+				kit.Button(app, kit.ButtonProps{Key: "dev-reset-button", Label: tr("settings.dev.resetAction"), Disabled: ds.busy.Get, OnClick: func() {
 					ds.askRestart.Set(false)
 					ds.askReset.Set(true)
-				})
+				}})
 			})
-			confirmInline(app, "dev-reset", ds.askReset, tr("settings.dev.resetBody"), tr("settings.dev.resetAction"), true, ds.busy.Get, func() {
-				ds.run(m, "dev.reset", ds.askReset, func() {
-					kit.Toast(m.ctx, "", i18n.Peek("settings.dev.resetDone"))
-					go m.reload()
-					app.RefreshTasks()
+			ui.Show(ds.askReset.Get, func() {
+				ui.Column().Style(s.Width(s.Fill), s.Padding(0, 14, 12, 14)).Children(func() {
+					pageConfirm(app, "dev-reset", nil, tr("settings.dev.resetBody"), tr("settings.dev.resetAction"), true, ds.busy.Get, func() { ds.askReset.Set(false) }, func() {
+						ds.run(m, "dev.reset", ds.askReset, func() {
+							kit.Toast(m.ctx, "", i18n.Peek("settings.dev.resetDone"))
+							go m.reload()
+							app.RefreshTasks()
+						})
+					})
 				})
-			})
+			}, func() {})
 		},
 	)
 	takes := voiceTakesGroup(app, m)

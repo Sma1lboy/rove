@@ -8,6 +8,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"rove-native/internal/archiveflow"
 	"rove-native/internal/bridge"
 	"rove-native/internal/feature/continuechat"
 	"rove-native/internal/i18n"
@@ -52,7 +53,7 @@ func (a *actions) togglePin(id string, pinned bool) {
 }
 
 func (a *actions) archive(id string) {
-	a.request("task.archive", map[string]any{"taskId": id, "archived": true})
+	archiveflow.Request(a.app, []string{id}, nil)
 }
 
 func (a *actions) openRename(id, title string) {

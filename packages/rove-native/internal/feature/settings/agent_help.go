@@ -1,7 +1,6 @@
 package settings
 
 import (
-	"context"
 	"errors"
 	"time"
 
@@ -28,9 +27,7 @@ func openAgentSessionThen(app *state.App, prompt string, failed func(error)) {
 
 func askAgent(app *state.App, prompt string, done func(err error)) {
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-		defer cancel()
-		taskID, err := startAgentSession(ctx, app, prompt)
+		taskID, err := startAgentSession(app, prompt)
 		app.Post(func() {
 			done(err)
 			if err == nil {
@@ -41,11 +38,11 @@ func askAgent(app *state.App, prompt string, done func(err error)) {
 	}()
 }
 
-func startAgentSession(ctx context.Context, app *state.App, prompt string) (string, error) {
+func startAgentSession(app *state.App, prompt string) (string, error) {
 	var reply struct {
 		TaskID string `json:"taskId"`
 	}
-	if err := app.Client.Request(ctx, "task.openScratch", map[string]any{}, &reply); err != nil {
+	if err := kit.Call(app, 20*time.Second, "task.openScratch", map[string]any{}, &reply); err != nil {
 		return "", err
 	}
 	if reply.TaskID == "" {
@@ -55,5 +52,5 @@ func startAgentSession(ctx context.Context, app *state.App, prompt string) (stri
 	if prompt != "" {
 		args["prompt"] = prompt
 	}
-	return reply.TaskID, app.Client.Request(ctx, "tab.new", args, nil)
+	return reply.TaskID, kit.Call(app, 20*time.Second, "tab.new", args, nil)
 }

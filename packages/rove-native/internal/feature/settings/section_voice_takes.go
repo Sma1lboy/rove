@@ -1,7 +1,6 @@
 package settings
 
 import (
-	"context"
 	"slices"
 	"strconv"
 	"strings"
@@ -11,6 +10,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -95,22 +95,16 @@ func (ts *takesState) load() {
 		return
 	}
 	ts.busy.Set(true)
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-		defer cancel()
-		var reply struct {
-			Takes []takeRecord `json:"takes"`
+	kit.Go(ts.app, 15*time.Second, "voice.takes", map[string]any{}, func(reply struct {
+		Takes []takeRecord `json:"takes"`
+	}, err error) {
+		ts.busy.Set(false)
+		ts.err.Set(kit.ErrorText(err))
+		if err == nil {
+			ts.takes.Set(reply.Takes)
+			ts.loaded.Set(true)
 		}
-		err := ts.app.Client.Request(ctx, "voice.takes", map[string]any{}, &reply)
-		ts.app.Post(func() {
-			ts.busy.Set(false)
-			ts.err.Set(errorText(err))
-			if err == nil {
-				ts.takes.Set(reply.Takes)
-				ts.loaded.Set(true)
-			}
-		})
-	}()
+	})
 }
 
 func voiceTakesGroup(app *state.App, m *model) ui.Element {
@@ -128,12 +122,12 @@ func voiceTakesGroup(app *state.App, m *model) ui.Element {
 				}
 				return i18n.T("settings.voice.takes.notLoaded")
 			}, takeMuted).Style(s.Grow(1), s.MinWidth(0), s.Wrap(true))
-			settingButton(app, "voice-takes-load", func() string {
+			kit.Button(app, kit.ButtonProps{Key: "voice-takes-load", Label: func() string {
 				if ts.loaded.Get() {
 					return i18n.T("settings.voice.takes.refresh")
 				}
 				return i18n.T("settings.voice.takes.load")
-			}, false, func() bool { return ts.busy.Get() }, ts.load)
+			}, Disabled: func() bool { return ts.busy.Get() }, OnClick: ts.load})
 		})
 		notice := func(show func() bool, key string) {
 			ui.Show(show, func() {
@@ -168,7 +162,7 @@ func takeNumber(v float64) string {
 }
 
 func takeMeta(app *state.App, text func() string, color takeColor) ui.Element {
-	return ui.Text(text).Style(s.FontSize(typeScale(app).Meta), s.LineHeight(theme.BodyLineHeight), color.attr(app))
+	return ui.Text(text).Style(s.FontSize(kit.Type(app).Meta), s.LineHeight(theme.BodyLineHeight), color.attr(app))
 }
 
 func (t takeRecord) summary() string {
@@ -201,7 +195,7 @@ func (t takeRecord) facts() string {
 }
 
 func voiceTakeRow(app *state.App, t takeRecord) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	open := ui.NewSignal(false)
 	co := ui.CollapsibleBase(open)
 	co.Trigger.Label(t.summary).Style(
@@ -241,7 +235,7 @@ func voiceTakeRow(app *state.App, t takeRecord) {
 }
 
 func takeTerms(app *state.App, terms []takeTerm) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Gap(8)).Children(func() {
 		for _, term := range terms {
 			color := takeColor(takeSubtle)
@@ -266,7 +260,7 @@ func takeRevision(app *state.App, before, after string) {
 			ui.Text(dropped).Style(s.Strikethrough(true), takeColor(takeError).attr(app))
 		}
 		ui.Text(string(to[kept:])).Style(takeColor(takeInk).attr(app))
-	}).Selectable().Style(s.Grow(1), s.MinWidth(0), s.FontSize(typeScale(app).Body), s.LineHeight(theme.BodyLineHeight))
+	}).Selectable().Style(s.Grow(1), s.MinWidth(0), s.FontSize(kit.Type(app).Body), s.LineHeight(theme.BodyLineHeight))
 }
 
 func takePartials(app *state.App, t takeRecord) {
@@ -355,5 +349,5 @@ func takePolishLine(app *state.App, p takePolish) {
 		if p.Error != "" {
 			ui.Text(" · " + p.Error).Style(takeColor(takeError).attr(app))
 		}
-	}).Style(s.FontSize(typeScale(app).Meta), s.LineHeight(theme.BodyLineHeight))
+	}).Style(s.FontSize(kit.Type(app).Meta), s.LineHeight(theme.BodyLineHeight))
 }

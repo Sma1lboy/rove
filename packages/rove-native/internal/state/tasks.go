@@ -20,6 +20,7 @@ type TabStatus struct {
 	Reason      string  `json:"reason"`
 	Since       float64 `json:"since"`
 	AutoResumes bool    `json:"autoResumes"`
+	Alive       bool    `json:"alive"`
 }
 
 type Engine struct {

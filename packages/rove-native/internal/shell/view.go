@@ -9,6 +9,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"rove-native/internal/archiveflow"
 	"rove-native/internal/desktop"
 	"rove-native/internal/feature"
 	"rove-native/internal/feature/bots"
@@ -108,6 +109,7 @@ func View(app *state.App, reg *feature.Registry) func() {
 				overlay(app, reg)
 			}
 			landflow.Dialogs(app)
+			archiveflow.Dialogs(app)
 			helpOverlay(app, reg, keyStore)
 			keyGuideOverlay(app, reg, keyStore)
 			ui.Show(func() bool { return lost.Get() }, func() {

@@ -8,6 +8,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/icons"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -73,10 +74,6 @@ func everyVisible(c *ui.Context, every time.Duration, fn func()) {
 	ui.OnCleanup(stop)
 }
 
-func pageScale(app *state.App) theme.TypeScale {
-	return theme.Type(func() float64 { return app.Prefs.Get().UIFontSize })
-}
-
 func paint(app *state.App, pick func(p theme.Palette) s.Color) func() s.Color {
 	return func() s.Color { return pick(app.Palette.Get()) }
 }
@@ -90,7 +87,7 @@ func errorTone(p theme.Palette) s.Color   { return p.Error.Mix(p.Ink, 0.15) }
 
 func metaText(app *state.App, text func() string, tone func(p theme.Palette) s.Color) ui.Element {
 	return ui.Text(text).Style(
-		s.FontSize(pageScale(app).Meta), s.LineHeight(theme.BodyLineHeight), s.TextColor(paint(app, tone)),
+		s.FontSize(kit.Type(app).Meta), s.LineHeight(theme.BodyLineHeight), s.TextColor(paint(app, tone)),
 	)
 }
 
@@ -102,73 +99,7 @@ func pageErrorLine(app *state.App, text func() string) {
 
 func codeNote(app *state.App, text func() string, tone func(p theme.Palette) s.Color) ui.Element {
 	return codeText(app, text).Style(
-		s.FontSize(pageScale(app).Meta), s.LineHeight(theme.BodyLineHeight), s.TextColor(paint(app, tone)),
-	)
-}
-
-type pageButtonLook struct {
-	tone     string
-	height   float32
-	disabled func() bool
-}
-
-func pageButton(app *state.App, key string, label func() string, look pageButtonLook, onClick func()) ui.Element {
-	height := look.height
-	if height == 0 {
-		height = 28
-	}
-	inset := float32(12)
-	switch {
-	case height <= 24:
-		inset = 8
-	case height >= 32:
-		inset = 16
-	}
-	hovered := ui.NewSignal(false)
-	lit := func() bool { return hovered.Get() && (look.disabled == nil || !look.disabled()) }
-	solid := look.tone == "primary" || look.tone == "danger"
-	fill := func(p theme.Palette) s.Color {
-		base := p.Accent
-		if look.tone == "danger" {
-			base = p.Error
-		}
-		if lit() {
-			return base.Mix(p.Ink, 0.12)
-		}
-		return base
-	}
-	el := ui.Button(label).Key(key).OnHover(hovered.Set).OnClick(onClick)
-	if look.disabled != nil {
-		el.Disabled(look.disabled)
-	}
-	return el.Style(
-		s.Height(height), s.Padding(0, inset), s.Radius(8), s.NoShrink(true),
-		s.FontSize(pageScale(app).Meta), s.FontWeight(s.Medium), s.BorderWidth(1),
-		s.Background(paint(app, func(p theme.Palette) s.Color {
-			switch {
-			case solid:
-				return fill(p)
-			case lit():
-				return p.Menu
-			}
-			return p.Inset
-		})),
-		s.BorderColor(paint(app, func(p theme.Palette) s.Color {
-			switch {
-			case solid:
-				return fill(p)
-			case lit():
-				return p.LineActive
-			}
-			return p.Line
-		})),
-		s.TextColor(paint(app, func(p theme.Palette) s.Color {
-			if solid {
-				return p.Paper
-			}
-			return p.Ink
-		})),
-		s.Hover(), s.Pressed(), s.Disabled(s.Opacity(0.5)),
+		s.FontSize(kit.Type(app).Meta), s.LineHeight(theme.BodyLineHeight), s.TextColor(paint(app, tone)),
 	)
 }
 
@@ -186,60 +117,20 @@ func pageLink(app *state.App, key string, label func() string, disabled func() b
 	})
 }
 
-func pageIconButton(app *state.App, key, icon string, label func() string, glyph float32, onClick func()) ui.Element {
-	hovered := ui.NewSignal(false)
-	return bareButton(key, label, nil, onClick).OnHover(hovered.Set).Tooltip(label).Style(
-		s.Width(28), s.Height(28), s.Radius(999), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center),
-		s.Background(paint(app, func(p theme.Palette) s.Color {
-			if hovered.Get() {
-				return p.Hover
-			}
-			return s.Transparent
-		})),
-	).Children(func() {
-		icons.Icon(icon).Style(
-			s.Width(glyph), s.Height(glyph),
-			s.TextColor(paint(app, func(p theme.Palette) s.Color {
-				if hovered.Get() {
-					return p.Ink
-				}
-				return p.Subtle
-			})),
-		)
-	})
-}
-
-type pageMenuItem struct {
-	label  string
-	danger bool
-	run    func()
-}
-
-func pageMore(app *state.App, key string, label func() string, items func() []pageMenuItem) {
-	pageIconButton(app, key, "dots", label, 14, func() {}).PopoverMenuButton(func(menu *ui.Menu) {
-		for _, item := range items() {
-			row := menu.Item(item.label).OnClick(item.run)
-			if item.danger {
-				row.Danger()
-			}
-		}
-	})
-}
-
 func pageIconRow(app *state.App, key, icon string, label func() string, disabled func() bool, onClick func()) {
 	tone := s.TextColor(paint(app, func(p theme.Palette) s.Color { return p.Accent }))
 	bareButton(key, label, disabled, onClick).Style(
 		s.Width(s.Fill), s.MinHeight(36), s.Gap(8), s.Align(s.Center), s.Justify(s.Start), s.Radius(8),
 	).Children(func() {
 		icons.Icon(icon).Style(s.Width(14), s.Height(14), s.NoShrink(true), tone)
-		ui.Text(label).Style(s.FontSize(pageScale(app).Meta), tone, s.GroupHover(s.Underline(true)))
+		ui.Text(label).Style(s.FontSize(kit.Type(app).Meta), tone, s.GroupHover(s.Underline(true)))
 	})
 }
 
 func pageInputStyle(app *state.App, mono bool) s.Attr {
 	base := s.Of(
 		s.Height(32), s.Padding(0, 12), s.Radius(8), s.Grow(1), s.MinWidth(0),
-		s.FontSize(pageScale(app).Meta), s.Background(s.Transparent), s.BorderWidth(1),
+		s.FontSize(kit.Type(app).Meta), s.Background(s.Transparent), s.BorderWidth(1),
 		s.TextColor(paint(app, inkTone)), s.PlaceholderColor(paint(app, subtleTone)),
 		s.BorderColor(paint(app, func(p theme.Palette) s.Color { return p.Line })),
 		s.Hover(s.BorderColor(s.Palette.BorderStrong)),
@@ -262,7 +153,7 @@ func insetBox(app *state.App) s.Attr {
 func briefBox(app *state.App, text string) {
 	ui.ScrollView().Style(insetBox(app), s.MaxHeight(280)).Children(func() {
 		ui.Text(text).Style(
-			s.Font(theme.MonoFont), s.FontSize(pageScale(app).Mono), s.LineHeight(1.5), s.TextColor(paint(app, inkTone)),
+			s.Font(theme.MonoFont), s.FontSize(kit.Type(app).Mono), s.LineHeight(1.5), s.TextColor(paint(app, inkTone)),
 		).Selectable()
 	})
 }
@@ -288,7 +179,7 @@ func pagePending[T any](app *state.App, l *loader[T], key, failedKey string, row
 	ui.Show(func() bool { return l.loaded.Get() == 2 }, func() {
 		ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.GapX(12), s.GapY(8), s.Padding(12, 0), s.Align(s.Center)).Children(func() {
 			metaText(app, func() string { return tf(failedKey, "error", l.err.Get()) }, errorTone)
-			pageButton(app, key+":retry", tr("settings.retry"), pageButtonLook{}, l.reset)
+			kit.Button(app, kit.ButtonProps{Key: key + ":retry", Label: tr("settings.retry"), OnClick: l.reset})
 		})
 	})
 }
@@ -310,10 +201,10 @@ func pageDialog(app *state.App, open *ui.Signal[bool], width float32, title func
 		)
 		ui.Row().Style(s.Width(s.Fill), s.NoShrink(true), s.Gap(12), s.Align(s.Center)).Children(func() {
 			ui.Text(title).Style(
-				s.Grow(1), s.MinWidth(0), s.FontSize(pageScale(app).Display), s.LineHeight(theme.BodyLineHeight),
+				s.Grow(1), s.MinWidth(0), s.FontSize(kit.Type(app).Display), s.LineHeight(theme.BodyLineHeight),
 				s.FontWeight(s.Semibold), s.TextColor(paint(app, inkTone)),
 			)
-			pageIconButton(app, "dialog-close", "close", tr("settings.close"), 14, func() { open.Set(false) })
+			kit.IconButton(app, kit.IconButtonProps{Key: "dialog-close", Icon: "close", Label: tr("settings.close"), IconSize: 14, OnClick: func() { open.Set(false) }})
 		})
 		ui.ScrollView().Style(s.Width(s.Fill), s.MinHeight(0), s.Shrink(1)).Children(func() {
 			ui.Column().Style(s.Width(s.Fill), s.Gap(12), s.Padding(2)).Children(body)
@@ -321,28 +212,34 @@ func pageDialog(app *state.App, open *ui.Signal[bool], width float32, title func
 	})
 }
 
-func pageConfirm(app *state.App, key string, title, body, action func() string, busy func() bool, onCancel, onConfirm func()) {
+func pageConfirm(app *state.App, key string, title, body, action func() string, danger bool, busy func() bool, onCancel, onConfirm func()) {
 	ui.Column().Style(
 		s.Width(s.Fill), s.Gap(4), s.Padding(15), s.Radius(12), s.BorderWidth(1),
 		s.Background(paint(app, func(p theme.Palette) s.Color { return p.Inset })),
 		s.BorderColor(paint(app, func(p theme.Palette) s.Color { return p.Line })),
-	).OnKey(func(k ui.KeyEvent) bool {
-		if k.Key != ui.KeyEscape || k.Mods != 0 || busy() {
+	).Key(key).OnKey(func(k ui.KeyEvent) bool {
+		if k.Key != ui.KeyEscape || k.Mods != 0 {
 			return false
 		}
-		onCancel()
+		if !busy() {
+			onCancel()
+		}
 		return true
 	}).Children(func() {
 		if title != nil {
 			ui.Text(title).Style(
-				s.FontSize(pageScale(app).Body), s.FontWeight(s.Semibold), s.TextColor(paint(app, inkTone)),
+				s.FontSize(kit.Type(app).Body), s.FontWeight(s.Semibold), s.TextColor(paint(app, inkTone)),
 			)
 		}
 		metaText(app, body, subtleTone)
 		ui.Row().Style(s.Width(s.Fill), s.MarginTop(12), s.Gap(8), s.Wrap(true), s.Justify(s.End)).Children(func() {
-			cancel := pageButton(app, key+":cancel", tr("settings.cancel"), pageButtonLook{height: 32, disabled: busy}, onCancel)
+			cancel := kit.Button(app, kit.ButtonProps{Key: key + ":cancel", Label: tr("settings.cancel"), Height: 32, Disabled: busy, OnClick: onCancel})
 			cancel.AutoFocus()
-			pageButton(app, key+":confirm", action, pageButtonLook{tone: "danger", height: 32, disabled: busy}, onConfirm)
+			tone := kit.Primary
+			if danger {
+				tone = kit.Danger
+			}
+			kit.Button(app, kit.ButtonProps{Key: key + ":confirm", Label: action, Tone: tone, Height: 32, Disabled: busy, OnClick: onConfirm})
 		})
 	})
 }
@@ -352,15 +249,15 @@ func pageCopyButton(app *state.App, key string, label, copied func() string, tex
 	done := ui.NewSignal(false)
 	cancel := func() {}
 	ui.OnCleanup(func() { cancel() })
-	pageButton(app, key, func() string {
+	kit.Button(app, kit.ButtonProps{Key: key, Label: func() string {
 		if done.Get() {
 			return copied()
 		}
 		return label()
-	}, pageButtonLook{height: 24}, func() {
+	}, Height: 24, OnClick: func() {
 		c.WriteClipboard(text)
 		cancel()
 		done.Set(true)
 		cancel = c.After(1500*time.Millisecond, func() { done.Set(false) })
-	})
+	}})
 }

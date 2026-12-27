@@ -41,6 +41,12 @@ type ConfirmProps struct {
 	Danger              bool
 	OnConfirm           func()
 
+	// DangerNow replaces Danger when the dialog's content changes while open.
+	DangerNow func() bool
+	// Secondary labels a second action, hidden while it returns "".
+	Secondary   func() string
+	OnSecondary func()
+
 	// With Busy set the dialog stays open after OnConfirm: the caller closes it
 	// when the request settles, and Error shows why it did not.
 	Busy     func() bool
@@ -77,16 +83,31 @@ func Confirm(app *state.App, p ConfirmProps) {
 					p.OnCancel()
 				}
 			}})
-			tone := Primary
-			if p.Danger {
-				tone = Danger
+			if p.Secondary != nil {
+				ui.Dynamic(func() {
+					if p.Secondary() == "" {
+						return
+					}
+					Button(app, ButtonProps{Key: p.Key + ":secondary", Label: p.Secondary, Tone: DangerQuiet, Disabled: busy, OnClick: p.OnSecondary})
+				})
 			}
-			Button(app, ButtonProps{Key: p.Key + ":confirm", Label: p.Action, Tone: tone, Disabled: busy, OnClick: func() {
-				if p.Busy == nil {
-					p.Open.Set(false)
+			confirm := func(danger bool) {
+				tone := Primary
+				if danger {
+					tone = Danger
 				}
-				p.OnConfirm()
-			}}).Focus()
+				Button(app, ButtonProps{Key: p.Key + ":confirm", Label: p.Action, Tone: tone, Disabled: busy, OnClick: func() {
+					if p.Busy == nil {
+						p.Open.Set(false)
+					}
+					p.OnConfirm()
+				}}).Focus()
+			}
+			if p.DangerNow == nil {
+				confirm(p.Danger)
+			} else {
+				ui.Dynamic(func() { confirm(p.DangerNow()) })
+			}
 		})
 	})
 }

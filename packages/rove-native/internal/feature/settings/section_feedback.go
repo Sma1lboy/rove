@@ -1,12 +1,10 @@
 package settings
 
 import (
-	"context"
 	"encoding/json"
 	"log"
 	"os"
 	"path/filepath"
-	"rove-native/internal/kit"
 	"strconv"
 	"strings"
 	"time"
@@ -15,6 +13,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -141,23 +140,17 @@ func (st *feedbackState) file() {
 	st.reply.Set(nil)
 	st.reportFailed.Set(false)
 	args := map[string]any{"title": feedbackTitle(body), "body": body, "kind": st.kind.Peek()}
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
-		defer cancel()
-		var reply feedbackReply
-		err := st.m.app.Client.Request(ctx, "feedback.send", args, &reply)
-		st.m.app.Post(func() {
-			st.busy.Set(false)
-			if err != nil {
-				kit.Toast(st.m.ctx, "error", errorText(err))
-				return
-			}
-			st.reply.Set(&reply)
-			if reply.Filed {
-				st.clear(text)
-			}
-		})
-	}()
+	kit.Go(st.m.app, 60*time.Second, "feedback.send", args, func(reply feedbackReply, err error) {
+		st.busy.Set(false)
+		if err != nil {
+			kit.Toast(st.m.ctx, "error", kit.ErrorText(err))
+			return
+		}
+		st.reply.Set(&reply)
+		if reply.Filed {
+			st.clear(text)
+		}
+	})
 }
 
 func (st *feedbackState) draftIssue() {
@@ -182,7 +175,7 @@ func (st *feedbackState) draftIssue() {
 }
 
 func feedbackView(app *state.App, m *model) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	st := feedbackFor(m)
 	cancelSave := func() {}
 	ui.Watch(func() feedbackDraft { return feedbackDraft{Kind: st.kind.Get(), Text: st.text.Get()} }, func(_, _ feedbackDraft) {
@@ -215,7 +208,7 @@ func feedbackView(app *state.App, m *model) {
 		area.Placeholder(tr("settings.feedback.prompt"))
 		area.Lines(4, 14)
 		area.Label(tr("settings.feedback.prompt")).Key("feedback-text").Style(
-			inputStyle(app), s.Height(s.Auto), s.Width(s.Fill), s.MinHeight(96), s.Padding(8, 10),
+			kit.Input(app), s.Height(s.Auto), s.Width(s.Fill), s.MinHeight(96), s.Padding(8, 10),
 			s.LineHeight(theme.BodyLineHeight),
 		)
 		feedbackOutcome(app, st)
@@ -223,9 +216,8 @@ func feedbackView(app *state.App, m *model) {
 			segmentedChoice(app, "feedback.kind", func() []string { return []string{"bug", "idea", "question"} },
 				labelOfT("settings.feedback."), st.kind.Get, st.kind.Set)
 			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
-				settingButton(app, "feedback-submit", tr("settings.feedback.fileAsIs"), false,
-					func() bool { return st.busy.Get() || strings.TrimSpace(st.text.Get()) == "" }, st.file)
-				settingButton(app, "feedback-draft", tr("settings.feedback.draft"), true, st.busy.Get, st.draftIssue)
+				kit.Button(app, kit.ButtonProps{Key: "feedback-submit", Label: tr("settings.feedback.fileAsIs"), Disabled: func() bool { return st.busy.Get() || strings.TrimSpace(st.text.Get()) == "" }, OnClick: st.file})
+				kit.Button(app, kit.ButtonProps{Key: "feedback-draft", Label: tr("settings.feedback.draft"), Tone: kit.Primary, Disabled: st.busy.Get, OnClick: st.draftIssue})
 			})
 		})
 		note("settings.feedback.note")
@@ -255,7 +247,7 @@ func feedbackOutcome(app *state.App, st *feedbackState) {
 				ui.Link(label, reply.URL)
 			}
 		}).Style(
-			s.FontSize(typeScale(app).Meta), s.Wrap(true), s.LineHeight(theme.BodyLineHeight),
+			s.FontSize(kit.Type(app).Meta), s.Wrap(true), s.LineHeight(theme.BodyLineHeight),
 			s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 		)
 	})

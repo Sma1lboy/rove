@@ -11,8 +11,6 @@ import (
 	"rove-native/internal/theme"
 )
 
-func typeScale(app *state.App) theme.TypeScale { return kit.Type(app) }
-
 func Register(r *feature.Registry) {
 	r.AddPage(feature.Page{
 		ID:    "settings",
@@ -198,11 +196,11 @@ func statusPane(app *state.App, m *model) {
 				s.FontSize(sz.Body), s.Wrap(true), s.TextAlign(s.Center),
 				s.TextColor(func() s.Color { return app.Palette.Get().Error }),
 			)
-			settingButton(app, "settings-retry", tr("settings.retry"), false, nil, func() {
+			kit.Button(app, kit.ButtonProps{Key: "settings-retry", Label: tr("settings.retry"), OnClick: func() {
 				m.err.Set("")
 				m.loaded.Set(0)
 				go m.reload()
-			})
+			}})
 		})
 	})
 }

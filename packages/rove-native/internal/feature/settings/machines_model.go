@@ -1,9 +1,7 @@
 package settings
 
 import (
-	"context"
 	"maps"
-	"rove-native/internal/kit"
 	"strconv"
 	"strings"
 	"time"
@@ -12,6 +10,7 @@ import (
 
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -112,7 +111,7 @@ func (c *connector) send(doing, at string, args map[string]any) {
 	step := &connectStep{}
 	c.m.call("machines.add", args, step, machineConnectTimeout, func(err error) {
 		if err != nil {
-			c.view.Set(connectView{at: at, err: errorText(err)})
+			c.view.Set(connectView{at: at, err: kit.ErrorText(err)})
 			return
 		}
 		if step.Step == "added" {
@@ -199,9 +198,7 @@ func (m *machinesModel) newConnector() *connector {
 
 func (m *machinesModel) call(op string, args map[string]any, out any, timeout time.Duration, done func(err error)) {
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), timeout)
-		defer cancel()
-		err := m.app.Client.Request(ctx, op, args, out)
+		err := kit.Call(m.app, timeout, op, args, out)
 		m.app.Post(func() { done(err) })
 	}()
 }
@@ -269,12 +266,6 @@ func (m *machinesModel) aliases() []string {
 	return out
 }
 
-func (m *machinesModel) toast(message string) {
-	if m.ctx != nil {
-		m.ctx.AddToast(ui.Toast{Title: message})
-	}
-}
-
 func (m *machinesModel) start(alias string) {
 	m.open.Set(false)
 	feature.OpenNewSession(m.app, state.NewSessionSeed{Machine: alias})
@@ -289,7 +280,7 @@ func (m *machinesModel) newSandbox() {
 	m.call("machines.sandboxNew", map[string]any{"provider": "e2b"}, nil, machineConnectTimeout, func(err error) {
 		m.sandboxBusy.Set(false)
 		if err != nil {
-			m.sandboxNote.Set(tfp("machines.sandboxFailed", "message", errorText(err)))
+			m.sandboxNote.Set(tfp("machines.sandboxFailed", "message", kit.ErrorText(err)))
 			return
 		}
 		m.sandboxNote.Set("")
@@ -316,7 +307,7 @@ func (m *machinesModel) update(w *machineWork) {
 		w.updating.Set(false)
 		switch {
 		case err != nil:
-			w.note.Set(tfp("machines.updateFailed", "message", errorText(err)))
+			w.note.Set(tfp("machines.updateFailed", "message", kit.ErrorText(err)))
 		case !out.OK:
 			w.note.Set(tfp("machines.updateFailed", "message", out.Message))
 		default:
@@ -338,7 +329,7 @@ func (m *machinesModel) closeSandbox(w *machineWork) {
 	m.call("machines.sandboxClose", map[string]any{"machine": w.alias}, nil, machineCallTimeout, func(err error) {
 		if err != nil {
 			w.closing.Set("")
-			w.note.Set(tfp("machines.closeFailed", "message", errorText(err)))
+			w.note.Set(tfp("machines.closeFailed", "message", kit.ErrorText(err)))
 			return
 		}
 		delete(m.work, w.alias)
@@ -369,7 +360,7 @@ func (m *machinesModel) saveName(w *machineWork) {
 	m.call("machines.rename", args, nil, machineCallTimeout, func(err error) {
 		w.busy.Set(false)
 		if err != nil {
-			w.err.Set(tfp("machines.renameFailed", "message", errorText(err)))
+			w.err.Set(tfp("machines.renameFailed", "message", kit.ErrorText(err)))
 			return
 		}
 		w.stopManaging()
@@ -389,7 +380,7 @@ func (m *machinesModel) remove(w *machineWork, name string) {
 	m.call("machines.remove", map[string]any{"machine": w.alias}, &out, machineCallTimeout, func(err error) {
 		w.busy.Set(false)
 		if err != nil {
-			w.err.Set(tfp("machines.removeFailed", "message", errorText(err)))
+			w.err.Set(tfp("machines.removeFailed", "message", kit.ErrorText(err)))
 			return
 		}
 		key := "machines.removed"

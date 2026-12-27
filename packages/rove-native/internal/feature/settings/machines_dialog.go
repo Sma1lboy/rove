@@ -11,6 +11,7 @@ import (
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -160,34 +161,34 @@ func machineView(app *state.App, m *machinesModel, w *machineWork) {
 				})
 			})
 			ui.Show(online, func() {
-				pageIconButton(app, "machine-new:"+w.alias, "edit-box", tr("machines.newHere"), 14, func() { m.start(w.alias) })
+				kit.IconButton(app, kit.IconButtonProps{Key: "machine-new:" + w.alias, Icon: "edit-box", Label: tr("machines.newHere"), IconSize: 14, OnClick: func() { m.start(w.alias) }})
 			})
-			pageMore(app, "machine-more:"+w.alias, named("machines.more"), func() []pageMenuItem {
+			kit.MoreMenu(app, "machine-more:"+w.alias, named("machines.more"), func() []kit.MenuAction {
 				return machineMenu(m, w, ui.Untrack(row), toggle)
-			})
+			}, 14)
 		})
 		machineUnder(app, m, w, row, groups)
 	})
 }
 
-func machineMenu(m *machinesModel, w *machineWork, row machineRow, toggle func(string)) []pageMenuItem {
-	var items []pageMenuItem
+func machineMenu(m *machinesModel, w *machineWork, row machineRow, toggle func(string)) []kit.MenuAction {
+	var items []kit.MenuAction
 	if row.State == "online" {
 		label := "machines.repos"
 		if w.shown.Peek() == "repos" {
 			label = "machines.hideRepos"
 		}
-		items = append(items, pageMenuItem{label: i18n.Peek(label), run: func() { toggle("repos") }})
+		items = append(items, kit.MenuAction{Label: i18n.Peek(label), Run: func() { toggle("repos") }})
 	}
 	if row.Sandbox {
 		if w.closing.Peek() == "" {
-			items = append(items, pageMenuItem{label: i18n.Peek("machines.closeSandbox"), danger: true, run: func() { w.closing.Set("ask") }})
+			items = append(items, kit.MenuAction{Label: i18n.Peek("machines.closeSandbox"), Danger: true, Run: func() { w.closing.Set("ask") }})
 		}
 		return items
 	}
 	return append(items,
-		pageMenuItem{label: i18n.Peek("machines.rename"), run: func() { w.manage("rename", row) }},
-		pageMenuItem{label: i18n.Peek("machines.remove"), danger: true, run: func() { w.manage("remove", row) }},
+		kit.MenuAction{Label: i18n.Peek("machines.rename"), Run: func() { w.manage("rename", row) }},
+		kit.MenuAction{Label: i18n.Peek("machines.remove"), Danger: true, Run: func() { w.manage("remove", row) }},
 	)
 }
 
@@ -238,7 +239,7 @@ func machineUnder(app *state.App, m *machinesModel, w *machineWork, row func() m
 			ui.Show(func() bool { return w.managing.Get() == "rename" }, func() { renameMachine(app, m, w) })
 			ui.Show(func() bool { return w.managing.Get() == "remove" }, func() { removeMachine(app, m, w, row) })
 			ui.Show(func() bool { return w.closing.Get() == "ask" }, func() {
-				pageConfirm(app, "machine-close:"+w.alias, nil, tr("machines.closeSandboxBody"), tr("machines.closeSandboxYes"),
+				pageConfirm(app, "machine-close:"+w.alias, nil, tr("machines.closeSandboxBody"), tr("machines.closeSandboxYes"), true,
 					func() bool { return false }, func() { w.closing.Set("") }, func() { m.closeSandbox(w) })
 			})
 			ui.Show(func() bool { return w.shown.Get() == "tasks" }, func() { machineTasks(app, m, groups) })

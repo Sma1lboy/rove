@@ -291,6 +291,7 @@ func activate(fn func()) func(ui.KeyEvent) bool {
 // Ink and Muted are Link colours.
 func Ink(p theme.Palette) s.Color   { return p.Ink }
 func Muted(p theme.Palette) s.Color { return p.Muted }
+func Red(p theme.Palette) s.Color   { return p.Error }
 
 // Fixed is a label that never changes.
 func Fixed(text string) func() string { return func() string { return text } }

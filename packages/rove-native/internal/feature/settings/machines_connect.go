@@ -8,6 +8,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -92,18 +93,16 @@ func connectStepText(app *state.App, step *connectStep) {
 }
 
 func connectButtons(app *state.App, c *connector, step *connectStep, key string) {
-	primary := pageButtonLook{tone: "primary"}
 	switch step.Step {
 	case "added":
-		pageButton(app, key+":new", tr("machines.newHere"), primary, func() { c.m.start(step.Alias) })
+		kit.Button(app, kit.ButtonProps{Key: key + ":new", Label: tr("machines.newHere"), Tone: kit.Primary, OnClick: func() { c.m.start(step.Alias) }})
 		return
 	case "host-key":
-		pageButton(app, key+":trust", tr("machines.trust"), primary, func() { c.trust(slices.Clone(step.Fingerprints)) })
+		kit.Button(app, kit.ButtonProps{Key: key + ":trust", Label: tr("machines.trust"), Tone: kit.Primary, OnClick: func() { c.trust(slices.Clone(step.Fingerprints)) }})
 		return
 	}
 	if fix := step.Fix; fix != nil {
-		pageButton(app, key+":fix", func() string { return tf("machines.fix."+fix.ID, "machine", step.Target) },
-			pageButtonLook{tone: "primary", height: 24}, func() { c.fix(fix.ID) })
+		kit.Button(app, kit.ButtonProps{Key: key + ":fix", Label: func() string { return tf("machines.fix."+fix.ID, "machine", step.Target) }, Tone: kit.Primary, Height: 24, OnClick: func() { c.fix(fix.ID) }})
 	}
 	if step.Reason != "bad-address" {
 		pageLink(app, key+":again", tr("machines.checkAgain"), nil, c.again)
@@ -149,11 +148,7 @@ func addMachineForm(app *state.App, m *machinesModel, first func() bool) {
 			input.OnSubmit(submit).OnChange(m.add.clear)
 			input.Key("machine-address").Label(tr("machines.address")).Disabled(m.add.busy).Style(pageInputStyle(app, false))
 			ui.DynamicOn(func() bool { return m.add.view.Get().active() }, func(asked bool) {
-				look := pageButtonLook{tone: "primary", height: 32, disabled: func() bool { return typed() == "" || m.add.busy() }}
-				if asked {
-					look.tone = ""
-				}
-				pageButton(app, "machine-connect", tr("machines.connect"), look, submit)
+				kit.Button(app, kit.ButtonProps{Key: "machine-connect", Label: tr("machines.connect"), Tone: kit.PrimaryIf(!asked), Height: 32, Disabled: func() bool { return typed() == "" || m.add.busy() }, OnClick: submit})
 			})
 			input.AutoFocus()
 		})
@@ -208,9 +203,8 @@ func renameMachine(app *state.App, m *machinesModel, w *machineWork) {
 				w.stopManaging()
 				return true
 			}).Style(pageInputStyle(app, false))
-			pageButton(app, "machine-name-cancel:"+w.alias, tr("settings.cancel"), pageButtonLook{}, w.stopManaging)
-			pageButton(app, "machine-name-save:"+w.alias, tr("machines.save"),
-				pageButtonLook{tone: "primary", disabled: w.busy.Get}, save)
+			kit.Button(app, kit.ButtonProps{Key: "machine-name-cancel:" + w.alias, Label: tr("settings.cancel"), OnClick: w.stopManaging})
+			kit.Button(app, kit.ButtonProps{Key: "machine-name-save:" + w.alias, Label: tr("machines.save"), Tone: kit.Primary, Disabled: w.busy.Get, OnClick: save})
 			input.AutoFocus()
 		})
 		pageErrorLine(app, w.err.Get)
@@ -222,7 +216,7 @@ func removeMachine(app *state.App, m *machinesModel, w *machineWork, row func() 
 	pageConfirm(app, "machine-remove:"+w.alias,
 		func() string { return tf("machines.removeTitle", "machine", name()) },
 		func() string { return m.removalBody(w.alias, name()) },
-		tr("machines.removeYes"), w.busy.Get, w.stopManaging,
+		tr("machines.removeYes"), true, w.busy.Get, w.stopManaging,
 		func() { m.remove(w, ui.Untrack(name)) })
 	pageErrorLine(app, w.err.Get)
 }

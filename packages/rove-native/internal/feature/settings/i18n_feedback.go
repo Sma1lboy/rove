@@ -21,6 +21,11 @@ var zhFeedback = map[string]string{
 	"settings.feedback.sent":         "已提交 issue #{number}",
 	"settings.feedback.notFiled":     "还没提交。{hint}",
 	"settings.feedback.openLink":     "打开预填好的 issue",
+	"settings.feedback.kind":         "类型",
+	"settings.feedback.placeholder":  "描述你遇到的情况或想要的功能…",
+	"settings.feedback.sending":      "提交中…",
+	"settings.feedback.empty":        "请先写点内容。",
+	"settings.feedback.draftNote":    "让 agent 起草 issue 需要 Scratch 会话，原生客户端暂不支持。",
 }
 
 var enFeedback = map[string]string{
@@ -38,4 +43,9 @@ var enFeedback = map[string]string{
 	"settings.feedback.sent":         "Filed issue #{number}",
 	"settings.feedback.notFiled":     "Not filed yet. {hint}",
 	"settings.feedback.openLink":     "Open the prefilled issue",
+	"settings.feedback.kind":         "Kind",
+	"settings.feedback.placeholder":  "Describe what happened or what you want…",
+	"settings.feedback.sending":      "Filing…",
+	"settings.feedback.empty":        "Write something first.",
+	"settings.feedback.draftNote":    "Drafting with an agent needs a Scratch session; not available in the native client yet.",
 }

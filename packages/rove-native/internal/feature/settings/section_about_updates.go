@@ -1,13 +1,13 @@
 package settings
 
 import (
-	"context"
 	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -78,23 +78,17 @@ func (st *updatesState) check(m *model) {
 		"locale":  i18n.LocalePeek(),
 		"channel": m.peek().str("updateChannel", "latest"),
 	}
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
-		defer cancel()
-		var reply updateReply
-		err := m.app.Client.Request(ctx, "update.check", args, &reply)
-		m.app.Post(func() {
-			if st.gen != gen {
-				return
-			}
-			if err != nil {
-				st.phase.Set(updateFailed)
-				return
-			}
-			st.reply.Set(reply)
-			st.phase.Set(updateDone)
-		})
-	}()
+	kit.Go(m.app, 45*time.Second, "update.check", args, func(reply updateReply, err error) {
+		if st.gen != gen {
+			return
+		}
+		if err != nil {
+			st.phase.Set(updateFailed)
+			return
+		}
+		st.reply.Set(reply)
+		st.phase.Set(updateDone)
+	})
 }
 
 func (st *updatesState) hasUpdate() bool {
@@ -120,17 +114,17 @@ func updateRows(app *state.App, m *model, st *updatesState) {
 	rowDivider(app)
 	settingRow(app, "about.updateCheck", tr("settings.about.updates"), tr("settings.about.checkHint"), func() {
 		ui.Show(st.hasUpdate, func() {
-			settingButton(app, "about-open-update", tr("settings.about.openUpdatePage"), false, nil, func() {
+			kit.Button(app, kit.ButtonProps{Key: "about-open-update", Label: tr("settings.about.openUpdatePage"), OnClick: func() {
 				app.Page.Set("update")
-			})
+			}})
 		}, func() {})
 		checking := func() bool { return st.phase.Get() == updateChecking }
-		settingButton(app, "about-check", func() string {
+		kit.Button(app, kit.ButtonProps{Key: "about-check", Label: func() string {
 			if checking() {
 				return i18n.T("settings.about.checking")
 			}
 			return i18n.T("settings.about.checkAction")
-		}, false, checking, func() { st.check(m) })
+		}, Disabled: checking, OnClick: func() { st.check(m) }})
 	})
 	ui.Show(func() bool { p := st.phase.Get(); return p == updateDone || p == updateFailed }, func() {
 		rowDivider(app)
@@ -139,7 +133,7 @@ func updateRows(app *state.App, m *model, st *updatesState) {
 }
 
 func updateResultRow(app *state.App, st *updatesState) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	known := func() *updateInfo {
 		if st.phase.Get() != updateDone {
 			return nil

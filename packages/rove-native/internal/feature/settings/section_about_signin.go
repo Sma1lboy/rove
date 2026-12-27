@@ -1,8 +1,6 @@
 package settings
 
 import (
-	"context"
-	"rove-native/internal/kit"
 	"strconv"
 	"time"
 	"unicode/utf16"
@@ -11,6 +9,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -82,28 +81,22 @@ func (st *signInState) set(mode, password string) {
 	if password != "" {
 		args["password"] = password
 	}
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-		defer cancel()
-		var reply struct {
-			Token string `json:"token"`
+	kit.Go(st.m.app, 20*time.Second, "auth.setMode", args, func(reply struct {
+		Token string `json:"token"`
+	}, err error) {
+		st.busy.Set(false)
+		st.auth.reload()
+		if err != nil {
+			st.err.Set(kit.ErrorText(err))
+			kit.Toast(st.m.ctx, "error", kit.ErrorText(err))
+			return
 		}
-		err := st.m.app.Client.Request(ctx, "auth.setMode", args, &reply)
-		st.m.app.Post(func() {
-			st.busy.Set(false)
-			st.auth.reload()
-			if err != nil {
-				st.err.Set(errorText(err))
-				kit.Toast(st.m.ctx, "error", errorText(err))
-				return
-			}
-			st.asking.Set(false)
-			st.password.Set("")
-			if reply.Token != "" && st.m.ctx != nil {
-				st.m.ctx.AddToast(ui.Toast{ID: "about-reopen", Title: i18n.Peek("settings.about.reopen"), Timeout: -1})
-			}
-		})
-	}()
+		st.asking.Set(false)
+		st.password.Set("")
+		if reply.Token != "" {
+			kit.ToastSticky(st.m.ctx, "about-reopen", i18n.Peek("settings.about.reopen"))
+		}
+	})
 }
 
 func signInRows(app *state.App, m *model) {
@@ -143,13 +136,12 @@ func passwordRow(app *state.App, st *signInState) {
 		input.Placeholder(tr("settings.about.passwordField"))
 		input.OnSubmit(st.savePassword)
 		input.Label(tr("settings.about.passwordField")).Key("about-password").
-			Style(s.Of(inputStyle(app), s.Width(180)))
-		settingButton(app, "about-password-save", tr("settings.about.passwordSave"), false,
-			func() bool { return st.busy.Get() || st.short(st.password.Get()) }, st.savePassword)
+			Style(s.Of(kit.Input(app), s.Width(180)))
+		kit.Button(app, kit.ButtonProps{Key: "about-password-save", Label: tr("settings.about.passwordSave"), Disabled: func() bool { return st.busy.Get() || st.short(st.password.Get()) }, OnClick: st.savePassword})
 	})
 	ui.Show(func() bool { return st.err.Get() != "" }, func() {
 		ui.Text(st.err.Get).Style(
-			s.FontSize(typeScale(app).Meta), s.Padding(0, 14, 10, 14), s.Wrap(true),
+			s.FontSize(kit.Type(app).Meta), s.Padding(0, 14, 10, 14), s.Wrap(true),
 			s.TextColor(func() s.Color { return app.Palette.Get().Error }),
 		)
 	}, func() {})

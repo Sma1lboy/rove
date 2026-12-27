@@ -8,6 +8,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -77,23 +78,21 @@ func voicePoll(st *voiceState) {
 
 func voiceText(app *state.App, text func() string, color func(theme.Palette) s.Color) ui.Element {
 	return ui.Text(text).Style(
-		s.FontSize(typeScale(app).Body), s.Wrap(true),
+		s.FontSize(kit.Type(app).Body), s.Wrap(true),
 		s.TextColor(func() s.Color { return color(app.Palette.Get()) }),
 	)
 }
 
 func voiceBody(app *state.App, st *voiceState) {
 	uninstall := tr("settings.voice.uninstall")
-	confirmDialog(app, "voice-uninstall", st.askLocal, uninstall, tr("settings.voice.uninstallAsk"), uninstall, true,
-		func() { st.act("voice.uninstall", nil, 5*time.Minute, nil) })
+	kit.Confirm(app, kit.ConfirmProps{Key: "voice-uninstall", Open: st.askLocal, Title: uninstall, Body: tr("settings.voice.uninstallAsk"), Action: uninstall, Danger: true, OnConfirm: func() { st.act("voice.uninstall", nil, 5*time.Minute, nil) }})
 	forget := tr("settings.voice.forget")
-	confirmDialog(app, "voice-forget", st.askCloud, forget, tr("settings.voice.forgetAsk"), forget, true,
-		func() {
-			st.act("voice.forgetCloud", nil, time.Minute, func() {
-				st.baseURL.Set("")
-				st.model.Set("")
-			})
+	kit.Confirm(app, kit.ConfirmProps{Key: "voice-forget", Open: st.askCloud, Title: forget, Body: tr("settings.voice.forgetAsk"), Action: forget, Danger: true, OnConfirm: func() {
+		st.act("voice.forgetCloud", nil, time.Minute, func() {
+			st.baseURL.Set("")
+			st.model.Set("")
 		})
+	}})
 
 	settingGroup(app, "", func() {
 		voiceChoice(app, "voice.dictation", tr("settings.voice.dictation"), st.stateHint, func() []string {
@@ -158,19 +157,19 @@ func voiceLocalRows(app *state.App, st *voiceState) {
 				switch kind {
 				case "installing":
 					ui.Text(tr("settings.voice.installing")).Style(
-						s.Font(theme.MonoFont), s.FontSize(typeScale(app).Mono), s.SingleLine(true),
+						s.Font(theme.MonoFont), s.FontSize(kit.Type(app).Mono), s.SingleLine(true),
 						s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 					)
 				case "installed":
-					settingButton(app, "voice-uninstall", tr("settings.voice.uninstall"), false, busy, func() { st.askLocal.Set(true) })
+					kit.Button(app, kit.ButtonProps{Key: "voice-uninstall", Label: tr("settings.voice.uninstall"), Disabled: busy, OnClick: func() { st.askLocal.Set(true) }})
 				case "missing":
-					settingButton(app, "voice-install", tr("settings.voice.install"), false, busy, func() {
+					kit.Button(app, kit.ButtonProps{Key: "voice-install", Label: tr("settings.voice.install"), Disabled: busy, OnClick: func() {
 						args := map[string]any{}
 						if id := st.setup().local(st.picked.Peek()).ID; id != "" {
 							args["model"] = id
 						}
 						st.act("voice.install", args, time.Minute, nil)
-					})
+					}})
 				}
 			})
 		})
@@ -181,7 +180,7 @@ func voiceCloudForm(app *state.App, st *voiceState) {
 	field := func(labelKey, key string, draft *ui.Signal[string], placeholder func() string, secret bool) {
 		ui.Column().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
 			ui.Text(tr(labelKey)).Style(
-				s.FontSize(typeScale(app).Meta),
+				s.FontSize(kit.Type(app).Meta),
 				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 			)
 			input := ui.TextInput(draft)
@@ -190,7 +189,7 @@ func voiceCloudForm(app *state.App, st *voiceState) {
 			}
 			input.Placeholder(placeholder)
 			input.OnSubmit(st.save)
-			input.Key(key).Label(tr(labelKey)).Style(s.Of(inputStyle(app), s.Width(s.Fill), s.Font(theme.MonoFont)))
+			input.Key(key).Label(tr(labelKey)).Style(s.Of(kit.Input(app), s.Width(s.Fill), s.Font(theme.MonoFont)))
 		})
 	}
 	ui.Column().Style(s.Width(s.Fill), s.Padding(12, 14), s.Gap(12)).Children(func() {
@@ -204,15 +203,14 @@ func voiceCloudForm(app *state.App, st *voiceState) {
 		}, true)
 		ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center), s.Justify(s.End)).Children(func() {
 			ui.Show(func() bool { return st.setup().Cloud != nil }, func() {
-				settingButton(app, "voice-forget", tr("settings.voice.forget"), false,
-					func() bool { return st.busy.Get() }, func() { st.askCloud.Set(true) })
+				kit.Button(app, kit.ButtonProps{Key: "voice-forget", Label: tr("settings.voice.forget"), Disabled: func() bool { return st.busy.Get() }, OnClick: func() { st.askCloud.Set(true) }})
 			})
-			settingButton(app, "voice-cloud-save", func() string {
+			kit.Button(app, kit.ButtonProps{Key: "voice-cloud-save", Label: func() string {
 				if st.setup().Backend == "cloud" {
 					return i18n.T("settings.voice.save")
 				}
 				return i18n.T("settings.voice.saveAndUse")
-			}, false, func() bool { return !st.canSave() }, st.save)
+			}, Disabled: func() bool { return !st.canSave() }, OnClick: st.save})
 		})
 	})
 }
@@ -230,7 +228,7 @@ func voiceChoice(app *state.App, id string, label, hint func() string, options f
 			sel := ui.NewSignal("")
 			ui.Watch(value, func(v, _ string) { sel.Set(v) })
 			ui.Watch(sel.Get, func(v, _ string) { choose(v) })
-			ui.SelectNamed(sel, options, labelOf).Key("setting-select:" + id).Label(label).Style(s.Of(selectStyle(app), s.MaxWidth(320)))
+			ui.SelectNamed(sel, options, labelOf).Key("setting-select:" + id).Label(label).Style(s.Of(kit.Select(app), s.MaxWidth(320)))
 		})
 	})
 }

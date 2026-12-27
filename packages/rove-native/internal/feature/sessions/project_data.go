@@ -22,7 +22,6 @@ type projectPage struct {
 	cursor   *ui.Signal[int]
 	picking  *ui.Signal[bool]
 	chosen   *ui.Signal[map[string]bool]
-	busy     *ui.Signal[bool]
 }
 
 var (
@@ -42,7 +41,6 @@ func projectPageFor(app *state.App) *projectPage {
 			cursor:   ui.NewSignal(0),
 			picking:  ui.NewSignal(false),
 			chosen:   ui.NewSignalFunc(map[string]bool{}, maps.Equal),
-			busy:     ui.NewSignal(false),
 		}
 		projectPages[app] = p
 	}

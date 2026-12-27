@@ -1,7 +1,6 @@
 package settings
 
 import (
-	"context"
 	"strconv"
 	"strings"
 	"time"
@@ -9,6 +8,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 )
 
 type voiceModelInfo struct {
@@ -162,24 +162,18 @@ func (st *voiceState) act(op string, args map[string]any, timeout time.Duration,
 	}
 	st.busy.Set(true)
 	st.err.Set("")
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), timeout)
-		defer cancel()
-		var out voiceStatus
-		err := st.load.app.Client.Request(ctx, op, args, &out)
-		st.load.app.Post(func() {
-			st.busy.Set(false)
-			if err != nil {
-				st.err.Set(errorText(err))
-			} else {
-				st.load.data.Set(out)
-				if ok != nil {
-					ok()
-				}
+	kit.Go(st.load.app, timeout, op, args, func(out voiceStatus, err error) {
+		st.busy.Set(false)
+		if err != nil {
+			st.err.Set(kit.ErrorText(err))
+		} else {
+			st.load.data.Set(out)
+			if ok != nil {
+				ok()
 			}
-			st.load.reload()
-		})
-	}()
+		}
+		st.load.reload()
+	})
 }
 
 func (st *voiceState) pick(next string) {
