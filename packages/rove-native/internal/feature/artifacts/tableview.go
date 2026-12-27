@@ -67,6 +67,7 @@ type openedTable struct {
 }
 
 type tableView struct {
+	scroll   *ui.ScrollState
 	app      *state.App
 	ctx      *ui.Context
 	key      string

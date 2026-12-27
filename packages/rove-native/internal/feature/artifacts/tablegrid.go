@@ -8,6 +8,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"rove-native/internal/editorui"
+	"rove-native/internal/icons"
 	"rove-native/internal/kit"
 )
 
@@ -28,13 +29,6 @@ func (v *tableView) renderGrid(tb *table) {
 	numberWidth := 20 + float32(len(strconv.Itoa(tb.rows)))*cols.charPx
 	defs = append(defs, ui.TableColumn{ID: "#", Width: numberWidth, Align: s.End, Frozen: true, RowHeader: true})
 	for c, name := range cols.names {
-		if sortNow != nil && sortNow.Column == c {
-			if sortNow.Down {
-				name += " ↓"
-			} else {
-				name += " ↑"
-			}
-		}
 		align := s.Start
 		if cols.numeric[c] {
 			align = s.End
@@ -93,7 +87,8 @@ func (v *tableView) renderGrid(tb *table) {
 			RowHeight(tableRowHeight).Label(func() string { return tr("dataView.table") })
 		grid.Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill))
 		grid.Rows.RowStyle(s.Hover(s.Background(s.Palette.SurfacePressed)))
-		grid.Rows.TrackScroll(keepScroll(v.key))
+		v.scroll = keepScroll(v.key)
+		grid.Rows.TrackScroll(v.scroll)
 		grid.Rows.OnKey(v.onKey)
 		grid.HeaderCell(func(head ui.Element, col int) {
 			head.Style(s.Background(func() s.Color { return app.Palette.Get().Inset }))
@@ -110,6 +105,15 @@ func (v *tableView) renderGrid(tb *table) {
 			head.Style(s.Font(themeMono()), s.FontSize(sz.Mono), s.TextColor(ink), s.Cursor(s.CursorPointer)).
 				Tooltip(cols.names[c]).
 				PopoverMenuButton(func(m *ui.Menu) { v.columnMenu(m, c) })
+			if sortNow != nil && sortNow.Column == c {
+				arrow := "arrow-up"
+				if sortNow.Down {
+					arrow = "arrow-down"
+				}
+				head.Children(func() {
+					icons.Icon(arrow).Style(s.Width(12), s.Height(12), s.NoShrink(true), s.TextColor(ink))
+				})
+			}
 		})
 		v.grid = grid
 		ui.Show(func() bool { v.rev.Get(); return v.shownCount(tb) == 0 }, func() {
@@ -172,6 +176,28 @@ func (v *tableView) onKey(k ui.KeyEvent) bool {
 	at = max(0, min(at, len(rows)-1))
 	column = max(0, min(column, tb.columns-1))
 	v.pick(tablePick{row: rows[at], column: column, valid: true})
+	v.revealColumn(tb, column)
 	v.grid.Rows.Reveal(at, 0, tableRowHeight)
 	return true
+}
+
+// revealColumn scrolls sideways until column shows whole, as rove-web does;
+// one wider than the view shows from its left edge.
+func (v *tableView) revealColumn(tb *table, column int) {
+	if v.scroll == nil {
+		return
+	}
+	lefts := v.columns(tb).lefts
+	left, right := lefts[column]-lefts[0], lefts[column+1]-lefts[0]
+	view := lefts[len(lefts)-1] - lefts[0] - v.scroll.MaxX()
+	x := v.scroll.X()
+	switch {
+	case left < x:
+		x = left
+	case right > x+view:
+		x = min(left, right-view)
+	default:
+		return
+	}
+	v.scroll.ScrollTo(x, v.scroll.Y())
 }
