@@ -88,7 +88,7 @@ func computersDialog(app *state.App) {
 			stopPairing()
 		}
 	})
-	ui.Dialog(u.open, func(panel ui.Element) {
+	kit.Dialog(u.open, func(panel ui.Element) {
 		title := func() string { return i18n.T("desktop.computers") }
 		panel.Key("computers-dialog").Label(title).Style(kit.Panel(app, 420))
 		kit.Title(app, title)

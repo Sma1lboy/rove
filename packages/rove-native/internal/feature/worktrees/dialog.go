@@ -14,7 +14,7 @@ import (
 
 func dialog(app *state.App, open *ui.Signal[bool], key string, title func() string, content func()) {
 	sz := kit.Type(app)
-	ui.Dialog(open, func(panel ui.Element) {
+	kit.Dialog(open, func(panel ui.Element) {
 		panel.Key(key).Label(title).Style(
 			s.Width(440), s.MaxWidth(s.Percent(100)), s.Padding(24), s.Gap(16), s.Radius(12),
 			s.Background(func() s.Color { return app.Palette.Get().Sidebar }),

@@ -154,7 +154,7 @@ func shareDialog(app *state.App, m *Model, ctx *ui.Context) {
 	sz := kit.Type(app)
 	muted := s.TextColor(func() s.Color { return app.Palette.Get().Muted })
 	ink := s.TextColor(func() s.Color { return app.Palette.Get().Ink })
-	ui.Dialog(m.shareOpen, func(panel ui.Element) {
+	kit.Dialog(m.shareOpen, func(panel ui.Element) {
 		st := m.share
 		if st == nil {
 			return

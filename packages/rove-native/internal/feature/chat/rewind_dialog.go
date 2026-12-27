@@ -14,7 +14,7 @@ import (
 
 func (m *Model) rewindDialog(app *state.App) {
 	st := m.Rewind
-	ui.Dialog(st.open, func(panel ui.Element) {
+	kit.Dialog(st.open, func(panel ui.Element) {
 		panel.Key("rewind-dialog").Label(func() string { return i18n.T("chat.rewind.title") }).Style(
 			kit.Panel(app, 620), s.MaxHeight(s.Percent(88)), s.Gap(12), s.Overflow(s.Clip),
 		)

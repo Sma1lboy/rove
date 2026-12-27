@@ -51,7 +51,7 @@ func Overlay(app *state.App, reg *feature.Registry) {
 		backdrop.Style(
 			s.Align(s.Center), s.Justify(s.Start), s.Padding(24),
 			s.PaddingTop(func() float32 { return size.Peek().Height * 0.12 }),
-			s.Background(s.RGBA(0, 0, 0, 0.4)),
+			s.Background(kit.Scrim),
 		)
 		panel.Label(func() string { return i18n.T("inbox.title") }).Style(
 			kit.Panel(app, 620), s.MaxWidth(s.Percent(100)), s.MaxHeight(s.Percent(76)),

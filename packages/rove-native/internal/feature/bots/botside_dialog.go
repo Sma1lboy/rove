@@ -255,7 +255,7 @@ func botsideGroupDialog(app *state.App, m *Model) {
 		}
 		return i18n.T("bots.newGroup")
 	}
-	ui.Dialog(f.open, func(panel ui.Element) {
+	kit.Dialog(f.open, func(panel ui.Element) {
 		panel.Label(title).Style(kit.Panel(app, 440), s.Gap(12), s.MaxHeight(s.Percent(85)))
 		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(8)).Children(func() {
 			botsideText(app, title, sz.Display, botsideInk, s.FontWeight(s.Semibold), s.Grow(1), s.MinWidth(0))

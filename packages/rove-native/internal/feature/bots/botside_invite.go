@@ -118,7 +118,7 @@ func botsideInviteDialog(app *state.App, m *Model) {
 	v := &botside(m).invite
 	sz := kit.Type(app)
 	title := func() string { return bt("botside.inviteTitle", "name", v.bot.Name()) }
-	ui.Dialog(v.open, func(panel ui.Element) {
+	kit.Dialog(v.open, func(panel ui.Element) {
 		panel.Label(title).Style(kit.Panel(app, 440), s.Gap(12), s.MaxHeight(s.Percent(85)))
 		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(8)).Children(func() {
 			botsideText(app, title, sz.Display, botsideInk, s.FontWeight(s.Semibold), s.Grow(1), s.MinWidth(0), s.Wrap(true))
@@ -254,7 +254,7 @@ func botsideDissolveDialog(app *state.App, m *Model) {
 	v := &botside(m).dissolve
 	sz := kit.Type(app)
 	title := func() string { return bt("botside.dissolveTitle", "name", v.group.Name) }
-	ui.Dialog(v.open, func(panel ui.Element) {
+	kit.Dialog(v.open, func(panel ui.Element) {
 		panel.Role(ui.RoleAlertDialog).Label(title).Style(kit.Panel(app, 420))
 		botsideText(app, title, sz.Title, botsideInk, s.FontWeight(s.Semibold), s.Wrap(true))
 		botsideText(app, btf("botside.dissolveBody"), sz.Body, botsideMuted, s.Wrap(true))
@@ -314,7 +314,7 @@ func botsideSetOwner(app *state.App, m *Model, look *avatar.Look) {
 func botsideOwnerDialog(app *state.App, m *Model) {
 	v := &botside(m).owner
 	sz := kit.Type(app)
-	ui.Dialog(v.open, func(panel ui.Element) {
+	kit.Dialog(v.open, func(panel ui.Element) {
 		panel.Label(btf("botside.ownerFace")).Style(kit.Panel(app, 420), s.Gap(12), s.MaxHeight(s.Percent(85)))
 		botsideText(app, btf("botside.ownerFace"), sz.Display, botsideInk, s.FontWeight(s.Semibold))
 		ui.ScrollView().Style(s.Width(s.Fill), s.MinHeight(0), s.Shrink(1)).Children(func() {

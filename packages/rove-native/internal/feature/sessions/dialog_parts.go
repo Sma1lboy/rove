@@ -84,7 +84,7 @@ func (d *textState) send(app *state.App) {
 
 func textDialog(app *state.App) {
 	d := textFor(app)
-	ui.Dialog(d.open, func(panel ui.Element) {
+	kit.Dialog(d.open, func(panel ui.Element) {
 		title := func() string {
 			if r := d.req.Get(); r != nil {
 				return r.title

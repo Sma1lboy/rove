@@ -174,7 +174,7 @@ func (st *versionsState) clear(ctx *ui.Context) {
 
 func versionsDialog(app *state.App, m *Model, ctx *ui.Context) {
 	sz := kit.Type(app)
-	ui.Dialog(m.versionsOpen, func(panel ui.Element) {
+	kit.Dialog(m.versionsOpen, func(panel ui.Element) {
 		st := m.versions
 		if st == nil {
 			return

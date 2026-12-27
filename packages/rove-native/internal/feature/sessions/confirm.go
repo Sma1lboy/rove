@@ -110,7 +110,7 @@ func (d *confirmState) pick(app *state.App, value string) {
 
 func confirmDialog(app *state.App) {
 	d := confirmFor(app)
-	ui.Dialog(d.open, func(panel ui.Element) {
+	kit.Dialog(d.open, func(panel ui.Element) {
 		title := func() string {
 			if r := d.req.Get(); r != nil {
 				return r.title

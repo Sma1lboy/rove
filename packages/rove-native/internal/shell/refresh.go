@@ -121,13 +121,14 @@ func restartDaemon(app *state.App, h *healthState) {
 
 func refreshDialog(app *state.App) {
 	h := healthFor(app)
-	// Mounted per question so the button labels follow the language.
-	ui.Show(func() bool { return h.ask.Get() }, func() {
-		ui.AlertDialog(h.ask, i18n.Peek("shell.refreshTitle"), i18n.Peek("shell.refreshBody"),
-			ui.AlertButton{Label: i18n.Peek("shell.cancel")},
-			ui.AlertButton{Label: i18n.Peek("shell.refreshConfirm"), OnClick: func() { restartDaemon(app, h) }},
-		)
-	}, func() {})
+	kit.Confirm(app, kit.ConfirmProps{
+		Key:       "refresh-rove-confirm",
+		Open:      h.ask,
+		Title:     func() string { return i18n.T("shell.refreshTitle") },
+		Body:      func() string { return i18n.T("shell.refreshBody") },
+		Action:    func() string { return i18n.T("shell.refreshConfirm") },
+		OnConfirm: func() { restartDaemon(app, h) },
+	})
 }
 
 func refreshHint(app *state.App, info daemonHealth) string {
