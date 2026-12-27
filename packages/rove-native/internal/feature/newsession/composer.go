@@ -35,10 +35,38 @@ func composerCardView(app *state.App, ns *session) ui.Element {
 	})
 	card.Children(func() {
 		attachmentsArea(app, ns)
+		voice := composer.NewVoice(app, composer.VoiceField{
+			Draft: ns.prompt.Peek,
+			Insert: func(text string) {
+				if ns.editor == nil || !ns.editor.Valid() {
+					ns.prompt.Set(ns.prompt.Peek() + text)
+					return
+				}
+				start, end := ns.editor.TextSelection()
+				ns.editor.ReplaceText(start, end, text)
+				at := start + utf8.RuneCountInString(text)
+				ns.editor.SetTextSelection(at, at)
+			},
+			Caret: func() int {
+				if ns.editor == nil || !ns.editor.Valid() {
+					return utf8.RuneCountInString(ns.prompt.Peek())
+				}
+				start, _ := ns.editor.TextSelection()
+				return start
+			},
+			Focus: func() {
+				if ns.editor != nil && ns.editor.Valid() {
+					ns.editor.Focus()
+				}
+			},
+		})
+		voice.Keys(card)
+		voice.Pill()
 		promptArea(app, ns)
 		ui.Row().Style(s.Width(s.Fill), s.Gap(4), s.Align(s.Center)).Children(func() {
 			attachButton(app, ns)
 			ui.Box().Style(s.Grow(1))
+			voice.Button()
 			startButton(app, ns)
 		})
 		ui.Show(dragOver, func() {
