@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+
+	"github.com/egoist/mygo/ui/editor"
 )
 
 const (
@@ -133,6 +135,10 @@ func (m *Model) loadPicked(dir string) {
 			m.picked[key] = v
 		}
 	}
+	m.placesFile = filepath.Join(dir, "file-places.json")
+	for key, v := range loadKeyed[int](m.placesFile, "file places") {
+		m.places[key] = v
+	}
 	m.modesFile = filepath.Join(dir, "file-modes.json")
 	for key, v := range loadKeyed[int](m.modesFile, "file view modes") {
 		if v == modeSource || v == modeEdit {
@@ -152,4 +158,33 @@ func (m *Model) keepMode(key string, mode int) {
 		delete(m.modes, key)
 	}
 	keepKeyed(m.modesFile, "file view modes", m.modes, modesKept, key)
+}
+
+const placesKept = 50
+
+func (m *Model) keepPlace(s *session, c *fileContent) {
+	if c.editor == nil || !c.ready || c.placeLine > 0 || (c.kind == contentMarkdown && c.mode == modePreview) {
+		return
+	}
+	first, last := c.editor.VisibleLines()
+	key := m.fileDraftKey(s, c)
+	if first > 0 {
+		m.places[key] = (first + last) / 2
+	} else if _, ok := m.places[key]; ok {
+		delete(m.places, key)
+	} else {
+		return
+	}
+	keepKeyed(m.placesFile, "file places", m.places, placesKept, key)
+}
+
+func (m *Model) applyPlace(c *fileContent) {
+	if c.placeLine <= 0 || !c.ready || c.editor == nil {
+		return
+	}
+	line := c.placeLine
+	c.placeLine = 0
+	if c.revealLine <= 0 && !(c.kind == contentMarkdown && c.mode == modePreview) {
+		c.editor.GoTo(editor.Pos{Line: line})
+	}
 }

@@ -261,6 +261,8 @@ type Model struct {
 	pickedFile   string
 	modes        map[string]int
 	modesFile    string
+	places       map[string]int
+	placesFile   string
 	lastCtx      *ui.Context
 	taskID       string
 	panel        panelKind
@@ -313,7 +315,7 @@ func modelFor(app *state.App) *Model {
 }
 
 func New(app *state.App) *Model {
-	m := &Model{app: app, sessions: map[string]*session{}, noteDrafts: map[string]*noteDraft{}, fileDrafts: map[string]*fileDraft{}, picked: map[string]string{}, modes: map[string]int{}, overlapCache: map[string]overlapCacheRow{}}
+	m := &Model{app: app, sessions: map[string]*session{}, noteDrafts: map[string]*noteDraft{}, fileDrafts: map[string]*fileDraft{}, picked: map[string]string{}, modes: map[string]int{}, places: map[string]int{}, overlapCache: map[string]overlapCacheRow{}}
 	m.setPalettes(app.Palettes.Peek())
 	m.restoreSaved()
 	app.Client.OnOpen(func() { m.dispatch(func() { m.reconnected() }) })
