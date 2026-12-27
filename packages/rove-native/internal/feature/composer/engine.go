@@ -175,6 +175,16 @@ var engineFailures = map[string]string{
 	"TASK_BUSY":        "composer.failBusy",
 }
 
+// engineRunning is false only when the session's tab says its engine is not.
+func (sc *composerState) engineRunning() bool {
+	for _, t := range sc.app.Tabs.Peek()[sc.taskID] {
+		if t.ID == sc.tab() {
+			return (t.Alive == nil || *t.Alive) && (t.EngineAlive == nil || *t.EngineAlive)
+		}
+	}
+	return true
+}
+
 // apply sends the choice: when is "after-turn", "now", or "next-start" for another engine.
 func (sc *composerState) apply(when string) {
 	c := sc.choice.Peek()
@@ -315,12 +325,15 @@ func engineFoot(app *state.App, sc *composerState) {
 			return
 		}
 		other := c.Engine != sc.modelSig.Peek().Engine
-		working := sc.working()
+		alive := sc.engineRunning()
+		working := sc.working() && alive
 		name := sc.engineName(c.Engine)
 		note := i18n.T("composer.restartNote")
 		switch {
 		case other:
 			note = strings.ReplaceAll(i18n.T("composer.nextStartNote"), "{engine}", name)
+		case !alive:
+			note = i18n.T("composer.startNote")
 		case c.Asking:
 			note = i18n.T("composer.nowAsk")
 		case working:
@@ -363,7 +376,11 @@ func engineFoot(app *state.App, sc *composerState) {
 				})
 				button("composer-engine-after", i18n.T("composer.afterTurn"), true, func() { sc.apply("after-turn") })
 			default:
-				button("composer-engine-apply", i18n.T("composer.apply"), true, func() { sc.apply("after-turn") })
+				label := "composer.apply"
+				if !alive {
+					label = "composer.startApply"
+				}
+				button("composer-engine-apply", i18n.T(label), true, func() { sc.apply("after-turn") })
 			}
 		})
 	})
