@@ -69,17 +69,6 @@ func (m *model) phoneHidePair() {
 	})
 }
 
-func (m *model) phoneCopyLink(link string) {
-	if m.ctx == nil || link == "" {
-		return
-	}
-	m.ctx.WriteClipboard(link)
-	m.updatePhones(func(v *phoneView) { v.LinkCopied = true })
-	m.ctx.After(1500*time.Millisecond, func() {
-		m.updatePhones(func(v *phoneView) { v.LinkCopied = false })
-	})
-}
-
 func (m *model) phoneForget(device string) {
 	if m.Phones.Peek().Forgetting != "" {
 		return

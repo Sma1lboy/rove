@@ -116,10 +116,23 @@ func confirmBlock(app *state.App, key, body, action string, busy bool, onConfirm
 	})
 }
 
-func copyButton(m *model, key, label, text string) ui.Element {
-	return kit.Button(m.app, kit.ButtonProps{Key: key, Label: func() string { return label }, OnClick: func() {
-		m.copyText(text)
-	}})
+// copyButton swaps its label for "copied" for a moment, as rove-web does.
+// idle is the icon before the label the rest of the time, "" for none.
+func copyButton(m *model, key, idle string, label func() string, disabled func() bool, onClick func()) ui.Element {
+	return kit.Button(m.app, kit.ButtonProps{Key: key, Disabled: disabled, OnClick: onClick,
+		IconName: func() string {
+			if m.Copied.Get() == key {
+				return "check"
+			}
+			return idle
+		},
+		Label: func() string {
+			if m.Copied.Get() == key {
+				return i18n.T("connectors.copied")
+			}
+			return label()
+		},
+	})
 }
 
 func openURLButton(app *state.App, key string, label func() string, url string) ui.Element {
