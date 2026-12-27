@@ -402,3 +402,27 @@ func codeText(c *int) string {
 	}
 	return strconv.Itoa(*c)
 }
+
+// Check is a release check someone asked for: the sidebar chip follows its answer.
+// Call it on the UI thread; done runs there too, with known false when the daemon could not tell.
+func Check(app *state.App, channel string, done func(current, latest string, newer, known bool, err error)) {
+	m, locale := modelFor(app), i18n.LocalePeek()
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), checkTimeout)
+		defer cancel()
+		var reply checkReply
+		err := app.Client.Request(ctx, "update.check", map[string]any{"force": true, "locale": locale, "channel": channel}, &reply)
+		app.Post(func() {
+			if err != nil || reply.Info == nil {
+				done("", "", false, false, err)
+				return
+			}
+			m.Reply.Set(reply)
+			current := reply.Info.Current
+			if current == "" {
+				current = reply.Current
+			}
+			done(current, reply.Info.Latest, reply.Info.HasUpdate, true, nil)
+		})
+	}()
+}

@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/bridge"
+	"rove-native/internal/feature/update"
 	"rove-native/internal/i18n"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
@@ -134,48 +135,23 @@ func (st *aboutState) checkUpdates(m *model) {
 	st.checkMsg.Set("")
 	st.checkTone.Set("")
 	channel := m.current().str("updateChannel", "latest")
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
-		defer cancel()
-		var reply struct {
-			Current string `json:"current"`
-			Info    *struct {
-				HasUpdate bool    `json:"hasUpdate"`
-				Latest    string  `json:"latest"`
-				Current   string  `json:"current"`
-				Source    *string `json:"source"`
-			} `json:"info"`
-		}
-		err := st.daemon.app.Client.Request(ctx, "update.check", map[string]any{"channel": channel}, &reply)
-		st.daemon.app.Post(func() {
-			st.checking.Set(false)
-			if err != nil {
-				st.checkMsg.Set(tfp("settings.about.checkFailed", "error", errorText(err)))
-				st.checkTone.Set("error")
-				return
-			}
-			if reply.Info == nil {
-				st.checkMsg.Set(tfp("settings.about.checkFailed", "error", i18n.Peek("settings.about.daemonUnknown")))
-				st.checkTone.Set("error")
-				return
-			}
-			if reply.Info.HasUpdate {
-				cur := reply.Info.Current
-				if cur == "" {
-					cur = reply.Current
-				}
-				st.checkMsg.Set(tfp("settings.about.updateAvailable", "current", cur, "latest", reply.Info.Latest))
-				st.checkTone.Set("warn")
-				return
-			}
-			cur := reply.Current
-			if reply.Info.Current != "" {
-				cur = reply.Info.Current
-			}
-			st.checkMsg.Set(tfp("settings.about.upToDate", "version", cur))
+	update.Check(st.daemon.app, channel, func(current, latest string, newer, known bool, err error) {
+		st.checking.Set(false)
+		switch {
+		case err != nil:
+			st.checkMsg.Set(tfp("settings.about.checkFailed", "error", errorText(err)))
+			st.checkTone.Set("error")
+		case !known:
+			st.checkMsg.Set(tfp("settings.about.checkFailed", "error", i18n.Peek("settings.about.daemonUnknown")))
+			st.checkTone.Set("error")
+		case newer:
+			st.checkMsg.Set(tfp("settings.about.updateAvailable", "current", current, "latest", latest))
+			st.checkTone.Set("warn")
+		default:
+			st.checkMsg.Set(tfp("settings.about.upToDate", "version", current))
 			st.checkTone.Set("ok")
-		})
-	}()
+		}
+	})
 }
 
 func aboutView(app *state.App, m *model) {
