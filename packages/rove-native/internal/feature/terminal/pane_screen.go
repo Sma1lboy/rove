@@ -15,7 +15,7 @@ func (p *pane) openTabLive(tab Tab) {
 	p.gen++
 	gen := p.gen
 	d := newDock(p.m, p, gen, p.taskID, tab.ID, p.leaf, colorHex(p.palette.Ink), colorHex(p.palette.Paper))
-	a := &active{dock: d}
+	a := &active{dock: d, cursor: cursorOf(p.app.Prefs.Peek())}
 	opts := myterm.Options{
 		Conn:          d,
 		ResizeByConn:  true,

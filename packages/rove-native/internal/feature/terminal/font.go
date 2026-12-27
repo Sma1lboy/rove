@@ -26,6 +26,9 @@ func terminalFont(prefs state.Prefs) myterm.Font {
 		Weight:     weight,
 		LineHeight: lineHeight,
 	}
+	if prefs.TermLetterSpacing != 0 {
+		font.CellWidth = 1 + float32(prefs.TermLetterSpacing)/(size*0.6)
+	}
 	if !prefs.FontLigatures {
 		font.Features = []string{"-calt", "-liga", "-clig"}
 	}
@@ -57,4 +60,23 @@ func (p *pane) setFont(prefs state.Prefs) {
 		return
 	}
 	a.term.SetFont(terminalFont(prefs))
+}
+
+type cursorLook struct {
+	style myterm.CursorStyle
+	blink bool
+}
+
+func cursorOf(prefs state.Prefs) cursorLook {
+	return cursorLook{terminalCursor(prefs), prefs.TermCursorBlink}
+}
+
+// The terminal takes its cursor only when it is made, so a change makes it again.
+func (p *pane) setCursor(prefs state.Prefs) {
+	a := p.currentActive()
+	if a == nil || a.cursor == cursorOf(prefs) || p.s == nil || p.Held.Peek().Text != "" {
+		return
+	}
+	p.teardownTerm()
+	p.apply(p.snapshot())
 }
