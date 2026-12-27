@@ -139,7 +139,7 @@ var en = map[string]string{
 	"bots.troubleRestored":     "Rove restarted.",
 	"bots.troubleDelete":       "Couldn't delete it.",
 	"bots.troubleFailed":       "Couldn't reply to the last message.",
-	"bots.group":               "Bots",
+	"bots.group":               "Bot",
 	"bots.newGroup":            "New group",
 	"bots.editGroup":           "Edit group",
 	"bots.groupName":           "Group name (optional)",

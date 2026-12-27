@@ -20,11 +20,11 @@ type listMenuItem struct {
 	run             func()
 }
 
-func listMenuSections(app *state.App, m *Model, task Task, withDelete bool) [][]listMenuItem {
+func listMenuSections(app *state.App, m *Model, task Task) [][]listMenuItem {
 	id, rove, local := task.ID, listRoveRepo.MatchString(task.Repo), task.Machine == nil
-	var open, edit, danger []listMenuItem
+	var first, open, edit, danger []listMenuItem
 	if local {
-		open = append(open, listMenuItem{label: i18n.Peek("bots.newConversation"), run: func() { openNewConversation(app, m, id) }})
+		first = append(first, listMenuItem{label: i18n.Peek("bots.newConversation"), run: func() { openNewConversation(app, m, id) }})
 	}
 	if !rove {
 		open = append(open, listMenuItem{label: i18n.Peek("bots.faceEdit"), run: func() { openLook(app, m, id) }})
@@ -48,10 +48,10 @@ func listMenuSections(app *state.App, m *Model, task Task, withDelete bool) [][]
 		visibility = listMenuItem{label: listPeek("showBot"), run: func() { listShowBot(app, m, task) }}
 	}
 	danger = append(danger, visibility)
-	if withDelete && local {
+	if local {
 		danger = append(danger, listMenuItem{label: listPeek("deleteBot"), danger: true, run: func() { openDelete(app, m, id) }})
 	}
-	return [][]listMenuItem{open, edit, {{label: listPeek("copyId"), run: func() { listCopyID(m, id) }}}, danger}
+	return [][]listMenuItem{first, open, edit, {{label: listPeek("copyId"), run: func() { listCopyID(m, id) }}}, danger}
 }
 
 func listFillMenu(menu *ui.Menu, sections [][]listMenuItem) {

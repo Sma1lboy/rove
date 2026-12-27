@@ -114,7 +114,7 @@ func listMenuButton(app *state.App, m *Model, task Task) {
 	el := ui.Box().Key("botlist-menu-"+task.ID).Style(
 		s.Width(28), s.Height(28), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center),
 		listHover(app, 999, nil),
-	).PopoverMenuButton(func(menu *ui.Menu) { listFillMenu(menu, listMenuSections(app, m, task, false)) })
+	).PopoverMenuButton(func(menu *ui.Menu) { listFillMenu(menu, listMenuSections(app, m, task)) })
 	el.Role(ui.RoleButton).Label(label).Tooltip(label).Children(func() {
 		listIcon(app, "dots", 14)
 	})
