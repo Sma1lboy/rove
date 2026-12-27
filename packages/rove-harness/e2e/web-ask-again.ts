@@ -82,6 +82,7 @@ const steps = (phone: boolean) => {
       line.refuse = null
       check(`${at} ${name}: a click asks for it at once`, await asksAtOnce(line, ask, () => click(page, name)))
       check(`${at} ${name}: and it opens`, await ready(page), await shown(page))
+      await page.waitForTimeout(1000)
       const before = times(line, ask)
       await click(page, name)
       await drawn(page)
