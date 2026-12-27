@@ -84,7 +84,8 @@ func (m *Model) leavePastOnSwitch(taskID, tabID string) {
 	if m.past == nil || m.taskID != m.past.id {
 		return
 	}
-	if taskID != m.past.id || (tabID != m.tabID && tabID != m.pastTab) {
+	// A jump still pending may move to the agent's tab before it lands.
+	if taskID != m.past.id || (m.jump == nil && tabID != m.tabID && tabID != m.pastTab) {
 		m.past, m.jump = nil, nil
 	}
 }
