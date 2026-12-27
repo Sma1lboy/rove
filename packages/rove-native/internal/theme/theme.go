@@ -24,6 +24,8 @@ type Palette struct {
 	SyntaxComment, SyntaxString, SyntaxKeyword style.Color
 	SyntaxNumber, SyntaxFunction, SyntaxType   style.Color
 	SyntaxOperator                             style.Color
+	Focus                                      style.Color
+	FontFamily                                 string
 }
 
 type Palettes struct {
@@ -81,17 +83,25 @@ func PalettesFrom(reply bridge.PrefsReply, focusAccent string) Palettes {
 		}
 		return nil
 	}
+	family := func(name string) string {
+		if entry, ok := names[name]; ok {
+			return entry.FontFamily
+		}
+		return names["claude"].FontFamily
+	}
+	colorblind := reply.String("colorblind") == "on"
 	out := DefaultPalettes()
 	if slots := pick(lightName, "light"); slots != nil {
-		out.Light = FromSlots(false, focusAccent, slots)
+		out.Light = FromSlots(false, focusAccent, colorblind, slots)
 	}
 	if slots := pick(darkName, "dark"); slots != nil {
-		out.Dark = FromSlots(true, focusAccent, slots)
+		out.Dark = FromSlots(true, focusAccent, colorblind, slots)
 	}
+	out.Light.FontFamily, out.Dark.FontFamily = family(lightName), family(darkName)
 	return out
 }
 
-func FromSlots(dark bool, focusAccent string, slots map[string]string) Palette {
+func FromSlots(dark bool, focusAccent string, colorblind bool, slots map[string]string) Palette {
 	paper := colorSlot(slots, "#141413", "background")
 	if !paper.IsSet() {
 		paper = style.Hex("#141413")
@@ -177,6 +187,18 @@ func FromSlots(dark bool, focusAccent string, slots map[string]string) Palette {
 		diffRemovedBg = diffRemoved.Alpha(0.10)
 	}
 
+	if colorblind {
+		diffAdded = colorSlotOr(slots, diffAdded, "diffAddedColorblind")
+		diffAddedBg = colorSlotOr(slots, diffAddedBg, "diffAddedBgColorblind")
+	}
+	focus := primary
+	switch focusAccent {
+	case "success":
+		focus = success
+	case "info":
+		focus = info
+	}
+
 	surfaces := []style.Color{paper, surface, inset, menu}
 	subtle := legibleOn(diffLine, surfaces, func(style.Color) float64 { return 4.5 })
 	muted := legibleOn(textMuted, surfaces, func(s style.Color) float64 {
@@ -216,6 +238,7 @@ func FromSlots(dark bool, focusAccent string, slots map[string]string) Palette {
 	p.SyntaxNumber = colorSlotOr(slots, warning, "syntaxNumber")
 	p.SyntaxFunction = colorSlotOr(slots, info, "syntaxFunction")
 	p.SyntaxType = syntaxType
+	p.Focus = focus
 	p.SyntaxOperator = colorSlotOr(slots, secondary, "syntaxOperator")
 	return p
 }
@@ -287,6 +310,7 @@ func fromMyGo(dark bool, t *ui.Theme) Palette {
 		SyntaxFunction: info,
 		SyntaxType:     accent,
 		SyntaxOperator: accent,
+		Focus:          accent,
 	}
 }
 
@@ -310,7 +334,7 @@ func MyGoTheme(p Palette) *ui.Theme {
 		Warning:            p.Warning,
 		Success:            p.Success,
 		Selection:          p.AccentSoft,
-		Focus:              p.Accent,
+		Focus:              p.Focus,
 		FocusRingWidth:     2,
 		FocusRingOffset:    1,
 		Scrollbar:          p.Muted.Alpha(0.45),
@@ -319,7 +343,7 @@ func MyGoTheme(p Palette) *ui.Theme {
 		InverseText:        p.Ink,
 		Radius:             8,
 		FontSize:           13,
-		Font:               SansFont,
+		Font:               Sans(),
 		Spacing:            4,
 	}
 }
@@ -329,6 +353,7 @@ func MarkdownTheme(light, dark Palette) *markdown.Theme {
 	th := &markdown.Theme{
 		FontSize:            14,
 		LineHeight:          1.5,
+		CodeFont:            Mono(),
 		CodeLineHeight:      1.4,
 		Text:                p.Text,
 		Muted:               p.TextMuted,

@@ -279,7 +279,7 @@ func (m *Model) blockDiffState(s *session, b *docBlock) *editor.DiffState {
 	st.Indicators = editor.DiffClassic
 	st.Inline = editor.DiffInlineWordAlt
 	st.NoLineNumbers = true
-	st.Font = editor.Font{Family: theme.MonoFont, Size: m.monoSize()}
+	st.Font = editor.Font{Family: theme.Mono(), Size: m.monoSize()}
 	st.LineHeight = 1.4
 	st.FitContent = true
 	st.NoScrollbars = true
@@ -440,7 +440,7 @@ func docSeparator(sep ui.Element, info *editor.DiffSeparator) {
 	sep.Style(style.Padding(0)).Children(func() {
 		ui.Row().Style(style.Width(style.Fill), style.Height(style.Fill), style.Align(style.Center), style.Padding(0, 12)).Children(func() {
 			ui.Text(info.Header).Style(
-				style.Font(theme.MonoFont), style.FontSize(info.Font().Size), style.SingleLine(true),
+				style.Font(theme.Mono), style.FontSize(info.Font().Size), style.SingleLine(true),
 				style.TextColor(style.Palette.TextMuted),
 			)
 		})

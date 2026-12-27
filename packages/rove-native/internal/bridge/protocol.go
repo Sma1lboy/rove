@@ -298,6 +298,8 @@ type ThemeEntry struct {
 	Mode    string            `json:"mode"`
 	Dark    map[string]string `json:"dark"`
 	Light   map[string]string `json:"light"`
+
+	FontFamily string `json:"fontFamily"`
 }
 
 type LivePlan struct {

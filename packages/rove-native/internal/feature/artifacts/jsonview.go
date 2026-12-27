@@ -13,7 +13,7 @@ import (
 	"rove-native/internal/theme"
 )
 
-func themeMono() string { return theme.MonoFont }
+func themeMono() string { return theme.Mono() }
 
 type jsonRow struct {
 	node  int

@@ -54,7 +54,7 @@ func pnDocCard(app *state.App, p *panelState, id string, d *pnDoc) {
 			return p.key(d.mode, d.conflict != nil, strings.TrimSpace(d.added()) != "", d.open, p.docText(id, d), d.busy)
 		}, func(string) {
 			ui.Row().Style(s.Width(s.Fill), s.MinHeight(28), s.Gap(8), s.Align(s.Center)).Children(func() {
-				pnText(app, d.name, sz.Mono, pnInk, s.Font(theme.MonoFont), s.Grow(1))
+				pnText(app, d.name, sz.Mono, pnInk, s.Font(theme.Mono), s.Grow(1))
 				if d.mode == "" {
 					ask := fmt.Sprintf(i18n.T("botpanel.fileAsk"), d.name)
 					edit := fmt.Sprintf(i18n.T("botpanel.fileEdit"), d.name)
@@ -144,7 +144,7 @@ func pnDocEdit(app *state.App, p *panelState, id string, d *pnDoc) {
 		}
 		return false
 	})
-	area.ReadOnly(d.busy).Style(pnAreaStyle(app, 192, theme.MonoFont, sz.Mono)...).Key("botpanel-draft:" + d.name).Label(func() string { return d.name })
+	area.ReadOnly(d.busy).Style(pnAreaStyle(app, 192, theme.Mono(), sz.Mono)...).Key("botpanel-draft:" + d.name).Label(func() string { return d.name })
 	if d.focus {
 		d.focus = false
 		area.Focus()
@@ -165,7 +165,7 @@ func pnDocEdit(app *state.App, p *panelState, id string, d *pnDoc) {
 		} else {
 			pnText(app, i18n.T("botpanel.fileConflict"), sz.Meta, pnSubtle, s.Wrap(true)).Role(ui.RoleAlert)
 			latest := ui.NewSignal(*d.conflict)
-			ui.TextArea(latest).Lines(3, 8).ReadOnly(true).Style(pnAreaStyle(app, 64, theme.MonoFont, sz.Mono)...).Label(func() string { return i18n.T("botpanel.fileLatest") })
+			ui.TextArea(latest).Lines(3, 8).ReadOnly(true).Style(pnAreaStyle(app, 64, theme.Mono(), sz.Mono)...).Label(func() string { return i18n.T("botpanel.fileLatest") })
 		}
 	}
 	pnDocActions(app, func() {

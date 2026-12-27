@@ -229,7 +229,7 @@ func phoneRow(app *state.App, m *model, v phoneView, phone pairedPhone) {
 						return app.Palette.Get().Muted
 					}))
 					ui.Text(" · " + paired + " · ")
-					ui.Text(phoneDeviceID(phone)).Style(s.Font(theme.MonoFont))
+					ui.Text(phoneDeviceID(phone)).Style(s.Font(theme.Mono))
 				}).Style(
 					s.Width(s.Fill), s.FontSize(sz.Meta), s.LineHeight(theme.BodyLineHeight), s.SingleLine(true),
 					s.TextColor(func() s.Color { return app.Palette.Get().Muted }),

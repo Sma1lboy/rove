@@ -81,13 +81,13 @@ func modMark(app *state.App, name, icon, glyph string) ui.Element {
 		trimmed := strings.TrimSpace(icon)
 		if trimmed != "" && !strings.HasPrefix(trimmed, "data:") && !strings.Contains(trimmed, "/") && len([]rune(trimmed)) <= 4 {
 			ui.Text(trimmed).Style(
-				s.FontSize(sz.Meta), s.FontWeight(s.Semibold), s.Font(theme.MonoFont),
+				s.FontSize(sz.Meta), s.FontWeight(s.Semibold), s.Font(theme.Mono),
 				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 			)
 			return
 		}
 		ui.Text(monogram(name)).Style(
-			s.FontSize(sz.Meta), s.FontWeight(s.Semibold), s.Font(theme.MonoFont), s.SingleLine(true),
+			s.FontSize(sz.Meta), s.FontWeight(s.Semibold), s.Font(theme.Mono), s.SingleLine(true),
 			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 		)
 	})

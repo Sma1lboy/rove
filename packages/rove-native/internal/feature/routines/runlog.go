@@ -38,7 +38,7 @@ func runRow(app *state.App, m *Model, run Run, now time.Time) {
 				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 			)
 			ui.Text(fmt.Sprintf("#%d", run.RunNumber)).Style(
-				s.FontSize(kit.Type(app).Meta), s.Font(theme.MonoFont), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+				s.FontSize(kit.Type(app).Meta), s.Font(theme.Mono), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 			)
 			if run.Trigger != "" {
 				srcKey := "routines.source" + strings.ToUpper(run.Trigger[:1]) + run.Trigger[1:]
@@ -95,7 +95,7 @@ func precheckDetail(app *state.App, result *PrecheckResult) {
 			}
 			streamText := ui.Text(i18n.Peek(st.label) + ": " + strings.Join(lines, "\n")).Selectable()
 			streamText.Style(
-				s.FontSize(kit.Type(app).Meta), s.Font(theme.MonoFont), s.Wrap(true),
+				s.FontSize(kit.Type(app).Meta), s.Font(theme.Mono), s.Wrap(true),
 				s.Padding(6, 8), s.Radius(6),
 				s.Background(func() s.Color { return app.Palette.Get().Inset }),
 				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),

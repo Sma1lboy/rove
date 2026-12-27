@@ -185,6 +185,7 @@ func watchTheme(app *state.App, c *ui.Context) {
 	var (
 		lastPal  *theme.Palettes
 		lastMode string
+		lastSans string
 	)
 	apply := func() {
 		pals := app.Palettes.Peek()
@@ -195,6 +196,11 @@ func watchTheme(app *state.App, c *ui.Context) {
 		palChanged := lastPal == nil || *lastPal != pals
 		modeChanged := mode != lastMode
 		active := theme.Active(pals, mode, c.Theme().Dark)
+		prefs := app.Prefs.Peek()
+		theme.SetFonts(prefs.MonoFont, prefs.UIFont, active.FontFamily)
+		if sans := theme.Sans(); sans != lastSans {
+			lastSans, palChanged = sans, true
+		}
 		if mode == "auto" {
 			if palChanged || modeChanged {
 				c.SetThemes(theme.MyGoTheme(pals.Light), theme.MyGoTheme(pals.Dark))
@@ -227,7 +233,7 @@ func Fatal(message string) func() {
 				s.FontSize(sz.Display), s.FontWeight(s.Semibold), s.LineHeight(theme.BodyLineHeight), s.TextColor(s.Palette.Text),
 			)
 			ui.Text(message).Style(
-				s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.LineHeight(theme.BodyLineHeight), s.MaxWidth(640), s.TextAlign(s.Center),
+				s.Font(theme.Mono), s.FontSize(sz.Mono), s.LineHeight(theme.BodyLineHeight), s.MaxWidth(640), s.TextAlign(s.Center),
 				s.TextColor(s.Palette.TextMuted),
 			)
 			ui.Text(func() string { return i18n.T("shell.launchHint") }).Style(

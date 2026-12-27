@@ -16,7 +16,7 @@ func notesRange(app *state.App, m *Model, sz theme.TypeScale, notes []note) {
 	for _, n := range notes {
 		ui.Column().Style(s.Width(s.Fill), s.Gap(4), s.MarginTop(4), s.NoShrink(true)).Children(func() {
 			ui.Text("v"+n.Version).Style(
-				s.Font(theme.MonoFont), s.FontSize(sz.Body), s.FontWeight(s.Semibold),
+				s.Font(theme.Mono), s.FontSize(sz.Body), s.FontWeight(s.Semibold),
 				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 			)
 			releaseNotes(app, m, sz, n)

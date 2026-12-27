@@ -85,7 +85,7 @@ func (m *Model) adriftView(app *state.App, sess *session, path string) {
 						lines = append(lines[:2], lines[2]+"…")
 					}
 					ui.Text(strings.Join(lines, "\n")).Selectable().Style(
-						s.Width(s.Fill), s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.Wrap(true),
+						s.Width(s.Fill), s.Font(theme.Mono), s.FontSize(sz.Mono), s.Wrap(true),
 						s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 					)
 				}
@@ -128,7 +128,7 @@ func (m *Model) noteCardView(app *state.App, sess *session, id string) {
 					}
 					return ""
 				}).Style(
-					s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.Grow(1), s.SingleLine(true),
+					s.Font(theme.Mono), s.FontSize(sz.Mono), s.Grow(1), s.SingleLine(true),
 					s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 				)
 				ui.Show(func() bool {
@@ -200,7 +200,7 @@ func (m *Model) composerView(app *state.App, sess *session, id string) {
 			}
 			return ""
 		}).Style(
-			s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.SingleLine(true),
+			s.Font(theme.Mono), s.FontSize(sz.Mono), s.SingleLine(true),
 			s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 		)
 		ui.Watch(d.body.Get, func(string, string) { m.persistDrafts() })
@@ -240,7 +240,7 @@ func (m *Model) composerView(app *state.App, sess *session, id string) {
 				s.BorderWidth(1),
 				s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
 				s.Background(func() s.Color { return app.Palette.Get().Paper }),
-				s.Font(theme.MonoFont), s.FontSize(sz.Mono),
+				s.Font(theme.Mono), s.FontSize(sz.Mono),
 				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 				s.PlaceholderColor(func() s.Color { return app.Palette.Get().Subtle }),
 				s.FocusWithin(s.BorderColor(s.Palette.Accent)),

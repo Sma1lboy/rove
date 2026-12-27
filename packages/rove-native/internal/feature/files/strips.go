@@ -95,13 +95,13 @@ func filesChangesStrip(app *state.App, m *Model, sess *session) {
 					)
 					if added > 0 {
 						ui.Text(fmt.Sprintf("+%d", added)).Style(
-							s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.SingleLine(true),
+							s.Font(theme.Mono), s.FontSize(sz.Mono), s.SingleLine(true),
 							s.TextColor(func() s.Color { return app.Palette.Get().Success }),
 						)
 					}
 					if deleted > 0 {
 						ui.Text(fmt.Sprintf("−%d", deleted)).Style(
-							s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.SingleLine(true),
+							s.Font(theme.Mono), s.FontSize(sz.Mono), s.SingleLine(true),
 							s.TextColor(func() s.Color { return toneColor(app.Palette.Get(), toneAttention) }),
 						)
 					}

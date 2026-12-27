@@ -35,7 +35,7 @@ func NewSourceView(app *state.App, doc *textdoc.TextDoc, name string) *SourceVie
 		Buffer:      buf,
 		SoftWrap:    true,
 		Theme:       editorTheme(app.Palettes.Peek()),
-		Font:        editor.Font{Family: theme.MonoFont, Size: float32(prefs.TermFontSize)},
+		Font:        editor.Font{Family: theme.Mono(), Size: float32(prefs.TermFontSize)},
 		LineHeight:  1.5,
 		Label:       name,
 		LineNumbers: editor.LineNumbersOff,

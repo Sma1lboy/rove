@@ -371,7 +371,7 @@ func CodeButton(app *state.App, key string, title func() string, code string, da
 	}
 	el.Children(func() {
 		ui.Text(code).Style(
-			s.Font(theme.MonoFont), s.FontSize(sz.Display), s.FontWeight(s.Semibold),
+			s.Font(theme.Mono), s.FontSize(sz.Display), s.FontWeight(s.Semibold),
 			s.LetterSpacing(func() float32 { return sz.Display() * 0.1 }),
 			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 		)

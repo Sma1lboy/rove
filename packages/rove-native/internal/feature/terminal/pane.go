@@ -13,8 +13,9 @@ import (
 )
 
 type active struct {
-	term *myterm.Terminal
-	dock *dock
+	term   *myterm.Terminal
+	dock   *dock
+	cursor cursorLook
 }
 
 type pane struct {
@@ -147,7 +148,13 @@ func ViewLeaf(app *state.App, taskID, tabID, leafID string, focus ...func() bool
 	p := acquirePane(managerFor(app), app, taskID, tabID, leafID, f)
 	ui.OnCleanup(p.park)
 	ui.Watch(app.Palette.Get, func(pal, _ theme.Palette) { p.setPalette(pal) })
-	ui.Watch(app.Prefs.Get, func(prefs, _ state.Prefs) { p.setFont(prefs) })
+	ui.Watch(app.Prefs.Get, func(prefs, _ state.Prefs) {
+		p.setFont(prefs)
+		p.setCursor(prefs)
+	})
+	ui.Watch(theme.Mono, func(_, _ string) { p.setFont(app.Prefs.Peek()) })
+	p.setFont(app.Prefs.Peek())
+	p.setCursor(app.Prefs.Peek())
 	if p.s != nil && tabID != "" {
 		ui.WatchFunc(func() paneSnap { return p.snapshot() }, func(snap, _ paneSnap) { p.apply(snap) }, snapEqual)
 		p.s.refresh(false)

@@ -87,7 +87,7 @@ func (m *Model) drawGutter(p *ui.Painter, r ui.Rect, st *editor.DiffState, b *do
 		}
 		return pal.Muted
 	}
-	numStyle := s.Of(s.Font(theme.MonoFont), s.FontSize(m.monoSize()))
+	numStyle := s.Of(s.Font(theme.Mono), s.FontSize(m.monoSize()))
 	lineH := float32(m.monoSize() * 1.4)
 	oldRight := r.X + colW - 2
 	newRight := r.X + 2*colW - 2

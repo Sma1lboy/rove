@@ -162,6 +162,7 @@ func (m *model) applySideEffects(s snap) {
 	keep("workingBorder", func() { next.WorkingBorder = prev.WorkingBorder })
 	keep("keyHints", func() { next.KeyHints = prev.KeyHints })
 	keep("monoFont", func() { next.MonoFont = prev.MonoFont })
+	keep("uiFont", func() { next.UIFont = prev.UIFont })
 	keep("termFontSize", func() { next.TermFontSize = prev.TermFontSize })
 	keep("termFontWeight", func() { next.TermFontWeight = prev.TermFontWeight })
 	keep("termLineHeight", func() { next.TermLineHeight = prev.TermLineHeight })

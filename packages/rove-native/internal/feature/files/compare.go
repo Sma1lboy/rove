@@ -200,7 +200,7 @@ func compareCard(app *state.App, m *Model, row state.Task, round []state.Task) {
 					compareInk(app, func(p theme.Palette) s.Color { return p.Accent }))
 			}
 		})
-		ui.Text(row.Branch).Tooltip(row.Branch).Style(s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.SingleLine(true),
+		ui.Text(row.Branch).Tooltip(row.Branch).Style(s.Font(theme.Mono), s.FontSize(sz.Mono), s.SingleLine(true),
 			compareInk(app, func(p theme.Palette) s.Color { return p.Muted }))
 		if !offline {
 			compareActions(app, m, row, round, landed || refused)

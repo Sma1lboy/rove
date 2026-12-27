@@ -99,7 +99,7 @@ func inboxText(app *state.App, text string, color func(theme.Palette) s.Color) u
 }
 
 func inboxSelectable(app *state.App, value string) {
-	inboxText(app, value, kit.Ink).Style(s.Font(theme.MonoFont)).Selectable()
+	inboxText(app, value, kit.Ink).Style(s.Font(theme.Mono)).Selectable()
 }
 
 func inboxLink(app *state.App, key, label string, busy bool, onClick func()) {

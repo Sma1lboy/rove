@@ -1,8 +1,6 @@
 package terminal
 
 import (
-	"strings"
-
 	myterm "github.com/egoist/mygo/plugins/terminal"
 
 	"rove-native/internal/state"
@@ -10,10 +8,6 @@ import (
 )
 
 func terminalFont(prefs state.Prefs) myterm.Font {
-	family := theme.MonoFont
-	if custom := strings.TrimSpace(prefs.MonoFont); custom != "" {
-		family = custom + ", " + theme.MonoFont
-	}
 	size := float32(prefs.TermFontSize)
 	if size <= 0 {
 		size = 15
@@ -27,10 +21,13 @@ func terminalFont(prefs state.Prefs) myterm.Font {
 		lineHeight = 1.15
 	}
 	font := myterm.Font{
-		Family:     family,
+		Family:     theme.Mono(),
 		Size:       size,
 		Weight:     weight,
 		LineHeight: lineHeight,
+	}
+	if prefs.TermLetterSpacing != 0 {
+		font.CellWidth = 1 + float32(prefs.TermLetterSpacing)/(size*0.6)
 	}
 	if !prefs.FontLigatures {
 		font.Features = []string{"-calt", "-liga", "-clig"}
@@ -63,4 +60,22 @@ func (p *pane) setFont(prefs state.Prefs) {
 		return
 	}
 	a.term.SetFont(terminalFont(prefs))
+}
+
+type cursorLook struct {
+	style myterm.CursorStyle
+	blink bool
+}
+
+func cursorOf(prefs state.Prefs) cursorLook {
+	return cursorLook{terminalCursor(prefs), prefs.TermCursorBlink}
+}
+
+func (p *pane) setCursor(prefs state.Prefs) {
+	a := p.currentActive()
+	if a == nil || a.cursor == cursorOf(prefs) || p.s == nil || p.Held.Peek().Text != "" {
+		return
+	}
+	p.teardownTerm()
+	p.apply(p.snapshot())
 }

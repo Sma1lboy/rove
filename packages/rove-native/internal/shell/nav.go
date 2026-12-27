@@ -33,7 +33,7 @@ func brandHead(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar
 	sz := kit.Type(app)
 	wordmark := func(color func() s.Color) s.Attr {
 		return s.Of(
-			s.Font(theme.MonoFont),
+			s.Font(theme.Mono),
 			s.FontSize(sz.Title),
 			s.FontWeight(s.Bold),
 			s.LetterSpacing(func() float32 { return sz.Title() * 0.02 }),
@@ -62,7 +62,7 @@ func brandHead(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar
 				Label(func() string { return i18n.T("shell.switchComputer") }).
 				Tooltip(func() string { return i18n.T("shell.switchComputer") }).Children(func() {
 				ui.Text(func() string { return computerName(app) }).Style(
-					s.Font(theme.MonoFont), s.FontSize(sz.Meta), s.LineHeight(theme.BodyLineHeight),
+					s.Font(theme.Mono), s.FontSize(sz.Meta), s.LineHeight(theme.BodyLineHeight),
 					s.SingleLine(true), s.Shrink(1), s.MinWidth(0),
 					s.TextColor(func() s.Color {
 						p := app.Palette.Get()
@@ -315,7 +315,7 @@ func navRow(app *state.App, key string, label func() string, mark func() ui.Elem
 			ui.Box().Style(s.Grow(1))
 			ui.Show(func() bool { return keys.BadgeText(app, bindingID) != "" }, func() {
 				ui.Text(func() string { return keys.BadgeText(app, bindingID) }).Style(
-					s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.NoShrink(true),
+					s.Font(theme.Mono), s.FontSize(sz.Mono), s.NoShrink(true),
 					s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 				)
 			}, func() {})

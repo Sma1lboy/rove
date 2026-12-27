@@ -39,7 +39,7 @@ func SuccessLine(app *state.App, text string) ui.Element {
 
 // Code is wrapping monospace text.
 func Code(app *state.App, text string) ui.Element {
-	return para(app, text, Type(app).Mono, Ink).Style(s.Font(theme.MonoFont))
+	return para(app, text, Type(app).Mono, Ink).Style(s.Font(theme.Mono))
 }
 
 // Pill is a small rounded status label; tone is "success", "warning", "error"

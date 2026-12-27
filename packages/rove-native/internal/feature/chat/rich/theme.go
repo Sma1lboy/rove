@@ -15,7 +15,7 @@ func markdownTheme(p theme.Palettes, sz theme.TypeScale) *markdown.Theme {
 	th.FontSize = body
 	th.LineHeight = 1.5
 	th.CodeLineHeight = 1.45
-	th.CodeFont = theme.MonoFont
+	th.CodeFont = theme.Mono()
 	th.CodeSize = meta / body
 	th.InlineCodeSize = meta / body
 	th.InlineCodePadding = 4 / body

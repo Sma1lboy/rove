@@ -35,7 +35,7 @@ func rowView(app *state.App, m *Model, row Row, index int) ui.Element {
 				}
 				return i18n.T("worktrees.row.detached")
 			}).Selectable().Style(
-				s.Grow(1), s.MinWidth(0), s.Font(theme.MonoFont), s.FontSize(sz.Body), s.FontWeight(s.Medium), s.SingleLine(true),
+				s.Grow(1), s.MinWidth(0), s.Font(theme.Mono), s.FontSize(sz.Body), s.FontWeight(s.Medium), s.SingleLine(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 			)
 			chips(app, row)
@@ -59,7 +59,7 @@ func rowView(app *state.App, m *Model, row Row, index int) ui.Element {
 		})
 		ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center)).Children(func() {
 			ui.Text(row.Path).Selectable().Style(
-				s.Grow(1), s.MinWidth(0), s.Font(theme.MonoFont), s.FontSize(sz.Meta), s.SingleLine(true), muted(app),
+				s.Grow(1), s.MinWidth(0), s.Font(theme.Mono), s.FontSize(sz.Meta), s.SingleLine(true), muted(app),
 			)
 			if row.CreatedAtMs > 0 {
 				ui.Text(func() string { return tf("worktrees.row.created", "ago", i18n.Ago(int64(row.CreatedAtMs))) }).Style(

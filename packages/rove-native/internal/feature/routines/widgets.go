@@ -110,7 +110,7 @@ func inlineCodeLine(app *state.App, text string) {
 			}
 			if i%2 == 1 {
 				ui.Text(part).Style(
-					s.FontSize(kit.Type(app).Meta), s.Font(theme.MonoFont), s.SingleLine(true),
+					s.FontSize(kit.Type(app).Meta), s.Font(theme.Mono), s.SingleLine(true),
 					s.Padding(1, 4), s.Radius(4),
 					s.Background(func() s.Color { return app.Palette.Get().Inset }),
 					s.TextColor(func() s.Color { return app.Palette.Get().Ink }),

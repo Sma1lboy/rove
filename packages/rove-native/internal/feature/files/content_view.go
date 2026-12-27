@@ -46,7 +46,7 @@ func contentPane(app *state.App, m *Model, sess *session, c *fileContent) {
 				s.Background(func() s.Color { return app.Palette.Get().Menu }),
 			).Children(func() {
 				ui.Text(base).Style(
-					s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.SingleLine(true),
+					s.Font(theme.Mono), s.FontSize(sz.Mono), s.SingleLine(true),
 					s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 				)
 				kit.IconButton(app, kit.IconButtonProps{Key: "files-back", SVG: fileSVG("close"), Size: 16, IconSize: 10,
@@ -61,7 +61,7 @@ func contentPane(app *state.App, m *Model, sess *session, c *fileContent) {
 				sess.rev.Get()
 				return sess.opened
 			}).Style(
-				s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.Grow(1), s.MinWidth(0), s.SingleLine(true),
+				s.Font(theme.Mono), s.FontSize(sz.Mono), s.Grow(1), s.MinWidth(0), s.SingleLine(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 			)
 			ui.Show(func() bool { sess.rev.Get(); return hasWorkingDiff(sess, sess.opened) }, func() {

@@ -230,7 +230,7 @@ func (m *Model) trayRow(app *state.App, sess *session, label, body, chip, chipTo
 				OnClick(onShow).
 				Style(s.Grow(1), s.MinWidth(0), s.Height(24), s.Cursor(s.CursorPointer)).Children(func() {
 				ui.Text(label).Style(
-					s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.SingleLine(true),
+					s.Font(theme.Mono), s.FontSize(sz.Mono), s.SingleLine(true),
 					s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 					s.Underline(func() bool { return hover.Get() }),
 				)

@@ -126,7 +126,7 @@ func computerRows(app *state.App) {
 			name, key := computerLabel(c), c.Server+" "+c.Code
 			ui.Row().Style(s.Width(s.Fill), s.MinHeight(36), s.Gap(12), s.Align(s.Center)).Children(func() {
 				ui.Text(name).Style(
-					s.Grow(1), s.MinWidth(0), s.SingleLine(true), s.Font(theme.MonoFont), s.FontSize(sz.Meta),
+					s.Grow(1), s.MinWidth(0), s.SingleLine(true), s.Font(theme.Mono), s.FontSize(sz.Meta),
 					s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 				)
 				kit.Link(app, "computer-open:"+key, func() string { return i18n.T("desktop.computersOpen") }, func() {
@@ -188,7 +188,7 @@ func pairForm(app *state.App, relay string) {
 						}
 						cell.Children(func() {
 							ui.Text(string(digit)).Style(
-								s.Font(theme.MonoFont), s.FontSize(sz.Display), s.FontWeight(s.Medium),
+								s.Font(theme.Mono), s.FontSize(sz.Display), s.FontWeight(s.Medium),
 								s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 							)
 						})
@@ -202,7 +202,7 @@ func pairForm(app *state.App, relay string) {
 				input.Placeholder(func() string { return "XXXX-XXXX" })
 				input.Label(func() string { return i18n.T("desktop.pairCode") })
 				input.OnSubmit(submit)
-				input.Style(s.Of(kit.Input(app), s.Grow(1), s.MinWidth(0), s.Font(theme.MonoFont)))
+				input.Style(s.Of(kit.Input(app), s.Grow(1), s.MinWidth(0), s.Font(theme.Mono)))
 				kit.Button(app, kit.ButtonProps{Key: "pair-submit", Tone: kit.Primary, Height: 32,
 					Label:    func() string { return i18n.T("desktop.pairSubmit") },
 					Disabled: func() bool { return u.busy.Get() || strings.TrimSpace(u.code.Get()) == "" },
@@ -317,7 +317,7 @@ func showCode(app *state.App) {
 						}
 						sz := kit.Type(app)
 						ui.Text(code).Style(
-							s.Font(theme.MonoFont), s.FontSize(sz.Display), s.FontWeight(s.Semibold),
+							s.Font(theme.Mono), s.FontSize(sz.Display), s.FontWeight(s.Semibold),
 							s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 						)
 					})

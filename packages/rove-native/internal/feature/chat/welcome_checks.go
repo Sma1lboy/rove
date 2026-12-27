@@ -168,7 +168,7 @@ func welcomeChecks(app *state.App, c *ui.Context, env welcomeEnv, conns *ui.Sign
 					s.FontSize(meta), s.TextColor(func() s.Color { return app.Palette.Get().Warning }),
 				)
 				ui.Text(func() string { return i18n.T("welcome.gitFix") }).Style(
-					s.Font(theme.MonoFont), s.FontSize(meta),
+					s.Font(theme.Mono), s.FontSize(meta),
 					s.TextColor(func() s.Color { return app.Palette.Get().Accent }),
 				)
 			})

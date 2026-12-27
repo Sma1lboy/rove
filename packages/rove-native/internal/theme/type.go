@@ -1,5 +1,11 @@
 package theme
 
+import (
+	"strings"
+
+	"github.com/egoist/mygo/ui"
+)
+
 const UIFontSize = 13.0
 
 const (
@@ -31,4 +37,38 @@ func Type(uiFontSize func() float64) TypeScale {
 		Display: size(16),
 		Mono:    meta,
 	}
+}
+
+var (
+	monoFont = ui.NewSignal(MonoFont)
+	sansFont = ui.NewSignal(SansFont)
+)
+
+func Mono() string { return monoFont.Get() }
+
+func Sans() string { return sansFont.Get() }
+
+func SetFonts(mono, sans, themeMono string) {
+	if fontList(mono) == "" {
+		mono = themeMono
+	}
+	monoFont.Set(fontStack(mono, MonoFont))
+	sansFont.Set(fontStack(sans, SansFont))
+}
+
+func fontList(family string) string {
+	var names []string
+	for _, part := range strings.Split(family, ",") {
+		if name := strings.TrimSpace(strings.Trim(strings.TrimSpace(part), `"'`)); name != "" {
+			names = append(names, name)
+		}
+	}
+	return strings.Join(names, ", ")
+}
+
+func fontStack(family, fallback string) string {
+	if head := fontList(family); head != "" {
+		return head + ", " + fallback
+	}
+	return fallback
 }

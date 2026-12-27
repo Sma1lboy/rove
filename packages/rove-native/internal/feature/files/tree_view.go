@@ -291,7 +291,7 @@ func treeRowView(app *state.App, m *Model, sess *session, r treeRow, focus func(
 			ui.Box().Style(s.Width(14), s.Height(14), s.NoShrink(true))
 		}
 		ui.Text(r.name).Style(
-			s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.Grow(1), s.SingleLine(true),
+			s.Font(theme.Mono), s.FontSize(sz.Mono), s.Grow(1), s.SingleLine(true),
 			s.TextColor(func() s.Color {
 				if r.state != stateNone {
 					return stateColor(app.Palette.Get(), r.state)
@@ -306,7 +306,7 @@ func treeRowView(app *state.App, m *Model, sess *session, r treeRow, focus func(
 				}
 				return r.state.letter()
 			}).Tooltip(func() string { return r.state.name() }).Style(
-				s.Width(8), s.NoShrink(true), s.Font(theme.MonoFont), s.FontSize(sz.Mono),
+				s.Width(8), s.NoShrink(true), s.Font(theme.Mono), s.FontSize(sz.Mono),
 				s.TextAlign(s.Center),
 				s.TextColor(func() s.Color { return stateColor(app.Palette.Get(), r.state) }),
 			)

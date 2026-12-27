@@ -201,10 +201,10 @@ func runLine(o *openSpace, a *asking) {
 					value = title
 				}
 				ui.Text(label+": "+inTheOpen(value)).Selectable().
-					Style(s.Font(theme.MonoFont), s.FontSize(sz.Meta), s.Wrap(true), ink)
+					Style(s.Font(theme.Mono), s.FontSize(sz.Meta), s.Wrap(true), ink)
 			}
 			ui.Text(inTheOpen(a.said.Prompt)).Selectable().
-				Style(s.Font(theme.MonoFont), s.FontSize(sz.Meta), s.Wrap(true), muted)
+				Style(s.Font(theme.Mono), s.FontSize(sz.Meta), s.Wrap(true), muted)
 		})
 		ui.Text(func() string { return tr("spaces.runWhy") }).Style(s.FontSize(sz.Meta), s.Wrap(true), muted)
 		if a.said.MayAllow {

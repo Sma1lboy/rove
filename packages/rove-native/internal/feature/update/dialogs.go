@@ -118,7 +118,7 @@ func newsDialog(app *state.App, m *Model) {
 			})
 			actions(func() {
 				ui.Text(func() string { return i18n.T("update.newsKeys") }).Style(
-					s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.TextColor(muted(app)),
+					s.Font(theme.Mono), s.FontSize(sz.Mono), s.TextColor(muted(app)),
 				)
 				ui.Box().Style(s.Grow(1))
 				kit.Button(app, kit.ButtonProps{Key: "whats-new-open", Label: func() string { return i18n.T("update.newsOpenRelease") }, OnClick: func() {

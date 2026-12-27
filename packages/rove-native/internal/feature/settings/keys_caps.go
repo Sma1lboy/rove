@@ -128,7 +128,7 @@ func keycap(app *state.App, key, tone string, label, text func() string, onClick
 	).OnClick(onClick).Key(key).Role(ui.RoleButton).Label(label)
 	el.Children(func() {
 		ui.Text(text).Style(
-			s.Font(theme.MonoFont), s.FontSize(kit.Type(app).Meta), s.FontWeight(s.Medium),
+			s.Font(theme.Mono), s.FontSize(kit.Type(app).Meta), s.FontWeight(s.Medium),
 			s.TextColor(func() s.Color {
 				p := app.Palette.Get()
 				switch tone {

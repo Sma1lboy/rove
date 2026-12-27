@@ -453,7 +453,7 @@ func (r *reading) items(row meter.Row) {
 func (r *reading) item(path string, name func() string, tokens float64) {
 	cut := strings.LastIndex(path, "/") + 1
 	mono := func(v func() string, color func() s.Color) ui.Element {
-		return r.text(v, r.sz.Mono, color).Style(s.Font(theme.MonoFont), s.SingleLine(true))
+		return r.text(v, r.sz.Mono, color).Style(s.Font(theme.Mono), s.SingleLine(true))
 	}
 	row := r.rowStyle(ui.Box(), 24, 23, func() bool { return false })
 	if path != "" {

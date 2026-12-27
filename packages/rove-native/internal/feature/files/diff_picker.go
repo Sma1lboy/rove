@@ -232,7 +232,7 @@ func refList(app *state.App, items []refItem, sel int) {
 					Style(menuItemStyle(app, hover)...)
 				row.Children(func() {
 					ui.Text(c.text).Style(
-						s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.Grow(1), s.SingleLine(true),
+						s.Font(theme.Mono), s.FontSize(sz.Mono), s.Grow(1), s.SingleLine(true),
 						s.TextColor(func() s.Color {
 							p := app.Palette.Get()
 							if c.accent {

@@ -242,7 +242,7 @@ func takeTerms(app *state.App, terms []takeTerm) {
 			if term.Prompt {
 				color = takeInk
 			}
-			ui.Text(term.Term).Style(s.Font(theme.MonoFont), s.FontSize(sz.Mono), color.attr(app))
+			ui.Text(term.Term).Style(s.Font(theme.Mono), s.FontSize(sz.Mono), color.attr(app))
 		}
 		takeMeta(app, func() string { return "— " + i18n.T("settings.voice.takes.promptLegend") }, takeSubtle)
 	})

@@ -299,7 +299,7 @@ func pnContextItem(app *state.App, name string, tokens float64, about bool) {
 		value = "~" + value
 	}
 	ui.Row().Style(s.Width(s.Fill), s.Height(22), s.Gap(8), s.Align(s.Center), s.PaddingLeft(17)).Tooltip(name).Children(func() {
-		pnLine(app, name, sz.Mono, pnSubtle, s.Grow(1), s.Font(theme.MonoFont))
+		pnLine(app, name, sz.Mono, pnSubtle, s.Grow(1), s.Font(theme.Mono))
 		pnText(app, value, sz.Meta, pnMuted, s.NoShrink(true))
 		ui.Box().Style(s.Width(44), s.NoShrink(true))
 	})

@@ -290,7 +290,7 @@ func (m *Model) checkRow(app *state.App, sess *session, ck prCheck, now int64) {
 						s.BorderWidth(1), s.BorderColor(ct.Line), s.Background(ct.Inset),
 					).Children(func() {
 						ui.Text(entry.tail).Selectable().Style(
-							s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.LineHeight(1.4), s.Wrap(true),
+							s.Font(theme.Mono), s.FontSize(sz.Mono), s.LineHeight(1.4), s.Wrap(true),
 							s.TextColor(ct.Ink),
 						)
 					})

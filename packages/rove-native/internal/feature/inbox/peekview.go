@@ -113,7 +113,7 @@ func (m *Model) tailBox() {
 			s.Background(func() s.Color { return m.pal().Inset }),
 		).Children(func() {
 			ui.Text(text).Selectable().Style(
-				s.Font(theme.MonoFont), s.FontSize(kit.Type(m.app).Mono), s.LineHeight(theme.BodyLineHeight), s.Wrap(true),
+				s.Font(theme.Mono), s.FontSize(kit.Type(m.app).Mono), s.LineHeight(theme.BodyLineHeight), s.Wrap(true),
 				s.TextColor(func() s.Color { return m.pal().Muted }),
 			)
 		})

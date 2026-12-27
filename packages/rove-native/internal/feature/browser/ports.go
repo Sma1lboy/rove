@@ -108,7 +108,7 @@ func portRows(app *state.App, m *manager, sess *sessionState, t *tabState) {
 					s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 				)
 				ui.Text(":"+fmt.Sprint(port.Port)).Style(
-					s.Font(theme.MonoFont), s.FontSize(kit.Type(app).Mono), s.NoShrink(true),
+					s.Font(theme.Mono), s.FontSize(kit.Type(app).Mono), s.NoShrink(true),
 					s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 				)
 			})

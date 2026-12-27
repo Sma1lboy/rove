@@ -122,7 +122,7 @@ func exampleBoard(app *state.App, m *Model, feature, name string) ui.Element {
 						)
 						ui.Row().Style(s.Width(s.Fill), s.Gap(6), s.Align(s.Center), s.Justify(s.SpaceBetween)).Children(func() {
 							ui.Text(c.Ref).Style(
-								s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.NoShrink(true),
+								s.Font(theme.Mono), s.FontSize(sz.Mono), s.NoShrink(true),
 								s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 							)
 							ui.Text(c.State).Style(
