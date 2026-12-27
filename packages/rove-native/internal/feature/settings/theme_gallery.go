@@ -88,7 +88,7 @@ func (m *model) preview(slot string, slots map[string]string) {
 	if len(slots) == 0 {
 		return
 	}
-	p := theme.FromSlots(slot == "dark", m.peek().str("focusAccent", "primary"), slots)
+	p := theme.FromSlots(slot == "dark", m.peek().str("focusAccent", "primary"), m.peek().str("colorblind", "off") == "on", slots)
 	m.app.Palettes.Set(theme.Palettes{Light: p, Dark: p})
 }
 
