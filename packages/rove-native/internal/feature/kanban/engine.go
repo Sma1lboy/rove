@@ -2,6 +2,7 @@ package kanban
 
 import (
 	"encoding/json"
+	s "github.com/egoist/mygo/style"
 	"maps"
 	"os"
 	"path/filepath"
@@ -139,7 +140,7 @@ func (m *Model) engineOptions() []kit.EngineOption {
 }
 
 func (m *Model) enginePicker(app *state.App) {
-	kit.EngineMenu(app, kit.EngineMenuProps{
+	chip := kit.EngineMenu(app, kit.EngineMenuProps{
 		Key: "kanban-form-engine", Engines: m.engineOptions,
 		Value: func() kit.EnginePick {
 			id := m.FormEngine.Get()
@@ -156,4 +157,5 @@ func (m *Model) enginePicker(app *state.App) {
 			m.pick(p.Engine, enginePins{Model: p.Model, Effort: p.Effort})
 		},
 	})
+	chip.Style(s.AlignSelf(s.Start))
 }

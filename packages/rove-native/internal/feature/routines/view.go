@@ -205,13 +205,15 @@ func (m *Model) step(by int) {
 
 func routinesHeader(app *state.App, m *Model) {
 	ui.Row().Style(
-		s.Width(s.Fill), s.Padding(20, 24, 8, 24), s.Gap(12), s.Align(s.Start),
+		s.Width(s.Fill), s.Padding(24, 24, 12, 24), s.Gap(12), s.Align(s.Start),
 	).Children(func() {
-		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
-			ui.Text(func() string { return i18n.T("routines.title") }).Style(
-				s.FontSize(kit.Type(app).Display), s.FontWeight(s.Semibold), s.SingleLine(true),
-				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
-			)
+		ui.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
+			ui.Row().Style(s.Height(32), s.Align(s.Center)).Children(func() {
+				ui.Text(func() string { return i18n.T("routines.title") }).Style(
+					s.FontSize(kit.Type(app).Display), s.FontWeight(s.Semibold), s.SingleLine(true),
+					s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+				)
+			})
 			ui.Dynamic(func() {
 				rep := m.List.Get()
 				filter := m.Filter.Get()
