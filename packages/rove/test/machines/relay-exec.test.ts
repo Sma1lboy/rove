@@ -1,11 +1,13 @@
 import { randomBytes } from "node:crypto"
 import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs"
+import { connect, createServer } from "node:net"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { relayPortFailure } from "@sma1lboy/rove-core/machines/port-forward.ts"
 import { startMachineRelayHost } from "@sma1lboy/rove-core/machines/relay/host.ts"
 import { RelayLink } from "@sma1lboy/rove-core/machines/relay/link.ts"
 import { newPairingId, removeHostPairing, saveHostPairing } from "@sma1lboy/rove-core/machines/relay/store.ts"
-import type { ExecRequest } from "@sma1lboy/rove-core/machines/relay/wire.ts"
+import { type ExecRequest, PORT_REFUSED, type PortRequest } from "@sma1lboy/rove-core/machines/relay/wire.ts"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { parseExecArgs } from "../../src/cli/machine/machine-exec.ts"
 import { relayGate } from "../../src/machines/relay-gate.ts"
@@ -102,6 +104,48 @@ describe("commands through a relay pairing", () => {
     denied = []
     expect(ran).toMatchObject({ code: 255, why: expect.stringContaining("terminals") })
     expect(existsSync(join(work, "ran-anyway"))).toBe(false)
+  }, 20_000)
+
+  it("carries a port of this computer's loopback, says why one failed, and refuses it with terminals denied", async () => {
+    const bytes = randomBytes(300_000)
+    const site = createServer((conn) => conn.on("error", () => {}).pipe(conn))
+    await new Promise<void>((ready) => site.listen(0, "127.0.0.1", ready))
+    const { port } = site.address() as { port: number }
+    const path = join(home, "way.sock")
+    const ends: (string | null)[] = []
+    const link = new RelayLink(relay.url, secret)
+    let to: PortRequest = { port, address: "127.0.0.1" }
+    const through = createServer((conn) => {
+      const over = (why: string | null) => void ends.push(why)
+      void link.attach("port", conn, to, over, () => {})
+    })
+    await new Promise<void>((ready) => through.listen(path, ready))
+    const ask = () =>
+      new Promise<Buffer>((resolve) => {
+        const got: Buffer[] = []
+        const conn = connect(path, () => conn.write(bytes))
+        conn.on("data", (chunk) => {
+          got.push(Buffer.from(chunk))
+          if (Buffer.concat(got).length >= bytes.length) conn.end()
+        })
+        conn.on("error", () => {})
+        conn.on("close", () => resolve(Buffer.concat(got)))
+      })
+    expect((await ask()).equals(bytes)).toBe(true)
+    denied = ["terminals"]
+    expect((await ask()).length).toBe(0)
+    denied = []
+    expect(relayPortFailure(ends.at(-1) ?? null)).toBe("barred")
+    to = { port, address: "10.0.0.1" as "::1" }
+    expect((await ask()).length).toBe(0)
+    expect(ends.at(-1)).toBe(PORT_REFUSED)
+    site.close()
+    to = { port, address: "127.0.0.1" }
+    expect((await ask()).length).toBe(0)
+    expect(relayPortFailure(ends.at(-1) ?? null)).toBe("closed")
+    expect(relayPortFailure("unknown stream")).toBe("old")
+    link.close()
+    through.close()
   }, 20_000)
 
   it("lets a paired computer open a plain folder here, under the same create switch as a worktree", () => {

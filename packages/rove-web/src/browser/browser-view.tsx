@@ -536,7 +536,13 @@ export function BrowserView({
   )
 }
 
-const FAR_SAID = { away: "browser.farAway", closed: "browser.farClosed", denied: "browser.farDenied" } as const
+const FAR_SAID = {
+  away: "browser.farAway",
+  closed: "browser.farClosed",
+  denied: "browser.farDenied",
+  barred: "browser.farBarred",
+  old: "browser.farTooOld",
+} as const
 
 const canProxyFar = (url: string, supported: boolean) =>
   supported && url.startsWith("http:") ? ("proxy" as const) : ("remote" as const)

@@ -12,11 +12,7 @@ import { AUTH, connect, start, stopServers } from "./server-harness.ts"
 
 const DECK: MachineEntry = { alias: "deck", host: "deck.example", auth: { kind: "key" } }
 const GPU: MachineEntry = { alias: "gpu", host: "gpu.example", auth: { kind: "key" } }
-const PAIRED: MachineEntry = {
-  ...GPU,
-  alias: "paired",
-  relay: { id: "r1", server: "https://relay.example", hostName: "p" },
-}
+const SANDBOX: MachineEntry = { ...GPU, alias: "box", sandbox: { provider: "e2b", id: "s1" } }
 
 const cleanup: Array<() => void> = []
 afterEach(() => {
@@ -88,13 +84,13 @@ class Machines {
 }
 
 const PORT = 5173
-const HOMES: Record<string, MachineEntry | null> = { D: DECK, G: GPU, P: PAIRED, HERE: null }
+const HOMES: Record<string, MachineEntry | null> = { D: DECK, G: GPU, P: SANDBOX, HERE: null }
 
 async function rove() {
   const machines = new Machines()
   const far = new FarPorts({
     homeOf: (taskId) => HOMES[taskId] ?? null,
-    machines: () => [DECK, GPU, PAIRED],
+    machines: () => [DECK, GPU, SANDBOX],
     online: () => true,
     onMachines: () => {},
     forward: machines.forward,
@@ -171,7 +167,7 @@ describe("a page on another computer", () => {
     expect(await (await (await enter("HERE", here.port)).get("/")).text()).toBe(`here localhost:${here.port}`)
   })
 
-  test("the page cannot name another computer than the session's, and a paired one says it is not there yet", async () => {
+  test("the page cannot name another computer than the session's", async () => {
     const { call, on } = await rove()
     const code = async (args: object) => (await call("browser.proxyGrant", { ...args, own: true })).error?.code
     expect(await code({ ...on("D"), machine: "gpu" })).toBe("MACHINE_UNREACHABLE")

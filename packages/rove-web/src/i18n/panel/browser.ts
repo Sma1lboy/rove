@@ -30,7 +30,9 @@ export const en = {
   farClosed: "Nothing answers at {host} on {machine}. It comes back by itself once a server is running there.",
   farDenied:
     "SSH on {machine} doesn't allow port forwarding, so {host} can't open here. Allow it with AllowTcpForwarding in sshd_config there.",
-  farRelay: "{machine} is paired through the relay, and {host} can't open over that yet. Open it on {machine}.",
+  farBarred:
+    "{machine} doesn't let paired computers reach its ports. Allow it there with: rove machine inbound allow terminals",
+  farTooOld: "Rove on {machine} is too old to open {host} from here. Update it there.",
   farSandbox: "{machine} is a sandbox, and {host} on it can't open here.",
   farBehind: "This session's files are on another computer behind {machine}, so {host} can't open here.",
   farHttp: "Only http pages on {machine} open here; {host} uses https.",
@@ -124,7 +126,8 @@ export const zh: typeof en = {
   farAway: "{machine} 没连上。连上后 {host} 会自己恢复。",
   farClosed: "{machine} 上的 {host} 没有服务在响应。那边启动后会自己恢复。",
   farDenied: "{machine} 的 SSH 不允许端口转发，{host} 在这里打不开。请在那台的 sshd_config 里允许 AllowTcpForwarding。",
-  farRelay: "{machine} 是经中继配对的，暂时不能在这里打开 {host}。请在 {machine} 上打开。",
+  farBarred: "{machine} 不允许配对的电脑访问它的端口。要允许，请在那台运行：rove machine inbound allow terminals",
+  farTooOld: "{machine} 上的 Rove 太旧，在这里打不开 {host}。请先在那台更新。",
   farSandbox: "{machine} 是沙箱，在这里打不开它的 {host}。",
   farBehind: "这个会话的文件在 {machine} 后面的另一台电脑上，{host} 在这里打不开。",
   farHttp: "{machine} 上只有 http 网页能在这里打开；{host} 用的是 https。",

@@ -5,7 +5,7 @@ import { type PortHome, askedOf } from "./port-home.ts"
 const ASK_AGAIN_MS = 3_000
 
 export interface PortView {
-  readonly state: "open" | "closed" | "denied" | "away"
+  readonly state: "open" | "closed" | "denied" | "barred" | "old" | "away"
   readonly missed: number
   readonly seen: string
 }

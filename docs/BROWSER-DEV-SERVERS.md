@@ -23,7 +23,8 @@ Over Rove's relay these pages open too, each at an address of its own; with a re
 - **How it travels:** each connection goes through the SSH connection Rove already has to that computer (`ssh -W`), to `127.0.0.1` or `::1` there and nowhere else. The other computer opens no network port and needs no newer Rove. From a phone over the relay it goes phone, your computer, other computer.
 - **Kept apart:** the same port on two computers has two addresses, so cookies, storage and the confirmation for a port are not shared. With your own preview names, the other computer's page is at `preview-5173-<code>.example.com`.
 - **When it stops answering:** the panel says which computer it is and whether it is not connected, nothing listens on the port, or its SSH refuses to forward ports (`AllowTcpForwarding no`). It checks again every two seconds and opens the page when it can. If the page was already open, it stays under a note.
-- **Not yet:** computers [paired through the relay](MACHINES-RELAY.md) and E2B sandboxes; the panel says so. `https://localhost` pages there don't open either.
+- **Paired through the relay:** a computer you [paired](MACHINES-RELAY.md) works the same, through the encrypted relay connection. Rove on it must be new enough, and it must allow `terminals` ([Limit what other machines may do](MACHINES-INBOUND.md)). Its pages count toward the relay's 2 GiB a day.
+- **Not yet:** E2B sandboxes; the panel says so. `https://localhost` pages there don't open either.
 - **Rove Desktop** shows these pages in a web frame, without its own browser's tools. `rove api web` there still opens the `localhost` of the computer Rove Desktop runs on.
 - **From a Windows computer** to another one, every connection signs in over SSH again, so pages with many files open slowly. This direction is not tested.
 

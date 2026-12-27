@@ -2,11 +2,13 @@ import { spawn } from "node:child_process"
 import { mkdirSync, rmSync } from "node:fs"
 import { type Server, type Socket, createServer } from "node:net"
 import { join } from "node:path"
-import { type MachineConfig, getMachine } from "./registry.ts"
+import { type MachineConfig, type MachineEntry, getMachine } from "./registry.ts"
+import { type RelayLink, ensureRelayForwards, relayLinkTo } from "./relay/link.ts"
+import { PORT_CLOSED } from "./relay/wire.ts"
 import { machineSocketDir, machineSshControl, sweepDeadSockets } from "./ssh-args.ts"
 
 export type LoopbackAddress = "127.0.0.1" | "::1"
-export type PortFailure = "closed" | "denied" | "away"
+export type PortFailure = "closed" | "denied" | "barred" | "old" | "away"
 
 export interface PortForward {
   readonly path: string
@@ -26,6 +28,12 @@ export function portFailure(code: number | null, stderr: string): PortFailure {
 
 const sshTo = (alias: string, config: MachineConfig, to: string, mux = true): readonly string[] =>
   machineSshControl(alias, config, ["-W", to], { mux })
+
+export function relayPortFailure(why: string | null): PortFailure {
+  if (why === null) return "away"
+  if (why === "unknown stream") return "old"
+  return why === PORT_CLOSED || why === "" ? "closed" : "barred"
+}
 
 interface Carried {
   readonly answered: () => void
@@ -57,6 +65,13 @@ function carry(conn: Socket, [bin = "ssh", ...args]: readonly string[], { answer
   child.on("close", (code) => void finish(code))
   conn.pipe(child.stdin)
   child.stdout.pipe(conn, { end: false })
+}
+
+async function linkFor(entry: MachineEntry): Promise<RelayLink | null> {
+  const open = relayLinkTo(entry.alias)
+  if (open) return open
+  await ensureRelayForwards(entry.alias, entry).catch(() => false)
+  return relayLinkTo(entry.alias)
 }
 
 const denied = new Map<string, { readonly answer: Promise<boolean>; readonly until: number }>()
@@ -110,11 +125,29 @@ async function listen(
   const to = address === "::1" ? `[::1]:${port}` : `${address}:${port}`
   const conns = new Set<Socket>()
   let failure: PortFailure | null = null
-  const server = createServer((conn) => {
+  const server = createServer(async (conn) => {
     const config = getMachine(alias)
     if (!config) return void conn.destroy()
     conns.add(conn)
     conn.on("close", () => conns.delete(conn))
+    if (config.relay) {
+      let heard = false
+      const over = (why: string | null) => {
+        if (heard && why === "") return
+        failure = relayPortFailure(why)
+        if (heard) onDrop()
+      }
+      conn.on("error", () => {})
+      const link = await linkFor({ ...config, alias })
+      if (!link) {
+        over(null)
+        return void conn.destroy()
+      }
+      return void link.attach("port", conn, { port, address }, over, () => {
+        heard = true
+        failure = null
+      })
+    }
     carry(conn, sshTo(alias, config, to), {
       answered: () => {
         failure = null
