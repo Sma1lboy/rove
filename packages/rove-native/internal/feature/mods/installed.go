@@ -26,16 +26,16 @@ func installedTab(app *state.App, m *Model, reg *feature.Registry) {
 	busy := m.busy()
 	if plugins.Err != "" {
 		ui.Column().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
-			errorLine(app, tf("mods.error", "message", plugins.Err))
+			kit.ErrorLine(app, tf("mods.error", "message", plugins.Err))
 			button(app, "mods-plugins-retry", func() string { return i18n.T("mods.retry") }, kit.Neutral, nil, m.loadPlugins)
 		})
 	}
 	if !plugins.Loaded && plugins.Err == "" {
-		noteText(app, i18n.T("mods.loading"))
+		kit.Note(app, i18n.T("mods.loading"))
 	}
 	if plugins.Loaded {
 		if len(plugins.Rows) == 0 {
-			noteText(app, i18n.T("mods.none"))
+			kit.Note(app, i18n.T("mods.none"))
 		} else {
 			sectionLabel(app, i18n.T("mods.installed"))
 			ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Gap(12), s.Align(s.Start)).Children(func() {
@@ -48,12 +48,12 @@ func installedTab(app *state.App, m *Model, reg *feature.Registry) {
 	}
 	if builtins.Err != "" {
 		ui.Column().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
-			errorLine(app, tf("mods.error", "message", builtins.Err))
+			kit.ErrorLine(app, tf("mods.error", "message", builtins.Err))
 			button(app, "mods-builtins-retry", func() string { return i18n.T("mods.retry") }, kit.Neutral, nil, m.loadBuiltins)
 		})
 	}
 	if !builtins.Loaded && builtins.Err == "" {
-		noteText(app, i18n.T("mods.loading"))
+		kit.Note(app, i18n.T("mods.loading"))
 	}
 	if builtins.Loaded && len(builtins.Rows) > 0 {
 		sectionLabel(app, i18n.T("mods.builtin"))
@@ -70,7 +70,7 @@ func installedTab(app *state.App, m *Model, reg *feature.Registry) {
 				modMark(app, i18n.T("mods.flow.name"), "", "brand-github")
 				ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
 					titleText(app, i18n.T("mods.flow.name"))
-					noteText(app, i18n.T("mods.flow.try"))
+					kit.Note(app, i18n.T("mods.flow.try"))
 				})
 				button(app, "mods-installed-flow-preview", func() string { return i18n.T("mods.preview") }, kit.Neutral, nil, func() {
 					m.showFeature("flow")
@@ -125,7 +125,7 @@ func installedCard(app *state.App, m *Model, row shared.Row, busy bool) {
 				)
 				meta := modMeta(row)
 				if meta != "" {
-					subtleText(app, meta)
+					kit.Fine(app, meta)
 				}
 			})
 			kit.MoreMenu(app, "mods-more:"+row.ID, func() string {
@@ -150,7 +150,7 @@ func installedCard(app *state.App, m *Model, row shared.Row, busy bool) {
 				Label(func() string { return name }).
 				Disabled(func() bool { return busy || m.busy() })
 		})
-		noteText(app, modAbout(row))
+		kit.Note(app, modAbout(row))
 	})
 }
 
@@ -185,13 +185,13 @@ func builtinCard(app *state.App, m *Model, reg *feature.Registry, row shared.Bui
 					s.FontSize(kit.Type(app).Body), s.FontWeight(s.Medium), s.SingleLine(true),
 					s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 				)
-				subtleText(app, i18n.T("mods.builtin"))
+				kit.Fine(app, i18n.T("mods.builtin"))
 			})
 			ui.Switch(switchSig, "").Key("mods-builtin-switch:" + row.ID).
 				Label(func() string { return row.Name }).
 				Disabled(func() bool { return busy || m.busy() })
 		})
-		noteText(app, row.Description)
+		kit.Note(app, row.Description)
 	})
 }
 
@@ -208,7 +208,7 @@ func installFromGithub(app *state.App, m *Model, busy bool) {
 		ui.Column().Style(panelStyle(app)).Children(func() {
 			ui.Column().Style(s.Gap(2)).Children(func() {
 				nameText(app, i18n.T("mods.installLabel"))
-				noteText(app, i18n.T("mods.installLine"))
+				kit.Note(app, i18n.T("mods.installLine"))
 			})
 			ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Gap(8), s.Align(s.Center)).Children(func() {
 				input := ui.TextInput(m.InstallSpec)
@@ -230,7 +230,7 @@ func installFromGithub(app *state.App, m *Model, busy bool) {
 				}
 				button(app, "mods-install-button", label, kit.Primary, disabled, m.validateAndOpenInstall)
 			})
-			noteText(app, i18n.T("mods.installHint"))
+			kit.Note(app, i18n.T("mods.installHint"))
 		})
 	})
 }

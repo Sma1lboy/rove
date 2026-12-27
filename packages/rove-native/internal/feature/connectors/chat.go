@@ -57,15 +57,15 @@ func chatCard(app *state.App, m *model, id string, flash bool, example func()) u
 		})
 		if v.Err != "" {
 			ui.Column().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
-				errorLine(app, v.Err)
+				kit.ErrorLine(app, v.Err)
 				kit.Button(app, kit.ButtonProps{Key: "chat-retry:" + id, Label: func() string { return i18n.T("connectors.retry") }, OnClick: m.loadChats})
 			})
 		}
 		if !v.Loaded && v.Err == "" {
-			noteText(app, i18n.T("connectors.loading"))
+			kit.Note(app, i18n.T("connectors.loading"))
 		}
 		if v.Loaded && row == nil {
-			noteText(app, i18n.T("connectors.noData"))
+			kit.Note(app, i18n.T("connectors.noData"))
 			return
 		}
 		if row == nil {
@@ -79,7 +79,7 @@ func chatCard(app *state.App, m *model, id string, flash bool, example func()) u
 				command = chatCommand(id)
 			}
 			if v.Notice != "" || !row.Connectable {
-				noteText(app, fill("connectors.chatRunInTerminal", "command", command))
+				kit.Note(app, fill("connectors.chatRunInTerminal", "command", command))
 			}
 			if row.Connectable {
 				disabled := func() bool { return busy }
@@ -92,10 +92,10 @@ func chatCard(app *state.App, m *model, id string, flash bool, example func()) u
 				ui.Row().Style(s.Width(s.Fill), s.Align(s.Start)).Children(func() {
 					kit.Button(app, kit.ButtonProps{Key: "chat-connect:" + id, Label: label, Tone: kit.Primary, Disabled: disabled, OnClick: func() { m.chatConnect(id) }})
 				})
-				noteText(app, i18n.T("connectors.chatWho"))
+				kit.Note(app, i18n.T("connectors.chatWho"))
 			}
 			if v.Error != "" {
-				errorLine(app, fill("connectors.chatConnectFailed", "message", v.Error))
+				kit.ErrorLine(app, fill("connectors.chatConnectFailed", "message", v.Error))
 			}
 			return
 		}
@@ -108,9 +108,9 @@ func chatCard(app *state.App, m *model, id string, flash bool, example func()) u
 				tone = "success"
 			}
 			ui.Row().Style(s.Gap(8), s.Wrap(true), s.Align(s.Center)).Children(func() {
-				statePill(app, stateText, tone)
+				kit.Pill(app, stateText, tone)
 				if fixKey != "" {
-					warningLine(app, fill(fixKey, "app", name, "command", chatCommand(id)))
+					kit.WarningLine(app, fill(fixKey, "app", name, "command", chatCommand(id)))
 				}
 			})
 		}
@@ -126,7 +126,7 @@ func chatCard(app *state.App, m *model, id string, flash bool, example func()) u
 			ui.Column().Style(s.Width(s.Fill), s.Gap(2)).Children(func() {
 				keyValue(app, i18n.T("connectors.chatBot"), row.Account, false)
 				if since != "" {
-					subtleText(app, since)
+					kit.Fine(app, since)
 				}
 			})
 		}
@@ -139,10 +139,10 @@ func chatCard(app *state.App, m *model, id string, flash bool, example func()) u
 			chatToneRow(app, m, v, row, id, busy)
 		}
 		if v.Error != "" {
-			errorLine(app, v.Error)
+			kit.ErrorLine(app, v.Error)
 		}
 		if v.Notice != "" {
-			successLine(app, v.Notice)
+			kit.SuccessLine(app, v.Notice)
 		}
 		if v.DisconnectID == id {
 			confirmBlock(app, "chat-disconnect-confirm:"+id,
@@ -152,8 +152,8 @@ func chatCard(app *state.App, m *model, id string, flash bool, example func()) u
 				func() { m.updateChats(func(c *chatView) { c.DisconnectID = "" }) })
 		}
 		ui.Row().Style(s.Wrap(true), s.Gap(6), s.Align(s.Center)).Children(func() {
-			noteText(app, i18n.T("connectors.tipBots"))
-			linkButton(app, "chat-tip-bots:"+id, func() string { return i18n.T("connectors.tipBotsGo") }, nil, func() {
+			kit.Note(app, i18n.T("connectors.tipBots"))
+			kit.LinkOff(app, "chat-tip-bots:"+id, func() string { return i18n.T("connectors.tipBotsGo") }, nil, func() {
 				app.Page.Set("bots")
 			})
 		})
@@ -169,7 +169,7 @@ func chatBotsRow(app *state.App, m *model, v chatView, row *chatStatus, name str
 				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 			)
 			if row.BotTaskID != "" {
-				linkButton(app, "chat-open-agent:"+row.ID, func() string { return i18n.T("connectors.chatOpen") }, nil, func() {
+				kit.LinkOff(app, "chat-open-agent:"+row.ID, func() string { return i18n.T("connectors.chatOpen") }, nil, func() {
 					app.Select(row.BotTaskID)
 				})
 			}
@@ -208,7 +208,7 @@ func chatBotsRow(app *state.App, m *model, v chatView, row *chatStatus, name str
 		sel.Key("chat-bot:" + row.ID).Label(func() string { return i18n.T("connectors.chatAnswers") }).Style(kit.Select(app))
 		sel.Disabled(func() bool { return busy })
 		if row.BotTaskID == "" {
-			warningLine(app, i18n.T("connectors.chatNoBotNote"))
+			kit.WarningLine(app, i18n.T("connectors.chatNoBotNote"))
 		}
 	})
 }
@@ -251,7 +251,7 @@ func chatAllowRow(app *state.App, m *model, v chatView, row *chatStatus, busy bo
 			if row.Owner != "" {
 				owner = fill("connectors.chatYouNamed", "name", row.Owner)
 			}
-			bodyText(app, owner)
+			kit.Body(app, owner)
 			for _, allow := range row.Allow {
 				id := allow
 				ui.Row().Style(s.Gap(2), s.Align(s.Center), s.Padding(2, 6), s.Radius(999),
@@ -260,14 +260,14 @@ func chatAllowRow(app *state.App, m *model, v chatView, row *chatStatus, busy bo
 						s.FontSize(sz.Meta), s.SingleLine(true), s.MaxWidth(180),
 						s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 					)
-					linkButton(app, "chat-allow-remove:"+row.ID+":"+id,
+					kit.LinkOff(app, "chat-allow-remove:"+row.ID+":"+id,
 						func() string { return "×" }, func() bool { return busy },
 						func() { m.chatRemoveAllow(row.ID, id) }).
 						Label(func() string { return fill("connectors.chatRemove", "id", id) })
 				})
 			}
 			if !editing {
-				linkButton(app, "chat-allow-add:"+row.ID,
+				kit.LinkOff(app, "chat-allow-add:"+row.ID,
 					func() string { return i18n.T("connectors.add") }, func() bool { return busy },
 					func() {
 						m.ChatAllowDraft.Set("")
@@ -312,8 +312,8 @@ func chatToneRow(app *state.App, m *model, v chatView, row *chatStatus, id strin
 		if row.Tone != nil {
 			tone = *row.Tone
 		}
-		bodyText(app, tone)
-		linkButton(app, "chat-tone-edit:"+id, func() string { return i18n.T("connectors.edit") },
+		kit.Body(app, tone)
+		kit.LinkOff(app, "chat-tone-edit:"+id, func() string { return i18n.T("connectors.edit") },
 			func() bool { return busy }, func() {
 				m.ChatToneDraft.Set(tone)
 				m.ChatEditing.Set("tone:" + id)

@@ -23,11 +23,11 @@ func widgetsDialogContent(app *state.App, m *Model) {
 	state := m.Widgets.Get()
 	kit.Title(app, func() string { return i18n.T("mods.widgetsDialog") })
 	if !state.Loaded && state.Err == "" {
-		noteText(app, i18n.T("mods.widgetsLoading"))
+		kit.Note(app, i18n.T("mods.widgetsLoading"))
 		return
 	}
 	if state.Err != "" {
-		errorLine(app, tf("mods.widgetsFailed", "error", state.Err))
+		kit.ErrorLine(app, tf("mods.widgetsFailed", "error", state.Err))
 		ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center)).Children(func() {
 			button(app, "mods-widgets-retry", func() string { return i18n.T("mods.retry") }, kit.Neutral, nil, m.loadWidgets)
 		})
@@ -41,7 +41,7 @@ func widgetsDialogContent(app *state.App, m *Model) {
 		}
 	}
 	if len(rows) == 0 {
-		noteText(app, i18n.T("mods.widgetsNone"))
+		kit.Note(app, i18n.T("mods.widgetsNone"))
 	} else {
 		ui.Column().Style(s.Width(s.Fill), s.MaxHeight(460), s.Gap(14)).Children(func() {
 			for _, row := range rows {
@@ -52,7 +52,7 @@ func widgetsDialogContent(app *state.App, m *Model) {
 						s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 					)
 					if r.Mod != "" && r.Mod != r.Title {
-						noteText(app, r.Mod)
+						kit.Note(app, r.Mod)
 					}
 					if r.Home != nil || r.Lock != nil {
 						widgetPreview(app, r)
@@ -65,10 +65,10 @@ func widgetsDialogContent(app *state.App, m *Model) {
 						}
 					}
 					if r.Error != "" {
-						errorLine(app, tf("mods.widgetsFailed", "error", r.Error))
+						kit.ErrorLine(app, tf("mods.widgetsFailed", "error", r.Error))
 					}
 					ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center), s.Justify(s.SpaceBetween)).Children(func() {
-						noteText(app, synced)
+						kit.Note(app, synced)
 						widgetID := r.Widget
 						button(app, "mods-widget-refresh:"+widgetID, func() string { return i18n.T("mods.widgetsRefresh") }, kit.Neutral, nil, func() {
 							m.refreshWidget(widgetID)
@@ -78,7 +78,7 @@ func widgetsDialogContent(app *state.App, m *Model) {
 			}
 		})
 	}
-	noteText(app, i18n.T("mods.widgetsAddOnPhone"))
+	kit.Note(app, i18n.T("mods.widgetsAddOnPhone"))
 	kit.Actions(func() {
 		button(app, "mods-widgets-close", func() string { return i18n.T("mods.close") }, kit.Neutral, nil, m.closeWidgets)
 	})

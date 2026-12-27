@@ -115,7 +115,7 @@ func offlineBanner(app *state.App) {
 		s.Width(s.Fill), s.Padding(8, 24), s.Gap(8), s.Align(s.Center),
 		s.Background(func() s.Color { return app.Palette.Get().Inset }),
 	).Children(func() {
-		warningLine(app, i18n.T("mods.offline"))
+		kit.WarningLine(app, i18n.T("mods.offline"))
 	})
 }
 
@@ -150,10 +150,10 @@ func managerView(app *state.App, m *Model, reg *feature.Registry) {
 					s.Width(s.Fill), s.MaxWidth(980), s.Padding(18, 24, 40, 24), s.Gap(16),
 				).Children(func() {
 					if errText := m.Err.Get(); errText != "" {
-						errorLine(app, tf("mods.error", "message", errText))
+						kit.ErrorLine(app, tf("mods.error", "message", errText))
 					}
 					if notice := m.Notice.Get(); notice != "" {
-						successLine(app, notice)
+						kit.SuccessLine(app, notice)
 					}
 					switch active {
 					case "market":

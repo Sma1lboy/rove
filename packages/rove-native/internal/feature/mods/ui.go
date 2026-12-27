@@ -51,62 +51,6 @@ func nameText(app *state.App, text string) ui.Element {
 	)
 }
 
-func bodyText(app *state.App, text string) ui.Element {
-	sz := kit.Type(app)
-	return ui.Text(text).Style(
-		s.FontSize(sz.Body), s.LineHeight(theme.BodyLineHeight), s.Wrap(true),
-		s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
-	)
-}
-
-func noteText(app *state.App, text string) ui.Element {
-	sz := kit.Type(app)
-	return ui.Text(text).Style(
-		s.FontSize(sz.Meta), s.LineHeight(theme.BodyLineHeight), s.Wrap(true),
-		s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
-	)
-}
-
-func subtleText(app *state.App, text string) ui.Element {
-	sz := kit.Type(app)
-	return ui.Text(text).Style(
-		s.FontSize(sz.Meta), s.LineHeight(theme.BodyLineHeight), s.Wrap(true),
-		s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
-	)
-}
-
-func monoText(app *state.App, text string) ui.Element {
-	sz := kit.Type(app)
-	return ui.Text(text).Style(
-		s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.LineHeight(theme.BodyLineHeight), s.Wrap(true),
-		s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
-	)
-}
-
-func errorLine(app *state.App, text string) ui.Element {
-	sz := kit.Type(app)
-	return ui.Text(text).Style(
-		s.FontSize(sz.Meta), s.LineHeight(theme.BodyLineHeight), s.Wrap(true),
-		s.TextColor(func() s.Color { return app.Palette.Get().Error }),
-	)
-}
-
-func successLine(app *state.App, text string) ui.Element {
-	sz := kit.Type(app)
-	return ui.Text(text).Style(
-		s.FontSize(sz.Meta), s.LineHeight(theme.BodyLineHeight), s.Wrap(true),
-		s.TextColor(func() s.Color { return app.Palette.Get().Success }),
-	)
-}
-
-func warningLine(app *state.App, text string) ui.Element {
-	sz := kit.Type(app)
-	return ui.Text(text).Style(
-		s.FontSize(sz.Meta), s.LineHeight(theme.BodyLineHeight), s.Wrap(true),
-		s.TextColor(func() s.Color { return app.Palette.Get().Warning }),
-	)
-}
-
 func button(app *state.App, key string, label func() string, tone kit.Tone, disabled func() bool, onClick func()) ui.Element {
 	return kit.Button(app, kit.ButtonProps{Key: key, Label: label, Tone: tone, Disabled: disabled, OnClick: onClick})
 }
@@ -116,31 +60,6 @@ func openURLButton(app *state.App, key string, label func() string, href string)
 		if c := ui.Current(); c != nil && href != "" {
 			c.OpenURL(href)
 		}
-	})
-}
-
-func statePill(app *state.App, text, tone string) ui.Element {
-	sz := kit.Type(app)
-	return ui.Box().Style(
-		s.Padding(3, 8), s.Radius(999), s.NoShrink(true),
-		s.Background(func() s.Color { return app.Palette.Get().Inset }),
-	).Children(func() {
-		ui.Text(text).Style(
-			s.FontSize(sz.Meta), s.FontWeight(s.Medium), s.LineHeight(1.1), s.SingleLine(true),
-			s.TextColor(func() s.Color {
-				p := app.Palette.Get()
-				switch tone {
-				case "success":
-					return p.Success
-				case "warning":
-					return p.Warning
-				case "error":
-					return p.Error
-				default:
-					return p.Muted
-				}
-			}),
-		)
 	})
 }
 

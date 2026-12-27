@@ -146,7 +146,7 @@ func View(app *state.App, r *feature.Registry) {
 					s.Width(s.Fill), s.Padding(8, 24), s.Gap(8), s.Align(s.Center),
 					s.Background(func() s.Color { return app.Palette.Get().Inset }),
 				).Children(func() {
-					warningLine(app, i18n.T("connectors.offline"))
+					kit.WarningLine(app, i18n.T("connectors.offline"))
 				})
 			}
 			ui.Row().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
@@ -174,8 +174,7 @@ func header(app *state.App, m *model) {
 				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 			)
 		})
-		iconButton(app, "connectors-refresh", "refresh",
-			func() string { return i18n.T("connectors.refresh") }, nil, m.reloadAll)
+		kit.IconButton(app, kit.IconButtonProps{Key: "connectors-refresh", Icon: "refresh", Label: func() string { return i18n.T("connectors.refresh") }, OnClick: m.reloadAll})
 	})
 }
 

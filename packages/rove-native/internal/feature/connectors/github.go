@@ -62,12 +62,12 @@ func githubDeviceFlow(app *state.App, m *model, v ghView) {
 	switch login.State {
 	case "failed":
 		ui.Column().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
-			errorLine(app, fill("connectors.githubLoginFailed", "error", login.Error))
+			kit.ErrorLine(app, fill("connectors.githubLoginFailed", "error", login.Error))
 			kit.Button(app, kit.ButtonProps{Key: "github-dismiss", Label: func() string { return i18n.T("connectors.githubDismiss") }, Disabled: disabled, OnClick: m.githubCancel})
 		})
 	case "syncing":
 		ui.Column().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
-			noteText(app, i18n.T("connectors.githubSyncing"))
+			kit.Note(app, i18n.T("connectors.githubSyncing"))
 			kit.Button(app, kit.ButtonProps{Key: "github-cancel", Label: func() string { return i18n.T("connectors.cancel") }, Disabled: disabled, OnClick: m.githubCancel})
 		})
 	default:
@@ -77,7 +77,7 @@ func githubDeviceFlow(app *state.App, m *model, v ghView) {
 			s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
 		).Children(func() {
 			if login.Code == "" {
-				noteText(app, i18n.T("connectors.githubLoading"))
+				kit.Note(app, i18n.T("connectors.githubLoading"))
 				return
 			}
 			ui.Row().Style(s.Wrap(true), s.Gap(10), s.Align(s.Center)).Children(func() {
@@ -132,25 +132,25 @@ func githubCard(app *state.App, m *model, flash bool, example func()) ui.Element
 		}
 		text, tone := githubStatusLine(v.Probe, v.Loaded)
 		ui.Row().Style(s.Wrap(true), s.Gap(8), s.Align(s.Center)).Children(func() {
-			statePill(app, text, tone)
+			kit.Pill(app, text, tone)
 			if v.Busy {
-				noteText(app, i18n.T("connectors.refreshing"))
+				kit.Note(app, i18n.T("connectors.refreshing"))
 			}
 			if v.Loaded && v.Probe.Message != "" && v.Probe.Status == nil {
-				noteText(app, v.Probe.Message)
+				kit.Note(app, v.Probe.Message)
 			}
 		})
 		if v.Err != "" {
 			ui.Column().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
-				errorLine(app, v.Err)
+				kit.ErrorLine(app, v.Err)
 				kit.Button(app, kit.ButtonProps{Key: "github-retry", Label: func() string { return i18n.T("connectors.retry") }, OnClick: m.loadGithub})
 			})
 		}
 		if detail := githubDetailLine(v.Probe.Status); detail != "" {
-			noteText(app, detail)
+			kit.Note(app, detail)
 		}
 		if v.Error != "" {
-			errorLine(app, v.Error)
+			kit.ErrorLine(app, v.Error)
 		}
 		if status != nil && !githubSignedIn(status) && status.Login != nil {
 			githubDeviceFlow(app, m, v)
@@ -159,7 +159,7 @@ func githubCard(app *state.App, m *model, flash bool, example func()) ui.Element
 			if !githubSignedIn(status) && status != nil && !loginBusy(status) {
 				disabled := func() bool { return v.Busy }
 				kit.Button(app, kit.ButtonProps{Key: "github-connect", Label: func() string { return i18n.T("connectors.githubConnect") }, Tone: kit.Primary, Disabled: disabled, OnClick: m.githubLogin})
-				noteText(app, i18n.T("connectors.githubUses"))
+				kit.Note(app, i18n.T("connectors.githubUses"))
 			}
 			kit.Button(app, kit.ButtonProps{Key: "github-check", Label: func() string { return i18n.T("connectors.githubReload") }, OnClick: m.loadGithub})
 		})
@@ -169,8 +169,8 @@ func githubCard(app *state.App, m *model, flash bool, example func()) ui.Element
 				m.githubLogout, func() { m.updateGithub(func(g *ghView) { g.Confirming = false }) })
 		}
 		ui.Row().Style(s.Wrap(true), s.Gap(6), s.Align(s.Center)).Children(func() {
-			noteText(app, i18n.T("connectors.tipMachines"))
-			linkButton(app, "github-tip-machines", func() string { return i18n.T("connectors.tipMachinesGo") }, nil, func() {
+			kit.Note(app, i18n.T("connectors.tipMachines"))
+			kit.LinkOff(app, "github-tip-machines", func() string { return i18n.T("connectors.tipMachinesGo") }, nil, func() {
 				m.selectConnector("machines")
 			})
 		})

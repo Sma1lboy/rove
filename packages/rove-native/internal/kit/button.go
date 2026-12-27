@@ -249,3 +249,22 @@ func Muted(p theme.Palette) s.Color { return p.Muted }
 
 // Fixed is a label that never changes.
 func Fixed(text string) func() string { return func() string { return text } }
+
+// LinkOff is a Link that can be disabled.
+func LinkOff(app *state.App, key string, label func() string, disabled func() bool, onClick func()) ui.Element {
+	off := func() bool { return disabled != nil && disabled() }
+	el := Link(app, key, label, func() {
+		if !off() {
+			onClick()
+		}
+	})
+	if disabled != nil {
+		el.Disabled(disabled).Style(s.Opacity(func() float32 {
+			if off() {
+				return 0.45
+			}
+			return 1
+		}))
+	}
+	return el
+}

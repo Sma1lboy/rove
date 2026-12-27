@@ -34,7 +34,7 @@ func paneView(app *state.App, m *Model, reg *feature.Registry, panes []shared.Pa
 		offlineBanner(app)
 		if errText := m.Err.Get(); errText != "" {
 			ui.Row().Style(s.Width(s.Fill), s.Padding(8, 24)).Children(func() {
-				errorLine(app, errText)
+				kit.ErrorLine(app, errText)
 			})
 		}
 		ui.ScrollView().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {

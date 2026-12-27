@@ -280,7 +280,7 @@ func phoneRow(app *state.App, m *model, v phoneView, phone pairedPhone) {
 				)
 			})
 			if !confirming {
-				linkButton(app, "phone-forget:"+phone.Device,
+				kit.LinkOff(app, "phone-forget:"+phone.Device,
 					func() string { return i18n.T("connectors.phoneForget") }, func() bool { return v.Busy },
 					func() {
 						m.updatePhones(func(p *phoneView) { p.ConfirmDevice = phone.Device; p.Error = "" })
@@ -306,12 +306,12 @@ func phoneCard(app *state.App, m *model, flash bool, example func()) ui.Element 
 		}
 		if v.Err != "" {
 			ui.Column().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
-				errorLine(app, v.Err)
+				kit.ErrorLine(app, v.Err)
 				kit.Button(app, kit.ButtonProps{Key: "phone-retry", Label: func() string { return i18n.T("connectors.retry") }, OnClick: m.loadPhones})
 			})
 		}
 		if !v.Loaded && v.Err == "" {
-			noteText(app, i18n.T("connectors.loading"))
+			kit.Note(app, i18n.T("connectors.loading"))
 		}
 		ui.Row().Style(s.Wrap(true), s.Gap(8), s.Align(s.Center)).Children(func() {
 			disabled := func() bool { return v.Busy }
@@ -320,7 +320,7 @@ func phoneCard(app *state.App, m *model, flash bool, example func()) ui.Element 
 			} else {
 				kit.Button(app, kit.ButtonProps{Key: "phone-show", Label: func() string { return i18n.T("connectors.phoneShow") }, Tone: kit.Primary, Disabled: disabled, OnClick: m.phoneShowPair})
 			}
-			noteText(app, i18n.T("connectors.phoneApprove"))
+			kit.Note(app, i18n.T("connectors.phoneApprove"))
 		})
 		if v.Open {
 			ui.Column().Style(
@@ -330,7 +330,7 @@ func phoneCard(app *state.App, m *model, flash bool, example func()) ui.Element 
 			).Children(func() {
 				if v.Pairing == nil {
 					ui.Row().Style(s.Width(s.Fill), s.MinHeight(120), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
-						noteText(app, i18n.T("connectors.phoneMaking"))
+						kit.Note(app, i18n.T("connectors.phoneMaking"))
 					})
 					return
 				}
@@ -347,7 +347,7 @@ func phoneCard(app *state.App, m *model, flash bool, example func()) ui.Element 
 					ui.Column().Style(s.Grow(1), s.MinWidth(220), s.Gap(8)).Children(func() {
 						code := formatPairCode(pairing.Code)
 						if code != "" {
-							noteText(app, fill("connectors.phoneCode", "host", hostOf(pairing.Server)))
+							kit.Note(app, fill("connectors.phoneCode", "host", hostOf(pairing.Server)))
 							ui.Row().Style(s.Wrap(true), s.Gap(8), s.Align(s.Center)).Children(func() {
 								ui.Box().Style(
 									s.Padding(5, 10), s.Radius(8),
@@ -363,14 +363,14 @@ func phoneCard(app *state.App, m *model, flash bool, example func()) ui.Element 
 							})
 						}
 						kit.Button(app, kit.ButtonProps{Key: "phone-copy-link", Label: func() string { return i18n.T("connectors.phoneCopy") }, OnClick: func() { m.copyText(pairing.Link) }})
-						noteText(app, i18n.T("connectors.phoneSecret"))
-						noteText(app, fill("connectors.phoneDevice", "device", pairing.Device))
+						kit.Note(app, i18n.T("connectors.phoneSecret"))
+						kit.Note(app, fill("connectors.phoneDevice", "device", pairing.Device))
 					})
 				})
 			})
 		}
 		if v.Error != "" {
-			errorLine(app, v.Error)
+			kit.ErrorLine(app, v.Error)
 		}
 		if len(v.Phones) > 0 {
 			ui.Column().Style(

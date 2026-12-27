@@ -21,18 +21,18 @@ func marketTab(app *state.App, m *Model, reg *feature.Registry) {
 	busy := m.busy()
 	if market.Err != "" {
 		ui.Column().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
-			errorLine(app, tf("mods.error", "message", market.Err))
+			kit.ErrorLine(app, tf("mods.error", "message", market.Err))
 			button(app, "mods-market-retry", func() string { return i18n.T("mods.retry") }, kit.Neutral, nil, m.loadMarket)
 		})
 	}
 	if builtins.Err != "" {
 		ui.Column().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
-			errorLine(app, tf("mods.error", "message", builtins.Err))
+			kit.ErrorLine(app, tf("mods.error", "message", builtins.Err))
 			button(app, "mods-market-builtins-retry", func() string { return i18n.T("mods.retry") }, kit.Neutral, nil, m.loadBuiltins)
 		})
 	}
 	if !market.Loaded && market.Err == "" {
-		noteText(app, i18n.T("mods.loading"))
+		kit.Note(app, i18n.T("mods.loading"))
 		return
 	}
 	var flow *shared.MarketEntry
@@ -51,7 +51,7 @@ func marketTab(app *state.App, m *Model, reg *feature.Registry) {
 		}
 	}
 	if market.Offline {
-		noteText(app, i18n.T("mods.market.offline"))
+		kit.Note(app, i18n.T("mods.market.offline"))
 	}
 	wanted := m.Featured.Peek()
 	if wanted != "flow" && wanted != "kanban" {
@@ -78,7 +78,7 @@ func marketTab(app *state.App, m *Model, reg *feature.Registry) {
 	}
 	sectionLabel(app, i18n.T("mods.also"))
 	if market.Loaded && len(market.Entries) == 0 && builtins.Loaded && len(builtins.Rows) == 0 {
-		noteText(app, i18n.T("mods.market.empty"))
+		kit.Note(app, i18n.T("mods.market.empty"))
 	}
 	ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Gap(12), s.Align(s.Start)).Children(func() {
 		if flow != nil && shown != "flow" {
@@ -114,13 +114,13 @@ func flowPreviewCard(app *state.App, m *Model, installed bool) {
 			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
 				titleText(app, i18n.T("mods.flow.name"))
 				if installed {
-					subtleText(app, i18n.T("mods.installed"))
+					kit.Fine(app, i18n.T("mods.installed"))
 				} else {
-					subtleText(app, i18n.T("mods.market.byRove"))
+					kit.Fine(app, i18n.T("mods.market.byRove"))
 				}
 			})
 		})
-		noteText(app, i18n.T("mods.flow.try"))
+		kit.Note(app, i18n.T("mods.flow.try"))
 		ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Gap(8), s.Align(s.Center)).Children(func() {
 			button(app, "mods-flow-preview", func() string { return i18n.T("mods.preview") }, kit.Neutral, nil, func() {
 				m.showFeature("flow")
@@ -137,14 +137,14 @@ func flowCard(app *state.App, m *Model, entry shared.MarketEntry, installed bool
 					modMark(app, i18n.T("mods.flow.name"), "", "brand-github")
 					ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
 						titleText(app, i18n.T("mods.flow.name"))
-						subtleText(app, i18n.T("mods.flow.meta"))
+						kit.Fine(app, i18n.T("mods.flow.meta"))
 					})
 				})
-				bodyText(app, i18n.T("mods.flow.line"))
-				noteText(app, i18n.T("mods.flow.desc"))
+				kit.Body(app, i18n.T("mods.flow.line"))
+				kit.Note(app, i18n.T("mods.flow.desc"))
 				ui.Row().Style(s.Wrap(true), s.Gap(8), s.Align(s.Center)).Children(func() {
 					if installed {
-						statePill(app, i18n.T("mods.installed"), "success")
+						kit.Pill(app, i18n.T("mods.installed"), "success")
 					} else {
 						ref := entry.Ref
 						button(app, "mods-flow-review", func() string { return i18n.T("mods.market.review") }, kit.Primary, nil, func() {
@@ -155,7 +155,7 @@ func flowCard(app *state.App, m *Model, entry shared.MarketEntry, installed bool
 						openURLButton(app, "mods-flow-manifest", func() string { return i18n.T("mods.manifest") }, href)
 					}
 				})
-				noteText(app, i18n.T("mods.needsGithub"))
+				kit.Note(app, i18n.T("mods.needsGithub"))
 			})
 			ui.Column().Style(s.Grow(1), s.MinWidth(280)).Children(func() {
 				exampleBoard(app, m, "flow", i18n.T("mods.flow.name"))
@@ -172,11 +172,11 @@ func kanbanFeatureCard(app *state.App, m *Model, reg *feature.Registry, row shar
 					modMark(app, row.Name, "", builtinGlyph(row.ID))
 					ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
 						titleText(app, row.Name)
-						subtleText(app, i18n.T("mods.builtin"))
+						kit.Fine(app, i18n.T("mods.builtin"))
 					})
 				})
-				bodyText(app, i18n.T("mods.kanban.line"))
-				noteText(app, i18n.T("mods.kanban.desc"))
+				kit.Body(app, i18n.T("mods.kanban.line"))
+				kit.Note(app, i18n.T("mods.kanban.desc"))
 				ui.Row().Style(s.Wrap(true), s.Gap(8), s.Align(s.Center)).Children(func() {
 					disabled := func() bool { return busy }
 					if row.Installed {
@@ -216,10 +216,10 @@ func marketBuiltinCard(app *state.App, m *Model, row shared.Builtin, busy bool) 
 			modMark(app, row.Name, "", builtinGlyph(row.ID))
 			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
 				nameText(app, row.Name)
-				subtleText(app, i18n.T("mods.builtin"))
+				kit.Fine(app, i18n.T("mods.builtin"))
 			})
 		})
-		noteText(app, desc)
+		kit.Note(app, desc)
 		if row.ID == "kanban" {
 			button(app, "mods-kanban-preview", func() string { return i18n.T("mods.preview") }, kit.Neutral, nil, func() {
 				m.showFeature("kanban")
@@ -233,7 +233,7 @@ func marketBuiltinCard(app *state.App, m *Model, row shared.Builtin, busy bool) 
 				pillText = i18n.T("mods.on")
 				tone = "success"
 			}
-			statePill(app, pillText, tone)
+			kit.Pill(app, pillText, tone)
 			disabled := func() bool { return busy }
 			if row.Installed {
 				button(app, "mods-market-builtin-toggle:"+row.ID, func() string { return i18n.T("mods.turnOff") }, kit.Neutral, disabled, func() {
@@ -274,13 +274,13 @@ func marketEntryCard(app *state.App, m *Model, entry shared.MarketEntry, busy bo
 			modMark(app, name, "", "")
 			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
 				nameText(app, name)
-				subtleText(app, meta)
+				kit.Fine(app, meta)
 			})
 		})
-		noteText(app, entry.Desc)
+		kit.Note(app, entry.Desc)
 		ui.Row().Style(s.Wrap(true), s.Gap(8), s.Align(s.Center)).Children(func() {
 			if entry.Installed {
-				statePill(app, i18n.T("mods.installed"), "success")
+				kit.Pill(app, i18n.T("mods.installed"), "success")
 			} else {
 				ref := entry.Ref
 				disabled := func() bool { return busy }
@@ -309,10 +309,10 @@ func makeCard(app *state.App) {
 			modMark(app, i18n.T("mods.makeName"), "", "terminal")
 			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
 				nameText(app, i18n.T("mods.makeName"))
-				subtleText(app, i18n.T("mods.makeMeta"))
+				kit.Fine(app, i18n.T("mods.makeMeta"))
 			})
 		})
-		noteText(app, i18n.T("mods.makeDesc"))
+		kit.Note(app, i18n.T("mods.makeDesc"))
 		ui.Row().Style(s.Wrap(true), s.Gap(8), s.Align(s.Center)).Children(func() {
 			button(app, "mods-make-go", func() string { return i18n.T("mods.makeGo") }, kit.Neutral, nil, func() {
 				feature.OpenNewSession(app, state.NewSessionSeed{Prompt: i18n.Peek("mods.makePrompt"), Ungrouped: true})
