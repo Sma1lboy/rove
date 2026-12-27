@@ -6,12 +6,13 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
 func upToDate(app *state.App) {
 	ui.Text(tr("settings.engines.upToDate")).Style(
-		s.FontSize(typeScale(app).Meta),
+		s.FontSize(kit.Type(app).Meta),
 		s.TextColor(func() s.Color { return app.Palette.Get().Success }),
 	)
 }

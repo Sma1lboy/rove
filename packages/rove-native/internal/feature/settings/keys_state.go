@@ -10,6 +10,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	keymap "rove-native/internal/keys"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -140,38 +141,25 @@ func (k *keysState) load() {
 	}
 }
 
-func (k *keysState) toast(message string) {
-	if message == "" || k.ctx == nil {
-		return
-	}
-	k.ctx.AddToast(ui.Toast{Title: message, Type: "error"})
-}
-
 func (k *keysState) set(id string, args map[string]any) {
 	args["id"] = id
 	k.notice.Set(keyNotice{})
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-		var reply struct {
-			OK    bool     `json:"ok"`
-			Lines []string `json:"lines"`
+	kit.Go(k.app, 10*time.Second, "keybindings.set", args, func(reply struct {
+		OK    bool     `json:"ok"`
+		Lines []string `json:"lines"`
+	}, err error) {
+		lines := strings.Join(reply.Lines, " ")
+		switch {
+		case err != nil:
+			kit.Toast(k.ctx, "error", tfp("settings.keys.saveFailed", "error", errorText(err)))
+		case !reply.OK:
+			kit.Toast(k.ctx, "error", tfp("settings.keys.saveFailed", "error", lines))
+		default:
+			k.notice.Set(keyNotice{id: id, text: lines})
+			keymap.Reload(k.app)
 		}
-		err := k.app.Client.Request(ctx, "keybindings.set", args, &reply)
-		k.app.Post(func() {
-			lines := strings.Join(reply.Lines, " ")
-			switch {
-			case err != nil:
-				k.toast(tfp("settings.keys.saveFailed", "error", errorText(err)))
-			case !reply.OK:
-				k.toast(tfp("settings.keys.saveFailed", "error", lines))
-			default:
-				k.notice.Set(keyNotice{id: id, text: lines})
-				keymap.Reload(k.app)
-			}
-			go k.load()
-		})
-	}()
+		go k.load()
+	})
 }
 
 func (k *keysState) saveReset(id string) {

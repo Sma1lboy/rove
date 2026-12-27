@@ -7,6 +7,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -189,7 +190,7 @@ func (m *model) fontRow(app *state.App, prefKey, stack, placeholder string, sugg
 				if chosen := m.current().str(prefKey, ""); chosen != "" {
 					family = chosen + ", " + stack
 				}
-				sampleText(app, "settings.appearance."+prefKey+"Sample", family, typeScale(app).Meta, s.Regular)
+				sampleText(app, "settings.appearance."+prefKey+"Sample", family, kit.Type(app).Meta, s.Regular)
 			})
 		},
 	}
@@ -228,7 +229,7 @@ func sampleText(app *state.App, key, family string, size func() float32, weight 
 func runningTitleSample(app *state.App) {
 	ui.Row().Style(s.Width(s.Fill), s.Padding(0, 16, 12, 16)).Children(func() {
 		ui.Text(tr("settings.appearance.previewTitle")).Style(
-			s.FontSize(typeScale(app).Body), s.SingleLine(true),
+			s.FontSize(kit.Type(app).Body), s.SingleLine(true),
 			s.TextColor(func() s.Color { return app.Palette.Get().Accent }),
 		)
 	})
@@ -259,12 +260,12 @@ func statusMarkSample(app *state.App, m *model) {
 					}
 				}, func() {})
 				ui.Text(tr("settings.appearance."+row.label)).Style(
-					s.FontSize(typeScale(app).Meta), s.SingleLine(true),
+					s.FontSize(kit.Type(app).Meta), s.SingleLine(true),
 					s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 				)
 				ui.Show(func() bool { return m.current().scalarStr("statusMark", "both") != "engine" }, func() {
 					ui.Text(row.glyph).Style(
-						s.Font(theme.MonoFont), s.FontSize(typeScale(app).Meta),
+						s.Font(theme.MonoFont), s.FontSize(kit.Type(app).Meta),
 						s.TextColor(func() s.Color { return row.tone(app.Palette.Get()) }),
 					)
 				}, func() {})

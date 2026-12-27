@@ -1,7 +1,6 @@
 package settings
 
 import (
-	"context"
 	"errors"
 	"math"
 	"regexp"
@@ -14,13 +13,14 @@ import (
 	"rove-native/internal/bridge"
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
 const controlHeight = 32
 
 func inputStyle(app *state.App) s.Attr {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	return s.Of(
 		s.Height(controlHeight), s.Padding(0, 10), s.Radius(8), s.MinWidth(80),
 		s.FontSize(sz.Meta),
@@ -35,7 +35,7 @@ func inputStyle(app *state.App) s.Attr {
 }
 
 func selectStyle(app *state.App) s.Attr {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	return s.Of(
 		s.Height(controlHeight), s.Padding(0, 10), s.Radius(8), s.FontSize(sz.Meta), s.MinWidth(120), s.Gap(8),
 		s.Background(func() s.Color { return app.Palette.Get().Inset }),
@@ -60,45 +60,12 @@ func fitsJoined(labels []string) bool {
 }
 
 func segmented(app *state.App, key string, options []string, labelOf func(string) string, selected func() string, pick func(string)) {
-	ui.Row().Style(
-		s.Background(func() s.Color { return app.Palette.Get().Inset }),
-		s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().LineFaint }),
-		s.Radius(12), s.Padding(3), s.Gap(2), s.Align(s.Center), s.NoShrink(true),
-	).Children(func() {
-		for _, choice := range options {
-			value := choice
-			hovered := ui.NewSignal(false)
-			active := func() bool { return selected() == value }
-			ui.Row().Style(
-				s.MinHeight(24), s.Padding(0, 12), s.Radius(8), s.Align(s.Center), s.Justify(s.Center),
-				s.Cursor(s.CursorPointer),
-				s.Background(func() s.Color {
-					if active() {
-						return app.Palette.Get().Menu
-					}
-					return s.Transparent
-				}),
-				s.BorderWidth(1),
-				s.BorderColor(func() s.Color {
-					if active() {
-						return app.Palette.Get().LineFaint
-					}
-					return s.Transparent
-				}),
-			).OnHover(hovered.Set).OnClick(func() { pick(value) }).
-				Key(key + ":" + value).Role(ui.RoleButton).Label(func() string { return labelOf(value) }).Children(func() {
-				ui.Text(func() string { return labelOf(value) }).Style(
-					s.FontSize(typeScale(app).Meta), s.FontWeight(s.Medium), s.SingleLine(true),
-					s.TextColor(func() s.Color {
-						p := app.Palette.Get()
-						if active() || hovered.Get() {
-							return p.Ink
-						}
-						return p.Subtle
-					}),
-				)
-			})
+	ui.Dynamic(func() {
+		picks := make([]kit.Pick, len(options))
+		for i, value := range options {
+			picks[i] = kit.Pick{Value: value, Label: func() string { return labelOf(value) }}
 		}
+		kit.Segmented(app, key, selected(), picks, pick)
 	})
 }
 
@@ -173,7 +140,7 @@ func (m *model) numberRow(app *state.App, id, labelKey, hintKey, prefKey string,
 		)
 		ni.Input().Key("setting-input:"+id).Style(
 			s.Grow(1), s.MinWidth(0), s.Width(0), s.Height(28), s.Padding(0, 8), s.BorderWidth(0),
-			s.Background(s.Transparent), s.FontSize(typeScale(app).Meta),
+			s.Background(s.Transparent), s.FontSize(kit.Type(app).Meta),
 			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 		)
 		knob := s.Of(
@@ -239,19 +206,14 @@ func (m *model) textRowWith(app *state.App, id, labelKey, hintKey, prefKey strin
 		last = v
 	})
 	send := func(next string) {
-		go func() {
-			ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-			defer cancel()
-			err := m.app.Client.Request(ctx, "prefs.set", map[string]any{"key": prefKey, "value": next}, nil)
-			m.app.Post(func() {
-				if err != nil {
-					m.toast(commitError(prefKey, labelKey, err))
-					return
-				}
-				last = next
-				go m.reload()
-			})
-		}()
+		kit.Go(m.app, 15*time.Second, "prefs.set", map[string]any{"key": prefKey, "value": next}, func(_ any, err error) {
+			if err != nil {
+				kit.Toast(m.ctx, "error", commitError(prefKey, labelKey, err))
+				return
+			}
+			last = next
+			go m.reload()
+		})
 	}
 	commit := func() {
 		next := strings.TrimSpace(draft.Peek())
@@ -280,7 +242,7 @@ func (m *model) textRowWith(app *state.App, id, labelKey, hintKey, prefKey strin
 			})
 			input.Key("setting-input:"+id).Label(tr(labelKey)).Style(
 				s.Grow(1), s.MinWidth(0), s.Width(0), s.Height(28), s.Padding(0, 10), s.BorderWidth(0),
-				s.Background(s.Transparent), s.FontSize(typeScale(app).Meta),
+				s.Background(s.Transparent), s.FontSize(kit.Type(app).Meta),
 				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 				s.PlaceholderColor(func() s.Color { return app.Palette.Get().Subtle }),
 			)
@@ -291,10 +253,10 @@ func (m *model) textRowWith(app *state.App, id, labelKey, hintKey, prefKey strin
 			})
 			if o.clearKey != "" {
 				ui.Show(func() bool { return draft.Get() != "" }, func() {
-					smallIconButton(app, "setting-clear:"+id, "close", tr(o.clearKey), func() {
+					kit.IconButton(app, kit.IconButtonProps{Key: "setting-clear:" + id, Icon: "close", Label: tr(o.clearKey), OnClick: func() {
 						draft.Set("")
 						commit()
-					})
+					}, Size: 24, IconSize: 14})
 				}, func() {})
 			}
 			if o.suggest != nil {

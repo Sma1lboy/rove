@@ -4,12 +4,13 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
 
 func settingStackRow(app *state.App, id string, label func() string, hint func() string, body func()) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	row := ui.Column().Style(
 		s.Width(s.Fill), s.Padding(12, 16), s.Gap(12),
 		s.Background(func() s.Color {
@@ -68,7 +69,7 @@ func (m *model) enumToggleRow(app *state.App, id, labelKey, hintKey, prefKey, on
 }
 
 func readOnlyRow(app *state.App, id string, label, hint, value func() string) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	var control func()
 	if value != nil {
 		control = func() {

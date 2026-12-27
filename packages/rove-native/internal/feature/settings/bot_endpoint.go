@@ -1,7 +1,6 @@
 package settings
 
 import (
-	"context"
 	"strings"
 	"time"
 
@@ -9,6 +8,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -57,37 +57,31 @@ func (st *botEndpointState) set(app *state.App, args map[string]string) {
 	}
 	st.save.Set(true)
 	st.err.Set("")
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-		defer cancel()
-		var out botEndpointData
-		err := app.Client.Request(ctx, "bots.endpointSet", args, &out)
-		app.Post(func() {
-			st.save.Set(false)
-			if err != nil {
-				st.err.Set(errorText(err))
-				return
-			}
-			st.load.data.Set(out)
-			st.load.loaded.Set(1)
-			if v, ok := args["baseUrl"]; ok && strings.TrimSpace(st.url.Peek()) == v {
-				st.url.Set(out.BaseURL)
-			}
-			if v, ok := args["model"]; ok && strings.TrimSpace(st.model.Peek()) == v {
-				st.model.Set(out.Model)
-			}
-			if v, ok := args["token"]; ok && strings.TrimSpace(st.key.Peek()) == v {
-				st.key.Set("")
-			}
-		})
-	}()
+	kit.Go(app, 15*time.Second, "bots.endpointSet", args, func(out botEndpointData, err error) {
+		st.save.Set(false)
+		if err != nil {
+			st.err.Set(errorText(err))
+			return
+		}
+		st.load.data.Set(out)
+		st.load.loaded.Set(1)
+		if v, ok := args["baseUrl"]; ok && strings.TrimSpace(st.url.Peek()) == v {
+			st.url.Set(out.BaseURL)
+		}
+		if v, ok := args["model"]; ok && strings.TrimSpace(st.model.Peek()) == v {
+			st.model.Set(out.Model)
+		}
+		if v, ok := args["token"]; ok && strings.TrimSpace(st.key.Peek()) == v {
+			st.key.Set("")
+		}
+	})
 }
 
 func botEndpointView(app *state.App, m *model) {
 	st := botEndpointFor(m)
 	st.load.ensure()
 	ui.Show(func() bool { return st.load.loaded.Get() == 1 }, func() {
-		sz := typeScale(app)
+		sz := kit.Type(app)
 		ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
 			settingGroupFoot(app, "settings.engines.botEndpoint", tr("settings.engines.botEndpointHint"), func() {
 				settingRow(app, "engines.botEndpoint.url", tr("settings.engines.botEndpointUrl"), tr("settings.engines.botEndpointUrlHint"), func() {
@@ -167,7 +161,7 @@ func botEndpointView(app *state.App, m *model) {
 		})
 	}, func() {
 		ui.Text(func() string { return i18n.T("settings.loading") }).Style(
-			s.FontSize(typeScale(app).Body),
+			s.FontSize(kit.Type(app).Body),
 			s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 		)
 	})

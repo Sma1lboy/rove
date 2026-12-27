@@ -4,6 +4,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -35,7 +36,7 @@ func settingRow(app *state.App, id string, label func() string, hint func() stri
 }
 
 func settingRowBelow(app *state.App, id string, label func() string, hint func() string, below func(), control func()) ui.Element {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	row := ui.Row().Style(
 		s.Width(s.Fill), s.MinHeight(48), s.Padding(12, 16), s.Gap(16),
 		s.Align(s.Center), s.Justify(s.SpaceBetween),
@@ -76,7 +77,7 @@ func settingGroup(app *state.App, titleKey string, rows ...func()) ui.Element {
 }
 
 func settingGroupFoot(app *state.App, titleKey string, foot func() string, rows ...func()) ui.Element {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	return ui.Column().Style(s.Width(s.Fill)).Children(func() {
 		if titleKey != "" {
 			ui.Text(tr(titleKey)).Style(
@@ -108,7 +109,7 @@ func settingGroupFoot(app *state.App, titleKey string, foot func() string, rows 
 }
 
 func settingGroupTitle(app *state.App, title func() string, rows ...func()) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	ui.Column().Style(s.Width(s.Fill)).Children(func() {
 		ui.Text(title).Style(
 			s.FontSize(sz.Meta), s.FontWeight(s.Medium), s.Padding(0, 16, 8, 16),

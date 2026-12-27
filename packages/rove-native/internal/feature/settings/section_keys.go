@@ -10,6 +10,7 @@ import (
 
 	"rove-native/internal/i18n"
 	keymap "rove-native/internal/keys"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -90,7 +91,7 @@ func keysView(app *state.App, m *model) {
 }
 
 func keysStatus(app *state.App, k *keysState) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	ui.Column().Style(s.Width(s.Fill), s.Gap(10)).Children(func() {
 		ui.Show(func() bool { return k.loaded.Get() == 0 }, func() {
 			ui.Text(tr("settings.loading")).Style(
@@ -112,7 +113,7 @@ func keysStatus(app *state.App, k *keysState) {
 }
 
 func keysBody(app *state.App, m *model, k *keysState) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	store := keymap.For(app)
 	resolved := func(id string) keymap.Row {
 		if store != nil {

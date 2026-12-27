@@ -8,56 +8,21 @@ import (
 	_ "image/jpeg"
 	"image/png"
 	"os"
-	"strings"
 
 	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
-	"rove-native/internal/theme"
 )
 
 func engineIconView(app *state.App, es *engineState, e engineInfo, size float32) {
-	sz := typeScale(app)
 	ui.Dynamic(func() {
-		icon, ok := es.iconSet.Get()[e.ID]
-		if ok && icon.Img != nil {
-			img := icon.Img
-			ui.Image(func() ui.ImageSource { return img }).Fit(ui.Contain).Style(
-				s.Width(size), s.Height(size), s.NoShrink(true),
-				s.Opacity(iconOpacity(e.Enabled)),
-			)
-			return
-		}
-		if ok && icon.SVG != nil {
-			ui.Image(icon.SVG).Fit(ui.Contain).Style(
-				s.Width(size), s.Height(size), s.NoShrink(true),
-				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
-				s.Opacity(iconOpacity(e.Enabled)),
-			)
-			return
-		}
-		seed := strings.TrimSpace(e.Name)
-		letter := "?"
-		if seed != "" {
-			letter = strings.ToUpper(string([]rune(seed)[0]))
-		}
-		letterSize := sz.Meta
-		if size < 20 {
-			letterSize = func() float32 { return size * 0.6 }
-		}
-		ui.Box().Style(
-			s.Width(size), s.Height(size), s.Radius(size*0.22), s.BorderWidth(1.6),
-			s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true),
-			s.BorderColor(func() s.Color { return app.Palette.Get().Muted }),
-			s.Opacity(iconOpacity(e.Enabled)),
-		).Children(func() {
-			ui.Text(letter).Style(
-				s.Font(theme.MonoFont), s.FontSize(letterSize), s.FontWeight(s.Bold),
-				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
-			)
+		icon := es.iconSet.Get()[e.ID]
+		ui.Box().Style(s.NoShrink(true), s.Opacity(iconOpacity(e.Enabled))).Children(func() {
+			kit.EngineMark(app, icon, e.Name, e.ID, size)
 		})
 	})
 }
@@ -126,7 +91,7 @@ func (es *engineState) pickIcon(id string) {
 		url, err := iconDataURL(paths[0])
 		es.app.Post(func() {
 			if err != nil {
-				es.toast(i18n.Peek("settings.engines.iconInvalid"))
+				kit.Toast(es.ctx, "error", i18n.Peek("settings.engines.iconInvalid"))
 				return
 			}
 			es.saveIcon(id, url)

@@ -6,13 +6,12 @@ import (
 
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
 
-func typeScale(app *state.App) theme.TypeScale {
-	return theme.Type(func() float64 { return app.Prefs.Get().UIFontSize + 1 })
-}
+func typeScale(app *state.App) theme.TypeScale { return kit.Type(app) }
 
 func Register(r *feature.Registry) {
 	r.AddPage(feature.Page{
@@ -124,7 +123,7 @@ func settingsWindow(app *state.App, m *model, field *ui.Element) {
 				content(app, m)
 			})
 			ui.Box().Style(s.Position(s.Absolute), s.Top(12), s.Right(12)).Children(func() {
-				smallIconButton(app, "settings-close", "close", tr("settings.close"), func() { open.Set(false) }).
+				kit.CloseButton(app, "settings-close", func() { open.Set(false) }).
 					Style(s.Width(28), s.Height(28))
 			})
 		})
@@ -149,7 +148,7 @@ func content(app *state.App, m *model) {
 }
 
 func pageHeader(app *state.App, title, desc func() string) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
 		ui.Text(title).Style(
 			s.FontSize(sz.Display), s.FontWeight(s.Semibold), s.SingleLine(true),
@@ -184,7 +183,7 @@ func sectionPane(app *state.App, m *model) {
 }
 
 func statusPane(app *state.App, m *model) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	ui.Column().Style(
 		s.Grow(1), s.Width(s.Fill), s.Align(s.Center), s.Justify(s.Center),
 		s.Gap(12), s.Padding(32),

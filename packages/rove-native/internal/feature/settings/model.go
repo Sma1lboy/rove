@@ -3,7 +3,6 @@ package settings
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"strings"
 	"sync"
 	"time"
@@ -15,6 +14,7 @@ import (
 	"rove-native/internal/bridge"
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -188,57 +188,7 @@ func (m *model) applySideEffects(s snap) {
 	}
 }
 
-func errorText(err error) string {
-	if err == nil {
-		return ""
-	}
-	var api *bridge.APIError
-	if errors.As(err, &api) {
-		if api.Code == "NOT_CONNECTED" {
-			return i18n.Peek("settings.error.notConnected")
-		}
-		if api.Message != "" {
-			return api.Message
-		}
-		return api.Code
-	}
-	if strings.Contains(strings.ToLower(err.Error()), "bridge is not connected") {
-		return i18n.Peek("settings.error.notConnected")
-	}
-	return err.Error()
-}
-
-func (m *model) toast(message string) {
-	if message == "" {
-		return
-	}
-	run := func() {
-		if m.ctx != nil {
-			m.ctx.AddToast(ui.Toast{Title: message, Type: "error"})
-		}
-	}
-	if m.ctx != nil {
-		run()
-	} else {
-		m.app.Post(run)
-	}
-}
-
-func (m *model) notify(message string) {
-	if message == "" {
-		return
-	}
-	run := func() {
-		if m.ctx != nil {
-			m.ctx.AddToast(ui.Toast{Title: message})
-		}
-	}
-	if m.ctx != nil {
-		run()
-	} else {
-		m.app.Post(run)
-	}
-}
+func errorText(err error) string { return kit.ErrorText(err) }
 
 func (m *model) setPref(key string, value any) {
 	m.setPrefDone(key, value, nil)
@@ -282,7 +232,7 @@ func (m *model) setPrefDone(key string, value any, done func(ok bool)) {
 				}
 				m.snap.Set(rolled)
 				m.applySideEffects(rolled)
-				m.toast(errorText(reqErr))
+				kit.ToastError(m.ctx, reqErr)
 				if done != nil {
 					done(false)
 				}

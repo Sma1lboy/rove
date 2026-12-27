@@ -4,6 +4,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -60,7 +61,7 @@ func enginesView(app *state.App, m *model) {
 }
 
 func enginesStatus(app *state.App, es *engineState) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	ui.Column().Style(s.Width(s.Fill), s.Gap(10)).Children(func() {
 		ui.Show(func() bool { return es.loaded.Get() == 0 }, func() {
 			ui.Text(tr("settings.loading")).Style(

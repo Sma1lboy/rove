@@ -11,6 +11,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/bridge"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -156,7 +157,7 @@ func themeRow(app *state.App, m *model) {
 
 func groupLabel(app *state.App, label func() string) {
 	ui.Text(label).Style(
-		s.FontSize(typeScale(app).Meta), s.Wrap(true),
+		s.FontSize(kit.Type(app).Meta), s.Wrap(true),
 		s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 	)
 }
@@ -267,7 +268,7 @@ func galleryGroups(app *state.App, m *model, g *galleryState, slot string) {
 					}
 					navIcon(name).Style(s.Width(14), s.Height(14), s.TextColor(func() s.Color { return app.Palette.Get().Accent }))
 				})
-				ui.Text(label).Style(s.FontSize(typeScale(app).Meta), s.TextColor(func() s.Color { return app.Palette.Get().Accent }))
+				ui.Text(label).Style(s.FontSize(kit.Type(app).Meta), s.TextColor(func() s.Color { return app.Palette.Get().Accent }))
 			})
 			ui.Show(g.browsing.Get, func() {
 				ui.Column().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
@@ -361,11 +362,11 @@ func themeCard(app *state.App, m *model, c themeCardSpec) {
 		themeSwatch(app, c.slots)
 		ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(4)).Children(func() {
 			ui.Text(c.name).Style(
-				s.FontSize(typeScale(app).Meta), s.Grow(1), s.MinWidth(0), s.SingleLine(true),
+				s.FontSize(kit.Type(app).Meta), s.Grow(1), s.MinWidth(0), s.SingleLine(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 			)
 			ui.Text(c.tag).Style(
-				s.FontSize(typeScale(app).Meta), s.Shrink(0),
+				s.FontSize(kit.Type(app).Meta), s.Shrink(0),
 				s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 			)
 		})

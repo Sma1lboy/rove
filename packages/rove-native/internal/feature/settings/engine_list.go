@@ -10,6 +10,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -40,7 +41,7 @@ func engineCard(app *state.App, build func()) ui.Element {
 }
 
 func enginesBody(app *state.App, m *model, es *engineState) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	listed := func() []engineInfo { return es.enginesWhere(true) }
 	absent := func() []engineInfo { return es.enginesWhere(false) }
 
@@ -109,7 +110,7 @@ func (es *engineState) moveTo(id, target string) {
 }
 
 func engineRow(app *state.App, es *engineState, e engineInfo) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	hovered := ui.NewSignal(false)
 	expanded := func() bool { return es.expanded.Get() == e.ID }
 	toggle := func() {
@@ -245,7 +246,7 @@ func defaultPill(app *state.App, key string) {
 		s.Background(func() s.Color { return app.Palette.Get().AccentSoft }),
 	).Children(func() {
 		ui.Text(tr(key)).Style(
-			s.FontSize(typeScale(app).Meta), s.FontWeight(s.Medium), s.SingleLine(true),
+			s.FontSize(kit.Type(app).Meta), s.FontWeight(s.Medium), s.SingleLine(true),
 			s.TextColor(func() s.Color { return app.Palette.Get().Accent }),
 		)
 	})
@@ -266,7 +267,7 @@ func toneColor(app *state.App, tone engineTone) s.Color {
 }
 
 func absentGroup(app *state.App, es *engineState, absent func() []engineInfo) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	label := func() string {
 		return tf("settings.engines.notInstalledCount", "count", strconv.Itoa(len(absent())))
 	}
@@ -303,7 +304,7 @@ func absentGroup(app *state.App, es *engineState, absent func() []engineInfo) {
 }
 
 func engineAbsentRow(app *state.App, es *engineState, e engineInfo) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	row := ui.Row().Style(s.Width(s.Fill), s.Padding(12, 16), s.Gap(12), s.Align(s.Center)).Children(func() {
 		engineIconView(app, es, e, 28)
 		ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {

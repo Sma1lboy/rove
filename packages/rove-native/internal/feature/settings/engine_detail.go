@@ -7,6 +7,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -39,7 +40,7 @@ func inlineEdit(app *state.App, es *engineState, placeholderKey, labelKey string
 		})
 		ui.Show(func() bool { return es.editErr.Get() != "" }, func() {
 			ui.Text(es.editErr.Get).Style(
-				s.FontSize(typeScale(app).Meta), s.Wrap(true),
+				s.FontSize(kit.Type(app).Meta), s.Wrap(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Error }),
 			)
 		}, func() {})
@@ -50,7 +51,7 @@ func factRow(app *state.App, labelKey string, body func()) {
 	ui.Box().Style(s.Width(s.Fill), s.Height(1), s.Background(func() s.Color { return app.Palette.Get().LineFaint }))
 	ui.Row().Style(s.Width(s.Fill), s.MinHeight(36), s.Align(s.Center), s.Gap(12), s.Padding(6, 0)).Children(func() {
 		ui.Text(tr(labelKey)).Style(
-			s.FontSize(typeScale(app).Meta), s.Width(96), s.Shrink(0),
+			s.FontSize(kit.Type(app).Meta), s.Width(96), s.Shrink(0),
 			s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 		)
 		ui.Row().Style(s.Grow(1), s.MinWidth(0), s.Gap(8), s.Align(s.Center), s.Wrap(true)).Children(body)
@@ -59,7 +60,7 @@ func factRow(app *state.App, labelKey string, body func()) {
 
 func factText(app *state.App, value string, mono bool) {
 	el := ui.Text(value).Style(
-		s.FontSize(typeScale(app).Meta), s.MinWidth(0), s.Wrap(true),
+		s.FontSize(kit.Type(app).Meta), s.MinWidth(0), s.Wrap(true),
 		s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 	)
 	if mono {
@@ -70,7 +71,7 @@ func factText(app *state.App, value string, mono bool) {
 func textFact(app *state.App, labelKey string, value func() string) {
 	factRow(app, labelKey, func() {
 		ui.Text(value).Style(
-			s.FontSize(typeScale(app).Meta), s.Grow(1), s.MinWidth(0), s.Wrap(true),
+			s.FontSize(kit.Type(app).Meta), s.Grow(1), s.MinWidth(0), s.Wrap(true),
 			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 		)
 	})
@@ -108,7 +109,7 @@ func engineDetail(app *state.App, es *engineState, e engineInfo) {
 				key = "settings.engines.programMissing"
 			}
 			ui.Text(func() string { return tf(key, "binary", e.Binary) }).Style(
-				s.FontSize(typeScale(app).Meta), s.Grow(1), s.MinWidth(0), s.Wrap(true),
+				s.FontSize(kit.Type(app).Meta), s.Grow(1), s.MinWidth(0), s.Wrap(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 			)
 		})
@@ -117,7 +118,7 @@ func engineDetail(app *state.App, es *engineState, e engineInfo) {
 				inlineEdit(app, es, "settings.engines.commandPlaceholder", "settings.engines.command", true)
 			}, func() {
 				factText(app, e.Command, true)
-				linkButton(app, "engine-edit-command:"+e.ID, tr("settings.engines.commandEdit"), func() {
+				kit.Link(app, "engine-edit-command:"+e.ID, tr("settings.engines.commandEdit"), func() {
 					es.beginEdit("command", e.ID, e.Name, e.Command)
 				})
 			})
@@ -162,9 +163,9 @@ func iconFact(app *state.App, es *engineState, e engineInfo) {
 	factRow(app, "settings.engines.iconLabel", func() {
 		custom := func() bool { return es.iconSet.Get()[e.ID].Img != nil }
 		ui.Show(custom, func() { engineIconView(app, es, e, 20) }, func() {})
-		linkButton(app, "engine-icon:"+e.ID, tr("settings.engines.icon"), func() { es.pickIcon(e.ID) })
+		kit.Link(app, "engine-icon:"+e.ID, tr("settings.engines.icon"), func() { es.pickIcon(e.ID) })
 		ui.Show(custom, func() {
-			linkButton(app, "engine-icon-reset:"+e.ID, tr("settings.engines.iconReset"), func() { es.saveIcon(e.ID, "") })
+			kit.Link(app, "engine-icon-reset:"+e.ID, tr("settings.engines.iconReset"), func() { es.saveIcon(e.ID, "") })
 		}, func() {})
 	})
 }
@@ -175,7 +176,7 @@ func profilesFact(app *state.App, es *engineState, e engineInfo) {
 			if len(e.Profiles) == 0 {
 				ui.Show(func() bool { return !es.editing("profile", e.ID) }, func() {
 					ui.Text(tr("settings.engines.profilesNone")).Style(
-						s.FontSize(typeScale(app).Meta), s.Wrap(true),
+						s.FontSize(kit.Type(app).Meta), s.Wrap(true),
 						s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 					)
 				}, func() {})
@@ -184,15 +185,13 @@ func profilesFact(app *state.App, es *engineState, e engineInfo) {
 				name := p.Name
 				ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
 					factText(app, name, true)
-					smallIconButton(app, "engine-profile-remove:"+e.ID+":"+name, "close",
-						func() string { return tf("settings.engines.profileRemove", "name", name) },
-						func() { es.run("engine.profile.remove", map[string]any{"name": name}, nil) })
+					kit.IconButton(app, kit.IconButtonProps{Key: "engine-profile-remove:" + e.ID + ":" + name, Icon: "close", Label: func() string { return tf("settings.engines.profileRemove", "name", name) }, OnClick: func() { es.run("engine.profile.remove", map[string]any{"name": name}, nil) }, Size: 24, IconSize: 14})
 				})
 			}
 			ui.Show(func() bool { return es.editing("profile", e.ID) }, func() {
 				inlineEdit(app, es, "settings.engines.profileNamePlaceholder", "settings.engines.profileName", true)
 			}, func() {
-				linkButton(app, "engine-profile-add:"+e.ID, tr("settings.engines.profileAdd"), func() {
+				kit.Link(app, "engine-profile-add:"+e.ID, tr("settings.engines.profileAdd"), func() {
 					es.beginEdit("profile", e.ID, e.Name, "")
 				})
 			})
@@ -219,29 +218,8 @@ func engineActions(app *state.App, es *engineState, e engineInfo) {
 			if e.Custom {
 				dangerLinkButton(app, "engine-reset:"+e.ID, tr("settings.engines.remove"), reset)
 			} else {
-				linkButton(app, "engine-reset:"+e.ID, tr("settings.engines.reset"), reset)
+				kit.Link(app, "engine-reset:"+e.ID, tr("settings.engines.reset"), reset)
 			}
 		})
-	})
-}
-
-func linkButton(app *state.App, key string, label func() string, onClick func()) ui.Element {
-	return linkButtonColor(app, key, label, func() s.Color { return app.Palette.Get().Accent }, onClick)
-}
-
-func dangerLinkButton(app *state.App, key string, label func() string, onClick func()) ui.Element {
-	return linkButtonColor(app, key, label, func() s.Color { return app.Palette.Get().Error }, onClick)
-}
-
-func mutedLinkButton(app *state.App, key string, label func() string, onClick func()) ui.Element {
-	return linkButtonColor(app, key, label, func() s.Color { return app.Palette.Get().Muted }, onClick)
-}
-
-func linkButtonColor(app *state.App, key string, label func() string, fg func() s.Color, onClick func()) ui.Element {
-	return ui.Row().Style(
-		s.MinHeight(22), s.Padding(0, 4), s.Radius(6), s.Align(s.Center), s.Cursor(s.CursorPointer),
-		s.Hover(s.Background(s.Palette.SurfaceHover)),
-	).OnClick(onClick).Key(key).Role(ui.RoleButton).Label(label).Children(func() {
-		ui.Text(label).Style(s.FontSize(typeScale(app).Meta), s.FontWeight(s.Medium), s.SingleLine(true), s.TextColor(fg))
 	})
 }

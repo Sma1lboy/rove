@@ -4,6 +4,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -13,7 +14,7 @@ var sectionIcons = map[string]string{
 }
 
 func rail(app *state.App, m *model, field *ui.Element, topInset func() float32) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	page := topInset != nil
 	col := ui.Column().Style(
 		s.Width(224), s.Height(s.Fill), s.MinHeight(0), s.Padding(16, 8), s.Gap(20), s.Shrink(0),
@@ -110,19 +111,19 @@ func searchField(app *state.App, m *model, field *ui.Element) {
 		})
 		search.Style(
 			s.Grow(1), s.MinWidth(0), s.Width(0), s.Height(28), s.Padding(0), s.BorderWidth(0),
-			s.Background(s.Transparent), s.FontSize(typeScale(app).Meta),
+			s.Background(s.Transparent), s.FontSize(kit.Type(app).Meta),
 			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 			s.PlaceholderColor(func() s.Color { return app.Palette.Get().Subtle }),
 		)
 		*field = search.Element
 		ui.Show(func() bool { return m.query.Get() != "" }, func() {
-			smallIconButton(app, "settings-search-clear", "close", tr("settings.searchClear"), func() { m.query.Set("") })
+			kit.IconButton(app, kit.IconButtonProps{Key: "settings-search-clear", Icon: "close", Label: tr("settings.searchClear"), OnClick: func() { m.query.Set("") }, Size: 24, IconSize: 14})
 		}, func() {})
 	})
 }
 
 func backRow(app *state.App, m *model) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	ui.Row().Style(
 		s.Width(s.Fill), s.MinHeight(32), s.Padding(0, 8), s.Gap(6), s.Align(s.Center), s.Radius(8),
 		s.Cursor(s.CursorPointer), s.Hover(s.Background(s.Palette.SurfaceHover)),
@@ -140,7 +141,7 @@ func backRow(app *state.App, m *model) {
 }
 
 func navRow(app *state.App, m *model, id string, withIcon bool) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	hovered := ui.NewSignal(false)
 	active := func() bool { return !m.searching() && m.section.Get() == id }
 	ui.Row().Style(

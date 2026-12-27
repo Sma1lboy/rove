@@ -7,6 +7,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -127,7 +128,7 @@ func keycap(app *state.App, key, tone string, label, text func() string, onClick
 	).OnClick(onClick).Key(key).Role(ui.RoleButton).Label(label)
 	el.Children(func() {
 		ui.Text(text).Style(
-			s.Font(theme.MonoFont), s.FontSize(typeScale(app).Meta), s.FontWeight(s.Medium),
+			s.Font(theme.MonoFont), s.FontSize(kit.Type(app).Meta), s.FontWeight(s.Medium),
 			s.TextColor(func() s.Color {
 				p := app.Palette.Get()
 				switch tone {
@@ -144,7 +145,7 @@ func keycap(app *state.App, key, tone string, label, text func() string, onClick
 }
 
 func bindingNote(app *state.App, k *keysState, id string, defaults func() string) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	ui.Show(func() bool { return k.notice.Get().id == id && k.notice.Get().text != "" }, func() {
 		ui.Text(func() string { return k.notice.Get().text }).Style(
 			s.FontSize(sz.Meta), s.Wrap(true),
@@ -159,7 +160,7 @@ func bindingNote(app *state.App, k *keysState, id string, defaults func() string
 				s.FontSize(sz.Meta),
 				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 			)
-			linkButton(app, "keys-reset:"+id, tr("settings.keys.reset"), func() { k.saveReset(id) })
+			kit.Link(app, "keys-reset:"+id, tr("settings.keys.reset"), func() { k.saveReset(id) })
 		})
 	})
 }

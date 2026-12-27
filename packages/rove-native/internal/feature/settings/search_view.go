@@ -7,12 +7,13 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
 
 func searchResults(app *state.App, m *model) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	ui.Watch(m.query.Get, func(_, _ string) { m.picked.Set(0) })
 	ui.ScrollView().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
 		ui.Column().Style(s.Width(s.Fill), s.MaxWidth(760), s.Gap(20), s.Padding(28, 40, 40, 40)).Children(func() {
@@ -44,7 +45,7 @@ func searchResults(app *state.App, m *model) {
 }
 
 func searchResultRow(app *state.App, m *model, h searchHit) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	index := func() int {
 		for i, x := range m.searchHits() {
 			if x.section == h.section && x.id == h.id {
