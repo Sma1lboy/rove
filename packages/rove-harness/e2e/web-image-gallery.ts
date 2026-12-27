@@ -75,6 +75,14 @@ async function viewer(browser: Browser, bridge: Bridge, w: AwayHome, images: str
   const echo = await opener.elementHandle()
   await page.waitForFunction((el) => !el?.isConnected, echo, { timeout: 20_000 }).catch(() => {})
   await sent.nth(1).waitFor()
+  page.on("console", (m) => m.text().startsWith("Q ") && console.log(m.text()))
+  const state = (label: string) =>
+    page.evaluate((label) => {
+      const img = document.querySelector<HTMLElement>(".yarl__slide_current img")
+      const r = img?.getBoundingClientRect()
+      const hit = document.elementFromPoint(24, 250)
+      console.log("Q", label, "img", r && [r.x, r.y, r.width, r.height].map(Math.round).join(","), "transform", img?.parentElement?.getAttribute("style")?.slice(0, 160), "hit", hit?.tagName, hit?.className.toString().slice(0, 80))
+    }, label)
   const lightbox = page.locator(".yarl__container")
   const image = page.locator(".yarl__slide_current .yarl__slide_image")
   const press = (target: Locator) => (phone ? target.tap() : target.click())
@@ -110,6 +118,7 @@ async function viewer(browser: Browser, bridge: Bridge, w: AwayHome, images: str
   check(`${at}: next keeps it open`, await stays())
   await press(control("Previous image"))
   check(`${at}: previous keeps it open`, await stays())
+  if (phone) await state("before zoom")
   await press(control("Zoom in"))
   check(`${at}: zoom keeps it open`, await stays())
   await press(control("Zoom out"))
@@ -121,6 +130,14 @@ async function viewer(browser: Browser, bridge: Bridge, w: AwayHome, images: str
     await page.mouse.up()
     check(`${at}: a drag on the blank keeps it open`, await stays())
   }
+  if (phone) await state("at blank tap")
+  await page.evaluate(() => {
+    for (const type of ["pointerdown", "pointerup", "pointercancel", "click"])
+      addEventListener(type, (e) => {
+        const p = e as PointerEvent
+        console.log("Q native", type, p.pointerId, p.pointerType, Math.round(p.clientX), Math.round(p.clientY), (e.target as Element).className.toString().slice(0, 60))
+      }, true)
+  })
   await point(24, phone ? 250 : 270)
   check(`${at}: pressing the blank closes it`, await closes())
   await open()

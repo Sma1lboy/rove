@@ -24,6 +24,7 @@ export function ImageGallery({ slides, index }: { slides: readonly GallerySlide[
     <Lightbox
       open
       close={() => {
+        console.log("Q close dragged", dragged.current)
         if (!dragged.current) closeDialog()
         dragged.current = false
       }}
@@ -77,12 +78,14 @@ export function ImageGallery({ slides, index }: { slides: readonly GallerySlide[
       className="contents"
       onPointerDownCapture={(e) => {
         from.current = { x: e.clientX, y: e.clientY }
+        console.log("Q react down", e.pointerId, e.clientX, e.clientY)
       }}
       onPointerUpCapture={(e) => {
         const dx = e.clientX - from.current.x
         const dy = e.clientY - from.current.y
         const pullsDown = dy > 0 && dy > Math.abs(dx)
         dragged.current = Math.hypot(dx, dy) > 10 && !pullsDown
+        console.log("Q react up", e.pointerId, e.clientX, e.clientY, "from", from.current.x, from.current.y, "dragged", dragged.current)
       }}
       onKeyDownCapture={() => {
         dragged.current = false
