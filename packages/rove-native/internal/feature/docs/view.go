@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo/ui/markdown"
 
 	"rove-native/internal/editorui"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/textdoc"
 	"rove-native/internal/theme"
@@ -168,7 +169,7 @@ func readText(app *state.App, e *docEntry) {
 }
 
 func editBody(app *state.App, m *Model, e *docEntry) {
-	sz := editorui.TypeScale(app)
+	sz := kit.Type(app)
 	ui.Show(func() bool {
 		st := e.td.State.Get()
 		if st.Phase == textdoc.PhaseLoading && st.Disk == nil {

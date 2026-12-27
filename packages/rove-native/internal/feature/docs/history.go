@@ -8,6 +8,7 @@ import (
 
 	"rove-native/internal/editorui"
 	"rove-native/internal/icons"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -32,7 +33,7 @@ func versionNote(v DocVersion) string {
 }
 
 func historyView(app *state.App, m *Model, e *docEntry) {
-	sz := editorui.TypeScale(app)
+	sz := kit.Type(app)
 	h := e.history
 	ui.Show(func() bool { e.rev.Get(); return h.failed && !h.loaded }, func() {
 		editorui.ErrorRow(app, func() string {
@@ -123,17 +124,14 @@ func historyRow(app *state.App, m *Model, e *docEntry, version DocVersion, from 
 				if restorable || showSession {
 					ui.Row().Style(s.Width(s.Fill), s.Gap(6), s.Align(s.Center), s.Wrap(true)).Children(func() {
 						if restorable {
-							ui.Button(func() string { return tr("docs.restore") }).Key(fmt.Sprintf("doc-restore-%d", version.ID)).
-								OnClick(func() { m.restoreVersion(e, version, false) }).
-								Style(editorui.ButtonStyle(app, 24)...)
+							kit.Button(app, kit.ButtonProps{Key: fmt.Sprintf("doc-restore-%d", version.ID), Label: func() string { return tr("docs.restore") }, Height: 24, OnClick: func() { m.restoreVersion(e, version, false) }})
 						}
 						if showSession {
 							id := version.By.TaskID
-							ui.Button(func() string { return tr("docs.openSession") }).Key(fmt.Sprintf("doc-open-session-%d", version.ID)).
-								OnClick(func() {
-									m.app.Selected.Set(id)
-									m.app.Page.Set("")
-								}).Style(editorui.ButtonStyle(app, 24)...)
+							kit.Button(app, kit.ButtonProps{Key: fmt.Sprintf("doc-open-session-%d", version.ID), Label: func() string { return tr("docs.openSession") }, Height: 24, OnClick: func() {
+								m.app.Selected.Set(id)
+								m.app.Page.Set("")
+							}})
 						}
 					})
 				}
@@ -179,9 +177,7 @@ func goneDocView(app *state.App, m *Model, e *docEntry) {
 					continue
 				}
 				g := gone
-				ui.Button(func() string { return tr("docs.restoreDeleted") }).Key("doc-gone-restore").
-					OnClick(func() { m.restoreDeleted(e.taskID, g) }).
-					Style(editorui.ButtonStyle(app, 28)...)
+				kit.Button(app, kit.ButtonProps{Key: "doc-gone-restore", Label: func() string { return tr("docs.restoreDeleted") }, OnClick: func() { m.restoreDeleted(e.taskID, g) }})
 				break
 			}
 		})

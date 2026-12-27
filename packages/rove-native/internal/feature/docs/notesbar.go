@@ -8,6 +8,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/editorui"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -138,7 +139,7 @@ func (m *Model) sendNotes(e *docEntry) {
 			Delivered bool `json:"delivered"`
 			Queued    bool `json:"queued"`
 		}
-		err := call(m.app, "tab.send", map[string]any{
+		err := kit.Call(m.app, callTimeout, "tab.send", map[string]any{
 			"taskId": taskID, "tabId": tabID, "prompt": message, "aside": true,
 		}, &reply)
 		if err == nil && !reply.Delivered && !reply.Queued {
@@ -153,7 +154,7 @@ func (m *Model) sendNotes(e *docEntry) {
 			}
 			m.notes.dropSent(key, list)
 			go func() {
-				_ = call(m.app, "doc.follow", map[string]any{
+				_ = kit.Call(m.app, callTimeout, "doc.follow", map[string]any{
 					"taskId": taskID, "tabId": tabID, "name": e.name, "on": true, "why": "notes",
 				}, nil)
 				m.app.Post(func() { m.loadFollows(e, false) })
@@ -165,7 +166,7 @@ func (m *Model) sendNotes(e *docEntry) {
 }
 
 func notesBarView(app *state.App, m *Model, e *docEntry) {
-	sz := editorui.TypeScale(app)
+	sz := kit.Type(app)
 	ui.Watch(func() string { return e.td.State.Get().Text }, func(text, _ string) {
 		m.notes.followNotes(e.key, text, func() {
 			e.noteRev.Update(func(v int) int { return v + 1 })
@@ -189,7 +190,7 @@ func notesBarView(app *state.App, m *Model, e *docEntry) {
 				count := len(notes)
 				if count > 0 {
 					ui.Row().Style(s.Width(s.Fill), s.Gap(6), s.Align(s.Center)).Children(func() {
-						ui.Button(func() string {
+						kit.Link(app, "doc-notes-toggle", func() string {
 							chev := "▸"
 							if e.noteOpen {
 								chev = "▾"
@@ -198,22 +199,19 @@ func notesBarView(app *state.App, m *Model, e *docEntry) {
 								return chev + " " + tr("docNotes.countOne")
 							}
 							return chev + " " + fill(tr("docNotes.count"), "count", fmt.Sprint(count))
-						}).Key("doc-notes-toggle").
-							OnClick(func() {
-								e.noteOpen = !e.noteOpen
-								e.noteRev.Update(func(v int) int { return v + 1 })
-							}).Style(editorui.LinkButtonStyle(app, sz)...)
+						}, func() {
+							e.noteOpen = !e.noteOpen
+							e.noteRev.Update(func(v int) int { return v + 1 })
+						}, kit.Muted)
 						ui.Box().Style(s.Grow(1))
 						target := noteTarget(e, m)
-						targetBtn := ui.Button(func() string {
+						targetBtn := kit.Button(app, kit.ButtonProps{Key: "doc-notes-target", Label: func() string {
 							options := noteTargetOptions(e, m)
 							if len(options) > 0 && target.TaskID == e.taskID && target.TabID == options[0].TabID {
 								return tr("docNotes.to") + " · " + tr("docNotes.thisSession")
 							}
 							return tr("docNotes.to") + " · " + sessionName(target)
-						}).Key("doc-notes-target").
-							OnClick(func() { e.noteMenuOpen.Set(!e.noteMenuOpen.Peek()) }).
-							Style(editorui.ButtonStyle(app, 24)...)
+						}, Height: 24, OnClick: func() { e.noteMenuOpen.Set(!e.noteMenuOpen.Peek()) }})
 						ui.Popover(targetBtn, e.noteMenuOpen, func(panel ui.Element) {
 							panel.Style(s.Width(220), s.Padding(4))
 							options := noteTargetOptions(e, m)
@@ -257,22 +255,20 @@ func notesBarView(app *state.App, m *Model, e *docEntry) {
 												s.FontSize(sz.Meta), s.Grow(1),
 												s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 											)
-											ui.Button(func() string { return tr("docNotes.action") }).Key("doc-note-edit:" + note.ID).
-												OnClick(func() {
-													m.saveNoteForm(e)
-													e.noteEditing = note.ID
-													e.notePlace = nil
-													e.noteBody.Set(note.Body)
-													e.noteRev.Update(func(v int) int { return v + 1 })
-												}).Style(editorui.LinkButtonStyle(app, sz)...)
-											ui.Button(func() string { return tr("docs.delete") }).Key("doc-note-drop:" + note.ID).
-												OnClick(func() {
-													m.notes.drop(e.key, map[string]bool{note.ID: true})
-													if e.noteEditing == note.ID {
-														e.clearNoteForm()
-													}
-													e.noteRev.Update(func(v int) int { return v + 1 })
-												}).Style(editorui.LinkButtonStyle(app, sz)...)
+											kit.Link(app, "doc-note-edit:"+note.ID, func() string { return tr("docNotes.action") }, func() {
+												m.saveNoteForm(e)
+												e.noteEditing = note.ID
+												e.notePlace = nil
+												e.noteBody.Set(note.Body)
+												e.noteRev.Update(func(v int) int { return v + 1 })
+											}, kit.Muted)
+											kit.Link(app, "doc-note-drop:"+note.ID, func() string { return tr("docs.delete") }, func() {
+												m.notes.drop(e.key, map[string]bool{note.ID: true})
+												if e.noteEditing == note.ID {
+													e.clearNoteForm()
+												}
+												e.noteRev.Update(func(v int) int { return v + 1 })
+											}, kit.Muted)
 										})
 										ui.Text(note.Body).Style(
 											s.FontSize(sz.Meta), s.Wrap(true),
@@ -308,35 +304,28 @@ func notesBarView(app *state.App, m *Model, e *docEntry) {
 						Key("doc-note-body").
 						Style(editorui.InputStyle(app, sz)...)
 					ui.Row().Style(s.Width(s.Fill), s.Gap(6), s.Align(s.Center), s.Wrap(true)).Children(func() {
-						ui.Button(func() string {
+						kit.Button(app, kit.ButtonProps{Key: "doc-note-save", Label: func() string {
 							if e.noteEditing != "" {
 								return tr("docNotes.save")
 							}
 							return tr("docNotes.add")
-						}).Key("doc-note-save").
-							Disabled(func() bool {
-								return e.noteSending || strings.TrimSpace(e.noteBody.Get()) == ""
-							}).
-							OnClick(func() { m.saveNoteForm(e) }).
-							Style(editorui.ButtonStyle(app, 26)...)
+						}, Height: 26, Disabled: func() bool {
+							return e.noteSending || strings.TrimSpace(e.noteBody.Get()) == ""
+						}, OnClick: func() { m.saveNoteForm(e) }})
 						if e.noteEditing != "" {
-							ui.Button(func() string { return tr("docNotes.cancel") }).Key("doc-note-cancel").
-								OnClick(func() {
-									e.clearNoteForm()
-									e.noteRev.Update(func(v int) int { return v + 1 })
-								}).Style(editorui.ButtonStyle(app, 26)...)
+							kit.Button(app, kit.ButtonProps{Key: "doc-note-cancel", Label: func() string { return tr("docNotes.cancel") }, Height: 26, OnClick: func() {
+								e.clearNoteForm()
+								e.noteRev.Update(func(v int) int { return v + 1 })
+							}})
 						}
 						ui.Box().Style(s.Grow(1))
 						if count > 0 {
-							ui.Button(func() string {
+							kit.Button(app, kit.ButtonProps{Key: "doc-notes-send", Label: func() string {
 								if e.noteSending {
 									return tr("docNotes.sending")
 								}
 								return tr("docNotes.send")
-							}).Key("doc-notes-send").
-								Disabled(func() bool { e.noteRev.Get(); return e.noteSending }).
-								OnClick(func() { m.sendNotes(e) }).
-								Style(editorui.PrimaryButtonStyle(app, 26)...)
+							}, Tone: kit.Primary, Height: 26, Disabled: func() bool { e.noteRev.Get(); return e.noteSending }, OnClick: func() { m.sendNotes(e) }})
 						}
 					})
 					ui.Show(func() bool { e.noteRev.Get(); return e.noteStatus != "" || e.noteErr != "" }, func() {

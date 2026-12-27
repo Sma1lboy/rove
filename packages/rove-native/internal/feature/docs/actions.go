@@ -9,6 +9,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"rove-native/internal/kit"
 	"rove-native/internal/textdoc"
 )
 
@@ -78,7 +79,7 @@ func (m *Model) submitNew() {
 			Name string `json:"name"`
 			Path string `json:"path"`
 		}
-		err := call(m.app, "doc.create", map[string]any{"taskId": taskID, "name": name}, &made)
+		err := kit.Call(m.app, callTimeout, "doc.create", map[string]any{"taskId": taskID, "name": name}, &made)
 		m.app.Post(func() {
 			m.newBusy.Set(false)
 			if err != nil {
@@ -139,7 +140,7 @@ func (m *Model) submitRename() {
 		var made struct {
 			Name string `json:"name"`
 		}
-		err := call(m.app, "doc.rename", map[string]any{"taskId": taskID, "name": from, "to": to}, &made)
+		err := kit.Call(m.app, callTimeout, "doc.rename", map[string]any{"taskId": taskID, "name": from, "to": to}, &made)
 		m.app.Post(func() {
 			m.renameBusy.Set(false)
 			if err != nil {
@@ -168,10 +169,10 @@ func (m *Model) removeDoc(taskID, name string) {
 		var reply struct {
 			Trash string `json:"trash"`
 		}
-		err := call(m.app, "doc.remove", map[string]any{"taskId": taskID, "name": name}, &reply)
+		err := kit.Call(m.app, callTimeout, "doc.remove", map[string]any{"taskId": taskID, "name": name}, &reply)
 		m.app.Post(func() {
 			if err != nil {
-				m.notify(docErrorText(err))
+				m.fail(err)
 				return
 			}
 			if m.active[taskID] == name && m.app.RightPanel.Peek() == "doc" {
@@ -180,10 +181,10 @@ func (m *Model) removeDoc(taskID, name string) {
 			m.loadList(taskID, false)
 			m.notifyAction(fill(trPeek("docs.deleted"), "name", name), trPeek("docs.undo"), func() {
 				go func() {
-					err := call(m.app, "doc.restore", map[string]any{"taskId": taskID, "trash": reply.Trash}, nil)
+					err := kit.Call(m.app, callTimeout, "doc.restore", map[string]any{"taskId": taskID, "trash": reply.Trash}, nil)
 					m.app.Post(func() {
 						if err != nil {
-							m.notify(docErrorText(err))
+							m.fail(err)
 							return
 						}
 						m.loadList(taskID, false)
@@ -199,12 +200,12 @@ func (m *Model) restoreDeleted(taskID string, doc ListedHistory) {
 		return
 	}
 	go func() {
-		err := call(m.app, "doc.restoreVersion", map[string]any{
+		err := kit.Call(m.app, callTimeout, "doc.restoreVersion", map[string]any{
 			"taskId": taskID, "name": doc.Name, "version": *doc.Text,
 		}, nil)
 		m.app.Post(func() {
 			if err != nil {
-				m.notify(docErrorText(err))
+				m.fail(err)
 				return
 			}
 			m.loadList(taskID, false)
@@ -253,7 +254,7 @@ func (m *Model) submitImport() {
 		var made struct {
 			Name string `json:"name"`
 		}
-		err := call(m.app, "doc.import", args, &made)
+		err := kit.Call(m.app, callTimeout, "doc.import", args, &made)
 		m.app.Post(func() {
 			m.importBusy.Set(false)
 			if err != nil {
@@ -353,7 +354,7 @@ func (m *Model) submitExport() {
 			Conflict json.RawMessage `json:"conflict"`
 			Kept     string          `json:"kept"`
 		}
-		err := call(m.app, "doc.export", args, &reply)
+		err := kit.Call(m.app, callTimeout, "doc.export", args, &reply)
 		m.app.Post(func() {
 			m.exportBusy.Set(false)
 			if err != nil {
@@ -422,7 +423,7 @@ func (m *Model) publishShare() {
 		var done struct {
 			Page DocSharedPage `json:"page"`
 		}
-		err := call(m.app, "doc.share", map[string]any{"taskId": taskID, "name": name, "rev": preview.Rev}, &done)
+		err := kit.Call(m.app, callTimeout, "doc.share", map[string]any{"taskId": taskID, "name": name, "rev": preview.Rev}, &done)
 		m.app.Post(func() {
 			m.shareBusy.Set(false)
 			if err != nil {
@@ -440,9 +441,9 @@ func (m *Model) publishShare() {
 func (m *Model) downloadDoc(taskID, name string) {
 	go func() {
 		var reply docReadReply
-		err := call(m.app, "doc.read", map[string]any{"taskId": taskID, "name": name}, &reply)
+		err := kit.Call(m.app, callTimeout, "doc.read", map[string]any{"taskId": taskID, "name": name}, &reply)
 		if err != nil {
-			m.app.Post(func() { m.notify(docErrorText(err)) })
+			m.app.Post(func() { m.fail(err) })
 			return
 		}
 		var disk textdoc.Disk
@@ -491,10 +492,10 @@ func (m *Model) addToMessage(taskID, text string, inline bool) {
 			Delivered bool `json:"delivered"`
 			Queued    bool `json:"queued"`
 		}
-		err := call(m.app, "tab.send", map[string]any{"taskId": taskID, "tabId": tabID, "prompt": text, "aside": true}, &reply)
+		err := kit.Call(m.app, callTimeout, "tab.send", map[string]any{"taskId": taskID, "tabId": tabID, "prompt": text, "aside": true}, &reply)
 		m.app.Post(func() {
 			if err != nil {
-				m.notify(docErrorText(err))
+				m.fail(err)
 				return
 			}
 			if !reply.Delivered && !reply.Queued {
@@ -523,10 +524,10 @@ func (m *Model) restoreVersion(e *docEntry, version DocVersion, undoing bool) {
 	}
 	go func() {
 		var reply RestoredText
-		err := call(m.app, "doc.restoreVersion", args, &reply)
+		err := kit.Call(m.app, callTimeout, "doc.restoreVersion", args, &reply)
 		m.app.Post(func() {
 			if err != nil {
-				m.notify(docErrorText(err))
+				m.fail(err)
 				return
 			}
 			if reply.Rev == "" {
@@ -567,12 +568,12 @@ func (m *Model) toggleFollow(e *docEntry, session DocSession) {
 		on = !session.Follow.On
 	}
 	go func() {
-		err := call(m.app, "doc.follow", map[string]any{
+		err := kit.Call(m.app, callTimeout, "doc.follow", map[string]any{
 			"taskId": session.TaskID, "tabId": session.TabID, "name": e.name, "on": on,
 		}, nil)
 		m.app.Post(func() {
 			if err != nil {
-				m.notify(docErrorText(err))
+				m.fail(err)
 				return
 			}
 			m.loadFollows(e, true)
@@ -582,7 +583,7 @@ func (m *Model) toggleFollow(e *docEntry, session DocSession) {
 
 func (m *Model) followFor(e *docEntry, session DocSession, why string) {
 	go func() {
-		_ = call(m.app, "doc.follow", map[string]any{
+		_ = kit.Call(m.app, callTimeout, "doc.follow", map[string]any{
 			"taskId": session.TaskID, "tabId": session.TabID, "name": e.name, "on": true, "why": why,
 		}, nil)
 		m.app.Post(func() { m.loadFollows(e, false) })
@@ -592,7 +593,7 @@ func (m *Model) followFor(e *docEntry, session DocSession, why string) {
 func (m *Model) tellFollower(e *docEntry, session DocSession) {
 	tellDoc(m.app, session.TaskID, session.TabID, e.name, func(reply ToldReply, err error) {
 		if err != nil {
-			m.notify(docErrorText(err))
+			m.fail(err)
 			return
 		}
 		if reply.Nothing {

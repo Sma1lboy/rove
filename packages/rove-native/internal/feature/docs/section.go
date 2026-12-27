@@ -9,28 +9,16 @@ import (
 
 	"rove-native/internal/editorui"
 	"rove-native/internal/icons"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
-
-func compactAge(d time.Duration) string {
-	if d < time.Minute {
-		return trPeek("docs.today")
-	}
-	if d < time.Hour {
-		return strconv.Itoa(int(d.Minutes())) + "m"
-	}
-	if d < 24*time.Hour {
-		return strconv.Itoa(int(d.Hours())) + "h"
-	}
-	return strconv.Itoa(int(d.Hours()/24)) + "d"
-}
 
 func ageOf(iso string) string {
 	t, err := time.Parse(time.RFC3339, iso)
 	if err != nil {
 		return ""
 	}
-	return compactAge(time.Since(t))
+	return kit.Age(float64(time.Since(t).Milliseconds()))
 }
 
 func authorName(by DocAuthor) string {
@@ -76,7 +64,7 @@ func sectionView(app *state.App, m *Model, taskID string) {
 }
 
 func sectionBody(app *state.App, m *Model, taskID string, list *listState) {
-	sz := editorui.TypeScale(app)
+	sz := kit.Type(app)
 	ui.Column().Style(
 		s.Width(s.Fill), s.Padding(0, 0, 6, 0), s.Gap(2),
 		s.BorderWidth(0, 0, 1, 0),
@@ -120,12 +108,12 @@ func sectionBody(app *state.App, m *Model, taskID string, list *listState) {
 					s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 				)
 			})
-			editorui.IconButton(app, "file-upload", "docs.importTitle", "docs-import-open", func() {
+			kit.IconButton(app, kit.IconButtonProps{Icon: "file-upload", Label: func() string { return tr("docs.importTitle") }, Key: "docs-import-open", OnClick: func() {
 				m.openImportDialog(taskID)
-			})
-			editorui.IconButton(app, "add", "docs.new", "docs-new-open", func() {
+			}})
+			kit.IconButton(app, kit.IconButtonProps{Icon: "add", Label: func() string { return tr("docs.new") }, Key: "docs-new-open", OnClick: func() {
 				m.openNewDialog(taskID)
-			})
+			}})
 		})
 		ui.Show(func() bool { list.rev.Get(); return list.open }, func() {
 			ui.Column().Style(s.Width(s.Fill), s.Gap(2)).Children(func() {
@@ -157,7 +145,7 @@ func sectionBody(app *state.App, m *Model, taskID string, list *listState) {
 }
 
 func docsRows(app *state.App, m *Model, taskID string, list *listState) {
-	sz := editorui.TypeScale(app)
+	sz := kit.Type(app)
 	ui.Column().Style(s.Width(s.Fill), s.Gap(1)).Children(func() {
 		for _, doc := range list.docs {
 			d := doc
@@ -201,7 +189,7 @@ func docsRows(app *state.App, m *Model, taskID string, list *listState) {
 }
 
 func deletedDocs(app *state.App, m *Model, taskID string, list *listState) {
-	sz := editorui.TypeScale(app)
+	sz := kit.Type(app)
 	ui.Show(func() bool { list.rev.Get(); return len(list.deleted) > 0 }, func() {
 		ui.Column().Style(s.Width(s.Fill), s.Gap(2)).Children(func() {
 			ui.Button(func() string {
@@ -234,9 +222,9 @@ func deletedDocs(app *state.App, m *Model, taskID string, list *listState) {
 								s.FontSize(sz.Meta), s.NoShrink(true),
 								s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 							)
-							editorui.IconButton(app, "repeat", "docs.restoreDeleted", "docs-deleted-restore:"+g.Name, func() {
+							kit.IconButton(app, kit.IconButtonProps{Icon: "repeat", Label: func() string { return tr("docs.restoreDeleted") }, Key: "docs-deleted-restore:" + g.Name, OnClick: func() {
 								m.restoreDeleted(taskID, g)
-							})
+							}})
 						})
 					}
 				})

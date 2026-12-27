@@ -5,6 +5,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/editorui"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -41,9 +42,9 @@ func followAbout(session DocSession) string {
 }
 
 func followersDialog(app *state.App, m *Model, e *docEntry) {
-	sz := editorui.TypeScale(app)
+	sz := kit.Type(app)
 	ui.Dialog(e.followsOpen, func(panel ui.Element) {
-		styleDialog(panel, 560)
+		panel.Style(kit.Panel(app, 560), s.MaxHeight(s.Percent(86)))
 		dialogHeading(app, func() string {
 			return fill(tr("docFollow.title"), "name", e.name)
 		})
@@ -96,19 +97,13 @@ func followersDialog(app *state.App, m *Model, e *docEntry) {
 									)
 									ui.Row().Style(s.Width(s.Fill), s.Gap(6), s.Wrap(true)).Children(func() {
 										if sess.Follow != nil && sess.Follow.Behind {
-											ui.Button(func() string { return tr("docFollow.tell") }).
-												Key("doc-follow-tell:" + sess.TaskID + "::" + sess.TabID).
-												OnClick(func() { m.tellFollower(e, sess) }).
-												Style(editorui.ButtonStyle(app, 24)...)
+											kit.Button(app, kit.ButtonProps{Key: "doc-follow-tell:" + sess.TaskID + "::" + sess.TabID, Label: func() string { return tr("docFollow.tell") }, Height: 24, OnClick: func() { m.tellFollower(e, sess) }})
 										}
 										label := "docFollow.start"
 										if sess.Follow != nil && sess.Follow.On {
 											label = "docFollow.stop"
 										}
-										ui.Button(func() string { return tr(label) }).
-											Key("doc-follow-toggle:" + sess.TaskID + "::" + sess.TabID).
-											OnClick(func() { m.toggleFollow(e, sess) }).
-											Style(editorui.ButtonStyle(app, 24)...)
+										kit.Button(app, kit.ButtonProps{Key: "doc-follow-toggle:" + sess.TaskID + "::" + sess.TabID, Label: func() string { return tr(label) }, Height: 24, OnClick: func() { m.toggleFollow(e, sess) }})
 									})
 								})
 							}

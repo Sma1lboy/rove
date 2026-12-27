@@ -4,6 +4,7 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/textdoc"
 )
@@ -36,13 +37,13 @@ func (sh *Shell) context() *ui.Context {
 
 func (sh *Shell) Toast(message string) {
 	if c := sh.context(); c != nil {
-		c.Toast(message)
+		kit.Toast(c, "", message)
 	}
 }
 
 func (sh *Shell) ToastAction(message, label string, action func()) {
 	if c := sh.context(); c != nil {
-		c.ToastAction(message, label, action)
+		kit.ToastAction(c, "", message, label, action)
 	}
 }
 
@@ -148,46 +149,43 @@ func (sh *Shell) ConflictBar() {
 					st := cur()
 					return st.Conflict != nil && st.Conflict.Disk != nil && st.Conflict.Disk.ReadOnly == ""
 				}, func() {
-					ui.Button(func() string { return tr("editor.compare") }).Key("doc-conflict-compare").
-						OnClick(func() {
-							st := cur()
-							if st.Conflict == nil || st.Conflict.Disk == nil {
-								return
-							}
-							sh.CompareDisk.Set(st.Conflict.Disk.Text)
-							sh.CompareMine.Set(st.Text)
-							sh.CompareOpen.Set(true)
-						}).Style(buttonStyle(sh.App, 26)...)
+					kit.Button(sh.App, kit.ButtonProps{Key: "doc-conflict-compare", Label: func() string { return tr("editor.compare") }, Height: 26, OnClick: func() {
+						st := cur()
+						if st.Conflict == nil || st.Conflict.Disk == nil {
+							return
+						}
+						sh.CompareDisk.Set(st.Conflict.Disk.Text)
+						sh.CompareMine.Set(st.Text)
+						sh.CompareOpen.Set(true)
+					}})
 				}, func() {})
-				ui.Button(func() string {
+				kit.Button(sh.App, kit.ButtonProps{Key: "doc-conflict-reload", Label: func() string {
 					if cur().Conflict != nil && cur().Conflict.Disk == nil {
 						return tr("editor.discard")
 					}
 					return tr("editor.reload")
-				}).Key("doc-conflict-reload").OnClick(func() {
+				}, Height: 26, OnClick: func() {
 					before := sh.Doc.Reload()
 					if before != nil {
 						sh.ToastAction(trPeek("editor.reloaded"), trPeek("editor.undo"), func() { sh.Doc.UndoReload(before) })
 					}
-				}).Style(buttonStyle(sh.App, 26)...)
+				}})
 				ui.Show(func() bool {
 					st := cur()
 					return st.Conflict != nil && (st.Conflict.Disk == nil || st.Conflict.Disk.ReadOnly == "")
 				}, func() {
-					ui.Button(func() string {
+					kit.Button(sh.App, kit.ButtonProps{Key: "doc-conflict-overwrite", Label: func() string {
 						if cur().Conflict != nil && cur().Conflict.Disk == nil {
 							return tr("editor.recreate")
 						}
 						return tr("editor.overwrite")
-					}).Key("doc-conflict-overwrite").OnClick(func() { sh.Doc.Overwrite() }).
-						Style(primaryButtonStyle(sh.App, 26)...)
+					}, Tone: kit.Primary, Height: 26, OnClick: func() { sh.Doc.Overwrite() }})
 				}, func() {})
 				ui.Show(func() bool {
 					st := cur()
 					return st.Conflict != nil && st.Conflict.Disk != nil && st.Conflict.Disk.ReadOnly == ""
 				}, func() {
-					btn := ui.Button(func() string { return tr("editor.keep") }).Key("doc-conflict-keep").
-						OnClick(func() { sh.Doc.KeepMine() }).Style(buttonStyle(sh.App, 26)...)
+					btn := kit.Button(sh.App, kit.ButtonProps{Key: "doc-conflict-keep", Label: func() string { return tr("editor.keep") }, Height: 26, OnClick: func() { sh.Doc.KeepMine() }})
 					btn.Tooltip(func() string { return tr("editor.keepHint") })
 				}, func() {})
 			})

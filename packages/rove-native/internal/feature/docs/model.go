@@ -561,22 +561,19 @@ func (m *Model) scheduleFollows(e *docEntry) {
 	})
 }
 
-func (m *Model) notify(msg string) {
-	if c := m.ctx; c != nil {
-		kit.Toast(c, "", msg)
-		return
+func (m *Model) toastContext() *ui.Context {
+	if m.ctx != nil {
+		return m.ctx
 	}
-	kit.Toast(ui.Current(), "", msg)
+	return ui.Current()
 }
 
+func (m *Model) notify(msg string) { kit.Toast(m.toastContext(), "", msg) }
+
+func (m *Model) fail(err error) { kit.Toast(m.toastContext(), "error", docErrorText(err)) }
+
 func (m *Model) notifyAction(msg, label string, action func()) {
-	if c := m.ctx; c != nil {
-		c.ToastAction(msg, label, action)
-		return
-	}
-	if c := ui.Current(); c != nil {
-		c.ToastAction(msg, label, action)
-	}
+	kit.ToastAction(m.toastContext(), "", msg, label, action)
 }
 
 func (m *Model) loadChanges(e *docEntry, version DocVersion, from *int) {

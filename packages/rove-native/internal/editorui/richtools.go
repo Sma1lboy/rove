@@ -5,6 +5,8 @@ import (
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+
+	"rove-native/internal/kit"
 )
 
 // Tools is the document bar's pill of editing tools.
@@ -144,9 +146,8 @@ func (v *RichView) addressDialog(f addressForm, title, add, bad string, submit f
 			ui.Text(func() string { return tr(bad) }).Style(s.FontSize(sz.Meta), s.TextColor(func() s.Color { return errorInk(v.App) }))
 		})
 		ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Justify(s.End)).Children(func() {
-			ui.Button(func() string { return tr("editor.cancel") }).Key(add + "-cancel").
-				OnClick(func() { f.open.Set(false) }).Style(buttonStyle(v.App, 28)...)
-			ui.Button(func() string { return tr(add) }).Key(add).OnClick(done).Style(primaryButtonStyle(v.App, 28)...)
+			kit.Button(v.App, kit.ButtonProps{Key: add + "-cancel", Label: func() string { return tr("editor.cancel") }, OnClick: func() { f.open.Set(false) }})
+			kit.Button(v.App, kit.ButtonProps{Key: add, Label: func() string { return tr(add) }, Tone: kit.Primary, OnClick: done})
 		})
 	})
 }
