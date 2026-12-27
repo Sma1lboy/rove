@@ -81,3 +81,8 @@ export function tellCrashes<B extends Browser>(browser: B): B {
   }
   return browser
 }
+
+export async function shut(browser: Browser, ms = 15_000): Promise<void> {
+  const closed = await Promise.race([browser.close().then(() => true), Bun.sleep(ms).then(() => false)])
+  if (!closed) console.log(`  the browser did not finish closing in ${ms / 1000} s; left to end with the walk`)
+}
