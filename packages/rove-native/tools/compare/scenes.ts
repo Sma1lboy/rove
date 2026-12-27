@@ -393,9 +393,10 @@ export const SCENES: readonly Scene[] = [
     native: async (app) => {
       await app.key("CmdOrCtrl+K")
       await wait(500)
-      await app.wheel(4000)
+      const field = await app.find((node) => node.key === "palette-input", "palette-input")
+      await app.type("palette-input", /[\u4e00-\u9fff]/.test(JSON.stringify(field)) ? "用量" : "usage")
       await wait(400)
-      await app.press("page:usage")
+      await app.key("Enter")
       await wait(3000)
     },
   },
