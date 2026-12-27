@@ -82,13 +82,17 @@ func Composer(app *state.App, r *feature.Registry, taskID string, tabID string, 
 		m.ReleaseTab(taskID, tabID)
 	})
 	rescued := ui.NewSignal(false)
-	ui.Effect(func() {
+	type dock struct {
+		empty, typed, gone bool
+	}
+	ui.Watch(func() dock {
 		text := m.Draft.Get()
-		gone := engineGone(app, taskID, tabID)
+		return dock{text == "", strings.TrimSpace(text) != "", engineGone(app, taskID, tabID)}
+	}, func(d, _ dock) {
 		switch {
-		case !rescued.Peek() && gone && m.taskID == taskID && m.tabID == tabID && strings.TrimSpace(text) != "":
+		case !rescued.Peek() && d.gone && d.typed && m.taskID == taskID && m.tabID == tabID:
 			rescued.Set(true)
-		case rescued.Peek() && text == "" && !(m.editor != nil && m.editor.Valid() && m.editor.Focused()):
+		case rescued.Peek() && d.empty && !(m.editor != nil && m.editor.Valid() && m.editor.Focused()):
 			rescued.Set(false)
 		}
 	})
