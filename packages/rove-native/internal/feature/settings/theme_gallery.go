@@ -331,7 +331,7 @@ func slotColor(slots map[string]string, key string, fallback s.Color) s.Color {
 
 func themeCard(app *state.App, m *model, c themeCardSpec) {
 	ui.Column().Style(
-		s.Padding(6), s.Gap(6), s.Radius(8), s.Cursor(s.CursorPointer), s.MinWidth(0),
+		s.Padding(3), s.Gap(4), s.Radius(8), s.Cursor(s.CursorPointer), s.MinWidth(0),
 		s.BorderWidth(1),
 		s.BorderColor(func() s.Color {
 			if c.active() {
@@ -378,16 +378,16 @@ func themeSwatch(app *state.App, slots map[string]string) {
 		s.Width(s.Fill), s.Height(36), s.Radius(6), s.Overflow(s.Clip),
 		s.BorderWidth(1), s.BorderColor(color("border", pal.Line)), s.Background(color("background", pal.Paper)),
 	).Children(func() {
-		ui.Column().Style(s.Width(s.Percent(40)), s.Height(s.Fill), s.Padding(5), s.Gap(4), s.Background(color("backgroundPanel", pal.Surface))).Children(func() {
+		ui.Column().Style(s.Width(s.Percent(40)), s.Height(s.Fill), s.Padding(4), s.Gap(4), s.Background(color("backgroundPanel", pal.Surface))).Children(func() {
 			bar(70, primary)
 			bar(85, muted)
 			bar(55, muted)
 		})
-		ui.Column().Style(s.Grow(1), s.Height(s.Fill), s.Padding(5), s.Gap(3)).Children(func() {
+		ui.Column().Style(s.Grow(1), s.Height(s.Fill), s.Padding(4), s.Gap(4)).Children(func() {
 			bar(90, color("text", pal.Ink))
 			bar(65, muted)
 			bar(40, color("accent", primary))
-			ui.Row().Style(s.Gap(3)).Children(func() {
+			ui.Row().Style(s.Gap(4)).Children(func() {
 				for _, c := range []s.Color{color("success", pal.Success), color("warning", pal.Warning), color("error", pal.Error), color("info", pal.Info)} {
 					ui.Box().Style(s.Width(4), s.Height(4), s.Radius(2), s.Background(c))
 				}
