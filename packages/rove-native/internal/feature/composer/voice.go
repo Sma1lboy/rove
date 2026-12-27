@@ -3,21 +3,12 @@ package composer
 import (
 	"context"
 	"encoding/binary"
-	"encoding/hex"
 	"fmt"
 	"math"
-	"strings"
 	"sync"
 	"time"
 
 	"github.com/egoist/mygo/plugins/audiocapture"
-	s "github.com/egoist/mygo/style"
-	"github.com/egoist/mygo/ui"
-
-	"rove-native/internal/feature"
-	"rove-native/internal/i18n"
-	"rove-native/internal/state"
-	"rove-native/internal/theme"
 )
 
 const (
@@ -30,6 +21,11 @@ type voiceInfo struct {
 	Available bool
 	Phase     string
 	Seconds   int
+	Level     float32
+	Held      bool
+	// Keyed: a take the dictation key started, which shows the pill.
+	Keyed   bool
+	Partial string
 }
 
 func voiceInfoEqual(a, b voiceInfo) bool {
@@ -39,6 +35,11 @@ func voiceInfoEqual(a, b voiceInfo) bool {
 type voiceRecorder interface {
 	Stop() (wav []byte, peak float32, seconds float64, err error)
 	Close()
+	// Meter is the loudest block since the last call, and how long the
+	// microphone has delivered nothing.
+	Meter() (level float32, idle time.Duration)
+	// PCM is the 16-bit audio from sample from on, and the samples so far.
+	PCM(from int) (pcm []byte, total int)
 }
 
 type nativeVoice struct {
@@ -46,25 +47,29 @@ type nativeVoice struct {
 	mu      sync.Mutex
 	samples []float32
 	peak    float32
+	recent  float32
+	last    time.Time
 	stopErr error
 	err     error
 	stopped sync.Once
 }
 
 func startNativeVoice() (voiceRecorder, error) {
-	n := &nativeVoice{}
+	n := &nativeVoice{last: time.Now()}
 	rec, err := audiocapture.Open(audiocapture.Options{
 		Format:   audiocapture.PresetSpeech,
 		HighPass: true,
 		OnSamples: func(samples []float32, _ audiocapture.FrameInfo) {
 			n.mu.Lock()
 			n.samples = append(n.samples, samples...)
+			var sum float64
 			for _, v := range samples {
-				a := float32(math.Abs(float64(v)))
-				if a > n.peak {
-					n.peak = a
-				}
+				sum += float64(v) * float64(v)
 			}
+			rms := float32(math.Sqrt(sum / float64(max(1, len(samples)))))
+			n.peak = max(n.peak, rms)
+			n.recent = max(n.recent, rms)
+			n.last = time.Now()
 			n.mu.Unlock()
 		},
 		OnError: func(err error) {
@@ -99,6 +104,10 @@ func (n *nativeVoice) Stop() ([]byte, float32, float64, error) {
 	if err == nil {
 		err = n.stopErr
 	}
+	// What was heard before the microphone failed is kept.
+	if len(samples) > 0 {
+		err = nil
+	}
 	rate := audiocapture.PresetSpeech.SampleRate
 	pcm := make([]byte, len(samples)*2)
 	audiocapture.Float32ToPCM16(pcm, samples)
@@ -109,6 +118,24 @@ func (n *nativeVoice) Close() {
 	n.stopped.Do(func() {
 		_ = n.rec.Close()
 	})
+}
+
+func (n *nativeVoice) Meter() (float32, time.Duration) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	level := n.recent
+	n.recent = 0
+	return level, time.Since(n.last)
+}
+
+func (n *nativeVoice) PCM(from int) ([]byte, int) {
+	n.mu.Lock()
+	samples := append([]float32(nil), n.samples[min(from, len(n.samples)):]...)
+	total := len(n.samples)
+	n.mu.Unlock()
+	pcm := make([]byte, len(samples)*2)
+	audiocapture.Float32ToPCM16(pcm, samples)
+	return pcm, total
 }
 
 func wavBytes(pcm []byte, rate int) []byte {
@@ -163,303 +190,4 @@ func (sc *composerState) setVoiceAvailable(ok bool) {
 	}
 	v.Available = ok
 	sc.voiceSig.Set(v)
-}
-
-func (sc *composerState) draftOf(h feature.ComposerHandle, taskID string) string {
-	if h.DraftFor != nil {
-		return h.DraftFor(taskID)
-	}
-	if h.TaskID() == taskID && h.Draft != nil {
-		return h.Draft()
-	}
-	return ""
-}
-
-func (sc *composerState) toggleVoice(h feature.ComposerHandle) {
-	switch sc.voiceSig.Peek().Phase {
-	case "recording":
-		sc.stopVoice(h)
-	case "transcribing":
-		return
-	default:
-		sc.startVoice(h)
-	}
-}
-
-func (sc *composerState) startVoice(h feature.ComposerHandle) {
-	v := sc.voiceSig.Peek()
-	taskID := h.TaskID()
-	if !v.Available || taskID == "" || v.Phase != "" || sc.voiceStart == nil {
-		return
-	}
-	start := sc.voiceStart
-	run := sc.voiceRun.Add(1)
-	sc.voiceTaskID = taskID
-	sc.voiceTake = nil
-	v.Phase = "recording"
-	v.Seconds = 0
-	sc.voiceSig.Set(v)
-	started := time.Now()
-	go func() {
-		take, err := start()
-		if err != nil {
-			sc.dispatch(func() {
-				if sc.voiceRun.Load() != run {
-					return
-				}
-				sc.finishVoice()
-				sc.toastError(strings.ReplaceAll(i18n.T("composer.voiceFailed"), "{error}", requestError(err)))
-			})
-			return
-		}
-		sc.dispatch(func() {
-			if sc.voiceRun.Load() != run || sc.voiceSig.Peek().Phase != "recording" {
-				take.Close()
-				return
-			}
-			sc.voiceTake = take
-		})
-		ticker := time.NewTicker(200 * time.Millisecond)
-		defer ticker.Stop()
-		for range ticker.C {
-			if sc.voiceRun.Load() != run {
-				return
-			}
-			elapsed := int(time.Since(started).Seconds())
-			if elapsed >= voiceMaxSeconds {
-				sc.dispatch(func() {
-					if sc.voiceRun.Load() == run {
-						sc.stopVoice(h)
-					}
-				})
-				return
-			}
-			if elapsed > 0 {
-				sc.dispatch(func() {
-					if sc.voiceRun.Load() != run {
-						return
-					}
-					cur := sc.voiceSig.Peek()
-					if cur.Phase == "recording" && cur.Seconds != elapsed {
-						cur.Seconds = elapsed
-						sc.voiceSig.Set(cur)
-					}
-				})
-			}
-		}
-	}()
-}
-
-func (sc *composerState) stopVoice(h feature.ComposerHandle) {
-	if sc.voiceSig.Peek().Phase != "recording" {
-		return
-	}
-	take := sc.voiceTake
-	sc.voiceTake = nil
-	taskID := sc.voiceTaskID
-	run := sc.voiceRun.Add(1)
-	v := sc.voiceSig.Peek()
-	v.Phase = "transcribing"
-	v.Seconds = 0
-	sc.voiceSig.Set(v)
-	if take == nil {
-		sc.finishVoice()
-		return
-	}
-	contextDraft := sc.draftOf(h, taskID)
-	go func() {
-		wav, peak, seconds, err := take.Stop()
-		if err != nil {
-			sc.dispatch(func() {
-				if sc.voiceRun.Load() != run {
-					return
-				}
-				sc.finishVoice()
-				sc.toastError(strings.ReplaceAll(i18n.T("composer.voiceFailed"), "{error}", requestError(err)))
-			})
-			return
-		}
-		if seconds < voiceMinSeconds {
-			sc.dispatch(func() {
-				if sc.voiceRun.Load() == run {
-					sc.finishVoice()
-				}
-			})
-			return
-		}
-		if peak < voiceSilenceLevel {
-			sc.dispatch(func() {
-				if sc.voiceRun.Load() == run {
-					sc.finishVoice()
-					sc.toastError(i18n.T("composer.voiceSilent"))
-				}
-			})
-			return
-		}
-		ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
-		defer cancel()
-		var reply struct {
-			Text   string `json:"text"`
-			Reason string `json:"reason"`
-		}
-		err = sc.do(ctx, "voice.transcribe", map[string]any{
-			"wav":     hex.EncodeToString(wav),
-			"context": contextDraft,
-			"taskId":  taskID,
-			"tabId":   tabID,
-		}, &reply)
-		sc.dispatch(func() {
-			if sc.voiceRun.Load() != run {
-				return
-			}
-			sc.finishVoice()
-			if err != nil {
-				sc.toastError(strings.ReplaceAll(i18n.T("composer.voiceFailed"), "{error}", requestError(err)))
-				return
-			}
-			text := strings.TrimSpace(reply.Text)
-			if text == "" {
-				switch reply.Reason {
-				case "short", "too_short":
-					return
-				case "silent":
-					sc.toastError(i18n.T("composer.voiceSilent"))
-					return
-				case "too_long":
-					msg := strings.ReplaceAll(i18n.T("composer.voiceNothing"), "{reason}", i18n.T("composer.voiceReason.tooLong"))
-					sc.toastError(strings.TrimSpace(msg))
-					return
-				}
-				msg := strings.ReplaceAll(i18n.T("composer.voiceNothing"), "{reason}", reply.Reason)
-				sc.toastError(strings.TrimSpace(msg))
-				return
-			}
-			sc.insertDictated(h, taskID, text)
-		})
-	}()
-}
-
-func (sc *composerState) finishVoice() {
-	v := sc.voiceSig.Peek()
-	if v.Phase == "" && v.Seconds == 0 {
-		return
-	}
-	v.Phase = ""
-	v.Seconds = 0
-	sc.voiceSig.Set(v)
-}
-
-func (sc *composerState) cancelVoiceRecording() {
-	v := sc.voiceSig.Peek()
-	if v.Phase != "recording" {
-		return
-	}
-	sc.cancelVoice()
-}
-
-func (sc *composerState) cancelVoice() {
-	v := sc.voiceSig.Peek()
-	if v.Phase == "" {
-		return
-	}
-	sc.voiceRun.Add(1)
-	take := sc.voiceTake
-	sc.voiceTake = nil
-	v.Phase = ""
-	v.Seconds = 0
-	sc.voiceSig.Set(v)
-	if take != nil {
-		go take.Close()
-	}
-}
-
-func (sc *composerState) insertDictated(h feature.ComposerHandle, taskID, text string) {
-	if taskID == "" || text == "" {
-		return
-	}
-	if h.TaskID() == taskID && h.Insert != nil {
-		h.Insert(text)
-		if h.Focus != nil {
-			h.Focus()
-		}
-		return
-	}
-	h.SetDraftFor(taskID, sc.draftOf(h, taskID)+text)
-}
-
-func voiceButton(app *state.App, h feature.ComposerHandle) {
-	sc := stateOf(app)
-	sc.bind(h)
-	ui.Show(func() bool { return sc.voiceSig.Get().Available }, func() {
-		phase := func() string { return sc.voiceSig.Get().Phase }
-		recording := func() bool { return phase() == "recording" }
-		transcribing := func() bool { return phase() == "transcribing" }
-		idleLabel := func() string {
-			if transcribing() {
-				return i18n.T("composer.voiceWorking")
-			}
-			return i18n.T("composer.voiceSay")
-		}
-		ui.Show(recording, func() {
-			loop := ui.Loop(1200*time.Millisecond, ui.Linear)
-			label := func() string {
-				return strings.ReplaceAll(i18n.T("composer.voiceStop"), "{time}", voiceClock(sc.voiceSig.Get().Seconds))
-			}
-			ui.Button("").Key("composer-voice").Label(label).Tooltip(label).
-				KeepFocus().
-				OnClick(func() { sc.stopVoice(h) }).
-				Style(
-					s.Height(32), s.Padding(0, 12), s.Radius(8), s.Gap(6), s.Align(s.Center),
-					s.BorderWidth(0), s.Cursor(s.CursorPointer),
-					s.Background(func() s.Color { return app.Palette.Get().Accent.Alpha(0.12) }),
-					s.TextColor(func() s.Color {
-						p := app.Palette.Get()
-						return p.Accent.Mix(p.Ink, 0.15)
-					}),
-					s.Hover(s.Background(s.Palette.SurfaceHover)),
-				).Children(func() {
-				ui.Box().Style(
-					s.Width(6), s.Height(6), s.Radius(999), s.Shrink(0),
-					s.Background(func() s.Color {
-						p := app.Palette.Get()
-						return p.Accent.Mix(p.Ink, 0.15)
-					}),
-					s.Opacity(func() float32 {
-						t := float64(loop.Get())
-						return float32(0.35 + 0.65*(1-math.Cos(2*math.Pi*t))/2)
-					}),
-				)
-				ui.Text(func() string { return voiceClock(sc.voiceSig.Get().Seconds) }).Style(
-					s.Font(theme.MonoFont), s.FontSize(typeScale(app).Mono), s.FontWeight(s.Medium),
-					s.TextColor(func() s.Color {
-						p := app.Palette.Get()
-						return p.Accent.Mix(p.Ink, 0.15)
-					}),
-				)
-			})
-		}, func() {
-			ui.Button("").Key("composer-voice").Label(idleLabel).Tooltip(func() string { return i18n.T("composer.voiceHint") }).
-				KeepFocus().
-				Disabled(func() bool { return transcribing() || h.Sending() }).
-				OnClick(func() {
-					if transcribing() || h.Sending() {
-						return
-					}
-					sc.startVoice(h)
-				}).
-				Style(iconToolStyle(app), s.Disabled(s.Opacity(0.5))).Children(func() {
-				ui.Show(transcribing, func() {
-					ui.Text("…").Style(
-						s.Font(theme.MonoFont), s.FontSize(typeScale(app).Mono),
-						s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
-					)
-				}, func() {
-					ui.Icon(micSVG).Style(
-						s.Width(16), s.Height(16),
-						s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
-					)
-				})
-			})
-		})
-	}, func() {})
 }

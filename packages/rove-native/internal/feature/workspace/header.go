@@ -26,12 +26,6 @@ func (m *Model) header(app *state.App, r *feature.Registry, ts *taskState) {
 			})
 		})
 		m.addButton(app, ts)
-		ui.Show(func() bool {
-			t, ok := m.selectedLive(ts)
-			return ok && m.canChat(t)
-		}, func() {
-			m.chatButton(app, ts)
-		}, func() {})
 		if m.hooks.PanelButtons != nil {
 			m.hooks.PanelButtons(app, r, m.isBotTask(ts.taskID))
 		}
@@ -125,18 +119,6 @@ func (m *Model) tabMenu(mu *ui.Menu, ts *taskState, id string) {
 		mu.Item(i18n.Peek("workspace.continueEngine")).OnClick(func() { m.hooks.Handoff(m.app, ts.taskID, t.ID) })
 	}
 	mu.Item(i18n.Peek("workspace.newShell")).OnClick(func() { m.newTab(ts, "shell") })
-}
-
-func (m *Model) chatButton(app *state.App, ts *taskState) {
-	kit.IconButton(app, kit.IconButtonProps{
-		Key: "workspace-chat-toggle", Icon: "message-circle", Size: 24, IconSize: 15,
-		Label: func() string { return i18n.T("workspace.chat") },
-		Active: func() bool {
-			t, ok := m.selectedLive(ts)
-			return ok && m.effectiveChat(ts, t)
-		},
-		OnClick: func() { m.toggleChatActive() },
-	})
 }
 
 func (m *Model) addButton(app *state.App, ts *taskState) {

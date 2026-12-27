@@ -34,12 +34,32 @@ func HeaderActions(app *state.App, r *feature.Registry) {
 	ts := m.taskState(id)
 	m.enterTask(ts)
 	m.addButton(app, ts)
-	ui.Show(func() bool {
+}
+
+func ChatToggle(app *state.App) (shown, on func() bool, toggle func()) {
+	current := func() (*Model, *taskState, Tab, bool) {
+		m, id := managerIf(app), app.Selected.Get()
+		if m == nil || id == "" || m.tasks[id] == nil {
+			return nil, nil, Tab{}, false
+		}
+		ts := m.tasks[id]
 		t, ok := m.selectedLive(ts)
+		return m, ts, t, ok
+	}
+	shown = func() bool {
+		m, _, t, ok := current()
 		return ok && m.canChat(t)
-	}, func() {
-		m.chatButton(app, ts)
-	}, func() {})
+	}
+	on = func() bool {
+		m, ts, t, ok := current()
+		return ok && m.effectiveChat(ts, t)
+	}
+	toggle = func() {
+		if m, _, _, ok := current(); ok {
+			m.toggleChatActive()
+		}
+	}
+	return shown, on, toggle
 }
 
 func CurrentTab(app *state.App, taskID string) string {
