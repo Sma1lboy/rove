@@ -27,7 +27,14 @@ type DocNote struct {
 	NotePlace
 }
 
+type noteForm struct {
+	Body    string     `json:"body"`
+	Editing string     `json:"editing,omitempty"`
+	Place   *NotePlace `json:"place,omitempty"`
+}
+
 type noteStore struct {
+	forms map[string]noteForm
 	mu    sync.Mutex
 	path  string
 	items map[string][]DocNote
@@ -35,7 +42,7 @@ type noteStore struct {
 }
 
 func newNoteStore(stateDir string) *noteStore {
-	s := &noteStore{items: map[string][]DocNote{}}
+	s := &noteStore{items: map[string][]DocNote{}, forms: map[string]noteForm{}}
 	if stateDir != "" {
 		s.path = filepath.Join(stateDir, "doc-notes.json")
 		data, err := os.ReadFile(s.path)
@@ -43,12 +50,16 @@ func newNoteStore(stateDir string) *noteStore {
 			var saved struct {
 				Items map[string][]DocNote `json:"items"`
 				Next  int                  `json:"next"`
+				Forms map[string]noteForm  `json:"forms"`
 			}
 			if json.Unmarshal(data, &saved) == nil {
 				if saved.Items != nil {
 					s.items = saved.Items
 				}
 				s.next = saved.Next
+				if saved.Forms != nil {
+					s.forms = saved.Forms
+				}
 			}
 		}
 	}
@@ -82,6 +93,28 @@ func (s *noteStore) put(key string, notes []DocNote) {
 	s.flush()
 }
 
+func (s *noteStore) form(key string) (noteForm, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	f, ok := s.forms[key]
+	return f, ok
+}
+
+func (s *noteStore) setForm(key string, f noteForm) {
+	s.mu.Lock()
+	_, had := s.forms[key]
+	keep := strings.TrimSpace(f.Body) != ""
+	if keep {
+		s.forms[key] = f
+	} else {
+		delete(s.forms, key)
+	}
+	s.mu.Unlock()
+	if keep || had {
+		s.flush()
+	}
+}
+
 func (s *noteStore) newID() string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -97,7 +130,8 @@ func (s *noteStore) flush() {
 	data, err := json.Marshal(struct {
 		Items map[string][]DocNote `json:"items"`
 		Next  int                  `json:"next"`
-	}{s.items, s.next})
+		Forms map[string]noteForm  `json:"forms"`
+	}{s.items, s.next, s.forms})
 	s.mu.Unlock()
 	if err != nil {
 		return
@@ -321,6 +355,10 @@ func (s *noteStore) dropSent(key string, sent []DocNote) {
 func (s *noteStore) move(from, to string) {
 	if from == to {
 		return
+	}
+	if f, ok := s.form(from); ok {
+		s.setForm(to, f)
+		s.setForm(from, noteForm{})
 	}
 	moving := s.get(from)
 	if len(moving) == 0 {

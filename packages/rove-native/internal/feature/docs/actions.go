@@ -38,25 +38,44 @@ func nameFromPath(path string) string {
 }
 
 func (m *Model) canActNow(taskID, name string) bool {
-	e := m.docs[m.docKey(taskID, name)]
-	if e == nil {
-		// An earlier run's text is still to be saved; opening it settles that.
-		if m.drafts.Has("doc:" + m.docKey(taskID, name)) {
-			m.notify(trPeek("docs.openFirst"))
+	for _, id := range m.sameProject(taskID) {
+		key := m.docKey(id, name)
+		e := m.docs[key]
+		var st textdoc.State
+		if e != nil {
+			st = e.td.State.Peek()
+		}
+		why := ""
+		switch {
+		case st.Phase == textdoc.PhaseReady && st.Conflict != nil:
+			why = "docs.settleFirst"
+		case st.Phase == textdoc.PhaseReady && e.td.Unsaved():
+			why = "docs.openFirst"
+		case (e == nil || st.Phase != textdoc.PhaseReady) && m.drafts.Has("doc:"+key):
+			why = "docs.openFirst"
+		}
+		if why != "" {
+			m.notify(trPeek(why))
 			return false
 		}
-		return true
-	}
-	st := e.td.State.Peek()
-	if st.Phase == textdoc.PhaseReady && st.Conflict != nil {
-		m.notify(trPeek("docs.settleFirst"))
-		return false
-	}
-	if e.td.Unsaved() {
-		m.notify(trPeek("docs.openFirst"))
-		return false
 	}
 	return true
+}
+
+func (m *Model) sameProject(taskID string) []string {
+	ids := []string{taskID}
+	rows := m.app.Tasks.Peek()
+	for _, own := range rows {
+		if own.ID != taskID || own.RepoID == "" {
+			continue
+		}
+		for _, row := range rows {
+			if row.ID != taskID && row.RepoID == own.RepoID {
+				ids = append(ids, row.ID)
+			}
+		}
+	}
+	return ids
 }
 
 func (m *Model) openNewDialog(taskID string) {
@@ -116,12 +135,13 @@ func (m *Model) followRename(taskID, from, to string) {
 	}
 	oldKey := m.docKey(taskID, from)
 	e := m.docs[oldKey]
-	m.drafts.Move("doc:"+oldKey, "doc:"+m.docKey(taskID, to))
 	m.notes.move(oldKey, m.docKey(taskID, to))
 	if e != nil {
+		e.td.HandOver()
 		e.td.SetVisible(false)
 		delete(m.docs, oldKey)
 	}
+	m.drafts.Move("doc:"+oldKey, "doc:"+m.docKey(taskID, to))
 	if m.active[taskID] == from {
 		m.active[taskID] = to
 		m.activeTitle.Set(to)

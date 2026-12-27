@@ -43,7 +43,12 @@ func (m *Model) noted(e *docEntry) []string {
 	return out
 }
 
-func (e *docEntry) clearNoteForm() {
+func (m *Model) keepForm(e *docEntry) {
+	m.notes.setForm(e.key, noteForm{Body: e.noteBody.Peek(), Editing: e.noteEditing, Place: e.notePlace})
+}
+
+func (m *Model) clearNoteForm(e *docEntry) {
+	m.notes.setForm(e.key, noteForm{})
 	e.notePlace = nil
 	e.noteEditing = ""
 	e.noteWhere.Set("")
@@ -60,7 +65,7 @@ func (m *Model) saveNoteForm(e *docEntry) bool {
 		if !m.notes.edit(e.key, e.noteEditing, body) {
 			return false
 		}
-		e.clearNoteForm()
+		m.clearNoteForm(e)
 		e.noteRev.Update(func(v int) int { return v + 1 })
 		return true
 	}
@@ -72,7 +77,7 @@ func (m *Model) saveNoteForm(e *docEntry) bool {
 	if !m.notes.add(e.key, place, body) {
 		return false
 	}
-	e.clearNoteForm()
+	m.clearNoteForm(e)
 	e.noteRev.Update(func(v int) int { return v + 1 })
 	return true
 }
@@ -177,6 +182,7 @@ func (m *Model) sendNotes(e *docEntry) {
 
 func notesBarView(app *state.App, m *Model, e *docEntry) {
 	sz := kit.Type(app)
+	ui.Watch(e.noteBody.Get, func(string, string) { m.keepForm(e) })
 	ui.Watch(func() string { return e.td.State.Get().Text }, func(text, _ string) {
 		m.notes.followNotes(e.key, text, func() {
 			e.noteRev.Update(func(v int) int { return v + 1 })
@@ -285,7 +291,7 @@ func notesBarView(app *state.App, m *Model, e *docEntry) {
 											kit.IconButton(app, kit.IconButtonProps{Key: "doc-note-drop:" + note.ID, Icon: "trash", Size: 22, IconSize: 14, Label: func() string { return tr("docNotes.drop") }, OnClick: func() {
 												m.notes.drop(e.key, map[string]bool{note.ID: true})
 												if e.noteEditing == note.ID {
-													e.clearNoteForm()
+													m.clearNoteForm(e)
 												}
 												e.noteRev.Update(func(v int) int { return v + 1 })
 											}})
@@ -337,7 +343,7 @@ func notesBarView(app *state.App, m *Model, e *docEntry) {
 							return e.noteSending || strings.TrimSpace(e.noteBody.Get()) == ""
 						}, OnClick: func() { m.saveNoteForm(e) }})
 						kit.Button(app, kit.ButtonProps{Key: "doc-note-cancel", Label: func() string { return tr("docNotes.cancel") }, Height: 26, OnClick: func() {
-							e.clearNoteForm()
+							m.clearNoteForm(e)
 							e.noteRev.Update(func(v int) int { return v + 1 })
 						}})
 					})

@@ -54,11 +54,9 @@ func (d *TextDoc) UndoReload(before *snapshot) {
 	if before == nil {
 		return
 	}
-	reloaded := d.peek().Disk
-	d.restoreBefore(before, reloaded)
-}
-
-func (d *TextDoc) undoReloadTo(before *snapshot) {
-	reloaded := d.peek().Disk
-	d.restoreBefore(before, reloaded)
+	if d.writeBusy {
+		d.undoReload = before
+		return
+	}
+	d.restoreBefore(before, d.peek().Disk)
 }

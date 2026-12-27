@@ -73,7 +73,7 @@ func (d *TextDoc) saved(text, rev string) {
 func (d *TextDoc) SaveNow() { d.save() }
 
 func (d *TextDoc) save() {
-	if d.writeBusy {
+	if d.writeBusy || d.handedOver {
 		return
 	}
 	s := d.peek()
@@ -102,6 +102,14 @@ func (d *TextDoc) send(text, base string) {
 }
 
 func (d *TextDoc) applyWrite(reply WriteReply, err error, text string, before *string) {
+	d.finishWrite(reply, err, text, before)
+	if undo := d.undoReload; undo != nil {
+		d.undoReload = nil
+		d.UndoReload(undo)
+	}
+}
+
+func (d *TextDoc) finishWrite(reply WriteReply, err error, text string, before *string) {
 	d.writeBusy = false
 	if err != nil {
 		if errors.Is(err, ErrRefused) {
@@ -140,10 +148,5 @@ func (d *TextDoc) applyWrite(reply WriteReply, err error, text string, before *s
 	})
 	if changed {
 		d.schedule(0)
-	}
-	if d.undoReload != nil {
-		before := d.undoReload
-		d.undoReload = nil
-		d.undoReloadTo(before)
 	}
 }

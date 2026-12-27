@@ -289,6 +289,10 @@ func (m *Model) entryFor(taskID, name string) *docEntry {
 		history: &historyState{changes: map[int]*changeState{}},
 		follows: &followsState{},
 	}
+	if f, ok := m.notes.form(key); ok {
+		e.noteEditing, e.notePlace = f.Editing, f.Place
+		e.noteBody.Set(f.Body)
+	}
 	m.docs[key] = e
 	return e
 }
