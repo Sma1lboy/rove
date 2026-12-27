@@ -1,11 +1,10 @@
 package terminal
 
 import (
-	"context"
 	"strings"
 	"time"
 
-	"rove-native/internal/feature/terminal/tabdata"
+	"rove-native/internal/kit"
 )
 
 func (d *dock) Write(p []byte) (int, error) {
@@ -98,8 +97,6 @@ func (d *dock) pumpInput() {
 }
 
 func (d *dock) sendInput(stream string, item *inputItem, data string, seq uint64, again bool) {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
 	args := map[string]any{
 		"stream": stream,
 		"data":   data,
@@ -109,7 +106,7 @@ func (d *dock) sendInput(stream string, item *inputItem, data string, seq uint64
 	if again {
 		args["again"] = true
 	}
-	err := d.mgr.do(ctx, "term.input", args, nil)
+	err := kit.Call(d.mgr.app, 10*time.Second, "term.input", args, nil)
 	d.mu.Lock()
 	d.inFlight = false
 	if err == nil {
@@ -118,7 +115,7 @@ func (d *dock) sendInput(stream string, item *inputItem, data string, seq uint64
 		d.pumpInput()
 		return
 	}
-	code := tabdata.APICode(err)
+	code := kit.ErrorCode(err)
 	if d.closed || d.inputClosed {
 		d.removeInputLocked(item)
 		d.mu.Unlock()
@@ -234,9 +231,7 @@ func (d *dock) flushAck() {
 }
 
 func (d *dock) sendAck(stream string, chars int) {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	defer cancel()
-	_ = d.mgr.do(ctx, "term.ack", map[string]any{"stream": stream, "chars": chars}, nil)
+	_ = kit.Call(d.mgr.app, 5*time.Second, "term.ack", map[string]any{"stream": stream, "chars": chars}, nil)
 }
 
 func (d *dock) stopAckLocked() {

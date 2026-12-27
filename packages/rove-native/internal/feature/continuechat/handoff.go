@@ -12,8 +12,8 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"rove-native/internal/bridge"
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -154,7 +154,7 @@ func (h *handoffState) send(app *state.App) {
 			}
 			h.busy.Set(false)
 			if err != nil {
-				h.uncertain.Set(bridge.Uncertain(err))
+				h.uncertain.Set(kit.Uncertain(err))
 				h.err.Set(i18n.Peek("continuechat.handoffUnconfirmed"))
 				return
 			}
@@ -177,18 +177,14 @@ func handoffDialog(app *state.App) {
 				h.open.Set(false)
 			}
 		}
-		panel.Key("handoff-dialog").Label(i18n.T("continuechat.handoffTitle")).Style(
-			s.Width(560), s.MaxWidth(s.Percent(100)), s.Padding(20), s.Gap(12), s.Radius(12),
-			s.Background(func() s.Color { return app.Palette.Get().Sidebar }),
-			s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
-		)
+		panel.Key("handoff-dialog").Label(i18n.T("continuechat.handoffTitle")).Style(kit.Panel(app, 560))
 		panel.OverlayShortcut(0, ui.KeyEscape, closeIt)
 		panel.Children(func() {
 			ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(8)).Children(func() {
 				ui.Text(func() string { return i18n.T("continuechat.handoffTitle") }).Style(
 					s.FontSize(16), s.FontWeight(s.Semibold), s.Grow(1), s.TextColor(ink),
 				)
-				closeButton(app, closeIt)
+				kit.CloseButton(app, "handoff-close", closeIt)
 			})
 			ui.Text(func() string { return i18n.T("continuechat.handoffReview") }).Style(s.FontSize(12), s.LineHeight(1.4), s.TextColor(muted))
 			ui.Show(h.replace.Get, func() {
@@ -214,22 +210,13 @@ func handoffDialog(app *state.App) {
 				for _, e := range h.engines.Get() {
 					ids += e.ID + ","
 				}
-				return ids
+				return ids + "|" + h.engine.Get()
 			}, func(string) {
 				list := h.engines.Peek()
 				ui.Row().Style(s.Width(s.Fill), s.Gap(6), s.Wrap(true)).Children(func() {
 					for _, e := range list {
 						id, name := e.ID, e.Name
-						ui.Button(name).Key("handoff-engine:"+id).OnClick(func() { h.engine.Set(id) }).Style(
-							s.Height(28), s.Padding(0, 10), s.Radius(999), s.FontSize(12),
-							s.BorderWidth(1), s.BorderColor(func() s.Color {
-								if h.engine.Get() == id {
-									return app.Palette.Get().Accent
-								}
-								return app.Palette.Get().Line
-							}),
-							s.Background(s.Transparent), s.TextColor(ink),
-						)
+						kit.Button(app, kit.ButtonProps{Key: "handoff-engine:" + id, Label: kit.Fixed(name), Tone: kit.PrimaryIf(h.engine.Get() == id), OnClick: func() { h.engine.Set(id) }})
 					}
 				})
 			})
@@ -242,9 +229,8 @@ func handoffDialog(app *state.App) {
 				)
 			}, func() {})
 			ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Justify(s.End)).Children(func() {
-				ui.Button(func() string { return i18n.T("continuechat.cancel") }).Key("handoff-cancel").OnClick(closeIt).
-					Style(s.Height(30), s.Padding(0, 12), s.Radius(8), s.FontSize(13))
-				ui.PrimaryButton(func() string {
+				kit.Button(app, kit.ButtonProps{Key: "handoff-cancel", Label: func() string { return i18n.T("continuechat.cancel") }, OnClick: closeIt})
+				kit.Button(app, kit.ButtonProps{Key: "handoff-send", Tone: kit.Primary, Disabled: h.blocked, OnClick: func() { h.send(app) }, Label: func() string {
 					if h.busy.Get() {
 						return i18n.T("continuechat.sending")
 					}
@@ -255,8 +241,7 @@ func handoffDialog(app *state.App) {
 						}
 					}
 					return fmt.Sprintf(i18n.T("continuechat.handoffSend"), name)
-				}).Key("handoff-send").Disabled(h.blocked).OnClick(func() { h.send(app) }).
-					Style(s.Height(30), s.Padding(0, 14), s.Radius(8), s.FontSize(13))
+				}})
 			})
 		})
 	})

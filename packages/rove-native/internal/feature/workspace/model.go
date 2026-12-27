@@ -1,16 +1,14 @@
 package workspace
 
 import (
-	"context"
 	"encoding/json"
 	"sync"
-	"time"
 
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/feature"
-	"rove-native/internal/feature/terminal/tabdata"
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -73,10 +71,8 @@ type renameTarget struct {
 type Model struct {
 	app   *state.App
 	reg   *feature.Registry
+	ctx   *ui.Context
 	hooks Hooks
-
-	post    func(func())
-	request func(ctx context.Context, op string, args any, out any) error
 
 	tasks map[string]*taskState
 
@@ -93,8 +89,6 @@ type Model struct {
 	notified        string
 
 	HoverTab *ui.Signal[string]
-	Toast    *ui.Signal[string]
-	toastSeq int
 
 	RenameOpen  *ui.Signal[bool]
 	RenameTitle *ui.Signal[string]
@@ -148,7 +142,6 @@ func newModel(app *state.App, r *feature.Registry) *Model {
 		sidebarTried: map[string]bool{},
 		ModPanes:     ui.NewSignalFunc([]ModPane(nil), modPanesEqual),
 		HoverTab:     ui.NewSignal(""),
-		Toast:        ui.NewSignal(""),
 		RenameOpen:   ui.NewSignal(false),
 		RenameTitle:  ui.NewSignal(""),
 		RenameText:   ui.NewSignal(""),
@@ -197,36 +190,14 @@ func newModel(app *state.App, r *feature.Registry) *Model {
 }
 
 func (m *Model) dispatch(fn func()) {
-	if m.post != nil {
-		m.post(fn)
-		return
-	}
 	m.app.Post(fn)
 }
 
-func (m *Model) do(ctx context.Context, op string, args any, out any) error {
-	if m.request != nil {
-		return m.request(ctx, op, args, out)
-	}
-	return m.app.Client.Request(ctx, op, args, out)
-}
-
-func (m *Model) toast(msg string) {
-	m.toastSeq++
-	seq := m.toastSeq
-	m.Toast.Set(msg)
-	time.AfterFunc(5*time.Second, func() {
-		m.dispatch(func() {
-			if m.toastSeq == seq {
-				m.Toast.Set("")
-			}
-		})
-	})
-}
+func (m *Model) toast(msg string) { kit.Toast(m.ctx, "error", msg) }
 
 func (m *Model) fail(err error) {
-	if tabdata.APICode(err) == "NOT_CONNECTED" {
+	if kit.Offline(err) {
 		return
 	}
-	m.toast(i18n.Peek("workspace.opFailed") + tabdata.ErrorText(err))
+	m.toast(i18n.Peek("workspace.opFailed") + kit.ErrorText(err))
 }

@@ -1,12 +1,13 @@
 package workspace
 
 import (
-	"context"
+	"encoding/json"
 	"time"
 
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/feature/terminal/tabdata"
+	"rove-native/internal/kit"
 )
 
 type taskState struct {
@@ -88,13 +89,9 @@ func (m *Model) refreshTask(ts *taskState, force bool) {
 		ts.seq++
 		seq := ts.seq
 		taskID := ts.taskID
-		go func() {
-			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-			defer cancel()
-			var reply tabdata.Reply
-			err := m.do(ctx, "task.tabs", map[string]any{"taskId": taskID}, &reply)
-			m.dispatch(func() { m.finishTabs(ts, seq, reply, err) })
-		}()
+		kit.Go(m.app, 10*time.Second, "task.tabs", map[string]any{"taskId": taskID}, func(reply tabdata.Reply, err error) {
+			m.finishTabs(ts, seq, reply, err)
+		})
 	}
 }
 
@@ -104,7 +101,7 @@ func (m *Model) finishTabs(ts *taskState, seq int, reply tabdata.Reply, err erro
 	}
 	ts.fetching = false
 	if err != nil {
-		if tabdata.APICode(err) == "NOT_CONNECTED" {
+		if kit.Offline(err) {
 			if ts.again && m.app.IsOpen() {
 				ts.again = false
 				m.refreshTask(ts, true)
@@ -114,7 +111,7 @@ func (m *Model) finishTabs(ts *taskState, seq int, reply tabdata.Reply, err erro
 			return
 		}
 		ts.again = false
-		ts.Err.Set(tabdata.ErrorText(err))
+		ts.Err.Set(kit.ErrorText(err))
 		return
 	}
 	tabs := reply.Indexed()
@@ -243,9 +240,5 @@ func (m *Model) reportViewing(taskID, tabID string) {
 	if tabID != "" {
 		args["tabId"] = tabID
 	}
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		_ = m.do(ctx, "ui.viewing", args, nil)
-	}()
+	kit.Go[json.RawMessage](m.app, 5*time.Second, "ui.viewing", args, nil)
 }

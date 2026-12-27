@@ -1,14 +1,14 @@
 package workspace
 
 import (
-	"context"
+	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
 
 	"rove-native/internal/bridge"
-	"rove-native/internal/feature/terminal/tabdata"
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 )
 
 type newTabReply struct {
@@ -34,31 +34,25 @@ func (m *Model) newTab(ts *taskState, kind string) {
 	if kind == "engine" {
 		args["latest"] = true
 	}
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-		defer cancel()
-		var reply newTabReply
-		err := m.do(ctx, "tab.new", args, &reply)
-		m.dispatch(func() {
-			if err != nil {
-				m.fail(err)
-				return
-			}
-			cur := m.tasks[taskID]
-			if cur == nil {
-				return
-			}
-			if reply.TaskID != "" && reply.TaskID != taskID {
-				m.refreshTask(cur, true)
-				m.app.Select(reply.TaskID)
-				return
-			}
-			if reply.TabID != "" {
-				cur.pendingSelect = reply.TabID
-			}
+	kit.Go(m.app, 20*time.Second, "tab.new", args, func(reply newTabReply, err error) {
+		if err != nil {
+			m.fail(err)
+			return
+		}
+		cur := m.tasks[taskID]
+		if cur == nil {
+			return
+		}
+		if reply.TaskID != "" && reply.TaskID != taskID {
 			m.refreshTask(cur, true)
-		})
-	}()
+			m.app.Select(reply.TaskID)
+			return
+		}
+		if reply.TabID != "" {
+			cur.pendingSelect = reply.TabID
+		}
+		m.refreshTask(cur, true)
+	})
 }
 
 func (m *Model) openRenameTab(ts *taskState, tab Tab) {
@@ -81,19 +75,17 @@ func (m *Model) submitRename() {
 	target := m.rename
 	text := strings.TrimSpace(m.RenameText.Peek())
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-		defer cancel()
 		var err error
 		switch target.kind {
 		case "tab":
-			err = m.do(ctx, "tab.rename", map[string]any{
+			err = kit.Call(m.app, 15*time.Second, "tab.rename", map[string]any{
 				"taskId": target.taskID,
 				"tabId":  target.tabID,
 				"title":  text,
 			}, nil)
 		case "leaf":
 			var reply splitReply
-			err = m.do(ctx, "tab.split", map[string]any{
+			err = kit.Call(m.app, 15*time.Second, "tab.split", map[string]any{
 				"taskId": target.taskID,
 				"tabId":  target.tabID,
 				"action": "rename",
@@ -103,7 +95,7 @@ func (m *Model) submitRename() {
 		}
 		m.dispatch(func() {
 			if err != nil {
-				m.RenameErr.Set(i18n.Peek("workspace.renameFailed") + tabdata.ErrorText(err))
+				m.RenameErr.Set(i18n.Peek("workspace.renameFailed") + kit.ErrorText(err))
 				return
 			}
 			m.RenameOpen.Set(false)
@@ -162,19 +154,14 @@ func (m *Model) closeTab(ts *taskState, tabID string) {
 	ts.Tabs.Set(next)
 	m.syncTabs(ts, next)
 	taskID := ts.taskID
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-		defer cancel()
-		err := m.do(ctx, "tab.close", map[string]any{"taskId": taskID, "tabId": tabID}, nil)
-		m.dispatch(func() {
-			if err != nil {
-				m.fail(err)
-			}
-			if cur := m.tasks[taskID]; cur != nil {
-				m.refreshTask(cur, true)
-			}
-		})
-	}()
+	kit.Go(m.app, 15*time.Second, "tab.close", map[string]any{"taskId": taskID, "tabId": tabID}, func(_ json.RawMessage, err error) {
+		if err != nil {
+			m.fail(err)
+		}
+		if cur := m.tasks[taskID]; cur != nil {
+			m.refreshTask(cur, true)
+		}
+	})
 }
 
 func (m *Model) moveTab(ts *taskState, draggedID, targetID string) {
@@ -215,13 +202,11 @@ func (m *Model) moveTab(ts *taskState, draggedID, targetID string) {
 	go func() {
 		var err error
 		for i := 0; i < steps; i++ {
-			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-			err = m.do(ctx, "tab.move", map[string]any{
+			err = kit.Call(m.app, 10*time.Second, "tab.move", map[string]any{
 				"taskId":    taskID,
 				"tabId":     draggedID,
 				"direction": direction,
 			}, nil)
-			cancel()
 			if err != nil {
 				break
 			}

@@ -1,12 +1,12 @@
 package terminal
 
 import (
-	"context"
 	"encoding/base64"
+	"encoding/json"
 	"fmt"
 	"time"
 
-	"rove-native/internal/feature/terminal/tabdata"
+	"rove-native/internal/kit"
 )
 
 type attachReply struct {
@@ -39,8 +39,6 @@ func (d *dock) runAttach(cols, rows int) {
 	d.mu.Lock()
 	epoch := d.epoch
 	d.mu.Unlock()
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-	defer cancel()
 	var res attachReply
 	args := map[string]any{
 		"taskId": d.task,
@@ -52,7 +50,7 @@ func (d *dock) runAttach(cols, rows int) {
 	if d.leaf != "" && d.leaf != "leaf-1" {
 		args["leafId"] = d.leaf
 	}
-	err := d.mgr.do(ctx, "term.attach", args, &res)
+	err := kit.Call(d.mgr.app, 15*time.Second, "term.attach", args, &res)
 	applied := attachApplied{}
 	if err == nil {
 		applied = d.applyAttach(res, epoch)
@@ -314,10 +312,8 @@ func (d *dock) sendResizeLocked() {
 	d.sentCols, d.sentRows = cols, rows
 	stream := d.stream
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-		err := d.mgr.do(ctx, "term.resize", map[string]any{"stream": stream, "cols": cols, "rows": rows}, nil)
-		if tabdata.APICode(err) == "NOT_ATTACHED" {
+		err := kit.Call(d.mgr.app, 10*time.Second, "term.resize", map[string]any{"stream": stream, "cols": cols, "rows": rows}, nil)
+		if kit.ErrorCode(err) == "NOT_ATTACHED" {
 			d.mgr.dispatch(func() { d.p.reattachDock(d) })
 		}
 	}()
@@ -349,9 +345,5 @@ func (d *dock) syncColors() {
 	if !alive || fg == "" || bg == "" {
 		return
 	}
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		_ = d.mgr.do(ctx, "term.colors", map[string]any{"stream": stream, "foreground": fg, "background": bg}, nil)
-	}()
+	kit.Go[json.RawMessage](d.mgr.app, 5*time.Second, "term.colors", map[string]any{"stream": stream, "foreground": fg, "background": bg}, nil)
 }

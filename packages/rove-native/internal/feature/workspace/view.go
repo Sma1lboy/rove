@@ -11,13 +11,9 @@ import (
 	"rove-native/internal/feature/terminal/tabdata"
 	"rove-native/internal/i18n"
 	"rove-native/internal/keys"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
-	"rove-native/internal/theme"
 )
-
-func typeScale(app *state.App) theme.TypeScale {
-	return theme.Type(func() float64 { return app.Prefs.Get().UIFontSize })
-}
 
 func TabStripVisible(app *state.App, r *feature.Registry) bool {
 	id := app.Selected.Get()
@@ -124,7 +120,6 @@ func View(app *state.App, r *feature.Registry) {
 			workspacePane(app, r, m, taskID)
 		})
 		m.dialogs(app)
-		m.toastOverlay(app)
 	})
 }
 
@@ -143,10 +138,10 @@ func selectEmpty(app *state.App, r *feature.Registry) {
 				s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Gap(6),
 			).Children(func() {
 				ui.Text(func() string { return i18n.T("workspace.selectOne") }).Style(
-					s.FontSize(typeScale(app).Display), s.FontWeight(s.Medium), s.TextColor(s.Palette.Text),
+					s.FontSize(kit.Type(app).Display), s.FontWeight(s.Medium), s.TextColor(s.Palette.Text),
 				)
 				ui.Text(func() string { return i18n.T("workspace.selectHint") }).Style(
-					s.FontSize(typeScale(app).Body), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+					s.FontSize(kit.Type(app).Body), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 				)
 			})
 		})
@@ -154,6 +149,7 @@ func selectEmpty(app *state.App, r *feature.Registry) {
 }
 
 func workspacePane(app *state.App, r *feature.Registry, m *Model, taskID string) {
+	m.ctx = ui.Current()
 	ts := m.taskState(taskID)
 	m.enterTask(ts)
 	m.notifySelected(ts)
@@ -228,16 +224,8 @@ func (m *Model) body(app *state.App, r *feature.Registry, ts *taskState) {
 }
 
 func (m *Model) tabsError(app *state.App, ts *taskState) {
-	ui.Column().Style(
-		s.Grow(1), s.Width(s.Fill), s.Align(s.Center), s.Justify(s.Center), s.Padding(24), s.Gap(10),
-	).Children(func() {
-		ui.Text(func() string { return i18n.T("workspace.tabsFailed") + ts.Err.Get() }).Style(
-			s.FontSize(typeScale(app).Meta), s.TextAlign(s.Center), s.MaxWidth(420),
-			s.TextColor(func() s.Color { return app.Palette.Get().Error }),
-		)
-		ui.Button(func() string { return i18n.T("workspace.retry") }).Key("workspace-retry").OnClick(func() {
-			m.refreshTask(ts, true)
-		}).Style(s.FontSize(typeScale(app).Meta), s.Padding(4, 12), s.Radius(999))
+	ui.Dynamic(func() {
+		kit.Empty(app, kit.EmptyProps{Error: i18n.T("workspace.tabsFailed") + ts.Err.Get(), Key: "workspace-retry", Retry: func() { m.refreshTask(ts, true) }})
 	})
 }
 
@@ -247,12 +235,10 @@ func (m *Model) tabsErrorBar(app *state.App, ts *taskState) {
 		s.BorderWidth(0, 0, 1, 0), s.BorderColor(func() s.Color { return app.Palette.Get().LineFaint }),
 	).Children(func() {
 		ui.Text(func() string { return i18n.T("workspace.tabsFailed") + ts.Err.Get() }).Style(
-			s.FontSize(typeScale(app).Meta), s.Grow(1), s.SingleLine(true),
+			s.FontSize(kit.Type(app).Meta), s.Grow(1), s.SingleLine(true),
 			s.TextColor(func() s.Color { return app.Palette.Get().Error }),
 		)
-		ui.Button(func() string { return i18n.T("workspace.retry") }).Key("workspace-retry").OnClick(func() {
-			m.refreshTask(ts, true)
-		}).Style(s.FontSize(typeScale(app).Meta), s.Padding(2, 8), s.Radius(999))
+		kit.Link(app, "workspace-retry", func() string { return i18n.T("workspace.retry") }, func() { m.refreshTask(ts, true) })
 	})
 }
 
@@ -262,21 +248,19 @@ func (m *Model) noTabs(app *state.App, ts *taskState) {
 		s.Padding(24), s.Gap(12),
 	).Children(func() {
 		ui.Text(func() string { return i18n.T("workspace.noTabs") }).Style(
-			s.FontSize(typeScale(app).Meta), s.TextAlign(s.Center), s.MaxWidth(360),
+			s.FontSize(kit.Type(app).Meta), s.TextAlign(s.Center), s.MaxWidth(360),
 			s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 		)
 		ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Wrap(true), s.Justify(s.Center)).Children(func() {
-			ui.PrimaryButton(func() string {
+			kit.Button(app, kit.ButtonProps{Key: "workspace-start-engine", Tone: kit.Primary, Label: func() string {
 				if row, ok := m.row(ts.taskID); ok && row.Engine != nil && row.Engine.Name != "" {
 					return fmt.Sprintf(i18n.T("workspace.startEngine"), row.Engine.Name)
 				}
 				return i18n.T("workspace.startSession")
-			}).Key("workspace-start-engine").OnClick(func() {
-				m.newTab(ts, "engine")
-			}).Style(s.FontSize(typeScale(app).Meta), s.Height(28), s.Radius(999), s.Padding(0, 12))
-			ui.PrimaryButton(func() string { return i18n.T("workspace.newSession") }).Key("workspace-new-session").OnClick(func() {
+			}, OnClick: func() { m.newTab(ts, "engine") }})
+			kit.Button(app, kit.ButtonProps{Key: "workspace-new-session", Tone: kit.Primary, Label: func() string { return i18n.T("workspace.newSession") }, OnClick: func() {
 				feature.OpenNewSessionFor(m.app, ts.taskID)
-			}).Style(s.FontSize(typeScale(app).Meta), s.Height(28), s.Radius(999), s.Padding(0, 12))
+			}})
 		})
 	})
 }

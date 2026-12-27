@@ -1,7 +1,7 @@
 package terminal
 
 import (
-	"context"
+	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
@@ -9,8 +9,8 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"rove-native/internal/feature/terminal/tabdata"
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -68,20 +68,10 @@ func (p *pane) quoteOverlay(app *state.App) {
 		leaf := p.leaf
 		return p.QuoteSelected.Get() && p.TabKind.Get() == "engine" && p.Term.Get() != nil && (leaf == "" || leaf == "leaf-1")
 	}, func() {
-		sz := typeScale(app)
-		ui.Button(func() string { return i18n.T("terminal.quoteAction") }).
-			Key("terminal-quote").
-			Label(func() string { return i18n.T("terminal.quoteTitle") }).
-			Tooltip(func() string { return i18n.T("terminal.quoteTitle") }).
-			OnClick(p.quoteSelection).
-			Style(
-				s.Position(s.Absolute), s.Top(10), s.Right(10), s.ZIndex(4),
-				s.Padding(5, 10), s.Radius(8), s.BorderWidth(1),
-				s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
-				s.Background(func() s.Color { return app.Palette.Get().Menu }),
-				s.FontSize(sz.Meta), s.FontWeight(s.Medium),
-				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
-			)
+		title := func() string { return i18n.T("terminal.quoteTitle") }
+		kit.Button(app, kit.ButtonProps{Key: "terminal-quote", Label: func() string { return i18n.T("terminal.quoteAction") }, OnClick: p.quoteSelection}).
+			Tooltip(title).
+			Style(s.Position(s.Absolute), s.Top(10), s.Right(10), s.ZIndex(4))
 	}, func() {})
 }
 
@@ -98,21 +88,16 @@ func (p *pane) resumeQuota() {
 	}
 	p.Resuming.Set(true)
 	taskID := p.taskID
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-		defer cancel()
-		err := p.m.do(ctx, "task.resumeQuota", map[string]any{"taskId": taskID}, nil)
-		p.m.dispatch(func() {
-			p.Resuming.Set(false)
-			if err != nil {
-				p.failNotice(tabdata.ErrorText(err))
-				return
-			}
-			if p.s != nil {
-				p.s.refresh(true)
-			}
-		})
-	}()
+	kit.Go(p.app, 15*time.Second, "task.resumeQuota", map[string]any{"taskId": taskID}, func(_ json.RawMessage, err error) {
+		p.Resuming.Set(false)
+		if err != nil {
+			p.failNotice(kit.ErrorText(err))
+			return
+		}
+		if p.s != nil {
+			p.s.refresh(true)
+		}
+	})
 }
 
 func (p *pane) interruptedRow() (state.Attention, bool) {
@@ -157,49 +142,40 @@ func interruptedText(row state.Attention) string {
 }
 
 func (p *pane) resumeInterrupted(row state.Attention) {
-	taskID, tabID := p.taskID, p.tabID
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-		defer cancel()
-		var reply struct {
-			Results []struct {
-				Status string `json:"status"`
-				Error  string `json:"error"`
-				Code   string `json:"code"`
-			} `json:"results"`
+	args := map[string]any{"taskId": p.taskID}
+	if p.tabID != "" {
+		args["tabId"] = p.tabID
+	}
+	kit.Go(p.app, 15*time.Second, "task.resumeInterrupted", args, func(reply struct {
+		Results []struct {
+			Status string `json:"status"`
+			Error  string `json:"error"`
+			Code   string `json:"code"`
+		} `json:"results"`
+	}, err error) {
+		if err != nil {
+			p.failNotice(kit.ErrorText(err))
+			return
 		}
-		args := map[string]any{"taskId": taskID}
-		if tabID != "" {
-			args["tabId"] = tabID
-		}
-		err := p.m.do(ctx, "task.resumeInterrupted", args, &reply)
-		p.m.dispatch(func() {
-			if err != nil {
-				p.failNotice(tabdata.ErrorText(err))
+		for _, res := range reply.Results {
+			if res.Status == "failed" {
+				msg := res.Error
+				if msg == "" {
+					msg = res.Code
+				}
+				p.failNotice(msg)
 				return
 			}
-			for _, res := range reply.Results {
-				if res.Status == "failed" {
-					msg := res.Error
-					if msg == "" {
-						msg = res.Code
-					}
-					p.failNotice(msg)
-					return
-				}
-			}
-			if p.s != nil {
-				p.s.refresh(true)
-			}
-		})
-	}()
+		}
+		if p.s != nil {
+			p.s.refresh(true)
+		}
+	})
 }
 
 func (p *pane) dismissInterrupted(row state.Attention) {
 	taskID, tabID := p.taskID, p.tabID
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
 		args := map[string]any{"taskId": taskID}
 		if tabID != "" {
 			args["tabId"] = tabID
@@ -207,10 +183,10 @@ func (p *pane) dismissInterrupted(row state.Attention) {
 		if row.DeliveryID != "" {
 			args["deliveryId"] = row.DeliveryID
 		}
-		err := p.m.do(ctx, "attention.dismiss", args, nil)
+		err := kit.Call(p.app, 10*time.Second, "attention.dismiss", args, nil)
 		p.m.dispatch(func() {
 			if err != nil {
-				p.failNotice(tabdata.ErrorText(err))
+				p.failNotice(kit.ErrorText(err))
 			}
 		})
 	}()
@@ -230,7 +206,7 @@ func (p *pane) interruptedBar(app *state.App) {
 		if row.Interrupted.Needs != nil {
 			needs = *row.Interrupted.Needs
 		}
-		return fmt.Sprintf("%v|%v|%v|%s", row.Interrupted.Reason, row.Interrupted.StoppedAt, row.Interrupted.ResumingAt, needs)
+		return fmt.Sprintf("%v|%v|%v|%s|%v|%p", row.Interrupted.Reason, row.Interrupted.StoppedAt, row.Interrupted.ResumingAt, needs, p.EngineExited.Get(), p.Failure.Get())
 	}, func(key string) {
 		if key == "" {
 			return
@@ -245,29 +221,29 @@ func (p *pane) interruptedBar(app *state.App) {
 		bar.Style(s.Margin(4), s.NoShrink(true))
 		bar.Children(func() {
 			ui.Text(func() string { return interruptedText(row) }).Style(
-				s.FontSize(typeScale(app).Meta), s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+				s.FontSize(kit.Type(app).Meta), s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 			)
 			ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
 				if in.Needs == nil || resuming {
-					linkButton(app, func() string {
+					kit.Link(app, "terminal-interrupted-continue", func() string {
 						if resuming {
 							return i18n.T("terminal.continuing")
 						}
 						return i18n.T("terminal.continue")
-					}, "terminal-interrupted-continue", func() {
+					}, func() {
 						if !resuming {
 							p.resumeInterrupted(row)
 						}
 					})
 				}
 				if !resuming {
-					linkButton(app, func() string { return i18n.T("terminal.dismiss") }, "terminal-interrupted-dismiss", func() {
+					kit.Link(app, "terminal-interrupted-dismiss", func() string { return i18n.T("terminal.dismiss") }, func() {
 						p.dismissInterrupted(row)
 					})
 				}
 			})
-			if p.EngineExited.Get() && p.Failure.Get() != nil {
-				p.failureCard(app, p.Failure.Get())
+			if p.EngineExited.Peek() && p.Failure.Peek() != nil {
+				p.failureCard(app, p.Failure.Peek())
 			}
 		})
 	})

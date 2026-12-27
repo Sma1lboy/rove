@@ -1,10 +1,9 @@
 package terminal
 
 import (
-	"context"
 	"time"
 
-	"rove-native/internal/feature/terminal/tabdata"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -30,7 +29,7 @@ func (p *pane) finishAttach(d *dock, epoch int, res attachReply, err error, appl
 	}
 	if err != nil {
 		d.attachFailed()
-		switch tabdata.APICode(err) {
+		switch kit.ErrorCode(err) {
 		case "NOT_CONNECTED":
 			return
 		case "TAB_NOT_LIVE":
@@ -38,7 +37,7 @@ func (p *pane) finishAttach(d *dock, epoch int, res attachReply, err error, appl
 			p.showNotLiveByID()
 		default:
 			p.Phase.Set(PhaseError)
-			p.Notice.Set(Notice{Kind: NoticeAttachFailed, Message: tabdata.ErrorText(err), Retry: true, Error: true})
+			p.Notice.Set(Notice{Kind: NoticeAttachFailed, Message: kit.ErrorText(err), Retry: true, Error: true})
 		}
 		return
 	}
@@ -140,12 +139,10 @@ func (p *pane) closeAfterExit(op string, args map[string]any) {
 		return
 	}
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-		if err := p.m.do(ctx, op, args, nil); err != nil {
+		if err := kit.Call(p.app, 10*time.Second, op, args, nil); err != nil {
 			p.m.dispatch(func() {
 				if !p.closed {
-					p.Notice.Set(Notice{Kind: NoticeCloseFailed, Message: tabdata.ErrorText(err), Error: true})
+					p.Notice.Set(Notice{Kind: NoticeCloseFailed, Message: kit.ErrorText(err), Error: true})
 				}
 			})
 		}
@@ -207,20 +204,18 @@ func (p *pane) Reopen() {
 	restart := p.EngineExited.Peek()
 	taskID, tabID := p.taskID, p.tabID
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-		defer cancel()
 		args := map[string]any{"taskId": taskID, "tabId": tabID}
 		if restart {
 			args["restartExited"] = true
 		}
-		err := p.m.do(ctx, "term.revive", args, nil)
+		err := kit.Call(p.app, 15*time.Second, "term.revive", args, nil)
 		p.m.dispatch(func() {
 			p.Reopening.Set(false)
 			if p.closed || p.parked {
 				return
 			}
 			if err != nil {
-				p.Notice.Set(Notice{Kind: NoticeReopenFailed, Message: tabdata.ErrorText(err), Error: true})
+				p.Notice.Set(Notice{Kind: NoticeReopenFailed, Message: kit.ErrorText(err), Error: true})
 				return
 			}
 			p.exited = false

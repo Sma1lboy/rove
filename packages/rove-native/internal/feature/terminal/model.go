@@ -1,7 +1,6 @@
 package terminal
 
 import (
-	"context"
 	"encoding/json"
 	"sync"
 	"time"
@@ -9,6 +8,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/bridge"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -91,8 +91,6 @@ type tailReply struct {
 type manager struct {
 	app       *state.App
 	connected bool
-	post      func(func())
-	request   func(context.Context, string, any, any) error
 
 	sessions map[string]*tabSession
 
@@ -226,26 +224,11 @@ func newManager(app *state.App) *manager {
 }
 
 func (m *manager) dispatch(fn func()) {
-	if m.post != nil {
-		m.post(fn)
-		return
-	}
 	m.app.Post(fn)
 }
 
-func (m *manager) do(ctx context.Context, op string, args any, out any) error {
-	if m.request != nil {
-		return m.request(ctx, op, args, out)
-	}
-	return m.app.Client.Request(ctx, op, args, out)
-}
-
 func (m *manager) detach(stream string) {
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		_ = m.do(ctx, "term.detach", map[string]any{"stream": stream}, nil)
-	}()
+	kit.Go[json.RawMessage](m.app, 5*time.Second, "term.detach", map[string]any{"stream": stream}, nil)
 }
 
 func (m *manager) onOpen() {

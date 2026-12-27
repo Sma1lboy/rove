@@ -2,11 +2,7 @@
 package tabdata
 
 import (
-	"context"
-	"errors"
 	"slices"
-
-	"rove-native/internal/bridge"
 )
 
 type StartFailure struct {
@@ -152,28 +148,3 @@ func Same(a, b Tab) bool {
 }
 
 func Equal(a, b []Tab) bool { return slices.EqualFunc(a, b, Same) }
-
-func ErrorText(err error) string {
-	var api *bridge.APIError
-	if errors.As(err, &api) {
-		if api.Message != "" {
-			return api.Message
-		}
-		return api.Code
-	}
-	if errors.Is(err, context.DeadlineExceeded) {
-		return "timeout"
-	}
-	if err == nil {
-		return ""
-	}
-	return err.Error()
-}
-
-func APICode(err error) string {
-	var api *bridge.APIError
-	if errors.As(err, &api) {
-		return api.Code
-	}
-	return ""
-}

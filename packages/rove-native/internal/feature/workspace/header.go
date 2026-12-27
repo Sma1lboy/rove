@@ -8,7 +8,7 @@ import (
 
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
-	"rove-native/internal/icons"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -92,7 +92,7 @@ func (m *Model) tabItem(app *state.App, ts *taskState, id string) {
 			}
 			return strconv.Itoa(t.Index + 1)
 		}).Style(
-			s.FontSize(typeScale(app).Meta), s.NoShrink(true),
+			s.FontSize(kit.Type(app).Meta), s.NoShrink(true),
 			s.TextColor(func() s.Color {
 				if active() {
 					return app.Palette.Get().Accent
@@ -106,7 +106,7 @@ func (m *Model) tabItem(app *state.App, ts *taskState, id string) {
 				return ""
 			}
 			return tabLabel(t)
-		}).Style(s.FontSize(typeScale(app).Meta), s.SingleLine(true))
+		}).Style(s.FontSize(kit.Type(app).Meta), s.SingleLine(true))
 	})
 }
 
@@ -128,79 +128,38 @@ func (m *Model) tabMenu(mu *ui.Menu, ts *taskState, id string) {
 }
 
 func (m *Model) chatButton(app *state.App, ts *taskState) {
-	mode := func() bool {
-		t, ok := m.selectedLive(ts)
-		return ok && m.effectiveChat(ts, t)
-	}
-	ui.Box().Key("workspace-chat-toggle").
-		Label(func() string { return i18n.T("workspace.chat") }).
-		Tooltip(func() string { return i18n.T("workspace.chat") }).
-		OnClick(func() { m.toggleChatActive() }).
-		Style(
-			s.Width(24), s.Height(24), s.Radius(6), s.Align(s.Center), s.Justify(s.Center),
-			s.NoShrink(true), s.Cursor(s.CursorPointer),
-			s.Background(func() s.Color {
-				p := app.Palette.Get()
-				if mode() {
-					return p.Inset
-				}
-				if m.HoverTab.Get() == "chat" {
-					return p.Hover
-				}
-				return s.Transparent
-			}),
-			s.Hover(s.Background(s.Palette.SurfaceHover)),
-		).
-		OnHover(func(in bool) {
-			if in {
-				m.HoverTab.Set("chat")
-			} else if m.HoverTab.Peek() == "chat" {
-				m.HoverTab.Set("")
-			}
-		}).Children(func() {
-		icons.Icon("message-circle").Style(
-			s.Width(15), s.Height(15),
-			s.TextColor(func() s.Color {
-				if mode() {
-					return app.Palette.Get().Accent
-				}
-				return app.Palette.Get().Muted
-			}),
-		)
+	kit.IconButton(app, kit.IconButtonProps{
+		Key: "workspace-chat-toggle", Icon: "message-circle", Size: 24, IconSize: 15,
+		Label: func() string { return i18n.T("workspace.chat") },
+		Active: func() bool {
+			t, ok := m.selectedLive(ts)
+			return ok && m.effectiveChat(ts, t)
+		},
+		OnClick: func() { m.toggleChatActive() },
 	})
 }
 
 func (m *Model) addButton(app *state.App, ts *taskState) {
-	btn := ui.Box().Key("workspace-new-tab").
-		Label(func() string { return i18n.T("workspace.newTab") }).
-		Style(
-			s.Width(24), s.Height(24), s.Radius(6), s.Align(s.Center), s.Justify(s.Center),
-			s.NoShrink(true), s.Cursor(s.CursorPointer),
-			s.Background(s.Transparent),
-			s.Hover(s.Background(s.Palette.SurfaceHover)),
-		).Children(func() {
-		icons.Icon("add").Style(
-			s.Width(15), s.Height(15),
-			s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
-		)
-	})
 	m.ensureModPanes()
 	panes := ui.NewSignalFunc([]ModPane(nil), modPanesEqual)
 	ui.WatchFunc(m.ModPanes.Get, func(list, _ []ModPane) {
 		panes.Set(append([]ModPane(nil), list...))
 	}, modPanesEqual)
-	btn.PopoverMenuButton(func(mu *ui.Menu) {
-		mu.Item(i18n.Peek("workspace.newEngine")).OnClick(func() { m.newTab(ts, "engine") })
-		mu.Item(i18n.Peek("workspace.newShell")).OnClick(func() { m.newTab(ts, "shell") })
-		for _, pane := range panes.Peek() {
-			p := pane
-			title := p.Title
-			if title == "" {
-				title = p.ID
+	kit.IconButton(app, kit.IconButtonProps{
+		Key: "workspace-new-tab", Icon: "add", Size: 24, IconSize: 15,
+		Label: func() string { return i18n.T("workspace.newTab") },
+		Menu: func(mu *ui.Menu) {
+			mu.Item(i18n.Peek("workspace.newEngine")).OnClick(func() { m.newTab(ts, "engine") })
+			mu.Item(i18n.Peek("workspace.newShell")).OnClick(func() { m.newTab(ts, "shell") })
+			for _, p := range panes.Peek() {
+				title := p.Title
+				if title == "" {
+					title = p.ID
+				}
+				mu.Item(title).OnClick(func() { m.openModPane(ts, p.ID) })
 			}
-			mu.Item(title).OnClick(func() { m.openModPane(ts, p.ID) })
-		}
-	}, ui.PopoverMenuButtonOptions{Placement: ui.Placement{Align: s.End}})
+		},
+	})
 }
 
 func (m *Model) tabNow(ts *taskState, id string) (Tab, bool) {

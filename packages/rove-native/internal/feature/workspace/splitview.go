@@ -7,6 +7,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -245,7 +246,7 @@ func (m *Model) leafEl(app *state.App, ts *taskState, tabID, leaf string, left, 
 			).Children(func() {
 			alertMark(app, alert)
 			ui.Text(name).Style(
-				s.FontSize(typeScale(app).Meta), s.SingleLine(true),
+				s.FontSize(kit.Type(app).Meta), s.SingleLine(true),
 				s.TextColor(func() s.Color {
 					p := app.Palette.Get()
 					if k := alert.Get().alert; k != alertNone {

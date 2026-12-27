@@ -1,7 +1,6 @@
 package terminal
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"strings"
@@ -11,8 +10,8 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/feature"
-	"rove-native/internal/feature/terminal/tabdata"
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -95,7 +94,7 @@ func (p *pane) statusNotice(app *state.App) {
 		gone := st.lost || st.notice.Kind == NoticeExited || st.notice.Kind == NoticeExitedNoCode
 		noticeBar(app, text, st.notice.Error, func() {
 			if p.leaf == "" && (st.lost || st.reopenable()) {
-				linkButton(app, func() string {
+				kit.Link(app, "terminal-reopen", func() string {
 					switch {
 					case p.Reopening.Get():
 						return i18n.T("terminal.reopening")
@@ -103,26 +102,26 @@ func (p *pane) statusNotice(app *state.App) {
 						return i18n.T("terminal.retry")
 					}
 					return i18n.T("terminal.reopen")
-				}, "terminal-reopen", p.Reopen)
+				}, p.Reopen)
 			}
 			if st.notice.Retry && !st.reopenable() {
-				linkButton(app, func() string { return i18n.T("terminal.retry") }, "terminal-retry", p.Retry)
+				kit.Link(app, "terminal-retry", func() string { return i18n.T("terminal.retry") }, p.Retry)
 			}
 			if st.limited {
 				p.handoffLink(app)
-				linkButton(app, func() string {
+				kit.Link(app, "terminal-resume-quota", func() string {
 					if p.Resuming.Get() {
 						return i18n.T("terminal.resumingQuota")
 					}
 					return i18n.T("terminal.resumeQuota")
-				}, "terminal-resume-quota", p.resumeQuota)
-				linkButton(app, func() string { return i18n.T("terminal.dismiss") }, "terminal-dismiss-limit", func() {
+				}, p.resumeQuota)
+				kit.Link(app, "terminal-dismiss-limit", func() string { return i18n.T("terminal.dismiss") }, func() {
 					p.RateDismiss.Set(p.RateLimited.Peek())
 				})
 			}
 			if gone {
-				linkButton(app, func() string { return i18n.T("terminal.engineSettings") }, "terminal-engine-settings", p.openEngineSettings)
-				linkButton(app, func() string { return i18n.T("terminal.newSession") }, "terminal-new-session", func() {
+				kit.Link(app, "terminal-engine-settings", func() string { return i18n.T("terminal.engineSettings") }, p.openEngineSettings)
+				kit.Link(app, "terminal-new-session", func() string { return i18n.T("terminal.newSession") }, func() {
 					feature.OpenNewSessionFor(p.app, p.taskID)
 				})
 				p.handoffLink(app)
@@ -132,7 +131,7 @@ func (p *pane) statusNotice(app *state.App) {
 }
 
 func (p *pane) handoffLink(app *state.App) {
-	linkButton(app, func() string { return i18n.T("terminal.continueEngine") }, "terminal-handoff", p.handoff)
+	kit.Link(app, "terminal-handoff", func() string { return i18n.T("terminal.continueEngine") }, p.handoff)
 }
 
 func (p *pane) handoff() {
@@ -179,7 +178,7 @@ var fixLabels = map[string]string{
 }
 
 func (p *pane) remote() bool {
-	for _, t := range p.app.Tasks.Get() {
+	for _, t := range p.app.Tasks.Peek() {
 		if t.ID == p.taskID {
 			return t.Machine != nil
 		}
@@ -191,25 +190,23 @@ func (p *pane) remote() bool {
 func (p *pane) failureCard(app *state.App, f *StartFailure) {
 	ui.Column().Style(s.Gap(8), s.MinWidth(0), s.MaxWidth(520)).Children(func() {
 		ui.Text(func() string { return failureLine(f) }).Style(
-			s.FontSize(typeScale(app).Meta), s.TextColor(func() s.Color { return app.Palette.Get().Error }),
+			s.FontSize(kit.Type(app).Meta), s.TextColor(func() s.Color { return app.Palette.Get().Error }),
 		)
 		if f.Output != "" {
 			ui.ScrollView().Style(s.MaxHeight(96), s.Width(s.Fill)).Children(func() {
 				ui.Text(f.Output).Selectable().Style(
-					s.Font("monospace"), s.FontSize(typeScale(app).Meta), s.LineHeight(1.35),
+					s.Font("monospace"), s.FontSize(kit.Type(app).Meta), s.LineHeight(1.35),
 					s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 				)
 			})
 		}
 		ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Wrap(true)).Children(func() {
-			button := func(primary bool, label func() string, key string, onClick func()) ui.Element {
-				var b ui.Element
-				if primary {
-					b = ui.PrimaryButton(label)
-				} else {
-					b = ui.Button(label)
+			button := func(primary bool, label func() string, key string, onClick func(), disabled ...func() bool) ui.Element {
+				props := kit.ButtonProps{Key: key, Label: label, Tone: kit.PrimaryIf(primary), Height: 26, OnClick: onClick}
+				if len(disabled) > 0 {
+					props.Disabled = disabled[0]
 				}
-				return b.Key(key).OnClick(onClick).Style(s.FontSize(typeScale(app).Meta), s.Height(26), s.Padding(0, 10), s.Radius(999))
+				return kit.Button(app, props)
 			}
 			key, fixable := fixLabels[f.Cause]
 			fixes := fixable && f.Fix != "" && !p.remote()
@@ -229,7 +226,7 @@ func (p *pane) failureCard(app *state.App, f *StartFailure) {
 						return i18n.T("terminal.resume")
 					}
 					return i18n.T("terminal.retry")
-				}, "terminal-failure-retry", p.Reopen).Disabled(p.Reopening.Get)
+				}, "terminal-failure-retry", p.Reopen, p.Reopening.Get)
 			}
 			button(f.Cause == "usageLimit", func() string { return i18n.T("terminal.continueEngine") }, "terminal-failure-handoff", p.handoff)
 			if f.Cause != "badCommand" && f.Cause != "stopped" && !fixes {
@@ -247,21 +244,19 @@ func (p *pane) runInShell(command string) {
 		return
 	}
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-		defer cancel()
 		var scratch struct {
 			TaskID string `json:"taskId"`
 		}
-		err := p.m.do(ctx, "task.openScratch", map[string]any{}, &scratch)
+		err := kit.Call(p.app, 30*time.Second, "task.openScratch", map[string]any{}, &scratch)
 		if err == nil && scratch.TaskID == "" {
 			err = errors.New("task.openScratch")
 		}
 		if err == nil {
-			err = p.m.do(ctx, "tab.new", map[string]any{"taskId": scratch.TaskID, "kind": "shell", "own": true, "type": line}, nil)
+			err = kit.Call(p.app, 30*time.Second, "tab.new", map[string]any{"taskId": scratch.TaskID, "kind": "shell", "own": true, "type": line}, nil)
 		}
 		p.m.dispatch(func() {
 			if err != nil {
-				p.failNotice(tabdata.ErrorText(err))
+				p.failNotice(kit.ErrorText(err))
 				return
 			}
 			p.app.Select(scratch.TaskID)

@@ -21,9 +21,10 @@ type IconButtonProps struct {
 	OnClick  func()
 	Active   func() bool
 	Disabled func() bool
-	Dot      func() bool // unread dot in the corner
-	Size     float32     // 28 when zero
-	IconSize float32     // 16 when zero
+	Dot      func() bool    // unread dot in the corner
+	Menu     func(*ui.Menu) // a click opens this menu instead of OnClick
+	Size     float32        // 28 when zero
+	IconSize float32        // 16 when zero
 }
 
 func IconButton(app *state.App, p IconButtonProps) ui.Element {
@@ -55,21 +56,25 @@ func IconButton(app *state.App, p IconButtonProps) ui.Element {
 			}
 			return s.Transparent
 		}),
-	).Key(p.Key).Role(ui.RoleButton).Label(p.Label).Tooltip(p.Label).Focusable().OnHover(hovered.Set).
-		OnClick(func() {
+	).Key(p.Key).Role(ui.RoleButton).Label(p.Label).Tooltip(p.Label).Focusable().OnHover(hovered.Set)
+	if p.Menu != nil {
+		el.PopoverMenuButton(p.Menu, ui.PopoverMenuButtonOptions{Placement: ui.Placement{Align: s.End}})
+	} else {
+		el.OnClick(func() {
 			if !off() {
 				p.OnClick()
 			}
 		}).
-		OnKey(func(ev ui.KeyEvent) bool {
-			if ev.Mods != 0 || ev.Key != ui.KeyEnter && ev.Key != ui.KeySpace {
-				return false
-			}
-			if !off() {
-				p.OnClick()
-			}
-			return true
-		})
+			OnKey(func(ev ui.KeyEvent) bool {
+				if ev.Mods != 0 || ev.Key != ui.KeyEnter && ev.Key != ui.KeySpace {
+					return false
+				}
+				if !off() {
+					p.OnClick()
+				}
+				return true
+			})
+	}
 	if p.Disabled != nil {
 		el.Disabled(p.Disabled)
 	}

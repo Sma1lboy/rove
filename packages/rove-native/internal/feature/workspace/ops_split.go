@@ -1,11 +1,11 @@
 package workspace
 
 import (
-	"context"
 	"fmt"
 	"time"
 
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 )
 
 func (m *Model) splitOpen(ts *taskState, tab Tab, direction string) {
@@ -27,36 +27,30 @@ func (m *Model) splitOpen(ts *taskState, tab Tab, direction string) {
 		}
 	}
 	key := m.chatKey(ts, tab.ID)
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-		defer cancel()
-		var reply splitReply
-		err := m.do(ctx, "tab.split", args, &reply)
-		m.dispatch(func() {
-			if err != nil {
-				m.fail(err)
-				return
+	kit.Go(m.app, 15*time.Second, "tab.split", args, func(reply splitReply, err error) {
+		if err != nil {
+			m.fail(err)
+			return
+		}
+		if !reply.Changed {
+			m.toast(i18n.Peek("workspace.splitTooSmall"))
+			return
+		}
+		if reply.Split != nil && reply.Leaf != "" {
+			m.leafMem[key] = leafMem{sig: leafSignature(reply.Split), leaf: reply.Leaf}
+			ts.SelLeaf.Set(reply.Leaf)
+		}
+		cur := m.tasks[ts.taskID]
+		if cur == nil {
+			return
+		}
+		m.refreshTask(cur, true)
+		if reply.Split != nil && reply.Leaf != "" {
+			if t, ok := m.findTab(cur, tab.ID); ok {
+				m.app.Post(func() { m.setLeaf(cur, t, reply.Leaf) })
 			}
-			if !reply.Changed {
-				m.toast(i18n.Peek("workspace.splitTooSmall"))
-				return
-			}
-			if reply.Split != nil && reply.Leaf != "" {
-				m.leafMem[key] = leafMem{sig: leafSignature(reply.Split), leaf: reply.Leaf}
-				ts.SelLeaf.Set(reply.Leaf)
-			}
-			cur := m.tasks[ts.taskID]
-			if cur == nil {
-				return
-			}
-			m.refreshTask(cur, true)
-			if reply.Split != nil && reply.Leaf != "" {
-				if t, ok := m.findTab(cur, tab.ID); ok {
-					m.app.Post(func() { m.setLeaf(cur, t, reply.Leaf) })
-				}
-			}
-		})
-	}()
+		}
+	})
 }
 
 func leafOwn(tab Tab, leaf string) bool {
@@ -84,38 +78,32 @@ func (m *Model) closeLeafRequest(ts *taskState, tab Tab, leaf string) {
 func (m *Model) closeLeaf(ts *taskState, tab Tab, leaf string) {
 	before := m.activeLeaf(ts, tab)
 	taskID, tabID := ts.taskID, tab.ID
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-		defer cancel()
-		var reply splitReply
-		err := m.do(ctx, "tab.split", map[string]any{
-			"taskId": taskID,
-			"tabId":  tabID,
-			"action": "close",
-			"leafId": leaf,
-		}, &reply)
-		m.dispatch(func() {
-			if err != nil {
-				m.fail(err)
-			}
-			if cur := m.tasks[taskID]; cur != nil {
-				if err == nil && reply.Split != nil {
-					delete(m.leafMem, taskID+"::"+tabID)
-					keep := reply.Split.ActiveLeafID
-					if before != leaf {
-						for _, id := range splitLeavesOrdered(reply.Split) {
-							if id == before {
-								keep = before
-								break
-							}
+	kit.Go(m.app, 15*time.Second, "tab.split", map[string]any{
+		"taskId": taskID,
+		"tabId":  tabID,
+		"action": "close",
+		"leafId": leaf,
+	}, func(reply splitReply, err error) {
+		if err != nil {
+			m.fail(err)
+		}
+		if cur := m.tasks[taskID]; cur != nil {
+			if err == nil && reply.Split != nil {
+				delete(m.leafMem, taskID+"::"+tabID)
+				keep := reply.Split.ActiveLeafID
+				if before != leaf {
+					for _, id := range splitLeavesOrdered(reply.Split) {
+						if id == before {
+							keep = before
+							break
 						}
 					}
-					cur.SelLeaf.Set(keep)
 				}
-				m.refreshTask(cur, true)
+				cur.SelLeaf.Set(keep)
 			}
-		})
-	}()
+			m.refreshTask(cur, true)
+		}
+	})
 }
 
 func (m *Model) resetLeafRequest(ts *taskState, tab Tab) {
@@ -151,24 +139,18 @@ func (m *Model) resetLeaf(ts *taskState, tab Tab, leaf string) {
 		}
 	}
 	resetting(true)
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-		defer cancel()
-		var reply splitReply
-		err := m.do(ctx, "tab.split", args, &reply)
-		m.dispatch(func() {
-			if err != nil {
-				resetting(false)
-				m.fail(err)
-				return
-			}
-			if cur := m.tasks[taskID]; cur != nil {
-				m.refreshTask(cur, true)
-			}
-			if m.hooks.TerminalReattach != nil {
-				m.hooks.TerminalReattach(m.app, taskID, tabID, leaf)
-			}
-			m.app.Post(func() { resetting(false) })
-		})
-	}()
+	kit.Go(m.app, 15*time.Second, "tab.split", args, func(reply splitReply, err error) {
+		if err != nil {
+			resetting(false)
+			m.fail(err)
+			return
+		}
+		if cur := m.tasks[taskID]; cur != nil {
+			m.refreshTask(cur, true)
+		}
+		if m.hooks.TerminalReattach != nil {
+			m.hooks.TerminalReattach(m.app, taskID, tabID, leaf)
+		}
+		m.app.Post(func() { resetting(false) })
+	})
 }

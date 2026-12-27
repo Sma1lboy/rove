@@ -1,10 +1,10 @@
 package terminal
 
 import (
-	"context"
 	"time"
 
 	"rove-native/internal/feature/terminal/tabdata"
+	"rove-native/internal/kit"
 )
 
 type paneSnap struct {
@@ -212,31 +212,25 @@ func (p *pane) fetchTail(seq int) {
 		return
 	}
 	taskID, tabID := p.taskID, p.tabID
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-		var read tailReply
-		err := p.m.do(ctx, "output.read", map[string]any{
-			"taskId": taskID,
-			"tab":    tabID,
-			"source": "terminal",
-			"limit":  200,
-		}, &read)
-		p.m.dispatch(func() {
-			if p.closed || p.parked || seq != p.seqTail || tabID != p.tabID {
-				return
+	kit.Go(p.app, 10*time.Second, "output.read", map[string]any{
+		"taskId": taskID,
+		"tab":    tabID,
+		"source": "terminal",
+		"limit":  200,
+	}, func(read tailReply, err error) {
+		if p.closed || p.parked || seq != p.seqTail || tabID != p.tabID {
+			return
+		}
+		if err != nil || read.Terminal == nil {
+			return
+		}
+		p.Tail.Set(read.Terminal.Tail)
+		if p.Phase.Peek() == PhaseEnded {
+			if read.Terminal.Exit != nil && read.Terminal.Exit.Code != nil {
+				p.Notice.Set(Notice{Kind: NoticeExited, Code: *read.Terminal.Exit.Code})
+			} else if n := p.Notice.Peek(); n.Kind == NoticeExited {
+				p.Notice.Set(Notice{Kind: NoticeExitedNoCode})
 			}
-			if err != nil || read.Terminal == nil {
-				return
-			}
-			p.Tail.Set(read.Terminal.Tail)
-			if p.Phase.Peek() == PhaseEnded {
-				if read.Terminal.Exit != nil && read.Terminal.Exit.Code != nil {
-					p.Notice.Set(Notice{Kind: NoticeExited, Code: *read.Terminal.Exit.Code})
-				} else if n := p.Notice.Peek(); n.Kind == NoticeExited {
-					p.Notice.Set(Notice{Kind: NoticeExitedNoCode})
-				}
-			}
-		})
-	}()
+		}
+	})
 }

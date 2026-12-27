@@ -1,12 +1,12 @@
 package terminal
 
 import (
-	"context"
 	"time"
 
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/feature/terminal/tabdata"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -73,13 +73,9 @@ func (s *tabSession) refresh(force bool) {
 	s.seq++
 	seq := s.seq
 	taskID := s.taskID
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-		var reply tabdata.Reply
-		err := s.m.do(ctx, "task.tabs", map[string]any{"taskId": taskID}, &reply)
-		s.m.dispatch(func() { s.finish(seq, reply, err) })
-	}()
+	kit.Go(s.app, 10*time.Second, "task.tabs", map[string]any{"taskId": taskID}, func(reply tabdata.Reply, err error) {
+		s.finish(seq, reply, err)
+	})
 }
 
 func (s *tabSession) finish(seq int, reply tabdata.Reply, err error) {
@@ -88,7 +84,7 @@ func (s *tabSession) finish(seq int, reply tabdata.Reply, err error) {
 	}
 	s.fetching = false
 	if err != nil {
-		if tabdata.APICode(err) == "NOT_CONNECTED" {
+		if kit.Offline(err) {
 			if s.again && s.app.IsOpen() {
 				s.again = false
 				s.refresh(true)
@@ -98,7 +94,7 @@ func (s *tabSession) finish(seq int, reply tabdata.Reply, err error) {
 			return
 		}
 		s.again = false
-		s.Err.Set(tabdata.ErrorText(err))
+		s.Err.Set(kit.ErrorText(err))
 		s.Gen.Set(s.Gen.Peek() + 1)
 		return
 	}
