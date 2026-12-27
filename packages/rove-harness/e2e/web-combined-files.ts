@@ -27,6 +27,15 @@ const lineShows = (page: Page, line: number, words: string, timeout = 15_000) =>
     .then(() => true)
     .catch(() => false)
 
+const numbersClear = (page: Page) =>
+  panel(page).locator(`[data-row="${BIG_LINE - 1}"]`).evaluate((row) => {
+    const words = document.createRange()
+    const [number, text] = [[...row.children].filter((one) => /^\d+$/.test(one.textContent ?? "")).at(-1), row.querySelector("[data-lines]")]
+    if (!number || !text) return false
+    words.selectNodeContents(number)
+    return words.getBoundingClientRect().right <= text.getBoundingClientRect().left
+  })
+
 async function quoteInView(page: Page, task: string): Promise<void> {
   await quick(page, false, `mix/big.ts:${BIG_LINE}`)
   check("desktop: a file opens on the line to quote", await lineShows(page, BIG_LINE, WORD, 25_000), await said(page))
@@ -98,6 +107,7 @@ const opening = (phone: boolean) => async (context: BrowserContext, A: string) =
       const from = Date.now()
       const landed = await lineShows(page, BIG_LINE, words, 25_000)
       check(`${on}: a result in the very large ${name} lands on its line (${Date.now() - from} ms)`, landed, await said(page))
+      check(`${on}: line numbers of ${name} stand clear of its text`, await numbersClear(page))
       await shoot(page, `${on}-${name}`)
     })
   await attempt(page, `${on}: a one-line file`, async () => {

@@ -1,4 +1,5 @@
 import { type StubNote, patchPath, readStub } from "@sma1lboy/rove-core/lib/pure/diff-patch.ts"
+import type { CSSProperties } from "react"
 import { patchNoteText } from "./patch-note.ts"
 
 export type DiffRowKind = "file" | "hunk" | "add" | "del" | "ctx" | "meta"
@@ -74,6 +75,12 @@ export function codeRows(text: string, path: string): DiffRow[] {
     .replace(/\n$/, "")
     .split("\n")
     .map((line, i) => ({ kind: "ctx", text: line, oldNo: null, newNo: i + 1, path }))
+}
+
+export function lineNoRoom(rows: readonly DiffRow[]): CSSProperties {
+  let most = 0
+  for (const { oldNo, newNo } of rows) most = Math.max(most, oldNo ?? 0, newNo ?? 0)
+  return { "--line-no": `${String(most).length}ch` } as CSSProperties
 }
 
 export function displayLine(row: DiffRow): number | null {

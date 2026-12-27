@@ -203,7 +203,7 @@ export const LIVE_RESULT =
   "m-0 mt-0.5 line-clamp-4 whitespace-pre-wrap font-mono text-meta text-subtle-foreground wrap-anywhere"
 export const LIVE_DIFF =
   "m-0 mt-1 mb-1 max-h-72 overflow-auto rounded-sm border-hairline border-border bg-secondary py-1 font-mono text-meta leading-[1.45] whitespace-pre"
-export const LIVE_DIFF_NO = "mr-2 inline-block w-7 select-none text-right text-subtle-foreground"
+export const LIVE_DIFF_NO = "mr-2 inline-block min-w-7 select-none text-right text-subtle-foreground"
 export const liveDiffLine = (kind: "add" | "del" | "ctx"): string =>
   `block px-2 ${kind === "add" ? "bg-diff-added-bg text-diff-added" : kind === "del" ? "bg-diff-removed-bg text-diff-removed" : "text-muted-foreground"}`
 export const LIVE_STATUS_TEXT =
