@@ -15,6 +15,7 @@ import (
 	"rove-native/internal/bridge"
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -292,23 +293,6 @@ func (m *model) outcome(op string, args any, timeout time.Duration) error {
 	return nil
 }
 
-func errorText(err error) string {
-	if err == nil {
-		return ""
-	}
-	var api *bridge.APIError
-	if errors.As(err, &api) {
-		if api.Code == "NOT_CONNECTED" {
-			return i18n.Peek("connectors.offline")
-		}
-		if api.Message != "" {
-			return api.Message
-		}
-		return api.Code
-	}
-	return err.Error()
-}
-
 func (m *model) schedule(key string, work func()) {
 	m.mu.Lock()
 	if m.loading[key] {
@@ -357,7 +341,7 @@ func (m *model) loadGithub() {
 			m.updateGithub(func(v *ghView) {
 				v.Loaded = true
 				if err != nil {
-					v.Err = errorText(err)
+					v.Err = kit.ErrorText(err)
 				} else {
 					v.Err = ""
 					v.Probe = probe
@@ -376,7 +360,7 @@ func (m *model) loadPhones() {
 			m.updatePhones(func(v *phoneView) {
 				v.Loaded = true
 				if err != nil {
-					v.Err = errorText(err)
+					v.Err = kit.ErrorText(err)
 				} else {
 					v.Err = ""
 					v.Phones = list.Phones
@@ -396,7 +380,7 @@ func (m *model) loadChats() {
 			m.updateChats(func(v *chatView) {
 				v.Loaded = true
 				if err != nil {
-					v.Err = errorText(err)
+					v.Err = kit.ErrorText(err)
 				} else {
 					v.Err = ""
 					v.Rows = list.Connectors
@@ -416,7 +400,7 @@ func (m *model) loadE2B() {
 			m.updateE2B(func(v *e2bView) {
 				v.Loaded = true
 				if err != nil {
-					v.Err = errorText(err)
+					v.Err = kit.ErrorText(err)
 				} else {
 					v.Err = ""
 					v.Status = status
@@ -437,7 +421,7 @@ func (m *model) loadMachines() {
 			m.ui(func() {
 				m.updateMachines(func(v *machinesView) {
 					v.Loaded = true
-					v.Err = errorText(err)
+					v.Err = kit.ErrorText(err)
 					v.Refreshing = false
 				})
 			})
@@ -451,7 +435,7 @@ func (m *model) loadMachines() {
 			var probe githubProbe
 			pErr := m.call("github.status", map[string]any{"machine": row.Alias}, &probe, 15*time.Second)
 			if pErr != nil {
-				probe = githubProbe{Reason: "failed", Message: errorText(pErr)}
+				probe = githubProbe{Reason: "failed", Message: kit.ErrorText(pErr)}
 			}
 			probes[row.Alias] = probe
 		}
@@ -475,7 +459,7 @@ func (m *model) loadInbox() {
 			m.updateInbox(func(v *inboxView) {
 				v.Loaded = true
 				if err != nil {
-					v.Err = errorText(err)
+					v.Err = kit.ErrorText(err)
 				} else {
 					v.Err = ""
 					v.Status = status
@@ -493,7 +477,7 @@ func (m *model) loadMCP() {
 			m.updateMCP(func(v *mcpView) {
 				v.Loaded = true
 				if err != nil {
-					v.Err = errorText(err)
+					v.Err = kit.ErrorText(err)
 				} else {
 					v.Err = ""
 					v.Status = status
@@ -793,7 +777,7 @@ func (m *model) probeMachine(alias string) {
 		var probe githubProbe
 		err := m.call("github.status", map[string]any{"machine": alias}, &probe, 15*time.Second)
 		if err != nil {
-			probe = githubProbe{Reason: "failed", Message: errorText(err)}
+			probe = githubProbe{Reason: "failed", Message: kit.ErrorText(err)}
 		}
 		m.ui(func() {
 			m.updateMachines(func(v *machinesView) {
@@ -814,7 +798,7 @@ func (m *model) githubLogin() {
 			m.updateGithub(func(v *ghView) {
 				v.Busy = false
 				if err != nil {
-					v.Error = errorText(err)
+					v.Error = kit.ErrorText(err)
 				}
 			})
 			m.loadGithub()
@@ -833,7 +817,7 @@ func (m *model) githubCancel() {
 			m.updateGithub(func(v *ghView) {
 				v.Busy = false
 				if err != nil {
-					v.Error = errorText(err)
+					v.Error = kit.ErrorText(err)
 				}
 			})
 			m.loadGithub()
@@ -852,7 +836,7 @@ func (m *model) githubLogout() {
 			m.updateGithub(func(v *ghView) {
 				v.Busy = false
 				if err != nil {
-					v.Error = errorText(err)
+					v.Error = kit.ErrorText(err)
 				}
 			})
 			m.loadGithub()
@@ -875,7 +859,7 @@ func (m *model) machineSync(alias string) {
 			m.updateMachines(func(v *machinesView) {
 				v.Busy = ""
 				if err != nil {
-					v.Error = errorText(err)
+					v.Error = kit.ErrorText(err)
 					return
 				}
 				v.Notice = fillT("connectors.githubMachineSynced", "machine", alias, "login", rove)
@@ -897,7 +881,7 @@ func (m *model) machineLogin(alias string) {
 			m.updateMachines(func(v *machinesView) {
 				v.Busy = ""
 				if err != nil {
-					v.Error = errorText(err)
+					v.Error = kit.ErrorText(err)
 				}
 			})
 			m.probeMachine(alias)
@@ -916,7 +900,7 @@ func (m *model) machineCancel(alias string) {
 			m.updateMachines(func(v *machinesView) {
 				v.Busy = ""
 				if err != nil {
-					v.Error = errorText(err)
+					v.Error = kit.ErrorText(err)
 				}
 			})
 			m.probeMachine(alias)
@@ -943,7 +927,7 @@ func (m *model) phoneShowPair() {
 				v.Busy = false
 				if err != nil {
 					v.Open = false
-					v.Error = fillT("connectors.phoneFailed", "error", errorText(err))
+					v.Error = fillT("connectors.phoneFailed", "error", kit.ErrorText(err))
 					return
 				}
 				v.Error = ""
@@ -981,7 +965,7 @@ func (m *model) phoneForget(device string) {
 				v.Busy = false
 				v.ConfirmDevice = ""
 				if err != nil {
-					v.Error = fillT("connectors.phoneForgetFailed", "error", errorText(err))
+					v.Error = fillT("connectors.phoneForgetFailed", "error", kit.ErrorText(err))
 				}
 			})
 			m.loadPhones()
@@ -1012,7 +996,7 @@ func (m *model) chatConnect(id string) {
 			m.updateChats(func(v *chatView) {
 				v.BusyID = ""
 				if err != nil {
-					v.Error = errorText(err)
+					v.Error = kit.ErrorText(err)
 					return
 				}
 				v.Error = ""
@@ -1035,7 +1019,7 @@ func (m *model) chatDisconnect(id string) {
 				v.BusyID = ""
 				v.DisconnectID = ""
 				if err != nil {
-					v.Error = errorText(err)
+					v.Error = kit.ErrorText(err)
 				}
 			})
 			m.loadChats()
@@ -1058,7 +1042,7 @@ func (m *model) chatUpdate(id string, args map[string]any) {
 			m.updateChats(func(v *chatView) {
 				v.BusyID = ""
 				if err != nil {
-					v.Error = errorText(err)
+					v.Error = kit.ErrorText(err)
 				}
 			})
 			m.loadChats()
@@ -1076,7 +1060,7 @@ func (m *model) chatMove(id, toTask, toName, chatName string, release bool) {
 				m.updateChats(func(v *chatView) {
 					v.BusyID = ""
 					if err != nil {
-						v.Error = fillT("connectors.chatHandoffFailed", "error", errorText(err))
+						v.Error = fillT("connectors.chatHandoffFailed", "error", kit.ErrorText(err))
 						return
 					}
 					v.Notice = fillT("connectors.chatReleased", "name", chatName)
@@ -1095,7 +1079,7 @@ func (m *model) chatMove(id, toTask, toName, chatName string, release bool) {
 			m.updateChats(func(v *chatView) {
 				v.BusyID = ""
 				if err != nil {
-					v.Error = fillT("connectors.chatHandoffFailed", "error", errorText(err))
+					v.Error = fillT("connectors.chatHandoffFailed", "error", kit.ErrorText(err))
 					return
 				}
 				v.Notice = fillT("connectors.chatMoved", "name", chatName, "to", toName)
@@ -1232,7 +1216,7 @@ func (m *model) e2bConnect() {
 			m.updateE2B(func(v *e2bView) {
 				v.Busy = false
 				if err != nil {
-					v.Error = errorText(err)
+					v.Error = kit.ErrorText(err)
 					return
 				}
 				v.Error = ""
@@ -1260,7 +1244,7 @@ func (m *model) e2bGithub(allow bool) {
 			m.updateE2B(func(v *e2bView) {
 				v.Busy = false
 				if err != nil {
-					v.Error = errorText(err)
+					v.Error = kit.ErrorText(err)
 					return
 				}
 				v.Error = ""
@@ -1283,7 +1267,7 @@ func (m *model) e2bDisconnect() {
 			m.updateE2B(func(v *e2bView) {
 				v.Busy = false
 				if err != nil {
-					v.Error = errorText(err)
+					v.Error = kit.ErrorText(err)
 					return
 				}
 				v.Error = ""
@@ -1306,7 +1290,7 @@ func (m *model) inboxRotate() {
 			m.updateInbox(func(v *inboxView) {
 				v.Busy = false
 				if err != nil {
-					v.Error = errorText(err)
+					v.Error = kit.ErrorText(err)
 					return
 				}
 				v.Notice = i18n.Peek("connectors.inboxRotated")
@@ -1472,7 +1456,7 @@ func (m *model) inboxIssue(id string) {
 			m.updateInbox(func(v *inboxView) {
 				v.Busy = false
 				if err != nil {
-					v.Error = errorText(err)
+					v.Error = kit.ErrorText(err)
 					return
 				}
 				v.Error = ""
@@ -1500,7 +1484,7 @@ func (m *model) inboxRevoke(id string) {
 			m.updateInbox(func(v *inboxView) {
 				v.Busy = false
 				if err != nil {
-					v.Error = errorText(err)
+					v.Error = kit.ErrorText(err)
 				}
 			})
 			m.loadInbox()
@@ -1546,7 +1530,7 @@ func (m *model) inboxHook(id, op, mode string) {
 			m.updateInbox(func(v *inboxView) {
 				v.Busy = false
 				if err != nil {
-					v.Error = errorText(err)
+					v.Error = kit.ErrorText(err)
 					return
 				}
 				v.Error = ""
@@ -1576,7 +1560,7 @@ func (m *model) mcpConfigure(patch map[string]any) {
 			m.updateMCP(func(v *mcpView) {
 				v.Busy = false
 				if err != nil {
-					v.Error = errorText(err)
+					v.Error = kit.ErrorText(err)
 					return
 				}
 				v.Error = ""
@@ -1602,7 +1586,7 @@ func (m *model) mcpFetchToken() {
 			m.updateMCP(func(v *mcpView) {
 				v.Busy = false
 				if err != nil {
-					v.Error = errorText(err)
+					v.Error = kit.ErrorText(err)
 					return
 				}
 				v.Error = ""
@@ -1628,7 +1612,7 @@ func (m *model) mcpRotateToken() {
 			m.updateMCP(func(v *mcpView) {
 				v.Busy = false
 				if err != nil {
-					v.Error = errorText(err)
+					v.Error = kit.ErrorText(err)
 					return
 				}
 				v.Error = ""
@@ -1727,7 +1711,7 @@ func (m *model) machineAddRequest(target string, trust []string) {
 		m.ui(func() {
 			m.MachineAddBusy.Set(false)
 			if err != nil {
-				m.MachineAddError.Set(fillT("connectors.machinesAddFailed", "reason", errorText(err)))
+				m.MachineAddError.Set(fillT("connectors.machinesAddFailed", "reason", kit.ErrorText(err)))
 				return
 			}
 			switch step.Step {
@@ -1797,7 +1781,7 @@ func (m *model) machineRenameSave() {
 		m.ui(func() {
 			m.MachineRenameBusy.Set(false)
 			if err != nil {
-				m.MachineRenameError.Set(fillT("connectors.machinesRenameFailed", "error", errorText(err)))
+				m.MachineRenameError.Set(fillT("connectors.machinesRenameFailed", "error", kit.ErrorText(err)))
 				return
 			}
 			m.MachineRenameOpen.Set(false)
@@ -1840,7 +1824,7 @@ func (m *model) machineRemoveSave() {
 		m.ui(func() {
 			m.MachineRemoveBusy.Set(false)
 			if err != nil {
-				m.MachineRemoveError.Set(fillT("connectors.machinesRemoveFailed", "error", errorText(err)))
+				m.MachineRemoveError.Set(fillT("connectors.machinesRemoveFailed", "error", kit.ErrorText(err)))
 				return
 			}
 			m.MachineRemoveOpen.Set(false)
@@ -1895,7 +1879,7 @@ func inboxChannelError(err error) string {
 			return i18n.Peek("connectors.inboxBotUnsupported")
 		}
 	}
-	return errorText(err)
+	return kit.ErrorText(err)
 }
 
 func (m *model) hasInboxFeature(feature string) bool {
@@ -2146,7 +2130,7 @@ func (m *model) mcpCopyConfig() {
 				m.updateMCP(func(v *mcpView) {
 					v.Busy = false
 					if err != nil {
-						v.Error = errorText(err)
+						v.Error = kit.ErrorText(err)
 						return
 					}
 					v.Token = reply.Token

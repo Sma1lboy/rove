@@ -6,6 +6,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"rove-native/internal/kit"
 	"strconv"
 	"strings"
 	"time"
@@ -148,7 +149,7 @@ func (st *feedbackState) file() {
 		st.m.app.Post(func() {
 			st.busy.Set(false)
 			if err != nil {
-				st.m.toast(errorText(err))
+				kit.Toast(st.m.ctx, "error", errorText(err))
 				return
 			}
 			st.reply.Set(&reply)

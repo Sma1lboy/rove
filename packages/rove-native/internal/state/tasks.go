@@ -14,8 +14,12 @@ type Status struct {
 }
 
 type TabStatus struct {
-	Kind string `json:"kind"`
-	Pane string `json:"pane"`
+	Kind        string  `json:"kind"`
+	Pane        string  `json:"pane"`
+	State       string  `json:"state"`
+	Reason      string  `json:"reason"`
+	Since       float64 `json:"since"`
+	AutoResumes bool    `json:"autoResumes"`
 }
 
 type Engine struct {
@@ -100,6 +104,7 @@ type Task struct {
 	WorkspaceOn      string               `json:"workspaceOn"`
 	BaseRef          string               `json:"baseRef"`
 	SharesWorkspace  string               `json:"sharesWorkspaceOf"`
+	Workspace        string               `json:"workspace"`
 	GroupID          string               `json:"groupId"`
 	GroupTitle       string               `json:"groupTitle"`
 	Kept             bool                 `json:"kept"`
@@ -133,7 +138,7 @@ func (t Task) Row() bridge.TaskRow {
 		eng = &bridge.Engine{ID: t.Engine.ID, Name: t.Engine.Name, Protocol: t.Engine.Protocol}
 	}
 	return bridge.TaskRow{
-		ID: t.ID, Title: t.Title, Label: t.Label, Branch: t.Branch, Repo: t.Repo, RepoID: t.RepoID,
+		ID: t.ID, Title: t.Title, Label: t.Label, Branch: t.Branch, Repo: t.Repo, RepoID: t.RepoID, Workspace: t.Workspace,
 		Kind: t.Kind, Status: t.Status, Group: t.Group, Rank: t.Rank, Order: t.Order,
 		Pinned: t.Pinned, InboxBot: t.InboxBot, Routine: t.Routine, Archived: t.Archived,
 		NoProject: t.NoProject, Activity: t.Activity, RowStatus: rs, Engine: eng,
@@ -161,6 +166,7 @@ type Attention struct {
 	State        string       `json:"state"`
 	Unread       bool         `json:"unread"`
 	At           float64      `json:"at"`
+	ResumeAt     float64      `json:"resumeAt"`
 	Label        string       `json:"label"`
 	DeliveryID   string       `json:"deliveryId"`
 	AutomationID string       `json:"automationId"`
@@ -208,12 +214,22 @@ type Channel struct {
 }
 
 type Tab struct {
-	ID          string `json:"id"`
-	Kind        string `json:"kind"`
-	Title       string `json:"title"`
-	EngineName  string `json:"engineName"`
-	Alive       *bool  `json:"alive"`
-	EngineAlive *bool  `json:"engineAlive"`
+	ID          string   `json:"id"`
+	Kind        string   `json:"kind"`
+	Title       string   `json:"title"`
+	EngineName  string   `json:"engineName"`
+	Alive       *bool    `json:"alive"`
+	EngineAlive *bool    `json:"engineAlive"`
+	ViewOf      string   `json:"viewOf"`
+	Rewinds     []Rewind `json:"rewinds"`
+}
+
+// Rewind is one time a tab's conversation went back, which can be undone.
+type Rewind struct {
+	ID     string `json:"id"`
+	At     int64  `json:"at"`
+	Text   string `json:"text"`
+	Undone bool   `json:"undone"`
 }
 
 type Payload struct {

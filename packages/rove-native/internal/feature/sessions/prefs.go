@@ -10,6 +10,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/bridge"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -137,7 +138,7 @@ func changeModes(app *state.App, ctx *ui.Context, sortSig *ui.Signal[SortMode], 
 				st.Group = prev.group
 			})
 			if ctx != nil {
-				ctx.AddToast(ui.Toast{ID: "sessions-pref-error", Type: "error", Title: errorText(err)})
+				kit.ToastError(ctx, err)
 			}
 		})
 	}()

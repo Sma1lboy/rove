@@ -1,6 +1,7 @@
 package settings
 
 import (
+	"strings"
 	"time"
 
 	s "github.com/egoist/mygo/style"
@@ -223,7 +224,7 @@ func voiceChoice(app *state.App, id string, label, hint func() string, options f
 		}
 	}
 	settingRow(app, id, label, hint, func() {
-		ui.Show(func() bool { return fitsJoined(options(), labelOf) }, func() {
+		ui.Show(func() bool { return voiceFitsJoined(options(), labelOf) }, func() {
 			segmentedChoice(app, id, options, labelOf, value, choose)
 		}, func() {
 			sel := ui.NewSignal("")
@@ -234,7 +235,7 @@ func voiceChoice(app *state.App, id string, label, hint func() string, options f
 	})
 }
 
-func fitsJoined(options []string, labelOf func(string) string) bool {
+func voiceFitsJoined(options []string, labelOf func(string) string) bool {
 	width := 0
 	for _, option := range options {
 		for _, r := range labelOf(option) {
@@ -245,4 +246,10 @@ func fitsJoined(options []string, labelOf func(string) string) bool {
 		}
 	}
 	return len(options) <= voiceSegmentChoice && width <= voiceSegmentChars
+}
+
+func segmentedChoice(app *state.App, id string, options func() []string, labelOf func(string) string, get func() string, pick func(string)) {
+	ui.DynamicOn(func() string { return strings.Join(options(), "\x00") }, func(string) {
+		segmented(app, "setting-choice:"+id, options(), labelOf, get, pick)
+	})
 }

@@ -152,15 +152,6 @@ func newModel(app *state.App) *Model {
 	return m
 }
 
-func newTestModel(app *state.App, request func(context.Context, string, any, any) error) *Model {
-	m := newModel(app)
-	m.request = request
-	m.post = func(fn func()) { fn() }
-	m.noFetch = true
-	m.inline = true
-	return m
-}
-
 func (m *Model) do(ctx context.Context, op string, args any, out any) error {
 	if m.request != nil {
 		return m.request(ctx, op, args, out)

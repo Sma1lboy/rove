@@ -78,6 +78,12 @@ func NewClient(cfg Config) *Client {
 	}
 }
 
+// Sibling is a second connection to the same bridge: what it attaches and
+// detaches leaves this one's terminal streams alone.
+func (c *Client) Sibling() *Client {
+	return NewClient(Config{URL: c.url, Token: c.token})
+}
+
 func (c *Client) RetryNow() {
 	c.mu.Lock()
 	retrying := c.status.State == StateRetrying && !c.closed
@@ -89,6 +95,17 @@ func (c *Client) RetryNow() {
 	case c.retry <- struct{}{}:
 	default:
 	}
+}
+
+func (c *Client) Reconnect() {
+	c.mu.Lock()
+	conn := c.conn
+	c.mu.Unlock()
+	if conn == nil {
+		c.RetryNow()
+		return
+	}
+	conn.Close()
 }
 
 func (c *Client) Start() {

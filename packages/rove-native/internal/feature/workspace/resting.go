@@ -1,6 +1,8 @@
 package workspace
 
 import (
+	"rove-native/internal/feature/terminal/tabdata"
+	"rove-native/internal/kit"
 	"strings"
 
 	s "github.com/egoist/mygo/style"
@@ -40,7 +42,7 @@ func selectedFace(app *state.App) paneFace {
 }
 
 func remoteNotice(app *state.App, r *feature.Registry, taskID string) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	line := func(key string) {
 		ui.Text(func() string {
 			host := ""
@@ -82,10 +84,10 @@ func (m *Model) engineTabOf(ts *taskState) string {
 
 func (m *Model) restingPane(app *state.App, r *feature.Registry, taskID string) {
 	ctx := ui.Current()
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	ts := m.taskState(taskID)
 	m.enterTask(ts)
-	ui.WatchFunc(func() []Tab { return ts.Tabs.Get() }, func(tabs, _ []Tab) { m.syncTabs(ts, tabs) }, tabsEqual)
+	ui.WatchFunc(func() []Tab { return ts.Tabs.Get() }, func(tabs, _ []Tab) { m.syncTabs(ts, tabs) }, tabdata.Equal)
 	busy := ui.NewSignal(false)
 	ui.Column().Style(
 		s.Width(s.Fill), s.Height(s.Fill), s.Grow(1), s.MinHeight(0), s.PaddingTop(8),

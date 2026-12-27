@@ -13,6 +13,7 @@ import (
 	"github.com/skip2/go-qrcode"
 
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -248,7 +249,7 @@ func shortWhen(raw string) string {
 }
 
 func phoneRow(app *state.App, m *model, v phoneView, phone pairedPhone) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	seen := i18n.T("connectors.phoneConnected")
 	if !phone.Connected {
 		seen = fill("connectors.phoneLastSeen", "time", shortWhen(phone.LastSeenAt))
@@ -297,7 +298,7 @@ func phoneRow(app *state.App, m *model, v phoneView, phone pairedPhone) {
 
 func phoneCard(app *state.App, m *model, flash bool, example func()) ui.Element {
 	v := m.Phones.Peek()
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	return card(app, flash, func() {
 		cardHead(app, "device-mobile", i18n.T("connectors.phone"), i18n.T("connectors.phoneNote"))
 		if !v.Open && len(v.Phones) == 0 {
@@ -306,7 +307,7 @@ func phoneCard(app *state.App, m *model, flash bool, example func()) ui.Element 
 		if v.Err != "" {
 			ui.Column().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
 				errorLine(app, v.Err)
-				secondaryButton(app, "phone-retry", func() string { return i18n.T("connectors.retry") }, nil, m.loadPhones)
+				kit.Button(app, kit.ButtonProps{Key: "phone-retry", Label: func() string { return i18n.T("connectors.retry") }, OnClick: m.loadPhones})
 			})
 		}
 		if !v.Loaded && v.Err == "" {
@@ -315,9 +316,9 @@ func phoneCard(app *state.App, m *model, flash bool, example func()) ui.Element 
 		ui.Row().Style(s.Wrap(true), s.Gap(8), s.Align(s.Center)).Children(func() {
 			disabled := func() bool { return v.Busy }
 			if v.Open {
-				secondaryButton(app, "phone-hide", func() string { return i18n.T("connectors.phoneHide") }, disabled, m.phoneHidePair)
+				kit.Button(app, kit.ButtonProps{Key: "phone-hide", Label: func() string { return i18n.T("connectors.phoneHide") }, Disabled: disabled, OnClick: m.phoneHidePair})
 			} else {
-				primaryButton(app, "phone-show", func() string { return i18n.T("connectors.phoneShow") }, disabled, m.phoneShowPair)
+				kit.Button(app, kit.ButtonProps{Key: "phone-show", Label: func() string { return i18n.T("connectors.phoneShow") }, Tone: kit.Primary, Disabled: disabled, OnClick: m.phoneShowPair})
 			}
 			noteText(app, i18n.T("connectors.phoneApprove"))
 		})
@@ -358,14 +359,10 @@ func phoneCard(app *state.App, m *model, flash bool, example func()) ui.Element 
 										s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 									)
 								})
-								secondaryButton(app, "phone-copy-code",
-									func() string { return i18n.T("connectors.phoneCopyCode") }, nil,
-									func() { m.copyText(code) })
+								kit.Button(app, kit.ButtonProps{Key: "phone-copy-code", Label: func() string { return i18n.T("connectors.phoneCopyCode") }, OnClick: func() { m.copyText(code) }})
 							})
 						}
-						secondaryButton(app, "phone-copy-link",
-							func() string { return i18n.T("connectors.phoneCopy") }, nil,
-							func() { m.copyText(pairing.Link) })
+						kit.Button(app, kit.ButtonProps{Key: "phone-copy-link", Label: func() string { return i18n.T("connectors.phoneCopy") }, OnClick: func() { m.copyText(pairing.Link) }})
 						noteText(app, i18n.T("connectors.phoneSecret"))
 						noteText(app, fill("connectors.phoneDevice", "device", pairing.Device))
 					})

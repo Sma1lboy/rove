@@ -2,6 +2,7 @@ package settings
 
 import (
 	"context"
+	"rove-native/internal/kit"
 	"strconv"
 	"time"
 	"unicode/utf16"
@@ -93,7 +94,7 @@ func (st *signInState) set(mode, password string) {
 			st.auth.reload()
 			if err != nil {
 				st.err.Set(errorText(err))
-				st.m.toast(errorText(err))
+				kit.Toast(st.m.ctx, "error", errorText(err))
 				return
 			}
 			st.asking.Set(false)

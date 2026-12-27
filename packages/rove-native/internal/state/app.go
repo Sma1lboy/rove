@@ -19,6 +19,7 @@ import (
 
 	"rove-native/internal/bridge"
 	"rove-native/internal/i18n"
+	"rove-native/internal/modshared"
 	"rove-native/internal/theme"
 )
 
@@ -78,6 +79,11 @@ type NewSessionSeed struct {
 	Machine    string `json:"machine,omitempty"`
 	Engine     string `json:"engine,omitempty"`
 	Ungrouped  bool   `json:"ungrouped,omitempty"`
+	Count      int    `json:"count,omitempty"`
+}
+
+func (s NewSessionSeed) Empty() bool {
+	return s.Repo == "" && s.BaseBranch == "" && s.Prompt == "" && s.Machine == "" && s.Engine == "" && s.Worktree == nil && !s.Ungrouped && s.Count == 0
 }
 
 type bootState struct {
@@ -155,6 +161,7 @@ type App struct {
 	Prompt         *ui.Signal[*PromptPush]
 	ConnectorFocus *ui.Signal[string]
 	ModFocus       *ui.Signal[string]
+	ModPanes       *ui.Signal[[]mods.Pane]
 	RightPanel     *ui.Signal[string]
 	SidebarOpen    *ui.Signal[bool]
 	PaletteOpen    *ui.Signal[bool]
@@ -241,6 +248,7 @@ func New(cfg bridge.Config, localeOverride string, initialPage ...string) *App {
 		Prompt:         ui.NewSignal[*PromptPush](nil),
 		ConnectorFocus: ui.NewSignal(""),
 		ModFocus:       ui.NewSignal(""),
+		ModPanes:       ui.NewSignalFunc([]mods.Pane(nil), nil),
 		RightPanel:     ui.NewSignal(""),
 		SidebarOpen:    ui.NewSignal(true),
 		PaletteOpen:    ui.NewSignal(false),
@@ -328,6 +336,10 @@ func New(cfg bridge.Config, localeOverride string, initialPage ...string) *App {
 				log.Printf("[rove-native] prefs.get: %v", err)
 			}
 		}()
+	})
+	a.Client.On("mods", func(raw json.RawMessage) {
+		panes := mods.ParsePanes(raw)
+		a.Post(func() { a.ModPanes.Set(panes) })
 	})
 	return a
 }

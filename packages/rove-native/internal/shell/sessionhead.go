@@ -1,23 +1,18 @@
 package shell
 
 import (
-	"context"
-	"fmt"
-	"log"
 	"math"
 	"sort"
-	"time"
 
-	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/bridge"
-	"rove-native/internal/desktop"
 	"rove-native/internal/feature"
 	wksp "rove-native/internal/feature/workspace"
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
+	"rove-native/internal/landflow"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -359,31 +354,7 @@ func landBottomButton(app *state.App, sz theme.TypeScale, task state.Task) ui.El
 }
 
 func landTask(app *state.App, task state.Task) {
-	go func() {
-		confirm, err := mygo.Dialog.Message(mygo.MessageOptions{
-			Parent:        mygo.CurrentWindow(),
-			Type:          mygo.MessageQuestion,
-			Title:         desktop.AppName,
-			Message:       fmt.Sprintf(i18n.T("shell.landConfirm"), task.Name()),
-			Buttons:       []string{i18n.T("shell.cancel"), i18n.T("shell.land")},
-			DefaultButton: 1,
-			CancelButton:  0,
-		})
-		if err != nil || confirm.Button != 1 {
-			return
-		}
-		ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
-		defer cancel()
-		var reply struct {
-			Published bool `json:"published"`
-		}
-		if err := app.Client.Request(ctx, "task.land", map[string]any{"taskId": task.ID}, &reply); err != nil {
-			log.Printf("[rove-native] task.land %s: %v", task.ID, desktop.Redact(err.Error()))
-			mygo.Dialog.Error(i18n.T("shell.landFailed"), desktop.Redact(err.Error()))
-			return
-		}
-		log.Printf("[rove-native] landed %s", task.ID)
-	}()
+	landflow.Open(app, landflow.Target{TaskID: task.ID, Branch: task.Branch})
 }
 
 func sessionHeader(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar], panels []feature.Panel) {
@@ -461,7 +432,7 @@ func sessionHeader(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.Titl
 			if _, ok := reg.Page("workspace"); ok {
 				wksp.HeaderActions(app, reg)
 			}
-			panelButtonsFor(app, panels, bot)
+			panelButtonsFor(app, reg, panels, bot)
 		})
 	})
 }
@@ -471,5 +442,5 @@ func SessionHeaderRow(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.T
 }
 
 func PanelButtons(app *state.App, reg *feature.Registry, bot bool) {
-	panelButtonsFor(app, reg.Panels(), bot)
+	panelButtonsFor(app, reg, reg.Panels(), bot)
 }

@@ -8,16 +8,13 @@ import (
 
 	"rove-native/internal/feature"
 	"rove-native/internal/icons"
-	"rove-native/internal/listparts"
+	"rove-native/internal/kit"
+	"rove-native/internal/mods"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 
 	s "github.com/egoist/mygo/style"
 )
-
-func typeScale(app *state.App) theme.TypeScale {
-	return theme.Type(func() float64 { return app.Prefs.Get().UIFontSize })
-}
 
 func View(app *state.App, reg *feature.Registry) {
 	m := modelFor(app)
@@ -30,8 +27,7 @@ func View(app *state.App, reg *feature.Registry) {
 	}
 	ui.Dynamic(func() {
 		_ = app.Palette.Get()
-		_ = m.ModsKnown.Get()
-		_ = m.ModsOn.Get()
+		_ = mods.Installed(app, "kanban")
 		_ = m.Boards.Get()
 		_ = m.BoardsLoaded.Get()
 		_ = m.Stale.Get()
@@ -77,12 +73,12 @@ func header(app *state.App, m *Model) {
 		s.BorderWidth(0, 0, 1, 0), s.BorderColor(func() s.Color { return app.Palette.Get().LineFaint }),
 	).Children(func() {
 		ui.Text(func() string { return i18nT("kanban.title") }).Style(
-			s.FontSize(typeScale(app).Display), s.FontWeight(s.Bold), s.SingleLine(true),
+			s.FontSize(kit.Type(app).Display), s.FontWeight(s.Bold), s.SingleLine(true),
 			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 		)
 		if board != nil && len(board.Issues) == 0 && board.ReadError == "" {
 			ui.Text(func() string { return i18nT("kanban.empty") }).Style(
-				s.FontSize(typeScale(app).Meta), s.SingleLine(true),
+				s.FontSize(kit.Type(app).Meta), s.SingleLine(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 			)
 		}
@@ -90,9 +86,9 @@ func header(app *state.App, m *Model) {
 		if board != nil {
 			repoPicker(app, m)
 		}
-		primaryButton(app, "kanban-new", func() string { return i18nT("kanban.newCard") }, func() bool {
+		kit.Button(app, kit.ButtonProps{Key: "kanban-new", Label: func() string { return i18nT("kanban.newCard") }, Tone: kit.Primary, Disabled: func() bool {
 			return board == nil
-		}, m.OpenCreate)
+		}, OnClick: m.OpenCreate})
 	})
 }
 
@@ -122,19 +118,21 @@ func repoPicker(app *state.App, m *Model) {
 		}
 		return ""
 	}).Children(func() {
-		ui.Text(func() string {
-			if board != nil {
-				return baseName(board.RepoRoot)
-			}
-			return ""
-		}).Style(s.FontSize(typeScale(app).Meta), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Ink }))
-		icons.Icon("chevron-down").Style(s.Width(12), s.Height(12), s.TextColor(func() s.Color { return app.Palette.Get().Muted }))
+		ui.Row().Style(s.Gap(5), s.Align(s.Center)).Children(func() {
+			ui.Text(func() string {
+				if board != nil {
+					return baseName(board.RepoRoot)
+				}
+				return ""
+			}).Style(s.FontSize(kit.Type(app).Meta), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Ink }))
+			icons.Icon("chevron-down").Style(s.Width(12), s.Height(12), s.NoShrink(true), s.TextColor(func() s.Color { return app.Palette.Get().Muted }))
+		})
 	})
 }
 
 func body(app *state.App, m *Model) {
-	if m.ModsKnown.Get() && !m.ModsOn.Get() {
-		emptyNote(app, fill("kanban.pageOff", "name", i18nP("kanban.title")))
+	if !mods.Installed(app, "kanban") {
+		kit.Empty(app, kit.EmptyProps{Message: fill("kanban.pageOff", "name", i18nP("kanban.title"))})
 		return
 	}
 	if !m.BoardsLoaded.Get() {
@@ -143,15 +141,15 @@ func body(app *state.App, m *Model) {
 	}
 	board, _ := m.ActiveBoard()
 	if board == nil {
-		emptyNote(app, i18nP("kanban.noRepos"))
+		kit.Empty(app, kit.EmptyProps{Message: i18nP("kanban.noRepos")})
 		return
 	}
 	if board.ReadError != "" {
 		ui.Row().Style(s.Width(s.Fill), s.Padding(18, 24), s.Gap(10), s.Align(s.Center)).Children(func() {
 			ui.Text(func() string { return fill("kanban.readFailed", "error", board.ReadError) }).Style(
-				s.FontSize(typeScale(app).Body), s.Grow(1), s.Wrap(true), s.TextColor(func() s.Color { return app.Palette.Get().Error }),
+				s.FontSize(kit.Type(app).Body), s.Grow(1), s.Wrap(true), s.TextColor(func() s.Color { return app.Palette.Get().Error }),
 			)
-			linkButton(app, "kanban-retry", func() string { return i18nT("issues.reload") }, m.loadBoards, app.Palette.Get().Accent)
+			kit.Link(app, "kanban-retry", func() string { return i18nT("issues.reload") }, m.loadBoards)
 		})
 		return
 	}
@@ -160,7 +158,7 @@ func body(app *state.App, m *Model) {
 	cols := ColumnsFor(*board, group, exists)
 	if m.Stale.Get() {
 		ui.Text(func() string { return i18nT("usage.stale") }).Style(
-			s.FontSize(typeScale(app).Meta), s.Padding(6, 24), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+			s.FontSize(kit.Type(app).Meta), s.Padding(6, 24), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 		)
 	}
 	ui.Row().Style(
@@ -199,16 +197,16 @@ func columnView(app *state.App, m *Model, board *Board, col Column, group map[st
 		ui.Row().Style(s.Width(s.Fill), s.Gap(6), s.Align(s.Center)).Children(func() {
 			ui.Box().Style(s.Width(8), s.Height(8), s.Radius(4), s.Background(laneColor(app, col.Key)))
 			ui.Text(func() string { return i18nT("kanban.column." + col.Key) }).Style(
-				s.FontSize(typeScale(app).Meta), s.FontWeight(s.Semibold), s.SingleLine(true),
+				s.FontSize(kit.Type(app).Meta), s.FontWeight(s.Semibold), s.SingleLine(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 			)
 			ui.Text(strconv.Itoa(len(col.Issues)+col.Hidden)).Style(
-				s.FontSize(typeScale(app).Meta), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+				s.FontSize(kit.Type(app).Meta), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 			)
 			if col.Attention > 0 {
 				ui.Text(func() string {
 					return fill("kanban.attention", "count", strconv.Itoa(col.Attention))
-				}).Style(s.FontSize(typeScale(app).Meta), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Warning }))
+				}).Style(s.FontSize(kit.Type(app).Meta), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Warning }))
 			}
 		})
 		ui.Column().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
@@ -217,12 +215,12 @@ func columnView(app *state.App, m *Model, board *Board, col Column, group map[st
 			}
 			if len(col.Issues) == 0 && col.Hidden == 0 {
 				ui.Text(func() string { return i18nT("kanban.columnEmpty") }).Style(
-					s.FontSize(typeScale(app).Meta), s.Padding(6, 4), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+					s.FontSize(kit.Type(app).Meta), s.Padding(6, 4), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 				)
 			}
 			if col.Hidden > 0 {
 				ui.Text(func() string { return fill("kanban.more", "count", strconv.Itoa(col.Hidden)) }).Style(
-					s.FontSize(typeScale(app).Meta), s.Padding(4, 4), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+					s.FontSize(kit.Type(app).Meta), s.Padding(4, 4), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 				)
 			}
 		})
@@ -323,7 +321,7 @@ func cardView(app *state.App, m *Model, board *Board, column string, issue Issue
 	}).Key("kanban-card:" + strconv.Itoa(issue.ID)).Role(ui.RoleButton).Label(func() string { return issue.Title }).Children(func() {
 		ui.Row().Style(s.Width(s.Fill), s.Gap(6), s.Align(s.Start)).Children(func() {
 			ui.Text(func() string { return item.Title }).Style(
-				s.FontSize(typeScale(app).Body), s.FontWeight(s.Medium), s.Grow(1), s.Wrap(true),
+				s.FontSize(kit.Type(app).Body), s.FontWeight(s.Medium), s.Grow(1), s.Wrap(true),
 				s.TextColor(func() s.Color {
 					p := app.Palette.Get()
 					if column == "done" {
@@ -333,24 +331,24 @@ func cardView(app *state.App, m *Model, board *Board, column string, issue Issue
 				}),
 			)
 			ui.Text("#"+strconv.Itoa(item.ID)).Style(
-				s.FontSize(typeScale(app).Meta), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+				s.FontSize(kit.Type(app).Meta), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 			)
 		})
 		if body := strings.TrimSpace(item.Body); body != "" {
 			txt := ui.Text(func() string { return body }).Style(
-				s.FontSize(typeScale(app).Meta), s.LineHeight(1.4), s.Wrap(true), s.MaxLines(3),
+				s.FontSize(kit.Type(app).Meta), s.LineHeight(1.4), s.Wrap(true), s.MaxLines(3),
 				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 			)
 			_ = txt
 		}
 		ui.Row().Style(s.Width(s.Fill), s.Gap(6), s.Align(s.Center)).Children(func() {
 			ui.Text(func() string { return item.Created }).Style(
-				s.FontSize(typeScale(app).Meta), s.SingleLine(true), s.Grow(1),
+				s.FontSize(kit.Type(app).Meta), s.SingleLine(true), s.Grow(1),
 				s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 			)
 			if badge != nil {
 				ui.Text(func() string { return badge.Label }).Style(
-					s.FontSize(typeScale(app).Meta), s.SingleLine(true),
+					s.FontSize(kit.Type(app).Meta), s.SingleLine(true),
 					s.TextColor(func() s.Color { return badge.Tone }),
 				)
 			}
@@ -361,11 +359,13 @@ func cardView(app *state.App, m *Model, board *Board, column string, issue Issue
 
 func drawerDialog(app *state.App, m *Model) {
 	ui.Dialog(m.DrawerOpen, func(panel ui.Element) {
+		panel = panel.OnFileDrop(func(files []string) { m.AttachPaths(files) })
 		ui.Dynamic(func() {
 			_ = m.DrawerCreate.Get()
 			_ = m.DrawerIssue.Get()
 			_ = m.DrawerErr.Get()
 			_ = m.DrawerBusy.Get()
+			_ = m.Uploading.Get()
 			_ = m.FormTitle.Get()
 			_ = m.FormBody.Get()
 			_ = m.FormStatus.Get()
@@ -402,12 +402,12 @@ func drawerDialog(app *state.App, m *Model) {
 					}
 					return ""
 				}).Style(
-					s.FontSize(typeScale(app).Display), s.FontWeight(s.Semibold), s.Grow(1), s.SingleLine(true),
+					s.FontSize(kit.Type(app).Display), s.FontWeight(s.Semibold), s.Grow(1), s.SingleLine(true),
 					s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 				)
-				iconButton(app, "kanban-form-close", "close", func() string { return i18nT("issues.close") }, func() bool {
+				kit.IconButton(app, kit.IconButtonProps{Key: "kanban-form-close", Icon: "close", Label: func() string { return i18nT("issues.close") }, Disabled: func() bool {
 					return m.DrawerBusy.Get()
-				}, m.CloseDrawerRequest)
+				}, OnClick: m.CloseDrawerRequest})
 			})
 			ui.ScrollView().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
 				ui.Column().Style(s.Width(s.Fill), s.Gap(10), s.Padding(0, 6, 0, 0)).Children(func() {
@@ -415,15 +415,15 @@ func drawerDialog(app *state.App, m *Model) {
 						if ptr := m.DrawerIssue.Get(); ptr != nil {
 							ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center), s.Wrap(true)).Children(func() {
 								ui.Text(func() string { return strings.ToUpper(i18nT("kanban.status." + m.FormStatus.Get())) }).Style(
-									s.FontSize(typeScale(app).Meta), s.FontWeight(s.Semibold), s.SingleLine(true),
+									s.FontSize(kit.Type(app).Meta), s.FontWeight(s.Semibold), s.SingleLine(true),
 									s.TextColor(func() s.Color { return statusTone(app, m.FormStatus.Get()) }),
 								)
 								ui.Text(func() string { return fill("kanban.detail.created", "date", ptr.Created) }).Style(
-									s.FontSize(typeScale(app).Meta), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+									s.FontSize(kit.Type(app).Meta), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 								)
 								if ptr.TaskID != "" {
 									ui.Text(func() string { return i18nT("kanban.detail.linked") }).Style(
-										s.FontSize(typeScale(app).Meta), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Accent }),
+										s.FontSize(kit.Type(app).Meta), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Accent }),
 									)
 								}
 							})
@@ -435,18 +435,25 @@ func drawerDialog(app *state.App, m *Model) {
 					ui.Row().Style(s.Width(s.Fill), s.Gap(6), s.Align(s.Center)).Children(func() {
 						fieldLabel(app, i18nP("kanban.detail.description"))
 						ui.Text(func() string { return i18nP("kanban.detail.attachHint") }).Style(
-							s.FontSize(typeScale(app).Meta), s.SingleLine(true), s.Grow(1), s.Align(s.End),
+							s.FontSize(kit.Type(app).Meta), s.SingleLine(true), s.Grow(1), s.Align(s.End),
 							s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 						)
+						if m.Uploading.Get() > 0 {
+							ui.Text("…").Style(
+								s.FontSize(kit.Type(app).Meta), s.SingleLine(true),
+								s.TextColor(func() s.Color { return app.Palette.Get().Accent }),
+							)
+						}
 					})
 					area := ui.TextArea(m.FormBody)
 					area.Lines(6, 14).OnChange(m.ClearComposerErr)
+					area.OnPaste(m.PasteIntoBody)
 					area.Style(
 						s.Width(s.Fill), s.MinHeight(150), s.MaxHeight(300), s.Padding(10, 12), s.Radius(8),
 						s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
 						s.Focused(s.BorderColor(s.Palette.Focus)),
 						s.Background(func() s.Color { return app.Palette.Get().Inset }),
-						s.FontSize(typeScale(app).Body), s.LineHeight(1.45),
+						s.FontSize(kit.Type(app).Body), s.LineHeight(1.45),
 						s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 						s.PlaceholderColor(func() s.Color { return app.Palette.Get().Muted }),
 					).Key("kanban-form-body").Label(func() string { return i18nT("kanban.detail.description") })
@@ -513,41 +520,41 @@ func drawerDialog(app *state.App, m *Model) {
 							legend = "kanban.detail.startLegend"
 						}
 						ui.Text(func() string { return i18nP(legend) }).Style(
-							s.FontSize(typeScale(app).Meta), s.Wrap(true), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+							s.FontSize(kit.Type(app).Meta), s.Wrap(true), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 						)
 					} else if linked != "" {
 						fieldLabel(app, i18nP("kanban.detail.sessionLabel"))
 						ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center), s.Wrap(true)).Children(func() {
-							primaryButton(app, "kanban-form-open", func() string { return i18nT("kanban.detail.openAction") }, func() bool {
+							kit.Button(app, kit.ButtonProps{Key: "kanban-form-open", Label: func() string { return i18nT("kanban.detail.openAction") }, Tone: kit.Primary, Disabled: func() bool {
 								return m.DrawerBusy.Get()
-							}, m.CommitDrawer)
-							linkButton(app, "kanban-form-unlink", func() string { return i18nT("kanban.detail.unlinkAction") }, m.UnlinkDrawer, app.Palette.Get().Accent)
+							}, OnClick: m.CommitDrawer})
+							kit.Link(app, "kanban-form-unlink", func() string { return i18nT("kanban.detail.unlinkAction") }, m.UnlinkDrawer)
 						})
 						eventsFeed(app, m, linked)
 						ui.Text(func() string { return i18nP("kanban.detail.openLegend") }).Style(
-							s.FontSize(typeScale(app).Meta), s.Wrap(true), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+							s.FontSize(kit.Type(app).Meta), s.Wrap(true), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 						)
 					} else {
 						ui.Text(func() string { return i18nP("kanban.detail.doneNote") }).Style(
-							s.FontSize(typeScale(app).Meta), s.Wrap(true), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+							s.FontSize(kit.Type(app).Meta), s.Wrap(true), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 						)
 					}
 					if errText := m.DrawerErr.Get(); errText != "" {
 						ui.Text(func() string { return errText }).Style(
-							s.FontSize(typeScale(app).Meta), s.Wrap(true), s.TextColor(func() s.Color { return app.Palette.Get().Error }),
+							s.FontSize(kit.Type(app).Meta), s.Wrap(true), s.TextColor(func() s.Color { return app.Palette.Get().Error }),
 						)
 					}
 					ui.Row().Style(s.Width(s.Fill), s.Gap(10), s.Align(s.Center), s.Padding(6, 0, 0, 0)).Children(func() {
 						ui.Box().Style(s.Grow(1))
 						if create {
-							linkButton(app, "kanban-form-save-only", func() string { return i18nT("kanban.storySave") }, m.SaveOnly, app.Palette.Get().Accent)
-							primaryButton(app, "kanban-form-commit", func() string { return i18nT("kanban.storySaveStart") }, func() bool {
+							kit.Link(app, "kanban-form-save-only", func() string { return i18nT("kanban.storySave") }, m.SaveOnly)
+							kit.Button(app, kit.ButtonProps{Key: "kanban-form-commit", Label: func() string { return i18nT("kanban.storySaveStart") }, Tone: kit.Primary, Disabled: func() bool {
 								return m.DrawerBusy.Get()
-							}, m.CommitDrawer)
+							}, OnClick: m.CommitDrawer})
 						} else if linked == "" && status != "done" {
-							primaryButton(app, "kanban-form-commit", func() string { return i18nT("kanban.storyStart") }, func() bool {
+							kit.Button(app, kit.ButtonProps{Key: "kanban-form-commit", Label: func() string { return i18nT("kanban.storyStart") }, Tone: kit.Primary, Disabled: func() bool {
 								return m.DrawerBusy.Get()
-							}, m.CommitDrawer)
+							}, OnClick: m.CommitDrawer})
 						}
 					})
 				})
@@ -577,20 +584,20 @@ func eventsFeed(app *state.App, m *Model, taskID string) {
 	fieldLabel(app, i18nP("kanban.detail.eventsLabel"))
 	if m.EventsFor.Get() != taskID || !m.EventsLoaded.Get() {
 		ui.Text(func() string { return i18nT("kanban.detail.eventsLoading") }).Style(
-			s.FontSize(typeScale(app).Meta), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+			s.FontSize(kit.Type(app).Meta), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 		)
 		return
 	}
 	if m.EventsErr.Get() != "" {
 		ui.Text(func() string { return i18nT("kanban.detail.eventsNone") }).Style(
-			s.FontSize(typeScale(app).Meta), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+			s.FontSize(kit.Type(app).Meta), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 		)
 		return
 	}
 	events := m.Events.Get()
 	if len(events) == 0 {
 		ui.Text(func() string { return i18nT("kanban.detail.eventsNone") }).Style(
-			s.FontSize(typeScale(app).Meta), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+			s.FontSize(kit.Type(app).Meta), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 		)
 		return
 	}
@@ -598,17 +605,17 @@ func eventsFeed(app *state.App, m *Model, taskID string) {
 		for _, ev := range events {
 			e := ev
 			ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center)).Children(func() {
-				ui.Text(listparts.RelativeAge(e.At, float64(nowMillis()))).Style(
-					s.FontSize(typeScale(app).Meta), s.Font(theme.MonoFont), s.Width(38), s.SingleLine(true),
+				ui.Text(relativeAge(e.At, float64(nowMillis()))).Style(
+					s.FontSize(kit.Type(app).Meta), s.Font(theme.MonoFont), s.Width(38), s.SingleLine(true),
 					s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 				)
 				ui.Text(e.Kind).Style(
-					s.FontSize(typeScale(app).Meta), s.Font(theme.MonoFont), s.SingleLine(true),
+					s.FontSize(kit.Type(app).Meta), s.Font(theme.MonoFont), s.SingleLine(true),
 					s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 				)
 				if e.Tail != "" {
 					ui.Text(e.Tail).Style(
-						s.FontSize(typeScale(app).Meta), s.SingleLine(true), s.Grow(1),
+						s.FontSize(kit.Type(app).Meta), s.SingleLine(true), s.Grow(1),
 						s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 					)
 				}
@@ -748,7 +755,7 @@ func statusTone(app *state.App, status string) s.Color {
 
 func fieldLabel(app *state.App, text string) {
 	ui.Text(func() string { return text }).Style(
-		s.FontSize(typeScale(app).Meta), s.FontWeight(s.Semibold), s.SingleLine(true),
+		s.FontSize(kit.Type(app).Meta), s.FontWeight(s.Semibold), s.SingleLine(true),
 		s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 	)
 }
@@ -759,73 +766,9 @@ func inputStyle(app *state.App) s.Attr {
 		s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
 		s.Focused(s.BorderColor(s.Palette.Focus)),
 		s.Background(func() s.Color { return app.Palette.Get().Inset }),
-		s.FontSize(typeScale(app).Body), s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+		s.FontSize(kit.Type(app).Body), s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 		s.PlaceholderColor(func() s.Color { return app.Palette.Get().Muted }),
 	)
-}
-
-func primaryButton(app *state.App, key string, label func() string, disabled func() bool, onClick func()) ui.Element {
-	hovered := ui.NewSignal(false)
-	return ui.Box().Style(
-		s.Padding(7, 14), s.Radius(8), s.Cursor(s.CursorPointer),
-		s.Background(func() s.Color {
-			p := app.Palette.Get()
-			if disabled != nil && disabled() {
-				return p.Accent.Alpha(0.45)
-			}
-			if hovered.Get() {
-				return p.AccentHover
-			}
-			return p.Accent
-		}), s.Disabled(s.Opacity(0.6)),
-	).OnHover(hovered.Set).OnClick(func() {
-		if disabled == nil || !disabled() {
-			if onClick != nil {
-				onClick()
-			}
-		}
-	}).Key(key).Role(ui.RoleButton).Label(label).Children(func() {
-		ui.Text(label).Style(s.FontSize(typeScale(app).Body), s.FontWeight(s.Medium), s.SingleLine(true),
-			s.TextColor(func() s.Color { return app.Palette.Get().Paper }))
-	})
-}
-
-func linkButton(app *state.App, key string, label func() string, onClick func(), color s.Color) ui.Element {
-	hovered := ui.NewSignal(false)
-	return ui.Box().Style(
-		s.Padding(4, 6), s.Radius(6), s.Cursor(s.CursorPointer),
-		s.Background(func() s.Color {
-			if hovered.Get() {
-				return app.Palette.Get().Hover
-			}
-			return s.Transparent
-		}),
-	).OnHover(hovered.Set).OnClick(onClick).Key(key).Role(ui.RoleButton).Label(label).Children(func() {
-		ui.Text(label).Style(s.FontSize(typeScale(app).Meta), s.SingleLine(true), s.TextColor(func() s.Color { return color }))
-	})
-}
-
-func iconButton(app *state.App, key, icon string, label func() string, disabled func() bool, onClick func()) ui.Element {
-	hovered := ui.NewSignal(false)
-	return ui.Box().Style(
-		s.Width(28), s.Height(28), s.Radius(8), s.Align(s.Center), s.Justify(s.Center),
-		s.Cursor(s.CursorPointer),
-		s.Background(func() s.Color {
-			if hovered.Get() {
-				return app.Palette.Get().Hover
-			}
-			return s.Transparent
-		}),
-		s.Disabled(s.Opacity(0.4)),
-	).OnHover(hovered.Set).OnClick(func() {
-		if disabled == nil || !disabled() {
-			if onClick != nil {
-				onClick()
-			}
-		}
-	}).Key(key).Role(ui.RoleButton).Label(label).Children(func() {
-		icons.Icon(icon).Style(s.Width(15), s.Height(15), s.TextColor(func() s.Color { return app.Palette.Get().Muted }))
-	})
 }
 
 func chip(app *state.App, key string, label func() string, active bool, disabled func() bool, onClick func()) ui.Element {
@@ -857,7 +800,7 @@ func chip(app *state.App, key string, label func() string, active bool, disabled
 			}
 		}
 	}).Key(key).Role(ui.RoleButton).Label(label).Children(func() {
-		ui.Text(label).Style(s.FontSize(typeScale(app).Meta), s.SingleLine(true), s.TextColor(func() s.Color {
+		ui.Text(label).Style(s.FontSize(kit.Type(app).Meta), s.SingleLine(true), s.TextColor(func() s.Color {
 			p := app.Palette.Get()
 			if active {
 				return p.Accent
@@ -912,22 +855,13 @@ func choiceRow(app *state.App, key string, label func() string, active bool, dis
 				return s.Transparent
 			}),
 		)
-		ui.Text(label).Style(s.FontSize(typeScale(app).Meta), s.Grow(1), s.Wrap(true), s.TextColor(func() s.Color {
+		ui.Text(label).Style(s.FontSize(kit.Type(app).Meta), s.Grow(1), s.Wrap(true), s.TextColor(func() s.Color {
 			p := app.Palette.Get()
 			if active {
 				return p.Ink
 			}
 			return p.Muted
 		}))
-	})
-}
-
-func emptyNote(app *state.App, text string) {
-	ui.Column().Style(s.Width(s.Fill), s.Grow(1), s.Align(s.Center), s.Justify(s.Center), s.Padding(32)).Children(func() {
-		ui.Text(func() string { return text }).Style(
-			s.FontSize(typeScale(app).Body), s.Wrap(true), s.Align(s.Center),
-			s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
-		)
 	})
 }
 

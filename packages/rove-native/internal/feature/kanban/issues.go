@@ -2,6 +2,7 @@ package kanban
 
 import (
 	"context"
+	"math"
 	"sort"
 	"strconv"
 	"strings"
@@ -13,7 +14,8 @@ import (
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
-	"rove-native/internal/listparts"
+	"rove-native/internal/kit"
+	"rove-native/internal/mods"
 	"rove-native/internal/state"
 
 	s "github.com/egoist/mygo/style"
@@ -77,13 +79,11 @@ type IssuesModel struct {
 	loading map[string]bool
 	pollGen int
 
-	ModsKnown *ui.Signal[bool]
-	ModsOn    *ui.Signal[bool]
-	Source    *ui.Signal[string]
-	Repos     *ui.Signal[[]string]
-	Repo      *ui.Signal[string]
-	Mine      *ui.Signal[bool]
-	Cursor    *ui.Signal[int]
+	Source *ui.Signal[string]
+	Repos  *ui.Signal[[]string]
+	Repo   *ui.Signal[string]
+	Mine   *ui.Signal[bool]
+	Cursor *ui.Signal[int]
 
 	Items    *ui.Signal[[]WorkItem]
 	Links    *ui.Signal[map[int]string]
@@ -107,7 +107,10 @@ var (
 )
 
 func RegisterIssues(r *feature.Registry) {
-	r.AddPage(feature.Page{ID: "issues", Title: func() string { return i18n.Peek("issues.title") }, Icon: "circle-dot", View: IssuesView})
+	r.AddPage(feature.Page{
+		ID: "issues", Title: func() string { return i18n.Peek("issues.title") }, Icon: "circle-dot", View: IssuesView,
+		Visible: func(app *state.App) bool { return mods.Installed(app, "issues") },
+	})
 }
 
 func issuesModelFor(app *state.App) *IssuesModel {
@@ -127,8 +130,6 @@ func newIssuesModel(app *state.App) *IssuesModel {
 		request:       app.Client.Request,
 		post:          app.Post,
 		loading:       map[string]bool{},
-		ModsKnown:     ui.NewSignal(false),
-		ModsOn:        ui.NewSignal(true),
 		Source:        ui.NewSignal("issues"),
 		Repos:         ui.NewSignalFunc([]string(nil), nil),
 		Repo:          ui.NewSignal(""),
@@ -182,9 +183,10 @@ func (m *IssuesModel) do(ctx context.Context, op string, args any, out any) erro
 }
 
 func (m *IssuesModel) Enter() {
-	m.loadMods()
-	m.loadRepos()
-	m.StartPoll()
+	m.post(func() {
+		m.loadRepos()
+		m.StartPoll()
+	})
 }
 
 func (m *IssuesModel) StartPoll() {
@@ -211,33 +213,6 @@ func (m *IssuesModel) StartPoll() {
 				m.loadIssues(false)
 			}
 		}
-	}()
-}
-
-func (m *IssuesModel) loadMods() {
-	if !m.begin("mods") {
-		return
-	}
-	go func() {
-		defer m.end("mods")
-		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-		defer cancel()
-		var reply BuiltinModsReply
-		err := m.do(ctx, "builtinMods.list", map[string]any{}, &reply)
-		if err != nil {
-			return
-		}
-		on := true
-		for _, mod := range reply.Mods {
-			if mod.ID == "issues" {
-				on = mod.Installed
-				break
-			}
-		}
-		m.post(func() {
-			m.ModsOn.Set(on)
-			m.ModsKnown.Set(true)
-		})
 	}()
 }
 
@@ -376,7 +351,7 @@ func (m *IssuesModel) loadIssues(force bool) {
 				return
 			}
 			if err != nil {
-				m.Err.Set(errorText(err))
+				m.Err.Set(kit.ErrorText(err))
 				m.Stale.Set(m.Loaded.Peek())
 				m.Loaded.Set(true)
 				return
@@ -409,7 +384,7 @@ func (m *IssuesModel) loadReviews(force bool) {
 		err := m.do(ctx, "review.queue", args, &reply)
 		m.post(func() {
 			if err != nil {
-				m.ReviewsErr.Set(errorText(err))
+				m.ReviewsErr.Set(kit.ErrorText(err))
 				m.ReviewsStale.Set(m.ReviewsLoaded.Peek())
 				m.ReviewsLoaded.Set(true)
 				return
@@ -496,7 +471,7 @@ func (m *IssuesModel) StartWork(item WorkItem) {
 			m.Starting.Set(false)
 			if err != nil {
 				m.Notice.Set("")
-				m.toast("error", fillT("issues.startFailed", "number", strconv.Itoa(itemCopy.Number), "error", errorText(err)))
+				kit.Toast(m.ctx, "error", fillT("issues.startFailed", "number", strconv.Itoa(itemCopy.Number), "error", kit.ErrorText(err)))
 				return
 			}
 			if res.Started && res.TaskID != "" {
@@ -527,17 +502,19 @@ func (m *IssuesModel) StartReview(pr ReviewPr) {
 	prCopy := pr
 	go func() {
 		defer m.end("review:" + strconv.Itoa(prCopy.Number))
-		req := func(timeout time.Duration, op string, args any, out any) error {
-			ctx, cancel := context.WithTimeout(context.Background(), timeout)
-			defer cancel()
-			return m.do(ctx, op, args, out)
-		}
+		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+		defer cancel()
 		var prepared struct {
 			Ref string `json:"ref"`
 		}
-		err := req(60*time.Second, "review.prepare", map[string]any{"repo": repo, "number": prCopy.Number}, &prepared)
-		var taskID string
-		if err == nil {
+		err := m.do(ctx, "review.prepare", map[string]any{"repo": repo, "number": prCopy.Number}, &prepared)
+		m.post(func() {
+			m.ReviewBusy.Set(0)
+			m.ReviewNotice.Set("")
+			if err != nil {
+				kit.Toast(m.ctx, "error", fillT("issues.review.failed", "number", strconv.Itoa(prCopy.Number), "error", kit.ErrorText(err)))
+				return
+			}
 			prompt := fill("issues.review.prompt",
 				"number", strconv.Itoa(prCopy.Number),
 				"repo", prCopy.NameWithOwn,
@@ -546,27 +523,14 @@ func (m *IssuesModel) StartReview(pr ReviewPr) {
 				"head", prCopy.HeadRef,
 				"base", prCopy.BaseRef,
 			)
-			if prepared.Ref != "" {
-				prompt += "\n\n" + fill(i18nP("issues.review.refHint"), "ref", prepared.Ref)
-			}
-			var created struct {
-				TaskID string `json:"taskId"`
-			}
-			err = req(60*time.Second, "task.create", map[string]any{"repo": repo, "prompt": prompt, "title": "Review #" + strconv.Itoa(prCopy.Number) + " " + prCopy.Title}, &created)
-			taskID = created.TaskID
-		}
-		m.post(func() {
-			m.ReviewBusy.Set(0)
-			m.ReviewNotice.Set("")
-			if err != nil {
-				m.toast("error", fillT("issues.review.failed", "number", strconv.Itoa(prCopy.Number), "error", errorText(err)))
-				return
-			}
-			if taskID != "" {
-				m.openTask(taskID)
-			}
+			worktree := true
+			feature.OpenNewSession(m.app, state.NewSessionSeed{
+				Repo:       repo,
+				BaseBranch: prepared.Ref,
+				Prompt:     prompt,
+				Worktree:   &worktree,
+			})
 		})
-		m.loadReviews(false)
 	}()
 }
 
@@ -577,12 +541,6 @@ func (m *IssuesModel) taskLabel(id string) (string, bool) {
 		}
 	}
 	return "", false
-}
-
-func (m *IssuesModel) toast(kind, text string) {
-	if m.ctx != nil {
-		m.ctx.AddToast(ui.Toast{Type: kind, Title: text, Timeout: 6 * time.Second})
-	}
 }
 
 func IssuesView(app *state.App, reg *feature.Registry) {
@@ -596,8 +554,7 @@ func IssuesView(app *state.App, reg *feature.Registry) {
 	}
 	ui.Dynamic(func() {
 		_ = app.Palette.Get()
-		_ = m.ModsKnown.Get()
-		_ = m.ModsOn.Get()
+		_ = mods.Installed(app, "issues")
 		_ = m.Source.Get()
 		_ = m.Repos.Get()
 		_ = m.Repo.Get()
@@ -650,12 +607,12 @@ func issuesHeader(app *state.App, m *IssuesModel) {
 		s.BorderWidth(0, 0, 1, 0), s.BorderColor(func() s.Color { return app.Palette.Get().LineFaint }),
 	).Children(func() {
 		ui.Text(func() string { return i18nT("issues.title") }).Style(
-			s.FontSize(typeScale(app).Display), s.FontWeight(s.Bold), s.SingleLine(true),
+			s.FontSize(kit.Type(app).Display), s.FontWeight(s.Bold), s.SingleLine(true),
 			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 		)
 		if note != "" {
 			ui.Text(func() string { return note }).Style(
-				s.FontSize(typeScale(app).Meta), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+				s.FontSize(kit.Type(app).Meta), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 			)
 		}
 		ui.Box().Style(s.Grow(1))
@@ -684,7 +641,7 @@ func issuesHeader(app *state.App, m *IssuesModel) {
 				).OnClick(func() { m.SetSource(src) }).Key(key).Role(ui.RoleButton).
 					Label(func() string { return i18nT(labelKey) }).Children(func() {
 					ui.Text(func() string { return i18nT(labelKey) }).Style(
-						s.FontSize(typeScale(app).Meta), s.FontWeight(s.Medium), s.SingleLine(true),
+						s.FontSize(kit.Type(app).Meta), s.FontWeight(s.Medium), s.SingleLine(true),
 						s.TextColor(func() s.Color {
 							if active {
 								return app.Palette.Get().Paper
@@ -717,13 +674,15 @@ func issuesRepoPicker(app *state.App, m *IssuesModel) {
 		}
 	}, ui.PopoverMenuButtonOptions{Open: open}).Key("issues-repo").Role(ui.RoleButton).Label(func() string { return baseName(repo) }).
 		Children(func() {
-			ui.Text(func() string { return baseName(repo) }).Style(s.FontSize(typeScale(app).Meta), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Ink }))
-			icons.Icon("chevron-down").Style(s.Width(12), s.Height(12), s.TextColor(func() s.Color { return app.Palette.Get().Muted }))
+			ui.Row().Style(s.Gap(5), s.Align(s.Center)).Children(func() {
+				ui.Text(func() string { return baseName(repo) }).Style(s.FontSize(kit.Type(app).Meta), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Ink }))
+				icons.Icon("chevron-down").Style(s.Width(12), s.Height(12), s.NoShrink(true), s.TextColor(func() s.Color { return app.Palette.Get().Muted }))
+			})
 		})
 }
 
 func issuesBody(app *state.App, m *IssuesModel) {
-	if m.ModsKnown.Get() && !m.ModsOn.Get() {
+	if !mods.Installed(app, "issues") {
 		issuesEmpty(app, fill("kanban.pageOff", "name", i18nP("issues.title")), "")
 		return
 	}
@@ -784,12 +743,12 @@ func issuesBody(app *state.App, m *IssuesModel) {
 					Children(func() {
 						ui.Row().Style(s.Width(s.Fill), s.Gap(10), s.Align(s.Center)).Children(func() {
 							ui.Text(func() string { return it.Title }).Style(
-								s.FontSize(typeScale(app).Body), s.FontWeight(s.Medium), s.Grow(1), s.SingleLine(true),
+								s.FontSize(kit.Type(app).Body), s.FontWeight(s.Medium), s.Grow(1), s.SingleLine(true),
 								s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 							)
 							if age := updatedAge(it.UpdatedAt); age != "" {
 								ui.Text(age).Style(
-									s.FontSize(typeScale(app).Meta), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+									s.FontSize(kit.Type(app).Meta), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 								)
 							}
 						})
@@ -806,7 +765,7 @@ func issuesBody(app *state.App, m *IssuesModel) {
 								bits = append(bits, it.Labels[:n]...)
 							}
 							ui.Text(strings.Join(bits, " · ")).Style(
-								s.FontSize(typeScale(app).Meta), s.SingleLine(true), s.Grow(1),
+								s.FontSize(kit.Type(app).Meta), s.SingleLine(true), s.Grow(1),
 								s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 							)
 							if linked != "" {
@@ -815,7 +774,7 @@ func issuesBody(app *state.App, m *IssuesModel) {
 									title = linked
 								}
 								ui.Text(fill("issues.linkedChip", "title", title)).Style(
-									s.FontSize(typeScale(app).Meta), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Accent }),
+									s.FontSize(kit.Type(app).Meta), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Accent }),
 								)
 							}
 						})
@@ -823,7 +782,7 @@ func issuesBody(app *state.App, m *IssuesModel) {
 			}
 			if notice := m.Notice.Get(); notice != "" {
 				ui.Text(func() string { return notice }).Style(
-					s.FontSize(typeScale(app).Meta), s.Padding(8, 4), s.Wrap(true), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+					s.FontSize(kit.Type(app).Meta), s.Padding(8, 4), s.Wrap(true), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 				)
 			}
 		})
@@ -851,7 +810,7 @@ func issuesReviews(app *state.App, m *IssuesModel) {
 		issuesEmpty(app, i18nP("issues.review.empty"), "")
 		if reply.Other > 0 {
 			ui.Text(func() string { return fill("issues.review.other", "count", strconv.Itoa(reply.Other)) }).Style(
-				s.FontSize(typeScale(app).Meta), s.Padding(0, 24), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+				s.FontSize(kit.Type(app).Meta), s.Padding(0, 24), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 			)
 		}
 		return
@@ -877,17 +836,17 @@ func issuesReviews(app *state.App, m *IssuesModel) {
 					Children(func() {
 						ui.Row().Style(s.Width(s.Fill), s.Gap(10), s.Align(s.Center)).Children(func() {
 							ui.Text(func() string { return it.Title }).Style(
-								s.FontSize(typeScale(app).Body), s.FontWeight(s.Medium), s.Grow(1), s.SingleLine(true),
+								s.FontSize(kit.Type(app).Body), s.FontWeight(s.Medium), s.Grow(1), s.SingleLine(true),
 								s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 							)
 							if age := updatedAge(it.CreatedAt); age != "" {
 								ui.Text(age).Style(
-									s.FontSize(typeScale(app).Meta), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+									s.FontSize(kit.Type(app).Meta), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 								)
 							}
-							primaryButton(app, "issues-review:"+strconv.Itoa(it.Number), func() string { return i18nT("issues.review.start") }, func() bool {
+							kit.Button(app, kit.ButtonProps{Key: "issues-review:" + strconv.Itoa(it.Number), Label: func() string { return i18nT("issues.review.start") }, Tone: kit.Primary, Disabled: func() bool {
 								return busy != 0
-							}, func() { m.StartReview(it) })
+							}, OnClick: func() { m.StartReview(it) }})
 						})
 						ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center)).Children(func() {
 							short := it.NameWithOwn
@@ -913,11 +872,11 @@ func issuesReviews(app *state.App, m *IssuesModel) {
 								bits = append(bits, i18nP("issues.review.checksPending"))
 							}
 							ui.Text(strings.Join(bits, " · ")).Style(
-								s.FontSize(typeScale(app).Meta), s.SingleLine(true), s.Grow(1),
+								s.FontSize(kit.Type(app).Meta), s.SingleLine(true), s.Grow(1),
 								s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 							)
 							ui.Text("+"+strconv.Itoa(it.Additions)+" −"+strconv.Itoa(it.Deletions)).Style(
-								s.FontSize(typeScale(app).Meta), s.SingleLine(true),
+								s.FontSize(kit.Type(app).Meta), s.SingleLine(true),
 								s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 							)
 						})
@@ -925,12 +884,12 @@ func issuesReviews(app *state.App, m *IssuesModel) {
 			}
 			if reply.Other > 0 {
 				ui.Text(func() string { return fill("issues.review.other", "count", strconv.Itoa(reply.Other)) }).Style(
-					s.FontSize(typeScale(app).Meta), s.Padding(8, 4), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+					s.FontSize(kit.Type(app).Meta), s.Padding(8, 4), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 				)
 			}
 			if notice := m.ReviewNotice.Get(); notice != "" {
 				ui.Text(func() string { return notice }).Style(
-					s.FontSize(typeScale(app).Meta), s.Padding(4), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+					s.FontSize(kit.Type(app).Meta), s.Padding(4), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 				)
 			}
 		})
@@ -944,11 +903,11 @@ func issuesEmpty(app *state.App, text, action string, clicks ...func()) {
 	}
 	ui.Column().Style(s.Width(s.Fill), s.Grow(1), s.Align(s.Center), s.Justify(s.Center), s.Gap(10), s.Padding(32)).Children(func() {
 		ui.Text(func() string { return text }).Style(
-			s.FontSize(typeScale(app).Body), s.Wrap(true), s.Align(s.Center),
+			s.FontSize(kit.Type(app).Body), s.Wrap(true), s.Align(s.Center),
 			s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 		)
 		if action != "" && onClick != nil {
-			linkButton(app, "issues-empty-action", func() string { return action }, onClick, app.Palette.Get().Accent)
+			kit.Link(app, "issues-empty-action", func() string { return action }, onClick)
 		}
 	})
 }
@@ -956,9 +915,9 @@ func issuesEmpty(app *state.App, text, action string, clicks ...func()) {
 func issuesError(app *state.App, m *IssuesModel, text string, retry func()) {
 	ui.Row().Style(s.Width(s.Fill), s.Padding(14, 24), s.Gap(10), s.Align(s.Center)).Children(func() {
 		ui.Text(func() string { return text }).Style(
-			s.FontSize(typeScale(app).Body), s.Grow(1), s.Wrap(true), s.TextColor(func() s.Color { return app.Palette.Get().Error }),
+			s.FontSize(kit.Type(app).Body), s.Grow(1), s.Wrap(true), s.TextColor(func() s.Color { return app.Palette.Get().Error }),
 		)
-		linkButton(app, "issues-retry", func() string { return i18nT("issues.reload") }, retry, app.Palette.Get().Accent)
+		kit.Link(app, "issues-retry", func() string { return i18nT("issues.reload") }, retry)
 	})
 }
 
@@ -1082,10 +1041,29 @@ func issuesShortcuts(app *state.App, m *IssuesModel) {
 
 func nowMillis() int64 { return time.Now().UnixMilli() }
 
+func relativeAge(ms, now float64) string {
+	delta := now - ms
+	if delta < 0 {
+		delta = 0
+	}
+	minutes := int(math.Floor(delta / 60000))
+	hours := minutes / 60
+	days := hours / 24
+	switch {
+	case minutes < 1:
+		return strconv.Itoa(int(delta/1000)) + "s"
+	case hours < 1:
+		return strconv.Itoa(minutes) + "m"
+	case days < 1:
+		return strconv.Itoa(hours) + "h"
+	}
+	return strconv.Itoa(days) + "d"
+}
+
 func updatedAge(stamp string) string {
 	t, err := time.Parse(time.RFC3339, stamp)
 	if err != nil {
 		return ""
 	}
-	return listparts.RelativeAge(float64(t.UnixMilli()), float64(nowMillis()))
+	return relativeAge(float64(t.UnixMilli()), float64(nowMillis()))
 }

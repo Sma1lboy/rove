@@ -9,6 +9,7 @@ import (
 
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -158,7 +159,7 @@ func View(app *state.App, r *feature.Registry) {
 }
 
 func header(app *state.App, m *model) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	ui.Row().Style(
 		s.Width(s.Fill), s.MinHeight(58), s.Padding(14, 24), s.Gap(12), s.Align(s.Center),
 		s.BorderWidth(0, 0, 1, 0), s.BorderColor(func() s.Color { return app.Palette.Get().LineFaint }),
@@ -270,7 +271,7 @@ func (m *model) rowLabel(id string) rowLabel {
 }
 
 func picker(app *state.App, m *model) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	ui.Column().Style(
 		s.Width(330), s.Height(s.Fill), s.MinHeight(0), s.NoShrink(true),
 		s.Padding(0, 10, 8, 16),
@@ -309,7 +310,7 @@ func picker(app *state.App, m *model) {
 }
 
 func pickerRow(app *state.App, m *model, id string, selected, flash bool, stateLabel rowLabel) {
-	sz := typeScale(app)
+	sz := kit.Type(app)
 	hovered := ui.NewSignal(false)
 	title := connectorTitle(id)
 	ui.Row().Style(

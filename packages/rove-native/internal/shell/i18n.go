@@ -69,7 +69,6 @@ var zh = map[string]string{
 	"shell.panelClose":         "关闭面板",
 	"shell.panelExpand":        "展开面板",
 	"shell.panelCollapse":      "收起面板",
-	"shell.panelChat":          "对话",
 	"shell.land":               "合入",
 	"shell.landBottom":         "合入底部",
 	"shell.landTooltip":        "合入这个会话",
@@ -107,6 +106,7 @@ var zh = map[string]string{
 	"shell.paletteSessions":    "会话",
 	"shell.paletteCommands":    "命令",
 	"shell.paletteHint":        "↑↓ 选择 · enter 执行 · esc 取消",
+	"shell.panelChat":          "对话",
 }
 
 var en = map[string]string{
@@ -153,7 +153,6 @@ var en = map[string]string{
 	"shell.panelClose":         "Close panel",
 	"shell.panelExpand":        "Expand panel",
 	"shell.panelCollapse":      "Collapse panel",
-	"shell.panelChat":          "Chat",
 	"shell.land":               "Land",
 	"shell.landBottom":         "Land bottom",
 	"shell.landTooltip":        "Land this session",
@@ -191,4 +190,5 @@ var en = map[string]string{
 	"shell.paletteSessions":    "Sessions",
 	"shell.paletteCommands":    "Commands",
 	"shell.paletteHint":        "↑↓ select · enter run · esc cancel",
+	"shell.panelChat":          "Chat",
 }

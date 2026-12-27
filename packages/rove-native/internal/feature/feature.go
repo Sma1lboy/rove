@@ -33,6 +33,10 @@ type Panel struct {
 	Title func() string
 	Icon  string
 	View  View
+	// Meter, when set, turns the panel's header button into a percent ring
+	// while it has a reading. It is called as the button is made (to watch
+	// what the reading depends on) and returns a tracked read.
+	Meter func(app *state.App, r *Registry) func() (percent float64, label string, ok bool)
 }
 
 type ToolData struct {
@@ -45,11 +49,25 @@ type ToolData struct {
 	Declined bool
 	Running  bool
 	At       string
+	Waiting  bool // running, but held on the user's answer
+	Plain    bool // a recent step of the running turn, worded plainly
+	Codex    bool // codex rows carry their edits and output
 }
 
 type ToolRenderer struct {
 	Name string
 	View func(app *state.App, t ToolData)
+}
+
+type Preview struct {
+	ID    string
+	Match func(path string) bool
+	View  func(app *state.App, taskID, path string)
+}
+
+type FilesSection struct {
+	ID   string
+	View func(app *state.App, taskID string)
 }
 
 type Attachment struct {
@@ -66,6 +84,10 @@ type ComposerHandle struct {
 	DraftFor             func(taskID string) string
 	SetDraft             func(string)
 	SetDraftFor          func(taskID, text string)
+	DraftForTab          func(taskID, tabID string) string
+	SetDraftForTab       func(taskID, tabID, text string)
+	SendCaptured         func(taskID, tabID, text string, queued bool) bool
+	SkipAsk              func() bool
 	Insert               func(string)
 	InsertFor            func(taskID, text string)
 	InsertForTab         func(taskID, tabID, text string)
@@ -93,7 +115,9 @@ type ComposerKey struct {
 type ComposerControl struct {
 	ID   string
 	View func(app *state.App, h ComposerHandle)
-	End  bool
+	// Attach, unless nil, hears the composer card's events.
+	Attach func(app *state.App, h ComposerHandle, card ui.Element)
+	End    bool
 }
 
 type ComposerArea struct {
@@ -128,18 +152,23 @@ type Command struct {
 }
 
 type Registry struct {
-	initialPage string
-	sidebar     []SidebarSlot
-	pages       []Page
-	panels      []Panel
-	tools       []ToolRenderer
-	controls    []ComposerControl
-	areas       []ComposerArea
-	popups      []ComposerPopup
-	drops       []ComposerDrop
-	keyHooks    []ComposerKeyHook
-	commands    []Command
-	overlays    []View
+	initialPage    string
+	sidebar        []SidebarSlot
+	pages          []Page
+	panels         []Panel
+	tools          []ToolRenderer
+	previews       []Preview
+	filesSecs      []FilesSection
+	composerInsert func(taskID, text string, inline bool) bool
+	openFile       func(app *state.App, taskID, rel string)
+	controls       []ComposerControl
+	areas          []ComposerArea
+	popups         []ComposerPopup
+	drops          []ComposerDrop
+	keyHooks       []ComposerKeyHook
+	commands       []Command
+	navRows        []func(*state.App) []NavRow
+	overlays       []View
 }
 
 func (r *Registry) reserve(kind, id string, seen *map[string]bool) {
@@ -166,6 +195,28 @@ func (r *Registry) AddSidebar(id string, view View) {
 
 func (r *Registry) Sidebar() []SidebarSlot {
 	return r.sidebar
+}
+
+// NavRow is a row a feature lists in the top nav, after the fixed entries and
+// before Mods.
+type NavRow struct {
+	Key    string
+	Label  string
+	Mark   func() ui.Element
+	Active func() bool
+	Click  func()
+}
+
+// AddNavRows registers rows that change with feature state; rows is called
+// inside a binding.
+func (r *Registry) AddNavRows(rows func(*state.App) []NavRow) { r.navRows = append(r.navRows, rows) }
+
+func (r *Registry) NavRows(app *state.App) []NavRow {
+	var out []NavRow
+	for _, rows := range r.navRows {
+		out = append(out, rows(app)...)
+	}
+	return out
 }
 
 func (r *Registry) AddPage(p Page) {
@@ -266,7 +317,76 @@ func (r *Registry) Tool(name string) (ToolRenderer, bool) {
 			return tool, true
 		}
 	}
+	for _, tool := range r.tools {
+		if tool.Name == "*" {
+			return tool, true
+		}
+	}
 	return ToolRenderer{}, false
+}
+
+func (r *Registry) AddPreview(p Preview) {
+	seen := map[string]bool{}
+	for _, existing := range r.previews {
+		seen[existing.ID] = true
+	}
+	r.reserve("preview", p.ID, &seen)
+	if p.Match == nil || p.View == nil {
+		panic("feature: preview " + p.ID + " has no match or view")
+	}
+	r.previews = append(r.previews, p)
+}
+
+func (r *Registry) Previews() []Preview {
+	return r.previews
+}
+
+func (r *Registry) PreviewFor(path string) (Preview, bool) {
+	for _, p := range r.previews {
+		if p.Match != nil && p.Match(path) {
+			return p, true
+		}
+	}
+	return Preview{}, false
+}
+
+func (r *Registry) AddFilesSection(s FilesSection) {
+	seen := map[string]bool{}
+	for _, existing := range r.filesSecs {
+		seen[existing.ID] = true
+	}
+	r.reserve("files section", s.ID, &seen)
+	if s.View == nil {
+		panic("feature: files section " + s.ID + " has no view")
+	}
+	r.filesSecs = append(r.filesSecs, s)
+}
+
+func (r *Registry) FilesSections() []FilesSection {
+	return r.filesSecs
+}
+
+func (r *Registry) SetComposerInserter(fn func(taskID, text string, inline bool) bool) {
+	r.composerInsert = fn
+}
+
+func (r *Registry) InsertComposerFor(taskID, text string, inline bool) bool {
+	if r.composerInsert == nil {
+		return false
+	}
+	return r.composerInsert(taskID, text, inline)
+}
+
+// SetFileOpener lets the file viewer's owner take OpenFile.
+func (r *Registry) SetFileOpener(fn func(app *state.App, taskID, rel string)) { r.openFile = fn }
+
+// OpenFile shows a task's file in the app; false when nothing can.
+func (r *Registry) OpenFile(app *state.App, taskID, rel string) bool {
+	if r.openFile == nil {
+		return false
+	}
+	r.openFile(app, taskID, rel)
+	return true
 }
 
 func (r *Registry) AddComposerControl(c ComposerControl) {

@@ -2,6 +2,7 @@ package settings
 
 import (
 	"cmp"
+	"rove-native/internal/kit"
 	"slices"
 	"strconv"
 	"strings"
@@ -102,13 +103,13 @@ func (st *browserDataState) clear() {
 			st.busy.Set(false)
 			switch {
 			case err != nil:
-				st.m.toast(tfp("settings.browser.clearFailed", "error", err.Error()))
+				kit.Toast(st.m.ctx, "error", tfp("settings.browser.clearFailed", "error", err.Error()))
 			case len(before) == 0:
-				st.m.notify(i18n.Peek("settings.browser.clearedToastEmpty"))
+				kit.Toast(st.m.ctx, "", i18n.Peek("settings.browser.clearedToastEmpty"))
 			case len(before) == 1:
-				st.m.notify(i18n.Peek("settings.browser.clearedToastOne"))
+				kit.Toast(st.m.ctx, "", i18n.Peek("settings.browser.clearedToastOne"))
 			default:
-				st.m.notify(tfp("settings.browser.clearedToast", "count", strconv.Itoa(len(before))))
+				kit.Toast(st.m.ctx, "", tfp("settings.browser.clearedToast", "count", strconv.Itoa(len(before))))
 			}
 			st.refresh()
 		})

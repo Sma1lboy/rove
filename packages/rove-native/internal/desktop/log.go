@@ -2,23 +2,31 @@ package desktop
 
 import (
 	"bytes"
-	"io"
+	"context"
+	"fmt"
 	"log"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
+	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/egoist/mygo"
+
+	"rove-native/internal/bridge"
 )
 
 const (
-	AppName     = "Rove"
-	AppVersion  = "0.1.0"
-	DocsURL     = "https://docs.rove.run"
-	InstallURL  = "https://rove.run/install.sh"
-	InstallFail = "Could not download the Rove installer, so nothing was installed. Check your connection, then try again."
+	AppName    = "Rove"
+	AppVersion = "0.1.0"
+	DocsURL    = "https://docs.rove.run"
+
+	logLimit       = 5 << 20
+	memoryWarnAtMB = 2048
 )
 
 var (
@@ -26,10 +34,6 @@ var (
 	redactSecret  = regexp.MustCompile(`(?i)((?:access_token|refresh_token|token|secret|password|passwd|authorization|api_key|apikey)\s*[:=]\s*)("[^"]*"|'[^']*'|\S+)`)
 	redactBearer  = regexp.MustCompile(`(?i)(bearer\s+)\S+`)
 	redactURLCode = regexp.MustCompile(`([?&#])code=[^&\s"']+`)
-
-	logMu   sync.Mutex
-	logPath string
-	logFile *os.File
 )
 
 func Redact(text string) string {
@@ -40,75 +44,70 @@ func Redact(text string) string {
 	return text
 }
 
-type redactingWriter struct {
-	dst io.Writer
+type rotatingLog struct {
+	mu   sync.Mutex
+	path string
+	file *os.File
+	size int64
 }
 
-func (w redactingWriter) Write(p []byte) (int, error) {
-	clean := []byte(Redact(string(p)))
-	_, err := w.dst.Write(clean)
+var appLog = &rotatingLog{}
+
+func (l *rotatingLog) open() error {
+	if err := os.MkdirAll(filepath.Dir(l.path), 0o700); err != nil {
+		return err
+	}
+	f, err := os.OpenFile(l.path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
 	if err != nil {
-		return 0, err
+		return err
+	}
+	l.file, l.size = f, 0
+	if info, err := f.Stat(); err == nil {
+		l.size = info.Size()
+	}
+	return nil
+}
+
+func (l *rotatingLog) Write(p []byte) (int, error) {
+	clean := []byte(Redact(string(p)))
+	_, _ = os.Stderr.Write(clean)
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.file != nil && l.size+int64(len(clean)) > logLimit {
+		_ = l.file.Close()
+		l.file = nil
+		_ = os.Rename(l.path, l.path+".1")
+		_ = l.open()
+	}
+	if l.file != nil {
+		n, _ := l.file.Write(clean)
+		l.size += int64(n)
 	}
 	return len(p), nil
 }
 
-func InitLog() string {
-	logMu.Lock()
-	defer logMu.Unlock()
-	if logPath != "" {
-		return logPath
-	}
+func InitLog() {
 	dir, err := mygo.App.Path(mygo.PathLogs)
 	if err != nil {
-		logPath = filepath.Join(os.TempDir(), "rove-native.log")
 		dir = os.TempDir()
-	} else {
-		logPath = filepath.Join(dir, "desktop.log")
 	}
-	if info, err := os.Stat(logPath); err == nil && info.Size() > 5<<20 {
-		_ = os.Rename(logPath, logPath+".1")
+	appLog.path = filepath.Join(dir, "desktop.log")
+	if err := appLog.open(); err != nil {
+		fmt.Fprintf(os.Stderr, "open log %s: %v\n", appLog.path, err)
 	}
-	f, err := os.OpenFile(logPath, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
-	if err != nil {
-		log.Printf("[rove-native] open log %s: %v", logPath, err)
-		log.SetOutput(redactingWriter{dst: os.Stderr})
-		return logPath
-	}
-	logFile = f
-	log.SetOutput(redactingWriter{dst: io.MultiWriter(os.Stderr, f)})
-	log.SetFlags(log.LstdFlags)
-	return logPath
+	log.SetOutput(appLog)
+	log.Printf("start %s (go %s, %s-%s)", AppVersion, runtime.Version(), runtime.GOOS, runtime.GOARCH)
 }
 
-func CloseLog() {
-	logMu.Lock()
-	defer logMu.Unlock()
-	if logFile != nil {
-		_ = logFile.Close()
-		logFile = nil
-	}
-}
-
-func LogPath() string {
-	logMu.Lock()
-	defer logMu.Unlock()
-	return logPath
-}
+func LogPath() string { return appLog.path }
 
 func RevealLog() {
-	path := LogPath()
-	if path == "" {
-		return
+	if appLog.path != "" {
+		go func() { _ = mygo.Shell.RevealItem(appLog.path) }()
 	}
-	_ = mygo.Shell.RevealItem(path)
 }
 
-func ReadLogTail(limit int) string {
-	path := LogPath()
-	if path == "" || limit <= 0 {
-		return ""
-	}
+func logTail(path string, limit int) string {
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return ""
@@ -120,4 +119,61 @@ func ReadLogTail(limit int) string {
 		}
 	}
 	return Redact(strings.TrimRight(string(data), "\n"))
+}
+
+func SampleMemory(bridgePID func() int) {
+	go func() {
+		for range time.Tick(time.Minute) {
+			pids := []string{strconv.Itoa(os.Getpid())}
+			if pid := bridgePID(); pid > 0 {
+				pids = append(pids, strconv.Itoa(pid))
+			}
+			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			out, err := exec.CommandContext(ctx, "ps", "-o", "pid=,rss=", "-p", strings.Join(pids, ",")).Output()
+			cancel()
+			if err != nil {
+				continue
+			}
+			for line := range strings.Lines(string(out)) {
+				fields := strings.Fields(line)
+				if len(fields) != 2 {
+					continue
+				}
+				kb, _ := strconv.Atoi(fields[1])
+				name, level := "bridge", "memory"
+				if fields[0] == pids[0] {
+					name = "app"
+				}
+				if kb/1024 > memoryWarnAtMB {
+					level = "WARN memory"
+				}
+				log.Printf("%s %s=%dMB", level, name, kb/1024)
+			}
+		}
+	}()
+}
+
+func UseDisclaim() {
+	path := resource("rove-disclaim")
+	switch strings.ToLower(os.Getenv("ROVE_DESKTOP_NO_DISCLAIM")) {
+	case "1", "true", "yes":
+		path = ""
+	}
+	bridge.Wrapper = path
+	if path == "" {
+		path = "off"
+	}
+	log.Printf("disclaim: %s", path)
+}
+
+func resource(name string) string {
+	dir, err := mygo.App.Path(mygo.PathResources)
+	if err != nil {
+		return ""
+	}
+	path := filepath.Join(dir, name)
+	if info, err := os.Stat(path); err != nil || info.IsDir() || info.Mode().Perm()&0o111 == 0 {
+		return ""
+	}
+	return path
 }

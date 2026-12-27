@@ -85,7 +85,6 @@ func inkTone(p theme.Palette) s.Color     { return p.Ink }
 func mutedTone(p theme.Palette) s.Color   { return p.Muted }
 func subtleTone(p theme.Palette) s.Color  { return p.Subtle }
 func warningTone(p theme.Palette) s.Color { return p.Warning }
-func successTone(p theme.Palette) s.Color { return p.Success }
 func linkTone(p theme.Palette) s.Color    { return p.Accent.Mix(p.Ink, 0.15) }
 func errorTone(p theme.Palette) s.Color   { return p.Error.Mix(p.Ink, 0.15) }
 
@@ -292,18 +291,6 @@ func pagePending[T any](app *state.App, l *loader[T], key, failedKey string, row
 			pageButton(app, key+":retry", tr("settings.retry"), pageButtonLook{}, l.reset)
 		})
 	})
-}
-
-func pageSwitch(key string, label func() string, on func() bool, flip func(next bool, failed func())) {
-	settled := func() bool { return ui.Untrack(on) }
-	sig := ui.NewSignal(settled())
-	ui.Watch(sig.Get, func(next, _ bool) {
-		if next != settled() {
-			flip(next, func() { sig.Set(settled()) })
-		}
-	})
-	ui.Watch(on, func(next, _ bool) { sig.Set(next) })
-	ui.Switch(sig, "").Key(key).Label(label)
 }
 
 func pageDialog(app *state.App, open *ui.Signal[bool], width float32, title func() string, body func()) {

@@ -14,6 +14,7 @@ import (
 	"github.com/egoist/mygo/ui/markdown"
 
 	"rove-native/internal/bridge"
+	"rove-native/internal/feature"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 	"rove-native/internal/webview"
@@ -104,6 +105,7 @@ type fileContent struct {
 	imgW           int
 	imgH           int
 	revealLine     int
+	preview        *feature.Preview
 	video          *ui.VideoPlayer
 	diffBaseLoaded bool
 	web            *mygo.WebView
@@ -230,6 +232,7 @@ type session struct {
 type Model struct {
 	app *state.App
 	ctx *ui.Context
+	reg *feature.Registry
 
 	sessions   map[string]*session
 	noteDrafts map[string]*noteDraft

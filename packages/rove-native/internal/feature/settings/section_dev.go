@@ -2,6 +2,7 @@ package settings
 
 import (
 	"context"
+	"rove-native/internal/kit"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -57,7 +58,7 @@ func (ds *devState) run(m *model, op string, ask *ui.Signal[bool], done func()) 
 		m.app.Post(func() {
 			ds.busy.Set(false)
 			if err != nil {
-				m.toast(errorText(err))
+				kit.Toast(m.ctx, "error", errorText(err))
 				return
 			}
 			ask.Set(false)
@@ -85,7 +86,7 @@ func devView(app *state.App, m *model) {
 				})
 			})
 			confirmInline(app, "dev-restart", ds.askRestart, tr("settings.dev.restartBody"), tr("settings.dev.restartAction"), false, ds.busy.Get, func() {
-				ds.run(m, "daemon.restart", ds.askRestart, func() { m.notify(i18n.Peek("settings.dev.restartDone")) })
+				ds.run(m, "daemon.restart", ds.askRestart, func() { kit.Toast(m.ctx, "", i18n.Peek("settings.dev.restartDone")) })
 			})
 		},
 		func() {
@@ -97,7 +98,7 @@ func devView(app *state.App, m *model) {
 			})
 			confirmInline(app, "dev-reset", ds.askReset, tr("settings.dev.resetBody"), tr("settings.dev.resetAction"), true, ds.busy.Get, func() {
 				ds.run(m, "dev.reset", ds.askReset, func() {
-					m.notify(i18n.Peek("settings.dev.resetDone"))
+					kit.Toast(m.ctx, "", i18n.Peek("settings.dev.resetDone"))
 					go m.reload()
 					app.RefreshTasks()
 				})

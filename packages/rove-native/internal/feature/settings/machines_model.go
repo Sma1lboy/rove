@@ -3,6 +3,7 @@ package settings
 import (
 	"context"
 	"maps"
+	"rove-native/internal/kit"
 	"strconv"
 	"strings"
 	"time"
@@ -395,7 +396,7 @@ func (m *machinesModel) remove(w *machineWork, name string) {
 		if out.ToldHost != nil && !*out.ToldHost {
 			key = "machines.removedUntold"
 		}
-		m.toast(tfp(key, "machine", name))
+		kit.Toast(m.ctx, "error", tfp(key, "machine", name))
 		w.stopManaging()
 		delete(m.work, w.alias)
 		m.load.reload()

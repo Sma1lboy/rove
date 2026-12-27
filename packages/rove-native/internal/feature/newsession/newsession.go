@@ -1,9 +1,10 @@
 package newsession
 
 import (
-	"maps"
 	"os"
+	"rove-native/internal/kit"
 	"strings"
+	"unicode"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -44,11 +45,14 @@ func Register(r *feature.Registry) {
 }
 
 func (s *session) applySeed(seed state.NewSessionSeed) {
-	if seed.Repo == "" && seed.BaseBranch == "" && seed.Prompt == "" && seed.Machine == "" && seed.Engine == "" && seed.Worktree == nil && !seed.Ungrouped {
+	if seed.Empty() {
 		return
 	}
-	if seed.Prompt != "" {
-		s.prompt.Set(seed.Prompt)
+	if typed := strings.TrimRightFunc(s.prompt.Peek(), unicode.IsSpace); seed.Prompt != "" && !strings.Contains(typed, seed.Prompt) {
+		if typed != "" {
+			typed += "\n\n"
+		}
+		s.prompt.Set(typed + seed.Prompt)
 	}
 	if seed.Worktree != nil {
 		s.worktree.Set(*seed.Worktree)
@@ -57,12 +61,14 @@ func (s *session) applySeed(seed state.NewSessionSeed) {
 	if seed.Machine != "" || seed.Repo != "" || seed.Ungrouped {
 		s.machine.Set(seed.Machine)
 		s.carryFrom, s.carryRef = "", ""
+		s.seedMachine, s.seedRepo = "", ""
 		s.remotePick.Set(remotePickState{})
 	}
 	if seed.Machine != "" {
 		s.sandbox.Set(false)
 		s.autoMachine.Set(false)
-		s.remotePick.Set(seedRemotePick(seed.Repo, s.repoLists.Peek()[seed.Machine].Repos))
+		s.seedMachine, s.seedRepo = seed.Machine, seed.Repo
+		s.applySeedPick()
 	}
 	if seed.Engine != "" {
 		s.enginePicked.Set(seed.Engine)
@@ -70,23 +76,37 @@ func (s *session) applySeed(seed state.NewSessionSeed) {
 	if seed.Ungrouped {
 		s.repoPicked.Set(nil)
 		s.toClones.Set(nil)
-	} else if seed.Machine == "" && seed.Repo != "" {
-		s.repoPicked.Set([]string{seed.Repo})
+	} else if repo := s.seedStartRepo(seed); repo != "" {
+		s.repoPicked.Set([]string{repo})
 		s.toClones.Set(nil)
 		if seed.BaseBranch != "" {
-			next := maps.Clone(s.bases.Peek())
-			if next == nil {
-				next = map[string]string{}
-			}
-			next[seed.Repo] = seed.BaseBranch
-			s.bases.Set(next)
+			s.setBase(repo, seed.BaseBranch)
 		}
-		s.probeRepos([]string{seed.Repo})
+		s.probeRepos([]string{repo})
 	}
 	s.save()
 	if s.app != nil {
 		s.app.NewSessionSeed.Set(state.NewSessionSeed{})
 	}
+}
+
+func (s *session) seedStartRepo(seed state.NewSessionSeed) string {
+	if seed.Machine != "" {
+		return ""
+	}
+	if seed.Repo != "" || s.app == nil {
+		return seed.Repo
+	}
+	selected := s.app.Selected.Peek()
+	for _, row := range s.app.Tasks.Peek() {
+		if row.ID == selected && !row.InboxBot {
+			return row.Repo
+		}
+	}
+	if saved := s.reposSaved.Peek(); len(saved) > 0 {
+		return saved[0]
+	}
+	return ""
 }
 
 func View(app *state.App, _ *feature.Registry) {
@@ -106,7 +126,7 @@ func View(app *state.App, _ *feature.Registry) {
 		}
 	})
 	ui.Watch(app.NewSessionSeed.Get, func(seed state.NewSessionSeed, _ state.NewSessionSeed) {
-		if seed.Repo == "" && seed.BaseBranch == "" && seed.Prompt == "" && seed.Machine == "" && seed.Engine == "" && seed.Worktree == nil && !seed.Ungrouped {
+		if seed.Empty() {
 			return
 		}
 		ui.AfterFrame(func() {
@@ -169,11 +189,6 @@ func View(app *state.App, _ *feature.Registry) {
 			formView(app, ns)
 		})
 	})
-	ui.AfterFrame(func() {
-		if !ns.busyFlag && ns.editor != nil && ns.editor.Valid() {
-			ns.editor.Focus()
-		}
-	})
 }
 
 func formView(app *state.App, ns *session) {
@@ -187,7 +202,9 @@ func formView(app *state.App, ns *session) {
 			).Busy(func() bool { return ns.busy.Get() }).
 				IgnoreInput(func() bool { return ns.busy.Get() }).
 				Children(func() {
-					composerNote(app, ns)
+					ui.Show(func() bool { return composerNoteVisible(app, ns) }, func() {
+						composerNote(app, ns)
+					}, func() {})
 					advancedRow(app, ns)
 					composerCardView(app, ns)
 					ui.Row().Style(
@@ -212,11 +229,11 @@ func hero(app *state.App) {
 		ui.Text(func() string { return i18n.T("newsession.pageTitle") }).
 			Role(ui.RoleHeading).Level(1).
 			Style(
-				s.FontSize(14), s.FontWeight(s.Semibold), s.TextAlign(s.Center),
+				s.FontSize(kit.Type(app).Title), s.FontWeight(s.Semibold), s.TextAlign(s.Center),
 				s.TextColor(func() s.Color { return app.Palette.Get().Accent }),
 			)
 		ui.Text(func() string { return i18n.T("newsession.tagline") }).Style(
-			s.FontSize(12), s.TextAlign(s.Center),
+			s.FontSize(kit.Type(app).Meta), s.TextAlign(s.Center),
 			s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 		)
 	})
@@ -257,7 +274,7 @@ func preparingView(app *state.App, ns *session) {
 		).Children(func() {
 			ui.Show(func() bool { return strings.TrimSpace(ns.prompt.Get()) != "" && !ns.opening.Get() }, func() {
 				ui.Text(func() string { return firstLine(ns.prompt.Get(), 120) }).Style(
-					s.FontSize(12), s.SingleLine(true), s.MaxWidth(formWidth),
+					s.FontSize(kit.Type(app).Meta), s.SingleLine(true), s.MaxWidth(formWidth),
 					s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 				)
 			}, func() {})
@@ -268,7 +285,7 @@ func preparingView(app *state.App, ns *session) {
 					}
 					return i18n.T("newsession.preparing")
 				}).Style(
-					s.FontSize(12),
+					s.FontSize(kit.Type(app).Meta),
 					s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 				)
 				ui.Spinner().Style(s.Width(14), s.Height(14))

@@ -2,20 +2,18 @@ package newsession
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
-	"log"
 	"maps"
-	"os"
-	"path/filepath"
+	"rove-native/internal/kit"
+	"slices"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/transfer"
 	"github.com/egoist/mygo/ui"
 
+	"rove-native/internal/attach"
 	"rove-native/internal/bridge"
 	"rove-native/internal/i18n"
 	appstate "rove-native/internal/state"
@@ -33,80 +31,6 @@ type pendingLaunch struct {
 type pendingList struct {
 	Starts  []pendingLaunch   `json:"starts"`
 	Started map[string]string `json:"started"`
-}
-
-type persisted struct {
-	Draft           string                `json:"draft"`
-	Worktree        *bool                 `json:"worktree,omitempty"`
-	PreferredEngine string                `json:"preferredEngine,omitempty"`
-	EngineSets      map[string]enginePins `json:"engineSets,omitempty"`
-	AutoMachine     *bool                 `json:"autoMachine,omitempty"`
-	Attachments     []attachment          `json:"attachments,omitempty"`
-}
-
-func defaultStateFile() (string, error) {
-	if path := os.Getenv("ROVE_NATIVE_NEW_SESSION_STATE"); path != "" {
-		return path, nil
-	}
-	dir, err := os.UserConfigDir()
-	if err != nil {
-		return "", err
-	}
-	return filepath.Join(dir, "rove-native", "new-session.json"), nil
-}
-
-var stateFileMu sync.Mutex
-
-func newStateFile() (string, error) {
-	stateFileMu.Lock()
-	defer stateFileMu.Unlock()
-	return stateFile()
-}
-
-var stateFile = defaultStateFile
-
-var persistMu sync.Mutex
-
-func loadPersisted() persisted {
-	out := persisted{}
-	path, err := newStateFile()
-	if err != nil {
-		return out
-	}
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return out
-	}
-	if json.Unmarshal(data, &out) != nil {
-		return persisted{}
-	}
-	return out
-}
-
-func writePersisted(p persisted) {
-	path, err := newStateFile()
-	if err != nil {
-		log.Printf("[rove-native] new-session state path: %v", err)
-		return
-	}
-	data, err := json.Marshal(p)
-	if err != nil {
-		return
-	}
-	persistMu.Lock()
-	defer persistMu.Unlock()
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		log.Printf("[rove-native] new-session state dir: %v", err)
-		return
-	}
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o644); err != nil {
-		log.Printf("[rove-native] new-session state save: %v", err)
-		return
-	}
-	if err := os.Rename(tmp, path); err != nil {
-		log.Printf("[rove-native] new-session state rename: %v", err)
-	}
 }
 
 type session struct {
@@ -151,6 +75,10 @@ type session struct {
 	compareIDs   *ui.Signal[[]string]
 	setsPicked   *ui.Signal[map[string]enginePins]
 	shellOn      *ui.Signal[bool]
+	adoptSel     *ui.Signal[[]string]
+	adopting     bool
+	seedMachine  string
+	seedRepo     string
 	machine      *ui.Signal[string]
 	autoMachine  *ui.Signal[bool]
 	sandbox      *ui.Signal[bool]
@@ -237,7 +165,7 @@ func newState(app *appstate.App) *session {
 		home:           ui.NewSignal(""),
 		machines:       ui.NewSignalFunc([]machineRow(nil), equalMachines),
 		sandboxes:      ui.NewSignalFunc([]string(nil), equalStrings),
-		github:         ui.NewSignalFunc(githubRepos{}, func(a, b githubRepos) bool { return a.Loaded == b.Loaded && slicesEqual(a.Repos, b.Repos) }),
+		github:         ui.NewSignalFunc(githubRepos{}, func(a, b githubRepos) bool { return a.Loaded == b.Loaded && slices.Equal(a.Repos, b.Repos) }),
 		loadedEngines:  ui.NewSignal(false),
 		loadedRepos:    ui.NewSignal(false),
 		loadedMachines: ui.NewSignal(false),
@@ -252,7 +180,7 @@ func newState(app *appstate.App) *session {
 		repoPicked:     ui.NewSignalFunc([]string(nil), equalStrings),
 		toClones:       ui.NewSignalFunc([]string(nil), equalStrings),
 		bases:          ui.NewSignalFunc(map[string]string{}, equalBases),
-		ungrouped:      ui.NewSignal(false),
+		ungrouped:      ui.NewSignal(true),
 		repoQuery:      ui.NewSignal(""),
 		branchName:     ui.NewSignal(""),
 		worktree:       ui.NewSignal(wt),
@@ -261,6 +189,7 @@ func newState(app *appstate.App) *session {
 		compareIDs:     ui.NewSignalFunc([]string(nil), equalStrings),
 		setsPicked:     ui.NewSignalFunc(map[string]enginePins{}, equalSets),
 		shellOn:        ui.NewSignal(false),
+		adoptSel:       ui.NewSignalFunc([]string(nil), equalStrings),
 		machine:        ui.NewSignal(""),
 		autoMachine:    ui.NewSignal(auto),
 		sandbox:        ui.NewSignal(false),
@@ -311,18 +240,6 @@ func slicesClone[T any](in []T) []T {
 	return append([]T(nil), in...)
 }
 
-func slicesEqual[T comparable](a, b []T) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for i := range a {
-		if a[i] != b[i] {
-			return false
-		}
-	}
-	return true
-}
-
 func imageMapEqual(a, b map[string]ui.ImageSource) bool {
 	if len(a) != len(b) {
 		return false
@@ -344,31 +261,7 @@ func slicesContains(list []string, v string) bool {
 	return false
 }
 
-func systemClipboard() ([]byte, []string) {
-	clip := ui.Current().Clipboard()
-	formats := clip.Formats()
-	has := func(f transfer.Format) bool {
-		for _, x := range formats {
-			if x == f {
-				return true
-			}
-		}
-		return false
-	}
-	if has(transfer.FileList) {
-		data := clip.Data(transfer.FileList, transfer.URIList)
-		if paths, err := data.Files(); err == nil && len(paths) > 0 {
-			return nil, paths
-		}
-	}
-	if has(transfer.PNG) {
-		data := clip.Data(transfer.PNG)
-		if b, err := data.Read(transfer.PNG); err == nil && len(b) > 0 {
-			return b, nil
-		}
-	}
-	return nil, nil
-}
+func systemClipboard() ([]byte, []string) { return attach.Clipboard() }
 
 func (s *session) dispatch(fn func()) {
 	if s.post != nil {
@@ -395,383 +288,9 @@ func (s *session) notify(msg string, isError bool) {
 }
 
 func startErrorText(err error) string {
-	if err == nil {
-		return ""
-	}
 	var api *bridge.APIError
-	if errors.As(err, &api) {
-		if api.Code == "CLONE_FAILED" {
-			return strings.Replace(i18n.Peek("newsession.cloneFailed"), "%s", api.Message, 1)
-		}
-		if api.Message != "" {
-			return api.Message
-		}
-		return api.Code
+	if errors.As(err, &api) && api.Code == "CLONE_FAILED" {
+		return strings.Replace(i18n.Peek("newsession.cloneFailed"), "%s", api.Message, 1)
 	}
-	if errors.Is(err, context.DeadlineExceeded) {
-		return "timeout"
-	}
-	return err.Error()
-}
-
-func (s *session) resync() {
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-	var machinesReply struct {
-		Machines  []machineRow `json:"machines"`
-		Sandboxes []string     `json:"sandboxes"`
-	}
-	machinesErr := s.request(ctx, "machines.list", nil, &machinesReply)
-	cancel()
-	if machinesErr == nil {
-		s.dispatch(func() {
-			s.machines.Set(machinesReply.Machines)
-			s.sandboxes.Set(machinesReply.Sandboxes)
-			s.loadedMachines.Set(true)
-			s.pruneMachines()
-		})
-	} else {
-		log.Printf("[rove-native] machines.list: %v", machinesErr)
-	}
-	s.dispatch(func() {
-		s.repProbed = map[string]bool{}
-		s.engProbed = map[string]bool{}
-		s.syncGen.Set(s.syncGen.Peek() + 1)
-	})
-	s.loadEngines()
-	s.loadRepos()
-	s.loadHome()
-	s.loadGithub()
-}
-
-func (s *session) loadEngines() {
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-	defer cancel()
-	var reply struct {
-		Engines   []engineRow `json:"engines"`
-		Preferred string      `json:"preferred"`
-	}
-	if err := s.request(ctx, "engines.list", nil, &reply); err != nil {
-		log.Printf("[rove-native] engines.list: %v", err)
-		return
-	}
-	for i := range reply.Engines {
-		e := &reply.Engines[i]
-		if e.Name == "" {
-			e.Name = e.ID
-		}
-		if e.Icon != nil {
-			e.SVG = parseEngineIcon(e.Icon)
-		}
-	}
-	s.dispatch(func() {
-		s.engines.Set(reply.Engines)
-		s.loadedEngines.Set(true)
-		if s.preferred.Peek() == "" && reply.Preferred != "" {
-			s.preferred.Set(reply.Preferred)
-		}
-	})
-}
-
-func (s *session) loadRepos() {
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-	defer cancel()
-	var reply struct {
-		Repos []string `json:"repos"`
-	}
-	if err := s.request(ctx, "repos.list", nil, &reply); err != nil {
-		log.Printf("[rove-native] repos.list: %v", err)
-		return
-	}
-	s.dispatch(func() {
-		s.reposSaved.Set(reply.Repos)
-		s.loadedRepos.Set(true)
-		if !s.repoTouched && len(s.repoPicked.Peek()) == 0 && !s.ungrouped.Peek() {
-			if start := s.defaultStartRepo(reply.Repos); start != "" {
-				s.repoPicked.Set([]string{start})
-			}
-		}
-		s.probeRepos(s.repoPicked.Peek())
-	})
-}
-
-func (s *session) defaultStartRepo(saved []string) string {
-	if t, ok := s.app.SelectedTask(); ok && !t.NoProject && t.Repo != "" {
-		return t.Repo
-	}
-	if len(saved) > 0 {
-		return saved[0]
-	}
-	return ""
-}
-
-func (s *session) loadHome() {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	var reply fsListing
-	if err := s.request(ctx, "fs.subdirs", map[string]any{"path": "~/"}, &reply); err != nil {
-		log.Printf("[rove-native] fs.subdirs: %v", err)
-		return
-	}
-	if reply.Home != "" {
-		s.dispatch(func() { s.home.Set(reply.Home) })
-	}
-}
-
-func (s *session) loadGithub() {
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-	defer cancel()
-	var reply struct {
-		Repos  []githubRepo `json:"repos"`
-		Reason string       `json:"reason"`
-	}
-	if err := s.request(ctx, "github.repos", nil, &reply); err != nil {
-		s.dispatch(func() { s.github.Set(githubRepos{Loaded: true}) })
-		return
-	}
-	s.dispatch(func() { s.github.Set(githubRepos{Repos: reply.Repos, Loaded: true}) })
-}
-
-func (s *session) pruneMachines() {
-	m := s.machine.Peek()
-	if m != "" {
-		found := false
-		for _, row := range s.machines.Peek() {
-			if row.Alias == m {
-				found = true
-				break
-			}
-		}
-		if !found {
-			s.machine.Set("")
-			s.remotePick.Set(remotePickState{})
-			s.remoteBase.Set("")
-		}
-	}
-	if s.sandbox.Peek() && !slicesContains(s.sandboxes.Peek(), "e2b") {
-		s.sandbox.Set(false)
-	}
-	if s.autoMachine.Peek() && len(s.machines.Peek()) == 0 && len(s.sandboxes.Peek()) == 0 {
-		s.autoMachine.Set(false)
-	}
-}
-
-func (s *session) probeRepos(paths []string) {
-	for _, p := range paths {
-		if p == "" || s.probed[p] {
-			continue
-		}
-		s.probed[p] = true
-		path := p
-		go func() {
-			ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-			defer cancel()
-			var res probeResult
-			err := s.request(ctx, "repo.probe", map[string]any{"path": path}, &res)
-			s.dispatch(func() {
-				if err != nil {
-					delete(s.probed, path)
-					return
-				}
-				s.setProbe(path, res)
-			})
-		}()
-	}
-}
-
-func (s *session) probeRemote(machine, path string) {
-	if machine == "" || path == "" {
-		return
-	}
-	key := machine + "\x00" + path
-	if s.probed[key] {
-		return
-	}
-	s.probed[key] = true
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-		defer cancel()
-		var res probeResult
-		err := s.request(ctx, "repo.probe", map[string]any{"machine": machine, "path": path}, &res)
-		s.dispatch(func() {
-			if err != nil {
-				delete(s.probed, key)
-				return
-			}
-			s.setProbe(key, res)
-		})
-	}()
-}
-
-func (s *session) setProbe(key string, res probeResult) {
-	next := maps.Clone(s.probes.Peek())
-	if next == nil {
-		next = map[string]probeResult{}
-	}
-	next[key] = res
-	s.probes.Set(next)
-}
-
-func (s *session) ensureRemoteMachine(machine string) {
-	if machine == "" {
-		s.ensureRemoteRepos("local")
-		return
-	}
-	s.ensureRemoteRepos(machine)
-	s.ensureRemoteEngines(machine)
-}
-
-func (s *session) ensureRemoteRepos(machine string) {
-	if machine == "" || s.repProbed[machine] {
-		return
-	}
-	s.repProbed[machine] = true
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-		defer cancel()
-		var reply struct {
-			Repos   []remoteRepo `json:"repos"`
-			Reason  string       `json:"reason"`
-			Message string       `json:"message"`
-		}
-		state := remoteRepoList{Loaded: true}
-		if err := s.request(ctx, "machines.repos", map[string]any{"machine": machine}, &reply); err != nil {
-			state.Failed = startErrorText(err)
-		} else {
-			state.Repos = reply.Repos
-			state.Reason = reply.Reason
-			state.Message = reply.Message
-		}
-		s.dispatch(func() {
-			next := maps.Clone(s.repoLists.Peek())
-			if next == nil {
-				next = map[string]remoteRepoList{}
-			}
-			next[machine] = state
-			s.repoLists.Set(next)
-			s.applyCarry(machine, state, next)
-		})
-	}()
-}
-
-func (s *session) applyCarry(machine string, state remoteRepoList, all map[string]remoteRepoList) {
-	if s.carryFrom == "" {
-		return
-	}
-	from := s.carryFrom
-	fromState, okFrom := all[from]
-	if from == machine || !okFrom || !fromState.Loaded || !state.Loaded {
-		return
-	}
-	if repoListProblem(fromState) != "" || repoListProblem(state) != "" {
-		s.carryFrom = ""
-		s.carryRef = ""
-		return
-	}
-	if !s.remotePick.Peek().Set {
-		s.remotePick.Set(carriedPick(s.carryRef, fromState.Repos, state.Repos))
-	}
-	s.carryFrom = ""
-	s.carryRef = ""
-}
-
-func repoListProblem(st remoteRepoList) string {
-	if st.Failed != "" {
-		return st.Failed
-	}
-	return st.Reason
-}
-
-func (s *session) ensureRemoteEngines(machine string) {
-	if machine == "" || s.engProbed[machine] {
-		return
-	}
-	s.engProbed[machine] = true
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-		defer cancel()
-		var reply struct {
-			Engines []remoteEngine `json:"engines"`
-		}
-		if err := s.request(ctx, "machines.engines", map[string]any{"machine": machine}, &reply); err != nil {
-			s.dispatch(func() { delete(s.engProbed, machine) })
-			return
-		}
-		s.dispatch(func() {
-			next := maps.Clone(s.remoteEngines.Peek())
-			if next == nil {
-				next = map[string][]remoteEngine{}
-			}
-			next[machine] = reply.Engines
-			s.remoteEngines.Set(next)
-		})
-	}()
-}
-
-func (s *session) snapshotPersisted() persisted {
-	wt := s.worktree.Peek()
-	auto := s.autoMachine.Peek()
-	return persisted{
-		Draft:           s.prompt.Peek(),
-		Worktree:        &wt,
-		PreferredEngine: s.preferred.Peek(),
-		EngineSets:      maps.Clone(s.savedSets),
-		AutoMachine:     &auto,
-		Attachments:     slicesClone(s.attachments.Peek()),
-	}
-}
-
-func (s *session) save() {
-	writePersisted(s.snapshotPersisted())
-}
-
-func (s *session) markDirty() {
-	s.saveDirty = true
-	if s.saveCancel != nil {
-		s.saveCancel()
-	}
-	if s.ctx != nil {
-		s.saveCancel = s.ctx.After(300*time.Millisecond, func() {
-			s.saveCancel = nil
-			if s.saveDirty {
-				s.saveDirty = false
-				s.save()
-			}
-		})
-	}
-}
-
-func (s *session) flushSave() {
-	if s.saveCancel != nil {
-		s.saveCancel()
-		s.saveCancel = nil
-	}
-	if s.saveDirty {
-		s.saveDirty = false
-		s.save()
-	}
-}
-
-func (s *session) remoteProblem(machine string, st remoteRepoList) string {
-	failed := func(detail string) string {
-		return replace2(i18n.Peek("newsession.remoteFailed"), machine, detail)
-	}
-	if st.Failed != "" {
-		return failed(st.Failed)
-	}
-	var key, msg string
-	switch st.Reason {
-	case "":
-		return ""
-	case "offline":
-		key = "newsession.remoteOffline"
-	case "outdated":
-		key = "newsession.remoteOutdated"
-	default:
-		msg = st.Message
-		if msg == "" {
-			msg = st.Reason
-		}
-		return failed(msg)
-	}
-	return strings.Replace(i18n.Peek(key), "%s", machine, 1)
+	return kit.ErrorText(err)
 }

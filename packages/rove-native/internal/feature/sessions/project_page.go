@@ -1,22 +1,26 @@
 package sessions
 
 import (
+	"fmt"
 	"maps"
 	"strconv"
+	"strings"
 	"time"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/feature"
+	"rove-native/internal/feature/convsearch"
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
+	"rove-native/internal/kit"
 	"rove-native/internal/listparts"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
 
-func projectView(app *state.App, _ *feature.Registry) {
+func projectView(app *state.App, r *feature.Registry) {
 	ctx := ui.Current()
 	p := projectPageFor(app)
 	sz := theme.Type(func() float64 { return app.Prefs.Get().UIFontSize })
@@ -30,6 +34,33 @@ func projectView(app *state.App, _ *feature.Registry) {
 		return d.rows[d.at(p.cursor.Get())].ID
 	})
 	ui.Watch(p.query.Get, func(_, _ string) { p.cursor.Set(0) })
+	said := convsearch.For(app, "sessions")
+	ui.Watch(func() string {
+		if p.picking.Get() {
+			return "\x00" + p.repo.Get()
+		}
+		return p.query.Get() + "\x00" + p.repo.Get()
+	}, func(now, _ string) {
+		text, scope, _ := strings.Cut(now, "\x00")
+		said.Run(text, scope)
+	})
+	ui.OnCleanup(func() { app.Post(said.Reset) })
+	listed := func() map[string]bool {
+		payload, repo := app.Payload.Get(), p.repo.Get()
+		ids := map[string]bool{}
+		for _, list := range [][]state.Task{payload.Tasks, payload.Archived} {
+			for _, t := range list {
+				if !t.Routine && !t.Deleting && (repo == "" || !ungroupedTask(t) && repoKey(t.Repo) == repoKey(repo)) {
+					ids[t.ID] = true
+				}
+			}
+		}
+		return ids
+	}
+	hasSaid := func() bool {
+		_, shown := listedSaid(said.State.Get(), listed())
+		return shown
+	}
 
 	ui.Column().Style(
 		s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Padding(24, 24, 16, 24), s.Align(s.Center),
@@ -54,7 +85,7 @@ func projectView(app *state.App, _ *feature.Registry) {
 			ui.Show(func() bool { return data.Get().pending }, func() {
 				projectPending(app)
 			}, func() {})
-			ui.Show(func() bool { d := data.Get(); return !d.pending && len(d.rows) == 0 }, func() {
+			ui.Show(func() bool { d := data.Get(); return !d.pending && len(d.rows) == 0 && !hasSaid() }, func() {
 				ui.Text(func() string {
 					switch {
 					case data.Get().searching:
@@ -74,6 +105,15 @@ func projectView(app *state.App, _ *feature.Registry) {
 				).EstimatedRowHeight(56).Label(func() string { return i18n.T("sessions.listLabel") }).
 					Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill))
 				ui.Watch(p.cursor.Get, func(at, _ int) { list.ScrollTo(data.Peek().at(at), 0) })
+			}, func() {})
+			ui.Show(hasSaid, func() {
+				ui.ScrollView().Style(s.Width(s.Fill), s.MaxHeight(280), s.Shrink(1)).Children(func() {
+					ui.DynamicOn(func() string { return fmt.Sprint(said.State.Get()) }, func(string) {
+						if st, shown := listedSaid(said.State.Peek(), listed()); shown {
+							projectSaid(app, r, st, p.repo.Peek() != "")
+						}
+					})
+				})
 			}, func() {})
 		})
 	})
@@ -234,7 +274,7 @@ func projectSession(app *state.App, ctx *ui.Context, a *actions, p *projectPage,
 				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 			)
 			if r.At > 0 {
-				ui.Text(listparts.RelativeAge(float64(r.At), float64(time.Now().UnixMilli()))).Style(
+				ui.Text(kit.Age(float64(time.Now().UnixMilli())-float64(r.At))).Style(
 					s.FontSize(sz.Meta), s.SingleLine(true), s.NoShrink(true), s.TextColor(muted),
 				)
 			}

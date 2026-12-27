@@ -12,6 +12,7 @@ import (
 
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -52,7 +53,7 @@ func (p *projectPage) archiveChosen(app *state.App, a *actions) {
 			err := app.Client.Request(call, "task.archive", map[string]any{"taskId": id, "archived": true}, nil)
 			cancel()
 			if err != nil {
-				a.toast(err)
+				app.Post(func() { kit.ToastError(a.ctx, err) })
 			}
 		}
 		app.Post(func() {

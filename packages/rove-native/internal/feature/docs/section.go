@@ -1,0 +1,234 @@
+package docs
+
+import (
+	"strconv"
+	"time"
+
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+
+	"rove-native/internal/editorui"
+	"rove-native/internal/icons"
+	"rove-native/internal/kit"
+	"rove-native/internal/state"
+)
+
+func ageOf(iso string) string {
+	t, err := time.Parse(time.RFC3339, iso)
+	if err != nil {
+		return ""
+	}
+	return kit.Age(float64(time.Since(t).Milliseconds()))
+}
+
+func authorName(by DocAuthor) string {
+	switch by.Kind {
+	case "person":
+		return trPeek("docs.byYou")
+	case "session":
+		if by.Title != "" {
+			return by.Title
+		}
+		return trPeek("docs.byUnknown")
+	}
+	return trPeek("docs.byUnknown")
+}
+
+func sectionView(app *state.App, m *Model, taskID string) {
+	if c := ui.Current(); c != nil {
+		m.ctx = c
+	}
+	m.sectionTask = taskID
+	ui.OnCleanup(func() {
+		if m.sectionTask == taskID {
+			m.sectionTask = ""
+		}
+	})
+	ui.Watch(app.RightPanel.Get, func(_, _ string) { m.wakeList(taskID) })
+	ui.Watch(app.Selected.Get, func(_, _ string) { m.wakeList(taskID) })
+	if c := ui.Current(); c != nil {
+		c.Post(func() { m.wakeList(taskID) })
+	} else {
+		m.wakeList(taskID)
+	}
+	list := m.listFor(taskID)
+	ui.Show(func() bool {
+		list.rev.Get()
+		return !list.notHere && (list.loaded || list.failed || list.loading)
+	}, func() {
+		sectionBody(app, m, taskID, list)
+	}, func() {})
+	newDocDialog(app, m)
+	renameDocDialog(app, m)
+	importDocDialog(app, m)
+}
+
+func sectionBody(app *state.App, m *Model, taskID string, list *listState) {
+	sz := kit.Type(app)
+	ui.Column().Style(
+		s.Width(s.Fill), s.Padding(0, 0, 6, 0), s.Gap(2),
+		s.BorderWidth(0, 0, 1, 0),
+		s.BorderColor(func() s.Color { return app.Palette.Get().LineFaint }),
+	).Children(func() {
+		ui.Row().Style(
+			s.Width(s.Fill), s.Height(28), s.Padding(0, 2, 0, 0), s.Gap(2), s.Align(s.Center),
+		).Children(func() {
+			hover := ui.NewSignal(false)
+			openBtn := ui.ButtonBase().Key("docs-section-toggle").Role(ui.RoleButton).
+				Label(func() string { return tr("docs.title") }).
+				Expanded(func() bool { list.rev.Get(); return list.open }).
+				OnHover(hover.Set).
+				OnClick(func() {
+					list.open = !list.open
+					list.bump()
+				}).
+				Style(
+					s.Grow(1), s.Height(26), s.Padding(0, 6), s.Gap(6), s.Align(s.Center), s.Justify(s.Start),
+					s.Cursor(s.CursorPointer), s.Radius(6),
+					s.Background(func() s.Color {
+						if hover.Get() {
+							return app.Palette.Get().Hover
+						}
+						return s.Transparent
+					}),
+				)
+			openBtn.Children(func() {
+				ui.Dynamic(func() {
+					name := "chevron-right"
+					if list.open {
+						name = "chevron-down"
+					}
+					icons.Icon(name).Style(
+						s.Width(12), s.Height(12),
+						s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+					)
+				})
+				ui.Text(func() string { return tr("docs.title") }).Style(
+					s.FontSize(sz.Meta), s.FontWeight(s.Medium), s.SingleLine(true),
+					s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+				)
+			})
+			kit.IconButton(app, kit.IconButtonProps{Icon: "file-upload", Label: func() string { return tr("docs.importTitle") }, Key: "docs-import-open", OnClick: func() {
+				m.openImportDialog(taskID)
+			}})
+			kit.IconButton(app, kit.IconButtonProps{Icon: "add", Label: func() string { return tr("docs.new") }, Key: "docs-new-open", OnClick: func() {
+				m.openNewDialog(taskID)
+			}})
+		})
+		ui.Show(func() bool { list.rev.Get(); return list.open }, func() {
+			ui.Column().Style(s.Width(s.Fill), s.Gap(2)).Children(func() {
+				ui.Show(func() bool { list.rev.Get(); return list.failed && !list.loaded }, func() {
+					editorui.ErrorRow(app, func() string {
+						list.rev.Get()
+						return fill(tr("artifact.failed"), "error", list.err)
+					}, func() { m.loadList(taskID, true) }, "docs-list-retry", 4, 10, 8, 10)
+				}, func() {
+					ui.Show(func() bool { list.rev.Get(); return list.loaded && len(list.docs) == 0 }, func() {
+						editorui.NoteLine(app, func() string { return tr("docs.empty") })
+					}, func() {
+						ui.Show(func() bool { list.rev.Get(); return list.stale }, func() {
+							editorui.NoteLine(app, func() string { return tr("artifact.stale") })
+						}, func() {})
+						ui.Dynamic(func() {
+							list.rev.Get()
+							docsRows(app, m, taskID, list)
+						})
+					})
+				})
+				ui.Dynamic(func() {
+					list.rev.Get()
+					deletedDocs(app, m, taskID, list)
+				})
+			})
+		}, func() {})
+	})
+}
+
+func docsRows(app *state.App, m *Model, taskID string, list *listState) {
+	sz := kit.Type(app)
+	ui.Column().Style(s.Width(s.Fill), s.Gap(1)).Children(func() {
+		for _, doc := range list.docs {
+			d := doc
+			hover := ui.NewSignal(false)
+			ui.Row().Style(
+				s.Width(s.Fill), s.Height(26), s.Padding(0, 2, 0, 4), s.Gap(2), s.Align(s.Center),
+				s.Radius(6),
+				s.Background(func() s.Color {
+					if m.active[taskID] == d.Name && m.app.RightPanel.Get() == "doc" {
+						return app.Palette.Get().AccentSoft
+					}
+					if hover.Get() {
+						return app.Palette.Get().Hover
+					}
+					return s.Transparent
+				}),
+			).Children(func() {
+				main := ui.ButtonBase().Key("doc-row:"+d.Name).Role(ui.RoleButton).
+					Label(func() string { return d.Name }).
+					Tooltip(func() string { return d.Path }).
+					OnHover(hover.Set).
+					OnClick(func() { m.openDoc(taskID, d.Name, false) }).
+					Style(
+						s.Grow(1), s.MinWidth(0), s.Height(26), s.Padding(0, 4, 0, 6), s.Gap(6),
+						s.Align(s.Center), s.Justify(s.Start), s.Cursor(s.CursorPointer),
+						s.Background(s.Transparent), s.BorderWidth(0),
+					)
+				main.Children(func() {
+					ui.Text(d.Name).Style(
+						s.FontSize(sz.Meta), s.Grow(1), s.MinWidth(0), s.SingleLine(true), s.Justify(s.Start),
+						s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+					)
+					ui.Text(func() string { return ageOf(d.ModifiedAt) }).Style(
+						s.FontSize(sz.Meta), s.NoShrink(true),
+						s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+					)
+				})
+			}).PopoverMenu(func(menu *ui.Menu) { m.docMenu(menu, taskID, d.Name, d.Path) })
+		}
+	})
+}
+
+func deletedDocs(app *state.App, m *Model, taskID string, list *listState) {
+	sz := kit.Type(app)
+	ui.Show(func() bool { list.rev.Get(); return len(list.deleted) > 0 }, func() {
+		ui.Column().Style(s.Width(s.Fill), s.Gap(2)).Children(func() {
+			ui.Button(func() string {
+				list.rev.Get()
+				return fill(tr("docs.deletedCount"), "count", strconv.Itoa(len(list.deleted)))
+			}).Key("docs-deleted-toggle").
+				OnClick(func() {
+					list.deletedOpen = !list.deletedOpen
+					list.bump()
+				}).Style(
+				s.Width(s.Fill), s.Height(26), s.Padding(0, 8), s.Justify(s.Start), s.FontSize(sz.Meta),
+				s.Background(s.Transparent), s.BorderWidth(0), s.Cursor(s.CursorPointer),
+				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+			)
+			ui.Show(func() bool { list.rev.Get(); return list.deletedOpen }, func() {
+				ui.Column().Style(s.Width(s.Fill), s.Gap(1)).Children(func() {
+					deleted := append([]ListedHistory(nil), list.deleted...)
+					for _, gone := range deleted {
+						g := gone
+						ui.Row().Style(
+							s.Width(s.Fill), s.Height(28), s.Padding(0, 8), s.Gap(6), s.Align(s.Center),
+						).Children(func() {
+							ui.Text(g.Name).Style(
+								s.FontSize(sz.Meta), s.Grow(1), s.MinWidth(0), s.SingleLine(true),
+								s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+							)
+							ui.Text(func() string {
+								return authorName(g.Latest.By) + " · " + ageOf(g.Latest.At)
+							}).Style(
+								s.FontSize(sz.Meta), s.NoShrink(true),
+								s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+							)
+							kit.IconButton(app, kit.IconButtonProps{Icon: "repeat", Label: func() string { return tr("docs.restoreDeleted") }, Key: "docs-deleted-restore:" + g.Name, OnClick: func() {
+								m.restoreDeleted(taskID, g)
+							}})
+						})
+					}
+				})
+			}, func() {})
+		})
+	}, func() {})
+}
