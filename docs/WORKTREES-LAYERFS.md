@@ -6,6 +6,8 @@ Set `experimental.layerfs` in `state.json` to an env file that sets `LAYERFS_BIN
 
 The first LayerFS session of a repo imports a fresh `git clone` of it into the Store, with the `node_modules` and `.venv` folders your checkout has at that moment. That first session takes longer: about a minute for 2 GB of dependencies. Every later one starts in seconds with those dependencies in place; run your install command to bring them up to date. Other ignored files stay out. Your `.git/info/exclude` is copied into every session. `.rove/clone-dirs` and `worktree.cloneIgnored` change what is taken ([Configuration](CONFIGURATION-REFERENCE.md#cloned-ignored-directories)). A session still starts from its base as the host repo has it now: commits made after the import are fetched into the mount when the session is created.
 
+**macOS asks for permission first.** The mount counts as a network volume, so macOS asks whether the app Rove runs in may read it: a terminal, or `bun` or `node` when Rove runs in the background. Until you answer, every read of the folder waits without an error. Rove tries one read after mounting. If there is no answer in 3 seconds, it unmounts the folder and says `LAYERFS_NO_ACCESS`. Answer the prompt on that Mac's screen, or turn on **Network Volumes** for that app in **System Settings → Privacy & Security → Files & Folders**, then try again. An engine that another program starts, such as a gateway's own `claude`, is asked about separately; Rove cannot check that one.
+
 Key differences from git worktrees:
 
 - **Checkpoints are LayerFS Commits:** `rove api checkpoint` commits the mount; `rewind` mounts a new Branch forked at that Commit in the same path. Close the session's terminals before `rewind` (`WORKSPACE_BUSY`).

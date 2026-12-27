@@ -9,6 +9,7 @@ import {
   LayerfsBackend,
   WorkspaceRegistry,
 } from "@sma1lboy/rove-core/orchestrator/workspace/index.ts"
+import { type LayerfsDeps, tryRead } from "@sma1lboy/rove-core/orchestrator/workspace/layerfs.ts"
 import { GitWorktreeManager } from "@sma1lboy/rove-core/orchestrator/worktree/manager.ts"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { BIN, FakeLayerfs, git, refuse } from "./fake-layerfs.ts"
@@ -24,6 +25,13 @@ let config: string | undefined
 let store: TaskIndexStore
 let orch: Orchestrator
 
+function orchestrator(deps: LayerfsDeps): Orchestrator {
+  const worktrees = new GitWorktreeManager()
+  const layerfs = new LayerfsBackend({ run: fake.run, configPath: () => config, statusTimeoutMs: 200, ...deps })
+  const workspaces = new WorkspaceRegistry([new GitWorktreeBackend(worktrees), new BorrowedBackend(), layerfs])
+  return new Orchestrator({ store, worktrees, workspaces })
+}
+
 beforeEach(async () => {
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), "rove-layerfs-"))
   repo = path.join(tmp, "repo")
@@ -37,15 +45,7 @@ beforeEach(async () => {
   vi.stubEnv("ROVE_HOME_DIR", path.join(tmp, "home"))
   store = new TaskIndexStore({ homeDir: path.join(tmp, "home") })
   await store.load()
-  const worktrees = new GitWorktreeManager()
-  const layerfs = new LayerfsBackend({
-    run: fake.run,
-    configPath: () => config,
-    platform: "linux",
-    statusTimeoutMs: 200,
-  })
-  const workspaces = new WorkspaceRegistry([new GitWorktreeBackend(worktrees), new BorrowedBackend(), layerfs])
-  orch = new Orchestrator({ store, worktrees, workspaces })
+  orch = orchestrator({ platform: "linux", tryRead: () => Promise.reject(new Error("only macOS needs this")) })
 })
 
 afterEach(() => {
@@ -355,6 +355,35 @@ describe("layerfs workspace backend", () => {
     await expect(orch.deleteTask(id)).rejects.toThrow(/LAYERFS_STATE_UNREADABLE/)
     await orch.deleteTask(id, { force: true })
     expect(store.get(id)).toBeUndefined()
+  })
+
+  describe("on a Mac that has not allowed network volumes", () => {
+    const hang = () => tryRead(path.join(tmp, "pid"), 200, ["/bin/sh", "-c", 'echo $$ > "$0"; exec sleep 60'])
+    const hung = () => Number(fs.readFileSync(path.join(tmp, "pid"), "utf8"))
+    const mac = (read: LayerfsDeps["tryRead"]) => {
+      orch.dispose()
+      orch = orchestrator({ platform: "darwin", osRelease: "26.3.0", tryRead: read })
+    }
+
+    it("a new session says what to allow, and leaves no mount and no stuck process", async () => {
+      mac(hang)
+      await expect(layerfsTask()).rejects.toThrow(/LAYERFS_NO_ACCESS.*Files & Folders/)
+      expect(fake.mounts.size).toBe(0)
+      expect(() => process.kill(hung(), 0)).toThrow(/ESRCH/)
+    })
+
+    it("a remount says so too, and comes back by itself once it is allowed", async () => {
+      let allowed = true
+      mac((dir) => (allowed ? tryRead(dir, 5000) : hang()))
+      const { id, dir } = await layerfsTask()
+      fake.crash()
+      allowed = false
+      await expect(orch.remountWorkspace(id)).rejects.toThrow(/LAYERFS_NO_ACCESS/)
+      expect(fake.mounts.size).toBe(0)
+      allowed = true
+      expect(await orch.remountWorkspace(id)).toEqual({})
+      expect(git("-C", dir, "branch", "--show-current").trim()).toBe("feat")
+    })
   })
 
   it("gives up on a status call that never answers, and works again afterwards", async () => {

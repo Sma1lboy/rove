@@ -1,4 +1,4 @@
-import { execFile } from "node:child_process"
+import { execFile, spawn } from "node:child_process"
 import { createHash } from "node:crypto"
 import { promises as fs, readFileSync } from "node:fs"
 import os from "node:os"
@@ -29,6 +29,7 @@ const DEFAULT_STORE = "rove"
 const CALLER = "rove"
 const DARWIN_MACOS_26 = 25
 const STATUS_TIMEOUT_MS = 30_000
+const READ_TIMEOUT_MS = 3_000
 
 export type Run = (
   file: string,
@@ -49,6 +50,29 @@ const execRun: Run = async (file, args, env, signal) => {
     const e = err as { stderr?: string; stdout?: string; message: string }
     throw new Error((e.stderr?.trim() || e.stdout?.trim() || e.message).slice(0, 2000))
   }
+}
+
+type Read = "ok" | "failed" | "no answer"
+
+export function tryRead(
+  dir: string,
+  timeoutMs: number,
+  [file, ...args]: readonly [string, ...string[]] = ["/bin/ls"],
+): Promise<Read> {
+  return new Promise((resolve) => {
+    let late = false
+    const child = spawn(file, [...args, dir], { stdio: "ignore" })
+    const timer = setTimeout(() => {
+      late = true
+      child.kill("SIGKILL")
+    }, timeoutMs)
+    const end = (read: Read) => {
+      clearTimeout(timer)
+      resolve(late ? "no answer" : read)
+    }
+    child.on("error", () => end("failed"))
+    child.on("exit", (code) => end(code === 0 ? "ok" : "failed"))
+  })
 }
 
 export function parseLayerfsEnv(text: string): Record<string, string> {
@@ -74,6 +98,7 @@ export interface LayerfsDeps {
   readonly platform?: NodeJS.Platform
   readonly osRelease?: string
   readonly statusTimeoutMs?: number
+  readonly tryRead?: (dir: string) => Promise<Read>
 }
 
 function stateFile(dir: string): string {
@@ -96,6 +121,7 @@ export class LayerfsBackend implements WorkspaceBackend {
   private readonly platform: NodeJS.Platform
   private readonly osRelease: string
   private readonly statusTimeoutMs: number
+  private readonly tryRead: (dir: string) => Promise<Read>
 
   constructor(deps: LayerfsDeps = {}) {
     this.run = deps.run ?? execRun
@@ -103,6 +129,7 @@ export class LayerfsBackend implements WorkspaceBackend {
     this.platform = deps.platform ?? process.platform
     this.osRelease = deps.osRelease ?? os.release()
     this.statusTimeoutMs = deps.statusTimeoutMs ?? STATUS_TIMEOUT_MS
+    this.tryRead = deps.tryRead ?? ((dir) => tryRead(dir, READ_TIMEOUT_MS))
   }
 
   async preflight(): Promise<void> {
@@ -230,6 +257,11 @@ export class LayerfsBackend implements WorkspaceBackend {
       workspace: string
     }
     s.ws = reply.workspace
+    if (this.platform !== "darwin") return
+    const read = await this.tryRead(dir)
+    if (read === "ok") return
+    await this.unmount(s, dir, { discard: true, gone: true })
+    throw noAccess(read)
   }
 
   private async unmount(
@@ -408,6 +440,16 @@ function layerfsName(slug: string): string {
     .replace(/^[^a-z0-9]+/, "")
     .slice(0, 40)
   return name || "task"
+}
+
+function noAccess(read: Exclude<Read, "ok">): Error {
+  const why =
+    read === "no answer"
+      ? "macOS is waiting for you to allow it"
+      : "the read was refused or failed, most likely by macOS"
+  return new Error(
+    `LAYERFS_NO_ACCESS: Rove cannot read the session's folder: ${why}. A LayerFS folder counts as a network volume. Answer the prompt on that Mac's screen, or turn on Network Volumes for the app Rove runs in (${path.basename(process.execPath)} when it runs in the background) in System Settings, Privacy & Security, Files & Folders. Then try again`,
+  )
 }
 
 function unavailable(why: string): Error {
