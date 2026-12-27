@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"path/filepath"
 	"sync"
 	"time"
 
@@ -253,6 +254,8 @@ type Model struct {
 	fileDrafts   map[string]*fileDraft
 	draftsFile   string
 	draftsOnDisk []byte
+	recent       []recentOf
+	recentFile   string
 	picked       map[string]string
 	lastCtx      *ui.Context
 	taskID       string
@@ -293,6 +296,9 @@ func modelFor(app *state.App) *Model {
 	if m == nil {
 		m = New(app)
 		m.loadDrafts(draftsPath())
+		if path := draftsPath(); path != "" {
+			m.loadRecent(filepath.Join(filepath.Dir(path), "recent-files.json"))
+		}
 		mygo.App.OnBeforeQuit(func(*mygo.QuitEvent) { m.keepOpenDrafts() })
 		models[app] = m
 	}
@@ -344,6 +350,7 @@ func (m *Model) session(id string) *session {
 	if s == nil {
 		s = &session{
 			id:          id,
+			recent:      m.recentFor(id),
 			rev:         ui.NewSignal(0),
 			query:       ui.NewSignal(""),
 			scope:       ui.NewSignal(scopeWorking),

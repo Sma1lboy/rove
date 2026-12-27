@@ -110,7 +110,7 @@ func (m *Model) openFile(s *session, p string) {
 	m.release(s, s.content)
 	s.opened = p
 	s.treeSel = p
-	rememberFile(s, p)
+	m.rememberFile(s, p)
 	for _, dir := range foldersAbove(p) {
 		s.expanded[dir] = true
 	}

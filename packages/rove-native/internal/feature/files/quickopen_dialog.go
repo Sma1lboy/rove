@@ -469,7 +469,25 @@ func quickRowView(app *state.App, m *Model, sess *session, r quickRow) {
 		Tooltip(r.open).
 		OnClick(func() { m.takeQuick(sess, r) }).
 		Children(func() {
-			ui.Text(func() string {
+			query, _ := parseQuickQuery(q.query.Peek())
+			var marks []bool
+			if r.kind == "file" && !r.folder && q.line == 0 {
+				marks = fileMatches(r.path, query)
+			}
+			part := func(shown string, from int, fallback func() string) ui.Element {
+				text := []rune(shown)
+				if marks == nil || from+len(text) > len(marks) {
+					return ui.Text(fallback)
+				}
+				return ui.RichText(func() {
+					ui.Spans(func() []ui.Span { return markedSpans(app, text, marks[from:from+len(text)]) })
+				})
+			}
+			nameFrom := 0
+			if dir != "" {
+				nameFrom = len([]rune(dir)) + 1
+			}
+			part(name, nameFrom, func() string {
 				if r.kind == "file" {
 					return name
 				}
@@ -478,7 +496,7 @@ func quickRowView(app *state.App, m *Model, sess *session, r quickRow) {
 				s.FontSize(sz.Body), s.SingleLine(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 			)
-			ui.Text(dir).Style(
+			part(dir, 0, func() string { return dir }).Style(
 				s.FontSize(sz.Meta), s.Grow(1), s.MinWidth(0), s.SingleLine(true),
 				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 			)
