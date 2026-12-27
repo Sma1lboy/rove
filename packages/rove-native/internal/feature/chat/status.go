@@ -16,7 +16,7 @@ import (
 )
 
 func (m *Model) liveStatusVisible() bool {
-	if st := m.Status.Get(); st == StatusLoading || st == StatusError {
+	if st := m.Status.Get(); st == StatusLoading || st == StatusError || m.Past.Get() {
 		return false
 	}
 	lv := m.Live.Get()
