@@ -1,3 +1,4 @@
+import { loadavg } from "node:os"
 import { execFileSync } from "node:child_process"
 import { existsSync } from "node:fs"
 import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from "node:fs/promises"
@@ -183,6 +184,8 @@ async function shoot(variant: string): Promise<void> {
 let launches = 0
 async function shootScene(scene: Scene, variant: string, mode: "light" | "dark", locale: "zh" | "en"): Promise<void> {
   {
+    // On a busy computer the next scene waits, so a long run gives way to other work.
+    while (loadavg()[0]! >= 18) await new Promise((done) => setTimeout(done, 5000))
     const turn = launches++
     const kind = homeOf(scene)
     const name = `${scene.id}-${variant}`
