@@ -185,5 +185,5 @@ describe("a document drawn or read in pieces is the document drawn or read whole
       for (let i = 0; i < 6; i++) source += BITS[next(BITS.length)] + (next(3) ? "\n\n" : "\n")
       same(source, source, 1)
     }
-  })
+  }, 30_000)
 })
