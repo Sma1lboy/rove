@@ -2,7 +2,10 @@ package worktrees
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"os"
+	"path/filepath"
 	"reflect"
 	"rove-native/internal/kit"
 	"slices"
@@ -67,6 +70,7 @@ type Model struct {
 	legacyErr  *ui.Signal[string]
 
 	gen, fullGen, confirmGen int
+	cacheFile                string
 	listedAt                 time.Time
 	legacyAsked              bool
 	ctx                      *ui.Context
@@ -147,7 +151,31 @@ func (m *Model) fresh() bool {
 	return !m.listedAt.IsZero() && time.Since(m.listedAt) < freshFor
 }
 
+// saveList keeps the last full listing, so the page opens on it after a restart.
+func saveList(file string, projects []Project) {
+	if file == "" {
+		return
+	}
+	if data, err := json.Marshal(projects); err == nil {
+		_ = os.WriteFile(file, data, 0o600)
+	}
+}
+
+func (m *Model) recall(stateDir string) {
+	if m.cacheFile != "" || stateDir == "" {
+		return
+	}
+	m.cacheFile = filepath.Join(stateDir, "worktrees.json")
+	var projects []Project
+	if data, err := os.ReadFile(m.cacheFile); err == nil && json.Unmarshal(data, &projects) == nil && !m.listed.Peek() {
+		m.projects.Set(projects)
+		m.listed.Set(true)
+		m.stale.Set(true)
+	}
+}
+
 func (m *Model) load(app *state.App, forced bool) {
+	m.recall(app.StateDir)
 	if app.Conn.Peek().Status != state.Open || (!forced && m.fresh()) {
 		return
 	}
@@ -183,6 +211,7 @@ func (m *Model) apply(gen int, network bool, projects []Project, err error) {
 	}
 	m.fullGen = gen
 	m.listedAt = time.Now()
+	saveList(m.cacheFile, projects)
 	m.removing.Set(slices.DeleteFunc(slices.Clone(m.removing.Peek()), func(path string) bool {
 		return !slices.ContainsFunc(projects, func(p Project) bool {
 			return slices.ContainsFunc(p.Worktrees, func(r Row) bool { return r.Path == path })
@@ -223,7 +252,7 @@ func (m *Model) confirmDelete(app *state.App) {
 				if !c.Force && errors.As(err, &api) && api.Code == "DIRTY_WORKTREE" {
 					c.Force, c.Reason = true, kit.ErrorText(err)
 				} else {
-					c.Err = kit.ErrorText(err)
+					c.Err = landflow.Fill("worktrees.delete.failed", "error", kit.ErrorText(err))
 				}
 				m.confirm.Set(c)
 				return
