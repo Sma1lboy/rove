@@ -251,7 +251,7 @@ func rowTitle(app *state.App, ctx *ui.Context, sz theme.TypeScale, name func() s
 			if text == "" {
 				return
 			}
-			attrs := s.Of(s.FontSize(sz.Title), s.SingleLine(true))
+			attrs := s.Of(s.FontSize(sz.Title()), s.SingleLine(true))
 			layout := p.ShapeText(text, attrs, r.W)
 			*paintedCut = p.ShapeText(text, attrs, 1e6).Width > r.W
 			y := r.Y + (r.H-layout.Height)/2
