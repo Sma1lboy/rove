@@ -68,6 +68,14 @@ func (m *Model) terminalComposer(app *state.App, ts *taskState, tab Tab, leaf st
 		return
 	}
 	taskID, tabID, leafID := ts.taskID, tab.ID, leaf
+	// One composer at a time: the chat model and its popovers are shared, so
+	// the terminal's steps aside while the side panel shows the chat.
+	ui.Show(func() bool { return !(m.chatBeside(taskID) && app.RightPanel.Get() == chatPanelID) }, func() {
+		m.chatComposer(app, ts, taskID, tabID, leafID)
+	}, func() {})
+}
+
+func (m *Model) chatComposer(app *state.App, ts *taskState, taskID, tabID, leafID string) {
 	m.hooks.ChatComposer(app, m.reg, taskID, tabID, func() bool {
 		if app.Selected.Peek() != taskID || ts.SelTab.Peek() != tabID {
 			return false

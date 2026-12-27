@@ -45,6 +45,7 @@ func appearanceSearch() []searchRow {
 		{id: "appearance.settingsStyle", labelKey: "settings.appearance.settingsStyle", keywords: "settings window page 设置 打开方式 浮窗 整页"},
 		{id: "appearance.railGroup", labelKey: "settings.appearance.railGroup", keywords: "session list group sort 会话列表 排序 分组"},
 		{id: "appearance.railFoldShowsActive", labelKey: "settings.appearance.railFoldShowsActive", hintKey: "settings.appearance.railFoldShowsActiveNote", keywords: "collapsed active sessions 折叠 活动会话"},
+		{id: "appearance.chatSidebar", labelKey: "settings.appearance.chatSidebar", hintKey: "settings.appearance.chatSidebarNote", keywords: "chat sidebar column 对话 聊天 侧栏"},
 		{id: "appearance.statusMark", labelKey: "settings.appearance.statusMark", keywords: "status mark engine dots 会话状态 点阵"},
 		{id: "appearance.statusGlyph", labelKey: "settings.appearance.statusGlyph", keywords: "status shape glyph dots moon 状态样式 月亮"},
 		{id: "appearance.sessionWave", labelKey: "settings.appearance.sessionWave", keywords: "new session wave 新会话 波纹"},
@@ -158,6 +159,7 @@ func appearanceView(app *state.App, m *model) {
 			m.toggleRow(app, "appearance.railFoldShowsActive", "settings.appearance.railFoldShowsActive",
 				"settings.appearance.railFoldShowsActiveNote", "railFoldShowsActive", true)
 		},
+		func() { chatSidebarRow(app) },
 		func() {
 			m.selectRow(app, "appearance.statusMark", "settings.appearance.statusMark", "", "statusMark", "both",
 				func() []string { return []string{"both", "engine", "dots"} },
@@ -173,6 +175,20 @@ func appearanceView(app *state.App, m *model) {
 			m.toggleRow(app, "appearance.sessionWave", "settings.appearance.sessionWave", "", "sessionWave", true)
 		},
 	)
+}
+
+// chatSidebarRow is a native setting, kept in the app's UI state.
+func chatSidebarRow(app *state.App) {
+	on := ui.NewSignal(app.ChatSidebar.Peek())
+	ui.Watch(on.Get, func(v, _ bool) {
+		if v != app.ChatSidebar.Peek() {
+			app.SetChatSidebar(v)
+		}
+	})
+	label := tr("settings.appearance.chatSidebar")
+	settingRow(app, "appearance.chatSidebar", label, tr("settings.appearance.chatSidebarNote"), func() {
+		ui.Switch(on, "").Key("setting-toggle:appearance.chatSidebar").Label(label)
+	})
 }
 
 func (m *model) fontRow(app *state.App, prefKey, stack, placeholder string, suggest []string) {

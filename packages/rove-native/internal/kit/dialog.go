@@ -46,6 +46,8 @@ type ConfirmProps struct {
 	Busy     func() bool
 	Error    func() string
 	OnCancel func()
+
+	Extra func() // drawn under the body, e.g. a link
 }
 
 // Confirm draws the dialog while p.Open is set. The confirm button has the
@@ -59,6 +61,9 @@ func Confirm(app *state.App, p ConfirmProps) {
 			s.FontSize(sz.Body), s.Wrap(true), s.LineHeight(theme.BodyLineHeight),
 			s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 		)
+		if p.Extra != nil {
+			p.Extra()
+		}
 		if p.Error != nil {
 			ui.Dynamic(func() {
 				if text := p.Error(); text != "" {
@@ -88,5 +93,17 @@ func Confirm(app *state.App, p ConfirmProps) {
 				p.OnConfirm()
 			}}).Focus()
 		})
+	})
+}
+
+// DialogHead is rove-web's dialog header: the title and a close button.
+func DialogHead(app *state.App, title func() string, closeKey string, onClose func()) ui.Element {
+	sz := Type(app)
+	return ui.Row().Style(s.Width(s.Fill), s.Gap(12), s.Align(s.Center)).Children(func() {
+		ui.Text(title).Style(
+			s.Grow(1), s.MinWidth(0), s.FontSize(sz.Display), s.FontWeight(s.Semibold), s.Wrap(true),
+			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+		)
+		CloseButton(app, closeKey, onClose)
 	})
 }

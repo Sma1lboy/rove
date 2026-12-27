@@ -735,6 +735,11 @@ func botBadge(app *state.App, pose BotPose) {
 	})
 }
 
+// StatusDots is the sidebar's status glyph for a row shown elsewhere.
+func StatusDots(app *state.App, ctx *ui.Context, row func() bridge.TaskRow) {
+	statusDots(app, ctx, func() Look { return LookOf(row()) }, func() float64 { return 0 }, 11, 3, 1)
+}
+
 func statusDots(app *state.App, ctx *ui.Context, lookPeek func() Look, sincePeek func() float64, size, dot, gap float32) {
 	ui.Box().Style(
 		s.Width(size), s.Height(size), s.NoShrink(true),

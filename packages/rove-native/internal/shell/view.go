@@ -414,7 +414,7 @@ func panelButtonsFor(app *state.App, reg *feature.Registry, panels []feature.Pan
 			}
 		}
 		for _, panel := range panels {
-			if panel.ID == "session-info" || seen[panel.ID] {
+			if panel.ID == "session-info" || panel.ID == "chat" || seen[panel.ID] {
 				continue
 			}
 			if bot && (panel.ID == "changes" || panel.ID == "context") {

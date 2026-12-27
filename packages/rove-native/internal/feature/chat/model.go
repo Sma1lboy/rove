@@ -44,6 +44,10 @@ type Model struct {
 	SubRetrying   *ui.Signal[bool]
 	Live          *ui.Signal[LiveView]
 	QuestionMoved *ui.Signal[bool]
+	Past          *ui.Signal[bool]
+	past          *session
+	pastTab       string
+	jump          *pendingJump
 	Forking       *ui.Signal[bool]
 	Rewind        *rewindState
 	themeGen      *ui.Signal[int]
@@ -83,6 +87,7 @@ func New(app *state.App) *Model {
 		SubRetrying:   ui.NewSignal(false),
 		Live:          ui.NewSignal(LiveView{}),
 		QuestionMoved: ui.NewSignal(false),
+		Past:          ui.NewSignal(false),
 		Forking:       ui.NewSignal(false),
 		Rewind:        newRewindState(),
 		themeGen:      ui.NewSignal(0),
