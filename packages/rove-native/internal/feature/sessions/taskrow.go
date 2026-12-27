@@ -123,10 +123,15 @@ func taskRow(r *rail, it Item, engines *ui.Signal[engineIcons], faces *ui.Signal
 			menu(m)
 		}).
 			OnClick(func() {
+				surface := keys.SurfaceSidebar
 				if !r.pickClick(it, ctx.Modifiers()) {
+					// The open session keeps its input focused, as in rove-web.
+					if app.Selected.Peek() == it.ID && app.Page.Peek() == "" {
+						surface = keys.SurfaceWorkspace
+					}
 					app.Select(it.ID)
 				}
-				keys.FocusSurface(app, keys.SurfaceSidebar)
+				keys.FocusSurface(app, surface)
 			}).
 			Key("session:" + it.ID).Role(ui.RoleButton).Label(name).
 			Description(func() string {
