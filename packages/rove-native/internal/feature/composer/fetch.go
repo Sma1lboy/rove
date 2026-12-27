@@ -117,12 +117,16 @@ func (s *composerState) fetchEngines() {
 			Engines []engineInfo `json:"engines"`
 		}
 		err := s.do(ctx, "engines.list", map[string]any{"all": true}, &reply)
+		var bot struct {
+			Engines []string `json:"engines"`
+		}
+		_ = s.do(ctx, "bots.engines", nil, &bot)
 		s.dispatch(func() {
 			s.enginesBusy = false
 			if err != nil {
 				return
 			}
-			s.engines = reply.Engines
+			s.engines, s.botEngines = reply.Engines, bot.Engines
 			for i := range s.engines {
 				icon := icons.ParseEngineIcon(s.engines[i].Icon)
 				s.engines[i].icon = engineIcon{svg: icon.SVG, img: icon.Img}

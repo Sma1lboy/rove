@@ -3,6 +3,8 @@ package composer
 import (
 	"context"
 	"errors"
+	"maps"
+	"slices"
 	"strings"
 	"time"
 
@@ -34,6 +36,12 @@ type pickRow struct {
 	Run      func()
 }
 
+// botSession is true where the engine is changed through bots.*, not tab.setEngine.
+func (sc *composerState) botSession() bool {
+	t, ok := taskByID(sc.app, sc.taskID)
+	return ok && (t.Connector == "bot" || t.Connector == "bot-chat")
+}
+
 func (sc *composerState) pinned() (model, effort string) {
 	raw := sc.modelRaw[sc.key()]
 	if raw.Pinned != nil {
@@ -41,6 +49,9 @@ func (sc *composerState) pinned() (model, effort string) {
 	}
 	if raw.Effort != nil {
 		effort = *raw.Effort
+	}
+	if sc.botSession() {
+		model = sc.modelSig.Peek().Model
 	}
 	return model, effort
 }
@@ -101,7 +112,7 @@ func (sc *composerState) pickRows(c engineChoiceState) []pickRow {
 			if e.Ready != nil && !*e.Ready && id != info.Engine {
 				continue
 			}
-			if id != info.Engine && sc.tab() != firstTab {
+			if bot := sc.botSession(); id != info.Engine && (!bot && sc.tab() != firstTab || bot && !slices.Contains(sc.botEngines, id)) {
 				continue
 			}
 			spec.engines = append(spec.engines, pickRow{Key: "composer-engine-option:" + id, Label: e.Name, Selected: id == c.Engine, Run: func() {
@@ -232,6 +243,9 @@ func (sc *composerState) apply(when string) {
 	if when == "next-start" {
 		op, args = "task.setEngine", map[string]any{"taskId": taskID, "engine": c.Engine, "model": c.Model, "effort": c.Effort}
 	}
+	bot, other := sc.botSession(), c.Engine != sc.modelSig.Peek().Engine
+	at := map[string]any{"taskId": taskID, "tabId": sc.tab()}
+	newModel, newEffort := c.Model != model, c.Effort != effort
 	sc.modelBusy.Set(true)
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
@@ -239,7 +253,12 @@ func (sc *composerState) apply(when string) {
 		var reply struct {
 			Applied string `json:"applied"`
 		}
-		err := sc.do(ctx, op, args, &reply)
+		var err error
+		if bot {
+			err = sc.applyBot(ctx, at, c, other, newModel, newEffort, &reply.Applied)
+		} else {
+			err = sc.do(ctx, op, args, &reply)
+		}
 		sc.dispatch(func() {
 			sc.modelBusy.Set(false)
 			if err != nil {
@@ -252,6 +271,9 @@ func (sc *composerState) apply(when string) {
 					sc.editChoice(func(c *engineChoiceState) { c.Error, c.Asking = msg, false })
 				} else {
 					sc.toastError(msg)
+				}
+				if bot {
+					sc.fetchModel(taskID)
 				}
 				return
 			}
@@ -270,6 +292,40 @@ func (sc *composerState) apply(when string) {
 			}
 		})
 	}()
+}
+
+// applyBot switches a bot the way the web menu does: no restart timing to choose.
+func (sc *composerState) applyBot(ctx context.Context, at map[string]any, c engineChoiceState, other, newModel, newEffort bool, applied *string) error {
+	args := maps.Clone(at)
+	if other {
+		args["engine"] = c.Engine
+		if c.Model != "" {
+			args["model"] = c.Model
+		}
+		if c.Effort != "" {
+			args["effort"] = c.Effort
+		}
+		return sc.do(ctx, "bots.setEngine", args, nil)
+	}
+	if newModel {
+		args["model"] = c.Model
+		if err := sc.do(ctx, "bots.setModel", args, nil); err != nil {
+			return err
+		}
+	}
+	if !newEffort {
+		return nil
+	}
+	args = maps.Clone(at)
+	if c.Effort != "" {
+		args["effort"] = c.Effort
+	}
+	var reply struct {
+		Applied string `json:"applied"`
+	}
+	err := sc.do(ctx, "bots.setEffort", args, &reply)
+	*applied = reply.Applied
+	return err
 }
 
 func (sc *composerState) engineName(id string) string {
@@ -354,9 +410,17 @@ func engineFoot(app *state.App, sc *composerState) {
 		other := c.Engine != sc.modelSig.Peek().Engine
 		alive := sc.engineRunning()
 		working := sc.working() && alive
+		bot := sc.botSession()
+		model, _ := sc.pinned()
 		name := sc.engineName(c.Engine)
 		note := i18n.T("composer.restartNote")
 		switch {
+		case bot && other && sc.working():
+			note = i18n.T("composer.botBusy")
+		case bot && other:
+			note = strings.NewReplacer("{engine}", name, "{from}", sc.modelSig.Peek().Name).Replace(i18n.T("composer.botSwitchNote"))
+		case bot:
+			note = ""
 		case other:
 			note = strings.ReplaceAll(i18n.T("composer.elsewhereNote"), "{engine}", name)
 		case !alive:
@@ -366,10 +430,12 @@ func engineFoot(app *state.App, sc *composerState) {
 		case working:
 			note = i18n.T("composer.stillAnswering") + " " + note
 		}
-		ui.Text(note).Style(
-			s.Padding(8, 12, 0, 12), s.FontSize(kit.Type(app).Meta), s.LineHeight(1.4),
-			s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
-		)
+		if note != "" {
+			ui.Text(note).Style(
+				s.Padding(8, 12, 0, 12), s.FontSize(kit.Type(app).Meta), s.LineHeight(1.4),
+				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+			)
+		}
 		if c.Error != "" {
 			ui.Text(c.Error).Style(
 				s.Padding(4, 12, 0, 12), s.FontSize(kit.Type(app).Meta),
@@ -379,7 +445,10 @@ func engineFoot(app *state.App, sc *composerState) {
 		button := func(key, label string, accent bool, run func()) {
 			kit.Button(app, kit.ButtonProps{
 				Key: key, Tone: kit.PrimaryIf(accent), OnClick: run,
-				Disabled: func() bool { return sc.modelBusy.Get() },
+				Disabled: func() bool {
+					// A bot switches engine only while idle, and cannot go back to the default model.
+					return sc.modelBusy.Get() || bot && (other && sc.working() || !other && c.Model == "" && model != "")
+				},
 				Label: func() string {
 					if sc.modelBusy.Get() {
 						return i18n.T("composer.restarting")
@@ -390,6 +459,12 @@ func engineFoot(app *state.App, sc *composerState) {
 		}
 		ui.Row().Style(s.Width(s.Fill), s.Padding(8), s.Gap(8), s.Justify(s.End), s.Wrap(true)).Children(func() {
 			switch {
+			case bot:
+				label := i18n.T("composer.apply")
+				if other {
+					label = strings.ReplaceAll(i18n.T("composer.botSwitch"), "{engine}", name)
+				}
+				button("composer-engine-bot", label, true, func() { sc.apply("after-turn") })
 			case other:
 				// Only the first tab's engine follows the session's own setting.
 				if sc.tab() == "tab-1" {
