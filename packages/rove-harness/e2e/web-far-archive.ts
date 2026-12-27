@@ -71,7 +71,18 @@ async function click(page: Page, id: string, phone: boolean, gone = `[data-row='
 async function timed(page: Page, item: Locator, gone: string, shown = false): Promise<number> {
   await page.evaluate(
     ([gone, shown]) => {
-      const w = window as unknown as { took?: number; back?: number }
+      const w = window as unknown as { took?: number; back?: number; round?: number; busy?: string[] }
+      const round = (w.round ?? 0) + 1
+      w.round = round
+      w.busy = []
+      if (PerformanceObserver.supportedEntryTypes?.includes("long-animation-frame"))
+        new PerformanceObserver((list, own) => {
+          if (w.round !== round) return own.disconnect()
+          for (const entry of list.getEntries() as (PerformanceEntry & { scripts?: { duration: number; invoker: string; sourceURL: string; sourceFunctionName: string }[]; styleAndLayoutStart?: number; renderStart?: number })[])
+            w.busy?.push(
+              `${Math.round(entry.startTime)}+${Math.round(entry.duration)} render@${Math.round(entry.renderStart ?? 0)} layout@${Math.round(entry.styleAndLayoutStart ?? 0)} ${(entry.scripts ?? []).map((one) => `${one.invoker} ${one.sourceFunctionName} ${one.sourceURL.split("/").pop()} ${Math.round(one.duration)}`).join("; ")}`,
+            )
+        }).observe({ type: "long-animation-frame" })
       w.took = undefined
       w.back = 0
       const there = () =>
@@ -80,7 +91,9 @@ async function timed(page: Page, item: Locator, gone: string, shown = false): Pr
         "click",
         () => {
           const from = performance.now()
+          w.busy?.push(`click@${Math.round(from)}`)
           const look = () => {
+            if (w.round !== round) return
             const now = there()
             if (w.took === undefined && now === shown) w.took = performance.now() - from
             else if (w.took !== undefined && now !== shown) w.back = (w.back ?? 0) + 1
@@ -96,7 +109,12 @@ async function timed(page: Page, item: Locator, gone: string, shown = false): Pr
   await item.click()
   const took = () => page.evaluate(() => (window as unknown as { took?: number }).took)
   await until(async () => (await took()) !== undefined, 5_000)
-  return (await took()) ?? 99_999
+  const ms = (await took()) ?? 99_999
+  if (ms > 100) {
+    await page.waitForTimeout(400)
+    console.log(`· slow fold, ${Math.round(ms)} ms: ${JSON.stringify(await page.evaluate(() => (window as unknown as { busy?: string[] }).busy))}`)
+  }
+  return ms
 }
 
 const flickers = (page: Page) => page.evaluate(() => (window as unknown as { back?: number }).back ?? 0)
