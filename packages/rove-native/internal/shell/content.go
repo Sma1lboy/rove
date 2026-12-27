@@ -103,6 +103,11 @@ func mainPane(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar]
 		s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Position(s.Relative),
 		s.Background(func() s.Color { return app.Palette.Get().Paper }),
 	).Children(func() {
+		// Pages other than the chat draw no header of their own to move the window by. First child, so
+		// whatever a page puts over the strip takes the pointer before it.
+		ui.Show(func() bool { return !chatPageActive(app, reg) && bar.Get().Height > 0 }, func() {
+			ui.Box().Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Height(34)).DragWindow()
+		}, func() {})
 		ui.Show(func() bool { return chatPageActive(app, reg) && !wksp.TabStripVisible(app, reg) }, func() {
 			sessionHeader(app, reg, bar)
 		}, func() {})
