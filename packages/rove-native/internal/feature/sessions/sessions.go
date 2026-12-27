@@ -137,7 +137,8 @@ func View(app *state.App, reg *feature.Registry) {
 				Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill))
 			list.Scrollbars(false)
 			r.list = list
-			list.OnKey(r.onKey)
+			// A list takes no focus until it chooses rows; without it no sidebar key arrives.
+			list.Focusable().OnKey(r.onKey)
 			r.pickBar()
 		})
 		keys.SetFocusTarget(app, keys.SurfaceSidebar, func() {

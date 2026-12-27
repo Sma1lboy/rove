@@ -230,10 +230,14 @@ func registerRailCommands(reg *feature.Registry) {
 		reg.AddCommand(feature.Command{
 			ID: id, Title: func() string { return i18n.T("sessions." + key) }, Bindings: []string{binding},
 			Run: func(app *state.App) {
-				if r := railFor(app); r != nil {
-					keys.FocusSurface(app, keys.SurfaceSidebar)
-					do(r)
-				}
+				// From the menu or the palette the sidebar may be folded away.
+				app.SidebarOpen.Set(true)
+				app.Post(func() {
+					if r := railFor(app); r != nil {
+						keys.FocusSurface(app, keys.SurfaceSidebar)
+						do(r)
+					}
+				})
 			},
 		})
 	}
