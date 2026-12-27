@@ -91,6 +91,7 @@ type fileContent struct {
 	applying       bool
 	editOff        func()
 	editTimer      func()
+	draftTimer     func()
 	busy           bool
 	loading        bool
 	ready          bool
@@ -241,14 +242,16 @@ type Model struct {
 	ctx *ui.Context
 	reg *feature.Registry
 
-	sessions   map[string]*session
-	noteDrafts map[string]*noteDraft
-	draftSeq   int
-	fileDrafts map[string]*fileDraft
-	picked     map[string]string
-	lastCtx    *ui.Context
-	taskID     string
-	panel      panelKind
+	sessions     map[string]*session
+	noteDrafts   map[string]*noteDraft
+	draftSeq     int
+	fileDrafts   map[string]*fileDraft
+	draftsFile   string
+	draftsOnDisk []byte
+	picked       map[string]string
+	lastCtx      *ui.Context
+	taskID       string
+	panel        panelKind
 
 	pollCancel func()
 	polling    bool
@@ -284,6 +287,8 @@ func modelFor(app *state.App) *Model {
 	m := models[app]
 	if m == nil {
 		m = New(app)
+		m.loadDrafts(draftsPath())
+		mygo.App.OnBeforeQuit(func(*mygo.QuitEvent) { m.keepOpenDrafts() })
 		models[app] = m
 	}
 	return m

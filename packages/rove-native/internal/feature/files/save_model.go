@@ -50,7 +50,7 @@ func (m *Model) keepFileDraft(s *session, c *fileContent) {
 		return
 	}
 	if !c.editor.Buffer.Modified() {
-		delete(m.fileDrafts, m.fileDraftKey(s, c))
+		m.dropFileDraft(m.fileDraftKey(s, c))
 		return
 	}
 	d := &fileDraft{text: c.editor.Buffer.String(), rev: c.rev, held: c.held, encoding: c.encoding}
@@ -58,6 +58,7 @@ func (m *Model) keepFileDraft(s *session, c *fileContent) {
 		d.kept = c.conflict.kept
 	}
 	m.fileDrafts[m.fileDraftKey(s, c)] = d
+	m.writeDrafts()
 }
 
 func (m *Model) stopSaveTimer(c *fileContent) {
@@ -95,6 +96,7 @@ func (m *Model) flush(s *session, c *fileContent) {
 		return
 	}
 	m.stopSaveTimer(c)
+	m.stopDraftTimer(c)
 	if !c.editor.Buffer.Modified() {
 		return
 	}
@@ -278,7 +280,7 @@ func (m *Model) finishSave(s *session, c *fileContent, r saveResult) {
 				m.saveContent(s, c)
 			}
 		} else {
-			delete(m.fileDrafts, m.fileDraftKey(s, c))
+			m.dropFileDraft(m.fileDraftKey(s, c))
 		}
 		if current {
 			m.loadDiffBase(s, c)
@@ -290,9 +292,10 @@ func (m *Model) finishSave(s *session, c *fileContent, r saveResult) {
 func (m *Model) adoptSaved(s *session, c *fileContent, r saveResult) {
 	if d := m.fileDrafts[m.fileDraftKey(s, c)]; d != nil && d.rev == r.base {
 		if d.text == r.text {
-			delete(m.fileDrafts, m.fileDraftKey(s, c))
+			m.dropFileDraft(m.fileDraftKey(s, c))
 		} else {
 			d.rev = r.reply.Rev
+			m.writeDrafts()
 		}
 	}
 	if !c.ready || c.editor == nil || c.rev != r.base {
