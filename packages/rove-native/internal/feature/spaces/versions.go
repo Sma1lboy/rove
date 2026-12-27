@@ -179,7 +179,7 @@ func versionsDialog(app *state.App, m *Model, ctx *ui.Context) {
 		if st == nil {
 			return
 		}
-		panel.Style(kit.Panel(app, 520), s.MaxHeight(s.Percent(86)))
+		panel.Style(kit.Panel(app, 440), s.MaxHeight(s.Percent(76)))
 		ui.Text(func() string { return tr("spaces.versions.name") }).Style(
 			s.FontSize(sz.Title), s.FontWeight(s.Bold),
 			s.TextColor(func() s.Color { return app.Palette.Get().Ink }))
@@ -219,23 +219,34 @@ func versionList(app *state.App, ctx *ui.Context, st *versionsState, info SpaceI
 		editorui.PlaceholderLine(app, func() string { return tr("spaces.versions.none") })
 		return
 	}
-	for _, v := range st.list {
+	chip := func(label string, ink, ground func() s.Color) {
+		ui.Text(func() string { return tr(label) }).Style(
+			s.FontSize(sz.Meta), s.Padding(0, 6), s.Radius(6), s.TextColor(ink), s.Background(ground))
+	}
+	for i, v := range st.list {
 		n := strconv.Itoa(v.Version)
 		newest := v.Version == info.Version
 		open := st.picked != nil && st.picked.version == v.Version
 		if open && st.picked.newest != newest && !st.picked.busy {
 			st.picked = &goBack{version: v.Version, newest: newest, rev: v.Rev != nil, back: ui.NewSignal(0)}
 		}
+		if i > 0 {
+			ui.Box().Style(s.Width(s.Fill), s.Height(1), s.NoShrink(true),
+				s.Background(func() s.Color { return app.Palette.Get().Line }))
+		}
 		ui.Row().Style(s.Width(s.Fill), s.MinHeight(48), s.Gap(12), s.Align(s.Center)).Children(func() {
 			ui.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
 				ui.Row().Style(s.Gap(8), s.Align(s.Center), s.Wrap(true)).Children(func() {
 					ui.Text(func() string { return fill(tr("spaces.versions.one"), "n", n) }).Style(s.FontSize(sz.Body), ink)
 					if v.Version == info.Good {
-						ui.Text(func() string { return tr("spaces.versions.current") }).Style(
-							s.FontSize(sz.Meta), s.TextColor(func() s.Color { return app.Palette.Get().Accent }))
+						chip("spaces.versions.current",
+							func() s.Color { return app.Palette.Get().Accent },
+							func() s.Color { return app.Palette.Get().AccentSoft })
 					}
 					if !v.Good {
-						ui.Text(func() string { return tr("spaces.versions.notGoodYet") }).Style(s.FontSize(sz.Meta), subtle)
+						chip("spaces.versions.notGoodYet",
+							func() s.Color { return app.Palette.Get().Muted },
+							func() s.Color { return app.Palette.Get().Inset })
 					}
 				})
 				ui.Text(func() string {

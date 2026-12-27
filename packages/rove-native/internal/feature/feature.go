@@ -154,6 +154,7 @@ type Command struct {
 type Registry struct {
 	tabs           Tabs
 	widgetsDialog  WidgetsDialog
+	notesBar       NotesBar
 	initialPage    string
 	sidebar        []SidebarSlot
 	pages          []Page
@@ -239,6 +240,17 @@ func (r *Registry) CurrentTab(app *state.App, taskID string) string {
 func (r *Registry) SelectTab(app *state.App, taskID, tabID string) {
 	if r.tabs.Select != nil {
 		r.tabs.Select(app, taskID, tabID)
+	}
+}
+
+// NotesBar draws the review notes of a file under its preview.
+type NotesBar func(app *state.App, taskID, path string)
+
+func (r *Registry) SetNotesBar(n NotesBar) { r.notesBar = n }
+
+func (r *Registry) NotesBar(app *state.App, taskID, path string) {
+	if r.notesBar != nil {
+		r.notesBar(app, taskID, path)
 	}
 }
 

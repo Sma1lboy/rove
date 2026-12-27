@@ -207,7 +207,12 @@ func (st *pageState) fetch(force bool) {
 		if !force && prevVersion != "" {
 			version, size, err := probeVersion(st.app, taskID, path)
 			if err == nil && version == prevVersion && size == prevSize {
-				done(func() {})
+				done(func() {
+					if st.stale {
+						st.stale = false
+						st.bump()
+					}
+				})
 				return
 			}
 		}

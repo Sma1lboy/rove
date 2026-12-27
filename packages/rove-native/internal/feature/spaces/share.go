@@ -160,7 +160,7 @@ func shareDialog(app *state.App, m *Model, ctx *ui.Context) {
 			return
 		}
 		ui.OnCleanup(st.release)
-		panel.Style(kit.Panel(app, 560), s.MaxHeight(s.Percent(86)))
+		panel.Style(kit.Panel(app, 440), s.MaxHeight(s.Percent(76)))
 		ui.Text(func() string { return tr("spaces.share.title") }).Style(s.FontSize(sz.Title), s.FontWeight(s.Bold), ink)
 		ui.Text(func() string { return tr("spaces.share.lead") }).Style(s.FontSize(sz.Body), s.Wrap(true), muted)
 		ui.Text(func() string {
@@ -221,10 +221,9 @@ func shareRowView(app *state.App, ctx *ui.Context, st *shareState, role string) 
 			return fill(tr("spaces.share.opened"), "time", dayClock(*link.OpenedAt))
 		}).Style(s.FontSize(sz.Meta), s.Wrap(true), muted)
 		if fresh {
-			ui.Text(row.url).Selectable().Style(
-				s.Width(s.Fill), s.FontSize(sz.Meta), s.Height(28), s.Padding(4, 8), s.Radius(8),
-				s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
-				s.SingleLine(true), ink)
+			field := ui.TextInput(ui.NewSignal(row.url)).SetTextSelection(0, len(row.url))
+			field.Style(kit.Input(app), s.Width(s.Fill)).ReadOnly(true).AutoFocus().
+				Label(func() string { return tr("guest.copy") })
 		} else if link != nil {
 			ui.Text(func() string { return tr("guest.remakeHint") }).Style(s.FontSize(sz.Meta), muted)
 		}

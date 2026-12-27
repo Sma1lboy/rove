@@ -1,12 +1,16 @@
 package artifacts
 
 import (
+	"crypto/rand"
+	"encoding/hex"
+	"errors"
 	"strconv"
 	"strings"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"rove-native/internal/bridge"
 	"rove-native/internal/editorui"
 	"rove-native/internal/feature"
 	"rove-native/internal/icons"
@@ -17,6 +21,18 @@ import (
 // Sends on their way, by note key; kept past the view so leaving a file and
 // coming back cannot send twice.
 var notesSending = map[string]bool{}
+
+// A send whose outcome is unknown, by note key: sending the same message again
+// carries the same key, so the daemon delivers it once.
+var notesDoubt = map[string]noteSend{}
+
+type noteSend struct{ message, once string }
+
+func newOnce() string {
+	var b [12]byte
+	rand.Read(b[:])
+	return hex.EncodeToString(b[:])
+}
 
 type notesBarState struct {
 	reg    *feature.Registry
@@ -164,6 +180,10 @@ func (st *notesBarState) send() {
 		return
 	}
 	message := reviewMessage(st.path, list)
+	send := notesDoubt[st.key]
+	if send.message != message {
+		send = noteSend{message, newOnce()}
+	}
 	notesSending[st.key] = true
 	st.bump()
 	type sendReply struct {
@@ -175,8 +195,17 @@ func (st *notesBarState) send() {
 		"tabId":  tabID,
 		"prompt": message,
 		"aside":  true,
+		"once":   send.once,
 	}, func(reply sendReply, err error) {
 		delete(notesSending, st.key)
+		delete(notesDoubt, st.key)
+		if kit.Uncertain(err) {
+			// A spent key answers no more; the next send needs a new one.
+			var api *bridge.APIError
+			if !errors.As(err, &api) || !api.Spent {
+				notesDoubt[st.key] = send
+			}
+		}
 		switch {
 		case kit.Uncertain(err):
 			// The notes stay: only the conversation can tell whether they came.

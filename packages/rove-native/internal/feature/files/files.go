@@ -778,6 +778,7 @@ func contentDynamic(app *state.App, m *Model, sess *session, c *fileContent) {
 		switch {
 		case c.kind == contentText || key == "md-src|"+c.path || key == "md-edit|"+c.path:
 			m.editorView(sess, c)
+			return
 		case c.kind == contentMarkdown:
 			opts := m.markdownOptions(sess, c)
 			found := &ui.TextHighlight{
@@ -873,6 +874,10 @@ func contentDynamic(app *state.App, m *Model, sess *session, c *fileContent) {
 					}
 				})
 			})
+		}
+		switch c.kind {
+		case contentMarkdown, contentImage, contentPDF, contentAudio, contentVideo:
+			m.reg.NotesBar(app, sess.id, c.path)
 		}
 	})
 }

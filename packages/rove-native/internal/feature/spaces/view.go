@@ -186,6 +186,14 @@ func arrive() s.Attr {
 	)
 }
 
+// crossfade is rove-web's 150ms swap between two versions of a page.
+func crossfade() s.Attr {
+	if c := ui.Current(); c != nil && c.Preferences().ReduceMotion {
+		return s.Of()
+	}
+	return ui.Animate(&ui.Transition{Animation: ui.Animation{Duration: 150 * time.Millisecond}, Opacity: true})
+}
+
 func lineStyle() []s.Attr {
 	return []s.Attr{s.Width(s.Fill), s.Padding(0, 12, 8, 12), s.Gap(12), s.Align(s.Center), s.Wrap(true), s.NoShrink(true)}
 }
@@ -253,7 +261,7 @@ func stageView(app *state.App, o *openSpace, info func() SpaceInfo) {
 			editorui.PendingRows(app, 4, 16, 16, 16, 16)
 		})
 		ui.For(o.frames, func(f *frame) int { return f.version }, func(f *frame) {
-			ui.WebView(f.page.View()).Style(
+			ui.WebView(f.page.View()).Style(crossfade(),
 				s.Position(s.Absolute), s.Top(0), s.Left(0), s.Width(s.Fill), s.Height(s.Fill),
 				s.Opacity(func() float32 {
 					o.rev.Get()
