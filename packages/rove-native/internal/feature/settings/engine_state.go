@@ -3,6 +3,7 @@ package settings
 import (
 	"context"
 	"maps"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -236,10 +237,6 @@ func (es *engineState) find(id string) (engineInfo, bool) {
 	return engineInfo{}, false
 }
 
-func (es *engineState) orderedPeek() []engineInfo {
-	return sortEngines(es.data.Peek().Engines, es.order.Peek())
-}
-
 func (es *engineState) ordered() []engineInfo {
 	return sortEngines(es.data.Get().Engines, es.order.Get())
 }
@@ -278,22 +275,19 @@ func (es *engineState) run(op string, args map[string]any, done func(errText str
 	})
 }
 
-func (es *engineState) move(id string, delta int) {
-	all := es.orderedPeek()
-	ids := make([]string, 0, len(all))
-	at := -1
-	for i, e := range all {
-		ids = append(ids, e.ID)
-		if e.ID == id {
-			at = i
+func (es *engineState) moveTo(id string, to int) {
+	var ids []string
+	for _, e := range sortEngines(es.data.Peek().Engines, es.order.Peek()) {
+		if e.listed() {
+			ids = append(ids, e.ID)
 		}
 	}
-	next := at + delta
-	if at < 0 || next < 0 || next >= len(ids) {
+	at := slices.Index(ids, id)
+	if at < 0 || to < 0 || to >= len(ids) || at == to {
 		return
 	}
-	ids[at], ids[next] = ids[next], ids[at]
-	es.order.Set(append([]string(nil), ids...))
+	ids = slices.Insert(slices.Delete(ids, at, at+1), to, id)
+	es.order.Set(ids)
 	kit.Go(es.app, 15*time.Second, "engine.setOrder", map[string]any{"ids": ids}, func(_ any, err error) {
 		if err != nil {
 			kit.ToastError(es.ctx, err)
@@ -378,7 +372,10 @@ func (es *engineState) installCommand(command string) {
 			es.app.Post(func() { kit.ToastError(es.ctx, err) })
 			return
 		}
-		es.app.Post(func() { es.app.Select(scratch.TaskID) })
+		es.app.Post(func() {
+			es.app.Select(scratch.TaskID)
+			es.app.Page.Set("")
+		})
 	}()
 }
 

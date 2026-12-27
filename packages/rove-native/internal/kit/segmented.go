@@ -43,16 +43,18 @@ func segmented(app *state.App, key, value string, picks []Pick, onPick func(stri
 					onPick(pick.Value)
 				}
 			}
-			var raised float32
-			if on {
-				raised = 0.14
-				if app.Palette.Peek().Dark {
-					raised = 0.45
-				}
-			}
 			box := ui.Box().Style(
 				s.Height(26), s.Padding(0, 12), s.Radius(8), s.Align(s.Center), s.Justify(s.Center),
-				s.Shadow(s.BoxShadow{Y: 1, Blur: 3, Color: s.RGBA(0, 0, 0, raised)}),
+				s.Shadow(func() s.BoxShadow {
+					var alpha float32
+					switch {
+					case on && app.Palette.Get().Dark:
+						alpha = 0.45
+					case on:
+						alpha = 0.14
+					}
+					return s.BoxShadow{Y: 1, Blur: 3, Color: s.RGBA(0, 0, 0, alpha)}
+				}),
 				s.Cursor(s.CursorPointer),
 				s.Background(func() s.Color {
 					if on {

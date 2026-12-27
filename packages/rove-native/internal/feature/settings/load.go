@@ -115,7 +115,7 @@ func loadStateFor[T any](m *model, key, op string, args map[string]any) *loader[
 
 func loaderStatus[T any](app *state.App, l *loader[T], key, errKey string, retry func()) {
 	sz := typeScale(app)
-	ui.Column().Style(s.Width(s.Fill), s.Gap(10)).Children(func() {
+	ui.Column().Style(s.Width(s.Fill), s.Gap(10), s.Align(s.Start)).Children(func() {
 		ui.Show(func() bool { return l.loaded.Get() == 0 }, func() {
 			ui.Text(tr("settings.loading")).Style(
 				s.FontSize(sz.Body),

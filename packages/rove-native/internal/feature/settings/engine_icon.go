@@ -12,6 +12,8 @@ import (
 	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
+	_ "golang.org/x/image/bmp"
+	_ "golang.org/x/image/webp"
 
 	"rove-native/internal/i18n"
 	"rove-native/internal/kit"
@@ -84,7 +86,7 @@ func (es *engineState) saveIcon(id, image string) {
 
 func (es *engineState) pickIcon(id string) {
 	go func() {
-		paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{Filters: []mygo.FileFilter{{Name: "Images", Extensions: []string{"png", "jpg", "jpeg", "gif"}}}})
+		paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{Filters: []mygo.FileFilter{{Name: "Images", Extensions: []string{"png", "jpg", "jpeg", "gif", "webp", "bmp"}}}})
 		if err != nil || len(paths) == 0 {
 			return
 		}
