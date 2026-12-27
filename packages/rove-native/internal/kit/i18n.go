@@ -19,6 +19,7 @@ func init() {
 			"kit.searchModel":  "搜索，或输入模型 ID",
 			"kit.useModel":     "使用「{model}」",
 			"kit.otherModel":   "输入模型 ID…",
+			"kit.typeModel":    "输入模型 ID",
 		},
 		map[string]string{
 			"kit.notConnected": "Not connected to rove — reconnecting (the view refreshes on its own)",
@@ -35,5 +36,6 @@ func init() {
 			"kit.searchModel":  "Search or type a model ID",
 			"kit.useModel":     "Use “{model}”",
 			"kit.otherModel":   "Type a model ID…",
+			"kit.typeModel":    "Type a model ID",
 		})
 }
