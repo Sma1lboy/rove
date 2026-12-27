@@ -72,7 +72,8 @@ type formPicker struct {
 	there     map[string]bool
 	picked    string
 	sets      map[string]feature.EngineSet
-	saved     map[string]feature.EngineSet
+	saved     func(engine string) feature.EngineSet
+	keep      func(feature.EngineSet)
 	seq       int
 
 	open   *ui.Signal[bool]
@@ -81,14 +82,13 @@ type formPicker struct {
 	cursor *ui.Signal[int]
 }
 
-// NewPicker is one engine menu; build it once per app.
-func NewPicker(app *state.App) feature.EnginePicker {
+// NewPicker is one form's engine menu; it holds that form's pick.
+func NewPicker(app *state.App, saved func(string) feature.EngineSet, keep func(feature.EngineSet)) feature.EnginePicker {
 	p := &formPicker{
-		app: app, rev: ui.NewSignal(0), saved: map[string]feature.EngineSet{},
+		app: app, rev: ui.NewSignal(0), saved: saved, keep: keep,
 		open: ui.NewSignal(false), choice: ui.NewSignal(engineChoiceState{}),
 		search: ui.NewSignal(""), cursor: ui.NewSignal(0),
 	}
-	app.Client.OnOpen(func() { app.Post(p.fetch) })
 	return p
 }
 
@@ -100,6 +100,13 @@ func (p *formPicker) Reset(want feature.EngineSet, avoid, machine string) {
 	p.open.Set(false)
 	p.bump()
 	p.fetch()
+}
+
+func (p *formPicker) Refresh() { p.fetch() }
+
+func (p *formPicker) Avoid(protocol string) {
+	p.avoid = protocol
+	p.bump()
 }
 
 func (p *formPicker) fetch() {
@@ -210,7 +217,7 @@ func (p *formPicker) setOf(id string) feature.EngineSet {
 		if p.want.Engine == id {
 			want = p.want
 		} else {
-			want = p.saved[id]
+			want = p.saved(id)
 		}
 	}
 	out := feature.EngineSet{Engine: id}
@@ -252,7 +259,7 @@ func (p *formPicker) Problem() string {
 
 func (p *formPicker) Keep() {
 	if set := p.Set(); set.Engine != "" {
-		p.saved[set.Engine] = set
+		p.keep(set)
 	}
 }
 

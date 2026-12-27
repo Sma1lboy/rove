@@ -57,6 +57,14 @@ func machineOf(t bridge.TaskRow) string {
 	return t.Machine.ID
 }
 
+// branchOf is where a fork starts unless the user names another branch.
+func branchOf(t bridge.TaskRow) string {
+	if t.Branch != "" {
+		return t.Branch
+	}
+	return "main"
+}
+
 // withRefs appends the attached files the way rove-web does.
 func withRefs(prompt string, files []feature.Attachment) string {
 	if len(files) == 0 {
@@ -86,7 +94,7 @@ func (p *page) blocked(f *form) bool {
 		b := f.brief.Get()
 		return b == nil || strings.TrimSpace(b.Prompt) == ""
 	case state.ContinueHandoff:
-		return empty || p.picker.Set().Engine == "" || !p.picker.Ready()
+		return empty || f.picker.Set().Engine == "" || !f.picker.Ready()
 	}
 	return empty
 }
@@ -102,15 +110,23 @@ func (p *page) submit(f *form) {
 		f.err.Set(peek("continuechat.gone"))
 		return
 	}
-	set := p.picker.Set()
+	// With no engine list yet, say what the source used rather than let the
+	// default engine take its place.
+	set := f.picker.Set()
 	switch f.kind() {
 	case state.ContinueFork:
+		if set.Engine == "" && task.Engine != nil {
+			set.Engine = task.Engine.ID
+		}
 		p.fork(f, task, set)
 	case state.ContinueRunAgain:
+		if b := f.brief.Peek(); set.Engine == "" && b != nil {
+			set = wantOf(b)
+		}
 		p.runAgain(f, task, set)
 	case state.ContinueHandoff:
-		if set.Engine == "" || !p.picker.Ready() {
-			p.picker.Open()
+		if set.Engine == "" || !f.picker.Ready() {
+			f.picker.Open()
 			return
 		}
 		p.handoff(f, set)
@@ -138,7 +154,7 @@ func (p *page) fork(f *form, task bridge.TaskRow, set feature.EngineSet) {
 	}
 	base := strings.TrimSpace(f.base.Peek())
 	if base == "" {
-		base = task.Branch
+		base = branchOf(task)
 	}
 	args := map[string]any{"repo": task.Repo, "source": task.ID, "baseBranch": base, "prompt": prompt}
 	pins(args, set)
@@ -194,7 +210,7 @@ func (p *page) create(f *form, op string, args map[string]any) {
 			}
 			f.busy.Set(false)
 			here := p.onScreen(f)
-			p.picker.Keep()
+			f.picker.Keep()
 			p.forget(f)
 			p.app.RefreshTasks()
 			if partial {
@@ -295,7 +311,7 @@ func (p *page) handoff(f *form, set feature.EngineSet) {
 			}
 			f.busy.Set(false)
 			here := p.onScreen(f)
-			p.picker.Keep()
+			f.picker.Keep()
 			p.forget(f)
 			if !here {
 				return

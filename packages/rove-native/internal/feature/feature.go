@@ -88,6 +88,10 @@ type EnginePicker interface {
 	// Reset starts a new form: want is what the source used, avoid a protocol
 	// that must not be picked, machine where the engine would run.
 	Reset(want EngineSet, avoid, machine string)
+	// Refresh reloads the engines and keeps what was picked.
+	Refresh()
+	// Avoid changes the protocol that must not be picked, keeping a pick.
+	Avoid(protocol string)
 	Set() EngineSet
 	Name() string
 	Ready() bool
