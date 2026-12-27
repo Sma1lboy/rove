@@ -264,7 +264,7 @@ export const zh: typeof en = {
     draftUnread: "没能读出 {name} 的未存文字。它还留着，重新打开文件可以再试。",
     draftUnchecked: "浏览器的存储没有应答，{name} 更新的未存文字可能没显示出来。什么都没删，重新打开文件可以再试。",
     wordsMissed: "{name} 关闭前最后输入的字还留着，但没有放回去。",
-    wordsSee: "查看",
+    wordsSee: "看这些字",
     wordsTitle: "{name} 关闭前最后输入的字",
     wordsHint: "保留 30 天，或者到你放弃为止。",
     wordsCut: "（只删掉了 {count} 个字符）",
