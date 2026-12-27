@@ -186,6 +186,10 @@ class GhosttyLinkController {
   private openAt(viewport: LinkViewportLike, e: MouseEvent): void {
     const { col, row } = this.cellAt(e)
     const hit = findGhosttyLinkAt(viewport, col, row)
+    if (this.touched) {
+      this.at = null
+      this.clearHover()
+    }
     if (hit) this.openLink(hit.uri)
   }
 
