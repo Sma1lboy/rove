@@ -56,7 +56,7 @@ func snapshotGroup(app *state.App) {
 			settingRow(app, id, tr(label), tr(note), func() {
 				ui.Show(granted.Get, func() {
 					ui.Text(tr("desktop.snapshotGranted")).Style(
-						s.FontSize(typeScale(app).Meta),
+						s.FontSize(kit.Type(app).Meta),
 						s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 					)
 				}, func() {

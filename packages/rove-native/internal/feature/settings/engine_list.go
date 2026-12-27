@@ -330,9 +330,9 @@ func engineAbsentRow(app *state.App, es *engineState, e engineInfo) {
 		})
 		if e.Install != nil && *e.Install != "" {
 			cmd := *e.Install
-			settingButton(app, "engine-install:"+e.ID, tr("settings.engines.install"), false, nil, func() {
+			kit.Button(app, kit.ButtonProps{Key: "engine-install:" + e.ID, Label: tr("settings.engines.install"), OnClick: func() {
 				es.installCommand(cmd)
-			})
+			}})
 		}
 	})
 	registerRowRef(app, "engines.item:"+e.ID, &row)

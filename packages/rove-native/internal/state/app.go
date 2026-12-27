@@ -64,6 +64,7 @@ type Prefs struct {
 	SoundVolume         float64
 	CrossTask           bool
 	FinishedAlerts      bool
+	SessionWave         bool
 }
 
 type PromptPush struct {
@@ -249,6 +250,7 @@ func New(cfg bridge.Config, localeOverride string, initialPage ...string) *App {
 			SoundVolume:         defaultSoundVolume,
 			CrossTask:           true,
 			FinishedAlerts:      true,
+			SessionWave:         true,
 		}),
 		Palettes:       ui.NewSignal(pals),
 		Palette:        ui.NewSignal(pals.Dark),
@@ -985,6 +987,7 @@ func PrefsFrom(reply bridge.PrefsReply) Prefs {
 		SoundVolume:         prefFloat(reply.Prefs, "soundVolume", defaultSoundVolume),
 		CrossTask:           prefBool(reply.Prefs, "crossTask", true),
 		FinishedAlerts:      prefBool(reply.Prefs, "finishedAlerts", true),
+		SessionWave:         prefBool(reply.Prefs, "sessionWave", true),
 	}
 }
 

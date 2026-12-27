@@ -54,7 +54,7 @@ func settingRowBelow(app *state.App, id string, label func() string, hint func()
 			)
 			if hint != nil {
 				ui.Show(func() bool { return hint() != "" }, func() {
-					ui.Text(hint).Style(
+					codeText(app, hint).Style(
 						s.FontSize(sz.Meta), s.LineHeight(theme.BodyLineHeight), s.Wrap(true),
 						s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 					)
@@ -107,7 +107,7 @@ func settingCard(app *state.App, title, foot func() string, rows ...func()) ui.E
 		})
 		if foot != nil {
 			ui.Show(func() bool { return foot() != "" }, func() {
-				ui.Text(foot).Style(
+				codeText(app, foot).Style(
 					s.FontSize(sz.Meta), s.Padding(8, 16, 0, 16), s.LineHeight(theme.BodyLineHeight), s.Wrap(true),
 					s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
 				)

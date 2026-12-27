@@ -60,7 +60,7 @@ func (st *botEndpointState) set(app *state.App, args map[string]string) {
 	kit.Go(app, 15*time.Second, "bots.endpointSet", args, func(out botEndpointData, err error) {
 		st.save.Set(false)
 		if err != nil {
-			st.err.Set(errorText(err))
+			st.err.Set(kit.ErrorText(err))
 			return
 		}
 		st.load.data.Set(out)

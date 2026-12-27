@@ -19,10 +19,6 @@ import (
 
 const controlHeight = 32
 
-func inputStyle(app *state.App) s.Attr { return kit.Input(app) }
-
-func selectStyle(app *state.App) s.Attr { return kit.Select(app) }
-
 func fitsJoined(labels []string) bool {
 	width := 0
 	for _, l := range labels {
@@ -143,7 +139,7 @@ var fontLengthRe = regexp.MustCompile(`at most \d+ characters`)
 func commitError(prefKey, labelKey string, err error) string {
 	var api *bridge.APIError
 	if !errors.As(err, &api) || api.Code != "BAD_ARGS" {
-		return errorText(err)
+		return kit.ErrorText(err)
 	}
 	setting := i18n.Peek(labelKey)
 	switch prefKey {
@@ -165,7 +161,7 @@ func commitError(prefKey, labelKey string, err error) string {
 		}
 		return tfp(key, "setting", setting, "example", example)
 	}
-	return errorText(err)
+	return kit.ErrorText(err)
 }
 
 func (m *model) textRowWith(app *state.App, id, labelKey, hintKey, prefKey string, o textOpts) {
