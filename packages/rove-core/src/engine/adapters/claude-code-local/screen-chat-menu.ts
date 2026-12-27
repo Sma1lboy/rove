@@ -7,7 +7,11 @@ const CHECKBOX = /^\[([ ✔✓x])\] /
 const OWN_MENU_ROW = /^(?:Tip: |←)/
 const TAB = /([☐☒✔]) (.+?)(?=\s+[☐☒✔] |\s*→?\s*$)/g
 
-export const textOf = (row: ScreenRow): string => row.map((run) => run.text).join("")
+export const textOf = (row: ScreenRow): string =>
+  row
+    .map((run) => run.text)
+    .join("")
+    .replaceAll("\u00a0", " ")
 
 export function rgb(color: string | undefined): readonly [number, number, number] | null {
   if (!color?.startsWith("#")) return null

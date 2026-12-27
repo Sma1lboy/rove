@@ -18,6 +18,9 @@ const RULE = "─".repeat(80)
 const CODEX_BOX = ["• Done.", "", "› Ask Codex to do anything", "", "  gpt-5.5 default · /tmp/project"]
 const CLAUDE_BOX = ["⏺ Done.", "", RULE, "❯ ", RULE, "  ⏵⏵ auto mode on (shift+tab to cycle)"]
 
+const claudeBox = (text: string) => ["⏺ Done.", "", RULE, `❯\u00a0${text}`, RULE, "  ⏵⏵ bypass permissions on"]
+const SUGGESTED = claudeBox("\x1b[2mRun the tests again\x1b[m\x1b[3G")
+
 const NEW_TRUST = [
   RULE,
   " Trust this repository?",
@@ -219,6 +222,7 @@ describe("a message is never typed into an engine's menu", () => {
   it.each([
     ["codex", ["› 1. fix the tests", "  2. then the docs", "", "  gpt-5.5 default · /tmp/project"]],
     ["claude", [RULE, "❯ 1. fix the tests", "  2. then the docs", RULE, "  ⏵⏵ auto mode on"]],
+    ["claude", claudeBox("1. fix the tests")],
   ])("a numbered draft in the %s input box is not a menu", async (vendor, screen) => {
     const { rpc } = host([screen])
     await expect(awaitEngineInput(rpc, KEY, vendor)).resolves.toBeUndefined()
@@ -316,6 +320,22 @@ describe("a message is never typed into an engine's menu", () => {
       await expect(awaitStart(screen)).rejects.toMatchObject({ code: "AWAITING_PERMISSION" })
     },
   )
+
+  it("a next message Claude suggests in its box neither holds up a message nor goes out with it", async () => {
+    expect(await awaitStart(() => SUGGESTED, { starting: false })).toBe(0)
+    for (const guarded of [false, true]) {
+      const { rpc, writes } = host([SUGGESTED])
+      await deliverToHostedKey(rpc, KEY, "keep going", { vendor: "claude", guarded })
+      expect(writes).toEqual(["\x1b[200~keep going\x1b[201~", "\r"])
+    }
+  })
+
+  it("a message that must not join a draft is refused when Claude's box holds one", async () => {
+    const { rpc, writes } = host([claudeBox("half a thought")])
+    const sent = deliverToHostedKey(rpc, KEY, "keep going", { vendor: "claude", guarded: true })
+    await expect(sent).rejects.toMatchObject({ code: "ENGINE_DRAFT" })
+    expect(writes).toEqual([])
+  })
 
   it("a settled sign-in screen with neither options nor a footer is not typed into", async () => {
     const signIn = [

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { engineInputRows, engineInputTyped } from "@sma1lboy/rove-core/engine/screen/screen-input.ts"
+import { engineInputRows, engineInputTyped, engineWaits } from "@sma1lboy/rove-core/engine/screen/screen-input.ts"
 import type { ScreenRow, ScreenRun } from "@sma1lboy/rove-core/types/screen-chat.ts"
 
 const row = (...runs: (string | ScreenRun)[]): ScreenRow =>
@@ -41,4 +41,22 @@ test("text typed into an engine's input box is seen, on one line or several, and
   )
   expect(engineInputTyped("claude", TALK)).toBe(false)
   expect(engineInputTyped("opencode", claude(row("❯ fix it")))).toBe(false)
+})
+
+test("Claude puts a no-break space after its mark: a suggested message is not typed text, a draft is, and a menu is a menu", () => {
+  const box = (...runs: ScreenRun[]) => [...TALK, RULE, row({ text: "❯\u00a0" }, ...runs), RULE, row("  ⏵⏵ auto")]
+  const suggested = box({ text: "Run the tests again", dim: true })
+  expect(engineWaits("claude", suggested)).toEqual({ for: "input" })
+  expect(engineInputTyped("claude", suggested)).toBe(false)
+  expect(engineInputRows("claude", suggested)).toBe(4)
+
+  const draft = box({ text: "fix it" })
+  expect(engineWaits("claude", draft)).toEqual({ for: "input" })
+  expect(engineInputTyped("claude", draft)).toBe(true)
+  expect(engineInputRows("claude", draft)).toBe(0)
+
+  const menu = [...TALK, row(" ❯\u00a01. Yes"), row("   2. No"), row(), row(" Enter to confirm · Esc to cancel")]
+  expect(engineWaits("claude", menu)).toEqual({ for: "menu", option: "Yes" })
+  const unnumbered = [...TALK, row(" ❯\u00a0No, exit"), row("   Yes"), row(), row(" enter to confirm · esc to cancel")]
+  expect(engineWaits("claude", unnumbered)).toEqual({ for: "menu", option: "No, exit" })
 })
