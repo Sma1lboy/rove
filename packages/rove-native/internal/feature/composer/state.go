@@ -88,6 +88,7 @@ type pendingAttachment struct {
 
 type composerState struct {
 	app       *state.App
+	reclaimed map[string]bool
 	ctx       *ui.Context
 	request   func(context.Context, string, any, any) error
 	post      func(func())
