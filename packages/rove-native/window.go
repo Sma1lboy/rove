@@ -61,7 +61,7 @@ func menuHost() desktop.MenuHost {
 		Window:      currentWindow,
 		Show:        showWindow,
 		Zoom:        desktop.Zoom,
-		CheckUpdate: func() { go desktop.CheckForUpdate(currentWindow(), true) },
+		CheckUpdate: desktop.OpenReleases,
 	}
 }
 
@@ -99,7 +99,6 @@ func openApp(started bridge.Boot) {
 		desktop.DeliverDrops(app, showWindow)
 		desktop.WatchComputers(app)
 		desktop.StartSnapshot(app, showWindow)
-		desktop.WatchUpdates(currentWindow)
 	})
 }
 
