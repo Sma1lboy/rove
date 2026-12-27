@@ -168,6 +168,7 @@ type App struct {
 	ModFocus       *ui.Signal[string]
 	ModPanes       *ui.Signal[[]mods.Pane]
 	RightPanel     *ui.Signal[string]
+	PanelExpanded  *ui.Signal[bool]
 	ChatSidebar    *ui.Signal[bool]
 	ChatModes      *ui.Signal[[]string]
 	SidebarOpen    *ui.Signal[bool]
@@ -263,6 +264,7 @@ func New(cfg bridge.Config, localeOverride string, initialPage ...string) *App {
 		ModFocus:       ui.NewSignal(""),
 		ModPanes:       ui.NewSignalFunc([]mods.Pane(nil), nil),
 		RightPanel:     ui.NewSignal(""),
+		PanelExpanded:  ui.NewSignal(false),
 		ChatSidebar:    ui.NewSignal(chatUI.ChatSidebar),
 		ChatModes:      ui.NewSignalFunc(chatUI.ChatModes, slices.Equal),
 		SidebarOpen:    ui.NewSignal(true),
