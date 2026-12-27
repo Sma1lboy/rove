@@ -10,7 +10,7 @@ import {
 } from "@sma1lboy/rove-core/bots/bot-files.ts"
 import { withFileNews, withoutHandoffs, wrapHandoff } from "@sma1lboy/rove-core/bots/chat-handoff.ts"
 import { asOwnWrite, knowFilesFromHere, takeFileNews } from "@sma1lboy/rove-core/bots/home/file-news.ts"
-import { editLine } from "@sma1lboy/rove-core/bots/home/memory-lines.ts"
+import { editLine, loadedIndex } from "@sma1lboy/rove-core/bots/home/memory-lines.ts"
 import { createBot, updateBot } from "@sma1lboy/rove-core/bots/store.ts"
 import type { HostTurnState } from "@sma1lboy/rove-core/engine/headless/host-runtime.ts"
 import { hostHandoff, watchOwnWrites } from "@sma1lboy/rove-core/engine/headless/host.ts"
@@ -104,7 +104,16 @@ it("the index comes with the first message on any engine, again after a compacti
     const after = await send("after compaction")
     expect(after).toContain("fact 0.")
     expect(after).toContain(`+ - on ${engine}`)
+    turn.accept()
+    expect(await send("/compact")).toBe("/compact")
+    expect(await send("sent while it compacts")).toContain("fact 0.")
   }
+})
+
+it("a first line longer than what loads is cut between characters", () => {
+  const [start = "", , note = ""] = loadedIndex(`a${"记".repeat(9000)}`).split("\n")
+  expect(start).toBe(`a${"记".repeat(8533)}`)
+  expect(note).toContain("not loaded")
 })
 
 it("a change taken back says nothing, a long one asks to read again, and a hand-over carries it too", () => {

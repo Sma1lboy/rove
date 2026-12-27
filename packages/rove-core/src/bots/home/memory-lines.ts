@@ -160,6 +160,8 @@ export function loadedIndex(text: string): string {
     kept++
   }
   if (kept === lines.length) return body
-  const start = kept ? lines.slice(0, kept).join("\n") : Buffer.from(body).subarray(0, INDEX_BYTES).toString("utf8")
+  const start = kept
+    ? lines.slice(0, kept).join("\n")
+    : new TextDecoder().decode(Buffer.from(body).subarray(0, INDEX_BYTES), { stream: true })
   return `${start}\n\n(${lines.length - kept} more lines of MEMORY.md are not loaded: it is over ${INDEX_LINES} lines or ${INDEX_BYTES / 1024} KB. \`rove api memory\` reads it all.)`
 }

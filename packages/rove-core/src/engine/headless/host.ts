@@ -146,6 +146,7 @@ export function hostHandoff(
   return {
     take: async (text) => {
       const ticket = await takeHandoff({ botId, taskId, tabId, engine, home, sessionId: turn.sessionId, text })
+      if (text.startsWith("/compact")) fresh = true
       if (text.startsWith("/")) return ticket
       const index = fresh ? memoryAtStart(botId) : null
       const known = knowsFiles(seat, engine)
@@ -257,6 +258,10 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
 
   const told: HeadlessHost = {
     ...bridge.host,
+    compacting: (active) => {
+      if (active) handoff?.forgot()
+      bridge.host.compacting(active)
+    },
     compacted: () => {
       handoff?.forgot()
       bridge.host.compacted()
