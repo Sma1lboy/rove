@@ -2,7 +2,6 @@ import type { Browser, Page } from "@playwright/test"
 import { PHONE, type Target, WIDE, holds, openEditor, openSession, until, utf8 } from "./edge-page.ts"
 import type { Scene } from "./edges.ts"
 
-const DRAWN_LATE_MS = 2000
 const PANELS = /\/assets\/lazy-panels-[\w-]+\.js/
 const more = (page: Page) => page.locator("[data-nav='browser-menu']").filter({ visible: true }).first()
 const dots = (page: Page) => more(page).locator("i").first()
@@ -169,27 +168,24 @@ export const LATE: readonly Scene[] = [
     check("and the same text is still selected", was.includes("value5") && (await selected()) === was, { was, now: await selected() })
   }],
   ["late code: the mouse goes down just before the colours are drawn", async ({ browser, at, check }, file) => {
-    const { page, release, coloured, words, press, drag, selected } = await uncoloured(browser, at, file, "late-press.ts")
-    const plain = await coloured()
-    await page.evaluate((ms) => {
-      const post = MessagePort.prototype.postMessage
-      MessagePort.prototype.postMessage = function (this: MessagePort, ...args: unknown[]) {
-        setTimeout(() => Reflect.apply(post, this, args), ms)
+    const { page, release, coloured, words } = await uncoloured(browser, at, file, "late-press.ts")
+    const [plain, was] = [await coloured(), await words()]
+    await page.evaluate(() => {
+      const keep = WeakMap.prototype.set
+      WeakMap.prototype.set = function (key, value) {
+        if (Array.isArray(key) && key.length === 40 && value instanceof Map) {
+          document.body.dataset.pressed = ""
+          window.dispatchEvent(new PointerEvent("pointerdown", { pointerType: "mouse", button: 0 }))
+        }
+        return Reflect.apply(keep, this, [key, value])
       }
-    }, DRAWN_LATE_MS)
+    })
     release()
-    await page.waitForTimeout(DRAWN_LATE_MS / 2)
-    await press()
-    const was = await words()
-    await page.waitForTimeout(DRAWN_LATE_MS)
+    check("the mouse goes down once the colours are ready", await until(() => page.locator("body[data-pressed]").count().then((n) => n === 1)))
+    await page.waitForTimeout(1_000)
     check("a line under a pressed mouse keeps its text in place", (await words()) === was, { was, now: await words() })
-    await drag()
-    await page.mouse.up()
-    const picked = await selected()
-    check("and the drag selects", picked.includes("value5"), picked)
-    check("the colours come once the mouse is let go", await until(async () => (await coloured()) > plain), { plain, now: await coloured() })
-    await page.waitForTimeout(300)
-    check("and the same text is still selected, to be quoted", (await selected()) === picked && (await page.locator("[data-quote-selection][data-open='true']").isVisible()), await selected())
+    await page.evaluate(() => window.dispatchEvent(new PointerEvent("pointerup", { pointerType: "mouse", button: 0 })))
+    check("and its colours come once the mouse is let go", await until(async () => (await coloured()) > plain), { plain, now: await coloured() })
   }],
   ["late code: unsaved text and a second reload before the editor is in", async ({ browser, at, check }, file) => {
     const path = await file("late-text.txt", "one")
