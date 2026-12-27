@@ -228,6 +228,11 @@ type session struct {
 	mdQuery       *ui.Signal[string]
 	mdMatch       *ui.Signal[int]
 
+	prReading    bool
+	prNone       bool
+	prReadBranch string
+	prReadAt     time.Time
+
 	checksBusy    bool
 	checksLoaded  bool
 	checks        *prChecksReply
@@ -560,6 +565,7 @@ func (m *Model) pollTick() {
 			m.loadDiffFiles(s, false)
 			m.refreshContent(s)
 			m.filesTick(s)
+			m.readPR(s)
 		case panelChanges:
 			m.loadDiffFiles(s, false)
 			m.refreshDoc(s)
@@ -583,6 +589,7 @@ func (m *Model) touched() {
 		m.loadTree(s, false)
 		m.loadDiffFiles(s, true)
 		m.loadChecks(s, false)
+		m.readPR(s)
 		m.refreshContent(s)
 		m.refreshSearch(s, true)
 	case panelChanges:
