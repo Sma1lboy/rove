@@ -13,7 +13,7 @@ func (p *page) load(f *form) {
 	f.seq++
 	f.err.Set("")
 	switch f.kind() {
-	case state.ContinueRunAgain:
+	case state.ContinueRunAgain, state.ContinueRetry:
 		f.loading.Set(true)
 		go p.loadBrief(f, f.seq)
 	case state.ContinueHandoff:
@@ -110,6 +110,14 @@ func (p *page) loadBrief(f *form, seq int) {
 		}
 		brief := reply.Task
 		f.brief.Set(&brief)
+		if f.kind() == state.ContinueRetry {
+			if f.prompt.Peek() == "" {
+				f.prompt.Set(brief.Prompt)
+			}
+			if f.base.Peek() == "" {
+				f.base.Set(brief.BaseRef)
+			}
+		}
 		if strings.TrimSpace(brief.Prompt) == "" {
 			f.err.Set(peek("continuechat.runAgainNoPrompt"))
 		}

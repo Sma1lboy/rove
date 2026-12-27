@@ -142,6 +142,7 @@ type composerState struct {
 	thumbsSig   *ui.Signal[map[string]ui.ImageSource]
 	thumbReq    map[string]bool
 	afterUpload map[string]captured
+	waiting     map[string]func(ok bool)
 	uploads     map[string]*upload
 	seq         atomic.Uint64
 
@@ -234,6 +235,7 @@ func newState(app *state.App) *composerState {
 		thumbsSig:     ui.NewSignalFunc(map[string]ui.ImageSource{}, imageMapEqual),
 		thumbReq:      map[string]bool{},
 		afterUpload:   map[string]captured{},
+		waiting:       map[string]func(bool){},
 		uploads:       map[string]*upload{},
 		stopping:      ui.NewSignal(false),
 		stopWait:      5 * time.Second,
