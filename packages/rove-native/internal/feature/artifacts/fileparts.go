@@ -3,9 +3,11 @@ package artifacts
 import (
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
-	"strings"
+	"math"
+	"strconv"
 	"time"
 
 	"rove-native/internal/bridge"
@@ -172,9 +174,14 @@ func readFailure(err error) string {
 		switch api.Code {
 		case "TOO_LARGE":
 			size := "5 MB+"
-			if api.Message != "" {
-				if i := strings.Index(api.Message, "("); i >= 0 {
-					size = strings.TrimSuffix(api.Message[i+1:], ")")
+			var detail struct {
+				Size *float64 `json:"size"`
+			}
+			if json.Unmarshal(api.Detail, &detail) == nil && detail.Size != nil {
+				if n := *detail.Size; n < 1<<20 {
+					size = strconv.Itoa(int(math.Ceil(n/1024))) + " KB"
+				} else {
+					size = strconv.FormatFloat(n/(1<<20), 'f', 1, 64) + " MB"
 				}
 			}
 			return fill(tr("artifact.tooLarge"), "size", size)
