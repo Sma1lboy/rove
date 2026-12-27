@@ -166,10 +166,6 @@ func (m *Model) do(ctx context.Context, op string, args any, out any) error {
 	return m.app.Client.Request(ctx, op, args, out)
 }
 
-func (m *Model) toast(kind, msg string) {
-	m.post(func() { kit.Toast(m.ctx, kind, msg) })
-}
-
 func (m *Model) refresh() {
 	if !m.app.IsOpen() {
 		return
@@ -307,12 +303,6 @@ func (m *Model) release(key string) {
 	m.mu.Lock()
 	delete(m.inFlight, key)
 	m.mu.Unlock()
-}
-
-func (m *Model) InFlight(key string) bool {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	return m.inFlight[key]
 }
 
 func (m *Model) setBusy(key string, on bool) {

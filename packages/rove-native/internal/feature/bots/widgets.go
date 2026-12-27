@@ -1,7 +1,6 @@
 package bots
 
 import (
-	"strings"
 	"time"
 
 	s "github.com/egoist/mygo/style"
@@ -19,41 +18,6 @@ func inputStyle(app *state.App) s.Attr {
 		s.Background(func() s.Color { return app.Palette.Get().Inset }),
 		s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
 		s.PlaceholderColor(func() s.Color { return app.Palette.Get().Subtle }),
-	)
-}
-
-func areaStyle(app *state.App, minH, maxH float32) s.Attr {
-	return s.Of(
-		s.MinHeight(minH), s.MaxHeight(maxH), s.Padding(8, 10), s.Radius(8),
-		s.FontSize(kit.Type(app).Body), s.LineHeight(1.45),
-		s.TextColor(app.Palette.Get().Ink),
-		s.Background(func() s.Color { return app.Palette.Get().Inset }),
-		s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
-		s.PlaceholderColor(func() s.Color { return app.Palette.Get().Subtle }),
-	)
-}
-
-func sectionTitle(app *state.App, text string) ui.Element {
-	return ui.Text(text).Style(
-		s.FontSize(kit.Type(app).Meta), s.FontWeight(s.Semibold), s.Padding(12, 2, 4, 2),
-		s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
-	)
-}
-
-func errorLine(app *state.App, text string) ui.Element {
-	if text == "" {
-		return ui.Box()
-	}
-	return ui.Text(text).Style(
-		s.FontSize(kit.Type(app).Meta), s.Wrap(true), s.TextColor(func() s.Color { return app.Palette.Get().Error }),
-	)
-}
-
-func cardStyle(app *state.App) s.Attr {
-	return s.Of(
-		s.Width(s.Fill), s.Padding(12), s.Radius(10), s.Gap(8),
-		s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
-		s.Background(func() s.Color { return app.Palette.Get().Inset }),
 	)
 }
 
@@ -128,13 +92,4 @@ func truncateRunes(s string, n int) string {
 		return s
 	}
 	return string(r[:n]) + "…"
-}
-
-func firstNonEmpty(lines ...string) string {
-	for _, l := range lines {
-		if strings.TrimSpace(l) != "" {
-			return strings.TrimSpace(l)
-		}
-	}
-	return ""
 }

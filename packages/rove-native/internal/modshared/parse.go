@@ -11,8 +11,7 @@ const (
 )
 
 var (
-	keyRe    = regexp.MustCompile(`^[A-Za-z0-9._:-]{1,64}$`)
-	promptRe = regexp.MustCompile(`^[A-Za-z0-9-]{1,64}$`)
+	keyRe = regexp.MustCompile(`^[A-Za-z0-9._:-]{1,64}$`)
 )
 
 func ParsePanes(raw []byte) []Pane {
@@ -38,17 +37,6 @@ func ParsePanes(raw []byte) []Pane {
 		out = append(out, pane)
 	}
 	return out
-}
-
-func ParsePrompt(raw []byte) (*Prompt, bool) {
-	var prompt Prompt
-	if len(raw) == 0 || json.Unmarshal(raw, &prompt) != nil {
-		return nil, false
-	}
-	if !promptRe.MatchString(prompt.PromptID) || prompt.Title == "" {
-		return nil, false
-	}
-	return &prompt, true
 }
 
 func validTone(tone string) bool {

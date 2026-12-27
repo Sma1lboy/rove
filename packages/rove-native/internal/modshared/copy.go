@@ -34,10 +34,6 @@ func RemoveCopy(name string, linked bool) (title, body, action string) {
 		i18n.T("mods.shared.removeAction")
 }
 
-func SpecInvalid() string {
-	return i18n.T("mods.shared.specInvalid")
-}
-
 var zh = map[string]string{
 	"mods.shared.installTitle":  "安装 {spec}？",
 	"mods.shared.installBody":   "Rove 会克隆这个仓库，并运行清单里的构建命令。这些命令以你的身份运行，没有沙箱。",

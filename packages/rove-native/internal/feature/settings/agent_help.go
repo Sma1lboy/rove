@@ -4,18 +4,9 @@ import (
 	"errors"
 	"time"
 
-	"rove-native/internal/i18n"
 	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
-
-func openAgentSession(app *state.App, prompt string) {
-	openAgentSessionThen(app, prompt, func(error) {
-		if m := modelOf(app); m != nil {
-			kit.Toast(m.ctx, "error", i18n.Peek("settings.appearance.themeAgentFailed"))
-		}
-	})
-}
 
 func openAgentSessionThen(app *state.App, prompt string, failed func(error)) {
 	askAgent(app, prompt, func(err error) {

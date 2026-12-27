@@ -225,15 +225,6 @@ func (es *engineState) load() {
 	}
 }
 
-func (es *engineState) find(id string) (engineInfo, bool) {
-	for _, e := range es.data.Get().Engines {
-		if e.ID == id {
-			return e, true
-		}
-	}
-	return engineInfo{}, false
-}
-
 func (es *engineState) ordered() []engineInfo {
 	return sortEngines(es.data.Get().Engines, es.order.Get())
 }

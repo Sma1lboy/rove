@@ -67,17 +67,3 @@ func (m *model) enumToggleRow(app *state.App, id, labelKey, hintKey, prefKey, on
 		ui.Switch(sig, "").Key("setting-toggle:" + id).Label(tr(labelKey))
 	})
 }
-
-func readOnlyRow(app *state.App, id string, label, hint, value func() string) {
-	sz := kit.Type(app)
-	var control func()
-	if value != nil {
-		control = func() {
-			ui.Text(value).Style(
-				s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.MaxWidth(320), s.Wrap(true),
-				s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
-			)
-		}
-	}
-	settingRow(app, id, label, hint, control)
-}

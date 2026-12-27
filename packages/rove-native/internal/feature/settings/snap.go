@@ -52,11 +52,6 @@ func (s snap) str(key, fallback string) string {
 	return fallback
 }
 
-func (s snap) hasStr(key string) bool {
-	var v string
-	return json.Unmarshal(s.raw(key), &v) == nil
-}
-
 func (s snap) scalarStr(key, fallback string) string {
 	raw := s.raw(key)
 	if len(raw) == 0 {
@@ -88,28 +83,12 @@ func (s snap) boolv(key string, fallback bool) bool {
 	return fallback
 }
 
-func (s snap) num(key string, fallback float64) float64 {
-	var v float64
-	if json.Unmarshal(s.raw(key), &v) == nil {
-		return v
-	}
-	return fallback
-}
-
 func (s snap) intv(key string, fallback int) int {
 	var v float64
 	if json.Unmarshal(s.raw(key), &v) == nil {
 		return int(v)
 	}
 	return fallback
-}
-
-func (s snap) list(key string) []string {
-	var arr []string
-	if json.Unmarshal(s.raw(key), &arr) == nil {
-		return arr
-	}
-	return nil
 }
 
 func (s snap) optionList(key string) []string {

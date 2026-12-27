@@ -16,10 +16,9 @@ var ErrNoWindow = errors.New("webview: no window attached")
 
 // Host binds WebViews to one window. The zero value is ready to use.
 type Host struct {
-	mu      sync.Mutex
-	win     *mygo.Window
-	hooked  bool
-	onClose func()
+	mu     sync.Mutex
+	win    *mygo.Window
+	hooked bool
 }
 
 // Attach remembers win as the window for new WebViews and binds onClosed to

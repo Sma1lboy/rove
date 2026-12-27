@@ -73,7 +73,6 @@ type contentResult struct {
 	tempDir   string
 	encoding  string
 	fullPath  string
-	errMsg    string
 	decodeErr bool
 }
 
@@ -142,34 +141,27 @@ type session struct {
 	treeOpen   bool
 	treeSel    string
 
-	query         *ui.Signal[string]
-	find          findState
-	searchSeq     int
-	searchCancel  func()
-	searchHits    []findHit
-	searchErr     string
-	searchLoading bool
+	query        *ui.Signal[string]
+	find         findState
+	searchSeq    int
+	searchCancel func()
 
 	contentHits    []searchFile
 	contentEnd     *searchEnd
 	contentRunning bool
 	contentErr     string
-	contentSeq     int
 	contentCase    bool
 	contentWord    bool
 	contentRegex   bool
 	contentClosed  map[string]bool
-	revealLine     int
 
 	overlapOffset  int
 	overlapBusy    bool
 	overlapLoaded  bool
-	overlapErr     bool
 	overlapFailed  int
 	overlapMatches []overlapMatch
 	overlapCount   int
 	overlapPeers   int
-	overlapStale   bool
 	overlapSig     string
 
 	opened     string

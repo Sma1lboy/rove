@@ -1,7 +1,5 @@
 package mods
 
-import "encoding/json"
-
 type WidgetAsk struct {
 	Name  string `json:"name"`
 	Label string `json:"label"`
@@ -61,12 +59,4 @@ type WidgetRow struct {
 
 type WidgetsReply struct {
 	Widgets []WidgetRow `json:"widgets"`
-}
-
-func ParseWidgetsPayload(raw json.RawMessage) ([]WidgetRow, bool) {
-	var reply WidgetsReply
-	if len(raw) == 0 || json.Unmarshal(raw, &reply) != nil {
-		return nil, false
-	}
-	return reply.Widgets, true
 }

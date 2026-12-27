@@ -1,8 +1,6 @@
 package routines
 
 import (
-	"strings"
-
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/i18n"
@@ -222,35 +220,4 @@ func (m *Model) clearFormError() {
 	if m.FormErr.Peek() != "" {
 		m.FormErr.Set("")
 	}
-}
-
-func (m *Model) formProblemTracked() string {
-	if strings.TrimSpace(m.FormName.Get()) == "" {
-		return "routines.missingName"
-	}
-	if strings.TrimSpace(m.FormPrompt.Get()) == "" {
-		return "routines.missingPrompt"
-	}
-	if m.ComposerEdit.Get() == "" {
-		if m.FormTargetTask.Get() != "" && !validTabID(m.FormTargetTab.Get()) {
-			return "routines.missingTargetTab"
-		}
-	}
-	if m.FormMode.Get() == "event" {
-		kind := m.FormEventKind.Get()
-		ok := false
-		for _, k := range eventKinds {
-			if k == kind {
-				ok = true
-			}
-		}
-		if !ok {
-			return "routines.missingEvent"
-		}
-		return ""
-	}
-	if !cronShapeValid(m.FormSchedule.Get()) {
-		return "routines.missingSchedule"
-	}
-	return ""
 }

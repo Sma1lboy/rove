@@ -61,12 +61,3 @@ func replyQuote(text string) string {
 	}
 	return strings.Join(quoted, "\n") + "\n\n"
 }
-
-func firstLine(text string) string {
-	for _, line := range strings.Split(text, "\n") {
-		if trimmed := strings.TrimSpace(line); trimmed != "" {
-			return trimmed
-		}
-	}
-	return strings.TrimSpace(text)
-}

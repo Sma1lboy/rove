@@ -537,10 +537,6 @@ func (a *App) drainBoot() {
 	}
 }
 
-func (a *App) TasksLoaded() bool {
-	return a.Loaded.Peek()
-}
-
 func (a *App) reportViewing(id string) {
 	var taskID any = id
 	if id == "" {
@@ -763,13 +759,6 @@ func (a *App) applyPayload(payload Payload) {
 	}
 	a.notifyInboxHooks(payload, a.Tabs.Peek())
 	go a.fetchTabs(payload)
-}
-
-func (a *App) OnPayload(fn func(Payload)) func() {
-	a.hooksMu.Lock()
-	a.payloadHooks = append(a.payloadHooks, fn)
-	a.hooksMu.Unlock()
-	return func() {}
 }
 
 func (a *App) OnInbox(fn func(Payload, map[string][]Tab)) func() {

@@ -142,8 +142,6 @@ type RowToken struct {
 	ExpiresAt float64 `json:"expiresAt"`
 }
 
-type _unusedFloat64 = float64
-
 func (t Task) Name() string {
 	if t.Label != "" {
 		return t.Label
