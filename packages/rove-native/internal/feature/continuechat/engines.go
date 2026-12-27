@@ -79,6 +79,10 @@ func (d *dialogState) cycleEngine() {
 }
 
 func enginePicker(app *state.App, d *dialogState) {
+	ui.Row().Children(func() { engineChip(app, d) })
+}
+
+func engineChip(app *state.App, d *dialogState) {
 	ui.Dynamic(func() {
 		list := d.engines.Get()
 		current := d.engine.Get()
