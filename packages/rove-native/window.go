@@ -3,6 +3,7 @@ package main
 import (
 	"log"
 	"net/url"
+	"os"
 	"strings"
 	"sync"
 
@@ -71,7 +72,7 @@ func openApp(started bridge.Boot) {
 	mygo.RunOnMain(func() {
 		defaultStateDir()
 		reg := features.New()
-		app := state.New(started.Config, "", reg.InitialPage())
+		app := state.New(started.Config, os.Getenv("ROVE_NATIVE_LOCALE"), reg.InitialPage())
 		update.WatchWhatsNew(app)
 		desktop.RegisterNotifications(app, reg)
 		view := shell.View(app, reg)
