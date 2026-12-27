@@ -237,7 +237,8 @@ func taskRow(r *rail, it Item, engines *ui.Signal[engineIcons], faces *ui.Signal
 }
 
 func rowTitle(app *state.App, ctx *ui.Context, sz theme.TypeScale, name func() string, namePeek func() string, running func() bool, runningPeek func() bool, grow bool, title *ui.Reader[bool], paintedCut *bool) {
-	ui.Show(running, func() {
+	shimmers := func() bool { return running() && app.Prefs.Get().RunningTitle != "still" }
+	ui.Show(shimmers, func() {
 		shimmer := ui.Box().Style(
 			s.Height(20),
 			s.TextColor(func() s.Color {

@@ -65,6 +65,7 @@ type Prefs struct {
 	CrossTask           bool
 	FinishedAlerts      bool
 	SessionWave         bool
+	RunningTitle        string
 }
 
 type PromptPush struct {
@@ -255,6 +256,7 @@ func New(cfg bridge.Config, localeOverride string, initialPage ...string) *App {
 			CrossTask:           true,
 			FinishedAlerts:      true,
 			SessionWave:         true,
+			RunningTitle:        "shimmer",
 		}),
 		Palettes:       ui.NewSignal(pals),
 		Palette:        ui.NewSignal(pals.Dark),
@@ -984,6 +986,7 @@ func PrefsFrom(reply bridge.PrefsReply) Prefs {
 		CrossTask:           prefBool(reply.Prefs, "crossTask", true),
 		FinishedAlerts:      prefBool(reply.Prefs, "finishedAlerts", true),
 		SessionWave:         prefBool(reply.Prefs, "sessionWave", true),
+		RunningTitle:        prefChoice(reply.Prefs, "runningTitle", "shimmer", "shimmer", "still"),
 	}
 }
 
