@@ -56,20 +56,20 @@ func mcpCard(app *state.App, m *model, flash bool, example func()) ui.Element {
 		}
 		if v.Err != "" {
 			ui.Column().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
-				errorLine(app, v.Err)
+				kit.ErrorLine(app, v.Err)
 				kit.Button(app, kit.ButtonProps{Key: "mcp-retry", Label: func() string { return i18n.T("connectors.retry") }, OnClick: m.loadMCP})
 			})
 		}
 		if !v.Loaded && v.Err == "" {
-			noteText(app, i18n.T("connectors.loading"))
+			kit.Note(app, i18n.T("connectors.loading"))
 		}
 		if v.Loaded && v.Err == "" {
 			status := v.Status
 			badge, tone := mcpBadge(status)
 			ui.Row().Style(s.Wrap(true), s.Gap(8), s.Align(s.Center)).Children(func() {
-				statePill(app, badge, tone)
+				kit.Pill(app, badge, tone)
 				if v.Busy {
-					noteText(app, i18n.T("connectors.refreshing"))
+					kit.Note(app, i18n.T("connectors.refreshing"))
 				}
 			})
 			disabled := func() bool { return v.Busy }
@@ -99,7 +99,7 @@ func mcpCard(app *state.App, m *model, flash bool, example func()) ui.Element {
 						s.Width(132), s.NoShrink(true), s.FontSize(kit.Type(app).Meta),
 						s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 					)
-					monoText(app, endpoint)
+					kit.Code(app, endpoint)
 					copyButton(m, "mcp-copy-endpoint", i18n.T("connectors.copy"), endpoint)
 				})
 				token := v.Token
@@ -112,7 +112,7 @@ func mcpCard(app *state.App, m *model, flash bool, example func()) ui.Element {
 						s.Width(132), s.NoShrink(true), s.FontSize(kit.Type(app).Meta),
 						s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 					)
-					monoText(app, shown)
+					kit.Code(app, shown)
 					if token != "" {
 						kit.Button(app, kit.ButtonProps{Key: "mcp-hide-token", Label: func() string { return i18n.T("connectors.mcpHideToken") }, Disabled: disabled, OnClick: m.mcpHideToken})
 					} else {
@@ -134,7 +134,7 @@ func mcpCard(app *state.App, m *model, flash bool, example func()) ui.Element {
 					s.Width(132), s.NoShrink(true), s.FontSize(kit.Type(app).Meta),
 					s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 				)
-				monoText(app, cmd)
+				kit.Code(app, cmd)
 				copyButton(m, "mcp-copy-stdio", i18n.T("connectors.copy"), cmd)
 			})
 			ui.Row().Style(s.Width(s.Fill), s.Wrap(true), s.Gap(8), s.Align(s.Center)).Children(func() {
@@ -145,14 +145,14 @@ func mcpCard(app *state.App, m *model, flash bool, example func()) ui.Element {
 				kit.Button(app, kit.ButtonProps{Key: "mcp-copy-config", Label: func() string { return i18n.T("connectors.mcpCopyConfig") }, Disabled: disabled, OnClick: m.mcpCopyConfig})
 			})
 			if status.LastError != nil && *status.LastError != "" {
-				errorLine(app, *status.LastError)
+				kit.ErrorLine(app, *status.LastError)
 			}
 		}
 		if v.Notice != "" {
-			successLine(app, v.Notice)
+			kit.SuccessLine(app, v.Notice)
 		}
 		if v.Error != "" {
-			errorLine(app, v.Error)
+			kit.ErrorLine(app, v.Error)
 		}
 	})
 }

@@ -48,17 +48,17 @@ func e2bCard(app *state.App, m *model, flash bool, example func()) ui.Element {
 		}
 		if v.Err != "" {
 			ui.Column().Style(s.Width(s.Fill), s.Gap(8)).Children(func() {
-				errorLine(app, v.Err)
+				kit.ErrorLine(app, v.Err)
 				kit.Button(app, kit.ButtonProps{Key: "e2b-retry", Label: func() string { return i18n.T("connectors.retry") }, OnClick: m.loadE2B})
 			})
 		}
 		if !v.Loaded && v.Err == "" {
-			noteText(app, i18n.T("connectors.loading"))
+			kit.Note(app, i18n.T("connectors.loading"))
 		}
 		if v.Loaded && v.Err == "" {
 			if hasKey {
 				ui.Row().Style(s.Width(s.Fill), s.Align(s.Start)).Children(func() {
-					statePill(app, fill("connectors.e2bFrom."+*status.Key), "success")
+					kit.Pill(app, fill("connectors.e2bFrom."+*status.Key), "success")
 				})
 			}
 			if !hasKey {
@@ -82,12 +82,12 @@ func e2bCard(app *state.App, m *model, flash bool, example func()) ui.Element {
 					}
 					kit.Button(app, kit.ButtonProps{Key: "e2b-connect", Label: label, Tone: kit.Primary, Disabled: disabled, OnClick: m.e2bConnect})
 				})
-				noteText(app, i18n.T("connectors.e2bGetKey"))
+				kit.Note(app, i18n.T("connectors.e2bGetKey"))
 				openURLButton(app, "e2b-dashboard", func() string { return i18n.T("connectors.e2bDashboard") },
 					"https://e2b.dev/dashboard?tab=keys")
 			} else {
 				if status.Github == nil {
-					bodyText(app, i18n.T("connectors.e2bGithubAsk"))
+					kit.Body(app, i18n.T("connectors.e2bGithubAsk"))
 					ui.Row().Style(s.Wrap(true), s.Gap(8), s.Align(s.Center)).Children(func() {
 						disabled := func() bool { return v.Busy }
 						kit.Button(app, kit.ButtonProps{Key: "e2b-github-allow", Label: func() string { return i18n.T("connectors.e2bGithubAllow") }, Tone: kit.Primary, Disabled: disabled, OnClick: func() { m.e2bGithub(true) }})
@@ -99,12 +99,12 @@ func e2bCard(app *state.App, m *model, flash bool, example func()) ui.Element {
 					if on {
 						text = i18n.T("connectors.e2bGithubOn")
 					}
-					noteText(app, text)
+					kit.Note(app, text)
 				}
 			}
 		}
 		if v.Error != "" {
-			errorLine(app, v.Error)
+			kit.ErrorLine(app, v.Error)
 		}
 		if v.Confirming {
 			confirmBlock(app, "e2b-disconnect-confirm", i18n.T("connectors.e2bDisconnectBody"),

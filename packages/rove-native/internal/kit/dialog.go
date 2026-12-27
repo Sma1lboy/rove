@@ -46,6 +46,8 @@ type ConfirmProps struct {
 	Busy     func() bool
 	Error    func() string
 	OnCancel func()
+
+	Extra func() // drawn under the body, e.g. a link
 }
 
 // Confirm draws the dialog while p.Open is set. The confirm button has the
@@ -59,6 +61,9 @@ func Confirm(app *state.App, p ConfirmProps) {
 			s.FontSize(sz.Body), s.Wrap(true), s.LineHeight(theme.BodyLineHeight),
 			s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 		)
+		if p.Extra != nil {
+			p.Extra()
+		}
 		if p.Error != nil {
 			ui.Dynamic(func() {
 				if text := p.Error(); text != "" {
