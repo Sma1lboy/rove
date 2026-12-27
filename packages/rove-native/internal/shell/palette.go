@@ -66,13 +66,17 @@ func commandPalette(app *state.App, reg *feature.Registry) {
 	sz := kit.Type(app)
 	ui.DialogBase(app.PaletteOpen, func(backdrop, panel ui.Element) {
 		surface := keys.Surface(app.PaletteSurface.Peek())
-		query, chosen := ui.NewSignal(""), ui.NewSignal("")
+		query := ui.NewSignal("")
 		search := convsearch.For(app, "palette")
-		search.Reset()
-		ui.OnCleanup(search.Stop)
+		// Cleared on the way out: a write while the dialog is being built is not allowed.
+		ui.OnCleanup(func() {
+			search.Stop()
+			app.Post(search.Reset)
+		})
 		entries := ui.NewMemoFunc(func() []paletteItem {
 			return paletteEntries(app, reg, surface, query.Get(), visits.Get(), search)
 		}, slices.Equal)
+		chosen := ui.NewSignal(firstSelectable(entries.Peek()))
 		var list *ui.ListElement[paletteItem, string]
 		held := false
 		waiting := func() bool {
@@ -100,7 +104,6 @@ func commandPalette(app *state.App, reg *feature.Registry) {
 				}
 			}
 		}
-		chosen.Set(firstSelectable(entries.Peek()))
 		ui.Watch(query.Get, func(text, _ string) {
 			held = false
 			search.Run(text, "")

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 )
 
 func parseISO(s string) time.Time {
@@ -96,17 +97,6 @@ func needsYear(at, now time.Time) bool {
 	return at.Sub(now) >= 180*24*time.Hour
 }
 
-func capitalize(text string) string {
-	r := []rune(text)
-	if len(r) == 0 {
-		return text
-	}
-	if r[0] >= 'a' && r[0] <= 'z' {
-		r[0] = r[0] - 'a' + 'A'
-	}
-	return string(r)
-}
-
 func dayLabel(t, now time.Time) string {
 	lt, ln := t.In(time.Local), now.In(time.Local)
 	return localizedDay(lt, lt.Year() != ln.Year())
@@ -125,7 +115,7 @@ func nextRunText(iso string, now time.Time, zone PreviewReply) string {
 	}
 	parts := []string{}
 	if t.Sub(now) < 24*time.Hour {
-		parts = append(parts, capitalize(whenText(now, iso)))
+		parts = append(parts, kit.Capitalize(whenText(now, iso)))
 	}
 	lt := t.In(loc)
 	parts = append(parts, weekdayDayClock(lt, needsYear(t, now)))

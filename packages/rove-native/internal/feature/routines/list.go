@@ -29,48 +29,56 @@ func listPane(app *state.App, m *Model) {
 		})
 		ui.ScrollView().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
 			ui.Column().Style(s.Width(s.Fill), s.Gap(2), s.Padding(0, 0, 12, 0)).Children(func() {
-				if err := m.LoadErr.Get(); err != "" {
-					errorLine(app, fillT("routines.loadFailed", "message", err))
-					kit.Link(app, "routines-retry", kit.Fixed(i18n.T("routines.retry")), m.Refresh)
-					return
-				}
-				if !m.Loaded.Get() {
-					emptyNote(app, i18n.T("routines.loading"))
-					return
-				}
-				rep := m.List.Get()
-				if len(rep.Automations) == 0 {
-					emptyNote(app, i18n.T("routines.empty"))
-					return
-				}
-				filter := m.Filter.Get()
-				sections := Sections(rep, filter)
-				visible := 0
-				for _, sec := range sections {
-					visible += len(sec.Rows)
-				}
-				if visible == 0 {
-					emptyNote(app, i18n.T("routines.filterEmpty"))
-					return
-				}
-				now := time.Now()
-				for _, sec := range sections {
-					if len(sec.Rows) == 0 {
-						continue
+				ui.Dynamic(func() {
+					_ = m.Loaded.Get()
+					_ = m.LoadErr.Get()
+					_ = m.List.Get()
+					_ = m.Filter.Get()
+					_ = m.Engines.Get()
+					_ = app.Tasks.Get()
+					if err := m.LoadErr.Get(); err != "" {
+						errorLine(app, fillT("routines.loadFailed", "message", err))
+						kit.Link(app, "routines-retry", kit.Fixed(i18n.T("routines.retry")), m.Refresh)
+						return
 					}
-					ui.Row().Style(s.Width(s.Fill), s.Padding(10, 6, 4, 6), s.Gap(6), s.Align(s.Center)).Children(func() {
-						ui.Text(func() string { return i18n.T(sec.Key) }).Style(
-							s.FontSize(kit.Type(app).Meta), s.FontWeight(s.Semibold), s.SingleLine(true),
-							s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
-						)
-						ui.Text(fmt.Sprint(len(sec.Rows))).Style(
-							s.FontSize(kit.Type(app).Meta), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
-						)
-					})
-					for _, a := range sec.Rows {
-						routineRow(app, m, rep, a, now)
+					if !m.Loaded.Get() {
+						emptyNote(app, i18n.T("routines.loading"))
+						return
 					}
-				}
+					rep := m.List.Get()
+					if len(rep.Automations) == 0 {
+						emptyNote(app, i18n.T("routines.empty"))
+						return
+					}
+					filter := m.Filter.Get()
+					sections := Sections(rep, filter)
+					visible := 0
+					for _, sec := range sections {
+						visible += len(sec.Rows)
+					}
+					if visible == 0 {
+						emptyNote(app, i18n.T("routines.filterEmpty"))
+						return
+					}
+					now := time.Now()
+					for _, sec := range sections {
+						if len(sec.Rows) == 0 {
+							continue
+						}
+						ui.Row().Style(s.Width(s.Fill), s.Padding(10, 6, 4, 6), s.Gap(6), s.Align(s.Center)).Children(func() {
+							ui.Text(func() string { return i18n.T(sec.Key) }).Style(
+								s.FontSize(kit.Type(app).Meta), s.FontWeight(s.Semibold), s.SingleLine(true),
+								s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+							)
+							ui.Text(fmt.Sprint(len(sec.Rows))).Style(
+								s.FontSize(kit.Type(app).Meta), s.TextColor(func() s.Color { return app.Palette.Get().Subtle }),
+							)
+						})
+						for _, a := range sec.Rows {
+							routineRow(app, m, rep, a, now)
+						}
+					}
+				})
 			})
 		})
 	})

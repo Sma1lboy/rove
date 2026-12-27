@@ -287,7 +287,9 @@ func EngineMenu(app *state.App, p EngineMenuProps) ui.Element {
 	).Key(p.Key).Role(ui.RoleButton).Label(m.summary).Focusable().OnClick(toggle).OnKey(enterRuns(toggle))
 	chip.Children(func() {
 		ui.DynamicOn(func() string { return p.Value().Engine }, func(id string) {
-			if e, ok := m.engine(id); ok {
+			var e EngineOption
+			ok := ui.Untrack(func() (found bool) { e, found = m.engine(id); return })
+			if ok {
 				EngineMark(app, e.Icon, e.Name, e.ID, 16)
 			}
 		})

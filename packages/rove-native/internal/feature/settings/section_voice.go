@@ -249,6 +249,6 @@ func voiceFitsJoined(options []string, labelOf func(string) string) bool {
 
 func segmentedChoice(app *state.App, id string, options func() []string, labelOf func(string) string, get func() string, pick func(string)) {
 	ui.DynamicOn(func() string { return strings.Join(options(), "\x00") }, func(string) {
-		segmented(app, "setting-choice:"+id, options(), labelOf, get, pick)
+		segmented(app, "setting-choice:"+id, ui.Untrack(options), labelOf, get, pick)
 	})
 }

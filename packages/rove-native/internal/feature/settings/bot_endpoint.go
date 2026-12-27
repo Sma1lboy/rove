@@ -113,9 +113,12 @@ func botEndpointView(app *state.App, m *model) {
 						}
 						return false
 					})
-					if hint := st.load.data.Get().KeyHint; hint != "" {
-						input.Placeholder(tf("settings.engines.botEndpointKeySaved", "hint", hint))
-					}
+					input.Placeholder(func() string {
+						if hint := st.load.data.Get().KeyHint; hint != "" {
+							return tf("settings.engines.botEndpointKeySaved", "hint", hint)
+						}
+						return ""
+					})
 					commit := func() {
 						val := strings.TrimSpace(st.key.Peek())
 						if val == "" {

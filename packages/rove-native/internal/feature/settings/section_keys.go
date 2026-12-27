@@ -4,8 +4,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"unicode"
-	"unicode/utf8"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -147,7 +145,7 @@ func keysBody(app *state.App, m *model, k *keysState) {
 				if prefixChanged() {
 					return ""
 				}
-				return capitalized(tf("settings.keys.prefixHint", "prefix", k.prefixName(), "timeout", strconv.Itoa(int(k.data.Get().Prefix.TimeoutMs))))
+				return kit.Capitalize(tf("settings.keys.prefixHint", "prefix", k.prefixName(), "timeout", strconv.Itoa(int(k.data.Get().Prefix.TimeoutMs))))
 			}, func() {
 				ui.DynamicOn(prefixChanged, func(changed bool) {
 					var defaults func() string
@@ -160,7 +158,7 @@ func keysBody(app *state.App, m *model, k *keysState) {
 				ui.DynamicOn(prefixStrokes, func(string) {
 					bindingCaps(app, k, capsSpec{
 						id: prefixKeyID, name: tr("settings.keys.prefixKey"),
-						direct: k.data.Peek().Prefix.FirstStrokes, changed: prefixChanged(),
+						direct: k.data.Peek().Prefix.FirstStrokes, changed: ui.Untrack(prefixChanged),
 					})
 				})
 			})
@@ -214,9 +212,9 @@ func keysBody(app *state.App, m *model, k *keysState) {
 						row := resolved(b.ID)
 						return strings.Join(row.Keys, " ") + "|" + strings.Join(row.PrefixKeys, " ") + "|" + strconv.FormatBool(changed(b.ID))
 					}, func(string) {
-						row := resolved(b.ID)
+						row := ui.Untrack(func() keymap.Row { return resolved(b.ID) })
 						bindingCaps(app, k, capsSpec{
-							id: b.ID, name: name, direct: row.Keys, prefix: row.PrefixKeys, changed: changed(b.ID),
+							id: b.ID, name: name, direct: row.Keys, prefix: row.PrefixKeys, changed: ui.Untrack(func() bool { return changed(b.ID) }),
 						})
 					})
 				})
@@ -266,9 +264,4 @@ func keysBody(app *state.App, m *model, k *keysState) {
 		})
 	})
 	registerRowRef(app, "keys.configFile", &configGroup)
-}
-
-func capitalized(v string) string {
-	r, n := utf8.DecodeRuneInString(v)
-	return string(unicode.ToUpper(r)) + v[n:]
 }

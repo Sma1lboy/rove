@@ -24,20 +24,33 @@ func detailPane(app *state.App, m *Model) {
 	).Children(func() {
 		ui.ScrollView().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill)).Children(func() {
 			ui.Column().Style(s.Width(s.Fill), s.Padding(0, 0, 24, 0), s.Gap(8)).Children(func() {
-				sel := m.Selected.Get()
-				var a Automation
-				found := false
-				for _, it := range m.List.Get().Automations {
-					if it.ID == sel {
-						a, found = it, true
-						break
+				ui.Dynamic(func() {
+					_ = m.Selected.Get()
+					_ = m.List.Get()
+					_ = m.Runs.Get()
+					_ = m.RunsFor.Get()
+					_ = m.RunsLoaded.Get()
+					_ = m.RunsErr.Get()
+					_ = m.Engines.Get()
+					_ = m.Busy.Get()
+					_ = m.ShowAllPrompt.Get()
+					_ = m.RunFilter.Get()
+					_ = app.Tasks.Get()
+					sel := m.Selected.Get()
+					var a Automation
+					found := false
+					for _, it := range m.List.Get().Automations {
+						if it.ID == sel {
+							a, found = it, true
+							break
+						}
 					}
-				}
-				if !found {
-					emptyNote(app, i18n.T("routines.noSelection"))
-					return
-				}
-				routineDetail(app, m, a)
+					if !found {
+						emptyNote(app, i18n.T("routines.noSelection"))
+						return
+					}
+					routineDetail(app, m, a)
+				})
 			})
 		})
 	})
@@ -122,9 +135,9 @@ func routineDetail(app *state.App, m *Model, a Automation) {
 			ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Wrap(true), s.Align(s.Center)).Children(func() {
 				if desc != "" {
 					if a.Script == nil {
-						kit.Link(app, "routines-edit-schedule", kit.Fixed(capitalize(desc)), func() { m.OpenEdit(a) }).Style(s.Margin(-4, 0, -4, -6))
+						kit.Link(app, "routines-edit-schedule", kit.Fixed(kit.Capitalize(desc)), func() { m.OpenEdit(a) }).Style(s.Margin(-4, 0, -4, -6))
 					} else {
-						ui.Text(capitalize(desc)).Style(s.FontSize(kit.Type(app).Body), s.TextColor(func() s.Color { return app.Palette.Get().Ink }))
+						ui.Text(kit.Capitalize(desc)).Style(s.FontSize(kit.Type(app).Body), s.TextColor(func() s.Color { return app.Palette.Get().Ink }))
 					}
 				}
 				ui.Text(a.Schedule).Style(s.FontSize(kit.Type(app).Meta), s.Font(theme.MonoFont), s.TextColor(func() s.Color { return app.Palette.Get().Muted }))

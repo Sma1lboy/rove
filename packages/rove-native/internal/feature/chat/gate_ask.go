@@ -255,7 +255,7 @@ func gateGroupCard(app *state.App, m *Model, st *gateUI, grp gateGroup) {
 func gateCard(app *state.App, m *Model, st *gateUI, gate bridge.GateRow, grp gateGroup) {
 	ui.DynamicOn(func() string {
 		answer, answered := st.answered.Get()[gate.ID]
-		_, face := gateLook(st, gate)
+		_, face := gateLook(st.looks.Get(), gate)
 		return fmt.Sprint(answer, answered, face, len(gateSkipIDs(app, st, gate.TaskID, grp.key)) > 0)
 	}, func(string) {
 		ui.Untrack(func() bool { drawGateCard(app, m, st, gate, grp); return true })
@@ -275,7 +275,7 @@ func drawGateCard(app *state.App, m *Model, st *gateUI, gate bridge.GateRow, grp
 		return true
 	}).Children(func() {
 		var skip func()
-		if len(gateSkipIDs(app, st, gate.TaskID, grp.key)) > 0 && !wasAnswered {
+		if !wasAnswered && ui.Untrack(func() bool { return len(gateSkipIDs(app, st, gate.TaskID, grp.key)) > 0 }) {
 			skip = func() {
 				if !pending() {
 					m.SkipGateGroup(gate.TaskID, gate.ID, grp.key)
@@ -308,8 +308,8 @@ func drawGateCard(app *state.App, m *Model, st *gateUI, gate bridge.GateRow, grp
 }
 
 // gateLook is the face the question offers, with the person's edit over it.
-func gateLook(st *gateUI, gate bridge.GateRow) (avatar.Look, bool) {
-	if look, ok := st.looks.Get()[gate.ID]; ok {
+func gateLook(looks map[string]avatar.Look, gate bridge.GateRow) (avatar.Look, bool) {
+	if look, ok := looks[gate.ID]; ok {
 		return look, true
 	}
 	var look avatar.Look
@@ -320,15 +320,15 @@ func gateLook(st *gateUI, gate bridge.GateRow) (avatar.Look, bool) {
 }
 
 func gateFace(app *state.App, st *gateUI, gate bridge.GateRow, answered bool) {
-	if _, ok := gateLook(st, gate); !ok {
+	if _, ok := gateLook(st.looks.Peek(), gate); !ok {
 		return
 	}
 	ui.Row().Style(s.Width(s.Fill), s.Gap(12), s.Align(s.Center)).Children(func() {
 		ui.DynamicOn(func() string {
-			look, _ := gateLook(st, gate)
+			look, _ := gateLook(st.looks.Get(), gate)
 			return fmt.Sprint(look)
 		}, func(string) {
-			look, _ := gateLook(st, gate)
+			look, _ := gateLook(st.looks.Peek(), gate)
 			avatar.View(avatar.Props{Look: look, Size: 56})
 		})
 		if !answered {
@@ -345,10 +345,10 @@ func gateFace(app *state.App, st *gateUI, gate bridge.GateRow, answered bool) {
 		return !answered && st.lookOpen.Get() == gate.ID && st.pending.Get() == ""
 	}, func() {
 		ui.DynamicOn(func() string {
-			look, _ := gateLook(st, gate)
+			look, _ := gateLook(st.looks.Get(), gate)
 			return fmt.Sprint(look, app.Palette.Get().Dark)
 		}, func(string) {
-			look, _ := gateLook(st, gate)
+			look, _ := gateLook(st.looks.Peek(), gate)
 			avatar.LookPicker(app.Palette.Peek(), "", look, func(next avatar.Look) {
 				looks := maps.Clone(st.looks.Peek())
 				if looks == nil {
