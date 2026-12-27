@@ -21,8 +21,8 @@ import (
 )
 
 const (
-	AppName    = "Rove"
-	AppVersion = "0.1.0"
+	AppName    = "Rove Native Preview"
+	AppVersion = "0.1.0-preview"
 	DocsURL    = "https://docs.rove.run"
 
 	logLimit       = 5 << 20

@@ -13,7 +13,7 @@ bun packages/rove-native/tools/perf/perf.ts --trial --out /tmp/rove-perf-trial
 
 # One item only, one side only
 bun packages/rove-native/tools/perf/perf.ts --trial --side native --only long --no-build \
-  --native-app /path/to/Rove.app/Contents/MacOS/rove-native --out /tmp/rove-perf-smoke
+  --native-app "/path/to/Rove Native Preview.app/Contents/MacOS/rove-native" --out /tmp/rove-perf-smoke
 ```
 
 Output:
@@ -28,7 +28,7 @@ Options: `--iterations N` (default 5), `--trial` (1 iteration, marked
 **试跑，不算数**), `--only a,b`, `--side native|electron|both`,
 `--idle-ms N` (default 60000), `--soak-ms N` (default 600000),
 `--scroll-ms N` (default 3000), `--out DIR`, `--no-build`,
-`--web-dist DIR`, `--native-app PATH` (executable inside `Rove.app`),
+`--web-dist DIR`, `--native-app PATH` (executable inside `Rove Native Preview.app`),
 `--electron-app PATH` (`Rove.app` bundle), `--frame-stats` (diagnostic only).
 
 ## What it builds and launches
@@ -37,7 +37,7 @@ Using `--build` behaviour (the default; skip with `--no-build`):
 
 | Side | Artifact | How |
 |---|---|---|
-| native | `Rove.app/Contents/MacOS/rove-native` | `go build` + `internal/desktop/packaging/build-macos-app.sh` |
+| native | `Rove Native Preview.app/Contents/MacOS/rove-native` | `go build` + `internal/desktop/packaging/build-macos-app.sh` |
 | Electron | `packages/rove-desktop/release/mac-arm64/Rove.app` | `bun run build` + `electron-builder --mac --dir --arm64 --publish never` |
 | web bundle | `packages/rove-web/dist` | `bun run build` in `packages/rove-web` |
 

@@ -47,7 +47,7 @@ function parseArgs(argv: string[]): Args {
     soakMs: 600_000,
     scrollMs: 3_000,
     webDist: join(REPO, "packages/rove-web/dist"),
-    nativeApp: "/tmp/native-perf-build/native-app/Rove.app/Contents/MacOS/rove-native",
+    nativeApp: "/tmp/native-perf-build/native-app/Rove Native Preview.app/Contents/MacOS/rove-native",
     electronApp: join(REPO, "packages/rove-desktop/release/mac-arm64/Rove.app"),
     noBuild: false,
     frameStats: false,

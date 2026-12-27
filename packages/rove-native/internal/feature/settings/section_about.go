@@ -4,10 +4,10 @@ import (
 	"runtime/debug"
 	"strings"
 
-	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
+	"rove-native/internal/desktop"
 	"rove-native/internal/state"
 )
 
@@ -92,7 +92,7 @@ func aboutView(app *state.App, m *model) {
 }
 
 func nativeBuild() string {
-	version := mygo.App.Version()
+	version := desktop.AppVersion
 	info, ok := debug.ReadBuildInfo()
 	if !ok {
 		return version

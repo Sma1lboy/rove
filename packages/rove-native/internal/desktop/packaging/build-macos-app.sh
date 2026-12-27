@@ -6,7 +6,8 @@ OUT=${1:-/tmp/rove-native-desktop}
 HERE=$(cd "$(dirname "$0")" && pwd)
 MODULE=$(cd "$HERE/../../.." && pwd)
 DESKTOP=$MODULE/../rove-desktop
-APP="$OUT/Rove.app"
+APP="$OUT/Rove Native Preview.app"
+COMMIT=$(git -C "$MODULE" rev-parse --short=10 HEAD)
 ICON_SRC="$DESKTOP/build/icon.png"
 case "${ARCH:-$(uname -m)}" in
   arm64) GOARCH=arm64; CLANG_ARCH=arm64 ;;
@@ -15,8 +16,7 @@ case "${ARCH:-$(uname -m)}" in
 esac
 
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-(cd "$MODULE" && CGO_ENABLED=0 GOOS=darwin GOARCH=$GOARCH go build -trimpath \
-  -ldflags "-s -w -X rove-native/internal/desktop.builtAt=$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+(cd "$MODULE" && CGO_ENABLED=0 GOOS=darwin GOARCH=$GOARCH go build -trimpath -ldflags "-s -w" \
   -o "$APP/Contents/MacOS/rove-native" .)
 
 # A packaged MyGo app never downloads the terminal library, so it ships inside the bundle.
@@ -46,6 +46,7 @@ helper rove-disclaim
 helper rove-snapshot -fobjc-arc -framework AppKit -framework ApplicationServices
 
 cp -f "$HERE/Info.plist" "$APP/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c "Set :CFBundleVersion preview.$COMMIT" "$APP/Contents/Info.plist"
 printf 'APPL????' > "$APP/Contents/PkgInfo"
 
 ICONSET="$OUT/AppIcon.iconset"
