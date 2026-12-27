@@ -2,12 +2,14 @@ package docs
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/editorui"
+	"rove-native/internal/feature/workspace"
 	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
@@ -18,6 +20,7 @@ func openNoteForm(app *state.App, m *Model, e *docEntry) {
 		m.notify(trPeek("docNotes.selectFirst"))
 		return
 	}
+	m.saveNoteForm(e)
 	docText := e.td.State.Peek().Text
 	place := placeOf(docText, from, to, text)
 	e.notePlace = &place
@@ -40,7 +43,12 @@ func (m *Model) noted(e *docEntry) []string {
 	return out
 }
 
-func (e *docEntry) clearNoteForm() {
+func (m *Model) keepForm(e *docEntry) {
+	m.notes.setForm(e.key, noteForm{Body: e.noteBody.Peek(), Editing: e.noteEditing, Place: e.notePlace})
+}
+
+func (m *Model) clearNoteForm(e *docEntry) {
+	m.notes.setForm(e.key, noteForm{})
 	e.notePlace = nil
 	e.noteEditing = ""
 	e.noteWhere.Set("")
@@ -57,7 +65,7 @@ func (m *Model) saveNoteForm(e *docEntry) bool {
 		if !m.notes.edit(e.key, e.noteEditing, body) {
 			return false
 		}
-		e.clearNoteForm()
+		m.clearNoteForm(e)
 		e.noteRev.Update(func(v int) int { return v + 1 })
 		return true
 	}
@@ -69,13 +77,16 @@ func (m *Model) saveNoteForm(e *docEntry) bool {
 	if !m.notes.add(e.key, place, body) {
 		return false
 	}
-	e.clearNoteForm()
+	m.clearNoteForm(e)
 	e.noteRev.Update(func(v int) int { return v + 1 })
 	return true
 }
 
 func noteTargetOwn(e *docEntry, m *Model) DocSession {
-	tabID := firstEngineTab(m.app, e.taskID)
+	tabID, _ := workspace.EngineTab(m.app, m.registry, e.taskID)
+	if tabID == "" {
+		tabID = firstEngineTab(m.app, e.taskID)
+	}
 	title := ""
 	for _, task := range m.app.Tasks.Peek() {
 		if task.ID == e.taskID {
@@ -87,42 +98,34 @@ func noteTargetOwn(e *docEntry, m *Model) DocSession {
 }
 
 func noteTargetOptions(e *docEntry, m *Model) []DocSession {
-	var out []DocSession
 	own := noteTargetOwn(e, m)
-	out = append(out, own)
-	seen := map[string]bool{own.TaskID + "::" + own.TabID: true}
-	for _, session := range e.follows.sessions {
-		key := session.TaskID + "::" + session.TabID
-		if seen[key] {
-			continue
-		}
-		if session.Follow != nil && !session.Follow.On {
-			continue
-		}
-		seen[key] = true
-		out = append(out, session)
+	out := slices.Clone(e.follows.sessions)
+	if len(out) == 0 {
+		out = []DocSession{own}
 	}
+	rank := func(row DocSession) int {
+		switch {
+		case row.TaskID == own.TaskID && row.TabID == own.TabID:
+			return 0
+		case row.TaskID == own.TaskID:
+			return 1
+		case row.Follow != nil && row.Follow.On:
+			return 2
+		}
+		return 3
+	}
+	slices.SortStableFunc(out, func(a, b DocSession) int { return rank(a) - rank(b) })
 	return out
 }
 
 func noteTarget(e *docEntry, m *Model) DocSession {
 	options := noteTargetOptions(e, m)
-	if e.noteTarget != "" {
-		for _, session := range options {
-			if session.TaskID+"::"+session.TabID == e.noteTarget {
-				return session
-			}
-		}
-		for _, session := range e.follows.sessions {
-			if session.TaskID+"::"+session.TabID == e.noteTarget {
-				return session
-			}
+	for _, session := range options {
+		if session.TaskID+"::"+session.TabID == e.noteTarget {
+			return session
 		}
 	}
-	if len(options) > 0 {
-		return options[0]
-	}
-	return noteTargetOwn(e, m)
+	return options[0]
 }
 
 func (m *Model) sendNotes(e *docEntry) {
@@ -141,10 +144,9 @@ func (m *Model) sendNotes(e *docEntry) {
 		list[i].NotePlace = followPlace(note.NotePlace, docText)
 	}
 	target := noteTarget(e, m)
-	message := notesMessage(e.name, list)
+	message := notesMessage(e.path(), list)
 	e.noteSending = true
 	e.noteErr = ""
-	e.noteStatus = ""
 	e.noteRev.Update(func(v int) int { return v + 1 })
 	taskID, tabID, key := target.TaskID, target.TabID, e.key
 	go func() {
@@ -172,7 +174,7 @@ func (m *Model) sendNotes(e *docEntry) {
 				}, nil)
 				m.app.Post(func() { m.loadFollows(e, false) })
 			}()
-			e.noteStatus = fill(trPeek("docNotes.sent"), "session", sessionName(target))
+			m.notify(fill(trPeek("docNotes.sent"), "session", sessionName(target)))
 			e.noteRev.Update(func(v int) int { return v + 1 })
 		})
 	}()
@@ -180,6 +182,7 @@ func (m *Model) sendNotes(e *docEntry) {
 
 func notesBarView(app *state.App, m *Model, e *docEntry) {
 	sz := kit.Type(app)
+	ui.Watch(e.noteBody.Get, func(string, string) { m.keepForm(e) })
 	ui.Watch(func() string { return e.td.State.Get().Text }, func(text, _ string) {
 		m.notes.followNotes(e.key, text, func() {
 			e.noteRev.Update(func(v int) int { return v + 1 })
@@ -288,7 +291,7 @@ func notesBarView(app *state.App, m *Model, e *docEntry) {
 											kit.IconButton(app, kit.IconButtonProps{Key: "doc-note-drop:" + note.ID, Icon: "trash", Size: 22, IconSize: 14, Label: func() string { return tr("docNotes.drop") }, OnClick: func() {
 												m.notes.drop(e.key, map[string]bool{note.ID: true})
 												if e.noteEditing == note.ID {
-													e.clearNoteForm()
+													m.clearNoteForm(e)
 												}
 												e.noteRev.Update(func(v int) int { return v + 1 })
 											}})
@@ -340,23 +343,13 @@ func notesBarView(app *state.App, m *Model, e *docEntry) {
 							return e.noteSending || strings.TrimSpace(e.noteBody.Get()) == ""
 						}, OnClick: func() { m.saveNoteForm(e) }})
 						kit.Button(app, kit.ButtonProps{Key: "doc-note-cancel", Label: func() string { return tr("docNotes.cancel") }, Height: 26, OnClick: func() {
-							e.clearNoteForm()
+							m.clearNoteForm(e)
 							e.noteRev.Update(func(v int) int { return v + 1 })
 						}})
 					})
 				}
-				ui.Show(func() bool { e.noteRev.Get(); return e.noteStatus != "" || e.noteErr != "" }, func() {
-					ui.Text(func() string {
-						if e.noteErr != "" {
-							return e.noteErr
-						}
-						return e.noteStatus
-					}).Style(s.FontSize(sz.Meta), s.Wrap(true), s.TextColor(func() s.Color {
-						if e.noteErr != "" {
-							return editorui.ErrorInk(app)
-						}
-						return app.Palette.Get().Muted
-					}))
+				ui.Show(func() bool { e.noteRev.Get(); return e.noteErr != "" }, func() {
+					ui.Text(func() string { return e.noteErr }).Style(s.FontSize(sz.Meta), s.Wrap(true), s.TextColor(func() s.Color { return editorui.ErrorInk(app) }))
 				}, func() {})
 			})
 		})

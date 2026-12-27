@@ -2,6 +2,9 @@ package docs
 
 import (
 	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -132,9 +135,18 @@ func (m *Model) exportDebounce(value string) {
 	})
 }
 
+func (m *Model) exportReady() *DocExportPreview {
+	p := m.exportPreview.Get()
+	if m.exportBusy.Get() || m.exportLoading.Get() || m.exportFailed.Get() != "" || p == nil ||
+		strings.TrimSpace(m.exportTyped.Get()) != m.exportAsked || p.Base != nil && *p.Base == p.Rev {
+		return nil
+	}
+	return p
+}
+
 func (m *Model) submitExport() {
-	shown := m.exportPreview.Peek()
-	if shown == nil || m.exportBusy.Peek() {
+	shown := m.exportReady()
+	if shown == nil {
 		return
 	}
 	taskID, name := m.exportTask, m.exportName
@@ -244,8 +256,16 @@ func (m *Model) downloadDoc(taskID, name string) {
 			return
 		}
 		var disk textdoc.Disk
-		if len(reply.Doc) == 0 || json.Unmarshal(reply.Doc, &disk) != nil || disk.ReadOnly != "" {
+		if len(reply.Doc) == 0 || string(reply.Doc) == "null" || json.Unmarshal(reply.Doc, &disk) != nil {
 			m.app.Post(func() { m.notify(trPeek("docs.gone")) })
+			return
+		}
+		if disk.ReadOnly != "" {
+			key := "docs.notText"
+			if disk.ReadOnly == "too-large" {
+				key = "docs.tooLarge"
+			}
+			m.app.Post(func() { m.notify(trPeek(key)) })
 			return
 		}
 		home, herr := os.UserHomeDir()
@@ -253,13 +273,32 @@ func (m *Model) downloadDoc(taskID, name string) {
 			m.app.Post(func() { m.notify(herr.Error()) })
 			return
 		}
-		dir := filepath.Join(home, "Downloads")
-		_ = os.MkdirAll(dir, 0o755)
-		path := filepath.Join(dir, filepath.Base(name))
-		if werr := os.WriteFile(path, []byte(disk.Text), 0o644); werr != nil {
+		path, werr := writeNew(filepath.Join(home, "Downloads"), filepath.Base(name), disk.Text)
+		if werr != nil {
 			m.app.Post(func() { m.notify(werr.Error()) })
 			return
 		}
 		m.app.Post(func() { m.notify(fill(trPeek("docs.exported"), "path", path)) })
 	}()
+}
+
+func writeNew(dir, name, text string) (string, error) {
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return "", err
+	}
+	ext := filepath.Ext(name)
+	stem := strings.TrimSuffix(name, ext)
+	path := filepath.Join(dir, name)
+	for n := 1; ; n++ {
+		f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+		if errors.Is(err, fs.ErrExist) && n < 1000 {
+			path = filepath.Join(dir, fmt.Sprintf("%s (%d)%s", stem, n, ext))
+			continue
+		}
+		if err != nil {
+			return "", err
+		}
+		_, err = f.WriteString(text)
+		return path, errors.Join(err, f.Close())
+	}
 }

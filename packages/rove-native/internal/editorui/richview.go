@@ -135,6 +135,15 @@ func (v *RichView) key(key ui.Key, mods ui.Modifiers, readOnly bool) bool {
 		}
 	}
 	switch {
+	case mods == ui.Cmd && key == ui.KeyU:
+		return true
+	case mods == 0 && key == ui.KeyTab && !readOnly:
+		if _, _, _, st := v.caretParagraph(); st.CodeBlock {
+			v.RT.InsertText("  ")
+			v.changed()
+			return true
+		}
+		return false
 	case mods == ui.Cmd && key == ui.KeyF:
 		v.find.open.Set(true)
 		v.find.spans.Set(v.find.spans.Peek() + 1)

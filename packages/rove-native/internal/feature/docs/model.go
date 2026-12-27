@@ -133,7 +133,6 @@ type docEntry struct {
 	noteEditing   string
 	notePlace     *NotePlace
 	noteSending   bool
-	noteStatus    string
 	noteErr       string
 	noteTarget    string
 	noteRev       *ui.Signal[int]
@@ -289,6 +288,10 @@ func (m *Model) entryFor(taskID, name string) *docEntry {
 		noteRev: ui.NewSignal(0), noteMenuOpen: ui.NewSignal(false), followsOpen: ui.NewSignal(false), rev: ui.NewSignal(0),
 		history: &historyState{changes: map[int]*changeState{}},
 		follows: &followsState{},
+	}
+	if f, ok := m.notes.form(key); ok {
+		e.noteEditing, e.notePlace = f.Editing, f.Place
+		e.noteBody.Set(f.Body)
 	}
 	m.docs[key] = e
 	return e
