@@ -237,34 +237,14 @@ func (es *engineState) find(id string) (engineInfo, bool) {
 }
 
 func (es *engineState) orderedPeek() []engineInfo {
-	all := es.data.Peek().Engines
-	order := es.order.Peek()
-	if len(order) == 0 {
-		return all
-	}
-	byID := make(map[string]engineInfo, len(all))
-	for _, e := range all {
-		byID[e.ID] = e
-	}
-	out := make([]engineInfo, 0, len(all))
-	seen := make(map[string]bool, len(all))
-	for _, id := range order {
-		if e, ok := byID[id]; ok && !seen[id] {
-			out = append(out, e)
-			seen[id] = true
-		}
-	}
-	for _, e := range all {
-		if !seen[e.ID] {
-			out = append(out, e)
-		}
-	}
-	return out
+	return sortEngines(es.data.Peek().Engines, es.order.Peek())
 }
 
 func (es *engineState) ordered() []engineInfo {
-	all := es.data.Get().Engines
-	order := es.order.Get()
+	return sortEngines(es.data.Get().Engines, es.order.Get())
+}
+
+func sortEngines(all []engineInfo, order []string) []engineInfo {
 	if len(order) == 0 {
 		return all
 	}

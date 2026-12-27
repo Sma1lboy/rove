@@ -85,4 +85,5 @@ func generalView(app *state.App, m *model) {
 				labelOfT("settings.general.termEngine_"), nil)
 		},
 	)
+	snapshotGroup(app)
 }

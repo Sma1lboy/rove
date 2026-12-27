@@ -221,7 +221,7 @@ func keysBody(app *state.App, m *model, k *keysState) {
 			})
 		}
 		names := keymap.CategoryNames[group[0].Category]
-		settingGroupTitle(app, func() string { return keymapText(names[0], names[1]) }, rows...)
+		settingCard(app, func() string { return keymapText(names[0], names[1]) }, nil, rows...)
 	}
 
 	ui.DynamicOn(func() string {

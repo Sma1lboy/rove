@@ -47,5 +47,12 @@ func Offline(err error) bool { return ErrorCode(err) == "NOT_CONNECTED" }
 // Uncertain reports that a write may or may not have happened. Never retry one
 // of these automatically.
 func Uncertain(err error) bool {
-	return bridge.Uncertain(err) || ErrorCode(err) == "UNCONFIRMED" || errors.Is(err, context.DeadlineExceeded)
+	if bridge.Uncertain(err) {
+		return true
+	}
+	var api *bridge.APIError
+	if errors.As(err, &api) {
+		return api.Code == "UNCONFIRMED" || api.Code == "NOT_CONNECTED" && api.Sent
+	}
+	return errors.Is(err, context.DeadlineExceeded)
 }

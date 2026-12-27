@@ -2,48 +2,12 @@ package chat
 
 import (
 	"math"
-	"strings"
-	"sync"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"rove-native/internal/icons"
 	"rove-native/internal/state"
 )
-
-var welcomeConnectorPaths = map[string][]string{
-	"github": {"M9 19c-4.3 1.4 -4.3 -2.5 -6 -3", "M15 22v-3.5c0 -1 .1 -1.4 -.5 -2 2.8 -.3 5.5 -1.4 5.5 -6a4.6 4.6 0 0 0 -1.3 -3.2 4.2 4.2 0 0 0 -.1 -3.2s-1.1 -.3 -3.4 1.3a11.6 11.6 0 0 0 -6 0c-2.3 -1.6 -3.4 -1.3 -3.4 -1.3a4.2 4.2 0 0 0 -.1 3.2a4.6 4.6 0 0 0 -1.3 3.2c0 4.6 2.7 5.7 5.5 6 -.6 .6 -.6 1.2 -.5 2v3.5"},
-	"phone":  {"M7 4h10a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2z", "M11 18h2"},
-	"chat":   {"M3 20l1.3 -3.9c-2.324 -3.437 -1.426 -7.872 2.1 -10.374c3.526 -2.501 8.59 -2.296 11.845 .48c3.255 2.777 3.695 7.266 1.029 10.501c-2.666 3.235 -7.615 4.215 -11.574 2.293l-4.7 1"},
-	"e2b":    {"M17.5 19h-11a4.5 4.5 0 0 1 -.9 -8.9a6 6 0 0 1 11.6 1.4a3.8 3.8 0 0 1 .3 7.5z"},
-}
-
-var welcomeIconCache sync.Map
-
-func welcomeConnectorIcon(name string) ui.Element {
-	if svg, ok := welcomeIconCache.Load(name); ok {
-		if parsed, ok := svg.(*ui.SVG); ok {
-			return ui.Icon(parsed)
-		}
-	}
-	if svg, ok := icons.Lookup(name); ok && svg != nil {
-		return ui.Icon(svg)
-	}
-	paths := welcomeConnectorPaths[name]
-	var b strings.Builder
-	b.WriteString(`<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">`)
-	for _, d := range paths {
-		b.WriteString(`<path d="` + d + `"/>`)
-	}
-	b.WriteString("</svg>")
-	svg, err := ui.ParseSVG([]byte(b.String()))
-	if err != nil {
-		return ui.Box()
-	}
-	welcomeIconCache.Store(name, svg)
-	return ui.Icon(svg)
-}
 
 const (
 	wcCols   = 128
@@ -168,7 +132,7 @@ func buildWelcomeRings(t float64) [wcRows * wcCols]uint8 {
 	return cells
 }
 
-var welcomeRings = buildWelcomeRings(8.7)
+var welcomeRings = buildWelcomeRings(7)
 
 func welcomePlate(app *state.App) {
 	ui.Box().Style(

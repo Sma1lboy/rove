@@ -25,9 +25,9 @@ var welcomeZh = map[string]string{
 	"welcome.e2b":           "连接 E2B",
 	"welcome.gitMissing":    "✗ PATH 上没有 git——Rove 需要 git 来创建 worktree",
 	"welcome.gitFix":        "用你的系统包管理器安装 git",
-	"welcome.failed":        "读取本机环境失败：%s",
-	"welcome.offline":       "没有连上 rove，正在重连（连上后这里会自动刷新）",
+	"welcome.failed":        "没能读取：{error}",
 	"welcome.retry":         "重试",
+	"welcome.loading":       "加载中…",
 }
 
 var welcomeEn = map[string]string{
@@ -49,7 +49,7 @@ var welcomeEn = map[string]string{
 	"welcome.e2b":           "Connect E2B",
 	"welcome.gitMissing":    "✗ git not found on PATH — Rove needs git to create worktrees",
 	"welcome.gitFix":        "install git with your OS package manager",
-	"welcome.failed":        "Couldn't read this machine's environment: %s",
-	"welcome.offline":       "Not connected to rove, reconnecting (this refreshes when it does)",
+	"welcome.failed":        "Couldn't load this: {error}",
 	"welcome.retry":         "Retry",
+	"welcome.loading":       "Loading…",
 }

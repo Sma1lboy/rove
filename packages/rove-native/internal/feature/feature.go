@@ -49,6 +49,9 @@ type ToolData struct {
 	Declined bool
 	Running  bool
 	At       string
+	Waiting  bool // running, but held on the user's answer
+	Plain    bool // a recent step of the running turn, worded plainly
+	Codex    bool // codex rows carry their edits and output
 }
 
 type ToolRenderer struct {
@@ -81,6 +84,10 @@ type ComposerHandle struct {
 	DraftFor             func(taskID string) string
 	SetDraft             func(string)
 	SetDraftFor          func(taskID, text string)
+	DraftForTab          func(taskID, tabID string) string
+	SetDraftForTab       func(taskID, tabID, text string)
+	SendCaptured         func(taskID, tabID, text string, queued bool) bool
+	SkipAsk              func() bool
 	Insert               func(string)
 	InsertFor            func(taskID, text string)
 	InsertForTab         func(taskID, tabID, text string)
@@ -108,7 +115,9 @@ type ComposerKey struct {
 type ComposerControl struct {
 	ID   string
 	View func(app *state.App, h ComposerHandle)
-	End  bool
+	// Attach, unless nil, hears the composer card's events.
+	Attach func(app *state.App, h ComposerHandle, card ui.Element)
+	End    bool
 }
 
 type ComposerArea struct {
@@ -156,6 +165,7 @@ type Registry struct {
 	previews       []Preview
 	filesSecs      []FilesSection
 	composerInsert func(taskID, text string, inline bool) bool
+	openFile       func(app *state.App, taskID, rel string)
 	controls       []ComposerControl
 	areas          []ComposerArea
 	popups         []ComposerPopup
@@ -312,6 +322,11 @@ func (r *Registry) Tool(name string) (ToolRenderer, bool) {
 			return tool, true
 		}
 	}
+	for _, tool := range r.tools {
+		if tool.Name == "*" {
+			return tool, true
+		}
+	}
 	return ToolRenderer{}, false
 }
 
@@ -365,6 +380,18 @@ func (r *Registry) InsertComposerFor(taskID, text string, inline bool) bool {
 		return false
 	}
 	return r.composerInsert(taskID, text, inline)
+}
+
+// SetFileOpener lets the file viewer's owner take OpenFile.
+func (r *Registry) SetFileOpener(fn func(app *state.App, taskID, rel string)) { r.openFile = fn }
+
+// OpenFile shows a task's file in the app; false when nothing can.
+func (r *Registry) OpenFile(app *state.App, taskID, rel string) bool {
+	if r.openFile == nil {
+		return false
+	}
+	r.openFile(app, taskID, rel)
+	return true
 }
 
 func (r *Registry) AddComposerControl(c ComposerControl) {
