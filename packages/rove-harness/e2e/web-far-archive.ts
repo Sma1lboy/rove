@@ -1,12 +1,12 @@
 import { execFileSync } from "node:child_process"
 import { readFile, rm, writeFile } from "node:fs/promises"
 import { join } from "node:path"
-import type { BrowserContext, Page } from "@playwright/test"
+import type { BrowserContext, Locator, Page } from "@playwright/test"
 import { PHONE, WIDE, address, check, home, shoot, until, walk } from "./docs/stand.ts"
 import { ask } from "./far/ask.ts"
 import { standInClaude, standInClaudeHere } from "./far/claude.ts"
 import { phoneBack } from "./phone-back.ts"
-import { api } from "./tour/seed.ts"
+import { api, worktree } from "./tour/seed.ts"
 
 const SLOW_MS = 15_000
 const SHELL = "bash --norc --noprofile -i"
@@ -54,13 +54,21 @@ async function open(context: BrowserContext, ids: readonly string[]): Promise<Pa
   return page
 }
 
-async function click(page: Page, id: string, phone: boolean, gone = `[data-row='${id}']`, shown = false): Promise<number> {
+async function choose(page: Page, id: string, phone: boolean, label: string): Promise<Locator> {
   await row(page, id).click({ button: "right" })
-  const item = page.getByText("Archive", { exact: true }).filter({ visible: true }).last()
+  const item = page.getByText(label, { exact: true }).filter({ visible: true }).last()
   if (!(await until(() => item.isVisible(), 1_000)))
     await page.getByText("More", { exact: true }).filter({ visible: true }).last().click()
   await item.waitFor()
   await page.waitForTimeout(phone ? 500 : 200)
+  return item
+}
+
+async function click(page: Page, id: string, phone: boolean, gone = `[data-row='${id}']`, shown = false): Promise<number> {
+  return timed(page, await choose(page, id, phone, "Archive"), gone, shown)
+}
+
+async function timed(page: Page, item: Locator, gone: string, shown = false): Promise<number> {
   await page.evaluate(
     ([gone, shown]) => {
       const w = window as unknown as { took?: number; back?: number }
@@ -252,6 +260,48 @@ async function away(context: BrowserContext): Promise<void> {
   check("cut: the list shows what is true on that computer", await until(agrees, 60_000), { there: there(cut), page: await words(page) })
 }
 
+const listedThere = (id: string) => (api(home, ["list", "--archived"]) as { tasks: { id: string }[] }).tasks.concat((api(home, ["list"]) as { tasks: { id: string }[] }).tasks).some((task) => task.id === id)
+
+async function removed(context: BrowserContext, phone: boolean): Promise<void> {
+  const name = phone ? "remove on a phone" : "remove"
+  const clean = await add(`Clean ${phone ? "phone" : "desktop"}`)
+  const dirty = await add(`Dirty ${phone ? "phone" : "desktop"}`)
+  const note = join(await worktree(home, dirty), "unsaved.txt")
+  await writeFile(note, "not committed")
+  const page = await open(context, [clean, dirty])
+  await page.waitForTimeout(1_000)
+  const box = page.locator("dialog[open]").filter({ visible: true }).last()
+  const remove = async (id: string) => {
+    await (await choose(page, id, phone, "Remove session")).click()
+    await box.waitFor()
+    await page.waitForTimeout(400)
+    return timed(page, box.getByRole("button", { name: /^remove$/i }), `[data-row='${id}']`)
+  }
+  freeze()
+  try {
+    fast(`${name}: the row of a computer that hangs folds`, await remove(clean))
+    check(`${name}: the dialog is gone too`, await until(async () => (await box.count()) === 0, 1_000))
+    fast(`${name}: a second one folds meanwhile`, await remove(dirty))
+    await page.waitForTimeout(8_000)
+    check(`${name}: neither is back while that computer hangs`, !(await listed(page, clean)) && !(await listed(page, dirty)))
+  } finally {
+    thaw()
+  }
+  check(`${name}: the clean one is removed there`, await until(async () => !listedThere(clean), 60_000))
+  check(`${name}: the one with uncommitted changes comes back`, await until(() => listed(page, dirty), 60_000), await words(page))
+  const force = box.getByRole("button", { name: /^force remove$/i })
+  check(`${name}: and is asked about`, await until(() => force.isVisible(), 5_000), await words(page))
+  await page.waitForTimeout(700)
+  await shoot(page, `dirty-${phone ? "phone" : "desktop"}`)
+  check(`${name}: its changes are still there`, (await readFile(note, "utf8").catch(() => "")) === "not committed" && listedThere(dirty))
+  await page.waitForTimeout(3_000)
+  check(`${name}: the clean one stays away`, !(await listed(page, clean)))
+  await force.click()
+  check(`${name}: only that answer removes it`, await until(async () => !listedThere(dirty), 60_000))
+  await page.waitForTimeout(2_000)
+  check(`${name}: and the list agrees`, !(await listed(page, dirty)))
+}
+
 await walk(
   [
     ["slow", WIDE, (context) => slow(context, false)],
@@ -259,6 +309,8 @@ await walk(
     ["undo", WIDE, undone],
     ["busy", WIDE, busy],
     ["away", WIDE, away],
+    ["remove", WIDE, (context) => removed(context, false)],
+    ["remove on a phone", PHONE, (context) => removed(context, true)],
   ],
   {
     prepare: standInClaude,
