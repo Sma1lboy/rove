@@ -25,6 +25,7 @@ type RichView struct {
 	OnNote   func()
 	OnQuote  func()
 	OnCopied func(msg string)
+	OnPath   func(link string)
 	Noted    func() []string // passages that carry a note
 
 	last    string

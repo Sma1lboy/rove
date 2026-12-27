@@ -60,7 +60,11 @@ func (v *RichView) options(readOnly bool) richtext.EditorOptions {
 		OnChange:    func() { v.typed() },
 		OnLink: func(url string) {
 			if c := ui.Current(); readOnly || c != nil && c.Modifiers()&ui.Cmd != 0 {
-				openLink(url)
+				if low := strings.ToLower(url); v.OnPath != nil && !strings.Contains(low, "://") && !strings.HasPrefix(low, "mailto:") {
+					v.OnPath(url)
+				} else {
+					openLink(url)
+				}
 			}
 		},
 		OnCommand: func(name string) bool { return name == "paste" && !readOnly && v.pasteMarkdown() },

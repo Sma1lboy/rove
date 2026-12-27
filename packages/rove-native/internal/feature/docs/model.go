@@ -141,6 +141,7 @@ type docEntry struct {
 	needFocus     bool
 	renameChecked bool
 	sourceShown   bool
+	whyKey, why   string
 	readView      ui.Element
 	rev           *ui.Signal[int]
 }
@@ -312,6 +313,7 @@ func (m *Model) richView(e *docEntry) *editorui.RichView {
 		rv.OnNote = func() { openNoteForm(m.app, m, e) }
 		rv.OnQuote = func() { m.quoteSelection(e) }
 		rv.OnCopied = m.notify
+		rv.OnPath = func(link string) { m.openLinked(e, link) }
 		rv.Noted = func() []string { return m.noted(e) }
 		e.rich = rv
 	}
