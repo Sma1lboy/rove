@@ -2,6 +2,7 @@ package continuechat
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -60,6 +61,7 @@ type spawnReply struct {
 
 type forkDraft struct {
 	prompt, base string
+	engine       string
 	attempts     int
 }
 
@@ -70,6 +72,8 @@ type dialogState struct {
 	prompt    *ui.Signal[string]
 	base      *ui.Signal[string]
 	attempts  *ui.Signal[int]
+	engine    *ui.Signal[string]
+	engines   *ui.Signal[[]engineChoice]
 	busy      *ui.Signal[bool]
 	loading   *ui.Signal[bool]
 	err       *ui.Signal[string]
@@ -92,6 +96,7 @@ func stateFor(app *state.App) *dialogState {
 	d := &dialogState{
 		open: ui.NewSignal(false), mode: ui.NewSignal(dialogMode(0)), taskID: ui.NewSignal(""),
 		prompt: ui.NewSignal(""), base: ui.NewSignal(""), attempts: ui.NewSignal(1),
+		engine: ui.NewSignal(""), engines: ui.NewSignalFunc([]engineChoice(nil), slices.Equal[[]engineChoice]),
 		busy: ui.NewSignal(false), loading: ui.NewSignal(false), err: ui.NewSignal(""),
 		brief: ui.NewSignal[*rerunBrief](nil), uncertain: ui.NewSignal(false),
 		drafts: map[string]forkDraft{},
@@ -139,7 +144,7 @@ func (d *dialogState) reopen() bool {
 // keepDraft holds what was typed, so closing the dialog loses nothing.
 func (d *dialogState) keepDraft() {
 	if d.mode.Peek() == modeFork {
-		d.drafts[d.taskID.Peek()] = forkDraft{d.prompt.Peek(), d.base.Peek(), d.attempts.Peek()}
+		d.drafts[d.taskID.Peek()] = forkDraft{d.prompt.Peek(), d.base.Peek(), d.engine.Peek(), d.attempts.Peek()}
 	}
 }
 
@@ -149,6 +154,7 @@ func (d *dialogState) reset(mode dialogMode, taskID string) {
 	d.prompt.Set("")
 	d.base.Set("")
 	d.attempts.Set(1)
+	d.engine.Set("")
 	d.brief.Set(nil)
 	d.loading.Set(mode == modeRunAgain)
 	d.uncertain.Set(false)
@@ -168,7 +174,13 @@ func OpenFork(app *state.App, taskID string) {
 		d.prompt.Set(kept.prompt)
 		d.base.Set(kept.base)
 		d.attempts.Set(kept.attempts)
+		d.engine.Set(kept.engine)
 	}
+	want := ""
+	if task.Engine != nil {
+		want = task.Engine.ID
+	}
+	go d.loadEngines(want)
 }
 
 func OpenRunAgain(app *state.App, taskID string) {
@@ -196,6 +208,7 @@ func (d *dialogState) loadBrief(taskID string) {
 			return
 		}
 		brief := reply.Task
+		go d.loadEngines(brief.Engine)
 		if strings.TrimSpace(brief.Prompt) == "" {
 			d.err.Set(i18n.Peek("continuechat.runAgainNoPrompt"))
 			return
