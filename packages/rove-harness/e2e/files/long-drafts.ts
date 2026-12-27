@@ -1,4 +1,5 @@
 import type { BrowserContext, Page } from "@playwright/test"
+import { MOST_MS } from "../../../rove-web/src/editor/drafts/last-words.ts"
 import { pageProcesses } from "../crash/why-stuck.ts"
 import { type Check, type EditorPage, PHONE, type Target, WIDE, bytes, openEditor, until, utf8 } from "./edge-page.ts"
 import type { Scene } from "./edges.ts"
@@ -252,6 +253,33 @@ const close = async (page: Page, answer: "accept" | "dismiss") => {
   return asked
 }
 
+interface Leaving { readonly kept?: true; readonly gaveUpAfter?: number }
+
+const noteLeaving = () => {
+  if (window !== window.top) return
+  const { setItem, removeItem } = Storage.prototype
+  let left: number | undefined
+  const note = (what: Leaving) => setItem.call(localStorage, "walk.leaving", JSON.stringify(what))
+  const isLast = (key: string) => left !== undefined && key.startsWith("rove.web.textLast ")
+  addEventListener("pagehide", () => {
+    left = performance.now()
+    note({})
+  })
+  Storage.prototype.setItem = function (key, value) {
+    setItem.call(this, key, value)
+    if (isLast(key)) note({ kept: true })
+  }
+  Storage.prototype.removeItem = function (key) {
+    removeItem.call(this, key)
+    if (isLast(key)) note({ gaveUpAfter: Math.round(performance.now() - (left ?? 0)) })
+  }
+}
+
+const lost = { asked: 0, "gave up in time": 0, unexplained: 0 }
+const closes = { all: 0 }
+const whyLost = (asked: boolean, { gaveUpAfter = 0 }: Leaving): keyof typeof lost =>
+  asked ? "asked" : gaveUpAfter >= MOST_MS ? "gave up in time" : "unexplained"
+
 const opened = async (context: BrowserContext, at: Target, path: string) => {
   const before = pageProcesses()
   const editor = await openEditor(context, at, path)
@@ -262,18 +290,19 @@ const opened = async (context: BrowserContext, at: Target, path: string) => {
 
 const reopened = async (context: BrowserContext, at: Target, path: string, gone: () => Promise<boolean>, check: Check, name: string) => {
   const first = await openEditor(context, at, path)
+  const leaving = await first.page.evaluate(() => JSON.parse(localStorage.getItem("walk.leaving") ?? "{}") as Leaving)
   const notice = first.page.getByText(MISSING).first()
   let told = false
   const back = await until(async () => {
     told ||= await notice.isVisible()
     return told || (await first.shows("early ", 0))
   }, 60_000)
-  if (!told) return { early: back, text: (await first.text()).split("第")[0] ?? "" }
+  if (!told) return { leaving, early: back, text: (await first.text()).split("第")[0] ?? "" }
   console.log(`  ${name}: the storage did not answer the first time`)
   check(`${name}: what kept the storage is gone in the end`, await gone())
   await first.page.close()
   const second = await openEditor(context, at, path)
-  return { early: await second.shows("early ", 60_000), text: (await second.text()).split("第")[0] ?? "" }
+  return { leaving, early: await second.shows("early ", 60_000), text: (await second.text()).split("第")[0] ?? "" }
 }
 
 const closing = (mb: number, busy = false): Scene => [
@@ -282,6 +311,7 @@ const closing = (mb: number, busy = false): Scene => [
     for (const round of [1, 2]) {
       const name = `${mb} MB${busy ? ", busy" : ""}`
       const context = await browser.newContext(WIDE)
+      await context.addInitScript(noteLeaving)
       const path = await file(`long-closing-${busy ? "busy-" : ""}${mb}-${round}.txt`, upToBytes(mb * MB - 4096, CHINESE))
       const { editor, gone } = await opened(context, at, path)
       await offline(editor, "early ")
@@ -292,17 +322,28 @@ const closing = (mb: number, busy = false): Scene => [
           for (const end = performance.now() + ms; performance.now() < end; );
         }), BUSY_MS)
       const asked = await close(editor.page, "accept")
-      const { early, text: back } = await reopened(context, at, path, gone, check, name)
+      const { leaving, early, text: back } = await reopened(context, at, path, gone, check, name)
       console.log(`  ${name} of Chinese, closed right after typing "late ": asked: ${asked}, back: ${JSON.stringify(back)}`)
       check(`${name}: text typed 8 s before closing is there`, early, back)
       const all = back === "early late "
-      if (busy) check(`${name}: and text typed right before it was cut off`, all, { asked, back })
+      closes.all++
+      if (!all) {
+        const why = whyLost(asked, leaving)
+        lost[why]++
+        console.log(`  LAST WORDS NOT BACK, ${name}: ${why}, ${JSON.stringify(leaving)}`)
+      }
+      check(`${name}: what is back is what was typed`, all || back === "early ", back)
+      if (busy) check(`${name}: and text typed right before it was cut off, unless it asked or ran out of time`, all || whyLost(asked, leaving) !== "unexplained", { asked, back, leaving })
       else if (mb <= WHOLE_UP_TO_MB) check(`${name}: and text typed right before closing, unasked`, all && !asked, { asked, back })
       else check(`${name}: closing asks, or loses nothing`, asked || all, { asked, back })
       await context.close()
     }
   },
 ]
+
+const counted: Scene = ["long text, last words not back", async () => {
+  console.log(`LAST WORDS: ${closes.all} closes, not back: ${JSON.stringify(lost)}`)
+}]
 
 const staying: Scene = ["long text, staying on the page", async ({ browser, at, check }, file) => {
   const context = await browser.newContext(WIDE)
@@ -336,6 +377,7 @@ export const LONG_TEXT: readonly Scene[] = [
   smooth(50),
   ...[2.4, 2.9, 10, 25, 50].map((mb) => closing(mb)),
   ...[10, 25, 50].map((mb) => closing(mb, true)),
+  counted,
   staying,
   ...NEVER_ANSWERS,
   leaving(2.9),

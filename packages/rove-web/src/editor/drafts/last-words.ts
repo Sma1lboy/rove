@@ -4,7 +4,7 @@ import { type Draft, type DraftStorage, PREFIX, type Slot, namesOf, reach } from
 
 const LAST = "rove.web.textLast "
 const STEP = 65_536
-export const MOST_MS = 60
+export const MOST_MS = 200
 const MOST_WORDS = 64 * 1024
 const SAMPLES = 4096
 const KEPT_MS = 30 * 24 * 60 * 60_000

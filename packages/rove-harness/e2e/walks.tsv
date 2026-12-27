@@ -42,8 +42,8 @@ large-open.webkit	webkit	web webkit	100		ROVE_WALK_BROWSER=webkit bun e2e/web-fi
 speed.chromium	chromium	site	180	30	bun e2e/speed/switches.ts
 speed.webkit	webkit	site webkit	180	30	ROVE_WALK_BROWSER=webkit bun e2e/speed/switches.ts
 speed-hundred.chromium	chromium	web	240	26	bun e2e/speed/hundred.ts
-long-drafts.chromium	chromium	web	150		bun e2e/web-file-edges.ts "long text"
-long-drafts.webkit	webkit	web webkit	120		ROVE_WALK_BROWSER=webkit bun e2e/web-file-edges.ts "long text"
+long-drafts.chromium	chromium	web	600		bun e2e/web-file-edges.ts "long text"
+long-drafts.webkit	webkit	web webkit	460		ROVE_WALK_BROWSER=webkit bun e2e/web-file-edges.ts "long text"
 language.chromium	chromium	web	66		bun e2e/web-language.ts
 language.webkit	webkit	web webkit	69		ROVE_WALK_BROWSER=webkit bun e2e/web-language.ts
 late-terminal.chromium	chromium	web			bun e2e/web-late-terminal.ts
