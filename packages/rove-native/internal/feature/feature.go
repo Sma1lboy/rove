@@ -29,6 +29,9 @@ func (p Page) VisibleFor(app *state.App) bool {
 }
 
 type Panel struct {
+	// Bare panels draw their own expand and close buttons, so the shell adds no
+	// title row.
+	Bare  bool
 	ID    string
 	Title func() string
 	Icon  string

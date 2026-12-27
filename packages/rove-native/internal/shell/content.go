@@ -43,7 +43,7 @@ func chatPageActive(app *state.App, reg *feature.Registry) bool {
 
 func workspace(app *state.App, reg *feature.Registry, panelWidth *ui.Signal[float32], bar *ui.Signal[ui.TitleBar]) {
 	panels := reg.Panels()
-	expanded := ui.NewSignal(false)
+	expanded := app.PanelExpanded
 	panelShown := func() bool {
 		_, ok := reg.Panel(app.RightPanel.Get())
 		return ok && chatPageActive(app, reg)
