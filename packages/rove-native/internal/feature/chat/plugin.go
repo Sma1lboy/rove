@@ -174,6 +174,13 @@ func AppendTerminalQuote(app *state.App, taskID, tabID, quote string) bool {
 	return true
 }
 
+// ComposerFocused reports whether the chat input holds the focus. rove-web's
+// palette then lists only the global commands.
+func ComposerFocused(app *state.App, r *feature.Registry) bool {
+	m := modelFor(app, r)
+	return m.input.Valid() && m.input.FocusWithin()
+}
+
 func Focus(app *state.App, r *feature.Registry, taskID, tabID string) bool {
 	m := modelFor(app, r)
 	m.SelectTab(taskID, tabID)

@@ -145,7 +145,7 @@ func New() *feature.Registry {
 		Bindings: []string{"palette.open"},
 		Run: func(app *state.App) {
 			surface := keys.CurrentSurface(app, r)
-			if store := keys.For(app); store != nil && !store.Touched() {
+			if store := keys.For(app); store != nil && !store.Touched() || chat.ComposerFocused(app, r) {
 				surface = keys.SurfaceNone
 			}
 			app.PaletteSurface.Set(string(surface))
