@@ -30,6 +30,11 @@ type Env struct {
 	Slides func(taskID string) []feature.Attachment
 }
 
+const liveKey = "live"
+
+// NewTurn is the reply still being written.
+func NewTurn(taskID, tabID string) Turn { return Turn{Key: liveKey, TaskID: taskID, TabID: tabID} }
+
 // Turn says whose reply is drawn. Open reports that the owner has said
 // nothing since, which keeps a location card answerable.
 type Turn struct {

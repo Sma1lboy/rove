@@ -141,7 +141,7 @@ func (v *View) widgetData(source string, done bool) string {
 	return string(raw)
 }
 
-func (v *View) widgetCard(turn Turn, st *cardState, b *markdown.CodeBlockView) {
+func (v *View) widgetCard(turn Turn, b *markdown.CodeBlockView) {
 	said := ui.NewSignal(widgetSaid{})
 	ready := ui.NewSignal(false)
 	source := ui.NewMemo(func() string { return widgetSource(b.Code(), b.Open()) })
@@ -202,6 +202,7 @@ func (v *View) widgetCard(turn Turn, st *cardState, b *markdown.CodeBlockView) {
 			if now.text == "" || v.host(turn.TaskID) == nil {
 				return
 			}
+			st := v.stateFor(turn, b)
 			asked := st.asked.Get() == now.text
 			ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center), s.Wrap(true)).Children(func() {
 				kit.Button(v.env.App, kit.ButtonProps{Key: "chat-card-widget-send", Tone: kit.Primary, Disabled: func() bool { return asked }, Label: func() string {

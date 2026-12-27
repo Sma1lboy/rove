@@ -17,7 +17,7 @@ func (m *Model) newRich() *rich.View {
 
 // turnFor says whose reply a row is; a nil entry is the turn being written.
 func (m *Model) turnFor(e *Entry) rich.Turn {
-	turn := rich.Turn{Key: "live", TaskID: m.taskID, TabID: m.tabID}
+	turn := rich.NewTurn(m.taskID, m.tabID)
 	if s := m.current(); s != nil {
 		turn.TaskID = s.id
 		if turn.TabID = s.tabID; turn.TabID == "" {
