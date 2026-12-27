@@ -1,3 +1,4 @@
+import { forgetLastWords } from "../editor/drafts/last-words.ts"
 import { currentComputer } from "../machines/computers.ts"
 import { clearArchived } from "../shell/boot/archived-rows.ts"
 import { clearBootSnapshot, currentHost } from "../shell/boot/boot-cache.ts"
@@ -54,6 +55,7 @@ export function rememberOpenAuth(open: boolean): void {
 export function forgetToken(): Promise<void> {
   const forgotten = forgetPairingCaches(currentComputer()?.code ?? "")
   forgetPages()
+  forgetLastWords()
   try {
     if (typeof localStorage !== "undefined") {
       localStorage.removeItem(STORAGE_KEY)

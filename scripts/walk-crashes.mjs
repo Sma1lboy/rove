@@ -75,7 +75,8 @@ export function withoutStack(kernel, stacks) {
 
 export function countText({ stacks, bare, off }) {
   const bareText = bare ? ` (${bare} without a stack)` : ""
-  return `${stacks.length + bare}${bareText}${off ? ", dumps were turned off: do not trust this count" : ""}`
+  const storage = stacks.some(({ text }) => /^\w+NetworkProcess /.test(text)) ? ", the storage process crashed" : ""
+  return `${stacks.length + bare}${bareText}${storage}${off ? ", dumps were turned off: do not trust this count" : ""}`
 }
 
 export function isKnownCrash(text) {

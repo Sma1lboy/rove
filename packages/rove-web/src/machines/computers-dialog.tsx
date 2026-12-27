@@ -4,6 +4,7 @@ import { Dots } from "@sma1lboy/rove-ui/dots.tsx"
 import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { PairDigits } from "@sma1lboy/rove-ui/pair-digits.tsx"
 import { useEffect, useRef, useState } from "react"
+import { forgetLastWords } from "../editor/drafts/last-words.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { claimPairCode } from "../relay/pair-claim.ts"
@@ -145,6 +146,7 @@ function ComputersDialog({ model }: { model: AppModel }) {
     if (!relayed) return kept(client.request<Paired>("computers.forget", { server: c.server, code: c.code }))
     const current = isCurrent(c)
     forgetPages(c)
+    forgetLastWords(c)
     forgetComputer(c)
     if (!current) setList(savedComputers())
     void forgetPairingCaches(c.code).then(() => current && reloadTo(PAIR_HASH))

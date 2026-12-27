@@ -15,7 +15,7 @@ Object.defineProperty(globalThis, "localStorage", {
   value: { getItem: () => null, setItem() {}, removeItem() {}, key: () => null, length: 0 },
 })
 const { goneFile } = await import("../src/browser/gone-file.ts")
-const { DRAFTS } = await import("../src/editor/text-drafts.ts")
+const { DRAFTS } = await import("../src/editor/drafts/window-drafts.ts")
 const { lastReply } = await import("../src/lib/remembered.ts")
 const { fileSource } = await import("../src/files/file-source.ts")
 

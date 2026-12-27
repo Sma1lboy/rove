@@ -1,7 +1,7 @@
 import { isGone } from "../artifacts/live-reload.ts"
 import { findRenamed } from "../docs/doc-actions.tsx"
 import { docSource } from "../docs/doc-source.ts"
-import { DRAFTS } from "../editor/text-drafts.ts"
+import { DRAFTS } from "../editor/drafts/window-drafts.ts"
 import { fileSource } from "../files/file-source.ts"
 import { rowOf, rowsAround } from "../lib/every-row.ts"
 import { remember } from "../lib/remembered.ts"

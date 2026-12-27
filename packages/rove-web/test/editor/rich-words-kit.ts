@@ -1,6 +1,7 @@
 import type { Node as PmNode } from "@tiptap/pm/model"
+import { windowDrafts } from "../../src/editor/drafts/window-drafts.ts"
 import type { TextSource } from "../../src/editor/text-doc.ts"
-import { type DraftStorage, type Drafts, windowDrafts } from "../../src/editor/text-drafts.ts"
+import type { DraftStorage, Drafts } from "../../src/editor/text-drafts.ts"
 
 const TOKEN = /[au][A-Z]{4}z/g
 export const decoded = (text: string) =>

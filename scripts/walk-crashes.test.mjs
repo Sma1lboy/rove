@@ -56,6 +56,8 @@ test("a crash without a stack is counted once, and a count made with dumps off s
   assert.equal(withoutStack(kernel, [known]), 1)
   assert.equal(withoutStack(kernel, [known, { text: "" }]), 0)
   assert.equal(countText({ stacks: [known], bare: 1, off: false }), "2 (1 without a stack)")
+  const storage = { text: "WPENetworkProcess 8783\nSignal: 6 (ABRT)\n" }
+  assert.equal(countText({ stacks: [storage], bare: 0, off: false }), "1, the storage process crashed")
   assert.equal(countText({ stacks: [], bare: 0, off: true }), "0, dumps were turned off: do not trust this count")
 })
 
