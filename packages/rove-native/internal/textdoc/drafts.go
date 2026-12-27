@@ -88,7 +88,7 @@ func (d *Drafts) Move(from, to string) {
 	}
 }
 
-func (d *Drafts) has(slot string) bool {
+func (d *Drafts) Has(slot string) bool {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	_, ok := d.items[slot]

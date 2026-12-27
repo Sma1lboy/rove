@@ -40,6 +40,11 @@ func nameFromPath(path string) string {
 func (m *Model) canActNow(taskID, name string) bool {
 	e := m.docs[m.docKey(taskID, name)]
 	if e == nil {
+		// An earlier run's text is still to be saved; opening it settles that.
+		if m.drafts.Has("doc:" + m.docKey(taskID, name)) {
+			m.notify(trPeek("docs.openFirst"))
+			return false
+		}
 		return true
 	}
 	st := e.td.State.Peek()
