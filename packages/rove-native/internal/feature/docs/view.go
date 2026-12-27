@@ -63,10 +63,10 @@ func (m *Model) docPanel(app *state.App, taskID string, e *docEntry) {
 		m.scheduleHistory(e)
 	}
 	ui.AfterFrame(func() {
-		if !e.follows.loaded && !e.follows.loading {
+		if !e.follows.loaded && !e.follows.loading && !e.follows.failed {
 			m.loadFollows(e, false)
 		}
-		if !e.history.loaded && !e.history.loading && e.mode == "history" {
+		if !e.history.loaded && !e.history.loading && !e.history.failed && e.mode == "history" {
 			m.loadHistory(e, false)
 		}
 	})

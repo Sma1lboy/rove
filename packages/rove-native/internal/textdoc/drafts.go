@@ -12,6 +12,7 @@ type Draft struct {
 	Base     string `json:"base,omitempty"`
 	Held     string `json:"held,omitempty"`
 	Sent     string `json:"sent,omitempty"`
+	Sending  bool   `json:"sending,omitempty"` // Sent is set, empty or not
 	Encoding string `json:"encoding,omitempty"`
 	Kept     string `json:"kept,omitempty"`
 }

@@ -82,7 +82,7 @@ type TextDoc struct {
 	writeBusy  bool
 	readBusy   bool
 	markPrefix string
-	owing      string
+	sent       *string // text a write is carrying, or may have landed
 	undoReload *snapshot
 }
 
@@ -228,34 +228,44 @@ func (d *TextDoc) unmarked(disk *Disk) *Disk {
 func (d *TextDoc) arrive(raw *Disk) {
 	disk := d.unmarked(raw)
 	s := d.peek()
-	if s.Phase != PhaseReady {
+	switch {
+	case s.Phase != PhaseReady:
 		d.first(disk)
-		return
-	}
-	if revOf(disk) == revOf(s.Disk) {
+	case revOf(disk) == revOf(s.Disk):
 		if s.Conflict != nil {
 			d.put(func(st *State) { st.Conflict = nil })
 		}
-		return
-	}
-	if !d.pending(s) {
+		d.resume()
+	case !d.pending(s) && !isSent(disk, d.sent):
 		d.adopt(disk)
-		return
+	default:
+		kept := ""
+		if s.Conflict != nil {
+			kept = s.Conflict.Kept
+		}
+		d.meet(disk, d.sent, kept)
 	}
-	if disk != nil && disk.ReadOnly == "" && disk.Text == s.Text {
-		d.saved(s.Text, disk.Rev)
+}
+
+// meet settles unsaved text against a file that changed under it: a file
+// already holding it (or what was being written) is saved, else a conflict.
+func (d *TextDoc) meet(disk *Disk, sent *string, kept string) {
+	if kept == "" && disk != nil && disk.ReadOnly == "" && (disk.Text == d.peek().Text || isSent(disk, sent)) {
+		d.saved(disk.Text, disk.Rev)
+		d.resume()
 		return
-	}
-	kept := ""
-	if s.Conflict != nil {
-		kept = s.Conflict.Kept
 	}
 	d.put(func(st *State) {
 		st.Conflict = &Conflict{Disk: disk, Kept: kept}
+		st.Error = ""
+		st.Refused = false
 	})
-	if kept != "" {
-		d.keepDraft()
-	}
+	d.sent = nil
+	d.keepDraft()
+}
+
+func isSent(disk *Disk, sent *string) bool {
+	return disk != nil && sent != nil && disk.ReadOnly == "" && disk.Text == *sent
 }
 
 func revOf(disk *Disk) string {
@@ -265,15 +275,19 @@ func revOf(disk *Disk) string {
 	return disk.Rev
 }
 
+// crossing reports text that left the disk's copy behind while a write of
+// something else is out.
+func (d *TextDoc) crossing(s State) bool {
+	return s.Phase == PhaseReady && d.sent != nil && s.Text != *d.sent
+}
+
 func (d *TextDoc) pending(s State) bool {
-	return s.Phase == PhaseReady && (s.Conflict != nil || s.Disk == nil || s.Text != s.Disk.Text)
+	return s.Phase == PhaseReady && (s.Conflict != nil || s.Disk == nil || s.Text != s.Disk.Text || d.crossing(s))
 }
 
 func (d *TextDoc) adopt(disk *Disk) {
-	s := d.peek()
-	if s.Phase == PhaseReady && s.Conflict == nil && !d.pending(s) {
-		d.draftsClear()
-	}
+	d.sent = nil
+	d.draftsClear()
 	d.put(func(st *State) {
 		if disk == nil {
 			st.Phase = PhaseGone
@@ -290,44 +304,44 @@ func (d *TextDoc) adopt(disk *Disk) {
 		st.Refused = false
 		st.Outside++
 	})
-	if disk == nil || disk.ReadOnly != "" || !d.pending(d.peek()) {
-		d.draftsClear()
-	}
 }
 
+// first shows what was read, under the draft an earlier run left if any:
+// a deleted or changed file makes that draft a conflict, never drops it.
 func (d *TextDoc) first(disk *Disk) {
 	var draft Draft
 	var ok bool
 	if d.drafts != nil {
 		draft, ok = d.drafts.load(d.slot)
 	}
-	if !ok || disk == nil || disk.ReadOnly != "" {
+	shown := disk != nil && disk.ReadOnly == ""
+	if !ok || (draft.Kept == "" && shown && disk.Text == draft.Text && (!draft.Sending || draft.Base != disk.Rev)) {
 		d.adopt(disk)
 		return
 	}
-	if draft.Kept == "" && draft.Text == disk.Text && (draft.Base == "" || draft.Base == disk.Rev) {
-		d.adopt(disk)
-		return
+	var sent *string
+	if draft.Sending {
+		sent = &draft.Sent
 	}
-	same := draft.Base == disk.Rev
-	if draft.Base == "" && draft.Kept == "" && draft.Text == disk.Text {
-		same = true
+	landed := isSent(disk, sent)
+	d.sent = sent
+	if landed {
+		d.sent = nil
 	}
-	st := State{Phase: PhaseReady, Text: draft.Text, Outside: d.peek().Outside + 1}
-	if same {
-		// The disk keeps its own text, so the draft's is still to be saved.
-		st.Disk = disk
-	} else {
-		cp := *disk
-		cp.Text = ""
-		st.Disk = &cp
+	same := landed || draft.Base == revOf(disk)
+	st := State{Phase: PhaseReady, Text: draft.Text, Disk: disk, Outside: d.peek().Outside + 1}
+	if !same {
+		st.Disk = nil
+		if draft.Base != "" {
+			st.Disk = &Disk{Rev: draft.Base, Encoding: draft.Encoding}
+		}
 		st.Conflict = &Conflict{Disk: disk, Kept: draft.Kept}
 	}
-	if draft.Held == "held" || draft.Held == "restored" {
-		st.Held = true
-	}
+	// A draft of a file that was never there is not written back unasked.
+	st.Held = draft.Held == "held" || (draft.Held == "restored" && draft.Base == "") || (same && disk == nil)
 	d.put(func(cur *State) { *cur = st })
 	if !same {
+		d.sent = nil
 		d.keepDraft()
 	}
 	d.resume()
@@ -344,13 +358,14 @@ func (d *TextDoc) keepDraft() {
 		return
 	}
 	s := d.peek()
-	if s.Phase != PhaseReady || !d.pending(s) {
-		if !d.pending(s) {
-			d.drafts.clear(d.slot)
-		}
+	if s.Phase != PhaseReady {
 		return
 	}
-	dr := Draft{Text: s.Text, Base: revOf(s.Disk), Held: "", Kept: "", Encoding: ""}
+	if !d.pending(s) {
+		d.drafts.clear(d.slot)
+		return
+	}
+	dr := Draft{Text: s.Text, Base: revOf(s.Disk)}
 	if s.Held {
 		dr.Held = "held"
 	}
@@ -360,11 +375,16 @@ func (d *TextDoc) keepDraft() {
 	if s.Conflict != nil {
 		dr.Kept = s.Conflict.Kept
 	}
+	if d.crossing(s) {
+		dr.Sent, dr.Sending = *d.sent, true
+	}
 	d.drafts.set(d.slot, dr)
 }
 
 func (d *TextDoc) resume() {
-	d.schedule(0)
+	if d.timer == nil {
+		d.schedule(0)
+	}
 }
 
 var ErrRefused = errors.New("refused")
