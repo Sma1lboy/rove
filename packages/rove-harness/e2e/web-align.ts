@@ -310,7 +310,7 @@ async function runRowInk(scheme: (typeof schemes)[number]): Promise<void> {
   const context = await browser.newContext({ viewport: SIZES[1440], colorScheme: scheme, deviceScaleFactor: 4, reducedMotion: "reduce" })
   try {
     const page = await context.newPage()
-    await page.goto(PAGE)
+    await page.goto(`${PAGE}&cloud`)
     const row = page.locator("button", { hasText: "Bump stripe SDK to 19" }).first()
     await row.waitFor()
     await settle(page)

@@ -79,6 +79,7 @@ export function CloudMark({ label, onOpen }: { label: string; onOpen?: () => voi
   return (
     <span
       className={CLOUD_MARK}
+      data-cloud
       role="img"
       aria-label={label}
       onPointerEnter={(e) => {
