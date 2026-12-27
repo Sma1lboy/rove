@@ -7,6 +7,7 @@ import {
   normalizePrefixTapPresentation,
 } from "@sma1lboy/rove-client/keys/prefix-tap-presentation.ts"
 import { appearanceChoices } from "@sma1lboy/rove-client/settings/appearance.ts"
+import { SMS_CODES_KEY } from "@sma1lboy/rove-core/bots/home/sms-code.ts"
 import { DEFAULT_LOCALE, LOCALES, isLocaleId } from "@sma1lboy/rove-core/i18n/catalog.ts"
 import { defaultTransparentBackground } from "@sma1lboy/rove-core/lib/node/persisted-ui-prefs.ts"
 import {
@@ -427,6 +428,7 @@ export const PREF_DEFS: Readonly<Record<string, PrefDef>> = {
     read: (s) => directLinkOn(s),
     write: ((v: boolean) => ({ [DIRECT_LINK_KEY]: v })) as Shared["write"],
   },
+  botSmsCodes: bool(SMS_CODES_KEY, false),
 }
 
 export function prefInfo(state: StateSnapshot): {
@@ -435,6 +437,7 @@ export function prefInfo(state: StateSnapshot): {
   shells: string[]
   shellDefault: string
   directAsks: boolean
+  messages: boolean
 } {
   return {
     editorCustomSet: text(state[EDITOR_CUSTOM_KEY]).length > 0,
@@ -442,6 +445,7 @@ export function prefInfo(state: StateSnapshot): {
     shells: installedShells(),
     shellDefault: resolveSessionShell({ configured: "" }),
     directAsks: directAsksHere(),
+    messages: process.platform === "darwin",
   }
 }
 

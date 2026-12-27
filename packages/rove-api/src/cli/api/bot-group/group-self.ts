@@ -49,7 +49,7 @@ export async function selfBot(ctx: VerbContext): Promise<BotRecord> {
   const bot = self && botOfTask(self.taskId)
   if (!bot || (self.group && bot.id !== self.group.botId))
     throw new ApiError(
-      "memory tools work only from a bot's own session (its chat or one of its groups); Rove checks the session this command runs in",
+      "this works only from a bot's own session (its chat or one of its groups); Rove checks the session this command runs in",
       "NOT_A_BOT",
     )
   return bot

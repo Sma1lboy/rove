@@ -161,6 +161,7 @@ export function EnginesSection({ model }: { model: AppModel }) {
       </Stale>
       <PermissionBypass client={client} />
       <BotEndpoint client={client} />
+      <SmsCodes client={client} />
     </>
   )
 }
@@ -457,6 +458,22 @@ function SkillSection(props: { engines: readonly EngineSetting[]; client: Bridge
           <span className={ENG_UPTODATE}>{ts("engines.integrations.upToDate")}</span>
         ) : null}
       </Row>
+    </Group>
+  )
+}
+
+function SmsCodes({ client }: { client: BridgeClient }) {
+  const { prefs, info } = usePrefs()
+  if (!info.messages) return null
+  return (
+    <Group title={t("bots.accounts")}>
+      <Toggle
+        settingId="bots.smsCodes"
+        label={t("bots.smsCodes")}
+        hint={t("bots.smsCodesHint")}
+        checked={prefs.botSmsCodes}
+        onChange={(next) => void setPref(client, "botSmsCodes", next)}
+      />
     </Group>
   )
 }

@@ -51,6 +51,19 @@ Open a bot's row menu and choose **Save as role…**, or click **Save as my role
 
 **A role keeps a name and the purpose text, and nothing else.** The bot's memory, chats, files, connectors, routines, look and settings are never copied. Rove shows the text for you to edit before saving, so delete anything that belongs to one project. You can keep up to 12 roles.
 
+## Ask a bot to sign up for something
+
+Say "sign me up for Daytona and set it up here". The bot does the whole thing: it picks a way to sign in, reads what the authorize page asks for and presses the button, enters the code, stores the key on your computer and tries the tool once. It tells you where the key is, never the key itself.
+
+It stops and asks when the site wants a card or a payment, wants more access than the job needs, has terms that go beyond the job, needs something only you know, or when it cannot tell which of your accounts to use. It does not work around "are you human" checks or system permission prompts; it asks you to press those.
+
+**Codes by text message (Mac only, off by default).** The first time a site texts a code, the bot asks whether Rove may take it from Messages: **Always**, **Just this once**, or you type it. Rove looks only at messages that arrive after the site was asked, and gives the bot the code and the sender. Turn it on or off in **Settings → Engines → Take codes from Messages**. It needs:
+
+- Full Disk Access for the app Rove runs in, in **System Settings → Privacy & Security**.
+- Text Message Forwarding to this Mac, on the iPhone in **Settings → Messages**.
+
+Full Disk Access covers the whole app, so a bot could then read the Messages database by itself. Its rules forbid that, but nothing blocks it. On Windows, Linux, or without the permission, the bot asks you for the code.
+
 ## Ask a bot to make a bot
 
 In any bot's chat, say what you want: "make me a bot that sums up my GitHub notifications every morning". The bot asks what it still needs to know, drafts the new bot's `SOUL.md` beside the chat, and shows a card. Choose **Create it** and the new bot appears in the Bots list and says hello in its own chat.
