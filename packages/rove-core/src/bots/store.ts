@@ -6,6 +6,7 @@ import { resolveDaemonHomeDir } from "@sma1lboy/rove-daemon/daemon/infra/paths.t
 import { CARDS, CARD_KINDS } from "../cards/cards.ts"
 import { copyBundledSkill } from "../lib/node/skill-copy.ts"
 import { acquireSync, releaseSync } from "../orchestrator/index/lockfile.ts"
+import { ACCOUNTS_SKILL, accountRules, accountsSkill } from "./accounts-skill.ts"
 import { CHAT_CARDS_SKILL, chatCardsSkill } from "./chat-cards-skill.ts"
 import { chatRules } from "./home/chat-rules.ts"
 import { describeRules } from "./home/describe-rules.ts"
@@ -179,7 +180,7 @@ is attached. If none is, say what you would have shown and give the path or the 
 
 Connectors carry messages between you and the world outside Rove. Check what is connected before you promise to use
 one: \`${cli} lark status\`, \`${cli} weixin status\`, and \`gh auth status\` for GitHub. If the one you need is not
-connected, say so and point the owner at Connectors in Rove. Do not sign in for them.
+connected, say so and point the owner at Connectors in Rove: a chat app is connected there, by them.
 
 WeChat and Lark each belong to one bot: the owner connects the chat app to a bot, and from then on what they send
 there arrives in that bot's chat and that bot answers. Both statuses name the bot under "Answered by".
@@ -205,7 +206,7 @@ ${
 or act through them, even when they are connected. If a request needs one, say it is turned off for you in your panel.\n`
     : ""
 }
-## Memory
+${accountRules(cli)}## Memory
 
 Each memory is a file, \`memory/<name>.md\`. \`MEMORY.md\` is only the index: one line per memory, with its link and a
 hint. A new conversation loads the first ${INDEX_LINES} lines or ${INDEX_BYTES / 1024} KB of the index; open a memory's file when you need it.
@@ -302,6 +303,10 @@ export function installBotSkill(id: string, homeDir?: string, cli = "rove"): voi
     try {
       mkdirSync(join(skills, CHAT_CARDS_SKILL), { recursive: true })
       writeFileSync(join(skills, CHAT_CARDS_SKILL, "SKILL.md"), chatCardsSkill())
+    } catch {}
+    try {
+      mkdirSync(join(skills, ACCOUNTS_SKILL), { recursive: true })
+      writeFileSync(join(skills, ACCOUNTS_SKILL, "SKILL.md"), accountsSkill(cli))
     } catch {}
   }
 }

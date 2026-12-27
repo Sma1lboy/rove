@@ -190,7 +190,10 @@ How `rove api` formats JSON responses, sets exit codes, and reports structured e
 | `ENGINE_NOT_INSTALLED` | `bot-create`: the bot's engine is not installed on this machine |
 | `NOT_IN_GROUP` | `group-*`: not run from a bot's group session, or the bot is no longer a member of that group |
 | `GROUP_GONE` | `group-*` / `memory*` from a group session: the group was dissolved or deleted |
-| `NOT_A_BOT` | `memory*`: not run from a bot's own session |
+| `NOT_A_BOT` | `memory*`: not run from a bot's own session. `sms-code`: the same, and a group chat does not count |
+| `SMS_NEEDS_OWNER_OK` | `sms-code --since`: the setting is off and no `--gate` of that bot was answered `always`, or `once` in the last ten minutes, in the app |
+| `SMS_UNREADABLE` | `sms-code --since`: not a Mac, Messages was never set up, or macOS does not let Rove read it |
+| `SMS_NO_CODE` | `sms-code --since`: no message with a code arrived in the time given |
 | `SPACE_EXISTS` | `space-create`: a folder or mod of that name is already there; nothing was written |
 | `SPACE_FORBIDDEN` | `space-*`: the call came from another machine, or may not do this. `space-set`: a key under `ext/`, written from your own terminal; use another key |
 | `SPACE_NOT_FOUND` | `space-*`: there is no space of that name; `space-list` has the names |

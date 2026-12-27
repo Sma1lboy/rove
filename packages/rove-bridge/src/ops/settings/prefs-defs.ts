@@ -22,6 +22,7 @@ import { AUTO_STATUS_KEY } from "@sma1lboy/rove-core/state/prefs/auto-status.ts"
 import { COLORBLIND_KEY, DEFAULT_COLORBLIND, normalizeColorblind } from "@sma1lboy/rove-core/state/prefs/colorblind.ts"
 import { DISPATCHER_KEY } from "@sma1lboy/rove-core/state/prefs/dispatcher.ts"
 import { DEFAULT_GLYPH_SET, GLYPH_SET_KEY, normalizeGlyphSet } from "@sma1lboy/rove-core/state/prefs/glyph-set.ts"
+import { SMS_CODES_KEY } from "@sma1lboy/rove-core/bots/home/sms-code.ts"
 import { PERMISSION_BYPASS_KEY } from "@sma1lboy/rove-core/state/prefs/permission-bypass.ts"
 import {
   DEFAULT_RUNNING_TITLE,
@@ -427,6 +428,7 @@ export const PREF_DEFS: Readonly<Record<string, PrefDef>> = {
     read: (s) => directLinkOn(s),
     write: ((v: boolean) => ({ [DIRECT_LINK_KEY]: v })) as Shared["write"],
   },
+  botSmsCodes: bool(SMS_CODES_KEY, false),
 }
 
 export function prefInfo(state: StateSnapshot): {
@@ -435,6 +437,7 @@ export function prefInfo(state: StateSnapshot): {
   shells: string[]
   shellDefault: string
   directAsks: boolean
+  messages: boolean
 } {
   return {
     editorCustomSet: text(state[EDITOR_CUSTOM_KEY]).length > 0,
@@ -442,6 +445,7 @@ export function prefInfo(state: StateSnapshot): {
     shells: installedShells(),
     shellDefault: resolveSessionShell({ configured: "" }),
     directAsks: directAsksHere(),
+    messages: process.platform === "darwin",
   }
 }
 

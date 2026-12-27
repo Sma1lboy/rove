@@ -64,6 +64,7 @@ export interface Prefs {
   readonly updateNotify: boolean
   readonly permissionBypass: boolean
   readonly directLink: boolean
+  readonly botSmsCodes: boolean
 }
 
 export type PrefKey = keyof Prefs
@@ -106,6 +107,7 @@ export interface PrefsState {
     readonly shells?: readonly string[]
     readonly shellDefault?: string
     readonly directAsks?: boolean
+    readonly messages?: boolean
   }
   readonly themes: readonly ThemeEntry[]
   readonly glyphSets: Readonly<Record<string, GlyphSet>>
@@ -180,6 +182,7 @@ const DEFAULTS: Prefs = {
   updateNotify: true,
   permissionBypass: true,
   directLink: false,
+  botSmsCodes: false,
 }
 
 function cached(): PrefsState {

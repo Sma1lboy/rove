@@ -117,6 +117,7 @@ group-search        --query(REQ) --before
 group-board         (none)
 group-tasks         (none)
 memory              --topic
+sms-code            --since --from --wait --gate
 github-status       (none)
 ```
 <!-- generated:end -->

@@ -156,6 +156,7 @@ export const VERB_LOADERS: Readonly<Record<string, VerbLoader>> = {
     () => import("../bot-group/verbs-memory.ts").then((m) => m.MEMORY_VERBS),
     ["memory", "memory-add", "memory-edit", "memory-delete", "memory-save"],
   ),
+  "sms-code": () => import("../bot-group/verbs-sms-code.ts").then((m) => m.SMS_CODE_VERB),
   "theme-import": () => import("../handlers/service/handlers-theme.ts").then((m) => m.THEME_IMPORT_VERB),
   todo: () => import("../handlers/task/handlers-todo.ts").then((m) => m.TODO_VERB),
   ...groupLoaders(loadLifecycle, ["land", "sync", "delete", "archive", "unarchive"]),
