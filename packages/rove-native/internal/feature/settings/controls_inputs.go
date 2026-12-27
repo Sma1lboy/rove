@@ -42,7 +42,7 @@ func segmented(app *state.App, key string, options []string, labelOf func(string
 	})
 }
 
-func (m *model) selectRow(app *state.App, id, labelKey, hintKey, prefKey, fallback string, options func() []string, labelOf func(string) string, parse func(string) any) {
+func (m *model) selectRow(app *state.App, id, labelKey, hintKey, prefKey, fallback string, options func() []string, labelOf func(string) string, parse func(string) any, below ...func()) {
 	get := func() string { return m.current().scalarStr(prefKey, fallback) }
 	sel := ui.NewSignal(m.peek().scalarStr(prefKey, fallback))
 	ui.Watch(sel.Get, func(v, _ string) {
@@ -65,7 +65,11 @@ func (m *model) selectRow(app *state.App, id, labelKey, hintKey, prefKey, fallba
 	if labelOf == nil {
 		labelOf = func(v string) string { return v }
 	}
-	settingRow(app, id, tr(labelKey), hintOrNil(hintKey), func() {
+	var extra func()
+	if len(below) > 0 {
+		extra = below[0]
+	}
+	settingRowBelow(app, id, tr(labelKey), hintOrNil(hintKey), extra, func() {
 		ui.Dynamic(func() {
 			choices := options()
 			labels := make([]string, len(choices))
