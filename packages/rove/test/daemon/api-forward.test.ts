@@ -188,6 +188,7 @@ describe("api.invoke across machines", () => {
       [["routine-respond", "--run", "r", "--prompt-file", "note.md"], { run: "r", text: "two words\n" }],
       [["queue-edit", "--id", "q-1", "--prompt-file", "-"], { id: "q-1", prompt: "from stdin" }, "from stdin"],
       [["memory-add", "--text-file", "note.md"], { text: "two words\n" }],
+      [["memory-edit", "--old", "a", "--new-file", "note.md"], { old: "a", new: "two words\n" }],
       [["web", "batch", "--steps-file", "steps.json"], { action: "batch", steps: '[{"action":"snap"}]' }],
       [
         ["report", "--json", "report.json"],

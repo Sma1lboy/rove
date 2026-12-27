@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { startFileWatchTrigger } from "@sma1lboy/rove-daemon/daemon/automations/file-watch-trigger.ts"
+import { roveCliShimExport } from "../engine/core/rove-cli-shim.ts"
 import {
   HEADLESS_SUBCOMMAND,
   type HeadlessLive,
@@ -198,6 +199,9 @@ export function peerNews(groupId: string, member: GroupMember, since: number, op
   return got
 }
 
+export const memberScript = (taskId: string, tab: string, argv: readonly string[]): string =>
+  `export ROVE_TASK_ID=${quoteShellArg(taskId)} ROVE_TAB_ID=${quoteShellArg(tab)}${roveCliShimExport()}\nexec ${quoteShellArgv(argv)}`
+
 async function openSession(group: BotGroup, bot: BotRecord, member: GroupMember, native?: string): Promise<void> {
   const cwd = groupDraftDir(group, bot)
   prepareDraft(cwd, group, bot)
@@ -213,7 +217,7 @@ async function openSession(group: BotGroup, bot: BotRecord, member: GroupMember,
     ...(native ? ["--resume", native] : []),
   ]
   const tab = groupTab(group.id)
-  const script = `export ROVE_TASK_ID=${quoteShellArg(member.taskId)} ROVE_TAB_ID=${quoteShellArg(tab)}\nexec ${quoteShellArgv(argv)}`
+  const script = memberScript(member.taskId, tab, argv)
   const host = await ensureHostedSessionHost()
   try {
     const key = `${member.taskId}::${tab}`

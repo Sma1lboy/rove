@@ -2,11 +2,13 @@ import { spawnSync } from "node:child_process"
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { memberScript } from "@sma1lboy/rove-core/bots/group-session.ts"
 import {
   keepSharedRoveCliShim,
   roveCliShimDir,
   roveCliShimExport,
 } from "@sma1lboy/rove-core/engine/core/rove-cli-shim.ts"
+import { roveCliInvocation } from "@sma1lboy/rove-core/lib/node/process/invocation.ts"
 import { afterEach, describe, expect, test, vi } from "vitest"
 
 afterEach(() => {
@@ -101,6 +103,16 @@ describe.skipIf(process.platform === "win32")("rove CLI shim on an engine sessio
     } finally {
       stop()
     }
+  })
+
+  test("a bot's group session runs the same install's `rove` as its private chat", () => {
+    const { launcherDir } = fixture()
+    const script = memberScript("T-1", "grp-1", ["/bin/sh", "-c", "command -v rove"])
+    const { stdout } = spawnSync("/bin/sh", ["-c", script], {
+      env: { PATH: `${launcherDir}:/usr/bin:/bin` },
+      encoding: "utf8",
+    })
+    expect(stdout).toBe(`${join(roveCliShimDir(roveCliInvocation({ sameInstall: true })), "rove")}\n`)
   })
 
   test("a compiled binary gets no shim", () => {

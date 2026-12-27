@@ -6,7 +6,7 @@ import { headlessLivePath, readHeadlessLive } from "../../engine/headless/live.t
 import type { FileNews } from "../../types/engine.ts"
 import { readBotFile, readMemory } from "../bot-files.ts"
 import { BOT_FILES, botHome, getBot } from "../store.ts"
-import { OPEN_TOPIC } from "./unfinished.ts"
+import { OPEN_TOPIC, loadedIndex } from "./memory-lines.ts"
 
 const FOLDER = ".known"
 const NEWS_CHARS = 4000
@@ -16,6 +16,7 @@ const CLOSES = "</rove-files>"
 const REREAD = "changed too much to list: read it again"
 const DELETED = "deleted"
 const RENAMED = "your name"
+const MODIFIED = /^modified: \d{4}-\d\d-\d\dT[\d:.]+Z$/
 
 export interface Seat {
   readonly botId: string
@@ -28,7 +29,8 @@ interface Known {
   readonly files: Readonly<Record<string, string>>
 }
 
-const linesOf = (text: string): string[] => text.split(/\r?\n/).filter((line) => line.trim() !== "")
+const linesOf = (text: string): string[] =>
+  text.split(/\r?\n/).filter((line) => line.trim() !== "" && !MODIFIED.test(line))
 
 export function botFilesNow(botId: string): Known | null {
   const bot = getBot(botId)
@@ -137,6 +139,15 @@ export function readFileNews(block: string): FileNews | undefined {
     else if (/^[+-] /.test(line)) files.at(-1)?.lines.push(line)
   }
   return { ...(name === undefined ? {} : { name }), files }
+}
+
+export function memoryAtStart(botId: string): string | null {
+  const text = botFilesNow(botId)?.files["MEMORY.md"] ?? ""
+  if (!text.trim()) return null
+  return `<rove-memory>
+This is your \`MEMORY.md\`, the index of what you remember, as it is now. It is background for you alone: do not mention, confirm or answer it. Answer what comes after it.
+${loadedIndex(text)}
+</rove-memory>`
 }
 
 export function takeFileNews(seat: Seat, engine: string): { readonly text: string; readonly seen: () => void } | null {

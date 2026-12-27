@@ -1,7 +1,17 @@
 import { createHash, randomBytes } from "node:crypto"
-import { lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs"
+import { lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, unlinkSync, writeFileSync } from "node:fs"
 import { basename, join, relative } from "node:path"
 import { acquireSync, releaseSync } from "../orchestrator/index/lockfile.ts"
+import {
+  type MemoryType,
+  OPEN_TOPIC,
+  bare,
+  indexTopic,
+  newTopic,
+  reindexTopic,
+  stampTopic,
+  unindexTopic,
+} from "./home/memory-lines.ts"
 import { BOT_FILES, type BotFile, botHome, getBot } from "./store.ts"
 
 export const FILE_LIMIT = 256 * 1024
@@ -94,20 +104,52 @@ export function readMemory(id: string, topic?: string, homeDir?: string): Memory
   return { path, text, version: memoryVersion(text) }
 }
 
-const bare = (text: string) =>
-  text
-    .split("\n")
-    .map((line) => line.trim().replace(/^[-*+]\s+/, ""))
-    .join(" ")
-    .replace(/\s+/g, " ")
-    .trim()
+function commit(id: string, topic: string | undefined, path: string, before: string, text: string, homeDir?: string) {
+  if (topic === undefined || topic === OPEN_TOPIC) {
+    replace(path, text, topic ?? "MEMORY.md")
+    return { path, text, version: memoryVersion(text) }
+  }
+  const next = before === text ? text : stampTopic(text)
+  const index = memoryPath(id, undefined, homeDir)
+  const listed = readOrEmpty(index)
+  const relisted = reindexTopic(listed, topic, before, next)
+  replace(path, next, topic)
+  if (relisted !== listed) replace(index, relisted, "MEMORY.md")
+  return { path, text: next, version: memoryVersion(next) }
+}
 
-export function appendMemory(
+export function createMemory(
   id: string,
-  topic: string | undefined,
-  entry: string,
+  topic: string,
+  given: { readonly type: MemoryType; readonly description: string; readonly text: string },
   homeDir?: string,
-): MemoryRead & { added: boolean } {
+): MemoryRead {
+  const path = memoryPath(id, topic, homeDir)
+  const index = memoryPath(id, undefined, homeDir)
+  if (!given.text.trim()) throw new Error("nothing to add")
+  return lockedHome(id, homeDir, () => {
+    if (lstatSync(path, { throwIfNoEntry: false }))
+      throw new Error(`memory/${topic}.md already exists: read it with \`memory --topic ${topic}\` and change it`)
+    const text = stampTopic(newTopic(topic, given.type, given.description, given.text))
+    replace(path, text, topic)
+    replace(index, indexTopic(readOrEmpty(index), topic, given.description), "MEMORY.md")
+    return { path, text, version: memoryVersion(text) }
+  })
+}
+
+export function deleteMemory(id: string, topic: string, homeDir?: string): MemoryRead {
+  const path = memoryPath(id, topic, homeDir)
+  const index = memoryPath(id, undefined, homeDir)
+  return lockedHome(id, homeDir, () => {
+    if (!lstatSync(path, { throwIfNoEntry: false })) throw new Error(`there is no memory/${topic}.md`)
+    const text = readFileSync(path, "utf8")
+    replace(index, unindexTopic(readOrEmpty(index), topic), "MEMORY.md")
+    unlinkSync(path)
+    return { path, text, version: memoryVersion(text) }
+  })
+}
+
+export function appendMemory(id: string, topic: string | undefined, entry: string, homeDir?: string) {
   const note = entry.trim()
   if (!note) throw new Error("nothing to add")
   const path = memoryPath(id, topic, homeDir)
@@ -117,17 +159,20 @@ export function appendMemory(
     const known = note.includes("\n") ? bare(text).includes(want) : text.split("\n").some((line) => bare(line) === want)
     if (known) return { path, text, version: memoryVersion(text), added: false }
     const next = `${text}${text && !text.endsWith("\n") ? "\n" : ""}${note}\n`
-    replace(path, next, topic ?? "MEMORY.md")
-    return { path, text: next, version: memoryVersion(next), added: true }
+    return { ...commit(id, topic, path, text, next, homeDir), added: true }
   })
 }
 
-export function editMemory(id: string, topic: string, change: (text: string) => string, homeDir?: string): MemoryRead {
+export function editMemory(
+  id: string,
+  topic: string | undefined,
+  change: (text: string) => string,
+  homeDir?: string,
+): MemoryRead {
   const path = memoryPath(id, topic, homeDir)
   return lockedHome(id, homeDir, () => {
-    const next = change(readOrEmpty(path))
-    replace(path, next, topic)
-    return { path, text: next, version: memoryVersion(next) }
+    const text = readOrEmpty(path)
+    return commit(id, topic, path, text, change(text), homeDir)
   })
 }
 
@@ -146,8 +191,7 @@ export function replaceMemory(
   return lockedHome(id, homeDir, () => {
     const current = readOrEmpty(path)
     if (memoryVersion(current) === expected) {
-      replace(path, text, topic ?? "MEMORY.md")
-      return { path, text, version: memoryVersion(text), replaced: true as const }
+      return { ...commit(id, topic, path, current, text, homeDir), replaced: true as const }
     }
     const home = botHome(id, homeDir)
     folderIn(home, "memory")

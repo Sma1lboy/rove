@@ -51,6 +51,8 @@ const TEXT_FLAG: Readonly<Record<string, string>> = {
   "prompt-file": "prompt",
   "text-file": "text",
   "steps-file": "steps",
+  "old-file": "old",
+  "new-file": "new",
 }
 
 function textFlag(verb: string, name: string): string | undefined {

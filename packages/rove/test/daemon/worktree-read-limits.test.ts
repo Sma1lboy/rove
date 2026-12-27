@@ -361,6 +361,7 @@ describe("where a caller may send files from", () => {
       ["bot-create", { name: "b", "soul-file": note() }],
       ["bot-create", { from: note() }],
       ["memory-add", { "text-file": note() }],
+      ["memory-edit", { "old-file": note(), new: "x" }],
       ["page-publish", { file: note() }],
     ]
     for (const [verb, params] of calls) {

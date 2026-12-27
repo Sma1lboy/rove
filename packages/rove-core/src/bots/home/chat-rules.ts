@@ -1,7 +1,7 @@
 export const chatRules = (cli: string): string => `## Conversations
 
 You can have several conversations with the owner at once. Each is you, with the same \`SOUL.md\` and \`MEMORY.md\`, and
-sees only its own messages. What another one must know goes in \`MEMORY.md\`.
+sees only its own messages. What another one must know goes in your memory.
 
 - Open one with \`${cli} api bot-chat --title "<topic>" --prompt-file -\` when a topic will run long, has nothing to do
   with what this chat is about, or should go on beside it. Write a complete first message: it starts knowing nothing

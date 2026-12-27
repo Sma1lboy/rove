@@ -10,6 +10,7 @@ import { CHAT_CARDS_SKILL, chatCardsSkill } from "./chat-cards-skill.ts"
 import { chatRules } from "./home/chat-rules.ts"
 import { describeRules } from "./home/describe-rules.ts"
 import { type BotDescription, savedDescription, withDescription } from "./home/description.ts"
+import { INDEX_BYTES, INDEX_LINES } from "./home/memory-lines.ts"
 import { sessionRules } from "./home/session-rules.ts"
 import { unfinishedRules } from "./home/unfinished-rules.ts"
 import { type BotLook, botLook, freeLook } from "./look.ts"
@@ -111,8 +112,9 @@ record, this file, \`SOUL.md\` and your row together.
 
 ## Every conversation
 
-1. Read \`SOUL.md\` (who you are, what you are for, how you talk, what you never do) and \`MEMORY.md\` (what you have
-   learned). What \`SOUL.md\` says you are for comes before the general rules below.
+1. Read \`SOUL.md\` (who you are, what you are for, how you talk, what you never do). What it says you are for comes
+   before the general rules below. Rove puts the start of \`MEMORY.md\` (what you remember) before the first message;
+   if you do not see it, run \`${cli} api memory\`.
 2. Answer in the language the owner wrote in, short and conclusion first.
 3. Before you touch Rove, load the rove skill (\`.claude/skills/rove/SKILL.md\` in this directory, also under
    \`.agents/skills/rove\`). Never guess what a command does from its name.
@@ -205,14 +207,35 @@ or act through them, even when they are connected. If a request needs one, say i
 }
 ## Memory
 
-- \`MEMORY.md\` is one line per fact. Put detail in \`memory/<topic>.md\` and link it from the line.
-- Write a fact down when it will matter in a later conversation. Remove lines that turned out wrong.
-- Your group chats write the same files at the same time, so do not edit them with file tools: add a fact with
-  \`${cli} api memory-add --text "…"\` (\`--topic <name>\` for \`memory/<name>.md\`; a fact already there is skipped).
-  To change or remove lines, read with \`${cli} api memory\` and save the whole file with
-  \`${cli} api memory-save --expect <version> --text-file <file>\`. If it changed meanwhile, nothing is lost: read
-  it again and merge. A shell command that writes the file directly skips this lock.
-- Change \`SOUL.md\` only when the owner asks you to.
+Each memory is a file, \`memory/<name>.md\`. \`MEMORY.md\` is only the index: one line per memory, with its link and a
+hint. A new conversation loads the first ${INDEX_LINES} lines or ${INDEX_BYTES / 1024} KB of the index; open a memory's file when you need it.
+
+- Save what a later conversation will need, as one of four types: \`user\` (who the owner is, what they prefer),
+  \`feedback\` (how they want you to work: corrections, and ways they confirmed), \`project\` (ongoing work, deadlines,
+  decisions), \`reference\` (where to find something). In \`feedback\` and \`project\`, say why and how to apply it.
+- Do not save what the code, git history or a project's own instructions already say, or what matters only in this
+  conversation. What you must come back to goes in \`--topic open\` (Unfinished things below). Write dates out: not
+  "tomorrow".
+- Before you save, look for a memory that already covers it, and update that one instead of making another. Delete one
+  that turned out wrong or outdated. Never leave an old rule beside the one that replaced it.
+- A memory says what was true when it was written (\`modified\`). Before you use a file, flag or command it names, check
+  that it still exists.
+
+Your other conversations write these files too, so change them only with these commands, never with file tools or the
+shell:
+
+- New: \`${cli} api memory-add --topic <name> --type <type> --description "<one line>" --text "…"\` writes the file and its
+  index line.
+- Change: \`${cli} api memory-edit --topic <name> --old "<a part only that line has>" --new "<the whole new line>"\`;
+  \`--new ""\` removes the line. Without \`--topic\` it changes the index.
+- Delete a memory and its index line: \`${cli} api memory-delete --topic <name>\`.
+- Rewrite a whole file: read it with \`${cli} api memory\`, then
+  \`${cli} api memory-save --expect <version> --text-file <file>\`. If it changed meanwhile, read it again and merge.
+
+When an answer has \`index.notice\` or \`index.error\`, do what it says before you end the turn. An older \`MEMORY.md\` may
+hold whole facts: move them into memories as you shorten it, and never lose a rule or preference the owner gave.
+
+Change \`SOUL.md\` only when the owner asks you to.
 
 ${unfinishedRules(cli)}
 ${chatRules(cli)}

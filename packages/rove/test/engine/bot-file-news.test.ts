@@ -1,11 +1,19 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
-import { appendMemory, editMemory, writeBotFile } from "@sma1lboy/rove-core/bots/bot-files.ts"
+import {
+  appendMemory,
+  createMemory,
+  deleteMemory,
+  editMemory,
+  writeBotFile,
+} from "@sma1lboy/rove-core/bots/bot-files.ts"
 import { withFileNews, withoutHandoffs, wrapHandoff } from "@sma1lboy/rove-core/bots/chat-handoff.ts"
 import { asOwnWrite, knowFilesFromHere, takeFileNews } from "@sma1lboy/rove-core/bots/home/file-news.ts"
+import { editLine, loadedIndex } from "@sma1lboy/rove-core/bots/home/memory-lines.ts"
 import { createBot, updateBot } from "@sma1lboy/rove-core/bots/store.ts"
-import { watchOwnWrites } from "@sma1lboy/rove-core/engine/headless/host.ts"
+import type { HostTurnState } from "@sma1lboy/rove-core/engine/headless/host-runtime.ts"
+import { hostHandoff, watchOwnWrites } from "@sma1lboy/rove-core/engine/headless/host.ts"
 import { type HeadlessHost, headlessLivePath } from "@sma1lboy/rove-core/engine/headless/live.ts"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 
@@ -54,6 +62,58 @@ it("a change reaches the other conversation as its exact lines, once, and never 
   expect(takeFileNews(B, "claude")).not.toBeNull()
   news?.seen()
   expect(takeFileNews(B, "claude")).toBeNull()
+})
+
+it("an edited line reaches the other conversation as one line gone and one new, without its time", async () => {
+  const given = { type: "feedback", description: "which tool", text: "- one\n- use A\n- three" } as const
+  createMemory("clio", "tools", given)
+  for (const seat of [A, B]) knowFilesFromHere(seat, "claude")
+  await asOwnWrite(A, () => editMemory("clio", "tools", (text) => editLine(text, "use A", "use B").text))
+  expect(takeFileNews(A, "claude")).toBeNull()
+  expect(shown(wrapHandoff(ID, takeFileNews(B, "claude")?.text ?? "", "hi"))?.fileNews).toEqual({
+    files: [{ name: "memory/tools.md", lines: ["- - use A", "+ - use B"] }],
+  })
+  for (const seat of [A, B]) knowFilesFromHere(seat, "claude")
+  await asOwnWrite(A, () => deleteMemory("clio", "tools"))
+  expect(takeFileNews(A, "claude")).toBeNull()
+  expect(takeFileNews(B, "claude")?.text).toContain("@ memory/tools.md (deleted)")
+})
+
+it("the index comes with the first message on any engine, again after a compaction, and only as much as loads", async () => {
+  const seat = { botId: "clio", taskId: "T-NEW", tabId: "tab-1" }
+  for (const engine of ["claude", "codex", "antigravity"]) {
+    writeBotFile("clio", "MEMORY.md", Array.from({ length: 250 }, (_, i) => `fact ${i}.\n`).join(""))
+    const turn = { handoff: null, sessionId: "" } as unknown as HostTurnState
+    const handoff = hostHandoff(engine, home, turn, seat)
+    const send = async (text: string) => {
+      const ticket = await handoff.take(text)
+      turn.handoff = ticket?.id ?? null
+      return ticket?.text ?? text
+    }
+    const first = await send("hello")
+    expect(first).toContain("fact 199.")
+    expect(first).not.toContain("fact 200.")
+    expect(first).toContain("50 more lines")
+    expect(shown(first)).toMatchObject({ blocks: [{ type: "text", text: "hello" }] })
+    turn.handoff = null
+    expect(await send("not delivered, so again")).toContain("fact 0.")
+    turn.accept()
+    expect(await send("next")).toBe("next")
+    writeBotFile("clio", "SOUL.md", `# Who I am\n- on ${engine}\n`)
+    handoff.forgot()
+    const after = await send("after compaction")
+    expect(after).toContain("fact 0.")
+    expect(after).toContain(`+ - on ${engine}`)
+    turn.accept()
+    expect(await send("/compact")).toBe("/compact")
+    expect(await send("sent while it compacts")).toContain("fact 0.")
+  }
+})
+
+it("a first line longer than what loads is cut between characters", () => {
+  const [start = "", , note = ""] = loadedIndex(`a${"记".repeat(9000)}`).split("\n")
+  expect(start).toBe(`a${"记".repeat(8533)}`)
+  expect(note).toContain("not loaded")
 })
 
 it("a change taken back says nothing, a long one asks to read again, and a hand-over carries it too", () => {
