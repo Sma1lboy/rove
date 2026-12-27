@@ -155,6 +155,7 @@ type App struct {
 	Page           *ui.Signal[string]
 	PageArg        *ui.Signal[string]
 	NewSessionSeed *ui.Signal[NewSessionSeed]
+	Continue       *ui.Signal[Continue]
 	Prompt         *ui.Signal[*PromptPush]
 	ConnectorFocus *ui.Signal[string]
 	ModFocus       *ui.Signal[string]
@@ -237,6 +238,7 @@ func New(cfg bridge.Config, localeOverride string, initialPage ...string) *App {
 		Page:           ui.NewSignal(saved.Page),
 		PageArg:        ui.NewSignal(""),
 		NewSessionSeed: ui.NewSignal(NewSessionSeed{}),
+		Continue:       ui.NewSignal(Continue{}),
 		Prompt:         ui.NewSignal[*PromptPush](nil),
 		ConnectorFocus: ui.NewSignal(""),
 		ModFocus:       ui.NewSignal(""),
