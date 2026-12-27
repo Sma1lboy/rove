@@ -19,20 +19,48 @@ async function postInput(apiKey: string, base: string, sessionId: string, comman
   )
 }
 
-async function logsSnapshot(
-  apiKey: string,
-  base: string,
-  sessionId: string,
-  commandId: string,
-): Promise<{ readonly stdout: string; readonly stderr: string }> {
-  const snapshot = await toolbox<{ output?: string; stdout?: string; stderr?: string } | string>(
-    apiKey,
-    `${base}/process/session/${encodeURIComponent(sessionId)}/command/${encodeURIComponent(commandId)}/logs`,
-  )
-  if (typeof snapshot === "string") return { stdout: snapshot, stderr: "" }
+const RECONNECT_WAITS_MS = [500, 1000, 2000, 5000, 10_000, 20_000]
+const RECONNECT_FOR_MS = 5 * 60_000
+const STEADY_MS = 60_000
+const PING_MS = 20_000
+
+const isGone = (err: unknown): boolean =>
+  err instanceof DaytonaApiError &&
+  (err.status === 404 || err.status === 410 || (err.status === 400 && /is the sandbox started/i.test(err.message)))
+
+function closeWhenDead(ws: WebSocket, everyMs: number, ended: () => Promise<boolean>): void {
+  let heard = true
+  let quiet = 0
+  ws.on("pong", () => {
+    heard = true
+  })
+  ws.on("message", () => {
+    heard = true
+    quiet = 0
+  })
+  const timer = setInterval(async () => {
+    if (ws.readyState !== WebSocket.OPEN) return
+    if (!heard) return ws.terminate()
+    heard = false
+    ws.ping()
+    if (++quiet % 3 === 0 && (await ended())) ws.terminate()
+  }, everyMs)
+  ws.on("close", () => clearInterval(timer))
+}
+
+function reconnects() {
+  let drops = 0
+  let downSince = 0
   return {
-    stdout: snapshot.stdout ?? snapshot.output ?? "",
-    stderr: snapshot.stderr ?? "",
+    works: () => {
+      drops = 0
+    },
+    nextWait: (openedAt: number): number | null => {
+      if (openedAt > 0 && Date.now() - openedAt > STEADY_MS) drops = 0
+      if (drops === 0) downSince = Date.now()
+      if (Date.now() - downSince > RECONNECT_FOR_MS) return null
+      return RECONNECT_WAITS_MS[Math.min(drops++, RECONNECT_WAITS_MS.length - 1)] as number
+    },
   }
 }
 
@@ -52,7 +80,13 @@ function holdFrom(buf: Buffer, from: number): number {
   return Math.max(from, buf.length - prefix)
 }
 
-export async function runPiped(apiKey: string, base: string, affinity: string, command: string): Promise<number> {
+export async function runPiped(
+  apiKey: string,
+  base: string,
+  affinity: string,
+  command: string,
+  { resume = true, pingMs = PING_MS }: { readonly resume?: boolean; readonly pingMs?: number } = {},
+): Promise<number> {
   const sessionId = `rove-${randomUUID()}`
   const eof = `__ROVE_EOF_${randomUUID().replaceAll("-", "")}__`
   const marker = `__ROVE_EXIT_${randomUUID().replaceAll("-", "")}__`
@@ -95,22 +129,38 @@ export async function runPiped(apiKey: string, base: string, affinity: string, c
   let sending = Promise.resolve()
   let raw: Buffer = Buffer.alloc(0)
   let current: 0 | 1 | 2 = 0
+  const commandState = () =>
+    toolbox<{ exitCode?: number }>(
+      apiKey,
+      `${base}/process/session/${encodeURIComponent(sessionId)}/command/${encodeURIComponent(commandId)}`,
+    ).then(
+      (state) => (typeof state.exitCode === "number" ? "finished" : "running"),
+      (err) => (isGone(err) ? "gone" : "unknown"),
+    )
+  let finishedBefore = false
   const deleteSession = () =>
     toolbox(apiKey, `${base}/process/session/${encodeURIComponent(sessionId)}`, { method: "DELETE" }).catch(
       () => undefined,
     )
-  const ws = new WebSocket(
-    wsUrl(
-      base,
-      `/process/session/${encodeURIComponent(sessionId)}/command/${encodeURIComponent(commandId)}/logs?follow=true`,
-    ),
-    {
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "X-Daytona-SDK-Version": DAYTONA_SDK_VERSION,
+  const follow = () =>
+    new WebSocket(
+      wsUrl(
+        base,
+        `/process/session/${encodeURIComponent(sessionId)}/command/${encodeURIComponent(commandId)}/logs?follow=true`,
+      ),
+      {
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          "X-Daytona-SDK-Version": DAYTONA_SDK_VERSION,
+        },
+        handshakeTimeout: 30_000,
       },
-    },
-  )
+    )
+  const first = follow()
+  let ws = first
+  let received = 0
+  const again = reconnects()
+  let retry: ReturnType<typeof setTimeout> | undefined
   return await new Promise<number>((resolve, reject) => {
     const cleanup = () => {
       process.stdin.off("data", onData)
@@ -118,6 +168,7 @@ export async function runPiped(apiKey: string, base: string, affinity: string, c
       process.off("SIGTERM", onSignal)
       process.off("SIGINT", onSignal)
       process.off("SIGHUP", onSignal)
+      clearTimeout(retry)
       ws.terminate()
     }
     const finish = async (code: number) => {
@@ -217,11 +268,7 @@ export async function runPiped(apiKey: string, base: string, affinity: string, c
         await postInput(apiKey, base, sessionId, commandId, line)
       } catch (err) {
         if (settled) return
-        if (
-          err instanceof DaytonaApiError &&
-          (err.status === 404 || err.status === 410 || /failed to open input pipe/i.test(err.message))
-        )
-          return
+        if (err instanceof DaytonaApiError && (isGone(err) || /failed to open input pipe/i.test(err.message))) return
         inputFailed = true
         void fail(new Error(`sending input to the sandbox failed: ${errorText(err)}`))
       }
@@ -236,29 +283,42 @@ export async function runPiped(apiKey: string, base: string, affinity: string, c
     const onEnd = () => {
       queue(`${eof}\n`)
     }
-    ws.on("message", (data) => {
-      if (settled) return
-      take(toBytes(data))
-    })
-    ws.on("close", () => {
-      if (settled) return
-      if (raw.length > 0) {
-        if (current !== 0) feed(current, raw)
-        raw = Buffer.alloc(0)
+    const listen = () => {
+      let replayed = received
+      let openedAt = 0
+      closeWhenDead(ws, pingMs, async () => ["finished", "gone"].includes(await commandState()))
+      const lost = async (why: string) => {
+        if (settled) return
+        if (!resume) return void fail(new Error(why))
+        const wait = again.nextWait(openedAt)
+        const state = await commandState()
+        if (settled) return
+        if (state === "gone" || finishedBefore || wait === null) return void fail(new Error(why))
+        finishedBefore = state === "finished"
+        retry = setTimeout(() => {
+          ws = follow()
+          listen()
+        }, wait)
       }
-      if (settled) return
-      void logsSnapshot(apiKey, base, sessionId, commandId)
-        .then((snapshot) => {
-          if (settled) return
-          if (snapshot.stderr) process.stderr.write(Buffer.from(snapshot.stderr))
-          if (consume(Buffer.from(snapshot.stdout))) return
-          return fail(new Error("the command in the sandbox ended without reporting its exit code"))
-        })
-        .catch(() => fail(new Error("the command in the sandbox ended without reporting its exit code")))
-    })
-    ws.on("error", (err) => {
-      void fail(new Error(`sandbox connection failed: ${errorText(err)}`))
-    })
+      ws.on("open", () => {
+        openedAt = Date.now()
+      })
+      ws.on("message", (data) => {
+        if (settled) return
+        const bytes = toBytes(data)
+        const fresh = bytes.subarray(Math.min(replayed, bytes.length))
+        replayed -= bytes.length - fresh.length
+        if (fresh.length === 0) return
+        received += fresh.length
+        again.works()
+        take(fresh)
+      })
+      ws.on("close", () => void lost("the command in the sandbox ended without reporting its exit code"))
+      ws.on("error", (err) => {
+        if (openedAt === 0 && ws === first) void fail(new Error(`sandbox connection failed: ${errorText(err)}`))
+      })
+    }
+    listen()
     process.stdin.on("data", onData)
     process.stdin.on("end", onEnd)
     process.once("SIGTERM", onSignal)
@@ -272,23 +332,26 @@ export async function runTty(apiKey: string, base: string, affinity: string, com
   const cols = process.stdout.columns || 80
   const rows = process.stdout.rows || 24
   const query = new URLSearchParams({ id, cols: String(cols), rows: String(rows) })
-  const ws = new WebSocket(
-    wsUrl(base, `/process/pty/create-connect?${query.toString()}`),
-    ["X-Daytona-Pty-Exit-Control"],
-    {
+  const ptyUrl = `${base}/process/pty/${encodeURIComponent(id)}`
+  const connect = (path: string) =>
+    new WebSocket(wsUrl(base, path), ["X-Daytona-Pty-Exit-Control"], {
       headers: {
         Authorization: `Bearer ${apiKey}`,
         "X-Daytona-SDK-Version": DAYTONA_SDK_VERSION,
       },
-    },
-  )
+      handshakeTimeout: 30_000,
+    })
+  let ws = connect(`/process/pty/create-connect?${query.toString()}`)
+  const again = reconnects()
+  let retry: ReturnType<typeof setTimeout> | undefined
+  let started = false
   let ready = false
   const buffered: Buffer[] = []
   let settled = false
   const disposers: (() => void)[] = []
-  const closePty = () =>
-    toolbox(apiKey, `${base}/process/pty/${encodeURIComponent(id)}`, { method: "DELETE" }).catch(() => undefined)
+  const closePty = () => toolbox(apiKey, ptyUrl, { method: "DELETE" }).catch(() => undefined)
   const stop = () => {
+    clearTimeout(retry)
     for (const off of disposers) off()
     if (process.stdin.isTTY) {
       try {
@@ -316,19 +379,37 @@ export async function runTty(apiKey: string, base: string, affinity: string, com
     }
     const onData = (chunk: Buffer | string) => {
       const bytes = Buffer.from(chunk)
-      if (!ready) buffered.push(bytes)
-      else if (ws.readyState === WebSocket.OPEN) ws.send(bytes)
+      if (ready) ws.send(bytes)
+      else buffered.push(bytes)
     }
     const onEnd = () => {
-      if (ready && ws.readyState === WebSocket.OPEN) ws.send(Buffer.from([0x04]))
+      onData(Buffer.from([0x04]))
     }
-    const onResize = () => {
-      void toolbox(apiKey, `${base}/process/pty/${encodeURIComponent(id)}/resize`, {
+    const resize = (rows: number) =>
+      toolbox(apiKey, `${ptyUrl}/resize`, {
         method: "POST",
-        body: JSON.stringify({ cols: process.stdout.columns || 80, rows: process.stdout.rows || 24 }),
+        body: JSON.stringify({ cols: process.stdout.columns || 80, rows }),
       }).catch(() => undefined)
+    const onResize = () => void resize(process.stdout.rows || 24)
+    const redraw = async () => {
+      await resize((process.stdout.rows || 24) + 1)
+      onResize()
     }
-    ws.on("message", (data, isBinary) => {
+    const shellGone = () => toolbox(apiKey, ptyUrl).then(() => false, isGone)
+    const lost = async (code: number, why: string, openedAt: number) => {
+      ready = false
+      if (!started) return code === 1000 ? finish(0) : fail(new Error(why))
+      const wait = again.nextWait(openedAt)
+      const gone = await shellGone()
+      if (settled) return
+      if (gone && code === 1000) return finish(0)
+      if (gone || wait === null) return fail(new Error(why))
+      retry = setTimeout(() => {
+        ws = connect(`/process/pty/${encodeURIComponent(id)}/connect`)
+        listen()
+      }, wait)
+    }
+    const onMessage = (data: WebSocket.RawData, isBinary: boolean) => {
       if (settled) return
       const bytes = toBytes(data)
       if (!isBinary) {
@@ -342,6 +423,13 @@ export async function runTty(apiKey: string, base: string, affinity: string, com
           }
           if (control.type === "control") {
             if (control.status === "connected") {
+              if (started) {
+                ready = true
+                for (const chunk of buffered.splice(0)) ws.send(chunk)
+                void redraw()
+                return
+              }
+              started = true
               process.stdin.on("data", onData)
               disposers.push(() => process.stdin.off("data", onData))
               if (process.stdin.isTTY) process.stdin.setRawMode(true)
@@ -369,8 +457,8 @@ export async function runTty(apiKey: string, base: string, affinity: string, com
         } catch {}
       }
       process.stdout.write(bytes)
-    })
-    ws.on("close", (code, reason) => {
+    }
+    const onClose = (code: number, reason: Buffer, openedAt: number) => {
       if (settled) return
       const text = Buffer.from(reason).toString("utf8")
       try {
@@ -384,9 +472,20 @@ export async function runTty(apiKey: string, base: string, affinity: string, com
           return
         }
       } catch {}
-      if (code === 1000) finish(0)
-      else fail(new Error(text ? `PTY closed (${code}): ${text}` : `PTY closed (${code})`))
-    })
-    ws.on("error", (err) => fail(new Error(`sandbox PTY connection failed: ${errorText(err)}`)))
+      void lost(code, text ? `PTY closed (${code}): ${text}` : `PTY closed (${code})`, openedAt)
+    }
+    const listen = () => {
+      let openedAt = 0
+      closeWhenDead(ws, PING_MS, shellGone)
+      ws.on("open", () => {
+        openedAt = Date.now()
+      })
+      ws.on("message", onMessage)
+      ws.on("close", (code, reason) => onClose(code, reason, openedAt))
+      ws.on("error", (err) => {
+        if (!started) fail(new Error(`sandbox PTY connection failed: ${errorText(err)}`))
+      })
+    }
+    listen()
   })
 }

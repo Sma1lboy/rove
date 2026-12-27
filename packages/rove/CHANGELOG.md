@@ -88,10 +88,6 @@
 
 - [#4260](https://github.com/Sma1lboy/rove/pull/4260) [`9170149`](https://github.com/Sma1lboy/rove/commit/917014982c34dbb8de16472d6cc88688d851cc0b) **web** Phone fixes from the browser walks: the step tabs of a question card keep 8 px between taps and a card with six questions stays on one row; the engine menu's key row no longer moves the composer by a pixel when it goes away; a round's attempts strip has 44 px tap targets; a chat scrolled into view no longer lands a message under the top bar, so long-pressing it opens Quote. In the sidebar a bot conversation's small avatar lines up with the engine icons, and the skip button of a question card sits on the same right edge as its answer chevrons. — [@Sma1lboy](https://github.com/Sma1lboy)
 
-## 0.9.353
-
-### Patch Changes
-
 - [#4235](https://github.com/Sma1lboy/rove/pull/4235) [`eff4f3b`](https://github.com/Sma1lboy/rove/commit/eff4f3b79d286e68a0d124f79adb2ffbbbc1baea) **daemon · cli** A shell alias that already passes an engine's skip-permission-prompts flag no longer launches the engine with that flag repeated and exits; the alias's other arguments still apply. — [@Sma1lboy](https://github.com/Sma1lboy)
 
 - [#4216](https://github.com/Sma1lboy/rove/pull/4216) [`b31462e`](https://github.com/Sma1lboy/rove/commit/b31462e60c715f59714d093835006caf5cc211d0) **web** On a phone, the step tabs of a question card with six questions stay on one row. — [@Sma1lboy](https://github.com/Sma1lboy)

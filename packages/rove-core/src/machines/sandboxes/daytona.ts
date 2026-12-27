@@ -13,7 +13,9 @@ import {
 import type { CreatedSandbox, SandboxDriver, SandboxRunResult, SandboxSession, SandboxSize } from "./types.ts"
 
 const AUTO_STOP_MINUTES = 60
+const KEEP_STOPPED_MINUTES = 24 * 60
 const START_TIMEOUT_MS = 5 * 60_000
+const STOP_TIMEOUT_MS = 60_000
 const SNAPSHOTS: Readonly<Record<SandboxSize, string>> = {
   small: "daytona-small",
   medium: "daytona-medium",
@@ -56,11 +58,22 @@ async function waitStarted(
   }
 }
 
-async function ensureStarted(apiKey: string, id: string): Promise<DaytonaSandbox> {
+async function waitStopped(apiKey: string, id: string): Promise<void> {
+  const deadline = Date.now() + STOP_TIMEOUT_MS
+  while (Date.now() < deadline && (await getSandbox(apiKey, id)).state === "stopping") await sleep(1000)
+}
+
+async function ensureStarted(apiKey: string, id: string, wake: boolean): Promise<DaytonaSandbox> {
   const box = await getSandbox(apiKey, id)
   if (box.state === "started") return box
   const state = box.state ?? "unknown"
-  if (state === "stopped" || state === "paused" || state === "archived") {
+  if (["stopping", "stopped", "paused", "archived"].includes(state)) {
+    if (!wake) {
+      throw new Error(
+        `Daytona sandbox ${id} is stopped because nothing worked in it for an hour. Its files are kept for a day after that. To start it again, send its session a message or run a command in it with \`rove machine exec\``,
+      )
+    }
+    if (state === "stopping") await waitStopped(apiKey, id)
     try {
       await request(apiKey, `/sandbox/${encodeURIComponent(id)}/start`, { method: "POST" })
     } catch (err) {
@@ -89,7 +102,7 @@ function withAffinity(command: string, affinity: string): string {
   return `taskset -c ${quoteShellArg(affinity)} sh -c ${quoteShellArg(command)}`
 }
 
-function makeSession(apiKey: string, box: DaytonaSandbox): SandboxSession {
+function makeSession(apiKey: string, box: DaytonaSandbox, resume = true): SandboxSession {
   const base = toolboxBase(box)
   const affinity = affinityOf(box.cpu)
   return {
@@ -106,7 +119,7 @@ function makeSession(apiKey: string, box: DaytonaSandbox): SandboxSession {
       )
       return { exitCode: result.exitCode ?? result.code ?? 0, output: result.result ?? "" }
     },
-    piped: (command) => runPiped(apiKey, base, affinity, command),
+    piped: (command) => runPiped(apiKey, base, affinity, command, { resume }),
     tty: (command) => runTty(apiKey, base, affinity, command),
   }
 }
@@ -119,7 +132,7 @@ async function createBox(
     snapshot: SNAPSHOTS[opts.size ?? "medium"],
     labels: { createdBy: "rove" },
     autoStopInterval: AUTO_STOP_MINUTES,
-    autoDeleteInterval: 0,
+    autoDeleteInterval: KEEP_STOPPED_MINUTES,
     ...(opts.githubToken ? { env: { GH_TOKEN: opts.githubToken } } : {}),
   }
   try {
@@ -201,17 +214,37 @@ export const daytonaDriver: SandboxDriver = {
       },
     }
   },
-  async connect(apiKey: string, id: string): Promise<SandboxSession> {
+  async connect(apiKey: string, id: string, opts = {}): Promise<SandboxSession> {
     let box: DaytonaSandbox
     try {
-      box = await ensureStarted(apiKey, id)
+      box = await ensureStarted(apiKey, id, opts.wake !== false)
     } catch (err) {
       if (err instanceof DaytonaApiError && (err.status === 404 || err.status === 410)) {
         throw new Error(`Daytona sandbox ${id} is gone (closed or deleted)`)
       }
       throw err
     }
-    return makeSession(apiKey, box)
+    return makeSession(apiKey, box, opts.wake !== false)
+  },
+  idle: {
+    async renew(apiKey: string, id: string): Promise<void> {
+      await request(apiKey, `/sandbox/${encodeURIComponent(id)}/last-activity`, { method: "POST" })
+    },
+    async stop(apiKey: string, id: string): Promise<void> {
+      const { autoDeleteInterval } = await getSandbox(apiKey, id)
+      if (autoDeleteInterval !== KEEP_STOPPED_MINUTES) {
+        await request(apiKey, `/sandbox/${encodeURIComponent(id)}/autodelete/${KEEP_STOPPED_MINUTES}`, {
+          method: "POST",
+        })
+      }
+      await request(apiKey, `/sandbox/${encodeURIComponent(id)}/stop`, { method: "POST" })
+    },
+    async keptUntil(apiKey: string, id: string): Promise<string | null> {
+      const box = await getSandbox(apiKey, id)
+      if (box.state !== "stopped") return null
+      const until = Date.parse(box.updatedAt ?? "") + (box.autoDeleteInterval ?? 0) * 60_000
+      return Number.isNaN(until) ? null : new Date(until).toISOString()
+    },
   },
   running: listRunning,
   async kill(apiKey: string, id: string): Promise<void> {

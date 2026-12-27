@@ -19,7 +19,7 @@ import { ActionRow, ConnectPhone, Grow, RenameRow, RowNote } from "./machine-row
 import { type MachineDoes, MachineSheet } from "./machine-sheet-phone.tsx"
 import { useMachineWork, useRemoval, useSandbox } from "./machine-work.ts"
 import { groupByState, reasonKey, tasksOfMachine } from "./machines-overview.ts"
-import { type MachineRow, machineStatus, sandboxReady } from "./machines-view.tsx"
+import { type MachineRow, machineStatus, sandboxReady, stoppedNote } from "./machines-view.tsx"
 
 type Words = ReturnType<typeof tuiCopy<"tasks">>["machine"]
 type Asking = "rename" | "remove" | "close" | null
@@ -46,17 +46,19 @@ function MachinePhone(props: {
   const { name, connect, connected, update } = work
   const online = row.state === "online"
   const checking = !online && !connected && connect.state !== null
-  const busy = update.busy || removal.busy || work.closing === "busy"
+  const busy = update.busy || removal.busy || work.closing === "busy" || work.starting.busy
   const status = machineStatus(row, props.words)
   const counts = groupByState(tasks).map((group) => `${group.tasks.length} ${t(`rail.state.${group.state}`)}`)
   const sub = [counts.length > 0 ? counts.join(" · ") : t("machines.noTasks"), row.address !== name && row.address]
     .filter(Boolean)
     .join(" · ")
   const reason = checking ? null : reasonKey(row.reason)
+  const stopped = stoppedNote(row)
   const does: MachineDoes = {
     start: () => props.onStart(row.alias),
     open: props.onOpen,
     check: work.checkable ? work.check : undefined,
+    checkLabel: work.checkLabel,
     update: row.behind && !row.sandbox && !update.busy ? work.runUpdate : undefined,
     rename: row.sandbox ? undefined : () => setAsking("rename"),
     remove: row.sandbox || removal.busy ? undefined : () => setAsking("remove"),
@@ -90,6 +92,7 @@ function MachinePhone(props: {
           {t(reason)}
         </RowNote>
       )}
+      {stopped && !work.starting.busy && <RowNote fresh={moves}>{stopped}</RowNote>}
       {row.state === "mismatch" && row.version && !row.behind && (
         <RowNote fresh={moves}>{t("machines.hubOlder", { machine: name })}</RowNote>
       )}
@@ -100,6 +103,7 @@ function MachinePhone(props: {
           })}
         </RowNote>
       )}
+      {!online && work.starting.note && <RowNote key={work.starting.note}>{work.starting.note}</RowNote>}
       {(update.busy || update.note) && (
         <RowNote key={update.busy ? "updating" : "updated"}>
           {update.busy ? t("machines.updating", { machine: name }) : update.note}
@@ -109,7 +113,7 @@ function MachinePhone(props: {
       {work.checkable && (
         <Grow fresh={moves}>
           <ActionRow tone="accent" onClick={work.check}>
-            {t("machines.checkAgain")}
+            {t(work.checkLabel)}
           </ActionRow>
         </Grow>
       )}

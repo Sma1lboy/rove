@@ -395,8 +395,13 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
             <WelcomePane model={model} />
           )}
           {remoteTask?.machine && (
-            <div className={PLACEHOLDER_BOX}>
-              <RemoteNotice host={remoteTask.machine.label} onMachines={() => openMachines(model)} />
+            <div className={`${PLACEHOLDER_BOX} w-full`}>
+              <RemoteNotice
+                model={model}
+                host={remoteTask.machine.label}
+                alias={remoteTask.machine.id}
+                onMachines={() => openMachines(model)}
+              />
             </div>
           )}
           {task && opening.shown && !panelOn && !chatOn && (

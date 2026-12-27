@@ -242,7 +242,7 @@ export const CONNECT = "grid h-full place-items-center bg-canvas p-6"
 export const CONNECT_CARD =
   "flex w-[min(460px,100%)] flex-col gap-3 rounded-panel outline-hairline outline-border bg-panel p-6 [&_p]:m-0"
 
-export const REMOTE_NOTICE = `flex flex-col gap-2 p-4 text-left font-sans text-meta ${FONT_RESET} leading-[1.5]`
+export const REMOTE_NOTICE = `flex w-full max-w-lg flex-col gap-2 p-4 text-left font-sans text-meta ${FONT_RESET} leading-[1.5]`
 export const CHAT_MAIN = "flex min-h-0 min-w-0 flex-1"
 export const TERM_UNDER_CHAT = "invisible absolute inset-0 flex"
 export const PHONE_BOT_MAIN =

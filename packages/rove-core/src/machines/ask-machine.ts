@@ -22,6 +22,18 @@ const STILL_THERE_MS = 15_000
 export const farClient = (socketPath: string): RoveDaemonClient =>
   new RoveDaemonClient(socketPath, hostname() || "a hub")
 
+export async function answers(socketPath: string): Promise<boolean> {
+  const client = farClient(socketPath)
+  try {
+    await client.request("hello", { tasks: false })
+    return true
+  } catch {
+    return false
+  } finally {
+    client.close()
+  }
+}
+
 export async function requestWhileAlive<T>(
   client: Pick<RoveDaemonClient, "request">,
   name: DaemonRequestName,

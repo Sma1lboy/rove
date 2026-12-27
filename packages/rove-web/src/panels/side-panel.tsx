@@ -274,12 +274,12 @@ function TaskPanel({
 export function SidePanel({
   model,
   task,
-  remoteHost,
+  remote,
   narrow = false,
 }: {
   model: AppModel
   task: TaskRow | null
-  remoteHost?: string
+  remote?: TaskRow["machine"]
   narrow?: boolean
 }) {
   const shown = usePanelShown(task?.id ?? null)
@@ -315,18 +315,18 @@ export function SidePanel({
             active={row.id === task?.id && (narrow || open)}
           />
         ))}
-        {!task && open && remoteHost && (
+        {!task && open && remote && (
           <aside data-tp-region="panel" className={sidePanelClass(false)}>
-            <RemoteNotice host={remoteHost} onMachines={() => openMachines(model)} />
+            <RemoteNotice model={model} host={remote.label} alias={remote.id} onMachines={() => openMachines(model)} />
           </aside>
         )}
       </>
     )
   }
-  if (!remoteHost || (!narrow && !open)) return null
+  if (!remote || (!narrow && !open)) return null
   return (
     <aside data-tp-region="panel" className={sidePanelClass(false)}>
-      <RemoteNotice host={remoteHost} onMachines={() => openMachines(model)} />
+      <RemoteNotice model={model} host={remote.label} alias={remote.id} onMachines={() => openMachines(model)} />
     </aside>
   )
 }

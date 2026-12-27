@@ -24,14 +24,18 @@ function respond(res: ServerResponse, status: number, body: unknown = {}) {
   res.end(JSON.stringify(body))
 }
 
-async function startFakeToolbox(mode: "binary" | "inputFailure" | "inputGone") {
+async function startFakeToolbox(
+  mode: "binary" | "inputFailure" | "inputGone" | "dropped" | "unsure" | "silent" | "stopped",
+) {
   const requests: RecordedRequest[] = []
   const markers = new Map<string, string>()
   const inputs: string[] = []
   let expectedStdout = Buffer.alloc(0)
   let sendAfterInput: (() => void) | null = null
   let inputGoneRejected = false
-  const sendBinary = (ws: WebSocket, marker: string) => {
+  let connections = 0
+  let asked = 0
+  const sendBinary = (ws: WebSocket, marker: string, frameCount?: number) => {
     const markerBytes = Buffer.from(marker, "ascii")
     const high = Buffer.from(Array.from({ length: 256 }, (_, index) => index))
     const fakeMarker = Buffer.from(`${marker}not-digits\n`, "ascii")
@@ -54,7 +58,7 @@ async function startFakeToolbox(mode: "binary" | "inputFailure" | "inputGone") {
       markerBytes.subarray(9),
       Buffer.from("7\n", "ascii"),
     ]
-    for (const frame of frames) ws.send(frame)
+    for (const frame of frames.slice(0, frameCount)) ws.send(frame)
   }
   const server = createServer(async (req, res) => {
     const url = new URL(req.url ?? "/", "http://127.0.0.1")
@@ -99,10 +103,12 @@ async function startFakeToolbox(mode: "binary" | "inputFailure" | "inputGone") {
       respond(res, 200)
       return
     }
-    if (method === "GET" && url.pathname.endsWith("/logs")) {
-      respond(res, 200, { stdout: "", stderr: "" })
+    if (method === "GET" && url.pathname.endsWith("/command/cmd-1") && mode !== "stopped") {
+      if (mode === "unsure" && ++asked === 1) return respond(res, 503, { message: "try again" })
+      respond(res, 200, { id: "cmd-1", ...(mode === "silent" ? { exitCode: 7 } : {}) })
       return
     }
+    if (mode === "stopped") return respond(res, 400, { message: "no IP address found. Is the Sandbox started?" })
     respond(res, 404, { message: "not found" })
   })
   const wss = new WebSocketServer({ noServer: true })
@@ -120,7 +126,15 @@ async function startFakeToolbox(mode: "binary" | "inputFailure" | "inputGone") {
       ws.close()
       return
     }
+    connections++
     if (mode === "inputFailure") return
+    if (mode === "stopped") return ws.close()
+    if (mode === "silent" && connections === 1) return void req.socket.pause()
+    if ((mode === "dropped" || mode === "unsure") && connections < 3) {
+      sendBinary(ws, marker, connections === 1 ? 5 : 11)
+      ws.close()
+      return
+    }
     if (mode === "inputGone") {
       if (inputGoneRejected) sendBinary(ws, marker)
       else sendAfterInput = () => sendBinary(ws, marker)
@@ -149,10 +163,10 @@ async function startFakeToolbox(mode: "binary" | "inputFailure" | "inputGone") {
   }
 }
 
-function runChild(base: string, stdin: Buffer | "open") {
+function runChild(base: string, stdin: Buffer | "open", opts: { resume?: boolean; pingMs?: number } = {}) {
   const script = `
 import { runPiped } from "@sma1lboy/rove-core/machines/sandboxes/daytona-exec.ts"
-runPiped("test-key", process.env.ROVE_TEST_BASE, "0-1", "cat").then(
+runPiped("test-key", process.env.ROVE_TEST_BASE, "0-1", "cat", ${JSON.stringify(opts)}).then(
   (code) => { process.exitCode = code },
   (err) => {
     process.stderr.write("ERR:" + (err instanceof Error ? err.message : String(err)))
@@ -191,6 +205,63 @@ describe("Daytona piped execution", () => {
       expect(command).toContain('mkdir -p "$HOME/.rove/tmp"')
       expect(command).toContain('export TMPDIR="$HOME/.rove/tmp"')
       expect(toolbox.requests.some((request) => request.method === "DELETE")).toBe(true)
+    } finally {
+      await toolbox.close()
+    }
+  })
+
+  test("a connection the provider drops is opened again, and nothing is lost, repeated or stopped", async () => {
+    const toolbox = await startFakeToolbox("dropped")
+    try {
+      const { code, stdout, stderr } = await runChild(toolbox.base, Buffer.from("hello\n")).result
+      expect(code).toBe(7)
+      expect(stdout.equals(toolbox.expectedStdout)).toBe(true)
+      expect(stderr.equals(toolbox.expectedStderr)).toBe(true)
+      expect(toolbox.requests.filter((request) => request.url.endsWith("/exec"))).toHaveLength(1)
+    } finally {
+      await toolbox.close()
+    }
+  })
+
+  test("a provider that answers 503 while a dropped connection is checked does not end the command", async () => {
+    const toolbox = await startFakeToolbox("unsure")
+    try {
+      const { code, stdout } = await runChild(toolbox.base, Buffer.from("hello\n")).result
+      expect(code).toBe(7)
+      expect(stdout.equals(toolbox.expectedStdout)).toBe(true)
+    } finally {
+      await toolbox.close()
+    }
+  })
+
+  test("a connection that goes dead without closing is noticed, and the command still reports its result", async () => {
+    const toolbox = await startFakeToolbox("silent")
+    try {
+      const { code, stdout } = await runChild(toolbox.base, Buffer.from("hello\n"), { pingMs: 100 }).result
+      expect(code).toBe(7)
+      expect(stdout.equals(toolbox.expectedStdout)).toBe(true)
+    } finally {
+      await toolbox.close()
+    }
+  })
+
+  test("Rove's own connection ends when dropped, so it is opened afresh instead of reading everything again", async () => {
+    const toolbox = await startFakeToolbox("dropped")
+    try {
+      const { code } = await runChild(toolbox.base, Buffer.from("hello\n"), { resume: false }).result
+      expect(code).toBe(2)
+      expect(toolbox.requests.some((request) => request.method === "DELETE")).toBe(true)
+    } finally {
+      await toolbox.close()
+    }
+  })
+
+  test("a command whose sandbox stopped ends at once instead of trying again", async () => {
+    const toolbox = await startFakeToolbox("stopped")
+    try {
+      const { code, stderr } = await runChild(toolbox.base, Buffer.from("hello\n")).result
+      expect(code).toBe(2)
+      expect(stderr.toString()).toMatch(/ended without reporting its exit code/)
     } finally {
       await toolbox.close()
     }

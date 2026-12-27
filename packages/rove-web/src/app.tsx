@@ -317,7 +317,7 @@ function Shell({ model }: { model: AppModel }) {
       <RailView model={model} narrow={narrow} />
       <Workspace model={model} narrow={narrow} />
       {surface && !ownTabs && <PhoneBarHost show={surface === "content" && !backing} />}
-      {!narrow && !settingsOn && <SidePanel model={model} task={task} remoteHost={remoteTask?.machine?.label} />}
+      {!narrow && !settingsOn && <SidePanel model={model} task={task} remote={remoteTask?.machine} />}
       <PrefixHud model={model} />
       <StatusBar model={model} narrow={narrow} />
       <Overlays />

@@ -24,6 +24,7 @@ export interface MachineDoes {
   readonly start: () => void
   readonly open: (task: TaskRow) => void
   readonly check?: () => void
+  readonly checkLabel: string
   readonly update?: () => void
   readonly rename?: () => void
   readonly remove?: () => void
@@ -92,7 +93,7 @@ export function MachineSheet(props: {
         }
         const main = online
           ? { label: t("machines.newHere"), run: does.start }
-          : does.check && { label: t("machines.checkAgain"), run: does.check }
+          : does.check && { label: t(does.checkLabel), run: does.check }
         return (
           <div className={SHEET_LIST} data-machine-sheet={row.alias}>
             {main && (

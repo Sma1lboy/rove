@@ -30,11 +30,12 @@ import type {
 import { type MachineLoad, readMachineLoad } from "@sma1lboy/rove-daemon/machine-load.ts"
 import { taskRepos } from "@sma1lboy/rove-daemon/task-tree.ts"
 import { recordSend } from "../client/dispatch-provenance.ts"
-import { type AskOptions, farClient, invokeThere, requestWhileAlive } from "./ask-machine.ts"
+import { type AskOptions, answers, farClient, invokeThere, requestWhileAlive } from "./ask-machine.ts"
 import { withinDeadline } from "./deadline.ts"
 import { discoverMachine, learnedFrom } from "./discover.ts"
 import { failure, machineFailure, offline, thrown, unseen } from "./failure.ts"
 import { clearUnreachable, knownUnreachable, markUnreachable } from "./reachability.ts"
+import { wakeSandbox } from "./sandboxes/wake.ts"
 import { ensureForwards } from "./tunnel.ts"
 
 export const LOCAL_MACHINE = "local"
@@ -107,18 +108,6 @@ export async function machineRequest<T>(
   } catch (err) {
     const known = err instanceof ApiError ? null : machineFailure(entry, err)
     throw known ? thrown(known) : err
-  } finally {
-    client.close()
-  }
-}
-
-async function answers(socketPath: string): Promise<boolean> {
-  const client = farClient(socketPath)
-  try {
-    await client.request("hello", { tasks: false })
-    return true
-  } catch {
-    return false
   } finally {
     client.close()
   }
@@ -251,6 +240,7 @@ export async function routeTarget(args: {
   readonly taskId?: string
   readonly isLocalTask: (taskId: string) => Promise<boolean>
   readonly params?: ApiParams
+  readonly verb?: string
 }): Promise<MachineEntry | null> {
   if (args.machine === AUTO_MACHINE) {
     const hosts = args.params ? repoHosts(args.params) : undefined
@@ -260,19 +250,25 @@ export async function routeTarget(args: {
   if (args.machine === LOCAL_MACHINE || !args.taskId) return null
   const machines = dedupeMachines(listMachines())
   if (machines.length === 0 || (await args.isLocalTask(args.taskId))) return null
+  const listed = (entry: MachineEntry, signal?: AbortSignal) =>
+    askOnce<Tasks>(entry, signal, "task.list", { fields: ["id"] })
+  const holds = (answer: Tasks | null | undefined) => answer?.tasks?.some((task) => task.id === args.taskId) === true
   const asleep = machines.filter((entry) => knownUnreachable(entry))
   const silent: MachineEntry[] = []
   for (const group of [machines.filter((entry) => !asleep.includes(entry)), asleep]) {
-    const ask = (entry: MachineEntry) =>
-      withinDeadline((signal) => askOnce<Tasks>(entry, signal, "task.list", { fields: ["id"] }))
-    const answers = await Promise.all(group.map(ask))
-    const holder = group.find((_, i) => answers[i]?.tasks?.some((task) => task.id === args.taskId))
+    const answers = await Promise.all(group.map((entry) => withinDeadline((signal) => listed(entry, signal))))
+    const holder = group.find((_, i) => holds(answers[i]))
     if (holder) return holder
     silent.push(...group.filter((_, i) => !answers[i]))
   }
   const away = await unseen(silent, args.taskId)
-  if (away) throw away
-  return null
+  if (!away) return null
+  const mine = (entry: MachineEntry) => Number(entry.sandbox?.ownerRemote === args.taskId)
+  for (const entry of silent.toSorted((a, b) => mine(b) - mine(a))) {
+    const up = await wakeSandbox(args.verb, entry, () => machineDaemonSocket(entry))
+    if (up && holds(await listed(entry))) return entry
+  }
+  throw away
 }
 
 export async function forwardVerb(
@@ -294,7 +290,8 @@ export async function forwardVerb(
       { machine: entry.alias },
     )
   }
-  const target = socketPath ?? (await machineDaemonSocket(entry))
+  let target = socketPath ?? (await machineDaemonSocket(entry))
+  target ??= await wakeSandbox(verb, entry, () => machineDaemonSocket(entry, opts.signal), opts.signal)
   if (!target) return offline(entry)
   if (opts.signal?.aborted) return failure("STOPPED", "stopped before it was asked", { machine: entry.alias })
   const client = farClient(target)
@@ -482,6 +479,7 @@ export async function invokeRouted(args: {
       taskId: typeof taskId === "string" ? taskId : undefined,
       isLocalTask: args.isLocalTask,
       params: args.params,
+      verb: args.verb,
     })
   } catch (err) {
     if (!(err instanceof ApiError)) throw err

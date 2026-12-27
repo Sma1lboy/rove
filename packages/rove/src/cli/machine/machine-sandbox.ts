@@ -68,7 +68,7 @@ export async function machineSandbox(
       })
       process.stdout.write(`${entry.alias}\n`)
       process.stderr.write(
-        `${CLI}: ${entry.alias} is up. Start sessions in it with \`${ROVE_PRODUCT_NAME} api add --workspace-on ${entry.alias} --clone …\`; it closes when the last one is deleted, after an hour without use, or with \`${CLI} close ${entry.alias}\`. ${sandboxLabel(chosen)} bills for it until it closes.\n`,
+        `${CLI}: ${entry.alias} is up. Start sessions in it with \`${ROVE_PRODUCT_NAME} api add --workspace-on ${entry.alias} --clone …\`; it closes when the last one is deleted or with \`${CLI} close ${entry.alias}\`, and ${chosen === "daytona" ? "stops after an hour without use, keeping its files for a day" : "after an hour without use"}. ${sandboxLabel(chosen)} bills for it until it closes.\n`,
       )
     } catch (err) {
       fail(err instanceof Error ? err.message : String(err))

@@ -192,7 +192,8 @@ export async function runApiSubcommand(argv: readonly string[]): Promise<void> {
   const session = await openApiSession(verb, out)
   const taskId = machine === LOCAL_MACHINE || HUB_VERBS.has(verb.name) ? undefined : parsed.flags.get("task-id")
   const client = session?.client ?? null
-  const target = taskId && client && listMachines().length > 0 ? await machineHolding(taskId, client, out) : null
+  const target =
+    taskId && client && listMachines().length > 0 ? await machineHolding(taskId, verb.name, client, out) : null
   if (target) {
     const { forwardVerb } = await import("@sma1lboy/rove-core/machines/forward.ts")
     session?.close()
@@ -229,13 +230,18 @@ function keepAddHere(
   return stays
 }
 
-async function machineHolding(taskId: string, client: DaemonRpc, out: OutputOpts): Promise<MachineEntry | null> {
+async function machineHolding(
+  taskId: string,
+  verb: string,
+  client: DaemonRpc,
+  out: OutputOpts,
+): Promise<MachineEntry | null> {
   const [{ routeTarget }, { holdsTask }] = await Promise.all([
     import("@sma1lboy/rove-core/machines/forward.ts"),
     import("@sma1lboy/rove-core/machines/ask-machine.ts"),
   ])
   try {
-    return await routeTarget({ taskId, isLocalTask: holdsTask(client) })
+    return await routeTarget({ taskId, verb, isLocalTask: holdsTask(client) })
   } catch (err) {
     const apiErr = toApiError(err)
     fail(apiErr.message, apiErr.code, out, 1, apiErr.data)

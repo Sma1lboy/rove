@@ -304,6 +304,7 @@ function startWatcherAndTelemetryCollectors(
       options.uiPrefsDebounceMs ?? DEFAULT_STATE_DEBOUNCE_MS,
     ),
     runtime.startMachineHub ? gateMachineHub(runtime.startMachineHub, bus, hasSubscribersFor) : () => {},
+    runtime.startSandboxIdleWatch?.(bus) ?? (() => {}),
     runtime.startAttachmentSweep?.((line) => logDaemonInfo("attachments", line)) ?? (() => {}),
     runtime.startWorktreePoolSweep?.((line) => logDaemonInfo("worktree-pool", line)) ?? (() => {}),
     startKeybindingsWatcher(bus, {
