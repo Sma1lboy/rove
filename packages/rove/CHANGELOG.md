@@ -1,5 +1,49 @@
 # Changelog
 
+## 0.9.355
+
+### Patch Changes
+
+- [#4303](https://github.com/Sma1lboy/rove/pull/4303) [`e15d479`](https://github.com/Sma1lboy/rove/commit/e15d479b3963785d44ffa4fd5cb6a1dc7c2cc087) **web** Type `@` in a bot's chat to point it at another bot, a bot conversation or any session: it shows as a badge with live status, and the bot gets the exact id. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4332](https://github.com/Sma1lboy/rove/pull/4332) [`71c7b9a`](https://github.com/Sma1lboy/rove/commit/71c7b9a4017e0a328a2494d67db6c7507219f357) **cli · web · tui** Sessions a bot's workers start in its home folder stay under the bot, even with `--no-parent` or when an earlier session in that folder already appears as a separate workspace. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4308](https://github.com/Sma1lboy/rove/pull/4308) [`370a942`](https://github.com/Sma1lboy/rove/commit/370a9428ef485c912249f936da8e14566d68e8d0) **cli · web** Bots now keep memory the way Claude Code does: one file per memory with a short index, and commands to change or delete a single one, so outdated notes get replaced instead of piling up. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4264](https://github.com/Sma1lboy/rove/pull/4264) [`a25d757`](https://github.com/Sma1lboy/rove/commit/a25d757ee8e8446ece7a9193f728cc8918e2ea10) **web** Bot chats show when the engine is updating and let you keep typing while the conversation reopens. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4311](https://github.com/Sma1lboy/rove/pull/4311) [`3e6396f`](https://github.com/Sma1lboy/rove/commit/3e6396ff9a8dd09c5e528f2a48457d54ca55eed5) **web** Press `⌥ Enter` (`Alt Enter` off a Mac) in a chat to stop the running turn and send your message now. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4335](https://github.com/Sma1lboy/rove/pull/4335) [`e29e957`](https://github.com/Sma1lboy/rove/commit/e29e957b32de0dc21cfd255c552c0f1a1ce3ef26) **web** A link in a terminal opens on the first click. Clicking as soon as the pointer reached it, before it was underlined, did nothing. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4247](https://github.com/Sma1lboy/rove/pull/4247) [`9744c78`](https://github.com/Sma1lboy/rove/commit/9744c78f3c4c611bd6f0fa8a17ae842414d6264f) **web · cli** Daytona joins E2B as a cloud sandbox. Connect it in Connectors → Daytona, open one with `rove machine sandbox new daytona`, `rove api add --sandbox daytona` (medium 2 cores / 4 GB by default, `--sandbox-size small|medium|large` changes it), or pick **New Daytona sandbox** in the web composer. Sessions keep the same lifecycle as E2B: archiving or deleting the owner session closes the sandbox, it stops itself after an hour idle, and a failed close warns that Daytona may still be charging you. Dispatch warns when the GitHub token opt-in is off, because branches then cannot be pushed. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4334](https://github.com/Sma1lboy/rove/pull/4334) [`61724b8`](https://github.com/Sma1lboy/rove/commit/61724b8670fffe48c26e336d79dde9c1ccce799c) **web · cli · daemon** Rove stops a Daytona sandbox an hour after a session last worked in it, instead of keeping it running for as long as it is connected. A stopped sandbox keeps its files for a day and says until when. Start it with **Start sandbox**, or by sending its session a message. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4330](https://github.com/Sma1lboy/rove/pull/4330) [`02ab4f8`](https://github.com/Sma1lboy/rove/commit/02ab4f8b7994092750c52449fd5415aa8cc86312) **web** Selecting lines of an open file no longer loses its last line when an agent writes another file, or when the colours arrive just as the mouse goes down. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4320](https://github.com/Sma1lboy/rove/pull/4320) [`0e52393`](https://github.com/Sma1lboy/rove/commit/0e52393e8c0987b8e662e0725b5552f62709ea38) **web** Archiving sessions on another computer no longer freezes the page: the row folds at once, the work continues in the background, and the row comes back with the reason if that computer refuses or can't be reached. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4326](https://github.com/Sma1lboy/rove/pull/4326) [`4fb445f`](https://github.com/Sma1lboy/rove/commit/4fb445f514a5517d37f75c349b255b83debaee35) **web** A session on another computer reached over SSH can now show its localhost pages in the Browser panel, hot reload included, and `rove api panel-show` run there opens the page here. The panel names the computer, says when it is not connected or nothing listens on the port, and opens the page by itself once it can. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4327](https://github.com/Sma1lboy/rove/pull/4327) [`18f68c3`](https://github.com/Sma1lboy/rove/commit/18f68c37892a0d0134cd8a3f7ac2805bef658a4d) **web** The Browser panel can show localhost pages of a computer paired through the relay. That computer needs this version too, and refuses them while it denies `terminals`. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4323](https://github.com/Sma1lboy/rove/pull/4323) [`8c37d6c`](https://github.com/Sma1lboy/rove/commit/8c37d6c9eb78e0659f20834ff65007b2652c949f) **web** Removing sessions on another computer, and archiving the other attempts there after you keep one, no longer wait for that computer; a session with uncommitted changes comes back and asks before anything is lost. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4324](https://github.com/Sma1lboy/rove/pull/4324) [`0af024d`](https://github.com/Sma1lboy/rove/commit/0af024d7ae318271ed10502544c6f67c370ea46f) **web** Line numbers of long files and diffs no longer run into the code, from 1,000 lines on a phone and 10,000 on a computer. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4322](https://github.com/Sma1lboy/rove/pull/4322) [`47c1dd8`](https://github.com/Sma1lboy/rove/commit/47c1dd8d8feb570cb94cea49cdea7577bd5281b7) **cli** `rove api add --model opus` without `--command` no longer starts the wrong engine when your default engine is another one. It is refused, and the error gives the same command with the right engine. `routine-create`, `routine-update` and `bot-create` do the same. The Rove skill now tells agents to name both the engine and the model for every session they start. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4316](https://github.com/Sma1lboy/rove/pull/4316) [`444374b`](https://github.com/Sma1lboy/rove/commit/444374b12df323a124434bd569a853ae8677299c) **web** The cloud on a sidebar row for another computer's session is level with the other marks in the row. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4331](https://github.com/Sma1lboy/rove/pull/4331) [`83e6211`](https://github.com/Sma1lboy/rove/commit/83e6211588b7683d6e80d53c8a0f0d29cde3b4ba) **web · tui · ios · android** A computer paired through the relay shows its sessions as soon as it connects, instead of after about 20 seconds. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4310](https://github.com/Sma1lboy/rove/pull/4310) [`a94de81`](https://github.com/Sma1lboy/rove/commit/a94de81a7327f44908a59b77a8f2de3a00b26a92) **web** On a phone, a notice sliding in or out no longer swallows a tap on Back or Views at the top of the screen. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4321](https://github.com/Sma1lboy/rove/pull/4321) [`d0d3176`](https://github.com/Sma1lboy/rove/commit/d0d317677cbd2284b93531aa2aef8b53b2b5b81c) **web** The upload spinner is centred on the thumbnail, and remove and image-preview controls are plain icons. In the preview, dragging blank space, swiping between images and going back no longer leave the chat. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4318](https://github.com/Sma1lboy/rove/pull/4318) [`9122b32`](https://github.com/Sma1lboy/rove/commit/9122b323d079e1e69bce0e11d3f4c050d72bfdfd) **tui · web · cli** A session working on a Windows computer now shows as running when Rove's daemon there was started over SSH and the session on the desktop. Before, Rove saw no engine in it: it looked idle, messages were refused, and continuing or waking it could close the conversation that was still running. — [@Sma1lboy](https://github.com/Sma1lboy)
+
 ## 0.9.354
 
 ### Patch Changes
