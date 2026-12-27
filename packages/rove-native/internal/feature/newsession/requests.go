@@ -141,14 +141,8 @@ func (s *session) resumable(op string, args map[string]any, out any) error {
 			return bridge.ErrLostMidway
 		}
 		var api *bridge.APIError
-		if errors.As(err, &api) && op == "task.spawn" && prompt != "" && isEngineStartFail(api.Code) {
-			return &unconfirmedError{err}
-		}
-		if errors.As(err, &api) && op == "tab.new" && prompt != "" && !hasAgents && isEngineStartFail(api.Code) {
-			if taskID, ok := args["taskId"].(string); ok && taskID != "" {
-				s.opened[key] = taskID
-				s.dead[key] = "tab-1"
-			}
+		if errors.As(err, &api) && (op == "task.spawn" || op == "tab.new") {
+			return s.keepFailedStart(api, op, key, args, prompt != "" && !hasAgents, err)
 		}
 		return err
 	}
@@ -160,6 +154,47 @@ func (s *session) resumable(op string, args map[string]any, out any) error {
 		s.opened[key] = id
 	}
 	return assignOut(out, result)
+}
+
+// keepFailedStart records the session a refused start left behind, so that a
+// retry sends to it instead of opening a second one.
+func (s *session) keepFailedStart(api *bridge.APIError, op, key string, args map[string]any, oneTurn bool, err error) error {
+	var left struct {
+		TaskID  string          `json:"taskId"`
+		TabID   string          `json:"tabId"`
+		Session string          `json:"session"`
+		Failure json.RawMessage `json:"failure"`
+	}
+	_ = json.Unmarshal(api.Detail, &left)
+	asked, _ := args["taskId"].(string)
+	id := left.TaskID
+	if op == "tab.new" && id != "" && id != asked {
+		return &unconfirmedError{err}
+	}
+	if !oneTurn || !isEngineStartFail(api.Code) {
+		if id != "" {
+			return &unconfirmedError{err}
+		}
+		return err
+	}
+	if op == "tab.new" && id == "" {
+		id = asked
+	}
+	if id == "" {
+		return &unconfirmedError{err}
+	}
+	s.opened[key] = id
+	if op == "tab.new" || len(left.Failure) > 0 {
+		tab := left.TabID
+		if tab == "" {
+			_, tab, _ = strings.Cut(left.Session, "::")
+		}
+		if tab == "" {
+			tab = "tab-1"
+		}
+		s.dead[key] = tab
+	}
+	return err
 }
 
 func (s *session) startUngrouped(engine, message string, pins enginePins) (string, error) {
