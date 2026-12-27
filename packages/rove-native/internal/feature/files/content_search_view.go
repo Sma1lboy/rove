@@ -349,38 +349,26 @@ func hitWindow(hit searchHit) ([]uint16, [][2]int) {
 }
 
 func contentHitText(app *state.App, hit searchHit) {
-	ui.Row().Style(
-		s.Grow(1), s.MinWidth(0), s.Align(s.Center), s.Overflow(s.Clip),
-	).Children(func() {
-		units, ranges := hitWindow(hit)
-		at := 0
-		for _, rg := range ranges {
-			from, to := max(rg[0], at), min(rg[1], len(units))
-			if from >= to {
-				continue
-			}
-			appendHitSegment(app, string(utf16.Decode(units[at:from])), false)
-			appendHitSegment(app, string(utf16.Decode(units[from:to])), true)
-			at = to
-		}
-		appendHitSegment(app, string(utf16.Decode(units[at:])), false)
-	})
-}
-
-func appendHitSegment(app *state.App, text string, marked bool) {
 	sz := kit.Type(app)
-	if text == "" {
-		return
-	}
-	ui.Text(text).Style(
-		s.Font(theme.MonoFont), s.FontSize(sz.Mono), s.SingleLine(true), s.NoShrink(true),
-		s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
-		s.Background(func() s.Color {
-			if marked {
-				p := app.Palette.Get()
-				return mixLab(p.AccentSoft, p.Accent, 0.22)
+	units, ranges := hitWindow(hit)
+	ui.RichText(func() {
+		ui.Spans(func() []ui.Span {
+			p := app.Palette.Get()
+			mark := s.Background(mixLab(p.AccentSoft, p.Accent, 0.22))
+			var out []ui.Span
+			at := 0
+			for _, rg := range ranges {
+				from, to := max(rg[0], at), min(rg[1], len(units))
+				if from >= to {
+					continue
+				}
+				out = append(out, ui.Span{Text: string(utf16.Decode(units[at:from]))}, ui.Span{Text: string(utf16.Decode(units[from:to])), Style: mark})
+				at = to
 			}
-			return s.Transparent
-		}),
+			return append(out, ui.Span{Text: string(utf16.Decode(units[at:]))})
+		})
+	}).Style(
+		s.Grow(1), s.MinWidth(0), s.SingleLine(true), s.Font(theme.MonoFont), s.FontSize(sz.Mono),
+		s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 	)
 }
