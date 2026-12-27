@@ -20,7 +20,6 @@ func (p *pane) openTabLive(tab Tab) {
 		Conn:          d,
 		ResizeByConn:  true,
 		NoExitMessage: true,
-		CopyOnSelect:  myterm.CopyOnSelectClipboard,
 		Theme:         terminalTheme(p.palette),
 		Font:          terminalFont(p.app.Prefs.Peek()),
 		Padding:       myterm.Padding{X: -1, Y: -1},
