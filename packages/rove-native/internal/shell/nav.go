@@ -180,7 +180,7 @@ type navPage struct {
 
 func pageNav(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar]) {
 	_ = bar
-	exclude := map[string]bool{}
+	exclude := map[string]bool{state.ContinuePage: true}
 	if def := reg.DefaultPage(); def != "" {
 		exclude[def] = true
 	}

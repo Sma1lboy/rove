@@ -218,6 +218,9 @@ func hero(app *state.App) {
 	})
 }
 
+// Plate is the new-session globe, lent to the continue page.
+func Plate(app *state.App) { heroPlate(app) }
+
 func heroPlate(app *state.App) {
 	ui.Box().Style(s.Width(celestialWidth), s.Height(celestialHeight), s.MarginBottom(12), s.MaxWidth(s.Percent(100))).Draw(func(p *ui.Painter, r ui.Rect) {
 		pal := app.Palette.Peek()

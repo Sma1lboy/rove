@@ -9,7 +9,6 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"rove-native/internal/bridge"
-	"rove-native/internal/feature/continuechat"
 	"rove-native/internal/i18n"
 	"rove-native/internal/kit"
 	"rove-native/internal/state"
@@ -130,10 +129,10 @@ func taskMenu(app *state.App, a *actions, it Item) func(m *ui.Menu) {
 		}
 		m.Item(i18n.T("sessions.menuRename")).OnClick(func() { a.openRename(it.ID, title) })
 		if ok && canContinueFork(task) {
-			m.Item(i18n.T("sessions.menuContinue")).OnClick(func() { continuechat.OpenFork(app, it.ID) })
+			m.Item(i18n.T("sessions.menuContinue")).OnClick(func() { app.OpenFork(it.ID) })
 		}
 		if ok && canRunAgain(task) {
-			m.Item(i18n.T("sessions.menuRunAgain")).OnClick(func() { continuechat.OpenRunAgain(app, it.ID) })
+			m.Item(i18n.T("sessions.menuRunAgain")).OnClick(func() { app.OpenRunAgain(it.ID) })
 		}
 		if ok && task.Pinned {
 			m.Item(i18n.T("sessions.menuUnpin")).OnClick(func() { a.togglePin(it.ID, false) })

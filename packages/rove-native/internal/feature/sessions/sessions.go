@@ -14,7 +14,6 @@ import (
 	"rove-native/internal/avatar"
 	"rove-native/internal/bridge"
 	"rove-native/internal/feature"
-	"rove-native/internal/feature/continuechat"
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
 	"rove-native/internal/keys"
@@ -144,7 +143,6 @@ func View(app *state.App, reg *feature.Registry) {
 		})
 	})
 	renameDialog(a)
-	continuechat.Dialogs(app)
 }
 
 func groupLabel(mode GroupMode) string {
