@@ -133,7 +133,6 @@ func settingsWindow(app *state.App, m *model, field *ui.Element) {
 func content(app *state.App, m *model) {
 	ui.Column().Style(
 		s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Height(s.Fill),
-		s.Background(func() s.Color { return app.Palette.Get().Paper }),
 	).Children(func() {
 		ui.Show(func() bool { return m.searching() }, func() {
 			searchResults(app, m)
@@ -149,13 +148,13 @@ func content(app *state.App, m *model) {
 
 func pageHeader(app *state.App, title, desc func() string) {
 	sz := kit.Type(app)
-	ui.Column().Style(s.Width(s.Fill), s.Gap(6)).Children(func() {
+	ui.Column().Style(s.Width(s.Fill), s.Gap(4)).Children(func() {
 		ui.Text(title).Style(
-			s.FontSize(sz.Display), s.FontWeight(s.Semibold), s.SingleLine(true),
+			s.FontSize(sz.Display), s.FontWeight(s.Semibold), s.LineHeight(theme.BodyLineHeight), s.SingleLine(true),
 			s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 		)
 		ui.Text(desc).Style(
-			s.FontSize(sz.Body), s.Wrap(true),
+			s.FontSize(sz.Body), s.LineHeight(theme.BodyLineHeight), s.Wrap(true),
 			s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 		)
 	})

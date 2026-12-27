@@ -122,6 +122,7 @@ type TaskRow struct {
 	Label        string       `json:"label"`
 	Branch       string       `json:"branch"`
 	Repo         string       `json:"repo"`
+	Workspace    string       `json:"workspace"`
 	RepoID       string       `json:"repoId"`
 	Kind         string       `json:"kind"`
 	Status       string       `json:"status"`

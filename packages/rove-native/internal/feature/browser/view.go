@@ -277,8 +277,8 @@ func addressRow(app *state.App, m *manager, t *tabState) {
 	ui.Row().Style(
 		s.Height(30), s.Width(s.Fill), s.Gap(2), s.Align(s.Center),
 	).Children(func() {
-		kit.IconButton(app, kit.IconButtonProps{Key: "browser-back", SVG: sharedIcon("chevron-left"), Label: func() string { return i18n.T("browser.back") }, Size: 26, IconSize: 15, KeepFocus: true, Disabled: func() bool { return !st().CanBack }, OnClick: func() { m.goBack(t) }})
-		kit.IconButton(app, kit.IconButtonProps{Key: "browser-forward", SVG: sharedIcon("chevron-right"), Label: func() string { return i18n.T("browser.forward") }, Size: 26, IconSize: 15, KeepFocus: true, Disabled: func() bool { return !st().CanForward }, OnClick: func() { m.goForward(t) }})
+		kit.IconButton(app, kit.IconButtonProps{Key: "browser-back", SVG: sharedIcon("chevron-left"), Label: func() string { return i18n.T("browser.back") }, IconSize: 14, KeepFocus: true, Disabled: func() bool { return !st().CanBack }, OnClick: func() { m.goBack(t) }})
+		kit.IconButton(app, kit.IconButtonProps{Key: "browser-forward", SVG: sharedIcon("chevron-right"), Label: func() string { return i18n.T("browser.forward") }, IconSize: 14, KeepFocus: true, Disabled: func() bool { return !st().CanForward }, OnClick: func() { m.goForward(t) }})
 		loading := func() bool { return st().Loading }
 		reloadLabel := func() string {
 			if loading() {
@@ -286,33 +286,19 @@ func addressRow(app *state.App, m *manager, t *tabState) {
 			}
 			return i18n.T("browser.reload")
 		}
-		reloadBtn := ui.Box().Key("browser-reload").Label(reloadLabel).Tooltip(reloadLabel).
-			Focusable().Role(ui.RoleButton).
-			OnClick(func() {
-				if loading() {
-					m.stop(t)
-				} else {
-					m.reload(t)
-				}
-			}).
-			OnKey(func(ev ui.KeyEvent) bool {
-				if ev.Mods == 0 && (ev.Key == ui.KeyEnter || ev.Key == ui.KeySpace) {
-					if loading() {
-						m.stop(t)
-					} else {
-						m.reload(t)
-					}
-					return true
-				}
-				return false
-			})
-		reloadBtn.Style(iconButtonStyle(app, false)).Children(func() {
+		kit.IconButton(app, kit.IconButtonProps{Key: "browser-reload", Label: reloadLabel, IconSize: 14, Content: func(color func() s.Color) {
 			ui.Show(loading, func() {
-				ui.Icon(stopSVG).Style(s.Width(13), s.Height(13), s.TextColor(func() s.Color { return app.Palette.Get().Muted }))
+				ui.Icon(stopSVG).Style(s.Width(13), s.Height(13), s.TextColor(color))
 			}, func() {
-				ui.Icon(refreshSVG).Style(s.Width(14), s.Height(14), s.TextColor(func() s.Color { return app.Palette.Get().Muted }))
+				ui.Icon(refreshSVG).Style(s.Width(14), s.Height(14), s.TextColor(color))
 			})
-		})
+		}, OnClick: func() {
+			if loading() {
+				m.stop(t)
+			} else {
+				m.reload(t)
+			}
+		}})
 		addressInput(app, m, t, focused)
 		ui.Show(func() bool { return st().Action != "" }, func() {
 			activityPill(app, t)
@@ -382,7 +368,7 @@ func moreMenuButton(app *state.App, m *manager, t *tabState) {
 			items = append(items, kit.MenuAction{Label: i18n.T("browser.openExternal"), Run: func() { ui.Current().OpenURL(url) }})
 		}
 		return items
-	})
+	}, 14)
 }
 
 func addressInput(app *state.App, m *manager, t *tabState, focused *ui.Signal[bool]) {
@@ -630,20 +616,4 @@ func errorCard(app *state.App, message string, currentURL func() string, retry f
 			})
 		})
 	})
-}
-
-func iconButtonStyle(app *state.App, active bool) s.Attr {
-	if active {
-		return s.Of(
-			s.Width(26), s.Height(26), s.Radius(999), s.Padding(0), s.Shrink(0),
-			s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
-			s.Background(func() s.Color { return app.Palette.Get().AccentSoft }),
-		)
-	}
-	return s.Of(
-		s.Width(26), s.Height(26), s.Radius(999), s.Padding(0), s.Shrink(0),
-		s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
-		s.Background(s.Transparent),
-		s.Hover(s.Background(s.Palette.SurfaceHover)),
-	)
 }

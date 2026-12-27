@@ -85,7 +85,7 @@ func New() *feature.Registry {
 	docs.Register(r)
 	spaces.Register(r)
 	widgets.Register(r)
-	composer.Register(r)
+	composer.Register(r, composer.Hooks{Context: contextview.Chip})
 	contextview.Register(r, contextview.Hooks{EngineTab: workspace.EngineTab})
 	files.Register(r)
 	newsession.Register(r)
