@@ -9,6 +9,7 @@ func init() {
 var zh = map[string]string{
 	"chatrich.copy":                 "复制",
 	"chatrich.copied":               "已复制",
+	"chatrich.pathCopied":           "已复制 {path}",
 	"chatrich.copyCode":             "复制代码",
 	"chatrich.retry":                "重试",
 	"chatrich.loading":              "正在加载图片…",
@@ -72,6 +73,7 @@ var zh = map[string]string{
 var en = map[string]string{
 	"chatrich.copy":                 "Copy",
 	"chatrich.copied":               "Copied",
+	"chatrich.pathCopied":           "Copied {path}",
 	"chatrich.copyCode":             "Copy code",
 	"chatrich.retry":                "Retry",
 	"chatrich.loading":              "Loading image…",

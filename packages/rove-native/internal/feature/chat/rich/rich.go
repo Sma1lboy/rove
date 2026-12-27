@@ -4,6 +4,8 @@ package rich
 
 import (
 	"errors"
+	neturl "net/url"
+	"regexp"
 	"strings"
 	"time"
 
@@ -28,6 +30,8 @@ type Env struct {
 	SendText func(taskID, tabID, text string, done func(error))
 	// Slides lists the pictures of a session in reading order.
 	Slides func(taskID string) []feature.Attachment
+	// OpenFile shows the file a reply linked to by its absolute path.
+	OpenFile func(path string)
 }
 
 const liveKey = "live"
@@ -147,8 +151,24 @@ func (v *View) openLink(url string) bool {
 			v.env.App.Select(id)
 		}
 	}
+	if path, ok := linkedFile(url); ok && v.env.OpenFile != nil {
+		v.env.OpenFile(path)
+	}
 	return true
 }
+
+// linkedFile reads the absolute path out of a link, without its line or query.
+func linkedFile(link string) (string, bool) {
+	link, _ = strings.CutPrefix(link, "rove://file/")
+	link, _, _ = strings.Cut(link, "#")
+	link, _, _ = strings.Cut(link, "?")
+	if path, err := neturl.PathUnescape(link); err == nil {
+		link = path
+	}
+	return lineSuffix.ReplaceAllString(link, ""), strings.HasPrefix(link, "/") && !strings.HasPrefix(link, "//")
+}
+
+var lineSuffix = regexp.MustCompile(`(:\d+){1,2}$`)
 
 func (v *View) pal() theme.Palette { return v.env.App.Palette.Get() }
 
