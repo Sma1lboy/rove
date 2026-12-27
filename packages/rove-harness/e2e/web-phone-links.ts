@@ -92,7 +92,7 @@ async function press(page: Page, link: string, phone: boolean): Promise<void> {
   const [x, y] = [box.x + 60, box.y + ((LINKS.indexOf(link) * 2 + 0.5) * box.height) / rows]
   if (phone) return page.touchscreen.tap(x, y)
   await page.mouse.move(x, y)
-  await page.waitForTimeout(400)
+  await until(() => page.evaluate(([x, y]) => getComputedStyle(document.elementFromPoint(x as number, y as number) ?? document.body).cursor === "pointer", [x, y]), 10_000)
   await page.mouse.click(x, y)
 }
 
@@ -127,6 +127,7 @@ async function phone(where: string, url: string, task: string, opens: boolean): 
     const told = await until(() => anywhere(page, words), 30_000)
     check(`${where}: ${what}`, told && left.length === 0, { left, shown: (await inRove(page).innerText().catch(() => "nothing")).slice(0, 200) })
     await shoot(page, `${where}-390-${shot}`)
+    if (!told) return console.log(`  the tap on ${link.replace(/:\d+/, "")} did nothing, so there is nothing to go back from`)
     await comesBack(what)
   }
   if (opens) {

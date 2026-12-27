@@ -154,7 +154,7 @@ export async function fileBack(browser: Browser, origin: string, looks: readonly
     }
     const what = `${engine} ${width}: ${name}`
     step()
-    if (wrong.length && shots) await page.screenshot({ path: `${shots}/red-${what.replaceAll(/\W+/g, "-")}.png` })
+    if (wrong.length && shots) await page.screenshot({ path: `${shots}/red-${what.replaceAll(/\W+/g, "-")}.png` }).catch((err) => console.log(`  no picture: ${String(err).split("\n")[0]}`))
     console.log(`${wrong.length ? "✗" : "✓"} ${what}${wrong.length ? `: ${wrong.join("; ")}` : ""}`)
     failures.push(...wrong.map((one) => `${what}: ${one}`))
     await context.unrouteAll({ behavior: "wait" })

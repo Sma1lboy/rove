@@ -42,6 +42,7 @@ const add = async (title: string, command = "claude") => {
 }
 
 const row = (page: Page, id: string) => page.locator(`[data-row='${id}']`).filter({ visible: true }).first()
+const idle = (page: Page, id: string) => row(page, id).evaluate((el) => !el.querySelector(".text-info, .text-warning"))
 const listed = (page: Page, id: string) => row(page, id).isVisible()
 const words = async (page: Page) => (await page.locator("body").innerText()).slice(-700)
 
@@ -174,6 +175,7 @@ async function slow(context: BrowserContext, phone: boolean): Promise<void> {
     await row(page, id).waitFor()
   }
   let late: Promise<void> | undefined
+  check(`${name}: the session that will be archived has gone idle`, await until(() => idle(page, id), 30_000))
   freeze()
   const from = Date.now()
   try {
@@ -208,6 +210,7 @@ async function undone(context: BrowserContext): Promise<void> {
   const id = await add("Undone")
   const page = await open(context, [id])
   await page.waitForTimeout(1_000)
+  await until(() => idle(page, id), 30_000)
   freeze()
   try {
     fast("undo: the row folds", await click(page, id, false))
@@ -302,6 +305,7 @@ async function removed(context: BrowserContext, phone: boolean): Promise<void> {
   await writeFile(note, "not committed")
   const page = await open(context, [clean, dirty])
   await page.waitForTimeout(1_000)
+  for (const id of [clean, dirty]) await until(() => idle(page, id), 30_000)
   const box = page.locator("dialog[open]").filter({ visible: true }).last()
   const remove = async (id: string) => {
     await (await choose(page, id, phone, "Remove session")).click()
