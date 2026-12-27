@@ -198,7 +198,7 @@ func gateAsks(app *state.App, m *Model) {
 			return len(gateGroups(app, st)) > 0 || len(taskGates(app, "answered")) > 0
 		}, func() {
 			ui.Column().Style(
-				s.Width(s.Fill), s.Gap(8), s.PaddingBottom(8), s.Align(s.Center),
+				s.Width(s.Fill), s.Gap(8), s.PaddingBottom(16), s.Align(s.Center),
 			).Children(func() {
 				ui.For(func() []bridge.GateRow {
 					return taskGates(app, "answered")

@@ -195,18 +195,6 @@ func screenRow(app *state.App, m *Model) {
 					w.send(keys, func(err error) { kit.Toast(m.ctx, "", kit.ErrorText(err)) })
 				})
 			}
-			if view.Working && view.Menu == nil {
-				label := func() string {
-					if view.Status != nil && view.Status.Text != "" {
-						return view.Status.Text
-					}
-					return i18n.T("chat.screenWorking")
-				}
-				ui.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
-					dotsView(app, "chat-screen-working", label)
-					ui.Text(label).Style(s.FontSize(metaSize(app)), s.TextColor(func() s.Color { return app.Palette.Get().Muted }))
-				})
-			}
 		})
 	})
 }

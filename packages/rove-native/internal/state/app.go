@@ -180,6 +180,7 @@ type App struct {
 	visitsMu       sync.Mutex
 	Mods           *ui.Signal[map[string]bool]
 	HoldPlace      func()
+	HeaderStrip    func() bool
 
 	mu            sync.Mutex
 	post          func(func())
