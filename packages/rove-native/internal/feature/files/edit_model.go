@@ -41,6 +41,7 @@ func (m *Model) onContentEdit(s *session, c *fileContent) {
 		c.held = false
 	}
 	c.saveErr = ""
+	m.queueDraft(s, c)
 	m.scheduleSave(s, c)
 	m.bump(s)
 }
@@ -110,7 +111,7 @@ func (m *Model) conflictReload(s *session, c *fileContent) {
 	c.held = false
 	c.saveErr = ""
 	m.stopSaveTimer(c)
-	delete(m.fileDrafts, m.fileDraftKey(s, c))
+	m.dropFileDraft(m.fileDraftKey(s, c))
 	if disk == nil || disk.ReadOnly != "" {
 		if c.editor != nil {
 			c.editor.ReadOnly = true
@@ -174,7 +175,7 @@ func (m *Model) adoptText(s *session, c *fileContent, text, rev string, fresh bo
 			c.editor.Buffer.MarkSavedAt(c.editor.Buffer.Snapshot())
 			c.text, c.rev = text, rev
 			c.dirty, c.held, c.conflict, c.saveErr = false, false, nil, ""
-			delete(m.fileDrafts, key)
+			m.dropFileDraft(key)
 		} else {
 			c.conflict = &saveConflict{disk: &fileTextFile{Text: text, Rev: rev}, kept: kept}
 			c.saveErr = ""
@@ -204,7 +205,7 @@ func (m *Model) adoptText(s *session, c *fileContent, text, rev string, fresh bo
 		if c.editor.Buffer.String() != want {
 			m.applyBuffer(c, func() { c.editor.Buffer.Reset(want) })
 		}
-		delete(m.fileDrafts, key)
+		m.dropFileDraft(key)
 		c.dirty, c.held, c.conflict, c.saveErr, c.locked = false, false, nil, "", false
 		c.text, c.rev = text, rev
 	}
