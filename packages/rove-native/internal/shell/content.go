@@ -105,7 +105,6 @@ func workspace(app *state.App, reg *feature.Registry, panelWidth *ui.Signal[floa
 }
 
 func mainPane(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar]) ui.Element {
-	ctx := ui.Current()
 	return ui.Column().Style(
 		s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Position(s.Relative),
 		s.Background(func() s.Color { return app.Palette.Get().Paper }),
@@ -115,7 +114,11 @@ func mainPane(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar]
 		ui.Show(func() bool { return !chatPageActive(app, reg) && bar.Get().Height > 0 }, func() {
 			ui.Box().Style(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Height(34)).DragWindow()
 		}, func() {})
-		ui.Show(func() bool { return chatPageActive(app, reg) && !wksp.TabStripVisible(app, reg) }, func() {
+		floats := func() bool {
+			return chatPageActive(app, reg) && !wksp.TabStripVisible(app, reg) &&
+				wksp.TerminalUnderHead(app, reg) && !HasStack(app, app.Selected.Get())
+		}
+		ui.Show(func() bool { return chatPageActive(app, reg) && !wksp.TabStripVisible(app, reg) && !floats() }, func() {
 			sessionHeader(app, reg, bar)
 		}, func() {})
 		for _, banner := range reg.SessionBanners() {
@@ -123,8 +126,9 @@ func mainPane(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar]
 			ui.Show(func() bool { return chatPageActive(app, reg) }, func() { b.View(app) }, func() {})
 		}
 		ui.Column().Style(
-			s.Grow(1), s.MinHeight(0), s.Width(s.Fill),
+			s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Position(s.Relative),
 		).Children(func() {
+			defer ui.Show(floats, func() { floatingButtons(app, reg, bar) }, func() {})
 			for _, page := range reg.Pages() {
 				p := page
 				ui.Show(func() bool { return activePage(app, reg) == p.ID && p.VisibleFor(app) }, func() {
@@ -132,8 +136,5 @@ func mainPane(app *state.App, reg *feature.Registry, bar *ui.Signal[ui.TitleBar]
 				}, func() {})
 			}
 		})
-		ui.Show(func() bool { return workingBorderActive(app, reg) }, func() {
-			workingBorderBox(app, ctx)
-		}, func() {})
 	})
 }

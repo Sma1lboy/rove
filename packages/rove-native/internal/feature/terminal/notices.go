@@ -58,9 +58,55 @@ func (p *pane) quoteSelection() {
 	if quote == "" {
 		return
 	}
-	p.m.quoteEvent(p, quote)
-	term.ClearSelection()
-	p.QuoteSelected.Set(false)
+	done := func() {
+		term.ClearSelection()
+		p.QuoteSelected.Set(false)
+	}
+	if p.m.quoteEvent(p, quote) {
+		done()
+		return
+	}
+	p.pasteQuote(quote, done)
+}
+
+func (p *pane) pasteQuote(quote string, done func()) {
+	ctx := ui.Current()
+	keep := func(why string) {
+		ctx.WriteClipboard(quote)
+		kit.Toast(ctx, "error", why+" "+i18n.Peek("terminal.quoteCopied"))
+	}
+	leaf := p.leaf
+	if leaf == "" {
+		leaf = "leaf-1"
+	}
+	for _, task := range p.app.Payload.Peek().Tasks {
+		if st := task.TabStatus[p.tabID]; task.ID == p.taskID && st.Kind == "needs-input" && (st.Pane == "" || st.Pane == leaf) {
+			keep(i18n.Peek("terminal.quoteAtMenu"))
+			return
+		}
+	}
+	args := map[string]any{"taskId": p.taskID, "tabId": p.tabID, "leafId": leaf, "text": quote}
+	go func() {
+		var reply struct {
+			Pasted bool   `json:"pasted"`
+			Reason string `json:"reason"`
+		}
+		err := kit.Call(p.app, 15*time.Second, "term.paste", args, &reply)
+		p.m.dispatch(func() {
+			switch {
+			case err != nil && kit.ErrorCode(err) == "UNKNOWN_OP":
+				keep(i18n.Peek("terminal.quoteOldBridge"))
+			case err != nil:
+				keep(kit.ErrorText(err))
+			case !reply.Pasted && reply.Reason == "no-agent":
+				keep(i18n.Peek("terminal.quoteNoAgent"))
+			case !reply.Pasted:
+				keep(i18n.Peek("terminal.quoteNotReady"))
+			case !p.closed && !p.parked:
+				done()
+			}
+		})
+	}()
 }
 
 func (p *pane) quoteOverlay(app *state.App) {
@@ -71,7 +117,7 @@ func (p *pane) quoteOverlay(app *state.App) {
 		title := func() string { return i18n.T("terminal.quoteTitle") }
 		kit.Button(app, kit.ButtonProps{Key: "terminal-quote", Label: func() string { return i18n.T("terminal.quoteAction") }, OnClick: p.quoteSelection}).
 			Tooltip(title).
-			Style(s.Position(s.Absolute), s.Top(10), s.Right(10), s.ZIndex(4))
+			Style(s.Position(s.Absolute), s.Top(44), s.Right(10), s.ZIndex(4))
 	}, func() {})
 }
 
