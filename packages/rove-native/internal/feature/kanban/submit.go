@@ -74,7 +74,7 @@ func (m *Model) drawerAction(kind string) {
 		fail := func(err error, key string, kv ...string) {
 			m.app.Post(func() {
 				m.DrawerBusy.Set(false)
-				m.DrawerErr.Set(fill(key, append(kv, "error", kit.ErrorText(err))...))
+				m.DrawerErr.Set(m.writeFailed(fill(key, append(kv, "error", kit.ErrorText(err))...), err))
 			})
 		}
 		req := func(timeout time.Duration, op string, args any, out any) error {
@@ -235,7 +235,7 @@ func (m *Model) startStory(repo string, issue Issue, fields drawerFields) {
 				TaskID string `json:"taskId"`
 			}
 			if err := req(60*time.Second, "task.create", args, &started); err != nil {
-				m.app.Post(func() { kit.Toast(m.ctx, "error", kit.ErrorText(err)) })
+				m.app.Post(func() { kit.Toast(m.ctx, "error", m.writeFailed(kit.ErrorText(err), err)) })
 				m.app.Post(m.loadBoards)
 				return
 			}
@@ -258,7 +258,7 @@ func (m *Model) startStory(repo string, issue Issue, fields drawerFields) {
 				TaskID string `json:"taskId"`
 			}
 			if err := req(60*time.Second, "task.openCheckout", args, &opened); err != nil {
-				m.app.Post(func() { kit.Toast(m.ctx, "error", kit.ErrorText(err)) })
+				m.app.Post(func() { kit.Toast(m.ctx, "error", m.writeFailed(kit.ErrorText(err), err)) })
 				m.app.Post(m.loadBoards)
 				return
 			}
@@ -269,7 +269,7 @@ func (m *Model) startStory(repo string, issue Issue, fields drawerFields) {
 					tab["engine"] = engine
 				}
 				if err := req(30*time.Second, "tab.new", tab, &map[string]any{}); err != nil {
-					m.app.Post(func() { kit.Toast(m.ctx, "error", kit.ErrorText(err)) })
+					m.app.Post(func() { kit.Toast(m.ctx, "error", m.writeFailed(kit.ErrorText(err), err)) })
 					m.app.Post(m.loadBoards)
 					return
 				}
@@ -292,4 +292,12 @@ func (m *Model) startStory(repo string, issue Issue, fields drawerFields) {
 		}
 		m.app.Post(m.loadBoards)
 	}()
+}
+
+func (m *Model) writeFailed(text string, err error) string {
+	if !kit.Uncertain(err) {
+		return text
+	}
+	m.loadBoards()
+	return i18nP("kanban.maybeDone") + " " + text
 }
