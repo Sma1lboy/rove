@@ -125,7 +125,7 @@ describe("commands through a relay pairing", () => {
         const got: Buffer[] = []
         const conn = connect(path, () => conn.write(bytes))
         conn.on("data", (chunk) => {
-          got.push(chunk)
+          got.push(Buffer.from(chunk))
           if (Buffer.concat(got).length >= bytes.length) conn.end()
         })
         conn.on("error", () => {})
