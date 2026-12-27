@@ -20,7 +20,7 @@ func composerCardView(app *state.App, ns *session) ui.Element {
 	card := ui.Column().Style(
 		s.Width(s.Fill), s.Radius(12), s.Gap(8),
 		s.Padding(8, 12, 8, 12),
-		s.BorderWidth(0.5),
+		s.BorderWidth(1),
 		s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
 		s.FocusWithin(s.BorderColor(s.Palette.Accent)),
 		s.Background(func() s.Color {
