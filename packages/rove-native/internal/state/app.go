@@ -181,6 +181,7 @@ type App struct {
 	Mods           *ui.Signal[map[string]bool]
 	HoldPlace      func()
 	HeaderStrip    func() bool
+	ChatTails      *ui.Signal[int]
 
 	mu            sync.Mutex
 	post          func(func())
@@ -230,6 +231,7 @@ func New(cfg bridge.Config, localeOverride string, initialPage ...string) *App {
 		Tabs:      ui.NewSignalFunc(map[string][]Tab{}, nil),
 		Selected:  ui.NewSignal(saved.Selected),
 		Loaded:    ui.NewSignal(false),
+		ChatTails: ui.NewSignal(0),
 		Prefs: ui.NewSignal(Prefs{
 			Locale:              "zh",
 			ThemeMode:           "auto",
