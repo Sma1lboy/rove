@@ -29,6 +29,11 @@ type rerunBrief struct {
 	Effort  string  `json:"effort"`
 	BaseRef string  `json:"baseRef"`
 	CodeOn  *codeOn `json:"codeOn"`
+
+	ExtraRepos []struct {
+		Repo    string `json:"repo"`
+		BaseRef string `json:"baseRef,omitempty"`
+	} `json:"extraRepos"`
 }
 
 // started is what tab.forkTask and task.spawn answer with.
@@ -37,6 +42,11 @@ type started struct {
 	GroupID        string   `json:"groupId"`
 	ForkRefused    string   `json:"forkRefused"`
 	PendingStartID string   `json:"pendingStartId"`
+
+	// What task.openScratch, task.openCheckout, tab.new and tab.send answer.
+	TaskID    string `json:"taskId"`
+	TabID     string `json:"tabId"`
+	Delivered *bool  `json:"delivered"`
 }
 
 // errUnsure: the start was accepted and nothing says how it ended.
@@ -85,14 +95,16 @@ func (p *page) offline() bool { return p.app.Conn.Get().Status != state.Open }
 
 // blocked is why the primary button is off. Reads are tracked.
 func (p *page) blocked(f *form) bool {
-	if f.busy.Get() || f.uncertain.Get() || f.loading.Get() || p.offline() || p.hooks.Pending(p.app, p.handle(f)) > 0 {
+	if f.busy.Get() || f.waiting.Get() || f.uncertain.Get() || f.loading.Get() || p.offline() {
 		return true
 	}
-	empty := strings.TrimSpace(f.prompt.Get()) == "" && len(f.files.Get()) == 0
+	empty := strings.TrimSpace(f.prompt.Get()) == "" && len(f.files.Get()) == 0 && p.hooks.Pending(p.app, p.handle(f)) == 0
 	switch f.kind() {
 	case state.ContinueRunAgain:
 		b := f.brief.Get()
 		return b == nil || strings.TrimSpace(b.Prompt) == ""
+	case state.ContinueRetry:
+		return empty || f.brief.Get() == nil
 	case state.ContinueHandoff:
 		return empty || f.picker.Set().Engine == "" || !f.picker.Ready()
 	}
@@ -102,7 +114,11 @@ func (p *page) blocked(f *form) bool {
 // submit is the only place the page writes. It does nothing while an earlier
 // write has no known outcome.
 func (p *page) submit(f *form) {
-	if f.busy.Peek() || f.uncertain.Peek() || f.loading.Peek() || p.offline() || p.hooks.Pending(p.app, p.handle(f)) > 0 {
+	if f.busy.Peek() || f.waiting.Peek() || f.uncertain.Peek() || f.loading.Peek() || p.offline() {
+		return
+	}
+	if p.hooks.Pending(p.app, p.handle(f)) > 0 {
+		p.sendWhenUploaded(f)
 		return
 	}
 	task, ok := p.task(f.c.TaskID)
@@ -124,12 +140,112 @@ func (p *page) submit(f *form) {
 			set = wantOf(b)
 		}
 		p.runAgain(f, task, set)
+	case state.ContinueRetry:
+		if b := f.brief.Peek(); b != nil {
+			if set.Engine == "" {
+				set = wantOf(b)
+			}
+			p.retry(f, task, set)
+		}
 	case state.ContinueHandoff:
 		if set.Engine == "" || !f.picker.Ready() {
 			f.picker.Open()
 			return
 		}
 		p.handoff(f, set)
+	}
+}
+
+// sendWhenUploaded holds the send until the files are in. Editing, leaving or
+// cancelling calls it off.
+func (p *page) sendWhenUploaded(f *form) {
+	f.waiting.Set(true)
+	f.err.Set("")
+	p.hooks.Uploaded(p.app, p.handle(f), func(ok bool) {
+		if !f.waiting.Peek() {
+			return
+		}
+		f.waiting.Set(false)
+		if !ok {
+			f.err.Set(peek("continuechat.uploadFailed"))
+			return
+		}
+		if p.onScreen(f) {
+			p.submit(f)
+		}
+	})
+}
+
+// retry starts the edited brief where the original ran.
+func (p *page) retry(f *form, task bridge.TaskRow, set feature.EngineSet) {
+	b := f.brief.Peek()
+	prompt := withRefs(strings.TrimSpace(f.prompt.Peek()), f.files.Peek())
+	if prompt == "" {
+		return
+	}
+	pick := map[string]any{}
+	pins(pick, set)
+	with := func(args map[string]any) map[string]any {
+		for k, v := range pick {
+			args[k] = v
+		}
+		return args
+	}
+	repo := b.Repo
+	if repo == "" {
+		repo = task.Repo
+	}
+	open := ""
+	switch {
+	case task.Kind == "dir" && task.NoProject:
+		open = "task.openScratch"
+	case b.CodeOn == nil && task.Machine == nil && task.Kind != "task":
+		open = "task.openCheckout"
+	}
+	if open != "" {
+		args := with(map[string]any{})
+		if open == "task.openCheckout" {
+			args["repo"] = repo
+		}
+		p.create(f, func() (started, error) {
+			var opened started
+			if err := p.write(f, open, args, &opened); err != nil {
+				return opened, err
+			}
+			if opened.TaskID == "" {
+				return opened, errUnsure
+			}
+			var tab started
+			err := p.write(f, "tab.new", with(map[string]any{"taskId": opened.TaskID, "kind": "engine", "prompt": prompt}), &tab)
+			return started{TaskIDs: []string{opened.TaskID}}, err
+		})
+		return
+	}
+	args := with(map[string]any{"repo": repo, "prompt": prompt})
+	// The original's launch command, as long as the engine is the same.
+	if b.Engine != "" && b.Engine == set.Engine {
+		args["commandFrom"] = task.ID
+	}
+	if base := strings.TrimSpace(f.base.Peek()); base != "" {
+		args["baseBranch"] = base
+	}
+	if len(b.ExtraRepos) > 0 {
+		args["extraRepos"] = b.ExtraRepos
+	}
+	place(args, task, b)
+	p.create(f, p.send(f, "task.spawn", args))
+}
+
+// place puts a new start on the machine the original ran on.
+func place(args map[string]any, task bridge.TaskRow, b *rerunBrief) {
+	switch {
+	case b.CodeOn != nil:
+		args["machine"] = b.CodeOn.Machine
+		if b.CodeOn.InPlace {
+			args["noWorktree"] = true
+		}
+	case task.Machine != nil:
+		args["machine"], args["engineThere"], args["sentBefore"] = task.Machine.ID, true, true
 	}
 }
 
@@ -164,7 +280,7 @@ func (p *page) fork(f *form, task bridge.TaskRow, set feature.EngineSet) {
 	if base == task.Branch {
 		args["forkFrom"] = task.ID
 	}
-	p.create(f, "tab.forkTask", args)
+	p.create(f, p.send(f, "tab.forkTask", args))
 }
 
 func (p *page) runAgain(f *form, task bridge.TaskRow, set feature.EngineSet) {
@@ -178,26 +294,30 @@ func (p *page) runAgain(f *form, task bridge.TaskRow, set feature.EngineSet) {
 	if b.BaseRef != "" {
 		args["baseBranch"] = b.BaseRef
 	}
-	switch {
-	case b.CodeOn != nil:
-		args["machine"] = b.CodeOn.Machine
-		if b.CodeOn.InPlace {
-			args["noWorktree"] = true
-		}
-	case task.Machine != nil:
-		args["machine"], args["engineThere"], args["sentBefore"] = task.Machine.ID, true, true
-	}
-	p.create(f, "task.spawn", args)
+	place(args, task, b)
+	p.create(f, p.send(f, "task.spawn", args))
 }
 
-// create sends a write that makes sessions and follows them.
-func (p *page) create(f *form, op string, args map[string]any) {
+func (p *page) send(f *form, op string, args map[string]any) func() (started, error) {
+	return func() (started, error) {
+		var reply started
+		err := p.write(f, op, args, &reply)
+		return reply, err
+	}
+}
+
+func (f *form) begin() {
 	f.busy.Set(true)
 	f.err.Set("")
+	f.failure.Set("")
+	f.canResume = false
+}
+
+// create runs the writes that make sessions and follows them.
+func (p *page) create(f *form, run func() (started, error)) {
+	f.begin()
 	go func() {
-		var reply started
-		// No deadline: a write that times out here may still land.
-		err := p.app.Client.Request(context.Background(), op, args, &reply)
+		reply, err := run()
 		id := firstID(reply.TaskIDs)
 		if err == nil && id == "" && reply.PendingStartID != "" {
 			id, err = p.waitPending(reply.PendingStartID)
@@ -213,6 +333,9 @@ func (p *page) create(f *form, op string, args map[string]any) {
 			f.picker.Keep()
 			p.forget(f)
 			p.app.RefreshTasks()
+			if f.kind() == state.ContinueRetry && err == nil && id != "" {
+				p.offerArchive(f.c.TaskID)
+			}
 			if partial {
 				kit.Toast(p.ctx, "error", errorText(err))
 			} else {
@@ -241,11 +364,16 @@ func (p *page) failed(f *form, err error, msg string) {
 	if f.kind() == state.ContinueHandoff {
 		unsure = peek("continuechat.handoffUnconfirmed")
 	}
+	detail := detailOf(err)
 	switch {
 	case engineStartFailed(err):
-		f.uncertain.Set(true)
-		msg += "\n" + unsure
-	case errors.Is(err, errUnsure) || kit.Uncertain(err):
+		// With the session known, the next send goes into it; else it could open a second one.
+		if !f.canResume {
+			f.uncertain.Set(true)
+			msg += "\n" + unsure
+		}
+		f.failure.Set(string(detail.Failure))
+	case errors.Is(err, errUnsure) || kit.Uncertain(err) || detail.TaskID != "" || kit.ErrorCode(err) == "BAD_RESULT":
 		f.uncertain.Set(true)
 		msg = unsure
 	}
@@ -294,15 +422,10 @@ func (p *page) handoff(f *form, set feature.EngineSet) {
 	if f.replace {
 		args["replaceTab"] = f.c.TabID
 	}
-	f.busy.Set(true)
-	f.err.Set("")
+	f.begin()
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
-		defer cancel()
-		var reply struct {
-			TabID string `json:"tabId"`
-		}
-		err := p.app.Client.Request(ctx, "tab.new", args, &reply)
+		var reply started
+		err := p.write(f, "tab.new", args, &reply)
 		p.app.Post(func() {
 			if err != nil {
 				// A refusal is certain; only say "check the session" when it is not.

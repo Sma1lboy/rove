@@ -48,9 +48,23 @@ func (f startFailure) line() string {
 // when there is nothing to send again.
 func engineFailure(app *state.App, m *Model, taskID, tabID string, f startFailure, busy *ui.Signal[bool], retry func()) {
 	task, _ := m.taskRow(taskID)
-	label := failureFixes[f.Cause]
 	// A fix run here would not reach an engine on another machine.
-	fixes := label != "" && f.Fix != "" && task.Machine == nil
+	failurePanel(app, taskID, tabID, task.Machine == nil, f, busy, retry)
+}
+
+// FailurePanel draws a start failure for a page with its own send button and no
+// tab to hand off from. It reports whether raw was one.
+func FailurePanel(app *state.App, raw string, local bool) bool {
+	f, ok := parseStartFailure(raw)
+	if ok {
+		failurePanel(app, "", "", local, f, nil, nil)
+	}
+	return ok
+}
+
+func failurePanel(app *state.App, taskID, tabID string, local bool, f startFailure, busy *ui.Signal[bool], retry func()) {
+	label := failureFixes[f.Cause]
+	fixes := label != "" && f.Fix != "" && local
 	ui.Column().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Start)).Children(func() {
 		ui.Text(f.line).Selectable().Style(
 			s.FontSize(metaSize(app)), s.LineHeight(1.45), s.Wrap(true),
@@ -93,7 +107,9 @@ func engineFailure(app *state.App, m *Model, taskID, tabID string, f startFailur
 					OnClick:  retry,
 				})
 			}
-			button("chat-failure-handoff", "rewind.continueEngine", kit.PrimaryIf(f.Cause == "usageLimit"), func() { app.OpenHandoff(taskID, tabID) })
+			if taskID != "" {
+				button("chat-failure-handoff", "rewind.continueEngine", kit.PrimaryIf(f.Cause == "usageLimit"), func() { app.OpenHandoff(taskID, tabID) })
+			}
 			if f.Cause != "badCommand" && f.Cause != "stopped" && !fixes {
 				button("chat-failure-settings", "rewind.engineSettings", kit.Neutral, func() { openEngineSettings(app) })
 			}

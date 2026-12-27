@@ -99,6 +99,8 @@ type EnginePicker interface {
 	Cycle()
 	Open()
 	Chip(disabled func() bool)
+	// Focus gives the chip the keyboard.
+	Focus()
 	// Keep remembers the model and effort used, for the next form.
 	Keep()
 }

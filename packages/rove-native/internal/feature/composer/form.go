@@ -50,8 +50,34 @@ func PendingFiles(app *state.App, h feature.ComposerHandle) int {
 	return len(stateOf(app).pendingOf(sessionKey(h.TaskID(), h.TabID())))
 }
 
+// WhenUploaded calls done once nothing is uploading for the handle: true with
+// every file attached, false when one of them cannot be. UI thread.
+func WhenUploaded(app *state.App, h feature.ComposerHandle, done func(ok bool)) {
+	sc := stateOf(app)
+	session := sessionKey(h.TaskID(), h.TabID())
+	pending := sc.pendingOf(session)
+	switch {
+	case slices.ContainsFunc(pending, func(p pendingAttachment) bool { return p.Failed != "" }):
+		done(false)
+	case len(pending) == 0:
+		done(true)
+	default:
+		sc.waiting[session] = done
+	}
+}
+
+func (sc *composerState) settleWaiting(session string, ok bool) {
+	done := sc.waiting[session]
+	if done == nil || ok && len(sc.pending[session]) > 0 {
+		return
+	}
+	delete(sc.waiting, session)
+	done(ok)
+}
+
 func DropPending(app *state.App, h feature.ComposerHandle) {
 	sc := stateOf(app)
+	delete(sc.waiting, sessionKey(h.TaskID(), h.TabID()))
 	for _, p := range sc.pendingOf(sessionKey(h.TaskID(), h.TabID())) {
 		if u := sc.uploads[p.Key]; u != nil {
 			sc.dropUpload(u)
@@ -76,6 +102,7 @@ type formPicker struct {
 	keep      func(feature.EngineSet)
 	seq       int
 
+	chip   ui.Element
 	open   *ui.Signal[bool]
 	choice *ui.Signal[engineChoiceState]
 	search *ui.Signal[string]
@@ -330,6 +357,8 @@ func (p *formPicker) rows(view string) []pickRow {
 	return choiceRows(spec)
 }
 
+func (p *formPicker) Focus() { p.chip.Focus() }
+
 func (p *formPicker) Chip(disabled func() bool) {
 	app := p.app
 	sz := kit.Type(app)
@@ -357,6 +386,7 @@ func (p *formPicker) Chip(disabled func() bool) {
 			}
 			p.Open()
 		})
+	btn.Ref(&p.chip)
 	btn.OnKey(func(ev ui.KeyEvent) bool {
 		if !p.open.Peek() {
 			return false

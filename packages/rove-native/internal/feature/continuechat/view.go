@@ -8,7 +8,6 @@ import (
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
-	"rove-native/internal/bridge"
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
 	"rove-native/internal/kit"
@@ -88,6 +87,8 @@ func titleKey(k state.ContinueKind) string {
 		return "continuechat.runAgainTitle"
 	case state.ContinueHandoff:
 		return "continuechat.handoffTitle"
+	case state.ContinueRetry:
+		return "continuechat.retryTitle"
 	}
 	return "continuechat.forkTitle"
 }
@@ -113,6 +114,8 @@ func (p *page) header(f *form) {
 		lead = "player-play"
 	case state.ContinueHandoff:
 		lead, badge = "arrows-exchange", "continuechat.sameFolder"
+	case state.ContinueRetry:
+		lead, badge = "edit-box", "continuechat.editedBrief"
 	}
 	source := func() string {
 		if f.kind() == state.ContinueHandoff && f.source != "" {
@@ -124,7 +127,7 @@ func (p *page) header(f *form) {
 	}
 	target := func() string {
 		switch f.kind() {
-		case state.ContinueHandoff:
+		case state.ContinueHandoff, state.ContinueRetry:
 			if name := f.picker.Name(); name != "" {
 				return name
 			}
@@ -160,6 +163,9 @@ func (p *page) header(f *form) {
 				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
 			)
 		})
+		if f.kind() == state.ContinueRetry {
+			return
+		}
 		ui.Text(func() string {
 			switch f.kind() {
 			case state.ContinueRunAgain:
@@ -179,8 +185,13 @@ func (p *page) body(f *form) {
 	p.header(f)
 	p.problems(f)
 	p.card(f)
-	if f.kind() == state.ContinueFork {
+	switch f.kind() {
+	case state.ContinueFork:
 		p.forkControls(f)
+	case state.ContinueRetry:
+		ui.Show(func() bool { return p.startsWorktree(f) }, func() {
+			ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center)).Children(func() { p.baseField(f) })
+		}, func() {})
 	}
 }
 
@@ -209,7 +220,24 @@ func (p *page) problems(f *form) {
 			}, func() {})
 		})
 	}, func() {})
-	p.errorLine("continue-error", f.err.Get)
+	ui.DynamicOn(f.failure.Get, func(raw string) {
+		task, _ := p.task(f.c.TaskID)
+		if raw != "" {
+			p.hooks.Failure(app, raw, task.Machine == nil)
+		}
+	})
+	p.errorLine("continue-error", func() string {
+		// The panel says it better, unless the lock has something to add.
+		if f.failure.Get() != "" && !f.uncertain.Get() {
+			return ""
+		}
+		return f.err.Get()
+	})
+	ui.Show(func() bool {
+		return f.kind() == state.ContinueRetry && f.brief.Get() == nil && !f.loading.Get()
+	}, func() {
+		kit.Link(app, "continue-retry", func() string { return i18n.T("continuechat.retry") }, func() { p.load(f) })
+	}, func() {})
 	p.errorLine("continue-engines-error", f.picker.Problem)
 	ui.Show(p.offline, func() {
 		ui.Text(func() string { return i18n.T("continuechat.offline") }).Key("continue-offline").Style(
@@ -245,13 +273,17 @@ func (p *page) card(f *form) {
 
 func (p *page) prompt(f *form) {
 	app, sz := p.app, kit.Type(p.app)
-	handoff := f.kind() == state.ContinueHandoff
+	// As rove-web: a handoff and a retry send on Enter, a fork on Cmd+Enter.
+	enterSends := f.kind() != state.ContinueFork
 	ta := ui.TextAreaBase(f.prompt)
+	f.message = *ta
 	ta.Lines(3, 14).
 		OnTextKey(func(k ui.TextKey) bool {
 			switch {
 			case ta.Composing():
 				return false
+			case k.Key == ui.KeyTab && f.kind() == state.ContinueFork:
+				return p.tabFrom(f, stopMessage, k.Mods)
 			case k.Key == ui.KeyE && k.Mods == ui.Cmd:
 				p.cycle()
 				return true
@@ -259,14 +291,16 @@ func (p *page) prompt(f *form) {
 				return p.hooks.Paste(app, p.handle(f))
 			case k.Key != ui.KeyEnter:
 				return false
-			// As rove-web: a handoff sends on Enter, a fork on Cmd+Enter.
-			case k.Mods == ui.Cmd || handoff && k.Mods == 0 && strings.Count(f.prompt.Peek(), "```")%2 == 0:
+			case k.Mods == ui.Cmd || enterSends && k.Mods == 0 && strings.Count(f.prompt.Peek(), "```")%2 == 0:
 				p.submit(f)
 				return true
 			}
 			return false
 		}).
 		Placeholder(func() string {
+			if f.loading.Get() && f.kind() == state.ContinueRetry {
+				return i18n.T("continuechat.runAgainLoading")
+			}
 			if f.loading.Get() {
 				return i18n.T("continuechat.handoffLoading")
 			}
@@ -274,6 +308,7 @@ func (p *page) prompt(f *form) {
 		}).
 		Disabled(f.loading.Get).
 		OnChange(func() {
+			f.waiting.Set(false)
 			if !f.uncertain.Peek() {
 				f.err.Set("")
 			}
@@ -286,7 +321,7 @@ func (p *page) prompt(f *form) {
 		).
 		Key("continue-prompt").
 		Label(func() string { return i18n.T("continuechat.placeholder") })
-	if !handoff {
+	if f.kind() != state.ContinueHandoff {
 		ta.Focus()
 	}
 }
@@ -333,7 +368,7 @@ func (p *page) actions(f *form) {
 		cancel := func() string { return i18n.T("continuechat.cancel") }
 		kit.Button(app, kit.ButtonProps{Key: "continue-cancel", Label: cancel, Height: 32, OnClick: p.cancel}).Tooltip(cancel)
 		if f.kind() != state.ContinueFork {
-			ui.Show(func() bool { return f.kind() == state.ContinueHandoff || f.brief.Get() != nil }, func() {
+			ui.Show(func() bool { return f.kind() != state.ContinueRunAgain || f.brief.Get() != nil }, func() {
 				f.picker.Chip(f.busy.Get)
 			}, func() {})
 		}
@@ -341,7 +376,12 @@ func (p *page) actions(f *form) {
 			if f.busy.Get() {
 				return i18n.T("continuechat.sending")
 			}
+			if f.waiting.Get() {
+				return i18n.T("continuechat.uploading")
+			}
 			switch f.kind() {
+			case state.ContinueRetry:
+				return i18n.T("continuechat.retrySend")
 			case state.ContinueRunAgain:
 				return i18n.T("continuechat.runAgainSend")
 			case state.ContinueHandoff:
@@ -357,38 +397,124 @@ func (p *page) actions(f *form) {
 	})
 }
 
+// startsWorktree says a retry cuts a branch, so where from can be chosen.
+func (p *page) startsWorktree(f *form) bool {
+	b := f.brief.Get()
+	t, _ := p.task(f.c.TaskID)
+	if b == nil || t.Kind == "dir" && t.NoProject {
+		return false
+	}
+	if b.CodeOn != nil {
+		return !b.CodeOn.InPlace
+	}
+	return t.Machine != nil || t.Kind == "task"
+}
+
+// The stops Tab goes round on a fork, as rove-web's FORK_STOPS.
+const (
+	stopMessage = iota
+	stopAttempts
+	stopEngine
+	stopBase
+	stopCount
+)
+
+func (p *page) tabFrom(f *form, from int, mods ui.Modifiers) bool {
+	if mods != 0 && mods != ui.Shift {
+		return false
+	}
+	step := 1
+	if mods == ui.Shift {
+		step = stopCount - 1
+	}
+	at := (from + step) % stopCount
+	if task, _ := p.task(f.c.TaskID); at == stopAttempts && task.WorkspaceOn != "" {
+		at = (at + step) % stopCount
+	}
+	switch at {
+	case stopMessage:
+		f.message.Focus()
+	case stopAttempts:
+		f.attemptEl.Focus()
+	case stopEngine:
+		f.picker.Focus()
+	case stopBase:
+		f.baseInput.Focus()
+	}
+	return true
+}
+
+func (p *page) baseField(f *form) {
+	app, sz := p.app, kit.Type(p.app)
+	task, _ := p.task(f.c.TaskID)
+	ui.Row().Style(s.Grow(1), s.MinWidth(220), s.Gap(8), s.Align(s.Center)).Children(func() {
+		ui.Text(func() string { return i18n.T("continuechat.forkBase") }).Style(
+			s.FontSize(sz.Meta), s.SingleLine(true), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+		)
+		in := ui.TextInput(f.base)
+		f.baseInput = *in
+		in.OnTextKey(func(k ui.TextKey) bool {
+			return k.Key == ui.KeyTab && f.kind() == state.ContinueFork && p.tabFrom(f, stopBase, k.Mods)
+		})
+		in.Key("continue-base").
+			Placeholder(func() string { return branchOf(task) }).
+			Label(func() string { return i18n.T("continuechat.forkBase") }).
+			Style(
+				s.Grow(1), s.MinWidth(0), s.Height(32), s.Padding(0, 10), s.Radius(8), s.FontSize(sz.Body),
+				s.Background(func() s.Color { return app.Palette.Get().Paper }),
+				s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
+				s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
+			)
+	})
+}
+
 func (p *page) forkControls(f *form) {
 	app, sz := p.app, kit.Type(p.app)
-	var task bridge.TaskRow
-	task, _ = p.task(f.c.TaskID)
-	muted := func() s.Color { return app.Palette.Get().Muted }
+	task, _ := p.task(f.c.TaskID)
 	ui.Row().Style(s.Width(s.Fill), s.Gap(12), s.Align(s.Center), s.Wrap(true)).Children(func() {
-		f.picker.Chip(f.busy.Get)
-		ui.Row().Style(s.Grow(1), s.MinWidth(220), s.Gap(8), s.Align(s.Center)).Children(func() {
-			ui.Text(func() string { return i18n.T("continuechat.forkBase") }).Style(s.FontSize(sz.Meta), s.SingleLine(true), s.TextColor(muted))
-			ui.TextInput(f.base).Key("continue-base").
-				Placeholder(func() string { return branchOf(task) }).
-				Label(func() string { return i18n.T("continuechat.forkBase") }).
-				Style(
-					s.Grow(1), s.MinWidth(0), s.Height(32), s.Padding(0, 10), s.Radius(8), s.FontSize(sz.Body),
-					s.Background(func() s.Color { return app.Palette.Get().Paper }),
-					s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
-					s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
-				)
-		})
+		ui.Row().OnKey(func(ev ui.KeyEvent) bool {
+			return ev.Key == ui.KeyTab && p.tabFrom(f, stopEngine, ev.Mods)
+		}).Children(func() { f.picker.Chip(f.busy.Get) })
+		p.baseField(f)
 		if task.WorkspaceOn != "" {
 			return
 		}
 		ui.Row().Style(s.Gap(4), s.Align(s.Center)).Children(func() {
-			ui.Text(func() string { return i18n.T("continuechat.forkAttempts") }).Style(s.FontSize(sz.Meta), s.TextColor(muted))
-			for n := 1; n <= 5; n++ {
-				name := func() string { return fmt.Sprintf("%s %d", i18n.T("continuechat.forkAttempts"), n) }
-				kit.Button(app, kit.ButtonProps{
-					Key: fmt.Sprintf("continue-attempt:%d", n), Label: kit.Fixed(fmt.Sprint(n)), Height: 28,
-					Chosen:  func() bool { return f.attempts.Get() == n },
-					OnClick: func() { f.attempts.Set(n) },
-				}).Label(name).Style(s.Width(28), s.Padding(0))
-			}
+			ui.Text(func() string { return i18n.T("continuechat.forkAttempts") }).Style(
+				s.FontSize(sz.Meta), s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
+			)
+			// One Tab stop; the arrows move the choice.
+			group := ui.Row().Role(ui.RoleRadioGroup).FocusGroup(ui.Horizontal).
+				Label(func() string { return i18n.T("continuechat.forkAttempts") }).Style(s.Gap(4))
+			group.OnKey(func(ev ui.KeyEvent) bool {
+				switch {
+				case ev.Key == ui.KeyTab:
+					return p.tabFrom(f, stopAttempts, ev.Mods)
+				case ev.Key == ui.KeyEnter && ev.Mods == 0:
+					p.submit(f)
+					return true
+				}
+				return false
+			})
+			group.Children(func() {
+				for n := 1; n <= 5; n++ {
+					name := func() string { return fmt.Sprintf("%s %d", i18n.T("continuechat.forkAttempts"), n) }
+					chip := kit.Button(app, kit.ButtonProps{
+						Key: fmt.Sprintf("continue-attempt:%d", n), Label: kit.Fixed(fmt.Sprint(n)), Height: 28,
+						Chosen:  func() bool { return f.attempts.Get() == n },
+						OnClick: func() { f.attempts.Set(n) },
+					}).Label(name).Style(s.Width(28), s.Padding(0)).
+						Role(ui.RoleRadio).Checked(func() bool { return f.attempts.Get() == n }).
+						OnFocus(func(on bool) {
+							if on {
+								f.attempts.Set(n)
+							}
+						})
+					if f.attempts.Peek() == n {
+						chip.Ref(&f.attemptEl)
+					}
+				}
+			})
 		})
 	})
 }
