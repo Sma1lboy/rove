@@ -53,8 +53,12 @@ func workspace(app *state.App, reg *feature.Registry, panelWidth *ui.Signal[floa
 			expanded.Set(false)
 		}
 	})
+	wide := func() bool {
+		p, ok := reg.Panel(app.RightPanel.Get())
+		return ok && p.Wide != nil && chatPageActive(app, reg) && p.Wide(app)
+	}
 	var restore float32
-	ui.Watch(expanded.Get, func(on, was bool) {
+	ui.Watch(func() bool { return expanded.Get() || wide() }, func(on, was bool) {
 		if on {
 			restore = panelWidth.Peek()
 		} else if was && restore > 0 {
@@ -79,11 +83,14 @@ func workspace(app *state.App, reg *feature.Registry, panelWidth *ui.Signal[floa
 				Reset(panelDefaultWidth)
 			split.Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill))
 			ui.Effect(func() {
-				full := expanded.Get()
+				full, half := expanded.Get(), wide()
 				split.LimitsFunc(func(room float32) ui.SplitLimits {
 					if full {
 						// A Split pane keeps 40 DIPs, so the hidden main pane stays as a blank margin.
 						return ui.SplitLimits{SecondMin: room - splitMinPane}
+					}
+					if half {
+						return ui.SplitLimits{SecondMin: max(panelMinWidth, room/2), SecondMax: max(panelMaxWidth, room/2)}
 					}
 					return ui.SplitLimits{SecondMin: panelMinWidth, SecondMax: panelMaxWidth}
 				})

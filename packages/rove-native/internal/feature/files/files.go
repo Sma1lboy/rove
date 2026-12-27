@@ -32,6 +32,7 @@ func Register(r *feature.Registry) {
 		Title: func() string { return i18n.T("files.panelTitle") },
 		Icon:  "folder",
 		View:  viewFiles,
+		Wide:  filesWide,
 	})
 	r.AddPanel(feature.Panel{
 		ID:    "changes",
@@ -100,6 +101,13 @@ func togglePanel(id string) func(*state.App) {
 	}
 }
 
+func filesWide(app *state.App) bool {
+	titleTick.Get()
+	id := app.Selected.Get()
+	s := modelFor(app).sessions[id]
+	return s != nil && s.opened != ""
+}
+
 func viewFiles(app *state.App, r *feature.Registry) {
 	lastApp = app
 	m := modelFor(app)
@@ -165,7 +173,7 @@ func filesBody(app *state.App, m *Model, sess *session) {
 		}, func() {
 			ui.Row().Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill), s.Align(s.Stretch)).Children(func() {
 				ui.Column().Style(
-					s.Width(s.Percent(44)), s.MinWidth(140), s.MinHeight(0),
+					s.Width(s.Percent(34)), s.MinWidth(140), s.MinHeight(0),
 					s.Padding(0, 5, 0, 0),
 					s.BorderWidth(0, 1, 0, 0),
 					s.BorderColor(func() s.Color { return app.Palette.Get().LineFaint }),

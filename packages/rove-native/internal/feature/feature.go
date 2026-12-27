@@ -33,6 +33,9 @@ type Panel struct {
 	Title func() string
 	Icon  string
 	View  View
+	// Wide, when it reads true, gives the panel half the room beside the
+	// sidebar: it is showing a second column. It is a tracked read.
+	Wide func(app *state.App) bool
 	// Meter, when set, turns the panel's header button into a percent ring
 	// while it has a reading. It is called as the button is made (to watch
 	// what the reading depends on) and returns a tracked read.
