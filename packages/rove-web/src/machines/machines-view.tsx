@@ -2,7 +2,7 @@ import type { en as tasksEn } from "@sma1lboy/rove-core/i18n/messages/tasks.ts"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { useEffect } from "react"
-import { t, useLocale } from "../i18n/index.ts"
+import { locale, t, useLocale } from "../i18n/index.ts"
 import { everyVisible } from "../lib/every-visible.ts"
 import { lastReply, requestRemembered, useLastReply } from "../lib/remembered.ts"
 import { hideTip, showTip } from "../lib/tooltip.ts"
@@ -13,6 +13,7 @@ import { tc } from "../shell/tui-copy.ts"
 import { useStore } from "../store.ts"
 import { CLOUD_MARK } from "../ui/rail/rail.ts"
 import { REMOTE_NOTICE } from "../ui/shell/shell.ts"
+import { useStartSandbox } from "./machine-work.ts"
 
 export interface MachineRow {
   readonly alias: string
@@ -26,6 +27,7 @@ export interface MachineRow {
   readonly sandboxProvider?: string
   readonly relay?: boolean
   readonly closeFailed?: string
+  readonly keptUntil?: string
 }
 
 const POLL_MS = 10_000
@@ -41,14 +43,14 @@ export const daytonaReady = (model: AppModel): boolean => sandboxReady(model, "d
 export function machineLabel(row: MachineRow, words: (typeof tasksEn)["machine"]): string {
   const name = row.hostLabel || row.alias
   if (row.state === "online") return row.version ? `${name} · v${row.version}` : name
-  const word = words[row.state]
+  const word = row.keptUntil ? t("machines.stopped") : words[row.state]
   if (row.state === "mismatch") return row.version ? `${name} · ⚠ v${row.version} (${word})` : `${name} · ⚠ ${word}`
   return `${name} · ${word}`
 }
 
 export function machineStatus(row: MachineRow, words: (typeof tasksEn)["machine"]): string {
   if (row.state === "online") return row.version ? `v${row.version}` : ""
-  return capital(words[row.state])
+  return row.keptUntil ? capital(t("machines.stopped")) : capital(words[row.state])
 }
 
 export function remoteLabel(
@@ -99,17 +101,40 @@ export function CloudMark({ label, onOpen }: { label: string; onOpen?: () => voi
   )
 }
 
-export function RemoteNotice({ host, onMachines }: { host: string; onMachines: () => void }) {
+export function stoppedNote(row: MachineRow | undefined): string | null {
+  if (!row?.keptUntil) return null
+  const time = new Date(row.keptUntil).toLocaleString(locale.get(), {
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  })
+  return t("machines.sandboxStopped", { time })
+}
+
+export function RemoteNotice(props: { model: AppModel; host: string; alias: string; onMachines: () => void }) {
+  const { model, host, alias, onMachines } = props
   useLocale()
+  const rows = useMachines(model)
+  const stopped = stoppedNote(rows.find((row) => row.alias === alias))
+  const sandbox = useStartSandbox(model, alias)
   return (
     <div className={REMOTE_NOTICE}>
       <p className="text-muted-foreground">{tc("tasks", "machine.filesElsewhere", { host })}</p>
-      <p className="text-muted-foreground">{tc("tasks", "machine.filesHint", { host })}</p>
-      <div>
+      <p className="text-muted-foreground">
+        {(sandbox.busy && sandbox.note) || (stopped ?? tc("tasks", "machine.filesHint", { host }))}
+      </p>
+      <div className="flex gap-2">
+        {stopped && (
+          <Button hit="tight" tone="primary" busy={sandbox.busy} onClick={sandbox.start}>
+            {t("machines.startSandbox")}
+          </Button>
+        )}
         <Button hit="tight" onClick={onMachines}>
           {t("machines.open")}
         </Button>
       </div>
+      {!sandbox.busy && sandbox.note && <p className="text-muted-foreground">{sandbox.note}</p>}
     </div>
   )
 }

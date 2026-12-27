@@ -65,3 +65,22 @@ test("a new sandbox is offered only when the computer can open one", () => {
   remember(model, "machines.list", undefined, { machines: [online], sandboxes: ["daytona"] })
   expect(buttons(html([online])).at(-1)).toContain("New Daytona sandbox")
 })
+
+test("a stopped sandbox says until when its files are kept and offers to start it, never that it hangs", () => {
+  const page = html([
+    {
+      alias: "daytona-1",
+      hostLabel: "daytona-1",
+      state: "offline",
+      version: null,
+      reason: "sandbox-stopped",
+      sandbox: true,
+      sandboxProvider: "daytona",
+      keptUntil: "2026-12-28T12:00:00.000Z",
+    },
+  ])
+  expect(page).toMatch(/files are kept until Dec 28/)
+  expect(page).not.toContain("does not answer")
+  expect(buttons(page)[0]).toContain("Stopped")
+  expect(buttons(page)[1]).toContain("Start sandbox")
+})

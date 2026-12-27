@@ -44,13 +44,14 @@ case "$*" in *"daemon status"*) echo '${STATUS}';; esac
     auth: { kind: "key" },
     loginPath: "/usr/bin",
     sockets: { daemon: "/d.sock", pty: "/p.sock" },
-    sandbox: { provider: "daytona", id: "sb-1", owner: "here", ownerRemote: "there" },
+    sandbox: { provider: "daytona", id: "sb-1" },
   })
   vi.spyOn(RoveDaemonClient.prototype, "connect").mockResolvedValue(undefined as never)
   vi.spyOn(RoveDaemonClient.prototype, "request").mockResolvedValue({
     apiVersion: ROVE_API_VERSION,
     ok: true,
     result: { delivered: true },
+    tasks: [{ id: "there" }],
   } as never)
 })
 afterEach(() => void vi.restoreAllMocks())
@@ -64,10 +65,17 @@ test.each(["list", "get-task", "search", "tabs", "read-output", "pty-list"])(
   },
 )
 
-test("a message to a session inside a stopped sandbox finds it, starts it once and is delivered", async () => {
-  const machine = await routeTarget({ taskId: "there", isLocalTask: async () => false })
-  expect(machine?.alias).toBe("daytona-1")
+test("only a message by session id looks inside a stopped sandbox, and an unknown session stays an error", async () => {
+  const find = (taskId: string, verb: string) => routeTarget({ taskId, verb, isLocalTask: async () => false })
+  await expect(find("there", "get-task")).rejects.toMatchObject({ code: "MACHINE_UNREACHABLE" })
   expect(existsSync(box.stopped)).toBe(true)
+  expect((await find("there", "send"))?.alias).toBe("daytona-1")
+  expect(existsSync(box.stopped)).toBe(false)
+  writeFileSync(box.stopped, "")
+  await expect(find("nowhere", "send")).rejects.toMatchObject({ code: "MACHINE_UNREACHABLE" })
+})
+
+test("a message to a session inside a stopped sandbox starts it once and is delivered", async () => {
   const answer = await forwardVerb(requireMachine("daytona-1"), "send", { "task-id": "there", prompt: "go on" })
   expect(answer).toMatchObject({ ok: true, result: { delivered: true } })
   const wakes = readFileSync(ran, "utf8")

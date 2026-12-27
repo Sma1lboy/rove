@@ -283,16 +283,23 @@ export function sandboxesRoveStops(): string[] {
   )
 }
 
-async function setIdle(alias: string, act: "renew" | "stop"): Promise<void> {
+type Idle = NonNullable<SandboxDriver["idle"]>
+
+async function onIdle<T>(alias: string, act: (idle: Idle, apiKey: string, id: string) => Promise<T>) {
   const sandbox = getMachine(alias)?.sandbox
-  if (!sandbox || !isSandboxProvider(sandbox.provider)) return
+  if (!sandbox || !isSandboxProvider(sandbox.provider)) return undefined
+  const { idle } = DRIVERS[sandbox.provider]
   const apiKey = sandboxApiKey(sandbox.provider)
-  if (apiKey) await DRIVERS[sandbox.provider].idle?.[act](apiKey, sandbox.id)
+  return idle && apiKey ? act(idle, apiKey, sandbox.id) : undefined
 }
 
-export const keepSandboxAwake = (alias: string): Promise<void> => setIdle(alias, "renew")
+export const keepSandboxAwake = (alias: string): Promise<void> =>
+  onIdle(alias, (idle, apiKey, id) => idle.renew(apiKey, id))
 
-export const stopSandbox = (alias: string): Promise<void> => setIdle(alias, "stop")
+export const stopSandbox = (alias: string): Promise<void> => onIdle(alias, (idle, apiKey, id) => idle.stop(apiKey, id))
+
+export const sandboxKeptUntil = async (alias: string): Promise<string | null> =>
+  (await onIdle(alias, (idle, apiKey, id) => idle.keptUntil(apiKey, id))) ?? null
 
 async function runningSandboxIds(provider: SandboxProvider): Promise<Set<string>> {
   const apiKey = sandboxApiKey(provider)

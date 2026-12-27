@@ -37,7 +37,7 @@ import { RepoList } from "./machine-repos.tsx"
 import { useMachineWork, useSandbox } from "./machine-work.ts"
 import { groupByState, reasonKey, tasksOfMachine } from "./machines-overview.ts"
 import { MachinesPhone } from "./machines-phone.tsx"
-import { type MachineRow, machineLabel, sandboxReady, useMachines } from "./machines-view.tsx"
+import { type MachineRow, machineLabel, sandboxReady, stoppedNote, useMachines } from "./machines-view.tsx"
 
 export function openMachines(model: AppModel, onStart?: (alias: string) => void): void {
   dialog.set(<MachinesDialog model={model} onStart={onStart} />)
@@ -84,6 +84,7 @@ function Machine(props: {
   const [shown, setShown] = useState<"tasks" | "repos" | null>(null)
   const online = row.state === "online"
   const key = reasonKey(row.reason)
+  const stopped = stoppedNote(row)
   const counts = groupByState(tasks).map((group) => `${group.tasks.length} ${t(`rail.state.${group.state}`)}`)
   const toggle = (view: "tasks" | "repos") => setShown(shown === view ? null : view)
   const more: MenuItem[] = [
@@ -130,7 +131,7 @@ function Machine(props: {
           )}
           {work.checkable && (
             <Button variant="link" className="flex-none" onClick={work.check}>
-              {t("machines.checkAgain")}
+              {t(work.checkLabel)}
             </Button>
           )}
           {online && (
@@ -147,6 +148,7 @@ function Machine(props: {
         </div>
         <div className={MC_UNDER}>
           {key && <p className={MC_NOTE}>{t(key)}</p>}
+          {stopped && !work.starting.busy && <p className={MC_NOTE}>{stopped}</p>}
           {row.state === "mismatch" && row.version && !row.behind && (
             <p className={MC_NOTE}>{t("machines.hubOlder", { machine: name })}</p>
           )}
@@ -157,6 +159,7 @@ function Machine(props: {
               })}
             </p>
           )}
+          {row.state !== "online" && work.starting.note && <p className={MC_NOTE}>{work.starting.note}</p>}
           {(update.busy || update.note) && (
             <p className={MC_NOTE}>{update.busy ? t("machines.updating", { machine: name }) : update.note}</p>
           )}

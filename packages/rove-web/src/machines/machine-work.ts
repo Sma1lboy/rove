@@ -16,6 +16,18 @@ type UpdateReply =
   | { ok: true; result: { from: string | null; to: string | null; changed: boolean } }
   | { ok: false; message: string }
 
+export function useStartSandbox(model: AppModel, alias: string) {
+  const [state, setState] = useState<{ busy: boolean; note?: string }>({ busy: false })
+  const start = () => {
+    setState({ busy: true, note: t("machines.startingSandbox") })
+    model.client.request("machines.sandboxStart", { machine: alias }).then(
+      () => void reload(model).then(() => setState({ busy: false })),
+      (err: unknown) => setState({ busy: false, note: t("machines.startSandboxFailed", { message: errText(err) }) }),
+    )
+  }
+  return { ...state, start }
+}
+
 export function useMachineWork(model: AppModel, row: MachineRow) {
   const name = row.hostLabel || row.alias
   const connect = useConnect(model)
@@ -47,14 +59,18 @@ export function useMachineWork(model: AppModel, row: MachineRow) {
       (err: unknown) => setUpdate({ busy: false, note: t("machines.updateFailed", { message: errText(err) }) }),
     )
   }
+  const starting = useStartSandbox(model, row.alias)
+  const stopped = row.keptUntil !== undefined
   const connected = connect.state?.step?.step === "added"
   const down = row.address !== undefined && (row.state === "offline" || row.state === "unsupported")
   return {
     name,
     connect,
     connected,
-    checkable: down && (!connect.state || connected),
-    check: () => connect.start(row.address ?? name, { machine: row.alias }),
+    checkable: stopped ? !starting.busy : down && (!connect.state || connected),
+    checkLabel: stopped ? "machines.startSandbox" : "machines.checkAgain",
+    check: stopped ? starting.start : () => connect.start(row.address ?? name, { machine: row.alias }),
+    starting,
     update,
     runUpdate,
     closing,

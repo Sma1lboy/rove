@@ -239,6 +239,12 @@ export const daytonaDriver: SandboxDriver = {
       }
       await request(apiKey, `/sandbox/${encodeURIComponent(id)}/stop`, { method: "POST" })
     },
+    async keptUntil(apiKey: string, id: string): Promise<string | null> {
+      const box = await getSandbox(apiKey, id)
+      if (box.state !== "stopped") return null
+      const until = Date.parse(box.updatedAt ?? "") + (box.autoDeleteInterval ?? 0) * 60_000
+      return Number.isNaN(until) ? null : new Date(until).toISOString()
+    },
   },
   running: listRunning,
   async kill(apiKey: string, id: string): Promise<void> {

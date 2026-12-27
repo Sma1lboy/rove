@@ -8,6 +8,7 @@ import {
   forgetSandboxKey,
   parseSandboxExecArgs,
   sandboxApiKey,
+  sandboxKeptUntil,
   sandboxStatus,
   saveSandboxKey,
   setSandboxGithub,
@@ -49,7 +50,13 @@ beforeEach(() => {
     }
     if (method === "GET" && url.startsWith("https://app.daytona.io/api/sandbox?")) return json({ items: api.boxes })
     if (method === "GET" && url.includes("/sandbox/sb-"))
-      return json({ id: "sb-1", state: api.state, cpu: 2, autoDeleteInterval: api.keepsMinutes })
+      return json({
+        id: "sb-1",
+        state: api.state,
+        cpu: 2,
+        autoDeleteInterval: api.keepsMinutes,
+        updatedAt: "2026-12-27T09:00:00.000Z",
+      })
     if (method === "DELETE") {
       if (api.mode === "killFails") return json({ message: "internal error" }, 500)
       return json({ id: "sb-1" })
@@ -167,6 +174,14 @@ describe("a Daytona sandbox as a machine", () => {
     const flags = (argv: string[]) => parseSandboxExecArgs([...argv.slice(1), "ls"])
     expect(flags(machineSshArgs("daytona-good", box, { wake: false }))).toMatchObject({ id: "sb-1", wake: false })
     expect(flags(machineSshArgs("daytona-good", box))).toEqual({ tty: false, id: "sb-1", command: "ls" })
+  })
+
+  test("a stopped sandbox tells until when its files are kept; a running one does not", async () => {
+    await saveSandboxKey("daytona", "good-key")
+    addMachine("daytona-good", { host: "sb-1", auth: { kind: "key" }, sandbox: { provider: "daytona", id: "sb-1" } })
+    expect(await sandboxKeptUntil("daytona-good")).toBeNull()
+    api.state = "stopped"
+    expect(await sandboxKeptUntil("daytona-good")).toBe("2026-12-28T09:00:00.000Z")
   })
 
   test("Rove never stops a sandbox whose files would go with it", async () => {

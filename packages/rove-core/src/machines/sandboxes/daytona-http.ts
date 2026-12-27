@@ -11,6 +11,7 @@ export interface DaytonaSandbox {
   readonly memory?: number
   readonly disk?: number
   readonly autoDeleteInterval?: number
+  readonly updatedAt?: string
   readonly errorReason?: string | null
   readonly toolboxProxyUrl?: string | null
 }

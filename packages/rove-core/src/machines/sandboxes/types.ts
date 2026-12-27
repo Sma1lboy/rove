@@ -42,6 +42,7 @@ export interface SandboxDriver {
   readonly idle?: {
     renew(apiKey: string, id: string): Promise<void>
     stop(apiKey: string, id: string): Promise<void>
+    keptUntil(apiKey: string, id: string): Promise<string | null>
   }
   running(apiKey: string): Promise<Set<string>>
   kill(apiKey: string, id: string): Promise<void>

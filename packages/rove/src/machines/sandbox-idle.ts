@@ -44,10 +44,15 @@ export function startSandboxIdleWatch(
   const due = (alias: string, now: number): boolean => now - (triedAt.get(alias) ?? 0) >= RENEW_MS
 
   const attempt = (alias: string, now: number, what: "renew" | "stop"): void => {
-    void deps[what](alias).catch((err: unknown) => {
-      if (what === "renew") triedAt.set(alias, now - RENEW_MS + CHECK_MS)
-      logDaemonInfo("machines", `${alias}: could not ${what} the sandbox: ${String(err)}`)
-    })
+    const log = (line: string) => logDaemonInfo("machines", `${alias}: ${line}`)
+    const done = what === "renew" ? "a session is working in this sandbox: renewed" : "unused for an hour: stopped"
+    void deps[what](alias).then(
+      () => log(done),
+      (err: unknown) => {
+        if (what === "renew") triedAt.set(alias, now - RENEW_MS + CHECK_MS)
+        log(`could not ${what} the sandbox: ${String(err)}`)
+      },
+    )
   }
 
   const renewBusy = (): Set<string> => {

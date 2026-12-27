@@ -50,7 +50,7 @@ In the web composer, pick **New E2B sandbox** or **New Daytona sandbox** from th
 
 **Daytona:** Rove stops a sandbox an hour after a session last worked in it. A session counts as working while its agent's turn runs, wherever the agent is, including during one long command. Being connected, waiting for your answer, or a command you started in a shell tab does not count.
 
-A stopped sandbox keeps its files for 24 hours, then Daytona deletes it. Send its session a message, open a new terminal tab in it, or run `rove machine exec <alias> true`, to start it again; programs that were running in it are gone. Looking at a session, listing sessions and Rove's own reconnects never start it. While it is stopped Daytona charges only for the disk, which still counts toward your account's limit.
+A stopped sandbox keeps its files for 24 hours, then Daytona deletes it. Press **Start sandbox** on its session or in the Machines dialog, send its session a message (`rove api send`), or run `rove machine exec <alias> true`, to start it again; programs that were running in it are gone. Looking at a session, listing sessions and Rove's own reconnects never start it. While it is stopped Daytona charges only for the disk, which still counts toward your account's limit.
 
 Daytona also stops a sandbox itself after an hour without a connection or a command from Rove, even in the middle of work. That can happen when this computer sleeps, goes offline or quits Rove, and when the agent runs inside the sandbox (`--engine-there`) with no Rove window open. The files are kept for the same 24 hours, but push anything you cannot lose.
 

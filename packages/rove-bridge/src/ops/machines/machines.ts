@@ -1,6 +1,6 @@
 import type { MachineReason, MachineStatus } from "@sma1lboy/rove-client/machines/hub.ts"
 import { machineDaemonSocket } from "@sma1lboy/rove-core/machines/forward.ts"
-import { type MachineEntry, listMachines, sshTargetOf } from "@sma1lboy/rove-core/machines/registry.ts"
+import { type MachineEntry, listMachines, sshTargetOf, updateMachine } from "@sma1lboy/rove-core/machines/registry.ts"
 import {
   SANDBOX_PROVIDERS,
   type SandboxProvider,
@@ -12,12 +12,14 @@ import {
   isSandboxSize,
   pruneSandboxMachines,
   sandboxApiKey,
+  sandboxKeptUntil,
   sandboxLabel,
   sandboxStatus,
   saveSandboxKey,
   setSandboxGithub,
   setSandboxSize,
 } from "@sma1lboy/rove-core/machines/sandbox.ts"
+import { startSandbox } from "@sma1lboy/rove-core/machines/sandboxes/wake.ts"
 import { CURRENT_VERSION, isNewerSemver } from "@sma1lboy/rove-core/version.ts"
 import { BridgeError } from "../../transport/protocol.ts"
 import { flag } from "../args.ts"
@@ -104,13 +106,15 @@ export class MachineStore {
 export const machineStore = new MachineStore()
 
 const PRUNE_EVERY_MS = 30_000
+const CHECK_OFFLINE_MS = 3_000
 const PROBE_MS = 15_000
 let prunedAt = 0
 let probing = false
 const silent = new Set<string>()
+const keptUntil = new Map<string, string>()
 
-function pruneSoon(): void {
-  if (probing || Date.now() - prunedAt < PRUNE_EVERY_MS) return
+function pruneSoon(offline: boolean): void {
+  if (probing || Date.now() - prunedAt < (offline ? CHECK_OFFLINE_MS : PRUNE_EVERY_MS)) return
   prunedAt = Date.now()
   probing = true
   const answers = (entry: MachineEntry) =>
@@ -122,8 +126,12 @@ function pruneSoon(): void {
     .then((boxes) =>
       Promise.all(
         boxes.map(async (box) => {
-          if (await answers(box)) silent.delete(box.alias)
+          const up = await answers(box)
+          if (up) silent.delete(box.alias)
           else silent.add(box.alias)
+          const until = up ? null : await sandboxKeptUntil(box.alias)
+          if (until) keptUntil.set(box.alias, until)
+          else keptUntil.delete(box.alias)
         }),
       ),
     )
@@ -138,8 +146,10 @@ const addressOf = (m: MachineEntry): string => `${sshTargetOf(m)}${m.port ? `:${
 const message = (err: unknown): string => (err instanceof Error ? err.message : String(err))
 
 function runMachinesList(store: MachineStore) {
-  pruneSoon()
   const registered = listMachines()
+  const unexplained = (alias: string) =>
+    !keptUntil.has(alias) && store.get().some((row) => row.alias === alias && row.state === "offline")
+  pruneSoon(registered.some((m) => m.sandbox && unexplained(m.alias)))
   const boxes = new Map(registered.flatMap((m) => (m.sandbox ? [[m.alias, m.sandbox] as const] : [])))
   const relayed = new Set(registered.flatMap((m) => (m.relay ? [m.alias] : [])))
   const addresses = new Map(registered.flatMap((m) => (m.relay || m.sandbox ? [] : [[m.alias, addressOf(m)] as const])))
@@ -153,6 +163,7 @@ function runMachinesList(store: MachineStore) {
     const unanswered =
       (row.state !== "online" && row.state !== "mismatch" && Boolean(row.reason)) ||
       (silent.has(row.alias) && row.state === "online")
+    if (!unanswered) keptUntil.delete(row.alias)
     return {
       ...row,
       hostLabel: row.alias,
@@ -160,6 +171,9 @@ function runMachinesList(store: MachineStore) {
       ...(isSandboxProvider(box.provider) ? { sandboxProvider: box.provider } : {}),
       ...(box.owner ? { sandboxOwner: box.owner } : {}),
       ...(unanswered ? { state: "offline" as const, reason: "sandbox-silent" } : {}),
+      ...(unanswered && keptUntil.has(row.alias)
+        ? { reason: "sandbox-stopped", keptUntil: keptUntil.get(row.alias) }
+        : {}),
       ...(box.closeFailed ? { closeFailed: box.closeFailed } : {}),
     }
   })
@@ -232,6 +246,18 @@ async function runSandboxClose(args: Args) {
   return { ok: true }
 }
 
+async function runSandboxStart(args: Args) {
+  const entry = listMachines().find((m) => m.alias === machineOf(args) && m.sandbox)
+  if (!entry) throw new BridgeError("BAD_ARGS", "machine must name a sandbox machine")
+  await startSandbox(entry, () => machineDaemonSocket(entry)).catch((err: unknown) => {
+    throw new BridgeError("SANDBOX_FAILED", message(err))
+  })
+  updateMachine(entry.alias, { checkedAt: new Date().toISOString() })
+  silent.delete(entry.alias)
+  keptUntil.delete(entry.alias)
+  return { ok: true }
+}
+
 export function createMachineOps(store: MachineStore = machineStore, manage: Omit<ManageDeps, "rows"> = {}): OpTable {
   const once = createOnce()
   return {
@@ -273,6 +299,12 @@ export function createMachineOps(store: MachineStore = machineStore, manage: Omi
       wraps:
         "rove machine sandbox new e2b|daytona: opens a cloud sandbox, installs Rove there and registers it as a machine",
       run: (args, ctx) => runSandboxNew(args, ctx),
+    },
+    "machines.sandboxStart": {
+      kind: "write",
+      destructive: false,
+      wraps: "rove machine exec `machine` true: starts a sandbox that stopped after an hour without use",
+      run: (args) => once(`start:${String(args.machine)}`, () => runSandboxStart(args)),
     },
     "machines.sandboxClose": {
       kind: "write",
