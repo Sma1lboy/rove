@@ -325,7 +325,7 @@ export async function ensureRelayForwards(
       [paths[0], "daemon"],
       [paths[1], "pty"],
     ] as const) {
-      const server = createServer((conn) => void link.attach(kind, conn))
+      const server = createServer({ pauseOnConnect: true }, (conn) => void link.attach(kind, conn))
       servers.push(server)
       rmSync(path, { force: true })
       server.unref()
