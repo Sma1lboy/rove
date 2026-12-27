@@ -18,12 +18,14 @@ import { markdownAsPlain } from "@sma1lboy/rove-core/lib/pure/display/markdown-p
 import { readTabsSnapshot } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import type { Message } from "@sma1lboy/rove-core/types/engine.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
+import { heldBack } from "../../feeds/bot-lines.ts"
 import { resumable } from "./bot-engine-switch.ts"
 
 const EDGE = 512 * 1024
 const TAIL_READ = 512 * 1024
 const LIST_MAX = 30
 const SAID_CHARS = 140
+const SAID_BACK = 50
 
 export type SessionBlock = "ambiguous" | "unsupported" | "model"
 
@@ -75,8 +77,12 @@ const textOf = (m: Message): string =>
 async function lastSaid(protocol: string, sessionId: string): Promise<string> {
   const history = protocolEntry(protocol as VendorId).history
   if (!history.readHistoryWindow) return ""
-  const window = await history.readHistoryWindow(sessionId, { limit: 8, readBudget: TAIL_READ }).catch(() => null)
-  const { turns } = handoffTurns(withoutHandoffs(window?.messages ?? []))
+  const window = await history
+    .readHistoryWindow(sessionId, { limit: SAID_BACK, readBudget: TAIL_READ })
+    .catch(() => null)
+  const messages = window?.messages ?? []
+  const held = heldBack(messages, { more: messages.length >= SAID_BACK })
+  const { turns } = handoffTurns(withoutHandoffs(messages.filter((m) => !held.has(m))))
   const raw = textOf(turns.findLast((m) => textOf(m)) ?? { role: "user", blocks: [], timestamp: "", sessionId })
   const said = markdownAsPlain(raw, SAID_CHARS * 16)
     .replace(/\s+/g, " ")

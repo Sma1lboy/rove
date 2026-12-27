@@ -1,4 +1,4 @@
-import { withoutSkipNotes } from "@sma1lboy/rove-core/bots/quiet.ts"
+import { ENGINE_NOTE, ROVE_SENT, withoutSkipNotes } from "@sma1lboy/rove-core/bots/quiet.ts"
 import { cardsAsText } from "@sma1lboy/rove-core/cards/cards.ts"
 import { readSentLine, sentLine } from "@sma1lboy/rove-core/lib/pure/connector-sent.ts"
 import type { FileNews, MessageVia } from "@sma1lboy/rove-core/types/engine.ts"
@@ -179,7 +179,7 @@ export function briefCommand(command: string): string {
 }
 
 function parseRove(text: string): Notice | null {
-  const hit = text.match(/^\[ROVE (PEER|REPORT|WORKER|GATE|ROUTINE)\b[^\]]*\] ?([\s\S]*)$/)
+  const hit = text.match(ROVE_SENT)
   if (!hit) return null
   const skip = /^\[ROVE GATE \S+ skipped\]/.test(text)
   const rove = skip ? "skip" : ((hit[1] as string).toLowerCase() as NonNullable<Notice["rove"]>)
@@ -203,7 +203,7 @@ function parseRove(text: string): Notice | null {
 export function parseNotice(text: string): Notice | null {
   const rove = parseRove(text.trim())
   if (rove) return rove
-  const block = text.trim().match(/^<([a-z][a-z0-9]*(?:-[a-z0-9]+)+)>([\s\S]*)<\/\1>$/)
+  const block = text.trim().match(ENGINE_NOTE)
   if (!block) return null
   const [, tag = "", inner = ""] = block
   const fields = [...inner.matchAll(/<([a-z][a-z0-9-]*)>([\s\S]*?)<\/\1>/g)].map(

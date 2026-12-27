@@ -14,16 +14,14 @@ import { sessionRules } from "./home/session-rules.ts"
 import { unfinishedRules } from "./home/unfinished-rules.ts"
 import { type BotLook, botLook, freeLook } from "./look.ts"
 import { MAKE_BOT_SKILL, makeBotSkill } from "./make-bot-skill.ts"
-import { BOT_QUIET } from "./quiet.ts"
+import { BOT_CHECKIN, BOT_QUIET, BOT_WAKE } from "./quiet.ts"
 import { soulMd, withSoulFloor } from "./soul.ts"
 
 export const BOT_CONNECTOR = "bot"
 export const BOT_FILES = ["SOUL.md", "MEMORY.md"] as const
 export type BotFile = (typeof BOT_FILES)[number]
 
-export const BOT_WAKE = "[wake] "
-export const BOT_CHECKIN = "[check-in] "
-export { BOT_QUIET }
+export { BOT_CHECKIN, BOT_QUIET, BOT_WAKE }
 export { roveBotPrompt } from "./home/rove-prompt.ts"
 export { BOT_ROUTINE_TAG } from "@sma1lboy/rove-daemon/daemon/automations/automation-event-contracts.ts"
 export const BOT_RULES_CHANGED =
