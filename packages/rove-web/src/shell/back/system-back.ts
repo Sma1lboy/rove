@@ -27,7 +27,7 @@ const LOST_MS = 1000
 const PUSH_GRACE_MS = 400
 const UA_EDGE_MS = 1000
 const UA_SETTLE_MS = 150
-const OVERLAYS = '[role="menu"],[role="listbox"],dialog[open]'
+const OVERLAYS = '[role="menu"],[role="listbox"],dialog[open],.yarl__portal'
 const BUTTONS = '[data-nav="back"],[data-nav="close"]'
 const TAB_AWAY = '[data-phone-tabs] [aria-current="page"]:not([data-tab="sessions"])'
 const WATCHED = `${OVERLAYS},${BUTTONS},[data-phone-tabs],iframe`
