@@ -257,7 +257,7 @@ func exportDocDialog(app *state.App, m *Model) {
 								ui.Column().Style(s.Width(s.Fill)).Children(func() {
 									p := preview()
 									if p != nil && p.Patch != nil {
-										editorui.PatchLines(app, *p.Patch, func() string { return tr("editor.tooDifferent") })
+										editorui.PatchLines(app, *p.Patch)
 									}
 								})
 							})

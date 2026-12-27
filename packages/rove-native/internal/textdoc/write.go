@@ -72,6 +72,15 @@ func (d *TextDoc) saved(text, rev string) {
 
 func (d *TextDoc) SaveNow() { d.save() }
 
+func (d *TextDoc) Settle(fn func()) {
+	d.save()
+	if !d.writeBusy {
+		fn()
+		return
+	}
+	d.waiting = append(d.waiting, fn)
+}
+
 func (d *TextDoc) save() {
 	if d.writeBusy || d.handedOver {
 		return
@@ -106,6 +115,13 @@ func (d *TextDoc) applyWrite(reply WriteReply, err error, text string, before *s
 	if undo := d.undoReload; undo != nil {
 		d.undoReload = nil
 		d.UndoReload(undo)
+	}
+	if !d.writeBusy {
+		waiting := d.waiting
+		d.waiting = nil
+		for _, fn := range waiting {
+			fn()
+		}
 	}
 }
 

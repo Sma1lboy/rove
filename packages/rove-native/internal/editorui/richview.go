@@ -144,6 +144,8 @@ func (v *RichView) key(key ui.Key, mods ui.Modifiers, readOnly bool) bool {
 			return true
 		}
 		return false
+	case mods == 0 && key == ui.KeyEnter && !readOnly:
+		return v.cellBelow()
 	case mods == ui.Cmd && key == ui.KeyF:
 		v.find.open.Set(true)
 		v.find.spans.Set(v.find.spans.Peek() + 1)
