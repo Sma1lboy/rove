@@ -1,8 +1,11 @@
 package sessions
 
 import (
+	"encoding/json"
 	"log"
 	"maps"
+	"os"
+	"path/filepath"
 	"time"
 
 	s "github.com/egoist/mygo/style"
@@ -30,24 +33,47 @@ func watchEngines(app *state.App) *ui.Signal[engineIcons] {
 	sig := ui.NewSignalFunc(engineIcons{}, func(a, b engineIcons) bool {
 		return maps.EqualFunc(a, b, func(x, y engineIcon) bool { return x.SVG == y.SVG && x.Img == y.Img })
 	})
+	// The first engines.list of a connection probes every engine, so the last
+	// reply is kept on disk, as rove-web keeps it.
+	cache := ""
+	if app.StateDir != "" {
+		cache = filepath.Join(app.StateDir, "engines.json")
+	}
+	if raw, err := os.ReadFile(cache); err == nil {
+		sig.Set(parseEngineIcons(raw))
+	}
 	app.Client.OnOpen(func() {
 		go func() {
-			var reply rawEnginesReply
-			if err := kit.Call(app, 20*time.Second, "engines.list", map[string]any{"all": true}, &reply); err != nil {
+			var raw json.RawMessage
+			if err := kit.Call(app, 20*time.Second, "engines.list", map[string]any{"all": true}, &raw); err != nil {
 				log.Printf("[rove-native] engines.list: %v", err)
 				return
 			}
-			all := make(engineIcons, len(reply.Engines))
-			for _, engine := range reply.Engines {
-				icon := icons.ParseEngineIcon(engine.Icon)
-				if engine.ID != "" && (icon.SVG != nil || icon.Img != nil) {
-					all[engine.ID] = icon
+			all := parseEngineIcons(raw)
+			app.Post(func() { sig.Set(all) })
+			if cache != "" {
+				if err := os.WriteFile(cache, raw, 0o600); err != nil {
+					log.Printf("[rove-native] engines cache: %v", err)
 				}
 			}
-			app.Post(func() { sig.Set(all) })
 		}()
 	})
 	return sig
+}
+
+func parseEngineIcons(raw []byte) engineIcons {
+	var reply rawEnginesReply
+	if err := json.Unmarshal(raw, &reply); err != nil {
+		log.Printf("[rove-native] engines.list: %v", err)
+	}
+	all := make(engineIcons, len(reply.Engines))
+	for _, engine := range reply.Engines {
+		icon := icons.ParseEngineIcon(engine.Icon)
+		if engine.ID != "" && (icon.SVG != nil || icon.Img != nil) {
+			all[engine.ID] = icon
+		}
+	}
+	return all
 }
 
 func engineBadge(app *state.App, icons engineIcons, engine *bridge.Engine, blank bool) ui.Element {

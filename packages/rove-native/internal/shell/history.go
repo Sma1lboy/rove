@@ -59,6 +59,9 @@ func recordNavPlace(app *state.App) {
 	h := historyFor(app)
 	historyMu.Lock()
 	defer historyMu.Unlock()
+	if len(h.entries) == 0 && place.kind == "page" && place.id == app.BlankPage() && (app.AutoBlank() || !app.Loaded.Peek()) {
+		return
+	}
 	if h.at >= 0 && h.at < len(h.entries) && sameNavPlace(h.entries[h.at], place) {
 		h.entries[h.at] = place
 		return

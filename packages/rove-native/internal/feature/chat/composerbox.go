@@ -174,8 +174,7 @@ func composerBox(app *state.App, m *Model, h feature.ComposerHandle) {
 				).
 				Key("composer-input").
 				Label(func() string { return i18n.T("chat.placeholder") }).
-				Ref(&m.input).
-				Focus()
+				Ref(&m.input)
 			ui.Row().Style(s.Width(s.Fill), s.Padding(0, 10, 10, 10), s.Gap(4), s.Align(s.Center)).Children(func() {
 				if m.registry != nil {
 					for _, control := range m.registry.ComposerControls() {
