@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+
+	"github.com/egoist/mygo/ui/editor"
 )
 
 const (
@@ -84,46 +86,105 @@ func (m *Model) keepSession(sess *session) {
 	}
 }
 
-const pickedKept = 200
+const (
+	pickedKept = 200
+	modesKept  = 50
+)
 
-func (m *Model) loadPicked(path string) {
-	m.pickedFile = path
+func loadKeyed[V any](path, what string) map[string]V {
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return
+		return nil
 	}
-	kept := map[string]string{}
+	kept := map[string]V{}
 	if err := json.Unmarshal(data, &kept); err != nil {
-		log.Printf("[rove-native] picked encodings unreadable: %v", err)
+		log.Printf("[rove-native] %s unreadable: %v", what, err)
+		return nil
+	}
+	return kept
+}
+
+func keepKeyed[V any](path, what string, kept map[string]V, limit int, latest string) {
+	for key := range kept {
+		if len(kept) <= limit {
+			break
+		}
+		if key != latest {
+			delete(kept, key)
+		}
+	}
+	if path == "" {
 		return
 	}
-	for key, v := range kept {
+	data, err := json.Marshal(kept)
+	if err == nil {
+		err = os.MkdirAll(filepath.Dir(path), 0o755)
+	}
+	if err == nil {
+		err = os.WriteFile(path, data, 0o600)
+	}
+	if err != nil {
+		log.Printf("[rove-native] keep %s: %v", what, err)
+	}
+}
+
+func (m *Model) loadPicked(dir string) {
+	m.pickedFile = filepath.Join(dir, "file-encodings.json")
+	for key, v := range loadKeyed[string](m.pickedFile, "picked encodings") {
 		if slices.Contains(pickedEncodings, v) {
 			m.picked[key] = v
+		}
+	}
+	m.placesFile = filepath.Join(dir, "file-places.json")
+	for key, v := range loadKeyed[int](m.placesFile, "file places") {
+		m.places[key] = v
+	}
+	m.modesFile = filepath.Join(dir, "file-modes.json")
+	for key, v := range loadKeyed[int](m.modesFile, "file view modes") {
+		if v == modeSource || v == modeEdit {
+			m.modes[key] = v
 		}
 	}
 }
 
 func (m *Model) keepPicked(latest string) {
-	for key := range m.picked {
-		if len(m.picked) <= pickedKept {
-			break
-		}
-		if key != latest {
-			delete(m.picked, key)
-		}
+	keepKeyed(m.pickedFile, "picked encodings", m.picked, pickedKept, latest)
+}
+
+func (m *Model) keepMode(key string, mode int) {
+	if mode == modeSource || mode == modeEdit {
+		m.modes[key] = mode
+	} else {
+		delete(m.modes, key)
 	}
-	if m.pickedFile == "" {
+	keepKeyed(m.modesFile, "file view modes", m.modes, modesKept, key)
+}
+
+const placesKept = 50
+
+func (m *Model) keepPlace(s *session, c *fileContent) {
+	if c.editor == nil || !c.ready || c.placeLine > 0 || (c.kind == contentMarkdown && c.mode == modePreview) {
 		return
 	}
-	data, err := json.Marshal(m.picked)
-	if err == nil {
-		err = os.MkdirAll(filepath.Dir(m.pickedFile), 0o755)
+	first, last := c.editor.VisibleLines()
+	key := m.fileDraftKey(s, c)
+	if first > 0 {
+		m.places[key] = (first + last) / 2
+	} else if _, ok := m.places[key]; ok {
+		delete(m.places, key)
+	} else {
+		return
 	}
-	if err == nil {
-		err = os.WriteFile(m.pickedFile, data, 0o600)
+	keepKeyed(m.placesFile, "file places", m.places, placesKept, key)
+}
+
+func (m *Model) applyPlace(c *fileContent) {
+	if c.placeLine <= 0 || !c.ready || c.editor == nil {
+		return
 	}
-	if err != nil {
-		log.Printf("[rove-native] keep picked encodings: %v", err)
+	line := c.placeLine
+	c.placeLine = 0
+	if c.revealLine <= 0 && !(c.kind == contentMarkdown && c.mode == modePreview) {
+		c.editor.GoTo(editor.Pos{Line: line})
 	}
 }

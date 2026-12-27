@@ -214,6 +214,7 @@ func (sc *composerState) failUpload(u *upload, ctx context.Context, err error) {
 		sc.editPending(u, func(p *pendingAttachment) { p.Failed = reason })
 		delete(sc.afterUpload, u.session)
 		sc.tick.Set(sc.tick.Peek() + 1)
+		sc.settleWaiting(u.session, false)
 		sc.toastError(strings.ReplaceAll(strings.ReplaceAll(i18n.T("composer.uploadError"), "{name}", u.name), "{reason}", reason))
 		return
 	}
@@ -293,6 +294,7 @@ func (sc *composerState) publishPending(session string) {
 }
 
 func (sc *composerState) sendAfterUpload(h feature.ComposerHandle, session string) {
+	sc.settleWaiting(session, true)
 	want, ok := sc.afterUpload[session]
 	if !ok || len(sc.pending[session]) > 0 {
 		return

@@ -117,6 +117,8 @@ func New() *feature.Registry {
 		Paste:       composer.PasteFiles,
 		Pending:     composer.PendingFiles,
 		DropPending: composer.DropPending,
+		Uploaded:    composer.WhenUploaded,
+		Failure:     chat.FailurePanel,
 		Plate:       newsession.Plate,
 		SelectTab: func(app *state.App, r *feature.Registry, taskID, tabID string) {
 			workspace.SelectTab(app, r, taskID, tabID)

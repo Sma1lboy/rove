@@ -31,44 +31,6 @@ func errorInk(app *state.App) s.Color {
 	return p.Error.Mix(p.Ink, 0.15)
 }
 
-func buttonStyle(app *state.App, height float32) []s.Attr {
-	sz := typeScale(app)
-	return []s.Attr{
-		s.Height(height), s.Padding(0, 10), s.Radius(8), s.NoShrink(true),
-		s.FontSize(sz.Meta), s.FontWeight(s.Medium), s.LineHeight(1.2),
-		s.Background(func() s.Color { return app.Palette.Get().Inset }),
-		s.TextColor(func() s.Color { return app.Palette.Get().Ink }),
-		s.BorderWidth(1),
-		s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
-		s.Cursor(s.CursorPointer),
-		s.Hover(s.Background(s.Palette.SurfacePressed), s.BorderColor(s.Palette.BorderStrong)),
-		s.Disabled(s.Cursor(s.CursorDefault), s.Opacity(0.5)),
-	}
-}
-
-func primaryButtonStyle(app *state.App, height float32) []s.Attr {
-	return []s.Attr{
-		s.Height(height), s.Padding(0, 12), s.Radius(8), s.NoShrink(true),
-		s.FontWeight(s.Medium),
-		s.Background(func() s.Color { return app.Palette.Get().Accent }),
-		s.TextColor(func() s.Color { return app.Palette.Get().Paper }),
-		s.BorderWidth(0),
-		s.Cursor(s.CursorPointer),
-		s.Hover(s.Background(s.Palette.AccentHover)),
-		s.Disabled(s.Cursor(s.CursorDefault), s.Opacity(0.5)),
-	}
-}
-
-func linkButtonStyle(app *state.App, sz theme.TypeScale) []s.Attr {
-	return []s.Attr{
-		s.FontSize(sz.Meta), s.NoShrink(true), s.Cursor(s.CursorPointer),
-		s.Padding(0, 4), s.Height(22),
-		s.Background(s.Transparent), s.BorderWidth(0),
-		s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
-		s.Hover(s.TextColor(s.Palette.Text)),
-	}
-}
-
 func inputStyle(app *state.App, sz theme.TypeScale) []s.Attr {
 	return []s.Attr{
 		s.Width(s.Fill), s.MinHeight(28), s.Padding(6, 10), s.Radius(8),
@@ -80,32 +42,6 @@ func inputStyle(app *state.App, sz theme.TypeScale) []s.Attr {
 		s.FocusWithin(s.BorderColor(s.Palette.Accent)),
 		s.Hover(s.BorderColor(s.Palette.BorderStrong)),
 	}
-}
-
-func iconButton(app *state.App, name, labelKey, key string, onclick func()) ui.Element {
-	hovered := ui.NewSignal(false)
-	label := func() string { return tr(labelKey) }
-	btn := ui.ButtonBase().Key(key).Role(ui.RoleButton).Label(label).Tooltip(label).
-		OnHover(hovered.Set).OnClick(onclick).
-		Style(
-			s.Width(28), s.Height(28), s.Radius(8), s.NoShrink(true),
-			s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer),
-			s.Background(func() s.Color {
-				if hovered.Get() {
-					return app.Palette.Get().Hover
-				}
-				return s.Transparent
-			}),
-		)
-	btn.Children(func() {
-		paintIcon(name, 14, func() s.Color {
-			if hovered.Get() {
-				return app.Palette.Get().Ink
-			}
-			return app.Palette.Get().Muted
-		})
-	})
-	return btn
 }
 
 func pendingRows(app *state.App, rows int, top, right, bottom, left float32) ui.Element {
@@ -156,20 +92,8 @@ func errorRow(app *state.App, msg func() string, retry func(), key string, top, 
 	})
 }
 
-func TypeScale(app *state.App) theme.TypeScale { return typeScale(app) }
-func ButtonStyle(app *state.App, height float32) []s.Attr {
-	return buttonStyle(app, height)
-}
-func PrimaryButtonStyle(app *state.App, height float32) []s.Attr {
-	return primaryButtonStyle(app, height)
-}
-func LinkButtonStyle(app *state.App, sz theme.TypeScale) []s.Attr {
-	return linkButtonStyle(app, sz)
-}
+func TypeScale(app *state.App) theme.TypeScale               { return typeScale(app) }
 func InputStyle(app *state.App, sz theme.TypeScale) []s.Attr { return inputStyle(app, sz) }
-func IconButton(app *state.App, name, labelKey, key string, onclick func()) ui.Element {
-	return iconButton(app, name, labelKey, key, onclick)
-}
 func PendingRows(app *state.App, rows int, top, right, bottom, left float32) ui.Element {
 	return pendingRows(app, rows, top, right, bottom, left)
 }

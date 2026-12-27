@@ -41,6 +41,14 @@ var zh = map[string]string{
 	"continuechat.dropped":            "已丢弃刚才填写的内容",
 	"continuechat.restore":            "恢复",
 	"continuechat.handoffSend":        "发送",
+	"continuechat.retryTitle":         "编辑后重试",
+	"continuechat.editedBrief":        "修改指令",
+	"continuechat.retrySend":          "开始重试",
+	"continuechat.uploading":          "上传完就发…",
+	"continuechat.uploadFailed":       "有附件没传上，移除或重试后再发。",
+	"continuechat.archiveTitle":       "归档「%s」？",
+	"continuechat.archiveBody":        "重试已经开始。要把原来的会话归档吗？它的进程会结束，不会删除任何东西。",
+	"continuechat.archiveConfirm":     "归档",
 }
 
 var en = map[string]string{
@@ -78,4 +86,12 @@ var en = map[string]string{
 	"continuechat.dropped":            "Discarded what you typed",
 	"continuechat.restore":            "Restore",
 	"continuechat.handoffSend":        "Send",
+	"continuechat.retryTitle":         "Edit and retry",
+	"continuechat.editedBrief":        "Edited prompt",
+	"continuechat.retrySend":          "Start retry",
+	"continuechat.uploading":          "Sends after upload…",
+	"continuechat.uploadFailed":       "A file did not upload. Remove or retry it, then send.",
+	"continuechat.archiveTitle":       "Archive \"%s\"?",
+	"continuechat.archiveBody":        "The retry has started. Archive the original? Its session is closed; nothing is deleted.",
+	"continuechat.archiveConfirm":     "Archive",
 }

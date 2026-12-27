@@ -119,7 +119,11 @@ func entryRow(app *state.App, m *Model, e *Entry) {
 		focused := ui.NewSignal(false)
 		ui.Column().Style(s.Width(s.Fill), s.Position(s.Relative)).OnHover(hovered.Set).Children(func() {
 			ui.Column().Style(s.Width(s.Fill), s.Gap(4)).Children(func() {
-				m.rich.Reply(m.turnFor(e), e.Text, e.Done)
+				text := e.Text
+				if e.Role == "live-text" {
+					text = typedText(e)
+				}
+				m.rich.Reply(m.turnFor(e), text, e.Done)
 				m.rich.Attachments(m.turnFor(e).TaskID, e.Attachments, false)
 				toolsSection(app, m, e)
 			})

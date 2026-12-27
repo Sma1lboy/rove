@@ -14,6 +14,7 @@ type tablerIcon struct {
 }
 
 var tablerIcons = map[string]tablerIcon{
+	"stop-circle":      {2, []string{"M12 21a9 9 0 0 0 9 -9a9 9 0 0 0 -9 -9a9 9 0 0 0 -9 9a9 9 0 0 0 9 9", "M8 9a1 1 0 0 1 1 -1h6a1 1 0 0 1 1 1v6a1 1 0 0 1 -1 1h-6a1 1 0 0 1 -1 -1l0 -6"}},
 	"chevron-down":     {3, []string{"M6 9l6 6l6 -6"}},
 	"search":           {2, []string{"M3 10a7 7 0 1 0 14 0a7 7 0 1 0 -14 0", "M21 21l-6 -6"}},
 	"close":            {2, []string{"M18 6l-12 12", "M6 6l12 12"}},

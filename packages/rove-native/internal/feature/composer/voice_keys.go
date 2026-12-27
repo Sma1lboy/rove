@@ -35,7 +35,10 @@ func voiceKeyName() string {
 // voiceKeys hears the dictation key while the focus is inside el: hold to
 // talk, or tap twice for hands-free; Esc drops the take.
 func voiceKeys(app *state.App, h feature.ComposerHandle, el ui.Element) {
-	sc := stateOf(app)
+	voiceKeysFor(stateOf(app), h, el)
+}
+
+func voiceKeysFor(sc *composerState, h feature.ComposerHandle, el ui.Element) {
 	backOut := func() {
 		sc.lastTap = time.Time{}
 		p := sc.keyPress
@@ -89,8 +92,9 @@ func voiceKeys(app *state.App, h feature.ComposerHandle, el ui.Element) {
 
 // voicePill shows a keyed take: the words heard so far, and the wave.
 // ponytail: sits in the composer card, not floating over the window's bottom.
-func voicePill(app *state.App, h feature.ComposerHandle) {
-	sc := stateOf(app)
+func voicePill(app *state.App, h feature.ComposerHandle) { voicePillFor(app, stateOf(app), h) }
+
+func voicePillFor(app *state.App, sc *composerState, h feature.ComposerHandle) {
 	muted := func() s.Color { return app.Palette.Get().Muted }
 	ui.Show(func() bool { v := sc.voiceSig.Get(); return v.Keyed && v.Phase != "" }, func() {
 		recording := func() bool { return sc.voiceSig.Get().Phase == "recording" }

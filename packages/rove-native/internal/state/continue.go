@@ -10,6 +10,7 @@ const (
 	ContinueFork ContinueKind = iota + 1
 	ContinueRunAgain
 	ContinueHandoff
+	ContinueRetry
 )
 
 // Continue is what the page was opened on. TabID is set for a handoff.
@@ -28,6 +29,11 @@ func (a *App) OpenRunAgain(taskID string) {
 
 func (a *App) OpenHandoff(taskID, tabID string) {
 	a.openContinue(Continue{Kind: ContinueHandoff, TaskID: taskID, TabID: tabID})
+}
+
+// OpenRetry edits a session's brief and starts it again. UI thread.
+func (a *App) OpenRetry(taskID string) {
+	a.openContinue(Continue{Kind: ContinueRetry, TaskID: taskID})
 }
 
 func (a *App) openContinue(c Continue) {

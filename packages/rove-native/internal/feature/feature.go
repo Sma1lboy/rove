@@ -99,6 +99,8 @@ type EnginePicker interface {
 	Cycle()
 	Open()
 	Chip(disabled func() bool)
+	// Focus gives the chip the keyboard.
+	Focus()
 	// Keep remembers the model and effort used, for the next form.
 	Keep()
 }
@@ -191,7 +193,6 @@ type Registry struct {
 	notesBar       NotesBar
 	initialPage    string
 	sidebar        []SidebarSlot
-	overlays       []SidebarSlot
 	pages          []Page
 	panels         []Panel
 	tools          []ToolRenderer
@@ -206,6 +207,7 @@ type Registry struct {
 	drops          []ComposerDrop
 	keyHooks       []ComposerKeyHook
 	commands       []Command
+	overlays       []View
 	banners        []SessionBanner
 	navRows        []func(*state.App) []NavRow
 }
@@ -234,21 +236,6 @@ func (r *Registry) AddSidebar(id string, view View) {
 
 func (r *Registry) Sidebar() []SidebarSlot {
 	return r.sidebar
-}
-
-// AddOverlay registers a view drawn once above the whole window, whether or not
-// the sidebar is open: dialogs that no page owns.
-func (r *Registry) AddOverlay(id string, view View) {
-	seen := map[string]bool{}
-	for _, slot := range r.overlays {
-		seen[slot.ID] = true
-	}
-	r.reserve("overlay", id, &seen)
-	r.overlays = append(r.overlays, SidebarSlot{ID: id, View: view})
-}
-
-func (r *Registry) Overlays() []SidebarSlot {
-	return r.overlays
 }
 
 // NavRow is a row a feature lists in the top nav, after the fixed entries and
@@ -614,4 +601,14 @@ func (r *Registry) AddSessionBanner(b SessionBanner) {
 
 func (r *Registry) SessionBanners() []SessionBanner {
 	return r.banners
+}
+
+// AddOverlay registers a view drawn once above the whole window, whether or not
+// the sidebar is open: dialogs that no page owns.
+func (r *Registry) AddOverlay(v View) {
+	r.overlays = append(r.overlays, v)
+}
+
+func (r *Registry) Overlays() []View {
+	return r.overlays
 }

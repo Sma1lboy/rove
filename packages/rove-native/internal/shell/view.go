@@ -61,6 +61,9 @@ func View(app *state.App, reg *feature.Registry) func() {
 			})
 			statusBar(app, c)
 			commandPalette(app, reg)
+			for _, overlay := range reg.Overlays() {
+				overlay(app, reg)
+			}
 			inbox.Overlay(app, reg)
 			landflow.Dialogs(app)
 			archiveflow.Dialogs(app)
@@ -72,9 +75,6 @@ func View(app *state.App, reg *feature.Registry) func() {
 			promptdialog.Dialog(app)
 			sessions.Dialogs(app)
 			update.Dialogs(app)
-			for _, o := range reg.Overlays() {
-				o.View(app, reg)
-			}
 		})
 		ui.DynamicOnFunc(func() string {
 			snap := keyStore.SnapSignal().Get()

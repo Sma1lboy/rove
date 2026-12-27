@@ -56,9 +56,11 @@ type Entry struct {
 	NoticeDetails string
 	NoticeOpen    *ui.Signal[bool]
 	afterIndex    int
-	once          string
-	at            int64
-	hasAsk        bool
+	// typed is how many runes of a live answer have been revealed.
+	typed  int
+	once   string
+	at     int64
+	hasAsk bool
 	// delivered: tab.send accepted it; the transcript may not show it yet.
 	delivered bool
 	// waits: sent mid-turn, listed above the composer until the agent takes it.

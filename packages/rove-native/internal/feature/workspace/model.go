@@ -100,6 +100,8 @@ type Model struct {
 
 	HoverTab *ui.Signal[string]
 
+	waved map[string]bool // sessions whose wave has played
+
 	RenameOpen  *ui.Signal[bool]
 	RenameTitle *ui.Signal[string]
 	RenameText  *ui.Signal[string]

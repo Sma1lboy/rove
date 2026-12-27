@@ -235,7 +235,14 @@ func (v *RichView) findView() {
 				return false
 			})
 			ui.Watch(v.find.query.Get, func(_, _ string) {
-				v.find.at.Set(-1)
+				caret, _ := v.RT.Selection()
+				before := 0
+				for _, hit := range v.hits() {
+					if hit < caret {
+						before++
+					}
+				}
+				v.find.at.Set(before - 1)
 				v.step(1)
 			})
 			ui.Text(func() string {

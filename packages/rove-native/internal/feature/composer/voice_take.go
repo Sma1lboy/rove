@@ -3,6 +3,7 @@ package composer
 import (
 	"context"
 	"encoding/hex"
+	"rove-native/internal/dictation"
 	"strings"
 	"sync"
 	"time"
@@ -45,7 +46,10 @@ func (l *voiceLive) pump(sc *composerState, take voiceRecorder, final bool) (voi
 	pcm, total := take.PCM(l.sent)
 	args := map[string]any{"session": l.id, "seq": l.seq, "pcm": hex.EncodeToString(pcm), "final": final}
 	if l.seq == 0 {
-		args["context"], args["taskId"], args["tabId"] = l.draft, l.task, l.tab
+		args["context"] = l.draft
+		if l.task != "" {
+			args["taskId"], args["tabId"] = l.task, l.tab
+		}
 	}
 	l.sent = total
 	l.seq++
@@ -83,7 +87,8 @@ func (sc *composerState) toggleVoice(h feature.ComposerHandle) {
 func (sc *composerState) startVoice(h feature.ComposerHandle, how voiceInfo) {
 	v := sc.voiceSig.Peek()
 	taskID := h.TaskID()
-	if !v.Available || taskID == "" || v.Phase != "" || sc.voiceStart == nil {
+	device := dictation.Signal(sc.app).Peek()
+	if !v.Available || device.Mode == "off" || taskID == "" && !sc.detached || v.Phase != "" || sc.voiceStart == nil {
 		return
 	}
 	start := sc.voiceStart
@@ -119,7 +124,7 @@ func (sc *composerState) startVoice(h feature.ComposerHandle, how voiceInfo) {
 		}
 		ch := make(chan opened, 1)
 		go func() {
-			take, err := start()
+			take, err := start(device.Mic)
 			ch <- opened{take, err}
 		}()
 		var take voiceRecorder
@@ -263,12 +268,11 @@ func (sc *composerState) stopVoice(h feature.ComposerHandle) {
 			live.mu.Unlock()
 		}
 		if !ok {
-			reply, err = sc.transcribe(map[string]any{
-				"wav":     hex.EncodeToString(wav),
-				"context": contextDraft,
-				"taskId":  taskID,
-				"tabId":   voiceTab,
-			})
+			args := map[string]any{"wav": hex.EncodeToString(wav), "context": contextDraft}
+			if taskID != "" {
+				args["taskId"], args["tabId"] = taskID, voiceTab
+			}
+			reply, err = sc.transcribe(args)
 			if err != nil {
 				failed(err)
 				return
@@ -340,7 +344,7 @@ func insertSpacing(before, after string) bool {
 }
 
 func (sc *composerState) insertDictated(h feature.ComposerHandle, taskID, text string) {
-	if taskID == "" || text == "" {
+	if taskID == "" && !sc.detached || text == "" {
 		return
 	}
 	here := h.TaskID() == taskID && h.Insert != nil
@@ -364,6 +368,9 @@ func (sc *composerState) insertDictated(h feature.ComposerHandle, taskID, text s
 	h.Insert(head + text + tail)
 	if h.Focus != nil {
 		h.Focus()
+	}
+	if sc.detached {
+		return
 	}
 	sc.heardTake(sessionKey(taskID, h.TabID()), before+after, before+head+text+tail+after, before+head, text)
 }

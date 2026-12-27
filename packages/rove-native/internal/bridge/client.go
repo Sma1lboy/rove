@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/gorilla/websocket"
@@ -42,7 +43,7 @@ type pendingCall struct {
 
 type Client struct {
 	url       string
-	token     string
+	token     *atomic.Pointer[string]
 	userAgent string
 	backoff   []time.Duration
 
@@ -62,9 +63,11 @@ type Client struct {
 }
 
 func NewClient(cfg Config) *Client {
+	token := &atomic.Pointer[string]{}
+	token.Store(&cfg.Token)
 	return &Client{
 		url:       cfg.URL,
-		token:     cfg.Token,
+		token:     token,
 		userAgent: "RoveNative/0.1",
 		backoff: []time.Duration{
 			500 * time.Millisecond, time.Second, 2 * time.Second,
@@ -81,7 +84,13 @@ func NewClient(cfg Config) *Client {
 // Sibling is a second connection to the same bridge: what it attaches and
 // detaches leaves this one's terminal streams alone.
 func (c *Client) Sibling() *Client {
-	return NewClient(Config{URL: c.url, Token: c.token})
+	sibling := NewClient(Config{URL: c.url})
+	sibling.token = c.token
+	return sibling
+}
+
+func (c *Client) SetToken(token string) {
+	c.token.Store(&token)
 }
 
 func (c *Client) RetryNow() {
@@ -271,10 +280,11 @@ func (c *Client) run() {
 				return
 			}
 		}
-		conn, resp, err := c.dial()
+		token := *c.token.Load()
+		conn, resp, err := c.dial(token)
 		if err != nil {
 			failures++
-			if resp != nil && (resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden) {
+			if resp != nil && (resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden) && token == *c.token.Load() {
 				c.setStatus(Status{State: StateSignedOut, Failures: failures})
 				return
 			}
@@ -310,7 +320,7 @@ func (c *Client) run() {
 		}
 		code := <-readDone
 		c.dropConn(conn)
-		if code == 4401 {
+		if code == 4401 && token == *c.token.Load() {
 			c.setStatus(Status{State: StateSignedOut})
 			return
 		}
@@ -324,12 +334,12 @@ func (c *Client) isClosed() bool {
 	return c.closed
 }
 
-func (c *Client) dial() (*websocket.Conn, *http.Response, error) {
+func (c *Client) dial(token string) (*websocket.Conn, *http.Response, error) {
 	d := *websocket.DefaultDialer
 	d.HandshakeTimeout = connectTimout
 	d.Subprotocols = []string{"rove.v1"}
-	if c.token != "" {
-		d.Subprotocols = append(d.Subprotocols, "rove.bearer."+c.token)
+	if token != "" {
+		d.Subprotocols = append(d.Subprotocols, "rove.bearer."+token)
 	}
 	conn, resp, err := d.Dial(c.url, nil)
 	if err != nil && resp != nil && resp.Body != nil {

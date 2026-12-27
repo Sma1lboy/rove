@@ -1,7 +1,6 @@
 package settings
 
 import (
-	"context"
 	"slices"
 	"strconv"
 	"strings"
@@ -103,33 +102,27 @@ func (g *galleryState) apply(m *model, slot, op string, args map[string]any, bus
 	}
 	g.busy.Set(busy)
 	g.failed.Set("")
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-		defer cancel()
-		var reply struct {
-			Name string `json:"name"`
+	kit.Go(m.app, 30*time.Second, op, args, func(reply struct {
+		Name string `json:"name"`
+	}, err error) {
+		g.busy.Set("")
+		if err != nil {
+			g.failed.Set(busy)
+			return
 		}
-		err := m.app.Client.Request(ctx, op, args, &reply)
-		m.app.Post(func() {
-			g.busy.Set("")
-			if err != nil {
-				g.failed.Set(busy)
-				return
-			}
-			name := reply.Name
-			if v, ok := args["name"].(string); ok {
-				name = v
-			}
-			if name != "" {
-				m.setPrefDone(themeSlotPref(slot), name, func(bool) { go m.reload() })
-			}
-			if op == "theme.importTerminal" {
-				go g.terminals.load()
-			} else {
-				go g.hosted.load()
-			}
-		})
-	}()
+		name := reply.Name
+		if v, ok := args["name"].(string); ok {
+			name = v
+		}
+		if name != "" {
+			m.setPrefDone(themeSlotPref(slot), name, func(bool) { go m.reload() })
+		}
+		if op == "theme.importTerminal" {
+			go g.terminals.load()
+		} else {
+			go g.hosted.load()
+		}
+	})
 }
 
 func themeRow(app *state.App, m *model) {
@@ -304,11 +297,11 @@ func galleryGroups(app *state.App, m *model, g *galleryState, slot string) {
 	}, func() {})
 	ui.Show(func() bool { return g.hosted.data.Get().Dir != "" }, func() {
 		ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center), s.Wrap(true)).Children(func() {
-			settingButton(app, "appearance-theme-agent", tr("settings.appearance.themeAgent"), false, nil, func() {
+			kit.Button(app, kit.ButtonProps{Key: "appearance-theme-agent", Label: tr("settings.appearance.themeAgent"), OnClick: func() {
 				prompt := strings.ReplaceAll(tr0("settings.appearance.themeAgentPrompt"), "{dir}", g.hosted.data.Peek().Dir)
 				g.askFailed.Set(false)
 				openAgentSessionThen(app, prompt, func(error) { g.askFailed.Set(true) })
-			})
+			}})
 			groupLabel(app, func() string {
 				if g.askFailed.Get() {
 					return tr0("settings.appearance.themeAgentFailed")

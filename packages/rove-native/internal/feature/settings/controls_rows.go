@@ -27,7 +27,7 @@ func settingStackRow(app *state.App, id string, label func() string, hint func()
 			)
 			if hint != nil {
 				ui.Show(func() bool { return hint() != "" }, func() {
-					ui.Text(hint).Style(
+					codeText(app, hint).Style(
 						s.FontSize(sz.Meta), s.LineHeight(theme.BodyLineHeight), s.Wrap(true),
 						s.TextColor(func() s.Color { return app.Palette.Get().Muted }),
 					)

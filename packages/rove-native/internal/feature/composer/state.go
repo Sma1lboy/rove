@@ -90,6 +90,7 @@ type pendingAttachment struct {
 
 type composerState struct {
 	app       *state.App
+	detached  bool
 	reclaimed map[string]bool
 	ctx       *ui.Context
 	request   func(context.Context, string, any, any) error
@@ -142,6 +143,7 @@ type composerState struct {
 	thumbsSig   *ui.Signal[map[string]ui.ImageSource]
 	thumbReq    map[string]bool
 	afterUpload map[string]captured
+	waiting     map[string]func(ok bool)
 	uploads     map[string]*upload
 	seq         atomic.Uint64
 
@@ -164,7 +166,7 @@ type composerState struct {
 	modeWait      time.Duration
 
 	voiceSig    *ui.Signal[voiceInfo]
-	voiceStart  func() (voiceRecorder, error)
+	voiceStart  func(mic string) (voiceRecorder, error)
 	voiceTake   voiceRecorder
 	voiceTaskID string
 	voiceRun    atomic.Uint64
@@ -234,6 +236,7 @@ func newState(app *state.App) *composerState {
 		thumbsSig:     ui.NewSignalFunc(map[string]ui.ImageSource{}, imageMapEqual),
 		thumbReq:      map[string]bool{},
 		afterUpload:   map[string]captured{},
+		waiting:       map[string]func(bool){},
 		uploads:       map[string]*upload{},
 		stopping:      ui.NewSignal(false),
 		stopWait:      5 * time.Second,

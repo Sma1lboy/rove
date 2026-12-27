@@ -26,6 +26,8 @@ type Hooks struct {
 	Drop        func(*state.App, feature.ComposerHandle, []string)
 	Paste       func(*state.App, feature.ComposerHandle) bool
 	Pending     func(*state.App, feature.ComposerHandle) int
+	Uploaded    func(*state.App, feature.ComposerHandle, func(ok bool))
+	Failure     func(app *state.App, raw string, local bool) bool
 	DropPending func(*state.App, feature.ComposerHandle)
 	Plate       func(*state.App)
 	SelectTab   func(app *state.App, r *feature.Registry, taskID, tabID string)
@@ -45,6 +47,16 @@ type form struct {
 	loading         *ui.Signal[bool]
 	status          *ui.Signal[string] // handoff brief: "missing" or "failed"
 	err             *ui.Signal[string]
+	waiting         *ui.Signal[bool]   // sends once the uploads finish
+	failure         *ui.Signal[string] // why the engine did not start, raw
+
+	// Written by the one write in flight.
+	resume    map[string]resumeAt
+	canResume bool
+
+	message   ui.TextAreaElement
+	baseInput ui.TextInputElement
+	attemptEl ui.Element
 
 	picker  feature.EnginePicker
 	replace bool
@@ -127,6 +139,7 @@ func (p *page) show(c state.Continue) {
 			files: ui.NewSignalFunc([]feature.Attachment(nil), slices.Equal),
 			brief: ui.NewSignal[*rerunBrief](nil), busy: ui.NewSignal(false), uncertain: ui.NewSignal(false),
 			loading: ui.NewSignal(false), status: ui.NewSignal(""), err: ui.NewSignal(""),
+			waiting: ui.NewSignal(false), failure: ui.NewSignal(""), resume: map[string]resumeAt{},
 			picker: p.hooks.Picker(p.app),
 		}
 		task, _ := p.task(c.TaskID)
@@ -158,7 +171,7 @@ func (f *form) unread() bool {
 	if f.loading.Peek() {
 		return false
 	}
-	return f.status.Peek() == "failed" || f.kind() == state.ContinueRunAgain && f.brief.Peek() == nil
+	return f.status.Peek() == "failed" || f.briefed() && f.brief.Peek() == nil
 }
 
 // handle lends the form to the composer's attachment code.
@@ -179,7 +192,15 @@ func (p *page) handle(f *form) feature.ComposerHandle {
 	}
 }
 
+// briefed forms start from the session's saved brief.
+func (f *form) briefed() bool {
+	return f.kind() == state.ContinueRunAgain || f.kind() == state.ContinueRetry
+}
+
 func (f *form) typed() bool {
+	if b := f.brief.Peek(); f.kind() == state.ContinueRetry && b != nil {
+		return f.prompt.Peek() != b.Prompt || len(f.files.Peek()) > 0
+	}
 	// A handoff's brief is loaded, not typed, so it is not worth keeping a toast for.
 	return f.kind() != state.ContinueHandoff && strings.TrimSpace(f.prompt.Peek()) != "" || len(f.files.Peek()) > 0
 }
@@ -189,6 +210,9 @@ func (p *page) leave() {
 	f := p.current()
 	if f != nil && f.busy.Peek() {
 		return
+	}
+	if f != nil {
+		f.waiting.Set(false)
 	}
 	p.app.Page.Set("")
 }
@@ -203,6 +227,7 @@ func (p *page) cancel() {
 	if f.busy.Peek() {
 		return
 	}
+	f.waiting.Set(false)
 	kept := f.typed() || p.hooks.Pending(p.app, p.handle(f)) > 0
 	p.forget(f)
 	p.app.Page.Set("")

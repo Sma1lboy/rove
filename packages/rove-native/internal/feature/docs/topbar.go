@@ -3,6 +3,7 @@ package docs
 import (
 	"fmt"
 	"strings"
+	"unicode/utf8"
 
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
@@ -16,7 +17,7 @@ import (
 
 // sourceReason is why a text can only be edited as Markdown, or "".
 func sourceReason(text string) string {
-	if len(text) > renderedMaxChars {
+	if utf8.RuneCountInString(text) > renderedMaxChars {
 		return "size"
 	}
 	bare := strings.ReplaceAll(text, "\r\n", "")
@@ -28,12 +29,20 @@ func sourceReason(text string) string {
 	return ""
 }
 
+func (m *Model) sourceWhy(e *docEntry, st textdoc.State) string {
+	key := fmt.Sprint(st.Outside, st.Phase, e.mode, m.markdownSource)
+	if key != e.whyKey {
+		e.whyKey, e.why = key, sourceReason(st.Text)
+	}
+	return e.why
+}
+
 func readOnlyDoc(st textdoc.State) bool { return st.Disk != nil && st.Disk.ReadOnly != "" }
 
 // formatted reports whether the rich editor is what shows.
 func (m *Model) formatted(e *docEntry) bool {
 	st := e.td.State.Peek()
-	return e.mode == "edit" && !m.markdownSource && st.Phase == textdoc.PhaseReady && !readOnlyDoc(st) && sourceReason(st.Text) == ""
+	return e.mode == "edit" && !m.markdownSource && st.Phase == textdoc.PhaseReady && !readOnlyDoc(st) && m.sourceWhy(e, st) == ""
 }
 
 func (m *Model) setMode(e *docEntry, target string) {
@@ -68,7 +77,7 @@ func (m *Model) backMode(e *docEntry) string {
 	switch {
 	case e.mode == "history" && !readOnly:
 		return "edit"
-	case e.mode == "history", e.mode == "edit" && len(e.td.State.Peek().Text) <= renderedMaxChars:
+	case e.mode == "history", e.mode == "edit" && m.sourceWhy(e, e.td.State.Peek()) != "size":
 		return "read"
 	case e.mode != "edit" && !readOnly:
 		return "edit"
@@ -79,7 +88,7 @@ func (m *Model) backMode(e *docEntry) string {
 func (m *Model) modeMenu(app *state.App, e *docEntry) func(*ui.Menu) {
 	return func(menu *ui.Menu) {
 		st := e.td.State.Peek()
-		long, readOnly := len(st.Text) > renderedMaxChars, readOnlyDoc(st)
+		long, readOnly := m.sourceWhy(e, st) == "size", readOnlyDoc(st)
 		for _, mode := range []string{"read", "edit", "history"} {
 			if (mode == "read" && long) || (mode == "edit" && readOnly) {
 				continue
@@ -87,7 +96,7 @@ func (m *Model) modeMenu(app *state.App, e *docEntry) func(*ui.Menu) {
 			menu.Item(modeLabel(mode)).Checked(e.mode == mode || (e.mode == "" && mode == "read")).
 				OnClick(func() { m.setMode(e, mode) })
 		}
-		if e.mode == "edit" && !readOnly && sourceReason(st.Text) == "" {
+		if e.mode == "edit" && !readOnly && m.sourceWhy(e, st) == "" {
 			menu.Separator()
 			menu.Item(tr("rich.asMarkdown")).Checked(m.markdownSource).OnClick(func() {
 				e.td.SaveNow()
@@ -140,7 +149,7 @@ func docTopBar(app *state.App, m *Model, e *docEntry) {
 			if m.formatted(e) {
 				table = m.richView(e).InTable()
 			}
-			return fmt.Sprint(e.mode, m.markdownSource, st.Phase, readOnlyDoc(st), sourceReason(st.Text), tone,
+			return fmt.Sprint(e.mode, m.markdownSource, st.Phase, readOnlyDoc(st), m.sourceWhy(e, st), tone,
 				size.Get().Width >= editorui.DocRoomy, size.Get().Width >= editorui.DocFits, table, followingOn(e), hasFollowers(e))
 		}, func(string) {
 			ui.Untrack(func() bool { docPills(app, m, e, size.Peek().Width); return true })

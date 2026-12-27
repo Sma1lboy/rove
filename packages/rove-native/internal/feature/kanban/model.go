@@ -13,6 +13,7 @@ import (
 
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
+	"rove-native/internal/icons"
 	"rove-native/internal/kit"
 	"rove-native/internal/mods"
 	"rove-native/internal/state"
@@ -206,6 +207,9 @@ func (m *Model) loadEngines() {
 		m.end("engines")
 		if err != nil {
 			return
+		}
+		for i := range reply.Engines {
+			reply.Engines[i].mark = icons.ParseEngineIcon(reply.Engines[i].Icon)
 		}
 		m.Engines.Set(slices.DeleteFunc(reply.Engines, func(e EngineRow) bool {
 			return e.Enabled != nil && !*e.Enabled || e.Installed != nil && !*e.Installed

@@ -169,7 +169,7 @@ func readText(app *state.App, m *Model, e *docEntry) {
 					}
 					markdown.View(func() string {
 						return strings.TrimPrefix(e.td.State.Get().Text, "\ufeff")
-					}, docMarkdownOptions(app)).Style(s.Width(s.Fill)).HighlightText(noted)
+					}, m.linkedOptions(app, e)).Style(s.Width(s.Fill)).HighlightText(noted)
 				})
 			})
 		})
@@ -216,7 +216,7 @@ func editBody(app *state.App, m *Model, e *docEntry) {
 			}, func() {
 				goneDocView(app, m, e)
 			}, func() {
-				srcOnly := func() string { return sourceReason(e.td.State.Get().Text) }
+				srcOnly := func() string { return m.sourceWhy(e, e.td.State.Get()) }
 				ui.Show(func() bool { return srcOnly() != "" }, func() {
 					ui.Text(func() string {
 						why := srcOnly()

@@ -57,14 +57,6 @@ func composerDialog(app *state.App, m *Model) {
 				m.FormTargetTask.Set("")
 			}
 		})
-		ui.Watch(func() string { return m.FormEngine.Get() }, func(eng, _ string) {
-			if cur := m.FormModel.Peek(); cur != "" && !m.engineHasModel(eng, cur) {
-				m.FormModel.Set("")
-			}
-			if cur := m.FormEffort.Peek(); cur != "" && !m.engineHasEffort(eng, cur) {
-				m.FormEffort.Set("")
-			}
-		})
 		ui.Watch(func() string { return m.FormInterval.Get() }, func(v, prev string) {
 			if prev != "" && m.FormKind.Peek() == "interval" {
 				m.setScheduleFromPick()
@@ -151,16 +143,16 @@ func composerDialog(app *state.App, m *Model) {
 					}
 					_ = m.Engines.Get()
 					_ = m.FormInitEngine.Get()
-					_ = m.FormEngine.Get()
-					_ = m.FormModel.Get()
-					_ = m.FormEffort.Get()
-					allowDefault := m.FormInitEngine.Get() == ""
+					fallback := ""
+					if m.FormInitEngine.Get() == "" {
+						fallback = i18n.T("routines.engineChipDefault")
+					}
 					fieldLabel(app, i18n.T("routines.engineField"))
 					if len(m.engines()) == 0 {
 						emptyNote(app, i18n.T("routines.noEngines"))
 						return
 					}
-					enginePickers(app, m, m.FormEngine, m.FormModel, m.FormEffort, "routines-form", allowDefault)
+					enginePicker(app, m, m.FormEngine, m.FormModel, m.FormEffort, "routines-form-engine", fallback)
 				})
 				fieldLabel(app, i18n.T("routines.fieldPrompt"))
 				rTextArea(app, m.FormPrompt, "routines-form-prompt", i18n.T("routines.fieldPrompt"),
