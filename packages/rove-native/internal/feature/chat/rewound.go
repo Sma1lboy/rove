@@ -35,7 +35,7 @@ func (m *Model) canRewind() bool {
 	st := m.Rewind
 	st.tabsGen.Get()
 	s := m.current()
-	if s == nil {
+	if s == nil || m.Past.Get() {
 		return false
 	}
 	_, ok := m.ownTab(s)

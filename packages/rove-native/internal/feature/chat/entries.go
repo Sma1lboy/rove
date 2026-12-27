@@ -5,7 +5,22 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"rove-native/internal/feature"
 )
+
+func entryFrom(r RawEntry, text string, attachments []feature.Attachment) *Entry {
+	e := newEntry("t:"+strconv.Itoa(r.Index), r.Role)
+	e.Index = r.Index
+	e.Timestamp = r.Timestamp
+	e.Ref = r.Ref
+	e.copyMeta(r)
+	e.Text.Set(text)
+	e.Attachments = attachments
+	e.Tools.Set(r.Tools)
+	e.Thought.Set(r.Thought)
+	return e
+}
 
 func (m *Model) rebuild(s *session) {
 	raws := s.transcript.Entries()
@@ -19,15 +34,7 @@ func (m *Model) rebuild(s *session) {
 		e := s.byIndex[r.Index]
 		text, attachments := rich.SplitRefs(r.Text)
 		if e == nil {
-			e = newEntry("t:"+strconv.Itoa(r.Index), r.Role)
-			e.Index = r.Index
-			e.Timestamp = r.Timestamp
-			e.Ref = r.Ref
-			e.copyMeta(r)
-			e.Text.Set(text)
-			e.Attachments = attachments
-			e.Tools.Set(r.Tools)
-			e.Thought.Set(r.Thought)
+			e = entryFrom(r, text, attachments)
 		} else {
 			if e.Role != r.Role {
 				e.Role = r.Role
