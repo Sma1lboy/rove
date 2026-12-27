@@ -7,13 +7,13 @@ import { REPO, T, fakeApi, isolateTaskOpDeps, refused, run } from "./task-ops-ha
 isolateTaskOpDeps()
 
 describe("op table", () => {
-  test("only these three are destructive, and every one is served from the merged area table", () => {
+  test("only these are destructive, and every one is served from the merged area table", () => {
     expect(
       Object.entries(TASK_OPS)
         .filter(([, s]) => s.destructive)
         .map(([n]) => n)
         .sort(),
-    ).toEqual(["notes.delete", "project.forget", "task.removeWorktree"])
+    ).toEqual(["notes.delete", "project.forget", "task.deleteFar", "task.removeWorktree"])
     expect(Object.keys(TASK_OPS).filter((n) => AREA_OPS[n] !== TASK_OPS[n])).toEqual([])
   })
 
