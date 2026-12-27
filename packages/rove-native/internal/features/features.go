@@ -11,6 +11,7 @@ import (
 	"rove-native/internal/feature/connectors"
 	"rove-native/internal/feature/contextview"
 	"rove-native/internal/feature/continuechat"
+	"rove-native/internal/feature/convsearch"
 	"rove-native/internal/feature/docs"
 	"rove-native/internal/feature/files"
 	"rove-native/internal/feature/inbox"
@@ -37,9 +38,7 @@ import (
 
 func New() *feature.Registry {
 	r := &feature.Registry{}
-	handoff := func(app *state.App, taskID, tabID string) {
-		continuechat.OpenHandoff(app, taskID, tabID, func(id string) { workspace.SelectTab(app, r, taskID, id) })
-	}
+	handoff := func(app *state.App, taskID, tabID string) { app.OpenHandoff(taskID, tabID) }
 	workspace.Register(r, workspace.Hooks{
 		TerminalView:      terminal.ViewLeaf,
 		TerminalFocus:     terminal.FocusLeaf,
@@ -82,6 +81,8 @@ func New() *feature.Registry {
 	sessions.Register(r)
 	settings.Register(r)
 	inbox.Register(r)
+	r.CurrentTab = workspace.CurrentTab
+	r.SelectTab = func(app *state.App, taskID, tabID string) { workspace.SelectTab(app, r, taskID, tabID) }
 	bots.Register(r)
 	routines.Register(r)
 	kanban.Register(r)
@@ -97,7 +98,21 @@ func New() *feature.Registry {
 	contextview.Register(r, contextview.Hooks{EngineTab: workspace.EngineTab})
 	files.Register(r)
 	newsession.Register(r)
+	continuechat.Register(r, continuechat.Hooks{
+		Picker:      composer.NewPicker,
+		Files:       composer.FilesView,
+		Attach:      composer.AttachButton,
+		Drop:        composer.DropFiles,
+		Paste:       composer.PasteFiles,
+		Pending:     composer.PendingFiles,
+		DropPending: composer.DropPending,
+		Plate:       newsession.Plate,
+		SelectTab: func(app *state.App, r *feature.Registry, taskID, tabID string) {
+			workspace.SelectTab(app, r, taskID, tabID)
+		},
+	})
 	worktrees.Register(r)
+	convsearch.ShowChat = workspace.ShowChat
 	landflow.SetHooks(landflow.Hooks{Prefill: chat.PrefillDraft})
 	update.Register(r)
 	update.RegisterWhatsNew(r)
@@ -188,7 +203,11 @@ func New() *feature.Registry {
 		Title:    func() string { return i18n.T("shell.cmdAttentionNext") },
 		Keywords: "attention next inbox 下一个",
 		Bindings: []string{"attention.next"},
-		Run:      func(app *state.App) { jumpNextAttention(app) },
+		Run: func(app *state.App) {
+			if !workspace.JumpPaneAlert(app) {
+				desktop.NextAttention(app)
+			}
+		},
 	})
 	if _, ok := r.Page("kanban"); ok {
 		r.AddCommand(feature.Command{ID: "shell.kanban", Title: func() string { return i18n.T("shell.cmdKanban") }, Keywords: "kanban issues", Bindings: []string{"kanban.open"}, Live: func(app *state.App) bool { return app.Mods.Get()["kanban"] }, Run: func(app *state.App) { app.Page.Set("kanban") }})
@@ -197,35 +216,4 @@ func New() *feature.Registry {
 		r.AddCommand(feature.Command{ID: "shell.issues", Title: func() string { return i18n.T("shell.cmdIssues") }, Keywords: "github issues", Bindings: []string{"workItems.open"}, Live: func(app *state.App) bool { return app.Mods.Get()["issues"] }, Run: func(app *state.App) { app.Page.Set("issues") }})
 	}
 	return r
-}
-
-func jumpNextAttention(app *state.App) {
-	if workspace.JumpPaneAlert(app) {
-		return
-	}
-	payload := app.Payload.Peek()
-	selected := app.Selected.Peek()
-	ids := make([]string, 0, len(app.Tasks.Peek()))
-	for _, row := range app.Tasks.Peek() {
-		if !row.Routine && !row.Deleting {
-			ids = append(ids, row.ID)
-		}
-	}
-	at := -1
-	for i, id := range ids {
-		if id == selected {
-			at = i
-			break
-		}
-	}
-	for step := 1; step <= len(ids); step++ {
-		idx := (at + step + len(ids)) % len(ids)
-		id := ids[idx]
-		for _, row := range payload.Attention {
-			if row.TaskID == id && !row.Later {
-				app.Select(id)
-				return
-			}
-		}
-	}
 }

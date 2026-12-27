@@ -37,6 +37,7 @@ type Changes struct {
 	Added      int  `json:"added"`
 	Deleted    int  `json:"deleted"`
 	Unreadable bool `json:"unreadable"`
+	Ahead      int  `json:"ahead"`
 }
 
 type BotSaid struct {
@@ -96,6 +97,7 @@ type Task struct {
 	Changes          *Changes             `json:"changes"`
 	BotSaid          *BotSaid             `json:"botSaid"`
 	Deleting         bool                 `json:"deleting"`
+	Muted            bool                 `json:"muted"`
 	ParentTaskID     string               `json:"parentTaskId"`
 	DispatcherTaskID string               `json:"dispatcherTaskId"`
 	Machine          *Machine             `json:"machine"`
@@ -242,8 +244,6 @@ type Payload struct {
 	InboxChannels []Channel   `json:"inboxChannels"`
 }
 
-func isRoutineState(s string) bool { return s == "routine_failed" }
-
 func AvailableAttention(p Payload, tabs map[string][]Tab) []Attention {
 	live := make(map[string]bool, len(p.Tasks))
 	for _, t := range p.Tasks {
@@ -253,7 +253,7 @@ func AvailableAttention(p Payload, tabs map[string][]Tab) []Attention {
 	}
 	out := make([]Attention, 0, len(p.Attention))
 	for _, row := range p.Attention {
-		if row.GateID != "" || row.State == "decision_needed" || isRoutineState(row.State) {
+		if row.GateID != "" || row.State == "decision_needed" || IsRoutineState(row.State) {
 			out = append(out, row)
 			continue
 		}

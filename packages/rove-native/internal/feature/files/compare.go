@@ -39,7 +39,8 @@ func compareView(app *state.App, _ *feature.Registry) {
 	m := modelFor(app)
 	m.loadCompare(app)
 	ui.Watch(func() string {
-		return fmt.Sprintf("%s|%d", app.Selected.Get(), m.compareRev.Get())
+		// The attempts of a round just started are listed a moment later.
+		return fmt.Sprintf("%s|%d|%d", app.Selected.Get(), m.compareRev.Get(), len(app.Tasks.Get()))
 	}, func(_, _ string) { m.loadCompare(app) })
 	ui.DynamicOn(func() string {
 		return fmt.Sprintf("%s|%d", app.Selected.Get(), m.compareRev.Get())

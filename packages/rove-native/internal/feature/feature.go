@@ -77,6 +77,28 @@ type Attachment struct {
 	Kind string
 }
 
+// EngineSet is one engine choice; an empty model or effort is the engine's own default.
+type EngineSet struct {
+	Engine, Model, Effort string
+}
+
+// EnginePicker is the composer's engine, model and effort choice for a prompt
+// outside the chat composer. Reads are tracked. UI thread.
+type EnginePicker interface {
+	// Reset starts a new form: want is what the source used, avoid a protocol
+	// that must not be picked, machine where the engine would run.
+	Reset(want EngineSet, avoid, machine string)
+	Set() EngineSet
+	Name() string
+	Ready() bool
+	Problem() string
+	Cycle()
+	Open()
+	Chip(disabled func() bool)
+	// Keep remembers the model and effort used, for the next form.
+	Keep()
+}
+
 type ComposerHandle struct {
 	TaskID               func() string
 	TabID                func() string
@@ -152,6 +174,9 @@ type Command struct {
 }
 
 type Registry struct {
+	SelectTab  func(app *state.App, taskID, tabID string)
+	CurrentTab func(app *state.App, taskID string) string
+
 	initialPage    string
 	sidebar        []SidebarSlot
 	pages          []Page
