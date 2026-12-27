@@ -236,3 +236,19 @@ func (p *pane) focusTerm() bool {
 	el.Focus()
 	return true
 }
+
+func ScrollPage(app *state.App, taskID, tabID, leafID string, direction int) {
+	m := managerIf(app)
+	if m == nil {
+		return
+	}
+	p := m.activePane(taskID, tabID, leafID)
+	if p == nil {
+		return
+	}
+	if term := p.Term.Peek(); term != nil {
+		view := term.Viewport()
+		term.ScrollToRow(view.Top + direction*view.Rows)
+		p.refreshScrolled(p.currentActive())
+	}
+}

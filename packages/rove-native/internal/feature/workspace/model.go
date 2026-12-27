@@ -17,6 +17,7 @@ type Hooks struct {
 	TerminalView      func(app *state.App, taskID, tabID, leafID string, focus ...func() bool)
 	TerminalFocus     func(app *state.App, taskID, tabID, leafID string) bool
 	TerminalSearch    func(app *state.App, taskID, tabID, leafID string) bool
+	TerminalPage      func(app *state.App, taskID, tabID, leafID string, direction int)
 	TerminalSize      func(app *state.App, taskID, tabID, leafID string) (cols, rows int, ok bool)
 	TerminalKeys      func(app *state.App, fn func(mods ui.Modifiers, key ui.Key) bool)
 	TerminalFocusHook func(app *state.App, fn func(taskID, tabID, leafID string))

@@ -119,6 +119,16 @@ func (m *Model) searchActive() {
 	}
 }
 
+func (m *Model) pageActive(direction int) {
+	ts := m.currentTask()
+	if ts == nil || m.hooks.TerminalPage == nil {
+		return
+	}
+	if tab, ok := m.selected(ts); ok && !m.effectiveChatPeek(ts, tab) {
+		m.hooks.TerminalPage(m.app, ts.taskID, tab.ID, m.selectedLeaf(ts, tab), direction)
+	}
+}
+
 func (m *Model) handleKey(mods ui.Modifiers, key ui.Key) bool {
 	if keys.For(m.app) == nil {
 		keys.Init(m.app)
