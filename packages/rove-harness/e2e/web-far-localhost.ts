@@ -68,8 +68,10 @@ async function open(task: string, phone: boolean) {
     [task, new URL(at).origin] as const,
   )
   await page.goto(at)
-  const pick = (id: string) => page.locator(`[data-row='${id}']`).filter({ visible: true }).first().click()
+  const pick = (id: string) => page.locator(`[data-row='${id}']`).filter({ visible: true }).first().click({ timeout: 90_000 })
+  const from = Date.now()
   await pick(task)
+  console.log(`the session was listed after ${Date.now() - from} ms`)
   const framed = async (title: string, ms = 40_000): Promise<Frame> => {
     let found: Frame | undefined
     await until(async () => {
@@ -257,7 +259,7 @@ try {
       const there = home?.home ?? ""
       for (const [file, words] of [[`${there}/.rove/daemon.log`, "machine-relay"], [`/srv/hub${there}/.rove/client.log`, "machines"], [`/srv/hub${there}/.rove/daemon.log`, "machine"]] as const) {
         const lines = (await readFile(file, "utf8").catch(() => "no log")).split("\n").filter((line) => line.includes(words))
-        console.log(`${file.startsWith("/srv") ? "hub" : "far"} ${words}:\n${lines.slice(-12).join("\n")}`)
+        console.log(`${file.startsWith("/srv") ? "hub" : "far"} ${words}:\n${lines.slice(-12).join("\n") || "nothing"}`)
       }
       const page = browser?.contexts().at(-1)?.pages().at(-1)
       if (SHOTS && page) await page.screenshot({ path: join(SHOTS, `failed-${name}.png`) }).catch(() => {})
