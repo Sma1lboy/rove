@@ -71,7 +71,6 @@ func cursorOf(prefs state.Prefs) cursorLook {
 	return cursorLook{terminalCursor(prefs), prefs.TermCursorBlink}
 }
 
-// The terminal takes its cursor only when it is made, so a change makes it again.
 func (p *pane) setCursor(prefs state.Prefs) {
 	a := p.currentActive()
 	if a == nil || a.cursor == cursorOf(prefs) || p.s == nil || p.Held.Peek().Text != "" {

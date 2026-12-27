@@ -44,7 +44,6 @@ var (
 	sansFont = ui.NewSignal(SansFont)
 )
 
-// Mono and Sans are the fonts in use: the person's, else the theme's, ahead of the built-in ones.
 func Mono() string { return monoFont.Get() }
 
 func Sans() string { return sansFont.Get() }
