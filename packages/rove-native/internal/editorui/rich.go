@@ -178,6 +178,9 @@ func (v *RichView) step(by int) {
 }
 
 func (v *RichView) closeFind() {
+	if hits, at := v.hits(), v.find.at.Peek(); at >= 0 && at < len(hits) {
+		v.RT.SetSelection(hits[at], hits[at]+len([]rune(v.find.query.Peek())))
+	}
 	v.find.open.Set(false)
 	v.find.spans.Set(v.find.spans.Peek() + 1)
 }

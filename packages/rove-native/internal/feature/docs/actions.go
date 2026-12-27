@@ -299,7 +299,8 @@ func (m *Model) putBack(e *docEntry, version DocVersion, undoing bool) {
 			e.td.ReadAgain()
 			m.loadHistory(e, false)
 			if reply.Trash != "" {
-				m.notify(fill(trPeek("docs.restoredTrash"), "path", reply.Trash))
+				trash := reply.Trash
+				m.notifyAction(fill(trPeek("docs.restoredTrash"), "path", trash), trPeek("docs.copyPath"), func() { m.copyText(trash, trash) })
 				return
 			}
 			msg := trPeek("docs.restored")

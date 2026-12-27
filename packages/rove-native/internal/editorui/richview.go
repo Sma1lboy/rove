@@ -67,7 +67,22 @@ func (v *RichView) options(readOnly bool) richtext.EditorOptions {
 				}
 			}
 		},
-		OnCommand: func(name string) bool { return name == "paste" && !readOnly && v.pasteMarkdown() },
+		OnCommand: func(name string) bool {
+			switch name {
+			case "paste":
+				return !readOnly && v.pasteMarkdown()
+			case "copy":
+				return v.copyMarkdown()
+			case "cut":
+				if readOnly || !v.copyMarkdown() {
+					return false
+				}
+				v.RT.InsertText("")
+				v.changed()
+				return true
+			}
+			return false
+		},
 		OnLinkCommand: func() {
 			v.editLink()
 		},
@@ -103,6 +118,20 @@ func openLink(url string) {
 	if strings.HasPrefix(low, "http://") || strings.HasPrefix(low, "https://") || strings.HasPrefix(low, "mailto:") {
 		_ = desktop.OpenURL(url)
 	}
+}
+
+func (v *RichView) copyMarkdown() bool {
+	c := ui.Current()
+	a, z := v.RT.Selection()
+	if _, _, _, st := v.caretParagraph(); c == nil || a == z || st.CodeBlock || st.Row != richtext.NoRow {
+		return false
+	}
+	picked := v.RT.Text().Slice(min(a, z), max(a, z))
+	c.Clipboard().SetData(transfer.New(transfer.NewItem(
+		transfer.Bytes(transfer.HTML, []byte(picked.HTML())),
+		transfer.Bytes(transfer.Text, []byte(strings.TrimSuffix(picked.Markdown(), "\n"))),
+	)))
+	return true
 }
 
 func (v *RichView) pasteMarkdown() bool {
