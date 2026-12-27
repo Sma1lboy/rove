@@ -101,7 +101,7 @@ func (v *chatScreen) queueTray() {
 		elsewhere := 0
 		stale := false
 		for _, q := range th.Queue {
-			if q.Thread == "" {
+			if q.Thread == v.thread {
 				here = append(here, q)
 				stale = stale || q.State != ""
 			} else {
@@ -138,6 +138,9 @@ func (v *chatScreen) queueTray() {
 			}
 			if elsewhere > 0 {
 				key := "botchat.queueInThreads"
+				if v.thread != "" {
+					key = "botchat.queueOutside"
+				}
 				if elsewhere == 1 {
 					key += "One"
 				}

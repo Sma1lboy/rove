@@ -101,7 +101,6 @@ var botsideZh = map[string]string{
 	"botside.save":              "保存",
 	"botside.close":             "关闭",
 	"botside.cancel":            "取消",
-	"botside.reply":             "回复",
 }
 
 var botsideEn = map[string]string{
@@ -199,5 +198,4 @@ var botsideEn = map[string]string{
 	"botside.save":              "Save",
 	"botside.close":             "Close",
 	"botside.cancel":            "Cancel",
-	"botside.reply":             "Reply",
 }

@@ -2,12 +2,10 @@ package bots
 
 import (
 	"context"
-	"encoding/json"
 	"reflect"
 	"strings"
 	"time"
 
-	"rove-native/internal/i18n"
 	"rove-native/internal/kit"
 )
 
@@ -222,76 +220,6 @@ func groupDraftKey(id string, thread ...string) string {
 		return "group/" + id + "#" + thread[0]
 	}
 	return "group/" + id
-}
-
-func (m *Model) sendGroup(id, text string, updated int64, replyTo, thread string, files []GroupFile) {
-	text = strings.TrimSpace(text)
-	if text == "" || id == "" {
-		return
-	}
-	key := "group-send:" + id
-	if !m.claim(key) {
-		return
-	}
-	m.setBusy(key, true)
-	draftKey := groupDraftKey(id, thread)
-	once := m.onceToken(draftKey, text)
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
-		defer cancel()
-		args := map[string]any{"id": id, "updated": updated, "text": text, "queue": true, "once": once}
-		if replyTo != "" {
-			args["replyTo"] = replyTo
-		}
-		if thread != "" {
-			args["thread"] = thread
-		}
-		if len(files) > 0 {
-			list := make([]map[string]any, 0, len(files))
-			for _, f := range files {
-				list = append(list, map[string]any{"path": f.Path, "name": f.Name})
-			}
-			args["files"] = list
-		}
-		var out json.RawMessage
-		err := m.do(ctx, "bots.groupSend", args, &out)
-		m.post(func() {
-			if err != nil {
-				m.GroupErr.Set(groupSendError(err))
-				m.setBusy(key, false)
-				m.release(key)
-				return
-			}
-			m.GroupErr.Set("")
-			m.clearOnce(draftKey, text)
-			sig := m.draft(draftKey)
-			if strings.TrimSpace(sig.Peek()) == text {
-				sig.Set("")
-			}
-			m.loadGroup(id, false)
-			if thread != "" {
-				m.loadThread(id, thread)
-			}
-			m.loadThreads(id)
-			m.setBusy(key, false)
-			m.release(key)
-		})
-	}()
-}
-
-func groupSendError(err error) string {
-	msg := kit.ErrorText(err)
-	low := strings.ToLower(msg)
-	switch {
-	case strings.Contains(low, "group changed") || strings.Contains(low, "busy"):
-		return i18n.Peek("bots.groupGone")
-	case strings.Contains(low, "queue full"):
-		return i18n.Peek("bots.queueFull")
-	case strings.Contains(low, "not found"):
-		return i18n.Peek("bots.quoteMissing")
-	default:
-		return i18n.Peek("bots.groupSendError") + " " + msg
-	}
 }
 
 func (m *Model) BoardDone(id, item string, done bool) {
