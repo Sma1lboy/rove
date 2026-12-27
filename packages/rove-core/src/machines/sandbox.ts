@@ -27,7 +27,7 @@ import {
   isSandboxProvider,
   isSandboxSize,
 } from "./sandboxes/types.ts"
-import { sandboxExecShim } from "./ssh-args.ts"
+import { NO_WAKE, sandboxExecShim } from "./ssh-args.ts"
 
 export { SANDBOX_PROVIDERS, SANDBOX_SIZES, isSandboxProvider, isSandboxSize }
 export type { SandboxKeySource, SandboxProvider, SandboxSize }
@@ -277,6 +277,23 @@ export async function disposeSandboxMachine(alias: string): Promise<void> {
   removeMachine(alias)
 }
 
+export function sandboxesRoveStops(): string[] {
+  return listMachines().flatMap(({ alias, sandbox }) =>
+    isSandboxProvider(sandbox?.provider) && DRIVERS[sandbox.provider].idle ? [alias] : [],
+  )
+}
+
+async function setIdle(alias: string, act: "renew" | "stop"): Promise<void> {
+  const sandbox = getMachine(alias)?.sandbox
+  if (!sandbox || !isSandboxProvider(sandbox.provider)) return
+  const apiKey = sandboxApiKey(sandbox.provider)
+  if (apiKey) await DRIVERS[sandbox.provider].idle?.[act](apiKey, sandbox.id)
+}
+
+export const keepSandboxAwake = (alias: string): Promise<void> => setIdle(alias, "renew")
+
+export const stopSandbox = (alias: string): Promise<void> => setIdle(alias, "stop")
+
 async function runningSandboxIds(provider: SandboxProvider): Promise<Set<string>> {
   const apiKey = sandboxApiKey(provider)
   if (!apiKey) throw new Error(sandboxMissingKey(provider))
@@ -308,23 +325,32 @@ export async function pruneSandboxMachines(): Promise<MachineEntry[]> {
 }
 
 export const SANDBOX_EXEC_USAGE =
-  "usage: rove machine sandbox-exec [-t] [--provider e2b|daytona] <sandbox-id> <command>\n"
+  "usage: rove machine sandbox-exec [-t] [--no-wake] [--provider e2b|daytona] <sandbox-id> <command>\n"
 
-export function parseSandboxExecArgs(
-  argv: readonly string[],
-):
-  | { readonly tty: boolean; readonly id: string; readonly command: string; readonly provider?: SandboxProvider }
+export function parseSandboxExecArgs(argv: readonly string[]):
+  | {
+      readonly tty: boolean
+      readonly id: string
+      readonly command: string
+      readonly provider?: SandboxProvider
+      readonly wake?: false
+    }
   | { readonly help: true }
   | string {
   const rest = [...argv]
   let tty = false
   let provider: SandboxProvider | undefined
+  let wake = true
   while (rest[0]?.startsWith("-")) {
     const flag = rest.shift() as string
     if (flag === "--") break
     if (flag === "-h" || flag === "--help") return { help: true }
     if (flag === "-t") {
       tty = true
+      continue
+    }
+    if (flag === NO_WAKE) {
+      wake = false
       continue
     }
     const eq = flag.indexOf("=")
@@ -339,7 +365,7 @@ export function parseSandboxExecArgs(
   }
   const [id, ...words] = rest
   if (!id || words.length === 0) return "needs a sandbox id and a command"
-  return { tty, id, command: words.join(" "), ...(provider ? { provider } : {}) }
+  return { tty, id, command: words.join(" "), ...(provider ? { provider } : {}), ...(wake ? {} : { wake }) }
 }
 
 export async function sandboxExec(argv: readonly string[]): Promise<number> {
@@ -352,12 +378,12 @@ export async function sandboxExec(argv: readonly string[]): Promise<number> {
     process.stdout.write(SANDBOX_EXEC_USAGE)
     return 0
   }
-  const { tty, id, command, provider = "e2b" } = args
+  const { tty, id, command, provider = "e2b", wake } = args
   try {
     const driver = DRIVERS[provider]
     const apiKey = sandboxApiKey(provider)
     if (!apiKey) throw new Error(sandboxMissingKey(provider))
-    const session = await driver.connect(apiKey, id)
+    const session = await driver.connect(apiKey, id, { wake })
     return tty ? await session.tty(command) : await session.piped(command)
   } catch (err) {
     process.stderr.write(`rove: sandbox ${id}: ${err instanceof Error ? err.message : String(err)}\n`)

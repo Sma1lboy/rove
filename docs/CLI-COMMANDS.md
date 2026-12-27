@@ -163,7 +163,7 @@ rove machine sandbox github <allow|deny>
 rove machine sandbox new <e2b|daytona> [--size small|medium|large]
 rove machine sandbox list
 rove machine sandbox close <alias>
-rove machine sandbox-exec [-t] [--provider e2b|daytona] <id> <command>
+rove machine sandbox-exec [-t] [--no-wake] [--provider e2b|daytona] <id> <command>
 rove machine exec [-t] [--cwd <dir>] [--timeout <seconds>] <alias> <command>
 ```
 

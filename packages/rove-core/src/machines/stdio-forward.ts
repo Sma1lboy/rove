@@ -169,7 +169,7 @@ export async function ensureStdioForwards(args: {
   const dir = machineSocketDir(args.alias, args.home)
   mkdirSync(dir, { recursive: true, mode: 0o700 })
   sweepDeadSockets(dir)
-  const ssh = machineSshArgs(args.alias, args.config, { home: args.home })
+  const ssh = machineSshArgs(args.alias, args.config, { home: args.home, wake: false })
   const preamble = args.config.relayPreamble === true
   const daemonPath = localDaemonSocketPath(args.alias, args.home, args.config)
   await serve(daemonPath, [...ssh, relayCommand(args.config, false)], preamble)

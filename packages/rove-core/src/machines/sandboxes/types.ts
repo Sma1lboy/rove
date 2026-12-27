@@ -38,7 +38,11 @@ export interface SandboxDriver {
       readonly onProgress?: (line: string) => void
     },
   ): Promise<CreatedSandbox>
-  connect(apiKey: string, id: string): Promise<SandboxSession>
+  connect(apiKey: string, id: string, opts?: { readonly wake?: boolean }): Promise<SandboxSession>
+  readonly idle?: {
+    renew(apiKey: string, id: string): Promise<void>
+    stop(apiKey: string, id: string): Promise<void>
+  }
   running(apiKey: string): Promise<Set<string>>
   kill(apiKey: string, id: string): Promise<void>
   setupCommand(opts: { readonly githubToken?: string }): string

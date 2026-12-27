@@ -65,7 +65,7 @@ export async function runOnMachine(
       mkdirSync(machineSocketDir(alias, opts.home), { recursive: true, mode: 0o700 })
     } catch {}
   }
-  const base = machineSshArgs(alias, config, { home: opts.home, mux })
+  const base = machineSshArgs(alias, config, { home: opts.home, mux, wake: false })
   const argv = [base[0] ?? "ssh", ...(opts.sshFlags ?? []), ...base.slice(1), command]
   return await new Promise((resolve) => {
     let stdout = ""
@@ -213,7 +213,8 @@ async function probe(
       code: "SSH_FAILED",
       ssh,
       ...(windows ? { windows } : {}),
-      message: ssh === "unknown" && combined ? `${remedy}\n${combined}` : remedy,
+      message:
+        config.sandbox && combined ? combined : ssh === "unknown" && combined ? `${remedy}\n${combined}` : remedy,
     }
   }
   const pid = unansweringDaemonPid(first.stdout)

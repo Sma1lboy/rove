@@ -53,6 +53,7 @@ export interface DaemonRuntimeAdapter {
   readonly currentVersion: string
   readonly tabsPersistence?: import("../stores/tabs-store.ts").TabsPersistence
   startMachineHub?(bus: Pick<import("./event-bus.ts").DaemonEventBus, "publish" | "onPublish" | "latest">): () => void
+  startSandboxIdleWatch?(bus: Pick<import("./event-bus.ts").DaemonEventBus, "onPublish" | "latest">): () => void
   startAttachmentSweep?(log: (line: string) => void): () => void
   startWorktreePoolSweep?(log: (line: string) => void): () => void
   invokeApi?(

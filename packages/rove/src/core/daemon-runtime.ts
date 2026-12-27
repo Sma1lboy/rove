@@ -72,6 +72,7 @@ import { gitBinary } from "@sma1lboy/rove-daemon/daemon/worktree/git-binary.ts"
 import { parseAheadBehind, runGitStatus } from "@sma1lboy/rove-daemon/daemon/worktree/worktree-changes-collector.ts"
 import { TextFileError } from "@sma1lboy/rove-daemon/text-file.ts"
 import { descendantSnapshot } from "../engine/proc-descendants.ts"
+import { startSandboxIdleWatch } from "../machines/sandbox-idle.ts"
 import { latestTranscriptMtime } from "../monitor/activity.ts"
 import { deriveTitleFromSession, deriveTitleFromSessionId } from "../monitor/auto-title.ts"
 import { maybeAutoStart } from "../monitor/status-rules.ts"
@@ -115,6 +116,7 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
   tabsPersistence: stateFileTabsPersistence,
   startAttachmentSweep,
   startWorktreePoolSweep,
+  startSandboxIdleWatch,
   startMachineHub(bus) {
     let stop: (() => void) | null = null
     let stopped = false

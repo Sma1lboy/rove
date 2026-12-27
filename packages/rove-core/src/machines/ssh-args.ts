@@ -84,11 +84,16 @@ interface SshArgOptions {
   readonly home?: string
   readonly batch?: boolean
   readonly mux?: boolean
+  readonly wake?: boolean
 }
+
+export const NO_WAKE = "--no-wake"
 
 export function machineSshArgs(alias: string, config: MachineConfig, opts: SshArgOptions = {}): string[] {
   refuseSshOnRelay(config)
-  if (config.sandbox) return [sandboxExecShim(alias, opts.home), config.sandbox.id]
+  if (config.sandbox) {
+    return [sandboxExecShim(alias, opts.home), ...(opts.wake === false ? [NO_WAKE] : []), config.sandbox.id]
+  }
   return [...sshFlags(alias, config, opts), "--", sshTargetOf(config)]
 }
 
