@@ -129,7 +129,7 @@ async function desktop(far: string, other: string, linked: string): Promise<void
   const h = home as Home
   const look = await open(far, false)
   const { page, framed, shoot } = look
-  await page.waitForTimeout(1500)
+  await until(async () => (api(h, ["viewers", "--task-id", far]) as { viewers: unknown[] }).viewers.length > 0)
   const reply = api(h, ["panel-show", "--task-id", far, "--view", "browser", "--url", url]) as { shown: number; url: object }
   check("the far session is told its page can be shown", reply.shown === 1 && JSON.stringify(reply.url) === '{"reachable":true,"frameable":true,"via":"proxy"}', reply)
   await look.allow()

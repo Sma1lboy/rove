@@ -197,10 +197,10 @@ far-new.chromium	chromium	web far webkit	43		ROVE_WALK_BRIDGE=$PWD/e2e/far/bridg
 far-new.webkit	webkit	web far webkit	51		ROVE_WALK_BRIDGE=$PWD/e2e/far/bridge.sh ROVE_WALK_BROWSER=webkit bun e2e/web-far-new.ts
 far-previews.chromium	chromium	web far webkit	178		ROVE_WALK_BRIDGE=$PWD/e2e/far/bridge.sh ROVE_WALK_BROWSER=chromium bun e2e/web-far-previews.ts
 far-previews.webkit	webkit	web far webkit	203		ROVE_WALK_BRIDGE=$PWD/e2e/far/bridge.sh ROVE_WALK_BROWSER=webkit bun e2e/web-far-previews.ts
-far-localhost.chromium	chromium	web far webkit	240		ROVE_WALK_BRIDGE=$PWD/e2e/far/bridge.sh ROVE_WALK_BROWSER=chromium bun e2e/web-far-localhost.ts
-far-localhost.webkit	webkit	web far webkit	240		ROVE_WALK_BRIDGE=$PWD/e2e/far/bridge.sh ROVE_WALK_BROWSER=webkit bun e2e/web-far-localhost.ts
-far-localhost-relay.chromium	chromium	web far webkit	240		ROVE_FAR_RELAY=1 ROVE_WALK_BRIDGE=$PWD/e2e/far/bridge.sh ROVE_WALK_BROWSER=chromium bun e2e/web-far-localhost.ts
-far-localhost-relay.webkit	webkit	web far webkit	240		ROVE_FAR_RELAY=1 ROVE_WALK_BRIDGE=$PWD/e2e/far/bridge.sh ROVE_WALK_BROWSER=webkit bun e2e/web-far-localhost.ts
+far-localhost.chromium	chromium	web far webkit	70	36	ROVE_WALK_BRIDGE=$PWD/e2e/far/bridge.sh ROVE_WALK_BROWSER=chromium bun e2e/web-far-localhost.ts
+far-localhost.webkit	webkit	web far webkit	70	36	ROVE_WALK_BRIDGE=$PWD/e2e/far/bridge.sh ROVE_WALK_BROWSER=webkit bun e2e/web-far-localhost.ts
+far-localhost-relay.chromium	chromium	web far webkit	60	9	ROVE_FAR_RELAY=1 ROVE_WALK_BRIDGE=$PWD/e2e/far/bridge.sh ROVE_WALK_BROWSER=chromium bun e2e/web-far-localhost.ts
+far-localhost-relay.webkit	webkit	web far webkit	60	9	ROVE_FAR_RELAY=1 ROVE_WALK_BRIDGE=$PWD/e2e/far/bridge.sh ROVE_WALK_BROWSER=webkit bun e2e/web-far-localhost.ts
 file-list-two.chromium	chromium	web far webkit	140		ROVE_WALK_BRIDGE=$PWD/e2e/far/bridge.sh ROVE_WALK_BROWSER=chromium bun e2e/web-file-list.ts
 file-list-two.webkit	webkit	web far webkit	140		ROVE_WALK_BRIDGE=$PWD/e2e/far/bridge.sh ROVE_WALK_BROWSER=webkit bun e2e/web-file-list.ts
 file-back.chromium	chromium	site			bun e2e/web-file-back.ts
