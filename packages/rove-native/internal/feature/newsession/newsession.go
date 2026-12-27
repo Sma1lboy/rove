@@ -184,11 +184,6 @@ func View(app *state.App, _ *feature.Registry) {
 			formView(app, ns)
 		})
 	})
-	ui.AfterFrame(func() {
-		if !ns.busyFlag && ns.editor != nil && ns.editor.Valid() {
-			ns.editor.Focus()
-		}
-	})
 }
 
 func formView(app *state.App, ns *session) {

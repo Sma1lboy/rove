@@ -61,6 +61,8 @@ func composerCardView(app *state.App, ns *session) ui.Element {
 func promptArea(app *state.App, ns *session) {
 	ta := ui.TextAreaBase(ns.prompt)
 	ns.editor = ta
+	// Once, when it appears: focusing every frame took the keys from the sidebar.
+	ta.AutoFocus()
 	ta.Lines(1, 10).
 		Placeholder(func() string {
 			if ns.shellActive() {
