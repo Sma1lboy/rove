@@ -299,7 +299,8 @@ func New(cfg bridge.Config, localeOverride string, initialPage ...string) *App {
 		go a.runBootWriter()
 	}
 	a.request = a.Client.Request
-	loc := "zh"
+	// The language of the last run, or the system's, until the settings arrive.
+	loc := i18n.Normalize(mygo.App.Locale())
 	if localeOverride != "" {
 		loc = i18n.Normalize(localeOverride)
 		a.Locale = loc

@@ -47,36 +47,39 @@ func View(app *state.App, reg *feature.Registry) func() {
 			s.Width(s.Fill), s.Height(s.Fill),
 			s.Background(s.Palette.Background),
 		).Children(func() {
-			ui.Row().Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0)).Children(func() {
-				ui.Split(sidebarWidth, func() {
-					sidebar(app, reg, bar, sidebarWidth, quota)
-				}, func() {
-					workspace(app, reg, panelWidth, bar)
-				}).Gap(0).
-					Collapsed(func() bool { return !app.SidebarOpen.Get() }).
-					Reset(sidebarDefaultWidth).
-					LimitsFunc(func(room float32) ui.SplitLimits {
-						return ui.SplitLimits{FirstMin: sidebarMinWidth, FirstMax: max(sidebarMinWidth, room-320)}
-					}).
-					Style(s.Width(s.Fill), s.Height(s.Fill))
+			// Drawn anew in another language: some labels are read once, as they are made.
+			ui.DynamicOn(i18n.Current, func(string) {
+				ui.Row().Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0)).Children(func() {
+					ui.Split(sidebarWidth, func() {
+						sidebar(app, reg, bar, sidebarWidth, quota)
+					}, func() {
+						workspace(app, reg, panelWidth, bar)
+					}).Gap(0).
+						Collapsed(func() bool { return !app.SidebarOpen.Get() }).
+						Reset(sidebarDefaultWidth).
+						LimitsFunc(func(room float32) ui.SplitLimits {
+							return ui.SplitLimits{FirstMin: sidebarMinWidth, FirstMax: max(sidebarMinWidth, room-320)}
+						}).
+						Style(s.Width(s.Fill), s.Height(s.Fill))
+				})
+				statusBar(app, c)
+				commandPalette(app, reg)
+				for _, overlay := range reg.Overlays() {
+					overlay(app, reg)
+				}
+				inbox.Overlay(app, reg)
+				landflow.Dialogs(app)
+				archiveflow.Dialogs(app)
+				refreshDialog(app)
+				helpOverlay(app, reg, keyStore)
+				keyGuideOverlay(app, reg, keyStore)
+				ui.Show(func() bool { return lost.Get() }, func() {
+					desktop.BridgeLostView(app)
+				}, func() {})
+				promptdialog.Dialog(app)
+				sessions.Dialogs(app)
+				update.Dialogs(app)
 			})
-			statusBar(app, c)
-			commandPalette(app, reg)
-			for _, overlay := range reg.Overlays() {
-				overlay(app, reg)
-			}
-			inbox.Overlay(app, reg)
-			landflow.Dialogs(app)
-			archiveflow.Dialogs(app)
-			refreshDialog(app)
-			helpOverlay(app, reg, keyStore)
-			keyGuideOverlay(app, reg, keyStore)
-			ui.Show(func() bool { return lost.Get() }, func() {
-				desktop.BridgeLostView(app)
-			}, func() {})
-			promptdialog.Dialog(app)
-			sessions.Dialogs(app)
-			update.Dialogs(app)
 		})
 		ui.DynamicOnFunc(func() string {
 			snap := keyStore.SnapSignal().Get()
