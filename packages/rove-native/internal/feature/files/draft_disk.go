@@ -112,6 +112,7 @@ func (m *Model) stopDraftTimer(c *fileContent) {
 
 func (m *Model) keepOpenDrafts() {
 	for _, s := range m.sessions {
+		m.keepSession(s)
 		if c := s.content; c != nil && c.editor != nil && c.editor.Buffer.Modified() {
 			m.keepFileDraft(s, c)
 		}
