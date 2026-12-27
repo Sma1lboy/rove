@@ -1,7 +1,6 @@
 package inbox
 
 import (
-	"context"
 	"encoding/json"
 	"maps"
 	"sync"
@@ -11,6 +10,7 @@ import (
 
 	"rove-native/internal/avatar"
 	"rove-native/internal/feature"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -124,24 +124,9 @@ func (m *Model) release(key string) {
 	m.mu.Unlock()
 }
 
-func (m *Model) call(timeout time.Duration, op string, args, out any, done func(error)) {
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), timeout)
-		defer cancel()
-		err := m.app.Client.Request(ctx, op, args, out)
-		m.app.Post(func() { done(err) })
-	}()
-}
-
-func (m *Model) toast(kind, message string) {
-	if m.ctx != nil {
-		m.ctx.AddToast(ui.Toast{Type: kind, Title: message})
-	}
-}
-
 func (m *Model) fail(err error) {
 	if err != nil {
-		m.toast("error", errorText(err))
+		kit.Toast(m.ctx, "error", errorText(err))
 	}
 }
 
@@ -256,10 +241,10 @@ func (m *Model) fetchBotLooks() {
 			continue
 		}
 		id := t.ID
-		var reply struct {
+		type face struct {
 			Look json.RawMessage `json:"look"`
 		}
-		m.call(10*time.Second, "bots.avatar", map[string]any{"taskId": id}, &reply, func(err error) {
+		kit.Go(m.app, 10*time.Second, "bots.avatar", map[string]any{"taskId": id}, func(reply face, err error) {
 			var look avatar.Look
 			if err != nil || json.Unmarshal(reply.Look, &look) != nil {
 				return

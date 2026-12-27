@@ -1,8 +1,6 @@
 package inbox
 
 import (
-	"fmt"
-	"math"
 	"strings"
 
 	s "github.com/egoist/mygo/style"
@@ -10,11 +8,12 @@ import (
 
 	"rove-native/internal/avatar"
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
 func (m *Model) row(card Card, current bool, now float64) {
-	sz := m.scale()
+	sz := kit.Type(m.app)
 	peek := buildPeek(card, m.app.Payload.Peek())
 	peeking := peek != nil && m.peeked.Peek() == card.Key
 	handle := canHandle(card)
@@ -90,7 +89,7 @@ func (m *Model) row(card Card, current bool, now float64) {
 						s.FontSize(sz.Meta), s.NoShrink(true), s.TextColor(tone))
 				}
 				if !showActions {
-					ui.Text(compactAge(now-card.At)).Style(s.FontSize(sz.Meta), s.MinWidth(76), s.NoShrink(true), s.TextAlign(s.End),
+					ui.Text(kit.Age(now-card.At)).Style(s.FontSize(sz.Meta), s.MinWidth(76), s.NoShrink(true), s.TextAlign(s.End),
 						s.TextColor(func() s.Color { return m.pal().Subtle }))
 				}
 			})
@@ -99,15 +98,15 @@ func (m *Model) row(card Card, current bool, now float64) {
 			}
 			ui.Row().Style(s.Gap(2), s.PaddingRight(8), s.NoShrink(true), s.MinWidth(76), s.Justify(s.End)).Children(func() {
 				if peek != nil {
-					m.iconButton("inbox-peek:"+card.Key, "corner-up-left", peekLabel(peek.Mode), 26, peeking, func() { m.togglePeek(card) })
+					m.rowAction("inbox-peek:"+card.Key, "corner-up-left", peekLabel(peek.Mode), peeking, func() { m.togglePeek(card) })
 				}
 				if handle {
 					icon := "clock"
 					if card.Row.Later {
 						icon = "undo"
 					}
-					m.iconButton("inbox-later:"+card.Key, icon, laterLabel(card), 26, false, func() { m.mark(card, "later") })
-					m.iconButton("inbox-ack:"+card.Key, "check", i18n.T("inbox.ack"), 26, false, func() { m.mark(card, "handle") })
+					m.rowAction("inbox-later:"+card.Key, icon, laterLabel(card), false, func() { m.mark(card, "later") })
+					m.rowAction("inbox-ack:"+card.Key, "check", i18n.T("inbox.ack"), false, func() { m.mark(card, "handle") })
 				}
 			})
 		})
@@ -119,6 +118,11 @@ func (m *Model) row(card Card, current bool, now float64) {
 			m.peekBody(card, *peek)
 		}
 	})
+}
+
+func (m *Model) rowAction(key, icon, label string, on bool, onClick func()) {
+	kit.IconButton(m.app, kit.IconButtonProps{Key: key, Icon: icon, Label: kit.Fixed(label), Size: 26, IconSize: 15,
+		Active: func() bool { return on }, OnClick: onClick})
 }
 
 func (m *Model) menu(menu *ui.Menu, card Card, peek *Peek) {
@@ -153,22 +157,6 @@ func peekLabel(mode string) string {
 		return i18n.T("inbox.showOutput")
 	}
 	return i18n.T("inbox.reply")
-}
-
-func compactAge(ms float64) string {
-	sec := math.Max(0, math.Round(ms/1000))
-	if sec < 60 {
-		return fmt.Sprintf("%.0fs", sec)
-	}
-	minutes := math.Round(sec / 60)
-	if minutes < 60 {
-		return fmt.Sprintf("%.0fm", minutes)
-	}
-	hours := math.Round(minutes / 60)
-	if hours < 48 {
-		return fmt.Sprintf("%.0fh", hours)
-	}
-	return fmt.Sprintf("%.0fd", math.Round(hours/24))
 }
 
 func botPose(t *state.Task) avatar.Pose {

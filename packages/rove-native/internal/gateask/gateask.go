@@ -10,6 +10,7 @@ import (
 
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -34,10 +35,6 @@ func OptionLabel(options []state.Option, key string) string {
 	return key
 }
 
-func sizes(app *state.App) theme.TypeScale {
-	return theme.Type(func() float64 { return app.Prefs.Get().UIFontSize })
-}
-
 func pal(app *state.App) theme.Palette { return app.Palette.Get() }
 
 func Question(app *state.App, key, text string, size func() float32, onSkip func()) {
@@ -49,24 +46,8 @@ func Question(app *state.App, key, text string, size func() float32, onSkip func
 		if onSkip == nil {
 			return
 		}
-		hovered := ui.NewSignal(false)
-		label := func() string { return i18n.T("gate.skip") }
-		ui.Button("").Key(key+":skip").Label(label).Tooltip(label).OnHover(hovered.Set).OnClick(onSkip).
-			Style(s.Width(24), s.Height(24), s.Padding(0), s.Radius(999), s.NoShrink(true), s.BorderWidth(0),
-				s.Background(func() s.Color {
-					if hovered.Get() {
-						return pal(app).Hover
-					}
-					return s.Transparent
-				}),
-			).Children(func() {
-			icons.Icon("close").Style(s.Width(14), s.Height(14), s.TextColor(func() s.Color {
-				if hovered.Get() {
-					return pal(app).Ink
-				}
-				return pal(app).Muted
-			}))
-		})
+		kit.IconButton(app, kit.IconButtonProps{Key: key + ":skip", Icon: "close", Size: 24, IconSize: 14,
+			Label: func() string { return i18n.T("gate.skip") }, OnClick: onSkip})
 	})
 }
 
@@ -85,7 +66,7 @@ func Context(app *state.App, text string) {
 		s.BorderColor(func() s.Color { return pal(app).Line }), s.PaddingLeft(8),
 	).Children(func() {
 		ui.Text(text).Selectable().Style(
-			s.FontSize(sizes(app).Meta), s.LineHeight(theme.BodyLineHeight), s.Wrap(true),
+			s.FontSize(kit.Type(app).Meta), s.LineHeight(theme.BodyLineHeight), s.Wrap(true),
 			s.TextColor(func() s.Color { return pal(app).Muted }),
 		)
 	})
@@ -105,7 +86,7 @@ func Choices(app *state.App, p ChoicesProps) {
 	if len(p.Options) == 0 {
 		return
 	}
-	sz := sizes(app)
+	sz := kit.Type(app)
 	chosen := p.Chosen
 	if chosen == nil {
 		chosen = func() string { return "" }
@@ -190,7 +171,7 @@ func Answered(app *state.App, answer string) {
 		icons.Icon("check").Style(s.Width(14), s.Height(14), s.NoShrink(true),
 			s.TextColor(func() s.Color { return pal(app).Success }))
 		ui.Text(func() string { return fmt.Sprintf(i18n.T("gate.answered"), answer) }).Style(
-			s.FontSize(sizes(app).Body), s.Grow(1), s.Wrap(true),
+			s.FontSize(kit.Type(app).Body), s.Grow(1), s.Wrap(true),
 			s.TextColor(func() s.Color { return pal(app).Ink }))
 	})
 }
@@ -204,7 +185,7 @@ type OwedProps struct {
 }
 
 func Owed(app *state.App, p OwedProps) {
-	sz := sizes(app)
+	sz := kit.Type(app)
 	busy := func() bool { return p.Busy != nil && p.Busy() }
 	ui.Column().Key(p.Key).Style(
 		s.Width(s.Fill), s.Padding(10, 12), s.Gap(6), s.Radius(8), s.BorderWidth(1),
@@ -225,23 +206,15 @@ func Owed(app *state.App, p OwedProps) {
 				}
 				return i18n.T("gate.notArrived")
 			}).Style(s.FontSize(sz.Meta), s.Grow(1), s.TextColor(func() s.Color { return pal(app).Muted }))
-			hovered := ui.NewSignal(false)
-			label := func() string { return i18n.T("gate.resend") }
-			ui.Button("").Key(p.Key+":resend").Label(label).Disabled(busy).OnHover(hovered.Set).
-				OnClick(p.Resend).Style(s.Height(24), s.Padding(0, 8), s.Radius(6), s.BorderWidth(0), s.NoShrink(true),
-				s.Background(func() s.Color {
-					if hovered.Get() {
-						return pal(app).Hover
-					}
-					return s.Transparent
-				}),
-			).Children(func() {
-				ui.Text(label).Style(s.FontSize(sz.Meta), s.TextColor(func() s.Color {
-					if busy() {
-						return pal(app).Subtle
-					}
-					return pal(app).Accent
-				}))
+			kit.Link(app, p.Key+":resend", func() string { return i18n.T("gate.resend") }, func() {
+				if !busy() {
+					p.Resend()
+				}
+			}, func(palette theme.Palette) s.Color {
+				if busy() {
+					return palette.Subtle
+				}
+				return palette.Accent
 			})
 		})
 		if p.Unsure {
@@ -264,7 +237,7 @@ func Steps(app *state.App, p StepsProps) {
 	if p.Count < 2 {
 		return
 	}
-	sz := sizes(app)
+	sz := kit.Type(app)
 	ui.Row().Style(s.Width(s.Fill), s.Gap(4), s.Overflow(s.Clip)).Children(func() {
 		for i := range p.Count {
 			label := func() string {

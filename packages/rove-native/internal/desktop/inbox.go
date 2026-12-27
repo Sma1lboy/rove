@@ -1,7 +1,6 @@
 package desktop
 
 import (
-	"context"
 	"strings"
 	"sync"
 	"time"
@@ -9,6 +8,7 @@ import (
 	"github.com/egoist/mygo"
 
 	"rove-native/internal/feature"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -110,11 +110,7 @@ func reportAttention(app *state.App, attended bool) {
 		taskID = id
 	}
 	args := map[string]any{"taskId": taskID, "attended": attended}
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		_ = app.Client.Request(ctx, "ui.viewing", args, nil)
-	}()
+	kit.Go[any](app, 5*time.Second, "ui.viewing", args, nil)
 }
 
 func NextAttention(app *state.App) bool {

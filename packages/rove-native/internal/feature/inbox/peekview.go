@@ -11,6 +11,7 @@ import (
 	"rove-native/internal/gateask"
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -46,7 +47,7 @@ func (m *Model) peekBody(card Card, peek Peek) {
 
 func (m *Model) openButton(card Card) {
 	ui.Row().Children(func() {
-		m.button("inbox-open:"+card.Key, i18n.T("inbox.openTab"), linkStyle, nil, func() { m.jump(card) })
+		kit.Link(m.app, "inbox-open:"+card.Key, tr("inbox.openTab"), func() { m.jump(card) })
 	})
 }
 
@@ -69,7 +70,7 @@ func (m *Model) handoff(task *state.Task) {
 	if summary == "" && added+deleted+files == 0 {
 		return
 	}
-	sz := m.scale()
+	sz := kit.Type(m.app)
 	label := i18n.T("inbox.changed")
 	if summary != "" {
 		label = i18n.T("inbox.delivered")
@@ -111,7 +112,7 @@ func (m *Model) tailBox() {
 			s.Background(func() s.Color { return m.pal().Inset }),
 		).Children(func() {
 			ui.Text(text).Selectable().Style(
-				s.Font(theme.MonoFont), s.FontSize(m.scale().Mono), s.LineHeight(theme.BodyLineHeight), s.Wrap(true),
+				s.Font(theme.MonoFont), s.FontSize(kit.Type(m.app).Mono), s.LineHeight(theme.BodyLineHeight), s.Wrap(true),
 				s.TextColor(func() s.Color { return m.pal().Muted }),
 			)
 		})
@@ -123,10 +124,10 @@ func (m *Model) menuKeys(card Card, peek Peek) {
 	ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center)).Children(func() {
 		for _, key := range [][2]string{{"1", "1"}, {"2", "2"}, {"3", "3"}, {"4", "4"}, {i18n.T("inbox.menuEnter"), "\r"}} {
 			label, data := key[0], key[1]
-			m.button("inbox-menu-"+label, label, outlineButton, busy, func() { m.press(peek, data) })
+			kit.Button(m.app, kit.ButtonProps{Key: "inbox-menu-" + label, Label: kit.Fixed(label), Disabled: busy, OnClick: func() { m.press(peek, data) }})
 		}
 		ui.Box().Style(s.Grow(1))
-		m.button("inbox-open:"+card.Key, i18n.T("inbox.openTab"), linkStyle, nil, func() { m.jump(card) })
+		kit.Link(m.app, "inbox-open:"+card.Key, tr("inbox.openTab"), func() { m.jump(card) })
 	})
 }
 
@@ -142,7 +143,7 @@ func (m *Model) owed(peek Peek) {
 			answer = gateask.OptionLabel(gate.Options, gate.Answer.Option)
 		}
 	}
-	gateask.Question(m.app, "inbox-owed:"+gate.ID, gate.Question, m.scale().Title, nil)
+	gateask.Question(m.app, "inbox-owed:"+gate.ID, gate.Question, kit.Type(m.app).Title, nil)
 	gateask.Context(m.app, gate.Context)
 	busy := func() bool { return m.busy.Get()["resend:"+gate.ID] }
 	gateask.Owed(m.app, gateask.OwedProps{Key: "inbox-owed:" + gate.ID, Answer: answer, Unsure: gate.Unsure, Busy: busy,
@@ -190,7 +191,7 @@ func (m *Model) gate(peek Peek) {
 	if !done && len(skippable) > 0 {
 		skip = func() { m.skip(skippable) }
 	}
-	gateask.Question(m.app, "inbox-gate:"+gate.ID, gate.Question, m.scale().Title, skip)
+	gateask.Question(m.app, "inbox-gate:"+gate.ID, gate.Question, kit.Type(m.app).Title, skip)
 	gateask.Context(m.app, gate.Context)
 	m.gateFace(gate, done || busy())
 	m.tailBox()
@@ -200,7 +201,7 @@ func (m *Model) gate(peek Peek) {
 	}
 	gateask.Choices(m.app, gateask.ChoicesProps{
 		Key: "inbox-option:" + gate.ID, Options: gate.Options, Recommended: gate.Recommended,
-		Chosen: func() string { return m.chosen.Get()[gate.ID] }, Busy: busy, Size: m.scale().Body,
+		Chosen: func() string { return m.chosen.Get()[gate.ID] }, Busy: busy, Size: kit.Type(m.app).Body,
 		OnPick: func(key string) { m.answer(gate, key, "") },
 	})
 	m.replyForm(gateDraftKey(gate.ID), "gate:"+gate.ID, false, func(text string) { m.answer(gate, "", text) })
@@ -215,7 +216,7 @@ func (m *Model) gateFace(gate state.Gate, locked bool) {
 	ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center)).Children(func() {
 		avatar.View(avatar.Props{Look: look, Size: 40, Still: true, Ring: m.pal().Sidebar})
 		if !locked {
-			m.button("inbox-face:"+gate.ID, i18n.T("gate.faceEdit"), linkStyle, nil, func() {
+			kit.Link(m.app, "inbox-face:"+gate.ID, tr("gate.faceEdit"), func() {
 				if editing {
 					m.faceOpen.Set("")
 					return
@@ -228,7 +229,7 @@ func (m *Model) gateFace(gate state.Gate, locked bool) {
 		avatar.LookPicker(m.pal(), "", look, func(next avatar.Look) {
 			m.picked[gate.ID] = next
 			m.looks.Update(func(v int) int { return v + 1 })
-		}, m.scale())
+		}, kit.Type(m.app))
 	}
 }
 
@@ -260,7 +261,7 @@ func (m *Model) replyForm(draftKey, busyKey string, focus bool, submit func(stri
 			send()
 			return true
 		}).Style(
-			s.Grow(1), s.MinWidth(0), s.Padding(8, 12), s.Radius(8), s.FontSize(m.scale().Body), s.LineHeight(theme.BodyLineHeight),
+			s.Grow(1), s.MinWidth(0), s.Padding(8, 12), s.Radius(8), s.FontSize(kit.Type(m.app).Body), s.LineHeight(theme.BodyLineHeight),
 			s.TextColor(func() s.Color { return m.pal().Ink }),
 			s.Background(func() s.Color { return m.pal().Inset }),
 			s.BorderWidth(1), s.BorderColor(func() s.Color { return m.pal().Line }),
@@ -293,7 +294,7 @@ func (m *Model) replyForm(draftKey, busyKey string, focus bool, submit func(stri
 
 func (m *Model) messagePeek(card Card) {
 	msg := m.message.Get()
-	sz := m.scale()
+	sz := kit.Type(m.app)
 	text := msg.body
 	switch {
 	case msg.broken:
@@ -304,8 +305,8 @@ func (m *Model) messagePeek(card Card) {
 	ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Align(s.Center)).Children(func() {
 		ui.Text(msg.from).Style(s.FontSize(sz.Body), s.FontWeight(s.Medium), s.Grow(1), s.MinWidth(0), s.SingleLine(true),
 			s.TextColor(func() s.Color { return m.pal().Ink }))
-		m.button("inbox-to-agent:"+card.Key, i18n.T("inbox.toAgent"), outlineButton,
-			func() bool { return m.busy.Get()["toAgent:"+card.TaskID] }, func() { m.toAgent(card.TaskID) })
+		kit.Button(m.app, kit.ButtonProps{Key: "inbox-to-agent:" + card.Key, Label: tr("inbox.toAgent"),
+			Disabled: func() bool { return m.busy.Get()["toAgent:"+card.TaskID] }, OnClick: func() { m.toAgent(card.TaskID) }})
 	})
 	ui.Text(text).Selectable().Style(s.FontSize(sz.Body), s.LineHeight(1.5), s.Wrap(true),
 		s.TextColor(func() s.Color { return m.pal().Ink }))

@@ -6,33 +6,25 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/egoist/mygo/ui"
-
-	"rove-native/internal/bridge"
 	"rove-native/internal/gateask"
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
 const showPick = 300 * time.Millisecond
 
 func errorText(err error) string {
-	var api *bridge.APIError
-	switch {
-	case errors.Is(err, bridge.ErrNotConnected) || (errors.As(err, &api) && api.Code == "NOT_CONNECTED"):
-		return i18n.T("inbox.notConnected")
-	case errors.As(err, &api) && api.Code == "UNKNOWN_OP":
+	switch kit.ErrorCode(err) {
+	case "UNKNOWN_OP":
 		return i18n.T("inbox.oldBridge")
-	case errors.As(err, &api) && api.Code == "AWAITING_PERMISSION":
+	case "AWAITING_PERMISSION":
 		return i18n.T("inbox.atMenu")
-	case errors.As(err, &api) && api.Message != "":
-		return api.Message
-	case errors.As(err, &api):
-		return api.Code
-	case errors.Is(err, context.DeadlineExceeded):
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
 		return i18n.T("inbox.timedOut")
 	}
-	return err.Error()
+	return kit.ErrorText(err)
 }
 
 func gateDraftKey(id string) string { return "gate/" + id }
@@ -54,11 +46,11 @@ func (m *Model) answer(gate state.Gate, option, text string) {
 	}
 	m.step.Set(gate.ID)
 	put(m.busy, key, true)
-	var reply struct {
+	type answered struct {
 		Delivered bool `json:"delivered"`
 		Pending   bool `json:"pending"`
 	}
-	m.call(20*time.Second, "gate.answer", args, &reply, func(err error) {
+	kit.Go(m.app, 20*time.Second, "gate.answer", args, func(reply answered, err error) {
 		drop(m.busy, key)
 		m.release(key)
 		if err != nil {
@@ -67,7 +59,7 @@ func (m *Model) answer(gate state.Gate, option, text string) {
 			return
 		}
 		if !reply.Delivered && !reply.Pending {
-			m.toast("info", i18n.T("inbox.gateKept"))
+			kit.Toast(m.ctx, "", i18n.T("inbox.gateKept"))
 		}
 		label := text
 		if option != "" {
@@ -96,7 +88,7 @@ func (m *Model) resend(gateID string) {
 		return
 	}
 	put(m.busy, key, true)
-	m.call(15*time.Second, "gate.resend", map[string]any{"gateId": gateID}, nil, func(err error) {
+	kit.Go(m.app, 15*time.Second, "gate.resend", map[string]any{"gateId": gateID}, func(_ any, err error) {
 		m.release(key)
 		drop(m.busy, key)
 		m.fail(err)
@@ -104,9 +96,8 @@ func (m *Model) resend(gateID string) {
 }
 
 func (m *Model) gateFailed(err error) {
-	var api *bridge.APIError
-	if errors.As(err, &api) && api.Code == "GATE_NOT_OPEN" {
-		m.toast("error", i18n.T("inbox.skipSettled"))
+	if kit.ErrorCode(err) == "GATE_NOT_OPEN" {
+		kit.Toast(m.ctx, "error", i18n.T("inbox.skipSettled"))
 		return
 	}
 	m.fail(err)
@@ -120,27 +111,21 @@ func (m *Model) skip(ids []string) {
 		put(m.skipped, id, true)
 	}
 	args := map[string]any{"gateIds": ids}
-	m.call(15*time.Second, "gate.skip", args, nil, func(err error) {
+	kit.Go(m.app, 15*time.Second, "gate.skip", args, func(_ any, err error) {
 		if err != nil {
 			drop(m.skipped, ids...)
 			m.gateFailed(err)
 			return
 		}
-		if m.ctx == nil {
-			return
-		}
-		m.ctx.AddToast(ui.Toast{
-			ID: "inbox-skip-" + ids[0], Title: i18n.T("inbox.skipped"), Action: i18n.T("inbox.undo"), Timeout: 8 * time.Second,
-			OnAction: func() {
-				m.call(15*time.Second, "gate.unskip", args, nil, func(err error) {
-					if err != nil {
-						m.gateFailed(err)
-						return
-					}
-					drop(m.skipped, ids...)
-				})
-			},
-		})
+		kit.ToastAction(m.ctx, "", i18n.T("inbox.skipped"), i18n.T("inbox.undo"), func() {
+			kit.Go(m.app, 15*time.Second, "gate.unskip", args, func(_ any, err error) {
+				if err != nil {
+					m.gateFailed(err)
+					return
+				}
+				drop(m.skipped, ids...)
+			})
+		}, ids...)
 	})
 }
 
@@ -157,7 +142,7 @@ func (m *Model) episode(row state.Attention, action string) {
 	} else if row.EpisodeKey != "" {
 		args["key"] = row.EpisodeKey
 	}
-	m.call(15*time.Second, "attention.update", args, nil, m.fail)
+	kit.Go(m.app, 15*time.Second, "attention.update", args, func(_ any, err error) { m.fail(err) })
 }
 
 func (m *Model) mark(card Card, action string) {
@@ -168,7 +153,7 @@ func (m *Model) mark(card Card, action string) {
 		if peek := buildPeek(card, m.app.Payload.Peek()); peek != nil && m.peeked.Peek() != card.Key {
 			m.togglePeek(card)
 		}
-		m.toast("info", i18n.T("inbox.answerFirst"))
+		kit.Toast(m.ctx, "", i18n.T("inbox.answerFirst"))
 		return
 	}
 	if action == "later" && card.Row.Later {
@@ -211,8 +196,6 @@ func (m *Model) resume(rows []state.Attention) {
 		}
 	}
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
-		defer cancel()
 		var held, failed int
 		var message string
 		var first error
@@ -224,7 +207,7 @@ func (m *Model) resume(rows []state.Attention) {
 					Code   string `json:"code"`
 				} `json:"results"`
 			}
-			if err := m.app.Client.Request(ctx, "task.resumeInterrupted", args, &reply); err != nil {
+			if err := kit.Call(m.app, 60*time.Second, "task.resumeInterrupted", args, &reply); err != nil {
 				first = err
 				break
 			}
@@ -244,10 +227,10 @@ func (m *Model) resume(rows []state.Attention) {
 			drop(m.busy, "resume")
 			m.fail(first)
 			if held > 0 {
-				m.toast("error", fmt.Sprintf(i18n.T("inbox.resumeHeld"), held))
+				kit.Toast(m.ctx, "error", fmt.Sprintf(i18n.T("inbox.resumeHeld"), held))
 			}
 			if failed > 0 {
-				m.toast("error", fmt.Sprintf(i18n.T("inbox.resumeFailed"), failed, message))
+				kit.Toast(m.ctx, "error", fmt.Sprintf(i18n.T("inbox.resumeFailed"), failed, message))
 			}
 		})
 	}()

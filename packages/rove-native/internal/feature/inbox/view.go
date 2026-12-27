@@ -12,6 +12,7 @@ import (
 	"rove-native/internal/feature"
 	"rove-native/internal/i18n"
 	"rove-native/internal/icons"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 	"rove-native/internal/theme"
 )
@@ -53,31 +54,25 @@ func Overlay(app *state.App, reg *feature.Registry) {
 			s.Background(s.RGBA(0, 0, 0, 0.4)),
 		)
 		panel.Label(func() string { return i18n.T("inbox.title") }).Style(
-			s.Width(620), s.MaxWidth(s.Percent(100)), s.MaxHeight(s.Percent(76)),
-			s.Padding(24), s.Gap(16), s.Radius(12),
-			s.Background(func() s.Color { return app.Palette.Get().Sidebar }),
-			s.BorderWidth(1), s.BorderColor(func() s.Color { return app.Palette.Get().Line }),
+			kit.Panel(app, 620), s.MaxWidth(s.Percent(100)), s.MaxHeight(s.Percent(76)),
+			s.Padding(24), s.Gap(16),
 			s.Shadow(s.BoxShadow{Y: 16, Blur: 48, Color: s.RGBA(0, 0, 0, 0.5)}),
 		).OverlayShortcut(0, ui.KeyEscape, m.escape)
 		m.dialog()
 	})
 }
 
-func (m *Model) scale() theme.TypeScale {
-	return theme.Type(func() float64 { return m.app.Prefs.Get().UIFontSize })
-}
-
 func (m *Model) pal() theme.Palette { return m.app.Palette.Get() }
 
 func (m *Model) dialog() {
-	sz := m.scale()
+	sz := kit.Type(m.app)
 	m.shortcuts()
 	ui.Row().Style(s.Width(s.Fill), s.Align(s.Center), s.Gap(8)).Children(func() {
 		ui.Text(func() string { return i18n.T("inbox.title") }).Style(
 			s.FontSize(sz.Display), s.FontWeight(s.Semibold), s.LineHeight(theme.BodyLineHeight), s.Grow(1), s.SingleLine(true),
 			s.TextColor(func() s.Color { return m.pal().Ink }),
 		)
-		m.iconButton("inbox-close", "close", i18n.Peek("inbox.close"), 28, false, func() { m.hide() })
+		kit.CloseButton(m.app, "inbox-close", m.hide)
 	})
 	ui.ScrollView().Style(s.Width(s.Fill), s.MinHeight(0), s.Shrink(1)).Children(func() {
 		ui.Column().Key("inbox-body").Style(s.Width(s.Fill), s.Gap(12), s.Padding(2)).Focusable().AutoFocus().Children(func() {
@@ -138,7 +133,7 @@ func (m *Model) body() {
 	_ = m.cursor.Get()
 	_ = m.peeked.Get()
 	_ = m.step.Get()
-	sz := m.scale()
+	sz := kit.Type(m.app)
 	attention, recent := m.cards()
 	pending := len(clearable(attention))
 	botID := m.app.InboxBot.Get()
@@ -152,7 +147,7 @@ func (m *Model) body() {
 			m.botFilter(botID)
 		}
 		if pending > 0 {
-			m.button("inbox-ack-all", i18n.T("inbox.ackAll"), pillButton, nil, func() { m.confirm.Set(true) })
+			kit.Button(m.app, kit.ButtonProps{Key: "inbox-ack-all", Label: tr("inbox.ackAll"), Pill: true, OnClick: func() { m.confirm.Set(true) }})
 		}
 	})
 	if m.confirm.Get() && pending > 0 {
@@ -200,17 +195,34 @@ func (m *Model) botFilter(botID string) {
 			continue
 		}
 		bot := t
-		m.button("inbox-show-all", bot.Name(), pillButton, nil, func() { m.app.InboxBot.Set("") }, func() {
-			avatar.View(avatar.Props{Repo: bot.Repo, Look: m.botLook(bot.ID), Pose: botPose(&bot), Size: 16, Still: true, Ring: m.pal().Sidebar})
-		}, func() {
-			icons.Icon("close").Style(s.Width(12), s.Height(12), s.TextColor(func() s.Color { return m.pal().Muted }))
-		}).Tooltip(func() string { return i18n.T("inbox.showAll") })
+		m.botChip(&bot)
 		return
 	}
 }
 
+// botChip clears the inbox's filter to one bot.
+func (m *Model) botChip(bot *state.Task) {
+	hovered := ui.NewSignal(false)
+	clear := func() string { return i18n.T("inbox.showAll") }
+	ui.Button("").Key("inbox-show-all").Label(clear).Tooltip(clear).OnHover(hovered.Set).
+		OnClick(func() { m.app.InboxBot.Set("") }).Style(
+		s.Height(28), s.Padding(0, 12), s.Radius(999), s.Gap(6), s.Align(s.Center), s.NoShrink(true),
+		s.BorderWidth(1), s.BorderColor(func() s.Color { return m.pal().Line }),
+		s.Background(func() s.Color {
+			if hovered.Get() {
+				return m.pal().Hover
+			}
+			return s.Transparent
+		}),
+	).Children(func() {
+		avatar.View(avatar.Props{Repo: bot.Repo, Look: m.botLook(bot.ID), Pose: botPose(bot), Size: 16, Still: true, Ring: m.pal().Sidebar})
+		ui.Text(bot.Name()).Style(s.FontSize(kit.Type(m.app).Meta), s.SingleLine(true), s.TextColor(func() s.Color { return m.pal().Ink }))
+		icons.Icon("close").Style(s.Width(12), s.Height(12), s.TextColor(func() s.Color { return m.pal().Muted }))
+	})
+}
+
 func (m *Model) confirmBox(count int) {
-	sz := m.scale()
+	sz := kit.Type(m.app)
 	ui.Column().Style(
 		s.Width(s.Fill), s.Gap(4), s.Padding(16), s.Radius(12), s.BorderWidth(1),
 		s.BorderColor(func() s.Color { return m.pal().Line }),
@@ -221,8 +233,8 @@ func (m *Model) confirmBox(count int) {
 		ui.Text(func() string { return i18n.T("inbox.ackAllBody") }).Style(
 			s.FontSize(sz.Meta), s.LineHeight(1.5), s.Wrap(true), s.TextColor(func() s.Color { return m.pal().Subtle }))
 		ui.Row().Style(s.Width(s.Fill), s.Gap(8), s.Justify(s.End), s.PaddingTop(12)).Children(func() {
-			m.button("inbox-confirm-cancel", i18n.T("inbox.cancel"), raisedButton, nil, func() { m.confirm.Set(false) })
-			m.button("inbox-confirm-all", i18n.T("inbox.ackAll"), dangerButton, nil, m.handleAll)
+			kit.Button(m.app, kit.ButtonProps{Key: "inbox-confirm-cancel", Label: tr("inbox.cancel"), Height: 32, OnClick: func() { m.confirm.Set(false) }})
+			kit.Button(m.app, kit.ButtonProps{Key: "inbox-confirm-all", Label: tr("inbox.ackAll"), Tone: kit.Danger, Height: 32, OnClick: m.handleAll})
 		})
 	})
 }
@@ -253,108 +265,23 @@ func (m *Model) interrupted(attention []Card, filtered bool) {
 		s.Width(s.Fill), s.Padding(8, 12), s.Gap(12), s.Align(s.Center), s.Radius(8),
 		s.Background(func() s.Color { return m.pal().Inset }),
 	).Children(func() {
-		ui.Text(label).Style(s.FontSize(m.scale().Body), s.Grow(1), s.MinWidth(0), s.TextColor(func() s.Color { return m.pal().Ink }))
-		m.button("inbox-resume", action, linkStyle, func() bool { return resuming }, func() {
-			if filtered {
-				m.resume(rows)
-				return
-			}
-			m.resume(nil)
-		})
-	})
-}
-
-type buttonKind int
-
-const (
-	pillButton buttonKind = iota
-	raisedButton
-	dangerButton
-	linkStyle
-	outlineButton
-)
-
-func (m *Model) button(key, label string, kind buttonKind, disabled func() bool, onClick func(), around ...func()) ui.Element {
-	hovered := ui.NewSignal(false)
-	off := func() bool { return disabled != nil && disabled() }
-	radius, height := float32(8), float32(28)
-	if kind == pillButton {
-		radius = 999
-	}
-	if kind == raisedButton || kind == dangerButton {
-		height = 32
-	}
-	el := ui.Button("").Key(key).Label(label).Disabled(off).OnHover(hovered.Set).OnClick(func() {
-		if !off() {
-			onClick()
-		}
-	})
-	el.Style(
-		s.MinHeight(height), s.Padding(0, 12), s.Radius(radius), s.Gap(6), s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true),
-		s.BorderWidth(map[bool]float32{true: 1}[kind == pillButton || kind == outlineButton]),
-		s.BorderColor(func() s.Color { return m.pal().Line }),
-		s.Background(func() s.Color {
-			p := m.pal()
-			switch {
-			case kind == dangerButton:
-				return p.Error
-			case hovered.Get() && !off():
-				return p.Hover
-			case kind == raisedButton:
-				return p.Menu
-			}
-			return s.Transparent
-		}),
-	).Children(func() {
-		if len(around) > 0 {
-			around[0]()
-		}
-		ui.Text(label).Style(s.FontSize(m.scale().Meta), s.SingleLine(true), s.TextColor(func() s.Color {
-			p := m.pal()
-			switch {
-			case off():
+		ui.Text(label).Style(s.FontSize(kit.Type(m.app).Body), s.Grow(1), s.MinWidth(0), s.TextColor(func() s.Color { return m.pal().Ink }))
+		color := func(p theme.Palette) s.Color {
+			if resuming {
 				return p.Subtle
-			case kind == dangerButton:
-				return p.Paper
-			case kind == linkStyle:
-				return p.Accent
 			}
-			return p.Ink
-		}))
-		if len(around) > 1 {
-			around[1]()
+			return p.Accent
 		}
+		kit.Link(m.app, "inbox-resume", kit.Fixed(action), func() {
+			switch {
+			case resuming:
+			case filtered:
+				m.resume(rows)
+			default:
+				m.resume(nil)
+			}
+		}, color)
 	})
-	return el
 }
 
-func (m *Model) iconButton(key, icon, label string, size float32, on bool, onClick func()) ui.Element {
-	hovered := ui.NewSignal(false)
-	el := ui.Button("").Key(key).Label(label).Tooltip(label).OnHover(hovered.Set).OnClick(onClick)
-	el.Style(
-		s.Width(size), s.Height(size), s.Padding(0), s.Radius(999), s.NoShrink(true), s.BorderWidth(0),
-		s.Align(s.Center), s.Justify(s.Center),
-		s.Background(func() s.Color {
-			p := m.pal()
-			switch {
-			case on:
-				return p.AccentSoft
-			case hovered.Get():
-				return p.Hover
-			}
-			return s.Transparent
-		}),
-	).Children(func() {
-		icons.Icon(icon).Style(s.Width(15), s.Height(15), s.TextColor(func() s.Color {
-			p := m.pal()
-			switch {
-			case on:
-				return p.Accent
-			case hovered.Get():
-				return p.Ink
-			}
-			return p.Muted
-		}))
-	})
-	return el
-}
+func tr(key string) func() string { return func() string { return i18n.T(key) } }

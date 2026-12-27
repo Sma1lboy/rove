@@ -134,7 +134,8 @@ type ButtonProps struct {
 	Key      string
 	Label    func() string
 	Tone     Tone
-	Icon     string  // before the label
+	Icon     string // before the label
+	Pill     bool
 	Height   float32 // 28 when zero
 	Disabled func() bool
 	OnClick  func()
@@ -156,9 +157,13 @@ func Button(app *state.App, p ButtonProps) ui.Element {
 		return pal.Paper
 	}
 	off := func() bool { return p.Disabled != nil && p.Disabled() }
+	radius := float32(8)
+	if p.Pill {
+		radius = 999
+	}
 	hovered := ui.NewSignal(false)
 	el := ui.Box().Style(
-		s.Height(p.Height), s.Padding(0, 12+(p.Height-28)/2), s.Radius(8), s.NoShrink(true),
+		s.Height(p.Height), s.Padding(0, 12+(p.Height-28)/2), s.Radius(radius), s.NoShrink(true),
 		s.Gap(4), s.Direction(s.Horizontal),
 		s.Align(s.Center), s.Justify(s.Center), s.Cursor(s.CursorPointer), s.BorderWidth(1),
 		s.Opacity(func() float32 {

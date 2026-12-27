@@ -9,7 +9,6 @@ func init() {
 var zh = map[string]string{
 	"inbox.title":               "收件箱",
 	"inbox.hints":               "↑↓ 移动 · enter 打开 · d 已处理 · s 稍后 · esc 关闭",
-	"inbox.close":               "关闭",
 	"inbox.decisions":           "需决策",
 	"inbox.exceptions":          "异常",
 	"inbox.review":              "待验收",
@@ -49,7 +48,6 @@ var zh = map[string]string{
 	"inbox.changed":             "改动",
 	"inbox.oneFile":             "1 个文件",
 	"inbox.files":               "%d 个文件",
-	"inbox.notConnected":        "没有连上 rove，正在重连（连上后这里会自动刷新）",
 	"inbox.oldBridge":           "这台 Mac 上的 rove --web 比页面旧，重启它之后才能从这里发送。",
 	"inbox.atMenu":              "agent 正在等你选择。用下方的 1–4 和 ⏎ 键回答；你的消息已保留。",
 	"inbox.timedOut":            "请求超时，结果不确定",
@@ -76,7 +74,6 @@ var zh = map[string]string{
 var en = map[string]string{
 	"inbox.title":               "Inbox",
 	"inbox.hints":               "↑↓ move · enter open · d handle · s later · esc close",
-	"inbox.close":               "Close",
 	"inbox.decisions":           "Decisions",
 	"inbox.exceptions":          "Exceptions",
 	"inbox.review":              "Ready for review",
@@ -116,7 +113,6 @@ var en = map[string]string{
 	"inbox.changed":             "Changes",
 	"inbox.oneFile":             "1 file",
 	"inbox.files":               "%d files",
-	"inbox.notConnected":        "Not connected to rove, reconnecting (this page refreshes itself once connected)",
 	"inbox.oldBridge":           "The rove --web on this Mac is older than this page. Restart it to send from here.",
 	"inbox.atMenu":              "The agent is waiting on a choice. Answer it with the 1–4 and ⏎ keys below; your message is kept.",
 	"inbox.timedOut":            "The request timed out; the result is unknown",

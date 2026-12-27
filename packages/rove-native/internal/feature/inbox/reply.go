@@ -1,7 +1,6 @@
 package inbox
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"strconv"
@@ -12,6 +11,7 @@ import (
 	"rove-native/internal/bridge"
 	"rove-native/internal/desktop"
 	"rove-native/internal/i18n"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -37,14 +37,6 @@ func newOnce() string {
 
 func replyDraftKey(taskID, tabID string) string { return "reply/" + taskID + "/" + tabID }
 
-func mayHaveArrived(err error) bool {
-	var api *bridge.APIError
-	if errors.As(err, &api) {
-		return api.Code == "UNCONFIRMED" || (api.Code == "NOT_CONNECTED" && api.Sent)
-	}
-	return errors.Is(err, context.DeadlineExceeded)
-}
-
 func (m *Model) sendReply(card Card, peek Peek, prompt string) {
 	prompt = strings.TrimSpace(prompt)
 	key := "reply:" + peek.TaskID + "/" + peek.TabID
@@ -61,9 +53,8 @@ func (m *Model) sendReply(card Card, peek Peek, prompt string) {
 	}
 	m.mu.Unlock()
 	put(m.busy, key, true)
-	var reply bridge.SendReply
 	args := map[string]any{"taskId": peek.TaskID, "tabId": peek.TabID, "prompt": prompt, "aside": true, "once": once}
-	m.call(60*time.Second, "tab.send", args, &reply, func(err error) {
+	kit.Go(m.app, 60*time.Second, "tab.send", args, func(reply bridge.SendReply, err error) {
 		m.release(key)
 		drop(m.busy, key)
 		sent := err == nil && (reply.Delivered || reply.Queued)
@@ -72,7 +63,7 @@ func (m *Model) sendReply(card Card, peek Peek, prompt string) {
 		switch {
 		case sent:
 			delete(m.onceFor, onceKey)
-		case mayHaveArrived(err):
+		case kit.Uncertain(err):
 			if errors.As(err, &api) && api.Spent {
 				m.onceFor[onceKey] = newOnce()
 			}
@@ -85,13 +76,13 @@ func (m *Model) sendReply(card Card, peek Peek, prompt string) {
 			if err != nil {
 				reason = errorText(err)
 			}
-			m.toast("error", i18n.T("inbox.sendFailed")+reason)
+			kit.Toast(m.ctx, "error", i18n.T("inbox.sendFailed")+reason)
 			return
 		}
 		if sig := m.draft(draftKey); strings.TrimSpace(sig.Peek()) == prompt {
 			sig.Set("")
 		}
-		m.toast("success", fmt.Sprintf(i18n.T("inbox.replied"), card.Label))
+		kit.Toast(m.ctx, "success", fmt.Sprintf(i18n.T("inbox.replied"), card.Label))
 		if canHandle(card) && card.Row.DeliveryID == "" {
 			m.episode(*card.Row, "handle")
 		}
@@ -108,17 +99,15 @@ func (m *Model) press(peek Peek, data string) {
 	}
 	put(m.busy, key, true)
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
 		stream := peek.TaskID + "::" + peek.TabID
 		input := map[string]any{"stream": stream, "data": data}
-		err := m.app.Client.Request(ctx, "term.input", input, nil)
-		var api *bridge.APIError
-		if errors.As(err, &api) && !mayHaveArrived(err) && api.Code != "NOT_CONNECTED" {
-			err = m.app.Client.Request(ctx, "term.attach", map[string]any{"taskId": peek.TaskID, "tabId": peek.TabID}, nil)
+		send := func(op string, args any) error { return kit.Call(m.app, 10*time.Second, op, args, nil) }
+		err := send("term.input", input)
+		if kit.ErrorCode(err) != "" && !kit.Uncertain(err) && !kit.Offline(err) {
+			err = send("term.attach", map[string]any{"taskId": peek.TaskID, "tabId": peek.TabID})
 			if err == nil {
-				err = m.app.Client.Request(ctx, "term.input", input, nil)
-				_ = m.app.Client.Request(ctx, "term.detach", map[string]any{"stream": stream}, nil)
+				err = send("term.input", input)
+				_ = send("term.detach", map[string]any{"stream": stream})
 			}
 		}
 		m.app.Post(func() {
@@ -161,13 +150,13 @@ func (m *Model) readTail(peek Peek, gen int, again bool) {
 		next()
 		return
 	}
-	var reply struct {
+	type output struct {
 		Terminal *struct {
 			Tail []string `json:"tail"`
 		} `json:"terminal"`
 	}
 	args := map[string]any{"taskId": peek.TaskID, "tab": peek.TabID, "source": "terminal", "limit": peekLines}
-	m.call(10*time.Second, "output.read", args, &reply, func(err error) {
+	kit.Go(m.app, 10*time.Second, "output.read", args, func(reply output, err error) {
 		if gen != m.gen {
 			return
 		}
@@ -195,11 +184,11 @@ func (m *Model) loadMessage(taskID string, gen int) {
 		From string `json:"from"`
 		Text string `json:"text"`
 	}
-	var reply struct {
+	type thread struct {
 		message
 		Messages []message `json:"messages"`
 	}
-	m.call(10*time.Second, "inbox.message", map[string]any{"id": taskID}, &reply, func(err error) {
+	kit.Go(m.app, 10*time.Second, "inbox.message", map[string]any{"id": taskID}, func(reply thread, err error) {
 		if gen != m.gen {
 			return
 		}
@@ -238,14 +227,14 @@ func (m *Model) toAgent(taskID string) {
 		return
 	}
 	put(m.busy, key, true)
-	m.call(15*time.Second, "inbox.toAgent", map[string]any{"id": taskID}, nil, func(err error) {
+	kit.Go(m.app, 15*time.Second, "inbox.toAgent", map[string]any{"id": taskID}, func(_ any, err error) {
 		drop(m.busy, key)
 		m.release(key)
 		if err != nil {
 			m.fail(err)
 			return
 		}
-		m.toast("success", i18n.T("inbox.toAgentStarted"))
+		kit.Toast(m.ctx, "success", i18n.T("inbox.toAgentStarted"))
 	})
 }
 
