@@ -79,7 +79,7 @@ rove mcp status [--json]
 rove mcp enable [--port 7879] [--host 127.0.0.1] [--mode readonly|standard|full]
 rove mcp disable
 rove mcp token [--rotate] [--json]
-rove mcp config [--client claude-desktop|cursor|codex|claude-code|generic] [--transport stdio|http] [--show-token]
+rove mcp config [--client claude-desktop|cursor|codex|claude-code|generic] [--transport stdio|http] [--mode readonly|standard|full] [--show-token]
 rove mcp tools [--mode readonly|standard|full] [--json]
 ```
 
@@ -200,7 +200,7 @@ Talk to one of your bots from Lark or Feishu DMs and groups; `bot` picks which o
 ## inbox
 
 ```bash
-rove inbox token add --name <name> [--id <id>] [--agent | --to routine:<id> | --bot <id>|self] [--rate 2/s] [--burst 5] [--daily N] [--expires 30d] [--server URL] [--json]
+rove inbox token add --name <name> [--icon <icon> | --logo <file.png>] [--id <id>] [--agent | --to routine:<id> | --bot <id>|self] [--rate 2/s] [--burst 5] [--daily N] [--expires 30d] [--server URL] [--json]
 rove inbox token list [--json]
 rove inbox token bind <id|name>... --bot <id>|self
 rove inbox token unbind <id|name>...
@@ -227,6 +227,7 @@ rove bot set <id> --description <text> [--json]
 rove bot set <id> [--model <model>] [--effort <level>] [--json]
 rove bot pause <id>
 rove bot resume <id>
+rove bot due <id> [--json]                      # exits 3 when there is nothing to bring up now
 ```
 
 Standing personal agents, each with a home under `~/.rove/bots/<id>/` and one pinned session ([Bots](./BOTS.md)). `install` takes a [bot package](BOTS-PACKAGES.md).

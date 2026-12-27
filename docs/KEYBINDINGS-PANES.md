@@ -18,7 +18,7 @@ Bare letters work only while that pane has focus and no dialog or input is activ
 | `d` | Remove session (with confirm) | | `x` | Worktrees page |
 | `gg` / `shift+g` | Top / bottom | | `right` | Focus engine pane |
 | `shift+p` | Pin / unpin session | | `t` | Cycle sort order |
-| `shift+m` | Reorder mode (`j`/`k` move, `enter`/`esc` end) | | | |
+| `shift+m` | Reorder mode (`j`/`k` move, `enter`/`esc` end) | | `q` | Quit (with confirm) |
 
 Row verbs (`b`, `v`, `o`, `d`, `r`, `shift+p`, `shift+m`) act on the highlighted row. `ctrl+a` `o` and `ctrl+a` `p` act on the active session, or on the highlighted row when the sidebar is focused.
 

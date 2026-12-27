@@ -1,6 +1,6 @@
-# Issues, routines and GitHub
+# Issues, routines, GitHub, spaces and bots
 
-Verbs for managing local Kanban issues, GitHub work items, scheduled or event-driven routines, and per-machine GitHub auth.
+Verbs for managing local Kanban issues, GitHub work items, scheduled or event-driven routines, per-machine GitHub auth, spaces, and what a bot uses for its memory and group chats.
 
 ## issues
 
@@ -23,7 +23,7 @@ Read-only GitHub issues via `gh`; requires the Issues mod (`rove mod install iss
 Scheduled and event-driven runs ([Routines](ROUTINES.md)). Enabled routines keep the daemon alive.
 
 - `routine-list [--mode schedule|event|hybrid]`: lists routines, triggers, and next run times.
-- `routine-create (--repo PATH | --no-repo) --name N (--prompt TEXT | --prompt-file PATH | --script CMD [--script-timeout SEC]) [--schedule CRON] [--event KIND[,KIND…]] [--event-branch GLOB] [--event-name NAME] [--event-action ACTION] [--vendor V] [--model M] [--effort LEVEL] [--base-branch B] [--precheck CMD] [--precheck-timeout SEC] [--precheck-fire-on pass|change|recover|break] [--grace MIN] [--persistent-session [--new-conversation]] [--scrub-env] [--env-allow VAR1,VAR2] [--disabled] [--target-task ID --target-tab TAB] [--notify] [--webhook]`: creates a routine (needs `--schedule`, `--event`, or `--webhook`). `--script` runs shell-only with no engine; `--persistent-session` reuses one standing session; `--scrub-env` strips sensitive host credentials (with exact exceptions via `--env-allow`); `--target-task`/`--target-tab` delivers into an existing tab.
+- `routine-create (--repo PATH | --no-repo) --name N (--prompt TEXT | --prompt-file PATH | --script CMD [--script-timeout SEC]) [--schedule CRON] [--event KIND[,KIND…]] [--event-branch GLOB] [--event-name NAME] [--event-action ACTION] [--vendor V] [--engine-fallback LIST] [--model M] [--effort LEVEL] [--base-branch B] [--precheck CMD] [--precheck-timeout SEC] [--precheck-fire-on pass|change|recover|break] [--grace MIN] [--persistent-session [--new-conversation]] [--scrub-env] [--env-allow VAR1,VAR2] [--disabled] [--target-task ID --target-tab TAB] [--notify] [--webhook]`: creates a routine (needs `--schedule`, `--event`, or `--webhook`). `--script` runs shell-only with no engine; `--persistent-session` reuses one standing session; `--scrub-env` strips sensitive host credentials (with exact exceptions via `--env-allow`); `--engine-fallback` sets this routine's [backup engines](ROUTINES-SESSIONS.md#engine-fallback) (empty turns them off, `inherit` uses the global list); `--target-task`/`--target-tab` delivers into an existing tab.
 - `routine-update --id ID [...]`: updates any routine field (`--enabled true|false` pauses/resumes; `--scrub-env true|false` toggles credential scrubbing; empty string `''` clears optional pins/precheck/schedule/event/env-allow/target).
 - `routine-emit --event NAME [--kind ci_failed|pr_review_requested|issue_opened|webhook|local] [--repo PATH] [--id ID] [--action A] [--branch B] [--url URL] [--detail TEXT]`: triggers matching event-driven routines (`{ matched, fired }`).
 - `routine-run-now --id ID`: triggers immediately, skipping precheck without shifting schedule.
@@ -57,3 +57,26 @@ A [space](SPACES.md) is named `<mod>/<space>`. These verbs answer only on the co
 - `space-set --space S --key K (--value JSON | --remove) [--if-rev N]`: writes one row. A key is up to 128 letters, digits and `. _ : / -`, starting with a letter or digit. Keys under `ext/` hold outside data: an agent and the space's own process can write them, a page and your own terminal get `SPACE_FORBIDDEN`.
 - `space-versions --space S`, `space-restore --space S --version N [--data]`: earlier pages, and going back to one.
 - `space-share --space S --role view|operate`, `space-unshare --space S --role view|operate`: the link other people come in through.
+
+## bot memory
+
+Work only from a bot's own session, in its chat or in one of its groups, and only on that bot's [memory](BOTS-GROUPS-TOOLS.md#memory). `--topic NAME` means `memory/NAME.md`; where it is optional, leaving it out means `MEMORY.md`.
+
+- `memory [--topic NAME]`: reads the index or one memory (`{ path, text, version }`).
+- `memory-add (--text TEXT | --text-file PATH|-) --topic NAME [--type user|feedback|project|reference --description TEXT] [--at TIME] [--asked]`: with `--type` and `--description`, writes a new memory and its index line, and refuses a topic that exists. Without them, appends the text to a memory that exists, unless it is already there. `--at` and `--asked` belong to `--topic open`, the list of [unfinished things](BOTS-CHECKINS.md#things-you-left-unfinished): do not ask before that local time, and count that the bot is asking now.
+- `memory-edit (--old TEXT | --old-file PATH|-) (--new TEXT | --new-file PATH|-) [--topic NAME]`: replaces the one line that contains `--old`; `--new ""` removes it. When no line or several lines match, nothing changes.
+- `memory-delete --topic NAME`: deletes a memory and its index line. `was` in the reply is the deleted text.
+- `memory-save (--text TEXT | --text-file PATH|-) --expect VERSION [--topic NAME]`: replaces a whole file, only if it is still the `version` that `memory` returned (`MEMORY_CHANGED` otherwise).
+
+## bot groups
+
+Work only from a bot's own session in a [group](BOTS-GROUPS.md), on that group.
+
+- `group-info`: the group's name, its members, and the message being answered.
+- `group-history [--before N] [--limit N] [--thread REF]`: messages, oldest first (default 20, max 60). `--thread` reads one thread.
+- `group-search --query TEXT [--before N]`: messages that hold every word, newest first, threads included. Pass `more` from the reply as `--before` to continue.
+- `group-board`: the [board](BOTS-GROUPS-BOARD.md)'s items.
+- `group-board-add --kind point|todo|decision|link --text TEXT [--url URL]`: pins one item. An identical open item is not added twice.
+- `group-board-done --item ID`: ticks off a to-do.
+- `group-call --member NAME [--about REF]`: wakes another member, pointing at a message (default: the latest). It shares the limit of 5 wakes per owner message with `@name`; past that the reply is `{ woken: false }`.
+- `group-tasks`: sessions the members started from this group, with their status and latest report.

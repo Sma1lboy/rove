@@ -49,8 +49,8 @@ Every bot lives at `~/.rove/bots/<id>/`. All files are plain text. Edit `SOUL.md
 | File | Purpose | Who edits it |
 | --- | --- | --- |
 | `SOUL.md` | Identity, goals, tone, and hard rules | You (bot only when asked) |
-| `MEMORY.md` | Learned facts, one line each | Bot and you |
-| `memory/<topic>.md` | Detailed notes behind `MEMORY.md` lines | Bot |
+| `MEMORY.md` | Index of what the bot remembers, one line per memory ([Memory](BOTS-GROUPS-TOOLS.md#memory)) | Bot and you |
+| `memory/<topic>.md` | One memory: name, description, type, last change and text | Bot |
 | `AGENTS.md` | Bot rules, Rove skill, disabled connectors | Rove (rewritten on update) |
 | `CLAUDE.md` | Points Claude Code at `AGENTS.md` | Rove |
 | `.claude/skills/rove`, `.agents/skills/rove` | Bundled Rove skill for CLI calls | Rove |
