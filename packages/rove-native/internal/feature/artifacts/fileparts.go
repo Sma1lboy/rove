@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"rove-native/internal/bridge"
+	"rove-native/internal/kit"
 	"rove-native/internal/state"
 )
 
@@ -44,15 +45,7 @@ type fileParts struct {
 	whole   bool
 }
 
-var request = func(app *state.App, ctx context.Context, op string, args any, out any) error {
-	return app.Client.Request(ctx, op, args, out)
-}
-
-func doRequest(app *state.App, op string, args any, out any) error {
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
-	defer cancel()
-	return request(app, ctx, op, args, out)
-}
+const requestTimeout = 20 * time.Second
 
 func readFileParts(app *state.App, taskID, path string, maxBytes int64, alive func() bool, onProgress func(read, total int64)) (*fileParts, error) {
 	for restarts := 0; ; restarts++ {
@@ -84,7 +77,7 @@ func readPartsOnce(app *state.App, taskID, path string, maxBytes int64, alive fu
 			length = 1
 		}
 		var part filePartReply
-		err := doRequest(app, "file.part", map[string]any{
+		err := kit.Call(app, requestTimeout, "file.part", map[string]any{
 			"taskId": taskID, "path": path, "offset": offset, "length": length,
 		}, &part)
 		if err != nil {
@@ -139,7 +132,7 @@ func readPartsOnce(app *state.App, taskID, path string, maxBytes int64, alive fu
 
 func probeVersion(app *state.App, taskID, path string) (version string, size int64, err error) {
 	var part filePartReply
-	err = doRequest(app, "file.part", map[string]any{
+	err = kit.Call(app, requestTimeout, "file.part", map[string]any{
 		"taskId": taskID, "path": path, "offset": 0, "length": 1,
 	}, &part)
 	if err != nil {
@@ -150,38 +143,24 @@ func probeVersion(app *state.App, taskID, path string) (version string, size int
 
 func readWholeFile(app *state.App, taskID, path string) (*fileReadReply, error) {
 	var reply fileReadReply
-	err := doRequest(app, "file.read", map[string]any{"taskId": taskID, "path": path}, &reply)
+	err := kit.Call(app, requestTimeout, "file.read", map[string]any{"taskId": taskID, "path": path}, &reply)
 	if err != nil {
 		return nil, err
 	}
 	return &reply, nil
 }
 
-func sizeText(bytes int64) string {
-	if bytes < 1048576 {
-		kb := (bytes + 1023) / 1024
-		return fmt.Sprintf("%d KB", kb)
-	}
-	return fmt.Sprintf("%.1f MB", float64(bytes)/1048576)
-}
-
 func isFileError(err error) bool {
-	var api *bridge.APIError
-	if errors.As(err, &api) {
-		switch api.Code {
-		case "TOO_LARGE", "NOT_PREVIEWABLE", "NOT_FOUND":
-			return true
-		}
+	switch kit.ErrorCode(err) {
+	case "TOO_LARGE", "NOT_PREVIEWABLE", "NOT_FOUND":
+		return true
 	}
 	return false
 }
 
 func partsUnsupported(err error) bool {
-	var api *bridge.APIError
-	if errors.As(err, &api) {
-		return api.Code == "UNKNOWN_OP" || api.Code == "UNKNOWN_VERB"
-	}
-	return false
+	code := kit.ErrorCode(err)
+	return code == "UNKNOWN_OP" || code == "UNKNOWN_VERB"
 }
 
 func readFailure(err error) string {
@@ -205,9 +184,5 @@ func readFailure(err error) string {
 			return tr("artifact.gone")
 		}
 	}
-	msg := err.Error()
-	if api != nil && api.Message != "" {
-		msg = api.Message
-	}
-	return fill(tr("artifact.failed"), "error", msg)
+	return fill(tr("artifact.failed"), "error", kit.ErrorText(err))
 }

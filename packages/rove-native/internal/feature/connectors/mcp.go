@@ -89,7 +89,7 @@ func mcpCard(app *state.App, m *model, flash bool, example func()) ui.Element {
 					}
 					return i18n.T("connectors.mcpModeStandard")
 				})
-				sel.Key("mcp-mode").Label(func() string { return i18n.T("connectors.mcpMode") }).Style(selectStyle(app))
+				sel.Key("mcp-mode").Label(func() string { return i18n.T("connectors.mcpMode") }).Style(kit.Select(app))
 				sel.Disabled(disabled)
 			})
 			if status.Enabled {

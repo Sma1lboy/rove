@@ -49,9 +49,22 @@ func decoderFor(name string) encoding.Encoding {
 	return nil
 }
 
+// trimCut drops a last rune that a partial read cut in half.
+func trimCut(b []byte) []byte {
+	for i := 1; i <= 3 && i <= len(b); i++ {
+		if utf8.RuneStart(b[len(b)-i]) {
+			if !utf8.FullRune(b[len(b)-i:]) {
+				return b[:len(b)-i]
+			}
+			break
+		}
+	}
+	return b
+}
+
 func fitsEncoding(bytes []byte, name string) bool {
 	if name == "utf-8" {
-		return utf8.Valid(bytes)
+		return utf8.Valid(trimCut(bytes))
 	}
 	dec := decoderFor(name)
 	if dec == nil {
@@ -61,11 +74,10 @@ func fitsEncoding(bytes []byte, name string) bool {
 	if err != nil {
 		return false
 	}
-	r := out
-	if len(r) >= 3 && r[0] == 0xef && r[1] == 0xbb && r[2] == 0xbf {
-		r = r[3:]
-	}
-	return utf8.Valid(r)
+	// The decoders replace what they cannot read instead of failing; a cut last
+	// character is not a misfit.
+	at := strings.IndexRune(string(out), utf8.RuneError)
+	return at < 0 || at >= len(out)-utf8.RuneLen(utf8.RuneError)
 }
 
 func pairedShare(bytes []byte) float64 {
@@ -130,8 +142,5 @@ func decodeBytes(bytes []byte, asked string) (text string, enc string) {
 		text = strings.ToValidUTF8(string(bytes), "\uFFFD")
 		enc = "utf-8"
 	}
-	if enc == "utf-16le" || enc == "utf-16be" {
-		text = strings.TrimPrefix(text, "\ufeff")
-	}
-	return text, enc
+	return strings.TrimPrefix(text, "\ufeff"), enc
 }

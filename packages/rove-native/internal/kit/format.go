@@ -67,6 +67,31 @@ func trimmed(v float64, decimal bool) string {
 	return strings.TrimSuffix(fmt.Sprintf("%.1f", v), ".0")
 }
 
+// Grouped is Number.toLocaleString for en and zh: thousands separators and at
+// most three decimals.
+func Grouped(v float64) string {
+	text := strconv.FormatFloat(math.Abs(v), 'f', 3, 64)
+	whole, frac, _ := strings.Cut(text, ".")
+	for i := len(whole) - 3; i > 0; i -= 3 {
+		whole = whole[:i] + "," + whole[i:]
+	}
+	if frac = strings.TrimRight(frac, "0"); frac != "" {
+		whole += "." + frac
+	}
+	if v < 0 && whole != "0" {
+		return "-" + whole
+	}
+	return whole
+}
+
+// FileSize is rove-web's artifact sizeText: whole KB, then MB.
+func FileSize(n int64) string {
+	if n < 1048576 {
+		return fmt.Sprintf("%d KB", (n+1023)/1024)
+	}
+	return fmt.Sprintf("%.1f MB", float64(n)/1048576)
+}
+
 // Bytes is rove-core's formatBytes: "12 B", "1.5 KB", "240 MB".
 func Bytes(n int64) string {
 	if n < 1024 {
