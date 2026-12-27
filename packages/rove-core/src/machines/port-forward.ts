@@ -125,7 +125,7 @@ async function listen(
   const to = address === "::1" ? `[::1]:${port}` : `${address}:${port}`
   const conns = new Set<Socket>()
   let failure: PortFailure | null = null
-  const server = createServer(async (conn) => {
+  const server = createServer({ pauseOnConnect: true }, async (conn) => {
     const config = getMachine(alias)
     if (!config) return void conn.destroy()
     conns.add(conn)
