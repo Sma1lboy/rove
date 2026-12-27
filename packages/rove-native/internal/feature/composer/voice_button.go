@@ -44,6 +44,10 @@ func (sc *composerState) holdAfter(slot **voicePress, p *voicePress, begin func(
 func voiceButton(app *state.App, h feature.ComposerHandle) {
 	sc := stateOf(app)
 	sc.bind(h)
+	voiceButtonFor(app, sc, h)
+}
+
+func voiceButtonFor(app *state.App, sc *composerState, h feature.ComposerHandle) {
 	ui.Show(func() bool { return sc.voiceSig.Get().Available }, func() {
 		recording := func() bool { return sc.voiceSig.Get().Phase == "recording" }
 		transcribing := func() bool { return sc.voiceSig.Get().Phase == "transcribing" }
