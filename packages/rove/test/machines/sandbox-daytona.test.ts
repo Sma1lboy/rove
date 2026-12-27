@@ -15,6 +15,7 @@ import {
 } from "@sma1lboy/rove-core/machines/sandbox.ts"
 import { daytonaDriver } from "@sma1lboy/rove-core/machines/sandboxes/daytona.ts"
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
+import { machineSandbox } from "../../src/cli/machine/machine-sandbox.ts"
 
 const requests = vi.hoisted(() => [] as { url: string; method: string; body?: unknown }[])
 const api = vi.hoisted(() => ({
@@ -186,5 +187,20 @@ describe("sandbox-exec provider flag", () => {
       provider: "daytona",
     })
     expect(parseSandboxExecArgs(["--provider=mystery", "sb-1", "ls"])).toBeTypeOf("string")
+  })
+})
+
+describe("rove machine sandbox arguments", () => {
+  const refuse = (message: string): never => {
+    throw new Error(message)
+  }
+
+  test.each([
+    ["close", "daytona-good", "daytona-kill"],
+    ["login", "daytona", "key-on-the-command-line"],
+    ["github", "allow", "daytona"],
+  ])("sandbox %s refuses an argument it would otherwise ignore", async (...argv) => {
+    await expect(machineSandbox(argv, refuse, refuse)).rejects.toThrow(/unexpected argument/)
+    expect(requests).toEqual([])
   })
 })

@@ -147,7 +147,7 @@ async function openSandbox(
   const open = deps.runtime.openSandbox
   if (!open) return { error: "this daemon cannot open sandboxes" }
   const note = (line: string) => deps.pending?.progress.set(start.id, line)
-  note(`starting a ${provider === "daytona" ? "Daytona" : "E2B"} sandbox`)
+  note(`starting ${provider === "daytona" ? "a Daytona" : "an E2B"} sandbox`)
   const alias = await open(provider, note, size)
   if (deps.pending?.canceled.has(start.id)) {
     await closeSandbox(deps, alias)

@@ -461,7 +461,7 @@ export async function spawnInSandbox(
     ...(engine ? { engine } : {}),
     ...pins,
   })
-  if (res.sandboxNotice) toast(res.sandboxNotice)
+  if (res.sandboxNotice) toast(t("newSession.sandboxNoGithub"))
   return taskOrLaunch(model, res)
 }
 

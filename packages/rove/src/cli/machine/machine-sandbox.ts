@@ -37,6 +37,7 @@ export async function machineSandbox(
   fail: (message: string) => never,
 ): Promise<void> {
   const [verb, arg, ...extra] = argv
+  if (verb !== "new" && extra.length > 0) usageError(`sandbox ${verb}: unexpected argument "${extra[0]}"`)
   const providers = SANDBOX_PROVIDERS.join(" or ")
   const provider = (what: string): SandboxProvider => {
     if (!isSandboxProvider(arg)) usageError(`sandbox ${what} needs a provider: ${providers}`)
