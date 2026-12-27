@@ -85,6 +85,8 @@ export function isKnownCrash(text) {
   return frames.some((_, at) => known.every((frame, i) => frames[at + i] === frame))
 }
 
+export const isDriverCrash = (text) => /^#\d+ (libgallium|libEGL_mesa)/m.test(text) && !/^#\d+ \S+ exit$/m.test(text)
+
 const crashedAt = (text) => {
   const [, day, time] = /^Timestamp: \w+ (\S+) (\S+) UTC/m.exec(text) ?? []
   return day ? Date.parse(`${day}T${time}Z`) : Number.NaN
@@ -102,18 +104,22 @@ export function onlyKnownCrash({ log, stacks, bare, off, browsers }) {
   if (bare || off || !browsers.includes(KNOWN_CRASH.browser)) return false
   const known = stacks.filter((one) => isKnownCrash(one.text))
   const failed = log.split("\n").filter((line) => line.trimStart().startsWith("✗"))
-  if (!known.length || !failed.length || !failed.every((line) => PAGE_GONE.test(line))) return false
+  if (!failed.length || !failed.every((line) => PAGE_GONE.test(line))) return false
   const causes = failed.filter((line) => line.includes("THE BROWSER CRASHED")).map((line) => causeOf(line, stacks))
-  if (causes.length && causes.every(Boolean)) return causes.every((one) => known.includes(one))
-  return known.length === stacks.length
+  if (causes.length && causes.every(Boolean))
+    return causes.every((one) => known.includes(one) || (one.text && isDriverCrash(one.text)))
+  return known.length > 0 && known.length === stacks.length
 }
 
 export function afterRerun(first, again) {
   const known = [...first.stacks, ...again.stacks].filter((one) => isKnownCrash(one.text)).length
+  const what = known
+    ? `WebKit's own compositor crash, ${known} time${known === 1 ? "" : "s"}`
+    : "a crash in the graphics driver"
   const repeated = again.stacks.some((one) => isKnownCrash(one.text))
   const red = again.state === "red" || repeated
   const said = red ? `red, ${again.said}${repeated ? ", crashed the same way" : ""}` : again.said
-  return { red, text: `WebKit's own compositor crash, ${known} time${known === 1 ? "" : "s"}; run once more: ${said}` }
+  return { red, text: `${what}; run once more: ${said}` }
 }
 
 function rowsOf(pid) {

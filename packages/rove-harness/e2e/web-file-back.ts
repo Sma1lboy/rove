@@ -1,4 +1,5 @@
 import { type Browser, type Page, chromium, webkit } from "@playwright/test"
+import { dumpingNow, saidWhy } from "./crash/why-stuck.ts"
 import { step } from "./steps.ts"
 import { openWebSite } from "./web-site.ts"
 import { drag, finger, until } from "./web-swipe-breaks.ts"
@@ -143,12 +144,13 @@ export async function fileBack(browser: Browser, origin: string, looks: readonly
     const page = await context.newPage()
     page.setDefaultTimeout(6_000)
     const wrong: string[] = []
+    const dumping = dumpingNow()
     try {
       await page.goto(`${origin}/demo.html?bots`)
       await rest(page)
       await act(page, (ok, what) => ok || wrong.push(what))
     } catch (err) {
-      wrong.push(String(err).split("\n").slice(0, 3).join(" "))
+      wrong.push(await saidWhy(err, browser, dumping))
     }
     const what = `${engine} ${width}: ${name}`
     step()

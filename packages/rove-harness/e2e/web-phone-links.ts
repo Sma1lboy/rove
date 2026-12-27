@@ -2,6 +2,7 @@ import { chmod, mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { type Browser, type BrowserContextOptions, type Page, chromium, webkit } from "@playwright/test"
+import { dumpingNow, saidWhy } from "./crash/why-stuck.ts"
 import { PREFIX, claim, release, sweepStale } from "./away/cleanup.ts"
 import { localRelay, localWorker } from "./away/relay.ts"
 import { httpsFront } from "./preview-origin/https-front.ts"
@@ -159,10 +160,11 @@ async function wide(where: string, url: string, task: string): Promise<void> {
 }
 
 async function attempt(what: string, run: () => Promise<void>): Promise<void> {
+  const dumping = dumpingNow()
   try {
     await run()
   } catch (err) {
-    check(`${what}: finished`, false, (err as Error).message.split("\n").slice(0, 3))
+    check(`${what}: finished: ${await saidWhy(err, browser, dumping)}`, false)
     for (const page of browser?.contexts().flatMap((context) => context.pages()) ?? []) await shoot(page, `failed-${what.replace(/\W+/g, "-")}`).catch(() => {})
   }
   for (const context of browser?.contexts() ?? []) await context.close()

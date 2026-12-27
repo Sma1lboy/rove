@@ -3,6 +3,7 @@ import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { type Browser, type BrowserContext, chromium, webkit } from "@playwright/test"
 import { PREFIX, claim, release, sweepStale } from "./away/cleanup.ts"
+import { dumpingNow, saidWhy } from "./crash/why-stuck.ts"
 import { type Edge, WIDE, holds, openEditor, until, utf8 } from "./files/edge-page.ts"
 import { LEAVING, MEANWHILE, SHAPES, type Scene, TOGETHER } from "./files/edges.ts"
 import { LARGE, OPENS } from "./files/large.ts"
@@ -64,7 +65,10 @@ async function play([name, run]: Scene, edge: Edge): Promise<void> {
       contexts.push(context)
       return context
     },
+    contexts: () => contexts,
+    isConnected: () => edge.browser.isConnected(),
   } as Browser
+  const dumping = dumpingNow()
   try {
     await run({ ...edge, browser }, async (file, text) => {
       const path = join(edge.dir, file)
@@ -73,7 +77,7 @@ async function play([name, run]: Scene, edge: Edge): Promise<void> {
     })
     done()
   } catch (err) {
-    check(`${name}: ${err instanceof Error ? err.message.split("\n").slice(0, 3).join(" ") : String(err)}`, false)
+    check(`${name}: ${await saidWhy(err, browser, dumping)}`, false)
   }
   if (SHOTS && failures.length > before)
     for (const [i, page] of contexts.flatMap((one) => one.pages()).entries())

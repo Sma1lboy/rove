@@ -93,6 +93,22 @@ test("a walk runs again only when the known crash explains every failed step", (
   assert.equal(ask(named("7"), [compositor("7")], { browsers: ["webkit-2312"] }), false)
 })
 
+test("a named crash in the graphics driver during a step runs the walk again; one while a page closes does not", () => {
+  const driver = (tail) => ({
+    pid: "7",
+    text: `WPEWebProcess 7\n#0 libgallium-26.2.4.so+0x929252\n#1 ${WPE}+0x5f84135${tail}`,
+  })
+  const ask = (log, stacks) => onlyKnownCrash({ log, stacks, bare: 0, off: false, browsers: ["webkit-2311"] })
+  assert.equal(ask(named("7"), [driver("")]), true)
+  assert.equal(ask(named("7"), [driver("\n#2 libc.so.6+0x4a9de exit")]), false)
+  assert.equal(ask("✗ list: tap: Timeout 6000ms exceeded.", [driver("")]), false)
+  const first = { state: "red", said: "failed (1)", stacks: [driver("")] }
+  assert.deepEqual(afterRerun(first, { state: "ok", said: "ok", stacks: [driver("")] }), {
+    red: false,
+    text: "a crash in the graphics driver; run once more: ok",
+  })
+})
+
 test("a crash that names no process is the last one before it was seen", () => {
   const at = (time, one) => ({ ...one, text: `${one.text}Timestamp: Sat 2026-12-26 ${time} UTC (6min ago)\n` })
   const log = "✗ open: THE BROWSER CRASHED (seen at 2026-12-26T19:01:50.120Z); the step said: Target crashed"

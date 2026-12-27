@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process"
 import { readFileSync } from "node:fs"
-import type { Page } from "@playwright/test"
+import type { Browser, Page } from "@playwright/test"
 
 const ANSWER_MS = 3000
 const PAGE_PROCESS = /--type=renderer|WebKitWebProcess|WPEWebProcess/
@@ -60,4 +60,10 @@ export async function whyStuck(pages: readonly Page[], dumpingBefore: readonly n
   const again = await Promise.all(pages.map(askPage))
   if (again.includes("dead")) return crashed()
   return again.includes("silent") ? PAGE_FROZEN : null
+}
+
+export async function saidWhy(err: unknown, browser: Browser | null | undefined, dumpingBefore: readonly number[]): Promise<string> {
+  const pages = browser?.contexts().flatMap((context) => context.pages()) ?? []
+  const why = await whyStuck(pages, dumpingBefore)
+  return `${why ? `${why}; the step said: ` : ""}${String(err).split("\n").slice(0, 3).join(" ")}`
 }
