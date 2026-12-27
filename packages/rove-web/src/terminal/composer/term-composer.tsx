@@ -6,17 +6,7 @@ import { chatsAsBot } from "../../bots/bots.ts"
 import { BridgeRequestError } from "../../bridge.ts"
 import { t } from "../../i18n/index.ts"
 import { AskStack } from "../../inbox/gate-asks.tsx"
-import {
-  composerTakesFocus,
-  focusAfterText,
-  focusOwner,
-  overlayOpen,
-  plainEscape,
-  registerChatInterrupt,
-  selectingText,
-  typingGoesToComposer,
-} from "../../keys/esc-interrupt.ts"
-import { isTouch } from "../../keys/key-hints.ts"
+import { overlayOpen, plainEscape, registerChatInterrupt } from "../../keys/esc-interrupt.ts"
 import { useRow } from "../../lib/every-row.ts"
 import type { AppModel } from "../../model.ts"
 import { askForPush } from "../../relay/web-push.ts"
@@ -61,6 +51,7 @@ import { type TermHandle, streamKey } from "../term-contract.ts"
 import { useComposerTyping } from "./composer-typing.ts"
 import { composing } from "./ime.ts"
 import { InterruptedNotice } from "./interrupted-notice.tsx"
+import { useLeadFocus } from "./lead-focus.ts"
 import { tellQuestionMoved, useQuestionHold, wholeSelected, wroteUnder } from "./question-hold.ts"
 import { QuestionMovedNotice } from "./question-moved-notice.tsx"
 import { stopTurn, useStopping } from "./stop-turn.ts"
@@ -133,28 +124,7 @@ export function TermComposer({
     if (!chat || !local) return
     return registerChatInterrupt(() => interruptRef.current())
   }, [chat, local])
-  useEffect(() => {
-    if (!lead || !local) return
-    const owner = () => focusOwner(document.activeElement instanceof HTMLElement ? document.activeElement : null)
-    const focus = () => {
-      if (field.current && document.activeElement !== field.current) focusAfterText(field.current)
-    }
-    const take = () => {
-      if (composerTakesFocus(owner(), { overlay: overlayOpen(), touch: isTouch() })) focus()
-    }
-    if (!selectingText()) take()
-    const offSelection = model.selection?.subscribe(() => {
-      if (model.selection.get().taskId === taskId) take()
-    })
-    const onKey = (e: KeyboardEvent) => {
-      if (typingGoesToComposer(e, owner(), overlayOpen())) focus()
-    }
-    window.addEventListener("keydown", onKey)
-    return () => {
-      offSelection?.()
-      window.removeEventListener("keydown", onKey)
-    }
-  }, [lead, local, model.selection, taskId])
+  useLeadFocus(lead && local, model.selection, taskId, field)
   const hosted = useVoiceHosted(model.client)
   const activeComposer = useStore(focusedComposer)
   const { typing, setTyping, typingEndsAfterSend } = useComposerTyping()
@@ -180,7 +150,16 @@ export function TermComposer({
   useEffect(() => {
     if (text === "") dropFailed(key)
   }, [text, key])
-  const picker = useChatPicker({ model, task, on: chat && !first, text, setText: (next) => setDraft(key, next), field })
+  const picker = useChatPicker({
+    model,
+    task,
+    on: chat && (!first || bot),
+    text,
+    setText: (next) => setDraft(key, next),
+    field,
+    refs: bot ? (first ? "only" : "first") : undefined,
+    insert: ({ ref }) => ref && badges.refer(ref),
+  })
   const fileDrop = useFileDrop(attach)
   const badges = useLinkBadges({
     model,
@@ -190,6 +169,7 @@ export function TermComposer({
     field: prompt,
     onFilePaste: fileDrop.onPaste,
     layer: COMPOSER_LAYER,
+    refs: chat && bot,
   })
   const spokenUnder = useRef<string | undefined>(undefined)
   const startsTalking = () => {

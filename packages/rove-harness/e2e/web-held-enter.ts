@@ -234,7 +234,7 @@ async function chat(scene: Scene): Promise<void> {
   }
   const value = () => box.inputValue()
   for (const [what, typed, full] of [
-    ["an @ mention", "@retry", "@src/charges/retry.ts "],
+    ["an @ mention", "@charges/retry", "@src/charges/retry.ts "],
     ["a slash command", "/cl", "/clear "],
   ] as const) {
     await open()
@@ -246,12 +246,16 @@ async function chat(scene: Scene): Promise<void> {
     check(`${what}: Enter picks what the text finds`, await until(async () => (await value()) === full), await value())
   }
   await open()
-  await page.keyboard.type("@ret")
+  await page.keyboard.type("@charges/re")
   await page.keyboard.press("Enter")
-  await page.keyboard.type("r")
+  await page.keyboard.type("t")
   await replies(page, "live")
   await page.waitForTimeout(500)
-  check("an @ mention: typing on calls the earlier Enter off", (await value()) === "@retr", await value())
+  check("an @ mention: typing on calls the earlier Enter off", (await value()) === "@charges/ret", await value())
+  await open()
+  await page.keyboard.type("@retry")
+  await page.keyboard.press("Enter")
+  check("an @ mention: a session already listed is picked without waiting for files", await until(async () => !(await value()).includes("@")), await value())
 }
 
 async function projects(page: Page) {

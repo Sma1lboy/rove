@@ -102,7 +102,7 @@ const stamp = (iso: string | undefined): number => {
 const taskTime = (task: TaskRow): number => stamp(task.updatedAt ?? task.createdAt)
 const createdTime = (task: TaskRow): number => stamp(task.createdAt)
 const compareNewest = (a: TaskRow, b: TaskRow): number => createdTime(b) - createdTime(a) || b.id.localeCompare(a.id)
-const activityTime = (task: TaskRow): number => task.activity?.since ?? taskTime(task)
+export const activityTime = (task: TaskRow): number => task.activity?.since ?? taskTime(task)
 const compareActivity = (a: TaskRow, b: TaskRow): number =>
   activityTime(b) - activityTime(a) || b.id.localeCompare(a.id)
 const compareRecent = (a: TaskRow, b: TaskRow): number => taskTime(b) - taskTime(a) || b.id.localeCompare(a.id)

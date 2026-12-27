@@ -12,6 +12,8 @@ import type { AppModel } from "../model.ts"
 import { createStore, useStore } from "../store.ts"
 import { insertAt } from "../terminal/composer/term-drafts.ts"
 import type { usePromptField } from "../transcript/prompt-field.ts"
+import { RefStatus } from "../transcript/refs/ref-text.tsx"
+import { type SessionRef, refLink, swapRefs } from "../transcript/refs/session-refs.ts"
 import * as L from "../ui/review/link-badge.ts"
 
 const MARK = "\u2063"
@@ -28,6 +30,7 @@ const LINKS_KEY = "rove.web.newSession.links"
 interface Link {
   readonly url: string
   readonly mention?: true
+  readonly ref?: string
   readonly icon?: string
   readonly loading?: boolean
 }
@@ -46,6 +49,17 @@ const clean = (text: string) => Array.from(text.replace(/[\u2063\u2060\n]/g, "")
 function cut(text: string, max = LABEL_MAX): string {
   const chars = clean(text)
   return chars.length > max ? `${chars.slice(0, max - 1).join("")}…` : chars.join("")
+}
+
+const WIDE = /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\uff60]|\p{Emoji_Presentation}/u
+
+function cutByWidth(text: string): string {
+  let width = 0
+  const end = clean(text).findIndex((char) => {
+    width += WIDE.test(char) ? 2 : 1
+    return width > LABEL_MAX
+  })
+  return cut(text, end < 0 ? LABEL_MAX : end)
 }
 
 function place(url: URL): string {
@@ -108,7 +122,7 @@ function findAdjacentToken(value: string, at: number, key: "Backspace" | "Delete
   return null
 }
 
-function renderBadgeParts(value: string, links: Readonly<Record<string, Link>>): ReactNode[] {
+function renderBadgeParts(value: string, links: Readonly<Record<string, Link>>, model: AppModel): ReactNode[] {
   const parts: ReactNode[] = []
   let last = 0
   for (const m of value.matchAll(TOKEN)) {
@@ -120,7 +134,15 @@ function renderBadgeParts(value: string, links: Readonly<Record<string, Link>>):
         {t.slice(4, 6)}
         <span className="relative">
           {t[6]}
-          {link?.mention ? <Mark is="at" className={L.GLYPH} /> : link && <Favicon src={link.icon} />}
+          {link?.ref ? (
+            <span className={L.STATUS}>
+              <RefStatus model={model} href={link.ref} />
+            </span>
+          ) : link?.mention ? (
+            <Mark is="at" className={L.GLYPH} />
+          ) : (
+            link && <Favicon src={link.icon} />
+          )}
         </span>
         <span className="relative" style={{ top: `${-badgeLift(labelOf(m))}em` }}>
           {t.slice(7, -3)}
@@ -142,6 +164,7 @@ export function useLinkBadges(o: {
   field: ReturnType<typeof usePromptField>
   onFilePaste?: (e: ClipboardEvent<HTMLTextAreaElement>) => void
   layer?: string
+  refs?: boolean
 }) {
   const links = useStore(shared)
   const latest = useRef({ value: o.value })
@@ -161,6 +184,19 @@ export function useLinkBadges(o: {
     landing.current = caret
   }
   const free = (label: string, url: string): string => claimLabel(shared.get(), label, url)
+  const refer = (ref: SessionRef): string => {
+    const url = refLink(ref)
+    const label = free(cutByWidth(ref.title), url)
+    setLinks(label, { url, ref: ref.href })
+    return token(label)
+  }
+  useLayoutEffect(() => {
+    if (!o.refs) return
+    const next = swapRefs(o.value, refer)
+    if (next === o.value) return
+    const at = o.area.current?.selectionStart ?? o.value.length
+    change(next, at >= o.value.length ? next.length : swapRefs(o.value.slice(0, at), refer).length)
+  })
 
   const retitle = (from: string, url: string, title: string, icon: string): void => {
     const label = free(cut(title), url)
@@ -199,6 +235,7 @@ export function useLinkBadges(o: {
     return true
   }
 
+  const justPicked = useRef(false)
   const caret = useRef(0)
   const onSelect = (e: { currentTarget: HTMLTextAreaElement }): void => {
     const el = e.currentTarget
@@ -210,16 +247,20 @@ export function useLinkBadges(o: {
 
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>): boolean => {
     const el = e.currentTarget
+    const picked = justPicked.current
+    justPicked.current = false
     if ((e.key !== "Backspace" && e.key !== "Delete") || el.selectionStart !== el.selectionEnd) return false
     const { value } = latest.current
-    const span = findAdjacentToken(value, el.selectionStart, e.key)
+    const at = el.selectionStart
+    const pad = picked && e.key === "Backspace" && value[at - 1] === " " ? 1 : 0
+    const span = findAdjacentToken(value, at - pad, e.key)
     if (!span) return false
     e.preventDefault()
-    change(value.slice(0, span[0]) + value.slice(span[1]), span[0])
+    change(value.slice(0, span[0]) + value.slice(span[1] + pad), span[0])
     return true
   }
 
-  const parts = renderBadgeParts(o.value, links)
+  const parts = renderBadgeParts(o.value, links, o.model)
 
   return {
     layer: (
@@ -248,6 +289,10 @@ export function useLinkBadges(o: {
       return edit.caret
     },
     expand: expandDraft,
+    refer: (ref: SessionRef) => {
+      justPicked.current = true
+      return `${refer(ref)} `
+    },
     mention: (name: string, handle: string) => {
       const label = free(cut(name), `@${handle}`)
       setLinks(label, { url: `@${handle}`, mention: true })

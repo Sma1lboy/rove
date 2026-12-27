@@ -27,6 +27,8 @@ import {
   unanswered,
 } from "./outbox-store.ts"
 import { cancelFollowUp, followUpKey, sendFollowUpNow } from "./queue/follow-ups.ts"
+import { RefText } from "./refs/ref-text.tsx"
+import { refsAsText } from "./refs/session-refs.ts"
 import { type Entry, splitImageRefs } from "./transcript-data.ts"
 import { attachmentRead } from "./transcript-image-store.ts"
 import { ImageRef } from "./transcript-image.tsx"
@@ -181,6 +183,7 @@ const READS_AT_ONCE = "codex"
 interface WaitingRow {
   readonly id: string
   readonly text: string
+  readonly full: string
   readonly images: readonly string[]
   readonly said: string
   readonly shared: boolean
@@ -237,7 +240,8 @@ export function OutboxWaiting({
       const said = splitImageRefs(item.text)
       return {
         id: item.id,
-        text: said.text,
+        text: refsAsText(said.text),
+        full: said.text,
         images: said.images,
         said: item.text,
         shared: true,
@@ -258,7 +262,8 @@ export function OutboxWaiting({
       const said = splitImageRefs(item.text)
       return {
         id: String(item.id),
-        text: said.text,
+        text: refsAsText(said.text),
+        full: said.text,
         images: said.images,
         said: item.text,
         shared: false,
@@ -269,6 +274,7 @@ export function OutboxWaiting({
   return (
     <QueueRows
       items={items}
+      show={(item) => <RefText model={model} text={item.full} />}
       name={t("chatbar.waits")}
       tag={(item) => ({
         label: t(item.sending ? "chatbar.queuedSending" : "chatbar.waits"),

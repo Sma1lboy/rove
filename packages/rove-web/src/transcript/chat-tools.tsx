@@ -1,10 +1,12 @@
 import { ChatChip, PickerMenu, pickerOptionId } from "@sma1lboy/rove-ui/chat-composer.tsx"
+import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
-import { type KeyboardEvent, type RefObject, useEffect, useId, useMemo, useState } from "react"
+import { type KeyboardEvent, type RefObject, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { chatsAsBot } from "../bots/bots.ts"
 import { DRAFT_TAB } from "../bots/conversations/conversations.ts"
 import { DraftEngineChip } from "../bots/conversations/draft-engine.tsx"
+import { useMentionItems } from "../bots/conversations/mention-menu.tsx"
 import { t } from "../i18n/index.ts"
 import { useHeldEnter } from "../keys/held-enter.ts"
 import { caretPoint } from "../lib/caret.ts"
@@ -203,7 +205,8 @@ export function useChatPicker(o: {
   model: AppModel
   task: TaskRow | undefined
   members?: readonly PickerItem[]
-  insert?: (item: PickerItem) => string
+  insert?: (item: PickerItem) => string | undefined
+  refs?: "only" | "first"
   on: boolean
   text: string
   setText: (text: string) => void
@@ -214,25 +217,33 @@ export function useChatPicker(o: {
   const [cursor, setCursor] = useState({ of: "", at: 0 })
   const [dismissed, setDismissed] = useState<string | null>(null)
   const tasks = useStore(model.tasks)?.tasks
-  const hit = o.on && (task || o.members) ? pickerTrigger(text, caret) : null
-  const trigger: PickerTrigger | null = o.members && hit?.kind === "slash" ? null : hit
+  const hit = o.on && (task || o.members) ? pickerTrigger(text, caret, o.refs !== undefined) : null
+  const trigger: PickerTrigger | null = (o.members || o.refs === "only") && hit?.kind === "slash" ? null : hit
   const token = trigger ? `${trigger.kind}:${trigger.from}` : null
   const open = trigger !== null && token !== dismissed
   const kind = open ? trigger.kind : null
   const protocol = task?.engine?.protocol
   const taskId = task?.id
-  const data = usePickerData(model, taskId, protocol, kind)
+  const refs = useMentionItems(model, task, o.refs && kind === "at" ? (trigger?.query ?? null) : null)
+  const data = usePickerData(model, taskId, protocol, o.refs === "only" ? null : kind)
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: the trigger is its kind, start and query
   const items = useMemo(() => {
     if (!open || !trigger) return []
     if (o.members)
       return o.members.filter((m) => `${m.name} ${m.note ?? ""}`.toLowerCase().includes(trigger.query.toLowerCase()))
+    if (o.refs && trigger.kind === "at")
+      return [
+        ...refs,
+        ...pickerItems(trigger, { ...data, sessions: [] })
+          .slice(0, trigger.query ? undefined : 4)
+          .map((file) => ({ ...file, lead: <Mark is="file" key="file" /> })),
+      ]
     const sessions = (tasks ?? [])
       .filter((row) => row.id !== taskId && !row.deleting)
       .map((row) => ({ id: row.id, label: row.label }))
     return pickerItems(trigger, { ...data, sessions })
-  }, [open, trigger?.kind, trigger?.from, trigger?.query, data.commands, data.files, tasks, taskId, o.members])
+  }, [open, trigger?.kind, trigger?.from, trigger?.query, data.commands, data.files, tasks, taskId, o.members, refs])
 
   const of = `${token}:${trigger?.query ?? ""}`
   const at = cursor.of === of ? Math.min(cursor.at, Math.max(0, items.length - 1)) : 0
@@ -251,17 +262,23 @@ export function useChatPicker(o: {
     else el.removeAttribute("aria-activedescendant")
   }, [o.field, open, active, listId])
   const track = (el: HTMLTextAreaElement) => setCaret(el.selectionStart ?? el.value.length)
+  const landing = useRef<number | null>(null)
+  useLayoutEffect(() => {
+    const to = landing.current
+    if (to === null) return
+    landing.current = null
+    o.field.current?.focus()
+    o.field.current?.setSelectionRange(to, to)
+  })
   const accept = (item: PickerItem) => {
     if (!trigger) return
     const next = applyPick(text, caret, trigger, o.insert?.(item) ?? item.insert)
     o.setText(next.text)
     setCaret(next.caret)
-    requestAnimationFrame(() => {
-      o.field.current?.focus()
-      o.field.current?.setSelectionRange(next.caret, next.caret)
-    })
+    landing.current = next.caret
   }
-  const enter = useHeldEnter(`${token}\0${caret}\0${text}`, data.loading && at === 0, (_, held) => {
+  const waits = data.loading && at === 0 && refs.length === 0
+  const enter = useHeldEnter(`${token}\0${caret}\0${text}`, waits, (_, held) => {
     const item = items[held ? 0 : at]
     if (item) accept(item)
   })
@@ -274,7 +291,7 @@ export function useChatPicker(o: {
       return true
     }
     const picks = (e.key === "Enter" && !e.shiftKey) || e.key === "Tab"
-    if (picks && data.loading && at === 0) {
+    if (picks && waits) {
       e.preventDefault()
       enter()
       return true
@@ -295,7 +312,12 @@ export function useChatPicker(o: {
     <PickerMenu
       id={listId}
       rows={toPickerRows(items, Boolean(o.members))}
-      anchor={o.members && trigger ? () => caretPoint(o.field.current as HTMLTextAreaElement, trigger.from) : undefined}
+      anchor={
+        o.members || (o.refs && trigger.kind === "at")
+          ? () => caretPoint(o.field.current as HTMLTextAreaElement, trigger.from)
+          : undefined
+      }
+      wide={o.refs !== undefined}
       at={at}
       empty={t("chatbar.pick.none")}
       onHover={(i) => setCursor({ of, at: i })}

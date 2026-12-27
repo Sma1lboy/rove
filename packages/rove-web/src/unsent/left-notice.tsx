@@ -1,6 +1,6 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { Arrive } from "@sma1lboy/rove-ui/motion.tsx"
-import { useEffect, useState } from "react"
+import { type ReactNode, useEffect, useState } from "react"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { useStore } from "../store.ts"
@@ -8,6 +8,7 @@ import { wroteUnder } from "../terminal/composer/question-hold.ts"
 import { draftKey, getDraft, setDraft } from "../terminal/composer/term-drafts.ts"
 import { liveKey } from "../transcript/headless-live.ts"
 import { type Unsent, deliver, edit, lost, outbox, unanswered } from "../transcript/outbox-store.ts"
+import { RefText } from "../transcript/refs/ref-text.tsx"
 import { UNSENT_NOTICE } from "../ui/shell/shell.ts"
 import { settleChat, wordsOf } from "./claim.ts"
 import { type Send, dropSend, onceKey, recordSend, sends } from "./log.ts"
@@ -74,7 +75,7 @@ export function LeftActions(props: {
   )
 }
 
-function LeftRow({ text, ...actions }: { text: string } & Parameters<typeof LeftActions>[0]) {
+function LeftRow({ text, ...actions }: { text: ReactNode } & Parameters<typeof LeftActions>[0]) {
   return (
     <Arrive fresh plain leave={() => true}>
       <div className={`m-1 ${UNSENT_NOTICE}`} role="alert" data-tp-part="left-unsent">
@@ -102,7 +103,7 @@ export function LeftUnsent({
   return items.map((item) => (
     <LeftRow
       key={item.id}
-      text={item.text}
+      text={item.text && <RefText model={model} text={item.text} />}
       item={item}
       why={typeof item.failed === "string" ? item.failed : unanswered(item) ? undefined : t("chatbar.notArrived")}
       onAgain={() =>

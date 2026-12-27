@@ -1,5 +1,6 @@
 import { fuzzyMatch } from "@sma1lboy/rove-core/lib/pure/display/fuzzy.ts"
 import type { ReactNode } from "react"
+import type { SessionRef } from "./refs/session-refs.ts"
 
 export interface PickerTrigger {
   readonly kind: "slash" | "at"
@@ -18,7 +19,8 @@ export interface PickerItem {
   readonly lead?: ReactNode
   readonly trail?: ReactNode
   readonly dim?: boolean
-  readonly group: "command" | "file" | "session"
+  readonly group: "command" | "file" | "session" | "bot" | "chat"
+  readonly ref?: SessionRef
   readonly name: string
   readonly note?: string
   readonly builtin?: true
@@ -29,17 +31,21 @@ const FILES_SHOWN = 8
 const SESSIONS_SHOWN = 4
 const COMMANDS_SHOWN = 12
 
-export function pickerTrigger(text: string, caret: number): PickerTrigger | null {
+const AT_WORD = /(?:^|\s)@([^\s@]*)$/
+const AT_MID_TEXT =
+  /(?:^|[\s\u2063\u3000-\u303f\uff00-\uffef\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}])@([^\s@]*)$/u
+
+export function pickerTrigger(text: string, caret: number, midText = false): PickerTrigger | null {
   if (caret < 0) return null
   const before = text.slice(0, Math.min(caret, text.length))
   const slash = /^\/([^\s]*)$/.exec(before)
   if (slash) return { kind: "slash", query: slash[1] ?? "", from: 0 }
-  const at = /(?:^|\s)@([^\s@]*)$/.exec(before)
+  const at = (midText ? AT_MID_TEXT : AT_WORD).exec(before)
   if (at) return { kind: "at", query: at[1] ?? "", from: before.length - (at[1] ?? "").length - 1 }
   return null
 }
 
-function rank(query: string, path: string): number {
+export function matchRank(query: string, path: string): number {
   const q = query.toLowerCase()
   const whole = path.toLowerCase()
   const base = whole.slice(whole.lastIndexOf("/") + 1)
@@ -85,7 +91,7 @@ export function pickerItems(
   }
   const files = data.files
     .flatMap((path) => {
-      const score = q === "" ? 0 : rank(trigger.query, path)
+      const score = q === "" ? 0 : matchRank(trigger.query, path)
       return score < 0 ? [] : [{ path, score }]
     })
     .sort((a, b) => a.score - b.score || a.path.length - b.path.length || a.path.localeCompare(b.path))
