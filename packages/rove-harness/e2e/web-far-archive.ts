@@ -108,13 +108,20 @@ async function slow(context: BrowserContext, phone: boolean): Promise<void> {
   const from = Date.now()
   try {
     fast(`${name}: the row of a computer that hangs folds`, await click(page, id, phone))
+    await page.waitForTimeout(700)
     await shoot(page, `folded-${name}`)
     await row(page, here).click()
-    const box = page.locator("textarea").filter({ visible: true }).last()
-    await box.waitFor()
-    await box.fill(said)
-    await box.press("Enter")
-    if (phone) await page.getByRole("button", { name: /^Send/ }).filter({ visible: true }).last().click({ timeout: 2_000 }).catch(() => {})
+    if (phone) {
+      const box = page.locator("textarea").filter({ visible: true }).last()
+      await box.waitFor()
+      await box.fill(said)
+      await box.press("Enter")
+      await page.getByRole("button", { name: /^Send/ }).filter({ visible: true }).last().click({ timeout: 2_000 }).catch(() => {})
+    } else {
+      await page.locator("[data-stream]").filter({ visible: true }).first().click()
+      await page.keyboard.type(said)
+      await page.keyboard.press("Enter")
+    }
     const got = `/srv/hub${join(home.home, "claude-got.jsonl")}`
     check(
       `${name}: another session opens and takes a message while that computer hangs`,
@@ -173,6 +180,7 @@ async function busy(context: BrowserContext): Promise<void> {
   freeze()
   try {
     fast("busy: the confirm shows", await click(page, id, false, "dialog[open] button", true))
+    await page.waitForTimeout(700)
     await shoot(page, "busy-confirm")
     await page.keyboard.press("Escape")
     const sent = await ask("task.archiveFar", { once: "walk-busy", machine: "deck", taskIds: [id] })
@@ -183,6 +191,7 @@ async function busy(context: BrowserContext): Promise<void> {
   }
   check("busy: the row comes back", await until(() => listed(page, id), 60_000), await words(page))
   check("busy: with the same confirm", await until(() => dialog.isVisible(), 5_000), await words(page))
+  await page.waitForTimeout(700)
   await shoot(page, "busy-came-back")
   check("busy: the working session was not stopped", alive(id) && !isArchived(id))
   await dialog.getByRole("button", { name: /archive/i }).last().click()
@@ -202,6 +211,7 @@ async function away(context: BrowserContext): Promise<void> {
     check("offline: a message offers to try again", await until(() => retry.isVisible(), 3_000), await words(page))
     const text = await page.locator("body").innerText()
     check("offline: and names the computer and the session", /Not archived on deck: Offline one/.test(text), text.slice(-500))
+    await page.waitForTimeout(700)
     await shoot(page, "offline")
   } finally {
     await rm("/srv/ctl/down", { force: true })
