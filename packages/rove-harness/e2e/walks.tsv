@@ -185,6 +185,8 @@ terminal-spec.chromium	chromium	built			bun x playwright test --reporter=list,./
 visual.chromium	chromium	built	26		bun run visual
 far.chromium	chromium	web far webkit	483		ROVE_WALK_BRIDGE=$PWD/e2e/far/bridge.sh ROVE_WALK_BROWSER=chromium bun e2e/web-far.ts
 far.webkit	webkit	web far webkit	497		ROVE_WALK_BRIDGE=$PWD/e2e/far/bridge.sh ROVE_WALK_BROWSER=webkit bun e2e/web-far.ts
+far-archive.chromium	chromium	web far webkit	240		ROVE_WALK_BRIDGE=$PWD/e2e/far/bridge.sh ROVE_WALK_BROWSER=chromium bun e2e/web-far-archive.ts
+far-archive.webkit	webkit	web far webkit	240		ROVE_WALK_BRIDGE=$PWD/e2e/far/bridge.sh ROVE_WALK_BROWSER=webkit bun e2e/web-far-archive.ts
 far-fork.chromium	chromium	web far webkit	87		ROVE_WALK_BRIDGE=$PWD/e2e/far/bridge.sh ROVE_WALK_BROWSER=chromium bun e2e/web-far-fork.ts
 far-fork.webkit	webkit	web far webkit	102		ROVE_WALK_BRIDGE=$PWD/e2e/far/bridge.sh ROVE_WALK_BROWSER=webkit bun e2e/web-far-fork.ts
 far-new.chromium	chromium	web far webkit	43		ROVE_WALK_BRIDGE=$PWD/e2e/far/bridge.sh ROVE_WALK_BROWSER=chromium bun e2e/web-far-new.ts

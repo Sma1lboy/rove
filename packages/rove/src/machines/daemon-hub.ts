@@ -5,9 +5,13 @@ import { startMachineAutoUpdate } from "./auto-update.ts"
 
 const PUBLISH_DEBOUNCE_MS = 50
 
-export function startDaemonMachineHub(bus: Pick<DaemonEventBus, "publish" | "onPublish">): () => void {
+export function startDaemonMachineHub(bus: Pick<DaemonEventBus, "publish" | "onPublish" | "latest">): () => void {
   const hub = new MachineHub()
   let timer: ReturnType<typeof setTimeout> | null = null
+  const archives = () => {
+    const kept = bus.latest("machines")?.archives
+    return kept ? { archives: kept } : {}
+  }
   const publish = (): void => {
     timer = null
     const live = hub.liveSignal().get()
@@ -17,6 +21,7 @@ export function startDaemonMachineHub(bus: Pick<DaemonEventBus, "publish" | "onP
         .tasksSignal()
         .get()
         .map((task) => ({ ...task, kind: task.kind ?? "task", pinned: task.pinned ?? false })),
+      ...archives(),
       live: {
         activity: Object.fromEntries(live.activity),
         changes: Object.fromEntries(live.changes),
@@ -50,6 +55,11 @@ export function startDaemonMachineHub(bus: Pick<DaemonEventBus, "publish" | "onP
     for (const stop of stops) stop()
     if (timer) clearTimeout(timer)
     hub.dispose()
-    bus.publish("machines", { machines: [], tasks: [], live: { activity: {}, changes: {}, tokens: {} } })
+    bus.publish("machines", {
+      machines: [],
+      tasks: [],
+      ...archives(),
+      live: { activity: {}, changes: {}, tokens: {} },
+    })
   }
 }

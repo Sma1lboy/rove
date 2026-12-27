@@ -384,6 +384,15 @@ describe("task.archive", () => {
     await refused("task.archive", { taskId: "--x", archived: true })
     await refused("task.archive", { taskId: T, archived: false, only: ["--x"] })
     await refused("task.archivePreflight", { taskIds: [] })
+    await refused("task.archiveFar", { once: "j", machine: "far", taskIds: [] })
+    await refused("task.archiveFar", { machine: "far", taskIds: [T] })
+  })
+
+  test("sessions on another computer are handed to this computer's daemon, which answers for them", async () => {
+    const { calls } = await run("task.archiveFar", { once: "j", machine: "far", taskIds: [T], force: true })
+    expect(calls).toEqual([{ rpc: "task.archiveFar", payload: { id: "j", machine: "far", taskIds: [T], force: true } }])
+    const undo = await run("task.archiveFarEnd", { once: "j-undo", id: "j", undo: true })
+    expect(undo.calls).toEqual([{ rpc: "task.archiveFarEnd", payload: { id: "j", undo: true } }])
   })
 })
 

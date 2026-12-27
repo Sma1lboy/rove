@@ -16,6 +16,7 @@ export interface TasksPatch {
   readonly gates?: TasksPayload["gates"]
   readonly inboxChannels?: TasksPayload["inboxChannels"]
   readonly inboxStamp?: TasksPayload["inboxStamp"]
+  readonly farArchives?: TasksPayload["farArchives"]
 }
 
 type PatchField = Exclude<keyof TasksPatch, "from" | "rev">
@@ -34,6 +35,7 @@ export interface PayloadIndex {
   readonly gates: string
   readonly inboxChannels: string
   readonly inboxStamp: number
+  readonly farArchives: string
 }
 
 const rowKey = (row: TaskRow): string =>
@@ -52,6 +54,7 @@ export function indexPayload(payload: TasksPayload): PayloadIndex {
     gates: keyOf(payload.gates ?? []),
     inboxChannels: keyOf(payload.inboxChannels ?? []),
     inboxStamp: payload.inboxStamp ?? 0,
+    farArchives: keyOf(payload.farArchives ?? []),
   }
 }
 
@@ -78,6 +81,7 @@ export function diffPayload(
   const gates = before.gates !== after.gates
   const inboxChannels = before.inboxChannels !== after.inboxChannels
   const inboxStamp = before.inboxStamp !== after.inboxStamp
+  const farArchives = before.farArchives !== after.farArchives
   const fields: { readonly [K in PatchField]-?: TasksPatch[K] | undefined } = {
     tasks,
     archived,
@@ -86,6 +90,7 @@ export function diffPayload(
     gates: gates ? (payload.gates ?? []) : undefined,
     inboxChannels: inboxChannels ? (payload.inboxChannels ?? []) : undefined,
     inboxStamp: inboxStamp ? (payload.inboxStamp ?? 0) : undefined,
+    farArchives: farArchives ? (payload.farArchives ?? []) : undefined,
   }
   const present = Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined)) as Partial<
     Pick<TasksPatch, PatchField>
@@ -113,6 +118,7 @@ export function applyTasksPatch(base: TasksPayload, patch: TasksPatch): TasksPay
     gates: patch.gates,
     inboxChannels: patch.inboxChannels,
     inboxStamp: patch.inboxStamp,
+    farArchives: patch.farArchives,
   }
   const present = Object.fromEntries(
     Object.entries(fields).filter(([, value]) => value !== undefined),

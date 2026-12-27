@@ -30,6 +30,8 @@ export const REQUEST_FILES: Readonly<Record<DaemonRequestName, RequestFiles>> = 
   "task.setParent": "none",
   "task.archive": "none",
   "task.archivePreflight": "none",
+  "task.archiveFar": "none",
+  "task.archiveFarEnd": "none",
   "task.scheduleStart": "none",
   "task.cancelScheduledStart": "none",
   "task.startScheduledNow": "none",

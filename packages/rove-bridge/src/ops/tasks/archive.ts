@@ -1,5 +1,5 @@
 import type { ArchivePreflightRow } from "@sma1lboy/rove-daemon/daemon/contracts/archive-contracts.ts"
-import { BridgeError, optBool } from "../../transport/protocol.ts"
+import { BridgeError, optBool, str } from "../../transport/protocol.ts"
 import { bool, flag, taskId } from "../args.ts"
 import type { Args, OpContext, OpTable } from "../types.ts"
 
@@ -45,7 +45,32 @@ async function preflight(args: Args, { api }: OpContext): Promise<Preflight> {
   return { tasks: [...new Map([...local.tasks, ...far].map((row) => [row.taskId, row])).values()] }
 }
 
+async function archiveFar(args: Args, { api }: OpContext): Promise<unknown> {
+  const on = (name: "promote" | "force" | "sure") => (optBool(args, name) ? { [name]: true } : {})
+  return api.rpc("task.archiveFar", {
+    id: str(args, "once"),
+    machine: str(args, "machine"),
+    taskIds: taskIds(args, "taskIds"),
+    ...on("promote"),
+    ...on("force"),
+    ...on("sure"),
+  })
+}
+
 export const ARCHIVE_OPS: OpTable = {
+  "task.archiveFar": {
+    kind: "write",
+    destructive: false,
+    wraps: "rpc task.archiveFar: the daemon archives sessions of one other machine in the background",
+    run: archiveFar,
+  },
+  "task.archiveFarEnd": {
+    kind: "write",
+    destructive: false,
+    wraps: "rpc task.archiveFarEnd: undo a background archive, or mark its problem as seen",
+    run: (args, { api }) =>
+      api.rpc("task.archiveFarEnd", { id: str(args, "id"), ...(optBool(args, "undo") ? { undo: true } : {}) }),
+  },
   "task.archive": {
     kind: "write",
     destructive: false,

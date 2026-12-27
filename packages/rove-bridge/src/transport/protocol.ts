@@ -1,10 +1,15 @@
 import type { RewindRow } from "@sma1lboy/rove-core/tabs/terminal-tab-shapes.ts"
 import type { EngineStartFailure } from "@sma1lboy/rove-core/types/start-failure.ts"
+import type { FarArchiveProblem } from "@sma1lboy/rove-daemon/daemon/contracts/archive-contracts.ts"
 import type { Gate } from "@sma1lboy/rove-daemon/daemon/contracts/gate-contracts.ts"
 import type { RowStatus, TabStatus } from "@sma1lboy/rove-daemon/daemon/tasks/row-status.ts"
 
 export type { RowStatus, TabStatus }
-export type { ArchiveBlock, ArchivePreflightRow } from "@sma1lboy/rove-daemon/daemon/contracts/archive-contracts.ts"
+export type {
+  ArchiveBlock,
+  ArchivePreflightRow,
+  FarArchiveProblem,
+} from "@sma1lboy/rove-daemon/daemon/contracts/archive-contracts.ts"
 import type { CheckpointsLeft } from "@sma1lboy/rove-daemon/daemon/contracts/child-contracts.ts"
 export interface TaskDeleted {
   readonly status: string
@@ -278,6 +283,7 @@ export interface TasksPayload {
   readonly archivedKey?: string
   readonly inboxChannels?: readonly InboxChannelRow[]
   readonly inboxStamp?: number
+  readonly farArchives?: readonly FarArchiveProblem[]
 }
 
 export interface InboxChannelRow {

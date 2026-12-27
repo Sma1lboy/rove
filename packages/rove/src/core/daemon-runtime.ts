@@ -249,6 +249,10 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
       client.close()
     }
   },
+  async farVerb(machine, verb, params) {
+    const { forwardVerb, requireMachine } = await import("@sma1lboy/rove-core/machines/forward.ts")
+    return forwardVerb(requireMachine(machine), verb, params)
+  },
   async refuseFileOutside(worktree, path) {
     const { deniedClasses } = await import("../cli/api/inbound.ts")
     if (!deniedClasses().includes("terminals")) return

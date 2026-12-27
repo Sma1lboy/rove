@@ -1,4 +1,5 @@
 import { DAEMON_CHANNELS, type ModPaneView, type SpaceChannels } from "@sma1lboy/rove-mod-sdk/contract"
+import type { FarArchives } from "./archive-contracts.ts"
 import type {
   EngineEventPayload,
   EngineLifecyclePayload,
@@ -137,6 +138,7 @@ export interface MachineAsks {
 export interface MachinesPayload {
   readonly machines: readonly MachineStatusWire[]
   readonly tasks: readonly SerializedTask[]
+  readonly archives?: FarArchives
   readonly live: {
     readonly activity: Readonly<Record<string, unknown>>
     readonly changes: Readonly<Record<string, unknown>>

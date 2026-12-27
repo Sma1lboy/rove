@@ -76,6 +76,9 @@ function start(token: string): void {
   void localeReady.then(() => {
     watchUnsent(model)
     show(<App model={model} />)
+    void requireChunk(import("./sessions/archive/far-archive.tsx")).then(({ watchFarArchives }) =>
+      watchFarArchives(model),
+    )
   })
 }
 

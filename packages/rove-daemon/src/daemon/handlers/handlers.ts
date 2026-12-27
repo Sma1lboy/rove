@@ -103,6 +103,7 @@ export interface DaemonHandlerContext {
   readonly promptQueue?: PromptQueue
   readonly participants?: import("../stores/participants/participants.ts").Participants
   readonly deletions: TaskDeletionScheduler
+  readonly farArchives?: Pick<import("../tasks/far-archive-runner.ts").FarArchiveRunner, "submit" | "undo" | "seen">
   readonly checkpoints: CheckpointQueue
   readonly issues: IssuesStore
   readonly notes?: NotesStore

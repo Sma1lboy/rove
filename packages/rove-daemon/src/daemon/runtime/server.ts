@@ -141,6 +141,7 @@ async function initServerRuntimeState(
   const rowStatus = createRowStatusStore({ bus, homeDir: options.homeDir, stores, lifetime })
   resources.defer("row status", () => rowStatus.close())
   resources.defer("task deletions", () => stores.deletions.drain())
+  stores.farArchives.resume()
   resources.defer("checkpoints", () => stores.checkpoints.drain())
 
   await ensureOwnerOnlyStateDir(homeDir)

@@ -11,7 +11,8 @@ import type { AppModel } from "../../model.ts"
 import { tc } from "../../shell/tui-copy.ts"
 import { dialog, toast } from "../../ui.ts"
 import { ConfirmDialog } from "../../ui/controls/dialogs.tsx"
-import { WHY, archivePlan, sandboxRows } from "./archive-plan.ts"
+import { WHY, archivePlan, askedTasks, busyKind, sandboxRows } from "./archive-plan.ts"
+import { type FarJob, farMachine, submitFar, undoFailed } from "./far-archive.tsx"
 
 type Target = Pick<TaskRow, "id" | "label" | "archived">
 type ArchiveReply = { readonly changed?: readonly string[]; readonly promoted?: readonly string[] } | undefined
@@ -40,11 +41,16 @@ const isLive = (model: AppModel, task: TaskRow): boolean =>
   (model.tabs?.get()[task.id] ?? []).some((tab) => tab.alive || tab.engineAlive)
 
 async function preflight(model: AppModel, ids: readonly string[]): Promise<readonly ArchivePreflightRow[]> {
-  if (ids.length === 0) return []
+  const here = ids.filter((id) => farMachine(model, id) === undefined)
+  const asked = askedTasks(model)
+  const far = everyRow(model)
+    .filter((task) => ids.includes(task.id) && !here.includes(task.id))
+    .map((task) => ({ taskId: task.id, live: isLive(model, task) ? 1 : 0, blocked: busyKind(task, asked) }))
+  if (here.length === 0) return far
   const reply = await model.client
-    .request<{ tasks: readonly ArchivePreflightRow[] }>("task.archivePreflight", { taskIds: ids })
+    .request<{ tasks: readonly ArchivePreflightRow[] }>("task.archivePreflight", { taskIds: here })
     .catch(() => null)
-  const rows = reply?.tasks ?? []
+  const rows = [...(reply?.tasks ?? []), ...far]
   const read = new Set(rows.map((row) => row.taskId))
   const unread = everyRow(model).filter((task) => ids.includes(task.id) && !read.has(task.id) && isLive(model, task))
   return [...rows, ...unread.map((task) => ({ taskId: task.id, live: 1, blocked: "unknown" as const }))]
@@ -65,10 +71,17 @@ function stopNotes(going: readonly TaskRow[], checked: readonly ArchivePreflight
   ].filter(Boolean)
 }
 
-async function undo(model: AppModel, gone: readonly Gone[], open: { taskId: string | null; tabId: string | null }) {
+async function undo(
+  model: AppModel,
+  gone: readonly Gone[],
+  open: { taskId: string | null; tabId: string | null },
+  jobs: readonly FarJob[],
+) {
+  for (const job of jobs) void job.undo().catch(undoFailed)
   const rows = model.tasks.get()?.archived ?? []
   const byId = new Map(gone.map((row) => [row.id, row]))
-  const back = gone.map(({ id }) => rows.find((row) => row.id === id) ?? ({ id, label: id } as TaskRow))
+  const here = gone.filter(({ id }) => !jobs.some((job) => job.taskIds.includes(id)))
+  const back = here.map(({ id }) => rows.find((row) => row.id === id) ?? ({ id, label: id } as TaskRow))
   const results = await sendAll(model, back, "task.archive", ({ id }) => {
     const { only, adopt } = byId.get(id) ?? {}
     return { archived: false, ...(only ? { only } : {}), ...(adopt ? { adopt } : {}) }
@@ -84,13 +97,20 @@ function archivedToast(
   text: string,
   gone: readonly Gone[],
   open: { taskId: string | null; tabId: string | null },
+  jobs: readonly FarJob[] = [],
 ): void {
-  toast(text, "info", {
-    label: tc("tasks", "archive.undo"),
-    run: () => void undo(model, gone, open),
-    taskId: gone[0]?.id,
-    outlivesTask: true,
-  })
+  toast(
+    text,
+    "info",
+    {
+      label: tc("tasks", "archive.undo"),
+      run: () => void undo(model, gone, open, jobs),
+      taskId: gone[0]?.id,
+      outlivesTask: true,
+    },
+    undefined,
+    jobs[0]?.id,
+  )
 }
 
 const openNow = (model: AppModel) => model.selection?.get() ?? { taskId: null, tabId: null }
@@ -126,19 +146,36 @@ export async function archiveMany(model: AppModel, tasks: readonly TaskRow[], do
       tone={losesTalk(plan.going, checked) ? "danger" : "primary"}
       onConfirm={async () => {
         const open = openNow(model)
-        const results = await sendAll<ArchiveReply>(model, plan.roots, "task.archive", () => ({ archived: true }))
-        const gone = plan.roots.flatMap((task, i) => {
-          const r = results[i]
-          return r?.status === "fulfilled" ? [{ id: task.id, only: r.value?.changed }] : []
-        })
-        const failed = plan.roots.flatMap((task, i) => {
+        const here: TaskRow[] = []
+        const away = new Map<string, TaskRow[]>()
+        for (const task of plan.roots) {
+          const machine = farMachine(model, task.id)
+          if (machine === undefined) here.push(task)
+          else away.set(machine, [...(away.get(machine) ?? []), task])
+        }
+        const jobs = [...away].map(([machine, rows]) =>
+          submitFar(
+            model,
+            machine,
+            rows.map((task) => task.id),
+          ),
+        )
+        const results = await sendAll<ArchiveReply>(model, here, "task.archive", () => ({ archived: true }))
+        const gone: Gone[] = [
+          ...jobs.flatMap((job) => job.taskIds.map((id) => ({ id }))),
+          ...here.flatMap((task, i) => {
+            const r = results[i]
+            return r?.status === "fulfilled" ? [{ id: task.id, only: r.value?.changed }] : []
+          }),
+        ]
+        const failed = here.flatMap((task, i) => {
           const r = results[i]
           return r?.status === "rejected" ? [`${task.label}: ${errorText(r.reason)}`] : []
         })
         const count = new Set(gone.flatMap(({ id }) => [...subtree(plan.tasks, id)])).size
         if (count > 0) {
           const text = count === 1 ? t("menu.archivedOne") : t("menu.archivedMany", { count })
-          archivedToast(model, text, gone, open)
+          archivedToast(model, text, gone, open, jobs)
         }
         done()
         if (failed.length > 0) toast(failed.join("\n"), "error")
@@ -157,6 +194,12 @@ export async function archiveFlow(
   const title = task.label
   const run = async (opts: { readonly force?: true; readonly promote?: true }) => {
     const open = openNow(model)
+    const machine = archived ? farMachine(model, task.id) : undefined
+    if (machine !== undefined) {
+      const job = submitFar(model, machine, [task.id], opts)
+      archivedToast(model, tc("tasks", doneKey, { title }), [{ id: task.id }], open, [job])
+      return done()
+    }
     const res = await model.act<ArchiveReply>("task.archive", { taskId: task.id, archived, ...opts })
     if (!archived) toast(tc("tasks", "archive.restored", { title }))
     else if (opts.promote && !res?.promoted) toast(tc("tasks", doneKey, { title }))
@@ -212,7 +255,9 @@ export async function archiveFlow(
   const rows = everyRow(model)
   const reach = subtree(rows, task.id)
   const going = rows.filter((row) => reach.has(row.id))
-  const checked = going.some((row) => isLive(model, row)) ? await preflight(model, [...reach]) : []
+  const checked = going.some((row) => isLive(model, row) || farMachine(model, row.id))
+    ? await preflight(model, [...reach])
+    : []
   const notes = stopNotes(going, checked)
   const busy = checked.flatMap(({ taskId, blocked }) => {
     const row = blocked && going.find((item) => item.id === taskId)
