@@ -5,6 +5,7 @@ import * as attachments from "./attachments.ts"
 import * as canvasColor from "./canvas-color.ts"
 import * as clipboard from "./clipboard.ts"
 import * as digest from "./digest.ts"
+import * as drag from "./drag.ts"
 import * as editingPointer from "./editing-pointer.ts"
 import * as editing from "./editing.ts"
 import * as focus from "./focus.ts"
@@ -41,6 +42,7 @@ const capabilities = [
   selection,
   clipboard,
   attachments,
+  drag,
   animation,
   animationCss,
   terminal,
