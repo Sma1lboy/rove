@@ -121,6 +121,14 @@ Rove launches Codex with `-c check_for_update_on_startup=false` so startup updat
 | `crush` | `--yolo` |
 | `dcode` | `--yolo` |
 
+In Chat, Claude Code still raises a few requests in this mode, and Rove handles them by reason:
+
+- A command Claude Code only could not read with certainty runs.
+- An `rm` whose target is uncertain, such as `rm -rf "$DIR"/*`, goes back to Claude to rewrite. Nobody is asked.
+- You still get a card for an `rm` of the filesystem root, your home folder, the working folder or a folder above it, or a mounted drive; for your own `ask` rules and hooks; and for questions and plans.
+
+Every request and its reason is recorded in `~/.rove/client.log` under `claude-permission`.
+
 If your custom launch command already specifies a permission flag (`--permission-mode`, `--yolo`, `--full-auto`, `-a`, `-s`, `-f`), Rove adds nothing. Mod engines can opt in via `permission_bypass_flag`.
 
 ## Custom launch commands

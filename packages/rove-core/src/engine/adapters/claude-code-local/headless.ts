@@ -283,11 +283,12 @@ export async function runClaudeWith(
         process.env.CLAUDE_CODE_USE_FOUNDRY,
     )
   let compactWindow = botOfTask(process.env.ROVE_TASK_ID)?.compactWindow ?? null
+  let mode = args.mode ?? null
   const options = buildClaudeQueryOptions({
     args,
     host,
     executable: await findClaudeBinary(),
-    canUseTool: createClaudeCanUseTool(host),
+    canUseTool: createClaudeCanUseTool(host, () => mode),
     endpoint,
     compactWindow,
     route,
@@ -317,6 +318,10 @@ export async function runClaudeWith(
     fromHistory,
   )
 
+  const setMode = async (next: HeadlessMode): Promise<void> => {
+    await session.setPermissionMode(next as PermissionMode)
+    mode = next
+  }
   const send = (text: string) => {
     group?.turnStart()
     waiting.push({ type: "user", message: { role: "user", content: text }, parent_tool_use_id: null })
@@ -328,7 +333,10 @@ export async function runClaudeWith(
     session,
     host,
     modelState,
-    handleSystem: (m) => handleClaudeSystemMessage(m, host),
+    handleSystem: (m) => {
+      if (isMode(m.permissionMode)) mode = m.permissionMode
+      return handleClaudeSystemMessage(m, host)
+    },
     watchLatestCommandOutput: watcher.watch,
     unwatch: watcher.unwatch,
     ...(group && { onChat: group.chatStarted }),
@@ -346,9 +354,7 @@ export async function runClaudeWith(
       if (group)
         unwatch = group.ready({
           send,
-          setMode: async (mode) => {
-            await session.setPermissionMode(mode as PermissionMode)
-          },
+          setMode,
           started: args.mode ?? null,
         })
     },
@@ -356,7 +362,7 @@ export async function runClaudeWith(
       interrupted = true
       return session.interrupt()
     },
-    setMode: (mode) => session.setPermissionMode(mode as PermissionMode),
+    setMode,
     setModel: async (model) => {
       if (route) throw new Error("A Magpie bot changes model by restarting its session")
       if (!customEndpoint && modelState.knownModels.length > 0 && !isKnownClaudeModel(model, modelState.knownModels))
