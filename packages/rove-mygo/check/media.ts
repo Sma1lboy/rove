@@ -1,9 +1,11 @@
+import { mkdirSync } from "node:fs"
 import { resolve } from "node:path"
 import { chromium } from "playwright-core"
 import { REPO } from "../scripts/paths.ts"
 import { launch, sleep, until } from "./app.ts"
 import { find } from "./probe.ts"
 import type { Report } from "./report.ts"
+import { clear, newRoot } from "./roots.ts"
 
 const PULSE = resolve(REPO, "packages/rove-client/src/assets/pulse.wav")
 
@@ -67,5 +69,94 @@ export async function checkMedia(report: Report) {
     await app.close()
     await browser.close()
     server.stop(true)
+  }
+  await report.guard("media", () => checkVideo(report))
+}
+
+const centre = (selector: string) =>
+  `(() => { const r = document.querySelector(${JSON.stringify(selector)})?.getBoundingClientRect(); return r && r.width ? [r.left + r.width / 2, r.top + r.height / 2] : null })()`
+
+// A video and a sound file as rove-web's preview shows them, driven by their own buttons.
+async function checkVideo(report: Report) {
+  const root = newRoot("media")
+  mkdirSync(`${root}/files`)
+  const clip = `${root}/files/clip.mp4`
+  const made = Bun.spawnSync(
+    "ffmpeg -v error -f lavfi -i testsrc=duration=4:size=320x240:rate=30 -f lavfi -i sine=duration=4 -shortest -pix_fmt yuv420p"
+      .split(" ")
+      .concat(clip),
+  )
+  if (made.exitCode !== 0) throw new Error(`ffmpeg: ${made.stderr}`)
+  const server = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: () => new Response(Bun.file(clip)) })
+  const app = await launch({ ROVE_MYGO_REPAINTS: "1" })
+  try {
+    const url = `http://127.0.0.1:${server.port}/clip.mp4`
+    await app.ev(`(() => {
+      const box = document.createElement("div")
+      box.style.cssText = "position:fixed;left:400px;top:100px;z-index:99999;background:#000;color:#fff;display:flex;flex-direction:column;gap:8px"
+      for (const tag of ["video", "audio"]) {
+        const media = document.createElement(tag)
+        media.setAttribute("controls", "")
+        media.setAttribute("src", ${JSON.stringify(url)})
+        if (tag === "audio") media.style.width = "320px"
+        box.appendChild(media)
+      }
+      document.body.appendChild(box)
+    })()`)
+    const state = (tag: string) =>
+      app.ev(
+        `(() => { const m = document.querySelector("${tag}"), r = m.getBoundingClientRect(); return { paused: m.paused, at: m.currentTime, length: m.duration, w: Math.round(r.width), h: Math.round(r.height), vw: m.videoWidth } })()`,
+      )
+    await until("the video's metadata", async () => (await state("video")).vw === 320, 10_000)
+    const first = await state("video")
+    await until("the picture's layer", () => /media \d+: shown/.test(app.log()), 5000)
+    report.add(
+      "media: a video has its picture's size and length, and its own system layer",
+      first.w === 320 && first.h >= 240 && Math.abs(first.length - 4) < 0.1,
+      `${first.w}x${first.h} ${first.length}s`,
+    )
+    for (const tag of ["video", "audio"]) {
+      const button = centre(`${tag} [data-media-controls] button`)
+      await app.click(...((await until(`the ${tag}'s button`, () => app.ev(button))) as [number, number]))
+      await until(`the ${tag} playing`, async () => (await state(tag)).at > 0.5, 8000)
+      await app.click(...((await app.ev(button)) as [number, number]))
+      await sleep(300)
+      const stopped = await state(tag)
+      await sleep(700)
+      const later = await state(tag)
+      report.add(
+        `media: the ${tag}'s button plays and pauses it`,
+        stopped.paused && later.at === stopped.at,
+        `at ${later.at.toFixed(2)}s`,
+      )
+      const [x, y] = (await app.ev(centre(`${tag} [data-media-track]`))) as [number, number]
+      await app.click(x, y)
+      await sleep(500)
+      const sought = (await state(tag)).at
+      report.add(
+        `media: a click in the middle of the ${tag}'s bar seeks there`,
+        Math.abs(sought - 2) < 0.2,
+        `${sought.toFixed(2)}s`,
+      )
+    }
+    const from = app.log().length
+    await sleep(31_000)
+    const windows = [
+      ...app
+        .log()
+        .slice(from)
+        .matchAll(/last 10 s: (\d+) frames/g),
+    ]
+      .slice(1)
+      .map((m) => Number(m[1]))
+    report.add(
+      "media: paused players draw no frames",
+      windows.length > 0 && windows.every((n) => n <= 1),
+      `frames per 10 s ${windows.join(",")}`,
+    )
+  } finally {
+    await app.close()
+    server.stop(true)
+    clear(root)
   }
 }

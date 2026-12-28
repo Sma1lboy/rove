@@ -87,7 +87,11 @@ class Player {
       this.height = c
       this.controls()
       if (b && c && this.el.bx) {
-        this.el.style.aspectRatio = `${b} / ${c + (36 * c) / Math.max(1, this.el.getBoundingClientRect().width || b)}`
+        // A browser sizes a video by its picture; a class that fills the width keeps its own.
+        if (!this.el.classList.contains("w-full")) {
+          this.el.style.width = `${b}px`
+          this.el.style.aspectRatio = `${b} / ${c}`
+        }
         this.tell("picture", { node: this.el.bx.id })
       }
       this.fire("durationchange")

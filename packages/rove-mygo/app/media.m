@@ -141,6 +141,7 @@ void medPlace(int ident, void* win, double x, double y, double w, double h, doub
       m.picture = [AVPlayerLayer playerLayerWithPlayer:m.player];
       [m.box addSublayer:m.picture];
       [hostLayer(((__bridge NSWindow*)win).contentView) addSublayer:m.box];
+      [m tell:"shown" a:w b:h c:0];
     }
     m.box.hidden = NO;
     m.box.frame = CGRectMake(cx, cy, cw, ch);
