@@ -8,6 +8,8 @@ const VOICE = `(() => {
   const demo = globalThis.__roveDemo
   demo.put("voice.status", { ...demo.answer("voice.status"), available: true })
   demo.put("voice.transcribe", { text: ${JSON.stringify(HEARD)}, seconds: 1, ms: 1 })
+  // The page asks voice.status once per connection, so it gets a new one.
+  demo.drop()
   return true
 })()`
 
