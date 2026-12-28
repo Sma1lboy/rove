@@ -1,6 +1,6 @@
 # Spaces
 
-A space is a web page an agent makes for you inside Rove: a release board, a reading list, a form for the team. It gets its own row in the sidebar, and Rove keeps what you put in it.
+A space is a web page an agent makes for you inside Rove: a release board, a reading list, a form for the team. It gets its own row in the sidebar, or a place above your chats, and Rove keeps what you put in it.
 
 ![A release board opened from the sidebar: CI status and npm version on top, cards in To do, In progress and Released, and a Release button](assets/clients/space-board.png)
 
@@ -31,14 +31,22 @@ rove api space-create --title "Release board" --icon rocket \
 |---|---|
 | Web and Rove Desktop | Click its row in the sidebar |
 | Phone | Under **More**, full screen |
-| Terminal | The row says how to open it in a browser |
+| Terminal | Every space has a row, which says how to open it in a browser |
 
 ## Keep it above a chat
 
-Some spaces are made to use next to a conversation, such as scratch paper. Only those can go above a chat: ask the agent to allow it for the space.
+A space has one of two places:
 
-Open a session, press **⋯** at the top right and choose **Show "…" above the chat**. Right-clicking the session in the sidebar has the same choice. From the space's own page, press **⋯** and **Show above a chat…**, then pick a session or type to find one. The space stays there while the messages scroll, so you can work in it and talk to the agent at once.
+| Place | For | Where you find it |
+|---|---|---|
+| The sidebar | A page of its own, such as a release board | Its row, or **More** on a phone |
+| Above a chat | Something to use while you talk, such as scratch paper | **⋯** in any session. It has no row in the sidebar |
 
+The agent picks one when it makes the space. To change it, ask.
+
+Open a session, press **⋯** at the top right and choose **Show "…" above the chat**. Right-clicking the session in the sidebar has the same choice. From the space opened as a page, press **⋯** and **Show above a chat…**, then pick a session or type to find one. The space stays there while the messages scroll, so you can work in it and talk to the agent at once.
+
+- The arrows open it as a page, with **Versions** and **Share**.
 - Drag its lower edge to resize it. Click its name to fold it, and the **×** to take it away.
 - Rove remembers this for each session, in this browser.
 - **F4** goes from the space back to the message box.
@@ -49,7 +57,7 @@ A space can keep something different for each session, such as a sheet of scratc
 
 ## Take it out of the sidebar
 
-Right-click its row, or press **⋯** on its page, and choose **Hide from sidebar**. Only the row goes: the space, its data and its links keep working, and a space that can go above a chat is still offered there. Pages that other mods add can be hidden the same way.
+Right-click its row, or press **⋯** on its page, and choose **Hide from sidebar**. Only the row goes: the space, its data and its links keep working, so you can bring the row back later. Pages that other mods add can be hidden the same way.
 
 To bring one back, open **Mods**, then **Installed**: hidden pages are listed there with **Show in sidebar**. This is for the web page, and it is the same in every browser you use with this computer. The terminal still lists everything.
 

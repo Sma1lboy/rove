@@ -144,7 +144,7 @@ export interface SpaceDeclaration {
   /** Folder inside the mod; the page is its `index.html`. */
   readonly dir: string
   readonly sessions: SpaceSessionScope
-  /** `chat`: the user may keep it above a session's chat. Left out: it is only a page of its own. */
+  /** `chat`: the user keeps it above a session's chat, and it has no sidebar row. Left out: a sidebar row, never a chat. */
   readonly placement?: SpacePlacement
   readonly jobs: readonly SpaceJob[]
 }

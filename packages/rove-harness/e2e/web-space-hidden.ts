@@ -1,6 +1,6 @@
 import { writeFileSync } from "node:fs"
 import type { BrowserContext, Page } from "@playwright/test"
-import { PAD, aboveChat } from "./spaces/pad.ts"
+import { PAD } from "./spaces/pad.ts"
 import { context, say, shot as shoot, until } from "./spaces/people.ts"
 import { type Stage, check, engine, out, step, walk } from "./spaces/stage.ts"
 import { api } from "./tour/seed.ts"
@@ -16,7 +16,6 @@ const shot = async (page: Page, name: string) => {
   await shoot({ who: "", page } as never, out, `hidden-${engine}-${name}`)
 }
 const seen = (page: Page, text: string) => page.getByText(text, { exact: true }).filter({ visible: true })
-const gone = (page: Page, css: string) => until(async () => (await page.locator(css).filter({ visible: true }).count()) === 0)
 
 async function onDesktop({ browser }: Stage, url: string, opened: BrowserContext[]) {
   const look = await context({ browser, phone: false })
@@ -24,8 +23,6 @@ async function onDesktop({ browser }: Stage, url: string, opened: BrowserContext
   const page = await look.newPage()
   const link = (title: string) => page.locator(".rail-nav-row").filter({ hasText: title })
   const row = (title: string) => page.locator(".rail").getByText(title, { exact: true }).first()
-  const pinned = page.locator("[data-pinned-page]:not([inert]) [data-space-seen]")
-  const pad = pinned.contentFrame().frameLocator("iframe").locator("body")
   const linkGone = (title: string) => until(async () => (await link(title).count()) === 0)
   await page.goto(url)
   await link(PADS).waitFor()
@@ -38,26 +35,16 @@ async function onDesktop({ browser }: Stage, url: string, opened: BrowserContext
   await link(PADS).click()
   await page.locator(".page [data-space] [data-space-seen]").waitFor()
   await page.locator("[data-space-more]").click()
-  await seen(page, say("spaces.pin.to")).waitFor()
+  await seen(page, HIDE).waitFor()
   await shot(page, "page-menu")
-  await seen(page, say("spaces.pin.to")).click()
-  const picks = page.locator("[data-session-pick]").getByRole("option")
-  await picks.first().waitFor()
-  await shot(page, "pick")
-  const names = (await picks.allInnerTexts()).map((text) => text.split("\n")[0])
-  await check("the sessions used last come first", names[0] === HERE && names[1] === THERE, names)
-  await picks.nth(1).click()
-  await pinned.waitFor()
-  await check("picking one opens that session with the space above it", (await page.locator("[data-pinned-space]").count()) === 1 && (await page.locator("[data-space]").count()) === 1)
-  const session = await until(async () => ((await pad.getAttribute("data-session")) ?? "").length > 10)
-  await check("and the page knows the session", session, await pad.getAttribute("data-session"))
+  await check("a space that does not say it goes above a chat does not offer it on its page", (await seen(page, say("spaces.pin.to")).count()) === 0)
+  await page.keyboard.press("Escape")
 
   await link(PADS).click({ button: "right" })
   await seen(page, HIDE).click()
   await check("a right-click in the sidebar hides it", await linkGone(PADS))
   await check("the other one stays", (await link(LIST).count()) === 1)
   await shot(page, "hidden-toast")
-  await check("it stays above the session", await pinned.isVisible())
   await seen(page, say("rail.hidden.undo")).click()
   await link(PADS).waitFor()
   await check("Undo brings it back", true)
@@ -68,7 +55,6 @@ async function onDesktop({ browser }: Stage, url: string, opened: BrowserContext
   await link(LIST).click()
   await page.locator("[data-space-more]").click()
   await seen(page, HIDE).waitFor()
-  await check("a space that does not say it goes above a chat does not offer it on its page", (await seen(page, say("spaces.pin.to")).count()) === 0)
   await seen(page, HIDE).click()
   await check("the last one can be hidden from its own page, which stays open", (await linkGone(LIST)) && (await page.locator(".page [data-space]").isVisible()))
   const kept = () => (api(at.home, ["space-list"]).spaces as { title: string }[]).map(({ title }) => title).sort().join()
@@ -79,12 +65,8 @@ async function onDesktop({ browser }: Stage, url: string, opened: BrowserContext
   await check("a reload keeps them hidden", (await link(PADS).count()) + (await link(LIST).count()) === 0)
 
   await row(HERE).click()
-  await page.locator("[data-spaces-open]").click()
-  await seen(page, say("spaces.pin.add").replace("{title}", PADS)).waitFor()
-  await check("nor in a session", (await seen(page, say("spaces.pin.add").replace("{title}", LIST)).count()) === 0)
-  await seen(page, say("spaces.pin.add").replace("{title}", PADS)).click()
-  await pinned.waitFor()
-  await check("a hidden space still opens above a session", true)
+  await page.locator(".split-leaf, .term-host").first().waitFor()
+  await check("and a session offers neither", (await page.locator("[data-spaces-open]").count()) === 0)
 
   await page.locator(".rail-nav-row").filter({ hasText: "Mods" }).click()
   await seen(page, "Installed").first().click()
@@ -123,15 +105,11 @@ async function onPhone({ browser }: Stage, url: string, opened: BrowserContext[]
   await pad.waitFor()
   const dots = page.locator('[data-nav="space-more"]').filter({ visible: true })
   await dots.tap()
-  await seen(page, say("spaces.pin.openIn")).waitFor()
+  await seen(page, HIDE).waitFor()
   await page.waitForTimeout(400)
   await shot(page, "phone-menu")
-  await seen(page, say("spaces.pin.openIn")).tap()
-  await page.locator("[data-session-pick]").getByText(HERE, { exact: true }).tap()
-  await check("picking a session opens the space for it, full screen", await until(async () => ((await pad.getAttribute("data-session")) ?? "").length > 10), await pad.getAttribute("data-session").catch(() => null))
-  await page.locator('[data-nav="back"]').filter({ visible: true }).first().tap()
-  await check("back returns to that session", await gone(page, "[data-space]"))
-
+  await check("nor does its page on the phone", (await seen(page, say("spaces.pin.openIn")).count()) === 0)
+  await page.getByText("Cancel", { exact: true }).filter({ visible: true }).tap()
   await page.locator('[data-nav="back"]').filter({ visible: true }).first().tap()
   await tab("more").tap()
   await more(PADS).tap()
@@ -164,9 +142,8 @@ await walk(
     await step("phone", (opened) => onPhone(stage, url, opened))
   },
   (home) => {
-    const { page, manifest } = api(home, ["space-create", "--title", PADS, "--id", "scratchpad", "--icon", "pencil"]) as Record<"page" | "manifest", string>
+    const { page } = api(home, ["space-create", "--title", PADS, "--id", "scratchpad", "--icon", "pencil"]) as { page: string }
     writeFileSync(page, PAD)
-    aboveChat(manifest, true)
     api(home, ["space-create", "--title", LIST, "--id", "reading-list"])
   },
 )

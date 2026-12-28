@@ -55,8 +55,8 @@ test("one put there before that rule can still be taken away", () => {
   expect(labels(usage)).toEqual(["Take “Usage” away from the chat"])
 })
 
-test("a space's own page offers it only when the space says so", () => {
+test("a space above a chat has no sidebar row to hide, and the others are not offered a chat", () => {
   const names = (space: SpaceInfo) => spaceMenu({} as AppModel, space).map(({ label }) => label)
-  expect(names(pad)).toEqual(["Show above a chat…", "Hide from sidebar"])
+  expect(names(pad)).toEqual(["Show above a chat…"])
   expect(names(usage)).toEqual(["Hide from sidebar"])
 })

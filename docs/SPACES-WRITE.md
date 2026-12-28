@@ -67,7 +67,7 @@ A space can be shown [above a chat](SPACES.md#keep-it-above-a-chat) if its manif
 placement = "chat"
 ```
 
-Add it only when the space is for use while you look at a session, such as scratch paper. Without it, sessions do not offer the space.
+The space is then found under **⋯** in every session and has no row in the sidebar. Without `placement` it is the other way round: a row in the sidebar, and sessions do not offer it. Add it only when the space is for use while you look at a session, such as scratch paper.
 
 `placement` needs Rove 0.9.356. Versions 0.9.347 to 0.9.355 refuse the whole manifest, so set `min_rove_version = "0.9.356"`. Later versions warn about a `[[spaces]]` key they do not know and ignore it.
 

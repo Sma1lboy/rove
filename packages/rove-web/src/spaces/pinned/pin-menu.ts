@@ -9,11 +9,12 @@ import { pins, setPin } from "./pins.ts"
 
 export const canPin = (): boolean => CSS.supports("anchor-name", "--a")
 
-export const goesAboveChat = ({ placement }: SpaceInfo): boolean => placement === "chat"
+const canPlace = (): boolean => isNarrow() || canPin()
+export const goesAboveChat = ({ placement }: SpaceInfo): boolean => placement === "chat" && canPlace()
 
 export function pinItems(model: AppModel, task: TaskRow): MenuItem[] {
   const phone = isNarrow()
-  if (task.archived || !(phone || canPin())) return []
+  if (task.archived || !canPlace()) return []
   const pinned = pins.get()[task.id]?.space
   const spaces = knownSpaces(model.client).filter((info) => goesAboveChat(info) || (!phone && info.space === pinned))
   return spaces.map(({ space, title }) => {

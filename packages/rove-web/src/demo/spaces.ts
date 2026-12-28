@@ -14,6 +14,7 @@ const SPACE = "local.release-board/board"
 const me: SpaceActor = { role: "owner", by: { kind: "owner", id: "demo", name: "Demo" } }
 const query = new URLSearchParams(globalThis.location?.search)
 const trouble = query.get("trouble")
+const above = query.has("above") ? { placement: "chat" as const } : {}
 
 const PAGE = `<!doctype html><meta name="viewport" content="width=device-width">
 <style>body{margin:0;padding:20px;font:14px system-ui}h1{font-size:18px;margin:0 0 12px}
@@ -52,7 +53,7 @@ function info(): SpaceInfo {
   const icon = { name: "rocket" }
   const good = versions.find((one) => one.good)?.version ?? 0
   const version = versions[0]?.version ?? 0
-  return { space: SPACE, title: "Release board", icon, placement: "chat", version, good, shared }
+  return { space: SPACE, title: "Release board", icon, ...above, version, good, shared }
 }
 
 const listed = () => ({ spaces: query.has("bots") ? [info()] : [] })

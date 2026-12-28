@@ -8,6 +8,7 @@ import { type MenuItem, dialog, page, spaceFocus, spaceSession } from "../ui.ts"
 import { SectionPending } from "../ui/controls/stale.tsx"
 import { Page, PageEmpty } from "../ui/shell/page-frame.tsx"
 import { OpenSpace } from "./open-space.tsx"
+import { goesAboveChat } from "./pinned/pin-menu.ts"
 import { spaceMenu } from "./pinned/space-menu.tsx"
 import { ShareSpaceDialog } from "./share-dialog.tsx"
 import { spacesOf } from "./space-list.ts"
@@ -18,7 +19,8 @@ function pageMenu(model: AppModel, info: SpaceInfo): MenuItem[] {
   const { client } = model
   const versions = { label: t("spaces.versions.name"), section: "open", run: () => openVersions({ client, info }) }
   const items = spaceMenu(model, info)
-  return isNarrow() ? [...items.slice(0, -1), versions, ...items.slice(-1)] : items
+  if (!isNarrow()) return items
+  return goesAboveChat(info) ? [...items, versions] : [versions, ...items]
 }
 
 export function SpaceView({ model }: { model: AppModel }) {

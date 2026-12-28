@@ -5,6 +5,7 @@ import { ResizeGrip } from "@sma1lboy/rove-ui/resize-grip.tsx"
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react"
 import { t, useLocale } from "../../i18n/index.ts"
 import type { AppModel } from "../../model.ts"
+import { openSpace } from "../../shell/layout.ts"
 import { useStore } from "../../store.ts"
 import { dragLayout, slideLayout } from "../../ui.ts"
 import { PIN_BAR, PIN_BOX, PIN_DOCK, PIN_NAME, PIN_REST_PX, PIN_SHUT, PIN_SLIDE } from "../../ui/pages/spaces.ts"
@@ -53,6 +54,14 @@ function Dock({ session, pin, title, icon }: { session: string; pin: Pin; title:
           <Chevron right={!open} />
           {icon}
           <span className="truncate">{title}</span>
+        </Button>
+        <Button
+          variant="icon"
+          title={t("spaces.pin.page", { title })}
+          aria-label={t("spaces.pin.page", { title })}
+          onClick={() => openSpace(pin.space, session)}
+        >
+          <Icon name="expand" />
         </Button>
         <Button
           variant="icon"

@@ -1,7 +1,7 @@
 # Making a space
 
 A space (空间) is a web page of the user's own inside Rove: a board, a tracker, a dashboard, a form.
-It has its own row in the sidebar, Rove keeps its data, and it works in the browser, in Rove Desktop
+It has its own row in the sidebar (or a place above the chat), Rove keeps its data, and it works in the browser, in Rove Desktop
 and on the phone. The terminal lists it and opens it in the browser. Use it for "make me a … board",
 "做一个看板". It lives outside the user's repo, so it needs no session, branch or pull request.
 
@@ -22,7 +22,7 @@ rove api space-check --space local.release-board/board
   has Rove's web page open, so nothing was tried: say that, do not say it was checked.
 - No name or place given ("add a column")? Pick one that fits, do it, and say what you picked. Do not
   stop to ask: another name is one more sentence, and every save can be put back.
-- Tell the user its name in the sidebar. Do not open a browser of your own. Asked for its address, give
+- Tell the user its name in the sidebar, or where to find it if it goes above a chat. Do not open a browser of your own. Asked for its address, give
   `relayUrl` from `space-list` for a phone or another computer (one already paired with this one), and `url`
   only for a browser on this computer. No `relayUrl`: the relay is not running, so say the sidebar name. To let
   other people in, share it instead.
@@ -52,10 +52,10 @@ it can do beyond drawing is `window.rove`; `await rove.ready` first.
   lost connection, a reload or a closed page, and says above the page when it cannot be saved. The promise resolves once
   it is saved. Use it for what the user cannot type again: a drawing, a long note. Write as soon as a stroke or a
   sentence is done. Not together with `ifRev`.
-- `placement = "chat"` under `[[spaces]]` lets the user show the space above a session's chat: ⋯ at the top right of the
-  session, then "Show … above the chat". Only they can, so tell them where. Add it only for something used while looking
-  at a session (scratch paper, notes on the conversation), not for a board or a dashboard. Without it no session offers the
-  space. It needs Rove 0.9.356: 0.9.347 to 0.9.355 refuse the whole manifest. There it is 400 to 900 px wide and as low
+- A space has one place. By default a row in the sidebar. With `placement = "chat"` under `[[spaces]]` it has no row, and the
+  user shows it above a session's chat instead: ⋯ at the top right of the session, then "Show … above the chat". Only they can, so tell them where. Add it only for something used while looking
+  at a session (scratch paper, notes on the conversation), not for a board or a dashboard. Without it no session
+  offers the space. It needs Rove 0.9.356: 0.9.347 to 0.9.355 refuse the whole manifest. There it is 400 to 900 px wide and as low
   as 160 px, so make the page fill its window and follow `resize`. Data of its own for each session goes under a prefix
   such as `s/${rove.session?.id ?? "main"}/`.
 - The user says a space is gone, but `space-list` has it? They may have hidden it from the sidebar: it still works, and **Mods**, then Installed,
