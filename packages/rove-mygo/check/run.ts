@@ -46,7 +46,7 @@ async function build() {
 }
 
 async function withBackend() {
-  if (!["focus", "storage", "input", "attachments", "terminal", "live", "start", "selection", "notification", "webview", "editing", "documents"].some(wants)) return
+  if (!["focus", "storage", "input", "attachments", "terminal", "live", "start", "selection", "notification", "webview", "documents"].some(wants)) return
   const { startBackend } = await import("./backend.ts")
   const backend = await startBackend()
   report.add("backend", true)
@@ -61,7 +61,6 @@ async function withBackend() {
     if (wants("attachments")) await report.guard("attachments", () => checkAttachments(report, backend))
     if (wants("focus")) await report.guard("focus", () => checkFocus(report, backend))
     if (wants("webview")) await report.guard("webview", () => checkWebviews(report, backend))
-    if (wants("editing")) await report.guard("editing", () => checkEditingLive(report, backend))
     if (wants("documents")) await report.guard("documents", () => checkEditingLive(report, backend))
     if (wants("live")) await report.guard("live", () => checkLive(report, backend))
     if (wants("selection")) await report.guard("selection", () => checkSelection(report, backend))
