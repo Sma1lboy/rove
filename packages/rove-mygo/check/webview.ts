@@ -12,7 +12,8 @@ interface Web {
   Opacity: number
 }
 type Point = [number, number]
-const near = (a: number[], b: number[]) => a.every((v, i) => Math.abs(v - b[i]!) <= 0.5)
+// A screen without Retina puts a web view on whole points, up to one away from its element.
+const near = (a: number[], b: number[]) => a.every((v, i) => Math.abs(v - b[i]!) <= 1)
 const seen = (value: unknown) => JSON.stringify(value)
 const SESSION = "Upgrade React to 19"
 
@@ -315,7 +316,8 @@ async function files(app: App, report: Report, backend: Backend) {
   const shared = await until("its page", async () => (await webs()).find((w) => w.Shown && near(w.At.slice(0, 2), at)), 5000).catch(
     () => null,
   )
-  report.add("webview: the page a document would be shared as shows in its dialog", !!shared, seen([shared, at]))
+  const held = shared ? [] : await webs()
+  report.add("webview: the page a document would be shared as shows in its dialog", !!shared, seen([shared, at, held]))
 }
 
 async function browser(app: App, report: Report, other: ReturnType<typeof site>) {
