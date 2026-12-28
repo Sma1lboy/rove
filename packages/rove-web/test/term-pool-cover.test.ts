@@ -14,6 +14,9 @@ class Node {
     child.parent = this
     this.children.push(child)
   }
+  dispatchEvent(): boolean {
+    return true
+  }
   remove(): void {
     if (this.parent) this.parent.children.splice(this.parent.children.indexOf(this), 1)
     this.parent = null

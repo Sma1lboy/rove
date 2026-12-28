@@ -178,6 +178,7 @@ export const TERM_HOST =
   "term-host relative min-h-0 min-w-0 flex-1 touch-none overflow-clip [&_textarea]:whitespace-pre!"
 export const TERM_IMAGES = "pointer-events-none absolute inset-0 z-5 h-full w-full"
 export const TERM_LINK_BAR = "pointer-events-none absolute z-4 h-px bg-primary opacity-90"
+export const TERM_LINK_ANCHOR = "pointer-events-none absolute"
 export const TERM_BOX =
   "relative h-full [&[data-term-ready='0']_.gespenst]:opacity-0 [&.is-leaving]:pointer-events-none [&.is-leaving]:absolute [&.is-leaving]:inset-0 [&.is-leaving]:z-6"
 export const TERM_SNAPSHOT =

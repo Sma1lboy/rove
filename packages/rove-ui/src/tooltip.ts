@@ -121,6 +121,10 @@ export function hideTip(): void {
   }, HIDE_MS)
 }
 
+export function hideTipOn(el: HTMLElement): void {
+  if (anchor === el) hideTip()
+}
+
 function tipped(target: EventTarget | null): HTMLElement | null {
   if (!(target instanceof Element)) return null
   const el = target.closest<HTMLElement>("[title], [data-tip]")
