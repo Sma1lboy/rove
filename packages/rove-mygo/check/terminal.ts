@@ -1,4 +1,7 @@
 import { existsSync, readFileSync } from "node:fs"
+import { loadavg } from "node:os"
+import { resolve } from "node:path"
+import { BUILD } from "../scripts/paths.ts"
 import { type App, launch, sleep, until } from "./app.ts"
 import type { Backend } from "./backend.ts"
 import { reveal, row } from "./probe.ts"
@@ -9,10 +12,71 @@ const MIDDLE = [900, 400] as const
 const SCREEN = "globalThis.__terminal?.snapshot() ?? ''"
 const plain = (text: string) => text.replace(/\x1b\[[\d:;?<>=]*[A-Za-z]|\x1b\][^\x07\x1b]*(\x07|\x1b\\)/g, "")
 
+// What went through the page, for a failure to show where a key or an output
+// stopped: keys and the terminal's own events in, messages out, messages in.
+const RECORD = `(() => {
+  const log = (globalThis.__termLog = [])
+  const add = (kind, what) => {
+    log.push([Math.round(performance.now()), kind, String(what).slice(0, 300)].join(" "))
+    if (log.length > 600) log.shift()
+  }
+  const text = (data) => {
+    try { return JSON.stringify(atob(data).slice(-160)) } catch { return data }
+  }
+  const wrap = (name, see) => {
+    const was = globalThis[name]
+    globalThis[name] = (...args) => {
+      try { see(...args) } catch (error) { add("record", error) }
+      return was(...args)
+    }
+  }
+  wrap("__event", (e) => {
+    if (e.t === "term" && e.k !== "snap") {
+      const since = Math.round(performance.now() - (globalThis.__keyTaken || -1e9))
+      add("terminal", e.k + " " + JSON.stringify(e.v) + (e.k === "data" && since < 50 ? " DROPPED, a key was taken " + since + " ms before" : ""))
+    } else if (e.t === "key" || e.t === "focus") add(e.t, JSON.stringify(e) + " active " + document.activeElement?.localName)
+  })
+  wrap("__net", ([kind, id, message]) => {
+    if (kind !== "msg") return add("net", kind + " " + id + " " + (kind === "close" ? message : ""))
+    const m = JSON.parse(message)
+    const name = m.name ?? m.event ?? m.method ?? m.type ?? ""
+    if (/term\\./.test(message.slice(0, 200))) {
+      const p = m.payload ?? m.params ?? m.data ?? {}
+      add("received", name + " " + (p.stream ?? "") + " " + (typeof p.data === "string" ? p.data.length + " " + text(p.data) : message.slice(0, 200)))
+    } else if (m.error || m.ok === false) add("received", message.slice(0, 250))
+  })
+  const send = WebSocket.prototype.send
+  WebSocket.prototype.send = function (d) {
+    if (d.includes('"term.') && !d.includes("term.ack")) add("sent", d.slice(0, 280))
+    return send.call(this, d)
+  }
+  return 1
+})()`
+
+async function explain(app: App, error: unknown) {
+  const read = (script: string) => app.ev(script).catch((e) => `cannot read: ${e}`)
+  const lines = [String(error), `load ${loadavg()[0]!.toFixed(1)}`]
+  lines.push(`view ${JSON.stringify(await read("globalThis.__terminal?.view"))}, terminals ${await read("__terms().length")}`)
+  lines.push(`focus ${await read("document.activeElement?.localName + ' ' + document.activeElement?.className")}`)
+  lines.push("--- screen", plain(String(await read(SCREEN))).slice(-3000))
+  lines.push("--- what went through the page", ...((await read("__termLog")) as string[]))
+  lines.push("--- the app", app.log().slice(-3000))
+  const path = resolve(BUILD, "check-terminal-failure.log")
+  await Bun.write(path, lines.join("\n"))
+  await app.shot(resolve(BUILD, "check-terminal-failure.png")).catch(() => {})
+  console.log(`what the terminal did is in ${path}`)
+}
+
 export async function checkTerminal(report: Report, backend: Backend) {
   const app = await launch({ ROVE_MYGO_URL: backend.url })
   try {
+    await app.ev(RECORD)
+    const before = report.failed
     await walk(app, report, backend.root)
+    if (report.failed > before) await explain(app, "a check failed")
+  } catch (error) {
+    await explain(app, error)
+    throw error
   } finally {
     await app.close()
   }
