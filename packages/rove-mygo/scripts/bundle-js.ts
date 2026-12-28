@@ -35,6 +35,13 @@ function resolver(native: boolean): BunPlugin {
         loader: "js",
       }))
       b.onLoad({ filter: /\.css$/ }, () => ({ contents: "", loader: "js" }))
+      // A worker has no module loader: what it imports by address is read and run.
+      b.onLoad({ filter: /\/mermaid-worker\.ts$/ }, async (a) => {
+        const source = await Bun.file(a.path).text()
+        const call = "await import(/* @vite-ignore */ ask.file)"
+        if (!source.includes(call)) throw new Error(`${a.path} no longer imports its file this way`)
+        return { contents: source.replace(call, "globalThis.__load(ask.file)"), loader: "ts" }
+      })
     },
   }
 }

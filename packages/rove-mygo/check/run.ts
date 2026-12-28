@@ -20,6 +20,7 @@ import { checkStorage } from "./storage.ts"
 import { checkTerminal } from "./terminal.ts"
 import { checkVisibility } from "./visibility.ts"
 import { checkWebviews } from "./webview.ts"
+import { checkWorker } from "./worker.ts"
 
 const LIMIT = 10 * 60_000
 const { values, positionals } = parseArgs({
@@ -73,6 +74,7 @@ if (!report.failed)
     wants("history") && report.guard("history", () => checkHistory(report)),
     wants("visibility") && report.guard("visibility", () => checkVisibility(report)),
     wants("media") && report.guard("media", () => checkMedia(report)),
+    wants("worker") && report.guard("worker", () => checkWorker(report)),
     report.guard("backend", withBackend),
   ])
 console.log(report.failed ? `${report.failed} failed` : "all fine")

@@ -39,6 +39,7 @@ func allCapabilities() []capability {
 		webviews,
 		animation,
 		media,
+		workerThreads,
 		terminals,
 		network,
 		storage,
