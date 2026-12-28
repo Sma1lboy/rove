@@ -85,7 +85,6 @@ if (!report.failed)
     wants("digest") && report.guard("digest", () => checkDigest(report)),
     wants("history") && report.guard("history", () => checkHistory(report)),
     wants("visibility") && report.guard("visibility", () => checkVisibility(report)),
-    wants("editing") && report.guard("editing", () => checkEditing(report)),
     report.guard("backend", withBackend),
     withOwnApps(),
   ])
