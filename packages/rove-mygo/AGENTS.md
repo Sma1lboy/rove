@@ -78,6 +78,8 @@ Shared files are `src/host`, `src/dom`, `src/css`, `src/box`, `app/core.go`, `ap
 
 `bun run check` builds, compares nine pages with Chromium element by element, types and pastes right after clicking another chat, uses the terminal, streams a reply, drops the connection, and starts the packed app in Chinese and English, and leaves a chat with looping dots alone for 20 seconds, expecting no frames (one is allowed for the sidebar's minute label). It fails after 5 minutes. Each run has its own directory under `/private/tmp/rmg-*`, its own server and its own ports, so several can run at once; it ends every process it started, and a later run clears what a killed one left.
 
+Run only the parts you changed on your own Mac (`bun run check pages input`). The whole check runs on GitHub's macOS machines, one part after another, about 15 minutes, on every push to `native/react-mygo` and `native/mygo-*` (`.github/workflows/rove-mygo.yml`, job `check`); it finds new parts in `check/run.ts` by itself, and pictures and logs are in the run's `rove-mygo-check` artifact. What stays on a Mac of ours is time: `bun run latency`, and storage's budget for the script thread, which GitHub's run prints without judging.
+
 `check/pages.json` holds, for each page, how many elements are known to have another size than in Chromium and how many are known to be missing. Lower a number when you fix one. Do not raise it to pass. An inline element without a box of its own counts as missing.
 
 ## Latency

@@ -17,7 +17,7 @@ const PAGES = [
   "Connectors",
   "Settings",
 ]
-const KNOWN_OPS = new Set("S n s k t g i c v ph sc f sel ob o lo x root".split(" "))
+const KNOWN_OPS = new Set("S n s k t g i c v ph sc f sel ob o lo x root an".split(" "))
 
 const labelled = (name: string) =>
   `[...document.querySelectorAll("*")].find((el) => [...el.childNodes].some((n) => n.nodeType === 3 && n.data.trim() === ${JSON.stringify(name)}))`
