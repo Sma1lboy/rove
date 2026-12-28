@@ -103,7 +103,7 @@ export function RunLog(props: {
               const numbers = runs.length > 1 ? `#${run.runNumber}–${oldest.runNumber}` : `#${run.runNumber}`
               const line = (
                 <>
-                  <LookDots look={routineLook(run.status, true)} />
+                  <LookDots look={routineLook(run.status, true, run.deliveryStatus === "missing")} />
                   <span className={RT_GROW} title={run.event}>
                     {`${statusText(run)}${run.tabId ? `, ${run.tabId}` : ""}${run.event ? ` · ${run.event}` : ""}${note}`}
                     {runs.length > 1 && <span className={RT_RUN_COUNT}>{`×${runs.length}`}</span>}

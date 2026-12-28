@@ -36,7 +36,7 @@ import { RoutineDetail } from "./routine-detail.tsx"
 import { routineEngineEditor } from "./routine-engine-editor.tsx"
 import { useSchedulePreview } from "./routine-schedule.tsx"
 import { RoutineSheet } from "./routine-sheet.tsx"
-import { type RoutinesReply, routineNeedsYou, whenText } from "./routines-data.ts"
+import { type RoutinesReply, routineNeedsYou, routineRowLook, whenText } from "./routines-data.ts"
 import { RoutinesDesktopList } from "./routines-list.tsx"
 import { RoutinesPhoneList } from "./routines-phone.tsx"
 
@@ -70,9 +70,8 @@ export function RoutinesView({ model }: { model: AppModel }) {
 
   const listed = reply?.automations ?? []
   const visible = listed.filter((routine) => matchesRoutineFilter(routine, modeFilter))
-  const lastRunStatus = reply?.lastRunStatus ?? {}
   const lastFailure = reply?.lastFailure ?? {}
-  const needsYou = (routine: Automation) => routineNeedsYou(reply, routine.id)
+  const needsYou = (routine: Automation) => routineNeedsYou(reply, routine)
   const sections = [
     { key: "pages.routinesNeedYou", rows: visible.filter(needsYou) },
     { key: "pages.routinesActive", rows: visible.filter((routine) => routine.enabled && !needsYou(routine)) },
@@ -186,6 +185,7 @@ export function RoutinesView({ model }: { model: AppModel }) {
   const delivery = payload?.tasks.some((task) => task.id === deliveryId && !task.deleting) ? deliveryId : undefined
   const detailProps = selected && {
     routine: selected,
+    failure: lastFailure[selected.id],
     runs: runs,
     historyNotice: history === null ? t("runLog.failed") : undefined,
     runsPending: history === undefined,
@@ -247,7 +247,7 @@ export function RoutinesView({ model }: { model: AppModel }) {
           {none}
           <RoutinesPhoneList
             sections={sections}
-            lastRunStatus={lastRunStatus}
+            look={(routine) => routineRowLook(reply, routine)}
             icons={icons}
             line2={(routine) => `${capital(triggerSub(routine))} · ${timingLabel(routine)}`}
             engine={(routine) => engineOf(routine)?.short}
@@ -272,7 +272,7 @@ export function RoutinesView({ model }: { model: AppModel }) {
             sections={sections}
             rows={rows}
             cursor={at}
-            lastRunStatus={lastRunStatus}
+            look={(routine) => routineRowLook(reply, routine)}
             lastFailure={lastFailure}
             repoName={repoName}
             triggerSub={triggerSub}

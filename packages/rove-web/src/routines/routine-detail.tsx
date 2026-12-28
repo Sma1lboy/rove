@@ -13,15 +13,18 @@ import { t, useLocale } from "../i18n/index.ts"
 import { capitalOr, fill, useCopy, useCronTranslate } from "../mods/pages-kit.ts"
 import { openMenu } from "../ui.ts"
 import { KICKER } from "../ui/controls/text.ts"
-import { RT_HEAD, RT_META, RT_NAME, RT_PROMPT_CLAMP, rtPromptClass } from "../ui/pages/routines.ts"
+import { RT_FAILURE, RT_HEAD, RT_META, RT_NAME, RT_PROMPT_CLAMP, rtPromptClass } from "../ui/pages/routines.ts"
 import { PG_ACTIONS } from "../ui/shell/page.ts"
 import { RunLog } from "./routine-run-log.tsx"
+import { failureText } from "./routine-run-text.ts"
 import { RoutineRuns } from "./routine-runs.tsx"
 import { type SchedulePreview, nextRunText } from "./routine-schedule.tsx"
 import { WebhookAddress } from "./routine-webhook.tsx"
+import type { RoutineFailure } from "./routines-data.ts"
 
 export function RoutineDetail(props: {
   routine: Automation
+  failure?: RoutineFailure
   runs: readonly AutomationRun[]
   historyNotice?: string
   runsPending?: boolean
@@ -45,7 +48,8 @@ export function RoutineDetail(props: {
   const { auto } = useCopy()
   const cronT = useCronTranslate()
   useLocale()
-  const { routine, busy, when } = props
+  const { routine, busy, when, failure } = props
+  const failedTask = failure?.taskId
   const mode = automationTriggerMode(routine)
   const described = routine.schedule ? capitalOr(describeCronWith(routine.schedule, cronT)) : null
   const eventsText = formatEventTriggers(routine)
@@ -99,6 +103,17 @@ export function RoutineDetail(props: {
           </Button>
         </span>
       </div>
+      {failure && (
+        <p className={RT_FAILURE} data-routine-failure>
+          <span className="flex-none text-warning">{t("pages.routineFailedAt", { when: when(failure.at) })}</span>
+          <span className="min-w-0 wrap-anywhere">{failureText(failure)}</span>
+          {failedTask && (
+            <Button variant="link" onClick={() => props.openRun(failedTask, failure.tabId)}>
+              {t("pages.routineOpenRun")}
+            </Button>
+          )}
+        </p>
+      )}
       <dl className={RT_META}>
         <dt className="text-muted-foreground">{t("pages.routineTrigger")}</dt>
         <dd>{triggerLabel}</dd>

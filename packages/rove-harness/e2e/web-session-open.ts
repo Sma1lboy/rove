@@ -102,6 +102,55 @@ export async function routineResultBlocks(page: Page, origin: string) {
   return "desktop: a routine's reported result keeps the gap between its paragraphs, and a list item typed on two lines reads as one"
 }
 
+export async function routineNoReport(page: Page, origin: string) {
+  const phone = (page.viewportSize()?.width ?? 0) < 560
+  const said = "It never reported back, and its session is no longer working."
+  await page.goto(`${origin}/demo.html?bots`)
+  await page.getByText("Retry failed charges").first().waitFor()
+  if (phone) await page.getByRole("button", { name: /^More/ }).tap()
+  await page.getByRole("button", { name: /^Routines/ }).click()
+  await expect(page.getByText("2 of 8 need you")).toBeVisible()
+  const row = page.getByText("weekly changelog digest").first()
+  if (phone) await row.tap()
+  else await row.click()
+  const note = page.locator("[data-routine-failure]")
+  await expect(note).toContainText(said)
+  await expect(note).toBeInViewport({ ratio: 1 })
+  await page.getByRole("button", { name: "Open session" }).click()
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem("rove.web.selection") ?? "{}").taskId === "T-WORK")
+  return `${phone ? "phone" : "desktop"}: a routine whose run never reported back is listed under Needs you, says so in plain words, and opens that session`
+}
+
+export async function routinePausedByHand(page: Page, origin: string) {
+  const phone = (page.viewportSize()?.width ?? 0) < 560
+  const open = async (failuresInARow: number, needing: string, group: string) => {
+    await page.goto(`${origin}/demo.html?bots`)
+    await page.getByText("Retry failed charges").first().waitFor()
+    await page.evaluate((count) => {
+      const demo = Reflect.get(window, "__roveDemo")
+      const list = demo.answer("routine.list")
+      const reason = "engine binary not found on PATH"
+      const at = new Date(Date.now() - 48 * 24 * 3600_000).toISOString()
+      const paused = list.automations.find((row: { id: string }) => row.id === "r-off")
+      paused.failureStreak = { count, repeats: count, reason, runNumber: 9, retryAt: at }
+      list.lastRunStatus["r-off"] = "skipped_unavailable"
+      list.lastFailure["r-off"] = { at, reason }
+      demo.put("routine.list", list)
+    }, failuresInARow)
+    if (phone) await page.getByRole("button", { name: /^More/ }).tap()
+    await page.getByRole("button", { name: /^Routines/ }).click()
+    await expect(page.getByText(`${needing} of 8 need you`)).toBeVisible()
+    if (phone) await expect(page.getByRole("button", { name: `More, ${needing}`, exact: true })).toBeVisible()
+    else {
+      const section = page.locator("section", { has: page.getByRole("heading", { name: new RegExp(`^${group}`) }) })
+      await expect(section.getByText("stale branch sweep")).toBeVisible()
+    }
+  }
+  await open(3, "2", "Paused")
+  await open(4, "3", "Needs you")
+  return `${phone ? "phone" : "desktop"}: a routine the person paused stays under Paused and out of the count after a failure, and one Rove paused after 4 failures in a row is under Needs you`
+}
+
 export async function archivedPick(page: Page, origin: string) {
   await page.goto(`${origin}/demo.html?bots`)
   await page.getByText("Retry failed charges").first().waitFor()

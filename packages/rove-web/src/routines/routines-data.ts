@@ -2,6 +2,7 @@ import {
   type Automation,
   type AutomationRunStatus,
   automationRunNeedsAttention,
+  routinePausedByFailures,
 } from "@sma1lboy/rove-core/automations/automation-run-core.ts"
 import type { DotLook } from "@sma1lboy/rove-core/lib/pure/display/status-dots.ts"
 import { day } from "../lib/when.ts"
@@ -14,18 +15,37 @@ export interface RoutinesReply {
   readonly automations: readonly Automation[]
   readonly keepsDaemonAlive: boolean
   readonly lastRunStatus?: Readonly<Record<string, AutomationRunStatus>>
-  readonly lastFailure?: Readonly<Record<string, { readonly at: string; readonly reason: string }>>
+  readonly lastFailure?: Readonly<Record<string, RoutineFailure>>
 }
 
-export function routineNeedsYou(reply: Pick<RoutinesReply, "lastRunStatus"> | null, id: string): boolean {
-  const status = reply?.lastRunStatus?.[id]
-  return status !== undefined && automationRunNeedsAttention(status)
+export interface RoutineFailure {
+  readonly at: string
+  readonly reason: string
+  readonly cause?: string
+  readonly taskId?: string
+  readonly tabId?: string
 }
 
-export function routineLook(status: AutomationRunStatus | undefined, enabled: boolean): DotLook {
+type Judged = Pick<Automation, "id" | "enabled" | "failureStreak">
+type Results = Pick<RoutinesReply, "lastRunStatus" | "lastFailure"> | null
+
+export function routineNeedsYou(reply: Results, routine: Judged): boolean {
+  if (!routine.enabled) return routinePausedByFailures(routine)
+  const status = reply?.lastRunStatus?.[routine.id]
+  return reply?.lastFailure?.[routine.id] !== undefined || (status !== undefined && automationRunNeedsAttention(status))
+}
+
+export function routineRowLook(reply: Results, routine: Judged): DotLook {
+  const needs = routineNeedsYou(reply, routine)
+  return routineLook(reply?.lastRunStatus?.[routine.id], routine.enabled || needs, needs)
+}
+
+export function routineLook(status: AutomationRunStatus | undefined, enabled: boolean, failed = false): DotLook {
+  if (!enabled) return "idle"
   if (status === "dispatch_failed" || status === "script_failed") return "error"
   if (status !== undefined && automationRunNeedsAttention(status)) return "waiting"
-  if (!enabled || status === undefined || status.startsWith("skipped_")) return "idle"
+  if (failed) return "error"
+  if (status === undefined || status.startsWith("skipped_")) return "idle"
   return "done"
 }
 

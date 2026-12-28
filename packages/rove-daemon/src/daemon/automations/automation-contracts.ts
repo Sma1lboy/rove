@@ -93,6 +93,12 @@ export function automationRunNeedsAttention(status: AutomationRunStatus): boolea
   return status === "dispatch_failed" || status === "skipped_unavailable" || status === "script_failed"
 }
 
+export const ROUTINE_PAUSE_AFTER_FAILURES = 4
+
+export function routinePausedByFailures(routine: Pick<Automation, "enabled" | "failureStreak">): boolean {
+  return !routine.enabled && (routine.failureStreak?.count ?? 0) >= ROUTINE_PAUSE_AFTER_FAILURES
+}
+
 export interface AutomationPrecheckResult {
   readonly exitCode: number | null
   readonly timedOut: boolean

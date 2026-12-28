@@ -1,3 +1,6 @@
+import { t } from "../i18n/index.ts"
+import type { RoutineFailure } from "./routines-data.ts"
+
 function embeddedJson(text: string): { prefix: string; value: unknown } | null {
   const start = text.indexOf("{")
   const end = text.lastIndexOf("}")
@@ -24,6 +27,16 @@ export function runErrorText(error: string): { summary: string; full: string } {
     summary: said ? `${prefix} — ${said}` : error,
     full: `${found.prefix}\n${JSON.stringify(found.value, null, 2)}`,
   }
+}
+
+const NO_REPORT = new Set(["stalled", "engine-dead", "turn-failed", "transient-failure", "interrupted", "session-end"])
+
+export function failureText(failure: Pick<RoutineFailure, "reason" | "cause">): string {
+  const { cause, reason } = failure
+  if (!cause || !NO_REPORT.has(cause)) return runErrorText(reason).summary
+  const said = t(`pages.routineNoReport.${cause}`)
+  const note = reason.startsWith(`${cause}: `) ? reason.slice(cause.length + 2) : ""
+  return cause === "stalled" || !note ? said : `${said} ${note}`
 }
 
 function prettyJson(text: string): string | null {
