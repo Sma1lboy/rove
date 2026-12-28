@@ -12,6 +12,7 @@ import { clearAbandoned } from "./roots.ts"
 import { checkSelection } from "./selection.ts"
 import { checkStart } from "./start.ts"
 import { checkTerminal } from "./terminal.ts"
+import { checkVisibility } from "./visibility.ts"
 
 const LIMIT = 5 * 60_000
 const { values, positionals } = parseArgs({
@@ -57,6 +58,7 @@ if (!report.failed)
   await Promise.all([
     wants("pages") && report.guard("pages", () => checkPages(report)),
     wants("idle") && report.guard("idle", () => checkIdle(report)),
+    wants("visibility") && report.guard("visibility", () => checkVisibility(report)),
     report.guard("backend", withBackend),
   ])
 console.log(report.failed ? `${report.failed} failed` : "all fine")

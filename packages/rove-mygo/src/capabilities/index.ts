@@ -9,11 +9,13 @@ import * as pointer from "./pointer.ts"
 import * as selection from "./selection.ts"
 import * as terminal from "./terminal.ts"
 import * as textInput from "./text-input.ts"
+import * as visibility from "./visibility.ts"
 import * as windowState from "./window-state.ts"
 
 const capabilities = [
   layout,
   windowState,
+  visibility,
   pointer,
   keyboard,
   textInput,
