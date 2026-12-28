@@ -9,12 +9,25 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
+var transitions = map[[4]string]*s.Attr{}
+
 func transition(v []any) []s.Attr {
-	t := parseTransition(v)
-	if t == nil {
+	var key [4]string
+	for i := range key {
+		key[i], _ = v[i].(string)
+	}
+	a, ok := transitions[key]
+	if !ok {
+		if t := parseTransition(v); t != nil {
+			x := s.Of(ui.Animate(t), s.When(func() bool { return ctx.Preferences().ReduceMotion }, ui.Animate(nil)))
+			a = &x
+		}
+		transitions[key] = a
+	}
+	if a == nil {
 		return nil
 	}
-	return []s.Attr{ui.Animate(t), s.When(func() bool { return ctx.Preferences().ReduceMotion }, ui.Animate(nil))}
+	return []s.Attr{*a}
 }
 
 func parseTransition(v []any) *ui.Transition {
