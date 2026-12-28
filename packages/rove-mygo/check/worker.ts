@@ -93,12 +93,18 @@ export async function checkWorker(report: Report) {
       await app.ev(DRAW)
       await app.ev("__mm.terminate()")
     }
-    await sleep(3000)
-    const after = footprint(app.pid)
+    // JavaScriptCore hands freed pages back when its scavenger gets to them, later on a busy machine.
+    const stopped = performance.now()
+    let after = footprint(app.pid)
+    while (after - calm >= 80 && performance.now() - stopped < 30_000) {
+      await sleep(1000)
+      after = footprint(app.pid)
+    }
+    const waited = ((performance.now() - stopped) / 1000).toFixed(0)
     report.add(
       "worker: a stopped one gives its memory back",
-      after - calm < 80,
-      `${calm.toFixed(0)} → ${after.toFixed(0)} MB after 8 more`,
+      after - calm < 80 && threads(app.pid) === 0,
+      `${calm.toFixed(0)} → ${after.toFixed(0)} MB after 8 more, read ${waited} s later, ${threads(app.pid)} threads left`,
     )
   } catch (error) {
     report.add(
