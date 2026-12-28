@@ -24,9 +24,11 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import androidx.activity.compose.BackHandler
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
@@ -38,6 +40,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -51,8 +54,12 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 import run.rove.mobile.ui.Rove
+import run.rove.mobile.ui.ShellTheme
 import java.io.ByteArrayInputStream
+import kotlin.math.abs
 
 /**
  * rove-web, full screen. The page owns layout, safe areas, the soft keyboard (`viewport.ts`) and navigation;
@@ -65,10 +72,12 @@ fun WebShellView(
     computer: ShellComputer,
     reloadToken: Int,
     isDemo: Boolean = false,
+    dark: Boolean = isSystemInDarkTheme(),
     modifier: Modifier = Modifier,
     onFail: (String?) -> Unit,
     onSwitch: () -> Unit,
     onPageColor: (Color) -> Unit = {},
+    onEdges: (Pair<Color, Color>?) -> Unit = {},
     onLoaded: () -> Unit = {},
     onHost: (String) -> Unit = {},
 ) {
@@ -80,6 +89,7 @@ fun WebShellView(
     val currentOnFail by rememberUpdatedState(onFail)
     val currentOnSwitch by rememberUpdatedState(onSwitch)
     val currentOnPageColor by rememberUpdatedState(onPageColor)
+    val currentOnEdges by rememberUpdatedState(onEdges)
     val currentOnLoaded by rememberUpdatedState(onLoaded)
     val currentOnHost by rememberUpdatedState(onHost)
 
@@ -144,6 +154,9 @@ fun WebShellView(
     val state = remember(isDemo, computer.url) { ShellWebState() }
     var pageCanGoBack by remember { mutableStateOf(false) }
     val open = rememberPageOpen()
+    val shownPage = remember { mutableStateOf<WebView?>(null) }
+    val extras = remember(context) { PageExtras(context, scope) { shownPage.value } }
+    var pageArgb by remember { mutableIntStateOf(paperArgb) }
 
     // A page per link, never one page sent from link to link: two computers on one relay differ only after the `#`, and
     // WebView takes that for a jump inside the page it already shows, so the old computer stayed on screen.
@@ -153,7 +166,7 @@ fun WebShellView(
             WebView.setWebContentsDebuggingEnabled(true)
         }
         val view = WebView(context)
-        val host = PageHost(view, scope, { currentComputer }, ::allowMic, onBack = { pageCanGoBack = it }, onReady = { open.ready(view) })
+        val host = PageHost(view, scope, { currentComputer }, ::allowMic, onBack = { pageCanGoBack = it }, onEdges = { currentOnEdges(it?.run { Color(first) to Color(second) }) }, onReady = { open.ready(view) }, extras)
         host.attach()
         view.apply {
             layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
@@ -202,26 +215,22 @@ fun WebShellView(
                 fun postThemeColor(cssColor: String) {
                     val argb = parseCssColor(cssColor) ?: return
                     post {
+                        pageArgb = argb
                         setBackgroundColor(argb)
                         currentOnPageColor(Color(argb))
                     }
                 }
-
-                @JavascriptInterface
-                fun saveDownload(dataUrl: String, mimeType: String, filename: String) {
-                    post { ShellDownloads.shareDataUrl(context, dataUrl, mimeType, filename) }
-                }
             }, "_roveShell")
 
             setDownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
-                val guessed = URLUtil.guessFileName(url, contentDisposition, mimeType)
-                when {
-                    url.startsWith("blob:") -> evaluateJavascript(ShellDownloads.blobFetchScript(url, mimeType, guessed), null)
-                    url.startsWith("data:") -> ShellDownloads.shareDataUrl(context, url, mimeType.orEmpty(), guessed)
-                    url.startsWith("http://") || url.startsWith("https://") -> {
-                        val cookie = CookieManager.getInstance().getCookie(url)
-                        ShellDownloads.downloadHttp(scope, context, url, userAgent, cookie, contentDisposition, mimeType)
+                scope.launch {
+                    val file = when {
+                        url.startsWith("data:") -> extras.files.read(PageFile(url = url), "rove-export")
+                        URLUtil.isNetworkUrl(url) ->
+                            ShellDownloads.fetch(url, userAgent, CookieManager.getInstance().getCookie(url), contentDisposition, mimeType)
+                        else -> null
                     }
+                    file?.let { extras.saved(it, picture = false) }
                 }
             }
 
@@ -258,7 +267,7 @@ fun WebShellView(
                     val scheme = request.url.scheme?.lowercase().orEmpty()
                     if (scheme == "http" || scheme == "https") {
                         if (!ShellLink.sameOrigin(url, currentComputer.origin)) {
-                            openExternalUrl(context, request.url)
+                            openExternalUrl(context, request.url, pageArgb)
                             return true
                         }
                         return false
@@ -294,7 +303,7 @@ fun WebShellView(
                 }
 
                 override fun onPageFinished(view: WebView, url: String?) {
-                    view.evaluateJavascript(SHELL_SHIM_SCRIPT, null)
+                    view.evaluateJavascript(startScript, null)
                     canGoBack = view.canGoBack()
                     CookieManager.getInstance().flush()
                     if (!state.mainFrameFailed) {
@@ -341,13 +350,8 @@ fun WebShellView(
                     popup.webViewClient = object : WebViewClient() {
                         override fun shouldOverrideUrlLoading(popupView: WebView, request: WebResourceRequest): Boolean {
                             val target = request.url.toString()
-                            when {
-                                target.startsWith("blob:") -> {
-                                    view.evaluateJavascript(ShellDownloads.blobFetchScript(target, "application/pdf", ""), null)
-                                }
-                                ShellLink.sameOrigin(target, currentComputer.origin) -> view.loadUrl(target)
-                                else -> openExternalUrl(context, request.url)
-                            }
+                            if (ShellLink.sameOrigin(target, currentComputer.origin)) view.loadUrl(target)
+                            else openExternalUrl(context, request.url, pageArgb)
                             popupView.destroy()
                             return true
                         }
@@ -386,7 +390,9 @@ fun WebShellView(
     }
 
     LaunchedEffect(webView) {
+        shownPage.value = webView
         open.loading()
+        currentOnEdges(null)
         // Until the page says otherwise; one that cannot (an old WebView) keeps Back inside the app.
         pageCanGoBack = !WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)
         state.cancelRetry()
@@ -411,10 +417,21 @@ fun WebShellView(
     }
 
     // Off while the page has nowhere to go back to: the gesture is then the system's, with its preview of the Home screen.
-    BackHandler(enabled = pageCanGoBack || canGoBack) {
-        webView.evaluateJavascript(SHELL_BACK_SCRIPT) { handled ->
-            if (handled == "true") return@evaluateJavascript
-            if (webView.canGoBack()) webView.goBack() else (context as? Activity)?.moveTaskToBack(true)
+    PredictiveBackHandler(enabled = pageCanGoBack || canGoBack) { gesture ->
+        val density = context.resources.displayMetrics.density
+        try {
+            var from = Float.NaN
+            gesture.collect { at ->
+                if (from.isNaN()) from = at.touchX
+                webView.evaluateJavascript("window.__roveBack?.move(${abs(at.touchX - from) / density})", null)
+            }
+            webView.evaluateJavascript("window.__roveBack?.go() ?? false") { handled ->
+                if (handled == "true") return@evaluateJavascript
+                if (webView.canGoBack()) webView.goBack() else (context as? Activity)?.moveTaskToBack(true)
+            }
+        } catch (stopped: CancellationException) {
+            webView.evaluateJavascript("window.__roveBack?.cancel()", null)
+            throw stopped
         }
     }
 
@@ -426,10 +443,8 @@ fun WebShellView(
     } else {
         WindowInsets.safeDrawing
     }
-    key(webView) {
-        AndroidView(
-            factory = { webView },
-            modifier = modifier.fillMaxSize().windowInsetsPadding(insets),
-        )
+    Box(modifier.fillMaxSize()) {
+        key(webView) { AndroidView(factory = { webView }, modifier = Modifier.fillMaxSize().windowInsetsPadding(insets)) }
+        ShellTheme(dark) { PageExtrasOverlay(extras) }
     }
 }

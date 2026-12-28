@@ -14,11 +14,12 @@
     waiting.delete(id)
   }
   const tell = (ask, body) => host.postMessage(JSON.stringify({ ask, body }))
-  const query = (ask) =>
+  const query = (ask, body) =>
     new Promise((resolve) => {
       waiting.set(++asked, resolve)
-      host.postMessage(JSON.stringify({ ask, id: asked }))
+      host.postMessage(JSON.stringify({ ask, id: asked, body }))
     })
+  window.__roveHost = { tell, query }
 
   const channels = window.webkit?.messageHandlers
   if (channels?.shell && location.hostname !== "appassets.androidplatform.net") {
@@ -43,7 +44,7 @@
 
   let back = null
   let looking = 0
-  const WAYS = '[data-nav="back"],[data-nav="close"],dialog[open],[role="menu"],[role="listbox"]'
+  const WAYS = '[data-nav="back"],[data-nav="close"],dialog[open],[role="menu"],[role="listbox"],.yarl__portal'
   const TAB_AWAY = '[data-phone-tabs] [aria-current="page"]:not([data-tab="sessions"])'
   const look = () => {
     looking = 0
