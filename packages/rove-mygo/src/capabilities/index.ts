@@ -2,6 +2,7 @@ import * as animationCss from "./animation-css.ts"
 import * as animation from "./animation.ts"
 import * as attachments from "./attachments.ts"
 import * as clipboard from "./clipboard.ts"
+import * as digest from "./digest.ts"
 import * as focus from "./focus.ts"
 import * as history from "./history.ts"
 import * as keyboard from "./keyboard.ts"
@@ -24,6 +25,7 @@ const capabilities = [
   storageDb,
   storageCaches,
   notification,
+  digest,
   pointer,
   keyboard,
   textInput,
