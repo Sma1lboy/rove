@@ -1,8 +1,10 @@
 import { El } from "../dom/element.ts"
+import { hooks } from "../dom/hooks.ts"
 import { compute, get } from "./cascade.ts"
 import { candidates, matched } from "./match.ts"
 
 export function pseudos(el: El) {
+  const had: any[] = [el.pb, el.pa]
   for (const [w, k] of [
     ["before", "pb"],
     ["after", "pa"],
@@ -33,6 +35,11 @@ export function pseudos(el: El) {
     const mk = matched(el, "placeholder")
     el.pp = mk ? compute(mk, undefined, el.C!, false) : undefined
   }
+  for (const pseudo of had)
+    if (pseudo && pseudo !== el.pb && pseudo !== el.pa) {
+      pseudo.isConnected = false
+      hooks.gone(pseudo)
+    }
 }
 
 function marker(el: any) {
