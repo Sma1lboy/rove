@@ -1,5 +1,5 @@
-import { locale, t } from "../i18n/index.ts"
-import type { DesktopBrowserBridge } from "./desktop-browser.ts"
+import { locale, t } from "../../i18n/index.ts"
+import type { DesktopBrowserBridge } from "../desktop-browser.ts"
 
 const VARS = {
   "--paper": "--paper",

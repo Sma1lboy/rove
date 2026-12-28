@@ -16,7 +16,7 @@ import {
   watchOverlayOcclusion,
   watchRendererFocus,
 } from "./desktop-browser.ts"
-import { watchPresenceLook } from "./presence-look.ts"
+import { watchPresenceLook } from "./presence/presence-look.ts"
 
 export interface NativeBrowserHandle {
   readonly state: DesktopBrowserTabInfo | null
