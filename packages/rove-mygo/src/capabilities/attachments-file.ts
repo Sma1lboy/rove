@@ -15,64 +15,6 @@ export interface Handed {
 const reads = new Map<number, { ok: (bytes: Uint8Array) => void; no: (error: Error) => void }>()
 let asked = 0
 
-export function fromBase64(text: string): Uint8Array {
-  if ((Uint8Array as any).fromBase64) return (Uint8Array as any).fromBase64(text)
-  const binary = G.atob(text)
-  const bytes = new Uint8Array(binary.length)
-  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i)
-  return bytes
-}
-
-const ABC = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
-
-export function toBase64(bytes: Uint8Array): string {
-  if ((bytes as any).toBase64) return (bytes as any).toBase64()
-  let out = ""
-  for (let i = 0; i < bytes.length; i += 3) {
-    const n = (bytes[i]! << 16) | ((bytes[i + 1] ?? 0) << 8) | (bytes[i + 2] ?? 0)
-    out += ABC[n >> 18]! + ABC[(n >> 12) & 63]!
-    out += i + 1 < bytes.length ? ABC[(n >> 6) & 63]! : "="
-    out += i + 2 < bytes.length ? ABC[n & 63]! : "="
-  }
-  return out
-}
-
-function btoa(text: unknown) {
-  const s = String(text)
-  const bytes = new Uint8Array(s.length)
-  for (let i = 0; i < s.length; i++) {
-    const c = s.charCodeAt(i)
-    if (c > 255) throw new Error("InvalidCharacterError")
-    bytes[i] = c
-  }
-  return toBase64(bytes)
-}
-
-function atob(text: unknown): string {
-  if ((Uint8Array as any).fromBase64) {
-    const bytes = (Uint8Array as any).fromBase64(String(text)) as Uint8Array
-    let out = ""
-    for (let i = 0; i < bytes.length; i += 8192)
-      out += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192) as any)
-    return out
-  }
-  let clean = String(text).replace(/\s+/g, "")
-  if (clean.length % 4 === 0) clean = clean.replace(/==?$/, "")
-  if (clean.length % 4 === 1 || /[^A-Za-z0-9+/]/.test(clean)) throw new Error("InvalidCharacterError")
-  let out = ""
-  let held = 0
-  let bits = 0
-  for (const c of clean) {
-    held = ((held << 6) | ABC.indexOf(c)) & 0xffffff
-    bits += 6
-    if (bits >= 8) {
-      bits -= 8
-      out += String.fromCharCode((held >> bits) & 255)
-    }
-  }
-  return out
-}
-
 function readChunk(id: number, from: number, to: number) {
   return new Promise<Uint8Array>((ok, no) => {
     reads.set(++asked, { ok, no })
@@ -175,8 +117,6 @@ export class FileList extends Array<NamedFile> {
 }
 
 export function install() {
-  G.atob = atob
-  G.btoa = btoa
   G.Blob = Bytes
   G.File = NamedFile
   G.FileList = FileList
@@ -185,7 +125,7 @@ export function install() {
     reads.delete(x.req)
   })
   G.__fileRead = ([req, data]: [number, string]) => {
-    reads.get(req)?.ok(fromBase64(data))
+    reads.get(req)?.ok((Uint8Array as any).fromBase64(data))
     reads.delete(req)
   }
 }
