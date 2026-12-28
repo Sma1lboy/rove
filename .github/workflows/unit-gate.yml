@@ -2,8 +2,8 @@
 # other cloud tests): green merges. Which suite runs where: docs/agents/test-gates.md.
 #
 #   - a draft runs nothing; marking it ready starts the gate.
-#   - `package-tests`: lint, typecheck and every workspace's tests except
-#     @sma1lboy/rove, on every PR.
+#   - `package-tests`: lint, typecheck, rove's architecture guards (they scan
+#     every package) and every workspace's tests except @sma1lboy/rove, on every PR.
 #   - the rest: @sma1lboy/rove's unit, socket, render (Linux), behavior and visual suites,
 #     only when the PR touches their inputs (decided by
 #     `scripts/pre-pr-rove-tests.mjs`, shared with `pre-pr`).
@@ -119,6 +119,10 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v5
+        # Full history for the docs-sync guard, as in unit-tests.
+        with:
+          fetch-depth: 0
+          filter: blob:none
 
       - name: Init submodules
         run: git submodule update --init --depth 1 vendor/opentui vendor/relay-kit
@@ -137,6 +141,10 @@ jobs:
           node scripts/no-silent-catch.mjs
           node scripts/comment-gate.mjs
           node scripts/agent-text-gate.mjs
+
+      - name: Architecture guards (rove tests that scan every package)
+        working-directory: packages/rove
+        run: timeout 120 bun x vitest run test/architecture --minWorkers=1 --maxWorkers=4
 
       - name: Typecheck (tsc and tsgo; red on any difference)
         run: node scripts/ensure-sdk.mjs && node scripts/pre-pr-typecheck.mjs --compare
