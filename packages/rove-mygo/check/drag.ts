@@ -7,6 +7,7 @@ interface Scenario {
   name: string
   items: string
   local?: boolean
+  place?: "end" | "stacked"
   prepare?: (side: Side, backend: Backend) => Promise<unknown>
 }
 
@@ -17,7 +18,7 @@ const click = async (side: Side, name: string, nth = 0) => {
   await settle()
 }
 
-const SCENARIOS: Scenario[] = [
+export const SCENARIOS: Scenario[] = [
   {
     name: "session rows",
     items: `[...document.querySelectorAll("[data-row][data-drag]")].filter((el) => /Tidy the README|Choose a session|Page the audit/.test(el.textContent))`,
@@ -32,10 +33,14 @@ const SCENARIOS: Scenario[] = [
   {
     name: "panel tabs",
     local: true,
+    place: "end",
     items: `[...document.querySelectorAll('[role="tablist"] [data-tab]')]`,
     prepare: async (side, backend) => {
       const tabs = () => side.ev(`document.querySelectorAll('[role="tablist"] [data-tab]').length`)
-      await click(side, "CTidy the README")
+      const row = `[...document.querySelectorAll("button[data-row]")].find((el) => el.textContent.includes("Tidy the README"))`
+      await until("the session row", () => side.ev(`!!(${row})`))
+      await side.ev(`(${row}).click()`)
+      await settle()
       if (!(await tabs())) {
         const { tasks } = backend.run("list")
         const { id } = tasks.find((task: any) => task.title === "Tidy the README")
@@ -47,6 +52,7 @@ const SCENARIOS: Scenario[] = [
   },
   {
     name: "engines",
+    place: "stacked",
     items: `[...document.querySelectorAll("[data-engine]")]`,
     prepare: async (side) => {
       await click(side, "Settings")
@@ -57,7 +63,7 @@ const SCENARIOS: Scenario[] = [
 
 const read = (items: string) => `${items}.filter((el) => el.getClientRects().length).map((el) => {
   const r = el.getBoundingClientRect()
-  return { name: el.dataset.tab ?? el.dataset.engine ?? (el.querySelector(".row-title") ?? el).textContent.trim().replace(/\\d+/g, "").slice(0, 24), x: r.left + Math.min(60, r.width / 2), y: r.top + r.height / 2, top: r.top, left: r.left }
+  return { name: el.dataset.tab ?? el.dataset.engine ?? (el.querySelector(".row-title") ?? el).textContent.trim().replace(/\\d+/g, "").slice(0, 24), x: r.left + Math.min(60, r.width / 2), y: r.top + r.height / 2, top: r.top, left: r.left, right: r.right, bottom: r.bottom, height: el.offsetHeight }
 })`
 
 interface Item {
@@ -66,9 +72,12 @@ interface Item {
   y: number
   top: number
   left: number
+  right: number
+  bottom: number
+  height: number
 }
 
-async function drag(side: Side, items: string, from: number, to: number) {
+async function drag(side: Side, items: string, from: number, to: number, place?: Scenario["place"]) {
   const before: Item[] = await side.ev(read(items))
   const [a, b] = [before[from]!, before[Math.min(to, before.length - 1)]!]
   await side.down(a.x, a.y)
@@ -79,13 +88,18 @@ async function drag(side: Side, items: string, from: number, to: number) {
   await settle()
   const held: Item[] = await side.ev(read(items))
   const lifted = held.find((item) => item.name === a.name)!
+  const passed = before.slice(from + 1, to + 1).reduce((sum, item) => sum + item.height, 0)
+  const off =
+    place === "end"
+      ? [lifted.right - b.right, lifted.bottom - b.bottom]
+      : [lifted.left - a.left - (place ? 0 : b.x - a.x), lifted.top - a.top - (place ? passed : b.y - a.y)]
   await side.up(b.x, b.y)
   await settle()
   await sleep(1000)
   const after: Item[] = await side.ev(read(items))
   return {
     before: before.map((item) => item.name),
-    off: [Math.round(lifted.left - a.left - (b.x - a.x)) || 0, Math.round(lifted.top - a.top - (b.y - a.y)) || 0],
+    off: off.map((n) => Math.round(n) || 0),
     after: after.map((item) => item.name),
   }
 }
@@ -111,9 +125,9 @@ async function onPage<T>(open: () => Promise<Side>, backend: Backend, { items, p
 }
 
 async function walk(open: () => Promise<Side>, backend: Backend, scenario: Scenario) {
-  const { items, local } = scenario
+  const { items, local, place } = scenario
   const first = await onPage(open, backend, scenario, async (side) => {
-    const done = await drag(side, items, 0, 2)
+    const done = await drag(side, items, 0, 2, place)
     return { ...done, saved: local ? ((await side.ev(stored(done.before))) as string[]) : undefined }
   })
   const { before, off, after } = first
