@@ -1,13 +1,14 @@
 import { prMatches } from "@sma1lboy/rove-core/lib/pure/pr/pr-query.ts"
 import type { TaskRow, TasksPayload } from "rove-bridge/protocol"
 import { chatsAsBot } from "../bots/bots.ts"
-import type { Hit, Reply } from "../lib/search-hits.ts"
+import type { Hit, HitState, Reply } from "../lib/search-hits.ts"
 import { repoKey } from "../mods/pages-kit.ts"
 import { isNoProject } from "../rail/rail.ts"
 
 export type SessionsTab = "active" | "archived"
 
-const stamp = (task: TaskRow): number => Date.parse(task.updatedAt ?? task.createdAt ?? "") || 0
+export const changedAt = (task: TaskRow): number => Date.parse(task.updatedAt ?? task.createdAt ?? "")
+const stamp = (task: TaskRow): number => changedAt(task) || 0
 
 export function sessionRows(
   payload: TasksPayload | null | undefined,
@@ -41,6 +42,15 @@ export function saidIn(rows: readonly TaskRow[], reply: Reply): { hits: Hit[]; u
     unread: rows.filter((task) => skipped.has(task.id)).length,
   }
 }
+
+export const saidShown = (said: HitState, hits: number, unread: number): boolean =>
+  said.kind !== "idle" &&
+  (said.kind !== "done" ||
+    said.waiting === true ||
+    hits > 0 ||
+    said.reply.truncated ||
+    unread > 0 ||
+    (said.reply.notSearched?.length ?? 0) > 0)
 
 export function matchesSession(task: TaskRow, needle: string): boolean {
   return (

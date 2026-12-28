@@ -21,8 +21,9 @@ export interface EngineChoice {
   readonly setEngine: (id: string) => void
 }
 
-type EnginesReply = { engines: EngineRow[]; preferred?: string; replyKey?: string }
+type EnginesReply = { engines: EngineRow[]; preferred?: string; replyKey?: string; modelsPending?: boolean }
 
+const MODELS_AGAIN_MS = 2_000
 const ENGINES_KEY = "rove.web.engines"
 
 export function parseSavedEngines(raw: unknown): EnginesReply | undefined {
@@ -72,12 +73,15 @@ export function useEngineChoice(
   // biome-ignore lint/correctness/useExhaustiveDependencies: version and refresh signal a refetch
   useEffect(() => {
     let live = true
+    let again: ReturnType<typeof setTimeout> | undefined
     const fetchEngines = () => {
+      clearTimeout(again)
       void requestRemembered<EnginesReply>(model, "engines.list")
         .then((res) => {
           if (!live) return
           saveEngines(res)
           setListed({ engines: offeredEngines(res.engines), preferred: res.preferred })
+          if (res.modelsPending) again = setTimeout(fetchEngines, MODELS_AGAIN_MS)
         })
         .catch(() => {})
     }
@@ -88,6 +92,7 @@ export function useEngineChoice(
     document.addEventListener("visibilitychange", onVisible)
     return () => {
       live = false
+      clearTimeout(again)
       offOpen()
       document.removeEventListener("visibilitychange", onVisible)
     }

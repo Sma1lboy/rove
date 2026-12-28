@@ -113,11 +113,11 @@ let tracked: AppModel | null = null
 
 const TAB_PAGES: readonly PageId[] = ["bots", "inbox", "more"]
 
-export function fromTab(): "inbox" | "more" | null {
+export function fromTab(): "inbox" | "more" | "sessions" | null {
   const { entries, at } = navState.get()
   const here = entries[at]
   const prev = entries[at - 1]
-  if (prev?.kind !== "page" || (prev.id !== "inbox" && prev.id !== "more")) return null
+  if (prev?.kind !== "page" || (prev.id !== "inbox" && prev.id !== "more" && prev.id !== "sessions")) return null
   return here?.kind === "page" && TAB_PAGES.includes(here.id) ? null : prev.id
 }
 

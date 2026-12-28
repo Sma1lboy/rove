@@ -1,7 +1,7 @@
 import { afterAll, expect, test } from "bun:test"
 import type { AppModel } from "../src/model.ts"
 import { narrowView, openedByPage } from "../src/panels/panel-layout.ts"
-import { narrowPane } from "../src/shell/layout.ts"
+import { narrowPane, openSessions } from "../src/shell/layout.ts"
 import {
   type NavPlace,
   backLabel,
@@ -12,7 +12,7 @@ import {
   trackNav,
 } from "../src/shell/nav-history.ts"
 import { createStore } from "../src/store.ts"
-import { page } from "../src/ui.ts"
+import { page, sessionsQuery } from "../src/ui.ts"
 
 const model = {
   selection: createStore({ taskId: "t1", tabId: null }),
@@ -49,7 +49,23 @@ test("back from a place opened on the Inbox or More page returns to that page", 
   expect(narrowPane.get()).toBe("workspace")
 })
 
-test("back from a tab page, or from a place not opened on Inbox or More, goes to the list", () => {
+test("back from a session found on the Sessions page returns to the search, still typed", () => {
+  openSessions("", "active", true)
+  expect(sessionsQuery.get()).toBe("")
+  sessionsQuery.set("dropping jobs")
+  at({ kind: "page", id: "sessions" }, task)
+  page.set(null)
+  expect(backLabel()).toBe("Sessions")
+  narrowBack()
+  expect(page.get()).toBe("sessions")
+  expect(narrowPane.get()).toBe("workspace")
+  expect(sessionsQuery.get()).toBe("dropping jobs")
+  openSessions("", "archived")
+  expect(sessionsQuery.get()).toBe("")
+  page.set(null)
+})
+
+test("back from a tab page, or from a place not opened on Inbox, More or Sessions, goes to the list", () => {
   at({ kind: "page", id: "more" }, { kind: "page", id: "inbox" })
   narrowBack()
   expect(narrowPane.get()).toBe("sidebar")
