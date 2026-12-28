@@ -249,6 +249,30 @@ test("pressing the picture opens it, and a picture that is gone says so and stil
   await vi.waitFor(() => expect(sent).toEqual([`look\n\nimages[0]: ${SHOT}`]))
 })
 
+const DESK_PDF = "/Users/me/Desktop/the spec.pdf"
+const DESK_SHOT = "/Users/me/Desktop/shot.png"
+for (const [name, tab, refs, files] of [
+  ["a picture and a PDF from the desktop", "desk-both", `images[0]: ${SHOT}\npdf[1]: ${DESK_PDF}`, ["image.png", "the spec.pdf"]],
+  ["only a PDF from the desktop", "desk-pdf", `pdf[0]: ${DESK_PDF}`, ["the spec.pdf"]],
+  ["a picture Rove could not copy", "desk-shot", `images[0]: ${DESK_SHOT}`, ["shot.png"]],
+] as const)
+  test(`a message the terminal app sent with ${name} comes back with its files`, async () => {
+    const text = `look at\nimages[4]: ${DESK_SHOT}\nfirst\n\n${refs}`
+    const { model, sent } = start((op, args) => {
+      if (op === "attachment.get" && args.path === DESK_SHOT)
+        throw new BridgeRequestError("BAD_ARGS", "path is not a stored attachment")
+      return held(tab, text)(op, args)
+    })
+    await mount(model, tab)
+    await vi.waitFor(() => expect(document.querySelector('button[aria-label="Edit"]')).not.toBeNull())
+    await press("Edit")
+    expect(words()).toBe(`look at\nimages[4]: ${DESK_SHOT}\nfirst`)
+    expect(tiles()).toEqual([...files])
+    expect(document.querySelector('button[aria-label="Open shot.png"]')).toBeNull()
+    await submit()
+    await vi.waitFor(() => expect(sent).toEqual([text]))
+  })
+
 test("typed words that only look like an attachment stay in the text", async () => {
   const typed = `the log says\nimages[0]: ${SHOT}\nwhy?\n\nimages[1]: /tmp/shot.png\nfiles[0]: notes.md`
   const { model, sent } = start(held("typed", typed))

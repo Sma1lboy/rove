@@ -18,6 +18,7 @@ import { type Job, boxAt, nextAttachmentId, openBox, restoreInto, thumbOf } from
 import { storeAttachment } from "./uploads/engine.ts"
 import { UploadCanceled, UploadFailure, canRetryUploadError, uploadErrorReason } from "./uploads/errors.ts"
 import { dropFile, keepFile, takeFile } from "./uploads/file-cache.ts"
+import { isStored } from "./uploads/refs.ts"
 import type { Attachment, Outcome, StoredFile } from "./uploads/types.ts"
 
 export { type Said, quoteOf, splitRefs, withRefs } from "./uploads/refs.ts"
@@ -386,7 +387,7 @@ export function AttachmentThumbs(props: {
           pending: state !== undefined && state !== "failed",
           ...(state ? { state, spinner, ...(unknown ? {} : { progress: percent / 100 }) } : {}),
           ...(detail ? { detail } : {}),
-          opens: a.path !== undefined && a.kind === "image" && !a.gone,
+          opens: a.path !== undefined && a.kind === "image" && isStored(a.path) && !a.gone,
           ...(state === "failed" ? { canRetry: a.canRetry === true } : {}),
         }
       })}
