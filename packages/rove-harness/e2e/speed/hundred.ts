@@ -104,11 +104,11 @@ try {
       await page.keyboard.press("Control+a")
       await page.keyboard.press("/")
     },
-    seen: { sel: 'dialog[open][aria-label="Search commands"] input' },
+    seen: { sel: 'dialog[open][aria-label="Search"] input' },
   }))
   await measure(page, "100 sessions: command search narrows after a letter", (i) => ({
     act: () => page.keyboard.press("sessionabc"[i] as string),
-    seen: { sel: 'dialog[open][aria-label="Search commands"] input' },
+    seen: { sel: 'dialog[open][aria-label="Search"] input' },
   }))
   await page.keyboard.press("Escape")
   step()

@@ -1,6 +1,13 @@
 import { expect, test } from "bun:test"
 import type { TaskRow, TasksPayload } from "rove-bridge/protocol"
-import { matchesSession, saidIn, sessionRepos, sessionRows, sessionsFound } from "../src/sessions/sessions-data.ts"
+import {
+  matchesSession,
+  saidIn,
+  saidShown,
+  sessionRepos,
+  sessionRows,
+  sessionsFound,
+} from "../src/sessions/sessions-data.ts"
 
 const row = (id: string, over: Partial<TaskRow> = {}): TaskRow =>
   ({ id, label: id, repo: "/r/app", kind: "task", updatedAt: "2026-11-01T00:00:00Z", ...over }) as TaskRow
@@ -60,4 +67,14 @@ test("a search lists active and archived sessions together, newest first, and on
   })
   expect(said.hits.map((h) => h.taskId)).toEqual(["b-refund"])
   expect(said.unread).toBe(1)
+})
+
+test("a search that found nothing said draws no block under the list, not a stray 0", () => {
+  const reply = { matches: [], skipped: [], truncated: false, notSearched: [] }
+  expect(saidShown({ kind: "done", query: "stripe", reply }, 0, 0)).toBe(false)
+  expect(saidShown({ kind: "idle" }, 0, 0)).toBe(false)
+  expect(saidShown({ kind: "done", query: "stripe", reply }, 2, 0)).toBe(true)
+  expect(saidShown({ kind: "searching" }, 0, 0)).toBe(true)
+  const missed = { ...reply, notSearched: [{ machine: "deck", reason: "no-answer" as const }] }
+  expect(saidShown({ kind: "done", query: "stripe", reply: missed }, 0, 0)).toBe(true)
 })

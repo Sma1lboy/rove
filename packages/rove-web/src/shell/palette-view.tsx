@@ -307,7 +307,7 @@ function PaletteDialog({
     </>
   )
   return (
-    <DialogShell title={helpText("palette")} wide keeps restoreFocus={restoreFocus}>
+    <DialogShell title={t("search.title")} wide keeps restoreFocus={restoreFocus}>
       <div className={`${DIALOG_BODY} palette`} onKeyDown={onKeyDown}>
         <input
           className={PALETTE_INPUT}
@@ -315,7 +315,7 @@ function PaletteDialog({
           autoFocus
           spellCheck={false}
           value={query}
-          placeholder={helpText("search")}
+          placeholder={t("search.placeholder")}
           aria-autocomplete="list"
           aria-controls={listId}
           aria-activedescendant={entries.length > 0 ? rowId(index) : undefined}

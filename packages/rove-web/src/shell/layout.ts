@@ -13,6 +13,7 @@ import {
   dismissSessionAction,
   newSession,
   page,
+  sessionsQuery,
   sessionsRepo,
   sessionsSearch,
   sessionsTab,
@@ -128,6 +129,7 @@ export function openCompare(groupId: string): void {
 }
 export function openSessions(repo: string, tab: "active" | "archived" = "active", search = false): void {
   sessionsSearch.set(search)
+  sessionsQuery.set("")
   sessionsRepo.set(repo)
   sessionsTab.set(tab)
   openPage("sessions")
