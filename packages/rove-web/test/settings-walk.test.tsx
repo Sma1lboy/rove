@@ -3,14 +3,17 @@ import { renderToStaticMarkup } from "react-dom/server"
 import { locale } from "../src/i18n/index.ts"
 import { recordPress } from "../src/keys/chord.ts"
 import type { AppModel } from "../src/model.ts"
+import { pushNow } from "../src/relay/web-push.ts"
 import { prefsStore } from "../src/settings/prefs.ts"
 import { NotificationsSection } from "../src/settings/settings-notifications.tsx"
 import { searchWebSettings } from "../src/settings/settings-search.ts"
 
 const before = prefsStore.get()
+const pushBefore = pushNow.get()
 afterEach(() => {
   locale.set("en")
   prefsStore.set(before)
+  pushNow.set(pushBefore)
 })
 
 const press = (key: string, mods: Partial<Record<"ctrlKey" | "metaKey" | "altKey" | "shiftKey", boolean>>) => ({
@@ -44,9 +47,11 @@ const switches = (html: string) =>
 
 test("Notify me comes first, and the switches under it are off limits while it is off", () => {
   const model = { client: {} } as unknown as AppModel
+  pushNow.set("off")
+  prefsStore.set({ ...before, prefs: { ...before.prefs, crossTask: true } })
   const on = renderToStaticMarkup(<NotificationsSection model={model} />)
   expect(on.indexOf("Notify me")).toBeLessThan(on.indexOf("Also when a session finishes"))
-  expect(switches(on)).toEqual([false, false, false, false, true])
+  expect(switches(on)).toEqual([false, false, false, false, false])
   prefsStore.set({ ...before, prefs: { ...before.prefs, crossTask: false } })
   expect(switches(renderToStaticMarkup(<NotificationsSection model={model} />))).toEqual([
     false,
