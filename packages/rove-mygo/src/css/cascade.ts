@@ -3,7 +3,7 @@ import { type Comp, INHERIT, type Inh, ROOT, type Vars, inherits } from "./compu
 import { len } from "./length.ts"
 import { byRank, props, rules } from "./sheet.ts"
 import { stats } from "./stats.ts"
-import { subst } from "./variables.ts"
+import { isReferenced, subst } from "./variables.ts"
 
 function put(m: Map<string, string>, p: string, v: string) {
   if (p === "transition" || p === "animation") for (const k of m.keys()) if (k.startsWith(`${p}-`)) m.delete(k)
@@ -55,6 +55,20 @@ const tied = new Set<string>()
 
 export const clearComps = () => comps.clear()
 
+const MOST = 4000
+
+export function keptComps() {
+  let kept = 0
+  for (const shelf of comps.values()) kept += shelf.size
+  return kept
+}
+
+export function trimComps() {
+  if (inhs.size <= MOST && keptComps() <= MOST) return
+  clearComps()
+  inhs.clear()
+}
+
 export function compute(
   ranks: string,
   inline: Map<string, string> | undefined,
@@ -78,7 +92,7 @@ export function compute(
   for (const [p, v] of sp)
     if (p.startsWith("--")) {
       own.set(p, v)
-      if (!props[p] || props[p]![0]) inhVars.set(p, v)
+      if ((!props[p] || props[p]![0]) && (!inline?.has(p) || isReferenced(p))) inhVars.set(p, v)
     }
   const vars: Vars = inhVars.size ? { own: inhVars, up: up.vars } : up.vars
   const tmp = { own, inh: { vars } as Inh }

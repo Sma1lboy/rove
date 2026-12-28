@@ -89,6 +89,7 @@ func active() {
 }
 
 func trim() {
+	jsCall("__rest", "0")
 	C.trimC(C.int(trimHow))
 	debug.FreeOSMemory()
 	debug.FreeOSMemory()

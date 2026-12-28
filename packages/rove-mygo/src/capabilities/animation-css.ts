@@ -1,4 +1,3 @@
-import sheet from "../../.build/sheet.json"
 import { later } from "../box/flush.ts"
 import { geo } from "../box/geometry.ts"
 import { S } from "../box/state.ts"
@@ -7,6 +6,7 @@ import { type Comp } from "../css/computed.ts"
 import { len } from "../css/length.ts"
 import { hasTransition, transitionsOf } from "../css/motion.ts"
 import { resized } from "../css/restyle.ts"
+import { keyframes } from "../css/sheet.ts"
 import { subst } from "../css/variables.ts"
 import { hooks } from "../dom/hooks.ts"
 import { onHostEvent } from "../host/events.ts"
@@ -27,7 +27,6 @@ interface Run {
   failed: ((why: unknown) => void)[]
 }
 
-const keyframes = ((sheet as any).keyframes ?? {}) as Record<string, [number, Record<string, string>][]>
 const running = new Map<any, Run[]>()
 const sent = new Map<any, string>()
 const asked = new Set<any>()

@@ -1,19 +1,28 @@
 import { document, window } from "../dom/document.ts"
 import { El } from "../dom/element.ts"
 import { hooks } from "../dom/hooks.ts"
-import { cascade, clearComps, compute } from "./cascade.ts"
+import { cascade, clearComps, compute, trimComps } from "./cascade.ts"
 import { type Comp } from "./computed.ts"
 import { candidates, forget, matched, spotOf } from "./match.ts"
 import { mediaMemo, watched } from "./media.ts"
 import { pseudos } from "./pseudo.ts"
 import { asked, hasNames, needed, relNames, seen } from "./sheet.ts"
 import { stats } from "./stats.ts"
+import { reference, scanRules, scanVariables } from "./variables.ts"
+
+function recalculate() {
+  clearComps()
+  reset()
+}
+
+export function readVariable(name: string) {
+  if (reference(name)) recalculate()
+}
 
 export function resized() {
   mediaMemo.clear()
   forget()
-  clearComps()
-  reset()
+  recalculate()
   for (const m of [...watched]) {
     const r = m.matches
     if (r !== m.was) {
@@ -22,6 +31,8 @@ export function resized() {
     }
   }
 }
+
+window.__rest = trimComps
 
 export let restyled: (el: El, was: Comp | undefined) => void = () => {}
 
@@ -66,7 +77,10 @@ const NO: string[] = []
 hooks.attr = (el, n) => {
   if (n === "name") return
   if (n === "class" || n === "id" || asked.has(n)) (el as any).own_ = 0
-  if (n === "style") el.si = true
+  if (n === "style") {
+    el.si = true
+    if (el.inline && scanVariables(el.inline)) recalculate()
+  }
   if (n === "class")
     for (const c of el.classSet)
       if (!seen.has(c)) {
@@ -169,6 +183,7 @@ function posOf(mk: string, _p: Comp | null) {
 
 export function flushStyle() {
   const t = performance.now()
+  if (scanRules()) recalculate()
   document.desc = false as any
   visit(document.documentElement, null, false, null)
   stats.ms += performance.now() - t
