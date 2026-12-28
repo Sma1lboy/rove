@@ -876,7 +876,9 @@
         "$ago_min": 11520
       },
       "taskId": "B-ALFRED",
-      "tabId": "tab-1"
+      "tabId": "tab-1",
+      "deliveryStatus": "missing",
+      "deliveryMissing": { "cause": "stalled", "reason": "stalled: tab state: idle" }
     }
   ],
   "routines": [

@@ -24,6 +24,7 @@ import {
   createBot,
   getBot,
   isCompactWindow,
+  isReminder,
   readBotAvatar,
   refreshBotRules,
   roveBotPrompt,
@@ -366,7 +367,7 @@ export const chatOps: OpTable = {
     kind: "read",
     destructive: false,
     wraps:
-      "automation.list: the routines that wake the bot whose pinned session is the task, its check-in first (hidden from routine.list), then every routine that delivers into its session, with their last run status",
+      "automation.list: the routines that wake the bot whose pinned session is the task, its check-in first (hidden from routine.list), then every routine that delivers into its session except its own reminder to bring up unfinished things, with their last run status",
     async run(args, { api }) {
       const bot = getBot(botOf(args))
       const id = taskId(args)
@@ -378,7 +379,9 @@ export const chatOps: OpTable = {
       return {
         automations: [
           ...own.automations.filter((row) => row.id === bot?.wake),
-          ...rest.automations.filter((row) => row.sessionTaskId === id || row.target?.taskId === id),
+          ...rest.automations.filter(
+            (row) => !isReminder(row) && (row.sessionTaskId === id || row.target?.taskId === id),
+          ),
         ],
         lastRunStatus: { ...rest.lastRunStatus, ...own.lastRunStatus },
       }

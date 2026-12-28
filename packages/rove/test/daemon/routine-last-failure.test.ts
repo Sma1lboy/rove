@@ -1,6 +1,6 @@
 import type { AutomationRun } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 import type { Delivery } from "@sma1lboy/rove-daemon/daemon/contracts/delivery-contracts.ts"
-import { lastRoutineFailure } from "@sma1lboy/rove-daemon/daemon/stores/delivery-ops.ts"
+import { lastRoutineFailure, withDeliveryReport } from "@sma1lboy/rove-daemon/daemon/stores/delivery-ops.ts"
 import { describe, expect, it } from "vitest"
 
 const run = (n: number, fields: Partial<AutomationRun>): AutomationRun => ({
@@ -84,5 +84,28 @@ describe("lastRoutineFailure", () => {
       error: "report-missing: d-2 ended without a report (turn-failed)",
     })
     expect(lastRoutineFailure([held], deliveries({}))?.reason).toContain("report-missing")
+  })
+})
+
+describe("withDeliveryReport", () => {
+  it("a run that never reported back says why itself, and one that reported says nothing of it", () => {
+    const store = deliveries({
+      "d-1": {
+        status: "missing",
+        missing: { cause: "turn-failed", note: "Not logged in · Please run /login", at: "2026-11-01T01:02:00.000Z" },
+      },
+      "d-2": {
+        status: "reported",
+        missing: { cause: "stalled", note: "tab state: idle", at: "2026-11-01T02:11:00.000Z" },
+        report: { outcome: "done", summary: "3 packages behind", evidence: [], at: "2026-11-01T02:30:00.000Z" },
+      },
+    })
+    expect(withDeliveryReport(run(1, { deliveryId: "d-1" }), store)).toMatchObject({
+      deliveryStatus: "missing",
+      deliveryMissing: { cause: "turn-failed", reason: "turn-failed: Not logged in · Please run /login" },
+    })
+    const reported = withDeliveryReport(run(2, { deliveryId: "d-2" }), store)
+    expect(reported.deliveryStatus).toBe("reported")
+    expect(reported.deliveryMissing).toBeUndefined()
   })
 })

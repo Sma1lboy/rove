@@ -1,7 +1,7 @@
 import type { Automation, AutomationRun } from "@sma1lboy/rove-core/automations/automation-run-core.ts"
 import type { TasksPayload } from "rove-bridge/protocol"
 import { t } from "../i18n/index.ts"
-import { remember } from "../lib/remembered.ts"
+import { lastReply, remember } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
 import { errorMessage, fill, mergeRepos, type useCopy, usePageKeys } from "../mods/pages-kit.ts"
 import { dialog, page, toast } from "../ui.ts"
@@ -14,13 +14,14 @@ export function useRoutineActions(args: {
   auto: ReturnType<typeof useCopy>["auto"]
   payload: TasksPayload | null
   taskRepos: readonly string[]
-  focusRepo: string | undefined
+  focusRepo: string | null | undefined
   reply: RoutinesReply | null
   selected: Automation | undefined
   busy: string | null
   setBusy: (id: string | null) => void
   setNotice: (text: string | null) => void
   reload: () => void
+  select: (routine: Automation) => void
 }) {
   const { model, auto, payload, taskRepos, focusRepo, reply, selected, busy, setBusy, setNotice, reload } = args
   const c = model.client
@@ -100,7 +101,19 @@ export function useRoutineActions(args: {
         onSubmit={async (draft, engine) => {
           setBusy("new")
           try {
-            await c.request("routine.create", routineCreateArgs(draft, engine))
+            const made = await c.request<{ automation?: Automation }>(
+              "routine.create",
+              routineCreateArgs(draft, engine),
+            )
+            if (made.automation) {
+              const listed = lastReply<RoutinesReply>(c, "routine.list") ?? reply
+              if (listed && !listed.automations.some((row) => row.id === made.automation?.id))
+                remember(c, "routine.list", undefined, {
+                  ...listed,
+                  automations: [...listed.automations, made.automation],
+                })
+              args.select(made.automation)
+            }
             reload()
           } catch (err) {
             throw new Error(fill(auto.createFailed, { error: errorMessage(err) }))

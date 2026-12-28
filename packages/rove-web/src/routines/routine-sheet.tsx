@@ -251,13 +251,20 @@ function RunRow(props: {
   const { auto } = useCopy()
   const { run } = props
   const state = routineRunResponseState(run, props.now)
+  const why = run.deliveryMissing
   const duration = runDurationMs(run)
   const taskId = run.taskId
   const line = [
     props.when(run.at),
     t(`runLog.source.${SOURCES[run.trigger]}`),
     duration !== null ? formatDuration(duration) : null,
-    state === "awaiting" ? auto.responseAwaiting : state === "missing" ? auto.responseMissing : null,
+    why
+      ? failureText(why)
+      : state === "awaiting"
+        ? auto.responseAwaiting
+        : state === "missing"
+          ? auto.responseMissing
+          : null,
     run.error ? runErrorText(run.error).summary : null,
   ]
   return (

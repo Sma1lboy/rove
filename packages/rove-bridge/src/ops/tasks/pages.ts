@@ -1,5 +1,6 @@
 import type { RecentTaskEvent } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import { detailFragment } from "@sma1lboy/rove-client/lib/issue-events-core.ts"
+import type { Automation } from "@sma1lboy/rove-core/automations/automation-run-core.ts"
 import { nextCronRuns } from "@sma1lboy/rove-core/automations/cron-core.ts"
 import { roveApiInvocation } from "@sma1lboy/rove-core/engine/session/interactive-command.ts"
 import {
@@ -8,6 +9,7 @@ import {
   issueWorktreePrompt,
 } from "@sma1lboy/rove-core/state/issues/issue-chat.ts"
 import { ALL_VENDORS } from "@sma1lboy/rove-core/types/vendor.ts"
+import { isReminder } from "@sma1lboy/rove-daemon/daemon/automations/automation-event-contracts.ts"
 import { AUTOMATION_EVENT_KINDS } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 import type { Issue } from "@sma1lboy/rove-daemon/daemon/stores/issues-store.ts"
 import { samePath } from "@sma1lboy/rove-daemon/path-identity.ts"
@@ -236,8 +238,11 @@ export const pagesOps: OpTable = {
   "routine.list": {
     kind: "read",
     destructive: false,
-    wraps: "rove api routine-list",
-    run: (_args, { api }) => api.verb("routine-list", []),
+    wraps: "rove api routine-list, without the reminder a bot keeps for itself to bring up unfinished things",
+    run: async (_args, { api }) => {
+      const reply = await api.verb<{ automations?: readonly Automation[] }>("routine-list", [])
+      return { ...reply, automations: (reply.automations ?? []).filter((row) => !isReminder(row)) }
+    },
   },
   "routine.preview": {
     kind: "read",

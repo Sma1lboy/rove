@@ -18,7 +18,6 @@ import {
   useCronTranslate,
   usePageFocus,
   useReload,
-  useSelectedRepo,
   useTaskRepos,
 } from "../mods/pages-kit.ts"
 import { PendingStarts } from "../new-session/pending-starts.tsx"
@@ -36,7 +35,7 @@ import { RoutineDetail } from "./routine-detail.tsx"
 import { routineEngineEditor } from "./routine-engine-editor.tsx"
 import { useSchedulePreview } from "./routine-schedule.tsx"
 import { RoutineSheet } from "./routine-sheet.tsx"
-import { type RoutinesReply, routineNeedsYou, routineRowLook, whenText } from "./routines-data.ts"
+import { type RoutinesReply, routineNeedsYou, routineRowLook, whenText, workspaceOf } from "./routines-data.ts"
 import { RoutinesDesktopList } from "./routines-list.tsx"
 import { RoutinesPhoneList } from "./routines-phone.tsx"
 
@@ -52,7 +51,8 @@ export function RoutinesView({ model }: { model: AppModel }) {
   const [tick, reload] = useReload(POLL_MS)
   const payload = useStore(model.tasks)
   const taskRepos = useTaskRepos(model)
-  const focusRepo = useSelectedRepo(model)
+  const current = useStore(model.selection).taskId
+  const focusRepo = workspaceOf(payload?.tasks.find((task) => task.id === current))
   const routines = useRemembered<RoutinesReply>(c, "routine.list", undefined, { cue: tick })
   const reply = routines.value ?? null
   const [modeFilter, setModeFilter] = useState<"all" | "schedule" | "event">("all")
@@ -142,6 +142,10 @@ export function RoutinesView({ model }: { model: AppModel }) {
     setBusy,
     setNotice,
     reload,
+    select: (routine) => {
+      if (!matchesRoutineFilter(routine, modeFilter)) setModeFilter("all")
+      setCursorId(routine.id)
+    },
   })
   useRoutineKeys({
     rowCount: rows.length,

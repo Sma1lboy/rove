@@ -3,7 +3,8 @@ import type { AutomationRun } from "@sma1lboy/rove-core/automations/automation-r
 export const OUTCOMES = ["ok", "blocked", "failed", "skipped"] as const
 export type Outcome = (typeof OUTCOMES)[number]
 
-export function outcomeOf(run: Pick<AutomationRun, "status">): Outcome {
+export function outcomeOf(run: Pick<AutomationRun, "status" | "deliveryStatus">): Outcome {
+  if (run.deliveryStatus === "missing") return "failed"
   switch (run.status) {
     case "dispatched":
     case "revived":

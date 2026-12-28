@@ -1,4 +1,3 @@
-import { nextCronRuns } from "@sma1lboy/rove-core/automations/cron-core.ts"
 import type { SessionTask } from "@sma1lboy/rove-core/usage-stats/by-session.ts"
 import fixture from "../../../rove-ios/Sources/RoveMobile/Demo/demo-fixture.json"
 import { sessionStarting } from "../new-session/opening-session.ts"
@@ -17,6 +16,7 @@ import { LONG_CHAT, longChatAdd, longChatRead, longChatSay, quietEnd, quietStart
 import { moreSessions } from "./more-sessions.ts"
 import { demoNewChat, demoUpdating } from "./new-chat.ts"
 import { createDemoPose } from "./poses.ts"
+import { demoRoutinePreview, demoRoutineWrite } from "./routines.ts"
 import { demoSpaces, spaceNews } from "./spaces.ts"
 import { demoOutcomes, demoReceipt, demoUsageSessions, demoUsageStats } from "./usage-stats.ts"
 import extras from "./web-fixture.json"
@@ -256,9 +256,9 @@ export function answer(op: string, args: Obj = {}, now = Date.now()): Json {
     return { updated: true }
   }
   const routines = ops["routine.list"]
-  if (op === "routine.update" && isObj(routines) && Array.isArray(routines.automations)) {
-    for (const row of routines.automations) if (isObj(row) && row.id === args.id) Object.assign(row, args)
-    return {}
+  if (isObj(routines) && Array.isArray(routines.automations)) {
+    const made = demoRoutineWrite(op, args, routines.automations, now)
+    if (made) return made
   }
   const chat = ops["connectors.chat"]
   if (op === "connectors.chatUpdate" && "botTaskId" in args && isObj(chat) && Array.isArray(chat.connectors)) {
@@ -304,15 +304,11 @@ export function answer(op: string, args: Obj = {}, now = Date.now()): Json {
     entry = bots.weeklyConversation
   if (op === "output.read" && ops["bots.routines"])
     entry = (bots.conversations as unknown as Obj)[String(args.taskId)] ?? entry
-  if (op === "routine.runs" && args.id === "r-b3" && ops["bots.routines"]) entry = { runs: bots.weeklyRuns }
+  if (op === "routine.runs" && args.id === "r-b3" && ops["bots.routines"])
+    entry = { runs: bots.weeklyRuns as unknown as Json }
   if (op === "routine.runs" && isObj(entry) && Array.isArray(entry.runs))
     entry = { runs: entry.runs.filter((run) => isObj(run) && run.automationId === args.id) }
-  if (op === "routine.preview")
-    entry = {
-      runs: nextCronRuns(String(args.schedule), now, 3).map((at) => new Date(at).toISOString()),
-      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-      computer: "Demo Mac",
-    }
+  if (op === "routine.preview") entry = demoRoutinePreview(String(args.schedule), now)
   if (isObj(entry) && entry.$by !== undefined) {
     const fields = Array.isArray(entry.$by) ? entry.$by : [entry.$by]
     entry = entry[fields.map((f) => String(args[String(f)] ?? "")).join(":")] ?? entry["*"] ?? {}

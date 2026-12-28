@@ -28,7 +28,7 @@ Scheduled and event-driven runs ([Routines](ROUTINES.md)). Enabled routines keep
 - `routine-emit --event NAME [--kind ci_failed|pr_review_requested|issue_opened|webhook|local] [--repo PATH] [--id ID] [--action A] [--branch B] [--url URL] [--detail TEXT]`: triggers matching event-driven routines (`{ matched, fired }`).
 - `routine-run-now --id ID`: triggers immediately, skipping precheck without shifting schedule.
 - `routine-respond --run RUN_ID (--text T | --prompt-file PATH|-)`: stores a routine run response (`≤32,000` chars; prefer `report` for non-done outcomes or evidence).
-- `routine-runs --id ID`: lists run history newest first with `deliveryId`, `deliveryStatus`, and `response`.
+- `routine-runs --id ID`: lists run history newest first with `deliveryId`, `deliveryStatus`, and `response`. A run that never reported back also has `deliveryMissing` (`cause` and `reason`).
 - `routine-delete --id ID`: deletes routine and history (existing sessions stay untouched).
 
 ## feedback

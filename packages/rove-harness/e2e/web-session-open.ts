@@ -1,4 +1,4 @@
-import { type Page } from "@playwright/test"
+import type { Locator, Page } from "@playwright/test"
 import { expect } from "./steps.ts"
 
 export async function sessionTitle(page: Page, origin: string) {
@@ -149,6 +149,90 @@ export async function routinePausedByHand(page: Page, origin: string) {
   await open(3, "2", "Paused")
   await open(4, "3", "Needs you")
   return `${phone ? "phone" : "desktop"}: a routine the person paused stays under Paused and out of the count after a failure, and one Rove paused after 4 failures in a row is under Needs you`
+}
+
+export async function routineCreatedIsSelected(page: Page, origin: string) {
+  const phone = (page.viewportSize()?.width ?? 0) < 560
+  const hit = (target: Locator) => (phone ? target.tap() : target.click())
+  await page.goto(`${origin}/demo.html?bots`)
+  await page.getByText("Retry failed charges").first().waitFor()
+  await page.evaluate(() => {
+    const demo = Reflect.get(window, "__roveDemo")
+    const tasks = demo.answer("tasks.subscribe")
+    const like = tasks.tasks.find((task: { id: string }) => task.id === "T-IDLE")
+    const loose = { kind: "dir", noProject: true, repo: "/home/demo/.rove/sessions/draft" }
+    tasks.tasks.push({ ...like, id: "T-LOOSE", label: "Draft the release notes", ...loose })
+    demo.put("tasks.subscribe", tasks)
+    demo.push("tasks", tasks)
+  })
+  await hit(page.getByText("Draft the release notes").first())
+  if (phone) await page.locator("[data-nav=back]").tap()
+  if (phone) await page.getByRole("button", { name: /^More/ }).tap()
+  await hit(page.getByRole("button", { name: /^Routines/ }))
+  await page.getByText("stale branch sweep").first().waitFor()
+  await hit(page.getByRole("button", { name: "New routine" }).last())
+  const form = page.getByRole("dialog", { name: "New routine" })
+  await expect(form.getByRole("radio", { name: "Ungrouped" })).toBeChecked()
+  await form.getByPlaceholder("weekday dependency audit").fill("License audit")
+  await form.locator("textarea").fill("List every dependency whose license changed this week.")
+  await hit(form.getByRole("button", { name: "Create", exact: true }))
+  await expect(page.getByRole("dialog")).toHaveCount(0)
+  await expect(page.getByText("License audit").first()).toBeVisible()
+  if (!phone) {
+    await expect(page.getByRole("heading", { name: "License audit", level: 2 })).toBeVisible()
+    await expect(page.locator("dialog")).toHaveCount(0)
+    await expect(page.getByText("List every dependency whose license changed this week.")).toBeVisible()
+  }
+  return `${phone ? "phone" : "desktop"}: New routine starts on No folder when the session in view has none, and the routine it makes is listed${phone ? "" : " and selected, so Run now runs it"}`
+}
+
+export async function routineRunSaysWhy(page: Page, origin: string) {
+  const phone = (page.viewportSize()?.width ?? 0) < 560
+  const hit = (target: Locator) => (phone ? target.tap() : target.click())
+  const why = "The engine hit an error before it reported back. Not logged in · Please run /login"
+  await page.goto(`${origin}/demo.html?bots`)
+  await page.getByText("Retry failed charges").first().waitFor()
+  await page.evaluate(() => {
+    const demo = Reflect.get(window, "__roveDemo")
+    const at = new Date(Date.now() - 6 * 60_000).toISOString()
+    const reason = "turn-failed: Not logged in · Please run /login"
+    const list = demo.answer("routine.list")
+    list.lastRunStatus["r-miss"] = "dispatched"
+    list.lastFailure["r-miss"] = { at, reason, cause: "turn-failed", taskId: "T-WORK", tabId: "tab-1" }
+    demo.put("routine.list", list)
+    const run = {
+      id: "run-unreported",
+      automationId: "r-miss",
+      runNumber: 7,
+      scheduledFor: at,
+      at,
+      status: "dispatched",
+      trigger: "manual",
+      taskId: "T-WORK",
+      tabId: "tab-1",
+      engine: "claude",
+      deliveryId: "d-7",
+      deliveryStatus: "missing",
+      deliveryMissing: { cause: "turn-failed", reason },
+    }
+    demo.put("routine.runs", { runs: [run] })
+  })
+  if (phone) await page.getByRole("button", { name: /^More/ }).tap()
+  await hit(page.getByRole("button", { name: /^Routines/ }))
+  await hit(page.getByText("weekly changelog digest").first())
+  await expect(page.locator("[data-routine-failure]")).toContainText(why)
+  const row = page.locator("[data-run-link]").first()
+  await expect(row).toContainText(phone ? "#7 failed" : "failed, tab-1")
+  await expect(page.getByText("Sent to a session")).toHaveCount(0)
+  if (phone) await expect(row).toContainText(why)
+  else {
+    await expect(page.locator("[data-run-why]")).toHaveText(why)
+    await page.getByRole("radio", { name: "Failed", exact: true }).click()
+    await expect(page.locator("[data-run-why]")).toHaveText(why)
+    await page.getByRole("radio", { name: "Started", exact: true }).click()
+    await expect(page.locator("[data-run-link]")).toHaveCount(0)
+  }
+  return `${phone ? "phone" : "desktop"}: a run that never reported back reads failed with the reason the list gives${phone ? "" : ", and is found under Failed, not Started"}`
 }
 
 export async function archivedPick(page: Page, origin: string) {

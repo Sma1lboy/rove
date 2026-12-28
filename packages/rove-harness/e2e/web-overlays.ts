@@ -8,9 +8,11 @@ import {
   formsNameTheGap,
   kanbanCard,
   kanbanCardClick,
+  routineCreatedIsSelected,
   routineNoReport,
   routinePausedByHand,
   routineResultBlocks,
+  routineRunSaysWhy,
   sessionTitle,
 } from "./web-session-open.ts"
 
@@ -675,6 +677,10 @@ try {
     [(page: Page) => routineNoReport(page, origin).then(step), { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
     [(page: Page) => routinePausedByHand(page, origin).then(step), { viewport: { width: 1440, height: 900 } }],
     [(page: Page) => routinePausedByHand(page, origin).then(step), { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
+    [(page: Page) => routineCreatedIsSelected(page, origin).then(step), { viewport: { width: 1440, height: 900 } }],
+    [(page: Page) => routineCreatedIsSelected(page, origin).then(step), { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
+    [(page: Page) => routineRunSaysWhy(page, origin).then(step), { viewport: { width: 1440, height: 900 } }],
+    [(page: Page) => routineRunSaysWhy(page, origin).then(step), { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
     [(page: Page) => formsNameTheGap(page, origin).then(step), { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
     [gateLook, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
     [newBotFoot, { viewport: { width: 390, height: 600 }, hasTouch: true, isMobile: true }],
