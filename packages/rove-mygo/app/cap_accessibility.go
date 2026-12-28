@@ -8,6 +8,8 @@ import "C"
 import (
 	"encoding/json"
 	"log"
+	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -24,7 +26,6 @@ var accessibility = capability{
 
 type accessNode struct {
 	ID          uint64            `json:"i"`
-	Parent      int               `json:"p"`
 	Role        string            `json:"r"`
 	Name        string            `json:"n"`
 	Value       string            `json:"v"`
@@ -39,6 +40,8 @@ type accessNode struct {
 	At          map[string]int    `json:"at"`
 	Words       map[string]string `json:"x"`
 	Controls    []uint64          `json:"c"`
+	Kids        []uint64          `json:"k"`
+	up          uint64
 }
 
 type accessSpoken struct {
@@ -46,56 +49,215 @@ type accessSpoken struct {
 	Now  bool   `json:"now"`
 }
 
+type accessPart struct {
+	Nodes  []*accessNode  `json:"nodes"`
+	Done   bool           `json:"done"`
+	Focus  uint64         `json:"focus"`
+	Top    []uint64       `json:"top"`
+	Spoken []accessSpoken `json:"spoken"`
+}
+
 type accessPage struct {
-	Focus uint64       `json:"focus"`
-	Nodes []accessNode `json:"nodes"`
+	nodes   map[uint64]*accessNode
+	waiting []*accessNode
+	top     []uint64
+	focus   uint64
 }
 
 var (
+	accessTell  func(ui.AccessNews)
 	accessOwned bool
 	accessOn    bool
 	accessAsked time.Time
+	accessCount int
 	accessNow   accessPage
-	accessSay   []accessSpoken
 )
 
 func ownAccess() {
-	if accessOwned {
-		return
+	if !accessOwned {
+		accessOwned = true
+		accessTell = ctx.OwnAccess(&accessNow)
 	}
-	accessOwned = true
-	ctx.OwnAccess(accessTree, accessAct)
-	ui.OnAccessAsked(func() {
-		accessAsked = time.Now()
+}
+
+func (p *accessPage) Asked() {
+	accessAsked = time.Now()
+	accessCount++
+	if !accessOn {
+		accessOn = true
+		p.nodes = map[uint64]*accessNode{}
+		send(map[string]any{"t": "access", "on": true})
+		time.AfterFunc(unaskedFor, accessWatch)
+	}
+}
+
+func accessWatch() {
+	onWindow(func() {
 		if !accessOn {
-			accessOn = true
-			send(map[string]any{"t": "access", "on": true})
+			return
 		}
+		if left := unaskedFor - time.Since(accessAsked); left > 0 || bool(C.screenReaderRuns()) {
+			time.AfterFunc(max(left, time.Second), accessWatch)
+			return
+		}
+		accessOn = false
+		send(map[string]any{"t": "access", "on": false})
+		var gone []uint64
+		for id := range accessNow.nodes {
+			gone = append(gone, id)
+		}
+		accessNow = accessPage{}
+		accessTell(ui.AccessNews{Gone: gone})
 	})
 }
 
 func accessTold(arg string) {
-	d := json.NewDecoder(strings.NewReader(arg))
-	var say []accessSpoken
-	var page accessPage
-	if err := d.Decode(&say); err != nil {
+	began := upMS()
+	var part accessPart
+	if err := json.Unmarshal([]byte(arg), &part); err != nil {
 		log.Print("accessibility: ", err)
 		return
 	}
-	if err := d.Decode(&page); err != nil {
-		log.Print("accessibility: ", err)
-		return
-	}
+	latSince("access decode", began, strconv.Itoa(len(arg)))
 	onWindow(func() {
-		if time.Since(accessAsked) > unaskedFor && !bool(C.screenReaderRuns()) {
-			accessOn = false
-			send(map[string]any{"t": "access", "on": false})
+		if !accessOn || accessTell == nil {
 			return
 		}
-		accessNow = page
-		accessSay = append(accessSay, say...)
-		ctx.AccessChanged()
+		began := upMS()
+		accessNow.waiting = append(accessNow.waiting, part.Nodes...)
+		if part.Done {
+			accessTell(accessNow.take(&part))
+		}
+		latSince("access tell", began, strconv.Itoa(len(part.Nodes)))
 	})
+}
+
+func (p *accessPage) take(part *accessPart) ui.AccessNews {
+	var news ui.AccessNews
+	var loose []uint64
+	for _, n := range p.waiting {
+		if old := p.nodes[n.ID]; old != nil {
+			n.up = old.up
+			loose = append(loose, old.Kids...)
+		}
+		p.nodes[n.ID] = n
+		news.Changed = append(news.Changed, n.ID)
+	}
+	for _, n := range p.waiting {
+		for _, kid := range n.Kids {
+			if k := p.nodes[kid]; k != nil {
+				k.up = n.ID
+			}
+		}
+	}
+	p.waiting = nil
+	loose = append(loose, p.top...)
+	p.top, p.focus = part.Top, part.Focus
+	for _, id := range p.top {
+		if n := p.nodes[id]; n != nil {
+			n.up = 0
+		}
+	}
+	for _, id := range loose {
+		n := p.nodes[id]
+		if n == nil || slices.Contains(p.Children(n.up), id) {
+			continue
+		}
+		p.remove(n, &news.Gone)
+	}
+	for _, s := range part.Spoken {
+		if s.Now {
+			news.Alerts = append(news.Alerts, s.Text)
+		} else {
+			news.Announcements = append(news.Announcements, s.Text)
+		}
+	}
+	return news
+}
+
+func (p *accessPage) remove(n *accessNode, gone *[]uint64) {
+	delete(p.nodes, n.ID)
+	*gone = append(*gone, n.ID)
+	for _, id := range n.Kids {
+		if k := p.nodes[id]; k != nil && k.up == n.ID {
+			p.remove(k, gone)
+		}
+	}
+}
+
+func (p *accessPage) Top() []uint64 { return p.top }
+
+func (p *accessPage) Focus() uint64 { return p.focus }
+
+func (p *accessPage) Children(id uint64) []uint64 {
+	if id == 0 {
+		return p.top
+	}
+	if n := p.nodes[id]; n != nil {
+		return n.Kids
+	}
+	return nil
+}
+
+func (p *accessPage) Parent(id uint64) uint64 {
+	if n := p.nodes[id]; n != nil {
+		return n.up
+	}
+	return 0
+}
+
+func (p *accessPage) Node(id uint64) (ui.AccessNode, bool) {
+	n := p.nodes[id]
+	if n == nil {
+		return ui.AccessNode{}, false
+	}
+	return n.told(), true
+}
+
+func (p *accessPage) Bounds(id uint64) (r ui.AccessRect) {
+	if n := p.nodes[id]; n != nil {
+		s, _ := p.shown(n)
+		r.X, r.Y, r.W, r.H = float64(s.X), float64(s.Y), float64(s.W), float64(s.H)
+	}
+	return r
+}
+
+func (p *accessPage) At(x, y float64) uint64 {
+	at := ui.Point{X: float32(x), Y: float32(y)}
+	var find func(ids []uint64) uint64
+	find = func(ids []uint64) uint64 {
+		for i := len(ids) - 1; i >= 0; i-- {
+			n := p.nodes[ids[i]]
+			if n == nil {
+				continue
+			}
+			r, hidden := p.shown(n)
+			if hidden {
+				continue
+			}
+			if inside := find(n.Kids); inside != 0 {
+				return inside
+			}
+			if r.Contains(at) {
+				return n.ID
+			}
+		}
+		return 0
+	}
+	return find(p.top)
+}
+
+func (p *accessPage) box(n *accessNode) ui.Rect {
+	if len(n.Boxes) > 0 {
+		return accessBounds(n.Boxes)
+	}
+	var all ui.Rect
+	for _, id := range n.Kids {
+		if k := p.nodes[id]; k != nil {
+			all = around(all, p.box(k))
+		}
+	}
+	return all
 }
 
 var accessRoles = map[string]ui.AccessRole{
@@ -138,48 +300,15 @@ var accessPopups = map[string]ui.Popup{"listbox": ui.PopupListBox, "tree": ui.Po
 
 var accessCompletes = map[string]ui.AutoComplete{"inline": ui.AutoCompleteInline, "list": ui.AutoCompleteList, "both": ui.AutoCompleteBoth}
 
-func accessTree(t *ui.AccessTree) {
-	t.Focus = accessNow.Focus
-	for _, s := range accessSay {
-		if s.Now {
-			t.Alerts = append(t.Alerts, s.Text)
-		} else {
-			t.Announcements = append(t.Announcements, s.Text)
-		}
-	}
-	accessSay = nil
-	rects := make([]ui.Rect, len(accessNow.Nodes))
-	clips := map[int]ui.Rect{}
-	for i := len(accessNow.Nodes) - 1; i >= 0; i-- {
-		n := &accessNow.Nodes[i]
-		if len(n.Boxes) > 0 {
-			rects[i] = accessBounds(n.Boxes)
-		}
-		if n.Parent >= 0 && len(accessNow.Nodes[n.Parent].Boxes) == 0 {
-			rects[n.Parent] = around(rects[n.Parent], rects[i])
-		}
-	}
-	for i := range accessNow.Nodes {
-		n := &accessNow.Nodes[i]
-		shown, hidden := accessShown(n, rects[i], clips)
-		an := n.told(shown)
-		if hidden {
-			an.States |= ui.AccessOffscreen
-		}
-		t.Nodes = append(t.Nodes, an)
-	}
-}
-
-func (n *accessNode) told(r ui.Rect) ui.AccessNode {
+func (n *accessNode) told() ui.AccessNode {
 	an := ui.AccessNode{
-		ID: n.ID, Parent: n.Parent, Role: accessRoles[n.Role], Label: n.Name, Value: n.Value, Description: n.About,
+		ID: n.ID, Role: accessRoles[n.Role], Label: n.Name, Value: n.Value, Description: n.About,
 		Placeholder: n.Placeholder, SelStart: n.Selection[0], SelEnd: n.Selection[1], Controls: n.Controls,
 		Level: n.At["level"], PosInSet: n.At["posinset"], SetSize: n.At["setsize"],
 		RowCount: n.At["rowcount"], ColCount: n.At["colcount"], RowIndex: n.At["rowindex"], ColIndex: n.At["colindex"],
 		RowSpan: n.At["rowspan"], ColSpan: n.At["colspan"],
 		RoleDescription: n.Words["role"], KeyShortcuts: n.Words["keys"], AutoComplete: accessCompletes[n.Words["complete"]],
 	}
-	an.Bounds.X, an.Bounds.Y, an.Bounds.W, an.Bounds.H = float64(r.X), float64(r.Y), float64(r.W), float64(r.H)
 	for _, s := range strings.Fields(n.States) {
 		an.States |= accessStates[s]
 	}
@@ -252,7 +381,8 @@ func accessBox(n *accessNode) *node {
 	return nodes[whole(id)]
 }
 
-func accessShown(n *accessNode, r ui.Rect, clips map[int]ui.Rect) (shown ui.Rect, hidden bool) {
+func (p *accessPage) shown(n *accessNode) (shown ui.Rect, hidden bool) {
+	r := p.box(n)
 	box := accessBox(n)
 	if box == nil {
 		return r, false
@@ -261,27 +391,23 @@ func accessShown(n *accessNode, r ui.Rect, clips map[int]ui.Rect) (shown ui.Rect
 	if n.Host != 0 {
 		up = n.Host
 	}
-	v := r.Intersect(accessClip(up, clips))
+	v := r.Intersect(accessClip(up))
 	if v.Empty() && !r.Empty() {
 		return r, true
 	}
 	return v, false
 }
 
-func accessClip(id int, clips map[int]ui.Rect) ui.Rect {
+func accessClip(id int) ui.Rect {
 	n := nodes[id]
 	if n == nil {
 		z := ctx.Size().Peek()
 		return ui.Rect{W: float32(z.Width), H: float32(z.Height)}
 	}
-	if c, ok := clips[id]; ok {
-		return c
-	}
-	c := accessClip(n.up, clips)
+	c := accessClip(n.up)
 	if n.raw["ov"] != nil && n.on && n.el.Valid() {
 		c = c.Intersect(n.el.Bounds())
 	}
-	clips[id] = c
 	return c
 }
 
@@ -291,7 +417,7 @@ var accessDoes = map[ui.AccessActionKind]string{
 	ui.AccessScrollIntoView: "scroll", ui.AccessExpand: "expand", ui.AccessCollapse: "collapse",
 }
 
-func accessAct(r ui.AccessRequest) {
+func (p *accessPage) Act(r ui.AccessRequest) {
 	if do := accessDoes[r.Action]; do != "" {
 		sendWait(map[string]any{"t": "access-act", "id": r.ID, "do": do, "v": r.Text, "from": r.From, "to": r.To})
 	}

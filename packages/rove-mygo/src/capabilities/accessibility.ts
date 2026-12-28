@@ -1,78 +1,160 @@
 import { flush } from "../box/flush.ts"
+import { onRestyled, restyled } from "../css/restyle.ts"
+import { span } from "../debug/latency.ts"
 import { document } from "../dom/document.ts"
 import { Field } from "../dom/fields.ts"
 import { hooks } from "../dom/hooks.ts"
 import { Mut } from "../dom/mutation.ts"
 import { dispatchWithDefault } from "../host/default-actions.ts"
 import { onHostEvent } from "../host/events.ts"
-import { LiveRegions } from "./accessibility-live.ts"
+import { LiveRegions, type Spoken } from "./accessibility-live.ts"
 import { isField } from "./accessibility-name.ts"
-import { TreeBuilder } from "./accessibility-tree.ts"
+import { AccessTree } from "./accessibility-tree.ts"
 import { pointerEvent } from "./pointer.ts"
 
 const G = globalThis as any
 const PACE = 120
+const SLICE = 2.5
+const REST = 6
+const AFTER_INPUT = 80
+const LONGEST_WAIT = 500
 const WATCHED = ["input", "select", "change", "focusin", "focusout"]
+const INPUT = ["keydown", "input", "pointerdown", "wheel"]
 
 let on = false
 let timer = 0
 let due = 0
+let since = 0
+let inputAt = 0
+let cost = 0
 let told = ""
-let tree: TreeBuilder | null = null
+let tree: AccessTree | null = null
 let live = new LiveRegions()
+
+function send(done: boolean, spoken: Spoken[] = []) {
+  const nodes = tree!.take()
+  const rest = done ? `"focus":${tree!.focus},"top":${JSON.stringify(tree!.top)}` : ""
+  if (done && !nodes.length && !spoken.length && rest === told) return
+  if (done) told = rest
+  if (done || nodes.length)
+    G.__host(
+      "access",
+      `{"nodes":[${nodes}],"done":${done}${spoken.length ? `,"spoken":${JSON.stringify(spoken)}` : ""}${rest && `,${rest}`}}`,
+    )
+}
 
 function tell() {
   timer = 0
   if (!on) return
+  const asked = performance.now()
+  const wait = inputAt + AFTER_INPUT - asked
+  if (wait > 0 && asked - since < LONGEST_WAIT) return soon(wait)
   flush()
-  tree = new TreeBuilder(document.documentElement)
-  const { spoken, again } = live.look(performance.now())
-  const now = JSON.stringify({ focus: tree.focus, nodes: tree.nodes })
-  if (now !== told || spoken.length) {
-    told = now
-    G.__host("access", JSON.stringify(spoken) + now)
+  const began = performance.now()
+  const whole = tree!.grow(began + SLICE)
+  span("access build", began)
+  cost += performance.now() - began
+  if (!whole) {
+    send(false)
+    span("access slice", began)
+    return soon(REST)
   }
+  const looked = performance.now()
+  const touched = tree!.touched
+  tree!.touched = new Set()
+  const { spoken, again } = live.look(looked, tree!.regions, touched)
+  send(true, spoken)
+  span("access slice", began)
+  cost += performance.now() - looked
+  pace = Math.max(PACE, cost * 10)
+  cost = since = 0
   if (again) soon(again)
 }
 
-function soon(wait = PACE) {
+let pace = PACE
+
+function soon(wait = pace) {
   if (!on) return
-  const at = performance.now() + wait
+  const now = performance.now()
+  since ||= now
+  const at = now + wait
   if (timer && due <= at) return
   if (timer) clearTimeout(timer)
   due = at
   timer = setTimeout(tell, wait) as never
 }
 
-const changed = () => soon()
-const moved = () => soon(0)
-const observer = new Mut(changed)
-let unhooked: any = null
+const touch = (event: any) => {
+  if (event.target?.nodeType === 1) tree!.touch(event.target)
+  soon()
+}
+const moved = (event: any) => {
+  if (event.target?.nodeType === 1) tree!.touch(event.target)
+  soon(0)
+}
+const typed = () => {
+  inputAt = performance.now()
+}
+const observer = new Mut((records: any[]) => {
+  for (const { type, target, attributeName } of records)
+    if (target.nodeType !== 9) tree!.touch(target, type === "attributes" && attributeName === "open")
+  soon()
+})
+let value: any = null
+let restyle: any = null
 
 function start() {
   if (on) return
   on = true
   told = ""
+  since = cost = 0
+  pace = PACE
+  tree = new AccessTree(document.documentElement)
   live = new LiveRegions()
   observer.observe(document, { subtree: true, childList: true, characterData: true, attributes: true })
-  for (const type of WATCHED) document.addEventListener(type, /^focus/.test(type) ? moved : changed, true)
-  unhooked = hooks.value
+  for (const type of WATCHED) document.addEventListener(type, /^focus/.test(type) ? moved : touch, true)
+  for (const type of INPUT) document.addEventListener(type, typed, true)
+  value = hooks.value
   hooks.value = (el: any) => {
-    unhooked(el)
+    value(el)
+    tree!.touch(el)
     soon()
   }
-  tell()
+  restyle = restyled
+  onRestyled((el, was) => {
+    restyle(el, was)
+    tree!.touch(el, true)
+    soon()
+  })
+  soon(0)
 }
 
 function stop() {
   if (!on) return
   on = false
   observer.disconnect()
-  for (const type of WATCHED) document.removeEventListener(type, /^focus/.test(type) ? moved : changed, true)
-  hooks.value = unhooked
+  for (const type of WATCHED) document.removeEventListener(type, /^focus/.test(type) ? moved : touch, true)
+  for (const type of INPUT) document.removeEventListener(type, typed, true)
+  hooks.value = value
+  onRestyled(restyle)
   clearTimeout(timer)
   timer = 0
   tree = null
+  live = new LiveRegions()
+  told = ""
+}
+
+G.__accessDrift = () => {
+  if (!tree) return ["off"]
+  flush()
+  tree.grow(Number.POSITIVE_INFINITY)
+  const kept = tree.lines()
+  const fresh = new AccessTree(document.documentElement)
+  fresh.grow(Number.POSITIVE_INFINITY)
+  const whole = fresh.lines()
+  tree.remember()
+  soon()
+  return [...whole].filter(([id, line]) => kept.get(id) !== line).map(([id, line]) => [kept.get(id) ?? "missing", line])
 }
 
 const unitAt = (text: string, rune: number) => [...text].slice(0, rune).join("").length

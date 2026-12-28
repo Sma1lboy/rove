@@ -1,10 +1,22 @@
 import { runs } from "../box/text.ts"
 import { document } from "../dom/document.ts"
-import { attr, invisible, isField, nameOf, named, parts, tidy, unseen } from "./accessibility-name.ts"
+import {
+  type Piece,
+  attr,
+  invisible,
+  isField,
+  labelOf,
+  labels,
+  memo,
+  nameOf,
+  named,
+  parts,
+  tidy,
+  unseen,
+} from "./accessibility-name.ts"
 
 export interface AccessNode {
   i: number
-  p: number
   r: string
   n?: string
   v?: string
@@ -19,8 +31,12 @@ export interface AccessNode {
   at?: Record<string, number>
   x?: Record<string, string>
   c?: number[]
+  k?: number[]
 }
 
+const LINKS = ["aria-labelledby", "aria-describedby", "aria-controls"]
+const LABELLED = /^(input|textarea|select|button)$/
+const KEPT = /^(pre|pre-wrap|pre-line|break-spaces)$/
 const BEFORE = 2 ** 40
 const AFTER = 2 ** 41
 
@@ -104,11 +120,11 @@ const YES: [string, string][] = [
   ["aria-multiselectable", "multiselectable"],
 ]
 
-function statesOf(el: any, role: string, focusable: boolean): string[] {
+function statesOf(el: any, role: string, focusable: boolean, off: boolean): string[] {
   const states: string[] = []
   const is = (name: string) => attr(el, name) === "true"
   if (focusable) states.push("focusable")
-  if (el.at.has("disabled") || el.closest('[aria-disabled="true"]')) states.push("disabled")
+  if (off || el.at.has("disabled")) states.push("disabled")
   for (const [name, state] of YES) if (is(name)) states.push(state)
   if (el.at.has("aria-expanded")) states.push("expandable")
   if (el.at.has("aria-selected")) states.push("selectable")
@@ -158,36 +174,195 @@ function hostOf(el: any): number | undefined {
 
 const runeAt = (text: string, unit: number) => [...text.slice(0, unit)].length
 
-export class TreeBuilder {
-  nodes: AccessNode[] = []
-  owners = new Map<number, any>()
-  private refs = new Map<any, { ref: string; text: string }>()
+interface Part {
+  up: number[]
+  sent: string
+  kids: any[]
+  inLeaf: boolean
+  off: boolean
+  piece?: Piece
+}
 
-  constructor(root: any) {
-    this.walk(root, -1, false)
+const LATE = Symbol("late")
+const CHECKS = 8
+const LIVE = /^(alert|status|log)$/
+
+export const isRegion = (el: any): boolean =>
+  el.at.has("aria-live") ||
+  el.localName === "output" ||
+  LIVE.test(el.at.get("role") ?? "") ||
+  el.at.get("data-tp-part") === "transcript-thread"
+
+export class AccessTree {
+  owners = new Map<number, any>()
+  regions = new Set<any>()
+  touched = new Set<any>()
+  top: number[] = []
+  private changes: string[] = []
+  private parts = new Map<any, Part>()
+  private dirty = new Set<any>()
+  private refs = new Map<any, { ref: string; text: string }>()
+  private links = new Set<any>()
+  private until = 0
+  private count = 0
+
+  constructor(private root: any) {
+    this.remember()
+  }
+
+  remember() {
+    memo.read = (el) => (this.dirty.has(el) ? undefined : this.parts.get(el)?.piece)
+    memo.write = (el, piece) => {
+      const part = this.dirty.has(el) ? undefined : this.parts.get(el)
+      if (part) part.piece = piece
+    }
+  }
+
+  touch(node: any, inside = false) {
+    for (let el = node.nodeType === 1 ? node : node.parentElement; el; el = el.parentElement) {
+      this.dirty.add(el)
+      this.touched.add(el)
+    }
+    if (inside) for (let el = node.firstElementChild; el; el = el.nextElementSibling) this.dirty.add(el)
+  }
+
+  grow(until: number): boolean {
+    this.until = until
+    this.count = 0
+    labels.stale = true
+    for (const el of this.links) el.isConnected ? this.touch(el) : this.links.delete(el)
+    try {
+      this.top = this.refresh(this.root, false, false)
+    } catch (late) {
+      if (late !== LATE) throw late
+      return false
+    }
+    this.dirty.clear()
+    return true
+  }
+
+  lines(): Map<number, string> {
+    const lines = new Map<number, string>()
+    const add = (el: any) => {
+      const part = this.parts.get(el)
+      if (!part) return
+      if (part.sent) lines.set(JSON.parse(part.sent).i, part.sent)
+      part.kids.forEach(add)
+    }
+    add(this.root)
+    return lines
+  }
+
+  take(): string[] {
+    const changes = this.changes
+    this.changes = []
+    return changes
+  }
+
+  private refresh(el: any, inLeaf: boolean, off: boolean): number[] {
+    const was = this.parts.get(el)
+    if (was && was.inLeaf === inLeaf && was.off === off && !this.dirty.has(el)) return was.up
+    if (++this.count % CHECKS === 0 && performance.now() > this.until) throw LATE
+    if (isRegion(el)) this.regions.add(el)
+    const part: Part = was ?? { up: [], sent: "", kids: [], inLeaf, off }
+    if (unseen(el)) {
+      if (was) this.forget(el)
+      this.settle(el, part, [], [], inLeaf, off)
+      return part.up
+    }
+    this.learn(el)
+    const dim = off || attr(el, "aria-disabled") === "true"
+    const focusable = canTakeFocus(el)
+    const said = roleOf(el)
+    const plain = said === "none" || said === "presentation"
+    const role = plain ? "group" : said
+    const reads = !invisible(el) && !(plain && !focusable) && !(inLeaf && !focusable)
+    const closed = el.localName === "svg" || el.localName === "native-term" || isField(el)
+    const decorates = role === "image" && !nameOf(el, role, focusable).name
+    const leaf = inLeaf || (reads && LEAF.test(role) && !decorates)
+    const kids: any[] = []
+    const ids: number[] = []
+    if (!closed)
+      for (const child of parts(el)) {
+        if (child.nodeType === 1) {
+          kids.push(child)
+          for (const id of this.refresh(child, leaf, dim)) ids.push(id)
+        } else if (!leaf && this.text(child)) {
+          kids.push(child)
+          ids.push(this.parts.get(child)!.up[0]!)
+        }
+      }
+    const node = reads ? this.element(el, role, focusable, dim) : undefined
+    if (node) {
+      if (ids.length) node.k = ids
+      this.owners.set(el.nid, el)
+      this.emit(part, node)
+    } else {
+      part.sent = ""
+      this.owners.delete(el.nid)
+    }
+    this.settle(el, part, kids, node ? [el.nid] : ids, inLeaf, off)
+    return part.up
+  }
+
+  private settle(el: any, part: Part, kids: any[], up: number[], inLeaf: boolean, off: boolean) {
+    const gone = part.kids
+    if (gone.length && (gone.length !== kids.length || gone.some((kid, i) => kid !== kids[i]))) {
+      const now = new Set(kids)
+      for (const kid of gone) if (!now.has(kid) && !(kid.nodeType === 1 && kid.isConnected)) this.forget(kid)
+    }
+    Object.assign(part, { kids, up, inLeaf, off, piece: undefined })
+    this.parts.set(el, part)
+    this.dirty.delete(el)
+  }
+
+  private forget(node: any) {
+    const part = this.parts.get(node)
+    this.refs.delete(node)
+    this.links.delete(node)
+    if (!part) return
+    this.parts.delete(node)
+    if (node.nid) this.owners.delete(node.nid)
+    for (const kid of part.kids) this.forget(kid)
+    part.kids = []
+    part.sent = ""
+  }
+
+  private emit(part: Part, node: AccessNode) {
+    const now = JSON.stringify(node)
+    if (now === part.sent) return
+    part.sent = now
+    this.changes.push(now)
   }
 
   private learn(el: any) {
     for (const box of [el.bx, ...(el.anon ?? [])]) {
       if (!box?.items) continue
+      const only = box.items.length === 1 && box.items[0].nodeType === 3 ? box.items[0] : undefined
+      if (only && !KEPT.test(el.C.inh.v["white-space"]) && (el.C.inh.v["text-transform"] ?? "none") === "none") {
+        this.point(el, this.keyOf(only), { ref: `${box.id}:0-1000000`, text: only.str.replace(/\s+/g, " ").trim() })
+        continue
+      }
       let from = 0
       runs(box.items, box.el.C, (node, text) => {
-        if (node) this.refs.set(this.keyOf(node), { ref: `${box.id}:${from}-${from + text.length}`, text })
+        if (node) this.point(el, this.keyOf(node), { ref: `${box.id}:${from}-${from + text.length}`, text })
         from += text.length
       })
     }
   }
 
+  private point(block: any, node: any, at: { ref: string; text: string }) {
+    const was = this.refs.get(node)
+    if (was?.ref === at.ref && was.text === at.text) return
+    this.refs.set(node, at)
+    for (let up = node.pseudo ? node.up : node.parentElement; up && up !== block; up = up.parentElement)
+      this.dirty.add(up)
+  }
+
   private keyOf(node: any): any {
     const up = node.parentNode
     if (node.next || node.prev || up.first === node) return node
-    return up.pb?.text === node.str && !this.refs.has(up.pb) ? up.pb : up.pa
-  }
-
-  private add(node: AccessNode, owner: any) {
-    this.owners.set(node.i, owner)
-    this.nodes.push(node)
-    return this.nodes.length - 1
+    return up.pb?.text === node.str && up.pa !== node ? up.pb : (up.pa ?? node)
   }
 
   private refsIn(el: any): string[] {
@@ -201,47 +376,35 @@ export class TreeBuilder {
     return out
   }
 
-  private text(part: any, up: number) {
-    const el = part.pseudo ? part.up : part.parentElement
-    if (invisible(part.pseudo ? part : el)) return
-    const at = this.refs.get(part)
-    const text = at?.text ?? (part.pseudo ? part.text : "")
-    if (!text || (!text.trim() && !at)) return
-    const id = part.pseudo ? el.nid + (el.pb === part ? BEFORE : AFTER) : part.nid
-    this.add({ i: id, p: up, r: "text", n: text, b: at ? [at.ref] : part.bx ? [part.bx.id] : undefined }, el)
+  private text(node: any): boolean {
+    const el = node.pseudo ? node.up : node.parentElement
+    if (invisible(node.pseudo ? node : el)) return false
+    const at = this.refs.get(node)
+    const text = at?.text ?? (node.pseudo ? node.text : "")
+    if (!text || (!text.trim() && !at)) return false
+    const id = node.pseudo ? el.nid + (el.pb === node ? BEFORE : AFTER) : node.nid
+    const part: Part = this.parts.get(node) ?? { up: [id], sent: "", kids: [], inLeaf: false, off: false }
+    this.parts.set(node, part)
+    this.owners.set(id, el)
+    this.emit(part, { i: id, r: "text", n: text, b: at ? [at.ref] : node.bx ? [node.bx.id] : undefined })
+    return true
   }
 
-  private walk(el: any, up: number, inLeaf: boolean) {
-    if (unseen(el)) return
-    this.learn(el)
-    const focusable = canTakeFocus(el)
-    let role = roleOf(el)
-    const plain = role === "none" || role === "presentation"
-    let at = up
-    if (!invisible(el) && !(plain && !focusable) && !(inLeaf && !focusable))
-      at = this.element(el, plain ? "group" : role, focusable, up)
-    if (at !== up) role = this.nodes[at]!.r
-    const leaf = inLeaf || (at !== up && LEAF.test(role)) || el.localName === "svg" || el.localName === "native-term"
-    if (el.localName === "svg" || el.localName === "native-term" || isField(el)) return
-    for (const part of parts(el)) {
-      if (part.nodeType === 1) this.walk(part, at, leaf)
-      else if (!leaf) this.text(part, at)
-    }
-  }
-
-  private element(el: any, role: string, focusable: boolean, up: number): number {
+  private element(el: any, said: string, focusable: boolean, off: boolean): AccessNode | undefined {
+    let role = said
+    if (LINKS.some((name) => el.at.has(name)) || (LABELLED.test(el.localName) && labelOf(el))) this.links.add(el)
     const { name, about } = nameOf(el, role, focusable)
     const popup = attr(el, "aria-haspopup")
     if (role === "button" && popup && popup !== "false") role = "popupbutton"
     else if (role === "button" && el.at.has("aria-pressed")) role = "togglebutton"
-    if (role === "image" && !name && (el.localName === "svg" || el.at.get("alt") === "")) return up
+    if (role === "image" && !name && (el.localName === "svg" || el.at.get("alt") === "")) return
     if (/^(region|form)$/.test(role) && !name) role = "group"
     if (role === "group" && !name && !about && !focusable && !el.at.has("aria-busy") && attr(el, "role") !== "group")
-      return up
-    const node: AccessNode = { i: el.nid, p: up, r: role }
+      return
+    const node: AccessNode = { i: el.nid, r: role }
     if (name) node.n = name
     if (about) node.d = about
-    const states = statesOf(el, role, focusable)
+    const states = statesOf(el, role, focusable, off)
     if (states.length) node.s = states.join(" ")
     if (el.bx && el.pd === "inline") node.u = hostOf(el)
     if (el.bx) node.b = [el.bx.id]
@@ -253,7 +416,7 @@ export class TreeBuilder {
     this.value(node, el, role)
     this.acts(node, el, role, focusable)
     this.words(node, el, role)
-    return this.add(node, el)
+    return node
   }
 
   private value(node: AccessNode, el: any, role: string) {

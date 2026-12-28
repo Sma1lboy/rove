@@ -117,11 +117,14 @@ What would help, and was put off: in a long scroller, make no Go nodes for block
 
 ## Accessibility
 
-Nothing is made until the system asks the window for its elements. Then Go sends `access` and the page starts to watch the document; it stops when nobody asked for 60 seconds and VoiceOver is off.
+Nothing is made until the system asks for something inside the window. Asking for its title, frame or children is not enough; `AXSections` and `AXFocusedUIElement` are, as they point inside. Then Go sends `access` and the page starts to watch the document. It stops, and both sides let go of everything, when nobody asked for 60 seconds and VoiceOver is off.
 
-- `accessibility-name.ts` computes names and descriptions, `accessibility-tree.ts` roles, states and actions, `accessibility-live.ts` what is read out. The page sends the tree at most every 120 ms, and only when it changed.
-- `app/cap_accessibility.go` adds where things are on the screen and hands the tree to MyGo (`Context.OwnAccess`, `vendor/mygo/ui/access_own.go`). What is asked of an element comes back as `access-act`.
+- `accessibility-name.ts` computes names and descriptions, `accessibility-tree.ts` roles, states and actions, `accessibility-live.ts` what is read out.
+- The tree is kept up to date, not made anew: a change marks an element and those around it (`touch`), and only marked ones are read again. That runs in slices of 2.5 ms, waits until 80 ms after the last key or click, and only what differs is sent. What an element says about itself must therefore depend on itself, what is inside it, or an element it names by id. `__accessDrift()` lists where the kept tree differs from a new one.
+- `app/cap_accessibility.go` holds the nodes and answers the system (`Context.OwnAccess`, `vendor/mygo/ui/access_own.go`). An element of the system is made when it is asked for, and so is its place on the screen. What is asked of an element comes back as `access-act`.
+- A password is never told, not even in the name of what holds it.
 - Live regions are read as `aria-live` says. rove-web marks no live region around the transcript, so new replies in it are read by finished sentences, at least 1.5 seconds apart while they stream. This goes beyond what Chromium does.
+- `bun check/accessibility-cost.ts` measures typing and a streamed reply in a chat of 1500 messages, with nobody asking and with the tree kept.
 - `bun run check accessibility` compares the tree the system gets with Chromium's on nine pages, operates controls through it and listens to a streamed reply. `check/accessibility.json` holds the known differences for each page, missing and extra. Lower a number when you fix one. Do not raise it to pass.
 - The terminal is one text field without its contents.
 
