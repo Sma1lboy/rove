@@ -31,6 +31,7 @@ import { followPhonePlace } from "../panels/phone-place.ts"
 import { SidePanel } from "../panels/side-panel.tsx"
 import { NarrowBackBar, VIEWS, showNarrowView } from "../rail/rail-chrome.tsx"
 import { sessionRowMenu } from "../rail/rail-row-handlers.ts"
+import { ShareButton } from "../relay/share-button.tsx"
 import { AttemptsStrip } from "../review/attempts-strip.tsx"
 import { hasNoRepo } from "../review/code-home.ts"
 import { composerKey } from "../sessions/retry-seed.ts"
@@ -353,6 +354,7 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
                         )
                     : undefined
                 }
+                extra={task && !bot ? <ShareButton model={model} task={task} narrow /> : undefined}
                 action={
                   task && browserTab ? (
                     <PhoneBrowserMore

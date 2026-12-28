@@ -10,8 +10,8 @@ Press **Share** above the page and **Create link**:
 
 | Link | They can |
 |---|---|
-| **Can view** | See the page and everything in it |
-| **Can operate** | Also change the data and press the buttons |
+| **Watch** | See the page and everything in it |
+| **Work together** | Also change the data and press the buttons |
 
 A button they press waits in your Inbox until you agree, unless you [turned the question off](SPACES-BUTTONS.md) for it.
 
@@ -30,7 +30,7 @@ This space, and the title and state of the sessions it shows. Not your files, yo
 
 **Stop sharing** ends a link at once. There is one link of each kind, and making a new one ends the old one. A link nobody opens for 30 days ends by itself.
 
-To remove what guests wrote, stop the **Can operate** link, press **Versions** and then **Clear shared data**. What you wrote after sharing goes too, and earlier versions can then bring back only the page.
+To remove what guests wrote, stop the **Work together** link, press **Versions** and then **Clear shared data**. What you wrote after sharing goes too, and earlier versions can then bring back only the page.
 
 An agent that reads a space others could change is told that strangers may have written what is in it.
 
