@@ -2,9 +2,9 @@ import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { GlassButton } from "@sma1lboy/rove-ui/phone.tsx"
 import type { TaskRow } from "rove-bridge/protocol"
-import { t } from "../i18n/index.ts"
-import type { AppModel } from "../model.ts"
-import { dialog } from "../ui.ts"
+import { t } from "../../i18n/index.ts"
+import type { AppModel } from "../../model.ts"
+import { dialog } from "../../ui.ts"
 import { GuestShareDialog } from "./guest-share-dialog.tsx"
 
 export const canShare = (task: TaskRow): boolean => !task.archived && !task.machine
