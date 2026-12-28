@@ -197,7 +197,7 @@ const RICH: Step[] = [
   ["code after an empty line", async (side) => {
     await click("await", 2)(side)
     await press("Cmd+ArrowRight", "Enter", "Enter")(side)
-    await side.type("next()")
+    await side.type("next")
   }],
 ]
 const SOURCE: Step[] = [
