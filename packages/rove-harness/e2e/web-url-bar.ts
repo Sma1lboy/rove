@@ -65,5 +65,40 @@ export async function urlBar(browser: Browser, origin: string, shots?: string): 
     }
     await context.close()
   }
+  failures.push(...(await notAnAddress(browser, origin, shots)))
+  return failures
+}
+
+async function notAnAddress(browser: Browser, origin: string, shots?: string): Promise<string[]> {
+  const failures: string[] = []
+  for (const phone of [false, true]) {
+    const where = `${phone ? "phone" : "desktop"} browser, words in the address bar`
+    const context = await browser.newContext({ viewport: phone ? { width: 390, height: 844 } : { width: 1440, height: 900 }, hasTouch: phone })
+    const page = await context.newPage()
+    page.setDefaultTimeout(STEP_MS)
+    try {
+      await page.goto(`${origin}/demo.html?bots`)
+      await page.getByText("Add retry backoff").first().click()
+      if (phone) await page.locator("[data-nav]").filter({ visible: true }).last().tap()
+      await page.getByRole("button", { name: "Browser", exact: true }).filter({ visible: true }).first().click()
+      const address = page.getByRole("textbox", { name: "Address" }).filter({ visible: true })
+      await page.evaluate(() => Reflect.get(window, "__roveDemo").put("browser.probe", { reachable: true, frameable: true }))
+      await address.fill("https://example.com/")
+      await address.press("Enter")
+      await page.locator("iframe[src^='https://example.com']").waitFor({ state: "attached" })
+      await address.fill("how do I test this")
+      await address.press("Enter")
+      const said = page.getByRole("alert").filter({ hasText: "That is not a web address", visible: true })
+      await said.waitFor()
+      if (shots) await page.screenshot({ path: `${shots}/words-${phone ? "phone" : "desktop"}.png` })
+      if (!(await page.locator("iframe[src^='https://example.com']").count())) failures.push(`${where}: the page that was open is gone`)
+      await address.fill("https://example.com/a")
+      await said.waitFor({ state: "hidden" })
+      step()
+    } catch (err) {
+      failures.push(`${where}: ${String(err).split("\n")[0]}`)
+    }
+    await context.close()
+  }
   return failures
 }

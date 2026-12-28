@@ -1,12 +1,10 @@
 import { FIELD_EDGE } from "@sma1lboy/rove-ui/recipes.ts"
-import { PANE_HAIRLINE, SIDE_PANEL_FRAME } from "./shell.ts"
+import { PANE_HAIRLINE, RAIL_SPACE, SIDE_PANEL_FRAME } from "./shell.ts"
 
 export const ICON_BUTTON_DOT = "absolute top-0.75 right-0.75 size-1.5 rounded-full bg-primary"
 
 export const RAIL_BAR =
   "absolute top-2 left-[calc(--spacing(2)+var(--shell-inset-left,0px))] z-7 flex items-center gap-0.5 rounded-icon rail-folded:bg-background rail-peek:bg-transparent"
-
-const RAIL_SPACE = "[--rail-tools-width:100px] touch:[--rail-tools-width:136px]"
 
 export const TAB_STRIP =
   "flex min-w-0 items-center gap-0.5 font-sans text-meta/body rail-folded:min-h-7 touch:rail-folded:min-h-10"

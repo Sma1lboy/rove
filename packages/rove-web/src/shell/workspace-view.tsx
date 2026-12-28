@@ -80,7 +80,9 @@ import {
   PHONE_BOT_MAIN,
   PHONE_BOT_TOP,
   PLACEHOLDER_BOX,
+  SESSION_FRAME,
   TERM_UNDER_CHAT,
+  UNDER_HEAD,
   WORKSPACE,
   WORKSPACE_FRAME,
 } from "../ui/shell/shell.ts"
@@ -317,7 +319,7 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
   return (
     <main
       data-tp-region="workspace"
-      className={`${WORKSPACE} ${WORKSPACE_FRAME} ${paneCard} relative ${floatTop ? PHONE_BOT_MAIN : ""}`}
+      className={`${WORKSPACE} ${WORKSPACE_FRAME} ${SESSION_FRAME} ${paneCard} relative ${floatTop ? PHONE_BOT_MAIN : ""}`}
     >
       {narrow && (
         <div className={floatTop ? PHONE_BOT_TOP : "contents"} data-phone-top={floatTop ? "" : undefined}>
@@ -469,7 +471,7 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
             </div>
           )}
           {task && selection.tabId && tabs.some((tab) => tab.id === selection.tabId) && (
-            <div className={panelOn ? "hidden" : chatOn ? TERM_UNDER_CHAT : "flex min-w-0 flex-1"}>
+            <div className={panelOn ? "hidden" : `${chatOn ? TERM_UNDER_CHAT : "flex min-w-0 flex-1"} ${UNDER_HEAD}`}>
               <SplitPane
                 key={`${task.id}::${selection.tabId}`}
                 model={model}

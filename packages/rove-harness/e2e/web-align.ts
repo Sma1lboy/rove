@@ -8,6 +8,7 @@ import { type AlignFinding, measureAlignment, measureIconInk, measureOverflow, m
 import { SIZES, STEP_MS, type Size, click, settle } from "./web-align-open.ts"
 import { SCENES } from "./web-align-scenes.ts"
 import { openWebSite } from "./web-site.ts"
+import { topCorners } from "./web-top-corners.ts"
 
 const WEB = resolve(import.meta.dirname, "../../rove-web")
 const AUDIT = process.argv.includes("--audit")
@@ -337,6 +338,7 @@ try {
     for (let job = queue.shift(); job; job = queue.shift()) await run(job)
   }
   await Promise.all(Array.from({ length: Number(process.env.ROVE_ALIGN_JOBS ?? 4) }, worker))
+  if (!ONLY) paper.push(...(await topCorners(browser, new URL(PAGE).origin)))
 } finally {
   await browser.close()
   site.close()

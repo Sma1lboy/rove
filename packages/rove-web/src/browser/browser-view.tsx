@@ -1,4 +1,5 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { iconButton } from "@sma1lboy/rove-ui/recipes.ts"
 import { useEffect, useRef, useState } from "react"
@@ -398,10 +399,14 @@ export function BrowserView({
           autoCapitalize="off"
           autoCorrect="off"
           inputMode="url"
-          onChange={(e) => setDraft(e.target.value)}
+          onChange={(e) => {
+            setDraft(e.target.value)
+            setProblem(null)
+          }}
         />
         {!narrow && acts}
       </form>
+      {problem && url && <ErrorLine className="px-2 motion-safe:animate-fade-in">{t(`browser.${problem}`)}</ErrorLine>}
       {showHandoffBanner && native?.state?.handoffReason && (
         <BrowserHandoffBanner
           reason={native.state.handoffReason}
