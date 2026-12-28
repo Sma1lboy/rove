@@ -30,6 +30,16 @@ test("a message sent while a turn runs stays until its own copy arrives, whateve
   expect(landed([later], since, [entry(6, "user", "one more thing")])).toEqual([later])
 })
 
+test("a reply to another message that got in first does not take away one the working session has not read", () => {
+  const mine = { id: 12, text: "and mine" }
+  const since = new Map([[12, 4]])
+  const other = [entry(5, "user", "a routine"), entry(6, "assistant", "checking")]
+  expect(landed([mine], since, other, true)).toEqual([])
+  expect(landed([mine], since, [...other, entry(7, "user", "and mine")], true)).toEqual([mine])
+  expect(landed([mine], since, [entry(5, "assistant", "on it")], true)).toEqual([mine])
+  expect(landed([mine], since, other)).toEqual([mine])
+})
+
 test("a manual /compact leaves the outbox once the compaction entry arrives, without clearing normal prompts", () => {
   const compact = { id: 3, text: "/compact" }
   const prompt = { id: 4, text: "keep going" }
