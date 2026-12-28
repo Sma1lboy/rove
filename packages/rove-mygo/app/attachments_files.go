@@ -14,7 +14,6 @@ import (
 
 type handed struct {
 	path  string
-	data  []byte
 	size  int64
 	mtime int64
 }
@@ -66,9 +65,6 @@ func readHanded(id int, from, to int64) ([]byte, error) {
 	handedMu.Unlock()
 	if !ok || from < 0 || to < from || to > h.size || to-from > longestRead {
 		return nil, errors.New("no such file or range")
-	}
-	if h.data != nil {
-		return h.data[from:to], nil
 	}
 	f, err := os.Open(h.path)
 	if err != nil {

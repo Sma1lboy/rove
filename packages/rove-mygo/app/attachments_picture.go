@@ -34,7 +34,6 @@ func filePicture(arg string) {
 				path = C.CString(h.path)
 				defer C.free(unsafe.Pointer(path))
 			}
-			data = h.data
 		}
 		var w, h C.int
 		var png unsafe.Pointer

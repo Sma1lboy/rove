@@ -2,11 +2,37 @@ package main
 
 import (
 	"log"
+	"os"
+	"path/filepath"
 	"slices"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/transfer"
 )
+
+var pasteRoot string
+
+// pastedFile puts a pasted picture on disk until the app quits.
+func pastedFile(b []byte) (string, error) {
+	var err error
+	if pasteRoot == "" {
+		if pasteRoot, err = os.MkdirTemp("", "rove-pasted-"); err != nil {
+			return "", err
+		}
+	}
+	dir, err := os.MkdirTemp(pasteRoot, "")
+	if err != nil {
+		return "", err
+	}
+	path := filepath.Join(dir, "image.png")
+	return path, os.WriteFile(path, b, 0o600)
+}
+
+func dropPasted() {
+	if pasteRoot != "" {
+		os.RemoveAll(pasteRoot)
+	}
+}
 
 // pasteFiles takes a paste that holds files or a picture and gives it to the
 // page as a paste event; a paste of text alone stays the field's own.
@@ -32,7 +58,12 @@ func pasteFiles(at int) bool {
 			log.Print("paste: ", err)
 			return false
 		}
-		files = append(files, keep(handed{data: b, size: int64(len(b))}, "image.png"))
+		path, err := pastedFile(b)
+		if err != nil {
+			log.Print("paste: ", err)
+			return false
+		}
+		files = handOver([]string{path})
 		text = mygo.Clipboard.ReadText()
 		html = slices.Contains(formats, transfer.HTML)
 	}
