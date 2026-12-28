@@ -39,6 +39,28 @@ going to branch on the fields rather than read them.
 field notes — the same notes a fresh session here is handed, so brief your
 workers from those and don't re-derive what is already written down.
 
+## After a crash, a restart or a reboot
+
+Engines can all die at once: the machine went down, Rove's terminal host
+restarted, something killed the processes. Each conversation is still on disk.
+
+```bash
+rove api interrupted-list          # the sessions that were cut off mid-turn
+rove api interrupted-resume --all  # reopen each one and tell it to continue
+```
+
+- `interrupted-resume` reopens each tab with its own conversation and sends it
+  one continue message, three at a time. A session two callers continue at
+  once still gets one message. `tab-revive` plus `send`, one by one, gives
+  none of that.
+- A session that was idle when it died is not listed and needs nothing. It
+  reopens when someone opens it; to wake one yourself, run
+  `tab-revive --task-id <id> --tab tab-1 --restart-exited`.
+- A result with `status: failed` and `code: AWAITING_PERMISSION` is at a login,
+  trust or update menu. Nothing was typed into it; tell the owner which one.
+- A turn the owner stopped, a clean quit and an archived session are never
+  listed. Leave them alone.
+
 ## Parallel rounds
 
 Spawn a parallel round (`add --count N` / `--agents`) only when the user
