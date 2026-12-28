@@ -157,8 +157,13 @@ test("a message's `images[N]: /path` lines come out of its words as image paths"
   expect(splitImageRefs("look\n\nimages[0]: /h/.rove/attachments/a.png\nimages[1]: /h/b c.jpg")).toEqual({
     text: "look",
     images: ["/h/.rove/attachments/a.png", "/h/b c.jpg"],
+    files: [],
   })
-  expect(splitImageRefs("images[0] is the first one")).toEqual({ text: "images[0] is the first one", images: [] })
+  expect(splitImageRefs("images[0] is the first one")).toEqual({
+    text: "images[0] is the first one",
+    images: [],
+    files: [],
+  })
 })
 
 test("an image block is the message's picture, also when the message says nothing else", () => {
