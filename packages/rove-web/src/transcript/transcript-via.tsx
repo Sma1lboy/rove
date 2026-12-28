@@ -9,12 +9,12 @@ import { useStore } from "../store.ts"
 import { AttachThumbs } from "../ui/chat/attach-thumbs.tsx"
 import * as s from "../ui/chat/transcript.ts"
 import { ReplyMarkdown } from "./decode-text.tsx"
-import type { ToolLine } from "./transcript-data.ts"
+import { type ToolLine, attachedName } from "./transcript-data.ts"
 
 export function FileThumbs({ paths }: { paths: readonly string[] }) {
   return (
     <div className={s.CHAT_IMAGES} data-tp-part="entry-files">
-      <AttachThumbs items={paths.map((path) => ({ id: path, name: path.split("/").pop() || path }))} />
+      <AttachThumbs items={paths.map((path) => ({ id: path, name: attachedName(path) }))} />
     </div>
   )
 }

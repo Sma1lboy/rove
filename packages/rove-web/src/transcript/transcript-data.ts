@@ -412,14 +412,18 @@ export function addPage(base: Transcript, messages: readonly RawMessage[], first
   return { entries, failed, declined, outputs, toolImages, ended, thoughts }
 }
 
-export function splitImageRefs(text: string): { text: string; images: string[] } {
+export function splitImageRefs(text: string): { text: string; images: string[]; files: string[] } {
   const images: string[] = []
-  const rest = text.replace(/^images\[\d+\]: (\/.+)\n?/gm, (_, path: string) => {
-    images.push(path.trim())
+  const files: string[] = []
+  const rest = text.replace(/^(images|pdf|files)\[\d+\]: (\/.+)\n?/gm, (_, label: string, path: string) => {
+    ;(label === "images" ? images : files).push(path.trim())
     return ""
   })
-  return { text: rest.trim(), images }
+  return { text: rest.trim(), images, files }
 }
+
+export const attachedName = (path: string): string =>
+  (path.split("/").pop() || path).replace(/^attach-\d{8}-[^-.]+-/, "")
 
 export function foldToolRuns(entries: readonly Entry[]): Entry[] {
   const rows: Entry[] = []

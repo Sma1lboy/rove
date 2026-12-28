@@ -70,7 +70,8 @@ export const EntryView = memo(function EntryView(props: {
     entry.role === "assistant" && (typedFrom(said.text) ?? said.text.length) < said.text.length,
   ).current
   const images = [...new Set([...said.images, ...(entry.images ?? [])])]
-  const hasSaid = said.text !== "" || images.length > 0 || !!entry.files
+  const files = [...new Set([...said.files, ...(entry.files ?? [])])]
+  const hasSaid = said.text !== "" || images.length > 0 || files.length > 0
   const sent = entry.tools.filter((tool) => tool.reply && !props.failed.has(tool.callId))
   const answered = entry.tools.filter(
     (tool) =>
@@ -169,7 +170,7 @@ export const EntryView = memo(function EntryView(props: {
               ))}
             </div>
           )}
-          {entry.files && <FileThumbs paths={entry.files} />}
+          {files.length > 0 && <FileThumbs paths={files} />}
         </div>
       )}
       {folded > 0 && (

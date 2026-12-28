@@ -31,9 +31,10 @@ import { cancelFollowUp, followUpKey, sendFollowUpNow } from "./queue/follow-ups
 import { midTurn, sendNow } from "./queue/send-now.ts"
 import { RefText } from "./refs/ref-text.tsx"
 import { refsAsText } from "./refs/session-refs.ts"
-import { type Entry, splitImageRefs } from "./transcript-data.ts"
+import { type Entry, attachedName, splitImageRefs } from "./transcript-data.ts"
 import { attachmentRead } from "./transcript-image-store.ts"
 import { ImageRef } from "./transcript-image.tsx"
+import { FileThumbs } from "./transcript-via.tsx"
 
 export {
   type SendReply,
@@ -50,6 +51,11 @@ export {
 
 const STUCK_MS = 4000
 
+const withFileNames = (said: ReturnType<typeof splitImageRefs>) => ({
+  ...said,
+  text: [said.text, said.files.map(attachedName).join(", ")].filter(Boolean).join("\n"),
+})
+
 function Sent({ model, taskId, text }: { model: AppModel; taskId: string; text: string }) {
   const said = splitImageRefs(text)
   return (
@@ -62,6 +68,7 @@ function Sent({ model, taskId, text }: { model: AppModel; taskId: string; text: 
           ))}
         </div>
       )}
+      {said.files.length > 0 && <FileThumbs paths={said.files} />}
     </>
   )
 }
@@ -264,7 +271,7 @@ export function OutboxWaiting({
   const sharedRows: WaitingRow[] = (shared ?? [])
     .filter((item) => !sendingIds.has(item.id))
     .map((item) => {
-      const said = splitImageRefs(item.text)
+      const said = withFileNames(splitImageRefs(item.text))
       return {
         id: item.id,
         text: refsAsText(said.text),
@@ -286,7 +293,7 @@ export function OutboxWaiting({
         (shared === undefined || (!sharedIds.has(followUpKey(item) ?? "") && !takenIds.has(followUpKey(item) ?? ""))),
     )
     .map((item) => {
-      const said = splitImageRefs(item.text)
+      const said = withFileNames(splitImageRefs(item.text))
       return {
         id: String(item.id),
         text: refsAsText(said.text),
