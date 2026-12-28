@@ -1,0 +1,20 @@
+diff --git a/packages/rove-mygo/check/pages.ts b/packages/rove-mygo/check/pages.ts
+index 085aef007c..38948fa23b 100644
+--- a/packages/rove-mygo/check/pages.ts
++++ b/packages/rove-mygo/check/pages.ts
+@@ -83,7 +83,14 @@ export async function openOurs(name: string, open: string | null) {
+     const before = JSON.stringify(await settled(() => app.ev(RECTS)))
+     if (open) await app.click(...((await app.ev(find(open))) as [number, number]))
+     if (open === CHAT) {
+-      await until("the session's terminal", async () => (await app.ev(SCREEN)).includes(TERMINAL_LINE), 10_000)
++      await until("the session's terminal", async () => (await app.ev(SCREEN)).includes(TERMINAL_LINE), 10_000).catch(
++        async (error) => {
++          const now = () => app.ev(`JSON.stringify({ terminal: typeof globalThis.__terminal, hidden: document.hidden, screen: String(${SCREEN}).slice(-300), text: document.body.textContent.slice(0, 500) })`)
++          const first = await now().catch(String)
++          await sleep(10_000)
++          throw new Error(`${error.message}; then ${first}; 10 s later ${await now().catch(String)}; log ${app.log().slice(-1200)}`)
++        },
++      )
+       await app.click(...((await until("the chat button", () => app.ev(chatButton))) as [number, number]))
+       await until("the messages", () => app.ev(messageShown), 10_000)
+     }
