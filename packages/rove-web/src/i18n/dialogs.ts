@@ -228,6 +228,8 @@ export const en = {
     emptyArchived: "Nothing archived here. Archive a session from its row menu.",
   },
   search: {
+    title: "Search",
+    placeholder: "A session's name, something that was said, or a command",
     tasks: "Sessions",
     archived: "{repo} · archived",
     commands: "Commands",
@@ -504,6 +506,8 @@ export const zh: typeof en = {
     emptyArchived: "这里没有已归档的会话。在会话的右键菜单里归档。",
   },
   search: {
+    title: "搜索",
+    placeholder: "会话名、对话里说过的话，或命令",
     tasks: "会话",
     archived: "{repo} · 已归档",
     commands: "命令",

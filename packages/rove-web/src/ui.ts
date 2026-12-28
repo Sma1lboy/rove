@@ -199,6 +199,7 @@ export const sessionsRepo = keptAcrossReload<string>("rove.web.sessionsRepo", (r
 )
 export const sessionsTab = createStore<"active" | "archived">("active")
 export const sessionsSearch = createStore(false)
+export const sessionsQuery = createStore("")
 export const activeStream = createStore<string | null>(null)
 export interface HandoffSource {
   readonly taskId: string

@@ -22,7 +22,7 @@ import { tc } from "../shell/tui-copy.ts"
 import { useStore } from "../store.ts"
 import { SessionRecap } from "../transcript/session-recap-view.tsx"
 import { openTranscriptAt } from "../transcript/transcript-focus.ts"
-import { openMenu, page, sessionsRepo, sessionsSearch, sessionsTab, tuckRare } from "../ui.ts"
+import { openMenu, page, sessionsQuery, sessionsRepo, sessionsSearch, sessionsTab, tuckRare } from "../ui.ts"
 import { Pending } from "../ui/controls/stale.tsx"
 import { ToolbarSearch } from "../ui/controls/toolbar-search.tsx"
 import { PHONE_FLOAT_SEARCH } from "../ui/phone/phone.tsx"
@@ -45,8 +45,10 @@ import { archivePlan, togglePick } from "./archive/archive-plan.ts"
 import {
   type SessionsTab,
   archivedUnread,
+  changedAt,
   matchesSession,
   saidIn,
+  saidShown,
   sessionRepos,
   sessionRows,
   sessionsFound,
@@ -63,7 +65,8 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
   const remote = useStore(model.remote)
   const every = useMemo(() => [...(own?.tasks ?? []), ...remote], [own, remote])
   const payload = useMemo(() => own && { ...own, tasks: every }, [own, every])
-  const [query, setQuery] = useState("")
+  const query = useStore(sessionsQuery)
+  const setQuery = sessionsQuery.set
   const tab = useStore(sessionsTab)
   const [cursor, setCursor] = useState(0)
   const [picked, setPicked] = useState<ReadonlySet<string> | null>(null)
@@ -103,7 +106,6 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
     () => (said.kind === "done" ? saidIn([...byId.values()], said.reply) : { hits: [], unread: 0 }),
     [said, byId],
   )
-  const cut = said.kind === "done" && said.reply.truncated
   const waiting = searching && needle.length >= MIN_CHARS && said.kind !== "done" && said.kind !== "failed"
   const workspaceOf = (task: TaskRow) =>
     repo !== null || isNoProject(task)
@@ -345,7 +347,7 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
                 </label>
               )
             }
-            const changed = Date.parse(task.updatedAt ?? task.createdAt ?? "")
+            const changed = changedAt(task)
             return (
               // biome-ignore lint/a11y/useKeyWithClickEvents: the page's keys (j/k, Enter) drive the list
               <div
@@ -399,32 +401,26 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
           })}
         </div>
       )}
-      {said.kind !== "idle" &&
-        (said.kind !== "done" ||
-          said.waiting ||
-          hits.length > 0 ||
-          cut ||
-          unread > 0 ||
-          said.reply.notSearched?.length) && (
-          <section className={`flex flex-col gap-1 ${rows.length > 0 ? "wide:mt-5" : ""}`}>
-            <SectionHead>{t("search.inConversations")}</SectionHead>
-            {hits.map((hit) => {
-              const task = byId.get(hit.taskId)
-              return (
-                <HitEntry
-                  key={`${hit.taskId}:${hit.tabId ?? ""}:${hit.at}`}
-                  hit={hit}
-                  place={hitPlace(hit, task, task && workspaceOf(task))}
-                  query={said.kind === "done" ? said.query : ""}
-                  selected={false}
-                  onHover={() => {}}
-                  onOpen={() => openHit(hit)}
-                />
-              )
-            })}
-            <SaidNotes said={said} none={hits.length === 0} unread={unread} />
-          </section>
-        )}
+      {saidShown(said, hits.length, unread) && (
+        <section className={`flex flex-col gap-1 ${rows.length > 0 ? "wide:mt-5" : ""}`}>
+          <SectionHead>{t("search.inConversations")}</SectionHead>
+          {hits.map((hit) => {
+            const task = byId.get(hit.taskId)
+            return (
+              <HitEntry
+                key={`${hit.taskId}:${hit.tabId ?? ""}:${hit.at}`}
+                hit={hit}
+                place={hitPlace(hit, task, task && workspaceOf(task))}
+                query={said.kind === "done" ? said.query : ""}
+                selected={false}
+                onHover={() => {}}
+                onOpen={() => openHit(hit)}
+              />
+            )
+          })}
+          <SaidNotes said={said} none={hits.length === 0} unread={unread} />
+        </section>
+      )}
       {phone && !picked && <div className={PHONE_FLOAT_SEARCH}>{search}</div>}
     </Page>
   )
