@@ -11,6 +11,15 @@ func attachFrame() {
 		baseTakes = true
 		takeDrops(base)
 	}
+	// MyGo's terminal view takes drops itself and would paste this computer's
+	// path, so its handlers are replaced with the page's.
+	termMu.Lock()
+	for _, t := range terms {
+		if n := t.node; n != nil && n.on && n.el.Valid() {
+			takeDrops(n.el)
+		}
+	}
+	termMu.Unlock()
 	hookPaste()
 }
 
