@@ -2,33 +2,35 @@ import { currentComputer } from "../machines/computers.ts"
 import { clearCachedAttachments } from "../transcript/uploads/file-cache.ts"
 
 const PREFIX = "rove.unsent."
+export const SPACE_WRITES = "rove.spaceUnsent."
 export const KEEP_MS = 7 * 24 * 60 * 60_000
 const ASK_MS = 500
 
 type Machine = { readonly server: string; readonly code: string } | null
-interface Kept<T> {
+export interface Kept<T> {
   readonly computer: string
   readonly at: number
   readonly value: T
 }
 
 const nameOf = (computer: Machine): string => (computer ? `${computer.server} ${computer.code}` : "")
-const disk = (): Storage | null => {
+export const disk = (): Storage | null => {
   try {
     return typeof localStorage === "undefined" ? null : localStorage
   } catch {
     return null
   }
 }
-const computer = nameOf(currentComputer())
+export const computer = nameOf(currentComputer())
+export const holding = (): boolean => active
 export const OUTBOX = `rove.outbox${computer && ` ${computer}`}`
-const own = `${PREFIX}${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
+export const own = `${PREFIX}${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
 let active = false
 let left = false
 export const signedOut = (): boolean => left
 let channel: BroadcastChannel | null = null
 
-function read<T>(key: string): Kept<T> | null {
+export function readKept<T>(key: string): Kept<T> | null {
   try {
     const kept = JSON.parse(disk()?.getItem(key) ?? "null") as Kept<T> | null
     return kept && typeof kept.at === "number" && typeof kept.computer === "string" ? kept : null
@@ -37,11 +39,11 @@ function read<T>(key: string): Kept<T> | null {
   }
 }
 
-function pages(): string[] {
+export function keysWith(prefix: string): string[] {
   const store = disk()
   if (!store) return []
   try {
-    return Array.from({ length: store.length }, (_, i) => store.key(i) ?? "").filter((key) => key.startsWith(PREFIX))
+    return Array.from({ length: store.length }, (_, i) => store.key(i) ?? "").filter((key) => key.startsWith(prefix))
   } catch {
     return []
   }
@@ -72,7 +74,8 @@ export function forgetPages(of: Machine = currentComputer()): void {
     if (typeof window !== "undefined" && typeof window.dispatchEvent === "function")
       window.dispatchEvent(new Event("rove:attachments-cleared"))
   }
-  for (const key of pages()) if ((read(key)?.computer ?? name) === name) disk()?.removeItem(key)
+  for (const key of [...keysWith(PREFIX), ...keysWith(SPACE_WRITES)])
+    if ((readKept(key)?.computer ?? name) === name) disk()?.removeItem(key)
 }
 
 export function holdPage(): void {
@@ -89,7 +92,7 @@ export function holdPage(): void {
   })
 }
 
-async function ifClosed(key: string, then: () => void): Promise<void> {
+export async function ifClosed(key: string, then: () => void): Promise<void> {
   if (navigator.locks) {
     await navigator.locks.request(key, { ifAvailable: true }, (lock) => {
       if (lock) then()
@@ -113,13 +116,13 @@ async function ifClosed(key: string, then: () => void): Promise<void> {
 }
 
 export async function claimPages<T>(take: (value: T) => void): Promise<void> {
-  for (const key of pages()) {
+  for (const key of keysWith(PREFIX)) {
     if (key === own) continue
-    const kept = read<T>(key)
+    const kept = readKept<T>(key)
     if (kept && Date.now() - kept.at > KEEP_MS) disk()?.removeItem(key)
     else if (kept?.computer === computer)
       await ifClosed(key, () => {
-        const last = read<T>(key)
+        const last = readKept<T>(key)
         disk()?.removeItem(key)
         if (last) take(last.value)
       }).catch(() => {})
