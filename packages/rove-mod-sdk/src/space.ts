@@ -132,6 +132,10 @@ export interface SpaceJob {
 /** `own`: sessions this space started. `repo:<absolute path>`: that workspace's. `all`: every one. */
 export type SpaceSessionScope = "own" | "all" | `repo:${string}`
 
+/** `sidebar`: a row there. `chat`: offered above a session's chat. Either, or both. */
+export const SPACE_PLACEMENTS = ["sidebar", "chat"] as const
+export type SpacePlacement = (typeof SPACE_PLACEMENTS)[number]
+
 /** One `[[spaces]]` entry of `rove-mod.toml`. */
 export interface SpaceDeclaration {
   readonly id: string
@@ -141,6 +145,8 @@ export interface SpaceDeclaration {
   /** Folder inside the mod; the page is its `index.html`. */
   readonly dir: string
   readonly sessions: SpaceSessionScope
+  /** Left out: only `sidebar`. */
+  readonly placement?: readonly SpacePlacement[]
   readonly jobs: readonly SpaceJob[]
 }
 
@@ -157,6 +163,8 @@ export interface SpaceInfo {
   readonly space: string
   readonly title: string
   readonly icon?: { readonly name: string } | { readonly svg: string }
+  /** As declared in the manifest; left out: only `sidebar`. */
+  readonly placement?: readonly SpacePlacement[]
   /** Newest version of the page, and the newest one an owner's client opened without an error; 0 means none. */
   readonly version: number
   readonly good: number

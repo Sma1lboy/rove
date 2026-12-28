@@ -12,6 +12,7 @@ import { narrowView } from "../panels/panel-layout.ts"
 import { ICONS } from "../panels/panel-tabs.tsx"
 import { showNarrowView } from "../rail/rail-chrome.tsx"
 import { PinButton } from "../spaces/pinned/pin-button.tsx"
+import { pinItems } from "../spaces/pinned/pin-menu.ts"
 import { spacesOf } from "../spaces/space-list.ts"
 import { useStore } from "../store.ts"
 import { dialog } from "../ui.ts"
@@ -77,9 +78,9 @@ export function PhoneBotButton({ model, task }: { model: AppModel; task: TaskRow
   const { tabId } = useStore(model.selection)
   const view = useStore(narrowView)
   const next = nextBotReply(useStore(model.tasks), useStore(model.tabs), useStore(model.selection))
-  const spaces = (useStore(spacesOf(model.client)) ?? []).length > 0
+  useStore(spacesOf(model.client))
   const start = { label: t("bots.newConversation"), run: () => startConversation(model, task) }
-  const tucked = !!next && spaces
+  const tucked = !!next && pinItems(model, task).length > 0
   return (
     <>
       {next && <NextBotReply model={model} next={next} />}
