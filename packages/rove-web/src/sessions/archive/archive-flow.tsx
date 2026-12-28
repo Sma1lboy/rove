@@ -64,10 +64,14 @@ function stopNotes(going: readonly TaskRow[], checked: readonly ArchivePreflight
   const live = going.filter((task) => (rows.get(task.id)?.live ?? 0) > 0)
   const lost = going.filter((task) => rows.get(task.id)?.lost)
   const unsure = going.filter((task) => rows.get(task.id)?.backgroundUnknown)
+  const both = lost.filter((task) => unsure.includes(task))
+  const only = (list: readonly TaskRow[]) => list.filter((task) => !both.includes(task))
+  const under = (key: string, list: readonly TaskRow[]) => (list.length > 0 ? `${t(key)}\n${named(list)}` : "")
   return [
     live.length > 0 ? t(live.length === 1 ? "menu.archiveStopsOne" : "menu.archiveStops", { count: live.length }) : "",
-    lost.length > 0 ? `${t("menu.archiveLost")}\n${named(lost)}` : "",
-    unsure.length > 0 ? `${t("menu.archiveBackgroundUnknown")}\n${named(unsure)}` : "",
+    under("menu.archiveLost", only(lost)),
+    under("menu.archiveBackgroundUnknown", only(unsure)),
+    under("menu.archiveLostAndUnknown", both),
   ].filter(Boolean)
 }
 
@@ -133,11 +137,13 @@ export async function archiveMany(model: AppModel, tasks: readonly TaskRow[], do
   const left = skipped.length > 0 ? [`${t("menu.archiveSkipped")}\n${named(skipped)}`] : []
   if (plan.roots.length === 0) return toast([t("menu.archiveNothing"), ...left].join("\n"), "error")
   const along = plan.going.filter((task) => !picked.has(task.id))
+  const flagged = new Set(checked.filter((row) => row.lost || row.backgroundUnknown).map((row) => row.taskId))
+  const plain = plan.going.filter((task) => picked.has(task.id) && !flagged.has(task.id))
   dialog.set(
     <ConfirmDialog
       title={t(plan.going.length === 1 ? "menu.archiveAskOne" : "menu.archiveAsk", { count: plan.going.length })}
       body={[
-        named(plan.going.filter((task) => picked.has(task.id))),
+        ...(plain.length > 0 ? [named(plain)] : []),
         ...(along.length > 0 ? [`${t("menu.archiveAlong")}\n${named(along)}`] : []),
         ...stopNotes(plan.going, checked),
         ...left,
@@ -266,7 +272,7 @@ export async function archiveFlow(
     return dialog.set(
       <ConfirmDialog
         title={t("menu.archiveAskOne")}
-        body={[unknown ? `${title} · ${WHY.unknown()}` : title, ...notes].join("\n\n")}
+        body={[...(unknown ? [`${title} · ${WHY.unknown()}`] : []), ...notes].join("\n\n")}
         confirmLabel={tc("tasks", "menu.archive")}
         tone={row?.lost || unknown ? "danger" : "primary"}
         onConfirm={() => run({})}

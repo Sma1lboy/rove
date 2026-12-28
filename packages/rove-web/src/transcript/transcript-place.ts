@@ -40,6 +40,9 @@ export function firstBelow(count: number, bottomOf: (i: number) => number, top: 
   return lo
 }
 
+export const showsAll = (el: Pick<HTMLElement, "scrollHeight" | "clientHeight">): boolean =>
+  el.scrollHeight - el.clientHeight <= 1
+
 function readingRow(rows: HTMLCollection, top: number): Element | null {
   const from = firstBelow(rows.length, (i) => rows[i]?.getBoundingClientRect().bottom ?? 0, top)
   for (let i = from; i < rows.length; i++) if (rows[i]?.hasAttribute("data-index")) return rows[i] ?? null
@@ -149,7 +152,7 @@ export function useReadingPlace(
       tried.current = key
       restoreReadingPlace(el, key, yields, pinned, seen, open, held)
     }
-    if (pinned.current) seen.current = newest
+    if (pinned.current || showsAll(el)) seen.current = newest
     setUnread(newest > seen.current)
   }, [key, thread, pinned, newest, yields])
 

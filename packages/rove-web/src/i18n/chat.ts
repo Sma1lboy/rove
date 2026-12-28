@@ -16,7 +16,9 @@ export const en = {
   },
   chatbar: {
     send: "Send",
-    sendOrQueue: "Send · {key} Enter holds it until this turn ends · {now} Enter stops this turn and sends it now",
+    sendOrQueue:
+      "Send\nEnter: now, without stopping this turn\n{key} Enter: when this turn ends\n{now} Enter: now, and stop this turn",
+    sendOrQueueBot: "Send\nEnter: when this turn ends\n{now} Enter: now, and stop this turn",
     stop: "Stop",
     queued: "Queued",
     queuedAnswer: "Needs your answer",
@@ -108,7 +110,8 @@ export const zh: typeof en = {
   },
   chatbar: {
     send: "发送",
-    sendOrQueue: "发送 · {key} Enter 等这一轮结束再发 · {now} Enter 打断这一轮，马上发",
+    sendOrQueue: "发送\nEnter：马上发，不打断这一轮\n{key} Enter：等这一轮结束再发\n{now} Enter：打断这一轮，马上发",
+    sendOrQueueBot: "发送\nEnter：等这一轮结束再发\n{now} Enter：打断这一轮，马上发",
     stop: "停止",
     queued: "排队中",
     queuedAnswer: "等你回答",

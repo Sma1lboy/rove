@@ -221,6 +221,7 @@ export function RewindDialog(props: {
                 onPick={setPicked}
               />
             )}
+            {part !== undefined && part !== "files" && <p data-tp-part="rewind-to-box">{t("rewind.toBox")}</p>}
             {!preview.conversation.available && <p>{whyNot(preview.conversation.reason)}</p>}
             {!preview.files.available && <p>{whyNot(preview.files.reason)}</p>}
             {preview.files.available && !choices.includes("files") && <p>{t("rewind.noFiles")}</p>}

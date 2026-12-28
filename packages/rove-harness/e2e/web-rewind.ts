@@ -110,6 +110,7 @@ export async function rewindChat(browser: Browser, origin: string, shots?: strin
       const dialog = page.getByRole("dialog")
       await dialog.locator('[data-tp-part="rewind-files"]').waitFor()
       const words = await dialog.innerText()
+      if (!words.includes("goes back into the message box")) fail("it does not say the message comes back to the box")
       if (words.includes("images[0]")) fail("the dialog shows the line that names the picture's file")
       for (const path of ["plan-card.tsx", "font-gate.ts", "pricing.css", "pricing-notes.md"])
         if (!words.includes(path)) fail(`the list leaves out ${path}`)

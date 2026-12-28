@@ -38,7 +38,7 @@ import {
 import { useLiveChat } from "./transcript-live.tsx"
 import { type TranscriptState, useChatPending, useTranscript } from "./transcript-load.ts"
 import { TaskTitlesFrom, type TranscriptShow } from "./transcript-parts.tsx"
-import { useReadingPlace } from "./transcript-place.ts"
+import { showsAll, useReadingPlace } from "./transcript-place.ts"
 import type { TranscriptPerspective } from "./transcript-via.tsx"
 
 const LIVE_MS = 3000
@@ -163,8 +163,9 @@ export function TranscriptView({
   )
 
   const scrollTo = (index: number) => {
-    pinned.current = false
-    thread.current?.querySelector(`[data-index="${index}"]`)?.scrollIntoView({ block: "center" })
+    const el = thread.current
+    pinned.current = !!el && !ready?.older && showsAll(el)
+    el?.querySelector(`[data-index="${index}"]`)?.scrollIntoView({ block: "center" })
   }
 
   const { refresh } = loader
